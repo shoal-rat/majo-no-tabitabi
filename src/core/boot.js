@@ -1,4 +1,5 @@
 // Boot sequence + main loop. Systems are passed in (see systems.manifest.json); order = init order = update order.
+import { withLocalMods } from '../mods/systems.js';
 import * as THREE from 'three';
 import { G } from './game.js';
 import { createInput } from './input.js';
@@ -86,7 +87,7 @@ export async function boot(systems) {
   window.addEventListener('error', (e) => { G.reportError('window', e.error || e.message); if (G.mode === 'boot') showFatal(String(e.message)); });
   window.addEventListener('unhandledrejection', (e) => { G.reportError('promise', e.reason); });
   try {
-    await bootInner(systems);
+    await bootInner(withLocalMods(systems));
   } catch (e) {
     console.error(e);
     showFatal(t('core.boot.failed') + (e && e.stack ? e.stack : e));
@@ -282,7 +283,7 @@ async function bootInner(systems) {
     try { await G.assets.init(onAssets); } catch (e) { G.reportError('assets', e); }
     mark('assets');
     for (let i = ei; i < systems.length; i++) {
-      progress(0.35 + 0.5 * ((i - ei) / Math.max(1, systems.length - ei)), t('core.boot.' + (systems[i]?.name || 'waking')));
+      progress(0.35 + 0.5 * ((i - ei) / Math.max(1, systems.length - ei)), t('core.boot.' + (systems[i]?.name?.startsWith('mod:') ? 'waking' : (systems[i]?.name || 'waking'))));
       await breathe();
       await initOne(systems[i], i);
     }

@@ -1240,7 +1240,7 @@ function animate(dt, I) {
   // head look: lock target > aim while casting > the thing she could use > ahead of the camera when idle
   const lt = G.combat?.lockTarget;
   const it = G.interact?.current;
-  if (lt && !lt.dead && lt.pos) { _v1.copy(lt.pos); _v1.y += (lt.height || 1.4) * 0.8; rig.lookAt(_v1); }
+  if (lt && !lt.dead && lt.pos && !(lt.def?.disguise && !lt.aggro)) { _v1.copy(lt.pos); _v1.y += (lt.height || 1.4) * 0.8; rig.lookAt(_v1); }
   else if (P.state !== 'broom' && P.state !== 'swim' && P.aim && S.faceAimT > 0) rig.lookAt(P.aim.point);
   else if (it && P.state === 'ground' && (it.getPos ? it.getPos(_v1) : it.pos)) { if (it.pos) _v1.copy(it.pos); _v1.y = Math.max(_v1.y, P.pos.y + 0.9); rig.lookAt(_v1); }
   else if (P.state !== 'broom' && P.state !== 'swim' && P.aim && P.speed < 0.5) rig.lookAt(P.aim.point);
@@ -1359,7 +1359,7 @@ function updateAim() {
   if (list && list.length) {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      if (!e || e.dead || !e.pos) continue;
+      if (!e || e.dead || !e.pos || (e.def?.disguise && !e.aggro)) continue;
       const hh = (e.height || 1.6) * 0.5, rr = Math.max(e.radius || 0.5, hh * 0.7) + 0.35; // a little aim assist
       _v2.set(e.pos.x - A.origin.x, e.pos.y + hh - A.origin.y, e.pos.z - A.origin.z);
       const tc = _v2.dot(A.dir);
@@ -1370,12 +1370,12 @@ function updateAim() {
       if (th < best) { best = Math.max(0, th); target = e; surface = 'actor'; body = null; }
     }
   }
-  if (!target && body && body.owner && body.owner !== P) target = body.owner;
+  if (!target && body?.owner && body.owner !== P && !(body.owner.def?.disguise && !body.owner.aggro)) target = body.owner;
   A.dist = best;
   A.point.copy(A.origin).addScaledVector(A.dir, best);
   // lock-on aim assist: spells go to the locked target's centre (enemies and boss weak points alike)
   const lt = G.combat?.lockTarget;
-  if (lt && !lt.dead && lt.pos) {
+  if (lt && !lt.dead && lt.pos && !(lt.def?.disguise && !lt.aggro)) {
     A.point.set(lt.pos.x, lt.pos.y + (lt.height || 1.4) * 0.5, lt.pos.z);
     A.dist = A.point.distanceTo(A.origin);
     target = lt.isLockPoint ? null : lt; surface = 'actor'; body = null;
