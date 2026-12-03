@@ -164,9 +164,10 @@ function casterPos(c, out) {
 /** Player auto-aim: the aimed target, else the nearest hostile within a narrow cone. */
 function autoTarget(origin, dir, team, range = 38, cone = 0.9) {
   const A = G.player?.aim;
-  if (A?.target && !A.target.dead && A.target !== G.player) return A.target;
+  if (A?.target && !A.target.dead && A.target !== G.player && !(A.target.def?.disguise && !A.target.aggro)) return A.target;
   let best = null, bs = -1;
   const consider = (obj, p) => {
+    if (obj.def?.disguise && !obj.aggro) return;
     _w.subVectors(p, origin);
     const d = _w.length();
     if (d < 1 || d > range) return;

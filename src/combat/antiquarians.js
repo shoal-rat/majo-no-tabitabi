@@ -117,7 +117,7 @@ export function installAntiquarians(types) {
   ];
   for (const [id, asset, hp, tossDamage, speed] of variants) {
     types[id] = {
-      faction: GUILD, humanoid: true, asset, tint: id, hp, tossDamage, speed,
+      faction: GUILD, disguise: true, humanoid: true, asset, tint: id, hp, tossDamage, speed,
       radius: 0.44, height: 1.66, sight: WITCH_RANGE, material: 'flesh', ranged: true, poise: 30,
       drops: { stardust: [5, 9], heart: 0.35 },
       onSpawn(e) {

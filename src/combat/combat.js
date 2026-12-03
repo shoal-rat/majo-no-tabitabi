@@ -226,7 +226,7 @@ const C = {
     let pool = lp && lp.length ? enemies.filter((e) => !e.data?.lockPoints).concat(lp) : enemies;
     if (C.lockExtras.length) pool = pool.concat(C.lockExtras);
     for (const e of pool) {
-      if (e.dead || e.dormant || (e.def?.faction === 'antiquarian' && !e.aggro)) continue;
+      if (e.dead || e.dormant || (e.def?.disguise && !e.aggro)) continue;
       const d = e.pos.distanceTo(P.pos);
       if (d > (e.lockRange || 35)) continue;
       _w.set(e.pos.x - cam.position.x, e.pos.y + e.height * 0.5 - cam.position.y, e.pos.z - cam.position.z).normalize();
@@ -407,7 +407,7 @@ export const combatSystem = {
       updateTimers(dt);
       if (G.mode === 'play' && G.input?.pressed?.('lock')) C.cycleLock();
       const lt = C.lockTarget;
-      if (lt && (lt.dead || !G.player || lt.pos.distanceTo(G.player.pos) > (lt.lockRange ? lt.lockRange + 10 : 45))) C.lockTarget = null;
+      if (lt && (lt.dead || (lt.def?.disguise && !lt.aggro) || !G.player || lt.pos.distanceTo(G.player.pos) > (lt.lockRange ? lt.lockRange + 10 : 45))) C.lockTarget = null;
 
       encounters.update(dt);
       updateEnemies(dt);

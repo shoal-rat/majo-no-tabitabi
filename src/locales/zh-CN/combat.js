@@ -18,6 +18,7 @@ export default {
   enemy: {
     paper: '流浪书页', blob: '泥沼团', blob_small: '小泥团', wolf: '荒原狼', moth: '啄星蝠', wisp: '迷路的灯火', golem: '隘口石卫',
     caster: '拦路魔法使', nest: '荆棘巢', froststag: '霜角鹿', embersnake: '余烬蛇', raider: '黑帚强盗', thief: '扒手魔女',
+    antiquarian: '古玩商', antiquarian_guard: '古玩商护卫', antiquarian_lead: '古玩商首领',
     // the page trials' guardians (src/gameplay/wilds-pages.js)
     pg_wind: '卷页守灵', pg_thunder: '引雷幻影', pg_fire: '烛焰蛇', pg_earth: '沉碑石卫', pg_water: '睡莲泥灵', pg_ice: '止泉霜鹿',
   },
@@ -34,6 +35,9 @@ export default {
     embersnake: '盘在干草堆里取暖的大蛇，鳞片之间闪着火星。身上的火之护要用水来浇。',
     raider: '骑着涂黑扫帚的强盗，专门在空中拦截旅人。打掉他的扫帚，他就只能在地上挨揍了。',
     thief: '手脚很快的年轻魔女，偷了东西就骑扫帚逃。追上去，打中她，钱袋就会掉下来。',
+    antiquarian: '路边卖古玩的商人。认出魔女后，就会往她脚下扔东西。',
+    antiquarian_guard: '替古玩商看场，遇到魔女就出手。',
+    antiquarian_lead: '带着人看守货物。见到地上亮起光圈，就快闪开。',
   },
   elite: {
     greymane: '「灰鬃」', mossback: '「苔背」', whitecrown: '「白冠」', crowfeather: '「鸦羽」', redthroat: '「赤喉」',
