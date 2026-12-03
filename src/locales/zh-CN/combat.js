@@ -1,5 +1,6 @@
 // 简体中文 — 战斗（combat 系统）：旅途上的野兽、魔物与拦路的魔法使，精英、护盾、连击与芙兰空地的试炼
 export default {
+  antiquarian: { revealed: '古玩商出手了，小心脚下。' },
   armorBreak: '石壳裂开了！',
   brambleTip: '荆棘不怕魔力弹——用火烧掉它',
   nestShielded: '荆棘护着',

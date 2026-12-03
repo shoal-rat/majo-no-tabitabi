@@ -93,13 +93,15 @@ export function createEncounters(C) {
     g.spawned = false;
   }
   function spawnCamp(c) {
-    const made = spawnGroup(c, c.kinds);
+    const small = G.quality?.mobile || G.quality?.name === 'low';
+    const made = spawnGroup(c, small && c.mobileKinds ? c.mobileKinds : c.kinds);
     if (!made) return;
     c.spawned = true;
     c.engaged = false;
+    if (c.plain) c.guildAnnounced = false;
     if (made.length) {
       if (c.leader) makeElite(made[0], c.leader.affixes);
-      else if (Math.random() < 0.18) {
+      else if (!c.plain && Math.random() < 0.18) {
         const e = made[(Math.random() * made.length) | 0];
         makeElite(e, [RANDOM_AFFIX[(Math.random() * RANDOM_AFFIX.length) | 0]]);
       }
