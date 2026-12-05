@@ -52,6 +52,7 @@ export function makeQuests(S) {
       steps: [
         {
           id: 'lake',
+          travel: true,
           anchor: 'lakeCrossing',
           check(c) {
             if (!c.vars.overLake && G.player.onBroom && at('lakeCrossing', 86)) {
@@ -63,9 +64,10 @@ export function makeQuests(S) {
             return c.vars.overLake && G.state.flags.journey_eclipse_peak;
           },
         },
-        { id: 'wilds', anchor: 'wilds', check: () => G.player.onBroom && at('wilds', 115) },
+        { id: 'wilds', travel: true, anchor: 'wilds', check: () => G.player.onBroom && at('wilds', 115) },
         {
           id: 'gate',
+          travel: true,
           anchor: 'gate',
           check: () => {
             const a = S.anchor('gate'),

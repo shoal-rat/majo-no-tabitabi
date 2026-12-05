@@ -13,6 +13,8 @@ import { storyOutfit, outfitById } from '../data/outfits.js';
 
 // Episode two before the novel round (2026-12): its step ids in their old order. Saves from then keep only the index;
 // they resume at the same step id in today's longer list (story.start, migrateSteps).
+// quests whose steps are staged scenes (no coach cards during them, except steps marked travel)
+const STAGED_QUESTS = ['mages'];
 const OLD_MAGES = ['lake', 'wilds', 'gate', 'collision', 'repair', 'inquire', 'lodge', 'teach', 'course', 'praise', 'clue', 'return', 'hat', 'depart'];
 /** Move a pre-2026-12 episode-two save to the same step id in the current list (pure; the acceptance test calls it). */
 export function migrateSteps(state, defs) {
@@ -44,6 +46,14 @@ const S = {
   current() {
     const id = G.quests?.trackedId();
     return id ? G.quests.defs[id].steps[G.quests.stepIndex(id)] : null;
+  },
+  /** A staged story step is on (episode two's city scenes and lessons; travel steps excepted): the onboarding coach
+   *  holds its cards until it ends (src/gameplay/onboarding.js busy). */
+  staged() {
+    const id = G.quests?.trackedId();
+    if (!STAGED_QUESTS.includes(id)) return false;
+    const s = G.quests.defs[id].steps[G.quests.stepIndex(id)];
+    return !!s && !s.travel;
   },
   target(step) {
     if (step.id === 'practice') return S.scenes.starPos(S.vars()?.stars || 0);
