@@ -36,8 +36,8 @@ jobs:
           export CHROME_BIN="$LAB/chrome"
           (cd "$LAB/base" && npm ci --no-audit --no-fund)
           (cd "$LAB/main" && npm ci --no-audit --no-fund)
-          node "$HARNESS/guild-soak.mjs" --root "$LAB/base" --variant base --expect "$BASE" --out "$LAB/result-base" --timeout-ms 1050000
-          node "$HARNESS/guild-soak.mjs" --root "$LAB/main" --variant main --expect "$MAIN" --out "$LAB/result-main" --timeout-ms 1050000
+          node "$HARNESS/guild-soak.mjs" --root "$LAB/base" --variant base --expect "$BASE" --out "$LAB/result-base" --pixel-ratio 0.65 --timeout-ms 1050000
+          node "$HARNESS/guild-soak.mjs" --root "$LAB/main" --variant main --expect "$MAIN" --out "$LAB/result-main" --pixel-ratio 0.65 --timeout-ms 1050000
           node "$HARNESS/guild-soak-compare.mjs" "$LAB/result-base" "$LAB/result-main" | tee "$LAB/comparison.json"
       - name: Print compact measurements
         if: always()
@@ -45,5 +45,5 @@ jobs:
         run: |
           for f in "$RUNNER_TEMP"/guild-soak/result-*/report.json; do
             test -f "$f" || continue
-            python -c 'import json,sys; d=json.load(open(sys.argv[1])); print({k:d.get(k) for k in ("status","failure","rows","elapsedS")}); print(d["meta"].get("device")); print((d.get("report") or {}).get("pool"))' "$f"
+            python -c 'import json,sys; d=json.load(open(sys.argv[1])); print({k:d.get(k) for k in ("status","failure","rows","elapsedS")}); print(d["meta"].get("device")); print((d.get("report") or {}).get("pool")); print({k:(d.get("last") or {}).get(k) for k in ("phase","engineS","frame","wallS","visible")})' "$f"
           done

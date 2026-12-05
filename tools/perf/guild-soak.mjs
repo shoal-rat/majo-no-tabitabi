@@ -17,6 +17,12 @@ const dirty=git('status','--porcelain','--untracked-files=no');if(dirty)throw Er
 const options={variant,rounds:smoke?1:3,fight:smoke?8:12,away:smoke?1:4,drain:smoke?1:135,stable:smoke?5:120};
 const width=956,height=440,dpr=3;
 const flags=new URLSearchParams({autostart:'1',nosave:'1',quality:'mobile',dynres:'0',fps:'30',foes:'1',allspells:'1',god:'1',pos:'950,340',outfit:'apprentice'});
+// Optional resolution cap for software-rendered runners. Keep view/device emulation and game workload unchanged.
+const pixelRatio=opt('pixel-ratio');
+if(args.includes('--pixel-ratio')){
+  if(!Number.isFinite(Number(pixelRatio))||Number(pixelRatio)<=0||Number(pixelRatio)>dpr)throw Error('invalid --pixel-ratio');
+  flags.set('pr',String(Number(pixelRatio)));
+}
 const timeoutMs=Number(opt('timeout-ms',90*60*1000));if(!Number.isFinite(timeoutMs)||timeoutMs<=0)throw Error('invalid --timeout-ms');
 const gpuSource=await fs.readFile(path.join(here,'guild-soak-gpu.js'),'utf8'), scenario=await fs.readFile(path.join(here,'guild-soak-page.js'),'utf8');
 const { build,serveGame }=await import(pathToFileURL(path.join(ROOT,'build.mjs')).href);
