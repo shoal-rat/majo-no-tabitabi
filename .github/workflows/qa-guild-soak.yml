@@ -1,0 +1,49 @@
+name: Mobile guild soak (temporary PR check)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['tools/perf/guild-soak*', '.github/workflows/qa-guild-soak.yml']
+permissions:
+  contents: read
+jobs:
+  soak:
+    if: github.event.pull_request.head.ref == 'qa/guild-soak-20261205' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 47
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Run actual-rendering mobile A/B sequentially
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=ac4066ca8b966129f6d16bb1227847d45d320c76
+          MAIN=1e5a60f508e536d95829a559388e9bbdfb980cdb
+          HARNESS="$PWD/tools/perf"
+          LAB="$RUNNER_TEMP/guild-soak"
+          mkdir -p "$LAB"
+          git worktree add --detach "$LAB/base" "$BASE"
+          git worktree add --detach "$LAB/main" "$MAIN"
+          CHROME="$(command -v google-chrome)"
+          printf '#!/bin/sh\nexec "%s" --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader "$@"\n' "$CHROME" > "$LAB/chrome"
+          chmod +x "$LAB/chrome"
+          export CHROME_BIN="$LAB/chrome"
+          (cd "$LAB/base" && npm ci --no-audit --no-fund)
+          (cd "$LAB/main" && npm ci --no-audit --no-fund)
+          node "$HARNESS/guild-soak.mjs" --root "$LAB/base" --variant base --expect "$BASE" --out "$LAB/result-base" --pixel-ratio 0.65 --timeout-ms 1050000
+          node "$HARNESS/guild-soak.mjs" --root "$LAB/main" --variant main --expect "$MAIN" --out "$LAB/result-main" --pixel-ratio 0.65 --timeout-ms 1050000
+          node "$HARNESS/guild-soak-compare.mjs" "$LAB/result-base" "$LAB/result-main" | tee "$LAB/comparison.json"
+      - name: Print compact measurements
+        if: always()
+        shell: bash
+        run: |
+          for f in "$RUNNER_TEMP"/guild-soak/result-*/report.json; do
+            test -f "$f" || continue
+            python -c 'import json,sys; d=json.load(open(sys.argv[1])); print({k:d.get(k) for k in ("status","failure","rows","elapsedS")}); print(d["meta"].get("device")); print((d.get("report") or {}).get("pool")); print({k:(d.get("last") or {}).get(k) for k in ("phase","engineS","frame","wallS","visible")})' "$f"
+          done
