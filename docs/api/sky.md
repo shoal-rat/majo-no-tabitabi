@@ -44,7 +44,9 @@ G.post:
 - enabled (bool): false means a plain renderer.render with ACES tone mapping.
 - flags: { ao, bloom, shafts, grade, aa, dof }.
 - setDOF(on, focusDist = 8): focus in metres; the blur range is max(2, 0.6 × focusDist).
-- setGrade(name): 'sun' | 'dusk' | 'night' | 'neutral'; null or 'auto' follows the Veil.
+- setGrade(name): any `GRADES` key ('sun' | 'dusk' | 'night' | 'neutral', or one a system writes: 'fxStruggle' in
+  fx/magic.js, 'storyGrey' in story/flowers-beats.js); null or 'auto' follows the Veil. There is no getter: a system that
+  sets one hands back 'auto'.
 - Added: set(flag, on) for 'ao' | 'bloom' | 'shafts' | 'grade' | 'aa' | 'dof'.
 - Added: sceneCalls, the draw calls of the scene render including the shadow map.
 
