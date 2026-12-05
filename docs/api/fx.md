@@ -181,7 +181,8 @@ flattens) and stronger gusts; arcs + 'struggle_spray' sparks thrown sideways in 
 two **visual-only gusts** (`G.elements.addWind({ kind: 'gust', visual: true })`) from the clash toward each caster.
 - **Sky tint through the post grade hook**: magic.js writes `GRADES.fxStruggle` (the land's own grade in the chosen
   look, with vignette, shadow tone and a touch of gain pulled toward the two colours) and calls
-  `G.post.setGrade('fxStruggle')`; 'auto' is restored when it fades out. (Until 2026-12 it called a `G.sky.setGrade`
+  `G.post.setGrade('fxStruggle')`; when it fades out 'auto' is restored if the grade is still its own (a story grade such
+  as the ep3 grey takes it back then; `G.post.grade`). (Until 2026-12 it called a `G.sky.setGrade`
   that does not exist, so the tint never showed.) The back-face veil sphere is removed.
 - **The break**: the loser's beam shatters back along its length (rings + sparks of its colour, the winner's colour
   racing behind), a painted burst of both colours on the loser, dome, ground ring, scorch + cracks, dust, smoke, a

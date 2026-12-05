@@ -260,33 +260,35 @@ export function installMagic(G, fx, X) {
   const tint = { k: 0, on: false, a: new THREE.Color(), b: new THREE.Color() };
   const _g0 = JSON.parse(JSON.stringify(GRADES.sun));
   function mixGrade(A, B, t, out) {
-    for (const key of Object.keys(A)) {
+    for (const key in A) {
       const x = A[key], y = B[key] ?? x;
       if (Array.isArray(x)) for (let i = 0; i < x.length; i++) out[key][i] = x[i] + (y[i] - x[i]) * t;
       else out[key] = x + (y - x) * t;
     }
     return out;
   }
+  const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  // the grade goes back to the Veil only while it is still ours (a story grade set meanwhile stays)
+  const release = (post) => { tint.on = false; if (post?.grade === 'fxStruggle') post.setGrade('auto'); };
   function updateTint(dt, want) {
     tint.k += ((want ? 1 : 0) - tint.k) * Math.min(1, dt * (want ? 2.2 : 1.4));
     const post = G.post;
     if (!post?.setGrade) return;
     if (tint.k < 0.01 && !want) {
-      if (tint.on) { tint.on = false; post.setGrade('auto'); }
+      if (tint.on) release(post);
       tint.k = 0; return;
     }
     if (!tint.on) { tint.on = true; post.setGrade('fxStruggle'); }
     // the land grade the sky would use (same blend as world/sky.js, in the look the player chose)
     const v = G.env?.veil ?? 0, look = lookOf(G.settings?.look);
-    const sm = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-    if (v < 0.5) mixGrade(GRADES[look.sun], GRADES[look.dusk], sm(0.05, 0.5, v), _g0);
-    else mixGrade(GRADES[look.dusk], GRADES[look.night], sm(0.5, 0.92, v), _g0);
+    if (v < 0.5) mixGrade(GRADES[look.sun], GRADES[look.dusk], smooth(0.05, 0.5, v), _g0);
+    else mixGrade(GRADES[look.dusk], GRADES[look.night], smooth(0.5, 0.92, v), _g0);
     mixGrade(_g0, _g0, 0, GR);
     const k = tint.k;
     const m = _tc.copy(tint.a).lerp(tint.b, 0.5);
     const lum = Math.max(1e-3, (m.r + m.g + m.b) / 3);
     for (let i = 0; i < 3; i++) {
-      const c = [m.r, m.g, m.b][i] / lum;                      // hue of the mix, unit brightness
+      const c = (i === 0 ? m.r : i === 1 ? m.g : m.b) / lum;                      // hue of the mix, unit brightness
       GR.vigCol[i] = _g0.vigCol[i] + (Math.min(1.2, 0.55 * c) - _g0.vigCol[i]) * k;
       GR.sh[i] = _g0.sh[i] * (1 + (c - 1) * 0.16 * k);
       GR.gain[i] = _g0.gain[i] * (1 + (c - 1) * 0.04 * k);
@@ -529,7 +531,7 @@ export function installMagic(G, fx, X) {
     clear() {
       if (st) { for (const h of st.balls) h.kill?.(0.01); dropGusts(); }
       PB.clear(); GL.clear(); LG.length = 0; st = null; after = null;
-      tint.k = 0; if (tint.on) { tint.on = false; G.post?.setGrade?.('auto'); }
+      tint.k = 0; if (tint.on) release(G.post);
     },
     rebase() {},
   };

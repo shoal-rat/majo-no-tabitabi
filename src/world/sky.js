@@ -1,7 +1,7 @@
 // sky — the sky dome, the lights, fog, shadows and the whole post-processing pipeline (DESIGN.md §4, §6.6).
 //   G.sky    = { mesh, exposure, flash(color, dur), setRingBoost(k), setWeather({ rain, cloud }), state }
 //   G.lights = { sun, hemi }
-//   G.post   = { composer, enabled, flags, setDOF(on, focusDist), setGrade(name), set(flag, on), sceneCalls,
+//   G.post   = { composer, enabled, flags, setDOF(on, focusDist), setGrade(name), grade, set(flag, on), sceneCalls,
 //                captureOpaque(renderer), opaque }   (opaque scene colour + depth for refraction, see docs/api/look.md)
 // Everything that depends on the Veil is evaluated twice: per fragment (material hook, sky shader) and at the camera
 // (lights, fog for unhooked materials, exposure, grading) — see src/render/atmo.js.
@@ -330,6 +330,8 @@ export const skySystem = {
       looks: LOOKS, grades: GRADES,
       /** Force a colour grade: 'sun' | 'dusk' | 'night' | 'neutral'; null / 'auto' = follow the Veil. */
       setGrade(name) { st.grade = name && name !== 'auto' && GRADES[name] ? name : null; },
+      /** The forced grade now, or 'auto' (a system hands back 'auto' only while the grade is still its own). */
+      get grade() { return st.grade || 'auto'; },
       /** Toggle one stage: 'ao' | 'bloom' | 'shafts' | 'grade' | 'aa'. */
       set(flag, on) {
         on = !!on;

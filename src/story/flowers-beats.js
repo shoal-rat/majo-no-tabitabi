@@ -800,14 +800,15 @@ export function createFlowersBeats(S) {
     greyLook.k += (want - greyLook.k) * Math.min(1, dt * 0.7);
     if (want === 0 && greyLook.k < 0.01) {
       greyLook.k = 0;
-      if (greyLook.on) { greyLook.on = false; post.setGrade('auto'); }
+      if (greyLook.on) { greyLook.on = false; if (post.grade === 'storyGrey') post.setGrade('auto'); }
       return;
     }
     if (!greyLook.on) {
       greyLook.on = true;
       greyLook.out = GRADES.storyGrey ||= JSON.parse(JSON.stringify(GRADES.soft_sun));
-      post.setGrade('storyGrey');
     }
+    // taken back once a passing grade (a beam struggle's tint) hands the Veil's back
+    if (post.grade === 'auto') post.setGrade('storyGrey');
     // from the daytime grade of the look the player chose toward the grey one
     const A = GRADES[lookOf(G.settings?.look).sun], o = greyLook.out, k = greyLook.k;
     for (const f in o) {
