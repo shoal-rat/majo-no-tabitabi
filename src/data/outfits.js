@@ -5,7 +5,7 @@
 //   unlock  the story flag after which the player may pick it on the 衣装 page (the story itself may dress her in any)
 // Until episode two is done the story chooses: her everyday clothes in episode one, the witch's travelling clothes from
 // her naming on (storyOutfit). After it (majo_finished) her own choice is kept, on load too, except while episode three
-// runs (the witch's clothes again).
+// runs (the witch's clothes again; her own choice is kept in the save and comes back when it ends, story.js).
 export const OUTFITS = [
   {
     id: 'apprentice',

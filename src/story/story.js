@@ -165,12 +165,24 @@ async function interact() {
   }
 }
 // Until both episodes are done the story chooses her clothes (src/data/outfits.js storyOutfit): on load, at her naming
-// and before every story beat (a quest dialogue, the roof collision). Afterwards the player's choice is never overridden.
+// and before every story beat (a quest dialogue, the roof collision). Afterwards the player's choice is kept, except
+// while episode three runs: then it waits in the save (story.ownOutfit) and is worn again when the episode ends.
 // The developer switch ?outfit= wins. Resolves once she wears it (at once when she already does).
 function syncOutfit() {
   const outfit = storyOutfit(G.state);
   if (!outfit || outfitById(G.params?.outfit)) return Promise.resolve(true);
+  // episode three after both episodes were done: what she chose herself waits in the save and comes back when it ends
+  const own = G.state.outfit, story = G.state.story;
+  if (G.state.flags.majo_finished && own && own !== outfit && outfitById(own) && !story.ownOutfit) story.ownOutfit = own;
   return Promise.resolve(G.player?.setOutfit?.(outfit, { quiet: true }));
+}
+/** Episode three is over: she wears her own choice again (stored by syncOutfit), if it is still hers to pick. */
+function restoreOwnOutfit() {
+  const own = outfitById(G.state.story.ownOutfit);
+  delete G.state.story.ownOutfit;
+  if (!own || storyOutfit(G.state) || outfitById(G.params?.outfit)) return;
+  G.state.outfit = own.id;
+  G.player?.setOutfit?.(own.id, { quiet: true });
 }
 function applyWorld() {
   syncOutfit();
@@ -218,6 +230,7 @@ export const storySystem = {
     S.migrateSteps = (state) => migrateSteps(state, G.quests.defs);
     G.quests.bind();
     G.events.on('player:outfit', () => S.npcs.accessories());
+    G.events.on('quest:completed', ({ id }) => { if (id === 'flowers') restoreOwnOutfit(); });
     G.interact.add({
       getPos: (out) => out.copy(S.anchor('franTrial')),
       radius: 4.0,
