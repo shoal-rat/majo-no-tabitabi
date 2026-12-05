@@ -7,7 +7,7 @@ export function makeQuests(S) {
   const seen = (id) => ({ id, anchor: id, prompt: id, action: 'object' });
   const wind = { spells: { wind: 1 }, abilities: { broom: true, guard: true } };
   const magic = { spells: { wind: 1, water: 1, fire: 1, ice: 1 }, abilities: { broom: true, guard: true } };
-  const step = (s) => ({ ...s, target: (c) => [S.target(c.step)] });
+  const step = (s) => ({ ...s, target: (c) => S.beats?.targets?.(c) || [S.target(c.step)] });
   return {
     apprentice: {
       main: true,
@@ -76,6 +76,14 @@ export function makeQuests(S) {
             );
           },
         },
+        talk('guard', 'gateGuard', 'gateGuard'),
+        { ...seen('signs'), grant: { flags: ['majo_signs'] } },
+        {
+          id: 'roofs',
+          anchor: 'roof',
+          progress: (c) => [S.beats.count(c.vars.signs), 4],
+          check: (c) => S.beats.count(c.vars.signs) >= 4,
+        },
         {
           id: 'collision',
           anchor: 'roof',
@@ -90,21 +98,61 @@ export function makeQuests(S) {
             return false;
           },
         },
-        { ...seen('repair'), after: () => G.ui?.toast?.(t('story.ui.lost'), { icon: 'item', dur: 3.5 }) },
+        { ...seen('repair') },
+        talk('heal', 'saya', 'roof', { prompt: 'heal' }),
         talk('inquire', 'innkeeper', 'shop'),
-        talk('lodge', 'saya', 'innDesk'),
-        talk('teach', 'saya', 'practice'),
+        talk('jeweller', 'jeweller'),
+        talk('grandInn', 'clerk', 'grandInn', { hour: 'dusk' }),
+        { ...seen('roofWindow'), anchor: 'innRoof', hour: 'dusk' },
+        talk('lodge', 'saya', 'innDesk', { hour: 'dusk' }),
+        {
+          id: 'search',
+          anchor: 'roof',
+          hour: 'night',
+          progress: (c) => [S.beats.count(c.vars.spots), 4],
+          check: (c) => S.beats.count(c.vars.spots) >= 4,
+        },
+        talk('searchEnd', 'saya', 'roof', { hour: 'night' }),
+        talk('room', 'saya', 'innRoom', { hour: 'night' }),
+        talk('teach', 'saya', 'practice', { hour: 'morning' }),
         {
           id: 'course',
           anchor: 'practice',
-          progress: (c) => [c.vars.rings || 0, 3],
-          check: (c) => c.vars.rings >= 3,
+          hour: 'morning',
+          progress: (c) => [c.vars.rings || 0, 5],
+          check: (c) => c.vars.rings >= 5,
+          done: () => G.dialogue.play('lesson2', { npc: 'saya' }),
         },
-        talk('praise', 'saya', 'practice'),
-        talk('clue', 'innkeeper', 'shop'),
-        talk('return', 'saya', 'innRoom', { grant: { flags: ['majo_brooch', 'majo_brooch_returned'] } }),
-        talk('hat', 'saya', 'innRoom', { prompt: 'hat', grant: { flags: ['majo_saya_hat'] } }),
-        talk('depart', 'saya', 'gate'),
+        {
+          id: 'stopStart',
+          anchor: 'practice',
+          hour: 'morning',
+          progress: (c) => [c.vars.stops || 0, 2],
+          check: (c) => c.vars.stops >= 2,
+          done: () => G.dialogue.play('lesson3', { npc: 'saya' }),
+        },
+        {
+          id: 'letGo',
+          anchor: 'practice',
+          hour: 'morning',
+          progress: (c) => [c.vars.drops || 0, 2],
+          check: (c) => c.vars.drops >= 2,
+        },
+        talk('praise', 'saya', 'practice', { hour: 'morning' }),
+        { id: 'bottle', anchor: 'bottle', hour: 'morning', check: (c) => !!c.vars.rattled && !S.busy },
+        talk('wrists', 'saya', 'practice', { hour: 'morning' }),
+        {
+          id: 'residents',
+          anchor: 'market',
+          hour: 'afternoon',
+          progress: (c) => [S.beats.count(c.vars.asked), 3],
+          check: (c) => S.beats.count(c.vars.asked) >= 3 && !S.busy,
+        },
+        talk('clue', 'oldWitch', 'oldWitch', { hour: 'afternoon', grant: { flags: ['majo_coin'] } }),
+        talk('return', 'saya', 'innRoom', { hour: 'night' }),
+        talk('hat', 'saya', 'innRoom', { prompt: 'hat', hour: 'night', grant: { flags: ['majo_brooch', 'majo_brooch_returned', 'majo_saya_hat'] } }),
+        talk('lastNight', 'saya', 'innRoom', { hour: 'night' }),
+        talk('depart', 'saya', 'gate', { hour: 'morning' }),
       ].map(step),
       onComplete(c, skipped) {
         S.grant({ flags: ['majo_finished'] });

@@ -177,31 +177,86 @@ window.playTwo = async function (part) {
     await tick(3);
     notes.push({ walk: Math.round(walked * 10) / 10, to: to.toArray() });
   }
+  const V3 = G.THREE.Vector3;
+  const inInn = () => Math.abs(P.pos.x + 2119) < 8 && Math.abs(P.pos.z + 515) < 10.5 && P.pos.y < 35;
+  /** Into the cheap inn by its street door (from anywhere in town: down from the roofs first). */
+  async function enterInn() {
+    if (inInn()) return;
+    const door = get('innDoor');
+    if (P.pos.y > 33 || P.onBroom) {
+      await flyTo(door.clone().add(new V3(0, 0, 3.5)), 62, 0.2, 1.2);
+      if (P.onBroom) {
+        await tap('KeyF');
+        await tick(18);
+      }
+    }
+    await walk(door.clone().add(new V3(0, 0, 2.5)), 1.2);
+    await walk(door.clone().add(new V3(0, 0, -2)), 1.3);
+  }
+  /** Out of the inn by its street door. */
+  async function leaveInn() {
+    if (!inInn()) return;
+    const door = get('innDoor');
+    await walk(door.clone().add(new V3(0, 0, -1.5)), 1.2);
+    await walk(door.clone().add(new V3(0, 0, 3)), 1.3);
+  }
+  /** Over the roofs: climb to `cruise`, cross at that height, stop above p and settle `hover` metres over it. */
+  async function flyTo(p, cruise = 62, hover = 1.2, r = 1.6) {
+    off();
+    if (!P.onBroom) {
+      await tap('KeyF');
+      await tick(15);
+    }
+    await altitude(Math.max(cruise, P.pos.y));
+    let meters = 0;
+    const prev = P.pos.clone();
+    for (let i = 0; i < 4000; i++) {
+      const dx = p.x - P.pos.x,
+        dz = p.z - P.pos.z,
+        dist = Math.hypot(dx, dz);
+      if (dist < r) break;
+      setCam(Math.atan2(-dx, -dz), -0.2);
+      const dir = Math.atan2(dx, dz),
+        ang = Math.abs(Math.atan2(Math.sin(dir - P.broom.heading), Math.cos(dir - P.broom.heading)));
+      const goalV = Math.max(1.5, Math.min(15, dist * 0.6)) * (ang > 1.0 ? 0.4 : 1);
+      key('KeyW', P.broom.speed < goalV + 0.05);
+      key('KeyS', P.broom.speed > goalV + 1.4);
+      key('Space', P.pos.y < cruise - 0.8);
+      key('KeyC', P.pos.y > cruise + 0.8);
+      await tick();
+      meters += P.pos.distanceTo(prev);
+      prev.copy(P.pos);
+      if (!P.onBroom) throw Error('flyTo dismounted at ' + P.pos.toArray());
+      if (i === 3999) throw Error('flyTo timeout ' + dist);
+    }
+    off();
+    for (let i = 0; i < 80 && Math.abs(P.broom.speed) > 0.5; i++) {
+      key('KeyS', true);
+      await tick();
+    }
+    off();
+    await altitude(p.y + hover);
+    return meters;
+  }
   async function talk(id) {
-    const step = S.current(),
-      p = S.target(step);
-    if (P.onBroom) {
+    const step = S.current();
+    let p = S.target(step);
+    if (P.onBroom && !['heal', 'roofWindow', 'searchEnd', 'inquire', 'room'].includes(id)) {
       await tap('KeyF');
       await tick(10);
     }
-    if (id === 'clue') {
-      await walk(get('gate').add(new G.THREE.Vector3(0, 0, -6)), 1.6);
-      await walk(get('gate').add(new G.THREE.Vector3(0, 0, -28)), 2);
-    }
-    if (id === 'lodge' || id === 'return') {
-      const door = get('innDoor');
-      await walk(door.clone().add(new G.THREE.Vector3(0, 0, 2.5)), 1.2);
-      await walk(door.clone().add(new G.THREE.Vector3(0, 0, -2)), 1.3);
+    if (id === 'lodge' || id === 'return' || id === 'room') await enterInn();
+    if (id === 'teach' || id === 'depart' || id === 'clue' || id === 'jeweller' || id === 'grandInn') await leaveInn();
+    if (id === 'roofWindow' || id === 'searchEnd') {
+      await flyTo(p, 62, 1.0, 1.4);
+      p = S.target(step);
     }
     if (id === 'inquire' && P.pos.y > 38) {
-      await tap('KeyF');
-      const street = get('shop').add(new G.THREE.Vector3(0, 0, 1.4));
-      await fly(street, 18);
-      off();
-      await tap('KeyF');
-      await tick(90);
+      await flyTo(get('shop').add(new V3(0, 0, 1.4)), 62, 0.2, 1.4);
+      if (P.onBroom) await tap('KeyF');
+      await tick(40);
     }
-    if (id === 'repair') {
+    if (id === 'repair' || id === 'heal' || id === 'roofWindow' || id === 'searchEnd') {
       await tick(3);
     } else {
       await walk(p, 2.85);
@@ -238,7 +293,8 @@ window.playTwo = async function (part) {
         goal = dist < 38 ? p.y + clearance : h;
       key('Space', P.pos.y < goal - 0.9);
       key('KeyC', P.pos.y > goal + 1.1);
-      if ((S.busy && S.current()?.id === 'collision') || dist < 2.3) {
+      // a scene that starts mid-flight (the crash, the lesson after the last hoop) takes the controls: stop steering
+      if ((S.busy && S.current()?.id === 'collision') || G.dialogue.active || dist < 2.3) {
         off();
         break;
       }
@@ -362,11 +418,23 @@ window.playTwo = async function (part) {
   try {
     await tick(10);
     if (part === 'first' && S.current()?.id !== 'book') throw Error('new game step ' + S.current()?.id);
+    // pre-novel saves kept the step index of the 14-step episode two: they resume at the same step id, once
+    if (part === 'first') {
+      const legacy = {};
+      for (const [old, want] of [[3, 'collision'], [6, 'lodge'], [10, 'clue'], [13, 'depart']]) {
+        const st = { quests: { mages: { state: 'active', step: old, vars: {} } } };
+        S.migrateSteps(st);
+        const got = Q.defs.mages.steps[st.quests.mages.step]?.id;
+        if (got !== want || st.quests.mages.sid !== want || S.migrateSteps(st)) throw Error('legacy step ' + old + ' -> ' + got);
+        legacy[old] = got;
+      }
+      notes.push({ legacySteps: legacy });
+    }
     if (part === 'last' && S.current()?.id !== 'lodge') throw Error('continue step ' + S.current()?.id);
     // a named save loads with the small forms it had: nothing is raised to the charged forms on load any more
     if (part === 'last' && Object.values(G.state.spells).some((n) => n > 1)) throw Error('load raised spells ' + JSON.stringify(G.state.spells));
     let count = 0;
-    while (S.current() && ++count < 42) {
+    while (S.current() && ++count < 90) {
       const step = S.current(),
         id = step.id;
       if (part === 'first' && id === 'lodge') {
@@ -468,13 +536,22 @@ window.playTwo = async function (part) {
         }
         notes.push({ id, meters: approach + (await fly(p, id === 'wilds' ? 27 : 3.3)) });
         await tick(10);
+      } else if (id === 'roofs') {
+        // the four shop plaques on the roofs, in the order the marker lists them
+        for (let k = 0; k < 6 && S.current()?.id === id; k++) {
+          const left = Q.targets('mages');
+          if (!left.length) break;
+          notes.push({ plaque: k, meters: await flyTo(left[0], 62, 1.5, 3) });
+          await tick(4);
+        }
+        if (!pictures.roofSigns) snap('roofSigns');
       } else if (id === 'collision') {
         const p = get('roof'),
           g = get('gate');
         if (!P.onBroom) await tap('KeyF');
         const lane = g.clone();
         lane.z -= 13;
-        await fly(lane, 3);
+        await flyTo(lane, 62, 3, 2);
         const center = g.clone();
         center.z = p.z;
         await fly(center, 3);
@@ -482,15 +559,104 @@ window.playTwo = async function (part) {
         await fly(p, 5);
         await tick(40);
         for (let k = 0; k < 45 && S.current()?.id === id; k++) await tap('Enter');
+      } else if (id === 'search') {
+        // the moonlit search: out of the inn, then each glint from above (street, balcony, eaves, ridge)
+        await leaveInn();
+        const order = ['alley', 'balcony', 'eaves', 'ridge'];
+        for (const sid of order) {
+          if (S.vars()?.spots?.[sid]) continue;
+          const g = S.beats.glints.find((x) => x.id === sid);
+          await flyTo(g.pos.clone().setY(g.pos.y - 0.35), 62, 1.0, 1.0);
+          await tick(6);
+          if (!G.interact.current) throw Error('search spot ' + sid + ' no interact at ' + P.pos.toArray());
+          await tap('KeyE');
+          for (let k = 0; k < 40 && !S.vars()?.spots?.[sid]; k++) await tap('Enter');
+          if (sid === 'balcony' && !pictures.nightSearch) snap('nightSearch');
+        }
       } else if (id === 'course') {
         const p = get('practice');
         await walk(p, 1.8);
         await tick(6);
-        for (let j = 0; j < 3; j++) {
+        for (let j = 0; j < 5; j++) {
           const g = S.scenes.hoopPos(j);
           notes.push({ hoop: j, meters: await fly(g, 0) });
           await tick(6);
         }
+        for (let k = 0; k < 60 && (G.dialogue.active || S.current()?.id === id); k++) await tap('Enter');
+      } else if (id === 'stopStart') {
+        // full speed into the coral ring, stop dead inside it, kick off again
+        for (let n = 0; n < 5 && S.current()?.id === id; n++) {
+          const ring = S.beats.stopRing().position.clone();
+          const start = ring.clone().add(new V3(-24, 0, 9));
+          await flyTo(start, ring.y, 0, 1.5);
+          for (let i = 0; i < 400 && !S.beats.lesson.armed; i++) {
+            const dx = ring.x - P.pos.x,
+              dz = ring.z - P.pos.z;
+            setCam(Math.atan2(-dx, -dz), -0.1);
+            key('KeyW', true);
+            key('Space', P.pos.y < ring.y - 0.6);
+            key('KeyC', P.pos.y > ring.y + 0.6);
+            await tick();
+          }
+          off();
+          for (let i = 0; i < 80 && S.beats.lesson.phase !== 'held'; i++) {
+            key('KeyS', true);
+            await tick();
+          }
+          off();
+          for (let i = 0; i < 60 && S.beats.lesson.phase === 'held'; i++) {
+            key('KeyW', true);
+            await tick();
+          }
+          off();
+          await tick(4);
+          notes.push({ stop: n, stops: S.vars()?.stops });
+        }
+        for (let k = 0; k < 60 && (G.dialogue.active || S.current()?.id === id); k++) await tap('Enter');
+      } else if (id === 'letGo') {
+        // high over the field: let go of the broom, call it back before the ground
+        for (let n = 0; n < 5 && S.current()?.id === id; n++) {
+          if (!P.onBroom) {
+            await tap('KeyF');
+            await tick(15);
+          }
+          await altitude(G.world.heightAt(P.pos.x, P.pos.z) + 12);
+          for (let i = 0; i < 60 && Math.abs(P.broom.speed) > 0.5; i++) {
+            key('KeyS', true);
+            await tick();
+          }
+          off();
+          await tick(4);
+          await tap('KeyF');
+          await tick(12);
+          if (n === 0 && !pictures.letGo) snap('letGo');
+          await tap('KeyF');
+          await tick(14);
+          notes.push({ drop: n, drops: S.vars()?.drops, onBroom: P.onBroom });
+        }
+      } else if (id === 'bottle') {
+        await tap('Digit4');
+        const bp = new V3();
+        for (let k = 0; k < 8 && S.current()?.id === id; k++) {
+          S.beats.bottle().getWorldPosition(bp);
+          bp.y += 0.18;
+          await castAt(bp);
+          await tick(10);
+        }
+      } else if (id === 'residents') {
+        if (P.pos.z > -462) {
+          await walk(get('gate').add(new V3(0, 0, -6)), 1.6);
+          await walk(get('gate').add(new V3(0, 0, -28)), 2);
+        }
+        for (const rid of ['resident1', 'resident2', 'resident3']) {
+          const p = G.npcs.posOf(rid, new V3()) || get(rid);
+          await walk(p, 2.0);
+          await tick(8);
+          if (!G.interact.current) throw Error('resident ' + rid + ' no interact');
+          await tap('KeyE');
+          for (let k = 0; k < 60 && !S.vars()?.asked?.[rid]; k++) await tap('Enter');
+        }
+        await tick(10);
       }
       if (id === S.current()?.id)
         throw Error('step stuck ' + id + ' ' + JSON.stringify(S.debug()) + ' mode ' + G.mode);

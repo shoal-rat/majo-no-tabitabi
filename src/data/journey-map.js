@@ -19,7 +19,21 @@ export const JOURNEY_ANCHORS = {
   innDesk: place(-2119, -510),
   innRoom: place(-2116, -521),
   shop: place(-2173.55, -522.4),
-  practice: place(-2202, -405)
+  practice: place(-2202, -405),
+  // episode two, as the novel tells it (story/mages-beats.js): the guard inside the gate, the two signs, the three
+  // shops that turn her away, the cheap inn's roof window, the market where she asks around, the old witch's alley,
+  // the bottle on the field shed's ridge
+  gateGuard: place(-2155.5, -468),
+  signs: place(-2165.5, -471),
+  jeweller: place(-2150, -531, Math.PI),
+  grandInn: place(-2202, -502.5),
+  innRoof: place(-2116.6, -512, 0, 'roof'),
+  market: place(-2163, -517),
+  resident1: place(-2157, -511, -1.2),
+  resident2: place(-2167, -529, 2.6),
+  resident3: place(-2136, -517, 1.6),
+  oldWitch: place(-2188, -492, 1.5),
+  bottle: place(-2184, -394)
 };
 export const ROAD_ACROSS = [
   [2165, -110],

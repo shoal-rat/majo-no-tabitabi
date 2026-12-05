@@ -8,8 +8,23 @@ import { createCast } from './episode-cast.js';
 import { createScenes } from './episode-scenes.js';
 import { createFranMeteor } from './fran-meteor.js';
 import { createFranSpar } from './fran-spar.js';
+import { createMagesBeats } from './mages-beats.js';
 import { storyOutfit, outfitById } from '../data/outfits.js';
 
+// Episode two before the novel round (2026-12): its step ids in their old order. Saves from then keep only the index;
+// they resume at the same step id in today's longer list (story.start, migrateSteps).
+const OLD_MAGES = ['lake', 'wilds', 'gate', 'collision', 'repair', 'inquire', 'lodge', 'teach', 'course', 'praise', 'clue', 'return', 'hat', 'depart'];
+/** Move a pre-2026-12 episode-two save to the same step id in the current list (pure; the acceptance test calls it). */
+export function migrateSteps(state, defs) {
+  const m = state?.quests?.mages;
+  if (!m || m.sid || m.state !== 'active') return false;
+  const id = OLD_MAGES[m.step];
+  const k = defs.mages.steps.findIndex((s) => s.id === id);
+  if (k < 0) return false;
+  m.step = k;
+  m.sid = id;
+  return true;
+}
 const S = {
   busy: false,
   session: 0,
@@ -89,11 +104,22 @@ async function interact() {
     await syncOutfit();   // wardrobe: a story beat is played in the story's clothes
     if (!checkpoint()) return;
     if (step.id === 'repair') {
+      await G.dialogue.play('repairStart', { npc: 'saya' });
+      if (!checkpoint()) return;
       await S.scenes.repair();
       if (!checkpoint()) return;
       G.state.flags.majo_repaired = true;
       G.structures?.places?.accidentRoof?.setRepaired?.(true);
+      await G.dialogue.play('repair', { npc: 'saya' });
+      if (!checkpoint()) return;
+    } else if (step.id === 'roofWindow') {
+      await G.dialogue.play('roofWindow', { cam: false });
+      if (!checkpoint()) return;
+      await S.beats.ladder();
+      if (!checkpoint()) return;
     } else {
+      if (step.id === 'heal') await S.beats.heal();
+      if (!checkpoint()) return;
       if (step.action === 'object') G.player.playAction?.('interact', { face: S.target(step) });
       if (step.id === 'hat') G.player.playAction?.('give', { face: S.target(step) });
       await G.dialogue.play(
@@ -106,7 +132,12 @@ async function interact() {
       S.grant(step.grant);
       if (step.id === 'honest') G.state.selectedSpell = 'wind';
       if (step.id === 'invest') G.ui?.banner?.(t('story.ui.title'), t('story.ui.badge'));
-      if (step.id === 'hat') G.ui?.toast?.(t('story.ui.gift'), { icon: 'item' });
+      if (step.id === 'hat') {
+        G.ui?.toast?.(t('story.ui.gift'), { icon: 'item' });
+        setTimeout(() => G.ui?.toast?.(t('story.ui.brooch'), { icon: 'item', dur: 3 }), 1600);
+      }
+      if (step.id === 'lodge') G.ui?.toast?.(t('story.ui.lost'), { icon: 'item', dur: 3.5 });
+      if (step.id === 'lastNight') S.beats.hour('dawn', true);
     }
     step.after?.();
     G.quests.advance(quest);
@@ -145,7 +176,9 @@ const journalNotes = [
   'majo_trial_lake',
   'majo_named',
   'journey_eclipse_peak',
+  'majo_signs',
   'majo_repaired',
+  'majo_coin',
   'majo_saya_hat',
   'majo_finished',
 ];
@@ -160,6 +193,8 @@ export const storySystem = {
     S.spar = createFranSpar(S);
     S.finale = createFranMeteor(S);
     S.scenes = createScenes(S);
+    S.beats = createMagesBeats(S);
+    S.migrateSteps = (state) => migrateSteps(state, G.quests.defs);
     G.quests.bind();
     G.events.on('player:outfit', () => S.npcs.accessories());
     G.interact.add({
@@ -237,6 +272,11 @@ export const storySystem = {
       }
       G.state.story.trialLakeEdition = 1;
     }
+    // episode two retold at the novel's depth (2026-12): old saves keep their step by id
+    if (!G.state.story.novelEdition) {
+      migrateSteps(G.state, G.quests.defs);
+      G.state.story.novelEdition = 1;
+    }
     // the invest grant (thunder and earth, small forms) for saves named before Fran taught them. Levels are never
     // lowered: a save that already holds charged forms keeps them; new ones come from the page trials.
     if (G.state.flags.majo_named) for (const id of ['earth', 'thunder']) G.state.spells[id] = Math.max(1, G.state.spells[id] || 0);
@@ -258,11 +298,13 @@ export const storySystem = {
     G.quests.restoreAll();
     applyWorld();
     S.scenes.reset(S.current()?.id || '');
+    S.beats.reset(S.current()?.id || '', true);
   },
   update(dt) {
     if (!G.started) return;
     S.npcs.update(dt);
     S.scenes.update(dt);
+    S.beats.update(dt);
     S.spar.tick(dt);
     S.finale.tick(dt);
     G.quests.update(dt);

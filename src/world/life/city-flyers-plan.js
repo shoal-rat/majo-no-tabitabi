@@ -268,12 +268,12 @@ export function activeKeepOut(G, plan, out) {
   const step = G.story?.current?.()?.id || '';
   const P = JOURNEY_POI;
   // the accident: the crash roof and the path Saya and the heroine take into it
-  if (step === 'collision' || step === 'repair') out.push({ id: 'roof', x: P.roof.x, z: P.roof.z, r: 34, y0: -1e9, y1: 1e9 });
+  if (step === 'collision' || step === 'repair' || step === 'heal' || step === 'search' || step === 'searchEnd') out.push({ id: 'roof', x: P.roof.x, z: P.roof.z, r: 34, y0: -1e9, y1: 1e9 });
   else out.push({ id: 'roof', x: P.roof.x, z: P.roof.z, r: 12, y0: -1e9, y1: 1e9 });
   // the inn (its interior is a story room)
   out.push({ id: 'inn', x: P.inn.x, z: P.inn.z, r: P.inn.r + 2, y0: -1e9, y1: plan.ground + 24 });
   // the practice field during the lesson and the ring course
-  if (step === 'teach' || step === 'course' || step === 'praise') out.push({ id: 'practice', x: plan.practice.x, z: plan.practice.z, r: plan.practice.r + 45, y0: -1e9, y1: plan.practice.y + 70 });
+  if (['teach', 'course', 'stopStart', 'letGo', 'praise', 'bottle', 'wrists'].includes(step)) out.push({ id: 'practice', x: plan.practice.x, z: plan.practice.z, r: plan.practice.r + 45, y0: -1e9, y1: plan.practice.y + 70 });
   // the gate fly-through (and the parting there)
   if (step === 'gate' || step === 'depart') out.push({ id: 'gate', x: plan.gate.x, z: plan.gate.z, r: 42, y0: -1e9, y1: plan.gate.y + Math.max(40, plan.gate.h + 25) });
   return out;

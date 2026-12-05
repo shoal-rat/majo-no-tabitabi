@@ -242,7 +242,8 @@ piece is drawn in code here and none reproduces either show's cards, logos or le
 The cameo shows a painted head-and-shoulders 立绘 of the speaker: a 2D anime illustration made with the Codex CLI image
 tool (the director's call), replacing the earlier renders of the 3D models. Out: `assets/textures/ui/ui_portrait_<id>.webp`
 (320×400 with alpha, 13–24 KB, manifest `ui_portrait_<id>`, licence "original (generated)", `generated: true`):
-`elaina_apprentice`, `elaina_elaina`, `fran`, `saya`, `mother`, `father`, `exam`, `innkeeper`.
+`elaina_apprentice`, `elaina_elaina`, `fran`, `saya`, `mother`, `father`, `exam`, `innkeeper`; since the novel-depth
+episode two also `gateGuard`, `jeweller`, `clerk`, `oldWitch`, `resident1`, `resident2`, `resident3`.
 - `G.ui.portraitOf(who) -> url | null` (`dialogue.js portraitOf`): the manifest picture for a story speaker id; Elaina's
   follows `G.player.outfit` (the witch's robe when that outfit has none). `story/dialogue.js` passes it as
   `say({ portrait })`; speakers without a picture (roadside travellers, the narrator has no cameo) keep the glyph.

@@ -146,3 +146,35 @@ Played from a mid-game state (`debugSkipTo` m4 / m5 / m6 steps) with real input 
 - npcs.js creates cast / folk actors with `animLod: true` (pose every 2nd frame beyond 60 m, every 4th beyond 100 m).
 - The folk tone edits (`toneOf`: Onepice / Shoes / Hair / Body / Face) and the hidden Kanzashi work on the slots of the
   merged character parts (`celSlotsOf`, `hideCelParts`); separate materials (`?castmerge=0`) keep the old path.
+
+## Episode two at the light novel's depth (2026-12, as built)
+The director asked for episode two (`mages`, 「第二话 魔法使之国」) to carry the plot, places, dialogue and staging of the
+light novel's first chapter instead of the short version. Every line is written fresh for the game (names and terms
+only are shared); `tools/acceptance` and a phrase-overlap check guard that.
+- **Steps** (`src/story/questdefs.js`, 30 now, ids of the old 14 kept): lake · wilds · gate · guard (the gate guard and
+  his welcome) · signs (two signs inside the gate: fly freely / mind the roofs) · roofs (four shop plaques on the roofs,
+  counted) · collision · repair · heal (time turned back on Saya's scrapes) · inquire (the diner) · jeweller · grandInn
+  (dusk, turned away) · roofWindow (the cheap inn is entered through its roof hatch: ladder slip cutscene) · lodge (the
+  registration form, a choice of nights and the witch half-price box; the brooch is found missing) · search (night: four
+  glints over the roofs, Saya's lantern) · searchEnd · room (keys, cheeks, the kneeling plea, the sister from 东国) ·
+  teach · course (five-ring arc) · stopStart (stop dead inside the coral ring, kick off again, twice) · letGo (let go of
+  the broom high up and call it back before the ground, twice) · praise · bottle (wind at a bottle on the shed ridge) ·
+  wrists · residents (three people at the market, afternoon) · clue (the old witch wants a gold coin) · return · hat
+  (the matching spare hat; the brooch comes back) · lastNight (to dawn) · depart. Nothing was taken out: the crash, the
+  tile repair and the ring course stay.
+- **Saves**: `G.state.quests[id]` gains `sid` (the step id). `quests.restoreAll` remaps a stored index by `sid` when the
+  list changes; `story.migrateSteps` moves a pre-2026-12 `mages` index through the frozen old id list once
+  (`G.state.story.novelEdition`). Old saves resume at the same step id; no new save keys.
+- **Beats** (`src/story/mages-beats.js`, `S.beats`): the props built once near the city (signs, roof plaques with
+  pictograms, roof hatches, the inn ladder, the field shed and bottle, the stop ring, glints, a lantern, the moon, a coin),
+  multi-target markers (`targets(c)`), the playable lessons (stop ring, let-go, wind at the bottle), the market questions,
+  the ladder and heal scenes, and the story clock: steps with `hour` (dusk, night, morning, afternoon, dawn) move
+  `flags.journey_sun_offset` under a short fade and snap the sky (`G.journeyWeather.snapSky()`); night steps use the
+  `moonlit` weather cue.
+- **Cast** (`src/data/journey-cast.js`): gate guard, jeweller, grand-inn clerk, old witch, three residents and a roof
+  neighbour reuse journey bodies recoloured per cel slot (`CAST_TINT`, `paintActor`; `CAST_HAIR` sets a hair colour
+  outright). `CAST_FLYERS` get a broom. Saya sits on the bed in the room scenes and gets down to the floor to kneel; the
+  hat scene puts the spare hat on her mid-scene (`G.npcs.sayaHat()`).
+- **Test**: `journey-story.mjs` walks every new step with real inputs (plaques by flight, the night search, the ring
+  lesson by braking and kicking off, the let-go by dismounting mid-air, the bottle with a wind cast, the residents by
+  talking) and checks the old-index migration for four legacy steps. About a minute.

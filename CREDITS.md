@@ -106,7 +106,7 @@
 
 - `char_akari` [制作工具](tools/costume/wardrobe-build.mjs)
 - `sfx_broom_tailwind`
-- `lettering_zh_title`、`lettering_zh_plaque_shrine`、`lettering_zh_banner_sun`、`lettering_zh_banner_fox`、`ui_outfit_swim_a`、`ui_outfit_swim_b`、`ui_outfit_apprentice`、`ui_outfit_elaina`、`ui_portrait_elaina_apprentice`、`ui_portrait_elaina_elaina`、`ui_portrait_fran`、`ui_portrait_saya`、`ui_portrait_mother`、`ui_portrait_father`、`ui_portrait_exam`、`ui_portrait_innkeeper`
+- `lettering_zh_title`、`lettering_zh_plaque_shrine`、`lettering_zh_banner_sun`、`lettering_zh_banner_fox`、`ui_outfit_swim_a`、`ui_outfit_swim_b`、`ui_outfit_apprentice`、`ui_outfit_elaina`、`ui_portrait_elaina_apprentice`、`ui_portrait_elaina_elaina`、`ui_portrait_fran`、`ui_portrait_saya`、`ui_portrait_mother`、`ui_portrait_father`、`ui_portrait_exam`、`ui_portrait_innkeeper`、`ui_portrait_gateGuard`、`ui_portrait_jeweller`、`ui_portrait_clerk`、`ui_portrait_oldWitch`、`ui_portrait_resident1`、`ui_portrait_resident2`、`ui_portrait_resident3`
 - `char_akari_swim_b`、`char_akari_swim_a` [制作工具](tools/costume/wardrobe-build.mjs)
 - `sky_traveller_cloudbank`
 - `char_fran`、`char_saya`、`char_elaina_mother`、`char_innkeeper`、`char_exam_witch`、`char_elaina`、`char_elaina_father`、`char_elaina_apprentice`、`char_elaina_swim_a`、`char_elaina_swim_b` [制作工具](tools/journey/build-cast.mjs)

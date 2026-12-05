@@ -7,11 +7,16 @@ const starOffsets = [
   [2.5, 2.7, -7],
   [7, 2.15, -2],
 ];
+// the first broom lesson: five rings on one clean arc (round 2026-12, novel ep2: turn by shifting her weight, not by
+// hauling the handle), from the field's middle round to the north-west where the old three-ring course stood
 const flightOffsets = [
-  [0, 3, -13],
-  [-12, 4.7, -32],
-  [-34, 3.6, -41],
+  [-10.2, 3.0, -10.4],
+  [-6.1, 3.8, -23.6],
+  [-12.4, 4.6, -35.8],
+  [-25.6, 4.0, -39.9],
+  [-37.8, 3.4, -33.6],
 ];
+const RINGS = flightOffsets.length;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const effect = (p, color, scale = 0.7) => G.fx?.burst?.('summon', p, { color, scale });
 function material(color, lit = false) {
@@ -48,7 +53,7 @@ export function createScenes(S) {
   const course = new T.Group();
   group.add(course);
   const hoops = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < RINGS; i++) {
     const frame = new T.Group();
     course.add(frame);
     const torus = ring(frame, 2.65, 0.065, 0x99dbc6);
@@ -156,7 +161,7 @@ export function createScenes(S) {
     return at('franTrial', starOffsets[Math.min(i, 2)]);
   }
   function hoopPos(i) {
-    return at('practice', flightOffsets[Math.min(i, 2)]);
+    return at('practice', flightOffsets[Math.min(i, RINGS - 1)]);
   }
   function reset(id) {
     key = id;
@@ -189,9 +194,10 @@ export function createScenes(S) {
     }
     if (course.visible)
       hoops.forEach(({ frame }, i) => {
+        // each ring faces along the arc (the tangent: from the ring before to the ring after)
+        const prev = hoopPos(Math.max(0, i - 1)), next = hoopPos(Math.min(RINGS - 1, i + 1));
         frame.position.copy(hoopPos(i));
-        const next = hoopPos(i === 2 ? 1 : i + 1);
-        frame.lookAt(next.x, frame.position.y, next.z);
+        frame.lookAt(frame.position.x + next.x - prev.x, frame.position.y, frame.position.z + next.z - prev.z);
       });
   }
   function progress(name, value) {
@@ -269,7 +275,7 @@ export function createScenes(S) {
       lastP = null;
       return;
     }
-    if (count < 3) {
+    if (key === 'course' && count < RINGS) {
       const goal = hoopPos(count),
         previous = lastP || P.pos,
         delta = P.pos.clone().sub(previous);
@@ -391,7 +397,8 @@ export function createScenes(S) {
     const v = S.vars() || {};
     if (id === 'practice') practice(dt, v);
     if (id === 'storm' && G.mode === 'play') storm(dt, v);
-    if (id === 'course' && G.mode === 'play') training(dt, v);
+    // Saya rides a length behind her through all three broom lessons
+    if ((id === 'course' || id === 'stopStart' || id === 'letGo') && G.mode === 'play') training(dt, v);
     if (id === 'repair') animateRepair(dt);
   }
   reset('');
