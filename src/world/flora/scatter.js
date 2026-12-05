@@ -4,6 +4,7 @@ import { noise2, mulberry32, smoothstep } from '../../core/util.js';
 import { FIELD_LIMIT, JOURNEY_POI, journeyIndoor } from '../../data/journey-map.js';
 import { TRIAL_LAKE, floodedTrialHeight, trialViewHeight, trialViewOpening } from '../trial-lake.js';
 import { plantForestStands } from './forest-stands.js';
+import { plantDeepwood } from './deepwood.js';
 import { crownColors, treeCommunity } from './travel-canopy.js';
 import { WAYSIDES } from '../../data/waysides.js';
 import { bellPaving } from '../../data/bellcrown.js';
@@ -187,6 +188,9 @@ export function scatter(world, density = 1) {
       else if(rng()<.07)plant('logMoss',ox,oz,.68+rng()*.54,stone,.1,true);
       else plant(rng()<.76?'fern1':'bush3',ox,oz,.53+rng()*.63,undergrowth);
     });
+  // Episode three's deep wood: its own rules (flora/deepwood.js), full stem density like the stands above
+  plantDeepwood(world, plant, { crowns, petals, undergrowth, stone, bluebell: palette([0x6f7fd6, 0x7f86da, 0x8c7fd2, 0x9aa2e2]),
+    shrub: palette([0x6c8a48, 0x7a9152, 0x5f7d45]) });
   // Reeds follow two short stretches of contour on each island. Select mild banks
   // by their flooded survey even when the scene initially loads in its dry state.
   for (const island of TRIAL_LAKE.islands) {

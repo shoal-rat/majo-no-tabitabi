@@ -20,6 +20,9 @@ export default {
     inn: '沙耶工作的旅馆',
     bellkeep: '彩窗高堂',
     practice: '城外的练习草地',
+    deepwood: '不见天日的森林',
+    flowersea: '林中花海',
+    crown: '塔冠之国',
     sea: '外海'
   },
   sub: {
@@ -38,6 +41,9 @@ export default {
     inn: '街角的小旅馆',
     bellkeep: '越过屋群能看见的高窗',
     practice: '沙耶练习驾驭扫帚的地方',
+    deepwood: '树冠合拢的地方，只漏下零碎的光',
+    flowersea: '没有人照料，却开得比哪里都好',
+    crown: '山顶一圈石墙，墙上一圈塔',
     sea: '旅图的边缘'
   },
   river: { eastbrook: '草原溪', westbrook: '山麓溪' },

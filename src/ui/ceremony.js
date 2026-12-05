@@ -5,6 +5,7 @@ import { t, raw, has } from '../core/i18n.js';
 import { UI, K, el, tel, clear, fmtTime, hintLine, pushModal, popModal, enterMenuMode, leaveMenuMode, sfx, codeLabel, layoutFlag } from './dom.js';
 import { icon, EL_COLOR, ELEMENTS } from './icons.js';
 import { addCss } from './style.js';
+import { clientDownloadUrl } from '../data/client-download.js';
 
 addCss(`
 /* ---- learnSpell: starlight rays, a brass astrolabe round the element's ring, the serif name over an ornament ---- */
@@ -78,6 +79,15 @@ addCss(`
 .en-roll .seal { margin-top: 26u; width: 56u; height: 56u; font-size: 24u; }
 .en-go { position: absolute; left: 0; right: 0; bottom: 26u; text-align: center; font: 400 13u/22u var(--fb); color: rgba(255,247,232,.7); letter-spacing: .14em; opacity: .8; }
 .en-go .keycap { margin: 0 5u; }
+/* the trial edition's last card (episode three): the way to the desktop client (src/data/client-download.js) */
+.en-dl { position: absolute; left: 0; right: 0; bottom: 64u; display: flex; flex-direction: column; align-items: center; gap: 14u; opacity: 0; transform: translateY(8u); transition: opacity 1s, transform 1s; }
+.en-dl.on { opacity: 1; transform: none; }
+.en-dl .tx { font: 400 15u/1.6 var(--fb); letter-spacing: .08em; color: rgba(255,247,232,.82); }
+.en-dl .dlb { display: inline-flex; align-items: center; justify-content: center; min-width: 300u; min-height: 58u; padding: 0 34u; border-radius: 6u; box-sizing: border-box;
+  font: 700 24u/1 var(--fd); letter-spacing: .3em; margin-right: -.3em; text-decoration: none; color: #1d1a14; cursor: pointer;
+  background: linear-gradient(180deg, #fff3d0, var(--brass2) 55%, var(--brass)); box-shadow: 0 0 0 1u rgba(255,243,208,.6), 0 6u 22u rgba(0,0,0,.45), 0 0 26u rgba(236,217,164,.35); }
+.en-dl .dlb:hover { filter: brightness(1.08); }
+.en-dl .dlb.off { cursor: default; color: rgba(255,247,232,.72); background: rgba(255,247,232,.08); box-shadow: 0 0 0 1u rgba(236,217,164,.45); letter-spacing: .2em; font-size: 20u; }
 `);
 
 /** After a reveal: the heroine prays, then tries the new element's gesture (no spell leaves; art reveals only pray). */
@@ -210,6 +220,18 @@ export function createCeremony(host, stage) {
       const fin = el('span', 'seal en-fin', R, t('ui.ending.fin'));
       const go = el('div', 'en-go', R);
       const lines = Array.isArray(data.lines) ? data.lines : data.text ? [data.text] : [];
+      // the trial edition's end (data.download): a message and the download button on the last card
+      let dlBox = null;
+      function showDownload() {
+        if (!data.download || dlBox) return;
+        dlBox = el('div', 'en-dl', R);
+        tel('div', 'tx', dlBox, 'ui.ending.trial');
+        const url = clientDownloadUrl();
+        const b = el(url ? 'a' : 'span', 'dlb' + (url ? '' : ' off'), dlBox, t(url ? 'ui.ending.download' : 'ui.ending.downloadSoon'));
+        if (url) { b.href = url; b.target = '_blank'; b.rel = 'noopener'; } else b.setAttribute('aria-disabled', 'true');
+        b.addEventListener('click', (e) => e.stopPropagation());
+        requestAnimationFrame(() => requestAnimationFrame(() => dlBox?.classList.add('on')));
+      }
       const vertical = data.vertical ?? !!layoutFlag('vertical', true);
       let phase = 'lines', i = -1, timer = 0, roll = null, y = 0, rollH = 0, done = false, held = 0;
 
@@ -295,7 +317,7 @@ export function createCeremony(host, stage) {
             y += rdt * UI.u * (fast ? 260 : 42);
             const end = rollH + UI.h * 0.36;          // the thanks + seal come to rest a little below the centre
             if (K.cancel() || K.code('Enter') || K.code('NumpadEnter')) y = end;   // skip the roll
-            if (y >= end) { y = end; phase = 'end'; timer = 0; hintFor('ui.ending.continue'); }
+            if (y >= end) { y = end; phase = 'end'; timer = 0; hintFor('ui.ending.continue'); showDownload(); }
             roll.style.transform = `translateY(${(-y).toFixed(1)}px)`;
           } else if (phase === 'end') {
             if (timer > 1 && (K.confirm() || K.cancel())) finish();

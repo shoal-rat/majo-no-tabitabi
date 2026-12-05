@@ -382,7 +382,8 @@ name and a two-line description; the worn card is sealed 「着」 (Worn).
 **Who chooses (owner's decisions, keep them).** Elaina is 14–15 in episode one and a grown travelling witch after the
 three-year skip, so the swimsuits open only after both episodes (`majo_finished`, the free travel after the credits).
 `src/data/outfits.js`:
-- `storyOutfit(state)`: `'apprentice'` before her naming, `'elaina'` from `majo_named`, `null` once `majo_finished`.
+- `storyOutfit(state)`: `'apprentice'` before her naming, `'elaina'` from `majo_named`, `null` once `majo_finished`;
+  `'elaina'` again while episode three (`flowers`, after `majo_finished`) is active (2026-12).
 - `journeyOutfit(state)` (load, title preview, `player.start`): the story's outfit while it chooses; afterwards the saved
   `G.state.outfit` if it is unlocked, else `'elaina'`.
 - `outfitUnlocked(o, state)`: `o.unlock` flag set → the 衣装 page lets the player pick it. The API (`G.player.setOutfit`) does

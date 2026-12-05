@@ -1,5 +1,6 @@
 // This script is injected into the test page. The main route only sends player inputs.
 // Separate postgame regression cases may place the player back at Fran's clearing.
+// 'first' = a new game up to the lodge in episode two; 'last' = from that save through episode three to the credits.
 window.playTwo = async function (part) {
   const G = __game,
     R = __rigClock,
@@ -306,6 +307,24 @@ window.playTwo = async function (part) {
     }
     return traveled;
   }
+  // ---- episode three -------------------------------------------------------------------------------------------------
+  /** Read through whatever scene is running (dialogue, a staged shot, a fade) until `done()` or it ends. */
+  async function through(done, n = 220) {
+    off();
+    for (let k = 0; k < n && !done(); k++) {
+      if (G.dialogue.active) await tap('Enter');
+      else await tick();
+    }
+  }
+  const ground = () => G.world.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.5);
+  /** Down onto the ground from a flight (talk() would otherwise step off the broom high up). */
+  async function land() {
+    if (!P.onBroom) return;
+    await altitude(ground() + 0.5);
+    await tap('KeyF');
+    await tick(18);
+  }
+  const crownInside = () => Math.abs(P.pos.x + 1266) < 7.5 && Math.abs(P.pos.z - 459) < 10 && P.pos.y < 56;
   async function castAt(p) {
     const side = new G.THREE.Vector3(0, 0, 6);
     const q = p.clone().add(side);
@@ -434,7 +453,7 @@ window.playTwo = async function (part) {
     // a named save loads with the small forms it had: nothing is raised to the charged forms on load any more
     if (part === 'last' && Object.values(G.state.spells).some((n) => n > 1)) throw Error('load raised spells ' + JSON.stringify(G.state.spells));
     let count = 0;
-    while (S.current() && ++count < 90) {
+    while (S.current() && ++count < 140) {
       const step = S.current(),
         id = step.id;
       if (part === 'first' && id === 'lodge') {
@@ -452,7 +471,7 @@ window.playTwo = async function (part) {
         brooch: G.player.rig?.model?.getObjectByName('Journey_Brooch')?.scale.x,
         sayaHat: S.npcs.get('saya')?.actor?.model?.getObjectByName('Journey_ApprenticeHat')?.scale.x,
       });
-      if (['book', 'duel', 'promise', 'lodge'].includes(id)) {
+      if (['book', 'duel', 'promise', 'lodge', 'woods', 'paper'].includes(id)) {
         const expected = G.state.flags.majo_named ? 'elaina' : 'apprentice';
         for (let i = 0; i < 140 && P.outfit !== expected; i++) {
           await tick();
@@ -461,8 +480,31 @@ window.playTwo = async function (part) {
         if (P.outfit !== expected) throw Error(id + ' outfit ' + P.outfit + ', expected ' + expected);
         notes.push({ id, outfit: P.outfit });
       }
+      // episode three: the talk and look steps need a way in first (the inn, out over the wall, down from the flight)
+      if (id === 'inn') {
+        await flyTo(get('crownInn').add(new V3(0, 0, 1.5)), 76, 0.3, 1.2);
+        await land();
+        await walk(get('crownInn').add(new V3(0, 0, -4.5)), 1.2);
+      }
+      if (id === 'dawnGate') {
+        if (crownInside()) await walk(get('crownInn').add(new V3(0, 0, 1)), 1.2);
+        await flyTo(get('seniorGuard').add(new V3(0, 0, -3)), 76, 0.4, 1.5);
+        await land();
+      }
+      if (id === 'paper') await through(() => !S.busy && G.mode === 'play', 120);
+      if (['girl', 'stopped', 'field'].includes(id)) await land();
       if (step.action) {
         await talk(id);
+        if (id === 'girl' && S.flowers.bouquet() !== 'elaina') throw Error('bouquet not given: ' + S.flowers.bouquet());
+        if (id === 'girl') notes.push({ girlFade: S.flowers.fade, bouquet: S.flowers.bouquet() });
+        if (id === 'field') {
+          // the return is drained of colour around the field (flowers-beats.js grey grade): only the girl's bloom stays red
+          if (S.flowers.grey < 0.9) throw Error('field not greyed: ' + S.flowers.grey);
+          snap('greyField');
+        }
+        if (id === 'contraband' && (!G.state.flags.majo_crown || S.flowers.bouquet() === 'elaina')) throw Error('bouquet kept at the gate');
+        if (id === 'paper' && (S.current() || !Q.isDone('flowers'))) throw Error('paper step did not end the episode');
+        if (id === 'paper' && S.flowers.grey) throw Error('the grey grade outlived the field');
         if (id === 'invest') {
           // spell-tiers: Fran teaches small forms only. Thunder and earth at level 1; nothing charged
           // (tier 2 comes from the page trials, src/gameplay/wilds-pages.js)
@@ -643,6 +685,81 @@ window.playTwo = async function (part) {
           await castAt(bp);
           await tick(10);
         }
+      } else if (id === 'woods') {
+        // over the plain to the deep wood's west edge; her thought there, then she sinks under the canopy
+        notes.push({ id, meters: await fly(get('woodEdge'), 24) });
+        await through(() => S.current()?.id !== id && !S.busy);
+        const under = P.pos.y - G.world.heightAt(P.pos.x, P.pos.z);
+        if (under > 9) throw Error('not under the canopy: ' + under);
+      } else if (id === 'canopy') {
+        // the four light shafts along the lane, low under the leaves
+        for (let k = 0; k < 6 && S.current()?.id === id; k++) {
+          const left = Q.targets('flowers');
+          if (!left.length) break;
+          notes.push({ glint: k, meters: await fly(left[0], 3) });
+          await through(() => !G.dialogue.active, 40);
+          if (k === 1) {
+            if (!pictures.underCanopy) snap('underCanopy');
+            // the soft ceiling: climbing hard does not take her out through the leaves
+            key('Space', true);
+            await tick(60);
+            key('Space', false);
+            const over = P.pos.y - G.world.heightAt(P.pos.x, P.pos.z);
+            if (over > 11.6) throw Error('climbed through the canopy: ' + over);
+            notes.push({ ceiling: Math.round(over * 10) / 10 });
+            await altitude(G.world.heightAt(P.pos.x, P.pos.z) + 4);
+          }
+        }
+        await through(() => S.current()?.id !== id && !S.busy);
+      } else if (id === 'snag') {
+        await fly(get('snag'), 3.5);
+        await through(() => S.flowers.snag.on && !S.busy && !G.dialogue.active, 120);
+        if (!S.flowers.snag.on) throw Error('snag did not hook');
+        if (!pictures.snag) snap('snag');
+        // forward is held fast; backing off frees the hat
+        const at = P.pos.clone();
+        key('KeyW', true);
+        await tick(30);
+        key('KeyW', false);
+        if (P.pos.distanceTo(at) > 1.2) throw Error('snag let her through');
+        for (let i = 0; i < 160 && !S.vars()?.freed && !S.busy; i++) {
+          key('KeyS', true);
+          await tick();
+        }
+        off();
+        await through(() => S.current()?.id !== id && !S.busy);
+      } else if (id === 'meadow') {
+        // on along the lane (the trunks keep off it), out into the clearing
+        for (const [x, z] of [[-1458, 226], [-1414, 244]]) if (!S.busy) await fly(new V3(x, G.world.heightAt(x, z), z), 3.5);
+        await fly(get('meadow'), 4);
+        await through(() => G.dialogue.active, 120);
+        if (!pictures.meadowReveal) snap('meadowReveal');
+        await through(() => S.current()?.id !== id && !S.busy);
+      } else if (id === 'crown') {
+        notes.push({ id, meters: await fly(get('crownGate'), 30) });
+        await tick(6);
+      } else if (id === 'tour') {
+        const hover = { well: 1.2, belfry: 0.2, rampart: 0.8 };
+        for (const spot of S.flowers.tour) {
+          if (S.vars()?.spots?.[spot.id]) continue;
+          await flyTo(new V3(spot.x, spot.y, spot.z), 78, hover[spot.id], 3.2);
+          await through(() => !!S.vars()?.spots?.[spot.id] && !S.busy, 160);
+          if (!S.vars()?.spots?.[spot.id]) throw Error('tour stop ' + spot.id + ' at ' + P.pos.toArray());
+          if (spot.id === 'belfry' && !pictures.belfry) snap('belfry');
+        }
+      } else if (id === 'grey') {
+        await fly(get('flowerGirl'), 28);
+        await through(() => S.current()?.id !== id && !S.busy);
+        notes.push({ greyFade: S.flowers.fade, cover: Math.round(G.journeyWeather.state.cover * 100) / 100 });
+        if (S.flowers.fade !== 1) throw Error('field not faded on the return');
+      } else if (id === 'rain') {
+        // east over the plain into the rain, past the walker
+        const w = S.npcs.get('walker');
+        let rain = 0;
+        await fly(w?.anchor ? w.pos.clone() : get('walker'), 12, () => (rain = Math.max(rain, G.journeyWeather.state.rain)));
+        await through(() => S.current()?.id !== id && !S.busy);
+        notes.push({ rain: Math.round(rain * 100) / 100 });
+        if (rain < 0.4) throw Error('no rain on the plain: ' + rain);
       } else if (id === 'residents') {
         if (P.pos.z > -462) {
           await walk(get('gate').add(new V3(0, 0, -6)), 1.6);
@@ -662,18 +779,28 @@ window.playTwo = async function (part) {
         throw Error('step stuck ' + id + ' ' + JSON.stringify(S.debug()) + ' mode ' + G.mode);
     }
     if (part === 'last') {
-      // the parting at the gate ends episode two with an epilogue and the credits roll; read through it
-      let endSeen = false;
+      // half a year on, the paper ends episode three (the trial edition's last) with an epilogue and the credits roll;
+      // read through it. Its last card carries the way to the desktop client: not yet (no link) while the setting is empty
+      let endSeen = false,
+        download = null;
       for (let k = 0; k < 1500 && !(endSeen && G.mode === 'play'); k++) {
+        const b = document.querySelector('.en-dl .dlb');
+        if (b && !download) download = { tag: b.tagName, off: b.classList.contains('off'), href: b.getAttribute('href'), text: b.textContent };
         if (G.mode === 'ending') { endSeen = true; await tap('Enter'); } else await tick();
       }
       if (!endSeen || G.mode !== 'play') throw Error('credits roll ' + JSON.stringify({ endSeen, mode: G.mode }));
-      notes.push({ creditsRoll: true });
+      if (!download || !download.off || download.href || download.tag !== 'SPAN') throw Error('download button ' + JSON.stringify(download));
+      notes.push({ creditsRoll: true, download });
       if (
         !Q.isDone('mages') ||
         !Q.isDone('apprentice') ||
+        !Q.isDone('flowers') ||
         !G.state.flags.majo_saya_hat ||
-        !G.state.flags.majo_brooch
+        !G.state.flags.majo_brooch ||
+        !G.state.flags.majo_finished ||
+        !G.state.flags.majo_bouquet ||
+        !G.state.flags.majo_crown ||
+        !G.state.flags.majo_paper
       )
         throw Error('ending state ' + JSON.stringify(S.debug()));
       const canonical = JSON.stringify(G.state.quests),

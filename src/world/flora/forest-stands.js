@@ -14,7 +14,8 @@ const stands = [
   [183,-76,223,130,-.45], [-230,-412,239,154,.41], [-747,-118,239,143,-.29],
   [-1135,-460,254,153,.37], [-1518,-166,253,162,.17], [-1817,-603,231,153,-.40],
   [-715,-591,232,135,.38], [-2041,-846,234,113,.07], [-123,326,241,155,-.27],
-  [897,345,205,137,.17], [491,-692,272,148,-.19], [-1515,246,261,141,.40],
+  [897,345,205,137,.17], [491,-692,272,148,-.19],
+  // [-1515,246] gave way to episode three's deep wood (flora/deepwood.js), planted by its own rules
 ];
 /** 0..1+: elliptical distance to the nearest stand centre line (below ~1.1 the stand may plant trees here). */
 export function standEllipse(x, z) {

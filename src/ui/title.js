@@ -6,6 +6,7 @@ import { icon } from './icons.js';
 import { addCss } from './style.js';
 import { navList, openSheet, confirmBox } from './panels.js';
 import { isIOS, standalone } from './touchenv.js';
+import { clientDownloadUrl } from '../data/client-download.js';
 
 addCss(`
 .mv-title {pointer-events:auto;opacity:0;transition:opacity .55s;color:var(--star);background:#514c45 url("assets/textures/journey/magic-country-title.webp") 60% 45% / cover no-repeat;}
@@ -27,6 +28,9 @@ addCss(`
 .tt-menu .btn .ic {font-size:15u;color:var(--brass2);opacity:.9;}
 .tt-menu .btn:hover,.tt-menu .btn.sel {color:#fffaf0;background:linear-gradient(90deg,rgba(236,217,164,.2),rgba(236,217,164,0) 82%);}
 .tt-menu .info {font:400 13.5u/1.4 var(--fb);color:rgba(246,233,204,.82);margin:0 0 8u 66u;text-shadow:var(--halo);}
+.tt-menu .btn.off {color:rgba(255,247,232,.5);cursor:default;}
+.tt-menu .btn.off .ic {opacity:.45;}
+.tt-menu .info.soon {color:rgba(246,233,204,.6);font-style:italic;}
 .tt-load {bottom:7.8%;width:300u;font:400 13u/1.6 var(--fb);color:rgba(255,247,232,.8);text-shadow:var(--halo);}
 .tt-load .lb {height:2u;margin-top:4u;border-radius:1u;background:rgba(255,247,232,.18);}
 .tt-load i {display:block;height:2u;border-radius:1u;background:linear-gradient(90deg,var(--brass),var(--brass2));box-shadow:0 0 6u rgba(236,217,164,.6);transition:width .25s;}
@@ -79,15 +83,21 @@ export function createTitle(root, stage) {
     tel('div', 'tag', nameBox, 'ui.title.tagline');
     const menu = el('div', 'tt-menu', R);
     const items = [];
-    const add = (id, ic, key, info) => {
+    const add = (id, ic, key, info, infoKey = 'ui.title.saveInfo') => {
       const it = el('div', 'it', menu);
       const b = el('div', 'btn', it); icon(ic, '', b); tel('span', '', b, key);
-      if (info) tel('div', 'info', it, 'ui.title.saveInfo', info);
+      if (info) tel('div', 'info' + (infoKey === 'ui.title.saveInfo' ? '' : ' soon'), it, infoKey, info);
       b._id = id;
       items.push(b);
+      return b;
     };
-    if (hasSave) add('continue', 'resume', 'ui.title.continue', () => ({ place: placeOf(saveInfo), time: fmtTime(saveInfo && saveInfo.playTime) }));
-    add('new', 'brush', 'ui.title.new');
+    // the web edition is a trial (episodes one to three): play it here, or get the desktop client (one shared setting,
+    // src/data/client-download.js; while it is empty the entry says so and does nothing)
+    const download = clientDownloadUrl();
+    add('play', hasSave ? 'resume' : 'brush', 'ui.title.play', hasSave ? () => ({ place: placeOf(saveInfo), time: fmtTime(saveInfo && saveInfo.playTime) }) : null);
+    const dl = add('download', 'map', 'ui.title.download', download ? null : () => ({}), 'ui.title.downloadSoon');
+    if (!download) { dl.classList.add('off'); dl.setAttribute('aria-disabled', 'true'); }
+    if (hasSave) add('new', 'brush', 'ui.title.restart');
     add('settings', 'settings', 'ui.title.settings');
     add('controls', 'journal', 'ui.title.controls');
 
@@ -109,7 +119,7 @@ export function createTitle(root, stage) {
     const paintLoad = (p) => { if (!p) return; if (p.text) loadTx.textContent = p.text; loadBar.style.width = Math.round((p.frac || 0) * 100) + '%'; };
     const offProg = G.events.on('boot:progress', paintLoad);
     paintLoad(G.bootProgress?.());
-    const gameBtns = items.filter((b) => b._id === 'new' || b._id === 'continue');
+    const gameBtns = items.filter((b) => b._id === 'new' || b._id === 'play');
     if (ready) R.classList.add('ready'); else for (const b of gameBtns) b.classList.add('wait');
     if (readyP) readyP.then(() => {
       ready = true; offProg?.();
@@ -123,6 +133,11 @@ export function createTitle(root, stage) {
 
     async function pick(id, fromQueue = false) {
       if (busy) return;
+      if (id === 'download') {
+        if (download) { sfx('ui_select'); window.open(download, '_blank', 'noopener'); }
+        return;
+      }
+      if (id === 'play') id = hasSave ? 'continue' : 'new';
       if (!fromQueue) sfx('ui_select');
       if (id === 'settings' || id === 'controls') { busy = true; await openSheet(root, id); busy = false; return; }
       if (id === 'new' && hasSave && !fromQueue) {
@@ -133,7 +148,7 @@ export function createTitle(root, stage) {
       }
       if (!ready && (id === 'new' || id === 'continue')) {
         queued = id;
-        for (const b of gameBtns) b.classList.toggle('queued', b._id === id);
+        for (const b of gameBtns) b.classList.toggle('queued', b._id === (id === 'continue' || !hasSave ? 'play' : 'new'));
         return;
       }
       busy = true;

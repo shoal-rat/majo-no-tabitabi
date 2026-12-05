@@ -23,6 +23,7 @@ export const SPECIES = {
   broad3: T({ asset: 'tree_broadleaf_3', trunkR: 0.5 }),
   broad4: T({ asset: 'tree_broadleaf_4' }),
   broad5: T({ asset: 'tree_broadleaf_5' }),
+  beech: T({ asset: 'tree_broadleaf_4', trunkR: 0.22 }),
   birch: T({ asset: 'tree_birch_1', trunkR: 0.25 }),
   cherry1: T({ asset: 'tree_cherry_1', trunkR: 0.4 }),
   cherry2: T({ asset: 'tree_cherry_2' }),

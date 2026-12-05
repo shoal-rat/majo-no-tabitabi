@@ -1,4 +1,5 @@
-// The first two episodes of 魔女之旅. Quest steps and their counters live in the ordinary save.
+// The three episodes of 魔女之旅's web edition (a trial: the credits roll after episode three). Quest steps and their
+// counters live in the ordinary save.
 import { G } from '../core/game.js';
 import { t } from '../core/i18n.js';
 import { createDialogue } from './dialogue.js';
@@ -9,12 +10,13 @@ import { createScenes } from './episode-scenes.js';
 import { createFranMeteor } from './fran-meteor.js';
 import { createFranSpar } from './fran-spar.js';
 import { createMagesBeats } from './mages-beats.js';
+import { createFlowersBeats } from './flowers-beats.js';
 import { storyOutfit, outfitById } from '../data/outfits.js';
 
 // Episode two before the novel round (2026-12): its step ids in their old order. Saves from then keep only the index;
 // they resume at the same step id in today's longer list (story.start, migrateSteps).
 // quests whose steps are staged scenes (no coach cards during them, except steps marked travel)
-const STAGED_QUESTS = ['mages'];
+const STAGED_QUESTS = ['mages', 'flowers'];
 const OLD_MAGES = ['lake', 'wilds', 'gate', 'collision', 'repair', 'inquire', 'lodge', 'teach', 'course', 'praise', 'clue', 'return', 'hat', 'depart'];
 /** Move a pre-2026-12 episode-two save to the same step id in the current list (pure; the acceptance test calls it). */
 export function migrateSteps(state, defs) {
@@ -79,7 +81,7 @@ const S = {
     S.npcs?.accessories();
   },
   chapter() {
-    return G.quests?.isDone('apprentice') ? (G.quests?.isDone('mages') ? 2 : 1) : 0;
+    return G.quests?.isDone('flowers') ? 3 : G.quests?.isDone('mages') ? 2 : G.quests?.isDone('apprentice') ? 1 : 0;
   },
   async crash(c) {
     if (S.busy) return;
@@ -122,6 +124,11 @@ async function interact() {
       G.structures?.places?.accidentRoof?.setRepaired?.(true);
       await G.dialogue.play('repair', { npc: 'saya' });
       if (!checkpoint()) return;
+    } else if (S.flowers?.handles(step.id)) {
+      // episode three's talk and look steps (story/flowers-beats.js play: the inn's night, the paper, the bouquet)
+      await S.flowers.play(step, checkpoint);
+      if (!checkpoint()) return;
+      S.grant(step.grant);
     } else if (step.id === 'roofWindow') {
       await G.dialogue.play('roofWindow', { cam: false });
       if (!checkpoint()) return;
@@ -191,6 +198,9 @@ const journalNotes = [
   'majo_coin',
   'majo_saya_hat',
   'majo_finished',
+  'majo_bouquet',
+  'majo_crown',
+  'majo_paper',
 ];
 export const storySystem = {
   name: 'story',
@@ -204,6 +214,7 @@ export const storySystem = {
     S.finale = createFranMeteor(S);
     S.scenes = createScenes(S);
     S.beats = createMagesBeats(S);
+    S.flowers = createFlowersBeats(S);
     S.migrateSteps = (state) => migrateSteps(state, G.quests.defs);
     G.quests.bind();
     G.events.on('player:outfit', () => S.npcs.accessories());
@@ -292,6 +303,10 @@ export const storySystem = {
     if (G.state.flags.majo_named) for (const id of ['earth', 'thunder']) G.state.spells[id] = Math.max(1, G.state.spells[id] || 0);
     if (!G.state.quests.apprentice) G.quests.start('apprentice', { silent: true });
     if (G.quests.isDone('apprentice') && !G.state.quests.mages) G.quests.start('mages', { silent: true });
+    // a save from before episode three that already finished episode two: the new episode is offered (journal + a note),
+    // nothing is replayed and she can set off whenever she likes
+    let offer = false;
+    if (G.quests.isDone('mages') && !G.state.quests.flowers) offer = G.quests.start('flowers', { silent: true });
     if (G.ui?.providers) {
       G.ui.providers.journal = () => G.quests.journal();
       G.ui.providers.mapMarkers = () => mapMarkers().concat(G.travelNotes?.markers() || [], G.wilds?.markers?.() || [], G.errands?.markers?.() || []);
@@ -309,12 +324,15 @@ export const storySystem = {
     applyWorld();
     S.scenes.reset(S.current()?.id || '');
     S.beats.reset(S.current()?.id || '', true);
+    S.flowers.reset(S.current()?.id || '', true);
+    if (offer) G.ui?.toast?.(t('story.ui.ep3', { title: t('story.quests.flowers.title') }), { icon: 'main', dur: 5 });
   },
   update(dt) {
     if (!G.started) return;
     S.npcs.update(dt);
     S.scenes.update(dt);
     S.beats.update(dt);
+    S.flowers.update(dt);
     S.spar.tick(dt);
     S.finale.tick(dt);
     G.quests.update(dt);

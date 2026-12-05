@@ -13,6 +13,13 @@ const arrival = { cover:.39, rain:0, warmth:.30, wind:.94 };
 const farewell = { cover:.23, rain:0, warmth:.88, wind:.8 };
 // episode two at night (the moonlit search, the inn's rooms): a clear, still sky so the moon shows
 const moonlit = { cover:.12, rain:0, warmth:.2, wind:.55 };
+// episode three (story/flowers-beats.js): a bright, still day over the deep wood and the flower sea and in 塔冠之国; heavier
+// cloud the morning she leaves; a lead-grey sky on the way back to the field; rain over the plain beyond; half a year on,
+// a clear day at the bookstall
+const bloom = { cover:.16, rain:0, warmth:.34, wind:.6 };
+const heavy = { cover:.62, rain:0, warmth:.08, wind:1.1 };
+const lead = { cover:.93, rain:0, warmth:.02, wind:1.35 };
+const downpour = { cover:.97, rain:.85, warmth:0, wind:1.6 };
 const mix = (a,b,t) => a+(b-a)*t;
 
 function front(x,z,t) {
@@ -49,6 +56,16 @@ export function createJourneyWeather(G) {
       cue=id==='storm'?testing:id==='honest'?light:farewell;cueX=2080;cueZ=-65;radius=205;
     } else if (['gate','collision','repair','hat','depart','search','searchEnd','room','return','lastNight'].includes(id)){
       cue=id==='depart'?farewell:['hat','search','searchEnd','room','return','lastNight'].includes(id)?moonlit:arrival;cueX=-2160;cueZ=-510;radius=290;
+    } else if (['woods','canopy','snag','meadow','girl'].includes(id)) {
+      cue=bloom;cueX=-1450;cueZ=220;radius=460;
+    } else if (['crown','stopped','contraband','tour','inn','dawnGate'].includes(id)) {
+      cue=id==='inn'?moonlit:id==='dawnGate'?heavy:bloom;cueX=-1260;cueZ=400;radius=380;
+    } else if (id==='grey'||id==='field') {
+      cue=lead;cueX=-1330;cueZ=255;radius=520;
+    } else if (id==='rain') {
+      cue=downpour;cueX=-1180;cueZ=190;radius=560;
+    } else if (id==='paper') {
+      cue=bloom;cueX=1312;cueZ=-96;radius=300;
     }
   }
   function beginEclipse() {

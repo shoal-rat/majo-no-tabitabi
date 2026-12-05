@@ -25176,5 +25176,75 @@
   ],
   "source": "Generated 2D portrait of a City of Magic newspaper girl, an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
   "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_flowerGirl": {
+  "file": "textures/ui/ui_portrait_flowerGirl.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the flower girl of the deep wood (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_youngGuard": {
+  "file": "textures/ui/ui_portrait_youngGuard.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the young gate guard of the crown country (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_seniorGuard": {
+  "file": "textures/ui/ui_portrait_seniorGuard.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the senior gate guard of the crown country (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_brother": {
+  "file": "textures/ui/ui_portrait_brother.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the young gate guard off duty, in village clothes (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style and the young guard portrait for the face; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_bookseller": {
+  "file": "textures/ui/ui_portrait_bookseller.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the roadside bookseller of the epilogue (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%). Mirrored to face left.",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
  }
 }

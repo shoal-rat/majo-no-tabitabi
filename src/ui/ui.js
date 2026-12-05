@@ -14,6 +14,7 @@ import { createTitle } from './title.js';
 import { createMenu } from './menu.js';
 import { createShop } from './shop.js';
 import { createCeremony } from './ceremony.js';
+import { createNewspaper } from './newspaper.js';
 import { idlePaint, mapReady, stampVisit } from './map.js';
 import { selfUnlocked } from './dom.js';
 import { applyKeyBindings } from './panels.js';
@@ -57,6 +58,7 @@ export const uiSystem = {
     menu = createMenu(host, stage, providers);
     shop = createShop(host);
     cer = createCeremony(host, stage);
+    const news = createNewspaper(host);
     const ui = (G.ui = {
       providers,
       showTitle: (o) => title.show(o || {}),
@@ -92,6 +94,8 @@ export const uiSystem = {
       openShop: (o) => shop.openShop(o),
       learnSpell: (o) => cer.learnSpell(o),
       showEnding: (d) => cer.showEnding(d),
+      /** showNewspaper() -> Promise: the 魔法统合协会 paper of episode three's last scene (src/ui/newspaper.js) */
+      showNewspaper: () => news.show(),
       get talking() { return dialogue.active; },
       get wheelOpen() { return wheel.open; },
       get isOpen() { return UI.modals.length > 0; },

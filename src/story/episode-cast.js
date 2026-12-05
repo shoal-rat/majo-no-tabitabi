@@ -4,7 +4,7 @@ import { createActor, makeActorShadowBlob } from '../actors/rig.js';
 import { journeyWand } from '../actors/journey-props.js';
 import { createBroom } from '../player/broom.js';
 import { setJourneyAccessories } from '../actors/journey-accessories.js';
-import { CAST_ASSETS as assets, CAST_TINT, CAST_FLYERS, CAST_HAIR } from '../data/journey-cast.js';   // also read by core/assets.js (load order)
+import { CAST_ASSETS as assets, CAST_TINT, CAST_FLYERS, CAST_HAIR, CAST_SET } from '../data/journey-cast.js';   // also read by core/assets.js (load order)
 import { paintActor } from '../gameplay/errands-npc.js';
 const vector = new THREE.Vector3();
 export function createCast(story) {
@@ -26,6 +26,7 @@ export function createCast(story) {
     const active = G.quests?.trackedId();
     const city = !!G.quests?.isDone?.('apprentice');
     const enrolled = ['invitation', 'storm', 'honest', 'practice', 'duel', 'invest'].includes(step);
+    const ep3 = active === 'flowers', ep3Done = !!G.quests?.isDone?.('flowers');
     return {
       mother: step === 'promise' ? 'farewell' : 'home',
       father: step === 'promise' ? 'farewell' : 'home',
@@ -40,10 +41,8 @@ export function createCast(story) {
               : 'franTrial'
             : 'franDoor',
       innkeeper: 'shop',
-      saya:
-        active === 'apprentice'
-          ? null
-          : SAYA[step] || (active ? null : 'gate'),
+      // after episode two she stays in her city, by the gate (episode three included)
+      saya: active === 'apprentice' ? null : active === 'mages' ? SAYA[step] || null : 'gate',
       // the people of the City of Magic in episode two (they stay in town afterwards)
       gateGuard: city ? 'gateGuard' : null,
       jeweller: city ? 'jeweller' : null,
@@ -53,8 +52,21 @@ export function createCast(story) {
       resident2: city ? 'resident2' : null,
       resident3: city ? 'resident3' : null,
       roofFlyer: active === 'mages' && step === 'roofs' ? 'market' : null,
+      // episode three (story/flowers-beats.js): the girl sits in the flower sea all through it; the guards at 塔冠之国's
+      // north gate (the young one walks off mid-scene and is gone the next day); the young one again beside her in the
+      // grey field; the walker in the rain; half a year on, a bookstall (it stays, like the senior guard)
+      flowerGirl: ep3 ? 'flowerGirl' : null,
+      youngGuard: ep3 && (step === 'crown' || (step === 'stopped' && !story.flowers?.guardLeft)) ? 'youngGuard' : null,
+      seniorGuard: (ep3 && CROWN_STEPS.includes(step)) || ep3Done ? 'seniorGuard' : null,
+      brother: ep3 && GREY_STEPS.includes(step) ? 'brother' : null,
+      walker: ep3 && step === 'rain' ? 'walker' : null,
+      bookseller: (ep3 && step === 'paper') || ep3Done ? 'bookstall' : null,
     };
   }
+  const CROWN_STEPS = ['crown', 'stopped', 'contraband', 'tour', 'inn', 'dawnGate'];
+  const GREY_STEPS = ['grey', 'field', 'rain', 'paper'];
+  // whole-episode poses of the episode-three cast (the girl and her brother sit in the flowers; the walker carries)
+  const POSE_ALL = { flowerGirl: 'sit_ground', brother: 'sit_ground', walker: 'carry' };
   // Saya through episode two (step -> anchor); the sitting / hugging-knees poses per step
   const SAYA = {
     collision: 'roof', repair: 'roof', heal: 'roof',
@@ -71,14 +83,14 @@ export function createCast(story) {
   // a hair colour set outright (a tint only multiplies: the old witch's grey cannot come from red); runs after paintActor,
   // whose copies of the hair materials are this actor's own
   const _hc = new THREE.Color();
-  function hair(rig, hex) {
+  function hair(rig, hex, re = /Hair/) {
     _hc.set(hex);
     rig.model?.traverse((m) => {
       if (!m.isMesh) return;
       for (const x of Array.isArray(m.material) ? m.material : [m.material]) {
         if (!x?.cel?.multi || !x.celU?.uSlC || x.userData.shared !== false) continue;
         x.cel.slots.forEach((s, i) => {
-          if (!/Hair/.test(s.name)) return;
+          if (!re.test(s.name)) return;
           const u = x.celU.uSlC.value[i];
           u.x = _hc.r;
           u.y = _hc.g;
@@ -90,6 +102,7 @@ export function createCast(story) {
   function locate(n, anchor) {
     n.anchor = anchor;
     n.air = false;
+    n.walking = false;
     if (!anchor) return;
     standPoint(n.id, anchor, n.pos);
   }
@@ -149,6 +162,10 @@ export function createCast(story) {
     if (n.id === 'saya') setJourneyAccessories(rig, { hat: !!G.state.flags.majo_saya_hat });
     if (CAST_TINT[n.id]) n.painted = paintActor(rig, CAST_TINT[n.id]);
     if (CAST_HAIR[n.id] != null) hair(rig, CAST_HAIR[n.id]);
+    for (const [re, hex] of CAST_SET[n.id] || []) hair(rig, hex, new RegExp(re));
+    if (n.id === 'flowerGirl') setJourneyAccessories(rig, { hat: false });
+    n.still = false;
+    story.flowers?.dress?.(n, (re, hex) => hair(rig, hex, re));
     n.posed = null;
   }
   function erase(n) {
@@ -173,10 +190,18 @@ export function createCast(story) {
       lastTag = tag;
       const spots = homes(step);
       for (const n of list) {
-        n.pose = POSES[n.id]?.[step] || null;
+        n.pose = POSES[n.id]?.[step] || (n.id in POSE_ALL && spots[n.id] ? POSE_ALL[n.id] : null);
         locate(n, spots[n.id]);
       }
     }
+  }
+  /** A walking member of the cast (episode three's walker): the story moves them, the rig keeps its loop. */
+  function walkPose(id, place, yaw) {
+    const n = byId[id];
+    if (!n?.anchor) return;
+    n.pos.copy(place);
+    n.yaw = yaw;
+    n.walking = true;
   }
   function airPose(id, place, yaw, airborne) {
     const n = byId[id];
@@ -218,8 +243,10 @@ export function createCast(story) {
         rig.group.position.x -= 0.72; // the floor in front of the bed (she sits facing -x)
         rig.group.position.y -= 0.36;
       }
-      const yaw = airborne
+      const yaw = airborne || n.walking
         ? n.yaw
+        : n.still
+          ? G.world.ANCHORS[n.anchor]?.face || 0
         : seated && !offBed
           ? -Math.PI / 2
           : distance < 7
@@ -228,7 +255,7 @@ export function createCast(story) {
       rig.group.rotation.y +=
         Math.atan2(Math.sin(yaw - rig.group.rotation.y), Math.cos(yaw - rig.group.rotation.y)) *
         Math.min(1, dt * 8);
-      rig.lookAt?.(!airborne && distance < 7 ? vector.copy(p).addScaledVector(G.scene.up, 1.45) : null);
+      rig.lookAt?.(!airborne && !n.still && distance < 7 ? vector.copy(p).addScaledVector(G.scene.up, 1.45) : null);
       n.shadow.visible = !airborne;
       n.shadow.position.copy(n.pos);
       n.shadow.position.y += 0.018;
@@ -242,6 +269,7 @@ export function createCast(story) {
     stage,
     update,
     airPose,
+    walkPose,
     standPoint,
     get: (id) => byId[id],
     actor: (id) => byId[id]?.actor ?? extra(id)?.actor ?? null,
@@ -269,6 +297,10 @@ export function createCast(story) {
         if (on) a.say(text);
         else a.speaking = false;
       }
+    },
+    /** Drop a member's model now; the next update builds it again (dressed for the current step: story/flowers-beats.js). */
+    respawn(id) {
+      if (byId[id]) erase(byId[id]);
     },
     /** The hat scene puts the spare hat on Saya mid-scene (the flag itself comes with the step's grant). */
     sayaHat() {

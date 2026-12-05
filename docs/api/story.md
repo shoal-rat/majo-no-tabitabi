@@ -178,3 +178,87 @@ only are shared); `tools/acceptance` and a phrase-overlap check guard that.
 - **Test**: `journey-story.mjs` walks every new step with real inputs (plaques by flight, the night search, the ring
   lesson by braking and kicking off, the let-go by dismounting mid-air, the bottle with a wind cast, the residents by
   talking) and checks the old-index migration for four legacy steps. About a minute.
+
+## Episode three 「第三话　如花般的少女」 (2026-12, as built)
+From the light novel's second chapter, written fresh for the game like episode two (names and terms only are shared;
+the phrase-overlap check guards the locale). It starts the moment episode two ends and closes the web edition, which is
+a trial of episodes one to three: the credits roll once, after it (see "Trial edition" below).
+- **Steps** (`src/story/questdefs.js` `flowers`, 15): woods (fly to the deep wood's west edge; her thought, then she
+  sinks under the canopy at the lane's mouth) · canopy (four light shafts along the lane, counted; a soft ceiling 11 m
+  over the floor keeps her under the leaves) · snag (a low side branch hooks her hat: forward is held, she backs off with
+  {back}) · meadow (out into the clearing: the camera swings out beside her over the wood's open edge and climbs, so the colour
+  bands open out ahead of her; never behind her, where the crowns close in; petals stirred up behind the broom) · girl (talk; she picks the bouquet and wraps it in her shawl) · crown (fly to 塔冠之国's north gate, or over
+  the wall) · stopped (the young guard snatches the bouquet, Elaina draws her wand, the senior guard steps in, the young
+  one walks off through the gate) · contraband (the senior guard explains the flowers; a two-way lie; the bouquet is
+  handed over) · tour (well on the plaza, beside the belfry, the south wall walk; each a staged shot) · inn (night: on the
+  bed, looking at the ceiling boards, the Nicole book memory; to dawn) · dawnGate (the senior guard; she leaves north and
+  turns back behind the first hill) · grey (lead sky; the field faded) · field (the girl as she now is, the young guard
+  out of uniform beside her) · rain (a walker on the plain, carrying a bouquet) · paper (half a year on: a bookstall, the
+  魔法统合协会 monthly paper for one copper coin, Saya's entry). Then the epilogue, the credits, free travel.
+- **Beats** (`src/story/flowers-beats.js`, `S.flowers`): props (the bouquet held against the chest of whoever has it,
+  the branch, light shafts, a petal pool sized by quality tier, the bookstall), multi-target markers (`targets(c)`),
+  the staged scenes (wood entry, snag, reveal, tour stops, inn POV, grey arrival, walker, the half-year cut with a
+  teleport to the stall), `play(step)` for the talk / look steps (`story.js interact` hands them over), dialogue hooks
+  `pick give snatch wand senior leave return handover paperCoin`, and `dress(n, recolor)` called by the cast on spawn:
+  in the grey steps the girl gets pale green-grey skin (`Face`/`Body` slots), vines on chest, neck, arms and thighs,
+  faint spots, a huge red bloom round her waist (on the hips bone), no blinking, no head turn, and her animation stops
+  once the pose has settled; her brother's legs get vines. Nothing graphic: no wound, no blood. `fade` (0 / 1) drives
+  `places.flowerSea.setFade`: bright on the first visit, faded and drooping from `grey` on and after the episode; only
+  the bloom keeps its red. On the grey, field and rain steps a grade of its own (`storyGrey` through `G.post.setGrade`,
+  `S.flowers.grey` 0..1) drains the colour from everything near the field, eased in over a few seconds and out with
+  distance (full within ~150 m of the field's centre, gone past ~340 m), then handed back to the sky's grade.
+- **Hours and weather** (`hour` on steps, `src/world/journey-weather.js` cues): a bright still day (`bloom`) for the wood,
+  the sea and the town; `moonlit` at the inn; `heavy` cloud the morning she leaves; `lead` (cover .93) over the field on
+  the return; `downpour` (rain .85) over the plain; clear at the bookstall.
+- **Cast** (`src/data/journey-cast.js`): flowerGirl (Saya's body; `CAST_TINT` `'.'` gives her her own materials, then
+  `CAST_SET` / `CAST_HAIR` set her pale dress and light-brown hair outright), youngGuard / seniorGuard (black uniforms),
+  brother (the young guard out of uniform), walker (grey, `carry` walk), bookseller. The senior guard and the bookstall
+  stay after the episode. Saya stays at her city's gate during episode three.
+- **Places** (`src/world/flora/deepwood.js`, `src/world/builders/flower-lands.js`, anchors and `DEEPWOOD` / `FLOWER_SEA` /
+  `CROWN` in `src/data/journey-map.js`; `FLATTEN` for the hilltop in `src/data/world.js`). What each borrows from a real
+  place, and why:
+
+| place in the game | real place | what is borrowed | why |
+|---|---|---|---|
+| the deep wood, west half | Hallerbos (Belgium) | one storey of evenly aged beech whose crowns meet over a shaded, nearly bare floor; bluebells only where light gets in | the novel's wood with no sky: flying under a closed roof of leaves |
+| the deep wood, east half | Białowieża (Poland) | big oaks over a shade-tolerant middle storey (hornbeam, lime), mossy fallen trunks, low side branches | old, crowded growth with branches low enough to catch a hat |
+| the wood's edge into the sea | Valley of Flowers (India) | forest opening straight onto a wild, self-sown meadow; grey mist and rain on the return | a meadow nobody planted, and the weather of the second visit |
+| the sea seen from the broom | Castelluccio di Norcia (Italy) | ONLY the red / blue / yellow bands seen from above | the colour, read from the air |
+| 塔冠之国 | Monteriggioni (Italy) | a round hilltop wall with square towers and two gates, north and south, a small town inside | the small country beside the flower sea, walked round in an afternoon |
+
+  Sources (read = opened; summary = search result summary only, not opened):
+  - Hallerbos: felled in the First World War and replanted 1930–1950, so the beech is close to one age class; the spring
+    flowers come in sequence with bluebells peaking at the end of April (read: Agentschap Natuur en Bos folder,
+    https://natuurenbos.be/sites/default/files/2023-07/Folder_Hallerbos.pdf). Little deadwood in the Hallerbos-Jansheide
+    plot compared with the old Kersselaerspleyn reserve (read: Vandekerkhove et al. 2009, "When nature takes over from
+    man", Forest Ecology and Management). In the game: tall, evenly sized beech, a bare floor, bluebells in gaps, few logs.
+  - Białowieża: broadleaf stands of oak, lime, hornbeam and maple, with hornbeam and lime increasing (read: Miścicki 2012,
+    Forestry 85:473, doi:10.1093/forestry/cps044); shade-tolerant hornbeam and lime dominate under the big oaks (summary:
+    doi:10.1007/s13595-018-0767-x); virgin oak forests carry much deadwood (read, as cited in Vandekerkhove 2009). In the
+    game: oaks over a lower middle storey kept off the lane, mossy logs where trees are missing.
+  - Valley of Flowers: subalpine forest gives way to alpine meadow through a transition band; the bloom comes with the
+    monsoon, when fog and rain are usual (summary: IUCN 2005 World Heritage evaluation; Uttarakhand tourism page).
+  - Castelluccio: mustard yellow first, then poppy red and cornflower blue, the flowers growing in separately sown lentil
+    fields (summary: Il Post 2023, Sky TG24). The bands from the air are our inference from the separate plots.
+  - Monteriggioni: built by Siena 1213–1219; a round wall of about 570 m with 14 square towers and two gates, north and
+    south (read: https://brunelleschi.imss.fi.it/itineraries/place/WallsOfMonteriggioni.html). In the game: 14 towers, two
+    gates, a ring of radius 40 m (about 250 m round: scaled down).
+  - Wood edges in general: a shrub mantle, then a fringe of tall herbs and grasses toward open land (summary: EUNIS
+    habitat E5.2, https://eunis.eea.europa.eu/habitats/129; Swiss National Forest Inventory, "shrub belt",
+    https://lfi.ch/api/data-catalog/var/1088). In the game: closed interior → shrub belt → herb fringe → meadow.
+  - Not found: tree spacing, heights and layer densities for these forests. Spacing and sizes in `deepwood.js` are
+    RELATIVE (denser, taller, sparser), set from photos and the terrain; no figure above sets a number in the game.
+- **Saves**: no new keys. Episode three lives in `G.state.quests.flowers` (vars `glints`, `freed`, `seen`, `spots`,
+  `arrived`, `passed`, `moved`) and flags `majo_bouquet`, `majo_crown`, `majo_paper` (journal notes). `majo_finished`
+  stays at episode two's end (the wardrobe rule), but the story picks her clothes again while `flowers` is active
+  (`storyOutfit`). A save that finished episode two before this round has no `flowers` state: on load the quest starts
+  silently at `woods` and a toast says it is in the journal; nothing is replayed.
+- **Trial edition**: `mages` no longer rolls the credits (a title card 「第二话　完」); `flowers.onComplete` shows the
+  epilogue and the credits with `download: true`, which adds the trial message and the 「下载客户端」 button to the last
+  card. The title screen's first two entries are 「浏览器试玩」 (start or continue) and 「客户端下载」. Both read
+  `src/data/client-download.js` (`CLIENT_DOWNLOAD_URL`, https only): empty → not-yet state (「客户端制作中」, disabled, no
+  link). No text promises that saves carry over to a client.
+- **Test**: `journey-story.mjs` checks the title entries, then flies and talks through every step of episode three with
+  real inputs (the soft ceiling by climbing, the snag by pushing forward and backing off, the tour by flight), checks the
+  bouquet's hands, the faded field, the credits with the download button's not-yet state, and a save without
+  `flowers` loading into the offer.

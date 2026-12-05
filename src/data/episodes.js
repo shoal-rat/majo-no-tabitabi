@@ -12,6 +12,7 @@
 const EPISODES = [
   { id: 'ep1', n: 1, title: 'story.quests.apprentice.title', quests: ['apprentice'], countries: ['hometown', 'forest'] },
   { id: 'ep2', n: 2, title: 'story.quests.mages.title', quests: ['mages'], countries: ['wilds', 'bellcrown'] },
+  { id: 'ep3', n: 3, title: 'story.quests.flowers.title', quests: ['flowers'], countries: ['flowerwood', 'crown'] },
 ];
 
 const COUNTRIES = [
@@ -20,6 +21,8 @@ const COUNTRIES = [
   { id: 'wilds', episode: 'ep2', name: 'world.place.wilds', sub: 'world.sub.wilds', regions: ['wilds', 'eastmoor', 'highpass'], anchor: 'wilds', stamp: { seed: 24, ink: '#7a5a24' } },
   { id: 'bellcrown', episode: 'ep2', name: 'world.place.bellcrown', sub: 'world.sub.bellcrown',
     regions: ['bellcrown', 'gate', 'lookout', 'roof', 'inn', 'bellkeep', 'practice'], anchor: 'bellcrown', stamp: { seed: 106, ink: '#34467a' } },
+  { id: 'flowerwood', episode: 'ep3', name: 'world.place.flowersea', sub: 'world.sub.flowersea', regions: ['deepwood', 'flowersea'], anchor: 'flowersea', stamp: { seed: 77, ink: '#a33a3f' } },
+  { id: 'crown', episode: 'ep3', name: 'world.place.crown', sub: 'world.sub.crown', regions: ['crown'], anchor: 'crown', stamp: { seed: 141, ink: '#3c3a36' } },
 ];
 
 const reg = { episodes: EPISODES.slice(), countries: COUNTRIES.slice(), byRegion: null, version: 0 };
