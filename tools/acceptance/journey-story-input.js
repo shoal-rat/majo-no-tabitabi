@@ -16,6 +16,18 @@ window.playTwo = async function (part) {
   G.events.on('journey:trial-impact', () => {
     impacts++;
   });
+  // every toast, with the step and whether a dialogue was open: the lesson toasts wait while the story has the stage,
+  // and nothing learned in episode one is announced again in episode three
+  const toasts = [];
+  const toast0 = G.ui.toast;
+  G.ui.toast = function (text, o) {
+    toasts.push({ text: String(text), step: S.current()?.id || '', talk: !!G.dialogue?.active });
+    return toast0.apply(this, arguments);
+  };
+  const lessonToasts = () => {
+    const cast = G.input?.keyLabel?.('cast') || '', journal = G.input?.keyLabel?.('journal') || 'J';
+    return [G.t('elements.grant.thunder'), G.t('elements.grant.big', { key: cast }), G.t('elements.grant.oldSave', { key: cast }), G.t('elements.ui.first', { key: journal }), G.t('craft.art.thread.desc'), G.t('craft.art.rewind.desc')];
+  };
   const errors = () => T.errors();
   const frame = G.renderFrame.bind(G);
   G.renderFrame = function () {};
@@ -790,6 +802,10 @@ window.playTwo = async function (part) {
       }
       if (!endSeen || G.mode !== 'play') throw Error('credits roll ' + JSON.stringify({ endSeen, mode: G.mode }));
       if (!download || !download.off || download.href || download.tag !== 'SPAN') throw Error('download button ' + JSON.stringify(download));
+      const lessons = lessonToasts(), ep3 = new Set(Q.defs.flowers.steps.map((x) => x.id));
+      const stray = toasts.filter((x) => lessons.includes(x.text) && (x.talk || ep3.has(x.step)));
+      if (stray.length) throw Error('lesson toasts during the story ' + JSON.stringify(stray));
+      notes.push({ toasts: toasts.length, lessonToasts: toasts.filter((x) => lessons.includes(x.text)).map((x) => x.step) });
       notes.push({ creditsRoll: true, download });
       if (
         !Q.isDone('mages') ||
@@ -867,11 +883,15 @@ window.playTwo = async function (part) {
       S.save();
     }
     if (errors().length) throw Error('Runtime errors: ' + errors().join('|'));
+    const talkLessons = toasts.filter((x) => x.talk && lessonToasts().includes(x.text));
+    if (talkLessons.length) throw Error('lesson toasts during dialogue ' + JSON.stringify(talkLessons));
+    notes.push({ part, lessonToastSteps: toasts.filter((x) => lessonToasts().includes(x.text)).map((x) => x.step) });
   } catch (e) {
     failed = String(e.stack);
     snap('failure-' + part);
   }
   off();
+  G.ui.toast = toast0;
   return {
     failure: failed,
     log,

@@ -167,6 +167,7 @@ export function createQuests(story, DEFS) {
       story.applyWorld?.();
       enter(id, true);
       G.events.emit('quest:updated', { id, step: target });
+      G.events.emit('quest:skipped', { id, step: target });
       api.refresh();
       return true;
     },

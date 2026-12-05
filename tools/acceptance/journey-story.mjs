@@ -55,11 +55,18 @@ try {
   await waitFor('window.__game?.bootReady === true && window.__game.mode === "title"');
   // the title: 「浏览器试玩」 first (Enter starts it), 「客户端下载」 second, disabled with no link while the setting is empty
   const title = await page.evaluate(`(() => {
-    const items = [...document.querySelectorAll('.tt-menu .btn')].map((b) => ({ text: b.textContent.trim(), off: b.classList.contains('off'), sel: b.classList.contains('sel') }));
+    const items = [...document.querySelectorAll('.tt-menu .btn')].map((b) => {
+      const tag = b.querySelector('.soon'), label = [...b.childNodes].filter((n) => n !== tag).map((n) => n.textContent).join('').trim();
+      const box = b.getBoundingClientRect(), cs = getComputedStyle(b);
+      return { text: label, tag: tag?.textContent.trim() || null, off: b.classList.contains('off'), sel: b.classList.contains('sel'), h: Math.round(box.height), alpha: +(cs.color.slice(cs.color.indexOf('(') + 1, -1).split(',')[3] ?? 1) * +cs.opacity };
+    });
     return { items, links: document.querySelectorAll('.tt-menu a[href]').length };
   })()`);
   if (title.items[0]?.text !== '浏览器试玩' || title.items[1]?.text !== '客户端下载' || !title.items[1].off || title.links)
     throw new Error('title entries ' + JSON.stringify(title));
+  // two clear entries: the disabled one is a full row (same height), still legible, and says 「制作中」
+  if (title.items[1].tag !== '制作中' || Math.abs(title.items[1].h - title.items[0].h) > 1 || title.items[1].alpha < 0.6)
+    throw new Error('download entry not clear ' + JSON.stringify(title));
   await page.evaluate("window.__T.press('Enter',80).catch(()=>{});true");
   await waitFor('window.__mvReady === true');
   const first = await run('first');

@@ -256,8 +256,15 @@ a trial of episodes one to three: the credits roll once, after it (see "Trial ed
 - **Trial edition**: `mages` no longer rolls the credits (a title card 「第二话　完」); `flowers.onComplete` shows the
   epilogue and the credits with `download: true`, which adds the trial message and the 「下载客户端」 button to the last
   card. The title screen's first two entries are 「浏览器试玩」 (start or continue) and 「客户端下载」. Both read
-  `src/data/client-download.js` (`CLIENT_DOWNLOAD_URL`, https only): empty → not-yet state (「客户端制作中」, disabled, no
-  link). No text promises that saves carry over to a client.
+  `src/data/client-download.js` (`CLIENT_DOWNLOAD_URL`, https only): empty → not-yet state (the title row stays full
+  size and legible at reduced emphasis with a 「制作中」 tag; the card's button reads 「客户端制作中」; disabled, no link).
+  On phones settings and controls share the menu's last row so both entries (and a save's restart) fit above the
+  footer. The title's subtitle names all three episodes. No text promises that saves carry over to a client.
+- **Lesson toasts wait for the story**: the spell-kit toasts (`ui/reactions.js`: thunder learned, advanced forms, the
+  first element note) and the craft art's description (`craft/lessons.js`) wait while a dialogue, a story beat or (for
+  the kit toasts) a staged story step is on, like the onboarding coach. A test jump (`G.quests.debugSkipTo`, event
+  `quest:skipped`) does not announce the lessons it grants (it used to: an episode-one thunder toast in an episode-three
+  capture).
 - **Test**: `journey-story.mjs` checks the title entries, then flies and talks through every step of episode three with
   real inputs (the soft ceiling by climbing, the snag by pushing forward and backing off, the tour by flight), checks the
   bouquet's hands, the faded field, the credits with the download button's not-yet state, and a save without
