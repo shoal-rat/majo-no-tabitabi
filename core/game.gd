@@ -1,0 +1,221 @@
+extends Node
+## G — the one global of the client (autoload). It mirrors the web edition's `G`: every system registers here, and
+## cross-system calls go through it (`G.sys("audio").play_sfx(...)` or the typed shortcuts below), never through
+## scene-tree paths. See docs/ARCHITECTURE.md.
+
+signal booted
+signal mode_changed(mode: String)
+
+const SYSTEMS_MANIFEST := "res://systems.json"
+const LOCALE := "zh_CN"
+## Client-only text (new keys, desktop wording), merged over the converted web text (data/gen/locales/).
+const CLIENT_TEXT := "res://data/locales_client.json"
+
+var version: String = ""
+## User args after `--` on the command line: `-- --key=value --flag` → {key: "value", flag: "1"}. Tests and captures use them.
+var params: Dictionary = {}
+## boot | title | play | talk | menu | cutscene | ending
+var mode: String = "boot":
+	set(v):
+		if v == mode:
+			return
+		mode = v
+		mode_changed.emit(v)
+## The active quality tier (a row of data/quality.json): name, render scale, shadow size, view distance, flora density …
+var quality: Dictionary = {}
+## Scene roots, set by the boot scene before systems start.
+var world_root: Node3D
+var ui_root: CanvasLayer
+var camera: Camera3D
+
+var _systems: Dictionary = {}          # name -> Node
+var _order: Array[String] = []
+var _data_cache: Dictionary = {}
+var _text: Dictionary = {}
+var _raw_cache: Dictionary = {}        # key -> subtree rebuilt from the flat keys (G.raw of a group)
+var _listeners: Dictionary = {}        # event name -> Array[Callable]
+var booted_ok := false
+
+
+func _ready() -> void:
+	version = str(ProjectSettings.get_setting("application/config/version", "0"))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--"):
+			var kv := a.substr(2).split("=", true, 1)
+			params[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	_text = _load_json("res://data/gen/locales/%s.json" % LOCALE, {})
+	var own: Dictionary = _load_json(CLIENT_TEXT, {})
+	for k in own:
+		_text[k] = own[k]
+	if params.has("offscreen"):
+		_go_offscreen()
+
+
+## Capture runs (`-- --offscreen [--size=1920x1080]`, used by tools/shot.sh): the game renders at the full size into the
+## root viewport (content scale "viewport"), while the OS window is 1×1 px, borderless, unfocusable and parked off the
+## screen. Captures read the viewport texture, so nothing shows up or takes focus on the maintainer's desktop.
+func _go_offscreen() -> void:
+	var sz := Vector2i(1920, 1080)
+	var p := str(params.get("size", "")).split("x")
+	if p.size() == 2 and int(p[0]) > 0 and int(p[1]) > 0:
+		sz = Vector2i(int(p[0]), int(p[1]))
+	var w := get_tree().root
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	w.content_scale_size = sz
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	DisplayServer.window_set_size(Vector2i(1, 1))
+	DisplayServer.window_set_position(Vector2i(-30000, -30000))
+	# a 1x1 off-screen window counts as hidden, and the root viewport then stops redrawing after the first frames
+	# (captures came back as the same early picture): keep it rendering
+	RenderingServer.viewport_set_update_mode(w.get_viewport_rid(), RenderingServer.VIEWPORT_UPDATE_ALWAYS)
+
+
+## Called once by scenes/boot.gd with the main scene's roots. Starts every system in systems.json order.
+func start(world: Node3D, ui: CanvasLayer) -> void:
+	world_root = world
+	ui_root = ui
+	quality = _pick_quality()
+	var manifest: Array = _load_json(SYSTEMS_MANIFEST, [])
+	for row in manifest:
+		var name: String = row.get("name", "")
+		var path: String = row.get("script", "")
+		if name == "" or path == "" or row.get("off", false):
+			continue
+		if not ResourceLoader.exists(path):
+			push_error("[G] system %s: no script at %s" % [name, path])
+			continue
+		var node: Node = load(path).new()
+		node.name = name
+		add_child(node)
+		_systems[name] = node
+		_order.append(name)
+	for name in _order:
+		var s: Node = _systems[name]
+		if s.has_method("setup"):
+			await s.setup()   # a system may await inside setup (asset loads); plain functions return at once
+	booted_ok = true
+	booted.emit()
+
+
+## Save the journey and go back to the title (web: menu quit → reload to the title). Every system is freed and the main
+## scene reloads, so `start()` builds them all fresh and the save system's boot flow shows the title again.
+## Listeners registered with `G.on` are dropped with their systems.
+func restart() -> void:
+	var s = sys("save")
+	if s and s.has_method("write") and bool(s.get("started")):
+		s.write(true)
+	emit("game:restart", null)
+	for n in _order:
+		var node: Node = _systems.get(n)
+		if node and is_instance_valid(node):
+			remove_child(node)
+			node.queue_free()
+	_systems.clear()
+	_order.clear()
+	_listeners.clear()
+	booted_ok = false
+	mode = "boot"
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+## A system by name, or null when it is absent (callers must cope: `var a = G.sys("audio"); if a: a.play(...)`).
+func sys(name: String) -> Node:
+	return _systems.get(name)
+
+
+func has_sys(name: String) -> bool:
+	return _systems.has(name)
+
+
+# ---- events: a small pub/sub, same names as the web edition's G.events (docs/ARCHITECTURE.md lists them) ----
+
+func on(event: String, fn: Callable) -> void:
+	if not _listeners.has(event):
+		_listeners[event] = []
+	_listeners[event].append(fn)
+
+
+func off(event: String, fn: Callable) -> void:
+	if _listeners.has(event):
+		_listeners[event].erase(fn)
+
+
+func emit(event: String, payload = null) -> void:
+	for fn in _listeners.get(event, []).duplicate():
+		if fn.is_valid():
+			fn.call(payload)
+
+
+# ---- data and text ----
+
+## Parsed JSON: data/<name>.json (client-only) or data/gen/<name>.json (converted from the web edition), cached.
+func data(name: String, fallback = null):
+	if not _data_cache.has(name):
+		# hand-written client data (data/<name>.json) wins over data converted from the web edition (data/gen/)
+		var own := "res://data/%s.json" % name
+		_data_cache[name] = _load_json(own if FileAccess.file_exists(own) else "res://data/gen/%s.json" % name, fallback)
+	return _data_cache[name]
+
+
+## Translated text by key ("ui.title.start"), with {placeholders} filled from args. A missing key returns the key.
+func t(key: String, args: Dictionary = {}) -> String:
+	var v = _text.get(key)
+	if v == null:
+		push_warning("[i18n] missing key " + key)
+		return key
+	var s := str(v)
+	for k in args:
+		s = s.replace("{" + str(k) + "}", str(args[k]))
+	return s
+
+
+## Raw value of a text key (arrays, dictionaries), or null. The text is stored flat ("ui.credits.aiLines"), like the
+## web's i18n; a key that names a group ("ui.credits") returns that group rebuilt as a Dictionary, as the web raw() does.
+func raw(key: String):
+	if _text.has(key):
+		return _text[key]
+	if _raw_cache.has(key):
+		return _raw_cache[key]
+	var pre := key + "."
+	var out := {}
+	for k: String in _text:
+		if not k.begins_with(pre):
+			continue
+		var parts := k.substr(pre.length()).split(".")
+		var d: Dictionary = out
+		for i in parts.size() - 1:
+			if not (d.get(parts[i]) is Dictionary):
+				d[parts[i]] = {}
+			d = d[parts[i]]
+		d[parts[parts.size() - 1]] = _text[k]
+	var v = null if out.is_empty() else out
+	_raw_cache[key] = v
+	return v
+
+
+func has_text(key: String) -> bool:
+	return _text.has(key)
+
+
+func _pick_quality() -> Dictionary:
+	var tiers: Dictionary = data("quality", {})
+	var want: String = params.get("quality", "")
+	if want == "" and has_sys("save"):
+		want = str(sys("save").setting("quality", ""))
+	if want == "" or not tiers.has(want):
+		want = "high"
+	var q: Dictionary = tiers.get(want, {}).duplicate()
+	q["name"] = want
+	return q
+
+
+static func _load_json(path: String, fallback):
+	if not FileAccess.file_exists(path):
+		return fallback
+	var txt := FileAccess.get_file_as_string(path)
+	var v = JSON.parse_string(txt)
+	return fallback if v == null else v

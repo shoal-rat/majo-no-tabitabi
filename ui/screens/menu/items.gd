@@ -1,0 +1,239 @@
+extends Control
+## 行囊 — the items page (web `src/ui/menu.js` createItems): framed parchment tiles, 4 a row (the list scrolls when the
+## bag is full), the item's big coin, name, count and description on the right; food can be eaten (Enter or the
+## button) through the gameplay system's use_item(id). Sources: ui.providers.items (web shape {id, name, desc, count,
+## icon, usable, kind}), else the save inventory over data/gen/items.json (as the web gameplay itemsProvider).
+
+const T = preload("res://ui/theme/mv_tok.gd")
+const U = preload("res://ui/widgets/mv_ui.gd")
+const MvBox = preload("res://ui/widgets/mv_box.gd")
+const K = preload("res://ui/screens/menu/kit.gd")
+
+const IT_COLS := 4
+
+var ui
+var menu
+var sp: Dictionary
+var scroller: ScrollContainer
+var box: VBoxContainer
+var cells: Array = []
+var data: Array = []
+var sel := 0
+
+
+class Tile extends Control:
+	signal hovered
+	signal picked
+	var on := false
+	var hover := false
+	var bg: Control
+	var ic: Control
+	var nm: Label
+	var cnt: Label
+	var _lift := 0.0
+
+	func _init(it: Dictionary) -> void:
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bg = MvBox.new("", _skin(false))
+		add_child(bg)
+		ic = U.icon(self, str(it.get("icon", it.get("id", ""))), 36.0, T.INK)
+		nm = U.label(self, str(it.get("name", "")), "display", 12.5, T.INK2, 600, 0.06, false, 1.0)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.clip_text = true
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if it.get("count") != null:
+			cnt = U.label(self, U.t("ui.items.count", {"n": it.count}), "display", 12.5, T.INK2, 600, 0.0, false, 1.0)
+		mouse_entered.connect(func(): hover = true; _lay(); hovered.emit())
+		mouse_exited.connect(func(): hover = false; _lay())
+		gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				picked.emit())
+		resized.connect(_lay)
+
+	static func _skin(s: bool) -> Dictionary:
+		# radial-gradient(circle at 50% 40%, rgba(255,253,246,.8), rgba(148,113,47,.08)); inset 1u .32 · 4u ivory .6 · 5u .14
+		var d := {"radius": Vector4.ONE * 6, "fill_kind": 2, "fill0": Color(1, 253 / 255.0, 246 / 255.0, 0.8),
+			"fill1": Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.08), "rad_center": Vector2(0.5, 0.4), "rad_size": Vector2(0.78, 0.78),
+			"ring_a": Vector2(0, 1.5 if s else 1.0), "ring_a_c": T.BRASS3 if s else Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.32),
+			"ring_b": Vector2(1.5 if s else 1.0, 2.5 if s else 3.0), "ring_b_c": Color(246 / 255.0, 239 / 255.0, 224 / 255.0, 0.6),
+			"ring_c": Vector2(4, 1), "ring_c_c": Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.3 if s else 0.14)}
+		if s:
+			d["sh_off"] = Vector2(0, 4)
+			d["sh_blur"] = 12.0
+			d["sh_c"] = Color(80 / 255.0, 60 / 255.0, 30 / 255.0, 0.15)
+		return d
+
+	func set_sel(v: bool) -> void:
+		if on != v:
+			on = v
+			bg.set_skin("", _skin(v))
+			bg.size = size
+
+	func _lay() -> void:
+		var w := size.x
+		custom_minimum_size.y = w     # aspect-ratio: 1
+		var lift := -1.0 if hover else 0.0
+		bg.position = Vector2(0, lift)
+		bg.size = Vector2(w, size.y)
+		# icon 36u + gap 7u + name 12.5u, centred as one column
+		var col_h := 36.0 + 7.0 + 12.5
+		var y0 := (size.y - col_h) * 0.5 + lift
+		ic.position = Vector2((w - 36.0) * 0.5, y0)
+		nm.position = Vector2(4, y0 + 43.0)
+		nm.size = Vector2(w - 8, 12.5)
+		if cnt:
+			var cs := cnt.get_minimum_size()
+			cnt.position = Vector2(w - 9.0 - cs.x, 8.0 + lift)
+			cnt.size = cs
+
+
+func setup(u, m) -> void:
+	ui = u
+	menu = m
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sp = K.split(self, 400.0)
+	var sc := K.scroll(sp.list)
+	scroller = sc[0]
+	box = sc[1]
+	K.full(scroller)
+
+
+func show_page() -> void:
+	render()
+
+
+func _gather() -> Array:
+	if K.has_provider(ui, "items"):
+		var out := []
+		for x in K.provider(ui, "items"):
+			if x is Dictionary and (x.get("count") == null or int(x.count) > 0):
+				out.append(x)
+		if not out.is_empty() or ui.providers.get("items") is Callable:
+			return out
+	# the save's inventory over the item table (web gameplay itemsProvider; the menu's own fallback names ui.item.*)
+	var inv: Dictionary = ui.model.state().get("inventory", {})
+	if ui.model.sample.has("inventory"):
+		inv = ui.model.sample.inventory
+	var table: Dictionary = G.data("items", {}).get("ITEMS", {})
+	var ids := []
+	for id in table:
+		if not table[id].get("hidden", false) and int(inv.get(id, 0)) > 0:
+			ids.append(id)
+	ids.sort_custom(func(a, b): return float(table[a].get("order", 0)) < float(table[b].get("order", 0)))
+	var out := []
+	for id in ids:
+		var row: Dictionary = table[id]
+		var nk: String = "gameplay.item." + str(id) + ".name"
+		var dk: String = "gameplay.item." + str(id) + ".desc"
+		if not G.has_text(nk):
+			nk = "ui.item." + id + ".name"
+			dk = "ui.item." + id + ".desc"
+		out.append({"id": id, "name": G.t(nk), "desc": G.t(dk) if G.has_text(dk) else "", "count": int(inv[id]),
+			"icon": str(row.get("icon", id)), "usable": row.get("kind", "") == "food", "kind": str(row.get("kind", ""))})
+	return out
+
+
+func render() -> void:
+	data = _gather()
+	K.clear(box)
+	K.free_ghost(sp.det)
+	K.clear(sp.det)
+	cells.clear()
+	if data.is_empty():
+		K.empty_state(sp.det, "ui.items.empty", "ui.items.emptySub")
+		return
+	var g := GridContainer.new()
+	g.columns = IT_COLS
+	g.mouse_filter = Control.MOUSE_FILTER_PASS
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 12)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	pad.add_theme_constant_override("margin_right", 6)
+	pad.add_theme_constant_override("margin_top", 2)
+	pad.add_theme_constant_override("margin_bottom", 4)
+	box.add_child(pad)
+	pad.add_child(g)
+	for i in data.size():
+		var c := Tile.new(data[i])
+		g.add_child(c)
+		var idx := i
+		c.hovered.connect(func(): _set_sel(idx, true))
+		c.picked.connect(func(): _set_sel(idx, true))
+		cells.append(c)
+	_set_sel(mini(sel, cells.size() - 1), false, true)
+
+
+func _set_sel(i: int, mouse := false, quiet := false) -> void:
+	if cells.is_empty():
+		return
+	i = clampi(i, 0, cells.size() - 1)
+	if i != sel and not quiet:
+		K.sfx("ui_move", 0.45)
+	sel = i
+	for j in cells.size():
+		cells[j].set_sel(j == i)
+	if not mouse:
+		scroller.ensure_control_visible.call_deferred(cells[i])
+	_detail(i)
+
+
+func _detail(i: int) -> void:
+	var flow: Control = sp.det
+	K.clear(flow)
+	var it: Dictionary = data[i]
+	var v := K.det_flow(flow)
+	# .it-big: a 96u ivory coin, rings 1u brass3 · 5u ivory .8 · 6u .3, the pictogram 56u
+	var hb := K.hbox(v)
+	var coin := MvBox.new("", {"radius": Vector4.ONE * 99, "fill_kind": 2, "fill0": Color("#fffaf0"), "fill1": Color("#eadcbe"),
+		"rad_center": Vector2(0.5, 0.38), "rad_size": Vector2(0.62, 0.62), "out_a": Vector2(0, 1), "out_a_c": T.BRASS3,
+		"out_b": Vector2(1, 4), "out_b_c": Color(246 / 255.0, 239 / 255.0, 224 / 255.0, 0.8), "out_c": Vector2(5, 1),
+		"out_c_c": K.br(0.3), "sh_off": Vector2(0, 4), "sh_blur": 10.0, "sh_c": Color(80 / 255.0, 60 / 255.0, 30 / 255.0, 0.15)})
+	coin.custom_minimum_size = Vector2(96, 96)
+	coin.size = Vector2(96, 96)
+	hb.add_child(coin)
+	var ic := U.icon(coin, str(it.get("icon", it.get("id", ""))), 56.0, T.INK)
+	ic.position = Vector2(20, 20)
+	K.gap(v, 10)
+	K.big(v, str(it.get("name", "")))
+	if it.get("count") != null:
+		K.kick(v, [G.t("ui.items.held", {"n": it.count})])
+	K.txt(v, str(it.get("desc", "")))
+	var gp = G.sys("gameplay")
+	if it.get("usable", false) and gp and gp.has_method("use_item"):
+		K.gap(v, 14)
+		var row := K.hbox(v)
+		var b := U.button(row, G.t("ui.items.use" if it.get("kind") == "tool" else "ui.items.eat"), str(it.get("icon", it.get("id", ""))), false, false, 15.0)
+		b.picked.connect(func(): _use(i))
+
+
+func _use(i: int) -> void:
+	if i < 0 or i >= data.size():
+		return
+	var it: Dictionary = data[i]
+	var gp = G.sys("gameplay")
+	if not it.get("usable", false) or gp == null or not gp.has_method("use_item"):
+		return
+	var ok := bool(gp.use_item(it.id))
+	K.sfx("ui_confirm" if ok else "ui_cancel_soft", 0.5)
+	render()
+
+
+func keys(inp) -> void:
+	if inp.L:
+		_set_sel(sel - 1)
+	if inp.R:
+		_set_sel(sel + 1)
+	if inp.U and sel >= IT_COLS:
+		_set_sel(sel - IT_COLS)
+	if inp.D and sel + IT_COLS < cells.size():
+		_set_sel(sel + IT_COLS)
+	if inp.confirm(false):
+		_use(sel)
+
+
+func hints() -> Array:
+	return [["ui.menu.hintMove", {"up": "↑ ↓", "down": "← →"}]]

@@ -1,0 +1,144 @@
+# life: the City of Magic's people and the hometown folk
+
+Two modules of `systems/life` (see `systems/life/life.gd`): `city` (web `life/city-flyers.js`, `city-crowds.js`,
+`city-flyers-bake.js`, `city-flyers-plan.js`, `builders/mage-folk.js`; web `docs/api/life.md` "Citylife round") and
+`folk` (client-only: the web 2.1.0 has no hometown folk). Both are purely visual: no colliders, no save state, no
+gameplay events, no player-visible text. `--nocity` skips the city module (A/B); `--nolife` skips everything.
+
+## Files
+
+| file | what |
+|---|---|
+| `systems/life/city.gd` | the module: lifecycle (wait / loading / live / off), camera + frustum, the draw loop, stats, shots |
+| `systems/life/city_plan.gd` | the exported layout (`data/life_city.json`): grids, perches, lanes, streets, shops, keep-out zones |
+| `systems/life/city_bodies.gd` | the five baked bodies (parts, broom bone, LODs) and the draw pool (one MultiMesh per body x LOD) |
+| `systems/life/city_body.gdshader` | skinning (vat.gdshaderinc) + costume palette + hatless / parcel flags + robe / hair flutter, toon light |
+| `systems/life/city_flyers.gd` | flyers (roles, legs, paths, the heroine) and the shared state (plan, keep-out, focus, her) |
+| `systems/life/city_crowds.gd` | townsfolk (balconies, walkers, shop fronts) and the ten gate / market residents |
+| `systems/life/city_trails.gd`, `city_trail.gdshader` | faint additive broom trails, one draw |
+| `systems/life/folk.gd` | hometown folk |
+| `tests/test_life_city.gd` | `tools/test.sh --only=life_city` |
+
+## How it works
+
+**Layout.** The web derives the plan from the built city at run time; the client reads what
+`tools/life/export-city.mjs` exported from the running web build: the `sky` (4 m cells, highest top + 2.5 m pad) and
+`top` grids (int16 dm), the 2 m `walk` grid (street-level obstacles), the 4 m `inside` grid (inside the walls), 1065
+perches (balcony / roof / bridge / wall), 38 spires and towers, 15 streets, 5 squares, 147 shop fronts, 15 lanes
+(5 exported canyon / ring / gate lanes, trusted; 3 rings + 7 chords derived, already lifted over the roofs), the gate,
+the practice field and the always-on keep-out zones. `sky_at / raw_top / blocked / in_city / clearance` are the web
+plan helpers over these grids.
+
+**Bodies.** `char_saya`, `char_exam_witch`, `char_fran` (witches: apprentice, travelling witch, older witch),
+`char_innkeeper`, `char_elaina_father` (townswoman, townsman) are baked once with `Vat.bake` through the shared clip
+libraries (ClipLib), with 15 states in the same rows for every body: ride, boost, rwave (ride + Wave on the right arm,
+neck and head), mount, dismount, idle, walk, jog, talk, listen (fold arms), rail, call, lookup (neck + head pitched
+back 0.62 rad), wave, carry. On top of Vat: every surface is sorted into a costume part by material name (web
+`partOf`: robe, hat, hair, trim, hat trim recoloured per instance from a 4-colour palette row; skin, eyes, leather
+kept), with the texture's own light / dark detail kept as a shade (luminance over the surface mean, 0.35..1.7); a
+broom (shaft, brush, band) and a parcel hang on an extra bone that is identity in the broom states and collapsed on
+foot. LODs: the welded mesh (same position and part) is simplified with `ImporterMesh.generate_lods` (meshoptimizer)
+and the chain entry nearest the web targets is kept (~16k with the face details / ~3.6k / ~1k without), each compacted
+to the vertices it uses. Bodies are cached (`Bodies.cache`), so the hometown folk reuse the city's town bodies.
+
+**Drawing.** One `MultiMeshInstance3D` per (body, LOD), 15 at most, plus one for the trails. Per instance: the model
+transform (pitch / yaw / bank, scale x fade x far boost) and `INSTANCE_CUSTOM` = (row A, row B, mix, palette row +
+1024 x (flags + 4 x flutter)). Palettes live in a small RGBAH texture (4 texels per agent), updated only when a
+costume changes. Agents are culled on the CPU: by distance (flyers 700 m, balcony folk 280 m, street folk 150 m,
+residents 88 m) and by the camera frustum beyond 20-25 m. LOD by distance with whole-town budgets for the two near
+LODs (high: 4 at LOD0, 24 at LOD1; low: 2 / 12) and adaptive distances (LOD0 <= 14 m, LOD1 <= 55 m), overflow
+demoted one LOD; shadows only from LOD0 / LOD1. Flyers 100-300 m out in the air are drawn up to 1.8x larger (web
+readability boost). The trail is a camera-facing additive ribbon from the brush end with a minimum on-screen width.
+
+**Flyers** (web numbers): roles at high tier `local` 40, `lane` 28 + `looper` 2, `hop` 22 + `delivery` 3, `circle` 8,
+`commute` 10, `trio` 3. Paths: Catmull-Rom through the leg's control points into <= 160 arc-length samples, rebuilt
+only when a leg starts; every sample lifted over the roofs (`sky` + 4.5 m; trusted canyon lanes use `top` + 2 m; the
+last 9 m into a balcony and the gate arch untouched), the lifted bumps smoothed. Bank from yaw rate (<= 0.85 rad),
+pitch from climb / dive (<= 0.6 rad), boost clip above 17 m/s, robe-hem and hair flutter (shader). Legs started
+more than 230 m from her head back towards her part of town. Hop: balcony to balcony 14-110 m (delivery 40-200 m),
+an arc over anything in between, a slow glide in, dismount, stand 6-20 s (idle / talk / rail / listen), sometimes step
+inside for 10-30 s. The heroine: they wave (`rwave`) within 18 m when she is on the broom (cool-down 22-40 s), perched
+witches wave on foot within 16 m (20-35 s), they give way inside 10 m (a sprung offset) and scatter from the life
+threats (r x 1.5 + 6 m); after 3 s of fast straight flight (> 8 m/s) a nearby witch falls in beside her for 6-9 s
+(catch-up <= +10 m/s), then peels off (escorts: 2 on high, 1 below). A balcony she lands on is hers for 4 s.
+
+**Townsfolk** (high: 50 balconies, 16 walkers, 14 shop fronts): pairs chat facing each other, others lean on the
+rail, call out, wave at her or a passing broom, look up, turn to a witch who lands beside them; walkers keep to the
+street lines (never into a blocked 2 m cell), sidestep and stop for her, pause to look up at a low broom; browsers
+stand at the shop fronts. Folk far from her or behind the camera are moved (one move per 0.5 s, never someone the
+camera can see) to balconies 20-70 m ahead of where she looks, to streets / shop fronts near her. Residents: the ten
+mage-folk.js people at their spots round the gate and the market (strollers, the merchant and a customer, the old
+witch watching the brooms), low 7 / med 8 / high 10.
+
+**Story safety.** Active keep-out zones are refreshed twice a second (`city_plan.gd refresh_keep`, web
+`activeKeepOut`): the exported zones always (accident roof, crash path, jeweller flight, shop, inn); the crash roof
+r 34 during `collision` / `repair` (else r 12); the inn (r + 2, up to ground + 24 m); the practice field (r + 45 m,
+up to field + 70 m) during `teach` / `course` / `praise`; the gate (r 42 m) during `gate` / `depart` (gate lanes
+and the gate arrival unused then). Nobody inside an active zone is drawn (scale fade), local waypoints are pushed out,
+perches inside are not used. The step comes from `G.sys("story").current_id()` (tests: `flyers.step_override`).
+Dialogue and cutscenes leave everyone as they are.
+
+**Hometown folk** (`folk.gd`). Elaina's town is her house in the middle of eight cottages (place `peacefulCountry`,
+~64 x 61 m) with the home walk and the forest road. A small cast in the mage-folk resident style, on the two town
+bodies recoloured to country clothes (terracotta, sage and blue dresses, brown / moss / navy coats, grey-haired
+elders, two children): a woman with a basket strolling the lane south of the house, a farmer and his neighbour
+talking by the east cottages, an old man watching the sky west of the house, a girl running up and down the green, a
+carter walking the home walk, two women talking north of the house, a farmer and a boy by the road, a stroller out
+on the forest road, an old woman on the south green. Low 5, med 8, high / ultra 12, listed by importance. They wave at
+her now and then (within 16 m, cool-down 18-30 s), turn to her within 6 m, strollers stop to let her by. Keep-outs
+round the story anchors (`home` 10 m, `homeDoor` 7 m, `book` 4 m, `townWitch` 8 m); every spot and stretch was checked
+against the baked colliders (>= 2.3 m from a wall, >= 1.5 m outside a keep-out). Baked when she is within 600 m of
+the town (the game starts there: two bodies, one per frame), drawn within 150 m, <= 6 draws.
+
+**Cost.** Nothing is allocated per frame: paths, control points, MultiMesh buffers and palette rows are preallocated
+and reused (clip choices come from constant lists); no scene walks per frame. Agents away from her (flyers > 40 m,
+folk > 30 m) are stepped every 4th frame when out of sight and every 2nd when far in sight (flyers > 120 m, folk >
+60 m), staggered by id, with the time gathered meanwhile; between steps they are drawn at `x + v * acc` (velocity of
+the last step), so far motion stays smooth. Escorts and the trio step every frame.
+
+## Measured
+
+Counts per tier (L.tier = quality `life`: low 0.3, med 0.65, high 1.0, ultra 1.3; density = tier, x 0.7 on low):
+
+| tier | flyers (incl. trio 3) | balcony / walkers / shops | residents | hometown |
+|---|---|---|---|---|
+| low | 28 | 11 / 3 / 3 | 7 | 5 |
+| med | 76 | 33 / 10 / 9 | 8 | 8 |
+| high | 116 | 50 / 16 / 14 | 10 | 12 |
+| ultra | 150 | 65 / 21 / 18 | 10 | 12 |
+
+Triangles per body (LOD0 / LOD1 / LOD2): saya 15102 / 2770 / 1142, exam witch 13071 / 2320 / 854, Fran 13089 /
+3179 / 685, innkeeper 10518 / 2544 / 1301, Elaina's father 13797 / 3323 / 1465. Bake 260-350 ms per body
+(headless, M-series Mac), once per run.
+
+From `tools/test.sh --only=life_city` (high tier, her at the gate square, 120 + 240 frames headless) and the shots:
+
+- draws: city 8-12 (max <= 16 asserted: 15 body buckets + 1 trail), hometown 2-4.
+- shots (`--life-shots=city_flyers,city_street,city_market,folk_hometown`): each picks its camera from the live
+  agents (`city.gd best_view`: candidate cameras over the roofs / along the streets / round the square, the one that
+  sees most people through clear rays): ~30 witches in the sky shot, 6 balcony folk down the canyon, 3 browsers at the
+  market, 8 of the 12 hometown folk.
+- triangles drawn: city ~48-63k in the test, 97-165k in the staged shots (street canyon: many balconies at LOD1);
+  hometown ~32-42k.
+- shown (not hidden inside, not in a keep-out): ~105-110 of 116 flyers, all 80 townsfolk, the 10 residents.
+- update (CPU, one frame, steady state over 240 frames): city mean 1.2 ms (flyers 0.52 / crowds 0.30 / draw 0.34),
+  worst 1.8 ms; hometown ~0.15-0.3 ms. Before the step levels: 1.45 ms. Measured headless on a loaded machine (load
+  average ~14); the windowed shot runs (GPU, slower frames, staging teleports) read 2.6-4.6 ms smoothed.
+
+## Deviations from the web
+
+- Give way is measured from the flyer's displaced position (path + offset), not the bare path point: with her
+  sitting exactly on a flyer's path the web offset could swing through zero as the path point passed her; now the push
+  keeps its side.
+- Walkers' height is the terrain height (`world.height_at`); the web uses `groundAt` (bridges, steps).
+- Street walkers recompute the segment after moving to the next one (the web drew one frame at the old segment's end).
+
+## Missing
+
+- Stall keepers (web `CITY_LIFE.vendors`, filled by the market builder): not in the export, so the shop-front count
+  is 14 instead of 17.
+- Residents' carried props (sculpted basket, straw hat, flat cap: web `G.sculpt` figures) are not drawn.
+- Residents' strollers do not resolve collisions (their stretches lie on the street lines).
+- No ink outline on the instanced bodies; faces beyond vertex colour only at LOD0 (as the web).
+- Flyers do not avoid each other (as the web). No sound.
+- Bake cost is paid on the main thread when she nears the city (one body per frame or so).

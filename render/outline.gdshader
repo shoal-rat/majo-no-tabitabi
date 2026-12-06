@@ -1,0 +1,67 @@
+// Ink outline (inverted hull), the next_pass of a cel material. Port of web celmat.js OUT_VERT_POST + inkOf():
+// constant screen width (mv_look.x px at a 900-line viewport, thinner past 4-20 m, at most 5.5 mm), gone by
+// mv_look.y m; colour = the local texture colour darkened and saturated (HSL l*0.32+0.025 <= 0.2, s*1.15+0.08).
+// The offset is applied in model space (not POSITION) so TAA jitter and skinning stay identical to the base pass.
+shader_type spatial;
+render_mode cull_front, diffuse_lambert, specular_disabled;
+
+#include "res://render/look.gdshaderinc"
+
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform float weight = 1.0;          // face 0.5, hair 0.85, rest 1
+uniform float alpha_scissor = 0.0;
+
+void vertex() {
+	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec3 vn = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float vl = length(vn);
+	float depth = -vp.z;
+	if (vl > 1e-5 && depth > 0.0) {
+		vn /= vl;
+		float vh = max(VIEWPORT_SIZE.y, 200.0);
+		float px_world = 2.0 * depth / (PROJECTION_MATRIX[1][1] * vh);
+		float px = mv_look.x * (vh / 900.0) * mix(1.0, 0.65, smoothstep(4.0, 20.0, depth));
+		float t = min(px * px_world, 0.0055) * weight;
+		t *= 1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth);
+		vec3 off_view = vn * t + vec3(0.0, 0.0, -t * 0.6);
+		vec3 off_world = (INV_VIEW_MATRIX * vec4(off_view, 0.0)).xyz;
+		mat3 m = mat3(MODEL_MATRIX);
+		float s2 = max(dot(m[0], m[0]), 1e-8);
+		VERTEX += transpose(m) * off_world / s2;
+	}
+}
+
+vec3 rgb2hsl(vec3 c) {
+	float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
+	float l = (hi + lo) * 0.5, d = hi - lo;
+	if (d < 1e-5) return vec3(0.0, 0.0, l);
+	float s = l > 0.5 ? d / (2.0 - hi - lo) : d / (hi + lo);
+	float h = hi == c.r ? (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0) : hi == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0;
+	return vec3(h / 6.0, s, l);
+}
+vec3 hsl2rgb(vec3 h) {
+	vec3 k = clamp(abs(mod(h.x * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+	return h.z + h.y * (k - 0.5) * (1.0 - abs(2.0 * h.z - 1.0));
+}
+
+void fragment() {
+	vec4 c = albedo * texture(albedo_tex, UV);
+	if (alpha_scissor > 0.0) { ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = alpha_scissor; }
+	// inkOf works on sRGB values in the web (Color.getHSL): convert, darken, back to linear
+	vec3 s = pow(max(c.rgb, vec3(0.0)), vec3(1.0 / 2.2));
+	vec3 hsl = rgb2hsl(s);
+	hsl.y = min(1.0, hsl.y * 1.15 + 0.08);
+	hsl.z = min(0.2, hsl.z * 0.32 + 0.025);
+	ALBEDO = pow(hsl2rgb(hsl), vec3(2.2));
+	ROUGHNESS = 1.0;
+}
+
+void light() {
+	if (LIGHT_IS_DIRECTIONAL) {
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		DIFFUSE_LIGHT += (mv_ambient(nw, 1.0, 1.0) + LIGHT_COLOR * 0.5 * ATTENUATION) / PI;
+	} else {
+		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * 0.5 / PI;
+	}
+}

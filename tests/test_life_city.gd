@@ -1,0 +1,214 @@
+extends RefCounted
+## life modules `city` (City of Magic flyers, townsfolk, residents) and `folk` (hometown folk): the exported plan loads,
+## the five bodies bake with three LODs, counts per tier follow the web, keep-out zones follow the story step, flyers
+## give way to her and wave, the draws stay within 15 bodies + 1 trail, the hometown folk stand clear of the story.
+
+const Flyers := preload("res://systems/life/city_flyers.gd")
+const Crowds := preload("res://systems/life/city_crowds.gd")
+const Plan := preload("res://systems/life/city_plan.gd")
+const Bodies := preload("res://systems/life/city_bodies.gd")
+
+
+func run(t) -> void:
+	await t.boot()
+	var g = t.root.get_node("G")
+	var L = g.sys("life")
+	t.ok(L != null and L.enabled, "life system running")
+	if L == null:
+		return
+	var C = L.modules.get("city")
+	t.ok(C != null, "city module loaded (systems/life/city.gd)")
+	if C != null:
+		await _city(t, g, L, C)
+	var F = L.modules.get("folk")
+	t.ok(F != null, "folk module loaded (systems/life/folk.gd)")
+	if F != null:
+		await _folk(t, g, L, F)
+
+
+func _city(t, g, L, C) -> void:
+	var P = g.sys("player")
+	var w = g.sys("world")
+	var gate: Vector3 = w.anchor("gate")
+	P.teleport(Vector3(-2160.0, gate.y + 2.0, -500.0))
+	await t.frames(5)
+	var t0 := Time.get_ticks_msec()
+	await C.load_now()
+	var load_ms := Time.get_ticks_msec() - t0
+	t.eq(C.phase, "live", "city life live after load (err: %s)" % C.err)
+	if C.phase != "live":
+		return
+	# the exported plan
+	var plan: Plan = C.plan
+	t.eq(plan.perches.size(), 1065, "plan: 1065 perches (balcony / roof / bridge / wall)")
+	t.eq(plan.lanes.size(), 15, "plan: 15 sky lanes")
+	t.eq(plan.streets.size(), 15, "plan: 15 street lines")
+	t.eq(plan.shops.size(), 147, "plan: 147 shop fronts")
+	t.ok(plan.spires.size() >= 30, "plan: spires (%d)" % plan.spires.size())
+	t.ok(plan.in_city(-2160.0, -560.0) and not plan.in_city(-2160.0, -200.0), "plan: inside the walls at the market, not out on the road")
+	t.ok(plan.sky_at(-2160.0, -600.0) > plan.ground + 5.0, "plan: the sky grid clears the houses in the core")
+	# bodies: three LODs each (web ~16k / ~3.6k / ~1k)
+	var nb := 0
+	for b in C.bodies:
+		if not (b is Dictionary) or b.is_empty():
+			continue
+		nb += 1
+		var tr: PackedInt32Array = b.tris
+		t.ok(tr[0] > 6000 and tr[0] <= 17000 and tr[1] > 1500 and tr[1] < 5500 and tr[2] > 400 and tr[2] < 2200,
+			"%s LOD tris %s (web ~16k / ~3.6k / ~1k)" % [b.id, tr])
+	t.eq(nb, 5, "five bodies baked (load %d ms, per body %s ms)" % [load_ms, Bodies.bake_ms])
+	# counts per tier (web: high ~115 flyers, ~80 townsfolk; density x 0.7 more on low)
+	var per := {}
+	for tier in [0.3, 0.65, 1.0, 1.3]:
+		var d: float = tier * (0.7 if tier < 0.5 else 1.0)
+		var n := 3
+		for k in Flyers.role_counts(d).values():
+			n += int(k)
+		var fc := Crowds.folk_counts(d)
+		per[tier] = [n, int(fc.balcony + fc.walk + fc.shop), Crowds.resident_count(tier)]
+	t.eq(per[1.0], [116, 80, 10], "high: 116 flyers, 80 townsfolk, 10 residents")
+	t.ok(per[0.3][0] < per[0.65][0] and per[0.65][0] < per[1.0][0] and per[1.0][0] < per[1.3][0], "flyer counts scale with the tier %s" % per)
+	var fl: Flyers = C.flyers
+	var want: Array = per.get(L.tier, per[1.0])
+	t.eq(fl.flyers.size(), want[0], "flyers spawned for this tier (%.2f)" % L.tier)
+	t.eq(C.crowds.folk.size() <= want[1] and C.crowds.folk.size() >= want[1] - 3, true, "townsfolk spawned for this tier (%d of %d)" % [C.crowds.folk.size(), want[1]])
+	# keep-out by story step
+	var z: Array = []
+	plan.refresh_keep("collision", z)
+	t.ok(_zone(z, "roof", 34.0) != null, "collision: the crash roof r 34")
+	plan.refresh_keep("", z)
+	t.ok(_zone(z, "roof", 12.0) != null and _zone(z, "roof", 34.0) == null and _zone(z, "inn") != null and _zone(z, "practice") == null and _zone(z, "gate") == null, "free roaming: roof r 12 + inn, no practice / gate zone")
+	plan.refresh_keep("teach", z)
+	t.ok(_zone(z, "practice") != null, "teach: the practice field is kept clear")
+	plan.refresh_keep("gate", z)
+	t.ok(_zone(z, "gate") != null and _zone(z, "gate").r == 42.0, "gate: the gate r 42 is kept clear")
+	t.ok(z.size() >= 7, "always-on exported zones are kept (%d zones)" % z.size())
+	# live: nobody visible inside the gate zone while that step is staged
+	fl.step_override = "gate"
+	fl.keep_t = 0.0
+	await t.frames(150)
+	# (anyone inside fades out at the web's 1.6 / s: none is meant to be there, none is near full size)
+	var inside := 0
+	for a in fl.flyers:
+		if Plan.in_keep(fl.keep, a.x, a.y, a.z, 0.0) and (a.s_t > 0.0 or a.s > 0.75):
+			inside += 1
+	for a in C.crowds.folk:
+		if Plan.in_keep(fl.keep, a.x, a.y, a.z, 0.0) and (a.s_t > 0.0 or a.s > 0.75):
+			inside += 1
+	t.eq(inside, 0, "gate step: nobody drawn inside a keep-out zone")
+	fl.step_override = ""
+	fl.keep_t = 0.0
+	# draws: <= 15 body draws + 1 trail; LOD budgets
+	var dmax := 0
+	var trmax := 0
+	var msum := 0.0
+	for i in 120:
+		await t.frames(1)
+		dmax = maxi(dmax, C.draws())
+		trmax = maxi(trmax, C.pool.tris)
+		msum += C.ms
+	t.ok(dmax <= 16 and dmax >= 2, "draws <= 15 bodies + 1 trail (max %d)" % dmax)
+	t.ok(C.pool.buckets.size() == 15, "one MultiMesh per (body, LOD)")
+	t.ok(C.pool.used[0] <= C.pool.budget[0] and C.pool.used[1] <= C.pool.budget[1], "near-LOD budgets held (%s of %s)" % [C.pool.used, C.pool.budget])
+	# steady state: raw update ms over 240 frames (mean, worst)
+	var rs := 0.0
+	var rmax := 0.0
+	for i in 240:
+		await t.frames(1)
+		rs += C.ms_last
+		rmax = maxf(rmax, C.ms_last)
+	print("  [city] stats %s · max tris %d · update ms avg (first 120) %.3f · steady mean %.3f worst %.3f" % [JSON.stringify(C.stats()), trmax, msum / 120.0, rs / 240.0, rmax])
+	# the heroine: give way (never through her) and wave
+	await _give_way(t, fl)
+	await _wave(t, fl)
+	t.ok(C.err == "", "no city errors")
+
+
+func _zone(list: Array, id: String, r := -1.0):
+	for k in list:
+		if k.id == id and (r < 0.0 or k.r == r):
+			return k
+	return null
+
+
+## A flyer on a lane, the heroine parked on its path 20 m ahead: it springs aside and never passes through her.
+func _give_way(t, fl: Flyers) -> void:
+	var a: Flyers.Flyer = null
+	for f in fl.flyers:
+		if f.mode == Flyers.M_FLY and f.lead == null and f.np > 10 and f.plen - f.sp > 60.0 and f.leg != Flyers.L_LOOP:
+			a = f
+			break
+	t.ok(a != null, "a flyer on its way")
+	if a == null:
+		return
+	var p: Vector3 = fl._at(a, a.sp + 20.0)
+	var keep_life = fl.life
+	var stub := {"threats": [], "player_info": keep_life.player_info}
+	fl.life = stub
+	var dmin := 1e9
+	var dt := 1.0 / 60.0
+	for i in 240:
+		fl.hx = p.x
+		fl.hy = p.y
+		fl.hz = p.z
+		fl.hbroom = false
+		fl.step_flyer(a, dt)
+		if a.mode != Flyers.M_FLY:
+			break
+		dmin = minf(dmin, Vector3(a.x, a.y, a.z).distance_to(p))
+	fl.life = keep_life
+	t.ok(dmin > 1.5 and dmin < 1e8, "give way: the flyer passes no closer than 1.5 m (min %.2f m)" % dmin)
+
+
+## On her broom within 18 m: a flyer waves (rwave); a perched witch waves on foot.
+func _wave(t, fl: Flyers) -> void:
+	var a: Flyers.Flyer = null
+	var b: Flyers.Flyer = null
+	for f in fl.flyers:
+		if a == null and f.mode == Flyers.M_FLY and f.lead == null and f.leg != Flyers.L_LOOP and f.plen - f.sp > 30.0:
+			a = f
+		if b == null and f.mode == Flyers.M_PERCH:
+			b = f
+	if a:
+		a.wave_cd = 0.0
+		fl.hx = a.x + 8.0
+		fl.hy = a.y
+		fl.hz = a.z
+		fl.hbroom = true
+		fl.hspeed = 0.0
+		fl.play = true
+		fl.step_flyer(a, 1.0 / 60.0)
+		t.eq(a.clip, Bodies.RWAVE, "a flyer within 18 m of her on the broom waves (rwave)")
+	if b:
+		b.wave_cd = 0.0
+		b.t = 10.0
+		fl.hx = b.x + 6.0
+		fl.hy = b.y
+		fl.hz = b.z
+		fl.step_flyer(b, 1.0 / 60.0)
+		t.eq(b.clip, Bodies.WAVE, "a perched witch within 16 m waves")
+	fl.hbroom = false
+
+
+func _folk(t, g, L, F) -> void:
+	var P = g.sys("player")
+	var w = g.sys("world")
+	var home: Vector3 = w.anchor("home")
+	P.teleport(home + Vector3(-12.0, 1.0, 14.0))
+	await t.frames(5)
+	await F.load_now()
+	t.eq(F.phase, "live", "hometown folk live (err: %s)" % F.err)
+	if F.phase != "live":
+		return
+	var n: int = F.folk.size()
+	t.ok(n > 0 and n <= 12, "hometown folk present, <= 12 (%d at tier %.2f)" % [n, L.tier])
+	for i in 90:
+		await t.frames(1)
+	var bad := []
+	for a in F.folk:
+		var k = F.in_story(a.x, a.z, 0.0)
+		if k != "":
+			bad.append("%s in %s" % [a.role, k])
+	t.eq(bad, [], "hometown folk stay out of the story keep-outs")
+	t.ok(F.draws() <= 6, "hometown folk draws <= 6 (%d)" % F.draws())
+	print("  [folk] stats %s" % JSON.stringify(F.stats()))

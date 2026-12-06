@@ -1,0 +1,1455 @@
+class_name PlayerSystem
+extends Node
+## G.sys("player") — the travelling witch: the movement controller (web src/player/player.js, same numbers and state
+## machine), swimming, climbing (climb.gd), light wings, the broom (broom.gd), stamina (stamina.gd), mana, damage,
+## the wardrobe (wardrobe.gd) and the actor that draws her (actors/actor.gd). docs/systems/player.md has the API.
+##
+## The body is a CharacterBody3D (Jolt) moved with move_and_slide; velocities, gravity, jumps, coyote / buffer, dodge,
+## slides and the state machine are the web's. Visuals are interpolated between physics ticks in _process.
+
+# ---- tuning (web MOVE, §3.4) ---------------------------------------------------------------------------------------
+const WALK := 5.5
+const SPRINT := 8.5
+const ACCEL := 46.0
+const DECEL := 38.0
+const TURN := 14.0
+const AIR_ACCEL := 15.0
+const AIR_TURN := 5.0
+const GRAVITY := 22.0
+const FALL_MUL := 1.18
+const CUT_MUL := 2.1
+const MAX_FALL := 42.0
+const JUMP := 7.5
+const AIR_JUMP := 7.0
+const COYOTE := 0.12
+const BUFFER := 0.15
+const STEP := 0.55
+const SLIDE_SLOPE := 0.93
+const MAX_CLIMB := 0.95
+const DODGE_DIST := 6.0
+const DODGE_TIME := 0.36
+const DODGE_IFRAMES := 0.35
+const DODGE_CD := 0.45
+const SWIM := 3.3
+const SWIM_FAST := 5.0
+const SWIM_DEPTH := 1.05
+const GLIDE_SPEED := 9.5
+const GLIDE_SINK := 2.3
+const GLIDE_TURN := 2.1
+const RADIUS := 0.4
+const HEIGHT := 1.6
+## terrain rising more than 2.2 × the horizontal step is a wall (web integrate): atan(2.2)
+const CLIFF := 1.144
+const WORLD_MASK := 1
+const PLAYER_LAYER := 2
+
+# ---- public state (read by other systems) ---------------------------------------------------------------------------
+var body: CharacterBody3D
+var actor: Node3D            # actors/actor.gd (null until the model is in)
+var vel := Vector3.ZERO
+var yaw := 0.0
+var state := "ground"        # ground | air | glide | broom | swim | climb
+var grounded := true
+var on_broom := false
+var gliding := false
+var speed := 0.0
+var sprinting := false
+var boosting := false
+var aiming := false
+var move_mul := 1.0           # other systems' stride factor (craft: 0.6 while a part is on the star thread, web THREAD.WALK)
+var guarding := false
+var hp := 100.0
+var max_hp := 100.0
+var mana := 100.0
+var max_mana := 100.0
+var dead := false
+var control := true
+var stam := Stamina.new()
+var broom: Broom
+var wardrobe: Wardrobe
+var radius := RADIUS
+var height := HEIGHT
+## feet position drawn this frame (interpolated between physics ticks)
+var visual_pos := Vector3.ZERO
+var ground_y := 0.0
+var ground_normal := Vector3.UP
+var damage_floor = null
+
+var pos: Vector3:
+	get: return body.global_position if body else Vector3.ZERO
+var stamina: float:
+	get: return stam.value
+var max_stamina: float:
+	get: return stam.max
+var winded: bool:
+	get: return stam.winded
+var outfit: String:
+	get: return wardrobe.outfit if wardrobe else ""
+
+# ---- private state (web S) ------------------------------------------------------------------------------------------
+var coyote := 0.0
+var buffer := 0.0
+var jump_cut := false
+var air_jumps := 1
+var air_dodge := true
+var jump_held_t := 0.0
+var dodge_t := 0.0
+var dodge_cd := 0.0
+var dodge_dir := Vector3.ZERO
+var iframes := 0.0
+var invuln := 0.0
+var lock_t := 0.0
+var stun_t := 0.0
+var land_lock := 0.0
+var face_aim_t := 0.0
+var face_yaw = null
+var fall_max_vy := 0.0
+var air_t := 0.0
+var step_acc := 0.0
+var safe := Vector3.ZERO
+var safe_t := 0.0
+var swim_t := 0.0
+var wade := false
+var dead_t := 0.0
+var slide_t := 0.0
+var slide_on := false
+var on_slide := false
+var splash_cd := 0.0
+var climb_cd := 0.0
+var wall_push := 0.0
+var wind_told := false
+var sink_t := 0.0
+var sink_warn := 0.0
+var dive_dip := 0.0
+var bank_t := 0.0
+var wings_lift := 0.0
+var squash := 0.0
+var squash_v := 0.0
+var step_vis := 0.0
+var bank := 0.0
+var pitch := 0.0
+var prev_speed := 0.0
+var acc_f := 0.0
+var sprint_on := false
+var auto_fwd := false
+var exp_t := 0.0
+var climb := {"nx": 0.0, "nz": 1.0, "kind": "", "col": null, "eave": false, "phase": 0.0, "jump_t": 0.0, "jx": 0.0, "jy": 0.0, "move_k": 0.0, "t": 0.0, "eave_told": false}
+var mantle := {"t": 0.0, "dur": 0.6, "a": Vector3.ZERO, "b": Vector3.ZERO}
+
+var _world: Node
+var _arena: Node3D
+var _rq := PhysicsRayQueryParameters3D.new()
+var _kc := KinematicCollision3D.new()
+var _visual: Node3D          # top_level: yaw
+var _tilt: Node3D            # bank / pitch / squash
+var _broom_holder: Node3D
+var _wings: Node3D
+var _prev_pos := Vector3.ZERO
+var _cur_pos := Vector3.ZERO
+var _prev_yaw := 0.0
+var _anim_yaw := 0.0
+var _I := {"mx": 0.0, "my": 0.0, "wx": 0.0, "wz": 0.0, "wish": 0.0, "sprint": false, "jump_p": false, "jump_h": false,
+	"jump_r": false, "down": false, "dodge": false, "broom": false, "heal": false}
+var _BIN := {"mx": 0.0, "my": 0.0, "up": false, "down": false, "boost": false}
+var _strip: Node             # capture driver (--strip=…)
+var _swim_wake := {"pos": Vector3.ZERO, "speed": 0.0}   # reused each tick
+
+
+# ---- setup ----------------------------------------------------------------------------------------------------------
+
+func setup() -> void:
+	_world = G.sys("world")
+	if _world == null or not _world.has_method("height_at"):
+		_world = null
+		# the baked world is not in yet: a test arena stands in (systems/player/arena.gd)
+		_arena = PlayerArena.new()
+		G.world_root.add_child(_arena)
+		if not G.has_sys("sky"):
+			PlayerArena.add_plain_lighting(G.world_root)
+		_world = _arena
+	stam.god = G.params.has("god")
+	_build_body()
+	broom = Broom.new(self)
+	wardrobe = Wardrobe.new(self)
+	_rq.collision_mask = WORLD_MASK
+	_rq.exclude = [body.get_rid()]
+	var sp: Vector3 = _spawn()
+	teleport(sp)
+	yaw = float(G.params.get("yaw", "0"))
+	# the title flow (ui.show_title, called by the story) moves boot → play; with no ui, or with `-- --play`
+	# (captures, trying the round-1 build), she starts straight in play
+	if G.mode == "boot" and (G.params.has("play") or not G.has_sys("ui")):
+		G.mode = "play"
+	await wardrobe.start(G.params.get("outfit", ""))
+	if G.params.has("strip"):
+		_strip = load("res://systems/player/strip.gd").new()
+		add_child(_strip)
+
+
+func _spawn() -> Vector3:
+	if G.params.has("at"):
+		var a: PackedStringArray = str(G.params.at).split(",")
+		if a.size() >= 2:
+			var x := float(a[0])
+			var z := float(a[a.size() - 1])
+			if a.size() == 3:
+				return Vector3(x, float(a[1]), z)
+			return Vector3(x, ground_y_at(x, z, 1000.0), z)
+	var w = G.sys("world")
+	if w and w.has_method("anchor"):
+		var s = w.anchor("spawn")
+		if s is Vector3 and s.is_finite():
+			return s
+	return Vector3(0, ground_y_at(0, 0, 1000.0), 0)
+
+
+func _build_body() -> void:
+	body = CharacterBody3D.new()
+	body.name = "player"
+	body.collision_layer = PLAYER_LAYER
+	body.collision_mask = WORLD_MASK
+	body.floor_max_angle = CLIFF
+	body.floor_snap_length = 0.62
+	body.floor_stop_on_slope = true
+	body.floor_block_on_wall = true
+	body.max_slides = 4
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = RADIUS
+	cap.height = HEIGHT
+	cs.shape = cap
+	cs.position.y = HEIGHT * 0.5
+	body.add_child(cs)
+	G.world_root.add_child(body)
+	_visual = Node3D.new()
+	_visual.name = "player_visual"
+	_visual.top_level = true
+	body.add_child(_visual)
+	_tilt = Node3D.new()
+	_tilt.name = "tilt"
+	_visual.add_child(_tilt)
+	_broom_holder = PlayerProps.broom()
+	_broom_holder.position = Broom.SEAT
+	_broom_holder.visible = false
+	_tilt.add_child(_broom_holder)
+	_wings = PlayerProps.wings()
+	_tilt.add_child(_wings)
+
+
+## The actor (rig) that draws her; the wardrobe calls this when an outfit's model is in.
+func set_actor(a: Node3D) -> void:
+	if actor and is_instance_valid(actor) and actor != a:
+		actor.queue_free()
+	actor = a
+	if a and a.get_parent() != _tilt:
+		if a.get_parent():
+			a.get_parent().remove_child(a)
+		_tilt.add_child(a)
+	if a is Actor:
+		a.fidgets = true
+		if a.pose:
+			a.pose.style = "girl"
+			a.pose.strength = float(G.params.get("demeanor", ActorPose.GIRL_STRENGTH))
+
+
+# ---- climbing pose (web climb.js poseClimb): hands and feet on the wall face, alternating with the climb phase ----
+
+var _cv := [{"w": 1.0, "target": Vector3.ZERO}, {"w": 1.0, "target": Vector3.ZERO}, {"w": 1.0, "target": Vector3.ZERO}, {"w": 1.0, "target": Vector3.ZERO}]
+
+func _pose_climb() -> void:
+	if actor == null or not (actor is Actor) or actor.pose == null:
+		return
+	var R: Dictionary = actor.pose.reach
+	var C = climb
+	if state != "climb" or C == null or C.get("kind", "") == "mantle":
+		for k in ["R", "L", "FR", "FL"]:
+			if R[k] != null and R[k] in _cv:
+				R[k] = null
+		return
+	var p := pos
+	var nx: float = C.nx
+	var nz: float = C.nz
+	var rx := nz
+	var rz := -nx
+	var fx := p.x - nx * (Climb.GAP - 0.07)
+	var fz := p.z - nz * (Climb.GAP - 0.07)
+	var ph: float = C.get("phase", 0.0)
+	var mk: float = C.get("move_k", 0.0)
+	var spots := [[0.22, Climb.HANDS + 0.12 + 0.16 * mk * sin(ph), 0.0], [-0.22, Climb.HANDS + 0.12 + 0.16 * mk * sin(ph + PI), 0.0],
+		[0.14, 0.3 + 0.14 * mk * sin(ph + PI), 0.1], [-0.14, 0.3 + 0.14 * mk * sin(ph), 0.1]]
+	for i in 4:
+		var sp: Array = spots[i]
+		_cv[i].target = Vector3(fx + rx * sp[0] + nx * sp[2], p.y + sp[1], fz + nz * sp[2] + rz * sp[0])
+	R.R = _cv[0]
+	R.L = _cv[1]
+	R.FR = _cv[2]
+	R.FL = _cv[3]
+
+
+# ---- world queries (G.sys("world") or the arena) --------------------------------------------------------------------
+
+## The water surface (web W.seaLevel): the arena's when she is in it, else the water system's sea level, else the
+## world's SEA (0).
+func sea_level() -> float:
+	if _arena and _world == _arena:
+		return _arena.sea_level
+	var w = G.sys("water")
+	if w and "sea_level" in w:
+		return float(w.sea_level)
+	return 0.0
+
+
+## Water at this column (web W.isWater): the arena's lake, else the ground under the water system's surface there
+## (sea, lakes, the bake's pools), else the world's water_level_at.
+func world_is_water(x: float, z: float) -> bool:
+	if _arena and _world == _arena:
+		return _arena.is_water(x, z)
+	var w = G.sys("water")
+	if w and w.has_method("is_water"):
+		return w.is_water(x, z, height_at(x, z))
+	if _world and _world.has_method("water_level_at"):
+		return _world.water_level_at(x, z) > height_at(x, z)
+	return false
+
+
+## Tests and captures: move her into the test arena, parked outside the baked island (|x|, |z| > 2560) so its colliders
+## never meet the world's; `at` = the arena's origin, at sea level so heights such as the broom's MAX_Y stay absolute.
+## Returns the origin (ZERO when the arena already stands in for an absent world). use_world() brings her back.
+func use_arena(at: Vector3 = Vector3(6000, 0, 6000)) -> Vector3:
+	if _arena == null:
+		_arena = PlayerArena.new(at)
+		G.world_root.add_child(_arena)
+	_world = _arena
+	teleport(Vector3(_arena.origin.x, height_at(_arena.origin.x, _arena.origin.z), _arena.origin.z))
+	return _arena.origin
+
+
+func use_world() -> void:
+	var w = G.sys("world")
+	if w == null or not w.has_method("height_at"):
+		return
+	_world = w
+	if _arena:
+		_arena.queue_free()
+		_arena = null
+	teleport(_spawn())
+
+
+func height_at(x: float, z: float) -> float:
+	if _world:
+		return _world.height_at(x, z)
+	return ground_y_at(x, z, 1000.0)
+
+
+func rain_at(_p: Vector3) -> float:
+	var w = G.sys("weather")
+	return w.rain_at(_p) if w and w.has_method("rain_at") else 0.0
+
+
+## A physics ray against the world (the player's own capsule excluded). inside = report a start point inside a shape.
+func ray(from: Vector3, to: Vector3, inside: bool = false) -> Dictionary:
+	_rq.from = from
+	_rq.to = to
+	_rq.hit_from_inside = inside
+	return body.get_world_3d().direct_space_state.intersect_ray(_rq)
+
+
+## Height of the first surface below (x, y_top, z), or the land height when nothing is hit. Sets ground_normal.
+func ground_y_at(x: float, z: float, y_top: float) -> float:
+	var hit := ray(Vector3(x, y_top, z), Vector3(x, y_top - 400.0, z))
+	if hit.is_empty():
+		ground_normal = Vector3.UP
+		return _world.height_at(x, z) if _world else -1e9
+	ground_normal = hit.normal
+	return (hit.position as Vector3).y
+
+
+## web groundBelow: the floor under feet at y, allowing a STEP up.
+func ground_below(x: float, z: float, y: float) -> float:
+	return ground_y_at(x, z, y + STEP)
+
+
+func set_pos(p: Vector3) -> void:
+	body.global_position = p
+
+
+## Move along a straight path with collisions (climb, mantle corrections).
+func move_to(p: Vector3) -> void:
+	var d := p - body.global_position
+	if d.length_squared() > 1e-10:
+		body.move_and_collide(d)
+
+
+## move_and_slide with the web velocity; returns true when the head hit a ceiling.
+func move_body(v: Vector3, snap: float) -> bool:
+	body.velocity = v
+	body.floor_snap_length = snap
+	body.move_and_slide()
+	return body.is_on_ceiling()
+
+
+func upgrade(name: String) -> int:
+	var st = G.sys("save")
+	if st and st.has_method("upgrade"):
+		return int(st.upgrade(name))
+	return 0
+
+
+func ability(name: String) -> bool:
+	if G.params.has("autostart") or G.params.has(name) or G.params.has("strip"):
+		return true
+	var st = G.sys("save")
+	return st != null and st.has_method("ability") and st.ability(name)
+
+
+# ---- hooks to systems that may be absent ----------------------------------------------------------------------------
+
+func fx(kind: String, at: Vector3, opts: Dictionary = {}) -> void:
+	var f = G.sys("fx")
+	if f and f.has_method("burst"):
+		f.burst(kind, at, opts)
+
+
+func sfx(id: String, vol: float = 1.0, pitch_k: float = 1.0) -> void:
+	var a = G.sys("audio")
+	if a and a.has_method("sfx"):
+		a.sfx(id, {"pos": pos, "vol": vol, "pitch": pitch_k})
+
+
+func toast(key: String) -> void:
+	var u = G.sys("ui")
+	if u and u.has_method("toast"):
+		u.toast(G.t(key))
+
+
+func act(state_name: String, o: Dictionary = {}) -> bool:
+	return actor.play(state_name, o) if actor else false
+
+
+# ---- API ------------------------------------------------------------------------------------------------------------
+
+func recalc_stats() -> void:
+	var hpf := hp / max_hp if max_hp > 0.0 else 1.0
+	max_hp = 100.0 + 20.0 * upgrade("hp")
+	max_mana = 100.0 + 20.0 * upgrade("mana")
+	hp = minf(max_hp, hp if hp > 0.0 else hpf * max_hp)
+	mana = minf(max_mana, mana)
+	stam.recalc(upgrade("stamina"))
+
+
+## Deal damage. opts { element, from (Vector3), knock (float m/s or Vector3), source, dot }. Returns damage taken.
+func take_damage(amount: float, o: Dictionary = {}) -> float:
+	if dead or not (amount > 0.0):
+		return 0.0
+	if (not o.get("dot", false) and (invuln > 0.0 or iframes > 0.0)) or G.params.has("god"):
+		return 0.0
+	var a := amount
+	var from = o.get("from")
+	if guarding:
+		var front := true
+		if from is Vector3:
+			var d: Vector3 = from - pos
+			d.y = 0.0
+			front = d.length_squared() < 1e-4 or (d.normalized().x * sin(yaw) + d.normalized().z * cos(yaw)) > -0.1
+		if front:
+			a *= 0.2
+	a = roundf(a * 10.0) / 10.0
+	if damage_floor != null and hp - a <= float(damage_floor):
+		a = maxf(0.0, roundf((hp - float(damage_floor)) * 10.0) / 10.0)
+	if a <= 0.0:
+		return 0.0
+	hp = maxf(0.0, hp - a)
+	G.emit("player:damaged", {"amount": a, "element": o.get("element"), "from": from})
+	if o.get("dot", false):
+		if hp <= 0.0:
+			_die(o)
+		return a
+	var kn := 0.0
+	var knock = o.get("knock", 0.0)
+	if knock is Vector3:
+		vel += knock
+		kn = (knock as Vector3).length()
+	elif float(knock) > 0.0:
+		kn = float(knock)
+		var d := Vector3(-sin(yaw), 0, -cos(yaw))
+		if from is Vector3:
+			d = pos - from
+			d.y = 0.0
+			d = d.normalized() if d.length_squared() > 1e-4 else Vector3(-sin(yaw), 0, -cos(yaw))
+		if not on_broom:
+			vel.x += d.x * kn
+			vel.z += d.z * kn
+			if grounded:
+				vel.y = minf(4.0, kn * 0.4)
+				set_state("air")
+	var heavy := a >= 22.0 or kn >= 6.0
+	if hp <= 0.0:
+		_die(o)
+		return a
+	if actor:
+		actor.set_expression("sorrow", 1.0, 14.0)
+		actor.set_expression("blink", 0.55, 22.0)
+		exp_t = 0.7
+	if heavy and not on_broom and state != "swim":
+		act("hit_heavy", {"restart": true})
+		lock_t = 0.55
+	elif not (guarding and not heavy):
+		act("hit" if randf() < 0.5 else "hit_head", {"restart": true})
+	invuln = maxf(invuln, 0.8 if heavy else 0.4)
+	return a
+
+
+func heal(n: float) -> float:
+	if dead or not (n > 0.0):
+		return 0.0
+	var before := hp
+	hp = minf(max_hp, hp + n)
+	var got := hp - before
+	if got > 0.0:
+		G.emit("player:healed", {"amount": got})
+	return got
+
+
+func spend_mana(n: float) -> bool:
+	if not (n >= 0.0) or mana + 1e-6 < n:
+		return false
+	mana = maxf(0.0, mana - n)
+	return true
+
+
+func add_mana(n: float) -> float:
+	if n > 0.0:
+		mana = minf(max_mana, mana + n)
+	return mana
+
+
+func invulnerable(sec: float = 1.0) -> void:
+	invuln = maxf(invuln, sec)
+
+
+## Move instantly. Feet on the ground below when snap; picks the state (swim / ground / air) and snaps the camera.
+func teleport(p: Vector3, snap: bool = true) -> void:
+	var gy := ground_y_at(p.x, p.z, p.y + 0.15 if not snap else p.y + 2.0)
+	var y := gy + 0.02 if snap else p.y
+	body.global_position = Vector3(p.x, y, p.z)
+	_prev_pos = body.global_position
+	_cur_pos = _prev_pos
+	visual_pos = _prev_pos
+	vel = Vector3.ZERO
+	safe = Vector3(p.x, maxf(y, gy), p.z)
+	ground_y = gy
+	coyote = 0.0
+	fall_max_vy = 0.0
+	air_t = 0.0
+	if not on_broom:
+		if world_is_water(p.x, p.z) and gy < sea_level() - SWIM_DEPTH and y <= sea_level() + 0.2:
+			body.global_position.y = sea_level()
+			set_state("swim")
+		elif y <= gy + 0.1:
+			body.global_position.y = gy
+			set_state("ground")
+		else:
+			set_state("air")
+	var cam = G.sys("camera")
+	if cam:
+		cam.snap()
+
+
+func set_control(on: bool) -> void:
+	control = on
+	if not on:
+		vel.x *= 0.2
+		vel.z *= 0.2
+
+
+func toggle_broom() -> bool:
+	return dismount_broom() if on_broom else mount_broom()
+
+
+func mount_broom() -> bool:
+	if on_broom or dead:
+		return false
+	if not ability("broom"):
+		toast("player.noBroom")
+		return false
+	var from_ground := grounded
+	set_state("broom")
+	broom.mount()
+	if from_ground or state == "swim":
+		body.global_position.y += 0.35
+	if from_ground:
+		act("broom_mount", {"restart": true})
+	else:
+		act("sit_broom", {"fade": 0.18})
+	air_jumps = 1
+	return true
+
+
+func dismount_broom(reason: String = "manual") -> bool:
+	if not on_broom:
+		return false
+	broom.dismount(reason)
+	if reason == "water":
+		body.global_position.y = sea_level()
+		set_state("swim")
+		_splash(0.6)
+	elif reason == "ground":
+		set_state("ground")
+		vel = Vector3.ZERO
+		act("broom_dismount", {"fade": 0.08, "restart": true})
+	else:
+		set_state("air")
+		act("broom_dismount" if reason == "manual" else "fall", {"fade": 0.08, "restart": true})
+		air_jumps = 1
+		air_dodge = true
+	return true
+
+
+## Play an action (logical clip state). opts { lock, face (Vector3), face_aim, speed, layer, fade, restart, next }.
+func play_action(name: String, o: Dictionary = {}) -> bool:
+	if name == "guard_end" or name == "stop":
+		if name == "guard_end":
+			guarding = false
+		if actor:
+			actor.stop("upper", 0.15)
+		return true
+	if name == "guard":
+		guarding = true
+	if name == "death":
+		_die(o)
+		return true
+	if not actor or not actor.has(name):
+		return false
+	if o.has("lock"):
+		lock_t = maxf(lock_t, float(o.lock))
+	if o.get("face") is Vector3:
+		var d: Vector3 = o.face - pos
+		if d.x * d.x + d.z * d.z > 1e-4:
+			face_yaw = atan2(d.x, d.z)
+			face_aim_t = 0.5
+	elif o.get("face_aim", name.begins_with("cast")):
+		face_aim_t = maxf(face_aim_t, 0.55)
+	var def: Dictionary = actor.def_of(name)
+	var layer: String = o.get("layer", def.get("layer", "full"))
+	if layer == "full" and (on_broom or state == "swim" or not grounded):
+		layer = "upper"
+	if layer == "full" and not def.get("loop", false) and not o.has("lock"):
+		lock_t = maxf(lock_t, 0.35)
+	var oo := o.duplicate()
+	oo.layer = layer
+	if not oo.has("restart"):
+		oo.restart = not def.get("loop", false)
+	return actor.play(name, oo)
+
+
+func set_outfit(id: String, quiet: bool = false) -> bool:
+	return await wardrobe.set_outfit(id, quiet)
+
+
+func revive(at = null) -> void:
+	if at is Vector3:
+		teleport(at)
+	dead = false
+	hp = max_hp
+	mana = maxf(mana, max_mana * 0.6)
+	lock_t = 0.9
+	invuln = 2.5
+	dead_t = 0.0
+	sink_t = 0.0
+	stam.fill()
+	act("revive", {"fade": 0.05, "next": "idle"})
+	if actor:
+		actor.clear_expressions()
+	G.emit("player:respawn", {})
+
+
+func respawn() -> void:
+	var gp = G.sys("gameplay")
+	if gp and gp.has_method("respawn_player"):
+		gp.respawn_player()
+	if dead:
+		revive(safe)
+
+
+func _die(o: Dictionary = {}) -> void:
+	if dead:
+		return
+	dead = true
+	hp = 0.0
+	if on_broom:
+		broom.dismount("death")
+	if state != "swim":
+		set_state("ground" if grounded else "air")
+	if actor:
+		actor.stop("upper", 0.1)
+		actor.set_expression("sorrow", 0.8)
+	act("death", {"fade": 0.1})
+	dead_t = 0.0
+	guarding = false
+	G.emit("player:died", {"element": o.get("element"), "from": o.get("from")})
+
+
+# ---- state helpers --------------------------------------------------------------------------------------------------
+
+func set_state(s: String) -> void:
+	if state == s:
+		return
+	var prev := state
+	state = s
+	grounded = s == "ground"
+	on_broom = s == "broom"
+	var gl := s == "glide"
+	if gl != gliding:
+		gliding = gl
+		G.emit("player:glide", {"on": gl})
+		if gl:
+			sfx("wings_open")
+	if prev == "swim" and s != "swim":
+		swim_t = 0.0
+		sink_t = 0.0
+		dive_dip = 0.0
+	if s != "climb":
+		climb.kind = ""
+
+
+func _splash(power: float) -> void:
+	if splash_cd > 0.0:
+		return
+	splash_cd = 0.25
+	var at := Vector3(pos.x, sea_level() + 0.1, pos.z)
+	var water = G.sys("water")
+	if water and water.has_method("spray"):
+		water.spray(at, clampf(power, 0.3, 2.0))
+	else:
+		fx("splash", at, {"power": clampf(power, 0.3, 2.0), "scale": 0.6 + power * 0.5})
+	sfx("splash", clampf(power, 0.3, 1.0))
+	G.emit("player:splash", {"pos": at, "power": power})
+
+
+# ---- per tick -------------------------------------------------------------------------------------------------------
+
+func _read_input() -> Dictionary:
+	var inp = G.sys("input")
+	var I := _I
+	var ok := G.mode == "play" and control and not dead and lock_t <= 0.0 and stun_t <= 0.0
+	I.mx = inp.move_x if ok and inp else 0.0
+	I.my = inp.move_y if ok and inp else 0.0
+	# Auto-forward (toggle, web #49): one press walks forward, the next stops it; forward or back cancels it. Losing
+	# control (dialogue, a cutscene, a menu, death, a stun) clears it; a short action lock (lock_t) only pauses it.
+	if G.mode != "play" or not control or dead or stun_t > 0.0:
+		auto_fwd = false
+	elif ok and inp:
+		if inp.pressed("autoForward"):
+			auto_fwd = not auto_fwd
+		if inp.held("back") or inp.held("forward"):
+			auto_fwd = false
+		if auto_fwd:
+			I.my = maxf(I.my, 1.0)
+	I.sprint = ok and inp != null and inp.held("sprint")
+	# sprint: hold or toggle (settings); a menu keeps the latch, death does not
+	if dead:
+		sprint_on = false
+	if ok and inp and inp.sprint_mode == "toggle":
+		if inp.pressed("sprint"):
+			sprint_on = not sprint_on
+		I.sprint = sprint_on
+	elif ok and inp:
+		sprint_on = inp.held("sprint")
+	I.jump_p = ok and inp != null and inp.pressed("jump")
+	I.jump_h = ok and inp != null and inp.held("jump")
+	I.jump_r = inp != null and inp.released("jump")
+	I.down = ok and inp != null and inp.held("descend")
+	I.dodge = ok and inp != null and inp.pressed("dodge")
+	I.broom = ok and inp != null and inp.pressed("broom")
+	I.heal = ok and inp != null and inp.pressed("heal")
+	# camera-relative wish direction
+	var cam = G.sys("camera")
+	var cy: float = cam.yaw if cam else 0.0
+	var fx_ := -sin(cy)
+	var fz := -cos(cy)
+	var rx := cos(cy)
+	var rz := -sin(cy)
+	var wx: float = fx_ * I.my + rx * I.mx
+	var wz: float = fz * I.my + rz * I.mx
+	var l := Vector2(wx, wz).length()
+	if l > 1e-4:
+		wx /= l
+		wz /= l
+	I.wx = wx
+	I.wz = wz
+	I.wish = minf(1.0, l) if l > 1e-4 else 0.0
+	return I
+
+
+func _physics_process(dt: float) -> void:
+	if body == null or dt <= 0.0:
+		return
+	_prev_pos = _cur_pos
+	_tick(dt)
+	_cur_pos = body.global_position
+
+
+func _tick(dt: float) -> void:
+	invuln = maxf(0.0, invuln - dt)
+	iframes = maxf(0.0, iframes - dt)
+	lock_t = maxf(0.0, lock_t - dt)
+	stun_t = maxf(0.0, stun_t - dt)
+	land_lock = maxf(0.0, land_lock - dt)
+	dodge_cd = maxf(0.0, dodge_cd - dt)
+	face_aim_t = maxf(0.0, face_aim_t - dt)
+	if face_aim_t <= 0.0:
+		face_yaw = null
+	coyote = maxf(0.0, coyote - dt)
+	buffer = maxf(0.0, buffer - dt)
+	splash_cd = maxf(0.0, splash_cd - dt)
+	climb_cd = maxf(0.0, climb_cd - dt)
+	if exp_t > 0.0:
+		exp_t -= dt
+		if exp_t <= 0.0 and actor:
+			actor.clear_expressions()
+	if dead:
+		dead_t += dt
+		vel.x = Broom.damp(vel.x, 0.0, 4.0, dt)
+		vel.z = Broom.damp(vel.z, 0.0, 4.0, dt)
+		if state == "air" or state == "glide":
+			if state == "glide":
+				set_state("air")
+			_integrate(dt, _zero_input())
+		if dead_t > 2.8:
+			respawn()
+		_after_move(dt)
+		return
+	var I := _read_input()
+	if I.jump_p:
+		buffer = BUFFER
+	jump_held_t = jump_held_t + dt if I.jump_h else 0.0
+	if I.broom:
+		toggle_broom()
+	match state:
+		"broom":
+			_BIN.mx = I.mx; _BIN.my = I.my; _BIN.up = I.jump_h; _BIN.down = I.down; _BIN.boost = I.sprint
+			var res := broom.fly(dt, _BIN)
+			if res == "dive":
+				# a skimming dive into deep water: she goes in with the broom's way on and surfaces swimming
+				var sp := Vector2(vel.x, vel.z).length()
+				body.global_position.y = sea_level()
+				set_state("swim")
+				vel = Vector3(vel.x * 0.4, 0, vel.z * 0.4)
+				dive_dip = clampf(sp / 12.0, 0.8, 1.6)
+				splash_cd = 0.0
+				_splash(clampf(sp / 10.0, 1.0, 2.0))
+				G.emit("player:dive", {"speed": sp, "from": "broom"})
+			elif res == "landed":
+				var p := pos
+				if world_is_water(p.x, p.z) and ground_y_at(p.x, p.z, p.y + 0.3) < sea_level() - SWIM_DEPTH:
+					body.global_position.y = sea_level()
+					set_state("swim")
+					_splash(0.6)
+				else:
+					body.global_position.y = ground_below(p.x, p.z, p.y + 0.3)
+					set_state("ground")
+					vel = Vector3.ZERO
+					act("broom_dismount", {"fade": 0.1, "restart": true})
+			boosting = broom.boosting
+		"swim":
+			_step_swim(dt, I)
+			if state == "swim" and I.dodge and sink_t <= 0.0 and stam.spend(Stamina.STROKE):
+				vel.x += sin(yaw) * 4.0
+				vel.z += cos(yaw) * 4.0
+				_splash(0.4)
+				G.emit("player:stroke", {})
+			if state == "swim" and sink_t <= 0.0:
+				Climb.try_grab(self, I, dt, "swim")
+		"climb":
+			Climb.step(dt, self, I)
+			if state == "climb" and world_is_water(pos.x, pos.z) and pos.y < sea_level() - 0.3:
+				body.global_position.y = sea_level()
+				set_state("swim")
+				_splash(0.4)
+		"glide":
+			_step_glide(dt, I)
+			if state == "glide":
+				stam.drain(Stamina.GLIDE, dt)
+				if not I.jump_h or not ability("wings") or winded:
+					set_state("air")
+				else:
+					Climb.try_grab(self, I, dt, "glide")
+		_:
+			_step_ground_air(dt, I)
+	boosting = on_broom and broom.boosting
+	_after_move(dt)
+	_animate(dt, I)
+
+
+func _zero_input() -> Dictionary:
+	return {"mx": 0.0, "my": 0.0, "wx": 0.0, "wz": 0.0, "wish": 0.0, "sprint": false, "jump_p": false, "jump_h": false,
+		"down": false, "dodge": false}
+
+
+func _step_ground_air(dt: float, I: Dictionary) -> void:
+	if state == "air":
+		air_t += dt
+		fall_max_vy = maxf(fall_max_vy, -vel.y)
+	else:
+		air_t = 0.0
+	var jumped := _try_jump()
+	if not jumped and state == "air" and I.jump_p and coyote <= 0.0:
+		if air_jumps > 0:
+			jumped = _air_jump(I)
+		elif ability("wings"):
+			_start_glide()
+	if state == "air" and not jumped:
+		if not I.jump_h and vel.y > 0.0 and not jump_cut:
+			jump_cut = true
+		# hold jump while falling -> unfold the wings
+		if I.jump_h and ability("wings") and vel.y < -1.0 and jump_held_t > 0.22 and air_t > 0.25:
+			_start_glide()
+	if state == "glide":
+		return
+	if I.dodge:
+		_start_dodge(I)
+	_step_ground(dt, I)
+	_integrate(dt, I)
+	if state == "ground" or state == "air":
+		Climb.try_grab(self, I, dt, state)
+	# water entry from ground / air
+	var sea := sea_level()
+	var p := pos
+	if state != "swim" and state != "climb" and world_is_water(p.x, p.z):
+		if ground_y < sea - SWIM_DEPTH and p.y < sea - 0.25:
+			var v := -vel.y
+			body.global_position.y = sea
+			vel = Vector3(vel.x * 0.5, 0, vel.z * 0.5)
+			set_state("swim")
+			fall_max_vy = 0.0
+			dive_dip = clampf(v / 12.0, 0.0, 1.6)   # a fall into deep water goes under for a moment (never hurts)
+			_splash(clampf(v / 8.0, 0.4, 2.0))
+			if v > 9.0:
+				G.emit("player:dive", {"speed": v, "from": "air"})
+	wade = state == "ground" and ground_y < sea - 0.25 and ground_y > sea - SWIM_DEPTH - 0.1
+	if state == "ground":
+		coyote = COYOTE
+
+
+func _step_ground(dt: float, I: Dictionary) -> void:
+	var air := state == "air" or state == "glide"
+	# sprinting costs stamina; winded she cannot sprint and trudges a little slower
+	var sprint: bool = I.sprint and not air and stam.can()
+	if sprint and I.wish > 0.0:
+		stam.drain(Stamina.SPRINT, dt)
+	var max_v := SPRINT if sprint or (air and I.sprint and not winded) else WALK   # a running jump keeps its pace
+	if winded:
+		max_v *= 0.8
+	if wade:
+		max_v *= 0.68
+	if guarding:
+		max_v *= 0.45
+	max_v *= move_mul
+	var tvx: float = I.wx * max_v * I.wish
+	var tvz: float = I.wz * max_v * I.wish
+	var acc := AIR_ACCEL if air else (ACCEL if I.wish > 0.0 else DECEL)
+	if not air and I.wish > 0.0 and vel.x * tvx + vel.z * tvz < 0.0:
+		acc *= 1.6   # sharp reversal on the ground: brake harder
+	var dvx := tvx - vel.x
+	var dvz := tvz - vel.z
+	var dl := Vector2(dvx, dvz).length()
+	var stp := acc * dt
+	if dodge_t <= 0.0 and slide_t <= 0.0:
+		if dl <= stp:
+			vel.x = tvx
+			vel.z = tvz
+		elif not (air and I.wish <= 0.0):
+			vel.x += dvx / dl * stp
+			vel.z += dvz / dl * stp
+	sprinting = sprint and I.wish > 0.0
+	# facing
+	var face_t = null
+	if face_aim_t > 0.0:
+		face_t = face_yaw
+	else:
+		var cb = G.sys("combat")
+		var lt = cb.get("lock_target") if cb else null
+		if lt and state == "ground" and not lt.get("dead"):
+			var lp: Vector3 = lt.get("pos")
+			face_t = atan2(lp.x - pos.x, lp.z - pos.z)
+	if face_t == null and I.wish > 0.0:
+		face_t = atan2(I.wx, I.wz)
+	if face_t != null and dodge_t <= 0.0:
+		yaw = Broom.damp_angle(yaw, face_t, AIR_TURN if air else TURN, dt)
+
+
+func _integrate(dt: float, I: Dictionary) -> void:
+	var p := pos
+	# dodge drive
+	if dodge_t > 0.0:
+		var k := 1.0 - dodge_t / DODGE_TIME
+		var v := DODGE_DIST * 1.5 / DODGE_TIME * (1.0 - k * k)
+		vel.x = dodge_dir.x * v
+		vel.z = dodge_dir.z * v
+		dodge_t -= dt
+		if dodge_t <= 0.0:
+			vel.x = dodge_dir.x * 4.5
+			vel.z = dodge_dir.z * 4.5
+	# steep slope slide (steer across the fall line), and a slide on purpose: {descend} held running downhill over ~17°
+	if state == "ground":
+		var n := ground_normal
+		var sl := acos(clampf(n.y, -1.0, 1.0))
+		var h := Vector2(n.x, n.z).length()
+		if h > 1e-4:
+			var dx := n.x / h
+			var dz := n.z / h
+			if not slide_on and I.down and sl > 0.3 and vel.x * dx + vel.z * dz > 3.0 and dodge_t <= 0.0:
+				slide_on = true
+				G.emit("player:slide", {"on": true})
+			if slide_on and (not I.down or (sl < 0.12 and speed < 4.0) or speed < 1.2):
+				slide_on = false
+				G.emit("player:slide", {"on": false})
+			if sl > SLIDE_SLOPE or slide_on:
+				var a := GRAVITY * sin(sl) * (0.75 if slide_on else 0.9)
+				vel.x += dx * a * dt
+				vel.z += dz * a * dt
+				if I.wish > 0.0:
+					var side: float = I.wx * dz - I.wz * dx
+					vel.x += dz * side * 5.0 * dt
+					vel.z -= dx * side * 5.0 * dt
+				if slide_on:
+					var sp := Vector2(vel.x, vel.z).length()
+					var kk := (1.0 - 0.2 * dt) * (16.0 / sp if sp > 16.0 else 1.0)
+					vel.x *= kk
+					vel.z *= kk
+				slide_t = maxf(slide_t, 0.12 if slide_on else 0.25)
+		elif slide_on:
+			slide_on = false
+	elif slide_on:
+		slide_on = false
+	if slide_t > 0.0:
+		slide_t -= dt
+	on_slide = slide_t > 0.0
+	# gravity
+	if state == "air":
+		var g := GRAVITY
+		if vel.y < 0.0:
+			g *= FALL_MUL
+		elif jump_cut:
+			g *= CUT_MUL
+		vel.y = maxf(-MAX_FALL, vel.y - g * dt)
+	var ground := state == "ground"
+	var before := p
+	var v := Vector3(vel.x, vel.y if not ground else 0.0, vel.z)
+	var ceiling := move_body(v, 0.62 if ground else 0.0)
+	if ground and body.is_on_wall():
+		_step_up(before, dt)
+	# a wall slide keeps only the part of the velocity along the wall
+	if body.is_on_wall():
+		vel.x = body.velocity.x
+		vel.z = body.velocity.z
+	p = pos
+	if ground:
+		if body.is_on_floor():
+			ground_normal = body.get_floor_normal()
+			vel.y = 0.0
+		else:
+			# no floor within the snap: she leaves the ground (coyote time to jump)
+			set_state("air")
+			coyote = COYOTE
+			vel.y = minf(vel.y, 0.0)
+	elif state == "air":
+		if body.is_on_floor() and vel.y <= 0.0:
+			ground_normal = body.get_floor_normal()
+			_land(-vel.y)
+		elif ceiling and vel.y > 0.0:
+			vel.y = 0.0
+	ground_y = ground_below(p.x, p.z, p.y) if not body.is_on_floor() else p.y
+	if body.is_on_floor():
+		ground_normal = body.get_floor_normal()
+
+
+## Step onto a ledge up to STEP high that move_and_slide stopped her at.
+func _step_up(before: Vector3, dt: float) -> void:
+	var want := Vector3(vel.x, 0, vel.z) * dt
+	var got := pos - before
+	got.y = 0.0
+	var rem := want - got
+	if rem.length() < 0.002:
+		return
+	var t := body.global_transform
+	if body.test_move(t, Vector3(0, STEP, 0)):
+		return
+	t.origin.y += STEP
+	var fwd := rem.normalized() * maxf(rem.length(), 0.08)
+	if body.test_move(t, fwd):
+		return
+	t.origin += fwd
+	if not body.test_move(t, Vector3(0, -STEP - 0.05, 0), _kc):
+		return
+	if _kc.get_normal().y < cos(SLIDE_SLOPE):
+		return
+	var ny := t.origin.y + _kc.get_travel().y
+	var rise := ny - before.y
+	if rise < 0.02 or rise > STEP + 0.02:
+		return
+	body.global_position = Vector3(t.origin.x, ny, t.origin.z)
+	step_vis = maxf(step_vis, 0.0) - minf(rise, 0.6)   # visual ease for the step-up
+	ground_normal = _kc.get_normal()
+
+
+func _try_jump() -> bool:
+	if buffer <= 0.0:
+		return false
+	if state == "ground" or coyote > 0.0:
+		buffer = 0.0
+		coyote = 0.0
+		set_state("air")
+		vel.y = JUMP
+		jump_cut = false
+		jump_held_t = 0.0
+		air_t = 0.0
+		act("jump", {"restart": true, "next": "fall"})
+		squash_v += 1.2
+		if Vector2(vel.x, vel.z).length() > 6.0:
+			fx("dust", pos + Vector3(0, 0.1, 0), {"power": 0.4, "scale": 0.6})
+		G.emit("player:jump", {"air": false})
+		sfx("jump")
+		return true
+	return false
+
+
+func _air_jump(I: Dictionary) -> bool:
+	if air_jumps <= 0:
+		return false
+	air_jumps -= 1
+	buffer = 0.0
+	vel.y = AIR_JUMP
+	if I.wish > 0.0:
+		var sp := maxf(Vector2(vel.x, vel.z).length(), 4.0)
+		vel.x = I.wx * sp
+		vel.z = I.wz * sp
+		yaw = atan2(I.wx, I.wz)
+	jump_cut = false
+	jump_held_t = 0.0
+	act("air_jump", {"restart": true, "next": "fall"})
+	fx("jump", pos + Vector3(0, 0.2, 0), {"color": Color("ffe9a8")})
+	G.emit("player:jump", {"air": true})
+	sfx("jump_air")
+	return true
+
+
+func _start_dodge(I: Dictionary) -> bool:
+	if dodge_cd > 0.0 or dodge_t > 0.0:
+		return false
+	var air := state != "ground"
+	if air and not air_dodge:
+		return false
+	var dx: float = I.wx if I.wish > 0.0 else -sin(yaw)
+	var dz: float = I.wz if I.wish > 0.0 else -cos(yaw)
+	dodge_dir = Vector3(dx, 0, dz)
+	dodge_t = DODGE_TIME
+	dodge_cd = DODGE_TIME + DODGE_CD
+	iframes = DODGE_IFRAMES
+	var cb = G.sys("combat")
+	var locked: bool = cb != null and cb.get("lock_target") != null
+	if I.wish > 0.0 and not locked:
+		yaw = atan2(dx, dz)
+	if air:
+		air_dodge = false
+		vel.y = maxf(vel.y, 2.2)
+	act("dodge", {"restart": true, "speed": 2.2 if air else 1.75})
+	fx("dash", pos + Vector3(0, 0.7, 0), {"dir": dodge_dir})
+	G.emit("player:dodge", {"dir": dodge_dir, "air": air})
+	sfx("dodge")
+	return true
+
+
+func _land(fall_speed: float) -> void:
+	var was_glide := state == "glide"
+	set_state("ground")
+	vel.y = 0.0
+	air_jumps = 1
+	air_dodge = true
+	jump_cut = false
+	var fell := maxf(fall_speed, fall_max_vy)
+	fall_max_vy = 0.0
+	if fell > 3.5:
+		G.emit("player:land", {"speed": fell})
+		squash_v -= clampf(fell / 16.0, 0.05, 1.1) * 2.2
+		var moving := Vector2(vel.x, vel.z).length() > 1.5
+		if fell > 9.0:
+			fx("land" if fell > 15.0 else "dust", pos + Vector3(0, 0.15, 0), {"power": clampf(fell / 14.0, 0.3, 2.0)})
+		var cur: String = actor.current if actor else ""
+		if not moving and dodge_t <= 0.0 and (not actor or not actor.busy or cur == "jump" or cur == "air_jump"):
+			act("land_hard" if fell > 17.0 else ("land" if fell > 12.0 else "land_soft"), {"restart": true})
+		elif moving and fell > 12.0 and dodge_t <= 0.0:
+			squash_v -= 1.2   # running landing: a deeper dip, no stop
+		if fell > 12.0 and not moving:
+			land_lock = 0.18
+		sfx("land", clampf(fell / 15.0, 0.3, 1.0))
+		if fell > 24.0 and not was_glide:
+			take_damage(roundf((fell - 24.0) * 3.0), {"source": "fall"})
+
+
+func _start_glide() -> void:
+	if state != "air" or not stam.can():
+		return
+	set_state("glide")
+	vel.y = maxf(vel.y, -3.0)
+	fx("feathers", pos + Vector3(0, 1.2, 0), {"color": Color("ffe9a8"), "scale": 0.8})
+
+
+func _step_glide(dt: float, I: Dictionary) -> void:
+	if I.wish > 0.0:
+		var want := atan2(I.wx, I.wz)
+		var d := angle_difference(yaw, want)
+		var rate := clampf(d * 3.0, -GLIDE_TURN, GLIDE_TURN)
+		yaw += rate * dt
+		bank_t = clampf(-rate * 0.3, -0.6, 0.6)
+	else:
+		bank_t = 0.0
+	var fwd := (GLIDE_SPEED if I.wish > 0.0 else 5.5) * (1.35 if I.sprint else 1.0) * (1.25 if I.down else 1.0)
+	vel.x = Broom.damp(vel.x, sin(yaw) * fwd, 2.4, dt)
+	vel.z = Broom.damp(vel.z, cos(yaw) * fwd, 2.4, dt)
+	var lift := 0.0
+	var el = G.sys("elements")
+	if el and el.has_method("wind_at"):
+		var w: Vector3 = el.wind_at(pos + Vector3(0, 1, 0))
+		lift = maxf(0.0, w.y)
+		vel.x += w.x * 0.6 * dt
+		vel.z += w.z * 0.6 * dt
+	wings_lift = Broom.damp(wings_lift, clampf(lift / 8.0, 0.0, 1.0), 3.0, dt)
+	var sink := -(GLIDE_SINK * (1.6 if I.sprint else 1.0) * (3.2 if I.down else 1.0))
+	var vy_t := sink + lift * 1.1
+	vel.y = Broom.damp(vel.y, minf(vy_t, 14.0), 2.2 if lift > 0.5 else 3.5, dt)
+	# move (gravity off: the glide owns vertical speed)
+	var ceiling := move_body(vel, 0.0)
+	var p := pos
+	if p.y > Broom.MAX_Y:
+		body.global_position.y = Broom.MAX_Y
+		vel.y = minf(0.0, vel.y)
+	if ceiling:
+		vel.y = minf(0.0, vel.y)
+	ground_y = ground_below(p.x, p.z, p.y + 0.3)
+	if body.is_on_floor() or p.y <= ground_y + 0.02:
+		_land(maxf(0.0, -vel.y))
+	elif world_is_water(p.x, p.z) and p.y < sea_level() + 0.05 and ground_y < sea_level() - SWIM_DEPTH:
+		body.global_position.y = sea_level()
+		set_state("swim")
+		_splash(0.6)
+
+
+func _step_swim(dt: float, I: Dictionary) -> void:
+	var sea := sea_level()
+	var p := pos
+	# winded in deep water: she struggles, then sinks, and the water gives her back at the last bank she stood on
+	if winded:
+		sink_t += dt
+		if sink_t > 0.7:
+			vel.x = Broom.damp(vel.x, 0.0, 3.0, dt)
+			vel.z = Broom.damp(vel.z, 0.0, 3.0, dt)
+			body.global_position.y = Broom.damp(p.y, sea - 1.9, 1.6, dt)
+			sink_warn -= dt
+			if sink_warn <= 0.0:
+				sink_warn = 0.45
+				fx("splash", Vector3(p.x, sea + 0.05, p.z), {"scale": 0.35, "power": 0.3})
+			if sink_t > 2.3:
+				_drown()
+			return
+	else:
+		sink_t = 0.0
+	var fast: bool = I.sprint and I.wish > 0.0 and stam.can()
+	stam.drain(Stamina.SWIM_FAST if fast else Stamina.SWIM, dt)
+	var max_v := SWIM_FAST if fast else SWIM
+	vel.x = Broom.damp(vel.x, I.wx * max_v * I.wish, 3.2, dt)
+	vel.z = Broom.damp(vel.z, I.wz * max_v * I.wish, 3.2, dt)
+	if I.wish > 0.0:
+		yaw = Broom.damp_angle(yaw, atan2(I.wx, I.wz), 5.0, dt)
+	swim_t += dt
+	# after a dive she is under for a moment and comes up
+	dive_dip = Broom.damp(dive_dip, 0.0, 1.7, dt)
+	var ty := Broom.damp(p.y, sea + sin(swim_t * 2.4) * 0.035 - dive_dip, 10.0 if dive_dip > 0.05 else 6.0, dt)
+	move_body(Vector3(vel.x, (ty - p.y) / dt, vel.z), 0.0)
+	vel.y = 0.0
+	p = pos
+	# wake ripples
+	if I.wish > 0.0:
+		_swim_wake.pos = Vector3(p.x, sea, p.z)
+		_swim_wake.speed = speed
+		G.emit("player:swim_wake", _swim_wake)
+		var water = G.sys("water")
+		if water and water.has_method("wake"):
+			water.wake(_swim_wake.pos, clampf(speed / 5.0, 0.2, 1.0))
+	# shallow: stand up
+	var g := ground_below(p.x, p.z, p.y + 0.2)
+	ground_y = g
+	if g > sea - SWIM_DEPTH + 0.08 or (not world_is_water(p.x, p.z) and g > sea - 1.4):
+		body.global_position.y = maxf(g, p.y - 0.4)
+		set_state("ground" if g >= pos.y - 0.05 else "air")
+		if state == "ground":
+			body.global_position.y = g
+	# jump out (climb a bank)
+	if I.jump_p and state == "swim":
+		set_state("air")
+		vel.y = 6.6
+		act("jump", {"restart": true, "next": "fall"})
+		_splash(0.6)
+		G.emit("player:jump", {"air": false, "water": true})
+
+
+func _drown() -> void:
+	sink_t = 0.0
+	teleport(safe + Vector3(0, 0.05, 0))
+	stam.fill()
+	take_damage(8.0, {"source": "drown", "dot": true})
+	G.emit("player:drowned", {})
+
+
+func _after_move(dt: float) -> void:
+	var p := pos
+	speed = Vector2(vel.x, vel.z).length()
+	# remember a safe spot; recover from falling out of the world
+	safe_t -= dt
+	if state == "ground" and safe_t <= 0.0 and not on_slide and not world_is_water(p.x, p.z) and ground_y > sea_level() - 0.3:
+		safe = p
+		safe_t = 0.5
+	var o: Vector3 = _arena.origin if _arena and _world == _arena else Vector3.ZERO   # (the test arena stands off the island)
+	if not is_finite(p.x + p.y + p.z) or p.y - o.y < -60.0 or absf(p.x - o.x) > 2600.0 or absf(p.z - o.z) > 2600.0:
+		teleport(safe + Vector3(0, 0.05, 0))
+		take_damage(8.0, {"source": "fall"})
+	# mana regen: daylight (a night floor) plus lit lanterns (fix2)
+	if not (on_broom and broom.boosting):
+		var env = G.sys("sky")
+		var light := 1.0
+		if env and "weather" in env:
+			light = clampf(float(env.weather.get("sunlight", 1.0)) * (1.0 - float(env.weather.get("night", 0.0))), 0.0, 1.0)
+		mana = minf(max_mana, mana + maxf(1.6, 6.0 * light) * dt)
+	# footsteps by distance travelled
+	if state == "ground" and speed > 0.8 and dodge_t <= 0.0:
+		step_acc += speed * dt
+		var stride := 1.55 if speed > 7.0 else (1.15 if speed > 3.5 else 0.72)
+		if step_acc >= stride:
+			step_acc = 0.0
+			G.emit("player:step", {"surface": "water" if wade else _surface(), "speed": speed})
+	else:
+		step_acc = 0.5
+	# stamina refills on firm ground and on the broom
+	stam.tick(dt, state == "ground" or state == "broom")
+
+
+func _surface() -> String:
+	var hit := ray(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0))
+	if hit.is_empty():
+		return "grass"
+	var c: Object = hit.collider
+	if c and c.has_meta("surface"):
+		return str(c.get_meta("surface"))
+	if pos.y < sea_level() + 1.4:
+		return "sand"
+	return "grass"
+
+
+## Pick the full-body state from movement (web animate()).
+func _animate(dt: float, _I: Dictionary) -> void:
+	if actor == null or dead:
+		return
+	_pose_climb()
+	var a = actor
+	var want = null
+	var v := 0.0
+	var leg_yaw := 0.0
+	var back := false
+	a.blend_w.glide_l = 0.0
+	a.blend_w.glide_r = 0.0
+	var yaw_rate := angle_difference(_anim_yaw, yaw) / dt if dt > 0.0 else 0.0
+	_anim_yaw = yaw
+	match state:
+		"broom":
+			if not (a.busy and a.current == "broom_mount"):
+				want = "broom_boost" if broom.boosting else "sit_broom"
+		"swim":
+			want = "swim" if speed > 0.6 else "swim_idle"
+			v = speed
+		"climb":
+			want = null if climb.kind == "mantle" else "climb_hold"
+		"glide":
+			want = "glide"
+			var b := clampf(-bank_t / 0.45, -1.0, 1.0)
+			a.blend_w.glide_l = maxf(0.0, -b)
+			a.blend_w.glide_r = maxf(0.0, b)
+		"air":
+			if a.current == "broom_dismount" and a.progress < 0.39:
+				pass
+			elif dodge_t > 0.0 or (a.busy and (a.current == "jump" or a.current == "air_jump" or a.current == "dodge")):
+				want = null
+			else:
+				want = "fall"
+		_:
+			if dodge_t > 0.0:
+				want = null
+			elif a.busy and (lock_t > 0.0 or speed < 0.6):
+				want = null
+			elif a.busy and (str(a.current).begins_with("land") or a.current == "broom_dismount") and speed < 1.5:
+				want = null
+			elif on_slide:
+				want = "slide"
+			else:
+				want = "move"
+				v = speed
+				if v > 0.5:
+					var rel := angle_difference(atan2(vel.x, vel.z), yaw)
+					if absf(rel) > 1.95:
+						back = true
+						leg_yaw = clampf(angle_difference(rel, PI), -0.95, 0.95)
+					else:
+						leg_yaw = clampf(rel, -1.05, 1.05)
+					if back:
+						v *= 0.92
+				elif v < 0.3 and absf(yaw_rate) > 1.3:
+					v = minf(0.75, absf(yaw_rate) * 0.22)   # turn in place: little steps
+	a.leg_yaw = leg_yaw
+	if want == "move":
+		a.move(v, back)
+	elif want != null and a.current != want:
+		a.play(want)
+	if want == "swim" and a.current == "swim":
+		a.set_ground_speed(v)
+	a.exert = Broom.damp(a.exert, 1.0 if sprinting or (state == "swim" and speed > 3.5) else 0.0, 0.5 if sprinting else 0.12, dt)
+	a.plant = clampf(1.0 - speed / 3.0, 0.0, 1.0) if state == "ground" and dodge_t <= 0.0 and not on_slide else 0.0
+
+
+# ---- visuals (per rendered frame) -----------------------------------------------------------------------------------
+
+func _process(dt: float) -> void:
+	if body == null:
+		return
+	var f := Engine.get_physics_interpolation_fraction()
+	visual_pos = _prev_pos.lerp(_cur_pos, f)
+	_visual.global_position = visual_pos
+	_visual.rotation = Vector3(0, yaw, 0)
+	var yaw_rate := angle_difference(_prev_yaw, yaw) / dt if dt > 0.0 else 0.0
+	_prev_yaw = yaw
+	var bk := 0.0
+	var pt := 0.0
+	match state:
+		"broom":
+			bk = broom.bank
+			pt = broom.pitch
+		"glide":
+			bk = bank_t
+			pt = 0.18 + clampf(-vel.y * 0.02, -0.15, 0.2)
+		"ground":
+			var acc := (speed - prev_speed) / dt if dt > 0.0 else 0.0
+			acc_f = Broom.damp(acc_f, acc, 10.0, dt)
+			bk = clampf(-yaw_rate * speed * 0.012, -0.16, 0.16)
+			pt = (0.07 if sprinting else 0.0) + clampf(acc_f * 0.0035, -0.11, 0.09)
+		"air":
+			pt = 0.04 + minf(0.08, Vector2(vel.x, vel.z).length() * 0.012)
+	prev_speed = speed
+	bank = Broom.damp(bank, bk, 8.0, dt)
+	pitch = Broom.damp(pitch, pt, 6.0, dt)
+	# squash spring
+	squash_v += (-squash * 170.0 - squash_v * 14.0) * dt
+	squash = clampf(squash + squash_v * dt, -0.28, 0.25)
+	_tilt.scale = Vector3(1.0 - squash * 0.5, 1.0 + squash, 1.0 - squash * 0.5)
+	step_vis = Broom.damp(step_vis, 0.0, 14.0, dt)
+	_tilt.position = Vector3(0, step_vis, 0)
+	_tilt.rotation = Vector3(pitch, 0, bank)
+	broom.visuals(dt, _broom_holder)
+	PlayerProps.wings_update(_wings, dt, gliding, bank, wings_lift)

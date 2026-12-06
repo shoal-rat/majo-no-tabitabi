@@ -1,0 +1,431 @@
+extends Control
+## The title screen (web `src/ui/title.js`): the painted still of Elaina banking through the City of Magic under a
+## night-blue wash, the gold-lettered name with its slow sheen, the flourish and tagline, the menu (continue with the
+## place and time of the save, new journey, settings, controls), the key hint, the version, and the load line while
+## the world still wakes behind it (continue / new are dimmed; a choice made early is kept and carried out when ready).
+##   var id = await ui.show_title({has_save, save_info: {place | player: Vector3, play_time}, ready: Signal | bool})
+
+const T = preload("res://ui/theme/mv_tok.gd")
+const U = preload("res://ui/widgets/mv_ui.gd")
+const MvBox = preload("res://ui/widgets/mv_box.gd")
+const GRAD := preload("res://ui/theme/mv_grad.gdshader")
+const STILL := "res://assets/web/textures/journey/magic-country-title.webp"
+
+const LEFT := 0.074
+const SOFT := Color(1, 247 / 255.0, 232 / 255.0, 0.86)
+
+class Wait extends RefCounted:
+	signal done(v)
+
+var ui
+var R: Control
+var name_box: Control
+var nm: Label
+var nm_shadow: Label
+var nm_mat: ShaderMaterial
+var orn: TextureRect
+var tag: Label
+var tag_line: Control
+var menu: Control
+var items: Array = []        # [{id, btn, info}]
+var foot: HBoxContainer
+var ver: Label
+var load_box: Control
+var load_tx: Label
+var load_fill: Control
+var load_frac := 0.0
+var open := false
+var world_ready := true
+var queued := ""
+var busy := false
+var sel := 0
+var _t := 0.0
+var _w: Wait
+var _modal := {}
+var _has_save := false
+
+
+func setup(u) -> void:
+	ui = u
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _build(save_info: Dictionary) -> void:
+	R = Control.new()
+	R.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(R)
+	R.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = Color("#514c45")
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	R.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var still := TextureRect.new()
+	still.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	still.stretch_mode = TextureRect.STRETCH_SCALE
+	still.name = "still"
+	if ResourceLoader.exists(STILL):
+		still.texture = load(STILL)
+	R.add_child(still)
+	# the wash: a dusk pool behind the words, the left side darkened, the foot darkened (.tt-wash)
+	for o in [
+		{"fill_kind": 2, "fill0": Color(8 / 255.0, 12 / 255.0, 28 / 255.0, 0.42), "fill1": Color(8 / 255.0, 12 / 255.0, 28 / 255.0, 0.0),
+			"fill_end": 0.72, "rad_center": Vector2(0.2, 0.5), "rad_size": Vector2(0.46, 0.56)},
+		{"fill_kind": 1, "fill_angle": 90.0, "fill0": Color(10 / 255.0, 16 / 255.0, 32 / 255.0, 0.72), "fill1": Color(14 / 255.0, 22 / 255.0, 40 / 255.0, 0.42),
+			"fill2": Color(14 / 255.0, 22 / 255.0, 40 / 255.0, 0.0), "fill_mid": 0.32 / 0.62, "fill_end": 0.62},
+		{"fill_kind": 1, "fill_angle": 0.0, "fill0": Color(8 / 255.0, 12 / 255.0, 26 / 255.0, 0.7), "fill1": Color(8 / 255.0, 12 / 255.0, 26 / 255.0, 0.0), "fill_end": 0.34},
+	]:
+		var w = MvBox.make(R, "", Rect2(), o)
+		w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# the name
+	name_box = Control.new()
+	name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	R.add_child(name_box)
+	nm_shadow = U.label(name_box, "", "display", 92, Color(0, 0, 0, 0), 700, 0.1, false, 1.12)
+	nm_shadow.add_theme_color_override("font_shadow_color", Color(8 / 255.0, 12 / 255.0, 28 / 255.0, 0.42))
+	nm_shadow.add_theme_constant_override("shadow_offset_x", 0)
+	nm_shadow.add_theme_constant_override("shadow_offset_y", 3)
+	nm_shadow.add_theme_constant_override("shadow_outline_size", 14)
+	nm = U.label(name_box, "", "display", 92, Color.WHITE, 700, 0.1, false, 1.12)
+	nm_mat = ShaderMaterial.new()
+	nm_mat.shader = GRAD
+	nm_mat.set_shader_parameter("c0", Color("#fffbf2"))
+	nm_mat.set_shader_parameter("c1", Color("#f2dfac"))
+	nm_mat.set_shader_parameter("c2", Color("#cfa961"))
+	nm_mat.set_shader_parameter("s0", 0.28)
+	nm_mat.set_shader_parameter("s1", 0.74)
+	nm_mat.set_shader_parameter("s2", 1.0)
+	nm.material = nm_mat
+	orn = TextureRect.new()
+	orn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	orn.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	orn.stretch_mode = TextureRect.STRETCH_SCALE
+	orn.texture = U.MvArt.orn("flourish", 430)
+	var om := ShaderMaterial.new()
+	om.shader = GRAD
+	om.set_shader_parameter("axis", 0)
+	om.set_shader_parameter("c0", T.BRASS2)
+	om.set_shader_parameter("c1", Color("#fff3d0"))
+	om.set_shader_parameter("c2", T.BRASS2)
+	om.set_shader_parameter("span", Vector2(430, 22))
+	orn.material = om
+	name_box.add_child(orn)
+	tag_line = U.drawer(name_box, Rect2(0, 0, 44, 1), func(ci): U.hgrad(ci, Rect2(0, 0, 44, 1), Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0), T.BRASS2))
+	tag = U.tlabel(name_box, "ui.title.tagline", {}, "body", 19, Color("#f6e9cc"), 400, 0.16, true, 1.4)
+	# the menu
+	menu = Control.new()
+	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	R.add_child(menu)
+	items.clear()
+	if _has_save:
+		var place := _place_of(save_info)
+		_add_item("continue", "resume", "ui.title.continue",
+			{"place": place, "time": U.fmt_time(float(save_info.get("play_time", save_info.get("playTime", 0.0))))})
+	_add_item("new", "brush", "ui.title.new")
+	_add_item("settings", "settings", "ui.title.settings")
+	_add_item("controls", "journal", "ui.title.controls")
+	# foot hint and version
+	foot = U.hint_line(null, "ui.title.hint", {"up": "↑", "down": "↓", "ok": ui.input.code_label("Enter")},
+		13.0, Color(246 / 255.0, 236 / 255.0, 214 / 255.0, 0.85), false)
+	_halo_all(foot)
+	R.add_child(foot)
+	ver = U.label(R, "", "display", 13, Color(246 / 255.0, 236 / 255.0, 214 / 255.0, 0.85), 400, 0.08, true, 1.4)
+	# load line
+	load_box = Control.new()
+	load_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	R.add_child(load_box)
+	load_tx = U.label(load_box, "", "body", 13, Color(1, 247 / 255.0, 232 / 255.0, 0.8), 400, 0.0, true, 1.6)
+	U.drawer(load_box, Rect2(0, 25, 300, 2), func(ci): ci.draw_rect(Rect2(0, 0, 300, 2), Color(1, 247 / 255.0, 232 / 255.0, 0.18)))
+	load_fill = U.drawer(load_box, Rect2(0, 25, 300, 2), func(ci):
+		var w := 300.0 * load_frac
+		if w <= 0.0:
+			return
+		for i in 4:   # glow 0 0 6u
+			var g := 1.5 + i * 1.5
+			ci.draw_rect(Rect2(-g * 0.5, -g * 0.5, w + g, 2 + g), Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.12))
+		U.hgrad(ci, Rect2(0, 0, w, 2), T.BRASS, T.BRASS2))
+	_paint_texts()
+	R.resized.connect(_layout)
+	_layout()
+
+
+func _halo_all(box: Node) -> void:
+	for c in box.get_children():
+		if c is Label:
+			U.style_label(c, "body", 13, Color(246 / 255.0, 236 / 255.0, 214 / 255.0, 0.85), 400, 0.06, true, 1.4)
+
+
+func _add_item(id: String, ic: String, key: String, info = null) -> void:
+	var b := U.button(menu, G.t(key), ic, true, false, 21)
+	b.style = "title"
+	b.halo = true
+	b.pad = Vector4(36, 9, 18, 9)
+	b.custom_minimum_size = Vector2(330, 48)
+	b._restyle()
+	U.bind(b.lab, key)
+	var it := {"id": id, "btn": b, "info": null, "info_args": info}
+	if info != null:
+		it.info = U.tlabel(menu, "ui.title.saveInfo", info, "body", 13.5, Color(246 / 255.0, 233 / 255.0, 204 / 255.0, 0.82), 400, 0.0, true, 1.4)
+	var idx := items.size()
+	b.hovered.connect(func():
+		if sel != idx and not busy:
+			_set_sel(idx))
+	b.picked.connect(func(): if not busy: _set_sel(idx, true); _pick(id))
+	items.append(it)
+
+
+func _place_of(info: Dictionary) -> String:
+	if info.has("place") and str(info.place) != "":
+		return str(info.place)
+	var p = info.get("player")
+	var w = G.sys("world")
+	if p is Vector3 and w and w.has_method("region_at"):
+		var id := str(w.region_at(p.x, p.z))
+		if G.has_text("world.place." + id):
+			return G.t("world.place." + id)
+	return G.t("world.name")
+
+
+func _paint_texts() -> void:
+	nm.text = G.t("core.title")
+	nm_shadow.text = nm.text
+	var v := G.t("ui.title.version", {"v": G.version})
+	if G.has_text("client.title.edition"):
+		v += "　" + G.t("client.title.edition")
+	ver.text = v
+	foot = U.hint_line(foot, "ui.title.hint", {"up": "↑", "down": "↓", "ok": ui.input.code_label("Enter")},
+		13.0, Color(246 / 255.0, 236 / 255.0, 214 / 255.0, 0.85), false)
+	_halo_all(foot)
+
+
+func relabel() -> void:
+	if R:
+		_paint_texts()
+		for it in items:
+			it.btn.set_text(it.btn.lab.text)
+		_layout()
+
+
+func _layout() -> void:
+	if R == null:
+		return
+	var S := R.size
+	var still: TextureRect = R.get_node("still")
+	if still.texture:
+		# cover, anchored 60% 45% (web background-position)
+		var ts := still.texture.get_size()
+		var k := maxf(S.x / ts.x, S.y / ts.y)
+		still.size = ts * k
+		still.position = Vector2((S.x - ts.x * k) * 0.6, (S.y - ts.y * k) * 0.45)
+	var x := roundf(S.x * LEFT)
+	# name block: its bottom (with 26u padding) at 49% from the bottom
+	var nsz := nm.get_minimum_size()
+	var tsz := tag.get_minimum_size()
+	var h := nsz.y + 8 + 22 + 12 + tsz.y + 26
+	name_box.position = Vector2(x, S.y * 0.51 - h)
+	name_box.size = Vector2(maxf(nsz.x, 430), h)
+	nm.position = Vector2.ZERO
+	nm.size = nsz
+	nm_shadow.position = nm.position
+	nm_shadow.size = nsz
+	nm_mat.set_shader_parameter("span", nsz)
+	orn.position = Vector2(-4, nsz.y + 8)
+	orn.size = Vector2(430, 22)
+	tag_line.position = Vector2(0, nsz.y + 8 + 22 + 12 + tsz.y * 0.5)
+	tag.position = Vector2(44 + 14, nsz.y + 8 + 22 + 12)
+	tag.size = tsz
+	# menu at 53%
+	menu.position = Vector2(x, roundf(S.y * 0.53))
+	var y := 0.0
+	for it in items:
+		var b: Control = it.btn
+		b.position = Vector2(0, y)
+		y += b.size.y
+		if it.info:
+			var l: Label = it.info
+			var ls := l.get_minimum_size()
+			l.position = Vector2(66, y)
+			l.size = ls
+			y += ls.y + 8
+	menu.size = Vector2(330, y)
+	# foot, version, load line
+	var fs := foot.get_combined_minimum_size()
+	foot.position = Vector2(x, S.y * (1.0 - 0.038) - fs.y)
+	foot.size = fs
+	var vs := ver.get_minimum_size()
+	ver.position = Vector2(S.x * 0.96 - vs.x, S.y * (1.0 - 0.038) - vs.y)
+	ver.size = vs
+	load_box.position = Vector2(x, S.y * (1.0 - 0.078) - 27)
+	load_box.size = Vector2(300, 27)
+	load_tx.position = Vector2.ZERO
+	load_tx.size = Vector2(300, 21)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+
+## The title screen. Awaitable: "new" | "continue".
+func show_title(opts: Dictionary = {}) -> String:
+	if open:
+		return await _w.done
+	open = true
+	busy = false
+	queued = ""
+	_has_save = bool(opts.get("has_save", false))
+	var info = opts.get("save_info", {})
+	_build(info if info is Dictionary else {})
+	_w = Wait.new()
+	visible = true
+	if G.mode == "boot":
+		G.mode = "title"
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# boot: the title may open while the world still loads (opts.ready = a Signal, or false until set_ready())
+	var r = opts.get("ready", true)
+	world_ready = not (r is Signal) and bool(r)
+	if r is Signal:
+		_await_ready(r)
+	_paint_ready()
+	sel = 0
+	_mark(true)
+	R.modulate.a = 0.0
+	var tw := R.create_tween()
+	tw.tween_property(R, "modulate:a", 1.0, 0.55)
+	_t = 0.0
+	_modal = {"node": R, "update": _update, "relabel": relabel}
+	ui.push_modal(_modal)
+	var id = await _w.done
+	return str(id)
+
+
+func _await_ready(sig: Signal) -> void:
+	await sig
+	set_ready()
+
+
+## The world is ready: continue / new light up; a choice made early is carried out now.
+func set_ready() -> void:
+	if world_ready:
+		return
+	world_ready = true
+	_paint_ready()
+	if queued != "" and open:
+		var q := queued
+		queued = ""
+		_pick(q, true)
+
+
+func _paint_ready() -> void:
+	if load_box == null:
+		return
+	load_box.visible = not world_ready
+	for it in items:
+		if it.id == "new" or it.id == "continue":
+			var q: bool = queued == it.id
+			it.btn.modulate.a = 1.0 if world_ready else (0.85 if q else 0.6)
+
+
+## boot progress: {frac, text, got, total}
+func progress(p) -> void:
+	if not (p is Dictionary) or load_tx == null:
+		return
+	var tx := str(p.get("text", ""))
+	if tx == "" and p.has("got") and p.has("total"):
+		tx = G.t("core.boot.bytes", {"got": "%.1f" % float(p.got), "total": "%.1f" % float(p.total)})
+	if tx != "":
+		load_tx.text = tx
+	load_frac = clampf(float(p.get("frac", load_frac)), 0.0, 1.0)
+	load_fill.queue_redraw()
+
+
+func _set_sel(i: int, quiet := false) -> void:
+	i = posmod(i, items.size())
+	if i != sel and not quiet:
+		_sfx("ui_move", 0.45)
+	sel = i
+	_mark()
+
+
+func _mark(_instant := false) -> void:
+	for i in items.size():
+		items[i].btn.set_sel(i == sel)
+
+
+func _update(rdt: float) -> void:
+	_t += rdt
+	_sheen()
+	if not busy:
+		var inp = ui.input
+		if inp.U:
+			_set_sel(sel - 1)
+		if inp.D:
+			_set_sel(sel + 1)
+		if inp.confirm():
+			_pick(items[sel].id)
+	ui.input.eat()
+
+
+## web mv-sheen: 9 s cycle after 1.2 s; the band sweeps right to left during the first 60 % (ease-in-out)
+func _sheen() -> void:
+	var c := _t - 1.2
+	var x := -10.0
+	if c > 0.0:
+		var tc := fmod(c, 9.0)
+		if tc < 5.4:
+			var u := tc / 5.4
+			u = u * u * (3.0 - 2.0 * u)
+			var p := -1.5 + 4.0 * u
+			x = 1.3 - 1.6 * p
+	nm_mat.set_shader_parameter("sheen", x)
+
+
+func _pick(id: String, from_queue := false) -> void:
+	if busy:
+		return
+	if not from_queue:
+		_sfx("ui_select")
+	if id == "settings" or id == "controls":
+		busy = true
+		await ui.open_sheet(id)
+		busy = false
+		return
+	if id == "new" and _has_save and not from_queue:
+		busy = true
+		var ok: bool = await ui.confirm({"title": G.t("ui.title.overwriteTitle"), "text": G.t("ui.title.overwriteText"),
+			"yes": G.t("ui.title.overwriteYes"), "no": G.t("ui.title.overwriteNo"), "seal": G.t("ui.seal.done")})
+		busy = false
+		if not ok:
+			return
+	if not world_ready and (id == "new" or id == "continue"):
+		queued = id
+		_paint_ready()
+		return
+	busy = true
+	var tw := R.create_tween()
+	tw.tween_property(R, "modulate:a", 0.0, 0.55)
+	ui.pop_modal(_modal)
+	await ui.fade(1.0, 0.55, Color("#07060e"))
+	R.queue_free()
+	R = null
+	load_box = null
+	load_tx = null
+	visible = false
+	open = false
+	_w.done.emit(id)
+	ui.title_chosen.emit(id)
+
+
+func _sfx(name: String, vol := 1.0) -> void:
+	var a = G.sys("audio")
+	if a and a.has_method("sfx"):
+		a.sfx(name, {"vol": vol})
+
+
+func gallery(scene: String) -> bool:
+	if scene != "title":
+		return false
+	G.mode = "boot"
+	show_title({"has_save": true, "save_info": {"place": G.t("world.place.forest"), "play_time": 5025.0}, "ready": false})
+	progress({"frac": 0.46, "got": 38.4, "total": 83.0})
+	return true

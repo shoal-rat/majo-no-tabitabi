@@ -1,0 +1,587 @@
+class_name Actor
+extends Node3D
+## The shared character rig (web src/actors/rig.js): the heroine, NPCs and duelists are Actors.
+##
+##   var a := Actor.create("char_fran", "res://assets/web/models/journey/fran.glb")
+##   a.play("wave")                 # a logical state of the clip table (web clips.js; G.data("actors.clips").CLIPS)
+##   a.move(speed_mps, back)        # the locomotion blend (idle / walk / run / sprint at ground speed)
+##   a.set_expression("joy", 1.0)   # face morphs: blink blink_l blink_r joy fun angry sorrow surprised a i u e o
+##   a.attach(node, "handR", pos, rot)
+##
+## Blending is Godot's AnimationTree, built in code: a FULL layer (a Transition between the locomotion BlendSpace1D,
+## the glide Blend3 and two one-shot slots that alternate so every change cross-fades) and an UPPER layer (two more
+## slots) mixed over it by a Blend2 filtered to the spine-and-up bones (web UPPER_BONE), so casts and gestures play over
+## whatever the legs do. Hair, sleeves and skirt chains (J_Sec_*) swing on a SpringBoneSimulator3D.
+
+## The states the player and the cast need when data/gen is absent (subset of web clips.js; G.data wins).
+const FALLBACK_CLIPS := {
+	"idle": {"clip": "Idle_Loop", "loop": true, "fade": 0.25},
+	"move": {"blend": true, "loop": true, "fade": 0.22},
+	"walk": {"clip": "Walk_Loop", "loop": true, "fade": 0.22, "v": 0.83},
+	"run": {"clip": "Jog_Fwd_Loop", "loop": true, "fade": 0.2, "v": 4.97},
+	"sprint": {"clip": "Sprint_Loop", "loop": true, "fade": 0.2, "v": 7.55},
+	"slide": {"clip": "Slide_Loop", "loop": true, "fade": 0.2},
+	"jump": {"clip": "Jump_Start", "loop": false, "fade": 0.08, "speed": 1.6, "from": 0.22},
+	"air_jump": {"clip": "Jump_Start@air", "loop": false, "fade": 0.1, "speed": 1.5, "from": 0.2},
+	"fall": {"clip": "Jump_Loop", "loop": true, "fade": 0.3},
+	"glide": {"multi": ["glide_c", "glide_l", "glide_r"], "loop": true, "fade": 0.35},
+	"land": {"clip": "Jump_Land", "loop": false, "fade": 0.08, "speed": 1.5, "from": 0.3, "to": 0.75},
+	"land_soft": {"clip": "NinjaJump_Land", "loop": false, "fade": 0.1, "speed": 1.25, "from": 0.5, "to": 0.85},
+	"land_hard": {"clip": "Land_Hard", "loop": false, "fade": 0.05},
+	"climb": {"clip": "ClimbUp_1m", "loop": false, "fade": 0.1},
+	"climb_hold": {"clip": "Jump_Loop", "loop": true, "fade": 0.18, "speed": 0.15},
+	"swim": {"clip": "Swim_Fwd_Loop", "loop": true, "fade": 0.3, "v": 2.4},
+	"swim_idle": {"clip": "Swim_Idle_Loop", "loop": true, "fade": 0.35},
+	"sit_broom": {"clip": "Broom_Ride_Loop", "loop": true, "fade": 0.25},
+	"broom_boost": {"clip": "Broom_Boost_Loop", "loop": true, "fade": 0.25},
+	"broom_mount": {"clip": "Broom_Mount", "loop": false, "fade": 0.08, "speed": 1.15, "next": "sit_broom"},
+	"broom_dismount": {"clip": "Broom_Dismount", "loop": false, "fade": 0.08, "speed": 1.2},
+	"dodge": {"clip": "Roll", "loop": false, "fade": 0.05, "speed": 1.75, "to": 1.2},
+	"hit": {"clip": "Hit_Chest", "loop": false, "fade": 0.05, "layer": "upper"},
+	"hit_head": {"clip": "Hit_Head", "loop": false, "fade": 0.05, "layer": "upper"},
+	"hit_heavy": {"clip": "Hit_Knockback", "loop": false, "fade": 0.05},
+	"death": {"clip": "Death01", "loop": false, "fade": 0.12},
+	"revive": {"clip": "LayToIdle", "loop": false, "fade": 0.1},
+	"wave": {"clip": "Wave", "loop": false, "fade": 0.2, "layer": "upper"},
+	"cast_fire": {"clip": "Cast_Fire", "loop": false, "fade": 0.06, "layer": "upper", "speed": 1.1},
+	"kagura": {"clip": "Kagura_Loop", "loop": true, "fade": 0.5},
+}
+const GAITS := ["idle", "walk", "run", "sprint"]
+const FACE := ["blink", "blink_l", "blink_r", "joy", "fun", "angry", "sorrow", "surprised", "a", "i", "u", "e", "o"]
+const BONES := {
+	"head": "J_Bip_C_Head", "neck": "J_Bip_C_Neck", "chest": "J_Bip_C_Chest", "upperChest": "J_Bip_C_UpperChest",
+	"spine": "J_Bip_C_Spine", "hips": "J_Bip_C_Hips", "handR": "J_Bip_R_Hand", "handL": "J_Bip_L_Hand",
+	"footR": "J_Bip_R_Foot", "footL": "J_Bip_L_Foot",
+}
+
+static var CLIPS: Dictionary = {}
+
+var asset_id := ""
+var model: Node3D
+var skeleton: Skeleton3D
+var tree: AnimationTree
+var springs: SpringBoneSimulator3D
+var pose: ActorPose            # procedural layer: demeanor + reach IK (actors/actor_pose.gd)
+## Hand / foot IK targets (web rig.reach): { "R" | "L" | "FR" | "FL": {w, target: Vector3 world} | null }
+var reach: Dictionary:
+	get: return pose.reach if pose else {}
+## Idle fidgets (web: Idle_Fidget_A / _B after 8–15 s standing still)
+var fidgets := false
+var _idle_t := 0.0
+var _fidget_at := 8.0 + randf() * 7.0
+## the full layer's state, the upper layer's state ("" when none)
+var current := ""
+var upper_state := ""
+## a full-body one-shot is playing, and how far through it (0..1)
+var busy := false
+var progress := 0.0
+var blend_w := {"glide_l": 0.0, "glide_r": 0.0}
+var leg_yaw := 0.0
+var exert := 0.0
+var plant := 0.0
+var blink_enabled := true
+var blink_rate := 1.0
+
+var _face_mesh: MeshInstance3D
+var _face_idx: Dictionary = {}
+var _face_w: Dictionary = {}
+var _face_t: Dictionary = {}
+var _face_k: Dictionary = {}
+var _blink_t := 2.0
+var _blink_ph := -1.0
+var _slot := "a"             # the full-layer slot that played last
+var _uslot := "ua"
+var _full_in := "loco"       # the active input of the full Transition
+var _u := 0.0                # upper-layer weight
+var _u_target := 0.0
+var _u_fade := 0.2
+var _loop_state := "idle"    # where the full layer returns after a one-shot
+var _one := {"t": 0.0, "dur": 0.0, "next": "", "layer": ""}
+var _uone := {"t": 0.0, "dur": 0.0, "next": ""}
+var _move_v := 0.0
+var _move_back := false
+var _anch: Array = []        # [[speed, point]] locomotion anchors (web rig._loco)
+var _gait_v := {}
+var _swim_v := 2.4
+var _ground_k := 1.0
+var _hips_k := 1.0
+var _skel_path := ""
+
+
+static func clips() -> Dictionary:
+	if CLIPS.is_empty():
+		var d = G.data("actors.clips", {})
+		var c = d.get("CLIPS") if d is Dictionary else null
+		CLIPS = c if c is Dictionary and c.size() > 0 else FALLBACK_CLIPS
+	return CLIPS
+
+
+static func create(id: String, path: String) -> Actor:
+	if not ResourceLoader.exists(path):
+		return null
+	var a := Actor.new()
+	a.asset_id = id
+	a.name = "actor_" + id
+	var m := (load(path) as PackedScene).instantiate()
+	# the look's cel + ink outline: the imported materials take no ambient (the environment's own is black, the look
+	# carries the web ambient in its shaders), so an unconverted rig went black against the sun. Look.apply skips
+	# materials that are already cel, so callers that apply it again (foe_body) change nothing.
+	Look.apply(m, id, {"character": true})
+	a._build(m)
+	return a
+
+
+func has(state: String) -> bool:
+	return clips().has(state) and (clips()[state].get("blend", false) or clips()[state].has("multi") or _anim_of(state) != "")
+
+
+func def_of(state: String) -> Dictionary:
+	return clips().get(state, {})
+
+
+func _anim_of(state: String) -> String:
+	var d: Dictionary = clips().get(state, {})
+	var c: String = d.get("clip", "")
+	if c == "":
+		return ""
+	var n := ClipLib.anim_name(c)
+	return n if tree and tree.has_animation(n) else ""
+
+
+# ---- build --------------------------------------------------------------------------------------------------------
+
+func _build(m: Node3D) -> void:
+	model = m
+	add_child(m)
+	skeleton = m.find_child("Skeleton3D", true, false)
+	if skeleton == null:
+		return
+	_skel_path = str(m.get_path_to(skeleton))
+	_hips_k = ClipLib.hips_height(asset_id) / ClipLib.LIB_HIPS
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var mm := mi as MeshInstance3D
+		if mm.mesh and mm.mesh.get_blend_shape_count() >= 5 and _face_mesh == null:
+			_face_mesh = mm
+			for i in mm.mesh.get_blend_shape_count():
+				_face_idx[str(mm.mesh.get_blend_shape_name(i))] = i
+		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for f in FACE:
+		_face_w[f] = 0.0
+		_face_t[f] = 0.0
+		_face_k[f] = 8.0
+	var lib := ClipLib.library_for(asset_id, skeleton, _skel_path, clips())
+	tree = AnimationTree.new()
+	tree.name = "AnimationTree"
+	m.add_child(tree)
+	tree.root_node = NodePath("..")
+	tree.add_animation_library("", lib)
+	tree.tree_root = _graph()
+	tree.active = true
+	pose = ActorPose.new()
+	pose.name = "pose"
+	skeleton.add_child(pose)
+	_springs()
+	for g in GAITS:
+		_gait_v[g] = float(clips().get(g, {}).get("v", 0.0)) * _hips_k
+	_swim_v = float(clips().get("swim", {}).get("v", 2.4)) * _hips_k
+	var vw: float = _gait_v.walk
+	var vr: float = _gait_v.run
+	var vs: float = _gait_v.sprint
+	_anch = [[0.0, "idle"], [0.55 * vw, "walk"], [1.35 * vw, "walk"], [maxf(0.75 * vr, 1.4 * vw), "run"], [1.05 * vr, "run"], [maxf(vs, 1.1 * vr), "sprint"]]
+	_build_blend_space()
+	play("idle", {"fade": 0.0})
+
+
+func _slot_node() -> AnimationNodeBlendTree:
+	return null
+
+
+func _graph() -> AnimationNodeBlendTree:
+	var bt := AnimationNodeBlendTree.new()
+	var loco := AnimationNodeBlendSpace1D.new()
+	loco.sync = true
+	bt.add_node("loco", loco, Vector2(0, 0))
+	var lts := AnimationNodeTimeScale.new()
+	bt.add_node("loco_ts", lts)
+	bt.connect_node("loco_ts", 0, "loco")
+	var glide := AnimationNodeBlend3.new()
+	glide.sync = true
+	bt.add_node("glide", glide)
+	for p in [["glide_l", "Glide_Bank_L", 0], ["glide_c", "Glide", 1], ["glide_r", "Glide_Bank_R", 2]]:
+		var an := AnimationNodeAnimation.new()
+		an.animation = p[1]
+		bt.add_node(p[0], an)
+		bt.connect_node("glide", p[2], p[0])
+	for s in ["a", "b", "ua", "ub"]:
+		var an := AnimationNodeAnimation.new()
+		bt.add_node(s, an)
+		var ts := AnimationNodeTimeScale.new()
+		bt.add_node(s + "_ts", ts)
+		bt.connect_node(s + "_ts", 0, s)
+	var full := AnimationNodeTransition.new()
+	for i in ["loco", "glide", "a", "b"]:
+		full.add_input(i)
+	full.set_input_reset(2, true)
+	full.set_input_reset(3, true)
+	full.xfade_time = 0.2
+	bt.add_node("full", full)
+	bt.connect_node("full", 0, "loco_ts")
+	bt.connect_node("full", 1, "glide")
+	bt.connect_node("full", 2, "a_ts")
+	bt.connect_node("full", 3, "b_ts")
+	var up := AnimationNodeTransition.new()
+	up.add_input("ua")
+	up.add_input("ub")
+	up.set_input_reset(0, true)
+	up.set_input_reset(1, true)
+	up.xfade_time = 0.1
+	bt.add_node("upper", up)
+	bt.connect_node("upper", 0, "ua_ts")
+	bt.connect_node("upper", 1, "ub_ts")
+	var mix := AnimationNodeBlend2.new()
+	mix.filter_enabled = true
+	for i in skeleton.get_bone_count():
+		var bn := skeleton.get_bone_name(i)
+		if ClipLib.UPPER.search(bn) != null:
+			mix.set_filter_path(NodePath(_skel_path + ":" + bn), true)
+	bt.add_node("mix", mix)
+	bt.connect_node("mix", 0, "full")
+	bt.connect_node("mix", 1, "upper")
+	bt.connect_node("output", 0, "mix")
+	return bt
+
+
+func _build_blend_space() -> void:
+	var bt := tree.tree_root as AnimationNodeBlendTree
+	var loco := bt.get_node("loco") as AnimationNodeBlendSpace1D
+	loco.min_space = 0.0
+	loco.max_space = maxf(10.0, (_anch[_anch.size() - 1][0] as float) + 1.0)
+	for i in _anch.size():
+		var an := AnimationNodeAnimation.new()
+		an.animation = _anim_of(_anch[i][1])
+		loco.add_blend_point(an, _anch[i][0], -1, StringName("p%d" % i))
+
+
+## Spring chains: VRoid J_Sec_<Part>_<n>_01 … (hair, ribbons, sleeves, hakama / skirt, sash tails, charm).
+func _springs() -> void:
+	var roots: Array = []
+	for i in skeleton.get_bone_count():
+		var bn := skeleton.get_bone_name(i)
+		if bn.begins_with("J_Sec_") and bn.ends_with("_01"):
+			roots.append(bn)
+	if roots.is_empty():
+		return
+	springs = SpringBoneSimulator3D.new()
+	springs.name = "springs"
+	skeleton.add_child(springs)
+	springs.setting_count = roots.size()
+	for i in roots.size():
+		var r: String = roots[i]
+		var base := r.substr(0, r.length() - 3)
+		var end := r
+		for k in range(2, 6):
+			var cand := "%s_%02d" % [base, k]
+			if skeleton.find_bone(cand) >= 0:
+				end = cand
+		springs.set_root_bone_name(i, r)
+		springs.set_end_bone_name(i, end)
+		springs.set_extend_end_bone(i, true)
+		springs.set_end_bone_length(i, 0.05)
+		var kind := "tail"
+		if r.find("Hair") >= 0:
+			kind = "hair"
+		elif r.find("Sleeve") >= 0:
+			kind = "sleeve"
+		elif r.find("Hakama") >= 0 or r.find("Skirt") >= 0 or r.find("Robe") >= 0:
+			kind = "skirt"
+		var stiff: float = {"hair": 1.2, "sleeve": 0.9, "skirt": 2.2, "tail": 0.8}[kind]
+		springs.set_stiffness(i, stiff)
+		springs.set_drag(i, 0.45 if kind != "skirt" else 0.6)
+		springs.set_gravity(i, 0.25 if kind != "hair" else 0.12)
+		springs.set_radius(i, 0.02)
+		springs.set_enable_all_child_collisions(i, true)
+	# colliders: hips and thighs keep the hakama / skirt outside the legs
+	for c in [["J_Bip_C_Hips", 0.13, 0.25], ["J_Bip_L_UpperLeg", 0.075, 0.42], ["J_Bip_R_UpperLeg", 0.075, 0.42]]:
+		var cap := SpringBoneCollisionCapsule3D.new()
+		cap.bone_name = c[0]
+		cap.radius = c[1] * _hips_k
+		cap.height = c[2] * _hips_k
+		springs.add_child(cap)
+
+
+# ---- playback -----------------------------------------------------------------------------------------------------
+
+## Cross-fade to a state on its layer. o: { fade, speed, layer, restart, next, loop }. Same looping state again: no-op.
+func play(state: String, o: Dictionary = {}) -> bool:
+	if tree == null:
+		return false
+	var d: Dictionary = clips().get(state, {})
+	if d.is_empty():
+		return false
+	if d.get("blend", false):
+		move(_move_v, _move_back)
+		return true
+	var layer: String = o.get("layer", d.get("layer", "full"))
+	var loop: bool = o.get("loop", d.get("loop", false))
+	var fade: float = o.get("fade", d.get("fade", 0.2))
+	var sp: float = o.get("speed", d.get("speed", 1.0))
+	if layer == "full":
+		if state == current and loop and not o.get("restart", false):
+			return true
+		if d.has("multi"):
+			_full_to("glide", fade)
+		else:
+			var an := _anim_of(state)
+			if an == "":
+				return false
+			_slot = "b" if _slot == "a" else "a"
+			_setup_slot(_slot, an, d, loop, sp)
+			_full_to(_slot, fade)
+			if not loop:
+				_one.t = 0.0
+				_one.dur = _dur(an, d) / maxf(0.01, sp)
+				_one.next = o.get("next", d.get("next", ""))
+		current = state
+		busy = not loop
+		progress = 0.0
+		if loop:
+			_loop_state = state
+		return true
+	# upper layer
+	var an := _anim_of(state)
+	if an == "":
+		return false
+	if state == upper_state and loop and not o.get("restart", false):
+		return true
+	_uslot = "ub" if _uslot == "ua" else "ua"
+	_setup_slot(_uslot, an, d, loop, sp)
+	tree.set("parameters/upper/transition_request", _uslot)
+	upper_state = state
+	_u_target = 1.0
+	_u_fade = maxf(0.02, fade)
+	_uone.t = 0.0
+	_uone.dur = 1e9 if loop else _dur(an, d) / maxf(0.01, sp)
+	_uone.next = o.get("next", d.get("next", ""))
+	return true
+
+
+func _dur(an: String, d: Dictionary) -> float:
+	var a := tree.get_animation(an)
+	var from: float = d.get("from", 0.0)
+	var to: float = d.get("to", a.length if a else 1.0)
+	return maxf(0.05, to - from)
+
+
+func _setup_slot(s: String, an: String, d: Dictionary, loop: bool, sp: float) -> void:
+	var bt := tree.tree_root as AnimationNodeBlendTree
+	var node := bt.get_node(s) as AnimationNodeAnimation
+	node.animation = an
+	var a := tree.get_animation(an)
+	var from: float = d.get("from", 0.0)
+	var to: float = d.get("to", a.length if a else 0.0)
+	node.use_custom_timeline = d.has("from") or d.has("to")
+	if node.use_custom_timeline:
+		node.start_offset = from
+		node.timeline_length = maxf(0.05, to - from)
+		node.stretch_time_scale = false
+	node.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+	tree.set("parameters/%s_ts/scale" % s, sp)
+
+
+func _full_to(input: String, fade: float) -> void:
+	var bt := tree.tree_root as AnimationNodeBlendTree
+	(bt.get_node("full") as AnimationNodeTransition).xfade_time = maxf(0.0, fade)
+	tree.set("parameters/full/transition_request", input)
+	_full_in = input
+
+
+## Stop a layer (upper: fade it out; only if `state` is the one playing, when given).
+func stop(layer: String = "upper", fade: float = 0.2, state: String = "") -> void:
+	if layer == "upper":
+		if state != "" and state != upper_state:
+			return
+		_u_target = 0.0
+		_u_fade = maxf(0.02, fade)
+		upper_state = ""
+
+
+## Locomotion: the idle / walk / run / sprint blend at ground speed v (m/s); back = walking backwards.
+func move(v: float, back: bool = false) -> void:
+	_move_v = v
+	_move_back = back
+	if current != "move" or _full_in != "loco":
+		var fade: float = clips().get("move", {}).get("fade", 0.22)
+		_full_to("loco", fade)
+		current = "move"
+		busy = false
+		_loop_state = "move"
+
+
+func set_speed(k: float) -> void:
+	_ground_k = k
+
+
+## Swim and other gaits with a natural speed: playback follows the ground speed.
+func set_ground_speed(mps: float) -> void:
+	var s := clampf(mps / maxf(0.1, _swim_v), 0.3, 2.5)
+	tree.set("parameters/%s_ts/scale" % _slot, s)
+
+
+# ---- face -----------------------------------------------------------------------------------------------------------
+
+func set_expression(name: String, w: float = 1.0, spd: float = 8.0) -> void:
+	if _face_t.has(name):
+		_face_t[name] = clampf(w, 0.0, 1.0)
+		_face_k[name] = spd
+
+
+func clear_expressions() -> void:
+	for f in FACE:
+		_face_t[f] = 0.0
+
+
+## Carry the clip states and the face over from the rig this one replaces (a change of clothes).
+func adopt(old: Actor) -> void:
+	_move_v = old._move_v
+	_move_back = old._move_back
+	if old.current == "move":
+		move(_move_v, _move_back)
+	elif old.current != "":
+		play(old.current, {"fade": 0.0})
+	if old.upper_state != "":
+		play(old.upper_state, {"fade": 0.0})
+	for f in FACE:
+		_face_w[f] = old._face_w[f]
+		_face_t[f] = old._face_t[f]
+
+
+## Put a node on a bone (web rig.attach): pos / rot in the bone's frame.
+func attach(node: Node3D, bone_key: String, pos: Vector3 = Vector3.ZERO, rot: Vector3 = Vector3.ZERO) -> void:
+	if skeleton == null:
+		return
+	var bn: String = BONES.get(bone_key, bone_key)
+	var ba := BoneAttachment3D.new()
+	ba.bone_name = bn
+	skeleton.add_child(ba)
+	node.position = pos
+	node.rotation = rot
+	ba.add_child(node)
+
+
+# ---- per frame ------------------------------------------------------------------------------------------------------
+
+func _process(dt: float) -> void:
+	if tree == null:
+		return
+	# locomotion blend position and cycle rate (blended feet move at ground speed)
+	var v := _move_v * _ground_k
+	tree.set("parameters/loco/blend_position", v)
+	var nat := _natural(v)
+	var rate := v / nat if nat > 0.1 else 1.0
+	tree.set("parameters/loco_ts/scale", -rate if _move_back else rate)
+	var b: float = blend_w.glide_r - blend_w.glide_l
+	tree.set("parameters/glide/blend_amount", b)
+	# one-shots
+	if busy:
+		_one.t += dt
+		progress = clampf(_one.t / maxf(0.01, _one.dur), 0.0, 1.0)
+		if _one.t >= _one.dur:
+			busy = false
+			var nx: String = _one.next
+			if nx != "":
+				play(nx)
+			elif _loop_state == "move":
+				move(_move_v, _move_back)
+			else:
+				play(_loop_state)
+	if upper_state != "" and _uone.dur < 1e8:
+		_uone.t += dt
+		if _uone.t >= _uone.dur:
+			var nx: String = _uone.next
+			if nx != "":
+				play(nx, {"layer": "upper"})
+			else:
+				stop("upper", 0.2)
+	_u = move_toward(_u, _u_target, dt / _u_fade)
+	tree.set("parameters/mix/blend_amount", _u)
+	if fidgets:
+		_fidget(dt)
+	if pose and pose.style != "":
+		_demeanor(dt)
+	_face(dt)
+
+
+## Weights of the demeanor layer from what is playing (damped, so the carriage changes smoothly).
+func _demeanor(dt: float) -> void:
+	var loco := current == "move" and not busy
+	var v := _move_v * _ground_k if loco else 0.0
+	var vw: float = _gait_v.get("walk", 0.83)
+	var vr: float = _gait_v.get("run", 4.97)
+	var still := (current == "idle" or (loco and v < 0.05)) and _u < 0.5
+	var run_k := clampf((v - 1.4 * vw) / maxf(0.1, 0.75 * vr - 1.4 * vw), 0.0, 1.0) if loco else 0.0
+	var walk_k := clampf(v / maxf(0.05, 0.55 * vw), 0.0, 1.0) * (1.0 - run_k) if loco else 0.0
+	var air := current in ["jump", "fall", "air_jump"]
+	var land := current in ["land", "land_soft", "land_hard"]
+	var W := pose.w
+	var k := 1.0 - exp(-8.0 * dt)
+	W.idle = lerpf(W.idle, 1.0 if still else 0.0, 1.0 - exp(-4.0 * dt))
+	W.walk = lerpf(W.walk, walk_k, k)
+	W.run = lerpf(W.run, run_k, k)
+	W.air = lerpf(W.air, 1.0 if air else 0.0, 1.0 - exp(-10.0 * dt))
+	W.land = lerpf(W.land, 1.0 if land else 0.0, 1.0 - exp(-14.0 * dt))
+	pose.clasp = 0.0 if upper_state != "" else 1.0
+
+
+func _fidget(dt: float) -> void:
+	var still := (current == "idle" or (current == "move" and _move_v < 0.05)) and _u < 0.01 and not busy
+	if not still:
+		_idle_t = 0.0
+		return
+	_idle_t += dt
+	if _idle_t < _fidget_at:
+		return
+	_idle_t = 0.0
+	_fidget_at = 9.0 + randf() * 8.0
+	if randf() < 0.6:
+		play("fidget_a")
+	else:
+		play("fidget_b")
+
+
+func _natural(v: float) -> float:
+	if v <= 0.0:
+		return 0.0
+	var A := _anch
+	for i in A.size() - 1:
+		if v <= A[i + 1][0]:
+			var f: float = (v - A[i][0]) / maxf(1e-4, A[i + 1][0] - A[i][0])
+			return lerpf(_gait_v.get(A[i][1], 0.0), _gait_v.get(A[i + 1][1], 0.0), f)
+	return _gait_v.get(A[A.size() - 1][1], 1.0)
+
+
+func _face(dt: float) -> void:
+	if _face_mesh == null:
+		return
+	# automatic blinks every 1.8–5.4 s, sometimes double
+	if blink_enabled:
+		_blink_t -= dt * blink_rate
+		if _blink_t <= 0.0:
+			_blink_ph = 0.0
+			_blink_t = randf_range(1.8, 5.4) if randf() > 0.15 else 0.32
+	var blink := 0.0
+	if _blink_ph >= 0.0:
+		_blink_ph += dt / 0.16
+		blink = sin(minf(1.0, _blink_ph) * PI)
+		if _blink_ph >= 1.0:
+			_blink_ph = -1.0
+	for f in FACE:
+		var w: float = _face_w[f]
+		var t: float = _face_t[f]
+		if absf(w - t) > 1e-4:
+			w = lerpf(w, t, 1.0 - exp(-float(_face_k[f]) * dt))
+			_face_w[f] = w
+		var out := w
+		if f == "blink":
+			out = maxf(w, blink * (1.0 - _face_w.joy * 0.6))
+		if _face_idx.has(f):
+			_face_mesh.set_blend_shape_value(_face_idx[f], out)

@@ -1,0 +1,22 @@
+{
+  "low":   { "render_scale": 0.75, "fsr": true, "msaa": 0, "fxaa": true, "taa": false, "sharpen": 0.0,
+             "shadow_size": 2048, "shadow_splits": 2, "shadow_distance": 120, "shadow_filter": 1,
+             "view_distance": 900, "flora_density": 0.5, "grass_range": 45, "lod_threshold": 2.0,
+             "bloom": false, "ssao": false, "ssil": false, "sdfgi": false, "volumetric_fog": false,
+             "cloud_steps": 4, "cloud_shadows": true, "outline_far": 10, "water_refraction": false, "life": 0.3 },
+  "med":   { "render_scale": 0.85, "fsr": true, "msaa": 2, "fxaa": false, "taa": false, "sharpen": 0.7,
+             "shadow_size": 2048, "shadow_splits": 4, "shadow_distance": 180, "shadow_filter": 2,
+             "view_distance": 1400, "flora_density": 0.75, "grass_range": 100, "lod_threshold": 1.5,
+             "bloom": true, "ssao": false, "ssil": false, "sdfgi": false, "volumetric_fog": false,
+             "cloud_steps": 6, "cloud_shadows": true, "outline_far": 22, "water_refraction": true, "life": 0.65 },
+  "high":  { "render_scale": 1.0, "fsr": false, "msaa": 4, "fxaa": false, "taa": false, "sharpen": 0.8,
+             "shadow_size": 4096, "shadow_splits": 4, "shadow_distance": 260, "shadow_filter": 3,
+             "view_distance": 2200, "flora_density": 1.0, "grass_range": 125, "lod_threshold": 1.0,
+             "bloom": true, "ssao": true, "ssil": false, "sdfgi": false, "volumetric_fog": true,
+             "cloud_steps": 8, "cloud_shadows": true, "outline_far": 38, "water_refraction": true, "life": 1.0 },
+  "ultra": { "render_scale": 1.0, "fsr": false, "msaa": 4, "fxaa": false, "taa": false, "sharpen": 0.8,
+             "shadow_size": 8192, "shadow_splits": 4, "shadow_distance": 360, "shadow_filter": 4,
+             "view_distance": 3000, "flora_density": 1.3, "grass_range": 125, "lod_threshold": 0.7,
+             "bloom": true, "ssao": true, "ssil": true, "sdfgi": true, "volumetric_fog": true,
+             "cloud_steps": 12, "cloud_shadows": true, "outline_far": 38, "water_refraction": true, "life": 1.3 }
+}

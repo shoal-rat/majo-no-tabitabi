@@ -1,0 +1,223 @@
+extends RefCounted
+## systems/fx: every named burst spawns particle nodes and frees them after its life, unknown names fall back quietly,
+## emitter / flames / decal / sigil / shape / beam / trail / light handles work and are safe after removal, marks
+## merge and cap, stats count, colours parse, shake drives the camera hook and decays.
+
+const BURSTS := ["explosion", "explosion_big", "hit_fire", "hit_water", "hit_ice", "hit_wind", "hit_thunder", "hit_earth",
+	"hit_sun", "hit_moon", "hit_dark", "splash", "crown", "steam", "shatter_ice", "shatter_rock", "charge_done", "summon",
+	"clash", "clash_big", "dust", "spark", "leaves", "purify", "ignite", "embers", "crater", "wood_break", "magic_circle",
+	"feathers", "debris", "smoke", "snow"]
+const EMITTERS := ["charge", "flames", "smoke", "steam", "rain", "hail", "sparks", "drips", "frost", "tornado",
+	"meteor_trail", "motes", "bubble", "embers"]
+
+
+func run(t) -> void:
+	await t.boot()
+	var g = t.root.get_node("G")
+	var fx = g.sys("fx")
+	t.ok(fx != null, "fx system registered")
+	if fx == null:
+		return
+	fx.clear()
+	await t.frames(4)
+	var cam: Camera3D = g.camera
+	t.ok(cam != null, "a camera to measure distance from")
+	var at: Vector3 = cam.global_position - cam.global_transform.basis.z * 8.0 if cam else Vector3(0, 20, 0)
+	var w = g.sys("world")
+	if w and w.has_method("height_at"):
+		at.y = w.height_at(at.x, at.z)
+
+	# every burst name exists and spawns particles in front of the camera
+	var R = load("res://systems/fx/recipes.gd")
+	var missing := []
+	for n in BURSTS:
+		if not R.BURSTS.has(n):
+			missing.append(n)
+	t.eq(missing, [], "every burst name has a recipe")
+	var silent := []
+	for n in BURSTS:
+		var before: int = fx.stats().particle_fires
+		fx.burst(n, at, {"dir": Vector3(0, 0, -1), "color": 0xffd27a if n == "magic_circle" else null})
+		if fx.stats().particle_fires <= before:
+			silent.append(n)
+	t.eq(silent, [], "every burst starts particle nodes")
+	var st: Dictionary = fx.stats()
+	t.eq(st.bursts, BURSTS.size(), "stats counts the live bursts")
+	t.ok(st.particles_live > 100, "particles live after the bursts (%d)" % st.particles_live)
+	t.ok(st.lights > 0 and st.lights <= 8, "flash lights pooled (%d live, cap 8)" % st.lights)
+	t.ok(st.shapes > 0, "explosion fireball / dome shapes (%d)" % st.shapes)
+	t.ok(st.segments > 0, "thunder arcs drew segments (%d)" % st.segments)
+	t.ok(st.marks > 0, "bursts on the ground left marks (%d)" % st.marks)
+	t.ok(st.sigils > 0, "summon / magic circle sigils (%d)" % st.sigils)
+	var nodes: int = st.particle_nodes
+	# again: pooled nodes are reused, the count stays bounded
+	for n in BURSTS:
+		fx.burst(n, at, {})
+	t.ok(fx.stats().particle_nodes <= nodes * 2, "pools reuse nodes (%d -> %d)" % [nodes, fx.stats().particle_nodes])
+	# unknown name: a puff, no error
+	fx.burst("no_such_burst", at, {})
+	t.ok(fx.stats().bursts > 0, "unknown burst still makes a small puff")
+	# time runs on: everything ends and frees
+	for i in 40:
+		fx.step(0.1)
+	st = fx.stats()
+	t.eq(st.bursts, 0, "bursts end after their life")
+	t.eq(st.particle_busy, 0, "particle nodes freed (idle) after their life")
+	t.eq(st.lights, 0, "flashes faded")
+	t.eq(st.shapes, 0, "burst shapes gone")
+	t.eq(st.segments, 0, "bolt segments faded")
+
+	# emitters: handle fields, pos follows, stop lets particles finish, remove is now
+	var hs := []
+	for n in EMITTERS:
+		var e = fx.emitter(n, {"pos": at, "radius": 2.0, "height": 6.0, "color": Color(0.7, 1.0, 0.8), "el": "fire"})
+		hs.append(e)
+		t.ok(e != null and e.get("pos") is Vector3 and e.active, "emitter %s handle" % n)
+	t.eq(fx.stats().emitters, EMITTERS.size(), "emitters counted")
+	t.ok(fx.stats().particle_held >= EMITTERS.size(), "emitters hold continuous nodes (%d)" % fx.stats().particle_held)
+	hs[0].pos = at + Vector3(1, 0, 0)
+	hs[0].rate = 2.0
+	fx.step(0.016)
+	t.ok(hs[0]._layers[0][0].node.global_position.distance_to(at + Vector3(1, 0, 0)) < 0.001, "emitter nodes follow pos")
+	hs[0].stop()
+	hs[1].remove()
+	t.eq(fx.stats().emitters, EMITTERS.size() - 2, "stop / remove take emitters off the list")
+	hs[0].stop()
+	hs[1].remove()
+	hs[1].pos = at
+	var bad = fx.emitter("no_such_emitter", {})
+	t.ok(bad != null and bad.removed, "unknown emitter: an inert handle")
+	bad.stop()
+	for e in hs:
+		e.remove()
+	t.eq(fx.stats().emitters, 0, "all emitters removed")
+
+	# flames: cells, count, hide by strength 0
+	var fl = fx.flames(420)
+	t.ok(fl != null, "flames handle")
+	for i in 30:
+		fl.set_cell(i, at + Vector3(i * 0.5, 0, 0), 1.2, 0.8)
+	t.eq(fl.count, 30, "flames count follows the cells set")
+	fl.set_cell(5, at, 1.2, 0.0)
+	fl.count = 10
+	t.eq(fl.count, 10, "flames count settable")
+	t.eq(fx.stats().flames, 1, "flames counted")
+	fl.remove()
+	fl.remove()
+	fl.set_cell(1, at, 1.0, 1.0)
+	t.eq(fx.stats().flames, 0, "flames removed")
+
+	# decals: every style, settable fields, remove with fade
+	var styles := ["puddle", "charged", "icesheet", "frost", "mud", "lava", "steam", "scorch", "char", "disc"]
+	var ds := []
+	for s in styles:
+		var d = fx.decal({"pos": at, "radius": 2.5, "style": s, "alpha": 0.9})
+		ds.append(d)
+		t.ok(d != null and not d.removed, "decal %s" % s)
+	t.eq(fx.stats().decals, styles.size(), "decals counted")
+	var d0 = ds[0]
+	d0.pos = at + Vector3(2, 0, 0)
+	d0.radius = 4.0
+	d0.alpha = 0.5
+	d0.color = Color(0.5, 0.8, 1.0)
+	t.ok(absf(d0._it.node.size.x - 8.0) < 0.01, "decal radius sets the Decal size")
+	t.ok(d0._it.node.modulate.is_equal_approx(Color(0.5, 0.8, 1.0)), "decal colour sets modulate")
+	var fx_layer := 1 << 19
+	var pnode: GPUParticles3D = fx.parts._pools.values()[0][0].node
+	t.ok((d0._it.node.cull_mask & fx_layer) == 0 and (pnode.layers & fx_layer) != 0, "decals skip the fx layer (no tinted particle quads)")
+	for i in 10:
+		fx.step(0.05)
+	t.ok(absf(d0._it.node.albedo_mix - 0.5) < 0.05, "decal alpha reaches its target (%.2f)" % d0._it.node.albedo_mix)
+	d0.remove(0.2)
+	for i in 6:
+		fx.step(0.05)
+	t.ok(d0.removed, "decal removed after its fade")
+	d0.remove()
+	d0.radius = 3.0
+	for d in ds:
+		d.remove(0.0)
+	t.eq(fx.stats().decals, 0, "all decals removed")
+
+	# marks: merge near, cap, unmark
+	fx.clear()
+	fx.mark(at.x, at.z, 2.0, "scorch", 1.0)
+	fx.mark(at.x + 0.3, at.z, 2.0, "scorch", 0.8)
+	t.eq(fx.stats().marks, 1, "close marks of a kind merge")
+	fx.mark(at.x, at.z, 2.0, "frost", 1.0)
+	t.eq(fx.stats().marks, 2, "another kind is its own mark")
+	for i in 300:
+		fx.mark(at.x + i * 3.0, at.z, 1.0, "char", 1.0)
+	t.ok(fx.stats().marks <= 128, "marks capped (%d)" % fx.stats().marks)
+	fx.unmark(at.x, at.z, 1.0)
+	for i in 10:
+		fx.step(0.05)
+	t.ok(fx.stats().marks < 128, "unmark fades marks away")
+
+	# sigil, ring, shape, beam, trail, bolt, lights
+	var sg = fx.sigil(at, {"radius": 2.0, "dur": 0.0, "el": "moon"})
+	t.ok(sg != null, "sigil handle")
+	sg.pos = at + Vector3(0, 0, 1)
+	fx.ring(at, {"radius": 5.0, "color": 0xffa040, "dur": 0.5})
+	t.ok(fx.stats().rings > 0, "ring live")
+	var sh = fx.shape({"kind": "dome", "pos": at, "radius": 3.0, "color": "sun", "alpha": 0.8, "life": 0.0})
+	t.ok(sh != null and sh.node is Node3D, "shape handle with a node")
+	sh.radius = 4.0
+	sh.height = 2.0
+	sh.alpha = 0.5
+	sh.color = Color.RED
+	sh.pos = at + Vector3.UP
+	t.ok(sh.node.scale.x > 3.9, "shape radius scales its node")
+	for k in ["sphere", "cone", "column", "ring", "disc"]:
+		var s2 = fx.shape({"kind": k, "pos": at, "radius": 1.0, "height": 4.0, "life": 0.5, "grow": 1.5})
+		t.ok(s2 != null and not s2.removed, "shape %s" % k)
+	var bm = fx.beam({"from": at, "to": at + Vector3(0, 0, -20), "width": 1.2, "el": "sun"})
+	bm.set_ends(at, at + Vector3(5, 0, -20))
+	bm.width = 2.0
+	bm.color = Color.ORANGE
+	t.eq(fx.stats().beams, 1, "beam live")
+	var tr = fx.trail({"color": 0xb98cff, "width": 0.3, "life": 0.25})
+	for i in 10:
+		tr.push(at + Vector3(i * 0.3, 0, 0))
+	t.ok(fx.stats().segments >= 9, "trail pushed segments")
+	tr.stop()
+	tr.push(at)
+	tr.remove()
+	fx.bolt(at + Vector3(0, 12, 0), at, {"color": 0xb98cff, "branches": 3, "ground_radius": 3.0})
+	t.ok(fx.stats().segments > 20, "bolt drew a jagged channel with branches (%d)" % fx.stats().segments)
+	fx.flash(at, Color.WHITE, 4.0, 0.25, 12.0)
+	var li = fx.light(at, 0xff8a3a, 3.0, 10.0)
+	li.pos = at + Vector3.UP
+	li.energy = 5.0
+	t.ok(fx.stats().lights >= 2, "flash + sustained light")
+	li.remove()
+	li.remove()
+	t.eq(fx.element_color("thunder"), Color("#b98cff"), "element colour table")
+	t.eq(fx.element_color("kinkan"), Color("#ffd060"), "kinkan colour")
+	t.eq(fx._col(0xff7a2a, Color.BLACK), Color("#ff7a2a"), "int hex colours")
+	t.eq(fx._col("water", Color.BLACK), Color("#58c6ff"), "element-name colours")
+	bm.remove()
+	sg.remove()
+	sh.remove(0.1)
+	for i in 20:
+		fx.step(0.05)
+	st = fx.stats()
+	t.eq(st.beams, 0, "beam faded and freed")
+	t.eq(st.sigils, 0, "sigil folded away")
+	t.eq(st.shapes, 0, "shapes ended")
+	t.eq(st.rings, 0, "ring ended")
+
+	# shake drives the camera hook and decays; sky flash is safe
+	var cs = g.sys("camera")
+	fx.shake(0.8, 0.3)
+	fx.step(0.016)
+	if cs:
+		t.ok(cs.shake.length() > 0.0, "shake offsets the camera (%.3f m)" % cs.shake.length())
+	for i in 40:
+		fx.step(0.05)
+	if cs:
+		t.eq(cs.shake, Vector3.ZERO, "shake decays to rest")
+	fx.sky_flash(Color("#b98cff"), 0.2)
+	fx.step(0.05)
+	fx.clear()
+	st = fx.stats()
+	t.ok(st.bursts == 0 and st.emitters == 0 and st.decals == 0 and st.particle_busy == 0, "clear drops everything")

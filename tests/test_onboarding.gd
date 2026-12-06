@@ -1,0 +1,142 @@
+extends RefCounted
+## onboarding: the journal's notes (web gameplay/onboarding.js) on a journey of its own (saves in user://test_onboarding/
+## only). The web's beats are queued; a system's own beat shows only when its moment comes, one card at a time, with the
+## task line filled; a dialogue takes the card away and it comes back later; doing it ticks it off (flag tip_<id>, event
+## onboarding:tip done) and the next waits the gap; an `after` beat waits for the one before; a beat already done before
+## it is asked never shows ("known"); {interact} dismisses a card (skip); hints = false turns them all off. Leaves the
+## save state at its defaults and her where she stood (test_player follows and expects no flags).
+
+const TEST_DIR := "user://test_onboarding/"
+const OURS := ["probe", "probe_after", "probe_known", "probe_off"]
+
+var t
+var g
+var O
+var S
+var P
+var sv
+var ui
+var inp
+var cam
+
+
+func run(tt) -> void:
+	t = tt
+	await t.boot()
+	g = t.root.get_node("G")
+	O = g.sys("onboarding")
+	S = g.sys("story")
+	P = g.sys("player")
+	sv = g.sys("save")
+	ui = g.sys("ui")
+	inp = g.sys("input")
+	cam = g.sys("camera")
+	t.ok(O != null, "onboarding registered")
+	if O == null or sv == null or S == null or P == null:
+		return
+	var old_dir: String = sv.dir
+	var old_disabled: bool = sv.disabled
+	var home: Vector3 = P.pos
+	sv.dir = TEST_DIR
+	sv.erase()
+	await sv.flow.start_journey("new")
+	await t.frames(10)
+	t.ok(O.beats.size() >= 15, "the web's beats are queued (%d)" % O.beats.size())
+	# the web's own beats out of the way: this run is about the machinery
+	for b in O.beats:
+		sv.set_flag(O._flag_of(b), true)
+	var tips: Array = []
+	g.on("onboarding:tip", func(e): tips.append(e))
+	var gate := {"open": false, "did": false}
+	var card = ui.screens.get("coach") if ui else null
+
+	t.ok(O.add({"id": "probe", "ctx": func(_s): return gate.open, "ev": "test:probe", "max": 120.0,
+		"key": "gameplay.tips.sprint"}), "a system queues its own beat")
+	t.ok(not O.add({"id": "probe", "ctx": func(_s): return true}), "a duplicate id is refused")
+	O.add({"id": "probe_after", "ctx": func(_s): return true, "check": func(_s): return gate.did, "after": ["probe"],
+		"max": 120.0, "key": "gameplay.tips.sprint"})
+	O.s.gap_t = 0.0
+	await t.frames(20)
+	t.eq(O.state.cur, null, "nothing before its moment, and the after beat waits for the one before")
+
+	gate.open = true
+	t.ok(await _until(func(): return O.state.cur == "probe", 3.0), "its card comes up when its moment comes")
+	if card:
+		t.ok(card.vis and card.tk.text != "" and card.tk.text.find("{") < 0, "the card shows a filled task (%s)" % card.tk.text)
+
+	g.mode = "talk"
+	await t.frames(3)
+	t.eq(O.state.cur, null, "a dialogue takes the card away")
+	t.ok(float(O.state.gap) > 3.0, "and asks again later (%s s)" % O.state.gap)
+	g.mode = "play"
+	O.s.gap_t = 0.0
+	t.ok(await _until(func(): return O.state.cur == "probe", 3.0), "the card comes back after the beat")
+
+	g.emit("test:probe", {})
+	await _until(func(): return O.state.cur != "probe", 2.0)
+	t.ok(sv.flag("tip_probe"), "done by doing it: flag tip_probe")
+	t.ok(_had(tips, "probe", "done"), "event onboarding:tip {probe, done}")
+	t.ok(float(O.state.gap) > 10.0, "the next card waits the gap (%s s)" % O.state.gap)
+
+	O.s.gap_t = 0.0
+	t.ok(await _until(func(): return O.state.cur == "probe_after", 3.0), "the after beat follows once the one before is done")
+	# {interact} dismisses it: away from the book and the people, the card's own hotspot holds the key
+	var a: Vector3 = S.anchor("gate")
+	P.teleport(a + Vector3(6.0, 0.0, 6.0), true)
+	if cam:
+		cam.snap()
+	var I = g.sys("interact")
+	var offered := await _until(func(): return I.current != null and O.s.skip != null and is_same(I.current, O.s.skip.o), 3.0)
+	t.ok(offered, "the card offers {interact} to set it aside")
+	inp.sim_tap("interact")
+	await _until(func(): return O.state.cur == null, 2.0)
+	t.ok(sv.flag("tip_probe_after") and _had(tips, "probe_after", "skip"), "dismissed with {interact} (skip)")
+
+	O.add({"id": "probe_known", "ctx": func(_s): return false, "check": func(_s): return true, "max": 10.0})
+	await _until(func(): return sv.flag("tip_probe_known"), 2.0)
+	t.ok(_had(tips, "probe_known", "known"), "a beat she already did never shows (known)")
+
+	var hints = sv.settings.get("hints", true)
+	sv.settings["hints"] = false
+	O.add({"id": "probe_off", "ctx": func(_s): return true, "max": 10.0, "key": "gameplay.tips.sprint"})
+	O.s.gap_t = 0.0
+	await t.frames(40)
+	t.eq(O.state.cur, null, "hints = false: no card")
+	sv.settings["hints"] = hints
+
+	# leave the game as the files that follow expect it
+	var keep: Array = []
+	for b in O.beats:
+		if not (b.id in OURS):
+			keep.append(b)
+	O.beats = keep
+	O.s.cur = null
+	O.s.gap_t = 8.0
+	if ui:
+		ui.coach({})
+	sv.erase()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_DIR))
+	sv.dir = old_dir
+	sv.disabled = old_disabled
+	sv.started = false
+	sv.reset()
+	P.teleport(home, true)
+	if cam:
+		cam.snap()
+	await t.frames(3)
+
+
+func _until(cond: Callable, sec: float) -> bool:
+	var end := Time.get_ticks_msec() + int(sec * 1000.0)
+	while not cond.call():
+		if Time.get_ticks_msec() > end:
+			return false
+		await t.process_frame
+	return true
+
+
+static func _had(tips: Array, id: String, how: String) -> bool:
+	for e in tips:
+		if e is Dictionary and e.get("id") == id and e.get("how") == how:
+			return true
+	return false

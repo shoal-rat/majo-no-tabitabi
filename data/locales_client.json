@@ -1,0 +1,11 @@
+{
+  "client.title.edition": "客户端版",
+  "client.settings.display": "显示",
+  "client.settings.displayOpt.window": "窗口",
+  "client.settings.displayOpt.fullscreen": "全屏",
+  "client.settings.vsync": "垂直同步",
+  "client.credits.toolsLines": [
+    "Godot Engine",
+    "Jolt Physics"
+  ]
+}

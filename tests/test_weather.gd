@@ -1,0 +1,191 @@
+extends RefCounted
+## Weather (systems/weather): the journey fronts and their share of clear / cumulus / cloudy / showers, the story cues,
+## rain at a point and under a roof, the lake clearing, the eclipse's clock and flags, the sky clock on the save's play
+## time (same time → same weather), the travelling rain, wet ground, and the elements asking the weather for rain.
+
+
+func run(t) -> void:
+	await t.boot()
+	var g = t.root.get_node("G")
+	t.ok(g.has_sys("weather"), "weather system registered")
+	var W = g.sys("weather")
+	var sky = g.sys("sky")
+	var sv = g.sys("save")
+	var P = g.sys("player")
+	if W == null or sky == null or sv == null or P == null:
+		t.fail("weather needs sky, save and player")
+		return
+	for m in ["rain_at", "is_raining_at", "begin_eclipse", "weather_name", "force", "stats", "shots"]:
+		t.ok(W.has_method(m), "weather." + m)
+	var keep_flags: Dictionary = sv.flags().duplicate(true)
+	var keep_time := float(sv.state.get("playTime", 0.0))
+	var keep_started: bool = sv.started
+	var keep_mode: String = g.mode
+	var keep_pos: Vector3 = P.pos
+	sv.started = true
+	g.mode = "play"
+
+	# ---- the fronts: web numbers and the share of the road's weather (web comment: ~30 / 40 / 20 / 10 %)
+	t.ok(absf(W.front(0.0, 0.0, 0.0) - (-0.1273)) < 0.001, "front(0, 0, 0) = web value (%.4f)" % W.front(0.0, 0.0, 0.0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var cls := [0, 0, 0, 0]
+	var n := 20000
+	for i in n:
+		var f: float = W.front(rng.randf_range(-2300.0, 2300.0), rng.randf_range(-700.0, 300.0), rng.randf_range(0.0, 40000.0))
+		var rain := smoothstep(0.5, 0.88, f)
+		var cover := 0.13 + 0.6 * pow(clampf((f + 1.0) / 2.05, 0.0, 1.0), 1.5)
+		cls[3 if rain > 0.48 else 2 if cover > 0.42 else 1 if cover > 0.25 else 0] += 1
+	var share := [float(cls[0]) / n, float(cls[1]) / n, float(cls[2]) / n, float(cls[3]) / n]
+	t.ok(share[0] > 0.22 and share[0] < 0.38, "about 30%% of the road is clear (%.2f)" % share[0])
+	t.ok(share[1] > 0.30 and share[1] < 0.48, "about 40%% fair cumulus (%.2f)" % share[1])
+	t.ok(share[2] > 0.15 and share[2] < 0.32, "about 20%% cloudy (%.2f)" % share[2])
+	t.ok(share[3] > 0.04 and share[3] < 0.14, "about 10%% showers (%.2f)" % share[3])
+	# a clear period and a thick period at one place differ (web journey-cloud-weather: > .22)
+	var lo := 1.0
+	var hi := 0.0
+	for k in 400:
+		var f2: float = W.front(-1200.0, -300.0, k * 60.0)
+		var c := 0.13 + 0.6 * pow(clampf((f2 + 1.0) / 2.05, 0.0, 1.0), 1.5)
+		lo = minf(lo, c)
+		hi = maxf(hi, c)
+	t.ok(hi - lo > 0.22, "clear and thick periods differ at one place (%.2f .. %.2f)" % [lo, hi])
+
+	# ---- story cues by step and place (web prepare())
+	t.eq(W._cue_for("storm"), ["testing", 2080.0, -65.0, 205.0], "storm: the testing weather over the trial hill")
+	t.eq(W._cue_for("promise"), ["farewell", 2210.0, 10.0, 330.0], "promise: farewell at home")
+	t.eq(W._cue_for("gate"), ["arrival", -2160.0, -510.0, 290.0], "gate: arrival over the City of Magic")
+	t.eq(W._cue_for("depart"), ["farewell", -2160.0, -510.0, 290.0], "depart: farewell over the city")
+	t.eq(W._cue_for("lake"), [], "the lake has no cue (the clearing does it)")
+
+	# ---- the sky clock is the save's play time; the same time gives the same weather
+	sv.state["playTime"] = 9000.0
+	sv.flags()["journey_sun_offset"] = 120.0
+	W._resync()
+	await t.frames(3)
+	t.ok(absf(float(sky.time) - 9000.0) < 1.0, "sky clock follows playTime (%.1f)" % sky.time)
+	t.ok(absf(float(sky.clock_offset) - 120.0) < 0.001, "clock offset from flags.journey_sun_offset")
+	var p0: Vector3 = P.pos
+	var a: Dictionary = sky.weather.duplicate()
+	sv.state["playTime"] = 30000.0
+	await t.frames(3)
+	var b: Dictionary = sky.weather.duplicate()
+	sv.state["playTime"] = 9000.0
+	await t.frames(3)
+	var c2: Dictionary = sky.weather.duplicate()
+	t.ok(absf(float(a.cover) - float(c2.cover)) < 0.01 and absf(float(a.rain) - float(c2.rain)) < 0.03, "replaying the same time gives the same weather (cover %.3f / %.3f)" % [a.cover, c2.cover])
+	var f_a: float = W.front(p0.x, p0.z, 9000.0)
+	var f_b: float = W.front(p0.x, p0.z, 30000.0)
+	if absf(f_a - f_b) > 0.2:
+		t.ok(absf(float(a.cover) - float(b.cover)) > 0.02, "another time, another sky (%.2f vs %.2f)" % [a.cover, b.cover])
+
+	# ---- rain at a point: forced showers round her, the name of the weather
+	W.force({"cover": 0.9, "rain": 1.0, "warmth": 0.1, "wind": 1.5})
+	await t.frames(4)
+	var here: Vector3 = P.pos
+	t.ok(W.rain_at(here) > 0.95, "rain_at(Vector3) in pinned showers (%.2f)" % W.rain_at(here))
+	t.ok(absf(W.rain_at(here.x, here.z) - W.rain_at(here)) < 0.0001, "rain_at(x, z) = rain_at(Vector3)")
+	t.ok(float(W.state.rain) > 0.9, "state.rain follows (%.2f)" % W.state.rain)
+	t.eq(W.weather_name(), g.t("world.weather.showers"), "the weather is called showers")
+	t.ok(P.rain_at(here) > 0.48, "the climb's slick-rock check sees the rain (player.rain_at)")
+	# a roof stops the rain at one point and not the next
+	var roof := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(6, 0.5, 6)
+	shape.shape = box
+	roof.add_child(shape)
+	var gy: float = g.sys("world").height_at(here.x + 40.0, here.z) if g.sys("world") else here.y
+	g.world_root.add_child(roof)
+	roof.global_position = Vector3(here.x + 40.0, gy + 6.0, here.z)
+	await t.frames(3)
+	t.ok(not W.is_raining_at(here.x + 40.0, here.z), "no rain under a roof")
+	var open_x := here.x + 52.0
+	for dx in [52.0, 64.0, 28.0, 76.0]:
+		if W.is_raining_at(here.x + dx, here.z):
+			open_x = here.x + dx
+			break
+	t.ok(W.is_raining_at(open_x, here.z), "rain beside it")
+	var E = g.sys("elements")
+	if E and E.has_method("is_raining_at"):
+		t.ok(E.is_raining_at(open_x, here.z), "elements.is_raining_at asks the weather (wet status, fires)")
+		t.ok(not E.is_raining_at(here.x + 40.0, here.z), "elements: dry under the roof")
+	# sheltered: her under the roof hides the travelling rain
+	P.teleport(Vector3(here.x + 40.0, gy + 0.05, here.z))
+	await _until(t, func(): return bool(W.state.sheltered), 600)
+	t.ok(bool(W.state.sheltered), "sheltered under the roof")
+	var st: Dictionary = W.stats()
+	t.ok(not st.rain_on, "no rain streaks while sheltered")
+	P.teleport(Vector3(here.x + 52.0, gy + 0.05, here.z))
+	await _until(t, func(): return not bool(W.state.sheltered), 600)
+	t.ok(not bool(W.state.sheltered), "out in the open again")
+	st = W.stats()
+	t.ok(st.rain_on, "the travelling rain falls round the camera")
+	t.ok(int(st.rain_drops) >= 1600 and int(st.rain_drops) <= 3200, "rain drops per tier (%d)" % st.rain_drops)
+	roof.queue_free()
+	# the ground soaks slowly
+	var w0 := float(W.state.wet)
+	var t0 := Time.get_ticks_msec()
+	await _until(t, func(): return Time.get_ticks_msec() - t0 > 300, 2000)
+	t.ok(float(W.state.wet) > w0 or w0 >= 0.999, "the ground soaks in the rain (%.3f → %.3f)" % [w0, W.state.wet])
+	# the breeze carries the journey wind
+	if E and "weather" in E and E.weather:
+		t.ok(E.weather.breeze.length() < (2.4 + 1.6 + 0.6) * 1.5 + 0.01, "breeze x the journey wind stays in range")
+
+	# ---- the lake clearing: the eclipse's window over the lake stops even pinned showers
+	var f: Dictionary = sv.flags()
+	f["majo_trial_lake"] = true
+	f["journey_eclipse_running"] = true
+	f["journey_eclipse_age"] = 0.0
+	f.erase("journey_eclipse_seen")
+	f.erase("journey_eclipse_peak")
+	t.ok(W.rain_at(1725.0, -48.0) < 0.001, "no rain over the lake while the eclipse runs")
+	t.ok(W.lake_clearing(1725.0 + 600.0, -48.0) < 0.001, "the clearing ends 530 m out")
+	W.force(null)
+	# ---- the eclipse: begin, peak at 14 s, end at 36 s, the sun moved on
+	f["journey_eclipse_running"] = false
+	t.ok(W.begin_eclipse(), "the eclipse begins over the flooded lake")
+	t.ok(not W.begin_eclipse(), "and only once at a time")
+	t.ok(bool(f.get("journey_eclipse_running", false)), "journey_eclipse_running")
+	f["journey_eclipse_age"] = 13.95
+	var max_ecl := 0.0
+	await _until(t, func(): return sv.flag("journey_eclipse_peak"), 3000)
+	t.ok(sv.flag("journey_eclipse_peak"), "the peak at 14 s sets journey_eclipse_peak")
+	t.ok(bool(W.state.lake_scene), "the lake scene holds the staged sun")
+	t.ok(sky.lake_scene, "sky.lake_scene")
+	f["journey_eclipse_age"] = 16.0
+	for i in 30:
+		await t.frames(1)
+		max_ecl = maxf(max_ecl, float(sky.weather.get("eclipse", 0.0)))
+	t.ok(max_ecl >= 0.92, "the sky darkens with it (%.2f)" % max_ecl)
+	f["journey_eclipse_age"] = 35.99
+	await _until(t, func(): return sv.flag("journey_eclipse_seen"), 3000)
+	t.ok(sv.flag("journey_eclipse_seen") and not f.get("journey_eclipse_running", true), "it ends at 36 s: journey_eclipse_seen")
+	var expect := (2.69 - 0.85) * 1440.0 / TAU - float(sv.state.get("playTime", 0.0))
+	t.ok(absf(float(f.get("journey_sun_offset", 0.0)) - expect) < 1.0, "the staged lake sun becomes the journey sun (offset %.1f)" % f.get("journey_sun_offset", 0.0))
+	await t.frames(2)
+	t.ok(W.state.eclipse_age == null, "no eclipse age after it")
+	t.ok(not W.begin_eclipse(), "seen: it does not begin again")
+
+	# ---- the City of Magic's dry pocket in the cloud deck (sky → mv_cloud_pocket)
+	var pocket = RenderingServer.global_shader_parameter_get("mv_cloud_pocket")
+	if pocket is Vector4:
+		t.ok(Vector2(pocket.x + 2160.0, pocket.y + 520.0).length() < 45.0, "the dry pocket drifts round the city (%.0f, %.0f)" % [pocket.x, pocket.y])
+
+	# ---- restore
+	W.force(null)
+	sv.state["flags"] = keep_flags
+	sv.state["playTime"] = keep_time
+	sv.started = keep_started
+	g.mode = keep_mode
+	W._resync()
+	P.teleport(keep_pos)
+	await t.frames(3)
+
+
+## frames until cond() holds (headless frames can be far shorter than the weather's 0.25 s checks)
+func _until(t, cond: Callable, max_frames: int) -> void:
+	for i in max_frames:
+		if cond.call():
+			return
+		await t.frames(1)

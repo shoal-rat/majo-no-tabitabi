@@ -1,0 +1,350 @@
+extends Control
+## 手记 — the journal page of the grimoire (web `src/ui/menu.js` createJournal): four sub-pages on one row
+## (托付 quests · 见闻 lore · 元素笔记 notes · 旅途见闻 wilds) over a scrolling list, the entry's detail on the right.
+## Quests: filter chips 全部 / 进行中 / 已了 (key F), grouped under a chapter line per episode (data/gen/episodes.json)
+## in story order, active first and main first inside; opens on the first quest still under way.
+## Keys: ← → sub-page, ↑ ↓ entry, F filter. Sources: ui.providers.journal / lore (web shapes), notes from the save
+## (elementNotes), wilds from the wilds system (menu/wilds.gd).
+
+const T = preload("res://ui/theme/mv_tok.gd")
+const U = preload("res://ui/widgets/mv_ui.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
+const K = preload("res://ui/screens/menu/kit.gd")
+const Notes = preload("res://ui/screens/menu/notes.gd")
+const Wilds = preload("res://ui/screens/menu/wilds.gd")
+
+const MODES: Array[String] = ["quests", "lore", "notes", "wilds"]
+const FILTERS: Array[String] = ["all", "active", "done"]
+
+var ui
+var menu
+var mode := "quests"
+var filter := "all"
+var data: Array = []
+var nav = null
+
+var sp: Dictionary          # split parts
+var sub_row: HBoxContainer
+var sub_tabs := {}
+var filt_row: HBoxContainer
+var chips := {}
+var scroller: ScrollContainer
+var list_box: VBoxContainer
+var _gap_a: Control
+var _gap_b: Control
+
+
+## a sub-tab (.mn-subtabs .st) or a filter chip (.mn-filt .fc): text + a small count
+class Pill extends Control:
+	signal picked
+	var lab: Label
+	var num: Label
+	var on := false
+	var hover := false
+	var chip := false
+	var pad := Vector4(9, 5, 9, 5)
+
+	func _init(is_chip: bool) -> void:
+		chip = is_chip
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		if chip:
+			pad = Vector4(12, 4, 12, 4)
+		lab = U.label(self, "", "display", 12.5 if chip else 14.0, T.INK3, 600, 0.08 if chip else 0.06, false, 1.3 if chip else 1.4)
+		num = U.label(self, "", "display", 11.0, T.INK3, 500, 0.0, false, 1.0)
+		mouse_entered.connect(func(): hover = true; _paint())
+		mouse_exited.connect(func(): hover = false; _paint())
+		gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				accept_event()
+				picked.emit())
+
+	func set_text(s: String, n: String) -> void:
+		lab.text = s
+		num.text = n
+		var ls := lab.get_minimum_size()
+		var ns := num.get_minimum_size()
+		var g := 5.0 if chip else 4.0
+		var h := ls.y + pad.y + pad.w
+		custom_minimum_size = Vector2(pad.x + ls.x + g + ns.x + pad.z, h)
+		size = custom_minimum_size
+		lab.position = Vector2(pad.x, pad.y)
+		lab.size = ls
+		num.position = Vector2(pad.x + ls.x + g, (h - ns.y) * 0.5 + (0.5 if chip else 1.0))
+		num.size = ns
+		_paint()
+
+	func set_on(v: bool) -> void:
+		on = v
+		_paint()
+
+	func _paint() -> void:
+		lab.add_theme_color_override("font_color", T.INK if on else (T.INK2 if hover else T.INK3))
+		queue_redraw()
+
+	func _draw() -> void:
+		var sb := StyleBoxFlat.new()
+		sb.anti_aliasing = true
+		if chip:
+			sb.set_corner_radius_all(12)
+			sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.13 if on else 0.0)
+			sb.set_border_width_all(1)
+			sb.border_color = T.BRASS3 if on else Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.3)
+			draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		elif on:
+			sb.set_corner_radius_all(4)
+			sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.12)
+			draw_style_box(sb, Rect2(Vector2.ZERO, size))
+			draw_rect(Rect2(0, size.y - 1.5, size.x, 1.5), T.BRASS3)
+
+
+func setup(u, m) -> void:
+	ui = u
+	menu = m
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sp = K.split(self, 400.0)
+	var L: Control = sp.list
+	var col := K.vbox(L)
+	K.full(col)
+	# sub-tabs: one row, a hairline under it (padding-bottom 6u, margin-bottom 10u)
+	var subw := MarginContainer.new()
+	subw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	subw.add_theme_constant_override("margin_bottom", 7)
+	col.add_child(subw)
+	U.drawer(subw, Rect2(), func(ci): ci.draw_rect(Rect2(0, ci.size.y + 6, ci.size.x, 1), K.br(0.25))).show_behind_parent = true
+	sub_row = K.hbox(subw, 2)
+	for m2 in MODES:
+		var p := Pill.new(false)
+		sub_row.add_child(p)
+		p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		p.picked.connect(func(): if mode != m2: mode = m2; render(); K.sfx("ui_page", 0.6))
+		sub_tabs[m2] = p
+	_gap_a = K.gap(col, 8)
+	filt_row = K.hbox(col, 6)
+	for f in FILTERS:
+		var c := Pill.new(true)
+		filt_row.add_child(c)
+		c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		c.picked.connect(func(): if filter != f: filter = f; render(); K.sfx("ui_move", 0.5))
+		chips[f] = c
+	_gap_b = K.gap(col, 6)
+	var sc := K.scroll(col)
+	scroller = sc[0]
+	list_box = sc[1]
+	scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list_box.add_theme_constant_override("separation", 0)
+
+
+func show_page() -> void:
+	render()
+
+
+func render() -> void:
+	if sp.is_empty():
+		return
+	var quests := K.provider(ui, "journal")
+	var lore := K.provider(ui, "lore")
+	var st: Dictionary = ui.model.state()
+	sub_tabs.quests.set_text(G.t("ui.journal.quests"), str(quests.size()))
+	sub_tabs.lore.set_text(G.t("ui.journal.lore"), str(lore.size()))
+	var nc := Notes.count(st)
+	sub_tabs.notes.set_text(G.t("elements.ui.tab"), "%d/%d" % [nc.n, nc.of])
+	var wc := Wilds.count(ui)
+	sub_tabs.wilds.set_text(G.t("gameplay.wilds.page.tab"), "%d/%d" % [wc.n, wc.of])
+	for m2 in MODES:
+		sub_tabs[m2].set_on(m2 == mode)
+	# .mn-filt: margin -2u 0 6u under the sub-tabs' 10u
+	filt_row.visible = mode == "quests"
+	_gap_b.visible = mode == "quests"
+	_gap_a.custom_minimum_size.y = 8 if mode == "quests" else 10
+	var chapters := _chapters(quests) if mode == "quests" else []
+	data = []
+	if mode == "quests":
+		for c in chapters:
+			data.append_array(c.list)
+	elif mode == "notes":
+		data = Notes.entries(st)
+	elif mode == "wilds":
+		data = Wilds.entries(ui)
+	else:
+		data = lore
+	K.clear(list_box)
+	K.free_ghost(sp.det)
+	K.clear(sp.det)
+	nav = null
+	if data.is_empty():
+		if mode == "quests" and quests.size():
+			K.empty_state(sp.det, "ui.journal.emptyFilter")
+		elif mode == "quests":
+			K.empty_state(sp.det, "ui.journal.emptyQuests", "ui.journal.emptyQuestsSub")
+		else:
+			K.empty_state(sp.det, "ui.journal.emptyLore", "ui.journal.emptyLoreSub")
+		return
+	var heads := {}
+	for c in chapters:
+		heads[c.list[0]] = c
+	var rows := []
+	var first := true
+	for q in data:
+		if heads.has(q):
+			var ch: Dictionary = heads[q]
+			K.chapter(list_box, ch.title, G.t("ui.journal.chapterCount", {"n": ch.done, "of": ch.of}), ch.done == ch.of, first)
+		first = false
+		var r := K.row(list_box)
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		match mode:
+			"notes":
+				Notes.row(r, q)
+			"wilds":
+				Wilds.row(r, q)
+			"quests":
+				var done: bool = q.get("state") == "done"
+				K.seal(r.box, G.t("ui.seal.main" if q.get("main", false) else "ui.seal.side"), not q.get("main", false)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				K.row_title(r, str(q.get("title", "")), done)
+				r.done = done
+				K.row_chip(r, G.t("ui.journal.done" if done else "ui.journal.active"), not done)
+			_:
+				K.row_icon(r, "ema", 16.0, T.INK2)
+				K.row_title(r, str(q.get("title", "")))
+		rows.append(r)
+	var start := 0
+	if mode == "quests":
+		for i in data.size():
+			if data[i].get("state") != "done":
+				start = i
+				break
+	scroller.scroll_vertical = 0
+	nav = K.nav(rows, _detail, scroller).bind(start)
+
+
+## quests after the filter, grouped by episode in story order: [{title, list, done, of}]; quests of no episode last
+func _chapters(quests: Array) -> Array:
+	var counts := {"all": quests.size(), "active": 0, "done": 0}
+	for q in quests:
+		counts["done" if q.get("state") == "done" else "active"] += 1
+	for f in FILTERS:
+		chips[f].set_text(G.t("ui.journal.filter." + f), str(counts[f]))
+		chips[f].set_on(f == filter)
+	var eps: Array = G.data("episodes", {}).get("EPISODES", [])
+	var by_ep := {}
+	for q in quests:
+		var ek := ""
+		for e in eps:
+			if (e.get("quests", []) as Array).has(q.get("id", "")):
+				ek = str(e.id)
+				break
+		if not by_ep.has(ek):
+			by_ep[ek] = []
+		by_ep[ek].append(q)
+	var out := []
+	for e in eps:
+		if by_ep.has(e.id):
+			_add_chapter(out, G.t(e.title) if e.get("title", "") != "" else str(e.id), by_ep[e.id])
+	if by_ep.has(""):
+		_add_chapter(out, G.t("ui.journal.looseChapter"), by_ep[""])
+	return out
+
+
+func _add_chapter(out: Array, title: String, all: Array) -> void:
+	var list := []
+	var done := 0
+	for q in all:
+		var d: bool = q.get("state") == "done"
+		if d:
+			done += 1
+		if filter == "all" or (filter == "done") == d:
+			list.append(q)
+	# active first, main first (stable)
+	var act := []
+	var fin := []
+	for main_first in [true, false]:
+		for q in list:
+			if bool(q.get("main", false)) == main_first:
+				(fin if q.get("state") == "done" else act).append(q)
+	list = act + fin
+	if list.size():
+		out.append({"title": title, "list": list, "done": done, "of": all.size()})
+
+
+func _detail(i: int) -> void:
+	var flow: Control = sp.det
+	K.free_ghost(flow)
+	K.clear(flow)
+	if i < 0 or i >= data.size():
+		return
+	var q: Dictionary = data[i]
+	if mode == "notes":
+		Notes.detail(flow, q, ui.model.state())
+		return
+	if mode == "wilds":
+		Wilds.detail(flow, q)
+		return
+	var v := K.det_flow(flow)
+	if mode == "quests":
+		var main: bool = q.get("main", false)
+		var done: bool = q.get("state") == "done"
+		K.ghost(flow, G.t("ui.seal.main" if main else "ui.seal.side"))
+		K.kick(v, [K.seal(null, G.t("ui.seal.main" if main else "ui.seal.side"), not main),
+			G.t("ui.journal.main" if main else "ui.journal.side"), G.t("ui.journal.done" if done else "ui.journal.active")])
+		K.big(v, str(q.get("title", "")))
+		if str(q.get("desc", "")) != "":
+			K.txt(v, str(q.desc))
+		var obs: Array = q.get("objectives", []) if q.get("objectives") is Array else []
+		if obs.size():
+			K.ink_rule(v)
+			K.obh(v, G.t("ui.journal.objectives"))
+			for o in obs:
+				_objective(v, str(o.get("text", "")), bool(o.get("done", false)))
+	else:
+		K.ghost(flow, "ema", true)
+		K.kick(v, [G.t("ui.journal.lore")])
+		K.big(v, str(q.get("title", "")))
+		K.txt(v, str(q.get("text", "")))
+
+
+## `.ob`: a 16u ring (wine + a tick once done) and the line (400 15u/1.6 body), margin 6u 0
+func _objective(v: Control, text: String, done: bool) -> void:
+	K.gap(v, 6)
+	var h := K.hbox(v, 10)
+	var bw := K.vbox(h)
+	bw.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	K.gap(bw, 4)     # the ring sits 4u down the first line
+	var bx := U.drawer(bw, Rect2(0, 0, 16, 16), func(ci):
+		var c := Vector2(8, 8)
+		if done:
+			ci.draw_circle(c, 7.4, Color(139 / 255.0, 51 / 255.0, 67 / 255.0, 0.08), true, -1.0, true)
+			ci.draw_arc(c, 7.4, 0, TAU, 40, T.WINE, 1.2, true)
+			# the tick: border-width 0 2u 2u 0 on a 6 × 11u box at (3.5, -2), turned 40°
+			var xf := Transform2D(deg_to_rad(40), Vector2(3.5 + 3.0, -2.0 + 5.5))
+			var p0: Vector2 = xf * Vector2(2.0, -5.5)
+			var p1: Vector2 = xf * Vector2(2.0, 4.5)
+			var p2: Vector2 = xf * Vector2(-3.0, 4.5)
+			ci.draw_polyline(PackedVector2Array([p0, p1, p2]), T.WINE, 2.0, true)
+		else:
+			ci.draw_arc(c, 7.4, 0, TAU, 40, T.BRASS3, 1.2, true))
+	bx.custom_minimum_size = Vector2(16, 16)
+	K.para(h, text, "body", 15.0, T.INK3 if done else T.INK, 400, 0.0, 1.6)
+
+
+func keys(inp) -> void:
+	if inp.L or inp.R:
+		var k := MODES.find(mode)
+		mode = MODES[(k + (MODES.size() - 1 if inp.L else 1)) % MODES.size()]
+		render()
+		K.sfx("ui_page", 0.6)
+		return
+	if mode == "quests" and inp.code_pressed("KeyF"):
+		filter = FILTERS[(FILTERS.find(filter) + 1) % FILTERS.size()]
+		render()
+		K.sfx("ui_move", 0.5)
+		return
+	if nav:
+		nav.keys(inp)
+
+
+func hints() -> Array:
+	return [["ui.menu.hintMove", {"up": "↑", "down": "↓"}], ["ui.menu.hintSub", {"key": "← →"}], ["ui.journal.hintFilter", {"key": "F"}]]
+
+
+static func sample_wilds() -> Dictionary:
+	return Wilds.sample()

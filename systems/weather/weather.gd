@@ -1,0 +1,592 @@
+extends Node
+## weather — the journey weather on top of the sky's moving fronts (web src/world/journey-weather.js), the eclipse over
+## the trial lake, the sky clock kept on the save's play time, and rain where she is: travelling rain streaks round the
+## camera (web elements/weather.js 'travelling-rain'), wet ground and puddles, rain rings on the water, plus the cloud
+## deck drawn over the world (cloud_veil.gdshader: the City of Magic hiding in a cloud bank seen from above it, sunbeams
+## through the cloud gaps). The sky (systems/sky) keeps the fronts, the cue blend and the look; this system decides the
+## story cues, the lake scene and its clearing, the eclipse's clock, and answers "is it raining here". docs/systems/weather.md.
+##
+## API (G.sys("weather")):
+##   state                        {cover, rain, warmth, wind, night, sunlight, eclipse, eclipse_age, sheltered, wet,
+##                                 rain_here, lake_scene, stage} (web journeyWeather.state; read-only)
+##   rain_at(p) / rain_at(x, z)   0..1 journey rain at a point (web rainAt: front showers, the story cue, the lake clearing)
+##   is_raining_at(x, z)          rain ≥ .34 under open sky (web elements isRainingAt without the spell rain)
+##   begin_eclipse() -> bool      the eclipse over the trial lake (web beginEclipse; story.begin_eclipse forwards here)
+##   weather_name() -> String     the weather's name (world.weather.showers | overcast | cloudy | clear)
+##   force(fields | null)         pin the weather round the focus ({cover, rain, warmth, wind}; captures and tests)
+##   follow_save                  true: the sky clock = the save's playTime + flags.journey_sun_offset (web advanceSky)
+##   set_enabled(on) · stats() · shots()
+
+const TRIAL_LAKE := Vector2(1725.0, -48.0)
+const ECLIPSE_PEAK := 14.0
+const ECLIPSE_END := 36.0
+const DROPS := 3200
+const RAIN_SHADER := preload("res://systems/weather/rain.gdshader")
+const VEIL_SHADER := preload("res://systems/weather/cloud_veil.gdshader")
+const CLOUD_DEPTH := 66.0
+
+var enabled := true
+var follow_save := true
+var state := {"cover": 0.36, "rain": 0.0, "warmth": 0.32, "wind": 1.0, "night": 0.0, "sunlight": 1.0, "eclipse": 0.0,
+	"eclipse_age": null, "sheltered": false, "wet": 0.0, "rain_here": 0.0, "lake_scene": false, "stage": ""}
+
+var _stage := "~"
+var _stage_t := 0.0
+var _cue = null            # the sky's cue row (Dictionary) or null
+var _cue_x := 0.0
+var _cue_z := 0.0
+var _cue_r := 1.0
+var _forced = null
+var _snap_next := false
+var _offset_applied = null
+var _drawn = -1.0          # the eclipse age last sent to the sky
+var _shelter_t := 0.0
+var _rings := 0.0
+var _rings_target := 0.0
+var _rings_t := 0.0
+var _wq := Vector4(-1, -1, 0, 0)
+var _tier := 1.0
+var _ray: PhysicsRayQueryParameters3D
+var _rain_mi: MeshInstance3D
+var _rain_mat: ShaderMaterial
+var _veil_mi: MeshInstance3D
+var _veil_mat: ShaderMaterial
+var _veil_src = null       # the sky material the veil copies
+var _ms := 0.0
+
+
+func setup() -> void:
+	_tier = _quality_tier()
+	_ray = PhysicsRayQueryParameters3D.new()
+	_ray.collide_with_areas = false
+	G.on("game:start", func(_e = null): _resync())
+
+
+func _quality_tier() -> float:
+	var q = G.quality if "quality" in G else {}
+	return float(q.get("life", {"low": 0.3, "med": 0.65, "high": 1.0, "ultra": 1.3}.get(q.get("name", "high"), 1.0))) if q is Dictionary else 1.0
+
+
+func set_enabled(on: bool) -> void:
+	enabled = on
+	if not on:
+		if _rain_mi:
+			_rain_mi.visible = false
+		if _veil_mi:
+			_veil_mi.visible = false
+		_send_globals(0.0, 0.0)
+
+
+## Next frame: the sky clock jumps to the save's time and the weather snaps (a load, a new game).
+func _resync() -> void:
+	_offset_applied = null
+	_stage = "~"
+
+
+# ---- queries ------------------------------------------------------------------------------------------------------
+
+static func front(x: float, z: float, t: float) -> float:
+	return 0.56 * sin(x * 0.00215 + z * 0.0012 + t * 0.0115 - 0.87) + 0.31 * sin(x * 0.0039 - z * 0.0015 + t * 0.0075 + 0.4) + 0.18 * cos(z * 0.006 + t * 0.016 + x * 0.0008)
+
+
+## showers only where a front is strong: most of the road is clear or fair-weather cumulus
+static func natural_rain(x: float, z: float, t: float) -> float:
+	return smoothstep(0.5, 0.88, front(x, z, t))
+
+
+func _clock() -> float:
+	var sky = G.sys("sky")
+	return float(sky.time) if sky else 0.0
+
+
+func _local_weight(x: float, z: float) -> float:
+	if _cue == null:
+		return 0.0
+	return 1.0 - smoothstep(_cue_r * 0.6, _cue_r, Vector2(x - _cue_x, z - _cue_z).length())
+
+
+func _flags() -> Dictionary:
+	var sv = G.sys("save")
+	return sv.flags() if sv else {}
+
+
+func lake_clearing(x: float, z: float) -> float:
+	var f := _flags()
+	if not f.get("majo_trial_lake", false) or (not f.get("journey_eclipse_running", false) and state.stage != "lake"):
+		return 0.0
+	return 1.0 - smoothstep(310.0, 530.0, Vector2(x - TRIAL_LAKE.x, z - TRIAL_LAKE.y).length())
+
+
+## 0..1 journey rain at a point: rain_at(Vector3) or rain_at(x, z)
+func rain_at(a, b = null) -> float:
+	var x: float
+	var z: float
+	if a is Vector3:
+		x = a.x
+		z = a.z
+	elif a is Vector2:
+		x = a.x
+		z = a.y
+	else:
+		x = float(a)
+		z = float(b) if b != null else 0.0
+	if not enabled:
+		return 0.0
+	var cue_rain: float = float(_cue.get("rain", 0.0)) if _cue != null else 0.0
+	return lerpf(natural_rain(x, z, _clock()), cue_rain, _local_weight(x, z)) * (1.0 - lake_clearing(x, z))
+
+
+## rain ≥ .34 and no roof above the ground (web isRainingAt, journey part)
+func is_raining_at(x: float, z: float) -> bool:
+	if rain_at(x, z) < 0.34:
+		return false
+	var W = G.sys("world")
+	var gy: float = W.height_at(x, z) if W else 0.0
+	return not _roof(Vector3(x, gy + 1.0, z), 400.0)
+
+
+func _roof(from: Vector3, up: float) -> bool:
+	var P = G.sys("player")
+	if P and P.has_method("ray"):
+		return not P.ray(from, from + Vector3(0, up, 0)).is_empty()
+	var w3 := get_viewport().find_world_3d() if get_viewport() else null
+	if w3 == null:
+		return false
+	_ray.from = from
+	_ray.to = from + Vector3(0, up, 0)
+	return not w3.direct_space_state.intersect_ray(_ray).is_empty()
+
+
+func weather_name() -> String:
+	var key := "showers" if state.rain > 0.48 else "overcast" if state.cover > 0.62 else "cloudy" if state.cover > 0.41 else "clear"
+	return G.t("world.weather." + key)
+
+
+## Pin the weather round the focus (a cue of radius 6 km) — captures and tests; null gives it back to the story.
+func force(fields) -> void:
+	_forced = fields
+	_stage = "~"
+	_stage_t = 0.0
+	_snap_next = true
+
+
+# ---- the eclipse --------------------------------------------------------------------------------------------------
+
+func begin_eclipse() -> bool:
+	var sv = G.sys("save")
+	if sv == null:
+		return false
+	var f: Dictionary = sv.flags()
+	if not f.get("majo_trial_lake", false) or f.get("journey_eclipse_seen", false) or f.get("journey_eclipse_running", false):
+		return false
+	f["journey_eclipse_running"] = true
+	f["journey_eclipse_age"] = 0.0
+	_save()
+	return true
+
+
+func _save() -> void:
+	var sv = G.sys("save")
+	if sv and sv.started and not sv.disabled:
+		sv.write(true)
+
+
+func _eclipse(dt: float, sky, P) -> void:
+	var sv = G.sys("save")
+	if sv == null:
+		return
+	var f: Dictionary = sv.flags()
+	var live: bool = G.mode == "play" or G.mode == "talk" or G.mode == "cutscene"
+	if live and state.stage == "lake" and P != null and P.on_broom and Vector2(P.pos.x - TRIAL_LAKE.x, P.pos.z - TRIAL_LAKE.y).length() < 266.0:
+		begin_eclipse()
+	var age = null
+	if f.get("journey_eclipse_running", false):
+		age = minf(ECLIPSE_END, float(f.get("journey_eclipse_age", 0.0)) + (dt if live else 0.0))
+		f["journey_eclipse_age"] = age
+		if age >= ECLIPSE_PEAK and not f.get("journey_eclipse_peak", false):
+			sv.set_flag("journey_eclipse_peak", true)
+			_save()
+		if age >= ECLIPSE_END:
+			f["journey_eclipse_running"] = false
+			sv.set_flag("journey_eclipse_seen", true)
+			# the staged lake sun (angle 2.69) becomes the journey sun from here on
+			f["journey_sun_offset"] = (2.69 - 0.85) * 1440.0 / TAU - float(sv.state.get("playTime", 0.0))
+			_save()
+			age = null
+	state.eclipse_age = age
+	if (age == null and _drawn == null) or (age != null and _drawn != null and absf(float(age) - float(_drawn)) < 0.02):
+		return
+	_drawn = age
+	sky.set_eclipse(age)
+
+
+# ---- frame --------------------------------------------------------------------------------------------------------
+
+func _process(dt: float) -> void:
+	var sky = G.sys("sky")
+	if sky == null or not enabled:
+		return
+	var t0 := Time.get_ticks_usec()
+	var sv = G.sys("save")
+	var P = G.sys("player")
+	var started: bool = sv != null and sv.started
+	if started and follow_save:
+		_follow(sky, sv)
+	_stage_t -= dt
+	if _stage_t <= 0.0:
+		_stage_t = 0.25
+		_prepare(sky, P)
+	var f := _flags()
+	state.lake_scene = state.stage == "lake" or bool(f.get("journey_eclipse_running", false))
+	sky.lake_scene = state.lake_scene
+	var p := _focus(P)
+	sky.clearing = lake_clearing(p.x, p.z) if state.lake_scene else 0.0
+	if started:
+		_eclipse(dt, sky, P)
+	var w: Dictionary = sky.weather
+	for k in ["cover", "rain", "warmth", "wind", "night", "sunlight", "eclipse"]:
+		state[k] = w.get(k, state[k])
+	var here := rain_at(p.x, p.z)
+	state.rain_here = here
+	_shelter(dt, P, here)
+	_wet(dt, here)
+	_draw_rain(sky, here)
+	_draw_veil(sky)
+	_ms = lerpf(_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
+
+
+## web advanceSky(playTime, …, flags.journey_sun_offset): the sky's clock is the save's play time
+func _follow(sky, sv) -> void:
+	var pt := float(sv.state.get("playTime", 0.0))
+	var off := float(sv.flags().get("journey_sun_offset", 0.0))
+	if _offset_applied == null or off != float(_offset_applied):
+		sky.clock_offset = off
+		var jump: bool = _offset_applied == null
+		_offset_applied = off
+		if jump:
+			sky.set_time(pt)   # a load: the sun and the weather snap
+			return
+	if absf(float(sky.time) - pt) > 5.0:
+		sky.set_time(pt)
+	else:
+		sky.time = pt
+
+
+func _focus(P) -> Vector3:
+	if P and "pos" in P:
+		return P.pos
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	return cam.global_position if cam else Vector3.ZERO
+
+
+## web prepare(): the story's weather by step and place
+func _prepare(sky, _P) -> void:
+	var S = G.sys("story")
+	var id: String = S.current_id() if S and S.has_method("current_id") else ""
+	state.stage = id
+	if id == _stage:
+		return
+	_stage = id
+	if _snap_next:
+		_snap_next = false
+		sky.set_time(sky.time)   # a pinned weather shows at once (captures, tests)
+	if _forced != null:
+		var p := _focus(G.sys("player"))
+		_cue = _forced
+		_cue_x = p.x
+		_cue_z = p.z
+		_cue_r = 6000.0
+		sky.set_cue(_forced, _cue_x, _cue_z, _cue_r)
+		return
+	var c := _cue_for(id)
+	if c.is_empty():
+		_cue = null
+		sky.clear_cue()
+		return
+	_cue = sky.CUES.get(c[0])
+	_cue_x = c[1]
+	_cue_z = c[2]
+	_cue_r = c[3]
+	sky.set_cue(c[0], _cue_x, _cue_z, _cue_r)
+
+
+static func _cue_for(id: String) -> Array:
+	match id:
+		"book", "refusal":
+			return ["home", 2210.0, 10.0, 330.0]
+		"promise":
+			return ["farewell", 2210.0, 10.0, 330.0]
+		"storm":
+			return ["testing", 2080.0, -65.0, 205.0]
+		"honest":
+			return ["light", 2080.0, -65.0, 205.0]
+		"invest", "practice":
+			return ["farewell", 2080.0, -65.0, 205.0]
+		"gate", "collision", "repair":
+			return ["arrival", -2160.0, -510.0, 290.0]
+		"hat", "depart":
+			return ["farewell", -2160.0, -510.0, 290.0]
+	return []
+
+
+## web: sheltered = a ceiling less than 28 m above her (checked 4x a second while it rains)
+func _shelter(dt: float, P, here: float) -> void:
+	_shelter_t -= dt
+	if _shelter_t > 0.0:
+		return
+	_shelter_t = 0.25
+	if here < 0.02 or P == null or not P.has_method("ray"):
+		state.sheltered = false
+		return
+	var p: Vector3 = P.pos
+	state.sheltered = not P.ray(p + Vector3(0, 1.3, 0), p + Vector3(0, 28.0, 0)).is_empty()
+
+
+## the ground soaks in ~40 s of rain and dries in ~2.5 min; the water rings follow the rain at once (web wRain)
+func _wet(dt: float, here: float) -> void:
+	_rings_t -= dt
+	if _rings_t <= 0.0:
+		_rings_t = 0.25
+		var cam := get_viewport().get_camera_3d() if get_viewport() else null
+		var c: Vector3 = cam.global_position if cam else _focus(G.sys("player"))
+		_rings_target = 1.0 if (_tier > 0.4 and rain_at(c.x, c.z) >= 0.34) else 0.0
+	_rings += (_rings_target - _rings) * minf(1.0, dt * 0.8)
+	var soak := clampf((here - 0.2) / 0.4, 0.0, 1.0)
+	var w: float = state.wet
+	w = move_toward(w, soak, dt / 40.0) if soak > w else move_toward(w, soak, dt / 150.0)
+	state.wet = w
+	_send_globals(_rings, w)
+
+
+func _send_globals(rings: float, wet: float) -> void:
+	if absf(rings - _wq.x) < 0.002 and absf(wet - _wq.y) < 0.002:
+		return
+	_wq = Vector4(rings, wet, 0.0, 0.0)
+	RenderingServer.global_shader_parameter_set("mv_weather", _wq)
+
+
+# ---- travelling rain ----------------------------------------------------------------------------------------------
+
+func _build_rain() -> void:
+	var n := int(DROPS * clampf(_tier, 0.5, 1.0))
+	var verts := PackedVector3Array()
+	var drops := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	verts.resize(n * 4)
+	drops.resize(n * 16)
+	idx.resize(n * 6)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 911
+	var corners := [Vector3(-1, 0, 0), Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3(-1, 1, 0)]
+	for i in n:
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf())
+		var d := [cos(a) * r, sin(a) * r, rng.randf(), 0.8 + rng.randf() * 0.4]
+		for k in 4:
+			verts[i * 4 + k] = corners[k]
+			for j in 4:
+				drops[(i * 4 + k) * 4 + j] = d[j]
+		var b := i * 4
+		var o := i * 6
+		idx[o] = b; idx[o + 1] = b + 1; idx[o + 2] = b + 2
+		idx[o + 3] = b; idx[o + 4] = b + 2; idx[o + 5] = b + 3
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_CUSTOM0] = drops
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_rain_mat = ShaderMaterial.new()
+	_rain_mat.shader = RAIN_SHADER
+	_rain_mat.render_priority = 5
+	var c := Color8(0xc8, 0xd8, 0xea).srgb_to_linear()
+	_rain_mat.set_shader_parameter("u_color", Vector3(c.r, c.g, c.b))
+	mesh.surface_set_material(0, _rain_mat)
+	mesh.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
+	_rain_mi = MeshInstance3D.new()
+	_rain_mi.name = "travelling_rain"
+	_rain_mi.mesh = mesh
+	_rain_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(G.world_root if G.world_root else self).add_child(_rain_mi)
+
+
+func _draw_rain(sky, _here: float) -> void:
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	if cam == null:
+		return
+	var c := cam.global_position
+	var base: float = _deck_base(sky)
+	var cloud_rain := 1.0 - smoothstep(base + 8.0, base + CLOUD_DEPTH - 5.0, c.y)
+	var amount: float = float(state.rain) * cloud_rain
+	var show: bool = G.sys("save") != null and G.sys("save").started and amount > 0.035 and not state.sheltered
+	if not show:
+		if _rain_mi:
+			_rain_mi.visible = false
+		return
+	if _rain_mi == null:
+		_build_rain()
+	_rain_mi.visible = true
+	var W = G.sys("world")
+	var gy := maxf(0.0, W.height_at(c.x, c.z) if W else 0.0)
+	var E = G.sys("elements")
+	var bz: Vector3 = E.weather.breeze if E and "weather" in E and E.weather else Vector3.ZERO
+	_rain_mat.set_shader_parameter("u_top", c.y + 13.0)
+	_rain_mat.set_shader_parameter("u_bottom", minf(c.y + 11.0, maxf(gy + 0.03, c.y - 13.0)))
+	_rain_mat.set_shader_parameter("u_center", Vector2(c.x, c.z))
+	_rain_mat.set_shader_parameter("u_wind", Vector2(-bz.x, -bz.z))
+	_rain_mat.set_shader_parameter("u_time", fmod(_clock(), 3600.0))
+	_rain_mat.set_shader_parameter("u_fade", amount * 0.58)
+
+
+static func _deck_base(sky) -> float:
+	var info: Dictionary = sky.info
+	return 112.0 - 34.0 * float(info.get("overcast", 0.0))
+
+
+# ---- the cloud deck over the world, sunbeams through the gaps --------------------------------------------------------
+
+func _build_veil(sky) -> void:
+	_veil_mat = ShaderMaterial.new()
+	_veil_mat.shader = VEIL_SHADER
+	_veil_mat.render_priority = 10
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	q.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
+	q.material = _veil_mat
+	_veil_mi = MeshInstance3D.new()
+	_veil_mi.name = "cloud_veil"
+	_veil_mi.mesh = q
+	_veil_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_veil_mi.extra_cull_margin = 16384.0
+	(G.world_root if G.world_root else self).add_child(_veil_mi)
+	_veil_src = sky.sky_mat
+	for k in ["noise4", "cloud3d"]:
+		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
+	var steps := 0 if _tier < 0.5 else 6 if _tier < 0.9 else 8 if _tier <= 1.0 else 10
+	var P = G.sys("player")
+	if P and P.has_method("sea_level"):
+		_veil_mat.set_shader_parameter("sea_level", float(P.sea_level()))
+	_veil_mat.set_shader_parameter("beam_steps", steps)
+
+
+func _draw_veil(sky) -> void:
+	if not ("sky_mat" in sky) or sky.sky_mat == null:
+		return
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	if cam == null:
+		return
+	if _veil_mi == null:
+		_build_veil(sky)
+	var overcast := float(sky.info.get("overcast", 0.0))
+	var base := _deck_base(sky)
+	var y := cam.global_position.y
+	# web sky.js shaftK: look.shafts x sun x day x (1 - overcast .91) x under the deck x sun above the horizon x warmth
+	var shafts := 0.0
+	if _tier >= 0.5:
+		var look: Dictionary = sky.LOOKS.get(sky.look_name, {})
+		var sun_y: float = sky.sun_dir.y
+		shafts = minf(1.0, float(look.get("shafts", 1.0)) * (1.0 - float(state.eclipse)) * (1.0 - float(state.night)) * (1.0 - overcast * 0.91)
+			* (1.0 - smoothstep(base - 2.0, base + 19.0, y)) * smoothstep(0.025, 0.14, sun_y) * (1.0 + float(state.warmth) * 0.19))
+	var deck := y > base - 160.0
+	_veil_mi.visible = deck or shafts > 0.001
+	if not _veil_mi.visible:
+		return
+	_veil_mat.set_shader_parameter("deck", deck)
+	_veil_mat.set_shader_parameter("shaft_k", shafts)
+	var warmth: float = state.warmth
+	_veil_mat.set_shader_parameter("shaft_col", Vector3(1.0, 0.93 - warmth * 0.10, 0.82 - warmth * 0.24))
+	for k in ["cloud_shape", "cloud_lit", "cloud_sh", "hor_col", "sun_vis", "cloud_steps"]:
+		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
+
+
+# ---- tools --------------------------------------------------------------------------------------------------------
+
+func stats() -> Dictionary:
+	return {"ms": snappedf(_ms, 0.001), "stage": state.stage, "cue": _cue != null, "rain": snappedf(float(state.rain), 0.01),
+		"rain_here": snappedf(float(state.rain_here), 0.01), "wet": snappedf(float(state.wet), 0.01), "sheltered": state.sheltered,
+		"eclipse": snappedf(float(state.eclipse), 0.01), "rain_drops": int(DROPS * clampf(_tier, 0.5, 1.0)),
+		"rain_on": _rain_mi != null and _rain_mi.visible, "veil_on": _veil_mi != null and _veil_mi.visible,
+		"beams": int(_veil_mat.get_shader_parameter("beam_steps")) if _veil_mat else 0}
+
+
+## capture scenes for the life harness (systems/life/shots.gd, --life-shots)
+func shots() -> Dictionary:
+	return {
+		"rain": _shot_rain,
+		"city_clouds": _shot_city_clouds,
+		"city_clouds_b": _shot_city_clouds_b,
+		"beams": _shot_beams,
+		"night": _shot_night,
+		"eclipse": _shot_eclipse,
+	}
+
+
+## showers over the open meadow by the road: streaks, the grey deck, soaked ground and puddles in the ruts
+func _shot_rain(h) -> void:
+	force({"cover": 0.9, "rain": 1.0, "warmth": 0.1, "wind": 1.5})
+	await h.place(-455.0, 150.0, 2.4, 14.5)
+	state.wet = 1.0
+	await h.wait(40)
+
+
+## above the deck over the south gate (web journey-city-clouds.mjs): gate, tower and wall in and out of the bank
+func _shot_city_clouds(h) -> void:
+	force({"cover": 0.62, "rain": 0.0, "warmth": 0.3, "wind": 1.0})
+	await h.place(-2160.0, -440.0, 0.0, 15.0)
+	await h.view(Vector3(-2120.0, 215.0, -300.0), Vector3(-2170.0, 45.0, -540.0))
+	await h.wait(30)
+
+
+## the same view two minutes on: the bank has drifted, other walls and towers hide or come back
+func _shot_city_clouds_b(h) -> void:
+	force({"cover": 0.62, "rain": 0.0, "warmth": 0.3, "wind": 1.0})
+	var sv = G.sys("save")
+	if sv:
+		sv.state["playTime"] = float(sv.state.get("playTime", 0.0)) + 120.0
+	await h.place(-2160.0, -440.0, 0.0, 15.0)
+	await h.view(Vector3(-2120.0, 215.0, -300.0), Vector3(-2170.0, 45.0, -540.0))
+	await h.wait(30)
+
+
+## sunbeams through the gaps of a broken cumulus deck, looking toward a low afternoon sun over the meadows
+func _shot_beams(h) -> void:
+	force({"cover": 0.5, "rain": 0.0, "warmth": 0.6, "wind": 1.0})
+	await h.place(-455.0, 150.0, 0.0, 16.3)
+	var sky = G.sys("sky")
+	var p: Vector3 = G.sys("player").pos if G.sys("player") else Vector3.ZERO
+	var sd: Vector3 = sky.sun_dir if sky else Vector3(1, 0.3, 0)
+	var flat := Vector3(sd.x, 0.0, sd.z).normalized()
+	await h.view(p + Vector3(0, 3.0, 0) - flat * 4.0, p + flat * 200.0 + Vector3(0, 55.0, 0))
+	await h.wait(20)
+
+
+## the City of Magic at night from inside the south gate: lanterns, lit windows, the dark street canyon
+func _shot_night(h) -> void:
+	force({"cover": 0.3, "rain": 0.0, "warmth": 0.3, "wind": 0.8})
+	state.wet = 0.0
+	await h.place(-2160.0, -470.0, PI, 21.5)
+	await h.wait(30)
+
+
+## the eclipse at its peak over the flooded trial lake, seen low over the water (captures never write the save).
+## The world's grass keeps the pre-flood heights over the lake (a world/look bug), so it is hidden for this view.
+func _shot_eclipse(h) -> void:
+	force({"cover": 0.3, "rain": 0.0, "warmth": 0.7, "wind": 0.8})
+	var sv = G.sys("save")
+	if sv:
+		var f: Dictionary = sv.flags()
+		f["majo_trial_lake"] = true
+		f["journey_eclipse_running"] = true
+		f["journey_eclipse_age"] = 10.0
+		f["journey_eclipse_peak"] = true
+		sv._world_trial_lake(true)
+	await h.place(TRIAL_LAKE.x + 250.0, TRIAL_LAKE.y + 30.0, -1.75, -1.0)
+	var W = G.sys("world")
+	if W and "_grass" in W and W._grass:
+		W._grass.visible = false
+	# the staged lake sun stands low in the west-south-west (angle 2.69): look along it over the water
+	await h.view(Vector3(TRIAL_LAKE.x + 230.0, 9.0, TRIAL_LAKE.y + 70.0), Vector3(TRIAL_LAKE.x - 200.0, 105.0, TRIAL_LAKE.y + 270.0))
+	if sv:
+		sv.flags()["journey_eclipse_age"] = 16.0
+	await h.wait(6)

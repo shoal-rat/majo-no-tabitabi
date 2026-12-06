@@ -1,0 +1,280 @@
+class_name Broom
+extends RefCounted
+## 唤帚 — the star broom's flight model (web src/player/broom.js + broom-motion.js): banking turns, climb / dive,
+## boost on mana, the dive speed-up, a graceful descent when the mana runs out, ceilings and the height limit,
+## auto-dismount on ground / water at low speed. The player owns the state machine and calls fly() each tick.
+##
+## Wake hook (for the look session's water and flora): while flying within 6 m of a surface, the player emits
+## "broom:wake" every physics tick with ONE reused dictionary { pos: Vector3, speed, height, surface: "water"|"ground",
+## skim (0..1), drive (0..1), boosting } — copy what you keep. Bursts: "player:boost" { on } when a boost begins / ends,
+## "player:mount", "player:dismount" { reason }.
+
+const CRUISE := 15.0
+const BOOST := 26.0
+const CLIMB := 9.0
+const BOOST_MANA := 12.0
+const MAX_Y := 300.0
+const SEAT := Vector3(0.022, 0.392, 0.020)   # the shaft axis below her two seated contact points (broom-contact.js)
+const CLEAR := 0.42                         # lowest origin height above ground / water while riding
+const RADIUS := 0.5
+const HEIGHT := 1.4
+
+var active := false
+var heading := 0.0
+var course := 0.0
+var speed := 0.0
+var strafe := 0.0
+var vy := 0.0
+var bank := 0.0
+var pitch := 0.0
+var yaw_rate := 0.0
+var gust := 0.0
+var rise_rate := 0.0
+var acceleration := 0.0
+var skim := 0.0
+var boosting := false
+var exhausted := false
+var appear := 0.0
+var vanishing := false
+var glow := 0.0
+var dive_t := 0.0
+var hover_t := 0.0
+var _was_boost := false
+var _told_empty := false
+var P   # the player system
+
+var wake := {"pos": Vector3.ZERO, "speed": 0.0, "height": 0.0, "surface": "ground", "skim": 0.0, "drive": 0.0, "boosting": false}
+
+
+func _init(player) -> void:
+	P = player
+
+
+static func damp(a: float, b: float, l: float, dt: float) -> float:
+	return lerpf(a, b, 1.0 - exp(-l * dt))
+
+
+static func damp_angle(a: float, b: float, l: float, dt: float) -> float:
+	return a + angle_difference(a, b) * (1.0 - exp(-l * dt))
+
+
+## Flight drive 0..1 from speed (web world/broom-wake.js wakeDrive): how hard the broom is pushing the air.
+static func wake_drive(sp: float) -> float:
+	return 0.38 * smoothstep(2.0, 15.0, sp) + 0.62 * smoothstep(15.0, 26.0, sp)
+
+
+func mount() -> bool:
+	if active:
+		return false
+	active = true
+	vanishing = false
+	appear = 0.0
+	course = P.yaw
+	heading = P.yaw
+	gust = 0.0; rise_rate = 0.0; acceleration = 0.0; skim = 0.0; yaw_rate = 0.0
+	_was_boost = false
+	speed = Vector2(P.vel.x, P.vel.z).length() * 0.8
+	vy = maxf(P.vel.y, 0.0) + (3.5 if P.grounded else 1.5)
+	strafe = 0.0; bank = 0.0; pitch = 0.0
+	glow = 0.0
+	P.fx("summon", P.pos + Vector3(0, 0.9, 0), {"color": Color("ffd27a"), "scale": 0.9})
+	P.sfx("broom_summon")
+	var cam = G.sys("camera")
+	if cam:
+		cam.fov_kick(0.3)
+	G.emit("player:mount", {})
+	return true
+
+
+func dismount(reason: String = "manual") -> bool:
+	if not active:
+		return false
+	active = false
+	vanishing = true
+	P.fx("summon", P.pos + Vector3(0, 0.6, -0.9), {"color": Color("ffe2a8"), "scale": 0.55})
+	P.sfx("broom_dismiss")
+	# carry some momentum into the jump off
+	P.vel = Vector3(P.vel.x * 0.55, maxf(vy, 2.5) if reason == "manual" else 0.0, P.vel.z * 0.55)
+	speed = 0.0
+	if boosting:
+		G.emit("player:boost", {"on": false})
+	boosting = false
+	G.emit("player:dismount", {"reason": reason})
+	return true
+
+
+## The web's advanceBroomMotion: the nose follows the steering, momentum follows the nose more slowly at speed; bank
+## before the flight path comes around.
+func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt: float) -> void:
+	gust = damp(gust, 1.0 if boosting else 0.0, 4.2 if boosting else 2.4, dt)
+	var prev := speed
+	var my: float = inp.my
+	if my > 0.0:
+		var target := cruise + (boost_v - cruise) * gust
+		# a dive feeds kinetic energy into the glide (actual altitude change, so descend against a lake gains nothing)
+		var exchange := -7.5 * rise_rate / maxf(8.0, absf(speed))
+		var drag := 0.84 if speed > target else 1.25 + 0.92 * gust
+		speed = clampf(damp(speed, target, drag, dt) + exchange * dt, -3.5, boost_v * 1.18)
+	else:
+		var target := -3.5 if my < 0.0 else 0.0
+		var decel := 20.0 if my < 0.0 else 5.5
+		speed += clampf(target - speed, -decel * dt, decel * dt)
+	acceleration = damp(acceleration, (speed - prev) / maxf(dt, 0.001), 5.0, dt)
+	var moving := smoothstep(2.0, cruise, absf(speed))
+	var fast := smoothstep(cruise, boost_v, absf(speed))
+	var steering := clampf(angle_difference(heading, cam_yaw) * 3.8, -2.25, 2.25)
+	var mx: float = inp.mx
+	var want_bank := moving * clampf(-steering * (0.44 + 0.23 * fast) + 0.32 * mx, -0.93, 0.93)
+	bank = damp(bank, want_bank, 5.6, dt)
+	var turn_rate := -tan(bank) * 21.0 / maxf(cruise * 0.78, absf(speed))
+	# at low speed the broom can pivot; at speed its curvature comes from the bank
+	var y := (1.0 - moving) * steering + moving * turn_rate
+	yaw_rate = damp(yaw_rate, y if absf(speed) > 1.5 or my != 0.0 else 0.0, 8.0, dt)
+	heading += yaw_rate * dt
+	course = damp_angle(course, heading, 10.0 - 6.5 * fast, dt)
+	strafe = damp(strafe, mx * (6.5 - 4.2 * fast), 5.0, dt)
+
+
+## One flight tick. inp = { mx, my, up, down, boost }. Returns "fly", "landed" or "dive".
+func fly(dt: float, inp: Dictionary) -> String:
+	var k: float = 1.0 + 0.08 * P.upgrade("broom")
+	var cruise: float = CRUISE * k
+	var boost_v: float = BOOST * k
+	# exhausted once the mana runs dry, until it has recovered a little (graceful descent meanwhile)
+	if P.mana <= 0.5:
+		exhausted = true
+	elif P.mana > 15.0:
+		exhausted = false
+	boosting = inp.boost and inp.my > 0.0 and not exhausted
+	if boosting:
+		P.mana = maxf(0.0, P.mana - BOOST_MANA * dt)
+		if not _was_boost:
+			var cam = G.sys("camera")
+			if cam:
+				cam.fov_kick(0.6)
+			P.fx("dash", P.pos + Vector3(0, 0.5, -1.0), {"color": Color("ffd27a"), "scale": 0.7})
+			P.sfx("player_broom_boost")
+			G.emit("player:boost", {"on": true})
+	elif _was_boost:
+		G.emit("player:boost", {"on": false})
+	_was_boost = boosting
+	if inp.boost and inp.my > 0.0 and exhausted and not _told_empty:
+		_told_empty = true
+		P.toast("player.noMana")
+	if not exhausted:
+		_told_empty = false
+
+	var cam = G.sys("camera")
+	var cam_yaw: float = cam.yaw + PI if cam else heading
+	_advance(inp, cam_yaw, cruise, boost_v, dt)
+
+	# vertical: keys, plus diving / climbing by looking down / up while moving forward
+	var vy_t: float = CLIMB * k * ((1.0 if inp.up else 0.0) - (1.0 if inp.down else 0.0))
+	if inp.my > 0.0 and cam:
+		vy_t += sin(clampf(cam.pitch + 0.2, -1.0, 0.8)) * speed * 0.6
+	var pos: Vector3 = P.pos
+	# round out a fast dive using the ground the broom is about to cross; a shallow sink at deck height lets it skim
+	if vy_t < 0.0 and speed > 8.0:
+		var lead: float = 0.22
+		var ax: float = pos.x + sin(course) * speed * lead
+		var az: float = pos.z + cos(course) * speed * lead
+		var ahead: float = P.ground_y_at(ax, az, pos.y + 1.0)
+		if P.world_is_water(ax, az):
+			ahead = maxf(ahead, P.sea_level())
+		var gap: float = pos.y - (ahead + CLEAR)
+		vy_t = maxf(vy_t, clampf(-gap / lead - 1.0, -22.0, 7.0))
+	if exhausted:
+		vy_t = minf(vy_t, -2.2)
+	if pos.y > MAX_Y - 4.0:
+		vy_t = minf(vy_t, (MAX_Y - pos.y) * 1.5)
+	vy = damp(vy, vy_t, 4.5, dt)
+	if absf(speed) < 1.0 and not inp.up and not inp.down:
+		hover_t += dt
+		vy += sin(hover_t * 2.2) * 0.25 * dt   # hover bob
+
+	# integrate (the body collides through move_and_slide)
+	var fx := sin(course)
+	var fz := cos(course)
+	var rx := -fz
+	var rz := fx
+	P.vel = Vector3(fx * speed + rx * strafe, vy, fz * speed + rz * strafe)
+	var before: Vector3 = pos
+	var hit_ceiling: bool = P.move_body(P.vel, 0.0)
+	pos = P.pos
+	if hit_ceiling or pos.y > MAX_Y:
+		if pos.y > MAX_Y:
+			P.set_pos(Vector3(pos.x, MAX_Y, pos.z))
+		vy = minf(vy, 0.0)
+	pos = P.pos
+	# floor: ground or water surface
+	var gy: float = P.ground_y_at(pos.x, pos.z, pos.y + 0.6)
+	var over_water: bool = gy < P.sea_level() and P.world_is_water(pos.x, pos.z)
+	var floor_y: float = (P.sea_level() if over_water else gy) + CLEAR
+	if pos.y < floor_y:
+		# rising land lifts the broom smoothly instead of a hard snap
+		var ny: float = minf(floor_y, before.y + maxf(0.0, floor_y - before.y) * minf(1.0, dt * 14.0) + 0.02)
+		ny = maxf(ny, floor_y - 0.6)
+		P.set_pos(Vector3(pos.x, ny, pos.z))
+		vy = maxf(vy, 0.0)
+		pos = P.pos
+	var hgt: float = pos.y - floor_y
+	rise_rate = damp(rise_rate, clampf((pos.y - before.y) / maxf(dt, 0.001), -16.0, 16.0), 5.0, dt)
+	skim = damp(skim, (1.0 - smoothstep(0.55, 4.5, hgt)) * smoothstep(6.0, 16.0, absf(speed)), 6.0, dt)
+	# dive: skimming deep water at speed with {descend} held for a moment takes her into the water
+	if over_water and inp.down and hgt < 0.5 and absf(speed) >= 6.0 and appear >= 1.0:
+		dive_t += dt
+		if dive_t > 0.3:
+			dive_t = 0.0
+			dismount("dive")
+			return "dive"
+	else:
+		dive_t = 0.0
+	# auto dismount: settled onto ground / water at low speed
+	var descending: bool = inp.down or (not inp.up and vy < 0.5)
+	if hgt < 0.12 and absf(speed) < 5.0 and descending and appear >= 1.0:
+		dismount("water" if over_water else "ground")
+		return "landed"
+	var drive := wake_drive(absf(speed))
+	pitch = damp(pitch, clampf(-rise_rate * 0.035 + 0.1 * drive + acceleration * 0.009, -0.42, 0.45), 5.0, dt)
+	P.yaw = heading
+	P.speed = Vector2(P.vel.x, P.vel.z).length()
+	glow = clampf(glow + (dt / 0.15 if boosting else -dt / 0.4), 0.0, 1.0)
+	# the wake hook: water spray / flora bending under a low pass
+	if hgt < 6.0 and absf(speed) > 2.0:
+		wake.pos = Vector3(pos.x, floor_y - CLEAR, pos.z)
+		wake.speed = absf(speed)
+		wake.height = hgt
+		wake.surface = "water" if over_water else "ground"
+		wake.skim = skim
+		wake.drive = drive
+		wake.boosting = boosting
+		G.emit("broom:wake", wake)
+		if wake.surface == "water":
+			var water = G.sys("water")
+			if water and water.has_method("wake"):
+				water.wake(wake.pos, clampf(0.35 + 0.65 * drive, 0.0, 1.0) * (1.0 - clampf(hgt / 6.0, 0.0, 1.0)))
+	return "fly"
+
+
+## Visual-only work each frame: the appear / vanish scale of the broom holder.
+func visuals(dt: float, holder: Node3D) -> void:
+	if active:
+		appear = minf(1.0, appear + dt / 0.38)
+		holder.visible = true
+		holder.scale = Vector3.ONE * maxf(0.01, _ease_out_back(appear))
+	elif vanishing:
+		var s := holder.scale.x - dt / 0.22
+		if s <= 0.02:
+			holder.visible = false
+			vanishing = false
+			holder.scale = Vector3.ONE * 0.01
+		else:
+			holder.scale = Vector3.ONE * s
+	else:
+		holder.visible = false
+
+
+static func _ease_out_back(t: float) -> float:
+	var c1 := 1.70158
+	var c3 := c1 + 1.0
+	return 1.0 + c3 * pow(t - 1.0, 3.0) + c1 * pow(t - 1.0, 2.0)

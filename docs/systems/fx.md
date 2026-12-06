@@ -1,0 +1,84 @@
+# fx
+
+Port of the web spell effects (`src/fx/fx.js`, `recipes.js`, `particles.js`, `atlas.js`, `kit.js`, `shapes.js`,
+`decals.js`, `circles.js`, `bolts.js`, `ribbons.js`, `lights.js`; the fire look of `src/elements/flames.js`). The
+numbers come over from the web: recipe counts, sizes, speeds, lives, colours, intensities, the colour curve and the
+additive / soft split. The structure is Godot's own. Files: `systems/fx/fx.gd` (API, burst player, emitters, shake),
+`specs.gd` (particle specs), `recipes.gd` (bursts and emitters as step lists), `parts.gd` (GPUParticles3D pools),
+`ground.gd` + `tex.gd` (decals and their generated textures), `ribbons.gd` (bolts, trails, beams), `shapes.gd`,
+`flames.gd`, `lights.gd`, the shaders `fx_*.gdshader`, `demo.gd` (capture batch), `tests/test_fx.gd`.
+
+## API (other systems)
+
+`var F = G.sys("fx")`, null-safe like the web's `G.fx?.`. Colours are a `Color`, an int hex (`0xffa040`) or an
+element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `remove()`.
+
+- **`F.burst(name, at, o)`**, o: `scale`, `color`, `color2`, `dir`, `normal`, `power` (0.25–3), `radius`, `count`,
+  `grounded`. Names: `explosion explosion_big crater hit_fire hit_water hit_ice hit_wind hit_thunder hit_earth hit_sun
+  hit_moon hit_dark splash crown steam shatter_ice shatter_rock charge_done summon clash clash_big dust dust_ring spark
+  leaves petals feathers purify ignite extinguish embers wood_break magic_circle debris smoke snow land jump dash
+  pickup heal levelup`. An unknown name makes a small puff and warns once.
+- **`F.emitter(name, o)`** → handle `pos`, `rate`, `active`, `stop()` (live particles finish), `remove()`. o: `pos`,
+  `radius`, `height`, `rate`, `color`, `el` (tornado: `fire thunder ice water`, else wind). Names: `charge flames smoke
+  steam rain hail sparks drips frost tornado meteor_trail motes bubble embers`. Unknown names give an inert handle.
+- **`F.flames(max)`** → `set_cell(i, pos, size, strength)` (strength 0 hides the cell), `count`, `remove()`.
+- **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. **`F.sigil(pos, o)`** → `pos`, `remove()` (radius,
+  color or `el`, dur, 0 = held).
+- **`F.decal(o)`** → `pos`, `radius`, `alpha`, `color` settable, `remove(fade = 0.4)`. o: pos, radius, color,
+  color2, alpha, fade_in, style `puddle charged icesheet frost mud lava steam scorch char disc`.
+- **`F.mark(x, z, r, kind, s = 1)`** / **`F.unmark(x, z, r)`**: pooled ground marks (`scorch char frost mud wet
+  crack`), capped at clamp(96 × flora_density, 40, 128), oldest recycled; a new mark closer than half
+  a radius to an old one of the same kind merges into it.
+- **`F.bolt(from, to, o)`** color, width, dur 0.25, branches, `ground_radius` (forks crawling over the ground),
+  `impact` (false: no flash / sparks / light at the end).
+- **`F.beam(o)`** → `set_ends(a, b)`, `width`, `color`, `intensity`, `remove()`. **`F.trail(o)`** → `push(p)`,
+  `stop()`, `remove()`.
+- **`F.flash(pos, color, energy = 4, dur = 0.25, range = 12)`** (8 live, oldest reused) and **`F.light(pos, color,
+  energy, range)`** → `pos`, `energy`, `color`, `remove()` (12 held).
+- **`F.sky_flash(color, k = 0.15)`** tints the sky (`sky.flash`) and the screen. **`F.shake(amount, dur = 0.3)`**:
+  trauma model on `G.sys("camera").shake`, scaled by the save setting `shake` (bool or 0..1).
+- **`F.shape(o)`** kind `sphere dome cone column ring disc fireball`, pos, radius, height, color, alpha, life (0 =
+  held), grow, spin → `pos`, `radius`, `height`, `alpha`, `color`, `node`, `remove(fade = 0.3)`.
+- `F.element_color(el)`, `F.clear()`, `F.stats()` → `bursts emitters decals marks sigils rings lights shapes flames
+  beams segments particles_live particle_nodes particle_busy particle_held particle_fires decal_nodes shake`.
+- `F.step(dt)` advances everything (`_process` calls it; tests call it to run time forward).
+
+## How it works
+
+- **Particles.** One pool of `GPUParticles3D` per spec (6 one-shot nodes, 24 continuous). A burst takes an idle node
+  (or the oldest), sets its transform (aim + scale), count (`amount_ratio`) and tint, and restarts it. Process shader
+  `fx_particles.gdshader`: world-space particles, spawn shapes (ball, ring, disc, column, shell), cone, outward bias,
+  gravity, drag, wind (`mv_wind`), turbulence, swirl, pull, spin, size growth, colour → end colour along age^cc.
+  Draw shader `fx_sprite.gdshader`: the web atlas's 22 sprites drawn analytically (no textures), soft against the
+  ground, premultiplied. As in the web's `fxOut`, the additive share is light (tint × I, I above 2 soft-compressed,
+  quads that fill much of the screen dimmed), and the soft share is the tint lit by the sky with I as its opacity.
+  Counts scale with `G.quality` (flora_density, clamped 0.4–1.3) and with distance; bursts past 140 m × reach skip
+  their particles, and emitters past that stop emitting.
+- **Ground.** Godot `Decal`s projected straight down, so rings, rune circles, puddles, lava and scorch drape over
+  slopes, steps and grass. Textures are generated once per style (FastNoiseLite cells, ridges, fbm) with emission
+  premultiplied by coverage, and fall to zero before the square's edge. Decals skip render layer 20 (`FX_LAYER`, every
+  fx mesh is on it): a decal on a premultiplied particle quad would light the whole quad.
+- **Ribbons.** One MultiMesh of 1536 camera-facing capsule segments (bolts, arcs, trails); the web `bolts.js`
+  zig-zag, branches and ground forks. Beams are their own meshes with instance uniforms.
+- **Shapes.** Additive meshes with a rising billow noise that erodes them over life: domes read as pushed air, the
+  `fireball` kind is a painted hot core (gold heart, orange body, red rim) that burns out from the rim.
+- **Flames.** One MultiMesh card per cell, the web's anime fire: a teardrop eaten by two octaves of rising noise into
+  two or three tips, dark-red edge, orange body, golden heart under the bloom threshold, three depth layers by seed,
+  tips leaning downwind.
+
+## Notes for callers
+
+- Burst `radius` widens ring-like steps (dust rings, crowns, ripples, runes). `dir` aims directional steps (wind
+  streaks); `hit_*` bursts in the air face back along `dir`.
+- Ground decals also tint her and the foes when they stand in them: the terrain shares layer 1 with everything. Once
+  the world puts the terrain on its own layer, set `G.sys("fx").ground.decal_mask` to that layer.
+- Captures: `tools/shot.sh fx 99999 -- --fx-demo --size=1280x720 --fx-at=48,-10 [--fx-only=a,b] [--fx-wait=s]`
+  writes `.tmp/fx/<shot>.png` (day, then night at 22:00). 48,-10 from "home" is open grass east of the village.
+
+## Still missing
+
+- Flame cells have no embers or smoke of their own (use the `embers` / `smoke` emitters over a fire).
+- Decal textures are generated on first use of a style (a small hitch the first time).
+- No screen-space heat haze or distortion.
+- The web's per-pool HDR soft clip for additive light (`uAddGain` / `uAddGamma`) runs through the global post curve
+  here instead.

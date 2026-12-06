@@ -1,0 +1,155 @@
+extends RefCounted
+## save: the web's defaultState / defaultSettings fields, the sanitising merge of a stored journey, a write / load round
+## trip, a web save imported, and the boot flow: G.restart() → the title → continue back into the journey.
+## Everything is written under user://test_save/ (never the player's save).
+
+const TEST_DIR := "user://test_save/"
+const SaveSys = preload("res://systems/save/save.gd")
+
+var t
+var g
+var sv
+
+
+func run(tt) -> void:
+	t = tt
+	await t.boot()
+	g = t.root.get_node("G")
+	sv = g.sys("save")
+	t.ok(sv != null, "save system registered")
+	if sv == null:
+		return
+	_defaults()
+	_sanitize()
+	await _round_trip()
+	_import()
+	await _restart_to_title()
+	_cleanup()
+
+
+func _defaults() -> void:
+	var web = g.data("core.save", {})
+	var ds: Dictionary = SaveSys.default_state()
+	var wd = web.get("defaultState") if web is Dictionary else null
+	if wd is Dictionary:
+		var missing := []
+		for k in wd:
+			if not ds.has(k):
+				missing.append(k)
+		t.eq(missing, [], "every web defaultState field is in the client's state")
+	t.eq(ds.get("outfit"), "apprentice", "a new journey wears the apprentice's clothes")
+	var st: Dictionary = SaveSys.default_settings()
+	var wsd = web.get("defaultSettings") if web is Dictionary else null
+	if wsd is Dictionary:
+		var missing2 := []
+		for k in wsd:
+			if not st.has(k):
+				missing2.append(k)
+		t.eq(missing2, [], "every web defaultSettings field is in the client's settings")
+	t.ok(st.has("display") and st.has("vsync"), "desktop settings: display, vsync")
+
+
+func _sanitize() -> void:
+	var stored := {"playTime": "oops", "flags": {"majo_named": true}, "quests": {"apprentice": {"state": "active", "step": 3, "vars": {"evaded": 1}}},
+		"spells": {"wind": 1}, "story": {"trialLakeEdition": 1}, "selectedSpell": "wind", "outfit": 7}
+	var s: Dictionary = SaveSys.sanitize_merge(SaveSys.default_state(), stored)
+	t.ok(s.playTime is float and s.playTime == 0.0, "a wrong-typed number falls back to the default")
+	t.ok(s.flags.get("majo_named") == true, "flags are kept")
+	t.eq(int(s.quests.apprentice.step), 3, "quest progress is kept")
+	t.eq(s.story, {"trialLakeEdition": 1}, "fields a system added itself are kept as stored")
+	t.eq(s.selectedSpell, "wind", "nullable fields take a stored value")
+	t.eq(s.outfit, "apprentice", "a wrong-typed string falls back")
+
+
+func _round_trip() -> void:
+	var old_dir: String = sv.dir
+	var old_dis: bool = sv.disabled
+	sv.dir = TEST_DIR
+	sv.disabled = false
+	sv.erase()
+	t.ok(not sv.exists(), "no save in the scratch folder")
+	sv.reset()
+	sv.set_flag("majo_named", true)
+	sv.state.quests["apprentice"] = {"state": "active", "step": 4, "vars": {"stars": 2}}
+	sv.state["playTime"] = 123.5
+	t.ok(sv.write(true), "write")
+	t.ok(sv.exists(), "the save is on disk")
+	var info: Dictionary = sv.save_info()
+	t.ok(absf(float(info.get("play_time", 0.0)) - 123.5) < 0.01 and info.get("player") is Vector3, "the title's save info %s" % info)
+	sv.reset()
+	t.ok(not sv.flag("majo_named"), "reset clears the state")
+	t.ok(sv.load_save(), "load")
+	t.ok(sv.flag("majo_named") and int(sv.state.quests.apprentice.step) == 4 and int(sv.state.quests.apprentice.vars.stars) == 2,
+		"the journey comes back as written")
+	sv.dir = old_dir
+	sv.disabled = old_dis
+	await t.frames(1)
+
+
+func _import() -> void:
+	var old_dir: String = sv.dir
+	var old_dis: bool = sv.disabled
+	sv.dir = TEST_DIR
+	sv.disabled = false
+	var web_state := {"flags": {"majo_named": true, "majo_trial_lake": true}, "quests": {"apprentice": {"state": "done", "step": 11, "vars": {}},
+		"mages": {"state": "active", "step": 6, "vars": {}}}, "spells": {"wind": 1, "earth": 1}, "playTime": 900}
+	var dump := {SaveSys.SAVE_KEY: JSON.stringify(web_state)}
+	var path := TEST_DIR + "web-dump.json"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEST_DIR))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(dump))
+	f.close()
+	t.ok(sv.import_web(path), "a web localStorage dump imports")
+	t.ok(sv.flag("majo_trial_lake") and int(sv.state.quests.mages.step) == 6 and float(sv.state.playTime) == 900.0, "with its flags, quests and play time")
+	var w = g.sys("world")
+	if w:
+		t.ok(w.flooded, "the trial lake comes with it")
+		w.set_flooded(false)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	sv.dir = old_dir
+	sv.disabled = old_dis
+
+
+## G.restart(): every system is rebuilt, the flow shows the title (--title), Enter continues the scratch save.
+func _restart_to_title() -> void:
+	# the scratch save from the round trip / import is in TEST_DIR; the rebuilt save system reads from there
+	g.params["save-dir"] = TEST_DIR
+	g.params["title"] = "1"
+	g.restart()
+	await t.frames(2)
+	var end := Time.get_ticks_msec() + 120000
+	while not (g.booted_ok and g.mode == "title") and Time.get_ticks_msec() < end:
+		await t.process_frame
+	t.eq(g.mode, "title", "after G.restart() the title comes up")
+	sv = g.sys("save")
+	var ui = g.sys("ui")
+	t.ok(sv != null and sv.dir == TEST_DIR and sv.disabled, "a fresh save system, reading the scratch folder, writing nothing")
+	await t.frames(30)
+	if ui:
+		var tries := 0
+		while g.mode == "title" and tries < 200:
+			tries += 1
+			ui.input.press("Enter")
+			await t.frames(3)
+	end = Time.get_ticks_msec() + 30000
+	while not (sv.started and g.mode == "play") and Time.get_ticks_msec() < end:
+		await t.process_frame
+	t.ok(sv.started and g.mode == "play", "continue starts the journey (mode %s)" % g.mode)
+	t.ok(sv.loaded and sv.flag("majo_trial_lake"), "from the stored save")
+	g.params.erase("title")
+	g.params.erase("save-dir")
+
+
+func _cleanup() -> void:
+	var p := ProjectSettings.globalize_path(TEST_DIR)
+	var d := DirAccess.open(p)
+	if d:
+		for f in d.get_files():
+			DirAccess.remove_absolute(p.path_join(f))
+		DirAccess.remove_absolute(p)
+	if sv:
+		# the rebuilt save system as a plain boot has it: the default folder, a fresh state, the lake dry
+		sv.started = false
+		sv.dir = "user://"
+		sv.reset()
+	g.mode = "play"

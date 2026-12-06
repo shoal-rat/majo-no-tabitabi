@@ -1,0 +1,544 @@
+extends Node
+## ui — the whole interface as Godot Controls in the grimoire look (web `src/ui/ui.js`; docs/systems/ui.md).
+## Other systems call `G.sys("ui")`: toast / banner / prompt / say (awaitable) / show_title (awaitable) / open_menu …
+## Every screen lives in ui/screens/; this file builds the layers, owns the modal stack, the menu mode, the hotkeys and
+## the key input the screens read (mv_input.gd), and forwards the API.
+##
+## Units: the canvas is stretched from a 1280×720 reference (web design units `u`), so 1 unit = 1.5 px at 1080p,
+## 2 px at 1440p and 3 px at 4K, with text rasterised at the window's resolution.
+
+signal title_chosen(id: String)
+
+const MvInput = preload("res://systems/ui/mv_input.gd")
+const MvSettings = preload("res://systems/ui/mv_settings.gd")
+const MvModel = preload("res://systems/ui/mv_model.gd")
+const MvArt = preload("res://ui/theme/mv_art.gd")
+const MvTheme = preload("res://ui/theme/mv_theme.gd")
+const U = preload("res://ui/widgets/mv_ui.gd")
+const T = preload("res://ui/theme/mv_tok.gd")
+
+const SCREENS := {
+	"stage": "res://ui/screens/stage.gd",
+	"hud": "res://ui/screens/hud.gd",
+	"foes": "res://ui/screens/foes.gd",
+	"reactions": "res://ui/screens/reactions.gd",
+	"coach": "res://ui/screens/coach.gd",
+	"stamina": "res://ui/screens/stamina.gd",
+	"dialogue": "res://ui/screens/dialogue.gd",
+	"wheel": "res://ui/screens/wheel.gd",
+	"title": "res://ui/screens/title.gd",
+	"menu": "res://ui/screens/menu.gd",
+	"panels": "res://ui/screens/panels.gd",
+	"shop": "res://ui/screens/shop.gd",
+	"ceremony": "res://ui/screens/ceremony.gd",
+	"loading": "res://ui/screens/loading.gd",
+}
+
+var input: MvInput
+var settings: MvSettings
+var model: MvModel
+## other systems assign these (web G.ui.providers): journal, map_markers, items, lore, spells, outfits — Callables
+## returning the formats in docs/systems/ui.md; null = the screen reads the save state or shows its empty page.
+var providers: Dictionary = {"journal": null, "map_markers": null, "items": null, "lore": null, "spells": null, "outfits": null}
+
+var root: Control           # full-screen root under G.ui_root
+var layers: Dictionary = {} # vig, hud, stage, dlg, wheel, host, fade
+var screens: Dictionary = {}
+var modals: Array = []      # top = last; each {node, update: Callable, relabel: Callable}
+var _menu_depth := 0
+var _prev_mode := ""
+var _scale := 1.0
+var real_time := 0.0        # seconds on the real clock (the UI keeps time while the world is paused)
+var frame := 0
+
+
+func setup() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 1000     # after the player and camera moved: pins and lock-on project this frame's view (web late())
+	settings = MvSettings.new(G)
+	model = MvModel.new(G)
+	input = MvInput.new()
+	input.settings = settings
+	input.label_fn = func(k, a): return G.t(k, a)
+	input.on_rebound = func(): G.emit("input:rebound", null); relabel()
+	# a method Callable, not a lambda: a lambda kept in a static var is freed after the engine's teardown and aborts
+	# the process on exit (libc++abi recursive_mutex lock failed, exit 134)
+	U.tr_fn = G.t
+	_stretch()
+	input.ensure_actions()
+	input.apply_bindings()
+	_build()
+	get_tree().root.size_changed.connect(_on_resize)
+	_on_resize()
+	G.on("region:enter", _on_region_enter)
+	G.on("save:done", func(_p): if G.mode == "play" and screens.has("stage"): screens.stage.saved())
+	G.on("game:start", func(_p): if screens.has("stage") and screens.stage.fade_alpha > 0.0: fade(0.0, 1.2))
+	G.on("boot:progress", func(p): boot_progress(p))
+	if G.params.has("ui-gallery"):
+		var gal = load("res://ui/gallery/gallery.gd").new()
+		add_child(gal)
+		gal.start(self, str(G.params["ui-gallery"]))
+
+
+## Throw every screen away and build them fresh (the gallery's batch captures; a locale switch could use it too).
+## Waiting say() / show_title() calls of the old screens never return.
+func rebuild() -> void:
+	modals.clear()
+	_menu_depth = 0
+	if root:
+		root.get_parent().remove_child(root)
+		root.queue_free()
+		root = null
+	screens.clear()
+	layers.clear()
+	_build()
+	_on_resize()
+	_redraw_all(root)
+
+
+## canvas_items stretch from the 1280×720 reference, expanding the short side (the web's --u rule)
+## Off-screen capture runs (G `--offscreen --size=WxH`, tools/shot.sh) keep the debug harness's viewport mode, which
+## renders at --size into a 1×1 window; the same unit scale then comes from content_scale_factor.
+func _stretch() -> void:
+	var w := get_tree().root
+	if G.params.has("offscreen"):
+		return     # the UI layer is scaled instead (_fit_offscreen)
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	w.content_scale_size = T.REF
+
+
+## the size in real pixels the UI is drawn at (the window, or the off-screen render size)
+func _pixels() -> Vector2:
+	var w := get_tree().root
+	if G.params.has("offscreen"):
+		return Vector2(w.content_scale_size)
+	return Vector2(w.size)
+
+
+## Off-screen: the viewport renders at --size with no stretch, so the UI layer carries the unit scale itself and the
+## root is sized in units (the same layout the canvas_items stretch gives a real window of that size).
+func _fit_offscreen() -> void:
+	if not G.params.has("offscreen") or root == null:
+		return
+	var px := _pixels()
+	var k := minf(px.x / T.REF.x, px.y / T.REF.y)
+	var layer = root.get_parent()
+	if layer is CanvasLayer:
+		layer.scale = Vector2(k, k)
+	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	root.position = Vector2.ZERO
+	root.size = px / k
+
+
+func _on_resize() -> void:
+	_fit_offscreen()
+	var s := _pixels()
+	var k := maxf(0.6, minf(s.x / T.REF.x, s.y / T.REF.y))
+	if absf(k - _scale) > 0.01:
+		_scale = k
+		MvArt.k = k
+		MvArt.flush()
+		if root:
+			_redraw_all(root)
+
+
+func _redraw_all(n: Node) -> void:
+	if n is CanvasItem:
+		n.queue_redraw()
+	for c in n.get_children():
+		_redraw_all(c)
+
+
+func _build() -> void:
+	root = Control.new()
+	root.name = "MvUI"
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.theme = MvTheme.build()
+	if G.ui_root:
+		G.ui_root.add_child(root)
+	else:
+		add_child(root)
+	for n in ["vig", "hud", "stage", "dlg", "wheel", "host", "fade"]:
+		layers[n] = U.layer(root, n)
+	_add("stage", layers.stage)
+	_add("hud", layers.hud)
+	_add("foes", layers.hud)
+	_add("reactions", layers.hud)
+	_add("coach", layers.hud)
+	_add("stamina", layers.hud)
+	_add("dialogue", layers.dlg)
+	_add("wheel", layers.wheel)
+	_add("panels", layers.host)
+	_add("title", layers.host)
+	_add("menu", layers.host)
+	_add("shop", layers.host)
+	_add("ceremony", layers.host)
+	_add("loading", layers.host)
+
+
+func _add(name: String, parent: Control) -> void:
+	var path: String = SCREENS[name]
+	if not ResourceLoader.exists(path):
+		return
+	var s = load(path).new()
+	s.name = name
+	if s is Control:
+		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(s)
+	screens[name] = s
+	if s.has_method("setup"):
+		s.setup(self)
+
+
+func scr(name: String):
+	return screens.get(name)
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# frame
+
+func _input(e: InputEvent) -> void:
+	input.feed(e)
+
+
+const UPDATE_ORDER := ["wheel", "dialogue", "hud", "foes", "reactions", "coach", "stamina", "stage", "loading"]
+
+
+func _process(sdt: float) -> void:
+	# the UI runs on real time: world slow-mo (the wheel's .12 time scale) must not slow menus, toasts or the HUD
+	var dt := sdt / maxf(Engine.time_scale, 0.0001)
+	real_time += dt
+	frame += 1
+	input.tick(dt)
+	var top = top_modal()
+	if top:
+		if top.has("update") and top.update.is_valid():
+			top.update.call(dt)
+	else:
+		_hotkeys()
+		# web map.js: the map base paints in idle time while playing, so the pause scroll opens on a finished map
+		if G.mode == "play" and screens.has("menu"):
+			screens.menu.idle_paint(9.0)
+	for n in UPDATE_ORDER:
+		var s = screens.get(n)
+		if s and s.has_method("update"):
+			s.update(dt)
+	input.end_frame()
+
+
+func _hotkeys() -> void:
+	var mode: String = G.mode
+	if mode != "play" and mode != "talk":
+		return
+	var wh = screens.get("wheel")
+	if wh and wh.get("open"):
+		return
+	var tab = null
+	if input.action_pressed("pause"):
+		tab = ""
+	elif input.action_pressed("map"):
+		tab = "map"
+	elif input.action_pressed("journal"):
+		tab = "journal"
+	elif input.action_pressed("spellbook"):
+		tab = "spells"
+	if tab == null:
+		return
+	if mode == "talk" and tab != "":   # in a conversation only Esc opens the scroll
+		return
+	open_menu(tab)
+	input.eat()
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# modal stack and menu mode (web dom.js)
+
+func push_modal(m: Dictionary) -> void:
+	modals.append(m)
+
+
+func pop_modal(m: Dictionary) -> void:
+	modals.erase(m)
+
+
+func top_modal():
+	return modals.back() if modals.size() else null
+
+
+## Pause the world and free the pointer while any full-screen layer is open.
+func enter_menu_mode() -> void:
+	_menu_depth += 1
+	if _menu_depth > 1:
+		return
+	_prev_mode = G.mode
+	if G.mode != "title" and G.mode != "ending" and G.mode != "boot":
+		G.mode = "menu"
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func leave_menu_mode() -> void:
+	if _menu_depth == 0:
+		return
+	_menu_depth -= 1
+	if _menu_depth > 0:
+		return
+	if G.mode == "menu":
+		G.mode = _prev_mode if _prev_mode != "" and _prev_mode != "menu" else "play"
+	if G.mode == "play" and DisplayServer.get_name() != "headless" and G.has_sys("player"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func relabel() -> void:
+	if root == null:
+		return
+	U.relabel(root)
+	for s in screens.values():
+		if s.has_method("relabel"):
+			s.relabel()
+	for m in modals:
+		if m.has("relabel") and m.relabel.is_valid():
+			m.relabel.call()
+
+
+func _on_region_enter(e) -> void:
+	if not (e is Dictionary) or G.mode != "play":
+		return
+	var id := str(e.get("id", ""))
+	if id == "" or id == "sea":
+		return
+	var hud = screens.get("hud")
+	if hud and hud.get("boss_on"):
+		return
+	var sub := G.t("world.sub." + id) if G.has_text("world.sub." + id) else ""
+	var major := str(e.get("major", ""))
+	banner(G.t("world.place." + id), sub, {"seal": G.t("core.major." + major) if major != "" and G.has_text("core.major." + major) else ""})
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# public API (docs/systems/ui.md). Web names in brackets.
+
+## [toast] A parchment slip on the left edge. opts: {icon, color, dur = 3}.
+func toast(text: String, opts: Dictionary = {}) -> void:
+	if screens.has("stage"):
+		screens.stage.toast(text, opts)
+
+
+## [banner] The place-name card; opts.foe = the foe banner ({foe: true, epithet}); opts.seal / episode / country.
+## banner("") takes it down.
+func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
+	if screens.has("stage"):
+		screens.stage.banner(title, sub, opts)
+
+
+## [prompt] The interact pill: "E  调查" (key, two spaces, verb) or a plain text; "" hides it.
+func prompt(text: String = "") -> void:
+	if screens.has("hud"):
+		screens.hud.prompt(text)
+
+
+## [prompt with a live key] action name + verb key: prompt_action("interact", "ui.verb.talk") shows the bound key.
+func prompt_action(action: String, verb_key: String, args: Dictionary = {}) -> void:
+	prompt("%s  %s" % [input.key_label(action), G.t(verb_key, args)])
+
+
+## [setTracker] {title, objective, progress: "a/b" | 0..1 | {n, max}} or {} to hide.
+func set_tracker(d: Dictionary = {}) -> void:
+	if screens.has("hud"):
+		screens.hud.set_tracker(d)
+
+
+## [setMarkers] [{id, pos: Vector3, kind, label, icon, color, range, track, lift}], per layer ("main", "race" …).
+func set_markers(list: Array, layer: String = "main") -> void:
+	if screens.has("hud"):
+		screens.hud.set_markers(list, layer)
+
+
+## [bossBar] {name, sub, hp, max, kind: boss|duel|shade, color|element} or {} to hide.
+func boss_bar(d: Dictionary = {}) -> void:
+	if screens.has("hud"):
+		screens.hud.boss_bar(d)
+
+
+## [duelBars] the rival's bar (kind duel).
+func duel_bars(d: Dictionary = {}) -> void:
+	if d.is_empty():
+		boss_bar({})
+		return
+	var o: Dictionary = d.get("enemy", d.get("foe", d)).duplicate()
+	o["kind"] = "duel"
+	boss_bar(o)
+
+
+## [struggle] the 对波 bar: {value: 0..1 (her share)} or {} to hide.
+func struggle(d: Dictionary = {}) -> void:
+	if screens.has("hud"):
+		screens.hud.struggle(d)
+
+
+## [fade] Fade the picture to alpha (1 = covered) over dur seconds. Awaitable.
+func fade(alpha: float, dur: float = 0.5, color = null) -> void:
+	if screens.has("stage"):
+		await screens.stage.fade(alpha, dur, color)
+
+
+func letterbox(on: bool) -> void:
+	if screens.has("stage"):
+		screens.stage.letterbox(on)
+
+
+## [hurt] a red flash at the edges (0..1)
+func hurt(k: float = 0.6) -> void:
+	if screens.has("stage"):
+		screens.stage.hurt(k)
+
+
+func saved() -> void:
+	if screens.has("stage"):
+		screens.stage.saved()
+
+
+## [coach] {who, line, task, n, of, dur} | {done: true} | {} to hide.
+func coach(o: Dictionary = {}) -> void:
+	if screens.has("coach"):
+		screens.coach.set_card(o)
+
+
+## [say] One line in the dialogue box. Awaitable: returns the chosen index, or -1 for a plain line.
+##   say("fran", "story.lines.x", {choices: [...keys or texts], side: "right", args: {...}})
+##   who: a speaker id (name from `story.name.<who>`, portrait ui_portrait_<who>), "" = narration.
+func say(who: String, text_key: String, opts: Dictionary = {}) -> int:
+	var o := opts.duplicate()
+	o["who"] = who
+	o["text"] = G.t(text_key, opts.get("args", {})) if G.has_text(text_key) else text_key
+	if not o.has("name"):
+		o["name"] = speaker_name(who)
+	if not o.has("portrait"):
+		o["portrait"] = portrait_of(who) if who != "" else ""
+	var ch = o.get("choices", [])
+	if ch is Array and ch.size():
+		var out := []
+		for c in ch:
+			out.append(G.t(c) if c is String and G.has_text(c) else str(c))
+		o["choices"] = out
+	return await line(o)
+
+
+## [say] with the web's option bag: {name, text, portrait (path | "" | glyph), choices: [texts], side}.
+func line(o: Dictionary) -> int:
+	if not screens.has("dialogue"):
+		return -1
+	return await screens.dialogue.say(o)
+
+
+## Drop the dialogue box at once (scene change); a waiting say() returns -1.
+func cancel_dialogue() -> void:
+	if screens.has("dialogue"):
+		screens.dialogue.cancel()
+
+
+func speaker_name(who: String) -> String:
+	if who == "":
+		return ""
+	for k in ["story.name." + who, "story.names." + who, "story.who." + who]:
+		if G.has_text(k):
+			return G.t(k)
+	return who
+
+
+## [portraitOf] the painted portrait of a story speaker (res path) or "". Elaina's follows her outfit.
+func portrait_of(who: String) -> String:
+	if who == "":
+		return ""
+	var ids := [who]
+	if who == "elaina":
+		var outfit := str(model.prop(G.sys("player"), ["outfit"], ""))
+		ids = ["elaina_" + outfit, "elaina_elaina"] if outfit != "" else ["elaina_elaina"]
+	for id in ids:
+		var p := "res://assets/web/textures/ui/ui_portrait_%s.webp" % id
+		if ResourceLoader.exists(p) or FileAccess.file_exists(p):
+			return p
+	return ""
+
+
+## [showTitle] The title screen. Awaitable: "new" | "continue". opts: {has_save, save_info: {place, play_time}, ready: Signal}.
+func show_title(opts: Dictionary = {}) -> String:
+	if not screens.has("title"):
+		return "new"
+	return await screens.title.show_title(opts)
+
+
+## [openMenu] the pause scroll on a tab: map | journal | spells | items | wardrobe | settings.
+func open_menu(tab: String = "") -> void:
+	if screens.has("menu"):
+		screens.menu.open(tab)
+
+
+func close_menu() -> void:
+	if screens.has("menu"):
+		screens.menu.close()
+
+
+## [openShop] {title, items: [{id, name, desc, price, icon, owned, max}], currency: Callable, on_buy: Callable(id) -> bool}
+func open_shop(o: Dictionary) -> void:
+	if screens.has("shop"):
+		await screens.shop.open_shop(o)
+
+
+## [learnSpell] {id, name, desc, element, icon}. Awaitable, queued.
+func learn_spell(o: Dictionary) -> void:
+	if screens.has("ceremony"):
+		await screens.ceremony.learn_spell(o)
+
+
+## [showEnding] {lines | text, title, stats, credits, vertical}. Awaitable; leaves G.mode = "ending".
+func show_ending(d: Dictionary = {}) -> void:
+	if screens.has("ceremony"):
+		await screens.ceremony.show_ending(d)
+
+
+## [rollCredits] {at, hold}: the credits roll on its own (the ending runs it itself). Awaitable.
+func roll_credits(o: Dictionary = {}) -> void:
+	if screens.has("ceremony"):
+		await screens.ceremony.roll_credits(o)
+
+
+## The loading / boot screen: boot_progress({frac, text, got, total}) — bytes in MB fill core.boot.bytes.
+func boot_progress(p) -> void:
+	if screens.has("loading"):
+		screens.loading.progress(p)
+	if screens.has("title"):
+		screens.title.progress(p)
+
+
+func show_loading(on: bool = true) -> void:
+	if screens.has("loading"):
+		screens.loading.set_on(on)
+
+
+## The settings / controls sheets on their own (the title uses them).
+func open_sheet(kind: String) -> void:
+	if screens.has("panels"):
+		await screens.panels.open_sheet(kind)
+
+
+## A small confirm slip. Awaitable: true / false.
+func confirm(o: Dictionary) -> bool:
+	if not screens.has("panels"):
+		return false
+	return await screens.panels.confirm_box(o)
+
+
+var is_open: bool:
+	get: return modals.size() > 0
+var talking: bool:
+	get: return screens.has("dialogue") and screens.dialogue.active
+var menu_open: bool:
+	get: return screens.has("menu") and screens.menu.is_open
+var wheel_open: bool:
+	get: return screens.has("wheel") and screens.wheel.open
+var ceremony_active: bool:     # a spell is being learned on screen (web G.ui.ceremonyActive)
+	get: return screens.has("ceremony") and screens.ceremony.ceremony_active > 0

@@ -1,0 +1,147 @@
+# Wilds: stray stars, landmarks, lookouts, the 17 puzzles; collect: pickups, growth levels, food
+
+Round 3 port of the open country's exploration layer (web `src/gameplay/wilds.js`, `wilds-puzzles.js`, `pickups.js`,
+the `applyUpgrade` / `useItem` half of `gameplay.js`; data `src/data/wilds.js`, `src/data/items.js`; words
+`gameplay.wilds.*`; web `docs/api/gameplay.md`; acceptance `tools/acceptance/journey-activities.mjs` part 1).
+Same rules, numbers and words as the web 2.1.0. Every puzzle is answered by the element system's own reactions,
+never by a scripted key.
+
+| Script | What |
+|---|---|
+| `systems/wilds/wilds.gd` | `G.sys("wilds")`: stray stars, far glints, star rewards, landmark discovery, cairns, perches, map markers, the Travel Sights journal |
+| `systems/wilds/puzzles.gd` | the 17 landmark puzzles (8 kinds), their chests and loot; created by wilds as `wilds.puzzles` |
+| `systems/wilds/props.gd` | static drawing helpers: glow materials, gem / heart meshes, sculpted LOD props, the chest, flames, colliders |
+| `systems/wilds/glint.gdshader` | the far star glint: a pixel-sized cross billboard, faded in by distance |
+| `systems/wilds/rune.gdshader` | the stone circle's rune bands |
+| `systems/wilds/shots.gd` | off-screen captures beside the web stills and the contact sheet (`--wilds-shots`) |
+| `systems/collect/collect.gd` | `G.sys("collect")`: pickups (stardust, hearts, mana orbs, food), growth levels, eating |
+| `data/wilds_sites.json` | the resolved positions of the 48 stars, 5 cairns and 17 puzzles (see "Positions") |
+| `tools/wilds/export-sites.js`, `import-sites.py` | how that file is made from the running web build |
+
+Saved (`state.wilds`, as on the web): `lm` (found landmarks), `stars`, `sighted` (stars marked by a lookout),
+`puzzles` (`"solved"` | `"open"`), `cairns`, `perches`, `seen` (puzzles she has stood near), `steps` (star rewards
+paid), plus `rings` and `pages` which wilds keeps for the ring courses and page trials. Growth levels live in
+`state.upgrades`, pickups go to `state.inventory`. Mid-states (a frozen pool, a burning thicket, a flying lantern) are
+not saved, as on the web: they are physical and happen again.
+
+## Numbers (web)
+
+| | web | Godot |
+|---|---|---|
+| stray stars | 39 on landmarks (`STARS`) + 9 on peaks (`PEAK_STARS`) = 48 | same, same positions |
+| star pick-up | touch 2.6 m from her chest (on foot or broom); +3 stardust (`STAR_DUST`); toast n/48 | same |
+| star drawing | gem (3 layers) spinning within 220 m; far glint 12–21 px, fades in 14–40 m, out 420–900 m | same; one MultiMesh for gems, one for glints |
+| star rewards | every 6 (`STAR_STEP`): 8 rows, 380 stardust, broom / charm / mana / hp levels at 12 / 24 / 36 / 48, a line of 「漏星魔女的手记」 | same |
+| discovery | first visit (inside landmark radius + 18 m, \|dy\| < 140, checked every 0.3 s): toast or banner (large landmarks, not during a boss), map pin, +5 stardust (`FIND_DUST`) | same |
+| cairns | 5, 「添一块石头」 (interact 2.8 m), +10 stardust (`CAIRN_DUST`), marks the stars within 700 m (`CAIRN_REACH`) 1.4 s later | same |
+| perches | 4 high points (`PERCHES`: tower, lighthouse, keep 950 m; aqueduct 700 m) mark the stars in reach | same, checked every 0.5 s |
+| Travel Sights | 6 regions (coast moor heart crags vale west): places found, stars, chests per region | same, `journal()` feeds the ui's menu |
+| chests | interact 2.7 m, a hint until solved, 「打开匣子」 after; props drawn within 260 m | same |
+| pickups | caps star 160, heart 40, orb 40, food 40; gravity 15; magnet within 5.5 m (stardust) / 4 m; taken at 0.75 m; life 60 s (food 150 s), blinking the last 5 s | same; the oldest pickup gives way at the cap, as on the web |
+| growth levels | hp mana broom charm stamina, max 5 each (`UPGRADES`) | same, through `collect.apply_upgrade` |
+
+Puzzles (web `wilds-puzzles.js`):
+
+| kind | answer | numbers |
+|---|---|---|
+| beacon (2) | fire or sun on the basket / lamp (a `lantern` reactor) | the flame shows, the light sweeps (lighthouse), the sealed chest opens to her |
+| bramble (3) | fire burns the dry thicket (wood, flammable 1, burn 6 s) | burnout → solved, the thicket shrinks away |
+| rubble (3) | thunder on stone (shatter), earth ≥ 1.1, or a heavy blow | the heap breaks into chunks and dust |
+| drift (2) | ice on the pool freezes the drifting chest | the chest orbits and slips away within 5 m; open it before the ice thaws |
+| ember (1) | water, ice or rain on the coals | steam, the coals go dark |
+| circle (1) | water the 13 stones, then one thunder strike | dry stones are immune to thunder; all 13 charged inside 1.5 s → the chest rises 1.4 m |
+| wheel (2) | wind gusts spin the wheel | each hit adds 1.15 × max(0.7, power); spin ≥ 2.8 → the lid lifts |
+| lantern (3) | fire warms the sky lantern | it rises and drifts on the wind, settles somewhere it can be reached; caught within 2.6 m (+0.6 on the broom), never lost |
+
+## The exploration economy
+
+Stardust a full exploration pays, from the web's own tables (`tests/test_wilds.gd` adds every source up):
+
+| source | stardust |
+|---|---|
+| 48 stray stars × 3 | 144 |
+| star rewards (8 rows) | 380 |
+| 45 landmarks found × 5 | 225 |
+| 5 cairns × 10 | 50 |
+| 17 puzzle chests | 1390 |
+| **wilds** | **2189** |
+| ring courses at gold (gd-trials) | 300 |
+| **total** | **2489** (the web's "about 2400") |
+
+Free growth levels: broom 2 (12 stars, the beacon keep's chest), charm 2 (24 stars, the lighthouse chest), mana 1
+(36 stars), hp 1 (48 stars) = 6. Stamina levels come from the craft sites. The rest is bought at the city shop.
+
+The chests also pay food: all 12 food kinds the journey has (dango, apple, roasted apple, carrot, berry, mushroom,
+fish, grilled fish, rice, pumpkin, sun tea, moon mochi). The other `ITEMS` ids (moon tears, glowshrooms, sunseeds,
+fireflies, kite, fox kits) belong to the Moonveil engine leftovers the web never creates in the journey.
+
+## How it works
+
+- **Stars.** One MultiMesh of gems (only the stars within 220 m spin and bob; the rest keep last frame's transform),
+  one MultiMesh of glint quads. The glint shader sizes each quad in pixels and reads its phase and on/off from
+  `INSTANCE_CUSTOM`, so a far star costs one instance and no per-frame work. A taken star hides both instances.
+  The touch test runs over the near list only.
+- **Discovery.** Every 0.3 s the landmark scan checks her position against the not-yet-found landmarks. A find
+  pays, pins the map, adds the journal line, and shows the banner (large landmarks) or a toast.
+- **Lookouts.** Cairns are interact hotspots; adding the stone plays her crouch, then marks the stars in reach
+  (`sighted`), which the map draws. Perches mark the stars in their reach when she stands on top.
+- **Puzzles.** Each kind builds its props at the resolved position, registers its reactors with
+  `G.sys("elements")` and adds a chest hotspot. The elements system decides what burns, freezes, conducts or
+  shatters; the puzzle only listens (`burnout`, `ignite`, `shatter`, `hit`, `freeze`, `thaw`, `charge`).
+  `update(dt)` animates only the puzzles within 260 m of her or the camera.
+- **Collect.** Pickups hop out, settle on the ground (a cached physics ray, recast after 0.5 m of travel, and the
+  water surface), run to her inside the magnet range and go into the inventory. Foe drops arrive through combat's
+  `combat:drop` fallback, so combat needs no wilds code. Food uses the web's prop models, normalised to 0.38 m.
+
+## Positions
+
+The web places stars, cairns and puzzles relative to landmarks at run time (site rotation, colliders, pool shapes).
+Rather than re-derive those rules, `tools/wilds/export-sites.js` runs inside the web build and returns the resolved
+records, and `import-sites.py` writes them to `data/wilds_sites.json`. From the web repository:
+
+```
+node tools/play.mjs --name wilds-export --quality high --size 960x540 --params "pos=600,300" --timeout 400 \
+  --script <client>/tools/wilds/export-sites.js > <client>/.tmp/wilds/export.txt
+python3 tools/wilds/import-sites.py .tmp/wilds/export.txt     # from the client
+```
+
+The same script saves nine web stills (`web_star`, `web_beacon`, …). `systems/wilds/shots.gd` takes the same nine
+views in the client (off-screen, no save written) and, with the web stills copied to `.tmp/wilds/web/`, writes the
+contact sheet `.tmp/wilds/sheet.jpg` (web | Godot pairs):
+
+```
+tools/godot.sh --path . --resolution 1x1 --position -30000,-30000 -- --offscreen --size=960x540 --play --wilds-shots
+```
+
+## API
+
+```
+wilds:   wstate() · stars() · star_count() · star_total() · collect_star(id, o) · discover(id, o) · is_found(id)
+         cairn_stone(id, o) · sight_from(pos, reach, o) · grant(loot, pos, o) · markers() · journal()
+         resolve_at(lm, rec) · add_marker_source(fn) · ring_journal / page_places (Callables other systems set)
+puzzles: state(id) · get_p(id) · counts() · open_chest(id, o) · debug_open(id) · markers(out)
+collect: spawn_pickup(kind, pos, n) · apply_upgrade(k, n) · level(k) · use_item(id) · flush() · clear() · stats()
+events:  wilds:star {id, n, of} · wilds:found {id, region} · wilds:solved {id, kind, lm} · wilds:chest {id, lm}
+         item:collected {id, kind, pos} · upgrade {id, level}
+```
+
+## Tests
+
+- `tests/test_wilds.gd`: the web numbers, stars on foot and from the broom, rewards and their notes, discovery,
+  pins and the journal (6 regions, 45 landmarks, 48 stars, 17 chests), cairns and perches, pickups (stardust split,
+  foe drops, hearts, every food), eating, level caps, the full economy (2189 + rings 300), a save round trip.
+- `tests/test_wilds_puzzles.gd`: all 17 puzzles solved with real casts (`spells.cast`), every chest opened through
+  the interact key, the stardust and the 12 food kinds paid, a save / load that keeps them open; the side checks of
+  the web acceptance run (a dry circle takes no lightning, the drifting chest slips, the sky lantern rises, the
+  thicket burns, the beacon flame shows).
+
+## Missing or different
+
+- Ring courses and page trials live in the trials system (`docs/systems/trials.md`). At its `start()` it hands wilds
+  its map pins (`add_marker_source`), ring records (`ring_journal`) and region places (`page_places`); their state
+  stays in `state.wilds.rings` / `.pages`, and trials and errands pay through `grant()`.
+- The mended lantern posts are craft sites (`docs/systems/craft.md`); only the lake-road post is exercised there.
+- Bursts and sounds go through `fx.burst` / `audio.sfx` by the web's names; `moon_motes` (stars, caught lanterns) and
+  `lantern_ignite` (lit beacons) were added to the client fx recipes for this round.
+- Moonveil collectables, stone / great lanterns, rest posts and races are engine leftovers the web never creates in
+  the journey (PARITY: n/a).

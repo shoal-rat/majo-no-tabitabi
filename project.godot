@@ -1,0 +1,134 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="魔女之旅 · 骑帚旅行"
+config/description="Unofficial non-profit fan game client (port of the web edition)."
+config/version="0.1.0"
+run/main_scene="res://scenes/boot.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+boot_splash/bg_color=Color(0.054, 0.066, 0.12, 1)
+boot_splash/show_image=false
+
+[audio]
+
+driver/mix_rate=48000
+
+[autoload]
+
+G="*res://core/game.gd"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=0
+window/stretch/mode="disabled"
+window/vsync/vsync_mode=1
+
+[internationalization]
+
+locale/fallback="zh_CN"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/use_taa=true
+environment/defaults/default_clear_color=Color(0.054, 0.066, 0.12, 1)
+
+[importer_defaults]
+
+scene={
+"meshes/generate_lods": false,
+"nodes/use_node_type_suffixes": false,
+"animation/import": true
+}
+mp3={
+"loop": false,
+"loop_offset": 0.0
+}
+font_data_dynamic={
+"multichannel_signed_distance_field": false
+}
+
+[shader_globals]
+
+mv_sun_dir={
+"type": "vec3",
+"value": Vector3(0.7, 0.55, 0.4)
+}
+mv_sun_col={
+"type": "vec3",
+"value": Vector3(3.45, 3.3, 3.1)
+}
+mv_hemi_sky={
+"type": "vec3",
+"value": Vector3(0.6, 0.65, 0.78)
+}
+mv_hemi_gnd={
+"type": "vec3",
+"value": Vector3(0.38, 0.33, 0.27)
+}
+mv_shadow_tint={
+"type": "vec3",
+"value": Vector3(0.8, 0.98, 1.16)
+}
+mv_bounce={
+"type": "vec3",
+"value": Vector3(0.32, 0.27, 0.23)
+}
+mv_light={
+"type": "vec4",
+"value": Quaternion(0.8, 1, 1, 1)
+}
+mv_sky={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 0)
+}
+mv_fog_col={
+"type": "vec3",
+"value": Vector3(0.45, 0.6, 0.72)
+}
+mv_cloud={
+"type": "vec4",
+"value": Quaternion(0.52, 112, 0.6, 1)
+}
+mv_cloud_flow={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 0)
+}
+mv_cloud_pocket={
+"type": "vec4",
+"value": Quaternion(-2160, -520, 0, 1)
+}
+mv_weather={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 0)
+}
+mv_wind={
+"type": "vec4",
+"value": Quaternion(1, 0, 1, 0)
+}
+mv_look={
+"type": "vec4",
+"value": Quaternion(1.35, 38, 1080, 0)
+}
+mv_moon={
+"type": "vec4",
+"value": Quaternion(0, -1, 0, 0)
+}

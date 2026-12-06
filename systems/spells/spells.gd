@@ -1,0 +1,1202 @@
+extends Node
+## G.sys("spells"): her 灵诀 (web src/spells/spells.js) — the book, the player's cast input (tap / charge .9 s / channel /
+## hold), the aim, cooldowns, mana, the 金冠 gauge, learning, and the raw cast() for anyone. The effects live in
+## forms / projectiles / entities / fusions / arts (preloaded helpers). See docs/systems/magic.md.
+##
+## Input (web playerInput): attack = the charm stream (3 / s); cast = the selected element (tap = small; level 2: hold .9 s
+## and release = big; 天照 big fires at full charge and runs while held); el1..el8 / mouse wheel select; guard (hold),
+## summon (式神), ultimate (金冠, needs a full gauge). Casts start the element's clip and leave the hand on its release
+## mark (castPlan). Gauge: her reactions +.028 + .01 × min(4, count); her combos +.06 big / +.03; clashes +.05;
+## deflects +.03; perfect reflects +.08.
+
+const Book := preload("res://systems/spells/book.gd")
+const Projectiles := preload("res://systems/spells/projectiles.gd")
+const Forms := preload("res://systems/spells/forms.gd")
+const Entities := preload("res://systems/spells/entities.gd")
+const Fusions := preload("res://systems/spells/fusions.gd")
+const Arts := preload("res://systems/spells/arts.gd")
+
+const CHARGE_TIME := 0.9
+const CHARM_RATE := 1.0 / 3.0
+const BEAM_LEN := 42.0
+const BEAM_TICK := 0.12
+const LIST_IDS := ["charm", "fire", "water", "ice", "wind", "thunder", "earth", "sun", "moon", "guard", "shikigami", "kinkan"]
+
+var proj
+var forms
+var entities
+var fusions
+var arts
+var time := 0.0
+var time_bubbles: Array = []
+var timers: Array = []
+## where she aims: {point, dir, target (a foe / reactor under the crosshair or locked), body} — mirrored to player.aim
+var aim := {"point": Vector3.ZERO, "dir": Vector3(0, 0, 1), "target": null, "body": null}
+## the spell rows the ui reads: {id, element, art, name, desc, small, big, small_desc, big_desc, level, cost {small, big,
+## per_sec}, cd {small, big}, damage {small, big}, color, icon}
+var list: Array = []
+
+var charging := false
+var _charge := 0.0
+var _charge_done := false
+var _charge_em = null
+var _charge_id := ""
+var _charm_t := 0.0
+var _charm_n := 0
+var _beam = null
+var _guard_h = null
+var _cd := {}
+var _pending: Array = []
+var _toast_t := {}
+var _gauge_full_shown := false
+var _wheel := 0
+var _local_state := {"spells": {}, "abilities": {}, "selectedSpell": null, "gauge": 0.0, "upgrades": {}}
+var _clips := {}
+var _cast_of := {}
+var _rows_t := 0.0
+var _ray := PhysicsRayQueryParameters3D.new()
+var _excl: Array[RID] = []
+
+
+func setup() -> void:
+	proj = Projectiles.new(self)
+	forms = Forms.new(self)
+	entities = Entities.new(self)
+	fusions = Fusions.new(self)
+	arts = Arts.new(self)
+	var cl = G.data("actors.clips", {})
+	if cl is Dictionary:
+		_clips = cl.get("CLIPS", {})
+		_cast_of = cl.get("CAST_OF", {})
+	_ray.collision_mask = 1
+	for id in LIST_IDS:
+		list.append(_entry(id))
+	G.on("element:reaction", _on_reaction)
+	G.on("element:combo", _on_combo)
+	G.on("player:died", _on_died)
+	G.mode_changed.connect(_on_mode)
+	if G.params.has("allspells"):
+		learn_all()
+	var sel = selected
+	if sel == null or not knows(str(sel)):
+		_state_set("selectedSpell", _first_known())
+	_gauge_full_shown = gauge >= 1.0
+	_refresh_rows()
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# state (the save's G.state; a local one when there is no save system)
+# ---------------------------------------------------------------------------------------------------------------------
+func state() -> Dictionary:
+	var s = G.sys("save")
+	if s and s.get("state") is Dictionary:
+		var st: Dictionary = s.state
+		for k in ["spells", "abilities", "upgrades"]:
+			if not (st.get(k) is Dictionary):
+				st[k] = {}
+		return st
+	return _local_state
+
+
+func _state_set(k: String, v) -> void:
+	state()[k] = v
+
+
+func is_element(id: String) -> bool:
+	return Book.ELEMENT_ORDER.has(id)
+
+
+func level(id: String) -> int:
+	var st := state()
+	if is_element(id):
+		return int(st.spells.get(id, 0))
+	if id == "charm":
+		return 1
+	return 1 if st.abilities.get(id, false) else 0
+
+
+func knows(id: String) -> bool:
+	return level(id) > 0
+
+
+func _first_known():
+	for id in Book.ELEMENT_ORDER:
+		if knows(id):
+			return id
+	return null
+
+
+var selected:
+	get:
+		var s = state().get("selectedSpell")
+		return s if s is String and s != "" else null
+
+
+var gauge: float:
+	get:
+		return clampf(float(state().get("gauge", 0.0)), 0.0, 1.0)
+	set(v):
+		state()["gauge"] = clampf(v, 0.0, 1.0)
+
+
+var charge: float:
+	get:
+		return _charge if charging and level(_charge_id) >= 2 else 0.0
+
+
+var projectiles: Array:
+	get:
+		return proj.list if proj else []
+
+
+var holding:
+	get:
+		return arts.holding if arts else null
+
+
+## seconds since her guard went up (INF while it is down): the perfect-guard reflect window (.25 s) for others
+var guard_age: float:
+	get: return float(arts.guard.t) if arts and arts.guard != null and arts.guard.alive else INF
+
+var guarding: bool:
+	get:
+		return _guard_h != null
+
+
+var beaming: bool:
+	get:
+		return _beam != null
+
+
+func _entry(id: String) -> Dictionary:
+	var d: Dictionary = Book.BOOK[id]
+	var has_big: bool = d.has("big")
+	var k := "spells.book." + id + "."
+	return {
+		"id": id, "element": d.element, "art": not is_element(id),
+		"name": G.t(k + "name"), "desc": G.t(k + "desc"), "small": G.t(k + "small"), "big": G.t(k + "big") if has_big else "",
+		"small_desc": G.t(k + "smallDesc"), "big_desc": G.t(k + "bigDesc") if has_big else "",
+		"level": level(id),
+		"cost": {"small": d.small.cost, "big": d.big.cost if has_big else 0, "per_sec": d.big.get("per_sec", 0) if has_big and d.big.has("per_sec") else d.small.get("per_sec", 0)},
+		"cd": {"small": d.small.cd, "big": d.big.cd if has_big else 0},
+		"damage": {"small": Book.damage_of(id, "small"), "big": Book.damage_of(id, "big") if has_big else 0},
+		"color": Book.color(id), "icon": id if not is_element(id) else "el_" + id,
+	}
+
+
+func _refresh_rows() -> void:
+	for row in list:
+		row.level = level(row.id)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# helpers the effects use (fx / audio / camera through G.sys, all optional)
+# ---------------------------------------------------------------------------------------------------------------------
+func _fx():
+	return G.sys("fx")
+
+
+func burst(name: String, pos: Vector3, o: Dictionary = {}) -> void:
+	var fx = _fx()
+	if fx and fx.has_method("burst"):
+		fx.burst(name, pos, o)
+
+
+func ring(pos: Vector3, o: Dictionary = {}) -> void:
+	var fx = _fx()
+	if fx and fx.has_method("ring"):
+		fx.ring(pos, o)
+
+
+func sigil(pos: Vector3, o: Dictionary = {}):
+	var fx = _fx()
+	if fx and fx.has_method("sigil"):
+		return fx.sigil(pos, o)
+	return null
+
+
+func bolt(from: Vector3, to: Vector3, o: Dictionary = {}) -> void:
+	var fx = _fx()
+	if fx and fx.has_method("bolt"):
+		fx.bolt(from, to, o)
+
+
+## a short flash of light; `web` is the web's point-light intensity (candela), mapped to Godot energy (÷ 40)
+func flash(pos: Vector3, color: Color, web: float, dur: float, rng: float) -> void:
+	var fx = _fx()
+	if fx and fx.has_method("flash"):
+		fx.flash(pos, color, web / 40.0, dur, rng)
+
+
+func sky_flash(color: Color, k: float) -> void:
+	var fx = _fx()
+	if fx and fx.has_method("sky_flash"):
+		fx.sky_flash(color, k)
+
+
+func text(pos: Vector3, s: String, o: Dictionary = {}) -> void:
+	var cb = G.sys("combat")
+	if cb and cb.has_method("text"):
+		cb.text(pos, s, o)
+
+
+func sfx(name: String, pos = null, vol := 1.0, pitch := 1.0) -> void:
+	var a = G.sys("audio")
+	if a and a.has_method("sfx"):
+		var o := {"vol": vol, "pitch": pitch}
+		if pos is Vector3:
+			o.pos = pos
+		a.sfx(name, o)
+
+
+## camera shake, fading with the distance from the camera (gone beyond ~55 m)
+func shake(amount: float, pos = null) -> void:
+	var fx = _fx()
+	if fx == null or not fx.has_method("shake") or not (amount > 0.0):
+		return
+	var f: Vector3 = G.camera.global_position if G.camera else Vector3.ZERO
+	var d: float = (pos as Vector3).distance_to(f) if pos is Vector3 else 0.0
+	var k := clampf(1.15 - d / 55.0, 0.0, 1.0)
+	if k > 0.02:
+		fx.shake(amount * k, 0.3)
+
+
+func hitstop(sec: float) -> void:
+	var cb = G.sys("combat")
+	if cb and cb.has_method("hitstop"):
+		cb.hitstop(sec)
+
+
+func quality() -> float:
+	return clampf(float(G.quality.get("particles", 1.0)), 0.3, 1.0)
+
+
+func after(sec: float, fn: Callable) -> void:
+	timers.append({"t": sec, "fn": fn})
+
+
+func toast(key: String, params: Dictionary = {}) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_toast_t.get(key, -9.0)) < 1.4:
+		return
+	_toast_t[key] = now
+	var ui = G.sys("ui")
+	if ui and ui.has_method("toast"):
+		ui.toast(G.t("spells.msg." + key, params), {"dur": 1.6})
+	if key == "noMana" or key == "cooldown":
+		sfx("ui_error", null, 0.5)
+
+
+## time scale at pos for something on `team` (the moon's time bubbles of the other team slow it to .25)
+func bubble_scale(pos: Vector3, team: String) -> float:
+	var s := 1.0
+	for b in time_bubbles:
+		if team != "" and b.team == team:
+			continue
+		if pos.distance_squared_to(b.pos) < b.radius * b.radius:
+			s = minf(s, float(b.get("scale", 0.25)))
+	return s
+
+
+## her right hand (where her spells leave): the hand bone when the actor has one, else in front of her chest
+func hand_pos() -> Vector3:
+	var P = G.sys("player")
+	if P == null:
+		return Vector3.ZERO
+	var actor = P.get("actor")
+	if actor and actor.has_method("bone_pos"):
+		var hp = actor.bone_pos("handR")
+		if hp is Vector3 and hp.distance_squared_to(P.pos) < 9.0:
+			return hp
+	var yaw: float = P.yaw
+	return P.pos + Vector3(sin(yaw) * 0.45, 1.3 if P.on_broom else 1.25, cos(yaw) * 0.45)
+
+
+func add_gauge(k: float, team := "player") -> void:
+	if team != "player" or not (k > 0.0):
+		return
+	var before := gauge
+	gauge = before + k
+	if gauge >= 1.0 and before < 1.0 and not _gauge_full_shown:
+		_gauge_full_shown = true
+		if knows("kinkan"):
+			toast("gaugeFull")
+			sfx("bell_small", null, 0.6)
+	if gauge < 1.0:
+		_gauge_full_shown = false
+
+
+func _on_reaction(e) -> void:
+	if e is Dictionary and str(e.get("team", "")) == "player" and not e.get("fusion", false):
+		add_gauge(0.028 + 0.01 * mini(4, int(e.get("count", 1))))
+
+
+func _on_combo(e) -> void:
+	if e is Dictionary and str(e.get("team", "")) == "player" and not e.get("quiet", false):
+		add_gauge(0.06 if e.get("big", false) else 0.03)
+
+
+func _on_died(_e) -> void:
+	_stop_beam()
+	_stop_charge()
+	if _guard_h != null:
+		arts.stop_guard()
+		_guard_h = null
+
+
+func _on_mode(m: String) -> void:
+	if m == "title":
+		clear()
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# clashes
+# ---------------------------------------------------------------------------------------------------------------------
+## a hostile spell projectile against her raised guard (arts)
+func guard_check(p, a: Vector3, b: Vector3) -> bool:
+	return arts.guard_check(p, a, b)
+
+
+static func _weight(p) -> float:
+	return p.power * (2.2 if p.form == "big" else (0.45 if p.shape == "charm" else 1.0))
+
+
+## two opposed spell projectiles meet (web S.clash): fire × water = steam, fire × ice / sun × moon cancel, thunder ×
+## water conducts (+.3 power), else the heavier one goes on with power × (wa − wb) / wa (cancel when within 18 %)
+func clash(a, b) -> void:
+	var A: String = a.el
+	var B: String = b.el
+	var pos: Vector3 = (a.pos + b.pos) * 0.5
+	var wa := _weight(a)
+	var wb := _weight(b)
+	var result := ""
+	var E = G.sys("elements")
+	if (A == "fire" and B == "water") or (A == "water" and B == "fire"):
+		result = "steam"
+		burst("steam", pos, {"scale": 2.2, "power": 1.5})
+		burst("clash", pos, {"color": Book.color("fire"), "color2": Book.color("water")})
+		sfx("steam_sizzle", pos, 1.1)
+		if E:
+			E.apply("water", pos, 2.5, 0.5, {"team": "neutral", "no_ground": true})
+		proj.release(a, "clash")
+		proj.release(b, "clash")
+	elif (A == "fire" and B == "ice") or (A == "ice" and B == "fire"):
+		result = "cancel"
+		burst("steam", pos, {"scale": 1.2})
+		burst("splash", pos, {"scale": 0.8})
+		sfx("steam_sizzle", pos, 0.7)
+		proj.release(a, "clash")
+		proj.release(b, "clash")
+	elif (A == "thunder" and B == "water") or (A == "water" and B == "thunder"):
+		result = "conduct"
+		var th = a if A == "thunder" else b
+		var wt = a if A == "water" else b
+		bolt(wt.pos, th.pos, {"color": Book.color("thunder"), "branches": 4, "dur": 0.3})
+		if E:
+			E.apply("thunder", pos, 4.0, 1.0, {"source": th.owner, "team": th.team, "damage": roundf(th.damage * 0.6)})
+		th.power += 0.3
+		proj.release(wt, "clash")
+	elif (A == "sun" and B == "moon") or (A == "moon" and B == "sun"):
+		result = "cancel"
+		burst("clash_big", pos, {"color": Book.color("sun"), "color2": Book.color("moon"), "scale": 0.7})
+		proj.release(a, "clash")
+		proj.release(b, "clash")
+	elif absf(wa - wb) < 0.18 * maxf(wa, wb):
+		result = "cancel"
+		burst("clash", pos, {"color": a.color, "color2": b.color, "scale": 1.0 + 0.3 * maxf(wa, wb)})
+		proj.release(a, "clash")
+		proj.release(b, "clash")
+	else:
+		var win = a if wa > wb else b
+		var lose = b if win == a else a
+		result = "a" if win == a else "b"
+		var ww := _weight(win)
+		var wl := _weight(lose)
+		win.power = maxf(0.2, win.power * (ww - wl) / ww)
+		burst("clash", pos, {"color": win.color, "color2": lose.color, "scale": 0.9})
+		proj.release(lose, "clash")
+	sfx("hit_heavy", pos, 0.7)
+	shake(0.15, pos)
+	if a.team == "player" or b.team == "player":
+		add_gauge(0.05)
+	G.emit("spell:clash", {"pos": pos, "a": A, "b": B, "result": result})
+
+
+## her spell projectile meets a foe bolt (combat owns those): combat releases the bolt and draws the clash; the same
+## weight rule decides whether her shot goes on
+func clash_shot(p, shot) -> void:
+	var cb = G.sys("combat")
+	var sel: String = str(shot.get("el", "")) if shot is Dictionary else str(shot.get("el"))
+	var spw: float = float(shot.get("power", 1.0)) if shot is Dictionary else float(shot.get("power"))
+	var wa := _weight(p)
+	var wb := spw
+	var pos: Vector3 = p.pos
+	if cb and cb.has_method("clash_shot"):
+		cb.clash_shot(shot, p.el, pos)
+	else:
+		if shot is Dictionary:
+			shot.alive = false
+		burst("clash", pos, {"color": p.color, "scale": 1.0})
+		G.emit("spell:clash", {"pos": pos, "a": p.el, "b": sel, "result": "clash"})
+	if (p.el == "fire" and sel == "water") or (p.el == "water" and sel == "fire") or absf(wa - wb) < 0.18 * maxf(wa, wb) or wb > wa:
+		proj.release(p, "clash")
+	else:
+		p.power = maxf(0.2, p.power * (wa - wb) / wa)
+	add_gauge(0.05)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# casting
+# ---------------------------------------------------------------------------------------------------------------------
+func _caster_pos(caster) -> Vector3:
+	if caster is String and caster == "player":
+		var P = G.sys("player")
+		return P.pos if P else Vector3.ZERO
+	if caster is Object and is_instance_valid(caster):
+		var p = caster.get("pos")
+		if p is Vector3:
+			return p
+		if caster is Node3D:
+			return caster.global_position
+	return Vector3.ZERO
+
+
+## her auto-aim: what the crosshair rests on, else the best hostile in a narrow cone (range 38 m, cos .9)
+func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone := 0.9):
+	var t = aim.target
+	if t != null and (not (t is Object) or is_instance_valid(t)) and t.get("dead") != true:
+		return t
+	var best = null
+	var bs := -1.0
+	var cb = G.sys("combat")
+	if cb and cb.get("enemies") is Array:
+		for e in cb.enemies:
+			if e == null or not is_instance_valid(e) or e.dead or str(e.get("team")) == team:
+				continue
+			var df = e.get("def")
+			if df is Dictionary and df.get("disguise", false) and not e.get("aggro"):
+				continue
+			var tp = proj.target_point(e)
+			if tp == null:
+				continue
+			var w: Vector3 = tp - origin
+			var d := w.length()
+			if d < 1.0 or d > rng:
+				continue
+			var c := w.dot(dir) / d
+			if c < cone:
+				continue
+			var s := c - d / (rng * 4.0)
+			if s > bs:
+				bs = s
+				best = e
+	var E = G.sys("elements")
+	if E:
+		for r in E.query_all(origin + dir * rng * 0.5, rng * 0.55):
+			if r.foe != null or not proj.hostile(r, team) or not (r.living or r.kind == "creature"):
+				continue
+			var w: Vector3 = Vector3(r.pos.x, r.cy(), r.pos.z) - origin
+			var d := w.length()
+			if d < 1.0 or d > rng:
+				continue
+			var c := w.dot(dir) / d
+			if c < cone:
+				continue
+			var s := c - d / (rng * 4.0)
+			if s > bs:
+				bs = s
+				best = r
+	return best
+
+
+## ★ cast(id, form, {caster ("player" | a foe), origin, dir, target, point, team, power, duration, strength}) -> handle.
+## The raw effect: no mana, cooldown or knowledge checks (try_cast does those). The same path for foes.
+func cast(id: String, form := "small", o: Dictionary = {}) -> Dictionary:
+	var def: Dictionary = Book.BOOK.get(id, {})
+	if def.is_empty():
+		return {}
+	if form != "big" or not def.has("big"):
+		form = "small"
+	var caster = o.get("caster", "player")
+	var is_p: bool = caster is String and caster == "player"
+	var team: String = str(o.get("team", "player" if is_p else (caster.get("team") if caster is Object and caster.get("team") != null else "enemy")))
+	var dir := Vector3.ZERO
+	if o.get("dir") is Vector3:
+		dir = o.dir
+	elif is_p:
+		dir = aim.dir
+	elif caster is Object and caster.get("dir") is Vector3:
+		dir = caster.dir
+	elif caster is Object and caster.get("yaw") != null:
+		dir = Vector3(sin(float(caster.yaw)), 0, cos(float(caster.yaw)))
+	if dir.length_squared() < 1e-6:
+		dir = Vector3(0, 0, 1)
+	dir = dir.normalized()
+	var cp := _caster_pos(caster)
+	var origin: Vector3
+	if o.get("origin") is Vector3:
+		origin = o.origin
+	elif is_p:
+		origin = hand_pos()
+	else:
+		var h = caster.get("height") if caster is Object else null
+		origin = cp + Vector3(0, (float(h) if h != null else 1.6) * 0.75, 0) + dir * 0.6
+	var point = o.get("point") if o.get("point") is Vector3 else (aim.point if is_p else null)
+	var target = o.get("target") if o.has("target") else null
+	if not o.has("target") and is_p and (id == "charm" or def.element == "fire" or id == "water" or id == "ice" or id == "thunder"):
+		target = auto_target(origin, dir, team)
+	if is_p and point is Vector3 and not o.has("dir"):
+		var d: Vector3 = point - origin
+		if d.length_squared() > 1.0:
+			dir = d.normalized()
+	if target != null and (id == "charm" or id == "fire" or id == "thunder") and point == null:
+		point = proj.target_point(target)
+	var excl = null
+	if is_p:
+		var P = G.sys("player")
+		excl = P.get("body") if P else null
+	var c := {"S": self, "id": id, "form": form, "caster": caster, "team": team, "origin": origin, "dir": dir, "point": point,
+		"target": target, "power": float(o.get("power", 1.0)), "caster_pos": cp, "duration": o.get("duration"), "strength": o.get("strength"),
+		"exclude_body": excl}
+	var res: Dictionary = forms.cast(c)
+	var pj = res.get("projectile") if is_p else null
+	var P2 = G.sys("player")
+	if pj != null and pj.alive and P2 and P2.on_broom and (pj.gravity == 0.0 or pj.target != null):
+		var v: Vector3 = P2.vel
+		pj.vel += Vector3(v.x * 0.8, v.y * 0.5, v.z * 0.8)
+		pj.speed = pj.vel.length()
+	res.spell = id
+	res.form = form
+	res.team = team
+	res.caster = caster
+	if not res.has("stop"):
+		res.stop = func(): pass
+	G.emit("spell:cast", {"caster": caster, "spell": id, "form": form, "pos": origin, "dir": dir, "team": team})
+	return res
+
+
+## the gesture and when the spell leaves her hand (web castPlan): {anim, from, delay}
+func _plan(id: String, form: String, def: Dictionary, f: Dictionary) -> Dictionary:
+	if id == "charm":
+		var a: String = ["charm_a", "charm_b", "charm_c"][_charm_n % 3]
+		_charm_n += 1
+		return {"anim": a, "delay": 0.0}
+	if id == "kinkan":
+		var d: Dictionary = _clips.get("kinkan_release", {})
+		return {"anim": "kinkan_release", "from": 0.24, "delay": (float(d.get("release", 0.62)) - 0.24) / _spd(d)}
+	if id == "shikigami":
+		var d: Dictionary = _clips.get("cast_summon", {})
+		return {"anim": "cast_summon", "delay": float(d.get("release", 0.56)) / _spd(d)}
+	if f.anim == "cast_channel" or f.anim == "guard" or def.get("art", false):
+		return {"anim": f.anim, "delay": 0.0}
+	var st := str(_cast_of.get(def.element, ""))
+	if st == "" or not _clips.has(st):
+		return {"anim": f.anim, "delay": 0.0}
+	if form == "big":
+		var d: Dictionary = _clips[st]
+		var rel := float(d.get("release", 0.0))
+		var from := maxf(0.0, rel - 0.32 * _spd(d))
+		return {"anim": st, "from": from, "delay": (rel - from) / _spd(d)}
+	var q: Dictionary = _clips.get(st + "_q", {})
+	if q.is_empty():
+		return {"anim": f.anim, "delay": 0.0}
+	return {"anim": st + "_q", "delay": (float(q.get("release", 0.0)) - float(q.get("from", 0.0))) / _spd(q)}
+
+
+static func _spd(d: Dictionary) -> float:
+	var s = d.get("speed")
+	return float(s) if s != null and float(s) > 0.0 else 1.0
+
+
+func cooldown(id: String, form := "small") -> float:
+	return maxf(0.0, float(_cd.get(id + ":" + form, 0.0)) - time)
+
+
+func _can_act() -> bool:
+	var P = G.sys("player")
+	return P != null and not P.dead and G.mode == "play" and P.control and P.state != "climb"
+
+
+## her cast with all the rules: knowledge, cooldown, mana, gauge, the gesture
+func try_cast(id: String, form := "small", silent := false):
+	var P = G.sys("player")
+	if P == null:
+		return null
+	var def: Dictionary = Book.BOOK.get(id, {})
+	if def.is_empty():
+		return null
+	if not knows(id) or (form == "big" and level(id) < 2 and is_element(id)):
+		if not silent:
+			toast("unknown")
+		return null
+	var f: Dictionary = def.get(form, def.small)
+	if cooldown(id, form) > 0.0:
+		if not silent and float(f.cd) > 1.0:
+			toast("cooldown", {"name": G.t("spells.book." + id + "." + ("big" if form == "big" else "small"))})
+		return null
+	if id == "kinkan" and gauge < 1.0:
+		if not silent:
+			toast("gaugeEmpty")
+		return null
+	if id == "shikigami" and arts.cranes != null:
+		if not silent:
+			toast("cranesOut")
+		return null
+	if float(f.cost) > 0.0 and not P.spend_mana(float(f.cost)):
+		if not silent:
+			toast("noMana")
+		return null
+	if id == "kinkan":
+		gauge = 0.0
+	_cd[id + ":" + form] = time + float(f.cd)
+	var plan := _plan(id, form, def, f) if f.has("anim") else {"delay": 0.0}
+	if plan.get("anim", "") != "":
+		var ao := {"face_aim": true}
+		if plan.has("from"):
+			ao.from = plan.from
+		P.play_action(plan.anim, ao)
+	if float(plan.delay) > 0.02:
+		_pending.append({"t": float(plan.delay), "id": id, "form": form, "cost": float(f.cost)})
+		return {"pending": true, "spell": id, "form": form, "alive": true}
+	return _fire(id, form, float(f.cost))
+
+
+func _fire(id: String, form: String, cost: float) -> Dictionary:
+	var h := cast(id, form, {"caster": "player", "team": "player"})
+	if h.get("failed", false):
+		var P = G.sys("player")
+		if cost > 0.0 and P:
+			P.add_mana(cost)
+		if id == "moon":
+			toast("nothingToGrab")
+	return h
+
+
+func _stop_charge() -> void:
+	charging = false
+	_charge = 0.0
+	_charge_done = false
+	if _charge_em != null:
+		if _charge_em.has_method("remove"):
+			_charge_em.remove()
+		_charge_em = null
+
+
+func select(id: String) -> bool:
+	if not is_element(id) or not knows(id):
+		return false
+	if selected == id:
+		return true
+	_state_set("selectedSpell", id)
+	if charging:
+		_stop_charge()
+	G.emit("spell:select", {"id": id})
+	sfx("ui_move", null, 0.4)
+	return true
+
+
+func cycle(step: int) -> void:
+	var known: Array = []
+	for id in Book.ELEMENT_ORDER:
+		if knows(id):
+			known.append(id)
+	if known.is_empty():
+		return
+	var i := known.find(selected)
+	select(known[(i + step + known.size()) % known.size()])
+
+
+## learn a spell (element: level 1 = small, 2 = big) or an art; persists, emits spell:learned, shows the ceremony
+func learn(id: String, lvl := 1, silent := false) -> bool:
+	if not Book.BOOK.has(id):
+		return false
+	var st := state()
+	var before := level(id)
+	if is_element(id):
+		st.spells[id] = maxi(int(st.spells.get(id, 0)), clampi(lvl, 1, 2))
+	elif id != "charm":
+		st.abilities[id] = true
+	var after := level(id)
+	if after == before:
+		return false
+	_refresh_rows()
+	G.emit("spell:learned", {"id": id, "level": after})
+	if is_element(id) and selected == null:
+		select(id)
+	if not silent:
+		var big := after >= 2 and before >= 1
+		var ui = G.sys("ui")
+		if ui and ui.has_method("learn_spell"):
+			var k := "spells.book." + id + "."
+			var o := {"id": id, "element": Book.BOOK[id].element, "name": G.t(k + ("big" if big else "name")), "desc": G.t(k + ("bigDesc" if big else "desc"))}
+			if not is_element(id):
+				o.icon = id
+			ui.learn_spell(o)
+	return true
+
+
+## tests / --allspells: every element at level 2 and every art, silently
+func learn_all() -> void:
+	var st := state()
+	for id in Book.ELEMENT_ORDER:
+		st.spells[id] = 2
+	for a in ["guard", "shikigami", "kinkan", "broom", "wings"]:
+		st.abilities[a] = true
+	if selected == null:
+		st["selectedSpell"] = "fire"
+	_refresh_rows()
+
+
+## a custom projectile for anyone (no sound, mana, gesture): it flies, homes, clashes, is guarded / reflected like any
+## spell. o: {el = moon, origin | pos, dir | vel | target | point, speed = 13, size = .45, radius, color, team = enemy,
+## owner | caster, damage = 10, power = 1, life = 4, turn (homing on target), gravity, pierce, shape, impact (Callable),
+## expire, splash = 1.2, burst, ground, trail, emitter, spell = shot, form, data}. Returns the projectile or null.
+func shoot(o: Dictionary = {}):
+	var origin = o.get("origin", o.get("pos"))
+	if not (origin is Vector3):
+		return null
+	var speed := float(o.get("speed", 13.0))
+	var tgt = o.get("target")
+	var tpos = tgt if tgt is Vector3 else (tgt.get("pos") if tgt is Object and is_instance_valid(tgt) else null)
+	var vel := Vector3.ZERO
+	if o.get("vel") is Vector3:
+		vel = o.vel
+	else:
+		if o.get("dir") is Vector3:
+			vel = o.dir
+		elif o.get("point") is Vector3 or tpos is Vector3:
+			vel = (o.point if o.get("point") is Vector3 else tpos) - origin
+			if not (o.get("point") is Vector3) and tgt is Object:
+				var h = tgt.get("height")
+				vel.y += (float(h) if h != null else 1.6) * 0.55
+		else:
+			vel = Vector3(0, 0, 1)
+		vel = vel.normalized() * speed
+	var el := str(o.get("el", "moon"))
+	var size := float(o.get("size", 0.45))
+	var data: Dictionary = {"el": el, "splash": o.get("splash", 1.2), "burst": o.get("burst", ""), "ground": o.get("ground", false)}
+	if o.get("data") is Dictionary:
+		data.merge(o.data, true)
+	return proj.spawn({"el": el, "shape": o.get("shape", "orb"), "pos": origin, "vel": vel, "color": o.get("color", Book.color(el)), "size": size,
+		"radius": o.get("radius", maxf(0.3, size * 0.8)), "power": o.get("power", 1.0), "team": o.get("team", "enemy"),
+		"owner": o.get("owner", o.get("caster")), "life": o.get("life", 4.0), "gravity": o.get("gravity", 0.0),
+		"target": tgt if o.get("turn", 0.0) > 0.0 else null, "turn": o.get("turn", 0.0), "pierce": o.get("pierce", 0),
+		"impact": o.get("impact", _shot_impact), "expire": o.get("expire", _shot_expire), "damage": o.get("damage", 10.0),
+		"spell": o.get("spell", "shot"), "form": o.get("form", "small"), "trail": o.get("trail"), "emitter": o.get("emitter"),
+		"data": data})
+
+
+func _shot_impact(p, h: Dictionary) -> String:
+	var at: Vector3 = h.point
+	var el := str(p.data.get("el", p.el))
+	if h.water and el == "fire":
+		burst("steam", at, {"scale": 0.8})
+		return ""
+	var E = G.sys("elements")
+	if E:
+		E.apply(el, at, float(p.data.get("splash", 1.2)), p.power, {"source": p.owner, "team": p.team, "damage": roundf(p.damage * p.power),
+			"dir": p.vel, "no_ground": not p.data.get("ground", false) if p.team == "enemy" else false})
+	var b := str(p.data.get("burst", ""))
+	burst(b if b != "" else "hit_" + el, at, {"dir": p.vel, "scale": 0.8})
+	return ""
+
+
+func _shot_expire(p) -> void:
+	var b := str(p.data.get("burst", ""))
+	burst(b if b != "" else "hit_" + str(p.data.get("el", p.el)), p.pos, {"scale": 0.4})
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 天照 the beam: combat's beams (both sides, the 对波 struggle) when combat has them, else a plain local beam
+# ---------------------------------------------------------------------------------------------------------------------
+func beam_start(c: Dictionary) -> Dictionary:
+	var cb = G.sys("combat")
+	var is_p: bool = c.caster is String and c.caster == "player"
+	if cb and cb.has_method("beam_start"):
+		var P = G.sys("player")
+		var h = cb.beam_start({"caster": P if is_p and P else c.caster, "team": c.team, "power": c.power, "origin": c.origin, "dir": c.dir,
+			"target": c.get("target"), "track": 14.0, "duration": INF if is_p else float(c.get("duration") if c.get("duration") != null else 4.0),
+			"strength": float(c.get("strength") if c.get("strength") != null else 1.0), "color": Book.color("sun"), "el": "sun", "free": false,
+			"len": BEAM_LEN, "mana": false})
+		var hd: Dictionary = h if h is Dictionary else {}
+		var out := {"combat": hd, "alive": true, "local": false}
+		out.stop = func():
+			out.alive = false
+			if cb.has_method("beam_stop"):
+				cb.beam_stop(hd)
+		return out
+	var fx = _fx()
+	var b := {"alive": true, "local": true, "t": 0.0, "tick": 0.0, "team": c.team, "caster": c.caster, "power": c.power, "dir": c.dir,
+		"origin": c.origin, "to": c.origin + c.dir * BEAM_LEN, "is_p": is_p,
+		"duration": INF if is_p else float(c.get("duration") if c.get("duration") != null else 4.0), "fx": null}
+	if fx and fx.has_method("beam"):
+		b.fx = fx.beam({"from": b.origin, "to": b.to, "color": Book.color("sun"), "el": "sun", "width": 0.8 * sqrt(c.power), "intensity": 1.0})
+	b.stop = func():
+		if b.alive:
+			b.alive = false
+			if b.fx != null and b.fx.has_method("remove"):
+				b.fx.remove()
+	_local_beams.append(b)
+	sfx("cast_sun", c.origin)
+	return b
+
+
+var _local_beams: Array = []
+
+
+func _update_local_beams(dt: float) -> void:
+	for i in range(_local_beams.size() - 1, -1, -1):
+		var b: Dictionary = _local_beams[i]
+		if not b.alive:
+			_local_beams.remove_at(i)
+			continue
+		b.t += dt
+		if b.t > b.duration:
+			b.stop.call()
+			continue
+		if b.is_p:
+			b.origin = hand_pos()
+			var want: Vector3 = (aim.point - b.origin) if aim.point is Vector3 else aim.dir
+			if want.length_squared() > 4.0:
+				b.dir = (b.dir as Vector3).lerp(want.normalized(), clampf(dt * 14.0, 0.0, 1.0)).normalized()
+		var length := BEAM_LEN
+		var space := _space()
+		if space:
+			_ray.from = b.origin
+			_ray.to = b.origin + b.dir * BEAM_LEN
+			_ray.exclude = _player_excl()
+			var rc := space.intersect_ray(_ray)
+			if not rc.is_empty():
+				length = (b.origin as Vector3).distance_to(rc.position)
+		b.to = b.origin + b.dir * length
+		if b.fx != null and b.fx.has_method("set_ends"):
+			b.fx.set_ends(b.origin, b.to)
+		b.tick -= dt
+		if b.tick <= 0.0:
+			b.tick = BEAM_TICK
+			var dmg := roundf(float(Book.BOOK.sun.big.per_sec) * 2.2 * BEAM_TICK * b.power * 10.0) / 10.0
+			var E = G.sys("elements")
+			if E:
+				E.apply("sun", b.to, 2.2, 0.7 * b.power, {"source": b.caster, "team": b.team, "damage": maxf(2.0, dmg), "dir": b.dir,
+					"spell": "sun", "kind": "beam"})
+
+
+func _stop_beam() -> void:
+	if _beam != null:
+		if _beam.get("alive", false):
+			_beam.stop.call()
+		_beam = null
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# aim: the camera's centre ray (world, terrain), the foe under the crosshair or the locked one
+# ---------------------------------------------------------------------------------------------------------------------
+func _space() -> PhysicsDirectSpaceState3D:
+	if not is_inside_tree():
+		return null
+	var w := get_viewport().get_world_3d() if get_viewport() else null
+	if G.world_root and G.world_root.is_inside_tree():
+		w = G.world_root.get_world_3d()
+	return w.direct_space_state if w else null
+
+
+func _player_excl() -> Array[RID]:
+	_excl.clear()
+	var P = G.sys("player")
+	if P and P.get("body") is CollisionObject3D:
+		_excl.append(P.body.get_rid())
+	return _excl
+
+
+func _update_aim() -> void:
+	var cam: Camera3D = G.camera
+	var P = G.sys("player")
+	if cam == null or P == null:
+		return
+	var from := cam.global_position
+	var dir := -cam.global_transform.basis.z
+	var reach := 120.0
+	var point := from + dir * reach
+	var body = null
+	var space := _space()
+	if space:
+		_ray.from = from
+		_ray.to = point
+		_ray.exclude = _player_excl()
+		_ray.collision_mask = 0xFFFFFFFF & ~4
+		var rc := space.intersect_ray(_ray)
+		_ray.collision_mask = 1
+		if not rc.is_empty():
+			point = rc.position
+			if rc.collider is RigidBody3D:
+				body = rc.collider
+	var W = G.sys("world")
+	if W:
+		var d := 2.0
+		while d < from.distance_to(point):
+			var q := from + dir * d
+			if q.y < W.height_at(q.x, q.z):
+				point = q
+				body = null
+				break
+			d += 2.0
+	var target = null
+	var cb = G.sys("combat")
+	if cb:
+		var lt = cb.get("lock_target")
+		if lt != null and is_instance_valid(lt) and lt.get("dead") != true:
+			target = lt
+		elif cb.get("enemies") is Array:
+			var bd := INF
+			var lim := from.distance_to(point) + 2.0
+			for e in cb.enemies:
+				if e == null or not is_instance_valid(e) or e.dead:
+					continue
+				var tp = proj.target_point(e)
+				if tp == null:
+					continue
+				var w: Vector3 = tp - from
+				var along := w.dot(dir)
+				if along < 1.0 or along > minf(70.0, lim):
+					continue
+				var perp := (w - dir * along).length()
+				var rr := (float(e.get("radius")) if e.get("radius") != null else 0.6) + 0.6
+				if perp < rr and along < bd:
+					bd = along
+					target = e
+	if target == null and spar_on and from.distance_to(spar_fran) < 30.0:
+		# a soft aim at Fran in the story's stand-in spar (she is no combat foe yet)
+		var tf := (spar_fran - from).normalized()
+		if Vector2(tf.x, tf.z).normalized().dot(Vector2(dir.x, dir.z).normalized()) > cos(deg_to_rad(40.0)):
+			point = spar_fran
+			body = null
+	var hand := hand_pos()
+	var adir := point - hand
+	aim.point = point
+	aim.dir = adir.normalized() if adir.length_squared() > 1.0 else dir
+	aim.target = target
+	aim.body = body
+	if "aim" in P:
+		P.aim = aim
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the story's stand-in spar (systems/story/spar.gd) while combat does not run Fran's bout: her bolts (projectiles) and
+# her spell discs (elements.apply) meet Fran through story.spar.try_hit_fran; spar's hit lock (.22 s) keeps a bolt and
+# its splash from counting twice
+# ---------------------------------------------------------------------------------------------------------------------
+var spar_on := false
+var spar_fran := Vector3.ZERO
+var _spar = null
+var _fran_q := {"pos": Vector3.ZERO, "radius": 0.3, "el": "", "power": 1.0, "damage": 0.0, "data": {"reflected": false}}
+
+
+func _update_spar() -> void:
+	var st = G.sys("story")
+	var sp = st.get("spar") if st else null
+	spar_on = false
+	if sp != null and sp.get("duel") != null and sp.get("_combat_bout") != true and sp.has_method("try_hit_fran"):
+		var c = sp.fran_center()
+		if c is Vector3:
+			spar_on = true
+			spar_fran = c
+	_spar = sp if spar_on else null
+
+
+func spar_hit(pos: Vector3, radius: float, el: String, power: float, damage: float, reflected := false) -> bool:
+	if not spar_on or _spar == null:
+		return false
+	_fran_q.pos = pos
+	_fran_q.radius = radius
+	_fran_q.el = "sun" if el == "charm" or el == "moon" else el
+	_fran_q.power = power
+	_fran_q.damage = damage
+	_fran_q.data.reflected = reflected
+	return bool(_spar.try_hit_fran(_fran_q))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if G.mode != "play":
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_wheel -= 1
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_wheel += 1
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# her input (one physics tick per "pressed")
+# ---------------------------------------------------------------------------------------------------------------------
+func _physics_process(dt: float) -> void:
+	time += dt
+	var P = G.sys("player")
+	var inp = G.sys("input")
+	if P == null or inp == null:
+		return
+	for i in range(_pending.size() - 1, -1, -1):
+		var q: Dictionary = _pending[i]
+		q.t -= dt
+		if q.t > 0.0:
+			continue
+		_pending.remove_at(i)
+		if not P.dead and G.mode == "play":
+			_fire(q.id, q.form, q.cost)
+	if not _can_act():
+		if charging:
+			_stop_charge()
+		if _beam != null and (P.dead or G.mode != "play"):
+			_stop_beam()
+		if _guard_h != null and (P.dead or not inp.held("guard")):
+			arts.stop_guard()
+			_guard_h = null
+		if P.dead and arts.holds_for("player"):
+			arts.drop()
+		_wheel = 0
+		return
+	var cr = G.sys("craft")
+	if cr and cr.get("busy") == true:
+		if charging:
+			_stop_charge()
+		if _guard_h != null:
+			arts.stop_guard()
+			_guard_h = null
+		_wheel = 0
+		return
+	for i in 8:
+		if inp.pressed("el%d" % (i + 1)):
+			var id: String = Book.ELEMENT_ORDER[i]
+			if knows(id):
+				select(id)
+			else:
+				toast("unknown")
+	var ui = G.sys("ui")
+	if _wheel != 0 and not charging and not (ui and ui.get("wheel_open") == true):
+		cycle(1 if _wheel > 0 else -1)
+	_wheel = 0
+	var cb = G.sys("combat")
+	var struggling: bool = cb != null and cb.get("struggle") != null
+	if inp.pressed("attack"):
+		if arts.holds_for("player"):
+			arts.drop()
+			_charm_t = 0.35
+		else:
+			_charm_t = 0.0
+	if not struggling and inp.held("attack") and not arts.holds_for("player"):
+		_charm_t -= dt
+		if _charm_t <= 0.0:
+			_charm_t += CHARM_RATE
+			if _charm_t < 0.0:
+				_charm_t = CHARM_RATE
+			try_cast("charm", "small", true)
+	var sel = selected
+	if inp.pressed("cast") and sel != null:
+		if arts.holds_for("player"):
+			cast("moon", "small", {"caster": "player", "team": "player"})
+			P.play_action("cast_throw", {"face_aim": true})
+		elif level(sel) >= 2:
+			_stop_charge()
+			charging = true
+			_charge_id = sel
+			var fx = _fx()
+			if fx and fx.has_method("emitter"):
+				_charge_em = fx.emitter("charge", {"pos": hand_pos(), "color": Book.color(sel)})
+			P.play_action("cast_channel", {"face_aim": true})
+			sfx("charge", P.pos, 0.6)
+		elif level(sel) == 1:
+			try_cast(sel, "small")
+		else:
+			toast("unknown")
+	if charging:
+		if _charge_id != sel:
+			_stop_charge()
+		else:
+			_charge = minf(1.0, _charge + dt / CHARGE_TIME)
+			if _charge_em != null:
+				_charge_em.pos = hand_pos()
+			if _charge >= 1.0 and not _charge_done:
+				_charge_done = true
+				burst("charge_done", hand_pos(), {"color": Book.color(sel)})
+				sfx("bell_small", P.pos, 0.5, 1.5)
+				if sel == "sun":
+					_stop_charge()
+					var h = try_cast("sun", "big")
+					_beam = h if h is Dictionary and h.get("alive", false) else null
+			if charging and (inp.released("cast") or not inp.held("cast")):
+				var big := _charge >= 1.0
+				_stop_charge()
+				try_cast(sel, "big" if big else "small")
+	if _beam != null:
+		var alive: bool = _beam.get("alive", false)
+		if alive and not _beam.get("local", true):
+			var hd: Dictionary = _beam.get("combat", {})
+			alive = hd.get("alive", true)
+		if alive and not P.spend_mana(float(Book.BOOK.sun.big.per_sec) * dt):
+			toast("noMana")
+			alive = false
+		if not inp.held("cast") or not alive:
+			_stop_beam()
+			P.play_action("cast_end")
+	if inp.pressed("guard") and knows("guard") and _guard_h == null:
+		_guard_h = try_cast("guard", "small", true)
+	if _guard_h != null and not inp.held("guard"):
+		arts.stop_guard()
+		_guard_h = null
+	if inp.pressed("summon"):
+		if knows("shikigami"):
+			try_cast("shikigami")
+		elif not (cr and cr.has_method("knows") and cr.knows("thread")):
+			toast("unknown")
+	if inp.pressed("ultimate"):
+		if knows("kinkan"):
+			try_cast("kinkan")
+		elif not (cr and cr.has_method("knows") and cr.knows("rewind")):
+			toast("unknown")
+
+
+func _process(dt: float) -> void:
+	_update_spar()
+	_update_aim()
+	_rows_t -= dt
+	if _rows_t <= 0.0:
+		_rows_t = 0.5
+		_refresh_rows()
+	if dt <= 0.0:
+		return
+	for i in range(timers.size() - 1, -1, -1):
+		if i >= timers.size():
+			continue
+		var tm: Dictionary = timers[i]
+		tm.t -= dt
+		if tm.t <= 0.0:
+			timers.remove_at(i)
+			if (tm.fn as Callable).is_valid():
+				tm.fn.call()
+	proj.update(dt)
+	_update_local_beams(dt)
+	arts.update(dt)
+	entities.update(dt)
+	fusions.update(dt)
+
+
+## every live spell effect gone (projectiles, beams, pillars, bubbles, cranes, guards)
+func clear() -> void:
+	proj.clear()
+	for b in _local_beams:
+		b.stop.call()
+	_local_beams.clear()
+	arts.clear()
+	fusions.clear()
+	entities.clear()
+	timers.clear()
+	_pending.clear()
+	_stop_charge()
+	_beam = null
+	_guard_h = null
+	time_bubbles.clear()
+
+
+func stats() -> Dictionary:
+	return {"projectiles": proj.count, "beams": _local_beams.size(), "ents": entities.ents.size(), "timers": timers.size(),
+		"bubbles": time_bubbles.size(), "holding": arts.holding != null, "cranes": arts.cranes != null,
+		"tornadoes": fusions.tornadoes.size(), "rains": fusions.rains.size()}

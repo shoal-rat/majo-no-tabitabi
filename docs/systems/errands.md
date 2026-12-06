@@ -1,0 +1,74 @@
+# Errands: roadside errands, travellers, their props
+
+Round 3 port of the web's errands (web `src/gameplay/errands.js`, `errands-npc.js`, `errands-props.js`; data
+`src/data/errands.js` → `data/gen/errands.json`; words and dialogue scripts `gameplay.errands.*`). Same rules and
+numbers as web 2.1.0.
+
+| Script | What |
+|---|---|
+| `systems/errands/errands.gd` | `G.sys("errands")`: state, offers, talking, the stove, set dressing, providers |
+| `systems/errands/travellers.gd` | `ErrandTravellers`: the six travellers (journey-cast Actors, recoloured) |
+| `systems/errands/hat.gd` | `ErrandHat`: er_hat's hat on the wind |
+| `systems/errands/ford.gd` | `ErrandFord`: er_ford's ford, ice sheet + slab, the carter's crossing |
+| `systems/errands/props.gd` | `ErrandProps`: hat, easel, seat, stove, cart (sculpted GLBs), the ice sheet (built) |
+
+## The five errands
+
+| id | giver (landmark) | steps | needs | reward | keepsake |
+|---|---|---|---|---|---|
+| `er_letter` | marta (farm_north) → greta (farm_west) | deliver, reply | | 90 dust, 2 dango | recipe |
+| `er_hat` | otto (swing_oak) | chase, return | | 70 dust, 1 dango | sketch |
+| `er_stove` | hanna (shepherd_hut) | light, warm | fire | 60 dust, 3 dango | |
+| `er_ford` | tomas (the ford's near bank) | freeze, across | ice | 70 dust, pumpkin, 3 apples | |
+| `er_stars` | ilse (shrine_cityroad) | stars (6), tell | flag majo_named | 80 dust, sun tea | jar |
+
+- Travellers are out only with the broom; a new offer steps aside while the tracked main-quest step's target is
+  within ERRAND_CLEAR 220 m of them (a running errand keeps its traveller). Talk = the story's dialogue
+  (`gameplay.errands.dlg.<id>_offer|_wait|_<last step>|_after`), {interact} within 2.8 m, not during a race, a scene,
+  the spar or the finale. Without the needed spell she only hears the trouble.
+- **er_hat**: the offer's line `do: errand:hatOff` (a dialogue hook) tears the hat off; it rides the wind along
+  HAT.path (7.2 m/s, wobble, the elements' wind), shies from her hand within 7 m (dodge 11), a wind spell whose line
+  passes within gustR 3.2 (+6 %/m, reach 48 m) carries it back toward her for 1.6 s; uncaught after 80 s it settles in
+  the snag at moor_snags. Caught within catchR 2.6 (catchBroom 3.3 on the broom). Done → back on his head (bone
+  attachment).
+- **er_stove**: a `lantern` reactor (material metal) — fire lights it (flame + glowing door + steam from the pipe);
+  accepted while it already burns, the step moves on at once.
+- **er_ford**: the crossing line runs square to the east brook through its deepest point near FORD (513, 358); the
+  water's edges come from the terrain. Ice on the water (a `prop` reactor, material water) lays the ice sheet and a
+  walkable slab for 45 s (held while he crosses); the carter pushes his cart across at 1.4 m/s; the step moves on.
+- **er_stars**: counts the wilds' stray stars (`wilds.star_count()`, else `state.wilds.stars`), moves on at 6
+  (`wilds:star`); the last talk reads the note `gameplay.wilds.note.1` aloud.
+
+## Travellers
+
+Journey-cast bodies (innkeeper, mother, father, examining witch) as full Actors, every material whose name matches a
+tint rule multiplied by its colour (own copies; Look's converted materials stay shared). Threaded load within
+NPC_NEAR 140 m, let go beyond NPC_FAR 165 m, face her within 7 m (not sitting or walking). The cast asks
+`errands.npc(id)` (actor, pos, pos_of()) and `errands.name_of(id)` for ids it does not know, so dialogue frames and
+names them. Seen within 90 m → `state.errands.seen` (map pins for open offers).
+
+## State, events, providers
+
+`state.errands = {list: {id: {s: active | done, step, v}}, keep: {id: 1}, seen: {npc: 1}}`; mid-states (the flying
+hat, the ice, the crossing) are not saved — a reload puts the hat in its snag / her hands and the carter on the bank
+his step says. Events `errand:accepted {id}`, `errand:step {id, step}`, `errand:done {id}`.
+
+```gdscript
+var E = G.sys("errands")
+E.state(id) · E.step_of(id) · E.is_open(id) · E.accept(id) · E.advance(id) · E.complete(id, {silent})
+E.talk(npc)               # coroutine: the dialogue for that traveller's errand
+E.markers()               # story's map provider: open offers (seen), the running errands' next targets
+E.tracker()               # quests' HUD tracker: the nearest running errand within TRACK_NEAR 700 m (always when free)
+E.journal()               # {list, keeps, done, active, of}
+E.npc(id) · E.name_of(id) · E.seen(id) · E.target(id) · E.resolve_at(lm, rec) · E.refresh_blocked(target?)
+E.hat · E.ford · E.stove · E.travellers
+```
+
+Rewards go through `wilds.grant` when the wilds system is there, else `collect.spawn_pickup`, else the inventory.
+Placement records resolve through `wilds.resolve_at` when present, else locally (landmark x, z rotated by its angle;
+y modes h / h0 / abs).
+
+Tests: `tests/test_errands.gd` (84 checks): data and homes, the ford geometry, travellers (broom, flag, load, tint,
+facing, let go, cast lookup), the letter through the real dialogue with pay and keepsake, the hat (hook, gust, catch,
+snag after a reload, back on his head), the stove (no fire, fire lights it, already burning), the ford (ice, slab,
+crossing, thaw), the stars count, blocking by the story's target, markers / journal / tracker.

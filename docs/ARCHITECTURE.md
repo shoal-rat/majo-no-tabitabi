@@ -1,0 +1,63 @@
+# Client architecture
+
+The client is a Godot 4.7 port of the web edition (`../majo-no-tabitabi-public` (sibling folder), three.js). The
+goal of edition 0.x is full content parity with web main (2.1.0: both episodes, every system and side activity), then
+client-only upgrades (GI, volumetrics, view distance, density). The web repo stays the content source until parity.
+
+## Stack
+
+- Godot 4.7, GDScript (statically typed where it helps), Forward+ renderer, Jolt physics, 60 physics ticks.
+- No plugins that are not in the repo. No C#. GDExtension only if a hot path proves it needs one (ask first).
+- Targets: Windows x86_64 and macOS universal. Phones keep playing the web edition.
+
+## Runtime shape
+
+- **One global, `G`** (`core/game.gd`, autoload), like the web `G`.
+  - `G.sys("name")` returns a system, or null when it is absent; callers must cope with null.
+  - `G.on/emit/off` is the event bus. Events keep the web edition's names: `boot:progress`, `player:hurt`,
+    `quest:advance` ….
+  - `G.data("name")` reads JSON: `data/<name>.json` holds client data written by hand, `data/gen/<name>.json` is
+    converted from the web edition.
+  - `G.t("key", {args})` / `G.raw("key")` read text; keys are the web locale keys (`ui.title.start` …).
+  - `G.mode` is boot | title | play | talk | menu | cutscene | ending.
+  - `G.quality` is the tier row from `data/quality.json`.
+  - `G.params` holds command-line user args after `--` (tests, captures).
+- **Systems.** `systems.json` lists `{name, script}` in init and update order, like the web `systems.manifest.json`.
+  - A system is a `Node` script in `systems/<name>/`, with an optional `setup()` that may `await`.
+  - World content goes under `G.world_root` and UI under `G.ui_root`.
+  - Nothing reaches into another system's nodes; ask the system.
+- **Main scene.** `scenes/boot.tscn` (World Node3D + UI CanvasLayer) → `G.start()`.
+
+## Content pipeline (parity phase)
+
+- **Data**: `tools/convert-data.mjs` runs in the web repo's Node context. It imports `src/data/*`, `src/story/*`,
+  quest/foe/spell definitions and `src/locales/zh-CN/*`, and writes `data/gen/*.json` plus
+  `data/gen/locales/zh_CN.json`, flat `key → value` with arrays kept. It is re-runnable and deterministic.
+- **Assets**: `tools/sync-web-assets.sh` copies the web `assets/` (models, audio, fonts, textures) into `assets/web/`
+  (gitignored, about 400 MB), where Godot imports them. Client-only assets live in `assets/client/` (committed).
+- **World**: the web world is procedural (about 34k lines of builders). Don't port the generators. **Bake** them:
+  `tools/bake/` runs the web build headless (its `tools/play.mjs`) and exports per-chunk static geometry
+  (GLTFExporter), the terrain height/splat fields, instance lists for repeated props and flora (MultiMesh
+  transforms), colliders, water bodies and every named anchor into `assets/world/` (gitignored, regenerable).
+  `systems/world` streams the chunks. Interactive things (destructible props, craft trees, puzzles, page trials,
+  NPCs) are not baked into static meshes; they come from data plus their system.
+- **Look**: the web cel look (`toonify`: cel bands, rim, outlines, the manifest's `mats`) is re-implemented as
+  Godot shaders in `render/` and assigned at import or load. The soft default look is fixed (web `F look`).
+
+## Tests and captures
+
+- `tools/test.sh [--only=name]`: headless; every `tests/test_*.gd` with `run(t)`. `await t.boot()` gives a
+  running game.
+- `tools/shot.sh <name> [frames] [-- args]`: a real GPU render, off-screen window, saves `.tmp/shots/<name>.png`.
+  Systems read `G.params` to set up the shot (position, camera, time of day).
+- `docs/PARITY.md` lists every web feature with its client status. It is the definition of done for 0.x.
+
+## Rules that carry over from the web edition
+
+- The game is unofficial and non-profit. Never put official anime art, stills or music in the repo, and never name
+  the anime's OP/ED songs.
+- Character faces and models stay as shipped (better shading is fine).
+- Swimsuits unlock only after the finished flag; designs stay modest.
+- The City of Magic is a vertical city.
+- Never shorten play time or speed up travel without the maintainer's OK.
+- Player text lives in the locale JSON (keys); dev text is English.

@@ -1,0 +1,450 @@
+extends Node
+## collect — pickups, growth levels and eating (web src/gameplay/pickups.js + gameplay.js applyUpgrade / useItem;
+## data: data/gen/items.json ITEMS / PICKUPS / UPGRADES). docs/systems/wilds.md "Collect".
+##
+##   spawn_pickup(kind, pos, n := 1) -> int    星屑 stardust (n = amount, split into up to 8 pieces), heart, mana /
+##       mana_orb, and every food / ingredient item id (n = pieces). They hop out, settle with a bob, magnet to her
+##       and go into state.inventory (save.add_item). Returns the pieces spawned. Emits `item:collected` {id, kind, pos}.
+##   apply_upgrade(k, n := 1) -> int           hp mana broom charm stamina (UPGRADES max): the new level, 0 if capped
+##   use_item(id) -> bool                       eat a food from the items menu (heal / mana)
+##   flush()                                    every live pickup straight into the purse (tests, scripted runs)
+##   live_count() / stats()
+## Foe drops: combat.spawn_pickup falls back to the `combat:drop` event {kind, pos, n}, which lands here.
+
+const WP = preload("res://systems/wilds/props.gd")
+const GRAV := 15.0
+const CAP := {"star": 160, "heart": 40, "orb": 40}
+const FOOD_CAP := 40
+const STAR_COLOR := Color("#ffc83d")
+
+var ITEMS: Dictionary = {}
+var PICKUPS: Dictionary = {}
+var UPGRADES: Dictionary = {}
+var live: Array = []              # {kind, def, look, slot, node, pos, vel, t, life, value, settled, spin, magnet, item}
+var _mm: Dictionary = {}          # look -> MultiMeshInstance3D
+var _free: Dictionary = {"star": [], "heart": [], "orb": []}
+var _hi: Dictionary = {"star": 0, "heart": 0, "orb": 0}
+var _food_proto: Dictionary = {}  # item -> PackedScene | Mesh
+var _food_n := 0
+var _root: Node3D
+var _time := 0.0
+var _sparkle_t := 0.0
+var _x := Transform3D()
+var collected := 0               # pieces collected this session (stats)
+var _rq := PhysicsRayQueryParameters3D.new()
+
+
+func setup() -> void:
+	var d: Dictionary = G.data("items", {})
+	ITEMS = d.get("ITEMS", {})
+	PICKUPS = d.get("PICKUPS", {})
+	UPGRADES = d.get("UPGRADES", {})
+	if PICKUPS.is_empty():
+		PICKUPS = {"stardust": {"look": "star", "item": "stardust"}, "heart": {"look": "heart", "heal": 20}, "mana": {"look": "orb", "mana": 25}}
+	for id in ITEMS:
+		var k := str(ITEMS[id].get("kind", ""))
+		if (k == "food" or k == "ingredient") and not PICKUPS.has(id):
+			PICKUPS[id] = {"look": "food", "item": id}
+	if not PICKUPS.has("mana_orb") and PICKUPS.has("mana"):
+		PICKUPS["mana_orb"] = PICKUPS.mana
+	_root = Node3D.new()
+	_root.name = "collect"
+	if G.world_root:
+		G.world_root.add_child(_root)
+	else:
+		add_child(_root)
+	_rq.collision_mask = 1
+	_build_pools()
+	G.on("combat:drop", _on_drop)
+
+
+func start(_loaded := false) -> void:
+	clear()
+
+
+func _state() -> Dictionary:
+	var sv = G.sys("save")
+	return sv.state if sv and sv.state is Dictionary else {}
+
+
+# ---- looks ------------------------------------------------------------------------------------------------------------
+
+func _build_pools() -> void:
+	# 星屑: a faceted gold gem star (lit facets) inside a soft glowing halo shell, a white core (web pickups.js)
+	var star := WP.gem_star_mesh([
+		[0.2, 0.085, 0.075, Look.toon(STAR_COLOR, {"emission": Color("#8a5208"), "emission_k": 1.0, "surface": "none",
+			"look": {"spec": 0.9, "specPower": 64.0, "rim": 0.9, "wrap": 0.6}})],
+		[0.25, 0.12, 0.1, WP.glow(Color("#ffd76a"), 1.5, {"back": true})],
+		[0.09, 0.05, 0.085, WP.glow(Color("#fff4c8"), 2.4)]])
+	var heart := WP.heart_mesh(0.2, 0.09, Look.toon(Color("#ff5a7a"), {"emission": Color("#7a1428"), "surface": "none",
+		"look": {"spec": 0.7, "specPower": 48.0, "rim": 0.8, "wrap": 0.6}}), WP.glow(Color("#ff7a96"), 1.3, {"back": true}))
+	var orb := ArrayMesh.new()
+	WP.add_sphere(orb, 0.13, WP.glow(Color("#bfe8ff"), 1.8))
+	WP.add_sphere(orb, 0.22, WP.glow(Color("#5aa8ff"), 0.8, {"alpha": 0.45}))
+	for look in ["star", "heart", "orb"]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = {"star": star, "heart": heart, "orb": orb}[look]
+		mm.instance_count = CAP[look]
+		mm.visible_instance_count = 0
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "pickup_" + look
+		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 16384.0
+		_root.add_child(mi)
+		_mm[look] = mi
+		var fl: Array = _free[look]
+		for i in range(CAP[look] - 1, -1, -1):
+			fl.append(i)
+
+
+## A food item's look: its web model (normalised to 0.38 m) or a small procedural one (web foodModel).
+func _food_node(item: String) -> Node3D:
+	var def: Dictionary = ITEMS.get(item, {})
+	var n: Node3D = null
+	var model := str(def.get("model", ""))
+	if model != "":
+		var path := "res://assets/web/models/props/%s.glb" % model
+		if not _food_proto.has(item) and ResourceLoader.exists(path):
+			_food_proto[item] = load(path)
+		var ps = _food_proto.get(item)
+		if ps is PackedScene:
+			var inst: Node3D = ps.instantiate()
+			Look.apply(inst, model)
+			var w := Node3D.new()
+			w.add_child(inst)
+			var bb := WP.node_aabb(inst)
+			var k := 0.38 / maxf(0.01, maxf(bb.size.x, maxf(bb.size.y, bb.size.z)))
+			inst.scale = Vector3.ONE * k
+			inst.position = -bb.get_center() * k
+			if def.has("tint"):
+				WP.tint(inst, Color.hex((int(def.tint) << 8) | 0xff))
+			n = w
+	if n == null:
+		n = WP.procedural_food(item)
+	return n
+
+
+# ---- spawn ------------------------------------------------------------------------------------------------------------
+
+func _alloc(look: String):
+	if look == "food":
+		if _food_n >= FOOD_CAP:
+			for p in live:
+				if p.look == "food":
+					_release(p)
+					break
+		return -1
+	var fl: Array = _free[look]
+	if fl.is_empty():
+		for p in live:
+			if p.look == look:
+				_release(p)
+				break
+	if fl.is_empty():
+		return null
+	return fl.pop_back()
+
+
+func _set_hi(look: String, n: int) -> void:
+	_hi[look] = n
+	(_mm[look] as MultiMeshInstance3D).multimesh.visible_instance_count = n
+
+
+func _release(p: Dictionary) -> void:
+	live.erase(p)
+	if p.look == "food":
+		if p.node and is_instance_valid(p.node):
+			p.node.queue_free()
+		_food_n -= 1
+		return
+	var mm: MultiMesh = (_mm[p.look] as MultiMeshInstance3D).multimesh
+	mm.set_instance_transform(p.slot, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+	(_free[p.look] as Array).append(p.slot)
+	if p.slot + 1 >= int(_hi[p.look]):
+		var n := 0
+		for q in live:
+			if q.look == p.look and q.slot + 1 > n:
+				n = q.slot + 1
+		_set_hi(p.look, n)
+
+
+## ★ spawn_pickup(kind, pos, n): stardust n = amount (up to 8 pieces); every other kind n = pieces (≤ 24).
+func spawn_pickup(kind: String, pos: Vector3, n := 1) -> int:
+	var def: Dictionary = PICKUPS.get(kind, {})
+	if def.is_empty():
+		push_warning("[collect] unknown pickup kind " + kind)
+		return 0
+	n = maxi(1, n)
+	var pieces := n
+	var value := 1.0
+	if kind == "stardust":
+		pieces = mini(8, n)
+		value = float(n) / pieces
+	pieces = mini(pieces, 24)
+	var look := str(def.get("look", "food"))
+	var made := 0
+	for i in pieces:
+		var slot = _alloc(look)
+		if slot == null:
+			break
+		var a := randf() * TAU
+		var sp := (1.6 if pieces > 1 else 0.8) + randf() * 1.6
+		var v := 1
+		if kind == "stardust":
+			v = n - int(floor(value)) * (pieces - 1) if i == pieces - 1 else int(floor(value))
+		var p := {"kind": kind, "def": def, "look": look, "slot": int(slot), "node": null,
+			"pos": Vector3(pos.x, pos.y + 0.3, pos.z), "vel": Vector3(cos(a) * sp, 4.8 + randf() * 2.2, sin(a) * sp),
+			"t": 0.0, "life": 150.0 if look == "food" else 60.0, "value": v, "settled": false, "spin": randf() * 6.0,
+			"magnet": false, "item": str(def.get("item", "")), "fx": pos.x, "fz": pos.z, "fy": _floor(pos + Vector3(0, 0.6, 0))}
+		if look == "food":
+			p.node = _food_node(p.item)
+			_root.add_child(p.node)
+			_food_n += 1
+		elif int(slot) + 1 > int(_hi[look]):
+			_set_hi(look, int(slot) + 1)
+		live.append(p)
+		_place(p)
+		made += 1
+	return made
+
+
+func _on_drop(e) -> void:
+	if e is Dictionary and e.get("pos") is Vector3:
+		spawn_pickup(str(e.get("kind", "stardust")), e.pos, int(e.get("n", 1)))
+
+
+# ---- update -----------------------------------------------------------------------------------------------------------
+
+func _place(p: Dictionary) -> void:
+	var bob := 0.25 + sin(_time * 2.6 + p.spin) * 0.08 if p.settled else 0.0
+	var blink := (1.0 if sin(p.t * 18.0) > 0.0 else 0.0001) if p.life - p.t < 5.0 else 1.0
+	var pop := minf(1.0, maxf(0.0001, p.t * 6.0))
+	var at: Vector3 = p.pos + Vector3(0, bob, 0)
+	var s := pop * blink * (1.1 if p.look == "star" else 1.0)
+	_x.basis = Basis(Vector3.UP, _time * 2.2 + p.spin).scaled(Vector3(s, s, s))
+	_x.origin = at
+	if p.look == "food":
+		if p.node and is_instance_valid(p.node):
+			p.node.transform = _x
+	else:
+		(_mm[p.look] as MultiMeshInstance3D).multimesh.set_instance_transform(p.slot, _x)
+
+
+func _player():
+	var P = G.sys("player")
+	return P if P and "pos" in P and not P.dead else null
+
+
+func _wants(p: Dictionary) -> bool:
+	var P = _player()
+	if P == null:
+		return false
+	if p.kind == "heart":
+		return P.hp < P.max_hp
+	if p.def.has("mana"):
+		return P.mana < P.max_mana
+	return true
+
+
+func _collect(p: Dictionary) -> void:
+	var d: Dictionary = p.def
+	var P = _player()
+	if p.item != "":
+		var sv = G.sys("save")
+		if sv and sv.has_method("add_item"):
+			sv.add_item(p.item, int(p.value))
+		if p.look == "food":
+			var fx = G.sys("fx")
+			if fx and fx.has_method("text"):
+				fx.text(p.pos + Vector3(0, 0.8, 0), G.t("gameplay.item.%s.name" % p.item), {"color": Color("#fff1c9"), "size": 0.8, "dur": 0.9})
+	if P and d.has("heal"):
+		P.heal(float(d.heal))
+	if P and d.has("mana"):
+		P.add_mana(float(d.mana))
+	_burst("pickup", p.pos, {"scale": 0.6 if p.look == "star" else 0.9})
+	collected += 1
+	G.emit("item:collected", {"id": p.kind, "kind": p.kind, "pos": p.pos})
+	_release(p)
+
+
+func _process(dt: float) -> void:
+	_time += dt
+	if live.is_empty():
+		return
+	var P = _player()
+	var chest: Vector3 = (P.pos + Vector3(0, 0.9, 0)) if P else Vector3.INF
+	var i := live.size() - 1
+	while i >= 0:
+		if i >= live.size():
+			i -= 1
+			continue
+		var p: Dictionary = live[i]
+		i -= 1
+		p.t += dt
+		if p.t > p.life:
+			_release(p)
+			continue
+		var d2: float = p.pos.distance_squared_to(chest) if P else INF
+		if not p.magnet and p.t > 0.45 and d2 < (30.0 if p.kind == "stardust" else 16.0) and _wants(p):
+			p.magnet = true
+		if p.magnet:
+			if not _wants(p):
+				p.magnet = false
+				p.settled = false
+				continue
+			var to: Vector3 = chest - p.pos
+			var d := maxf(0.001, to.length())
+			if d < 0.75:
+				_collect(p)
+				continue
+			var speed := minf(26.0, 6.0 + p.t * 3.0 + 12.0 / d)
+			p.vel = (p.vel as Vector3).lerp(to * (speed / d), minf(1.0, dt * 9.0))
+			p.pos += p.vel * dt
+			p.settled = false
+		elif not p.settled:
+			p.vel.y -= GRAV * dt
+			p.pos += p.vel * dt
+			if absf(p.pos.x - p.fx) + absf(p.pos.z - p.fz) > 0.5:
+				p.fx = p.pos.x
+				p.fz = p.pos.z
+				p.fy = _floor(p.pos)
+			var floor_y: float = p.fy
+			if p.pos.y <= floor_y + 0.12:
+				p.pos.y = floor_y + 0.12
+				if p.vel.y < -2.2:
+					p.vel = Vector3(p.vel.x * 0.6, -p.vel.y * 0.35, p.vel.z * 0.6)
+				else:
+					p.vel = Vector3.ZERO
+					p.settled = true
+		_place(p)
+	_sparkle_t -= dt
+	if _sparkle_t <= 0.0 and not live.is_empty() and P:
+		_sparkle_t = 0.35
+		var q: Dictionary = live[randi() % live.size()]
+		if q.look != "food" and q.pos.distance_squared_to(P.pos) < 900.0:
+			_burst("spark", q.pos + Vector3(0, 0.3, 0), {"scale": 0.25, "count": 0.3})
+
+
+## The ground a pickup lands on: the first collider under it (roofs, platforms, the chest it came from), else the
+## terrain; water keeps it afloat just over the surface. Cached per pickup and re-cast only after it moved 0.5 m.
+func _floor(at: Vector3) -> float:
+	var W = G.sys("world")
+	var g: float = W.height_at(at.x, at.z) if W else 0.0
+	if _root and _root.is_inside_tree():
+		_rq.from = Vector3(at.x, at.y + 0.5, at.z)
+		_rq.to = Vector3(at.x, at.y - 60.0, at.z)
+		var hit := _root.get_world_3d().direct_space_state.intersect_ray(_rq)
+		if not hit.is_empty():
+			g = maxf(g, (hit.position as Vector3).y)
+	if W and W.has_method("water_level_at"):
+		var wl: float = W.water_level_at(at.x, at.z)
+		if wl > g:
+			g = wl + 0.03
+	return g
+
+
+# ---- growth levels and food ---------------------------------------------------------------------------------------
+
+## Raise an upgrade by n (capped by UPGRADES max). The new level, or 0 when nothing changed (web applyUpgrade).
+func apply_upgrade(k: String, n := 1) -> int:
+	var def: Dictionary = UPGRADES.get(k, {})
+	var st := _state()
+	if def.is_empty() or st.is_empty():
+		return 0
+	if not (st.get("upgrades") is Dictionary):
+		st["upgrades"] = {}
+	var before := int(st.upgrades.get(k, 0))
+	var lv := mini(int(def.get("max", 5)), before + n)
+	if lv == before:
+		return 0
+	st.upgrades[k] = lv
+	var P = G.sys("player")
+	if P:
+		if P.has_method("recalc_stats"):
+			P.recalc_stats()
+		if k == "hp" and P.has_method("heal"):
+			P.heal(9999.0)
+		if k == "mana" and P.has_method("add_mana"):
+			P.add_mana(9999.0)
+	_burst("levelup", (P.pos + Vector3(0, 1, 0)) if P and "pos" in P else Vector3.ZERO, {})
+	_sfx("levelup", {})
+	G.emit("upgrade", {"id": k, "level": lv})
+	return lv
+
+
+func level(k: String) -> int:
+	var st := _state()
+	return int(st.get("upgrades", {}).get(k, 0)) if st.get("upgrades") is Dictionary else 0
+
+
+## Eat / use an inventory item (web useItem): food only; needs the hp or mana it restores.
+func use_item(id: String) -> bool:
+	var def: Dictionary = ITEMS.get(id, {})
+	var P = _player()
+	var ui = G.sys("ui")
+	var sv = G.sys("save")
+	if def.is_empty() or str(def.get("kind", "")) != "food" or P == null or sv == null:
+		if ui:
+			ui.toast(G.t("gameplay.toast.cantEat"), {"dur": 1.6})
+		return false
+	if sv.item_count(id) <= 0:
+		return false
+	var need_hp: bool = def.has("heal") and P.hp < P.max_hp
+	var need_mp: bool = def.has("mana") and P.mana < P.max_mana
+	if not need_hp and not need_mp:
+		if ui:
+			ui.toast(G.t("gameplay.toast.full"), {"dur": 1.6})
+		return false
+	sv.add_item(id, -1)
+	if def.has("heal"):
+		P.heal(float(def.heal))
+	if def.has("mana"):
+		P.add_mana(float(def.mana))
+	if P.has_method("play_action"):
+		P.play_action("consume", {"once": true})
+	if ui:
+		ui.toast(G.t("gameplay.toast.ate", {"name": G.t("gameplay.item.%s.name" % id)}), {"icon": str(def.get("icon", "")), "dur": 1.8})
+	return true
+
+
+# ---- helpers ----------------------------------------------------------------------------------------------------------
+
+## Every live pickup into the purse / inventory at once (tests and scripted runs; hearts and orbs heal as usual).
+func flush() -> int:
+	var n := 0
+	while not live.is_empty():
+		var p: Dictionary = live[live.size() - 1]
+		if p.item != "":
+			var sv = G.sys("save")
+			if sv and sv.has_method("add_item"):
+				sv.add_item(p.item, int(p.value))
+		n += 1
+		_release(p)
+	return n
+
+
+func clear() -> void:
+	while not live.is_empty():
+		_release(live[live.size() - 1])
+
+
+func live_count() -> int:
+	return live.size()
+
+
+func stats() -> Dictionary:
+	return {"live": live.size(), "food": _food_n, "collected": collected}
+
+
+func _burst(name: String, at: Vector3, o: Dictionary) -> void:
+	var fx = G.sys("fx")
+	if fx and fx.has_method("burst"):
+		fx.burst(name, at, o)
+
+
+func _sfx(id: String, o: Dictionary) -> void:
+	var a = G.sys("audio")
+	if a and a.has_method("sfx"):
+		a.sfx(id, o)

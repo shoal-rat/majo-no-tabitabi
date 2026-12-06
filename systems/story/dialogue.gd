@@ -1,0 +1,410 @@
+extends Node
+## The dialogue runtime (web src/story/dialogue.js; G.sys("story").dialogue). Scripts are DATA in the locale files:
+## arrays of {who, text, expr?, act?, choices?: [{text, do?, goto?}], do?: String | [String], if?: String, goto?, label?}
+## played line by line through ui.line(), with a two-shot / over-the-shoulder camera (camera.cinematic), speaker
+## expressions and gestures, and hooks by id ("result:duel", "flag:x" …) that other systems register.
+##
+##   var r = await S.dialogue.play(id | lines, {npc, vars, cam (false = no framing), keep_cam, skippable, skip_all})
+##   r = {id, result, choice, skipped}
+##   S.dialogue.hook("give", func(arg, ctx): …)   # do: "give:stardust:50"
+##   S.dialogue.cond("met", func(arg, ctx) -> bool: …)   # if: "met:fran" (prefix ! negates, & joins)
+## Calls queue one after another. Events "dialogue:start" {id}, "dialogue:end" {id, result}.
+
+## {placeholders} that become key labels (web KEY_ACTIONS)
+const KEY_ACTIONS := ["interact", "attack", "cast", "guard", "broom", "jump", "descend", "sprint", "dodge", "heal", "summon",
+	"ultimate", "map", "journal", "spellbook", "forward", "back", "left", "right", "el1", "el2", "el3", "el4", "el5", "el6",
+	"el7", "el8", "wheel", "lock", "pause", "thread", "rewind"]
+const EXPRS := ["joy", "fun", "angry", "sorrow", "surprised"]
+const DLG_NS := ["story.dlg.main.", "story.dlg.side.", ""]
+## an acting tag implies a face when the line gives none
+const ACT_EXPR := {"laugh": "joy", "cheer": "joy", "wave": "joy", "huff": "angry", "surprised": "surprised", "shy": "fun", "shake_head": "sorrow"}
+
+signal _freed
+
+var S
+var hooks: Dictionary = {}
+var conds: Dictionary = {}
+var cur = null           # the running ctx, else null
+var _busy := false
+var _side := 1.0
+
+
+func _init(story) -> void:
+	S = story
+	name = "dialogue"
+	hook("result", _hook_result)
+	hook("flag", _hook_flag)
+	cond("flag", _cond_flag)
+	cond("spell", _cond_spell)
+
+
+func _hook_result(arg, ctx: Dictionary) -> void:
+	ctx["result"] = arg
+
+
+func _hook_flag(arg, _ctx) -> void:
+	var sv = G.sys("save")
+	if sv:
+		sv.set_flag(str(arg), true)
+
+
+func _cond_flag(arg, _ctx) -> bool:
+	return _flags().get(arg, false) == true
+
+
+func _cond_spell(arg, _ctx) -> bool:
+	var sv = G.sys("save")
+	var st: Dictionary = sv.state if sv else {}
+	return int(st.get("spells", {}).get(arg, 0)) > 0 or bool(st.get("abilities", {}).get(arg, false))
+
+
+var active: bool:
+	get: return cur != null
+
+
+func hook(id: String, fn: Callable) -> void:
+	hooks[id] = fn
+
+
+func cond(id: String, fn: Callable) -> void:
+	conds[id] = fn
+
+
+## Skip the rest of a skippable script (hooks still run).
+func skip() -> void:
+	if cur and cur.opts.get("skippable", false):
+		cur["skip_requested"] = true
+		cur["skipped"] = true
+
+
+## A new start(): a waiting box is dropped (its play() returns), the queue is let go.
+func reset() -> void:
+	if cur:
+		cur["aborted"] = true
+		var ui = G.sys("ui")
+		if ui and ui.has_method("cancel_dialogue"):
+			ui.cancel_dialogue()
+
+
+static func _flags() -> Dictionary:
+	var sv = G.sys("save")
+	return sv.flags() if sv else {}
+
+
+## {key} placeholders → key labels; {name} etc → vars.
+static func fill(text, v = null) -> String:
+	var s := str(text) if text != null else ""
+	if s.find("{") < 0:
+		return s
+	var re := RegEx.create_from_string("\\{(\\w+)\\}")
+	var out := ""
+	var at := 0
+	for m in re.search_all(s):
+		out += s.substr(at, m.get_start() - at)
+		var k := m.get_string(1)
+		if v is Dictionary and v.has(k):
+			out += str(v[k])
+		elif KEY_ACTIONS.has(k):
+			var inp = G.sys("input")
+			out += str(inp.key_label(k)) if inp and inp.has_method("key_label") else k
+		else:
+			out += m.get_string()
+		at = m.get_end()
+	return out + s.substr(at)
+
+
+## A script id → its lines (locale arrays), or the lines themselves.
+func lines(id) -> Variant:
+	if id is Array:
+		return id
+	for ns in DLG_NS:
+		var v = G.raw(ns + str(id))
+		if v is Array:
+			return v
+	return null
+
+
+func _eval_if(expr, ctx: Dictionary) -> bool:
+	if expr == null or str(expr) == "":
+		return true
+	for part in str(expr).split("&"):
+		var p := part.strip_edges()
+		var neg := p.begins_with("!")
+		if neg:
+			p = p.substr(1)
+		var i := p.find(":")
+		var k := p if i < 0 else p.substr(0, i)
+		var arg := "" if i < 0 else p.substr(i + 1)
+		var fn = conds.get(k)
+		var v: bool = bool(fn.call(arg, ctx)) if fn is Callable else _flags().get(p, false) == true
+		if v == neg:
+			return false
+	return true
+
+
+func _run_do(d, ctx: Dictionary) -> void:
+	if d == null:
+		return
+	for one in (d if d is Array else [d]):
+		var s := str(one)
+		var i := s.find(":")
+		var k := s if i < 0 else s.substr(0, i)
+		var arg := "" if i < 0 else s.substr(i + 1)
+		var fn = hooks.get(k)
+		if fn is Callable:
+			fn.call(arg, ctx)
+		else:
+			push_warning("[dialogue] unknown hook " + k)
+
+
+# ---- who → actor / position -------------------------------------------------------------------------------------------
+
+func _actor_of(who: String):
+	if who == "elaina":
+		var P = G.sys("player")
+		return P.actor if P else null
+	var C = G.sys("cast")
+	return C.actor(who) if C else null
+
+
+func _pos_of(who: String):
+	if who == "elaina":
+		var P = G.sys("player")
+		return P.pos if P else null
+	var C = G.sys("cast")
+	return C.pos_of(who) if C else null
+
+
+func _set_expr(who: String, expr, act) -> void:
+	var a = _actor_of(who)
+	if a == null or not a.has_method("set_expression"):
+		return
+	var x = expr if expr != null else ACT_EXPR.get(str(act) if act != null else "")
+	for e in EXPRS:
+		a.set_expression(e, (1.0 if expr != null else 0.7) if e == x else 0.0, 6.0)
+
+
+## Speaker acting: the line's `act`, else (most lines long enough to carry one) an explaining hand, A / B alternating.
+func _gesture(who: String, act, ctx: Dictionary, text: String) -> void:
+	if who == "narrator":
+		return
+	var a = _actor_of(who)
+	if act == null or str(act) == "":
+		if a == null or text.length() < 9 or (str(a.get("upper_state")) not in ["", "listen"]) or a.get("busy"):
+			return
+		if randf() < 0.22:
+			return
+		ctx.talk_n += 1
+		act = "talk_b" if ctx.talk_n & 1 else "talk"
+	if who == "elaina":
+		var P = G.sys("player")
+		if P:
+			P.play_action(str(act), {"face_aim": false})
+		return
+	var C = G.sys("cast")
+	if C:
+		C.gesture(who, str(act))
+
+
+## The heroine listens while someone else speaks (upper-body listen; her own gestures replace it).
+func _hero_listens(on: bool) -> void:
+	var P = G.sys("player")
+	if P == null or P.actor == null:
+		return
+	var us := str(P.actor.get("upper_state"))
+	if on:
+		if us == "":
+			P.play_action("listen", {"layer": "upper", "face_aim": false})
+	elif us == "listen":
+		P.play_action("stop")
+
+
+# ---- camera -------------------------------------------------------------------------------------------------------------
+
+func _frame(ctx: Dictionary, who: String) -> void:
+	var cam = G.sys("camera")
+	var P = G.sys("player")
+	if ctx.opts.get("cam", true) == false or cam == null or not cam.has_method("cinematic") or P == null:
+		return
+	var a: Vector3 = P.pos
+	var b = _pos_of(ctx.partner) if ctx.partner != "" else null
+	if not (b is Vector3):
+		# solo: a gentle close shot of the heroine
+		var yaw: float = P.yaw
+		var c := Vector3(a.x + sin(yaw) * 3.4 + cos(yaw) * 1.2, a.y + 1.7, a.z + cos(yaw) * 3.4 - sin(yaw) * 1.2)
+		cam.cinematic(c, Vector3(a.x, a.y + 1.3, a.z), 0.7 if ctx.shots else 1.0)
+		ctx.shots += 1
+		return
+	var d: Vector3 = b - a
+	d.y = 0.0
+	var dist := maxf(0.8, d.length())
+	d /= dist
+	var perp := Vector3(-d.z, 0.0, d.x)
+	if ctx.shots == 0 and G.camera:
+		# keep the side the camera is already on
+		var cp: Vector3 = G.camera.global_position
+		_side = 1.0 if (cp.x - a.x) * perp.x + (cp.z - a.z) * perp.z >= 0.0 else -1.0
+	var c: Vector3
+	var l: Vector3
+	var y_sp: float = a.y if who == "elaina" else b.y
+	if ctx.shots == 0 or who == "" or who == "narrator" or (who != "elaina" and who != ctx.partner):
+		# two-shot from the side, slightly toward the NPC so the heroine reads three-quarter front; aim low so faces sit
+		# above the box
+		var back := maxf(3.4, dist * 1.25 + 1.6)
+		c = Vector3((a.x + b.x) / 2.0 + perp.x * _side * back + d.x * back * 0.32, maxf(a.y, b.y) + 1.6,
+			(a.z + b.z) / 2.0 + perp.z * _side * back + d.z * back * 0.32)
+		l = Vector3((a.x + b.x) / 2.0, (a.y + b.y) / 2.0 + 0.95, (a.z + b.z) / 2.0)
+	else:
+		# over the shoulder of the listener, looking at the speaker (1.1 m aside keeps a shorter speaker's face clear)
+		var from_npc := who != "elaina"
+		var L: Vector3 = a if from_npc else b
+		var Sp: Vector3 = b if from_npc else a
+		var sx: float = d.x if from_npc else -d.x
+		var sz: float = d.z if from_npc else -d.z
+		c = Vector3(L.x - sx * 1.7 + perp.x * _side * 1.1, L.y + 1.55, L.z - sz * 1.7 + perp.z * _side * 1.1)
+		l = Vector3(Sp.x, y_sp + 1.05, Sp.z)
+	# never below the ground
+	var w = G.sys("world")
+	if w and w.has_method("height_at"):
+		c.y = maxf(c.y, w.height_at(c.x, c.z) + 0.6)
+	cam.cinematic(c, l, 0.55 if ctx.shots else 0.9)
+	ctx.shots += 1
+
+
+func _face_partner(ctx: Dictionary) -> void:
+	var P = G.sys("player")
+	if P == null or ctx.partner == "":
+		return
+	var b = _pos_of(ctx.partner)
+	if not (b is Vector3):
+		return
+	var dx: float = b.x - P.pos.x
+	var dz: float = b.z - P.pos.z
+	if dx * dx + dz * dz > 0.01:
+		P.yaw = atan2(dx, dz)
+
+
+# ---- run --------------------------------------------------------------------------------------------------------------
+
+## ★ Play a script (locale id or inline lines). Calls queue one after another.
+func play(id, opts: Dictionary = {}) -> Dictionary:
+	while _busy:
+		await _freed
+	_busy = true
+	var ctx: Dictionary = await _run(id, opts)
+	_busy = false
+	_freed.emit()
+	return ctx
+
+
+func _run(id, opts: Dictionary) -> Dictionary:
+	var L = lines(id)
+	var sid: String = str(id) if id is String else str(opts.get("id", "inline"))
+	var ctx := {"id": sid, "opts": opts, "result": null, "choice": null, "skipped": bool(opts.get("skip_all", false)),
+		"vars": (opts.get("vars", {}) as Dictionary).duplicate(), "shots": 0, "partner": str(opts.get("npc", "")),
+		"talk_n": 0, "aborted": false}
+	if not (L is Array):
+		push_warning("[dialogue] no script " + sid)
+		return ctx
+	var C = G.sys("cast")
+	if ctx.partner == "":
+		# the first speaker that is a present NPC
+		for ln in L:
+			var w := fill(ln.get("who", ""), ctx.vars) if ln is Dictionary else ""
+			if w != "" and w != "elaina" and w != "narrator" and C and C.is_present(w):
+				ctx.partner = w
+				break
+	cur = ctx
+	G.emit("dialogue:start", {"id": sid})
+	var own_mode := G.mode == "play"
+	if own_mode:
+		G.mode = "talk"
+	var P = G.sys("player")
+	if P:
+		P.set_control(false)
+	_face_partner(ctx)
+	var labels := {}
+	for k in L.size():
+		if L[k] is Dictionary and L[k].has("label"):
+			labels[L[k].label] = k
+	var ui = G.sys("ui")
+	var i := 0
+	var guard := 0
+	while i < L.size() and guard < 400 and not ctx.aborted:
+		guard += 1
+		var ln = L[i]
+		if not (ln is Dictionary) or not _eval_if(ln.get("if"), ctx):
+			i += 1
+			continue
+		if ctx.skipped or ui == null:
+			_run_do(ln.get("do"), ctx)
+			if ln.get("choices") is Array and ln.choices.size():
+				_run_do(ln.choices[0].get("do"), ctx)
+			if ln.get("goto") == "end":
+				break
+			i = labels.get(ln.get("goto"), i + 1) if ln.get("goto") != null else i + 1
+			continue
+		var who := fill(ln.get("who", "narrator"), ctx.vars)
+		var text := fill(ln.get("text", ""), ctx.vars)
+		_set_expr(who, ln.get("expr"), ln.get("act"))
+		if who != "elaina":
+			_hero_listens(true)
+		else:
+			_hero_listens(false)
+		_gesture(who, ln.get("act"), ctx, text)
+		if who != "narrator":
+			_frame(ctx, who)
+		var nm := ""
+		if who != "narrator":
+			var other = C.name_of(who) if C and C.has_method("name_of") else null
+			nm = fill(other if other != null else G.t("story.name." + who), ctx.vars)
+		var choices = null
+		if ln.get("choices") is Array:
+			choices = []
+			for c in ln.choices:
+				choices.append(fill(c.get("text", ""), ctx.vars))
+		var o := {"who": who if who != "narrator" else "", "name": nm, "text": text,
+			"portrait": "" if who == "narrator" else ui.portrait_of(who), "side": "left" if who == "elaina" else "right"}
+		if choices != null:
+			o["choices"] = choices
+		var r: int = await ui.line(o)
+		if ctx.aborted:
+			break
+		# the listener acknowledges now and then
+		if choices == null and randf() < 0.33:
+			if who == "elaina":
+				if ctx.partner != "" and C:
+					var pa = C.actor(ctx.partner)
+					if pa and str(pa.get("upper_state")) == "":
+						C.gesture(ctx.partner, "nod")
+			elif who != "narrator" and P and P.actor and str(P.actor.get("upper_state")) in ["", "listen"]:
+				P.play_action("nod", {"face_aim": false})
+		if opts.get("skippable", false) and ctx.get("skip_requested", false):
+			ctx.skipped = true
+		_run_do(ln.get("do"), ctx)
+		var nxt = ln.get("goto")
+		if choices != null:
+			var k := r if r >= 0 and r < ln.choices.size() else 0
+			ctx.choice = k
+			_run_do(ln.choices[k].get("do"), ctx)
+			if ln.choices[k].get("goto") != null:
+				nxt = ln.choices[k].goto
+		if nxt == "end":
+			break
+		i = labels.get(nxt, i + 1) if nxt != null else i + 1
+	# ---- finally
+	for w in [ctx.partner, "elaina"]:
+		if w != "":
+			_set_expr(w, null, null)
+	if P and P.actor and str(P.actor.get("upper_state")) != "":
+		P.play_action("stop")
+	var cam = G.sys("camera")
+	if not opts.get("keep_cam", false) and G.mode != "cutscene" and cam and cam.has_method("release"):
+		cam.release()
+	if own_mode and (G.mode == "talk" or G.mode == "play"):
+		G.mode = "play"
+	if own_mode and P:
+		P.set_control(true)
+	cur = null
+	G.emit("dialogue:end", {"id": sid, "result": ctx.result})
+	return ctx
