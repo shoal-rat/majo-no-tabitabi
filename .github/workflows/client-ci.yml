@@ -38,7 +38,7 @@ jobs:
         run: |
           web=$(sed -n 's/^sha=//p' client/tools/ci/web.lock)
           echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "key=world-$web-${{ hashFiles('client/tools/bake/**', 'client/tools/ci/world-check.sh', 'client/tools/ci/world.sha256') }}" >> "$GITHUB_OUTPUT"
+          echo "key=world-$web-${{ hashFiles('client/tools/bake/**', 'client/tools/ci/world-check.py', 'client/tools/ci/world.sha256') }}" >> "$GITHUB_OUTPUT"
 
       - name: Look for the bake
         id: have
@@ -79,14 +79,16 @@ jobs:
           node tools/bake/bake.mjs --web ../web --size 192x108 --timeout 12600 2>&1 | tee ../logs/bake.log
           echo "bake: $(( SECONDS - t0 )) s" | tee -a "$GITHUB_STEP_SUMMARY"
           cp .tmp/bake/last-summary.json ../logs/ 2>/dev/null || true
+          cp -R assets/world/textures ../logs/textures   # the canvas textures, to look at when the comparison fails
 
       - name: Compare the bake with tools/ci/world.sha256
         if: steps.have.outputs.cache-hit != 'true'
         working-directory: client
         run: |
-          # the bake is deterministic, so a fresh one must equal the recorded files byte for byte (a failure lists them)
+          # the bake is deterministic: a fresh one must equal the recorded files byte for byte, except that the canvas
+          # textures may be drawn a few levels apart by this system's text and raster engine (a failure lists the files)
           set -o pipefail
-          tools/ci/world-check.sh --out ../logs/world.sha256 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci/world-check.py --out ../logs/world.sha256 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Save the bake
         if: steps.have.outputs.cache-hit != 'true'
