@@ -1,0 +1,93 @@
+name: Long soak
+
+# The full game in a phone-sized headless Chrome for ~2.5 hours: three rounds over every guild site, idle pool drain,
+# a stable tail (tools/perf/guild-soak.mjs). Real WebGL rendering on a software Vulkan driver; nothing is stubbed.
+# Separate from "Game checks" (the PR gate) and never a required check: runs by hand, weekly, and on pull requests
+# that change the soak itself.
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'full = 3 rounds, 135 s drain, 120 s stable (~2.5 h); smoke = 1 short round (~30 min, harness check)'
+        type: choice
+        options: [full, smoke]
+        default: full
+  schedule:
+    - cron: '23 2 * * 1' # Mondays 02:23 UTC
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/perf/guild-soak*'
+      - '.github/workflows/long-soak.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-soak-${{ github.event.pull_request.number || github.ref }}
+  # A new push to a PR replaces that PR's run; a manual run waits for a running weekly one instead of killing it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  soak:
+    name: Mobile guild soak (lavapipe)
+    runs-on: ubuntu-latest
+    # GitHub-hosted jobs stop at 360 min. The soak's own limit (--timeout-ms, 320 min) ends first and still writes
+    # report.json; the step limit (330 min) and this one only catch a runner that hangs outside the soak.
+    timeout-minutes: 345
+    env:
+      PROFILE: ${{ inputs.profile || 'full' }}
+      OUT: ${{ github.workspace }}/.tmp/long-soak
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - name: Install the software Vulkan driver (Mesa lavapipe)
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers
+          dpkg-query -W mesa-vulkan-drivers
+          test -f /usr/share/vulkan/icd.d/lvp_icd.json
+      - name: Run the soak
+        timeout-minutes: 330
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Chrome draws WebGL through ANGLE's Vulkan backend on Mesa lavapipe (llvmpipe). On these runners it draws
+          # the soak's warm-up view in ~0.65 s a frame; SwiftShader, Chrome's built-in fallback, needs 4.7-6.2 s,
+          # too slow for the soak to finish inside a job. The GPU watchdog is off because a software driver's first
+          # frames (shader compiles) can block the GPU thread long enough for Chrome to kill it as hung.
+          export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+          CHROME="$(command -v google-chrome)"
+          printf '#!/bin/sh\nexec "%s" --use-gl=angle --use-angle=vulkan --enable-features=Vulkan --use-vulkan=native --disable-vulkan-surface --disable-gpu-watchdog "$@"\n' "$CHROME" > "$RUNNER_TEMP/chrome"
+          chmod +x "$RUNNER_TEMP/chrome"
+          export CHROME_BIN="$RUNNER_TEMP/chrome"
+          "$CHROME" --version
+          echo "cpus=$(nproc) mem=$(free -m | awk '/Mem:/{print $2}')MB $(lscpu | sed -n 's/^Model name: *//p')"
+          extra=()
+          if [ "$PROFILE" = smoke ]; then extra+=(--smoke); fi
+          # Watchdogs (numbers and reasons in tools/perf/guild-soak.mjs and the PR that added this workflow):
+          #   --wall-scale 3     page waits get 3x the GPU wall-clock allowance: 60 s wall per game second, enough for
+          #                      frames averaging up to 3 s (measured here: 0.65 s; the game adds at most 50 ms a frame)
+          #   --stall-s 120      fail if the game draws no frame for 120 s (a hung renderer)
+          #   --boot-timeout-s 600, --timeout-ms 320 min for the whole soak
+          node tools/perf/guild-soak.mjs --variant main --expect "$(git rev-parse HEAD)" --out "$OUT/result" \
+            --pixel-ratio 0.65 --expect-renderer llvmpipe \
+            --wall-scale 3 --stall-s 120 --boot-timeout-s 600 --timeout-ms 19200000 "${extra[@]}"
+      - name: Summary
+        if: always()
+        run: node tools/perf/guild-soak-summary.mjs "$OUT/result" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload samples, report and screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: long-soak-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ github.workspace }}/.tmp/long-soak
+          if-no-files-found: warn
+          retention-days: 30
