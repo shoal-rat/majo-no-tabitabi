@@ -22,16 +22,22 @@ the web edition links to none of them.
 
 `tests/test_smoke.gd` fails when the engine running the tests is not the pinned version.
 
-The web pin is **1e5a60f** (Dec 5): today's `data/gen` and `assets/world` on client main were made from it, and a
-rebuild from it is byte-identical (below). Web `079f11a` (episode two in full, episode three) changes `episodes`,
+The web pin is **1e5a60f** (Dec 5): today's `data/gen` and `assets/world` on client main were made from it; a
+rebuild from it gives the same `data/gen` byte for byte and an equivalent world (below). Web `079f11a` (episode two in full, episode three) changes `episodes`,
 `quests`, the story tables and the world; the story port that uses it moves the pin to it.
 
 ## Jobs
 
+0. **world** — the world bake (`tools/bake/bake.mjs`: the web game in headless Chrome, here on SwiftShader with no
+   GPU, so it takes far longer than on a laptop; the job bakes in a 192×108 window, which keeps those frames cheap and
+   does not change the output). It runs only when no cache exists for
+   `world-<web sha>-<hash of tools/bake/**>`, has its own long timeout (240 min) and saves the cache when it finishes,
+   so a slow cold bake is paid once and never lost to another job's timeout. The summary carries the bake time and
+   the world's aggregate SHA-256.
 1. **test** — clean checkout of the client and of the web repository at the pin → `npm ci` (web) → ffmpeg
-   (libmp3lame) → the Linux editor (`tools/ci/fetch-godot.sh editor`, SHA-512 checked, cached) →
-   `tools/ci/prepare.sh` (`tools/convert-data.mjs`, then `tools/sync-web-assets.sh`, then `tools/bake/bake.mjs` in
-   headless Chrome with SwiftShader) → `tools/ci/manifest.sh` (SHA-256 of every generated file, aggregate in the job
+   (libmp3lame) → the Linux editor (`tools/ci/fetch-godot.sh editor`, SHA-512 checked, cached) → the world from the
+   world job's cache (a miss fails the job) → `tools/ci/prepare.sh --skip-bake` (`tools/convert-data.mjs`, then
+   `tools/sync-web-assets.sh`) → `tools/ci/manifest.sh` (SHA-256 of every generated file, aggregate in the job
    summary) → `godot --headless --import` → **the tree must be clean** (`tools/ci/clean-tree.sh`) → `tools/test.sh`
    (every `tests/test_*.gd`) → the tree must still be clean.
 2. **export** (after test, also when a test failed, so packaging is reported on its own) — same preparation (the
@@ -50,7 +56,7 @@ rebuild from it is byte-identical (below). Web `079f11a` (episode two in full, e
 |---|---|---|
 | `godot-editor-*` | `godot.lock` | the editor zip; re-checked against its SHA-512 on every run |
 | `godot-templates-*` | `godot.lock` | the three template entries; re-checked against their SHA-256 on every run |
-| `world-<web sha>-<hash of tools/bake/**>` | exact only | the bake is skipped only for the same web commit and bake tools |
+| `world-<web sha>-<hash of tools/bake/**>` | exact only | written by the world job; test and export restore it (a miss fails them) |
 | `import-<godot>-<web sha>-<hash of tools, project.godot, *.import>` | restore-keys fall back to older imports | `.godot/` and `assets/web/` (with Godot's `.import` files); Godot re-checks every source by MD5, so a stale restore only costs re-imports |
 
 A cold run (no cache: a new web pin, changed bake tools, or a pull request's first run, which cannot read the work
@@ -59,11 +65,23 @@ branch's caches) does everything from scratch inside the same timeouts. The job 
 ### Determinism
 
 `tools/ci/manifest.sh` prints the SHA-256 of every generated file (`data/gen`, `assets/world`, without Godot's
-`.import` files and the bake's timestamped `bake-summary.json`) and an aggregate hash.
-- This Mac, two bakes of web 1e5a60f (client main's, Dec 5, and a fresh tree on Dec 6 re-baked over a 079f11a bake,
-  so every changed chunk was exported again): 737 files, byte-identical, aggregate
-  `8bf3384893d24dbc3850a896a519169c9e3ca9805bc4689ced7af7c57358d29d`.
-- CI (Linux, SwiftShader): the aggregate is in each test job's summary (see the runs below).
+`.import` files and the bake's `bake-summary.json`) and an aggregate hash; each test job puts the aggregate in its
+summary and the world job lists the world's files.
+
+- `data/gen` (164 files): byte-identical between client main's Dec 5 build and a fresh tree on Dec 6.
+- `assets/world` (572 files) is **not** byte-reproducible, because the bake reads a running game. Comparing client
+  main's Dec 5 bake (this Mac, Metal) with a fresh software-rendered bake (SwiftShader, as on the runners): the file
+  set, terrain heights, every static chunk GLB and every collider file are identical; 20 files differ:
+  - `world.json`: `bakedAt` is the bake's start time;
+  - `materials.json`: one three.js `uuid` (random per run) inside a material's `userData`;
+  - `anchors.json` (sun direction, the windmill and swing boxes), `placements.json`, `parts.json`,
+    `flooded/flooded.json` and the 7 `parts/animated_*` / `flooded/parts/animated_*` GLBs: moving objects captured
+    mid-animation (game time at capture depends on how fast frames render);
+  - 6 of the 7 textures: procedurally drawn canvases, rasterised differently on GPU and CPU;
+  - `instances.json`: the per-chunk `bytes` field, empty where an incremental bake reused a chunk.
+  The game-facing content is the same, and the tests check it. Within CI every job uses the one cached bake per web
+  commit and bake-tools version, so a run is repeatable. Making the bake itself deterministic (a fixed capture time,
+  no timestamp or uuid in the output) is a bake change of its own; it is not part of this pipeline.
 
 ## The test runner
 

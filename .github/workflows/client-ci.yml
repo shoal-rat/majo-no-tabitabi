@@ -19,8 +19,91 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  world:
+    name: World bake (only when the web pin or the bake tools change)
+    runs-on: ubuntu-24.04
+    # the web game runs in headless Chrome on SwiftShader (no GPU): minutes on a laptop GPU, much longer here
+    timeout-minutes: 240
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - name: Check out the client
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: client
+          persist-credentials: false
+
+      - name: Cache key
+        id: key
+        run: |
+          web=$(sed -n 's/^sha=//p' client/tools/ci/web.lock)
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "key=world-$web-${{ hashFiles('client/tools/bake/**') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Look for the bake
+        id: have
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: client/assets/world
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - name: Check out the web source at the pin
+        if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: shoal-rat/majo-no-tabitabi
+          ref: ${{ steps.key.outputs.web }}
+          path: web
+          persist-credentials: false
+
+      - if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Bake the world from web ${{ steps.key.outputs.web }}
+        if: steps.have.outputs.cache-hit != 'true'
+        working-directory: client
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          set -o pipefail
+          mkdir -p ../logs
+          (cd ../web && npm ci --no-audit --no-fund)
+          google-chrome --version
+          t0=$SECONDS
+          # SwiftShader renders the game on the CPU while the bake script reads the scene: a small window keeps
+          # those frames cheap (the output does not depend on it), and the timeout leaves room for a slow runner.
+          node tools/bake/bake.mjs --web ../web --size 192x108 --timeout 12600 2>&1 | tee ../logs/bake.log
+          echo "bake: $(( SECONDS - t0 )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          cp .tmp/bake/last-summary.json ../logs/ 2>/dev/null || true
+          find assets/world -type f ! -name 'bake-summary.json' | LC_ALL=C sort | xargs sha256sum > ../logs/world.sha256
+          echo "world aggregate sha256 \`$(sha256sum < ../logs/world.sha256 | cut -d' ' -f1)\` ($(wc -l < ../logs/world.sha256) files)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the bake
+        if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: client/assets/world
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Reused
+        if: steps.have.outputs.cache-hit == 'true'
+        run: echo "world bake reused from cache ${{ steps.key.outputs.key }} (same web commit and bake tools)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the bake log
+        if: always() && steps.have.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: world-bake-log
+          path: logs/
+          retention-days: 14
+
   test:
     name: Headless tests (clean checkout)
+    needs: world
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
@@ -71,11 +154,11 @@ jobs:
           echo "GODOT=$HOME/.cache/majo-godot/godot" >> "$GITHUB_ENV"
 
       - name: Restore the world bake
-        id: world
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: client/assets/world
-          key: world-${{ steps.pins.outputs.web }}-${{ hashFiles('client/tools/bake/**') }}
+          key: ${{ needs.world.outputs.key }}
+          fail-on-cache-miss: true
 
       - name: Restore the import
         id: imp
@@ -97,17 +180,10 @@ jobs:
           CHROME_BIN: /usr/bin/google-chrome
         run: |
           set -o pipefail
-          tools/ci/prepare.sh ${{ steps.world.outputs.cache-hit == 'true' && '--skip-bake' || '' }} 2>&1 | tee ../logs/prepare.log
+          tools/ci/prepare.sh --skip-bake 2>&1 | tee ../logs/prepare.log
           tools/ci/manifest.sh > ../logs/generated.sha256
           echo "### Generated content" >> "$GITHUB_STEP_SUMMARY"
-          echo "web \`${{ steps.pins.outputs.web }}\` · world bake: ${{ steps.world.outputs.cache-hit == 'true' && 'restored (same web commit and bake tools)' || 'baked in this run' }} · aggregate sha256 \`$(tail -1 ../logs/generated.sha256)\`" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Save the world bake
-        if: steps.world.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: client/assets/world
-          key: world-${{ steps.pins.outputs.web }}-${{ hashFiles('client/tools/bake/**') }}
+          echo "web \`${{ steps.pins.outputs.web }}\` · world from the world job · data/gen + world aggregate sha256 \`$(tail -1 ../logs/generated.sha256)\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Import
         working-directory: client
@@ -166,8 +242,8 @@ jobs:
 
   export:
     name: Export candidates (macOS universal, Windows x86_64)
-    needs: test
-    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    needs: [world, test]
+    if: ${{ !cancelled() && needs.world.result == 'success' && needs.test.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     outputs:
@@ -226,11 +302,11 @@ jobs:
           echo "GODOT=$HOME/.cache/majo-godot/godot" >> "$GITHUB_ENV"
 
       - name: Restore the world bake
-        id: world
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: client/assets/world
-          key: world-${{ steps.pins.outputs.web }}-${{ hashFiles('client/tools/bake/**') }}
+          key: ${{ needs.world.outputs.key }}
+          fail-on-cache-miss: true
 
       - name: Restore the import
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -251,7 +327,7 @@ jobs:
           CHROME_BIN: /usr/bin/google-chrome
         run: |
           set -o pipefail
-          tools/ci/prepare.sh ${{ steps.world.outputs.cache-hit == 'true' && '--skip-bake' || '' }} 2>&1 | tee ../logs/prepare.log
+          tools/ci/prepare.sh --skip-bake 2>&1 | tee ../logs/prepare.log
           tools/ci/manifest.sh > ../logs/generated.sha256
 
       - name: Import

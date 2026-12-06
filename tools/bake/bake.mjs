@@ -119,8 +119,10 @@ fs.writeFileSync(scriptFile, page);
 
 console.log(`bake: web ${WEB}\n      out ${OUT}\n      receiver ${RECV}${ONLY.length ? '\n      only ' + ONLY.join(',') : ''}`);
 const t0 = Date.now();
-const child = spawn(process.execPath, ['tools/play.mjs', '--name', 'bake-world', '--script', scriptFile, '--size', '960x540',
-  '--timeout', '5400', '--boot-timeout', '300', '--quality', 'high'], { cwd: WEB, stdio: ['ignore', 'pipe', 'pipe'] });
+// --size: the game's window. The bake reads the scene, not the picture, but the game keeps rendering while the script
+// runs; with software rendering (SwiftShader on CI runners) a small window keeps those frames cheap.
+const child = spawn(process.execPath, ['tools/play.mjs', '--name', 'bake-world', '--script', scriptFile, '--size', opt('size', '960x540'),
+  '--timeout', opt('timeout', '5400'), '--boot-timeout', '300', '--quality', 'high'], { cwd: WEB, stdio: ['ignore', 'pipe', 'pipe'] });
 let tail = '';
 const keep = (d) => { tail = (tail + d.toString()).slice(-20000); };
 child.stdout.on('data', (d) => { keep(d); const s = d.toString(); if (!s.startsWith('result:')) process.stdout.write(s.split('\n').filter((l) => !/^ {1,}/.test(l)).join('\n')); });

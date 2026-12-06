@@ -6,6 +6,7 @@ extends Node
 ##                                                          seconds → the save is written → <dir>/smoke-new.json → quit
 ##   <game> --headless -- --smoke=load --save-dir=<dir>    boot → title lists the save → "continue" → the journey
 ##                                                          loads → compared with smoke-new.json → <dir>/smoke-load.json
+##   A drawn run (no --headless; on this Mac only off-screen, `-- --offscreen`) may add --smoke-shot=<png>.
 ##
 ## Exit code 0 = every check passed, 1 = a check failed or the run timed out (--smoke-timeout=<s>, default 900). The
 ## report names the renderer that ran (a headless run uses the dummy renderer). G._ready adds this node when --smoke is
@@ -85,6 +86,7 @@ func _phase_new() -> void:
 	await _until(func(): return float(sv.state.get("playTime", 0.0)) >= t0 + PLAY_SECONDS, 120.0, "the play clock runs")
 	if P:
 		P.yaw = MARK_YAW
+	await _shot()
 	_check(sv.write(true), "the save is written")
 	var stored = sv.peek()
 	if not _check(stored is Dictionary, "the save file reads back (%s)" % sv.save_path()):
@@ -120,6 +122,19 @@ func _phase_load() -> void:
 	if problems.is_empty():
 		_check(true, "the loaded journey matches the save (quests, flags, place, heading, play time)")
 	_chapter_one()
+
+
+## A drawn run (not headless) with --smoke-shot=<png>: save what the game shows, as evidence that it rendered.
+func _shot() -> void:
+	var path := str(G.params.get("smoke-shot", ""))
+	if path == "" or DisplayServer.get_name() == "headless":
+		return
+	for i in 60:
+		await get_tree().process_frame
+	var img := get_viewport().get_texture().get_image()
+	if _check(img != null and not img.is_empty(), "a frame was drawn (%s)" % [img.get_size() if img else "none"]):
+		_check(img.save_png(path) == OK, "the frame is saved (%s)" % path)
+		report["shot"] = path
 
 
 ## Chapter 1 (the first episode) is running: the apprentice quest is tracked and active, the story has a current step.

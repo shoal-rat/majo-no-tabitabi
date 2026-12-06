@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Launch acceptance of an exported build (docs/systems/ci.md "Launch smoke").
 
-    python3 tools/ci/smoke.py <game binary> <work dir> [--timeout 1200] [-- extra engine args]
+    python3 tools/ci/smoke.py <game binary> <work dir> [--timeout 1200] [--drawn 1] [-- extra engine args]
 
 Runs the binary twice as two separate processes with one fresh save folder (<work dir>/save):
   1. --smoke=new   boot -> title -> new game -> chapter 1 -> save -> quit
   2. --smoke=load  boot -> title -> continue -> the save loads -> compared with run 1
-Both runs are headless (the engine's dummy renderer); each report (core/smoke.gd) names the renderer it ran.
+Both runs are headless (the engine's dummy renderer) unless --drawn 1: then the game renders into a 1x1 px off-screen
+window (`-- --offscreen`; on the maintainer's Mac only inside an LSUIElement wrapper app, docs/systems/ci.md) and the
+first run saves the frame to <work dir>/shot-new.png. Each report (core/smoke.gd) names the renderer it ran.
 The binary finds its pack as exported (next to it, or in the macOS bundle's Resources); release templates do not take
 --main-pack. Writes <work dir>/summary.json and summary.md, prints the summary, exits 0 only when both runs exit 0 with ok reports.
 """
@@ -30,7 +32,8 @@ def main(argv):
     binary, work = os.path.abspath(argv[0]), os.path.abspath(argv[1])
     opts = dict(zip(argv[2::2], argv[3::2]))
     timeout = int(opts.get("--timeout", "1200"))
-    pre = ["--headless"]
+    drawn = opts.get("--drawn", "") not in ("", "0")
+    pre = [] if drawn else ["--headless"]
     save = os.path.join(work, "save")
     shutil.rmtree(save, ignore_errors=True)
     os.makedirs(save, exist_ok=True)
@@ -39,6 +42,8 @@ def main(argv):
         log = os.path.join(work, "godot-%s.log" % phase)
         out = os.path.join(work, "stdout-%s.txt" % phase)
         cmd = [binary] + pre + ["--log-file", log] + extra + ["--", "--smoke=" + phase, "--save-dir=" + save]
+        if drawn:
+            cmd += ["--offscreen"] + (["--smoke-shot=" + os.path.join(work, "shot-new.png")] if phase == "new" else [])
         t0 = time.time()
         with open(out, "w", encoding="utf-8", errors="replace") as fh:
             try:

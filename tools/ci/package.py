@@ -177,7 +177,7 @@ def main():
     with open(sums, "w", encoding="utf-8") as fh:
         for name in sorted(rows):
             fh.write("%s  %s\n" % (rows[name], name))
-    print("%s  %s (%.1f MB, %d entries)" % (digest, os.path.basename(dest), os.path.getsize(dest) / 1048576, len(files)))
+    print("%s  %s (%.1f MiB, %d entries)" % (digest, os.path.basename(dest), os.path.getsize(dest) / 1048576, len(files)))
 
 
 if __name__ == "__main__":
