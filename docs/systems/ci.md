@@ -49,7 +49,8 @@ rebuild from it gives the same `data/gen` byte for byte and an equivalent world 
    are extracted and checked against their SHA-256), the engine notices (`tools/ci/notices.gd`), both exports, and
    `tools/ci/package.py`. Artifacts: the two candidate zips uploaded as they are (`archive: false`, so the artifact is
    byte-identical to the listed SHA-256), plus `export-logs` (export logs, `SHA256SUMS`, notices).
-3. **launch** (macOS and Windows, after a successful export) — download the candidate, check its SHA-256, unpack,
+3. **launch** (macOS and Windows, after a successful export) — download the candidate as the zip it is
+   (`skip-decompress`), check that its SHA-256 equals the one the export job computed, unpack,
    report the signature (`codesign --verify`, `spctl --assess`; `Get-AuthenticodeSignature`), then
    `tools/ci/smoke.py` (below). The job summary carries the smoke table.
 
@@ -82,6 +83,8 @@ summary and the world job lists the world's files.
     mid-animation (game time at capture depends on how fast frames render);
   - 6 of the 7 textures: procedurally drawn canvases, rasterised differently on GPU and CPU;
   - `instances.json`: the per-chunk `bytes` field, empty where an incremental bake reused a chunk.
+  The CI bake (Linux, SwiftShader, run 47617006436) shows the same pattern against both Mac bakes: at most these 20
+  files differ, and everything else is identical.
   The game-facing content is the same, and the tests check it. Within CI every job uses the one cached bake per web
   commit and bake-tools version, so a run is repeatable. Making the bake itself deterministic (a fixed capture time,
   no timestamp or uuid in the output) is a bake change of its own; it is not part of this pipeline.
@@ -143,9 +146,46 @@ Linux). Credentials never go in this file; `tests/test_smoke.gd` checks that the
 
 | Kind | Where | What it proves | Status |
 |---|---|---|---|
-| **CI archive** | the workflow run + its artifacts | a clean checkout builds, tests pass, both packages export, each launches headless on a fresh hosted machine (boot, title, new game, chapter 1, save, quit, relaunch, load) | see the runs below |
-| **Local** | this Mac (Apple Silicon, macOS 27) | the exported macOS binary and pack, headless smoke; render smoke only off-screen inside an `LSUIElement` wrapper (`-- --offscreen`), never a window on the desktop | see below |
+| **CI archive** | the workflow run + its artifacts | a clean checkout builds, tests pass, both packages export, each launches headless on a fresh hosted machine (boot, title, new game, chapter 1, save, quit, relaunch, load) | **passed** (below) |
+| **Local** | this Mac (Apple Silicon, macOS 27) | the exported macOS binary and pack, headless smoke; render smoke only off-screen inside an `LSUIElement` wrapper (`-- --offscreen`), never a window on the desktop | **passed** (below) |
 | **Device** | other real machines (a Windows PC, an Intel Mac, a clean Mac user account) | install from the zip as a player would, Gatekeeper / SmartScreen, a drawn first minute, save and reload | pending: a person's job |
+
+### Results, Dec 6 (code at snapshot `a829eaf`, web 1e5a60f, Godot 4.7.2)
+
+**CI archive**: [run 47619805305](https://github.com/shoal-rat/majo-no-tabitabi/actions/runs/47619805305), all jobs
+green.
+- world: reused from the cache written by the cold bake in run 47617006436 (boot 77 s, bake 137 s on SwiftShader).
+- test: 34 test files, 2509 checks, 0 failures (8.5 min); the tree was clean after the import and after the tests.
+- export: macOS 30 s, Windows 4 s, with no `ERROR` lines.
+- launch on `macos-latest` (macOS 26, arm64): universal binary (x86_64 + arm64), ad-hoc signature valid, Gatekeeper
+  rejects it (expected). Smoke PASS: new 8.9 s, load 4.8 s.
+- launch on `windows-latest`: `NotSigned` (expected). Smoke PASS: new 10.7 s, load 7.1 s.
+- Both launches are headless (dummy renderer, nothing drawn); the report says so.
+
+| CI artifact | SHA-256 |
+|---|---|
+| `majo-client-0.1.0+a829eaf-macos-universal.zip` (478.5 MiB) | `ffbbae955b4618dabe531e29ef0b2f41ab32690435f4a5963cab23920cca16ec` |
+| `majo-client-0.1.0+a829eaf-windows-x86_64.zip` (457.2 MiB) | `6eba4f20bfbfa403bc60bbc3efeb8140e3d2233f5c4639a938eb914d5fc74247` |
+
+**Local** (this Mac, Apple M5): a clean clone of the same snapshot, generated content rebuilt (the world baked on
+Metal):
+- prepare 54 s, import 125 s; the tree was clean after the import.
+- Tests: 34 files, 2509 checks, 0 failures.
+- Exports: macOS 39 s, Windows 7 s.
+- The packaged macOS candidate: `codesign --verify` passes (ad-hoc, hardened runtime) and Gatekeeper rejects it.
+  Headless smoke PASS.
+- Render smoke PASS on the candidate's app inside an `LSUIElement` copy, off-screen: Metal on the Apple M5, new game
+  → chapter 1 drawn, a frame saved.
+
+The local zips differ from the CI ones (for example `ef1c9718…` vs `ffbbae95…` for macOS) only because the world inside
+differs (see Determinism); the packaging itself is deterministic.
+
+**Device**: pending. Nobody has yet installed either zip on a real Windows PC, an Intel Mac or a clean macOS account.
+
+Every failure on the way to green was fixed in the code, not retried:
+- the world bake did not fit in the test job (it got its own job and the render gate);
+- download-artifact unzipped the candidate;
+- two dice-dependent checks: `test_life_small` butterflies, and `test_wilds_puzzles` bramble burnout.
 
 ## Signing and distribution gaps
 
