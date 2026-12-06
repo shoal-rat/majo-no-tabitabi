@@ -1,30 +1,46 @@
 extends Node
-## cast — the journey's story people (web src/story/episode-cast.js, G.npcs): her father and mother, the examining
-## witch, Fran, Saya and the innkeeper. Each stands at an anchor the current story step picks (homes(step)); a person
-## loads (threaded) when she comes within 140 m and is let go beyond 165 m, faces her within 7 m, and Saya / Fran ride a
-## broom when a scene puts them in the air (air_pose). Accessories are joints of the models: the brooch on her, the
-## apprentice hat on Saya. The story system ticks this (S update order: cast first). docs/systems/story.md "Cast".
+## cast — the journey's story people (web src/story/episode-cast.js @079f11a, G.npcs): her father and mother, the
+## examining witch, Fran, Saya and the innkeeper; episode two's people of the City of Magic (gate guard, jeweller, the
+## grand inn's clerk, the old witch, three residents, a roof neighbour); episode three's (the flower girl, the two guards of
+## 塔冠之国, the young one again out of uniform, the walker in the rain, the bookseller); and any person the client's story
+## layer adds (data/story/cast.json). Most reuse a journey body recoloured per material slot (CAST_TINT multiplies,
+## CAST_HAIR / CAST_SET set a colour outright). Each stands at an anchor the current story step picks (homes(step)); a
+## person loads (threaded) within 140 m and is let go beyond 165 m, faces her within 7 m, and the flyers ride a broom when
+## a scene puts them in the air (air_pose). Accessories are joints of the models: the brooch on her, the apprentice hat on
+## Saya. The story system ticks this (S update order: cast first). docs/systems/story.md "Cast".
 ##
 ##   var C = G.sys("cast")
-##   C.get_npc(id) → {id, pos, anchor, air, yaw, actor …} · C.actor(id) · C.is_present(id) · C.pos_of(id) → Vector3 | null
-##   C.stage(force) · C.air_pose(id, pos, yaw, airborne) · C.stand_point(id, anchor) · C.gesture(id, state)
-##   C.accessories() · C.homes(step_id) · C.list
+##   C.get_npc(id) → Npc {id, pos, anchor, air, yaw, actor, pose, still, age …} · C.actor(id) · C.is_present(id)
+##   C.pos_of(id) → Vector3 | null · C.stage(force) · C.air_pose(id, pos, yaw, airborne) · C.walk_pose(id, pos, yaw)
+##   C.set_pose(id, pose) · C.respawn(id) · C.saya_hat() · C.stand_point(id, anchor) · C.gesture(id, state)
+##   C.accessories() · C.homes(step_id) · C.list · static C.set_colour(actor, regex, hex)
 
 const DIR := "res://assets/web/models/journey/"
+const Travellers = preload("res://systems/errands/travellers.gd")
+## the web's cast when data/gen is absent (episode one's people)
 const ASSETS := {
-	"father": ["char_elaina_father", "elaina_father.glb"],
-	"mother": ["char_elaina_mother", "elaina_mother.glb"],
-	"exam": ["char_exam_witch", "exam_witch.glb"],
-	"fran": ["char_fran", "fran.glb"],
-	"saya": ["char_saya", "saya.glb"],
-	"innkeeper": ["char_innkeeper", "innkeeper.glb"],
+	"father": "char_elaina_father", "mother": "char_elaina_mother", "exam": "char_exam_witch", "fran": "char_fran",
+	"saya": "char_saya", "innkeeper": "char_innkeeper",
 }
+## episode three's steps at 塔冠之国 and of the grey return (web CROWN_STEPS / GREY_STEPS)
+const CROWN_STEPS := ["crown", "stopped", "contraband", "tour", "inn", "dawnGate"]
+const GREY_STEPS := ["grey", "field", "rain", "paper"]
+## whole-episode poses of the episode-three cast (the girl and her brother sit in the flowers; the walker carries)
+const POSE_ALL := {"flowerGirl": "sit_ground", "brother": "sit_ground", "walker": "carry"}
+## Saya through episode two (step → anchor) and her sitting poses per step
+const SAYA := {"collision": "roof", "repair": "roof", "heal": "roof",
+	"inquire": "innDesk", "jeweller": "innDesk", "grandInn": "innDesk", "roofWindow": "innDesk", "lodge": "innDesk",
+	"search": "roof", "searchEnd": "roof", "room": "innRoom",
+	"teach": "practice", "course": "practice", "stopStart": "practice", "letGo": "practice", "praise": "practice",
+	"bottle": "practice", "wrists": "practice", "residents": "innDesk", "clue": "innDesk",
+	"return": "innRoom", "hat": "innRoom", "lastNight": "innRoom", "depart": "gate"}
+const POSES := {"saya": {"room": "sit", "return": "sit", "hat": "sit", "lastNight": "sit", "teach": "sit_ground"}}
+## on the edge of the bed in Elaina's room (the cheap inn's east bed, its top ~0.8 m)
+const SAYA_BED := Vector2(-2115.55, -522.2)
 const SPAWN_R := 140.0
 const ERASE_R := 165.0
 const FACE_R := 7.0
 const ENROLLED := ["invitation", "storm", "honest", "practice", "duel", "invest"]
-const SAYA_AT := {"collision": "roof", "repair": "roof", "inquire": "innDesk", "lodge": "innDesk", "teach": "practice",
-	"course": "practice", "praise": "practice", "clue": "innRoom", "return": "innRoom", "hat": "innRoom", "depart": "gate"}
 
 var list: Array = []
 var by_id: Dictionary = {}
@@ -32,6 +48,11 @@ var _last_tag := ""
 var _faces: Dictionary = {}
 var _hold: Dictionary = {}     # path -> PackedScene (keeps finished threaded loads in the cache)
 var _root: Node3D
+var tint: Dictionary = {}      # id -> [[regex, hex]] multiplied (web CAST_TINT)
+var hair: Dictionary = {}      # id -> hex set outright on /Hair/ (web CAST_HAIR)
+var paint_set: Dictionary = {} # id -> [[regex, hex]] set outright (web CAST_SET)
+var flyers: Array = ["saya", "fran", "roofFlyer"]
+var client_homes: Dictionary = {}   # id -> {quest.step | quest | "*": anchor} from the story layer (data/story/cast.json)
 
 
 class Npc:
@@ -42,7 +63,12 @@ class Npc:
 	var pos := Vector3.ZERO
 	var anchor = null          # String or null (not placed)
 	var air := false
+	var walking := false       # moved by the story (walk_pose): faces where it walks
 	var yaw := 0.0
+	var pose = null            # the step's full-body loop (sit, sit_ground, carry …) or null (idle)
+	var posed = null           # the loop the actor plays now
+	var still := false         # the grey field's girl and her brother: no turning to her (flowers_beats dress)
+	var age := 0.0
 	var actor: Actor = null
 	var holder: Node3D = null  # the node in the world: the actor and her broom
 	var broom: Node3D = null
@@ -51,17 +77,48 @@ class Npc:
 
 
 func setup() -> void:
-	for id in ASSETS:
-		var n := Npc.new()
-		n.id = id
-		n.asset = ASSETS[id][0]
-		n.path = DIR + ASSETS[id][1]
-		list.append(n)
-		by_id[id] = n
+	var jc = G.data("journey-cast", {})
+	var assets: Dictionary = jc.get("CAST_ASSETS", ASSETS) if jc is Dictionary and jc.get("CAST_ASSETS") is Dictionary else ASSETS
+	if jc is Dictionary:
+		tint = jc.get("CAST_TINT", {}) if jc.get("CAST_TINT") is Dictionary else {}
+		hair = jc.get("CAST_HAIR", {}) if jc.get("CAST_HAIR") is Dictionary else {}
+		paint_set = jc.get("CAST_SET", {}) if jc.get("CAST_SET") is Dictionary else {}
+		if jc.get("CAST_FLYERS") is Array:
+			flyers = jc.CAST_FLYERS.duplicate()
+	for id in assets:
+		_add(str(id), str(assets[id]))
+	# the client's own people (story layer): {id: {asset, tint, hair, set, flyer, homes}}
+	var own = G.data("story/cast", {})
+	if own is Dictionary:
+		for id in own:
+			var d = own[id]
+			if not (d is Dictionary) or by_id.has(id):
+				continue
+			_add(str(id), str(d.get("asset", "char_innkeeper")))
+			if d.get("tint") is Array:
+				tint[id] = d.tint
+			if d.get("hair") != null:
+				hair[id] = d.hair
+			if d.get("set") is Array:
+				paint_set[id] = d.set
+			if d.get("flyer", false):
+				flyers.append(id)
+			if d.get("homes") is Dictionary:
+				client_homes[id] = d.homes
+	G.on("dialogue:end", func(_e): end_talk())
 	var raw = _json("res://assets/world/anchors.json")
 	if raw is Dictionary and raw.get("anchors") is Dictionary:
 		for k in raw.anchors:
 			_faces[k] = float(raw.anchors[k].get("face", 0.0))
+
+
+func _add(id: String, asset: String) -> void:
+	var n := Npc.new()
+	n.id = id
+	n.asset = asset
+	n.path = DIR + asset.trim_prefix("char_") + ".glb"
+	list.append(n)
+	by_id[id] = n
 
 
 static func _json(path: String):
@@ -85,17 +142,49 @@ func homes(step: String) -> Dictionary:
 		fran = "franTrial"
 	elif active == "apprentice" and ENROLLED.has(step):
 		fran = "franLesson" if step == "invitation" else "franTrial"
+	var city: bool = Q != null and Q.is_done("apprentice")
+	var ep3: bool = active == "flowers"
+	var ep3_done: bool = Q != null and Q.is_done("flowers")
+	var fl = S.flowers if S else null
+	var guard_left: bool = fl != null and bool(fl.get("guard_left"))
+	# after episode two she stays in her city, by the gate (episode three included)
 	var saya = null
-	if active != "apprentice":
-		saya = SAYA_AT.get(step, null if active != null else "gate")
-	return {
+	if active == "mages":
+		saya = SAYA.get(step, null)
+	elif active != "apprentice":
+		saya = "gate"
+	var out := {
 		"mother": "farewell" if step == "promise" else "home",
 		"father": "farewell" if step == "promise" else "home",
 		"exam": "townWitch",
 		"fran": fran,
 		"innkeeper": "shop",
 		"saya": saya,
+		# the people of the City of Magic in episode two (they stay in town afterwards)
+		"gateGuard": "gateGuard" if city else null,
+		"jeweller": "jeweller" if city else null,
+		"clerk": "grandInn" if city else null,
+		"oldWitch": "oldWitch" if city else null,
+		"resident1": "resident1" if city else null,
+		"resident2": "resident2" if city else null,
+		"resident3": "resident3" if city else null,
+		"roofFlyer": "market" if active == "mages" and step == "roofs" else null,
+		# episode three: the girl sits in the flower sea all through it; the guards at 塔冠之国's north gate (the young
+		# one walks off mid-scene and is gone the next day); the young one again beside her in the grey field; the walker
+		# in the rain; half a year on, a bookstall (it stays, like the senior guard)
+		"flowerGirl": "flowerGirl" if ep3 else null,
+		"youngGuard": "youngGuard" if ep3 and (step == "crown" or (step == "stopped" and not guard_left)) else null,
+		"seniorGuard": "seniorGuard" if (ep3 and CROWN_STEPS.has(step)) or ep3_done else null,
+		"brother": "brother" if ep3 and GREY_STEPS.has(step) else null,
+		"walker": "walker" if ep3 and step == "rain" else null,
+		"bookseller": "bookstall" if (ep3 and step == "paper") or ep3_done else null,
 	}
+	# the client layer's people: {"quest.step": anchor} wins over {"quest": anchor} over {"*": anchor}
+	for id in client_homes:
+		var h: Dictionary = client_homes[id]
+		var k := "%s.%s" % [active, step]
+		out[id] = h.get(k, h.get(str(active), h.get("*", null)))
+	return out
 
 
 ## Where a person stands at an anchor. A point moved aside from the anchor is set down on the surface under it.
@@ -117,14 +206,22 @@ func stand_point(id: String, anchor_name: String) -> Vector3:
 	if id == "fran" and anchor_name == "franTrial":
 		out.x += 3.0
 		out.z -= 1.0
+	var n: Npc = by_id.get(id)
+	var seated: bool = id == "saya" and anchor_name == "innRoom" and n != null and n.pose == "sit"
+	if seated:
+		out.x = SAYA_BED.x
+		out.z = SAYA_BED.y
 	if (out.x != a.x or out.z != a.z) and S:
 		out.y = S.ground(out.x, out.z, a.y + 0.75)
+	if seated:
+		out.y += 0.36
 	return out
 
 
 func _locate(n: Npc, anchor_name) -> void:
 	n.anchor = anchor_name
 	n.air = false
+	n.walking = false
 	if anchor_name == null:
 		return
 	n.pos = stand_point(n.id, str(anchor_name))
@@ -142,6 +239,8 @@ func stage(force := false) -> void:
 		_last_tag = tag
 		var spots := homes(step)
 		for n in list:
+			var poses: Dictionary = POSES.get(n.id, {})
+			n.pose = poses.get(step, POSE_ALL.get(n.id) if POSE_ALL.has(n.id) and spots.get(n.id) != null else null)
 			_locate(n, spots.get(n.id))
 
 
@@ -152,6 +251,51 @@ func air_pose(id: String, place: Vector3, yaw: float, airborne: bool) -> void:
 	n.pos = place
 	n.yaw = yaw
 	n.air = airborne
+
+
+## A walking member of the cast (episode three's walker, the young guard leaving): the story moves them, the actor keeps
+## its loop (its pose, e.g. carry / walk).
+func walk_pose(id: String, place: Vector3, yaw: float) -> void:
+	var n: Npc = by_id.get(id)
+	if n == null or n.anchor == null:
+		return
+	n.pos = place
+	n.yaw = yaw
+	n.walking = true
+
+
+## Dialogue hook 'pose:who=pose' (mages_beats): a full-body loop for the rest of the scene ("" / null: the step's).
+func set_pose(id: String, pose) -> void:
+	var n: Npc = by_id.get(id)
+	if n == null:
+		return
+	var want: String = str(pose) if pose != null and str(pose) != "" else (str(n.pose) if n.pose != null else "idle")
+	if n.actor == null:
+		if pose != null and str(pose) != "":
+			n.pose = str(pose)
+		return
+	n.actor.play(want, {"restart": true})
+	n.posed = want
+
+
+## Drop a member's model now; the next tick builds it again (dressed for the current step: flowers_beats dress()).
+func respawn(id: String) -> void:
+	var n: Npc = by_id.get(id)
+	if n:
+		_erase(n)
+
+
+## The hat scene puts the spare hat on Saya mid-scene (the flag itself comes with the step's grant).
+func saya_hat() -> void:
+	var n: Npc = by_id.get("saya")
+	if n and n.actor:
+		set_accessory(n.actor, "Journey_ApprenticeHat", true)
+
+
+## After a scene the people in it go back to the step's pose (a kneel in a dialogue does not stick).
+func end_talk() -> void:
+	for n in list:
+		n.posed = null
 
 
 func _world_root() -> Node3D:
@@ -188,16 +332,33 @@ func _spawn(n: Npc) -> void:
 	n.holder.add_child(a)
 	n.holder.global_position = n.pos
 	a.fidgets = true
-	a.play("idle")
+	n.posed = null
+	n.still = false
+	n.age = 0.0
+	a.play(str(n.pose) if n.pose != null else "idle")
 	if n.id == "fran":
 		a.attach(PlayerProps.wand(), "handR", Vector3(-0.075, -0.025, 0), Vector3(PI / 2, 0, -0.25))
-	if n.id == "saya" or n.id == "fran":
+	if flyers.has(n.id):
 		n.broom = PlayerProps.broom()
 		n.broom.position = Broom.SEAT
 		n.broom.visible = false
 		n.holder.add_child(n.broom)
+	if tint.has(n.id):
+		var own := {}
+		for m in Travellers.paint(a, tint[n.id]):
+			own[m] = true
+		a.set_meta("cast_own", own)
+	if hair.get(n.id) != null:
+		set_colour(a, "Hair", int(hair[n.id]))
+	for r in paint_set.get(n.id, []):
+		set_colour(a, str(r[0]), int(r[1]))
 	n.cur_yaw = _faces.get(n.anchor, 0.0) if n.anchor != null else 0.0
 	accessories()
+	if n.id == "flowerGirl":
+		set_accessory(a, "Journey_ApprenticeHat", false)
+	var S = _S()
+	if S and S.flowers and S.flowers.has_method("dress"):
+		S.flowers.dress(n, func(re: String, hex: int): set_colour(a, re, hex))
 
 
 func _erase(n: Npc) -> void:
@@ -226,13 +387,40 @@ func tick(dt: float) -> void:
 		if a == null:
 			continue
 		var airborne: bool = n.air
+		var loop: String = str(n.pose) if n.pose != null else "idle"
 		if n.broom and n.broom.visible != airborne:
 			n.broom.visible = airborne
-			a.play("sit_broom" if airborne else "idle")
-		n.holder.global_position = n.pos
-		var yaw: float = n.yaw if airborne else (atan2(p.x - n.pos.x, p.z - n.pos.z) if distance < FACE_R else float(_faces.get(n.anchor, 0.0)))
+			a.play("sit_broom" if airborne else loop)
+			n.posed = "sit_broom" if airborne else loop
+		if not airborne and n.posed != loop and not _talking():
+			n.posed = loop
+			a.play(loop)
+		# on the bed's edge she faces the room; to kneel or bow she gets down onto the floor in front of the bed
+		var seated: bool = n.pose == "sit" and n.anchor == "innRoom"
+		var off_bed: bool = seated and (a.current == "kneel" or a.current == "bow")
+		var at: Vector3 = n.pos
+		if off_bed:
+			at.x -= 0.72   # the floor in front of the bed (she sits facing -x)
+			at.y -= 0.36
+		n.holder.global_position = at
+		var yaw: float
+		if airborne or n.walking:
+			yaw = n.yaw
+		elif n.still:
+			yaw = float(_faces.get(n.anchor, 0.0))
+		elif seated and not off_bed:
+			yaw = -PI / 2
+		elif distance < FACE_R:
+			yaw = atan2(p.x - n.pos.x, p.z - n.pos.z)
+		else:
+			yaw = float(_faces.get(n.anchor, 0.0))
 		n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
 		n.holder.rotation = Vector3(0, n.cur_yaw, 0)
+
+
+func _talking() -> bool:
+	var S = _S()
+	return S != null and S.dialogue != null and S.dialogue.active
 
 
 # ---- queries --------------------------------------------------------------------------------------------------------------
@@ -308,6 +496,36 @@ static func set_accessory(a: Actor, joint: String, on: bool) -> void:
 		var nd := a.model.find_child(joint, true, false)
 		if nd is Node3D:
 			nd.scale = Vector3.ONE * k
+
+
+## Set a colour outright on the material slots whose names match `re` (web episode-cast hair(): a tint only multiplies,
+## the old witch's grey cannot come from red). The actor gets its own copies of those materials.
+static func set_colour(a: Actor, re: String, hex: int) -> void:
+	if a == null or a.model == null:
+		return
+	var rx := RegEx.new()
+	if rx.compile(re) != OK:
+		return
+	var col := Color.hex((hex << 8) | 0xff)
+	for mi: MeshInstance3D in a.model.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var cur := mi.get_active_material(i)
+			if not (cur is ShaderMaterial):
+				continue
+			var src: Material = mi.mesh.surface_get_material(i)
+			var nm := src.resource_name if src else cur.resource_name
+			if not rx.search(nm):
+				continue
+			# the look's converted materials are shared by every actor of the asset: change only this actor's own copies
+			var mine: Dictionary = a.get_meta("cast_own", {})
+			var own: ShaderMaterial = cur if mine.has(cur) else (cur as ShaderMaterial).duplicate()
+			mine[own] = true
+			a.set_meta("cast_own", mine)
+			var c = own.get_shader_parameter("albedo")
+			own.set_shader_parameter("albedo", Color(col.r, col.g, col.b, c.a if c is Color else 1.0))
+			mi.set_surface_override_material(i, own)
 
 
 ## The accessory's scale (tests): 1 shown, ~0 hidden, -1 when the model has no such joint.

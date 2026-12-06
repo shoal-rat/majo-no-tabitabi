@@ -1,7 +1,8 @@
 extends Node
 ## quests — the quest engine (web src/story/quests.js). Quests are ordered steps; a step completes on a polled check
 ## (4× a second while playing), on an event (`on`), or from a talk / scripted beat that calls advance(). State lives in
-## the save: state.quests[id] = {state: "active" | "done", step, vars}. A step's enter(c) runs again on load
+## the save: state.quests[id] = {state: "active" | "done", step, sid, vars} (sid = the step's id: a save resumes at that id
+## when steps are later inserted before it, restore_all()). A step's enter(c) runs again on load
 ## (c.restore = true), so a save made at any step rebuilds its world. docs/systems/story.md "Quests".
 ##
 ## The steps' data (id, npc, anchor, action, prompt, grant) is the web's own (data/gen/quests.json, makeQuests(S));
@@ -15,6 +16,7 @@ extends Node
 ## Events: "quest:started" {id}, "quest:updated" {id, step}, "quest:completed" {id}.
 
 const Defs = preload("res://systems/quests/questdefs.gd")
+const StoryLayer = preload("res://systems/story/layer.gd")
 
 var defs: Dictionary = {}     # id -> {main, chapter, next, prev, steps: [step dict + logic Callables]}
 var order: Array = []
@@ -55,6 +57,17 @@ func _build() -> void:
 		logic.attach_quest(id, q)
 		defs[id] = q
 		order.append(id)
+	# the client's own steps and chapters (data/story/, systems/story/layer.gd)
+	StoryLayer.merge(defs, order, logic)
+
+
+## Build the definitions again (a test switching a client layer step on / off) and put every saved quest back on its
+## step id.
+func rebuild() -> void:
+	_build()
+	remap_steps()
+	entered.clear()
+	refresh()
 
 
 func _st(id: String):
@@ -136,7 +149,7 @@ func start(id: String, opts: Dictionary = {}) -> bool:
 	var d = defs.get(id)
 	if d == null or G.sys("save") == null or _st(id) != null:
 		return false
-	_quests()[id] = {"state": "active", "step": 0, "vars": {}}
+	_quests()[id] = {"state": "active", "step": 0, "sid": _sid_at(d, 0), "vars": {}}
 	var story = G.sys("story")
 	if not d.get("main", false) and opts.get("track", false) and story:
 		var ss = story.story_state()
@@ -175,6 +188,7 @@ func advance(id: String, to = null) -> bool:
 	if nxt >= steps.size():
 		return complete(id)
 	s["step"] = nxt
+	s["sid"] = _sid_at(d, nxt)
 	G.emit("quest:updated", {"id": id, "step": nxt})
 	_enter(id, false)
 	refresh()
@@ -196,6 +210,7 @@ func complete(id: String, opts: Dictionary = {}, skipped := false) -> bool:
 	_exit(id)
 	s["state"] = "done"
 	s["step"] = d.steps.size()
+	s.erase("sid")
 	var story = G.sys("story")
 	if story and story.story_state().get("tracked") == id:
 		story.story_state()["tracked"] = null
@@ -331,12 +346,63 @@ func refresh() -> void:
 	_marker_key = null
 
 
-## Re-enter every active step (a load).
+## Re-enter every active step (a load). A step list that changed since the save (steps inserted before it, a client
+## layer step switched off) finds the saved step again by its id (sid); a save without sid keeps its index.
 func restore_all() -> void:
+	remap_steps()
 	entered.clear()
 	for id in active():
 		_enter(id, true)
 	refresh()
+
+
+func _sid_at(d: Dictionary, i: int):
+	var steps: Array = d.get("steps", [])
+	return str(steps[i].get("id", "")) if i >= 0 and i < steps.size() else null
+
+
+## The index of step `sid` in quest `id`, or -1.
+func index_of(id: String, sid: String) -> int:
+	var steps: Array = defs.get(id, {}).get("steps", [])
+	for k in steps.size():
+		if str(steps[k].get("id", "")) == sid:
+			return k
+	return -1
+
+
+## Every active quest whose saved index no longer points at its saved step id moves to that id (web restoreAll).
+func remap_steps() -> int:
+	var moved := 0
+	for id in order:
+		var s = _st(id)
+		if s == null or s.get("state") != "active" or not (s.get("sid") is String):
+			continue
+		if _sid_at(defs[id], int(s.get("step", 0))) == s.sid:
+			continue
+		var k := index_of(id, s.sid)
+		if k < 0:
+			k = _resume_after(id, str(s.sid))
+		if k >= 0:
+			s["step"] = k
+			s["sid"] = _sid_at(defs[id], k)
+			moved += 1
+	return moved
+
+
+## A saved client step that is no longer in the list (its layer row switched off): the web step it was inserted
+## after / before, so the journey goes on from there.
+func _resume_after(id: String, sid: String) -> int:
+	var ins = G.data("story/steps", {})
+	for row in (ins.get("inserts", []) if ins is Dictionary else []):
+		if not (row is Dictionary) or str(row.get("quest", "")) != id:
+			continue
+		for sd in row.get("steps", []):
+			if sd is Dictionary and str(sd.get("id", "")) == sid:
+				if row.has("before"):
+					return index_of(id, str(row.before))
+				var k := index_of(id, str(row.get("after", "")))
+				return k + 1 if k >= 0 else -1
+	return -1
 
 
 ## Test hook: jump to quest `id` (step index or id), granting what earlier quests and steps would have given.
@@ -371,12 +437,13 @@ func debug_skip_to(id: String, step = 0) -> bool:
 	for i in target:
 		if story:
 			story.grant(d.steps[i].get("grant"))
-	_quests()[id] = {"state": "active", "step": target, "vars": {}}
+	_quests()[id] = {"state": "active", "step": target, "sid": _sid_at(d, target), "vars": {}}
 	entered.erase(id)
 	if story:
 		story.apply_world()
 	_enter(id, true)
 	G.emit("quest:updated", {"id": id, "step": target})
+	G.emit("quest:skipped", {"id": id, "step": target})
 	refresh()
 	return true
 

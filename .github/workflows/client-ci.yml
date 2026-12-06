@@ -1,0 +1,490 @@
+name: Client CI
+
+# The Godot client (docs/systems/ci.md). Every run starts from a clean checkout: Godot 4.7.2 and the web source are
+# pinned (tools/ci/godot.lock, tools/ci/web.lock), the generated content is rebuilt from that web commit, and the
+# headless tests run on it. Export and launch acceptance are separate jobs. Candidates are CI artifacts only: no
+# release, no Pages, no secrets.
+on:
+  push:
+    branches: [godot-client, 'godot-client-*']
+  pull_request:
+    branches: [godot-client]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  world:
+    name: World bake (only when the web pin or the bake tools change)
+    runs-on: ubuntu-24.04
+    # the web game runs in headless Chrome on SwiftShader (no GPU): minutes on a laptop GPU, much longer here
+    timeout-minutes: 240
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - name: Check out the client
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: client
+          persist-credentials: false
+
+      - name: Cache key
+        id: key
+        run: |
+          web=$(sed -n 's/^sha=//p' client/tools/ci/web.lock)
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "key=world-$web-${{ hashFiles('client/tools/bake/**', 'client/tools/ci/world-check.sh', 'client/tools/ci/world.sha256') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Look for the bake
+        id: have
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: client/assets/world
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - name: Check out the web source at the pin
+        if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: shoal-rat/majo-no-tabitabi
+          ref: ${{ steps.key.outputs.web }}
+          path: web
+          persist-credentials: false
+
+      - if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Bake the world from web ${{ steps.key.outputs.web }}
+        if: steps.have.outputs.cache-hit != 'true'
+        working-directory: client
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          set -o pipefail
+          mkdir -p ../logs
+          (cd ../web && npm ci --no-audit --no-fund)
+          # CanvasKit (Skia in WebAssembly) draws the page's 2D canvases the same way on every machine
+          npm ci --prefix tools/bake --no-audit --no-fund
+          google-chrome --version
+          t0=$SECONDS
+          # SwiftShader renders the game on the CPU while the bake script reads the scene: a small window keeps
+          # those frames cheap (the output does not depend on it), and the timeout leaves room for a slow runner.
+          node tools/bake/bake.mjs --web ../web --size 192x108 --timeout 12600 2>&1 | tee ../logs/bake.log
+          echo "bake: $(( SECONDS - t0 )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          cp .tmp/bake/last-summary.json ../logs/ 2>/dev/null || true
+          cp -R assets/world/textures ../logs/textures   # the canvas textures, to look at if the comparison fails
+
+      - name: Compare the bake with tools/ci/world.sha256
+        if: steps.have.outputs.cache-hit != 'true'
+        working-directory: client
+        run: |
+          # the bake is deterministic, so a fresh one must equal the recorded files byte for byte (a failure lists them)
+          set -o pipefail
+          tools/ci/world-check.sh --out ../logs/world.sha256 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the bake
+        if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: client/assets/world
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Reused
+        if: steps.have.outputs.cache-hit == 'true'
+        run: echo "world bake reused from cache ${{ steps.key.outputs.key }} (same web commit and bake tools)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the bake log
+        if: always() && steps.have.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: world-bake-log
+          path: logs/
+          retention-days: 14
+
+  test:
+    name: Headless tests (clean checkout)
+    needs: world
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - name: Check out the client
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: client
+          persist-credentials: false
+
+      - name: Read the pins
+        id: pins
+        working-directory: client
+        run: |
+          echo "web=$(sed -n 's/^sha=//p' tools/ci/web.lock)" >> "$GITHUB_OUTPUT"
+          echo "godot=$(sed -n 's/^version=//p' tools/ci/godot.lock)" >> "$GITHUB_OUTPUT"
+          mkdir -p ../logs
+
+      - name: Check out the web source at the pin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: shoal-rat/majo-no-tabitabi
+          ref: ${{ steps.pins.outputs.web }}
+          path: web
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Web dependencies and tools
+        run: |
+          (cd web && npm ci --no-audit --no-fund)
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg; }
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libmp3lame
+          google-chrome --version
+
+      - name: Godot cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/majo-godot
+          key: godot-editor-${{ hashFiles('client/tools/ci/godot.lock') }}
+
+      - name: Godot ${{ steps.pins.outputs.godot }} (official build, SHA-512 checked)
+        working-directory: client
+        run: |
+          tools/ci/fetch-godot.sh editor ~/.cache/majo-godot
+          echo "GODOT=$HOME/.cache/majo-godot/godot" >> "$GITHUB_ENV"
+
+      - name: Restore the world bake
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: client/assets/world
+          key: ${{ needs.world.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Restore the import
+        id: imp
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            client/.godot
+            client/assets/web
+            client/assets/world/**/*.import
+          key: import-${{ steps.pins.outputs.godot }}-${{ steps.pins.outputs.web }}-${{ hashFiles('client/tools/bake/**', 'client/tools/sync-web-assets.sh', 'client/tools/convert-data.mjs', 'client/project.godot', 'client/**/*.import') }}
+          restore-keys: |
+            import-${{ steps.pins.outputs.godot }}-${{ steps.pins.outputs.web }}-
+            import-${{ steps.pins.outputs.godot }}-
+
+      - name: Generated content from web ${{ steps.pins.outputs.web }}
+        working-directory: client
+        env:
+          MAJO_WEB: ../web
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          set -o pipefail
+          tools/ci/prepare.sh --skip-bake 2>&1 | tee ../logs/prepare.log
+          tools/ci/manifest.sh > ../logs/generated.sha256
+          echo "### Generated content" >> "$GITHUB_STEP_SUMMARY"
+          echo "web \`${{ steps.pins.outputs.web }}\` · world from the world job · data/gen + world aggregate sha256 \`$(tail -1 ../logs/generated.sha256)\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Import
+        working-directory: client
+        run: |
+          set -o pipefail
+          t0=$SECONDS
+          "$GODOT" --headless --path . --import 2>&1 | tee ../logs/import.log | tail -20
+          echo "import: $(( SECONDS - t0 )) s (cache: ${{ steps.imp.outputs.cache-hit == 'true' && 'exact' || steps.imp.outputs.cache-matched-key != '' && 'partial' || 'cold' }})" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the import
+        if: steps.imp.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            client/.godot
+            client/assets/web
+            client/assets/world/**/*.import
+          key: ${{ steps.imp.outputs.cache-primary-key }}
+
+      - name: The tree is clean after the import
+        working-directory: client
+        run: tools/ci/clean-tree.sh "after the import"
+
+      - name: Headless tests
+        working-directory: client
+        run: |
+          t0=$SECONDS
+          set +e
+          GODOT="$GODOT" tools/test.sh > ../logs/tests.log 2>&1
+          code=$?
+          set -e
+          grep -E '^(PASS|FAIL) |^tests: ' ../logs/tests.log || true
+          grep -E 'FAILED:' ../logs/tests.log || true
+          {
+            echo "### Headless tests"
+            echo '```'
+            grep -E '^tests: ' ../logs/tests.log || echo "no summary line (exit $code)"
+            grep -E '^FAIL |FAILED:' ../logs/tests.log | head -40 || true
+            echo '```'
+            echo "exit $code, $(( SECONDS - t0 )) s"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - name: The tree is clean after the tests
+        if: ${{ !cancelled() }}
+        working-directory: client
+        run: tools/ci/clean-tree.sh "after the tests"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-logs
+          path: logs/
+          retention-days: 14
+
+  export:
+    name: Export candidates (macOS universal, Windows x86_64)
+    needs: [world, test]
+    if: ${{ !cancelled() && needs.world.result == 'success' && needs.test.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    outputs:
+      mac: ${{ steps.pack.outputs.mac }}
+      win: ${{ steps.pack.outputs.win }}
+      mac_sha256: ${{ steps.pack.outputs.mac_sha256 }}
+      win_sha256: ${{ steps.pack.outputs.win_sha256 }}
+    steps:
+      - name: Check out the client
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: client
+          persist-credentials: false
+
+      - name: Read the pins
+        id: pins
+        working-directory: client
+        run: |
+          echo "web=$(sed -n 's/^sha=//p' tools/ci/web.lock)" >> "$GITHUB_OUTPUT"
+          echo "godot=$(sed -n 's/^version=//p' tools/ci/godot.lock)" >> "$GITHUB_OUTPUT"
+          mkdir -p ../logs
+
+      - name: Check out the web source at the pin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: shoal-rat/majo-no-tabitabi
+          ref: ${{ steps.pins.outputs.web }}
+          path: web
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Web dependencies and tools
+        run: |
+          (cd web && npm ci --no-audit --no-fund)
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg; }
+
+      - name: Godot cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/majo-godot
+          key: godot-editor-${{ hashFiles('client/tools/ci/godot.lock') }}
+
+      - name: Export templates cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/godot/export_templates/4.7.2.stable
+          key: godot-templates-${{ hashFiles('client/tools/ci/godot.lock') }}
+
+      - name: Godot and export templates (official, SHA-512 checked)
+        working-directory: client
+        run: |
+          tools/ci/fetch-godot.sh editor ~/.cache/majo-godot
+          tools/ci/fetch-godot.sh templates ~/.local/share/godot/export_templates/4.7.2.stable
+          echo "GODOT=$HOME/.cache/majo-godot/godot" >> "$GITHUB_ENV"
+
+      - name: Restore the world bake
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: client/assets/world
+          key: ${{ needs.world.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Restore the import
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            client/.godot
+            client/assets/web
+            client/assets/world/**/*.import
+          key: import-${{ steps.pins.outputs.godot }}-${{ steps.pins.outputs.web }}-${{ hashFiles('client/tools/bake/**', 'client/tools/sync-web-assets.sh', 'client/tools/convert-data.mjs', 'client/project.godot', 'client/**/*.import') }}
+          restore-keys: |
+            import-${{ steps.pins.outputs.godot }}-${{ steps.pins.outputs.web }}-
+            import-${{ steps.pins.outputs.godot }}-
+
+      - name: Generated content from web ${{ steps.pins.outputs.web }}
+        working-directory: client
+        env:
+          MAJO_WEB: ../web
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          set -o pipefail
+          tools/ci/prepare.sh --skip-bake 2>&1 | tee ../logs/prepare.log
+          tools/ci/manifest.sh > ../logs/generated.sha256
+
+      - name: Import
+        working-directory: client
+        run: |
+          set -o pipefail
+          "$GODOT" --headless --path . --import 2>&1 | tee ../logs/import.log | tail -5
+          tools/ci/clean-tree.sh "after the import"
+
+      - name: Export
+        working-directory: client
+        run: |
+          mkdir -p builds/export/macos builds/export/windows && touch builds/.gdignore
+          "$GODOT" --headless --path . -s res://tools/ci/notices.gd -- --out="$PWD/builds/notices.txt"
+          for p in "macOS:builds/export/macos/majo-client.zip" "Windows Desktop:builds/export/windows/majo-client.exe"; do
+            name=${p%%:*}; out=${p#*:}; log="../logs/export-${name%% *}.log"
+            t0=$SECONDS
+            "$GODOT" --headless --path . --export-release "$name" "$out" > "$log" 2>&1 || { tail -40 "$log"; echo "::error::export $name failed"; exit 1; }
+            if grep -E '^ERROR' "$log"; then echo "::error::export $name logged errors"; exit 1; fi
+            echo "export $name: $(( SECONDS - t0 )) s"
+          done
+          ls -la builds/export/macos builds/export/windows
+
+      - name: Package (licences, version, SHA256)
+        id: pack
+        working-directory: client
+        run: |
+          for p in macos-universal:builds/export/macos/majo-client.zip windows-x86_64:builds/export/windows; do
+            python3 tools/ci/package.py --platform "${p%%:*}" --export "${p#*:}" --web ../web --notices builds/notices.txt --out builds/candidates
+          done
+          cd builds/candidates
+          echo "mac=$(ls *-macos-universal.zip)" >> "$GITHUB_OUTPUT"
+          echo "win=$(ls *-windows-x86_64.zip)" >> "$GITHUB_OUTPUT"
+          echo "mac_sha256=$(sha256sum *-macos-universal.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "win_sha256=$(sha256sum *-windows-x86_64.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          sha256sum -c SHA256SUMS
+          { echo "### Candidates (internal, CI artifacts only)"; echo '```'; cat SHA256SUMS; echo '```'; ls -la; } >> "$GITHUB_STEP_SUMMARY"
+          unzip -l *-macos-universal.zip | grep -E '\.app/Contents/(MacOS/|Resources/.*\.pck|_CodeSignature/)'
+          unzip -l *-windows-x86_64.zip | grep -E 'majo-client\.(exe|pck)$'
+
+      - name: Upload the macOS candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: client/builds/candidates/${{ steps.pack.outputs.mac }}
+          archive: false
+          retention-days: 30
+
+      - name: Upload the Windows candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: client/builds/candidates/${{ steps.pack.outputs.win }}
+          archive: false
+          retention-days: 30
+
+      - name: Upload checksums and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: export-logs
+          path: |
+            logs/
+            client/builds/candidates/SHA256SUMS
+            client/builds/notices.txt
+          retention-days: 30
+
+  launch:
+    name: Launch acceptance (${{ matrix.os }})
+    needs: export
+    if: ${{ !cancelled() && needs.export.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            pkg: mac
+          - os: windows-latest
+            pkg: win
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: Check out the smoke runner
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+          sparse-checkout-cone-mode: false
+
+      # the candidate is uploaded as the zip itself (archive: false); skip-decompress keeps it a zip, as a player
+      # would download it
+      - name: Download the candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.pkg == 'mac' && needs.export.outputs.mac || needs.export.outputs.win }}
+          path: candidate
+          skip-decompress: true
+
+      - name: Unpack and check (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          zip=$(find candidate -type f -name '*.zip' | head -1)
+          [ -n "$zip" ] || { ls -laR candidate; echo "::error::no zip in the download"; exit 1; }
+          got=$(shasum -a 256 "$zip" | cut -d' ' -f1)
+          echo "$got  $zip (export job: ${{ needs.export.outputs.mac_sha256 }})"
+          [ "$got" = "${{ needs.export.outputs.mac_sha256 }}" ] || { echo "::error::SHA-256 differs from the export job's"; exit 1; }
+          mkdir -p unpacked && ditto -x -k "$zip" unpacked
+          app=$(ls -d unpacked/*/*.app)
+          bin=$(ls "$app"/Contents/MacOS/*)
+          echo "APP=$app" >> "$GITHUB_ENV"; echo "BIN=$bin" >> "$GITHUB_ENV"
+          uname -m; sw_vers
+          lipo -archs "$bin"
+          codesign -dv "$app" 2>&1 | grep -E 'Identifier|Format|Signature|flags'
+          codesign --verify --deep --strict "$app" && echo "codesign: valid (ad-hoc)"
+          # Gatekeeper's verdict for a downloaded copy (expected: rejected, no Developer ID / notarization)
+          spctl --assess --type execute -vv "$app" 2>&1 || echo "Gatekeeper: not accepted (expected for an ad-hoc candidate)"
+          cat unpacked/*/VERSION.txt
+
+      - name: Unpack and check (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem -Recurse -File -Filter *.zip candidate | Select-Object -First 1).FullName
+          if (-not $zip) { Get-ChildItem -Recurse candidate; throw "no zip in the download" }
+          $got = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+          "$got  $zip (export job: ${{ needs.export.outputs.win_sha256 }})"
+          if ($got -ne "${{ needs.export.outputs.win_sha256 }}") { throw "SHA-256 differs from the export job's" }
+          New-Item -ItemType Directory -Force unpacked | Out-Null
+          tar -xf $zip -C unpacked
+          $bin = (Get-ChildItem unpacked/*/majo-client.exe).FullName
+          "BIN=$bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-Content (Get-ChildItem unpacked/*/VERSION.txt).FullName
+          Get-AuthenticodeSignature $bin | Format-List Status, StatusMessage
+
+      - name: Boot, new game, chapter 1, save, quit, relaunch, load
+        shell: bash
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/ci/smoke.py "$BIN" smoke --timeout 1200
+
+      - name: Report
+        if: always()
+        shell: bash
+        run: cat smoke/summary.md >> "$GITHUB_STEP_SUMMARY" || echo "no smoke summary" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the smoke logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launch-${{ runner.os }}
+          path: smoke/
+          retention-days: 30

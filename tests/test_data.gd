@@ -55,8 +55,11 @@ static func _count(v) -> int:
 func _values(t, g) -> void:
 	var q: Dictionary = g.data("quests", {})
 	t.eq(q.get("apprentice", {}).get("steps", []).size(), 11, "episode 1 has 11 steps")
-	t.eq(q.get("mages", {}).get("steps", []).size(), 14, "episode 2 has 14 steps")
+	# web 079f11a retold episode two in 30 steps and added episode three (round 4; was 14 steps, no flowers)
+	t.eq(q.get("mages", {}).get("steps", []).size(), 30, "episode 2 has 30 steps")
 	t.eq(q["mages"]["steps"][0]["id"], "lake", "episode 2 starts at the lake")
+	t.eq(q.get("flowers", {}).get("steps", []).size(), 15, "episode 3 has 15 steps")
+	t.eq(q["flowers"]["steps"][0]["id"] if q.has("flowers") else "", "woods", "episode 3 starts at the edge of the woods")
 	t.ok(str(q["apprentice"]["steps"][5].get("check", {}).get("$fn", "")).contains("evaded"), "step logic kept as JS source")
 	var w: Dictionary = g.data("wilds", {})
 	t.eq(w["PUZZLES"].size(), 17, "17 landmark puzzles")

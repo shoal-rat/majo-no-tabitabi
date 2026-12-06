@@ -1,0 +1,15 @@
+# The Godot build CI and the release candidates use: the official 4.7.2-stable release
+# (github.com/godotengine/godot/releases/tag/4.7.2-stable), checked against its SHA512-SUMS.txt.
+version=4.7.2
+tag=4.7.2-stable
+templates_dir=4.7.2.stable
+linux_editor=Godot_v4.7.2-stable_linux.x86_64.zip
+linux_editor_sha512=9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+templates=Godot_v4.7.2-stable_export_templates.tpz
+templates_sha512=ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+# the template entries the candidates need (the rest of the 1.3 GB archive is not extracted)
+templates_needed=templates/version.txt templates/macos.zip templates/windows_release_x86_64.exe
+# SHA-256 of the extracted template entries (checked on every run, also when they come from the CI cache)
+templates_macos_zip_sha256=88df5e2e6fee99088699be66e6d42e4da4fb0c5619d054297d755a49558a4792
+templates_windows_release_x86_64_exe_sha256=d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562
+templates_version_txt_sha256=38885c88f75abbc797a1db7559719800279a00cfb9fa8b2e2868a7f6f84bad2e

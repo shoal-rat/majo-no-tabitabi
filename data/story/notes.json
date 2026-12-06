@@ -1,0 +1,4 @@
+{
+  "note": "Journal notes of the client's own flags, in order (title / text: story.notes.<flag>.title / .text in data/locales_client.json).",
+  "notes": ["story_free"]
+}

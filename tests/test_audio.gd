@@ -182,9 +182,13 @@ func check_sfx() -> void:
 	A.sfx("stamp")
 	t.ok(A.debug()["voices"].has("taiko"), "a name's layers play with it (stamp + taiko)")
 	var before: int = A.stats["stolen"]
+	# the cap is under test, not the cooldown or how long a voice lasts: six calls in one frame with the cooldown off
+	# (calls 0.04 s apart raced the 0.04 s cooldown, and short voices could end before the cap was reached)
+	var cd: float = A.names["hit_body"]["cd"]
+	A.names["hit_body"]["cd"] = 0.0
 	for i in 6:
 		A.sfx("hit_body")
-		await wait(0.04)
+	A.names["hit_body"]["cd"] = cd
 	t.ok(A._poly.get("hit_body", 0) <= 4, "per-name voice cap (hit_body poly 4)")
 	t.ok(A.stats["stolen"] > before, "the oldest voice of a name is stolen at its cap")
 	# positional: falloff from the listener, culled beyond the entry's range

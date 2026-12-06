@@ -298,6 +298,15 @@ func _prepare(sky, _P) -> void:
 		_cue_r = 6000.0
 		sky.set_cue(_forced, _cue_x, _cue_z, _cue_r)
 		return
+	# the story's own cues first (data/story/cues.json: episode two's nights, episode three, the client's chapters)
+	var lc: Array = S.layer.weather_cue(id) if S and S.get("layer") != null else []
+	if lc.size() == 4:
+		_cue = lc[0]
+		_cue_x = lc[1]
+		_cue_z = lc[2]
+		_cue_r = lc[3]
+		sky.set_cue(lc[0], _cue_x, _cue_z, _cue_r)
+		return
 	var c := _cue_for(id)
 	if c.is_empty():
 		_cue = null

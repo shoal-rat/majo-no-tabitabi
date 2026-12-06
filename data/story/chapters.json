@@ -1,0 +1,8 @@
+{
+  "note": "The client's chapter order (systems/story/layer.gd). Each chapter is one main quest; the last one ends in the epilogue, the credits and free travel. A new chapter: its quest in data/story/quests.json (or a web quest), a row here, its text in data/locales_client.json. requires: param:<name> | flag:<name> keeps a row off until then.",
+  "chapters": [
+    {"n": 1, "quest": "apprentice"},
+    {"n": 2, "quest": "mages"},
+    {"n": 3, "quest": "flowers"}
+  ]
+}

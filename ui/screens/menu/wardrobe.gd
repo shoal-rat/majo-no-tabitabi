@@ -327,9 +327,13 @@ func render() -> void:
 		c.picked.connect(func(): _set_sel(idx, true); _wear(idx))
 		cards.append(c)
 	_many = cards.size() > 4
-	# episode two: she may change, but the story dresses her for its own scenes
+	# episodes one to three: she may change, but the story dresses her for its own scenes (story.story_outfit(): the
+	# witch's clothes again while episode three runs)
 	var f := _flags()
 	var story = null if f.get("majo_finished", false) else ("elaina" if f.get("majo_named", false) else "apprentice")
+	var S = G.sys("story")
+	if S and S.has_method("story_outfit"):
+		story = S.story_outfit() if S.story_outfit() != "" else null
 	var free := false
 	for o in outfits:
 		if _open(o):

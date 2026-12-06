@@ -506,6 +506,20 @@ func roll_credits(o: Dictionary = {}) -> void:
 		await screens.ceremony.roll_credits(o)
 
 
+## [showNewspaper] The 魔法统合协会 monthly paper over the paused world (episode three; ui/screens/newspaper.gd, built on
+## first use). Awaitable: returns when the reader puts it down.
+func show_newspaper() -> void:
+	if not screens.has("newspaper") and layers.has("host") and ResourceLoader.exists("res://ui/screens/newspaper.gd"):
+		var s = load("res://ui/screens/newspaper.gd").new()
+		s.name = "newspaper"
+		s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		layers.host.add_child(s)
+		screens["newspaper"] = s
+		s.setup(self)
+	if screens.has("newspaper"):
+		await screens.newspaper.show_paper()
+
+
 ## The loading / boot screen: boot_progress({frac, text, got, total}) — bytes in MB fill core.boot.bytes.
 func boot_progress(p) -> void:
 	if screens.has("loading"):

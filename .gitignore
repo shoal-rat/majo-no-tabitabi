@@ -10,3 +10,7 @@ builds/
 .tmp/
 export_presets.cfg.local
 .DS_Store
+__pycache__/
+
+# the world bake's npm packages (npm ci --prefix tools/bake)
+tools/bake/node_modules/
