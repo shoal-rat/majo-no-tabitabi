@@ -40,7 +40,15 @@ const hex8 = (h) => (h >>> 0).toString(16).padStart(8, '0');
 /** Bump when the file layout changes: it is part of every chunk hash, so old cached chunks are written again. */
 const FORMAT = 2;
 
-await T.wait(2500); // let start()-time work (wall mask, trial basin, flora repack) finish
+// The game keeps running while this script reads the scene. Its pictures are not needed except while a wait below lets
+// the game settle, and with software rendering (SwiftShader on the CI runners) every frame costs seconds: outside those
+// waits the renderer draws nothing (the game's systems still update). Restored before the script ends.
+const realRender = G.renderer.render;
+let drawing = true;
+G.renderer.render = function (...a) { if (drawing) return realRender.apply(this, a); };
+const settle = async (ms) => { drawing = true; await T.wait(ms); drawing = false; };
+
+await settle(2500); // let start()-time work (wall mask, trial basin, flora repack) finish
 log(`web ${G.version}, quality ${G.quality?.name}, ${W.colliders.length} colliders, ${G.flora?.store?.n} flora instances`);
 
 // =====================================================================================================================
@@ -847,7 +855,7 @@ if (want('flooded') && W.setTrialLake) {
   const x0 = Math.floor((TL.x0 - 8 + HALF) / STEP), x1 = Math.ceil((TL.x1 + 8 + HALF) / STEP), z0 = Math.floor((TL.z0 - 8 + HALF) / STEP), z1 = Math.ceil((TL.z1 + 8 + HALF) / STEP);
   const before = { cols: W.colliders.length };
   W.setTrialLake(true);
-  await T.wait(4000);
+  await settle(4000);
   const nx = x1 - x0 + 1, nz = z1 - z0 + 1;
   const P = sampleHeights(-HALF + x0 * STEP, -HALF + z0 * STEP, nx, nz);
   let changed = 0;
@@ -894,5 +902,6 @@ SUM.finished = new Date().toISOString();
 // world.json carries the terrain block: a partial run without terrain keeps the previous one
 if (want('terrain')) await putJSON('world.json', index);
 await putJSON('bake-summary.json', SUM);
+G.renderer.render = realRender;
 await fetch(R + '/done', { method: 'POST', body: JSON.stringify(SUM) });
 return { ok: true, static: SUM.static, instances: SUM.instances, colliders: SUM.colliders, warnings: SUM.warnings.length };

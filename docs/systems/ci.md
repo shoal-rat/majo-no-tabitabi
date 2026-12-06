@@ -29,8 +29,11 @@ rebuild from it gives the same `data/gen` byte for byte and an equivalent world 
 ## Jobs
 
 0. **world** — the world bake (`tools/bake/bake.mjs`: the web game in headless Chrome, here on SwiftShader with no
-   GPU, so it takes far longer than on a laptop; the job bakes in a 192×108 window, which keeps those frames cheap and
-   does not change the output). It runs only when no cache exists for
+   GPU, so it takes far longer than on a laptop: on this Mac, forcing SwiftShader, the game boots in about 200 s
+   against a few seconds on Metal). Two things keep it bearable without changing the output: the job bakes in a
+   192×108 window, and the bake script lets the game draw only while it waits for the game to settle (the bake reads
+   the scene, not the picture; on SwiftShader here the bake itself went from 200 s to 64 s). It runs only when no cache
+   exists for
    `world-<web sha>-<hash of tools/bake/**>`, has its own long timeout (240 min) and saves the cache when it finishes,
    so a slow cold bake is paid once and never lost to another job's timeout. The summary carries the bake time and
    the world's aggregate SHA-256.
