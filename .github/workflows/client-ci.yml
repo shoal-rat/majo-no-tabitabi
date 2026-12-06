@@ -249,6 +249,8 @@ jobs:
     outputs:
       mac: ${{ steps.pack.outputs.mac }}
       win: ${{ steps.pack.outputs.win }}
+      mac_sha256: ${{ steps.pack.outputs.mac_sha256 }}
+      win_sha256: ${{ steps.pack.outputs.win_sha256 }}
     steps:
       - name: Check out the client
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -361,6 +363,8 @@ jobs:
           cd builds/candidates
           echo "mac=$(ls *-macos-universal.zip)" >> "$GITHUB_OUTPUT"
           echo "win=$(ls *-windows-x86_64.zip)" >> "$GITHUB_OUTPUT"
+          echo "mac_sha256=$(sha256sum *-macos-universal.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "win_sha256=$(sha256sum *-windows-x86_64.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           sha256sum -c SHA256SUMS
           { echo "### Candidates (internal, CI artifacts only)"; echo '```'; cat SHA256SUMS; echo '```'; ls -la; } >> "$GITHUB_STEP_SUMMARY"
           unzip -l *-macos-universal.zip | grep -E '\.app/Contents/(MacOS/|Resources/.*\.pck|_CodeSignature/)'
@@ -413,18 +417,24 @@ jobs:
           sparse-checkout: tools/ci
           sparse-checkout-cone-mode: false
 
+      # the candidate is uploaded as the zip itself (archive: false); skip-decompress keeps it a zip, as a player
+      # would download it
       - name: Download the candidate
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ matrix.pkg == 'mac' && needs.export.outputs.mac || needs.export.outputs.win }}
           path: candidate
+          skip-decompress: true
 
       - name: Unpack and check (macOS)
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          zip="candidate/${{ needs.export.outputs.mac }}"
-          shasum -a 256 "$zip"
+          zip=$(find candidate -type f -name '*.zip' | head -1)
+          [ -n "$zip" ] || { ls -laR candidate; echo "::error::no zip in the download"; exit 1; }
+          got=$(shasum -a 256 "$zip" | cut -d' ' -f1)
+          echo "$got  $zip (export job: ${{ needs.export.outputs.mac_sha256 }})"
+          [ "$got" = "${{ needs.export.outputs.mac_sha256 }}" ] || { echo "::error::SHA-256 differs from the export job's"; exit 1; }
           mkdir -p unpacked && ditto -x -k "$zip" unpacked
           app=$(ls -d unpacked/*/*.app)
           bin=$(ls "$app"/Contents/MacOS/*)
@@ -441,8 +451,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $zip = "candidate/${{ needs.export.outputs.win }}"
-          (Get-FileHash -Algorithm SHA256 $zip).Hash
+          $zip = (Get-ChildItem -Recurse -File -Filter *.zip candidate | Select-Object -First 1).FullName
+          if (-not $zip) { Get-ChildItem -Recurse candidate; throw "no zip in the download" }
+          $got = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+          "$got  $zip (export job: ${{ needs.export.outputs.win_sha256 }})"
+          if ($got -ne "${{ needs.export.outputs.win_sha256 }}") { throw "SHA-256 differs from the export job's" }
           New-Item -ItemType Directory -Force unpacked | Out-Null
           tar -xf $zip -C unpacked
           $bin = (Get-ChildItem unpacked/*/majo-client.exe).FullName

@@ -182,15 +182,27 @@ func _flee_her() -> void:
 		if a.y > y0 + 1.0:
 			up += 1
 	t.ok(up >= gr.agents.size() / 2, "most of the flock is airborne a second later (%d / %d)" % [up, gr.agents.size()])
-	# insects scatter from her too
+	# insects scatter from her too. Each butterfly hovers 0.5-4 m from the flock's spot (random dice) and minds her
+	# within 2.2 m, so a small flock can sit out of reach: she steps onto one of them instead.
 	var bf = S.spawn("butterflies", base.x + 0.5, base.z + 0.5, true)
-	await _wait(0.3)
-	var pushed := 0
-	for a in bf.agents:
-		if a.ox * a.ox + a.oz * a.oz > 0.0:
-			pushed += 1
+	t.ok(bf != null and bf.agents.size() > 0, "butterflies spawned next to her")
+	if bf == null or bf.agents.is_empty():
+		return
+	var keep := base
+	await _go(bf.agents[0].x, bf.agents[0].z)
+	base = keep
+	await _until(func(): return _pushed(bf) > 0, 1.0)
+	var pushed := _pushed(bf)
 	t.ok(pushed > 0, "butterflies near her get a flee offset (%d)" % pushed)
 	S.clear()
+
+
+func _pushed(bf) -> int:
+	var n := 0
+	for a in bf.agents:
+		if a.ox * a.ox + a.oz * a.oz > 0.0:
+			n += 1
+	return n
 
 
 func _flee_threat() -> void:
