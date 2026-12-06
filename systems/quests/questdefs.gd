@@ -1,5 +1,6 @@
 extends RefCounted
-## The logic of the journey's quest steps (web src/story/questdefs.js makeQuests(S)). The steps' data (id, npc, anchor,
+## The logic of the journey's quest steps (web src/story/questdefs.js makeQuests(S), web 079f11a: episode one, episode
+## two at the novel's depth, episode three). The steps' data (id, npc, anchor,
 ## action, prompt, grant) comes from data/gen/quests.json; this file adds the functions the web wrote inline:
 ##   check(c) -> bool (polled 4×/s in play) · progress(c) -> [n, max] · target(c) -> [Vector3] · done(c) · after()
 ## and the quest's on_complete(c, skipped). c is quests.ctx_of(): {id, q, s, step, index, vars, restore}.
@@ -34,9 +35,34 @@ static func _toast(key: String, icon: String, dur: float, args := {}) -> void:
 		ui.toast(G.t(key, args), {"icon": icon, "dur": dur})
 
 
-## Every step: its marker is where the story places it (S.target).
+static func _count(m) -> int:
+	return m.size() if m is Dictionary else 0
+
+
+## A beat module's targets for steps with several places to go (mages_beats / flowers_beats targets(c)), else null.
+static func _beat_targets(qid: String, c):
+	var s = S()
+	if s == null:
+		return null
+	var b = s.flowers if qid == "flowers" else s.beats
+	if b == null or not b.has_method("targets"):
+		return null
+	var v = b.targets(c)
+	return v if v is Array and not v.is_empty() else null
+
+
+static func _dlg(id: String, npc := "") -> void:
+	var s = S()
+	if s and s.dialogue:
+		s.dialogue.play(id, {"npc": npc} if npc != "" else {})
+
+
+## Every step: its marker is where the story places it (S.target), or the beat module's list of places.
 func attach(qid: String, st: Dictionary) -> void:
 	st["target"] = func(c):
+		var bt = _beat_targets(qid, c)
+		if bt != null:
+			return bt
 		var s = S()
 		return [s.target(c.step)] if s else []
 	match "%s.%s" % [qid, st.get("id", "")]:
@@ -75,11 +101,81 @@ func attach(qid: String, st: Dictionary) -> void:
 				if s and p and not s.busy and p.on_broom and _at("roof", 18.0) and absf(p.pos.y - s.anchor("roof").y - 4.0) < 11.5:
 					s.crash(c)
 				return false
-		"mages.repair":
-			st["after"] = func(): _toast("story.ui.lost", "item", 3.5)
+		# ---- episode two as the novel tells it (web questdefs.js, 30 steps)
+		"mages.roofs":
+			st["progress"] = func(c): return [_count(c.vars.get("signs")), 4]
+			st["check"] = func(c): return _count(c.vars.get("signs")) >= 4
+		"mages.search":
+			st["progress"] = func(c): return [_count(c.vars.get("spots")), 4]
+			st["check"] = func(c): return _count(c.vars.get("spots")) >= 4
 		"mages.course":
-			st["progress"] = func(c): return [int(c.vars.get("rings", 0)), 3]
-			st["check"] = func(c): return int(c.vars.get("rings", 0)) >= 3
+			st["progress"] = func(c): return [int(c.vars.get("rings", 0)), 5]
+			st["check"] = func(c): return int(c.vars.get("rings", 0)) >= 5
+			st["done"] = func(_c): _dlg("lesson2", "saya")
+		"mages.stopStart":
+			st["progress"] = func(c): return [int(c.vars.get("stops", 0)), 2]
+			st["check"] = func(c): return int(c.vars.get("stops", 0)) >= 2
+			st["done"] = func(_c): _dlg("lesson3", "saya")
+		"mages.letGo":
+			st["progress"] = func(c): return [int(c.vars.get("drops", 0)), 2]
+			st["check"] = func(c): return int(c.vars.get("drops", 0)) >= 2
+		"mages.bottle":
+			st["check"] = func(c):
+				var s = S()
+				return bool(c.vars.get("rattled", false)) and s != null and not s.busy
+		"mages.residents":
+			st["progress"] = func(c): return [_count(c.vars.get("asked")), 3]
+			st["check"] = func(c):
+				var s = S()
+				return _count(c.vars.get("asked")) >= 3 and s != null and not s.busy
+		# ---- episode three 「如花般的少女」 (web questdefs.js flowers, 15 steps)
+		"flowers.woods":
+			st["check"] = func(_c):
+				var s = S()
+				return s != null and not s.busy and _at("woodEdge", 34.0)
+			st["done"] = func(_c):
+				var s = S()
+				if s and s.flowers:
+					s.flowers.enter_wood()
+		"flowers.canopy":
+			st["progress"] = func(c): return [_count(c.vars.get("glints")), 4]
+			st["check"] = func(c):
+				var s = S()
+				return _count(c.vars.get("glints")) >= 4 and s != null and not s.busy
+			st["done"] = func(_c): _dlg("canopyDone")
+		"flowers.snag":
+			st["check"] = func(c): return _var_set(c, "freed")
+		"flowers.meadow":
+			st["check"] = func(c): return _var_set(c, "seen")
+		"flowers.crown":
+			# at the north gate, or over the wall straight into the town (the guards are met at the gate all the same)
+			st["check"] = func(_c):
+				var s = S()
+				if s == null or s.busy:
+					return false
+				var cr: Dictionary = _crown()
+				return _at("crownGate", 22.0) or s.near(Vector3(float(cr.x), 0.0, float(cr.z)), float(cr.r) + 4.0)
+		"flowers.tour":
+			st["progress"] = func(c): return [_count(c.vars.get("spots")), 3]
+			st["check"] = func(c):
+				var s = S()
+				return _count(c.vars.get("spots")) >= 3 and s != null and not s.busy
+		"flowers.grey":
+			st["check"] = func(c): return _var_set(c, "arrived")
+		"flowers.rain":
+			st["check"] = func(c): return _var_set(c, "passed")
+
+
+static func _var_set(c: Dictionary, k: String) -> bool:
+	var s = S()
+	return bool(c.vars.get(k, false)) and s != null and not s.busy
+
+
+## 塔冠之国's hilltop ring (web data journey-map CROWN: x, z, r, y)
+static func _crown() -> Dictionary:
+	var m = G.data("journey-map", {})
+	var c = m.get("CROWN") if m is Dictionary else null
+	return c if c is Dictionary else {"x": -1250.0, "z": 455.0, "r": 40.0, "y": 50.0}
 
 
 ## The lake: once she is over it on the broom the eclipse begins; the step ends at its peak.
@@ -98,21 +194,32 @@ static func _lake(c: Dictionary) -> bool:
 func attach_quest(qid: String, q: Dictionary) -> void:
 	if qid == "mages":
 		q["on_complete"] = func(c, skipped): _mages_done(c, skipped)
+	elif qid == "flowers":
+		q["on_complete"] = func(c, skipped): _flowers_done(c, skipped)
 
 
-## The parting at the gate closes the two episodes: a short epilogue, the credits roll, then free travel.
+## The parting at the gate closes episode two (majo_finished: her wardrobe is hers again) with a title card; episode
+## three starts at once (the quest's next). The credits wait for the end of episode three.
 static func _mages_done(_c, skipped: bool) -> void:
 	var s = S()
 	if s:
 		s.grant({"flags": ["majo_finished"]})
-	var banner := func():
-		var ui = G.sys("ui")
-		if ui:
-			var inp = G.sys("input")
-			var key: String = inp.key_label("journal") if inp and inp.has_method("key_label") else "J"
-			ui.banner(G.t("story.ui.end"), G.t("story.ui.paths", {"journal": key}))
 	var ui = G.sys("ui")
-	if skipped or ui == null or not ui.has_method("show_ending") or s == null:
-		banner.call()
+	if not skipped and ui:
+		ui.banner(G.t("story.ui.ep2end"), G.t("story.ui.ep2next"))
+
+
+## Half a year on, the paper read: the epilogue and the credits (once), then free travel (story.gd finish_journey()).
+## When the client layer lists a later chapter (data/story/chapters.json) that chapter starts instead and the credits
+## wait for the last one. The client shows no trial card and no download entry: the web's `download: true` is not passed.
+static func _flowers_done(_c, skipped: bool) -> void:
+	var s = S()
+	if s == null:
 		return
-	s.run_epilogue(banner)
+	s.grant({"flags": ["majo_paper"]})
+	if s.layer and not s.layer.is_last("flowers"):
+		var ui = G.sys("ui")
+		if ui and not skipped:
+			ui.banner(G.t("story.ui.end"), G.t("story.ui.road"))
+		return
+	s.finish_journey(skipped)

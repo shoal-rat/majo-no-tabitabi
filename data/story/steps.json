@@ -1,0 +1,13 @@
+{
+  "note": "Client steps between the web's steps (systems/story/layer.gd). The sample row is the layer's proof and stays off unless --story_sample is given (tests switch it on with layer.force).",
+  "inserts": [
+    {
+      "quest": "flowers",
+      "after": "meadow",
+      "requires": "param:story_sample",
+      "steps": [
+        {"id": "c_sampleRest", "kind": "object", "anchor": "c_sampleStone", "prompt": "c_sit", "dlg": "c_sampleRest"}
+      ]
+    }
+  ]
+}

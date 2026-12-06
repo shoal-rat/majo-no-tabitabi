@@ -17,14 +17,15 @@ the web edition links to none of them.
 
 | File | What | Who changes it |
 |---|---|---|
-| `tools/ci/web.lock` | `sha=` the web commit the generated content is built from | gd-ci; a data re-conversion bumps it in the same change, with a green run |
+| `tools/ci/web.lock` | `sha=` the web commit the generated content is built from | the orchestrator (maintainer session), in the same change as a data re-conversion, with a green run |
 | `tools/ci/godot.lock` | Godot 4.7.2-stable: the Linux editor and export-template archives (SHA-512 from the release's `SHA512-SUMS.txt`) and the SHA-256 of the three template entries the candidates use | whoever moves the engine |
 
 `tests/test_smoke.gd` fails when the engine running the tests is not the pinned version.
 
-The web pin is **1e5a60f** (Dec 5): today's `data/gen` and `assets/world` on client main were made from it; a
-rebuild from it gives the same `data/gen` byte for byte and an equivalent world (below). Web `079f11a` (episode two in full, episode three) changes `episodes`,
-`quests`, the story tables and the world; the story port that uses it moves the pin to it.
+The web pin is **079f11a** (Dec 6, the episode 1–3 trial: episode two in full, episode three), moved with the story
+port that re-converted `data/gen`, re-synced the portraits and re-baked the changed world chunks. Before it the pin was
+**1e5a60f** (Dec 5); the results below were measured on that pin: a rebuild from a pin gives the same `data/gen` byte
+for byte and an equivalent world.
 
 ## Jobs
 

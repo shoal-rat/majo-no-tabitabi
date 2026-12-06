@@ -13,6 +13,7 @@ extends Node
 ##   deform_offset_at / base_height_at / deform_read / base_read / deform_write / deform_batch / deform_clear /
 ##   deform_flush                    the hook magic digs craters through (systems/elements/destruction.gd)
 ##   carve_guard(x, z) / protection_at(x, z) / guard_near(x, z, R)   story places magic must not reshape
+##   set_fade(source, k, how) / fade_of(source)   dull / droop a baked instanced proto by k (episode three's flower sea)
 ## Debug camera: `-- --fly` (WASD, Q/E down/up, hold the right mouse button to look, Shift ×6) and/or
 ## `-- --cam=px,py,pz,tx,ty,tz [--fov=50]`. `-- --flooded` starts in the flooded state.
 
@@ -122,6 +123,7 @@ var _dg_batch := 0               # > 0 while deform_batch(true) is open: refresh
 var _dg_rect := Rect2i()         # cells written while batching
 var _guard: Array = []           # [x, z, r]: discs magic never reshapes (web ground.js STORY_GUARD)
 var _story := PackedVector2Array() # the web JOURNEY_ANCHORS (protectionAt)
+var _fades: Dictionary = {}      # protos.json source -> [k, how] (set_fade: applied to loaded and later chunks)
 var _stats := {"tile_builds": 0, "chunk_loads": 0, "inst_loads": 0, "col_loads": 0, "load_ms_max": 0.0}
 
 
@@ -1377,7 +1379,8 @@ func _load_instances(key: String) -> void:
 	var row: Dictionary = _fl_inst[key] if fl else _inst.get(key, {})
 	if row.is_empty():
 		return
-	var bytes := FileAccess.get_file_as_bytes(DIR + ("flooded/" if fl else "") + "instances/" + str(row.file))
+	var file := DIR + ("flooded/" if fl else "") + "instances/" + str(row.file)
+	var bytes := FileAccess.get_file_as_bytes(file)
 	if bytes.is_empty():
 		return
 	var holder := Node3D.new()
@@ -1408,6 +1411,10 @@ func _load_instances(key: String) -> void:
 			mmi.visibility_range_end_margin = vis * 0.08
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			holder.add_child(mmi)
+			if _protos.get(str(b.proto), {}).has("source"):   # set_fade re-reads the baked block (never the GPU's copy)
+				mmi.set_meta("bake", [file, off, count * stride * 4])
+				if not _fades.is_empty():
+					_fade_mmi(mmi)
 	_stats.inst_loads += 1
 
 
@@ -1417,6 +1424,74 @@ func _drop_instances(key: String) -> void:
 	_queue_inst.erase(key)
 	if n is Node3D:
 		n.queue_free()
+
+
+## Story hook (web flower-lands setFade, flowers_beats.gd): instances of protos.json `source` dulled / drooped by k per `how`, rewritten once per change and on chunk load.
+func set_fade(source: String, k: float, how: Dictionary = {}) -> void:
+	k = clampf(k, 0.0, 1.0)
+	if k <= 0.0 and not _fades.has(source):
+		return
+	_fades[source] = [k, how]
+	for key in _instances:
+		var h = _instances[key]
+		if h is Node3D:
+			for c in h.get_children():
+				if c is MultiMeshInstance3D and str(_protos.get(String(c.name), {}).get("source", "")) == source:
+					_fade_mmi(c)
+	if k <= 0.0:
+		_fades.erase(source)
+
+
+func fade_of(source: String) -> float:
+	return float(_fades[source][0]) if _fades.has(source) else 0.0
+
+
+func _fade_mmi(mmi: MultiMeshInstance3D) -> void:
+	var f = _fades.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var mm := mmi.multimesh
+	var src = mmi.get_meta("bake", null)
+	var k: float = f[0] if f != null else 0.0
+	if mm == null or not (src is Array) or (k <= 0.0 and float(mmi.get_meta("fade_k", 0.0)) <= 0.0):
+		return
+	var fa := FileAccess.open(str(src[0]), FileAccess.READ)
+	if fa == null:
+		return
+	fa.seek(int(src[1]))
+	var base := fa.get_buffer(int(src[2])).to_float32_array()
+	mmi.set_meta("fade_k", k)
+	if k <= 0.0 or base.size() < mm.instance_count * 20:
+		mm.buffer = base
+		return
+	var how: Dictionary = f[1]
+	var b := base
+	var grey: Color = how.get("grey", Color(0.37, 0.34, 0.28))
+	var mix: float = float(how.get("mix", 0.0)) * k
+	var dim: float = 1.0 - float(how.get("dim", 0.0)) * k
+	var droop: float = float(how.get("droop", 0.0)) * k
+	var shrink: float = 1.0 - float(how.get("shrink", 0.0)) * k
+	var sink: float = 1.0 - float(how.get("sink", 0.0)) * k
+	var tint: Color = how.get("tint", Color.WHITE) if k > float(how.get("tint_at", 0.5)) else Color.WHITE
+	var stem: bool = how.get("stem", false)
+	for i in mm.instance_count:
+		var o := i * 20   # row-major 3×4 transform, colour, custom (the bake's stride)
+		if stem:
+			for r in 3:
+				b[o + r * 4 + 1] *= sink   # the Y column: the stem's height
+		else:
+			var basis := Basis(Vector3(b[o], b[o + 4], b[o + 8]), Vector3(b[o + 1], b[o + 5], b[o + 9]), Vector3(b[o + 2], b[o + 6], b[o + 10]))
+			var side := Vector3(basis.x.x, 0.0, basis.x.z)
+			side = side.normalized() if side.length_squared() > 1e-8 else Vector3.RIGHT
+			basis = Basis(side, droop) * basis.scaled(Vector3.ONE * shrink) if droop != 0.0 else basis.scaled(Vector3.ONE * shrink)
+			for r in 3:
+				b[o + r * 4] = basis.x[r]
+				b[o + r * 4 + 1] = basis.y[r]
+				b[o + r * 4 + 2] = basis.z[r]
+			var gy := height_at(b[o + 3], b[o + 11])
+			b[o + 7] = gy + (b[o + 7] - gy) * sink
+		b[o + 12] = lerpf(b[o + 12], grey.r, mix) * dim * tint.r
+		b[o + 13] = lerpf(b[o + 13], grey.g, mix) * dim * tint.g
+		b[o + 14] = lerpf(b[o + 14], grey.b, mix) * dim * tint.b
+	mm.buffer = b
 
 
 # =================================================================================================================

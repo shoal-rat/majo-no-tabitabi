@@ -9,12 +9,13 @@ signal _repaired
 signal _crashed
 
 const STAR_OFFSETS := [Vector3(-6, 1.9, -5), Vector3(2.5, 2.7, -7), Vector3(7, 2.15, -2)]
-const FLIGHT_OFFSETS := [Vector3(0, 3, -13), Vector3(-12, 4.7, -32), Vector3(-34, 3.6, -41)]
+const FLIGHT_FALLBACK := [Vector3(0, 3, -13), Vector3(-12, 4.7, -32), Vector3(-34, 3.6, -41)]
 const SCATTERED := [[-0.92, -0.35, 0.6], [-0.58, 0.3, -0.4], [-0.34, -0.75, 1.1], [0.66, 0.28, -0.25], [0.5, -0.6, 0.3],
 	[0.74, 0.8, 0.25], [0.9, -0.62, -0.35]]
 const GATHERED := [[-0.6, -0.35], [-0.6, -0.05], [-0.6, -0.65], [0.72, -0.15], [0.72, -0.45], [0.72, 0.15], [0.72, -0.75]]
 
 var S
+var flight: Array = []       # the hoop course's offsets from the practice anchor (web data episode-scenes flightOffsets: 5 rings)
 var key := ""
 var clock := 0.0
 var interval := 0.45
@@ -67,7 +68,13 @@ func _ready() -> void:
 	point.scale = Vector3(0.6, 2.5, 0.6)
 	course = Node3D.new()
 	holder.add_child(course)
-	for i in 3:
+	flight.clear()
+	var sc = G.data("story.episode-scenes")
+	for o in (sc.get("flightOffsets", []) if sc is Dictionary else []):
+		flight.append(Vector3(float(o[0]), float(o[1]), float(o[2])))
+	if flight.is_empty():
+		flight = FLIGHT_FALLBACK.duplicate()
+	for i in flight.size():
 		var frame := Node3D.new()
 		course.add_child(frame)
 		var torus := _mesh(frame, _torus(2.65, 0.065), _flat(Color8(0x99, 0xdb, 0xc6)))
@@ -203,7 +210,7 @@ func star_pos(i: int) -> Vector3:
 
 
 func hoop_pos(i: int) -> Vector3:
-	return _at("practice", FLIGHT_OFFSETS[mini(i, 2)])
+	return _at("practice", flight[clampi(i, 0, flight.size() - 1)])
 
 
 func reset(id: String) -> void:
@@ -232,20 +239,21 @@ func reset(id: String) -> void:
 			tile.piece.position = tile.origin
 			tile.piece.rotation = Vector3(0, tile.yaw, 0)
 	if course.visible:
+		# each ring faces along the arc (the tangent: from the ring before to the ring after)
 		for i in hoops.size():
 			var fr: Node3D = hoops[i].frame
 			fr.global_position = hoop_pos(i)
-			var nxt := hoop_pos(1 if i == 2 else i + 1)
-			var look := Vector3(nxt.x, fr.global_position.y, nxt.z)
-			if look.distance_to(fr.global_position) > 0.01:
-				fr.look_at(look, Vector3.UP)
+			var tangent := hoop_pos(mini(hoops.size() - 1, i + 1)) - hoop_pos(maxi(0, i - 1))
+			tangent.y = 0.0
+			if tangent.length() > 0.01:
+				fr.look_at(fr.global_position + tangent, Vector3.UP)
 
 
 func _progress(name: String, value: int) -> void:
 	var v = S.vars()
 	if not (v is Dictionary) or (v.has(name) and int(v[name]) == value):
 		return
-	v[name] = value
+	v[name] = float(value)   # a JSON number, as it comes back from the save (the web's numbers are all doubles)
 	var Q = G.sys("quests")
 	if Q:
 		Q.refresh()
@@ -278,7 +286,7 @@ func _on_spell(p) -> void:
 	if along < 0.0 or along > 35.0 or (diff - dir * along).length() > 1.65:
 		return
 	burst(dest, Color8(0xff, 0xd0, 0x82))
-	_sfx("ui_ok")
+	_sfx("ui_confirm")   # web plays "ui_ok", a name its sound bank does not have (silent there)
 	_progress("stars", int(v.get("stars", 0)) + 1)
 
 
@@ -345,7 +353,7 @@ func _training(v: Dictionary) -> void:
 		last_p = null
 		return
 	var pp: Vector3 = P.pos
-	if count < 3:
+	if key == "course" and count < hoops.size():
 		var goal := hoop_pos(count)
 		var prev: Vector3 = last_p if last_p is Vector3 else pp
 		var delta := pp - prev
@@ -479,7 +487,8 @@ func tick(dt: float) -> void:
 		_practice(v)
 	if id == "storm" and G.mode == "play":
 		_storm(dt, v)
-	if id == "course" and G.mode == "play":
+	# Saya rides a length behind her through all three broom lessons
+	if (id == "course" or id == "stopStart" or id == "letGo") and G.mode == "play":
 		_training(v)
 	if id == "repair":
 		_animate_repair(dt)

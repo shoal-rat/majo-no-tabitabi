@@ -13,6 +13,7 @@ extends Node
 ##   clearing                                       0..1 the lake's clearing window at the focus (web lakeClearing)
 ##   flash(color, dur)                              sky + screen flash
 ##   set_look("soft"|"vivid"), set_grade(name)      the player's look (web settings.look), forced grade ("auto")
+##   set_custom_grade(grade, k) / custom_k          a story grade eased over the look's day grade (k 0 off; set_grade wins)
 ##   exposure                                       user exposure multiplier
 ##   sun, env, world_env, info                      nodes and read-only numbers for tests
 ## Events: emits "sky:night" (bool) when night starts / ends.
@@ -94,6 +95,8 @@ var _cue_z := 0.0
 var _cue_r := 1.0
 var _eclipse_age = null
 var _grade_force := ""
+var _custom: Dictionary = {}   # set_custom_grade: web post.setGrade('storyGrey') blended from the look's sun grade by custom_k
+var custom_k := 0.0
 var _flash_col := Color(0, 0, 0)
 var _flash_t := 0.0
 var _flash_dur := 1.0
@@ -345,6 +348,12 @@ func set_grade(name: String) -> void:
 	_grade_force = name if GRADES.has(name) else ""
 
 
+## Story hook (flowers_beats.gd grey return, web GRADES.storyGrey): the look's sun grade eased toward `grade` by k (0..1).
+func set_custom_grade(grade: Dictionary, k: float) -> void:
+	_custom = grade
+	custom_k = clampf(k, 0.0, 1.0) if not grade.is_empty() else 0.0
+
+
 # ---- frame --------------------------------------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
@@ -553,6 +562,16 @@ func _update(dt: float) -> void:
 	var g: Dictionary
 	if _grade_force != "":
 		g = _grade_mix(GRADES[_grade_force], GRADES[_grade_force], 0.0)
+	elif custom_k > 0.0:
+		g = _grade_mix(GRADES[look["sun"]], GRADES[look["sun"]], 0.0)
+		for k in _custom:
+			if not g.has(k):
+				continue
+			if g[k] is Array:
+				for i in 3:
+					g[k][i] = lerpf(float(g[k][i]), float(_custom[k][i]), custom_k)
+			else:
+				g[k] = lerpf(float(g[k]), float(_custom[k]), custom_k)
 	elif phase < 0.5:
 		g = _grade_mix(GRADES[look["sun"]], GRADES[look["dusk"]], smoothstep(0.05, 0.5, phase))
 	else:

@@ -7,5 +7,23 @@
   "client.credits.toolsLines": [
     "Godot Engine",
     "Jolt Physics"
+  ],
+  "story.quests.free.title": "自由旅行",
+  "story.quests.free.desc": "三段旅程都已写进日记。往后去哪儿、停多久，都由她自己决定。",
+  "story.quests.free.steps.roam": "随心所欲地旅行",
+  "story.notes.story_free.title": "此后的路",
+  "story.notes.story_free.text": "书摊的报纸翻过去之后，旅途没有了指定的方向。去过的国家可以再去，没去过的山路也在等着。",
+  "story.clock.debug": "游玩计时 · {chapter} · {min} 分钟",
+  "story.quests.flowers.steps.c_sampleRest": "在花海边的石头上歇一会儿",
+  "story.prompt.c_sit": "坐下歇歇",
+  "story.dlg.client.c_sampleRest": [
+    {
+      "who": "elaina",
+      "text": "这块石头被太阳晒得正暖。歇一口气再走吧。"
+    },
+    {
+      "who": "narrator",
+      "text": "风从花海那头吹过来，把三种颜色揉在一起。"
+    }
   ]
 }

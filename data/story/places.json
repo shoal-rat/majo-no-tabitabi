@@ -1,0 +1,4 @@
+{
+  "note": "Anchors the world bake does not have: {id: {x, z, y?, face?}} (y absent = the ground there). Client ids start with c_.",
+  "c_sampleStone": {"x": -1351.5, "z": 236.0, "face": 0.6}
+}

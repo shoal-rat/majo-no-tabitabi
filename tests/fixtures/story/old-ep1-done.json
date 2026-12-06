@@ -1,0 +1,115 @@
+{
+ "version": 1.0,
+ "playTime": 3600.0,
+ "player": {
+  "x": 2219.76,
+  "z": 50.1,
+  "y": 6.81,
+  "yaw": 3.142,
+  "hp": 100.0,
+  "mana": 100.0
+ },
+ "checkpoint": {
+  "id": "home",
+  "x": 2220.0,
+  "z": 50.0
+ },
+ "upgrades": {
+  "hp": 0.0,
+  "mana": 0.0,
+  "broom": 0.0,
+  "charm": 0.0,
+  "stamina": 0.0
+ },
+ "inventory": {
+  "stardust": 0.0,
+  "dango": 2.0,
+  "moontear": 0.0
+ },
+ "spells": {
+  "wind": 1,
+  "water": 1,
+  "fire": 1,
+  "ice": 1,
+  "earth": 1,
+  "thunder": 1
+ },
+ "selectedSpell": null,
+ "abilities": {
+  "broom": true,
+  "guard": true
+ },
+ "gauge": 0.0,
+ "flags": {
+  "majo_named": true,
+  "majo_brooch": true
+ },
+ "spellScars": [],
+ "destruction": {},
+ "quests": {
+  "apprentice": {
+   "state": "done",
+   "step": 11,
+   "vars": {}
+  },
+  "mages": {
+   "state": "active",
+   "step": 0,
+   "vars": {}
+  }
+ },
+ "lanterns": {},
+ "greatLanterns": {},
+ "collected": {},
+ "discovered": {},
+ "stamps": {},
+ "defeated": {},
+ "races": {},
+ "lore": {},
+ "elementNotes": {},
+ "stats": {
+  "kills": 0,
+  "deaths": 0.0,
+  "distance": 0.0
+ },
+ "combat": {
+  "cleared": {},
+  "elites": {},
+  "seen": {},
+  "trials": {
+   "best": 0.0,
+   "clears": 0
+  }
+ },
+ "outfit": "elaina",
+ "wilds": {
+  "lm": {},
+  "stars": {},
+  "sighted": {},
+  "puzzles": {},
+  "rings": {},
+  "cairns": {},
+  "perches": {},
+  "seen": {},
+  "steps": 0.0,
+  "pages": {}
+ },
+ "errands": {
+  "list": {},
+  "keep": {},
+  "seen": {}
+ },
+ "craft": {
+  "sites": {}
+ },
+ "story": {
+  "trialLakeEdition": 1
+ },
+ "magicTerrain": {
+  "v": 1,
+  "stamps": [],
+  "burns": [],
+  "scar_age": [],
+  "ponds": []
+ }
+}

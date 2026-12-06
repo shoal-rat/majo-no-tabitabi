@@ -39,14 +39,20 @@ in `.tmp/<name>/` and reports back.
 
 ## Carried into round 4 (found in round 3)
 - world scatter: grass and reeds grow through the reed_tarn pool water (the web keeps the pool open).
-- `tests/test_story.gd` "the other branch: yield": flaky (Fran's single shot can miss at time_scale 3); make it deterministic.
+- ~~`tests/test_story.gd` "the other branch: yield" flaky~~ fixed in r4-story (colliders rebuilding after the drain;
+  bolts tunnelling at 3×).
 - `systems/spells/spells.gd` reads `P.yaw` / `P.dead` on `tests/test_audio.gd`'s stub player (72 SCRIPT ERRORs in a full
   run, harmless but noisy): guard in spells or give the stub the fields.
 - grass and flora over the runtime-flooded trial lake keep their pre-flood heights (the eclipse shot hides it).
 - city market stall keepers are not exported yet (PARITY market = wip); the city body bake hitches ~1.3–1.75 s on the
   first approach (move it off the frame or pre-bake).
-- `default_bus_layout.tres` is rewritten by every `--import`; revert it or make the import leave it alone.
+- ~~`default_bus_layout.tres` rewritten by every `--import`~~ fixed in r4-ci (fixed uid; a fresh import leaves the tree
+  clean).
 - Look: the client's meadows carry fewer wildflowers than the web's (round-3 sheets); match the web density first.
+- Found in round 4: grass grows through the family house floor in chapter 1 (drawn on Metal, r4-ci) · four route
+  teleports the AI route still needs (mages/search eaves glint, mages/depart prompt, flowers/inn has no doorway in
+  data, flowers/dawnGate follows from it; `docs/story/BASELINE-route.md`) · episode two's pictograms not yet checked by
+  eye · `tests/test_wilds_puzzles.gd` reported intermittent once (not seen in the final runs).
 
 ## Round 4: CI, candidate packages, chapters 1–3 past five hours (director, 2026-12-06)
 Activities, life and weather moved into round 3. Round 4 is CI and packaging first, with the story work alongside.

@@ -1,5 +1,5 @@
 # The web edition commit the client's generated content is built from (assets/web, data/gen, assets/world).
-# One line `sha=<40 hex>`; CI and tools/ci/prepare.sh read it. Client main's data/gen and world were made from
-# 1e5a60f (web 2.1.0, Dec 5); the story port to web 079f11a moves this pin in the same change as its re-conversion,
-# with a green CI run. Repository: github.com/shoal-rat/majo-no-tabitabi
-sha=1e5a60f508e536d95829a559388e9bbdfb980cdb
+# One line `sha=<40 hex>`; CI and tools/ci/prepare.sh read it. Web 079f11a (the episode 1-3 trial: episode two in
+# full, episode three) since the story port (Dec 6); before it, 1e5a60f. A re-conversion moves this pin in the same
+# change, with a green CI run. Repository: github.com/shoal-rat/majo-no-tabitabi
+sha=079f11a9510aed86a27959d6aa3ec56e05c89452

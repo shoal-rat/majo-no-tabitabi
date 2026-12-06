@@ -15,7 +15,7 @@ const KEY_ACTIONS := ["interact", "attack", "cast", "guard", "broom", "jump", "d
 	"ultimate", "map", "journal", "spellbook", "forward", "back", "left", "right", "el1", "el2", "el3", "el4", "el5", "el6",
 	"el7", "el8", "wheel", "lock", "pause", "thread", "rewind"]
 const EXPRS := ["joy", "fun", "angry", "sorrow", "surprised"]
-const DLG_NS := ["story.dlg.main.", "story.dlg.side.", ""]
+const DLG_NS := ["story.dlg.main.", "story.dlg.side.", "story.dlg.flowers.", "story.dlg.client.", ""]
 ## an acting tag implies a face when the line gives none
 const ACT_EXPR := {"laugh": "joy", "cheer": "joy", "wave": "joy", "huff": "angry", "surprised": "surprised", "shy": "fun", "shake_head": "sorrow"}
 
