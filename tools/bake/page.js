@@ -141,8 +141,7 @@ function glbMat(id, hasColor) {
   return m;
 }
 // a texture's pixels as straight RGBA, top row first (glTF / Godot sample the image's top row at v = 0). PNG encoding is
-// left to the receiver so the file depends on the pixels only; canvas sources are read back from the 2D canvas, which
-// bake.mjs keeps on the CPU rasteriser.
+// left to the receiver so the file depends on the pixels only; canvas sources are read from their CanvasKit mirror.
 function texRGBA(t) {
   const im = t.image;
   if (!im || !(im.width > 0)) return null;
@@ -161,6 +160,11 @@ function texRGBA(t) {
       else { px[o] = px[o + 1] = px[o + 2] = d[s]; px[o + 3] = 255; }
     }
   } else {
+    // a canvas's pixels come from its CanvasKit mirror (tools/bake/canvas2d.js): getImageData reads the mirror
+    if (im instanceof HTMLCanvasElement) {
+      const taint = window.__bakeCanvas ? window.__bakeCanvas.taintOf(im) : 'no canvas mirror';
+      if (taint) console.error('bake: texture ' + (t.name || '') + ' ' + w + 'x' + h + ' cannot be reproduced: ' + taint);
+    }
     let cx = (typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement) || (typeof OffscreenCanvas !== 'undefined' && im instanceof OffscreenCanvas)
       ? im.getContext('2d') : null;
     if (!cx) { cx = new OffscreenCanvas(w, h).getContext('2d'); cx.drawImage(im, 0, 0, w, h); }
@@ -922,6 +926,7 @@ if (protoRows.length) await putJSON('protos.json', { note: 'instance prototypes:
 SUM.leftForSystems = Object.fromEntries([...leftRows].map(([k, v]) => [k, { objects: v.objects, meshes: v.meshes, tris: v.tris, names: Object.fromEntries(Object.entries(v.names).sort((a, b) => b[1] - a[1]).slice(0, 12)) }]));
 SUM.materials = matRows.length;
 index.files = { parts: 'parts.json', chunks: 'chunks.json', instances: 'instances.json', protos: 'protos.json', colliders: 'colliders.json', materials: 'materials.json', water: 'water.json', anchors: 'anchors.json', placements: 'placements.json', flooded: 'flooded/flooded.json', summary: 'bake-summary.json' };
+SUM.canvas = window.__bakeCanvas && window.__bakeCanvas.stats ? window.__bakeCanvas.stats() : null;
 SUM.finished = new Date().toISOString();
 // world.json carries the terrain block: a partial run without terrain keeps the previous one
 if (want('terrain')) await putJSON('world.json', index);

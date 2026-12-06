@@ -1,0 +1,9 @@
+{
+  "name": "majo-client-bake",
+  "private": true,
+  "description": "World bake tools: CanvasKit (Skia in WebAssembly) draws the page's 2D canvases so canvas textures are the same on every machine (tools/bake/canvas2d.js).",
+  "license": "MIT",
+  "dependencies": {
+    "canvaskit-wasm": "0.42.0"
+  }
+}

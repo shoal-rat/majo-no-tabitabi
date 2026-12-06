@@ -14,8 +14,11 @@
 // (docs/systems/ci.md, Determinism):
 // - the game's clock is frozen from its first frame (every animation frame gets the same timestamp, so dt = 0): the
 //   sun, the mill sails, the swing, animals and story actors stay in their authored starting state;
-// - 2D canvases are rasterised on the CPU (Chrome --disable-accelerated-2d-canvas), textures leave the page as raw
-//   RGBA and are written here as PNG with stored (uncompressed) deflate blocks: no GPU raster, no encoder version;
+// - every 2D canvas is mirrored onto CanvasKit (Skia compiled to WebAssembly, tools/bake/canvas2d.js, from npm ci
+//   --prefix tools/bake): the pixels the page reads back and the canvas textures come from the mirror, whose
+//   arithmetic and font rasteriser are the same on every machine (Chrome's own canvas differs between x86 and ARM, and
+//   between macOS and Linux text); textures leave the page as raw RGBA and are written here as PNG with stored
+//   (uncompressed) deflate blocks;
 // - no timestamps or random ids in the output; a chunk reused from an earlier bake keeps its row as a fresh bake
 //   writes it.
 //
@@ -40,6 +43,8 @@ const FORCE = args.includes('--force');
 const KEEP = args.includes('--keep');
 const TMP = path.join(ROOT, '.tmp/bake');
 if (!fs.existsSync(path.join(WEB, 'tools/cdp.mjs')) || !fs.existsSync(path.join(WEB, 'build.mjs'))) { console.error('web repo not found at ' + WEB + ' (pass --web)'); process.exit(1); }
+const CK_BIN = path.join(HERE, 'node_modules/canvaskit-wasm/bin');
+if (!fs.existsSync(path.join(CK_BIN, 'canvaskit.wasm'))) { console.error('CanvasKit is missing: run  npm ci --prefix tools/bake'); process.exit(1); }
 let WEB_COMMIT = null;
 try { WEB_COMMIT = execFileSync('git', ['-C', WEB, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* not a git checkout */ }
 fs.mkdirSync(OUT, { recursive: true });
@@ -107,6 +112,11 @@ const server = http.createServer((rq, rs) => {
   if (rq.method === 'OPTIONS') { rs.writeHead(204); rs.end(); return; }
   const u = new URL(rq.url, 'http://x');
   if (rq.method === 'GET' && u.pathname === '/lib.mjs') { rs.writeHead(200, { 'content-type': 'text/javascript' }); rs.end(LIB); return; }
+  if (rq.method === 'GET' && (u.pathname === '/ck/canvaskit.js' || u.pathname === '/ck/canvaskit.wasm')) {
+    const name = path.basename(u.pathname);
+    rs.writeHead(200, { 'content-type': name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript' });
+    fs.createReadStream(path.join(CK_BIN, name)).pipe(rs); return;
+  }
   const chunks = [];
   rq.on('data', (c) => chunks.push(c));
   rq.on('end', () => {
@@ -155,8 +165,10 @@ const cfg = {
   },
 };
 const pageScript = fs.readFileSync(path.join(HERE, 'page.js'), 'utf8').replace('__BAKE_CFG__', JSON.stringify(cfg));
+const CANVAS = fs.readFileSync(path.join(HERE, 'canvas2d.js'), 'utf8').replace('__CANVAS_CFG__', JSON.stringify({ ck: RECV + '/ck/' }));
 
-// ---- Chrome: the real browser with CPU-rasterised 2D canvas (canvas textures must not depend on the GPU) ----
+// ---- Chrome: the real browser; its own 2D canvas stays on the CPU (the mirror decides the pixels; this keeps the
+// page's canvases off the GPU so the run does not depend on it either) ----
 const CHROMES = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 const realChrome = process.env.CHROME_BIN || CHROMES.find((p) => fs.existsSync(p));
@@ -188,6 +200,24 @@ const problems = [];
 page.on('Runtime.exceptionThrown', (p) => { const d = p.exceptionDetails; problems.push('exception: ' + ((d.exception && d.exception.description) || d.text || '').slice(0, 900)); });
 page.on('Runtime.consoleAPICalled', (p) => { if (p.type === 'error') problems.push('console.error: ' + p.args.map((a) => a.value !== undefined ? String(a.value) : (a.description || a.type)).join(' ').slice(0, 600)); });
 await page.send('Page.addScriptToEvaluateOnNewDocument', { source: FREEZE });
+await page.send('Page.addScriptToEvaluateOnNewDocument', { source: CANVAS });
+// game.js waits until the canvas mirror has CanvasKit: no 2D context may be created before it can be mirrored
+let canvasWait = null;
+const waitCanvas = () => canvasWait || (canvasWait = (async () => {
+  const tc = Date.now();
+  for (;;) {
+    const s = await page.evaluate('window.__bakeCanvas ? [window.__bakeCanvas.ready, window.__bakeCanvas.error] : null').catch(() => null);
+    if (s && s[1]) throw new Error('CanvasKit did not load: ' + s[1]);
+    if (s && s[0]) { console.log(`canvas mirror ready in ${((Date.now() - tc) / 1000).toFixed(1)} s`); return; }
+    if (Date.now() - tc > 180000) throw new Error('CanvasKit did not load in 180 s');
+    await new Promise((r) => setTimeout(r, 100));
+  }
+})());
+page.on('Fetch.requestPaused', async (e) => {
+  try { await waitCanvas(); } catch (err) { problems.push('bake: ' + err.message); }
+  page.send('Fetch.continueRequest', { requestId: e.requestId }).catch(() => {});
+});
+await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/game.js*', resourceType: 'Script', requestStage: 'Request' }] });
 let result = null;
 try {
   await page.goto(game.url + '?' + new URLSearchParams({ autostart: '1', mute: '1', quality: 'high', fps: '0' }));
@@ -201,6 +231,16 @@ try {
   result = await page.evaluate(`(async () => { const T = window.__T, G = window.__game; ${pageScript}\n})()`, { timeout: Number(opt('timeout', '5400')) * 1000 });
   const gerr = await page.evaluate('window.__game && window.__game.debug ? window.__game.debug.errors() : []').catch(() => []);
   for (const e of gerr) problems.push('G.error: ' + e);
+  // the canvas mirror: anything it could not reproduce would make the output depend on the machine again
+  const cs = await page.evaluate('window.__bakeCanvas && window.__bakeCanvas.stats ? window.__bakeCanvas.stats() : null').catch(() => null);
+  if (!cs || !cs.ready) problems.push('canvas mirror: not ready (' + (cs && cs.error) + ')');
+  else {
+    console.log(`canvas mirror: ${cs.contexts} contexts, fonts ${[...new Set(cs.fonts)].join(', ') || 'none'}`);
+    for (const [k, n] of Object.entries(cs.warnings)) console.log(`  canvas: ${k} (${n}×)`);
+    if (cs.early) problems.push(`canvas mirror: ${cs.early} 2D contexts were created before CanvasKit was ready`);
+    if (cs.nErrors) problems.push(`canvas mirror: ${cs.nErrors} errors: ${cs.errors.join(' | ')}`);
+    for (const [k, n] of Object.entries(cs.taintedReads)) problems.push(`canvas mirror: the page read pixels the mirror cannot reproduce (${k}, ${n}×)`);
+  }
 } catch (e) {
   problems.push('bake: ' + e.message);
 } finally {

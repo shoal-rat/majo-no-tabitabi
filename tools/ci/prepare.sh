@@ -6,7 +6,8 @@
 # The web checkout must sit exactly at the pinned commit with a clean tree; its node_modules come from `npm ci`.
 # Steps (each timed): tools/convert-data.mjs, tools/sync-web-assets.sh (rsync + ffmpeg/LAME audio; it reads the music
 # loop points from data/gen, so it runs after the converter), tools/bake/bake.mjs
-# (the web game in headless Chrome; Chrome via CHROME_BIN or the usual paths). All three are re-runnable: what an
+# (the web game in headless Chrome, its canvases mirrored on CanvasKit from tools/bake's npm packages; Chrome via
+# CHROME_BIN or the usual paths). All three are re-runnable: what an
 # earlier run (or the CI cache) left in place is reused when its source is unchanged. --skip-bake keeps assets/world.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -23,6 +24,7 @@ step() { local t0=$SECONDS; echo "::group::$1"; shift; "$@"; echo "::endgroup::"
 step "convert data" node tools/convert-data.mjs --web "$WEB" --quiet
 step "sync web assets" tools/sync-web-assets.sh
 if [ "${1:-}" != "--skip-bake" ]; then
+  [ -d tools/bake/node_modules/canvaskit-wasm ] || step "bake npm ci" npm ci --prefix tools/bake --no-audit --no-fund
   step "bake world" node tools/bake/bake.mjs --web "$WEB"
 fi
 echo "[prepare] web $want → assets/web $(du -sh assets/web | cut -f1), data/gen $(du -sh data/gen | cut -f1), assets/world $(du -sh assets/world | cut -f1)"
