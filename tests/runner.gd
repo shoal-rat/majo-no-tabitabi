@@ -1,7 +1,9 @@
 extends SceneTree
-## Headless test runner: `tools/test.sh [--only=name]`. Runs every res://tests/test_*.gd. A test file extends
-## RefCounted and has `func run(t) -> void` (sync or async); `t` is this runner (t.ok / t.eq / t.fail / t.frames).
-## Tests that need the game call `await t.boot()` first, which loads the main scene and waits for G.booted.
+## Headless test runner: `tools/test.sh [--only=name] [--file-timeout=seconds]`. Runs every res://tests/test_*.gd. A test
+## file extends RefCounted and has `func run(t) -> void` (sync or async); `t` is this runner (t.ok / t.eq / t.fail /
+## t.frames). Tests that need the game call `await t.boot()` first, which loads the main scene and waits for G.booted.
+## A file that does not load (parse error) counts as a failure; a file still running after --file-timeout (default
+## 900 s of real time) fails the run and quits, so CI never hangs on a stuck test.
 
 var failures := 0
 var checks := 0
@@ -14,9 +16,12 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var only := ""
+	var limit := 900.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.substr(7)
+		elif a.begins_with("--file-timeout="):
+			limit = float(a.substr(15))
 	var files: Array[String] = []
 	var d := DirAccess.open("res://tests")
 	for f in d.get_files():
@@ -26,11 +31,27 @@ func _run() -> void:
 	for f in files:
 		_current = f
 		var before := failures
-		var inst = load("res://tests/" + f).new()
+		var t0 := Time.get_ticks_msec()
+		var script = load("res://tests/" + f)
+		if not (script is GDScript) or not script.can_instantiate():
+			fail("the test file does not load (parse error?)")
+			print("FAIL " + f)
+			continue
+		var watchdog := create_timer(limit, true, false, true)
+		watchdog.timeout.connect(_timed_out.bind(f, limit, files.size()))
+		var inst = script.new()
 		await inst.run(self)
-		print(("PASS " if failures == before else "FAIL ") + f)
+		watchdog.timeout.disconnect(_timed_out)
+		print("%s%s (%.1f s)" % ["PASS " if failures == before else "FAIL ", f, (Time.get_ticks_msec() - t0) / 1000.0])
 	print("tests: %d files, %d checks, %d failures" % [files.size(), checks, failures])
 	quit(1 if failures > 0 else 0)
+
+
+func _timed_out(f: String, limit: float, n: int) -> void:
+	fail("still running after %d s (--file-timeout)" % int(limit))
+	print("FAIL " + f)
+	print("tests: %d files, %d checks, %d failures (stopped at %s)" % [n, checks, failures, f])
+	quit(1)
 
 
 func ok(cond: bool, what: String) -> void:

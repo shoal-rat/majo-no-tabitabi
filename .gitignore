@@ -10,3 +10,4 @@ builds/
 .tmp/
 export_presets.cfg.local
 .DS_Store
+__pycache__/

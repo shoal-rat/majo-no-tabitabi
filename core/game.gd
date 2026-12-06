@@ -49,6 +49,14 @@ func _ready() -> void:
 		_text[k] = own[k]
 	if params.has("offscreen"):
 		_go_offscreen()
+	if params.has("smoke"):
+		# launch smoke of an exported build (core/smoke.gd, docs/systems/ci.md): the title flow with saving on, into a
+		# scratch folder only
+		params["title"] = "1"
+		params["save"] = "1"
+		if not params.has("save-dir"):
+			params["save-dir"] = "user://smoke"
+		add_child(load("res://core/smoke.gd").new())
 
 
 ## Capture runs (`-- --offscreen [--size=1920x1080]`, used by tools/shot.sh): the game renders at the full size into the

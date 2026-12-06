@@ -48,13 +48,28 @@ in `.tmp/<name>/` and reports back.
 - `default_bus_layout.tres` is rewritten by every `--import`; revert it or make the import leave it alone.
 - Look: the client's meadows carry fewer wildflowers than the web's (round-3 sheets); match the web density first.
 
-## Round 4: world life and activities, then release (4 sessions)
-- **activities**: page trials, the 17 landmark puzzles, stray stars, ring courses, errands and travellers, lanterns,
-  collectables, travel notes.
-- **life**: City of Magic crowds, flyers, market, residents, cats, pigeons; wildlife; hometown folk.
-- **weather**: rain clouds, the eclipse, cloud shadows, day/night lighting.
-- **release**: perf tiers, settings, export presets (Windows x86_64, macOS universal), icon, README (zh/en), the
-  parity pass (every PARITY.md row checked by a test or a capture).
+## Round 4: CI, candidate packages, chapters 1–3 past five hours (director, 2026-12-06)
+Activities, life and weather moved into round 3. Round 4 is CI and packaging first, with the story work alongside.
+- **web-ci** (web repo, own PR, the director merges): the actual-rendering guild soak (#66) stops on its 8 s stall
+  watchdog under SwiftShader. Find the cause, then make the long soak its own manual / scheduled workflow with real
+  rendering, logs and explicit timeouts. The short regression check stays the PR gate.
+- **gd-ci**: push / PR tests for the client on the public work branch `godot-client-ci` (then `godot-client`). Clean
+  checkout, Godot 4.7.2 and the web source pinned, generated assets rebuilt, headless tests. Export and launch
+  acceptance run as separate jobs. Candidates: macOS (Apple Silicon first) and Windows x86_64 with version, licences and
+  SHA256. Acceptance kinds stay apart: CI archive, this Mac, real devices. No public release, no web download link.
+- **gd-story**: port episode two in full, episode three and the post-game free travel from web main (079f11a, no
+  trial card). Add a client-owned story layer (`data/story/`) for the expansion, a per-chapter active play clock, and
+  tests for three-chapter progress, saves, old saves, completion and key resources.
+- **gd-plan**: a human first-play baseline for today's three chapters. Then the expansion design (original scenes,
+  quests and dialogue that carry the source's plot lines; the flower sea, the forest and the town change through
+  play), per-chapter budgets totalling more than five hours, and playable milestones.
+- **Next in round 4**: per-chapter expansion sessions on the story layer. Rebuild the candidates with the accepted
+  story.
+- **Time is judged by people.** AI playthroughs prove the route only. The five-hour check is a normal first play
+  without idling, timed per chapter with the play clock.
+- **Open for the director** (kept as they are until decided): faces; the serif font (the current fallback stays);
+  signing identities (Apple Developer ID + notarization, Windows code signing); who plays the timed first run; merging
+  the web CI PR.
 
 ## Direction (2026-12-06)
 - The client is the main edition. The web edition becomes a trial: episodes 1–3, then it stops growing. The full story and the

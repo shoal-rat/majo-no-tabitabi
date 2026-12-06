@@ -1,0 +1,153 @@
+# CI, candidate packages and acceptance
+
+Round 4 (parts 1 and 2). The client is tested, exported and launched by `.github/workflows/client-ci.yml` on the
+public repository's work branches. Candidates are internal: CI artifacts and local files, never a GitHub Release, and
+the web edition links to none of them.
+
+## Where it runs
+
+- **Triggers**: push to `godot-client` and `godot-client-*`, pull requests into `godot-client`, manual dispatch.
+- **Permissions**: `contents: read` for the whole workflow; no job asks for more. No secrets are used, so fork pull
+  requests run the same way. Every action is pinned to a full commit SHA (the tag in a comment).
+- **Runners**: GitHub-hosted, free for public repositories: `ubuntu-24.04` (test, export), `macos-latest` (Apple
+  Silicon) and `windows-latest` (launch). Every job has `timeout-minutes`; logs are uploaded with `if: always()`.
+- **Never touched**: the web edition's `main`, its Pages deployment, releases, tags and repository settings.
+
+## Pins
+
+| File | What | Who changes it |
+|---|---|---|
+| `tools/ci/web.lock` | `sha=` the web commit the generated content is built from | gd-ci; a data re-conversion bumps it in the same change, with a green run |
+| `tools/ci/godot.lock` | Godot 4.7.2-stable: the Linux editor and export-template archives (SHA-512 from the release's `SHA512-SUMS.txt`) and the SHA-256 of the three template entries the candidates use | whoever moves the engine |
+
+`tests/test_smoke.gd` fails when the engine running the tests is not the pinned version.
+
+The web pin is **1e5a60f** (Dec 5): today's `data/gen` and `assets/world` on client main were made from it, and a
+rebuild from it is byte-identical (below). Web `079f11a` (episode two in full, episode three) changes `episodes`,
+`quests`, the story tables and the world; the story port that uses it moves the pin to it.
+
+## Jobs
+
+1. **test** — clean checkout of the client and of the web repository at the pin → `npm ci` (web) → ffmpeg
+   (libmp3lame) → the Linux editor (`tools/ci/fetch-godot.sh editor`, SHA-512 checked, cached) →
+   `tools/ci/prepare.sh` (`tools/convert-data.mjs`, then `tools/sync-web-assets.sh`, then `tools/bake/bake.mjs` in
+   headless Chrome with SwiftShader) → `tools/ci/manifest.sh` (SHA-256 of every generated file, aggregate in the job
+   summary) → `godot --headless --import` → **the tree must be clean** (`tools/ci/clean-tree.sh`) → `tools/test.sh`
+   (every `tests/test_*.gd`) → the tree must still be clean.
+2. **export** (after test, also when a test failed, so packaging is reported on its own) — same preparation (the
+   caches the test job saved make it fast), then the official export templates (`fetch-godot.sh templates`: the
+   1.3 GB archive is checked against its SHA-512, only `version.txt`, `macos.zip` and `windows_release_x86_64.exe`
+   are extracted and checked against their SHA-256), the engine notices (`tools/ci/notices.gd`), both exports, and
+   `tools/ci/package.py`. Artifacts: the two candidate zips uploaded as they are (`archive: false`, so the artifact is
+   byte-identical to the listed SHA-256), plus `export-logs` (export logs, `SHA256SUMS`, notices).
+3. **launch** (macOS and Windows, after a successful export) — download the candidate, check its SHA-256, unpack,
+   report the signature (`codesign --verify`, `spctl --assess`; `Get-AuthenticodeSignature`), then
+   `tools/ci/smoke.py` (below). The job summary carries the smoke table.
+
+### Caches (an honest cold path)
+
+| Cache | Key | Effect |
+|---|---|---|
+| `godot-editor-*` | `godot.lock` | the editor zip; re-checked against its SHA-512 on every run |
+| `godot-templates-*` | `godot.lock` | the three template entries; re-checked against their SHA-256 on every run |
+| `world-<web sha>-<hash of tools/bake/**>` | exact only | the bake is skipped only for the same web commit and bake tools |
+| `import-<godot>-<web sha>-<hash of tools, project.godot, *.import>` | restore-keys fall back to older imports | `.godot/` and `assets/web/` (with Godot's `.import` files); Godot re-checks every source by MD5, so a stale restore only costs re-imports |
+
+A cold run (no cache: a new web pin, changed bake tools, or a pull request's first run, which cannot read the work
+branch's caches) does everything from scratch inside the same timeouts. The job summary says which path ran.
+
+### Determinism
+
+`tools/ci/manifest.sh` prints the SHA-256 of every generated file (`data/gen`, `assets/world`, without Godot's
+`.import` files and the bake's timestamped `bake-summary.json`) and an aggregate hash.
+- This Mac, two bakes of web 1e5a60f (client main's, Dec 5, and a fresh tree on Dec 6 re-baked over a 079f11a bake,
+  so every changed chunk was exported again): 737 files, byte-identical, aggregate
+  `8bf3384893d24dbc3850a896a519169c9e3ca9805bc4689ced7af7c57358d29d`.
+- CI (Linux, SwiftShader): the aggregate is in each test job's summary (see the runs below).
+
+## The test runner
+
+`tests/runner.gd`: a test file that fails to parse is a failure (it used to stall the runner, which would have held a
+CI job until its timeout); `--file-timeout=<s>` (default 900 s) fails a file that never finishes and quits; each
+file prints its time (`PASS test_audio.gd (31.2 s)`).
+
+`default_bus_layout.tres` carries a fixed uid in its header: a clean import used to write a random one into it, so
+every fresh checkout was dirty after the import.
+
+## Candidates
+
+Name: `majo-client-<version>+<commit7>-<platform>.zip`, platform `macos-universal` or `windows-x86_64`, made by
+`tools/ci/package.py` (entries sorted, timestamps = the commit time, unix modes kept, UTF-8 names), listed with their
+SHA-256 in `SHA256SUMS`. Inside, one folder of the same name:
+
+- the game: `魔女之旅 · 骑帚旅行.app` (macOS) or `majo-client.exe` + `majo-client.pck` (Windows);
+- `README.txt` (what it is, the signing state, where saves live) and `VERSION.txt` (version, commit, web pin, engine
+  and template SHA-256, signing);
+- `LICENSES/`: `GODOT-ENGINE.txt` (the engine's MIT licence and every third-party notice, written by the engine
+  itself), `PROJECT-LICENSE.txt` (the repository's MIT licence), `ASSET-CREDITS.md` and `asset-manifest.json` (the web
+  edition's credits and per-asset licences at the pin: models, textures, audio, fonts), `fonts/OFL-*.txt`.
+
+**macOS is universal (x86_64 + arm64).** The official 4.7.2 templates ship only a universal binary
+(`godot_macos_release.universal`); an `arm64` preset fails with "template binary not found". Apple Silicon runs the
+arm64 slice natively. Thinning would need a re-sign after `lipo`; not worth it for a candidate.
+
+Export presets (`export_presets.cfg`, committed): `*.json` and `*.bin` are included (the world, data and text are read
+with `FileAccess`), `tests/`, `tools/`, `docs/` and `builds/` are excluded; macOS uses Godot's built-in ad-hoc signing
+and no notarization; Windows is not signed and does not rewrite the exe's resources (that needs rcedit + Wine on
+Linux). Credentials never go in this file; `tests/test_smoke.gd` checks that the credential fields stay empty.
+
+## The launch smoke
+
+`core/smoke.gd` (added by `G._ready` only when `--smoke` is given) and `tools/ci/smoke.py`:
+
+```
+<game> --headless --log-file <dir>/godot-new.log  -- --smoke=new  --save-dir=<dir>/save
+<game> --headless --log-file <dir>/godot-load.log -- --smoke=load --save-dir=<dir>/save
+```
+
+- **new**: the title comes up (headless still builds the UI) → "new" is selected and confirmed with real key events
+  (`Input.parse_input_event`, Down / Enter) → the journey starts → chapter 1: the apprentice quest is tracked and
+  active, the story has a current step → she turns to a marked heading and the play clock runs 3 s → the game's own
+  `write()` → the file reads back → report → quit.
+- **load** (a new process): the title lists the save → "continue" → the journey loads (`loaded` = true) → quests,
+  flags, place (live and saved), heading and play time match the first run.
+- `--smoke` implies `--title` and `--save`; saves go only to `--save-dir` (default `user://smoke/`), never to the
+  player's file. Each run writes `<dir>/save/smoke-<phase>.json` with every check and the environment (OS, arch,
+  engine, exported / release template, display, renderer). Exit 0 only when every check passed; `--smoke-timeout`
+  (default 900 s) ends a stuck run with exit 1.
+- **Renderer**: these runs are headless, so the dummy renderer runs and nothing is drawn; the report says so. A drawn
+  launch is the local render smoke below and, later, real devices.
+
+## Acceptance: three kinds, kept apart
+
+| Kind | Where | What it proves | Status |
+|---|---|---|---|
+| **CI archive** | the workflow run + its artifacts | a clean checkout builds, tests pass, both packages export, each launches headless on a fresh hosted machine (boot, title, new game, chapter 1, save, quit, relaunch, load) | see the runs below |
+| **Local** | this Mac (Apple Silicon, macOS 27) | the exported macOS binary and pack, headless smoke; render smoke only off-screen inside an `LSUIElement` wrapper (`-- --offscreen`), never a window on the desktop | see below |
+| **Device** | other real machines (a Windows PC, an Intel Mac, a clean Mac user account) | install from the zip as a player would, Gatekeeper / SmartScreen, a drawn first minute, save and reload | pending: a person's job |
+
+## Signing and distribution gaps
+
+- **macOS**: ad-hoc signature only. A downloaded copy carries quarantine and Gatekeeper refuses it (no Developer ID,
+  not notarized). Needed: an Apple Developer Program membership, a "Developer ID Application" certificate, and
+  notarization credentials (an App Store Connect API key or an app-specific password); in CI they would be repository
+  secrets used only on a protected branch. Nothing here strips quarantine or works around Gatekeeper.
+- **Windows**: unsigned; SmartScreen warns. Needed: an Authenticode certificate (OV / EV, or a cloud signing service
+  such as Azure Trusted Signing) and, without rcedit, the exe's version resources are Godot's.
+- **Not yet**: an icon of our own (Godot's default), a Windows installer, an Intel-Mac launch (the hosted macOS runner
+  is Apple Silicon; the universal binary's x86_64 slice is untested), a drawn launch in CI (hosted runners have no
+  GPU).
+
+## Running it here
+
+```bash
+MAJO_WEB=../majo-no-tabitabi-public tools/ci/prepare.sh        # the web checkout must sit at tools/ci/web.lock
+tools/test.sh
+tools/godot.sh --headless --path . --export-release macOS builds/export/macos/majo-client.zip
+tools/godot.sh --headless --path . -s res://tools/ci/notices.gd -- --out="$PWD/builds/notices.txt"
+python3 tools/ci/package.py --platform macos-universal --export builds/export/macos/majo-client.zip \
+  --web ../majo-no-tabitabi-public --notices builds/notices.txt
+```
+
+The local smoke copies the exported binary out of the bundle (a crash outside a bundle shows no dialog) and puts the
+pack next to it as `<binary>.pck` (release templates refuse `--main-pack`), then runs `tools/ci/smoke.py`.
