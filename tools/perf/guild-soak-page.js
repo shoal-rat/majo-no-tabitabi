@@ -15,6 +15,27 @@
   const away = [950,340], sleep = ms => new Promise(r=>setTimeout(r,ms));
   const check = (v,why) => {if(!v)throw Error(why);};
   const S={status:'waiting',bootId,phase:'boot',phaseSeq:0,round:0,site:null,visit:null,checkpoints:[],visits:[],samples:[],error:null};
+  // Browser frame clock from rAF timestamps, kept apart from the game clock. The game loop clamps each step to
+  // 50 ms (src/core/boot.js), so on a slow renderer engine time runs slower than wall time; this shows by how much.
+  const FB=[20,40,60,100,250,500,1000,2000,4000,8000,16000,32000];
+  const F={n:0,sumMs:0,maxMs:0,hist:Array(FB.length+1).fill(0),ring:new Float64Array(240),slow:[],last:0,t0:performance.now()};
+  function frameTick(now){
+    if(F.last){
+      const d=now-F.last;F.ring[F.n%F.ring.length]=d;F.n++;F.sumMs+=d;if(d>F.maxMs)F.maxMs=d;
+      let i=0;while(i<FB.length&&d>FB[i])i++;F.hist[i]++;
+      if(d>=1000&&F.slow.length<400)F.slow.push({ms:Math.round(d),atS:Math.round((now-F.t0)/100)/10,phase:S.phase,round:S.round,site:S.site,visit:S.visit,gameFrame:window.__game?.time?.frame??null});
+    }
+    F.last=now;requestAnimationFrame(frameTick);
+  }
+  requestAnimationFrame(frameTick);
+  function frames(){
+    const k=Math.min(F.n,F.ring.length), r=Array.from(F.ring.subarray(0,k)).sort((a,b)=>a-b), at=q=>k?Math.round(r[Math.min(k-1,Math.floor(k*q))]):null;
+    return {n:F.n,sumMs:Math.round(F.sumMs),maxMs:Math.round(F.maxMs),recentN:k,recentP50Ms:at(0.5),recentP95Ms:at(0.95),recentMaxMs:k?Math.round(r[k-1]):null,
+      gameFrame:window.__game?.time?.frame??null,cpuMs:window.__game?.debug?.cpuMs??null};
+  }
+  // Watchdog knobs (start() options). wallScale multiplies every wall-clock limit below; stallS fails the run when the
+  // game draws no frame at all for that long (a hung renderer), however slow the frames before it were.
+  let wallScale=1, stallMs=30000;
   let P,G,C,T,gl, opts, startWall=0, startEngine=0, phaseDraws=0, lastPhase=null, lastPhaseMeta=null, sampleTimer, unhooks=[], enemyDisposePatched=false;
   const actorMeta=new WeakMap(), costumeMeshes=new WeakSet();
   const pool={seen:0,reused:0,pooled:0,peakPooled:0,returned:0,disposed:0,drained:0,drainAges:[],keys:{}, unclassified:0};
@@ -34,7 +55,7 @@
       renderer:info?{geometries:info.memory.geometries,textures:info.memory.textures,programs:info.programs?.length??null,calls:info.render.calls,triangles:info.render.triangles}:null,
       combat:combat?.stats?.()??null, pool:plain(pool),events:{...events},gpu:glStats(),
       jsHeapBytes:performance.memory?.usedJSHeapSize??null,contextLost:!!g?.contextLost,
-      bootReady:window.__mvReady??null,saveDisabled:g?.save?.disabled??null};
+      bootReady:window.__mvReady??null,saveDisabled:g?.save?.disabled??null,frames:frames()};
   }
   function ensure(){
     check(G.mode==='play'&&!G.paused&&!P.dead,'game left active play');
@@ -45,14 +66,23 @@
     const errs=G.debug.errors();check(errs.length===0,`engine errors: ${errs.join('; ')}`);
   }
   async function until(fn,why,wallLimit=90000){
-    const end=performance.now()+wallLimit;
-    while(!fn()){ensure();check(performance.now()<end,why);await sleep(100);}
+    const t0=performance.now(), limit=wallLimit*wallScale, e0=gameTime(), f0=G.time.frame;
+    let seen=f0, seenAt=t0;
+    while(!fn()){
+      ensure();
+      const now=performance.now(), f=G.time.frame;
+      if(f!==seen){seen=f;seenAt=now;}
+      const detail=()=>`after ${((now-t0)/1000).toFixed(1)} s wall: engine +${(gameTime()-e0).toFixed(2)} s, ${f-f0} game frames; recent frame p50 ${frames().recentP50Ms} ms, max ${frames().recentMaxMs} ms`;
+      check(now-seenAt<stallMs,`renderer stalled: no game frame for ${(stallMs/1000).toFixed(0)} s while waiting: ${why}; ${detail()}`);
+      check(now-t0<limit,`${why}; wall limit ${(limit/1000).toFixed(0)} s reached ${detail()}`);
+      await sleep(100);
+    }
     ensure();
   }
   async function engineWait(sec){
     if(sec<=0)return;
     const target=gameTime()+sec;
-    await until(()=>gameTime()>=target,`engine time stalled for ${sec}s`,Math.max(30000,sec*20000+30000));
+    await until(()=>gameTime()>=target,`engine time did not advance ${sec} s`,Math.max(30000,sec*20000+30000));
   }
   function checkpoint(label){const s=sample();S.checkpoints.push({label,...s});return s;}
   function phase(name){
@@ -186,6 +216,8 @@
       check(G.params.god&&G.params.foes==='1'&&!G.params.mute,'use documented test flags (sound on)');
       check(o.variant==='main'||o.variant==='base','variant must be main or base');
       check(o.rounds>=1&&o.fight>=8&&o.away>=1&&o.drain>=1&&o.stable>=1,'invalid soak durations');
+      if(o.wallScale!==undefined){check(Number.isFinite(o.wallScale)&&o.wallScale>=1,'invalid wallScale');wallScale=o.wallScale;}
+      if(o.stallS!==undefined){check(Number.isFinite(o.stallS)&&o.stallS>0,'invalid stallS');stallMs=o.stallS*1000;}
       const map=new Map(C.encounters.camps.map(c=>[c.id,c]));
       check(map.has('brook_mage'),'missing common control camp');
       check(C.encounters.camps.filter(c=>c.id.startsWith('antique_')).length===(o.variant==='main'?4:0),'wrong revision / guild camp count');
@@ -217,7 +249,7 @@
     finally{clearInterval(sampleTimer);T?.cam();for(const off of unhooks.reverse())try{off();}catch{};}
     return S.status;
   }
-  const api=window.__guildSoak={sample,start(o){void run(o);return true;},report(){return {status:S.status,error:S.error,bootId,options:opts,checkpoints:S.checkpoints,visits:S.visits,pageSamples:S.samples,pool:plain(pool),events:{...events},meta:{userAgent:navigator.userAgent,visibility:document.visibilityState,renderer:gl?.getParameter(gl.RENDERER)??null,gameVersion:G?.version??null}};}};
+  const api=window.__guildSoak={sample,start(o){void run(o);return true;},report(){return {status:S.status,error:S.error,bootId,options:opts,frames:{...frames(),boundsMs:FB,histogram:[...F.hist],slow:[...F.slow]},checkpoints:S.checkpoints,visits:S.visits,pageSamples:S.samples,pool:plain(pool),events:{...events},meta:{userAgent:navigator.userAgent,visibility:document.visibilityState,renderer:gl?.getParameter(gl.RENDERER)??null,gameVersion:G?.version??null}};}};
   // Optional local iPhone harness: only on an explicitly enabled test URL.
   const q=new URLSearchParams(location.search);
   if(q.has('guildSoak')){

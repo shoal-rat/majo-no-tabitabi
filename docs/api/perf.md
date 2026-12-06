@@ -859,3 +859,16 @@ GPU ~300 MB: render targets 116, terrain data 52, scorch 26). Getting the steady
 builders to stream regions instead of building the whole map at boot — not done here. Left levers, smaller: the
 impostor atlases at a 64 px cell (−17 MB GPU), the scorch layer at 4 m texels (−39 MB; burn marks would blur), music
 decoded at 32 kHz (−15 MB a track).
+
+## Long soak in CI (2026-12-06)
+
+`.github/workflows/long-soak.yml` runs `tools/perf/guild-soak.mjs` (full game, 956×440 phone emulation at dpr 3, tier
+mobile, render scale `pr=0.65`) on GitHub's runners: weekly, by hand, and on pull requests that touch the soak. It is
+not part of the PR gate ("Game checks"). The runners have no GPU, so Chrome renders real WebGL through ANGLE on Mesa's
+software Vulkan driver (lavapipe); SwiftShader, Chrome's own fallback, was 7–9× slower at the same view.
+
+The game loop clamps one step to 50 ms (`src/core/boot.js`), so with frames of 0.5–6 s the game clock runs at 1–10 % of
+wall time, and anything measured in game seconds (pool idle 60 s, residency, the soak's own waits) takes 10–100× longer
+in wall time. Soak watchdogs therefore take `--wall-scale` (every wall-clock limit in the page scenario) and
+`--stall-s` (no frame at all for that long = a hung renderer); the CI values are in the workflow. On a GPU the defaults
+apply. The job log prints a heartbeat (frame wall times, game/wall speed) every 60 s; the artifact holds every sample.
