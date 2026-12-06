@@ -173,7 +173,12 @@ func _bramble(p: Dictionary) -> bool:
 	_run(1.5)
 	if p.reactor != null and p.reactor.burning > 0.0:
 		side["burning"] = true
-	_run(8.0)
+	# once lit the thicket burns 6 s; it can catch a little later from the fire the spell starts around it (spread
+	# timing is dice), so step until it burns out, up to 20 s
+	var waited := 0.0
+	while PZ.state(p.id) != "solved" and waited < 20.0:
+		_run(0.5)
+		waited += 0.5
 	if PZ.state(p.id) != "solved":
 		var r = p.reactor
 		print("  [diag] %s not solved: burning=%s wet=%s frozen=%s rain=%s active=%s pos=%s her=%s mode=%s rains=%d stats=%s" % [p.id,
