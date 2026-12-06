@@ -17,6 +17,16 @@ async function put(p, data) {
   }
 }
 const putJSON = (p, o) => put(p, JSON.stringify(o));
+// raw RGBA → the receiver writes the PNG (stored deflate: the bytes depend on the pixels only); returns the PNG's size
+async function putRGBA(p, w, h, px) {
+  for (let k = 0; ; k++) {
+    try {
+      const r = await fetch(R + '/put-rgba?' + new URLSearchParams({ p, w, h }), { method: 'POST', body: px });
+      if (r.ok) return Number(await r.text());
+      throw new Error(await r.text());
+    } catch (e) { if (k >= 2) throw e; await T.wait(400); }
+  }
+}
 const SUM = { started: new Date().toISOString(), webVersion: G.version, quality: G.quality?.name, ms: {}, warnings: [] };
 const warn = (s) => { SUM.warnings.push(s); log('WARN ' + s); };
 const tick = () => performance.now();
@@ -76,7 +86,8 @@ function jsonish(v) {
   if (v && v.isColor) return '#' + v.getHexString();
   if (v && (v.isVector2 || v.isVector3 || v.isVector4)) return v.toArray();
   if (v && v.isTexture) return { tex: texId(v) };
-  try { const s = JSON.stringify(v); if (s && s.length < 1500) return JSON.parse(s); } catch (e) { /* not serialisable */ }
+  // three's uuids are random per run: left out so the output depends on the scene only
+  try { const s = JSON.stringify(v, (k, x) => (k === 'uuid' ? undefined : x)); if (s && s.length < 1500) return JSON.parse(s); } catch (e) { /* not serialisable */ }
   return v && v.constructor ? '<' + v.constructor.name + '>' : String(v);
 }
 function matId(m) {
@@ -129,15 +140,19 @@ function glbMat(id, hasColor) {
   exportMats.set(k, m);
   return m;
 }
-async function texPNG(t) {
+// a texture's pixels as straight RGBA, top row first (glTF / Godot sample the image's top row at v = 0). PNG encoding is
+// left to the receiver so the file depends on the pixels only; canvas sources are read back from the 2D canvas, which
+// bake.mjs keeps on the CPU rasteriser.
+function texRGBA(t) {
   const im = t.image;
   if (!im || !(im.width > 0)) return null;
   const w = im.width, h = im.height;
-  const cv = new OffscreenCanvas(w, h), cx = cv.getContext('2d');
-  if (im.data) { // DataTexture: three samples data row 0 at v = 0 and glTF / Godot sample the PNG's top row at v = 0
+  let px;
+  if (im.data) { // DataTexture: three samples data row 0 at v = 0, so the rows go out as they are
     const d = im.data;
     if (!(d instanceof Uint8Array || d instanceof Uint8ClampedArray)) return null;
-    const px = new Uint8ClampedArray(w * h * 4), ch = d.length / (w * h);
+    const ch = d.length / (w * h);
+    px = new Uint8Array(w * h * 4);
     for (let i = 0, n = w * h; i < n; i++) {
       const o = i * 4, s = i * ch;
       if (ch === 4) { px[o] = d[s]; px[o + 1] = d[s + 1]; px[o + 2] = d[s + 2]; px[o + 3] = d[s + 3]; }
@@ -145,12 +160,20 @@ async function texPNG(t) {
       else if (ch === 2) { px[o] = d[s]; px[o + 1] = d[s + 1]; px[o + 2] = 0; px[o + 3] = 255; }
       else { px[o] = px[o + 1] = px[o + 2] = d[s]; px[o + 3] = 255; }
     }
-    cx.putImageData(new ImageData(px, w, h), 0, 0);
   } else {
-    if (t.flipY) { cx.translate(0, h); cx.scale(1, -1); } // same as GLTFExporter.processImage
-    cx.drawImage(im, 0, 0, w, h);
+    let cx = (typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement) || (typeof OffscreenCanvas !== 'undefined' && im instanceof OffscreenCanvas)
+      ? im.getContext('2d') : null;
+    if (!cx) { cx = new OffscreenCanvas(w, h).getContext('2d'); cx.drawImage(im, 0, 0, w, h); }
+    px = new Uint8Array(cx.getImageData(0, 0, w, h).data.buffer);
+    if (t.flipY) { // the image's top row lands at v = 1 in three: flip so it matches GLTFExporter.processImage
+      const row = w * 4, tmp = new Uint8Array(row);
+      for (let y = 0; y < h >> 1; y++) {
+        const a = y * row, b = (h - 1 - y) * row;
+        tmp.set(px.subarray(a, a + row)); px.copyWithin(a, b, b + row); px.set(tmp, b);
+      }
+    }
   }
-  return (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer();
+  return { w, h, px };
 }
 
 // =====================================================================================================================
@@ -429,7 +452,7 @@ async function exportStatics(prefix, filter, prev) {
     if (!nt) continue;
     const file = 'chunks/' + key + '.glb';
     let size = 0;
-    if (prev[key] === hs) skipped++;
+    if (prev[key]?.h === hs) { skipped++; size = prev[key].b; }
     else {
       for (const [mid, acc] of accs) {
         const mesh = new THREE.Mesh(acc.build(), glbMat(mid, acc.color));
@@ -581,7 +604,7 @@ async function exportInstances(prefix, prev) {
     const hs = hex8(fnvStr(fnvArr(2166136261, buf), JSON.stringify(idx) + ':v' + FORMAT));
     const file = key + '.bin';
     let size = null;
-    if (prev[key] === hs) skipped++;
+    if (prev[key]?.h === hs) { skipped++; size = prev[key].b; }
     else { size = await put(prefix + 'instances/' + file, buf.buffer); bytes += size; up++; }
     rows.push({ key, i, j, file, hash: hs, count: idx.reduce((a, b) => a + b.count, 0), blocks: idx, bytes: size });
   }
@@ -688,7 +711,7 @@ async function exportColliders(prefix, filter, prev) {
     const hs = hex8(fnvStr(2166136261, s + ':v' + FORMAT));
     const file = key + '.json';
     let size = null;
-    if (prev[key] === hs) skipped++;
+    if (prev[key]?.h === hs) { skipped++; size = prev[key].b; }
     else { size = await put(prefix + 'colliders/' + file, s); bytes += size; up++; }
     rows.push({ key, i, j, file, hash: hs, boxes: c.boxes.length, cyls: c.cyls.length, plats: c.plats.length, bytes: size });
   }
@@ -816,7 +839,8 @@ function anchorInfo() {
 // =====================================================================================================================
 // run
 // =====================================================================================================================
-const index = { version: FORMAT, bakedAt: SUM.started, web: { version: G.version, quality: G.quality?.name }, grid: { chunk: CH, half: HALF, n: NC, key: 'i_j, i = floor((x + half) / chunk), j = floor((z + half) / chunk); chunk centre = -half + (i + 0.5) * chunk' } };
+// no timestamps here: world.json depends on the web commit and the bake tools only (bake-summary.json keeps the run's times)
+const index = { version: FORMAT, web: { version: G.version, commit: CFG.webCommit || null, quality: G.quality?.name }, grid: { chunk: CH, half: HALF, n: NC, key: 'i_j, i = floor((x + half) / chunk), j = floor((z + half) / chunk); chunk centre = -half + (i + 0.5) * chunk' } };
 if (want('terrain')) { index.terrain = await exportTerrain(); log(`terrain: ${NT}² heights, grid error p95 ${SUM.terrain.accuracy.p95} m, max ${SUM.terrain.accuracy.max} m`); }
 if (want('static')) {
   const r = await exportStatics('', null, CFG.prev.static);
@@ -888,7 +912,7 @@ if (want('flooded') && W.setTrialLake) {
 if (texJobs.length) {
   let wrote = 0;
   for (const [id, t] of texJobs) {
-    try { const png = await texPNG(t); if (png) { await put(texRows[id].file, png); wrote++; } else texRows[id].file = null; }
+    try { const r = texRGBA(t); if (r) { await putRGBA(texRows[id].file, r.w, r.h, r.px); wrote++; } else texRows[id].file = null; }
     catch (e) { texRows[id].file = null; warn('texture ' + id + ': ' + e.message); }
   }
   SUM.textures = { n: texRows.length, written: wrote };

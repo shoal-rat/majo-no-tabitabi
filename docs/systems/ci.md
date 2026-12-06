@@ -18,6 +18,7 @@ the web edition links to none of them.
 | File | What | Who changes it |
 |---|---|---|
 | `tools/ci/web.lock` | `sha=` the web commit the generated content is built from | the orchestrator (maintainer session), in the same change as a data re-conversion, with a green run |
+| `tools/ci/world.sha256` | the SHA-256 of every file the world bake writes from the pinned web commit (`web=` line, then one line per file) | whoever moves the web pin or changes `tools/bake/**`, in the same change: `tools/ci/world-check.sh --record` after a bake |
 | `tools/ci/godot.lock` | Godot 4.7.2-stable: the Linux editor and export-template archives (SHA-512 from the release's `SHA512-SUMS.txt`) and the SHA-256 of the three template entries the candidates use | whoever moves the engine |
 
 `tests/test_smoke.gd` fails when the engine running the tests is not the pinned version.
@@ -25,7 +26,7 @@ the web edition links to none of them.
 The web pin is **079f11a** (Dec 6, the episode 1–3 trial: episode two in full, episode three), moved with the story
 port that re-converted `data/gen`, re-synced the portraits and re-baked the changed world chunks. Before it the pin was
 **1e5a60f** (Dec 5); the results below were measured on that pin: a rebuild from a pin gives the same `data/gen` byte
-for byte and an equivalent world.
+for byte; the world bake is deterministic since Dec 6 (below).
 
 ## Jobs
 
@@ -35,9 +36,10 @@ for byte and an equivalent world.
    192×108 window, and the bake script lets the game draw only while it waits for the game to settle (the bake reads
    the scene, not the picture; on SwiftShader here the bake itself went from 200 s to 64 s). It runs only when no cache
    exists for
-   `world-<web sha>-<hash of tools/bake/**>`, has its own long timeout (240 min) and saves the cache when it finishes,
-   so a slow cold bake is paid once and never lost to another job's timeout. The summary carries the bake time and
-   the world's aggregate SHA-256.
+   `world-<web sha>-<hash of tools/bake/**, world-check.sh, world.sha256>`, has its own long timeout (240 min) and
+   saves the cache when it finishes, so a slow cold bake is paid once and never lost to another job's timeout. Before
+   saving, `tools/ci/world-check.sh` compares the fresh bake with `tools/ci/world.sha256` file by file; any difference
+   fails the job and names the files. The summary carries the bake time and the world's aggregate SHA-256.
 1. **test** — clean checkout of the client and of the web repository at the pin → `npm ci` (web) → ffmpeg
    (libmp3lame) → the Linux editor (`tools/ci/fetch-godot.sh editor`, SHA-512 checked, cached) → the world from the
    world job's cache (a miss fails the job) → `tools/ci/prepare.sh --skip-bake` (`tools/convert-data.mjs`, then
@@ -61,7 +63,7 @@ for byte and an equivalent world.
 |---|---|---|
 | `godot-editor-*` | `godot.lock` | the editor zip; re-checked against its SHA-512 on every run |
 | `godot-templates-*` | `godot.lock` | the three template entries; re-checked against their SHA-256 on every run |
-| `world-<web sha>-<hash of tools/bake/**>` | exact only | written by the world job; test and export restore it (a miss fails them) |
+| `world-<web sha>-<hash of tools/bake/**, world-check.sh, world.sha256>` | exact only | written by the world job; test and export restore it (a miss fails them) |
 | `import-<godot>-<web sha>-<hash of tools, project.godot, *.import>` | restore-keys fall back to older imports | `.godot/` and `assets/web/` (with Godot's `.import` files); Godot re-checks every source by MD5, so a stale restore only costs re-imports |
 
 A cold run (no cache: a new web pin, changed bake tools, or a pull request's first run, which cannot read the work
@@ -71,24 +73,33 @@ branch's caches) does everything from scratch inside the same timeouts. The job 
 
 `tools/ci/manifest.sh` prints the SHA-256 of every generated file (`data/gen`, `assets/world`, without Godot's
 `.import` files and the bake's `bake-summary.json`) and an aggregate hash; each test job puts the aggregate in its
-summary and the world job lists the world's files.
+summary.
 
 - `data/gen` (164 files): byte-identical between client main's Dec 5 build and a fresh tree on Dec 6.
-- `assets/world` (572 files) is **not** byte-reproducible, because the bake reads a running game. Comparing client
-  main's Dec 5 bake (this Mac, Metal) with a fresh software-rendered bake (SwiftShader, as on the runners): the file
-  set, terrain heights, every static chunk GLB and every collider file are identical; 20 files differ:
-  - `world.json`: `bakedAt` is the bake's start time;
-  - `materials.json`: one three.js `uuid` (random per run) inside a material's `userData`;
-  - `anchors.json` (sun direction, the windmill and swing boxes), `placements.json`, `parts.json`,
-    `flooded/flooded.json` and the 7 `parts/animated_*` / `flooded/parts/animated_*` GLBs: moving objects captured
-    mid-animation (game time at capture depends on how fast frames render);
-  - 6 of the 7 textures: procedurally drawn canvases, rasterised differently on GPU and CPU;
-  - `instances.json`: the per-chunk `bytes` field, empty where an incremental bake reused a chunk.
-  The CI bake (Linux, SwiftShader, run 47617006436) shows the same pattern against both Mac bakes: at most these 20
-  files differ, and everything else is identical.
-  The game-facing content is the same, and the tests check it. Within CI every job uses the one cached bake per web
-  commit and bake-tools version, so a run is repeatable. Making the bake itself deterministic (a fixed capture time,
-  no timestamp or uuid in the output) is a bake change of its own; it is not part of this pipeline.
+- `assets/world` (583 files at web 079f11a) is byte-identical from one bake to the next, on any GPU or none, at any
+  window size. `bake-summary.json` is the run's log (times, durations) and is left out of every comparison.
+  `tools/ci/world.sha256` records the files; the world job compares every fresh bake with it.
+
+How the bake gets there (`tools/bake/bake.mjs`, `tools/bake/page.js`):
+
+- **Frozen clock.** Before the game's first script runs, every `requestAnimationFrame` callback receives the same
+  timestamp, so the game loop's frame time is 0 from the first frame: no game time passes. Windmills, the swing,
+  the chickens, the sun and every other moving thing are captured in their authored starting state instead of
+  wherever they had got to when the bake reached them. Settling (streaming, the flooded trial lake) does not depend
+  on game time, and the static world is unchanged by this (same chunks, instances, colliders and terrain).
+- **No run-specific fields.** `world.json` has no bake time and names the web commit (`web.commit`); three.js's random
+  `uuid`s are left out of `materials.json`; chunks reused by an incremental bake keep their size in the indexes.
+- **Textures from pixels.** Chrome's 2D canvas is kept on the CPU rasteriser (`--disable-accelerated-2d-canvas`), and
+  each texture goes to the bake's receiver as raw RGBA; the receiver writes the PNG with uncompressed deflate, so
+  the file depends on the pixels alone. This also keeps the colour under transparent texels: the earlier path
+  through a premultiplied canvas dropped it, which threw away the flora atlas's edge dilation.
+
+Checked on Dec 6 at web 079f11a with Chrome 158.0.8127.88: two Metal bakes at 960×540 and a SwiftShader bake at
+192×108 on this Mac gave the same 583 files (aggregate `de51299b…`). Against the last bake made the old way, the
+differences are exactly the ones listed above: the timestamp and uuid, the moving objects (`anchors.json`,
+`placements.json`, `parts.json`, `flooded/flooded.json` and the animated part GLBs), and the 7 textures (CPU canvas
+and exact pixels). When a new Chrome rasterises canvases differently, the world job fails on `textures/*.png`;
+re-record in the change that accepts it.
 
 ## The test runner
 
@@ -204,6 +215,7 @@ Every failure on the way to green was fixed in the code, not retried:
 
 ```bash
 MAJO_WEB=../majo-no-tabitabi-public tools/ci/prepare.sh        # the web checkout must sit at tools/ci/web.lock
+tools/ci/world-check.sh                                         # the bake equals tools/ci/world.sha256 (--record after a pin or bake-tool change)
 tools/test.sh
 tools/godot.sh --headless --path . --export-release macOS builds/export/macos/majo-client.zip
 tools/godot.sh --headless --path . -s res://tools/ci/notices.gd -- --out="$PWD/builds/notices.txt"
