@@ -4,17 +4,25 @@
 
 ![Elaina flies her broom toward the City of Magic: its walls and spires stand above a ring of mist, red-tiled roofs and the cathedral rise behind the gate, and autumn fields and paths lie below her.](docs/images/preview.webp)
 
-A free, third-person fan game of the first two episodes of the anime *Wandering Witch: The Journey of Elaina* (魔女之旅). You play Elaina: you leave the desk in your room, learn magic from Fran in the forest, and then fly west on your broom until the City of Magic rises out of the plain. The dialogue is written for the game. The whole road is one open map that you can fly, walk, climb and swim across, with monsters, trials and travellers who could use a hand along the way.
+A free, third-person fan game of the opening three stories of *Wandering Witch: The Journey of Elaina* (魔女之旅). You play Elaina: you leave the desk in your room, learn magic from Fran in the forest, and fly west on your broom until the City of Magic rises out of the plain; after that, a wood with no sky leads to a sea of flowers. The dialogue is written for the game. The whole road is one open map that you can fly, walk, climb and swim across, with monsters, trials and travellers who could use a hand along the way.
 
-**[Play in your browser](https://weikezhang.cn/majo-no-tabitabi/)** · Simplified Chinese · keyboard and mouse on a computer, touch on phones and tablets held sideways. The first visit downloads the game; progress is saved in that browser. Choose 「踏上旅途」, walk to the desk and press E to open the travel journal.
+**[Play in your browser](https://weikezhang.cn/majo-no-tabitabi/)** · Simplified Chinese · keyboard and mouse on a computer, touch on phones and tablets held sideways. The first visit downloads the game; progress is saved in that browser. Choose 「浏览器试玩」 (play in the browser), walk to the desk and press E to open the travel journal.
 
 This is an unofficial, non-profit project made by a fan. It has no connection with the rights holders of the original work.
 
-## The two episodes
+## The web trial and the desktop client
+
+![The desktop client: Elaina rides her broom side-saddle low over the red and blue flower sea of episode 3, toward a sunlit forest edge.](docs/images/client-flower-sea.webp)
+
+The web edition is a trial of the first three episodes. It runs to the credits of episode 3; after that the whole map stays open for free travel, but no new story will be added here. The full journey lives in a desktop client rebuilt in Godot 4. It keeps the same hand-painted cel style but draws it with the machine's own GPU: shadows that reach 260 m, ambient occlusion, volumetric fog and native resolution. Episodes 1 to 3 are being expanded there into chapters that take more than five hours of normal first play. The client is still in development and has no public installer; the download entries on the title screen and after the credits read 「制作中」 (in the works) until one is ready. Its README and source are on the [`godot-client` branch](https://github.com/shoal-rat/majo-no-tabitabi/tree/godot-client).
+
+## The three episodes
 
 Episode 1, "Elaina the Apprentice Witch": walk from your hometown to the cottage in the forest and become Fran's pupil. While you help with her chores she shows you how to carry firewood on a thread of gold light; then you practise wind magic in the clearing and face Fran's trial. That bout is also the combat tutorial: lock-on, dodging, the guard, counter-attacks and answering a spell with the element that beats it are taught one at a time inside the fight. After it come the naming, the brooch and the goodbye to your mother.
 
-Episode 2, "The Land of Mages": fly west over Starscar Lake, across the wilds and the high pass, and in through the arch of the south gate. Run into Saya on the rooftops, mend the roof tiles, find the inn, and help her practise flying through three rings. After the farewell at the city gate come the epilogue and the credits. Once you have finished, the map stays open to fly, and you can return to the forest clearing for a rematch with Fran that adds a harder fourth movement.
+Episode 2, "The Land of Mages": fly west over Starscar Lake, across the wilds and the high pass, and in through the arch of the south gate. The episode is told in full, in 30 playable steps: the gate guard's welcome and the two signs inside the gate, a collision with Saya on the rooftops and the tile repair, being turned away from the grand inn, getting into a cheap inn through its roof hatch, and a night search across the roofs for the stolen brooch. Then you teach Saya to ride on the meadow (rings, dead stops, letting go and calling the broom back), ask around the market for clues, and say goodbye at the city gate at dawn once the brooch is back.
+
+Episode 3, "A Girl Like a Flower", starts right after the farewell. Fly into a wood with no sky and thread your way under the canopy, where a low branch snags your hat. Past the trees lies a sea of flowers nobody planted, red, blue and yellow bands spreading out below the broom. On the hilltop beside it sits the small Tower-Crown Country. Half a year later, a paper at a roadside bookstall closes the journey, followed by the epilogue and the credits. Once you have finished, the map stays open to fly, and you can return to the forest clearing for a rematch with Fran that adds a harder fourth movement.
 
 Fran's meteor, the lake it makes and the eclipse over the lake on the way west were added for this adaptation.
 
@@ -87,7 +95,7 @@ Along the route the weather is about 30% clear, 40% clear with cumulus, 20% clou
 
 The music is an original score of 13 tracks written for this game, all grown from two themes: one for the journey, which follows Elaina, and one for magic, which belongs to Fran, the City of Magic and the page trials. The scores live in the repository as data and are rendered note by note by a synthesiser in the repository, without samples. The fight, elite and duel tracks each carry a hotter layer that rises when foes crowd in, when a foe rallies, or when your health runs low.
 
-The interface is made to look like a travel journal. Entering a new country presses an entry stamp, narration appears like a line written in a diary, the map page prints the places you have been as passport stamps, and the crest at the top left shows life and mana as two arcs. When nothing is happening for a while, the whole interface goes quiet. The wardrobe page has everyday clothes, the witch's robe and two swimsuits; the swimsuits open only after both episodes are finished. Chapters, countries and stamps are all read from one episode registry, ready for the game to grow to twelve episodes.
+The interface is made to look like a travel journal. Entering a new country presses an entry stamp, narration appears like a line written in a diary, the map page prints the places you have been as passport stamps, and the crest at the top left shows life and mana as two arcs. When nothing is happening for a while, the whole interface goes quiet. The wardrobe page has everyday clothes, the witch's robe and two swimsuits; the swimsuits open once episode 2 is finished. Chapters, countries and stamps are all read from one episode registry, so a new episode is only data.
 
 ![The game on a phone held sideways: Elaina stands in a street of the City of Magic with the market and the cathedral ahead; the movement stick is at the lower left, a group of round buttons at the lower right, and pause and map at the top right.](docs/images/touch.webp)
 
@@ -175,7 +183,7 @@ The game is written in JavaScript with Three.js and Rapier. The main document is
 After a gameplay change, run the acceptance scripts with a local Chrome, Chromium or Edge (set `CHROME_BIN` if it is installed somewhere unusual). They use a throwaway headless browser profile and never touch your save.
 
 ```sh
-node tools/acceptance/journey-story.mjs          # both episodes, a real save reload, both outcomes of Fran's trial, credits, rematch
+node tools/acceptance/journey-story.mjs          # title entries, all three episodes to the credits, a real save reload, both outcomes of Fran's trial, rematch, episode 3 offered to a save that finished episode 2
 node tools/acceptance/journey-flight.mjs         # across the map: weather, sun, windmills, a player-made crater through save and load
 node tools/acceptance/journey-cloud-weather.mjs  # cloud cover along the weather fronts, reproduced from saved time
 node tools/acceptance/journey-cloud-flight.mjs   # the broom climbs into a daytime cloud, looks down, and descends into it again
