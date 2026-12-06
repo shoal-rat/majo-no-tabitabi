@@ -1,6 +1,6 @@
 name: Long soak
 
-# The full game in a phone-sized headless Chrome for ~3 hours: three rounds over every guild site, idle pool drain,
+# The full game in a phone-sized headless Chrome for ~2.5 hours: three rounds over every guild site, idle pool drain,
 # a stable tail (tools/perf/guild-soak.mjs). Real WebGL rendering on a software Vulkan driver; nothing is stubbed.
 # Separate from "Game checks" (the PR gate) and never a required check: runs by hand, weekly, and on pull requests
 # that change the soak itself.
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: 'full = 3 rounds, 135 s drain, 120 s stable (~3-4 h); smoke = 1 short round (~1 h, harness check)'
+        description: 'full = 3 rounds, 135 s drain, 120 s stable (~2.5 h); smoke = 1 short round (~30 min, harness check)'
         type: choice
         options: [full, smoke]
         default: full
@@ -25,7 +25,8 @@ permissions:
 
 concurrency:
   group: long-soak-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A new push to a PR replaces that PR's run; a manual run waits for a running weekly one instead of killing it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   soak:
