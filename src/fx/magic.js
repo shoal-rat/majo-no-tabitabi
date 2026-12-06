@@ -6,13 +6,13 @@
 //   · beams        width / element palette / brightness of every live beam (the body is painted by fx.beam, bolts.js).
 //   · struggle     对波 set piece: a churning two-colour mass, shock rings + grass flattening + visual gusts on every
 //                  push, sideways arcs and sparks, ground cracks and dust, the sky graded toward the two sides
-//                  (G.sky.setGrade), and on the end the loser's beam shattering back into a burst, a beat of quiet,
+//                  (G.post.setGrade), and on the end the loser's beam shattering back into a burst, a beat of quiet,
 //                  then the loser's remains falling by element.
 //   · reactions    'element:reaction' → a readable shape per reaction (steam columns, freeze crystals, charged arcs …).
 // Emits 'fx:blast' { pos, radius } (visual only) for systems that want to bend grass / cloth with the struggle.
 import * as THREE from 'three';
 import { createCombustion } from './fireVolumes.js';
-import { GRADES } from '../render/post.js';
+import { GRADES, lookOf } from '../render/post.js';
 
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -254,47 +254,47 @@ export function installMagic(G, fx, X) {
       h.setIntensity(nk);
     }
   }
-  // sky tint: the grade hook of the sky (G.sky.setGrade) with a grade fx writes every frame: the land's own grade, its
+  // sky tint: the post pipeline's grade hook (G.post.setGrade) with a grade fx writes every frame: the land's own grade, its
   // vignette and shadow tone pulled toward the two sides' colours, a little darker at the edges
   const GR = GRADES.fxStruggle = JSON.parse(JSON.stringify(GRADES.sun));
-  const tint = { k: 0, prev: undefined, on: false, a: new THREE.Color(), b: new THREE.Color() };
+  const tint = { k: 0, on: false, a: new THREE.Color(), b: new THREE.Color() };
   const _g0 = JSON.parse(JSON.stringify(GRADES.sun));
   function mixGrade(A, B, t, out) {
-    for (const key of Object.keys(A)) {
+    for (const key in A) {
       const x = A[key], y = B[key] ?? x;
       if (Array.isArray(x)) for (let i = 0; i < x.length; i++) out[key][i] = x[i] + (y[i] - x[i]) * t;
       else out[key] = x + (y - x) * t;
     }
     return out;
   }
+  const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  // the grade goes back to the Veil only while it is still ours (a story grade set meanwhile stays)
+  const release = (post) => { tint.on = false; if (post?.grade === 'fxStruggle') post.setGrade('auto'); };
   function updateTint(dt, want) {
     tint.k += ((want ? 1 : 0) - tint.k) * Math.min(1, dt * (want ? 2.2 : 1.4));
-    const sky = G.sky;
-    if (!sky?.setGrade || !sky.state) return;
+    const post = G.post;
+    if (!post?.setGrade) return;
     if (tint.k < 0.01 && !want) {
-      if (tint.on) { tint.on = false; sky.setGrade(tint.prev || 'auto'); }
+      if (tint.on) release(post);
       tint.k = 0; return;
     }
-    if (!tint.on) { tint.prev = sky.state.grade; tint.on = true; }
-    // the land grade the sky would use (same blend as world/sky.js), unless something else set a fixed grade
-    const v = sky.info?.veil ?? G.env?.veil ?? 0;
-    const sm = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-    if (tint.prev && GRADES[tint.prev]) mixGrade(GRADES[tint.prev], GRADES[tint.prev], 0, _g0);
-    else if (v < 0.5) mixGrade(GRADES.sun, GRADES.dusk, sm(0.05, 0.5, v), _g0);
-    else mixGrade(GRADES.dusk, GRADES.night, sm(0.5, 0.92, v), _g0);
+    if (!tint.on) { tint.on = true; post.setGrade('fxStruggle'); }
+    // the land grade the sky would use (same blend as world/sky.js, in the look the player chose)
+    const v = G.env?.veil ?? 0, look = lookOf(G.settings?.look);
+    if (v < 0.5) mixGrade(GRADES[look.sun], GRADES[look.dusk], smooth(0.05, 0.5, v), _g0);
+    else mixGrade(GRADES[look.dusk], GRADES[look.night], smooth(0.5, 0.92, v), _g0);
     mixGrade(_g0, _g0, 0, GR);
     const k = tint.k;
     const m = _tc.copy(tint.a).lerp(tint.b, 0.5);
     const lum = Math.max(1e-3, (m.r + m.g + m.b) / 3);
     for (let i = 0; i < 3; i++) {
-      const c = [m.r, m.g, m.b][i] / lum;                      // hue of the mix, unit brightness
+      const c = (i === 0 ? m.r : i === 1 ? m.g : m.b) / lum;                      // hue of the mix, unit brightness
       GR.vigCol[i] = _g0.vigCol[i] + (Math.min(1.2, 0.55 * c) - _g0.vigCol[i]) * k;
       GR.sh[i] = _g0.sh[i] * (1 + (c - 1) * 0.16 * k);
       GR.gain[i] = _g0.gain[i] * (1 + (c - 1) * 0.04 * k);
     }
     GR.vig = _g0.vig + 0.22 * k;
     GR.contrast = _g0.contrast + 0.04 * k;
-    if (sky.state.grade !== 'fxStruggle') sky.setGrade('fxStruggle');
   }
 
   let st = null;       // struggle look state
@@ -531,7 +531,7 @@ export function installMagic(G, fx, X) {
     clear() {
       if (st) { for (const h of st.balls) h.kill?.(0.01); dropGusts(); }
       PB.clear(); GL.clear(); LG.length = 0; st = null; after = null;
-      tint.k = 0; if (tint.on) { tint.on = false; G.sky?.setGrade?.(tint.prev || 'auto'); }
+      tint.k = 0; if (tint.on) release(G.post);
     },
     rebase() {},
   };

@@ -20,6 +20,7 @@ import { GROUND_TINT_GLSL, GRASS_TOP, MEADOW } from '../terrain/shader.js';
 import { plotGLSL } from '../terrain/paddyLayout.js';
 import { flowerPatch, flowerVertex } from './meadowFlowers.js';
 import { BELL } from '../../data/bellcrown.js';
+import { FLOWER_SEA, CROWN } from '../../data/journey-map.js';
 import { createSlipstream } from './slipstream.js';
 import { plantWake, plantWakeGLSL } from './wake-field.js';
 import { meadowPattern } from './meadowPattern.js';
@@ -221,6 +222,10 @@ GG gGround(vec2 root, bool flower) {
   vec2 homeEdge=abs(root-vec2(2220.,48.))-vec2(9.,9.);
   vec2 cabinEdge=abs(root-vec2(2055.,-35.))-vec2(9.,9.);
   amt*=smoothstep(0.,1.,max(homeEdge.x,homeEdge.y))*smoothstep(0.,1.,max(cabinEdge.x,cabinEdge.y));
+  // episode three (journey-map.js FLOWER_SEA, CROWN): low turf under the flower sea, no grass inside the crown country's ring wall
+  float seaD=length(root-vec2(${FLOWER_SEA.x.toFixed(1)},${FLOWER_SEA.z.toFixed(1)}));
+  hgt*=mix(.42,1.,smoothstep(${(FLOWER_SEA.r-12).toFixed(1)},${(FLOWER_SEA.r+6).toFixed(1)},seaD));
+  amt*=smoothstep(${(CROWN.r-1.5).toFixed(1)},${(CROWN.r+1.5).toFixed(1)},length(root-vec2(${CROWN.x.toFixed(1)},${CROWN.z.toFixed(1)})));
   o.col = col; o.amt = amt; o.h = h; o.hgt = hgt; o.land = vec3(wSun, wDusk, wNight); o.hill = hillW;
   o.crop = crop; o.cropK = cropK; o.tn = tn; o.sc = sc; o.n = vec4(n1, n2, n3, n4); o.litter = litter;
   return o;

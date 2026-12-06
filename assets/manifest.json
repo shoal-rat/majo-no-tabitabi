@@ -25078,5 +25078,173 @@
    "EnemyArmature|EnemyArmature|EnemyArmature|Walk"
   ],
   "notes": "Crystal golem (combat golem / earth guardian): facet-kit boulders rigid on the mon_golem_big bones (legs, hunched chest, brow-rock head with glowing eye slits, three-stone arms with fist boulders), moss on the tops, a crown of cyan crystals (GolemShards, hidden when the armour breaks). Same joints, inverse binds and clips as mon_golem_big."
+ },
+ "ui_portrait_gateGuard": {
+  "file": "textures/ui/ui_portrait_gateGuard.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the City of Magic gate guard, an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_jeweller": {
+  "file": "textures/ui/ui_portrait_jeweller.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the City of Magic jeweller, an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_clerk": {
+  "file": "textures/ui/ui_portrait_clerk.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the grand-inn clerk, an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_oldWitch": {
+  "file": "textures/ui/ui_portrait_oldWitch.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the old witch of the market, an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_resident1": {
+  "file": "textures/ui/ui_portrait_resident1.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of a City of Magic housewife (the bedding on the balcony), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_resident2": {
+  "file": "textures/ui/ui_portrait_resident2.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of a City of Magic broom-repair craftsman, an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_resident3": {
+  "file": "textures/ui/ui_portrait_resident3.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of a City of Magic newspaper girl, an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_flowerGirl": {
+  "file": "textures/ui/ui_portrait_flowerGirl.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the flower girl of the deep wood (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_youngGuard": {
+  "file": "textures/ui/ui_portrait_youngGuard.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the young gate guard of the crown country (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_seniorGuard": {
+  "file": "textures/ui/ui_portrait_seniorGuard.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the senior gate guard of the crown country (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_brother": {
+  "file": "textures/ui/ui_portrait_brother.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the young gate guard off duty, in village clothes (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style and the young guard portrait for the face; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%).",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "ui_portrait_bookseller": {
+  "file": "textures/ui/ui_portrait_bookseller.webp",
+  "type": "texture",
+  "preload": false,
+  "license": "original (generated)",
+  "author": "Majo no Tabitabi fan game (painted with an image model, then keyed, framed and checked by hand)",
+  "generated": true,
+  "size_px": [
+   320,
+   400
+  ],
+  "source": "Generated 2D portrait of the roadside bookseller of the epilogue (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%). Mirrored to face left.",
+  "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
  }
 }

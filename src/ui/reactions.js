@@ -208,16 +208,19 @@ export function createReactions(root) {
     const c = COMBOS[e?.id];
     if (!c) return;
     G.ui?.toast?.(t('elements.ui.discovered', { name: name(e.id) }), { icon: c.els[c.els.length - 1], dur: 3.6, color: elCol(c.els[c.els.length - 1]) });
-    if (e.total === 1) G.ui?.toast?.(t('elements.ui.first', { key: G.input?.keyLabel?.('journal') || 'J' }), { icon: 'journal', dur: 6 });
+    if (e.total === 1) pending.push({ t: 1.2, text: t('elements.ui.first', { key: G.input?.keyLabel?.('journal') || 'J' }), icon: 'journal', dur: 6 });
     try { G.audio?.sfx?.('ui_chime', { vol: 0.5 }); } catch (err) { /* optional */ }
     // a first discovery gets a held breath: a short slow beat (vfx's duel pacing; off with cinematics off)
     if (G.mode === 'play') { try { G.fx?.duel?.slowmo?.(0.45, 0.12, 0.3); } catch (err) { /* optional */ } }
   }
   const KIT = ['wind', 'water', 'fire', 'ice', 'thunder', 'earth'];
   let snap = null, watchT = 0, pending = [];
+  // the tutorial toasts below wait while the story has the stage: dialogue, a story beat, a staged story step
+  // (G.story.staged(), the same hold as the onboarding coach), then show once it is over
+  const held = () => !!(G.dialogue?.active || G.ui?.talking || G.story?.busy || G.story?.staged?.());
   function watchGrants(rdt) {
     if (!G.started || G.mode !== 'play' || !G.state?.spells) return;
-    for (let i = pending.length - 1; i >= 0; i--) {
+    if (!pending.length || !held()) for (let i = pending.length - 1; i >= 0; i--) {
       if ((pending[i].t -= rdt) > 0) continue;
       const q = pending.splice(i, 1)[0];
       G.ui?.toast?.(q.text, { icon: q.icon, dur: q.dur || 5 });
@@ -255,6 +258,13 @@ export function createReactions(root) {
 
   G.events.on('element:combo', (e) => { try { showCombo(e); } catch (err) { G.reportError('ui:reactions', err); } });
   G.events.on('element:discovered', (e) => { try { onDiscovered(e); } catch (err) { G.reportError('ui:discovered', err); } });
+  // a test jump (G.quests.debugSkipTo) grants the skipped lessons at once: that is not the moment they were learned,
+  // so the watch starts over from what she knows now instead of announcing them (and nothing queued from before stays)
+  G.events.on('quest:skipped', () => {
+    snap = {}; for (const id of KIT) snap[id] = G.state?.spells?.[id] | 0;
+    pending = [];
+    if (G.state?.flags?.majo_named) G.state.flags.elementsKit = true;
+  });
   G.events.on('game:start', () => { snap = null; pending = []; cand.length = 0; for (const k of calls) { k.live = false; k.node.classList.remove('on', 'pop'); } });
   G.events.on('mode:changed', (e) => { if (e?.mode === 'title') { for (const k of calls) { k.live = false; k.node.classList.remove('on', 'pop'); } } });
 

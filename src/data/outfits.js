@@ -3,8 +3,9 @@
 //   name / desc  locale keys (ui.wardrobe.*) icon    pictogram in src/ui/icons.js (the card's fallback picture)
 //   pic     manifest id of the 衣装 page's painted picture (tools/costume/wardrobe-pics.mjs)
 //   unlock  the story flag after which the player may pick it on the 衣装 page (the story itself may dress her in any)
-// Until both episodes are done the story chooses: her everyday clothes in episode one, the witch's travelling clothes from
-// her naming on (storyOutfit). After the credits (majo_finished) her own choice is kept, on load too.
+// Until episode two is done the story chooses: her everyday clothes in episode one, the witch's travelling clothes from
+// her naming on (storyOutfit). After it (majo_finished) her own choice is kept, on load too, except while episode three
+// runs (the witch's clothes again; her own choice is kept in the save and comes back when it ends, story.js).
 export const OUTFITS = [
   {
     id: 'apprentice',
@@ -51,7 +52,8 @@ export const HEROINE_ASSETS = new Set(OUTFITS.map((o) => o.asset));
 export const outfitUnlocked = (o, state) => !!o && (!o.unlock || !!state?.flags?.[o.unlock]);
 /** The outfit the story puts her in, or null once both episodes are done and the choice is the player's. */
 export const storyOutfit = (state) =>
-  state?.flags?.majo_finished ? null : state?.flags?.majo_named ? 'elaina' : 'apprentice';
+  state?.quests?.flowers?.state === 'active' ? 'elaina'   // episode three (after majo_finished): the story's clothes again while it runs
+    : state?.flags?.majo_finished ? null : state?.flags?.majo_named ? 'elaina' : 'apprentice';
 /** What she wears when a save is loaded: the story's outfit, else her saved choice (if it is unlocked), else the witch's. */
 export function journeyOutfit(state) {
   const story = storyOutfit(state);

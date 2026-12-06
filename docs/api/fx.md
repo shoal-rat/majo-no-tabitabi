@@ -179,9 +179,11 @@ threshold, so day and night keep the hue. Near the lens the beam narrows to 32 %
 side that is winning, plus a small warm heart); every push: two shock rings, a shake, `'fx:blast'` (radius 7, grass
 flattens) and stronger gusts; arcs + 'struggle_spray' sparks thrown sideways in both colours; cracks + dust underfoot;
 two **visual-only gusts** (`G.elements.addWind({ kind: 'gust', visual: true })`) from the clash toward each caster.
-- **Sky tint through the sky's grade hook**: magic.js writes `GRADES.fxStruggle` (the land's own grade with vignette,
-  shadow tone and a touch of gain pulled toward the two colours) and calls `G.sky.setGrade('fxStruggle')`; the previous
-  grade (or 'auto') is restored when it fades out. The back-face veil sphere is removed.
+- **Sky tint through the post grade hook**: magic.js writes `GRADES.fxStruggle` (the land's own grade in the chosen
+  look, with vignette, shadow tone and a touch of gain pulled toward the two colours) and calls
+  `G.post.setGrade('fxStruggle')`; when it fades out 'auto' is restored if the grade is still its own (a story grade such
+  as the ep3 grey takes it back then; `G.post.grade`). (Until 2026-12 it called a `G.sky.setGrade`
+  that does not exist, so the tint never showed.) The back-face veil sphere is removed.
 - **The break**: the loser's beam shatters back along its length (rings + sparks of its colour, the winner's colour
   racing behind), a painted burst of both colours on the loser, dome, ground ring, scorch + cracks, dust, smoke, a
   visual gust, then 0.85 s of quiet and the remains fall by element ('remains' motes; 'remains_drops' for water / ice;

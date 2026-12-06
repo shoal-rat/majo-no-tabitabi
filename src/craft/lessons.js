@@ -18,16 +18,19 @@ export function createLessons(G, craft) {
 
   // ---- learning -------------------------------------------------------------------------------------------------------
   const stepDone = (q, step) => !!G.quests?.passed?.(q, step);
-  function checkLearn(quiet) {
+  // the art's description (a lesson toast) waits until the story's talk or beat is over: the banner says it at once
+  const desc = [];
+  function checkLearn(quiet, silent = false) {
     for (const r of LEARN) {
       if (G.state?.abilities?.[r.art] || !stepDone(r.after.quest, r.after.step)) continue;
       craft.learn(r.art, { silent: true });
+      if (silent) continue;
       // a save already past the beat (loaded): no ceremony, a line saying so; the beats teach it when she is free
       if (quiet) { G.ui?.toast?.(t('craft.learned', { name: t('craft.art.' + r.art + '.name') }), { dur: 3 }); continue; }
       // the story's own banner (not the modal spell ceremony: the story goes straight on to the next beat with Fran /
       // on the roofs, and a modal there would stop it); the journal's card then teaches it by doing
       G.ui?.banner?.(t('craft.banner'), t('craft.art.' + r.art + '.name'));
-      G.ui?.toast?.(t('craft.art.' + r.art + '.desc'), { dur: 6 });
+      desc.push(r.art);
     }
   }
 
@@ -103,14 +106,19 @@ export function createLessons(G, craft) {
     G.events.emit('craft:site', { id });
   });
 
-  return {
+  G.events?.on?.('quest:skipped', () => { try { api.skipped(); } catch (e) { G.reportError('craft:skip', e); } });
+  const api = {
     L,
     /** Called once a save is in place (load / new game): old saves past a beat learn quietly. */
-    resync() { L.broken.clear(); L.told.clear(); checkLearn(true); },
+    resync() { L.broken.clear(); L.told.clear(); desc.length = 0; checkLearn(true); },
+    /** A test jump (G.quests.debugSkipTo) passed the beats: learn what they teach without announcing it. */
+    skipped() { desc.length = 0; checkLearn(false, true); },
     update(dt) {
       if ((L.learnT -= dt) <= 0) { L.learnT = 1; checkLearn(false); }
+      if (desc.length && G.mode === 'play' && !G.dialogue?.active && !G.story?.busy) G.ui?.toast?.(t('craft.art.' + desc.shift() + '.desc'), { dur: 6 });
       if ((L.nearT -= dt) <= 0) { L.nearT = 0.5; scanNear(); }
       updateSites(dt);
     },
   };
+  return api;
 }

@@ -1,7 +1,8 @@
 // The journal's notes (旅途手记) — the rest of the onboarding, taught the way the open country teaches everything: in context, the first
 // time it is needed, by doing. One beat at a time on the coach card (src/ui/coach.js): a short line in the voice of her
 // travel journal and a task with {action} placeholders (keys on a computer, button names on a phone). Each beat
-//   · shows only when its moment comes (ctx), never during dialogue, menus, story beats or another lesson set, and at
+//   · shows only when its moment comes (ctx), never during dialogue, menus, story beats, a staged story step
+//     (G.story.staged(): episode two's city scenes and lessons) or another lesson set, and at
 //     least GAP seconds after the last one, so no stretch of the road becomes a lecture;
 //   · is ticked off by doing it (check / ev), before it is asked too (then it never shows), or times out (max);
 //   · can be dismissed with {interact} (「知道了」); the setting 「按键提示」 (settings.hints) turns them all off.
@@ -77,7 +78,7 @@ export function createOnboarding() {
   const s = { playT: 0, walkT: 0, broomT: 0, broomTotal: 0, roadT: 0, respawned: false, lookAcc: 0, gapT: 8, cur: null, curT: 0, skip: null, scanT: 0, at: 0 };
   const evs = new Set();
   const want = () => G.settings?.hints !== false && G.params?.lessons !== '0';
-  const busy = () => G.mode !== 'play' || G.story?.busy || G.dialogue?.active || G.ui?.talking || G.ui?.isOpen
+  const busy = () => G.mode !== 'play' || G.story?.busy || G.story?.staged?.() || G.dialogue?.active || G.ui?.talking || G.ui?.isOpen
     || G.story?.spar?.lessons?.active || G.wilds?.pageLessons?.state || G.combat?.duel || G.combat?.boss;
   function mark(b, how) {
     if (G.state?.flags) G.state.flags[flagOf(b)] = true;

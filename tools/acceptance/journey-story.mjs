@@ -1,5 +1,6 @@
-// Walk both episodes in a private browser, reload a real save, and check both outcomes
-// of Fran's field trial. Use MV_JOURNEY_QA to choose the screenshot/report directory.
+// Walk the web edition's three episodes in a private browser (title → episode one → episode two → episode three →
+// credits), reload a real save, and check both outcomes of Fran's field trial; then a save from before episode three
+// (episode two done) is offered the new episode on load. Use MV_JOURNEY_QA to choose the screenshot/report directory.
 // --mobile: the phones' tier (quality=mobile: people's models on demand and let go again, smaller caches).
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -35,7 +36,7 @@ try {
   async function run(chapterPart) {
     await page.evaluate(drive + ';true');
     const data = await page.evaluate('window.playTwo(' + JSON.stringify(chapterPart) + ')', {
-      timeout: 480000,
+      timeout: 900000,
     });
     for (const [key, image] of Object.entries(data.pictures)) {
       await fs.writeFile(path.join(output, key + '.jpg'), Buffer.from(image.split(',')[1], 'base64'));
@@ -52,15 +53,38 @@ try {
   }
   await page.goto(base);
   await waitFor('window.__game?.bootReady === true && window.__game.mode === "title"');
+  // the title: 「浏览器试玩」 first (Enter starts it), 「客户端下载」 second, disabled with no link while the setting is empty
+  const title = await page.evaluate(`(() => {
+    const items = [...document.querySelectorAll('.tt-menu .btn')].map((b) => {
+      const tag = b.querySelector('.soon'), label = [...b.childNodes].filter((n) => n !== tag).map((n) => n.textContent).join('').trim();
+      const box = b.getBoundingClientRect(), cs = getComputedStyle(b);
+      return { text: label, tag: tag?.textContent.trim() || null, off: b.classList.contains('off'), sel: b.classList.contains('sel'), h: Math.round(box.height), alpha: +(cs.color.slice(cs.color.indexOf('(') + 1, -1).split(',')[3] ?? 1) * +cs.opacity };
+    });
+    return { items, links: document.querySelectorAll('.tt-menu a[href]').length };
+  })()`);
+  if (title.items[0]?.text !== '浏览器试玩' || title.items[1]?.text !== '客户端下载' || !title.items[1].off || title.links)
+    throw new Error('title entries ' + JSON.stringify(title));
+  // two clear entries: the disabled one is a full row (same height), still legible, and says 「制作中」
+  if (title.items[1].tag !== '制作中' || Math.abs(title.items[1].h - title.items[0].h) > 1 || title.items[1].alpha < 0.6)
+    throw new Error('download entry not clear ' + JSON.stringify(title));
   await page.evaluate("window.__T.press('Enter',80).catch(()=>{});true");
   await waitFor('window.__mvReady === true');
   const first = await run('first');
   await page.goto(base + '&continue=1');
   await waitFor('window.__mvReady === true');
   const last = await run('last');
-  const report = { first, last };
+  // a save from before episode three: episode two done, no state for the new episode. It loads into free travel with
+  // episode three offered (tracked, at its first step), nothing replayed
+  await page.evaluate('delete window.__game.state.quests.flowers; window.__game.save.write(true); true');
+  await page.goto(base + '&continue=1');
+  await waitFor('window.__mvReady === true');
+  const offer = await page.evaluate(`(() => { const G = window.__game; return { mode: G.mode, mages: G.quests.isDone('mages'), finished: !!G.state.flags.majo_finished,
+    active: G.quests.isActive('flowers'), step: G.quests.stepId('flowers'), outfit: G.player.outfit }; })()`);
+  if (offer.mode !== 'play' || !offer.mages || !offer.finished || !offer.active || offer.step !== 'woods')
+    throw new Error('episode three offer ' + JSON.stringify(offer));
+  const report = { title, first, last, offer };
   await fs.writeFile(path.join(output, 'journey-story.json'), JSON.stringify(report, null, 2) + '\n');
-  console.log('Both episodes, persisted progress, diploma branches and optional rematch passed. ' + output);
+  console.log('Title entries, three episodes to the credits, persisted progress, diploma branches, optional rematch and the episode-three offer passed. ' + output);
 } catch (error) {
   failed = true;
   console.error(error);

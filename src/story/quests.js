@@ -1,6 +1,7 @@
 // Quest engine (G.quests). Data-driven: quest definitions (questdefs.js) are ordered steps; each step can complete on
 // §5.4 events (`on`), on a polled state test (`check`), or from a talk / scripted handler that calls advance().
-// State lives in G.state.quests[id] = { state:'active'|'done', step, vars }. Every step's enter(ctx) runs again on load
+// State lives in G.state.quests[id] = { state:'active'|'done', step, sid, vars } (sid = the step's id: a save resumes at
+// that id when steps are later inserted before it; restoreAll()). Every step's enter(ctx) runs again on load
 // (ctx.restore = true), so a save made at any step rebuilds its world state.
 import { G } from '../core/game.js';
 import { t } from '../core/i18n.js';
@@ -44,7 +45,7 @@ export function createQuests(story, DEFS) {
     start(id, { silent = false, track = false } = {}) {
       const d = def(id); if (!d || !G.state) return false;
       if (st(id)) return false;
-      G.state.quests[id] = { state: 'active', step: 0, vars: {} };
+      G.state.quests[id] = { state: 'active', step: 0, sid: d.steps[0]?.id, vars: {} };
       if (!d.main && track && !G.state.story?.tracked) story.track?.(id);
       G.events.emit('quest:started', { id });
       if (!silent) G.ui?.toast?.(t(d.main ? 'story.ui.questNew' : 'story.ui.questNew', { title: title(id) }), { icon: d.main ? 'main' : 'side', dur: 3.2 });
@@ -65,6 +66,7 @@ export function createQuests(story, DEFS) {
       else if (typeof to === 'string') { const k = d.steps.findIndex((x) => x.id === to); if (k >= 0) next = k; }
       if (next >= d.steps.length) return api.complete(id);
       s.step = next;
+      s.sid = d.steps[next]?.id;
       G.events.emit('quest:updated', { id, step: next });
       enter(id, false);
       api.refresh();
@@ -138,6 +140,13 @@ export function createQuests(story, DEFS) {
     /** Re-enter every active step (load). */
     restoreAll() {
       entered.clear();
+      // a step list that grew since the save: find the saved step by its id
+      for (const id of ORDER) {
+        const s = st(id), d = def(id);
+        if (!s || s.state !== 'active' || !s.sid || d.steps[s.step]?.id === s.sid) continue;
+        const k = d.steps.findIndex((x) => x.id === s.sid);
+        if (k >= 0) s.step = k;
+      }
       for (const id of api.active()) enter(id, true);
       api.refresh();
     },
@@ -153,11 +162,12 @@ export function createQuests(story, DEFS) {
       }
       exit(id);
       for (let i = 0; i < target; i++) story.grant(def(id).steps[i]?.grant);
-      G.state.quests[id] = { state: 'active', step: target, vars: {} };
+      G.state.quests[id] = { state: 'active', step: target, sid: def(id).steps[target]?.id, vars: {} };
       entered.delete(id);
       story.applyWorld?.();
       enter(id, true);
       G.events.emit('quest:updated', { id, step: target });
+      G.events.emit('quest:skipped', { id, step: target });
       api.refresh();
       return true;
     },

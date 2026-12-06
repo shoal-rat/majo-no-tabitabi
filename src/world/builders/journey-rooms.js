@@ -812,7 +812,8 @@ export async function buildJourneyRooms(ctx) {
     const rooms = [
       [2220, 48, 19, 8.1, 8.1],
       [2055, -35, 24, 8.1, 8.1],
-      [-2119, -515, 30, 8.0, 10.5]
+      [-2119, -515, 30, 8.0, 10.5],
+      [-1266, 459, 50, 8.0, 10.5]
     ];
     const r = rooms.find(([x, z, y, w, d]) => Math.abs(p.x - x) < w + 1 && Math.abs(p.z - z) < d + 1 && p.y < y + 4);
     fire.intensity = r ? 17.5 + 1.1 * Math.sin(time * 3.77) : 0;
@@ -822,7 +823,9 @@ export async function buildJourneyRooms(ctx) {
   for (const [id, x, z, w, d, y, height, kind] of [
     ['elainaHome', 2220, 48, 15.5, 16, 19, 5.45, 'home'],
     ['franHouse', 2055, -35, 15.4, 16, 24, 7.75, 'fran'],
-    ['sayaInn', -2119, -515, 16, 21, 30, 5.8, 'inn']
+    ['sayaInn', -2119, -515, 16, 21, 30, 5.8, 'inn'],
+    // 塔冠之国's inn (episode three, builders/flower-lands.js): the same kind of room, inside the ring wall
+    ['crownInn', -1266, 459, 16, 21, 50, 5.8, 'inn']
   ]) {
     const site = drawRoom(ctx, id, { x, z, w, d, y, height, kind });
     if (kind === 'fran') woodlandGarden(site, y);

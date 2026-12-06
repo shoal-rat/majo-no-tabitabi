@@ -1,6 +1,7 @@
 // A whole spray is one instance. Narrow ray florets, curved bells and upright
 // flower spikes share the same wind-bent stem and the same near/far draw.
 import * as THREE from 'three';
+import { FLOWER_SEA } from '../../data/journey-map.js';
 
 export function flowerPatch(distant) {
   const pos=[], blade=[], shape=[], head=[], indices=[];
@@ -87,6 +88,8 @@ vec3 gPos=vec3(0.0,-1.e4,0.0),gNrm=vec3(0.,1.,0.);
   float dusk=land.b,night=land.a;
   float margin=smoothstep(3.15,5.5,road)*smoothstep(9.5,13.,river);
   float amount=field.a*margin*(1.-step(.35,land.g));
+  // episode three's flower sea grows its own flowers (builders/flower-lands.js): no wild spray inside it
+  amount*=smoothstep(${(FLOWER_SEA.r-8).toFixed(1)},${(FLOWER_SEA.r+4).toFixed(1)},distance(root,vec2(${FLOWER_SEA.x.toFixed(1)},${FLOWER_SEA.z.toFixed(1)})));
   float islands=gN(root/15.+.74).r;
   float bloomCover=smoothstep(.10,.73,.14+ .70*ribbon +.31*islands+.18*wet-.10*forest);
   float grow=gAerial*fade*smoothstep(.19,.73,amount)*smoothstep(tile*.44+.035,tile*.44+.25,bloomCover);

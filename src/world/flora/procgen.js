@@ -873,6 +873,9 @@ const RECIPES = {
   broad3: tree({ shape: 'umbrella', clumps: 16, cards: 9, tile: TILE.broad, trunkR: 0.5, crownY: 0.6, Rk: 1.0, clumpK: 0.38 }),
   broad4: tree({ shape: 'dome', clumps: 12, cards: 9, tile: TILE.broad, crownY: 0.6 }),
   broad5: tree({ shape: 'oval', clumps: 11, cards: 9, tile: TILE.bush, crownY: 0.55, Rk: 0.9 }),
+  // episode three's deep wood (flora/deepwood.js): a beech of a young high forest, smooth grey bole clear to well up,
+  // a narrow crown that meets its neighbours'
+  beech: tree({ shape: 'oval', clumps: 13, cards: 9, tile: TILE.broad, trunkR: 0.2, bark: lin(0x9b978c), crownY: 0.7, Rk: 0.78, ryK: 0.9 }),
   birch: tree({ species: 'birch', shape: 'oval', clumps: 10, cards: 8, tile: TILE.broad, trunkR: 0.2, bark: BIRCH, crownY: 0.6, Rk: 0.75 }),
   cherry1: tree({ shape: 'umbrella', clumps: 18, cards: 13, tile: TILE.blossom, trunkR: 0.34, bark: SAK, crownY: 0.62, Rk: 1.07, lean:-.10, cardK: 1.24 }),
   cherry2: tree({ shape: 'dome', clumps: 16, cards: 13, tile: TILE.blossom, bark: SAK, lean:.075, cardK: 1.24 }),

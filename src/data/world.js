@@ -138,7 +138,9 @@ export const SKY_ISLES = [];
 export const FLATTEN = [
  {x:2220,z:48,r:57,blend:29,h:19}, {x:2055,z:-34,r:18,blend:22,h:24},
  {x:2100,z:-84,r:26,blend:21,h:25}, {x:2165,z:-110,r:17,blend:20,h:20},
- {x:-2202,z:-405,r:28,blend:31,h:17}
+ {x:-2202,z:-405,r:28,blend:31,h:17},
+ // 塔冠之国's hilltop (episode three): a level crown for the ring-walled town, rounded slopes falling to the grass
+ {x:-1250,z:455,r:46,blend:64,h:50}
 ];
 
 

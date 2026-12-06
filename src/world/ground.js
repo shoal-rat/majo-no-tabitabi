@@ -1,5 +1,6 @@
 import { TRIAL_LAKE, trialViewHeight, dryTrialHeight, floodedTrialHeight, trialLakeActive, trialLakeContains, changeTrialLake } from './trial-lake.js';
-import { CITY, JOURNEY_ANCHORS, JOURNEY_POI, journeyIndoor } from '../data/journey-map.js';
+import { CITY, JOURNEY_ANCHORS, JOURNEY_POI, journeyIndoor, DEEPWOOD } from '../data/journey-map.js';
+import { laneDist } from './flora/deepwood.js';
 import { bellPaving, bellRegion, bellLevel } from '../data/bellcrown.js';
 import { POOL_LANDMARKS, POOL_DEPTH, poolDiscRadius, poolSite } from './landforms/pools.js';
 // Ground truth of the world: analytic terrain height, walkable platforms, colliders, regions.
@@ -418,7 +419,7 @@ export function regionAt(x,z) {
   if(trialLakeContains(x,z))return 'trialLake';
   if(heightAt(x,z)<-1)return 'sea';
   const city=bellRegion(x,z);if(city)return city;
-  for(const id of ['trial','farewell','hometown','forest','practice','highpass','eastmoor'])if(inPoi(JOURNEY_POI[id],x,z))return id;
+  for(const id of ['trial','farewell','hometown','forest','practice','highpass','eastmoor','crown','flowersea','deepwood'])if(inPoi(JOURNEY_POI[id],x,z))return id;
   return 'wilds';
 }
 /** 'sun' | 'dusk' | 'night' from the Veil alone. */
@@ -629,11 +630,13 @@ export function sample(x, z) {
 /** True if nothing may be scattered here (settlements, anchors, roads, bridges, lantern spots). pad widens the zones. */
 export function isReserved(x,z,pad=0) {
   if(bellPaving(x,z,2+pad)||journeyIndoor(x,z,2+pad)||roadDist(x,z)<3.2+pad)return true;
-  for(const key of ['hometown','trial','practice']){
+  for(const key of ['hometown','trial','practice','flowersea','crown']){
     const p=JOURNEY_POI[key];
     if(Math.hypot(x-p.x,z-p.z)<p.r+pad)return true;
   }
   for(const a of Object.values(JOURNEY_ANCHORS))if(Math.hypot(x-a.x,z-a.z)<4+pad)return true;
+  // episode three's flight lane under the deep wood's canopy stays clear of anything scattered
+  if(Math.abs(x-DEEPWOOD.x)<DEEPWOOD.rx*1.2&&Math.abs(z-DEEPWOOD.z)<DEEPWOOD.rx&&laneDist(x,z)<3.2+pad)return true;
   return false;
 }
 

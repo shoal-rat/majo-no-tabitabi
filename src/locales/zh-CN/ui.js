@@ -18,9 +18,15 @@ export default {
 
   // ---- 标题画面 ------------------------------------------------------------------------------
   title: {
-    tagline: '见习魔女伊蕾娜　·　魔法使之国',
+    tagline: '见习魔女伊蕾娜　·　魔法使之国　·　如花般的少女',
     new: '踏上旅途',
     continue: '继续',
+    // the web edition is a trial (episodes one to three); the full journey is a desktop client (src/data/client-download.js)
+    play: '浏览器试玩',
+    restart: '重新启程',
+    download: '客户端下载',
+    downloadSoon: '客户端制作中，敬请期待',
+    downloadTag: '制作中',
     settings: '设置',
     controls: '操作',
     saveInfo: '{place}　{time}',
@@ -284,6 +290,9 @@ export default {
     continue: '{key} 继续',
     skip: '按住 {key} 快些',
     thanks: '谢谢你，陪伊蕾娜走完这一程。',
+    download: '下载客户端',
+    downloadSoon: '客户端制作中',
+    trial: '网页版试玩到此为止。完整的故事，会在客户端版里讲完。',
     stats: {
       title: '这一程',
       time: '走了 {time}',

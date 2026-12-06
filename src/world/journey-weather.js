@@ -11,6 +11,15 @@ const home = { cover:.29, rain:0, warmth:.62, wind:.8 };
 const testing = { cover:.87, rain:0, warmth:.03, wind:1.65 };
 const arrival = { cover:.39, rain:0, warmth:.30, wind:.94 };
 const farewell = { cover:.23, rain:0, warmth:.88, wind:.8 };
+// episode two at night (the moonlit search, the inn's rooms): a clear, still sky so the moon shows
+const moonlit = { cover:.12, rain:0, warmth:.2, wind:.55 };
+// episode three (story/flowers-beats.js): a bright, still day over the deep wood and the flower sea and in 塔冠之国; heavier
+// cloud the morning she leaves; a lead-grey sky on the way back to the field; rain over the plain beyond; half a year on,
+// a clear day at the bookstall
+const bloom = { cover:.16, rain:0, warmth:.34, wind:.6 };
+const heavy = { cover:.62, rain:0, warmth:.08, wind:1.1 };
+const lead = { cover:.93, rain:0, warmth:.02, wind:1.35 };
+const downpour = { cover:.97, rain:.85, warmth:0, wind:1.6 };
 const mix = (a,b,t) => a+(b-a)*t;
 
 function front(x,z,t) {
@@ -29,7 +38,7 @@ export function createJourneyWeather(G) {
       return t('world.weather.' + key);
     },
   };
-  let time=0, cue=null, cueX=0, cueZ=0, radius=1, ready=false;
+  let time=0, cue=null, cueX=0, cueZ=0, radius=1, ready=false, snap=false;
   function localWeight(x,z) {
     return cue ? 1-smoothstep(radius*.6,radius,Math.hypot(x-cueX,z-cueZ)) : 0;
   }
@@ -45,8 +54,18 @@ export function createJourneyWeather(G) {
       cue=id==='promise'?farewell:home; cueX=2210;cueZ=10;radius=330;
     } else if (['storm','honest','invest','practice'].includes(id)){
       cue=id==='storm'?testing:id==='honest'?light:farewell;cueX=2080;cueZ=-65;radius=205;
-    } else if (['gate','collision','repair','hat','depart'].includes(id)){
-      cue=id==='hat'||id==='depart'?farewell:arrival;cueX=-2160;cueZ=-510;radius=290;
+    } else if (['gate','collision','repair','hat','depart','search','searchEnd','room','return','lastNight'].includes(id)){
+      cue=id==='depart'?farewell:['hat','search','searchEnd','room','return','lastNight'].includes(id)?moonlit:arrival;cueX=-2160;cueZ=-510;radius=290;
+    } else if (['woods','canopy','snag','meadow','girl'].includes(id)) {
+      cue=bloom;cueX=-1450;cueZ=220;radius=460;
+    } else if (['crown','stopped','contraband','tour','inn','dawnGate'].includes(id)) {
+      cue=id==='inn'?moonlit:id==='dawnGate'?heavy:bloom;cueX=-1260;cueZ=400;radius=380;
+    } else if (id==='grey'||id==='field') {
+      cue=lead;cueX=-1330;cueZ=255;radius=520;
+    } else if (id==='rain') {
+      cue=downpour;cueX=-1180;cueZ=190;radius=560;
+    } else if (id==='paper') {
+      cue=bloom;cueX=1312;cueZ=-96;radius=300;
     }
   }
   function beginEclipse() {
@@ -59,6 +78,8 @@ export function createJourneyWeather(G) {
   }
   return {
     state,beginEclipse,
+    /** The story moved the clock (story/mages-beats.js hour()): put the sun where it now belongs at once. */
+    snapSky() { snap=true; },
     rainAt(x,z) {
       return mix(naturalRain(x,z,time),cue?.rain||0,localWeight(x,z))*(1-lakeClearing(x,z));
     },
@@ -80,7 +101,8 @@ export function createJourneyWeather(G) {
           G.save?.write(true);age=null;
         }
       }
-      advanceSky(time,lakeScene,age,dt,flags.journey_sun_offset||0);
+      advanceSky(time,lakeScene,age,snap?60:dt,flags.journey_sun_offset||0);
+      if(snap){snap=false;ready=false;}
       state.eclipseAge=age;
       state.eclipse=1-sunVisibleFraction(moonSeparationAt());
       state.sunElevation=Math.asin(SUN_DIR.y)*180/Math.PI;
