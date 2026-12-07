@@ -63,6 +63,7 @@ var residents: Array = []
 var stop_off := Vector3(15, 4.2, -17)
 var letgo_min := 6.5
 var hours: Dictionary = {}
+var _hour_seq := 0         # bumped by every hour() call; a fade lands its hour only if no newer call came
 
 var _root: Node3D
 var _moon: MeshInstance3D
@@ -695,7 +696,9 @@ func _angle_now() -> float:
 
 
 ## Set the sky to a story hour unless it already is that hour (web hour()). fade: a short black cut over the change.
+## The newest request wins: a fade still running from an older call does not land its hour after this one.
 func hour(hour_name: String, fade := false) -> bool:
+	_hour_seq += 1
 	var h = hours.get(hour_name)
 	var sv = G.sys("save")
 	if not (h is Dictionary) or sv == null:
@@ -714,9 +717,10 @@ func hour(hour_name: String, fade := false) -> bool:
 func _fade_hour(h: Dictionary) -> void:
 	var ui = G.sys("ui")
 	var ses: int = S.session
+	var seq := _hour_seq
 	ui.fade(1.0, 0.45, Color.BLACK)
 	await get_tree().create_timer(0.47, false).timeout
-	if ses == S.session:
+	if ses == S.session and seq == _hour_seq:
 		_apply_hour(h)
 	await get_tree().create_timer(0.26, false).timeout
 	ui.fade(0.0, 0.9, Color.BLACK)

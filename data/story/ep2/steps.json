@@ -1,0 +1,521 @@
+{
+ "note": "Chapter two's client scenes (docs/story/EXPANSION.md §5, docs/story/scripts/ep2-*.md), inserted into quest mages around the web's 30 steps.",
+ "inserts": [
+  {
+   "quest": "mages",
+   "after": "lake",
+   "steps": [
+    {
+     "id": "c_e2_campDusk",
+     "kind": "reach",
+     "anchor": "c_e2_camp",
+     "r": 14
+    },
+    {
+     "id": "c_e2_campFire",
+     "kind": "object",
+     "anchor": "c_e2_fireRing",
+     "prompt": "c_e2_fire",
+     "scene": "ep2_camp",
+     "hour": "dusk"
+    },
+    {
+     "id": "c_e2_campSupper",
+     "kind": "object",
+     "anchor": "c_e2_fireRing",
+     "prompt": "c_e2_supper",
+     "scene": "ep2_camp",
+     "hour": "dusk"
+    },
+    {
+     "id": "c_e2_campNote",
+     "kind": "object",
+     "anchor": "c_e2_bedroll",
+     "prompt": "c_e2_note",
+     "scene": "ep2_camp",
+     "hour": "night"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "wilds",
+   "steps": [
+    {
+     "id": "c_e2_waymark",
+     "kind": "object",
+     "anchor": "c_e2_waymark",
+     "prompt": "c_e2_waymark",
+     "scene": "ep2_pass"
+    },
+    {
+     "id": "c_e2_pool",
+     "kind": "object",
+     "anchor": "c_e2_pool",
+     "prompt": "c_e2_pool",
+     "scene": "ep2_pass"
+    },
+    {
+     "id": "c_e2_ridge",
+     "kind": "object",
+     "anchor": "c_e2_lookout",
+     "prompt": "c_e2_lookout",
+     "scene": "ep2_pass"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "gate",
+   "steps": [
+    {
+     "id": "c_e2_applicant",
+     "kind": "talk",
+     "npc": "e2Applicant",
+     "anchor": "c_e2_applicantSpot",
+     "prompt": "c_e2_watch",
+     "scene": "ep2_gate"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "signs",
+   "steps": [
+    {
+     "id": "c_e2_race",
+     "kind": "talk",
+     "npc": "e2KidA",
+     "anchor": "c_e2_kids",
+     "prompt": "c_e2_kids",
+     "scene": "ep2_race"
+    },
+    {
+     "id": "c_e2_raceRun",
+     "kind": "follow_trail",
+     "npc": [
+      "e2KidA",
+      "e2KidB",
+      "e2KidC"
+     ],
+     "broom": true,
+     "race": true,
+     "var": "ep2_race",
+     "trail": "glints",
+     "r": 8,
+     "points": [
+      {
+       "at": "c_e2_kids",
+       "stop": 3.2
+      },
+      "c_e2_roofW",
+      "c_e2_roofSW",
+      "c_e2_roofS",
+      "c_e2_canyon2",
+      "c_e2_canyon3",
+      "c_e2_canyon4",
+      "c_e2_keepClimb",
+      "c_e2_belfry"
+     ]
+    },
+    {
+     "id": "c_e2_raceEnd",
+     "kind": "talk",
+     "npc": "e2KidA",
+     "anchor": "c_e2_belfry",
+     "prompt": "c_e2_raceEnd",
+     "scene": "ep2_race"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "repair",
+   "steps": [
+    {
+     "id": "c_e2_streetTile",
+     "kind": "talk",
+     "npc": "saya",
+     "anchor": "roof",
+     "prompt": "c_e2_tile",
+     "scene": "ep2_tile"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "before": "inquire",
+   "steps": [
+    {
+     "id": "c_e2_priceBoard",
+     "kind": "object",
+     "anchor": "c_e2_board",
+     "prompt": "c_e2_board",
+     "scene": "ep2_snubs"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "before": "jeweller",
+   "steps": [
+    {
+     "id": "c_e2_scale",
+     "kind": "object",
+     "anchor": "c_e2_scale",
+     "prompt": "c_e2_scale",
+     "scene": "ep2_snubs"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "grandInn",
+   "steps": [
+    {
+     "id": "c_e2_innHatch",
+     "kind": "object",
+     "anchor": "c_e2_grandHatch",
+     "prompt": "c_e2_grandHatch",
+     "scene": "ep2_snubs",
+     "hour": "dusk"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "before": "lodge",
+   "steps": [
+    {
+     "id": "c_e2_deskBell",
+     "kind": "object",
+     "anchor": "c_e2_bell",
+     "prompt": "c_e2_bell",
+     "scene": "ep2_desk",
+     "hour": "dusk"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "before": "search",
+   "steps": [
+    {
+     "id": "c_e2_mossPatch",
+     "kind": "object",
+     "anchor": "c_e2_crashSite",
+     "prompt": "c_e2_crash",
+     "scene": "ep2_search",
+     "hour": "night"
+    },
+    {
+     "id": "c_e2_drain",
+     "kind": "object",
+     "anchor": "c_e2_drain",
+     "prompt": "c_e2_drain",
+     "scene": "ep2_search",
+     "hour": "night"
+    },
+    {
+     "id": "c_e2_yard",
+     "kind": "object",
+     "anchor": "c_e2_crates",
+     "prompt": "c_e2_crates",
+     "scene": "ep2_search",
+     "hour": "night"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "before": "room",
+   "steps": [
+    {
+     "id": "c_e2_dinner",
+     "kind": "object",
+     "anchor": "c_e2_table",
+     "prompt": "c_e2_sit",
+     "scene": "ep2_dinner",
+     "hour": "night"
+    },
+    {
+     "id": "c_e2_notice",
+     "kind": "object",
+     "anchor": "c_e2_noticeBoard",
+     "prompt": "c_e2_noticeRead",
+     "scene": "ep2_dinner",
+     "hour": "night"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "teach",
+   "steps": [
+    {
+     "id": "c_e2_lesson",
+     "kind": "talk",
+     "npc": "saya",
+     "anchor": "c_e2_lessonSaya",
+     "prompt": "c_e2_lessonGo",
+     "scene": "ep2_lesson",
+     "hour": "morning"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "course",
+   "steps": [
+    {
+     "id": "c_e2_dawnRoof",
+     "kind": "object",
+     "anchor": "c_e2_innLadder",
+     "prompt": "c_e2_skylight",
+     "scene": "ep2_dawn",
+     "hour": "dawn",
+     "card": {
+      "day": 3
+     }
+    },
+    {
+     "id": "c_e2_breakfast",
+     "kind": "talk",
+     "npc": "saya",
+     "anchor": "c_e2_sayaSeat",
+     "prompt": "c_e2_breakfast",
+     "scene": "ep2_dawn",
+     "hour": "morning"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "wrists",
+   "steps": [
+    {
+     "id": "c_e2_coach",
+     "kind": "talk",
+     "npc": "saya",
+     "anchor": "c_e2_coachSaya",
+     "prompt": "c_e2_coachTalk",
+     "scene": "ep2_coach",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e2_bill",
+     "kind": "talk",
+     "npc": "innkeeper",
+     "anchor": "innDesk",
+     "prompt": "c_e2_billTalk",
+     "scene": "ep2_trays",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e2_tray1",
+     "kind": "object",
+     "anchor": "c_e2_kitchen",
+     "prompt": "c_e2_hatchTray",
+     "scene": "ep2_trays",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e2_tray2",
+     "kind": "object",
+     "anchor": "c_e2_kitchen",
+     "prompt": "c_e2_hatchTray",
+     "scene": "ep2_trays",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e2_tray3",
+     "kind": "object",
+     "anchor": "c_e2_kitchen",
+     "prompt": "c_e2_hatchTray",
+     "scene": "ep2_trays",
+     "hour": "morning"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "residents",
+   "steps": [
+    {
+     "id": "c_e2_kidsChase",
+     "kind": "follow_trail",
+     "npc": [
+      "e2KidA",
+      "e2KidB",
+      "e2KidC"
+     ],
+     "broom": true,
+     "trail": "glints",
+     "points": [
+      "c_e2_canyon1",
+      "c_e2_canyon2",
+      "c_e2_canyon3",
+      "c_e2_canyon4",
+      "c_e2_keepTop",
+      "c_e2_canyon4",
+      "c_e2_canyon3",
+      "c_e2_canyon2",
+      "c_e2_canyon1",
+      "c_e2_kids"
+     ],
+     "r": 6,
+     "hour": "afternoon"
+    },
+    {
+     "id": "c_e2_kidsTalk",
+     "kind": "talk",
+     "npc": "e2KidA",
+     "anchor": "c_e2_kids",
+     "prompt": "c_e2_kidsTalk",
+     "scene": "ep2_ask",
+     "hour": "afternoon"
+    },
+    {
+     "id": "c_e2_sweeper",
+     "kind": "talk",
+     "npc": "e2Sweeper",
+     "anchor": "c_e2_sweeperSpot",
+     "prompt": "c_e2_sweeperTalk",
+     "scene": "ep2_ask",
+     "hour": "afternoon",
+     "clue": "e2_tiles"
+    },
+    {
+     "id": "c_e2_mender",
+     "kind": "talk",
+     "npc": "e2Mender",
+     "anchor": "c_e2_menderSpot",
+     "prompt": "c_e2_menderTalk",
+     "scene": "ep2_ask",
+     "hour": "afternoon",
+     "clue": "e2_back"
+    },
+    {
+     "id": "c_e2_guardRule",
+     "kind": "talk",
+     "npc": "gateGuard",
+     "anchor": "c_e2_guardSpot",
+     "prompt": "c_e2_guardTalk",
+     "scene": "ep2_ask",
+     "hour": "afternoon",
+     "clue": "e2_rule"
+    },
+    {
+     "id": "c_e2_think",
+     "kind": "deduce",
+     "anchor": "c_e2_desk",
+     "prompt": "c_e2_thinkOpen",
+     "hour": "night",
+     "board": "e2_night"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "before": "clue",
+   "steps": [
+    {
+     "id": "c_e2_coin",
+     "kind": "object",
+     "anchor": "c_e2_purse",
+     "prompt": "c_e2_purse",
+     "scene": "ep2_ask",
+     "hour": "afternoon",
+     "card": {
+      "day": 4
+     }
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "clue",
+   "steps": [
+    {
+     "id": "c_e2_lastSlot",
+     "kind": "deduce",
+     "anchor": "c_e2_oldBrooch",
+     "prompt": "c_e2_thinkOpen",
+     "hour": "afternoon",
+     "board": "e2_brooch"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "before": "return",
+   "steps": [
+    {
+     "id": "c_e2_opening",
+     "kind": "object",
+     "anchor": "c_e2_window",
+     "prompt": "c_e2_mirror",
+     "scene": "ep2_night",
+     "hour": "night"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "return",
+   "steps": [
+    {
+     "id": "c_e2_conjure",
+     "kind": "object",
+     "anchor": "c_e2_circle",
+     "prompt": "c_e2_circle",
+     "scene": "ep2_night",
+     "hour": "night"
+    }
+   ]
+  },
+  {
+   "quest": "mages",
+   "after": "lastNight",
+   "steps": [
+    {
+     "id": "c_e2_jeweller",
+     "kind": "talk",
+     "npc": "jeweller",
+     "anchor": "jeweller",
+     "prompt": "c_e2_jewellerTalk",
+     "scene": "ep2_stones",
+     "hour": "morning",
+     "card": {
+      "day": 5
+     }
+    },
+    {
+     "id": "c_e2_stones",
+     "kind": "object",
+     "anchor": "c_e2_stoneTray",
+     "prompt": "c_e2_trayLook",
+     "scene": "ep2_stones",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e2_mockCall",
+     "kind": "talk",
+     "npc": "saya",
+     "anchor": "c_e2_mockSaya",
+     "prompt": "c_e2_mockTalk",
+     "scene": "ep2_mock",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e2_mock",
+     "kind": "object",
+     "anchor": "c_e2_mockSky",
+     "prompt": "c_e2_mockTalk",
+     "scene": "ep2_mock",
+     "hour": "morning"
+    }
+   ]
+  }
+ ]
+}

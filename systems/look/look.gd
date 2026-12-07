@@ -13,6 +13,9 @@ extends Node
 ##   Look.cel(src_material, kind, extra) → ShaderMaterial   one character material (kind: cloth skin face hair eye line fur)
 ##   Look.kind_of(material_name) → String       the web's material-name → cel kind rule
 ##   Look.manifest() → Dictionary               assets/web/manifest.json (synced) rows by asset id
+##   Look.grass_clear(grass_node, zones)          where grass stays off or short: room floors, pool water, the web's
+##       settlements, city box, crown ring, flower sea, farm plots; Look.grass_clear_at(zones, x, z, ground) → the
+##       factor on the CPU (1 = untouched, 0 = bare)
 ## System node (G.sys("look")): apply_quality(row), set_look(name), quality.
 
 const SURFACE_RIM := {"stone": 0.045, "rock": 0.055, "plaster": 0.035, "wood": 0.065, "bark": 0.055, "thatch": 0.08,
@@ -44,6 +47,22 @@ const GRASS_RINGS := {
 	"med": [[0.9, 0.0, 4.5, 96, 3, 1.1], [0.9, 3.5, 13.0, 76, 2, 1.1], [1.5, 9.0, 30.0, 46, 2, 2.1],
 		[2.8, 24.0, 60.0, 36, 1, 3.0], [4.2, 48.0, 100.0, 16, 1, 4.6]],
 }
+## Where grass stays off (Look.grass_clear): at most 32 boxes / discs and 8 settlements near the camera
+## (render/grass.gdshader arrays), regrowth band [0, 1] m (web grass.js homeEdge), picked again every 16 m she moves;
+## a farm ring reaches 200 m from its village (web paddyFarm).
+const GRASS_CLEAR_MAX := 32
+const GRASS_SETTLE_MAX := 8
+const GRASS_CLEAR_BAND := [0.0, 1.0]
+const GRASS_CLEAR_STEP := 16.0
+const FARM_REACH := 200.0
+## Rice hills on the young and ripe plots (render/grass.gdshader paddy_crops) out to PADDY_REACH m from the camera,
+## where the terrain's far rice paint takes over (the web keeps hills to 60 m). Cost at high with a screen of paddies:
+## +0.34 ms at 16 m, +0.88 at 24, +1.09 at 38. Off, those beds are bare and the terrain paints them.
+const PADDY_CROPS := true
+const PADDY_REACH := 16.0
+## The terrain's lawn detail tiles (web terrain/detail.js GRASS and CLOVER, 2.4 m and 1.5 m tiles).
+const LAWN_TILES := {"lawn_tex": "res://render/tex/ground_grass.png", "lawn_nrm": "res://render/tex/ground_grass_n.png",
+	"clover_tex": "res://render/tex/ground_clover.png", "clover_nrm": "res://render/tex/ground_clover_n.png"}
 const TINY := "Eye|FaceEyeline|FaceEyelash|FaceBrow|FaceMouth|FaceLines|HairBack|cloth_trim|cloth_foot"
 
 static var _shaders := {}
@@ -419,8 +438,9 @@ static func grass_patch(cell: float, blades: int, segs: int, seed := 7) -> Array
 ## The grass around the camera: one MultiMeshInstance3D per ring (one draw call each), cells on world-fixed grids.
 ## field = the bake's field texture (r height, g path m, b river m) over field_rect (x0, z0, w, d); without one the
 ## blades stand on ground_y. Rings past q.grass_range are dropped; q.flora_density scales the blades per cell.
+## ground_noise = the bake's terrain noise (web gNoise: plaza rims, yard islands, vegetable tones), else the look's.
 ## Keep it centred with grass_follow(node, camera_pos) (cheap: moves each ring by whole cells).
-static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y := 0.0) -> Node3D:
+static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y := 0.0, ground_noise: Texture2D = null) -> Node3D:
 	var tier := "med" if str(q.get("name", "high")) in ["low", "med"] else "high"
 	var reach := float(q.get("grass_range", 125.0))
 	var dens := float(q.get("flora_density", 1.0))
@@ -440,9 +460,11 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		var band_hi := 0.0 if last else maxf(float(r[2]) - float(used[i + 1][1]), 0.0)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = grass_patch(cell, maxi(4, int(float(r[3]) * dens)), int(r[4]), 7 + i * 13)
+		var blades := maxi(4, int(float(r[3]) * dens))
+		mm.mesh = grass_patch(cell, blades, int(r[4]), 7 + i * 13)
 		var reach_in := maxf(lo - band_lo * 0.5 - cell * 1.5, 0.0)
 		var reach_out := hi + band_hi * 0.5 + cell * 1.5
+		node.set_meta("reach", maxf(float(node.get_meta("reach", 0.0)), reach_out))
 		var n := int(ceil(reach_out / cell))
 		var cells := PackedVector3Array()
 		for j in range(-n, n):
@@ -462,10 +484,14 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		var m := ShaderMaterial.new()
 		m.shader = shader("grass")
 		m.set_shader_parameter("look_noise", noise())
+		m.set_shader_parameter("ground_noise", ground_noise if ground_noise else noise())
 		m.set_shader_parameter("ring", Vector4(lo, hi, band_lo, band_hi))
 		m.set_shader_parameter("last_ring", 1.0 if last else 0.0)
 		m.set_shader_parameter("width_k", float(r[5]))
 		m.set_shader_parameter("cell", cell)
+		m.set_shader_parameter("blade_density", float(blades) / (cell * cell))
+		m.set_shader_parameter("paddy_crops", PADDY_CROPS)
+		m.set_shader_parameter("paddy_reach", PADDY_REACH)
 		m.set_shader_parameter("ground_y", ground_y)
 		if field:
 			m.set_shader_parameter("field", field)
@@ -482,6 +508,151 @@ static func grass_follow(node: Node3D, pos: Vector3) -> void:
 		var ring := node.get_child(i) as Node3D
 		var cell: float = ring.get_meta("cell", 1.0)
 		ring.global_position = Vector3(floorf(pos.x / cell) * cell, 0.0, floorf(pos.z / cell) * cell)
+	var p := Vector2(pos.x, pos.z)
+	node.set_meta("follow_at", p)
+	if node.has_meta("clear_zones") and p.distance_to(node.get_meta("clear_at", Vector2.INF)) > GRASS_CLEAR_STEP:
+		_grass_clear_near(node, p)
+
+
+## Where grass does not grow or stays short (render/grass.gdshader, web grass.js gGround). zones = Array of:
+##   {x, z, hx, hz} a box | {x, z, r} a disc; optional y (only where the ground lies below y: a pool's level),
+##       band [from, to] (m outside the edge where the blades come back; default GRASS_CLEAR_BAND = [0, 1], the web's
+##       homeEdge / cabinEdge), inside (what is left inside: 0 bare, 0.42 low turf)
+##   {kind "settle", x, z, r, w = kind + plaza radius fraction}   a web settlement (gSettle)
+##   {kind "farm", x, z, r0, r1}                                  the plots round a village (web gFarm)
+## Call it at load and when the zones change; systems/world feeds it (World.grass_clear_zones). Every blade vertex
+## tests what its ring holds (about 0.1 ms a frame per zone on high), so the rings only hold what lies within their
+## reach + GRASS_CLEAR_STEP of the camera: grass_follow picks again each time the camera has gone GRASS_CLEAR_STEP m.
+static func grass_clear(node: Node3D, zones: Array) -> void:
+	node.set_meta("clear_zones", zones.duplicate())
+	if node.has_meta("follow_at"):
+		_grass_clear_near(node, node.get_meta("follow_at"))
+	else:
+		_grass_clear_set(node, zones)
+
+
+## How far (m) a point lies outside what a zone can touch (<= 0: inside).
+static func _zone_out(zn: Dictionary, p: Vector2) -> float:
+	var q := Vector2(absf(p.x - float(zn.x)), absf(p.y - float(zn.z)))
+	match str(zn.get("kind", "")):
+		"settle":   # the settlement's reach, or its plaza's trimmed rim (7 m) when that reaches further
+			return q.length() - maxf(float(zn.r), fposmod(float(zn.w), 1.0) * float(zn.r) + 7.0) - 2.5
+		"farm":
+			return q.length() - FARM_REACH
+	var band: Array = zn.get("band", GRASS_CLEAR_BAND)
+	var e := q.length() - float(zn.r) if zn.has("r") else (q - Vector2(float(zn.hx), float(zn.hz))).max(Vector2.ZERO).length()
+	return e - float(band[1])
+
+
+static func _grass_clear_near(node: Node3D, p: Vector2) -> void:
+	var lim := float(node.get_meta("reach", 125.0)) + GRASS_CLEAR_STEP
+	var near: Array = []
+	for zn: Dictionary in node.get_meta("clear_zones", []):
+		if _zone_out(zn, p) < lim:
+			near.append(zn)
+	node.set_meta("clear_at", p)
+	_grass_clear_set(node, near)
+
+
+static func _grass_clear_set(node: Node3D, zones: Array) -> void:
+	var pk := _clear_pack(zones)
+	for i in node.get_child_count():
+		var mi := node.get_child(i) as MultiMeshInstance3D
+		if mi and mi.material_override is ShaderMaterial:
+			var m := mi.material_override as ShaderMaterial
+			m.set_shader_parameter("clear_zone", pk.zone)
+			m.set_shader_parameter("clear_aux", pk.aux)
+			m.set_shader_parameter("clear_n", (pk.zone as PackedVector4Array).size())
+			m.set_shader_parameter("settle", pk.settle)
+			m.set_shader_parameter("settle_n", (pk.settle as PackedVector4Array).size())
+			m.set_shader_parameter("farm", pk.farm)
+
+
+## The shader's grass factor at a point (1 = grass as before, 0 = bare; rice plots (PADDY_CROPS, near the camera) and
+## vegetable rows count as 1), for tests and CPU scatter. The ground noise is taken as 0.5 (no ragged plaza rim, no yard islands). Farms need the field
+## at the point: fld = {road, river, slope} (m, m, 1 - normal.y); without it they are left out.
+static func grass_clear_at(zones: Array, x: float, z: float, ground: float, fld := {}) -> float:
+	var amt := 1.0
+	var plaza := 0.0
+	var in_set := 0.0
+	for zn: Dictionary in zones:
+		var q := Vector2(absf(x - float(zn.x)), absf(z - float(zn.z)))
+		match str(zn.get("kind", "")):
+			"settle":
+				var r := float(zn.r)
+				in_set = maxf(in_set, 1.0 - smoothstep(r * 0.8, r, q.length()))
+				var pr := fposmod(float(zn.w), 1.0) * r
+				plaza = maxf(plaza, 1.0 - smoothstep(pr - 1.0, pr + 2.5, q.length()))
+				continue
+			"farm":
+				if not fld.is_empty():
+					var c := Vector2(float(zn.x), float(zn.z))
+					var fw := paddy_farm(Vector2(x, z), ground, float(fld.slope), float(fld.road), float(fld.river),
+						Vector4(c.x, c.y, float(zn.r0), float(zn.r1)), c)
+					var pl := plot_at(x, z)
+					if PADDY_CROPS and (pl.kind == "young" or pl.kind == "ripe") and fw > 0.33:
+						pass   # rice: the shader gathers the blades on the hills (count as 1)
+					elif fw > 0.5:
+						amt *= (0.0 if pl.kind != "vegetable" else (1.0 if pl.rows >= 0.45 else 0.0) * (1.0 - pl.dike * 0.7))
+					else:
+						amt *= (1.0 - fw * 2.0) * (1.0 - smoothstep(0.12, 0.4, fw))
+				continue
+		var e := q.length() - float(zn.r) if zn.has("r") else maxf(q.x - float(zn.hx), q.y - float(zn.hz))
+		if ground <= float(zn.get("y", 1e9)):
+			var band: Array = zn.get("band", GRASS_CLEAR_BAND)
+			amt *= lerpf(float(zn.get("inside", 0.0)), 1.0, smoothstep(float(band[0]), float(band[1]), e))
+	return amt * (1.0 - plaza) * (1.0 - in_set * 0.08)
+
+
+## web terrain/paddyLayout.js paddyFarm (village = x, z, inner r, outer r; shrine = the hometown): 0..1 farm weight.
+static func paddy_farm(p: Vector2, h: float, slope: float, road: float, river: float, village: Vector4, shrine: Vector2) -> float:
+	var d := p.distance_to(Vector2(village.x, village.y))
+	if d <= village.z or d >= 200.0 or h <= 1.4 or h >= 22.0 or road <= 3.5 or river <= 16.0:
+		return 0.0
+	var edge := 11.0 * sin(p.x * 0.031 + p.y * 0.018) + 12.0 * sin(p.y * 0.025 - p.x * 0.011)
+	var shoulder := 5.0 * sin(p.y * 0.049 + p.x * 0.026)
+	return smoothstep(village.z, village.z + 10.0, d) * (1.0 - smoothstep(village.w - 50.0, village.w, d + edge)) \
+		* (1.0 - smoothstep(0.06, 0.13, slope)) * smoothstep(1.4, 2.2, h) * (1.0 - smoothstep(16.0, 22.0, h)) \
+		* smoothstep(3.5, 6.0, road) * smoothstep(16.0, 22.0, river) * smoothstep(95.0, 125.0, p.distance_to(shrine) + shoulder)
+
+
+## web paddyLayout.js plotAt on the rotated 26 x 17 m plot grid: {kind young | soil | ripe | vegetable, rows, dike}
+## (rows: the grass shader's vegetable row wave 0..1, dike: 1 on the bank between plots).
+static func plot_at(x: float, z: float) -> Dictionary:
+	var u := 0.94 * x + 0.34 * z
+	var v := -0.34 * x + 0.94 * z
+	var cu := floorf(u / 26.0)
+	var cv := floorf(v / 17.0)
+	var a := fposmod(cu + 15.0, 251.0)
+	var b := fposmod(cv + 29.0, 251.0)
+	var sd := fposmod(a * 43.0 + b * 83.0 + a * b * 7.0, 251.0) / 251.0
+	var e := minf(minf(u - cu * 26.0, 26.0 - (u - cu * 26.0)), minf(v - cv * 17.0, 17.0 - (v - cv * 17.0)))
+	return {"kind": "young" if sd < 0.32 else "soil" if sd < 0.55 else "ripe" if sd < 0.8 else "vegetable",
+		"rows": 0.5 + 0.5 * sin(u * 9.0 + sd * 6.0), "dike": 1.0 - smoothstep(0.45, 0.85, e)}
+
+
+static func _clear_pack(zones: Array) -> Dictionary:
+	var zv := PackedVector4Array()
+	var aux := PackedVector4Array()
+	var st := PackedVector4Array()
+	var farm := Vector4.ZERO
+	for zn: Dictionary in zones:
+		match str(zn.get("kind", "")):
+			"settle":
+				if st.size() < GRASS_SETTLE_MAX:
+					st.append(Vector4(float(zn.x), float(zn.z), float(zn.r), float(zn.w)))
+				continue
+			"farm":
+				farm = Vector4(float(zn.x), float(zn.z), float(zn.r0), float(zn.r1))
+				continue
+		if zv.size() == GRASS_CLEAR_MAX:
+			push_warning("[look] more than %d grass-free zones near the camera: the rest grow grass" % GRASS_CLEAR_MAX)
+			continue
+		var band: Array = zn.get("band", GRASS_CLEAR_BAND)
+		zv.append(Vector4(float(zn.x), float(zn.z), float(zn.r), -1.0) if zn.has("r") else \
+			Vector4(float(zn.x), float(zn.z), float(zn.hx), float(zn.hz)))
+		aux.append(Vector4(float(zn.get("y", 1e9)), float(band[0]), float(band[1]), float(zn.get("inside", 0.0))))
+	return {"zone": zv, "aux": aux, "settle": st, "farm": farm}
 
 
 static var _world_tex_rows: Array = []
@@ -593,4 +764,27 @@ static func terrain_material(field: Texture2D, rect: Vector4) -> ShaderMaterial:
 		m.set_shader_parameter("field", field)
 		m.set_shader_parameter("has_field", true)
 		m.set_shader_parameter("field_rect", rect)
+	m.set_shader_parameter("ground_noise", noise())
+	# the web's lawn detail layers GRASS and CLOVER (terrain/detail.js; tools/look/gen-ground.mjs writes the tiles)
+	var ok := true
+	for k in ["lawn_tex", "lawn_nrm", "clover_tex", "clover_nrm"]:
+		var path: String = LAWN_TILES[k]
+		var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+		ok = ok and t != null
+		m.set_shader_parameter(k, t)
+	m.set_shader_parameter("has_lawn_tex", ok)
 	return m
+
+
+## The ground paint where the grass stays off (web terrain/shader.js trSettle, trFarm): the settlement and farm rows
+## of zones (the grass_clear list; boxes and discs are ignored) go to the terrain material m once at load, with the
+## bake's terrain noise (else the look's). All eight settlements fit; the terrain needs no near pick.
+static func terrain_ground(m: ShaderMaterial, zones: Array, ground_noise: Texture2D = null) -> void:
+	if m == null:
+		return
+	var pk := _clear_pack(zones)
+	m.set_shader_parameter("settle", pk.settle)
+	m.set_shader_parameter("settle_n", (pk.settle as PackedVector4Array).size())
+	m.set_shader_parameter("farm", pk.farm)
+	m.set_shader_parameter("paddy_reach", PADDY_REACH if PADDY_CROPS else 0.0)
+	m.set_shader_parameter("ground_noise", ground_noise if ground_noise else noise())

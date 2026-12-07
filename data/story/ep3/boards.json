@@ -1,0 +1,25 @@
+{
+  "note": "Chapter three's thinking board (K3; docs/story/scripts/ep3-07.md).",
+  "e3_lure": {
+    "slots": [
+      {
+        "id": "source",
+        "card": "e3_wood"
+      },
+      {
+        "id": "follow",
+        "card": "e3_heads"
+      },
+      {
+        "id": "lure",
+        "card": "e3_farmer"
+      },
+      {
+        "id": "girl",
+        "card": "e3_girl"
+      }
+    ],
+    "doubt": "c_e3_boardDoubt",
+    "done": "c_e3_boardDone"
+  }
+}

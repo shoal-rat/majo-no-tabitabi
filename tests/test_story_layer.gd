@@ -67,6 +67,33 @@ func _chapters() -> void:
 	t.ok(Layer.is_last("flowers") and not Layer.is_last("mages"), "episode three is the last chapter today")
 	t.eq(S.chapter(), 0, "a new journey is in chapter one")
 	t.ok(not _ids("flowers").has("c_sampleRest"), "the sample step is off without its switch")
+	_folders()
+
+
+## Per-chapter folders (data/story/<dir>/, data/locales_client/<file>.json): the folders are found in name order, lists
+## are joined and ids are added (Layer._join), so each chapter's writers own their own files.
+func _folders() -> void:
+	var dirs := Layer.chapter_dirs()
+	t.ok(dirs.has("ep1") and dirs.has("ep2") and dirs.has("ep3"), "chapter folders ep1-ep3 are found")
+	var sorted := dirs.duplicate()
+	sorted.sort()
+	t.eq(dirs, sorted, "chapter folders come in name order")
+	var into := {"inserts": [{"quest": "a"}], "c_x": {"x": 1}, "note": "base"}
+	Layer._join(into, {"inserts": [{"quest": "b"}], "c_y": {"x": 2}, "note": "part"}, "test")
+	t.eq(into["inserts"].size(), 2, "lists under the same key are joined")
+	t.ok(into.has("c_x") and into.has("c_y"), "ids from both files are kept")
+	t.ok(g.raw("story.dlg.client.c_folderProbe") == null, "no stray probe text in the chapter text files")
+	# web people placed at client steps (cast.step_homes, from data/story/<epN>/cast.json): exact quest.step only
+	var C = g.sys("cast")
+	if C != null:
+		var active = Q.tracked_id()
+		C.step_homes["mother"] = {"%s.c_probeStep" % active: "c_probeAnchor"}
+		t.eq(C.homes("c_probeStep").get("mother"), "c_probeAnchor", "a chapter can place a web person at its own step")
+		t.ok(C.homes("c_otherStep").get("mother") != "c_probeAnchor", "only the exact quest.step moves her")
+		C.step_homes.erase("mother")
+	var UI = g.sys("ui")
+	if UI != null:
+		t.eq(UI.portrait_of("c_noSuchSpeaker"), "", "an unknown speaker has no portrait (chapter folders searched)")
 
 
 func _sample() -> void:
@@ -74,7 +101,9 @@ func _sample() -> void:
 	Q.rebuild()
 	var ids := _ids("flowers")
 	var at := ids.find("c_sampleRest")
-	t.ok(at > 0 and ids[at - 1] == "meadow" and ids[at + 1] == "girl", "the sample step sits between meadow and girl (%s)" % [ids])
+	# chapter folders may insert their own steps around it, so only its order against the web steps is fixed
+	t.ok(at > 0 and ids.find("meadow") < at and ids.find("girl") > at, "the sample step sits after meadow and before girl (%s)" % [ids])
+	var next_id: String = ids[at + 1] if at >= 0 and at + 1 < ids.size() else "girl"
 	var stone: Vector3 = S.anchor("c_sampleStone")
 	t.ok(is_finite(stone.x) and absf(stone.x - -1351.5) < 0.01 and absf(stone.z - 236.0) < 0.01, "its place resolves (%s)" % stone)
 	t.ok(absf(stone.y - S.ground(stone.x, stone.z)) < 0.5, "on the ground (%s)" % stone.y)
@@ -87,7 +116,7 @@ func _sample() -> void:
 	t.eq(R.step(), "c_sampleRest", "the journey can stand on it")
 	await R.checkpoint("sample step")
 	await R.talk("c_sampleRest")
-	t.eq(R.step(), "girl", "it plays and the web's next step follows")
+	t.eq(R.step(), next_id, "it plays and the next step in the list follows")
 	# a save made on the sample step, continued once the step is gone, resumes at the web step after it
 	Q.debug_skip_to("flowers", "c_sampleRest")
 	await t.frames(5)
@@ -96,7 +125,9 @@ func _sample() -> void:
 	Q.rebuild()
 	await sv.flow.start_journey("continue")
 	await t.frames(10)
-	t.eq("%s/%s" % [R.quest(), R.step()], "flowers/girl", "without the step a save on it resumes after it")
+	var plain := _ids("flowers")
+	var resume_id: String = plain[plain.find("meadow") + 1]
+	t.eq("%s/%s" % [R.quest(), R.step()], "flowers/" + resume_id, "without the step a save on it resumes after meadow, its anchor")
 	t.ok(not _ids("flowers").has("c_sampleRest"), "and the list is the web's again")
 
 

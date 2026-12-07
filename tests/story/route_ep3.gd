@@ -27,7 +27,7 @@ func play(r) -> void:
 	C = g.sys("cast")
 	inp = R.inp
 	var guard := 0
-	while Q.is_active("flowers") and guard < 40:
+	while Q.is_active("flowers") and guard < 140:
 		guard += 1
 		var id: String = R.step()
 		await R.outfit(id)
@@ -70,7 +70,10 @@ func play(r) -> void:
 			"paper":
 				await _paper()
 			_:
-				await _other(id)
+				if id.begins_with("c_") and R.has_client_route("ep3"):
+					await R.client_step("ep3", id)
+				else:
+					await _other(id)
 		if Q.is_active("flowers") and R.stuck(id):
 			return
 	await _credits()

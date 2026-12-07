@@ -68,12 +68,15 @@ so `flora_card.gdshader` can turn the card to the camera again (40 card parts).
   the sea and the rock pools from `water.json`, and the pools' disc meshes in the static chunks are hidden. Light: a
   basic sun and sky only when no `sky` system exists.
 - With a `look` system (class `Look`, r1-look), found at run time: the terrain uses
-  `Look.terrain_material(data texture, Vector4(-2560, -2560, 5120, 5120))` and `Look.grass(...)` rings that follow the
-  camera (`Look.grass_follow`). Checked in a throwaway merge of r1-bake + r1-look (systems order sky, look, water,
+  `Look.terrain_material(data texture, Vector4(-2560, -2560, 5120, 5120))`, painted where the grass stays off by
+  `Look.terrain_ground(material, the web clearings, terrain noise)` (settlements and farm, once at load), and
+  `Look.grass(...)` rings that follow the camera (`Look.grass_follow`). Checked in a throwaway merge of r1-bake + r1-look (systems order sky, look, water,
   world, debug): world test 24/24, sky, toon buildings, toon terrain, grass and sea all show.
 
 API (`G.sys("world")`): `height_at(x, z)`, `ground_normal(x, z)`, `anchor(name)` (Vector3.INF if unknown),
-`anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `set_flooded(on)`,
+`anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `grass_clear_zones()` (room
+floors from the room shells, the water bodies and the web's settlements, city box, crown ring, flower sea and farm
+ring, where the look's grass stays off or short: look.md "Grass"), `set_flooded(on)`,
 `settle(pos)` (load everything a position needs, now), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
 `material(id)`, `material_factory`.
 

@@ -17,6 +17,7 @@ extends Node
 
 const DIR := "res://assets/web/models/journey/"
 const Travellers = preload("res://systems/errands/travellers.gd")
+const StoryLayer = preload("res://systems/story/layer.gd")
 ## the web's cast when data/gen is absent (episode one's people)
 const ASSETS := {
 	"father": "char_elaina_father", "mother": "char_elaina_mother", "exam": "char_exam_witch", "fran": "char_fran",
@@ -53,6 +54,9 @@ var hair: Dictionary = {}      # id -> hex set outright on /Hair/ (web CAST_HAIR
 var paint_set: Dictionary = {} # id -> [[regex, hex]] set outright (web CAST_SET)
 var flyers: Array = ["saya", "fran", "roofFlyer"]
 var client_homes: Dictionary = {}   # id -> {quest.step | quest | "*": anchor} from the story layer (data/story/cast.json)
+## web people placed at client steps: id -> {"quest.step": anchor}, from rows in data/story/<epN>/cast.json whose id the
+## web cast already has (only their exact "quest.step" homes are read; every chapter folder adds its own)
+var step_homes: Dictionary = {}
 
 
 class Npc:
@@ -80,15 +84,17 @@ func setup() -> void:
 	var jc = G.data("journey-cast", {})
 	var assets: Dictionary = jc.get("CAST_ASSETS", ASSETS) if jc is Dictionary and jc.get("CAST_ASSETS") is Dictionary else ASSETS
 	if jc is Dictionary:
-		tint = jc.get("CAST_TINT", {}) if jc.get("CAST_TINT") is Dictionary else {}
-		hair = jc.get("CAST_HAIR", {}) if jc.get("CAST_HAIR") is Dictionary else {}
-		paint_set = jc.get("CAST_SET", {}) if jc.get("CAST_SET") is Dictionary else {}
+		# copies: the layer's people are added below and must not write into the web table G.data hands out
+		tint = jc.CAST_TINT.duplicate() if jc.get("CAST_TINT") is Dictionary else {}
+		hair = jc.CAST_HAIR.duplicate() if jc.get("CAST_HAIR") is Dictionary else {}
+		paint_set = jc.CAST_SET.duplicate() if jc.get("CAST_SET") is Dictionary else {}
 		if jc.get("CAST_FLYERS") is Array:
 			flyers = jc.CAST_FLYERS.duplicate()
 	for id in assets:
 		_add(str(id), str(assets[id]))
-	# the client's own people (story layer): {id: {asset, tint, hair, set, flyer, homes}}
-	var own = G.data("story/cast", {})
+	# the client's own people (story layer, data/story/cast.json + each chapter folder's cast.json):
+	# {id: {asset, tint, hair, set, flyer, homes}}
+	var own = StoryLayer._data("cast")
 	if own is Dictionary:
 		for id in own:
 			var d = own[id]
@@ -105,11 +111,31 @@ func setup() -> void:
 				flyers.append(id)
 			if d.get("homes") is Dictionary:
 				client_homes[id] = d.homes
+	for dir in StoryLayer.chapter_dirs():
+		var rows = G.data("story/%s/cast" % dir, null)
+		if not (rows is Dictionary):
+			continue
+		for id in rows:
+			var r = rows[id]
+			if not (r is Dictionary) or not (r.get("homes") is Dictionary) or not by_id.has(id) or client_homes.has(id):
+				continue
+			var h: Dictionary = step_homes.get(id, {})
+			for k in r.homes:
+				if str(k).contains(".") and r.homes[k] != null:
+					h[str(k)] = r.homes[k]
+			step_homes[id] = h
 	G.on("dialogue:end", func(_e): end_talk())
 	var raw = _json("res://assets/world/anchors.json")
 	if raw is Dictionary and raw.get("anchors") is Dictionary:
 		for k in raw.anchors:
 			_faces[k] = float(raw.anchors[k].get("face", 0.0))
+	# the story layer's own places (data/story[/<epN>]/places.json {x, z, y?, face?}) face their way too
+	var places = StoryLayer._data("places")
+	if places is Dictionary:
+		for k in places:
+			var r = places[k]
+			if r is Dictionary and r.get("face") != null and not _faces.has(k):
+				_faces[k] = float(r.face)
 
 
 func _add(id: String, asset: String) -> void:
@@ -184,6 +210,12 @@ func homes(step: String) -> Dictionary:
 		var h: Dictionary = client_homes[id]
 		var k := "%s.%s" % [active, step]
 		out[id] = h.get(k, h.get(str(active), h.get("*", null)))
+	# web people at client steps: only an exact "quest.step" match moves them; the anchor "none" sends them away
+	var sk := "%s.%s" % [active, step]
+	for id in step_homes:
+		if step_homes[id].has(sk):
+			var a = step_homes[id][sk]
+			out[id] = null if str(a) == "none" else a
 	return out
 
 

@@ -17,7 +17,7 @@ func play(r) -> void:
 	var on_impact := func(_e = null): impacts += 1
 	g.on("journey:trial-impact", on_impact)
 	var count := 0
-	while R.quest() == "apprentice" and count < 40:
+	while R.quest() == "apprentice" and count < 140:
 		count += 1
 		var step = R.S.current()
 		var id: String = step.id
@@ -25,7 +25,9 @@ func play(r) -> void:
 			await R.checkpoint("chapter one, " + id)
 		if id in ["book", "duel", "promise"]:
 			await R.outfit(id)
-		if str(step.get("action", "")) != "":
+		if id.begins_with("c_") and R.has_client_route("ep1"):
+			await R.client_step("ep1", id)
+		elif str(step.get("action", "")) != "":
 			await R.talk(id)
 			if id == "invest":
 				_invest()

@@ -10,7 +10,7 @@ extends RefCounted
 ##   await route.play(R)          # R = tests/story/route.gd after t.boot()
 ##   route.seen                   # step ids passed, in order · route.notes (what each lesson took)
 
-const MAX_STEPS := 90
+const MAX_STEPS := 200
 
 var R
 var g
@@ -91,7 +91,9 @@ func play(r) -> void:
 				await _save_point("clue")
 				await R.talk(id)
 			_:
-				if st is Dictionary and str(st.get("action", "")) != "":
+				if id.begins_with("c_") and R.has_client_route("ep2"):
+					await R.client_step("ep2", id)
+				elif st is Dictionary and str(st.get("action", "")) != "":
 					if id in ["teach", "depart", "jeweller", "grandInn", "inquire", "searchEnd"]:
 						await _inn_out()
 					await R.talk(id)

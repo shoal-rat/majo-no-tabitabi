@@ -14,6 +14,7 @@ const Route = preload("res://tests/story/route.gd")
 const TEST_DIR := "user://test_story/"
 const ROUTES := ["res://tests/story/route_ep1.gd", "res://tests/story/route_ep2.gd", "res://tests/story/route_ep3.gd"]
 const CHAPTERS := ["apprentice", "mages", "flowers"]
+const FILE_TIMEOUT := 2400.0   # plays all three expanded chapters end to end (~1100 s of real time on a desktop)
 
 var t
 var g
@@ -229,6 +230,10 @@ func _alternate() -> void:
 	t.ok(_step() == "invest" and v is Dictionary and v.get("franResult") == "yield" and float(S.spar.last.taken) > 0.0,
 		"the other branch: yield (%s, step %s)" % [S.spar.last, _step()])
 	await _talk("invest")
-	t.ok(sv.flag("majo_brooch") and sv.flag("majo_named") and _step() == "promise", "the held diploma names her too (investHeld)")
+	# the step after invest: the web's promise, or the first client layer step the chapter folders put before it
+	var order: Array = Q.defs["apprentice"].steps.map(func(st): return str(st.id))
+	var after: String = order[order.find("invest") + 1] if order.has("invest") and order.find("invest") + 1 < order.size() else "promise"
+	t.ok(sv.flag("majo_brooch") and sv.flag("majo_named") and _step() == after,
+		"the held diploma names her too (investHeld; now at %s, want %s)" % [_step(), after])
 	sv.state = finale
 	S.save()

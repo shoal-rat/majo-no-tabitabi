@@ -10,6 +10,7 @@ extends Node
 ##   spray(pos, amount = 1.0, vel = Vector3.ZERO)   one-shot splash of droplets (dive, landing, spells)
 ##   add_body(x, z, y, w, d, calm = 1.0, round = false) -> MeshInstance3D   a lake / pool surface (round: a disc, w = diameter)
 ##   remove_body(node)                 drop a surface added with add_body
+##   event "water:bodies" (count) after add_body / remove_body (the world re-feeds the grass's bare pools)
 ##   sea_level                        0.0
 
 const SEA_SIZE := 2400.0
@@ -102,6 +103,7 @@ func add_body(x: float, z: float, y: float, w: float, d: float, calm := 1.0, rou
 	(G.world_root if G.world_root else self).add_child(mi)
 	bodies.append({"x": x, "z": z, "y": y, "w": w, "d": d, "round": round, "node": mi, "mat": m})
 	_mats.append(m)
+	G.emit("water:bodies", bodies.size())
 	return mi
 
 
@@ -111,6 +113,7 @@ func remove_body(node: MeshInstance3D) -> void:
 			_mats.erase(bodies[i]["mat"])
 			bodies.remove_at(i)
 			node.queue_free()
+			G.emit("water:bodies", bodies.size())
 			return
 
 

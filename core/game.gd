@@ -10,6 +10,8 @@ const SYSTEMS_MANIFEST := "res://systems.json"
 const LOCALE := "zh_CN"
 ## Client-only text (new keys, desktop wording), merged over the converted web text (data/gen/locales/).
 const CLIENT_TEXT := "res://data/locales_client.json"
+## Per-chapter client text, merged after CLIENT_TEXT: data/locales_client/<file>.json (e.g. story_ep1.json).
+const CLIENT_TEXT_DIR := "res://data/locales_client"
 
 var version: String = ""
 ## User args after `--` on the command line: `-- --key=value --flag` → {key: "value", flag: "1"}. Tests and captures use them.
@@ -47,6 +49,20 @@ func _ready() -> void:
 	var own: Dictionary = _load_json(CLIENT_TEXT, {})
 	for k in own:
 		_text[k] = own[k]
+	# per-chapter story text (data/locales_client/<file>.json, name order), so each chapter owns its own file
+	if DirAccess.dir_exists_absolute(CLIENT_TEXT_DIR):
+		var parts := Array(DirAccess.get_files_at(CLIENT_TEXT_DIR))
+		parts.sort()
+		var seen := {}
+		for f in parts:
+			if not str(f).ends_with(".json"):
+				continue
+			var part: Dictionary = _load_json(CLIENT_TEXT_DIR + "/" + str(f), {})
+			for k in part:
+				if own.has(k) or seen.has(k):
+					push_warning("[i18n] %s redefines %s" % [f, k])
+				seen[k] = true
+				_text[k] = part[k]
 	if params.has("offscreen"):
 		_go_offscreen()
 	if params.has("smoke"):

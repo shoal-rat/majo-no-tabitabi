@@ -1,0 +1,432 @@
+{
+ "note": "Chapter two's client people: recolours of the journey bodies (tint multiplies, hair / set set outright). A row for a web person (saya) only adds homes at client steps.",
+ "e2Applicant": {
+  "asset": "char_elaina_father",
+  "flyer": true,
+  "tint": [
+   [
+    "coat",
+    10516554
+   ],
+   [
+    "blouse|collar",
+    15524556
+   ],
+   [
+    "skirt",
+    4866104
+   ],
+   [
+    "leather",
+    6967352
+   ],
+   [
+    "Hair",
+    7230528
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_applicant": "c_e2_applicantSpot"
+  }
+ },
+ "e2Hatchman": {
+  "asset": "char_elaina_father",
+  "flyer": true,
+  "hair": 5914680,
+  "tint": [
+   [
+    "coat",
+    3828842
+   ],
+   [
+    "blouse|collar",
+    15258056
+   ],
+   [
+    "skirt",
+    4867128
+   ],
+   [
+    "leather",
+    7022650
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_race": "c_e2_hatch"
+  }
+ },
+ "e2KidA": {
+  "asset": "char_saya",
+  "flyer": true,
+  "hair": 6964264,
+  "set": [
+   [
+    "coat|lining|edge",
+    11817532
+   ],
+   [
+    "skirt",
+    3951210
+   ],
+   [
+    "blouse|collar",
+    15787730
+   ],
+   [
+    "sash|accent|leather",
+    6965802
+   ],
+   [
+    "stockings",
+    2894384
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_race": "c_e2_kids",
+   "mages.c_e2_raceRun": "c_e2_kids",
+   "mages.c_e2_raceEnd": "c_e2_belfry",
+   "mages.c_e2_lesson": "c_e2_kidsLedge",
+   "mages.c_e2_kidsChase": "c_e2_kids",
+   "mages.c_e2_kidsTalk": "c_e2_kids",
+   "mages.c_e2_mockCall": "c_e2_mockKids",
+   "mages.c_e2_mock": "c_e2_mockKids"
+  }
+ },
+ "e2KidB": {
+  "asset": "char_saya",
+  "flyer": true,
+  "hair": 2499103,
+  "set": [
+   [
+    "coat|lining|edge",
+    5139066
+   ],
+   [
+    "skirt",
+    5916210
+   ],
+   [
+    "blouse|collar",
+    15262415
+   ],
+   [
+    "sash|accent|leather",
+    13148746
+   ],
+   [
+    "stockings",
+    3814960
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_race": "c_e2_kids",
+   "mages.c_e2_raceRun": "c_e2_kids",
+   "mages.c_e2_raceEnd": "c_e2_belfry",
+   "mages.c_e2_lesson": "c_e2_kidsLedge",
+   "mages.c_e2_kidsChase": "c_e2_kids",
+   "mages.c_e2_kidsTalk": "c_e2_kids",
+   "mages.c_e2_mockCall": "c_e2_mockKids",
+   "mages.c_e2_mock": "c_e2_mockKids"
+  }
+ },
+ "e2KidC": {
+  "asset": "char_saya",
+  "flyer": true,
+  "hair": 11826250,
+  "set": [
+   [
+    "coat|lining|edge",
+    14197824
+   ],
+   [
+    "skirt",
+    8014394
+   ],
+   [
+    "blouse|collar",
+    16183004
+   ],
+   [
+    "sash|accent|leather",
+    9058866
+   ],
+   [
+    "stockings",
+    15789284
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_race": "c_e2_kids",
+   "mages.c_e2_raceRun": "c_e2_kids",
+   "mages.c_e2_raceEnd": "c_e2_belfry",
+   "mages.c_e2_lesson": "c_e2_kidsLedge",
+   "mages.c_e2_kidsChase": "c_e2_kids",
+   "mages.c_e2_kidsTalk": "c_e2_kids",
+   "mages.c_e2_mockCall": "c_e2_mockKids",
+   "mages.c_e2_mock": "c_e2_mockKids"
+  }
+ },
+ "e2OldMage": {
+  "asset": "char_elaina_father",
+  "hair": 15131354,
+  "tint": [
+   [
+    "coat",
+    6049916
+   ],
+   [
+    "blouse|collar",
+    14998732
+   ],
+   [
+    "skirt",
+    4078152
+   ],
+   [
+    "leather",
+    5916214
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_dinner": "c_e2_seatOld",
+   "mages.c_e2_notice": "c_e2_seatOld"
+  }
+ },
+ "e2RivalA": {
+  "asset": "char_innkeeper",
+  "hair": 9062956,
+  "tint": [
+   [
+    "skirt|sash",
+    3959932
+   ],
+   [
+    "blouse|collar",
+    15788760
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_dinner": "c_e2_seatRivalA",
+   "mages.c_e2_notice": "c_e2_seatRivalA"
+  }
+ },
+ "e2RivalB": {
+  "asset": "char_elaina_mother",
+  "hair": 2894378,
+  "tint": [
+   [
+    "skirt|sash",
+    6962258
+   ],
+   [
+    "blouse|collar",
+    15656666
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_dinner": "c_e2_seatRivalB",
+   "mages.c_e2_notice": "c_e2_seatRivalB"
+  }
+ },
+ "e2Parent": {
+  "asset": "char_elaina_mother",
+  "hair": 6965810,
+  "tint": [
+   [
+    "skirt|sash",
+    8022590
+   ],
+   [
+    "blouse|collar",
+    15722192
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_dinner": "c_e2_seatParent",
+   "mages.c_e2_notice": "c_e2_seatParent"
+  }
+ },
+ "e2Child": {
+  "asset": "char_saya",
+  "hair": 3811866,
+  "set": [
+   [
+    "coat|lining|edge",
+    9351880
+   ],
+   [
+    "skirt",
+    4872810
+   ],
+   [
+    "blouse|collar",
+    16052454
+   ],
+   [
+    "sash|accent|leather",
+    13134410
+   ],
+   [
+    "stockings",
+    15262940
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_dinner": "c_e2_seatChild",
+   "mages.c_e2_notice": "c_e2_seatChild"
+  }
+ },
+ "saya": {
+  "homes": {
+   "mages.c_e2_streetTile": "roof",
+   "mages.c_e2_priceBoard": "innDesk",
+   "mages.c_e2_scale": "innDesk",
+   "mages.c_e2_innHatch": "innDesk",
+   "mages.c_e2_mossPatch": "roof",
+   "mages.c_e2_drain": "roof",
+   "mages.c_e2_yard": "roof",
+   "mages.c_e2_dinner": "innDesk",
+   "mages.c_e2_notice": "innDesk",
+   "mages.c_e2_lesson": "c_e2_lessonSaya",
+   "mages.c_e2_breakfast": "c_e2_sayaSeat",
+   "mages.c_e2_coach": "c_e2_coachSaya",
+   "mages.c_e2_mockCall": "c_e2_mockSaya",
+   "mages.c_e2_dawnRoof": "c_e2_laps",
+   "mages.c_e2_mock": "c_e2_mockSaya"
+  }
+ },
+ "e2Scribe": {
+  "asset": "char_elaina_father",
+  "hair": 5916212,
+  "tint": [
+   [
+    "coat",
+    5004400
+   ],
+   [
+    "blouse|collar",
+    15524556
+   ],
+   [
+    "skirt",
+    3948616
+   ],
+   [
+    "leather",
+    5915700
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_tray1": "c_e2_scribeSeat"
+  }
+ },
+ "e2Laundry": {
+  "asset": "char_elaina_mother",
+  "hair": 8014384,
+  "tint": [
+   [
+    "skirt|sash",
+    13148240
+   ],
+   [
+    "blouse|collar",
+    15788244
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_tray2": "c_e2_laundrySeat"
+  }
+ },
+ "e2Guest": {
+  "asset": "char_elaina_mother",
+  "hair": 4866120,
+  "tint": [
+   [
+    "skirt|sash",
+    6043736
+   ],
+   [
+    "blouse|collar",
+    15525080
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_tray3": "c_e2_guestSeat"
+  }
+ },
+ "e2Sweeper": {
+  "asset": "char_elaina_father",
+  "hair": 14736596,
+  "tint": [
+   [
+    "coat",
+    8022600
+   ],
+   [
+    "blouse|collar",
+    12104872
+   ],
+   [
+    "skirt",
+    4867128
+   ],
+   [
+    "leather",
+    6968384
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_sweeper": "c_e2_sweeperSpot"
+  }
+ },
+ "e2Mender": {
+  "asset": "char_elaina_father",
+  "hair": 3814964,
+  "tint": [
+   [
+    "coat",
+    4863012
+   ],
+   [
+    "blouse|collar",
+    10506298
+   ],
+   [
+    "skirt",
+    3814448
+   ],
+   [
+    "leather",
+    4863012
+   ]
+  ],
+  "homes": {
+   "mages.c_e2_mender": "c_e2_menderSpot"
+  }
+ },
+ "innkeeper": {
+  "homes": {
+   "mages.c_e2_bill": "innDesk",
+   "mages.c_e2_tray1": "c_e2_kitchenKeeper",
+   "mages.c_e2_tray2": "c_e2_kitchenKeeper",
+   "mages.c_e2_tray3": "c_e2_kitchenKeeper"
+  }
+ },
+ "gateGuard": {
+  "homes": {
+   "mages.c_e2_guardRule": "c_e2_guardSpot"
+  }
+ },
+ "oldWitch": {
+  "homes": {
+   "mages.c_e2_coin": "oldWitch",
+   "mages.c_e2_lastSlot": "oldWitch"
+  }
+ },
+ "jeweller": {
+  "homes": {
+   "mages.c_e2_jeweller": "jeweller",
+   "mages.c_e2_stones": "jeweller"
+  }
+ }
+}

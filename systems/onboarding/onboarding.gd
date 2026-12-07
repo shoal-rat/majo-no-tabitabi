@@ -359,4 +359,10 @@ func _after_done(n: Dictionary) -> bool:
 func _safe(f: Callable) -> bool:
 	if not f.is_valid():
 		return false
-	return bool(f.call(s))
+	# a condition may return null (a system not up yet) or an object: bool(null) is not a constructor in Godot 4
+	var r = f.call(s)
+	if r is bool:
+		return r
+	if r is int or r is float:
+		return r != 0
+	return r != null

@@ -1,0 +1,42 @@
+{
+ "e2_night": {
+  "slots": [
+   {
+    "id": "fell",
+    "card": "e2_tiles"
+   },
+   {
+    "id": "back",
+    "card": "e2_back"
+   },
+   {
+    "id": "rule",
+    "card": "e2_rule"
+   },
+   {
+    "id": "fly",
+    "card": "e2_alone",
+    "doubt": "e2_fly_doubt"
+   }
+  ],
+  "doubt": "e2_brooch_doubt",
+  "done": "c_e2_think_b"
+ },
+ "e2_brooch": {
+  "slots": [
+   {
+    "id": "who",
+    "card": "e2_whisper"
+   },
+   {
+    "id": "how",
+    "card": "e2_alone"
+   },
+   {
+    "id": "when",
+    "card": "e2_back"
+   }
+  ],
+  "doubt": "e2_brooch_doubt"
+ }
+}

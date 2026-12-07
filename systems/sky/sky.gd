@@ -1,7 +1,7 @@
 extends Node
 ## sky — the sun, the day cycle, weather on the light, fog, the sky dome, the environment and the final grade.
 ## Port of web src/world/sky.js render(), veil.js advanceSky, journey-weather.js and cloud-field.js (numbers as in
-## web 2.1.0). See docs/systems/look.md.
+## web 2.1.0). See docs/systems/look.md and docs/systems/sky.md (cloud colour by the hour, --hour).
 ##
 ## API (G.sys("sky")):
 ##   set_hour(h) / set_time(seconds) / time        journey clock (web playTime + journey_sun_offset)
@@ -15,6 +15,7 @@ extends Node
 ##   set_look("soft"|"vivid"), set_grade(name)      the player's look (web settings.look), forced grade ("auto")
 ##   set_custom_grade(grade, k) / custom_k          a story grade eased over the look's day grade (k 0 off; set_grade wins)
 ##   exposure                                       user exposure multiplier
+##   cloud_v(sun_y) / cloud_col(row, v, night)      the cloud palette by the hour (docs/systems/sky.md)
 ##   sun, env, world_env, info                      nodes and read-only numbers for tests
 ## Events: emits "sky:night" (bool) when night starts / ends.
 
@@ -30,7 +31,18 @@ const FOG := Color8(0x77, 0xab, 0xc1)
 const SUN_TINT := Color8(0xff, 0xf5, 0xeb)
 const HEMI_SKY := Color8(0xe0, 0xe9, 0xfa)
 const HEMI_GND := Color8(0xa7, 0x9b, 0x8c)
-const CLOUD_SH := Color8(0x8f, 0xae, 0xd1)
+# the clouds through the day: web atmo.js rows cloudLit / cloudSh ([sRGB key, gain]) at its keys v = 0 sunlit, .38
+# early dusk, .72 deep dusk, then night. Web 2.1 only ever shows the sunlit column (veil 0) and dims it by night
+# (NIGHT_DIM), so its night clouds stay daylit white. Here the dusk keys follow the sun's height (CLOUD_V_SUN) at
+# CLOUD_DUSK_K strength (this sky stays bluer at dusk than the web's veil dusk), and the night key comes in with the
+# same `night` that darkens the sky. The night key is a blue-grey of the web's night hue (its 0x34447e / 0x0e1430 sit
+# under a ~10x darker sky and read as indigo blots here): moonlit crowns a little over the night zenith, bellies under.
+const PAL_V := [0.0, 0.38, 0.72]
+const CLOUD_LIT := [[Color8(0xff, 0xff, 0xff), 1.25], [Color8(0xff, 0xd6, 0xa8), 1.2], [Color8(0xff, 0xa0, 0x8e), 1.064], [Color8(0x46, 0x55, 0x6a), 1.0]]
+const CLOUD_SH := [[Color8(0x8f, 0xae, 0xd1), 1.0], [Color8(0x9d, 0x8c, 0xb5), 0.95], [Color8(0x5e, 0x46, 0x82), 0.896], [Color8(0x15, 0x1c, 0x29), 1.0]]
+const CLOUD_DUSK_K := 0.5
+const CLOUD_V_SUN := [0.30, 0.16, 0.0]   # sun height at v = 0, .38, .72 (about 16.4 h, 17.3 h, 18 h; mirrored at dawn)
+const NIGHT_DIM := Vector3(0.24, 0.31, 0.42)   # render/sky.gdshader dims the clouds by night x this (web journey night)
 const SHADOW_TINT := Vector3(0.80, 0.98, 1.16)
 const BOUNCE := Vector3(0.32, 0.27, 0.23)
 
@@ -105,6 +117,10 @@ var _ready_w := false
 var _was_night := false
 var _q := {}
 var _snap := true
+var _cloud_keys: Array = []   # CLOUD_LIT, CLOUD_SH in linear RGB
+var _cloud_v := -1.0
+var _cloud_n := -1.0
+var _hold_h := -1.0   # --hour=h: the clock held at h (captures); the save's clock would otherwise take it back
 var _g := {}        # lerped grade scratch (no per-frame allocation after the first frame)
 
 
@@ -114,7 +130,8 @@ func setup() -> void:
 	_q = G.quality
 	var h = G.params.get("hour", "")
 	if h != "":
-		set_hour(float(h))
+		_hold_h = float(h)
+		set_hour(_hold_h)
 	if G.params.has("look"):
 		look_name = str(G.params["look"]) if LOOKS.has(str(G.params["look"])) else "soft"
 	_build()
@@ -375,6 +392,8 @@ func _focus() -> Vector3:
 
 
 func _advance_sky(dt: float) -> void:
+	if _hold_h >= 0.0:
+		clock_offset = ((_hold_h - 6.0) / 12.0 * PI - 0.85) * 1440.0 / TAU - time
 	var angle := 2.69 + 0.015 * sin(time / 60.0) if lake_scene else 0.85 + (time + clock_offset) * TAU / 1440.0
 	var desired := Vector3(cos(angle), (0.8 if lake_scene else DAY_ARC) * sin(angle), 0.42).normalized()
 	sun_dir = desired if _snap else sun_dir.lerp(desired, 1.0 - exp(-maxf(dt, 0.0) * 0.54)).normalized()
@@ -452,6 +471,32 @@ func _cloud_field(t: float, cover_w: float, rainfall: float) -> Vector4:
 	RenderingServer.global_shader_parameter_set("mv_cloud_pocket", Vector4(CITY.x + 23.0 * sin(t / 83.0 + 0.42) + 11.0 * sin(t / 151.0),
 		CITY.y + 17.0 * sin(t / 101.0 - 0.62) + 9.0 * sin(t / 49.0), (0.22 + 0.05 * growing) * dry, 1.04 - 0.12 * growing))
 	return Vector4(0.75 - 0.55 * cover, sheet, ext, t * 0.00086)
+
+
+## Cloud dusk palette position for a sun height: 0 by day, .38 golden hour, .72 from the sun on the horizon down.
+static func cloud_v(sun_y: float) -> float:
+	if sun_y >= CLOUD_V_SUN[0]:
+		return 0.0
+	for i in 2:
+		if sun_y >= CLOUD_V_SUN[i + 1]:
+			return lerpf(PAL_V[i], PAL_V[i + 1], (CLOUD_V_SUN[i] - sun_y) / (CLOUD_V_SUN[i] - CLOUD_V_SUN[i + 1]))
+	return PAL_V[2]
+
+
+## Cloud colour (row 0 lit, 1 shade): web atmo.js mvPalette over the day / dusk keys (smoothstep within a segment),
+## then toward the night key by `night`.
+func cloud_col(row: int, v: float, night: float) -> Vector3:
+	if _cloud_keys.is_empty():
+		for src in [CLOUD_LIT, CLOUD_SH]:
+			var keys: Array[Vector3] = []
+			for k in src:
+				keys.append(_lin(k[0], k[1]))
+			for i in [1, 2]:
+				keys[i] = keys[0].lerp(keys[i], CLOUD_DUSK_K)
+			_cloud_keys.append(keys)
+	var i := 0 if v <= PAL_V[1] else 1
+	var t := smoothstep(0.0, 1.0, (v - PAL_V[i]) / (PAL_V[i + 1] - PAL_V[i]))
+	return _cloud_keys[row][i].lerp(_cloud_keys[row][i + 1], t).lerp(_cloud_keys[row][3], night)
 
 
 static func _lin(c: Color, k := 1.0) -> Vector3:
@@ -538,8 +583,15 @@ func _update(dt: float) -> void:
 	hor = hor.lerp(Vector3(0.095, 0.125, 0.179).lerp(Vector3(0.31, 0.21, 0.15), ecl), dark_sky * 0.88)
 	sky_mat.set_shader_parameter("zen_col", zen)
 	sky_mat.set_shader_parameter("hor_col", hor)
-	sky_mat.set_shader_parameter("cloud_lit", Vector3(1.25, 1.25, 1.25))
-	sky_mat.set_shader_parameter("cloud_sh", _lin(CLOUD_SH))
+	# cloud palette by the sun (only when it changes: by day and deep night, nothing): the shader still dims by night, so
+	# the colour goes in divided by that dim (also the cloud veil's, which copies these)
+	var cv := cloud_v(sun_dir.y)
+	if cv != _cloud_v or night != _cloud_n:
+		_cloud_v = cv
+		_cloud_n = night
+		var dim := Vector3.ONE.lerp(NIGHT_DIM, night)
+		sky_mat.set_shader_parameter("cloud_lit", cloud_col(0, cv, night) / dim)
+		sky_mat.set_shader_parameter("cloud_sh", cloud_col(1, cv, night) / dim)
 	sky_mat.set_shader_parameter("sun_vis", 1.0 - ecl)
 	# flash
 	_flash_t = maxf(0.0, _flash_t - dt)

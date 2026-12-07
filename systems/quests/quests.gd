@@ -392,7 +392,7 @@ func remap_steps() -> int:
 ## A saved client step that is no longer in the list (its layer row switched off): the web step it was inserted
 ## after / before, so the journey goes on from there.
 func _resume_after(id: String, sid: String) -> int:
-	var ins = G.data("story/steps", {})
+	var ins = StoryLayer._data("steps")   # merged with the chapter folders
 	for row in (ins.get("inserts", []) if ins is Dictionary else []):
 		if not (row is Dictionary) or str(row.get("quest", "")) != id:
 			continue

@@ -105,8 +105,8 @@ special, come home. Chapter two tests the second (without her brooch she is nobo
 - **Place:** the hometown at dusk, from the exam hall square to the family house; her room.
 - **Beats:** after the web's book card: she walks home with the corsage → a child asks to see magic → dinner, the boast, a look between her parents → her room: the five battered volumes and an old scorch mark → her mother brings tea and the promise is remembered → the next day's goal.
 - **Interactions:** a wind at the child's pinwheel (too strong and it flies off the stick: catch it); dinner choice of boast (three, all smug); look at five room objects; a gust to catch a loose page at the window.
-- **Budget:** text 1300 汉字 / 70 lines · walk 350 m · broom 0 m · activity 1.5 / 3 / 5 min
-- **H:** 6.1 / 8.7 / 12.2 min (low / mid / high)
+- **Budget:** text 1270 汉字 / 71 lines · walk 160 m · broom 0 m · activity 1.5 / 3 / 5 min
+- **H:** 5.5 / 8.0 / 11.2 min (low / mid / high)
 - **Needs:** cast mother, father, a child and two townsfolk (recolours); props corsage, pinwheel, five volumes, scorch mark, teacup, loose page; places the house interior, a dinner table; systems K1 (`cast_at`, `choose`, look), K2 (pinwheel spin vs fly-off), K6 (boast choice).
 - **Risks:** the house interior may not exist at playable scale in the client (the web staged the book outside). Fallback: the table in the yard, the room through an open window.
 
@@ -116,8 +116,8 @@ special, come home. Chapter two tests the second (without her brooch she is nobo
 - **Place:** hometown: the exam witch's door (web `townWitch`), the herb shop by the market, the weathervane on the clock house, the fountain.
 - **Beats:** the web refusal → the herbalist asks for a jar from a high shelf → the clock-house witch sets a test meant to be failed → both send her away → at the fountain two townsfolk gossip about a witch who lives alone in the forest.
 - **Interactions:** float the jar down with a gust (K2: smash it and the witch sighs; retry); hold the weathervane against the breeze with a steady counter-gust; `listen` at the fountain (stand close without interrupting).
-- **Budget:** text 1100 汉字 / 55 lines · walk 500 m · broom 0 m · activity 1.5 / 3 / 5 min
-- **H:** 6.0 / 8.6 / 11.9 min (low / mid / high)
+- **Budget:** text 700 汉字 / 44 lines · walk 120 m · broom 0 m · activity 1.5 / 3 / 5 min
+- **H:** 3.9 / 5.9 / 8.7 min (low / mid / high)
 - **Needs:** cast two new witches, two gossips (recolours); props shelf + jar, weathervane on a pivot; systems K1 (`cast_at`, `listen`), K2.
 - **Risks:** three refusals in a row can feel repetitive; each must be funny in a different way (a polite witch, a nervous one, a jealous one) and short.
 
@@ -127,8 +127,8 @@ special, come home. Chapter two tests the second (without her brooch she is nobo
 - **Place:** Fran's forest from its edge to the cottage (`franDoor`).
 - **Beats:** she flies to the forest edge and lands → butterflies drift deeper in → Fran lies in the grass by the washing line, playing with them → she already knows the name and the reputation → the choice → the laundry basket (web `request`).
 - **Interactions:** follow the butterflies on foot; approach without scattering them (running, landing a broom or casting near them scatters the cloud a few metres on); the choice (the "go home" answer gets a teasing loop and the question again).
-- **Budget:** text 700 汉字 / 35 lines · walk 150 m · broom 250 m · activity 1 / 2.5 / 4.5 min
-- **H:** 3.6 / 5.7 / 8.5 min (low / mid / high)
+- **Budget:** text 410 汉字 / 21 lines · walk 70 m · broom 100 m · activity 1 / 2.5 / 4.5 min
+- **H:** 2.4 / 4.3 / 6.7 min (low / mid / high)
 - **Needs:** cast Fran; props a butterfly cloud that reacts to her speed (life small kinds or a story-owned emitter); systems K1 (`follow_trail`, `choose`).
 - **Risks:** the scatter rule must read as play, not punishment: the cloud regathers within 5 s and never leaves the path.
 
@@ -138,8 +138,8 @@ special, come home. Chapter two tests the second (without her brooch she is nobo
 - **Place:** the cottage, its stream, its garden and the woods within 60 m.
 - **Beats:** six days on Fran's wall calendar, each opened by a short breakfast → day 1 firewood: stack the logs she split (wraps the web woodpile lesson) → day 4 five geckos → day 9 the spider → day 15 greens with Fran's sketchbook → day 22 an evening: back-pounding and the question → day 29 the drill; Fran watches once.
 - **Interactions:** each breakfast a small choice (go along with it, or a faint protest), counted in K6; stack and tie logs with the star thread; catch geckos on the cottage wall, the roof, a rock mid-stream and a tree (climb, swim, a slow approach); blow the spider out of the bath window without hurting it (K2 tolerance); pick three greens from look-alikes by the sketchbook's notes; tap along with Fran's humming for the back-pounding (any rhythm is accepted, a good one earns a better line); cut marked branches off a fallen trunk with wind.
-- **Budget:** text 2600 汉字 / 150 lines · walk 900 m · broom 0 m · activity 5 / 10 / 17 min
-- **H:** 15.0 / 22.4 / 32.5 min (low / mid / high)
+- **Budget:** text 1330 汉字 / 86 lines · walk 450 m · broom 0 m · activity 5 / 10 / 17 min
+- **H:** 10.2 / 16.5 / 25.1 min (low / mid / high)
 - **Needs:** cast Fran; props wall calendar, bath + window, sketchbook, five geckos, a spider, three greens and their look-alikes, a fallen trunk with marks; systems K1, K2, K6, K7, craft (thread, knots, felling).
 - **Risks:** gecko and spider models (§10 Q9); five geckos must sit at five different kinds of place so it never reads as collecting.
 
@@ -149,8 +149,8 @@ special, come home. Chapter two tests the second (without her brooch she is nobo
 - **Place:** the meadow by the trial ground (`franTrial`), then the cottage at dusk, then breakfast.
 - **Beats:** Fran announces a test → the web `storm` (her barrage) → the breakdown → Fran tries one thing after another → the hug → the web `honest` choice → that evening by the hearth, the truth (her parents asked for the hardest trial; what Fran found instead; the real flaw) → the next morning Elaina serves breakfast her own way.
 - **Interactions:** dodge the crown of weeds (if it lands on her hat she gets a different line); the outburst as two short choices; at breakfast choose to serve weeds or the bread; the confession reads the K6 breakfast count (Fran names how many times she went along without a word).
-- **Budget:** text 1200 汉字 / 65 lines · walk 200 m · broom 0 m · activity 1.5 / 2.5 / 4 min
-- **H:** 5.4 / 7.3 / 10.0 min (low / mid / high)
+- **Budget:** text 1200 汉字 / 70 lines · walk 200 m · broom 0 m · activity 1.5 / 2.5 / 4.6 min
+- **H:** 5.5 / 7.4 / 10.7 min (low / mid / high)
 - **Needs:** cast Fran; props ice butterfly and weed crown (fx), hearth; systems K1, K6; rewrites the web `honest` lines so the parents' motive matches the plot line (a daughter who had never failed).
 - **Risks:** the breakdown must stay gentle and short; the comedy carries it.
 
@@ -160,10 +160,29 @@ special, come home. Chapter two tests the second (without her brooch she is nobo
 - **Place:** the meadow, the washing line, the stone ring in the woods, the cottage table, the forest canopy.
 - **Beats:** spring 「两只瓶子」: knock it over and Fran shows the witch's way → summer 「晾衣绳上的雨」: Fran rains on the clean sheets → autumn 「落叶堆」: burn the leaves and nothing else → winter 「炉边的理论课」 by the hearth, frost on the window → 「追芙兰」 a chase between the trees → the web's practice stars and the spar.
 - **Interactions:** make a bottle rattle and stand (K2); keep the sheets dry against a small rain cloud with wind, ice (drops into hail that bounces off) or a push of the cloud; burn a leaf pile inside a stone ring and stop the grass catching (fire, then water or wind); answer Fran's theory questions by casting the right element at the right mark; chase Fran's broom through the trees (K4 leader: dives, a dead stop, a kick-off, the moves she will one day teach Saya).
-- **Budget:** text 2200 汉字 / 120 lines · walk 600 m · broom 1500 m · activity 9 / 16 / 27 min
-- **H:** 18.6 / 27.9 / 41.9 min (low / mid / high)
+- **Budget:** text 2639 汉字 / 170 lines · walk 600 m · broom 1500 m · activity 9 / 16 / 27 min
+- **H:** 20.0 / 29.8 / 44.4 min (low / mid / high)
 - **Needs:** cast Fran; props two bottles, a rain cloud (spell fx), a leaf pile, a stone ring, frost decal, theory marks; systems K1, K2, K4, K7, elements (grass fire, hail, steam), the season look of the washing line.
 - **Risks:** seasons need only props and light, not new trees; winter is indoors on purpose. The chase must never fail: Fran waits.
+
+#### ep1-09 · 守夜星 (The watch star)
+- **Purpose:** the night before the trial, one more lesson nobody grades: Fran flies her over the forest in the dark and
+  shows her how to find her way by the sky, so the journey has its first tool before it starts. Plays between ep1-06's
+  chase and the web's `practice` (the card is numbered after ep1-08 so the other ids stay).
+- **Adapts:** nothing; original. It keeps the year's way of teaching: practical, said lightly, and played.
+- **Place:** the cottage porch at night, the sky over the old forest, the meadow (`franTrial`) at night.
+- **Beats:** she cannot sleep → Fran takes her flying with no lamp → above the canopy the stars come out → they lie on
+  the meadow → the watch star, the broom's head, a name for a nameless group of stars, the one light that is not a star
+  (the cottage lamp) → morning, and the trial.
+- **Interactions:** follow Fran's broom in the dark by her glints (K4 leader); point out stars from Fran's words alone
+  (look and point; no marker: the sky is the puzzle; hint after 3 misses, wider after 5); name the little group of
+  stars (a choice, K6 `ep1_stars`, read again by ep1-08's star chart); find the light that is not a star.
+- **Budget:** text 709 汉字 / 54 lines · walk 80 m · broom 1300 m · activity 2 / 3.5 / 7 min
+- **H:** 5.8 / 8.3 / 13.1 min (low / mid / high)
+- **Needs:** cast Fran; props a star field and the named stars (stage-built, counts scaled by quality), the cottage
+  lamp's glow; systems K1, K4, K6, the sky at night.
+- **Risks:** the stars must read on every quality tier and screen size; pointing must work inside the camera's pitch
+  range (named stars kept between 15° and 40° up).
 
 #### ep1-07 · 星辰胸针 (The star brooch)
 - **Purpose:** the naming (web `invest`) and the parting the trial leaves out.
@@ -171,8 +190,8 @@ special, come home. Chapter two tests the second (without her brooch she is nobo
 - **Place:** the trial ground, the cottage, the butterfly glade.
 - **Beats:** the web naming → walking back → Fran packs in a hurry → who she is, said lightly → the glade → Fran takes off → Elaina sends the butterflies up around her.
 - **Interactions:** load Fran's trunk onto her broom with the star thread and tie it so it holds through a turn; a gentle wind that lifts the butterflies around Fran without scattering them (K2 tolerance); wave until she is gone (the camera follows the speck).
-- **Budget:** text 900 汉字 / 45 lines · walk 300 m · broom 0 m · activity 1 / 2 / 3.5 min
-- **H:** 4.4 / 6.1 / 8.7 min (low / mid / high)
+- **Budget:** text 900 汉字 / 65 lines · walk 300 m · broom 0 m · activity 2.1 / 3.4 / 5.9 min
+- **H:** 5.7 / 7.9 / 11.6 min (low / mid / high)
 - **Needs:** cast Fran; props trunk, butterflies that settle on a hat; systems K1, K2, craft (thread, knots on a moving broom).
 - **Risks:** the trunk on a flying NPC broom needs a fixed attach after the knot test, not live physics in flight.
 
@@ -182,8 +201,8 @@ special, come home. Chapter two tests the second (without her brooch she is nobo
 - **Place:** the family house, then the road out (web `farewell`).
 - **Beats:** breakfast → the argument → three promises → packing → the robe and hat at the mirror → the spare hat → the door → townsfolk at the edge of town (web `promise`).
 - **Interactions:** argue her case (three choices; any one works, each draws a different reply from her father); answer each promise in her own words (a choice per promise); pack: choose one of the five volumes to take (K6; chapter three's inn scene reads it) and the purse; turn in front of the mirror; the outfit switches to the robe here.
-- **Budget:** text 1400 汉字 / 75 lines · walk 300 m · broom 0 m · activity 1.5 / 3 / 5 min
-- **H:** 6.3 / 8.9 / 12.3 min (low / mid / high)
+- **Budget:** text 1400 汉字 / 102 lines · walk 300 m · broom 0 m · activity 1.5 / 3 / 5.2 min
+- **H:** 6.5 / 9.3 / 13.2 min (low / mid / high)
 - **Needs:** cast mother, father, three townsfolk; props newspaper, teacup, mirror, five volumes, purse, spare hat; systems K1, K6, the wardrobe rule (the story sets the robe from here).
 - **Risks:** the same interior risk as ep1-01.
 
@@ -442,8 +461,8 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Place:** the deep wood's lane (web `DEEPWOOD.lane`).
 - **Beats:** under the canopy → a fork where only one lane has bluebells (they grow where light gets in) → a curtain of hanging moss → a fallen trunk → the web snag → a gust that comes out far stronger than she meant.
 - **Interactions:** choose the lane by the light and the bluebells (the dark lane bends back to the fork within 40 m, so a wrong turn costs seconds, not a trip back); part the moss with wind; lift the trunk with the star thread or fly under it low; under the canopy her mana refills faster and her wind reaches further (a visible effect she remarks on).
-- **Budget:** text 500 汉字 / 25 lines · walk 100 m · broom 400 m · activity 3 / 5 / 8 min
-- **H:** 5.1 / 7.6 / 11.2 min (low / mid / high)
+- **Budget:** text 358 汉字 / 18 lines · walk 100 m · broom 400 m · activity 3 / 5 / 8 min
+- **H:** 4.7 / 7.1 / 10.7 min (low / mid / high)
 - **Needs:** props moss curtain, fallen trunk (craft part), bluebell patches by the light gaps; systems magic (a mana and range factor under the canopy, a region flag), K1.
 - **Risks:** the soft ceiling (11 m) and the lane must keep the broom readable; test with the human checkpoint.
 
@@ -452,9 +471,9 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Adapts:** the sea of red, blue and yellow with every head turned to the sun; petals lifted by the broom.
 - **Place:** the flower sea and its three colour bands.
 - **Beats:** the reveal (web) → petals answer her magic → she gathers a crown of three colours on the way to the girl.
-- **Interactions:** wind lifts a coloured whirl of petals, water makes heads lift and shine, a flame makes them curl away from it (they never burn; K5 `bloom`); pick one flower from each colour band, from a low hover; the heads near her turn a few degrees toward her, which she can notice by circling a patch (a line, nothing more).
-- **Budget:** text 500 汉字 / 25 lines · walk 150 m · broom 500 m · activity 2.5 / 4 / 6.5 min
-- **H:** 4.9 / 6.9 / 10.2 min (low / mid / high)
+- **Interactions:** wind lifts a coloured whirl of petals, water makes heads lift and shine, a flame makes them curl away from it (they never burn; K5 `bloom`), ice frosts a patch white and bowed, then the frost goes from the rim inward and leaves no water, the heads brighter (they drank it; a second cast turns them to her); pick one flower from each colour band, from a low hover; the heads near her turn a few degrees toward her, which she can notice by circling a patch (a line, nothing more).
+- **Budget:** text 249 汉字 / 15 lines · walk 150 m · broom 500 m · activity 2.6 / 4.4 / 7.2 min
+- **H:** 4.3 / 6.5 / 9.9 min (low / mid / high)
 - **Needs:** props a crown; places the three bands; systems K5, K1.
 - **Risks:** the turning heads must be subtle on day one (a few degrees, only near her).
 
@@ -464,8 +483,8 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Place:** the girl's spot (`flowerGirl`).
 - **Beats:** the crown, given → her favourite flower, guessed → talk of the countries Elaina has seen → she weaves a wreath "for someone at home" → the bouquet (web) → leaving, and the question.
 - **Interactions:** guess her favourite flower twice from her hints, by finding it in the field; tell her about the hometown, Fran's forest or the City of Magic (choices that read ep2's K6 vars); hold the wreath's two ends steady while she ties it (hold the input, ease off when she says); notice that she never stands (a look at the flowers round her waist earns a line, and nothing more).
-- **Budget:** text 1300 汉字 / 70 lines · walk 150 m · broom 0 m · activity 2.5 / 4.5 / 7 min
-- **H:** 6.5 / 9.5 / 13.2 min (low / mid / high)
+- **Budget:** text 1148 汉字 / 63 lines · walk 150 m · broom 0 m · activity 2.5 / 4.5 / 7 min
+- **H:** 6.1 / 9.0 / 12.6 min (low / mid / high)
 - **Needs:** cast flowerGirl (web); props bouquet (web), the wreath (fresh on day one, grey on day two, on the brother's head); systems K1, K6.
 - **Risks:** the girl's warmth carries the chapter; her lines need the most care of any in ep3.
 
@@ -475,8 +494,8 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Place:** the north gate of the hilltop country.
 - **Beats:** a short queue; bags checked; a brazier where flowers taken at the gate are burned → a farmer in the queue drifts toward her bouquet → the young guard pulls him back, sees the bouquet and snatches it (web) → she draws her wand → the senior (web) → the ban, the sister, the cut-off question → her answer → the bouquet's fate.
 - **Interactions:** step away and the farmer follows her a few steps; hold the bouquet behind her cloak and he stops, puzzled; the wand: the player may cast a gust at the guard or not (the senior steps in sooner if she does); answer the senior (lie that she picked it herself and the cloth is hers, or say nothing; K6); then hand the bouquet over or keep it (K6; both are allowed: a witch cannot be harmed by it, and the senior does not force it).
-- **Budget:** text 800 汉字 / 45 lines · walk 120 m · broom 0 m · activity 1.5 / 2.5 / 4 min
-- **H:** 4.1 / 5.7 / 8.0 min (low / mid / high)
+- **Budget:** text 838 汉字 / 48 lines · walk 120 m · broom 0 m · activity 1.5 / 2.5 / 4 min
+- **H:** 4.2 / 5.8 / 8.2 min (low / mid / high)
 - **Needs:** cast farmer and two queue travellers (recolours), the guards (web); props brazier, bag-check table; systems K1, K6.
 - **Risks:** the web hands the bouquet over; the keep branch needs a hidden-bouquet prop state and two changed lines later on.
 
@@ -485,22 +504,22 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Adapts:** original, from the ban and the missing sister.
 - **Place:** the plaza with the well, the belfry, a paper-flower stall (the trial's three stops; the wall walk moves to ep3-06).
 - **Beats:** window boxes full of herbs, shutters painted with flowers → a child sells paper flowers → the missing-person notice on the belfry board → the well, where old folk talk about the sea → the belfry top: a red smudge far off.
-- **Interactions:** buy a paper flower (a copper coin); the child has never seen a real one: make her an ice flower on the windowsill (an ice cast at a sill, K6); compare the cloth drawn on the notice with the bouquet's wrap (or, if she handed it over, remember it; the K3 card either way); `listen` at the well; climb the belfry.
-- **Budget:** text 1200 汉字 / 65 lines · walk 700 m · broom 0 m · activity 3.5 / 6 / 9.5 min
-- **H:** 8.9 / 12.7 / 17.9 min (low / mid / high)
-- **Needs:** cast paper-flower child, two old folk, townsfolk (recolours); props paper flowers, notice, sill, painted shutters, herb boxes; places the stall; systems K1, K3, K6, ice on a story sill.
+- **Interactions:** buy a paper flower (a copper coin); the child has never seen a real one: make her an ice flower on the windowsill (an ice cast at a sill, K6); water the dry herbs in her window box (a bud shows and she pinches it off: even herbs may not flower here); compare the cloth drawn on the notice with the bouquet's wrap (or, if she handed it over, remember it; the K3 card either way); `listen` at the well (staring at the old folk from close by, running at them, a cast or landing beside them makes them change the subject; turning the windlass is her cover); climb the belfry and find the red speck from the top yourself (a thought after 25 s, the camera after 45 s).
+- **Budget:** text 1006 汉字 / 55 lines · walk 800 m · broom 150 m · activity 4.7 / 8 / 12.8 min
+- **H:** 10.1 / 14.7 / 21.2 min (low / mid / high)
+- **Needs:** cast paper-flower child, two old folk, townsfolk (recolours); props paper flowers, notice, sill, painted shutters, herb boxes (a bud), the well's windlass and bucket, a haze of red petals over the sea (seen from the belfry: the trees hide the sea itself); places the stall; systems K1, K3, K6, ice and water on story props.
 - **Risks:** the town is small (a 40 m ring); the stops must not crowd each other. The notice must not draw the girl's face, only the cloth.
 
 #### ep3-06 · 火盆与城墙的灯 (The brazier and the wall lamps)
 - **Purpose:** the senior guard's side of the story, Elaina's part in the ban, and the young guard leaving, seen from the wall.
 - **Adapts:** the young guard leaves in the evening (off the page in the novel); the rest is original, from the senior's secondhand knowledge and the sister.
 - **Place:** the north gate at dusk, then the wall walk round the town.
-- **Beats:** the day's confiscated flowers are burned at dusk → the senior's flint is damp and he asks the witch for a light → he is short-handed tonight, the junior is off duty, and asks her to light the wall lamps → he talks about the siblings: a girl who grew up in a country with no flowers → on the south side of the wall, a lantern on the road to the forest: the young guard, out of uniform.
-- **Interactions:** light the brazier with fire (she can refuse; he lights it slowly himself and the talk is shorter); if she handed the bouquet over, it is in the pile, and she can watch the smoke or look away; if she kept it, keep it under the cloak while he talks (one line notices the scent, and he lets it go); fly the wall's circuit lighting its lamps (a lamp lit too hard scorches the wall; it can be put out and lit again); at the south lamp, call to the young guard (he does not turn) and choose to let him go.
-- **Budget:** text 1000 汉字 / 50 lines · walk 150 m · broom 300 m · activity 2.5 / 4.5 / 7 min
-- **H:** 6.0 / 8.8 / 12.4 min (low / mid / high)
-- **Needs:** cast senior guard and brother (web, out of uniform, with a lantern on the south road); props brazier with flowers, flint, about ten wall lamps; systems K1, K6, story hour dusk → night, elements (fire at lamps).
-- **Risks:** the brother must be seen at a fixed moment; stage it as a beat she triggers at the south lamp.
+- **Beats:** the day's confiscated flowers are burned at dusk → the senior's flint is damp and he asks the witch for a light → he is short-handed tonight, the junior is off duty, and asks her to light the wall lamps → he talks about the siblings: a girl who grew up in a country with no flowers → on the north side of the wall, over the gate, a lantern on the road to the forest: the young guard, out of uniform.
+- **Interactions:** light the brazier with fire (she can refuse; he lights it slowly himself and the talk is shorter); if she handed the bouquet over, it is in the pile, and she can watch the smoke or look away; if she kept it, keep it under the cloak while he talks (one line notices the scent, and he lets it go); fly the wall's circuit lighting its lamps (a lamp lit too hard scorches the wall; it can be put out and lit again); at the last lamp over the north gate, call to the young guard (he does not turn) and choose to let him go.
+- **Budget:** text 541 汉字 / 32 lines · walk 150 m · broom 300 m · activity 2.5 / 4.5 / 7 min
+- **H:** 4.8 / 7.4 / 10.6 min (low / mid / high)
+- **Needs:** cast senior guard and brother (web, out of uniform, with a lantern on the north road); props brazier with flowers, flint, about ten wall lamps; systems K1, K6, story hour dusk → night, elements (fire at lamps).
+- **Risks:** the brother must be seen at a fixed moment; stage it as a beat she triggers at the last lamp, over the north gate (the wood and the sea lie north-west of the town).
 
 #### ep3-07 · 天花板上的木纹 (The grain in the ceiling)
 - **Purpose:** her theory, built by the player (wraps web `inn`).
@@ -508,8 +527,8 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Place:** the inn room at night.
 - **Beats:** the bed and the ceiling (web) → the volume she packed (K6: if it holds the plant story she rereads it; otherwise she half remembers it) → the thinking board → sleep.
 - **Interactions:** take the volume from her bag and read the page (the story is told in the game's own words); place four cards: the wood thick with magic, heads that follow, the farmer, the girl who never stood; the board ends on a question she cannot answer, not on a verdict.
-- **Budget:** text 800 汉字 / 40 lines · walk 30 m · broom 0 m · activity 1.5 / 2.5 / 4 min
-- **H:** 3.8 / 5.3 / 7.4 min (low / mid / high)
+- **Budget:** text 521 汉字 / 17 lines · walk 30 m · broom 0 m · activity 1.5 / 2.5 / 4 min
+- **H:** 2.9 / 4.2 / 6.1 min (low / mid / high)
 - **Needs:** props the packed volume; systems K3, K6.
 - **Risks:** the Nicole story must be newly written; nothing from the novel's account of it.
 
@@ -517,11 +536,11 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Purpose:** the town after one night, shown by what changed (wraps web `dawnGate`).
 - **Adapts:** her fib about the tour; the junior left last evening and is not back; she leaves early with somewhere to go first.
 - **Place:** the plaza, the child's window, the north gate.
-- **Beats:** the ice flower is a puddle on the sill and the child is cross, then laughs → the brazier is cold → the junior's helmet on its peg → the senior → her fib → she leaves north and turns back behind the first hill (web).
-- **Interactions:** look at the sill (the line depends on K6); touch the ash (if the bouquet burned, grey petal flakes); take or leave the helmet's strap that hangs loose (look only); the fib or the truth about the tour (choice).
-- **Budget:** text 500 汉字 / 25 lines · walk 300 m · broom 0 m · activity 0.8 / 1.5 / 2.5 min
-- **H:** 3.1 / 4.3 / 6.0 min (low / mid / high)
-- **Needs:** props puddle, cold ash, helmet on a peg; systems K6, story hour dawn, weather `heavy`.
+- **Beats:** the ice flower is a puddle on the sill and the child is cross, then laughs → the old folk at the well again, talking about last night at the north gate → the brazier is cold → the junior's helmet on its peg → the senior → her fib → she leaves north and turns back behind the first hill (web).
+- **Interactions:** look at the sill (the line depends on K6); `listen` at the well again, by ep3-05's rules (one line only if she called after him from the wall, K6); touch the ash (if the bouquet burned, grey petal flakes); take or leave the helmet's strap that hangs loose (look only); the fib or the truth about the tour (choice).
+- **Budget:** text 626 汉字 / 43 lines · walk 350 m · broom 0 m · activity 1.1 / 2 / 3.4 min
+- **H:** 4.0 / 5.6 / 8.0 min (low / mid / high)
+- **Needs:** cast the two old folk (ep3-05); props puddle, cold ash, helmet on a peg; systems K1, K6, story hour dawn, weather `heavy`.
 - **Risks:** none.
 
 #### ep3-09 · 灰色的林道 (The grey lane)
@@ -530,8 +549,8 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Place:** from the south road into the east end of the deep wood's lane, out to the field.
 - **Beats:** boot prints off the road → into the trees → no light shafts, no birds, closed bluebells → vines across the lane that were not there yesterday → out onto the grey field (web `grey`).
 - **Interactions:** follow the prints (K1 `follow_trail`); vines: wind does not move them, fire scorches them but they creep back behind her (they are alive, so she goes round or under, never back); the gust that was too strong yesterday now comes out ordinary (the wood's magic has gone somewhere); the soft ceiling is lower.
-- **Budget:** text 400 汉字 / 20 lines · walk 250 m · broom 250 m · activity 2.5 / 4.5 / 7.5 min
-- **H:** 4.6 / 7.1 / 10.8 min (low / mid / high)
+- **Budget:** text 187 汉字 / 11 lines · walk 250 m · broom 250 m · activity 2.5 / 4.5 / 7.5 min
+- **H:** 4.1 / 6.4 / 10.0 min (low / mid / high)
 - **Needs:** props boot prints, regrowing vines; places the lane's east end in its grey state; systems K1, magic (the canopy factor off), life (small life off in the region), weather `lead`.
 - **Risks:** regrowing vines must never close the way forward.
 
@@ -541,8 +560,8 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Place:** the grey flower sea.
 - **Beats:** she walks in: every step crunches → the heads all turn toward the siblings now → the siblings (web, nothing graphic) → she tries what she can → she chooses to go; promise one comes back to her in her mother's voice.
 - **Interactions:** wind lifts grey flakes like ash; water runs off, the flowers do not drink; the back-light on the girl: fallen petals rise back onto the bloom and nothing else moves, because growth is not damage; the star thread at the vines on his legs slides off and he asks her, kindly, to stop; talk to him (he answers someone she cannot hear); the wreath from day one sits grey on his head, and a touch breaks a petal off it; if she kept the bouquet, lay it down in the field (K6).
-- **Budget:** text 900 汉字 / 45 lines · walk 300 m · broom 0 m · activity 3 / 5 / 8 min
-- **H:** 6.4 / 9.1 / 13.2 min (low / mid / high)
+- **Budget:** text 538 汉字 / 29 lines · walk 300 m · broom 0 m · activity 3 / 5 / 8 min
+- **H:** 5.4 / 8.0 / 11.7 min (low / mid / high)
 - **Needs:** cast flowerGirl and brother (web grey dress); systems K5 `grey`, craft back-light on a non-damage target (a special rewind that only returns petals), craft thread on vines (refused), K6.
 - **Risks:** the hardest scene to get right in tone. Every attempt is optional; leaving is always open. The back-light rule ("growth is not damage") should be said once, by her.
 
@@ -552,8 +571,8 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Place:** the plain under lead cloud.
 - **Beats:** the plain → a figure → the bouquet held carefully → she flies on.
 - **Interactions:** the camera blurs everything but the bouquet as she nears; she may slow or land (the walker does not look up, and she gets on her broom again); flying on is the only way the step ends.
-- **Budget:** text 200 汉字 / 10 lines · walk 0 m · broom 300 m · activity 0.5 / 1 / 2 min
-- **H:** 1.4 / 2.1 / 3.4 min (low / mid / high)
+- **Budget:** text 120 汉字 / 7 lines · walk 0 m · broom 300 m · activity 0.5 / 1 / 2 min
+- **H:** 1.2 / 1.8 / 3.1 min (low / mid / high)
 - **Needs:** cast walker (web); systems camera focus, weather `downpour` arriving.
 - **Risks:** none.
 
@@ -563,8 +582,8 @@ her, and whether the young guard recognised the wrap or was drawn by it. No scen
 - **Place:** the bookstall (web).
 - **Beats:** the bookseller will not let her read for free → the coin → Saya's entry → the epilogue and the credits (web).
 - **Interactions:** pay or try to read standing (he takes it back, she pays); read the paper's page yourself (a page UI, not a dialogue); her line depends on K6 (the handkerchief, the race with the children).
-- **Budget:** text 300 汉字 / 15 lines · walk 60 m · broom 0 m · activity 0.5 / 1 / 1.5 min
-- **H:** 1.5 / 2.2 / 3.0 min (low / mid / high)
+- **Budget:** text 233 汉字 / 14 lines · walk 60 m · broom 0 m · activity 0.5 / 1 / 1.5 min
+- **H:** 1.3 / 2.0 / 2.8 min (low / mid / high)
 - **Needs:** cast bookseller (web); props the paper as a page; systems K6.
 - **Risks:** none.
 
@@ -576,10 +595,10 @@ scenes above. Generated by `check_budget.py`; do not edit by hand.
 <!-- budget:begin -->
 | chapter | baseline (web steps kept) | new scenes | scenes | total low | total mid | total high |
 |---|---:|---:|---:|---:|---:|---:|
-| ep1 | 15.3 | 95.7 | 8 | 75 | **111** | 163 |
+| ep1 | 15.3 | 97.3 | 9 | 75 | **113** | 169 |
 | ep2 | 34.5 | 97.2 | 18 | 91 | **132** | 192 |
-| ep3 | 17.9 | 81.4 | 12 | 70 | **99** | 141 |
-| **all** | 67.7 | 274.3 | 38 | 235 | **342** | 495 |
+| ep3 | 17.9 | 78.6 | 12 | 67 | **97** | 139 |
+| **all** | 67.7 | 273.1 | 39 | 232 | **341** | 500 |
 <!-- budget:end -->
 
 **Per chapter targets** (mid; the human check passes a chapter at 90 % of it):

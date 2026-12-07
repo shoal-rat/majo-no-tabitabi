@@ -73,6 +73,12 @@ var _vpend_down: Dictionary = {}
 var _vpend_up: Dictionary = {}
 var _vpressed: Dictionary = {}
 var _vreleased: Dictionary = {}
+# a virtual press is seen by exactly one physics tick (_vpressed) and exactly one frame (_vframe_*): readers in _process
+# must not lose it when a slow frame runs two physics ticks, nor see it twice when frames outrun the ticks
+var _vframe_pend: Dictionary = {}
+var _vframe_down: Dictionary = {}
+var _vframe_upend: Dictionary = {}
+var _vframe_up: Dictionary = {}
 var _consumed: Dictionary = {}
 var _vmx := 0.0
 var _vmy := 0.0
@@ -168,7 +174,7 @@ func held(action: String) -> bool:
 func pressed(action: String) -> bool:
 	if not _ok(action) or _consumed.has(action):
 		return false
-	if _vpressed.has(action):
+	if (_vpressed if Engine.is_in_physics_frame() else _vframe_down).has(action):
 		return true
 	return InputMap.has_action(action) and Input.is_action_just_pressed(action)
 
@@ -176,7 +182,7 @@ func pressed(action: String) -> bool:
 func released(action: String) -> bool:
 	if not _ok(action):
 		return false
-	if _vreleased.has(action):
+	if (_vreleased if Engine.is_in_physics_frame() else _vframe_up).has(action):
 		return true
 	return InputMap.has_action(action) and Input.is_action_just_released(action)
 
@@ -184,6 +190,7 @@ func released(action: String) -> bool:
 ## Forget a press so no later system reacts to it this tick.
 func consume(action: String) -> void:
 	_consumed[action] = true
+	_vframe_pend.erase(action)   # taken in a tick: the frame after it does not see it either
 
 
 ## Mouse pixels (and right-stick look) since the last call. The camera takes it once per frame.
@@ -221,6 +228,8 @@ func _physics_process(_dt: float) -> void:
 	_vpend_down = {}
 	_vpend_up = {}
 	_consumed.clear()
+	_vframe_pend.merge(_vpressed)
+	_vframe_upend.merge(_vreleased)
 	var play := G.mode == "play"
 	var kx := (1.0 if held("right") else 0.0) - (1.0 if held("left") else 0.0)
 	var ky := (1.0 if held("forward") else 0.0) - (1.0 if held("back") else 0.0)
@@ -237,6 +246,11 @@ func _physics_process(_dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	# input runs first each frame (process_priority -100): this frame's readers see the ticks' presses since the last one
+	_vframe_down = _vframe_pend
+	_vframe_up = _vframe_upend
+	_vframe_pend = {}
+	_vframe_upend = {}
 	if G.mode != "play" or _headless:
 		return
 	var st := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)

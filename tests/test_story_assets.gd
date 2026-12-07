@@ -5,6 +5,7 @@ extends RefCounted
 
 const Layer = preload("res://systems/story/layer.gd")
 const Dialogue = preload("res://systems/story/dialogue.gd")
+const Companions = preload("res://systems/story/kit/companions.gd")
 const QUESTS := ["apprentice", "mages", "flowers"]
 ## the story code that names sounds (sfx("id") / music("id"))
 const SOURCES := ["res://systems/story/", "res://systems/cast/", "res://systems/quests/", "res://ui/screens/newspaper.gd"]
@@ -24,6 +25,8 @@ func run(tt) -> void:
 		return
 	Layer.force["story_sample"] = true
 	Q.rebuild()
+	if S.get("layer") and S.layer.has_method("module"):
+		S.layer.module("")   # build the chapter modules: each registers its own `do` / `if` hooks (e3:…)
 	_dialogue(S)
 	_cast()
 	_places(S, Q)
@@ -136,9 +139,9 @@ func _places(S, Q) -> void:
 			var p: Vector3 = S.target(st)
 			if not (is_finite(p.x) and is_finite(p.z)):
 				bad.append("%s.%s" % [q, st.id])
-			var npc := str(st.get("npc", ""))
-			if npc != "" and C and not C.by_id.has(npc):
-				no_npc.append("%s.%s:%s" % [q, st.id, npc])
+			for npc in Companions.npcs(st):   # a K4 step may name several (a race's leaders)
+				if C and not C.by_id.has(npc):
+					no_npc.append("%s.%s:%s" % [q, st.id, npc])
 			var sc := str(st.get("scene", ""))
 			if sc != "":
 				var path := sc if sc.begins_with("res://") else Layer.CLIENT_DIR + sc + ".gd"

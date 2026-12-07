@@ -21,6 +21,7 @@ var run: Dictionary = {}
 var cd := 0.0
 var broken: Array = []           # {type, x, y, z, quat, t} parts broken this session
 var sites: Array = []            # remembered breaks nobody made this session (a craft site's ruined post)
+var offers: Array = []           # a story's own targets (offer / withdraw): a person, a memory; picked like a site
 var stats := {"runs": 0, "kinds": {}}
 var busy: bool:
 	get: return mode != "off" or not run.is_empty()
@@ -195,6 +196,22 @@ func remember(rec: Dictionary):
 	return rec
 
 
+## A story's own target that is not a broken thing (a person, a memory): the scan picks it like a remembered break,
+## a rewind of it costs mana as any and plays the usual light, and the world is left as it is; `craft:restored` carries
+## `kind` and the returned rec. It stays until withdraw(rec).
+func offer(kind: String, pos: Vector3, r := 0.8, h := 1.7) -> Dictionary:
+	var rec := {"offer": kind, "x": pos.x, "y": pos.y, "z": pos.z, "r": maxf(0.2, r), "h": maxf(0.2, h)}
+	offers.append(rec)
+	return rec
+
+
+func withdraw(rec) -> void:
+	offers.erase(rec)
+	if is_same(T.rec, rec):
+		T.kind = ""
+		_has_t = false
+
+
 func toggle(on: bool) -> void:
 	if on and not C.knows("rewind"):
 		C._toast("unknown")
@@ -237,6 +254,11 @@ func scan(A: Vector3) -> bool:
 		if d < best:
 			best = d
 			_set_t("prop", b.x, b.y, b.z, 1.1, 1.0, b)
+	for o in offers:
+		var d := Vector2(float(o.x) - A.x, float(o.z) - A.z).length() - float(o.r) * 0.5
+		if d < best:
+			best = d
+			_set_t(str(o.offer), o.x, o.y, o.z, float(o.r), float(o.h), o)
 	var S = _src()
 	if S:
 		var scars: Array = S.scars()
@@ -272,7 +294,10 @@ func _start() -> bool:
 	var at := Vector3(T.x, T.y, T.z)
 	var r := {"kind": T.kind, "pos": at, "r": float(T.r), "h": float(T.h), "t": 0.0, "dur": float(R.DUR), "step": 0,
 		"logs": [], "from": [], "rec": T.rec, "sub": "", "done": false, "mt": 0.0, "s0": 0.0, "cost": cost}
-	match T.kind:
+	var offered: bool = T.rec is Dictionary and (T.rec as Dictionary).has("offer")
+	if offered:
+		_shards_from(at + Vector3(0, float(T.h) * 0.5, 0), float(T.r) + 0.4, [BLUE, Color.WHITE], 10)
+	match "" if offered else str(T.kind):
 		"flora":
 			var res: Dictionary = C.trees.restore(T.rec, r.dur * 0.75)
 			if res.is_empty():
@@ -346,7 +371,7 @@ func _step(dt: float) -> void:
 			var d: float = r.r * (0.6 + _rng.randf() * 0.6)
 			var from := Vector3(at.x + cos(a) * d, at.y + 0.15 + _rng.randf() * 0.3, at.z + sin(a) * d)
 			_mote(from, at + Vector3(0, 0.3 + _rng.randf() * r.h, 0), 0.75, 0.16 + _rng.randf() * 0.1, BLUE)
-	match r.kind:
+	match "" if r.rec is Dictionary and (r.rec as Dictionary).has("offer") else str(r.kind):
 		"flora":
 			# logs fly to where the trunk stands up, then go into it
 			var e := clampf(k / 0.7, 0.0, 1.0)
@@ -381,8 +406,9 @@ func _step(dt: float) -> void:
 	_draw_shards(1.0 if r.kind == "burn" else k / 0.9)
 	if k >= 1.0 and not r.done:
 		r.done = true
-		var S = _src()
-		if r.kind == "prop" and r.rec:
+		var offered: bool = r.rec is Dictionary and (r.rec as Dictionary).has("offer")
+		var S = _src() if not offered else null
+		if r.kind == "prop" and r.rec and not offered:
 			var q = r.rec.get("quat")
 			var p: CraftPart = C.spawn(r.rec.type, Vector3(r.rec.x, r.rec.y + 0.05, r.rec.z),
 				{"basis": Basis(q) if q is Quaternion else Basis(), "sleep": true, "fixed": r.rec.has("site"), "persistent": r.rec.has("site")})

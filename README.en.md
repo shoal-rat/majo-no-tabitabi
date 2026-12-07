@@ -36,7 +36,7 @@ She sets out from the desk in her hometown to Fran's cottage in the forest to be
 
 ### Episode 2: "The Land of Mages"
 
-The client has this episode in full, with 30 playable steps. Heading west she crosses Starscar Lake under an eclipse, then the wilds and the high pass, and flies through the gate into the City of Magic. You play every part of it: the gate guard's welcome, a collision on the rooftops and the tile repair, being turned away from the grand inn, getting into a cheap inn through its roof hatch, and a night search across the roofs after the brooch goes missing. Then she teaches Saya to ride a broom on the meadow (rings, dead stops, letting go and calling the broom back), asks around the market for clues, and leaves at dawn once the brooch is back.
+The client has this episode in full. Heading west she crosses Starscar Lake under an eclipse, then the wilds and the high pass, and flies through the gate into the City of Magic. You play every part of it: the gate guard's welcome, a collision on the rooftops and the tile repair, being turned away from the grand inn, getting into a cheap inn through its roof hatch, and a night search across the roofs after the brooch goes missing. Then she teaches Saya to ride a broom on the meadow (rings, dead stops, letting go and calling the broom back), asks around the market for clues, and leaves at dawn once the brooch is back.
 
 ![Elaina flies over the crowded orange rooftops of the City of Magic, past castle towers and a clock tower, while other witches on brooms cross the sky.](docs/images/city-rooftops.webp)
 
@@ -48,9 +48,11 @@ She flies into a wood with no sky and threads her way under the canopy, where a 
 
 ![From the air, Elaina flies toward a walled hilltop town of red roofs on a green ridge above the sea.](docs/images/crown.webp)
 
-### Next: episodes one to three past five hours
+### The expansion: episodes one to three past five hours
 
-The web edition will not grow any longer; the rest of the story is written for the client. The current work turns the first three episodes into scenes and quests with real substance. Changes in the flower sea, the deep wood and the towns are told through play wherever possible, never padded with grinding, forced waits or backtracking. By an estimate from the game data, a normal first play of the three main routes takes a little over an hour today. The expansion plan has 38 scenes and aims for more than five hours of normal first play. The final check is a person playing for the first time, without idling, timed per chapter; automated runs count only as route acceptance. The plan and the per-chapter budgets are in [docs/story/EXPANSION.md](docs/story/EXPANSION.md).
+The expansion of the first three episodes is done: 39 scenes in all. Episode one adds a year at Fran's cottage, with the chores, the test in the meadow, the four seasons and the watch star. Episode two adds 18 scenes in the Land of Mages, from the wind at the pass and the city on the roofs to "fly after me", the real stones and a practice exam. Episode three adds 12 scenes, among them the wood with no sky, the checkpoint, the brazier and the wall lamps and the grey sea, through to half a year later. The new content is told through play: putting clues in order on a deduction board, flying after someone or leading someone, moving props with a gust of just the right strength, and days that follow a calendar. Changes in the flower sea, the deep wood and the towns are shown to the player wherever possible, never padded with grinding, forced waits or backtracking.
+
+By an estimate from the game data, a normal first play of the three main routes now takes about 5.7 hours (3.9 for a quick player, 8.3 for a slow one). The final check is a person playing for the first time, without idling, timed per chapter; automated runs count only as route acceptance. Each scene and its budget are in [docs/story/EXPANSION.md](docs/story/EXPANSION.md).
 
 ## What you can do
 

@@ -83,6 +83,10 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
   `char_tree(pos)`, `trees_near(pos, r) -> [{id, pos, height, trunk_r}]`.
 - Rewind: `rewind.restore_at(pos)` (tests / scenes; costs mana, no cooldown), `rewind.remember(rec)`,
   `rewind.toggle(on)`, `rewind.scan(point)`, `rewind.running`, `rewind.broken`, `rewind.sites`.
+  `rewind.offer(kind, pos, r = 0.8, h = 1.7) -> rec` · `rewind.withdraw(rec)` · `rewind.offers`: a story's own
+  target that is not broken (a person, a memory): the scan picks it like a site (range, pick, mana and cooldown as
+  any rewind), the light plays, nothing in the world changes; `craft:rewind` / `craft:restored` carry `kind`, and
+  `craft:restored` the rec.
 - Trees: `trees.find(pos, maxd)`, `trees.near(pos, r)`, `trees.wrecks`, `trees.records()`, `trees.guards`
   (Callables `(x, z) -> bool`: story places that are never felled).
 

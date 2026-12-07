@@ -7,6 +7,7 @@ extends Node
 ##   ground_normal(x, z) -> Vector3
 ##   anchor(name) -> Vector3         JOURNEY_ANCHORS + world anchors (y = the topmost surface); Vector3.INF if unknown
 ##   water_level_at(x, z) -> float   sea level where the ground is below it, a rock pool's level inside it, else -INF
+##   grass_clear_zones() -> Array    room floors and pool water the look's grass leaves bare (Look.grass_clear)
 ##   set_flooded(on)                 episode-two state (flag majo_trial_lake): the flooded trial lake east of home
 ##   settle(pos)                     load everything a position needs, now (teleports, captures)
 ##   chunk_key(x, z) / is_loaded(kind, key) / stats()
@@ -25,6 +26,15 @@ const NC := 20                # chunks per side
 const TILE_Q := 128           # grid steps per tile at terrain LOD 0
 const LODS := 5               # terrain LOD k: one vertex every 2^k grid steps
 const SEA := 0.0
+const ROOM_MIN := 4.0         # a group of room shells at least this many m across is a room (grass_clear_zones)
+## Where the web's grass stays off, beyond rooms and pools (grass_clear_zones; places from anchors.json poi):
+## web terrain/shader.js SETTLE: poi id, kind + plaza radius fraction (1 raked gravel, 2 stone plaza, 3 dirt yard,
+## 4 dirt + leaves, 5 stone palace, 6 snowy stone)
+const GRASS_SETTLE := [["hometown", 1.62], ["bellcrown", 2.34], ["gate", 3.2], ["inn", 4.26], ["bellkeep", 5.78],
+	["roof", 6.7], ["practice", 3.1], ["trial", 2.18]]
+## web bellcrown.js BELL (CITY + (3, -89), half 234 x 157): the city keeps no grass, smoothstep(-0.2, 1.2) at its edge
+const GRASS_CITY_BOX := [-2157.0, -609.0, 234.0, 157.0]
+const GRASS_CROWN_R := 40.0   # web journey-map.js CROWN.r: no grass inside the crown country's ring wall (±1.5 m)
 
 ## Streaming radii in metres by quality tier; a `world` dictionary in the data/quality.json tier row overrides keys.
 const TIERS := {
@@ -81,6 +91,8 @@ var _terrain_mat: ShaderMaterial
 var _data_tex: ImageTexture          # the web terrain data texture (r height, g path m, b river m, a wall shade)
 var _grass: Node3D                   # the look's grass rings, when the look system exists
 var _grass_at := Vector3(INF, INF, INF)
+var _floors: Array = []              # room floors and the web's fixed clearings for the grass (grass_clear_zones)
+var _ground_noise: ImageTexture      # the bake's terrain noise (the grass's plaza rims and yard islands read it)
 var _look_cls: Script                # systems/look's script (class Look) when present: static hooks
 
 # live state
@@ -124,6 +136,7 @@ var _dg_rect := Rect2i()         # cells written while batching
 var _guard: Array = []           # [x, z, r]: discs magic never reshapes (web ground.js STORY_GUARD)
 var _story := PackedVector2Array() # the web JOURNEY_ANCHORS (protectionAt)
 var _fades: Dictionary = {}      # protos.json source -> [k, how] (set_fade: applied to loaded and later chunks)
+var _src_mats: Dictionary = {}   # protos.json source -> Material (set_source_material: loaded and later chunks)
 var _stats := {"tile_builds": 0, "chunk_loads": 0, "inst_loads": 0, "col_loads": 0, "load_ms_max": 0.0}
 
 
@@ -222,7 +235,8 @@ func _load_terrain() -> void:
 	if not nz.is_empty() and FileAccess.file_exists(DIR + str(nz.file)):
 		var img := Image.create_from_data(int(nz.n), int(nz.n), false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes(DIR + str(nz.file)))
 		img.generate_mipmaps()
-		_terrain_mat.set_shader_parameter("noise_tex", ImageTexture.create_from_image(img))
+		_ground_noise = ImageTexture.create_from_image(img)
+		_terrain_mat.set_shader_parameter("noise_tex", _ground_noise)
 	var wd: Dictionary = t.get("woodland", {})
 	if not wd.is_empty() and FileAccess.file_exists(DIR + str(wd.file)):
 		var img := Image.create_from_data(int(wd.n), int(wd.n), false, Image.FORMAT_R8, FileAccess.get_file_as_bytes(DIR + str(wd.file)))
@@ -298,6 +312,82 @@ func water_level_at(x: float, z: float) -> float:
 		if Vector2(x - float(p.x), z - float(p.z)).length() < float(p.r) and h < float(p.level) + 0.5:
 			return float(p.level)
 	return -INF
+
+
+## Where the look's grass stays off or short (Look.grass_clear, zone format there):
+##   floor: every room's shells (parts.json walls and roof, one transform per room) give its box, rounded out to
+##       whole metres; for her home and Fran's house that is the web's own pair of 9 m boxes (grass.js homeEdge /
+##       cabinEdge)
+##   pool: the water system's bodies (the bake's rock pools, crater ponds), else water.json's pools; y = water level
+##   settle: the web's settlements (GRASS_SETTLE): bare plazas, yards, wider paths, trimmed rims
+##   city: the city's box · crown: the crown country's ring · flowersea: low turf (0.42) under the flower sea
+##   farm: the plots round the hometown (web trFarm: hometown r + 6 to 170 m)
+func grass_clear_zones() -> Array:
+	if _floors.is_empty():
+		_floors = _room_floors() + _web_clearings()
+	var out: Array = _floors.duplicate()
+	var water = G.sys("water")
+	if water and "bodies" in water:
+		for b: Dictionary in water.bodies:
+			var w := float(b.w) * 0.5
+			if bool(b.get("round", false)):
+				out.append({"kind": "pool", "x": float(b.x), "z": float(b.z), "r": w, "y": float(b.y)})
+			else:
+				out.append({"kind": "pool", "x": float(b.x), "z": float(b.z), "hx": w, "hz": float(b.d) * 0.5, "y": float(b.y)})
+	else:
+		for p in _pools:
+			out.append({"kind": "pool", "x": float(p.x), "z": float(p.z), "r": float(p.r), "y": float(p.level)})
+	return out
+
+
+## Room shells grouped by their transform; a group counts as a room when its box is at least ROOM_MIN m across.
+func _room_floors() -> Array:
+	var boxes := {}
+	for src: Dictionary in [_parts, _fl_parts]:
+		for key in src:
+			for row: Dictionary in src[key]:
+				if str(row.get("cat", "")) != "shell" or not (row.get("box") is Array) or not (row.get("transform") is Array):
+					continue
+				var t: Array = row.transform
+				var id := "%.2f,%.2f" % [float(t[9]), float(t[11])]
+				var b := Rect2(Vector2(float(row.box[0][0]), float(row.box[0][2])), Vector2.ZERO)
+				b = b.expand(Vector2(float(row.box[1][0]), float(row.box[1][2])))
+				boxes[id] = boxes[id].merge(b) if boxes.has(id) else b
+	var out: Array = []
+	for id in boxes:
+		var b: Rect2 = boxes[id]
+		if b.size.x < ROOM_MIN or b.size.y < ROOM_MIN:
+			continue   # a lone shell piece (a post, a door frame), not a room
+		var c := b.get_center()
+		out.append({"kind": "floor", "x": c.x, "z": c.y, "hx": ceilf(b.size.x * 0.5), "hz": ceilf(b.size.y * 0.5)})
+	return out
+
+
+## The web's fixed clearings (grass.js gGround) at the bake's places.
+func _web_clearings() -> Array:
+	var poi: Dictionary = _json("anchors.json", {}).get("poi", {})
+	var out: Array = []
+	for s: Array in GRASS_SETTLE:
+		var p = poi.get(s[0])
+		if p is Dictionary:
+			out.append({"kind": "settle", "x": float(p.x), "z": float(p.z), "r": float(p.r), "w": float(s[1])})
+	out.append({"kind": "city", "x": GRASS_CITY_BOX[0], "z": GRASS_CITY_BOX[1], "hx": GRASS_CITY_BOX[2],
+		"hz": GRASS_CITY_BOX[3], "band": [-0.2, 1.2]})
+	var c = poi.get("crown")
+	if c is Dictionary:
+		out.append({"kind": "crown", "x": float(c.x), "z": float(c.z), "r": GRASS_CROWN_R, "band": [-1.5, 1.5]})
+	var f = poi.get("flowersea")
+	if f is Dictionary:
+		out.append({"kind": "flowersea", "x": float(f.x), "z": float(f.z), "r": float(f.r), "band": [-12.0, 6.0], "inside": 0.42})
+	var h = poi.get("hometown")
+	if h is Dictionary:
+		out.append({"kind": "farm", "x": float(h.x), "z": float(h.z), "r0": float(h.r) + 6.0, "r1": 170.0})
+	return out
+
+
+func _grass_clear_refresh(_payload = null) -> void:
+	if _grass and is_instance_valid(_grass) and _look_cls and _look_cls.has_method("grass_clear"):
+		_look_cls.grass_clear(_grass, grass_clear_zones())
 
 
 func chunk_key(x: float, z: float) -> String:
@@ -1197,10 +1287,14 @@ func _hook_look() -> void:
 		var tm = _look_cls.terrain_material(_data_tex, rect)
 		if tm is ShaderMaterial:
 			_terrain_mat = tm
+			if _look_cls.has_method("terrain_ground"):
+				_look_cls.terrain_ground(_terrain_mat, _web_clearings(), _ground_noise)
 	if _look_cls.has_method("grass") and _look_cls.has_method("grass_follow"):
-		_grass = _look_cls.grass(_data_tex, rect, G.quality)
+		_grass = _look_cls.grass(_data_tex, rect, G.quality, 0.0, _ground_noise)
 		if _grass:
 			root.add_child(_grass)
+			_grass_clear_refresh()
+			G.on("water:bodies", _grass_clear_refresh)
 
 
 ## Material ids re-resolve after the factory changes: every loaded chunk, part and instance block takes the new ones.
@@ -1217,6 +1311,7 @@ func _refresh_materials() -> void:
 			if mmi.has_meta("wm"):
 				var w: Array = mmi.get_meta("wm")
 				mmi.material_override = _inst_material(int(w[0]), bool(w[1]), int(w[2]))
+			_src_material(mmi)
 
 
 func _hidden_material() -> ShaderMaterial:
@@ -1407,6 +1502,7 @@ func _load_instances(key: String) -> void:
 			if int(part[1]) >= 0:
 				mmi.material_override = _inst_material(int(part[1]), bool(part[2]), int(part[3]))
 				mmi.set_meta("wm", [int(part[1]), bool(part[2]), int(part[3])])
+			_src_material(mmi)
 			mmi.visibility_range_end = vis
 			mmi.visibility_range_end_margin = vis * 0.08
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
@@ -1424,6 +1520,47 @@ func _drop_instances(key: String) -> void:
 	_queue_inst.erase(key)
 	if n is Node3D:
 		n.queue_free()
+
+
+## Story hook (K5, the chapter-three flower sea): every instance of protos.json `source` drawn with material m instead
+## of its own (loaded chunks now, later chunks as they load); null gives them back their own. The material must keep the
+## look (ep3_flowersea.gd: the toon shader plus a vertex block), as only the motion is the caller's.
+func set_source_material(source: String, m: Material) -> void:
+	if m == null and not _src_mats.has(source):
+		return
+	if m == null:
+		_src_mats.erase(source)
+	else:
+		_src_mats[source] = m
+	for key in _instances:
+		var h = _instances[key]
+		if h is Node3D:
+			for c in h.get_children():
+				if c is MultiMeshInstance3D and str(_protos.get(String(c.name), {}).get("source", "")) == source:
+					if m == null:
+						c.material_override = _own_material(c)
+					else:
+						_src_material(c)
+
+
+func source_material(source: String) -> Material:
+	return _src_mats.get(source)
+
+
+## An instance block's own material: its "wm" row's instanced material, or null when the bake gave it none.
+func _own_material(mmi: MultiMeshInstance3D) -> Material:
+	if not mmi.has_meta("wm"):
+		return null
+	var w: Array = mmi.get_meta("wm")
+	return _inst_material(int(w[0]), bool(w[1]), int(w[2]))
+
+
+func _src_material(mmi: MultiMeshInstance3D) -> void:
+	if _src_mats.is_empty():
+		return
+	var m = _src_mats.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	if m != null:
+		mmi.material_override = m
 
 
 ## Story hook (web flower-lands setFade, flowers_beats.gd): instances of protos.json `source` dulled / drooped by k per `how`, rewritten once per change and on chunk load.
@@ -1661,6 +1798,7 @@ func _fly_move(dt: float) -> void:
 ## Quitting while chunks stream: finish every threaded load and worker task first (a load still running when the engine
 ## shuts down aborts the process on exit).
 func _exit_tree() -> void:
+	G.off("water:bodies", _grass_clear_refresh)
 	for path in _pending.keys():
 		ResourceLoader.load_threaded_get(path)
 	_pending.clear()

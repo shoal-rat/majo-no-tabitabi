@@ -1,0 +1,3717 @@
+{
+ "story.name.c_e1_child": "拿风车的孩子",
+ "story.name.c_e1_baker": "面包店的老板娘",
+ "story.name.c_e1_gardener": "浇花的老爷爷",
+ "story.name.c_e1_herbalist": "药草铺的魔女",
+ "story.name.c_e1_clockWitch": "钟楼小屋的魔女",
+ "story.dlg.main.book": [
+  {
+   "who": "narrator",
+   "text": "妮可在地图边缘画了一座小桥，旁边写的却是桥头卖汤的人。小小的伊蕾娜翻回去，又读了一遍。"
+  },
+  {
+   "who": "elaina",
+   "text": "我要亲眼看看，这汤究竟有多好喝。"
+  },
+  {
+   "who": "narrator",
+   "text": "许多年后，她十四岁。今天，是魔女见习考试放榜的日子。"
+  }
+ ],
+ "story.dlg.main.refusal": [
+  {
+   "who": "exam",
+   "text": "成绩我看过了。"
+  },
+  {
+   "who": "exam",
+   "text": "我这里没有给见习生的位置。",
+   "act": "shake_head"
+  },
+  {
+   "who": "elaina",
+   "text": "可是，昨天替我别上胸花的，就是您呀。"
+  },
+  {
+   "who": "exam",
+   "text": "所以我比谁都清楚，你不需要我。"
+  },
+  {
+   "who": "elaina",
+   "text": "……门关上了。连杯茶都没请我喝。"
+  },
+  {
+   "who": "elaina",
+   "text": "没关系。镇上的魔女，又不只她一位。"
+  }
+ ],
+ "story.dlg.main.request": [
+  {
+   "who": "fran",
+   "text": "就是那条。风一吹就掉，我一直懒得捡。"
+  },
+  {
+   "who": "elaina",
+   "text": "……绳子系在小径正中间，谁走过都会踩到的。"
+  },
+  {
+   "who": "fran",
+   "text": "所以才说是第一件事呀。这篮衣服，找个干燥的地方放好。剩下的，明天再说。",
+   "act": "nod"
+  }
+ ],
+ "story.dlg.main.chores": [
+  {
+   "who": "elaina",
+   "text": "衬衫、围裙，还有一只找不到另一半的袜子。"
+  },
+  {
+   "who": "narrator",
+   "text": "就这样，见习的日子开始了。小屋墙上挂着一本日历，第一页还空着。"
+  }
+ ],
+ "story.quests.apprentice.steps.c_e1_results": "去考场看放榜",
+ "story.quests.apprentice.steps.c_e1_walkHome": "回家",
+ "story.quests.apprentice.steps.c_e1_pinwheel": "帮拿风车的孩子让风车转起来",
+ "story.quests.apprentice.steps.c_e1_dinner": "回家吃晚饭",
+ "story.quests.apprentice.steps.c_e1_room": "看看窗台",
+ "story.quests.apprentice.steps.c_e1_tea": "和母亲说说话",
+ "story.quests.apprentice.steps.c_e1_herbs": "去药草铺拜访魔女",
+ "story.quests.apprentice.steps.c_e1_vane": "去钟楼小屋拜访最后一位魔女",
+ "story.quests.apprentice.steps.c_e1_gossip": "去喷泉边歇一会儿",
+ "story.quests.apprentice.steps.c_e1_forest": "飞去森林边缘",
+ "story.quests.apprentice.steps.c_e1_butterflies": "跟着蝴蝶走",
+ "story.quests.apprentice.steps.c_e1_day1": "去小屋旁的桌边吃早餐",
+ "story.quests.apprentice.steps.c_e1_logs": "用星线把柴火码好，结上星结",
+ "story.quests.apprentice.steps.c_e1_day4": "去桌边吃早餐",
+ "story.quests.apprentice.steps.c_e1_geckos": "抓五只壁虎",
+ "story.quests.apprentice.steps.c_e1_day9": "去桌边吃早餐",
+ "story.quests.apprentice.steps.c_e1_spider": "把蜘蛛从浴室的小窗送出去",
+ "story.quests.apprentice.steps.c_e1_day15": "去桌边吃早餐",
+ "story.quests.apprentice.steps.c_e1_greens": "照着写生本采三种野菜",
+ "story.quests.apprentice.steps.c_e1_day22": "去门廊找芙兰",
+ "story.quests.apprentice.steps.c_e1_day29": "去倒下的树旁练习",
+ "story.quests.apprentice.steps.request": "把芙兰的床单捡起来交给她",
+ "story.prompt.c_e1_results": "看看放榜",
+ "story.prompt.c_e1_pinwheel": "让风车转起来",
+ "story.prompt.c_e1_pickHead": "捡起风车",
+ "story.prompt.c_e1_shelf": "翻翻旧书",
+ "story.prompt.c_e1_scorch": "窗框上的焦痕",
+ "story.prompt.c_e1_notice": "合格通知",
+ "story.prompt.c_e1_gossip": "在喷泉边歇一会儿",
+ "story.prompt.c_e1_butterflies": "跟着蝴蝶",
+ "story.prompt.c_e1_table": "坐下吃早餐",
+ "story.prompt.c_e1_gecko": "抓住壁虎",
+ "story.prompt.c_e1_plant": "看看这株",
+ "story.prompt.c_e1_bench": "去长椅边",
+ "story.prompt.c_e1_trunk": "开始练习",
+ "story.prompt.c_e1_bath": "去浴室看看",
+ "story.prompt.c_e1_jar": "把罐子请下来",
+ "story.prompt.c_e1_vane": "敲敲门",
+ "story.prompt.c_e1_logs": "去码柴火",
+ "story.prompt.c_e1_geckoJar": "拿上空罐子",
+ "story.prompt.c_e1_sketch": "翻开写生本",
+ "story.ep1.task.wind": "对准它施放风魔法（{cast}）",
+ "story.ep1.task.pinwheel": "用风让风车转起来",
+ "story.ep1.task.page": "用风把书页吹回窗台",
+ "story.ep1.task.jar": "用风把蓝罐子请下来",
+ "story.ep1.task.vane": "让风向鸡的嘴朝着北边的山，站住",
+ "story.ep1.task.listen": "别打扰他们",
+ "story.ep1.task.follow": "慢慢跟着蝴蝶走",
+ "story.ep1.task.logs": "用星线把三块木柴结成一垛",
+ "story.ep1.task.geckos": "抓五只壁虎",
+ "story.ep1.task.spider": "从门口用风把蜘蛛送出窗户",
+ "story.ep1.task.greens": "照着写生本，采三种能吃的野菜",
+ "story.ep1.task.back": "按 {interact} 给芙兰捶背",
+ "story.ep1.task.drill": "用风切下做了记号的树枝",
+ "story.ep1.weak": "风不够……",
+ "story.ep1.strong": "太猛了！",
+ "story.ep1.count": "{n}……",
+ "story.ep1.day.1": "第一天",
+ "story.ep1.day.4": "第四天",
+ "story.ep1.day.9": "第九天",
+ "story.ep1.day.15": "第十五天",
+ "story.ep1.day.22": "第二十二天·傍晚",
+ "story.ep1.day.29": "第二十九天",
+ "story.ep1.calendar": "芙兰的日历",
+ "story.dlg.client.c_e1_results": [
+  {
+   "who": "exam",
+   "text": "本次魔女见习考试，合格者，一名。"
+  },
+  {
+   "who": "exam",
+   "text": "伊蕾娜。上前来。"
+  },
+  {
+   "who": "exam",
+   "text": "桔梗胸花。从今天起，你是见习魔女了。"
+  },
+  {
+   "who": "elaina",
+   "text": "谢谢您。……只有一名吗？"
+  },
+  {
+   "who": "exam",
+   "text": "只有一名。回去吧，你父母在等你。"
+  }
+ ],
+ "story.dlg.client.c_e1_barkBaker": [
+  {
+   "who": "c_e1_baker",
+   "text": "哟，伊蕾娜！胸口那朵是……桔梗？考上啦？"
+  },
+  {
+   "who": "elaina",
+   "text": "嗯，顺路考的。"
+  },
+  {
+   "who": "c_e1_baker",
+   "text": "顺路？那场考试我外甥考了三回呢。"
+  }
+ ],
+ "story.dlg.client.c_e1_barkGardener": [
+  {
+   "who": "c_e1_gardener",
+   "text": "十四岁的见习魔女，咱们镇上头一个。明天的报纸准登你。"
+  },
+  {
+   "who": "elaina",
+   "text": "……希望别拍到我眨眼的那一张。"
+  }
+ ],
+ "story.dlg.client.c_e1_pinwheel": [
+  {
+   "who": "c_e1_child",
+   "text": "大姐姐！你是魔女吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "见习的。离魔女还差一步。"
+  },
+  {
+   "who": "c_e1_child",
+   "text": "那差一步的魔女，能让它转起来吗？今天一点风都没有。"
+  },
+  {
+   "who": "elaina",
+   "text": "小事一桩。退后一点。"
+  }
+ ],
+ "story.dlg.client.c_e1_pinwheelOk": [
+  {
+   "who": "c_e1_child",
+   "text": "转了！转得比真风吹的还圆！"
+  },
+  {
+   "who": "elaina",
+   "text": "风也是要练的。"
+  }
+ ],
+ "story.dlg.client.c_e1_pinwheelSnap": [
+  {
+   "who": "elaina",
+   "text": "……刚才那一下，是示范。示范什么叫作「用力过猛」。"
+  },
+  {
+   "who": "c_e1_child",
+   "text": "你耳朵红了。"
+  },
+  {
+   "who": "elaina",
+   "text": "是夕阳照的。"
+  }
+ ],
+ "story.dlg.client.c_e1_pinwheelWeak": [
+  {
+   "who": "c_e1_child",
+   "text": "……它好像打了个喷嚏。"
+  }
+ ],
+ "story.dlg.client.c_e1_pinwheelHint": [
+  {
+   "who": "narrator",
+   "text": "对付这么轻的东西，要像吹熄生日蜡烛之前那样——只用半口气。"
+  }
+ ],
+ "story.dlg.client.c_e1_pinwheelEnd": [
+  {
+   "who": "c_e1_child",
+   "text": "等我长大了，也要当魔女，去很远很远的地方！"
+  },
+  {
+   "who": "elaina",
+   "text": "那得先把字认全。旅行的人要看地图，还要看书。"
+  },
+  {
+   "who": "c_e1_child",
+   "text": "书好无聊。"
+  },
+  {
+   "who": "elaina",
+   "text": "那是因为你还没读到好看的那本。"
+  }
+ ],
+ "story.dlg.client.c_e1_dinner": [
+  {
+   "who": "mother",
+   "text": "回来了。"
+  },
+  {
+   "who": "father",
+   "text": "老、老婆！你看她胸口！是桔梗！是真的桔梗！",
+   "act": "surprised"
+  },
+  {
+   "who": "mother",
+   "text": "我看见了。报纸踩到了。"
+  },
+  {
+   "who": "father",
+   "text": "今晚加菜！不对，今晚已经加过了——那就再加一道！"
+  },
+  {
+   "who": "father",
+   "text": "为咱们家最年轻的见习魔女——干杯！",
+   "act": "cheer"
+  },
+  {
+   "who": "mother",
+   "text": "干杯。"
+  },
+  {
+   "who": "elaina",
+   "text": "（喝了一口茶，轻轻叹了口气）",
+   "choices": [
+    {
+     "text": "说实话，题目简单得有点无聊。"
+    },
+    {
+     "text": "别的考生太弱了，我都没好意思用全力。"
+    },
+    {
+     "text": "当魔女嘛，本来就只是时间问题。"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_boast0": [
+  {
+   "who": "elaina",
+   "text": "笔试最后一题，我写完了还剩半个钟头。只好把答案又抄得整齐了一遍。"
+  }
+ ],
+ "story.dlg.client.c_e1_boast1": [
+  {
+   "who": "elaina",
+   "text": "飞行那一项，有个大哥哥飞到一半就抱着扫帚哭了。我只好绕开他，免得被说欺负人。"
+  }
+ ],
+ "story.dlg.client.c_e1_boast2": [
+  {
+   "who": "elaina",
+   "text": "早一年晚一年而已。我只是刚好比较早。"
+  }
+ ],
+ "story.dlg.client.c_e1_dinnerEnd": [
+  {
+   "who": "father",
+   "text": "……哈、哈哈，不愧是我女儿。"
+  },
+  {
+   "who": "mother",
+   "text": "多吃一点。明天，你要去找老师了吧？"
+  },
+  {
+   "who": "elaina",
+   "text": "嗯。镇上有好几位魔女呢。第一名的徒弟，总会有人抢着要。"
+  },
+  {
+   "who": "mother",
+   "text": "……是啊。"
+  }
+ ],
+ "story.dlg.client.c_e1_volMenu": [
+  {
+   "who": "narrator",
+   "text": "翻哪一卷？",
+   "choices": [
+    {
+     "text": "第一卷"
+    },
+    {
+     "text": "第二卷"
+    },
+    {
+     "text": "第三卷"
+    },
+    {
+     "text": "第四卷"
+    },
+    {
+     "text": "第五卷"
+    },
+    {
+     "text": "合上书"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_vol1": [
+  {
+   "who": "elaina",
+   "text": "第一卷，封面早就磨白了。我就是从这本里知道，世上有人可以不回家吃晚饭。"
+  }
+ ],
+ "story.dlg.client.c_e1_vol2": [
+  {
+   "who": "elaina",
+   "text": "第二卷的书脊散过一次。是我拿妈妈的缝衣线，一页一页缝回去的。线比书结实。"
+  }
+ ],
+ "story.dlg.client.c_e1_vol3": [
+  {
+   "who": "elaina",
+   "text": "第三卷里夹着一片枫叶。书里那条河边，大概也落着这样的叶子吧。"
+  }
+ ],
+ "story.dlg.client.c_e1_vol4": [
+  {
+   "who": "elaina",
+   "text": "第四卷，后记那页翻得最多。作者说，书里写的旅行全是她自己走过的路。我信了，到现在也信。"
+  }
+ ],
+ "story.dlg.client.c_e1_vol5": [
+  {
+   "who": "elaina",
+   "text": "第五卷……有一页早就掉出来了，我一直把它压在窗台上——"
+  }
+ ],
+ "story.dlg.client.c_e1_pageOk": [
+  {
+   "who": "elaina",
+   "text": "……好险。这一页要是飞到对面屋顶上，我就得半夜去敲邻居家的门了。"
+  }
+ ],
+ "story.dlg.client.c_e1_pageEaves": [
+  {
+   "who": "elaina",
+   "text": "回来。不是往上，是往里。"
+  }
+ ],
+ "story.dlg.client.c_e1_pageWeak": [
+  {
+   "who": "elaina",
+   "text": "……它连理都不理我。"
+  }
+ ],
+ "story.dlg.client.c_e1_scorch": [
+  {
+   "who": "elaina",
+   "text": "窗框上这块黑印子……六岁那年，我想学书里的人提着灯走夜路，结果先把窗帘点着了。"
+  },
+  {
+   "who": "elaina",
+   "text": "爸爸到现在逢人就讲。每讲一次，火就大一点。"
+  }
+ ],
+ "story.dlg.client.c_e1_notice": [
+  {
+   "who": "elaina",
+   "text": "「本次魔法测验合格者：一名。」"
+  },
+  {
+   "who": "elaina",
+   "text": "……一名。",
+   "act": "laugh"
+  }
+ ],
+ "story.dlg.client.c_e1_tea": [
+  {
+   "who": "mother",
+   "text": "还没睡？那页书又飞出去了？"
+  },
+  {
+   "who": "elaina",
+   "text": "刚捡回来。差一点就飘到对面屋顶上了。"
+  },
+  {
+   "who": "mother",
+   "text": "你小时候说过，长大了要像书里的妮可一样，去很远的地方旅行。"
+  },
+  {
+   "who": "elaina",
+   "text": "我记得。你说，先当上魔女再说。"
+  },
+  {
+   "who": "mother",
+   "text": "然后你问了我七遍「真的吗」「不骗人吗」。"
+  },
+  {
+   "who": "elaina",
+   "text": "……是三遍。"
+  },
+  {
+   "who": "mother",
+   "text": "七遍。我当时在心里数着。"
+  },
+  {
+   "who": "elaina",
+   "text": "那，那个约定，现在还算数吧？"
+  },
+  {
+   "who": "mother",
+   "text": "算数。等你胸口别上真正的星星胸针，那天就算数。"
+  },
+  {
+   "who": "mother",
+   "text": "伊蕾娜。明天去拜师的时候，要是有人不肯收你，你打算怎么办？",
+   "choices": [
+    {
+     "text": "那就去敲下一家的门。"
+    },
+    {
+     "text": "那我就让他们后悔。"
+    },
+    {
+     "text": "……不会有人不肯的。"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_refused0": [
+  {
+   "who": "mother",
+   "text": "嗯，门总是有很多扇的。"
+  }
+ ],
+ "story.dlg.client.c_e1_refused1": [
+  {
+   "who": "mother",
+   "text": "后悔的人，有时候是自己哦。"
+  }
+ ],
+ "story.dlg.client.c_e1_refused2": [
+  {
+   "who": "mother",
+   "text": "是吗。"
+  }
+ ],
+ "story.dlg.client.c_e1_teaEnd": [
+  {
+   "who": "mother",
+   "text": "还有一件事。累了的时候，要说「我累了」。难过的时候，也要说出来。能做到吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "我又不累。"
+  },
+  {
+   "who": "mother",
+   "text": "那就等累了再说。晚安，见习魔女小姐。",
+   "act": "laugh"
+  }
+ ],
+ "story.notes.c_e1_corsage_easy.title": "桔梗胸花",
+ "story.notes.c_e1_corsage_easy.text": "考试简单得有点无聊。爸爸差点把茶杯掉了，妈妈什么也没说。明天起，就该有人抢着要我了。",
+ "story.notes.c_e1_corsage_weak.title": "桔梗胸花",
+ "story.notes.c_e1_corsage_weak.text": "别的考生实在太弱。爸爸笑得很大声，妈妈只是给我添了菜。明天起，就该有人抢着要我了。",
+ "story.notes.c_e1_corsage_time.title": "桔梗胸花",
+ "story.notes.c_e1_corsage_time.text": "当魔女只是时间问题，我只是早了一点。爸爸干了三次杯，妈妈说了句「是啊」。明天起，就该有人抢着要我了。",
+ "story.dlg.client.c_e1_herbs": [
+  {
+   "who": "c_e1_herbalist",
+   "text": "哎呀，是昨天那位最年轻的合格者！请进……啊，店里太挤了，就在门口说吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "我想拜您为师。"
+  },
+  {
+   "who": "c_e1_herbalist",
+   "text": "拜师呀……那先帮我一个小忙，好吗？最上层那只蓝罐子，我够不着，梯子又借给邻居了。"
+  },
+  {
+   "who": "c_e1_herbalist",
+   "text": "用风把它请下来就好。轻一点哦，里面是晒了一整个夏天的薄荷。"
+  }
+ ],
+ "story.dlg.client.c_e1_jarSmash1": [
+  {
+   "who": "c_e1_herbalist",
+   "text": "……没关系，罐子我还有十一只。薄荷嘛，只有这一个夏天。"
+  }
+ ],
+ "story.dlg.client.c_e1_jarSmash": [
+  {
+   "who": "c_e1_herbalist",
+   "text": "这只是空的，请随意。"
+  }
+ ],
+ "story.dlg.client.c_e1_jarWeak": [
+  {
+   "who": "elaina",
+   "text": "……它在嘲笑我。"
+  },
+  {
+   "who": "c_e1_herbalist",
+   "text": "它只是在打瞌睡。"
+  }
+ ],
+ "story.dlg.client.c_e1_jarHint": [
+  {
+   "who": "narrator",
+   "text": "退后几步。风走到罐子那儿的时候，应该只剩一口气。"
+  }
+ ],
+ "story.dlg.client.c_e1_herbsEnd": [
+  {
+   "who": "c_e1_herbalist",
+   "text": "好漂亮的风。比我年轻时吹得好多了。"
+  },
+  {
+   "who": "elaina",
+   "text": "那么……"
+  },
+  {
+   "who": "c_e1_herbalist",
+   "text": "所以我才不能收你呀。我会的那点东西，你半年就学完了，剩下的日子只能陪我晒薄荷。"
+  },
+  {
+   "who": "c_e1_herbalist",
+   "text": "那太浪费你了。真的，对不起。"
+  }
+ ],
+ "story.dlg.client.c_e1_herbsJar": [
+  {
+   "who": "c_e1_herbalist",
+   "text": "啊，碎掉的罐子就算了。我收不起学生，碎罐子还是收得起的。"
+  }
+ ],
+ "story.dlg.client.c_e1_herbsLast": [
+  {
+   "who": "elaina",
+   "text": "……被人这么客气地拒绝，连生气都找不到地方下手。"
+  }
+ ],
+ "story.dlg.client.c_e1_vane": [
+  {
+   "who": "c_e1_clockWitch",
+   "text": "你、你就是那个……十四岁的？"
+  },
+  {
+   "who": "elaina",
+   "text": "是的。我想拜您为师。"
+  },
+  {
+   "who": "c_e1_clockWitch",
+   "text": "拜师之前，要、要考试！对，考试。看见屋顶上的风向鸡了吗？"
+  },
+  {
+   "who": "c_e1_clockWitch",
+   "text": "让它的嘴朝着北边的山。站住，等我数到五。中间转回去，就重来。"
+  },
+  {
+   "who": "elaina",
+   "text": "今天吹的是西风。它会一直被吹回去的。"
+  },
+  {
+   "who": "c_e1_clockWitch",
+   "text": "所、所以才叫考试嘛。"
+  }
+ ],
+ "story.dlg.client.c_e1_vaneHint": [
+  {
+   "who": "narrator",
+   "text": "别等它转回去才吹。它刚要动的时候，就该吹了。"
+  }
+ ],
+ "story.dlg.client.c_e1_vaneEnd": [
+  {
+   "who": "c_e1_clockWitch",
+   "text": "……四、五。站、站住了……"
+  },
+  {
+   "who": "c_e1_clockWitch",
+   "text": "不可能！这个考试，我自己都没有过过！",
+   "act": "surprised"
+  },
+  {
+   "who": "elaina",
+   "text": "那您为什么要出这道题？"
+  },
+  {
+   "who": "c_e1_clockWitch",
+   "text": "因为没人能过呀！没人能过，我就可以说「很遗憾」了……"
+  },
+  {
+   "who": "c_e1_clockWitch",
+   "text": "对不起！我教不了比我还厉害的徒弟，邻居会笑话我的！"
+  },
+  {
+   "who": "elaina",
+   "text": "……门后面，锁了一道，又锁了一道。"
+  }
+ ],
+ "story.dlg.client.c_e1_gossipStop0": [
+  {
+   "who": "c_e1_baker",
+   "text": "哎呀，伊蕾娜！没什么没什么，在说天气呢。"
+  }
+ ],
+ "story.dlg.client.c_e1_gossipStop1": [
+  {
+   "who": "c_e1_gardener",
+   "text": "今天的风真不错啊。……对吧？"
+  }
+ ],
+ "story.ep1.gossip": [
+  {
+   "who": "c_e1_baker",
+   "text": "听说了吗？那孩子把镇上的魔女拜了一遍。"
+  },
+  {
+   "who": "c_e1_gardener",
+   "text": "拜了一遍，也被请出来一遍。"
+  },
+  {
+   "who": "c_e1_baker",
+   "text": "药草铺门口一地的薄荷，扫了一上午。",
+   "if": "c_e1_jarBroken"
+  },
+  {
+   "who": "c_e1_baker",
+   "text": "太能干也是麻烦。哪个当师父的，想被徒弟比下去呢。"
+  },
+  {
+   "who": "c_e1_gardener",
+   "text": "要我说，该去森林里找那一位。"
+  },
+  {
+   "who": "c_e1_baker",
+   "text": "那位？一个人住在林子深处，听说白天睡觉，晚上看星星。"
+  },
+  {
+   "who": "c_e1_gardener",
+   "text": "还有人说，她晾的床单有一回飞到了钟楼小屋的屋顶上。是个怪人。可也是真正的魔女。"
+  }
+ ],
+ "story.dlg.client.c_e1_gossipEnd": [
+  {
+   "who": "elaina",
+   "text": "……森林里的魔女。怪人也好，只要肯收我。"
+  }
+ ],
+ "story.dlg.client.c_e1_butterflies": [
+  {
+   "who": "elaina",
+   "text": "林子里没有路。……可它们好像知道要去哪里。"
+  }
+ ],
+ "story.dlg.client.c_e1_scatter1": [
+  {
+   "who": "narrator",
+   "text": "……别跑。它们比镇上的魔女还容易被吓走。"
+  }
+ ],
+ "story.dlg.client.c_e1_scatterHint": [
+  {
+   "who": "narrator",
+   "text": "慢慢走，像晚上踮着脚去厨房偷面包那样。"
+  }
+ ],
+ "story.dlg.client.c_e1_meet": [
+  {
+   "who": "fran",
+   "text": "脚步这么轻。是怕吵醒我，还是怕吓跑它们？"
+  },
+  {
+   "who": "elaina",
+   "text": "……都有一点。请问，您就是住在森林里的魔女吗？"
+  },
+  {
+   "who": "fran",
+   "text": "大家叫我「星屑魔女」。至于你嘛——伊蕾娜，十四岁，最年轻的合格者，把镇上的门敲了一圈。"
+  },
+  {
+   "who": "elaina",
+   "text": "您怎么知道？"
+  },
+  {
+   "who": "fran",
+   "text": "风会把镇上的闲话吹进林子里来。这里安静，所以听得格外清楚。"
+  },
+  {
+   "who": "fran",
+   "text": "想当我的徒弟？可以呀。不过路有两条，你挑一条。"
+  },
+  {
+   "who": "fran",
+   "text": "一条，留下来当我的徒弟。另一条，回镇上去，挨家挨户向那几位魔女低头，请她们再考虑考虑。"
+  }
+ ],
+ "story.dlg.client.c_e1_meetChoice": [
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "我留下。"
+    },
+    {
+     "text": "……回去低头？"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_goHome1": [
+  {
+   "who": "fran",
+   "text": "哎呀，想好了吗？对药草铺那位，你是要说「对不起，我太优秀了」，还是「对不起，我会努力变得不那么优秀」？"
+  },
+  {
+   "who": "elaina",
+   "text": "……哪一句都说不出口。"
+  },
+  {
+   "who": "fran",
+   "text": "那就再挑一次吧。我很擅长等。"
+  }
+ ],
+ "story.dlg.client.c_e1_goHome2": [
+  {
+   "who": "fran",
+   "text": "钟楼小屋那位会把门锁三道哦。现在是两道，你一去就三道了。再挑一次？"
+  }
+ ],
+ "story.dlg.client.c_e1_stay": [
+  {
+   "who": "fran",
+   "text": "好。那从今天起，你就是我的徒弟了。"
+  },
+  {
+   "who": "elaina",
+   "text": "请多指教，老师。",
+   "act": "bow"
+  },
+  {
+   "who": "fran",
+   "text": "嗯嗯。那么第一件事——你一路走过来，踩到我晾的床单了吧？"
+  }
+ ],
+ "story.dlg.client.c_e1_day1": [
+  {
+   "who": "fran",
+   "text": "早上好！今天的早餐，是晨露煮的蘑菇浓汤，配刚出炉的核桃面包，再来一小碟野莓果酱。"
+  },
+  {
+   "who": "elaina",
+   "text": "……听起来好丰盛。"
+  },
+  {
+   "who": "fran",
+   "text": "是吧？不过蘑菇还长在树根底下，核桃还挂在树上，野莓嘛，昨天被鸟吃光了。"
+  },
+  {
+   "who": "fran",
+   "text": "所以，今天吃昨天的面包。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "（默默地啃面包）"
+    },
+    {
+     "text": "那一开始为什么要说那么多？"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_day1p": [
+  {
+   "who": "fran",
+   "text": "你刚才不是挺期待的吗？期待也是一种营养哦。"
+  }
+ ],
+ "story.dlg.client.c_e1_day1End": [
+  {
+   "who": "fran",
+   "text": "吃完把柴火码好。我劈了一上午……好吧，劈了三根。剩下的交给你的星线。"
+  }
+ ],
+ "story.dlg.client.c_e1_logsEnd": [
+  {
+   "who": "fran",
+   "text": "哦，码得真整齐。……整齐得让人舍不得烧。"
+  },
+  {
+   "who": "elaina",
+   "text": "老师，那魔法课——"
+  },
+  {
+   "who": "fran",
+   "text": "明天再说。"
+  }
+ ],
+ "story.dlg.client.c_e1_day4": [
+  {
+   "who": "fran",
+   "text": "今天的早餐，是烤得金黄的鳟鱼，挤上柠檬，撒一把香草——"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "（默默地等她说完）"
+    },
+    {
+     "text": "鱼在哪里？"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_day4e": [
+  {
+   "who": "fran",
+   "text": "鱼在河里，柠檬在南方，香草在你脚边，不过那是喂兔子的。所以，昨天的面包。"
+  }
+ ],
+ "story.dlg.client.c_e1_day4p": [
+  {
+   "who": "fran",
+   "text": "好问题。鱼在河里。所以，昨天的面包。"
+  }
+ ],
+ "story.dlg.client.c_e1_day4End": [
+  {
+   "who": "fran",
+   "text": "今天有正经事。我在写一篇关于壁虎的研究，需要五只活的。"
+  },
+  {
+   "who": "fran",
+   "text": "墙上、屋顶上、石头上、树上，哪里都有，就是不肯让人抓。抓到的放进罐子里，别伤着它们。"
+  },
+  {
+   "who": "elaina",
+   "text": "这是什么研究？"
+  },
+  {
+   "who": "fran",
+   "text": "「壁虎被抓住的时候，会不会觉得丢脸」。"
+  },
+  {
+   "who": "elaina",
+   "text": "……"
+  }
+ ],
+ "story.dlg.client.c_e1_geckoDart1": [
+  {
+   "who": "narrator",
+   "text": "……它们看不起急性子。"
+  }
+ ],
+ "story.dlg.client.c_e1_geckoHint": [
+  {
+   "who": "narrator",
+   "text": "再慢一点。慢到连自己的影子都跟得上。"
+  }
+ ],
+ "story.dlg.client.c_e1_gecko1": [
+  {
+   "who": "elaina",
+   "text": "第一只。……它在罐子里看着我，好像在说「你也就这点本事」。"
+  }
+ ],
+ "story.dlg.client.c_e1_gecko2": [
+  {
+   "who": "elaina",
+   "text": "第二只。尾巴还在，太好了。"
+  }
+ ],
+ "story.dlg.client.c_e1_gecko3": [
+  {
+   "who": "elaina",
+   "text": "第三只。"
+  }
+ ],
+ "story.dlg.client.c_e1_gecko4": [
+  {
+   "who": "elaina",
+   "text": "第四只。它们挤在一起，好像在开会。"
+  }
+ ],
+ "story.dlg.client.c_e1_gecko5": [
+  {
+   "who": "elaina",
+   "text": "第五只。……罐子里的会议，好像吵起来了。"
+  }
+ ],
+ "story.dlg.client.c_e1_geckosEnd": [
+  {
+   "who": "fran",
+   "text": "五只！尾巴一根都没少。你比我想的还细心。"
+  },
+  {
+   "who": "elaina",
+   "text": "那结论呢？它们觉得丢脸吗？"
+  },
+  {
+   "who": "fran",
+   "text": "……看不出来。明天再研究吧。"
+  },
+  {
+   "who": "narrator",
+   "text": "芙兰拧开盖子。壁虎们一溜烟全跑了。"
+  },
+  {
+   "who": "elaina",
+   "text": "……"
+  }
+ ],
+ "story.dlg.client.c_e1_day9": [
+  {
+   "who": "fran",
+   "text": "今天的早餐是——"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "（把昨天的面包推到她面前）"
+    },
+    {
+     "text": "我猜猜，昨天的面包？"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_day9e": [
+  {
+   "who": "fran",
+   "text": "……你学会抢答了。"
+  }
+ ],
+ "story.dlg.client.c_e1_day9p": [
+  {
+   "who": "fran",
+   "text": "不对。是前天的面包。昨天那份，我半夜偷吃掉了。"
+  }
+ ],
+ "story.dlg.client.c_e1_day9End": [
+  {
+   "who": "fran",
+   "text": "伊、伊蕾娜！浴盆里有、有那个！八条腿的那个！",
+   "act": "surprised"
+  },
+  {
+   "who": "elaina",
+   "text": "蜘蛛？老师，您不是星屑魔女吗？"
+  },
+  {
+   "who": "fran",
+   "text": "魔女也有害怕的东西！别弄死它，也别让它碰到我。从窗户请它出去。"
+  }
+ ],
+ "story.dlg.client.c_e1_spiderStrong": [
+  {
+   "who": "fran",
+   "text": "轻一点！它也会疼的！……我是说，我不怕它，我是心疼它。"
+  }
+ ],
+ "story.dlg.client.c_e1_spiderWeak": [
+  {
+   "who": "elaina",
+   "text": "……它在荡秋千。"
+  }
+ ],
+ "story.dlg.client.c_e1_spiderHint": [
+  {
+   "who": "narrator",
+   "text": "正对着窗口吹，离它远一点。像吹蒲公英，不像吹蜡烛。"
+  }
+ ],
+ "story.dlg.client.c_e1_spiderEnd": [
+  {
+   "who": "fran",
+   "text": "……走、走了吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "坐着蛛丝飞进灌木丛了。走得挺体面的。"
+  },
+  {
+   "who": "fran",
+   "text": "太好了！作为奖励，今晚的洗澡水，让你先用。"
+  },
+  {
+   "who": "elaina",
+   "text": "……这算奖励吗。"
+  }
+ ],
+ "story.dlg.client.c_e1_day15": [
+  {
+   "who": "fran",
+   "text": "今天的早餐，是昨天的面包，配今天采的野菜！"
+  },
+  {
+   "who": "elaina",
+   "text": "今天采的？"
+  },
+  {
+   "who": "fran",
+   "text": "对，你今天去采。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "……好的。"
+    },
+    {
+     "text": "早餐不是应该早上吃的吗？"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_day15p": [
+  {
+   "who": "fran",
+   "text": "所以你要快点回来呀。"
+  }
+ ],
+ "story.dlg.client.c_e1_day15End": [
+  {
+   "who": "fran",
+   "text": "能吃的三种，我都画在这里了。旁边那几种长得很像、吃了会肚子疼的，也画了。……大概画了。"
+  }
+ ],
+ "story.dlg.client.c_e1_plant_garlic": [
+  {
+   "who": "narrator",
+   "text": "熊葱：叶子宽，揉一揉有大蒜味。没有味道的那种，是铃兰，别吃。",
+   "choices": [
+    {
+     "text": "采下来"
+    },
+    {
+     "text": "再看看"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_pick_garlic": [
+  {
+   "who": "elaina",
+   "text": "揉了揉，指尖一股大蒜味。就是它。"
+  }
+ ],
+ "story.dlg.client.c_e1_plant_lily": [
+  {
+   "who": "narrator",
+   "text": "熊葱：叶子宽，揉一揉有大蒜味。没有味道的那种，是铃兰，别吃。",
+   "choices": [
+    {
+     "text": "采下来"
+    },
+    {
+     "text": "再看看"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_pick_lily": [
+  {
+   "who": "elaina",
+   "text": "……等等。写生本上说要有大蒜味，这株闻起来只有青草的味道。放回去。"
+  }
+ ],
+ "story.dlg.client.c_e1_plant_sorrel": [
+  {
+   "who": "narrator",
+   "text": "酸模：叶子底下像一支箭头，嚼一下很酸。叶子宽、没有箭头、摸着发凉的，是海芋的小苗。",
+   "choices": [
+    {
+     "text": "采下来"
+    },
+    {
+     "text": "再看看"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_pick_sorrel": [
+  {
+   "who": "elaina",
+   "text": "叶子底下，有箭头。嚼一下……好酸。就是它。"
+  }
+ ],
+ "story.dlg.client.c_e1_plant_arum": [
+  {
+   "who": "narrator",
+   "text": "酸模：叶子底下像一支箭头，嚼一下很酸。叶子宽、没有箭头、摸着发凉的，是海芋的小苗。",
+   "choices": [
+    {
+     "text": "采下来"
+    },
+    {
+     "text": "再看看"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_pick_arum": [
+  {
+   "who": "elaina",
+   "text": "叶子摸着凉凉的，也没有箭头。这不是酸模。"
+  }
+ ],
+ "story.dlg.client.c_e1_plant_chick": [
+  {
+   "who": "narrator",
+   "text": "繁缕：茎上只有一侧长着一行细毛，开白色的小星星。开红花的不是它。",
+   "choices": [
+    {
+     "text": "采下来"
+    },
+    {
+     "text": "再看看"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_pick_chick": [
+  {
+   "who": "elaina",
+   "text": "茎上一侧有一行细毛，白色的小花。是它。"
+  }
+ ],
+ "story.dlg.client.c_e1_plant_pimp": [
+  {
+   "who": "narrator",
+   "text": "繁缕：茎上只有一侧长着一行细毛，开白色的小星星。开红花的不是它。",
+   "choices": [
+    {
+     "text": "采下来"
+    },
+    {
+     "text": "再看看"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e1_pick_pimp": [
+  {
+   "who": "elaina",
+   "text": "开的是红花。老师写了，红的不是。"
+  }
+ ],
+ "story.dlg.client.c_e1_greensEnd": [
+  {
+   "who": "fran",
+   "text": "熊葱、酸模、繁缕，全对。……原来我画的铃兰长这个样子。难怪去年我肚子疼了三天。"
+  },
+  {
+   "who": "elaina",
+   "text": "老师！",
+   "act": "huff"
+  }
+ ],
+ "story.dlg.client.c_e1_day22": [
+  {
+   "who": "fran",
+   "text": "伊蕾娜，帮我捶捶背。研究壁虎研究得腰都酸了。"
+  },
+  {
+   "who": "elaina",
+   "text": "壁虎不是第四天就放走了吗？"
+  },
+  {
+   "who": "fran",
+   "text": "想念它们，也是很累的。"
+  }
+ ],
+ "story.dlg.client.c_e1_backGood": [
+  {
+   "who": "fran",
+   "text": "嗯……真舒服。连拍子都踩得这么准，以后不当魔女，还能去当鼓手。"
+  }
+ ],
+ "story.dlg.client.c_e1_backOdd": [
+  {
+   "who": "fran",
+   "text": "嗯……你捶的节奏，跟我哼的好像不是同一首歌。不过，力道刚刚好。"
+  }
+ ],
+ "story.dlg.client.c_e1_day22End": [
+  {
+   "who": "elaina",
+   "text": "老师。我来这里，二十二天了。"
+  },
+  {
+   "who": "fran",
+   "text": "嗯。"
+  },
+  {
+   "who": "elaina",
+   "text": "一节魔法课，都还没有上过。"
+  },
+  {
+   "who": "fran",
+   "text": "……有必要吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "……"
+  },
+  {
+   "who": "fran",
+   "text": "呼——"
+  },
+  {
+   "who": "elaina",
+   "text": "……有必要的。"
+  }
+ ],
+ "story.dlg.client.c_e1_day29": [
+  {
+   "who": "elaina",
+   "text": "没人教，就自己练。倒下的树上，我用炭笔画了四个记号。"
+  }
+ ],
+ "story.dlg.client.c_e1_drillHint": [
+  {
+   "who": "narrator",
+   "text": "刀要快，可是离得太近，就只剩下蛮力了。"
+  }
+ ],
+ "story.dlg.client.c_e1_drillEnd": [
+  {
+   "who": "fran",
+   "text": "嗯。"
+  },
+  {
+   "who": "elaina",
+   "text": "老师？您……看了多久？",
+   "act": "surprised"
+  },
+  {
+   "who": "fran",
+   "text": "从第二根开始。……差不多了呢。"
+  },
+  {
+   "who": "elaina",
+   "text": "什么差不多了？"
+  },
+  {
+   "who": "fran",
+   "text": "明天你就知道了。"
+  }
+ ],
+ "story.quests.apprentice.steps.c_e1_clap": "午后到草原上，参加芙兰的考试",
+ "story.quests.apprentice.steps.c_e1_breakdown": "坐下来喘口气",
+ "story.quests.apprentice.steps.c_e1_hearth": "傍晚去门廊找芙兰",
+ "story.quests.apprentice.steps.c_e1_cook": "趁芙兰打瞌睡，把早饭做好",
+ "story.quests.apprentice.steps.c_e1_kettle": "用水魔法把火盆上的水壶灌满",
+ "story.quests.apprentice.steps.c_e1_stove": "点着火盆，把水烧开",
+ "story.quests.apprentice.steps.c_e1_weeds": "叫醒芙兰，吃早饭",
+ "story.quests.apprentice.steps.c_e1_spring": "去草原北边找芙兰",
+ "story.quests.apprentice.steps.c_e1_summer": "去晾衣绳那边找芙兰",
+ "story.quests.apprentice.steps.c_e1_autumn": "去林子里的石圈找芙兰",
+ "story.quests.apprentice.steps.c_e1_winter": "去门廊上理论课",
+ "story.quests.apprentice.steps.c_e1_theory1": "第一题：火缺了哪一样？",
+ "story.quests.apprentice.steps.c_e1_theory2": "第二题：让茶凉下来",
+ "story.quests.apprentice.steps.c_e1_theory3": "第三题：管住木板上的火星",
+ "story.quests.apprentice.steps.c_e1_theory4": "第四题：把烟送出屋檐",
+ "story.quests.apprentice.steps.c_e1_theory5": "第五题：让冰柱自己先下来",
+ "story.quests.apprentice.steps.c_e1_theory6": "最后一题：把长凳上的雪弄走，别弄湿",
+ "story.quests.apprentice.steps.c_e1_chase": "去林子边找芙兰",
+ "story.quests.apprentice.steps.c_e1_chaseRun": "骑扫帚追上芙兰",
+ "story.quests.apprentice.steps.c_e1_packing": "回小屋看看芙兰",
+ "story.quests.apprentice.steps.c_e1_trunk": "用星线把箱子绑到老师的扫帚上",
+ "story.quests.apprentice.steps.c_e1_turn": "看芙兰试飞",
+ "story.quests.apprentice.steps.c_e1_glade": "陪芙兰走到初次见面的地方",
+ "story.quests.apprentice.steps.c_e1_home": "回家吃早餐",
+ "story.quests.apprentice.steps.c_e1_pack": "回窗边收拾行李",
+ "story.quests.apprentice.steps.c_e1_mirror": "去门口找母亲",
+ "story.quests.apprentice.steps.c_e1_door": "和父亲道别",
+ "story.quests.apprentice.steps.invitation": "问芙兰「差不多了」是什么意思",
+ "story.prompt.c_e1_cook": "做早饭",
+ "story.prompt.c_e1_bread": "拿昨天的面包",
+ "story.prompt.c_e1_weed": "摘苦草",
+ "story.prompt.c_e1_catch": "接住它",
+ "story.prompt.c_e1_sit": "坐下来",
+ "story.prompt.c_e1_bottle": "看看瓶子",
+ "story.prompt.c_e1_sheets": "守着床单",
+ "story.prompt.c_e1_ring": "看看石圈",
+ "story.prompt.c_e1_wave": "挥手",
+ "story.prompt.c_e1_mirror": "照镜子",
+ "story.prompt.c_e1_pack": "收拾行李",
+ "story.ep1.task.cook": "做早饭：桌上有昨天的面包，草地边有苦草",
+ "story.ep1.task.weeds": "摘苦草",
+ "story.ep1.task.ice": "冰蝴蝶在身边飞（想接住的话：{interact}）",
+ "story.ep1.task.crown": "不想戴的话，就躲开它",
+ "story.ep1.task.bottle": "用风让瓶子晃一晃，但别吹倒",
+ "story.ep1.task.bottlePass": "骑着扫帚飞过去，顺手让芙兰的瓶子晃一晃",
+ "story.ep1.task.rain": "别让床单淋湿",
+ "story.ep1.task.leaves": "点着落叶，别让火跑出石圈",
+ "story.ep1.task.rake": "用风把落叶吹进石圈",
+ "story.ep1.task.lift": "用很轻的风，把蝴蝶送到老师身边",
+ "story.ep1.task.wave": "挥手（{interact}）",
+ "story.ep1.task.mirror": "在镜子前转一圈",
+ "story.ep1.task.sheets": "床单",
+ "story.ep1.season.spring": "春",
+ "story.ep1.season.summer": "夏",
+ "story.ep1.season.autumn": "秋",
+ "story.ep1.season.winter": "冬",
+ "story.ep1.day.31": "第三十一天",
+ "story.ep1.scatter": "太近了，叶子吹散了",
+ "story.ep1.passFoot": "要骑在扫帚上出手",
+ "story.ep1.passSlow": "要飞着经过它，别停下",
+ "story.ep1.taunt.1": "怎么了？只会往旁边躲吗？",
+ "story.ep1.taunt.2": "最年轻的合格者，原来就这点本事呀。",
+ "story.ep1.taunt.3": "你不是最会忍了吗？再忍一个看看。",
+ "story.ep1.chase.duck": "低头！",
+ "story.ep1.chase.stop": "停！",
+ "story.ep1.chase.go": "再来！",
+ "story.ep1.chase.keep": "跟紧啦——",
+ "story.dlg.main.invitation": [
+  {
+   "who": "elaina",
+   "text": "老师，您昨天说的「差不多了」，到底是什么差不多了？"
+  },
+  {
+   "who": "fran",
+   "text": "明天午后，到草原上来。考试。"
+  },
+  {
+   "who": "elaina",
+   "text": "考试……终于要考魔法了吗？"
+  },
+  {
+   "who": "fran",
+   "text": "嗯。记得把早饭吃饱。"
+  }
+ ],
+ "story.dlg.client.c_e1_clap": [
+  {
+   "who": "fran",
+   "text": "规则很简单。我出手，你接着。到最后还站得住，就算你过关。"
+  },
+  {
+   "who": "elaina",
+   "text": "只要接着？不用还手？"
+  },
+  {
+   "who": "fran",
+   "text": "还得了手的话，随你。"
+  },
+  {
+   "who": "fran",
+   "text": "那么——"
+  }
+ ],
+ "story.dlg.client.c_e1_breakdown": [
+  {
+   "who": "narrator",
+   "text": "膝盖上全是草屑。她想站起来，腿却不肯听话。"
+  },
+  {
+   "who": "elaina",
+   "text": "我不是……来这里挨打的。",
+   "expr": "sorrow"
+  },
+  {
+   "who": "elaina",
+   "text": "昨天的面包、壁虎、蜘蛛……我都忍了。我以为忍过去，就能学到魔法。",
+   "expr": "sorrow"
+  },
+  {
+   "who": "elaina",
+   "text": "……呜。",
+   "expr": "sorrow"
+  },
+  {
+   "who": "fran",
+   "text": "咦？等、等一下，你别哭呀。",
+   "expr": "surprised"
+  }
+ ],
+ "story.dlg.client.c_e1_iceFly": [
+  {
+   "who": "fran",
+   "text": "你看你看，冰做的蝴蝶。会飞哦。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "expr": "sorrow"
+  }
+ ],
+ "story.dlg.client.c_e1_iceCaught": [
+  {
+   "who": "elaina",
+   "text": "……凉的。",
+   "expr": "sorrow"
+  },
+  {
+   "who": "fran",
+   "text": "对吧对吧？冰嘛！……呃，我不是要说这个。"
+  }
+ ],
+ "story.dlg.client.c_e1_iceMelt": [
+  {
+   "who": "fran",
+   "text": "啊……化掉了。"
+  }
+ ],
+ "story.dlg.client.c_e1_crown": [
+  {
+   "who": "fran",
+   "text": "那、那这个！草编的王冠！我用风送过去——"
+  }
+ ],
+ "story.dlg.client.c_e1_crownDodged": [
+  {
+   "who": "fran",
+   "text": "……躲开了。连哭的时候都这么灵活。"
+  },
+  {
+   "who": "elaina",
+   "text": "我才不要戴杂草。"
+  }
+ ],
+ "story.dlg.client.c_e1_crownWorn": [
+  {
+   "who": "elaina",
+   "text": "……这是什么。"
+  },
+  {
+   "who": "fran",
+   "text": "很配哦！草原的女王陛下。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "一点都不配。",
+   "act": "huff"
+  }
+ ],
+ "story.dlg.client.c_e1_fireball": [
+  {
+   "who": "fran",
+   "text": "那……火球杂耍！一个、两个——啊，烫烫烫！",
+   "expr": "surprised"
+  }
+ ],
+ "story.dlg.client.c_e1_face": [
+  {
+   "who": "fran",
+   "text": "噗噜噜噜——",
+   "expr": "fun"
+  },
+  {
+   "who": "elaina",
+   "text": "……噗。"
+  }
+ ],
+ "story.dlg.client.c_e1_hug": [
+  {
+   "who": "fran",
+   "text": "好啦，好啦。"
+  },
+  {
+   "who": "elaina",
+   "text": "……放开我。我最讨厌被人抱了。",
+   "act": "huff"
+  },
+  {
+   "who": "fran",
+   "text": "我知道。所以再抱一小会儿。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "您明明一直在笑我。",
+     "goto": "laughed"
+    },
+    {
+     "text": "为什么偏偏要那样对我？",
+     "goto": "why"
+    }
+   ]
+  },
+  {
+   "who": "fran",
+   "text": "嗯，我是笑了。笑得很难看吧。对不起。",
+   "label": "laughed",
+   "goto": "end"
+  },
+  {
+   "who": "fran",
+   "text": "因为我想看看，你被逼到墙角的时候，会不会喊出来。",
+   "label": "why"
+  }
+ ],
+ "story.dlg.main.honest": [
+  {
+   "who": "fran",
+   "text": "伊蕾娜。现在，把想说的都说出来。我听着。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "没有一个人看见我有多努力！",
+     "do": "set:ep1_outburst=effort"
+    },
+    {
+     "text": "我一直在忍，忍到连自己都忘了在忍什么！",
+     "do": "set:ep1_outburst=endure"
+    }
+   ]
+  },
+  {
+   "who": "fran",
+   "text": "……嗯。对不起，是我做得太过分了。"
+  },
+  {
+   "who": "fran",
+   "text": "可是你看，你刚才喊出来了。这一个月，你一次都没有喊过。"
+  },
+  {
+   "who": "elaina",
+   "text": "……这也算考试的一部分吗？"
+  },
+  {
+   "who": "fran",
+   "text": "算是吧。剩下的，今晚告诉你。"
+  }
+ ],
+ "story.dlg.client.c_e1_hearth": [
+  {
+   "who": "fran",
+   "text": "你父母来找过我。在你敲我的门之前。"
+  },
+  {
+   "who": "elaina",
+   "text": "……我的父母？",
+   "expr": "surprised"
+  },
+  {
+   "who": "fran",
+   "text": "他们说，女儿从来没有失败过。考试一次就过，书一看就懂。他们怕你哪天第一次摔跤，就再也爬不起来。"
+  },
+  {
+   "who": "fran",
+   "text": "所以拜托我，给你一场最难的见习。……顺便一提，学费付得很大方。"
+  },
+  {
+   "who": "elaina",
+   "text": "所以那些早餐、壁虎、蜘蛛……"
+  },
+  {
+   "who": "fran",
+   "text": "一半是考验。另一半，是我真的怕蜘蛛。"
+  },
+  {
+   "who": "fran",
+   "text": "可我看了一个月，你根本不怕失败。你的毛病是另一种：太能忍了。"
+  },
+  {
+   "who": "fran",
+   "text": "四顿昨天的面包，你一句怨言都没有。我都数着呢。",
+   "if": "var:ep1_endured>=4"
+  },
+  {
+   "who": "fran",
+   "text": "四顿昨天的面包，你三顿一声没吭。剩下那一顿，抱怨得也太小声了。",
+   "if": "var:ep1_endured=3"
+  },
+  {
+   "who": "fran",
+   "text": "四顿早餐，你忍了两顿，嘀咕了两顿。嘀咕完了，还是把面包吃得干干净净。",
+   "if": "var:ep1_endured=2"
+  },
+  {
+   "who": "fran",
+   "text": "四顿早餐，你只忍了一顿。可就算嘴上抱怨，你也一口不剩地吃完了。",
+   "if": "var:ep1_endured=1"
+  },
+  {
+   "who": "fran",
+   "text": "四顿早餐，你顿顿都抱怨，又顿顿都吃完。嘴上说不，手上还是在忍。",
+   "if": "var:ep1_endured<=0"
+  },
+  {
+   "who": "fran",
+   "text": "你跟你母亲说过，有人不收你，就去敲下一家的门。你敲了。可你从没想过，你也可以不收别人的委屈。",
+   "if": "var:ep1_refused=next"
+  },
+  {
+   "who": "fran",
+   "text": "你跟你母亲说过，要让不收你的人后悔。结果后悔的人一个也没有，受罪的只有你自己。",
+   "if": "var:ep1_refused=regret"
+  },
+  {
+   "who": "fran",
+   "text": "你跟你母亲说过，不会有人不肯收你。全镇的魔女都关了门，你就一声不响地把这件事咽下去了。",
+   "if": "var:ep1_refused=never"
+  },
+  {
+   "who": "elaina",
+   "text": "……妈妈也说过。累了的时候，要说「我累了」。"
+  },
+  {
+   "who": "fran",
+   "text": "你母亲比我会教。不喜欢的事，就说不喜欢；打不过的，就跑。保护好自己，也是魔女的本事。"
+  },
+  {
+   "who": "elaina",
+   "text": "这一课，比挨打还难。"
+  },
+  {
+   "who": "fran",
+   "text": "所以，从明天早上开始练。"
+  }
+ ],
+ "story.dlg.client.c_e1_cook": [
+  {
+   "who": "fran",
+   "text": "……呼……"
+  },
+  {
+   "who": "elaina",
+   "text": "坐着都能睡着。……今天的早饭，我来做。"
+  }
+ ],
+ "story.dlg.client.c_e1_cookBread": [
+  {
+   "who": "elaina",
+   "text": "就这个。昨天的面包，一口都没动过。"
+  }
+ ],
+ "story.dlg.client.c_e1_cookWeeds": [
+  {
+   "who": "elaina",
+   "text": "一模一样的苦草。第一天早上，老师端上桌的就是它。"
+  }
+ ],
+ "story.dlg.client.c_e1_kettleDone": [
+  {
+   "who": "elaina",
+   "text": "水满了。"
+  }
+ ],
+ "story.dlg.client.c_e1_kettleWrong": [
+  {
+   "who": "elaina",
+   "text": "……壶还是空的。先装水。"
+  }
+ ],
+ "story.dlg.client.c_e1_stoveDone": [
+  {
+   "who": "elaina",
+   "text": "好了。老师醒之前，应该能烧开。"
+  }
+ ],
+ "story.dlg.client.c_e1_stoveWrong": [
+  {
+   "who": "elaina",
+   "text": "不对，要的是火。"
+  }
+ ],
+ "story.dlg.client.c_e1_weeds": [
+  {
+   "who": "fran",
+   "text": "咦？今天的早饭，是你做的？还有热茶？",
+   "expr": "surprised"
+  },
+  {
+   "who": "elaina",
+   "text": "今天的早餐是——"
+  },
+  {
+   "who": "elaina",
+   "text": "草原上现采的杂草沙拉，配晨露。",
+   "goto": "weeds",
+   "if": "var:ep1_breakfast=weeds"
+  },
+  {
+   "who": "elaina",
+   "text": "昨天的面包。",
+   "goto": "bread"
+  },
+  {
+   "who": "fran",
+   "text": "……这不是我第一天说「很好吃」的那种草吗？",
+   "label": "weeds"
+  },
+  {
+   "who": "elaina",
+   "text": "就是那种。请用。"
+  },
+  {
+   "who": "fran",
+   "text": "……好苦。",
+   "expr": "sorrow"
+  },
+  {
+   "who": "elaina",
+   "text": "我也觉得。",
+   "goto": "both"
+  },
+  {
+   "who": "fran",
+   "text": "……昨天的面包。",
+   "label": "bread"
+  },
+  {
+   "who": "elaina",
+   "text": "今天开始练习「说不喜欢」。所以：我不喜欢昨天的面包。"
+  },
+  {
+   "who": "fran",
+   "text": "好。明天我去镇上买新的。"
+  },
+  {
+   "who": "fran",
+   "text": "你父母交的是学费，可不是受罪的钱。吃完了，我们去草原。今天开始，正式上课。",
+   "label": "both"
+  }
+ ],
+ "story.dlg.client.c_e1_spring": [
+  {
+   "who": "fran",
+   "text": "第一课。看见那两只瓶子了吗？左边那只归你。"
+  },
+  {
+   "who": "fran",
+   "text": "用风去碰它。见习生会把它吹倒；魔女能让它晃一晃，再自己站稳。"
+  },
+  {
+   "who": "elaina",
+   "text": "就这样？"
+  },
+  {
+   "who": "fran",
+   "text": "就这样。"
+  },
+  {
+   "who": "elaina",
+   "text": "这个简单。我在家的时候，能把整面窗帘都吹起来。"
+  },
+  {
+   "who": "fran",
+   "text": "窗帘本来就想飞，瓶子可不想。让不想动的东西动一下，再让它回到原处，这才难。"
+  },
+  {
+   "who": "fran",
+   "text": "去吧，最年轻的合格者。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottleDemo": [
+  {
+   "who": "fran",
+   "text": "倒了。见习生都是这样。看好了——"
+  },
+  {
+   "who": "fran",
+   "text": "……就像这样。不是推它，是跟它打个招呼。"
+  },
+  {
+   "who": "elaina",
+   "text": "打招呼……对一只瓶子？"
+  },
+  {
+   "who": "fran",
+   "text": "对谁都一样。推，是你想让它怎样；打招呼，是先看看它自己想怎样。它脚底下那块石头不平，本来就往右歪一点。"
+  },
+  {
+   "who": "elaina",
+   "text": "……您连这个都看过了。"
+  },
+  {
+   "who": "fran",
+   "text": "它是我放在那儿的呀。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottleFell": [
+  {
+   "who": "fran",
+   "text": "又倒了。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottleFell2": [
+  {
+   "who": "fran",
+   "text": "它在地上躺得挺舒服的。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottleWeak": [
+  {
+   "who": "fran",
+   "text": "它连头发都没动一下。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottleHint": [
+  {
+   "who": "fran",
+   "text": "离远一点。风走过的路越长，到它那里就越温柔。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottlePass": [
+  {
+   "who": "fran",
+   "text": "站着能做到，还不算本事。"
+  },
+  {
+   "who": "fran",
+   "text": "骑上扫帚，从瓶子旁边飞过去，顺手让我那只也晃一下。别停下来。"
+  },
+  {
+   "who": "elaina",
+   "text": "一边飞，一边瞄准？"
+  },
+  {
+   "who": "fran",
+   "text": "以后在路上，可没有哪只瓶子会站着等你停下来。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottlePassFoot": [
+  {
+   "who": "fran",
+   "text": "站在地上的不算。骑上扫帚，飞着过去。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottlePassSlow": [
+  {
+   "who": "fran",
+   "text": "停在半空中，也是停。要飞着经过它。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottlePassFell": [
+  {
+   "who": "fran",
+   "text": "飞得太近了。扫帚冲过去的时候，风也跟着你一起往前扑。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottlePassHint": [
+  {
+   "who": "fran",
+   "text": "从远一点的地方开始飞，对准瓶子。离它七八步的时候出手，然后从旁边让开。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottlePassEnd": [
+  {
+   "who": "fran",
+   "text": "……这次是飞着的。瓶子也还站着。"
+  },
+  {
+   "who": "elaina",
+   "text": "我刚才差一点就撞上树桩了。",
+   "expr": "surprised"
+  },
+  {
+   "who": "fran",
+   "text": "那就是太近了。记住刚才那个距离：扫帚多快都会变，可那个距离不会骗你。"
+  },
+  {
+   "who": "elaina",
+   "text": "那下一次，能让我飞得再快一点吗？"
+  },
+  {
+   "who": "fran",
+   "text": "能。等你哪天从我身边飞过去，连我的帽子都没吹歪的时候。"
+  }
+ ],
+ "story.dlg.client.c_e1_bottleEnd": [
+  {
+   "who": "fran",
+   "text": "……站住了。"
+  },
+  {
+   "who": "elaina",
+   "text": "站住了！",
+   "act": "cheer"
+  },
+  {
+   "who": "fran",
+   "text": "恭喜。你刚才做的，是全国一半魔女都做不好的事。另一半，是我教出来的。"
+  },
+  {
+   "who": "elaina",
+   "text": "您到底教过几个人？"
+  },
+  {
+   "who": "fran",
+   "text": "你是第一个。"
+  },
+  {
+   "who": "elaina",
+   "text": "那您刚才说的「另一半」……"
+  },
+  {
+   "who": "fran",
+   "text": "就是你。全国一半的魔女，现在都站在这片草地上了。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "……就我一个。"
+  },
+  {
+   "who": "fran",
+   "text": "一个就够了。"
+  }
+ ],
+ "story.dlg.client.c_e1_summer": [
+  {
+   "who": "fran",
+   "text": "第二课。这些床单，我们俩一起洗的，对吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "主要是我洗的。"
+  },
+  {
+   "who": "fran",
+   "text": "所以，你一定不想让它们被淋湿吧？"
+  },
+  {
+   "who": "elaina",
+   "text": "……老师？"
+  },
+  {
+   "who": "fran",
+   "text": "我要下雨了哦。用你会的魔法，护住它们。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "下雨的魔法……您连这个都会？"
+  },
+  {
+   "who": "fran",
+   "text": "一朵小云而已。真正的雨我可下不了。真正的雨来了，只能躲，或者等。"
+  },
+  {
+   "who": "elaina",
+   "text": "那您干吗非要下一场假的雨？"
+  },
+  {
+   "who": "fran",
+   "text": "因为真的雨，不会等你准备好。假的雨，我可以让它下得慢一点。"
+  }
+ ],
+ "story.dlg.client.c_e1_rainWind": [
+  {
+   "who": "fran",
+   "text": "被吹跑了。好吧，下一朵。"
+  }
+ ],
+ "story.dlg.client.c_e1_rainHail": [
+  {
+   "who": "fran",
+   "text": "冰雹？……床单是保住了，我的头可没保住。"
+  }
+ ],
+ "story.dlg.client.c_e1_rainFog": [
+  {
+   "who": "fran",
+   "text": "雾也是湿的哦。"
+  }
+ ],
+ "story.dlg.client.c_e1_rainMore": [
+  {
+   "who": "fran",
+   "text": "……你是来帮我的吗？"
+  }
+ ],
+ "story.dlg.client.c_e1_rainSoaked": [
+  {
+   "who": "fran",
+   "text": "哈哈，湿透啦。没关系，再晾一次。",
+   "act": "laugh"
+  }
+ ],
+ "story.dlg.client.c_e1_rainHint": [
+  {
+   "who": "fran",
+   "text": "云比风慢，可它很重。要么推远，要么让它下不成雨。"
+  }
+ ],
+ "story.dlg.client.c_e1_rainEnd": [
+  {
+   "who": "fran",
+   "text": "三朵都赶跑了。床单一滴都没湿。"
+  },
+  {
+   "who": "elaina",
+   "text": "……这一课，到底在教什么？"
+  },
+  {
+   "who": "fran",
+   "text": "魔法不止一种用法呀。还有，下次晾床单的时候，记得先看天。"
+  },
+  {
+   "who": "elaina",
+   "text": "所以冰雹也算一种用法？",
+   "if": "var:ep1_sheets=hail"
+  },
+  {
+   "who": "fran",
+   "text": "算。……砸在我头上的那几颗，不算。",
+   "if": "var:ep1_sheets=hail"
+  },
+  {
+   "who": "elaina",
+   "text": "那朵被我推走的云，后来去哪儿了？",
+   "if": "var:ep1_sheets=pushed"
+  },
+  {
+   "who": "fran",
+   "text": "飘到东边的空地上，下完了。下次推之前，先看看那边有什么。",
+   "if": "var:ep1_sheets=pushed"
+  }
+ ],
+ "story.dlg.client.c_e1_autumn": [
+  {
+   "who": "fran",
+   "text": "第三课。先把落叶收进石圈里，再烧掉。"
+  },
+  {
+   "who": "elaina",
+   "text": "扫帚在哪儿？"
+  },
+  {
+   "who": "fran",
+   "text": "用风呀。扫帚是给不会魔法的人用的。"
+  },
+  {
+   "who": "elaina",
+   "text": "……您自己每天都在用扫帚。"
+  },
+  {
+   "who": "fran",
+   "text": "那是骑的。"
+  },
+  {
+   "who": "elaina",
+   "text": "这么多叶子，都是从哪儿来的？"
+  },
+  {
+   "who": "fran",
+   "text": "屋后那棵老橡树。它每年秋天都要把自己脱光，再等我来收拾。今年轮到你了。"
+  }
+ ],
+ "story.dlg.client.c_e1_rakeHint": [
+  {
+   "who": "fran",
+   "text": "站到叶子后面，隔两三步，朝着石圈吹。太近了会吹散，太远了吹不动。"
+  }
+ ],
+ "story.dlg.client.c_e1_rakeDone": [
+  {
+   "who": "fran",
+   "text": "收得不错。现在点火。"
+  },
+  {
+   "who": "elaina",
+   "text": "这次这么简单？"
+  },
+  {
+   "who": "fran",
+   "text": "只烧叶子。石头外面的草，一根都不许烧着。"
+  },
+  {
+   "who": "elaina",
+   "text": "……就知道。"
+  },
+  {
+   "who": "fran",
+   "text": "要是草着了，也别慌。火往哪边跑，你就先挡在它前面。"
+  }
+ ],
+ "story.dlg.client.c_e1_leavesSpark": [
+  {
+   "who": "elaina",
+   "text": "草着了！",
+   "expr": "surprised"
+  }
+ ],
+ "story.dlg.client.c_e1_leavesFran": [
+  {
+   "who": "fran",
+   "text": "好啦好啦，我来。秋天的草，脾气可不好。"
+  }
+ ],
+ "story.dlg.client.c_e1_leavesHint": [
+  {
+   "who": "fran",
+   "text": "火星一落地就要管它。小的火苗，吹一口就灭；大了，就只能用水。"
+  }
+ ],
+ "story.dlg.client.c_e1_leavesEnd": [
+  {
+   "who": "fran",
+   "text": "叶子烧完了，草一根没少。……闻到了吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "烤栗子的味道？"
+  },
+  {
+   "who": "fran",
+   "text": "我埋在叶子底下的。分你一半。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "您早就知道我能做到，才把栗子埋进去的吧？"
+  },
+  {
+   "who": "fran",
+   "text": "我只知道，栗子就算烤糊了也能吃。"
+  },
+  {
+   "who": "elaina",
+   "text": "（剥开一颗）……烫烫烫！",
+   "expr": "surprised"
+  },
+  {
+   "who": "fran",
+   "text": "火是你点的，烫也是你的。吹一吹再吃。"
+  },
+  {
+   "who": "elaina",
+   "text": "用风？"
+  },
+  {
+   "who": "fran",
+   "text": "用嘴。"
+  }
+ ],
+ "story.dlg.client.c_e1_winter": [
+  {
+   "who": "fran",
+   "text": "第四课，理论课。冬天就该在火边上课。"
+  },
+  {
+   "who": "elaina",
+   "text": "理论课为什么要坐在外面？"
+  },
+  {
+   "who": "fran",
+   "text": "因为屋里太暖和，我会睡着。听好，我出题，你用魔法回答。答错了也没关系，答对了也不给零食。"
+  },
+  {
+   "who": "elaina",
+   "text": "那答对了有什么？"
+  },
+  {
+   "who": "fran",
+   "text": "有下一题。"
+  },
+  {
+   "who": "narrator",
+   "text": "她呵了一口气。白白的一团，飘了一下就散了。"
+  },
+  {
+   "who": "fran",
+   "text": "看见了吗？你呼出来的气又暖又湿，碰到冷空气，水就变成了小雾。这算第零题，送你的。"
+  },
+  {
+   "who": "fran",
+   "text": "第一题。火要活，要三样东西：能烧的、空气，还有最开始的那一点热。柴我添了，风也有。缺哪一样，你给它。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory1Done": [
+  {
+   "who": "fran",
+   "text": "对。柴和风一直都在，就差那一点热。火不是你变出来的，是你把它叫醒的。"
+  },
+  {
+   "who": "elaina",
+   "text": "叫醒……就像叫醒您一样？"
+  },
+  {
+   "who": "fran",
+   "text": "比叫醒我容易多了。",
+   "act": "laugh"
+  },
+  {
+   "who": "fran",
+   "text": "第二题。热会往冷的地方跑。这杯茶太烫了，我想三口之内喝完。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory2Done": [
+  {
+   "who": "fran",
+   "text": "……刚刚好。冰没有把冷放进茶里，是茶里的热跑到冰里去了。"
+  },
+  {
+   "who": "elaina",
+   "text": "所以冰化了。"
+  },
+  {
+   "who": "fran",
+   "text": "所以冰化了。热跑到哪里，哪里就会变。"
+  },
+  {
+   "who": "fran",
+   "text": "第三题。火星蹦到木板上了。让它凉下来，又不能让它飞起来。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory3Done": [
+  {
+   "who": "fran",
+   "text": "水把热带走，又把空气挡在外面。三样东西少了一样，火就睡了。"
+  },
+  {
+   "who": "elaina",
+   "text": "第一题是叫醒它，第三题是哄它睡。"
+  },
+  {
+   "who": "fran",
+   "text": "你看，你已经会自己出题了。"
+  },
+  {
+   "who": "fran",
+   "text": "第四题。烟比冷空气轻，可它现在懒得往上走，全往我脸上扑。帮它一把，送到屋檐外面去。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory4Done": [
+  {
+   "who": "fran",
+   "text": "咳……好多了。冬天的冷空气沉在地上，压着烟，它就只会贴着地爬。推它一下，它自己会往上走。"
+  },
+  {
+   "who": "fran",
+   "text": "第五题。抬头。"
+  },
+  {
+   "who": "elaina",
+   "text": "……门口那根冰柱，好长。"
+  },
+  {
+   "who": "fran",
+   "text": "再长下去，就要掉下来砸到谁的帽子了。让它在砸到人之前，自己先下来。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory5Done": [
+  {
+   "who": "elaina",
+   "text": "掉进雪堆里了。",
+   "expr": "surprised"
+  },
+  {
+   "who": "fran",
+   "text": "你没有去烧那根冰柱，只是把它抓着屋檐的那一小截暖化了。抓不住，它就自己下来了。"
+  },
+  {
+   "who": "fran",
+   "text": "用最小的力气，做刚刚好的事。比把整根烧化快，也比把门框烧黑好。"
+  },
+  {
+   "who": "fran",
+   "text": "最后一题。我想让你坐下来陪我喝茶，可是长凳那头落满了雪。把雪弄走，别把凳子弄湿。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory6Done": [
+  {
+   "who": "fran",
+   "text": "刚下的雪又轻又干，风一吹就走。用火的话，雪会变成水，水过一会儿又会变成冰。"
+  },
+  {
+   "who": "elaina",
+   "text": "所以有时候，最好的办法是什么都不去变。"
+  },
+  {
+   "who": "fran",
+   "text": "……这句我记下了，下次拿来考你。",
+   "act": "laugh"
+  },
+  {
+   "who": "fran",
+   "text": "全对。好，今天的课上完了。坐吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "才六道题。"
+  },
+  {
+   "who": "fran",
+   "text": "六道题，四种魔法，六个「为什么」。记住为什么，就不用记住题目了。"
+  },
+  {
+   "who": "elaina",
+   "text": "……老师，您是不是困了。"
+  },
+  {
+   "who": "fran",
+   "text": "困了。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory1Wrong": [
+  {
+   "who": "fran",
+   "text": "火要的是热，不是这个。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory2Wrong": [
+  {
+   "who": "fran",
+   "text": "我是要喝它，不是要洗脸。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory3Wrong": [
+  {
+   "who": "fran",
+   "text": "风会把火星吹到我毯子上的！",
+   "expr": "surprised"
+  }
+ ],
+ "story.dlg.client.c_e1_theory4Wrong": [
+  {
+   "who": "fran",
+   "text": "……咳咳。换一个。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory5Wrong": [
+  {
+   "who": "fran",
+   "text": "它晃了晃，反倒抓得更紧了。冰柱是靠根上那一小截挂在屋檐上的。"
+  }
+ ],
+ "story.dlg.client.c_e1_theory6Wrong": [
+  {
+   "who": "fran",
+   "text": "这样一来，凳子不是湿了就是冻上了。我可不想坐冰凳子。"
+  }
+ ],
+ "story.dlg.client.c_e1_chase": [
+  {
+   "who": "fran",
+   "text": "最后一课，追我。从这里，穿过林子，再回到草原。"
+  },
+  {
+   "who": "elaina",
+   "text": "追上了有什么奖励？"
+  },
+  {
+   "who": "fran",
+   "text": "追上了，就说明你能跟着我去任何地方了。……追不上的话，我会等你，顺便笑你。"
+  },
+  {
+   "who": "fran",
+   "text": "记住，跟着一个人飞，别盯着她的背影，要看她要去的地方。"
+  },
+  {
+   "who": "elaina",
+   "text": "可我不知道您要去哪里。"
+  },
+  {
+   "who": "fran",
+   "text": "所以才要看。",
+   "act": "laugh"
+  },
+  {
+   "who": "fran",
+   "text": "我要往下沉之前，肩膀会先动；要停下来之前，扫帚尾巴会先翘起来。看着那些，你就知道我要去哪儿了。"
+  }
+ ],
+ "story.dlg.client.c_e1_chaseEnd": [
+  {
+   "who": "fran",
+   "text": "……居然一直跟到了最后。"
+  },
+  {
+   "who": "elaina",
+   "text": "您在第三棵树那里，故意等我了吧。"
+  },
+  {
+   "who": "fran",
+   "text": "才没有。……好吧，一下下。"
+  },
+  {
+   "who": "elaina",
+   "text": "下次，我不会再让您等了。"
+  },
+  {
+   "who": "fran",
+   "text": "下次，就该轮到你等别人了。"
+  },
+  {
+   "who": "elaina",
+   "text": "等谁？"
+  },
+  {
+   "who": "fran",
+   "text": "等一个跟在你后面飞、还不知道你要去哪儿的人。"
+  },
+  {
+   "who": "narrator",
+   "text": "一年就这样过去了。草原上的三颗星，和最后一场比试，在等着她。"
+  }
+ ],
+ "story.dlg.client.c_e1_packing": [
+  {
+   "who": "elaina",
+   "text": "老师，您在干什么？"
+  },
+  {
+   "who": "fran",
+   "text": "收拾行李呀。你已经是魔女了，我也该回去了。"
+  },
+  {
+   "who": "elaina",
+   "text": "今天？现在？",
+   "expr": "surprised"
+  },
+  {
+   "who": "fran",
+   "text": "做事要趁热。……这个茶壶要不要带呢。带吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "回去……回哪里？"
+  },
+  {
+   "who": "fran",
+   "text": "我在别的国家，也算是个有点名气的魔女。偷懒了一年，那边的人大概已经在跺脚了。"
+  },
+  {
+   "who": "elaina",
+   "text": "……您？有名气？"
+  },
+  {
+   "who": "fran",
+   "text": "你那是什么表情。"
+  },
+  {
+   "who": "elaina",
+   "text": "一年里，您睡懒觉、偷吃我的点心、还让冰雹砸自己的头……"
+  },
+  {
+   "who": "fran",
+   "text": "有名气的魔女，也是要睡觉、要吃点心的。"
+  },
+  {
+   "who": "elaina",
+   "text": "……那您还会回来吗？"
+  },
+  {
+   "who": "fran",
+   "text": "会呀。等你哪天成了比我还有名的魔女，我就回来看看，顺便蹭一顿饭。"
+  },
+  {
+   "who": "elaina",
+   "text": "那得等很久。"
+  },
+  {
+   "who": "fran",
+   "text": "所以你要快一点。……来，帮我把箱子绑到扫帚上。用你的星线，绑结实一点。"
+  }
+ ],
+ "story.dlg.client.c_e1_trunk_hint": [
+  {
+   "who": "narrator",
+   "text": "把箱子放在扫帚上面再松手。星结会自己找到最近的东西。"
+  }
+ ],
+ "story.dlg.client.c_e1_turn": [
+  {
+   "who": "fran",
+   "text": "好结实！比我自己绑的结实多了。",
+   "act": "cheer"
+  },
+  {
+   "who": "elaina",
+   "text": "您自己绑的，第一次飞就会散吧。"
+  },
+  {
+   "who": "fran",
+   "text": "散过三次。"
+  },
+  {
+   "who": "elaina",
+   "text": "……箱子这么重，里面装的都是茶壶吧。"
+  },
+  {
+   "who": "fran",
+   "text": "还有一年份的你。春天那两只瓶子，秋天的栗子壳，还有你答对的那六道题，我都写在纸上了。"
+  },
+  {
+   "who": "elaina",
+   "text": "瓶子和栗子壳……您带这些干什么？",
+   "expr": "surprised"
+  },
+  {
+   "who": "fran",
+   "text": "到了那边，一样一样拿出来给人看：这是我徒弟干的。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "……那张答题纸，能不能别给人看。第三题我错了两次。"
+  },
+  {
+   "who": "fran",
+   "text": "那两次我也写上了。错过的地方，才看得出是你自己想明白的。"
+  },
+  {
+   "who": "fran",
+   "text": "走吧，陪我走最后一段路。"
+  }
+ ],
+ "story.dlg.client.c_e1_glade": [
+  {
+   "who": "fran",
+   "text": "一年前，你就是从那边走过来的。一脸「这个人真的是魔女吗」的表情。"
+  },
+  {
+   "who": "elaina",
+   "text": "现在也有一点。"
+  },
+  {
+   "who": "fran",
+   "text": "哈哈。……我啊，来这个国家，其实是为了见一个人。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "见到了吗？"
+  },
+  {
+   "who": "fran",
+   "text": "见到了。比我想的还要倔，还要能忍。还很会说「不喜欢」了。"
+  },
+  {
+   "who": "elaina",
+   "text": "……"
+  },
+  {
+   "who": "fran",
+   "text": "灰之魔女伊蕾娜。我走了以后，可不许偷懒。"
+  },
+  {
+   "who": "elaina",
+   "text": "老师才是。"
+  },
+  {
+   "who": "fran",
+   "text": "那，最后再教你一件事。"
+  },
+  {
+   "who": "fran",
+   "text": "路上遇到喜欢的地方，就多住一天；遇到不喜欢的，就早一天走。不用跟谁解释。"
+  },
+  {
+   "who": "elaina",
+   "text": "这也算魔法？"
+  },
+  {
+   "who": "fran",
+   "text": "这算旅行。比魔法难学多了。"
+  },
+  {
+   "who": "fran",
+   "text": "……好啦，送我一程吧。用你最轻的那种风。"
+  }
+ ],
+ "story.dlg.client.c_e1_liftScatter": [
+  {
+   "who": "elaina",
+   "text": "……吹散了。"
+  },
+  {
+   "who": "fran",
+   "text": "它们会回来的。再来一次，轻一点。"
+  }
+ ],
+ "story.dlg.client.c_e1_liftHint": [
+  {
+   "who": "narrator",
+   "text": "蒲公英一样的风。离远一点，别对着它们吹。"
+  }
+ ],
+ "story.dlg.client.c_e1_liftOk": [
+  {
+   "who": "fran",
+   "text": "……哎呀。这下，我的帽子比你的还热闹了。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "它们好像很喜欢您。"
+  },
+  {
+   "who": "fran",
+   "text": "是你送过来的，它们才肯来。这样的风，一年前的你可吹不出来。"
+  },
+  {
+   "who": "elaina",
+   "text": "那它们要跟您一路飞过去吗？"
+  },
+  {
+   "who": "fran",
+   "text": "就让它们待着吧。路上有人问起，我就说，是灰之魔女送我的。"
+  }
+ ],
+ "story.dlg.client.c_e1_waveFran": [
+  {
+   "who": "fran",
+   "text": "伊蕾娜——！要好好吃饭哦——！",
+   "act": "wave"
+  },
+  {
+   "who": "fran",
+   "text": "还有——不许学我睡懒觉——！"
+  },
+  {
+   "who": "elaina",
+   "text": "那是您自己才会做的事——！"
+  }
+ ],
+ "story.dlg.client.c_e1_waveEnd": [
+  {
+   "who": "narrator",
+   "text": "她没有忍住。也没有想忍。"
+  },
+  {
+   "who": "elaina",
+   "text": "……老师，再见。",
+   "expr": "sorrow"
+  },
+  {
+   "who": "elaina",
+   "text": "说好了不哭的。……算了，今天不算。"
+  },
+  {
+   "who": "elaina",
+   "text": "下次见面的时候，我要让您吓一跳。"
+  },
+  {
+   "who": "elaina",
+   "text": "回家吧。我也有话，要跟爸爸妈妈说。"
+  }
+ ],
+ "story.dlg.client.c_e1_home": [
+  {
+   "who": "mother",
+   "text": "伊蕾娜，面包要凉了。"
+  },
+  {
+   "who": "father",
+   "text": "（报纸后面）怎么了？一大早就这么安静。"
+  },
+  {
+   "who": "elaina",
+   "text": "爸爸，妈妈。我想去旅行。"
+  },
+  {
+   "who": "father",
+   "text": "（报纸后面）嗯。"
+  },
+  {
+   "who": "elaina",
+   "text": "一个人。去很远的地方。"
+  },
+  {
+   "who": "father",
+   "text": "不行。太早了。你才刚当上魔女。",
+   "act": "shake_head"
+  },
+  {
+   "who": "father",
+   "text": "外面有多大，你知道吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "不知道。所以才要去看。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "妈妈说过，当上魔女就可以去。",
+     "goto": "a1",
+     "do": "set:ep1_argue=promise"
+    },
+    {
+     "text": "我已经不是一年前的我了。",
+     "goto": "a2",
+     "do": "set:ep1_argue=proof"
+    },
+    {
+     "text": "妮可也是一个人出发的。",
+     "goto": "a3",
+     "do": "set:ep1_argue=nicole"
+    }
+   ]
+  },
+  {
+   "who": "father",
+   "text": "那是你妈妈答应的，又不是我……好吧，是我们俩答应的。",
+   "label": "a1",
+   "goto": "mom"
+  },
+  {
+   "who": "father",
+   "text": "一年前的你，连「不喜欢」都不会说。……现在倒是说得很顺口了。",
+   "label": "a2",
+   "goto": "mom"
+  },
+  {
+   "who": "father",
+   "text": "书里的人是书里的人！……那书里的人，后来平平安安回家了吗？",
+   "label": "a3"
+  },
+  {
+   "who": "elaina",
+   "text": "第五卷的最后，回家了。"
+  },
+  {
+   "who": "mother",
+   "text": "亲爱的。约定就是约定。",
+   "label": "mom"
+  },
+  {
+   "who": "father",
+   "text": "……我知道。我只是想，再多看几年你吃早饭的样子。"
+  },
+  {
+   "who": "mother",
+   "text": "那么，伊蕾娜。出发之前，再跟我约定三件事。"
+  },
+  {
+   "who": "mother",
+   "text": "第一。遇到危险就逃。别人的麻烦，不要随便插手。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "我会逃得比谁都快。",
+     "goto": "p2",
+     "do": "set:ep1_p1=run"
+    },
+    {
+     "text": "……要是有人需要帮忙呢？",
+     "goto": "p1b",
+     "do": "set:ep1_p1=help"
+    }
+   ]
+  },
+  {
+   "who": "mother",
+   "text": "那就先确定，你自己逃得掉。",
+   "label": "p1b"
+  },
+  {
+   "who": "mother",
+   "text": "第二。别以为自己很特别。最年轻的魔女也好，有胸针也好，出了这个镇子，谁也不认识你。",
+   "label": "p2"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "我已经不那么想了。",
+     "goto": "p3",
+     "do": "set:ep1_p2=humble"
+    },
+    {
+     "text": "……可我本来就很特别呀。",
+     "goto": "p2b",
+     "do": "set:ep1_p2=special"
+    }
+   ]
+  },
+  {
+   "who": "mother",
+   "text": "所以才要约定。",
+   "label": "p2b"
+  },
+  {
+   "who": "mother",
+   "text": "第三。一定要健健康康地，回到这里来。",
+   "label": "p3"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "我会回来的。",
+     "goto": "paper",
+     "do": "set:ep1_p3=back"
+    },
+    {
+     "text": "带着很多很多故事回来。",
+     "goto": "p3b",
+     "do": "set:ep1_p3=stories"
+    }
+   ]
+  },
+  {
+   "who": "mother",
+   "text": "那我就泡好茶等着听。",
+   "label": "p3b"
+  },
+  {
+   "who": "mother",
+   "text": "好了，吃饭吧。面包真的要凉了。",
+   "label": "paper"
+  },
+  {
+   "who": "narrator",
+   "text": "父亲又把报纸举了起来。"
+  },
+  {
+   "who": "elaina",
+   "text": "爸爸，报纸拿反了。"
+  },
+  {
+   "who": "father",
+   "text": "……我在看背面。"
+  }
+ ],
+ "story.dlg.client.c_e1_pack": [
+  {
+   "who": "elaina",
+   "text": "行李不能太重。书……只能带一本。"
+  },
+  {
+   "who": "narrator",
+   "text": "带哪一本？",
+   "choices": [
+    {
+     "text": "《妮可冒险谭》",
+     "goto": "v1"
+    },
+    {
+     "text": "草药图鉴",
+     "goto": "v2"
+    },
+    {
+     "text": "冬天的理论笔记",
+     "goto": "v3"
+    },
+    {
+     "text": "星图",
+     "goto": "v4"
+    },
+    {
+     "text": "空白的本子",
+     "goto": "v5"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "《妮可冒险谭》。缺了一页的那本——掉下来的那页，就留在窗台上，替我看家。",
+   "label": "v1",
+   "goto": "purse"
+  },
+  {
+   "who": "elaina",
+   "text": "草药图鉴。哪种草能吃、哪种草苦，这一年我可是亲口尝过的。",
+   "label": "v2",
+   "goto": "purse"
+  },
+  {
+   "who": "elaina",
+   "text": "冬天记的笔记。老师讲课全凭一张嘴，不记下来，第二天连她自己都忘了。",
+   "label": "v3",
+   "goto": "purse"
+  },
+  {
+   "who": "elaina",
+   "text": "星图。夜里飞的时候，总得知道自己在哪儿。",
+   "label": "v4"
+  },
+  {
+   "who": "elaina",
+   "text": "第一页上画着守夜星，旁边是我起名的「扫帚座」。",
+   "goto": "purse",
+   "if": "var:ep1_stars=broom"
+  },
+  {
+   "who": "elaina",
+   "text": "第一页上画着守夜星，旁边是我起名的「茶壶座」。",
+   "goto": "purse",
+   "if": "var:ep1_stars=teapot"
+  },
+  {
+   "who": "elaina",
+   "text": "第一页上画着守夜星，旁边是我起名的「瓶子座」。",
+   "goto": "purse",
+   "if": "var:ep1_stars=bottle"
+  },
+  {
+   "who": "elaina",
+   "text": "空白的本子。爸爸要的旅行记，总得有地方写。",
+   "label": "v5"
+  },
+  {
+   "who": "mother",
+   "text": "伊蕾娜——钱包在窗台上，别忘了！",
+   "label": "purse"
+  },
+  {
+   "who": "elaina",
+   "text": "……放在窗台上的，明明是您。"
+  },
+  {
+   "who": "mother",
+   "text": "钱不多哦。不够的时候，就用你会的东西去换。"
+  },
+  {
+   "who": "elaina",
+   "text": "比如？"
+  },
+  {
+   "who": "mother",
+   "text": "比如，帮人把刚出炉的面包弄凉一点。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "这也能换钱？"
+  },
+  {
+   "who": "mother",
+   "text": "能换一顿饭，有时候还能换一个朋友。钱会花完，朋友不太会。"
+  }
+ ],
+ "story.dlg.client.c_e1_mirror": [
+  {
+   "who": "mother",
+   "text": "这个，给你。"
+  },
+  {
+   "who": "elaina",
+   "text": "这是……妈妈的？"
+  },
+  {
+   "who": "mother",
+   "text": "我年轻时穿过的。魔女，就要有魔女的样子。"
+  },
+  {
+   "who": "elaina",
+   "text": "妈妈年轻的时候，也出过远门吗？"
+  },
+  {
+   "who": "mother",
+   "text": "一点点。……等你回来，我们交换故事。"
+  },
+  {
+   "who": "elaina",
+   "text": "那您现在先讲一个。"
+  },
+  {
+   "who": "mother",
+   "text": "不行。先讲了，你就不想回来听后面的了。"
+  }
+ ],
+ "story.dlg.client.c_e1_mirrorTurn": [
+  {
+   "who": "mother",
+   "text": "去镜子前面，转一圈给我看看。"
+  }
+ ],
+ "story.dlg.client.c_e1_mirrorEnd": [
+  {
+   "who": "elaina",
+   "text": "……怎么样？"
+  },
+  {
+   "who": "mother",
+   "text": "很好看。跟我年轻的时候一样好看。"
+  },
+  {
+   "who": "elaina",
+   "text": "后半句可以不用说的。"
+  },
+  {
+   "who": "mother",
+   "text": "还有这个。一模一样的帽子，备用的。风大的地方，帽子最容易被吹走。"
+  },
+  {
+   "who": "elaina",
+   "text": "您连这个都想到了。"
+  },
+  {
+   "who": "mother",
+   "text": "因为我的帽子，就被吹走过一次。"
+  },
+  {
+   "who": "elaina",
+   "text": "后来找回来了吗？"
+  },
+  {
+   "who": "mother",
+   "text": "找回来了。是一个不认识的人，追了半条街帮我捡回来的。所以路上看见别人的帽子被风吹走，你也要帮着追。"
+  },
+  {
+   "who": "elaina",
+   "text": "这跟第一个约定不一样。"
+  },
+  {
+   "who": "mother",
+   "text": "帽子不算麻烦，帽子算礼貌。",
+   "act": "laugh"
+  }
+ ],
+ "story.dlg.client.c_e1_door": [
+  {
+   "who": "father",
+   "text": "伊蕾娜。"
+  },
+  {
+   "who": "elaina",
+   "text": "爸爸？"
+  },
+  {
+   "who": "father",
+   "text": "旅行记写好了，第一本要寄回家。要有签名的。"
+  },
+  {
+   "who": "elaina",
+   "text": "好。"
+  },
+  {
+   "who": "father",
+   "text": "到了每一个地方，都要写信。不用长，一句就行。"
+  },
+  {
+   "who": "elaina",
+   "text": "一句是哪一句？"
+  },
+  {
+   "who": "father",
+   "text": "「我很好」。……要是不好，也要写。"
+  },
+  {
+   "who": "father",
+   "text": "还有……没什么。风把沙子吹进眼睛了。"
+  },
+  {
+   "who": "elaina",
+   "text": "今天一点风都没有哦。"
+  },
+  {
+   "who": "father",
+   "text": "……那就是太阳太晃眼了。"
+  },
+  {
+   "who": "mother",
+   "text": "好啦。我们送你到西边的路口。"
+  }
+ ],
+ "story.quests.apprentice.steps.c_e1_roadBread": "跟面包店的老板娘道别",
+ "story.quests.apprentice.steps.c_e1_roadCool": "用冰魔法让面包凉一点",
+ "story.quests.apprentice.steps.c_e1_roadGarden": "跟浇花的老爷爷道别",
+ "story.quests.apprentice.steps.c_e1_roadWater": "用水魔法给路边的花浇水",
+ "story.quests.apprentice.steps.c_e1_roadPin": "跟拿风车的孩子道别",
+ "story.ep1.task.roadPin": "让风车转起来：不能太近，也不能太远",
+ "story.dlg.client.c_e1_roadBread": [
+  {
+   "who": "c_e1_baker",
+   "text": "伊蕾娜！要出远门啦？等一下，等一下——"
+  },
+  {
+   "who": "c_e1_baker",
+   "text": "刚出炉的小圆面包，路上吃。哎哟，烫得拿不住，先放箱子上。"
+  },
+  {
+   "who": "elaina",
+   "text": "那我让它凉一点。"
+  },
+  {
+   "who": "c_e1_baker",
+   "text": "轻一点哦。冻成石头的面包，我可不收回来。"
+  }
+ ],
+ "story.dlg.client.c_e1_roadCoolDone": [
+  {
+   "who": "c_e1_baker",
+   "text": "正好！温温的，最好吃。路上饿了，就想想我家的面包！"
+  },
+  {
+   "who": "elaina",
+   "text": "一定会想的。……说不定每天都想。"
+  },
+  {
+   "who": "c_e1_baker",
+   "text": "以前你帮我搬一袋面粉，要歇三回。现在倒好，连面包都会自己凉了。"
+  },
+  {
+   "who": "elaina",
+   "text": "是我让它凉的。"
+  }
+ ],
+ "story.dlg.client.c_e1_roadCoolWrong": [
+  {
+   "who": "c_e1_baker",
+   "text": "不是这个！要凉的，凉的！"
+  }
+ ],
+ "story.dlg.client.c_e1_roadGarden": [
+  {
+   "who": "c_e1_gardener",
+   "text": "哦，灰之魔女。来得正好。"
+  },
+  {
+   "who": "c_e1_gardener",
+   "text": "水壶刚空，这一排花从早上起就耷拉着脑袋。帮老头子一个忙？"
+  },
+  {
+   "who": "c_e1_gardener",
+   "text": "就是你小时候追蝴蝶，一脚踩进去的那一排。"
+  },
+  {
+   "who": "elaina",
+   "text": "……我那时候才五岁。"
+  },
+  {
+   "who": "c_e1_gardener",
+   "text": "花记得。"
+  },
+  {
+   "who": "elaina",
+   "text": "……那我好好赔它们。"
+  }
+ ],
+ "story.dlg.client.c_e1_roadWaterDone": [
+  {
+   "who": "c_e1_gardener",
+   "text": "好，好，都抬起头来了。"
+  },
+  {
+   "who": "c_e1_gardener",
+   "text": "这回报纸上，可得拍你睁着眼睛的那一张。"
+  },
+  {
+   "who": "elaina",
+   "text": "……那张照片，您还留着啊。"
+  }
+ ],
+ "story.dlg.client.c_e1_roadWaterWrong": [
+  {
+   "who": "c_e1_gardener",
+   "text": "喂喂，它们要喝的是水。"
+  }
+ ],
+ "story.dlg.client.c_e1_roadPin": [
+  {
+   "who": "c_e1_child",
+   "text": "大姐姐！风车还在转哦！",
+   "act": "wave"
+  },
+  {
+   "who": "c_e1_child",
+   "text": "再吹一次！就一次！这回要转得最快的那种！"
+  },
+  {
+   "who": "c_e1_child",
+   "text": "大姐姐，你要去哪里？"
+  },
+  {
+   "who": "elaina",
+   "text": "还不知道。"
+  },
+  {
+   "who": "c_e1_child",
+   "text": "那怎么知道到了没有？"
+  },
+  {
+   "who": "elaina",
+   "text": "到了，就知道了。……好，站稳了。"
+  }
+ ],
+ "story.dlg.client.c_e1_roadPinHint": [
+  {
+   "who": "elaina",
+   "text": "不能太近，也不能太远。……上次学过的。"
+  }
+ ],
+ "story.dlg.client.c_e1_roadPinBest": [
+  {
+   "who": "c_e1_child",
+   "text": "哇——！一次就成了！比上次快多了！",
+   "act": "cheer"
+  },
+  {
+   "who": "elaina",
+   "text": "上次是练习。"
+  },
+  {
+   "who": "c_e1_child",
+   "text": "那这次是什么？"
+  },
+  {
+   "who": "elaina",
+   "text": "这次是道别。"
+  }
+ ],
+ "story.dlg.client.c_e1_roadPinEnd": [
+  {
+   "who": "c_e1_child",
+   "text": "转起来了！大姐姐，要回来哦！",
+   "act": "wave"
+  },
+  {
+   "who": "elaina",
+   "text": "嗯。会回来的。"
+  },
+  {
+   "who": "c_e1_child",
+   "text": "回来的时候，要告诉我外面的风是什么样的！"
+  },
+  {
+   "who": "elaina",
+   "text": "好。给你带一阵回来。"
+  }
+ ],
+ "story.quests.apprentice.steps.c_e1_walkBack": "和芙兰一起走回小屋",
+ "story.ep1.lead.walk1": "走吧，回去了。今天的晚饭，我来做。",
+ "story.ep1.lead.walk2": "……老师会做饭？",
+ "story.ep1.lead.walk3": "会烤面包。",
+ "story.ep1.lead.walk4": "是把昨天的面包拿出来吧。",
+ "story.ep1.lead.walk5": "刚才那一场，您是不是放水了？",
+ "story.ep1.lead.walk6": "放了一点点。……骗你的，是你自己赢的。",
+ "story.ep1.lead.walk7": "灰之魔女。……念出来，好像还不错。",
+ "story.ep1.lead.walk8": "当然不错，是我起的嘛。",
+ "story.ep1.lead.walk9": "那我以后，就一直用这个名字了。",
+ "story.ep1.lead.walk10": "胸针歪了。别动——好了。",
+ "story.ep1.lead.walk11": "你慢慢走。我先回去一趟。",
+ "story.ep1.lead.chase1": "转弯的时候别去拽扫帚，身子跟着倒过去。",
+ "story.ep1.lead.chase2": "往上！树顶上面的风，和林子里的不一样。",
+ "story.ep1.lead.chase3": "看那边。以后你会飞到比那里还远的地方。……先追上我再说。",
+ "story.ep1.lead.chase4": "低一点，从两棵树中间穿过去。",
+ "story.ep1.lead.chase5": "还记得这两个树桩吗？春天的时候，你连瓶子都吹不稳。",
+ "story.ep1.lead.chase6": "现在我能一边飞一边吹了！",
+ "story.quests.apprentice.steps.c_e1_night": "睡不着，去门廊上吹吹风",
+ "story.quests.apprentice.steps.c_e1_nightFly": "跟着芙兰，在夜里飞",
+ "story.quests.apprentice.steps.c_e1_nightSky": "到草原上，和芙兰一起看星星",
+ "story.ep1.night.card": "试炼前夜",
+ "story.prompt.c_e1_point": "指给芙兰看",
+ "story.ep1.task.sky_watch": "找到守夜星，指给芙兰看（{interact}）",
+ "story.ep1.task.sky_head": "找到扫帚头，指给芙兰看（{interact}）",
+ "story.ep1.task.sky_lamp": "找到那一盏不是星星的光（{interact}）",
+ "story.ep1.skyMiss": "不是那一颗",
+ "story.ep1.lead.night1": "灯都熄了。看上面，别看地上。",
+ "story.ep1.lead.night2": "……好多星星。",
+ "story.ep1.lead.night3": "林子上面风大。冷的话，往我这边靠一点。",
+ "story.ep1.lead.night4": "老师，明天的试炼……",
+ "story.ep1.lead.night5": "明天的事，交给明天的你。今晚的你，只管看星星。",
+ "story.ep1.lead.night6": "下去吧。躺在草原上看，最清楚。",
+ "story.dlg.client.c_e1_night": [
+  {
+   "who": "fran",
+   "text": "睡不着？"
+  },
+  {
+   "who": "elaina",
+   "text": "……您怎么知道。",
+   "expr": "surprised"
+  },
+  {
+   "who": "fran",
+   "text": "你翻身的声音，隔着两面墙都听得见。是明天的试炼吧？"
+  },
+  {
+   "who": "elaina",
+   "text": "不是怕。就是……停不下来地想。"
+  },
+  {
+   "who": "fran",
+   "text": "想什么？"
+  },
+  {
+   "who": "elaina",
+   "text": "要是明天，我连一颗星星都碰不到呢。"
+  },
+  {
+   "who": "fran",
+   "text": "那你就去碰第二颗。"
+  },
+  {
+   "who": "fran",
+   "text": "别在床上想了。拿上扫帚，跟我来。"
+  },
+  {
+   "who": "elaina",
+   "text": "现在？灯都没点。"
+  },
+  {
+   "who": "fran",
+   "text": "就是要不点灯。今晚，只看天上的。"
+  }
+ ],
+ "story.dlg.client.c_e1_nightSky": [
+  {
+   "who": "narrator",
+   "text": "草是凉的。天空大得没有边。"
+  },
+  {
+   "who": "elaina",
+   "text": "……好安静。"
+  },
+  {
+   "who": "fran",
+   "text": "夜里的草原，本来就该这么安静。"
+  },
+  {
+   "who": "fran",
+   "text": "好了，最后一课的附加题。不考，也不打分。"
+  },
+  {
+   "who": "elaina",
+   "text": "那为什么还要上？"
+  },
+  {
+   "who": "fran",
+   "text": "因为明天以后，你就要一个人飞了。一个人飞的时候，没有人告诉你该往哪边走。"
+  },
+  {
+   "who": "fran",
+   "text": "不过，天会告诉你。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyWatchAsk": [
+  {
+   "who": "fran",
+   "text": "先找北边。北边的天上有一颗最亮的星，一整夜都不挪窝。我们叫它守夜星。"
+  },
+  {
+   "who": "fran",
+   "text": "找到了，就用魔杖指给我看。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyWatchOk": [
+  {
+   "who": "fran",
+   "text": "对。不管你飞到哪里，它都在北边等着。迷路的时候，先找它。"
+  },
+  {
+   "who": "elaina",
+   "text": "它一直都在那儿吗？"
+  },
+  {
+   "who": "fran",
+   "text": "比我待在这里的时间，还要长得多。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyWatchHint": [
+  {
+   "who": "fran",
+   "text": "看你家小屋那边的天。往上，再往上，差不多三个拳头那么高。不找最大的，找最亮的。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyHeadAsk": [
+  {
+   "who": "fran",
+   "text": "第二颗。守夜星的左边，再低一点，有七颗星排成一把扫帚：三颗是扫帚柄，四颗挤在一起，是扫帚头。"
+  },
+  {
+   "who": "fran",
+   "text": "指给我看扫帚头。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyHeadOk": [
+  {
+   "who": "fran",
+   "text": "找到了。你看，扫帚柄一直指着守夜星。哪天守夜星躲进云里，就先找扫帚，顺着柄往上看。"
+  },
+  {
+   "who": "elaina",
+   "text": "扫帚指着家的方向……"
+  },
+  {
+   "who": "fran",
+   "text": "指着北边。家在哪个方向，要你自己记住。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyHeadHint": [
+  {
+   "who": "fran",
+   "text": "从守夜星往左，差不多两个巴掌那么远，再往下一点。四颗挤在一起的，就是扫帚头。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyIsWatch": [
+  {
+   "who": "fran",
+   "text": "那是守夜星。……我现在问的，不是它。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyIsHead": [
+  {
+   "who": "fran",
+   "text": "那是扫帚头。好眼力，可还没轮到它。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyIsLamp": [
+  {
+   "who": "fran",
+   "text": "那一盏啊……先别急，最后一题才问它。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyMiss": [
+  {
+   "who": "fran",
+   "text": "不是那颗。慢慢看，星星又不会跑。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyName": [
+  {
+   "who": "fran",
+   "text": "这七颗星，我从来没在哪本书上见过它们的名字。"
+  },
+  {
+   "who": "elaina",
+   "text": "没有名字？"
+  },
+  {
+   "who": "fran",
+   "text": "那你给它们起一个吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "「扫帚座」。",
+     "goto": "n1",
+     "do": "set:ep1_stars=broom"
+    },
+    {
+     "text": "「茶壶座」。",
+     "goto": "n2",
+     "do": "set:ep1_stars=teapot"
+    },
+    {
+     "text": "「瓶子座」。",
+     "goto": "n3",
+     "do": "set:ep1_stars=bottle"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "它长得就像一把扫帚。",
+   "label": "n1"
+  },
+  {
+   "who": "fran",
+   "text": "老实的名字。好记，也好找。",
+   "goto": "named"
+  },
+  {
+   "who": "elaina",
+   "text": "老师走到哪儿，都要带着茶壶。",
+   "label": "n2"
+  },
+  {
+   "who": "fran",
+   "text": "……那我以后看见它，就会想喝茶了。",
+   "act": "laugh",
+   "goto": "named"
+  },
+  {
+   "who": "elaina",
+   "text": "纪念春天那两只瓶子。",
+   "label": "n3"
+  },
+  {
+   "who": "fran",
+   "text": "晃一晃，又自己站稳的那种？好名字。"
+  },
+  {
+   "who": "fran",
+   "text": "那就这么定了。从今天起，天上有一组星星，用的是你起的名字。",
+   "label": "named"
+  }
+ ],
+ "story.dlg.client.c_e1_skyLampAsk": [
+  {
+   "who": "fran",
+   "text": "最后一题。现在你能看见的光里，有一盏不是星星。"
+  },
+  {
+   "who": "elaina",
+   "text": "不是星星？"
+  },
+  {
+   "who": "fran",
+   "text": "找到它。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyLampOk": [
+  {
+   "who": "fran",
+   "text": "我出门的时候，把门廊的灯留着了。"
+  },
+  {
+   "who": "fran",
+   "text": "星星告诉你方向，灯告诉你家在哪里。走得再远，也别把这两样弄混了。"
+  },
+  {
+   "who": "elaina",
+   "text": "……嗯。"
+  },
+  {
+   "who": "elaina",
+   "text": "那老师的灯呢？您的灯，留在哪里？"
+  },
+  {
+   "who": "fran",
+   "text": "我的灯啊……留在好几个地方。今晚，有一盏在这里。"
+  }
+ ],
+ "story.dlg.client.c_e1_skyLampHint": [
+  {
+   "who": "fran",
+   "text": "星星都在天上，它不在。往低处找，往我们的小屋那边找。"
+  }
+ ],
+ "story.dlg.client.c_e1_nightEnd": [
+  {
+   "who": "elaina",
+   "text": "老师。"
+  },
+  {
+   "who": "fran",
+   "text": "嗯？"
+  },
+  {
+   "who": "elaina",
+   "text": "明天，我会合格的。"
+  },
+  {
+   "who": "fran",
+   "text": "我知道。……所以今晚才带你出来。"
+  },
+  {
+   "who": "fran",
+   "text": "合格以后的事，就没有人教你了。可今晚这一课，你会一直带着。"
+  },
+  {
+   "who": "narrator",
+   "text": "她们在草地上躺到很晚。第二天早上，试炼开始了。"
+  }
+ ],
+ "story.quests.apprentice.steps.c_e1_eave": "帮芙兰把柴棚顶上的雪吹下来",
+ "story.ep1.task.eave": "用风把柴棚顶上的雪吹下来，别碰掉冰柱（{cast}）",
+ "story.ep1.eaveDrop": "冰柱掉了……",
+ "story.ep1.eaveWeak": "雪没动",
+ "story.dlg.client.c_e1_eave": [
+  {
+   "who": "narrator",
+   "text": "芙兰刚闭上眼睛，屋子东边「扑」的一声，一小块雪从柴棚顶上滑下来，落在柴堆上。"
+  },
+  {
+   "who": "fran",
+   "text": "……我就知道。"
+  },
+  {
+   "who": "fran",
+   "text": "还有一件事，做完就真的下课。棚顶的雪一化，水全渗进柴里。湿柴点不着，第一题就白答了。"
+  },
+  {
+   "who": "fran",
+   "text": "把雪吹下来。不过屋檐底下那三根冰柱，一根也别给我碰掉。"
+  },
+  {
+   "who": "elaina",
+   "text": "反正开春也要化的。"
+  },
+  {
+   "who": "fran",
+   "text": "所以才要留着。最后一根自己掉下来的那天，就是春天。我每年都靠它们数日子。"
+  },
+  {
+   "who": "elaina",
+   "text": "……您的日历，原来挂在屋檐上。"
+  },
+  {
+   "who": "fran",
+   "text": "三段雪有薄有厚，三根冰柱有粗有细。看清楚了再吹。"
+  }
+ ],
+ "story.dlg.client.c_e1_eaveDrop": [
+  {
+   "who": "narrator",
+   "text": "冰柱掉进雪里，叮的一声，断成了好几截。"
+  },
+  {
+   "who": "fran",
+   "text": "啊……那根我数了一冬天。"
+  },
+  {
+   "who": "fran",
+   "text": "没事，我再冻一根。不过冻出来的，总没有自己长的好看。"
+  }
+ ],
+ "story.dlg.client.c_e1_eaveWeak": [
+  {
+   "who": "fran",
+   "text": "雪连眼皮都没抬一下。"
+  }
+ ],
+ "story.dlg.client.c_e1_eaveHint": [
+  {
+   "who": "fran",
+   "text": "风不是一根针，是一把扇子。你瞄的是一处，扇到的是一片。"
+  },
+  {
+   "who": "fran",
+   "text": "正对着中间吹，旁边那根细的也跟着挨。站到柴棚的一头去，顺着屋檐吹，从雪最厚的那一段吹起。"
+  }
+ ],
+ "story.dlg.client.c_e1_eaveHat": [
+  {
+   "who": "narrator",
+   "text": "雪从棚顶滑下来，一大半落在了她的帽檐上。"
+  },
+  {
+   "who": "fran",
+   "text": "那一堆就不用吹了。你带回屋里去吧。"
+  }
+ ],
+ "story.dlg.client.c_e1_eaveEnd": [
+  {
+   "who": "narrator",
+   "text": "最后一段雪滑下棚顶。三根冰柱在风里轻轻晃了晃，一根也没有掉。"
+  },
+  {
+   "who": "fran",
+   "text": "好。柴是干的，日历也还挂着。"
+  },
+  {
+   "who": "elaina",
+   "text": "原来风也能吹得这么小心。"
+  },
+  {
+   "who": "fran",
+   "text": "用力谁都会。难的是用多大的力气，刚刚好够。"
+  },
+  {
+   "who": "fran",
+   "text": "……这回是真下课了。我睡一会儿，晚饭叫我。"
+  }
+ ]
+}

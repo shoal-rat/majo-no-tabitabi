@@ -1,0 +1,183 @@
+{
+  "note": "Chapter three's people at the client steps. Web people (flowerGirl, the guards, brother, walker) get exact quest.step homes; recolours of the web cast for the gate's queue, the town and the stall.",
+  "youngGuard": {
+    "homes": {
+      "flowers.c_e3_queue": "youngGuard",
+      "flowers.c_e3_wand": "youngGuard"
+    }
+  },
+  "seniorGuard": {
+    "homes": {
+      "flowers.c_e3_queue": "seniorGuard",
+      "flowers.c_e3_wand": "seniorGuard",
+      "flowers.c_e3_dusk": "c_e3_fire",
+      "flowers.c_e3_lamps": "c_e3_fire",
+      "flowers.c_e3_south": "c_e3_fire",
+      "flowers.c_e3_sill": "seniorGuard",
+      "flowers.c_e3_dawnWell": "seniorGuard",
+      "flowers.c_e3_ash": "seniorGuard",
+      "flowers.c_e3_helmet": "seniorGuard"
+    }
+  },
+  "e3Farmer": {
+    "asset": "char_elaina_father",
+    "tint": [
+      [
+        "coat|skirt",
+        7232574
+      ],
+      [
+        "blouse",
+        13351060
+      ],
+      [
+        "collar",
+        9206876
+      ],
+      [
+        "leather",
+        4864554
+      ],
+      [
+        "Hair",
+        9077364
+      ]
+    ],
+    "homes": {
+      "flowers.c_e3_queue": "c_e3_q3",
+      "flowers.stopped": "c_e3_q2",
+      "flowers.c_e3_wand": "c_e3_q2",
+      "flowers.contraband": "c_e3_q2"
+    }
+  },
+  "e3Trader": {
+    "asset": "char_innkeeper",
+    "tint": [
+      [
+        "skirt|sash|edge",
+        8018490
+      ],
+      [
+        "blouse|collar",
+        14207136
+      ],
+      [
+        "Hair",
+        3811872
+      ]
+    ],
+    "homes": {
+      "flowers.c_e3_queue": "c_e3_q1"
+    }
+  },
+  "e3Traveller": {
+    "asset": "char_elaina_mother",
+    "tint": [
+      [
+        "skirt|sash",
+        4872810
+      ],
+      [
+        "blouse|collar",
+        12634320
+      ],
+      [
+        "Hair",
+        5914672
+      ]
+    ],
+    "homes": {
+      "flowers.c_e3_queue": "c_e3_q2",
+      "flowers.stopped": "c_e3_q1",
+      "flowers.c_e3_wand": "c_e3_q1",
+      "flowers.contraband": "c_e3_q1"
+    }
+  },
+  "e3Child": {
+    "asset": "char_saya",
+    "tint": [
+      [
+        "skirt|sash",
+        10119770
+      ],
+      [
+        "blouse|collar",
+        15787728
+      ]
+    ],
+    "hair": 6965808,
+    "homes": {
+      "flowers.c_e3_stall": "c_e3_child",
+      "flowers.c_e3_notice": "c_e3_child",
+      "flowers.c_e3_well": "c_e3_child",
+      "flowers.c_e3_belfry": "c_e3_child",
+      "flowers.tour": "c_e3_child",
+      "flowers.c_e3_sill": "c_e3_child",
+      "flowers.c_e3_dawnWell": "c_e3_child"
+    }
+  },
+  "e3OldA": {
+    "asset": "char_elaina_mother",
+    "tint": [
+      [
+        "skirt|sash",
+        5917274
+      ],
+      [
+        "blouse|collar",
+        14209220
+      ]
+    ],
+    "hair": 13157564,
+    "homes": {
+      "flowers.c_e3_stall": "c_e3_oldA",
+      "flowers.c_e3_notice": "c_e3_oldA",
+      "flowers.c_e3_well": "c_e3_oldA",
+      "flowers.c_e3_belfry": "c_e3_oldA",
+      "flowers.tour": "c_e3_oldA",
+      "flowers.c_e3_dawnWell": "c_e3_oldA"
+    }
+  },
+  "e3OldB": {
+    "asset": "char_elaina_father",
+    "tint": [
+      [
+        "coat|skirt",
+        4868670
+      ],
+      [
+        "blouse",
+        13156528
+      ],
+      [
+        "collar",
+        6972504
+      ],
+      [
+        "leather",
+        3813416
+      ]
+    ],
+    "hair": 14999768,
+    "homes": {
+      "flowers.c_e3_stall": "c_e3_oldB",
+      "flowers.c_e3_notice": "c_e3_oldB",
+      "flowers.c_e3_well": "c_e3_oldB",
+      "flowers.c_e3_belfry": "c_e3_oldB",
+      "flowers.tour": "c_e3_oldB",
+      "flowers.c_e3_dawnWell": "c_e3_oldB"
+    }
+  },
+  "brother": {
+    "homes": {
+      "flowers.c_e3_south": "c_e3_road0",
+      "flowers.c_e3_crunch": "brother",
+      "flowers.c_e3_try": "brother"
+    }
+  },
+  "walker": {
+    "homes": {
+      "flowers.c_e3_flyon": "walker"
+    }
+  }
+}

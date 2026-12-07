@@ -92,3 +92,84 @@ func run(t) -> void:
 	t.eq(water.level_at(53.5, 53.5), water.sea_level, "outside the disc but inside its square")
 	water.remove_body(pool)
 	t.eq(water.level_at(52.0, 50.0), water.sea_level, "removed pool")
+
+	# grass-free zones (render/grass.gdshader clear_zone): room floors and open pool water, nothing in the open meadow
+	var w = g.sys("world")
+	if w == null or not w.has_method("grass_clear_zones") or not bool(w.get("ready_ok")):
+		t.fail("world not ready: no bake in assets/world? (node tools/bake/bake.mjs)")
+		return
+	var zones: Array = w.grass_clear_zones()
+	var bare := func(x: float, z: float) -> float: return Look.grass_clear_at(zones, x, z, w.height_at(x, z))
+	t.eq(bare.call(2220.0, 48.0), 0.0, "no grass on her home's floor")
+	t.eq(bare.call(2227.5, 55.5), 0.0, "no grass in her home's corner")
+	t.eq(bare.call(2055.0, -35.0), 0.0, "no grass on Fran's cottage floor")
+	t.eq(bare.call(-1100.0, 320.0), 0.0, "no grass in the reed tarn's water")
+	t.eq(bare.call(-1093.0, 323.0), 0.0, "no grass near the tarn's rim, under water")
+	t.eq(bare.call(-455.0, 150.0), 1.0, "the open meadow keeps its grass")
+	t.eq(bare.call(2055.0, -24.5), 1.0, "grass grows again 1 m outside the cottage's 9 m box")
+	# the web's other clearings (grass.js gGround): settlement plazas, the city's box, the crown ring, the flower sea
+	t.eq(bare.call(2205.0, 62.0), 0.0, "the hometown square is bare (raked gravel)")
+	t.eq(bare.call(2220.0, 80.0), 0.0, "the hometown's main street is bare")
+	t.ok(is_equal_approx(bare.call(2220.0, 95.0), 0.92), "past the hometown's gravel the grass is 8 %% thinner (got %s)" % str(bare.call(2220.0, 95.0)))
+	t.eq(bare.call(-2160.0, -500.0), 0.0, "no grass in the city")
+	t.ok(is_equal_approx(bare.call(-2160.0, -445.0), 0.92), "grass again outside the city's box (thinned: still in its settlement)")
+	t.eq(bare.call(-1250.0, 470.0), 0.0, "no grass inside the crown country's ring")
+	t.ok(is_equal_approx(bare.call(-1330.0, 255.0), 0.42), "low turf under the flower sea")
+	# farm plots round the hometown (web paddyFarm, plot grid): rice hills, bare soil, vegetable rows; the field from the bake
+	var fa := FileAccess.open("res://assets/world/terrain/data_rgba16f.bin", FileAccess.READ)
+	var field_at := func(x: float, z: float) -> Dictionary:
+		var hgt := func(px: float, pz: float) -> float:
+			fa.seek((int((pz + 2560.0) / 2.0) * 2560 + int((px + 2560.0) / 2.0)) * 8)
+			return fa.get_buffer(8).decode_half(0)
+		fa.seek((int((z + 2560.0) / 2.0) * 2560 + int((x + 2560.0) / 2.0)) * 8)
+		var b := fa.get_buffer(8)
+		var h0: float = b.decode_half(0)
+		var n := Vector3(-(hgt.call(x + 2.0, z) - h0), 2.0, -(hgt.call(x, z + 2.0) - h0)).normalized()
+		return {"h": h0, "road": b.decode_half(2), "river": b.decode_half(4), "slope": 1.0 - n.y}
+	var farm_bare := func(x: float, z: float) -> float:
+		var f: Dictionary = field_at.call(x, z)
+		return Look.grass_clear_at(zones, x, z, f.h, f)
+	t.eq(Look.plot_at(2265.0, 185.0).kind, "young", "web plot grid: a rice bed")
+	t.eq(Look.plot_at(2308.0, 142.0).kind, "vegetable", "web plot grid: a vegetable bed")
+	t.eq(farm_bare.call(2265.0, 185.0), 1.0 if Look.PADDY_CROPS else 0.0,
+		"a rice bed grows its hills with PADDY_CROPS (the blades gather on them), else it is bare and painted")
+	t.eq(Look.plot_at(2248.0, 182.0).kind, "soil", "web plot grid: a tilled bed")
+	t.eq(farm_bare.call(2248.0, 182.0), 0.0, "no grass on tilled soil")
+	var veg := 0.0
+	for k in 10:
+		veg += farm_bare.call(2306.0 + k * 0.1, 142.0)
+	t.ok(veg > 2.0 and veg < 9.0, "a vegetable bed grows rows (%s of 10 points)" % str(veg))
+	t.eq(farm_bare.call(-455.0, 150.0), 1.0, "no farm in the open meadow")
+	var home := {}
+	for zn: Dictionary in zones:
+		if zn.kind == "floor" and Vector2(float(zn.x) - 2220.0, float(zn.z) - 48.0).length() < 0.5:
+			home = zn
+	t.eq([home.get("hx"), home.get("hz")], [9.0, 9.0], "home floor = the web's 9 m box (grass.js homeEdge)")
+	var grass: Node3D = w.get("_grass")
+	if grass == null:
+		t.fail("the world has no grass rings")
+		return
+	var ring: ShaderMaterial = (grass.get_child(0) as MultiMeshInstance3D).material_override
+	t.eq((grass.get_meta("clear_zones", []) as Array).size(), zones.size(), "the rings hold every zone")
+	Look.grass_follow(grass, Vector3(2220.0, 19.0, 60.0))
+	t.eq(ring.get_shader_parameter("clear_n"), 1, "at home the shader tests only the home's floor")
+	t.eq(ring.get_shader_parameter("settle_n"), 1, "... the hometown's plaza")
+	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 170.0, "... and the farm ring round it")
+	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
+	t.eq(ring.get_shader_parameter("clear_n"), 0, "in the open meadow the shader tests no zone")
+	t.eq(ring.get_shader_parameter("settle_n"), 0, "... no settlement")
+	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 0.0, "... and no farm")
+	var tm = w.get("_terrain_mat")
+	t.ok(tm is ShaderMaterial and (tm as ShaderMaterial).shader == Look.shader("terrain"), "the terrain wears the look's shader")
+	if tm is ShaderMaterial:
+		t.eq(tm.get_shader_parameter("settle_n"), 8, "the terrain paints all eight settlements (web trSettle)")
+		t.eq(tm.get_shader_parameter("farm"), Vector4(2220.0, 50.0, 64.0, 170.0), "... and the hometown's farm (web trFarm)")
+		t.eq(tm.get_shader_parameter("paddy_reach"), Look.PADDY_REACH if Look.PADDY_CROPS else 0.0,
+			"... and its far rice paint starts where the grass's rice hills end")
+		t.ok(tm.get_shader_parameter("has_lawn_tex") == true and tm.get_shader_parameter("lawn_tex") is Texture2D
+			and tm.get_shader_parameter("clover_nrm") is Texture2D, "... and the web's lawn detail tiles (GRASS, CLOVER)")
+	var pond = water.add_body(-455.0, 150.0, 40.0, 6.0, 6.0, 1.0, true)
+	t.eq(ring.get_shader_parameter("clear_n"), 1, "a new water body near the camera clears its grass")
+	t.eq(Look.grass_clear_at(w.grass_clear_zones(), -455.0, 150.0, w.height_at(-455.0, 150.0)), 0.0, "no grass under the new pond")
+	water.remove_body(pond)
+	t.eq(ring.get_shader_parameter("clear_n"), 0, "a removed body gives the grass back")

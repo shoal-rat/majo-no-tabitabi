@@ -193,7 +193,8 @@ func _knots() -> void:
 	# hold it just beside the other one
 	var want: Vector3 = b.global_position + (a.global_position - b.global_position).normalized() * 0.68
 	var h: Vector3 = C.hand()
-	C._hold.dist = h.distance_to(want)
+	if C.holding:
+		C._hold.dist = h.distance_to(want)
 	C.set_aim(want)
 	var seen := 0
 	for i in 90:

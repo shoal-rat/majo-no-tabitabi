@@ -281,12 +281,18 @@ func check_ambience() -> void:
 	await until(func(): return absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, 3.0)
 	t.ok(absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, "title: the meadow bed at 0.8 (web)")
 	var sky := fake("var night := 1.0")
+	# the weather system drives the real sky every frame; it pauses while the fake one stands in
+	var wx = g._systems.get("weather")
+	if wx != null:
+		wx.enabled = false
 	var sky0 := stub("sky", sky)
 	await until(func(): return float(_bed("night").get("target", 0.0)) > 0.79 and float(_bed("meadow").get("target", 0.0)) < 0.01, 3.0)
 	t.ok(float(_bed("night").get("target", 0.0)) > 0.79, "a night sky brings the night bed")
 	t.ok(float(_bed("meadow").get("target", 0.0)) < 0.01, "and drops the meadow")
 	unstub("sky", sky, sky0)
-	var pl := fake("var pos := Vector3(0, 0, 0)\nvar on_broom := true\nvar speed := 20.0\nvar velocity := Vector3(20, 0, 0)")
+	if wx != null:
+		wx.enabled = true
+	var pl := fake("var pos := Vector3(0, 0, 0)\nvar yaw := 0.0\nvar dead := false\nvar on_broom := true\nvar speed := 20.0\nvar velocity := Vector3(20, 0, 0)")
 	var pl0 := stub("player", pl)
 	await until(func(): return float(_bed("broom").get("target", 0.0)) > 0.6, 3.0)
 	var broom: float = _bed("broom").get("target", 0.0)
@@ -329,7 +335,7 @@ func check_events() -> void:
 	g.world_root.add_child(cam)
 	cam.make_current()
 	await t.frames(2)
-	var pl := fake("var pos := Vector3(1, 0, 1)")
+	var pl := fake("var pos := Vector3(1, 0, 1)\nvar yaw := 0.0\nvar dead := false\nvar on_broom := false")
 	var pl0 := stub("player", pl)
 	g.emit("player:step", {"surface": "stone", "speed": 5.0})
 	t.ok(A.debug()["voices"].has("step_stone"), "player:step plays the surface's step")

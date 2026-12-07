@@ -83,6 +83,45 @@ func run(t) -> void:
 	w.set_flooded(false)
 	t.ok(absf(w.height_at(lc.x, lc.z) - dry) < 0.001, "dry again")
 	t.eq(w.water_level_at(-1100, 320), 35.894, "reed tarn pool level")
+	await _source_material(t, g, w)
+
+
+## set_source_material (K5, chapter three's flower sea): one source's instances drawn with a given material, loaded
+## chunks at once and later ones as they load; null gives them their own back.
+func _source_material(t, g, w) -> void:
+	var at := Vector3(-1330.0, 0.0, 262.0)
+	at.y = w.height_at(at.x, at.z) + 1.0
+	await _view(t, g, at)
+	w.settle(at)
+	var heads := func() -> Array:
+		var out := []
+		for key in w._instances:
+			var h = w._instances[key]
+			if h is Node3D:
+				for c in h.get_children():
+					if c is MultiMeshInstance3D and str(w._protos.get(String(c.name), {}).get("source", "")) == "flowerSea:heads":
+						out.append(c)
+		return out
+	var before: Array = heads.call()
+	t.ok(before.size() > 0, "the flower sea's heads are loaded at the field (%d blocks)" % before.size())
+	if before.is_empty():
+		return
+	var m := StandardMaterial3D.new()
+	w.set_source_material("flowerSea:heads", m)
+	t.ok(heads.call().all(func(c): return c.material_override == m), "set_source_material: every loaded heads block takes it")
+	t.eq(w.source_material("flowerSea:heads"), m, "and it is kept for chunks that load later")
+	w._drop_instances(String(before[0].get_parent().name).trim_prefix("inst_"))
+	await t.frames(2)
+	w.settle(at)
+	await t.frames(2)
+	var again: Array = heads.call()
+	t.ok(again.size() > 0 and again.all(func(c): return c.material_override == m), "a reloaded chunk takes it too (%d blocks)" % again.size())
+	w.set_source_material("flowerSea:heads", null)
+	# their own: each block's "wm" row as the world gives it now (a quality change may have rebuilt the cached material
+	# since the test began), or none
+	var own_now: Array = heads.call().filter(func(c): return c.material_override != w._own_material(c))
+	t.ok(own_now.is_empty(), "null: their own material again (%d blocks differ)" % own_now.size())
+	t.eq(w.source_material("flowerSea:heads"), null, "and nothing kept")
 
 
 ## The game streams around its camera, which follows the player: take her (and so the camera) to where the test is about

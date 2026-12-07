@@ -373,6 +373,21 @@ func wait(seconds: float) -> void:
 		tt += ticker.dt
 
 
+## Hook B: a chapter's own route driver plays its client layer steps (c_*): `tests/test_story_x_<dir>.gd` with
+## `static func route_step(R, id)` (async; its own default talks). The chapter routes ask has_client_route first.
+func has_client_route(dir: String) -> bool:
+	var path := "res://tests/test_story_x_%s.gd" % dir
+	if not ResourceLoader.exists(path):
+		return false
+	var X: Script = load(path)
+	return X.get_script_method_list().any(func(m): return m.name == "route_step")
+
+
+func client_step(dir: String, id: String) -> void:
+	var X: Script = load("res://tests/test_story_x_%s.gd" % dir)
+	await X.route_step(self, id)
+
+
 func stuck(id: String) -> bool:
 	if step() == id:
 		t.fail("step stuck %s %s mode %s" % [id, S.debug(), g.mode])

@@ -1,0 +1,3306 @@
+{
+ "story.quests.mages.steps.c_e2_campDusk": "天黑之前，在驿路边找个能过夜的地方",
+ "story.quests.mages.steps.c_e2_campFire": "在路边的旧火塘里生一堆火",
+ "story.quests.mages.steps.c_e2_campSupper": "把面包烤一烤，当作晚饭",
+ "story.quests.mages.steps.c_e2_campNote": "睡前，写下旅行日记的第一页",
+ "story.prompt.c_e2_fire": "就在这里过夜",
+ "story.prompt.c_e2_supper": "烤面包",
+ "story.prompt.c_e2_toastDone": "把面包拿开",
+ "story.prompt.c_e2_note": "翻开旅行日记",
+ "story.prompt.c_e2_branch": "捡起枯枝",
+ "story.prompt.c_e2_light": "点火",
+ "story.ep2.coach.thread": "用星线（{thread}）把枯枝一根根拉进火塘，对准石圈再松开（{attack}）",
+ "story.ep2.coach.threadHint": "枯枝要停在石圈里面：拉到火塘正上方，放低一点再松开",
+ "story.ep2.coach.fire": "选火元素，对准柴堆施放一个小火（{cast}）",
+ "story.ep2.coach.fireHint": "再靠近一点，瞄准石圈的正中间",
+ "story.ep2.coach.grass": "草着火了！换成水元素，把火浇灭（{cast}）",
+ "story.ep2.coach.toast": "靠近火堆烤面包：太近会焦，太远不热。觉得差不多了就按 {interact}",
+ "story.ep2.count.branches": "火塘里的枯枝 {n}/3",
+ "story.notes.c_e2_note_a.title": "旅行日记 · 第一页",
+ "story.notes.c_e2_note_a.text": "今天，我离开了家。\n火生得还算顺利，面包也吃完了。明天往西，去看看传说里人人都会飞的国家。",
+ "story.notes.c_e2_note_b.title": "旅行日记 · 第一页",
+ "story.notes.c_e2_note_b.text": "从今天起，我是个旅人了。\n第一个晚上没有屋顶，只有一整片星星。这个交换，我觉得不亏。",
+ "story.notes.c_e2_note_c.title": "旅行日记 · 第一页",
+ "story.notes.c_e2_note_c.text": "旅行第一天，一切顺利。\n（以上内容如有出入，以作者本人的记忆为准。）",
+ "story.dlg.client.c_e2_campFire_a": [
+  {
+   "who": "narrator",
+   "text": "驿路旁有一圈被烟熏黑的石头，不知是哪一位旅人留下的火塘。四下只剩风把草叶压低的声音。"
+  },
+  {
+   "who": "elaina",
+   "text": "第一晚，就住这儿吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "……说是出远门，其实骑扫帚回家也不过半天。不过从今天起，几点吃晚饭，由我自己决定。"
+  },
+  {
+   "who": "elaina",
+   "text": "先生火。那边倒着几根枯枝，用星线拉过来就行。"
+  }
+ ],
+ "story.dlg.client.c_e2_campFire_b": [
+  {
+   "who": "elaina",
+   "text": "柴够了。接下来只要一点点火——一点点就好。"
+  }
+ ],
+ "story.dlg.client.c_e2_campFire_lit": [
+  {
+   "who": "narrator",
+   "text": "枯枝噼啪响了两声，火苗顺着树皮爬上去，把石圈照成了橘色。"
+  },
+  {
+   "who": "elaina",
+   "text": "完美。看来我生火的天分，和我别的天分一样出众。"
+  }
+ ],
+ "story.dlg.client.c_e2_campFire_grass": [
+  {
+   "who": "elaina",
+   "text": "等、等一下——旁边的草也烧起来了！"
+  }
+ ],
+ "story.dlg.client.c_e2_campFire_out": [
+  {
+   "who": "narrator",
+   "text": "水汽嘶嘶地冒起来。火塘外面多了一块焦黑的地，火塘里面的柴倒是烧得正旺。"
+  },
+  {
+   "who": "elaina",
+   "text": "……这一段，日记里就不写了。"
+  }
+ ],
+ "story.dlg.client.c_e2_campSupper_a": [
+  {
+   "who": "narrator",
+   "text": "包袱里有妈妈塞进来的面包，还有一顶和她头上那顶一模一样的备用帽子。"
+  },
+  {
+   "who": "elaina",
+   "text": "两顶完全相同的帽子……妈妈到底觉得我会弄丢几次。"
+  },
+  {
+   "who": "elaina",
+   "text": "面包插在树枝上烤一烤，应该会香一点。"
+  }
+ ],
+ "story.dlg.client.c_e2_toast_golden": [
+  {
+   "who": "elaina",
+   "text": "外面脆，里面软，颜色刚刚好。这片荒野上，大概没人比我更会烤面包了。"
+  },
+  {
+   "who": "elaina",
+   "text": "……毕竟这片荒野上只有我一个人。"
+  }
+ ],
+ "story.dlg.client.c_e2_toast_burnt": [
+  {
+   "who": "elaina",
+   "text": "外面是黑的。掰开看看……里面也是黑的。"
+  },
+  {
+   "who": "elaina",
+   "text": "没关系。旅人嘛，就是要习惯吃点苦。这块面包就很苦。"
+  }
+ ],
+ "story.dlg.client.c_e2_toast_raw": [
+  {
+   "who": "elaina",
+   "text": "还是凉的。……算了，饿的时候吃什么都香。"
+  }
+ ],
+ "story.dlg.client.c_e2_campSupper_hat": [
+  {
+   "who": "narrator",
+   "text": "她把备用帽子端端正正地摆在铺盖上，又从包里摸出那本带出门的旧书。"
+  }
+ ],
+ "story.dlg.client.c_e2_campSupper_vol1": [
+  {
+   "who": "elaina",
+   "text": "第一卷。书里的妮可头一回睡在野外，整整一页都在抱怨地太硬。"
+  },
+  {
+   "who": "elaina",
+   "text": "小时候读到这里，我还替她生气。现在躺下试了试……嗯，她没夸张。"
+  }
+ ],
+ "story.dlg.client.c_e2_campSupper_vol2": [
+  {
+   "who": "elaina",
+   "text": "第二卷。书脊上还是我用妈妈的线缝的针脚，歪歪扭扭的。"
+  },
+  {
+   "who": "elaina",
+   "text": "带它出门，大概是想让家里的什么东西，也跟着我走一段路吧。"
+  }
+ ],
+ "story.dlg.client.c_e2_campSupper_vol3": [
+  {
+   "who": "elaina",
+   "text": "第三卷，夹着那片枫叶。书里的河边，现在应该也是落叶的季节。"
+  },
+  {
+   "who": "elaina",
+   "text": "等我走到那里，就把这片叶子还给它。……听起来有点傻，算了。"
+  }
+ ],
+ "story.dlg.client.c_e2_campSupper_vol4": [
+  {
+   "who": "elaina",
+   "text": "第四卷。作者在后记里说，书里的路她都亲自走过。"
+  },
+  {
+   "who": "elaina",
+   "text": "那么，总有一天，也会有人读到我走过的路。……前提是我得先写下来。"
+  }
+ ],
+ "story.dlg.client.c_e2_campSupper_vol5": [
+  {
+   "who": "elaina",
+   "text": "第五卷。掉出来的那一页，我夹回最后面了，用一根头发做记号。"
+  },
+  {
+   "who": "elaina",
+   "text": "……我自己的头发。灰色的，很好认。"
+  }
+ ],
+ "story.dlg.client.c_e2_campSupper_stars": [
+  {
+   "who": "narrator",
+   "text": "火堆小了下去。她仰面躺下，天上的星星多得几乎挤在一起。"
+  },
+  {
+   "who": "elaina",
+   "text": "家里的屋顶上，从来看不到这么多。"
+  },
+  {
+   "who": "elaina",
+   "text": "妈妈现在，大概也在喝睡前那杯红茶吧。爸爸……多半又在哭。"
+  }
+ ],
+ "story.dlg.client.c_e2_campNote_a": [
+  {
+   "who": "elaina",
+   "text": "旅行日记的第一页。第一句话，要写得像样一点。",
+   "choices": [
+    {
+     "text": "「今天，我离开了家。」"
+    },
+    {
+     "text": "「从今天起，我是个旅人了。」"
+    },
+    {
+     "text": "「旅行第一天，一切顺利。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_campNote_end_a": [
+  {
+   "who": "elaina",
+   "text": "……平平淡淡，挺好。第一页本来就该平平淡淡。"
+  }
+ ],
+ "story.dlg.client.c_e2_campNote_end_b": [
+  {
+   "who": "elaina",
+   "text": "嗯，听起来很有气势。将来出书的时候，就用这一句开头。"
+  }
+ ],
+ "story.dlg.client.c_e2_campNote_end_c": [
+  {
+   "who": "elaina",
+   "text": "……一切顺利。嗯。日记是写给自己看的，自己知道就好。"
+  }
+ ],
+ "story.dlg.client.c_e2_campNote_end_c_grass": [
+  {
+   "who": "elaina",
+   "text": "……一切顺利。旁边那块烧焦的草地，就当作没看见吧。"
+  }
+ ],
+ "story.dlg.client.c_e2_campNote_dawn": [
+  {
+   "who": "narrator",
+   "text": "她把帽子压在枕边，裹紧了铺盖。火塘里最后一点红光，一明，一暗。"
+  },
+  {
+   "who": "narrator",
+   "text": "再睁开眼的时候，东边的天已经白了。"
+  },
+  {
+   "who": "elaina",
+   "text": "早安，第二天。……接着往西走吧。"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_waymark": "驿路钻进了群峰隘口。先看看谷口的路标",
+ "story.quests.mages.steps.c_e2_pool": "顶着风穿过峡谷，到隘口高处的水潭歇歇脚",
+ "story.quests.mages.steps.c_e2_ridge": "登上隘口西头的岩脊，往山那边望一望",
+ "story.prompt.c_e2_waymark": "看看路标",
+ "story.prompt.c_e2_pool": "看看水潭",
+ "story.prompt.c_e2_lookout": "登高眺望",
+ "story.ep2.coach.gorge": "峡谷上空风大：贴着谷底、在石柱之间飞，风会小很多",
+ "story.ep2.coach.gorgeHint": "越高风越猛。降低高度（{descend}），从石柱的背风处穿过去",
+ "story.dlg.client.c_e2_waymark_a": [
+  {
+   "who": "narrator",
+   "text": "谷口立着一根石桩，上面刻满了一层压一层的字，有的深，有的浅，像是许多年里许多人顺手刻上去的。"
+  },
+  {
+   "who": "elaina",
+   "text": "「风从上面来，人往下面飞。」「石柱背后好躲风。」「别在这里吹口哨。」"
+  },
+  {
+   "who": "elaina",
+   "text": "最后这一条是怎么回事……算了，前两条听起来比较有用。"
+  }
+ ],
+ "story.dlg.client.c_e2_gorge_end": [
+  {
+   "who": "elaina",
+   "text": "……呼。头发全乱了。帽子还在，这就算赢。"
+  }
+ ],
+ "story.dlg.client.c_e2_pool_a": [
+  {
+   "who": "narrator",
+   "text": "隘口最高处，几块大岩石围着一汪水。没有一丝风吹得进来，水面平得像刚擦过的镜子。"
+  },
+  {
+   "who": "narrator",
+   "text": "水里有一位骑扫帚的少女：灰色长发，黑色尖帽，胸前的星辰胸针在日光下一闪一闪。"
+  },
+  {
+   "who": "elaina",
+   "text": "……哎呀。这么偏僻的山里，居然有这样一位气质出众的魔女。"
+  },
+  {
+   "who": "elaina",
+   "text": "眉眼端正，头发也有光泽，戴帽子的角度更是无可挑剔。究竟是哪里来的人呢——",
+   "choices": [
+    {
+     "text": "「……好吧，是我。」"
+    },
+    {
+     "text": "「大概是山里的仙女吧。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_pool_me": [
+  {
+   "who": "elaina",
+   "text": "好吧，是我。"
+  },
+  {
+   "who": "narrator",
+   "text": "她冲水面点了点头。水里那位魔女也点了点头，看上去同样十分满意。"
+  }
+ ],
+ "story.dlg.client.c_e2_pool_fairy": [
+  {
+   "who": "elaina",
+   "text": "大概是山里的仙女吧。不认识，不认识。"
+  },
+  {
+   "who": "narrator",
+   "text": "水里的“仙女”和她同时眨了眨眼，又同时扶正了帽子。"
+  }
+ ],
+ "story.dlg.client.c_e2_pool_end": [
+  {
+   "who": "narrator",
+   "text": "顺带一提，这位在山顶对着水潭自我欣赏的旅人，名叫伊蕾娜。"
+  },
+  {
+   "who": "elaina",
+   "text": "……旁白就不必了。"
+  }
+ ],
+ "story.dlg.client.c_e2_ridge_a": [
+  {
+   "who": "narrator",
+   "text": "翻过最后一道岩脊，地势一下子低了下去。远处，一道灰白的城墙横在山脚，墙后的房子一层叠一层往上长，比墙还高。"
+  },
+  {
+   "who": "narrator",
+   "text": "高处的屋顶之间，有许多小黑点在来回穿梭。"
+  },
+  {
+   "who": "elaina",
+   "text": "那些黑点……全是骑扫帚的人？"
+  },
+  {
+   "who": "elaina",
+   "text": "魔法使之国。听说那里的人连出门买个菜都要骑扫帚。"
+  },
+  {
+   "who": "elaina",
+   "text": "正合我意。我也不太喜欢走路。"
+  }
+ ],
+ "story.name.e2Applicant": "借扫帚的行商",
+ "story.quests.mages.steps.c_e2_applicant": "城门里面有人正在接受入城测试。过去看看",
+ "story.prompt.c_e2_watch": "在一旁看看",
+ "story.ep2.coach.steady": "行商的扫帚晃得厉害。要不要用一阵轻轻的风（{cast}）扶他一把？",
+ "story.dlg.client.c_e2_applicant_a": [
+  {
+   "who": "gateGuard",
+   "text": "下一位。……行商先生，规矩您都知道吧？",
+   "act": "nod"
+  },
+  {
+   "who": "e2Applicant",
+   "text": "知、知道。在您面前飞一段，飞得稳，就放我进城。"
+  },
+  {
+   "who": "gateGuard",
+   "text": "从这里起飞，绕过那根旗杆，再落回这块石板上。整个过程，扫帚尖不许碰地。",
+   "act": "point"
+  },
+  {
+   "who": "narrator",
+   "text": "广场那头立着一根旗杆，杆顶的红色小旗软软地垂着。今天几乎没有风。"
+  },
+  {
+   "who": "e2Applicant",
+   "text": "啊，后面还有人在等……这位小姐，要、要不您先请？"
+  },
+  {
+   "who": "elaina",
+   "text": "我不急。您请，我正好学学这里的规矩。"
+  },
+  {
+   "who": "gateGuard",
+   "text": "按先来后到。行商先生，躲是躲不过去的。"
+  },
+  {
+   "who": "e2Applicant",
+   "text": "这扫帚是跟我表弟借的。它……好像不太认识我。"
+  },
+  {
+   "who": "gateGuard",
+   "text": "上个月也有位先生替扫帚找理由。他说他的扫帚怕高。"
+  },
+  {
+   "who": "e2Applicant",
+   "text": "那、那位先生后来进城了吗？"
+  },
+  {
+   "who": "gateGuard",
+   "text": "他下个月还会再来。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……也就是说，没进去。）"
+  },
+  {
+   "who": "e2Applicant",
+   "text": "我包袱里是山那边几个村子织的布，攒了一整个冬天。城里的价钱比山下高一倍，我非进去不可。",
+   "act": "shake_head"
+  },
+  {
+   "who": "gateGuard",
+   "text": "那就请您飞得比上个月那位先生稳一点。"
+  },
+  {
+   "who": "elaina",
+   "text": "（手握得太靠前了。那样骑，扫帚头会一直往下栽。）"
+  },
+  {
+   "who": "elaina",
+   "text": "（……要不要提醒他一句？）",
+   "choices": [
+    {
+     "text": "「手往后挪一拳。」",
+     "goto": "tip"
+    },
+    {
+     "text": "（考的是他，不是我。）",
+     "goto": "quiet"
+    }
+   ]
+  },
+  {
+   "who": "e2Applicant",
+   "text": "往、往后？……这样？多谢您，魔女小姐！",
+   "label": "tip"
+  },
+  {
+   "who": "narrator",
+   "text": "他把手往后挪了一拳。转身对着旗杆的时候，又悄悄挪了回去。",
+   "goto": "go"
+  },
+  {
+   "who": "elaina",
+   "text": "（……虽然看他那样握扫帚，我的手心都替他冒汗。）",
+   "label": "quiet"
+  },
+  {
+   "who": "gateGuard",
+   "text": "考试开始以后，旁人不许插手。行商先生，请。",
+   "label": "go"
+  },
+  {
+   "who": "narrator",
+   "text": "行商深吸一口气，跨上扫帚。扫帚头先往下一沉，才不情不愿地离开了石板。"
+  }
+ ],
+ "story.dlg.client.c_e2_applicant_steady": [
+  {
+   "who": "e2Applicant",
+   "text": "刚、刚才那一下好稳！我是不是开窍了？",
+   "act": "surprised"
+  },
+  {
+   "who": "gateGuard",
+   "text": "……刚才那阵风，是您吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "风？今天的风是挺大的。"
+  },
+  {
+   "who": "gateGuard",
+   "text": "门洞里向来没有风。",
+   "act": "shake_head"
+  },
+  {
+   "who": "gateGuard",
+   "text": "好意我心领了。不过，我要看的是他自己飞得怎么样。"
+  }
+ ],
+ "story.dlg.client.c_e2_applicant_push": [
+  {
+   "who": "e2Applicant",
+   "text": "哇啊啊——！",
+   "act": "surprised"
+  },
+  {
+   "who": "narrator",
+   "text": "扫帚在半空原地转了三圈，把行商连人带包袱甩在石板上。"
+  },
+  {
+   "who": "e2Applicant",
+   "text": "……城、城里的考试，还要考翻跟头吗……"
+  },
+  {
+   "who": "elaina",
+   "text": "（……帮倒忙了。）"
+  },
+  {
+   "who": "gateGuard",
+   "text": "旁边那位魔女小姐，好意我心领了。请让他自己来。"
+  }
+ ],
+ "story.dlg.client.c_e2_applicant_b": [
+  {
+   "who": "gateGuard",
+   "text": "行商先生，扫帚尖碰地了。下个月再来吧。"
+  },
+  {
+   "who": "e2Applicant",
+   "text": "唉……我只是想进城卖几匹布。",
+   "act": "shake_head"
+  },
+  {
+   "who": "gateGuard",
+   "text": "布可以托城里的商行代卖。可城门只认会飞的人。"
+  },
+  {
+   "who": "e2Applicant",
+   "text": "商行要抽三成……算了。下个月，我骑自己的扫帚来。"
+  },
+  {
+   "who": "narrator",
+   "text": "行商扛起包袱，垂着肩膀往城外走。借来的扫帚拖在他身后，扫帚尖刮着地。"
+  },
+  {
+   "who": "elaina",
+   "text": "（借来的扫帚，大概也不愿意被这样拖着走吧。）"
+  },
+  {
+   "who": "gateGuard",
+   "text": "“下个月再来”这句话，我一天要说十几遍。比“早上好”说得还多。"
+  },
+  {
+   "who": "gateGuard",
+   "text": "让您久等了。"
+  },
+  {
+   "who": "elaina",
+   "text": "每个来这里的人，都要这样考一次？"
+  },
+  {
+   "who": "gateGuard",
+   "text": "原则上，每个人。这座城不问来的是谁，只看飞得怎么样。"
+  },
+  {
+   "who": "elaina",
+   "text": "那走路来的人呢？"
+  },
+  {
+   "who": "gateGuard",
+   "text": "走不远的。城里的门有一半开在屋顶上，连邮差都是飞着送信的。",
+   "act": "point"
+  },
+  {
+   "who": "elaina",
+   "text": "很公平。也很不讲情面。"
+  },
+  {
+   "who": "gateGuard",
+   "text": "所以才叫规矩。"
+  },
+  {
+   "who": "elaina",
+   "text": "他下个月真的会再来吗？"
+  },
+  {
+   "who": "gateGuard",
+   "text": "会的。被挡回去的人，大多会再来。有人来了七八回，最后骑得比我还稳。",
+   "act": "nod"
+  },
+  {
+   "who": "elaina",
+   "text": "那位扫帚怕高的先生呢？"
+  },
+  {
+   "who": "gateGuard",
+   "text": "……那一位，还在和他的扫帚商量。"
+  },
+  {
+   "who": "gateGuard",
+   "text": "那么——刚才那一位，您是怎么看的？",
+   "choices": [
+    {
+     "text": "「规矩就是规矩，我明白。」"
+    },
+    {
+     "text": "「他其实飞得没有那么差。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_applicant_rule": [
+  {
+   "who": "gateGuard",
+   "text": "您明白就好。城里的人一辈子都在半空里过日子，飞不稳的人进来，对他自己也不安全。"
+  },
+  {
+   "who": "elaina",
+   "text": "（说得也是。在这种城里摔一跤，可不是擦破膝盖那么简单。）"
+  }
+ ],
+ "story.dlg.client.c_e2_applicant_kind": [
+  {
+   "who": "gateGuard",
+   "text": "我知道。所以我请他下个月再来，而不是请他别再来。",
+   "act": "nod"
+  },
+  {
+   "who": "elaina",
+   "text": "（门是硬的。守在门边的人，倒比门要软一点。）"
+  }
+ ],
+ "story.name.e2KidA": "领头的孩子",
+ "story.name.e2KidB": "戴护目镜的孩子",
+ "story.name.e2KidC": "最小的孩子",
+ "story.name.e2Hatchman": "冒失的邻居",
+ "story.quests.mages.steps.c_e2_race": "屋檐上有几个骑扫帚的孩子在朝你招手",
+ "story.quests.mages.steps.c_e2_raceRun": "跟着亮光飞过屋顶，抢先到达北边钟楼的顶上",
+ "story.quests.mages.steps.c_e2_raceEnd": "在钟楼顶上和孩子们说话",
+ "story.prompt.c_e2_kids": "和孩子们说话",
+ "story.prompt.c_e2_raceEnd": "和孩子们说话",
+ "story.ep2.race.go": "比赛开始！先飞到钟楼顶上的人赢",
+ "story.ep2.race.count": "{n}",
+ "story.ep2.race.hint": "跟着亮光：往西绕过屋顶，沿南边的屋脊折回，再穿过大街上空往北。加速会消耗魔力",
+ "story.ep2.race.won": "第一个到达钟楼！",
+ "story.ep2.race.lost": "孩子们先到了钟楼",
+ "story.ep2.hatch.warn": "当心！旁边屋顶上的窗子弹开了",
+ "story.ep2.hatch.bump": "被撞了一下！扫帚晃了晃，总算稳住了",
+ "story.ep2.hatch.dodge": "擦着扫帚尾巴过去了，好险",
+ "story.dlg.client.c_e2_hatch_bump": [
+  {
+   "who": "e2Hatchman",
+   "text": "哎哟，对不住！上工要迟到了，回头赔你一杯热茶！",
+   "act": "wave"
+  },
+  {
+   "who": "elaina",
+   "text": "……这个国家的窗户里，原来是会飞出人来的。"
+  }
+ ],
+ "story.dlg.client.c_e2_hatch_dodge": [
+  {
+   "who": "e2Hatchman",
+   "text": "好身手！外地来的吧？在这儿飞，屋顶窗跟前可得留个心眼！",
+   "act": "wave"
+  },
+  {
+   "who": "elaina",
+   "text": "该留心眼的，难道不是开窗之前先往外看一眼的人吗。"
+  }
+ ],
+ "story.dlg.client.c_e2_race_a": [
+  {
+   "who": "e2KidA",
+   "text": "喂——那边那个尖帽子！你是外地来的吧？",
+   "act": "wave"
+  },
+  {
+   "who": "e2KidB",
+   "text": "一看就是。外地人飞起来都慢吞吞的，像晒太阳的乌龟。"
+  },
+  {
+   "who": "elaina",
+   "text": "乌龟？我可是一路从山口飞过来的。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "那就比一场！从这里飞到北边钟楼的顶上，最后到的请大家吃糖！"
+  },
+  {
+   "who": "e2KidB",
+   "text": "路线我们定：先往西，绕过那片晾满被单的屋顶，再顺着南边的屋脊折回来。",
+   "act": "point"
+  },
+  {
+   "who": "e2KidC",
+   "text": "然后钻进大街上面那道缝，一直往北，最后贴着钟楼往上爬！"
+  },
+  {
+   "who": "elaina",
+   "text": "听起来像是专门绕远路，好让外地人迷路的。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "跟着亮光飞就迷不了路。中途落到屋顶上歇脚的人，要被笑一整年！"
+  },
+  {
+   "who": "elaina",
+   "text": "我才进城没多久，连糖铺开在哪儿都不知道。"
+  },
+  {
+   "who": "e2KidC",
+   "text": "那你就别输嘛。"
+  },
+  {
+   "who": "elaina",
+   "text": "……说得也是。好，输了可别哭鼻子。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "各就各位——"
+  }
+ ],
+ "story.dlg.client.c_e2_race_r1": [
+  {
+   "who": "e2KidB",
+   "text": "转弯贴着烟囱走，被单会缠住扫帚的！"
+  }
+ ],
+ "story.dlg.client.c_e2_race_r2": [
+  {
+   "who": "e2KidC",
+   "text": "缝里有穿堂风，压低一点才不会被吹偏！"
+  }
+ ],
+ "story.dlg.client.c_e2_race_r3": [
+  {
+   "who": "e2KidA",
+   "text": "最后一段往上爬，扫帚头抬起来！"
+  }
+ ],
+ "story.dlg.client.c_e2_race_win": [
+  {
+   "who": "e2KidA",
+   "text": "骗人……外地人怎么可能比我们还快！",
+   "act": "surprised"
+  },
+  {
+   "who": "e2KidB",
+   "text": "她几乎没减速，是从两道屋檐中间直接穿过来的……"
+  },
+  {
+   "who": "elaina",
+   "text": "因为我不是普通的外地人。糖就免了，记住这顶帽子就行。"
+  },
+  {
+   "who": "e2KidC",
+   "text": "尖帽子姐姐好厉害！"
+  },
+  {
+   "who": "elaina",
+   "text": "……这个称呼也一起免了吧。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "下回我们换一条更难的路线，你给我等着！"
+  }
+ ],
+ "story.dlg.client.c_e2_race_lose": [
+  {
+   "who": "e2KidA",
+   "text": "我们赢啦！尖帽子请吃糖！",
+   "act": "cheer"
+  },
+  {
+   "who": "elaina",
+   "text": "我说过了，我不知道糖铺在哪儿。"
+  },
+  {
+   "who": "e2KidB",
+   "text": "就在钟楼底下，往左数第三家。",
+   "act": "point"
+  },
+  {
+   "who": "elaina",
+   "text": "……下次。下次一定。"
+  },
+  {
+   "who": "e2KidC",
+   "text": "她耍赖！"
+  },
+  {
+   "who": "elaina",
+   "text": "我只是输给了熟悉这条路线的本地人，不是输给了扫帚。换个地方比，结果可就不一样了。"
+  }
+ ],
+ "story.dlg.client.c_e2_race_b": [
+  {
+   "who": "e2KidA",
+   "text": "我们天天都在这一带飞。你要是还想比，随时来找我们！"
+  },
+  {
+   "who": "e2KidB",
+   "text": "对了，钟楼顶上风大，帽子按住哦。"
+  },
+  {
+   "who": "narrator",
+   "text": "三个孩子一溜烟钻进屋檐之间的窄缝，不见了。"
+  },
+  {
+   "who": "elaina",
+   "text": "这个国家的孩子，大概是先学会骑扫帚，才学会走路的吧。"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_streetTile": "还少一片瓦：它掉到下面的街上摔碎了",
+ "story.prompt.c_e2_tile": "少了一片瓦？",
+ "story.prompt.c_e2_shards": "捡起碎瓦",
+ "story.ep2.coach.tile": "飞下去，用溯光（{rewind}）瞄准街上的碎瓦，按 {attack} 让它回去",
+ "story.ep2.coach.tileHint": "碎瓦就在屋檐正下方的石板路上。靠近一些，溯光的范围是三十多米",
+ "story.dlg.client.c_e2_streetTile_a": [
+  {
+   "who": "saya",
+   "text": "啊，等、等一下！还差一片！最边上那片刚才一直滑下去，掉到街上了！",
+   "act": "surprised"
+  },
+  {
+   "who": "narrator",
+   "text": "屋檐边空出一块，正好一片瓦的大小，像缺了一颗门牙。底下的石板路上，碎瓦片撒了一小摊。"
+  },
+  {
+   "who": "saya",
+   "text": "这家的房东每年开春都要爬上来，把瓦片一片一片数一遍。少了一片，他一眼就看得出来！"
+  },
+  {
+   "who": "elaina",
+   "text": "每年数一遍瓦片。真是个耐得住性子的房东。"
+  },
+  {
+   "who": "saya",
+   "text": "是我撞上来的，收拾也该我来！碎了也不要紧，我捡回来用胶水粘好——"
+  },
+  {
+   "who": "elaina",
+   "text": "用胶水粘起来的瓦片。房东数到那一片的时候，一定会多看两眼。"
+  },
+  {
+   "who": "saya",
+   "text": "那、那就用好一点的胶水！"
+  },
+  {
+   "who": "saya",
+   "text": "我去捡！我马上就——",
+   "act": "cheer"
+  },
+  {
+   "who": "narrator",
+   "text": "女孩一下子站起来，按着手肘的手帕已经红了一大片。"
+  },
+  {
+   "who": "elaina",
+   "text": "你的手帕都红透了。"
+  },
+  {
+   "who": "saya",
+   "text": "这、这是汗！"
+  },
+  {
+   "who": "elaina",
+   "text": "红色的汗？",
+   "choices": [
+    {
+     "text": "「坐着。你去捡，碎的就不止一片了。」"
+    },
+    {
+     "text": "「坐下。伤员的工作是不添乱。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_streetTile_sit1": [
+  {
+   "who": "saya",
+   "text": "呜……我很会捡东西的……",
+   "act": "shy"
+  },
+  {
+   "who": "saya",
+   "text": "家里的豆子撒了一地，都是我一颗一颗捡回来的……"
+  }
+ ],
+ "story.dlg.client.c_e2_streetTile_sit2": [
+  {
+   "who": "saya",
+   "text": "我、我没有添乱！……现在还没有。",
+   "act": "shy"
+  },
+  {
+   "who": "elaina",
+   "text": "“现在”这两个字，说得倒是很诚实。"
+  }
+ ],
+ "story.dlg.client.c_e2_streetTile_cloth": [
+  {
+   "who": "saya",
+   "text": "……真、真的是汗嘛。今天太阳这么大。",
+   "act": "shy"
+  },
+  {
+   "who": "elaina",
+   "text": "嗯。太阳大到连汗都晒红了。"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜从口袋里掏出一块干净的手帕。新买的，叠痕还在，角上绣着一朵小花。"
+  },
+  {
+   "who": "elaina",
+   "text": "那条已经吸不下了。",
+   "choices": [
+    {
+     "text": "「先用我这条。」"
+    },
+    {
+     "text": "「先按紧，等会儿再说。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_streetTile_given": [
+  {
+   "who": "saya",
+   "text": "可、可是会弄脏的……",
+   "act": "shy"
+  },
+  {
+   "who": "elaina",
+   "text": "就是拿来弄脏的。"
+  }
+ ],
+ "story.dlg.client.c_e2_streetTile_kept": [
+  {
+   "who": "saya",
+   "text": "是！按、按紧了！",
+   "act": "cheer"
+  },
+  {
+   "who": "narrator",
+   "text": "她两只手一起按上去，按得指节都发白了。"
+  }
+ ],
+ "story.dlg.client.c_e2_streetTile_b": [
+  {
+   "who": "narrator",
+   "text": "伊蕾娜跨上扫帚。屋脊上的女孩跟着撑起了半个身子。"
+  },
+  {
+   "who": "saya",
+   "text": "我、我给您指路吧！碎瓦就在——"
+  },
+  {
+   "who": "elaina",
+   "text": "就在正下方，撒成一小摊。我看得见。"
+  },
+  {
+   "who": "saya",
+   "text": "那、那我至少帮您扶着扫帚——",
+   "choices": [
+    {
+     "text": "「扫帚不用扶，它比你站得稳。」"
+    },
+    {
+     "text": "「你扶着自己就够了。」"
+    }
+   ]
+  },
+  {
+   "who": "saya",
+   "text": "……我明明是想帮忙的。",
+   "act": "shy"
+  }
+ ],
+ "story.dlg.client.c_e2_streetTile_c": [
+  {
+   "who": "narrator",
+   "text": "女孩抱着膝盖坐回屋脊上，鼓起了脸颊。"
+  },
+  {
+   "who": "saya",
+   "text": "（小声）……说得好像我比那片瓦还容易碎似的。"
+  },
+  {
+   "who": "elaina",
+   "text": "我马上回来。别乱动，也别再出汗了。"
+  }
+ ],
+ "story.dlg.client.c_e2_streetTile_back": [
+  {
+   "who": "narrator",
+   "text": "最后一片瓦划着一道长长的弧线飞回屋檐，“咔”地一声咬进了缺口。"
+  },
+  {
+   "who": "elaina",
+   "text": "碎成了七块，也还认得回家的路。"
+  },
+  {
+   "who": "elaina",
+   "text": "这样，屋顶就和原来一模一样了。……嗯？"
+  },
+  {
+   "who": "narrator",
+   "text": "屋脊上，那个女孩靠着烟囱，手帕还按在手肘上，脑袋却一点一点地往下沉。"
+  },
+  {
+   "who": "elaina",
+   "text": "（刚才还嚷着要帮忙，这会儿倒是安静了。）"
+  },
+  {
+   "who": "saya",
+   "text": "……瓦片……一、一片也不少……房东先生……"
+  },
+  {
+   "who": "elaina",
+   "text": "（按着的是我那条新手帕。……看样子，是要不回来了。）",
+   "if": "var:ep2_handkerchief=true"
+  },
+  {
+   "who": "elaina",
+   "text": "……生气生到打起瞌睡来了？还是血流多了，有点犯晕？"
+  },
+  {
+   "who": "elaina",
+   "text": "不管是哪一种，都轮到你了。"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_priceBoard": "肚子饿了。先看看街市食堂门口的价目板",
+ "story.quests.mages.steps.c_e2_scale": "珠宝店的柜台上有一架天平。把宝石放上去称称",
+ "story.quests.mages.steps.c_e2_innHatch": "前门进不去，就试试大旅馆屋顶上的天窗",
+ "story.prompt.c_e2_board": "看看价目板",
+ "story.prompt.c_e2_scale": "把宝石放上天平",
+ "story.prompt.c_e2_grandHatch": "试着拉开天窗",
+ "story.ep2.clue": "思路：{title}",
+ "story.notes.c_e2_clue_snubs.title": "思路 · 哪里不对劲",
+ "story.notes.c_e2_clue_snubs.text": "吃饭没有优待，宝石说是假的，旅馆说我是小孩。\n三个地方，三个人，看我的时候都在找同一样东西——找不到，就把我当成了别的什么人。",
+ "story.dlg.client.c_e2_priceBoard_a": [
+  {
+   "who": "narrator",
+   "text": "食堂门口挂着一块木板，菜名和价钱用粉笔写得密密麻麻，有几行擦了又写，写了又擦。"
+  },
+  {
+   "who": "narrator",
+   "text": "门里飘出烤肉的香味。她的肚子很不客气地叫了一声。"
+  },
+  {
+   "who": "narrator",
+   "text": "门口擦桌子的人抬起头：先看帽子，再看领口，又低头擦桌子去了。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……帽子歪了吗？）"
+  },
+  {
+   "who": "elaina",
+   "text": "「今日例汤，铜币三枚。」「烤鸡配土豆，银币一枚。」「天上掉下来的馅饼，时价。」"
+  },
+  {
+   "who": "elaina",
+   "text": "银币一枚。我的钱包听见这个数，缩了一下。"
+  },
+  {
+   "who": "elaina",
+   "text": "最后一道是什么……在这个国家，说不定真的会从天上掉下来。",
+   "choices": [
+    {
+     "text": "「就点例汤。旅费要省着用。」"
+    },
+    {
+     "text": "「烤鸡。我今天飞了很远。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_priceBoard_soup": [
+  {
+   "who": "elaina",
+   "text": "例汤就够了。……不过魔女的话，说不定还能再便宜一点。问问看。"
+  }
+ ],
+ "story.dlg.client.c_e2_priceBoard_chicken": [
+  {
+   "who": "elaina",
+   "text": "烤鸡。……不过魔女的话，说不定能打个折。先问问看。"
+  }
+ ],
+ "story.dlg.client.c_e2_scale_a": [
+  {
+   "who": "narrator",
+   "text": "柜台上摆着一架擦得锃亮的黄铜天平。她把那颗宝石放进左边的托盘，右边的砝码慢慢翘了起来。"
+  },
+  {
+   "who": "elaina",
+   "text": "分量是足的。上一个国家的人说，这么大的成色，在哪儿都能换一袋金币。"
+  },
+  {
+   "who": "elaina",
+   "text": "房钱、早饭，连扫帚的新穗子都有着落了。"
+  },
+  {
+   "who": "elaina",
+   "text": "（包里还有一颗。）",
+   "choices": [
+    {
+     "text": "「再放一颗上去。」",
+     "goto": "more"
+    },
+    {
+     "text": "「一颗就够了。」",
+     "goto": "one"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "第二颗放上去，托盘“嗒”地一声沉到了底。",
+   "label": "more",
+   "goto": "look"
+  },
+  {
+   "who": "elaina",
+   "text": "（先看他出什么价。底牌留在包里，总没有坏处。）",
+   "label": "one"
+  },
+  {
+   "who": "narrator",
+   "text": "老板从里间走出来。他先看了一眼天平，目光又落到她斗篷的领口——那里空空的，本该别着什么——然后才回到宝石上。",
+   "label": "look"
+  },
+  {
+   "who": "narrator",
+   "text": "再看宝石时，他的眼神就像在看柜台上的灰。"
+  },
+  {
+   "who": "elaina",
+   "text": "（这个眼神……刚才在食堂门口，好像也见过。）"
+  }
+ ],
+ "story.dlg.client.c_e2_innHatch_a": [
+  {
+   "who": "narrator",
+   "text": "大旅馆的屋顶上有一扇气派的天窗，铜把手擦得发亮。她拉了一下，天窗纹丝不动。"
+  },
+  {
+   "who": "elaina",
+   "text": "锁上了。……连屋顶都不让小孩进。",
+   "choices": [
+    {
+     "text": "「……敲敲看。」",
+     "goto": "knock"
+    },
+    {
+     "text": "「算了。」",
+     "goto": "leave"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "她敲了三下。底下传来一声“今晚客满”，然后再没有动静。",
+   "label": "knock",
+   "goto": "glass"
+  },
+  {
+   "who": "elaina",
+   "text": "（从前门被请出来一次，已经够了。）",
+   "label": "leave"
+  },
+  {
+   "who": "narrator",
+   "text": "天窗的玻璃上映出她的样子。",
+   "label": "glass"
+  },
+  {
+   "who": "elaina",
+   "text": "帽子没歪，斗篷也好好的。只沾了点今天在屋顶上蹭的灰。"
+  },
+  {
+   "who": "elaina",
+   "text": "总不至于为了一点灰，就把人当成小孩吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "吃饭不打折，宝石是假的，旅馆说我是小孩。这个国家的人，看我的时候好像都在找什么东西。"
+  },
+  {
+   "who": "elaina",
+   "text": "帽子看一眼，再往下瞟一眼，脸色就变了。"
+  },
+  {
+   "who": "elaina",
+   "text": "先把这件事记下来。总觉得，哪里不对劲。"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_deskBell": "前台没有人。柜台上有一只铃",
+ "story.prompt.c_e2_bell": "摇铃",
+ "story.prompt.c_e2_bellAgain": "再摇一次",
+ "story.dlg.client.c_e2_deskBell_a": [
+  {
+   "who": "narrator",
+   "text": "前台空无一人。柜台上点着一根蜡烛，旁边放着一只黄铜小铃，铃舌上还缠着半截红线。"
+  },
+  {
+   "who": "elaina",
+   "text": "（刚才从梯子上下来那一下，摔得可真响。整栋楼大概都听见了。）"
+  },
+  {
+   "who": "elaina",
+   "text": "有人吗？我是来住店的。"
+  },
+  {
+   "who": "narrator",
+   "text": "没有回答。蜡烛的火苗晃了晃，又站直了。"
+  }
+ ],
+ "story.dlg.client.c_e2_deskBell_scorch": [
+  {
+   "who": "elaina",
+   "text": "（蜡烛啊……六岁那年，我学书里的人提灯走夜路，结果先把窗帘点着了。）"
+  },
+  {
+   "who": "elaina",
+   "text": "（家里窗框上那块焦痕，爸爸每次讲给客人听，火都会再大一点。）"
+  }
+ ],
+ "story.dlg.client.c_e2_deskBell_plain": [
+  {
+   "who": "elaina",
+   "text": "（人不在，蜡烛倒是点着。这家店的防火意识，真让人担心。）"
+  },
+  {
+   "who": "elaina",
+   "text": "（……不过蜡烛还很长。点上它的人，应该没走远。）"
+  }
+ ],
+ "story.dlg.client.c_e2_deskBell_ring1": [
+  {
+   "who": "narrator",
+   "text": "叮。……没有人应。"
+  },
+  {
+   "who": "elaina",
+   "text": "（这家店，是让客人自己给自己开房的吗？）"
+  }
+ ],
+ "story.dlg.client.c_e2_deskBell_ring2": [
+  {
+   "who": "narrator",
+   "text": "叮、叮。柜台底下“咚”地响了一声，像是有人一头撞上了木板。"
+  },
+  {
+   "who": "saya",
+   "text": "（柜台底下）呜……好痛……"
+  },
+  {
+   "who": "elaina",
+   "text": "……柜台底下有人吗？"
+  },
+  {
+   "who": "saya",
+   "text": "（柜台底下）没、没有人！这里一个人都没有！"
+  },
+  {
+   "who": "elaina",
+   "text": "没有人，倒是会喊疼。"
+  },
+  {
+   "who": "saya",
+   "text": "（柜台底下）……是、是老鼠在喊疼。"
+  },
+  {
+   "who": "saya",
+   "text": "（柜台底下）等等，这个声音……是今天屋顶上那位……您、您是来找我算账的吧？！"
+  },
+  {
+   "who": "saya",
+   "text": "（柜台底下）这个月的工钱还没发……瓦片的钱，能不能先欠着……"
+  },
+  {
+   "who": "elaina",
+   "text": "……我还什么都没说。"
+  },
+  {
+   "who": "narrator",
+   "text": "柜台底下又没了动静。只有一截黑色的披风角，正慢慢地往里缩。",
+   "choices": [
+    {
+     "text": "「我只是来住店的，不是坏人。」"
+    },
+    {
+     "text": "「再不出来，我就自己去找钥匙了。」"
+    },
+    {
+     "text": "「屋顶的瓦片，已经全修好了。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_deskBell_calm1": [
+  {
+   "who": "saya",
+   "text": "（柜台底下）坏人都是这么说的……"
+  },
+  {
+   "who": "elaina",
+   "text": "坏人一般不会规规矩矩地摇两次铃。"
+  }
+ ],
+ "story.dlg.client.c_e2_deskBell_calm2": [
+  {
+   "who": "saya",
+   "text": "（柜台底下）不、不行！钥匙是我的命根子！"
+  },
+  {
+   "who": "elaina",
+   "text": "那就出来，用你的命根子给我开一间房。"
+  }
+ ],
+ "story.dlg.client.c_e2_deskBell_calm3": [
+  {
+   "who": "saya",
+   "text": "（柜台底下）……房东还不知道瓦片的事吧？"
+  },
+  {
+   "who": "elaina",
+   "text": "只要你不说，他开春数瓦片的时候也数不出来。"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_mossPatch": "回到撞上屋顶的地方。用溯光看看那一刻发生了什么",
+ "story.quests.mages.steps.c_e2_drain": "莎雅在屋顶上查排水槽。你去下面，看看排水管口",
+ "story.quests.mages.steps.c_e2_yard": "屋檐下面的小院里堆着木箱。去下面找找",
+ "story.prompt.c_e2_crash": "回想撞上的那一刻",
+ "story.prompt.c_e2_drain": "看看排水管口",
+ "story.prompt.c_e2_crates": "看看木箱后面",
+ "story.prompt.c_e2_cat": "靠近那只猫",
+ "story.prompt.c_e2_shove": "把木箱推开",
+ "story.ep2.coach.moss": "用溯光（{rewind}）瞄准撞击的地方，按 {attack}",
+ "story.ep2.coach.crates": "用星线（{thread}）把木箱一个个挪开",
+ "story.ep2.coach.cat": "猫叼着亮晶晶的东西跑了。跟上它",
+ "story.ep2.coach.catHint": "猫在排水管那边。可以顺着管子爬上去，也可以骑扫帚",
+ "story.notes.c_e2_clue_roof.title": "思路 · 它留在了屋顶上",
+ "story.notes.c_e2_clue_roof.text": "溯光照出了瓦片滑下去的路，也照出了苔藓上一块干净的小印子。\n胸针一开始并没有跟着瓦片掉到街上。它在屋顶上躺过一阵子。",
+ "story.dlg.client.c_e2_mossPatch_a": [
+  {
+   "who": "narrator",
+   "text": "月光把屋顶照成了一片灰蓝。修好的瓦片看不出一点裂痕，好像下午什么都没有发生过。"
+  },
+  {
+   "who": "saya",
+   "text": "伊蕾娜小姐，灯借来了！旅馆的老板娘只肯借最小的那一盏……",
+   "act": "wave"
+  },
+  {
+   "who": "elaina",
+   "text": "够用了。胸针是在撞上的那一刻掉的。只要把那一刻倒回去看一眼……"
+  }
+ ],
+ "story.dlg.client.c_e2_mossPatch_seen": [
+  {
+   "who": "narrator",
+   "text": "银蓝色的光一圈圈倒着转。半空里浮出几道淡淡的线：是瓦片下午滑下去的路，一道道全都通向屋檐外面。"
+  },
+  {
+   "who": "narrator",
+   "text": "可是在两人摔倒的地方旁边，瓦缝里的青苔上，有一块指甲盖大小的地方是干净的。"
+  },
+  {
+   "who": "elaina",
+   "text": "……这里。有什么小东西在这里压过，压了好一阵子，苔藓才会这样。"
+  },
+  {
+   "who": "elaina",
+   "text": "也就是说，它没有跟着瓦片掉下去。至少一开始没有。"
+  },
+  {
+   "who": "saya",
+   "text": "那它是自己滚走的吗？顺着屋檐……掉进排水槽里？"
+  },
+  {
+   "who": "elaina",
+   "text": "有可能。去看看就知道了。"
+  }
+ ],
+ "story.dlg.client.c_e2_drain_a": [
+  {
+   "who": "saya",
+   "text": "排水槽我来看！伊蕾娜小姐看下面的管口！",
+   "act": "wave"
+  },
+  {
+   "who": "narrator",
+   "text": "排水管顺着墙从屋檐一直通到小院的墙角，管口下面积着一小摊泥水。"
+  },
+  {
+   "who": "elaina",
+   "text": "要是它滑进了排水槽，水一冲，最后就会落到这里。"
+  },
+  {
+   "who": "narrator",
+   "text": "她蹲下去，用魔杖拨开泥里的落叶。一片，两片……只拨出一颗不知是谁弄丢的纽扣。"
+  },
+  {
+   "who": "saya",
+   "text": "排水槽里只有落叶，还有一只旧拖鞋！……这到底是谁的拖鞋啊？"
+  },
+  {
+   "who": "elaina",
+   "text": "拖鞋的事先放一放。管口这边也没有。"
+  },
+  {
+   "who": "saya",
+   "text": "那、那拖鞋我先摆在屋檐上，说不定主人会来找……"
+  },
+  {
+   "who": "elaina",
+   "text": "排水槽里没有，管口也没有。看来它也没有顺着水走。"
+  }
+ ],
+ "story.dlg.client.c_e2_yard_a": [
+  {
+   "who": "saya",
+   "text": "我再去旁边的屋顶上看看！",
+   "act": "wave"
+  },
+  {
+   "who": "elaina",
+   "text": "那我看看那边的木箱。"
+  },
+  {
+   "who": "narrator",
+   "text": "小院的墙角堆着几只装过苹果的木箱。箱子后面，有什么东西在月光下闪了一下。"
+  }
+ ],
+ "story.dlg.client.c_e2_yard_cat": [
+  {
+   "who": "narrator",
+   "text": "最后一只箱子挪开的瞬间，一团黑影从缝里窜了出去——是一只黑猫，嘴里叼着一个亮晶晶的小东西。"
+  },
+  {
+   "who": "elaina",
+   "text": "等一下！那个是——"
+  },
+  {
+   "who": "saya",
+   "text": "猫！是猫！往排水管那边跑了！"
+  }
+ ],
+ "story.dlg.client.c_e2_yard_chase": [
+  {
+   "who": "saya",
+   "text": "它爬上去了！就在排水管顶上！"
+  },
+  {
+   "who": "elaina",
+   "text": "猫能走的路，人不一定走得了……算了，爬就爬吧。"
+  }
+ ],
+ "story.dlg.client.c_e2_yard_cap": [
+  {
+   "who": "narrator",
+   "text": "黑猫蹲在排水管顶上，打了个哈欠。叼着的东西从嘴里掉下来，在瓦片上叮叮当当滚了两圈。"
+  },
+  {
+   "who": "elaina",
+   "text": "……瓶盖。"
+  },
+  {
+   "who": "saya",
+   "text": "（屋顶上）找到了吗？",
+   "act": "wave"
+  },
+  {
+   "who": "elaina",
+   "text": "找到了一个瓶盖。你要的话，送给你。"
+  },
+  {
+   "who": "saya",
+   "text": "不、不用了……"
+  },
+  {
+   "who": "elaina",
+   "text": "……我也不要。"
+  },
+  {
+   "who": "saya",
+   "text": "没、没关系！还有好多屋顶没找呢，我们去看看那些亮晶晶的地方吧！"
+  },
+  {
+   "who": "elaina",
+   "text": "……嗯。"
+  }
+ ],
+ "story.dlg.client.c_e2_home_a": [
+  {
+   "who": "narrator",
+   "text": "回去的路上，扫帚一直往下沉，好像它也累了。"
+  },
+  {
+   "who": "elaina",
+   "text": "扫帚好沉。明明什么都没有多带。"
+  },
+  {
+   "who": "elaina",
+   "text": "找了一整晚，找到的只有一颗纽扣、一只拖鞋和一个瓶盖。"
+  },
+  {
+   "who": "elaina",
+   "text": "……先回去吃饭吧。肚子饿的时候，什么都想不明白。"
+  }
+ ],
+ "story.name.e2OldMage": "考了十一回的老魔法使",
+ "story.name.e2RivalA": "扎马尾的考生",
+ "story.name.e2RivalB": "戴眼镜的考生",
+ "story.name.e2Parent": "带孩子的母亲",
+ "story.name.e2Child": "她的孩子",
+ "story.quests.mages.steps.c_e2_dinner": "在旅馆的小食堂吃晚饭，顺便听听别的客人在聊什么",
+ "story.quests.mages.steps.c_e2_notice": "看看食堂墙上钉着的告示",
+ "story.prompt.c_e2_sit": "坐下吃饭",
+ "story.prompt.c_e2_listen": "凑近听听",
+ "story.prompt.c_e2_noticeRead": "看看告示",
+ "story.ep2.count.tables": "听到的传闻 {n}/3",
+ "story.dlg.client.c_e2_dinner_a": [
+  {
+   "who": "narrator",
+   "text": "旅馆一楼的小食堂里点着油灯，几张桌子都坐了人，说话声嗡嗡的。"
+  },
+  {
+   "who": "elaina",
+   "text": "今天一天，进城，撞人，修屋顶，被当成小孩，丢了胸针。……总之先吃饭。",
+   "choices": [
+    {
+     "text": "「最便宜的那碗汤。」"
+    },
+    {
+     "text": "「今晚最贵的那一道。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_dinner_soup": [
+  {
+   "who": "elaina",
+   "text": "旅费不知道还要撑多少天。汤就够了。"
+  }
+ ],
+ "story.dlg.client.c_e2_dinner_feast": [
+  {
+   "who": "elaina",
+   "text": "今天这种日子，不吃顿好的说不过去。"
+  }
+ ],
+ "story.dlg.client.c_e2_dinner_daze": [
+  {
+   "who": "narrator",
+   "text": "菜端上来了。她拿起叉子，又放下，又拿起来。"
+  },
+  {
+   "who": "elaina",
+   "text": "（吃饭的时候，我好像总会顺手摸一下胸口。……今天才发现这个习惯。）"
+  },
+  {
+   "who": "narrator",
+   "text": "等她回过神来，盘子已经空了。吃了什么，一口也想不起来。"
+  }
+ ],
+ "story.dlg.client.c_e2_table_oldMage": [
+  {
+   "who": "e2OldMage",
+   "text": "第十一回了……笔试我闭着眼都能考满分，可一上了天……",
+   "act": "shake_head"
+  },
+  {
+   "who": "e2OldMage",
+   "text": "小姑娘，你也是来考见习的？"
+  },
+  {
+   "who": "elaina",
+   "text": "不，我是来吃饭的。"
+  },
+  {
+   "who": "e2OldMage",
+   "text": "那就好。下午的实技是全体考生一起飞上天，用魔法互相把对方打下扫帚。最后一个还留在天上的，才算合格。"
+  },
+  {
+   "who": "elaina",
+   "text": "最后一个？那一场考试只有一个人能过？"
+  },
+  {
+   "who": "e2OldMage",
+   "text": "一场一个。不过不限次数。只要我还骑得动扫帚，总会轮到我。",
+   "act": "nod"
+  }
+ ],
+ "story.dlg.client.c_e2_table_rivals": [
+  {
+   "who": "e2RivalA",
+   "text": "下个星期，我第一个就把你打下去。"
+  },
+  {
+   "who": "e2RivalB",
+   "text": "上回是谁第一个掉进喷泉的？"
+  },
+  {
+   "who": "e2RivalA",
+   "text": "那是风向突然变了！"
+  },
+  {
+   "who": "e2RivalB",
+   "text": "考场上可不管风向。……说起来，上一场考上的是个东国来的小个子女孩吧？"
+  },
+  {
+   "who": "e2RivalA",
+   "text": "嗯。她姐姐好像也一直在考。就是这家旅馆前台那个。"
+  },
+  {
+   "who": "e2RivalB",
+   "text": "人倒是挺好的。就是一上天，就像晾衣绳上被风吹跑的被单。"
+  }
+ ],
+ "story.dlg.client.c_e2_table_parent": [
+  {
+   "who": "e2Parent",
+   "text": "互相打下扫帚……掉下来不会受伤吗？"
+  },
+  {
+   "who": "e2Child",
+   "text": "底下铺着大网！我看过的！"
+  },
+  {
+   "who": "e2Parent",
+   "text": "你什么时候去看的？"
+  },
+  {
+   "who": "e2Child",
+   "text": "……上个月。从钟楼上面偷偷看的。",
+   "act": "shy"
+  },
+  {
+   "who": "e2Parent",
+   "text": "等你个子比扫帚高了，再说考试的事。",
+   "act": "shake_head"
+  }
+ ],
+ "story.dlg.client.c_e2_notice_a": [
+  {
+   "who": "narrator",
+   "text": "墙上钉着一张告示，四个角被许多根图钉按得结结实实。"
+  },
+  {
+   "who": "narrator",
+   "text": "「见习魔女考试　每月一场。上午笔试，下午飞行实技。实技为空中混战，以最后留在空中者为合格，每场限一名。不限报考次数。下一场：七日后。」"
+  },
+  {
+   "who": "elaina",
+   "text": "一场只要一个人……难怪那位老先生考了十一回。"
+  },
+  {
+   "who": "elaina",
+   "text": "（前台那个女孩说过，她还没考上见习生。……她也是在考这个吧。）"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_lesson": "在前面带路，让沙耶跟着飞三圈：两圈转街巷里的四个弯，最后一圈沿峡谷飞上钟楼顶再回来",
+ "story.prompt.c_e2_lessonGo": "出发",
+ "story.ep2.count.bends": "第 {lap} 圈 · 转过的弯 {n}/4",
+ "story.ep2.count.lap": "第 {n}/3 圈",
+ "story.ep2.lesson.wait": "沙耶落在后面了。放慢一点，等她跟上",
+ "story.ep2.lesson.bend": "下一个弯在发光的地方",
+ "story.ep2.lesson.hint": "弯道离墙远一点，给后面的人留出余地",
+ "story.dlg.client.c_e2_lesson_a": [
+  {
+   "who": "elaina",
+   "text": "穿环之前，先做一件更简单的事。我在前面飞，你跟在后面。"
+  },
+  {
+   "who": "saya",
+   "text": "只是跟着……就可以了吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "我转，你就转；我低，你就低。别盯着扫帚柄，看我的肩膀和腰。身子往哪边沉，扫帚就往哪边去。"
+  },
+  {
+   "who": "saya",
+   "text": "肩膀和腰……好的！我一眼都不会眨的！"
+  },
+  {
+   "who": "elaina",
+   "text": "……眼睛还是要眨的。从南门进去，在城里转四个弯，再回到这片草地上空。一共三圈。"
+  },
+  {
+   "who": "saya",
+   "text": "三、三圈？"
+  },
+  {
+   "who": "elaina",
+   "text": "一圈是运气，两圈是开始，三圈才算你自己的。走吧。"
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_lap2": [
+  {
+   "who": "elaina",
+   "text": "再来一圈。转完四个弯，这次往上爬，到城顶那条大家都在飞的高航道上去，沿着它往西绕一段再下来。"
+  },
+  {
+   "who": "elaina",
+   "text": "高处风大，来往的扫帚也多。你跟近一点，别让别人插到我们中间。"
+  },
+  {
+   "who": "saya",
+   "text": "是！……刚才那个遮阳棚，回头我一定去跟它道歉！"
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_lane": [
+  {
+   "who": "saya",
+   "text": "好、好多人……送货的扫帚从旁边擦过去了！"
+  },
+  {
+   "who": "elaina",
+   "text": "别看他们，看我。我稳，你就稳。"
+  },
+  {
+   "who": "saya",
+   "text": "……您的肩膀，真的一点都不晃呢。"
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_kids2": [
+  {
+   "who": "e2KidB",
+   "text": "咦？她这次没撞。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "运、运气好而已！"
+  },
+  {
+   "who": "e2KidC",
+   "text": "小鸭子长大了一点点。"
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_lap3": [
+  {
+   "who": "elaina",
+   "text": "最后一圈，往上走。转完四个弯，沿着峡谷飞到钟楼顶上，再绕回来。"
+  },
+  {
+   "who": "saya",
+   "text": "钟楼顶！那么高……我、我只看您的肩膀和腰！"
+  },
+  {
+   "who": "elaina",
+   "text": "还有眼睛。记得眨。"
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_top": [
+  {
+   "who": "saya",
+   "text": "整座城……都在脚底下……屋顶是红的，街巷是蓝的……"
+  },
+  {
+   "who": "elaina",
+   "text": "看一眼就够了。往回飞，别停。"
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_bump": [
+  {
+   "who": "saya",
+   "text": "哇啊！对不起对不起——是遮阳棚，它自己凑过来的！"
+  },
+  {
+   "who": "elaina",
+   "text": "遮阳棚可不会自己凑过来。是我弯切得太贴了。下一个弯我离墙远一点。"
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_kids": [
+  {
+   "who": "e2KidA",
+   "text": "快看，尖帽子带着一只小鸭子在散步！"
+  },
+  {
+   "who": "e2KidB",
+   "text": "后面那只要撞墙啦！左边，左边！"
+  },
+  {
+   "who": "e2KidC",
+   "text": "小鸭子加油——"
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_b": [
+  {
+   "who": "narrator",
+   "text": "回到草地上时，那三个孩子已经抢先扒在了栅栏上。看样子，他们是从钟楼那边一路追着飞回来的。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "尖帽子！上次是我们让着你，别太得意了！",
+   "if": "var:ep2_race=won"
+  },
+  {
+   "who": "e2KidA",
+   "text": "尖帽子！欠我们的糖到底什么时候请？",
+   "if": "var:ep2_race!=won"
+  },
+  {
+   "who": "e2KidB",
+   "text": "后面那个姐姐，飞起来跟喝醉了一样。"
+  },
+  {
+   "who": "saya",
+   "text": "我、我才没喝醉……"
+  },
+  {
+   "who": "e2KidC",
+   "text": "可是，她最后一直跟到钟楼顶上了耶，一次都没掉队。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "那、那是因为尖帽子飞得慢！"
+  },
+  {
+   "who": "elaina",
+   "text": "（我可一点都没飞慢。）",
+   "choices": [
+    {
+     "text": "「三天以后再来看。她会飞得比你们都好。」"
+    },
+    {
+     "text": "「有空在这儿笑，不如下来一起练。」"
+    },
+    {
+     "text": "不理他们，转向沙耶。"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_c": [
+  {
+   "who": "e2KidA",
+   "text": "好啊！说话算话，三天以后我们来看！",
+   "if": "var:ep2_kids=promise"
+  },
+  {
+   "who": "e2KidA",
+   "text": "谁、谁要跟外地人一起练啊！……明天什么时候？",
+   "if": "var:ep2_kids=invite"
+  },
+  {
+   "who": "e2KidC",
+   "text": "她不理我们……",
+   "if": "var:ep2_kids=ignore"
+  },
+  {
+   "who": "narrator",
+   "text": "三个孩子吵吵嚷嚷地飞走了。栅栏上留下了六个小小的泥手印。"
+  },
+  {
+   "who": "saya",
+   "text": "伊蕾娜小姐，最后那一圈，我好像一直都看得见您的背影！"
+  },
+  {
+   "who": "elaina",
+   "text": "因为你一直跟在后面。第一圈你看的是遮阳棚。"
+  },
+  {
+   "who": "saya",
+   "text": "呜……那、那第二圈呢？"
+  },
+  {
+   "who": "elaina",
+   "text": "第二圈你看的是我。所以没撞。"
+  },
+  {
+   "who": "saya",
+   "text": "……！"
+  },
+  {
+   "who": "elaina",
+   "text": "接下来穿环。前面没有人带路了，你就想象我还在前面，照刚才那样转。"
+  },
+  {
+   "who": "saya",
+   "text": "想象伊蕾娜小姐在前面……好的！我会想象得清清楚楚的！"
+  },
+  {
+   "who": "elaina",
+   "text": "想象得太清楚，可别伸手去抓。"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_dawnRoof": "天还没亮。从房间的天窗爬到旅馆屋顶上去看看",
+ "story.quests.mages.steps.c_e2_breakfast": "下楼，和沙耶一起吃早饭",
+ "story.prompt.c_e2_skylight": "爬上屋顶",
+ "story.prompt.c_e2_breakfast": "下楼吃早饭",
+ "story.ep2.dawn.look": "骑上扫帚，远远跟着那个人影，看清楚是谁",
+ "story.ep2.dawn.near": "再靠近就会被发现了",
+ "story.dlg.client.c_e2_dawn_a": [
+  {
+   "who": "narrator",
+   "text": "第二天，伊蕾娜醒得比鸟还早。窗外的天是淡青色的，头顶的天窗半开着，有风从缝里钻进来。"
+  },
+  {
+   "who": "elaina",
+   "text": "……外面有扫帚的声音。这么早？"
+  }
+ ],
+ "story.dlg.client.c_e2_dawn_b": [
+  {
+   "who": "narrator",
+   "text": "那个人影又绕了一圈，在旅馆背后的阳台上轻轻落下，收起扫帚，推门进去了。"
+  },
+  {
+   "who": "elaina",
+   "text": "（四个弯，一个遮阳棚都没有碰到。……那是昨天我带人飞的那条线。）"
+  },
+  {
+   "who": "elaina",
+   "text": "……"
+  },
+  {
+   "who": "elaina",
+   "text": "（头发的颜色，个子的高矮，跟某个昨天转一个弯能撞两次墙的人，一模一样。）"
+  }
+ ],
+ "story.dlg.client.c_e2_dawn_c": [
+  {
+   "who": "narrator",
+   "text": "楼下的食堂里，沙耶端着两碗粥坐了过来，打了个大大的哈欠。"
+  },
+  {
+   "who": "saya",
+   "text": "早上好，伊蕾娜小姐！今天也请多指教！"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "「今天天亮前，屋顶上空有人在飞。」"
+    },
+    {
+     "text": "什么也不说，先喝粥。"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_dawn_said": [
+  {
+   "who": "saya",
+   "text": "诶？那、那一定是送早报的人吧！这个国家的人起得都很早的！",
+   "act": "surprised"
+  },
+  {
+   "who": "elaina",
+   "text": "送早报的人，会在同一条街上绕七圈吗？"
+  },
+  {
+   "who": "saya",
+   "text": "说不定……他迷路了？"
+  },
+  {
+   "who": "elaina",
+   "text": "嗯。说不定。"
+  }
+ ],
+ "story.dlg.client.c_e2_dawn_quiet": [
+  {
+   "who": "narrator",
+   "text": "伊蕾娜什么都没说。沙耶捧着碗，咕嘟咕嘟地喝着粥，嘴角沾了一粒米。"
+  },
+  {
+   "who": "saya",
+   "text": "伊蕾娜小姐？我脸上有东西吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "有。左边。"
+  }
+ ],
+ "story.dlg.client.c_e2_dawn_d": [
+  {
+   "who": "elaina",
+   "text": "吃完了就走吧。今天练急停。"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_coach": "退开一步，用嘴教：沙耶每次出手之前，告诉她该改哪里",
+ "story.prompt.c_e2_coachTalk": "给沙耶出主意",
+ "story.ep2.coach.round": "第 {n} 次 / 共 3 次",
+ "story.ep2.coach.over": "风从瓶子上面飞了过去",
+ "story.ep2.coach.weak": "风还没到屋脊就散了",
+ "story.ep2.coach.wide": "风偏到了瓶子旁边",
+ "story.ep2.coach.rattle": "瓶子叮叮当当地晃了起来——没有倒",
+ "story.dlg.client.c_e2_coach_a": [
+  {
+   "who": "elaina",
+   "text": "……好吧，换个办法。我不碰你了，就站在这里说。"
+  },
+  {
+   "who": "saya",
+   "text": "是、是！这样比较好！比较……能集中！"
+  },
+  {
+   "who": "elaina",
+   "text": "手腕一被碰到，你就僵成一根晾衣竿。"
+  },
+  {
+   "who": "saya",
+   "text": "因为您的手指好凉嘛……啊，不是说您不好！",
+   "act": "shy"
+  },
+  {
+   "who": "elaina",
+   "text": "记住，不是要吹倒它。要让它叮当地晃，晃完还站着。我师父当年就是拿瓶子这么磨我的。"
+  },
+  {
+   "who": "elaina",
+   "text": "出手之前，我告诉你一件事。只改那一件。"
+  }
+ ],
+ "story.dlg.client.c_e2_coach_r1": [
+  {
+   "who": "narrator",
+   "text": "沙耶举起魔杖。杖尖比瓶子高出一大截，几乎指着天上的云。"
+  },
+  {
+   "who": "saya",
+   "text": "瓶子在屋顶上，所以要往上吹……对吧？"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "「杖尖放低，对着瓶子的腰。」"
+    },
+    {
+     "text": "「用力一点。」"
+    },
+    {
+     "text": "「别看我，看瓶子。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_coach_r2": [
+  {
+   "who": "narrator",
+   "text": "这一次杖尖对准了，可是沙耶的肩膀缩着，像怕把谁吵醒似的。"
+  },
+  {
+   "who": "saya",
+   "text": "轻、轻一点……要是把瓶子吹碎了，会不会要赔钱……"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "「从肩膀推出去，不是从手指。」"
+    },
+    {
+     "text": "「再放低一点。」"
+    },
+    {
+     "text": "「深呼吸。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_coach_r3": [
+  {
+   "who": "narrator",
+   "text": "沙耶出手前，眼睛往伊蕾娜这边飞快地瞟了一下。"
+  },
+  {
+   "who": "saya",
+   "text": "这一次，您一定要好好看着哦。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "「看瓶子。我又不会跑掉。」"
+    },
+    {
+     "text": "「从肩膀推出去。」"
+    },
+    {
+     "text": "「快一点出手。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_coach_good": [
+  {
+   "who": "saya",
+   "text": "动了！瓶子动了！伊蕾娜小姐您看见了吗！",
+   "act": "cheer"
+  },
+  {
+   "who": "elaina",
+   "text": "看见了。只动了一下就是了。"
+  }
+ ],
+ "story.dlg.client.c_e2_coach_bad": [
+  {
+   "who": "saya",
+   "text": "呜……又不对……"
+  },
+  {
+   "who": "elaina",
+   "text": "是我说的不对。下一次换个说法。"
+  }
+ ],
+ "story.dlg.client.c_e2_coach_end": [
+  {
+   "who": "elaina",
+   "text": "三次里有{ep2_coach}次碰到了瓶子。昨天一次都没有。",
+   "if": "var:ep2_coach>=1"
+  },
+  {
+   "who": "elaina",
+   "text": "三次都没碰到。不过三次错得都不一样，说明你每次都改了。",
+   "if": "var:ep2_coach=0"
+  },
+  {
+   "who": "saya",
+   "text": "那……这算是进步了吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "算。瓶子会晃，不会倒，这才对。不过真正考试的时候，对手可不会站在屋脊上等你。"
+  },
+  {
+   "who": "elaina",
+   "text": "杖尖对着腰，从肩膀推，眼睛看着要吹的东西。三件事，少一件都不行。"
+  },
+  {
+   "who": "saya",
+   "text": "我会练的！练到不用想为止！明天，后天，大后天也练！"
+  },
+  {
+   "who": "narrator",
+   "text": "说这话的时候，沙耶的眼睛又往伊蕾娜这边瞟了一下。"
+  },
+  {
+   "who": "elaina",
+   "text": "……第三件，已经忘了吧。"
+  }
+ ],
+ "story.name.e2Scribe": "窗边的抄写员",
+ "story.name.e2Laundry": "晾衣服的太太",
+ "story.name.e2Guest": "大旅馆的客人",
+ "story.quests.mages.steps.c_e2_bill": "到旅馆柜台，和老板谈谈房钱的事",
+ "story.quests.mages.steps.c_e2_tray1": "把茶送到钟楼脚下峡谷街三楼的窗口",
+ "story.quests.mages.steps.c_e2_tray2": "把茶送到西城窄街上挂满衣服的阳台",
+ "story.quests.mages.steps.c_e2_tray3": "把茶送到大旅馆的屋顶露台",
+ "story.prompt.c_e2_billTalk": "谈谈房钱",
+ "story.prompt.c_e2_hatchTray": "从厨房窗口接过托盘",
+ "story.prompt.c_e2_deliver": "把茶递过去",
+ "story.ep2.tray.cups": "杯子 {n}/{of}",
+ "story.ep2.tray.slide": "转得太急，杯子在托盘上滑",
+ "story.ep2.tray.fell": "掉了一只杯子。回厨房窗口可以再拿一只",
+ "story.ep2.tray.calm": "托盘稳了一些：转弯时先放慢",
+ "story.ep2.tray.hint": "急转弯会让杯子滑出去。转弯之前先减速，弧线画大一点",
+ "story.dlg.client.c_e2_bill_a": [
+  {
+   "who": "innkeeper",
+   "text": "魔女小姐，早。房钱的事，沙耶跟我说了。"
+  },
+  {
+   "who": "innkeeper",
+   "text": "打折是不行的。规矩就是规矩，魔女也好，国王也好，一晚就是一晚。"
+  },
+  {
+   "who": "elaina",
+   "text": "那我付——"
+  },
+  {
+   "who": "innkeeper",
+   "text": "不过嘛，早上的茶点总是送不过来。这城里的客人，一个比一个住得高。"
+  },
+  {
+   "who": "innkeeper",
+   "text": "帮我送三趟，房钱减一半。怎么样？"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "「三趟，减一半。成交。」"
+    },
+    {
+     "text": "「三趟的话，减七成。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_bill_deal": [
+  {
+   "who": "innkeeper",
+   "text": "爽快。托盘在厨房窗口，茶我已经沏好了。"
+  }
+ ],
+ "story.dlg.client.c_e2_bill_haggle": [
+  {
+   "who": "innkeeper",
+   "text": "七成？哈哈哈！"
+  },
+  {
+   "who": "innkeeper",
+   "text": "……要是三趟一只杯子都没摔，就七成。摔一只，还是一半。"
+  },
+  {
+   "who": "elaina",
+   "text": "成交。"
+  }
+ ],
+ "story.dlg.client.c_e2_bill_b": [
+  {
+   "who": "innkeeper",
+   "text": "第一趟，钟楼脚下峡谷街的抄写员，三楼窗口。他一写起字来，就忘了自己还要喝茶。"
+  },
+  {
+   "who": "innkeeper",
+   "text": "托盘用你那根亮晶晶的线吊着走就行。急转弯的话，杯子可是会滑的。"
+  }
+ ],
+ "story.dlg.client.c_e2_tray1_a": [
+  {
+   "who": "e2Scribe",
+   "text": "啊……茶。对，我点过茶。什么时候点的来着……"
+  },
+  {
+   "who": "e2Scribe",
+   "text": "谢谢。你飞上来的时候，我还以为是哪一只鸽子迷了路。"
+  },
+  {
+   "who": "elaina",
+   "text": "鸽子可不会戴这么好看的帽子。"
+  },
+  {
+   "who": "e2Scribe",
+   "text": "说得也是。这条街上的人上下楼都不走楼梯，我搬来十年，扶手上的灰比我的书还厚。"
+  },
+  {
+   "who": "elaina",
+   "text": "那您为什么偏偏住三楼？"
+  },
+  {
+   "who": "e2Scribe",
+   "text": "因为窗外的风景好。……虽然我一直在看纸。"
+  }
+ ],
+ "story.dlg.client.c_e2_tray2_a": [
+  {
+   "who": "e2Laundry",
+   "text": "哎呀，从衣服底下钻过来的？没碰到我的床单吧？"
+  },
+  {
+   "who": "elaina",
+   "text": "一根线头都没碰到。"
+  },
+  {
+   "who": "e2Laundry",
+   "text": "那就好。上回送茶的小伙子，帽子上挂着我男人的袜子飞回去了。"
+  },
+  {
+   "who": "e2Laundry",
+   "text": "下回再来，顺手帮我把那件怎么也晾不干的斗篷捎下去。……开玩笑的，快走吧，茶要凉了。"
+  }
+ ],
+ "story.dlg.client.c_e2_tray3_a": [
+  {
+   "who": "narrator",
+   "text": "大旅馆的屋顶露台上铺着白桌布，风把桌布的一角掀起来又放下。"
+  },
+  {
+   "who": "e2Guest",
+   "text": "终于来了。……咦，送茶的是个小姑娘？"
+  },
+  {
+   "who": "elaina",
+   "text": "前天晚上，就是这家旅馆说我太小，不让我住的。"
+  },
+  {
+   "who": "e2Guest",
+   "text": "是吗？那他们可看走眼了。能端着一整套茶具在这种风里飞上来的人，可一点都不小。"
+  },
+  {
+   "who": "elaina",
+   "text": "……这句话，请务必帮我转告前台。"
+  }
+ ],
+ "story.dlg.client.c_e2_tray_end": [
+  {
+   "who": "innkeeper",
+   "text": "三趟都送到了？杯子一只都没少？",
+   "if": "var:ep2_cups=0"
+  },
+  {
+   "who": "innkeeper",
+   "text": "三趟都送到了。杯子嘛……算了算了，路上风大。",
+   "if": "var:ep2_cups!=0"
+  },
+  {
+   "who": "innkeeper",
+   "text": "说话算话，房钱减七成。",
+   "if": "var:ep2_cut=70"
+  },
+  {
+   "who": "innkeeper",
+   "text": "房钱减一半。",
+   "if": "var:ep2_cut=50"
+  },
+  {
+   "who": "elaina",
+   "text": "这么说的话，今天一早上赚的钱，比我在这个国家花出去的还多。"
+  },
+  {
+   "who": "innkeeper",
+   "text": "那可不一定。下午你不是还要去街上打听东西吗？打听东西，可是最费钱的。"
+  }
+ ],
+ "story.name.e2Sweeper": "扫街的老人",
+ "story.name.e2Mender": "补瓦的师傅",
+ "story.quests.mages.steps.c_e2_kidsChase": "屋顶上的孩子们不肯停下来。跟着他们飞一圈，追上了再问",
+ "story.quests.mages.steps.c_e2_kidsTalk": "在孩子们的屋顶上，问问撞人那天他们看见了什么",
+ "story.quests.mages.steps.c_e2_sweeper": "撞人那天，是谁把那条街扫干净的？去找扫街的人问问",
+ "story.quests.mages.steps.c_e2_mender": "爬上那片屋顶，问问补瓦的师傅",
+ "story.quests.mages.steps.c_e2_guardRule": "回城门问问守卫：进这个国家的规矩，到底是什么",
+ "story.quests.mages.steps.c_e2_think": "夜里回到房间，把打听到的事情摆在一起想一想",
+ "story.prompt.c_e2_kidsTalk": "问问孩子们",
+ "story.prompt.c_e2_sweeperTalk": "问问扫街的人",
+ "story.prompt.c_e2_menderTalk": "问问补瓦的人",
+ "story.prompt.c_e2_guardTalk": "问问守卫",
+ "story.prompt.c_e2_thinkOpen": "摊开笔记",
+ "story.clue.e2_tiles.title": "只有瓦片",
+ "story.clue.e2_tiles.text": "撞人那天，扫街的老人从那条街上扫起来的，只有碎瓦片。没有别的东西掉下来。",
+ "story.clue.e2_back.title": "回到屋顶的人",
+ "story.clue.e2_back.text": "魔女走了以后，有人又回到了那片屋顶上，在瓦片底下摸了好一阵。",
+ "story.clue.e2_rule.title": "城门的规矩",
+ "story.clue.e2_rule.text": "不会骑扫帚的人，进不了这个国家。每个人进城之前，都要在城门口飞给守卫看。",
+ "story.clue.e2_alone.title": "天亮前的人影",
+ "story.clue.e2_alone.text": "天还没亮，有人在街巷上空一圈一圈地飞，转弯干净，起落平稳，最后落在了旅馆后面的阳台上。",
+ "story.clue.e2_clumsy.title": "飞不好的女孩",
+ "story.clue.e2_clumsy.text": "屋顶上的孩子们说：旅馆那个姐姐飞得糟透了，转个弯都能撞墙，从来没好好飞过一次。",
+ "story.clue.e2_whisper.title": "老魔女说的话",
+ "story.clue.e2_whisper.text": "跟我撞在一起的那个女孩，从瓦片底下捡起了一样亮晶晶的东西。",
+ "story.board.e2_night.title": "胸针去了哪里",
+ "story.board.e2_night.end": "胸针没有掉到街上。有人回去拿走了它。那个人会飞，而且飞得很好。……可那个人是谁？",
+ "story.board.e2_night.fell": "那天从屋顶上掉下来的，是什么？",
+ "story.board.e2_night.fell.hint": "去问问扫那条街的人。",
+ "story.board.e2_night.back": "之后，有谁回到过那片屋顶？",
+ "story.board.e2_night.back.hint": "去问问补瓦的人。",
+ "story.board.e2_night.rule": "进这个国家，要满足什么条件？",
+ "story.board.e2_night.rule.hint": "去城门问问守卫。",
+ "story.board.e2_night.fly": "那个撞了我的人，真的不会飞吗？",
+ "story.board.e2_night.fly.hint": "想想天亮之前看到的那个人影。",
+ "story.dlg.client.c_e2_kidsChase_a": [
+  {
+   "who": "narrator",
+   "text": "市场上空，三把扫帚呼啸着掠过屋檐。是那几个屋顶上的孩子。"
+  },
+  {
+   "who": "elaina",
+   "text": "等一下！我有事想问你们。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "想问话？先追上我们再说！老规矩：钟楼顶上绕一圈，再回我们的屋顶！"
+  },
+  {
+   "who": "e2KidC",
+   "text": "尖帽子，加油——"
+  }
+ ],
+ "story.dlg.client.c_e2_kidsChase_top": [
+  {
+   "who": "e2KidC",
+   "text": "尖帽子追上来了！"
+  },
+  {
+   "who": "e2KidA",
+   "text": "快、快飞！往回飞！"
+  }
+ ],
+ "story.dlg.client.c_e2_kidsTalk_a": [
+  {
+   "who": "e2KidA",
+   "text": "呼……呼……行吧，算你追上了。上回是你运气好，这回我们可没让着你！",
+   "if": "var:ep2_race=won"
+  },
+  {
+   "who": "e2KidA",
+   "text": "呼……呼……行吧，算你追上了。不过比赛还是我们赢的！",
+   "if": "var:ep2_race!=won"
+  },
+  {
+   "who": "e2KidA",
+   "text": "要问什么？快问，我们还要去练翻跟头。"
+  },
+  {
+   "who": "elaina",
+   "text": "那天就在这片屋顶边上，我跟一个女孩撞在了一起。你们看见了吗？"
+  },
+  {
+   "who": "e2KidB",
+   "text": "看见了！我们就坐在这儿。哗啦一声，两个人一起滚下去，瓦片飞得到处都是。"
+  },
+  {
+   "who": "elaina",
+   "text": "撞之前呢？"
+  },
+  {
+   "who": "e2KidB",
+   "text": "撞之前……嗯……那个姐姐是从烟囱后面直直冲出来的。不转弯，也不减速，就像……"
+  },
+  {
+   "who": "e2KidC",
+   "text": "就像故意的。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "才不是故意的！旅馆那个姐姐飞得烂透了，转个弯都能撞墙。她要是能故意撞上谁，那才叫本事呢。"
+  },
+  {
+   "who": "elaina",
+   "text": "她一直都飞得那么……不好？"
+  },
+  {
+   "who": "e2KidA",
+   "text": "一直！从我们会飞那天起就一直！"
+  },
+  {
+   "who": "e2KidB",
+   "text": "……可是，进城的时候，大家都要飞给守卫看的吧？她是怎么进来的？"
+  },
+  {
+   "who": "e2KidA",
+   "text": "那、那肯定是那天运气好！"
+  },
+  {
+   "who": "elaina",
+   "text": "最后一个问题。那天，有没有什么亮晶晶的东西掉下来？一枚星星形状的胸针。"
+  },
+  {
+   "who": "e2KidC",
+   "text": "亮东西我们最喜欢了！要是掉下来，早就被我们捡走了。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "喂！……咳，我是说，捡到了也会还给你的。可是没有。我们后来下去找过一圈，只有碎瓦片。"
+  },
+  {
+   "who": "e2KidB",
+   "text": "扫街的爷爷什么都扫。你去问他吧，他就在那条街上。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "还有，三天以后的事别忘了！你说过她会飞得比我们好的！",
+   "if": "var:ep2_kids=promise"
+  },
+  {
+   "who": "e2KidA",
+   "text": "还有……明天的练习，我们会去的。不是想去，是顺路。",
+   "if": "var:ep2_kids=invite"
+  },
+  {
+   "who": "e2KidC",
+   "text": "尖帽子，下次别再不理我们了……",
+   "if": "var:ep2_kids=ignore"
+  }
+ ],
+ "story.dlg.client.c_e2_sweeper_a": [
+  {
+   "who": "e2Sweeper",
+   "text": "又是你啊，戴尖帽子的。今天的街可干净了，走路小心，别把它踩脏。"
+  },
+  {
+   "who": "elaina",
+   "text": "撞人那天的事，您还记得吗？"
+  },
+  {
+   "who": "e2Sweeper",
+   "text": "撞人那天？记得记得。哗啦啦一声，满街都是瓦片。"
+  },
+  {
+   "who": "elaina",
+   "text": "瓦片里，有没有一枚亮晶晶的胸针？星星形状的。"
+  },
+  {
+   "who": "e2Sweeper",
+   "text": "我扫了一辈子街，亮东西从来逃不过这把扫帚。那天簸箕里除了碎瓦，就是两片鸽子毛。"
+  },
+  {
+   "who": "elaina",
+   "text": "……一枚都没有？",
+   "choices": [
+    {
+     "text": "「您确定没有看漏？」",
+     "goto": "sure"
+    },
+    {
+     "text": "「那天，街上还有谁？」",
+     "goto": "who"
+    }
+   ]
+  },
+  {
+   "who": "e2Sweeper",
+   "text": "看漏？小姑娘，这把扫帚扫过国王的鞋印，也扫过魔女的帽檐。漏掉的只有灰。",
+   "label": "sure",
+   "goto": "said"
+  },
+  {
+   "who": "e2Sweeper",
+   "text": "卖花的，送信的，还有你们俩。旅馆那个丫头抱着腿坐在屋脊上，脸红得跟瓦片一个颜色。",
+   "label": "who"
+  },
+  {
+   "who": "e2Sweeper",
+   "text": "总之，一枚都没有。",
+   "label": "said"
+  },
+  {
+   "who": "e2Sweeper",
+   "text": "一枚都没有。东西要是掉在街上，早进我的簸箕了。要是没掉下来——那就还在上面。",
+   "act": "point"
+  }
+ ],
+ "story.dlg.client.c_e2_mender_a": [
+  {
+   "who": "e2Mender",
+   "text": "小心脚底下！新补的瓦还没压实。踩那根梁，对，就那根。"
+  },
+  {
+   "who": "elaina",
+   "text": "这片屋顶，是前几天被撞坏的那片吧。修好以后，还有谁上来过吗？"
+  },
+  {
+   "who": "e2Mender",
+   "text": "怪就怪在这儿。你们俩修完那天傍晚，我上来验工，瓦片底下有人翻过的痕迹。"
+  },
+  {
+   "who": "e2Mender",
+   "text": "一片一片揭开，又一片一片盖回去。盖得还挺仔细，比我徒弟强。"
+  },
+  {
+   "who": "e2Mender",
+   "text": "我徒弟说是野猫干的。野猫可不会把瓦片按原样盖回去，连缝都对得整整齐齐。"
+  },
+  {
+   "who": "elaina",
+   "text": "看见是谁了吗？"
+  },
+  {
+   "who": "e2Mender",
+   "text": "没看见脸。只看见一个人影从屋檐上直接跳下去，扫帚一接，拐个弯就没了。利落得很。"
+  },
+  {
+   "who": "elaina",
+   "text": "那天傍晚，大概是什么时候？"
+  },
+  {
+   "who": "e2Mender",
+   "text": "太阳刚落到钟楼后面。那个时辰，家家户户都在做晚饭，街上没什么人抬头。"
+  },
+  {
+   "who": "elaina",
+   "text": "利落得很……"
+  },
+  {
+   "who": "e2Mender",
+   "text": "嗯，比我年轻的时候还利落。这城里飞得那么干净的人，可没几个。"
+  }
+ ],
+ "story.dlg.client.c_e2_guard_a": [
+  {
+   "who": "gateGuard",
+   "text": "又见面了，魔女小姐。这次是要出城吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "不。想再问一遍进城的规矩。不会飞的人，真的一个都进不来？"
+  },
+  {
+   "who": "gateGuard",
+   "text": "在别的国家，规矩是写在纸上的。在我们这儿，规矩是飞的。飞不起来，规矩就不让你进门。"
+  },
+  {
+   "who": "gateGuard",
+   "text": "一个都进不来。每个人都要在门洞前飞一圈给我们看。商人也好，考生也好，在旅馆做工的人也好。"
+  },
+  {
+   "who": "elaina",
+   "text": "在旅馆做工的人也一样？"
+  },
+  {
+   "who": "gateGuard",
+   "text": "当然。好几年前，有一对从东边来的姐妹，就是我亲自考的。两个人都飞得规规矩矩，我还夸过她们呢。"
+  },
+  {
+   "who": "elaina",
+   "text": "规规矩矩……转弯的时候，没有晃？"
+  },
+  {
+   "who": "gateGuard",
+   "text": "一点都没晃。考过那么多人，飞得那么端正的小姑娘，我记得清清楚楚。怎么，你认识她们？"
+  },
+  {
+   "who": "elaina",
+   "text": "（认识。说不定，比她自己以为的还要认识一点。）"
+  },
+  {
+   "who": "elaina",
+   "text": "……谢谢。这就够了。"
+  }
+ ],
+ "story.dlg.client.c_e2_think_a": [
+  {
+   "who": "narrator",
+   "text": "夜里，伊蕾娜在房间的小桌上摊开了旅行笔记。今天打听来的事，一件一件写在纸片上。"
+  },
+  {
+   "who": "narrator",
+   "text": "扫街的老人，补瓦的师傅，城门的守卫，屋顶上的孩子们。纸片在桌上排成了一排。"
+  },
+  {
+   "who": "elaina",
+   "text": "孩子们说她飞不好。守卫说她飞得端正。补瓦的师傅说，那个人影利落得很。"
+  },
+  {
+   "who": "elaina",
+   "text": "三个人说的，像是三个不同的人。……把知道的摆出来，不知道的空着。别人说的，和我自己看见的，分开放。"
+  }
+ ],
+ "story.dlg.client.c_e2_think_b": [
+  {
+   "who": "elaina",
+   "text": "纸片上能连起来的，都连起来了。只差一个名字。"
+  },
+  {
+   "who": "elaina",
+   "text": "……心里想写的那个名字，还没有证据。没有证据的猜测，只是坏心眼。明天去问一个真正看见了的人。"
+  },
+  {
+   "who": "narrator",
+   "text": "她吹熄了灯。走廊尽头，沙耶的房门底下还透着一线光。"
+  }
+ ],
+ "story.dlg.client.e2_fly_doubt": [
+  {
+   "who": "elaina",
+   "text": "「飞不好」是别人说的。我自己亲眼看见的，又是什么？"
+  }
+ ],
+ "story.dlg.client.e2_brooch_doubt": [
+  {
+   "who": "elaina",
+   "text": "……这两件事接不上。换一张想想。"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_coin": "暗巷里的老魔女在等着。先想好：这个消息值多少钱",
+ "story.quests.mages.steps.c_e2_lastSlot": "把纸片重新排一排：从瓦片底下捡走胸针的，是谁",
+ "story.prompt.c_e2_purse": "摸摸钱袋",
+ "story.ep2.coin.purse": "钱袋里：金币 1 枚，银币若干",
+ "story.board.e2_brooch.title": "是谁拿走了胸针",
+ "story.board.e2_brooch.end": "捡走胸针的，是跟我撞在一起的那个女孩。天亮前一个人飞得那么好的，也是她。……那她为什么要装作不会飞？",
+ "story.board.e2_brooch.who": "从瓦片底下捡起亮东西的，是谁？",
+ "story.board.e2_brooch.who.hint": "老魔女刚才说的话。",
+ "story.board.e2_brooch.how": "她一个人回得去那片屋顶吗？",
+ "story.board.e2_brooch.how.hint": "想想天亮之前看到的那个人影。",
+ "story.board.e2_brooch.when": "她是什么时候回去的？",
+ "story.board.e2_brooch.when.hint": "补瓦的人说，修完那天傍晚，有人翻过瓦片。",
+ "story.dlg.client.c_e2_coin_a": [
+  {
+   "who": "narrator",
+   "text": "暗巷尽头，老婆婆坐在一只倒扣的木桶上，晒着从屋檐缝里漏下来的一小块太阳。"
+  },
+  {
+   "who": "narrator",
+   "text": "她脚边的台阶上搁着一只钱袋，鼓得像一只吃饱的猫。"
+  },
+  {
+   "who": "elaina",
+   "text": "（这里的生意，好像比珠宝店还好。）"
+  },
+  {
+   "who": "elaina",
+   "text": "（钱袋里只剩一枚金币了。卖消息的人，大概不会只要一个笑脸。）",
+   "choices": [
+    {
+     "text": "把金币攥在手心里，先不拿出来。"
+    },
+    {
+     "text": "把金币放在最上面，好拿。"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_brooch_a": [
+  {
+   "who": "narrator",
+   "text": "金币收进了口袋。老婆婆胸前的胸针跟着晃了一下，在阴影里闪了闪。"
+  },
+  {
+   "who": "oldWitch",
+   "text": "攥得那么紧，我还以为你要跟我讨价还价到天黑呢。",
+   "if": "var:ep2_coin=held"
+  },
+  {
+   "who": "oldWitch",
+   "text": "放在最上面……爽快的孩子，嘻嘻，会吃亏的。",
+   "if": "var:ep2_coin=ready"
+  },
+  {
+   "who": "elaina",
+   "text": "您的胸针……背面刻着字吧。"
+  },
+  {
+   "who": "oldWitch",
+   "text": "刻过。早就磨平了。嘻嘻，戴得太久，连名字都戴没了。"
+  },
+  {
+   "who": "narrator",
+   "text": "老婆婆把胸针翻过来给她看。背面只剩几道浅浅的划痕，比正面还要光滑。"
+  },
+  {
+   "who": "elaina",
+   "text": "您也是在这个国家考的吗？"
+  },
+  {
+   "who": "oldWitch",
+   "text": "考了好多回呢。那时候考场在城外的草地上，风比现在大。"
+  },
+  {
+   "who": "elaina",
+   "text": "好多回……那最后呢？"
+  },
+  {
+   "who": "oldWitch",
+   "text": "考上了。飞了几十年，飞累了，就落回这条巷子晒太阳。"
+  },
+  {
+   "who": "oldWitch",
+   "text": "小魔女，名字丢了不要紧，胸针丢了也找得回来。要紧的是，别把自己弄丢。"
+  },
+  {
+   "who": "elaina",
+   "text": "……这句话也收金币吗？"
+  },
+  {
+   "who": "oldWitch",
+   "text": "这句白送。嘻嘻嘻。"
+  },
+  {
+   "who": "elaina",
+   "text": "（她刚才在我耳边说的那句话……把纸片摊开，排一排吧。）"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_opening": "回到房间。今晚要说的话，先想好怎么开口",
+ "story.quests.mages.steps.c_e2_conjure": "在掌心画一个小小的光圈，把帽子变出来",
+ "story.prompt.c_e2_mirror": "对着窗玻璃想一想",
+ "story.prompt.c_e2_circle": "画出光圈",
+ "story.ep2.conjure.cast": "对着光圈施一次魔法（任意元素）",
+ "story.ep2.conjure.hint": "光圈就在面前。看着它，再施一次魔法",
+ "story.dlg.client.c_e2_opening_a": [
+  {
+   "who": "narrator",
+   "text": "房间里只点着一盏小灯。窗玻璃上映出一个戴三角帽的女孩，表情比平时还要淡。"
+  },
+  {
+   "who": "elaina",
+   "text": "证据没有，猜测倒是一大堆。明天就要走了，今晚总得说出来。"
+  },
+  {
+   "who": "elaina",
+   "text": "说起来也奇怪。东西被拿走的是我，睡不着的也是我。"
+  },
+  {
+   "who": "elaina",
+   "text": "那孩子每天早上跟我说「早安」的时候，心里到底在想什么呢。"
+  },
+  {
+   "who": "narrator",
+   "text": "玻璃里的女孩皱了皱眉。伊蕾娜把眉头抚平，玻璃里的那个也跟着抚平了。"
+  },
+  {
+   "who": "elaina",
+   "text": "先练习一下。……「沙耶，我们谈一谈。」"
+  },
+  {
+   "who": "elaina",
+   "text": "不行，像是要训话的老师。"
+  },
+  {
+   "who": "elaina",
+   "text": "「沙耶，你有没有什么事情瞒着我？」……更糟了，像在审犯人。"
+  },
+  {
+   "who": "elaina",
+   "text": "我只是个路过的旅人，又不是这个国家的法官。"
+  },
+  {
+   "who": "elaina",
+   "text": "……怎么开口呢。",
+   "choices": [
+    {
+     "text": "慢慢来。先让她自己说。"
+    },
+    {
+     "text": "直接说。绕弯子对谁都不好。"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_opening_gentle": [
+  {
+   "who": "elaina",
+   "text": "先不提胸针。问问她考试的事，问问她妹妹。等她自己愿意开口。"
+  },
+  {
+   "who": "elaina",
+   "text": "要是她一直不说……那就再等一等。我本来就是一个很有耐心的人。"
+  }
+ ],
+ "story.dlg.client.c_e2_opening_direct": [
+  {
+   "who": "elaina",
+   "text": "一句话就够了：把胸针还给我。她要哭就让她哭，我不会心软的。"
+  },
+  {
+   "who": "elaina",
+   "text": "……大概不会。"
+  }
+ ],
+ "story.dlg.client.c_e2_conjure_a": [
+  {
+   "who": "elaina",
+   "text": "等一下。眼睛闭上。"
+  },
+  {
+   "who": "saya",
+   "text": "诶？是、是要弹额头吗……我、我做好准备了……",
+   "act": "surprised"
+  },
+  {
+   "who": "elaina",
+   "text": "不弹。……这次不弹。"
+  },
+  {
+   "who": "saya",
+   "text": "「这次」是什么意思啊……"
+  },
+  {
+   "who": "saya",
+   "text": "闭、闭上了。真的闭上了。"
+  },
+  {
+   "who": "elaina",
+   "text": "睫毛在抖。"
+  },
+  {
+   "who": "saya",
+   "text": "那是睫毛自己要抖的！"
+  },
+  {
+   "who": "elaina",
+   "text": "（在空气里画一个圈。小一点，再小一点……刚好放得下一样东西就够了。）"
+  }
+ ],
+ "story.dlg.client.c_e2_conjure_miss": [
+  {
+   "who": "elaina",
+   "text": "（光圈晃了一下，又缩回去了。……对准一点。）"
+  }
+ ],
+ "story.dlg.client.c_e2_conjure_b": [
+  {
+   "who": "narrator",
+   "text": "光圈慢慢张开，像一朵在夜里开的花。花心里，有什么东西正一点一点地成形。"
+  },
+  {
+   "who": "saya",
+   "text": "……伊蕾娜小姐？眼皮外面好亮。"
+  },
+  {
+   "who": "elaina",
+   "text": "不许偷看。马上就好。"
+  },
+  {
+   "who": "narrator",
+   "text": "先是一圈宽宽的帽檐，再是尖尖的帽顶。最后，帽尖轻轻往一边歪了一下。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……歪了。算了，歪一点才好看。）"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_jeweller": "出城之前，再去一趟珠宝店",
+ "story.quests.mages.steps.c_e2_stones": "验一验托盘上的三颗宝石：先用火烤热，再浇冷水或浸进水碗，玻璃会裂",
+ "story.prompt.c_e2_jewellerTalk": "和老板说话",
+ "story.prompt.c_e2_trayLook": "看看托盘",
+ "story.prompt.c_e2_bowl": "把烤热的宝石浸进水碗",
+ "story.ep2.stones.hot": "烤热了。趁热浇水，或者浸进旁边的水碗",
+ "story.ep2.stones.steam": "嗤——冒起一阵白汽，宝石还是透亮的",
+ "story.ep2.stones.crack": "咔。表面裂开了细纹：是玻璃",
+ "story.ep2.stones.dry": "风吹干了水，颜色透了出来",
+ "story.ep2.stones.hint": "先用火烤热一颗，再趁热浇上水，或者把它浸进水碗",
+ "story.ep2.stones.count": "验过的宝石 {n}/3",
+ "story.dlg.client.c_e2_jeweller_a": [
+  {
+   "who": "narrator",
+   "text": "门铃一响，柜台后面的老板抬起头，愣了一下，随即满脸堆笑。"
+  },
+  {
+   "who": "jeweller",
+   "text": "哎呀呀，这不是魔女大人吗！快请进，快请进。"
+  },
+  {
+   "who": "narrator",
+   "text": "老板的目光落在她胸前的星辰胸针上，腰一下子弯成了一张弓。"
+  },
+  {
+   "who": "jeweller",
+   "text": "要喝杯茶吗？南边运来的好茶叶，正配您这样的贵客。"
+  },
+  {
+   "who": "elaina",
+   "text": "（上一次，他先看天平，再看我的领口。这一次，他只看领口。）"
+  },
+  {
+   "who": "elaina",
+   "text": "茶就不必了。"
+  },
+  {
+   "who": "elaina",
+   "text": "前几天，您说我的宝石是假的。"
+  },
+  {
+   "who": "jeweller",
+   "text": "那、那是误会！光线不好，光线不好……"
+  },
+  {
+   "who": "elaina",
+   "text": "今天的光线倒是很好。"
+  },
+  {
+   "who": "jeweller",
+   "text": "是啊是啊！所以今天一眼就看出来了，您那颗可是上等货！"
+  },
+  {
+   "who": "elaina",
+   "text": "一眼可不够。当着面验一次吧。用魔法，不用光线。"
+  },
+  {
+   "who": "jeweller",
+   "text": "……请、请便。"
+  },
+  {
+   "who": "narrator",
+   "text": "他端出一只黑丝绒托盘，摆上三颗宝石：她的那一颗，橱窗里最贵的那一颗，还有一颗他说是镇店之宝的。"
+  },
+  {
+   "who": "jeweller",
+   "text": "这颗绿的是我父亲传下来的。别的不敢说，这颗我拿脑袋担保。"
+  },
+  {
+   "who": "elaina",
+   "text": "脑袋就不用了。待会儿要是裂了一颗，您别心疼就好。"
+  }
+ ],
+ "story.dlg.client.c_e2_stones_bowl": [
+  {
+   "who": "jeweller",
+   "text": "旁边那碗是今早刚打上来的井水，凉得很。您……尽管用。"
+  }
+ ],
+ "story.dlg.client.c_e2_stones_glass": [
+  {
+   "who": "jeweller",
+   "text": "这、这颗是橱窗里的……怎么会……"
+  },
+  {
+   "who": "narrator",
+   "text": "红色的那颗爬满了细细的裂纹，像结了霜的窗户。"
+  },
+  {
+   "who": "elaina",
+   "text": "热的东西突然遇冷，玻璃会裂，真正的宝石不会。这是我师父教的。"
+  },
+  {
+   "who": "jeweller",
+   "text": "可是它在橱窗里摆了三年，三年都闪闪发亮……"
+  },
+  {
+   "who": "elaina",
+   "text": "您每天看着它，竟然没发现吗？"
+  },
+  {
+   "who": "jeweller",
+   "text": "卖给我的那个人，胸前别着一枚亮闪闪的徽章，说话又客气……"
+  },
+  {
+   "who": "elaina",
+   "text": "原来如此。您看东西，先看的是拿着它的人。"
+  },
+  {
+   "who": "jeweller",
+   "text": "……"
+  }
+ ],
+ "story.dlg.client.c_e2_stones_end": [
+  {
+   "who": "jeweller",
+   "text": "是小店有眼无珠！您的宝石是真的，成色比我店里的都好。"
+  },
+  {
+   "who": "jeweller",
+   "text": "这样吧，您那颗宝石，我按三倍……不，按五倍的价钱收！"
+  },
+  {
+   "who": "elaina",
+   "text": "前几天还是玻璃，今天就值五倍了。这颗宝石长得可真快。"
+  },
+  {
+   "who": "narrator",
+   "text": "老板对着胸针深深鞠了一躬。比起她本人，他似乎更想对那枚胸针道歉。"
+  },
+  {
+   "who": "elaina",
+   "text": "……",
+   "choices": [
+    {
+     "text": "「下次看人之前，先看看宝石。」"
+    },
+    {
+     "text": "「道歉的话，对着我说。」"
+    },
+    {
+     "text": "「橱窗里那颗，记得换下来。」"
+    }
+   ]
+  }
+ ],
+ "story.dlg.client.c_e2_stones_reply": [
+  {
+   "who": "jeweller",
+   "text": "是、是，下次一定先看宝石……",
+   "if": "var:ep2_stones=gem"
+  },
+  {
+   "who": "elaina",
+   "text": "宝石就在您手边。看一眼，不费事的。",
+   "if": "var:ep2_stones=gem"
+  },
+  {
+   "who": "jeweller",
+   "text": "对、对不起！魔女小姐，对不起！",
+   "if": "var:ep2_stones=me"
+  },
+  {
+   "who": "narrator",
+   "text": "老板的腰弯得更低了，眼睛却还是忍不住往胸针那边瞟。",
+   "if": "var:ep2_stones=me"
+  },
+  {
+   "who": "jeweller",
+   "text": "今天就换！马上就换！",
+   "if": "var:ep2_stones=window"
+  },
+  {
+   "who": "elaina",
+   "text": "换成真的。或者在下面写上「玻璃」两个字，也算诚实。",
+   "if": "var:ep2_stones=window"
+  },
+  {
+   "who": "elaina",
+   "text": "那么，宝石我不卖了。告辞。"
+  },
+  {
+   "who": "jeweller",
+   "text": "诶？可、可是五倍的价钱……"
+  },
+  {
+   "who": "elaina",
+   "text": "它在我口袋里待惯了。再说，我也不想让它在您的橱窗里挨着玻璃。"
+  },
+  {
+   "who": "narrator",
+   "text": "门铃又响了一声。早晨的街上已经有了人声，胸针在太阳底下亮了一下。"
+  },
+  {
+   "who": "elaina",
+   "text": "（胸针还是那枚胸针，我也还是我。变了的，只有他的眼睛。）"
+  }
+ ],
+ "story.quests.mages.steps.c_e2_mockCall": "出城之前，去训练草地找沙耶。临别礼物是一场模拟考试",
+ "story.quests.mages.steps.c_e2_mock": "模拟考试：用风把别人吹下扫帚，留到最后",
+ "story.prompt.c_e2_mockTalk": "和沙耶说话",
+ "story.ep2.mock.go": "模拟考试开始！用风魔法把对手吹下扫帚",
+ "story.ep2.mock.left": "还在天上的人 {n}",
+ "story.ep2.mock.out": "{who} 落地了",
+ "story.ep2.mock.fell": "你被吹下来了！落地之前把扫帚叫回来，还能再上一次",
+ "story.ep2.mock.final": "只剩你和沙耶了",
+ "story.ep2.mock.hint": "先往高处飞。等别人互相缠斗时，从上面吹下去",
+ "story.dlg.client.c_e2_mock_a": [
+  {
+   "who": "elaina",
+   "text": "沙耶。我走之前，送你一样东西：一场模拟考试。"
+  },
+  {
+   "who": "saya",
+   "text": "模、模拟考试？"
+  },
+  {
+   "who": "saya",
+   "text": "我还以为……您会送我一本书，或者一句很厉害的话之类的。"
+  },
+  {
+   "who": "elaina",
+   "text": "书太重了。很厉害的话，我留着以后用。"
+  },
+  {
+   "who": "elaina",
+   "text": "第二场考试的样子。大家一起飞上天，用风把别人吹下扫帚，最后留在天上的人赢。"
+  },
+  {
+   "who": "saya",
+   "text": "可是只有我们两个人的话，就不算混战了吧……"
+  },
+  {
+   "who": "narrator",
+   "text": "话音没落，栅栏后面就冒出了三个脑袋。扫帚比人先翻了过来。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "我们也要考！",
+   "if": "var:ep2_kids!=ignore"
+  },
+  {
+   "who": "e2KidA",
+   "text": "喂，听说你们要比吹人下扫帚？算我们一个！",
+   "if": "var:ep2_kids=ignore"
+  },
+  {
+   "who": "e2KidB",
+   "text": "三天到了！说好的！",
+   "if": "var:ep2_kids=promise"
+  },
+  {
+   "who": "e2KidC",
+   "text": "我们练过了！",
+   "if": "var:ep2_kids=invite"
+  },
+  {
+   "who": "elaina",
+   "text": "……来得正好。五个人，才像个考场。"
+  },
+  {
+   "who": "saya",
+   "text": "伊蕾娜小姐。我想认真考。就当今天是真的那一场。"
+  },
+  {
+   "who": "saya",
+   "text": "妹妹上一场就考上了。我这个当姐姐的，总不能一直站在地上仰着头看。"
+  },
+  {
+   "who": "elaina",
+   "text": "本来就是这个意思。"
+  },
+  {
+   "who": "elaina",
+   "text": "规矩是这样：被吹下扫帚的人，落地前把扫帚叫回来，然后在草地上待着。不许打人，不许用火。"
+  },
+  {
+   "who": "e2KidC",
+   "text": "被、被吹下来的话，会不会很疼？"
+  },
+  {
+   "who": "elaina",
+   "text": "扫帚会接住你，草地也很软。……大概。"
+  },
+  {
+   "who": "elaina",
+   "text": "我被吹下来的话，可以重新上去一次。毕竟我是考官。"
+  },
+  {
+   "who": "saya",
+   "text": "那、那不公平！"
+  },
+  {
+   "who": "e2KidB",
+   "text": "就是就是！考官耍赖！"
+  },
+  {
+   "who": "elaina",
+   "text": "考试本来就不公平。正式那天，也没有人会对你们公平。走吧。"
+  }
+ ],
+ "story.dlg.client.c_e2_mock_kidout": [
+  {
+   "who": "e2KidA",
+   "text": "哇啊——！",
+   "if": "var:ep2_mockout=e2KidA"
+  },
+  {
+   "who": "e2KidB",
+   "text": "护目镜掉了！等一下！",
+   "if": "var:ep2_mockout=e2KidB"
+  },
+  {
+   "who": "e2KidC",
+   "text": "我、我自己下来的！",
+   "if": "var:ep2_mockout=e2KidC"
+  }
+ ],
+ "story.dlg.client.c_e2_mock_final": [
+  {
+   "who": "saya",
+   "text": "只剩我们两个了。"
+  },
+  {
+   "who": "elaina",
+   "text": "嗯。这一阵风，我可不会让你。"
+  }
+ ],
+ "story.dlg.client.c_e2_mock_win": [
+  {
+   "who": "narrator",
+   "text": "沙耶的扫帚打了个旋，她抱着扫帚柄慢慢落到了草地上。"
+  },
+  {
+   "who": "saya",
+   "text": "输了……可是，我刚才那一下，是不是吹到您了？"
+  },
+  {
+   "who": "elaina",
+   "text": "吹到了。帽子差点飞走。"
+  },
+  {
+   "who": "saya",
+   "text": "真的吗！"
+  },
+  {
+   "who": "elaina",
+   "text": "第一次干干净净的一阵风。正式考试的时候，就照着这一下来。"
+  }
+ ],
+ "story.dlg.client.c_e2_mock_lose": [
+  {
+   "who": "narrator",
+   "text": "一阵风正正地撞在伊蕾娜的扫帚上。她在空中翻了半圈，把扫帚叫回手里，落在草地上。"
+  },
+  {
+   "who": "saya",
+   "text": "吹、吹下来了……我把伊蕾娜小姐吹下来了！"
+  },
+  {
+   "who": "elaina",
+   "text": "……嗯。干干净净的一阵风。"
+  },
+  {
+   "who": "elaina",
+   "text": "正式考试的时候，就照着这一下来。别回头看我。"
+  }
+ ],
+ "story.dlg.client.c_e2_mock_end": [
+  {
+   "who": "narrator",
+   "text": "五把扫帚横七竖八地躺在草地上，五个人都在喘气。"
+  },
+  {
+   "who": "e2KidA",
+   "text": "下次考试，我们也去！",
+   "if": "var:ep2_kids!=ignore"
+  },
+  {
+   "who": "e2KidC",
+   "text": "沙耶姐姐最后那一下，好帅！"
+  },
+  {
+   "who": "e2KidB",
+   "text": "……谁看见我的护目镜了？"
+  },
+  {
+   "who": "saya",
+   "text": "伊蕾娜小姐。正式考试那天……您已经不在这里了吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "嗯。所以今天这一场，你要记牢一点。"
+  },
+  {
+   "who": "saya",
+   "text": "我会考上的。考上了，就写信告诉您。……啊，可是不知道该寄到哪里。"
+  },
+  {
+   "who": "elaina",
+   "text": "我自己也不知道。你只管考上，消息总会传到我耳朵里的。"
+  },
+  {
+   "who": "saya",
+   "text": "下一次，我一定靠自己的风把您吹下来！",
+   "if": "var:ep2_mock=won"
+  },
+  {
+   "who": "saya",
+   "text": "刚才那一阵风……我会一直记着它的感觉。",
+   "if": "var:ep2_mock=lost"
+  },
+  {
+   "who": "narrator",
+   "text": "太阳完全升起来了。城门上的钟还没有响。"
+  },
+  {
+   "who": "saya",
+   "text": "伊蕾娜小姐。我送您到城门吧。"
+  }
+ ]
+}

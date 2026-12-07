@@ -25,5 +25,25 @@
       "who": "narrator",
       "text": "风从花海那头吹过来，把三种颜色揉在一起。"
     }
-  ]
+  ],
+  "story.kit.hint.cast_at": "别急，先瞄准，再看准了出手。",
+  "story.kit.hint.carry_to": "用星线把它拎起来，送到地方再松手。",
+  "story.kit.hint.tie": "把两样东西凑得再近一点，等星结亮起来再松手。",
+  "story.kit.hint.rewind": "溯光要对着碎掉的地方点。",
+  "story.kit.hint.lead": "飞慢一点，转弯放宽一点，后面的人才跟得上。",
+  "story.kit.hint.follow_trail": "痕迹往那边去了。回到路上，跟着走。",
+  "story.kit.hint.listen": "站近一点，安静地听。别打断她们。",
+  "story.kit.hint.deduce": "想想每张卡片说的是什么，再放到问题下面。",
+  "story.kit.listen.interrupt": "说话声停了，有人朝这边看了一眼。",
+  "story.kit.cal.day": "第 {day} 天",
+  "story.kit.cal.of": "这一程的第 {day} 天，共 {of} 天",
+  "story.kit.cal.season.spring": "春",
+  "story.kit.cal.season.summer": "夏",
+  "story.kit.cal.season.autumn": "秋",
+  "story.kit.cal.season.winter": "冬",
+  "story.kit.cal.close": "{key} 继续",
+  "story.kit.board.open": "整理思路",
+  "story.kit.board.cards": "线索",
+  "story.kit.board.keys": "{pick} 选线索　{slot} 选问题　{put} 放上去　{close} 合上",
+  "story.kit.board.doubt": "好像不太对……再想想。"
 }
