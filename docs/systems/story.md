@@ -264,7 +264,9 @@ A board: `{slots: [{id, card, doubt?: dlg}], doubt?: dlg, done?: dlg}`. Text: `s
   mode; ≤ 20 s); no step completes under it; a journey that starts or loads under an open card puts it away
   (`calendar.drop()`), and a card still waiting when its journey ends is let go. `kit.time.showing` · `shown`.
 - `kit.time.season` · `set_season(s)` (saved `state.story.kit.season`; "" = the world's own) · event
-  `story:season {season}`; props with `seasons` rows hide, show or tint.
+  `story:season {season}`; props with `seasons` rows hide, show or tint, and the land round Fran's glade turns to
+  winter or autumn while quest `apprentice` is active (the look's seasons: docs/systems/look.md §Seasons; a 3 s fade,
+  at once on a load).
 - Hours stay the layer's `hour` field (`S.beats.hour`: dusk, night, morning, afternoon, dawn).
 
 ### Save fields (all new, all defaulted; old saves load unchanged)
@@ -322,8 +324,8 @@ Quest `mages`, 30 steps (lake, wilds, gate, guard, signs, roofs, collision, repa
 roofWindow, lodge, search, searchEnd, room, teach, course, stopStart, letGo, praise, bottle, wrists, residents, clue,
 return, hat, lastNight, depart). `build()` puts up the city's props once, within 700 m of `CITY`: the two signs inside
 the gate, shop plaques on the roofs, roof hatches, the cheap inn's hatch and ladder, the field shed with its bottle, the
-night's glints, Saya's lantern, the moon (one billboard on the sky, as on the web) and the old witch's coin. The lessons
-are played, not shown: stop dead inside the ring and kick off again (`STOP_RING`), let go of the broom at least
+night's glints, Saya's lantern and the old witch's coin (the web's moon billboard is the sky's own Moon here,
+`docs/systems/sky.md`). The lessons are played, not shown: stop dead inside the ring and kick off again (`STOP_RING`), let go of the broom at least
 `LETGO_MIN` m up and call it back before the ground (twice), and the wind spell at the bottle. Progress goes into the
 step's vars (`signs{id}`, `spots{id}`, `asked{id}`, `stops`, `drops`, `rattled`); the quest engine advances on its
 checks (`questdefs.gd` `mages.*`). The flight course is the five rings from data (`scenes.gd`).

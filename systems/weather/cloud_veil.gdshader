@@ -27,6 +27,7 @@ uniform int beam_steps = 8;
 uniform float sea_level = 0.0;
 
 const float CLOUD_DEPTH = 66.0;
+const vec3 MOON_GLOW = vec3(0.74, 0.82, 1.0);   // render/sky.gdshader's (the Moon's silver lining)
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0);   // the 1 x 1 quad covers the screen
@@ -49,11 +50,16 @@ float cloud_density(vec3 p) {
 
 // the deck between lo and hi along the ray (web traceCloud, the opaque composite stopping at the scene)
 vec4 trace(vec3 cam, vec3 dir, float lo, float hi, float jitter) {
+	// lit from the sun's side, by night from the Moon's (render/sky.gdshader trace_cloud)
+	float mk = mv_moon_k();
 	vec3 sun = normalize(vec3(mv_sun_dir.x, max(0.18, mv_sun_dir.y), mv_sun_dir.z));
+	sun = normalize(mix(sun, normalize(vec3(mv_moon.x, max(0.18, mv_moon.y), mv_moon.z)), mk));
 	float glare = pow(max(dot(dir, sun), 0.0), 9.0) * sun_vis;
+	float mc = max(dot(dir, mv_moon.xyz), 0.0);
+	float silver = mk * (pow(mc, 900.0) * 2.2 + pow(mc, 60.0) * 0.55 + pow(mc, 8.0) * 0.07);
 	float span = hi - lo;
 	float grazing = smoothstep(220.0, 540.0, span);
-	int samples = int(float(cloud_steps) * (1.0 + 1.4 * grazing) + 0.5);
+	int samples = int(float(cloud_steps) * (1.0 + 2.2 * grazing) + 0.5);
 	float tr = 1.0;
 	vec3 acc = vec3(0.0);
 	float dark = max(mv_sky.x, mv_sky.w * 0.92);
@@ -70,11 +76,12 @@ vec4 trace(vec3 cam, vec3 dir, float lo, float hi, float jitter) {
 		float h = clamp((p.y - mv_cloud.y) / CLOUD_DEPTH, 0.0, 1.0);
 		float shadow = exp(-(1.45 + 0.95 * grazing) * cloud_density(p + sun * mix(17.0, 28.0, grazing)));
 		float facing = clamp(0.05 + 0.58 * h + 0.46 * shadow, 0.0, 1.0);
-		vec3 pigment = mix(cloud_sh, cloud_lit, smoothstep(0.12, 0.93, facing));
+		vec3 pigment = mix(cloud_sh, cloud_lit * (1.0 + 0.25 * mk), smoothstep(0.12, 0.93, facing));
 		float grey = mv_sky.z * (1.0 - 0.72 * smoothstep(0.38, 0.92, h) * shadow);
 		pigment *= mix(vec3(1.0 + 0.07 * mv_sky.y, 1.0, 1.0 - 0.07 * mv_sky.y), vec3(0.49, 0.56, 0.66), grey);
 		pigment += cloud_lit * 0.27 * glare * shadow * (1.0 - den * 0.65) * (1.0 - mv_sky.w);
 		pigment *= mix(vec3(1.0), vec3(0.24, 0.31, 0.42), dark);
+		pigment += MOON_GLOW * silver * (1.0 - smoothstep(0.0, 0.7, den)) * (1.0 - 0.6 * mv_sky.z);
 		pigment = mix(pigment, hor_col, 0.48 * smoothstep(800.0, 3200.0, t));
 		float opacity = 1.0 - exp(-den * step_len * 0.079);
 		acc += tr * opacity * pigment;
@@ -106,7 +113,10 @@ void fragment() {
 		st = length(to);
 		dir = to / max(st, 0.0001);
 	}
-	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+	// no per-pixel jitter (as render/sky.gdshader since r7): this full-res pass has no TAA or resolve to average it
+	// away, so the IGN noise stayed on screen as a dotted veil over the mountains in the deck; the steps keep a fixed
+	// phase and grazing rays take more of them instead (trace)
+	float jitter = 0.0;
 	vec4 cloud = vec4(0.0);
 	if (deck && (!open_sky || dir.y < -0.0001)) {
 		float dy = abs(dir.y) < 0.0001 ? (dir.y < 0.0 ? -0.0001 : 0.0001) : dir.y;

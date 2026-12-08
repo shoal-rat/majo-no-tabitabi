@@ -769,8 +769,12 @@ func _build_forest() -> void:
 
 func _build_line() -> void:
 	line_set = _root_at("c_e1_line")
+	# each pole stands on its own ground (the meadow falls 0.6 m along the line) and is set 0.12 m into it; the line
+	# stays level 2.2 m over the middle
 	for x in [-3.2, 3.2]:
-		cyl(line_set, 0.05, 0.06, 2.2, "wood", Vector3(x, 1.1, 0))
+		var w: Vector3 = line_set.transform * Vector3(x, 0, 0)
+		var foot := _terrain(w.x, w.z) - line_set.position.y - 0.12
+		cyl(line_set, 0.05, 0.06, 2.2 - foot, "wood", Vector3(x, (2.2 + foot) * 0.5, 0))
 	box(line_set, Vector3(6.4, 0.012, 0.012), "cloth", Vector3(0, 2.02, 0))
 	for i in 3:
 		var s := box(line_set, Vector3(1.2, 1.0, 0.02), "cloth" if i != 1 else "cloth2", Vector3(-2.0 + i * 1.6, 1.5, 0))
@@ -1117,6 +1121,13 @@ func plant_pick(id: String) -> void:
 
 func _build_trunk() -> void:
 	trunk = _root_at("c_e1_trunk")
+	# the 6.4 m log lies along the slope under it (both ends on the ground; tools/audit/clip_audit.gd)
+	var e0: Vector3 = trunk.transform * Vector3(-3.2, 0, 0)
+	var e1: Vector3 = trunk.transform * Vector3(3.2, 0, 0)
+	var h0 := _terrain(e0.x, e0.z)
+	var h1 := _terrain(e1.x, e1.z)
+	trunk.position.y = minf(trunk.position.y, (h0 + h1) * 0.5)
+	trunk.rotation.z = atan2(h1 - h0, 6.4)
 	cyl(trunk, 0.4, 0.48, 6.4, "wood", Vector3(0, 0.42, 0), Vector3(0, 0, PI / 2.0), 12)
 	cyl(trunk, 0.5, 0.5, 0.06, "pale", Vector3(-3.2, 0.42, 0), Vector3(0, 0, PI / 2.0), 12)
 	# seven branches; four marked with a charcoal cross

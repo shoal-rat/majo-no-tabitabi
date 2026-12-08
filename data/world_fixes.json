@@ -1,0 +1,359 @@
+{
+ "note": "The client's small corrections to the baked world (assets/world is generated and read-only), found by tools/audit/clip_audit.gd and applied by systems/world at load. instances: {chunk key: [{proto, at: [x, z], drop: true | offset: [dx, dy, dz], why}]} (matched within 0.15 m). fit: {proto: long axis} long props pitched to the ground under both ends. grass_clear: [{x, z, hx, hz | r, why}] paved ground where the grass stays off. anchors: {web anchor: {x?, y?, z?, why}} a web place moved clear of a wall or a tree (merged over anchors.json). docs/systems/world.md \"Clipping fixes\".",
+ "fit": {
+  "flora_logMoss": "z",
+  "flora_log1": "z",
+  "flora_fallen1": "x"
+ },
+ "instances": {
+  "0_7": [
+   {"proto": "flora_maple3", "at": [-2387.05, -535.7], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_bush3", "at": [-2345.41, -692.85], "drop": true, "why": "plant through a building"}
+  ],
+  "0_8": [
+   {"proto": "flora_broad3", "at": [-2320.17, -472.65], "drop": true, "why": "trunk through a building (near c_e2_laundrySeat)"},
+   {"proto": "flora_birch", "at": [-2309.5, -463.73], "drop": true, "why": "trunk through a building"}
+  ],
+  "10_11": [
+   {"proto": "flora_broad3", "at": [43.52, 269.46], "drop": true, "why": "trunk on the lake ferryman's spot"}
+  ],
+  "17_9": [
+   {"proto": "flora_birch", "at": [2036.85, -8.1], "drop": true, "why": "crown deep in a building (near c_e1_chase20)"},
+   {"proto": "flora_broad5", "at": [2034.84, -9.55], "drop": true, "why": "crown deep in a building (near c_e1_chase20)"},
+   {"proto": "flora_birch", "at": [2026.46, -4.61], "drop": true, "why": "crown deep in a building (near c_e1_chase20)"},
+   {"proto": "flora_broad1", "at": [2031.38, -11.29], "drop": true, "why": "crown through a wall (near c_e1_chase20)"},
+   {"proto": "flora_bush3", "at": [1827.78, -96.02], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_bush3", "at": [1823.73, -94.63], "drop": true, "why": "plant through a building"}
+  ],
+  "18_10": [
+   {"proto": "flora_flower4", "at": [2140.07, 104.54], "drop": true, "why": "grows up through a floor (near c_e1_night4)"},
+   {"proto": "flora_flower4", "at": [2139.77, 104.48], "drop": true, "why": "grows up through a floor (near c_e1_night4)"},
+   {"proto": "flora_flower4", "at": [2139.45, 104.82], "drop": true, "why": "grows up through a floor (near c_e1_night4)"},
+   {"proto": "flora_flower4", "at": [2139.56, 104.69], "drop": true, "why": "grows up through a floor (near c_e1_night4)"},
+   {"proto": "flora_flower4", "at": [2138.34, 104.49], "drop": true, "why": "grows up through a floor (near c_e1_night4)"},
+   {"proto": "flora_flower2", "at": [2287.45, 24.12], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2303.59, 130.12], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2303.52, 130.41], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2296.65, 125.11], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2297.76, 125.65], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2295.43, 124.68], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2297.59, 126.02], "drop": true, "why": "grows up through a floor"}
+  ],
+  "18_9": [
+   {"proto": "flora_boulder2", "at": [2222.61, -28.4], "drop": true, "why": "rock deep in a building"},
+   {"proto": "flora_flower1", "at": [2238.49, -21.9], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2239.82, -21.57], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2241.1, -21.54], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2242.25, -20.77], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2267.03, -72.32], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2266.58, -73.23], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2229.95, -97.62], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2230.28, -98.02], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2258.78, -105.31], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2256.25, -105.76], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2276.06, -99.71], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2255.72, -106.79], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2265.83, -102.3], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2261.43, -104.43], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower1", "at": [2268.96, -101.85], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_bush1", "at": [2267.95, -29.88], "drop": true, "why": "grows up through a floor"}
+  ],
+  "19_10": [
+   {"proto": "flora_flower2", "at": [2334.58, 122.19], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2304.21, 129.01], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2305.05, 128.45], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2304.25, 127.6], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower2", "at": [2304.38, 130.37], "drop": true, "why": "grows up through a floor"}
+  ],
+  "1_6": [
+   {"proto": "flora_broad3", "at": [-2197.51, -768.29], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_broad3", "at": [-2140.84, -770.01], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple1", "at": [-2150.51, -771.78], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple3", "at": [-2168.37, -768.5], "drop": true, "why": "trunk through a building"}
+  ],
+  "1_7": [
+   {"proto": "flora_pine1", "at": [-2156.86, -766.58], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple3", "at": [-2094.41, -755.09], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_broad3", "at": [-2194.97, -764.29], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_broad4", "at": [-2110.52, -759.23], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_broad5", "at": [-2104.58, -764.52], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_ginkgo1", "at": [-2137.03, -766.37], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_ginkgo1", "at": [-2092.51, -754.02], "drop": true, "why": "trunk through a building"}
+  ],
+  "1_8": [
+   {"proto": "flora_birch", "at": [-2085.39, -475.39], "drop": true, "why": "crown deep in a building"}
+  ],
+  "2_7": [
+   {"proto": "flora_maple2", "at": [-1933.46, -640.44], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple2", "at": [-1921.42, -623.32], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple2", "at": [-1936.24, -643.07], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple2", "at": [-1933.11, -646.84], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple2", "at": [-1963.89, -659.35], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_pine3", "at": [-1933.53, -540.38], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple1", "at": [-1918.97, -621.17], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple1", "at": [-1936.26, -637.25], "drop": true, "why": "crown deep in a building"},
+   {"proto": "flora_maple1", "at": [-1935.58, -639.53], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple1", "at": [-1938.67, -640.57], "drop": true, "why": "crown deep in a building"},
+   {"proto": "flora_pine1", "at": [-1943.91, -532.64], "drop": true, "why": "crown deep in a building"},
+   {"proto": "flora_maple3", "at": [-1949.79, -525.07], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple3", "at": [-1926.24, -562.51], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_pine3", "at": [-1922.82, -566.98], "drop": true, "why": "crown deep in a building"},
+   {"proto": "flora_maple3", "at": [-1923.12, -594.4], "drop": true, "why": "crown deep in a building"},
+   {"proto": "flora_maple3", "at": [-1924.63, -634.34], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple3", "at": [-1934.06, -644.11], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple3", "at": [-1935.06, -650.42], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple3", "at": [-1940.53, -649.8], "drop": true, "why": "crown deep in a building"},
+   {"proto": "flora_maple3", "at": [-1942.34, -658.11], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple3", "at": [-1946.43, -659.52], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_maple2", "at": [-1922.47, -569.64], "drop": true, "why": "crown deep in a building"},
+   {"proto": "flora_maple2", "at": [-1924.19, -619.22], "drop": true, "why": "crown deep in a building"},
+   {"proto": "flora_maple1", "at": [-1946.38, -655.05], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_logMoss", "at": [-1938.82, -650.18], "drop": true, "why": "rock deep in a building"},
+   {"proto": "flora_maple1", "at": [-1936.13, -648.25], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_broad3", "at": [-1940.37, -539.17], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_broad1", "at": [-1970.72, -663.95], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_birch", "at": [-1922.07, -589.99], "drop": true, "why": "trunk through a building"},
+   {"proto": "flora_flower4", "at": [-1920.49, -579.36], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower4", "at": [-1921.03, -610.2], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_flower4", "at": [-2046.22, -720.09], "drop": true, "why": "grows up through a floor"}
+  ],
+  "2_8": [
+   {"proto": "flora_broad1", "at": [-1986.3, -494.86], "drop": true, "why": "trunk through a building"}
+  ],
+  "4_10": [
+   {"proto": "flora_broad3", "at": [-1402.31, 240.93], "drop": true, "why": "trunk inside another trunk (near c_e3_vine2)"},
+   {"proto": "flora_broad3", "at": [-1429.68, 243.47], "drop": true, "why": "trunk inside another trunk (near c_e3_vine1)"},
+   {"proto": "flora_beech", "at": [-1505.05, 186.54], "drop": true, "why": "trunk inside another trunk (near snag)"},
+   {"proto": "flora_beech", "at": [-1533.25, 195.02], "drop": true, "why": "trunk inside another trunk (near c_e3_forkEnd)"},
+   {"proto": "flora_broad3", "at": [-1448.2, 248.25], "drop": true, "why": "trunk inside another trunk (near c_e3_print6)"},
+   {"proto": "flora_beech", "at": [-1501.02, 216.43], "drop": true, "why": "trunk inside another trunk (near c_e3_moss)"},
+   {"proto": "flora_broad2", "at": [-1450.18, 254.46], "drop": true, "why": "trunk inside another trunk (near c_e3_print5)"},
+   {"proto": "flora_beech", "at": [-1415.8, 222.19], "drop": true, "why": "trunk inside another trunk (near c_e3_vine1)"},
+   {"proto": "flora_beech", "at": [-1494.71, 227.06], "drop": true, "why": "trunk inside another trunk (near c_e3_moss)"},
+   {"proto": "flora_broad3", "at": [-1422.37, 218.05], "drop": true, "why": "trunk inside another trunk (near c_e3_vine1)"},
+   {"proto": "flora_beech", "at": [-1513.76, 217.46], "drop": true, "why": "trunk inside another trunk (near snag)"},
+   {"proto": "flora_beech", "at": [-1514.91, 217.52], "drop": true, "why": "trunk inside another trunk (near snag)"}
+  ],
+  "4_11": [
+   {"proto": "flora_broad2", "at": [-1412.68, 281.69], "drop": true, "why": "trunk inside another trunk (near c_e3_print4)"},
+   {"proto": "flora_broad2", "at": [-1439.53, 264.92], "drop": true, "why": "trunk inside another trunk (near c_e3_print5)"},
+   {"proto": "flora_broad3", "at": [-1372.39, 321.25], "drop": true, "why": "trunk inside another trunk (near c_e3_print3)"},
+   {"proto": "flora_broad2", "at": [-1405.7, 257.55], "drop": true, "why": "trunk inside another trunk (near c_e3_vine2)"},
+   {"proto": "flora_broad3", "at": [-1442.71, 259.04], "drop": true, "why": "trunk inside another trunk (near c_e3_print5)"},
+   {"proto": "flora_broad3", "at": [-1405.7, 277.19], "drop": true, "why": "trunk inside another trunk (near c_e3_print4)"},
+   {"proto": "flora_broad4", "at": [-1406.55, 257.98], "drop": true, "why": "trunk inside another trunk (near c_e3_vine2)"},
+   {"proto": "flora_broad2", "at": [-1416.27, 296.47], "drop": true, "why": "trunk inside another trunk (near c_e3_print4)"},
+   {"proto": "flora_broad4", "at": [-1419.57, 294.11], "drop": true, "why": "trunk inside another trunk (near c_e3_print4)"},
+   {"proto": "flora_broad3", "at": [-1422.78, 272.85], "drop": true, "why": "trunk inside another trunk (near c_e3_print5)"},
+   {"proto": "flora_broad2", "at": [-1441.73, 273.82], "drop": true, "why": "trunk inside another trunk (near c_e3_print5)"},
+   {"proto": "flora_broad3", "at": [-1321.24, 333.27], "drop": true, "why": "trunk inside another trunk (near c_e3_print2)"},
+   {"proto": "flora_broad3", "at": [-1391.59, 307.09], "drop": true, "why": "trunk inside another trunk (near c_e3_print3)"},
+   {"proto": "flora_broad3", "at": [-1430.84, 279.52], "drop": true, "why": "trunk inside another trunk (near c_e3_print5)"},
+   {"proto": "flora_broad3", "at": [-1425.49, 288.19], "drop": true, "why": "trunk inside another trunk (near c_e3_print4)"},
+   {"proto": "flora_beech", "at": [-1413.96, 263.76], "drop": true, "why": "trunk inside another trunk (near c_e3_print5)"},
+   {"proto": "flora_broad4", "at": [-1403.33, 266.83], "drop": true, "why": "trunk inside another trunk (near c_e3_vine2)"},
+   {"proto": "flora_broad3", "at": [-1451.28, 270.66], "drop": true, "why": "trunk inside another trunk (near c_e3_print5)"},
+   {"proto": "flora_broad2", "at": [-1422.25, 307.32], "drop": true, "why": "trunk inside another trunk (near c_e3_print4)"}
+  ],
+  "5_11": [
+   {"proto": "flora_reed2", "at": [-1103.11, 326.39], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_reed2", "at": [-1093.21, 321.71], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_reed1", "at": [-1103.58, 326.22], "drop": true, "why": "grows up through a floor"}
+  ],
+  "7_9": [
+   {"proto": "flora_broad4", "at": [-619.94, -139.5], "drop": true, "why": "trunk on the sunhill painter's spot"}
+  ],
+  "8_7": [
+   {"proto": "flora_reed2", "at": [-294.8, -748.99], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_reed2", "at": [-302.4, -747.46], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_reed2", "at": [-294.27, -750.5], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_reed1", "at": [-296.49, -755.83], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_reed1", "at": [-301.91, -746.93], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_reed1", "at": [-295.18, -748.41], "drop": true, "why": "grows up through a floor"},
+   {"proto": "flora_reed2", "at": [-300.01, -756.1], "drop": true, "why": "plant through a building"},
+   {"proto": "flora_reed2", "at": [-303.21, -748.66], "drop": true, "why": "plant through a building"}
+  ],
+  "8_9": [
+   {"proto": "flora_flower1", "at": [-337.61, -219.02], "drop": true, "why": "grows up through a floor"}
+  ]
+ },
+ "grass_clear": [
+  {
+   "x": -1250.0,
+   "z": 413.5,
+   "hx": 3.0,
+   "hz": 2.0,
+   "why": "crown country north gate passage",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": -1250.0,
+   "z": 496.5,
+   "hx": 3.0,
+   "hz": 2.0,
+   "why": "crown country south gate passage",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": -2160.0,
+   "z": -451.6,
+   "hx": 26.0,
+   "hz": 1.0,
+   "why": "City of Magic: paving along the wall outside the gate (the city box fades out over it)",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 2090.0,
+   "z": -75.0,
+   "hx": 6.0,
+   "hz": 4.0,
+   "why": "trial ground paving (walk2, kit logs)",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 2094.0,
+   "z": -67.5,
+   "hx": 1.0,
+   "hz": 0.5,
+   "why": "trial ground: floor under the kit shelter",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 2099.5,
+   "z": -89.5,
+   "hx": 0.5,
+   "hz": 0.5,
+   "why": "trial ground paving",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 2106.0,
+   "z": -84.0,
+   "hx": 1.0,
+   "hz": 1.0,
+   "why": "trial ground paving (Fran at the trial)",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 2108.5,
+   "z": -89.0,
+   "hx": 1.5,
+   "hz": 1.0,
+   "why": "trial ground paving (kit post)",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 2114.5,
+   "z": -89.5,
+   "hx": 1.5,
+   "hz": 2.5,
+   "why": "trial ground paving (kit bench)",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 2100.0,
+   "z": -103.0,
+   "hx": 1.0,
+   "hz": 1.0,
+   "why": "floor under a roof by the night path",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 2030.0,
+   "z": -8.0,
+   "hx": 1.0,
+   "hz": 1.0,
+   "why": "floor under a roof by the chase route",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 1863.0,
+   "z": -77.0,
+   "hx": 3.0,
+   "hz": 3.0,
+   "why": "decks by the night path",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 1889.0,
+   "z": -77.0,
+   "hx": 3.0,
+   "hz": 3.0,
+   "why": "decks under a roof by the night path",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 1247.5,
+   "z": -102.5,
+   "hx": 2.5,
+   "hz": 1.5,
+   "why": "hut floor by the road west of the camp",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  },
+  {
+   "x": 184.5,
+   "z": -219.0,
+   "hx": 4.5,
+   "hz": 5.0,
+   "why": "ruin floors in the wilds",
+   "band": [
+    -0.2,
+    0.8
+   ]
+  }
+ ],
+ "anchors": {
+  "market": {
+   "x": -2160.75,
+   "y": 30.13,
+   "why": "the roof flyer waited 0.8 m deep in the market stalls"
+  },
+  "townWitch": {
+   "x": 2200.25,
+   "z": 33.45,
+   "why": "the exam witch stood in the house wall (0.25 m from it)"
+  }
+ }
+}

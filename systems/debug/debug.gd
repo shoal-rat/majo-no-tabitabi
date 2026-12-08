@@ -18,7 +18,7 @@ func setup() -> void:
 
 
 func _process(dt: float) -> void:
-	if _offscreen and not DisplayServer.window_can_draw():
+	if _offscreen and not DisplayServer.window_can_draw() and not G.params.has("take"):   # a take's rig draws itself
 		RenderingServer.force_draw(false, dt)
 	if not G.params.has("shot"):
 		return

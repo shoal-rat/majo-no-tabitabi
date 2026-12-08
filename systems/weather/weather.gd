@@ -249,7 +249,7 @@ func _process(dt: float) -> void:
 	var here := rain_at(p.x, p.z)
 	state.rain_here = here
 	_shelter(dt, P, here)
-	_wet(dt, here)
+	_wet(dt, here * (1.0 - _snow_at(p.x, p.z)))   # rain that falls as snow (the story's winter) soaks nothing
 	_draw_rain(sky, here)
 	_draw_veil(sky)
 	_ms = lerpf(_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
@@ -352,6 +352,13 @@ func _shelter(dt: float, P, here: float) -> void:
 
 
 ## the ground soaks in ~40 s of rain and dries in ~2.5 min; the water rings follow the rain at once (web wRain)
+## Winter × the season zone's weight at (x, z) (systems/look/seasons.gd), 0 without the look.
+func _snow_at(x: float, z: float) -> float:
+	var lk = G.sys("look")
+	var zs = lk.get("seasons") if lk else null
+	return float(zs.snow_at(x, z)) if zs else 0.0
+
+
 func _wet(dt: float, here: float) -> void:
 	_rings_t -= dt
 	if _rings_t <= 0.0:
@@ -428,6 +435,10 @@ func _draw_rain(sky, _here: float) -> void:
 	var base: float = _deck_base(sky)
 	var cloud_rain := 1.0 - smoothstep(base + 8.0, base + CLOUD_DEPTH - 5.0, c.y)
 	var amount: float = float(state.rain) * cloud_rain
+	# the story's winter (systems/look/seasons.gd): rain falls as snow there, and a heavy grey sky lets a few flakes down
+	var snow := _snow_at(c.x, c.z)
+	if snow > 0.0:
+		amount = maxf(amount, snow * smoothstep(0.68, 0.9, float(state.cover)) * 0.35 * cloud_rain)
 	var show: bool = G.sys("save") != null and G.sys("save").started and amount > 0.035 and not state.sheltered
 	if not show:
 		if _rain_mi:
@@ -446,6 +457,7 @@ func _draw_rain(sky, _here: float) -> void:
 	_rain_mat.set_shader_parameter("u_wind", Vector2(-bz.x, -bz.z))
 	_rain_mat.set_shader_parameter("u_time", fmod(_clock(), 3600.0))
 	_rain_mat.set_shader_parameter("u_fade", amount * 0.58)
+	_rain_mat.set_shader_parameter("u_snow", 1.0 if snow > 0.5 else 0.0)
 
 
 static func _deck_base(sky) -> float:

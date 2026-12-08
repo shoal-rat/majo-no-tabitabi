@@ -70,6 +70,7 @@ func reset(k: String, restore: bool) -> void:
 func tick(dt: float) -> void:
 	_walk(dt)
 	_child_hat(dt)
+	_lantern_follow()   # also while a scene plays (c_e3_south: he walks off with it)
 	var k: String = X.key
 	if k == "" or G.mode != "play":
 		return
@@ -630,11 +631,15 @@ func tick8(P, dt: float) -> void:
 			_dusk(P)
 		"c_e3_south":
 			_south_tick(P)
+	tick_dawn(P, dt)
+
+
+## The lantern in the brother's hand, wherever he walks (from tick(), before the play-mode gate).
+func _lantern_follow() -> void:
 	if lantern and lantern.visible:
 		var b = X.npc("brother")
 		if b and b.anchor != null:
 			lantern.global_position = b.pos + Vector3(-0.32, 0.85, 0.12).rotated(Vector3.UP, b.yaw)
-	tick_dawn(P, dt)
 
 
 # ---- the brazier at dusk ----------------------------------------------------------------------------------------------

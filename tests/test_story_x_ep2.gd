@@ -314,8 +314,9 @@ func _m3() -> void:
 ## level), or indoors on a floor with room to stand; the roof children's spot is in the air.
 const INDOOR := ["c_e2_bell", "c_e2_table", "c_e2_myTable", "c_e2_tableOld", "c_e2_tableRivals", "c_e2_tableParent",
 	"c_e2_noticeBoard", "c_e2_innLadder", "c_e2_kitchenKeeper", "c_e2_desk", "c_e2_window", "c_e2_guardSpot"]
-## in the air: the lesson's course and awnings, the children's ledge, Saya's laps, the balconies she hovers at, the circle
-const AIRBORNE := ["c_e2_kids", "c_e2_gateIn", "c_e2_bend1", "c_e2_bend2", "c_e2_bend3", "c_e2_bend4", "c_e2_awning1",
+## in the air: the lesson's course and awnings, the children's ledge, Saya's laps, the balconies she hovers at, the circle,
+## the children's hover over the belfry ridge at the race's end
+const AIRBORNE := ["c_e2_kids", "c_e2_belfry", "c_e2_gateIn", "c_e2_bend1", "c_e2_bend2", "c_e2_bend3", "c_e2_bend4", "c_e2_awning1",
 	"c_e2_canyon1", "c_e2_canyon2", "c_e2_canyon3", "c_e2_canyon4", "c_e2_keepTop", "c_e2_roofW", "c_e2_roofSW",
 	"c_e2_roofS", "c_e2_keepClimb", "c_e2_lane1", "c_e2_lane2", "c_e2_lane3",
 	"c_e2_awning2", "c_e2_kidsLedge", "c_e2_laps", "c_e2_backBalcony", "c_e2_scribe", "c_e2_laundry", "c_e2_terrace",
@@ -337,12 +338,38 @@ func _places_check(R) -> void:
 		var down := func(from: Vector3) -> float:
 			var h := ss.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -80, 0)))
 			return float((h.position as Vector3).y) if h.has("position") else -1.0e9
+		var top := p + Vector3(0, 1.6 if id in INDOOR else 60.0, 0)
+		# a slow runner streams the chunk's colliders in after she arrives: wait for them and a hit under the place
+		# (bounded), then check strictly
+		await _colliders_in(R, p, func(): return down.call(top) > -1.0e8)
 		if id in INDOOR:
-			var fl: float = down.call(p + Vector3(0, 1.6, 0))
+			var fl: float = down.call(top)
 			t.ok(fl > p.y - 0.7 and fl < p.y + 1.0, "%s: a floor under it indoors (%.2f, the place at %.2f)" % [id, fl, p.y])
 		else:
-			var sky: float = down.call(p + Vector3(0, 60.0, 0))
+			var sky: float = down.call(top)
 			t.ok(sky > p.y - 0.7 and sky < p.y + 2.5, "%s: open sky over it, on its floor (first hit %.2f, the place at %.2f)" % [id, sky, p.y])
+
+
+## The world's collider chunks at `at` (and 16 m round it: a roof may belong to the next chunk's house) are in and
+## `hit` holds (a slow runner streams colliders in seconds after she arrives), at most `sec` game s; false when it
+## timed out (the caller's own check then reports what the ray found). Chunks without collider data never load a body.
+static func _colliders_in(R, at: Vector3, hit: Callable, sec := 10.0) -> bool:
+	var W = R.g.sys("world")
+	var keys: Array[String] = []
+	var cols = W.get("_cols") if W and W.has_method("chunk_key") else null
+	if cols is Dictionary:
+		for o: Vector2 in [Vector2.ZERO, Vector2(16, 16), Vector2(-16, 16), Vector2(16, -16), Vector2(-16, -16)]:
+			var k: String = W.chunk_key(at.x + o.x, at.z + o.y)
+			if not keys.has(k) and (cols as Dictionary).has(k):
+				keys.append(k)
+	var ready := func() -> bool:
+		for k in keys:
+			if not W.is_loaded("colliders", k):
+				return false
+		return hit.call()
+	var ok: bool = await R.until(ready, sec)
+	await R.f(2)
+	return ok
 
 
 ## The web route's own handlers (tests/story/route_ep2.gd) for the web's steps between the lake and the room.
@@ -538,6 +565,7 @@ static func _hatch(R, id: String) -> void:
 	var lid = stg._hatch_lid if stg else null
 	if lid is Node3D and is_instance_valid(lid):
 		var base: Vector3 = (lid as Node3D).get_parent().global_position
+		await _colliders_in(R, base, func(): return S.ground(base.x, base.z, base.y + 4.0) > base.y - 4.0)
 		var roof: float = S.ground(base.x, base.z, base.y + 4.0)
 		var W = R.g.sys("world")
 		var street: float = W.height_at(base.x, base.z) if W else 0.0

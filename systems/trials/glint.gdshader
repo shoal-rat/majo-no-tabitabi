@@ -17,7 +17,7 @@ void vertex() {
 	v_a = INSTANCE_CUSTOM.a * near_k * far_k * tw;
 	v_c = INSTANCE_CUSTOM.rgb;
 	// constant pixel size: world size = px × d × 2 tan(fov/2) / viewport height
-	float k = (px * (0.8 + 0.4 * tw)) * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y) * 2.0;
+	float k = (px * (0.8 + 0.4 * tw)) * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * 2.0;   // abs: negative y scale in the HDR view
 	mv.xy += VERTEX.xy * k;
 	POSITION = PROJECTION_MATRIX * mv;
 }

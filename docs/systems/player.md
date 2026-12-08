@@ -39,6 +39,16 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
 - `use_arena(at = (6000, 0, 6000)) -> origin` moves her into the arena parked off the island (|x|, |z| > 2560, at sea
   level so the broom's MAX_Y stays absolute); `use_world()` brings her back to the spawn. Tests use it; the
   out-of-world recovery (|x|, |z| > 2600, y < −60) counts from the arena origin while she is in it.
+- Loading guard: with a world that has `ground_ready(x, z)` (the terrain tile's heightfield and the chunk's colliders
+  are in), she never drops through ground still streaming in (after a teleport or a lake change, or on a slow machine
+  whose frames carry several physics steps). Standing, she keeps her height (lifted to `height_at` if the land rises);
+  falling, she falls as ever until `height_at` and lands there with the same `_land` (fall damage included) the
+  heightfield gives. No hold in the air, while rising, over deep water (the water takes her first), in the arena, or
+  in the broom / glide / swim / climb states; standing above the land (a bridge whose chunk is loading) at most
+  `HOLD_HIGH` = 5 s; a room floor under the terrain (a few city rooms) waits where she is, the lift to `height_at`
+  happens only while the heightfield itself is out. `holding` is true on a tick it held her; no safe spot is kept
+  then. `tests/test_player.gd` (`_loading_guard`) stops the world's streaming and drops her 6 m and 45 m over land not
+  yet in (she lands on it; the 45 m fall costs what it costs on loaded ground) and over the sea (she swims).
 - Colliders on physics layer 1. Metadata read by the climb probe and footsteps:
   `climb = false` (never climbable: roofs, thin trunks), `climb = "ladder"`, `eave = true` (hang under the top
   instead of mantling), `surface = "stone" | "wood" | …`, `terrain = true` (or a body named `terrain`).
@@ -48,7 +58,8 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
 
 - Read: `pos`, `vel`, `yaw`, `state` (`ground | air | climb | swim | glide | broom | dead`), `grounded`, `on_broom`,
   `gliding`, `speed`, `sprinting`, `boosting`, `hp / max_hp`, `mana / max_mana`, `stamina / max_stamina`, `winded`,
-  `outfit`, `visual_pos` (render-interpolated), `body`, `actor`, `broom` (`Broom`: `bank`, `skim`, `speed` …).
+  `outfit`, `visual_pos` (render-interpolated), `body`, `actor`, `broom` (`Broom`: `bank`, `skim`, `speed` …),
+  `holding` (the loading guard held her this tick).
 - Do: `teleport(p, snap = true)`, `set_control(on)`, `mount_broom()`, `dismount_broom(reason)`, `toggle_broom()`,
   `take_damage(amount, opts) -> float`, `heal(n)`, `spend_mana(n)`, `add_mana(n)`, `play_action(name, opts)`,
   `await set_outfit(id)`, `revive()`, `respawn()`, `recalc_stats()`.
@@ -76,6 +87,13 @@ Optional hooks the player calls when the systems exist: `fx.burst(kind, at, opts
 `await cinematic(pos, look, dur, ease)`, `release()`, `track` (captures: a fixed offset that follows her).
 Mouse sensitivity and invert-Y come from the settings `sens` / `invertY` (read at setup and on `settings:changed`).
 The world streams around this camera, and `snap()` takes effect on the camera's next frame.
+Collision: a 0.24 m lens sphere is swept from her head out to the shoulder, then out to the wanted distance, against
+layer 1 (the world's static colliders, roofs' stepped slats included, and the terrain heightfield); a pull-in may lag
+by at most 0.12 m, the way out is slow (2.6/s, 4/s on the broom); a start inside a solid falls back to the thin ray.
+The floor under the lens is the camera's own ray (+0.35 m). What has no collider (tree crowns, foliage cards, small
+props, a passer-by) thins out by an ordered dither near the lens: the `mv_near` shader global (x on, reaches 1.5 m
+flora and the flower sea's heads, stems and petals, 0.6 m world toon, 0.45 m cel), on only while this follow camera frames her (off for rigs, cinematics, `track`
+and the free camera).
 Web numbers: pivot 1.42 / 1.25 broom / 0.55 swim; distance 5.2 foot, 5.6 air or swim, 6.6 glide,
 4.55 + 2.8·drive − 0.55·skim on the broom, 3.4 aiming, +1.4 locked on; FOV 60 + 13·drive (+2 sprinting) + kick.
 
@@ -102,6 +120,13 @@ Input owns the key format; the ui settings form calls it (`systems/ui/mv_input.g
 by bone name (`ClipLib`), an AnimationTree (locomotion BlendSpace1D on the web gait anchors, glide Blend3, two
 full-body slots, two upper-body slots filtered to the upper bones), face morphs with blinks, spring bones for the
 `J_Sec_*` chains. `play(state, opts)`, `move(v, back)`, `stop(layer)`, `set_expression(name, w)`, `attach(node, bone)`.
+
+Spring colliders are the web's (`spring.js` COLLIDERS from `actors.spring`: hips, thighs, shins, chest, arms, head,
+neck, bone-to-bone capsules), and each chain kind feels only its own (`KIND[kind].cols`): coat / skirt the hips, legs
+and shins; sleeves the hips, thighs and chest, never the arms they hang from; tails the hips and thighs; hair the
+chest, arms, head and neck. While she rides, the player adds the broom shaft (r 0.034 m) and the twig bundle
+(r 0.085 m) as colliders every chain feels, and `SeatLift` (`systems/player/seat_lift.gd`, a modifier between
+ActorPose and the springs) lifts coat / skirt roots that sit on the shaft over it (to 0.044 m above its axis).
 
 `ActorPose` (a SkeletonModifier3D before the springs):
 

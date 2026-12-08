@@ -100,7 +100,8 @@ func _watch_clock() -> void:
 			# the night of the search: the sky is dark and the moon is up
 			var w = g.sys("weather")
 			_clock.night = maxf(_clock.night, float(w.state.get("night", 0.0)) if w else 0.0)
-			_clock.moon = _clock.moon or (S.beats._moon != null and S.beats._moon.visible)
+			var sky = g.sys("sky")
+			_clock.moon = _clock.moon or (sky != null and float(sky.moon_k) > 0.5)
 		if g.mode != "play" or S.busy:
 			continue
 		_clock.t += g.get_process_delta_time()

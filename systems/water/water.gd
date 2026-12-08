@@ -12,11 +12,16 @@ extends Node
 ##   remove_body(node)                 drop a surface added with add_body
 ##   event "water:bodies" (count) after add_body / remove_body (the world re-feeds the grass's bare pools)
 ##   sea_level                        0.0
+##   set_mirror_scale(s, every = 1, shadows = true)   planar mirror size (fraction of the view per axis, 0 = off:
+##                                    analytic sky only), refresh interval, sun shadows in it
+##   mirror_stats() -> Dictionary     {on, scale, size, draws, shadow_draws, objects} of the mirror pass
+##   MIRROR.WATER_LAYER / MIRROR.SKIP_LAYER   render layers the mirror never draws (water / grass and small things)
 
 const SEA_SIZE := 2400.0
 const SEA_SNAP := 64.0
 const WAKE_N := 32
 const WAKE_LIFE := 2.4
+const MIRROR := preload("res://systems/water/mirror.gd")
 
 var sea_level := 0.0
 var sea: MeshInstance3D
@@ -29,6 +34,13 @@ var _wake_live := 0
 var _spray: GPUParticles3D
 var _sky
 var _mats: Array[ShaderMaterial] = []
+var mirror: Node                 # systems/water/mirror.gd (planar reflection of the sea-level plane)
+var _calm_lake := Vector4.ZERO   # sheltered water on the sea plane (render/water.gdshader calm_*; web wLake / wMoat / wTrial)
+var _calm_moat := Vector4.ZERO
+var _calm_trial := Vector4.ZERO
+var _trial_rx := 0.0
+var _flooded := false
+var _world
 
 
 func setup() -> void:
@@ -46,18 +58,46 @@ func setup() -> void:
 	sea.mesh = pm
 	sea.material_override = mat
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sea.layers = MIRROR.WATER_LAYER
 	root.add_child(sea)
+	mirror = MIRROR.new()
+	mirror.name = "Mirror"
+	add_child(mirror)
+	mirror.setup(G.sys("sky") if G.has_sys("sky") else null, sea_level)
+	mirror.mats = _mats
+	for m in _mats:
+		m.set_shader_parameter("mirror_tex", mirror.texture())
 	_load_bodies()
+	mirror.level = sea_level
+	set_mirror_scale(float(G.quality.get("water_mirror", 0.0)), int(G.quality.get("water_mirror_every", 1)),
+		bool(G.quality.get("water_mirror_shadows", true)))
 	_spray = _make_spray()
 	root.add_child(_spray)
+
+
+## Planar mirror size: a fraction of the 3D view per axis (0 = off: the water reflects the analytic sky only), drawn
+## every `every` frames, with the sun's shadows or lit by a shadowless copy of it (no shadow pass).
+func set_mirror_scale(s: float, every := 1, shadows := true) -> void:
+	if mirror:
+		mirror.set_scale(s, every, shadows)
+
+
+func mirror_stats() -> Dictionary:
+	return mirror.stats() if mirror else {"on": false}
 
 
 func make_material(calm: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://render/water.gdshader")
 	m.set_shader_parameter("look_noise", load("res://render/tex/noise4.png"))
+	m.set_shader_parameter("wave_tex", load("res://render/tex/water_wave.png"))
 	m.set_shader_parameter("calm", calm)
+	m.set_shader_parameter("calm_lake", _calm_lake)
+	m.set_shader_parameter("calm_moat", _calm_moat)
+	m.set_shader_parameter("calm_trial", _calm_trial)
 	m.set_shader_parameter("refraction", bool(G.quality.get("water_refraction", true)))
+	if mirror:
+		m.set_shader_parameter("mirror_tex", mirror.texture())
 	m.render_priority = -1
 	return m
 
@@ -73,6 +113,20 @@ func _load_bodies() -> void:
 		sea_level = float(v["seaLevel"])
 		if sea:
 			sea.position.y = sea_level
+		var lk = v.get("lake", {})
+		var mo = v.get("moat", {})
+		var tl = v.get("trialLake", {})
+		if lk is Dictionary and lk.has("r"):
+			_calm_lake = Vector4(float(lk.x), float(lk.z), float(lk.r), 0.0)
+		if mo is Dictionary and mo.has("r0"):
+			_calm_moat = Vector4(float(mo.x), float(mo.z), float(mo.r0), float(mo.r1))
+		if tl is Dictionary and tl.has("rx"):
+			_calm_trial = Vector4(float(tl.x), float(tl.z), 0.0, float(tl.rz))
+			_trial_rx = float(tl.rx)
+		for m in _mats:
+			m.set_shader_parameter("calm_lake", _calm_lake)
+			m.set_shader_parameter("calm_moat", _calm_moat)
+			m.set_shader_parameter("calm_trial", _calm_trial)
 		for p in v.get("pools", []):
 			var r := float(p.get("r", 4.0))
 			add_body(float(p.get("x", 0)), float(p.get("z", 0)), float(p.get("level", 0)) + 0.01, r * 2.0, r * 2.0, 1.0, true)
@@ -97,9 +151,11 @@ func add_body(x: float, z: float, y: float, w: float, d: float, calm := 1.0, rou
 		pm.size = Vector2(w, d)
 		mi.mesh = pm
 	var m := make_material(calm)
+	m.set_meta("mirror", absf(y - sea_level) < 0.05)   # only surfaces on the mirror's plane sample it
 	mi.material_override = m
 	mi.position = Vector3(x, y - (0.01 if round else 0.0), z)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = MIRROR.WATER_LAYER
 	(G.world_root if G.world_root else self).add_child(mi)
 	bodies.append({"x": x, "z": z, "y": y, "w": w, "d": d, "round": round, "node": mi, "mat": m})
 	_mats.append(m)
@@ -190,6 +246,15 @@ func _process(dt: float) -> void:
 			w.w = maxf(0.0, w.w - dt / WAKE_LIFE)
 			_wake[i] = w
 	var count := _wake_live
+	# the trial basin is sheltered water only while it is flooded (systems/world set_flooded)
+	if _world == null and G.has_sys("world"):
+		_world = G.sys("world")
+	var fl: bool = _world != null and bool(_world.get("flooded"))
+	if fl != _flooded:
+		_flooded = fl
+		_calm_trial.z = _trial_rx if fl else 0.0
+		for m: ShaderMaterial in _mats:
+			m.set_shader_parameter("calm_trial", _calm_trial)
 	for m: ShaderMaterial in _mats:
 		m.set_shader_parameter("zen_col", zen)
 		m.set_shader_parameter("hor_col", hor)

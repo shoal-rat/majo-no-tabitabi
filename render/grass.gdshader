@@ -10,17 +10,23 @@
 // pool water, the city's box, the crown country's ring, low turf under the flower sea), settle (the web's settlement
 // plazas: bare gravel / flagstones, dirt yards with grass islands, wider paths, trimmed turf round the rim) and farm
 // (the plots round the hometown: rice hills on the young and ripe plots, bare tilled soil, rows of vegetables).
+// flowers: the ring holds the meadow's wild flower sprays instead (web flora/meadowFlowers.js, Look.flower_patch: one
+// spray per cell, CUSTOM0..2 = stem spot / yaw / variation, role / shade / rank, head centre): they bloom where the grass
+// grows, off the paths and banks, in the meadow's ribbons and islands, in the regional petal colours.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/marks.gdshaderinc"
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform bool has_field = false;
 uniform vec4 field_rect = vec4(-2560.0, -2560.0, 5120.0, 5120.0);
+// the flooded trial lake (World.set_flooded → Look.grass_flood): the bake's height patch over the field's dry heights,
+// its samples 2 m apart from flood_rect.xy, flood_rect.zw = 2 m x the sample counts; zw 0 while the land is dry
+uniform sampler2D flood_tex : filter_linear, repeat_disable;
+uniform vec4 flood_rect = vec4(0.0);
 uniform float ground_y = 0.0;
-uniform vec3 grass_col : source_color = vec3(0.549, 0.812, 0.353);
-uniform vec3 grass_dark : source_color = vec3(0.373, 0.682, 0.282);
 uniform vec4 ring = vec4(0.0, 13.0, 0.0, 0.0);    // inner m, outer m, inner hand-over band, outer band
 uniform float last_ring = 0.0;
 uniform float cell = 0.8;                         // patch size m (each cell turns / mirrors the patch by its hash)
@@ -36,15 +42,23 @@ uniform vec4 settle[8];                           // web gSettle: x, z, r, kind 
 uniform int settle_n = 0;
 uniform vec4 farm = vec4(0.0);                    // web gFarm: village x, z, inner r, outer r (w = 0: no farm near)
 uniform sampler2D ground_noise : filter_linear, repeat_enable;   // the bake's terrain noise (web gNoise)
+uniform sampler2D wood_tex : filter_linear, repeat_disable;   // bake terrain/woodland_r8.bin (web gScorch alpha)
+uniform bool has_wood = false;
 uniform float blade_density = 100.0;              // blades per m2 in this ring (Look.grass)
 uniform bool paddy_crops = false;                 // rice hills on the young / ripe plots (Look.PADDY_CROPS)
 uniform float paddy_reach = 38.0;                 // rice hills fade out over the last 8 m before this
 uniform vec3 land = vec3(1.0, 0.0, 0.0);   // the place's sun / dusk / night weights (web Veil zones), set by the world
+uniform bool flowers = false;                     // a flower ring (web grass.js flowerRings)
+uniform vec4 flower_ring = vec4(0.0, 29.0, 0.0, 10.0);   // inner m, outer m, grow-in band m, fade-out band m
+uniform float ray_k = 1.0;                        // the florets' spread (wider on the far ring)
+uniform vec3 flower_sea = vec3(-1330.0, 255.0, 64.0);    // x, z, r: grows its own flowers, no wild spray
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_wp;
 varying float v_t;
 varying vec3 v_col;
+varying vec3 v_glow;
+varying float v_tk;   // the back-lit translucency share (web vGTrans)
 
 const vec3 GRASS_TOP = vec3(1.07, 1.1, 0.98);
 const vec3 VEG_A = vec3(0.0578, 0.2086, 0.0319);  // web 0x447e32, 0x5c9e3e (linear): vegetable rows
@@ -65,9 +79,20 @@ float paddy_farm(vec2 p, float h, float slope, float road, float river, vec4 vil
 		* (1.0 - smoothstep(0.06, 0.13, slope)) * smoothstep(1.4, 2.2, h) * (1.0 - smoothstep(16.0, 22.0, h))
 		* smoothstep(3.5, 6.0, road) * smoothstep(16.0, 22.0, river) * smoothstep(95.0, 125.0, distance(p, shrine) + shoulder);
 }
+float fl_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }   // web gHash
 float paddy_seed(vec2 c) {
 	vec2 ab = mod(c + vec2(15.0, 29.0), 251.0);
 	return mod(ab.x * 43.0 + ab.y * 83.0 + ab.x * ab.y * 7.0, 251.0) / 251.0;
+}
+
+// the ground height at p: the flood patch's inside its rect when the lake is flooded, else the field's (dry)
+float g_ground(vec2 p, float dry) {
+	if (flood_rect.z > 0.0) {
+		vec2 u = (p - flood_rect.xy + 1.0) / flood_rect.zw;
+		if (u.x > 0.0 && u.y > 0.0 && u.x < 1.0 && u.y < 1.0)
+			return textureLod(flood_tex, u, 0.0).r;
+	}
+	return dry;
 }
 
 void vertex() {
@@ -85,20 +110,30 @@ void vertex() {
 	float lean_h = COLOR.g, keep_h = fract(COLOR.b + ch * 0.618), width_h = COLOR.a;
 	float height_h = fract(UV2.x + ch * 0.37), clump_h = UV2.y > 0.0 ? 0.1 + 0.9 * fract(UV2.y + ch * 0.53) : 0.0;
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	if (flowers) {
+		// the spray's stem on its cell (web flowerVertex): jittered, mirrored and swapped by the cell's hashes
+		vec2 jit = vec2(fl_hash(origin.xz * 0.58 + 0.14), fl_hash(origin.xz * 0.79 + 9.0));
+		keep_h = fl_hash(origin.xz * 0.42 + 11.5);
+		height_h = CUSTOM0.w;
+		vec2 local = CUSTOM0.xy - 0.5;
+		local.x = keep_h > 0.5 ? -local.x : local.x;
+		local = jit.x > 0.5 ? local.yx : local;
+		root = origin.xz + cell * (vec2(0.5) + local * 0.65 + (jit - 0.5) * 0.53);
+	}
 	float d = length(root - cam.xz);
 	float keep = step(ring.x + (keep_h - 0.5) * ring.z, d) * step(d, ring.y + (keep_h - 0.5) * ring.w);
+	if (flowers)
+		keep = (flower_ring.x < 0.5 ? 1.0 : smoothstep(flower_ring.x, flower_ring.x + flower_ring.z, d))
+			* (1.0 - smoothstep(flower_ring.y - flower_ring.w, flower_ring.y, d));
 	float gh = ground_y, path = 99.0, river = 99.0;
 	if (has_field) {
 		vec4 f = textureLod(field, (root - field_rect.xy) / field_rect.zw, 0.0);
-		gh = f.r; path = f.g; river = f.b;
+		gh = g_ground(root, f.r); path = f.g; river = f.b;
 	}
 	// settlements (web gGround): plazas bare (dirt yards keep grass islands toward the rim), paths 0.7 m wider inside,
 	// grass a little thinner and shorter, trimmed low for 7 m round a plaza
-	float in_set = 0.0, plaza = 0.0, set_kind = 0.0, set_d = 1e5, set_r = 1.0, n3 = 0.5, n4 = 0.5;
-	if (settle_n > 0 || farm.w > 0.0) {
-		n3 = textureLod(ground_noise, root / 9.1, 0.0).r;
-		n4 = textureLod(ground_noise, root / 23.0 + 0.45, 0.0).g;
-	}
+	float in_set = 0.0, plaza = 0.0, set_kind = 0.0, set_d = 1e5, set_r = 1.0;
+	float n3 = textureLod(ground_noise, root / 9.1, 0.0).r, n4 = textureLod(ground_noise, root / 23.0 + 0.45, 0.0).g;
 	for (int i = 0; i < settle_n; i++) {
 		vec4 s = settle[i];
 		float sd = distance(root, s.xy);
@@ -112,20 +147,39 @@ void vertex() {
 	float path_w = path_clear + 0.7 * in_set;
 	float amt = step(water_y, gh) * smoothstep(path_w * 0.5, path_w * 1.5, path + (keep_h - 0.5) * 0.8);
 	amt *= (1.0 - plaza * (1.0 - isl * 0.8)) * (1.0 - in_set * 0.08);
+	// web gGround: none on steep ground (> ~35 deg: the terrain's rock shows), on the river's gravel banks, on the beach
+	// sand away from the rivers or at the sea's edge; damp, darker turf beyond the river banks
+	float n2 = textureLod(ground_noise, root / 57.0 + 0.77, 0.0).b, slope = 0.0;
+	if (has_field) {
+		float hx = g_ground(root + vec2(2.0, 0.0), textureLod(field, (root + vec2(2.0, 0.0) - field_rect.xy) / field_rect.zw, 0.0).r) - gh;
+		float hz = g_ground(root + vec2(0.0, 2.0), textureLod(field, (root + vec2(0.0, 2.0) - field_rect.xy) / field_rect.zw, 0.0).r) - gh;
+		slope = 1.0 - normalize(vec3(-hx, 2.0, -hz)).y;
+	}
+	float bank = 1.0 - smoothstep(8.0, 11.5 + n2 * 3.0, river);
+	float damp = (1.0 - smoothstep(10.0, 24.0, river)) * (1.0 - bank);
+	float sand_l = 0.9 + n2 * 1.8;
+	amt *= (1.0 - smoothstep(0.35, 1.0, bank)) * smoothstep(0.25, 0.5, gh)
+		* (1.0 - (1.0 - smoothstep(sand_l + 0.3, sand_l + 1.5, gh)) * smoothstep(30.0, 60.0, river))
+		* (1.0 - smoothstep(0.17, 0.27, slope + (n2 - 0.5) * 0.12));
+	// forest floor under the established crowns (web woodFloor): thinner, shorter, darker blades
+	float wood = 0.0;
+	if (has_wood && has_field)
+		wood = smoothstep(0.24, 0.85, textureLod(wood_tex, (root - field_rect.xy) / field_rect.zw, 0.0).r);
+	amt *= 1.0 - wood * 0.65;
 	// farm plots round the hometown (web paddyFarm): rice hills on the young and ripe plots, no grass on tilled
 	// soil, low rows of leaves on vegetable beds, the meadow thins out toward the plots
 	float crop = 0.0, ripe = 0.0, rice_leaf = 0.0;
 	vec3 crop_col = VEG_A;
 	if (farm.w > 0.0 && has_field) {
-		float hx = textureLod(field, (root + vec2(2.0, 0.0) - field_rect.xy) / field_rect.zw, 0.0).r - gh;
-		float hz = textureLod(field, (root + vec2(0.0, 2.0) - field_rect.xy) / field_rect.zw, 0.0).r - gh;
-		float fw = paddy_farm(root, gh, 1.0 - normalize(vec3(-hx, 2.0, -hz)).y, path, river, farm, farm.xy);
+		float fw = paddy_farm(root, gh, slope, path, river, farm, farm.xy);
 		vec2 q = mat2(vec2(0.94, -0.34), vec2(0.34, 0.94)) * root;
 		vec2 cs = vec2(26.0, 17.0);
 		vec2 cq = floor(q / cs);
 		float r = paddy_seed(cq);
 		bool paddy = paddy_crops && (r < 0.32 || (r >= 0.55 && r < 0.8));
-		if (fw > 0.5 || (paddy && fw > 0.33)) {
+		if (flowers && (fw > 0.5 || (paddy && fw > 0.33))) {
+			amt = 0.0;   // no wild flowers on the plots (web: none where the field holds a crop)
+		} else if (fw > 0.5 || (paddy && fw > 0.33)) {
 			vec2 fc = fract(q / cs);
 			if (paddy) {
 				// rice (web terrain/paddies.js): a hill every 0.46 m along rows 0.57 m apart (odd rows shifted), the
@@ -171,56 +225,184 @@ void vertex() {
 		float e = c.w < 0.0 ? length(q) - c.z : max(q.x - c.z, q.y - c.w);
 		amt *= mix(1.0, mix(a.w, 1.0, smoothstep(a.y, a.z, e)), step(gh, a.x));
 	}
-	// meadow ribbons of longer leaves over low turf, taller sedges near water (web reach / lane / bh)
-	float tall = smoothstep(0.34, 0.7, mv_fbm4(look_noise, root / 37.0 + 0.19));
-	float wet = 1.0 - smoothstep(18.0, 33.0, river);
-	float reach = mix(mix(0.48, 1.23, tall) + 0.18 * wet + 0.09 * land.y, mix(0.34, mix(0.98, 0.45, rice_leaf), ripe),
-		crop);
-	float lane = mix(mix(0.2, 1.0, smoothstep(path_w, path_w + 2.5, path) * (1.0 - plaza_rim * 0.5)) * (1.0 - 0.12 * in_set), 1.0, crop);
-	float bh = mix((0.6 + 0.42 * height_h * height_h) * (0.78 + 0.44 * clump_h), 0.9 + 0.16 * height_h, crop);
-	float shrink = last_ring > 0.5 ? 1.0 - smoothstep(ring.y * 0.55, ring.y, d) : 1.0;
-	float len = reach * lane * bh * (1.0 - 0.3 * land.z) * height_k * amt * keep * shrink * smoothstep(0.2, 0.8, d);
-	float w = (0.016 + 0.015 * width_h) * width_k * (1.0 + crop) * (1.0 - 0.4 * ripe * (1.0 - rice_leaf));
-	vec2 fwd = vec2(cos(yaw), sin(yaw));
-	vec2 sidev = vec2(-fwd.y, fwd.x);
+	// story seasons (systems/look/seasons.gd): under the winter snow most blades are gone (where the terrain's snow lies:
+	// the same ragged cover) and the rest stand short and dry; in autumn the turf thins under the broadleaf crowns where
+	// the fallen leaves lie, and the meadow dries toward straw
+	float s_w = 0.0, s_a = 0.0, s_lit = 0.0;
+	if (mv_season.x + mv_season.y > 0.001) {
+		vec4 sm = mv_season_at(root);
+		s_w = sm.x * mv_season.x;
+		s_a = sm.x * mv_season.y;
+		s_lit = sm.y * s_a;
+		float pick = fract(keep_h * 7.31 + height_h * 3.7);
+		if (s_w > 0.0) {
+			float sn1 = mv_fbm4(look_noise, root / 23.0), sn2 = mv_fbm4(look_noise, root / 6.1 + 0.37);
+			s_w = smoothstep(0.0, 0.25, s_w * 1.35 - 0.35 + (sn1 - 0.5) * 0.55 + (sn2 - 0.5) * 0.35);
+			amt *= step(pick, 1.0 - 0.93 * s_w) * (1.0 - 0.55 * s_w);
+		}
+		amt *= step(pick, 1.0 - 0.75 * s_lit) * (1.0 - 0.35 * s_lit);
+	}
+	// the terrain's own grass colour at the root (web gGround col) and the wind's bend (breeze, gust bands, flutter)
+	float curv = 0.0;
+	if (has_field) {
+		vec2 fu = (root - field_rect.xy) / field_rect.zw, fo = vec2(8.0) / field_rect.zw;
+		curv = (textureLod(field, fu + vec2(fo.x, 0.0), 0.0).r + textureLod(field, fu - vec2(fo.x, 0.0), 0.0).r
+			+ textureLod(field, fu + vec2(0.0, fo.y), 0.0).r + textureLod(field, fu - vec2(0.0, fo.y), 0.0).r) * 0.25 - gh;
+	}
+	vec3 col = mv_meadow(textureLod(ground_noise, root / 1300.0, 0.0).r, textureLod(ground_noise, root / 270.0 + 0.31, 0.0).g,
+		n2, n3, n4, curv);
+	col *= mix(vec3(1.0), vec3(0.75, 0.81, 0.72), wood);
+	col = mix(col, col * vec3(0.8, 0.9, 0.84), damp * 0.7);
 	vec2 wd = mv_wind.xy;
 	float along = dot(root, wd);
 	float gust = 0.5 + 0.5 * sin(along / 140.0 * TAU - TIME * 1.3);
 	float flutter = sin(TIME * 2.3 + along * 0.35 + root.x * 0.7) * 0.35 + sin(TIME * 3.7 + root.y * 1.3) * 0.15;
 	vec2 bend = wd * (0.35 + 0.65 * gust + flutter) * mv_wind.z * 0.22 * sway;
-	float lean = mix(0.12 + 0.38 * lean_h + 0.3 * clump_h * step(0.02, clump_h), (0.15 + 0.45 * lean_h) * 0.9, crop);
-	vec2 dsp = (fwd * lean + bend) * len * t * t;
-	float dl = length(dsp) / max(len, 0.01);
-	vec3 p = vec3(root.x, gh - 0.06, root.y);
-	p.xz += sidev * side * w * (1.0 - 0.8 * t) + dsp;
-	p.y += t * len * (1.0 - min(0.6, dl * dl * 0.45));
-	VERTEX = p - origin;
-	v_wp = p;
-	v_t = t;
-	float far = smoothstep(14.0, 60.0, d);
-	NORMAL = normalize(vec3(0.0, 1.0, 0.0) + vec3(fwd.x, 0.0, fwd.y) * 0.35 * t * (1.0 - far) + vec3(bend.x, 0.0, bend.y) * 0.12 * t);
-	// colours (web vGCol): the terrain's own grass colour at the root point, cool dark roots, light warm tips
-	float n1 = mv_fbm4(look_noise, root / 23.0), nb = mv_fbm4(look_noise, root / 97.0 + 0.71);
-	vec3 col = mix(mix(grass_dark, grass_col, smoothstep(0.3, 0.7, n1 * 0.7 + nb * 0.5 - 0.1)), crop_col, crop);
-	float w_sun = land.x, w_dusk = land.y;
-	vec3 tip = col * mix(vec3(1.04, 1.11, 1.03), vec3(1.31, 1.34, 1.18), clump_h);
-	tip *= mix(vec3(1.04, 1.0, 0.92), vec3(0.95, 1.0, 1.06), fract(clump_h * 5.3));
-	float cam_dy = cam.y - gh;
-	float near_g = (1.0 - smoothstep(25.0, 484.0, d * d + cam_dy * cam_dy)) * w_sun * (1.0 - crop);
-	tip = mix(tip, mix(col, vec3(mv_lum(col)), 0.28), 0.64 * near_g);
-	float dry = fract(keep_h * 13.7);
-	vec3 dusk_tip = dry < 0.45 ? vec3(0.745, 0.456, 0.080) : dry < 0.75 ? vec3(0.631, 0.188, 0.069) : vec3(0.807, 0.631, 0.254);
-	tip = mix(tip, dusk_tip, w_dusk * 0.85 * (1.0 - crop));
-	vec3 root0 = mix(col * mix(vec3(0.44, 0.57, 0.63), vec3(0.64, 0.72, 0.84), w_sun), col * vec3(0.66, 0.54, 0.44), w_dusk);
-	vec3 c = mix(root0, tip, smoothstep(0.0, 1.0, t)) * (0.94 + 0.12 * width_h);
-	// ripe rice: the stem turns to a golden head over its top third
-	c = mix(c, mix(RICE_GRAIN, RICE_GRAIN_LIGHT, clump_h), smoothstep(0.58, 0.72, t) * ripe * (1.0 - rice_leaf) * crop);
-	v_col = mix(c, col * GRASS_TOP * mix(0.98, 1.12, t), far * 0.9 * (1.0 - crop));
+	// magic's marks (render/marks.gdshaderinc): no blades on a burn, wet ground darker, blasts bend the field outward
+	vec4 mk = mv_marks_at(root);
+	float flat_k = 0.0;
+	bend += mv_marks_bend(root, flat_k);
+	amt *= mv_marks_keep(mk);
+	col = mv_marks_wet(col, mk);
+	if (flowers) {
+		// web flowerVertex: the spray blooms where the grass grows, off the paths and the banks, out of the flower sea,
+		// in the meadow's ribbons and islands; taller with spikes by the water and in the woods
+		float tile = keep_h, var_h = height_h;
+		float broad = textureLod(ground_noise, root / 128.0 + 0.31, 0.0).g, detail = textureLod(ground_noise, root / 20.0 + 0.42, 0.0).b;
+		float ribbon = meadow_ribbon(root, broad, detail);
+		float fwet = 1.0 - smoothstep(17.0, 33.0, river);
+		float forest = smoothstep(0.47, 0.7, broad);
+		float dusk = land.y, night = land.z;
+		float amount = amt * smoothstep(3.15, 5.5, path) * smoothstep(9.5, 13.0, river)
+			* smoothstep(flower_sea.z - 8.0, flower_sea.z + 4.0, distance(root, flower_sea.xy));
+		float islands = textureLod(ground_noise, root / 15.0 + 0.74, 0.0).r;
+		float bloom = smoothstep(0.1, 0.73, 0.14 + 0.7 * ribbon + 0.31 * islands + 0.18 * fwet - 0.1 * forest);
+		float grow = keep * smoothstep(0.19, 0.73, amount) * smoothstep(tile * 0.44 + 0.035, tile * 0.44 + 0.25, bloom);
+		vec3 p = vec3(origin.x, -1e4, origin.z);
+		vec3 fc = vec3(0.0), glow = vec3(0.0);
+		float tk = 0.0;
+		vec2 rc = vec2(cos(CUSTOM0.z + tile * TAU), sin(CUSTOM0.z + tile * TAU));   // the spray's turn (rot column 0)
+		if (grow > 0.015) {
+			float spike = max(fwet * 0.84, forest * (1.0 - 0.7 * dusk)) * (1.0 - night * 0.55);
+			float stature = mix(0.94, 1.18, fwet) + 0.1 * dusk - 0.035 * forest;
+			float len = stature * (0.88 + 0.31 * var_h + 0.16 * tile) * grow;
+			float role = CUSTOM1.x;
+			vec3 form = VERTEX;
+			if (role > 1.5) {   // rays and centres: spread round the head, drooping into a spike by the water / in the woods
+				vec3 delta = form - CUSTOM2.xyz;
+				form.xz = CUSTOM2.xz * mix(1.0, 0.72, spike) + delta.xz * ray_k * mix(1.0, 0.72, spike);
+				form.y -= spike * (length(delta.xz) * 1.03 + 0.024);
+				form.y += delta.x * 0.66 + delta.z * 0.42;
+			}
+			vec2 fxz = form.xz * grow * (0.96 + 0.32 * var_h);
+			vec2 lean = vec2(0.09, 0.02);
+			p = vec3(root.x, gh - 0.032, root.y);
+			p.xz += vec2(rc.x * fxz.x - rc.y * fxz.y, rc.y * fxz.x + rc.x * fxz.y)
+				+ len * form.y * form.y * (bend * 0.54 + vec2(rc.x * lean.x - rc.y * lean.y, rc.y * lean.x + rc.x * lean.y));
+			p.y += form.y * len;
+			vec3 green = mix(col * vec3(0.53, 0.67, 0.54), vec3(0.1, 0.26, 0.12), 0.36);
+			float mixc = smoothstep(0.38, 0.62, textureLod(ground_noise, root / 52.0 + 0.12, 0.0).r);
+			vec3 petal = meadow_petal(mixc, forest, fwet, root);
+			petal = mix(petal, mix(vec3(0.91, 0.22, 0.18), vec3(0.96, 0.54, 0.15), mixc), dusk * (1.0 - 0.83 * fwet));
+			vec3 moon = mix(vec3(0.43, 0.74, 0.82), vec3(0.58, 0.48, 0.86), mixc);
+			petal = mix(petal, moon, night);
+			vec3 pollen = mix(vec3(0.81, 0.46, 0.07), vec3(0.94, 0.74, 0.33), dusk * 0.3);
+			fc = role < 0.5 ? green : role < 1.5 ? green * 1.38 : role < 2.5 ? petal : pollen;
+			fc *= 0.91 + 0.12 * var_h + 0.09 * detail;
+			fc *= role > 1.5 && role < 2.5 ? 0.76 + 0.32 * CUSTOM1.y : 1.0;
+			tk = role > 1.5 ? 0.32 : role < 0.5 ? 0.2 : 0.2 / 1.38;
+			glow = role > 1.5 ? moon * (role > 2.5 ? 0.34 : 0.11) * night : vec3(0.0);
+		}
+		VERTEX = p - origin;
+		v_wp = p;
+		v_t = 0.0;
+		v_tk = tk;
+		v_col = fc;
+		v_glow = glow;
+		NORMAL = normalize(vec3(bend.x * 0.08, 0.9, bend.y * 0.08) + vec3(rc.x * 0.15, 0.0, rc.y * 0.15));
+	} else {
+		// meadow ribbons of longer leaves over low turf, taller sedges near water (web reach / lane / bh)
+		float tall = smoothstep(0.34, 0.7, mv_fbm4(look_noise, root / 37.0 + 0.19));
+		float wet = 1.0 - smoothstep(18.0, 33.0, river);
+		float reach = mix(mix(0.48, 1.23, tall) + 0.18 * wet + 0.09 * land.y, mix(0.34, mix(0.98, 0.45, rice_leaf), ripe),
+			crop);
+		float lane = mix(mix(0.2, 1.0, smoothstep(path_w, path_w + 2.5, path) * (1.0 - plaza_rim * 0.5)) * (1.0 - 0.12 * in_set), 1.0, crop);
+		// rare seeding stems in a few clumps, in broad patches of the meadow: taller, thin, pale seed heads (web seed)
+		float seed = step(0.82, height_h) * step(0.66, clump_h) * (1.0 - crop) * (1.0 - land.z)
+			* smoothstep(0.38, 0.62, textureLod(ground_noise, root / 270.0 + 0.31, 0.0).g);
+		float bh = mix((0.6 + 0.42 * height_h * height_h) * (0.78 + 0.44 * clump_h) + seed * 0.55, 0.9 + 0.16 * height_h, crop);
+		float shrink = last_ring > 0.5 ? 1.0 - smoothstep(ring.y * 0.55, ring.y, d) : 1.0;
+		float len = reach * lane * bh * (1.0 - 0.3 * land.z) * height_k * amt * keep * shrink * smoothstep(0.2, 0.8, d);
+		float w = (0.016 + 0.015 * width_h) * width_k * (1.0 + crop) * (1.0 - 0.4 * ripe * (1.0 - rice_leaf))
+			* (seed > 0.5 ? (t > 0.6 ? 1.3 : 0.5) : 1.0);
+		vec2 fwd = vec2(cos(yaw), sin(yaw));
+		vec2 sidev = vec2(-fwd.y, fwd.x);
+		float lean = mix((0.12 + 0.38 * lean_h + 0.3 * clump_h * step(0.02, clump_h)) * (1.0 - seed * 0.6), (0.15 + 0.45 * lean_h) * 0.9, crop);
+		vec2 dsp = (fwd * lean + bend) * len * t * t;
+		float dl = length(dsp) / max(len, 0.01);
+		vec3 p = vec3(root.x, gh - 0.06, root.y);
+		p.xz += sidev * side * w * (1.0 - 0.8 * t) + dsp;
+		p.y += t * len * (1.0 - min(0.6, dl * dl * 0.45)) * (1.0 - flat_k);
+		VERTEX = p - origin;
+		v_wp = p;
+		v_t = t;
+		v_glow = vec3(0.0);
+		// web: past 5 m the blade turns into a stroke of the ground colour, all of it by 42 m
+		float far = smoothstep(5.0, 42.0, d);
+		NORMAL = normalize(vec3(0.0, 1.0, 0.0) + vec3(fwd.x, 0.0, fwd.y) * 0.35 * t * (1.0 - far) + vec3(bend.x, 0.0, bend.y) * 0.12 * t);
+		// colours (web vGCol): the terrain's own grass colour at the root point, cool dark roots, light warm tips
+		float n1 = mv_fbm4(look_noise, root / 23.0), nb = mv_fbm4(look_noise, root / 97.0 + 0.71);
+		col = mix(col, crop_col, crop);
+		float w_sun = land.x, w_dusk = land.y;
+		vec3 tip = col * mix(vec3(1.04, 1.11, 1.03), vec3(1.31, 1.34, 1.18), clump_h);
+		tip *= mix(vec3(1.04, 1.0, 0.92), vec3(0.95, 1.0, 1.06), fract(clump_h * 5.3));
+		float cam_dy = cam.y - gh;
+		float near_g = (1.0 - smoothstep(25.0, 484.0, d * d + cam_dy * cam_dy)) * w_sun * (1.0 - crop);
+		tip = mix(tip, mix(col, vec3(mv_lum(col)), 0.28), 0.64 * near_g);
+		float dry = fract(keep_h * 13.7);
+		vec3 dusk_tip = dry < 0.45 ? vec3(0.745, 0.456, 0.080) : dry < 0.75 ? vec3(0.631, 0.188, 0.069) : vec3(0.807, 0.631, 0.254);
+		tip = mix(tip, dusk_tip, w_dusk * 0.85 * (1.0 - crop));
+		vec3 root0 = mix(col * mix(vec3(0.44, 0.57, 0.63), vec3(0.64, 0.72, 0.84), w_sun), col * vec3(0.66, 0.54, 0.44), w_dusk);
+		vec3 c = mix(root0, tip, smoothstep(0.0, 1.0, t)) * (0.94 + 0.12 * width_h);
+		// ripe rice: the stem turns to a golden head over its top third
+		c = mix(c, mix(RICE_GRAIN, RICE_GRAIN_LIGHT, clump_h), smoothstep(0.58, 0.72, t) * ripe * (1.0 - rice_leaf) * crop);
+		c = mix(c, mix(vec3(0.61, 0.497, 0.231), vec3(0.485, 0.254, 0.102), w_dusk), seed * smoothstep(0.55, 0.8, t) * 0.85);
+		// the wind's sheen (web gSheen): broad soft waves of lighter, silvered tips travelling across the field; the
+		// web's breeze (2.1 m/s) is the client's wind 1.0
+		float wsk = clamp(mv_wind.z * 0.35, 0.15, 1.6);
+		vec2 gp = root * 0.014 - wd * TIME * (0.05 + 0.03 * wsk);
+		float gn = textureLod(ground_noise, gp, 0.0).g * 0.7 + textureLod(ground_noise, gp * 2.3 + 0.37, 0.0).b * 0.3;
+		float sheen = smoothstep(0.38, 0.74, gn) * min(1.0, wsk * 1.4);
+		c = mix(c, c * 1.2 + vec3(0.022, 0.026, 0.016), sheen * t * 0.7 * (1.0 - 0.65 * near_g));
+		v_col = mix(c, col * GRASS_TOP * mix(0.98, 1.12, t) * (1.0 + 0.12 * sheen), far * 0.9 * (1.0 - crop));
+		// back-lit translucency (web vGTrans): less far off, on the plots and near the eye
+		v_tk = 0.35 * (0.35 + 0.65 * t) * t * (w_sun + w_dusk * 0.8) * (1.0 - crop * 0.5) * (1.0 - far * 0.7) * (1.0 - 0.32 * near_g);
+		// seasons: dry straw standing out of the snow (frost-pale tips); a golder autumn meadow, fallen-leaf browns on the
+		// tips of the blades left under the crowns
+		if (s_w > 0.0)
+			v_col = mix(v_col, mix(vec3(0.24, 0.17, 0.07), vec3(0.6, 0.52, 0.34), smoothstep(0.0, 1.0, t)), min(1.0, s_w * 1.5) * 0.92);
+		if (s_a > 0.0) {
+			float dry = s_a * (0.68 + 0.32 * smoothstep(0.35, 0.7, nb + (n1 - 0.5) * 0.6));
+			v_col = mix(v_col, v_col * vec3(1.4, 0.86, 0.36), dry);
+			v_col = mix(v_col, vec3(mv_lum(v_col)), 0.2 * dry);
+			float lp = fract(keep_h * 19.3 + clump_h * 5.1);
+			vec3 lc = lp < 0.4 ? vec3(0.62, 0.22, 0.04) : lp < 0.7 ? vec3(0.72, 0.46, 0.08) : vec3(0.36, 0.2, 0.08);
+			v_col = mix(v_col, lc, step(fract(lp * 7.7), s_lit * 0.9) * smoothstep(0.1, 0.6, t));
+		}
+		v_col = mv_marks_frost(v_col, mk);
+	}
 }
 
 void fragment() {
+	// a blade lit from its back face keeps the vertex normal (web grass: normal = vNormal, no face flip): Godot turns the
+	// normal round on back faces of a double-sided surface, which left every blade seen from behind in its own shade
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ALBEDO = v_col;
+	if (flowers)
+		EMISSION = v_glow;   // the night petals' moonlit glow (web vGGlow)
 	ROUGHNESS = 1.0;
+	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, length(VERTEX));   // web post.js GTAO share (look.gdshaderinc)
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 	METALLIC = 0.0;
 }
 
@@ -228,15 +410,25 @@ void light() {
 	vec3 N = NORMAL, L = LIGHT, V = VIEW;
 	float ndl = dot(N, L);
 	if (LIGHT_IS_DIRECTIONAL) {
+		// the web's sun on its grass material (veilhook mvSun, look rim 0.12, wrap 0.4, trans 0.55) and the blades'
+		// own back-lit translucency (grass.js vGTrans); the roots' darkness is in the colour, not in the light
 		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp);
 		float lit = smoothstep(-0.03, 0.09, ndl) * sh;
+		float soft = clamp((ndl + 0.4) / 1.4, 0.0, 1.0);
 		float inc = clamp(ndl, 0.0, 1.0);
-		DIFFUSE_LIGHT += LIGHT_COLOR * lit * (0.3 + 0.7 * inc) * (0.55 + 0.45 * v_t) / PI;
-		float bt = clamp(dot(-V, L), 0.0, 1.0); bt *= bt * bt;
-		DIFFUSE_LIGHT += LIGHT_COLOR * 0.3 * (0.25 + bt) * (0.4 + 0.6 * sh) * v_t / PI;
+		float planes = 0.27 + 0.32 * smoothstep(0.16, 0.35, inc) + 0.41 * smoothstep(0.57, 0.79, inc);
+		DIFFUSE_LIGHT += LIGHT_COLOR * (lit * mix(0.17 + 0.83 * inc, planes, 0.62) + (1.0 - lit) * soft * 0.075 * sh) / PI;
+		float ndv = clamp(dot(N, V), 0.0, 1.0);
+		float fres = (1.0 - ndv) * (1.0 - ndv); fres *= fres;
+		float bt = clamp(dot(-V, L), 0.0, 1.0);
+		float toL = clamp(ndl * 0.6 + 0.55, 0.0, 1.0);
+		SPECULAR_LIGHT += LIGHT_COLOR * mix(ALBEDO, vec3(1.0), 0.35) * (1.7 * 0.12 * fres * toL * (0.4 + 0.6 * bt) * sh * mv_light.z) / PI;
+		float bt3 = bt * bt * bt;
+		DIFFUSE_LIGHT += LIGHT_COLOR * 0.55 * (0.25 + bt3) * (0.4 + 0.6 * sh) * clamp(0.7 - ndl * 0.5, 0.0, 1.0) / PI;
+		DIFFUSE_LIGHT += LIGHT_COLOR * v_tk * (bt3 * 0.22 + 0.01) * lit;
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz);
-		// web grass: x0.85 on the indirect in cast shadow, darker toward the root
-		DIFFUSE_LIGHT += mv_ambient(nw, lit, 1.0) * mix(0.85, 1.0, sh) * (0.6 + 0.4 * v_t) / PI;
+		// web grass: x0.85 on the indirect in cast shadow
+		DIFFUSE_LIGHT += mv_ambient(nw, lit, 1.0) * mix(0.85, 1.0, sh) / PI;
 	} else {
 		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * 0.6 / PI;
 	}

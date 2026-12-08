@@ -17,6 +17,7 @@ extends Node
 const PLAYED := ["girl", "stopped", "contraband", "inn", "dawnGate", "field", "paper"]
 const GREY_TINT := ["grey", "field", "rain"]
 const BOUQUET_STEPS := ["crown", "stopped", "contraband"]
+const FlowerSea = preload("res://systems/look/flower_sea.gd")
 const SEA_HEADS := "flowerSea:heads"
 const SEA_STEMS := "flowerSea:stems"
 const BLACK := Color(0, 0, 0)
@@ -104,7 +105,9 @@ func _init(story) -> void:
 		var C = G.sys("cast")
 		if C:
 			C.gesture("youngGuard", "point"))
-	d.hook("wand", func(_a, _c): _act("cast_raise", _npc_pos("youngGuard")))
+	# the hook fires as the scene closes, and the close resets her pose: draw the wand a moment after
+	d.hook("wand", func(_a, _c):
+		(Engine.get_main_loop() as SceneTree).create_timer(0.1).timeout.connect(_act.bind("cast_raise", _npc_pos("youngGuard"))))
 	d.hook("senior", func(_a, _c):
 		_hold("seniorGuard")
 		_act("stop", null))
@@ -1179,9 +1182,11 @@ func _build_glints() -> void:
 		gl.mat = gm
 
 
+## The wake: loose petals (FlowerSea.petals: curved, lit, tumbling, 2.2–4.6 cm) in the sea's colours; chapter three's
+## client (ep3_flowersea.gd) re-colours them by the band under the broom.
 func _build_petals() -> void:
 	var q: Dictionary = G.quality if G.quality is Dictionary else {}
-	var n: int = 60 if q.get("mobile", false) else (90 if q.get("name", "") == "low" else (200 if q.get("name", "") == "high" else 140))
+	var n: int = 50 if q.get("mobile", false) else (70 if q.get("name", "") == "low" else (140 if q.get("name", "") in ["high", "ultra"] else 100))
 	_petals = CPUParticles3D.new()
 	_petals.name = "petal_wake"
 	_petals.amount = n
@@ -1198,20 +1203,8 @@ func _build_petals() -> void:
 	_petals.gravity = Vector3(0, -1.3, 0)
 	_petals.damping_min = 0.6
 	_petals.damping_max = 1.2
-	var cols := Gradient.new()
-	cols.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	cols.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])
-	cols.colors = PackedColorArray([Color("e0414a"), Color("5a7ee0"), Color("f4cc44"), Color("f6efe4")])
-	_petals.color_initial_ramp = cols
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.16, 0.16)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	quad.material = m
-	_petals.mesh = quad
+	_petals.color_initial_ramp = FlowerSea.band_gradient([Color("e0414a"), Color("5a7ee0"), Color("f4cc44"), Color("f6efe4")])
+	FlowerSea.petals(_petals, 0.022, 0.046)
 	_root.add_child(_petals)
 
 
@@ -1228,7 +1221,7 @@ func _follow() -> void:
 			var C = G.sys("cast")
 			rig = C.actor(who) if C else null
 	_place_on(_bouquet, rig, BOUQUET_XF)
-	if _key == "rain":
+	if _like == "rain":   # the rain step and the client steps that share its state (c_e3_flyon): the walker keeps his bunch
 		var C = G.sys("cast")
 		_place_on(_bunch, C.actor("walker") if C else null, BUNCH_XF)
 	elif _bunch.visible:

@@ -2,6 +2,14 @@ extends RefCounted
 ## Look systems (sky, look, water): registration, quality tiers, material conversion, the day clock, water queries.
 
 
+## web bellcrown.js courtyardTrees: the tree index i at site-local x, z
+func _site_i(x: int, z: int) -> int:
+	for i in 2600:
+		if -226 + ((i + 11) * 89) % 460 == x and -242 + ((i + 8) * 59) % 306 == z:
+			return i
+	return -1
+
+
 func run(t) -> void:
 	await t.boot()
 	var g = t.root.get_node("G")
@@ -35,6 +43,97 @@ func run(t) -> void:
 	var part = Look.world_material({"id": 1, "type": null, "instanced": true})
 	t.ok(part is ShaderMaterial and part.shader == Look.shader("flora"), "untyped instanced flora gets the flora look")
 	t.eq(Look.world_material({"type": "MeshBasicMaterial", "instanced": true}), null, "unlit rows stay the world's")
+	# the web flora colour rule: the atlas is linear data (shade, tint mask), a crown takes the instance tint and the
+	# broadleaf pigment; a trunk ("mul") keeps its own bark colour and the land multiplier, not the leaves' tint
+	if card is ShaderMaterial and FileAccess.file_exists("res://assets/world/protos.json"):
+		t.eq(card.get_shader_parameter("tex_mode"), 1, "a crown card reads the foliage atlas as data")
+		t.ok(card.get_shader_parameter("albedo_lin") != null, "the atlas goes to the linear sampler")
+		t.ok(bool(card.get_shader_parameter("tint_part")) and not bool(card.get_shader_parameter("painted")), "a bush-tile crown (broad5) is tinted, not painted")
+		var broad = Look.world_material({"id": 100, "type": null, "instanced": true, "card": true, "map": 5})
+		t.ok(broad is ShaderMaterial and bool(broad.get_shader_parameter("painted")), "a broadleaf crown (broad1) takes the pigment")
+		var trunk = Look.world_material({"id": 97, "type": null, "instanced": true})
+		var bc = trunk.get_shader_parameter("base_col") if trunk is ShaderMaterial else null
+		t.ok(trunk is ShaderMaterial and not bool(trunk.get_shader_parameter("tint_part")), "a trunk is a mul part")
+		t.ok(bc is Vector4 and bc.w > 0.5 and bc.x > bc.y and bc.x < 0.3, "a trunk keeps its own bark brown (got %s)" % str(bc))
+		# web refreshLook on its 'flora' material: every part translucent .55 (bark rim .055); every painted crown the
+		# needle look .04 / .57 (Look.PAINTED_LOOK, by A/B), the specimen crowns (birch, maple...) .13 / .55, trans .48
+		var lb = trunk.get_shader_parameter("look_b") if trunk is ShaderMaterial else null
+		t.ok(lb is Vector4 and is_equal_approx(lb.x, 0.55), "a trunk takes the flora translucency (got %s)" % str(lb))
+		var la = broad.get_shader_parameter("look_a") if broad is ShaderMaterial else null
+		t.ok(la is Vector4 and is_equal_approx(la.x, 0.04) and is_equal_approx(la.z, 0.57), "a painted broadleaf crown takes the painted look (got %s)" % str(la))
+		var pine = Look.world_material({"id": 132, "type": null, "instanced": true, "map": 5})
+		var pa = pine.get_shader_parameter("look_a") if pine is ShaderMaterial else null
+		t.ok(pine is ShaderMaterial and bool(pine.get_shader_parameter("painted")) and pa is Vector4 and is_equal_approx(pa.x, 0.04)
+			and is_equal_approx(pa.z, 0.57), "the pines' needle tiers are painted, rim .04 / wrap .57 (got %s)" % str(pa))
+		var birch = Look.world_material({"id": 123, "type": null, "instanced": true, "card": true, "map": 5})
+		var ba = birch.get_shader_parameter("look_b") if birch is ShaderMaterial else null
+		t.ok(birch is ShaderMaterial and not bool(birch.get_shader_parameter("painted")) and ba is Vector4 and is_equal_approx(ba.x, 0.48),
+			"a specimen crown (birch) is not painted, translucency .48 (got %s)" % str(ba))
+		# the web's surface detail (surfaces.js): bark on a tree's trunk, rock on a boulder, none on the leaves
+		var ts = trunk.get_shader_parameter("surf") if trunk is ShaderMaterial else null
+		t.ok(ts is Vector4 and is_equal_approx(ts.x, 11.0) and is_equal_approx(ts.y, 0.85) and is_equal_approx(ts.w, 1.3), "a trunk carries the bark layer (got %s)" % str(ts))
+		t.ok(trunk.get_shader_parameter("surf_tex") is TextureLayered, "the surface library is a texture array")
+		var rock = Look.world_material({"id": 119, "type": null, "instanced": true})
+		var rs = rock.get_shader_parameter("surf") if rock is ShaderMaterial else null
+		t.ok(rs is Vector4 and is_equal_approx(rs.x, 4.0), "a boulder carries the rock layer (got %s)" % str(rs))
+		var cs = broad.get_shader_parameter("surf")
+		t.ok(cs == null or (cs is Vector4 and cs.y <= 0.0), "crowns carry no surface detail")
+	# the countryside's painted crop fields (web flora/fields.js) on the bake's parcel mesh, found from the web's plan
+	var fpm = Look.world_material({"id": 0, "name": "flora-fields", "type": "MeshToonMaterial", "color": null})
+	t.ok(fpm is ShaderMaterial and bool(fpm.get_shader_parameter("field_paint")) and fpm.get_shader_parameter("field_grid") is Texture2D
+		and fpm.get_shader_parameter("field_par") is Texture2D, "the crop fields are painted from the web's plan, not white")
+	# the web's surface detail on the baked world and the props (veilhook surfaceOf): the row's kind, paint by default,
+	# the drift alone for "none", nothing on textured / flora / terrain materials
+	t.eq(Look.surface_of("stone", false, false, ""), "stone", "a tagged kind is kept")
+	t.eq(Look.surface_of("", false, false, "wall"), "paint", "an untagged plain material is painted")
+	t.eq(Look.surface_of("", true, false, "sign"), "", "... a textured one carries no pattern")
+	t.eq(Look.surface_of("none", false, false, ""), "", "\"none\" carries no pattern")
+	t.eq(Look.surface_of("", false, false, "flora-fields"), "", "flora / terrain materials carry none")
+	var stone_m = Look.world_material({"id": 4, "type": "MeshToonMaterial", "color": "#ffffff", "vertexColors": true, "userData": {"surface": "stone"}})
+	var ss = stone_m.get_shader_parameter("surf")
+	t.ok(ss is Vector4 and is_equal_approx(ss.x, 3.0) and is_equal_approx(ss.y, 0.85) and is_equal_approx(ss.w, 2.2)
+		and stone_m.get_shader_parameter("surf_tex") is TextureLayered, "a baked stone row carries the stone layer (got %s)" % str(ss))
+	var none_m = Look.world_material({"id": 5, "type": "MeshToonMaterial", "color": "#ffffff", "userData": {"surface": "none"}})
+	var ns = none_m.get_shader_parameter("surf")
+	t.ok(ns is Vector4 and ns.x < 0.0 and is_equal_approx(ns.y, 0.6), "a \"none\" row keeps the colour drift alone (got %s)" % str(ns))
+	var tex_m = Look.world_material({"id": 38, "type": "MeshToonMaterial", "color": "#edd2aa", "map": 0, "userData": {}})
+	var xs = tex_m.get_shader_parameter("surf")
+	t.ok(xs == null or (xs is Vector4 and xs.y <= 0.0), "a textured row carries no detail (got %s)" % str(xs))
+	var lt = Look.toon(Color.WHITE, {"surface": "wood", "look": {"detail": 0.5}}).get_shader_parameter("surf")
+	t.ok(lt is Vector4 and is_equal_approx(lt.x, 1.0) and is_equal_approx(lt.y, 0.425), "a hand-built wood material: the wood layer at its look's detail (got %s)" % str(lt))
+	t.eq(Look.toon(Color.WHITE).get_shader_parameter("surf"), null, "an untagged hand-built material keeps the plain wash")
+	# the places' site trees: their leaf tints from the web's placement (the bake keeps none)
+	var gold = Look.site_tree_tint(-2372.0, -629.0)
+	t.ok(gold is Color and gold.is_equal_approx(Color.html(["cba45b", "d1ad63", "b3a063"][_site_i(-212, -109) % 3]).srgb_to_linear()),
+		"a City of Magic courtyard tree west of the core is golden (got %s)" % str(gold))
+	var mauve = Look.site_tree_tint(-2214.0, -651.0)
+	t.ok(mauve is Color and mauve.r > mauve.g and mauve.b > mauve.g, "an upper courtyard maple is mauve (got %s)" % str(mauve))
+	var yard = Look.site_tree_tint(2043.0, -30.0)
+	t.ok(yard is Color and yard.is_equal_approx(Color.html("90a56e").srgb_to_linear()), "the hometown yard's front tree keeps its tint")
+	t.eq(Look.site_tree_tint(-2371.4, -629.0), null, "no tint off a web site tree's spot")
+	var sb := PackedFloat32Array()
+	sb.resize(20)
+	sb[3] = -2214.0
+	sb[11] = -651.0
+	sb = Look.site_tree_tints(sb, 20)
+	t.ok(is_equal_approx(sb[19], 1.0) and is_equal_approx(sb[16], mauve.r), "the tint lands in the instance's custom data")
+	# the foliage atlas with the web's coverage mips (tools/look/gen-flora-mips.mjs): level 0 is the bake's own
+	var atl := Look.flora_atlas(5)
+	var fa0 := Look._world_texture(5)
+	if fa0:
+		var im := atl.get_image()
+		t.ok(im.has_mipmaps() and im.get_mipmap_count() == 10, "the foliage atlas carries its coverage mips (got %d)" % im.get_mipmap_count())
+		var a0 := Image.load_from_file(ProjectSettings.globalize_path("res://assets/world/textures/t5.png"))
+		a0.convert(Image.FORMAT_RGBA8)
+		var l0 := im.duplicate()
+		l0.clear_mipmaps()
+		t.ok(l0.get_data() == a0.get_data(), "its level 0 is the bake's atlas (regenerate: node tools/look/gen-flora-mips.mjs)")
+	# the forest floor under the crowns (bake woodland mask, web scorch alpha): the terrain and the grass read it
+	if FileAccess.file_exists("res://assets/world/world.json"):
+		var wt := Look.woodland()
+		t.ok(wt != null and wt.get_width() == 2560, "the bake's woodland mask loads (2560²)")
+		var tm := Look.terrain_material(null, Vector4(-2560, -2560, 5120, 5120))
+		t.ok(bool(tm.get_shader_parameter("has_wood")) and tm.get_shader_parameter("wood_tex") == wt, "the terrain lays the forest floor")
 	var broom := PlayerProps.broom()
 	var plain_props := 0
 	for b: MeshInstance3D in broom.find_children("*", "MeshInstance3D", true, false):
@@ -52,6 +151,49 @@ func run(t) -> void:
 					plain += 1
 		t.eq(plain, 0, "every surface of an actor rig is cel")
 		a.free()
+
+	# her cel look as the web draws it (render/cel.gdshader, render/outline.gdshader)
+	t.ok(Look.shader("outline").code.contains("abs(PROJECTION_MATRIX[1][1])"),
+		"outline width ignores the HDR view's flipped projection (a negative width turned her hair and hat brim black)")
+	var her_path := "res://assets/web/models/journey/elaina.glb"
+	if ResourceLoader.exists(her_path):
+		var e := Actor.create("char_elaina", her_path)
+		var by_name := {}
+		for r: MeshInstance3D in e.find_children("*", "MeshInstance3D", true, false):
+			by_name[str(r.name)] = r
+		var mat_of := func(n: String) -> ShaderMaterial:
+			return (by_name[n] as MeshInstance3D).get_active_material(0) as ShaderMaterial if by_name.has(n) else null
+		var hair: ShaderMaterial = mat_of.call("akari_hair")
+		t.ok(hair != null and (hair.get_shader_parameter("cel_q") as Vector4).w > 0.99, "silver hair takes the painted silver look")
+		t.ok(hair != null and absf((hair.get_shader_parameter("hair_b") as Vector4).x - 0.074) < 1e-3, "hair band from the model's extras")
+		t.ok(hair != null and absf(float(hair.next_pass.get_shader_parameter("weight")) - 0.85 * 0.65) < 1e-3, "her hair ink is thin (0.85 x 0.65)")
+		var hat: ShaderMaterial = mat_of.call("akari_witch_hat")
+		t.ok(hat != null and absf(float(hat.next_pass.get_shader_parameter("weight")) - 0.12) < 1e-3, "the hat keeps a hairline of ink (x0.12)")
+		var face: ShaderMaterial = null
+		var fm: MeshInstance3D = by_name.get("akari_face")
+		if fm:
+			for i in fm.mesh.get_surface_count():
+				var fs := fm.get_active_material(i) as ShaderMaterial
+				if fs and fs.resource_name == "Face":
+					face = fs
+		t.ok(face != null and (face.get_shader_parameter("cel_q") as Vector4).w > 0.99 and bool(face.get_shader_parameter("head_rigid")),
+			"her face uses the painted key in the head's frame")
+		t.ok(face != null and absf(float(face.next_pass.get_shader_parameter("weight")) - 0.45) < 1e-3, "face ink 0.45")
+		var coat: ShaderMaterial = mat_of.call("traveller_coat")
+		t.ok(coat != null and absf((coat.get_shader_parameter("cel_g") as Vector4).z - 2.0) < 1e-3, "wardrobe cloth takes its own shade hue")
+		t.ok(e.find_child("cel_head", true, false) != null, "the head frame follows the rig")
+		t.root.add_child(e)
+		await t.frames(2)
+		var hx = (by_name["akari_face"] as MeshInstance3D).get_instance_shader_parameter("head_x") if by_name.has("akari_face") else null
+		t.ok(hx is Vector4 and absf((hx as Vector4).length() - 1.0) < 0.2, "the face gets the head's frame each frame")
+		e.queue_free()
+	var broom2 := PlayerProps.broom()
+	var bm := broom2.find_children("*", "MeshInstance3D", true, false)
+	t.ok(bm.size() == 1 and (bm[0] as MeshInstance3D).mesh.get_surface_count() == 1
+		and (bm[0] as MeshInstance3D).mesh.surface_get_array_len(0) > 2000
+		and ((bm[0] as MeshInstance3D).mesh as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR,
+		"the broom is the web's twig-by-twig mesh, vertex coloured")
+	broom2.free()
 
 	var sky = g.sys("sky")
 	sky.set_hour(12.0)
@@ -151,14 +293,54 @@ func run(t) -> void:
 		return
 	var ring: ShaderMaterial = (grass.get_child(0) as MultiMeshInstance3D).material_override
 	t.eq((grass.get_meta("clear_zones", []) as Array).size(), zones.size(), "the rings hold every zone")
+	# the meadow's wild flower sprays (web meadowFlowers.js) ride on the grass rings: wedges of each flower ring, the
+	# same ground rules (they get the zones too), one spray per cell
+	var fl: Array = []
+	for c in grass.get_children():
+		if str(c.name).begins_with("Flowers"):
+			fl.append(c)
+	var tier := str(G.quality.get("name", "high"))
+	var fr: Array = Look.FLOWER_RINGS.get(tier, Look.FLOWER_RINGS.high)
+	t.ok(fl.size() >= fr.size() * 4 and fl.size() <= fr.size() * Look.FLOWER_SECTORS, "the flower rings are in wedges (%d)" % fl.size())
+	var fm: ShaderMaterial = (fl[0] as MultiMeshInstance3D).material_override if fl.size() > 0 else null
+	t.ok(fm != null and fm.get_shader_parameter("flowers") == true and fm.shader == Look.shader("grass"),
+		"a flower ring is the grass shader in its flower mode")
+	t.eq([Look.flower_patch(false).get_faces().size() > 0, (Look.flower_patch(false).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(),
+		(Look.flower_patch(true).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()], [true, 452, 180],
+		"a near spray has 4 stems, leaves and 3 heads (452 vertices), a far one 3 stems and 2 heads (180), as the web")
 	Look.grass_follow(grass, Vector3(2220.0, 19.0, 60.0))
 	t.eq(ring.get_shader_parameter("clear_n"), 1, "at home the shader tests only the home's floor")
+	if fm:
+		# the sprays reach 207 m (high): they test the zones out to there, the grass rings only their own reach
+		var fn := int(fm.get_shader_parameter("clear_n"))
+		t.ok(fn >= 1 and float(grass.get_meta("reach_flowers", 0.0)) > float(grass.get_meta("reach", 0.0)),
+			"... the flowers the zones out to their own reach (%d)" % fn)
 	t.eq(ring.get_shader_parameter("settle_n"), 1, "... the hometown's plaza")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 170.0, "... and the farm ring round it")
+	# in the City of Magic's square the near rings lie wholly in its bare box: hidden (the shader would clear every
+	# blade, but their vertices would still run); back in the meadow every ring shows again
+	Look.grass_follow(grass, Vector3(-2157.0, 20.0, -609.0))
+	var hid: Array = []
+	for c in grass.get_children():
+		if not (c as Node3D).visible:
+			hid.append(str(c.name))
+	t.ok(hid.has("Ring0") and hid.has("Ring1"), "in the city square the bare near rings are hidden (%s)" % ", ".join(hid))
 	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
+	var shown := true
+	for c in grass.get_children():
+		shown = shown and (c as Node3D).visible
+	t.ok(shown, "... and every ring shows in the meadow")
 	t.eq(ring.get_shader_parameter("clear_n"), 0, "in the open meadow the shader tests no zone")
 	t.eq(ring.get_shader_parameter("settle_n"), 0, "... no settlement")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 0.0, "... and no farm")
+	# the flooded trial lake: the blades stand on the bake's height patch (on the dry field they hung 12 m over the water)
+	if w.has_method("set_flooded") and not bool(w.get("flooded")):
+		w.set_flooded(true)
+		var fr4 = ring.get_shader_parameter("flood_rect")
+		t.ok(fr4 is Vector4 and is_equal_approx(fr4.x, 1456.0) and is_equal_approx(fr4.y, -274.0) and fr4.z > 600.0
+			and ring.get_shader_parameter("flood_tex") is Texture2D, "flooded, the rings read the lake's height patch (%s)" % str(fr4))
+		w.set_flooded(false)
+		t.eq(ring.get_shader_parameter("flood_rect"), Vector4.ZERO, "... and the dry field again once it drains")
 	var tm = w.get("_terrain_mat")
 	t.ok(tm is ShaderMaterial and (tm as ShaderMaterial).shader == Look.shader("terrain"), "the terrain wears the look's shader")
 	if tm is ShaderMaterial:
@@ -173,3 +355,111 @@ func run(t) -> void:
 	t.eq(Look.grass_clear_at(w.grass_clear_zones(), -455.0, 150.0, w.height_at(-455.0, 150.0)), 0.0, "no grass under the new pond")
 	water.remove_body(pond)
 	t.eq(ring.get_shader_parameter("clear_n"), 0, "a removed body gives the grass back")
+
+	# the story seasons (systems/look/seasons.gd): the zone round Fran's glade, its map, the fade, the world's part kinds
+	var lk = g.sys("look")
+	var zs = lk.get("seasons") if lk else null
+	t.ok(zs != null, "the look carries the story seasons")
+	if zs == null:
+		return
+	t.eq(zs.winter + zs.autumn, 0.0, "no story season: the world's own look")
+	# chapter one (quest apprentice) active: the story's season shows; the quests' rows are set by hand and put back
+	var Q = g.sys("quests")
+	var S = g.sys("story")
+	var T = S.layer.kit.time if S and S.get("layer") and S.layer.get("kit") else null
+	if Q == null or T == null:
+		t.fail("the seasons test needs the quests and the story kit's time")
+		return
+	var qs: Dictionary = Q._quests()
+	var kept := {}
+	for id in ["apprentice", "mages", "flowers"]:
+		kept[id] = qs[id].duplicate(true) if qs.has(id) else null
+	var was_season: String = T.season
+	var was_free = g.sys("save").flag("story_free") if g.sys("save") else null
+	qs["apprentice"] = {"state": "active", "step": 0, "vars": {}}
+	T.set_season("winter")
+	t.eq(zs.season, "winter", "apprentice + story:season winter → the look's season")
+	var zn: Dictionary = zs.zone()
+	t.ok(not zn.is_empty() and absf(float(zn.x) - 2077.0) < 8.0 and absf(float(zn.z) + 47.0) < 8.0, "the zone sits on Fran's glade")
+	t.ok(float(zn.get("r", 0.0)) > 40.0 and float(zn.get("r", 0.0)) < 70.0, "... and reaches the places of her year")
+	await t.frames(3)
+	t.ok(zs.winter > 0.0 and zs.winter < 1.0, "a season change fades in (not a pop)")
+	g.emit("quest:updated", {"id": "apprentice", "step": 1})
+	t.ok(zs.winter > 0.0 and zs.winter < 1.0, "... and a step change in the same chapter keeps the fade going")
+	zs.snap()
+	t.eq(zs.winter, 1.0, "snap() finishes the fade")
+	t.ok(zs.snow_at(2060.0, -24.5) > 0.95, "snow on the porch")
+	t.ok(zs.snow_at(2092.0, -40.0) > 0.95, "... and at the stone ring")
+	t.eq(zs.snow_at(2220.0, 60.0), 0.0, "none at home (the hometown)")
+	var st: Dictionary = zs.stats()
+	print("  seasons map %d² texels, %d trees, %d roofs, built in %.1f ms" % [int(st.map), int(st.trees), int(st.roofs), float(st.build_ms)])
+	t.ok(int(st.trees) > 10, "the broadleaf trees round the glade drop leaves on the map (%d)" % int(st.trees))
+	t.ok(int(st.roofs) >= 1, "Fran's roof keeps the snow off what is under it")
+	zs.go("autumn")
+	await t.frames(3)
+	t.ok(zs.autumn > 0.0 and zs.winter > 0.0, "winter fades into autumn")
+	zs.snap()
+	t.ok(zs.autumn == 1.0 and zs.winter == 0.0, "... and autumn stands")
+	zs.go("spring")
+	zs.snap()
+	t.eq(zs.winter + zs.autumn, 0.0, "spring is the world's own look")
+	# a load: the saved story season (T.season, read back by the kit before game:start) stands at once
+	T.season = "autumn"
+	zs._on_start({"loaded": true})   # the game:start hook
+	t.ok(zs.season == "autumn" and zs.autumn == 1.0, "a load in chapter one restores the saved season's look at once")
+	T.season = "winter"
+	zs._on_start({"loaded": true})
+	t.eq(zs.winter, 1.0, "... winter too")
+	# other chapters, free travel: the saved winter stays data, the look is the world's own
+	qs["apprentice"] = {"state": "done", "step": 99, "vars": {}}
+	qs["mages"] = {"state": "active", "step": 0, "vars": {}}
+	zs._on_change({"id": "apprentice"})   # the quest:completed hook (its other listeners keep chapter clocks)
+	await t.frames(3)
+	t.ok(zs.season == "" and zs.winter > 0.0 and zs.winter < 1.0, "chapter two begins: the winter fades out")
+	zs.snap()
+	t.eq(zs.winter + zs.autumn, 0.0, "... to the world's own look")
+	t.eq(T.season, "winter", "... while the saved season stays")
+	zs._on_start({"loaded": true})
+	t.eq(zs.winter + zs.autumn, 0.0, "mages + saved winter, loaded: the world's own look")
+	qs["mages"] = {"state": "done", "step": 99, "vars": {}}
+	qs["flowers"] = {"state": "active", "step": 0, "vars": {}}
+	zs._on_start({"loaded": true})
+	t.eq(zs.winter + zs.autumn, 0.0, "flowers + saved winter: the world's own look")
+	qs["flowers"] = {"state": "done", "step": 99, "vars": {}}
+	if g.sys("save"):
+		g.sys("save").set_flag("story_free", true)
+	g.emit("story:free", {"chapter": 3})
+	zs.snap()
+	t.eq(zs.winter + zs.autumn, 0.0, "free travel + saved winter: the world's own look")
+	# back as it was
+	for id in kept:
+		if kept[id] == null:
+			qs.erase(id)
+		else:
+			qs[id] = kept[id]
+	if g.sys("save"):
+		g.sys("save").set_flag("story_free", was_free if was_free != null else false)
+	T.set_season(was_season)
+	zs.refresh(false)
+	if w:
+		var conifer: Array = w._season_of("flora_pine1", {"card": false, "rule": {"crown": true}})
+		t.eq(conifer[0], "conifer", "pine crowns are conifers (snow on their tiers)")
+		t.eq(w._season_of("flora_maple1", {"card": true, "rule": {"crown": true}}), ["broadleaf", 1.0], "maple crowns turn red")
+		t.eq(w._season_of("flora_birch_detail", {"card": true, "rule": {"crown": true}})[1], 0.0, "birch crowns turn gold")
+		t.eq(w._season_of("flora_broad1", {"card": false, "rule": {}})[0], "trunk", "trunks are trunks")
+		t.eq(w._season_of("flora_fern2", {"card": false})[0], "fern", "ferns go copper")
+		t.eq(w._season_of("flora_flower1", {"card": false})[0], "plant", "flowers go under the snow")
+		t.eq(w._season_of("flora_bush1", {"card": true})[0], "bush", "bushes are dusted")
+		t.eq(w._season_of("flora_boulder2", {"card": false})[0], "rock", "boulders take a snow cap")
+	var pine_m = Look.world_material({"id": 130, "type": null, "instanced": true, "map": 5, "season": "conifer"})
+	t.eq(pine_m.get_shader_parameter("season_kind"), 1, "the flora look takes the part's season kind")
+	var crown_m = Look.world_material({"id": 111, "type": null, "instanced": true, "card": true, "map": 5, "season": "broadleaf", "season_hue": 1.0})
+	t.eq(crown_m.get_shader_parameter("season_hue"), 1.0, "... and a crown its autumn hue")
+	var wall_m = Look.world_material({"id": 3, "type": "MeshToonMaterial", "color": "#ffffff"})
+	t.eq(wall_m.get_shader_parameter("season_snow"), 1.0, "the baked world's toon surfaces take the winter's snow")
+	t.ok(not Look.toon(Color.WHITE).get_shader_parameter("season_snow"), "hand-built props keep their own")
+	# the air (round 10): the world's look shaders write the web's near-faded fog, the characters take the street canyon
+	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel"]:
+		var code := FileAccess.get_file_as_string("res://render/%s.gdshader" % sn)
+		t.ok(code.contains("FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS)"), "%s writes the air with the near fade (mv_air)" % sn)
+	t.ok(FileAccess.get_file_as_string("res://render/cel.gdshader").contains("mv_ambient_at(nw, key, tint_k, v_wp"), "characters take the City of Magic's street canyon and the lamp pools")

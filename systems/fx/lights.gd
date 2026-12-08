@@ -1,9 +1,26 @@
 extends RefCounted
-## fx lights: pooled OmniLight3D flashes (cap 8 live, the oldest is reused) and sustained lights (web src/fx/lights.js).
-## Shadows off. Energy in Godot units (the look shaders light with LIGHT_COLOR x ATTENUATION / PI).
+## fx lights: pooled OmniLight3D flashes and sustained lights (web src/fx/lights.js). Shadows off.
+## flash_cd() is the web's flash: the caller asks in candela (the web's numbers), the HDR budget compresses it (linear
+## to 30 cd, logarithmic above: 220 -> 80, 500 -> 100), the reach follows the compressed strength (6 + 3.2 sqrt(cd) m,
+## never past the asked range), the falloff is three's decay 2, and the energy is cd / PI like the sun's (sky.gd: the
+## look shaders light with LIGHT_COLOR x ATTENUATION / PI, and Godot's LIGHT_COLOR carries x PI). Four flashes at most
+## (web MAX_FLASH): a new one takes the dimmest, and is dropped when all four are brighter.
+## flash() takes a Godot energy (callers tuned by eye, falloff ^1.2); light() is a sustained light in the same units.
 
-const FLASH_CAP := 8
+const FLASH_CAP := 4
 const HELD_CAP := 12
+const FLASH_DECAY := 2.0       # web PointLight decay 2
+const HELD_DECAY := 1.2
+
+
+## web budgetCandela: the flash-light HDR budget (linear up to 30 cd, logarithmic above)
+static func budget_cd(i: float) -> float:
+	return maxf(0.0, i) if i <= 30.0 else 30.0 + 25.0 * log(1.0 + (i - 30.0) / 30.0)
+
+
+## web flash(): the reach of a budgeted flash (m), never past the asked range (12 m when none)
+static func flash_reach(cd_budget: float, rng: float) -> float:
+	return minf(rng if rng > 0.0 else 12.0, 6.0 + sqrt(cd_budget) * 3.2)
 
 
 class Light:
@@ -53,27 +70,42 @@ func _node() -> OmniLight3D:
 	else:
 		n = OmniLight3D.new()
 		n.shadow_enabled = false
-		n.omni_attenuation = 1.2
 		n.light_specular = 0.2
 		root.add_child(n)
+	n.omni_attenuation = HELD_DECAY
 	n.visible = true
 	return n
 
 
+## a flash in Godot energy (falloff ^1.2), as tuned by its callers
 func flash(pos: Vector3, col: Color, energy: float, dur: float, rng: float) -> void:
+	_flash_at(pos, col, energy, dur, maxf(1.0, rng), HELD_DECAY)
+
+
+## the web's flash: candela in, budgeted, reach-capped, decay 2 (see the header)
+func flash_cd(pos: Vector3, col: Color, cd: float, dur: float, rng: float) -> void:
+	var i := budget_cd(cd)
+	_flash_at(pos, col, i / PI, dur, maxf(1.0, flash_reach(i, rng)), FLASH_DECAY)
+
+
+## web FlashLights.flash: the dimmest live flash makes room; nothing when all FLASH_CAP are brighter than this one
+func _flash_at(pos: Vector3, col: Color, energy: float, dur: float, rng: float, decay: float) -> void:
 	var f: Dictionary
 	if _flash.size() >= FLASH_CAP:
 		f = _flash[0]
 		for x in _flash:
-			if x.birth < f.birth:
+			if x.node.light_energy < f.node.light_energy:
 				f = x
+		if f.node.light_energy > energy:
+			return
 	else:
 		f = {"node": _node(), "birth": 0.0, "dur": 0.0, "e0": 0.0}
 		_flash.append(f)
 	var n: OmniLight3D = f.node
 	n.global_position = pos
 	n.light_color = col
-	n.omni_range = maxf(1.0, rng)
+	n.omni_range = rng
+	n.omni_attenuation = decay
 	n.light_energy = energy
 	f.birth = now
 	f.dur = maxf(0.03, dur)

@@ -221,11 +221,12 @@ func bolt(from: Vector3, to: Vector3, o: Dictionary = {}) -> void:
 		fx.bolt(from, to, o)
 
 
-## a short flash of light; `web` is the web's point-light intensity (candela), mapped to Godot energy (÷ 40)
+## a short flash of light; `web` is the web's point-light intensity (candela): fx budgets it as the web's flash lights
+## do (fx/lights.gd flash_cd: 220 cd -> 80, reach 35 m, decay 2)
 func flash(pos: Vector3, color: Color, web: float, dur: float, rng: float) -> void:
 	var fx = _fx()
-	if fx and fx.has_method("flash"):
-		fx.flash(pos, color, web / 40.0, dur, rng)
+	if fx and fx.has_method("flash_cd"):
+		fx.flash_cd(pos, color, web, dur, rng)
 
 
 func sky_flash(color: Color, k: float) -> void:

@@ -19,42 +19,23 @@ static func _mat(c: Color, unshaded := false, add := false) -> Material:
 	return m
 
 
-## The broom along +Z (her facing): the shaft (-0.64 … +0.73), the twig bundle behind (-0.46 … -1.15), the tail lantern.
+const SHAFT_LEN := 1.37   # the shaft mesh's length (m), centred 0.05 m ahead of the holder
+
+
+## The broom along +Z (her facing): the shaft (-0.64 … +0.73), the twig bundle behind (-0.46 … -1.17), one
+## vertex-coloured mesh like the web's (BroomMesh: separate twigs in six bark tones, so the bundle reads as bristles).
 static func broom() -> Node3D:
 	var root := Node3D.new()
 	root.name = "broom"
-	var shaft := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.017
-	cm.bottom_radius = 0.0226
-	cm.height = 1.37
-	cm.radial_segments = 12
-	shaft.mesh = cm
-	shaft.rotation.x = PI / 2
-	shaft.position.z = 0.05
-	shaft.material_override = _mat(Color("966b4d"))
-	root.add_child(shaft)
-	var twigs := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.035
-	tm.bottom_radius = 0.16
-	tm.height = 0.62
-	tm.radial_segments = 14
-	twigs.mesh = tm
-	twigs.rotation.x = PI / 2
-	twigs.position = Vector3(0, 0.04, -0.82)
-	twigs.scale = Vector3(1, 1, 0.78)
-	twigs.material_override = _mat(Color("b3895f"))
-	root.add_child(twigs)
-	var band := MeshInstance3D.new()
-	var bm := TorusMesh.new()
-	bm.inner_radius = 0.03
-	bm.outer_radius = 0.048
-	band.mesh = bm
-	band.rotation.x = PI / 2
-	band.position.z = -0.52
-	band.material_override = _mat(Color("66513f"))
-	root.add_child(band)
+	var mi := MeshInstance3D.new()
+	mi.name = "birch_broom"
+	mi.mesh = BroomMesh.mesh()
+	var m := StandardMaterial3D.new()
+	m.resource_name = "cloth_Journey_birch_broom"
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.92
+	mi.material_override = Look.cel(m, "cloth")
+	root.add_child(mi)
 	return root
 
 

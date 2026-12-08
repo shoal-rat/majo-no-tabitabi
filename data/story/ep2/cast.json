@@ -87,7 +87,7 @@
    "mages.c_e2_raceEnd": "c_e2_belfry",
    "mages.c_e2_lesson": "c_e2_kidsLedge",
    "mages.c_e2_kidsChase": "c_e2_kids",
-   "mages.c_e2_kidsTalk": "c_e2_kids",
+   "mages.c_e2_kidsTalk": "c_e2_kidsRoofA",
    "mages.c_e2_mockCall": "c_e2_mockKids",
    "mages.c_e2_mock": "c_e2_mockKids"
   }
@@ -124,7 +124,7 @@
    "mages.c_e2_raceEnd": "c_e2_belfry",
    "mages.c_e2_lesson": "c_e2_kidsLedge",
    "mages.c_e2_kidsChase": "c_e2_kids",
-   "mages.c_e2_kidsTalk": "c_e2_kids",
+   "mages.c_e2_kidsTalk": "c_e2_kidsRoofB",
    "mages.c_e2_mockCall": "c_e2_mockKids",
    "mages.c_e2_mock": "c_e2_mockKids"
   }
@@ -161,7 +161,7 @@
    "mages.c_e2_raceEnd": "c_e2_belfry",
    "mages.c_e2_lesson": "c_e2_kidsLedge",
    "mages.c_e2_kidsChase": "c_e2_kids",
-   "mages.c_e2_kidsTalk": "c_e2_kids",
+   "mages.c_e2_kidsTalk": "c_e2_kidsRoofC",
    "mages.c_e2_mockCall": "c_e2_mockKids",
    "mages.c_e2_mock": "c_e2_mockKids"
   }

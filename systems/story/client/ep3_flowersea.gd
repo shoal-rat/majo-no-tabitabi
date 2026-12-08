@@ -13,10 +13,12 @@ extends Node
 ##          crunch and break grey flakes off, wind lifts the flakes like ash and moves nothing else, water runs off,
 ##          a flame finds nothing that will take it, frost lies on them and melts slowly like on anything dead.
 ##
-## How: the baked heads (world proto source "flowerSea:heads", 10 tris each) get a copy of the look's own toon material
-## whose shader is the look's toon shader with a vertex block added (world.set_source_material). Everything moves in
+## How: the baked heads (world proto source "flowerSea:heads"; the look draws each as a clump of three life-size
+## flowers of its band, systems/look/flower_sea.gd) get a copy of the look's own flower material whose shader has a
+## vertex block added (world.set_source_material): it turns the whole clump about the stem top. Everything moves in
 ## that block from a few uniforms this node sets each frame (no per-instance CPU work, no allocation). The colour band
-## under a point (picking flowers) comes from the baked instance colours, read once into a 2 m grid on a worker.
+## under a point (picking flowers) comes from the baked instance colours, read once into a 2 m grid on a worker. The
+## whirl and the broom's wake (flowers_beats.gd) are loose petals of the band they rise from (FlowerSea.petals).
 ##
 ##   var K = stage.sea      # S.layer.module("ep3").sea
 ##   K.state ("" | "bloom" | "grey") · K.set_state(s) · K.band_at(x, z) → 0 red · 1 blue · 2 yellow · 3 pale · 4 violet · -1
@@ -26,6 +28,7 @@ extends Node
 ##   K.hint(band, k) (the heads of one colour band near her lift and brighten: fail-forward hint while she searches)
 ##   K.grid_ready (the band grid is built) · K.hooked (the world took the material: the heads answer)
 
+const FlowerSea = preload("res://systems/look/flower_sea.gd")
 const SOURCE := "flowerSea:heads"
 const CELL := 2.0
 const SUN0 := Vector3(0.72, 0.59, 0.36)   # the web bake's fixed sun (flower-lands.js SUN)
@@ -65,6 +68,10 @@ var _flakes: CPUParticles3D
 var _drops: CPUParticles3D
 var _root: Node3D
 var _step_acc := 0.0
+var _ramps := {}                  # band -> the whirl's colour ramp (built once each)
+var _wakes := {}                  # band -> the broom wake's colour ramp
+var _wake_band := -9
+var _fb                           # flowers_beats.gd (its _petals: the broom's wake)
 var _last_feet := Vector3.ZERO
 
 
@@ -74,6 +81,7 @@ func _init(st) -> void:
 
 
 func setup_from(fb) -> void:
+	_fb = fb
 	if fb:
 		centre = Vector3(fb.SEA.x, 0.0, fb.SEA.z)
 		radius = fb.SEA.y
@@ -126,44 +134,30 @@ func unhook() -> void:
 	hooked = false
 
 
-## The look's own material for the heads' world row (the same colour, knobs and noise), its shader swapped for the toon
-## shader with the K5 vertex block: identical light, plus the motion.
+## The look's own flower material (its textures and knobs), its shader swapped for the flower shader with the K5
+## vertex block: identical look, plus the motion.
 func _make_material() -> ShaderMaterial:
-	var rows = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/materials.json")) if FileAccess.file_exists("res://assets/world/materials.json") else null
-	var protos = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/protos.json")) if FileAccess.file_exists("res://assets/world/protos.json") else null
-	var wm := -1
-	if protos is Dictionary:
-		for p in protos.get("protos", []):
-			if str(p.get("source", "")) == SOURCE and p.get("parts") is Array and p.parts.size():
-				wm = int(p.parts[0].get("wm", -1))
-	var row := {}
-	var list = rows if rows is Array else (rows.get("materials", []) if rows is Dictionary else [])
-	for r in list:
-		if r is Dictionary and int(r.get("id", -2)) == wm:
-			row = r.duplicate()
-	row["instanced"] = true
-	row["card"] = false
-	var base = Look.world_material(row) if not row.is_empty() else null
-	var m: ShaderMaterial = base if base is ShaderMaterial else ShaderMaterial.new()
+	var m: ShaderMaterial = FlowerSea.head_material().duplicate()
 	var sh := Shader.new()
-	sh.code = patch_toon(Look.shader("toon").code, str(row.get("side", "double")) == "double")
+	sh.code = patch_toon(FlowerSea.head_shader().code, false)
 	m.shader = sh
-	if not (base is ShaderMaterial):
-		m.set_shader_parameter("use_vertex_color", true)
-		m.set_shader_parameter("look_noise", Look.noise())
 	m.resource_name = "ep3 K5 flowerSea heads"
 	_mat = m
 	_park()
 	return m
 
 
-## The toon shader with the K5 vertex block (static: tests compile it on its own).
+## A look shader (the flower heads', or the plain toon) with the K5 vertex block (static: tests compile it on its own).
+## The block goes in at the shader's "// K5" line (after the flower shader builds the clump), else first in vertex().
 static func patch_toon(code: String, double: bool) -> String:
 	var c := code
 	if double:
 		c = c.replace("render_mode diffuse_lambert,", "render_mode cull_disabled, diffuse_lambert,")
 	c = c.replace("varying vec3 v_wp;", "varying vec3 v_wp;\n" + K5_DECL)
-	c = c.replace("void vertex() {\n", "void vertex() {\n" + K5_VERTEX)
+	if c.find("\t// K5\n") >= 0:
+		c = c.replace("\t// K5\n", K5_VERTEX)
+	else:
+		c = c.replace("void vertex() {\n", "void vertex() {\n" + K5_VERTEX)
 	c = c.replace("\tALBEDO = c.rgb;", "\tc.rgb = mix(c.rgb * (1.0 + 0.45 * v_shine), vec3(0.86, 0.93, 1.0), 0.75 * v_frost);\n\tALBEDO = c.rgb;")
 	return c
 
@@ -332,9 +326,9 @@ func wind(pos: Vector3, dir: Vector3, power := 1.0) -> void:
 		return
 	# the whirl: the colours of the band she blew over (and its neighbours a little)
 	var b := band_at(pos.x, pos.z)
-	_whirl.color_ramp = _ramp(b)
+	_whirl.color_initial_ramp = _ramp(b)
 	_whirl.direction = (d + Vector3(0, 1.6, 0)).normalized()
-	_burst(_whirl, pos + Vector3(0, 0.5, 0), int(70 * _q()))
+	_burst(_whirl, pos + Vector3(0, 0.5, 0), int(50 * _q()))
 
 
 func water(pos: Vector3) -> void:
@@ -470,6 +464,24 @@ func tick(dt: float) -> void:
 		_mat.set_shader_parameter("e3_ice", Vector4(_ice_pos.x, _ice_pos.y, _ice_pos.z, ice_age))
 	if _hint_k > 0.0:
 		_mat.set_shader_parameter("e3_hint", Vector4(p.x, p.y, p.z, _hint_k))
+	_wake_colours(p)
+
+
+## The broom's wake (flowers_beats.gd _petals) rises from the band under her: its petals take that band's colours
+## (a ramp per band, built once; set only when the band changes).
+func _wake_colours(p: Vector3) -> void:
+	var w = _fb.get("_petals") if _fb else null
+	if not (w is CPUParticles3D) or float(_fb.get("wake")) <= 0.0:
+		return
+	var b := band_at(p.x, p.z)
+	if b == _wake_band:
+		return
+	_wake_band = b
+	if b < 0:
+		return
+	if not _wakes.has(b):
+		_wakes[b] = FlowerSea.band_gradient([BAND_COL[b], BAND_COL[(b + 1) % 3], BAND_COL[3], BAND_COL[4]], [0.0, 0.78, 0.88, 0.97])
+	(w as CPUParticles3D).color_initial_ramp = _wakes[b]
 
 
 # ---- the band grid (baked instance colours → 2 m cells) ---------------------------------------------------------------
@@ -634,9 +646,8 @@ func _build() -> void:
 	_root.name = "ep3_flowersea"
 	(G.world_root if G.world_root else self).add_child(_root)
 	var q := _q()
-	_whirl = _particles(int(140 * q), 2.6, Vector2(0.16, 0.16), 3.0, 6.0, -0.9, 70.0)
-	_whirl.angular_velocity_min = -360.0
-	_whirl.angular_velocity_max = 360.0
+	_whirl = _particles(int(100 * q), 2.6, Vector2(0.16, 0.16), 3.0, 6.0, -0.9, 70.0)
+	FlowerSea.petals(_whirl, 0.024, 0.05)   # loose petals of the band (2.4–5 cm), lit, tumbling
 	_flakes = _particles(int(120 * q), 2.2, Vector2(0.1, 0.07), 0.8, 2.4, -1.6, 55.0)
 	var fr := Gradient.new()
 	fr.offsets = PackedFloat32Array([0.0, 0.5])
@@ -682,12 +693,14 @@ func _particles(n: int, life: float, size: Vector2, v0: float, v1: float, grav: 
 	return p
 
 
+## The whirl's colours: mostly the band blown over, some of the neighbours, pale and violet (one per petal; linear).
 func _ramp(band: int) -> Gradient:
-	var g := Gradient.new()
-	g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	var main: Color = BAND_COL[band] if band >= 0 and band < 3 else BAND_COL[0]
-	g.offsets = PackedFloat32Array([0.0, 0.55, 0.7, 0.85, 0.95])
-	g.colors = PackedColorArray([main, BAND_COL[(maxi(band, 0) + 1) % 3], BAND_COL[(maxi(band, 0) + 2) % 3], BAND_COL[3], BAND_COL[4]])
+	var key := clampi(band, 0, 2)
+	if _ramps.has(key):
+		return _ramps[key]
+	var g := FlowerSea.band_gradient([BAND_COL[key], BAND_COL[(key + 1) % 3], BAND_COL[(key + 2) % 3], BAND_COL[3], BAND_COL[4]],
+		[0.0, 0.55, 0.7, 0.85, 0.95])
+	_ramps[key] = g
 	return g
 
 

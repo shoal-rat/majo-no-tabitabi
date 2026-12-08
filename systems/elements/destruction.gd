@@ -154,7 +154,13 @@ func fx_burst(kind: String, pos: Vector3, o: Dictionary = {}) -> void:
 		fx.burst(kind, pos, o)
 
 
+## A burnt / wet / frosted patch goes into the land's mark map (systems/marks: web G.terrain.scorch); other kinds, or
+## no mark map, as an fx ground decal.
 func _mark(x: float, z: float, r: float, kind: String, s: float) -> void:
+	var mk = G.sys("marks")
+	if mk and mk.has_method("paint") and (kind == "burn" or kind == "wet" or kind == "frost"):
+		mk.paint(x, z, r, kind, s)
+		return
 	var fx = _fx()
 	if fx and fx.has_method("mark"):
 		fx.mark(x, z, r, kind, s)
@@ -674,6 +680,9 @@ func _prune_burns(hard: bool) -> void:
 ## Restoration (craft 溯光): burnt cells within r of (x, z) heal — the scorch drains to `level` (call it with a falling
 ## level for the animation; 0 drops the records and brings the grass back). Returns how many cells it dropped.
 func unburn(x: float, z: float, r: float, level := 0.0) -> int:
+	var mk = G.sys("marks")
+	if mk and mk.has_method("erase"):
+		mk.erase(x, z, r, "burn", level)
 	var fx = _fx()
 	if fx and fx.has_method("unmark"):
 		if fx.get_method_argument_count("unmark") >= 4:
@@ -1286,6 +1295,9 @@ func clear() -> void:
 	for k in _burns.keys():
 		_unmark_cell(_burns[k])
 	_burns.clear()
+	var mk = G.sys("marks")
+	if mk and mk.has_method("clear"):
+		mk.clear()
 	_scar_t.clear()
 	_winds.clear()
 	_queue.clear()

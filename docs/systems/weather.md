@@ -35,6 +35,9 @@ answers whether it is raining at a point.
   the disc edge, at the ends of the fall, and 1.8–5.8 m from the lens. Shown while `rain × cloudRain > .035`, where
   `cloudRain = 1 − smoothstep(base + 8, top − 5, camera y)` (no rain above the deck). Alpha is rain × .58 × .75. The
   colour is web 0xc8d8ea, dimmed by the hour's light.
+- **Snow in the story's winter** (`systems/look/seasons.gd`, docs/systems/look.md §Seasons): where the look's
+  `snow_at(camera) > .5` the same drops fall as slow (1–1.6 m/s), swaying round flakes 2–4 cm across (`u_snow`), and a
+  heavy sky (cover .68 → .9) lets a few down even without rain (× .35). Rain that falls as snow soaks nothing.
 - **Wet ground and puddles** (`mv_weather.y`, terrain.gdshader). The ground soaks in ~40 s of rain and dries in about
   2.5 min. It darkens ×(.74, .75, .79). Puddles use the web's dusk-wood formula: noise / 7 + .83, sites in flat
   hollows and the ruts of paths, threshold .64–.69, colour ×(.34, .31, .36), the sky in the emission. They show within
@@ -83,8 +86,9 @@ one rain mesh while it rains and one veil quad while near the deck or with beams
 
 - The web's sun-column map (a 4× finer survey near the camera, `nearbyOcclusion`) is replaced by two broad mips of
   the cloud field, so narrow crepuscular rays are softer.
-- The web traces the cloud layer at low resolution with a tent resolve. Here the veil runs at full resolution with a
-  per-pixel jitter.
+- The web traces the cloud layer at low resolution with a tent resolve. Here the veil runs at full resolution with no
+  per-pixel jitter (round 9: with no resolve after it, the jitter stayed on screen as a dither of dots over the
+  mountains); grazing rays take up to 3.2x the steps instead, which keeps the banding down.
 - `combat/encounters.gd` reads `G.sys("journey_weather").state.eclipse`. That name does not exist here; it should
   read `G.sys("weather").state.eclipse`.
 - Over the trial lake flooded at runtime, the world's grass and some flora keep the pre-flood heights (world/look).

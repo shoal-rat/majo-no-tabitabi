@@ -65,6 +65,9 @@ func _ready() -> void:
 				_text[k] = part[k]
 	if params.has("offscreen"):
 		_go_offscreen()
+	if params.has("take") and ResourceLoader.exists("res://tools/trailer/rig.gd"):
+		# a trailer take (tools/trailer/take.sh): the rig plays a shot file at a fixed step and records its frames
+		add_child(load("res://tools/trailer/rig.gd").new())
 	if params.has("smoke"):
 		# launch smoke of an exported build (core/smoke.gd, docs/systems/ci.md): the title flow with saving on, into a
 		# scratch folder only

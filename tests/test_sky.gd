@@ -1,5 +1,6 @@
 extends RefCounted
-## sky: the cloud palette through the day (day unchanged, dusk warm, night blue-grey under / over the night zenith).
+## sky: the cloud palette through the day (day unchanged, dusk warm, night blue-grey under / over the night zenith), and
+## the night Moon (its path, the moonlight key, none by day or in the eclipse).
 
 
 static func _lum(c: Vector3) -> float:
@@ -38,7 +39,7 @@ func run(t) -> void:
 	lit = sky.sky_mat.get_shader_parameter("cloud_lit")
 	t.ok(lit.x > lit.z * 1.15, "sunset: lit crowns are warm (%s)" % lit)
 
-	# night: blue-grey, the shader's night dim applied; crowns over the night zenith, bellies under it
+	# night: blue-grey at the web's night-cloud luminance (its sunlit column x NIGHT_DIM), the shader's night dim applied
 	sky.set_hour(1.0)
 	for i in 10:
 		await t.frames(1)
@@ -47,8 +48,47 @@ func run(t) -> void:
 	sh = Vector3(sky.sky_mat.get_shader_parameter("cloud_sh")) * S.NIGHT_DIM
 	var zen: Vector3 = sky.sky_mat.get_shader_parameter("zen_col")
 	var old_lit: Vector3 = Vector3(1.25, 1.25, 1.25) * S.NIGHT_DIM
-	t.ok(_lum(lit) < _lum(old_lit) * 0.25, "night: crowns are no longer daylit (%.3f vs %.3f)" % [_lum(lit), _lum(old_lit)])
+	t.ok(absf(_lum(lit) - _lum(old_lit)) < _lum(old_lit) * 0.03, "night: crowns as bright as the web's night clouds (%.3f vs %.3f)" % [_lum(lit), _lum(old_lit)])
 	t.ok(lit.z > lit.x and lit.z < lit.x * 3.0, "night: crowns are blue-grey, not indigo (%s)" % lit)
-	t.ok(_lum(lit) > _lum(zen) and _lum(sh) < _lum(zen), "night: moonlit crowns over the zenith, bellies under it (%.3f / %.3f / %.3f)" % [_lum(lit), _lum(zen), _lum(sh)])
+	t.ok(_lum(lit) > _lum(sh) * 2.0 and _lum(sh) > _lum(zen), "night: moonlit crowns over the bellies, both over the night zenith as on the web (%.3f / %.3f / %.3f)" % [_lum(lit), _lum(sh), _lum(zen)])
+
+	# the night Moon: out at 1 h, lighting its clouds; the land has no night key, as on the web (moonKey 0 at Veil 0)
+	t.ok(sky.moon_k > 0.9 and sky.moon_dir.y > 0.2, "1 h: the Moon is up (k %.2f, dir %s)" % [sky.moon_k, sky.moon_dir])
+	t.ok(sky.sun.light_energy < 1e-4, "1 h: no key light by night, as on the web (energy %.4f)" % sky.sun.light_energy)
+	t.ok(not sky.sun.shadow_enabled, "1 h: no shadow map by night")
+	var key: Vector3
+	# at episode two's story night (angle 4.2) it stands where the web's moon billboard stood
+	sky.set_hour(4.2 / PI * 12.0 + 6.0)
+	await t.frames(2)
+	t.ok(sky.moon_dir.distance_to(Vector3(0.22, 0.52, 0.83).normalized()) < 0.01, "story night: the Moon at the web's MOON_DIR (%s)" % sky.moon_dir)
+	# set at 5 h (before dawn): no Moon, no moonlight
+	sky.set_hour(5.0)
+	await t.frames(2)
+	t.ok(sky.moon_dir.y < 0.0 and sky.moon_k == 0.0, "5 h: the Moon has set (%s)" % sky.moon_dir)
+
+	# by day: no Moon, the key is the sun exactly as before
 	sky.set_hour(12.0)
 	await t.frames(3)
+	t.eq(sky.moon_k, 0.0, "noon: no Moon")
+	key = sky.sun.transform.basis.z
+	var sun_key := Vector3(sky.sun_dir.x, maxf(sky.sun_dir.y, 0.06), sky.sun_dir.z).normalized()
+	t.ok(key.dot(sun_key) > 0.9999, "noon: the key light is the sun")
+	# the eclipse keeps its own Moon by the sun, and the night Moon stays out of it
+	sky.set_eclipse(14.0)
+	await t.frames(2)
+	t.ok(sky.moon_dir.dot(sky.sun_dir) > 0.99 and sky.moon_k == 0.0, "eclipse: the Moon is by the sun, no night Moon (%.4f)" % sky.moon_dir.dot(sky.sun_dir))
+	sky.set_eclipse(null)
+	await t.frames(2)
+	t.ok(sky.moon_dir.dot(sky.sun_dir) < 0.5, "after the eclipse: the Moon is back on its path")
+
+	# the air (round 10): the look shaders draw the env fog with the web's near fade from mv_fog (key + fog_d); past
+	# 100 m it is the environment's fog (fog_d x2.2)
+	sky.set_hour(12.0)
+	await t.frames(3)
+	var fog: Vector4 = sky.air   # what went to mv_fog (the headless renderer reads no globals back)
+	t.ok(absf(fog.w * 2.2 - sky.env.fog_density) < 1e-7 and fog.w > 0.0, "air: mv_fog.w is fog_d, the env fog its x2.2 (%s / %s)" % [fog.w, sky.env.fog_density])
+	t.ok(Vector3(fog.x, fog.y, fog.z).dot(sky.sun.transform.basis.z) > 0.9999, "air: mv_fog.xyz points at the key light")
+	var wt = g.sys("water") if g.has_sys("water") else null
+	if wt and wt.get("mirror"):
+		var clip: float = sky.air_clip
+		t.ok(absf(clip - (float(wt.mirror.level) - float(wt.mirror.CLIP_FOG_DEPTH))) < 1e-4, "air: mv_fog_clip is the water mirror's clip height (%s)" % clip)

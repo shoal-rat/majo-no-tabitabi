@@ -28,13 +28,23 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   color2, alpha, fade_in, style `puddle charged icesheet frost mud lava steam scorch char disc`.
 - **`F.mark(x, z, r, kind, s = 1)`** / **`F.unmark(x, z, r)`**: pooled ground marks (`scorch char frost mud wet
   crack`), capped at clamp(96 × flora_density, 40, 128), oldest recycled; a new mark closer than half
-  a radius to an old one of the same kind merges into it.
+  a radius to an old one of the same kind merges into it. The lasting burn / wet / frost of the land (fire's scorched
+  grass, destruction's scorch stars, wet and frosted ground) no longer comes here: it is the mark map of
+  `systems/marks` (`docs/systems/marks.md`), which also draws the web's frost bloom and wind wake shapes (fx layer 20).
+  Bursts' short-lived marks (`mark@g` steps) stay decals.
 - **`F.bolt(from, to, o)`** color, width, dur 0.25, branches, `ground_radius` (forks crawling over the ground),
   `impact` (false: no flash / sparks / light at the end).
 - **`F.beam(o)`** → `set_ends(a, b)`, `width`, `color`, `intensity`, `remove()`. **`F.trail(o)`** → `push(p)`,
   `stop()`, `remove()`.
-- **`F.flash(pos, color, energy = 4, dur = 0.25, range = 12)`** (8 live, oldest reused) and **`F.light(pos, color,
-  energy, range)`** → `pos`, `energy`, `color`, `remove()` (12 held).
+- **`F.flash(pos, color, energy = 4, dur = 0.25, range = 12)`** (Godot energy) and **`F.flash_cd(pos, color,
+  candela = 40, dur = 0.25, range = 12)`** (web candela: the web's flash budget, below) share 4 live flashes (web
+  MAX_FLASH): a new one takes the dimmest, and is dropped if all four are brighter. **`F.light(pos, color, energy,
+  range)`** → `pos`, `energy`, `color`, `remove()` (12 held, decay 1.2).
+- **Flash budget** (web budgetCandela, `systems/fx/lights.gd`): I ≤ 30 cd stays, above it 30 + 25 ln(1 + (I − 30)/30);
+  reach = min(range, 6 + 3.2 √I); decay 2; energy = budget / π. Recipe `light` steps are in web candela (explosion 160,
+  crater 260, clash 90 …). Burst steps may carry flags after `@`: `g` grounded, `t` only for thermal bursts (no colour
+  or the fire colour: the web's thermalBlast, no core / glow / star / fireball / dome, a fire-puff bloom), `n` only
+  for the others.
 - **`F.sky_flash(color, k = 0.15)`** tints the sky (`sky.flash`) and the screen. **`F.shake(amount, dur = 0.3)`**:
   trauma model on `G.sys("camera").shake`, scaled by the save setting `shake` (bool or 0..1).
 - **`F.shape(o)`** kind `sphere dome cone column ring disc fireball`, pos, radius, height, color, alpha, life (0 =

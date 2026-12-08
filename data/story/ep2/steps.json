@@ -370,7 +370,7 @@
      "id": "c_e2_kidsTalk",
      "kind": "talk",
      "npc": "e2KidA",
-     "anchor": "c_e2_kids",
+     "anchor": "c_e2_kidsRoofA",
      "prompt": "c_e2_kidsTalk",
      "scene": "ep2_ask",
      "hour": "afternoon"

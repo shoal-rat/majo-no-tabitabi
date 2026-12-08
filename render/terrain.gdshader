@@ -15,16 +15,15 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/marks.gdshaderinc"
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform bool has_field = false;
 uniform vec4 field_rect = vec4(-2560.0, -2560.0, 5120.0, 5120.0);
-uniform vec3 grass_col : source_color = vec3(0.549, 0.812, 0.353);
-uniform vec3 grass_dark : source_color = vec3(0.373, 0.682, 0.282);
 uniform vec3 dirt_col : source_color = vec3(0.725, 0.580, 0.408);
 uniform vec3 sand_col : source_color = vec3(0.941, 0.875, 0.682);
-uniform vec3 rock_col : source_color = vec3(0.541, 0.529, 0.569);
-uniform vec3 rock_dark : source_color = vec3(0.333, 0.322, 0.373);
+uniform vec3 rock_col : source_color = vec3(0.722, 0.714, 0.671);    // web terrain/shader.js C.rock 0xb8b6ab (its own, not mats.js PAL)
+uniform vec3 rock_dark : source_color = vec3(0.486, 0.522, 0.510);   // C.rockDark 0x7c8582
 uniform float sea_level = 0.0;
 uniform float path_width = 1.4;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
@@ -33,6 +32,8 @@ uniform int settle_n = 0;
 uniform vec4 farm = vec4(0.0);                    // web trFarm: village x, z, inner r, outer r (w = 0: no farm)
 uniform float paddy_reach = 0.0;                  // where the grass's rice hills end (Look.PADDY_REACH; 0 = none)
 uniform sampler2D ground_noise : filter_linear_mipmap, repeat_enable;   // the bake's terrain noise (web trNoise)
+uniform sampler2D wood_tex : filter_linear, repeat_disable;   // bake terrain/woodland_r8.bin (web scorch alpha)
+uniform bool has_wood = false;
 uniform bool lawn = true;                         // the painted lawn detail (strokes, clover, flecks, relief)
 // web detail GRASS / CLOVER tiles: rgb = colour ratio x 0.5, a = height; _n: normal xy, cavity, accent (flower heads)
 uniform sampler2D lawn_tex : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -46,6 +47,8 @@ varying vec3 v_wn;
 
 // web terrain/shader.js C (linear)
 const vec3 GRAVEL_W = vec3(0.624, 0.5647, 0.4508);
+const vec3 GRAVEL_A = vec3(0.5841, 0.5089, 0.3515);   // web terrain/shader.js river-bank gravel 0xc9bda0, 0xa39a86
+const vec3 GRAVEL_B = vec3(0.3663, 0.3231, 0.2384);
 const vec3 DIRT_A = vec3(0.5647, 0.4072, 0.2384);
 const vec3 DIRT_B = vec3(0.3763, 0.2623, 0.15);
 const vec3 STONE_A = vec3(0.5395, 0.5029, 0.4342);
@@ -60,6 +63,7 @@ const vec3 DIKE = vec3(0.159, 0.3231, 0.0612);
 const float DET_NEAR = 80.0;                      // web trDetK on high: detail full to 80 m, gone at TR_FAR 190 m
 const float DET_FAR = 190.0;
 const float TR_NEAR = 40.0;                       // web TR_NEAR on high: two tilings + relief normal within it
+const vec3 ROCK_MOSS = vec3(0.1588, 0.3232, 0.0723);   // web lin(0x6f9a4c): moss on the lips and streaks of the rock
 const vec3 GRASS_TOP = vec3(1.07, 1.1, 0.98);     // web terrain/shader.js GRASS_TOP (x 0.6 here: the client's blades)
 const vec3 ROOT_SHADE = vec3(0.6, 0.68, 0.74);    // web: the cool shade between the blades' roots near the camera
 
@@ -112,25 +116,6 @@ void tr_samp(sampler2D ta, sampler2D tn, vec2 p, float S, float kq, bool near, o
 		a = a1;
 		n = vec4(0.5, 0.5, 0.85, textureGrad(tn, uv + oa, dx, dy).a);
 	}
-}
-// web flora/meadowPattern.js: the meadow's flower ribbons and the petal colour by region (flecks in the lawn)
-float meadow_ribbon(vec2 p, float broad, float detail) {
-	float band = sin(dot(p, vec2(0.78, 0.62)) * 0.175 + 2.5 * sin(dot(p, vec2(-0.61, 0.79)) * 0.069) + 2.6 * broad);
-	return smoothstep(-0.55, 0.64, band + (broad - 0.5) * 1.4 + (detail - 0.5) * 0.8);
-}
-vec3 meadow_petal(float pc, float forest, float wet, vec2 p) {
-	vec3 open = mix(vec3(0.055, 0.28, 0.85), vec3(0.93, 0.96, 0.99), smoothstep(0.16, 0.67, pc));
-	vec3 base = mix(open, mix(vec3(0.18, 0.21, 0.76), vec3(0.48, 0.68, 0.98), pc), max(0.72 * forest, wet));
-	float patchy = 0.5 + 0.5 * sin(p.x * 0.0061 + 1.7 * sin(p.y * 0.0047)) * sin(p.y * 0.0053 - 0.8 + 1.3 * sin(p.x * 0.0029));
-	vec3 yellow = mix(vec3(0.93, 0.72, 0.10), vec3(0.95, 0.93, 0.84), smoothstep(0.3, 0.75, pc));
-	vec3 red = mix(vec3(0.83, 0.16, 0.08), vec3(0.95, 0.93, 0.86), smoothstep(0.45, 0.85, pc));
-	vec3 violet = mix(vec3(0.42, 0.26, 0.78), vec3(0.86, 0.52, 0.70), smoothstep(0.35, 0.7, pc));
-	float east = smoothstep(700.0, 1300.0, p.x), mid = smoothstep(-450.0, 100.0, p.x) * (1.0 - east);
-	float west = 1.0 - smoothstep(-1300.0, -800.0, p.x);
-	vec3 c = mix(base, yellow, east * smoothstep(0.25, 0.65, patchy));
-	c = mix(c, red, mid * smoothstep(0.45, 0.8, patchy) * 0.85);
-	c = mix(c, violet, west * smoothstep(0.3, 0.7, patchy));
-	return mix(c, base, max(0.72 * forest, wet));
 }
 // web detail PAVE (3.4 m tile, 5 slabs across): irregular flagstones each with its own tone, paler worn middles,
 // stains, dark recessed joints; rgb = colour ratio, a = moss in the joints. px = pixel size in metres.
@@ -189,17 +174,24 @@ void fragment() {
 	float h = v_wp.y - sea_level;
 	float slope = 1.0 - v_wn.y;
 	float rock = smoothstep(0.16, 0.27, slope + (n2 - 0.5) * 0.08);
-	// meadow: two greens in big soft patches, a little warm / cool drift
-	vec3 c = mix(grass_dark, grass_col, smoothstep(0.3, 0.7, n1 * 0.7 + nb * 0.5 - 0.1));
-	c *= vec3(1.0 + 0.06 * (nb - 0.5), 1.0, 1.0 - 0.06 * (nb - 0.5));
+	// meadow: the web's five greens and its large-scale tint over the bake's noise (mv_meadow, shared with the blades)
+	float g0 = texture(ground_noise, xz / 1300.0).r, g1 = texture(ground_noise, xz / 270.0 + 0.31).g;
+	float g2 = texture(ground_noise, xz / 57.0 + 0.77).b;
+	float n3 = texture(ground_noise, xz / 9.1).r, n4 = texture(ground_noise, xz / 23.0 + 0.45).g;
+	float curv = 0.0;
+	if (has_field) {
+		vec2 fu = (xz - field_rect.xy) / field_rect.zw, fo = vec2(8.0) / field_rect.zw;
+		curv = (texture(field, fu + vec2(fo.x, 0.0)).r + texture(field, fu - vec2(fo.x, 0.0)).r
+			+ texture(field, fu + vec2(0.0, fo.y)).r + texture(field, fu - vec2(0.0, fo.y)).r) * 0.25 - f.r;
+	}
+	vec3 c = mv_meadow(g0, g1, g2, n3, n4, curv);
+	// forest floor under the established crowns (web woodFloor): humus, off the footpaths
+	float wood = 0.0;
+	if (has_wood && has_field)
+		wood = smoothstep(0.24, 0.86, texture(wood_tex, (xz - field_rect.xy) / field_rect.zw).r) * smoothstep(2.4, 5.0, f.g);
+	c = mix(c, mix(vec3(0.1683, 0.1248, 0.0723), vec3(0.1878, 0.2232, 0.107), smoothstep(0.35, 0.73, n3)) * (0.88 + 0.18 * n4), wood * 0.82);
 	float dist = length(v_wp - cam);
 	float det_k = 1.0 - smoothstep(DET_NEAR, DET_FAR, dist);
-	float n3 = 0.5, n4 = 0.5, g2 = 0.5;
-	if (settle_n > 0 || farm.w > 0.0) {
-		n3 = texture(ground_noise, xz / 9.1).r;
-		n4 = texture(ground_noise, xz / 23.0 + 0.45).g;
-		g2 = texture(ground_noise, xz / 57.0 + 0.77).b;
-	}
 	// ---- settlements (web trSettle): the nearest plaza wins, kind = floor(w), plaza radius = fract(w) * r
 	float in_set = 0.0, plaza = 0.0, set_kind = 0.0, set_d = 1e5, set_r = 1.0;
 	vec2 set_c = vec2(0.0);
@@ -217,7 +209,6 @@ void fragment() {
 	// the web's tone drift over metres, then its painted lawn: detail GRASS (2.4 m tile), CLOVER (1.5 m) where n4
 	// runs high, and the flower heads in it in the meadow's regional petal colours; where the blades are gone (the
 	// crown country, verges, trimmed rims, the farm's edge) this is the grass you see
-	c *= 0.9 + 0.12 * n3 + 0.08 * n4;
 	vec4 dn_acc = vec4(0.5, 0.5, 1.0, 0.0);
 	if (lawn && has_lawn_tex && det_k > 0.0 && plaza < 0.999 && farm_k < 0.999) {
 		bool near = dist < TR_NEAR;
@@ -232,9 +223,9 @@ void fragment() {
 			ga = mix(ga, ca, clov);
 			gn = mix(gn, cn, clov);
 		}
-		c *= mix(vec3(1.0), ga.rgb * 2.0, det_k);
+		c *= mix(vec3(1.0), ga.rgb * 2.0, det_k * (1.0 - wood));
 		dn_acc = gn;
-		float flecks = gn.a * det_k;
+		float flecks = gn.a * det_k * (1.0 - wood);
 		if (flecks > 0.002) {
 			float broad = texture(ground_noise, xz / 128.0 + 0.31).g;
 			float drift = meadow_ribbon(xz, broad, texture(ground_noise, xz / 20.0 + 0.42).b);
@@ -373,18 +364,66 @@ void fragment() {
 		ridge_n *= pm;
 		plaza_m = pm;
 	}
-	// beach / river bank: sand near the water line and along rivers
-	float bank = (1.0 - smoothstep(0.6, 2.2 + n1, h)) + (1.0 - smoothstep(2.0, 5.0 + 2.0 * n1, f.b)) * (1.0 - smoothstep(1.0, 4.0, h));
-	c = mix(c, sand_col * (0.92 + 0.12 * n2), clamp(bank, 0.0, 1.0));
+	// the river's banks (web): grey gravel out to 8-11.5 m from its line at any height, damp darker ground beyond;
+	// beach sand near the sea's water line
+	float gbank = 1.0 - smoothstep(8.0, 11.5 + g2 * 3.0, f.b);
+	float damp = (1.0 - smoothstep(10.0, 24.0, f.b)) * (1.0 - gbank);
+	c = mix(c, c * vec3(0.8, 0.9, 0.84), damp * 0.7);
+	c = mix(c, mix(GRAVEL_B, GRAVEL_A, n3) * (0.92 + 0.16 * n4), gbank);
+	float sea_bank = 1.0 - smoothstep(0.6, 2.2 + n1, h);
+	c = mix(c, sand_col * (0.92 + 0.12 * n2), clamp(sea_bank, 0.0, 1.0));
+	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)
 	float wet = (1.0 - smoothstep(0.0, 0.5, h)) + f.a * 0.5 * (1.0 - plaza);
 	c = mix(c, c * vec3(0.66, 0.69, 0.72), clamp(wet, 0.0, 1.0) * 0.85);
-	// steep ground: rock strata
-	float strata = 0.5 + 0.5 * sin(v_wp.y / 5.5 * TAU + n1 * 3.0);
-	vec3 rc = mix(rock_dark, rock_col, 0.35 + 0.5 * strata * n2 + 0.3 * n1);
-	c = mix(c, rc, rock);
+	// steep ground: the web's stratified rock (terrain/shader.js, without its painted rock tile): beds of 5.5 m at the
+	// levels of the built contour bands, a lit lip at each bed's top and a shadowed undercut below (where the ledge runs),
+	// vertical joints splitting the beds into leaning blocks on real cliffs, warm / cool formations of about three beds,
+	// rain streaks and moss low on the mountain
+	vec3 rock_n = vec3(0.0);
+	float sw = v_wp.y + (g2 - 0.5) * 0.9 + (n3 - 0.5) * 0.3;
+	float sy = (sw - 5.75) / 5.5 + 0.02;
+	float my = sw / 1.37 + 0.4 * n3;
+	float fw_sy = fwidth(sy), fw_my = fwidth(my);   // outside the branch: derivatives need the whole quad
+	if (rock > 0.01) {
+		float bid = floor(sy), fs = fract(sy);
+		float bh = tr_h21(vec2(bid, 3.1) * 13.7);
+		float jw = 3.0 + 5.0 * tr_h21(vec2(bid, 9.7) * 13.7);
+		vec3 jv = tr_vor(xz / jw + bh * 7.0, 0.8);
+		float steep_j = smoothstep(0.32, 0.6, slope);
+		float blk = mix(0.5, tr_h21(vec2(bid * 1.7, jv.z * 251.0)), steep_j);
+		float lf = 1.0 - smoothstep(0.06, 0.25, fw_sy);
+		float aa_j = px / jw + 1e-4;
+		float jf = 1.0 - smoothstep(0.08, 0.3, aa_j);
+		float seg = texture(ground_noise, xz / (14.0 + 20.0 * bh) + bh * 3.7).r * 0.8 + 0.1;
+		float ledge_on = smoothstep(0.25, 0.45, seg) * (fract(bid * 0.5) < 0.25 ? 1.0 : 0.2);
+		float lip = smoothstep(0.9, 0.975, fs) * lf * ledge_on * (0.55 + 0.45 * bh);
+		float under = (1.0 - smoothstep(0.0, 0.08, fs)) * lf * ledge_on;
+		float minor = smoothstep(0.85, 1.0, abs(fract(my) - 0.5) * 2.0) * (1.0 - smoothstep(0.15, 0.5, fw_my)) * smoothstep(0.3, 0.5, slope);
+		float joint = (1.0 - smoothstep(0.0, 0.06 + aa_j * 1.5, jv.y - jv.x)) * step(0.45, tr_h21(vec2(bid, jv.z * 251.0 + 0.5)))
+			* jf * steep_j * (1.0 - smoothstep(0.85, 0.95, fs));
+		vec3 bj = vec3(tr_h21(vec2(blk, 1.3) * 31.0), tr_h21(vec2(blk, 7.1) * 31.0), tr_h21(vec2(blk, 3.7) * 31.0)) - 0.5;
+		vec3 rn = normalize(v_wn + bj * vec3(0.35, 0.15, 0.35) * lf * steep_j);
+		rn = normalize(rn + vec3(0.0, 1.6, 0.0) * lip - vec3(0.0, 0.7, 0.0) * under);
+		rock_n = (rn - v_wn) * rock;
+		vec3 rc = mix(rock_dark, rock_col, smoothstep(0.2, 0.8, g2 * 0.45 + blk * 0.35 + bh * 0.2));
+		float fid = floor(sy / 3.0 + 0.5 * tr_h21(vec2(floor(sy / 3.0), 5.5) * 13.7));
+		float tone = mix(tr_h21(vec2(fid, 3.1) * 13.7), bh, 0.3 * lf);
+		rc *= mix(vec3(1.0), mix(vec3(1.04, 1.0, 0.96), vec3(0.95, 0.98, 1.04), tone), 0.7) * (0.93 + 0.12 * tone);
+		rc *= (1.0 - 0.04 * minor) * (1.0 + 0.12 * lip) * (1.0 - 0.22 * under) * (1.0 - 0.42 * joint);
+		float st = texture(ground_noise, xz / 11.0 + 0.37).r;
+		float st2 = texture(ground_noise, xz / 3.7 + 0.61).g;
+		float streak = smoothstep(0.56, 0.74, st * 0.7 + st2 * 0.3) * (1.0 - smoothstep(0.35, 0.9, fs)) * jf;
+		rc *= 1.0 - 0.18 * streak;
+		float low = 1.0 - smoothstep(35.0, 95.0, v_wp.y + (g2 - 0.5) * 30.0);
+		float moss = clamp(lip * 0.9 + streak * 0.55 + (1.0 - smoothstep(0.18, 0.3, slope)) * 0.35, 0.0, 1.0) * low
+			* smoothstep(0.4, 0.62, n4 + st2 * 0.3);
+		rc = mix(rc, ROCK_MOSS * (0.85 + 0.3 * st2), moss * 0.75);
+		c = mix(c, rc, rock);
+	}
 	// sea bed below the water line
 	c = mix(c, c * vec3(0.62, 0.72, 0.74), 1.0 - smoothstep(-1.5, 0.0, h));
+	c = mv_marks_ground(c, xz, n3, 1.0 - smoothstep(-0.3, 0.0, h));   // magic's burn / wet / frost (render/marks.gdshaderinc)
 	// open grass (web 'grassy'): the lawn's cavity, then near the camera the cool shade between the blades' roots,
 	// turning into the blade tops' colour from ~8 m on (x 0.6 of the web's GRASS_TOP: the client's blades)
 	float grassy = (1.0 - path) * (1.0 - clamp(bank, 0.0, 1.0)) * (1.0 - rock) * (1.0 - farm_k) * (1.0 - plaza_m)
@@ -393,7 +432,52 @@ void fragment() {
 	c *= mix(vec3(1.0), mix(ROOT_SHADE, mix(vec3(1.0), GRASS_TOP, 0.6), smoothstep(3.0, 32.0, dist)), grassy);
 	// the lawn's relief normal (web: gentle, the toon ramp turns strong relief into speckle)
 	vec2 dn = (dn_acc.xy * 2.0 - 1.0) * 0.55 * (1.0 - smoothstep(TR_NEAR * 0.5, TR_NEAR * 0.95, dist)) * grassy;
-	ridge_n += vec3(dn.x, 0.0, dn.y);
+	ridge_n += vec3(dn.x, 0.0, dn.y) + rock_n;
+	// ---- story seasons (systems/look/seasons.gd: the zone round a chapter's home ground, mv_season_map)
+	float snow_cov = 0.0;
+	float glint = 0.0;
+	if (mv_season.x + mv_season.y > 0.001) {
+		vec4 sm = mv_season_at(xz);
+		float sa = sm.x * mv_season.y;
+		if (sa > 0.001) {
+			// autumn: the meadow dries toward straw gold; fallen leaves gather under the broadleaf crowns (a dull bed of
+			// older leaves toward the trunk, fresh reds, oranges, golds and browns over it, a few blown out further)
+			float dry = sa * grassy * (0.68 + 0.32 * smoothstep(0.35, 0.7, nb + (n1 - 0.5) * 0.6));
+			c = mix(c, c * vec3(1.4, 0.86, 0.36), dry);
+			c = mix(c, vec3(mv_lum(c)), 0.2 * dry);
+			float lt = sm.y * sa;
+			if (lt > 0.002) {
+				float lv = texture(look_noise, xz / 0.7 + 0.4).g;
+				float lb = texture(look_noise, xz / 3.1 + 0.83).r;
+				float leaf = smoothstep(0.6, 0.68, lv + lt * 0.42 + (lb - 0.5) * 0.3) * (1.0 - rock) * smoothstep(-0.5, 0.0, h);
+				float lc = texture(look_noise, xz / 0.45 + 0.17).b;
+				vec3 lcol = lc < 0.3 ? vec3(0.5, 0.11, 0.03) : lc < 0.55 ? vec3(0.78, 0.3, 0.04)
+					: lc < 0.8 ? vec3(0.8, 0.52, 0.08) : vec3(0.34, 0.2, 0.08);
+				lcol *= 0.85 + 0.3 * n2;
+				c = mix(c, mix(c, vec3(0.36, 0.2, 0.07), 0.55), smoothstep(0.2, 0.8, lt) * 0.7 * (1.0 - rock));
+				c = mix(c, lcol, leaf * mix(0.5, 0.95, det_k));
+			}
+		}
+		float sw = sm.x * mv_season.x;
+		if (sw > 0.001) {
+			// winter: fresh snow over the glade, ragged and patchy toward the zone's edge, thin on steep rock; trodden
+			// grey-white along the paths with the earth showing in the ruts; a touch of blue where it lies in hollows
+			// (the light's own shade is blue already); a few crystals glint in the sun near the camera
+			snow_cov = smoothstep(0.0, 0.25, sw * 1.35 - 0.35 + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.35) * (1.0 - rock * 0.75);
+			float drift = mv_fbm4(look_noise, xz / 11.0 + 0.3);
+			vec3 sc = MV_SNOW * (0.94 + 0.08 * drift);
+			sc = mix(sc, SNOW_SHADE, 0.2 * smoothstep(0.55, 0.25, n2));
+			float rut = smoothstep(0.55, 0.8, texture(look_noise, xz / 1.7 + 0.61).r);
+			sc = mix(sc, mix(vec3(0.62, 0.63, 0.66), dirt * 0.75, rut * 0.5), path * 0.6);
+			c = mix(c, sc, snow_cov);
+			ridge_n *= 1.0 - snow_cov;
+			if (dist < 26.0) {
+				vec3 vd0 = normalize(cam - v_wp);
+				float gh = tr_h21(floor(xz / 0.06) + floor(vd0.xz * 9.0) * 17.0);
+				glint = step(0.9975, gh) * snow_cov * (1.0 - path) * mv_light.y * (1.0 - smoothstep(10.0, 26.0, dist));
+			}
+		}
+	}
 	// showers (systems/weather, mv_weather.y): the ground darkens as it soaks, and puddles gather in flat hollows and
 	// in the ruts of the paths (the web's dusk-wood puddles: dark water film, the sky shows in it)
 	float soak = mv_weather.y;
@@ -405,13 +489,17 @@ void fragment() {
 		puddle = smoothstep(0.64, 0.69, pz + site * 0.25 - (1.0 - site) * 0.35) * smoothstep(0.35, 0.9, soak)
 			* (1.0 - rock) * (1.0 - smoothstep(0.3, 0.8, bank)) * smoothstep(-0.2, 0.3, h) * (1.0 - smoothstep(90.0, 140.0, dist));
 	}
-	c *= mix(vec3(1.0), vec3(0.74, 0.75, 0.79), soak * (1.0 - 0.5 * rock));
+	puddle *= 1.0 - snow_cov;
+	c *= mix(vec3(1.0), vec3(0.74, 0.75, 0.79), soak * (1.0 - 0.5 * rock) * (1.0 - snow_cov));
 	c = mix(c, c * vec3(0.34, 0.31, 0.36), puddle);
 	ALBEDO = c;
 	if (dot(ridge_n, ridge_n) > 1e-6) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_wn + ridge_n), 0.0)).xyz);
 	vec3 vd = normalize(v_wp - cam);
-	EMISSION = mix(mv_fog_col, mv_hemi_sky * 0.35, 0.4) * puddle * (0.06 + 0.3 * pow(clamp(1.0 + vd.y, 0.0, 1.0), 3.0));
+	EMISSION = mix(mv_fog_col, mv_hemi_sky * 0.35, 0.4) * puddle * (0.06 + 0.3 * pow(clamp(1.0 + vd.y, 0.0, 1.0), 3.0))
+		+ mv_sun_col * glint * 0.35;
 	ROUGHNESS = 1.0;
+	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, length(VERTEX));   // web post.js GTAO share (look.gdshaderinc)
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 	METALLIC = 0.0;
 }
 
@@ -425,8 +513,13 @@ void light() {
 		float inc = clamp(ndl, 0.0, 1.0);
 		float planes = 0.27 + 0.32 * smoothstep(0.16, 0.35, inc) + 0.41 * smoothstep(0.57, 0.79, inc);
 		DIFFUSE_LIGHT += LIGHT_COLOR * (lit * mix(0.17 + 0.83 * inc, planes, 0.62) + (1.0 - lit) * soft * 0.075 * sh) / PI;
+		// the web's rim toward the sun (terrain look rim 0.3): ground seen at a grazing angle pales toward the light
+		float ndv = clamp(dot(N, V), 0.0, 1.0);
+		float fres = (1.0 - ndv) * (1.0 - ndv); fres *= fres;
+		float back = 0.4 + 0.6 * clamp(dot(-V, L), 0.0, 1.0);
+		SPECULAR_LIGHT += LIGHT_COLOR * mix(ALBEDO, vec3(1.0), 0.35) * (1.7 * 0.3 * fres * clamp(ndl * 0.6 + 0.55, 0.0, 1.0) * back * sh * mv_light.z) / PI;
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz);
-		DIFFUSE_LIGHT += mv_ambient(nw, lit, 1.0) / PI;
+		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) / PI;
 	} else {
 		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(ndl * 0.75 + 0.25, 0.0, 1.0) / PI;
 		DIFFUSE_LIGHT += e * mv_roll_k(e, 0.9, 1.6);

@@ -50,6 +50,9 @@ client-only upgrades (GI, volumetrics, view distance, density). The web repo sta
   running game.
 - `tools/shot.sh <name> [frames] [-- args]`: a real GPU render, off-screen window, saves `.tmp/shots/<name>.png`.
   Systems read `G.params` to set up the shot (position, camera, time of day).
+- `tools/trailer/take.sh <shot>`: one trailer take from a shot file (`tools/trailer/shots/*.gd`, API in
+  `tools/trailer/shot.gd`), off-screen at 1920x1080 and a fixed 1/60 s step per frame (`--fixed-fps 60`), encoded to
+  H.264 in `../majo-trailer-2/takes/<shot>/`.
 - `docs/PARITY.md` lists every web feature with its client status. It is the definition of done for 0.x.
 
 ## Rules that carry over from the web edition

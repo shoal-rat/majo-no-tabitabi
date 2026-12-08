@@ -1,0 +1,513 @@
+[
+{
+"name": "cottage_out",
+"hour": 10,
+"cam": [
+2068,
+26.5,
+-6
+],
+"look": [
+2056,
+27.5,
+-30
+],
+"abs": true
+},
+{
+"name": "cottage_in",
+"hour": 20.5,
+"cam": [
+2058.5,
+25.7,
+-30
+],
+"look": [
+2055,
+26.2,
+-42
+],
+"abs": true,
+"hero": [
+2051,
+24.2,
+-31
+]
+},
+{
+"name": "home_square",
+"hour": 14,
+"cam": [
+2204,
+20.7,
+40
+],
+"look": [
+2236,
+23,
+22
+],
+"abs": true
+},
+{
+"name": "paddies",
+"hour": 15,
+"cam": [
+2195,
+20.77,
+165
+],
+"look": [
+2225,
+14.07,
+130
+],
+"abs": true
+},
+{
+"name": "paddies_ripe",
+"hour": 9,
+"cam": [
+2330,
+20.05,
+120
+],
+"look": [
+2430,
+1,
+80
+],
+"abs": true
+},
+{
+"name": "sea_shore",
+"hour": 9,
+"cam": [
+2338,
+17.18,
+352
+],
+"look": [
+2440,
+1,
+345
+],
+"abs": true
+},
+{
+"name": "river",
+"hour": 13,
+"cam": [
+819,
+2.85,
+353
+],
+"look": [
+760,
+-1.4,
+345
+],
+"abs": true
+},
+{
+"name": "rain_meadow",
+"hour": 14,
+"cam": [
+-455,
+18.22,
+150
+],
+"look": [
+-455,
+17.78,
+120
+],
+"weather": {
+"cover": 0.95,
+"rain": 0.85
+},
+"abs": true
+},
+{
+"name": "vfx_fire",
+"hour": 12,
+"cam": [
+-438.5,
+20.64,
+154.5
+],
+"look": [
+-437.5,
+19.84,
+150
+],
+"cast": {
+"el": "fire",
+"form": "big",
+"hero": [
+-440,
+150
+],
+"yaw": 1.5708,
+"ahead": 4,
+"at": [
+0.3,
+0.9
+],
+"drop": 1.5
+},
+"abs": true
+},
+{
+"name": "vfx_ice",
+"hour": 12,
+"cam": [
+-438.5,
+17.93,
+189.5
+],
+"look": [
+-437.5,
+17.68,
+185
+],
+"cast": {
+"el": "ice",
+"form": "small",
+"hero": [
+-440,
+185
+],
+"yaw": 1.5708,
+"ahead": 4,
+"at": [
+0.45,
+1.2
+]
+},
+"abs": true
+},
+{
+"name": "vfx_wind",
+"hour": 12,
+"cam": [
+-438.5,
+21.06,
+224.5
+],
+"look": [
+-437.5,
+19.84,
+220
+],
+"cast": {
+"el": "wind",
+"form": "small",
+"hero": [
+-440,
+220
+],
+"yaw": 1.5708,
+"ahead": 4,
+"at": [
+0.3,
+0.9
+]
+},
+"abs": true
+},
+{
+"name": "fran_close",
+"hour": 10,
+"story": [
+"apprentice",
+"invitation",
+"invitation"
+],
+"npc": {
+"id": "fran",
+"face": 0.0
+}
+},
+{
+"name": "city_market",
+"hour": 14.59,
+"story": [
+"mages",
+"residents",
+"residents"
+],
+"cam": [
+-2150,
+31.7,
+-505
+],
+"look": [
+-2172,
+33,
+-532
+],
+"abs": true
+},
+{
+"name": "city_roofs",
+"hour": 16,
+"story": [
+"mages",
+"residents",
+"residents"
+],
+"cam": [
+-2205.56,
+67.4,
+-524.66
+],
+"look": [
+-2160,
+60,
+-678
+],
+"abs": true
+},
+{
+"name": "bell_square",
+"hour": 13,
+"story": [
+"mages",
+"residents",
+"residents"
+],
+"cam": [
+-2160,
+47.7,
+-612
+],
+"look": [
+-2160,
+71,
+-678
+],
+"abs": true
+},
+{
+"name": "witch_close",
+"hour": 11,
+"story": [
+"mages",
+"residents",
+"residents"
+],
+"npc": {
+"id": "oldWitch",
+"face": 1.5
+}
+},
+{
+"name": "resident_close",
+"hour": 11,
+"story": [
+"mages",
+"residents",
+"residents"
+],
+"npc": {
+"id": "resident1",
+"face": -1.2
+}
+},
+{
+"name": "city_night",
+"hour": 22.5,
+"story": [
+"mages",
+"residents",
+"residents"
+],
+"cam": [
+-2150,
+31.7,
+-505
+],
+"look": [
+-2172,
+33,
+-532
+],
+"abs": true
+},
+{
+"name": "fly_wake",
+"hour": 9,
+"fly": {
+"start": [
+2430,
+-300
+],
+"yaw": 0.6,
+"alt": 0.95,
+"speed": 14,
+"t": 2.0,
+"back": 5.5,
+"side": 1.6,
+"up": 1.4
+},
+"cam": [
+0,
+0,
+0
+],
+"look": [
+0,
+0,
+1
+],
+"abs": true,
+"story": [
+"mages",
+"residents",
+"residents"
+]
+},
+{
+"name": "trial_lake",
+"hour": 10,
+"story": [
+"mages",
+"residents",
+"residents"
+],
+"lake": true,
+"cam": [
+1935,
+0.92,
+-30
+],
+"look": [
+1818,
+23,
+-77
+],
+"abs": true
+},
+{
+"name": "sea_bright",
+"hour": 14.59,
+"story": [
+"flowers",
+"crown",
+"crown"
+],
+"weather": "story",
+"cam": [
+-1345,
+36.29,
+240
+],
+"look": [
+-1312,
+30.96,
+266
+],
+"abs": true
+},
+{
+"name": "girl_close",
+"hour": 14.59,
+"story": [
+"flowers",
+"crown",
+"crown"
+],
+"weather": "story",
+"npc": {
+"id": "flowerGirl",
+"face": -1.9,
+"h": 1.1,
+"lh": 0.75
+}
+},
+{
+"name": "crown_street",
+"hour": 14.59,
+"story": [
+"flowers",
+"tour",
+"tour"
+],
+"weather": "story",
+"cam": [
+-1250,
+51.7,
+420
+],
+"look": [
+-1258,
+55,
+470
+],
+"abs": true
+},
+{
+"name": "crown_ring",
+"hour": 14.59,
+"story": [
+"flowers",
+"tour",
+"tour"
+],
+"weather": "story",
+"cam": [
+-1180,
+110,
+360
+],
+"look": [
+-1250,
+50,
+455
+],
+"abs": true
+},
+{
+"name": "grey_lane",
+"hour": 7.9,
+"story": [
+"flowers",
+"grey",
+"c_e3_prints"
+],
+"weather": "story",
+"cam": [
+-1490,
+29.08,
+204
+],
+"look": [
+-1458,
+31.71,
+226
+],
+"abs": true
+},
+{
+"name": "sea_grey",
+"hour": 7.9,
+"story": [
+"flowers",
+"grey",
+"grey"
+],
+"weather": "story",
+"cam": [
+-1345,
+36.29,
+240
+],
+"look": [
+-1312,
+30.96,
+266
+],
+"abs": true
+}
+]

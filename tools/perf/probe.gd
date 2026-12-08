@@ -1,0 +1,437 @@
+extends SceneTree
+## Off-screen frame-cost probe (docs/systems/look.md "Frame cost"): boots the game, stands the heroine at fixed views,
+## holds a fixed camera and reads the frame cost of each view on the tier of this run. Nothing shows on the desktop:
+## run it through tools/perf/run.sh (the GodotCapture agent bundle, the 1x1 window parked off the screen).
+##
+##   tools/godot.sh --path . --resolution 1x1 --position -30000,-30000 -s res://tools/perf/probe.gd -- --offscreen \
+##       --size=1920x1080 --nosave --quality=high --perf-views=meadow,wood --perf-frames=240 --perf-out=<file.jsonl> \
+##       [--perf-parts=mirror,flowers,...] [--perf-shots] [--perf-tag=label]
+##
+## Per view it waits for the world to stream in and the frame to settle, then reads --perf-frames frames and bursts:
+##   gpu_ms     the GPU's time for one frame. Godot's GPU timestamps read 0 on Metal (4.7.2), so the probe times bursts
+##              of 14 back-to-back draws of the same frame (no game work between them): with two frames in flight each
+##              draw waits for the GPU to finish the one before last, so from the 5th draw on the interval is the GPU's
+##              frame time (the render thread's own CPU work, ~1-2 ms per draw, overlaps it)
+##   cpu_ms     the main thread's own work per frame: the systems' _process pass + one physics step (physics held to
+##              one step per frame, as at 60 fps), timed by two Stamp nodes at the ends of the process order
+##   draw_ms    the probe's own draw of each frame (the debug system's forced draw is held while it measures)
+##   rest_ms    the engine between frames; off-screen it draws extra frames while resources are pending
+##              (draws_per_frame ~1.5), so wall_ms is not a frame time to quote
+##   draws, prims, objects   RenderingServer totals for the frame (every viewport: the water mirror included)
+##   vram_mb    video memory in use
+##   gpu_own_ms this process's own GPU time per frame: ioreg's accumulatedGPUTime of its AGXDeviceUserClient entries
+##              (Apple GPUs) read round --perf-own (48) back-to-back draws, three times (median). Other processes' GPU
+##              work is not in it (WindowServer holds ~60 % of the GPU on the dev Mac, so gpu_ms is ~2-2.5x as long and
+##              drifts with it); it may miss vertex-only work (blades the shader clears), which gpu_ms sees
+## tools/perf/run.sh also samples the GPU's busy share (ioreg) next to the results: ~100 % in every window is expected
+## (the bursts keep it busy); background load from other processes is not visible in it, so check for them first.
+## --perf-parts: per view, each part (PARTS) is switched off, measured and switched back right after a full measure;
+## the part's cost = that full measure - the part-off measure (tools/perf/report.py --parts).
+## Results: one JSON object per measure, appended to --perf-out (tools/perf/report.py sums them up).
+
+const VIEWS := {
+	# name: [her x, z, camera yaw (0 = looking toward -z), camera pitch, hour]: the camera stands 5.2 m behind her, 2 m up;
+	# or [her x, z, -, -, hour, camera position, point looked at] (the water view: the river's banks and trees in the
+	# mirror, the parity kit's `river` setup, tools/audit/sweep/setups.json)
+	"meadow": [-455.0, 150.0, 0.6, -0.08, 12.0],
+	"wood": [-1506.0, 196.0, -1.57, -0.05, 12.0],
+	"city": [-2160.0, -540.0, 0.0, 0.02, 12.0],
+	"water": [815.0, 352.5, 0.0, 0.0, 12.0, Vector3(819.0, 2.85, 353.0), Vector3(760.0, -1.4, 345.0)],
+	"flowers": [-1330.0, 305.0, 0.0, -0.12, 12.0],
+	"citynight": [-2160.0, -540.0, 0.0, 0.02, 21.5],
+	# the 2.1.0 look test's wide view (scenes/look_test.gd, run with --look-test): the numbers in docs/systems/look.md
+	# before round 10 were taken there
+	"lookwide": [],
+}
+const PARTS := ["mirror", "flowers", "grass", "surface", "ssao", "fog", "lamps", "marks", "shadows", "clouds"]
+
+## Marks the start / end of the tree's process and physics passes (process_priority / physics_process_priority at the
+## ends of the order), so a frame splits into: the probe's draw, the systems' _process, their _physics_process and the
+## rest (the engine's own work between frames). Godot's TIME_PROCESS monitor can't do this: it is the largest process
+## time of the last second, updated once a second.
+class Stamp extends Node:
+	var t := 0
+	var tp := 0
+	func _process(_dt: float) -> void:
+		t = Time.get_ticks_usec()
+	func _physics_process(_dt: float) -> void:
+		tp = Time.get_ticks_usec()
+
+var args := {}
+var g: Node
+var _first: Stamp
+var _last: Stamp
+var out_path := ""
+var _off := {}            # part -> true while switched off
+var _surf_mats := {}      # ShaderMaterial -> its "surf" (surface detail) value
+var _shader_has_surf := {}
+var settle_s := 0.0
+var _re_gpu := RegEx.create_from_string("\"accumulatedGPUTime\"=(\\d+)")
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
+		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	_run.call_deferred()
+
+
+func _run() -> void:
+	change_scene_to_file("res://scenes/boot.tscn")
+	await process_frame
+	g = root.get_node("G")
+	if not g.booted_ok:
+		await g.booted
+	out_path = ProjectSettings.globalize_path(str(args.get("perf-out", "res://.tmp/perf/probe.jsonl")))
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	g.mode = "play"
+	RenderingServer.viewport_set_measure_render_time(g.sys("sky").view.get_viewport_rid(), true)
+	RenderingServer.frame_pre_draw.connect(_hold_parts)
+	_first = Stamp.new()
+	_first.process_priority = -1000000
+	_first.process_physics_priority = -1000000
+	_last = Stamp.new()
+	_last.process_priority = 1000000
+	_last.process_physics_priority = 1000000
+	root.add_child(_first)
+	root.add_child(_last)
+	var parts := str(args.get("perf-parts", "")).split(",", false)
+	var frames := int(args.get("perf-frames", "240"))
+	for v in str(args.get("perf-views", "meadow")).split(",", false):
+		if not VIEWS.has(v):
+			push_error("[perf] no view " + v)
+			continue
+		await _place(v)
+		await _settle(float(args.get("perf-settle", "4")))
+		await _record(v, "", frames)
+		# each part off is measured right after a full measure (the pair's difference is the part's cost), so a slow
+		# drift of the GPU's clock (heat) over the run does not end up in the costs
+		for i in parts.size():
+			var p := parts[i]
+			if not p in PARTS:
+				push_error("[perf] no part " + p)
+				continue
+			if i > 0:
+				await _settle(2.0)
+				await _record(v, "", frames)
+			_set_part(p, false)
+			await _settle(2.0)
+			await _record(v, p, frames)
+			_set_part(p, true)
+	quit()
+
+
+func _record(v: String, off: String, frames: int) -> void:
+	var r := await _measure(frames)
+	r["view"] = v
+	r["tier"] = str(g.quality.get("name", "?"))
+	r["off"] = off
+	r["settle_s"] = settle_s
+	r["tag"] = str(args.get("perf-tag", ""))
+	if g.has_sys("water") and g.sys("water").has_method("mirror_stats"):
+		var ms: Dictionary = g.sys("water").mirror_stats()
+		r["mirror"] = {"on": ms.get("on", false), "size": str(ms.get("size", "")), "draws": ms.get("draws", 0)}
+	print("[perf] %s %s off=%s own %.2f ms gpu %.2f ms (p10 %.2f p90 %.2f) wall %.2f cpu %.2f (process %.2f physics %.2f)" % [
+		r.tier, v, off, r.gpu_own_ms.med if r.gpu_own_ms else -1.0, r.gpu_ms.med, r.gpu_ms.p10, r.gpu_ms.p90,
+		r.wall_ms.mean, r.cpu_ms.mean, r.process_ms.mean, r.physics_ms.mean],
+		" rest %.2f draw %.2f draws %d prims %d vram %.0f MB" % [r.rest_ms.mean, r.draw_ms.mean, r.draws, r.prims,
+		r.vram_mb])
+	print("[perf]   frames drawn per frame %.2f" % r.draws_per_frame)
+	var f := FileAccess.open(out_path, FileAccess.READ_WRITE if FileAccess.file_exists(out_path) else FileAccess.WRITE)
+	f.seek_end()
+	f.store_line(JSON.stringify(r))
+	f.close()
+	if args.has("perf-shots"):
+		g.sys("debug").capture("perf_%s_%s%s" % [r.tier, v, ("_no-" + off) if off != "" else ""])
+
+
+## Stand her at the view's spot and hold the camera 5.2 m behind her, 2 m up, looking along yaw / pitch.
+func _place(v: String) -> void:
+	var row: Array = VIEWS[v]
+	if row.is_empty():
+		for n in g.world_root.get_children():
+			if n.has_method("_camera") and n.has_method("_batch"):
+				n._camera("wide")
+		g.sys("sky")._hold_h = 12.0
+		g.sys("sky").set_hour(12.0)
+		if g.has_sys("weather") and g.sys("weather").has_method("force"):
+			g.sys("weather").force({"cover": 0.3, "rain": 0.0, "warmth": 0.5, "wind": 0.3})
+		return
+	var P = g.sys("player")
+	var W = g.sys("world")
+	var y: float = W.height_at(row[0], row[1]) if W else 0.0
+	var at := Vector3(row[0], y, row[1])
+	if W:
+		W.settle(at + Vector3(0, 2, 0))
+	P.teleport(at, true)
+	var yaw: float = row[2]
+	var pitch: float = row[3]
+	var eye: Vector3 = P.body.global_position + Vector3(sin(yaw), 0.0, cos(yaw)) * 5.2 + Vector3(0, 2.0, 0)
+	var xf := Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), eye)
+	if row.size() >= 7:
+		xf = Transform3D(Basis.IDENTITY, row[5]).looking_at(row[6], Vector3.UP)
+	g.sys("camera").rig = func(c: Camera3D, _dt: float) -> bool:
+		c.global_transform = xf
+		c.fov = 60.0
+		return true
+	var sky = g.sys("sky")
+	sky._hold_h = float(row[4])
+	sky.set_hour(float(row[4]))
+	if g.has_sys("weather") and g.sys("weather").has_method("force"):
+		g.sys("weather").force({"cover": 0.3, "rain": 0.0, "warmth": 0.5, "wind": 0.3})
+
+
+## Wait for the streaming to finish (no pending loads), at least `seconds`, then until the main thread's process time
+## and the draw time settle (two 30-frame windows within 10 % or 2 ms; shaders compiling and things still being built
+## round a new spot keep both high for 10-30 s), at most 120 s.
+func _settle(seconds: float) -> void:
+	var W = g.sys("world")
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 60000:
+		await process_frame
+		if W == null or (W._pending.is_empty() and Time.get_ticks_msec() - t0 > 1500):
+			break
+	var t1 := Time.get_ticks_msec()
+	var prev := Vector2(1e9, 1e9)
+	# settle at a capped frame rate: less heat on a fanless Mac before the timed bursts
+	Engine.max_fps = int(args.get("perf-settle-fps", "20"))
+	while Time.get_ticks_msec() - t1 < 120000:
+		var w := await _window(30)
+		var stable := absf(w.x - prev.x) < maxf(2.0, 0.1 * w.x) and absf(w.y - prev.y) < maxf(2.0, 0.1 * w.y)
+		if args.has("perf-verbose"):
+			print("[perf] settle %.1f s: process %.2f ms, draw %.2f ms" % [(Time.get_ticks_msec() - t0) / 1000.0, w.x, w.y])
+		if stable and Time.get_ticks_msec() - t1 > seconds * 1000.0:
+			break
+		prev = w
+	Engine.max_fps = 0
+	settle_s = (Time.get_ticks_msec() - t0) / 1000.0
+
+
+## Medians over `frames` frames of the main thread's process time (without the draw) and the draw time (ms); the probe
+## draws each frame itself while the debug system's forced draw is held.
+func _window(frames: int) -> Vector2:
+	var dbg = g.sys("debug")
+	var own: bool = "_offscreen" in dbg and dbg._offscreen and not DisplayServer.window_can_draw()
+	if own:
+		dbg._offscreen = false
+	var a := PackedFloat64Array()
+	var b := PackedFloat64Array()
+	for i in frames:
+		await process_frame
+		if i > 0 and _last.t > _first.t:
+			a.append((_last.t - _first.t) / 1000.0)
+		var t := Time.get_ticks_usec()
+		if own:
+			RenderingServer.force_draw(false, root.get_process_delta_time())
+		b.append((Time.get_ticks_usec() - t) / 1000.0)
+	if own:
+		dbg._offscreen = true
+	return Vector2(_stats(a).med, _stats(b).med)
+
+
+func _measure(frames: int) -> Dictionary:
+	var vrid: RID = g.sys("sky").view.get_viewport_rid()
+	var dbg = g.sys("debug")
+	var wall := PackedFloat64Array()
+	var draw := PackedFloat64Array()
+	var rcpu := PackedFloat64Array()
+	var draws := 0.0
+	var prims := 0.0
+	var objects := 0.0
+	# the probe draws each frame itself (the debug system's forced draw is held), so the draw's time is known: the
+	# rest of the frame is the main thread's own work (systems, physics)
+	var own: bool = "_offscreen" in dbg and dbg._offscreen and not DisplayServer.window_can_draw()
+	if own:
+		dbg._offscreen = false
+	# one physics step per frame, as at 60 fps: a slow frame would otherwise run up to 8 catch-up steps and the main
+	# thread's time would grow with the GPU's
+	var steps := Engine.max_physics_steps_per_frame
+	Engine.max_physics_steps_per_frame = 1
+	var proc := PackedFloat64Array()
+	var phys := PackedFloat64Array()
+	var rest := PackedFloat64Array()
+	await process_frame
+	var drawn0: int = dbg.drawn if "drawn" in dbg else 0
+	var t_prev := Time.get_ticks_usec()
+	var unix0 := Time.get_unix_time_from_system()
+	for i in frames:
+		await process_frame
+		var t := Time.get_ticks_usec()
+		# the frame before: its systems' process pass, then this frame's physics pass, the rest between
+		if i > 0 and _last.t > _first.t and _last.tp > _first.tp:
+			proc.append((_last.t - _first.t) / 1000.0)
+			phys.append((_last.tp - _first.tp) / 1000.0)
+			rest.append((t - _last.t - (_last.tp - _first.tp)) / 1000.0)
+		if own:
+			RenderingServer.force_draw(false, root.get_process_delta_time())
+		var t2 := Time.get_ticks_usec()
+		draw.append((t2 - t) / 1000.0)
+		wall.append((t2 - t_prev) / 1000.0)
+		t_prev = t2
+		rcpu.append(RenderingServer.get_frame_setup_time_cpu() + RenderingServer.viewport_get_measured_render_time_cpu(vrid))
+		draws += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		prims += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		objects += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+	var unix1 := Time.get_unix_time_from_system()
+	var drawn: int = dbg.drawn - drawn0 if "drawn" in dbg else -1
+	# GPU time: bursts of back-to-back draws of the same frame (no game work between them). With two frames in flight
+	# each draw waits for the GPU to finish the one before last, so past the first draws the interval is the GPU's time
+	# for one frame (the render thread's own CPU work, ~1-2 ms, overlaps it).
+	var gpu := PackedFloat64Array()
+	for b in int(args.get("perf-bursts", "4")):
+		var ts := PackedFloat64Array()
+		for i in 14:
+			RenderingServer.force_draw(false, 0.0)
+			ts.append(Time.get_ticks_usec())
+		for i in range(4, ts.size()):
+			gpu.append((ts[i] - ts[i - 1]) / 1000.0)
+		await process_frame
+		if own:
+			RenderingServer.force_draw(false, 0.0)
+	# the process's own GPU time over back-to-back draws (two first, so the frames in flight at both reads match)
+	var gpu_own := PackedFloat64Array()
+	var k := int(args.get("perf-own", "48"))
+	for b in (3 if k > 0 else 0):
+		RenderingServer.force_draw(false, 0.0)
+		RenderingServer.force_draw(false, 0.0)
+		var n0 := _own_gpu_ns()
+		for i in k:
+			RenderingServer.force_draw(false, 0.0)
+		var n1 := _own_gpu_ns()
+		if n0 >= 0 and n1 > n0:
+			gpu_own.append((n1 - n0) / 1e6 / k)
+		await process_frame
+	if own:
+		dbg._offscreen = true
+	Engine.max_physics_steps_per_frame = steps
+	var cpu := PackedFloat64Array()
+	for i in proc.size():
+		cpu.append(proc[i] + phys[i])
+	var main := PackedFloat64Array()
+	for i in wall.size():
+		main.append(wall[i] - draw[i])
+	return {
+		"t0": unix0, "t1": unix1, "own_draw": own, "draws_per_frame": snappedf(float(drawn) / frames, 0.01),
+		"gpu_ms": _stats(gpu), "gpu_own_ms": _stats(gpu_own) if gpu_own.size() > 0 else null,
+		"wall_ms": _stats(wall), "draw_ms": _stats(draw), "main_ms": _stats(main),
+		"cpu_ms": _stats(cpu), "process_ms": _stats(proc), "physics_ms": _stats(phys), "rest_ms": _stats(rest),
+		"render_cpu_ms": _stats(rcpu),
+		"draws": roundi(draws / frames), "prims": roundi(prims / frames), "objects": roundi(objects / frames),
+		"vram_mb": snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0, 0.1),
+		"tex_mb": snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0, 0.1),
+		"buf_mb": snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0, 0.1),
+		"size": str(g.sys("sky").view.size),
+	}
+
+
+## This process's GPU time so far (ns): the accumulatedGPUTime of its AGXDeviceUserClient entries in ioreg (Apple
+## GPUs, macOS), -1 when there are none.
+func _own_gpu_ns() -> int:
+	var out := []
+	if OS.execute("ioreg", ["-r", "-l", "-w", "0", "-c", "AGXDeviceUserClient"], out) != 0 or out.is_empty():
+		return -1
+	var tag := "\"IOUserClientCreator\" = \"pid %d," % OS.get_process_id()
+	var total := -1
+	for blk in str(out[0]).split("+-o "):
+		if blk.contains(tag):
+			total = maxi(total, 0)
+			for m in _re_gpu.search_all(blk):
+				total += int(m.get_string(1))
+	return total
+
+
+## {med, mean, p10, p90, n} of a sample (ms)
+static func _stats(a: PackedFloat64Array) -> Dictionary:
+	var s := a.duplicate()
+	s.sort()
+	var sum := 0.0
+	for x in s:
+		sum += x
+	return {"med": snappedf(s[s.size() / 2], 0.001), "mean": snappedf(sum / s.size(), 0.001),
+		"p10": snappedf(s[s.size() / 10], 0.001), "p90": snappedf(s[s.size() * 9 / 10], 0.001), "n": s.size()}
+
+
+# ---- parts ------------------------------------------------------------------------------------------------------------
+
+func _set_part(p: String, on: bool) -> void:
+	if on:
+		_off.erase(p)
+	else:
+		_off[p] = true
+	var q: Dictionary = g.quality
+	var sky = g.sys("sky")
+	match p:
+		"mirror":
+			if g.has_sys("water") and g.sys("water").has_method("set_mirror_scale"):
+				g.sys("water").set_mirror_scale(float(q.get("water_mirror", 0.0)) if on else 0.0,
+					int(q.get("water_mirror_every", 1)), bool(q.get("water_mirror_shadows", true)))
+		"flowers", "grass":
+			for gr in root.find_children("Grass", "Node3D", true, false):
+				for c in gr.get_children():
+					if str(c.name).begins_with("Flowers" if p == "flowers" else "Ring"):
+						c.visible = on
+		"surface":
+			if not on:
+				_collect_surface()
+			for m: ShaderMaterial in _surf_mats:
+				var k: Vector4 = _surf_mats[m]
+				m.set_shader_parameter("surf", k if on else Vector4(-1.0, 0.0, 0.0, 1.0))
+		"ssao":
+			sky.env.ssao_enabled = on and bool(q.get("ssao", false))
+		"fog":
+			sky.env.volumetric_fog_enabled = on and bool(q.get("volumetric_fog", false))
+		"shadows":
+			sky.sun.shadow_enabled = on
+		"clouds":
+			sky.sky_mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)) if on else 1)
+		"marks":
+			if g.has_sys("marks"):
+				g.sys("marks").set_process(on)
+				if on:
+					g.sys("marks")._rect_sent = Vector4.INF
+		"lamps":
+			var W = g.sys("world")
+			if on and W and "_lamps" in W:
+				W._lamps.night_k = -1.0   # the next update sends the night fade again
+
+
+## Parts held off every frame (their systems would set them again).
+func _hold_parts() -> void:
+	if _off.has("lamps"):
+		RenderingServer.global_shader_parameter_set("mv_lamp_box", Vector4(0.0, 0.0, 1.0, 0.0))
+	if _off.has("marks"):
+		RenderingServer.global_shader_parameter_set("mv_marks_rect", Vector4(0.0, 0.0, 0.0, 0.0))
+
+
+## Every world material with surface detail (render/look.gdshaderinc mv_surface: uniform "surf") now in the scene.
+func _collect_surface() -> void:
+	for n in root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		_surf_mat(gi.material_override)
+		var mesh: Mesh = null
+		if gi is MeshInstance3D:
+			mesh = (gi as MeshInstance3D).mesh
+			for i in (gi as MeshInstance3D).get_surface_override_material_count():
+				_surf_mat((gi as MeshInstance3D).get_surface_override_material(i))
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:
+			mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+		if mesh:
+			for i in mesh.get_surface_count():
+				_surf_mat(mesh.surface_get_material(i))
+
+
+func _surf_mat(m: Material) -> void:
+	if not (m is ShaderMaterial) or _surf_mats.has(m) or (m as ShaderMaterial).shader == null:
+		return
+	var sh: Shader = (m as ShaderMaterial).shader
+	if not _shader_has_surf.has(sh):
+		var has := false
+		for u in sh.get_shader_uniform_list():
+			if u.name == "surf":
+				has = true
+		_shader_has_surf[sh] = has
+	if _shader_has_surf[sh]:
+		var k = (m as ShaderMaterial).get_shader_parameter("surf")
+		if k is Vector4 and k.y > 0.0:
+			_surf_mats[m] = k

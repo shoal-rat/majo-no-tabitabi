@@ -104,6 +104,14 @@ mv_fog_col={
 "type": "vec3",
 "value": Vector3(0.45, 0.6, 0.72)
 }
+mv_fog={
+"type": "vec4",
+"value": Vector4(0.7, 0.55, 0.4, 0.0011)
+}
+mv_fog_clip={
+"type": "float",
+"value": -1000000.0
+}
 mv_cloud={
 "type": "vec4",
 "value": Quaternion(0.52, 112, 0.6, 1)
@@ -131,4 +139,44 @@ mv_look={
 mv_moon={
 "type": "vec4",
 "value": Quaternion(0, -1, 0, 0)
+}
+mv_season={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 0)
+}
+mv_season_rect={
+"type": "vec4",
+"value": Quaternion(100000, 100000, 1, 1)
+}
+mv_season_map={
+"type": "sampler2D",
+"value": ""
+}
+mv_near={
+"type": "vec4",
+"value": Quaternion(0, 1.5, 0.6, 0.45)
+}
+mv_lamp_map={
+"type": "sampler2D",
+"value": ""
+}
+mv_lamp_box={
+"type": "vec4",
+"value": Quaternion(0, 0, 0.0078125, 0)
+}
+mv_marks={
+"type": "sampler2D",
+"value": ""
+}
+mv_marks_rect={
+"type": "vec4",
+"value": Quaternion(1e+06, 1e+06, 0, 0)
+}
+mv_blast_a={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+mv_blast_b={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }

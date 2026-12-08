@@ -27,7 +27,7 @@ void vertex() {
 	vec3 vo = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
 	float dz = max(-vo.z, 0.1);
 	float ksz = length(MODEL_MATRIX[0].xyz);
-	float scr = ksz * PROJECTION_MATRIX[1][1] / dz;
+	float scr = ksz * abs(PROJECTION_MATRIX[1][1]) / dz;   // abs: the y scale is negative in the sky's HDR view (flipped target)
 	float i0 = mix(intensity.x, intensity.y, clamp(INSTANCE_CUSTOM.y, 0.0, 1.0));
 	v_k = vec3(i0, 1.0 / (1.0 + max(scr - 0.25, 0.0) * 2.5), smoothstep(0.35, 1.6, dz));
 	if (mode == 0) {
