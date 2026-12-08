@@ -11,6 +11,19 @@ extends Node
 ## Lock-on: reads G.sys("combat").lock_target ({pos: Vector3, height, dead}) when a combat system offers one.
 
 const SENS := 0.0024
+## The lens: a sphere round the camera, wider than the near plane's corners (0.08 m near, half-diagonal ~0.1 m at the
+## broom's widest FOV), swept from her head to the wanted distance, so the near plane never cuts a wall or a roof.
+const LENS_R := 0.24
+## The camera may lag a pull-in by this much (inside the lens margin): smooth, yet the lens never crosses a surface.
+const LENS_LAG := 0.12
+## What the lens stops at: layer 1 = the world's static colliders (buildings, roofs, rocks, props: world.gd bodies,
+## default layer) and the terrain heightfield. Not her own layer (2), loose craft parts (16) or debris.
+const SOLID_MASK := 1
+## The near fade (render/look.gdshaderinc mv_near_cut): world fragments closer than this to the follow camera thin out
+## by dither and are gone under 35 % of it, for what has no collider (tree crowns, foliage cards, small props).
+const NEAR_FLORA := 1.5
+const NEAR_SOLID := 0.6
+const NEAR_CAST := 0.45   # her and the cast (cel): the hat brim or a passer-by right at the lens
 
 var cam: Camera3D
 var yaw := 0.0
@@ -22,6 +35,7 @@ var forward := Vector3(0, 0, -1)
 var free_fly := false
 var shake := Vector3.ZERO      # added each frame (an fx system may set it)
 var track = null               # captures: Vector3 offset from her (a fixed side view that follows her), or null
+var rig = null                 # trailer takes (tools/trailer/rig.gd): Callable(cam, rdt) -> bool, true = it posed the camera
 
 var _pivot := Vector3.ZERO
 var _look := Vector3.ZERO
@@ -37,6 +51,10 @@ var _release_t := 0.0
 var _rel_pos := Vector3.ZERO
 var _rel_look := Vector3.ZERO
 var _rq := PhysicsRayQueryParameters3D.new()
+var _sq := PhysicsShapeQueryParameters3D.new()
+var _lens := SphereShape3D.new()
+var _ex: Array[RID] = []
+var _near_on := -1              # the mv_near global as last written (-1 = never)
 var _sens := 1.0                # settings sens / invertY (read at setup and on "settings:changed")
 var _invert_y := false
 var _fly_speed := 12.0
@@ -54,7 +72,12 @@ func setup() -> void:
 	cam.make_current()
 	G.camera = cam
 	free_fly = G.params.has("fly")
-	_rq.collision_mask = 1
+	_rq.collision_mask = SOLID_MASK
+	_lens.radius = LENS_R
+	_sq.shape = _lens
+	_sq.collision_mask = SOLID_MASK
+	_sq.margin = 0.01
+	_near(false)
 	var inp = G.sys("input")
 	if inp and inp.has_method("setting"):
 		_settings({"sens": inp.setting("sens", 1.0), "invertY": inp.setting("invertY", false)})
@@ -131,19 +154,57 @@ func _ray(from: Vector3, dir: Vector3, maxd: float, exclude: Array) -> float:
 	return maxd if hit.is_empty() else from.distance_to(hit.position)
 
 
+## How far the lens sphere travels from `from` along `dir` (unit) before it touches a solid, up to maxd; -1 when it
+## already touches one at the start (the caller falls back to the thin ray).
+func _sweep(from: Vector3, dir: Vector3, maxd: float) -> float:
+	_sq.transform = Transform3D(Basis.IDENTITY, from)
+	_sq.motion = dir * maxd
+	_sq.exclude = _ex
+	var r := cam.get_world_3d().direct_space_state.cast_motion(_sq)
+	if r.size() < 2 or (r[0] <= 0.0 and r[1] <= 0.0):
+		return -1.0
+	return r[0] * maxd
+
+
+## The lowest the lens may sit at (x, z): the topmost solid under it (roofs, the land), else the baked height field.
+func _floor_at(P, x: float, z: float, top: float) -> float:
+	_rq.from = Vector3(x, top, z)
+	_rq.to = Vector3(x, top - 400.0, z)
+	_rq.exclude = _ex
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(_rq)
+	if not hit.is_empty():
+		return (hit.position as Vector3).y
+	var w = G.sys("world")
+	return float(w.height_at(x, z)) if w and w.has_method("height_at") else P.ground_y_at(x, z, top)
+
+
+## The world shaders' near fade (mv_near): on while this follow camera frames her, off for rig / cinematic / free shots.
+func _near(on: bool) -> void:
+	if int(on) == _near_on:
+		return
+	_near_on = int(on)
+	RenderingServer.global_shader_parameter_set("mv_near", Vector4(1.0 if on else 0.0, NEAR_FLORA, NEAR_SOLID, NEAR_CAST))
+
+
 func _process(rdt: float) -> void:
 	if cam == null:
+		return
+	if rig is Callable and rig.is_valid() and rig.call(cam, rdt):
+		forward = -cam.global_transform.basis.z
+		_near(false)
 		return
 	var inp = G.sys("input")
 	var look: Vector2 = inp.take_look() if inp else Vector2.ZERO
 	var sens: float = SENS * _sens
 	var ymul := -1.0 if _invert_y else 1.0
 	if free_fly:
+		_near(false)
 		_free_fly(rdt, look, sens)
 		return
 	var P = G.sys("player")
 	if not (P is PlayerSystem) or P.body == null:
 		return
+	_near(track == null and _cine == null)
 	if track is Vector3:
 		var at: Vector3 = P.visual_pos
 		cam.global_position = at + track
@@ -216,18 +277,29 @@ func _process(rdt: float) -> void:
 	var dir := Vector3(sin(_chase_yaw) * cos(pp), -sin(pp), cos(_chase_yaw) * cos(pp))
 	var sh := 0.28 + 0.42 * shoulder
 	var base := Vector3(_pivot.x + cos(_chase_yaw) * sh, _pivot.y + 0.12 * shoulder, _pivot.z - sin(_chase_yaw) * sh)
-	# collision: the world's colliders and the land (the player's capsule excluded), in fast, out slowly
-	var free := _ray(base, dir, want + 0.4, [P.body.get_rid()]) - 0.35
+	# collision: the lens sphere swept against the world's colliders and the land (her capsule excluded): from her head
+	# out to the shoulder, then back to the wanted distance; in fast (never more than LENS_LAG behind), out slowly
+	if _ex.is_empty() or _ex[0] != P.body.get_rid():
+		_ex = [P.body.get_rid()]
+	var sv := base - _pivot
+	var svl := sv.length()
+	if svl > 1e-4:
+		var s := _sweep(_pivot, sv / svl, svl)
+		if s >= 0.0 and s < svl:
+			base = _pivot + sv * (s / svl)
+	var free := _sweep(base, dir, want)
+	if free < 0.0:
+		free = _ray(base, dir, want + 0.4, _ex) - 0.35
 	free = maxf(0.9, minf(free, want))
 	if _snap:
 		dist = free
 	elif free < dist:
-		dist = _damp(dist, free, 30.0, rdt)
+		dist = minf(_damp(dist, free, 30.0, rdt), free + LENS_LAG)
 	else:
 		dist = _damp(dist, free, 4.0 if on_broom else 2.6, rdt)
 	var pos := base + dir * dist
 	# never inside the ground (or under the water surface when swimming / flying over water)
-	var gy: float = P.ground_y_at(pos.x, pos.z, pos.y + 0.3)
+	var gy: float = _floor_at(P, pos.x, pos.z, pos.y + 0.3)
 	var floor_y := gy
 	if swim or (on_broom and P.world_is_water(pos.x, pos.z)):
 		floor_y = maxf(gy, P.sea_level())

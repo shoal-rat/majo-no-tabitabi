@@ -21,20 +21,37 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 - **`F.emitter(name, o)`** → handle `pos`, `rate`, `active`, `stop()` (live particles finish), `remove()`. o: `pos`,
   `radius`, `height`, `rate`, `color`, `el` (tornado: `fire thunder ice water`, else wind). Names: `charge flames smoke
   steam rain hail sparks drips frost tornado meteor_trail motes bubble embers`. Unknown names give an inert handle.
-- **`F.flames(max)`** → `set_cell(i, pos, size, strength)` (strength 0 hides the cell), `count`, `remove()`.
+- **`F.flames(max)`** → `set_cell(i, pos, size, strength, layer = -1, aspect = 0)` (strength 0 hides the cell; with
+  `layer` 0 back / 1 middle / 2 front and `aspect` = height / width it is the web's `tongue(w, h, heat, layer)`: width
+  = size, height = size × aspect, heat = strength; without them the layer comes from the seed and the height from the
+  strength), `count`, `remove()`. A handle dies with `F.clear()`: holders check `removed` and take a new one.
 - **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. **`F.sigil(pos, o)`** → `pos`, `remove()` (radius,
   color or `el`, dur, 0 = held).
 - **`F.decal(o)`** → `pos`, `radius`, `alpha`, `color` settable, `remove(fade = 0.4)`. o: pos, radius, color,
   color2, alpha, fade_in, style `puddle charged icesheet frost mud lava steam scorch char disc`.
 - **`F.mark(x, z, r, kind, s = 1)`** / **`F.unmark(x, z, r)`**: pooled ground marks (`scorch char frost mud wet
   crack`), capped at clamp(96 × flora_density, 40, 128), oldest recycled; a new mark closer than half
-  a radius to an old one of the same kind merges into it.
+  a radius to an old one of the same kind merges into it. The lasting burn / wet / frost of the land (fire's scorched
+  grass, destruction's scorch stars, wet and frosted ground) no longer comes here: it is the mark map of
+  `systems/marks` (`docs/systems/marks.md`), which also draws the web's frost bloom and wind wake shapes (fx layer 20).
+  Bursts' short-lived marks (`mark@g` steps) stay decals.
 - **`F.bolt(from, to, o)`** color, width, dur 0.25, branches, `ground_radius` (forks crawling over the ground),
   `impact` (false: no flash / sparks / light at the end).
 - **`F.beam(o)`** → `set_ends(a, b)`, `width`, `color`, `intensity`, `remove()`. **`F.trail(o)`** → `push(p)`,
   `stop()`, `remove()`.
-- **`F.flash(pos, color, energy = 4, dur = 0.25, range = 12)`** (8 live, oldest reused) and **`F.light(pos, color,
-  energy, range)`** → `pos`, `energy`, `color`, `remove()` (12 held).
+- **`F.flash(pos, color, energy = 4, dur = 0.25, range = 12)`** (Godot energy) and **`F.flash_cd(pos, color,
+  candela = 40, dur = 0.25, range = 12)`** (web candela: the web's flash budget, below) share 4 live flashes (web
+  MAX_FLASH): a new one takes the dimmest, and is dropped if all four are brighter. **`F.light(pos, color, energy,
+  range)`** → `pos`, `energy`, `color`, `remove()` (12 held, decay 1.2).
+- **Flash budget** (web budgetCandela, `systems/fx/lights.gd`): I ≤ 30 cd stays, above it 30 + 25 ln(1 + (I − 30)/30);
+  reach = min(range, 6 + 3.2 √I); decay 2; energy = budget / π. Recipe `light` steps are in web candela (explosion 160,
+  crater 260, clash 90 …). Burst steps may carry flags after `@`: `g` grounded, `t` only for thermal bursts (no colour
+  or the fire colour: the web's thermalBlast, no core / glow / star / fireball / dome), `n` only for the others.
+  The thermal explosions are the web's thermalBlast: a `bloom` step (flame cards, below; radius 1.42 × scale, the big
+  one × 2.1), its smoke fired by `later` at the web's delay (`bloom_smoke`: 2 puffs, 4 for the big one, born 0.9 R up,
+  rising 1.4–2 R/s to a stop), `ex_embers` / `ex_sparks` (web exEmbers / exSparks, at the caller's scale, not the
+  blast's), a dust ring, a 0.28 s shock ring and a scorch. Their ground fire is the caller's (spells: `elements.apply`
+  fire r 7 + the 火环 ring of 12, as the web).
 - **`F.sky_flash(color, k = 0.15)`** tints the sky (`sky.flash`) and the screen. **`F.shake(amount, dur = 0.3)`**:
   trauma model on `G.sys("camera").shake`, scaled by the save setting `shake` (bool or 0..1).
 - **`F.shape(o)`** kind `sphere dome cone column ring disc fireball`, pos, radius, height, color, alpha, life (0 =
@@ -62,9 +79,19 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   zig-zag, branches and ground forks. Beams are their own meshes with instance uniforms.
 - **Shapes.** Additive meshes with a rising billow noise that erodes them over life: domes read as pushed air, the
   `fireball` kind is a painted hot core (gold heart, orange body, red rim) that burns out from the rim.
-- **Flames.** One MultiMesh card per cell, the web's anime fire: a teardrop eaten by two octaves of rising noise into
-  two or three tips, dark-red edge, orange body, golden heart under the bloom threshold, three depth layers by seed,
-  tips leaning downwind.
+- **Flames.** One MultiMesh card per tongue, the web's anime fire: a teardrop eaten by two octaves of rising noise into
+  two or three tips, dark-red edge, orange body, golden heart under the bloom threshold, three depth layers (by seed,
+  or set per tongue), tips leaning downwind. Ground fire (`systems/elements/ground_fire.gd`) draws the web's
+  emitGround tongues: per cell a middle tongue (2.3 × the cell size tall, .56 as wide; 2.6 far or low) and, within 75 m
+  (45 low), a hot front one (1.05 × 1.65), both at jittered spots in the cell; per 6 m heat patch of 1.5+ (3+ low)
+  within 160 m a dim back tongue 2.6–5.2 m tall. Still missing from the web's ground fire: the patch's firelight glow
+  card, its looping smoke columns and embers.
+- **Blooms** (`flames.gd bloom(pos, normal, R, big)`, web elements/flames.js burst + emitTimed): three fat tongues
+  (R × 2.3 by 2.7, 1.75 by 2.3, 1.2 by 1.7; the third not on low) rise out of the blast and 8 (big) / 5 (3 low)
+  tongues lick out round it, on their own 48-slot handle. Each rises on the web's decelerating curve (travel = D (1 −
+  (1 − a)²) / 2, D = .72 big / .52), grows in the first 16 % of its life, shrinks to 28 % and cools 85 % over the second
+  half; the longest lasts D × 1.45 (1.04 s big). The web's impact trails (ballistic fire streaks, .28–.49 s) are not
+  ported.
 
 ## Notes for callers
 

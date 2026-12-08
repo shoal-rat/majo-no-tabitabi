@@ -68,8 +68,13 @@ func _journey() -> void:
 	t.eq(R.step(), "woods", "continued at the wood")
 	t.eq(str(S.story_state().get("ownOutfit", "")), OWN, "her own outfit waits in the save (state.story.ownOutfit)")
 	t.eq(S.story_outfit(), "elaina", "the story puts her in the robe while episode three runs")
+	# chapter three's own scenes (c_e3_*) run through tests/test_story_x_ep3.gd's route_step; what they saw is in its seen
+	var XT = load("res://tests/test_story_x_ep3.gd") if ResourceLoader.exists("res://tests/test_story_x_ep3.gd") else null
+	if XT:
+		XT.seen.clear()
 	var E = Ep3.new()
 	await E.play(R)
+	var xs: Dictionary = XT.seen if XT else {}
 	var seen: Dictionary = E.seen
 	# through the episode
 	var robe := true
@@ -77,9 +82,9 @@ func _journey() -> void:
 		robe = robe and seen.outfits[id] == "elaina"
 	t.ok(robe and seen.outfits.size() >= 15, "the robe at every step (%s)" % seen.outfits)
 	t.eq(seen.bouquet.get("girl"), "elaina", "the girl's bouquet goes to Elaina")
-	t.eq(seen.bouquet.get("stopped"), "elaina", "the guard hands it back")
+	t.eq(xs.get("wand_back", seen.bouquet.get("stopped")), "elaina", "the guard hands it back (after c_e3_wand when chapter three runs)")
 	t.eq(seen.bouquet.get("contraband"), null, "and she gives it up at the gate")
-	t.ok(seen.get("leaving", false), "the young guard walks off mid-scene")
+	t.ok(seen.get("leaving", false) or xs.get("guard_left", false), "the young guard walks off at the end of his scene")
 	t.eq(seen.fade_first, 0.0, "the flower sea is bright on the first visit")
 	t.ok(seen.wake > 0.0, "petals rise behind the broom over the bright sea (%.0f /s)" % seen.wake)
 	t.eq(seen.fade_grey, 1.0, "faded on the return")
@@ -92,7 +97,9 @@ func _journey() -> void:
 	t.ok(seen.grey_k > 0.5, "the grey grade comes in near the field (%.2f)" % seen.grey_k)
 	t.ok(seen.dressed and seen.stilled, "the girl in the grey field is dressed for it and stops moving (%s, %s)" % [seen.dressed, seen.stilled])
 	t.eq(seen.paper, 1, "the paper is shown once")
-	t.eq(R.checkpoints.size(), 3, "three save points continued from the title")
+	var cps: int = xs.keys().filter(func(k): return str(k).begins_with("cp_")).size()
+	t.eq(R.checkpoints.size(), 3 + cps, "save points continued from the title: the route's three + chapter three's scene boundaries (%d)" % cps)
+	t.ok(R.checkpoints.size() >= 3, "at least three save points")
 	# the end
 	t.ok(Q.is_done("flowers"), "episode three is done")
 	t.ok(sv.flag("majo_bouquet") and sv.flag("majo_crown") and sv.flag("majo_paper"), "flags: bouquet, crown, paper")

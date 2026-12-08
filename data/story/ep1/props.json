@@ -1,0 +1,13 @@
+{
+ "c_e1_franTrunk": {"at": "c_e1_trunkSpot", "part": "crate_small", "yaw": 0.3, "during": ["apprentice.c_e1_packing", "apprentice.c_e1_trunk"]},
+ "c_e1_franBroom": {"at": "c_e1_broomSpot", "part": "plank", "yaw": 0.0, "during": ["apprentice.c_e1_packing", "apprentice.c_e1_trunk"]},
+ "c_e1_bottleL": {"at": "c_e1_stumpA", "y": 0.51, "shape": "bottle", "size": [0.1, 0.29, 0.1], "tint": "#5c9e6b", "during": ["apprentice.c_e1_spring"], "precision": {"mode": "tilt", "elements": ["wind"], "topple": 24.6, "rattle": 6.8, "reset": 1.6}},
+ "c_e1_bottleR": {"at": "c_e1_stumpB", "y": 0.51, "shape": "bottle", "size": [0.1, 0.29, 0.1], "tint": "#5c9e6b", "during": ["apprentice.c_e1_spring"], "precision": {"mode": "tilt", "elements": ["wind"], "topple": 24.6, "rattle": 6.8, "reset": 1.6}},
+ "c_e1_liftFlowers": {"at": "c_e1_liftFlowers", "shape": "sphere", "size": [0.8, 0.22, 0.8], "tint": "#e3a6c4", "collide": false, "during": ["apprentice.c_e1_glade"], "precision": {"mode": "window", "elements": ["wind"], "soft": 6.5, "hard": 16.3}},
+ "c_e1_eaveA": {"at": "c_e1_eaveA", "y": 2.74, "shape": "sphere", "size": [0.06, 0.06, 0.06], "tint": "#f3f6fa", "collide": false, "during": ["apprentice.c_e1_eave"], "precision": {"mode": "window", "elements": ["wind"], "soft": 5.5, "hard": 99.0}},
+ "c_e1_eaveB": {"at": "c_e1_eaveB", "y": 2.78, "shape": "sphere", "size": [0.06, 0.06, 0.06], "tint": "#f3f6fa", "collide": false, "during": ["apprentice.c_e1_eave"], "precision": {"mode": "window", "elements": ["wind"], "soft": 8.5, "hard": 99.0}},
+ "c_e1_eaveC": {"at": "c_e1_eaveC", "y": 2.835, "shape": "sphere", "size": [0.06, 0.06, 0.06], "tint": "#f3f6fa", "collide": false, "during": ["apprentice.c_e1_eave"], "precision": {"mode": "window", "elements": ["wind"], "soft": 11.5, "hard": 99.0}},
+ "c_e1_eaveIceA": {"at": "c_e1_eaveIceA", "y": 2.02, "shape": "sphere", "size": [0.06, 0.06, 0.06], "tint": "#d8f0ff", "collide": false, "during": ["apprentice.c_e1_eave"], "precision": {"mode": "window", "elements": ["wind"], "soft": 0.1, "hard": 10.0}},
+ "c_e1_eaveIceB": {"at": "c_e1_eaveIceB", "y": 1.925, "shape": "sphere", "size": [0.06, 0.06, 0.06], "tint": "#d8f0ff", "collide": false, "during": ["apprentice.c_e1_eave"], "precision": {"mode": "window", "elements": ["wind"], "soft": 0.1, "hard": 12.5}},
+ "c_e1_eaveIceC": {"at": "c_e1_eaveIceC", "y": 1.8, "shape": "sphere", "size": [0.06, 0.06, 0.06], "tint": "#d8f0ff", "collide": false, "during": ["apprentice.c_e1_eave"], "precision": {"mode": "window", "elements": ["wind"], "soft": 0.1, "hard": 15.5}}
+}

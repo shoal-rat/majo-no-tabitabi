@@ -1,12 +1,14 @@
 // Sky: port of the web dome (web src/render/skydome.js FRAG_LOW/HIGH + cloudVolume.js traceCloud). The half-res
 // pass draws the gradient, haze, glare and the painted cumulus slab (alpha = cloud cover); the full-res pass adds
-// the sharp parts (sun disc, eclipse moon + golden ring, stars). Colours arrive pre-mixed from systems/sky (zen, hor,
-// fog at the camera, weather and night already applied), like the web's camera palette at veil 0.
+// the sharp parts (sun disc, eclipse moon + golden ring, the night Moon, stars). Colours arrive pre-mixed from
+// systems/sky (zen, hor, fog at the camera, weather and night already applied), like the web's camera palette at veil 0.
+// The night Moon (docs/systems/sky.md "The Moon"): mv_moon.xyz is its direction, mv_moon_k() how much of it is out; its
+// halo sits in the half-res pass, the disc in the full-res pass behind the clouds, and the clouds take their light
+// from its side.
 shader_type sky;
 render_mode use_half_res_pass;
 
 #include "res://render/look.gdshaderinc"
-global uniform vec4 mv_moon;          // xyz direction to the Moon (eclipse), w cover of the sun disc 0..1
 
 uniform vec3 zen_col = vec3(0.03, 0.25, 0.6);
 uniform vec3 hor_col = vec3(0.25, 0.6, 0.8);
@@ -23,6 +25,9 @@ const float CLOUD_DEPTH = 66.0;
 const float RS = 0.025;
 const float RM = 0.0258;
 const vec3 RING_COL = vec3(1.0, 0.527, 0.122);
+const float MOON_R = 0.021;                       // the night Moon's angular radius (rad): ~2.4° across, stylised
+const float MOON_PHASE = 0.8;                     // rad between full and its light: a fixed gibbous (~85 % lit)
+const vec3 MOON_GLOW = vec3(0.74, 0.82, 1.0);     // halo and silver-lining tint
 
 float ang_to(vec3 a, vec3 b) { return 2.0 * asin(min(length(a - b) * 0.5, 1.0)); }
 
@@ -46,11 +51,17 @@ vec4 trace_cloud(vec3 cam, vec3 dir, vec3 hor, float jitter) {
 	float first = (mv_cloud.y - cam.y) / dy, last = (mv_cloud.y + CLOUD_DEPTH - cam.y) / dy;
 	float lo = max(0.0, min(first, last)), hi = min(3200.0, max(first, last));
 	if (hi <= lo) return vec4(0.0);
+	// the crowns' light: the sun (held a little over the horizon), by night the Moon when it is up
+	float mk = mv_moon_k();
 	vec3 sun = normalize(vec3(mv_sun_dir.x, max(0.18, mv_sun_dir.y), mv_sun_dir.z));
+	sun = normalize(mix(sun, normalize(vec3(mv_moon.x, max(0.18, mv_moon.y), mv_moon.z)), mk));
 	float glare = pow(max(dot(dir, sun), 0.0), 9.0) * sun_vis;
+	// thin cloud round the Moon glows silver (forward scatter): a tight core and a wide skirt
+	float mc = max(dot(dir, mv_moon.xyz), 0.0);
+	float silver = mk * (pow(mc, 900.0) * 2.2 + pow(mc, 60.0) * 0.55 + pow(mc, 8.0) * 0.07);
 	float span = hi - lo;
 	float grazing = smoothstep(220.0, 540.0, span);
-	int samples = int(float(cloud_steps) * (1.0 + 1.4 * grazing) + 0.5);
+	int samples = int(float(cloud_steps) * (1.0 + 2.2 * grazing) + 0.5);
 	float tr = 1.0;
 	vec3 acc = vec3(0.0);
 	float shadow = 1.0;
@@ -71,11 +82,12 @@ vec4 trace_cloud(vec3 cam, vec3 dir, vec3 hor, float jitter) {
 		shadow = exp(-(1.45 + 0.95 * grazing) * lit);
 		// anime cumulus: bright crowns over grey-blue bellies even when the sun is behind the viewer
 		float facing = clamp(0.05 + 0.58 * h + 0.46 * shadow, 0.0, 1.0);
-		vec3 pigment = mix(cloud_sh, cloud_lit, smoothstep(0.12, 0.93, facing));
+		vec3 pigment = mix(cloud_sh, cloud_lit * (1.0 + 0.25 * mk), smoothstep(0.12, 0.93, facing));
 		float grey = mv_sky.z * (1.0 - 0.72 * smoothstep(0.38, 0.92, h) * shadow);
 		pigment *= mix(vec3(1.0 + 0.07 * mv_sky.y, 1.0, 1.0 - 0.07 * mv_sky.y), vec3(0.49, 0.56, 0.66), grey);
 		pigment += cloud_lit * 0.27 * glare * shadow * (1.0 - den * 0.65) * (1.0 - mv_sky.w);
 		pigment *= mix(vec3(1.0), vec3(0.24, 0.31, 0.42), dark);
+		pigment += MOON_GLOW * silver * (1.0 - smoothstep(0.0, 0.7, den)) * (1.0 - 0.6 * mv_sky.z);
 		pigment = mix(pigment, hor, 0.48 * smoothstep(800.0, 3200.0, t));
 		float optical = den * step_len * 0.079;
 		float opacity = 1.0 - exp(-optical);
@@ -115,6 +127,39 @@ float stars(vec3 d, float scale, float density, float t) {
 	return smoothstep(size, 0.0, r) * (0.25 + 1.6 * h.y * h.y) * tw;
 }
 
+// The Moon's face at view direction d (nd = its centre): sphere-shaded gibbous (light MOON_PHASE off full, from the
+// sun's side of the disc), seven soft maria and a bright crater fixed to the horizon's up, a faint limb darkening.
+vec3 moon_disc(vec3 d, vec3 nd) {
+	vec3 right = normalize(cross(nd, vec3(0.0, 1.0, 0.0)));
+	vec3 up = cross(right, nd);
+	vec2 o = vec2(dot(d - nd, right), dot(d - nd, up)) / MOON_R;
+	float r = length(o);
+	float mask = 1.0 - smoothstep(0.95, 1.03, r);
+	if (mask <= 0.0) return vec3(0.0);
+	float z = sqrt(max(1.0 - r * r, 0.0));
+	vec3 n = right * o.x + up * o.y - nd * z;
+	vec3 ts = mv_sun_dir - nd * dot(mv_sun_dir, nd);
+	vec3 t = dot(ts, ts) > 1e-6 ? normalize(ts) : -up;
+	vec3 L = -nd * cos(MOON_PHASE) + t * sin(MOON_PHASE);
+	float lit = smoothstep(-0.05, 0.12, dot(n, L));
+	float wob = texture(noise4, o * 0.55 + 0.37).r + 0.5 * texture(noise4, o * 1.3 + 0.11).b - 0.75;
+	// each mare a soft pool (dark at its heart, fading out to its ragged rim); pools merge like the real near side
+	float keep = 1.0;
+	keep *= 1.0 - smoothstep(0.34, 0.08, length(o - vec2(-0.28, 0.38)) + wob * 0.30);   // Imbrium
+	keep *= 1.0 - smoothstep(0.22, 0.05, length(o - vec2(0.17, 0.40)) + wob * 0.22);    // Serenitatis
+	keep *= 1.0 - smoothstep(0.26, 0.06, length(o - vec2(0.31, 0.08)) + wob * 0.26);    // Tranquillitatis
+	keep *= 1.0 - smoothstep(0.14, 0.03, length(o - vec2(0.68, 0.30)) + wob * 0.10);    // Crisium
+	keep *= 1.0 - smoothstep(0.44, 0.10, length((o - vec2(-0.56, -0.02)) * vec2(1.0, 0.7)) + wob * 0.34);  // Procellarum
+	keep *= 1.0 - smoothstep(0.21, 0.04, length(o - vec2(-0.12, -0.34)) + wob * 0.20);  // Nubium
+	keep *= 1.0 - smoothstep(0.17, 0.04, length(o - vec2(0.52, -0.14)) + wob * 0.16);   // Fecunditatis
+	float m = 1.0 - keep;
+	float fine = texture(noise4, o * 1.7 + 0.61).g;
+	float albedo = mix(1.0, 0.6, m) * (0.9 + 0.18 * fine);
+	albedo += 0.35 * (1.0 - smoothstep(0.02, 0.06, length(o - vec2(-0.12, -0.70))));  // Tycho
+	float limb = 0.82 + 0.18 * z;
+	return vec3(1.0, 0.97, 0.9) * 1.25 * albedo * limb * (lit + 0.03) * mask;
+}
+
 void sky() {
 	vec3 d = normalize(EYEDIR);
 	float el = d.y, elp = max(el, 0.0);
@@ -127,9 +172,17 @@ void sky() {
 		float sunK = sun_vis * (1.0 - mv_sky.x);
 		float hr = (aS - 0.36) / 0.016;
 		col += (vec3(1.0, 0.72, 0.55) * exp(-hr * hr) + vec3(0.55, 0.7, 1.0) * exp(-(hr - 1.4) * (hr - 1.4))) * 0.05 * sunK * smoothstep(-0.05, 0.1, el);
-		float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
-		vec4 cl = trace_cloud(POSITION, d, hor_col, jitter);
+		// the night Moon's halo: a wide glow in the air behind the clouds, a tighter one that thin cloud lets through
+		float mk = mv_moon_k();
+		float aM = ang_to(d, mv_moon.xyz);
+		col += MOON_GLOW * exp(-aM / 0.30) * 0.035 * mk;
+		vec3 halo = MOON_GLOW * (exp(-max(aM - MOON_R, 0.0) / 0.022) * 0.22 + exp(-max(aM - MOON_R, 0.0) / 0.09) * 0.06) * mk;
+		// no per-pixel jitter: the web resolves its half-res layer with a 4-tap box that averages its jitter away;
+		// Godot's full-res pass reads one half-res texel, so any jitter (even x .3) stayed on screen as a stipple.
+		// The grazing rays toward the horizon take more steps instead (trace_cloud), so their slices stay fine.
+		vec4 cl = trace_cloud(POSITION, d, hor_col, 0.0);
 		col = col * (1.0 - cl.a) + cl.rgb;
+		col += halo * (1.0 - 0.7 * cl.a) * smoothstep(-0.03, 0.05, d.y);
 		// horizon haze: the far air thickens into the land's fog colour
 		col = mix(col, mv_fog_col * 1.04, exp(-elp * 16.0) * 0.45 * smoothstep(-0.05, 0.01, el));
 		float glare = (exp(-max(aS - RS, 0.0) * 70.0) * 0.7 + exp(-aS * 14.0) * 0.1) * sun_vis * sun_vis * (1.0 - mv_sky.x);
@@ -152,8 +205,12 @@ void sky() {
 		col += mix(RING_COL * 1.1, vec3(0.8, 0.86, 1.0), smoothstep(0.0, RM * 1.5, outside)) * (exp(-outside / (RM * 0.5)) + exp(-outside / (RM * 1.6)) * 0.35) * (1.0 - in_moon) * ringK * 0.7;
 		col += RING_COL * exp(-outside / 0.01) * 0.6 * ringK * (1.0 - in_moon) * 4.0;
 		col = mix(col, vec3(0.012, 0.014, 0.02), in_moon * step(0.02, mv_moon.w));
-		// stars by night
+		// the night Moon: a gibbous lit from the sun's side, soft maria, behind the clouds
+		float mk = mv_moon_k();
+		if (mk > 0.001 && aM < MOON_R * 1.3) col += moon_disc(d, md) * mk * (1.0 - cloud);
+		// stars by night (fewer in the Moon's light, hardly any beside it)
 		float nightK = smoothstep(0.55, 0.95, max(mv_sky.x, mv_sky.w * 0.85)) * smoothstep(-0.05, 0.12, el);
+		nightK *= (1.0 - 0.25 * mk) * (1.0 - 0.92 * mk * exp(-aM / 0.22));
 		if (nightK > 0.001) {
 			float s = stars(d, 220.0, 0.16, mv_look.w) + stars(d, 520.0, 0.1, mv_look.w) * 0.6;
 			col += vec3(0.85, 0.9, 1.0) * s * nightK * (1.0 - cloud) * 1.6;

@@ -17,6 +17,7 @@ extends Node
 const PLAYED := ["girl", "stopped", "contraband", "inn", "dawnGate", "field", "paper"]
 const GREY_TINT := ["grey", "field", "rain"]
 const BOUQUET_STEPS := ["crown", "stopped", "contraband"]
+const FlowerSea = preload("res://systems/look/flower_sea.gd")
 const SEA_HEADS := "flowerSea:heads"
 const SEA_STEMS := "flowerSea:stems"
 const BLACK := Color(0, 0, 0)
@@ -53,6 +54,11 @@ var _heads_how := {}
 var _stems_how := {}
 
 var _key = null               # the step the beats are set for ("" = not episode three)
+## the client chapter's stage (systems/story/client/ep3_stage.gd: the layer's module "ep3", which resets and ticks it);
+## its own steps (c_e3_*) borrow a web step's state through ext.like(id) (the field's fade, the grey grade, the petal wake, the
+## bouquet's hands, the girl's dressing), and ext.bouquet_holder(key, who) may keep the bouquet with her (EX ep3-04)
+var ext = null
+var _like := ""               # the web step whose state the current step shares (= _key for web steps)
 var _clock := 0.0
 var _fade_want := 0.0
 var _fade_had := -1.0
@@ -99,7 +105,9 @@ func _init(story) -> void:
 		var C = G.sys("cast")
 		if C:
 			C.gesture("youngGuard", "point"))
-	d.hook("wand", func(_a, _c): _act("cast_raise", _npc_pos("youngGuard")))
+	# the hook fires as the scene closes, and the close resets her pose: draw the wand a moment after
+	d.hook("wand", func(_a, _c):
+		(Engine.get_main_loop() as SceneTree).create_timer(0.1).timeout.connect(_act.bind("cast_raise", _npc_pos("youngGuard"))))
 	d.hook("senior", func(_a, _c):
 		_hold("seniorGuard")
 		_act("stop", null))
@@ -295,6 +303,13 @@ func _lane_yaw(i: int) -> float:
 	return atan2(b.x - a.x, b.y - a.y)
 
 
+## The web step whose state a step shares: the stage's answer for its own steps, else the step itself.
+func like(id) -> String:
+	if id == null:
+		return ""
+	return str(ext.like(str(id))) if ext and str(id).begins_with("c_") else str(id)
+
+
 func handles(id: String) -> bool:
 	return _active() and PLAYED.has(id)
 
@@ -310,7 +325,10 @@ func _hold(who) -> void:
 # ---- step bookkeeping ------------------------------------------------------------------------------------------------
 
 func reset(id: String, restore := false) -> void:
+	if ext == null and S and S.get("layer"):
+		ext = S.layer.module("ep3")
 	_key = id if _active() else ""
+	_like = like(_key)
 	_clock = 0.0
 	guard_left = false
 	_leaving.t = -1.0
@@ -331,12 +349,14 @@ func reset(id: String, restore := false) -> void:
 				gl.node.global_position = Vector3(gl.x, gl.y, gl.z)
 		_bunch.visible = false
 	# the field: bright and saturated on the first visit, faded and drooping from the return on (and ever after)
-	_fade_want = 1.0 if (_key != "" and GREY.has(_key)) or done else 0.0
+	_fade_want = 1.0 if (_key != "" and GREY.has(_like)) or done else 0.0
 	# the bouquet: in the girl's lap while she talks, then with Elaina until she gives it up at the gate
-	_hold("elaina" if BOUQUET_STEPS.has(_key) else null)
+	_hold("elaina" if BOUQUET_STEPS.has(_like) else null)
+	if ext:
+		_hold(ext.bouquet_holder(_key, _held_who))
 	# the girl and her brother are dressed for the step on their next spawn
 	var C = G.sys("cast")
-	if C and (_key == "grey" or (restore and GREY.has(_key))):
+	if C and (_key == "grey" or (restore and GREY.has(_like))):
 		C.respawn("flowerGirl")
 		C.respawn("brother")
 	if _key == "paper" or done:
@@ -365,9 +385,9 @@ func tick(dt: float) -> void:
 		if snag.wob > 0.0:
 			snag.wob = maxf(0.0, snag.wob - dt * 1.4)
 			_sway.rotation = Vector3(sin(_clock * 21.0) * 0.05 * snag.wob, 0.0, sin(_clock * 17.0) * 0.04 * snag.wob)
-		if wake > 0.0 or BRIGHT_PETALS.has(_key):
+		if wake > 0.0 or BRIGHT_PETALS.has(_like):
 			_petal_wake()
-	if _grey_on or GREY_TINT.has(_key):
+	if _grey_on or GREY_TINT.has(_like):
 		_grey_tint(dt)
 	if _key == "":
 		return
@@ -376,7 +396,7 @@ func tick(dt: float) -> void:
 	if _key == "rain":
 		_walker_tick(dt)
 	# the girl in the grey field stops moving once her pose has settled
-	if _key == "grey" or _key == "field":
+	if _like == "grey" or _like == "field":
 		_settle_girl(dt)
 	if G.mode != "play":
 		return
@@ -618,7 +638,7 @@ func _reveal() -> void:
 func _petal_wake() -> void:
 	var P = G.sys("player")
 	var emit := 0.0
-	if P and P.on_broom and P.broom and BRIGHT_PETALS.has(_key) and _fade_had == 0.0:
+	if P and P.on_broom and P.broom and BRIGHT_PETALS.has(_like) and _fade_had == 0.0:
 		var p: Vector3 = P.pos
 		var sp := absf(P.broom.speed)
 		if sp > 3.5 and Vector2(p.x - SEA.x, p.z - SEA.z).length() < SEA.y - 2.0 and p.y - _height(p.x, p.z) < 3.8:
@@ -762,7 +782,7 @@ func _grey_tint(dt: float) -> void:
 	var sky = G.sys("sky")
 	var P = G.sys("player")
 	var want := 0.0
-	if GREY_TINT.has(_key) and P:
+	if GREY_TINT.has(_like) and P:
 		want = 1.0 - smoothstep(SEA.y + 90.0, SEA.y + 280.0, Vector2(P.pos.x - SEA.x, P.pos.z - SEA.z).length())
 	_grey_k += (want - _grey_k) * minf(1.0, dt * 0.7)
 	var hook: bool = sky != null and sky.has_method("set_custom_grade")
@@ -883,7 +903,7 @@ func play(step: Dictionary, ok: Callable) -> void:
 		if P:
 			P.play_action("interact", {"face": S.target(step)})
 		await S.dialogue.play("field", {"npc": "brother"})
-		if ok.call() and P and not P.on_broom:
+		if ok.call() and P and not P.on_broom and not (ext and ext.stays("field")):
 			P.mount_broom()
 		return
 	if id == "paper":
@@ -902,7 +922,7 @@ func play(step: Dictionary, ok: Callable) -> void:
 		return
 	if id == "girl":
 		_toast("story.ui.bouquet", "item", 3.0)
-	if id == "contraband":
+	if id == "contraband" and not (ext and ext.stays("contraband")):
 		_hold(null)
 		_toast("story.ui.handover", "item", 3.0)
 
@@ -917,7 +937,7 @@ func dress(n, recolor: Callable) -> void:
 	if rig == null or rig.skeleton == null:
 		return
 	var Q = G.sys("quests")
-	if Q == null or not Q.is_active("flowers") or not GREY.has(S.current_id()):
+	if Q == null or not Q.is_active("flowers") or not GREY.has(like(S.current_id())):
 		return
 	if n.id == "flowerGirl":
 		n.still = true
@@ -1162,9 +1182,11 @@ func _build_glints() -> void:
 		gl.mat = gm
 
 
+## The wake: loose petals (FlowerSea.petals: curved, lit, tumbling, 2.2–4.6 cm) in the sea's colours; chapter three's
+## client (ep3_flowersea.gd) re-colours them by the band under the broom.
 func _build_petals() -> void:
 	var q: Dictionary = G.quality if G.quality is Dictionary else {}
-	var n: int = 60 if q.get("mobile", false) else (90 if q.get("name", "") == "low" else (200 if q.get("name", "") == "high" else 140))
+	var n: int = 50 if q.get("mobile", false) else (70 if q.get("name", "") == "low" else (140 if q.get("name", "") in ["high", "ultra"] else 100))
 	_petals = CPUParticles3D.new()
 	_petals.name = "petal_wake"
 	_petals.amount = n
@@ -1181,20 +1203,8 @@ func _build_petals() -> void:
 	_petals.gravity = Vector3(0, -1.3, 0)
 	_petals.damping_min = 0.6
 	_petals.damping_max = 1.2
-	var cols := Gradient.new()
-	cols.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	cols.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])
-	cols.colors = PackedColorArray([Color("e0414a"), Color("5a7ee0"), Color("f4cc44"), Color("f6efe4")])
-	_petals.color_initial_ramp = cols
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.16, 0.16)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	quad.material = m
-	_petals.mesh = quad
+	_petals.color_initial_ramp = FlowerSea.band_gradient([Color("e0414a"), Color("5a7ee0"), Color("f4cc44"), Color("f6efe4")])
+	FlowerSea.petals(_petals, 0.022, 0.046)
 	_root.add_child(_petals)
 
 
@@ -1211,7 +1221,7 @@ func _follow() -> void:
 			var C = G.sys("cast")
 			rig = C.actor(who) if C else null
 	_place_on(_bouquet, rig, BOUQUET_XF)
-	if _key == "rain":
+	if _like == "rain":   # the rain step and the client steps that share its state (c_e3_flyon): the walker keeps his bunch
 		var C = G.sys("cast")
 		_place_on(_bunch, C.actor("walker") if C else null, BUNCH_XF)
 	elif _bunch.visible:

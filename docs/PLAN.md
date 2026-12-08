@@ -38,18 +38,21 @@ in `.tmp/<name>/` and reports back.
 - **craft**: 牵星线 / 结星 / sails / 溯光 rewind, rafts, the craft data rows.
 
 ## Carried into round 4 (found in round 3)
-- world scatter: grass and reeds grow through the reed_tarn pool water (the web keeps the pool open).
+- ~~world scatter: grass and reeds grow through the reed_tarn pool water~~ fixed in r4-grassfix (the blades clear over
+  pool water; the reeds at the rim are the web's own planting).
 - ~~`tests/test_story.gd` "the other branch: yield" flaky~~ fixed in r4-story (colliders rebuilding after the drain;
   bolts tunnelling at 3×).
-- `systems/spells/spells.gd` reads `P.yaw` / `P.dead` on `tests/test_audio.gd`'s stub player (72 SCRIPT ERRORs in a full
-  run, harmless but noisy): guard in spells or give the stub the fields.
+- ~~`systems/spells/spells.gd` reads `P.yaw` / `P.dead` on `tests/test_audio.gd`'s stub player~~ fixed in round 4: the
+  stub players carry the fields and the weather pauses while the stub sky stands in.
 - grass and flora over the runtime-flooded trial lake keep their pre-flood heights (the eclipse shot hides it).
 - city market stall keepers are not exported yet (PARITY market = wip); the city body bake hitches ~1.3–1.75 s on the
   first approach (move it off the frame or pre-bake).
 - ~~`default_bus_layout.tres` rewritten by every `--import`~~ fixed in r4-ci (fixed uid; a fresh import leaves the tree
   clean).
 - Look: the client's meadows carry fewer wildflowers than the web's (round-3 sheets); match the web density first.
-- Found in round 4: grass grows through the family house floor in chapter 1 (drawn on Metal, r4-ci) · four route
+- Found in round 4: ~~grass grows through the family house floor in chapter 1~~ fixed in r4-grassfix (room floors and
+  pool water stay bare) · the web also clears grass on settlement plazas (grass.js gSettle), the city's bell box, the
+  crown ring and farm plots; the client does not yet (the hometown street shows knee-high grass) · four route
   teleports the AI route still needs (mages/search eaves glint, mages/depart prompt, flowers/inn has no doorway in
   data, flowers/dawnGate follows from it; `docs/story/BASELINE-route.md`) · episode two's pictograms not yet checked by
   eye · `tests/test_wilds_puzzles.gd` reported intermittent once (not seen in the final runs).
@@ -69,8 +72,15 @@ Activities, life and weather moved into round 3. Round 4 is CI and packaging fir
 - **gd-plan**: a human first-play baseline for today's three chapters. Then the expansion design (original scenes,
   quests and dialogue that carry the source's plot lines; the flower sea, the forest and the town change through
   play), per-chapter budgets totalling more than five hours, and playable milestones.
-- **Next in round 4**: per-chapter expansion sessions on the story layer. Rebuild the candidates with the accepted
-  story.
+- **Expansion (from 2026-12-06 evening)**: four sessions on the story layer, each in its own worktree and branch.
+  **gd-kit** builds the shared pieces of `docs/story/EXPANSION.md` §3 (K1 step kinds, K2 precision prop, K3 thinking
+  board, K4 broom companion, K6 choice ledger, K7 story time), contract first. **gd-ep1** builds M1–M2 (ep1-01…08),
+  **gd-ep2** M3–M4 (ep2-01…18), **gd-ep3** M5–M6 (ep3-01…12) and K5, the flower-sea states. Each chapter owns
+  `data/story/epN/`, `data/locales_client/story_epN.json` (both merged by the loader), `systems/story/client/epN_*`,
+  `docs/story/scripts/epN-*` and its own tests. Shared files (`systems/story/story.gd`, `layer.gd`, save defaults,
+  `data/story/chapters.json`) change only through gd-kit or the maintainer. Merged per milestone. Human checkpoints
+  wait for the director's testers (Q2); every slice gets an AI route test, reported as route timing. Then rebuild
+  the candidates with the accepted story.
 - **Time is judged by people.** AI playthroughs prove the route only. The five-hour check is a normal first play
   without idling, timed per chapter with the play clock.
 - **Open for the director** (kept as they are until decided): faces; the serif font (the current fallback stays);

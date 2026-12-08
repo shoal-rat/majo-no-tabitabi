@@ -1,0 +1,201 @@
+{
+ "c_e1_child": {
+  "asset": "char_saya",
+  "set": [
+   [
+    "coat|lining|edge",
+    15909198
+   ],
+   [
+    "skirt",
+    15325880
+   ],
+   [
+    "blouse|collar",
+    16775404
+   ],
+   [
+    "sash|accent|leather",
+    12605503
+   ]
+  ],
+  "hair": 10119999,
+  "homes": {
+   "*": "c_e1_corner",
+   "apprentice.promise": "c_e1_roadC",
+   "apprentice.c_e1_roadBread": "c_e1_roadC",
+   "apprentice.c_e1_roadCool": "c_e1_roadC",
+   "apprentice.c_e1_roadGarden": "c_e1_roadC",
+   "apprentice.c_e1_roadWater": "c_e1_roadC",
+   "apprentice.c_e1_roadPin": "c_e1_roadC"
+  }
+ },
+ "c_e1_baker": {
+  "asset": "char_elaina_mother",
+  "set": [
+   [
+    "skirt|sash",
+    13214330
+   ],
+   [
+    "blouse|collar",
+    16774368
+   ]
+  ],
+  "hair": 9063210,
+  "homes": {
+   "apprentice.c_e1_gossip": "c_e1_fountainA",
+   "*": "c_e1_baker",
+   "apprentice.promise": "c_e1_roadA",
+   "apprentice.c_e1_roadBread": "c_e1_roadA",
+   "apprentice.c_e1_roadCool": "c_e1_roadA",
+   "apprentice.c_e1_roadGarden": "c_e1_roadA",
+   "apprentice.c_e1_roadWater": "c_e1_roadA",
+   "apprentice.c_e1_roadPin": "c_e1_roadA"
+  }
+ },
+ "c_e1_gardener": {
+  "asset": "char_elaina_father",
+  "set": [
+   [
+    "coat",
+    7240522
+   ],
+   [
+    "blouse|collar",
+    15591126
+   ],
+   [
+    "skirt",
+    5917242
+   ]
+  ],
+  "hair": 14276303,
+  "homes": {
+   "apprentice.c_e1_gossip": "c_e1_fountainB",
+   "*": "c_e1_gardener",
+   "apprentice.promise": "c_e1_roadB",
+   "apprentice.c_e1_roadBread": "c_e1_roadB",
+   "apprentice.c_e1_roadCool": "c_e1_roadB",
+   "apprentice.c_e1_roadGarden": "c_e1_roadB",
+   "apprentice.c_e1_roadWater": "c_e1_roadB",
+   "apprentice.c_e1_roadPin": "c_e1_roadB"
+  }
+ },
+ "c_e1_herbalist": {
+  "asset": "char_exam_witch",
+  "set": [
+   [
+    "coat|hat$|hatUnder|hatEdge|skirt|lining",
+    6258510
+   ],
+   [
+    "hatRibbon|accent",
+    13208650
+   ]
+  ],
+  "hair": 8015405,
+  "homes": {
+   "*": "c_e1_herbShop"
+  }
+ },
+ "c_e1_clockWitch": {
+  "asset": "char_exam_witch",
+  "set": [
+   [
+    "coat|hat$|hatUnder|hatEdge|skirt|lining",
+    4082296
+   ],
+   [
+    "hatRibbon|accent",
+    12098398
+   ]
+  ],
+  "hair": 13158608,
+  "homes": {
+   "*": "c_e1_clockWitch"
+  }
+ },
+ "mother": {
+  "homes": {
+   "apprentice.c_e1_dinner": "c_e1_yardMother",
+   "apprentice.c_e1_tea": "c_e1_teaMother",
+   "apprentice.c_e1_home": "c_e1_yardMother",
+   "apprentice.c_e1_pack": "c_e1_yardMother",
+   "apprentice.c_e1_mirror": "c_e1_mirrorMother",
+   "apprentice.c_e1_door": "c_e1_doorMother",
+   "apprentice.c_e1_roadBread": "farewell",
+   "apprentice.c_e1_roadCool": "farewell",
+   "apprentice.c_e1_roadGarden": "farewell",
+   "apprentice.c_e1_roadWater": "farewell",
+   "apprentice.c_e1_roadPin": "farewell"
+  }
+ },
+ "father": {
+  "homes": {
+   "apprentice.c_e1_dinner": "c_e1_yardFather",
+   "apprentice.c_e1_home": "c_e1_yardFather",
+   "apprentice.c_e1_pack": "c_e1_yardFather",
+   "apprentice.c_e1_mirror": "c_e1_yardFather",
+   "apprentice.c_e1_door": "c_e1_doorFather",
+   "apprentice.c_e1_roadBread": "farewell",
+   "apprentice.c_e1_roadCool": "farewell",
+   "apprentice.c_e1_roadGarden": "farewell",
+   "apprentice.c_e1_roadWater": "farewell",
+   "apprentice.c_e1_roadPin": "farewell"
+  }
+ },
+ "fran": {
+  "homes": {
+   "apprentice.c_e1_day1": "c_e1_tableFran",
+   "apprentice.c_e1_logs": "c_e1_tableFran",
+   "apprentice.c_e1_day4": "c_e1_tableFran",
+   "apprentice.c_e1_geckos": "c_e1_tableFran",
+   "apprentice.c_e1_day9": "c_e1_tableFran",
+   "apprentice.c_e1_day15": "c_e1_tableFran",
+   "apprentice.c_e1_greens": "c_e1_tableFran",
+   "apprentice.c_e1_butterflies": "c_e1_franLie",
+   "apprentice.request": "c_e1_franLie",
+   "apprentice.c_e1_spider": "c_e1_bathFran",
+   "apprentice.c_e1_day22": "c_e1_porch",
+   "apprentice.c_e1_clap": "franTrial",
+   "apprentice.c_e1_breakdown": "franTrial",
+   "apprentice.c_e1_hearth": "c_e1_porch",
+   "apprentice.c_e1_weeds": "c_e1_tableFran",
+   "apprentice.c_e1_spring": "c_e1_springFran",
+   "apprentice.c_e1_summer": "c_e1_summerFran",
+   "apprentice.c_e1_autumn": "c_e1_autumnFran",
+   "apprentice.c_e1_winter": "c_e1_porch",
+   "apprentice.c_e1_theory1": "c_e1_porch",
+   "apprentice.c_e1_theory2": "c_e1_porch",
+   "apprentice.c_e1_theory3": "c_e1_porch",
+   "apprentice.c_e1_theory4": "c_e1_porch",
+   "apprentice.c_e1_theory5": "c_e1_porch",
+   "apprentice.c_e1_theory6": "c_e1_porch",
+   "apprentice.c_e1_eave": "c_e1_porch",
+   "apprentice.c_e1_chase": "c_e1_chaseFran",
+   "apprentice.c_e1_chaseRun": "c_e1_chaseFran",
+   "apprentice.c_e1_night": "c_e1_porch",
+   "apprentice.c_e1_nightFly": "c_e1_porch",
+   "apprentice.c_e1_nightSky": "c_e1_nightFran",
+   "apprentice.c_e1_packing": "c_e1_packFran",
+   "apprentice.c_e1_trunk": "c_e1_packFran",
+   "apprentice.c_e1_turn": "c_e1_packFran",
+   "apprentice.c_e1_glade": "c_e1_gladeFran",
+   "apprentice.c_e1_cook": "c_e1_tableFran",
+   "apprentice.c_e1_kettle": "c_e1_tableFran",
+   "apprentice.c_e1_stove": "c_e1_tableFran",
+   "apprentice.c_e1_walkBack": "franTrial",
+   "apprentice.c_e1_home": "none",
+   "apprentice.c_e1_pack": "none",
+   "apprentice.c_e1_mirror": "none",
+   "apprentice.c_e1_door": "none",
+   "apprentice.c_e1_roadBread": "none",
+   "apprentice.c_e1_roadCool": "none",
+   "apprentice.c_e1_roadGarden": "none",
+   "apprentice.c_e1_roadWater": "none",
+   "apprentice.c_e1_roadPin": "none",
+   "apprentice.promise": "none"
+  }
+ }
+}

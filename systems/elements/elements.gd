@@ -1673,10 +1673,12 @@ var ponds: Array:
 		return destruction.ponds if destruction and "ponds" in destruction else []
 
 
-## scorched ground: the burns list (rewind), the drawn mark, the event (look darkens grass)
+## scorched ground: the event (systems/marks paints the land's mark map from it, destruction notes the burns list for
+## the rewind); without a mark map an fx ground decal stands in
 func scorch(x: float, z: float, r: float, kind := "burn", s := 1.0) -> void:
+	var mk = G.sys("marks")
 	var fx = G.sys("fx")
-	if fx and fx.has_method("mark"):
+	if not (mk and mk.has_method("paint")) and fx and fx.has_method("mark"):
 		fx.mark(x, z, r, kind, s)
 	G.emit("terrain:scorch", {"x": x, "z": z, "r": r, "kind": kind, "s": s, "source": "elements"})   # destruction notes burns from this
 

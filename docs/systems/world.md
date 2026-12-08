@@ -61,25 +61,74 @@ so `flora_card.gdshader` can turn the card to the camera again (40 card parts).
 - **Instances**: one MultiMesh per chunk, prototype and part, out to the tree range; each block hides itself by its
   visibility range (trees 900 m, rocks 500 m, plants 300 m, props 600 m on high). Prototypes load once at setup.
 - **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one static body per chunk.
+- Physics follows her as well as the camera: terrain heightfields and collider chunks stream within 192 m of the
+  camera, of the player's feet, and of the last `settle(pos)` for `PIN_MS` = 5 s (the camera stays where it was
+  until the teleport after the settle: before this pin, the next frame's scan dropped the settled ground again).
+  Heightfields and collider chunks build nearest first; a chunk parsed before a lake change is read again at once.
+  `ground_ready(x, z, terrain_only = false)` says both (or the heightfield alone) are in there; the player's loading
+  guard waits on it (player.md "World contract").
 - **Flooded lake**: `set_flooded(true)` swaps the height patch, chunks, instances, colliders and parts inside the
   lake's chunk range. `-- --flooded` starts that way.
+- **Hearth fire** (`systems/world/hearths.gd`, web journey-rooms.js): one shared warm OmniLight3D (`ffb373`,
+  17.5 + 1.1 sin(3.77 t) cd / π, range 12 m, decay 1.55, no shadow) that sits in the hearth of the room she stands in
+  (her home, Fran's house, the two inns) and is hidden elsewhere. Default layer 1: the view and the water mirror both
+  see it, as the web's mirror renders every light (no room holds water). Still off (r11 sweep): the dark grate and
+  back of Fran's hearth read 106,37,5 against the web's 183,116,75. Not the light: the toon shader's point-light roll
+  (`render/toon.gdshader`, also flora, flora_card, terrain, flower) caps the irradiance, where the web's CLAMP_DIRECT
+  caps the reflected light (irradiance × albedo), so a dark surface 0.7 m from the fire is dimmed ~7×. Rolling
+  `e * ALBEDO` instead of `e` (A/B on toon): hearth centre d 52.6 → 5.3, cottage_in 25.7 → 11.8.
+- **Lamp pools by night** (`systems/world/lamps.gd`, web light r3): the lanterns light the ground and walls round
+  them with no light objects. The lantern materials are the web's glow rows of `materials.json` (basic, not tone
+  mapped, warm and bright: `is_lamp_row`); each such surface of a loaded chunk or part is clustered once (0.5 m cells,
+  26-connected; more than 64 cells, longer than 1.7 m or thinner than .14 m is a pane, not a lantern), 3 ms per frame
+  at most, rescanned every 1.5 s, only by night. Every live lamp within the 128 × 128 m camera-centred map (1 m
+  texels, snapped to 8 m) is splatted as a cubic pool (reach 2.4 + 3 × size, ≤ 6 m; colour pushed toward amber, 5 at
+  full strength) into `mv_lamp_map` (rgb pool, a = pool luminance × lamp height), re-baked only when the map moves or
+  the set changes. `mv_lamp_box` = origin, 1 / size, night fade smoothstep(.45, .85, max(night, eclipse × .8)).
+  `render/lamps.gdshaderinc` reads it (look.md "How it fits together").
 - Radii by quality tier are in `TIERS`; a `world` dictionary in a `data/quality.json` tier overrides keys.
 - Water: without a `water` system, one placeholder plane at y = 0 follows the camera. With it, systems/water draws
   the sea and the rock pools from `water.json`, and the pools' disc meshes in the static chunks are hidden. Light: a
   basic sun and sky only when no `sky` system exists.
 - With a `look` system (class `Look`, r1-look), found at run time: the terrain uses
-  `Look.terrain_material(data texture, Vector4(-2560, -2560, 5120, 5120))` and `Look.grass(...)` rings that follow the
-  camera (`Look.grass_follow`). Checked in a throwaway merge of r1-bake + r1-look (systems order sky, look, water,
+  `Look.terrain_material(data texture, Vector4(-2560, -2560, 5120, 5120))`, painted where the grass stays off by
+  `Look.terrain_ground(material, the web clearings, terrain noise)` (settlements and farm, once at load), and
+  `Look.grass(...)` rings that follow the camera (`Look.grass_follow`). Checked in a throwaway merge of r1-bake + r1-look (systems order sky, look, water,
   world, debug): world test 24/24, sky, toon buildings, toon terrain, grass and sea all show.
 
 API (`G.sys("world")`): `height_at(x, z)`, `ground_normal(x, z)`, `anchor(name)` (Vector3.INF if unknown),
-`anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `set_flooded(on)`,
-`settle(pos)` (load everything a position needs, now), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
+`anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `grass_clear_zones()` (room
+floors from the room shells, the water bodies and the web's settlements, city box, crown ring, flower sea and farm
+ring, where the look's grass stays off or short: look.md "Grass"), `set_flooded(on)`,
+`settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `ground_ready(x, z)` (the terrain
+heightfield and the chunk's colliders there are in), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
 `material(id)`, `material_factory`.
 
 Look hook: set `material_factory = func(row: Dictionary) -> Material` (systems/look does it in its setup() with
 `Look.world_material`). Setting it after chunks loaded re-resolves the materials of everything loaded. `row` is a `materials.json` row; for instance parts it also has `"instanced": true`, `"card": bool` and
 the part's texture id in `"map"`. Return null to keep the placeholder. Nothing needs re-baking for new materials.
+
+Source hooks (by protos.json `source`, for loaded blocks at once and for chunks that load later):
+`set_source_look(source, mesh, material, shadow)` gives every instance of a source another mesh and its own material
+(the look draws the flower sea's heads as clumps of painted flowers and its stems as thin leafy strips this way,
+without shadows; a null mesh gives the bake's back); `set_source_material(source, m)` overrides the material on top
+(chapter three's moving heads; null: their own again); `set_fade(source, k, how)` rewrites their instance colours and transforms from the bake (the grey return).
+
+Sun-shadow casters of the instance blocks (round 11, web `world/flora.js` repack + `flora/impostor.js`): the web packs
+only the 32 m flora chunks whose crown-padded box is in the camera's view, and a prefix of them casts: trees out to
+the impostor shadow reach, rocks out to the near-model reach, plants never. Godot drew every 256 m block (plants too)
+into every cascade it reached, so at a low sun the trees behind the camera laid long shade over the meadow the web
+leaves lit (golden hour at the look-test patch: grass in the shade 45,63,25 vs the web's 96,108,45). Now
+`_cast_kind(proto)` gives trees 1, rocks 2, plants −1 (cast off), site props and the trial basin's shelves 0 (cast as
+before); trees and rocks carry it as the instance uniform `mv_cast_kind`, and `render/cast_gate.gdshaderinc` (in
+`render/flora.gdshader` and `render/flora_card.gdshader`) collapses an instance to a point in a shadow pass
+(orthographic projection) when its 32 m chunk (padded 6 m, its foot to 28 m up) is out of the camera's view or
+farther (xz) than the reach. `_cast_view` sets the view right before each draw (`frame_pre_draw`, the root's current
+camera with the 3D view's aspect: `mv_cast` = camera x, z, tree reach, rock reach; `mv_cast_planes` = the four side
+planes; `mv_cast_near`), and after a move of 1 m or a turn of 2° takes the tree / rock blocks whose whole chunk is
+out of reach or out of view out of the shadow pass. Reaches per tier:
+`data/quality.json` `flora_shadows` [rocks, trees] = low [30, 100], med [42, 150], high and ultra [52, 170] (web
+shadowD / impShadowD). `cast_gate = false` gives the old casting back (A/B: `tools/perf` part `castgate`).
 
 Debug camera: `-- --fly` (WASD, Q/E, right mouse to look, Shift ×6), `-- --cam=px,py,pz,tx,ty,tz [--fov=60]`.
 Captures: `tools/shot.sh <name> 120 --cam=… --fov=60`. Bench:
@@ -120,8 +169,57 @@ stars, errands (5), pickups (star, heart, orb), story scenes (5), the Antiquaria
 lanterns and crystal pedestals, NPCs, creatures and city life (`life`, city ambient, wind couriers), the player, fx,
 destruction ponds, warm-up sculpts, lights and cameras.
 
+## Clipping audit
+
+`tools/audit/clip_audit.gd` (headless, read-only; usage in its header) walks the 167 chunks in 3×3 windows with its
+own collision on layers 21–23: the static chunks' and parts' solid triangles (what is drawn), the web colliders, the
+trunk cylinders, and the instances as trunk cylinders / crown and rock ellipsoids. It checks:
+
+- a: story places, web anchors, cast homes (stand points) and prop spots: a 0.3 m body from 0.2 to 1.7 m inside a
+  solid, feet floating or buried more than 0.25 m, closer than 0.4 m to a wall; flight points (and broom points
+  whose people all fly) only for a 0.5 m ball in a solid. Object spots (a well, a desk) sit in their own mesh and
+  rank low. The chapter-one set pieces: feet off the ground, deep through a wall.
+- b: grass blades through the topmost floor near the ground, and the drawn terrain (its triangles, not the
+  bilinear `height_at`) over a floor where it shows lawn or blades; flora rooted under a floor.
+- c: trunks, crowns and rocks through buildings, trunks in trunks, fences through trunks and rocks, props floating
+  or sunk.
+
+Each item gets severity (3 … 1) × visibility (story spot within 80 m, footpath within 30 m, settlement) and a
+suggestion for spots (the nearest place with 0.5 m clear on the same level). It writes `report.json` and `REPORT.md`
+to `majo-trailer-2/audit/clipworld/` (or `--out`); `tools/audit/clip_stills.gd` renders the top items off-screen
+into `stills/`. `--probe=x,y,z` prints the solids round a point and the surfaces under it (for moving a spot);
+`--map=x0,z0,x1,z1` draws the floor cells of an area. A full run takes 2–8 min.
+
+## Clipping fixes (`data/world_fixes.json`)
+
+The baked world is generated, so the client corrects it at load (systems/world); the audit reads the same tables:
+
+- `instances`: per chunk key, `{proto, at: [x, z], drop | offset, why}` matched within 0.15 m. A dropped tree also
+  loses its trunk collider. Now 134 drops: trees whose trunk or crown stands deep in a city or town building, trees
+  on a web person's spot (lake ferryman, sunhill painter), one of each pair of interlocked trunks near a path or a
+  story spot, flowers and plants growing up through floors.
+- `fit`: long props (`flora_logMoss`, `flora_log1`, `flora_fallen1`) pitched along their axis to the ground under
+  both ends (they floated up to 0.9 m at one end on slopes).
+- `grass_clear`: paved boxes the bake's clearings miss (kind `paved`; band −0.2 … 0.8 m): the crown country's gates,
+  the City of Magic's wall line outside the gate, the trial ground's paving, decks and floors by the paths.
+- `anchors`: web anchors moved clear (merged over anchors.json): `market` (the roof flyer stood 0.8 m deep in the
+  stalls), `townWitch` (in the house wall).
+
+Story data moved with the same intent: ep2 `c_e2_menderSpot` (out of the roof ridge), `c_e2_belfry` (hover over the
+ridge, not in it), the rivals' table and seats 0.9 m off a potted plant, and `c_e2_kidsTalk` meets the roof children
+on their deck by the hatch (`c_e2_kidsRoofA`–`C`; they stood 2.8 m over a roof slope at the race's hover point).
+Chapter one: the washing line's poles and the felled log follow the ground under them.
+
+Audit 2026-12-08 after the fixes: 0 high (before: 79: 13 spots and set pieces, 2 grass, 64 trees and rocks in
+buildings). Left as is, severity 2 or lower: the ep1 window and clock set pieces sit in their house walls by design;
+object spots (well, desk, sill, book) lie in their own meshes; the crown country's ring wall and some city rooms have
+floors under the terrain inside closed walls (the terrain's lawn would need terrain-shader paving there); 143 pairs of
+touching trunks in woods and settlements and 11 crowns brushing city facades (dropping them would thin the woods);
+24 rocks and logs floating 0.25–0.5 m at one edge away from paths; walk point `c_e1_walk4` under an open arch.
+
 ## Tests
 
-`tools/test.sh --only=world` (24 checks): heights vs 300 web samples (p95 < 0.1 m, max < 1.5 m) and every anchor,
+`tools/test.sh --only=world` (38 checks): heights vs 300 web samples (p95 < 0.1 m, max < 1.5 m) and every anchor,
 anchors resolve, chunks stream in and drop out (home ↔ city gate), terrain LODs near and far, rays hit the ground and
-a city roof, the flooded lake swaps heights and chunks and back, rock pool level.
+a city roof, the flooded lake swaps heights and chunks and back, rock pool level, a settle pins the trial ground's
+physics while the camera stands 4.3 km off (`ground_ready`), the flower sea's source material and look hooks.

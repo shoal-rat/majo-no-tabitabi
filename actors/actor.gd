@@ -46,6 +46,21 @@ const FALLBACK_CLIPS := {
 	"cast_fire": {"clip": "Cast_Fire", "loop": false, "fade": 0.06, "layer": "upper", "speed": 1.1},
 	"kagura": {"clip": "Kagura_Loop", "loop": true, "fade": 0.5},
 }
+## The web's spring colliders when data/gen is absent (actors.spring COLLIDERS: name, bone a, offset a, bone b, offset b,
+## radius) and the colliders each chain kind feels (KIND[kind].cols, bits in this order).
+const SPRING_COLLIDERS := [
+	["hips", "J_Bip_C_Hips", [0, 0.07, -0.01], "J_Bip_C_Hips", [0, -0.05, -0.01], 0.13],
+	["thighL", "J_Bip_L_UpperLeg", [0, 0, 0], "J_Bip_L_LowerLeg", [0, 0, 0], 0.075],
+	["thighR", "J_Bip_R_UpperLeg", [0, 0, 0], "J_Bip_R_LowerLeg", [0, 0, 0], 0.075],
+	["shinL", "J_Bip_L_LowerLeg", [0, 0, 0], "J_Bip_L_Foot", [0, 0, 0], 0.055],
+	["shinR", "J_Bip_R_LowerLeg", [0, 0, 0], "J_Bip_R_Foot", [0, 0, 0], 0.055],
+	["chest", "J_Bip_C_Spine", [0, 0.02, -0.005], "J_Bip_C_UpperChest", [0, 0.06, -0.005], 0.11],
+	["armL", "J_Bip_L_UpperArm", [0, 0, 0], "J_Bip_L_LowerArm", [0, 0, 0], 0.045],
+	["armR", "J_Bip_R_UpperArm", [0, 0, 0], "J_Bip_R_LowerArm", [0, 0, 0], 0.045],
+	["head", "J_Bip_C_Head", [0, 0.075, 0.005], "J_Bip_C_Head", [0, 0.04, -0.02], 0.09],
+	["neck", "J_Bip_C_Neck", [0, 0, 0], "J_Bip_C_Neck", [0, 0.05, 0], 0.05],
+]
+const SPRING_COLS := {"hair": 992, "sleeve": 39, "skirt": 31, "tail": 7}
 const GAITS := ["idle", "walk", "run", "sprint"]
 const FACE := ["blink", "blink_l", "blink_r", "joy", "fun", "angry", "sorrow", "surprised", "a", "i", "u", "e", "o"]
 const BONES := {
@@ -275,6 +290,7 @@ func _springs() -> void:
 	springs.name = "springs"
 	skeleton.add_child(springs)
 	springs.setting_count = roots.size()
+	var kinds: Array = []
 	for i in roots.size():
 		var r: String = roots[i]
 		var base := r.substr(0, r.length() - 3)
@@ -294,19 +310,48 @@ func _springs() -> void:
 			kind = "sleeve"
 		elif r.find("Hakama") >= 0 or r.find("Skirt") >= 0 or r.find("Robe") >= 0:
 			kind = "skirt"
+		kinds.append(kind)
 		var stiff: float = {"hair": 1.2, "sleeve": 0.9, "skirt": 2.2, "tail": 0.8}[kind]
 		springs.set_stiffness(i, stiff)
 		springs.set_drag(i, 0.45 if kind != "skirt" else 0.6)
 		springs.set_gravity(i, 0.25 if kind != "hair" else 0.12)
 		springs.set_radius(i, 0.02)
 		springs.set_enable_all_child_collisions(i, true)
-	# colliders: hips and thighs keep the hakama / skirt outside the legs
-	for c in [["J_Bip_C_Hips", 0.13, 0.25], ["J_Bip_L_UpperLeg", 0.075, 0.42], ["J_Bip_R_UpperLeg", 0.075, 0.42]]:
+	# colliders (web spring.js COLLIDERS, actors.spring): capsules between two bone points (bone + offset), radius in m.
+	# Each chain kind feels only its own (KIND[kind].cols, bits in CI order): coat / skirt the hips, thighs and shins;
+	# sleeves the hips, thighs and chest (never the arms they hang from); tails the hips and thighs; hair the chest,
+	# arms, head and neck. Riding colliders added later (the player's broom) are felt by every chain.
+	var sd = G.data("actors.spring", {})
+	var cols: Array = sd.get("COLLIDERS", SPRING_COLLIDERS) if sd is Dictionary else SPRING_COLLIDERS
+	var kmask: Dictionary = {}
+	for k in SPRING_COLS:
+		kmask[k] = int(sd.get("KIND", {}).get(k, {}).get("cols", SPRING_COLS[k])) if sd is Dictionary else SPRING_COLS[k]
+	var made: Array = []   # [bit, NodePath]
+	for ci in cols.size():
+		var c: Array = cols[ci]
+		var a := skeleton.find_bone(str(c[1]))
+		var b := skeleton.find_bone(str(c[3]))
+		if a < 0 or b < 0:
+			continue
+		var pa := Vector3(c[2][0], c[2][1], c[2][2])
+		var pb: Vector3 = skeleton.get_bone_global_rest(a).affine_inverse() * (skeleton.get_bone_global_rest(b) * Vector3(c[4][0], c[4][1], c[4][2]))
+		var d := pb - pa
 		var cap := SpringBoneCollisionCapsule3D.new()
-		cap.bone_name = c[0]
-		cap.radius = c[1] * _hips_k
-		cap.height = c[2] * _hips_k
+		cap.name = "col_" + str(c[0])
+		cap.bone_name = str(c[1])
+		cap.radius = float(c[5]) * _hips_k
+		cap.position_offset = (pa + pb) * 0.5
+		if d.length() > 1e-4:
+			cap.rotation_offset = Quaternion(Vector3.UP, d.normalized() * (1.0 if d.y >= 0.0 else -1.0))   # symmetric
+		cap.mid_height = d.length()
 		springs.add_child(cap)
+		made.append([ci, NodePath(cap.name)])
+	for i in roots.size():
+		var m: int = kmask.get(kinds[i], 0xFFFF)
+		var ex: Array = made.filter(func(e): return m & (1 << int(e[0])) == 0)
+		springs.set_exclude_collision_count(i, ex.size())
+		for k in ex.size():
+			springs.set_exclude_collision_path(i, k, ex[k][1])
 
 
 # ---- playback -----------------------------------------------------------------------------------------------------

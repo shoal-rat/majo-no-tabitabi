@@ -1,0 +1,2022 @@
+{
+ "story.dlg.client.c_e3_fork": [
+  {
+   "who": "narrator",
+   "text": "光柱到这里就断了。前面的路绕着一块长满苔藓的大石头，分成了两条。"
+  },
+  {
+   "who": "elaina",
+   "text": "右边那条的地上开着蓝铃花……左边什么也没开。"
+  },
+  {
+   "who": "elaina",
+   "text": "花往有光的地方长。跟着花走，总不会错吧。"
+  }
+ ],
+ "story.dlg.client.c_e3_loop": [
+  {
+   "who": "elaina",
+   "text": "……咦？我刚才明明是往前飞的。"
+  },
+  {
+   "who": "elaina",
+   "text": "这片林子，好像不喜欢客人乱走。"
+  }
+ ],
+ "story.dlg.client.c_e3_mossSeen": [
+  {
+   "who": "elaina",
+   "text": "苔藓垂成了一道帘子。湿漉漉的，看着就沉。"
+  },
+  {
+   "who": "elaina",
+   "text": "从下面钻过去的话，头发大概会挂满绿须子。我拒绝。"
+  }
+ ],
+ "story.dlg.client.c_e3_mossFire": [
+  {
+   "who": "elaina",
+   "text": "……湿成这样，点得着才怪。而且在这种地方放火，林子大概会记仇。"
+  }
+ ],
+ "story.dlg.client.c_e3_mossWind": [
+  {
+   "who": "narrator",
+   "text": "风比她想的长了一大截。苔藓帘子被整片掀起，落叶一路滚到了石缝另一头。"
+  },
+  {
+   "who": "elaina",
+   "text": "……我明明只用了一点点力气。"
+  },
+  {
+   "who": "elaina",
+   "text": "而且，魔力回来得好快。这片林子里的魔力，浓得像是能用手舀起来。"
+  }
+ ],
+ "story.dlg.client.c_e3_mossThread": [
+  {
+   "who": "elaina",
+   "text": "帘子再沉，挂它的那根木头总抬得动。"
+  },
+  {
+   "who": "elaina",
+   "text": "……抬是抬起来了，就是一股泥土味直往鼻子里钻。"
+  }
+ ],
+ "story.dlg.client.c_e3_edge": [
+  {
+   "who": "elaina",
+   "text": "枝条后面亮得晃眼。林子到头了。"
+  },
+  {
+   "who": "elaina",
+   "text": "轻轻吹一下就好。刚才那一下，已经够丢人了。"
+  }
+ ],
+ "story.dlg.client.c_e3_gust": [
+  {
+   "who": "narrator",
+   "text": "她只是轻轻挥了一下魔杖。整片垂枝却像被巨人掀开的门帘，一下子全扬了起来。"
+  },
+  {
+   "who": "narrator",
+   "text": "风冲出林子，又卷着什么东西折回来——红的、蓝的、黄的，是花瓣。"
+  },
+  {
+   "who": "elaina",
+   "text": "……这片林子的魔力，是不是有点太多了？"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_fork": "沿着有光的那一边走",
+ "story.quests.flowers.steps.c_e3_moss": "穿过垂着苔藓的石缝",
+ "story.quests.flowers.steps.c_e3_gust": "拨开林子尽头的枝条",
+ "story.ui.e3_loop": "林子又把她领回了岔路口。",
+ "story.ui.e3_mossHint": "帘子太沉了：用风（{cast}）把它吹开，或者用星线（{thread}）抬起上面那根横木。",
+ "story.ui.e3_mossEasy": "苔藓好像松动了些。",
+ "story.ui.e3_mossPush": "苔藓又湿又沉，挤不过去。",
+ "story.ui.e3_edgeHint": "枝条垂得太低了。用风（{cast}）把它们吹开。",
+ "story.ui.e3_mana": "林中的魔力很浓：魔力恢复得更快，风也吹得更远。",
+ "story.dlg.client.c_e3_crownIdea": [
+  {
+   "who": "elaina",
+   "text": "……花海正中间，坐着一个人？"
+  },
+  {
+   "who": "elaina",
+   "text": "空着手过去打招呼，好像不太礼貌。红、蓝、黄，一样摘一朵，编个花冠吧。"
+  }
+ ],
+ "story.dlg.client.c_e3_crownDone": [
+  {
+   "who": "elaina",
+   "text": "红的、蓝的、黄的。……编得比想象中好看。"
+  },
+  {
+   "who": "narrator",
+   "text": "花冠在她手里转了一圈，三种颜色绕成一个圆。"
+  }
+ ],
+ "story.dlg.client.c_e3_seaWind": [
+  {
+   "who": "elaina",
+   "text": "风一过，花瓣就飞起来，还是按颜色一团一团的。……真讲究。"
+  }
+ ],
+ "story.dlg.client.c_e3_seaWater": [
+  {
+   "who": "elaina",
+   "text": "浇了点水，它们就抬起头来，亮晶晶的。像是在说谢谢。"
+  }
+ ],
+ "story.dlg.client.c_e3_seaFire": [
+  {
+   "who": "elaina",
+   "text": "火还没碰到，它们就自己缩起来了。……原来花也会躲啊。"
+  }
+ ],
+ "story.dlg.client.c_e3_seaIce": [
+  {
+   "who": "elaina",
+   "text": "一层白霜，全低下头了。……冻坏了吧？"
+  },
+  {
+   "who": "elaina",
+   "text": "咦，霜是从外圈往里退的，退过的地方反倒比刚才还亮。"
+  },
+  {
+   "who": "elaina",
+   "text": "地上一点水也没有。……它们是把我的冰喝下去了？"
+  }
+ ],
+ "story.dlg.client.c_e3_seaIce2": [
+  {
+   "who": "elaina",
+   "text": "这回喝完，连脸都朝我转过来了。"
+  },
+  {
+   "who": "elaina",
+   "text": "像在等下一口。……阳光它们都不这么等。"
+  },
+  {
+   "who": "elaina",
+   "text": "……魔法对它们来说，是吃的吗？"
+  }
+ ],
+ "story.dlg.client.c_e3_seaTurn": [
+  {
+   "who": "elaina",
+   "text": "……刚才那几朵，是不是转过来看我了？"
+  },
+  {
+   "who": "elaina",
+   "text": "大概是太阳晃眼吧。"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_crown": "从红、蓝、黄三道花带里各摘一朵花",
+ "story.ui.e3_pick.0": "摘了一朵红色的花（{n}/3）",
+ "story.ui.e3_pick.1": "摘了一朵蓝色的花（{n}/3）",
+ "story.ui.e3_pick.2": "摘了一朵黄色的花（{n}/3）",
+ "story.ui.e3_pickHave": "这个颜色已经摘过了。",
+ "story.ui.e3_pickHint": "贴着花梢慢慢飞（或者落地走过去），停一下就能摘到。",
+ "story.ui.e3_pickEasy": "还缺的颜色，好像在发着淡淡的光。",
+ "story.dlg.client.c_e3_meet": [
+  {
+   "who": "narrator",
+   "text": "花海正中坐着一个女孩，看上去和伊蕾娜差不多大。她的裙摆摊在花丛里，分不出哪里是布，哪里是花。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "哎呀，有客人。好久没有人从那片林子里出来了。",
+   "act": "wave"
+  },
+  {
+   "who": "elaina",
+   "text": "你好。我叫伊蕾娜，是个正在旅行的魔女。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "魔女小姐！难怪是飞过来的。我一直在看，你飞得好低，花都追着你跑。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "这个，送你。空着手来打扰，总觉得不太好。",
+   "do": "e3:field.crown",
+   "act": "offer"
+  },
+  {
+   "who": "narrator",
+   "text": "女孩捧着花冠看了好一会儿，才小心地戴到头上。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "红的、蓝的、黄的……一样都没落下。好看吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "很合适。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "那我也考考你。这一大片里面，我最喜欢哪一种？",
+   "act": "think"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "给你一个提示：它的颜色，跟太阳一样。去摘一朵给我看看吧。"
+  }
+ ],
+ "story.dlg.client.c_e3_favTry": [
+  {
+   "who": "flowerGirl",
+   "text": "拿来啦？让我看看。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "就是它！",
+   "if": "var:ep3_favTry=red",
+   "act": "cheer",
+   "do": "e3:field.favRight",
+   "goto": "right"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "嗯……正午的太阳，确实是这个颜色。",
+   "if": "var:ep3_favTry=yellow",
+   "goto": "tried"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "这个颜色也很好看。可是，不像太阳呀。",
+   "act": "laugh"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "好吧，是我的提示太难了。它是红色的那种。",
+   "label": "tried",
+   "if": "var:ep3_favTries>=2",
+   "do": "set:ep3_fav=told"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "不过你拿来的这朵，我也很喜欢。收下啦。",
+   "if": "var:ep3_favTries>=2",
+   "do": "e3:field.favTold",
+   "goto": "why"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "再给你一个提示。我说的不是正午，是傍晚，太阳快落到林子后面去的时候。",
+   "do": "e3:field.favAgain",
+   "goto": "end"
+  },
+  {
+   "who": "elaina",
+   "text": "太阳的颜色，原来有好几种。",
+   "label": "right"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "傍晚的时候，太阳最后照到的就是它们。整片都红起来，像烧着了一样，可是一点也不烫。",
+   "label": "why"
+  },
+  {
+   "who": "elaina",
+   "text": "你喜欢傍晚？"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "嗯。每天最后被照到的，是它们。所以我想，它们一定是太阳最喜欢的那种。"
+  }
+ ],
+ "story.dlg.client.c_e3_lands": [
+  {
+   "who": "flowerGirl",
+   "text": "魔女小姐，你去过很多地方吧？讲一个给我听好不好？",
+   "label": "ask"
+  },
+  {
+   "who": "elaina",
+   "text": "讲哪个呢……",
+   "choices": [
+    {
+     "text": "我出生的那个小国家",
+     "goto": "home"
+    },
+    {
+     "text": "我学魔法的那片森林",
+     "goto": "forest"
+    },
+    {
+     "text": "前些天待过的魔法使之国",
+     "goto": "city"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "我家在一个很小的国家。小到在街上走一圈，就能把认识的人都打一遍招呼。",
+   "label": "home",
+   "do": [
+    "set:ep3_told=home",
+    "add:ep3_toldN"
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "我妈妈做的饭很好吃。出门以后才知道，这件事不是理所当然的。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "那你想家吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "偶尔。一般是在吃到难吃的东西的时候。",
+   "goto": "more"
+  },
+  {
+   "who": "elaina",
+   "text": "我的老师住在森林里。她泡的茶很好喝，做的早饭……很考验人。",
+   "label": "forest",
+   "do": [
+    "set:ep3_told=forest",
+    "add:ep3_toldN"
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "可我每天都吃完了。现在想想，那大概是我做过最勇敢的事。",
+   "if": "var:ep1_endured>=3",
+   "goto": "forest2"
+  },
+  {
+   "who": "elaina",
+   "text": "后来我学会了自己做早饭。这也算是修行的一部分吧。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "森林里的魔女……听起来像故事书。",
+   "label": "forest2",
+   "act": "laugh",
+   "goto": "more"
+  },
+  {
+   "who": "elaina",
+   "text": "那里的人出门都骑扫帚，店铺的招牌挂在屋顶上。走在地上的人，什么也看不见。",
+   "label": "city",
+   "do": [
+    "set:ep3_told=city",
+    "add:ep3_toldN"
+   ]
+  },
+  {
+   "who": "flowerGirl",
+   "text": "那走路的人怎么办呀？"
+  },
+  {
+   "who": "elaina",
+   "text": "所以那里没有走路的人。"
+  },
+  {
+   "who": "elaina",
+   "text": "我还跟那里的小孩比赛飞过。……赢了。赢得很体面。",
+   "if": "var:ep2_race=won",
+   "goto": "more"
+  },
+  {
+   "who": "elaina",
+   "text": "我还跟那里的小孩比赛飞过。……这件事，请不要再问了。",
+   "if": "var:ep2_race=lost"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "……真好啊。我哪儿也没去过。可是听你讲，就好像我也去过了一样。",
+   "label": "more"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "还有吗？",
+   "if": "var:ep3_toldN<2",
+   "choices": [
+    {
+     "text": "再讲一个",
+     "goto": "ask"
+    },
+    {
+     "text": "下次再讲吧",
+     "goto": "later"
+    }
+   ]
+  },
+  {
+   "who": "flowerGirl",
+   "text": "谢谢你，讲了这么多。我会一直记着的。",
+   "if": "var:ep3_toldN>=2",
+   "act": "nod",
+   "goto": "end"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "嗯，说好了哦。下次。",
+   "label": "later",
+   "act": "nod"
+  }
+ ],
+ "story.dlg.client.c_e3_wreathAsk": [
+  {
+   "who": "flowerGirl",
+   "text": "对了，能帮我一个忙吗？"
+  },
+  {
+   "who": "narrator",
+   "text": "她从身边拿起一圈编到一半的花环，绿色的茎缠得密密实实。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "这个是给家里人的。收尾的时候两头总是捏不住，一松手就散了。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "你帮我捏着，我说“松手”，你再松手。"
+  }
+ ],
+ "story.dlg.client.c_e3_wreathSlip": [
+  {
+   "who": "flowerGirl",
+   "text": "啊，散了一点。没关系，再来一次。",
+   "act": "laugh"
+  }
+ ],
+ "story.dlg.client.c_e3_wreathDone": [
+  {
+   "who": "flowerGirl",
+   "text": "好啦！你看，结打在哪儿，一点都看不出来。",
+   "act": "cheer"
+  },
+  {
+   "who": "elaina",
+   "text": "送给家里的谁？"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "一个总是在担心我的人。",
+   "act": "think"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "他要是看到，大概会板着脸说“又跑去花田了”。然后还是会戴上的。"
+  },
+  {
+   "who": "narrator",
+   "text": "她把花环放在膝上，用指尖理了理花瓣，没有再说下去。"
+  }
+ ],
+ "story.dlg.client.c_e3_waist": [
+  {
+   "who": "elaina",
+   "text": "（从刚才起，她一次也没有站起来过。花……一直开到了她的腰上。）"
+  }
+ ],
+ "story.dlg.flowers.girl": [
+  {
+   "who": "flowerGirl",
+   "text": "魔女小姐，最后再拜托你一件事。"
+  },
+  {
+   "who": "narrator",
+   "text": "她折下身边的花，红的、蓝的、黄的，一枝一枝攒成一大捧。",
+   "do": "pick"
+  },
+  {
+   "who": "narrator",
+   "text": "又解下肩上的披肩，把花仔细裹好，在根部打了个结。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "请把它带到下一个国家去，送给在那里遇见的人。送给谁都可以。",
+   "act": "offer",
+   "do": "give"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "只要有人看到它们，觉得好看，就够了。"
+  },
+  {
+   "who": "elaina",
+   "text": "（是想替这片花田招揽客人吧。这样的宣传，我倒不讨厌。）"
+  },
+  {
+   "who": "elaina",
+   "text": "好。我替你送到。",
+   "act": "nod"
+  },
+  {
+   "who": "elaina",
+   "text": "……你呢？不想离开这里，去别的国家看看吗？"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "不想呀。在这里，什么难过的事都不会发生。有花，有太阳，偶尔还有魔女小姐飞过来。"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "你也要走了，对吧？",
+   "choices": [
+    {
+     "text": "我是旅行者嘛。",
+     "goto": "go"
+    },
+    {
+     "text": "……嗯。",
+     "goto": "go"
+    }
+   ]
+  },
+  {
+   "who": "flowerGirl",
+   "text": "嗯。旅行的人，就是会走的。",
+   "label": "go"
+  },
+  {
+   "who": "flowerGirl",
+   "text": "路上小心哦，魔女小姐。花就拜托你啦。",
+   "act": "wave"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_meet": "把花冠送给花海里的女孩",
+ "story.quests.flowers.steps.c_e3_fav": "找到她最喜欢的花，摘来给她看",
+ "story.quests.flowers.steps.c_e3_lands": "给她讲讲你去过的地方",
+ "story.quests.flowers.steps.c_e3_wreath": "帮她捏住花环的两头",
+ "story.ui.e3_favPicked": "摘了一朵{colour}的花。拿去给她看看。",
+ "story.ui.e3_colour.0": "红色",
+ "story.ui.e3_colour.1": "蓝色",
+ "story.ui.e3_colour.2": "黄色",
+ "story.ui.e3_colour.3": "白色",
+ "story.ui.e3_colour.4": "紫色",
+ "story.ui.e3_wreathHold": "按住 {interact} 捏住花环的两头，等她说“松手”。",
+ "story.ui.e3_wreathVerb": "捏住花环的两头",
+ "story.ui.e3_wreathNow": "好，松手！",
+ "story.ui.e3_wreathAgain": "可以松手啦，魔女小姐。",
+ "story.ui.e3_wreathHint": "别急着松开：等她说“松手”再放。",
+ "story.dlg.client.c_e3_queue": [
+  {
+   "who": "narrator",
+   "text": "城门外排着一小队人。年轻的卫兵挨个翻看行李，年长的那个靠在门边。"
+  },
+  {
+   "who": "narrator",
+   "text": "门边立着一只冷着的铁火盆，旁边的篮子里堆着几束蔫了的花。"
+  },
+  {
+   "who": "elaina",
+   "text": "（排队吧。……收上来的花，放在火盆旁边？）"
+  }
+ ],
+ "story.dlg.client.c_e3_farmerNear": [
+  {
+   "who": "e3Farmer",
+   "text": "……好香啊。"
+  }
+ ],
+ "story.dlg.client.c_e3_farmerHuh": [
+  {
+   "who": "e3Farmer",
+   "text": "嗯？……刚才那股味道，去哪儿了？",
+   "act": "tilt"
+  }
+ ],
+ "story.dlg.client.c_e3_queuePull": [
+  {
+   "who": "youngGuard",
+   "text": "喂！你往哪儿走？回去排好！",
+   "act": "huff"
+  },
+  {
+   "who": "e3Farmer",
+   "text": "啊……对不住，对不住。我这是怎么了，脑袋晕乎乎的。"
+  },
+  {
+   "who": "narrator",
+   "text": "年轻的卫兵把农夫推回队里，然后转过头，盯住了伊蕾娜怀里的花。"
+  }
+ ],
+ "story.dlg.flowers.stopped": [
+  {
+   "who": "youngGuard",
+   "text": "还有你。抱着那捆东西的，小鬼。",
+   "act": "huff"
+  },
+  {
+   "who": "elaina",
+   "text": "（……小鬼？）"
+  },
+  {
+   "who": "youngGuard",
+   "text": "从哪儿来的？那是什么？"
+  },
+  {
+   "who": "elaina",
+   "text": "从北边的森林过来。这是别人托我送的花——"
+  },
+  {
+   "who": "youngGuard",
+   "text": "给我。",
+   "do": "snatch"
+  },
+  {
+   "who": "narrator",
+   "text": "他一把夺过花束，扯开裹在外面的布。下一刻，他的脸色变了。"
+  },
+  {
+   "who": "youngGuard",
+   "text": "这块布……这块布是……",
+   "act": "surprised"
+  },
+  {
+   "who": "youngGuard",
+   "text": "北边的森林——是那片花田？你在那儿见到谁了？说啊！"
+  },
+  {
+   "who": "elaina",
+   "text": "请先把花还给我。"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜从袖口抽出魔杖，杖尖亮了起来。",
+   "do": "wand"
+  }
+ ],
+ "story.dlg.client.c_e3_senior": [
+  {
+   "who": "seniorGuard",
+   "text": "好了，到此为止。",
+   "do": "senior"
+  },
+  {
+   "who": "narrator",
+   "text": "一个年纪大些的卫兵按住了年轻人的肩膀。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "魔女小姐，你也收收手吧。被风吹上城墙，可不是好玩的。",
+   "if": "var:ep3_wand=cast"
+  },
+  {
+   "who": "youngGuard",
+   "text": "可是……那块布！"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "我知道。你先去歇着，这里交给我。"
+  },
+  {
+   "who": "narrator",
+   "text": "年轻的卫兵咬着牙看了伊蕾娜一眼，转身走进了城门。",
+   "do": "leave"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "失礼了，旅行者。这个还给你。",
+   "act": "offer",
+   "do": "return"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "他妹妹前些天不见了。人一急，手上就没了轻重。别跟他计较。",
+   "act": "bow"
+  }
+ ],
+ "story.dlg.flowers.contraband": [
+  {
+   "who": "seniorGuard",
+   "text": "不过，有件事我得照规矩问。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "那片花田里的花，在我们国家是不许带进城的。"
+  },
+  {
+   "who": "elaina",
+   "text": "……为什么？"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "有毒。对魔法使没什么妨碍，可花里含着的魔力，会慢慢把不会魔法的人迷住。",
+   "act": "think"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "被迷住的人会一个人往森林里走，再也不回来。听说到了最后，人会变成花的养分。……我也只是听说。"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜想起那个女孩。从头到尾，她都坐在花丛里。"
+  },
+  {
+   "who": "elaina",
+   "text": "（她不是不肯站起来。……也许，是已经站不起来了。）"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "那小子的妹妹，就是几天前往北边去了，再没回来。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "所以我得问：花是你自己摘的吗？包花的布是哪儿来的？你在那边，见到过什么人没有？"
+  },
+  {
+   "who": "narrator",
+   "text": "卫兵在等她的回答。",
+   "choices": [
+    {
+     "text": "“花是我摘的。布是我自己的旧衣服。”",
+     "goto": "lie",
+     "do": "set:ep3_lie=picked"
+    },
+    {
+     "text": "“路边随手摘的。那里一个人也没有。”",
+     "goto": "lie2",
+     "do": "set:ep3_lie=road"
+    },
+    {
+     "text": "什么也不说。",
+     "goto": "silent",
+     "do": "set:ep3_lie=silent"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "花是我自己摘的，布是我带在身上的旧衣服。",
+   "label": "lie",
+   "goto": "after"
+  },
+  {
+   "who": "elaina",
+   "text": "是在路边随手摘的。那里一个人也没有。",
+   "label": "lie2",
+   "goto": "after"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜没有回答。卫兵看了她一会儿，也没有再问。",
+   "label": "silent",
+   "goto": "rule"
+  },
+  {
+   "who": "narrator",
+   "text": "话说出口，比她想的还要顺。",
+   "label": "after"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "……这样啊。那就好。",
+   "act": "nod"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "照规矩，这种花要交给卫兵，傍晚烧掉。",
+   "label": "rule"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "不过你是魔女，它伤不到你。你要是一直收好、不拿出来给城里人闻，我就当没看见。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "怎么办？交给我，还是收起来？",
+   "choices": [
+    {
+     "text": "交给他。",
+     "goto": "give",
+     "do": "set:ep3_kept=false"
+    },
+    {
+     "text": "收进斗篷里。",
+     "goto": "keep",
+     "do": "set:ep3_kept=true"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜把花束递了过去。年长的卫兵连着那块布一起，小心地接了过去。",
+   "label": "give",
+   "do": "handover",
+   "goto": "welcome"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜把花束收进斗篷底下。甜甜的香味淡了些，却没有散。",
+   "label": "keep",
+   "do": "e3:town.hide"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "好。别让它见光。",
+   "act": "nod"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "欢迎来到塔冠之国。国家不大，沿着城墙走一圈，用不了半天。旅馆在城西。",
+   "label": "welcome"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_queue": "在城门外排队",
+ "story.quests.flowers.steps.c_e3_wand": "魔杖已经举起来了",
+ "story.ui.e3_hide": "按住 {interact} 把花束藏到斗篷后面",
+ "story.ui.e3_hideVerb": "藏起花束",
+ "story.ui.e3_kept": "花束收在了斗篷底下。",
+ "story.name.e3Farmer": "农夫",
+ "story.name.e3Trader": "商人",
+ "story.name.e3Traveller": "旅人",
+ "story.dlg.client.c_e3_stallCall": [
+  {
+   "who": "e3Child",
+   "text": "魔女姐姐！要不要买花？一枚铜币一朵！"
+  }
+ ],
+ "story.dlg.client.c_e3_stall": [
+  {
+   "who": "narrator",
+   "text": "窗下摆着一个小摊。木桶里插满了纸折的花，红的、黄的、蓝的，折痕压得整整齐齐。"
+  },
+  {
+   "who": "elaina",
+   "text": "纸做的花啊。"
+  },
+  {
+   "who": "e3Child",
+   "text": "嗯！真的花不能带进城，所以大家都买纸的。插在窗口，挂在门上，过节的时候还会撒。"
+  },
+  {
+   "who": "e3Child",
+   "text": "你看这一朵，最难折，花瓣有五层呢。",
+   "act": "offer"
+  },
+  {
+   "who": "elaina",
+   "text": "（斗篷底下那一束的味道……可不能让她闻到。）",
+   "if": "var:ep3_kept"
+  },
+  {
+   "who": "elaina",
+   "text": "真的花，你见过吗？"
+  },
+  {
+   "who": "e3Child",
+   "text": "没有。妈妈说，以前城墙外面的山坡上开过好多，后来就不许摘了。",
+   "act": "shake_head"
+  },
+  {
+   "who": "e3Child",
+   "text": "真的花摸起来是什么样的？会不会跟纸一样，一捏就皱？",
+   "choices": [
+    {
+     "text": "买一朵",
+     "goto": "buy",
+     "do": "set:ep3_paper=true"
+    },
+    {
+     "text": "下次吧",
+     "goto": "skip"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "给我一朵吧。",
+   "label": "buy",
+   "do": "e3:town.buy"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜放下一枚铜币。孩子挑了半天，递给她一朵红色的。"
+  },
+  {
+   "who": "e3Child",
+   "text": "红的最好看！谢谢惠顾！",
+   "act": "cheer",
+   "goto": "idea"
+  },
+  {
+   "who": "elaina",
+   "text": "今天先看看。",
+   "label": "skip"
+  },
+  {
+   "who": "e3Child",
+   "text": "没关系！明天我也在这儿！"
+  },
+  {
+   "who": "elaina",
+   "text": "（……真的花啊。）",
+   "label": "idea"
+  },
+  {
+   "who": "elaina",
+   "text": "（有香味、会迷人的那种是不行的。可要是一朵不香、也不会凋谢的花呢……）"
+  }
+ ],
+ "story.dlg.client.c_e3_iceFlower": [
+  {
+   "who": "narrator",
+   "text": "冰在窗台上一层层长开，最后成了一朵透明的花，连花瓣边上的细纹都看得清。"
+  },
+  {
+   "who": "e3Child",
+   "text": "哇——",
+   "act": "surprised"
+  },
+  {
+   "who": "e3Child",
+   "text": "这是给我的吗？可以摸吗？……好冰！"
+  },
+  {
+   "who": "elaina",
+   "text": "冰做的，没有香味，也不会把谁引到哪里去。只是太阳一晒，大概撑不到明天。"
+  },
+  {
+   "who": "e3Child",
+   "text": "那我今天一直看着它！",
+   "act": "cheer"
+  }
+ ],
+ "story.dlg.client.c_e3_notice": [
+  {
+   "who": "narrator",
+   "text": "钟楼脚下的告示板上贴着一张寻人启事，纸角已经卷了起来。"
+  },
+  {
+   "who": "narrator",
+   "text": "上面没有画脸，只画了一条披肩：浅色的布，边上绣着一圈小小的白花。"
+  },
+  {
+   "who": "narrator",
+   "text": "底下写着：十五岁。七天前从北门出城，至今未归。见到的人，请告诉北门的卫兵。",
+   "do": "clue:e3_cloth"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜掀开斗篷的一角。包着花束的那块布，边上绣着同样的白花。",
+   "if": "var:ep3_kept",
+   "goto": "tail"
+  },
+  {
+   "who": "elaina",
+   "text": "（白色的小花。那个卫兵扯开的布上，也绣着这样一圈。）"
+  },
+  {
+   "who": "elaina",
+   "text": "（不许有花的国家里，大概只有布上的花，还没人管。）",
+   "label": "tail"
+  }
+ ],
+ "story.dlg.flowers.tour_well": [
+  {
+   "who": "narrator",
+   "text": "广场上的井已经很老了，井沿的石头被一双双手磨得发亮。"
+  },
+  {
+   "who": "narrator",
+   "text": "井边坐着两位老人，一边剥豆子一边说话。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "北边那片花田，你年轻的时候去过吧？"
+  },
+  {
+   "who": "e3OldB",
+   "text": "去过。那时候还没禁，半个城的人都去，回来浑身都是香的。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "我娘不许我去。她说野地里长得太好看的东西，多半有它的道理。"
+  },
+  {
+   "who": "e3OldB",
+   "text": "你娘是个明白人。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "后来就不对劲了。先是有人回来以后整天发呆，再后来，去了的人就不回来了。"
+  },
+  {
+   "who": "e3OldB",
+   "text": "城里先是不许摘，后来连种也不许种。我家门口那丛月季，也是那年挖掉的。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "挖了也好。……就是一到春天，满街闻不到一点香，总觉得少了点什么。"
+  },
+  {
+   "who": "e3OldB",
+   "text": "花还是那片花。是去的人变了，还是花变了，谁说得清。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "卫兵家那个丫头，你说她……"
+  },
+  {
+   "who": "e3OldB",
+   "text": "别说了。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "……她哥哥今天站岗，眼睛一直往北边看。"
+  },
+  {
+   "who": "e3OldB",
+   "text": "豆子剥完了没有？剥完了就回家。"
+  },
+  {
+   "who": "narrator",
+   "text": "两人都不再出声。井绳在风里轻轻晃了一下。"
+  }
+ ],
+ "story.dlg.client.c_e3_wellHush": [
+  {
+   "who": "e3OldB",
+   "text": "……今年的豆子倒是饱满。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "……是啊，粒粒都饱满。"
+  }
+ ],
+ "story.dlg.client.c_e3_belfryHint": [
+  {
+   "who": "elaina",
+   "text": "（北边那片森林……花海应该就在林子正中间。）"
+  }
+ ],
+ "story.dlg.flowers.tour_belfry": [
+  {
+   "who": "narrator",
+   "text": "从钟楼顶上看，一圈城墙和十四座塔都在脚下。北边的森林像一张深绿色的毯子，一直铺到天边。"
+  },
+  {
+   "who": "narrator",
+   "text": "毯子正中，有一小点红。"
+  },
+  {
+   "who": "elaina",
+   "text": "……是那片花海。从这里看，只有那么一点点。"
+  },
+  {
+   "who": "elaina",
+   "text": "（这么远，香味是传不过来的。可刚才那个农夫，被一束花牵着走了好几步。）"
+  }
+ ],
+ "story.dlg.client.c_e3_herbs": [
+  {
+   "who": "narrator",
+   "text": "水落进窗下的木箱，蔫着的香草一下子挺了起来。叶子中间，冒出一小串花苞。"
+  },
+  {
+   "who": "e3Child",
+   "text": "啊，要开花了！",
+   "act": "surprised"
+  },
+  {
+   "who": "narrator",
+   "text": "孩子踮起脚，两根手指一掐，把那串花苞掐了下来。",
+   "do": "e3:plaza.pinch"
+  },
+  {
+   "who": "e3Child",
+   "text": "妈妈说，香草一冒花苞就得掐掉。开了花，就要送到北门去烧了。"
+  },
+  {
+   "who": "elaina",
+   "text": "……连香草开花也不行啊。"
+  },
+  {
+   "who": "e3Child",
+   "text": "没关系！掐掉了，叶子反而长得更好。",
+   "act": "cheer"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_stall": "看看广场上的纸花摊",
+ "story.quests.flowers.steps.c_e3_notice": "看看钟楼下的告示板",
+ "story.quests.flowers.steps.c_e3_well": "听听井边的老人在说什么",
+ "story.quests.flowers.steps.c_e3_belfry": "到钟楼顶上，找找北边的花海",
+ "story.ui.e3_crank": "摇辘轳打水",
+ "story.ui.e3_drank": "井水凉得透心。",
+ "story.ui.e3_wellHint": "凑得太近、一直盯着看，谁都不会往下说了。离远一点，或者摇辘轳打一桶水。",
+ "story.ui.e3_herbHint": "窗下木箱里的香草蔫蔫的，像是很久没浇水了。",
+ "story.ui.e3_iceHint": "对窗台施放冰（{cast}），也许能做一朵不会迷人的花。",
+ "story.ui.e3_iceMiss": "再准一点：冰要落在窗台上。",
+ "story.ui.e3_paperBought": "买了一朵纸花。",
+ "story.ui.e3_cloth": "记下了：寻人启事上的披肩。",
+ "story.name.e3Child": "卖纸花的孩子",
+ "story.name.e3OldA": "井边的老婆婆",
+ "story.name.e3OldB": "井边的老爷爷",
+ "story.clue.e3_cloth.title": "寻人启事上的披肩",
+ "story.clue.e3_cloth.text": "浅色的布，边上绣着一圈白色的小花。和包着花束的布一样。",
+ "story.dlg.client.c_e3_dusk": [
+  {
+   "who": "seniorGuard",
+   "text": "哟，旅行者。来得正好。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "每天傍晚，收上来的花都要在这里烧掉。可今天的火石受了潮，怎么打都打不着。",
+   "act": "shake_head"
+  },
+  {
+   "who": "narrator",
+   "text": "火盆里堆着白天收来的花。最上面那一束，还裹着那块绣着白花的布。",
+   "if": "!var:ep3_kept"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "……嗯？好像有股甜味。",
+   "if": "var:ep3_kept",
+   "act": "tilt"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "大概是火盆里这些吧。",
+   "if": "var:ep3_kept"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "魔女的话，点个火不算什么吧？能借个火吗？",
+   "choices": [
+    {
+     "text": "点火",
+     "goto": "light"
+    },
+    {
+     "text": "“还是您自己来吧。”",
+     "goto": "refuse"
+    }
+   ]
+  },
+  {
+   "who": "seniorGuard",
+   "text": "拜托了。我退开一点。",
+   "label": "light",
+   "do": "e3:town.duskLight",
+   "goto": "end"
+  },
+  {
+   "who": "elaina",
+   "text": "还是您自己来吧。",
+   "label": "refuse",
+   "do": "e3:town.duskSelf"
+  }
+ ],
+ "story.dlg.client.c_e3_duskSelf": [
+  {
+   "who": "narrator",
+   "text": "火石擦了一下，又一下。第七下的时候，火苗终于舔上了花瓣。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "……好了。老了，手也慢。"
+  }
+ ],
+ "story.dlg.client.c_e3_duskLit": [
+  {
+   "who": "narrator",
+   "text": "火苗一下子窜起来，花瓣卷着边，一片一片变黑。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "好火。谢了。",
+   "act": "nod"
+  }
+ ],
+ "story.dlg.client.c_e3_duskTalk": [
+  {
+   "who": "narrator",
+   "text": "甜味混在烟里飘起来。那块布的一角先烧着了。",
+   "if": "!var:ep3_kept",
+   "choices": [
+    {
+     "text": "看着烟",
+     "goto": "watch",
+     "do": "set:ep3_smoke=watched"
+    },
+    {
+     "text": "移开视线",
+     "goto": "away",
+     "do": "set:ep3_smoke=away"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜看着烟往上走，直到分不清哪一缕是那块布。",
+   "label": "watch",
+   "if": "!var:ep3_kept",
+   "goto": "senior"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜转过头，看着城墙上还没点的灯。",
+   "label": "away",
+   "if": "!var:ep3_kept",
+   "goto": "senior"
+  },
+  {
+   "who": "narrator",
+   "text": "斗篷底下的花束安安静静的。卫兵没有再提那股甜味。",
+   "if": "var:ep3_kept"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "那小子今天请了假。白天那样，我也不好拦他。",
+   "label": "senior"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "他妹妹是在这个国家生的。生下来的时候，城里就已经不许有花了。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "她哥哥当了卫兵，天天在这儿烧花。她就蹲在火盆边上看，问那是什么颜色，闻起来是什么味道。",
+   "if": "var:ep3_lit=her"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "……我总想，要是那时候让她摸一朵就好了。说不定就不会那么想去看了。",
+   "act": "think"
+  },
+  {
+   "who": "elaina",
+   "text": "……"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "说这些干什么。对了，再拜托你一件事。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "今晚人手不够，城墙上的灯还没点。一圈十盏，你飞得快，帮个忙吧。"
+  }
+ ],
+ "story.dlg.client.c_e3_lampHard": [
+  {
+   "who": "elaina",
+   "text": "……烧黑了一块。下一盏轻一点吧。"
+  }
+ ],
+ "story.dlg.client.c_e3_south": [
+  {
+   "who": "narrator",
+   "text": "北门外的大路上，有一盏灯在走。"
+  },
+  {
+   "who": "narrator",
+   "text": "提灯的是个年轻人，没穿制服。他走得很快，一次也没有回头。"
+  },
+  {
+   "who": "elaina",
+   "text": "（白天那个卫兵。……往森林的方向去了。）",
+   "choices": [
+    {
+     "text": "喊住他",
+     "goto": "call",
+     "do": "set:ep3_called=true"
+    },
+    {
+     "text": "什么也不说",
+     "goto": "quiet"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "喂——！",
+   "label": "call"
+  },
+  {
+   "who": "narrator",
+   "text": "声音落在夜里的草原上。灯停也没停。",
+   "goto": "go"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜没有出声。",
+   "label": "quiet"
+  },
+  {
+   "who": "narrator",
+   "text": "那盏灯越走越小，最后成了路尽头的一粒光。",
+   "label": "go"
+  },
+  {
+   "who": "elaina",
+   "text": "（……他会回来的吧。明天早上，在门口。）"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_dusk": "傍晚，回到北门",
+ "story.quests.flowers.steps.c_e3_lamps": "点亮城墙上的灯",
+ "story.quests.flowers.steps.c_e3_south": "还有北门上的最后一盏",
+ "story.ui.e3_fireHint": "对火盆施放火（{cast}）。",
+ "story.ui.e3_fireMiss": "火要落进火盆里。",
+ "story.ui.e3_lampHint": "对着灯施放火（{cast}）。太猛会烧黑墙面；用水可以浇灭重来。",
+ "story.ui.e3_lampMiss": "再靠近一点，对准灯罩。",
+ "story.ui.e3_lamps": "城墙上的灯（{n}/9）",
+ "story.dlg.client.c_e3_volume": [
+  {
+   "who": "narrator",
+   "text": "旅馆的房间不大。一张床，一张小桌。窗外，城墙上的灯一盏一盏亮着。"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜从包里取出那本缝过线的旧书，《妮可的冒险谭》第二卷。书角折起来的那一页，她不用找。",
+   "if": "var:ep1_volume=2",
+   "goto": "page"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜从包里取出那本旧书，《妮可的冒险谭》。书角折起来的那一页，她不用找。",
+   "if": "var:ep1_volume=nicole",
+   "goto": "page"
+  },
+  {
+   "who": "elaina",
+   "text": "（第二卷这次没带出来。……不过那一章，我差不多还记得。）"
+  },
+  {
+   "who": "narrator",
+   "text": "妮可走进一座终年起雾的山谷。谷底的泉眼边，长着一株蓝色的草，雾都绕着它转。",
+   "label": "page"
+  },
+  {
+   "who": "narrator",
+   "text": "谷里的人说，它原本和别的草没什么两样。只是泉眼里涌出来的魔力，它一口一口全喝了下去。"
+  },
+  {
+   "who": "narrator",
+   "text": "喝得太多，它开始想事情。想让雾留下来，想让路过的人停下脚步，想让山谷里所有的东西都朝着它。"
+  },
+  {
+   "who": "narrator",
+   "text": "于是雾一年比一年浓，进了谷的人，一年比一年难走出来。"
+  },
+  {
+   "who": "narrator",
+   "text": "妮可没有拔掉它。她在泉眼上压了一块石头，在谷里等了一整个冬天。开春的时候，那株草变回了草。"
+  },
+  {
+   "who": "elaina",
+   "text": "（书里的故事，总是收得很漂亮。）"
+  }
+ ],
+ "story.dlg.client.c_e3_boardOpen": [
+  {
+   "who": "elaina",
+   "text": "（睡不着。……把今天的事，一件一件摆出来看看吧。）"
+  }
+ ],
+ "story.dlg.client.c_e3_boardDoubt": [
+  {
+   "who": "elaina",
+   "text": "（不对。这个说明不了这件事。）"
+  }
+ ],
+ "story.dlg.client.c_e3_boardDone": [
+  {
+   "who": "elaina",
+   "text": "（……这个问题，书里没有写。）"
+  }
+ ],
+ "story.dlg.flowers.inn": [
+  {
+   "who": "narrator",
+   "text": "伊蕾娜仰面躺着，一条一条地数天花板上的木纹。"
+  },
+  {
+   "who": "elaina",
+   "text": "（一点也不困。）"
+  },
+  {
+   "who": "elaina",
+   "text": "（明天一早就走。下一个国家，大概会有不一样的花。）"
+  },
+  {
+   "who": "narrator",
+   "text": "数到第三十几条的时候，她还醒着。"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_volume": "打开包里的书",
+ "story.quests.flowers.steps.c_e3_board": "把今天的事理一理",
+ "story.prompt.c_e3_read": "翻开书",
+ "story.prompt.c_e3_think": "想一想",
+ "story.board.e3_lure.title": "那片花田",
+ "story.board.e3_lure.source": "魔力从哪里来？",
+ "story.board.e3_lure.source.hint": "哪里的魔力浓得化不开？",
+ "story.board.e3_lure.follow": "花在做什么？",
+ "story.board.e3_lure.follow.hint": "它们朝着谁？",
+ "story.board.e3_lure.lure": "它们对人做了什么？",
+ "story.board.e3_lure.lure.hint": "谁自己都不知道为什么，往花那边走？",
+ "story.board.e3_lure.girl": "那个女孩呢？",
+ "story.board.e3_lure.girl.hint": "她一直坐着。",
+ "story.board.e3_lure.end": "留在那里的人，是被花骗了，还是自己想留下的？",
+ "story.clue.e3_wood.title": "浓得化不开的魔力",
+ "story.clue.e3_wood.text": "在那片林子里，魔力恢复得很快，风也吹得比平时远。",
+ "story.clue.e3_heads.title": "跟着人转的花",
+ "story.clue.e3_heads.text": "花海里的花朝着太阳，离得近了，也会慢慢朝着她。",
+ "story.clue.e3_farmer.title": "走向花束的农夫",
+ "story.clue.e3_farmer.text": "排队时，农夫一步一步朝花束走过来，自己也说不清为什么。",
+ "story.clue.e3_girl.title": "一次也没站起来的女孩",
+ "story.clue.e3_girl.text": "从头到尾，她都坐在花丛里。花一直开到她的腰上。",
+ "story.dlg.client.c_e3_sill": [
+  {
+   "who": "e3Child",
+   "text": "……这是什么？一块冰疙瘩？",
+   "if": "e3:town.sillLump=1",
+   "act": "tilt"
+  },
+  {
+   "who": "e3Child",
+   "text": "噗——好丑！比我折的花还丑！",
+   "if": "e3:town.sillLump=1",
+   "act": "laugh",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "窗台上只剩一小摊水，映着灰白的天。",
+   "if": "var:ep3_ice"
+  },
+  {
+   "who": "narrator",
+   "text": "窗台上空空的。",
+   "if": "!var:ep3_ice"
+  },
+  {
+   "who": "e3Child",
+   "text": "花化掉了。一早起来就只剩水了。",
+   "if": "var:ep3_ice",
+   "act": "shake_head"
+  },
+  {
+   "who": "e3Child",
+   "text": "魔女姐姐，你昨天没给我变冰花。",
+   "if": "!var:ep3_ice",
+   "act": "shake_head",
+   "choices": [
+    {
+     "text": "冰做的花，本来就留不住",
+     "goto": "keep"
+    },
+    {
+     "text": "它变成露水，回天上去了",
+     "goto": "sky"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "冰做的花，本来就留不住的。",
+   "label": "keep"
+  },
+  {
+   "who": "e3Child",
+   "text": "……那纸做的留得住。哼，我赢了。",
+   "act": "laugh",
+   "goto": "end"
+  },
+  {
+   "who": "elaina",
+   "text": "它呀，变成露水，回到天上去了。",
+   "label": "sky"
+  },
+  {
+   "who": "e3Child",
+   "text": "骗人。……不过听起来挺好的。",
+   "act": "laugh"
+  }
+ ],
+ "story.dlg.client.c_e3_dawnWell": [
+  {
+   "who": "narrator",
+   "text": "天刚亮，井边又是那两位老人。今天谁也没剥豆子。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "昨天夜里，你听见北门那边的动静没有？"
+  },
+  {
+   "who": "e3OldB",
+   "text": "听见了。小门开过一回，门闩响得很轻。"
+  },
+  {
+   "who": "e3OldB",
+   "text": "城墙上还有人喊了一嗓子，喊得挺急。",
+   "if": "var:ep3_called"
+  },
+  {
+   "who": "e3OldA",
+   "text": "……是卫兵家那孩子吧。"
+  },
+  {
+   "who": "e3OldB",
+   "text": "一大早，岗上就只剩老的那个了。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "先是妹妹，现在是哥哥。那一家子……"
+  },
+  {
+   "who": "e3OldB",
+   "text": "说不定天黑之前就回来了。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "你年轻的时候，也是这么说的。"
+  },
+  {
+   "who": "narrator",
+   "text": "辘轳吱呀地转着。两个人都没再开口。"
+  }
+ ],
+ "story.dlg.client.c_e3_dawnHush": [
+  {
+   "who": "e3OldB",
+   "text": "……看这天色，要下雨了。"
+  },
+  {
+   "who": "e3OldA",
+   "text": "……嗯，是要下雨了。"
+  }
+ ],
+ "story.dlg.client.c_e3_ash": [
+  {
+   "who": "narrator",
+   "text": "火盆早就冷了。伊蕾娜伸手碰了碰里面的灰。"
+  },
+  {
+   "who": "narrator",
+   "text": "灰底下还有几片没烧透的花瓣，一碰就碎成灰白的屑，被风卷走了。",
+   "if": "!var:ep3_kept",
+   "do": "e3:town.ashFlakes"
+  },
+  {
+   "who": "narrator",
+   "text": "还有一小角布。上面绣的白花，只剩下半朵。",
+   "if": "!var:ep3_kept"
+  },
+  {
+   "who": "narrator",
+   "text": "只是灰而已。斗篷底下，那束花还在。",
+   "if": "var:ep3_kept",
+   "do": "e3:town.ashFlakes"
+  },
+  {
+   "who": "elaina",
+   "text": "（昨晚的火，是我点的。）",
+   "if": "var:ep3_lit=her"
+  }
+ ],
+ "story.dlg.client.c_e3_helmet": [
+  {
+   "who": "narrator",
+   "text": "桌边的木桩上挂着一顶头盔。是那个年轻卫兵的，系带松松地垂着。",
+   "choices": [
+    {
+     "text": "把系带挽好",
+     "goto": "tuck",
+     "do": "e3:town.strap=1"
+    },
+    {
+     "text": "不去碰它",
+     "goto": "leave"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜把系带绕了两圈，塞进盔沿里。",
+   "label": "tuck",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜把手收了回来。系带在风里轻轻晃着。",
+   "label": "leave"
+  }
+ ],
+ "story.dlg.flowers.dawnGate": [
+  {
+   "who": "seniorGuard",
+   "text": "哟，早啊。这么早就要走了？",
+   "act": "wave"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "昨天逛得怎么样？这国家不大，也没什么好看的吧。",
+   "choices": [
+    {
+     "text": "很好的国家",
+     "goto": "fib",
+     "do": "set:ep3_dawn=fib"
+    },
+    {
+     "text": "老实说，有点闷",
+     "goto": "truth",
+     "do": "set:ep3_dawn=truth"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "哪里的话，很好的国家。",
+   "label": "fib"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "哈哈，你这副表情，可不像是这么想的。",
+   "act": "laugh",
+   "goto": "junior"
+  },
+  {
+   "who": "elaina",
+   "text": "……老实说，有点闷。",
+   "label": "truth"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "哈哈，说得好。住在这儿的人也这么想，只是不说。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "……昨天那位年轻的卫兵呢？",
+   "label": "junior"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "他啊，昨天傍晚请了假，说夜里就回来。到现在也没见人影。",
+   "act": "think"
+  },
+  {
+   "who": "elaina",
+   "text": "（昨晚我喊了他。他没有回头。）",
+   "if": "var:ep3_called"
+  },
+  {
+   "who": "elaina",
+   "text": "（昨晚北门外的那盏灯……）",
+   "if": "!var:ep3_called"
+  },
+  {
+   "who": "elaina",
+   "text": "我也该动身了。谢谢您这两天的照顾。"
+  },
+  {
+   "who": "seniorGuard",
+   "text": "一路顺风。今天的云有点重，路上当心些。"
+  },
+  {
+   "who": "elaina",
+   "text": "（下一个国家不急。走之前，还有个地方要去。）"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_sill": "去孩子的窗前看看",
+ "story.quests.flowers.steps.c_e3_dawnWell": "井边的老人又在说话",
+ "story.quests.flowers.steps.c_e3_ash": "北门外的火盆",
+ "story.quests.flowers.steps.c_e3_helmet": "岗哨边的头盔",
+ "story.prompt.c_e3_ash": "摸一摸火盆里的灰",
+ "story.dlg.client.c_e3_prints": [
+  {
+   "who": "narrator",
+   "text": "大路边的草被踩倒了一行。是靴印，一直延伸到树林里。"
+  },
+  {
+   "who": "elaina",
+   "text": "（昨晚那盏灯，就是往这边去的。）"
+  }
+ ],
+ "story.dlg.client.c_e3_quiet": [
+  {
+   "who": "narrator",
+   "text": "林子里听不见一声鸟叫。蓝铃花都合着，像是还没有醒。"
+  },
+  {
+   "who": "elaina",
+   "text": "（昨天那些光柱，一束也没有了。）"
+  }
+ ],
+ "story.dlg.client.c_e3_vines": [
+  {
+   "who": "narrator",
+   "text": "林道上横着藤蔓，粗的细的绞在一起，从这棵树爬到那棵树。"
+  },
+  {
+   "who": "elaina",
+   "text": "……昨天来的时候，这里明明什么都没有。"
+  }
+ ],
+ "story.dlg.client.c_e3_vineWind": [
+  {
+   "who": "narrator",
+   "text": "风吹过去，藤蔓一动不动，连叶子都没有晃。"
+  },
+  {
+   "who": "elaina",
+   "text": "（风也普通了。昨天那股吓人的劲头，不知道去了哪里。）"
+  }
+ ],
+ "story.dlg.client.c_e3_vineFire": [
+  {
+   "who": "narrator",
+   "text": "藤蔓被火燎黑了一截，蜷了起来，让出一道缝。"
+  }
+ ],
+ "story.dlg.client.c_e3_vineBack": [
+  {
+   "who": "narrator",
+   "text": "身后传来细细的声响。焦黑的地方，已经冒出了新芽。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……是活的。）"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_prints": "跟着靴印走",
+ "story.quests.flowers.steps.c_e3_vines": "穿过林道",
+ "story.ui.e3_vineHint": "藤蔓拦住了路：第一道可以从树干旁绕过去，第二道中间挂得高，可以从底下穿过。",
+ "story.dlg.client.c_e3_crunch": [
+  {
+   "who": "narrator",
+   "text": "每走一步，脚下都沙沙地碎开。花瓣脆得像旧纸，香味却还是甜的。"
+  },
+  {
+   "who": "narrator",
+   "text": "所有的花都垂着头，朝着同一个方向。"
+  }
+ ],
+ "story.dlg.flowers.field": [
+  {
+   "who": "narrator",
+   "text": "一个是那个女孩。另一个，是昨天在城门口拿走花束的年轻卫兵。他没穿制服，正对着她笑。"
+  },
+  {
+   "who": "brother",
+   "text": "终于找到你了。"
+  },
+  {
+   "who": "narrator",
+   "text": "他握着女孩的手。女孩没有回握。"
+  },
+  {
+   "who": "narrator",
+   "text": "藤蔓从她的袖口和领口攀出来，像花茎一样，一直缠到肩上。她的腰以下，裹在一朵大得出奇的红花里。"
+  },
+  {
+   "who": "narrator",
+   "text": "她睁着眼睛，望着天空。整片褪了色的花海里，只有那一朵还红着。"
+  },
+  {
+   "who": "narrator",
+   "text": "年轻人的脚边也缠着藤蔓。他好像一点也不在意。"
+  },
+  {
+   "who": "brother",
+   "text": "你看，这么好的地方，只有你一个人知道，多可惜。"
+  },
+  {
+   "who": "brother",
+   "text": "等着吧，我去把大家都带过来。整个国家的人。大家都会喜欢这里的。"
+  },
+  {
+   "who": "narrator",
+   "text": "女孩没有回答。他也没有在等她回答。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……就像一朵花。除了被人看着，什么也做不了。）"
+  }
+ ],
+ "story.dlg.client.c_e3_him": [
+  {
+   "who": "elaina",
+   "text": "……你好。"
+  },
+  {
+   "who": "brother",
+   "text": "嗯？……啊，是有点冷。把我的外套给你吧。"
+  },
+  {
+   "who": "narrator",
+   "text": "他是对着女孩说的。女孩一动不动。",
+   "if": "var:ep3_wreath",
+   "choices": [
+    {
+     "text": "碰一碰他头上的花冠",
+     "goto": "touch",
+     "do": "e3:field.wreathPetal"
+    },
+    {
+     "text": "退开",
+     "goto": "back"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "他是对着女孩说的。女孩一动不动。",
+   "if": "!var:ep3_wreath",
+   "goto": "back"
+  },
+  {
+   "who": "narrator",
+   "text": "指尖刚碰到，一片灰白的花瓣就从花冠上断了下来。",
+   "label": "touch"
+  },
+  {
+   "who": "elaina",
+   "text": "（昨天，是我编的。）",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜退开了一步。",
+   "label": "back"
+  }
+ ],
+ "story.dlg.client.c_e3_greyWind": [
+  {
+   "who": "narrator",
+   "text": "风卷起一片灰白的碎屑，像烧过的灰。花一朵也没有动。"
+  }
+ ],
+ "story.dlg.client.c_e3_greyWater": [
+  {
+   "who": "narrator",
+   "text": "水顺着花瓣滑下去，渗进了土里。花没有喝。"
+  }
+ ],
+ "story.dlg.client.c_e3_greyFire": [
+  {
+   "who": "narrator",
+   "text": "火苗落在花上，什么也没有点着，自己熄了。"
+  }
+ ],
+ "story.dlg.client.c_e3_greyRewind": [
+  {
+   "who": "narrator",
+   "text": "落在地上的花瓣一片一片浮起来，回到了那朵红花上。别的，什么都没有变。"
+  },
+  {
+   "who": "elaina",
+   "text": "（溯光只能让坏掉的东西复原。……可她不是坏掉了。她是在长。）"
+  }
+ ],
+ "story.dlg.client.c_e3_greyThread": [
+  {
+   "who": "narrator",
+   "text": "星线搭上他腿上的藤蔓，又滑了下来。"
+  },
+  {
+   "who": "brother",
+   "text": "谢谢你。不过不用了，我在这儿挺好的。"
+  }
+ ],
+ "story.dlg.client.c_e3_lay": [
+  {
+   "who": "narrator",
+   "text": "伊蕾娜把斗篷底下那束花拿出来，放在女孩面前。灰色的花海里，多了一点颜色。",
+   "do": "set:ep3_laid=true"
+  }
+ ],
+ "story.dlg.client.c_e3_leave": [
+  {
+   "who": "mother",
+   "text": "（遇上危险，先让自己平安离开。）"
+  },
+  {
+   "who": "elaina",
+   "text": "……嗯。我知道。"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_crunch": "走进灰色的花海",
+ "story.quests.flowers.steps.c_e3_try": "试试能做的事，或者离开",
+ "story.ui.e3_landHint": "从扫帚上下来，走过去。",
+ "story.ui.e3_tryHint": "能试的都可以落地试试。想离开的时候，飞走就好。",
+ "story.ui.e3_himVerb": "走近他",
+ "story.ui.e3_layVerb": "放下花束",
+ "story.dlg.flowers.walker": [
+  {
+   "who": "narrator",
+   "text": "雨点落下来的时候，她正飞过一片空荡荡的草原。"
+  },
+  {
+   "who": "narrator",
+   "text": "灰蒙蒙的前方，有个影子在动。是个人，看不清是男是女，也看不出年纪，正一步一步地朝着什么地方走去。"
+  },
+  {
+   "who": "narrator",
+   "text": "那人用两只手臂小心地抱在怀里的，是一束花。"
+  }
+ ],
+ "story.dlg.client.c_e3_walkerLand": [
+  {
+   "who": "narrator",
+   "text": "伊蕾娜在路边落了下来。"
+  },
+  {
+   "who": "narrator",
+   "text": "那人没有抬头，抱着花，一步一步往前走，从她身边走了过去。"
+  },
+  {
+   "who": "elaina",
+   "text": "……"
+  }
+ ],
+ "story.dlg.client.c_e3_flyon": [
+  {
+   "who": "elaina",
+   "text": "（雨要下大了。）"
+  }
+ ],
+ "story.quests.flowers.steps.c_e3_flyon": "继续飞",
+ "story.dlg.flowers.paper": [
+  {
+   "who": "bookseller",
+   "text": "魔法统合协会的月报，今天刚到。一份一枚铜币。",
+   "choices": [
+    {
+     "text": "先站着翻翻",
+     "goto": "browse"
+    },
+    {
+     "text": "买一份",
+     "goto": "buy"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜抽出一份，站在摊子前翻开了。",
+   "label": "browse"
+  },
+  {
+   "who": "bookseller",
+   "text": "哎哎——要看就买，不能站着白看。",
+   "act": "shake_head"
+  },
+  {
+   "who": "narrator",
+   "text": "报纸被抽了回去。"
+  },
+  {
+   "who": "elaina",
+   "text": "……小气。好吧，来一份。",
+   "goto": "coin"
+  },
+  {
+   "who": "elaina",
+   "text": "一枚铜币啊……好吧，来一份。",
+   "label": "buy"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜把铜币放在摊子上，抽出最上面的一份。",
+   "label": "coin",
+   "do": "paperCoin"
+  },
+  {
+   "who": "narrator",
+   "text": "报纸最后几页，照例登着这个月各地通过见习考试的名单。每个名字后面，都附着本人写的一小段话。"
+  }
+ ],
+ "story.dlg.flowers.paperEnd": [
+  {
+   "who": "elaina",
+   "text": "……考过了啊。",
+   "act": "laugh"
+  },
+  {
+   "who": "elaina",
+   "text": "写了这么一大段。排在她后面的人，怕是只剩一行了。"
+  },
+  {
+   "who": "elaina",
+   "text": "（我的手帕，到底也没还我。）",
+   "if": "var:ep2_handkerchief"
+  },
+  {
+   "who": "elaina",
+   "text": "（屋顶上那几个孩子……下次再比，我可不一定赢了。）",
+   "if": "var:ep2_race=won"
+  },
+  {
+   "who": "elaina",
+   "text": "（屋顶上那几个孩子，现在大概飞得更快了吧。下次再比，我可不会再输。）",
+   "if": "var:ep2_race=lost"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜把报纸折好，收进了包里。"
+  }
+ ]
+}

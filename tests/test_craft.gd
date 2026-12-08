@@ -109,6 +109,11 @@ func _float() -> void:
 ## A 6-log raft with a sail: one gust of her wind sends it running and it stays upright, no faster than the web's
 ## formula allows (each part gets ≤ SAIL.GUST m/s, then the water drag slows it).
 func _raft_gust() -> void:
+	# the breeze is pinned still: it turns with the time since boot (systems/elements/weather.gd update), so alone the
+	# gust met a helping breeze and in the suite another one; the bound below measures her gust, not the day's wind
+	var wx = g.sys("weather")
+	if wx and wx.has_method("force"):
+		wx.force({"cover": 0.36, "rain": 0.0, "warmth": 0.32, "wind": 0.0})
 	var yaw := 0.7
 	var R: Dictionary = C.build_raft(lake + Vector3(0, 0.15, 0), 6, yaw, true)
 	t.eq(R.logs.size(), 6, "raft: six logs")
@@ -137,6 +142,8 @@ func _raft_gust() -> void:
 	t.ok(vmax <= float(CraftData.SAIL.GUST) * 0.75 + 1.0, "no faster than the web gust (Δv ≤ %.2f + breeze): %.2f" % [float(CraftData.SAIL.GUST) * 0.75, vmax])
 	for p in C.assembly_of(mid):
 		C.remove_part(p)
+	if wx and wx.has_method("force"):
+		wx.force(null)
 
 
 func _thread() -> void:
@@ -193,7 +200,8 @@ func _knots() -> void:
 	# hold it just beside the other one
 	var want: Vector3 = b.global_position + (a.global_position - b.global_position).normalized() * 0.68
 	var h: Vector3 = C.hand()
-	C._hold.dist = h.distance_to(want)
+	if C.holding:
+		C._hold.dist = h.distance_to(want)
 	C.set_aim(want)
 	var seen := 0
 	for i in 90:

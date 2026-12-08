@@ -40,8 +40,15 @@ const RADIUS := 0.4
 const HEIGHT := 1.6
 ## terrain rising more than 2.2 × the horizontal step is a wall (web integrate): atan(2.2)
 const CLIFF := 1.144
+## loading guard (_hold_ground): the longest she is held standing above the land while her chunk's colliders load (s)
+const HOLD_HIGH := 5.0
 const WORLD_MASK := 1
 const PLAYER_LAYER := 2
+## The broom shaft's spring collider: along the holder's +Z like the shaft mesh (PlayerProps.broom); parked far below
+## her (in the springs' space) while she walks, so it never touches her cloth.
+const BROOM_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, 0.05))
+const TWIGS_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, -0.82))   # bundle -0.46 … -1.15
+const BROOM_COL_PARK := Vector3(0.0, -1000.0, 0.0)
 
 # ---- public state (read by other systems) ---------------------------------------------------------------------------
 var body: CharacterBody3D
@@ -74,6 +81,9 @@ var visual_pos := Vector3.ZERO
 var ground_y := 0.0
 var ground_normal := Vector3.UP
 var damage_floor = null
+## The loading guard held her this tick: the physics ground under her is still streaming in (world.ground_ready), so
+## she stands on the land's height (height_at) instead of dropping through. See _hold_ground.
+var holding := false
 
 var pos: Vector3:
 	get: return body.global_position if body else Vector3.ZERO
@@ -138,11 +148,16 @@ var mantle := {"t": 0.0, "dur": 0.6, "a": Vector3.ZERO, "b": Vector3.ZERO}
 
 var _world: Node
 var _arena: Node3D
+var _guarded := false        # _world streams its colliders (ground_ready): the loading guard is on
+var _hold_t := 0.0           # game seconds the loading guard has held her
 var _rq := PhysicsRayQueryParameters3D.new()
 var _kc := KinematicCollision3D.new()
 var _visual: Node3D          # top_level: yaw
 var _tilt: Node3D            # bank / pitch / squash
 var _broom_holder: Node3D
+var _broom_col: SpringBoneCollisionCapsule3D   # the shaft for her cloth / hair springs while she rides (else parked)
+var _twigs_col: SpringBoneCollisionCapsule3D   # the twig bundle behind her, likewise
+var _seat_lift: SeatLift                      # lifts the coat's roots over the shaft while she rides
 var _wings: Node3D
 var _prev_pos := Vector3.ZERO
 var _cur_pos := Vector3.ZERO
@@ -167,6 +182,7 @@ func setup() -> void:
 		if not G.has_sys("sky"):
 			PlayerArena.add_plain_lighting(G.world_root)
 		_world = _arena
+	_guarded = _world != _arena and _world.has_method("ground_ready")
 	stam.god = G.params.has("god")
 	_build_body()
 	broom = Broom.new(self)
@@ -250,6 +266,27 @@ func set_actor(a: Node3D) -> void:
 		if a.pose:
 			a.pose.style = "girl"
 			a.pose.strength = float(G.params.get("demeanor", ActorPose.GIRL_STRENGTH))
+		# the broom shaft as a spring collider: coat, skirt, sleeves and hair drape over it instead of through it
+		_broom_col = null
+		_twigs_col = null
+		_seat_lift = null
+		if a.springs:
+			_broom_col = SpringBoneCollisionCapsule3D.new()
+			_broom_col.name = "col_broom"
+			_broom_col.radius = 0.034
+			_broom_col.mid_height = PlayerProps.SHAFT_LEN
+			_broom_col.position = BROOM_COL_PARK
+			a.springs.add_child(_broom_col)
+			_twigs_col = SpringBoneCollisionCapsule3D.new()
+			_twigs_col.name = "col_twigs"
+			_twigs_col.radius = 0.085
+			_twigs_col.mid_height = 0.5
+			_twigs_col.position = BROOM_COL_PARK
+			a.springs.add_child(_twigs_col)
+			_seat_lift = SeatLift.new()
+			_seat_lift.name = "seat_lift"
+			a.skeleton.add_child(_seat_lift)
+			a.skeleton.move_child(_seat_lift, a.springs.get_index())   # after the pose layer, before the springs
 
 
 # ---- climbing pose (web climb.js poseClimb): hands and feet on the wall face, alternating with the climb phase ----
@@ -320,6 +357,7 @@ func use_arena(at: Vector3 = Vector3(6000, 0, 6000)) -> Vector3:
 		_arena = PlayerArena.new(at)
 		G.world_root.add_child(_arena)
 	_world = _arena
+	_guarded = false
 	teleport(Vector3(_arena.origin.x, height_at(_arena.origin.x, _arena.origin.z), _arena.origin.z))
 	return _arena.origin
 
@@ -329,6 +367,7 @@ func use_world() -> void:
 	if w == null or not w.has_method("height_at"):
 		return
 	_world = w
+	_guarded = w.has_method("ground_ready")
 	if _arena:
 		_arena.queue_free()
 		_arena = null
@@ -459,7 +498,7 @@ func take_damage(amount: float, o: Dictionary = {}) -> float:
 	if a <= 0.0:
 		return 0.0
 	hp = maxf(0.0, hp - a)
-	G.emit("player:damaged", {"amount": a, "element": o.get("element"), "from": from})
+	G.emit("player:damaged", {"amount": a, "element": o.get("element"), "from": from, "source": o.get("source")})
 	if o.get("dot", false):
 		if hp <= 0.0:
 			_die(o)
@@ -790,6 +829,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _tick(dt: float) -> void:
+	holding = false
 	invuln = maxf(0.0, invuln - dt)
 	iframes = maxf(0.0, iframes - dt)
 	lock_t = maxf(0.0, lock_t - dt)
@@ -1048,7 +1088,7 @@ func _integrate(dt: float, I: Dictionary) -> void:
 		if body.is_on_floor():
 			ground_normal = body.get_floor_normal()
 			vel.y = 0.0
-		else:
+		elif not _hold_ground(p, true, dt):
 			# no floor within the snap: she leaves the ground (coyote time to jump)
 			set_state("air")
 			coyote = COYOTE
@@ -1059,9 +1099,41 @@ func _integrate(dt: float, I: Dictionary) -> void:
 			_land(-vel.y)
 		elif ceiling and vel.y > 0.0:
 			vel.y = 0.0
+		else:
+			_hold_ground(p, false, dt)
+	p = pos
 	ground_y = ground_below(p.x, p.z, p.y) if not body.is_on_floor() else p.y
 	if body.is_on_floor():
 		ground_normal = body.get_floor_normal()
+
+
+## Loading guard: the physics ground under her (the terrain tile's heightfield, the chunk's colliders; world.ground_ready)
+## is not in yet: just after a teleport or a lake change, or on a slow machine whose frames carry several physics steps
+## before the streaming catches up. Standing, she keeps standing at her height (lifted to the land's height_at if it
+## rises under her while the heightfield is out). Falling, she falls as ever until she reaches height_at and lands there:
+## the same _land (and fall damage) the heightfield gives her at that height. Never above the ground: no hold in the air
+## or while rising, and over deep water the water takes her first (no colliders needed). Standing above the land (a
+## bridge, a roof whose chunk is still loading) she is held HOLD_HIGH game seconds at most, then comes down to the land.
+## A room floor under the terrain (a few city rooms) waits for its chunk where she is. Off ground / air states (broom,
+## glide, swim, climb) it never runs; nor in the test arena. Returns true when it held her.
+func _hold_ground(p: Vector3, standing: bool, dt: float) -> bool:
+	if not _guarded or vel.y > 0.0 or _world.ground_ready(p.x, p.z):
+		_hold_t = 0.0
+		return false
+	var land: float = _world.height_at(p.x, p.z)
+	if not standing and p.y > land + 0.02:
+		return false
+	_hold_t += dt
+	if standing and p.y > land + STEP and _hold_t > HOLD_HIGH:
+		return false
+	holding = true
+	if p.y < land and not _world.ground_ready(p.x, p.z, true):
+		body.global_position.y = land
+	if standing:
+		vel.y = 0.0
+	else:
+		_land(-vel.y)
+	return true
 
 
 ## Step onto a ledge up to STEP high that move_and_slide stopped her at.
@@ -1306,7 +1378,7 @@ func _after_move(dt: float) -> void:
 	speed = Vector2(vel.x, vel.z).length()
 	# remember a safe spot; recover from falling out of the world
 	safe_t -= dt
-	if state == "ground" and safe_t <= 0.0 and not on_slide and not world_is_water(p.x, p.z) and ground_y > sea_level() - 0.3:
+	if state == "ground" and safe_t <= 0.0 and not on_slide and not holding and not world_is_water(p.x, p.z) and ground_y > sea_level() - 0.3:
 		safe = p
 		safe_t = 0.5
 	var o: Vector3 = _arena.origin if _arena and _world == _arena else Vector3.ZERO   # (the test arena stands off the island)
@@ -1452,4 +1524,16 @@ func _process(dt: float) -> void:
 	_tilt.position = Vector3(0, step_vis, 0)
 	_tilt.rotation = Vector3(pitch, 0, bank)
 	broom.visuals(dt, _broom_holder)
+	if _broom_col and is_instance_valid(_broom_col):
+		var riding := _broom_holder.visible and on_broom
+		var hx := _broom_holder.global_transform.orthonormalized()
+		if riding:
+			_broom_col.global_transform = hx * BROOM_COL_XF
+			_twigs_col.global_transform = hx * TWIGS_COL_XF
+		elif _broom_col.position != BROOM_COL_PARK:
+			_broom_col.position = BROOM_COL_PARK
+			_twigs_col.position = BROOM_COL_PARK
+		_seat_lift.w = Broom.damp(_seat_lift.w, 1.0 if riding else 0.0, 10.0, dt)
+		if _seat_lift.w > 0.001:
+			_seat_lift.shaft = (actor as Actor).skeleton.global_transform.affine_inverse() * hx
 	PlayerProps.wings_update(_wings, dt, gliding, bank, wings_lift)

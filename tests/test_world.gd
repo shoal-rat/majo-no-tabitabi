@@ -1,6 +1,6 @@
 extends RefCounted
 ## systems/world: heights match the web build's heightAt, anchors resolve, chunks stream in and out, colliders stop a
-## ray, the flooded trial lake swaps in. Needs a bake in assets/world (node tools/bake/bake.mjs).
+## ray, the flooded trial lake swaps in, settle pins a place's ground. Needs a bake in assets/world (node tools/bake/bake.mjs).
 
 
 func run(t) -> void:
@@ -83,6 +83,166 @@ func run(t) -> void:
 	w.set_flooded(false)
 	t.ok(absf(w.height_at(lc.x, lc.z) - dry) < 0.001, "dry again")
 	t.eq(w.water_level_at(-1100, 320), 35.894, "reed tarn pool level")
+	# the rooms' hearth fire (web journey-rooms.js): lit in the room she stands in, at its hearth, 17.5 cd / PI
+	var Hh = load("res://systems/world/hearths.gd")
+	t.eq(Hh.room_at(Vector3(2051, 24.2, -31)), 1, "Fran's parlour is a hearth room")
+	t.eq(Hh.room_at(Vector3(2051, 40.0, -31)), -1, "not on her roof")
+	var hh = w._hearth
+	hh.update(Vector3(2051, 24.2, -31), 0.0)
+	t.ok(hh.light.visible and hh.light.position.distance_to(Vector3(2055, 25.65, -41.1)) < 0.01, "hearth light at Fran's hearth (%s)" % str(hh.light.position))
+	t.ok(absf(hh.light.light_energy - 17.5 / PI) < 0.01 and absf(hh.light.omni_attenuation - 1.55) < 1e-4, "hearth light 17.5 cd, decay 1.55")
+	hh.update(Vector3(0, 30, 0), 0.0)
+	t.ok(not hh.light.visible, "hearth light off outside the rooms")
+	# lamp pools by night (web light r3): the baked lantern materials, one lamp per compact vertex cluster, the map
+	var Lp = load("res://systems/world/lamps.gd")
+	var lrows: Array = w._mat_rows.filter(func(r): return r is Dictionary and Lp.is_lamp_row(r))
+	t.ok(lrows.size() >= 8, "lamp pools: the web's lantern materials found (%d)" % lrows.size())
+	var lm = Lp.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.5, 0.7, 0.5)
+	var lmi := MeshInstance3D.new()
+	var pane := BoxMesh.new()
+	pane.size = Vector3(3.0, 2.0, 0.05)   # a window sheet: not a lantern
+	var amesh := ArrayMesh.new()
+	amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box.get_mesh_arrays())
+	var parr := pane.get_mesh_arrays()
+	var pv: PackedVector3Array = parr[Mesh.ARRAY_VERTEX]
+	for i in pv.size():
+		pv[i] += Vector3(20, 0, 0)
+	parr[Mesh.ARRAY_VERTEX] = pv
+	amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parr)
+	lmi.mesh = amesh
+	w.root.add_child(lmi)
+	lmi.global_position = Vector3(5000, 33, 5000)
+	lm.cluster(lmi, 0, Vector3(2.4, 1.09, 0.26))
+	lm.cluster(lmi, 1, Vector3(2.4, 1.09, 0.26))
+	t.eq(lm.lamps.size(), 1, "lamp pools: the lantern is a lamp, the pane is not")
+	if lm.lamps.size() == 1:
+		t.ok(Vector3(lm.lamps[0][0], lm.lamps[0][1], lm.lamps[0][2]).distance_to(Vector3(5000, 33, 5000)) < 0.05, "lamp at the lantern's centre")
+		t.ok(absf(lm.lamps[0][3] - minf(6.0, 2.4 + 0.7 * 3.0)) < 0.01, "lamp reach 2.4 + 3 x size")
+	var lpc: Vector3 = Lp.lamp_colour(Vector3(2.4, 1.09, 0.26), 0.7)
+	t.ok(lpc.x > lpc.y and lpc.y > lpc.z and lpc.y <= 0.78 * lpc.x + 1e-4, "pool colour pushed toward amber (%s)" % lpc)
+	lm._t = 5.0
+	lm.update(Vector3(5000, 33, 5000), 1.0, 0.016, w)
+	t.ok(lm.night_k > 0.99 and lm.used >= 1 and lm.bakes >= 1, "night: the map is baked (used %d, bakes %d)" % [lm.used, lm.bakes])
+	var lbox: Vector4 = RenderingServer.global_shader_parameter_get("mv_lamp_box") if RenderingServer.global_shader_parameter_get("mv_lamp_box") != null else lm._box
+	var lu := Vector2((5000.0 - lbox.x) * lbox.z, (5000.0 - lbox.y) * lbox.z)
+	var lpx: Color = lm._img.get_pixel(int(lu.x * 128.0), int(lu.y * 128.0))
+	t.ok(lpx.r > 1.0 and absf(lpx.a / (lpx.r * 0.2126 + lpx.g * 0.7152 + lpx.b * 0.0722) - 33.0) < 0.5, "pool under the lantern, lamp height in alpha (%s)" % lpx)
+	lm.update(Vector3(5000, 33, 5000), 0.0, 0.016, w)
+	t.ok(lm.night_k == 0.0, "day: no pools")
+	lmi.queue_free()
+
+	# settle pins a place's colliders: with the camera (and her) at the city gate, 4.3 km off, the next frames' scans keep
+	# the trial ground's heightfield and chunk bodies, so the teleport after a settle finds ground (ground_ready)
+	var ft: Vector3 = w.anchor("franTrial")
+	w.settle(ft)
+	await t.frames(3)
+	t.ok(w.ground_ready(ft.x, ft.z), "settle pins the trial ground's physics while the camera is at the gate")
+	t.ok(not w.ground_ready(0.0, 0.0), "ground_ready: nothing streamed in at the island's middle")
+	t.ok(w.ground_ready(9000.0, 9000.0), "ground_ready: off the baked square there is nothing to wait for")
+	_casters(t, w)
+	await _source_material(t, g, w)
+
+
+## Sun-shadow casters (render/cast_gate.gdshaderinc, web flora.js): trees and rocks carry the shader gate's kind, plants
+## never cast, a block box behind the camera or out of reach leaves the shadow pass; cast_gate off = the old casting.
+func _casters(t, w) -> void:
+	t.ok(w._cast_kind("flora_broad5") == 1 and w._cast_kind("flora_boulder2") == 2 and w._cast_kind("flora_flower1") == -1
+		and w._cast_kind("im_siteTree_birch_7") == 0, "cast kinds: tree 1, rock 2, plant -1, site props 0")
+	var bx := AABB(Vector3(100, 0, -10), Vector3(20, 10, 20))
+	t.ok(absf(w._cast_box_dist(bx, Vector3(80, 50, 0)) - 20.0) < 1e-4 and w._cast_box_dist(bx, Vector3(110, 0, 0)) == 0.0,
+		"cast box: xz distance to the box")
+	t.ok(w._cast_box_out(bx, Vector4(-1, 0, 0, 90)) and not w._cast_box_out(bx, Vector4(1, 0, 0, -110)),
+		"cast box: wholly outside a plane / straddling it")
+	var plant: MultiMeshInstance3D = null
+	var tree: MultiMeshInstance3D = null
+	for key in w._instances:
+		for m in w._instances[key].get_children():
+			if m is MultiMeshInstance3D:
+				if plant == null and w._cast_kind(String(m.name)) == -1:
+					plant = m
+				if tree == null and w._cast_kind(String(m.name)) == 1:
+					tree = m
+	t.ok(plant != null and plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "plant blocks cast no shadow")
+	t.ok(tree != null and float(tree.get_instance_shader_parameter("mv_cast_kind")) == 1.0, "tree blocks carry the gate's kind")
+	if plant == null or tree == null:
+		return
+	var h: Node = tree.get_parent()
+	h.set_meta("cast", false)
+	w._cast_block(tree)
+	t.ok(tree.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a tree block whose chunk is out of view casts nothing")
+	w.cast_gate = false
+	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and tree.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		"cast_gate off: every block casts again")
+	w.cast_gate = true
+	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "cast_gate back on: plants off again")
+
+
+## set_source_material (K5, chapter three's flower sea): one source's instances drawn with a given material, loaded
+## chunks at once and later ones as they load; null gives them their own back.
+func _source_material(t, g, w) -> void:
+	var at := Vector3(-1330.0, 0.0, 262.0)
+	at.y = w.height_at(at.x, at.z) + 1.0
+	await _view(t, g, at)
+	w.settle(at)
+	var heads := func() -> Array:
+		var out := []
+		for key in w._instances:
+			var h = w._instances[key]
+			if h is Node3D:
+				for c in h.get_children():
+					if c is MultiMeshInstance3D and str(w._protos.get(String(c.name), {}).get("source", "")) == "flowerSea:heads":
+						out.append(c)
+		return out
+	var before: Array = heads.call()
+	t.ok(before.size() > 0, "the flower sea's heads are loaded at the field (%d blocks)" % before.size())
+	if before.is_empty():
+		return
+	var m := StandardMaterial3D.new()
+	w.set_source_material("flowerSea:heads", m)
+	t.ok(heads.call().all(func(c): return c.material_override == m), "set_source_material: every loaded heads block takes it")
+	t.eq(w.source_material("flowerSea:heads"), m, "and it is kept for chunks that load later")
+	w._drop_instances(String(before[0].get_parent().name).trim_prefix("inst_"))
+	await t.frames(2)
+	w.settle(at)
+	await t.frames(2)
+	var again: Array = heads.call()
+	t.ok(again.size() > 0 and again.all(func(c): return c.material_override == m), "a reloaded chunk takes it too (%d blocks)" % again.size())
+	w.set_source_material("flowerSea:heads", null)
+	# their own: each block's "wm" row as the world gives it now (a quality change may have rebuilt the cached material
+	# since the test began), or none
+	var own_now: Array = heads.call().filter(func(c): return c.material_override != w._own_material(c))
+	t.ok(own_now.is_empty(), "null: their own material again (%d blocks differ)" % own_now.size())
+	t.eq(w.source_material("flowerSea:heads"), null, "and nothing kept")
+	_source_look(t, w, heads)
+
+
+## set_source_look (the look's flower-sea heads): another mesh, its own material and no shadow for one source's blocks;
+## set_source_material still overrides on top; null gives the bake's mesh, material and shadow back. The look's own
+## (when the look system runs) is put back at the end.
+func _source_look(t, w, heads: Callable) -> void:
+	var had: Array = w.source_look("flowerSea:heads")
+	var blocks: Array = heads.call()
+	if blocks.is_empty():
+		return
+	var mesh := BoxMesh.new()
+	var own := StandardMaterial3D.new()
+	w.set_source_look("flowerSea:heads", mesh, own, false)
+	t.ok(heads.call().all(func(c): return c.multimesh.mesh == mesh and c.material_override == own \
+		and c.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), "set_source_look: mesh, own material, no shadow")
+	t.eq(w._own_material(blocks[0]), own, "the look's material is the blocks' own")
+	var story := StandardMaterial3D.new()
+	w.set_source_material("flowerSea:heads", story)
+	t.ok(heads.call().all(func(c): return c.material_override == story and c.multimesh.mesh == mesh), "a story material goes on top")
+	w.set_source_material("flowerSea:heads", null)
+	t.ok(heads.call().all(func(c): return c.material_override == own), "and comes off to the look's own")
+	w.set_source_look("flowerSea:heads", null)
+	var baked: Array = heads.call()
+	t.ok(baked.all(func(c): return c.multimesh.mesh != mesh and c.multimesh.mesh != null \
+		and c.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and c.material_override == w._own_material(c)), "null: the bake's mesh, material and shadow again")
+	if had.size() == 3:
+		w.set_source_look("flowerSea:heads", had[0], had[1], had[2])
 
 
 ## The game streams around its camera, which follows the player: take her (and so the camera) to where the test is about

@@ -37,14 +37,15 @@ func run(t) -> void:
 	var silent := []
 	for n in BURSTS:
 		var before: int = fx.stats().particle_fires
-		fx.burst(n, at, {"dir": Vector3(0, 0, -1), "color": 0xffd27a if n == "magic_circle" else null})
+		# explosion in a non-fire colour (the blast + kit layers: fireball, dome); explosion_big stays thermal
+		fx.burst(n, at, {"dir": Vector3(0, 0, -1), "color": 0xffd27a if n in ["magic_circle", "explosion"] else null})
 		if fx.stats().particle_fires <= before:
 			silent.append(n)
 	t.eq(silent, [], "every burst starts particle nodes")
 	var st: Dictionary = fx.stats()
 	t.eq(st.bursts, BURSTS.size(), "stats counts the live bursts")
 	t.ok(st.particles_live > 100, "particles live after the bursts (%d)" % st.particles_live)
-	t.ok(st.lights > 0 and st.lights <= 8, "flash lights pooled (%d live, cap 8)" % st.lights)
+	t.ok(st.lights > 0 and st.lights <= 4, "flash lights pooled (%d live, cap 4 as the web)" % st.lights)
 	t.ok(st.shapes > 0, "explosion fireball / dome shapes (%d)" % st.shapes)
 	t.ok(st.segments > 0, "thunder arcs drew segments (%d)" % st.segments)
 	t.ok(st.marks > 0, "bursts on the ground left marks (%d)" % st.marks)
@@ -93,19 +94,22 @@ func run(t) -> void:
 	t.eq(fx.stats().emitters, 0, "all emitters removed")
 
 	# flames: cells, count, hide by strength 0
+	var fh0: int = fx.stats().flames
 	var fl = fx.flames(420)
 	t.ok(fl != null, "flames handle")
 	for i in 30:
 		fl.set_cell(i, at + Vector3(i * 0.5, 0, 0), 1.2, 0.8)
 	t.eq(fl.count, 30, "flames count follows the cells set")
 	fl.set_cell(5, at, 1.2, 0.0)
+	fl.set_cell(6, at, 0.7, 0.9, 0, 1.8)
+	t.eq(fl._last2[6], Vector2(0, 1.8), "a web tongue keeps its layer and height / width")
 	fl.count = 10
 	t.eq(fl.count, 10, "flames count settable")
-	t.eq(fx.stats().flames, 1, "flames counted")
+	t.eq(fx.stats().flames, fh0 + 1, "flames counted")
 	fl.remove()
 	fl.remove()
 	fl.set_cell(1, at, 1.0, 1.0)
-	t.eq(fx.stats().flames, 0, "flames removed")
+	t.eq(fx.stats().flames, fh0, "flames removed")
 
 	# decals: every style, settable fields, remove with fade
 	var styles := ["puddle", "charged", "icesheet", "frost", "mud", "lava", "steam", "scorch", "char", "disc"]
@@ -185,6 +189,37 @@ func run(t) -> void:
 	fx.bolt(at + Vector3(0, 12, 0), at, {"color": 0xb98cff, "branches": 3, "ground_radius": 3.0})
 	t.ok(fx.stats().segments > 20, "bolt drew a jagged channel with branches (%d)" % fx.stats().segments)
 	fx.flash(at, Color.WHITE, 4.0, 0.25, 12.0)
+	# the web's flash budget (fx/lights.js budgetCandela + reach cap): 220 cd -> ~80, 35 m; decay 2; energy cd / PI
+	var Lt = load("res://systems/fx/lights.gd")
+	t.ok(absf(Lt.budget_cd(20.0) - 20.0) < 1e-4, "flash budget linear to 30 cd")
+	t.ok(absf(Lt.budget_cd(220.0) - 79.8) < 0.1, "flash budget 220 cd -> 79.8")
+	t.ok(absf(Lt.budget_cd(500.0) - 100.4) < 0.2, "flash budget 500 cd -> ~100")
+	t.ok(absf(Lt.flash_reach(Lt.budget_cd(220.0), 40.0) - 34.6) < 0.1, "flash reach 6 + 3.2 sqrt(cd)")
+	t.ok(absf(Lt.flash_reach(16.0, 8.0) - 8.0) < 1e-4, "flash reach never past the asked range")
+	fx.lights.clear()
+	fx.flash_cd(at, Color.WHITE, 220.0, 0.5, 40.0)
+	var fn: OmniLight3D = fx.lights._flash[0].node
+	t.ok(absf(fn.light_energy - 79.8 / PI) < 0.05, "flash_cd energy = budget / PI (%.2f)" % fn.light_energy)
+	t.ok(absf(fn.omni_range - 34.6) < 0.1, "flash_cd range capped (%.1f m)" % fn.omni_range)
+	t.ok(absf(fn.omni_attenuation - 2.0) < 1e-4, "flash_cd falloff decay 2 (three)")
+	for i in 5:
+		fx.flash_cd(at, Color.WHITE, 30.0, 0.5, 12.0)
+	t.eq(fx.lights.counts(), 4, "four flashes at most; a new one takes the dimmest")
+	fx.lights.clear()
+	# a fire-coloured big blast is thermal: no fireball / dome shapes (web thermalBlast); another colour keeps them
+	var sh0: int = fx.stats().shapes
+	fx.burst("explosion_big", at, {"color": Color("ff7a2a")})
+	t.eq(fx.stats().shapes, sh0, "thermal explosion_big draws no fireball or dome")
+	# its bloom is flame cards (web flames.js burst): 3 fat tongues + 8 licking ones, gone after ~1.1 s
+	var bl0: int = fx.flames_mod.bloom_count()
+	t.ok(bl0 >= 11, "thermal explosion_big blooms flame tongues (%d)" % bl0)
+	fx.step(0.3)
+	t.ok(fx.flames_mod.bloom_count() == bl0, "bloom tongues still up at .3 s")
+	fx.step(1.0)
+	t.eq(fx.flames_mod.bloom_count(), 0, "bloom tongues gone by 1.3 s")
+	sh0 = fx.stats().shapes
+	fx.burst("explosion_big", at, {"color": 0x8a3cff})
+	t.ok(fx.stats().shapes > sh0, "a dark explosion_big keeps its fireball and dome")
 	var li = fx.light(at, 0xff8a3a, 3.0, 10.0)
 	li.pos = at + Vector3.UP
 	li.energy = 5.0

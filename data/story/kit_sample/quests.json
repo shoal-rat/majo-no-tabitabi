@@ -1,0 +1,24 @@
+{
+  "note": "The story kit's sample (systems/story/kit/): a side quest on Fran's meadow with one step of every kit kind. Off unless --kit_sample is given (tests: layer.force.kit_sample). Text: data/locales_client/kit_sample.json.",
+  "c_kitSample": {"main": false, "requires": "param:kit_sample", "autostart": true, "steps": [
+    {"id": "c_kitChoose", "kind": "choose", "anchor": "c_kitStone", "prompt": "c_kitSit", "dlg": "c_kitChoose", "var": "kit_sample_pace", "values": ["slow", "quick"], "card": {"day": 4, "of": 30, "season": "spring"}, "season": "spring", "clue": "c_kitClueStone"},
+    {"id": "c_kitCast", "kind": "cast_at", "prop": "c_kitPost", "element": "wind", "r": 0.6, "times": 2, "lines": {"done": "c_kitCastDone"}, "add": {"kit_sample_tries": 1}},
+    {"id": "c_kitBottle", "kind": "cast_at", "prop": "c_kitBottle", "element": "wind", "want": "rattled", "lines": {"toppled": "c_kitBottleTop", "done": "c_kitBottleDone"}},
+    {"id": "c_kitCarry", "kind": "carry_to", "prop": "c_kitCrate", "anchor": "c_kitPile", "r": 2.0, "clue": "c_kitClueCrate"},
+    {"id": "c_kitTie", "kind": "tie", "props": ["c_kitLogA", "c_kitLogB"]},
+    {"id": "c_kitRewind", "kind": "rewind", "prop": "c_kitJar", "r": 3.0},
+    {"id": "c_kitEcho", "kind": "rewind", "offer": "kit_echo", "anchor": "c_kitEcho", "lines": {"done": "c_kitEchoDone"}},
+    {"id": "c_kitTrail", "kind": "follow_trail", "points": ["c_kitT1", "c_kitT2", "c_kitT3", "c_kitT4"], "r": 3.0, "trail": "steps", "card": {"day": 5, "of": 30, "season": "summer", "text": "story.kit_sample.cal5"}, "season": "summer"},
+    {"id": "c_kitListen", "kind": "listen", "anchor": "c_kitBench", "r": 7.0, "dlg": "c_kitListen", "lines": {"interrupt": "c_kitListenStop"}, "clue": "c_kitClueTalk"},
+    {"id": "c_kitGuide", "kind": "follow_trail", "npc": "fran", "broom": true, "points": ["c_kitG1", {"at": "c_kitG2", "stop": 1.0}, "c_kitG3"], "r": 4.0, "wait": 22.0},
+    {"id": "c_kitDeduce", "kind": "deduce", "board": "c_kitBoard", "anchor": "c_kitG3", "prompt": "c_kitThink"},
+    {"id": "c_kitLead", "kind": "lead", "npc": "fran", "points": ["c_kitL1"], "anchor": "c_kitStone", "r": 6.0, "gap": 2.5, "bumps": ["c_kitAwning"], "bump_r": 1.6},
+    {"id": "c_kitEnd", "kind": "object", "anchor": "c_kitStone", "prompt": "c_kitSit", "dlg": "c_kitEnd", "set": {"kit_sample_done": true}}
+  ]},
+  "c_kitWays": {"main": false, "requires": "param:kit_sample", "note": "The layer's own kinds for the route driver's test (tests/story/kit_route.gd); the test starts it.", "steps": [
+    {"id": "c_kitWaysReach", "kind": "reach", "anchor": "c_kitT2", "r": 6.0},
+    {"id": "c_kitWaysVisit", "kind": "visit", "points": ["c_kitT3", "c_kitT4"], "r": 5.0},
+    {"id": "c_kitWaysTalk", "kind": "talk", "anchor": "c_kitBench", "prompt": "c_kitSit", "dlg": "c_kitWaysTalk"},
+    {"id": "c_kitWaysFlag", "kind": "flag", "flag": "kit_sample_ways", "anchor": "c_kitStone"}
+  ]}
+}

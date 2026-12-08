@@ -1,0 +1,916 @@
+{
+ "inserts": [
+  {
+   "quest": "apprentice",
+   "after": "book",
+   "steps": [
+    {
+     "id": "c_e1_results",
+     "kind": "talk",
+     "npc": "exam",
+     "anchor": "townWitch",
+     "scene": "ep1_01",
+     "hour": "afternoon"
+    },
+    {
+     "id": "c_e1_walkHome",
+     "kind": "reach",
+     "anchor": "c_e1_corner",
+     "r": 7
+    },
+    {
+     "id": "c_e1_pinwheel",
+     "kind": "talk",
+     "npc": "c_e1_child",
+     "anchor": "c_e1_corner",
+     "scene": "ep1_01"
+    },
+    {
+     "id": "c_e1_dinner",
+     "kind": "talk",
+     "npc": "mother",
+     "anchor": "c_e1_yardMother",
+     "scene": "ep1_01",
+     "hour": "dusk"
+    },
+    {
+     "id": "c_e1_room",
+     "kind": "object",
+     "anchor": "c_e1_window",
+     "prompt": "c_e1_shelf",
+     "scene": "ep1_01",
+     "hour": "night"
+    },
+    {
+     "id": "c_e1_tea",
+     "kind": "talk",
+     "npc": "mother",
+     "anchor": "c_e1_teaMother",
+     "scene": "ep1_01"
+    }
+   ]
+  },
+  {
+   "quest": "apprentice",
+   "after": "refusal",
+   "steps": [
+    {
+     "id": "c_e1_herbs",
+     "kind": "talk",
+     "npc": "c_e1_herbalist",
+     "anchor": "c_e1_herbShop",
+     "scene": "ep1_02"
+    },
+    {
+     "id": "c_e1_vane",
+     "kind": "talk",
+     "npc": "c_e1_clockWitch",
+     "anchor": "c_e1_clockWitch",
+     "scene": "ep1_02"
+    },
+    {
+     "id": "c_e1_gossip",
+     "kind": "object",
+     "anchor": "c_e1_gossipSpot",
+     "prompt": "c_e1_gossip",
+     "scene": "ep1_02"
+    }
+   ]
+  },
+  {
+   "quest": "apprentice",
+   "before": "request",
+   "steps": [
+    {
+     "id": "c_e1_forest",
+     "kind": "reach",
+     "anchor": "c_e1_forestEdge",
+     "r": 12
+    },
+    {
+     "id": "c_e1_butterflies",
+     "kind": "object",
+     "anchor": "c_e1_rest0",
+     "prompt": "c_e1_butterflies",
+     "scene": "ep1_03"
+    }
+   ]
+  },
+  {
+   "quest": "apprentice",
+   "after": "chores",
+   "steps": [
+    {
+     "id": "c_e1_day1",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_tableFran",
+     "scene": "ep1_04",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e1_logs",
+     "kind": "object",
+     "anchor": "c_e1_woodpile",
+     "prompt": "c_e1_logs",
+     "scene": "ep1_04"
+    },
+    {
+     "id": "c_e1_day4",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_tableFran",
+     "scene": "ep1_04",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e1_geckos",
+     "kind": "object",
+     "anchor": "c_e1_table",
+     "prompt": "c_e1_geckoJar",
+     "scene": "ep1_04"
+    },
+    {
+     "id": "c_e1_day9",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_tableFran",
+     "scene": "ep1_04",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e1_spider",
+     "kind": "object",
+     "anchor": "c_e1_bathDoor",
+     "prompt": "c_e1_bath",
+     "scene": "ep1_04"
+    },
+    {
+     "id": "c_e1_day15",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_tableFran",
+     "scene": "ep1_04",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e1_greens",
+     "kind": "object",
+     "anchor": "c_e1_greens",
+     "prompt": "c_e1_sketch",
+     "scene": "ep1_04"
+    },
+    {
+     "id": "c_e1_day22",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_porch",
+     "scene": "ep1_04",
+     "hour": "dusk"
+    },
+    {
+     "id": "c_e1_day29",
+     "kind": "object",
+     "anchor": "c_e1_trunk",
+     "prompt": "c_e1_trunk",
+     "scene": "ep1_04",
+     "hour": "morning"
+    }
+   ]
+  },
+  {
+   "quest": "apprentice",
+   "before": "storm",
+   "steps": [
+    {
+     "id": "c_e1_clap",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "franTrial",
+     "scene": "ep1_05",
+     "hour": "afternoon"
+    }
+   ]
+  },
+  {
+   "quest": "apprentice",
+   "after": "storm",
+   "steps": [
+    {
+     "id": "c_e1_breakdown",
+     "kind": "object",
+     "anchor": "c_e1_sitSpot",
+     "prompt": "c_e1_sit",
+     "scene": "ep1_05",
+     "r": 6
+    }
+   ]
+  },
+  {
+   "quest": "apprentice",
+   "after": "honest",
+   "steps": [
+    {
+     "id": "c_e1_hearth",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_porch",
+     "scene": "ep1_05",
+     "hour": "dusk"
+    },
+    {
+     "id": "c_e1_cook",
+     "kind": "object",
+     "anchor": "c_e1_table",
+     "prompt": "c_e1_cook",
+     "scene": "ep1_05",
+     "r": 4,
+     "hour": "morning",
+     "card": {
+      "day": 31,
+      "of": 365
+     }
+    },
+    {
+     "id": "c_e1_kettle",
+     "kind": "cast_at",
+     "anchor": "c_e1_markKettle",
+     "element": "water",
+     "r": 0.7,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_kettleDone",
+      "miss": "c_e1_kettleWrong"
+     }
+    },
+    {
+     "id": "c_e1_stove",
+     "kind": "cast_at",
+     "anchor": "c_e1_markBowl",
+     "element": "fire",
+     "r": 0.9,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_stoveDone",
+      "miss": "c_e1_stoveWrong"
+     }
+    },
+    {
+     "id": "c_e1_weeds",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_tableFran"
+    },
+    {
+     "id": "c_e1_spring",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_springFran",
+     "scene": "ep1_06",
+     "hour": "morning",
+     "season": "spring",
+     "card": {
+      "day": 60,
+      "of": 365,
+      "season": "spring",
+      "text": "story.ep1.season.spring"
+     }
+    },
+    {
+     "id": "c_e1_summer",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_summerFran",
+     "scene": "ep1_06",
+     "hour": "afternoon",
+     "season": "summer",
+     "card": {
+      "day": 150,
+      "of": 365,
+      "season": "summer",
+      "text": "story.ep1.season.summer"
+     }
+    },
+    {
+     "id": "c_e1_autumn",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_autumnFran",
+     "scene": "ep1_06",
+     "hour": "afternoon",
+     "season": "autumn",
+     "card": {
+      "day": 240,
+      "of": 365,
+      "season": "autumn",
+      "text": "story.ep1.season.autumn"
+     }
+    },
+    {
+     "id": "c_e1_winter",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_porch",
+     "scene": "ep1_06",
+     "hour": "afternoon",
+     "season": "winter",
+     "card": {
+      "day": 330,
+      "of": 365,
+      "season": "winter",
+      "text": "story.ep1.season.winter"
+     }
+    },
+    {
+     "id": "c_e1_theory1",
+     "kind": "cast_at",
+     "anchor": "c_e1_markBowl",
+     "element": "fire",
+     "r": 0.9,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_theory1Done",
+      "miss": "c_e1_theory1Wrong"
+     }
+    },
+    {
+     "id": "c_e1_theory2",
+     "kind": "cast_at",
+     "anchor": "c_e1_markCup",
+     "element": "ice",
+     "r": 0.9,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_theory2Done",
+      "miss": "c_e1_theory2Wrong"
+     }
+    },
+    {
+     "id": "c_e1_theory3",
+     "kind": "cast_at",
+     "anchor": "c_e1_markEmber",
+     "element": "water",
+     "r": 0.9,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_theory3Done",
+      "miss": "c_e1_theory3Wrong"
+     }
+    },
+    {
+     "id": "c_e1_theory4",
+     "kind": "cast_at",
+     "anchor": "c_e1_markSmoke",
+     "element": "wind",
+     "r": 0.9,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_theory4Done",
+      "miss": "c_e1_theory4Wrong"
+     }
+    },
+    {
+     "id": "c_e1_theory5",
+     "kind": "cast_at",
+     "anchor": "c_e1_markIcicle",
+     "element": "fire",
+     "r": 0.9,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_theory5Done",
+      "miss": "c_e1_theory5Wrong"
+     }
+    },
+    {
+     "id": "c_e1_theory6",
+     "kind": "cast_at",
+     "anchor": "c_e1_markSeat",
+     "element": "wind",
+     "r": 0.9,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_theory6Done",
+      "miss": "c_e1_theory6Wrong"
+     }
+    },
+    {
+     "id": "c_e1_eave",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_porch",
+     "scene": "ep1_06",
+     "hour": "afternoon",
+     "season": "winter"
+    },
+    {
+     "id": "c_e1_chase",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_chaseFran",
+     "scene": "ep1_06",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e1_chaseRun",
+     "kind": "follow_trail",
+     "npc": "fran",
+     "broom": true,
+     "points": [
+      {
+       "at": "c_e1_chase1",
+       "y": 4
+      },
+      {
+       "at": "c_e1_chase2",
+       "y": 3
+      },
+      {
+       "at": "c_e1_chase3",
+       "y": 2.2,
+       "bark": "duck"
+      },
+      {
+       "at": "c_e1_chase4",
+       "y": 3,
+       "stop": 1.5,
+       "bark": "stop"
+      },
+      {
+       "at": "c_e1_chase5",
+       "y": 3.5,
+       "bark": "go"
+      },
+      {
+       "at": "c_e1_chase6",
+       "y": 5
+      },
+      {
+       "at": "c_e1_chase7",
+       "y": 4.5,
+       "line": "chase1"
+      },
+      {
+       "at": "c_e1_chase8",
+       "y": 4.5
+      },
+      {
+       "at": "c_e1_chase9",
+       "y": 12,
+       "line": "chase2"
+      },
+      {
+       "at": "c_e1_chase10",
+       "y": 30,
+       "bark": "keep"
+      },
+      {
+       "at": "c_e1_chase11",
+       "y": 32
+      },
+      {
+       "at": "c_e1_chase12",
+       "y": 34
+      },
+      {
+       "at": "c_e1_chase13",
+       "y": 36,
+       "stop": 1.0,
+       "line": "chase3"
+      },
+      {
+       "at": "c_e1_chase14",
+       "y": 36
+      },
+      {
+       "at": "c_e1_chase15",
+       "y": 32
+      },
+      {
+       "at": "c_e1_chase16",
+       "y": 34
+      },
+      {
+       "at": "c_e1_chase17",
+       "y": 17
+      },
+      {
+       "at": "c_e1_chase18",
+       "y": 4.5,
+       "bark": "duck"
+      },
+      {
+       "at": "c_e1_chase19",
+       "y": 4
+      },
+      {
+       "at": "c_e1_chase20",
+       "y": 3.5
+      },
+      {
+       "at": "c_e1_chase21",
+       "y": 3
+      },
+      {
+       "at": "c_e1_chase22",
+       "y": 3,
+       "line": "chase4"
+      },
+      {
+       "at": "c_e1_chase23",
+       "y": 3.5
+      },
+      {
+       "at": "c_e1_chase24",
+       "y": 3
+      },
+      {
+       "at": "c_e1_chase25",
+       "y": 14
+      },
+      {
+       "at": "c_e1_chase26",
+       "y": 30
+      },
+      {
+       "at": "c_e1_chase27",
+       "y": 32
+      },
+      {
+       "at": "c_e1_chase28",
+       "y": 30
+      },
+      {
+       "at": "c_e1_chase29",
+       "y": 12,
+       "speed": 18,
+       "bark": "keep"
+      },
+      {
+       "at": "c_e1_chase30",
+       "y": 4.5
+      },
+      {
+       "at": "c_e1_chase31",
+       "y": 3.5,
+       "line": "chase5"
+      },
+      {
+       "at": "c_e1_chase32",
+       "y": 3
+      },
+      {
+       "at": "c_e1_chase33",
+       "y": 3.5,
+       "line": "chase6",
+       "who": "elaina"
+      },
+      {
+       "at": "c_e1_chase34",
+       "y": 4
+      },
+      {
+       "at": "c_e1_chase35",
+       "y": 4
+      },
+      {
+       "at": "c_e1_chase36",
+       "y": 3.5
+      },
+      {
+       "at": "c_e1_chase37",
+       "y": 3
+      }
+     ],
+     "r": 6,
+     "wait": 22,
+     "trail": "glints",
+     "lines": {
+      "done": "c_e1_chaseEnd"
+     }
+    },
+    {
+     "id": "c_e1_night",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_porch",
+     "scene": "ep1_09",
+     "hour": "night",
+     "card": {
+      "day": 364,
+      "of": 365,
+      "text": "story.ep1.night.card"
+     }
+    },
+    {
+     "id": "c_e1_nightFly",
+     "kind": "follow_trail",
+     "npc": "fran",
+     "broom": true,
+     "points": [
+      {
+       "at": "c_e1_night1",
+       "y": 4.0
+      },
+      {
+       "at": "c_e1_night2",
+       "y": 10.0
+      },
+      {
+       "at": "c_e1_night3",
+       "y": 30.0,
+       "line": "night1"
+      },
+      {
+       "at": "c_e1_night4",
+       "y": 36.0
+      },
+      {
+       "at": "c_e1_night5",
+       "y": 40.0,
+       "line": "night2",
+       "who": "elaina"
+      },
+      {
+       "at": "c_e1_night6",
+       "y": 42.0
+      },
+      {
+       "at": "c_e1_night7",
+       "y": 42.0
+      },
+      {
+       "at": "c_e1_night8",
+       "y": 40.0,
+       "line": "night3"
+      },
+      {
+       "at": "c_e1_night9",
+       "y": 40.0
+      },
+      {
+       "at": "c_e1_night10",
+       "y": 38.0
+      },
+      {
+       "at": "c_e1_night11",
+       "y": 36.0
+      },
+      {
+       "at": "c_e1_night12",
+       "y": 34.0,
+       "line": "night4",
+       "who": "elaina"
+      },
+      {
+       "at": "c_e1_night13",
+       "y": 34.0,
+       "line": "night5"
+      },
+      {
+       "at": "c_e1_night14",
+       "y": 34.0
+      },
+      {
+       "at": "c_e1_night15",
+       "y": 36.0
+      },
+      {
+       "at": "c_e1_night16",
+       "y": 32.0
+      },
+      {
+       "at": "c_e1_night17",
+       "y": 30.0
+      },
+      {
+       "at": "c_e1_night18",
+       "y": 26.0
+      },
+      {
+       "at": "c_e1_night19",
+       "y": 14.0,
+       "line": "night6"
+      },
+      {
+       "at": "c_e1_night20",
+       "y": 5.0
+      },
+      {
+       "at": "c_e1_night21",
+       "y": 2.5
+      }
+     ],
+     "r": 6,
+     "wait": 22,
+     "trail": "glints",
+     "hour": "night"
+    },
+    {
+     "id": "c_e1_nightSky",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_nightFran",
+     "scene": "ep1_09",
+     "hour": "night"
+    }
+   ]
+  },
+  {
+   "quest": "apprentice",
+   "after": "invest",
+   "steps": [
+    {
+     "id": "c_e1_walkBack",
+     "kind": "follow_trail",
+     "npc": "fran",
+     "broom": false,
+     "r": 4,
+     "wait": 8,
+     "trail": "none",
+     "hour": "afternoon",
+     "points": [
+      {
+       "at": "c_e1_walk1",
+       "line": "walk1",
+       "who": "fran"
+      },
+      {
+       "at": "c_e1_walk2",
+       "line": "walk2",
+       "who": "elaina"
+      },
+      {
+       "at": "c_e1_walk3",
+       "line": "walk3",
+       "who": "fran"
+      },
+      {
+       "at": "c_e1_walk4",
+       "line": "walk4",
+       "who": "elaina"
+      },
+      {
+       "at": "c_e1_walk5",
+       "line": "walk5",
+       "who": "elaina"
+      },
+      {
+       "at": "c_e1_walk6",
+       "line": "walk6",
+       "who": "fran",
+       "stop": 1.0
+      },
+      {
+       "at": "c_e1_walk7",
+       "line": "walk7",
+       "who": "elaina"
+      },
+      {
+       "at": "c_e1_walk8",
+       "line": "walk8",
+       "who": "fran"
+      },
+      {
+       "at": "c_e1_walk9",
+       "line": "walk9",
+       "who": "elaina"
+      },
+      {
+       "at": "c_e1_walk10",
+       "line": "walk10",
+       "who": "fran",
+       "stop": 1.5
+      },
+      {
+       "at": "c_e1_walk11",
+       "line": "walk11",
+       "who": "fran"
+      },
+      {
+       "at": "c_e1_walk12",
+       "speed": 3.6
+      }
+     ],
+     "speed": 1.5
+    },
+    {
+     "id": "c_e1_packing",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_packFran",
+     "hour": "afternoon"
+    },
+    {
+     "id": "c_e1_trunk",
+     "kind": "tie",
+     "props": [
+      "c_e1_franTrunk",
+      "c_e1_franBroom"
+     ],
+     "anchor": "c_e1_packFran"
+    },
+    {
+     "id": "c_e1_turn",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_packFran",
+     "scene": "ep1_07"
+    },
+    {
+     "id": "c_e1_glade",
+     "kind": "talk",
+     "npc": "fran",
+     "anchor": "c_e1_gladeFran",
+     "scene": "ep1_07",
+     "hour": "dusk"
+    }
+   ]
+  },
+  {
+   "quest": "apprentice",
+   "before": "promise",
+   "steps": [
+    {
+     "id": "c_e1_home",
+     "kind": "talk",
+     "npc": "mother",
+     "anchor": "c_e1_yardMother",
+     "scene": "ep1_08",
+     "hour": "morning"
+    },
+    {
+     "id": "c_e1_pack",
+     "kind": "choose",
+     "anchor": "c_e1_window",
+     "prompt": "c_e1_pack",
+     "dlg": "c_e1_pack",
+     "var": "ep1_volume",
+     "values": [
+      "nicole",
+      "herbs",
+      "theory",
+      "stars",
+      "diary"
+     ]
+    },
+    {
+     "id": "c_e1_mirror",
+     "kind": "object",
+     "anchor": "c_e1_mirror",
+     "prompt": "c_e1_mirror",
+     "scene": "ep1_08"
+    },
+    {
+     "id": "c_e1_door",
+     "kind": "talk",
+     "npc": "father",
+     "anchor": "c_e1_doorFather",
+     "scene": "ep1_08"
+    },
+    {
+     "id": "c_e1_roadBread",
+     "kind": "talk",
+     "npc": "c_e1_baker",
+     "anchor": "c_e1_roadA"
+    },
+    {
+     "id": "c_e1_roadCool",
+     "kind": "cast_at",
+     "anchor": "c_e1_markBread",
+     "element": "ice",
+     "r": 0.8,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_roadCoolDone",
+      "miss": "c_e1_roadCoolWrong"
+     }
+    },
+    {
+     "id": "c_e1_roadGarden",
+     "kind": "talk",
+     "npc": "c_e1_gardener",
+     "anchor": "c_e1_roadB"
+    },
+    {
+     "id": "c_e1_roadWater",
+     "kind": "cast_at",
+     "anchor": "c_e1_markBed",
+     "element": "water",
+     "r": 1.1,
+     "range": 25,
+     "lines": {
+      "done": "c_e1_roadWaterDone",
+      "miss": "c_e1_roadWaterWrong"
+     }
+    },
+    {
+     "id": "c_e1_roadPin",
+     "kind": "talk",
+     "npc": "c_e1_child",
+     "anchor": "c_e1_roadC",
+     "scene": "ep1_08"
+    }
+   ]
+  }
+ ]
+}

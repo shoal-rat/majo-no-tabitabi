@@ -14,6 +14,7 @@ const Route = preload("res://tests/story/route.gd")
 const TEST_DIR := "user://test_story/"
 const ROUTES := ["res://tests/story/route_ep1.gd", "res://tests/story/route_ep2.gd", "res://tests/story/route_ep3.gd"]
 const CHAPTERS := ["apprentice", "mages", "flowers"]
+const FILE_TIMEOUT := 2400.0   # plays all three expanded chapters end to end (~1100 s of real time on a desktop)
 
 var t
 var g
@@ -164,6 +165,7 @@ func _rematch() -> void:
 	var canonical := JSON.stringify(sv.state.quests)
 	impacts = 0
 	await _dismount()
+	await _settle_trial()   # the journey's save leaves her at the bookstall, 790 m off: the trial ground loads first
 	await _place(S.anchor("franTrial") + Vector3(0, 0, 0.5))
 	await _until(func(): return g.sys("interact").current != null, 3.0)
 	inp.sim_tap("interact")
@@ -174,6 +176,12 @@ func _rematch() -> void:
 	Engine.time_scale = 1.0   # normal speed: at 3x a physics step moves a bolt ~1.5 m, enough to pass her by
 	# a game-time budget (400 s): a slow machine takes longer, it does not cut the bout short (the old 60 s wall-clock
 	# budget was the intermittent "yield" failure: under load the bout was still running when it ran out)
+	var hurt: Array = []   # what took her hp in the bout (source/element amount): the failure message names it
+	var on_hurt := func(e):
+		if e is Dictionary and hurt.size() < 12:
+			var src = e.get("source")
+			hurt.append("%s/%s %.1f" % [str(src.get("type")) if src is Object and "type" in src else str(src), str(e.get("element")), float(e.get("amount", 0.0))])
+	g.on("player:damaged", on_hurt)
 	var g0: float = R.game_time()
 	var wall := Time.get_ticks_msec() + 900000
 	while S.spar.active and R.game_time() - g0 < 400.0 and Time.get_ticks_msec() < wall:
@@ -182,23 +190,32 @@ func _rematch() -> void:
 	Engine.time_scale = 1.0
 	var last = S.spar.last
 	t.ok(not S.spar.active and last != null and last.result == "yield" and float(last.taken) > 0.0,
-		"worn down to her floor the rematch ends in yield (%s, lowest hp %.1f)" % [last, lowest])
+		"worn down to her floor the rematch ends in yield (%s, lowest hp %.1f, hurt by %s)" % [last, lowest, hurt])
+	g.off("player:damaged", on_hurt)
 	t.ok(int(S.story_state().get("practiceBouts", 0)) >= 1, "the bout is counted")
 	t.eq(JSON.stringify(sv.state.quests), canonical, "the rematch leaves the quests alone")
 	t.ok(impacts == 0 and g.sys("world").flooded, "and the lake as it is")
 
 
-## The trial lake drained for the held-diploma branch. set_flooded drops the trial ground's colliders and rebuilds
-## them over the next frames; she was placed in that window now and then, fell through, came back at her last safe spot
-## with 8 damage and the bout ended at her damage floor before Fran fired (the intermittent "yield … taken 0"). The
-## ground is settled before she stands on it.
+## The trial lake drained for the held-diploma branch (set_flooded drops the trial ground's colliders; they stream in
+## again over the next frames).
 func _drain() -> void:
+	g.sys("world").set_flooded(false)
+	await _settle_trial()
+
+
+## The trial ground's physics in before she stands on it (after a lake change, or from the bookstall 790 m away). The
+## intermittent "yield … taken 0, hurt by fall 8" was this: the world streams around the camera, which was still at the
+## bookstall, so the frame after settle() dropped the trial ground's heightfield again; placed there, she stood on
+## nothing while it streamed back in, and under load (frames of 6-8 physics steps) she was 1-3 m down when it came,
+## fell through to the out-of-world floor and came back with 8 damage, her damage floor. Now settle() pins the
+## position's colliders, they stream around her too, and the player's loading guard holds her on the land meanwhile.
+func _settle_trial() -> void:
 	var W = g.sys("world")
-	W.set_flooded(false)
 	var ft: Vector3 = S.anchor("franTrial")
 	if W.has_method("settle"):
 		W.settle(ft)
-		await _until(func(): return W.is_loaded("colliders", W.chunk_key(ft.x, ft.z)), 5.0)
+		await _until(func(): return W.ground_ready(ft.x, ft.z), 5.0)
 	await _f(2)
 
 
@@ -229,6 +246,10 @@ func _alternate() -> void:
 	t.ok(_step() == "invest" and v is Dictionary and v.get("franResult") == "yield" and float(S.spar.last.taken) > 0.0,
 		"the other branch: yield (%s, step %s)" % [S.spar.last, _step()])
 	await _talk("invest")
-	t.ok(sv.flag("majo_brooch") and sv.flag("majo_named") and _step() == "promise", "the held diploma names her too (investHeld)")
+	# the step after invest: the web's promise, or the first client layer step the chapter folders put before it
+	var order: Array = Q.defs["apprentice"].steps.map(func(st): return str(st.id))
+	var after: String = order[order.find("invest") + 1] if order.has("invest") and order.find("invest") + 1 < order.size() else "promise"
+	t.ok(sv.flag("majo_brooch") and sv.flag("majo_named") and _step() == after,
+		"the held diploma names her too (investHeld; now at %s, want %s)" % [_step(), after])
 	sv.state = finale
 	S.save()

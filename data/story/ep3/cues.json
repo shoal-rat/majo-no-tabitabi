@@ -1,0 +1,171 @@
+{
+  "note": "Chapter three's own steps take the weather of the trial step they share (stage LIKE): bloom by day, moonlit at night, heavy at dawn, lead on the way back, downpour on the road.",
+  "c_e3_fork": [
+    "bloom",
+    -1450,
+    220,
+    460
+  ],
+  "c_e3_moss": [
+    "bloom",
+    -1450,
+    220,
+    460
+  ],
+  "c_e3_gust": [
+    "bloom",
+    -1450,
+    220,
+    460
+  ],
+  "c_e3_crown": [
+    "bloom",
+    -1450,
+    220,
+    460
+  ],
+  "c_e3_meet": [
+    "bloom",
+    -1450,
+    220,
+    460
+  ],
+  "c_e3_fav": [
+    "bloom",
+    -1450,
+    220,
+    460
+  ],
+  "c_e3_lands": [
+    "bloom",
+    -1450,
+    220,
+    460
+  ],
+  "c_e3_wreath": [
+    "bloom",
+    -1450,
+    220,
+    460
+  ],
+  "c_e3_queue": [
+    "bloom",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_wand": [
+    "bloom",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_stall": [
+    "bloom",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_notice": [
+    "bloom",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_well": [
+    "bloom",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_belfry": [
+    "bloom",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_dusk": [
+    "bloom",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_lamps": [
+    "bloom",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_south": [
+    "moonlit",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_volume": [
+    "moonlit",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_board": [
+    "moonlit",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_sill": [
+    "heavy",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_dawnWell": [
+    "heavy",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_ash": [
+    "heavy",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_helmet": [
+    "heavy",
+    -1260,
+    400,
+    380
+  ],
+  "c_e3_prints": [
+    "lead",
+    -1330,
+    255,
+    520
+  ],
+  "c_e3_vines": [
+    "lead",
+    -1330,
+    255,
+    520
+  ],
+  "c_e3_crunch": [
+    "lead",
+    -1330,
+    255,
+    520
+  ],
+  "c_e3_try": [
+    "lead",
+    -1330,
+    255,
+    520
+  ],
+  "c_e3_flyon": [
+    "downpour",
+    -1180,
+    190,
+    560
+  ]
+}

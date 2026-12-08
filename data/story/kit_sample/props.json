@@ -1,0 +1,18 @@
+{
+  "note": "Kit sample props (systems/story/kit/props.gd).",
+  "c_kitPost": {"at": "c_kitPost", "shape": "cylinder", "size": [0.3, 1.6, 0.3], "tint": "#b89a6a", "during": ["c_kitSample.c_kitCast"]},
+  "c_kitCrate": {"at": "c_kitCrate", "part": "crate_small", "during": ["c_kitSample.c_kitCarry"]},
+  "c_kitPileMark": {"at": "c_kitPile", "shape": "box", "size": [1.6, 0.06, 1.6], "tint": "#8a7a5a", "collide": false, "during": ["c_kitSample.c_kitCarry"]},
+  "c_kitLogA": {"at": "c_kitLogA", "part": "log_short", "yaw": 1.5708, "during": ["c_kitSample.c_kitTie"]},
+  "c_kitLogB": {"at": "c_kitLogB", "part": "log_short", "yaw": 1.5708, "during": ["c_kitSample.c_kitTie"]},
+  "c_kitJar": {"at": "c_kitJar", "part": "jar", "broken": true, "during": ["c_kitSample.c_kitRewind"]},
+  "c_kitTableTop": {"at": "c_kitTable", "shape": "box", "size": [1.0, 0.8, 0.6], "tint": "#8a6a48", "during": ["c_kitSample.c_kitBottle"]},
+  "c_kitBottle": {"at": "c_kitTable", "y": 0.8, "shape": "bottle", "tint": "#9fd0c8", "during": ["c_kitSample.c_kitBottle"],
+    "precision": {"mode": "tilt", "elements": ["wind"], "reset": 1.6}},
+  "c_kitWeb": {"at": "c_kitWeb", "y": 0.9, "shape": "sphere", "size": [0.5, 0.5, 0.5], "tint": "#e8ecf0", "collide": false,
+    "during": ["c_kitSample.c_kitBottle"], "precision": {"mode": "window", "elements": ["wind"], "soft": 4, "hard": 10}},
+  "c_kitAwning": {"at": "c_kitAwning", "y": 2.1, "shape": "box", "size": [1.8, 0.08, 1.2], "tint": "#c9785a", "collide": false,
+    "during": ["c_kitSample.c_kitLead"]},
+  "c_kitBlossom": {"at": "c_kitStone", "y": 0.0, "shape": "sphere", "size": [0.5, 0.5, 0.5], "tint": "#f2b8c8", "collide": false,
+    "during": ["c_kitSample"], "seasons": {"spring": {"show": true}, "summer": {"show": true, "tint": "#9cc47a"}}}
+}

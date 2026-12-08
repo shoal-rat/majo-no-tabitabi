@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, skip_vertex_transform;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/cast_gate.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, hint_default_white;
@@ -16,28 +17,111 @@ uniform float alpha_scissor = 0.5;
 uniform vec4 look_a = vec4(0.28, 0.0, 0.55, 1.0);
 uniform vec4 look_b = vec4(0.75, 24.0, 0.0, 0.0);
 uniform float leaf = 1.0;
+// the baked world's instanced parts (Look._world_flora; web flora/material.js): the colour rule of the part and its maps
+uniform int inst_kind = 0;              // 1 flora (COLOR = vertex x tint c0, INSTANCE_CUSTOM = land c1), 2 site trees (no c0 / c1;
+                                        // INSTANCE_CUSTOM = (leaf tint, 1) where Look.site_tree_tints knows the tree)
+uniform vec3 tint_col = vec3(0.159, 0.521, 0.078);   // site trees' default leaf tint (web decor.js procTree 0x6fbf4f, linear)
+uniform bool tint_part = true;          // web rule "tint": the instance tint (c0) | "mul": the part's colour x the land (c1)
+uniform vec4 base_col = vec4(0.0);      // w 1: a "mul" part's own colour (linear; COLOR carries the species tint)
+uniform vec3 col2 = vec3(0.3, 0.45, 0.2);   // web fCol2: where the atlas' tint mask is off (x the land)
+uniform int tex_mode = 0;               // render/look.gdshaderinc mv_flora_albedo
+uniform bool painted = false;
+uniform sampler2D albedo_lin : filter_linear_mipmap, hint_default_white;   // linear data maps (the foliage atlas)
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
+// story seasons (systems/look/seasons.gd), from the world's part kind (World._season_of → Look._world_flora): 0 untouched,
+// 2 broadleaf crown, 3 bush; season_hue = the species' autumn colour (0 gold: birch, ginkgo … 0.5 copper … 1 red: maple)
+uniform int season_kind = 0;
+uniform float season_hue = 0.5;
 
 varying vec3 v_wp;
+varying vec3 v_col;    // the part colour (web vColor x vFCol)
+varying vec3 v_col2;   // the second colour (web vColor x vFCol2)
+varying vec4 v_season;   // winter at the tree, autumn, bare (crowns) / winter, the tree's hash
+varying float v_card;    // the card's hash
+varying vec3 v_ctr;      // the card centre (view space): its one shadow value (web VERT_BILL_WP)
 
 void vertex() {
-	vec2 off = UV2;
-	vec3 centre = VERTEX - vec3(off, 0.0);
-	float sc = length(MODEL_MATRIX[0].xyz);
-	vec4 v = MODELVIEW_MATRIX * vec4(centre, 1.0);
-	v.xy += off * sc;
-	VERTEX = v.xyz;
-	NORMAL = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
-	v_wp = (INV_VIEW_MATRIX * v).xyz;
+	if (mv_cast_skip(MODEL_MATRIX, PROJECTION_MATRIX)) {   // a shadow pass this instance casts nothing in (cast_gate)
+		VERTEX = vec3(0.0);
+	} else {
+		vec2 off = UV2;
+		vec3 centre = VERTEX - vec3(off, 0.0);
+		v_season = vec4(0.0);
+		v_card = 0.0;
+		if (season_kind > 0 && mv_season.x + mv_season.y > 0.001) {
+			vec3 org = MODEL_MATRIX[3].xyz;
+			vec4 sm = mv_season_at(org.xz);
+			float th = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453);
+			v_card = fract(sin(dot(centre.xz * 7.13 + centre.y * 3.7, vec2(39.3468, 11.135))) * 24634.6345);
+			float w = sm.x * mv_season.x;
+			// winter: a crown is bare once the zone weight passes the tree's own hash (the zone's edge mixes bare and
+			// green trees), a few dry leaves cling on (beech, oak); bushes thin a little under the snow
+			float bare = season_kind == 2 ? clamp((w - th * 0.35) * 3.0, 0.0, 1.0) : w;
+			v_season = vec4(w, sm.x * mv_season.y, bare, th);
+			if (v_card < bare * (season_kind == 2 ? 0.93 : 0.3)) off = vec2(0.0);
+		}
+		v_col = COLOR.rgb;
+		v_col2 = vec3(0.82) * col2;
+		if (inst_kind > 0) {
+			vec3 land = inst_kind == 1 ? INSTANCE_CUSTOM.rgb : vec3(1.0);
+			if (!tint_part) v_col = (base_col.w > 0.5 ? base_col.rgb : COLOR.rgb) * land;
+			else if (inst_kind == 2) v_col = COLOR.rgb * (INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : tint_col);   // Look.site_tree_tints
+			v_col2 = (tint_part ? vec3(0.82) : v_col / max(land, vec3(1e-3))) * col2 * land;
+		}
+		float sc = length(MODEL_MATRIX[0].xyz);
+		vec4 v = MODELVIEW_MATRIX * vec4(centre, 1.0);
+		v_ctr = v.xyz;
+		v.xy += off * sc;
+		VERTEX = v.xyz;
+		NORMAL = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
+		v_wp = (INV_VIEW_MATRIX * v).xyz;
+	}
 }
 
 void fragment() {
-	vec4 c = albedo * texture(albedo_tex, UV);
-	if (use_vertex_color) c.rgb *= COLOR.rgb;   // three vertexColors: rgb only (the bake's instance colours carry alpha 0)
+	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;   // the follow camera's near fade (look.gdshaderinc)
+	vec4 c = albedo;
+	if (tex_mode > 0) {
+		vec4 tx = texture(albedo_lin, UV);
+		c.rgb *= mv_flora_albedo(tex_mode, tx, use_vertex_color ? v_col : vec3(1.0), use_vertex_color ? v_col2 : col2, painted);
+		c.a *= tx.a;
+	} else {
+		c *= texture(albedo_tex, UV);
+		if (use_vertex_color) c.rgb *= v_col;   // three vertexColors: rgb only (the bake's instance colours carry alpha 0)
+	}
+	if (v_season.x + v_season.y > 0.001) {
+		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;   // the bake's crown-volume normal
+		float lum = mv_lum(c.rgb);
+		if (v_season.y > 0.001) {
+			// autumn by tree: the species' hue shifted by the tree's own hash (gold, orange, red, russet, a few still
+			// yellow-green), a little per card; the inside of the crown turns last. Bushes: half go russet.
+			float p = clamp(season_hue * 0.6 + (v_season.w - 0.5) * 0.7 + (v_card - 0.5) * 0.18 + 0.2, 0.0, 1.0);
+			vec3 pal = p < 0.25 ? mix(vec3(0.52, 0.55, 0.08), vec3(0.85, 0.62, 0.05), p * 4.0)
+				: p < 0.5 ? mix(vec3(0.85, 0.62, 0.05), vec3(0.88, 0.36, 0.04), p * 4.0 - 1.0)
+				: p < 0.75 ? mix(vec3(0.88, 0.36, 0.04), vec3(0.62, 0.12, 0.04), p * 4.0 - 2.0)
+				: mix(vec3(0.62, 0.12, 0.04), vec3(0.42, 0.16, 0.06), p * 4.0 - 3.0);
+			if (season_kind == 3) pal = mix(vec3(0.5, 0.16, 0.05), vec3(0.7, 0.5, 0.1), v_card);
+			float turn = v_season.y * mix(0.62, 1.0, smoothstep(-0.5, 0.3, up)) * (season_kind == 3 ? step(v_season.w, 0.5) : 1.0);
+			c.rgb = mix(c.rgb, pal * (lum / mv_lum(pal)) * 1.15, turn);
+		}
+		if (v_season.x > 0.001) {
+			// winter: the leaves left on a bare crown are dry brown; bushes go dark; snow on what faces the sky
+			if (season_kind == 2) c.rgb = mix(c.rgb, vec3(0.3, 0.16, 0.06) * clamp(lum / 0.29, 0.6, 1.2), v_season.z);
+			else c.rgb *= mix(1.0, 0.75, v_season.x);
+			float nz = mv_fbm4(look_noise, v_wp.xz / 1.3 + v_wp.y * 0.4) - 0.5;
+			float hold = season_kind == 2 ? 1.0 - 0.75 * v_season.z : 1.0;   // dry leaves shed the snow
+			c.rgb = mix(c.rgb, MV_SNOW, smoothstep(0.15, 0.55, up + nz * 0.6) * smoothstep(0.2, 0.6, v_season.x) * hold);
+		}
+	}
 	ALBEDO = c.rgb;
+	// a card takes its light and shadow at its centre, 0.45 m out of the crown along its crown-volume normal (web flora
+	// VERT_BILL_WP): one soft value per card, painted dapples instead of shadow-map edges running across the cards
+	LIGHT_VERTEX = v_ctr + NORMAL * 0.45;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
 	ROUGHNESS = 1.0;
+	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, length(VERTEX));   // web post.js GTAO share (look.gdshaderinc)
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 	METALLIC = 0.0;
 }
 
@@ -58,11 +142,11 @@ void light() {
 		float back = 0.4 + 0.6 * clamp(dot(-V, L), 0.0, 1.0);
 		SPECULAR_LIGHT += col * mix(ALBEDO, vec3(1.0), 0.35) * (1.7 * look_a.x * fres * clamp(ndl * 0.6 + 0.55, 0.0, 1.0) * back * sh) / PI;
 		float bt = clamp(dot(-V, L), 0.0, 1.0); bt *= bt * bt;
-		DIFFUSE_LIGHT += col * (look_b.x * leaf * (0.25 + bt) * (0.4 + 0.6 * sh) * clamp(0.7 - ndl * 0.5, 0.0, 1.0)) / PI;
+		DIFFUSE_LIGHT += col * (look_b.x * (0.25 + bt) * (0.4 + 0.6 * sh) * clamp(0.7 - ndl * 0.5, 0.0, 1.0)) / PI;
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz);
-		DIFFUSE_LIGHT += mv_ambient(nw, lit, look_a.w) / PI;
+		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, look_a.w, v_wp, INV_VIEW_MATRIX[3].xyz) / PI;
 	} else {
 		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(abs(ndl) * 0.75 + 0.25, 0.0, 1.0) / PI;
-		DIFFUSE_LIGHT += e * mv_roll_k(e, 0.9, 1.6);
+		DIFFUSE_LIGHT += e * mv_roll_k(e * ALBEDO, 0.9, 1.6);
 	}
 }

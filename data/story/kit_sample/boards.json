@@ -1,0 +1,5 @@
+{
+  "note": "Kit sample thinking board (systems/story/kit/board.gd). Text: story.board.c_kitBoard.*.",
+  "c_kitBoard": {"slots": [{"id": "lack", "card": "c_kitClueTalk", "doubt": "c_kitDoubt"}, {"id": "day", "card": "c_kitClueStone"}],
+    "done": "c_kitBoardDone"}
+}

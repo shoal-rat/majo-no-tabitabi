@@ -209,7 +209,8 @@ func grant(g) -> void:
 			flags()[str(f)] = true
 	if fl.has("majo_named"):
 		sync_outfit()
-	if int(st.spells.get("wind", 0)) > 0 and str(st.get("selectedSpell", "")) == "":
+	var sel = st.get("selectedSpell")
+	if int(st.spells.get("wind", 0)) > 0 and (sel == null or str(sel) == ""):   # web: if (!state.selectedSpell)
 		st["selectedSpell"] = "wind"
 	accessories()
 

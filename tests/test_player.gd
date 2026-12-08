@@ -1,6 +1,7 @@
 extends RefCounted
 ## Player round 1: the numbers equal the web's (data/gen when the data session's export is present), and in the test
 ## arena she walks, sprints, jumps, dodges, climbs, swims, glides and flies at the web's measured speeds and heights.
+## Then, in the baked world, the loading guard: dropped where the ground has not streamed in, she does not fall through.
 ## Runs in real time (~30 s): the physics is the game's own 60 Hz tick.
 
 var t
@@ -39,6 +40,7 @@ func run(t_) -> void:
 	await _auto_forward()
 	I.sim_release_all()
 	P.use_world()
+	await _loading_guard()
 
 
 func _ticks(n: int) -> void:
@@ -287,4 +289,72 @@ func _auto_forward() -> void:
 	await _ticks(3)
 	t.ok(not P.auto_fwd, "losing control clears auto-forward")
 	P.set_control(true)
+	await _ticks(5)
+
+
+## The loading guard (player _hold_ground, world ground_ready): with the world's streaming stopped, she is dropped over
+## open land whose heightfield is not in: she lands on the land's height and stands there, never below it; when the
+## streaming goes on she stands on the real ground. The fall damage is the same as on loaded ground, and over deep water
+## that has not streamed in she still falls in and swims (never held above it).
+func _loading_guard() -> void:
+	var W = g.sys("world")
+	if W == null or not W.get("ready_ok") or not W.has_method("ground_ready"):
+		return
+	I.sim_release_all()
+	P.damage_floor = null
+	var at := Vector3(0.0, 0.0, 0.0)   # open land mid-island, 2.2 km from the spawn at home
+	var land: float = W.height_at(at.x, at.z)
+	W.set_process(false)   # nothing streams in while she is dropped
+	t.ok(not W.ground_ready(at.x, at.z), "guard: the ground at the island's middle is not in yet")
+	P.teleport(Vector3(at.x, land + 6.0, at.z), false)
+	var lowest := INF
+	var held := false
+	for i in 90:
+		await t.physics_frame
+		lowest = minf(lowest, P.pos.y)
+		held = held or P.holding
+	t.ok(held and lowest > land - 0.05 and absf(P.pos.y - land) < 0.05 and P.state == "ground" and P.holding,
+		"guard: dropped 6 m over ground still loading she lands on the land and waits (y %.2f, land %.2f, lowest %.2f, %s)" % [P.pos.y, land, lowest, P.state])
+	# a high drop: the same damage as on loaded ground (fell at MAX_FALL either way)
+	P.hp = P.max_hp
+	P.invuln = 0.0
+	P.teleport(Vector3(at.x, land + 45.0, at.z), false)
+	for i in 150:
+		await t.physics_frame
+	var lost_held: float = P.max_hp - P.hp
+	t.ok(P.state == "ground" and absf(P.pos.y - land) < 0.05, "guard: a 45 m drop lands on the land too (y %.2f)" % P.pos.y)
+	# deep water that has not streamed in: she falls in and swims, never held over it
+	var sea := Vector3(500.0, 0.0, 1500.0)
+	t.ok(not W.ground_ready(sea.x, sea.z) and W.height_at(sea.x, sea.z) < -5.0, "guard: deep sea, not loaded")
+	P.teleport(Vector3(sea.x, 5.0, sea.z), false)
+	held = false
+	for i in 90:
+		await t.physics_frame
+		held = held or P.holding
+	t.ok(P.state == "swim" and not held and absf(P.pos.y - P.sea_level()) < 1.2, "guard: over deep water she falls in and swims (%s, y %.2f, held %s)" % [P.state, P.pos.y, held])
+	# the streaming goes on: the real ground under her, the guard lets go
+	P.teleport(Vector3(at.x, land + 0.02, at.z), false)
+	W.set_process(true)
+	cam.snap()
+	var waited := 0
+	while not W.ground_ready(at.x, at.z) and waited < 600:
+		await t.frames(1)
+		waited += 1
+	for i in 20:
+		await t.physics_frame
+	t.ok(W.ground_ready(at.x, at.z) and P.body.is_on_floor() and not P.holding and absf(P.pos.y - land) < 0.3,
+		"guard: once the ground is in she stands on it (%d frames, on floor %s, y %.2f)" % [waited, P.body.is_on_floor(), P.pos.y])
+	# the same 45 m drop on the loaded ground
+	P.hp = P.max_hp
+	P.invuln = 0.0
+	P.teleport(Vector3(at.x, land + 45.0, at.z), false)
+	for i in 150:
+		await t.physics_frame
+	var lost: float = P.max_hp - P.hp
+	t.ok(lost > 0.0 and absf(lost_held - lost) < 0.01, "guard: the fall damage is the ground's (%.1f held, %.1f loaded)" % [lost_held, lost])
+	P.hp = P.max_hp
+	var home: Vector3 = P._spawn()
+	W.settle(home)
+	P.teleport(home)
+	cam.snap()
 	await _ticks(5)

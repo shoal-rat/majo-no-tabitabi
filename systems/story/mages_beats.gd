@@ -1,10 +1,11 @@
 extends Node
 ## mages_beats — episode two as the web plays it (web src/story/mages-beats.js @079f11a, S.beats): the beats between the
 ## gate and the parting. Props (the two signs inside the gate, shop plaques on the roofs, roof hatches, the cheap inn's
-## roof hatch and ladder, the field shed with its bottle, the night's glints, Saya's lantern, the moon, the old witch's
-## coin), the playable lessons (stop dead / kick off, let go of the broom and call it back, wind at the bottle), the roof
-## sign tour with the neighbour flying out of a roof window, the moonlit search, asking round the market, the coin, the
-## heal and ladder scenes, and the story clock (`hour` on any quest step: dusk, night, morning, afternoon, dawn).
+## roof hatch and ladder, the field shed with its bottle, the night's glints, Saya's lantern, the old witch's coin; the
+## web's moon billboard is the sky's own Moon here, systems/sky), the playable lessons (stop dead / kick off, let go of
+## the broom and call it back, wind at the bottle), the roof sign tour with the neighbour flying out of a roof window,
+## the moonlit search, asking round the market, the coin, the heal and ladder scenes, and the story clock (`hour` on
+## any quest step: dusk, night, morning, afternoon, dawn).
 ## Nothing here owns quest state: progress goes into the step's vars (S.vars(), saved) and the quest engine advances on
 ## its checks (questdefs.gd mages.*). docs/systems/story.md "Episode two".
 ##
@@ -20,9 +21,6 @@ signal _ladder_done
 const TAU := PI * 2.0
 const CITY := Vector3(-2160, 30, -520)          # web journey-map CITY (builds the props within 700 m)
 const BUILD_R := 700.0
-const MOON_DIR := Vector3(0.22, 0.52, 0.83)
-const MOON_DIST := 1400.0
-const MOON_SIZE := 150.0
 ## the cheap inn: a hatch on the roof, a ladder inside down to the front room (web journey-rooms.js sayaInn)
 const LADDER_X := -2121.0
 const LADDER_Z := -507.5
@@ -63,10 +61,9 @@ var residents: Array = []
 var stop_off := Vector3(15, 4.2, -17)
 var letgo_min := 6.5
 var hours: Dictionary = {}
+var _hour_seq := 0         # bumped by every hour() call; a fade lands its hour only if no newer call came
 
 var _root: Node3D
-var _moon: MeshInstance3D
-var _moon_mat: StandardMaterial3D
 var _ring: Node3D
 var _shed: Node3D
 var _bottle: Node3D
@@ -640,51 +637,6 @@ static func _glint_texture() -> Texture2D:
 	return t
 
 
-## The moon (web moonFace): a pale halo, a disc lit from the upper left, four soft maria. Built at the first night.
-static func _moon_texture() -> Texture2D:
-	var n := 128
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var k := n / 256.0
-	var maria := [[116.0, 118.0, 9.0], [140.0, 136.0, 7.0], [124.0, 146.0, 5.0], [142.0, 112.0, 4.0]]
-	for y in n:
-		for x in n:
-			var px := (x + 0.5) / k
-			var py := (y + 0.5) / k
-			var d := Vector2(px - 128.0, py - 128.0).length()
-			# halo: rgba(236,240,255,.55) at 30 → (190,206,255,.16) at 0.45 → transparent at the edge
-			var h := clampf((d - 30.0) / 98.0, 0.0, 1.0)
-			var c: Color
-			if h < 0.45:
-				c = Color8(236, 240, 255, 140).lerp(Color8(190, 206, 255, 41), h / 0.45)
-			else:
-				c = Color8(190, 206, 255, 41).lerp(Color8(160, 180, 255, 0), (h - 0.45) / 0.55)
-			var cover := clampf(36.5 - d, 0.0, 1.0)
-			if cover > 0.0:
-				var dl := Vector2(px - 118.0, py - 116.0).length()
-				var disc := Color("fffdf4").lerp(Color("e4e6ee"), clampf((dl - 6.0) / 32.0, 0.0, 1.0))
-				for m in maria:
-					var dm := Vector2(px - m[0], py - m[1]).length()
-					var mk := clampf(m[2] + 0.5 - dm, 0.0, 1.0) * 0.35
-					disc = disc.lerp(Color8(150, 158, 178), mk)
-				c = c.lerp(disc, cover)
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-
-func _build_moon() -> void:
-	_moon = _billboard(_moon_texture(), MOON_SIZE)
-	_moon_mat = _moon.material_override
-	_moon_mat.render_priority = -1
-	_moon.name = "moon"
-	_moon.extra_cull_margin = 200.0
-	if G.world_root:
-		G.world_root.add_child(_moon)
-	else:
-		add_child(_moon)
-	_moon.visible = false
-
-
 # ---- story clock ------------------------------------------------------------------------------------------------------------
 
 func _angle_now() -> float:
@@ -695,7 +647,9 @@ func _angle_now() -> float:
 
 
 ## Set the sky to a story hour unless it already is that hour (web hour()). fade: a short black cut over the change.
+## The newest request wins: a fade still running from an older call does not land its hour after this one.
 func hour(hour_name: String, fade := false) -> bool:
+	_hour_seq += 1
 	var h = hours.get(hour_name)
 	var sv = G.sys("save")
 	if not (h is Dictionary) or sv == null:
@@ -714,9 +668,10 @@ func hour(hour_name: String, fade := false) -> bool:
 func _fade_hour(h: Dictionary) -> void:
 	var ui = G.sys("ui")
 	var ses: int = S.session
+	var seq := _hour_seq
 	ui.fade(1.0, 0.45, Color.BLACK)
 	await get_tree().create_timer(0.47, false).timeout
-	if ses == S.session:
+	if ses == S.session and seq == _hour_seq:
 		_apply_hour(h)
 	await get_tree().create_timer(0.26, false).timeout
 	ui.fade(0.0, 0.9, Color.BLACK)
@@ -1151,7 +1106,6 @@ func tick(dt: float) -> void:
 	if not (key is String) or key != id:
 		reset(id)
 	clock += dt
-	_moon_tick()
 	if not built:
 		return
 	for h in hatches:
@@ -1184,25 +1138,6 @@ func tick(dt: float) -> void:
 			for gl in glints:
 				if gl.node.visible:
 					gl.mat.albedo_color.a = 0.55 + 0.45 * sin(clock * 3.0 + float(gl.x))
-
-
-## The moon is up whenever the sun is down: a billboard far off along a fixed direction, fading in with the night and
-## behind the cloud cover.
-func _moon_tick() -> void:
-	var w = G.sys("weather")
-	var night: float = float(w.state.get("night", 0.0)) if w else 0.0
-	var up := night > 0.35
-	if up and _moon == null:
-		_build_moon()
-	if _moon == null:
-		return
-	_moon.visible = up
-	if not up:
-		return
-	var cam: Camera3D = G.camera if G.camera else get_viewport().get_camera_3d()
-	if cam:
-		_moon.global_position = cam.global_position + MOON_DIR.normalized() * MOON_DIST
-	_moon_mat.albedo_color.a = minf(1.0, (night - 0.35) * 3.0) * (1.0 - 0.8 * float(w.state.get("cover", 0.0)))
 
 
 func stop_ring():

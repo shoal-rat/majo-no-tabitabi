@@ -3,7 +3,7 @@ extends SceneTree
 ## file extends RefCounted and has `func run(t) -> void` (sync or async); `t` is this runner (t.ok / t.eq / t.fail /
 ## t.frames). Tests that need the game call `await t.boot()` first, which loads the main scene and waits for G.booted.
 ## A file that does not load (parse error) counts as a failure; a file still running after --file-timeout (default
-## 900 s of real time) fails the run and quits, so CI never hangs on a stuck test.
+## 900 s of real time; a file's `const FILE_TIMEOUT` may raise it) fails the run and quits, so CI never hangs on a stuck test.
 
 var failures := 0
 var checks := 0
@@ -37,8 +37,10 @@ func _run() -> void:
 			fail("the test file does not load (parse error?)")
 			print("FAIL " + f)
 			continue
-		var watchdog := create_timer(limit, true, false, true)
-		watchdog.timeout.connect(_timed_out.bind(f, limit, files.size()))
+		# a file that plays whole chapters may ask for more time: `const FILE_TIMEOUT := <seconds>` (never less than limit)
+		var lim := maxf(limit, float(script.get_script_constant_map().get("FILE_TIMEOUT", 0.0)))
+		var watchdog := create_timer(lim, true, false, true)
+		watchdog.timeout.connect(_timed_out.bind(f, lim, files.size()))
 		var inst = script.new()
 		await inst.run(self)
 		watchdog.timeout.disconnect(_timed_out)

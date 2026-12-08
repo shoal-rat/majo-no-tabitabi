@@ -1,6 +1,7 @@
 # weather
 
-`systems/weather/weather.gd` (system `weather`, loaded before `sky`), with `rain.gdshader` and `cloud_veil.gdshader`.
+`systems/weather/weather.gd` (system `weather`, loaded before `sky`), with `rain.gdshader`, `cloud_veil.gdshader` and the
+sun-column survey under the deck (`cloud_column.gdshader`, `cloud_column_blur.gdshader`, `cloud_density.gdshaderinc`).
 Port of web 2.1.0 `src/world/journey-weather.js`, the travelling rain of `src/elements/weather.js`, the cloud depth
 composite and cloud-gap beams of `src/render/post.js` / `cloud-shafts.js`, rain rings and the eclipse ring of
 `src/world/water/glsl.js`, and the City of Magic's dry pocket of `src/render/cloud-field.js`.
@@ -35,6 +36,9 @@ answers whether it is raining at a point.
   the disc edge, at the ends of the fall, and 1.8–5.8 m from the lens. Shown while `rain × cloudRain > .035`, where
   `cloudRain = 1 − smoothstep(base + 8, top − 5, camera y)` (no rain above the deck). Alpha is rain × .58 × .75. The
   colour is web 0xc8d8ea, dimmed by the hour's light.
+- **Snow in the story's winter** (`systems/look/seasons.gd`, docs/systems/look.md §Seasons): where the look's
+  `snow_at(camera) > .5` the same drops fall as slow (1–1.6 m/s), swaying round flakes 2–4 cm across (`u_snow`), and a
+  heavy sky (cover .68 → .9) lets a few down even without rain (× .35). Rain that falls as snow soaks nothing.
 - **Wet ground and puddles** (`mv_weather.y`, terrain.gdshader). The ground soaks in ~40 s of rain and dries in about
   2.5 min. It darkens ×(.74, .75, .79). Puddles use the web's dusk-wood formula: noise / 7 + .83, sites in flat
   hollows and the ruts of paths, threshold .64–.69, colour ×(.34, .31, .36), the sky in the emission. They show within
@@ -57,14 +61,27 @@ answers whether it is raining at a point.
   a noisy edge, so the sky's clouds and the cloud shadows share the pocket.
 - **The deck over the world** (`cloud_veil.gdshader`, one full-screen pass, premultiplied):
   1. Along each pixel's ray, up to the scene depth (or sea level for open downward rays), it marches the same density
-     as the sky dome (render/sky.gdshader `cloud_density`; keep the two in step). From above the deck, the gate, towers
-     and walls sink into a dense bank and come back in the openings (web journey-city-clouds). It is on when the
-     camera is within 160 m of the deck or above it.
-  2. Sunbeams: web `shaftK = look.shafts × sun × day × (1 − .91·overcast) × under the deck × sun above the horizon
-     × (1 + .19·warmth)`, colour (1, .93 − .1w, .82 − .24w). Under the deck it marches the air (6 / 8 / 10 steps on
-     med / high / ultra; off on low) up to 820 m. A point adds light where its sun foot is an opening brighter than
-     the shade around it (two broad mips), so uniformly clear weather adds nothing. The result is ×.014 × phase,
-     capped at .85.
+     as the sky dome (`cloud_density.gdshaderinc` = render/sky.gdshader `cloud_density`; keep the two in step). From
+     above the deck, the gate, towers and walls sink into a dense bank and come back in the openings (web
+     journey-city-clouds). It is on when the camera is within 160 m of the deck or above it.
+  2. Sunbeams (web `cloud-shafts.js`, round 11): `shaftK = look.shafts × sun × day × (1 − .91·overcast) × under the
+     deck × sun above the horizon × (1 + .19·warmth)` on every tier, colour (1, .93 − .1w, .82 − .24w).
+     - The sun-column survey (`cloud_column.gdshader`, a SubViewport of 192 / 288 / 384 texels on low / med / high
+       over 3840 / 5120 / 5120 m round the camera's sun foot on the cloud base, snapped to 4 texels): per texel the
+       sun's transmittance through the deck's own density (`cloud_density.gdshaderinc`, 5 / 7 / 9 steps through the
+       66 m slab, exp(−.079 × optical depth)); r for the whole square, g for its centre quarter at 4× the
+       resolution; b / a = the rim of each, smoothstep(.010, .048) of the transmittance's change per metre (the
+       vapour round a clear opening). It is drawn again only when the cell moves, the cloud time moves .18 s, the
+       cover .009 or the sun height .003 (web updateMap). A 48 × 48 pass (`cloud_column_blur.gdshader`) keeps the
+       shade round each column (the web's mips 3.1 / 4.8; viewport textures have no mips) and the mean rim light.
+     - The march (`cloud_veil.gdshader`): 6 / 12 / 16 / 20 steps (low → ultra) along each pixel's ray to the scene,
+       the cloud base + 2.5 m or 820 m. Each step reads the survey at its sun foot: windows = light × (.17 × the
+       contrast with the shade round it + 1.5 × rim) × smoothstep(.035, .52, light), × exp(−.0048 t) ×
+       smoothstep(.45, 7, t) × the step's length. A step whose sun foot sweeps 18-110 m or more of the survey takes
+       the blurred mean instead of one point (the web averages its 29 jittered steps with a resolve blur). The sum is
+       × .014 × phase (.14 + .86 cos^2.4 to the sun), capped at .85, faded in over the first 10 m. Uniformly clear
+       or uniformly grey sky has no rims, so it adds nothing; broken cumulus lays the warm haze and beams of the web
+       over the land (city_market left_mid 18,25,23 → 69,66,57, web 69,66,56).
 - **Breeze.** The elements' breeze × `state.wind` (web).
 
 ## API
@@ -79,12 +96,26 @@ captures and tests) · `follow_save` · `set_enabled(on)` · `stats()` · `shots
 `_process` costs about 0.05 ms and allocates nothing per frame (the stage and cue lookups run 4× a second). It draws
 one rain mesh while it rains and one veil quad while near the deck or with beams.
 
+The beams (round 11, own GPU ms at 1920×1080 on the M5, `tools/perf` views at noon, cover .3; the veil pass drawn
+10× against 1× in alternating bursts, as the shared GPU swung the plain part-off pairs by several ms): high city
+0.54 ms per veil pass (the round 10 pass 0.37) of a 24.3 ms frame, meadow 0.16 (0.10) of 23.0 ms; low city 0.24 ms of
+12.3 ms (+2 %, low had no beams before), meadow 0.31 of 10.1 ms (+3 %). The survey is redrawn a few times a second
+at most (384² × 2 columns × 9 density steps on high) and its blur once after it.
+
 ## Still missing / differences
 
-- The web's sun-column map (a 4× finer survey near the camera, `nearbyOcclusion`) is replaced by two broad mips of
-  the cloud field, so narrow crepuscular rays are softer.
-- The web traces the cloud layer at low resolution with a tent resolve. Here the veil runs at full resolution with a
-  per-pixel jitter.
+- The web's local beams (`nearbyOcclusion`, inside the sun's first cascade, ±15 m round her): air in a cast shadow
+  scatters nothing there, and a lit point between shadows adds a fine shaft (× 2.7), the streaks through the trees by
+  the river. A Godot shader cannot read the shadow map at a point of its choosing. Round 11 tried the one shadow per
+  pixel that LIGHT_VERTEX gives (the air in front of the surface seen) for the air within 75 m: it took the haze off
+  the City of Magic's shaded facades across the sunlit square (city_market left_mid d 1 → 35), so it was dropped.
+- The beams march every pixel with no jitter and no resolve (fewer steps than the web's 29 at a quarter of the
+  resolution); long steps read the survey's blurred mean, so far beams are softer than the web's.
+- The land's cloud shadows (`mv_cloud_shadow`) still follow the coarse moisture field, not the survey's 3D column,
+  so a beam's edge and the shadow's edge on the ground can differ by the billows.
+- The web traces the cloud layer at low resolution with a tent resolve. Here the veil runs at full resolution with no
+  per-pixel jitter (round 9: with no resolve after it, the jitter stayed on screen as a dither of dots over the
+  mountains); grazing rays take up to 3.2x the steps instead, which keeps the banding down.
 - `combat/encounters.gd` reads `G.sys("journey_weather").state.eclipse`. That name does not exist here; it should
   read `G.sys("weather").state.eclipse`.
 - Over the trial lake flooded at runtime, the world's grass and some flora keep the pre-flood heights (world/look).

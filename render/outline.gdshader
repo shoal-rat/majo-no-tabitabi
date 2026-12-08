@@ -1,7 +1,11 @@
 // Ink outline (inverted hull), the next_pass of a cel material. Port of web celmat.js OUT_VERT_POST + inkOf():
 // constant screen width (mv_look.x px at a 900-line viewport, thinner past 4-20 m, at most 5.5 mm), gone by
-// mv_look.y m; colour = the local texture colour darkened and saturated (HSL l*0.32+0.025 <= 0.2, s*1.15+0.08).
+// mv_look.y m; colour = the texture colour round the vertex (a 64 px copy, like the web's per-vertex sample) darkened
+// and saturated (HSL l*0.32+0.025 <= 0.2, s*1.15+0.08). weight < 0: single-layer garment (double-sided cloth): the
+// hull is not pulled toward the camera, so no ink shows through the cloth.
 // The offset is applied in model space (not POSITION) so TAA jitter and skinning stay identical to the base pass.
+// The projection's y scale is negative in the sky's HDR view (systems/sky view, a flipped render target): taken as
+// abs(), or the hull turns inward and its back faces cover thin layers (hair locks, the hat brim) in ink.
 shader_type spatial;
 render_mode cull_front, diffuse_lambert, specular_disabled;
 
@@ -9,7 +13,7 @@ render_mode cull_front, diffuse_lambert, specular_disabled;
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform float weight = 1.0;          // face 0.5, hair 0.85, rest 1
+uniform float weight = 1.0;          // face 0.45, hair 0.85 (her hair mesh x0.65), hat x0.12, double-sided garments -0.85, rest 1
 uniform float alpha_scissor = 0.0;
 
 void vertex() {
@@ -20,11 +24,11 @@ void vertex() {
 	if (vl > 1e-5 && depth > 0.0) {
 		vn /= vl;
 		float vh = max(VIEWPORT_SIZE.y, 200.0);
-		float px_world = 2.0 * depth / (PROJECTION_MATRIX[1][1] * vh);
+		float px_world = 2.0 * depth / (abs(PROJECTION_MATRIX[1][1]) * vh);
 		float px = mv_look.x * (vh / 900.0) * mix(1.0, 0.65, smoothstep(4.0, 20.0, depth));
-		float t = min(px * px_world, 0.0055) * weight;
+		float t = min(px * px_world, 0.0055) * abs(weight);
 		t *= 1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth);
-		vec3 off_view = vn * t + vec3(0.0, 0.0, -t * 0.6);
+		vec3 off_view = vn * t + vec3(0.0, 0.0, weight > 0.0 ? -t * 0.6 : 0.0);
 		vec3 off_world = (INV_VIEW_MATRIX * vec4(off_view, 0.0)).xyz;
 		mat3 m = mat3(MODEL_MATRIX);
 		float s2 = max(dot(m[0], m[0]), 1e-8);
@@ -46,7 +50,9 @@ vec3 hsl2rgb(vec3 h) {
 }
 
 void fragment() {
-	vec4 c = albedo * texture(albedo_tex, UV);
+	// the web samples a 64 px copy of the map per vertex: a coarse mip keeps the ink free of texel noise
+	float lod = max(0.0, log2(float(textureSize(albedo_tex, 0).y) / 64.0));
+	vec4 c = albedo * textureLod(albedo_tex, UV, lod);
 	if (alpha_scissor > 0.0) { ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = alpha_scissor; }
 	// inkOf works on sRGB values in the web (Color.getHSL): convert, darken, back to linear
 	vec3 s = pow(max(c.rgb, vec3(0.0)), vec3(1.0 / 2.2));

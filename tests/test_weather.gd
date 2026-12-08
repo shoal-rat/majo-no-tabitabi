@@ -172,6 +172,29 @@ func run(t) -> void:
 	if pocket is Vector4:
 		t.ok(Vector2(pocket.x + 2160.0, pocket.y + 520.0).length() < 45.0, "the dry pocket drifts round the city (%.0f, %.0f)" % [pocket.x, pocket.y])
 
+	# ---- the sun-column survey under the deck (web cloud-shafts.js updateMap): centred on the camera's sun foot,
+	# drawn again only when something moved; beams on every tier
+	if W._col_vp != null:
+		var c3 := Camera3D.new()
+		t.root.add_child(c3)
+		c3.global_position = Vector3(-455.0, 20.0, 150.0)
+		var sun0: Vector3 = sky.sun_dir
+		var base: float = W._deck_base(sky)
+		var n0: int = W._col_updates
+		W._col_box.w = 0.0
+		W._update_column(sky, c3, base)
+		W._update_column(sky, c3, base)
+		if sun0.y >= 0.025:
+			t.ok(W._col_updates == n0 + 1, "the survey is drawn once, not again while nothing moved (%d)" % (W._col_updates - n0))
+			var sbox: Vector4 = W._col_box
+			var foot := Vector2(c3.global_position.x, c3.global_position.z) + Vector2(sun0.x, sun0.z) * (maxf(0.0, base - 20.0) / maxf(0.055, sun0.y))
+			var uv := (foot - Vector2(sbox.x, sbox.y)) * sbox.z
+			t.ok(absf(uv.x - 0.5) < 0.01 and absf(uv.y - 0.5) < 0.01, "the survey is centred on the camera's sun foot (%.3f, %.3f)" % [uv.x, uv.y])
+		else:
+			t.ok(W._col_box.w == 0.0, "no survey with the sun down")
+		c3.queue_free()
+	t.ok(W._beam_steps() >= 6, "beams on every tier (%d steps)" % W._beam_steps())
+
 	# ---- restore
 	W.force(null)
 	sv.state["flags"] = keep_flags

@@ -32,7 +32,7 @@ var aim := {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "point": Vector3.ZER
 var aim_pinned := false
 var time := 0.0
 
-var _hold: Dictionary = {}        # {body, set: Array, dist, rel: Quaternion, t}
+var _hold: Dictionary = {}        # {body, set: Array, dist, rel: Quaternion, t}; held only while it has a body
 var _ties_of: Dictionary = {}     # part -> Array of ties
 var _preview: Array = []          # [{a, b, p, gap}]
 var _preview_n := 0
@@ -135,7 +135,7 @@ var busy: bool:
 	get: return mode != "off" or (rewind != null and rewind.busy)
 
 var holding: CraftPart:
-	get: return _hold.get("body") if not _hold.is_empty() else null
+	get: return _hold.get("body") if _hold.has("body") else null
 
 
 func caps() -> Dictionary:
@@ -172,7 +172,7 @@ func remove_part(p: CraftPart) -> void:
 		return
 	for ti in _ties_of.get(p, []).duplicate():
 		_untie(ti, true)
-	if not _hold.is_empty() and _hold.set.has(p):
+	if _hold.has("body") and _hold.set.has(p):
 		if _hold.body == p:
 			release(false)
 		else:
@@ -330,7 +330,7 @@ func _update_aim() -> void:
 		var P = G.sys("player")
 		if P and P.body:
 			ex.append(P.body.get_rid())
-		if not _hold.is_empty():
+		if _hold.has("body"):
 			for x in _hold.set:
 				ex.append(x.get_rid())
 		_rq.exclude = ex
@@ -347,7 +347,8 @@ func _update_aim() -> void:
 
 
 func _pick() -> CraftPart:
-	var b: CraftPart = aim.body if aim.body is CraftPart and aim.body.catchable() else null
+	var ab = aim.body if is_instance_valid(aim.body) else null   # a fragile part may break while aimed at
+	var b: CraftPart = ab if ab is CraftPart and ab.catchable() else null
 	if b == null:
 		var best := 1.6
 		for p in parts:
@@ -411,7 +412,7 @@ func grab(b: CraftPart) -> bool:
 
 ## Let the part go; do_tie: knot it to the parts its knots show (the magnet).
 func release(do_tie := true) -> int:
-	if _hold.is_empty():
+	if not _hold.has("body"):
 		return 0
 	var H := _hold
 	var made := 0
@@ -740,7 +741,7 @@ func _can_use() -> bool:
 
 ## Put the thread away and the back-light out (mounting, climbing, swimming, a conversation, losing control).
 func drop() -> void:
-	if not _hold.is_empty():
+	if _hold.has("body"):
 		release(false)
 	_set_aimed(null)
 	mode = "off"
@@ -834,7 +835,7 @@ func _process(dt: float) -> void:
 		elif inp and inp.pressed("attack"):
 			inp.consume("attack")
 			release(true)
-	if _hold.is_empty():
+	if not _hold.has("body"):
 		turning = false
 	if rewind:
 		rewind.update(dt, inp)
@@ -851,7 +852,7 @@ func _process(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if mode != "off" or (rewind and rewind.mode != "off"):
 		_update_aim()
-	if mode == "hold" and not _hold.is_empty():
+	if mode == "hold" and _hold.has("body"):
 		_update_hold(dt)
 	# ties whose part broke, burnt or went away
 	for i in range(ties.size() - 1, -1, -1):
@@ -889,7 +890,7 @@ func _freeze_far() -> void:
 
 func _draw(_dt: float) -> void:
 	# the thread
-	if mode == "hold" and not _hold.is_empty() and _hold.body.alive:
+	if mode == "hold" and _hold.has("body") and _hold.body.alive:
 		var a := hand()
 		var b: Vector3 = _hold.body.global_position
 		var d := b - a

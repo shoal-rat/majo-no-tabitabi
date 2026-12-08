@@ -1,0 +1,156 @@
+{
+  "story.quests.c_kitSample.title": "小工具箱",
+  "story.quests.c_kitSample.desc": "在芙兰的草地上，把故事工具箱里的每一样都试一遍。",
+  "story.quests.c_kitSample.steps.c_kitChoose": "在石头上坐一会儿，想想怎么开始",
+  "story.quests.c_kitSample.steps.c_kitCast": "用风吹动木桩",
+  "story.quests.c_kitSample.steps.c_kitBottle": "用一阵刚好的风让桌上的瓶子晃一晃",
+  "story.quests.c_kitSample.steps.c_kitCarry": "用星线把小木箱搬到空地上",
+  "story.quests.c_kitSample.steps.c_kitTie": "把两段短木结在一起",
+  "story.quests.c_kitSample.steps.c_kitRewind": "用溯光把摔碎的罐子复原",
+  "story.quests.c_kitSample.steps.c_kitEcho": "用溯光照一照空地上的旧影",
+  "story.quests.c_kitSample.steps.c_kitTrail": "顺着脚印走",
+  "story.quests.c_kitSample.steps.c_kitListen": "站在长凳边听两个人说话",
+  "story.quests.c_kitSample.steps.c_kitGuide": "跟着芙兰骑着扫帚走",
+  "story.quests.c_kitSample.steps.c_kitDeduce": "整理一下听到的事",
+  "story.quests.c_kitSample.steps.c_kitLead": "带芙兰回到石头那儿",
+  "story.quests.c_kitSample.steps.c_kitEnd": "回到石头边歇一歇",
+  "story.quests.c_kitWays.title": "绕草地一圈",
+  "story.quests.c_kitWays.desc": "沿着脚印走过的地方再绕一圈，最后回到石头边。",
+  "story.quests.c_kitWays.steps.c_kitWaysReach": "走到第二个脚印那里",
+  "story.quests.c_kitWays.steps.c_kitWaysVisit": "再看看后面两个脚印",
+  "story.quests.c_kitWays.steps.c_kitWaysTalk": "在长椅边坐一坐",
+  "story.quests.c_kitWays.steps.c_kitWaysFlag": "回到石头边",
+  "story.prompt.c_kitSit": "坐下想想",
+  "story.prompt.c_kitThink": "整理思路",
+  "story.dlg.client.c_kitChoose": [
+    {
+      "who": "elaina",
+      "text": "草地这么大，东西摆了一地。从哪一样开始好呢？",
+      "choices": [
+        {
+          "text": "一样一样慢慢来",
+          "do": "set:kit_sample_pace=slow"
+        },
+        {
+          "text": "一口气全试完",
+          "do": "set:kit_sample_pace=quick"
+        }
+      ]
+    },
+    {
+      "who": "elaina",
+      "if": "var:kit_sample_pace=slow",
+      "text": "不急。先看清楚，再动手。"
+    },
+    {
+      "who": "elaina",
+      "if": "var:kit_sample_pace=quick",
+      "text": "趁着手还热，一口气来吧。"
+    }
+  ],
+  "story.dlg.client.c_kitCastDone": [
+    {
+      "who": "elaina",
+      "text": "两下都正中木桩。风还算听话。"
+    }
+  ],
+  "story.dlg.client.c_kitCast_hint": [
+    {
+      "who": "elaina",
+      "text": "风是从手心推出去的。先对准木桩的正中，再放。"
+    }
+  ],
+  "story.dlg.client.c_kitBottleTop": [
+    {
+      "who": "elaina",
+      "text": "啊，倒了。太近了，风太猛。"
+    }
+  ],
+  "story.dlg.client.c_kitBottleDone": [
+    {
+      "who": "elaina",
+      "text": "晃了一下，又站稳了。刚刚好。",
+      "if": "gust:good"
+    },
+    {
+      "who": "elaina",
+      "text": "总算晃了一下。",
+      "if": "!gust:good"
+    }
+  ],
+  "story.dlg.client.c_kitListen": [
+    {
+      "who": "mother",
+      "text": "听说森林里那位又在晾衣服了，一晾就是一整排。"
+    },
+    {
+      "who": "father",
+      "text": "晾衣服有什么稀奇的。"
+    },
+    {
+      "who": "mother",
+      "text": "稀奇的是，她晾的时候从来不用夹子。"
+    }
+  ],
+  "story.dlg.client.c_kitListenStop": [
+    {
+      "who": "narrator",
+      "text": "两个人停下话头，朝这边看了一眼。"
+    }
+  ],
+  "story.dlg.client.c_kitEnd": [
+    {
+      "who": "elaina",
+      "if": "var:kit_sample_pace=slow",
+      "text": "慢慢来，果然一样都没落下。"
+    },
+    {
+      "who": "elaina",
+      "if": "var:kit_sample_pace=quick",
+      "text": "一口气试完了，手还有点发麻。"
+    },
+    {
+      "who": "narrator",
+      "text": "风吹过石头，木桩上还留着两道浅浅的风痕。试了 {kit_sample_tries} 回。",
+      "do": "add:kit_sample_tries"
+    }
+  ],
+  "story.clue.c_kitClueStone.title": "石头是暖的",
+  "story.clue.c_kitClueStone.text": "太阳晒了一上午，石头摸上去还是暖的。",
+  "story.clue.c_kitClueTalk.title": "不用夹子",
+  "story.clue.c_kitClueTalk.text": "有人说，森林里的魔女晾衣服从来不用夹子。",
+  "story.kit_sample.cal5": "风变暖了。花换成了叶子。",
+  "story.dlg.client.c_kitWaysTalk": [
+    {
+      "who": "elaina",
+      "text": "绕了一圈，草地还是那片草地。",
+      "do": "flag:kit_sample_ways"
+    }
+  ],
+  "story.dlg.client.c_kitEchoDone": [
+    {
+      "who": "elaina",
+      "text": "一瞬间，那里好像站过一个人。"
+    }
+  ],
+  "story.clue.c_kitClueCrate.title": "木箱很轻",
+  "story.clue.c_kitClueCrate.text": "那只木箱空空的，用星线一拎就起来了。",
+  "story.board.c_kitBoard.title": "森林里的魔女",
+  "story.board.c_kitBoard.lack": "她晾衣服时，少了什么？",
+  "story.board.c_kitBoard.lack.hint": "长椅上的人说过。",
+  "story.board.c_kitBoard.day": "这一带的白天是什么样子？",
+  "story.board.c_kitBoard.day.hint": "摸摸那块石头就知道。",
+  "story.board.c_kitBoard.end": "太阳够好，衣服很快就干了。她大概是用魔法压住了衣角。",
+  "story.dlg.client.c_kitDoubt": [
+    {
+      "who": "elaina",
+      "text": "木箱和晾衣服没什么关系吧。"
+    }
+  ],
+  "story.dlg.client.c_kitBoardDone": [
+    {
+      "who": "elaina",
+      "text": "原来如此。下次路过，去看看她是怎么晾的。"
+    }
+  ]
+}

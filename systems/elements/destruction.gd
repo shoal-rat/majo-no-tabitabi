@@ -154,7 +154,13 @@ func fx_burst(kind: String, pos: Vector3, o: Dictionary = {}) -> void:
 		fx.burst(kind, pos, o)
 
 
+## A burnt / wet / frosted patch goes into the land's mark map (systems/marks: web G.terrain.scorch); other kinds, or
+## no mark map, as an fx ground decal.
 func _mark(x: float, z: float, r: float, kind: String, s: float) -> void:
+	var mk = G.sys("marks")
+	if mk and mk.has_method("paint") and (kind == "burn" or kind == "wet" or kind == "frost"):
+		mk.paint(x, z, r, kind, s)
+		return
 	var fx = _fx()
 	if fx and fx.has_method("mark"):
 		fx.mark(x, z, r, kind, s)
@@ -192,7 +198,7 @@ func throw_earth(x: float, y: float, z: float, n: int, o: Dictionary = {}) -> in
 	var opts := {"count": m, "speed": o.get("speed", 7.0), "up": o.get("up", 7.0), "stones": o.get("stones", 0.25),
 		"sods": o.get("sods", 0.25), "scale": o.get("size", 1.0), "spread": o.get("spread", 1.0), "soil": SOIL,
 		"sod": SOD, "stone": STONE}
-	fx.burst("debris", Vector3(x, y + 0.35, z), opts)
+	fx.burst("earth", Vector3(x, y + 0.35, z), opts)
 	st.debris += m
 	return m
 
@@ -674,6 +680,9 @@ func _prune_burns(hard: bool) -> void:
 ## Restoration (craft 溯光): burnt cells within r of (x, z) heal — the scorch drains to `level` (call it with a falling
 ## level for the animation; 0 drops the records and brings the grass back). Returns how many cells it dropped.
 func unburn(x: float, z: float, r: float, level := 0.0) -> int:
+	var mk = G.sys("marks")
+	if mk and mk.has_method("erase"):
+		mk.erase(x, z, r, "burn", level)
 	var fx = _fx()
 	if fx and fx.has_method("unmark"):
 		if fx.get_method_argument_count("unmark") >= 4:
@@ -876,7 +885,7 @@ func _on_ice(e: Dictionary, g: Dictionary) -> void:
 	if e.radius >= 6.0 and e.power >= 1.5:
 		var m := _spend(int(round(8 * _q())))
 		if m > 0:
-			fx_burst("debris", Vector3(e.x, g.h + 0.6, e.z), {"count": m, "speed": 5.0, "up": 6.0, "spread": 1.5,
+			fx_burst("earth", Vector3(e.x, g.h + 0.6, e.z), {"count": m, "speed": 5.0, "up": 6.0, "spread": 1.5,
 				"scale": 2.0, "material": "ice", "kind": "shard", "colors": [Color(0.847, 0.957, 1.0), Color(0.624, 0.847, 1.0)]})
 			st.debris += m
 		_mark(e.x, e.z, e.radius * 1.15, "frost", 1.0)
@@ -1286,6 +1295,9 @@ func clear() -> void:
 	for k in _burns.keys():
 		_unmark_cell(_burns[k])
 	_burns.clear()
+	var mk = G.sys("marks")
+	if mk and mk.has_method("clear"):
+		mk.clear()
 	_scar_t.clear()
 	_winds.clear()
 	_queue.clear()

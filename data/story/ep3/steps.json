@@ -1,0 +1,283 @@
+{
+  "note": "Chapter three's client steps between the trial's (docs/story/scripts/ep3-*.md; code systems/story/client/ep3_*.gd). Flag steps end on the save flags the stage sets.",
+  "inserts": [
+    {
+      "quest": "flowers",
+      "after": "canopy",
+      "steps": [
+        {
+          "id": "c_e3_fork",
+          "kind": "reach",
+          "anchor": "c_e3_forkEnd",
+          "r": 6
+        },
+        {
+          "id": "c_e3_moss",
+          "kind": "flag",
+          "flag": "e3_moss",
+          "anchor": "c_e3_moss"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "snag",
+      "steps": [
+        {
+          "id": "c_e3_gust",
+          "kind": "flag",
+          "flag": "e3_gust",
+          "anchor": "c_e3_edge"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "meadow",
+      "steps": [
+        {
+          "id": "c_e3_crown",
+          "kind": "flag",
+          "flag": "e3_crown",
+          "anchor": "meadow"
+        },
+        {
+          "id": "c_e3_meet",
+          "kind": "talk",
+          "npc": "flowerGirl",
+          "anchor": "flowerGirl",
+          "scene": "ep3_scene"
+        },
+        {
+          "id": "c_e3_fav",
+          "kind": "flag",
+          "flag": "e3_fav",
+          "anchor": "flowerGirl"
+        },
+        {
+          "id": "c_e3_lands",
+          "kind": "talk",
+          "npc": "flowerGirl",
+          "anchor": "flowerGirl",
+          "scene": "ep3_scene"
+        },
+        {
+          "id": "c_e3_wreath",
+          "kind": "flag",
+          "flag": "e3_wreath",
+          "anchor": "flowerGirl"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "crown",
+      "steps": [
+        {
+          "id": "c_e3_queue",
+          "kind": "flag",
+          "flag": "e3_queue",
+          "anchor": "c_e3_queueEnd",
+          "hour": "afternoon"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "stopped",
+      "steps": [
+        {
+          "id": "c_e3_wand",
+          "kind": "flag",
+          "flag": "e3_wand",
+          "anchor": "youngGuard",
+          "hour": "afternoon"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "contraband",
+      "steps": [
+        {
+          "id": "c_e3_stall",
+          "kind": "flag",
+          "flag": "e3_stall",
+          "anchor": "c_e3_stall",
+          "hour": "afternoon"
+        },
+        {
+          "id": "c_e3_notice",
+          "kind": "object",
+          "anchor": "c_e3_notice",
+          "prompt": "look",
+          "scene": "ep3_scene",
+          "hour": "afternoon"
+        },
+        {
+          "id": "c_e3_well",
+          "kind": "flag",
+          "flag": "e3_well",
+          "anchor": "c_e3_well",
+          "hour": "afternoon"
+        },
+        {
+          "id": "c_e3_belfry",
+          "kind": "flag",
+          "flag": "e3_belfry",
+          "anchor": "c_e3_belfry",
+          "hour": "afternoon"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "tour",
+      "steps": [
+        {
+          "id": "c_e3_dusk",
+          "kind": "flag",
+          "flag": "e3_dusk",
+          "anchor": "c_e3_brazier",
+          "hour": "dusk"
+        },
+        {
+          "id": "c_e3_lamps",
+          "kind": "flag",
+          "flag": "e3_lamps",
+          "anchor": "c_e3_lamp1",
+          "hour": "dusk"
+        },
+        {
+          "id": "c_e3_south",
+          "kind": "flag",
+          "flag": "e3_south",
+          "anchor": "c_e3_lamp0",
+          "hour": "night"
+        },
+        {
+          "id": "c_e3_volume",
+          "kind": "object",
+          "anchor": "c_e3_bag",
+          "prompt": "c_e3_read",
+          "scene": "ep3_scene",
+          "hour": "night"
+        },
+        {
+          "id": "c_e3_board",
+          "kind": "deduce",
+          "board": "e3_lure",
+          "anchor": "c_e3_desk",
+          "prompt": "c_e3_think",
+          "scene": "ep3_scene",
+          "hour": "night"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "inn",
+      "steps": [
+        {
+          "id": "c_e3_sill",
+          "kind": "object",
+          "anchor": "c_e3_sill",
+          "prompt": "look",
+          "scene": "ep3_scene",
+          "hour": "dawn"
+        },
+        {
+          "id": "c_e3_dawnWell",
+          "kind": "flag",
+          "flag": "e3_dawnWell",
+          "anchor": "c_e3_well",
+          "hour": "dawn"
+        },
+        {
+          "id": "c_e3_ash",
+          "kind": "object",
+          "anchor": "c_e3_brazier",
+          "prompt": "c_e3_ash",
+          "scene": "ep3_scene",
+          "hour": "dawn"
+        },
+        {
+          "id": "c_e3_helmet",
+          "kind": "object",
+          "anchor": "c_e3_peg",
+          "prompt": "look",
+          "scene": "ep3_scene",
+          "hour": "dawn"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "dawnGate",
+      "steps": [
+        {
+          "id": "c_e3_prints",
+          "kind": "follow_trail",
+          "points": [
+            "c_e3_print0",
+            "c_e3_print1",
+            "c_e3_print2",
+            "c_e3_print3",
+            "c_e3_print4",
+            "c_e3_print5",
+            "c_e3_print6"
+          ],
+          "r": 5,
+          "trail": "steps",
+          "lost": 40,
+          "hour": "morning"
+        },
+        {
+          "id": "c_e3_vines",
+          "kind": "flag",
+          "flag": "e3_vines",
+          "anchor": "c_e3_mouth",
+          "hour": "morning"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "grey",
+      "steps": [
+        {
+          "id": "c_e3_crunch",
+          "kind": "flag",
+          "flag": "e3_crunch",
+          "anchor": "flowerGirl",
+          "hour": "morning"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "field",
+      "steps": [
+        {
+          "id": "c_e3_try",
+          "kind": "flag",
+          "flag": "e3_try",
+          "anchor": "flowerGirl",
+          "hour": "morning"
+        }
+      ]
+    },
+    {
+      "quest": "flowers",
+      "after": "rain",
+      "steps": [
+        {
+          "id": "c_e3_flyon",
+          "kind": "flag",
+          "flag": "e3_flyon",
+          "anchor": "walker"
+        }
+      ]
+    }
+  ]
+}

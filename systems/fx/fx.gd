@@ -254,13 +254,15 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 	var c2 := _col(o.get("color2"), Color("#bfefff"))
 	var radius_k := float(o.get("radius", 0.0))
 	var end := now
+	var thermal := not has_col or _is_fire(ccol)
 	for st in steps:
 		var op: String = st[0]
-		var g_only := op.ends_with("@g")
-		if g_only:
-			if not grounded:
+		var at_k := op.find("@")
+		if at_k >= 0:
+			var fl := op.substr(at_k + 1)
+			if (fl.contains("g") and not grounded) or (fl.contains("t") and not thermal) or (fl.contains("n") and thermal):
 				continue
-			op = op.substr(0, op.length() - 2)
+			op = op.substr(0, at_k)
 		match op:
 			"p":
 				if not do_parts:
@@ -291,7 +293,8 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 				if dist > 160.0:
 					continue
 				var lc := _step_col(st[1], has_col, ccol)
-				lights.flash(at + normal * 0.6 * sc, lc, float(st[2]) * power * maxf(1.0, sqrt(sc)), float(st[3]), float(st[4]) * sqrt(maxf(sc, 0.3)))
+				# web X.light: candela x power x max(1, scale^2), reach x sqrt(scale), then the flash budget
+				lights.flash_cd(at + normal * 0.6 * sc, lc, float(st[2]) * power * maxf(1.0, sc * sc), float(st[3]), float(st[4]) * sqrt(maxf(sc, 0.3)))
 			"shake":
 				var near := 8.0 + 6.0 * sc
 				var far := near + 45.0 * sc
@@ -334,6 +337,11 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 						d = -d
 					var L := float(st[2]) * sc * (0.55 + 0.45 * randf())
 					ribbons.bolt(at, at + d * L, ac, 0.14 * sqrt(sc), float(st[4]), 0, 1.3)
+			"bloom":
+				if not do_parts:
+					continue
+				flames_mod.bloom(at, normal, float(st[1]) * sc, int(st[2]) != 0, q)
+				end = maxf(end, now + (0.72 if int(st[2]) != 0 else 0.52) * 1.6)
 			"later":
 				var o2 := o.duplicate()
 				o2["scale"] = sc * float(st[6])
@@ -556,6 +564,17 @@ func trail(o := {}) -> Object:
 func flash(pos: Vector3, color = Color.WHITE, energy := 4.0, dur := 0.25, range := 12.0) -> void:
 	if _ready_ok:
 		lights.flash(pos, _col(color, Color.WHITE), energy, dur, range)
+
+
+## the web's flash (fx/lights.js): candela as the web asks, budgeted and reach-capped in lights.gd flash_cd
+func flash_cd(pos: Vector3, color = Color.WHITE, candela := 40.0, dur := 0.25, range := 12.0) -> void:
+	if _ready_ok:
+		lights.flash_cd(pos, _col(color, Color.WHITE), candela, dur, range)
+
+
+## a fire-coloured burst (the book's ff7a2a, the web's element ff8a2a) is thermal (web recipes.js thermal())
+static func _is_fire(c: Color) -> bool:
+	return absf(c.r - 1.0) < 0.03 and c.g > 0.45 and c.g < 0.57 and absf(c.b - 0.165) < 0.04
 
 
 func light(pos: Vector3, color = Color.WHITE, energy := 2.0, range := 8.0) -> Object:

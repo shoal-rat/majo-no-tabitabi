@@ -8,7 +8,7 @@ the spell side of `src/world/destruction*.js` / `ground.js deform`. Numbers and 
 |---|---|
 | `systems/elements/elements.gd` | `G.sys("elements")`: reactors, `apply()`, statuses, reactions, combos, wind, light (`elements.js`, `reactor.js`) |
 | `systems/elements/consts.gd` | statuses, materials, timings, multipliers, the 29 combos (`consts.js`, `catalog.js`) |
-| `systems/elements/ground_fire.gd` | the 2 m grass-fire automaton, heat grid, scorch list (`fire.js`) |
+| `systems/elements/ground_fire.gd` | the 2 m grass-fire automaton, heat grid, scorch list (`fire.js`); its look is the web's emitGround tongues (`docs/systems/fx.md` Flames) |
 | `systems/elements/weather.gd` | breeze, spell rain zones, wind fields (`weather.js`) |
 | `systems/elements/fields.gd` | puddle, charged, icesheet, steam, mud, frost, lava (`fields.js`) |
 | `systems/elements/floes.gd` | ice floes on water (`floes.js`) |
@@ -95,7 +95,7 @@ Events (web names):
 | `element:discovered` | `{id}` first time a combo happens (notes) |
 | `element:ignite` | `{reactor}` a reactor caught fire |
 | `element:burnout` | `{r, reactor, pos}` a burnt-out non-living reactor (charred) |
-| `terrain:scorch` | `{x, z, r, s, kind, source}` a ground fire / blast scorch (destruction keeps it; look may darken grass) |
+| `terrain:scorch` | `{x, z, r, s, kind, source}` a ground fire / blast scorch, wet or frosted ground (destruction notes burns; `systems/marks` paints burn / wet / frost into the land's mark map, `restore` drains it: `docs/systems/marks.md`) |
 | `terrain:deformed` | `{x, z, r, amount, x0, x1, z0, z1}` (world rebuilt the tiles) |
 | `field:added` / `field:removed` | `{field}` |
 
@@ -193,7 +193,8 @@ ponds fill / freeze / thaw, burns, save and load). Time is simulated by calling 
 - **player**: no `aim` property (the hud reads `player.aim.target`; spells copies its aim there only if it exists);
   the player does not multiply her stride by `elements.speed_mul(elements.player_r)` (muddy .45, chilled .7, frozen 0).
 - **look**: grass still floats over craters (the grass shader should sink blades with `destruction.scar_feed`);
-  baked flora and props are not reseated on a deformed tile; scorch does not darken the grass yet.
+  baked flora and props are not reseated on a deformed tile. (Scorch, wet and frost now reach the grass and the
+  terrain through `systems/marks`; destruction's scorch stars paint there instead of fx decals.)
 - **world**: rocks and ruins have no wreck / chip API, so earth and meteor only crumble spell pillars and daises.
 - **combat**: beam mana is a contract: spells drains her 22 mana / s and passes `"mana": false`; combat's beams must
   honour it. Combat's guard map (who may be reflected) is built from `anchors.json` there, not here.

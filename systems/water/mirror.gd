@@ -1,0 +1,371 @@
+extends Node
+## Planar mirror of the world above the water plane (port of web src/world/water/reflect.js): a SubViewport sharing the
+## world, drawn from a camera reflected across the plane y = level, sampled by render/water.gdshader with the ripples
+## bending it. One plane: every water surface at sea level (sea, 镜湖, the rivers, the flooded trial lake). Pools at
+## other levels keep the analytic sky.
+##
+## What it draws: everything on the main camera's layers except the water itself (WATER_LAYER), the grass rings
+## (SKIP_LAYER, set by systems/look) and fx (layer 20). No sky (web reflect.js: scene.background = null): it clears to
+## alpha 0, so its alpha says where land, trees and people stand; the water takes the sky along each pixel's own
+## reflected ray (the view's sky on screen, else the analytic sky). Its environment is a copy of the sky's without
+## glow / SSAO / SSIL / SDFGI / volumetric fog. Positional shadows are off in it. It is lit by its own copy of the sun
+## (render layer 16, which the 3D view never draws): with shadows, two cascades out to SHADOW_FAR m (the banks and trees
+## the water shows nearby; the web reuses its view's shadow map), without them none; `sun_shadows` draws the sun's own
+## four cascades for it instead (round 10: as many shadow draws as the view's own shadow pass).
+##
+## Clip: Godot has no oblique near plane, so the camera's near plane is pushed to where the steepest corner ray
+## crosses the water plane (nothing nearer can show in a water pixel): the bed under the camera never covers the view.
+## Ground that rises from under the water further off (an island's foot) can still hide a strip of reflection behind
+## it, as in a shallow pond.
+##
+## When: only while the camera is above the plane and sees water that nothing hides. A scan of 16 x 8 rays (again
+## every 7 frames, after 6 m or a 3 degree turn) finds where rays meet the plane over ground below it, then tests what
+## stands in between: within PHYS_REACH of the camera a physics ray against the world's solid colliders (buildings,
+## walls, rocks, trunks, the near ground; they stream in ~160-190 m round her), further out the height field, sampled
+## every MARCH_STEP m. With the camera far from her (no colliders round it) the height field covers the whole ray. The crop: the columns with visible water, up to the highest visible
+## water ray (plus a row and the ripples' margin).
+##
+## Cost (data/quality.json water_mirror = fraction of the output size per axis, 0 = off): one extra scene pass at that
+## size; refreshed every `every` frames (2 on med / high: the reflection of moving things lags a frame; 1 on ultra).
+## stats() → {on, size, draws, shadow_draws, objects, scan_us, crop}.
+
+const WATER_LAYER := 1 << 18     # render layer 19: water surfaces (never in the mirror)
+const SUN_LAYER := 1 << 16       # render layer 17: the sky's sun (systems/sky SUN_LAYER)
+const LIGHT_LAYER := 1 << 15     # render layer 16: the mirror's shadowless sun (systems/sky MIRROR_LIGHT_LAYER)
+const SKIP_LAYER := 1 << 17      # render layer 18: grass rings and other small things left out of the mirror
+const FX_LAYER := 1 << 19        # render layer 20: fx meshes (systems/fx)
+const MAX_WIDTH := 1600
+const CLIP_FOG_DEPTH := 0.03     # m under the plane where the clip fog starts
+const CLIP_FOG_DENSITY := 400.0  # per m: fully fogged 2 cm further down
+const MARK := 8.0                # the clip fog's colour: magenta x MARK (render/water.gdshader MIRROR_MARK)
+const FAR := 1800.0
+const SHADOW_FAR := 120.0        # m: the mirror light's shadow reach (two cascades)
+const COLS := 16                 # water scan: rays across the screen
+const ROWS := 8                  # and from the horizon down to the bottom
+const SOLID_MASK := 1            # physics layer of the world's solid colliders (systems/camera SOLID_MASK)
+const PHYS_REACH := 120.0        # m of a scan ray tested against the colliders (they stream in ~160-190 m round her)
+const MARCH_STEP := 40.0         # m between height-field samples on the rest of the ray (2 to 12 samples)
+
+var level := 0.0
+var scale := 0.0                 # fraction of the 3D view's size per axis; 0 = off
+var every := 1                   # refresh interval in frames
+var vp: SubViewport
+var cam: Camera3D
+var env: Environment
+var on := false                  # the texture holds a valid reflection (water sees it)
+var view_proj := Projection()    # the mirror camera's view-projection as last drawn
+var _sky
+var _host: Viewport
+var crop := Vector4(-1, -1, 1, 1)  # the part of the main screen the mirror draws (NDC x0, y0, x1, y1)
+var _cols := Vector3(-1, 1, 1)   # the scan: NDC x range with visible water, the highest visible water ray (y)
+var occlude := true              # test what hides the water (false: every ray over water counts, as in round 10)
+var scan_us := 0                 # the last scan's main-thread time
+var _ray: RayCast3D
+var _seen_age := 99
+var _seen_pos := Vector3(1e9, 0, 0)
+var _seen_fwd := Vector3.ZERO
+var _skip := 0
+var cull_out := 0                # more render layers to leave out
+var shadows := true              # false: lit by a shadowless copy of the sun (no shadow pass for the mirror)
+var sun_shadows := false         # true: the sun itself with its four cascades lights the mirror (round 10)
+var light: DirectionalLight3D
+var mats: Array = []             # the water materials (shared with systems/water); meta "mirror" false = another level
+
+
+func setup(sky, lvl: float) -> void:
+	_sky = sky
+	level = lvl
+	_host = sky.view if sky and sky.get("view") else get_viewport()
+	vp = SubViewport.new()
+	vp.name = "WaterMirror"
+	vp.world_3d = _host.find_world_3d()
+	vp.use_hdr_2d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	vp.audio_listener_enable_3d = false
+	vp.gui_disable_input = true
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_taa = false
+	vp.positional_shadow_atlas_size = 0
+	vp.transparent_bg = true         # alpha 0 where no land stands: the water shows its own sky there
+	vp.size = Vector2i(2, 2)
+	cam = Camera3D.new()
+	cam.name = "MirrorCamera"
+	vp.add_child(cam)
+	# inside the 3D view: Godot draws a viewport's sub-viewports before it, so the water samples this frame's mirror
+	_host.add_child.call_deferred(vp)
+	cam.set_deferred("current", true)
+	if sky and sky.get("env"):
+		env = sky.env.duplicate()
+		env.glow_enabled = false
+		env.ssao_enabled = false
+		env.ssil_enabled = false
+		env.sdfgi_enabled = false
+		env.ssr_enabled = false
+		env.volumetric_fog_enabled = false
+		# no sky pass: the water reads the sky along its own reflected rays (web reflect.js scene.background = null)
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.0, 0.0, 0.0, 0.0)
+		# the clip: height fog thick enough to turn anything under the plane into the fog colour (per pixel, by its
+		# height), so the bed and the feet of islands never stand in front of the reflection. The fog colour is a
+		# marker no surface has (HDR magenta, MARK): render/water.gdshader takes it out again and shows the sky there.
+		# No distance haze in the mirror (a thin veil of the marker could not be taken out cleanly): the water surface
+		# gets the view's own haze.
+		env.fog_enabled = true
+		env.fog_density = 0.0
+		env.fog_height = level - CLIP_FOG_DEPTH
+		env.fog_height_density = CLIP_FOG_DENSITY
+		env.fog_light_color = Color(1.0, 0.0, 1.0)
+		env.fog_light_energy = MARK
+		env.fog_sun_scatter = 0.0
+		env.fog_sky_affect = 0.0
+		env.fog_aerial_perspective = 0.0
+		cam.environment = env
+	light = DirectionalLight3D.new()
+	light.name = "MirrorSun"
+	light.layers = LIGHT_LAYER
+	light.shadow_enabled = false
+	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	light.directional_shadow_max_distance = SHADOW_FAR
+	light.directional_shadow_split_1 = 0.3
+	light.directional_shadow_blend_splits = true
+	light.visible = false
+	add_child(light)
+	_ray = RayCast3D.new()
+	_ray.name = "WaterScan"
+	_ray.enabled = false
+	_ray.collision_mask = SOLID_MASK
+	_ray.hit_back_faces = false
+	add_child(_ray)
+	RenderingServer.frame_pre_draw.connect(_pre_draw)
+
+
+func set_scale(s: float, refresh_every := 1, with_shadows := true) -> void:
+	scale = clampf(s, 0.0, 1.0)
+	every = maxi(1, refresh_every)
+	shadows = with_shadows
+	if scale <= 0.0:
+		_off()
+
+
+## {on, size, draws, shadow_draws, objects} of the last mirror frame (draw calls from the rendering server).
+func stats() -> Dictionary:
+	if not vp:
+		return {"on": false}
+	var rid := vp.get_viewport_rid()
+	return {"on": on, "scale": scale, "size": vp.size, "scan_us": scan_us, "crop": crop,
+		"draws": RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		"objects": RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME),
+		"shadow_draws": RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
+
+
+## Mirror pose for a camera transform: position reflected across the plane, forward and up reflected (the image comes
+## out flipped left-right; the water shader samples it through view_proj, so that does not matter).
+func mirror_xform(t: Transform3D) -> Transform3D:
+	var o := t.origin
+	var f := -t.basis.z
+	var u := t.basis.y
+	var o2 := Vector3(o.x, 2.0 * level - o.y, o.z)
+	var f2 := Vector3(f.x, -f.y, f.z)
+	var u2 := Vector3(u.x, -u.y, u.z)
+	return Transform3D(Basis.looking_at(f2, u2), o2)
+
+
+## Near plane of the mirror camera: the view depth where the steepest ray of its frustum reaches the water plane.
+## `tx`, `ty`: tangents of the half-angles; `rect`: the crop in the camera's NDC (x0, y0, x1, y1).
+func clip_near(t: Transform3D, tx: float, ty: float, h: float, rect := Vector4(-1, -1, 1, 1)) -> float:
+	var best := 0.0
+	for sx in [rect.x, rect.z]:
+		for sy in [rect.y, rect.w]:
+			var d: Vector3 = t.basis * Vector3(sx * tx, sy * ty, -1.0)
+			best = maxf(best, d.y)
+	if best <= 1e-4:
+		return FAR * 0.5
+	return h / best
+
+
+## Top of the water on the main screen: the horizon line (rays level with the plane) at its highest across the screen,
+## in NDC y; below -1 = the camera sees no water at all.
+func horizon_ndc(t: Transform3D, tx: float, ty: float) -> float:
+	var b := t.basis
+	if b.y.y <= 1e-3:
+		return 1.0
+	var top := -INF
+	for x in [-1.0, 1.0]:
+		top = maxf(top, (b.z.y - b.x.y * x * tx) / (b.y.y * ty))
+	return top
+
+
+## Where the camera sees water: Vector3(x0, x1, y1) in NDC, the screen columns whose rays meet the plane over ground
+## below it with nothing in between (`hidden`), and the highest such ray; x0 > x1 when none does. 16 x 8 rays below
+## the horizon, each column scanned from the horizon down to its first visible water.
+func water_columns(t: Transform3D, tx: float, ty: float, y_top: float) -> Vector3:
+	var W = G.sys("world") if G.has_sys("world") else null
+	var h := t.origin.y - level
+	var x0 := 2.0
+	var x1 := -2.0
+	var y1 := -2.0
+	var yt := minf(y_top, 1.0)
+	var phys := _near_her(t.origin)
+	for i in COLS:
+		var x := -1.0 + 2.0 * i / (COLS - 1.0)
+		for j in ROWS:
+			var y := yt - (yt + 1.0) * j / (ROWS - 1.0)
+			var d: Vector3 = t.basis * Vector3(x * tx, y * ty, -1.0)
+			if d.y >= -1e-4:
+				continue
+			var k := h / -d.y
+			if k * d.length() > FAR:
+				continue
+			var p := t.origin + d * k
+			if W != null and float(W.height_at(p.x, p.z)) >= level:
+				continue
+			if occlude and hidden(W, t.origin, p, phys):
+				continue
+			x0 = minf(x0, x)
+			x1 = maxf(x1, x)
+			y1 = maxf(y1, y)
+			break
+	return Vector3(x0, x1, y1)
+
+
+## Something stands between the eye and the water point p: a solid collider within PHYS_REACH (buildings, walls, rocks,
+## trunks, the near ground), or further out (or everywhere, with no colliders round the eye) the height field rising
+## above the ray.
+func hidden(W, eye: Vector3, p: Vector3, phys := true) -> bool:
+	var dist := eye.distance_to(p)
+	if dist < 1e-3:
+		return false
+	var reach := 0.0
+	if phys and _ray and _ray.is_inside_tree():
+		reach = minf(dist, PHYS_REACH)
+		_ray.global_position = eye
+		_ray.target_position = (p - eye) * (reach / dist)
+		_ray.force_raycast_update()
+		if _ray.is_colliding():
+			return true
+	if W == null or dist - reach < 1.0:
+		return false
+	var n := clampi(int((dist - reach) / MARCH_STEP), 2, 12)
+	for s in n:
+		var q := eye.lerp(p, (reach + (dist - reach) * (s + 0.5) / n) / dist)
+		if float(W.height_at(q.x, q.z)) > q.y + 0.05:
+			return true
+	return false
+
+
+## The world streams its colliders round her: the camera within 40 m of her has them all round it.
+func _near_her(eye: Vector3) -> bool:
+	var P = G.sys("player") if G.has_sys("player") else null
+	var b = P.get("body") if P else null
+	return b is Node3D and (b as Node3D).is_inside_tree() and (b as Node3D).global_position.distance_squared_to(eye) < 1600.0
+
+
+## The mirror's texture for a water material (null while it has no viewport).
+func texture() -> Texture2D:
+	return vp.get_texture() if vp else null
+
+
+func _off() -> void:
+	if on:
+		on = false
+		_apply()
+	if vp:
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func _apply() -> void:
+	for m: ShaderMaterial in mats:
+		var k := 1.0 if on and bool(m.get_meta("mirror", true)) else 0.0
+		m.set_shader_parameter("mirror_k", k)
+		if k > 0.0:
+			m.set_shader_parameter("mirror_vp", view_proj)
+
+
+func _pre_draw() -> void:
+	if scale <= 0.0 or not is_inside_tree():
+		_off()
+		return
+	var root := get_tree().root if get_tree() else null
+	var c: Camera3D = root.get_camera_3d() if root else null
+	if c == null or c.global_position.y <= level + 0.004:
+		_off()
+		return
+	var ct := c.global_transform
+	var full := Vector2(_host.size) if _host is SubViewport else _host.get_visible_rect().size
+	var ty := tan(deg_to_rad(c.fov) * 0.5)
+	var tx := ty * full.x / maxf(1.0, full.y)
+	if c.keep_aspect == Camera3D.KEEP_WIDTH:
+		tx = tan(deg_to_rad(c.fov) * 0.5)
+		ty = tx * full.y / maxf(1.0, full.x)
+	# where on screen is water nothing hides? under the horizon line, in the columns whose rays land on visible water,
+	# up to the highest of them (rescanned every 7 frames, after 6 m or a 3 degree turn)
+	var y_top := horizon_ndc(ct, tx, ty)
+	if y_top <= -1.0:
+		_off()
+		return
+	_seen_age += 1
+	var fwd := -ct.basis.z
+	if _seen_age >= 7 or ct.origin.distance_squared_to(_seen_pos) > 36.0 or fwd.dot(_seen_fwd) < 0.9986:
+		_seen_age = 0
+		_seen_pos = ct.origin
+		_seen_fwd = fwd
+		var t0 := Time.get_ticks_usec()
+		_cols = water_columns(ct, tx, ty, y_top)
+		scan_us = Time.get_ticks_usec() - t0
+	if _cols.x > _cols.y:
+		_off()
+		return
+	_skip += 1
+	if on and _skip < every:
+		return
+	_skip = 0
+	# the crop on the main screen (NDC), with a margin for the ripples' bend and the coarse scan: a column each side,
+	# a row above the highest visible water
+	var m := 2.0 / (COLS - 1.0)
+	var yt := minf(y_top, 1.0)
+	var top := minf(yt, _cols.z + (yt + 1.0) / (ROWS - 1.0)) + 0.08
+	var r := Vector4(maxf(-1.0, _cols.x - m), -1.0, minf(1.0, _cols.y + m), minf(1.0, top))
+	crop = r
+	# size: that part of the 3D view at `scale` (as wide as MAX_WIDTH at most)
+	var k := minf(scale, MAX_WIDTH / maxf(1.0, full.x))
+	var size := Vector2i(maxi(8, roundi(full.x * k * (r.z - r.x) * 0.5)), maxi(8, roundi(full.y * k * (r.w - r.y) * 0.5)))
+	if vp.size != size:
+		vp.size = size
+	# pose and lens: reflected pose, the crop as an off-centre frustum (left-right flipped in the mirror's picture)
+	var t := mirror_xform(ct)
+	cam.global_transform = t
+	RenderingServer.camera_set_transform(cam.get_camera_rid(), t)
+	var far := minf(c.far, FAR)
+	var mr := Vector4(-r.z, r.y, -r.x, r.w)
+	var near := clampf(clip_near(t, tx, ty, ct.origin.y - level, mr) * 0.985, c.near, far * 0.5)
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.set_frustum(near * ty * (mr.w - mr.y), Vector2(near * tx * (mr.x + mr.z) * 0.5, near * ty * (mr.y + mr.w) * 0.5), near, far)
+	var own := not (shadows and sun_shadows)
+	cam.cull_mask = (c.cull_mask | LIGHT_LAYER) & ~(WATER_LAYER | SKIP_LAYER | FX_LAYER | cull_out | (SUN_LAYER if own else LIGHT_LAYER))
+	# the sun's light, direction and colour on the mirror's own light: two short cascades, or no shadow
+	var sun: DirectionalLight3D = _sky.sun if _sky and _sky.get("sun") else null
+	light.visible = own and sun != null and sun.visible
+	if light.visible:
+		light.shadow_enabled = shadows and sun.shadow_enabled
+		light.shadow_blur = sun.shadow_blur
+		light.shadow_bias = sun.shadow_bias
+		light.shadow_normal_bias = sun.shadow_normal_bias
+		light.global_transform = sun.global_transform
+		light.light_color = sun.light_color
+		light.light_energy = sun.light_energy
+		light.light_indirect_energy = sun.light_indirect_energy
+		light.light_specular = sun.light_specular
+	cam.attributes = c.attributes
+	view_proj = cam.get_camera_projection() * Projection(t.affine_inverse())
+	# the sky's air, this frame
+	var se: Environment = _sky.env if _sky and _sky.get("env") else null
+	if env and se:
+		env.fog_height = level - CLIP_FOG_DEPTH
+		env.ambient_light_color = se.ambient_light_color
+		env.ambient_light_energy = se.ambient_light_energy
+	vp.mesh_lod_threshold = (_host.mesh_lod_threshold if _host else 1.0) * 2.0 + 1.0
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	on = true
+	_apply()

@@ -461,6 +461,13 @@ func portrait_of(who: String) -> String:
 		var p := "res://assets/web/textures/ui/ui_portrait_%s.webp" % id
 		if ResourceLoader.exists(p) or FileAccess.file_exists(p):
 			return p
+	# client speakers: each chapter ships its own (assets/story/<dir>/ui_portrait_<id>.webp, or .png)
+	if DirAccess.dir_exists_absolute("res://assets/story"):
+		for dir in DirAccess.get_directories_at("res://assets/story"):
+			for ext in ["webp", "png"]:
+				var q := "res://assets/story/%s/ui_portrait_%s.%s" % [dir, who, ext]
+				if ResourceLoader.exists(q) or FileAccess.file_exists(q):
+					return q
 	return ""
 
 

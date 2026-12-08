@@ -24,6 +24,9 @@ structure.
   converted web text).
 - Keep a `PROGRESS.md` in your scratch folder (`.tmp/<name>/`) and update it as you finish pieces, so a cut-off run
   resumes. Don't delete anything outside your own scratch folder.
+- Clean as you go, not only at the end. Once a capture, frame sequence, log or throwaway build has done its job,
+  delete it from your scratch folder. When you report, leave only `PROGRESS.md`, the few images your report points
+  to, and anything the report names as still needed. The maintainer removes your worktree after the merge.
 - **New maps, regions, landmarks, biomes:** start from the most beautiful real places with that landform. Study their
   photos, geology, tree cover by altitude and aspect, flowers, water and settlements, then add the magic on top so it
   follows the real logic. List the reference places (what is borrowed, and why) in the system doc. Inspiration from
