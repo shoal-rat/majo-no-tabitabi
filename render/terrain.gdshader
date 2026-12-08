@@ -522,6 +522,6 @@ void light() {
 		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) / PI;
 	} else {
 		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(ndl * 0.75 + 0.25, 0.0, 1.0) / PI;
-		DIFFUSE_LIGHT += e * mv_roll_k(e, 0.9, 1.6);
+		DIFFUSE_LIGHT += e * mv_roll_k(e * ALBEDO, 0.9, 1.6);
 	}
 }

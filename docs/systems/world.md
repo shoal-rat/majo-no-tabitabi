@@ -72,7 +72,11 @@ so `flora_card.gdshader` can turn the card to the camera again (40 card parts).
 - **Hearth fire** (`systems/world/hearths.gd`, web journey-rooms.js): one shared warm OmniLight3D (`ffb373`,
   17.5 + 1.1 sin(3.77 t) cd / π, range 12 m, decay 1.55, no shadow) that sits in the hearth of the room she stands in
   (her home, Fran's house, the two inns) and is hidden elsewhere. Default layer 1: the view and the water mirror both
-  see it, as the web's mirror renders every light (no room holds water).
+  see it, as the web's mirror renders every light (no room holds water). Still off (r11 sweep): the dark grate and
+  back of Fran's hearth read 106,37,5 against the web's 183,116,75. Not the light: the toon shader's point-light roll
+  (`render/toon.gdshader`, also flora, flora_card, terrain, flower) caps the irradiance, where the web's CLAMP_DIRECT
+  caps the reflected light (irradiance × albedo), so a dark surface 0.7 m from the fire is dimmed ~7×. Rolling
+  `e * ALBEDO` instead of `e` (A/B on toon): hearth centre d 52.6 → 5.3, cottage_in 25.7 → 11.8.
 - **Lamp pools by night** (`systems/world/lamps.gd`, web light r3): the lanterns light the ground and walls round
   them with no light objects. The lantern materials are the web's glow rows of `materials.json` (basic, not tone
   mapped, warm and bright: `is_lamp_row`); each such surface of a loaded chunk or part is clustered once (0.5 m cells,
@@ -109,6 +113,22 @@ Source hooks (by protos.json `source`, for loaded blocks at once and for chunks 
 (the look draws the flower sea's heads as clumps of painted flowers and its stems as thin leafy strips this way,
 without shadows; a null mesh gives the bake's back); `set_source_material(source, m)` overrides the material on top
 (chapter three's moving heads; null: their own again); `set_fade(source, k, how)` rewrites their instance colours and transforms from the bake (the grey return).
+
+Sun-shadow casters of the instance blocks (round 11, web `world/flora.js` repack + `flora/impostor.js`): the web packs
+only the 32 m flora chunks whose crown-padded box is in the camera's view, and a prefix of them casts: trees out to
+the impostor shadow reach, rocks out to the near-model reach, plants never. Godot drew every 256 m block (plants too)
+into every cascade it reached, so at a low sun the trees behind the camera laid long shade over the meadow the web
+leaves lit (golden hour at the look-test patch: grass in the shade 45,63,25 vs the web's 96,108,45). Now
+`_cast_kind(proto)` gives trees 1, rocks 2, plants −1 (cast off), site props and the trial basin's shelves 0 (cast as
+before); trees and rocks carry it as the instance uniform `mv_cast_kind`, and `render/cast_gate.gdshaderinc` (in
+`render/flora.gdshader` and `render/flora_card.gdshader`) collapses an instance to a point in a shadow pass
+(orthographic projection) when its 32 m chunk (padded 6 m, its foot to 28 m up) is out of the camera's view or
+farther (xz) than the reach. `_cast_view` sets the view right before each draw (`frame_pre_draw`, the root's current
+camera with the 3D view's aspect: `mv_cast` = camera x, z, tree reach, rock reach; `mv_cast_planes` = the four side
+planes; `mv_cast_near`), and after a move of 1 m or a turn of 2° takes the tree / rock blocks whose whole chunk is
+out of reach or out of view out of the shadow pass. Reaches per tier:
+`data/quality.json` `flora_shadows` [rocks, trees] = low [30, 100], med [42, 150], high and ultra [52, 170] (web
+shadowD / impShadowD). `cast_gate = false` gives the old casting back (A/B: `tools/perf` part `castgate`).
 
 Debug camera: `-- --fly` (WASD, Q/E, right mouse to look, Shift ×6), `-- --cam=px,py,pz,tx,ty,tz [--fov=60]`.
 Captures: `tools/shot.sh <name> 120 --cam=… --fov=60`. Bench:

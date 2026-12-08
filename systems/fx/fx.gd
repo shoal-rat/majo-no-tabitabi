@@ -337,6 +337,11 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 						d = -d
 					var L := float(st[2]) * sc * (0.55 + 0.45 * randf())
 					ribbons.bolt(at, at + d * L, ac, 0.14 * sqrt(sc), float(st[4]), 0, 1.3)
+			"bloom":
+				if not do_parts:
+					continue
+				flames_mod.bloom(at, normal, float(st[1]) * sc, int(st[2]) != 0, q)
+				end = maxf(end, now + (0.72 if int(st[2]) != 0 else 0.52) * 1.6)
 			"later":
 				var o2 := o.duplicate()
 				o2["scale"] = sc * float(st[6])

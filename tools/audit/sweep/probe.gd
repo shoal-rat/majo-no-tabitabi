@@ -47,7 +47,7 @@ func _tick(R, h: float, n: int) -> void:
 		await R.frames(1)
 
 
-## A/B toggles: tokens joined by "+": nossao, novfog, noglow, nograde, nofog, nolod, noshadow, nocastmm, nocastfar=M, msaa=N, aniso=N, ssao=I, ssaop=P, ssaor=R
+## A/B toggles: tokens joined by "+": nossao, novfog, noglow, nograde, nofog, nolod, noshadow, nocastmm, nocastfar=M, nocastname=P (name prefix), nogate, msaa=N, aniso=N, ssao=I, ssaop=P, ssaor=R
 func _variant(R, spec: String) -> void:
 	var sk = R.sky
 	var q: Dictionary = G.quality
@@ -67,13 +67,19 @@ func _variant(R, spec: String) -> void:
 	sk.env.fog_enabled = not spec.contains("nofog")
 	sk.post_mat.set_shader_parameter("grade_on", 0.0 if spec.contains("nograde") else 1.0)
 	sk.view.mesh_lod_threshold = 0.0 if spec.contains("nolod") else float(q.get("lod_threshold", 1.0))
+	var W = G.sys("world")
+	if W and "cast_gate" in W and W.cast_gate == spec.contains("nogate"):
+		W.cast_gate = not spec.contains("nogate")   # nogate: the flora casting before round 11 (systems/world cast_gate)
 	# casters off (systems/sky re-enables the sun's shadow each frame): noshadow = all, nocastmm = multimesh ones only,
 	# nocastfar=M = those whose bounds centre is more than M m from the camera
 	if spec.contains("noshadow") or spec.contains("nocast"):
 		var far := -1.0
+		var pre := ""
 		for tk in spec.split("+"):
 			if tk.begins_with("nocastfar="):
 				far = float(tk.substr(10))
+			if tk.begins_with("nocastname="):
+				pre = tk.substr(11)
 		var cam: Camera3D = R.get_viewport().get_camera_3d()
 		var n_off := 0
 		var stack0: Array = [R.get_tree().root]
@@ -84,6 +90,8 @@ func _variant(R, spec: String) -> void:
 				var hit := spec.contains("noshadow") or (spec.contains("nocastmm") and gi is MultiMeshInstance3D)
 				if far > 0.0 and cam:
 					hit = (gi.global_transform * gi.get_aabb().get_center()).distance_to(cam.global_position) > far
+				if pre != "":
+					hit = String(gi.name).begins_with(pre)
 				if hit and gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 					_cast0[gi.get_instance_id()] = gi.cast_shadow
 					gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -183,6 +191,10 @@ func setup(R) -> void:
 				await R.place(Vector3(f.start[0], float(f.alt) + 2.5, f.start[1]), float(f.yaw))
 			elif row.has("cast"):
 				await R.place(Vector3(row.cast.hero[0], 0.0, row.cast.hero[1]), float(row.cast.yaw))
+				for sn in ["elements", "fx"]:   # a clean ground per cast (repeat rows: no burnt cells or scorch left over)
+					var sy = G.sys(sn)
+					if sy and sy.has_method("clear"):
+						sy.clear()
 			else:
 				var dd := Vector2(look.x - cam.x, look.z - cam.z).normalized()
 				var pp := Vector2(cam.x, cam.z) - dd * 7.0
@@ -241,7 +253,8 @@ func setup(R) -> void:
 					var pp = (pj.get("pos") if pj is Dictionary else pj.get("pos")) if pj != null else null
 					if pp is Vector3:
 						last = pp
-				print("[probe] ", row.name, " t ", snappedf(t, 0.01), " projectile last ", last)
+				var el = G.sys("elements")
+				print("[probe] ", row.name, " t ", snappedf(t, 0.01), " projectile last ", last, " fire cells ", el.fire.count if el and el.get("fire") else -1)
 				RenderingServer.force_draw(false, 0.0)
 				var img0: Image = R.get_viewport().get_texture().get_image()
 				img0.save_png("%s/%s%s_%d.png" % [dir, prefix, row.name, int(round(float(at) * 100.0))])

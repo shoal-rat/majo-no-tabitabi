@@ -94,19 +94,22 @@ func run(t) -> void:
 	t.eq(fx.stats().emitters, 0, "all emitters removed")
 
 	# flames: cells, count, hide by strength 0
+	var fh0: int = fx.stats().flames
 	var fl = fx.flames(420)
 	t.ok(fl != null, "flames handle")
 	for i in 30:
 		fl.set_cell(i, at + Vector3(i * 0.5, 0, 0), 1.2, 0.8)
 	t.eq(fl.count, 30, "flames count follows the cells set")
 	fl.set_cell(5, at, 1.2, 0.0)
+	fl.set_cell(6, at, 0.7, 0.9, 0, 1.8)
+	t.eq(fl._last2[6], Vector2(0, 1.8), "a web tongue keeps its layer and height / width")
 	fl.count = 10
 	t.eq(fl.count, 10, "flames count settable")
-	t.eq(fx.stats().flames, 1, "flames counted")
+	t.eq(fx.stats().flames, fh0 + 1, "flames counted")
 	fl.remove()
 	fl.remove()
 	fl.set_cell(1, at, 1.0, 1.0)
-	t.eq(fx.stats().flames, 0, "flames removed")
+	t.eq(fx.stats().flames, fh0, "flames removed")
 
 	# decals: every style, settable fields, remove with fade
 	var styles := ["puddle", "charged", "icesheet", "frost", "mud", "lava", "steam", "scorch", "char", "disc"]
@@ -207,6 +210,14 @@ func run(t) -> void:
 	var sh0: int = fx.stats().shapes
 	fx.burst("explosion_big", at, {"color": Color("ff7a2a")})
 	t.eq(fx.stats().shapes, sh0, "thermal explosion_big draws no fireball or dome")
+	# its bloom is flame cards (web flames.js burst): 3 fat tongues + 8 licking ones, gone after ~1.1 s
+	var bl0: int = fx.flames_mod.bloom_count()
+	t.ok(bl0 >= 11, "thermal explosion_big blooms flame tongues (%d)" % bl0)
+	fx.step(0.3)
+	t.ok(fx.flames_mod.bloom_count() == bl0, "bloom tongues still up at .3 s")
+	fx.step(1.0)
+	t.eq(fx.flames_mod.bloom_count(), 0, "bloom tongues gone by 1.3 s")
+	sh0 = fx.stats().shapes
 	fx.burst("explosion_big", at, {"color": 0x8a3cff})
 	t.ok(fx.stats().shapes > sh0, "a dark explosion_big keeps its fireball and dome")
 	var li = fx.light(at, 0xff8a3a, 3.0, 10.0)

@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, skip_vertex_transform;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/cast_gate.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, hint_default_white;
@@ -40,37 +41,41 @@ varying float v_card;    // the card's hash
 varying vec3 v_ctr;      // the card centre (view space): its one shadow value (web VERT_BILL_WP)
 
 void vertex() {
-	vec2 off = UV2;
-	vec3 centre = VERTEX - vec3(off, 0.0);
-	v_season = vec4(0.0);
-	v_card = 0.0;
-	if (season_kind > 0 && mv_season.x + mv_season.y > 0.001) {
-		vec3 org = MODEL_MATRIX[3].xyz;
-		vec4 sm = mv_season_at(org.xz);
-		float th = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453);
-		v_card = fract(sin(dot(centre.xz * 7.13 + centre.y * 3.7, vec2(39.3468, 11.135))) * 24634.6345);
-		float w = sm.x * mv_season.x;
-		// winter: a crown is bare once the zone weight passes the tree's own hash (the zone's edge mixes bare and
-		// green trees), a few dry leaves cling on (beech, oak); bushes thin a little under the snow
-		float bare = season_kind == 2 ? clamp((w - th * 0.35) * 3.0, 0.0, 1.0) : w;
-		v_season = vec4(w, sm.x * mv_season.y, bare, th);
-		if (v_card < bare * (season_kind == 2 ? 0.93 : 0.3)) off = vec2(0.0);
+	if (mv_cast_skip(MODEL_MATRIX, PROJECTION_MATRIX)) {   // a shadow pass this instance casts nothing in (cast_gate)
+		VERTEX = vec3(0.0);
+	} else {
+		vec2 off = UV2;
+		vec3 centre = VERTEX - vec3(off, 0.0);
+		v_season = vec4(0.0);
+		v_card = 0.0;
+		if (season_kind > 0 && mv_season.x + mv_season.y > 0.001) {
+			vec3 org = MODEL_MATRIX[3].xyz;
+			vec4 sm = mv_season_at(org.xz);
+			float th = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453);
+			v_card = fract(sin(dot(centre.xz * 7.13 + centre.y * 3.7, vec2(39.3468, 11.135))) * 24634.6345);
+			float w = sm.x * mv_season.x;
+			// winter: a crown is bare once the zone weight passes the tree's own hash (the zone's edge mixes bare and
+			// green trees), a few dry leaves cling on (beech, oak); bushes thin a little under the snow
+			float bare = season_kind == 2 ? clamp((w - th * 0.35) * 3.0, 0.0, 1.0) : w;
+			v_season = vec4(w, sm.x * mv_season.y, bare, th);
+			if (v_card < bare * (season_kind == 2 ? 0.93 : 0.3)) off = vec2(0.0);
+		}
+		v_col = COLOR.rgb;
+		v_col2 = vec3(0.82) * col2;
+		if (inst_kind > 0) {
+			vec3 land = inst_kind == 1 ? INSTANCE_CUSTOM.rgb : vec3(1.0);
+			if (!tint_part) v_col = (base_col.w > 0.5 ? base_col.rgb : COLOR.rgb) * land;
+			else if (inst_kind == 2) v_col = COLOR.rgb * (INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : tint_col);   // Look.site_tree_tints
+			v_col2 = (tint_part ? vec3(0.82) : v_col / max(land, vec3(1e-3))) * col2 * land;
+		}
+		float sc = length(MODEL_MATRIX[0].xyz);
+		vec4 v = MODELVIEW_MATRIX * vec4(centre, 1.0);
+		v_ctr = v.xyz;
+		v.xy += off * sc;
+		VERTEX = v.xyz;
+		NORMAL = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
+		v_wp = (INV_VIEW_MATRIX * v).xyz;
 	}
-	v_col = COLOR.rgb;
-	v_col2 = vec3(0.82) * col2;
-	if (inst_kind > 0) {
-		vec3 land = inst_kind == 1 ? INSTANCE_CUSTOM.rgb : vec3(1.0);
-		if (!tint_part) v_col = (base_col.w > 0.5 ? base_col.rgb : COLOR.rgb) * land;
-		else if (inst_kind == 2) v_col = COLOR.rgb * (INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : tint_col);   // Look.site_tree_tints
-		v_col2 = (tint_part ? vec3(0.82) : v_col / max(land, vec3(1e-3))) * col2 * land;
-	}
-	float sc = length(MODEL_MATRIX[0].xyz);
-	vec4 v = MODELVIEW_MATRIX * vec4(centre, 1.0);
-	v_ctr = v.xyz;
-	v.xy += off * sc;
-	VERTEX = v.xyz;
-	NORMAL = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
-	v_wp = (INV_VIEW_MATRIX * v).xyz;
 }
 
 void fragment() {
@@ -142,6 +147,6 @@ void light() {
 		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, look_a.w, v_wp, INV_VIEW_MATRIX[3].xyz) / PI;
 	} else {
 		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(abs(ndl) * 0.75 + 0.25, 0.0, 1.0) / PI;
-		DIFFUSE_LIGHT += e * mv_roll_k(e, 0.9, 1.6);
+		DIFFUSE_LIGHT += e * mv_roll_k(e * ALBEDO, 0.9, 1.6);
 	}
 }

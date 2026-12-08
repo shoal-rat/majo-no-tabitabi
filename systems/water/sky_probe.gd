@@ -1,0 +1,103 @@
+extends Node
+## The sky the water reflects along each pixel's own reflected ray (port of web render/skydome.js waterEnvironment, a
+## 256 x 64 hemisphere probe with the clouds): a small SubViewport that draws only the sky (no objects) from the main
+## camera's position, looking along its heading tilted up PITCH degrees through a FOV degree lens (aspect 2). That covers
+## every reflected ray the view can show, from under the horizon to the zenith. render/water.gdshader samples it through
+## view_proj (sky_tex / sky_vp), lays the view's own sky over it where the ray's direction is on screen, and keeps the
+## analytic dome outside it. Refreshed every REFRESH s, after 6 m or a TURN degree turn: one sky pass at SIZE.
+
+const SIZE := Vector2i(192, 96)
+const PITCH := 40.0
+const FOV := 100.0
+const REFRESH := 0.3
+const TURN := 8.0
+
+var vp: SubViewport
+var cam: Camera3D
+var env: Environment
+var view_proj := Projection()   # world direction -> the probe's clip space, as last drawn
+var on := false                 # the texture holds a sky
+var active := true              # false: no more refreshes (the water keeps the last sky)
+var mats: Array = []            # the water materials (shared with systems/water)
+var _sky
+var _age := 99.0
+var _pos := Vector3(1e9, 0.0, 0.0)
+var _fwd := Vector3.ZERO
+
+
+func setup(sky, host: Viewport) -> void:
+	_sky = sky
+	vp = SubViewport.new()
+	vp.name = "WaterSky"
+	vp.world_3d = host.find_world_3d()
+	vp.use_hdr_2d = true
+	vp.size = SIZE
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	vp.audio_listener_enable_3d = false
+	vp.gui_disable_input = true
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.positional_shadow_atlas_size = 0
+	cam = Camera3D.new()
+	cam.name = "SkyCamera"
+	cam.cull_mask = 0               # the sky only
+	cam.fov = FOV
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.near = 0.05
+	cam.far = 10.0
+	vp.add_child(cam)
+	host.add_child.call_deferred(vp)   # drawn before the 3D view, like the mirror
+	cam.set_deferred("current", true)
+	if sky and sky.get("env"):
+		env = sky.env.duplicate()
+		env.glow_enabled = false
+		env.ssao_enabled = false
+		env.ssil_enabled = false
+		env.sdfgi_enabled = false
+		env.ssr_enabled = false
+		env.volumetric_fog_enabled = false
+		env.fog_enabled = false
+		cam.environment = env
+	RenderingServer.frame_pre_draw.connect(_pre_draw)
+
+
+func texture() -> Texture2D:
+	return vp.get_texture() if vp else null
+
+
+func _pre_draw() -> void:
+	if not active or not is_inside_tree() or vp == null or not cam.is_inside_tree():
+		return
+	var root := get_tree().root if get_tree() else null
+	var c: Camera3D = root.get_camera_3d() if root else null
+	if c == null:
+		return
+	_age += get_process_delta_time()
+	var ct := c.global_transform
+	var f := -ct.basis.z
+	var h := Vector3(f.x, 0.0, f.z)
+	if h.length_squared() < 1e-6:
+		h = Vector3(-ct.basis.x.z, 0.0, ct.basis.x.x)   # looking straight down or up: keep the camera's own heading
+	h = h.normalized()
+	if on and _age < REFRESH and ct.origin.distance_squared_to(_pos) < 36.0 and h.dot(_fwd) > cos(deg_to_rad(TURN)):
+		return
+	_age = 0.0
+	_pos = ct.origin
+	_fwd = h
+	var up := deg_to_rad(PITCH)
+	var dir := h * cos(up) + Vector3.UP * sin(up)
+	var t := Transform3D(Basis.looking_at(dir, Vector3.UP), ct.origin)
+	cam.global_transform = t
+	RenderingServer.camera_set_transform(cam.get_camera_rid(), t)
+	cam.attributes = c.attributes
+	var se: Environment = _sky.env if _sky and _sky.get("env") else null
+	if env and se:
+		env.background_energy_multiplier = se.background_energy_multiplier
+	view_proj = cam.get_camera_projection() * Projection(t.affine_inverse())
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if not on:
+		on = true
+	for m: ShaderMaterial in mats:
+		m.set_shader_parameter("sky_vp", view_proj)
+		m.set_shader_parameter("sky_k", 1.0)

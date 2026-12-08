@@ -16,6 +16,8 @@ sources named in each file's header: `celmat.js`, `veilhook.js`, `atmo.js`, `wor
   kernel reached past the near cascade's depth under her hat brim and dotted her face and hair with light. No PCSS
   (`light_angular_distance` 0, round 9): at .6° the penumbra search under an occluder 10+ m up (the arcade roofs, the
   City of Magic's tall houses) let ~65 % of the sun into the shade (market paving 138 vs the web's 25, both 180 lit).
+  Baked flora casts as the web's packing does (round 11, `render/cast_gate.gdshaderinc`, docs/systems/world.md): trees
+  in view to 170 m, rocks to 52 m (high), plants never; nothing behind the camera.
 - **The surface shaders' ambient is `mv_ambient_at`** (toon, terrain, flora, flora cards): `mv_ambient` × the City
   of Magic's street canyon (`render/canyon.gdshaderinc` `mv_canyon`, web mvCanyonSky: the lower town's streets keep
   ~1/3 of the sky fill at street level, full again 26 m up, the five squares open; 1 everywhere else) + the night lamp
@@ -23,7 +25,10 @@ sources named in each file's header: `celmat.js`, `veilhook.js`, `atmo.js`, `wor
   The cel shader (characters) takes it too since round 10, as every hooked web material does: on plain `mv_ambient`
   a face in a shaded City of Magic alley kept the open sky's fill, ~3x the web's, and paled under the tone curve
   (witch_close face 135,101,97 vs the web's 120,79,75; now 116,75,70). The crowd bodies (`systems/life`) still use
-  plain `mv_ambient`.
+  plain `mv_ambient`. Round 11 checked Fran's face in open light (sweep `fran_close`) on matched features, as the
+  framing differs: skin pixels 184,147,132 vs the web's 182,148,137, lower cheek 198,167,151 vs 200,171,158, the
+  brim-shaded forehead 159,113,98 vs 148,111,107. The round 10 sweep's "pale cheek" (d 49) set the web's shaded
+  forehead against a lit client box; no change was needed.
 - **The air is the environment's fog with the web's near fade** (`mv_air` in `render/look.gdshaderinc`, web
   veilhook.js FOG), written to `FOG` by toon, terrain, flora, flora cards, grass and cel. Past 100 m it is the
   environment's exponential fog exactly (`fog_d` x2.2 from `systems/sky`, 0.12 sun scatter toward the key); nearer,
@@ -209,8 +214,11 @@ humus (`0x72634c` to `0x78825c`, × .82) and drops the lawn detail; the blades g
 
 **Baked flora (`Look.world_material`, web flora/material.js).** The foliage atlas is linear data (R shade, G tint
 mask, A cover): a crown takes `mix(col2, tint, G)` times the broadleaf pigment (painted crowns, `mv_canopy_pigment`)
-or `0.25 + R`. A "mul" part (a trunk, a stem) keeps its own colour (the mean of its vertex colours) times the land
-multiplier, never the leaves' tint. The places' site trees (web decor.js procTree) come out of the bake with no tint
+or `0.25 + R`. A "mul" part (a trunk, a stem) keeps its own vertex colours times the land multiplier, never the
+leaves' tint: Godot multiplies the instance colour (the tint c0) into COLOR, so `Look._mesh_colours` hands the shader
+the part's colours as a one-row float texture read by `VERTEX_ID` (round 11: the web's bark shading, 0.78 at the root
+to 1.0, and the ring bands; before, their mean). The places' site trees (web decor.js procTree) come out of the
+bake with no tint
 (every instance colour 1), so the City of Magic's courtyards went lime green: `Look.site_tree_tints` gives them back
 their leaf colour from the web's own placement (bellcrown.js courtyardTrees: tree i on its grid point, golden ginkgo
 west of x −60, mauve maples north of z −120, pale birches at the inn's corner, olive elsewhere, `palette[i % 3]`;
@@ -453,7 +461,8 @@ levels are separate bodies. `render/water.gdshader` follows web `water/glsl.js`:
   first each frame), sharing the world, with a camera reflected across the plane (position, forward and up mirrored;
   the picture is flipped left to right and sampled through its view-projection, `mirror_vp`). The water projects
   each surface point into it and bends the lookup by the wave slopes, more with distance (×0.35 at her feet, full past
-  28 m). It draws the sky too, so clouds, the sun and the Moon show in the water. Its environment is the sky's
+  28 m). Since round 11 it draws no sky: its alpha is the cover, and the sky comes along the reflected ray (dome,
+  sky probe, the screen's own sky; docs/systems/water.md). Its environment is the sky's
   without glow, SSAO, SSIL, SDFGI and volumetric fog.
 - **Clip**: Godot 4.7 has no oblique near plane. The near plane goes to where the steepest ray of the crop meets the
   water (nothing nearer can show in a water pixel), and a height fog in the mirror's environment, 400/m from 3 cm
@@ -462,14 +471,12 @@ levels are separate bodies. `render/water.gdshader` follows web `water/glsl.js`:
   island's foot hides the reflection behind it). The mirror has no distance haze of its own (a thin veil of the marker
   cannot be taken out cleanly); the water surface gets the view's haze. Without the clip the trial lake's islands
   stood on beige slabs of drowned ground.
-- **Crop**: only the part of the screen that can show water is drawn: below the horizon line (analytic), between the
-  columns whose rays land on water (12 × 6 rays against the world's heights, again every 7 frames, after 6 m or a 3°
-  turn), with a margin for the ripples' bend; an off-centre frustum. No water on screen, or the camera under the
-  water: the mirror is not drawn.
-- **Left out**: the water itself (layer 19), the grass rings (layer 18, set by `systems/look`), fx (layer 20). Without
+- **When it runs, crop**: docs/systems/water.md §When the mirror runs (since round 11 a 16 × 8 ray scan with an
+  occlusion test; no visible water, or the camera under the water: the mirror is not drawn).
+- **Left out**: the water itself (layer 19), the grass rings and wild flower wedges (layer 18, set by `systems/look`), fx (layer 20). Without
   shadows (med), the sun (layer 17) is swapped for a shadowless copy on layer 16, which the 3D view never draws.
 
-Cost on high (1280×720, the six matched captures): the mirror is 768 × 226–265 px (0.6 of the view, cropped to the
+Round 8 cost (the round 11 numbers are in docs/systems/water.md §Cost), on high (1280×720, the six matched captures): the mirror is 768 × 226–265 px (0.6 of the view, cropped to the
 water rows); 486–618 draw calls in it (the 3D view: 579–808), 353–400 shadow draws (the view: 399–441; 0 at night and
 on med), 0.6–0.8 M primitives (the view: 1.8–2.1 M). Open sea: 21 draws. Frame times could not be measured cleanly
 (the off-screen window is throttled), so these counts stand in.
@@ -481,11 +488,12 @@ on med), 0.6–0.8 M primitives (the view: 1.8–2.1 M). Open sea: 21 draws. Fra
 | render scale (FSR2 below 1) | 0.75 | 0.85 | 1.0 | 1.0 |
 | MSAA / FXAA | – / FXAA | 2× | 4× | 4× |
 | shadows | 2048, 2 splits, 120 m | 2048, 4 splits, 180 m | 4096, 260 m | 8192, 360 m |
+| flora shadow reach (rocks / trees, in view only) | 30 / 100 m | 42 / 150 m | 52 / 170 m | 52 / 170 m |
 | cloud steps | 4 | 6 | 8 | 12 |
 | SSAO / SSIL / SDFGI / volumetric fog | – | – | SSAO | all |
 | outline fade | 10 m | 22 m | 38 m | 38 m |
 | grass reach | 45 m | 100 m | 125 m | 125 m (1.3× density) |
-| water mirror (size per axis, refresh, sun shadows) | off (analytic sky) | 0.5, every 2nd frame, no shadows | 0.6, every frame, shadows | 0.75, every frame, shadows |
+| water mirror (size per axis, refresh, sun shadows) | off (analytic sky) | 0.5, every 2nd frame, no shadows | 0.6, every 2nd frame, shadows | 0.75, every frame, shadows |
 
 There is no TAA (the web decided against it; outlines shimmer less without it). Desktop only.
 
@@ -543,14 +551,14 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
 - Character detail: surface detail layers, smoothed (welded) hull normals for the outline, the face's night bounce
   palette, the lantern split of the sky light (web celLastLum). Blended parts (eye highlights, face lines) draw as
   alpha-scissor cut-outs.
-- Contact shadows, city mist, cloud light shafts, the Veil palettes (unused in 2.1.0).
+- Contact shadows, city mist, the Veil palettes (unused in 2.1.0). (Cloud light shafts: round 11, `docs/systems/weather.md`.)
   Volumetric fog is off on high since round 7: with no ambient injected it absorbed the distant land and the sky
   (sky_affect) into a dark grey veil, about 50/255 darker on the horizon than the web.
-- Instanced flora: the bake's glow is not applied yet. A trunk keeps the mean of its vertex colours, so the web's
-  bark shading along the trunk (0.78 at the root to 1.0) and its ring bands are lost (the bake would need to keep the
-  vertex colours of "mul" parts). The procedural trees' trunks (broad, pine, oak, beech, hawthorn, apple, ancient,
-  dead) are wound against their normals in the bake, so their camera side takes the far wall's normal (as the web's
-  front-side culling shows it). A meadow trunk in its crown's shade no longer turns navy (round 10: the web's near
+- Instanced flora: the bake's glow is not applied yet. The procedural trees' trunks (broad, pine, oak, beech,
+  hawthorn, apple, ancient, dead) are wound against their normals in the bake, so their camera side takes the far
+  wall's normal (as the web's front-side culling shows it; round 11 lit it with its own normal instead and the
+  cottage trunk went orange where the web's is dark brown, so it stays). A meadow trunk in its crown's shade no
+  longer turns navy (round 10: the web's near
   fog fade); a far one (~50 m) stays darker than the web's (cottage_out 22,19,21 vs 43,27,23). World texture
   `repeat` and `offset` are ignored.
 - Water: the rivers' flow layer and streaks, the broom's pressure waves and their foam, the web's sky hemisphere

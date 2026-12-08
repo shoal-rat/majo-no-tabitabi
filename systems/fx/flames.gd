@@ -1,6 +1,7 @@
 extends RefCounted
 ## fx flame cards: many burning cells (the 2 m grass-fire grid, burning props) in one instanced draw
-## (fx_flame.gdshader). set_cell(i, pos, size, strength) each time a cell changes; strength 0 hides it.
+## (fx_flame.gdshader). set_cell(i, pos, size, strength[, layer, aspect]) each time a cell changes; strength 0 hides it.
+## Also the timed tongues of a fireball bloom (web elements/flames.js burst + emitTimed): bloom(pos, normal, R, big).
 
 const FX_LAYER := 1 << 19      # render layer 20: every fx mesh (decals skip it)
 
@@ -14,7 +15,8 @@ class Flames:
 	var _mm: MultiMesh
 	var _mmi: MultiMeshInstance3D
 	var _max := 0
-	var _last := PackedVector4Array()   # last pos + size*strength sign per cell (skip unchanged writes)
+	var _last := PackedVector4Array()   # last pos + size, strength per cell (skip unchanged writes)
+	var _last2 := PackedVector2Array()  # last layer, aspect per cell
 	var removed := false
 	var count: int:
 		get: return _mm.visible_instance_count if _mm else 0
@@ -22,16 +24,20 @@ class Flames:
 			if _mm:
 				_mm.visible_instance_count = clampi(v, 0, _max)
 
-	func set_cell(i: int, pos: Vector3, size: float, strength: float) -> void:
+	## layer -1: picked by the seed (0 back, 1 middle, 2 front); aspect 0: the height follows the strength, else
+	## height = size x aspect (the web's tongue w, h)
+	func set_cell(i: int, pos: Vector3, size: float, strength: float, layer := -1, aspect := 0.0) -> void:
 		if removed or i < 0 or i >= _max:
 			return
 		var key := Vector4(pos.x + size * 1000.0, pos.y, pos.z, strength)
-		if _last[i] == key:
+		var key2 := Vector2(layer, aspect)
+		if _last[i] == key and _last2[i] == key2:
 			return
 		_last[i] = key
+		_last2[i] = key2
 		var s := maxf(size, 0.01)
 		_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, s, s)), pos))
-		_mm.set_instance_custom_data(i, Color(clampf(strength, 0.0, 1.5), float(i % 97) / 97.0, 0.0, 0.0))
+		_mm.set_instance_custom_data(i, Color(clampf(strength, 0.0, 1.5), float(i % 97) / 97.0, float(layer + 1), aspect))
 		if i >= _mm.visible_instance_count:
 			_mm.visible_instance_count = i + 1
 
@@ -48,6 +54,18 @@ var now := 0.0
 var _mat: ShaderMaterial
 var _mesh: Mesh
 var _live: Array = []
+
+# fireball blooms: timed tongues in their own handle (web flames.js spawn / emitTimed), parallel arrays, no per-frame
+# allocation
+const BLOOM_MAX := 48
+var _bl: Flames = null
+var _bn := 0
+var _bt0 := PackedFloat32Array()       # birth (s, may lie ahead: a delay)
+var _bd := PackedFloat32Array()        # duration (s)
+var _bp := PackedVector3Array()        # base
+var _bv := PackedVector3Array()        # velocity (m/s, travelled with the web's decelerating curve)
+var _bw := PackedVector3Array()        # width, height, heat
+var _blay := PackedInt32Array()        # layer 0 back / 1 middle / 2 front
 
 
 func setup(parent: Node3D) -> void:
@@ -69,6 +87,7 @@ func add(n: int) -> Flames:
 	h._mm.instance_count = h._max
 	h._mm.visible_instance_count = 0
 	h._last.resize(h._max)
+	h._last2.resize(h._max)
 	for i in h._max:
 		h._last[i] = Vector4(INF, 0, 0, 0)
 		h._mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
@@ -94,6 +113,107 @@ func _free(h: Flames) -> void:
 func update(t: float) -> void:
 	now = t
 	_mat.set_shader_parameter("now", now)
+	if _bn > 0:
+		_bloom_step()
+
+
+## A fireball bloom on a surface (web elements/flames.js burst, the flame part): three fat tongues rise out of the blast
+## (R x 2.3 wide, R x 2.7 tall, the longest .83 s for a big one) and 8 (big) / 5 tongues lick out round it. q < .6:
+## the low set (two fat ones, three tongues). Its smoke is the caller's (fx recipes "bloom_smoke").
+func bloom(pos: Vector3, normal: Vector3, r: float, big: bool, q := 1.0) -> void:
+	if r <= 0.0 or not _bloom_ready():
+		return
+	var low := q < 0.6
+	var n := normal.normalized() if normal.length_squared() > 1e-6 else Vector3.UP
+	var tg := n.cross(Vector3.UP if absf(n.y) < 0.95 else Vector3.RIGHT).normalized()
+	var ac := tg.cross(n).normalized()
+	var d0 := 0.72 if big else 0.52
+	var b := pos + n * r * 0.15 - Vector3(0.0, r * 0.35, 0.0)
+	_tongue(b, Vector3(n.x * r * 0.8, r * 1.6, n.z * r * 0.8), r * 2.3, r * 2.7, d0 * 1.15, 1.0, 0, 0.0)
+	_tongue(b, Vector3(n.x * r, r * 1.9, n.z * r), r * 1.75, r * 2.3, d0, 1.1, 1, 0.0)
+	if not low:
+		_tongue(b + Vector3(0.0, r * 0.1, 0.0), Vector3(n.x * r, r * 2.1, n.z * r), r * 1.2, r * 1.7, d0 * 0.8, 1.15, 2, 0.0)
+	var cnt := 3 if low else (8 if big else 5)
+	var ph := randf() * TAU
+	for i in cnt:
+		var a := ph + i * 2.39996
+		var d := tg * cos(a) + ac * sin(a)
+		var hh := r * randf_range(0.9, 1.45)
+		_tongue(pos + d * r * 0.4 - Vector3(0.0, r * 0.25, 0.0),
+			Vector3(d.x * r * 1.2 + n.x * r * 0.5, d.y * r * 1.2 + r * 1.6, d.z * r * 1.2 + n.z * r * 0.5),
+			hh * 0.6, hh, d0 * randf_range(0.85, 1.45), 1.0, 2 if i % 2 else 1, randf() * 0.05)
+
+
+func bloom_count() -> int:
+	return _bn
+
+
+func _bloom_ready() -> bool:
+	if _bl != null and not _bl.removed:
+		return true
+	if root == null:
+		return false
+	_bl = add(BLOOM_MAX)
+	_bn = 0
+	_bt0.resize(BLOOM_MAX)
+	_bd.resize(BLOOM_MAX)
+	_bp.resize(BLOOM_MAX)
+	_bv.resize(BLOOM_MAX)
+	_bw.resize(BLOOM_MAX)
+	_blay.resize(BLOOM_MAX)
+	return true
+
+
+func _tongue(p: Vector3, v: Vector3, w: float, h: float, dur: float, heat: float, layer: int, delay: float) -> void:
+	var i := _bn
+	if _bn >= BLOOM_MAX:   # full: replace the oldest
+		i = 0
+		for k in range(1, _bn):
+			if _bt0[k] < _bt0[i]:
+				i = k
+	else:
+		_bn += 1
+	_bt0[i] = now + delay
+	_bd[i] = maxf(0.05, dur)
+	_bp[i] = p
+	_bv[i] = v
+	_bw[i] = Vector3(w, h, heat)
+	_blay[i] = layer
+
+
+## web emitTimed: a decelerating rise (travel = D (1 - (1 - a)^2) / 2), grows in the first 16 %, shrinks to 28 % and
+## cools by 85 % over the second half
+func _bloom_step() -> void:
+	if _bl == null or _bl.removed:
+		_bn = 0
+		return
+	var i := 0
+	while i < _bn:
+		var age := now - _bt0[i]
+		var dd := _bd[i]
+		if age >= dd:
+			_bn -= 1
+			if i != _bn:
+				_bt0[i] = _bt0[_bn]
+				_bd[i] = _bd[_bn]
+				_bp[i] = _bp[_bn]
+				_bv[i] = _bv[_bn]
+				_bw[i] = _bw[_bn]
+				_blay[i] = _blay[_bn]
+			_bl.set_cell(_bn, Vector3.ZERO, 0.0, 0.0)
+			continue
+		if age < 0.0:
+			_bl.set_cell(i, Vector3.ZERO, 0.0, 0.0)
+			i += 1
+			continue
+		var a := age / dd
+		var travel := dd * (1.0 - (1.0 - a) * (1.0 - a)) * 0.5
+		var s := smoothstep(0.0, 0.16, a) * (1.0 - 0.72 * smoothstep(0.4, 1.0, a))
+		var w: Vector3 = _bw[i]
+		var heat := w.z * (1.0 - smoothstep(0.5, 1.0, a) * 0.85)
+		_bl.set_cell(i, _bp[i] + _bv[i] * travel, maxf(0.01, w.x * s), maxf(0.02, heat), _blay[i], w.y / maxf(w.x, 1e-3))
+		i += 1
+	_bl.count = _bn
 
 
 func counts() -> int:
@@ -101,5 +221,6 @@ func counts() -> int:
 
 
 func clear() -> void:
+	_bn = 0
 	for h in _live.duplicate():
 		h.remove()

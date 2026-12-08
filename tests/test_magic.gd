@@ -150,6 +150,22 @@ func _ground_fire(t, at: Vector3) -> void:
 	var c0: int = E.fire_count
 	_run_for(3.0, 0.1)
 	t.ok(E.fire_count > c0, "ground fire spreads (%d → %d cells in 3 s)" % [c0, E.fire_count])
+	# drawn as the web's tongues: a middle one per cell (layer 1), a front one near the camera (layer 2), a back one per
+	# hot 6 m patch (layer 0); seen from 8 m
+	var gf = E.fire
+	var cam = g.camera
+	var cam0: Vector3 = cam.global_position if cam is Node3D and cam.is_inside_tree() else Vector3.ZERO
+	if cam is Node3D and cam.is_inside_tree():
+		cam.global_position = at + Vector3(0, 3, 8)
+	gf._style()
+	var lay := {}
+	if gf._flames != null:
+		for i in gf._flames._last.size():
+			if gf._flames._last[i].w > 0.001:
+				lay[int(gf._flames._last2[i].x)] = true
+	t.ok(lay.has(0) and lay.has(1) and lay.has(2), "ground fire draws back, middle and front tongues (%s)" % str(lay.keys()))
+	if cam is Node3D and cam.is_inside_tree():
+		cam.global_position = cam0
 	t.ok(E.nearest_burning(at, 14.0) != null, "audio sees the fire (nearest_burning)")
 	var out: int = E.extinguish_ground(at, 40.0)
 	t.ok(out > 0 and E.fire_count == 0, "water puts the ground fire out (%d cells)" % out)

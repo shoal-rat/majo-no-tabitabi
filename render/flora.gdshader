@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/cast_gate.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
@@ -19,6 +20,8 @@ uniform int inst_kind = 0;              // 1 flora (COLOR = vertex x tint c0, IN
 uniform vec3 tint_col = vec3(0.159, 0.521, 0.078);   // site trees' default leaf tint (web decor.js procTree 0x6fbf4f, linear)
 uniform bool tint_part = true;          // web rule "tint": the instance tint (c0) | "mul": the part's colour x the land (c1)
 uniform vec4 base_col = vec4(0.0);      // w 1: a "mul" part's own colour (linear; COLOR carries the species tint)
+uniform sampler2D vcol_tex : filter_nearest;   // has_vcol: that part's own vertex colours by vertex index (Look._mesh_colours)
+uniform bool has_vcol = false;
 uniform vec3 col2 = vec3(0.3, 0.45, 0.2);   // web fCol2: where the atlas' tint mask is off (x the land)
 uniform int tex_mode = 0;               // render/look.gdshaderinc mv_flora_albedo
 uniform bool painted = false;
@@ -42,38 +45,42 @@ varying vec3 v_col2;   // the second colour (web vColor x vFCol2)
 varying vec3 v_season;   // winter, autumn at the plant, its hash
 
 void vertex() {
-	vec3 base = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	float h = clamp(VERTEX.y / sway_h, 0.0, 1.5);
-	vec2 wd = mv_wind.xy;
-	float t = TIME;
-	float along = dot(base.xz, wd);
-	float gust = 0.5 + 0.5 * sin(along / 140.0 * TAU - t * 0.9);
-	float bend = (0.4 + 0.6 * gust + 0.25 * sin(t * 0.8 + base.x * 0.13)) * mv_wind.z * sway * h * h * sway_h;
-	vec3 off_world = vec3(wd.x, 0.0, wd.y) * bend;
-	vec3 lw = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float fl = leaf * mv_wind.z * 0.03 * h * (sin(t * 4.1 + dot(lw, vec3(1.7, 1.1, 2.3))) + sin(t * 6.3 + dot(lw, vec3(-2.1, 1.9, 0.7))) * 0.5);
-	off_world += vec3(fl, fl * 0.6, -fl);
-	mat3 m = mat3(MODEL_MATRIX);
-	float s2 = max(dot(m[0], m[0]), 1e-8);
-	VERTEX += transpose(m) * off_world / s2;
-	v_season = vec3(0.0);
-	if (season_kind > 0 && mv_season.x + mv_season.y > 0.001) {
-		vec4 sm = mv_season_at(base.xz);
-		float ih = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453);
-		v_season = vec3(sm.x * mv_season.x, sm.x * mv_season.y, ih);
-		// under the snow: every flower, reed and crop, most ferns; in autumn most flowers are over
-		float gone = season_kind == 6 ? step(ih, v_season.x * 0.97) + step(ih, v_season.y * 0.6)
-			: season_kind == 5 ? step(ih, v_season.x * 0.85) : 0.0;
-		if (gone > 0.0) VERTEX = vec3(0.0);
-	}
-	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_col = COLOR.rgb;
-	v_col2 = vec3(0.82) * col2;
-	if (inst_kind > 0) {
-		vec3 land = inst_kind == 1 ? INSTANCE_CUSTOM.rgb : vec3(1.0);
-		if (!tint_part) v_col = (base_col.w > 0.5 ? base_col.rgb : COLOR.rgb) * land;
-		else if (inst_kind == 2) v_col = COLOR.rgb * (INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : tint_col);   // Look.site_tree_tints
-		v_col2 = (tint_part ? vec3(0.82) : v_col / max(land, vec3(1e-3))) * col2 * land;
+	if (mv_cast_skip(MODEL_MATRIX, PROJECTION_MATRIX)) {   // a shadow pass this instance casts nothing in (cast_gate)
+		VERTEX = vec3(0.0);
+	} else {
+		vec3 base = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+		float h = clamp(VERTEX.y / sway_h, 0.0, 1.5);
+		vec2 wd = mv_wind.xy;
+		float t = TIME;
+		float along = dot(base.xz, wd);
+		float gust = 0.5 + 0.5 * sin(along / 140.0 * TAU - t * 0.9);
+		float bend = (0.4 + 0.6 * gust + 0.25 * sin(t * 0.8 + base.x * 0.13)) * mv_wind.z * sway * h * h * sway_h;
+		vec3 off_world = vec3(wd.x, 0.0, wd.y) * bend;
+		vec3 lw = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		float fl = leaf * mv_wind.z * 0.03 * h * (sin(t * 4.1 + dot(lw, vec3(1.7, 1.1, 2.3))) + sin(t * 6.3 + dot(lw, vec3(-2.1, 1.9, 0.7))) * 0.5);
+		off_world += vec3(fl, fl * 0.6, -fl);
+		mat3 m = mat3(MODEL_MATRIX);
+		float s2 = max(dot(m[0], m[0]), 1e-8);
+		VERTEX += transpose(m) * off_world / s2;
+		v_season = vec3(0.0);
+		if (season_kind > 0 && mv_season.x + mv_season.y > 0.001) {
+			vec4 sm = mv_season_at(base.xz);
+			float ih = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453);
+			v_season = vec3(sm.x * mv_season.x, sm.x * mv_season.y, ih);
+			// under the snow: every flower, reed and crop, most ferns; in autumn most flowers are over
+			float gone = season_kind == 6 ? step(ih, v_season.x * 0.97) + step(ih, v_season.y * 0.6)
+				: season_kind == 5 ? step(ih, v_season.x * 0.85) : 0.0;
+			if (gone > 0.0) VERTEX = vec3(0.0);
+		}
+		v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		v_col = COLOR.rgb;
+		v_col2 = vec3(0.82) * col2;
+		if (inst_kind > 0) {
+			vec3 land = inst_kind == 1 ? INSTANCE_CUSTOM.rgb : vec3(1.0);
+			if (!tint_part) v_col = (base_col.w > 0.5 ? (has_vcol ? texelFetch(vcol_tex, ivec2(VERTEX_ID, 0), 0).rgb : base_col.rgb) : COLOR.rgb) * land;
+			else if (inst_kind == 2) v_col = COLOR.rgb * (INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : tint_col);   // Look.site_tree_tints
+			v_col2 = (tint_part ? vec3(0.82) : v_col / max(land, vec3(1e-3))) * col2 * land;
+		}
 	}
 }
 
@@ -144,6 +151,6 @@ void light() {
 		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, look_a.w, v_wp, INV_VIEW_MATRIX[3].xyz) / PI;
 	} else {
 		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(abs(ndl) * 0.75 + 0.25, 0.0, 1.0) / PI;
-		DIFFUSE_LIGHT += e * mv_roll_k(e, 0.9, 1.6);
+		DIFFUSE_LIGHT += e * mv_roll_k(e * ALBEDO, 0.9, 1.6);
 	}
 }

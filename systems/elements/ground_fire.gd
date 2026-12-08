@@ -2,7 +2,9 @@ extends RefCounted
 ## Ground fire (web src/elements/fire.js): a 2 m cell automaton on grassland — cells catch from neighbours (wind
 ## leans it, diagonals .7), lose strength per generation, burn 4.2–6.4 s, leave scorched grass for 150 s; watered
 ## ground resists 25 s; rain kills cells; a coarse 6 m heat grid feeds updrafts, light and thawing.
-## Drawn by fx.flames (one instanced draw); scorch goes out as `terrain:scorch` + the destruction burns list.
+## Drawn by fx.flames (one instanced draw) as the web's tongues (elements/flames.js emitGround): per cell a middle
+## tongue and, near, a hot front one at jittered spots; per 6 m heat patch of 1.5+ a big dim back tongue (2.6-5.2 m).
+## Scorch goes out as `terrain:scorch` + the destruction burns list.
 
 const C := preload("res://systems/elements/consts.gd")
 const CELL := C.FIRE_CELL
@@ -19,8 +21,9 @@ var _dead: Array = []
 var _scorch := {}
 var _acc := 0.0
 var _prune_t := 0.0
-var _flames = null                     # fx.flames handle
-var _slots := {}                       # key -> flame slot index
+var _flames = null                     # fx.flames handle: [0, CAP) middle tongues, [CAP, 2 CAP) front, then backs
+var _slots := {}                       # key -> flame slot index (middle; its front tongue is CAP + i)
+var _back_n := 0                       # back tongues shown last frame
 var _free_slots: Array = []
 var _data: Image = null                # terrain data (g path m, b river m) at 4 m, loaded on the first ignite
 var _data_tried := false
@@ -146,8 +149,17 @@ func _light(ix: int, iz: int, s: float, now: float):
 	c.s = s
 	c.t0 = now
 	c.life = C.FIRE_LIFE[0] + (C.FIRE_LIFE[1] - C.FIRE_LIFE[0]) * _hash2(ix * 3.1, iz * 7.7)
+	# two flame tongues at jittered spots inside the cell (web fire.js light)
+	c.ax = x + (_hash2(ix, iz * 1.3) - 0.5) * 1.3
+	c.az = z + (_hash2(ix * 1.7, iz) - 0.5) * 1.3
+	c.bx = x + (_hash2(ix * 2.3, iz + 5) - 0.5) * 1.5
+	c.bz = z + (_hash2(ix + 9, iz * 2.9) - 0.5) * 1.5
 	var W = _world()
-	c.y = W.height_at(x, z) if W else 0.0
+	c.ay = W.height_at(c.ax, c.az) if W else 0.0
+	c.by = W.height_at(c.bx, c.bz) if W else 0.0
+	c.y = (c.ay + c.by) * 0.5
+	c.sa = _hash2(ix * 5.1, iz * 3.3)
+	c.sb = _hash2(ix * 1.9, iz * 8.1)
 	c.size = 0.8 + 0.4 * _hash2(ix + 3, iz + 7)
 	_born.append(c)
 	return c
@@ -407,13 +419,20 @@ func clear() -> void:
 
 
 # ---- look: fx.flames slots ------------------------------------------------------------------------------------------
+const BACK_MAX := 96
+
+
 func _ensure_flames() -> bool:
-	if _flames != null:
+	if _flames != null and not _flames.removed:
 		return true
+	# fx.clear() (scene changes) removes every flame handle: take a new one, or the next fire burns invisible
+	_flames = null
+	_slots.clear()
+	_back_n = 0
 	var fx = G.sys("fx")
 	if fx == null or not fx.has_method("flames"):
 		return false
-	_flames = fx.flames(C.FIRE_CAP)
+	_flames = fx.flames(C.FIRE_CAP * 2 + BACK_MAX)
 	if _flames == null:
 		return false
 	_free_slots.clear()
@@ -427,9 +446,6 @@ func _show(c: Dictionary) -> void:
 		return
 	var i: int = _free_slots.pop_back()
 	_slots[c.k] = i
-	if i + 1 > int(_flames.count):
-		_flames.count = i + 1
-	_flames.set_cell(i, Vector3(c.x, c.y, c.z), c.size, 0.2)
 
 
 func _hide(c: Dictionary) -> void:
@@ -438,17 +454,63 @@ func _hide(c: Dictionary) -> void:
 	var i: int = _slots[c.k]
 	_slots.erase(c.k)
 	_flames.set_cell(i, Vector3.ZERO, 0.0, 0.0)
+	_flames.set_cell(C.FIRE_CAP + i, Vector3.ZERO, 0.0, 0.0)
 	_free_slots.append(i)
 
 
-## flame strength per cell: grows in .4 s, dies down in the last 20 %
+## the web's tongues (elements/flames.js emitGround): a cell grows in .6 s, shrinks and cools over the last 40 % of its
+## life; the middle tongue is 2.3 x its size (2.6 far / low) by .56 of that wide, the front one (near, not low) 1.05 x
+## 1.65; a heat patch of 1.5+ (3+ on low) within 160 m stands a back tongue 2.6-5.2 m tall, .95 as wide, dim
 func _style() -> void:
-	if _flames == null:
+	if _flames == null or _flames.removed:
 		return
+	var cam = G.camera
+	var has_cam: bool = cam is Node3D and cam.is_inside_tree()
+	var cp: Vector3 = cam.global_position if has_cam else Vector3.ZERO
+	var low := _low()
+	var far2 := 45.0 * 45.0 if low else 75.0 * 75.0
+	if not has_cam:   # no view (tests, loading): everything counts as near
+		far2 = INF
 	for c in cells.values():
 		var i = _slots.get(c.k)
 		if i == null:
 			continue
-		var k := minf(1.0, c.age / 0.4) * clampf((c.life - c.age) / (c.life * 0.2), 0.0, 1.0)
-		var s: float = (0.35 + 0.65 * clampf(c.s, 0.0, 1.0)) * k if c.s > 0.0 else 0.4 * k
-		_flames.set_cell(i, Vector3(c.x, c.y, c.z), c.size, maxf(0.02, s))
+		var g := smoothstep(0.0, 0.6, c.age)
+		var end := 1.0 - smoothstep(c.life * 0.6, c.life, c.age)
+		var sz: float = c.size * (0.25 + 0.75 * g) * (0.3 + 0.7 * end) * (0.75 + 0.35 * clampf(c.s, 0.3, 1.3))
+		var heat_k := 0.35 + 0.65 * end
+		var dx: float = c.x - cp.x
+		var dz: float = c.z - cp.z
+		var near: bool = dx * dx + dz * dz < far2
+		var mh: float = (2.3 if near and not low else 2.6) * sz * (0.75 + 0.5 * c.sa)
+		_flames.set_cell(i, Vector3(c.ax, c.ay - 0.15, c.az), maxf(0.01, mh * 0.56), heat_k, 1, 1.0 / 0.56)
+		if near and not low:
+			_flames.set_cell(C.FIRE_CAP + i, Vector3(c.bx, c.by - 0.15, c.bz), maxf(0.01, 1.05 * sz), heat_k * 0.95, 2, 1.65 / 1.05)
+		else:
+			_flames.set_cell(C.FIRE_CAP + i, Vector3.ZERO, 0.0, 0.0)
+	var j := 0
+	var base := C.FIRE_CAP * 2
+	var nmin := 3.0 if low else 1.5
+	for h in heat.values():
+		if float(h.n) < nmin or j >= BACK_MAX:
+			continue
+		var x: float = h.sx / h.n
+		var z: float = h.sz / h.n
+		if has_cam and (x - cp.x) * (x - cp.x) + (z - cp.z) * (z - cp.z) > 160.0 * 160.0:
+			continue
+		var k := minf(1.0, float(h.n) / 5.0)
+		var bh := 2.6 + 2.6 * k
+		_flames.set_cell(base + j, Vector3(x, h.sy / h.n - 0.3, z), bh * 0.95, 0.55 + 0.3 * k, 0, 1.0 / 0.95)
+		j += 1
+	for jj in range(j, _back_n):
+		_flames.set_cell(base + jj, Vector3.ZERO, 0.0, 0.0)
+	_back_n = j
+
+
+## web quality() < .6 (the particles share; by tier name when the table has none, as destruction.gd)
+func _low() -> bool:
+	var qd: Dictionary = G.quality if G.quality is Dictionary else {}
+	var p = qd.get("particles")
+	if p == null:
+		p = {"low": 0.5, "med": 0.8}.get(str(qd.get("name", "high")), 1.0)
+	return float(p) < 0.6

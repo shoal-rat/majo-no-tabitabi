@@ -55,6 +55,16 @@ func run(t) -> void:
 		var bc = trunk.get_shader_parameter("base_col") if trunk is ShaderMaterial else null
 		t.ok(trunk is ShaderMaterial and not bool(trunk.get_shader_parameter("tint_part")), "a trunk is a mul part")
 		t.ok(bc is Vector4 and bc.w > 0.5 and bc.x > bc.y and bc.x < 0.3, "a trunk keeps its own bark brown (got %s)" % str(bc))
+		var vt = trunk.get_shader_parameter("vcol_tex") if trunk is ShaderMaterial else null
+		var vimg: Image = vt.get_image() if vt is Texture2D else null
+		var vmin := 1e9
+		var vmax := 0.0
+		if vimg:
+			for i in vimg.get_width():
+				vmin = minf(vmin, vimg.get_pixel(i, 0).r)
+				vmax = maxf(vmax, vimg.get_pixel(i, 0).r)
+		t.ok(bool(trunk.get_shader_parameter("has_vcol")) and vimg != null and vimg.get_width() > 100 and vmax > vmin * 1.1,
+			"a trunk keeps its own vertex colours, not only their mean (red %.3f..%.3f)" % [vmin, vmax])
 		# web refreshLook on its 'flora' material: every part translucent .55 (bark rim .055); every painted crown the
 		# needle look .04 / .57 (Look.PAINTED_LOOK, by A/B), the specimen crowns (birch, maple...) .13 / .55, trans .48
 		var lb = trunk.get_shader_parameter("look_b") if trunk is ShaderMaterial else null

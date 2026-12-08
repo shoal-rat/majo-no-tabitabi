@@ -751,6 +751,7 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 			_set_cells_rect(mi, cells, cell)
 			mi.multimesh = mm
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.layers = 1 << 17   # render layer 18: left out of the water mirror like the grass (web reflect.js skips flora)
 			mi.set_meta("cell", cell)
 			mi.material_override = m
 			node.add_child(mi)
@@ -1190,6 +1191,9 @@ static func _world_flora(row: Dictionary) -> ShaderMaterial:
 	var base = part.get("base")
 	if base is Color:
 		m.set_shader_parameter("base_col", Vector4(base.r, base.g, base.b, 1.0))
+	if part.get("vcol") is Texture2D:   # the part's own vertex colours (bark shading, ring bands) by vertex index
+		m.set_shader_parameter("vcol_tex", part.vcol)
+		m.set_shader_parameter("has_vcol", true)
 	if textured:
 		var atlas := bool(part.get("atlas", card))
 		var tex := flora_atlas(int(row["map"])) if atlas else _world_texture(int(row["map"]))
@@ -1253,7 +1257,7 @@ static var _flora_rules := {}
 
 ## A baked flora part by its material id (protos.json; every flora part has its own wm id): mode "tint" | "mul",
 ## atlas (the painted foliage atlas, web FLORA_TEX: the bake's "data" texture, R shade, G tint mask, B glow, A cover), painted (broadleaf crown pigment), and for a "mul" part of a tinted
-## species its own colour (the mean of its vertex colours, linear). The bake keeps one instance colour, the species' tint
+## species its own colours (base: the mean of its vertex colours, linear; vcol: all of them by vertex index). The bake keeps one instance colour, the species' tint
 ## c0, and Godot multiplies it into COLOR on every part; the web lights a "mul" part (a trunk, a stem) with the land
 ## multiplier c1 instead, so a trunk took the leaves' green and went near black. Empty for unknown ids.
 static func _flora_part(wm: int) -> Dictionary:
@@ -1293,7 +1297,9 @@ static func _flora_part(wm: int) -> Dictionary:
 				_flora_rules[int(pt.get("wm", -1))] = d
 	var d: Dictionary = _flora_rules.get(wm, {})
 	if bool(d.get("own", false)) and not d.has("base"):
-		d["base"] = _mesh_mean_colour("res://assets/world/" + str(d.proto), str(d.mesh))
+		var mc: Array = _mesh_colours("res://assets/world/" + str(d.proto), str(d.mesh))
+		d["base"] = mc[0]
+		d["vcol"] = mc[1]
 	return d
 
 
@@ -1349,12 +1355,14 @@ static func site_tree_tints(buf: PackedFloat32Array, stride: int) -> PackedFloat
 	return buf
 
 
-## Mean vertex colour (linear) of the mesh node `mesh` in a baked GLB, or null.
-static func _mesh_mean_colour(path: String, mesh: String):
+## The vertex colours (linear) of the mesh node `mesh` in a baked GLB: [their mean (Color) or null, a 1-row float
+## texture of them by vertex index (render/flora.gdshader reads it with VERTEX_ID: the web's bark shading, 0.78 at a
+## trunk's root to 1.0, and its ring bands) or null]. The mesh is the one the world draws (same resource, same order).
+static func _mesh_colours(path: String, mesh: String) -> Array:
 	if not ResourceLoader.exists(path):
-		return null
+		return [null, null]
 	var n: Node = (load(path) as PackedScene).instantiate()
-	var out = null
+	var out := [null, null]
 	var mi := n.find_child(mesh, true, false) as MeshInstance3D
 	if mi and mi.mesh and mi.mesh.get_surface_count() > 0:
 		var cols = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
@@ -1363,7 +1371,12 @@ static func _mesh_mean_colour(path: String, mesh: String):
 			for c in cols:
 				acc += Vector3(c.r, c.g, c.b)
 			acc /= float(cols.size())
-			out = Color(acc.x, acc.y, acc.z)
+			out[0] = Color(acc.x, acc.y, acc.z)
+			if cols.size() <= 16384:
+				var img := Image.create_empty(cols.size(), 1, false, Image.FORMAT_RGBF)
+				for i in cols.size():
+					img.set_pixel(i, 0, cols[i])
+				out[1] = ImageTexture.create_from_image(img)
 	n.free()
 	return out
 

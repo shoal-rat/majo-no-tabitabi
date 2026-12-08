@@ -180,3 +180,15 @@ mv_blast_b={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
+mv_cast={
+"type": "vec4",
+"value": Quaternion(0, 0, -1, -1)
+}
+mv_cast_planes={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+mv_cast_near={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 0)
+}

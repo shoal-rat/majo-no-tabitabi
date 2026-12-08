@@ -9,7 +9,7 @@ extends RefCounted
 ##        (light: the web X.light numbers in candela; lights.gd flash_cd budgets them and caps the reach)
 ##   ["disc", radius, color, dur, energy]  ["sigil", radius, color, dur]  ["mark", radius, kind, life_s]
 ##   ["shape", kind, radius, color, life, grow, alpha, height]  ["arc", n, length, color, dur]
-##   ["later", t, name, dx, dy, dz, scale]
+##   ["later", t, name, dx, dy, dz, scale]  ["bloom", radius, big]  a fireball bloom of flame cards (flames.gd bloom)
 ## Step flags after "@" in the first element: g = only when the burst sits on the ground ("ring@g", "mark@g", "p@g"),
 ## t = only when the burst is thermal (fire-coloured or no colour: web recipes.js thermal()), n = only when it is not.
 ## Emitters: name -> layers [spec, rate, tinted (takes o.color), sized ("r" radius / "rh" radius + height / "")].
@@ -52,6 +52,8 @@ const BURSTS := {
 	"dust": [["p", "dust", 6], ["p", "pebbles", 3]],
 	"dust_ring": [["p", "dust_ring", 9], ["p", "pebbles", 5, 0.7]],
 	"debris": [["p", "chunks", 12], ["p", "pebbles", 8], ["p", "dust", 4]],
+	# earth thrown out of a blast: clods and stones only, no dust cloud (web throwEarth spawns physics clods)
+	"earth": [["p", "chunks", 12], ["p", "pebbles", 8]],
 	"smoke": [["p", "smoke", 8]],
 	"snow": [["p", "snow", 14], ["p", "glitter", 4, 1.0, 0xe6fbff]],
 	"spark": [["p", "flash", 1, 0.45, 0xffe0a0], ["p", "sparks", 8, 0.8]],
@@ -62,23 +64,28 @@ const BURSTS := {
 	"ignite": [["p", "flash", 1, 0.8, 0xffc060], ["p", "embers", 4], ["p", "sparks", 4], ["p", "flame_lick", 3], ["p", "fire_puff", 2, 0.5],
 		["light", 0xff8a3a, 25.0, 0.2, 7.0]],
 	"extinguish": [["p", "smoke", 6, 1.0], ["p", "steam_puff", 3], ["p", "embers", 4]],
+	# a fireball bloom's smoke (web flames.js burst: 2 puffs, 4 for a big bloom), fired by the explosions' "later"
+	# at the web's delay (.45 D) with the bloom radius as its scale
+	"bloom_smoke": [["p", "bloom_smoke", 2]],
+	"bloom_smoke_big": [["p", "bloom_smoke", 4]],
 	# ---- explosions (explosion radius 3, explosion_big 7, crater 9) ----
 	# a fire (or colourless) blast is thermal (web thermal() → thermalBlast): no white core, glow sprite, star, fireball
-	# or dome, only a bloom of flame (web elements/flames.js burst: fat puffs, tongues, smoke; here fire_puff, not the
-	# white-hot fire_heart), embers, sparks, a shock ring and a scorch; the other colours keep the blast + kit layers (@n)
+	# or dome, only a bloom of flame cards (web elements/flames.js burst: fat tongues rising out of it, tongues licking
+	# round it, smoke rolling off the top; radius 1.42 x the blast scale, x 2.1 for the big one), embers and sparks at the
+	# caller's scale, a dust ring, a shock ring and a scorch; the other colours keep the blast + kit layers (@n)
 	"explosion": [["p@n", "flash", 1, 5.0, 0xfff0c0], ["p@n", "glow", 1, 7.0, 0xffa040], ["p@n", "star", 1, 2.4, 0xfff3d0], ["p@n", "fire_heart", 5, 2.2],
 		["p@n", "fire_puff", 14, 1.9], ["p@n", "sparks", 22, 1.4], ["p@n", "embers", 10, 1.4], ["p@n", "soot", 6, 1.5], ["p@ng", "dust_ring", 10, 2.0],
 		["shape@n", "fireball", 1.1, 0xffa040, 0.55, 2.0, 0.8, 0.0], ["shape@n", "dome", 2.6, 0xffc890, 0.45, 1.7, 0.3, 0.0],
 		["ring@ng", 4.5, 0xffa040, 0.45, 0.0], ["disc@ng", 4.0, 0xff8a3a, 0.5, 1.6], ["mark@ng", 2.4, "scorch", 8.0],
-		["p@t", "fire_puff", 3, 1.2], ["p@t", "flame_lick", 5, 1.4], ["p@t", "smoke", 2, 1.2], ["p@t", "embers", 9, 1.0], ["p@t", "sparks", 5, 1.0],
+		["bloom@t", 1.42, 0], ["later@t", 0.23, "bloom_smoke", 0.0, 0.0, 0.0, 1.42], ["p@t", "ex_embers", 9], ["p@t", "ex_sparks", 5],
 		["p@tg", "dust_ring", 3, 2.0], ["ring@tg", 2.4, 0xffa04a, 0.28, 0.0], ["mark@tg", 1.05, "scorch", 6.0],
 		["light", 0xffa040, 160.0, 0.35, 22.0], ["shake", 0.35, 0.35]],
 	"explosion_big": [["p@n", "flash", 1, 10.0, 0xfff0c0], ["p@n", "glow", 1, 15.0, 0xffa040], ["p@n", "star", 1, 5.0, 0xfff3d0], ["p@n", "fire_heart", 6, 4.2],
 		["p@n", "fire_puff", 16, 3.8], ["p@n", "sparks", 24, 3.0], ["p@n", "embers", 16, 2.8], ["p@n", "soot", 8, 3.0], ["p@n", "chunks", 12, 2.0],
 		["p@ng", "dust_ring", 12, 4.0], ["shape@n", "fireball", 2.3, 0xffa040, 0.8, 2.0, 0.8, 0.0], ["shape@n", "dome", 5.5, 0xffc890, 0.55, 1.8, 0.6, 0.0],
 		["ring@ng", 10.0, 0xffa040, 0.55, 0.0], ["ring@ng", 14.0, 0xffd9a0, 0.8, 0.1], ["disc@ng", 9.0, 0xff8a3a, 0.8, 0.8], ["mark@ng", 5.0, "scorch", 12.0],
-		["p@t", "fire_puff", 3, 2.4], ["p@t", "flame_lick", 8, 3.0], ["p@t", "smoke", 4, 2.0], ["p@t", "embers", 17, 2.1], ["p@t", "sparks", 9, 2.1],
-		["p@tg", "dust_ring", 6, 4.0], ["p@tg", "chunks", 3, 2.0], ["ring@tg", 5.0, 0xffa04a, 0.28, 0.0], ["mark@tg", 2.2, "scorch", 9.0],
+		["bloom@t", 2.98, 1], ["later@t", 0.32, "bloom_smoke_big", 0.0, 0.0, 0.0, 2.98], ["p@t", "ex_embers", 17], ["p@t", "ex_sparks", 9],
+		["p@tg", "dust_ring", 6, 2.0], ["p@tg", "chunks", 3, 1.3], ["ring@tg", 5.0, 0xffa04a, 0.28, 0.0], ["mark@tg", 2.2, "scorch", 9.0],
 		["light", 0xffa040, 240.0, 0.5, 40.0], ["shake", 0.6, 0.5]],
 	"crater": [["p", "flash", 1, 14.0, 0xfff0c0], ["p", "glow", 1, 20.0, 0xffa040], ["p", "fire_heart", 6, 5.8], ["p", "fire_puff", 16, 5.0],
 		["p", "sparks", 24, 4.0], ["p", "chunks", 26, 3.0], ["p", "chunks", 16, 1.6], ["p", "embers", 20, 3.0], ["p", "soot", 8, 4.5],

@@ -43,7 +43,7 @@ const VIEWS := {
 	# before round 10 were taken there
 	"lookwide": [],
 }
-const PARTS := ["mirror", "flowers", "grass", "surface", "ssao", "fog", "lamps", "marks", "shadows", "clouds"]
+const PARTS := ["mirror", "flowers", "grass", "surface", "ssao", "fog", "lamps", "marks", "shadows", "clouds", "castgate"]
 
 ## Marks the start / end of the tree's process and physics passes (process_priority / physics_process_priority at the
 ## ends of the order), so a frame splits into: the probe's draw, the systems' _process, their _physics_process and the
@@ -383,6 +383,9 @@ func _set_part(p: String, on: bool) -> void:
 			sky.env.volumetric_fog_enabled = on and bool(q.get("volumetric_fog", false))
 		"shadows":
 			sky.sun.shadow_enabled = on
+		"castgate":   # off = every instance block casts in full, plants too (systems/world cast_gate, before round 11)
+			if g.has_sys("world"):
+				g.sys("world").cast_gate = on
 		"clouds":
 			sky.sky_mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)) if on else 1)
 		"marks":

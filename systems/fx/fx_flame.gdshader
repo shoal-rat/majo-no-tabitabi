@@ -3,7 +3,9 @@
 // splits into two or three tips and flickers on its own phase. Dark-red soft edge, orange-red body, orange heat and a
 // golden heart that stays under the bloom threshold (never white). Cards come in three layers by seed (back: big, dim,
 // red; front: small, hot) for depth. Premultiplied: mostly painted colour, a little light from the heart.
-// Instance transform: origin = cell foot, basis scale = card size (m). Custom data: x strength 0..1 (0 hides), y seed.
+// Instance transform: origin = cell foot, basis scale = card size (m). Custom data: x strength 0..1 (0 hides), y seed,
+// z layer + 1 (0: picked by seed), w height / width (0: the height follows the strength). A tongue with z and w set is
+// the web's tongue(w, h, heat, layer): width = size, height = size x w, heat = strength.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, fog_disabled, skip_vertex_transform;
 
@@ -18,16 +20,17 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float str = INSTANCE_CUSTOM.x;
 	float seed = INSTANCE_CUSTOM.y;
-	float layer = floor(h11(seed * 7.31) * 2.999);
+	float layer = INSTANCE_CUSTOM.z > 0.5 ? INSTANCE_CUSTOM.z - 1.0 : floor(h11(seed * 7.31) * 2.999);
+	float aspect = INSTANCE_CUSTOM.w;
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	// stands on its foot, turns to the camera and tilts back a little when seen from above
 	vec3 cam_up = INV_VIEW_MATRIX[1].xyz;
 	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), cam_up, 0.4));
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	right = normalize(right - up * dot(right, up));
-	float lsz = sz * (1.25 - 0.2 * layer);          // back cards bigger, front ones smaller
+	float lsz = aspect > 0.0 ? sz : sz * (1.25 - 0.2 * layer);   // back cards bigger, front ones smaller
 	float t = now * (0.9 + 0.3 * h11(seed * 7.0)) + seed * 37.0;
-	float h = lsz * (0.85 + 0.9 * min(str, 1.2)) * (1.0 + 0.09 * sin(t * 6.1) + 0.05 * sin(t * 13.3 + 1.7));
+	float h = (aspect > 0.0 ? sz * aspect : lsz * (0.85 + 0.9 * min(str, 1.2))) * (1.0 + 0.09 * sin(t * 6.1) + 0.05 * sin(t * 13.3 + 1.7));
 	float y = VERTEX.y + 0.5;
 	float sway = (0.09 * sin(t * 2.3 + y * 2.2) + 0.045 * sin(t * 4.9 - y * 4.6)) * y;
 	vec3 wp = o + right * ((VERTEX.x + sway) * lsz) + up * (y * h);

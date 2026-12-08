@@ -141,7 +141,42 @@ func run(t) -> void:
 	t.ok(w.ground_ready(ft.x, ft.z), "settle pins the trial ground's physics while the camera is at the gate")
 	t.ok(not w.ground_ready(0.0, 0.0), "ground_ready: nothing streamed in at the island's middle")
 	t.ok(w.ground_ready(9000.0, 9000.0), "ground_ready: off the baked square there is nothing to wait for")
+	_casters(t, w)
 	await _source_material(t, g, w)
+
+
+## Sun-shadow casters (render/cast_gate.gdshaderinc, web flora.js): trees and rocks carry the shader gate's kind, plants
+## never cast, a block box behind the camera or out of reach leaves the shadow pass; cast_gate off = the old casting.
+func _casters(t, w) -> void:
+	t.ok(w._cast_kind("flora_broad5") == 1 and w._cast_kind("flora_boulder2") == 2 and w._cast_kind("flora_flower1") == -1
+		and w._cast_kind("im_siteTree_birch_7") == 0, "cast kinds: tree 1, rock 2, plant -1, site props 0")
+	var bx := AABB(Vector3(100, 0, -10), Vector3(20, 10, 20))
+	t.ok(absf(w._cast_box_dist(bx, Vector3(80, 50, 0)) - 20.0) < 1e-4 and w._cast_box_dist(bx, Vector3(110, 0, 0)) == 0.0,
+		"cast box: xz distance to the box")
+	t.ok(w._cast_box_out(bx, Vector4(-1, 0, 0, 90)) and not w._cast_box_out(bx, Vector4(1, 0, 0, -110)),
+		"cast box: wholly outside a plane / straddling it")
+	var plant: MultiMeshInstance3D = null
+	var tree: MultiMeshInstance3D = null
+	for key in w._instances:
+		for m in w._instances[key].get_children():
+			if m is MultiMeshInstance3D:
+				if plant == null and w._cast_kind(String(m.name)) == -1:
+					plant = m
+				if tree == null and w._cast_kind(String(m.name)) == 1:
+					tree = m
+	t.ok(plant != null and plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "plant blocks cast no shadow")
+	t.ok(tree != null and float(tree.get_instance_shader_parameter("mv_cast_kind")) == 1.0, "tree blocks carry the gate's kind")
+	if plant == null or tree == null:
+		return
+	var h: Node = tree.get_parent()
+	h.set_meta("cast", false)
+	w._cast_block(tree)
+	t.ok(tree.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a tree block whose chunk is out of view casts nothing")
+	w.cast_gate = false
+	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and tree.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		"cast_gate off: every block casts again")
+	w.cast_gate = true
+	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "cast_gate back on: plants off again")
 
 
 ## set_source_material (K5, chapter three's flower sea): one source's instances drawn with a given material, loaded

@@ -8,7 +8,7 @@ the spell side of `src/world/destruction*.js` / `ground.js deform`. Numbers and 
 |---|---|
 | `systems/elements/elements.gd` | `G.sys("elements")`: reactors, `apply()`, statuses, reactions, combos, wind, light (`elements.js`, `reactor.js`) |
 | `systems/elements/consts.gd` | statuses, materials, timings, multipliers, the 29 combos (`consts.js`, `catalog.js`) |
-| `systems/elements/ground_fire.gd` | the 2 m grass-fire automaton, heat grid, scorch list (`fire.js`) |
+| `systems/elements/ground_fire.gd` | the 2 m grass-fire automaton, heat grid, scorch list (`fire.js`); its look is the web's emitGround tongues (`docs/systems/fx.md` Flames) |
 | `systems/elements/weather.gd` | breeze, spell rain zones, wind fields (`weather.js`) |
 | `systems/elements/fields.gd` | puddle, charged, icesheet, steam, mud, frost, lava (`fields.js`) |
 | `systems/elements/floes.gd` | ice floes on water (`floes.js`) |

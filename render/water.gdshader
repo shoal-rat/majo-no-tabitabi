@@ -2,8 +2,9 @@
 // water_wave.png, the web's waveTexture: RG normal, B crest, A caustic web) traded by slow macro masks, calmer in the
 // lake / trial basin / shallows and with distance, swell on the open sea; body colour by depth (shallow / mid / deep,
 // blended sun / dusk / night), optical path alpha, shore lip + swash + fringe foam, whitecaps, broom / swim wake foam
-// (systems/water wake()); the planar mirror of the world above (systems/water/mirror.gd) bent by the waves, falling
-// back to the analytic sky; fresnel; the sun's glitter path + crest glints; caustics on the shallow bed; the painted
+// (systems/water wake()); the rivers' flow layer and current streaks (web wFlow); the sky along each pixel's own
+// reflected ray (the view's sky where it is on screen, else the analytic dome) with the planar mirror's land, trees
+// and people over it (systems/water/mirror.gd, alpha = cover), bent by the waves; fresnel; the sun's glitter path + crest glints; caustics on the shallow bed; the painted
 // far sea; night motes and glowing ripples; refraction of the bed from the screen (med and up); rain rings in showers
 // and the eclipse ring over the lake (web wRainRings / wRingK). Thickness comes from the depth buffer, so any ground
 // works.
@@ -13,7 +14,7 @@ render_mode blend_mix, depth_draw_always, cull_back, diffuse_lambert, specular_d
 #include "res://render/look.gdshaderinc"
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;   // no mip filter: no blurred mip chain to build
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D wave_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 zen_col = vec3(0.03, 0.25, 0.6);
@@ -27,11 +28,21 @@ uniform vec4 calm_lake = vec4(0.0);
 uniform vec4 calm_moat = vec4(0.0);
 uniform vec4 calm_trial = vec4(0.0);
 uniform vec4 wake[32];              // xyz position, w freshness 0..1 (0 = unused)
+// the rivers' current (web maps.js flowTexture, systems/water flow_texture): RG velocity 0.5 + v / 6 (m/s), B river
+// weight, A speed / 3; over the world square flow_rect (x0, z0, 1 / size)
+uniform sampler2D flow_tex : filter_linear, repeat_disable;
+uniform vec3 flow_rect = vec3(0.0);
 uniform int wake_count = 0;
-// planar mirror (systems/water/mirror.gd): the world above the plane drawn from the reflected camera, linear HDR
+// planar mirror (systems/water/mirror.gd): the world above the plane drawn from the reflected camera, linear HDR; alpha
+// = where something stands (no sky in it)
 uniform sampler2D mirror_tex : filter_linear, repeat_disable;
 uniform mat4 mirror_vp;             // world -> the mirror camera's clip space, as last drawn
 uniform float mirror_k = 0.0;       // 0 = off (analytic sky only)
+// the sky along the reflected rays (systems/water/sky_probe.gd, web waterEnvironment): the sky alone from the camera,
+// looking along its heading tilted up; linear HDR
+uniform sampler2D sky_tex : filter_linear, repeat_disable;
+uniform mat4 sky_vp;                // world direction -> the probe's clip space
+uniform float sky_k = 0.0;          // 0 = no probe yet
 uniform int debug_view = 0;         // 1 reflection, 2 analytic sky, 3 (F, open, a0), 4 normal, 5 body (web wDebug)
 
 varying vec3 v_wp;
@@ -59,6 +70,13 @@ vec2 w_swell(vec2 p, float t) {
 }
 
 float w_hash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+
+// smooth value noise (web glsl.js wWakeNoise): the trail foam's lumps, lace and flecks
+float w_noise(vec2 q) {
+	vec2 i = floor(q), f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(w_hash(i), w_hash(i + vec2(1.0, 0.0)), f.x), mix(w_hash(i + vec2(0.0, 1.0)), w_hash(i + 1.0), f.x), f.y);
+}
 
 // rain rings (web water/glsl.js wRainRings): two staggered 0.85 m cells of expanding rings, bending the normal
 float rain_rings(vec2 p, float t, inout vec2 g) {
@@ -104,12 +122,34 @@ void fragment() {
 	vec4 s1 = texture(wave_tex, p / 41.0 + vec2(t * 0.0105, t * 0.0062));
 	vec4 s2 = texture(wave_tex, mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * p / 14.0 + vec2(-t * 0.0175, t * 0.0118));
 	vec4 s4 = texture(wave_tex, mat2(vec2(0.31, 0.95), vec2(-0.95, 0.31)) * p / 97.0 + vec2(t * 0.0047, -t * 0.0069));
+	// the rivers' current: a fourth layer carried along the flow (two phases cross-faded), taking over from the 14 m
+	// layer on the rivers (web wFlow); a shallow inlet widens into the flooded trial basin and loses its current there
+	vec4 fl = flow_rect.z > 0.0 ? texture(flow_tex, (p - flow_rect.xy) * flow_rect.z) : vec4(0.5, 0.5, 0.0, 0.0);
+	float basin0 = w_basin(p);
+	if (basin0 > 0.0) {
+		float cx = p.x - 1505.0;
+		float axis = -80.0 + cx * 0.39 + 2.2 * sin(cx * 0.10);
+		float inlet = basin0 * smoothstep(2.0, 14.0, cx) * (1.0 - smoothstep(65.0, 105.0, cx)) * (1.0 - smoothstep(1.0, 9.0, abs(p.y - axis)));
+		fl = mix(fl, vec4(0.57, 0.53, 0.57, 0.16), inlet);
+	}
+	float river = fl.b;
+	float speed = fl.a * 3.0;
+	vec4 s3 = vec4(0.5, 0.5, 0.0, 0.0);
+	if (river > 0.01) {
+		vec2 vel = (fl.rg - 0.5) * 6.0;
+		float ph0 = fract(t * 0.4), ph1 = fract(t * 0.4 + 0.5);
+		vec2 fb = p / 6.5;
+		vec4 fa = texture(wave_tex, fb - vel * ph0 * 2.5 / 6.5);
+		vec4 fc = texture(wave_tex, fb - vel * ph1 * 2.5 / 6.5 + vec2(0.37, 0.61));
+		s3 = mix(fa, fc, abs(ph0 * 2.0 - 1.0));
+		s2 = mix(s2, s3, river * 0.85);
+	}
 	vec4 mac = texture(look_noise, p / 430.0 + vec2(t * 0.0011, t * 0.0007));
 	float ma = smoothstep(0.25, 0.75, mac.r), mb = smoothstep(0.3, 0.7, mac.g);
 	float far_k = smoothstep(70.0, 360.0, dist) * (1.0 - cm);
 	vec2 g = ((s1.rg - 0.5) * 0.7 * (0.55 + 0.9 * ma) + (s2.rg - 0.5) * 0.42 * (1.0 - 0.55 * cm) * (1.35 - 0.7 * mb * ma)
 		+ (s4.rg - 0.5) * 0.55 * (0.4 + 0.6 * mb)) * 2.0 * mix(1.0, 0.45, far_k);
-	g *= 1.2 * mix(1.0, 0.25, cm) * mix(0.3, 1.0, smoothstep(0.3, 4.0, depth)) * amp_d * (1.0 + sea_k * 0.25);
+	g *= 1.2 * mix(1.0, 0.25, cm) * mix(0.3, 1.0, smoothstep(0.3, 4.0, depth)) * amp_d * (1.0 - river * 0.4 + sea_k * 0.25);
 	g *= mix(1.0, clamp(0.11 + 0.17 * ma + 0.16 * mv_weather.x, 0.0, 1.0), basin);   // the basin is sheltered
 	g += w_swell(p, t) * sea_k * (1.0 - smoothstep(140.0, 380.0, dist)) * 1.4;
 	// showers: rings on the surface near the camera (mv_weather.x, systems/weather)
@@ -139,26 +179,40 @@ void fragment() {
 	float swash = fract(depth * mix(0.75, 1.4, cm) - t * mix(0.3, 0.12, cm) + wn2 * 0.7);
 	float line = smoothstep(0.76, 0.86, swash) * (1.0 - smoothstep(0.88, 0.99, swash));
 	line *= (1.0 - smoothstep(0.6, 2.4, depth)) * smoothstep(0.3, 0.55, wn + 0.15) * mix(1.0, 0.5, cm);
+	float streak = smoothstep(0.5, 0.85, s3.b) * river * smoothstep(0.9, 2.2, speed);   // current streaks (web wStreak)
 	float cap = smoothstep(0.72, 0.95, s1.b * 0.55 + s2.b * 0.6 + (ma - 0.5) * 0.25) * sea_k * 0.55 * amp_d;
-	float trail = 0.0;
+	// the foam the broom leaves on its track (web glsl.js trail): fresh churn, then lace, then flecks; far off the lace
+	// would shimmer below a pixel, so it settles into its mean cover
+	float fresh = 0.0;
 	for (int i = 0; i < 32; i++) {
 		if (i >= wake_count) break;
 		vec4 w = wake[i];
 		float d = length(p - w.xz);
 		float r = 0.6 + (1.0 - w.w) * 2.2;
-		trail = max(trail, w.w * (1.0 - smoothstep(r * 0.4, r, d + (wn - 0.5) * 0.6)));
+		fresh = max(fresh, w.w * (1.0 - smoothstep(r * 0.4, r, d + (wn - 0.5) * 0.6)));
 	}
-	trail *= smoothstep(0.35, 0.65, wn * 0.6 + wn2 * 0.6) * 0.6 + 0.4;
-	float foam = clamp(max(max(max(lip, line), trail), max(cap, fringe * 0.42)), 0.0, 1.0) * (1.0 - smoothstep(250.0, 900.0, dist) * 0.7);
-	float core = smoothstep(0.45, 0.7, foam);
+	fresh *= 0.55;   // the web's trail map holds lace and flecks behind the brush, churn only right under it
+	float trail = 0.0;
+	if (fresh > 0.012 && dist < 260.0) {
+		vec2 fuv = p * 0.9 + vec2(0.05 * t, -0.04 * t);
+		float lump = w_noise(fuv * 0.55);
+		float lace = 1.0 - smoothstep(0.07, 0.25, abs(w_noise(fuv * 1.25 + 3.1) - 0.5));
+		float churn = smoothstep(0.30, 0.66, fresh + 0.28 * (lump - 0.5));
+		float lace_k = smoothstep(0.06, 0.42, fresh) * (0.85 * lace + 0.4 * smoothstep(0.58, 0.82, lump));
+		float fleck = smoothstep(0.02, 0.12, fresh) * smoothstep(0.78, 0.9, w_noise(fuv * 2.9 - 1.7));
+		trail = clamp(max(churn, max(lace_k, fleck)), 0.0, 1.0);
+		trail = mix(trail, smoothstep(0.04, 0.5, fresh) * 0.8, smoothstep(18.0, 70.0, dist)) * (1.0 - smoothstep(130.0, 260.0, dist));
+	}
+	float foam = clamp(max(max(lip, line), max(max(streak * 0.75, cap), fringe * 0.42)), 0.0, 1.0) * (1.0 - smoothstep(250.0, 900.0, dist) * 0.7);
+	float core = smoothstep(0.45, 0.7, max(foam, trail));
 	vec3 foam_hi = vec3(1.0) * sun_w + lin(vec3(1.0, 0.902, 0.824)) * dusk + lin(vec3(0.416, 0.604, 0.714)) * night;
 	vec3 foam_lo = lin(vec3(0.749, 0.910, 0.941)) * sun_w + lin(vec3(0.910, 0.722, 0.753)) * dusk + lin(vec3(0.180, 0.353, 0.471)) * night;
 	vec3 foam_c = mix(foam_lo, foam_hi, core);
-	float foam_a = smoothstep(0.08, 0.4, foam);
+	float foam_a = max(smoothstep(0.08, 0.4, foam), trail * 0.92);
 	vec3 body = mix(base, foam_c, foam_a);
 	a0 = max(a0, foam_a);
 
-	// ---- reflection: fresnel, the mirror over the analytic sky (same keys as the dome)
+	// ---- reflection: fresnel; the sky along the reflected ray, the mirror's land, trees and people over it
 	float cs = clamp(dot(-view, nw), 0.0, 1.0);
 	float F = 0.02 + 0.98 * pow(1.0 - cs, 5.0);
 	F = clamp(mix(0.14 + 0.11 * cm, 0.96, F), 0.0, 0.96) * (1.0 - foam_a);
@@ -167,6 +221,30 @@ void fragment() {
 	R = normalize(R);
 	vec3 sky = mix(hor_col, zen_col, pow(clamp(R.y, 0.0, 1.0), 0.6));
 	sky = mix(sky, mv_fog_col, exp(-R.y * 16.0) * 0.45);
+	// the sky probe along R (clouds, the sun's glow), the analytic dome at its edges
+	if (sky_k > 0.0) {
+		vec4 pc = sky_vp * vec4(R, 0.0);
+		if (pc.w > 1e-4) {
+			vec2 pu = pc.xy / pc.w * vec2(0.5, -0.5) + 0.5;
+			vec2 pe = min(pu, 1.0 - pu);
+			sky = mix(sky, textureLod(sky_tex, clamp(pu, 0.002, 0.998), 0.0).rgb, sky_k * smoothstep(0.0, 0.04, min(pe.x, pe.y)));
+		}
+	}
+	// the view's own sky along R where it is on screen (clouds, the sun's glow; web wSkyLow): the sky pixel there, or
+	// land further than 200 m; off screen or behind nearer things, the analytic dome
+	vec4 cl = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(R, 0.0));
+	if (cl.w > 1e-4) {
+		vec2 su = clamp(cl.xy / cl.w * 0.5 + 0.5, vec2(0.003), vec2(0.997));
+		vec4 hp = INV_PROJECTION_MATRIX * vec4(su * 2.0 - 1.0, 0.5, 1.0);
+		vec3 sdir = normalize((INV_VIEW_MATRIX * vec4(hp.xyz / hp.w, 0.0)).xyz);
+		float e = smoothstep(0.82, 0.97, dot(sdir, R)) * smoothstep(0.0, 0.06, sdir.y);
+		if (e > 0.001) {
+			float zs = texture(depth_tex, su).r;
+			vec4 sp = INV_PROJECTION_MATRIX * vec4(su * 2.0 - 1.0, zs, 1.0);
+			e *= zs <= 0.0 ? 1.0 : smoothstep(200.0, 320.0, -sp.z / sp.w);
+			sky = mix(sky, textureLod(screen_tex, su, 0.0).rgb, e);
+		}
+	}
 	vec3 refl = sky;
 	float open = 1.0;   // how much of the reflection is sky (glints and the far-sea bands ride on it)
 	if (mirror_k > 0.001) {
@@ -176,17 +254,18 @@ void fragment() {
 		vec2 ru = rp.xy / max(rp.w, 1e-4) * vec2(0.5, -0.5) + 0.5;
 		ru += vec2(g.x, g.y * 0.64) * mix(0.018, 0.008, cm) * (0.4 + 0.6 * amp_d) * mix(0.35, 1.0, smoothstep(3.0, 28.0, dist));
 		vec2 edge = min(ru, 1.0 - ru);
-		float cover = mirror_k * smoothstep(-0.002, 0.008, min(edge.x, edge.y)) * step(0.001, rp.w);
-		vec3 m = textureLod(mirror_tex, clamp(ru, 0.001, 0.999), 0.0).rgb;
-		// the mirror's clip fog (under the plane) and its haze carry a marker colour: take it out, show the sky there
+		vec4 m4 = textureLod(mirror_tex, clamp(ru, 0.001, 0.999), 0.0);
+		// alpha: where land, trees or people stand (the mirror clears to 0 and draws no sky)
+		float cover = mirror_k * smoothstep(-0.002, 0.008, min(edge.x, edge.y)) * step(0.001, rp.w) * clamp(m4.a, 0.0, 1.0);
+		vec3 m = m4.rgb / max(m4.a, 0.008);
+		// the mirror's clip fog (under the plane) carries a marker colour: take it out, show the sky there
 		float mk = clamp((min(m.r, m.b) - m.g) / MIRROR_MARK, 0.0, 1.0);
 		m = max((m - vec3(MIRROR_MARK, 0.0, MIRROR_MARK) * mk) / max(1.0 - mk, 0.02), vec3(0.0));
 		cover *= 1.0 - mk;
 		refl = mix(sky, m, cover);
-		// the mirror draws the sky too: what is much darker than the sky there is land, trees, people
-		float ls = dot(sky, vec3(0.299, 0.587, 0.114)), lm = dot(m, vec3(0.299, 0.587, 0.114));
-		open = 1.0 - cover * (1.0 - smoothstep(0.35, 0.75, lm / max(ls, 1e-3)));
-		F = mix(F, max(F, 0.38 + 0.12 * cm), cover * (1.0 - open) * (1.0 - foam_a));
+		open = 1.0 - cover;
+		// a broad directional fill keeps the shore and the rider whole across the waves (web: wF up to 0.38)
+		F = mix(F, max(F, 0.38 + 0.12 * cm), cover * (1.0 - foam_a));
 	}
 	// painted far sea: long soft bands across the view (brighter crests catching the sky, darker troughs)
 	if (far_k > 0.001) {
@@ -206,6 +285,7 @@ void fragment() {
 	float glint = pow(sd, 980.0) * 7.0 + pow(sd, 165.0) * 0.95 * crest + pow(sd, 22.0) * 0.12;
 	X += sun_c * glint * sun_vis * open * (1.0 - foam_a) * (0.35 + 0.65 * amp_d + cm * 0.4);
 	X += sky * rain_s * 0.25 * (1.0 - foam_a);
+	X += foam_c * trail * 0.62 * (1.0 - 0.8 * night);   // churned white water holds its own against a bright mirror
 	// the night Moon's path on the water (render/sky.gdshader's Moon)
 	float moon_k = mv_moon_k();
 	if (moon_k > 0.001) {

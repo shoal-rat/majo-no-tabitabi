@@ -1,6 +1,12 @@
 extends RefCounted
 ## Water: the planar mirror (systems/water/mirror.gd) — quality rows, layers, the reflected pose and its picture, the
-## crop and clip maths, which surfaces sample it.
+## crop and clip maths, what hides the water from the scan, which surfaces sample it; the sky probe; the rivers' flow.
+
+
+## A stand-in world for the scan: open water everywhere (-5 m), one broad ridge (x 20-60 m, 10 m high).
+class Ridge:
+	func height_at(x: float, _z: float) -> float:
+		return 10.0 if x > 20.0 and x < 60.0 else -5.0
 
 
 func run(t) -> void:
@@ -80,3 +86,41 @@ func run(t) -> void:
 	water.set_mirror_scale(float(g.quality.get("water_mirror", 0.0)), int(g.quality.get("water_mirror_every", 1)),
 		bool(g.quality.get("water_mirror_shadows", true)))
 	t.ok(water.mirror_stats().has("on"), "mirror_stats reports")
+
+	# no sky in the mirror: it clears to alpha 0, the water takes the sky along its own reflected rays
+	t.ok(mr.vp.transparent_bg, "the mirror clears to alpha 0 (its alpha = where land stands)")
+	t.eq(mr.env.background_mode, Environment.BG_COLOR, "the mirror draws no sky pass")
+	var sp = water.sky_probe
+	t.ok(sp != null and sp.vp.get_parent() == sky.view, "the sky probe renders inside the 3D view")
+	t.ok(sp.cam.cull_mask == 0, "the sky probe draws the sky only")
+	t.ok(water.mat.get_shader_parameter("sky_tex") != null, "the water has the probe's sky")
+
+	# what hides the water from the scan: the height field (no colliders) and a solid collider
+	var ridge := Ridge.new()
+	t.ok(mr.hidden(ridge, Vector3(0, 2, 0), Vector3(100, 0, 0), false), "a ridge between the eye and the water hides it")
+	t.ok(not mr.hidden(ridge, Vector3(0, 2, 0), Vector3(0, 0, 18), false), "open water in front is seen")
+	t.ok(not mr.hidden(ridge, Vector3(0, 30, 0), Vector3(100, 0, 0), false), "from high above the ridge the water is seen")
+	var wall := StaticBody3D.new()
+	wall.collision_layer = M.SOLID_MASK
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(1.0, 20.0, 20.0)
+	cs.shape = bx
+	wall.add_child(cs)
+	t.root.add_child(wall)
+	wall.global_position = Vector3(5000.0, 600.0, 5000.0)
+	await t.frames(3)
+	var eye := Vector3(4990.0, 602.0, 5000.0)
+	t.ok(mr.hidden(null, eye, Vector3(5030.0, 600.0, 5000.0), true), "a wall between the eye and the water hides it")
+	t.ok(not mr.hidden(null, eye, Vector3(4990.0, 600.0, 5030.0), true), "water beside the wall is seen")
+	wall.queue_free()
+
+	# the rivers' current (web maps.js flowTexture): downstream along the eastbrook, nothing far off or in the lake
+	t.ok(water.flow_img != null and water.flow_img.get_width() == water.FLOW_N, "the flow map is built")
+	var cur: Vector3 = water.flow_at(814.0, 367.5)
+	var down := Vector2(684.0 - 944.0, 319.0 - 416.0).normalized()
+	t.ok(cur.z > 0.9, "on the eastbrook's line the river weight is full")
+	t.ok(Vector2(cur.x, cur.y).normalized().dot(down) > 0.95, "the current runs downstream")
+	t.ok(Vector2(cur.x, cur.y).length() > 0.6 and Vector2(cur.x, cur.y).length() < 2.9, "the current's speed is in the web's range")
+	t.eq(water.flow_at(-1500.0, 1500.0), Vector3.ZERO, "no current far from the rivers")
+	t.ok(water.flow_at(120.0, 401.0).z < 0.05, "no current in the middle of the lake")

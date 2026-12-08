@@ -15,9 +15,14 @@ const wx = () => {
   const w = WX || { cover: 0.3, rain: 0 };
   G.sky.setWeather({ rain: w.rain, cloud: w.cover });
   try { const s = G.journeyWeather?.state; if (s) { s.rain = w.rain; s.cover = w.cover; } } catch (e) {}
-  if (!w.rain) { try { G.elements?.clear?.('rain'); } catch (e) {} }
+  // no G.elements.clear here: the web's clear() takes no argument and wipes everything (ground fire, burning, the flame
+  // cards of a blast's bloom) — run every frame it erased the fire rows' flames and ground fire (r11). Rain zones go
+  // with the one clear at the start of a cast row (below).
 };
 const V = G.camera.position.constructor;
+// freeze game time while the screenshot is taken: T.shot round-trips through CDP while the game runs on, and a shot
+// asked for at 0.3 s of a heavy cast lands up to ~1 s later (r11: the 0.3 s fire rows were really ~1.2 s)
+const shot = async (n) => { const s = G.time.scale; G.time.scale = 0; try { await T.frames(1); await T.shot(n); } finally { G.time.scale = s; } };
 const out = { log: [] };
 const H = (x, z) => G.world.heightAt(x, z);
 let lastStory = '';
@@ -54,7 +59,7 @@ for (const s of SETUPS) {
       [cx, cy, cz] = s.cam; [lx, ly, lz] = s.look;
       if (!s.abs) { cy += H(cx, cz); if (!s.labs) ly += H(lx, lz); }
       if (s.hero) T.teleport(s.hero[0], s.hero[2], s.hero[1] ?? undefined);
-      else if (s.cast) T.teleport(s.cast.hero[0], s.cast.hero[1]);
+      else if (s.cast) { T.teleport(s.cast.hero[0], s.cast.hero[1]); try { G.elements?.clear?.(); G.fx?.clear?.(); } catch (e) {} }   // a clean ground per cast
       else if (s.fly) T.teleport(s.fly.start[0], s.fly.start[1], s.fly.alt);
       else {
         const dx = lx - cx, dz = lz - cz, dl = Math.hypot(dx, dz) || 1;
@@ -88,7 +93,7 @@ for (const s of SETUPS) {
         sun(s.hour); wx(); T.viewCam(cx, cy, cz, lx, ly, lz); await T.frames(1); n++;
       }
       out.log.push(`${s.name}: fly frames ${n} pos ${P.pos.toArray().map((v) => v.toFixed(1))} broom ${P.onBroom}`);
-      await T.shot(PREFIX + s.name);
+      await shot(PREFIX + s.name);
     } else if (s.cast) {
       const c = s.cast, yaw = c.yaw, hp = G.player.pos;
       G.player.yaw = yaw; try { G.player.group && (G.player.group.rotation.y = yaw); } catch (e) {}
@@ -103,10 +108,10 @@ for (const s of SETUPS) {
       const t0 = G.time.t;   // game time: a first cast compiles its shaders, and the wall clock runs ahead of the game
       for (const at of c.at) {
         while (G.time.t - t0 < at - 0.5 / 60) { sun(s.hour); wx(); T.viewCam(cx, cy, cz, lx, ly, lz); await T.frames(1); }
-        await T.shot(PREFIX + s.name + '_' + Math.round(at * 100));
+        await shot(PREFIX + s.name + '_' + Math.round(at * 100));
       }
     } else {
-      await T.shot(PREFIX + s.name);
+      await shot(PREFIX + s.name);
     }
     out[s.name] = { cam: [cx, +cy.toFixed(2), cz].map((v) => +(+v).toFixed(2)), look: [lx, +ly.toFixed(2), lz].map((v) => +(+v).toFixed(2)), fov: FOV, info: G.sky.info, sunDir: G.env.sunDir.toArray().map((v) => +v.toFixed(4)), cover: G.journeyWeather?.state?.cover, sunOff: G.state.flags.journey_sun_offset, playTime: G.state.playTime, rain: G.journeyWeather?.state?.rain, stats: T.stats?.() };
   } catch (e) { out.log.push(`${s.name}: ERROR ${e.message}`); }

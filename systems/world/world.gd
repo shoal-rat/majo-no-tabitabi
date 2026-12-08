@@ -158,6 +158,25 @@ var _fades: Dictionary = {}      # protos.json source -> [k, how] (set_fade: app
 var _src_mats: Dictionary = {}   # protos.json source -> Material (set_source_material: loaded and later chunks)
 var _src_looks: Dictionary = {}  # protos.json source -> [Mesh, Material, cast shadow] (set_source_look: their own look)
 var _stats := {"tile_builds": 0, "chunk_loads": 0, "inst_loads": 0, "col_loads": 0, "load_ms_max": 0.0}
+# sun-shadow casters of the instance blocks (render/cast_gate.gdshaderinc; web world/flora.js shadowD / impShadowD)
+const CAST_CHUNK := 32.0          # the web's flora chunk (cast_gate MV_CAST_CHUNK)
+const CAST_PAD := 6.0             # its crown pad (cast_gate MV_CAST_PAD)
+var _cast_boxes: Dictionary = {}  # instance chunk key -> AABB holding every instance's padded flora chunk
+var _cast_kinds: Dictionary = {}  # proto -> _cast_kind
+var _cast_at := Vector3.INF       # camera position and forward at the last block pass
+var _cast_fwd := Vector3.ZERO
+## false = every block casts in full, plants too (the casting before round 11; A/B runs: tools/perf part "castgate")
+var cast_gate := true:
+	set(v):
+		cast_gate = v
+		_cast_at = Vector3.INF
+		for key in _instances:
+			var h = _instances[key]
+			if h is Node3D:
+				h.set_meta("cast", true)
+				for m in h.get_children():
+					if m is MultiMeshInstance3D:
+						_cast_block(m)
 
 
 # =================================================================================================================
@@ -171,6 +190,10 @@ func setup() -> void:
 	if over is Dictionary:
 		for k in over:
 			R[k] = over[k]
+	# flora sun-shadow reach (data/quality.json flora_shadows: rocks / near models, trees with the web's impostor shadows)
+	var fs = q.get("flora_shadows", [52.0, 170.0])
+	R["cast_rock"] = float(fs[0]) if fs is Array else -1.0
+	R["cast_tree"] = float(fs[1]) if fs is Array else -1.0
 	_meta = _json("world.json", {})
 	if _meta.is_empty():
 		push_warning("[world] no bake in %s (run: node tools/bake/bake.mjs)" % DIR)
@@ -187,6 +210,7 @@ func setup() -> void:
 		_make_water()
 	if not G.has_sys("sky"):
 		_make_fallback_light()
+	RenderingServer.frame_pre_draw.connect(_cast_pre_draw)
 	_fly = G.params.has("fly")
 	if G.params.has("flooded"):
 		flooded = true
@@ -1722,8 +1746,10 @@ func _load_instances(key: String) -> void:
 		return
 	var holder := Node3D.new()
 	holder.name = "inst_" + key
+	holder.set_meta("cast", true)
 	root.add_child(holder)
 	_instances[key] = holder
+	var box := AABB()
 	for b in row.blocks:
 		var count := int(b.count)
 		var off := int(b.offset)
@@ -1760,16 +1786,25 @@ func _load_instances(key: String) -> void:
 			mmi.visibility_range_end_margin = vis * 0.08
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			holder.add_child(mmi)
+			var ck := _cast_kind(str(b.proto))
+			if ck > 0:
+				mmi.set_instance_shader_parameter("mv_cast_kind", float(ck))
+			box = mmi.get_aabb() if box.size == Vector3.ZERO else box.merge(mmi.get_aabb())
+			_cast_block(mmi)
 			if _protos.get(str(b.proto), {}).has("source"):   # set_fade re-reads the baked block (never the GPU's copy)
 				mmi.set_meta("bake", [file, off, int(b.count) * stride * 4, key])
 				if not _fades.is_empty():
 					_fade_mmi(mmi)
+	# _cast_view's test box: every instance's 32 m flora chunk (cast_gate) lies within one chunk + pad of its origin
+	_cast_boxes[key] = box.grow(CAST_CHUNK + CAST_PAD)
+	_cast_at = Vector3.INF
 	_stats.inst_loads += 1
 
 
 func _drop_instances(key: String) -> void:
 	var n = _instances.get(key)
 	_instances.erase(key)
+	_cast_boxes.erase(key)
 	_queue_inst.erase(key)
 	if n is Node3D:
 		n.queue_free()
@@ -1830,7 +1865,7 @@ func source_look(source: String) -> Array:
 func _src_look(mmi: MultiMeshInstance3D) -> void:
 	var lk = _src_looks.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
 	mmi.multimesh.mesh = lk[0] if lk != null else mmi.get_meta("mesh", mmi.multimesh.mesh)
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lk != null and not lk[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_cast_block(mmi)
 	if lk != null or mmi.has_meta("wm"):
 		mmi.material_override = _own_material(mmi)
 
@@ -1845,6 +1880,111 @@ func _own_material(mmi: MultiMeshInstance3D) -> Material:
 		return null
 	var w: Array = mmi.get_meta("wm")
 	return _inst_material(int(w[0]), bool(w[1]), int(w[2]), str(w[3]), float(w[4]))
+
+
+## Which instance blocks cast sun shadows: 1 trees (out to the tree reach), 2 rocks (the near reach), -1 never (plants:
+## web flora.js castShadow = kind !== 'plant'), 0 as before (site trees and props, the trial basin's shelves).
+func _cast_kind(proto: String) -> int:
+	if _cast_kinds.has(proto):
+		return _cast_kinds[proto]
+	var k := 0
+	var row: Dictionary = _protos.get(proto, {})
+	if str(row.get("kind", "")) == "flora":
+		var def = row.get("def")
+		match str(def.get("kind", "tree")) if def is Dictionary else "tree":
+			"tree", "shroom":
+				k = 1
+			"rock":
+				k = 2
+			"plant":
+				k = -1
+	_cast_kinds[proto] = k
+	return k
+
+
+## A block's sun-shadow casting: off for plants and for a source look without shadows (set_source_look); a tree or
+## rock block also while _cast_view finds its whole chunk out of reach or out of the view. Inside, the shader gate
+## (render/cast_gate.gdshaderinc) keeps the instances the web would pack.
+func _cast_block(mmi: MultiMeshInstance3D) -> void:
+	var lk = _src_looks.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var k := _cast_kind(String(mmi.name))
+	var h := mmi.get_parent()
+	var on := (lk == null or bool(lk[2])) and (not cast_gate or (k >= 0 and (k == 0 or h == null or bool(h.get_meta("cast", true)))))
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Right before each draw, after every system moved the camera: the view the 3D viewport draws (systems/sky mirrors
+## the root's current camera into it at the same point; its size gives the aspect, the root window may be 1 x 1).
+func _cast_pre_draw() -> void:
+	if not ready_ok or not is_inside_tree():
+		return
+	var c := get_viewport().get_camera_3d()
+	if c == null:
+		return
+	var sk = G.sys("sky")
+	var v = sk.get("view") if sk else null
+	_cast_view(c, Vector2(v.size) if v is SubViewport else get_viewport().get_visible_rect().size)
+
+
+## The camera's view for render/cast_gate.gdshaderinc (globals mv_cast, mv_cast_planes, mv_cast_near), and after a
+## move of 1 m or a turn of 2 deg the tree / rock blocks whose whole chunk is out of reach or out of the view leave
+## the shadow pass (web flora.js packs only the chunks in view: what is behind the camera casts nothing).
+func _cast_view(c: Camera3D, sz: Vector2) -> void:
+	var far := float(R.get("cast_tree", -1.0)) if cast_gate else -1.0
+	var near := float(R.get("cast_rock", -1.0)) if cast_gate else -1.0
+	var t := c.global_transform
+	var p := t.origin
+	var fwd := -t.basis.z.normalized()
+	var rt := t.basis.x.normalized()
+	var up := t.basis.y.normalized()
+	var asp := sz.x / maxf(sz.y, 1.0)
+	var tv := tan(deg_to_rad(c.fov) * 0.5)
+	var th := tv * asp
+	if c.keep_aspect == Camera3D.KEEP_WIDTH:
+		th = tv
+		tv = th / asp
+	var pl := Projection(_cast_plane(rt + fwd * th, p), _cast_plane(fwd * th - rt, p), _cast_plane(fwd * tv - up, p),
+		_cast_plane(up + fwd * tv, p))
+	var np := Vector4(fwd.x, fwd.y, fwd.z, -fwd.dot(p) - c.near)
+	RenderingServer.global_shader_parameter_set("mv_cast", Vector4(p.x, p.z, far, near))
+	RenderingServer.global_shader_parameter_set("mv_cast_planes", pl)
+	RenderingServer.global_shader_parameter_set("mv_cast_near", np)
+	if p.distance_squared_to(_cast_at) < 1.0 and fwd.dot(_cast_fwd) > 0.9994:
+		return
+	_cast_at = p
+	_cast_fwd = fwd
+	for key in _cast_boxes:
+		var h = _instances.get(key)
+		if not (h is Node3D):
+			continue
+		var bx: AABB = _cast_boxes[key]
+		var on := far < 0.0 or (_cast_box_dist(bx, p) < far and not (_cast_box_out(bx, pl.x) or _cast_box_out(bx, pl.y)
+			or _cast_box_out(bx, pl.z) or _cast_box_out(bx, pl.w) or _cast_box_out(bx, np)))
+		if on != bool(h.get_meta("cast", true)):
+			h.set_meta("cast", on)
+			for m in h.get_children():
+				if m is MultiMeshInstance3D:
+					_cast_block(m)
+
+
+static func _cast_plane(n: Vector3, p: Vector3) -> Vector4:
+	var u := n.normalized()
+	return Vector4(u.x, u.y, u.z, -u.dot(p))
+
+
+## the xz distance from p to the box
+static func _cast_box_dist(b: AABB, p: Vector3) -> float:
+	var dx := maxf(maxf(b.position.x - p.x, p.x - b.end.x), 0.0)
+	var dz := maxf(maxf(b.position.z - p.z, p.z - b.end.z), 0.0)
+	return sqrt(dx * dx + dz * dz)
+
+
+## true = the box lies wholly on the outer side of the plane (inward normal xyz, w)
+static func _cast_box_out(b: AABB, q: Vector4) -> bool:
+	var x := b.end.x if q.x >= 0.0 else b.position.x
+	var y := b.end.y if q.y >= 0.0 else b.position.y
+	var z := b.end.z if q.z >= 0.0 else b.position.z
+	return q.x * x + q.y * y + q.z * z + q.w < 0.0
 
 
 func _src_material(mmi: MultiMeshInstance3D) -> void:
@@ -2095,6 +2235,8 @@ func _fly_move(dt: float) -> void:
 ## shuts down aborts the process on exit).
 func _exit_tree() -> void:
 	G.off("water:bodies", _grass_clear_refresh)
+	if RenderingServer.frame_pre_draw.is_connected(_cast_pre_draw):
+		RenderingServer.frame_pre_draw.disconnect(_cast_pre_draw)
 	for path in _pending.keys():
 		ResourceLoader.load_threaded_get(path)
 	_pending.clear()
