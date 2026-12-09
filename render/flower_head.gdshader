@@ -23,12 +23,18 @@ uniform sampler2D heads_tex : source_color, filter_linear_mipmap, repeat_disable
 uniform sampler2D heads_m : filter_linear_mipmap, repeat_disable;
 uniform sampler2D bed_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D bed_m : filter_linear_mipmap, repeat_disable;
+// the band that clearly holds each spot of the sea (tools/look/gen-sea-bands.py: 0 none or mixed, .25 red, .5 blue,
+// .75 yellow) over (x0, z0, size m): a band clump standing alone inside another band gets no bed (no lone pad)
+uniform sampler2D sea_bands : filter_nearest, repeat_disable;
+uniform vec3 sea_bands_rect = vec3(-1410.0, 175.0, 160.0);
+uniform bool has_bands = false;
 uniform vec4 look_a = vec4(0.16, 0.0, 0.45, 1.0);
 uniform vec4 look_b = vec4(0.32, 24.0, 0.0, 0.0);
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform vec4 grow = vec4(3.5, 30.0, 4.0, 1.5);
-uniform vec2 face = vec2(0.75, 40.0);   // far heads tilt toward the camera: up to x rad, full by y m
-uniform float far_sat = 0.6;    // extra chroma on far petals, against haze and AgX
+uniform vec3 face = vec3(0.35, 40.0, 12.0);   // far heads tilt toward the camera: up to x rad, from z m, full by y m
+uniform float far_sat = 0.35;   // extra chroma on far petals, against haze and AgX
+uniform vec3 mottle = vec3(7.0, 0.5, 0.12);   // the bands' light and deep patches: scale m, value range, warm / cool drift
 uniform float nod = 0.07;
 uniform vec4 card = vec4(0.55, 0.55, 1.8, 0.5);   // the bunch card: width, height (m), × far, its foot under the stem top (m)
 uniform vec2 card_near = vec2(1.5, 3.5);         // its flowers appear from x to y m from the camera
@@ -39,14 +45,14 @@ uniform float ring_far = 5.0;                    // m: farther, a head is one fa
 uniform vec3 thin = vec3(25.0, 45.0, 0.6);       // far clumps thin out from x to y m down to the share z (the grown heads still close the sea)
 uniform vec4 bed = vec4(1.3, 0.28, 1.3, 0.45);   // the bed of heads: its tile (m), under the stem top (m), × far, the least angle
                                                   // it is seen at (rad: a lower eye tips its far side up toward the camera)
-uniform vec2 bed_near = vec2(2.0, 5.0);          // its heads appear one by one from x to y m from the camera
+uniform vec2 bed_near = vec2(3.5, 8.0);          // its heads appear one by one from x to y m from the camera
 uniform vec2 bed_el = vec2(0.01, 0.07);           // rad: and as the eye rises from x to y over it (none seen level: a low eye
                                                   // sees the heads and bunches side on, never a wall of faces)
 uniform vec4 bed_keep = vec4(1.0, 1.0, 1.0, 0.0);  // the share of clumps with a bed, per flower: the bands', not the pale and
                                                    // violet heads strewn between them (no lone pads)
 uniform vec3 bed_gold : source_color = vec3(1.0, 0.96, 0.93);   // the yellow bed's band colour × this (sRGB): the grade turns a yellow
                                                    // in the heads' shade olive; a painter warms it to gold
-uniform vec2 bed_tone = vec2(1.2, 0.35);           // the bed's heads: value (in the shade of the heads over them), extra chroma
+uniform vec2 bed_tone = vec2(1.15, 0.2);           // the bed's heads: value (in the shade of the heads over them), extra chroma
 uniform float stalk_far = 16.0;                  // m: farther, the side heads' stalks (sub-pixel) are not drawn
 uniform vec3 stalk_col : source_color = vec3(0.373, 0.541, 0.235);
 uniform vec3 stalk_dull : source_color = vec3(0.478, 0.455, 0.345);
@@ -59,16 +65,17 @@ varying vec3 v_top;      // the cup's inner side (view space): its outside is da
 varying float v_thin;
 varying float v_gloss;
 varying float v_far;      // 0 near .. 1 at grow.y: far heads keep their colour through the haze
+varying flat vec3 v_mot;  // the clump's place in the bands' light and deep patches (mottle)
 
 #include "res://render/flower.gdshaderinc"
 
 // per flower: radius (model units: the bake's head size is ~0.17 m for yellow .. 0.28 m for red), cup depth (× radius),
 // cup power, centre lift (× radius)
 const vec4 FL_SHAPE[4] = vec4[4](
-	vec4(0.165, 0.72, 1.7, 0.0),    // poppy: 9 cm across, a deep cup
-	vec4(0.11, 0.2, 1.0, 0.12),     // cornflower: 4.5 cm, a flat funnel ring round a raised tuft
-	vec4(0.15, 0.6, 1.4, 0.0),      // buttercup: 5 cm (a big meadow one), a lacquered cup
-	vec4(0.13, 0.06, 1.0, 0.14));   // daisy: 5.5 cm, flat rays round a domed eye
+	vec4(0.18, 0.72, 1.7, 0.0),     // poppy: 10 cm across, a deep cup
+	vec4(0.18, 0.2, 1.0, 0.12),     // cornflower: 7.5 cm, a flat funnel ring round a raised tuft
+	vec4(0.22, 0.6, 1.4, 0.0),      // buttercup: 7.5 cm (painted large: the band's bulk), a lacquered cup
+	vec4(0.16, 0.06, 1.0, 0.14));   // daisy: 7 cm, flat rays round a domed eye
 // the clump: xyz where the head sits (model units, +y the stem), w its size
 const vec4 FL_HEAD[5] = vec4[5](
 	vec4(0.0, 0.0, 0.0, 1.0),
@@ -79,11 +86,18 @@ const vec4 FL_HEAD[5] = vec4[5](
 
 void vertex() {
 	vec3 f_o = MODEL_MATRIX[3].xyz;
+	float mo = mv_fbm4(look_noise, f_o.xz / mottle.x + 0.37), mo2 = mv_fbm4(look_noise, f_o.xz / (mottle.x * 2.3) + 0.81);
+	v_mot = vec3(1.0 + mottle.z * (mo2 - 0.5), 1.0, 1.0 - mottle.z * (mo2 - 0.5)) * (1.0 + mottle.y * (mo - 0.5) * 2.0);
 	mat3 f_m = mat3(MODEL_MATRIX);
 	int f_sp = fl_species(COLOR.rgb);
 	float f_j = fract(sin(dot(f_o.xz, vec2(41.31, 17.77))) * 9631.7);
 	int f_id = int(UV2.x + 0.5);
 	bool f_bed = f_id >= 24;
+	bool f_stray = false;   // a band clump alone inside another band (sea_bands): no bed under it
+	if (f_bed && has_bands && f_sp < 3) {
+		int f_band = int(textureLod(sea_bands, (f_o.xz - sea_bands_rect.xy) / sea_bands_rect.z, 0.0).r * 4.0 + 0.5);
+		f_stray = f_band != 0 && f_band != f_sp + 1;
+	}
 	bool f_card = f_id >= 16 && !f_bed;
 	bool f_stalk = f_id >= 8 && f_id < 16;
 	f_id = f_id % 8;
@@ -170,7 +184,7 @@ void vertex() {
 	if (!f_card && !f_bed) {
 		vec3 ax = cross(vec3(0.0, 1.0, 0.0), f_vl);
 		float sl = length(ax);
-		float a = min(face.x * smoothstep(6.0, face.y, f_dist), atan(sl, f_vl.y));
+		float a = min(face.x * smoothstep(face.z, face.y, f_dist), atan(sl, f_vl.y));
 		if (sl > 1e-3 && a > 0.0) {
 			VERTEX = fl_rot(VERTEX, ax / sl, a);
 			NORMAL = fl_rot(NORMAL, ax / sl, a);
@@ -207,7 +221,7 @@ void vertex() {
 	bool f_gone = f_star > 0.0 ? (!f_card && f_star > 0.99) || (f_bed && f_star > 0.5)
 		: fract(f_j * 31.7) > mix(1.0, thin.z, smoothstep(thin.x, thin.y, f_dist));
 	if (f_gone || (f_card && f_star <= 0.0 && (f_dist < card_near.x || fract(f_j * 23.17) > card_keep[f_sp])) || (f_stalk && f_dist > stalk_far)
-			|| (f_bed && (f_dist < bed_near.x || f_el < bed_el.x || fract(f_j * 17.31) > bed_keep[f_sp] || (f_sp == 1 && COLOR.r > COLOR.g * 1.12)))) {
+			|| (f_bed && (f_stray || f_dist < bed_near.x || f_el < bed_el.x || fract(f_j * 17.31) > bed_keep[f_sp] || (f_sp == 1 && COLOR.r > COLOR.g * 1.12)))) {
 		VERTEX = vec3(0.0);
 	}
 }
@@ -249,7 +263,10 @@ void fragment() {
 			m = texture(heads_m, uv);
 		}
 		vec3 band = use_vertex_color ? COLOR.rgb : albedo.rgb;
-		c.rgb = a.rgb * mix(vec3(1.0), band, m.r);
+		// the band colour over the whole petal (the painted lit rim read as a pale ring round every head), in light and
+		// deep patches across the band with a little warm / cool drift, so a band is a field of flowers, not a plate
+		c.rgb = a.rgb * mix(vec3(1.0), band, min(1.0, m.r * 1.5));
+		c.rgb *= mix(vec3(1.0), v_mot, m.r * (1.0 - v_fl.z));
 		c.rgb = mix(c.rgb, vec3(mv_lum(c.rgb)) * vec3(1.0, 0.94, 0.82) * 0.85, v_fl.z * (1.0 - m.r));
 		c.rgb = max(mix(vec3(mv_lum(c.rgb)), c.rgb, 1.0 + far_sat * v_far * m.r * (1.0 - v_fl.z)), vec3(0.0));
 		c.a = a.a;
@@ -262,7 +279,9 @@ void fragment() {
 		if (v_fl.w > 1.5) {
 			c.a *= step(m.a, v_ao);
 		} else {
-			c.rgb *= v_ao * (dot(v_top, VIEW) < 0.0 ? 0.74 : 1.0);
+			// a cup's outside is darker, but a buttercup's back is lacquered yellow too (it went olive under the grade)
+			float yel = smoothstep(0.3, 0.6, (min(band.r, band.g) - band.b) / max(band.r, 1e-3)) * m.r;
+			c.rgb *= v_ao * (dot(v_top, VIEW) < 0.0 ? mix(0.74, 0.95, yel) : 1.0);
 		}
 		v_thin = m.b;
 		v_gloss = m.g * (1.0 - v_fl.z);

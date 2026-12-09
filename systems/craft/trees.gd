@@ -5,7 +5,10 @@ extends RefCounted
 ##   - hides that instance in the world's MultiMeshes (again whenever the chunk streams back in),
 ##   - switches its trunk collider off in the world's chunk body,
 ##   - draws the falling tree as a one-instance copy of the same row (same colour, land multiplier, look),
-##   - leaves a stump and lays 1–2 `log` parts (craft parts) where it lands,
+##   - drops it as a Jolt rigid body hinged at the stump (systems/physics): the blow gives the trunk just the spin that
+##     brings it down in the web's time on flat ground, gravity does the rest; it falls further down a slope, sooner
+##     up one, its crown strikes the ground, the hinge wood tears and it bounces and settles,
+##   - leaves a stump and lays 1–2 `log` parts (craft parts) along the trunk where it lies, moving as it moved,
 ##   - keeps a wreck record (FELLED / CHARRED) with the fall direction and its logs: the rewind runs it backwards.
 ## Chopping: her ordinary blows wear a trunk down (CHOP × power, falls at 1 + 2.5 × trunk radius × scale); strong
 ## blows fell at once. Story places are guarded by `guard_at(x, z)` callables (story registers them).
@@ -16,6 +19,10 @@ const DIR := "res://assets/world/"
 const CHAR0 := Color(0.12, 0.1, 0.09)
 const CHAR1 := Color(0.35, 0.32, 0.3)
 const STUMP_CAP := 192
+const HINGE_Y := 0.6              # m: the hinge (the stump's top) above the foot
+const FALL_TO := 1.42             # rad: the angle the web's scripted fall ended at (the crown on the ground)
+const SETTLE := 0.4               # s the trunk bounces and settles after its crown strikes, before it is logs
+const LAYER_PART := 16
 
 var C
 var W
@@ -241,12 +248,14 @@ func fell(t: Dictionary, dir: Vector3, opts: Dictionary = {}) -> bool:
 		d = Vector3(cos(a), 0, sin(a))
 	d = d.normalized()
 	var rec := {"id": t.id, "t": t, "bits": FELLED | (CHARRED if opts.get("char", false) else 0), "dir": d, "logs": [],
-		"node": null, "stump": null, "cols": [], "state": "fell"}
+		"node": null, "stump": null, "cols": [], "state": "fell", "body": null, "joint": null, "land_t": -1.0}
 	wrecks[t.id] = rec
 	_hide(t, true)
 	_collider(rec, true)
 	rec.node = _tree_node(t, rec.bits & CHARRED)
-	_anims.append({"type": "fell", "rec": rec, "t": 0.0, "dur": 1.1 + float(t.h) * 0.06})
+	var dur := 1.1 + float(t.h) * 0.06
+	_fall_body(rec, dur, float(opts.get("push", 1.0)))
+	_anims.append({"type": "fell", "rec": rec, "t": 0.0, "dur": dur})
 	_add_stump(rec)
 	var at := Vector3(t.x, t.y + 1.2, t.z)
 	C._fx("wood_break", at, {})
@@ -420,6 +429,125 @@ func _tree_node(t: Dictionary, charred: bool) -> Node3D:
 	return pivot
 
 
+## The falling trunk as a rigid body: a capsule from the stump's top to 80 % of the height and a crown sphere, hinged
+## to the world at the stump (HingeJoint3D, axis across the fall). Mass from the trunk's wood (craft density .55);
+## centre of mass 42 % up, inertia of a rod with a spread crown. The start spin is solved so the pivot fall
+## (I θ'' = m g l sin θ) reaches FALL_TO in `dur` on flat ground: the web's timing, real motion. `push` scales it.
+func _fall_body(rec: Dictionary, dur: float, push: float) -> void:
+	var t: Dictionary = rec.t
+	var d: Vector3 = rec.dir
+	var H := maxf(2.0, float(t.h))
+	var tr := clampf(float(t.trunk_r), 0.08, 1.2)
+	var foot := Vector3(t.x, t.y, t.z)
+	var b := RigidBody3D.new()
+	b.name = "trunk_" + str(t.id).replace(":", "_")
+	b.collision_layer = LAYER_PART       # logs and props feel it; she does not (her layer is not in its mask)
+	b.collision_mask = 1 | LAYER_PART
+	b.continuous_cd = true
+	b.can_sleep = false
+	b.contact_monitor = true
+	b.max_contacts_reported = 4
+	b.gravity_scale = CraftData.GRAVITY / 9.8
+	b.linear_damp = 0.05
+	b.angular_damp = 0.15
+	var pm := PhysicsMaterial.new()
+	pm.friction = 0.85
+	pm.bounce = 0.12
+	b.physics_material_override = pm
+	var trunk := CapsuleShape3D.new()
+	trunk.radius = tr
+	trunk.height = maxf(H * 0.8 - (HINGE_Y + 0.15), 2.0 * tr + 0.1)
+	var c1 := CollisionShape3D.new()
+	c1.shape = trunk
+	c1.position = Vector3(0, HINGE_Y + 0.15 + trunk.height * 0.5, 0)
+	b.add_child(c1)
+	var crown := SphereShape3D.new()
+	crown.radius = clampf(H * 0.15, 0.5, 2.8)
+	var c2 := CollisionShape3D.new()
+	c2.shape = crown
+	c2.position = Vector3(0, H * 0.7, 0)
+	b.add_child(c2)
+	var L := H - HINGE_Y
+	var lc := 0.42 * L                                    # centre of mass above the hinge
+	b.mass = maxf(20.0, 0.55 * CraftData.MASS_SCALE * PI * tr * tr * H * 1.3)
+	b.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	b.center_of_mass = Vector3(0, HINGE_Y + lc, 0)
+	var ic := b.mass * L * L * 0.1                        # about the centre of mass: a rod (1/12) with a spread crown
+	b.inertia = Vector3(ic, b.mass * tr * tr * 2.0, ic)
+	C.root.add_child(b)
+	b.global_transform = Transform3D(Basis(), foot)
+	var pivot: Node3D = rec.node
+	pivot.reparent(b, false)
+	pivot.transform = Transform3D()
+	# the hinge: its Z axis across the fall, at the stump's top, the trunk joined to the world
+	var ax := Vector3(d.z, 0, -d.x).normalized()
+	var j := HingeJoint3D.new()
+	j.name = "hinge"
+	C.root.add_child(j)
+	j.global_transform = Transform3D(Basis(Vector3.UP.cross(ax).normalized(), Vector3.UP, ax), foot + Vector3(0, HINGE_Y, 0))
+	j.node_a = j.get_path_to(b)
+	j.exclude_nodes_from_collision = true
+	# the start spin: pivot fall with k = m g l / (I_com + m l²); rotate about ax toward d (right hand: ax × up = d)
+	var k := CraftData.GRAVITY * lc / (L * L * 0.1 + lc * lc)
+	var w0 := _start_spin(k, dur * 0.97) * clampf(push, 0.5, 2.0)
+	if ax.cross(Vector3.UP).dot(d) < 0.0:
+		w0 = -w0
+	# turning about the hinge, not about its centre of mass: the centre moves with ω × (com − hinge), else the joint
+	# takes most of the spin away on its first step
+	b.angular_velocity = ax * w0
+	b.linear_velocity = (ax * w0).cross(Vector3(0, lc, 0))
+	rec.body = b
+	rec.joint = j
+	rec.land_t = -1.0
+
+
+## The spin w0 at θ0 = .03 rad that makes a pivot fall with θ'' = k sin θ reach FALL_TO in T seconds.
+static func _fall_time(k: float, w0: float) -> float:
+	var th0 := 0.03
+	var n := 48
+	var h := (FALL_TO - th0) / n
+	var tt := 0.0
+	for i in n:
+		var th := th0 + (i + 0.5) * h
+		tt += h / sqrt(maxf(1e-6, w0 * w0 + 2.0 * k * (cos(th0) - cos(th))))
+	return tt
+
+
+static func _start_spin(k: float, T: float) -> float:
+	if _fall_time(k, 0.0) <= T:
+		return 0.05
+	var lo := 0.0
+	var hi := 8.0
+	for i in 24:
+		var mid := (lo + hi) * 0.5
+		if _fall_time(k, mid) > T:
+			lo = mid
+		else:
+			hi = mid
+	return (lo + hi) * 0.5
+
+
+## The trunk's crown struck (or it hung up): the hinge tears, it bounces free for SETTLE s, then it is logs.
+func _strike(rec: Dictionary) -> void:
+	if rec.get("joint") and is_instance_valid(rec.joint):
+		rec.joint.queue_free()
+	rec.joint = null
+	var b: RigidBody3D = rec.get("body")
+	if b == null or not is_instance_valid(b):
+		return
+	var t: Dictionary = rec.t
+	var H := float(t.h)
+	var tip := b.global_transform * Vector3(0, H * 0.7, 0)
+	C._fx("dust", tip, {"scale": 1.6})
+	C._fx("leaves", tip, {"scale": clampf(H / 6.0, 0.8, 2.0)})
+	C._sfx("rock_fall", tip, 0.7, 0.7)
+	var cam = G.sys("camera")
+	var P = G.sys("player")
+	if cam and "shake" in cam and P:
+		var k := clampf(1.0 - P.pos.distance_to(tip) / 40.0, 0.0, 1.0) * 0.25
+		cam.shake = Vector3(randf_range(-k, k), randf_range(-k, k), 0)
+
+
 func _fell_xf(rec: Dictionary, ang: float, sink: float, k: float) -> Transform3D:
 	var d: Vector3 = rec.dir
 	var ax := Vector3(d.z, 0, -d.x).normalized()
@@ -455,22 +583,48 @@ func _land(rec: Dictionary) -> void:
 	var t: Dictionary = rec.t
 	var d: Vector3 = rec.dir
 	var H := float(t.h)
-	var tip := Vector3(t.x + d.x * H * 0.6, 0, t.z + d.z * H * 0.6)
-	tip.y = (W.height_at(tip.x, tip.z) if W else t.y) + 0.8
-	C._fx("dust", tip, {"scale": 1.6})
-	C._sfx("rock_fall", tip, 0.7, 0.7)
-	var cam = G.sys("camera")
-	var P = G.sys("player")
-	if cam and "shake" in cam and P:
-		var k := clampf(1.0 - P.pos.distance_to(tip) / 40.0, 0.0, 1.0) * 0.25
-		cam.shake = Vector3(randf_range(-k, k), randf_range(-k, k), 0)
+	var b: RigidBody3D = rec.get("body")
+	var live := b != null and is_instance_valid(b)
+	# the trunk's axis and motion where it lies (the scripted angle when there is no body)
+	var xf: Transform3D = b.global_transform if live else _fell_xf(rec, FALL_TO, 0.0, 1.0)
+	var lv: Vector3 = b.linear_velocity if live else Vector3.ZERO
+	var av: Vector3 = b.angular_velocity if live else Vector3.ZERO
+	var com: Vector3 = xf * (b.center_of_mass if live else Vector3(0, H * 0.4, 0))
+	if not live:
+		C._fx("dust", xf * Vector3(0, H * 0.6, 0) + Vector3(0, 0.8, 0), {"scale": 1.6})
+		C._sfx("rock_fall", xf * Vector3(0, H * 0.6, 0), 0.7, 0.7)
+	# a log lies along its long local axis (z or x, by its model: part_models.gd): that axis along the trunk
+	var a := xf.basis.y.normalized()
+	var x := Vector3.UP.cross(a)
+	x = x.normalized() if x.length_squared() > 1e-4 else Vector3(d.z, 0, -d.x)
+	var lb := Basis(x, a.cross(x).normalized(), a)
+	var hz = CraftModels.spec("log").get("half")
+	if hz is Vector3 and (hz as Vector3).x > (hz as Vector3).z:
+		var y := a.cross(x).normalized()
+		lb = Basis(a, y, a.cross(y).normalized())
 	var n := 2 if H > 7.0 else 1
 	for k in n:
 		var f := 0.35 if n == 1 else 0.22 + k * 0.32
-		var px := float(t.x) + d.x * H * f
-		var pz := float(t.z) + d.z * H * f
-		var p: CraftPart = C.spawn("log", Vector3(px, (W.height_at(px, pz) if W else t.y) + 0.7, pz), {"yaw": atan2(d.x, d.z), "burning": rec.bits & CHARRED != 0})
-		rec.logs.append(p)
+		var p := xf * Vector3(0, H * f, 0)
+		p.y = maxf(p.y, (W.height_at(p.x, p.z) if W else t.y) + 0.35)
+		var part: CraftPart = C.spawn("log", p, {"basis": lb, "burning": rec.bits & CHARRED != 0})
+		part.linear_velocity = lv + av.cross(p - com)
+		part.angular_velocity = av
+		rec.logs.append(part)
+	C._fx("wood_break", xf * Vector3(0, H * 0.45, 0), {})
+	# the drawn tree comes off the body and shrinks into the logs (rec.lay: where it lay, for the rewind)
+	var pivot: Node3D = rec.node
+	if live:
+		b.collision_layer = 0
+		b.collision_mask = 0
+		if pivot and is_instance_valid(pivot):
+			pivot.reparent(C.root, true)
+		b.queue_free()
+	rec.body = null
+	if rec.get("joint") and is_instance_valid(rec.joint):
+		rec.joint.queue_free()
+	rec.joint = null
+	rec.lay = pivot.global_transform if pivot and is_instance_valid(pivot) else xf
 
 
 # ---- the rewind's side (web wreck API) ------------------------------------------------------------------------------
@@ -493,6 +647,16 @@ func restore(rec: Dictionary, dur: float) -> Dictionary:
 		if _anims[i].rec == rec:
 			_anims.remove_at(i)
 	if rec.bits & FELLED:
+		if rec.get("body") and is_instance_valid(rec.body):
+			# rewound mid-fall: the trunk stops where it is and rises from there
+			if rec.node and is_instance_valid(rec.node):
+				rec.node.reparent(C.root, true)
+				rec.lay = rec.node.global_transform
+			rec.body.queue_free()
+		rec.body = null
+		if rec.get("joint") and is_instance_valid(rec.joint):
+			rec.joint.queue_free()
+		rec.joint = null
 		if rec.node == null or not is_instance_valid(rec.node):
 			rec.node = _tree_node(t, rec.bits & CHARRED)
 		rec.node.visible = true
@@ -554,22 +718,42 @@ func update(dt: float) -> void:
 			continue
 		match a.type:
 			"fell":
-				node.global_transform = _fell_xf(rec, u * u * (1.6 - 0.6 * u) * 1.42, 0.0, 1.0)
-				if u >= 1.0:
+				var b: RigidBody3D = rec.get("body")
+				if b == null or not is_instance_valid(b):
+					# no body (it went away): the web's scripted fall
+					node.global_transform = _fell_xf(rec, u * u * (1.6 - 0.6 * u) * FALL_TO, 0.0, 1.0)
+					if u >= 1.0:
+						_land(rec)
+						_vanish(a)
+					continue
+				# Jolt moves it: watch for the crown striking the ground (or a hang-up), then settle, then logs
+				var ang := b.global_basis.y.angle_to(Vector3.UP)
+				if rec.land_t < 0.0 and ((ang > 0.6 and b.get_contact_count() > 0) or ang > 1.5 or a.t > a.dur + 0.3):
+					rec.land_t = a.t
+					_strike(rec)
+				if rec.land_t >= 0.0 and (a.t - rec.land_t >= SETTLE or a.t > a.dur + 0.65):
 					_land(rec)
-					a.type = "vanish"
-					a.t = 0.0
-					a.dur = 0.5
+					_vanish(a)
 			"vanish":
-				node.global_transform = _fell_xf(rec, 1.42, u * 0.5, 1.0 - u)
+				# it shrinks into the logs about its middle and sinks a little
+				var lay: Transform3D = rec.get("lay", _fell_xf(rec, FALL_TO, 0.0, 1.0))
+				var c := lay * Vector3(0, float(rec.t.h) * 0.45, 0)
+				var k := maxf(1.0 - u, 0.02)
+				node.global_transform = Transform3D(Basis().scaled(Vector3.ONE * k), c - c * k - Vector3(0, u * 0.5, 0)) * lay
 				if u >= 1.0:
 					node.visible = false
 					rec.state = "down"
 					_anims.remove_at(i)
 			"rise":
-				# the fall run backwards: from lying to standing, quick at first and settling upright
+				# the fall run backwards: from where it lay to standing, quick at first and settling upright
 				var e := 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u)
-				node.global_transform = _fell_xf(rec, 1.42 * (1.0 - e), 0.25 * (1.0 - e), 1.0)
+				if rec.get("lay") is Transform3D:
+					var lay: Transform3D = rec.lay
+					var foot := Vector3(rec.t.x, rec.t.y, rec.t.z)
+					var q := Quaternion(lay.basis.orthonormalized()).slerp(Quaternion.IDENTITY, e)
+					node.global_transform = Transform3D(Basis(q), lay.origin.lerp(foot, e))
+				else:
+					node.global_transform = _fell_xf(rec, FALL_TO * (1.0 - e), 0.25 * (1.0 - e), 1.0)
 				if rec.bits & CHARRED:
 					_recolour(node, u)
 				if u >= 1.0:
@@ -592,6 +776,12 @@ func update(dt: float) -> void:
 				if not live:
 					rec.cols = []
 					_collider(rec, true)
+
+
+func _vanish(a: Dictionary) -> void:
+	a.type = "vanish"
+	a.t = 0.0
+	a.dur = 0.5
 
 
 ## Wreck records for the save ({id, bits, dir}); apply() puts them back after a load (no logs, no animation).

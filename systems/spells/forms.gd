@@ -148,7 +148,8 @@ func _charm_impact(p, h: Dictionary) -> String:
 	S.sfx("paper", at, 0.5, 1.2)
 	if h.body is RigidBody3D:
 		var b: RigidBody3D = h.body
-		b.apply_central_impulse(p.vel.normalized() * 1.2 * minf(6.0, b.mass * 0.06))
+		# at the point it struck, so the blow turns the body as well as pushing it
+		b.apply_impulse(p.vel.normalized() * 1.2 * minf(6.0, b.mass * 0.06), at - b.global_position)
 	return ""
 
 

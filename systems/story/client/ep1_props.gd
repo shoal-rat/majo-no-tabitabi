@@ -860,7 +860,9 @@ func _build_fran_yard() -> void:
 	for x in [-0.6, 0.6]:
 		for z in [-0.32, 0.32]:
 			box(fran_yard, Vector3(0.07, 0.74, 0.07), "wood", Vector3(x, 0.37, z))
-	for z in [-0.72, 0.72]:
+	# benches; Fran's (-z, c_e1_tableFran) 12 cm further out than Elaina's: seated at 0.72 m her forearms and hands
+	# went into the table's edge
+	for z in [-0.84, 0.72]:
 		box(fran_yard, Vector3(1.3, 0.06, 0.3), "wood", Vector3(0, 0.45, z))
 	# yesterday's bread, two cups
 	box(fran_yard, Vector3(0.26, 0.1, 0.14), "jar", Vector3(0, 0.84, 0), Vector3(0, 0.3, 0))

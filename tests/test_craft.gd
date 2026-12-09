@@ -298,8 +298,25 @@ func _trees_and_rewind() -> void:
 	var drawn := DisplayServer.get_name() != "headless"
 	if drawn and not parts.is_empty():
 		t.ok(_inst_scale(parts[0]) < 0.01, "the standing instance is hidden")
-	await _ticks(int((1.1 + float(tr.height) * 0.06 + 0.8) * 60.0))
+	# it falls as a Jolt body hinged at the stump (systems/physics notes): tilting under gravity mid-fall
+	var body = rec.get("body")
+	t.ok(body is RigidBody3D, "the trunk falls as a rigid body")
+	var fall_dur := 1.1 + float(tr.height) * 0.06
+	await _ticks(int(fall_dur * 0.5 * 60.0))
+	if body is RigidBody3D and is_instance_valid(body):
+		var tilt := rad_to_deg((body as RigidBody3D).global_basis.y.angle_to(Vector3.UP))
+		var lean := (body as RigidBody3D).global_basis.y.dot(Vector3(0, 0, 1))
+		t.ok(tilt > 8.0 and tilt < 85.0 and lean > 0.0, "half way it leans the way it was felled (%.0f°)" % tilt)
+		print("  craft: tree h %.1f m, %.0f° at half its %.2f s fall" % [float(tr.height), tilt, fall_dur])
+	await _ticks(int((fall_dur * 0.5 + 0.8) * 60.0))
 	t.ok(rec.logs.size() >= 1, "it lands as logs (%d)" % rec.logs.size())
+	var lt := float(rec.get("land_t", -1.0))
+	t.ok(lt > fall_dur * 0.5 and lt < fall_dur + 0.29, "its crown strikes the ground in about the web's time (%.2f s of %.2f)" % [lt, fall_dur])
+	var reach := 0.0
+	for lg in rec.logs:
+		if is_instance_valid(lg):
+			reach = maxf(reach, (lg.global_position - tp).dot(Vector3(0, 0, 1)))
+	t.ok(reach > 1.0, "the logs lie where the trunk came down, out along the fall (%.1f m)" % reach)
 	t.ok(rec.stump != null and is_instance_valid(rec.stump), "a stump stays")
 	t.ok(C.trees_near(tp, 1.0).is_empty(), "a felled tree no longer stands")
 	var logs: Array = rec.logs.duplicate()

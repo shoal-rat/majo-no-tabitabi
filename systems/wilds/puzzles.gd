@@ -168,6 +168,7 @@ func _make_chest(p: Dictionary, pos: Vector3, yaw: float, solid := true):
 	var h = Props.chest()
 	_add(p, h.group, pos)
 	h.group.rotation.y = yaw
+	Look.grass_hold(h.group)   # no blades through its base (the box of its meshes)
 	if solid:
 		p.chest_col = Props.collider(p.root, pos + Vector3(0, 0.125, 0), 0.5, pos.y - 0.5, pos.y + 0.75, "chest")
 	return h

@@ -82,7 +82,10 @@ vec4 trace_cloud(vec3 cam, vec3 dir, vec3 hor, float jitter) {
 		shadow = exp(-(1.45 + 0.95 * grazing) * lit);
 		// anime cumulus: bright crowns over grey-blue bellies even when the sun is behind the viewer
 		float facing = clamp(0.05 + 0.58 * h + 0.46 * shadow, 0.0, 1.0);
-		vec3 pigment = mix(cloud_sh, cloud_lit * (1.0 + 0.25 * mk), smoothstep(0.12, 0.93, facing));
+		// r18: on a clear day the bellies are a deeper blue-grey and the turn to the sunlit crown is crisper
+		float clear = (1.0 - mv_sky.z) * (1.0 - mv_sky.x);
+		vec3 belly = cloud_sh * mix(vec3(1.0), vec3(0.68, 0.72, 0.88), clear);
+		vec3 pigment = mix(belly, cloud_lit * (1.0 + 0.25 * mk), mix(smoothstep(0.12, 0.93, facing), smoothstep(0.2, 0.82, facing), clear));
 		float grey = mv_sky.z * (1.0 - 0.72 * smoothstep(0.38, 0.92, h) * shadow);
 		pigment *= mix(vec3(1.0 + 0.07 * mv_sky.y, 1.0, 1.0 - 0.07 * mv_sky.y), vec3(0.49, 0.56, 0.66), grey);
 		pigment += cloud_lit * 0.27 * glare * shadow * (1.0 - den * 0.65) * (1.0 - mv_sky.w);
@@ -184,7 +187,8 @@ void sky() {
 		col = col * (1.0 - cl.a) + cl.rgb;
 		col += halo * (1.0 - 0.7 * cl.a) * smoothstep(-0.03, 0.05, d.y);
 		// horizon haze: the far air thickens into the land's fog colour
-		col = mix(col, mv_fog_col * 1.04, exp(-elp * 16.0) * 0.45 * smoothstep(-0.05, 0.01, el));
+		// (r18: a clear day's band is thinner, so the horizon keeps its cyan-blue instead of a white seam)
+		col = mix(col, mv_fog_col * 1.04, exp(-elp * 16.0) * (0.45 - 0.2 * (1.0 - mv_sky.z) * (1.0 - mv_sky.x)) * smoothstep(-0.05, 0.01, el));
 		float glare = (exp(-max(aS - RS, 0.0) * 70.0) * 0.7 + exp(-aS * 14.0) * 0.1) * sun_vis * sun_vis * (1.0 - mv_sky.x);
 		col += glare * vec3(1.0, 0.86, 0.66) * 1.4 * (1.0 - 0.6 * cl.a);
 		COLOR = col;

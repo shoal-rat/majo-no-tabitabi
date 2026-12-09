@@ -61,6 +61,7 @@ const SPRING_COLLIDERS := [
 	["neck", "J_Bip_C_Neck", [0, 0, 0], "J_Bip_C_Neck", [0, 0.05, 0], 0.05],
 ]
 const SPRING_COLS := {"hair": 992, "sleeve": 39, "skirt": 31, "tail": 7}
+const HAND_R := 0.09      # m: hand collider radius for skirt / coat chains (the cloth hangs ~0.07-0.1 m out from them)
 const GAITS := ["idle", "walk", "run", "sprint"]
 const FACE := ["blink", "blink_l", "blink_r", "joy", "fun", "angry", "sorrow", "surprised", "a", "i", "u", "e", "o"]
 const BONES := {
@@ -199,6 +200,7 @@ func _build(m: Node3D) -> void:
 		_face_w[f] = 0.0
 		_face_t[f] = 0.0
 		_face_k[f] = 8.0
+	_drape_long_cloth()
 	var lib := ClipLib.library_for(asset_id, skeleton, _skel_path, clips())
 	tree = AnimationTree.new()
 	tree.name = "AnimationTree"
@@ -209,6 +211,8 @@ func _build(m: Node3D) -> void:
 	tree.active = true
 	pose = ActorPose.new()
 	pose.name = "pose"
+	pose.cloth_env = _cloth_envelope()
+	pose.hat = _hat_brim()
 	skeleton.add_child(pose)
 	_springs()
 	for g in GAITS:
@@ -292,6 +296,265 @@ func _build_blend_space() -> void:
 		loco.add_blend_point(an, _anch[i][0], -1, StringName("p%d" % i))
 
 
+## The cloth chains that hang from the hips and legs (J_Sec_*_01 roots of Hakama / Skirt / Robe / SashTail), each as
+## its bones root first. SeatLift walks them; _drape_long_cloth re-skins cloth onto the Hakama / Skirt / Robe ones.
+static func cloth_chains(sk: Skeleton3D, tails := true) -> Array[PackedInt32Array]:
+	var out: Array[PackedInt32Array] = []
+	for i in sk.get_bone_count():
+		var bn := sk.get_bone_name(i)
+		if not (bn.begins_with("J_Sec_") and bn.ends_with("_01")):
+			continue
+		if not (bn.find("Hakama") >= 0 or bn.find("Skirt") >= 0 or bn.find("Robe") >= 0 or (tails and bn.find("SashTail") >= 0)):
+			continue
+		var ids := PackedInt32Array([i])
+		var b := i
+		while true:
+			var nx := -1
+			for c in sk.get_bone_children(b):
+				if sk.get_bone_name(c).begins_with("J_Sec_"):
+					nx = c
+					break
+			if nx < 0:
+				break
+			ids.append(nx)
+			b = nx
+		out.append(ids)
+	return out
+
+
+## Cloth skinning, once per mesh (cached across actors), for meshes on the cloth chains:
+## - Long garments the source rig weights to the hips alone (the heroine's overcoat, its lining and its hem band,
+##   0.28 … 0.99 m) are a rigid shell: they cannot drape, so the broom and her legs came through them. They are skinned
+##   onto the skirt chains instead, by angle round the hips (between the two nearest chains) and by height, so the
+##   springs swing them like the skirt under them and SeatLift keeps them over the broom.
+## - Skirts and coats already on the chains keep each vertex's share per chain, but the share is spread along the
+##   chain by height (a hat per bone centred on its segment, so each joint is shared half and half). The source weights
+##   put a short skirt's hem, 10 cm above the second joint, mostly on the second bone, so any bend at that joint swung
+##   the hem the wrong way round the joint, into her legs or the broom.
+## The face and meshes off the chains are untouched; blend shapes are carried over.
+const CLOTH_SKIN := &"cloth_skin"   # meta on the source mesh: its re-skinned ArrayMesh, or false (leave it)
+var _cloth_mis: Array[MeshInstance3D] = []   # her skirt / coat meshes (re-skinned onto the cloth chains)
+
+func _drape_long_cloth() -> void:
+	var hips := skeleton.find_bone("J_Bip_C_Hips")
+	if hips < 0:
+		return
+	var hp := skeleton.get_bone_global_rest(hips).origin
+	var chains: Array = []
+	for ids in cloth_chains(skeleton, false):
+		if ids.size() < 2:
+			continue
+		var r := skeleton.get_bone_global_rest(ids[0]).origin - hp
+		var ys := PackedFloat32Array()
+		for b in ids:
+			ys.append(skeleton.get_bone_global_rest(b).origin.y)
+		chains.append({"a": atan2(r.x, r.z), "ids": ids, "ys": ys})
+	if chains.size() < 2:
+		return
+	chains.sort_custom(func(p, q): return p.a < q.a)
+	var of := {}   # chain bone -> chain index
+	for c in chains.size():
+		for b in (chains[c].ids as PackedInt32Array):
+			of[b] = c
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var mm := mi as MeshInstance3D
+		if mm.skin == null or mm.mesh == null or not (mm.mesh is ArrayMesh) or mm == _face_mesh:
+			continue
+		if mm.mesh.has_meta(CLOTH_SKIN):
+			if mm.mesh.get_meta(CLOTH_SKIN) is ArrayMesh:
+				mm.mesh = mm.mesh.get_meta(CLOTH_SKIN)
+				_cloth_mis.append(mm)
+			continue
+		var bind := {}   # bone -> bind index
+		var bone_of := PackedInt32Array()   # bind index -> bone
+		for k in mm.skin.get_bind_count():
+			var nm := mm.skin.get_bind_name(k)
+			var b := skeleton.find_bone(nm) if nm != "" else mm.skin.get_bind_bone(k)
+			bind[b] = k
+			bone_of.append(b)
+		var long := chains.size() >= 6 and mm.mesh.get_aabb().position.y < hp.y - 0.35 and _hips_only(mm, hips)
+		var out: ArrayMesh = null
+		if long or _on_chains(mm, of, bone_of):
+			out = ArrayMesh.new()
+			for k in mm.mesh.get_blend_shape_count():
+				out.add_blend_shape(mm.mesh.get_blend_shape_name(k))
+			out.blend_shape_mode = (mm.mesh as ArrayMesh).blend_shape_mode
+			for s in mm.mesh.get_surface_count():
+				var arr := mm.mesh.surface_get_arrays(s)
+				var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var SB: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+				var SW: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+				var per := SB.size() / maxi(1, V.size())
+				var B := PackedInt32Array()
+				var W := PackedFloat32Array()
+				B.resize(V.size() * 4)
+				W.resize(V.size() * 4)
+				for i in V.size():
+					var acc := {}
+					if long:
+						var a := atan2(V[i].x - hp.x, V[i].z - hp.z)
+						var n := chains.size()
+						var k1 := n - 1
+						for c in n:
+							if chains[c].a <= a:
+								k1 = c
+						var k2 := (k1 + 1) % n
+						var span := wrapf(chains[k2].a - chains[k1].a, 0.0, TAU)
+						var f := clampf(wrapf(a - chains[k1].a, 0.0, TAU) / maxf(span, 1e-4), 0.0, 1.0)
+						_chain_weights(chains[k1], V[i].y, 1.0 - f, hips, acc)
+						_chain_weights(chains[k2], V[i].y, f, hips, acc)
+					else:
+						var share := {}
+						for j in per:
+							var wt := SW[i * per + j]
+							if wt <= 0.0:
+								continue
+							var b := bone_of[SB[i * per + j]]
+							if of.has(b):
+								share[of[b]] = share.get(of[b], 0.0) + wt
+							else:
+								acc[b] = acc.get(b, 0.0) + wt
+						for c in share:
+							_chain_weights(chains[c], V[i].y, share[c], -1, acc)
+					var keys := acc.keys()
+					keys.sort_custom(func(p, q): return acc[p] > acc[q])
+					var tot := 0.0
+					for j in mini(4, keys.size()):
+						if bind.has(keys[j]):
+							tot += acc[keys[j]]
+					for j in 4:
+						var ok := j < keys.size() and bind.has(keys[j])
+						B[i * 4 + j] = bind[keys[j]] if ok else 0
+						W[i * 4 + j] = acc[keys[j]] / tot if ok and tot > 0.0 else 0.0
+				arr[Mesh.ARRAY_BONES] = B
+				arr[Mesh.ARRAY_WEIGHTS] = W
+				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, mm.mesh.surface_get_blend_shape_arrays(s))
+				out.surface_set_material(s, mm.mesh.surface_get_material(s))
+				out.surface_set_name(s, (mm.mesh as ArrayMesh).surface_get_name(s))
+		mm.mesh.set_meta(CLOTH_SKIN, out if out != null else false)
+		if out != null:
+			mm.mesh = out
+			_cloth_mis.append(mm)
+
+
+## The rest shape of her skirt and coat round the hips, for ActorPose (hands off the cloth): the largest horizontal
+## distance from the hips' vertical axis per height band and sector (ActorPose.ENV_*). Per mesh, kept on the mesh.
+func _cloth_envelope() -> PackedFloat32Array:
+	var env := PackedFloat32Array()
+	var hips := skeleton.find_bone("J_Bip_C_Hips")
+	if _cloth_mis.is_empty() or hips < 0:
+		return env
+	env.resize(ActorPose.ENV_NB * ActorPose.ENV_NS)
+	var hp := skeleton.get_bone_global_rest(hips).origin
+	for mm in _cloth_mis:
+		var e: PackedFloat32Array
+		if mm.mesh.has_meta(&"cloth_env"):
+			e = mm.mesh.get_meta(&"cloth_env")
+		else:
+			e.resize(env.size())
+			for s in mm.mesh.get_surface_count():
+				for v in (mm.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+					var i := ActorPose.env_index(v - hp)
+					if i >= 0:
+						e[i] = maxf(e[i], Vector2(v.x - hp.x, v.z - hp.z).length())
+			mm.mesh.set_meta(&"cloth_env", e)
+		for i in env.size():
+			env[i] = maxf(env[i], e[i])
+	return env
+
+
+## Her hat's brim for ActorPose (hands and wand kept out of it): Vector2(radius, height of the brim's rim above the
+## head bone), at rest; zero without a hat. Kept on the mesh.
+func _hat_brim() -> Vector2:
+	var head := skeleton.find_bone("J_Bip_C_Head")
+	if head < 0:
+		return Vector2.ZERO
+	var hp := skeleton.get_bone_global_rest(head).origin
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var mm := mi as MeshInstance3D
+		if mm.mesh == null or not str(mm.name).to_lower().contains("hat"):
+			continue
+		if mm.mesh.has_meta(&"brim"):
+			return mm.mesh.get_meta(&"brim")
+		var r := 0.0
+		var V: Array[PackedVector3Array] = []
+		for s in mm.mesh.get_surface_count():
+			V.append(mm.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
+			for v in V[s]:
+				r = maxf(r, Vector2(v.x - hp.x, v.z - hp.z).length())
+		var y := 0.0
+		var n := 0
+		for vs in V:
+			for v in vs:
+				if Vector2(v.x - hp.x, v.z - hp.z).length() > 0.85 * r:
+					y += v.y - hp.y
+					n += 1
+		var b := Vector2(r, y / maxi(n, 1))
+		mm.mesh.set_meta(&"brim", b)
+		return b
+	return Vector2.ZERO
+
+
+func _hips_only(mm: MeshInstance3D, hips: int) -> bool:
+	for s in mm.mesh.get_surface_count():
+		var arr := mm.mesh.surface_get_arrays(s)
+		var B = arr[Mesh.ARRAY_BONES]
+		var W = arr[Mesh.ARRAY_WEIGHTS]
+		if B == null or (B as PackedInt32Array).is_empty():
+			return false
+		for i in (B as PackedInt32Array).size():
+			if W[i] > 0.01:
+				var nm := mm.skin.get_bind_name(B[i])
+				if (skeleton.find_bone(nm) if nm != "" else mm.skin.get_bind_bone(B[i])) != hips:
+					return false
+	return true
+
+
+## Does any vertex of the mesh hang on a cloth chain bone past its root?
+static func _on_chains(mm: MeshInstance3D, of: Dictionary, bone_of: PackedInt32Array) -> bool:
+	for s in mm.mesh.get_surface_count():
+		var arr := mm.mesh.surface_get_arrays(s)
+		var B = arr[Mesh.ARRAY_BONES]
+		var W = arr[Mesh.ARRAY_WEIGHTS]
+		if B == null or (B as PackedInt32Array).is_empty():
+			continue
+		for i in (B as PackedInt32Array).size():
+			if W[i] > 0.05 and of.has(bone_of[B[i]]):
+				return true
+	return false
+
+
+## One chain's share w of a vertex at height y, spread along the chain: a hat per bone centred on its segment, so each
+## joint is shared half and half; below the last joint the last bone. Above the root: with hips >= 0 the hips (blending
+## into the root over 6 cm), else the first bone.
+static func _chain_weights(c: Dictionary, y: float, w: float, hips: int, acc: Dictionary) -> void:
+	if w <= 0.0:
+		return
+	var ys: PackedFloat32Array = c.ys
+	var ids: PackedInt32Array = c.ids
+	var s := 0.0
+	if y >= ys[0]:
+		s = -(y - ys[0]) / 0.12
+	else:
+		s = float(ys.size() - 1)
+		for j in ys.size() - 1:
+			if y >= ys[j + 1]:
+				s = j + (ys[j] - y) / maxf(ys[j] - ys[j + 1], 1e-4)
+				break
+		if y < ys[ys.size() - 1]:
+			s = ys.size() - 1 + (ys[ys.size() - 1] - y) / maxf(ys[ys.size() - 2] - ys[ys.size() - 1], 1e-4)
+	if hips >= 0:
+		var wh := clampf(0.5 - s, 0.0, 1.0)
+		if wh > 0.0:
+			acc[hips] = acc.get(hips, 0.0) + wh * w
+	for k in ids.size():
+		var wk := clampf(1.0 - absf(s - (k + 0.5)), 0.0, 1.0)
+		if (k == ids.size() - 1 and s >= k + 0.5) or (k == 0 and hips < 0 and s <= 0.5):
+			wk = 1.0
+		if wk > 0.0:
+			acc[ids[k]] = acc.get(ids[k], 0.0) + wk * w
+
+
 ## Spring chains: VRoid J_Sec_<Part>_<n>_01 … (hair, ribbons, sleeves, hakama / skirt, sash tails, charm).
 func _springs() -> void:
 	var roots: Array = []
@@ -367,12 +630,39 @@ func _springs() -> void:
 		cap.mid_height = d.length()
 		springs.add_child(cap)
 		made.append([ci, NodePath(cap.name)])
+	# her hands, for the skirt and coat only (code, not actors.spring): a sphere round each hand, big enough for the
+	# cloth that hangs HAND_R in front of its chain, so clasped hands, a held wand and swinging arms rest on the skirt
+	# and the coat instead of sinking into them (the springs keep the chain joints that far off the hand)
+	var hands: Array = []
+	for sd_ in ["L", "R"]:
+		var hb := skeleton.find_bone("J_Bip_%s_Hand" % sd_)
+		var fb := skeleton.get_bone_parent(hb) if hb >= 0 else -1
+		if fb < 0:
+			continue
+		var hr := skeleton.get_bone_global_rest(hb)
+		var sp := SpringBoneCollisionSphere3D.new()
+		sp.name = "col_hand" + sd_
+		sp.bone_name = skeleton.get_bone_name(hb)
+		sp.radius = HAND_R * _hips_k
+		sp.position_offset = hr.basis.inverse() * (hr.origin - skeleton.get_bone_global_rest(fb).origin).normalized() * 0.04
+		springs.add_child(sp)
+		hands.append(NodePath(sp.name))
+	# long hair reaches her waist: it feels the hips too (code, over actors.spring KIND.hair.cols), so its tips lie on
+	# the skirt band and the coat instead of in them
+	var hips_bit := 0
+	for ci in cols.size():
+		if str(cols[ci][0]) == "hips":
+			hips_bit = 1 << ci
 	for i in roots.size():
 		var m: int = kmask.get(kinds[i], 0xFFFF)
-		var ex: Array = made.filter(func(e): return m & (1 << int(e[0])) == 0)
+		if kinds[i] == "hair":
+			m |= hips_bit
+		var ex: Array = made.filter(func(e): return m & (1 << int(e[0])) == 0).map(func(e): return e[1])
+		if kinds[i] != "skirt":
+			ex.append_array(hands)
 		springs.set_exclude_collision_count(i, ex.size())
 		for k in ex.size():
-			springs.set_exclude_collision_path(i, k, ex[k][1])
+			springs.set_exclude_collision_path(i, k, ex[k])
 
 
 # ---- playback -----------------------------------------------------------------------------------------------------
@@ -532,6 +822,57 @@ func attach(node: Node3D, bone_key: String, pos: Vector3 = Vector3.ZERO, rot: Ve
 	node.position = pos
 	node.rotation = rot
 	ba.add_child(node)
+	if bn.ends_with("_Hand"):
+		_prop_collider(bn, node)
+
+
+## A prop in her hand (the wand) is felt by the skirt and coat springs too: a capsule along its longest side, as thick
+## as the cloth hangs out from its chains, so a wand held low rests on the skirt instead of running through it.
+func _prop_collider(bone: String, node: Node3D) -> void:
+	if springs == null:
+		return
+	var box := AABB()
+	var first := true
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var x := node.transform * _rel(node, m)   # mesh -> the hand bone's frame
+		var b := x * m.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	if first:
+		return
+	var ax := box.get_longest_axis()
+	var c := box.get_center()
+	var half := box.get_longest_axis_size() * 0.5
+	var r := 0.0
+	for i in 3:
+		if absf(box.size[i] - box.get_longest_axis_size()) > 1e-5:
+			r = maxf(r, box.size[i] * 0.5)
+	var cap := SpringBoneCollisionCapsule3D.new()
+	cap.name = "col_prop_%d" % springs.get_child_count()
+	cap.bone_name = bone
+	cap.radius = r + HAND_R - 0.02
+	cap.mid_height = 2.0 * half
+	cap.position_offset = c
+	cap.rotation_offset = Quaternion(Vector3.UP, ax.normalized())
+	springs.add_child(cap)
+	for i in _spring_kind.size():
+		if _spring_kind[i] != 2:
+			var n := springs.get_exclude_collision_count(i)
+			springs.set_exclude_collision_count(i, n + 1)
+			springs.set_exclude_collision_path(i, n, NodePath(cap.name))
+
+
+## a mesh's transform relative to the prop's root, out of the tree
+static func _rel(root: Node3D, n: Node3D) -> Transform3D:
+	var x := Transform3D.IDENTITY
+	var p: Node = n
+	while p != null and p != root:
+		x = (p as Node3D).transform * x
+		p = p.get_parent()
+	return x
 
 
 ## World position of a bone as posed this frame (web rig.bones[key].getWorldPosition), or null when the actor is

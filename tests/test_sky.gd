@@ -88,6 +88,25 @@ func run(t) -> void:
 	var fog: Vector4 = sky.air   # what went to mv_fog (the headless renderer reads no globals back)
 	t.ok(absf(fog.w * 2.2 - sky.env.fog_density) < 1e-7 and fog.w > 0.0, "air: mv_fog.w is fog_d, the env fog its x2.2 (%s / %s)" % [fog.w, sky.env.fog_density])
 	t.ok(Vector3(fog.x, fog.y, fog.z).dot(sky.sun.transform.basis.z) > 0.9999, "air: mv_fog.xyz points at the key light")
+	# round 17 (clear air, saturated grade): by day the post pass takes the day grade's AgX look power; the soft look's
+	# air is lighter than the web's x1.3, with no white haze and its distance tinted toward the horizon blue
+	if sky.look_name == "soft":
+		var tp = sky.post_mat.get_shader_parameter("tone_pow")
+		t.ok(tp != null and absf(float(tp) - float(sky.GRADES["soft_sun"]["pow"])) < 0.05, "noon: the post pass takes the day grade's look power (%s)" % tp)
+	t.ok(float(sky.LOOKS["soft"]["fog"]) < 1.0 and float(sky.LOOKS["soft"]["haze"]) == 0.0 and float(sky.LOOKS["soft"]["blue"]) > 0.0, "soft look: clear air, no white haze, a blue distance")
+	for gn in sky.GRADES:
+		t.ok(sky.GRADES[gn].has("pow"), "grade %s has a look power" % gn)
+	# round 18 (bolder clear day): the soft look's clear sky has a deeper zenith and a cyan-blue horizon, a clear day
+	# keeps more open sky (a higher cover threshold) and a grey day keeps the round 17 air
+	if sky.look_name == "soft":
+		var ov := float(sky.info.get("overcast", 1.0))
+		if ov < 0.05:
+			var hc: Vector3 = sky.sky_mat.get_shader_parameter("hor_col")
+			t.ok(hc.distance_to(sky.CLEAR_HOR) < 0.08, "clear noon: the horizon is the clear cyan-blue (%s)" % hc)
+		var clear_t: float = sky._cloud_field(sky.time, 0.2, 0.0).x
+		var grey_t: float = sky._cloud_field(sky.time, 0.8, 0.0).x
+		t.ok(clear_t > 0.75 - 0.55 * 0.25 and grey_t < 0.75 - 0.55 * 0.75, "clear days open the sky, grey ones keep their cover (%.3f / %.3f)" % [clear_t, grey_t])
+	t.ok(float(sky.LOOKS["soft"]["fog"]) < sky.GREY_FOG, "the clear day's air is thinner than the grey day's")
 	var wt = g.sys("water") if g.has_sys("water") else null
 	if wt and wt.get("mirror"):
 		var clip: float = sky.air_clip

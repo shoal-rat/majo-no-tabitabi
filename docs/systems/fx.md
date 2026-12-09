@@ -181,6 +181,11 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 - Captures: `tools/shot.sh fx 99999 -- --fx-demo --size=1280x720 --fx-at=48,-10 [--fx-only=a,b] [--fx-wait=s]`
   writes `.tmp/fx/<shot>.png` (day, then night at 22:00). 48,-10 from "home" is open grass east of the village.
 
+- **Chunks as bodies.** Near the camera (≤ 70 m) a recipe's `chunks` step is thrown as Jolt debris bodies by
+  `systems/physics` (same cone, size, colours; speeds rescaled to real gravity) that bounce, roll and lie a while;
+  farther, or with no physics system, they stay sprites. `o.chunks = false` skips the step (thrown earth brings its
+  own bodies). `stats().chunk_bodies` counts them.
+
 ## Still missing
 
 - `set_cell` flame cells have no embers or smoke of their own (ground fire and hearths add them with `set_loop`).

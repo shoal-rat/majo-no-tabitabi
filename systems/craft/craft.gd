@@ -164,6 +164,7 @@ func spawn(type: String, pos: Vector3, opts: Dictionary = {}) -> CraftPart:
 	parts.append(p)
 	if p.sail_area > 0.0:
 		sails.append(p)
+	Look.grass_hold(p, p.half)   # resting on the grass, it keeps the blades down under it (render/grass.gdshader)
 	return p
 
 
@@ -974,9 +975,16 @@ func _act(n: String) -> void:
 
 
 func _burst_debris(p: CraftPart) -> void:
+	var cols = p.def.get("debrisColor", [])
+	var c: Color = CraftData.col(cols[0]) if cols is Array and cols.size() > 0 else Color("8b5a3c")
+	# splinters as Jolt bodies (systems/physics) that land and lie; the rewind's own drawn ones only without it
+	var ph = G.sys("physics")
+	if ph and ph.has_method("splinters"):
+		var n := roundi(clampf(4.0 + p.part_radius * 8.0, 4.0, 12.0) * clampf(float(G.quality.get("particles", 1.0)), 0.4, 1.0))
+		var mat := "stone" if str(p.def.get("phys", "wood")) == "stone" else "wood"
+		if ph.splinters(p.global_position, n, p.part_radius, c, mat) > 0:
+			return
 	if rewind:
-		var cols = p.def.get("debrisColor", [])
-		var c: Color = CraftData.col(cols[0]) if cols is Array and cols.size() > 0 else Color("8b5a3c")
 		rewind.debris(p.global_position, c, p.part_radius)
 
 

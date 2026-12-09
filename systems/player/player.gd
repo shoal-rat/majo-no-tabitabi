@@ -158,6 +158,7 @@ var _broom_holder: Node3D
 var _broom_col: SpringBoneCollisionCapsule3D   # the shaft for her cloth / hair springs while she rides (else parked)
 var _twigs_col: SpringBoneCollisionCapsule3D   # the twig bundle behind her, likewise
 var _seat_lift: SeatLift                      # lifts the coat's roots over the shaft while she rides
+var _seat_drape: SeatLift                     # after the springs: her cloth over the broom, not through it
 var _wings: Node3D
 var _prev_pos := Vector3.ZERO
 var _cur_pos := Vector3.ZERO
@@ -270,6 +271,7 @@ func set_actor(a: Node3D) -> void:
 		_broom_col = null
 		_twigs_col = null
 		_seat_lift = null
+		_seat_drape = null
 		if a.springs:
 			_broom_col = SpringBoneCollisionCapsule3D.new()
 			_broom_col.name = "col_broom"
@@ -287,6 +289,10 @@ func set_actor(a: Node3D) -> void:
 			_seat_lift.name = "seat_lift"
 			a.skeleton.add_child(_seat_lift)
 			a.skeleton.move_child(_seat_lift, a.springs.get_index())   # after the pose layer, before the springs
+			_seat_drape = SeatLift.new()
+			_seat_drape.name = "seat_drape"
+			_seat_drape.post = true
+			a.skeleton.add_child(_seat_drape)                           # last: after the springs
 
 
 # ---- climbing pose (web climb.js poseClimb): hands and feet on the wall face, alternating with the climb phase ----
@@ -1534,6 +1540,8 @@ func _process(dt: float) -> void:
 			_broom_col.position = BROOM_COL_PARK
 			_twigs_col.position = BROOM_COL_PARK
 		_seat_lift.w = Broom.damp(_seat_lift.w, 1.0 if riding else 0.0, 10.0, dt)
+		_seat_drape.w = 1.0 if riding else 0.0
 		if _seat_lift.w > 0.001:
 			_seat_lift.shaft = (actor as Actor).skeleton.global_transform.affine_inverse() * hx
+			_seat_drape.shaft = _seat_lift.shaft
 	PlayerProps.wings_update(_wings, dt, gliding, bank, wings_lift)

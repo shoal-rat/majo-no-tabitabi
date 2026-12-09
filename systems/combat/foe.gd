@@ -239,6 +239,15 @@ func step(dt: float, C) -> float:
 		return 0.0 if fr else k
 	# integrate: AI move (horizontal, slowed by statuses) + external velocity (knockback, leaps)
 	var mv := 0.0 if fr else _stride()
+	# knocked or leaping fast, it stops against what it hits (it slammed: a little bounce off the wall)
+	if vel.x * vel.x + vel.z * vel.z > 4.0 and not fly and C.has_method("wall_hit"):
+		var sv := Vector3(vel.x, 0.0, vel.z) * kd
+		var wn: Vector3 = C.wall_hit(Vector3(pos.x, pos.y + clampf(height * 0.5, 0.3, 1.2), pos.z), sv + sv.normalized() * radius)
+		if wn != Vector3.ZERO:
+			var vn := vel.x * wn.x + vel.z * wn.z
+			if vn < 0.0:
+				vel.x -= wn.x * vn * 1.25
+				vel.z -= wn.z * vn * 1.25
 	var nx := pos.x + (move.x * mv + vel.x) * kd
 	var nz := pos.z + (move.z * mv + vel.z) * kd
 	if not fly and not def.get("swim", false) and C.is_water(nx, nz) and not C.is_water(pos.x, pos.z) and vel.length_squared() < 30.0:

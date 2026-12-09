@@ -117,6 +117,8 @@ var _tint_t := 0.0
 var _tint_dur := 0.0
 var _warned := {}
 var _ready_ok := false
+## rock chunks thrown as physics bodies (systems/physics) instead of sprites
+var chunk_bodies := 0
 
 
 func setup() -> void:
@@ -324,6 +326,20 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 					continue
 				var spec: String = st[1]
 				var n := float(st[2]) * k
+				# the rock chunks fly as Jolt bodies near the camera (systems/physics): they bounce, roll and settle
+				# instead of falling through the ground; far away (or with no physics system) they stay sprites
+				if spec == "chunks":
+					if o.get("chunks") == false:
+						continue
+					var ph = G.sys("physics")
+					if ph and ph.has_method("chunks") and ph.near_camera(at):
+						var cn := int(n)
+						if randf() < n - float(cn):
+							cn += 1
+						var cs := Specs.get_spec("chunks")
+						chunk_bodies += ph.chunks(at, (b_dir if (int(st[5]) if st.size() > 5 else 0) == 1 else b_norm) * (sc * (float(st[3]) if st.size() > 3 else 1.0)), cn,
+							{"size": cs.size, "speed": cs.speed, "cone": cs.cone, "col": cs.col, "col2": cs.col2})
+						continue
 				var size := float(st[3]) if st.size() > 3 else 1.0
 				var cv = st[4] if st.size() > 4 else -1
 				var aim := int(st[5]) if st.size() > 5 else 0
@@ -865,6 +881,7 @@ func stats() -> Dictionary:
 		"beams": rc.beams, "segments": rc.segments, "particles_live": pc.particles, "particle_nodes": pc.nodes,
 		"particle_busy": pc.busy, "particle_held": pc.held, "particle_fires": pc.fires, "decal_nodes": gc.nodes, "shake": _trauma,
 		"circles": circles.live(), "circles_spawned": circles.spawned, "bodies": bodies.count(), "gusts": gust_n,
+		"chunk_bodies": chunk_bodies,
 	}
 
 

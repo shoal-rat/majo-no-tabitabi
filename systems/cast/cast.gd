@@ -41,6 +41,13 @@ const SAYA_BED := Vector2(-2115.55, -522.2)
 const SPAWN_R := 140.0
 const ERASE_R := 165.0
 const FACE_R := 7.0
+## two people standing closer than this (centres, m; SEP_HERO from the heroine) are drawn apart: shoulders, a coat or
+## skirt each side. Anchors and story walks put people on top of each other or of her (the mother at the door, the old
+## couple at the well); each is moved by its share of the overlap, eased, never seated people or flyers in the air.
+const SEP_R := 0.58
+const SEP_HERO := 0.8      # m: from the heroine, whose long coat flares out to ~0.4 m round her
+const SEP_H := 1.2         # m: only people standing at about the same height
+const BROOM_IN := 0.2      # s: a flyer's broom shows this long after the seated pose starts fading in (0.25 s)
 const ENROLLED := ["invitation", "storm", "honest", "practice", "duel", "invest"]
 
 var list: Array = []
@@ -78,6 +85,9 @@ class Npc:
 	var broom: Node3D = null
 	var loading := false
 	var cur_yaw := 0.0
+	var mounted := false       # on the broom (the pose); the broom itself shows once the seated pose is mostly in
+	var broom_in := 0.0
+	var sep := Vector3.ZERO    # drawn offset that keeps her out of the heroine and the others (eased; pos untouched)
 
 
 func setup() -> void:
@@ -399,6 +409,8 @@ func _erase(n: Npc) -> void:
 	n.holder = null
 	n.actor = null
 	n.broom = null
+	n.mounted = false
+	n.sep = Vector3.ZERO
 
 
 ## Each frame, from the story system.
@@ -420,10 +432,20 @@ func tick(dt: float) -> void:
 			continue
 		var airborne: bool = n.air
 		var loop: String = str(n.pose) if n.pose != null else "idle"
-		if n.broom and n.broom.visible != airborne:
-			n.broom.visible = airborne
+		# the seated pose fades in over 0.25 s: the broom shows only once she is mostly seated (it used to show at once,
+		# its shaft through the hips of someone still standing), and goes at once when she gets off
+		if n.broom and n.mounted != airborne:
+			n.mounted = airborne
+			n.broom_in = BROOM_IN if airborne else 0.0
+			if not airborne:
+				n.broom.visible = false
 			a.play("sit_broom" if airborne else loop)
 			n.posed = "sit_broom" if airborne else loop
+		if n.broom and n.mounted and not n.broom.visible:
+			n.broom_in -= dt
+			n.broom.visible = n.broom_in <= 0.0
+		if n.mounted and a.current != "sit_broom" and not a.busy:
+			a.play("sit_broom")   # whatever else stood them up on the broom, back to the seat
 		if not airborne and n.posed != loop and not _talking():
 			n.posed = loop
 			a.play(loop)
@@ -434,6 +456,15 @@ func tick(dt: float) -> void:
 		if off_bed:
 			at.x -= 0.72   # the floor in front of the bed (she sits facing -x)
 			at.y -= 0.36
+		if not airborne and not seated:
+			var push := _apart(n, p, not P.on_broom)
+			if push.length_squared() > 1e-8:
+				n.sep += push * minf(1.0, dt * 6.0)
+			else:
+				n.sep = n.sep.move_toward(Vector3.ZERO, dt * 0.25)   # back to the anchor, slowly, once clear
+		else:
+			n.sep = Vector3.ZERO
+		at += n.sep
 		n.holder.global_position = at
 		var yaw: float
 		if airborne or n.walking:
@@ -448,6 +479,31 @@ func tick(dt: float) -> void:
 			yaw = float(_faces.get(n.anchor, 0.0))
 		n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
 		n.holder.rotation = Vector3(0, n.cur_yaw, 0)
+
+
+## How much further to draw n aside this frame, from where she is drawn now: all of her overlap with the heroine at
+## p (when she is on foot), half of each with another standing person (who moves the other half).
+func _apart(n: Npc, p: Vector3, hero: bool) -> Vector3:
+	var a := n.pos + n.sep
+	var out := Vector3.ZERO
+	if hero:
+		out += _overlap(a, p, 1.0, 1.0, SEP_HERO)
+	for m in list:
+		if m != n and m.actor != null and not m.air and m.anchor != null:
+			out += _overlap(a, m.pos + m.sep, 0.5, 1.0 if n.id < m.id else -1.0, SEP_R)
+	return out
+
+
+## a's share of its overlap with b, pushed away from b (on one spot: along x, the two ways by tie)
+static func _overlap(a: Vector3, b: Vector3, share: float, tie: float, r: float) -> Vector3:
+	if absf(a.y - b.y) > SEP_H:
+		return Vector3.ZERO
+	var d := Vector2(a.x - b.x, a.z - b.z)
+	var l := d.length()
+	if l >= r:
+		return Vector3.ZERO
+	var u := d / l if l > 1e-3 else Vector2(tie, 0.0)
+	return Vector3(u.x, 0.0, u.y) * (r - l) * share
 
 
 func _talking() -> bool:
@@ -499,7 +555,10 @@ func name_of(id: String):
 func gesture(id: String, state: String) -> void:
 	var a = actor(id)
 	if a and a.has_method("has") and a.has(state):
-		a.play(state, {"restart": true})
+		# on a broom only the upper body gestures: a full-body nod or point stood them up in the air, the shaft through
+		# their hips
+		var n: Npc = by_id.get(id)
+		a.play(state, {"restart": true, "layer": "upper"} if n != null and n.mounted else {"restart": true})
 
 
 # ---- accessories (joints of the models) -----------------------------------------------------------------------------------

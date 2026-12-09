@@ -117,6 +117,23 @@ func ground_at(x: float, z: float, y_top: float) -> float:
 	return land_at(x, z)
 
 
+## A knocked or leaping foe's slide meets the world (a wall, a trunk, a boulder): the ray from its waist along this
+## tick's motion. Returns the wall's horizontal normal, or ZERO (nothing, or only the floor or a walkable slope).
+func wall_hit(from: Vector3, step: Vector3) -> Vector3:
+	if world == null or not world.is_inside_tree():
+		return Vector3.ZERO
+	_rq.from = from
+	_rq.to = from + step
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(_rq)
+	if hit.is_empty():
+		return Vector3.ZERO
+	var nrm: Vector3 = hit.normal
+	if absf(nrm.y) > 0.5:
+		return Vector3.ZERO
+	nrm.y = 0.0
+	return nrm.normalized()
+
+
 func land_at(x: float, z: float) -> float:
 	var w = G.sys("world")
 	return float(w.height_at(x, z)) if w and w.has_method("height_at") else 0.0
@@ -254,6 +271,10 @@ func damage(e, amount: float, info: Dictionary = {}) -> float:
 			if f.length_squared() > 1e-4:
 				f = f.normalized()
 				var kb := clampf(1.5 + n * 0.12, 1.5, 9.0) * (1.5 if info.get("heavy", false) else 1.0) * (0.3 if held else 1.0) * (1.0 if e.grounded or e.fly else 0.4)
+				# the blow is an impulse: the speed it gives goes with the foe's mass (systems/physics knock_dv)
+				var ph = G.sys("physics")
+				if ph and ph.has_method("knock_dv"):
+					kb = ph.knock_dv(kb, e.radius, e.height)
 				e.vel.x += f.x * kb
 				e.vel.z += f.z * kb
 				if n >= 26.0 and not e.fly and not held and e.grounded:

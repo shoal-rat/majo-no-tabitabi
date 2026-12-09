@@ -342,6 +342,39 @@
     -0.2,
     0.8
    ]
+  },
+  {
+   "x": 2066.0,
+   "z": -24.0,
+   "hx": 1.0,
+   "hz": 1.15,
+   "why": "Fran's yard: short turf under the breakfast table and its benches (blades stood through the seats)",
+   "inside": 0.3,
+   "band": [
+    0.0,
+    1.2
+   ]
+  },
+  {
+   "x": 1341.0,
+   "z": -98.4,
+   "r": 1.8,
+   "why": "camp: the fire ring's stones and the bare ground inside",
+   "band": [
+    0.0,
+    0.6
+   ]
+  },
+  {
+   "x": 1341.0,
+   "z": -98.4,
+   "r": 3.6,
+   "why": "camp: trodden turf round the fire ring and the bedroll",
+   "inside": 0.4,
+   "band": [
+    0.0,
+    1.5
+   ]
   }
  ],
  "anchors": {

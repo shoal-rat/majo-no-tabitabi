@@ -50,7 +50,8 @@ burnout, shock, freeze, shatter, ...}, data}`. `statuses` of a foe IS `foe.statu
   fusion. `info`: `team` ("player" | "enemy" | "neutral"), `damage`, `source` (node or "player"), `kind` (charm |
   spell | big | beam | fusion | field), `dir`, `half_angle`, `impulse`, `heavy`, `no_ground`, `fusion`, `field`,
   `quiet`, `friendly_fire`, `combo_pos`, `split`. Returns `{hits, reactions: [id...], combos: [id...]}`.
-- `blast(pos, radius, o)` — physics push (bodies, craft parts, her) without an element.
+- `blast(pos, radius, o)` — physics push (bodies, craft parts, her) without an element. Pushes (`push`, `push_cone`)
+  land on the body's face toward the blast above its centre of mass, so props tip and spin, and blow loose debris too.
 - `status(r_or_foe, id) -> float`, `add_status(r_or_foe, id, sec)`, `clear_status(r_or_foe, id)`,
   `statuses_of(r) -> Array` (`[{id, t}]`, order frozen burning shocked wet muddy chilled), `speed_mul(r) -> float`
   (0 frozen, .45 muddy, .7 chilled; the player should multiply her stride by `elements.speed_mul(elements.player_r)`).
@@ -77,7 +78,8 @@ burnout, shock, freeze, shatter, ...}, data}`. `statuses` of a foe IS `foe.statu
   `uncarve(x, z, r, k)` (k is how much of each scar stays: 1 = as dug, 0 = gone, ground restored), `burns: Array` of
   `{x, z, r, s}`, `unburn(x, z, r, level)`, `ponds` (crater ponds `{x, z, level, frozen}`). On the child only:
   `pond_at(x, z)`, `fill_pond(x, z, power)`, `freeze_pond(x, z)`, `thaw(...)`, `blast(...)`, `can_carve(x, z)`,
-  `scar_feed(cx, cz, out)` (scars near a tile for the grass shader), `throw_earth(...)`, `river_dist(x, z)`.
+  `scar_feed(cx, cz, out)` (scars near a tile for the grass shader), `throw_earth(...)` (near the camera the web's
+  stones / sods / soil mix as Jolt debris bodies, docs/systems/physics.md), `river_dist(x, z)`.
   Destruction listens to `element:applied`, `spell:meteor`, `physics:impact`, `terrain:deformed`, `terrain:scorch`
   (it notes a burn for every scorch, whoever sent it).
 - `save_state() -> Dictionary` / `load_state(d)` — scars, burns, ponds (the save system calls these; terrain is
