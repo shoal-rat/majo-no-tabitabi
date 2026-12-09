@@ -6,7 +6,9 @@ extends Node
 ## `--craft-shots=fell,rewind_tree` takes only those (scene names below). The fire, scorch and crater are magic's
 ## (elements: ground fire, burns, carve) when it is there, else craft's stand-in (stand_in.gd).
 
-const TREE := Vector2(-545.3, 382.5)     # a lone maple at the west end of the flower valley (web c01 / c07)
+const TREE := Vector2(-532.3, 377.8)     # a lone birch on the west rim of the flower valley (web c01 / c07 felled a maple
+                                         # at (-545.3, 382.5) in the web of Nov 24; at the pinned web the valley's
+                                         # rim is its ring of nine birches, countryside-scatter.js flowerValley)
 const BURN := Vector2(-452.0, 364.0)     # the burn's centre (web c06)
 const HERO := Vector2(-452.8, 373.6)     # she stands 9.6 m south of it, facing north
 const CRATER := Vector2(-468.0, 352.0)

@@ -18,7 +18,7 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   `grounded`. Names: `explosion explosion_big crater hit_fire hit_water hit_ice hit_wind hit_thunder hit_earth hit_sun
   hit_moon hit_dark splash crown steam shatter_ice shatter_rock charge_done summon clash clash_big dust dust_ring spark
   leaves petals feathers purify ignite extinguish embers wood_break magic_circle debris smoke snow land jump dash
-  pickup heal levelup`. An unknown name makes a small puff and warns once.
+  pickup heal levelup sparkle_hang`. An unknown name makes a small puff and warns once.
 - **`F.emitter(name, o)`** → handle `pos`, `rate`, `active`, `stop()` (live particles finish), `remove()`. o: `pos`,
   `radius`, `height`, `rate`, `color`, `el` (tornado: `fire thunder ice water`, else wind). Names: `charge flames smoke
   steam rain hail sparks drips frost tornado meteor_trail motes bubble embers`. Unknown names give an inert handle.
@@ -35,13 +35,18 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   `"fire"` or `"candle"` (two tongues on a wick, a small light), `light` the weight of its light ((8 + 20 x night) cd x
   it, as the ground fire's pickLights; 0 none), `range` (m), `smoke` / `glow` (x, 0 none), `embers` (count), `ground` (m
   from the foot down to the ground the firelight card lies on).
-- **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. **`F.sigil(pos, o)`** → `pos`, `remove()` (radius,
-  color or `el`, dur, 0 = held).
+- **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. **`F.sigil(pos, o)`** → a circle handle (`pos`,
+  `remove()`, `alive`; radius, color or `el`, dur, 0 = held, intensity, spin, delay, y): the web's sigil, the layered
+  circle flat on the ground (circleOpts: 13 layers under r 1.2, else 15; draws on in .12-.4 s, fades out over the last
+  30 % up to .45 s). Recipes' `sigil` steps draw the same circle (flat when grounded, else facing the burst normal).
 - **`F.circle(pos, o)`** (web `fx.circle`, circles.js CIRCLE): a layered rune circle facing `normal` (or `dir`; default
   up). o: radius 1, color, intensity 1.4, spin .9, layers (mask 1 outer band, 2 star, 4 inner ring, 8 core; 15),
   dur .8, out_dur, out `flare | collapse | fade`, draw .22 (s to draw on), fill, delay, ground (flat on the ground
   below pos), handle (held: a handle with `pos`, `normal`, `radius`, `charge` 0..1 drawing its layers on,
   `release(style, dur)`, `kill()`, `alive`). Returns the handle, else true; null when every slot is held.
+- **`F.gust(pos, dir, strength = 9, dur = .9, radius = 3.5)`** → `pos`, `dir`, `strength`, `remove()` (INF dur = until
+  removed); **`F.gust_at(pos)`** → m/s; `F.gust_n` live gusts. Visual only (web fx.duel.gust): actors' spring chains lean
+  into it, nothing is pushed.
 - **`F.decal(o)`** → `pos`, `radius`, `alpha`, `color` settable, `remove(fade = 0.4)`. o: pos, radius, color,
   color2, alpha, fade_in, style `puddle charged icesheet frost mud lava steam scorch char disc`.
 - **`F.mark(x, z, r, kind, s = 1)`** / **`F.unmark(x, z, r)`**: pooled ground marks (`scorch char frost mud wet
@@ -72,7 +77,7 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   held), grow, spin → `pos`, `radius`, `height`, `alpha`, `color`, `node`, `remove(fade = 0.3)`.
 - `F.element_color(el)`, `F.clear()`, `F.stats()` → `bursts emitters decals marks sigils rings lights shapes flames
   beams segments particles_live particle_nodes particle_busy particle_held particle_fires decal_nodes shake circles
-  circles_spawned`.
+  circles_spawned bodies gusts`.
 - `F.step(dt)` advances everything (`_process` calls it; tests call it to run time forward).
 
 ## How it works
@@ -142,6 +147,31 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   off while hidden. The cards animate on the GPU: a burning hearth writes nothing per frame unless it moves or its heat
   changes.
 
+- **Cast beats** (round 15, web fx/magic.js onCast + charge): besides the circles, every cast within 90 m (not guard,
+  charm) releases at the wand a shock ring facing the cast (r 1.1 big / .6, .35 / .22 s, a band .3 of the radius wide,
+  growing from 25 %) and a flash (40 / 14 cd, .3 / .16 s, 9 / 5 m); fire blooms a small puff of flame cards there
+  (R .58 / .29), thunder throws 2 / 3 short arcs (.6-1.3 m, .12 s); wind and ice draw their air shapes in
+  systems/marks. A big release under her also blows a visual gust up and back from her feet (strength 11, .9 s, r 3.2:
+  hair and robe lift) and leaves the web's sparkle_hang in the air at the wand (18 gold twinkles, 26 motes, 1.5-3 s).
+- **The charge** (the `charge` emitter drives it, web magic.js charge): a held circle grows at the wand facing her aim
+  (r .42 → .9, .62-.8 m ahead, its layers drawing on with the charge over .9 s), on foot a ground circle under her from
+  a third of the way (r 1.25 → 2.3), both brighter at full charge (1.85 / 1.15), and an updraft at her feet (r 2.6,
+  strength 2 → 9) that lifts her hair. When the emitter stops the circles linger .45 s: a cast within 2.2 m (ground 3.5
+  m) flares the wand circle (.42 / .26 s) and fades the ground one (.7 s) instead of drawing new ones; else they
+  collapse (.22 s).
+- **Gusts**: the web weather's gust field (strongest at the centre, a .6 s rise, flaring and fading over its life),
+  sampled by actors at hip height (actors/actor.gd): each spring chain's gravity tilts by the web's air flow for its
+  kind (hair .45, sleeves .9 x .6, skirt .38 x .45 with a quarter of the lift, tails .9, against their own weight).
+- **Thermal blast shock** (recipe step `shock`, web thermalBlast K.shock): a thin ring (2.4 x scale, .28 s, band .055)
+  facing the blast normal, drawn in the air too; the dust ring and chunks stay ground-only (web groundOnly, 0.8 m).
+- **Projectile bodies** (`bodies.gd`, `fx_body.gdshader`, web magic.js projStart / projDraw / projEnd): fx watches the
+  spells' live projectiles; a fireball trails the web's flight mantles (fireVolumes.js flight: a main lobe 1.17 x size
+  wide, 3 x size long, 4 coiling layers (2 low), 3 hot fragments peeling off (none low)), an ice lance is a faceted frost
+  prism (r .54 x size, 3.6 x size long, its foot 2.2 x size behind). One MultiMesh, live bodies packed in front; gone
+  .06 s after the projectile.
+- **Idle cost**: every fx mesh is hidden when it has nothing to draw (segments after the last one ends, a flames handle
+  with no cell, circles, bodies, shapes): fx draws nothing while no effect lives.
+
 ## Notes for callers
 
 - Burst `radius` widens ring-like steps (dust rings, crowns, ripples, runes). `dir` aims directional steps (wind
@@ -155,11 +185,9 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 
 - `set_cell` flame cells have no embers or smoke of their own (ground fire and hearths add them with `set_loop`).
 - A candle is a flame card: it fades out nearer than about a metre to the camera (the cards' near fade).
-- Of the web's fx/magic.js cast beats, the circles and the big release under her are ported (round 14); the charge's
-  held circles (the client's charge emitter in `systems/spells/spells.gd` does not drive them yet: `circle(... handle)` is ready), the wand's shock ring and
-  flash, the sparkle that hangs after a big cast, the hair-lifting gust and the projectile shapes (fire flight
-  mantles, the ice prism) are not. `F.sigil` and the recipes' `sigil` steps still draw the decal circles of `tex.gd`
-  (draped over slopes), not the web's flat layered circle.
+- Of the web's fx/magic.js cast beats at the hand, water's sheet, sun's petals and moon's crescents (kit shapes the
+  client has no mesh for) are not drawn, and a big cast of hers does not shake the camera ('light').
+- Hair, sleeves and skirt answer only fx gusts; the world's breeze does not reach the spring chains.
 - Decal textures are generated on first use of a style (a small hitch the first time).
 - No screen-space heat haze or distortion.
 - The web's per-pool HDR soft clip for additive light (`uAddGain` / `uAddGamma`) runs through the global post curve

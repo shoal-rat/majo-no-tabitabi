@@ -1238,7 +1238,9 @@ static func _world_flora(row: Dictionary) -> ShaderMaterial:
 		var c2 := Color.html(FLORA_COL2[key]).srgb_to_linear()
 		m.set_shader_parameter("col2", Vector3(c2.r, c2.g, c2.b))
 	if leaf:
-		var lk: Array = PAINTED_LOOK if bool(part.get("painted", false)) else LEAF_LOOKS.get(key, [0.28, 0.55, 0.75, 1.0])
+		# the painted broadleaf with the bake's clumps take the web's LEAF_LOOK: crownPlane darkens their cores now
+		var needle := bool(part.get("painted", false)) and not (card and bool(part.get("clumps", false)))
+		var lk: Array = PAINTED_LOOK if needle else LEAF_LOOKS.get(key, [0.28, 0.55, 0.75, 1.0])
 		m.set_shader_parameter("look_a", Vector4(lk[0], 0.0, lk[1], lk[3]))
 		m.set_shader_parameter("look_b", Vector4(lk[2], 24.0, 0.0, 0.0))
 	else:
@@ -1249,10 +1251,14 @@ static func _world_flora(row: Dictionary) -> ShaderMaterial:
 		set_surface(m, str(part.surface[0]))
 	# trunks, limbs (the birch's bark map too), rocks, walls: closed, always lit on their own outward normal
 	m.set_shader_parameter("solid", not leaf and (part.has("surface") or textured or bool(part.get("site", false))))
-	# the crown as one soft volume (web VERT_CROWN, core CORE_LEAF) on the unpainted leaf cards: the specimen trees,
-	# broad5, the bushes. The site trees carry it in their row (web fCrown / fCrownR), the baked ones in protos.json.
-	# Painted crowns keep their own shade (the web's crownPlane needs the clump centres the bake does not keep).
-	if card and not bool(part.get("painted", false)):
+	# the bake's leaf clumps (CUSTOM0, web aLeaf): the clumps' hue drift, their lit tops and the painted crowns' planes
+	var clumps := leaf and bool(part.get("clumps", false))
+	m.set_shader_parameter("has_leaf", clumps)
+	# the crown as one soft volume (web VERT_CROWN, core CORE_LEAF) on the leaf cards: the specimen trees, broad5, the
+	# bushes, and the painted broadleaf crowns (web crownPlane, by clump: only with the bake's clumps; an older bake
+	# leaves them their own shade). The site trees carry it in their row (web fCrown / fCrownR), the baked ones in
+	# protos.json.
+	if card and (clumps or not bool(part.get("painted", false))):
 		var fu: Dictionary = (row.get("userData", {}) as Dictionary).get("fU", {}) if row.get("userData") is Dictionary else {}
 		var cc = part.get("crown_c")
 		var ci = part.get("crown_ir")
@@ -1282,11 +1288,11 @@ static func _world_flora(row: Dictionary) -> ShaderMaterial:
 ## conifers' needle tiers). The specimen trees (birch, willow, maple, ginkgo: specimenTrees.js) and broad5 (bush tile)
 ## are not painted.
 const PAINTED_CROWNS := ["broad1", "broad2", "broad3", "broad4", "beech", "oak", "ancient", "apple", "pine1", "pine2", "pine3"]
-## Leaf look knobs (web userData.look): [rim, wrap, translucency, shadow tint]. Every painted crown takes the conifer
-## needles' look (procgen.js conifer): the web gives its painted broadleaf crowns LEAF_LOOK (.28, .55, .75), but on the
-## client that read 15-20 levels too light in the deep wood, the meadow and the city against the web captures (A/B), so
-## the painted broadleaf keep the darker needle look. The specimen crowns (specimenTrees.js) and the rest by species,
-## LEAF_LOOK otherwise.
+## Leaf look knobs (web userData.look): [rim, wrap, translucency, shadow tint]. The conifers' painted needle tiers take
+## the needle look (procgen.js conifer). The painted broadleaf crowns take the web's LEAF_LOOK (.28, .55, .75) when the
+## bake carries their clumps (crownPlane gives them the web's darker cores, round 15); with an older bake they keep the
+## needle look (LEAF_LOOK read 15-20 levels too light on the bake's own shade). The specimen crowns (specimenTrees.js)
+## and the rest by species, LEAF_LOOK otherwise.
 const PAINTED_LOOK := [0.04, 0.57, 0.24, 1.0]
 const LEAF_LOOKS := {"birch": [0.13, 0.55, 0.48, 1.0], "willow1": [0.13, 0.55, 0.48, 1.0], "willow2": [0.13, 0.55, 0.48, 1.0],
 	"maple1": [0.13, 0.55, 0.48, 1.0], "maple2": [0.13, 0.55, 0.48, 1.0], "maple3": [0.13, 0.55, 0.48, 1.0],
@@ -1349,9 +1355,14 @@ static func _flora_part(wm: int) -> Dictionary:
 					d["crown_ir"] = prev.crown_ir
 				_flora_rules[int(pt.get("wm", -1))] = d
 	var d: Dictionary = _flora_rules.get(wm, {})
-	if d.has("crown_c") and not d.has("crown_vc") and not bool(d.get("painted", false)):
-		var cm: Array = _mesh_colours("res://assets/world/" + str(d.proto), str(d.mesh))
-		d["crown_vc"] = cm[0]
+	if not d.is_empty() and not d.has("clumps"):
+		# a leaf part's mean colour (the crown's hue) and whether the bake kept its leaf clumps (CUSTOM0)
+		d["clumps"] = false
+		if str(d.get("mode", "")) == "tint" and (d.has("crown_c") or bool(d.get("atlas", false))):
+			var cm: Array = _mesh_colours("res://assets/world/" + str(d.proto), str(d.mesh))
+			d["clumps"] = cm[2]
+			if d.has("crown_c"):
+				d["crown_vc"] = cm[0]
 	if bool(d.get("own", false)) and not d.has("base"):
 		var mc: Array = _mesh_colours("res://assets/world/" + str(d.proto), str(d.mesh))
 		d["base"] = mc[0]
@@ -1413,15 +1424,18 @@ static func site_tree_tints(buf: PackedFloat32Array, stride: int) -> PackedFloat
 
 ## The vertex colours (linear) of the mesh node `mesh` in a baked GLB: [their mean (Color) or null, a 1-row float
 ## texture of them by vertex index (render/flora.gdshader reads it with VERTEX_ID: the web's bark shading, 0.78 at a
-## trunk's root to 1.0, and its ring bands) or null]. The mesh is the one the world draws (same resource, same order).
+## trunk's root to 1.0, and its ring bands) or null, whether it carries the bake's leaf clumps (CUSTOM0)]. The mesh is
+## the one the world draws (same resource, same order).
 static func _mesh_colours(path: String, mesh: String) -> Array:
 	if not ResourceLoader.exists(path):
-		return [null, null]
+		return [null, null, false]
 	var n: Node = (load(path) as PackedScene).instantiate()
-	var out := [null, null]
+	var out := [null, null, false]
 	var mi := n.find_child(mesh, true, false) as MeshInstance3D
 	if mi and mi.mesh and mi.mesh.get_surface_count() > 0:
-		var cols = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var arrs := mi.mesh.surface_get_arrays(0)
+		out[2] = arrs[Mesh.ARRAY_CUSTOM0] != null and not arrs[Mesh.ARRAY_CUSTOM0].is_empty()
+		var cols = arrs[Mesh.ARRAY_COLOR]
 		if cols is PackedColorArray and cols.size() > 0:
 			var acc := Vector3.ZERO
 			for c in cols:

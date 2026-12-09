@@ -190,7 +190,11 @@ class Acc {
   // card: the geometry is camera-facing foliage cards (web flora FLORA_BILL: position = card centre, aCard = corner x/y,
   // size, spin). Each corner is moved by its card offset in the object XY plane (a real quad, not a point) and the offset
   // is kept as the second UV set (TEXCOORD_1), so a client shader can turn the card to the camera again.
-  constructor(color, uv, card = false) { this.color = color; this.uv = uv; this.card = card; this.pos = []; this.nor = []; this.col = []; this.tex = []; this.tex2 = []; this.idx = []; this.nv = 0; this.ni = 0; }
+  // leaf: the leaf clump each vertex belongs to (web procgen.js aLeaf: clump centre in model space, its phase), kept as
+  // TEXCOORD_2 (x, y) and TEXCOORD_3 (z, phase), and the vertex colour's green as TEXCOORD_4 (x; y 0): Godot's glTF
+  // import puts them in CUSTOM0 and CUSTOM1 (protos only). The client's instance colour (the tint) is multiplied into
+  // COLOR, so the green is what lets a shader take the vertex shade back out (web VERT_CROWN hueC).
+  constructor(color, uv, card = false, leaf = false) { this.color = color; this.uv = uv; this.card = card; this.leaf = leaf; this.pos = []; this.nor = []; this.col = []; this.tex = []; this.tex2 = []; this.lf = []; this.lg = []; this.idx = []; this.nv = 0; this.ni = 0; }
   /** g: game BufferGeometry; M: world matrix (game Matrix4 elements); tris: index list of triangle corners (vertex ids). */
   add(g, M, tris, ox, oz) {
     const P = g.attributes.position, N = g.attributes.normal, C = this.color ? g.attributes.color : null, U = this.uv ? g.attributes.uv : null;
@@ -201,6 +205,7 @@ class Acc {
     for (let k = 0; k < tris.length; k++) if (map[tris[k]] < 0) map[tris[k]] = nv++;
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = this.color ? new Float32Array(nv * 4) : null, tex = this.uv ? new Float32Array(nv * 2) : null;
     const K = this.card ? g.attributes.aCard : null, tex2 = this.card ? new Float32Array(nv * 2) : null;
+    const L = this.leaf ? g.attributes.aLeaf : null, lf = this.leaf ? new Float32Array(nv * 4) : null, lg = this.leaf ? new Float32Array(nv * 2) : null;
     for (let v = 0; v < P.count; v++) {
       const o = map[v];
       if (o < 0) continue;
@@ -217,6 +222,11 @@ class Acc {
         const qx = (cx * cr - cy * sr) * sz, qy = (cx * sr + cy * cr) * sz;
         pos[o * 3] += qx; pos[o * 3 + 1] += qy; tex2[o * 2] = qx; tex2[o * 2 + 1] = qy;
       }
+      if (L) {
+        _v.set(L.getX(v), L.getY(v), L.getZ(v)).applyMatrix4(_m4);
+        lf[o * 4] = _v.x - ox; lf[o * 4 + 1] = _v.y; lf[o * 4 + 2] = _v.z - oz; lf[o * 4 + 3] = L.getW(v);
+        lg[o * 2] = col ? col[o * 4 + 1] : 1;
+      }
     }
     const flip = _m4.determinant() < 0; // mirrored instance: keep the winding facing out
     const idx = new Uint32Array(tris.length);
@@ -225,7 +235,7 @@ class Acc {
       idx[k + 1] = map[tris[flip ? k + 2 : k + 1]] + this.nv;
       idx[k + 2] = map[tris[flip ? k + 1 : k + 2]] + this.nv;
     }
-    this.pos.push(pos); this.nor.push(nor); if (col) this.col.push(col); if (tex) this.tex.push(tex); if (tex2) this.tex2.push(tex2); this.idx.push(idx);
+    this.pos.push(pos); this.nor.push(nor); if (col) this.col.push(col); if (tex) this.tex.push(tex); if (tex2) this.tex2.push(tex2); if (lf) { this.lf.push(lf); this.lg.push(lg); } this.idx.push(idx);
     this.nv += nv; this.ni += idx.length;
     if (!N) this.needNormals = true;
   }
@@ -243,11 +253,18 @@ class Acc {
     }
     if (this.uv) g.setAttribute('uv', new THREE.BufferAttribute(cat(this.tex, this.nv * 2), 2));
     if (this.card) g.setAttribute('uv1', new THREE.BufferAttribute(cat(this.tex2, this.nv * 2), 2));
+    if (this.leaf) {
+      const a = cat(this.lf, this.nv * 4), xy = new Float32Array(this.nv * 2), zw = new Float32Array(this.nv * 2);
+      for (let k = 0; k < this.nv; k++) { xy[k * 2] = a[k * 4]; xy[k * 2 + 1] = a[k * 4 + 1]; zw[k * 2] = a[k * 4 + 2]; zw[k * 2 + 1] = a[k * 4 + 3]; }
+      g.setAttribute('uv2', new THREE.BufferAttribute(xy, 2));
+      g.setAttribute('uv3', new THREE.BufferAttribute(zw, 2));
+      g.setAttribute('TEXCOORD_4', new THREE.BufferAttribute(cat(this.lg, this.nv * 2), 2));   // the exporter keeps an upper-case spec name
+    }
     g.setIndex(new THREE.BufferAttribute(cat(this.idx, this.ni, Uint32Array), 1));
     if (this.needNormals) g.computeVertexNormals();
     return g;
   }
-  hash(h) { for (const a of [this.pos, this.nor, this.col, this.tex, this.tex2, this.idx]) for (const p of a) h = fnvArr(h, p); return h; }
+  hash(h) { for (const a of [this.pos, this.nor, this.col, this.tex, this.tex2, this.lf, this.lg, this.idx]) for (const p of a) h = fnvArr(h, p); return h; }
 }
 /** Triangle corner list (vertex ids) of one draw range of a geometry. */
 function cornerList(g, start, count) {
@@ -491,7 +508,7 @@ async function writeProto(id, parts, extra) {
     const g = p.geo;
     const hasUV = !!g.attributes.uv && (row.map != null || p.map != null || !!row.shader || row.custom);
     const card = !!g.attributes.aCard;
-    const acc = new Acc(!!g.attributes.color, hasUV, card);
+    const acc = new Acc(!!g.attributes.color, hasUV, card, !!g.attributes.aLeaf);
     acc.add(g, new G.THREE.Matrix4(), cornerList(g, 0, Infinity), 0, 0);
     if (!acc.ni) continue;
     const mesh = new THREE.Mesh(acc.build(), glbMat(mid, acc.color));

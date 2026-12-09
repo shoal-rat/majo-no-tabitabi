@@ -24,6 +24,7 @@ extends Node
 ## sheets / frost bloom at the wand), fx:blast (a pressure wave).
 
 const AirFrost := preload("res://systems/marks/air_frost.gd")
+const Stains := preload("res://systems/marks/stains.gd")
 
 const CELL := 2.0                 # m per texel (web DATA_CELL)
 const N := 256                    # texels per side: a 512 m window round the camera
@@ -62,6 +63,7 @@ var _rect_sent := Vector4.INF
 var _deforms := PackedFloat32Array()   # x0, z0, x1, z1 (m) of the ground magic reshaped (stride 4)
 var _earth_n := 0                 # texels with bare earth in the window
 var air                           # AirFrost (the frost bloom / wind wake shapes)
+var stains                        # Stains (the fx kit's eroding ground marks)
 
 
 func _init() -> void:
@@ -80,6 +82,8 @@ func setup() -> void:
 	_send_rect()
 	air = AirFrost.new()
 	air.setup(G.world_root if G.world_root else self)
+	stains = Stains.new()
+	stains.setup(G.world_root if G.world_root else self)
 	G.on("terrain:scorch", _on_scorch)
 	G.on("terrain:deformed", _on_deformed)
 	G.on("element:applied", _on_applied)
@@ -95,6 +99,8 @@ func _exit_tree() -> void:
 	G.off("fx:blast", _on_fx_blast)
 	if air:
 		air.clear()
+	if stains:
+		stains.clear()
 
 
 func _process(dt: float) -> void:
@@ -124,6 +130,8 @@ func _process(dt: float) -> void:
 	_send_rect()
 	if air:
 		air.update(_now)
+	if stains:
+		stains.update(_now)
 
 
 # ---- the window ---------------------------------------------------------------------------------------------------
@@ -495,6 +503,13 @@ func wind_wake(pos: Vector3, dir: Vector3, length: float, r: float, dur := 0.7) 
 		air.wind_wake(pos, dir, length, r, dur, _now)
 
 
+## The fx kit's ground mark (web kit.mark): a scorch | frost | wet | crack disc r m wide at (x, z) on the ground plane
+## there, eaten away over dur s (systems/marks/stains.gd). y: the blast's height. false = not drawn here: char, mud, a
+## mark that never fades, or a deck / bridge / roof under the blast (fx keeps its decal, which drapes over them).
+func stain(x: float, z: float, y: float, r: float, kind: String, dur: float) -> bool:
+	return stains != null and stains.lay(x, z, y, r, kind, dur, _now)
+
+
 # ---- events -------------------------------------------------------------------------------------------------------
 
 func _on_scorch(e) -> void:
@@ -593,7 +608,7 @@ func _on_fx_blast(e) -> void:
 func stats() -> Dictionary:
 	return {"size": N, "cell": CELL, "window_m": N * CELL, "paints": paints, "uploads": uploads, "fade_passes": fade_passes,
 		"active_tiles": _active.size(), "discs": _discs.size() / 6, "repaints": repaints, "blast_live": _blast_live,
-		"origin": Vector2(_ox * CELL, _oz * CELL), "shapes": air.count() if air else 0, "rect": _rect_sent,
+		"origin": Vector2(_ox * CELL, _oz * CELL), "shapes": air.count() if air else 0, "stains": stains.live(_now) if stains else 0, "rect": _rect_sent,
 		"blast_k": _blast.reduce(func(m, b): return maxf(m, b.w), 0.0), "earth": _earth_n, "deforms": _deforms.size() / 4}
 
 
@@ -610,3 +625,5 @@ func clear() -> void:
 	_dirty = true
 	if air:
 		air.clear()
+	if stains:
+		stains.clear()

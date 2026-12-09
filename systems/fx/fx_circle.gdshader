@@ -6,7 +6,8 @@
 // the layers into a 512 px canvas texture (white strokes + a 5 px blur at half alpha); here the same strokes are
 // distance fields in that canvas's pixel units, so the lines stay sharp at any size and need no texture.
 // Per slot, 4 RGBA32F texels of `data` (row = INSTANCE_ID): (birth, spin, draw s, seed) (colour linear, intensity)
-// (release time | -1e6 held, out s, out style 0 flare 1 collapse 2 fade, charge | -1) (layer mask, fill, alive, 0).
+// (release time | -1e6 held, out s, out style 0 flare 1 collapse 2 fade, -) (layer mask, fill, alive, tag 1 sigil);
+// a held circle's charge (0..1, -1 timed) is the instance custom data's x.
 // The instance basis: X and Z = the circle's plane axes x radius, Y = its normal.
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, skip_vertex_transform;
@@ -59,7 +60,8 @@ void vertex() {
 		}
 		// layer reveal (a pen drawing the circle): by charge when held, else by age; outer band first
 		vec4 th = vec4(0.0, 0.22, 0.45, 0.72);
-		vec4 rev = d2.w >= 0.0 ? clamp((vec4(d2.w) - th) / 0.26, 0.0, 1.0) : clamp((vec4(age) - th * draw_t * 0.9) / draw_t, 0.0, 1.0);
+		float chg = INSTANCE_CUSTOM.x;   // a held circle's charge (per instance: no texture upload per frame), -1 timed
+		vec4 rev = chg >= 0.0 ? clamp((vec4(chg) - th) / 0.26, 0.0, 1.0) : clamp((vec4(age) - th * draw_t * 0.9) / draw_t, 0.0, 1.0);
 		float m = d3.x;
 		vec4 bits = vec4(mod(m, 2.0), mod(floor(m / 2.0), 2.0), mod(floor(m / 4.0), 2.0), mod(floor(m / 8.0), 2.0));
 		v_rev = rev * bits;

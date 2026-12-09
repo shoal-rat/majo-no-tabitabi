@@ -7,7 +7,7 @@ const Specs := preload("res://systems/fx/specs.gd")
 const BURSTS := ["explosion", "explosion_big", "hit_fire", "hit_water", "hit_ice", "hit_wind", "hit_thunder", "hit_earth",
 	"hit_sun", "hit_moon", "hit_dark", "splash", "crown", "steam", "shatter_ice", "shatter_rock", "charge_done", "summon",
 	"clash", "clash_big", "dust", "spark", "leaves", "purify", "ignite", "embers", "crater", "wood_break", "magic_circle",
-	"feathers", "debris", "smoke", "snow"]
+	"feathers", "debris", "smoke", "snow", "sparkle_hang"]
 const EMITTERS := ["charge", "flames", "smoke", "steam", "rain", "hail", "sparks", "drips", "frost", "tornado",
 	"meteor_trail", "motes", "bubble", "embers"]
 
@@ -258,7 +258,9 @@ func run(t) -> void:
 	var sh0: int = fx.stats().shapes
 	var sg0: int = fx.ribbons.counts().segments
 	fx.burst("explosion_big", at, {"color": Color("ff7a2a")})
-	t.eq(fx.stats().shapes, sh0, "thermal explosion_big draws no fireball or dome")
+	t.eq(fx.stats().shapes, sh0 + 1, "thermal explosion_big draws no fireball or dome, only its shock ring (web K.shock)")
+	var shk = fx.shapes._live[fx.shapes._live.size() - 1]
+	t.ok(shk.node.basis.y.normalized().is_equal_approx(Vector3.UP) and absf(shk.radius - 5.0) < 0.01, "the shock faces the blast normal, 2.4 x 2.1 scale")
 	t.ok(fx.ribbons.counts().segments - sg0 >= 12, "it throws 12 ballistic impact trails (web fireVolumes impactTrails)")
 	# its bloom is flame cards (web flames.js burst): 3 fat tongues + 8 licking ones, gone after ~1.1 s
 	var bl0: int = fx.flames_mod.bloom_count()
@@ -330,6 +332,73 @@ func run(t) -> void:
 	for i in 40:
 		fx.step(0.05)
 	t.eq(fx.stats().circles, 0, "every circle ended")
+
+	# round 15 (web magic.js): the charge's held circles grow at the wand and under her, linger .45 s, and a cast
+	# flares them; the release at the wand (a shock ring, a flash), a big cast's gust and hanging sparkle
+	fx.clear()
+	var P = g.sys("player")
+	var pp: Vector3 = P.pos if P else at
+	var em = fx.emitter("charge", {"pos": pp + Vector3(0, 1.2, 0.3), "color": Color("ff7a2a")})
+	fx.step(0.05)
+	var nc: int = fx.stats().circles
+	t.ok(nc >= 1, "a charge holds a circle at the wand (and one under her on foot): %d" % nc)
+	t.ok(fx.gust_n >= 1 and fx.gust_at(pp + Vector3(0, 1.3, 0)).y > 0.0, "the charge's updraft lifts at her head")
+	for i in 20:
+		fx.step(0.05)
+	var hv = em.circles[0] if em.circles.size() > 0 else null
+	t.ok(hv != null and hv.charge > 1.0 and hv.radius > 0.85, "at full charge the wand circle is drawn on and grown (%.2f, %.2f m)" % [hv.charge if hv else -1.0, hv.radius if hv else -1.0])
+	em.remove()
+	fx.step(0.01)
+	t.eq(fx.gust_n, 0, "the updraft ends with the charge")
+	t.eq(fx.stats().circles, nc, "the charge circles linger for the cast")
+	var sp1: int = fx.stats().circles_spawned
+	g.emit("spell:cast", {"caster": "player", "spell": "fire", "form": "big", "pos": pp + Vector3(0, 1.2, 0.3), "dir": Vector3(0, 0, 1), "team": "player"})
+	t.eq(fx.stats().circles_spawned, sp1, "the cast flares the lingering circles instead of new ones")
+	t.ok(fx.gust_n == 1, "a big release: the rush of air under her")
+	t.ok(fx.stats().shapes >= 2, "the wand's shock ring and the column of light (%d)" % fx.stats().shapes)
+	for i in 30:
+		fx.step(0.05)
+	t.eq(fx.stats().circles, 0, "flared out")
+	var em2 = fx.emitter("charge", {"pos": pp + Vector3(0, 1.2, 0.3)})
+	fx.step(0.1)
+	em2.stop()
+	for i in 15:
+		fx.step(0.05)
+	t.eq(fx.stats().circles, 0, "no cast: the lingering circles fold away after .45 s")
+
+	# projectile bodies (web magic.js projStart): a fireball trails flight mantles, an ice lance flies as a frost prism;
+	# they follow it and fade out .06 s after it is gone
+	var S = g.sys("spells")
+	if S and S.get("proj"):
+		var pf = S.proj.spawn({"el": "fire", "shape": "orb", "pos": at + Vector3(0, 2, 0), "vel": Vector3(0, 0, -20), "size": 0.38, "life": 3.0})
+		var pi = S.proj.spawn({"el": "ice", "shape": "lance", "pos": at + Vector3(2, 2, 0), "vel": Vector3(0, 0, -40), "size": 0.55, "life": 3.0})
+		fx.step(0.016)
+		var nb: int = fx.stats().bodies
+		t.ok(nb == (4 if fx.q < 0.6 else 9), "a fireball's mantles and a lance's prism (%d bodies)" % nb)
+		t.ok(fx.bodies._node.visible and fx.bodies._mm.visible_instance_count == nb, "one MultiMesh draws them")
+		S.proj.release(pf, "test")
+		S.proj.release(pi, "test")
+		for i in 6:
+			fx.step(0.02)
+		t.eq(fx.stats().bodies, 0, "bodies gone after their projectile")
+	# the web's sigil is the layered circle (fx.js circleOpts): it draws on, turns and fades
+	var sg2 = fx.sigil(at, {"radius": 3.0, "dur": 0.0})
+	t.ok(sg2 != null and sg2.alive and fx.stats().sigils == 1, "a held sigil is a circle handle")
+	sg2.remove()
+	fx.step(0.35)
+	fx.burst("summon", at, {})
+	t.eq(fx.stats().sigils, 1, "a recipe's sigil step draws a circle")
+	for i in 40:
+		fx.step(0.05)
+	t.eq(fx.stats().sigils, 0, "sigils folded away")
+	# idle fx draws nothing: every fx mesh hidden once its effects are over (the last smoke cards of a bloom: 3 s)
+	for i in 60:
+		fx.step(0.05)
+	var drawn := []
+	for c in fx.root.get_children():
+		if c is GeometryInstance3D and c.visible:
+			drawn.append(c.name)
+	t.eq(drawn, [], "idle fx: no visible mesh (no draw)")
 
 	# shake drives the camera hook and decays; sky flash is safe
 	var cs = g.sys("camera")

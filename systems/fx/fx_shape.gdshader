@@ -8,7 +8,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 uniform float now = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 instance uniform vec4 color = vec4(1.0);              // rgb linear x intensity, a = alpha
-instance uniform vec4 prm = vec4(2.0, 0.0, 0.0, 0.0); // fresnel power (< 0: a hot core instead of a rim), kind (0 sphere 1 dome 2 cone 3 column 4 ring 5 disc), spin rad/s, seed
+instance uniform vec4 prm = vec4(2.0, 0.0, 0.0, 0.0); // fresnel power (< 0: a hot core instead of a rim; a ring: its band width / radius), kind (0 sphere 1 dome 2 cone 3 column 4 ring 5 disc), spin rad/s, seed
 instance uniform float age = 0.0;                     // 0..1 over a timed shape's life (0 while held)
 
 varying vec3 v_obj;
@@ -50,7 +50,8 @@ void fragment() {
 		float ang = atan(q.y, q.x);
 		float ripple = 0.8 + 0.2 * sin(ang * 7.0 + now * prm.z + prm.w * 10.0);
 		if (kind < 4.5) {
-			float d = (r - 0.84) / 0.09;
+			float w = clamp(prm.x, 0.02, 1.0);
+			float d = (r - (1.0 - 0.5 * w)) / (0.28 * w);
 			a = exp(-d * d) * ripple + 0.08 * sst(0.9, 0.3, r);
 		} else {
 			a = pow(max(0.0, 1.0 - r), 1.4) * ripple;

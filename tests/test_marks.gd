@@ -131,6 +131,22 @@ func run(t) -> void:
 	mk._process(3.5)
 	t.ok(not mk.stats().blast_live, "the blasts end")
 
+	# the fx kit's ground marks (web kit.mark): an eroding disc on the land's plane, gone after its life; char and
+	# marks that never fade stay fx decals; a blast's recipe mark lands here, not in fx's decals
+	t.ok(mk.stain(x, z, gy + 0.6, 2.2, "scorch", 9.0), "a scorch stain is laid")
+	t.ok(not mk.stain(x, z, gy, 2.0, "char", 9.0) and not mk.stain(x, z, gy, 2.0, "scorch", 0.0), "char / no life: not a stain")
+	t.eq(mk.stats().stains, 1, "one stain lives")
+	var p: Vector4 = mk.stains._bed(x, z, 2.2, gy)
+	t.ok(p.y > 0.5 and absf(p.w - gy) < 1.5, "its plane lies on the land (up %.2f, %.2f m from the ground)" % [p.y, p.w - gy])
+	mk._process(9.5)
+	t.eq(mk.stats().stains, 0, "eaten away after its life")
+	var fxs = g.sys("fx")
+	if fxs:
+		var m0: int = fxs.stats().marks
+		fxs.burst("explosion_big", Vector3(x, gy + 0.95, z), {"color": Color("ff6a14"), "scale": 1.0, "power": 1.5})
+		t.eq(mk.stats().stains, 1, "a fire blast 0.95 m over the ground leaves its scorch (web near(): within 1.6 m)")
+		t.eq(fxs.stats().marks, m0, "as a stain, no decal")
+
 	mk.clear()
 	await t.frames(2)
 	t.eq(mk.stats().active_tiles, 0, "clear empties the map")

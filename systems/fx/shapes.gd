@@ -1,7 +1,9 @@
 extends RefCounted
 ## fx shapes: soft additive fresnel meshes (web src/fx/shapes.js) — shock domes, fireballs, the moon bubble shell,
 ## tornado funnels, light pillars, flat rings and discs. One shared material (fx_shape.gdshader); colour, alpha and
-## look per instance. Each shape grows and fades over its life (life 0 = it stays until removed).
+## look per instance. Each shape grows (from grow0 .35 to grow) and fades over its life (life 0 = it stays until
+## removed). o.up turns the shape's axis (a ring facing the line of a cast: web kit.shock); a ring's band is o.width of
+## its radius wide (.32).
 
 const FX_LAYER := 1 << 19      # render layer 20: every fx mesh (decals skip it)
 
@@ -20,6 +22,7 @@ class Shape:
 	var birth := 0.0
 	var life := 0.0
 	var grow := 1.0
+	var grow0 := 0.35
 	var spin := 0.0
 	var out_at := INF
 	var out_dur := 0.3
@@ -168,14 +171,21 @@ func add(o: Dictionary, col: Color) -> Shape:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 	mi.visible = true
-	mi.rotation = Vector3.ZERO
+	mi.basis = Basis()
+	var up = o.get("up")
+	if up is Vector3 and (up as Vector3).length_squared() > 1e-8:
+		var y: Vector3 = (up as Vector3).normalized()
+		if y.dot(Vector3.UP) < 0.9999:
+			mi.basis = Basis(Quaternion(Vector3.UP, y)) if y.dot(Vector3.UP) > -0.9999 else Basis(Vector3.RIGHT, PI)
 	mi.set_instance_shader_parameter("age", 0.0)
 	h.node = mi
 	h.birth = now
 	h.life = maxf(0.0, float(o.get("life", 0.0)))
 	h.grow = float(o.get("grow", 1.0))
+	h.grow0 = float(o.get("grow0", 0.35))
 	h.spin = float(o.get("spin", 0.0))
-	mi.set_instance_shader_parameter("prm", Vector4(FRESNEL[kind], KINDS[kind], SPIN[kind] * (1.0 + absf(h.spin)), randf()))
+	var fr: float = float(o.get("width", 0.32)) if kind == "ring" else FRESNEL[kind]
+	mi.set_instance_shader_parameter("prm", Vector4(fr, KINDS[kind], SPIN[kind] * (1.0 + absf(h.spin)), randf()))
 	h.pos = o.get("pos", Vector3.ZERO)
 	h.height = float(o.get("height", 1.0))
 	h.radius = float(o.get("radius", 1.0))
@@ -209,7 +219,7 @@ func _animate(h: Shape, dt: float) -> bool:
 			return false
 		if h.node:
 			h.node.set_instance_shader_parameter("age", t)
-		g = lerpf(0.35, h.grow, 1.0 - pow(1.0 - t, 3.0))
+		g = lerpf(h.grow0, h.grow, 1.0 - pow(1.0 - t, 3.0))
 		k = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.35, 1.0, t))
 	if now >= h.out_at:
 		var ok := 1.0 - (now - h.out_at) / maxf(h.out_dur, 1e-3)
@@ -218,7 +228,7 @@ func _animate(h: Shape, dt: float) -> bool:
 			return false
 		k *= ok
 	if h.spin != 0.0 and h.node:
-		h.node.rotate_y(h.spin * dt)
+		h.node.rotate_object_local(Vector3.UP, h.spin * dt)
 	h._scale(g)
 	h._look(k)
 	return true

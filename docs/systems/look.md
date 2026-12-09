@@ -194,6 +194,13 @@ roots' darkness is in the colour only; the indirect is × 0.85 wherever the sun 
 and cloud shadow and the faces turned from the sun). A blade's normal starts from the ground's (web gGround `tn`),
 rounded over its clump toward the tip, so a hillside's grass takes the same light as the painted terrain past the
 rings (round 12; before, every blade shaded as on flat ground). Wind gusts travel in bands about 140 m apart.
+Height (web gGround `reach` / `lane`, blade `bh`; round 15): the long leaves grow between the meadow's flower ribbons
+(`tall` = smoothstep(.12, .85, (1 − ribbon) × .8 + n2 × .27), the ribbon of `meadow_ribbon`), the turf in a ribbon
+stays low (0.48 against 1.23); a soft field noise (1.9 m, × 0.82–1.18) varies it from clump to clump; and within 3 m
+a blade that would reach the camera's height shrinks to as little as a tenth (web `eyeLevel`), so the lens stays clear
+and the near blades do not stand over the ground around them. Before round 15 a 37 m fbm decided `tall`, so the
+blades stood tall in the web's turf ribbons. Not ported: the clump's radial falloff (1.12 − 0.3 × the blade's distance
+from its clump centre; the patch keeps no such distance) and the low basal leaves.
 `grass_range` and `flora_density` in the tier cut rings and scale blades.
 
 **Wild flowers.** The web's meadow sprays (flora/meadowFlowers.js, grass.js flowerRings) ride on the grass rings:
@@ -245,9 +252,11 @@ them a far crown thinned to a lace of holes. A card takes its light and shadow a
 normal (`LIGHT_VERTEX`, web VERT_BILL_WP), so shadow-map edges do not run across it. Knobs as the web's `flora`
 material: translucency .55 on every part (trunks too), bark rim .055, wrap .4. The painted crowns are the web's
 (procgen.js broadTree with the broadleaf tile, and the conifers' tiers; not birch, willow, maple or ginkgo, which are
-specimen trees) and take the needle look (rim .04, wrap .57, trans .24): the web gives its painted broadleaf
-LEAF_LOOK (.28 / .55 / .75), but that read 15–20 levels too light in the deep wood, the meadow and the city against
-the web captures, so `Look.PAINTED_LOOK` stays. The specimen crowns take .13 / .55 / .48, the hawthorn its own,
+specimen trees). The conifers' tiers take the needle look (rim .04, wrap .57, trans .24, `Look.PAINTED_LOOK`). The
+painted broadleaf take the web's LEAF_LOOK (.28 / .55 / .75) when the bake carries their clumps: crownPlane gives them
+the web's darker cores (round 15: grey_lane's canopy d 29.6 → 7.3 against the needle look). With an older bake they
+keep the needle look; LEAF_LOOK on the bake's own shade read 15–20 levels too light. The specimen crowns take
+.13 / .55 / .48, the hawthorn its own,
 other leaves .28 / .55 / .75 (`Look.LEAF_LOOKS`); fern, flower, reed and berry atlases their second colour
 (`FLORA_COL2`). The site trees' rows are typed toon in the bake (named `flora`) and went through the toon path until
 round 14, which read the birch's bark map (data: R shade, G 1) as a colour: yellow-green trunks. They take the flora
@@ -258,12 +267,18 @@ face and both editions light it on the turned normal, but Godot's SSAO reads tha
 buried the trunk in its own occlusion (the web's GTAO works from depth alone). The buffer takes the outward normal,
 `light()` turns it back (`v_back`): the cottage birch 84,80,72 → 167,152,132 (web 162,146,128), grey_lane's
 right_mid d 18.6 → 16.3.
-The unpainted crowns (the specimen trees, broad5, the bushes, the site birches, maples and ginkgos) take the web's
-crown volume (VERT_CROWN; round 14): each card corner the crown ellipsoid's normal there (0.86, its own 0.14, up 0.1)
-and its tone, the vertex colour's hue times a lit top, a shaded underside and a darker, cooler core (CORE_LEAF
-0.8 / 0.88 / 1.05). Centre and radii from protos.json (`crown`), the site trees' from their row (`fCrown`,
-`fCrownR`). The bake keeps no clump centres (`aLeaf`), so the web's per-clump lit top enters at its mean (0.875) and
-the painted crowns keep their own shade (the web's `crownPlane` needs them). girl_close trees d 41.1 → 39.9.
+The leaf cards take the web's crown volume (VERT_CROWN; round 14): each card corner the crown ellipsoid's normal there
+(0.86, its own 0.14, up 0.1) and its tone. Centre and radii from protos.json (`crown`), the site trees' from their row
+(`fCrown`, `fCrownR`). The unpainted crowns (the specimen trees, broad5, the bushes, the site birches, maples and
+ginkgos) take the vertex colour's hue times a lit top, a shaded underside, a darker, cooler core (CORE_LEAF 0.8 / 0.88
+/ 1.05) and each clump's own lit top (the corner's height over its clump centre). The painted broadleaf crowns take the
+web's `crownPlane`: one flat value per clump by where its centre sits in the crown, lighter outside and on top, the
+core cooler and darker. Every leaf part's clump drifts in hue (±14° about the grey axis) and value (0.92–1.08) by its
+phase and the plant's (web `aFx.z`; here a hash of the instance's origin), so a crown is a range of neighbouring
+greens. The clumps come from the bake (round 15, `tools/bake/page.js`: web `aLeaf` as CUSTOM0, the vertex colour's
+green as CUSTOM1.x, so the shader can divide the vertex shade back out of COLOR, which carries the instance tint;
+`Look._mesh_colours` sees CUSTOM0 and sets `has_leaf`). With an older bake the clump term enters at its mean (0.875),
+the painted crowns keep their own shade and nothing drifts.
 
 **Surface detail (web veilhook FRAG_DETAIL, `mv_surface`).** Trunks take the web's bark, boulders, cliffs and moss
 rock, dry walls rock, fences wood, hay bales paint (`Look.SURFACES` kind → layer, metres per tile, amplitude, bump,

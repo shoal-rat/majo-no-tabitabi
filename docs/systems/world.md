@@ -49,7 +49,10 @@ Instanced props: colour = instance colour, custom = 0.
 
 Foliage cards: the web draws tree crowns and bushes as camera-facing cards (`aCard` = corner, size, spin; the vertex
 shader turns them). The bake moves each corner by its card offset in the object XY plane and keeps the offset in UV2,
-so `flora_card.gdshader` can turn the card to the camera again (40 card parts).
+so `flora_card.gdshader` can turn the card to the camera again (40 card parts). Every proto part with leaf clumps (web
+procgen.js `aLeaf`: the clump's centre in model space and its phase) keeps them as TEXCOORD_2 (x, y) and TEXCOORD_3
+(z, phase), with the vertex colour's green as TEXCOORD_4 (Godot imports them as CUSTOM0 and CUSTOM1.x; since round 15,
+docs/systems/look.md "Baked flora").
 
 ## Runtime (`systems/world/world.gd`)
 

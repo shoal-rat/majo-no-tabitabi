@@ -7,6 +7,7 @@ extends Node
 ##   flames(max) -> handle         instanced flame cards for many cells: set_cell(i, pos, size, strength), count
 ##   ring(pos, o)  sigil(pos, o)   expanding ground ring / layered rune circle (draped)
 ##   circle(pos, o) -> handle      the web's layered rune circle facing any way (circles.gd; every spell:cast draws its own)
+##   gust(pos, dir, strength, dur, radius) -> handle   a visual-only puff of wind (hair, robe); gust_at(pos) reads them
 ##   decal(o) -> handle            persistent draped field look (puddle charged icesheet frost mud lava steam scorch char disc)
 ##   mark(x, z, r, kind, s)  unmark(x, z, r)   cheap persistent ground marks (pooled, capped by quality)
 ##   bolt(from, to, o)  beam(o)  trail(o)       lightning, beams, ribbons behind bolts
@@ -25,6 +26,7 @@ const Shapes := preload("res://systems/fx/shapes.gd")
 const FlamesMod := preload("res://systems/fx/flames.gd")
 const Lights := preload("res://systems/fx/lights.gd")
 const Circles := preload("res://systems/fx/circles.gd")
+const Bodies := preload("res://systems/fx/bodies.gd")
 
 ## Element colours (web book.js).
 const ELEMENT_COLOR := {
@@ -34,7 +36,25 @@ const ELEMENT_COLOR := {
 	"dark": Color("#8a3cff"),
 }
 const FAR := 140.0            # particles past this (x the burst's reach) are skipped
+const CHARGE_T := 0.9         # web magic.js charge: the circles draw on over .9 s (the spell's charge time)
+const GUSTS := 8
 const UP := Vector3.UP
+
+
+## A visual-only puff of wind (web fx.duel.gust → elements addWind {kind: "gust", visual: true}): actors' hair, robe and
+## cape lean into it (F.gust_at); nothing is pushed. pos / dir / strength settable; dur INF = until removed.
+class Gust:
+	extends RefCounted
+	var pos := Vector3.ZERO
+	var dir := Vector3.UP
+	var strength := 9.0
+	var radius := 3.5
+	var dur := 0.9
+	var t := 0.0
+	var removed := false
+
+	func remove() -> void:
+		removed = true
 
 
 class Emitter:
@@ -48,6 +68,11 @@ class Emitter:
 	var radius := 0.0
 	var _fx
 	var _layers: Array = []   # [Parts.Slot, base rate]
+	var charge_t := -1.0      # a charge (>= 0): its circles and updraft grow with it (web magic.js charge)
+	var color := Color("ffe6a8")
+	var circles: Array = []   # the charge's [wand circle, ground circle] handles (null when no slot / not on foot)
+	var gust = null
+	var full := false
 	var _pos := Vector3.INF
 	var _rate := -1.0
 	var _on := true
@@ -72,7 +97,12 @@ var shapes
 var flames_mod
 var lights
 var circles
+var bodies
 var q := 1.0
+## live gusts (actors skip gust_at while 0)
+var gust_n := 0
+var _gusts: Array = []
+var _charges: Array = []
 var _emitters: Array = []
 var _ends := PackedFloat32Array()
 var _end_head := 0
@@ -116,6 +146,8 @@ func _build() -> void:
 	lights.setup(root)
 	circles = Circles.new()
 	circles.setup(root, q)
+	bodies = Bodies.new()
+	bodies.setup(root, q)
 	G.on("spell:cast", _on_cast)
 	_ends.resize(256)
 	var cl := CanvasLayer.new()
@@ -152,6 +184,14 @@ func step(dt: float) -> void:
 	flames_mod.update(now)
 	lights.update(now)
 	circles.update(now)
+	var S = G.sys("spells")
+	var pj = S.get("proj") if S != null else null
+	bodies.watch(pj.list if pj != null else null)
+	bodies.update(now, dt)
+	for e in _charges:
+		_charge_step(e, dt)
+	if gust_n > 0:
+		_gust_step(dt)
 	_sync_emitters()
 	if _later.size() > 0:
 		var i := _later.size() - 1
@@ -243,6 +283,9 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 		on_screen = dist < reach * 2.5 + 4.0 or cam.is_position_in_frustum(at)
 	var gy := Ground.ground_y(at.x, at.z, at.y)
 	var grounded := bool(o.get("grounded", absf(at.y - gy) < 0.8 * maxf(1.0, sc)))
+	# web recipes.js near(): the kit's ground marks lie under a blast within 1.6 m (x scale) of the ground, as a crater
+	# dug under it a moment before (its ground then lower than `grounded` allows) still leaves its scorch
+	var near_g := absf(at.y - gy) < 1.6 * maxf(1.0, sc)
 	var dir: Vector3 = o.get("dir", Vector3.ZERO) if o.get("dir") is Vector3 else Vector3.ZERO
 	var normal := UP
 	if o.get("normal") is Vector3 and o.normal.length_squared() > 1e-6:
@@ -271,7 +314,8 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 		var at_k := op.find("@")
 		if at_k >= 0:
 			var fl := op.substr(at_k + 1)
-			if (fl.contains("g") and not grounded) or (fl.contains("t") and not thermal) or (fl.contains("n") and thermal):
+			if (fl.contains("g") and not (near_g if op.begins_with("mark") else grounded)) or (fl.contains("t") and not thermal) \
+					or (fl.contains("n") and thermal):
 				continue
 			op = op.substr(0, at_k)
 		match op:
@@ -325,10 +369,23 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 			"sigil":
 				if dist > FAR:
 					continue
-				ground.sigil(Vector3(at.x, gy, at.z) if grounded else at, float(st[1]) * sc, _step_col(st[2], has_col, ccol), float(st[3]), 2.6)
+				# web X.sigil: the layered circle (circles.js) flat on the ground, else facing the burst's normal
+				circles.sigil(Vector3(at.x, gy + 0.07, at.z) if grounded else at, UP if grounded else normal, float(st[1]) * sc,
+					_step_col(st[2], has_col, ccol), float(st[3]), (float(st[4]) if st.size() > 4 else 1.0) * 1.3, 0.7)
 				end = maxf(end, now + float(st[3]))
 			"mark":
-				ground.mark(at.x, at.z, float(st[1]) * sc, st[2], 1.0, float(st[3]))
+				# the kit's eroding disc (systems/marks stains, web kit.mark) where the marks system draws the kind
+				var mk = G.sys("marks")
+				if not (mk and mk.has_method("stain") and mk.stain(at.x, at.z, at.y, float(st[1]) * sc, st[2], float(st[3]))):
+					ground.mark(at.x, at.z, float(st[1]) * sc, st[2], 1.0, float(st[3]))
+			"shock":
+				# web thermalBlast K.shock(P0, sc 2.4, {up: normal, dur .28, width .055, I .8}): drawn round the burst
+				# whether or not it sits on the ground (the client's flat ground ring needed the 0.8 m test)
+				if not do_parts:
+					continue
+				shapes.add({"kind": "ring", "pos": at, "up": normal, "radius": float(st[1]) * sc, "life": float(st[3]),
+					"width": float(st[4]), "grow0": 0.25, "grow": 1.0, "alpha": float(st[5]) * 0.625}, _step_col(st[2], has_col, ccol))
+				end = maxf(end, now + float(st[3]))
 			"shape":
 				if not do_parts:
 					continue
@@ -385,6 +442,10 @@ func emitter(name: String, o := {}) -> Object:
 	e.pos = o.get("pos", Vector3.ZERO) if o.get("pos") is Vector3 else Vector3.ZERO
 	e.rate = float(o.get("rate", 1.0))
 	e.active = bool(o.get("active", true))
+	if name == "charge" and _ready_ok:
+		e.charge_t = 0.0
+		e.color = _col(o.get("color"), Color("ffe6a8"))
+		_charges.append(e)
 	if not _ready_ok:
 		e.removed = true
 		e.stopped = true
@@ -454,6 +515,8 @@ func emitter(name: String, o := {}) -> Object:
 
 
 func _emitter_end(e: Emitter, kill: bool) -> void:
+	if e.charge_t >= 0.0:
+		_charge_end(e)
 	for l in e._layers:
 		parts.drop(l[0], kill)
 	e._layers.clear()
@@ -502,7 +565,10 @@ func ring(pos: Vector3, o := {}) -> void:
 	ground.ring(pos, float(o.get("radius", 4.0)), _col(o.get("color"), Color.WHITE), float(o.get("dur", 0.5)), float(o.get("delay", 0.0)), float(o.get("width", 0.16)), float(o.get("intensity", 1.0)) * 2.6)
 
 
-func sigil(pos: Vector3, o := {}) -> Object:
+## web fx.sigil: the layered rune circle flat on the ground under pos (o.y: at that height), drawing itself on, turning
+## and fading (circles.gd sigil). o: radius 2, color or el, dur 1.5 (0 = held: remove() it), intensity 1, spin .7.
+## Returns the circle's handle when held, else true; null without a slot.
+func sigil(pos: Vector3, o := {}):
 	if o == null:
 		o = {}
 	if not _ready_ok:
@@ -510,7 +576,9 @@ func sigil(pos: Vector3, o := {}) -> Object:
 	var def := Color("#ffd98a")
 	if o.get("el") is String and ELEMENT_COLOR.has(o.el):
 		def = ELEMENT_COLOR[o.el]
-	return ground.sigil(pos, float(o.get("radius", 2.0)), _col(o.get("color"), def), float(o.get("dur", 1.5)), float(o.get("intensity", 1.0)) * 2.6)
+	var y := float(o.y) if o.has("y") else _ground_y(pos.x, pos.z, pos.y) + 0.07
+	return circles.sigil(Vector3(pos.x, y, pos.z), UP, float(o.get("radius", 2.0)), _col(o.get("color"), def), float(o.get("dur", 1.5)),
+		float(o.get("intensity", 1.0)) * 1.3, float(o.get("spin", 0.7)) * 1.1)
 
 
 ## The web's layered magic circle (circles.js) anywhere, facing o.normal (or o.dir; default up). o: radius 1, color
@@ -548,20 +616,47 @@ func _ground_y(x: float, z: float, y: float) -> float:
 	return y
 
 
+## web magic.js onCast: the circles (circles.cast: a charge's lingering ones flare), then the release at the wand — a
+## shock ring round the hand facing the cast and a short flash — and the element's signature there (fire: a small bloom
+## of flame cards; thunder: two or three short arcs; wind and ice draw theirs in systems/marks). A big cast at her feet
+## adds a thin shock ring running out, a ring of dust, a column of light, the rush of air that lifts her hair and robe,
+## and sparkle hanging in the air at the wand.
 func _on_cast(e) -> void:
-	if not _ready_ok or not (e is Dictionary):
+	if not _ready_ok or not (e is Dictionary) or not (e.get("pos") is Vector3):
 		return
 	var cam := _cam()
-	var F = circles.cast(e, cam.global_position if cam else (e.get("pos") if e.get("pos") is Vector3 else Vector3.ZERO), _ground_y)
+	var P: Vector3 = e.pos
+	var F = circles.cast(e, cam.global_position if cam else P, _ground_y)
+	var sp := str(e.get("spell", ""))
+	if sp == "guard" or sp == "charm" or (cam and cam.global_position.distance_to(P) > Circles.FAR):
+		return
+	var el := "sun" if sp in ["shikigami", "kinkan"] else sp
+	if not Circles.COL.has(el):
+		return
+	var big := str(e.get("form", "")) == "big" or sp == "shikigami" or sp == "kinkan"
+	var col := Color.hex((int(Circles.COL[el]) << 8) | 0xff)
+	var D: Vector3 = e.dir if e.get("dir") is Vector3 and (e.dir as Vector3).length_squared() > 1e-8 else UP
+	D = D.normalized()
+	# the release (web K.shock(P, big ? 1.1 : .6, col, {up: D, dur: big ? .35 : .22, width: .3, I: 2}), fx.flash)
+	shapes.add({"kind": "ring", "pos": P, "up": D, "radius": 1.1 if big else 0.6, "life": 0.35 if big else 0.22,
+		"width": 0.3, "grow0": 0.25, "grow": 1.0, "alpha": 1.25}, col)
+	lights.flash_cd(P, col, 40.0 if big else 14.0, 0.3 if big else 0.16, 9.0 if big else 5.0)
+	match el:
+		"fire":   # web combustion.bloom at the hand (flame cards: elements/flames.js burst)
+			flames_mod.bloom(P, D, 0.58 if big else 0.29, false, q)
+		"thunder":   # web fx.lightning to 2 / 3 points .6-1.3 m round the hand, no impact, no branches, .12 s
+			for i in 3 if big else 2:
+				var d := Vector3(randf_range(-1.0, 1.0), randf_range(-0.2, 1.0), randf_range(-1.0, 1.0)).normalized()
+				ribbons.bolt(P, P + d * randf_range(0.6, 1.3), col, 0.1, 0.12, 0, 2.0)
 	if F is Vector3:
-		# web magic.js onCast, a big release under her: a thin shock ring running out, a ring of dust kicked off the
-		# ground, a column of light rising through her
-		var sp := str(e.get("spell", ""))
-		var el := "sun" if sp in ["charm", "guard", "shikigami", "kinkan"] else sp
-		var col := Color.hex((int(Circles.COL[el]) << 8) | 0xff) if Circles.COL.has(el) else Color.WHITE
+		# a big release under her (her feet: the ground circle's centre)
 		ring(F, {"radius": 2.6, "color": col, "dur": 0.45, "delay": 0.08, "width": 0.06, "intensity": 0.5})
 		burst("dust_ring", F, {"scale": 0.9})
 		shape({"kind": "column", "pos": F, "radius": 0.65, "height": 2.2, "color": col, "alpha": 0.8, "life": 0.5, "grow": 1.1})
+		# hair and robe lift in the rush of the release (web fx.duel.gust(F + 1 m up, (-D.x .55, .85, -D.z .55), 11, .9,
+		# 3.2)); sparkle hangs in the air after it
+		gust(F + UP, Vector3(-D.x * 0.55, 0.85, -D.z * 0.55), 11.0, 0.9, 3.2)
+		burst("sparkle_hang", P, {"color": col, "scale": 1.0})
 
 
 func _exit_tree() -> void:
@@ -736,6 +831,14 @@ func clear() -> void:
 	flames_mod.clear()
 	lights.clear()
 	circles.clear()
+	bodies.clear()
+	for e in _charges:
+		e.charge_t = -1.0
+	_charges.clear()
+	for g in _gusts:
+		g.removed = true
+	_gusts.clear()
+	gust_n = 0
 	for i in _ends.size():
 		_ends[i] = 0.0
 	_trauma = 0.0
@@ -757,9 +860,124 @@ func stats() -> Dictionary:
 	var gc: Dictionary = ground.counts()
 	var rc: Dictionary = ribbons.counts()
 	return {
-		"bursts": live, "emitters": _emitters.size(), "decals": gc.decals, "marks": gc.marks, "sigils": gc.sigils,
+		"bursts": live, "emitters": _emitters.size(), "decals": gc.decals, "marks": gc.marks, "sigils": gc.sigils + circles.sigils(),
 		"rings": gc.rings, "lights": lights.counts(), "shapes": shapes.counts(), "flames": flames_mod.counts(),
 		"beams": rc.beams, "segments": rc.segments, "particles_live": pc.particles, "particle_nodes": pc.nodes,
 		"particle_busy": pc.busy, "particle_held": pc.held, "particle_fires": pc.fires, "decal_nodes": gc.nodes, "shake": _trauma,
-		"circles": circles.live(), "circles_spawned": circles.spawned,
+		"circles": circles.live(), "circles_spawned": circles.spawned, "bodies": bodies.count(), "gusts": gust_n,
 	}
+
+
+# ---- the charge (web magic.js charge) ------------------------------------------------------------------------------
+
+## A charge emitter's circles: one grows at the wand facing her aim (its layers drawing on as the charge builds), on
+## foot a ground circle under her from a third of the way, and an updraft at her feet lifts her hair and robe.
+func _charge_step(e: Emitter, dt: float) -> void:
+	e.charge_t += dt
+	var k := minf(1.0, e.charge_t / CHARGE_T)
+	var P = G.sys("player")
+	var pp: Vector3 = P.pos if P != null and P.get("pos") is Vector3 else e.pos
+	var near: bool = P != null and e.pos.distance_squared_to(pp) < 9.0
+	var D := Vector3.ZERO
+	var S = G.sys("spells") if near else null
+	if S != null and S.get("aim") is Dictionary and S.aim.get("dir") is Vector3:
+		D = S.aim.dir
+	if D.length_squared() < 1e-6:
+		var cam := _cam()
+		D = -cam.global_transform.basis.z if cam else Vector3(0, 0, 1)
+	D = D.normalized()
+	if e.circles.is_empty():   # once per charge
+		var v = circle(e.pos, {"normal": D, "radius": 0.45, "color": e.color, "handle": true, "charge": 0.0, "spin": 1.7,
+			"intensity": 1.45, "layers": 15})
+		var g = null
+		if near and not bool(P.get("on_broom")) and pp.y - _ground_y(pp.x, pp.z, pp.y) < 1.5:
+			g = circle(pp, {"ground": true, "radius": 1.3, "color": e.color, "handle": true, "charge": 0.0, "spin": 0.8,
+				"intensity": 0.95, "layers": 15})
+		e.circles = [v if v is Object else null, g if g is Object else null]
+		if P != null:
+			e.gust = gust(pp, UP, 2.0, INF, 2.6)
+	var ee := 1.0 - (1.0 - k) * (1.0 - k)
+	var v = e.circles[0]
+	var g = e.circles[1]
+	if v != null:
+		v.pos = e.pos + D * (0.62 + 0.18 * ee) + Vector3(0.0, 0.06, 0.0)
+		v.normal = D
+		v.radius = 0.42 + 0.48 * ee
+		v.charge = k * 1.04
+	if g != null:
+		g.pos = Vector3(pp.x, _ground_y(pp.x, pp.z, pp.y) + 0.07, pp.z)
+		g.radius = 1.25 + 1.05 * ee
+		g.charge = maxf(0.0, (k - 0.3) / 0.7) * 1.04
+	if e.gust != null:
+		e.gust.pos = pp
+		e.gust.strength = 2.0 + 7.0 * ee
+	if k >= 1.0 and not e.full:
+		e.full = true
+		if v != null:
+			v.set_intensity(1.85)
+		if g != null:
+			g.set_intensity(1.15)
+
+
+## The charge ends: its circles linger for the cast (circles.linger), else fold away; the updraft stops.
+func _charge_end(e: Emitter) -> void:
+	_charges.erase(e)
+	e.charge_t = -1.0
+	for h in e.circles:
+		if h != null and not circles.linger(h):
+			h.release("collapse", 0.22)
+	e.circles.clear()
+	if e.gust != null:
+		e.gust.remove()
+		e.gust = null
+
+
+# ---- gusts (web fx.duel.gust: a visual-only wind field) ------------------------------------------------------------
+
+## A visual gust: pos, dir, strength (m/s at the centre), dur (s; INF until removed), radius (m).
+func gust(pos: Vector3, dir := Vector3.UP, strength := 9.0, dur := 0.9, radius := 3.5) -> Gust:
+	var g := Gust.new()
+	g.pos = pos
+	g.dir = dir.normalized() if dir.length_squared() > 1e-8 else UP
+	g.strength = strength
+	g.dur = dur
+	g.radius = radius
+	if not _ready_ok:
+		g.removed = true
+		return g
+	if _gusts.size() >= GUSTS:
+		_gusts[0].removed = true
+		_gusts.remove_at(0)
+	_gusts.append(g)
+	gust_n = _gusts.size()
+	return g
+
+
+## The visual gusts at a point, m/s (web weather.js addField, kind gust): within the radius, strongest at the centre,
+## rising over .6 s, flaring up and fading over its life. Zero when none is near.
+func gust_at(p: Vector3) -> Vector3:
+	var out := Vector3.ZERO
+	for g in _gusts:
+		var r2: float = g.radius * g.radius
+		var d2: float = p.distance_squared_to(g.pos)
+		if d2 >= r2 or g.removed:
+			continue
+		var env := minf(1.0, g.t / 0.6)
+		var life := 1.0
+		if g.dur != INF:
+			env *= 1.0 - smoothstep(g.dur - 1.0, g.dur, g.t)
+			life = maxf(0.0, 1.0 - g.t / g.dur)
+		out += g.dir * g.strength * (1.0 - sqrt(d2 / r2)) * env * (0.35 + 0.65 * life)
+	return out
+
+
+func _gust_step(dt: float) -> void:
+	var i := _gusts.size() - 1
+	while i >= 0:
+		var g: Gust = _gusts[i]
+		g.t += dt
+		if g.removed or g.t >= g.dur:
+			g.removed = true
+			_gusts.remove_at(i)
+		i -= 1
+	gust_n = _gusts.size()

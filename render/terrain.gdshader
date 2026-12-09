@@ -66,6 +66,7 @@ const float TR_NEAR = 40.0;                       // web TR_NEAR on high: two ti
 const vec3 ROCK_MOSS = vec3(0.1588, 0.3232, 0.0723);   // web lin(0x6f9a4c): moss on the lips and streaks of the rock
 const vec3 GRASS_TOP = vec3(1.07, 1.1, 0.98);     // web terrain/shader.js GRASS_TOP (x 0.6 here: the client's blades)
 const vec3 ROOT_SHADE = vec3(0.6, 0.68, 0.74);    // web: the cool shade between the blades' roots near the camera
+const vec3 FROST_SHADE = vec3(0.36, 0.4, 0.5);    // frost under the blades near the camera (render/marks.gdshaderinc)
 
 float tr_h21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -425,14 +426,17 @@ void fragment() {
 	}
 	// sea bed below the water line
 	c = mix(c, c * vec3(0.62, 0.72, 0.74), 1.0 - smoothstep(-1.5, 0.0, h));
-	float bare = 0.0;   // magic's bare earth, burn / wet / frost (render/marks.gdshaderinc)
-	c = mv_marks_ground(c, xz, n3, 1.0 - smoothstep(-0.3, 0.0, h), bare);
+	float bare = 0.0, frost = 0.0;   // magic's bare earth, burn / wet / frost (render/marks.gdshaderinc)
+	c = mv_marks_ground(c, xz, n3, 1.0 - smoothstep(-0.3, 0.0, h), bare, frost);
 	// open grass (web 'grassy'): the lawn's cavity, then near the camera the cool shade between the blades' roots,
 	// turning into the blade tops' colour from ~8 m on (x 0.6 of the web's GRASS_TOP: the client's blades)
 	float grassy = (1.0 - path) * (1.0 - clamp(bank, 0.0, 1.0)) * (1.0 - rock) * (1.0 - farm_k) * (1.0 - plaza_m)
 		* smoothstep(-1.5, 0.0, h) * (1.0 - bare);
 	c *= mix(1.0, 0.55 + 0.45 * dn_acc.b, 0.5 * det_k * grassy);
 	c *= mix(vec3(1.0), mix(ROOT_SHADE, mix(vec3(1.0), GRASS_TOP, 0.6), smoothstep(3.0, 32.0, dist)), grassy);
+	// frost on the lawn near the eye lies in the blades' shade (the web's frosted carpet shows dark slate between white
+	// tips there, its blades' shadow map; the client's grass casts none, so a white ground glared between the blades)
+	c *= mix(vec3(1.0), FROST_SHADE, frost * grassy * (1.0 - smoothstep(3.0, 6.0, dist)));
 	// the lawn's relief normal (web: gentle, the toon ramp turns strong relief into speckle)
 	vec2 dn = (dn_acc.xy * 2.0 - 1.0) * 0.55 * (1.0 - smoothstep(TR_NEAR * 0.5, TR_NEAR * 0.95, dist)) * grassy;
 	ridge_n += vec3(dn.x, 0.0, dn.y) + rock_n;

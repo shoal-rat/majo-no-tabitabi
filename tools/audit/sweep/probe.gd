@@ -3,7 +3,9 @@ extends "res://tools/trailer/shot.gd"
 ## Run: tools/audit/sweep/probe.sh <prefix> [--shared] [--probe-only=a,b] [--probe-variants=pre:spec;pre:spec]
 ## (probe.sh gives every setup its own process; within one process each row still starts clean: _clean)
 ## NPC rows also write <prefix><setup>.json: the tracked face box (_face_box), which measure.py uses over the fixed rect.
-## Setup fields (see web/capture_body.js): story [q, webStep, clientStep], weather 'story'|{cover,rain}, hero, npc, cast, lake.
+## Setup fields (see web/capture_body.js): story [q, webStep, clientStep], weather 'story'|{cover,rain}, hero, npc, cast, lake,
+## fly.end [x, z] (the web's end of flight: her last steps land there), wtime (s: the web frame's water clock wTime, which web/shoot.sh logs; the row holds the client's water clock there, so
+## the near water compares the same moment of the waves; rows without it keep the clock running, or --water-clock=S).
 
 var _cur := {}
 var _camnode: Camera3D
@@ -11,6 +13,7 @@ var _wx = null
 var _ssao0 := []
 var _cast0 := {}   # casters a variant turned off (instance id -> setting), restored by the next variant
 var _veil_layers0 := -1   # the weather's cloud veil (deck + light shafts) render layers before a noveil variant
+var _wclock0 := -2.0   # the water's clock hold before any row's wtime (-1 = running, or --water-clock=S)
 
 
 func _init() -> void:
@@ -150,6 +153,17 @@ func _clean(R) -> void:
 	_variant(R, "")
 
 
+## A row's wtime (s) holds the water's clock (systems/water _wtime_hold) for the whole row; < 0: back to the clock the
+## run started with (running, or --water-clock=S).
+func _hold_water(t: float) -> void:
+	var W = G.sys("water")
+	if W == null or not ("_wtime_hold" in W):
+		return
+	if _wclock0 < -1.5:
+		_wclock0 = float(W._wtime_hold)
+	W._wtime_hold = t if t >= 0.0 else _wclock0
+
+
 ## The tracked face box (r10 K2: a fixed rect lands on hat or hair once the framing shifts): the eyes' midpoint (VRM
 ## J_Adj_L/R_FaceEye) lowered 4.5 cm to the cheeks, w = 1.0 and h = 0.5 times the eyes' projected spacing. The web side
 ## (web/capture_body.js faceBox) does the same with its bones and its view camera. [] when the actor has no eye joints.
@@ -206,6 +220,7 @@ func setup(R) -> void:
 			continue
 		_cur = {}
 		_clean(R)
+		_hold_water(float(row.wtime) if row.has("wtime") else -1.0)
 		if row.has("story"):
 			var key := "%s/%s" % [row.story[0], row.story[2]]
 			if key != last_story:
@@ -276,7 +291,9 @@ func setup(R) -> void:
 			var sd := Vector3(fw.z, 0, -fw.x)
 			R.P.yaw = yaw
 			await R.mount(float(f.speed))
-			for i in int(float(f.t) * 60.0):
+			var nfr := int(float(f.t) * 60.0)
+			var prev: Vector3 = R.P.body.global_position
+			for i in nfr:
 				R.P.broom.speed = float(f.speed)
 				R.P.broom.heading = yaw
 				R.P.broom.course = yaw
@@ -285,10 +302,17 @@ func setup(R) -> void:
 				R.steer(yaw, -0.2)
 				R.P.body.global_position.y = float(f.alt)
 				var hp: Vector3 = R.P.body.global_position
+				# fly.end [x, z] (the web frame's end of flight, web/shoot.sh log): two frames before the shot she is set
+				# back by two of her steps from it, so the shot frames the same patch of water as the web's
+				if i == nfr - 2 and f.has("end"):
+					var st := hp - prev
+					R.P.body.global_position = Vector3(float(f.end[0]) - st.x * 2.0, float(f.alt), float(f.end[1]) - st.z * 2.0)
+					hp = R.P.body.global_position
+				prev = hp
 				_cur = {"cam": hp - fw * float(f.back) + sd * float(f.side) + Vector3(0, float(f.up), 0), "look": hp + fw * 3.0 + Vector3(0, 0.5, 0), "fov": 50.0}
 				_sun(R, float(row.hour))
 				await R.frames(1)
-			print("[probe] ", row.name, " fly pos ", R.P.body.global_position, " broom ", R.P.on_broom)
+			print("[probe] ", row.name, " fly pos ", R.P.body.global_position, " broom ", R.P.on_broom, " cam ", _cur.cam)
 			RenderingServer.force_draw(false, 0.0)
 			R.get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [dir, prefix, row.name])
 		elif row.has("cast"):
@@ -351,5 +375,6 @@ func setup(R) -> void:
 		var vp_rid: RID = R.get_viewport().get_viewport_rid()
 		var sv_rid: RID = R.sky.view.get_viewport_rid() if R.sky.get("view") else vp_rid
 		print("[probe] stats ", row.name, " prims ", RenderingServer.viewport_get_render_info(sv_rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME), " draws ", RenderingServer.viewport_get_render_info(sv_rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
-		print("[probe] ", prefix, row.name, " hour ", snappedf(R.sky.hour(), 0.01), " cover ", R.sky.info.get("cover"), " exposure ", R.sky.info.get("exposure"), " cam ", cam)
+		var Wt = G.sys("water")
+		print("[probe] ", prefix, row.name, " hour ", snappedf(R.sky.hour(), 0.01), " cover ", R.sky.info.get("cover"), " exposure ", R.sky.info.get("exposure"), " cam ", cam, " wtime ", snappedf(float(Wt._wtime), 0.001) if Wt and "_wtime" in Wt else -1.0)
 	R.get_tree().quit()

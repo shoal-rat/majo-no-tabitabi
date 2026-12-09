@@ -31,7 +31,7 @@ out = json.loads(m.group(1))
 for l in out.get('log', []):
     print('[web]', l)
 info = out.get(name, {})
-print(f"[web] {name} cam {info.get('cam')} sunDir {info.get('sunDir')} cover {info.get('cover')}")
+print(f"[web] {name} cam {info.get('cam')} sunDir {info.get('sunDir')} cover {info.get('cover')} wTime {info.get('wTime')}")
 if f'{name}_face' in out:
     box = out[f'{name}_face']
     eh = out.get(f'{name}_eye_h')

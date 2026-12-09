@@ -31,6 +31,7 @@ uniform bool has_vcol = false;
 uniform vec3 col2 = vec3(0.3, 0.45, 0.2);   // web fCol2: where the atlas' tint mask is off (x the land)
 uniform int tex_mode = 0;               // render/look.gdshaderinc mv_flora_albedo
 uniform bool painted = false;
+uniform bool has_leaf = false;          // the bake kept the leaf clumps (CUSTOM0 = clump centre, phase): web per-clump drift
 uniform sampler2D albedo_lin : filter_linear_mipmap, hint_default_white;   // linear data maps (the foliage atlas)
 uniform sampler2D bark_lin : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;   // tex_mode 2: the birch bark
 uniform float sway_h = 7.0;
@@ -50,6 +51,15 @@ varying float v_det_h;   // the surface pattern's height at the fragment (0.5 fl
 varying vec3 v_col;    // the part colour (web vColor x vFCol)
 varying vec3 v_col2;   // the second colour (web vColor x vFCol2)
 varying vec3 v_season;   // winter, autumn at the plant, its hash
+
+// web material.js (tint parts): every leaf clump drifts in hue (±14 deg about the grey axis) and value by its phase and
+// the plant's (web aFx.z; here a hash of the instance origin). Keep in step with render/flora_card.gdshader.
+vec3 leaf_drift(vec3 c, float phase, vec3 org) {
+	float ip = fract(sin(dot(org.xz, vec2(27.17, 91.31))) * 13758.5453);
+	float th = (fract(phase * 7.31 + ip * 3.7) - 0.5) * 0.5, ct = cos(th), st = sin(th);
+	vec3 kx = vec3(0.57735);
+	return max(c * ct + cross(kx, c) * st + kx * dot(kx, c) * (1.0 - ct), vec3(0.0)) * (0.92 + 0.16 * fract(phase * 13.7 + ip * 5.1));
+}
 
 void vertex() {
 	if (mv_cast_skip(MODEL_MATRIX, PROJECTION_MATRIX)) {   // a shadow pass this instance casts nothing in (cast_gate)
@@ -88,6 +98,7 @@ void vertex() {
 			else if (inst_kind == 2) v_col = COLOR.rgb * (INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : tint_col);   // Look.site_tree_tints
 			v_col2 = (tint_part ? vec3(0.82) : v_col / max(land, vec3(1e-3))) * col2 * land;
 		}
+		if (has_leaf && tint_part) v_col = leaf_drift(v_col, CUSTOM0.w, base);
 	}
 }
 

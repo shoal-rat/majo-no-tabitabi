@@ -120,6 +120,15 @@ var _gait_v := {}
 var _swim_v := 2.4
 var _ground_k := 1.0
 var _hips_k := 1.0
+## the springs' kind per setting, their own gravity (set in _springs), and whether a gust is bending them now
+var _spring_kind := PackedByteArray()      # 0 hair, 1 sleeve, 2 skirt, 3 tail
+var _spring_g := PackedFloat32Array()
+var _gusting := false
+var _gust_t := 0.0
+
+## web spring.js: the air a chain feels (air x wk) against its own weight (grav x 9.8 m/s²), carried over to the
+## client's spring gravity: m/s of wind -> gravity units here. Skirt: the wind's lift x .25 (airV).
+const GUST_AIR := [0.0251, 0.0138, 0.0079, 0.0574]
 var _skel_path := ""
 
 
@@ -292,6 +301,9 @@ func _springs() -> void:
 			roots.append(bn)
 	if roots.is_empty():
 		return
+	_spring_kind.clear()
+	_spring_g.clear()
+	_gusting = false
 	springs = SpringBoneSimulator3D.new()
 	springs.name = "springs"
 	skeleton.add_child(springs)
@@ -317,10 +329,13 @@ func _springs() -> void:
 		elif r.find("Hakama") >= 0 or r.find("Skirt") >= 0 or r.find("Robe") >= 0:
 			kind = "skirt"
 		kinds.append(kind)
+		var gv := 0.25 if kind != "hair" else 0.12
+		_spring_kind.append({"hair": 0, "sleeve": 1, "skirt": 2, "tail": 3}[kind])
+		_spring_g.append(gv)
 		var stiff: float = {"hair": 1.2, "sleeve": 0.9, "skirt": 2.2, "tail": 0.8}[kind]
 		springs.set_stiffness(i, stiff)
 		springs.set_drag(i, 0.45 if kind != "skirt" else 0.6)
-		springs.set_gravity(i, 0.25 if kind != "hair" else 0.12)
+		springs.set_gravity(i, gv)
 		springs.set_radius(i, 0.02)
 		springs.set_enable_all_child_collisions(i, true)
 	# colliders (web spring.js COLLIDERS, actors.spring): capsules between two bone points (bone + offset), radius in m.
@@ -532,7 +547,40 @@ func bone_pos(bone_key: String) -> Variant:
 
 # ---- per frame ------------------------------------------------------------------------------------------------------
 
+## A visual gust near her (fx gust_at: a charge's updraft, the rush of a big release): hair, sleeves and the skirt lift
+## as in the web (spring.js air flow), by tilting each chain's gravity into the wind. Nothing near: nothing written.
+func _gust_springs(dt: float) -> void:
+	if springs == null:
+		return
+	var fx = G.sys("fx")
+	var w := Vector3.ZERO
+	if fx != null and int(fx.get("gust_n")) > 0:
+		w = fx.gust_at(global_position + Vector3(0.0, 1.3 * _hips_k, 0.0))
+	if w.length_squared() < 0.01:
+		if _gusting:
+			_gusting = false
+			for i in _spring_kind.size():
+				springs.set_gravity(i, _spring_g[i])
+				springs.set_gravity_direction(i, Vector3.DOWN)
+		return
+	_gusting = true
+	_gust_t += dt
+	if w.length_squared() > 196.0:
+		w = w.normalized() * 14.0
+	for i in _spring_kind.size():
+		var k := _spring_kind[i]
+		var fl := 0.75 + 0.35 * sin(_gust_t * 2.9 + i) + 0.2 * sin(_gust_t * 7.3 + i * 2.1)
+		var a := w * (float(GUST_AIR[k]) * fl)
+		if k == 2:
+			a.y *= 0.25
+		var v := Vector3(0.0, -_spring_g[i], 0.0) + a
+		var l := v.length()
+		springs.set_gravity(i, l)
+		springs.set_gravity_direction(i, v / l if l > 1e-5 else Vector3.DOWN)
+
+
 func _process(dt: float) -> void:
+	_gust_springs(dt)
 	if tree == null:
 		return
 	# locomotion blend position and cycle rate (blended feet move at ground speed)

@@ -30,16 +30,17 @@ vec3 mv_marks_wet(vec3 mk_col, vec4 mk_m) {
 	return mk_col * mix(vec3(1.0), vec3(0.62, 0.68, 0.78), mk_m.g);
 }
 
-// frost whitens the blades (web 0xe8f4ff x .8) but keeps the carpet's depth near the eye (t: 0 root .. 1 tip; h: a
-// 0..1 blade hash; near: 1 within ~8 m of the camera, 0 past ~16 m): the web's frosted carpet is white tips over
-// dark slate where the frost is full, its blades shading one another in its shadow map, which the client's grass keeps
-// in the colour instead (dark cool roots); so up close the frost greys down the blade and two blades in five stand in
-// a neighbour's shade, whiter toward the frost's thinning edge
-vec3 mv_marks_frost(vec3 mk_col, vec4 mk_m, float mk_t, float mk_h, float mk_near) {
+// frost whitens the blades (web 0xe8f4ff x .8; t: 0 root .. 1 tip; h: a 0..1 blade hash; d: m from the camera). The
+// web's frosted carpet is white tips over dark slate only within a few metres of the eye (its shadow map's finest
+// reach; further off it is an even pale grey): there the frost greys down the blade and two blades in five stand in
+// a neighbour's shade, gone by 5 m (round 15: round 14 kept it to 16 m and greyed the whole field); the ground under
+// them takes FROST_SHADE (render/terrain.gdshader)
+vec3 mv_marks_frost(vec3 mk_col, vec4 mk_m, float mk_t, float mk_h, float mk_d) {
 	float mk_k = smoothstep(0.0, 0.6, mk_m.b) * 0.8;
 	if (mk_k <= 0.0) return mk_col;
+	float mk_near = (1.0 - smoothstep(2.5, 5.0, mk_d)) * smoothstep(0.2, 0.7, mk_m.b);
 	vec3 mk_depth = mix(vec3(0.14, 0.17, 0.25), vec3(1.0), smoothstep(0.0, 1.0, mk_t)) * mix(1.0, 0.3, step(0.6, mk_h));
-	return mix(mk_col, vec3(0.807, 0.905, 1.0) * mix(vec3(1.0), mk_depth, mk_near * smoothstep(0.2, 0.7, mk_m.b)), mk_k);
+	return mix(mk_col, vec3(0.807, 0.905, 1.0) * mix(vec3(1.0), mk_depth, mk_near), mk_k);
 }
 
 // one blast: an outward shock ring running at 16 m/s, then a flattened disc (3k..6k m) rising again over ~3 s
@@ -69,8 +70,9 @@ vec2 mv_marks_bend(vec2 mk_root, inout float mk_flat_k) {
 // bare earth in magic's craters and on their thrown soil (darker in a deep pit), char that thins out in patches as the
 // burn fades (n: a 0..1 ground noise) and only browns the bare earth, a wet sheen (mud on earth and char), white frost;
 // under: 1 below the water line. bare: the earth's cover (0..1), the lawn's root shade and relief stay off it.
-vec3 mv_marks_ground(vec3 mk_c, vec2 mk_xz, float mk_n, float mk_under, out float mk_bare) {
+vec3 mv_marks_ground(vec3 mk_c, vec2 mk_xz, float mk_n, float mk_under, out float mk_bare, out float mk_frost) {
 	mk_bare = 0.0;
+	mk_frost = 0.0;
 	vec4 mk_m = mv_marks_at(mk_xz);
 	if (mk_m.r + mk_m.g + mk_m.b + mk_m.a < 0.002) return mk_c;
 	if (mk_m.a > 0.004) {
@@ -84,5 +86,6 @@ vec3 mv_marks_ground(vec3 mk_c, vec2 mk_xz, float mk_n, float mk_under, out floa
 	mk_c = mix(mk_c, mix(vec3(0.0273, 0.0194, 0.0159), vec3(0.0612, 0.0423, 0.0319), mk_n), mk_burn * (0.92 - 0.5 * mk_bare));   // 2e2622 → 463a32
 	mk_c *= mix(vec3(1.0), vec3(0.62, 0.5, 0.42), mk_m.g * max(mk_bare, mk_burn * 0.7) * (1.0 - mk_under));
 	mk_c *= mix(vec3(1.0), vec3(0.58, 0.64, 0.74), mk_m.g * (1.0 - mk_under));
-	return mix(mk_c, vec3(0.776, 0.888, 1.0) * (1.0 - 0.5 * mv_sky.x), smoothstep(0.0, 0.6, mk_m.b) * 0.85);   // e4f2ff
+	mk_frost = smoothstep(0.0, 0.6, mk_m.b);
+	return mix(mk_c, vec3(0.776, 0.888, 1.0) * (1.0 - 0.5 * mv_sky.x), mk_frost * 0.85);   // e4f2ff
 }

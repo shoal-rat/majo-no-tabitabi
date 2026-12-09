@@ -6,8 +6,9 @@
 // reflected ray (the view's sky where it is on screen, else the analytic dome) with the planar mirror's land, trees
 // and people over it (systems/water/mirror.gd, alpha = cover), bent by the waves; fresnel; the sun's glitter path + crest glints; caustics on the shallow bed; the painted
 // far sea; night motes and glowing ripples; refraction of the bed from the screen (med and up); rain rings in showers
-// and the eclipse ring over the lake (web wRainRings / wRingK). Thickness comes from the depth buffer, so any ground
-// works.
+// and the eclipse ring over the lake (web wRainRings / wRingK); ripples and wake rings (web wRing); the sea's vertices
+// lifted by the open sea's swell and the pressure waves (web VERT_MAIN). Thickness comes from the depth buffer, so any
+// ground works.
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, diffuse_lambert, specular_disabled;
 
@@ -50,6 +51,16 @@ uniform sampler2D press_tex : filter_linear, repeat_disable;
 uniform vec4 press_rect = vec4(0.0);
 uniform float press_cell = 0.64;
 uniform float w_time = 0.0;         // the surface's clock (systems/water _wtime; web wTime)
+// the sea's lift (web glsl.js VERT_MAIN): the open sea's swell (masked by the bed's depth from the terrain's data
+// texture, r = height, over [-data_half, data_half]²) and the pressure waves' height; 0 = flat (pools, dug ponds)
+uniform float lift = 0.0;
+uniform sampler2D data_tex : filter_linear, repeat_disable;
+uniform float data_half = 0.0;
+// expanding rings (systems/water ripple / wake, web wRipples / wWakes): x, z, birth on the rings' clock, strength
+uniform vec4 ripples[12];
+uniform vec4 wake_rings[24];
+uniform float ring_time = -99.0;    // the rings' clock (systems/water _rclock); -99 = none alive (the loops skip)
+uniform bool ring_wakes = true;     // web: the wake rings on med and up
 uniform int debug_view = 0;         // 1 reflection, 2 analytic sky, 3 (F, open, a0), 4 normal, 5 body (web wDebug), 6 pressure (h, slope, froth)
 
 varying vec3 v_wp;
@@ -69,7 +80,13 @@ float w_calm_at(vec2 p) {
 	return max(w_basin(p), max(lake, moat));
 }
 
-// long open-sea swell: gradient only (web wSwell; the client's sea plane is flat)
+// long open-sea swell (web wSwell): the height lifts the sea's vertices, the gradient bends the normal
+float w_swell_h(vec2 p, float t) {
+	vec2 d1 = vec2(0.8, 0.6), d2 = vec2(-0.3, 0.954), d3 = vec2(0.954, -0.3);
+	float a1 = 0.165 * dot(d1, p) - 1.27 * t, a2 = 0.262 * dot(d2, p) - 1.60 * t, a3 = 0.419 * dot(d3, p) - 2.03 * t;
+	return 0.18 * sin(a1) + 0.10 * sin(a2) + 0.05 * sin(a3);
+}
+
 vec2 w_swell(vec2 p, float t) {
 	vec2 d1 = vec2(0.8, 0.6), d2 = vec2(-0.3, 0.954), d3 = vec2(0.954, -0.3);
 	float a1 = 0.165 * dot(d1, p) - 1.27 * t, a2 = 0.262 * dot(d2, p) - 1.60 * t, a3 = 0.419 * dot(d3, p) - 2.03 * t;
@@ -83,6 +100,21 @@ float w_noise(vec2 q) {
 	vec2 i = floor(q), f = fract(q);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(w_hash(i), w_hash(i + vec2(1.0, 0.0)), f.x), mix(w_hash(i + vec2(0.0, 1.0)), w_hash(i + 1.0), f.x), f.y);
+}
+
+// an expanding ring (web glsl.js wRing): returns the crest's strength, adds its radial slope to g
+float w_ring(vec2 p, vec4 r, float speed, float life, float w0, inout vec2 g) {
+	float age = ring_time - r.z;
+	if (r.w <= 0.0 || age < 0.0 || age > life) return 0.0;
+	float rad = 0.2 + age * speed;
+	vec2 dv = p - r.xy;
+	float d = length(dv);
+	float x = (d - rad) / (w0 + age * 0.09);
+	if (abs(x) > 3.5) return 0.0;
+	float k = r.w * pow(max(1.0 - age / life, 0.0), 1.4);
+	float e = exp(-x * x);
+	g += (dv / max(d, 1e-3)) * (-2.0 * x * e) * k * 0.22;
+	return e * k;
 }
 
 // rain rings (web water/glsl.js wRainRings): two staggered 0.85 m cells of expanding rings, bending the normal
@@ -104,6 +136,20 @@ float rain_rings(vec2 p, float t, inout vec2 g) {
 
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (lift > 0.0) {
+		// web VERT_MAIN: swell x wsea (deep open water near the camera) + the pressure waves' height
+		float dep = data_half > 0.0 ? max(0.0, -textureLod(data_tex, (v_wp.xz + data_half) / (2.0 * data_half), 0.0).r) : 10.0;
+		vec3 cpos = INV_VIEW_MATRIX[3].xyz;
+		float wsea = smoothstep(4.0, 10.0, dep) * (1.0 - w_calm_at(v_wp.xz)) * (1.0 - smoothstep(140.0, 380.0, distance(v_wp.xz, cpos.xz)));
+		float h = wsea > 0.0 ? w_swell_h(v_wp.xz, w_time) * wsea : 0.0;
+		if (press_rect.z > 0.0) {
+			vec2 uvP = (v_wp.xz - press_rect.xy) * press_rect.z + press_rect.w;
+			if (all(greaterThanEqual(uvP, vec2(press_rect.w))) && all(lessThanEqual(uvP, vec2(1.0 - press_rect.w))))
+				h += textureLod(press_tex, uvP, 0.0).r * smoothstep(0.04, 0.8, dep);   // the field's wet mask: the bed's depth
+		}
+		VERTEX.y += h;
+		v_wp.y += h;
+	}
 }
 
 void fragment() {
@@ -162,6 +208,12 @@ void fragment() {
 	// showers: rings on the surface near the camera (mv_weather.x, systems/weather)
 	float rain_s = 0.0;
 	if (mv_weather.x > 0.01 && dist < 50.0) rain_s = rain_rings(p, t, g) * mv_weather.x * (1.0 - smoothstep(25.0, 50.0, dist));
+	// ripples and wake rings (web wRip: foam on their crests, a glow at night)
+	float rip = rain_s * 0.6;
+	if (ring_time > -90.0 && dist < 160.0) {
+		for (int i = 0; i < 12; i++) rip += w_ring(p, ripples[i], 2.4, 2.6, 0.12, g);
+		if (ring_wakes) for (int i = 0; i < 24; i++) rip += 0.8 * w_ring(p, wake_rings[i], 1.5, 2.6, 0.09, g);
+	}
 	// the broom's pressure waves: height, slopes and froth follow the free surface, after lift-off too (web glsl.js)
 	vec4 pr = vec4(0.0);   // height, dh/dx, dh/dz, froth
 	if (press_rect.z > 0.0) {
@@ -233,7 +285,7 @@ void fragment() {
 		float r = 0.6 + (1.0 - w.w) * 2.2;
 		fresh = max(fresh, w.w * (1.0 - smoothstep(r * 0.4, r, d + (wn - 0.5) * 0.6)));
 	}
-	fresh *= 0.55;   // (swimming and the creatures: points; the web shows rings for these)
+	fresh *= 0.55;   // (the broom's own points, without systems/wake)
 	// the broom's trail: the freshness the wake map holds (systems/wake, web wake-field.js sweep: a churned track right
 	// under the brush, the surface torn where the vortices sweep over it, fading as exp(-age / 9 s)), read as the web's
 	// water reads its copy (render/wake.gdshaderinc mv_wake_foam)
@@ -250,7 +302,7 @@ void fragment() {
 		trail = clamp(max(churn, max(lace_k, fleck)), 0.0, 1.0);
 		trail = mix(trail, smoothstep(0.04, 0.5, fresh) * 0.8, smoothstep(18.0, 70.0, dist)) * (1.0 - smoothstep(130.0, 260.0, dist));
 	}
-	float foam = clamp(max(max(lip, line), max(max(streak * 0.75, cap), fringe * 0.42)), 0.0, 1.0) * (1.0 - smoothstep(250.0, 900.0, dist) * 0.7);
+	float foam = clamp(max(max(lip, line), max(max(streak * 0.75, cap), fringe * 0.42)) + rip * 0.55, 0.0, 1.0) * (1.0 - smoothstep(250.0, 900.0, dist) * 0.7);
 	flight_foam = max(flight_foam, trail);
 	float core = smoothstep(0.45, 0.7, max(foam, flight_foam));
 	vec3 foam_hi = vec3(1.0) * sun_w + lin(vec3(1.0, 0.902, 0.824)) * dusk + lin(vec3(0.416, 0.604, 0.714)) * night;
@@ -290,7 +342,8 @@ void fragment() {
 			float zs = texture(depth_tex, su).r;
 			vec4 sp = INV_PROJECTION_MATRIX * vec4(su * 2.0 - 1.0, zs, 1.0);
 			e *= zs <= 0.0 ? 1.0 : smoothstep(200.0, 320.0, -sp.z / sp.w);
-			sky = mix(sky, textureLod(screen_tex, su, 0.0).rgb, e);
+			// web: x 0.82, fading out as the camera climbs 12-55 m (from high up the probe's sky does the job)
+			sky = mix(sky, textureLod(screen_tex, su, 0.0).rgb, e * 0.82 * (1.0 - smoothstep(12.0, 55.0, abs(cam.y))));
 		}
 	}
 	vec3 refl = sky;
@@ -298,9 +351,15 @@ void fragment() {
 	if (mirror_k > 0.001) {
 		// the plane point projected into the reflected camera's picture, bent by the waves more with distance (calm
 		// and readable at her feet; web water/glsl.js wReflTex)
-		vec4 rp = mirror_vp * vec4(v_wp, 1.0);
+		// (web: the plane point at the pressure waves' height, not the swell's: wP.x, vPressure.x, wP.z)
+		vec4 rp = mirror_vp * vec4(v_wp.x, pr.x, v_wp.z, 1.0);
 		vec2 ru = rp.xy / max(rp.w, 1e-4) * vec2(0.5, -0.5) + 0.5;
-		ru += vec2(g.x, g.y * 0.64) * mix(0.018, 0.008, cm) * (0.4 + 0.6 * amp_d) * mix(0.35, 1.0, smoothstep(3.0, 28.0, dist));
+		// the offsets move the sample the web's way on screen: both mirrors' pictures are left-right flipped (a proper
+		// rotation, mirror.gd / web reflect.js), but this one's v runs down where the web's runs up
+		ru += vec2(g.x, -g.y * 0.64) * mix(0.018, 0.008, cm) * (0.4 + 0.6 * amp_d) * mix(0.35, 1.0, smoothstep(3.0, 28.0, dist));
+		// the pressure waves' slopes bend the reflected ray (web bentRay)
+		vec3 bent = (VIEW_MATRIX * vec4(pr.y, 0.0, pr.z, 0.0)).xyz;
+		ru += vec2(bent.x, bent.z) * 0.023;
 		vec2 edge = min(ru, 1.0 - ru);
 		vec4 m4 = textureLod(mirror_tex, clamp(ru, 0.001, 0.999), 0.0);
 		// alpha: where land, trees or people stand (the mirror clears to 0 and draws no sky)
@@ -388,6 +447,7 @@ void fragment() {
 		float gl = smoothstep(0.62, 0.92, s2.b) * smoothstep(0.4, 0.7, wn2) * 0.10;
 		float shore_glow = 1.0 - smoothstep(0.5, 6.0, depth);
 		X += (lin(vec3(0.435, 0.953, 1.0)) * (gl * (0.5 + shore_glow) + mo * 0.9 * (1.0 - F)) + lin(vec3(1.0, 0.851, 0.541)) * mo * 0.25) * night * (1.0 - smoothstep(60.0, 500.0, dist));
+		X += lin(vec3(0.561, 0.965, 1.0)) * rip * night * 1.2;   // web 0x8ff6ff
 		X += foam_c * foam_a * night * 0.14;
 	}
 	// refraction: the bed from the screen, bent by the waves in proportion to the thickness, tinted by the shallows

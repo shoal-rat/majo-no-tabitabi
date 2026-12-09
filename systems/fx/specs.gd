@@ -37,6 +37,9 @@ const SPECS := {
 	"sparks": {"sprite": 3, "n": 24, "life": [0.3, 0.7], "size": [0.06, 0.11], "mode": 1, "stretch": 6.0, "speed": [4.0, 11.0], "g": 9.0, "drag": 1.4, "I": [6.0, 2.0], "fade": [0.0, 0.5], "col": 0xffe0a0, "col2": 0xffc060, "end": 0xff4a1a},
 	"motes": {"sprite": 1, "n": 16, "life": [0.7, 1.4], "size": [0.06, 0.12], "speed": [0.3, 1.2], "up": [0.2, 0.8], "drag": 1.5, "I": [3.0, 0.0], "flicker": 0.5, "turb": [0.15, 2.5], "fade": [0.1, 0.5], "wind": 0.5},
 	"twinkle": {"sprite": 2, "n": 12, "life": [0.5, 1.1], "size": [0.14, 0.3], "grow": 0.6, "speed": [0.5, 2.5], "drag": 2.5, "I": [4.0, 0.0], "flicker": 0.85, "spin": [0.5, 2.0], "fade": [0.05, 0.5]},
+	# web recipes.js hangTwinkle / hangDot: anime sparkle hanging in the air after a big moment (GOLD, the caller's tint)
+	"hang_twinkle": {"sprite": 2, "n": 18, "life": [1.5, 2.8], "size": [0.18, 0.34], "grow": 0.6, "speed": [0.3, 1.4], "up": [0.1, 0.6], "r": 1.3, "drag": 2.4, "g": 0.12, "I": [3.2, 0.4], "flicker": 0.85, "spin": [0.5, 2.0], "turb": [0.25, 1.1], "fade": [0.1, 0.55], "delay": 0.35, "col": 0xffe6a8, "col2": 0xfff3c4},
+	"hang_dot": {"sprite": 1, "n": 26, "life": [1.6, 3.0], "size": [0.06, 0.11], "speed": [0.1, 0.8], "up": [0.05, 0.5], "r": 1.5, "drag": 1.8, "I": [3.0, 0.3], "flicker": 0.7, "turb": [0.3, 1.3], "fade": [0.1, 0.5], "wind": 0.5, "delay": 0.4, "col": 0xffd27a, "col2": 0xfff3c4},
 	"glitter": {"sprite": 2, "n": 14, "life": [0.6, 1.3], "size": [0.08, 0.16], "grow": 0.7, "speed": [1.0, 3.5], "drag": 2.2, "g": 1.2, "I": [4.0, 0.5], "flicker": 0.8, "spin": [1.0, 3.0], "fade": [0.0, 0.5]},
 	"pring": {"sprite": 5, "n": 1, "life": [0.24, 0.24], "size": [0.4, 0.4], "grow": 6.0, "I": [1.8, 0.0], "fade": [0.0, 0.3]},
 	"shock": {"sprite": 6, "n": 1, "life": [0.3, 0.3], "size": [0.5, 0.5], "grow": 5.0, "I": [2.2, 0.0], "fade": [0.0, 0.3]},
