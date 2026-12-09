@@ -14,6 +14,12 @@ uniform float alpha_scissor = 0.0;
 uniform vec4 look_a = vec4(0.28, 0.0, 0.55, 1.0);
 uniform vec4 look_b = vec4(0.75, 24.0, 0.0, 0.0);
 uniform float leaf = 1.0;
+// a closed part (trunk, limb, rock, wall: Look._world_flora). The web's tube builder winds a trunk inward, so its near
+// side draws as a back face and three lights it on the turned normal (DoubleSide; FrontSide shows the far wall, the
+// same light): light() does too. But Godot's SSAO reads the normal buffer, where an inward normal buried the trunk
+// in its own occlusion (the web's GTAO works from depth alone): the buffer gets the outward normal (round 14)
+uniform bool solid = false;
+varying float v_back;   // 1: a solid part's back face (its NORMAL turned out again; light() turns it back)
 // the baked world's instanced parts (Look._world_flora; web flora/material.js): the colour rule of the part and its maps
 uniform int inst_kind = 0;              // 1 flora (COLOR = vertex x tint c0, INSTANCE_CUSTOM = land c1), 2 site trees (no c0 / c1;
                                         // INSTANCE_CUSTOM = (leaf tint, 1) where Look.site_tree_tints knows the tree)
@@ -26,6 +32,7 @@ uniform vec3 col2 = vec3(0.3, 0.45, 0.2);   // web fCol2: where the atlas' tint 
 uniform int tex_mode = 0;               // render/look.gdshaderinc mv_flora_albedo
 uniform bool painted = false;
 uniform sampler2D albedo_lin : filter_linear_mipmap, hint_default_white;   // linear data maps (the foliage atlas)
+uniform sampler2D bark_lin : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;   // tex_mode 2: the birch bark
 uniform float sway_h = 7.0;
 uniform float sway = 0.035;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
@@ -85,11 +92,15 @@ void vertex() {
 }
 
 void fragment() {
+	v_back = solid && !FRONT_FACING ? 1.0 : 0.0;
+	if (v_back > 0.5) NORMAL = -NORMAL;
 	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;   // the follow camera's near fade (look.gdshaderinc)
 	vec4 c = albedo;
 	if (tex_mode > 0) {
-		vec4 tx = texture(albedo_lin, UV);
-		c.rgb *= mv_flora_albedo(tex_mode, tx, use_vertex_color ? v_col : vec3(1.0), use_vertex_color ? v_col2 : col2, painted);
+		// the birch bark (tex_mode 2: web specimenTrees.js barkPart, mat.tex) is a FLORA_TEX read like the atlas (R shade,
+		// G tint mask = 1: the part's colour x (0.25 + R)), from its own repeating map
+		vec4 tx = tex_mode == 2 ? texture(bark_lin, UV) : texture(albedo_lin, UV);
+		c.rgb *= mv_flora_albedo(1, tx, use_vertex_color ? v_col : vec3(1.0), use_vertex_color ? v_col2 : col2, painted);
 		c.a *= tx.a;
 	} else {
 		c *= texture(albedo_tex, UV);
@@ -131,7 +142,7 @@ void fragment() {
 }
 
 void light() {
-	vec3 N = NORMAL, L = LIGHT, V = VIEW;
+	vec3 N = v_back > 0.5 ? -NORMAL : NORMAL, L = LIGHT, V = VIEW;
 	float ndl = dot(N, L);
 	if (LIGHT_IS_DIRECTIONAL) {
 		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp);

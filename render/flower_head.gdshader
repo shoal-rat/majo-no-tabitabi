@@ -231,13 +231,13 @@ void fragment() {
 		float sd = (ed.x * P.y - ed.y * (P.x - 1.0)) / length(ed);
 		c.rgb = (use_vertex_color ? COLOR.rgb : albedo.rgb) * (a > 0.0 ? 1.0 : 0.86) * (0.9 + 0.1 * smoothstep(0.0, 0.8, length(q)));
 		c.a = clamp(0.5 + sd / max(fwidth(sd), 1e-4), 0.0, 1.0);
-		v_thin = 0.3;
-		v_gloss = 0.0;
+		v_thin = 0.0;    // web flower-lands.js: the grey head is a plain toon star (look trans 0, rim 0): dark against
+		v_gloss = -1.0;  // the light, not lit through
 		uv = UV;
 	} else if (v_fl.w > 0.5 && v_fl.w < 1.5) {
 		c.rgb = mix(stalk_col, stalk_dull, v_fl.z) * (0.7 + 0.3 * (1.0 - abs(UV.x)));
-		v_thin = 0.35;
-		v_gloss = 0.0;
+		v_thin = 0.35 * (1.0 - v_fl.z);   // and its stalks plain toon as they dull
+		v_gloss = -v_fl.z;
 		uv = vec2(0.5);
 	} else {
 		vec4 a, m;
@@ -277,4 +277,5 @@ void fragment() {
 	ALPHA_TEXTURE_COORDINATE = uv * (v_fl.w > 3.5 ? vec2(256.0) : v_fl.w > 2.5 ? vec2(1024.0) : vec2(2048.0, 1024.0));
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 }

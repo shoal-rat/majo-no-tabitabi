@@ -14,6 +14,7 @@ extends Node
 
 const X = preload("res://systems/story/client/ep2_lib.gd")
 const Search = preload("res://systems/story/client/ep2_search.gd")
+const Hearth = preload("res://systems/fx/hearth.gd")
 
 ## the gorge's road: A (east mouth) → B (west end); u along it, n across it (+n = north-west side)
 const GA := Vector2(-1060.0, -225.0)
@@ -57,7 +58,6 @@ var _built: Dictionary = {}     # area -> Node3D
 var _poll := 0.0
 var _t := 0.0
 var _flame: Node3D
-var _flame_light: OmniLight3D
 var _bedroll: Node3D
 var _pennant: Node3D
 var _gust := 0.0                # the shove now (m/s across the gorge)
@@ -214,8 +214,6 @@ func tick(dt: float) -> void:
 		var P = X.player()
 		if P and P.on_broom and P.broom:
 			P.broom.strafe += 5.0 * 0.4 * sin(_t * 0.8) * dt
-	if _flame and _flame.is_inside_tree():
-		_fire_tick()
 	for a in _awnings:
 		if float(a.give) > 0.0:
 			a.give = maxf(0.0, float(a.give) - dt * 1.4)
@@ -272,7 +270,6 @@ func _drop(k: String) -> void:
 	_built.erase(k)
 	if k == "camp":
 		_flame = null
-		_flame_light = null
 		_bedroll = null
 	if k == "gate":
 		_pennant = null
@@ -320,24 +317,18 @@ func _build_camp(n: Node3D) -> void:
 		var s := X.sphere(0.17, "stone", Vector3(cos(a) * 0.82, 0.07, sin(a) * 0.82), ring)
 		s.scale = Vector3(rng.randf_range(1.0, 1.4), rng.randf_range(0.6, 0.9), rng.randf_range(0.9, 1.2))
 		s.rotation.y = a
-	# the lit fire: three crossed sticks, embers, a soft flame and a warm light (quality-scaled)
+	# the lit fire: three crossed sticks on a bed of embers, burning (systems/fx/hearth.gd: flame tongues, smoke, embers,
+	# the firelight on the ground and a warm flickering light)
 	_flame = Node3D.new()
 	_flame.position = c
 	n.add_child(_flame)
 	for i in 3:
 		var st := X.cyl(0.035, 0.045, 0.75, 5, "bark", Vector3(0, 0.16, 0), _flame)
 		st.rotation = Vector3(1.15, TAU * i / 3.0, 0)
-	X.sphere(0.2, "ember", Vector3(0, 0.08, 0), _flame).scale = Vector3(1.4, 0.45, 1.4)
-	var fl := X.cyl(0.0, 0.24, 0.62, 7, "glow", Vector3(0, 0.42, 0), _flame)
-	fl.name = "flame"
-	if float(G.quality.get("particles", 1.0)) >= 0.5:
-		_flame_light = OmniLight3D.new()
-		_flame_light.light_color = Color(1.0, 0.62, 0.32)
-		_flame_light.omni_range = 9.0
-		_flame_light.light_energy = 1.4
-		_flame_light.shadow_enabled = false
-		_flame_light.position = Vector3(0, 0.8, 0)
-		_flame.add_child(_flame_light)
+	X.sphere(0.2, "coals", Vector3(0, 0.07, 0), _flame).scale = Vector3(1.25, 0.4, 1.25)
+	var fl := Hearth.new({"size": 0.72, "light": 0.5, "range": 10.0, "ground": 0.1})
+	fl.position = Vector3(0, 0.1, 0)
+	_flame.add_child(fl)
 	_flame.visible = false
 	# the bedroll with her spare hat on it, the travel bag beside
 	var b := place("c_e2_bedroll")
@@ -354,17 +345,6 @@ func _build_camp(n: Node3D) -> void:
 	X.cyl(0.0, 0.17, 0.42, 10, "soot", Vector3(0, 0.22, 0), hat).rotation.x = -0.25
 	X.box(Vector3(0.42, 0.34, 0.26), "darkwood", Vector3(-0.75, 0.17, -0.5), _bedroll)
 	_bedroll.visible = false
-
-
-func _fire_tick() -> void:
-	if not _flame.visible:
-		return
-	var f := _flame.get_node_or_null("flame") as Node3D
-	var k := 1.0 + 0.16 * sin(_t * 9.3) + 0.09 * sin(_t * 15.7 + 1.3)
-	if f:
-		f.scale = Vector3(1.0 + 0.05 * sin(_t * 11.0), k, 1.0 + 0.05 * cos(_t * 8.0))
-	if _flame_light:
-		_flame_light.light_energy = 1.25 + 0.3 * k
 
 
 ## The scene lit (true) or put out (false) the fire.
@@ -704,8 +684,9 @@ func _build_inn(n: Node3D) -> void:
 	var cdl := bell + Vector3(0.45, 0, -0.1)
 	X.cyl(0.045, 0.05, 0.03, 8, "brass", cdl + Vector3(0, 0.015, 0), n)
 	X.cyl(0.022, 0.022, 0.18, 8, "paper", cdl + Vector3(0, 0.12, 0), n)
-	var flame := X.sphere(0.022, "ember", cdl + Vector3(0, 0.24, 0), n)
-	flame.scale = Vector3(0.7, 1.6, 0.7)
+	var flame := Hearth.new({"kind": "candle", "size": 0.065})
+	flame.position = cdl + Vector3(0, 0.21, 0)
+	n.add_child(flame)
 	# the canteen: the rivals' table, the mother's table, her small table by the window (the old mage keeps the web's)
 	_table(n, place("c_e2_tableRivals"), Vector2(1.6, 1.0), 0.0)
 	_table(n, place("c_e2_tableParent"), Vector2(1.0, 1.4), 0.0)

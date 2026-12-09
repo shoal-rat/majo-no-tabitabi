@@ -18,6 +18,7 @@ extends Node3D
 ##   var Y = B.year · Y.reset(id, restore) · Y.tick(dt) · Y.on_cast(p) · await Y.crown_task(ok) → "dodged" | "worn"
 ##   await Y.bottle_task(ok) · Y.pass_task(ok) · Y.rain_task(ok) · Y.leaves_task(ok) · Y.lift_task(ok) · Y.wave_task(ok) · Y.mirror_task(ok)
 
+const Hearth := preload("res://systems/fx/hearth.gd")   # the story fires (fx flame cards, smoke, embers, light)
 const STEPS := ["storm", "c_e1_clap", "c_e1_breakdown", "honest", "c_e1_hearth", "c_e1_cook", "c_e1_kettle", "c_e1_stove",
 	"c_e1_weeds", "c_e1_spring", "c_e1_summer",
 	"c_e1_autumn", "c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4", "c_e1_theory5",
@@ -107,7 +108,7 @@ var _crown := {"on": false, "t": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO, 
 var fireballs: Array = []
 var _fire_t := -1.0
 var bowl: Node3D
-var bowl_flames: Array = []
+var bowl_fire: Hearth               # the fire in the bowl (systems/fx/hearth.gd), heat = _bowl_lit
 var _bowl_lit := 0.0               # 0 out, 0.35 embers, 1 lit
 # ep1-06
 var spring_set: Node3D
@@ -120,7 +121,7 @@ var _rain := {"on": false, "i": 0, "pos": Vector3.ZERO, "home": Vector3.ZERO, "w
 	"gone": false, "how": ""}
 var ring_set: Node3D
 var pile: Node3D
-var pile_flames: Array = []
+var pile_fire: Hearth               # the leaf fire (hearth), heat follows the burn
 var drifts: Array = []            # [{node: Node3D, pos: Vector3, from: Vector3, to: Vector3, t: float, in: bool}]
 var _rake := {"on": false, "n": 0, "misses": 0}
 var _leaves := {"on": false, "lit": false, "burn": 0.0, "sparks": 0, "spark_t": 0.0, "check_t": 0.0, "clear_t": 0.0,
@@ -445,22 +446,20 @@ func _build_bowl() -> void:
 	_cyl(bowl, 0.34, 0.22, 0.14, "stone", Vector3(0, 0.2, 0), 12)
 	for i in 3:
 		_box(bowl, Vector3(0.36, 0.06, 0.06), "dark", Vector3(0, 0.3, 0), Vector3(0, i * 1.05, 0.2))
-	for i in 3:
-		var f := _mi(bowl, _cone(0.09 - i * 0.015, 0.34 - i * 0.05), "flame" if i != 1 else "flame2",
-			Vector3((i - 1) * 0.08, 0.48, (i % 2) * 0.05 - 0.02))
-		bowl_flames.append(f)
+	# the fire on the logs: ~.42 m tongues, a thin smoke, embers, its light (the porch's dusk and winter evenings)
+	bowl_fire = Hearth.new({"size": 0.42, "light": 0.45, "range": 8.0, "ground": 0.33, "embers": 3, "smoke": 0.8})
+	bowl_fire.position = Vector3(0, 0.33, 0)
+	bowl.add_child(bowl_fire)
 	bowl.visible = false
 
 
 func _bowl_tick() -> void:
-	if bowl == null or not bowl.visible:
+	if bowl == null or not bowl.visible or bowl_fire == null:
 		return
-	for i in bowl_flames.size():
-		var f: MeshInstance3D = bowl_flames[i]
-		var k := _bowl_lit * (0.85 + 0.25 * sin(_t * (9.0 + i * 2.3) + i))
-		f.visible = _bowl_lit > 0.05
-		f.scale = Vector3(1.0, maxf(0.05, k), 1.0)
-		f.position.y = 0.3 + 0.17 * k
+	# lit 1, embers .35 (low tongues, embers, no back tongue), out 0; the cards flicker on the GPU
+	bowl_fire.visible = _bowl_lit > 0.05
+	if bowl_fire.heat != _bowl_lit:
+		bowl_fire.heat = _bowl_lit
 
 
 ## Fran's taunts float over her storm (captions; she keeps control).
@@ -1069,11 +1068,11 @@ func _build_ring() -> void:
 		var a := i * 0.8
 		_mi(pile, _sphere(0.4), "leaves" if i % 2 else "leaves2", Vector3(cos(a) * 0.34, 0.26 + (i % 3) * 0.1, sin(a) * 0.34),
 			Vector3(1.2, 0.7, 1.0))
-	for i in 3:
-		var f := _mi(ring_set, _cone(0.26 - i * 0.05, 1.0 - i * 0.18), "flame" if i != 1 else "flame2",
-			Vector3((i - 1) * 0.18, 0.75, (i % 2) * 0.14 - 0.06))
-		f.visible = false
-		pile_flames.append(f)
+	# the leaf fire: ~1.1 m tongues off the heap, a heavier smoke (damp leaves), embers, its light
+	pile_fire = Hearth.new({"size": 1.1, "light": 0.8, "range": 14.0, "ground": 0.6, "smoke": 1.6, "spread": 0.3})
+	pile_fire.position = Vector3(0, 0.6, 0)
+	pile_fire.visible = false
+	ring_set.add_child(pile_fire)
 	ring_set.visible = false
 	for k in RAKE_FROM.size():
 		var d := Node3D.new()
@@ -1096,8 +1095,8 @@ func _pile_reset() -> void:
 	_leaves.sparks = 0
 	_leaves.spark_t = 0.0
 	_leaves.clear_t = 0.0
-	for f in pile_flames:
-		(f as Node3D).visible = false
+	if pile_fire:
+		pile_fire.visible = false
 
 
 func ring_pos() -> Vector3:
@@ -1297,10 +1296,10 @@ func _leaves_tick(dt: float) -> void:
 		_leaves.burn += dt
 		var k: float = clampf(1.0 - float(_leaves.burn) / PILE_BURN, 0.0, 1.0)
 		pile.scale = Vector3(1.0, 0.25 + 0.75 * k, 1.0)
-		for i in pile_flames.size():
-			var f: MeshInstance3D = pile_flames[i]
-			f.visible = k > 0.02
-			f.scale = Vector3(1, maxf(0.05, k * (0.85 + 0.3 * sin(_t * (8.0 + i * 2.0) + i))), 1)
+		pile_fire.visible = k > 0.02
+		pile_fire.heat = 0.25 + 0.85 * k
+		pile_fire.position.y = 0.2 + 0.4 * pile.scale.y   # on the heap as it sinks (its firelight stays on the ground)
+		pile_fire.ground = pile_fire.position.y
 		if k <= 0.0:
 			pile.visible = false
 		# sparks: three (one after five misses), at 1.5 s, 4 s, 6.5 s

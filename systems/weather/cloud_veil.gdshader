@@ -37,6 +37,12 @@ const vec3 MOON_GLOW = vec3(0.74, 0.82, 1.0);   // render/sky.gdshader's (the Mo
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0);   // the 1 x 1 quad covers the screen
+	// the deck and the beams are the view's own (web post.js / cloud-shafts.js run after the scene): the water's mirror
+	// (systems/water/mirror.gd, the only camera without render layers 18-20) leaves them out, or they would cover its
+	// sky with alpha and lay their haze over the reflected banks
+	if ((CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) == 0u) {
+		POSITION = vec4(0.0, 0.0, 2.0, 1.0);
+	}
 }
 
 // the deck between lo and hi along the ray (web traceCloud, the opaque composite stopping at the scene)

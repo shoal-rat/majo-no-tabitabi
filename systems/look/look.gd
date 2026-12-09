@@ -1084,7 +1084,9 @@ static var _toon_double: Shader
 static func world_material(row: Dictionary) -> Material:
 	var ty := str(row.get("type", ""))
 	var untyped := row.get("type") == null or ty == ""   # the web's custom flora materials carry no three type
-	if bool(row.get("instanced", false)) and (bool(row.get("card", false)) or untyped):
+	# the places' site trees (web decor.js procTree: makeFloraMaterial, typed as three's toon) too: through the toon path
+	# the birch bark's data map read as a colour and its trunk went yellow-green
+	if bool(row.get("instanced", false)) and (bool(row.get("card", false)) or untyped or str(row.get("name", "")) == "flora"):
 		return _world_flora(row)
 	if (ty != "MeshToonMaterial" and ty != "MeshLambertMaterial") or bool(row.get("card", false)):
 		return null
@@ -1211,22 +1213,25 @@ static func _world_flora(row: Dictionary) -> ShaderMaterial:
 	if part.get("vcol") is Texture2D:   # the part's own vertex colours (bark shading, ring bands) by vertex index
 		m.set_shader_parameter("vcol_tex", part.vcol)
 		m.set_shader_parameter("has_vcol", true)
+	var atlas := bool(part.get("atlas", card))
 	if textured:
-		var atlas := bool(part.get("atlas", card))
 		var tex := flora_atlas(int(row["map"])) if atlas else _world_texture(int(row["map"]))
 		if tex:
-			# linear data maps (the foliage atlas, the birch bark) are read raw, as three reads a NoColorSpace texture
+			# linear data maps (the foliage atlas, the birch bark) are read raw, as three reads a NoColorSpace texture;
+			# the bark (tex_mode 2) is a FLORA_TEX read too (web specimenTrees.js barkPart mat.tex), from a repeating map
 			var data := str(_world_tex_row(int(row["map"])).get("colorSpace", "srgb")) != "srgb"
-			m.set_shader_parameter("albedo_lin" if data else "albedo_tex", tex)
-			m.set_shader_parameter("tex_mode", (1 if bool(part.get("atlas", card)) else 2) if data else 0)
+			m.set_shader_parameter(("albedo_lin" if atlas else "bark_lin") if data else "albedo_tex", tex)
+			m.set_shader_parameter("tex_mode", (1 if atlas else 2) if data else 0)
 	var cut := float(row.get("alphaTest", 0.0))
 	if cut <= 0.0 and textured and bool(part.get("atlas", false)):
 		cut = 0.42   # web makeFloraMaterial: the atlas' alpha test
-	m.set_shader_parameter("alpha_scissor", cut if cut > 0.0 else (0.5 if card or textured else 0.0))
-	# cards and textured sprites are leaves (wrap, rim, translucency: LEAF_LOOKS by species); plain parts get the bark
-	# light. Web refreshLook on its 'flora' material: translucency .55 on every part, bark rim .055, wrap .4 (rocks, walls,
-	# fences: FLORA_SURFACE); the blossom tree's limbs keep a quarter of the shadow tint (procgen.js)
-	var leaf := card or textured
+	# only cards and atlas sprites cut out: the bark map and the site trees' plain trunks are solid (their rows carry the
+	# atlas' alpha test all the same)
+	m.set_shader_parameter("alpha_scissor", (cut if cut > 0.0 else 0.5) if card or (textured and atlas) else 0.0)
+	# cards and atlas sprites are leaves (wrap, rim, translucency: LEAF_LOOKS by species); the rest, the birch's bark too,
+	# get the bark light. Web refreshLook on its 'flora' material: translucency .55 on every part, bark rim .055, wrap .4
+	# (rocks, walls, fences: FLORA_SURFACE); the blossom tree's limbs keep a quarter of the shadow tint (procgen.js)
+	var leaf := card or (textured and atlas)
 	m.set_shader_parameter("leaf", 1.0 if leaf else 0.0)
 	var key := str(part.get("key", ""))
 	if FLORA_COL2.has(key):
@@ -1242,6 +1247,27 @@ static func _world_flora(row: Dictionary) -> ShaderMaterial:
 		m.set_shader_parameter("look_b", Vector4(0.55, 24.0, 0.0, 0.0))
 	if not leaf and part.has("surface"):
 		set_surface(m, str(part.surface[0]))
+	# trunks, limbs (the birch's bark map too), rocks, walls: closed, always lit on their own outward normal
+	m.set_shader_parameter("solid", not leaf and (part.has("surface") or textured or bool(part.get("site", false))))
+	# the crown as one soft volume (web VERT_CROWN, core CORE_LEAF) on the unpainted leaf cards: the specimen trees,
+	# broad5, the bushes. The site trees carry it in their row (web fCrown / fCrownR), the baked ones in protos.json.
+	# Painted crowns keep their own shade (the web's crownPlane needs the clump centres the bake does not keep).
+	if card and not bool(part.get("painted", false)):
+		var fu: Dictionary = (row.get("userData", {}) as Dictionary).get("fU", {}) if row.get("userData") is Dictionary else {}
+		var cc = part.get("crown_c")
+		var ci = part.get("crown_ir")
+		if fu.get("fCrown") is Dictionary and fu.get("fCrownR") is Dictionary:
+			var fc: Dictionary = fu.fCrown.get("value", {})
+			var fr: Dictionary = fu.fCrownR.get("value", {})
+			if float(fc.get("w", 0.0)) > 0.5:
+				cc = Vector3(float(fc.x), float(fc.y), float(fc.z))
+				ci = Vector3(float(fr.x), float(fr.y), float(fr.z))
+		if cc is Vector3 and ci is Vector3:
+			m.set_shader_parameter("crown_c", Vector4(cc.x, cc.y, cc.z, 1.0))
+			m.set_shader_parameter("crown_ir", ci)
+			var vc = part.get("crown_vc")
+			if vc is Color:
+				m.set_shader_parameter("crown_vc", Vector3(vc.r, vc.g, vc.b))
 	# the story seasons (systems/look/seasons.gd): the part's kind from the world (World._season_of)
 	var sk: int = SEASON_KINDS.get(str(row.get("season", "")), 0)
 	if sk > 0:
@@ -1311,8 +1337,21 @@ static func _flora_part(wm: int) -> Dictionary:
 						d["surface"] = ["bark", 0.055, 0.4]
 					elif FLORA_SURFACE.has(key):
 						d["surface"] = FLORA_SURFACE[key]
+				# the crown volume (web batches.js crownC / crownR, model space) of a leaf card part; a tree's close
+				# detail model shares its parts' materials and has none of its own
+				var cw = r.get("crown")
+				var prev: Dictionary = _flora_rules.get(int(pt.get("wm", -1)), {})
+				if cw is Dictionary and bool(pt.get("card", false)):
+					d["crown_c"] = Vector3(float(cw.cx), float(cw.cy), float(cw.cz))
+					d["crown_ir"] = Vector3(1.0 / maxf(0.05, float(cw.rx)), 1.0 / maxf(0.05, float(cw.ry)), 1.0 / maxf(0.05, float(cw.rz)))
+				elif prev.has("crown_c"):
+					d["crown_c"] = prev.crown_c
+					d["crown_ir"] = prev.crown_ir
 				_flora_rules[int(pt.get("wm", -1))] = d
 	var d: Dictionary = _flora_rules.get(wm, {})
+	if d.has("crown_c") and not d.has("crown_vc") and not bool(d.get("painted", false)):
+		var cm: Array = _mesh_colours("res://assets/world/" + str(d.proto), str(d.mesh))
+		d["crown_vc"] = cm[0]
 	if bool(d.get("own", false)) and not d.has("base"):
 		var mc: Array = _mesh_colours("res://assets/world/" + str(d.proto), str(d.mesh))
 		d["base"] = mc[0]

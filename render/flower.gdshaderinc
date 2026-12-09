@@ -27,7 +27,8 @@ vec3 fl_rot(vec3 v, vec3 ax, float a) {
 }
 
 // The world toon light (render/toon.gdshader) for petals: wrapped, banded, a rim toward the sun, the sun shining
-// through thin petals from behind (v_thin: 1 a thin petal, 0 a flower's centre), a small lacquer glint (v_gloss).
+// through thin petals from behind (v_thin: 1 a thin petal, 0 a flower's centre), a small lacquer glint (v_gloss > 0).
+// v_gloss < 0 dims the rim (-1: none): the grey sea's heads and stalks are the web's plain toon (trans 0, rim 0).
 void light() {
 	vec3 N = NORMAL, L = LIGHT, V = VIEW;
 	float ndl = dot(N, L);
@@ -43,7 +44,7 @@ void light() {
 		float ndv = clamp(dot(N, V), 0.0, 1.0);
 		float fres = (1.0 - ndv) * (1.0 - ndv); fres *= fres;
 		float back = 0.4 + 0.6 * clamp(dot(-V, L), 0.0, 1.0);
-		SPECULAR_LIGHT += col * mix(ALBEDO, vec3(1.0), 0.35) * (1.7 * look_a.x * fres * clamp(ndl * 0.6 + 0.55, 0.0, 1.0) * back * sh * mv_light.z) / PI;
+		SPECULAR_LIGHT += col * mix(ALBEDO, vec3(1.0), 0.35) * (1.7 * look_a.x * clamp(1.0 + v_gloss, 0.0, 1.0) * fres * clamp(ndl * 0.6 + 0.55, 0.0, 1.0) * back * sh * mv_light.z) / PI;
 		if (v_gloss > 0.01) {
 			vec3 H = normalize(L + V);
 			float s = pow(clamp(dot(N, H), 0.0, 1.0), 18.0);

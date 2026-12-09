@@ -238,7 +238,10 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	if ((layers & MV_MIRROR_LAYERS) == 0u) {
 		// the mirror: the reflected camera's distance is the reflected ray's whole path (eye -> water -> surface), so
 		// the banks and trees in the water take the air of that path (the web's mirror draws its fog); under the plane
-		// the clip marker
+		// the clip marker. The aerial share at the web's own weight (veilhook.js FOG: mvAer x 0.48): the view's full
+		// share also stands in for the web's light shafts, which never reach its mirror (round 14: the island in the
+		// sea, the far river banks were a teal haze)
+		air.a = base + (1.0 - base) * aerial * 0.48;
 		return mix(air, vec4(8.0, 0.0, 8.0, 1.0), 1.0 - exp(min(0.0, (inv_view[3].y + rd.y - mv_fog_clip) * 400.0)));
 	}
 	return air;

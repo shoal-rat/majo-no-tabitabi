@@ -49,6 +49,7 @@ uniform float sky_k = 0.0;          // 0 = no probe yet
 uniform sampler2D press_tex : filter_linear, repeat_disable;
 uniform vec4 press_rect = vec4(0.0);
 uniform float press_cell = 0.64;
+uniform float w_time = 0.0;         // the surface's clock (systems/water _wtime; web wTime)
 uniform int debug_view = 0;         // 1 reflection, 2 analytic sky, 3 (F, open, a0), 4 normal, 5 body (web wDebug), 6 pressure (h, slope, froth)
 
 varying vec3 v_wp;
@@ -106,7 +107,7 @@ void vertex() {
 }
 
 void fragment() {
-	float t = TIME;
+	float t = w_time;
 	vec3 cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 view = normalize(v_wp - cam);
 	float dist = length(v_wp - cam);

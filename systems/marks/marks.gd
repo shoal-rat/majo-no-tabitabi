@@ -3,7 +3,7 @@ extends Node
 ## textures.js ScorchLayer, painted on 'terrain:scorch' in world/terrain.js), the grass's blast rings (world/flora/
 ## grass.js gBlast) and the air / frost shapes of the casts (fx/air-frost.js frostBloom, windWake).
 ##
-## The mark map: RGBA8, 2 m texels on the web's grid (R burn, G wet, B frost; A unused), N x N texels in a window that
+## The mark map: RGBA8, 2 m texels on the web's grid (R burn, G wet, B frost, A bare earth), N x N texels in a window that
 ## follows the camera, addressed toroidally (texel = world texel mod N, sampled with repeat): moving the window only
 ## clears and repaints the texels that enter it. Marks fade linearly like the web (burn 360 s, wet 45 s, frost 75 s),
 ## one pass a second over the 16 x 16 tiles that hold anything. Every paint is also kept as a disc (capped), so a mark
@@ -13,12 +13,14 @@ extends Node
 ##   x, z, birth s, strength; age > 3 s = off)
 ## Grass: no blades on a burn until it fades below 0.58 (the web's ~2.5 min), wet darkens and cools, frost whitens the
 ## blades; blasts bend the field outward (a shock ring at 16 m/s, then a flattened disc that rises over ~3 s). Terrain:
-## char, a wet / muddy sheen, white frost. Look only: no gameplay reads the map (elements / destruction keep their own).
+## char, a wet / muddy sheen, white frost. A: the bare earth of magic's craters and thrown soil (web terrain/shader.js
+## "craters": trDefo), read from the world's deform grid where a terrain:deformed says it changed: no fade, the terrain
+## browns it and a burn only half chars it. Look only: no gameplay reads the map (elements / destruction keep their own).
 ##
 ## API: paint(x, z, r, kind = "burn", s = 1) · erase(x, z, r, kind = "burn", level = 0) (kind "all": every channel) ·
 ## at(x, z, kind) → 0..1 · recentre(pos) · blast(x, z, k) · frost_bloom(pos, r, h, dur) · wind_wake(pos, dir, len, r, dur)
 ## · stats() · clear(). Events in: terrain:scorch (burn | wet | frost paint, restore erases), terrain:deformed (a fresh spell crater
-## leaves a burnt rim), element:applied (blast bend; ice: the crystal cluster), spell:cast (wind / ice: the cast's air
+## leaves a burnt rim; every deform refreshes the bare earth), element:applied (blast bend; ice: the crystal cluster), spell:cast (wind / ice: the cast's air
 ## sheets / frost bloom at the wand), fx:blast (a pressure wave).
 
 const AirFrost := preload("res://systems/marks/air_frost.gd")
@@ -34,6 +36,7 @@ const CH := {"burn": 0, "wet": 1, "frost": 2}
 const DISC_CAP := 1536            # paints remembered for repainting (oldest dropped first)
 const BLASTS := 8
 const BLAST_LIFE := 3.0           # s (web gBend: age > 3 = off)
+const DEFORM_CAP := 256           # deformed rectangles remembered for the window's bare earth
 
 var paints := 0
 var uploads := 0
@@ -56,6 +59,8 @@ var _blast := []                  # Vector4 x, z, birth, k
 var _blast_i := 0
 var _blast_live := false
 var _rect_sent := Vector4.INF
+var _deforms := PackedFloat32Array()   # x0, z0, x1, z1 (m) of the ground magic reshaped (stride 4)
+var _earth_n := 0                 # texels with bare earth in the window
 var air                           # AirFrost (the frost bloom / wind wake shapes)
 
 
@@ -152,7 +157,9 @@ func recentre(f: Vector3, force := true) -> void:
 		_placed = true
 		_bytes.fill(0)
 		_active.clear()
+		_earth_n = 0
 		_repaint([nx, nz, nx + N - 1, nz + N - 1])
+		_earth_from_deforms([nx, nz, nx + N - 1, nz + N - 1])
 	else:
 		var strips := []
 		if nx > _ox:
@@ -169,6 +176,7 @@ func recentre(f: Vector3, force := true) -> void:
 			_clear_rect(s)
 		for s in strips:
 			_repaint(s)
+			_earth_from_deforms(s)
 	_dirty = true
 
 
@@ -180,6 +188,9 @@ func _clear_rect(r: Array) -> void:
 			_bytes[o] = 0
 			_bytes[o + 1] = 0
 			_bytes[o + 2] = 0
+			if _bytes[o + 3]:
+				_bytes[o + 3] = 0
+				_earth_n -= 1
 
 
 func _repaint(clip: Array) -> void:
@@ -296,9 +307,9 @@ func erase(x: float, z: float, r: float, kind := "burn", level := 0.0) -> void:
 		_dirty = true
 
 
-## Mark strength 0..1 at (x, z) for kind (tests; 0 outside the window).
+## Mark strength 0..1 at (x, z) for kind (tests; 0 outside the window). Kind "earth": the bare-earth code (A).
 func at(x: float, z: float, kind := "burn") -> float:
-	var ch: int = CH.get(kind, -1)
+	var ch: int = 3 if kind == "earth" else CH.get(kind, -1)
 	var gi := floori(x / CELL)
 	var gj := floori(z / CELL)
 	if ch < 0 or _bytes.is_empty() or gi < _ox or gj < _oz or gi >= _ox + N or gj >= _oz + N:
@@ -367,6 +378,83 @@ static func _hash(x: int, y: int, s: int) -> float:
 	return float(h ^ (h >> 16)) / 4294967296.0
 
 
+# ---- bare earth (A) ------------------------------------------------------------------------------------------------
+
+## Remember a reshaped rectangle (m) and draw its bare earth into the window.
+func _note_deform(x0: float, z0: float, x1: float, z1: float) -> void:
+	for k in range(0, _deforms.size(), 4):   # one already covering it
+		if _deforms[k] <= x0 and _deforms[k + 1] <= z0 and _deforms[k + 2] >= x1 and _deforms[k + 3] >= z1:
+			_earth_rect(x0, z0, x1, z1)
+			return
+	if _deforms.size() >= DEFORM_CAP * 4:   # full: fold the oldest two into one
+		_deforms[4] = minf(_deforms[0], _deforms[4])
+		_deforms[5] = minf(_deforms[1], _deforms[5])
+		_deforms[6] = maxf(_deforms[2], _deforms[6])
+		_deforms[7] = maxf(_deforms[3], _deforms[7])
+		_deforms = _deforms.slice(4)
+	_deforms.append_array(PackedFloat32Array([x0, z0, x1, z1]))
+	_earth_rect(x0, z0, x1, z1)
+
+
+## The window texels in `clip` (texel rectangle) that remembered deforms touch: their bare earth again.
+func _earth_from_deforms(clip: Array) -> void:
+	var cx0: float = clip[0] * CELL
+	var cz0: float = clip[1] * CELL
+	var cx1: float = (clip[2] + 1) * CELL
+	var cz1: float = (clip[3] + 1) * CELL
+	for k in range(0, _deforms.size(), 4):
+		var x0 := maxf(_deforms[k], cx0)
+		var z0 := maxf(_deforms[k + 1], cz0)
+		var x1 := minf(_deforms[k + 2], cx1 - 0.01)
+		var z1 := minf(_deforms[k + 3], cz1 - 0.01)
+		if x0 <= x1 and z0 <= z1:
+			_earth_rect(x0, z0, x1, z1)
+
+
+## Bare earth of the texels over [x0, x1] x [z0, z1] m (inside the window) from the world's deform grid (web
+## terrain/shader.js: soil where the bowl is deeper than ~0.1-0.6 m, thrown soil on a 0.12-0.42 m heap that turns to
+## rock above ~1.7 m; darker as a pit deepens past 1 m). A = 0.6 x soil + 0.4 x depth (smoothstep 1..6 m).
+func _earth_rect(x0: float, z0: float, x1: float, z1: float) -> void:
+	var W = G.sys("world")
+	if W == null or not W.has_method("deform_read") or not _placed:
+		return
+	var i0 := maxi(_ox, floori(x0 / CELL))
+	var i1 := mini(_ox + N - 1, floori(x1 / CELL))
+	var j0 := maxi(_oz, floori(z0 / CELL))
+	var j1 := mini(_oz + N - 1, floori(z1 / CELL))
+	if i0 > i1 or j0 > j1:
+		return
+	# texel gi spans x 2 gi .. 2 gi + 2, between the world's height cells gi + WEB_I0 and the next
+	var w := i1 - i0 + 2
+	var h := j1 - j0 + 2
+	var d: PackedFloat32Array = W.deform_read(i0 + WEB_I0, j0 + WEB_I0, w, h)
+	if d.size() < w * h:
+		return
+	var any := false
+	for b in h - 1:
+		var row := posmod(j0 + b, N) * N
+		var k0 := b * w
+		for a in w - 1:
+			var k := k0 + a
+			# the strongest of the four cells (the web reads the cells themselves: no extra 2 m blur off a crater's floor)
+			var lo := minf(minf(d[k], d[k + 1]), minf(d[k + w], d[k + w + 1]))
+			var hi := maxf(maxf(d[k], d[k + 1]), maxf(d[k + w], d[k + w + 1]))
+			var off := lo if -lo > hi else hi
+			var v := 0
+			if off < -0.1:
+				v = roundi(255.0 * (0.6 * smoothstep(0.1, 0.62, -off) + 0.4 * smoothstep(1.0, 6.0, -off)))
+			elif off > 0.12:
+				v = roundi(255.0 * 0.6 * smoothstep(0.12, 0.42, off) * (1.0 - smoothstep(0.85, 1.7, off)))
+			var o := (row + posmod(i0 + a, N)) * 4 + 3
+			var was := _bytes[o]
+			if v != was:
+				_bytes[o] = v
+				_earth_n += (1 if v else 0) - (1 if was else 0)
+				any = true
+	if any:
+		_dirty = true
+
+
 # ---- blasts (the grass's gBlast) ----------------------------------------------------------------------------------
 
 ## A blast that bends the grass outward from (x, z): a ring running out at 16 m/s, a flattened disc of 3k..6k m.
@@ -386,7 +474,7 @@ func _send_blasts() -> void:
 
 func _send_rect() -> void:
 	# size 0 while no texel holds a mark: the shaders then skip the texture read
-	var r := Vector4(_ox * CELL, _oz * CELL, N * CELL if _placed and not _active.is_empty() else 0.0, _now)
+	var r := Vector4(_ox * CELL, _oz * CELL, N * CELL if _placed and (not _active.is_empty() or _earth_n > 0) else 0.0, _now)
 	# the clock only matters to the blasts: send it while one runs (and when the window moves or empties)
 	if r.x != _rect_sent.x or r.y != _rect_sent.y or r.z != _rect_sent.z or _blast_live or absf(r.w - _rect_sent.w) > 60.0:
 		_rect_sent = r
@@ -422,10 +510,32 @@ func _on_scorch(e) -> void:
 		paint(x, z, r, kind, float(e.get("s", e.get("strength", 1.0))))
 
 
-## web terrain.js: a freshly dug spell crater leaves a scorched, broken rim
+## web terrain.js: a freshly dug spell crater leaves a scorched, broken rim; every reshape refreshes the bare earth
 func _on_deformed(e) -> void:
-	if e is Dictionary and str(e.get("kind", "")) == "spell" and float(e.get("amount", 0.0)) < 0.0 and e.get("x") != null:
+	if not (e is Dictionary) or e.get("x") == null:
+		return
+	var kind := str(e.get("kind", ""))
+	if kind == "spell" and float(e.get("amount", 0.0)) < 0.0:
 		paint(float(e.x), float(e.z), float(e.get("r", 2.0)) * 0.85, "burn", minf(0.85, 0.6 - float(e.amount) * 0.06))
+	if kind == "reset":   # every crater and heap gone (world.deform_clear)
+		_clear_earth()
+		return
+	var r := float(e.get("r", 2.0))
+	var x := float(e.x)
+	var z := float(e.z)
+	# the written block (world.deform_write) or else the event's circle; a texel reads the cells round its centre
+	_note_deform(float(e.get("x0", x - r * 1.5)) - CELL, float(e.get("z0", z - r * 1.5)) - CELL,
+		float(e.get("x1", x + r * 1.5)) + CELL, float(e.get("z1", z + r * 1.5)) + CELL)
+
+
+func _clear_earth() -> void:
+	_deforms = PackedFloat32Array()
+	if _earth_n == 0:
+		return
+	for o in range(3, _bytes.size(), 4):
+		_bytes[o] = 0
+	_earth_n = 0
+	_dirty = true
 
 
 func _ground(x: float, z: float, y: float) -> float:
@@ -484,13 +594,15 @@ func stats() -> Dictionary:
 	return {"size": N, "cell": CELL, "window_m": N * CELL, "paints": paints, "uploads": uploads, "fade_passes": fade_passes,
 		"active_tiles": _active.size(), "discs": _discs.size() / 6, "repaints": repaints, "blast_live": _blast_live,
 		"origin": Vector2(_ox * CELL, _oz * CELL), "shapes": air.count() if air else 0, "rect": _rect_sent,
-		"blast_k": _blast.reduce(func(m, b): return maxf(m, b.w), 0.0)}
+		"blast_k": _blast.reduce(func(m, b): return maxf(m, b.w), 0.0), "earth": _earth_n, "deforms": _deforms.size() / 4}
 
 
 func clear() -> void:
 	_bytes.fill(0)
 	_active.clear()
 	_discs = PackedFloat32Array()
+	_deforms = PackedFloat32Array()
+	_earth_n = 0
 	for i in BLASTS:
 		_blast[i] = Vector4.ZERO
 	_blast_live = false

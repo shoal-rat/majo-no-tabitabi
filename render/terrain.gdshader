@@ -425,11 +425,12 @@ void fragment() {
 	}
 	// sea bed below the water line
 	c = mix(c, c * vec3(0.62, 0.72, 0.74), 1.0 - smoothstep(-1.5, 0.0, h));
-	c = mv_marks_ground(c, xz, n3, 1.0 - smoothstep(-0.3, 0.0, h));   // magic's burn / wet / frost (render/marks.gdshaderinc)
+	float bare = 0.0;   // magic's bare earth, burn / wet / frost (render/marks.gdshaderinc)
+	c = mv_marks_ground(c, xz, n3, 1.0 - smoothstep(-0.3, 0.0, h), bare);
 	// open grass (web 'grassy'): the lawn's cavity, then near the camera the cool shade between the blades' roots,
 	// turning into the blade tops' colour from ~8 m on (x 0.6 of the web's GRASS_TOP: the client's blades)
 	float grassy = (1.0 - path) * (1.0 - clamp(bank, 0.0, 1.0)) * (1.0 - rock) * (1.0 - farm_k) * (1.0 - plaza_m)
-		* smoothstep(-1.5, 0.0, h);
+		* smoothstep(-1.5, 0.0, h) * (1.0 - bare);
 	c *= mix(1.0, 0.55 + 0.45 * dn_acc.b, 0.5 * det_k * grassy);
 	c *= mix(vec3(1.0), mix(ROOT_SHADE, mix(vec3(1.0), GRASS_TOP, 0.6), smoothstep(3.0, 32.0, dist)), grassy);
 	// the lawn's relief normal (web: gentle, the toon ramp turns strong relief into speckle)
