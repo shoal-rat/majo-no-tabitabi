@@ -21,13 +21,18 @@ func run(t) -> void:
 	for name in ["med", "high", "ultra"]:
 		var s := float(tiers.get(name, {}).get("water_mirror", 0.0))
 		t.ok(s >= 0.4 and s <= 1.0, name + " has a mirror size")
-	t.ok(not bool(tiers.get("med", {}).get("water_mirror_shadows", true)), "med: the mirror is lit without shadows")
-	t.ok(bool(tiers.get("high", {}).get("water_mirror_shadows", false)), "high: the mirror keeps the sun's shadows")
+	# web: the view's shadow map leaves its mirror unchanged (r14: the same reflection with the renderer's shadows off),
+	# so the crowns reflected from below glow pale with their back light instead of sitting in their own shadow
+	for name in ["med", "high", "ultra"]:
+		t.ok(not bool(tiers.get(name, {}).get("water_mirror_shadows", true)), name + ": the mirror is lit without shadows")
 
 	# layers: the water never draws in its own mirror; the sun on its own layer, the mirror's light never in the view
 	t.eq(water.sea.layers, M.WATER_LAYER, "the sea is on the water layer")
 	t.eq(sky.sun.layers, M.SUN_LAYER, "the sun is on its own layer")
 	t.eq(sky.SUN_LAYER, M.SUN_LAYER, "sky and mirror agree on the sun layer")
+	# the mirror is the only camera without render layers 18-20 (it always leaves them out): mv_air gives it the
+	# reflected path's air and the cloud veil (systems/weather/cloud_veil.gdshader) skips it (MV_MIRROR_LAYERS)
+	t.eq(M.SKIP_LAYER | M.WATER_LAYER | M.FX_LAYER, 917504, "MV_MIRROR_LAYERS (render/look.gdshaderinc) = the layers the mirror leaves out")
 	t.eq(sky.MIRROR_LIGHT_LAYER, M.LIGHT_LAYER, "sky and mirror agree on the mirror light layer")
 	await t.frames(2)   # the mirror joins the view deferred (the view may be busy adding its own children at setup)
 	t.ok(water.mirror.vp.get_parent() == sky.view, "the mirror renders inside the 3D view (drawn before it)")
@@ -124,6 +129,17 @@ func run(t) -> void:
 	t.ok(Vector2(cur.x, cur.y).length() > 0.6 and Vector2(cur.x, cur.y).length() < 2.9, "the current's speed is in the web's range")
 	t.eq(water.flow_at(-1500.0, 1500.0), Vector3.ZERO, "no current far from the rivers")
 	t.ok(water.flow_at(120.0, 401.0).z < 0.05, "no current in the middle of the lake")
+
+	# the surface's own clock (web wTime: += dt from the water's creation; --water-clock=S holds it for matched stills)
+	var w0 := float(water.mat.get_shader_parameter("w_time"))
+	await t.frames(3)
+	var w1 := float(water.mat.get_shader_parameter("w_time"))
+	t.ok(w1 > w0 and w1 - w0 < 1.0, "the surface's clock runs with the frames")
+	var hold: float = water._wtime_hold
+	water._wtime_hold = 19.5
+	await t.frames(1)
+	t.ok(is_equal_approx(float(water.mat.get_shader_parameter("w_time")), 19.5), "a held clock stands at its value")
+	water._wtime_hold = hold
 
 	# the broom's pressure waves (web pressure-field.js): the window round the brush, its whole-cell moves, the linger
 	var pf = water.pressure

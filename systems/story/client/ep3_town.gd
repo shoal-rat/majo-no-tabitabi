@@ -5,6 +5,7 @@ extends Node
 ##   ep3-05 … ep3-08 below (the stall, the notice, the dusk brazier, the wall lamps, the inn, the dawn)
 ## The gate's props: a trestle table, a cold brazier with a basket of confiscated flowers (lit at dusk in ep3-06).
 
+const Hearth := preload("res://systems/fx/hearth.gd")   # the brazier's fire and the inn candle (fx flame cards)
 const GATE := ["crown", "c_e3_queue", "stopped", "c_e3_wand", "contraband"]
 const Q_WALK := 1.25            # m/s, the queue's people
 const DRIFT := 0.55             # m/s, the farmer drawn to the bouquet
@@ -13,6 +14,7 @@ var X
 var built4 := false
 var g4: Node3D
 var basket: Node3D
+var brazier: Node3D             # the iron bowl on its legs (its fire, fire_fx, is a child of it)
 
 # the queue
 var q_state := ""               # "" | "arrive" | "line" | "drift" | "pull" | "done"
@@ -115,6 +117,7 @@ func _build4() -> void:
 	br.name = "brazier"
 	br.position = Vector3(b.x, X.height(b.x, b.z), b.z)
 	g4.add_child(br)
+	brazier = br
 	var iron = Pr.mat(0x2e2c2a, "metal")
 	var bowl = Pr.mesh(br, Pr.cyl, iron, Vector3(0, 0.95, 0), Vector3(0.75, 0.22, 0.75))
 	bowl.name = "bowl"
@@ -486,7 +489,9 @@ func _build5() -> void:
 		for sz in [-0.22, 0.22]:
 			Pr.mesh(desk, Pr.box, dw, Vector3(sx, 0.36, sz), Vector3(0.05, 0.72, 0.05))
 	Pr.mesh(desk, Pr.cyl, Pr.mat(0xf0e6cc, "paint"), Vector3(0.3, 0.84, -0.12), Vector3(0.05, 0.14, 0.05))
-	Pr.mesh(desk, Pr.sphere, Pr.glow_mat(Color(1.0, 0.8, 0.45, 1.0), false), Vector3(0.3, 0.94, -0.12), Vector3(0.025, 0.045, 0.025))
+	var flame := Hearth.new({"kind": "candle", "size": 0.085})
+	flame.position = Vector3(0.3, 0.91, -0.12)
+	desk.add_child(flame)
 	Pr.solid(desk, Vector3(0.9, 0.78, 0.55), Vector3(0, 0.39, 0))
 	var bg: Vector3 = X.anchor("c_e3_bag")
 	var bag := Node3D.new()
@@ -579,13 +584,17 @@ func play(step: Dictionary, ok: Callable) -> void:
 
 const LAMP_R := 39.6            # the wall walk round the town centre
 const NIGHT := ["c_e3_dusk", "c_e3_lamps", "c_e3_south"]
+## Lamplight feeds her mana, as the web's lit lanterns do (player.js mana regen, §3.4 fix2: + 10/s × lamp, where lamp =
+## (light at her head - daylight) × 1.8 and a lit lantern's light reaches 8 m). The circuit costs ten fire casts
+## (~140 mana) at dusk, when daylight regen is low; without this she runs dry before the gate lamp.
+const LAMP_MANA := 10.0
+const LAMP_GLOW_R := 8.0
 
-var lamps: Array = []           # [{node, glass, light, pos}] lamp 0 is over the north gate (its step id keeps "south")
+var lamps: Array = []           # [{node, glass, light, pos, on}] lamp 0 is over the north gate (its step id keeps "south")
 var _lamp_mat_off: Material
 var _lamp_mat_on: Material
 var _lamp_mat_hard: Material
-var fire_fx = null              # the brazier's flames (emitter handle)
-var _fire_light = null
+var fire_fx = null              # the brazier's fire (a hearth node under the bowl) while it burns
 var d_state := ""               # "" | "wait" | "talk" | "light" | "self" | "after"
 var _last_form := "small"
 var lantern: Node3D
@@ -631,7 +640,37 @@ func tick8(P, dt: float) -> void:
 			_dusk(P)
 		"c_e3_south":
 			_south_tick(P)
+	_lamp_mana(P, dt)
 	tick_dawn(P, dt)
+
+
+## The web's lantern term for the lights this chapter puts up (LAMP_MANA): each lit wall lamp and the burning brazier
+## light her by smoothstep(1 - d / 8 m); with daylight `day` (her own regen's: sunlight × (1 - night)) the lamps add
+## (1 - day) × that, so lamplight counts at dusk and night and hardly at noon.
+func _lamp_mana(P, dt: float) -> void:
+	if P.mana >= P.max_mana or (lamps.is_empty() and fire_fx == null) or (P.on_broom and P.broom and P.broom.boosting):
+		return
+	var at: Vector3 = P.pos + Vector3(0, 1.0, 0)
+	var dark := 1.0
+	for lp in lamps:
+		if lp.on:
+			dark *= 1.0 - _glow(lp.pos.distance_to(at))
+	if fire_fx != null and is_instance_valid(fire_fx):
+		dark *= 1.0 - _glow(fire_fx.global_position.distance_to(at))
+	if dark >= 1.0:
+		return
+	var day := 1.0
+	var sky = G.sys("sky")
+	if sky and "weather" in sky:
+		day = clampf(float(sky.weather.get("sunlight", 1.0)) * (1.0 - float(sky.weather.get("night", 0.0))), 0.0, 1.0)
+	P.add_mana(LAMP_MANA * clampf((1.0 - dark) * (1.0 - day) * 1.8, 0.0, 1.0) * dt)
+
+
+func _glow(d: float) -> float:
+	if d >= LAMP_GLOW_R:
+		return 0.0
+	var k := 1.0 - d / LAMP_GLOW_R
+	return k * k * (3.0 - 2.0 * k)
 
 
 ## The lantern in the brother's hand, wherever he walks (from tick(), before the play-mode gate).
@@ -644,19 +683,17 @@ func _lantern_follow() -> void:
 
 # ---- the brazier at dusk ----------------------------------------------------------------------------------------------
 
+## The brazier burning (from the dusk talk until the inn): the fire on its old ash, ~.8 m tongues, smoke off the day's
+## flowers, embers and its light (systems/fx/hearth.gd). The bowl is the gate's prop (built with the town).
 func _brazier(on: bool) -> void:
-	var b: Vector3 = X.anchor("c_e3_brazier")
-	b.y = X.height(b.x, b.z) + 1.05
-	var F = G.sys("fx")
-	if on and fire_fx == null and F:
-		fire_fx = F.emitter("flames", {"pos": b, "radius": 0.3, "rate": 26.0 * X.sea._q()})
-		_fire_light = F.light(b + Vector3(0, 0.5, 0), Color(1.0, 0.62, 0.3), 2.2, 9.0)
+	if on and fire_fx == null and brazier and is_instance_valid(brazier):
+		fire_fx = Hearth.new({"size": 0.8, "light": 0.6, "range": 12.0, "ground": 1.06, "smoke": 0.8, "spread": 0.2})
+		fire_fx.position = Vector3(0, 1.06, 0)
+		brazier.add_child(fire_fx)
 	elif not on and fire_fx != null:
-		fire_fx.remove()
+		if is_instance_valid(fire_fx):
+			fire_fx.queue_free()
 		fire_fx = null
-		if _fire_light:
-			_fire_light.remove()
-			_fire_light = null
 
 
 func _dusk(P) -> void:
@@ -768,7 +805,7 @@ func _build_lamps() -> void:
 			li.position = Vector3(0, 1.6, 0)
 			li.visible = false
 			n.add_child(li)
-		lamps.append({"node": n, "glass": glass, "light": li, "pos": Vector3(x, y + 1.62, z)})
+		lamps.append({"node": n, "glass": glass, "light": li, "pos": Vector3(x, y + 1.62, z), "on": false})
 
 
 ## 0 off · 1 lit · 2 lit too hard (saved in the quest vars, so a load keeps the circuit)
@@ -790,6 +827,7 @@ func _lamp_show(i: int, st: int) -> void:
 	if i >= lamps.size():
 		return
 	var lp: Dictionary = lamps[i]
+	lp.on = st > 0 and lp.node.visible
 	lp.glass.material_override = _lamp_mat_off if st == 0 else (_lamp_mat_hard if st == 2 else _lamp_mat_on)
 	if lp.light:
 		lp.light.visible = st > 0

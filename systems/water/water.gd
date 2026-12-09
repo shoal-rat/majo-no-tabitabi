@@ -49,6 +49,8 @@ var wake_src := {}               # the brush pressing the water this frame (web 
 var wake_strength := 0.0         # its drive 0..1 (web flightWake.strength)
 var trail_by_wake := false       # systems/wake lays the broom's trail foam (web: the wake map's alpha), set by it
 var _clock := 0.0
+var _wtime := 0.0                # the surface's clock (web wTime: += dt from the water's creation), wrapped at 3600 s
+var _wtime_hold := -1.0          # --water-clock=S: hold the surface's clock at S s (stills matched to a web frame's wTime)
 var _drop_acc := 0.0
 var _drop_density := 1.0
 var _calm_lake := Vector4.ZERO   # sheltered water on the sea plane (render/water.gdshader calm_*; web wLake / wMoat / wTrial)
@@ -98,10 +100,11 @@ func setup() -> void:
 	for m in _mats:
 		m.set_shader_parameter("mirror_tex", mirror.texture())
 		m.set_shader_parameter("sky_tex", sky_probe.texture())
+	_wtime_hold = float(G.params.get("water-clock", "-1"))
 	_load_bodies()
 	mirror.level = sea_level
 	set_mirror_scale(float(G.quality.get("water_mirror", 0.0)), int(G.quality.get("water_mirror_every", 1)),
-		bool(G.quality.get("water_mirror_shadows", true)))
+		bool(G.quality.get("water_mirror_shadows", false)))
 	_spray = _make_spray()
 	root.add_child(_spray)
 	_build_flow.call_deferred()   # after the world's setup: the current's speed reads the river bed's depth
@@ -136,6 +139,7 @@ func make_material(calm: float) -> ShaderMaterial:
 	m.set_shader_parameter("calm_moat", _calm_moat)
 	m.set_shader_parameter("calm_trial", _calm_trial)
 	m.set_shader_parameter("refraction", bool(G.quality.get("water_refraction", true)))
+	m.set_shader_parameter("debug_view", int(G.params.get("water-debug", "0")))   # --water-debug=N (render/water.gdshader)
 	if _flow_tex:
 		m.set_shader_parameter("flow_tex", _flow_tex)
 		m.set_shader_parameter("flow_rect", Vector3(-FLOW_HALF, -FLOW_HALF, 1.0 / (2.0 * FLOW_HALF)))
@@ -464,6 +468,7 @@ func _process(dt: float) -> void:
 			alive = true
 	var count := _wake_live if alive else 0   # every point faded: the shader skips its 32-point loop
 	_clock += dt
+	_wtime = _wtime_hold if _wtime_hold >= 0.0 else fmod(_wtime + dt, 3600.0)
 	var pr_on := false
 	if pressure:
 		var was: bool = pressure.active()
@@ -493,3 +498,4 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("hor_col", hor)
 		m.set_shader_parameter("wake", _wake)
 		m.set_shader_parameter("wake_count", count)
+		m.set_shader_parameter("w_time", _wtime)

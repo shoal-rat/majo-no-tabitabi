@@ -44,11 +44,19 @@ colour and the SubViewport clears to alpha 0, so the mirror's alpha says where l
 water divides the colour by the alpha (blended parts are premultiplied into the clear) and uses the alpha as the
 cover; the clip fog's magenta marker (geometry under the plane) still takes cover away.
 
-The mirror is lit by its own copy of the sun (render layer 16, which the 3D view never draws). With shadows (high,
-ultra) it gets two cascades out to 120 m: the banks and trees the water shows nearby. Round 10 drew the sun's own
-four cascades a second time for it (353-400 shadow draws on high, as many as the view's own shadow pass); the web
-reuses its view's shadow map. `mirror.sun_shadows = true` brings the old way back. Without shadows (med) the light
-casts none.
+The mirror is lit by its own copy of the sun (render layer 16, which the 3D view never draws), without shadows on
+every tier since round 14 (`data/quality.json` water_mirror_shadows). The web's mirror reuses its view's shadow map,
+yet its picture is the same with the renderer's shadows off (round 14: mean 65.6 vs 65.5 over the river's mirror):
+the crowns it shows from below glow pale in their back light (flora translucency, `dot(-V, L)` near 1 from under the
+water). With the client's two cascades out to 120 m (high, ultra until round 13) the same crowns sat in their own
+shade, dark green where the web's are pale (river low_left d 49 → 9). With shadows the light still gets two cascades;
+`mirror.sun_shadows = true` draws the sun's own four instead (round 10).
+
+The cloud veil (`systems/weather/cloud_veil.gdshader`: the deck marched over the geometry and the sunbeams) is the
+view's own pass, as the web's post passes (`post.js`, `cloud-shafts.js`) never reach its mirror. Until round 14 it
+also drew in the mirror: from under the plane the reflected camera looks up through the deck, so it covered the
+mirror's sky with alpha (the water then showed the veil's grey instead of the sky along `R`) and laid its haze over
+the reflected banks. It skips any camera without render layers 18-20 (only the mirror: `MV_MIRROR_LAYERS`).
 
 The sky in the water comes along each pixel's own reflected ray `R` (bent by the waves), as on the web, where it gives
 the open water its contrast (the zenith's deep blue in the wave faces that tilt toward the camera, clouds and the
@@ -65,6 +73,18 @@ reflection point, so every pixel showed the sky just above the horizon (fly_wake
 3. the view's own sky where `R` is on screen (web `wSkyLow`): `R` projected into the screen, the clamped sample's
    direction within ~14° of `R` (weight `smoothstep(0.82, 0.97, dot)`) and above the horizon, and the depth buffer there
    the sky or land past 200 m (320 m full).
+
+## The surface's clock
+
+The waves, the current's phases, the foam's noise and the rain rings run on the water's own clock `w_time`
+(`water.gd` `_wtime`), as the web's on `wTime`: += dt from the water's creation (wrapped at 3600 s). Until round 14
+they ran on Godot's `TIME`. A sweep still is taken 3-9 s into the client's run and 15-20 s into the web's, so the near
+water compared two different moments of the same waves: fly_wake low_left d 103 (the web's own frames differ there
+by d 33 from run to run, 19.6 vs 20.0 s). `--water-clock=S` holds the clock at S s, e.g. a web frame's `wTime`, for
+stills of the same moment; `--water-debug=N` shows a debug view (`debug_view`, render/water.gdshader). Positions
+still differ a little (fly_wake: the client's flight ends 0.7 m further on; the web's swell lifts its surface), so a
+held clock brings the near patches close, not equal (fly_wake vs a web frame at 19.632 s: low_left 86 → 44, low_right
+47 → 11).
 
 ## The rivers' current (web `maps.js` flowTexture, `glsl.js` wFlow)
 
@@ -138,6 +158,9 @@ shoulders spreading at the Mach angle, heights −0.38 … +0.26 m, froth up to 
 The mirror's pass takes the same air as the view (`mv_air`, `render/look.gdshaderinc`), measured from the reflected
 camera: its distance to a bank or tree is the reflected ray's whole path, eye → water → surface, as the web's mirror
 draws its fog. Under the plane the clip marker still takes over (mixed over the air by the clip fog's own factor).
+Round 14: in the mirror the aerial share (40-100 m ramp) counts at the web's own weight, 0.48 (veilhook.js FOG `mvAer *
+0.48`); the view keeps the full share, which also stands in for the web's light shafts, and those never reach the
+web's mirror. The reflected island at fly_wake was a teal haze (right_mid d 20.7 → 16.8; river center 10.0 → 8.5).
 
 ## The river banks
 
@@ -155,6 +178,20 @@ the web's: 42,119,118 vs 104,145,142). trial_lake low_left 13.5 → 10.8, the re
 20.6). fly_wake equal but right_mid 16.2 → 30.6: the reflected island now carries the air of its path, and the client's
 air past 60 m is stronger than the web's; the brush is 1.24 m above the water there, so no waves show. Mean over the
 four setups' 24 patches 23.0 → 20.6 (veil off, three setups: 34.0 → 30.0).
+
+## Sweep, round 14
+
+tools/audit/sweep, a process per setup, mean sRGB distance per patch to the web frames (`wf_`), main before this round
+→ after. river 23.7 → 22.0: center 22.6 → 8.5 (the far reflection no longer under the veil's wash), low_left 3.7 → 9.1
+(the near reflection now shows the web's pale crowns and clear sky where the veil's grey wash happened to meet the
+web's mean: 104,145,142 web, 103,146,133 now); top, left_mid, right_mid and low_right are the bank's grass, the view's
+own veil and a trunk (50.0, 31.3, 18.1, 15.0). fly_wake 33.6 → 32.6: right_mid 22.0 → 16.8 (the reflected island);
+low_left 102 and low_right 40 are the waves' phase (the surface's clock above). sea_shore 7.5 = 7.5, trial_lake 7.5 →
+7.7 (low_left 12.1 → 13.5).
+
+With the clock held at the web frame's own `wTime` (web frames re-shot alone, `w2_`: fly_wake 19.632 s, river 15.232
+s; their `wf_` patches differ from these by d 6.3 on average, low_left 33 and 12 at most): fly_wake 32.8 → 18.0
+(low_left 86 → 44, low_right 47 → 11, center 30 → 19), river 26.8 → 23.6.
 
 ## Cost
 
@@ -189,13 +226,19 @@ files vs this round, tools/perf/run.sh, water and city views, high and low) ran 
 GPU at the same time (gpu_ms 65-1005 ms a frame, the sampler may follow the other probe's process): own ms high water
 4.6 → 6.1, city 28.2 → 10.8, low water 2.2 → 2.4, city 3.0 → 5.8, i.e. noise; a quiet re-run is still owed.
 
+Round 14 (high, water view, one run, 3 interleaved pairs of 120 frames: this round against the veil drawn in the
+mirror and the mirror's own two cascades): 1634 draws and 19.7 M prims a frame against 1686 and 21.1 M (the mirror's
+shadow pass gone), and the veil's march (7 deck steps + beams over the mirror's 691 × 390) no longer runs in the
+mirror. The GPU was shared with three other probes and the two GPU numbers disagreed (bursts −22 % / −39 % in the
+settled pairs, own ms 11.5-26.3 against 4.7-12.3, the first measure of each pair always this round's): no clean
+number; nothing this round adds runs per pixel or per draw. Low draws no mirror, and its water's only change is
+`w_time` in place of `TIME`.
+
 ## Not ported yet
 
 - The pressure field's wet mask, vertex lift and reflection bend; the drops' entrainment, stretch and landing rings;
   the plume (`wake-spray.js`). See the pressure waves above.
 - Ripple and wake rings (web `wRing`: 12 ripples, 24 wakes).
-- The trail's foam is still the client's 32 wake points (the last ~0.5 s of flight at 60 fps); the web lays its trail
-  into the wake map (`flora/wake-field.js`, freshness exp(−age / 9 s), out to 45 s).
 - The web's small-object skip in the mirror (far props under 1-1.5 % of the view, people beyond 18-42 m, grass, ferns
   and flowers): the client leaves out the grass rings and the wild flower wedges (layer 18, `systems/look`) and fx
   (layer 20); far props and people are still drawn.

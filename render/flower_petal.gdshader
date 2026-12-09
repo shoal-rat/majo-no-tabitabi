@@ -50,4 +50,5 @@ void fragment() {
 	v_gloss = v_tile > 0.4 && v_tile < 0.6 ? 0.6 : 0.0;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 }

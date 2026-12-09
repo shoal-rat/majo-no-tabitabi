@@ -6,7 +6,8 @@ numbers come over from the web: recipe counts, sizes, speeds, lives, colours, in
 additive / soft split. The structure is Godot's own. Files: `systems/fx/fx.gd` (API, burst player, emitters, shake),
 `specs.gd` (particle specs), `recipes.gd` (bursts and emitters as step lists), `parts.gd` (GPUParticles3D pools),
 `ground.gd` + `tex.gd` (decals and their generated textures), `ribbons.gd` (bolts, trails, beams), `shapes.gd`,
-`flames.gd`, `lights.gd`, the shaders `fx_*.gdshader`, `demo.gd` (capture batch), `tests/test_fx.gd`.
+`flames.gd`, `hearth.gd` (placed fires), `lights.gd`, `circles.gd` (rune circles, the circles of a cast), the shaders
+`fx_*.gdshader`, `demo.gd` (capture batch), `tests/test_fx.gd`.
 
 ## API (other systems)
 
@@ -27,8 +28,20 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   strength), `set_loop(i, kind, pos, seed, heat, a, b, swirl)` (the web's looping cards, animated on the GPU: kind 10
   ember a = (spread, rise), 11 smoke a = (spread, rise, puff size), 12 glow a = (width, depth); b = (wind x, wind z,
   rate 1/s); a negative rate is the −phase of a card the CPU moves), `count`, `remove()`. Instances draw in slot order. A handle dies with `F.clear()`: holders check `removed` and take a new one.
+- **Hearths** (`systems/fx/hearth.gd`, a Node3D, not an fx call): a placed fire for the story's props (camp fire, fire
+  bowl, leaf pile, brazier, candles). `Hearth.new({size, heat, kind, light, range, color, smoke, embers, glow,
+  ground})`, added under the prop at the fire's foot; it burns while visible in the tree, so the prop's own `visible` is
+  its lit / unlit switch, and `heat` (0..1.2) shrinks and cools it (0 out). Options: `size` the flame height (m), `kind`
+  `"fire"` or `"candle"` (two tongues on a wick, a small light), `light` the weight of its light ((8 + 20 x night) cd x
+  it, as the ground fire's pickLights; 0 none), `range` (m), `smoke` / `glow` (x, 0 none), `embers` (count), `ground` (m
+  from the foot down to the ground the firelight card lies on).
 - **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. **`F.sigil(pos, o)`** → `pos`, `remove()` (radius,
   color or `el`, dur, 0 = held).
+- **`F.circle(pos, o)`** (web `fx.circle`, circles.js CIRCLE): a layered rune circle facing `normal` (or `dir`; default
+  up). o: radius 1, color, intensity 1.4, spin .9, layers (mask 1 outer band, 2 star, 4 inner ring, 8 core; 15),
+  dur .8, out_dur, out `flare | collapse | fade`, draw .22 (s to draw on), fill, delay, ground (flat on the ground
+  below pos), handle (held: a handle with `pos`, `normal`, `radius`, `charge` 0..1 drawing its layers on,
+  `release(style, dur)`, `kill()`, `alive`). Returns the handle, else true; null when every slot is held.
 - **`F.decal(o)`** → `pos`, `radius`, `alpha`, `color` settable, `remove(fade = 0.4)`. o: pos, radius, color,
   color2, alpha, fade_in, style `puddle charged icesheet frost mud lava steam scorch char disc`.
 - **`F.mark(x, z, r, kind, s = 1)`** / **`F.unmark(x, z, r)`**: pooled ground marks (`scorch char frost mud wet
@@ -58,7 +71,8 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 - **`F.shape(o)`** kind `sphere dome cone column ring disc fireball`, pos, radius, height, color, alpha, life (0 =
   held), grow, spin → `pos`, `radius`, `height`, `alpha`, `color`, `node`, `remove(fade = 0.3)`.
 - `F.element_color(el)`, `F.clear()`, `F.stats()` → `bursts emitters decals marks sigils rings lights shapes flames
-  beams segments particles_live particle_nodes particle_busy particle_held particle_fires decal_nodes shake`.
+  beams segments particles_live particle_nodes particle_busy particle_held particle_fires decal_nodes shake circles
+  circles_spawned`.
 - `F.step(dt)` advances everything (`_process` calls it; tests call it to run time forward).
 
 ## How it works
@@ -104,6 +118,30 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   half; the longest lasts D × 1.45 (1.04 s big). Then the web's timed smoke cards roll off its top (2, 4 big, 1 low,
   none under R .5; R × 1.3–1.9 wide, from D × .45, 1.8–2.6 s, × 1.2 big), on 12 slots ahead of the tongues.
 
+- **Rune circles** (`circles.gd`, `fx_circle.gdshader`; web circles.js + magic.js onCast). One MultiMesh of quads
+  (40 slots, 24 on low particles; held ones never stolen, else the oldest reused), each facing its own normal; the
+  per-slot numbers sit in a 4 × slots float texture uploaded on a frame where one changed, and the node hides when
+  nothing lives. The web paints its four layers into a 512 px canvas (white strokes and a 5 px blurred copy at half
+  alpha); here the same strokes (rings, 96 ticks, 20 + 12 invented glyphs from the web's own hash, the {8/3} star with
+  its knots and arcs, the hexagram, the star sparkle, spokes) are distance fields in that canvas's pixel units, sharp
+  at any size, with the blur as a gaussian of the distance. The vertex stage is the web's: bloom from 45 % with an
+  overshoot, a flare's spike and widening, a collapse, a fade, the layers' reveal by age (or charge) and their turns.
+  Every `spell:cast` draws the web's cast circles: a small cast one circle at the wand (r .5, .38 s, flare), a big
+  one a barrel of three down the line of the cast (r 1.15 / .8 / .52, layers 15 / 3 / 9, .8 − .08 i s, .05 s apart);
+  a big or earth cast also the layered circle on the ground under her (r 2.3 big / 1.25, 1.35 / .8 s, fade; not for a
+  caster 2.5 m above the ground), and a big one its release there: a shock ring (2.6 m, .45 s), a dust ring and a
+  column of light (.5 s). A guard opens a small circle facing her front; a charm draws none; nothing past 90 m.
+
+- **Hearths.** Every hearth takes a 12-slot block of one shared flames handle (24 blocks: all of them are one draw; a
+  new handle after `F.clear()`, the hearths move to it on their next frame). A block: two smoke loops (one on low),
+  the firelight card (4.5 x size + .8 m, on the ground under the foot), a dim back tongue (.72 x size wide, 1.35 tall /
+  wide; from heat .5), two middle ones (.56 / .47 x size wide, 1.79: the ground fire's middle tongue), one or two hot
+  front ones (.4 / .3 x size, 1.57; the second not on low nor under heat .5) at jittered spots round the foot, and
+  2-4 embers rising 1.2 + 1.6 x size m. Smoke and embers drift with the breeze at the fire (elements weather, read
+  twice a second). The light is its own OmniLight3D (no shadow, decay 2, flickering like the ground fire's lights),
+  off while hidden. The cards animate on the GPU: a burning hearth writes nothing per frame unless it moves or its heat
+  changes.
+
 ## Notes for callers
 
 - Burst `radius` widens ring-like steps (dust rings, crowns, ripples, runes). `dir` aims directional steps (wind
@@ -115,9 +153,13 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 
 ## Still missing
 
-- `set_cell` flame cells have no embers or smoke of their own (ground fire adds them with `set_loop`).
-- The web's fx/magic.js cast circles (rune circles at her feet and the barrel at a fire impact) and projectile shapes
-  (fire flight mantles, the ice prism) are not ported.
+- `set_cell` flame cells have no embers or smoke of their own (ground fire and hearths add them with `set_loop`).
+- A candle is a flame card: it fades out nearer than about a metre to the camera (the cards' near fade).
+- Of the web's fx/magic.js cast beats, the circles and the big release under her are ported (round 14); the charge's
+  held circles (the client's charge emitter in `systems/spells/spells.gd` does not drive them yet: `circle(... handle)` is ready), the wand's shock ring and
+  flash, the sparkle that hangs after a big cast, the hair-lifting gust and the projectile shapes (fire flight
+  mantles, the ice prism) are not. `F.sigil` and the recipes' `sigil` steps still draw the decal circles of `tex.gd`
+  (draped over slopes), not the web's flat layered circle.
 - Decal textures are generated on first use of a style (a small hitch the first time).
 - No screen-space heat haze or distortion.
 - The web's per-pool HDR soft clip for additive light (`uAddGain` / `uAddGamma`) runs through the global post curve

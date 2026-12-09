@@ -32,6 +32,14 @@ uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 // 2 broadleaf crown, 3 bush; season_hue = the species' autumn colour (0 gold: birch, ginkgo … 0.5 copper … 1 red: maple)
 uniform int season_kind = 0;
 uniform float season_hue = 0.5;
+// the crown as one soft volume (web flora/material.js VERT_CROWN, on every leaf card part with a crown): w 1 = on; xyz
+// the crown's centre, crown_ir 1 / its radii (model). Each corner takes the crown ellipsoid's normal there; an unpainted
+// crown also its tone (lit top, a darker cooler core toward crown_core). The bake keeps no clump centres (aLeaf), so the
+// web's per-clump lit top / shaded underside enters at its mean.
+uniform vec4 crown_c = vec4(0.0);
+uniform vec3 crown_ir = vec3(1.0);
+uniform vec3 crown_core = vec3(0.8, 0.88, 1.05);   // web CORE_LEAF; BLOSSOM_CORE on the cherries
+uniform vec3 crown_vc = vec3(0.88);   // the mean of the part's vertex colours (Look._mesh_colours; COLOR has the tint in it)
 
 varying vec3 v_wp;
 varying vec3 v_col;    // the part colour (web vColor x vFCol)
@@ -39,6 +47,7 @@ varying vec3 v_col2;   // the second colour (web vColor x vFCol2)
 varying vec4 v_season;   // winter at the tree, autumn, bare (crowns) / winter, the tree's hash
 varying float v_card;    // the card's hash
 varying vec3 v_ctr;      // the card centre (view space): its one shadow value (web VERT_BILL_WP)
+varying vec3 v_n0;       // the bake's own card normal (view space): that shadow value's offset (web VERT_BILL_WP)
 
 void vertex() {
 	if (mv_cast_skip(MODEL_MATRIX, PROJECTION_MATRIX)) {   // a shadow pass this instance casts nothing in (cast_gate)
@@ -69,11 +78,32 @@ void vertex() {
 			v_col2 = (tint_part ? vec3(0.82) : v_col / max(land, vec3(1e-3))) * col2 * land;
 		}
 		float sc = length(MODEL_MATRIX[0].xyz);
+		vec3 nm = NORMAL;
+		if (crown_c.w > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
+			// web VERT_CROWN: the corner in the model's frame (its view offset turned back), relative to the crown
+			vec3 oi = transpose(mat3(MODEL_MATRIX)) * (mat3(INV_VIEW_MATRIX) * vec3(off * sc, 0.0)) / max(sc * sc, 1e-6);
+			vec3 rel = (centre + oi - crown_c.xyz) * crown_ir;
+			float rl = length(rel);
+			nm = normalize(normalize(rel * crown_ir + vec3(0.0, 1e-4, 0.0)) * 0.86 + normalize(NORMAL + vec3(0.0, 1e-4, 0.0)) * 0.14
+				+ vec3(0.0, 0.1, 0.0));
+			if (!painted && tint_part) {
+				// the vertex colour's hue only (web hueC = vColor / vColor.g), shaded by depth in the crown and height:
+				// a lit top, a shaded underside, a darker and cooler core; 0.875 = the clump term's mean. v_col is the
+				// vertex colour x the tint, so / its green leaves hueC x the tint (the green taken at the part's mean)
+				float outc = smoothstep(0.25, 1.05, rl);
+				float ups = smoothstep(0.18, 0.82, clamp(rel.y / max(rl, 1e-3) * 0.5 + 0.5, 0.0, 1.0));
+				vec3 k = (mix(0.6, 1.0, outc) * (0.7 + 0.34 * ups) * 0.875) * mix(crown_core, vec3(1.0), outc * (0.55 + 0.45 * ups))
+					/ max(crown_vc.g, 1e-3);
+				v_col *= k;
+				v_col2 *= crown_vc * k / 0.82;   // v_col2 = 0.82 (the vertex colour's stand-in) x col2 x land
+			}
+		}
 		vec4 v = MODELVIEW_MATRIX * vec4(centre, 1.0);
 		v_ctr = v.xyz;
 		v.xy += off * sc;
 		VERTEX = v.xyz;
-		NORMAL = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
+		v_n0 = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
+		NORMAL = normalize(MODELVIEW_NORMAL_MATRIX * nm);
 		v_wp = (INV_VIEW_MATRIX * v).xyz;
 	}
 }
@@ -116,7 +146,7 @@ void fragment() {
 	ALBEDO = c.rgb;
 	// a card takes its light and shadow at its centre, 0.45 m out of the crown along its crown-volume normal (web flora
 	// VERT_BILL_WP): one soft value per card, painted dapples instead of shadow-map edges running across the cards
-	LIGHT_VERTEX = v_ctr + NORMAL * 0.45;
+	LIGHT_VERTEX = v_ctr + (FRONT_FACING ? v_n0 : -v_n0) * 0.45;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
 	ROUGHNESS = 1.0;

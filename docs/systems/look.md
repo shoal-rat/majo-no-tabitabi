@@ -30,8 +30,9 @@ sources named in each file's header: `celmat.js`, `veilhook.js`, `atmo.js`, `wor
   brim-shaded forehead 159,113,98 vs 148,111,107. The round 10 sweep's "pale cheek" (d 49) set the web's shaded
   forehead against a lit client box; no change was needed.
 - **The air is the environment's fog with the web's near fade** (`mv_air` in `render/look.gdshaderinc`, web
-  veilhook.js FOG), written to `FOG` by toon, terrain, flora, flora cards, grass and cel. Past 100 m it is the
-  environment's exponential fog exactly (`fog_d` x2.2 from `systems/sky`, 0.12 sun scatter toward the key); nearer,
+  veilhook.js FOG), written to `FOG` by toon, terrain, flora, flora cards, grass, cel and the flower sea (heads, stems,
+  loose petals; round 14: before, the sea took the environment's fog from 0 m, sea_grey left_mid d 34.8 → 30.9).
+  Past 100 m it is the environment's exponential fog exactly (`fog_d` x2.2 from `systems/sky`, 0.12 sun scatter toward the key); nearer,
   the `fog_d` share fades in over 15-60 m and the other x1.2 over 40-100 m, where the web's fog and its aerial
   perspective start. Before round 10 the environment's fog began at 0 m and lit a near-black bark 20-45 m off 2-4 %
   toward the sky blue, which reads as navy (cottage_out oak 44,35,37 vs the web's 39,20,14; now 33,15,11), and
@@ -44,7 +45,7 @@ sources named in each file's header: `celmat.js`, `veilhook.js`, `atmo.js`, `wor
   aerial perspective is a tint of the lit colour (value toward the fog, blue depth), which `FOG` cannot express; its
   height thinning (`exp(-0.0042 h)`, ~0.9 at 20-40 m camera heights) is left out. A material that writes `FOG` skips the environment's
   fog, so in the water mirror's pass (the only camera without render layers 18-20) `mv_air` returns the mirror's
-  clip fog (`mv_fog_clip`, magenta x 8 under the plane). Materials that do not write `FOG` (flowers, outlines,
+  clip fog (`mv_fog_clip`, magenta x 8 under the plane). Materials that do not write `FOG` (outlines,
   water, crowd bodies, fx) keep the environment's fog.
 - **Everything lit needs a look material.** With the environment's ambient black, a plain StandardMaterial3D or
   any shader without `mv_ambient` has nothing on its shadowed side and turns black against the sun. `Actor.create`
@@ -248,7 +249,21 @@ specimen trees) and take the needle look (rim .04, wrap .57, trans .24): the web
 LEAF_LOOK (.28 / .55 / .75), but that read 15–20 levels too light in the deep wood, the meadow and the city against
 the web captures, so `Look.PAINTED_LOOK` stays. The specimen crowns take .13 / .55 / .48, the hawthorn its own,
 other leaves .28 / .55 / .75 (`Look.LEAF_LOOKS`); fern, flower, reed and berry atlases their second colour
-(`FLORA_COL2`).
+(`FLORA_COL2`). The site trees' rows are typed toon in the bake (named `flora`) and went through the toon path until
+round 14, which read the birch's bark map (data: R shade, G 1) as a colour: yellow-green trunks. They take the flora
+look now. The bark is a FLORA_TEX read like the atlas (`tex_mode` 2: the part's colour × (0.25 + R), from its own
+repeating `bark_lin` sampler), solid (the site rows carry the atlas' alpha test all the same) and lit as bark.
+Trunks, limbs, rocks and walls are `solid`: the web's tube builder winds a trunk inward, so its near side is a back
+face and both editions light it on the turned normal, but Godot's SSAO reads that normal from the normal buffer and
+buried the trunk in its own occlusion (the web's GTAO works from depth alone). The buffer takes the outward normal,
+`light()` turns it back (`v_back`): the cottage birch 84,80,72 → 167,152,132 (web 162,146,128), grey_lane's
+right_mid d 18.6 → 16.3.
+The unpainted crowns (the specimen trees, broad5, the bushes, the site birches, maples and ginkgos) take the web's
+crown volume (VERT_CROWN; round 14): each card corner the crown ellipsoid's normal there (0.86, its own 0.14, up 0.1)
+and its tone, the vertex colour's hue times a lit top, a shaded underside and a darker, cooler core (CORE_LEAF
+0.8 / 0.88 / 1.05). Centre and radii from protos.json (`crown`), the site trees' from their row (`fCrown`,
+`fCrownR`). The bake keeps no clump centres (`aLeaf`), so the web's per-clump lit top enters at its mean (0.875) and
+the painted crowns keep their own shade (the web's `crownPlane` needs them). girl_close trees d 41.1 → 39.9.
 
 **Surface detail (web veilhook FRAG_DETAIL, `mv_surface`).** Trunks take the web's bark, boulders, cliffs and moss
 rock, dry walls rock, fences wood, hay bales paint (`Look.SURFACES` kind → layer, metres per tile, amplitude, bump,
@@ -390,7 +405,10 @@ into the web's own head (flower-lands.js headGeometry): over a dullness of .35 t
 and the bunch card becomes one five-pointed star (tips at the bake's head size, notches at .55, its halves a little
 apart in tone like a fold) on the stem top, facing along the drooped clump; the stalks and beds go and no star thins
 out. Before, the dulled sea showed tiny dark discs where the web has big grey stars. Cost: none added (the card's four
-vertices, one SDF in the fragment).
+vertices, one SDF in the fragment). The star is lit as the web's plain toon head (look trans 0, rim 0: no light
+through it, no rim; `v_gloss` -1 in `render/flower.gdshaderinc`), and the stalks lose both as they dull (round 14:
+before, the backlit grey sea glowed mauve where the web's stars stand near black, sea_grey left_mid d 30.9 → 23.5,
+center 14.1 → 7.1).
 Loose petals (the broom's wake in flowers_beats.gd, the wind whirl in ep3_flowersea.gd): `FlowerSea.petals(p)` turns a
 CPUParticles3D into curved 4 cm cards (2.2–5 cm by scale) that tumble about their own axis and flutter, lit like the
 heads, the petal picked by the particle's band colour from `flower_petals.png`; the wake takes the band under her.
@@ -422,7 +440,7 @@ underside of a roof (parts.json room shells: nothing under Fran's roof takes sno
 | conifers | needles darker, snow thick on every tier's top | stay green |
 | bushes, hedges | thinned 30 %, darker, snow on top | half go russet / gold |
 | ferns, flowers, reeds, crops | under the snow (85 %, 97 %), the rest dead brown with a cap | bracken copper; 60 % of the flowers over |
-| trunks, rocks, logs, walls, the baked buildings (toon `season_snow`) | snow on what faces the sky (roofs, rails, stones), never under a roof; trunks lose their summer green cast (grey bark; the site trees' toon trunks through `season_bark`) | – |
+| trunks, rocks, logs, walls, the baked buildings (toon `season_snow`) | snow on what faces the sky (roofs, rails, stones), never under a roof; trunks lose their summer green cast (grey bark; flora `season_kind` 4) | – |
 | rain | falls as slow, swaying round flakes (weather: `u_snow`), and a heavy sky (cover > .68) lets a few down; it soaks nothing | – |
 
 The world tags each instanced part with its kind (`World._season_of`: conifer, broadleaf, bush, trunk, fern, plant,

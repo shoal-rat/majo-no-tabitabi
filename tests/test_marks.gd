@@ -89,6 +89,30 @@ func run(t) -> void:
 		t.ok(mk.at(x, z - 30.0, "burn") > 0.9, "elements.scorch reaches the map")
 		t.eq(fx.stats().marks, m0, "and leaves no decal on top")
 
+	# bare earth (A): a crater magic digs browns the ground, stays when the window leaves and comes back, and goes with
+	# the land's reset; untouched ground has none
+	if D and D.has_method("deform") and D.has_method("clear"):
+		mk.clear()
+		var ec := Vector3(-436.0, 0.0, 150.0)   # open meadow west of the village (the parity kit's vfx_fire)
+		mk.recentre(ec)
+		var ex := ec.x
+		var ez := ec.z
+		var ev: Dictionary = D.deform(ex, ez, 3.0, -1.5, {"rim": 0.3})
+		if ev.is_empty():
+			t.ok(true, "(ground guarded here: bare earth not checked)")
+		else:
+			t.ok(mk.at(ex, ez, "earth") > 0.55, "a dug crater is bare earth (%.2f)" % mk.at(ex, ez, "earth"))
+			t.eq(mk.at(ex + 30.0, ez, "earth"), 0.0, "untouched ground is not")
+			mk._send_rect()
+			t.eq(mk.stats().rect.z, 512.0, "the shaders read the map while earth lies in it")
+			mk.recentre(Vector3(c.x + 3000.0, 0.0, c.z))
+			t.eq(mk.at(ex, ez, "earth"), 0.0, "outside the window: nothing")
+			mk.recentre(ec)
+			t.ok(mk.at(ex, ez, "earth") > 0.55, "back over it: the earth is read again")
+			D.clear()
+			t.eq(mk.at(ex, ez, "earth"), 0.0, "the land's reset takes it away")
+			t.eq(mk.stats().earth, 0, "no earth texels left")
+
 	# blasts and shapes: an ice hit on the ground grows a crystal cluster, a gust its air sheets
 	var gy: float = g.sys("world").height_at(x, z) if g.sys("world") else c.y
 	var s0: int = mk.stats().shapes

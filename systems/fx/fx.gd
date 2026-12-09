@@ -6,6 +6,7 @@ extends Node
 ##   emitter(name, o) -> handle    continuous (pos settable each frame, rate, active, stop(), remove())
 ##   flames(max) -> handle         instanced flame cards for many cells: set_cell(i, pos, size, strength), count
 ##   ring(pos, o)  sigil(pos, o)   expanding ground ring / layered rune circle (draped)
+##   circle(pos, o) -> handle      the web's layered rune circle facing any way (circles.gd; every spell:cast draws its own)
 ##   decal(o) -> handle            persistent draped field look (puddle charged icesheet frost mud lava steam scorch char disc)
 ##   mark(x, z, r, kind, s)  unmark(x, z, r)   cheap persistent ground marks (pooled, capped by quality)
 ##   bolt(from, to, o)  beam(o)  trail(o)       lightning, beams, ribbons behind bolts
@@ -23,6 +24,7 @@ const Ribbons := preload("res://systems/fx/ribbons.gd")
 const Shapes := preload("res://systems/fx/shapes.gd")
 const FlamesMod := preload("res://systems/fx/flames.gd")
 const Lights := preload("res://systems/fx/lights.gd")
+const Circles := preload("res://systems/fx/circles.gd")
 
 ## Element colours (web book.js).
 const ELEMENT_COLOR := {
@@ -69,6 +71,7 @@ var ribbons
 var shapes
 var flames_mod
 var lights
+var circles
 var q := 1.0
 var _emitters: Array = []
 var _ends := PackedFloat32Array()
@@ -111,6 +114,9 @@ func _build() -> void:
 	flames_mod.setup(root)
 	lights = Lights.new()
 	lights.setup(root)
+	circles = Circles.new()
+	circles.setup(root, q)
+	G.on("spell:cast", _on_cast)
 	_ends.resize(256)
 	var cl := CanvasLayer.new()
 	cl.name = "fx_tint"
@@ -145,6 +151,7 @@ func step(dt: float) -> void:
 	shapes.update(now, dt)
 	flames_mod.update(now)
 	lights.update(now)
+	circles.update(now)
 	_sync_emitters()
 	if _later.size() > 0:
 		var i := _later.size() - 1
@@ -506,6 +513,61 @@ func sigil(pos: Vector3, o := {}) -> Object:
 	return ground.sigil(pos, float(o.get("radius", 2.0)), _col(o.get("color"), def), float(o.get("dur", 1.5)), float(o.get("intensity", 1.0)) * 2.6)
 
 
+## The web's layered magic circle (circles.js) anywhere, facing o.normal (or o.dir; default up). o: radius 1, color
+## (Color / hex / element), intensity 1.4, spin .9, layers (mask: 1 outer band, 2 star, 4 inner ring, 8 core; 15 all),
+## dur .8, out_dur, out "flare" | "collapse" | "fade", draw .22 (s to draw on), fill, delay, ground (flat on the ground
+## below pos), handle (held: a Handle with pos, normal, radius, charge, release(style, dur), kill(), alive). Returns
+## the Handle with o.handle, else true; null when every slot is held.
+func circle(pos: Vector3, o := {}):
+	if not _ready_ok:
+		return null
+	if o == null:
+		o = {}
+	var c := o.duplicate()
+	var def := Color("#ffd98a")
+	c.color = _col(o.get("color"), def)
+	var n = o.get("normal", o.get("dir", UP))
+	c.normal = n if n is Vector3 else UP
+	c.pos = pos
+	if o.get("ground", false):
+		c.pos = Vector3(pos.x, _ground_y(pos.x, pos.z, pos.y) + 0.07, pos.z)
+		c.normal = UP
+	if not c.has("spin"):
+		c.spin = 0.9
+	if not c.has("dur"):
+		c.dur = 0.8
+	if not c.has("draw"):
+		c.draw = 0.22
+	return circles.add(c)
+
+
+func _ground_y(x: float, z: float, y: float) -> float:
+	var w = G.sys("world")
+	if w and w.has_method("height_at"):
+		return float(w.height_at(x, z))
+	return y
+
+
+func _on_cast(e) -> void:
+	if not _ready_ok or not (e is Dictionary):
+		return
+	var cam := _cam()
+	var F = circles.cast(e, cam.global_position if cam else (e.get("pos") if e.get("pos") is Vector3 else Vector3.ZERO), _ground_y)
+	if F is Vector3:
+		# web magic.js onCast, a big release under her: a thin shock ring running out, a ring of dust kicked off the
+		# ground, a column of light rising through her
+		var sp := str(e.get("spell", ""))
+		var el := "sun" if sp in ["charm", "guard", "shikigami", "kinkan"] else sp
+		var col := Color.hex((int(Circles.COL[el]) << 8) | 0xff) if Circles.COL.has(el) else Color.WHITE
+		ring(F, {"radius": 2.6, "color": col, "dur": 0.45, "delay": 0.08, "width": 0.06, "intensity": 0.5})
+		burst("dust_ring", F, {"scale": 0.9})
+		shape({"kind": "column", "pos": F, "radius": 0.65, "height": 2.2, "color": col, "alpha": 0.8, "life": 0.5, "grow": 1.1})
+
+
+func _exit_tree() -> void:
+	G.off("spell:cast", _on_cast)
+
+
 func decal(o := {}) -> Object:
 	if o == null:
 		o = {}
@@ -673,6 +735,7 @@ func clear() -> void:
 	shapes.clear()
 	flames_mod.clear()
 	lights.clear()
+	circles.clear()
 	for i in _ends.size():
 		_ends[i] = 0.0
 	_trauma = 0.0
@@ -698,4 +761,5 @@ func stats() -> Dictionary:
 		"rings": gc.rings, "lights": lights.counts(), "shapes": shapes.counts(), "flames": flames_mod.counts(),
 		"beams": rc.beams, "segments": rc.segments, "particles_live": pc.particles, "particle_nodes": pc.nodes,
 		"particle_busy": pc.busy, "particle_held": pc.held, "particle_fires": pc.fires, "decal_nodes": gc.nodes, "shake": _trauma,
+		"circles": circles.live(), "circles_spawned": circles.spawned,
 	}

@@ -479,7 +479,7 @@ void vertex() {
 			vec3 lc = lp < 0.4 ? vec3(0.62, 0.22, 0.04) : lp < 0.7 ? vec3(0.72, 0.46, 0.08) : vec3(0.36, 0.2, 0.08);
 			v_col = mix(v_col, lc, step(fract(lp * 7.7), s_lit * 0.9) * smoothstep(0.1, 0.6, t));
 		}
-		v_col = mv_marks_frost(v_col, mk);
+		v_col = mv_marks_frost(v_col, mk, t, fract(keep_h * 5.7 + height_h * 2.3), 1.0 - smoothstep(8.0, 16.0, d));
 	}
 }
 

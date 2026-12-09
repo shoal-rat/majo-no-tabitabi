@@ -79,6 +79,22 @@ func run(t) -> void:
 		var ba = birch.get_shader_parameter("look_b") if birch is ShaderMaterial else null
 		t.ok(birch is ShaderMaterial and not bool(birch.get_shader_parameter("painted")) and ba is Vector4 and is_equal_approx(ba.x, 0.48),
 			"a specimen crown (birch) is not painted, translucency .48 (got %s)" % str(ba))
+		# round 14: the unpainted crowns take the web's crown volume (VERT_CROWN), centre and 1 / radii from protos.json
+		var bcc = birch.get_shader_parameter("crown_c")
+		var bci = birch.get_shader_parameter("crown_ir")
+		t.ok(bcc is Vector4 and bcc.w > 0.5 and bcc.y > 5.0 and bci is Vector3 and bci.x > 0.2 and bci.x < 0.5,
+			"a birch crown carries its crown volume (got %s, %s)" % [str(bcc), str(bci)])
+		var pcc = broad.get_shader_parameter("crown_c")
+		t.ok(pcc == null or (pcc is Vector4 and pcc.w < 0.5), "a painted crown keeps its own shade")
+		# round 14: the places' site trees (typed toon in the bake) take the flora look; the birch's bark is a FLORA_TEX
+		# data read from its own repeating map, solid (no cut-out), a closed part with the bark light
+		var sb = Look.world_material({"id": 183, "type": "MeshToonMaterial", "name": "flora", "instanced": true, "map": 6, "color": "#ffffff"})
+		t.ok(sb is ShaderMaterial and sb.shader == Look.shader("flora"), "a site tree's trunk gets the flora look, not the toon")
+		if sb is ShaderMaterial:
+			t.eq(sb.get_shader_parameter("tex_mode"), 2, "the birch bark is read as data")
+			t.ok(sb.get_shader_parameter("bark_lin") != null and sb.get_shader_parameter("albedo_lin") == null, "... from the bark sampler")
+			t.eq(sb.get_shader_parameter("alpha_scissor"), 0.0, "... solid, no cut-out")
+			t.ok(bool(sb.get_shader_parameter("solid")) and is_equal_approx(float(sb.get_shader_parameter("leaf")), 0.0), "... a closed part with the bark light")
 		# the web's surface detail (surfaces.js): bark on a tree's trunk, rock on a boulder, none on the leaves
 		var ts = trunk.get_shader_parameter("surf") if trunk is ShaderMaterial else null
 		t.ok(ts is Vector4 and is_equal_approx(ts.x, 11.0) and is_equal_approx(ts.y, 0.85) and is_equal_approx(ts.w, 1.3), "a trunk carries the bark layer (got %s)" % str(ts))
@@ -86,6 +102,8 @@ func run(t) -> void:
 		var rock = Look.world_material({"id": 119, "type": null, "instanced": true})
 		var rs = rock.get_shader_parameter("surf") if rock is ShaderMaterial else null
 		t.ok(rs is Vector4 and is_equal_approx(rs.x, 4.0), "a boulder carries the rock layer (got %s)" % str(rs))
+		t.ok(rock is ShaderMaterial and bool(trunk.get_shader_parameter("solid")) and bool(rock.get_shader_parameter("solid")),
+			"trunks and boulders are closed parts (the normal buffer takes their outward normal)")
 		var cs = broad.get_shader_parameter("surf")
 		t.ok(cs == null or (cs is Vector4 and cs.y <= 0.0), "crowns carry no surface detail")
 	# the countryside's painted crop fields (web flora/fields.js) on the bake's parcel mesh, found from the web's plan
@@ -480,7 +498,7 @@ func run(t) -> void:
 	t.eq(wall_m.get_shader_parameter("season_snow"), 1.0, "the baked world's toon surfaces take the winter's snow")
 	t.ok(not Look.toon(Color.WHITE).get_shader_parameter("season_snow"), "hand-built props keep their own")
 	# the air (round 10): the world's look shaders write the web's near-faded fog, the characters take the street canyon
-	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel"]:
+	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel", "flower_head", "flower_stem", "flower_petal"]:
 		var code := FileAccess.get_file_as_string("res://render/%s.gdshader" % sn)
 		t.ok(code.contains("FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS)"), "%s writes the air with the near fade (mv_air)" % sn)
 	# round 13: under an overcast day sky the air is the web's hooked fog (veilhook mvFc: 75 % its day fog row, no

@@ -42,6 +42,13 @@ const FALLBACK := {
 		"dawn": {"at": 6.1, "lo": 5.95, "hi": 6.35}},
 }
 
+## The story's dusk on this sky (sky.gd: the sun at (cos a, .5 sin a, .42)). The web's dusk (at 2.9, band 2.72-3.12)
+## stands the sun 6.5 degrees up at 17.1 h: the land in afternoon light, the sky day-blue (web 2.1 draws no dusk veil
+## either). Here dusk starts as the sun sinks onto the hills (17.65 h, 2.4 degrees up: warm low light, pink clouds,
+## night .28; sunset at 18 h) and the band that already counts as dusk runs from 4 degrees up into the blue hour after
+## sunset (17.4 h - 18.5 h). The step keeps the web's .22 (50 s of play) between `at` and `hi`.
+const DUSK := {"at": 3.05, "lo": 2.98, "hi": 3.27}
+
 var S   # the story system
 var built := false
 var plaques: Array = []    # [{id, x, z, side, pos, node}]
@@ -99,7 +106,8 @@ func _init(story) -> void:
 	var o: Array = d.get("STOP_RING", FALLBACK.STOP_RING)
 	stop_off = Vector3(float(o[0]), float(o[1]), float(o[2]))
 	letgo_min = float(d.get("LETGO_MIN", FALLBACK.LETGO_MIN))
-	hours = d.get("HOURS", FALLBACK.HOURS)
+	hours = (d.get("HOURS", FALLBACK.HOURS) as Dictionary).duplicate()
+	hours["dusk"] = DUSK
 
 
 func _ready() -> void:

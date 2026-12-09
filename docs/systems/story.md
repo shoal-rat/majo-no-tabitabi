@@ -112,6 +112,10 @@ the first start (`new(S)`) as a child of the layer; no file = nothing happens. T
 - `L.module(dir)` → the module | null (web-step staging can ask a chapter: e.g. who holds the bouquet) ·
   `L.modules` {dir: module} · `L.module_targets(c)`.
 - Sample: `systems/story/client/kit_sample_stage.gd` (the kit sample's, a no-op while the sample is off).
+- Fires a chapter places (ep1's fire bowl and leaf pile, ep2's camp fire and inn candle, ep3's brazier and inn candle)
+  are `systems/fx/hearth.gd` nodes under their props (`docs/systems/fx.md`, Hearths): the ground fire's flame cards,
+  smoke, embers and light, one shared draw; the prop's `visible` lights and puts them out, `heat` dims them (the bowl's
+  embers .35, the leaf pile burning down). Lamps and lanterns stay glowing glass.
 
 Saves keep the step id (`state.quests[q].sid`) next to its index. On load the index is found again by id
 (`quests.remap_steps()`); a saved step that no longer exists (a client step switched off, removed or renamed)
@@ -335,6 +339,13 @@ ladder()` · `hour(name, fade)` → false when it is that hour already (dusk, ni
 flag `journey_sun_offset` and `sky.clock_offset`) · `stop_ring()` · `bottle()` · `built` · `plaques` · `glints` ·
 `lesson`. Dialogue hooks: `coin`, `glow:who`, `pose:who=clip`. Numbers come from `data/gen/story.mages-beats.json`
 (`ROOF_SIGNS`, `SEARCH_SPOTS`, `RESIDENTS`, `STOP_RING`, `LETGO_MIN`, `HOURS`), with the web's values as fallback.
+One hour differs from the web on purpose: `dusk` (`DUSK` in `mages_beats.gd`, at 3.05, band 2.98-3.27 on the journey
+angle). The web's 2.9 stands the sun 6.5 degrees up at 17.1 h (sky.gd's arc: (cos a, .5 sin a, .42)), so every dusk
+step played in afternoon light; here dusk starts with the sun low on the hills (17.65 h, 2.4 degrees up: warm light,
+pink clouds) and the band runs into the blue hour after sunset (18.5 h). Every chapter's dusk steps share it (ep1
+dinner, day22, hearth, glade; ep2 camp, roof hatch, desk bell; ep3 brazier and lamps; the web steps grandInn,
+roofWindow, lodge). Her own regen counts daylight only, so at this dusk ten fire casts round ep3's wall would run her
+dry; the chapter's lit lamps and brazier feed her mana as the web's lit lanterns do (`_lamp_mana` in `ep3_town.gd`).
 The ladder ends 1.2 m below the hatch, so she climbs out instead of into the roof (the web clips).
 
 ## Episode three — `S.flowers` (`systems/story/flowers_beats.gd`, web `flowers-beats.js`)

@@ -9,9 +9,11 @@ extends Node
 ## alpha 0, so its alpha says where land, trees and people stand; the water takes the sky along each pixel's own
 ## reflected ray (the view's sky on screen, else the analytic sky). Its environment is a copy of the sky's without
 ## glow / SSAO / SSIL / SDFGI / volumetric fog. Positional shadows are off in it. It is lit by its own copy of the sun
-## (render layer 16, which the 3D view never draws): with shadows, two cascades out to SHADOW_FAR m (the banks and trees
-## the water shows nearby; the web reuses its view's shadow map), without them none; `sun_shadows` draws the sun's own
-## four cascades for it instead (round 10: as many shadow draws as the view's own shadow pass).
+## (render layer 16, which the 3D view never draws): with shadows, two cascades out to SHADOW_FAR m, without them none
+## (every tier since round 14, data/quality.json water_mirror_shadows: the web's mirror looks the same with its
+## renderer's shadows off, and its crowns, seen from below, glow pale in their back light instead of sitting in their
+## own shade); `sun_shadows` draws the sun's own four cascades for it instead (round 10). The cloud veil (deck and
+## sunbeams, systems/weather) is the view's own and skips this camera, as the web's post passes skip its mirror.
 ##
 ## Clip: Godot has no oblique near plane, so the camera's near plane is pushed to where the steepest corner ray
 ## crosses the water plane (nothing nearer can show in a water pixel): the bed under the camera never covers the view.

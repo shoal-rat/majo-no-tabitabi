@@ -114,6 +114,51 @@ func run(t) -> void:
 	fl.set_cell(1, at, 1.0, 1.0)
 	t.eq(fx.stats().flames, fh0, "flames removed")
 
+	# hearths (systems/fx/hearth.gd): placed story fires on one shared flames handle, burning while visible in the tree
+	var Hearth = load("res://systems/fx/hearth.gd")
+	var Flm = load("res://systems/fx/flames.gd")
+	var prop := Node3D.new()
+	t.root.add_child(prop)
+	prop.global_position = at
+	var hf = Hearth.new({"size": 0.7})
+	prop.add_child(hf)
+	var hc = Hearth.new({"kind": "candle", "size": 0.06})
+	hc.position = Vector3(1.0, 0.8, 0.0)
+	prop.add_child(hc)
+	await t.frames(3)
+	var hh = Hearth._h
+	t.ok(hh != null and hf._blk >= 0 and hc._blk >= 0 and hf._blk != hc._blk, "two hearths, a block each of one handle")
+	t.eq(fx.stats().flames, fh0 + 1, "every hearth shares one flames draw")
+	var i0: int = hf._blk * Hearth.BLOCK
+	t.ok(hh._last[i0 + 4].w > 0.5 and hh._last[i0 + 6].w > 0.5, "a burning hearth stands its middle and front tongues")
+	t.eq(int(hh._last2[i0 + 2].x), Flm.GLOW, "its firelight card on the ground")
+	t.eq(int(hh._last2[i0].x), Flm.SMOKE, "its smoke column, drawn first")
+	t.ok(hh._last[i0 + 8].w > 0.0, "its embers")
+	t.ok(hf._light != null and hf._light.visible and hf._light.light_energy > 0.0, "its light burns")
+	var c0: int = hc._blk * Hearth.BLOCK
+	t.ok(hh._last[c0 + 6].w > 0.5 and hh._last[c0 + 4].w > 0.5 and hh._last[c0 + 3].w == 0.0 and hh._last[c0].w == 0.0,
+		"a candle is two tongues on its wick, no smoke")
+	var mid: float = hh._last[i0 + 4].x
+	hf.heat = 0.35
+	await t.frames(2)
+	t.ok(hh._last[i0 + 4].x < mid and hh._last[i0 + 3].w == 0.0, "embers-only heat: smaller tongues, no back tongue")
+	prop.visible = false
+	await t.frames(2)
+	t.ok(hf._blk == -1 and hc._blk == -1 and hh._last[i0 + 4].w == 0.0, "hidden: out, its slots freed")
+	t.ok(not hf._light.visible, "hidden: its light off")
+	t.eq(hh.count, 0, "no hearth burning: nothing drawn")
+	prop.visible = true
+	await t.frames(2)
+	t.ok(hf._blk >= 0 and hh._last[hf._blk * Hearth.BLOCK + 4].w > 0.0, "shown again: burning")
+	fx.clear()
+	await t.frames(2)
+	t.ok(Hearth._h != null and Hearth._h != hh and not Hearth._h.removed and hf._blk >= 0, "after fx.clear() a new handle")
+	prop.queue_free()
+	await t.frames(2)
+	t.eq(Hearth._h.count, 0, "freed hearths give their blocks back")
+	fx.clear()
+	await t.frames(1)
+
 	# decals: every style, settable fields, remove with fade
 	var styles := ["puddle", "charged", "icesheet", "frost", "mud", "lava", "steam", "scorch", "char", "disc"]
 	var ds := []
@@ -255,6 +300,36 @@ func run(t) -> void:
 	t.eq(st.sigils, 0, "sigil folded away")
 	t.eq(st.shapes, 0, "shapes ended")
 	t.eq(st.rings, 0, "ring ended")
+
+	# rune circles (web circles.js): a timed one ends by itself, a held one follows and folds away when released;
+	# a cast draws its own (web magic.js): one small at the wand, or a barrel of three and a ground circle for a big cast
+	var n0: int = fx.stats().circles
+	t.ok(fx.circle(at + Vector3(0, 1, 0), {"normal": Vector3(1, 0, 0), "radius": 0.5, "dur": 0.4, "color": "fire"}) == true, "a timed circle")
+	var ch = fx.circle(at, {"ground": true, "radius": 1.3, "handle": true, "charge": 0.0, "color": 0xb98cff})
+	t.ok(ch != null and ch.alive, "a held circle handle")
+	t.eq(fx.stats().circles, n0 + 2, "two circles live")
+	ch.radius = 2.0
+	ch.charge = 0.6
+	fx.step(0.5)
+	t.eq(fx.stats().circles, n0 + 1, "the timed one ended, the held one stays")
+	ch.release("fade", 0.3)
+	fx.step(0.35)
+	t.ok(not ch.alive and fx.stats().circles == n0, "released: folded away")
+	var gh: float = fx.circles._jhash(11, 1)
+	t.ok(gh >= 0.0 and gh <= 1.0 and gh != fx.circles._jhash(18, 1), "the glyph hash: 0..1, differs per glyph (%.4f)" % gh)
+	var cp: Vector3 = g.sys("player").pos if g.sys("player") else at
+	var sp0: int = fx.stats().circles_spawned
+	g.emit("spell:cast", {"caster": "player", "spell": "ice", "form": "small", "pos": cp + Vector3(0, 1.2, 0), "dir": Vector3(0, 0, 1), "team": "player"})
+	t.eq(fx.stats().circles_spawned - sp0, 1, "a small cast: one circle at the wand")
+	sp0 = fx.stats().circles_spawned
+	g.emit("spell:cast", {"caster": "player", "spell": "fire", "form": "big", "pos": cp + Vector3(0, 1.2, 0), "dir": Vector3(0, 0, 1), "team": "player"})
+	t.eq(fx.stats().circles_spawned - sp0, 4, "a big cast: a barrel of three and the circle at her feet")
+	sp0 = fx.stats().circles_spawned
+	g.emit("spell:cast", {"caster": "player", "spell": "charm", "form": "small", "pos": cp + Vector3(0, 1.2, 0), "dir": Vector3(0, 0, 1), "team": "player"})
+	t.eq(fx.stats().circles_spawned, sp0, "a charm keeps its own look")
+	for i in 40:
+		fx.step(0.05)
+	t.eq(fx.stats().circles, 0, "every circle ended")
 
 	# shake drives the camera hook and decays; sky flash is safe
 	var cs = g.sys("camera")

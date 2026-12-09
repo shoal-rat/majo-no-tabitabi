@@ -95,4 +95,5 @@ void fragment() {
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(32.0, 128.0);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 }

@@ -237,6 +237,11 @@ static func mat(id: String) -> Material:
 			e.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			e.albedo_color = Color(1.0, 0.55, 0.2)
 			m = e
+		"coals":   # the bed of a fire under its flames: a deep red glow, darker than the flames' orange
+			var e := StandardMaterial3D.new()
+			e.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			e.albedo_color = Color(0.42, 0.1, 0.025)
+			m = e
 		_:
 			m = Look.toon(Color("8a8a8a"), {})
 	_mats[id] = m
