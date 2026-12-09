@@ -28,7 +28,7 @@ uniform float height = 0.0;            // column height, or the y offset of the 
 uniform int shape = 0;                 // 0 ball, 1 ring, 2 disc, 3 column, 4 shell
 uniform vec2 intensity = vec2(1.0);    // brightness at birth / death
 uniform float cc = 1.0;                // colour curve: the end colour and the additive share follow age^cc (web cc)
-uniform vec2 fade = vec2(0.1, 0.4);    // fade in / out, fractions of life
+uniform vec2 fade = vec2(0.04, 0.45);  // web fadeIn / fadeOut: fade-in share of life, life fraction where the fade-out starts
 uniform vec2 addv = vec2(1.0);         // additive share at birth / death (1 = light, 0 = soft alpha)
 uniform vec2 turb = vec2(0.0);         // amplitude (m/s²), spatial frequency
 uniform float wind = 0.0;              // how fast it takes the wind (1/s)
@@ -74,7 +74,8 @@ vec4 look_color(float t, float r_col, float r_fl, float l) {
 	if (flicker > 0.0) {
 		i *= 1.0 - flicker * (0.5 + 0.5 * sin(t * l * 47.0 + r_fl * TAU));
 	}
-	float a = smoothstep(0.0, max(fade.x, 1e-4), t) * (1.0 - smoothstep(1.0 - max(fade.y, 1e-4), 1.0, t));
+	// web particles.js env: a linear fade-in, then the fade-out from fade.y of the life to its end
+	float a = clamp(t / max(fade.x, 1e-4), 0.0, 1.0) * (1.0 - smoothstep(min(fade.y, 0.999), 1.0, t));
 	return vec4(c * i, a);
 }
 

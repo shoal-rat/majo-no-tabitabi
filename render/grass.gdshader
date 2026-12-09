@@ -18,6 +18,7 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
 #include "res://render/look.gdshaderinc"
 #include "res://render/marks.gdshaderinc"
+#include "res://render/wake.gdshaderinc"
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform bool has_field = false;
@@ -290,6 +291,11 @@ void vertex() {
 	vec4 mk = mv_marks_at(root);
 	float flat_k = 0.0;
 	bend += mv_marks_bend(root, flat_k);
+	// the broom's wake (render/wake.gdshaderinc, web gBend): a channel combed outward and laid over, rising again over
+	// 18-40 s; the flower sprays lose their petals where she passed (back over 70-120 s)
+	vec4 wk = mv_wake_read(root, false);
+	bend += wk.xy * 1.55;
+	flat_k = max(flat_k, wk.z * 0.94);
 	amt *= mv_marks_keep(mk);
 	col = mv_marks_wet(col, mk);
 	if (flowers) {
@@ -318,6 +324,12 @@ void vertex() {
 			vec3 form = VERTEX;
 			if (role > 1.5) {   // rays and centres: spread round the head, drooping into a spike by the water / in the woods
 				vec3 delta = form - CUSTOM2.xyz;
+				if (role < 2.5) {
+					// each ray shrinks into the head at its own threshold; the same stable order brings them back as
+					// the patch regrows (web meadowFlowers rank)
+					delta *= smoothstep(-0.035, 0.035, 0.045 + 0.91 * fract(CUSTOM1.z + tile * 0.97) - wk.w);
+					form = CUSTOM2.xyz + delta;
+				}
 				form.xz = CUSTOM2.xz * mix(1.0, 0.72, spike) + delta.xz * ray_k * mix(1.0, 0.72, spike);
 				form.y -= spike * (length(delta.xz) * 1.03 + 0.024);
 				form.y += delta.x * 0.66 + delta.z * 0.42;
@@ -327,7 +339,7 @@ void vertex() {
 			p = vec3(root.x, gh - 0.032, root.y);
 			p.xz += vec2(rc.x * fxz.x - rc.y * fxz.y, rc.y * fxz.x + rc.x * fxz.y)
 				+ len * form.y * form.y * (bend * 0.54 + vec2(rc.x * lean.x - rc.y * lean.y, rc.y * lean.x + rc.x * lean.y));
-			p.y += form.y * len;
+			p.y += form.y * len * (1.0 - flat_k * 0.68);
 			vec3 green = mix(col * vec3(0.53, 0.67, 0.54), vec3(0.1, 0.26, 0.12), 0.36);
 			float mixc = smoothstep(0.38, 0.62, textureLod(ground_noise, root / 52.0 + 0.12, 0.0).r);
 			vec3 petal = meadow_petal(mixc, forest, fwet, root);
@@ -450,6 +462,8 @@ void vertex() {
 		float sheen = smoothstep(0.38, 0.74, gn) * min(1.0, wsk * 1.4);
 		c = mix(c, c * 1.2 + vec3(0.022, 0.026, 0.016), sheen * t * 0.7 * (1.0 - 0.65 * near_g) * (1.0 - rice));
 		v_col = mix(c, col * GRASS_TOP * mix(0.98, 1.12, t) * (1.0 + 0.12 * sheen), far * 0.9 * (1.0 - crop));
+		// the laid swath reads like a mown stripe (web laidTone)
+		v_col = mix(v_col, mv_wake_laid_tone(v_col, wk.xy, root - cam.xz), smoothstep(0.04, 0.6, wk.z));
 		// back-lit translucency (web vGTrans): less far off, on the plots and near the eye; none on rice (web trans 0)
 		v_tk = 0.35 * (0.35 + 0.65 * t) * t * (w_sun + w_dusk * 0.8) * (1.0 - crop * 0.5) * (1.0 - far * 0.7) * (1.0 - 0.32 * near_g)
 			* (1.0 - rice);

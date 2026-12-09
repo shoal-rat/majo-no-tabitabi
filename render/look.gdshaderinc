@@ -225,13 +225,15 @@ float mv_ao_affect(vec3 c, float dist) {
 // layers 18-20) gets the same air along the reflected path, and magenta x 8 under the plane (water.gdshader
 // MIRROR_MARK). Materials that leave FOG alone keep the environment fog. mv_fog: xyz direction to the key, w fog_d.
 #define MV_FOG_SCATTER 0.12
+const vec3 MV_FOG_DAY = vec3(0.1937, 0.4276, 0.5601);   // the web's day fog row (atmo.js fog 0x77abc1 x1.05)
 #define MV_MIRROR_LAYERS 917504u
 vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec3 rd = mat3(inv_view) * view_pos;   // camera -> fragment, world
 	float d = length(view_pos);
+	float ov = mv_sky.z * (1.0 - mv_sky.x);
 	float base = (1.0 - exp(-mv_fog.w * d)) * smoothstep(15.0, 60.0, d);
-	float aerial = (1.0 - exp(-1.2 * mv_fog.w * d)) * smoothstep(40.0, 100.0, d);
-	vec3 c = mv_fog_col + mv_sun_col * pow(max(dot(rd / max(d, 1e-3), mv_fog.xyz), 0.0), 8.0) * MV_FOG_SCATTER;
+	float aerial = (1.0 - exp(-1.2 * (1.0 - ov) * mv_fog.w * d)) * smoothstep(40.0, 100.0, d);
+	vec3 c = mix(mv_fog_col, MV_FOG_DAY, 0.75 * ov) + mv_sun_col * pow(max(dot(rd / max(d, 1e-3), mv_fog.xyz), 0.0), 8.0) * MV_FOG_SCATTER;
 	vec4 air = vec4(c, base + (1.0 - base) * aerial);
 	if ((layers & MV_MIRROR_LAYERS) == 0u) {
 		// the mirror: the reflected camera's distance is the reflected ray's whole path (eye -> water -> surface), so

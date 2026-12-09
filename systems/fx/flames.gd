@@ -4,6 +4,9 @@ extends RefCounted
 ## Also the timed tongues of a fireball bloom (web elements/flames.js burst + emitTimed): bloom(pos, normal, R, big).
 
 const FX_LAYER := 1 << 19      # render layer 20: every fx mesh (decals skip it)
+const EMBER := 10              # Flames.set_loop kinds (fx_flame.gdshader custom z)
+const SMOKE := 11
+const GLOW := 12
 
 const SHADER := preload("res://systems/fx/fx_flame.gdshader")
 const Ribbons := preload("res://systems/fx/ribbons.gd")
@@ -41,6 +44,23 @@ class Flames:
 		if i >= _mm.visible_instance_count:
 			_mm.visible_instance_count = i + 1
 
+	## the web's other card kinds in the same draw (fx_flame.gdshader header): kind EMBER / SMOKE loops at `pos` (the
+	## source's foot), `heat` = ember heat or smoke density (0 hides), `a` = (spread m, rise m, puff size m), `b` = (wind
+	## x, wind z m/s, rate 1/s), `swirl` m; kind GLOW: a flat firelight card `a.x` by `a.y` m, `heat` its light
+	func set_loop(i: int, kind: int, pos: Vector3, seed: float, heat: float, a := Vector3.ZERO, b := Vector3.ZERO, swirl := 0.0) -> void:
+		if removed or i < 0 or i >= _max:
+			return
+		var key := Vector4(pos.x + a.x * 1000.0 + b.z * 1e5, pos.y + a.y * 1000.0 + swirl * 1e5, pos.z + a.z * 1000.0, heat + seed * 100.0)
+		var key2 := Vector2(kind + b.x * 0.001, b.y)
+		if _last[i] == key and _last2[i] == key2:
+			return
+		_last[i] = key
+		_last2[i] = key2
+		_mm.set_instance_transform(i, Transform3D(Basis(a, b, Vector3(swirl, 0.0, 0.0)), pos))
+		_mm.set_instance_custom_data(i, Color(maxf(heat, 0.0), seed, float(kind), 0.0))
+		if i >= _mm.visible_instance_count:
+			_mm.visible_instance_count = i + 1
+
 	func remove() -> void:
 		if removed:
 			return
@@ -58,8 +78,16 @@ var _live: Array = []
 # fireball blooms: timed tongues in their own handle (web flames.js spawn / emitTimed), parallel arrays, no per-frame
 # allocation
 const BLOOM_MAX := 48
+const PUFF_MAX := 12                   # bloom smoke cards: slots [0, PUFF_MAX), tongues after them
 var _bl: Flames = null
 var _bn := 0
+var _sn := 0
+var _st0 := PackedFloat32Array()       # smoke: birth, duration, base, velocity, width, seed
+var _sd := PackedFloat32Array()
+var _sp := PackedVector3Array()
+var _sv := PackedVector3Array()
+var _sw := PackedFloat32Array()
+var _ss := PackedFloat32Array()
 var _bt0 := PackedFloat32Array()       # birth (s, may lie ahead: a delay)
 var _bd := PackedFloat32Array()        # duration (s)
 var _bp := PackedVector3Array()        # base
@@ -113,13 +141,14 @@ func _free(h: Flames) -> void:
 func update(t: float) -> void:
 	now = t
 	_mat.set_shader_parameter("now", now)
-	if _bn > 0:
+	if _bn > 0 or _sn > 0:
 		_bloom_step()
 
 
-## A fireball bloom on a surface (web elements/flames.js burst, the flame part): three fat tongues rise out of the blast
-## (R x 2.3 wide, R x 2.7 tall, the longest .83 s for a big one) and 8 (big) / 5 tongues lick out round it. q < .6:
-## the low set (two fat ones, three tongues). Its smoke is the caller's (fx recipes "bloom_smoke").
+## A fireball bloom on a surface (web elements/flames.js burst): three fat tongues rise out of the blast (R x 2.3 wide,
+## R x 2.7 tall, the longest .83 s for a big one) and 8 (big) / 5 tongues lick out round it, leaning out; then smoke
+## rolls off the top (2 puffs, 4 big, 1 low, none under R .5: the web's timed smoke cards, R x 1.3-1.9 wide, rising
+## 1.4-2 R/s to a stop over 1.8-2.6 s, x 1.2 big). q < .6: the low set (two fat ones, three tongues).
 func bloom(pos: Vector3, normal: Vector3, r: float, big: bool, q := 1.0) -> void:
 	if r <= 0.0 or not _bloom_ready():
 		return
@@ -142,10 +171,39 @@ func bloom(pos: Vector3, normal: Vector3, r: float, big: bool, q := 1.0) -> void
 		_tongue(pos + d * r * 0.4 - Vector3(0.0, r * 0.25, 0.0),
 			Vector3(d.x * r * 1.2 + n.x * r * 0.5, d.y * r * 1.2 + r * 1.6, d.z * r * 1.2 + n.z * r * 0.5),
 			hh * 0.6, hh, d0 * randf_range(0.85, 1.45), 1.0, 2 if i % 2 else 1, randf() * 0.05)
+	var sm := 0 if r < 0.5 else (1 if low else (4 if big else 2))   # no smoke off the small release puff at the wand
+	for i in sm:
+		_puff(pos + Vector3(randf_range(-0.4, 0.4) * r, r * 0.9, randf_range(-0.4, 0.4) * r),
+			Vector3(randf_range(-0.3, 0.3) * r, r * randf_range(1.4, 2.0), randf_range(-0.3, 0.3) * r),
+			r * randf_range(1.3, 1.9), randf_range(1.8, 2.6) * (1.2 if big else 1.0), d0 * 0.45 + i * 0.1)
 
 
 func bloom_count() -> int:
 	return _bn
+
+
+## the blooms' smoke cards alive (or waiting their delay)
+func puff_count() -> int:
+	return _sn
+
+
+## a timed smoke card of a bloom (web spawn(SMOKE ...)): its own ring of slots at the front of the bloom handle, so it
+## draws behind the tongues (the web's smoke layer first)
+func _puff(p: Vector3, v: Vector3, w: float, dur: float, delay: float) -> void:
+	var i := _sn
+	if _sn >= PUFF_MAX:
+		i = 0
+		for k in range(1, _sn):
+			if _st0[k] < _st0[i]:
+				i = k
+	else:
+		_sn += 1
+	_st0[i] = now + delay
+	_sd[i] = maxf(0.05, dur)
+	_sp[i] = p
+	_sv[i] = v
+	_sw[i] = w
+	_ss[i] = randf() * 97.0
 
 
 func _bloom_ready() -> bool:
@@ -153,8 +211,15 @@ func _bloom_ready() -> bool:
 		return true
 	if root == null:
 		return false
-	_bl = add(BLOOM_MAX)
+	_bl = add(PUFF_MAX + BLOOM_MAX)
 	_bn = 0
+	_sn = 0
+	_st0.resize(PUFF_MAX)
+	_sd.resize(PUFF_MAX)
+	_sw.resize(PUFF_MAX)
+	_ss.resize(PUFF_MAX)
+	_sp.resize(PUFF_MAX)
+	_sv.resize(PUFF_MAX)
 	_bt0.resize(BLOOM_MAX)
 	_bd.resize(BLOOM_MAX)
 	_bp.resize(BLOOM_MAX)
@@ -186,6 +251,7 @@ func _tongue(p: Vector3, v: Vector3, w: float, h: float, dur: float, heat: float
 func _bloom_step() -> void:
 	if _bl == null or _bl.removed:
 		_bn = 0
+		_sn = 0
 		return
 	var i := 0
 	while i < _bn:
@@ -200,10 +266,10 @@ func _bloom_step() -> void:
 				_bv[i] = _bv[_bn]
 				_bw[i] = _bw[_bn]
 				_blay[i] = _blay[_bn]
-			_bl.set_cell(_bn, Vector3.ZERO, 0.0, 0.0)
+			_bl.set_cell(PUFF_MAX + _bn, Vector3.ZERO, 0.0, 0.0)
 			continue
 		if age < 0.0:
-			_bl.set_cell(i, Vector3.ZERO, 0.0, 0.0)
+			_bl.set_cell(PUFF_MAX + i, Vector3.ZERO, 0.0, 0.0)
 			i += 1
 			continue
 		var a := age / dd
@@ -211,9 +277,32 @@ func _bloom_step() -> void:
 		var s := smoothstep(0.0, 0.16, a) * (1.0 - 0.72 * smoothstep(0.4, 1.0, a))
 		var w: Vector3 = _bw[i]
 		var heat := w.z * (1.0 - smoothstep(0.5, 1.0, a) * 0.85)
-		_bl.set_cell(i, _bp[i] + _bv[i] * travel, maxf(0.01, w.x * s), maxf(0.02, heat), _blay[i], w.y / maxf(w.x, 1e-3))
+		_bl.set_cell(PUFF_MAX + i, _bp[i] + _bv[i] * travel, maxf(0.01, w.x * s), maxf(0.02, heat), _blay[i], w.y / maxf(w.x, 1e-3))
 		i += 1
-	_bl.count = _bn
+	i = 0
+	while i < _sn:
+		var age := now - _st0[i]
+		var dd := _sd[i]
+		if age >= dd:
+			_sn -= 1
+			if i != _sn:
+				_st0[i] = _st0[_sn]
+				_sd[i] = _sd[_sn]
+				_sp[i] = _sp[_sn]
+				_sv[i] = _sv[_sn]
+				_sw[i] = _sw[_sn]
+				_ss[i] = _ss[_sn]
+			_bl.set_loop(_sn, SMOKE, Vector3.ZERO, 0.0, 0.0)
+			continue
+		if age < 0.0:
+			_bl.set_loop(i, SMOKE, Vector3.ZERO, 0.0, 0.0)
+			i += 1
+			continue
+		var a := age / dd
+		var travel := dd * (1.0 - (1.0 - a) * (1.0 - a)) * 0.5
+		_bl.set_loop(i, SMOKE, _sp[i] + _sv[i] * travel, _ss[i], 0.62, Vector3(0.0, 0.0, _sw[i]), Vector3(0.0, 0.0, -maxf(0.001, a)))
+		i += 1
+	_bl.count = PUFF_MAX + _bn if _bn > 0 else _sn
 
 
 func counts() -> int:
@@ -222,5 +311,6 @@ func counts() -> int:
 
 func clear() -> void:
 	_bn = 0
+	_sn = 0
 	for h in _live.duplicate():
 		h.remove()

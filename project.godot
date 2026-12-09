@@ -188,6 +188,22 @@ mv_blast_b={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
+mv_wake={
+"type": "sampler2D",
+"value": ""
+}
+mv_wake_t={
+"type": "sampler2D",
+"value": ""
+}
+mv_wake_rect={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 1)
+}
+mv_wake_info={
+"type": "vec4",
+"value": Quaternion(0, 1.6, 0, 0)
+}
 mv_cast={
 "type": "vec4",
 "value": Quaternion(0, 0, -1, -1)

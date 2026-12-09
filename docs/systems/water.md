@@ -82,12 +82,17 @@ current: 0.42, 0.18 m/s, weight 0.57, speed 0.48 m/s.
 
 ## The broom's trail foam (web `glsl.js` trail)
 
-The trail's freshness still comes from the 32 wake points (`water.wake`, 2.4 s); it is drawn as the web draws its
-trail: fresh churn, lace (a web of value-noise lines) and flecks, settling into a mean cover past 18-70 m, gone by
-260 m, at 0.55 of the points' strength (the web's trail map holds lace and flecks behind the brush and churn only
-right under it; the client's points all start near full). The foam adds 0.62 × its colour over the reflection, so it
-reads against a bright mirror. Once every point has faded the shader gets a wake count of 0 and skips its 32-point
-loop (before, the loop ran on every water pixel for the rest of the session after the first broom pass).
+Round 13: the broom's trail freshness comes from the wake map (`docs/systems/wake.md`, web `wake-field.js`): a
+churned core right under the brush and the surface torn on either side where the vortex pair sweeps over it, fading
+as e^(-age / 9 s) over 45 s. The water reads it as the web's water reads its copy: on a world lattice of 1.6 / 1.9 /
+2.2 m (high / med / low; web `pressure-field.js` foamCell, paintFoam), refreshed every 0.12 s while the brush presses
+the water (0.25 s otherwise), so the churn comes and goes between lattice points and shows a beat behind her: her
+reflection under the brush stays clear (round 12: the 32 points laid a creamy band over it). The broom's own calls to
+`water.wake` are skipped while the wake system runs (`trail_by_wake`); swimming and the creatures still add points
+(2.4 s, at 0.55 of their strength). It is drawn as the web draws its trail: fresh churn, lace (a web of value-noise
+lines) and flecks, settling into a mean cover past 18-70 m, gone by 260 m. The foam adds 0.62 × its colour over the
+reflection, so it reads against a bright mirror. With no point alive the shader skips the 32-point loop, and with no
+foam in the wake map it skips the map.
 
 ## The broom's pressure waves (web `pressure-field.js`, `flight-wake.js`)
 

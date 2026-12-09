@@ -19,6 +19,8 @@ class Trail:
 	var width := 0.35
 	var life := 0.25
 	var intensity := 2.2
+	var kind := 1.0                     # 1 trail, 3 comet (web style 3)
+	var tail := 0.0                     # comet: the tail colour as 0xRRGGBB
 	var last := Vector3.INF
 	var stopped := false
 	var removed := false
@@ -28,7 +30,7 @@ class Trail:
 		if removed or stopped or _r == null:
 			return
 		if last != Vector3.INF and last.distance_squared_to(p) > 1e-6:
-			_r.seg(last, p, width * 0.5, life, intensity, 1.0, col, 0.45)
+			_r.seg(last, p, width * 0.5, life, intensity, kind, col, 0.45, 0.0, tail if kind > 2.5 else -1.0)
 		last = p
 
 	## No more points; what is drawn fades over its life.
@@ -138,16 +140,35 @@ func setup(parent: Node3D) -> void:
 	root.add_child(_mmi)
 
 
-## One capsule A→B: half width (m), life (s), intensity, kind (0 bolt, 1 trail, 2 ground fork), colour (sRGB),
-## core whiteness 0..1, delay (s).
-func seg(a: Vector3, b: Vector3, hw: float, life: float, intensity: float, kind: float, col: Color, core: float, delay := 0.0) -> void:
+## One capsule A→B: half width (m), life (s), intensity, kind (0 bolt, 1 trail, 2 ground fork, 3 comet), colour (sRGB),
+## core whiteness 0..1, delay (s), extra (a comet's tail colour as 0xRRGGBB; else a random seed).
+func seg(a: Vector3, b: Vector3, hw: float, life: float, intensity: float, kind: float, col: Color, core: float, delay := 0.0, extra := -1.0) -> void:
 	var i := _head
 	_head = (_head + 1) % CAP
 	var birth := now + delay
-	_mm.set_instance_transform(i, Transform3D(Basis(b - a, Vector3(hw, birth, life), Vector3(intensity, kind, randf())), a))
+	_mm.set_instance_transform(i, Transform3D(Basis(b - a, Vector3(hw, birth, life), Vector3(intensity, kind, extra if extra >= 0.0 else randf())), a))
 	var c := col.srgb_to_linear()
 	_mm.set_instance_color(i, Color(c.r, c.g, c.b, core))
 	_ends[i] = birth + life
+
+
+## The web's ballistic impact trails (fx/fireVolumes.js impactTrails): `count` hot streaks thrown out of a surface round
+## its normal (golden-angle spread, lifted .18-1.66 x the normal), each travelling 1.5-3.3 x radius out, dropping .86 x
+## radius, .03-.18 m thick, its tail lagging on the same arc; .28-.49 s.
+func impact_trails(pos: Vector3, normal: Vector3, radius: float, col: Color, count: int) -> void:
+	var n := normal.normalized() if normal.length_squared() > 1e-6 else Vector3.UP
+	var tg := n.cross(Vector3.UP if absf(n.y) < 0.95 else Vector3.RIGHT).normalized()
+	var ac := tg.cross(n).normalized()
+	var ph := randf() * TAU
+	for i in mini(count, 13):
+		var a := ph + 2.39996 * i
+		var level := 0.18 + fmod(i * 0.373, 1.0) * 1.48
+		var launch := (tg * cos(a) + ac * sin(a) + n * level).normalized()
+		var spread := 1.5 + fmod(i * 0.571, 1.0) * 1.8
+		var r0 := radius * (0.015 + (i % 3) * 0.006)
+		var dur := 0.28 + 0.21 * fmod(i * 0.37, 1.0)
+		var extra := floorf(radius * 86.0) + minf(fmod(i * 0.583, 1.0), 0.999)
+		seg(pos, pos + launch * radius * spread, r0, dur, 1.0, 4.0, col, 0.0, 0.0, extra)
 
 
 ## A jagged bolt from a to b with side forks (web bolts.js bolt()).
@@ -226,6 +247,10 @@ func trail(o: Dictionary, col: Color) -> Trail:
 	t.width = float(o.get("width", 0.35))
 	t.life = float(o.get("life", 0.25))
 	t.intensity = float(o.get("intensity", 2.2))
+	if str(o.get("style", "")) == "comet":
+		t.kind = 3.0
+		var c2: Color = o.get("color2") if o.get("color2") is Color else col
+		t.tail = float(c2.to_rgba32() >> 8)
 	if o.get("pos") is Vector3:
 		t.last = o.pos
 	return t

@@ -15,6 +15,7 @@
   { "name": "fx", "script": "res://systems/fx/fx.gd" },
   { "name": "elements", "script": "res://systems/elements/elements.gd" },
   { "name": "marks", "script": "res://systems/marks/marks.gd" },
+  { "name": "wake", "script": "res://systems/wake/wake.gd" },
   { "name": "spells", "script": "res://systems/spells/spells.gd" },
   { "name": "magic", "script": "res://systems/magic/magic.gd" },
   { "name": "interact", "script": "res://systems/interact/interact.gd" },

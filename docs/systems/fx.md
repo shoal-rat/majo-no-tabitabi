@@ -24,7 +24,9 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 - **`F.flames(max)`** → `set_cell(i, pos, size, strength, layer = -1, aspect = 0)` (strength 0 hides the cell; with
   `layer` 0 back / 1 middle / 2 front and `aspect` = height / width it is the web's `tongue(w, h, heat, layer)`: width
   = size, height = size × aspect, heat = strength; without them the layer comes from the seed and the height from the
-  strength), `count`, `remove()`. A handle dies with `F.clear()`: holders check `removed` and take a new one.
+  strength), `set_loop(i, kind, pos, seed, heat, a, b, swirl)` (the web's looping cards, animated on the GPU: kind 10
+  ember a = (spread, rise), 11 smoke a = (spread, rise, puff size), 12 glow a = (width, depth); b = (wind x, wind z,
+  rate 1/s); a negative rate is the −phase of a card the CPU moves), `count`, `remove()`. Instances draw in slot order. A handle dies with `F.clear()`: holders check `removed` and take a new one.
 - **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. **`F.sigil(pos, o)`** → `pos`, `remove()` (radius,
   color or `el`, dur, 0 = held).
 - **`F.decal(o)`** → `pos`, `radius`, `alpha`, `color` settable, `remove(fade = 0.4)`. o: pos, radius, color,
@@ -42,14 +44,13 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 - **`F.flash(pos, color, energy = 4, dur = 0.25, range = 12)`** (Godot energy) and **`F.flash_cd(pos, color,
   candela = 40, dur = 0.25, range = 12)`** (web candela: the web's flash budget, below) share 4 live flashes (web
   MAX_FLASH): a new one takes the dimmest, and is dropped if all four are brighter. **`F.light(pos, color, energy,
-  range)`** → `pos`, `energy`, `color`, `remove()` (12 held, decay 1.2).
+  range, decay = 1.2)`** → `pos`, `energy`, `color`, `remove()` (12 held).
 - **Flash budget** (web budgetCandela, `systems/fx/lights.gd`): I ≤ 30 cd stays, above it 30 + 25 ln(1 + (I − 30)/30);
   reach = min(range, 6 + 3.2 √I); decay 2; energy = budget / π. Recipe `light` steps are in web candela (explosion 160,
   crater 260, clash 90 …). Burst steps may carry flags after `@`: `g` grounded, `t` only for thermal bursts (no colour
   or the fire colour: the web's thermalBlast, no core / glow / star / fireball / dome), `n` only for the others.
-  The thermal explosions are the web's thermalBlast: a `bloom` step (flame cards, below; radius 1.42 × scale, the big
-  one × 2.1), its smoke fired by `later` at the web's delay (`bloom_smoke`: 2 puffs, 4 for the big one, born 0.9 R up,
-  rising 1.4–2 R/s to a stop), `ex_embers` / `ex_sparks` (web exEmbers / exSparks, at the caller's scale, not the
+  The thermal explosions are the web's thermalBlast: a `bloom` step (flame cards and their smoke, below; radius 1.42 ×
+  scale, the big one × 2.1), a `trails` step (8 / 12 ballistic impact trails, below), `ex_embers` / `ex_sparks` (web exEmbers / exSparks, at the caller's scale, not the
   blast's), a dust ring, a 0.28 s shock ring and a scorch. Their ground fire is the caller's (spells: `elements.apply`
   fire r 7 + the 火环 ring of 12, as the web).
 - **`F.sky_flash(color, k = 0.15)`** tints the sky (`sky.flash`) and the screen. **`F.shake(amount, dur = 0.3)`**:
@@ -65,10 +66,12 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 - **Particles.** One pool of `GPUParticles3D` per spec (6 one-shot nodes, 24 continuous). A burst takes an idle node
   (or the oldest), sets its transform (aim + scale), count (`amount_ratio`) and tint, and restarts it. Process shader
   `fx_particles.gdshader`: world-space particles, spawn shapes (ball, ring, disc, column, shell), cone, outward bias,
-  gravity, drag, wind (`mv_wind`), turbulence, swirl, pull, spin, size growth, colour → end colour along age^cc.
-  Draw shader `fx_sprite.gdshader`: the web atlas's 22 sprites drawn analytically (no textures), soft against the
+  gravity, drag, wind (`mv_wind`), turbulence, swirl, pull, spin, size growth, colour → end colour along age^cc,
+  and the web's envelope: spec `fade` = [fade-in share of life, life fraction where the fade-out starts] (web
+  particles.js `fadeIn` / `fadeOut`). Draw shader `fx_sprite.gdshader`: the web atlas's 22 sprites drawn analytically (no textures), soft against the
   ground, premultiplied. As in the web's `fxOut`, the additive share is light (tint × I, I above 2 soft-compressed,
   quads that fill much of the screen dimmed), and the soft share is the tint lit by the sky with I as its opacity.
+  Smoke sprites (4) take the web atlas's volume shading: darker down the far side, a dark noise mottle.
   Counts scale with `G.quality` (flora_density, clamped 0.4–1.3) and with distance; bursts past 140 m × reach skip
   their particles, and emitters past that stop emitting.
 - **Ground.** Godot `Decal`s projected straight down, so rings, rune circles, puddles, lava and scorch drape over
@@ -76,7 +79,12 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   premultiplied by coverage, and fall to zero before the square's edge. Decals skip render layer 20 (`FX_LAYER`, every
   fx mesh is on it): a decal on a premultiplied particle quad would light the whole quad.
 - **Ribbons.** One MultiMesh of 1536 camera-facing capsule segments (bolts, arcs, trails); the web `bolts.js`
-  zig-zag, branches and ground forks. Beams are their own meshes with instance uniforms.
+  zig-zag, branches and ground forks. Trails with `style: "comet"` (`color` head, `color2` tail) are the web's style 3
+  comet: hot thin core, soft halo with beads running down it, head colour into tail colour, tapering; spell bullets
+  stream one (`systems/spells/projectiles.gd`, web fx/magic.js comet and its palette; the fireball orb keeps its own).
+  Impact trails (`ribbons.impact_trails`, web fireVolumes.js kind 10): hot streaks thrown out of a surface on a
+  ballistic arc, the tail lagging on the same arc, spindle-thin at both ends, .28–.49 s; every `hit_*` within 65 m
+  throws 4 of its colour, as the web's burst(). Beams are their own meshes with instance uniforms.
 - **Shapes.** Additive meshes with a rising billow noise that erodes them over life: domes read as pushed air, the
   `fireball` kind is a painted hot core (gold heart, orange body, red rim) that burns out from the rim.
 - **Flames.** One MultiMesh card per tongue, the web's anime fire: a teardrop eaten by two octaves of rising noise into
@@ -84,14 +92,17 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   or set per tongue), tips leaning downwind. Ground fire (`systems/elements/ground_fire.gd`) draws the web's
   emitGround tongues: per cell a middle tongue (2.3 × the cell size tall, .56 as wide; 2.6 far or low) and, within 75 m
   (45 low), a hot front one (1.05 × 1.65), both at jittered spots in the cell; per 6 m heat patch of 1.5+ (3+ low)
-  within 160 m a dim back tongue 2.6–5.2 m tall. Still missing from the web's ground fire: the patch's firelight glow
-  card, its looping smoke columns and embers.
+  within 160 m a dim back tongue 2.6–5.2 m tall. Per heat patch of 0.6+ also the web's firelight glow card on the
+  ground (stronger at night), from 1.2+ within 170 m 1–3 looping smoke columns (grey lit like the ground, warm
+  underneath, drifting downwind), and within 110 m 2–5 looping embers; the whole fire is one flames draw, smoke first.
+  Four fire lights (web pickLights: 1 m from the 4 strongest heat patches or burning reactors within 90 m, 7 m apart,
+  picked every .2 s, flickering, (8 + 20 × night) cd × heat, range 22, decay 2) light the ground round it.
 - **Blooms** (`flames.gd bloom(pos, normal, R, big)`, web elements/flames.js burst + emitTimed): three fat tongues
   (R × 2.3 by 2.7, 1.75 by 2.3, 1.2 by 1.7; the third not on low) rise out of the blast and 8 (big) / 5 (3 low)
   tongues lick out round it, on their own 48-slot handle. Each rises on the web's decelerating curve (travel = D (1 −
   (1 − a)²) / 2, D = .72 big / .52), grows in the first 16 % of its life, shrinks to 28 % and cools 85 % over the second
-  half; the longest lasts D × 1.45 (1.04 s big). The web's impact trails (ballistic fire streaks, .28–.49 s) are not
-  ported.
+  half; the longest lasts D × 1.45 (1.04 s big). Then the web's timed smoke cards roll off its top (2, 4 big, 1 low,
+  none under R .5; R × 1.3–1.9 wide, from D × .45, 1.8–2.6 s, × 1.2 big), on 12 slots ahead of the tongues.
 
 ## Notes for callers
 
@@ -104,7 +115,9 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 
 ## Still missing
 
-- Flame cells have no embers or smoke of their own (use the `embers` / `smoke` emitters over a fire).
+- `set_cell` flame cells have no embers or smoke of their own (ground fire adds them with `set_loop`).
+- The web's fx/magic.js cast circles (rune circles at her feet and the barrel at a fire impact) and projectile shapes
+  (fire flight mantles, the ice prism) are not ported.
 - Decal textures are generated on first use of a style (a small hitch the first time).
 - No screen-space heat haze or distortion.
 - The web's per-pool HDR soft clip for additive light (`uAddGain` / `uAddGamma`) runs through the global post curve

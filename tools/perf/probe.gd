@@ -28,6 +28,8 @@ extends SceneTree
 ## --perf-parts: per view, each part (PARTS) is switched off, measured and switched back right after a full measure;
 ## the part's cost = that full measure - the part-off measure (tools/perf/report.py --parts).
 ## Results: one JSON object per measure, appended to --perf-out (tools/perf/report.py sums them up).
+## Part "wake": a broom pass is laid through the view first (systems/wake seed_pass, its clock held so nothing fades),
+## and the part's cost is reading it (grass, flowers, the water's trail foam) against not reading it.
 
 const VIEWS := {
 	# name: [her x, z, camera yaw (0 = looking toward -z), camera pitch, hour]: the camera stands 5.2 m behind her, 2 m up;
@@ -43,7 +45,8 @@ const VIEWS := {
 	# before round 10 were taken there
 	"lookwide": [],
 }
-const PARTS := ["mirror", "flowers", "grass", "surface", "ssao", "fog", "lamps", "marks", "shadows", "clouds", "castgate"]
+const PARTS := ["mirror", "flowers", "grass", "surface", "ssao", "fog", "lamps", "marks", "shadows", "clouds", "castgate",
+	"wake"]
 
 ## Marks the start / end of the tree's process and physics passes (process_priority / physics_process_priority at the
 ## ends of the order), so a frame splits into: the probe's draw, the systems' _process, their _physics_process and the
@@ -103,6 +106,8 @@ func _run() -> void:
 			push_error("[perf] no view " + v)
 			continue
 		await _place(v)
+		if "wake" in parts:
+			_seed_wake(v)
 		await _settle(float(args.get("perf-settle", "4")))
 		await _record(v, "", frames)
 		# each part off is measured right after a full measure (the pair's difference is the part's cost), so a slow
@@ -388,6 +393,9 @@ func _set_part(p: String, on: bool) -> void:
 				g.sys("world").cast_gate = on
 		"clouds":
 			sky.sky_mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)) if on else 1)
+		"wake":
+			if g.has_sys("wake"):
+				g.sys("wake").shown = on
 		"marks":
 			if g.has_sys("marks"):
 				g.sys("marks").set_process(on)
@@ -397,6 +405,27 @@ func _set_part(p: String, on: bool) -> void:
 			var W = g.sys("world")
 			if on and W and "_lamps" in W:
 				W._lamps.night_k = -1.0   # the next update sends the night fade again
+
+
+## A broom pass through the view for the "wake" part: across her spot (the land views) or down the river toward the
+## point looked at (a view with its own camera), 1 m up at 20 m/s; the wake's clock is held so nothing fades.
+func _seed_wake(v: String) -> void:
+	var wk = g.sys("wake") if g.has_sys("wake") else null
+	var row: Array = VIEWS[v]
+	if wk == null or row.is_empty():
+		return
+	wk.clear()
+	wk.frozen = true
+	if row.size() >= 7:
+		var a: Vector3 = row[5]
+		var b: Vector3 = row[6]
+		wk.seed_pass(Vector2(a.x, a.z), Vector2(b.x, b.z), 20.0, 1.0, true)
+	else:
+		var yaw: float = row[2]
+		var c := Vector2(row[0], row[1])
+		var side := Vector2(cos(yaw), -sin(yaw)) * 40.0
+		wk.seed_pass(c - side, c + side, 20.0, 1.0, false)
+	print("[perf] wake seeded in %s: %s" % [v, wk.stats()])
 
 
 ## Parts held off every frame (their systems would set them again).

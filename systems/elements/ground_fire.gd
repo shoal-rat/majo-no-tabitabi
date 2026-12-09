@@ -3,7 +3,9 @@ extends RefCounted
 ## leans it, diagonals .7), lose strength per generation, burn 4.2–6.4 s, leave scorched grass for 150 s; watered
 ## ground resists 25 s; rain kills cells; a coarse 6 m heat grid feeds updrafts, light and thawing.
 ## Drawn by fx.flames (one instanced draw) as the web's tongues (elements/flames.js emitGround): per cell a middle
-## tongue and, near, a hot front one at jittered spots; per 6 m heat patch of 1.5+ a big dim back tongue (2.6-5.2 m).
+## tongue and, near, a hot front one at jittered spots; per 6 m heat patch of 1.5+ a big dim back tongue (2.6-5.2 m);
+## per patch its firelight on the ground, and from 1.2 up 2-3 looping smoke puffs and (within 110 m) 2.5-5 embers.
+## The web's four fire lights (flames.js pickLights) stand over the nearest patches.
 ## Scorch goes out as `terrain:scorch` + the destruction burns list.
 
 const C := preload("res://systems/elements/consts.gd")
@@ -21,9 +23,20 @@ var _dead: Array = []
 var _scorch := {}
 var _acc := 0.0
 var _prune_t := 0.0
-var _flames = null                     # fx.flames handle: [0, CAP) middle tongues, [CAP, 2 CAP) front, then backs
-var _slots := {}                       # key -> flame slot index (middle; its front tongue is CAP + i)
+var _flames = null                     # fx.flames handle, in draw order: smoke, glows, backs, middle, front, embers
+var _slots := {}                       # key -> flame slot index (middle MID + i; its front tongue FRONT + i)
 var _back_n := 0                       # back tongues shown last frame
+var _glow_n := 0                       # glows, smoke and ember loops shown last frame
+var _smoke_n := 0
+var _ember_n := 0
+var _wind := Vector2.ZERO              # m/s at the fire (smoke and embers drift with it), sampled every .2 s
+var _lights: Array = []                # fx light handles (FIRE_LIGHTS), taken while there is fire
+var _lt_w := PackedFloat32Array()      # target weight per light (web userData.target)
+var _lt_i := PackedFloat32Array()      # its candela now
+var _lt_pick := 0.0
+var _night := 0.0
+var _cand := PackedVector4Array()      # light candidates: x, y, z, distance
+var _cand_w := PackedFloat32Array()
 var _free_slots: Array = []
 var _data: Image = null                # terrain data (g path m, b river m) at 4 m, loaded on the first ignite
 var _data_tried := false
@@ -399,6 +412,7 @@ func update(dt: float) -> bool:
 	if _acc > C.FIRE_TICK:
 		_acc = 0.0
 	_style()
+	_fire_lights(dt)
 	return ticked
 
 
@@ -416,10 +430,20 @@ func clear() -> void:
 	burnt.clear()
 	wet_cells.clear()
 	heat.clear()
+	_lights_off()
 
 
 # ---- look: fx.flames slots ------------------------------------------------------------------------------------------
+const Flm := preload("res://systems/fx/flames.gd")
 const BACK_MAX := 96
+const SMOKE_MAX := 144
+const EMBER_MAX := 240
+const GLOW0 := SMOKE_MAX               # slot layout (draw order, web layers smoke / back / main / embers)
+const BACK0 := GLOW0 + BACK_MAX
+const MID := BACK0 + BACK_MAX
+const FRONT := MID + C.FIRE_CAP
+const EMBER0 := FRONT + C.FIRE_CAP
+const SLOTS := EMBER0 + EMBER_MAX
 
 
 func _ensure_flames() -> bool:
@@ -429,10 +453,13 @@ func _ensure_flames() -> bool:
 	_flames = null
 	_slots.clear()
 	_back_n = 0
+	_glow_n = 0
+	_smoke_n = 0
+	_ember_n = 0
 	var fx = G.sys("fx")
 	if fx == null or not fx.has_method("flames"):
 		return false
-	_flames = fx.flames(C.FIRE_CAP * 2 + BACK_MAX)
+	_flames = fx.flames(SLOTS)
 	if _flames == null:
 		return false
 	_free_slots.clear()
@@ -453,8 +480,8 @@ func _hide(c: Dictionary) -> void:
 		return
 	var i: int = _slots[c.k]
 	_slots.erase(c.k)
-	_flames.set_cell(i, Vector3.ZERO, 0.0, 0.0)
-	_flames.set_cell(C.FIRE_CAP + i, Vector3.ZERO, 0.0, 0.0)
+	_flames.set_cell(MID + i, Vector3.ZERO, 0.0, 0.0)
+	_flames.set_cell(FRONT + i, Vector3.ZERO, 0.0, 0.0)
 	_free_slots.append(i)
 
 
@@ -483,28 +510,210 @@ func _style() -> void:
 		var dz: float = c.z - cp.z
 		var near: bool = dx * dx + dz * dz < far2
 		var mh: float = (2.3 if near and not low else 2.6) * sz * (0.75 + 0.5 * c.sa)
-		_flames.set_cell(i, Vector3(c.ax, c.ay - 0.15, c.az), maxf(0.01, mh * 0.56), heat_k, 1, 1.0 / 0.56)
+		_flames.set_cell(MID + i, Vector3(c.ax, c.ay - 0.15, c.az), maxf(0.01, mh * 0.56), heat_k, 1, 1.0 / 0.56)
 		if near and not low:
-			_flames.set_cell(C.FIRE_CAP + i, Vector3(c.bx, c.by - 0.15, c.bz), maxf(0.01, 1.05 * sz), heat_k * 0.95, 2, 1.65 / 1.05)
+			_flames.set_cell(FRONT + i, Vector3(c.bx, c.by - 0.15, c.bz), maxf(0.01, 1.05 * sz), heat_k * 0.95, 2, 1.65 / 1.05)
 		else:
-			_flames.set_cell(C.FIRE_CAP + i, Vector3.ZERO, 0.0, 0.0)
+			_flames.set_cell(FRONT + i, Vector3.ZERO, 0.0, 0.0)
+	# per heat patch (web emitGround): its firelight on the ground (the shader scales it by .02 + .24 night), a big dim
+	# back tongue, looping smoke and embers off its own 6 m grid square (stable seeds while the centroid wanders)
 	var j := 0
-	var base := C.FIRE_CAP * 2
+	var jg := 0
+	var js := 0
+	var je := 0
 	var nmin := 3.0 if low else 1.5
 	for h in heat.values():
-		if float(h.n) < nmin or j >= BACK_MAX:
+		var n := float(h.n)
+		if n < 0.6:
 			continue
-		var x: float = h.sx / h.n
-		var z: float = h.sz / h.n
-		if has_cam and (x - cp.x) * (x - cp.x) + (z - cp.z) * (z - cp.z) > 160.0 * 160.0:
+		var x: float = h.sx / n
+		var y: float = h.sy / n
+		var z: float = h.sz / n
+		var d2 := (x - cp.x) * (x - cp.x) + (z - cp.z) * (z - cp.z) if has_cam else 0.0
+		var k := minf(1.0, n / 5.0)
+		if jg < BACK_MAX:
+			var gs := 7.0 + 4.0 * k
+			_flames.set_loop(GLOW0 + jg, Flm.GLOW, Vector3(x, y, z), n, 0.4 + 0.6 * k, Vector3(gs, gs, 0.0))
+			jg += 1
+		if n >= nmin and j < BACK_MAX and d2 < 160.0 * 160.0:
+			var bh := 2.6 + 2.6 * k
+			_flames.set_cell(BACK0 + j, Vector3(x, y - 0.3, z), bh * 0.95, 0.55 + 0.3 * k, 0, 1.0 / 0.95)
+			j += 1
+		if n < 1.2 or d2 >= 170.0 * 170.0:
 			continue
-		var k := minf(1.0, float(h.n) / 5.0)
-		var bh := 2.6 + 2.6 * k
-		_flames.set_cell(base + j, Vector3(x, h.sy / h.n - 0.3, z), bh * 0.95, 0.55 + 0.3 * k, 0, 1.0 / 0.95)
-		j += 1
+		var ix := floori(x / C.HEAT_CELL)
+		var iz := floori(z / C.HEAT_CELL)
+		var gp := Vector3((ix + 0.5) * C.HEAT_CELL, y, (iz + 0.5) * C.HEAT_CELL)
+		var sd := _hash2(ix * 7 + 3, iz * 13 + 5) * 50.0
+		var dens := minf(1.0, n / 3.5)
+		var ns := 1 if low else (3 if n > 4.0 else 2)
+		for i in ns:
+			if js >= SMOKE_MAX:
+				break
+			_flames.set_loop(js, Flm.SMOKE, gp + Vector3(0.0, 1.4 + 1.2 * k, 0.0), sd + i * 7.1, 0.5 * dens,
+				Vector3(2.4, 6.0 + 5.0 * k, 1.7 + 1.4 * k), Vector3(_wind.x, _wind.y, 1.0 / (3.6 + i * 0.7)))
+			js += 1
+		if d2 < 110.0 * 110.0:
+			var ne := roundi((2.0 if low else 5.0) * (0.5 + 0.5 * k))
+			for i in ne:
+				if je >= EMBER_MAX:
+					break
+				_flames.set_loop(EMBER0 + je, Flm.EMBER, gp + Vector3(0.0, 0.4, 0.0), sd + 30.0 + i * 3.3, 0.9,
+					Vector3(2.8, 4.0 + 3.5 * k, 0.0), Vector3(_wind.x, _wind.y, 1.0 / (1.5 + (i % 3) * 0.45)))
+				je += 1
 	for jj in range(j, _back_n):
-		_flames.set_cell(base + jj, Vector3.ZERO, 0.0, 0.0)
+		_flames.set_cell(BACK0 + jj, Vector3.ZERO, 0.0, 0.0)
+	for jj in range(jg, _glow_n):
+		_flames.set_loop(GLOW0 + jj, Flm.GLOW, Vector3.ZERO, 0.0, 0.0)
+	for jj in range(js, _smoke_n):
+		_flames.set_loop(jj, Flm.SMOKE, Vector3.ZERO, 0.0, 0.0)
+	for jj in range(je, _ember_n):
+		_flames.set_loop(EMBER0 + jj, Flm.EMBER, Vector3.ZERO, 0.0, 0.0)
 	_back_n = j
+	_glow_n = jg
+	_smoke_n = js
+	_ember_n = je
+
+
+# ---- the web's fire lights (elements/flames.js pickLights): four warm point lights over the nearest heat patches and
+# burning things, re-picked every .2 s, at least 7 m apart, flickering, easing in and out; ~8 cd x weight by day,
+# 28 by night (weight .5 + .12 per burning cell, at most 1.6), decay 2, reach 22 m
+const FIRE_LIGHTS := 4
+const LIGHT_COL := Color(1.0, 0.541, 0.227)   # 0xff8a3a
+const CAND_MAX := 48
+
+
+func _fire_lights(dt: float) -> void:
+	_lt_pick -= dt
+	if _lt_pick <= 0.0:
+		_lt_pick = 0.2
+		_pick_lights()
+	if _lights.is_empty():
+		return
+	var t := _now()
+	var lit := false
+	for k in FIRE_LIGHTS:
+		var sd := 11.3 + k * 23.7
+		var fl := 0.78 + 0.14 * sin(t * 13.0 + sd) + 0.08 * sin(t * 29.0 + sd * 3.0)
+		var tgt := _lt_w[k] * (8.0 + 20.0 * _night) * fl
+		_lt_i[k] += (tgt - _lt_i[k]) * minf(1.0, dt * 10.0)
+		if _lt_i[k] < 0.05 and _lt_w[k] == 0.0:
+			_lt_i[k] = 0.0
+		lit = lit or _lt_i[k] > 0.0
+		var h = _lights[k]
+		if not h.removed:
+			h.energy = _lt_i[k] / PI
+			if h.node:
+				h.node.visible = _lt_i[k] > 0.0
+	if not lit and heat.is_empty():
+		_lights_off()
+
+
+func _pick_lights() -> void:
+	if heat.is_empty() and _lights.is_empty():
+		return
+	var cam = G.camera
+	var cp: Vector3 = cam.global_position if cam is Node3D and cam.is_inside_tree() else Vector3.ZERO
+	if _cand.size() != CAND_MAX:
+		_cand.resize(CAND_MAX)
+		_cand_w.resize(CAND_MAX)
+	var cn := 0
+	var near_p := Vector3.ZERO
+	var near_d := INF
+	for h in heat.values():
+		var n := float(h.n)
+		if n < 0.9 or cn >= CAND_MAX:
+			continue
+		var p := Vector3(h.sx / n, h.sy / n + 1.6, h.sz / n)
+		var d := p.distance_to(cp)
+		if d < near_d:
+			near_d = d
+			near_p = p
+		if d < 90.0:
+			_cand[cn] = Vector4(p.x, p.y, p.z, d)
+			_cand_w[cn] = minf(1.6, 0.5 + n * 0.12)
+			cn += 1
+	for r in E.active:
+		if cn >= CAND_MAX:
+			break
+		if r == null or r.dead or float(r.burning) <= 0.0:
+			continue
+		var p := Vector3(r.pos.x, r.cy() + r.height * 0.2, r.pos.z)
+		var d := p.distance_to(cp)
+		if d < 90.0:
+			_cand[cn] = Vector4(p.x, p.y, p.z, d)
+			_cand_w[cn] = minf(1.6, 0.5 + r.radius * r.height * 0.15)
+			cn += 1
+	if near_d < INF and E.weather != null:   # the drift of the smoke and embers: the breeze at the nearest patch
+		var bw: Vector3 = E.weather.breeze_at(near_p)
+		_wind = Vector2(snappedf(bw.x, 0.25), snappedf(bw.z, 0.25))
+	var sky = G.sys("sky")
+	_night = float(sky.weather.get("night", 0.0)) if sky != null and "weather" in sky else 0.0
+	# nearest first (insertion sort, a few dozen at most), then spread: skip any within 7 m of one already chosen
+	for i in range(1, cn):
+		var c := _cand[i]
+		var w := _cand_w[i]
+		var j := i - 1
+		while j >= 0 and _cand[j].w > c.w:
+			_cand[j + 1] = _cand[j]
+			_cand_w[j + 1] = _cand_w[j]
+			j -= 1
+		_cand[j + 1] = c
+		_cand_w[j + 1] = w
+	if cn > 0 and not _lights_on():
+		return
+	var k := 0
+	for i in cn:
+		if k >= FIRE_LIGHTS:
+			break
+		var c := _cand[i]
+		var close := false
+		for j in k:
+			var lp: Vector3 = _lights[j].pos
+			if Vector2(lp.x - c.x, lp.z - c.z).length() < 7.0:
+				close = true
+				break
+		if close:
+			continue
+		if _lt_w[k] == 0.0:
+			_lt_i[k] = 0.0
+		_lights[k].pos = Vector3(c.x, c.y, c.z)
+		_lt_w[k] = _cand_w[i]
+		k += 1
+	for kk in range(k, _lt_w.size()):
+		_lt_w[kk] = 0.0
+
+
+## take the four light handles (fx.clear() drops them: take new ones)
+func _lights_on() -> bool:
+	var ok := _lights.size() == FIRE_LIGHTS
+	for h in _lights:
+		ok = ok and not h.removed
+	if ok:
+		return true
+	_lights_off()
+	var fx = G.sys("fx")
+	if fx == null or not fx.has_method("light"):
+		return false
+	for k in FIRE_LIGHTS:
+		var h = fx.light(Vector3.ZERO, LIGHT_COL, 0.0, 22.0, 2.0)
+		if h == null or h.removed:
+			_lights_off()
+			return false
+		_lights.append(h)
+	_lt_w.resize(FIRE_LIGHTS)
+	_lt_i.resize(FIRE_LIGHTS)
+	_lt_w.fill(0.0)
+	_lt_i.fill(0.0)
+	return true
+
+
+func _lights_off() -> void:
+	for h in _lights:
+		h.remove()
+	_lights.clear()
+	_lt_w.fill(0.0)
+	_lt_i.fill(0.0)
 
 
 ## web quality() < .6 (the particles share; by tier name when the table has none, as destruction.gd)

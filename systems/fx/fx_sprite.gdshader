@@ -68,6 +68,17 @@ float lineband(float d, float w) {
 }
 
 // x = coverage (0..1), y = hot core (0..1)
+// the web atlas smoke cell's volume (atlas.js drawSmoke): lit from the upper left, shaded toward the lower right (a
+// linear ramp, 8 % dark at .45 of the way, 52 % at the far corner), with soft creases inside the silhouette
+float smoke_shade(vec2 uv, float seed) {
+	vec2 e = vec2(1.2, 1.6);
+	float t = clamp(dot(uv - vec2(-0.6, -0.75), e) / dot(e, e), 0.0, 1.0);
+	float dark = t < 0.45 ? 0.08 * t / 0.45 : 0.08 + 0.44 * (t - 0.45) / 0.55;
+	float n = fbm(uv * 2.3 + seed * 17.0);
+	dark += 0.13 * sst(0.42, 0.3, n) * sst(1.0, 0.4, length(uv));
+	return 1.0 - dark;
+}
+
 vec2 shape_of(vec2 uv, float seed) {
 	float r = length(uv);
 	float ang = atan(uv.y, uv.x);
@@ -186,6 +197,9 @@ void fragment() {
 	float i_add = (i0 <= 2.0 ? i0 : 2.0 + log(i0 - 1.0)) * v_k.y;
 	vec3 amb = clamp(mv_hemi_sky * 0.9 + mv_hemi_gnd * 0.15 + mv_sun_col * 0.25 * clamp(mv_sun_dir.y * 3.0 + 0.2, 0.0, 1.0), vec3(0.03), vec3(1.1));
 	vec3 base = tint * mix(vec3(1.0), amb, lit);
+	if (sprite == 4) {
+		base *= smoke_shade(UV * 2.0 - 1.0, seed);
+	}
 	float a = cov * clamp(i0, 0.0, 1.0) * env * (1.0 - add);
 	float mx = max(tint.r, max(tint.g, tint.b));
 	vec3 hot = mix(tint, vec3(mx) * vec3(1.0, 0.86, 0.6), clamp(sh.y, 0.0, 1.0) * 0.45);   // hot cores lean gold-white

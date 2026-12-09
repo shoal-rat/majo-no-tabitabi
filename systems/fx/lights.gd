@@ -112,7 +112,7 @@ func _flash_at(pos: Vector3, col: Color, energy: float, dur: float, rng: float, 
 	f.e0 = energy
 
 
-func light(pos: Vector3, col: Color, energy: float, rng: float) -> Light:
+func light(pos: Vector3, col: Color, energy: float, rng: float, decay := HELD_DECAY) -> Light:
 	var h := Light.new()
 	h._l = self
 	if _held.size() >= HELD_CAP:
@@ -120,6 +120,7 @@ func light(pos: Vector3, col: Color, energy: float, rng: float) -> Light:
 		return h
 	h.node = _node()
 	h.node.omni_range = maxf(1.0, rng)
+	h.node.omni_attenuation = decay
 	h.pos = pos
 	h.energy = energy
 	h.color = col

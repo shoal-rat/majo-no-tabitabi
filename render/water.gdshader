@@ -12,6 +12,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, diffuse_lambert, specular_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/wake.gdshaderinc"
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;   // no mip filter: no blurred mip chain to build
@@ -231,7 +232,11 @@ void fragment() {
 		float r = 0.6 + (1.0 - w.w) * 2.2;
 		fresh = max(fresh, w.w * (1.0 - smoothstep(r * 0.4, r, d + (wn - 0.5) * 0.6)));
 	}
-	fresh *= 0.55;   // the web's trail map holds lace and flecks behind the brush, churn only right under it
+	fresh *= 0.55;   // (swimming and the creatures: points; the web shows rings for these)
+	// the broom's trail: the freshness the wake map holds (systems/wake, web wake-field.js sweep: a churned track right
+	// under the brush, the surface torn where the vortices sweep over it, fading as exp(-age / 9 s)), read as the web's
+	// water reads its copy (render/wake.gdshaderinc mv_wake_foam)
+	fresh = max(fresh, mv_wake_foam(p));
 	fresh = max(fresh, pr.w * 0.85);   // + the whitewater just behind the brush
 	float trail = 0.0;
 	if (fresh > 0.012 && dist < 260.0) {

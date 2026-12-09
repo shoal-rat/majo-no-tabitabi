@@ -48,7 +48,8 @@ its last 16 m).
   to `0xe8f4ff` (× .8 by 0.6). Blasts: an outward shock ring running at 16 m/s (2.5 m wide, strength k × (1 − age / 3)
   × 1.6) and a flattened disc (full within 3k m, gone at 6k m, × e^(−1.2 age) × .8) that lays the blades down by .6 of
   it; off after 3 s. k = min(3, radius × .6) for `element:applied` (× 1.6 for wind), min(3, radius × .5) for `fx:blast`.
-  Flowers take the same bend and vanish on burns.
+  Flowers take the same bend, lie down by 0.68 of the flattening (round 13, web meadowFlowers.js) and vanish on burns.
+  The broom's wake (laid lanes, stripped petals) is `docs/systems/wake.md`.
 - **Terrain** (`render/terrain.gdshader`, web shader.js "scorch layer"): char `0x2e2622 → 0x463a32` by the ground noise
   where smoothstep(.3, .8, burn × (.85 + .3 n)) (× .92), so it thins out in patches as it fades; wet × (.58, .64, .74),
   muddier on char (× (.62, .5, .42)), not under water; frost `0xe4f2ff` (× .85 by 0.6; half at night).

@@ -6,7 +6,8 @@ extends Node
 ## API (G.sys("water")):
 ##   level_at(x, z) -> float          water surface height at a point (sea level 0, or a pool's level)
 ##   is_water(x, z, y) -> bool        point under a water surface
-##   wake(pos, strength = 1.0)        add a foam point to the trail (broom low over water, swimming); call each frame
+##   wake(pos, strength = 1.0)        add a foam point to the trail (swimming, creatures; the broom's own calls are
+##                                    skipped while systems/wake keeps her trail: trail_by_wake); call each frame
 ##   spray(pos, amount = 1.0, vel = Vector3.ZERO)   one-shot splash of droplets (dive, landing, spells)
 ##   add_body(x, z, y, w, d, calm = 1.0, round = false) -> MeshInstance3D   a lake / pool surface (round: a disc, w = diameter)
 ##   remove_body(node)                 drop a surface added with add_body
@@ -46,6 +47,7 @@ var sky_probe: Node              # systems/water/sky_probe.gd (the sky along the
 var pressure: Node               # systems/water/pressure.gd (the broom's pressure waves)
 var wake_src := {}               # the brush pressing the water this frame (web flight-wake.js source), empty when none
 var wake_strength := 0.0         # its drive 0..1 (web flightWake.strength)
+var trail_by_wake := false       # systems/wake lays the broom's trail foam (web: the wake map's alpha), set by it
 var _clock := 0.0
 var _drop_acc := 0.0
 var _drop_density := 1.0
@@ -308,6 +310,11 @@ func is_water(x: float, z: float, y: float) -> bool:
 
 
 func wake(pos: Vector3, strength := 1.0) -> void:
+	if trail_by_wake:
+		# the broom's own call (her position, on the broom): her trail lives in the wake map
+		var P = G.sys("player")
+		if P and P.get("on_broom") and Vector2(pos.x - P.pos.x, pos.z - P.pos.z).length_squared() < 1.0:
+			return
 	_wake[_wake_i] = Vector4(pos.x, level_at(pos.x, pos.z), pos.z, clampf(strength, 0.0, 1.0))
 	_wake_t[_wake_i] = 0.0
 	_wake_i = (_wake_i + 1) % WAKE_N
