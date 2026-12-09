@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, serveGame } from '../../build.mjs';
 import { launch, TMP } from '../cdp.mjs';
+import { clientDownloadUrl } from '../../src/data/client-download.js';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const output = path.resolve(process.env.MV_JOURNEY_QA || path.join(TMP, 'journey-story'));
@@ -53,7 +54,8 @@ try {
   }
   await page.goto(base);
   await waitFor('window.__game?.bootReady === true && window.__game.mode === "title"');
-  // the title: 「浏览器试玩」 first (Enter starts it), 「客户端下载」 second, disabled with no link while the setting is empty
+  // the title: 「浏览器试玩」 first (Enter starts it), 「客户端下载」 second: disabled with no link while the setting is empty,
+  // live (no 「制作中」 tag) once src/data/client-download.js names the download page
   const title = await page.evaluate(`(() => {
     const items = [...document.querySelectorAll('.tt-menu .btn')].map((b) => {
       const tag = b.querySelector('.soon'), label = [...b.childNodes].filter((n) => n !== tag).map((n) => n.textContent).join('').trim();
@@ -62,17 +64,22 @@ try {
     });
     return { items, links: document.querySelectorAll('.tt-menu a[href]').length };
   })()`);
-  if (title.items[0]?.text !== '浏览器试玩' || title.items[1]?.text !== '客户端下载' || !title.items[1].off || title.links)
-    throw new Error('title entries ' + JSON.stringify(title));
-  // two clear entries: the disabled one is a full row (same height), still legible, and says 「制作中」
-  if (title.items[1].tag !== '制作中' || Math.abs(title.items[1].h - title.items[0].h) > 1 || title.items[1].alpha < 0.6)
-    throw new Error('download entry not clear ' + JSON.stringify(title));
+  const dlLive = !!clientDownloadUrl();
+  if (title.items[0]?.text !== '浏览器试玩' || title.items[1]?.text !== '客户端下载' || title.items[1].off === dlLive || title.links)
+    throw new Error('title entries ' + JSON.stringify({ dlLive, ...title }));
+  // two clear entries of the same height: the download one says 「制作中」 and stays legible while disabled, and drops
+  // the tag once it is live
+  if (title.items[1].tag !== (dlLive ? null : '制作中') || Math.abs(title.items[1].h - title.items[0].h) > 1 || title.items[1].alpha < 0.6)
+    throw new Error('download entry not clear ' + JSON.stringify({ dlLive, ...title }));
   await page.evaluate("window.__T.press('Enter',80).catch(()=>{});true");
   await waitFor('window.__mvReady === true');
   const first = await run('first');
   await page.goto(base + '&continue=1');
   await waitFor('window.__mvReady === true');
   const last = await run('last');
+  // the credits' download button leads to the same page as the title entry (or to none while the setting is empty)
+  const endDl = last.notes.find((n) => n.creditsRoll)?.download;
+  if ((endDl?.href || null) !== clientDownloadUrl()) throw new Error('credits download ' + JSON.stringify(endDl));
   // a save from before episode three: episode two done, no state for the new episode. It loads into free travel with
   // episode three offered (tracked, at its first step), nothing replayed
   await page.evaluate('delete window.__game.state.quests.flowers; window.__game.save.write(true); true');

@@ -14,7 +14,7 @@
 
 ![客户端版的画面：伊蕾娜侧坐在扫帚上，贴着第三话那片红蓝相间的花海低飞，前方是被午后阳光照亮的林子边缘。](docs/images/client-flower-sea.webp)
 
-网页版是前三话的试玩，玩到第三话的片尾为止，之后整张地图仍可以自由旅行，但不会再加新的故事。完整的旅程放在用 Godot 4 重写的桌面客户端里：还是同一种手绘卡通画风，改由本机显卡来画，阴影铺到 260 米外，加上环境光遮蔽、体积雾和原生分辨率；前三话正在扩写成正常首玩五小时以上的篇章。客户端还在开发，没有公开安装包，标题页的「客户端下载」和片尾的「下载客户端」在安装包准备好之前都显示「制作中」。介绍和源码在 [`godot-client` 分支](https://github.com/shoal-rat/majo-no-tabitabi/tree/godot-client)。
+网页版是前三话的试玩，玩到第三话的片尾为止，之后整张地图仍可以自由旅行，但不会再加新的故事。完整的旅程放在用 Godot 4 重写的桌面客户端里：还是同一种手绘卡通画风，改由本机显卡来画，阴影铺到 260 米外，加上环境光遮蔽、体积雾和原生分辨率；前三话正在扩写成正常首玩五小时以上的篇章。客户端还在开发，现在有 [Windows 预览版](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.1.0-preview)，标题页的「客户端下载」和片尾的「下载客户端」都通到这个下载页。介绍和源码在 [`godot-client` 分支](https://github.com/shoal-rat/majo-no-tabitabi/tree/godot-client)。
 
 ## 三话的行程
 

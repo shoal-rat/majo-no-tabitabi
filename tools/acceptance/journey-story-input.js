@@ -792,7 +792,8 @@ window.playTwo = async function (part) {
     }
     if (part === 'last') {
       // half a year on, the paper ends episode three (the trial edition's last) with an epilogue and the credits roll;
-      // read through it. Its last card carries the way to the desktop client: not yet (no link) while the setting is empty
+      // read through it. Its last card carries the way to the desktop client: not yet (no link) while the setting is empty,
+      // a link to the download page once it names one (journey-story.mjs checks it against the setting)
       let endSeen = false,
         download = null;
       for (let k = 0; k < 1500 && !(endSeen && G.mode === 'play'); k++) {
@@ -801,7 +802,8 @@ window.playTwo = async function (part) {
         if (G.mode === 'ending') { endSeen = true; await tap('Enter'); } else await tick();
       }
       if (!endSeen || G.mode !== 'play') throw Error('credits roll ' + JSON.stringify({ endSeen, mode: G.mode }));
-      if (!download || !download.off || download.href || download.tag !== 'SPAN') throw Error('download button ' + JSON.stringify(download));
+      const dlOk = download && (download.tag === 'A' ? !download.off && /^https:\/\/\S+$/.test(download.href || '') : download.tag === 'SPAN' && download.off && !download.href);
+      if (!dlOk) throw Error('download button ' + JSON.stringify(download));
       const lessons = lessonToasts(), ep3 = new Set(Q.defs.flowers.steps.map((x) => x.id));
       const stray = toasts.filter((x) => lessons.includes(x.text) && (x.talk || ep3.has(x.step)));
       if (stray.length) throw Error('lesson toasts during the story ' + JSON.stringify(stray));
