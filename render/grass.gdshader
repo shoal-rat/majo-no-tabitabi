@@ -46,7 +46,9 @@ uniform sampler2D wood_tex : filter_linear, repeat_disable;   // bake terrain/wo
 uniform bool has_wood = false;
 uniform float blade_density = 100.0;              // blades per m2 in this ring (Look.grass)
 uniform bool paddy_crops = false;                 // rice hills on the young / ripe plots (Look.PADDY_CROPS)
-uniform float paddy_reach = 38.0;                 // rice hills fade out over the last 8 m before this
+uniform float paddy_reach = 60.0;                 // rice hills fade out over the last 8 m before this
+uniform vec4 paddy_lod = vec4(7.2, 21.0, 2.0, 5.0);   // web paddies.js profile: near m, mid m, mid stride, far stride
+uniform vec2 paddy_shrine = vec2(2055.0, -34.0);  // the rice's farm weight keeps off round here (web POI.forest)
 uniform vec3 land = vec3(1.0, 0.0, 0.0);   // the place's sun / dusk / night weights (web Veil zones), set by the world
 uniform bool flowers = false;                     // a flower ring (web grass.js flowerRings)
 uniform vec4 flower_ring = vec4(0.0, 29.0, 0.0, 10.0);   // inner m, outer m, grow-in band m, fade-out band m
@@ -63,11 +65,15 @@ varying float v_tk;   // the back-lit translucency share (web vGTrans)
 const vec3 GRASS_TOP = vec3(1.07, 1.1, 0.98);
 const vec3 VEG_A = vec3(0.0578, 0.2086, 0.0319);  // web 0x447e32, 0x5c9e3e (linear): vegetable rows
 const vec3 VEG_B = vec3(0.107, 0.3419, 0.0482);
-const vec3 RICE_YOUNG = vec3(0.0908, 0.2918, 0.0742);   // web terrain/ricePlant.js PALETTE (linear)
+// web terrain/ricePlant.js PALETTE (linear): a leaf's two halves (folded, sunny), the stem, the grain's three faces
+const vec3 RICE_YOUNG_FOLD = vec3(0.0331, 0.1683, 0.063);
+const vec3 RICE_YOUNG_SUN = vec3(0.2502, 0.4793, 0.1095);
 const vec3 RICE_STEM = vec3(0.4179, 0.3185, 0.0482);
-const vec3 RICE_LEAF = vec3(0.4199, 0.3875, 0.0842);    // leaf / leafSun halfway
+const vec3 RICE_FOLD = vec3(0.2346, 0.2346, 0.063);
+const vec3 RICE_LEAF_SUN = vec3(0.5776, 0.4564, 0.0999);
 const vec3 RICE_GRAIN = vec3(0.8632, 0.552, 0.1384);
 const vec3 RICE_GRAIN_LIGHT = vec3(0.956, 0.7305, 0.2623);
+const vec3 RICE_GRAIN_SHADOW = vec3(0.5149, 0.2831, 0.0482);
 
 // web terrain/paddyLayout.js plotGLSL: the farm weight round the hometown and its plot grid
 float paddy_farm(vec2 p, float h, float slope, float road, float river, vec4 village, vec2 shrine) {
@@ -150,10 +156,12 @@ void vertex() {
 	// web gGround: none on steep ground (> ~35 deg: the terrain's rock shows), on the river's gravel banks, on the beach
 	// sand away from the rivers or at the sea's edge; damp, darker turf beyond the river banks
 	float n2 = textureLod(ground_noise, root / 57.0 + 0.77, 0.0).b, slope = 0.0;
+	vec3 tn = vec3(0.0, 1.0, 0.0);   // the ground's normal (web gGround tn): the blades' shading starts from it
 	if (has_field) {
 		float hx = g_ground(root + vec2(2.0, 0.0), textureLod(field, (root + vec2(2.0, 0.0) - field_rect.xy) / field_rect.zw, 0.0).r) - gh;
 		float hz = g_ground(root + vec2(0.0, 2.0), textureLod(field, (root + vec2(0.0, 2.0) - field_rect.xy) / field_rect.zw, 0.0).r) - gh;
-		slope = 1.0 - normalize(vec3(-hx, 2.0, -hz)).y;
+		tn = normalize(vec3(-hx, 2.0, -hz));
+		slope = 1.0 - tn.y;
 	}
 	float bank = 1.0 - smoothstep(8.0, 11.5 + n2 * 3.0, river);
 	float damp = (1.0 - smoothstep(10.0, 24.0, river)) * (1.0 - bank);
@@ -168,7 +176,7 @@ void vertex() {
 	amt *= 1.0 - wood * 0.65;
 	// farm plots round the hometown (web paddyFarm): rice hills on the young and ripe plots, no grass on tilled
 	// soil, low rows of leaves on vegetable beds, the meadow thins out toward the plots
-	float crop = 0.0, ripe = 0.0, rice_leaf = 0.0;
+	float crop = 0.0, ripe = 0.0, rice_leaf = 0.0, rice = 0.0, rice_lod = 0.0;
 	vec3 crop_col = VEG_A;
 	if (farm.w > 0.0 && has_field) {
 		float fw = paddy_farm(root, gh, slope, path, river, farm, farm.xy);
@@ -177,42 +185,62 @@ void vertex() {
 		vec2 cq = floor(q / cs);
 		float r = paddy_seed(cq);
 		bool paddy = paddy_crops && (r < 0.32 || (r >= 0.55 && r < 0.8));
+		// the web plants its rice by the CPU farmWeight, whose shrine is the forest glade (paddy_shrine), while the ground
+		// and the grass take the hometown's: rice also stands on the plots near the village, in the meadow's grass
+		float fr = paddy ? paddy_farm(root, gh, slope, path, river, farm, paddy_shrine) : 0.0;
 		if (flowers && (fw > 0.5 || (paddy && fw > 0.33))) {
 			amt = 0.0;   // no wild flowers on the plots (web: none where the field holds a crop)
-		} else if (fw > 0.5 || (paddy && fw > 0.33)) {
-			vec2 fc = fract(q / cs);
-			if (paddy) {
-				// rice (web terrain/paddies.js): a hill every 0.46 m along rows 0.57 m apart (odd rows shifted), the
-				// blades round a hill gather on it as one tussock: young leaves ~0.35 m, ripe stems ~1 m with golden
-				// heads and a few leaves, on the hills whose farm weight passes 0.33 + 0.29 (1 - hash) (web cover test);
-				// out to 38 m (the web's reaches 60 m: the far tiny leaves cost most), the terrain paints the rows beyond
-				ripe = step(0.55, r);
-				vec2 lq = fc * cs;
-				float u0 = 1.06 + r * 0.12;
-				float rn = clamp(floor((lq.x - u0) / 0.57 + 0.5), 0.0, floor((cs.x - 0.9 - u0) / 0.57));
-				float odd = mod(rn, 2.0);
-				float jn = clamp(floor((lq.y - 0.98) / 0.46 - 0.28 * odd + 0.5), 0.0,
-					floor((cs.y - 1.74) / 0.46 - 0.28 * odd));
-				float ha = fract(sin(dot(cq * 31.0 + vec2(rn, jn * 1.7), vec2(12.9898, 78.233))) * 43758.5453);
+		} else if (paddy && fr > 0.33) {
+			// rice (web terrain/paddies.js, ricePlant.js): a hill every 0.46 m along rows 0.57 m apart (odd rows
+			// shifted), on the hills whose farm weight passes 0.33 + 0.29 (1 - hash) (web cover test); the blades
+			// round a hill gather on it as one plant. The web's detail levels (paddy_lod): within near m every hill
+			// (young 10 leaves; ripe 3 stems, 6 leaves), to mid m one hill in `stride` (young 6; ripe 2 stems and
+			// 1 leaf, the web 2), to paddy_reach one in `stride` far (young 2, the web 3; ripe 1 stalk twice as
+			// wide, the web 2 stems): the fewer mid and far blades keep the frame's cost. A row's hills go in groups of
+			// `stride` and one of them, by hash, takes the blades of the group, so a far ring's few blades still
+			// make whole plants; past the reach the terrain paints the rows. The blades left over stay the plot's
+			// grass (none where the ground is the hometown's farm, web gGround)
+			vec2 lq = fract(q / cs) * cs;
+			float u0 = 1.06 + r * 0.12;
+			float rn = clamp(floor((lq.x - u0) / 0.57 + 0.5), 0.0, floor((cs.x - 0.9 - u0) / 0.57));
+			float odd = mod(rn, 2.0);
+			float jmax = floor((cs.y - 1.74) / 0.46 - 0.28 * odd);
+			float jn = clamp(floor((lq.y - 0.98) / 0.46 - 0.28 * odd + 0.5), 0.0, jmax);
+			rice_lod = d < paddy_lod.x ? 0.0 : d < paddy_lod.y ? 1.0 : 2.0;
+			float stride = rice_lod < 0.5 ? 1.0 : rice_lod < 1.5 ? paddy_lod.z : paddy_lod.w;
+			float jg = floor(jn / stride);
+			jn = min(jg * stride + floor(fract(sin(dot(cq * 17.0 + vec2(rn * 1.3, jg + stride * 0.37),
+				vec2(39.346, 11.135))) * 43758.5453) * stride), jmax);
+			float ha = fract(sin(dot(cq * 31.0 + vec2(rn, jn * 1.7), vec2(12.9898, 78.233))) * 43758.5453);
+			float pick = fract(keep_h * 31.7 + clump_h * 3.1);
+			float ripe_k = step(0.55, r);
+			float per = rice_lod < 0.5 ? mix(10.0, 9.0, ripe_k) : rice_lod < 1.5 ? mix(6.0, 3.0, ripe_k) : mix(2.0, 1.0, ripe_k);
+			// the group's blades: 1 in 5 lies evenly scattered (Look.grass_patch), the rest in clumps that hit a hill or
+			// miss it; the scattered ones go first, so every plant gets about its count, the clumps make up the rest
+			float cand = blade_density * 0.262 * stride, even = 0.2 * cand;
+			float take = clump_h < 0.01 ? per / even : max(per - even, 0.0) / (cand - even);
+			crop = step(pick, take) * step(0.33 + 0.29 * (1.0 - ha), fr);
+			if (crop > 0.5) {
 				vec2 hq = cq * cs + vec2(u0 + 0.57 * rn + (ha - 0.5) * 0.09,
 					0.98 + (jn + 0.28 * odd) * 0.46 + (fract(ha * 7.31 + 0.17) - 0.5) * 0.16);
-				float pick = fract(keep_h * 31.7 + clump_h * 3.1);
-				// leaves (stems) per hill by the web's rice detail levels: near < 7.2 m, mid < 21 m, far < 60 m
-				float per = d < 7.2 ? mix(10.0, 5.0, ripe) : d < 21.0 ? mix(6.0, 4.0, ripe) : mix(3.0, 2.0, ripe);
-				crop = step(pick, per / (blade_density * 0.262)) * step(0.33 + 0.29 * (1.0 - ha), fw)
-					* (1.0 - smoothstep(paddy_reach - 8.0, paddy_reach, d));
-				rice_leaf = ripe * step(0.6, fract(pick * 13.7));
 				root = vec2(0.94 * hq.x - 0.34 * hq.y, 0.34 * hq.x + 0.94 * hq.y) / 0.9992;   // web plotPoint
 				root += vec2(cos(yaw), sin(yaw)) * 0.015;
-				amt = crop;
-				crop_col = ripe > 0.5 ? mix(RICE_STEM, RICE_LEAF, rice_leaf) : RICE_YOUNG;
+				ripe = ripe_k;
+				// ripe: two leaves on a stem near, one on the plant mid, none far (the far plant is its stalk and grain)
+				rice_leaf = ripe * step(rice_lod < 0.5 ? 0.333 : rice_lod < 1.5 ? 0.667 : 1.01, fract(pick * 13.7));
+				rice = 1.0;
+				amt = 1.0 - smoothstep(paddy_reach - 8.0, paddy_reach, d);
 			} else {
-				vec2 e = min(fc, 1.0 - fc) * cs;
-				float dike = 1.0 - smoothstep(0.45, 0.85, min(e.x, e.y));
-				crop = step(0.8, r);
-				amt = crop * step(0.45, 0.5 + 0.5 * sin(q.x * 9.0 + r * 6.0)) * (1.0 - dike * 0.7);
-				crop_col = mix(VEG_A, VEG_B, textureLod(ground_noise, root / 57.0 + 0.77, 0.0).b);
+				amt *= fw > 0.5 ? 0.0 : 1.0 - fw * 2.0;
 			}
+		} else if (fw > 0.5) {
+			// the hometown's farm: rice beds without their plants stay bare (painted), tilled soil bare, vegetables in rows
+			vec2 fc = fract(q / cs);
+			vec2 e = min(fc, 1.0 - fc) * cs;
+			float dike = 1.0 - smoothstep(0.45, 0.85, min(e.x, e.y));
+			crop = step(0.8, r);
+			amt = crop * step(0.45, 0.5 + 0.5 * sin(q.x * 9.0 + r * 6.0)) * (1.0 - dike * 0.7);
+			crop_col = mix(VEG_A, VEG_B, textureLod(ground_noise, root / 57.0 + 0.77, 0.0).b);
 		} else {
 			amt *= 1.0 - fw * 2.0;
 		}
@@ -331,25 +359,62 @@ void vertex() {
 		float seed = step(0.82, height_h) * step(0.66, clump_h) * (1.0 - crop) * (1.0 - land.z)
 			* smoothstep(0.38, 0.62, textureLod(ground_noise, root / 270.0 + 0.31, 0.0).g);
 		float bh = mix((0.6 + 0.42 * height_h * height_h) * (0.78 + 0.44 * clump_h) + seed * 0.55, 0.9 + 0.16 * height_h, crop);
-		float shrink = last_ring > 0.5 ? 1.0 - smoothstep(ring.y * 0.55, ring.y, d) : 1.0;
+		// the last ring shrinks into the painted grass; rice keeps its height to the reach (it fades out by count)
+		float shrink = last_ring > 0.5 && rice < 0.5 ? 1.0 - smoothstep(ring.y * 0.55, ring.y, d) : 1.0;
 		float len = reach * lane * bh * (1.0 - 0.3 * land.z) * height_k * amt * keep * shrink * smoothstep(0.2, 0.8, d);
-		float w = (0.016 + 0.015 * width_h) * width_k * (1.0 + crop) * (1.0 - 0.4 * ripe * (1.0 - rice_leaf))
-			* (seed > 0.5 ? (t > 0.6 ? 1.3 : 0.5) : 1.0);
+		float w = (0.016 + 0.015 * width_h) * width_k * (1.0 + crop) * (seed > 0.5 ? (t > 0.6 ? 1.3 : 0.5) : 1.0);
+		float stem = rice * ripe * (1.0 - rice_leaf);
+		if (rice > 0.5) {
+			// web ricePlant.js half-widths: a ripe stem 1.1 cm (mid 2.2, far a stalk card 3.7, here one for the web's
+			// two: 5.5), a leaf 2.3, a young leaf 1.8 (2.3 past near); never under about half a pixel at 1080p
+			float rw = stem > 0.5 ? (rice_lod < 0.5 ? 0.011 : rice_lod < 1.5 ? 0.022 : 0.055)
+				: ripe > 0.5 ? 0.023 : (rice_lod < 0.5 ? 0.018 : 0.023);
+			w = max(rw * (0.85 + 0.3 * width_h), d * 0.0005);
+		}
 		vec2 fwd = vec2(cos(yaw), sin(yaw));
 		vec2 sidev = vec2(-fwd.y, fwd.x);
-		float lean = mix((0.12 + 0.38 * lean_h + 0.3 * clump_h * step(0.02, clump_h)) * (1.0 - seed * 0.6), (0.15 + 0.45 * lean_h) * 0.9, crop);
+		float lean = mix((0.12 + 0.38 * lean_h + 0.3 * clump_h * step(0.02, clump_h)) * (1.0 - seed * 0.6),
+			(0.15 + 0.45 * lean_h) * 0.9 + 0.25 * rice_leaf, crop);
 		vec2 dsp = (fwd * lean + bend) * len * t * t;
 		float dl = length(dsp) / max(len, 0.01);
 		vec3 p = vec3(root.x, gh - 0.06, root.y);
-		p.xz += sidev * side * w * (1.0 - 0.8 * t) + dsp;
-		p.y += t * len * (1.0 - min(0.6, dl * dl * 0.45)) * (1.0 - flat_k);
+		// blade width along it: tapering; a rice stem stays round to its peak, then its panicle swells; a rice leaf is
+		// widest halfway (web ricePlant.js blade: base, the arc at 48 %, the tip)
+		float taper = stem > 0.5 ? (1.0 - 0.45 * t) * (1.0 + 1.1 * smoothstep(0.62, 0.8, t) * (1.0 - 0.6 * t))
+			: rice > 0.5 ? 0.45 + 2.2 * t * (1.0 - t) : 1.0 - 0.8 * t;
+		p.xz += sidev * side * w * taper;
+		// slope of the blade at t (horizontal along fwd, vertical) for the rice's solid shading below
+		vec2 tg = vec2(2.0 * lean * t, 1.0);
+		if (stem > 0.5) {
+			// web ricePlant.js ripe stem: up to its peak at 2/3 of the way (0.13 out), then the panicle arcs over and
+			// hangs its tip 0.2 lower, 0.3 out
+			float up = t < 0.667 ? 1.425 * t : 0.95 - 0.45 * (t - 0.667);
+			float out_ = t < 0.667 ? 0.2925 * t * t : 0.13 + 0.51 * (t - 0.667);
+			tg = t < 0.667 ? vec2(0.585 * t, 1.425) : vec2(0.51, -0.45);
+			p.xz += (fwd * out_ + bend * t * t) * len;
+			p.y += up * len * (1.0 - flat_k);
+		} else {
+			p.xz += dsp;
+			p.y += t * len * (1.0 - min(0.6, dl * dl * 0.45)) * (1.0 - flat_k);
+			// a ripe plant's leaves grow from its stems, 0.4 m up (web: from the stem's shoulder)
+			p.y += 0.4 * rice * ripe * step(0.001, len);
+		}
 		VERTEX = p - origin;
 		v_wp = p;
 		v_t = t;
-		v_glow = vec3(0.0);
+		v_glow = vec3(rice, 0.0, 0.0);   // grass: x = rice (its own light in light(); no emission on blades)
 		// web: past 5 m the blade turns into a stroke of the ground colour, all of it by 42 m
 		float far = smoothstep(5.0, 42.0, d);
-		NORMAL = normalize(vec3(0.0, 1.0, 0.0) + vec3(fwd.x, 0.0, fwd.y) * 0.35 * t * (1.0 - far) + vec3(bend.x, 0.0, bend.y) * 0.12 * t);
+		// web gNrm: the ground's normal, rounded over the clump toward the tips, tilted with the bend (a hillside's
+		// blades take its light, as the terrain beyond them does)
+		NORMAL = normalize(tn + vec3(fwd.x, 0.0, fwd.y) * 0.35 * t * (1.0 - far) + vec3(bend.x, 0.0, bend.y) * 0.12 * t);
+		if (rice > 0.5) {
+			// web rice is lit as a solid (its own toon material, both sides): the face toward the eye, rounded across
+			// a stem, folded across a leaf, so a plant seen against the sun stands dark with lit edges
+			vec3 nf = normalize(vec3(-tg.y * fwd.x, tg.x, -tg.y * fwd.y));
+			nf *= dot(nf, cam - p) < 0.0 ? -1.0 : 1.0;
+			NORMAL = normalize(nf + vec3(sidev.x, 0.0, sidev.y) * side * (stem > 0.5 ? 0.75 : 0.5));
+		}
 		// colours (web vGCol): the terrain's own grass colour at the root point, cool dark roots, light warm tips
 		float n1 = mv_fbm4(look_noise, root / 23.0), nb = mv_fbm4(look_noise, root / 97.0 + 0.71);
 		col = mix(col, crop_col, crop);
@@ -364,19 +429,30 @@ void vertex() {
 		tip = mix(tip, dusk_tip, w_dusk * 0.85 * (1.0 - crop));
 		vec3 root0 = mix(col * mix(vec3(0.44, 0.57, 0.63), vec3(0.64, 0.72, 0.84), w_sun), col * vec3(0.66, 0.54, 0.44), w_dusk);
 		vec3 c = mix(root0, tip, smoothstep(0.0, 1.0, t)) * (0.94 + 0.12 * width_h);
-		// ripe rice: the stem turns to a golden head over its top third
-		c = mix(c, mix(RICE_GRAIN, RICE_GRAIN_LIGHT, clump_h), smoothstep(0.58, 0.72, t) * ripe * (1.0 - rice_leaf) * crop);
 		c = mix(c, mix(vec3(0.61, 0.497, 0.231), vec3(0.485, 0.254, 0.102), w_dusk), seed * smoothstep(0.55, 0.8, t) * 0.85);
+		if (rice > 0.5) {
+			// web ricePlant.js vertex colours: a leaf's folded and sunny halves, the stem, the panicle's grains
+			// (shadow / grain / light faces) over its top third; cropMaterial: x (.95, .965, .95), the tops a touch
+			// lighter, lighter still as a gust runs over them
+			float half_ = 0.5 + 0.5 * side;
+			c = ripe > 0.5 ? (rice_leaf > 0.5 ? mix(RICE_FOLD, RICE_LEAF_SUN, half_) : RICE_STEM)
+				: mix(RICE_YOUNG_FOLD, RICE_YOUNG_SUN, half_);
+			c = mix(c, mix(RICE_GRAIN_SHADOW, mix(RICE_GRAIN, RICE_GRAIN_LIGHT, clump_h), half_), smoothstep(0.62, 0.74, t) * stem);
+			float ph = dot(root, vec2(0.17, 0.23));
+			float wave = smoothstep(0.18, 0.88, sin(ph + TIME * 1.3) + 0.23 * sin(ph * 0.46 + TIME * 0.66));
+			c *= vec3(0.95, 0.965, 0.95) + vec3(0.18, 0.14, 0.075) * smoothstep(0.32, 0.87, t) * (wave * min(1.0, mv_wind.z * 0.5) + 0.12);
+		}
 		// the wind's sheen (web gSheen): broad soft waves of lighter, silvered tips travelling across the field; the
 		// web's breeze (2.1 m/s) is the client's wind 1.0
 		float wsk = clamp(mv_wind.z * 0.35, 0.15, 1.6);
 		vec2 gp = root * 0.014 - wd * TIME * (0.05 + 0.03 * wsk);
 		float gn = textureLod(ground_noise, gp, 0.0).g * 0.7 + textureLod(ground_noise, gp * 2.3 + 0.37, 0.0).b * 0.3;
 		float sheen = smoothstep(0.38, 0.74, gn) * min(1.0, wsk * 1.4);
-		c = mix(c, c * 1.2 + vec3(0.022, 0.026, 0.016), sheen * t * 0.7 * (1.0 - 0.65 * near_g));
+		c = mix(c, c * 1.2 + vec3(0.022, 0.026, 0.016), sheen * t * 0.7 * (1.0 - 0.65 * near_g) * (1.0 - rice));
 		v_col = mix(c, col * GRASS_TOP * mix(0.98, 1.12, t) * (1.0 + 0.12 * sheen), far * 0.9 * (1.0 - crop));
-		// back-lit translucency (web vGTrans): less far off, on the plots and near the eye
-		v_tk = 0.35 * (0.35 + 0.65 * t) * t * (w_sun + w_dusk * 0.8) * (1.0 - crop * 0.5) * (1.0 - far * 0.7) * (1.0 - 0.32 * near_g);
+		// back-lit translucency (web vGTrans): less far off, on the plots and near the eye; none on rice (web trans 0)
+		v_tk = 0.35 * (0.35 + 0.65 * t) * t * (w_sun + w_dusk * 0.8) * (1.0 - crop * 0.5) * (1.0 - far * 0.7) * (1.0 - 0.32 * near_g)
+			* (1.0 - rice);
 		// seasons: dry straw standing out of the snow (frost-pale tips); a golder autumn meadow, fallen-leaf browns on the
 		// tips of the blades left under the crowns
 		if (s_w > 0.0)
@@ -412,6 +488,8 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		// the web's sun on its grass material (veilhook mvSun, look rim 0.12, wrap 0.4, trans 0.55) and the blades'
 		// own back-lit translucency (grass.js vGTrans); the roots' darkness is in the colour, not in the light
+		// rice: the web's own crop material (rim .3, no translucency) instead of the grass look
+		float rice = flowers ? 0.0 : v_glow.x;
 		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp);
 		float lit = smoothstep(-0.03, 0.09, ndl) * sh;
 		float soft = clamp((ndl + 0.4) / 1.4, 0.0, 1.0);
@@ -422,13 +500,14 @@ void light() {
 		float fres = (1.0 - ndv) * (1.0 - ndv); fres *= fres;
 		float bt = clamp(dot(-V, L), 0.0, 1.0);
 		float toL = clamp(ndl * 0.6 + 0.55, 0.0, 1.0);
-		SPECULAR_LIGHT += LIGHT_COLOR * mix(ALBEDO, vec3(1.0), 0.35) * (1.7 * 0.12 * fres * toL * (0.4 + 0.6 * bt) * sh * mv_light.z) / PI;
+		SPECULAR_LIGHT += LIGHT_COLOR * mix(ALBEDO, vec3(1.0), 0.35) * (1.7 * mix(0.12, 0.3, rice) * fres * toL * (0.4 + 0.6 * bt) * sh * mv_light.z) / PI;
 		float bt3 = bt * bt * bt;
-		DIFFUSE_LIGHT += LIGHT_COLOR * 0.55 * (0.25 + bt3) * (0.4 + 0.6 * sh) * clamp(0.7 - ndl * 0.5, 0.0, 1.0) / PI;
+		DIFFUSE_LIGHT += LIGHT_COLOR * 0.55 * (1.0 - rice) * (0.25 + bt3) * (0.4 + 0.6 * sh) * clamp(0.7 - ndl * 0.5, 0.0, 1.0) / PI;
 		DIFFUSE_LIGHT += LIGHT_COLOR * v_tk * (bt3 * 0.22 + 0.01) * lit;
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz);
-		// web grass: x0.85 on the indirect in cast shadow
-		DIFFUSE_LIGHT += mv_ambient(nw, lit, 1.0) * mix(0.85, 1.0, sh) / PI;
+		// web grass: x0.85 on the indirect where the sun does not reach (mvLitK: cast and cloud shadow, and the faces
+		// turned from the sun)
+		DIFFUSE_LIGHT += mv_ambient(nw, lit, 1.0) * mix(0.85, 1.0, lit) / PI;
 	} else {
 		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * 0.6 / PI;
 	}

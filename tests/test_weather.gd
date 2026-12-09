@@ -190,10 +190,31 @@ func run(t) -> void:
 			var foot := Vector2(c3.global_position.x, c3.global_position.z) + Vector2(sun0.x, sun0.z) * (maxf(0.0, base - 20.0) / maxf(0.055, sun0.y))
 			var uv := (foot - Vector2(sbox.x, sbox.y)) * sbox.z
 			t.ok(absf(uv.x - 0.5) < 0.01 and absf(uv.y - 0.5) < 0.01, "the survey is centred on the camera's sun foot (%.3f, %.3f)" % [uv.x, uv.y])
+			# the land's cloud shadows read the same survey (render/look.gdshaderinc mv_cloud_shadow, web mvCloudSunAt)
+			# (headless the dummy renderer keeps no globals: checked where it renders)
+			var gbox = RenderingServer.global_shader_parameter_get("mv_cloud_sun_box")
+			if gbox is Vector4:
+				t.ok(gbox.is_equal_approx(sbox), "the land's cloud shadows get the survey's box (%s)" % [gbox])
+				t.ok(RenderingServer.global_shader_parameter_get("mv_cloud_sun_map") != null, "the land's cloud shadows get the survey map")
 		else:
 			t.ok(W._col_box.w == 0.0, "no survey with the sun down")
+			var gbox0 = RenderingServer.global_shader_parameter_get("mv_cloud_sun_box")
+			if gbox0 is Vector4:
+				t.ok(gbox0.w == 0.0, "no survey shadows on the land with the sun down")
 		c3.queue_free()
 	t.ok(W._beam_steps() >= 6, "beams on every tier (%d steps)" % W._beam_steps())
+	# the air's own shadow (web nearbyOcclusion): tested where the web's first sun cascade lies, round her
+	t.ok(W._air_taps() >= 2 and W._air_tests() >= 3, "beams test the air's shadow on every tier (%d taps, %d tests)"
+		% [W._air_taps(), W._air_tests()])
+	var c4 := Camera3D.new()
+	t.root.add_child(c4)
+	c4.global_position = P.pos + Vector3(0.0, 2.0, 5.0)
+	c4.look_at(P.pos, Vector3.UP)
+	var ab: Vector4 = W._air_box(c4)
+	var off := Vector2(ab.x - P.pos.x, ab.z - P.pos.z)
+	t.ok(ab.w in [15.0, 18.0, 24.0] and absf(off.length() - ab.w * 0.3) < 0.01 and off.y < 0.0,
+		"the air test box sits round her, pushed along the view (%.1f m, half %.0f m)" % [off.length(), ab.w])
+	c4.queue_free()
 
 	# ---- restore
 	W.force(null)

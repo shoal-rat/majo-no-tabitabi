@@ -1,6 +1,8 @@
 extends "res://tools/trailer/shot.gd"
 ## r8 sweep probe: the matched web setups (tools/audit/sweep/setups.json, absolute cams from the web run; frames → .tmp/sweep/img) as stills, then quit.
-## Run: tools/audit/sweep/probe.sh <prefix> [--probe-only=a,b] [--probe-variants=pre:spec;pre:spec]
+## Run: tools/audit/sweep/probe.sh <prefix> [--shared] [--probe-only=a,b] [--probe-variants=pre:spec;pre:spec]
+## (probe.sh gives every setup its own process; within one process each row still starts clean: _clean)
+## NPC rows also write <prefix><setup>.json: the tracked face box (_face_box), which measure.py uses over the fixed rect.
 ## Setup fields (see web/capture_body.js): story [q, webStep, clientStep], weather 'story'|{cover,rain}, hero, npc, cast, lake.
 
 var _cur := {}
@@ -8,6 +10,7 @@ var _camnode: Camera3D
 var _wx = null
 var _ssao0 := []
 var _cast0 := {}   # casters a variant turned off (instance id -> setting), restored by the next variant
+var _veil_layers0 := -1   # the weather's cloud veil (deck + light shafts) render layers before a noveil variant
 
 
 func _init() -> void:
@@ -35,6 +38,13 @@ func _sun(R, h: float) -> void:
 	if sv:
 		sv.state["playTime"] = 10000.0
 		sv.flags()["journey_sun_offset"] = (a - 0.85) * 1440.0 / TAU - 10000.0
+	# hold the sky's own clock too (sky._hold_h, the --hour capture hold): a story beat's hour (mages_beats _apply_hour)
+	# writes sky.clock_offset straight, and the weather re-reads the flag only when it changes, so with the flag alone
+	# the beat's hour stayed (r12: city_night shot alone drew 14.59 h). set_hour snaps the sun, as the web capture
+	# waits until its sun has settled.
+	if "_hold_h" in R.sky:
+		R.sky._hold_h = h
+	R.sky.set_hour(h)
 	if _wx is String:
 		return
 	var w: Dictionary = _wx if _wx is Dictionary else {"cover": 0.3, "rain": 0.0}
@@ -47,7 +57,9 @@ func _tick(R, h: float, n: int) -> void:
 		await R.frames(1)
 
 
-## A/B toggles: tokens joined by "+": nossao, novfog, noglow, nograde, nofog, nolod, noshadow, nocastmm, nocastfar=M, nocastname=P (name prefix), nogate, msaa=N, aniso=N, ssao=I, ssaop=P, ssaor=R
+## A/B toggles: tokens joined by "+": nossao, novfog, noglow, nograde, nofog (the environment's fog only: the look
+## shaders write their own FOG), noveil (the weather's cloud veil: deck + light shafts), nolod, noshadow, nocastmm,
+## nocastfar=M, nocastname=P (name prefix), nogate, msaa=N, aniso=N, ssao=I, ssaop=P, ssaor=R
 func _variant(R, spec: String) -> void:
 	var sk = R.sky
 	var q: Dictionary = G.quality
@@ -66,6 +78,12 @@ func _variant(R, spec: String) -> void:
 	sk.env.glow_enabled = bool(q.get("bloom", true)) and not spec.contains("noglow")
 	sk.env.fog_enabled = not spec.contains("nofog")
 	sk.post_mat.set_shader_parameter("grade_on", 0.0 if spec.contains("nograde") else 1.0)
+	var wsy = G.sys("weather")
+	var vmi = wsy.get("_veil_mi") if wsy else null
+	if vmi is VisualInstance3D:   # weather sets its visibility every frame, not its layers
+		if _veil_layers0 < 0:
+			_veil_layers0 = vmi.layers
+		vmi.layers = 0 if spec.contains("noveil") else _veil_layers0
 	sk.view.mesh_lod_threshold = 0.0 if spec.contains("nolod") else float(q.get("lod_threshold", 1.0))
 	var W = G.sys("world")
 	if W and "cast_gate" in W and W.cast_gate == spec.contains("nogate"):
@@ -121,6 +139,55 @@ func _variant(R, spec: String) -> void:
 			sk.env.ssao_radius = float(tok.substr(6))
 
 
+## Every row starts from a clean state (r12: a row's numbers depended on the rows before it): normal time, no
+## elements, fx or spells left from a cast, the weather pinned again (weather.force snaps it), the variant toggles off.
+func _clean(R) -> void:
+	Engine.time_scale = 1.0
+	for sn in ["elements", "fx"]:
+		var sy = G.sys(sn)
+		if sy and sy.has_method("clear"):
+			sy.clear()
+	_variant(R, "")
+
+
+## The tracked face box (r10 K2: a fixed rect lands on hat or hair once the framing shifts): the eyes' midpoint (VRM
+## J_Adj_L/R_FaceEye) lowered 4.5 cm to the cheeks, w = 1.0 and h = 0.5 times the eyes' projected spacing. The web side
+## (web/capture_body.js faceBox) does the same with its bones and its view camera. [] when the actor has no eye joints.
+func _face_box(id: String, cam: Camera3D, img: Vector2) -> Array:
+	var C = G.sys("cast")
+	var a = C.actor(id) if C else null
+	var sk: Skeleton3D = a.get("skeleton") if a else null
+	if sk == null or cam == null:
+		return []
+	var eyes: Array[Vector3] = []
+	for bn in ["J_Adj_L_FaceEye", "J_Adj_R_FaceEye"]:
+		var b := sk.find_bone(bn)
+		if b < 0:
+			return []
+		eyes.append(sk.global_transform * sk.get_bone_global_pose(b).origin)
+	var k: Vector2 = img / cam.get_viewport().get_visible_rect().size
+	var pl := cam.unproject_position(eyes[0]) * k
+	var pr := cam.unproject_position(eyes[1]) * k
+	var c := cam.unproject_position((eyes[0] + eyes[1]) * 0.5 - Vector3(0, 0.045, 0)) * k
+	var sp := pl.distance_to(pr)
+	var w := maxf(4.0, sp * 1.0)
+	var h := maxf(3.0, sp * 0.5)
+	return [roundi(c.x - w * 0.5), roundi(c.y - h * 0.5), roundi(w), roundi(h)]
+
+
+## The eyes' height over the NPC's stand point (cast.pos_of), m: the web side logs the same (an NPC drawn taller or
+## lower than the web's moves every fixed rect of its row).
+func _eye_height(id: String) -> float:
+	var C = G.sys("cast")
+	var a = C.actor(id) if C else null
+	var sk: Skeleton3D = a.get("skeleton") if a else null
+	var p = C.pos_of(id) if C else null
+	var b := sk.find_bone("J_Adj_L_FaceEye") if sk else -1
+	if b < 0 or not (p is Vector3):
+		return -1.0
+	return snappedf((sk.global_transform * sk.get_bone_global_pose(b).origin).y - p.y, 0.001)
+
+
 func _abs_cam(row: Dictionary) -> Dictionary:
 	return {"cam": Vector3(row.cam[0], row.cam[1], row.cam[2]), "look": Vector3(row.look[0], row.look[1], row.look[2])}
 
@@ -138,6 +205,7 @@ func setup(R) -> void:
 		if only.size() > 0 and not only.has(str(row.name)):
 			continue
 		_cur = {}
+		_clean(R)
 		if row.has("story"):
 			var key := "%s/%s" % [row.story[0], row.story[2]]
 			if key != last_story:
@@ -191,10 +259,7 @@ func setup(R) -> void:
 				await R.place(Vector3(f.start[0], float(f.alt) + 2.5, f.start[1]), float(f.yaw))
 			elif row.has("cast"):
 				await R.place(Vector3(row.cast.hero[0], 0.0, row.cast.hero[1]), float(row.cast.yaw))
-				for sn in ["elements", "fx"]:   # a clean ground per cast (repeat rows: no burnt cells or scorch left over)
-					var sy = G.sys(sn)
-					if sy and sy.has_method("clear"):
-						sy.clear()
+				_clean(R)   # a clean ground per cast (repeat rows: no burnt cells or scorch left over)
 			else:
 				var dd := Vector2(look.x - cam.x, look.z - cam.z).normalized()
 				var pp := Vector2(cam.x, cam.z) - dd * 7.0
@@ -244,12 +309,12 @@ func setup(R) -> void:
 			print("[probe] ", row.name, " cast ", c.el, " ", not h.is_empty(), " at ", pt)
 			var pj = h.get("projectile") if h is Dictionary else null
 			var last = null
-			var t := 0.0
+			var t := 0.0   # game time, as the web's G.time.t: a hitstop (Engine.time_scale 0.03 for ~0.07 real s) doesn't count
 			for at in c.at:
 				while t < float(at) - 0.5 / 60.0:
 					_sun(R, float(row.hour))
 					await R.frames(1)
-					t += 1.0 / 60.0
+					t += R.get_process_delta_time()
 					var pp = (pj.get("pos") if pj is Dictionary else pj.get("pos")) if pj != null else null
 					if pp is Vector3:
 						last = pp
@@ -272,6 +337,14 @@ func setup(R) -> void:
 				RenderingServer.force_draw(false, 0.0)
 				var img: Image = R.get_viewport().get_texture().get_image()
 				img.save_png("%s/%s%s.png" % [dir, vpre, row.name])
+				if row.has("npc"):
+					var box := _face_box(str(row.npc.id), _camnode, Vector2(img.get_size()))
+					var fb := FileAccess.open("%s/%s%s.json" % [dir, vpre, row.name], FileAccess.WRITE)
+					var eh := _eye_height(str(row.npc.id))
+					if fb:
+						fb.store_string(JSON.stringify({"face": box, "eye_h": eh} if box.size() == 4 else {}))
+						fb.close()
+					print("[probe] ", vpre, row.name, " face box ", box, " eye height ", eh)
 				var vr: RID = R.sky.view.get_viewport_rid()
 				print("[probe] vstats ", vpre, row.name, " prims ", RenderingServer.viewport_get_render_info(vr, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME), " shadow_prims ", RenderingServer.viewport_get_render_info(vr, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 			_variant(R, "")

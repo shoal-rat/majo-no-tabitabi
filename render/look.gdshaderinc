@@ -20,6 +20,13 @@ global uniform float mv_fog_clip;    // the water mirror's clip fog height (m): 
 global uniform vec4 mv_cloud;        // x cover threshold, y cloud base (m), z shadow strength, w cloud shadows on (0/1)
 global uniform vec4 mv_cloud_flow;   // lower deck xz offset, upper deck xz offset (m)
 global uniform vec4 mv_cloud_pocket; // the City of Magic's dry pocket: centre xz, moisture loss, width scale (web)
+// The sun-column survey under the deck (systems/weather: cloud_column.gdshader, web mvCloudSunMap / mvCloudSunBox):
+// rgba = broad, near transmittance, broad, near rim; box = corner x, z (m), 1 / span, ready. The survey's own pass
+// defines MV_NO_CLOUD_SUN (it draws into this map).
+#ifndef MV_NO_CLOUD_SUN
+global uniform sampler2D mv_cloud_sun_map : filter_linear, repeat_disable;
+global uniform vec4 mv_cloud_sun_box;
+#endif
 global uniform vec4 mv_weather;      // x rain rings on water (at the camera, 0..1), y wet ground 0..1 (systems/weather)
 global uniform vec4 mv_wind;         // x,y wind direction (world xz, unit), z strength (0..2), w gust phase (s)
 global uniform vec4 mv_look;         // x outline px at 900 lines, y outline fade depth (m), z viewport height, w time
@@ -77,11 +84,32 @@ float mv_cloud_macro_lod(sampler2D n, vec2 xz, float lod) {
 	return 0.72 * large + 0.38 * small - mv_cloud_pocket_cut(xz, large, small);
 }
 
-// Direct-sun transmission through the cloud deck at a world point (1 = clear). Projected along the sun to the deck;
-// by night along the Moon while it is out (the moonlight's only shadow: it draws no shadow map, systems/sky).
+// Direct-sun transmission through the cloud deck at a world point (1 = clear). By day the sun-column survey under the
+// deck (systems/weather cloud_column.gdshader, web cloud-shafts.js mvCloudSunAt): the same 3D billows the sky draws
+// and the beams read, so a cloud's shadow on the land lines up with its gap and its beam. Without the survey (no
+// weather system, sun under 1.4 deg) and by night along the Moon while it is out (the moonlight's only shadow: it draws
+// no shadow map, systems/sky), the coarse moisture field.
 float mv_cloud_shadow(sampler2D n, vec3 wp) {
 	if (mv_cloud.w < 0.5) return 1.0;
 	vec3 L = mv_sun_dir;
+#ifndef MV_NO_CLOUD_SUN
+	if (mv_cloud_sun_box.w > 0.5 && L.y >= 0.025) {
+		float top = mv_cloud.y + 66.0;
+		if (wp.y >= top) return 1.0;
+		vec2 uv = (wp.xz + L.xz * ((mv_cloud.y - wp.y) / max(0.055, L.y)) - mv_cloud_sun_box.xy) * mv_cloud_sun_box.z;
+		vec2 e = min(uv, 1.0 - uv);
+		float k = smoothstep(0.0, 0.05, min(e.x, e.y)) * (1.0 - smoothstep(mv_cloud.y, top, wp.y));
+		if (k <= 0.0) return 1.0;
+		// the camera's neighbourhood (the centre quarter) at four times the resolution (g), the rest broad (r)
+		vec2 nuv = (uv - 0.5) * 4.0 + 0.5;
+		vec2 b = min(nuv, 1.0 - nuv);
+		float near_k = smoothstep(0.015, 0.12, min(b.x, b.y));
+		float col = near_k >= 0.999 ? textureLod(mv_cloud_sun_map, nuv, 0.0).g
+			: mix(textureLod(mv_cloud_sun_map, uv, 0.0).r, near_k > 0.001 ? textureLod(mv_cloud_sun_map, nuv, 0.0).g : 0.0, near_k);
+		// a firmer edge than the raw optical depth: drifting shadows read as shapes on the land, not a dimmer day
+		return 1.0 - mv_cloud.z * k * (1.0 - smoothstep(0.12, 0.82, col));
+	}
+#endif
 	if (L.y < 0.02) {
 		if (mv_moon_k() < 0.001) return 1.0;
 		L = mv_moon.xyz;
@@ -194,20 +222,24 @@ float mv_ao_affect(vec3 c, float dist) {
 // web's own height-thinned curve lost the haze over the high views, where the web's light shafts add theirs).
 // Colour and the 0.12 sun scatter toward the key as the environment's. A material that writes FOG skips the
 // environment's fog, so the water mirror's pass (systems/water/mirror.gd: the only camera that leaves out render
-// layers 18-20) gets that environment's clip fog instead: no air, magenta x 8 under the plane (water.gdshader
+// layers 18-20) gets the same air along the reflected path, and magenta x 8 under the plane (water.gdshader
 // MIRROR_MARK). Materials that leave FOG alone keep the environment fog. mv_fog: xyz direction to the key, w fog_d.
 #define MV_FOG_SCATTER 0.12
 #define MV_MIRROR_LAYERS 917504u
 vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec3 rd = mat3(inv_view) * view_pos;   // camera -> fragment, world
-	if ((layers & MV_MIRROR_LAYERS) == 0u) {
-		return vec4(8.0, 0.0, 8.0, 1.0 - exp(min(0.0, (inv_view[3].y + rd.y - mv_fog_clip) * 400.0)));
-	}
 	float d = length(view_pos);
 	float base = (1.0 - exp(-mv_fog.w * d)) * smoothstep(15.0, 60.0, d);
 	float aerial = (1.0 - exp(-1.2 * mv_fog.w * d)) * smoothstep(40.0, 100.0, d);
 	vec3 c = mv_fog_col + mv_sun_col * pow(max(dot(rd / max(d, 1e-3), mv_fog.xyz), 0.0), 8.0) * MV_FOG_SCATTER;
-	return vec4(c, base + (1.0 - base) * aerial);
+	vec4 air = vec4(c, base + (1.0 - base) * aerial);
+	if ((layers & MV_MIRROR_LAYERS) == 0u) {
+		// the mirror: the reflected camera's distance is the reflected ray's whole path (eye -> water -> surface), so
+		// the banks and trees in the water take the air of that path (the web's mirror draws its fog); under the plane
+		// the clip marker
+		return mix(air, vec4(8.0, 0.0, 8.0, 1.0), 1.0 - exp(min(0.0, (inv_view[3].y + rd.y - mv_fog_clip) * 400.0)));
+	}
+	return air;
 }
 
 // The web's surface detail (veilhook.js FRAG_DETAIL) on a world part: a broad warm / cool colour drift (noise4 at

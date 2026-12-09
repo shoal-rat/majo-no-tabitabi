@@ -23,6 +23,24 @@ const V = G.camera.position.constructor;
 // freeze game time while the screenshot is taken: T.shot round-trips through CDP while the game runs on, and a shot
 // asked for at 0.3 s of a heavy cast lands up to ~1 s later (r11: the 0.3 s fire rows were really ~1.2 s)
 const shot = async (n) => { const s = G.time.scale; G.time.scale = 0; try { await T.frames(1); await T.shot(n); } finally { G.time.scale = s; } };
+// the tracked face box of an NPC row (r12; client: probe.gd _face_box): the eyes' midpoint (J_Adj_L/R_FaceEye) lowered
+// 4.5 cm, w = 1.0 and h = 0.5 times the eyes' projected spacing, projected through the view camera (T.viewCam gives
+// G.camera back to the game between frames, so a clone is posed at the view)
+const faceBox = (id, c, l) => {
+  const g = G.npcs.actor(id)?.group;
+  const e = g ? ['J_Adj_L_FaceEye', 'J_Adj_R_FaceEye'].map((n) => g.getObjectByName(n)) : [];
+  if (!e[0] || !e[1]) return null;
+  g.updateMatrixWorld(true);
+  const W = innerWidth, Hh = innerHeight, cam = G.camera.clone();
+  cam.fov = FOV; cam.aspect = W / Hh; cam.up.set(0, 1, 0); cam.position.set(c[0], c[1], c[2]); cam.lookAt(l[0], l[1], l[2]);
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  const px = (v) => { const p = v.clone().project(cam); return [(p.x + 1) / 2 * W, (1 - p.y) / 2 * Hh]; };
+  const a = e[0].getWorldPosition(new V()), b = e[1].getWorldPosition(new V());
+  const pa = px(a), pb = px(b), m = px(a.clone().add(b).multiplyScalar(0.5).setY((a.y + b.y) / 2 - 0.045));
+  const sp = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]), w = Math.max(4, sp * 1.0), h = Math.max(3, sp * 0.5);
+  return [Math.round(m[0] - w / 2), Math.round(m[1] - h / 2), Math.round(w), Math.round(h)];
+};
+const RND0 = Math.random;
 const out = { log: [] };
 const H = (x, z) => G.world.heightAt(x, z);
 let lastStory = '';
@@ -95,6 +113,10 @@ for (const s of SETUPS) {
       out.log.push(`${s.name}: fly frames ${n} pos ${P.pos.toArray().map((v) => v.toFixed(1))} broom ${P.onBroom}`);
       await shot(PREFIX + s.name);
     } else if (s.cast) {
+      // a seeded Math.random from the cast on (r12): the flames' and embers' scatter repeats from run to run (unseeded,
+      // two runs of vfx_fire_30 differed by d 43); the frame timing still varies, the web steps by wall-clock frames
+      let seed = 0x2f6b3c1d;
+      Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const c = s.cast, yaw = c.yaw, hp = G.player.pos;
       G.player.yaw = yaw; try { G.player.group && (G.player.group.rotation.y = yaw); } catch (e) {}
       G.player.yaw = yaw;
@@ -110,8 +132,14 @@ for (const s of SETUPS) {
         while (G.time.t - t0 < at - 0.5 / 60) { sun(s.hour); wx(); T.viewCam(cx, cy, cz, lx, ly, lz); await T.frames(1); }
         await shot(PREFIX + s.name + '_' + Math.round(at * 100));
       }
+      Math.random = RND0;
     } else {
       await shot(PREFIX + s.name);
+      if (s.npc) {
+        out[s.name + '_face'] = faceBox(s.npc.id, [cx, cy, cz], [lx, ly, lz]);
+        const eye = G.npcs.actor(s.npc.id)?.group?.getObjectByName('J_Adj_L_FaceEye'), q = G.npcs.posOf(s.npc.id, new V());
+        if (eye && q) out[s.name + '_eye_h'] = +(eye.getWorldPosition(new V()).y - q.y).toFixed(3);   // probe.gd _eye_height
+      }
     }
     out[s.name] = { cam: [cx, +cy.toFixed(2), cz].map((v) => +(+v).toFixed(2)), look: [lx, +ly.toFixed(2), lz].map((v) => +(+v).toFixed(2)), fov: FOV, info: G.sky.info, sunDir: G.env.sunDir.toArray().map((v) => +v.toFixed(4)), cover: G.journeyWeather?.state?.cover, sunOff: G.state.flags.journey_sun_offset, playTime: G.state.playTime, rain: G.journeyWeather?.state?.rain, stats: T.stats?.() };
   } catch (e) { out.log.push(`${s.name}: ERROR ${e.message}`); }

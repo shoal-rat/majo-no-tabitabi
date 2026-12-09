@@ -24,6 +24,9 @@ uniform bool deck = true;                 // march the deck over the geometry (o
 uniform float shaft_k = 0.0;              // web sky.js shaftK (0 = no beams)
 uniform vec3 shaft_col = vec3(1.0, 0.85, 0.6);
 uniform int beam_steps = 8;
+uniform int air_taps = 4;                 // screen-space taps toward the sun per air test (0 = no air shadow)
+uniform int air_tests = 5;                // air tests per pixel at most
+uniform vec4 air_box = vec4(0.0, 0.0, 0.0, 0.0);   // the web's first sun cascade: centre xyz, half width (m); 0 = off
 uniform float sea_level = 0.0;
 // the sun-column survey (web mvCloudSunMap / mvCloudSunBox): rgba = broad, near transmittance, broad, near rim
 uniform sampler2D column_map : filter_linear, repeat_disable;
@@ -99,6 +102,30 @@ vec2 sun_column(vec2 uv) {
 	return mix(textureLod(column_map, uv, 0.0).rb, near_light, blend);
 }
 
+// Is the air at point p in a cast shadow? (web BEAM_FRAG nearbyOcclusion: air in a cast shadow scatters nothing.)
+// The web reads its sun shadow map at the point; a Godot shader cannot, so this marches from p toward the sun through
+// the scene's depth: a tap that lands 0.25-9 m behind the surface seen there is inside a house, a wall or a crown.
+// Taps off the screen, into the open sky or behind the camera tell nothing. 1 = lit, 0 = shaded. p_v and sun_v are in
+// view space; zr, wr are the inverse projection's z and w rows (the view depth of a depth-buffer value).
+// Only the air in the web's first sun cascade is tested (air_box), where its rims sit next to her.
+float air_sun(vec3 p_v, vec3 sun_v, mat4 proj, vec4 zr, vec4 wr) {
+	for (int k = 0; k < 8; k++) {
+		if (k >= air_taps) break;
+		float f = float(k + 1) / float(air_taps);
+		vec3 v = p_v + sun_v * (0.6 + 26.0 * f * f);  // 0.6 .. 26.6 m: from the eaves up to the roof line
+		if (v.z > -0.2) continue;                      // behind the camera
+		vec4 c = proj * vec4(v, 1.0);
+		vec2 uv = c.xy / c.w * 0.5 + 0.5;
+		if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
+		float zb = textureLod(depth_tex, uv, 0.0).r;
+		if (zb <= 0.0000005) continue;                 // open sky
+		vec4 n = vec4(uv * 2.0 - 1.0, zb, 1.0);
+		float behind = -v.z + dot(zr, n) / dot(wr, n); // metres the tap lies behind the surface seen there
+		if (behind > 0.25 && behind < 9.0) return 0.0;
+	}
+	return 1.0;
+}
+
 void fragment() {
 	float zb = texture(depth_tex, SCREEN_UV).r;
 	bool open_sky = zb <= 0.0000005;   // reverse depth: the far plane is 0
@@ -128,6 +155,7 @@ void fragment() {
 		if (hi > lo + 0.05) cloud = trace(cam, dir, lo, hi, jitter);
 	}
 	vec3 beams = vec3(0.0);
+	vec3 air_r = vec3(1.0, 0.0, 0.0), air_u = vec3(0.0, 1.0, 0.0);
 	if (shaft_k > 0.001 && column_box.w > 0.5) {
 		// only the humid air under the deck scatters; stop at the scene or the cloud base (web BEAM_FRAG)
 		float reach = min(st, 820.0);
@@ -136,6 +164,17 @@ void fragment() {
 		if (dir.y < -0.0001) start = max(0.0, (ceiling - cam.y) / dir.y);
 		float span = max(0.0, reach - start);
 		float energy = 0.0;
+		// the light space of the web's sun cascades (render/shadows.js: right = (-fwd.z, 0, fwd.x), up = right x fwd)
+		vec3 air_f = -mv_sun_dir;
+		air_r = normalize(vec3(-air_f.z, 0.0, air_f.x));
+		air_u = cross(air_r, air_f);
+		// the ray and the sun in view space, for the air test's taps; one test serves the steps up to half as far again
+		// (at least 2 m; the near steps lie a few dm apart), so a pixel tests its air 3-5 times (air_tests at most)
+		vec3 ray_v = mat3(VIEW_MATRIX) * dir, sun_v = mat3(VIEW_MATRIX) * mv_sun_dir;
+		mat4 ip = INV_PROJECTION_MATRIX;
+		vec4 zr = vec4(ip[0].z, ip[1].z, ip[2].z, ip[3].z), wr = vec4(ip[0].w, ip[1].w, ip[2].w, ip[3].w);
+		float air_v = 1.0, air_at = -1e6;
+		int air_n = 0;
 		if (span > 0.01) {
 			// metres the sun foot sweeps over the survey per metre of ray: a step longer than the survey's grain takes
 			// its mean (column_blur) instead of one point, as the web's 29 jittered steps and resolve blur average it
@@ -165,6 +204,21 @@ void fragment() {
 					windows = mix(windows, mean_w, smear);
 				}
 				float fog = exp(-t * 0.0048) * smoothstep(0.45, 7.0, t);
+				// the web tests the air within 75 m of the camera against its first sun cascade, a box round her
+				// (nearbyOcclusion); its edge fades over 7.5 % of the width
+				if (air_taps > 0 && air_box.w > 0.0 && t < 75.0 && windows * fog > 0.0) {
+					vec3 q = cam + dir * t - air_box.xyz;
+					vec2 lq = vec2(dot(q, air_r), dot(q, air_u)) / (2.0 * air_box.w);
+					float inside = smoothstep(0.0, 0.075, 0.5 - max(abs(lq.x), abs(lq.y)));
+					if (inside > 0.0) {
+						if (air_n < air_tests && fog > 0.2 && t - air_at >= max(2.0, 0.5 * t)) {
+							air_v = air_sun(ray_v * t, sun_v, PROJECTION_MATRIX, zr, wr);
+							air_at = t;
+							air_n++;
+						}
+						windows *= mix(1.0, air_v, inside);
+					}
+				}
 				energy += windows * fog * step_len * sun_edge(uv);
 			}
 		}

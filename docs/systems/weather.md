@@ -74,14 +74,37 @@ answers whether it is raining at a point.
        vapour round a clear opening). It is drawn again only when the cell moves, the cloud time moves .18 s, the
        cover .009 or the sun height .003 (web updateMap). A 48 × 48 pass (`cloud_column_blur.gdshader`) keeps the
        shade round each column (the web's mips 3.1 / 4.8; viewport textures have no mips) and the mean rim light.
+     - The land's cloud shadows read the same survey (round 12, web `mvCloudSunAt`): `render/look.gdshaderinc`
+       `mv_cloud_shadow` projects the point along the sun to the cloud base, takes the near survey's transmittance
+       (the broad one past the centre quarter), `smoothstep(.12, .82, tr)` for a firm edge, faded at the survey's
+       border and inside the slab, × the shadow strength .84. So a cloud's shadow on the land is the 3D billow the
+       sky draws and the beams read, not the coarse moisture field (city_roofs terrace 198,179,152 → 147,130,105,
+       web 137,120,98). The survey (globals `mv_cloud_sun_map` / `mv_cloud_sun_box`) is drawn whenever the sun is
+       up and the tier has cloud shadows, beams or not (web sky.js `updateMap` every frame); its own pass defines
+       `MV_NO_CLOUD_SUN`, as it draws into that map. By night (sun under 1.4°) and without the weather system the
+       land keeps the moisture field, projected along the Moon.
      - The march (`cloud_veil.gdshader`): 6 / 12 / 16 / 20 steps (low → ultra) along each pixel's ray to the scene,
        the cloud base + 2.5 m or 820 m. Each step reads the survey at its sun foot: windows = light × (.17 × the
        contrast with the shade round it + 1.5 × rim) × smoothstep(.035, .52, light), × exp(−.0048 t) ×
        smoothstep(.45, 7, t) × the step's length. A step whose sun foot sweeps 18-110 m or more of the survey takes
        the blurred mean instead of one point (the web averages its 29 jittered steps with a resolve blur). The sum is
-       × .014 × phase (.14 + .86 cos^2.4 to the sun), capped at .85, faded in over the first 10 m. Uniformly clear
-       or uniformly grey sky has no rims, so it adds nothing; broken cumulus lays the warm haze and beams of the web
-       over the land (city_market left_mid 18,25,23 → 69,66,57, web 69,66,56).
+       × .014 × phase (.14 + .86 cos^2.4 to the sun), capped at .85, faded in over the first 10 m.
+     - Air in a cast shadow scatters nothing (round 12, web `nearbyOcclusion`): where the web reads its first sun
+       cascade (a box ±15 / 18 / 24 m wide on high / med / low in the sun's light space round her, pushed 0.3 half
+       widths along the view, edge faded over 7.5 %; `weather.gd _air_box`), a step closer than 75 m marches 2 / 3 / 4
+       taps (low / med / high and up) from its point toward the sun, 0.6 to 26.6 m out, through the scene's depth; a tap
+       that lands 0.25-9 m behind the surface seen there is inside a house, a wall or a crown, so the step adds nothing.
+       Taps off the screen or into the open sky tell nothing. One test serves the steps up to half as far again (at
+       least 2 m; the near steps lie a few dm apart), at most 3 / 4 / 5 / 6 tests a pixel (low → ultra; the steps past
+       the last keep its answer), and the taps run in view space. The near air is where a beam's rim usually sits
+       (crown_street: the survey's rim is ~1 at 5-12 m along the street, ~.1 past 20 m), so a shaded street no longer
+       fills with a warm veil while the sky over it keeps its beams (crown_street centre 119,104,90 → 80,67,58, web
+       72,59,52; the web with its local test off: 113,99,85). Cost with the land's survey shadows, own (interleaved
+       pairs): high city ±0 ms (−1.1..+0.9), meadow +0.1 ms (1 %); low city ±0, meadow −0.1 ms; burst high −0.7 / −0.6,
+       low +0.7 / +0.5 ms (3 % / 2 %). With 6 taps and a test per 40 % of the distance it was ~1.2 ms (6 %) on high; 3
+       taps at every step on low +0.6 (6 %). Uniformly clear or uniformly grey sky has no rims, so it adds nothing;
+       broken cumulus lays the warm haze and beams of the web over the land (city_market left_mid 18,25,23 → 69,66,57,
+       web 69,66,56).
 - **Breeze.** The elements' breeze × `state.wind` (web).
 
 ## API
@@ -104,15 +127,16 @@ at most (384² × 2 columns × 9 density steps on high) and its blur once after 
 
 ## Still missing / differences
 
-- The web's local beams (`nearbyOcclusion`, inside the sun's first cascade, ±15 m round her): air in a cast shadow
-  scatters nothing there, and a lit point between shadows adds a fine shaft (× 2.7), the streaks through the trees by
-  the river. A Godot shader cannot read the shadow map at a point of its choosing. Round 11 tried the one shadow per
-  pixel that LIGHT_VERTEX gives (the air in front of the surface seen) for the air within 75 m: it took the haze off
-  the City of Magic's shaded facades across the sunlit square (city_market left_mid d 1 → 35), so it was dropped.
+- The web's local beams (`nearbyOcclusion`): the air's own shadow is ported through the scene's depth (round 12,
+  above), so an occluder off the screen (behind the camera, above the frame) or hidden behind a nearer surface does
+  not shade the air. The fine shaft a lit point between shadows adds (× 2.7, the streaks through the trees by the
+  river) is still missing: a Godot shader cannot read the shadow map at a point of its choosing. Round 11 tried the
+  one shadow per pixel that LIGHT_VERTEX gives (the air in front of the surface seen): it took the haze off the City
+  of Magic's shaded facades across the sunlit square (city_market left_mid d 1 → 35), so it was dropped.
 - The beams march every pixel with no jitter and no resolve (fewer steps than the web's 29 at a quarter of the
   resolution); long steps read the survey's blurred mean, so far beams are softer than the web's.
-- The land's cloud shadows (`mv_cloud_shadow`) still follow the coarse moisture field, not the survey's 3D column,
-  so a beam's edge and the shadow's edge on the ground can differ by the billows.
+- By night the Moon's cloud shadows on the land still follow the coarse moisture field (the survey is drawn for the
+  sun only, as on the web, which casts no cloud shadows by night).
 - The web traces the cloud layer at low resolution with a tent resolve. Here the veil runs at full resolution with no
   per-pixel jitter (round 9: with no resolve after it, the jitter stayed on screen as a dither of dots over the
   mountains); grazing rays take up to 3.2x the steps instead, which keeps the banding down.
