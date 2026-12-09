@@ -43,7 +43,12 @@ uniform float mirror_k = 0.0;       // 0 = off (analytic sky only)
 uniform sampler2D sky_tex : filter_linear, repeat_disable;
 uniform mat4 sky_vp;                // world direction -> the probe's clip space
 uniform float sky_k = 0.0;          // 0 = no probe yet
-uniform int debug_view = 0;         // 1 reflection, 2 analytic sky, 3 (F, open, a0), 4 normal, 5 body (web wDebug)
+// the broom's pressure waves (systems/water/pressure.gd, web pressure-field.js): R height (m), B breaking froth, over
+// the world square press_rect (x0, z0, 1 / (n * cell), half a texel; z = 0 off)
+uniform sampler2D press_tex : filter_linear, repeat_disable;
+uniform vec4 press_rect = vec4(0.0);
+uniform float press_cell = 0.64;
+uniform int debug_view = 0;         // 1 reflection, 2 analytic sky, 3 (F, open, a0), 4 normal, 5 body (web wDebug), 6 pressure (h, slope, froth)
 
 varying vec3 v_wp;
 const float MIRROR_MARK = 8.0;      // the mirror's clip fog colour: magenta x 8 (systems/water/mirror.gd MARK)
@@ -155,6 +160,39 @@ void fragment() {
 	// showers: rings on the surface near the camera (mv_weather.x, systems/weather)
 	float rain_s = 0.0;
 	if (mv_weather.x > 0.01 && dist < 50.0) rain_s = rain_rings(p, t, g) * mv_weather.x * (1.0 - smoothstep(25.0, 50.0, dist));
+	// the broom's pressure waves: height, slopes and froth follow the free surface, after lift-off too (web glsl.js)
+	vec4 pr = vec4(0.0);   // height, dh/dx, dh/dz, froth
+	if (press_rect.z > 0.0) {
+		vec2 uvP = (p - press_rect.xy) * press_rect.z + press_rect.w;
+		if (all(greaterThanEqual(uvP, vec2(press_rect.w))) && all(lessThanEqual(uvP, vec2(1.0 - press_rect.w)))) {
+			vec2 tx = vec2(press_rect.w * 2.0, 0.0);
+			vec4 c0 = textureLod(press_tex, uvP, 0.0);
+			float sx = textureLod(press_tex, uvP + tx, 0.0).r - textureLod(press_tex, uvP - tx, 0.0).r;
+			float sz = textureLod(press_tex, uvP + tx.yx, 0.0).r - textureLod(press_tex, uvP - tx.yx, 0.0).r;
+			pr = vec4(c0.r, vec2(sx, sz) / (2.0 * press_cell), c0.b) * smoothstep(0.04, 0.8, depth);   // the web's wet mask
+		}
+	}
+	g += pr.yz;
+	float pmask = smoothstep(0.016, 0.23, max(abs(pr.x), length(pr.yz) * 0.76));
+	float facet = clamp(dot(pr.yz, normalize(-mv_sun_dir.xz + vec2(0.0001))) * 1.65 + pr.x * 0.52, -0.84, 0.85);
+	// the steep shoulder: a sky-facing lip and a darker opposite face
+	float bank_face = (0.21 * smoothstep(0.025, 0.16, pr.x) - 0.16 * smoothstep(0.035, 0.21, -pr.x)) * smoothstep(0.025, 0.17, length(pr.yz));
+	float flight_foam = 0.0;
+	if (pmask > 0.001) {
+		vec2 fq = p + pr.yz * 0.45;
+		// capillary ripples over the big wave face break up the reflected sky
+		vec2 capil = texture(wave_tex, fq * 0.24 + vec2(0.045 * t, -0.064 * t)).rg - 0.5;
+		float rough_lip = smoothstep(0.015, 0.18, pr.x) * pmask;
+		g += capil * 0.085 * rough_lip;
+		facet += rough_lip * 0.09 * dot(capil, vec2(0.8, -0.6));
+		float islands = w_noise(fq * 1.43 + vec2(0.23 * t, -0.19 * t));
+		float grain = w_noise(fq * 5.4 + vec2(-0.19 * t, 0.16 * t));
+		float filament = 1.0 - smoothstep(0.035, 0.16, abs(grain - 0.52));
+		float plip = smoothstep(0.070, 0.29, pr.x);
+		// thin bubble filaments and specks over part of each breaking crest; the rest keeps its glassy colour
+		flight_foam = plip * smoothstep(0.045, 0.32, pr.w + 0.18 * plip) * smoothstep(0.45, 0.71, islands + 0.09 * grain)
+			* (0.37 * filament + 0.19 * smoothstep(0.70, 0.92, grain));
+	}
 	vec3 nw = normalize(vec3(-g.x, 1.0, -g.y));
 
 	// ---- body colour by depth and land
@@ -168,6 +206,8 @@ void fragment() {
 	vec3 base = mix(shallow, mid, smoothstep(0.3, 3.5, depth));
 	base = mix(base, deep, smoothstep(3.0, 14.0, depth + (wb1 - 0.5) * 3.0));
 	base *= (0.9 + 0.2 * wb1) * (0.94 + 0.12 * ma * sea_k);   // choppy patches a touch lighter
+	base *= 1.0 + 0.36 * facet - 0.20 * smoothstep(0.035, 0.49, -pr.x);
+	base += vec3(0.030, 0.105, 0.12) * smoothstep(0.045, 0.36, pr.x) * (1.0 - 0.78 * night);
 	// optical path: see-through shallows, opaque in the deep and at grazing angles
 	float a0 = 1.0 - exp(-thick * mix(0.42, 0.62, night)) * (1.0 - smoothstep(0.0, 1.0, dist / 700.0));
 	a0 = clamp(a0 + 0.06, 0.0, 1.0);
@@ -192,6 +232,7 @@ void fragment() {
 		fresh = max(fresh, w.w * (1.0 - smoothstep(r * 0.4, r, d + (wn - 0.5) * 0.6)));
 	}
 	fresh *= 0.55;   // the web's trail map holds lace and flecks behind the brush, churn only right under it
+	fresh = max(fresh, pr.w * 0.85);   // + the whitewater just behind the brush
 	float trail = 0.0;
 	if (fresh > 0.012 && dist < 260.0) {
 		vec2 fuv = p * 0.9 + vec2(0.05 * t, -0.04 * t);
@@ -204,11 +245,12 @@ void fragment() {
 		trail = mix(trail, smoothstep(0.04, 0.5, fresh) * 0.8, smoothstep(18.0, 70.0, dist)) * (1.0 - smoothstep(130.0, 260.0, dist));
 	}
 	float foam = clamp(max(max(lip, line), max(max(streak * 0.75, cap), fringe * 0.42)), 0.0, 1.0) * (1.0 - smoothstep(250.0, 900.0, dist) * 0.7);
-	float core = smoothstep(0.45, 0.7, max(foam, trail));
+	flight_foam = max(flight_foam, trail);
+	float core = smoothstep(0.45, 0.7, max(foam, flight_foam));
 	vec3 foam_hi = vec3(1.0) * sun_w + lin(vec3(1.0, 0.902, 0.824)) * dusk + lin(vec3(0.416, 0.604, 0.714)) * night;
 	vec3 foam_lo = lin(vec3(0.749, 0.910, 0.941)) * sun_w + lin(vec3(0.910, 0.722, 0.753)) * dusk + lin(vec3(0.180, 0.353, 0.471)) * night;
 	vec3 foam_c = mix(foam_lo, foam_hi, core);
-	float foam_a = max(smoothstep(0.08, 0.4, foam), trail * 0.92);
+	float foam_a = max(smoothstep(0.08, 0.4, foam), flight_foam * 0.92);
 	vec3 body = mix(base, foam_c, foam_a);
 	a0 = max(a0, foam_a);
 
@@ -267,6 +309,10 @@ void fragment() {
 		// a broad directional fill keeps the shore and the rider whole across the waves (web: wF up to 0.38)
 		F = mix(F, max(F, 0.38 + 0.12 * cm), cover * (1.0 - foam_a));
 	}
+	refl *= 1.0 + 0.34 * facet + bank_face;
+	refl += vec3(0.014, 0.037, 0.040) * max(0.0, bank_face) * (1.0 - 0.8 * night);
+	refl = mix(refl, hor_col, 0.19 * max(0.0, facet));
+	F = mix(F, min(F, 0.68), pmask * open * 0.85);
 	// painted far sea: long soft bands across the view (brighter crests catching the sky, darker troughs)
 	if (far_k > 0.001) {
 		vec2 vd = normalize(view.xz + vec2(1e-4, 0.0));
@@ -356,7 +402,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 	if (debug_view > 0) {
-		vec3 dv = debug_view == 1 ? refl : debug_view == 2 ? sky : debug_view == 3 ? vec3(F, open, a0) : debug_view == 4 ? nw * 0.5 + 0.5 : body;
+		vec3 dv = debug_view == 6 ? vec3(pr.x * 2.0 + 0.5, length(pr.yz) * 2.0, pr.w) : debug_view == 1 ? refl : debug_view == 2 ? sky : debug_view == 3 ? vec3(F, open, a0) : debug_view == 4 ? nw * 0.5 + 0.5 : body;
 		ALBEDO = vec3(0.0);
 		EMISSION = dv;
 		ALPHA = 1.0;

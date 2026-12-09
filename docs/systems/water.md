@@ -12,6 +12,8 @@ where the water's sky comes from, and the rivers' flow layer. Web sources: `src/
 | `systems/water/water.gd` | surfaces, levels, wake / spray hooks, the flow map (`flow_image`, `flow_at`), owns the mirror and the sky probe |
 | `systems/water/mirror.gd` | the planar mirror: the scan (`water_columns`, `hidden`), the crop, the reflected camera |
 | `systems/water/sky_probe.gd` | the sky along the reflected rays (web waterEnvironment) |
+| `systems/water/pressure.gd` | the broom's pressure waves: a wave field round the brush, stepped on the GPU |
+| `render/water_pressure.gdshader` | one 40 Hz step of that field (the brush's press + the wave equation) |
 | `render/water.gdshader` | the surface; the reflection block reads the probe, the view's own sky and the mirror |
 | `tests/test_water.gd` | tiers, layers, pose and clip maths, the scan's occlusion, the probe, the flow map |
 
@@ -87,6 +89,68 @@ right under it; the client's points all start near full). The foam adds 0.62 × 
 reads against a bright mirror. Once every point has faded the shader gets a wake count of 0 and skips its 32-point
 loop (before, the loop ran on every water pixel for the rest of the session after the first broom pass).
 
+## The broom's pressure waves (web `pressure-field.js`, `flight-wake.js`)
+
+While the broom's bristles skim the water, they press it down (web FlightWake): the brush is the broom holder's
+(0, -0.09, -0.96), the lower outer end of the twigs. It presses while it is within 1.65 m of the surface at over 1 m/s
+relative to the current, with drive = wakeDrive(speed) × (1 − smoothstep(0.12, 1.65, clearance)) × smoothstep(0.065,
+0.83, depth) above 0.012 (`water.wake_src`, `wake_strength`).
+
+`systems/water/pressure.gd` keeps the web's wave field: n × n nodes on a fixed world grid (88 / 112 / 136 nodes 0.78 /
+0.64 / 0.54 m apart on low / med / high and ultra), centred 10 m behind the brush (22 m at planing speed, eased when
+slowing), recentred by whole cells once it is 5 cells off, so the waves stay where they were made. Each 40 Hz step
+(`render/water_pressure.gdshader`, two n² RGBA16F SubViewports in ping-pong: height, the height a step before, froth)
+adds the brush's press (a trough under it, a shoulder 1.44 widths out each side, a rebound shoulder at planing speed
+past 28 m/s, banked to the outside of a turn, froth where a shoulder is pushed hard and whitewater right behind the
+bristles), then runs the wave equation (6.7 m/s, energy loss exp(−1.05 t), froth fading at exp(−2.8 t), an absorbing
+outer band 5 cells wide). At most one step per frame: under 40 fps the waves slow down instead of running two passes.
+With no brush for 5 s the field stops and the water skips it.
+
+The water reads the field (`press_tex`, `press_rect`) as the web's vertex shader does, per pixel: the height, its
+slopes (central differences) and the froth, masked by the water's own depth (smoothstep(0.04, 0.8)). The slopes join
+the waves' normal; the steep shoulder gets a sky-facing lip and a darker opposite face, capillary ripples over the
+lip, the body a touch darker in the troughs and lighter on the crests, the fresnel held under 0.68 on the disturbed
+water (more body colour), and breaking foam (filaments and specks) on the crests. The froth × 0.85 joins the trail's
+freshness, so the whitewater behind the brush comes before the trail foam.
+
+Droplets: (26 + 102 × speedK) × spray per second (spray = speedK × (1 − smoothstep(0.30, 1.36, clearance)) × shore; × 0.61
+/ 0.84 / 1 by tier), torn off the shoulders aft and outboard of the brush, a loaded outside bank throwing the longer,
+higher sheet (web flight-wake.js), through the water's spray particles (white low-poly spheres). The spray particles
+did not show before this round: the node emitted on its own (Godot then ignores `emit_particle`) and sat at the world
+origin, so its box culled every drop; it now leaves emitting off and follows the camera.
+
+Not ported: the field's wet mask (the web's shore loss and the press stopping at a tongue of land; the water masks the
+field by depth instead, so a wave may pass under a thin spit), the vertex lift (the client's water is a 16 × 16 plane:
+the field bends the normal only), the reflection bent by the field (`bentRay`), the drops' entrainment by the air
+trail and their stretch along their speed, the rings where they land, and the plume (`wake-spray.js`).
+
+At the sweep's fly_wake setup (0.95 m up at 14 m/s) the brush is 1.24 m above the water: drive 0.066, heights ±0.03 m,
+nothing to see, as in the web's frame. Low and fast (0.45 m, 24 m/s: drive 0.55) the field shows the web's V of two
+shoulders spreading at the Mach angle, heights −0.38 … +0.26 m, froth up to 0.78.
+
+## Haze on the reflection
+
+The mirror's pass takes the same air as the view (`mv_air`, `render/look.gdshaderinc`), measured from the reflected
+camera: its distance to a bank or tree is the reflected ray's whole path, eye → water → surface, as the web's mirror
+draws its fog. Under the plane the clip marker still takes over (mixed over the air by the clip fog's own factor).
+
+## The river banks
+
+Not water, but they meet it: the terrain's beach sand (0.9-2.7 m above the water, web `terrain/shader.js`) now fades
+in only 30-60 m from a river line, as on the web (`awayRiver`), so a river's banks are the web's grey gravel and grass
+down to the water instead of a sand strip (`render/terrain.gdshader`).
+
+## Sweep, round 12
+
+tools/audit/sweep (a process per setup, the web frames re-shot alone), mean sRGB distance to the web per patch, main
+before this round → after. river: left_mid 80.1 → 51.7, center 31.1 → 27.3, low_left 7.3 → 3.7, low_right 55.8 → 20.7
+(the bank's grass and gravel); with the cloud veil off (`noveil`): left_mid 43.8 → 9.4, low_right 56.5 → 22.1, center
+5.2 → 16.2, low_left 80.5 → 71.4 (without the veil's wash the client's near river is darker and more saturated than
+the web's: 42,119,118 vs 104,145,142). trial_lake low_left 13.5 → 10.8, the rest equal; sea_shore equal (every patch ≤
+20.6). fly_wake equal but right_mid 16.2 → 30.6: the reflected island now carries the air of its path, and the client's
+air past 60 m is stronger than the web's; the brush is 1.24 m above the water there, so no waves show. Mean over the
+four setups' 24 patches 23.0 → 20.6 (veil off, three setups: 34.0 → 30.0).
+
 ## Cost
 
 See [look.md §Frame cost](look.md#quality-tiers-dataqualityjson) for the probe. One run per tier, 1920 × 1080
@@ -113,15 +177,20 @@ center 20.6 → 9.2, low_right 116.5 (the bank's grass, not the water); trial_la
 center 31.6 → 70.1, low_right 20.3 → 75.4: the water now shows the sky along its reflected rays, and the client's sky
 is much bluer than the web's hazy one there (the sky patch itself: d 55).
 
+Round 12: away from a skimming broom nothing new draws (the pressure SubViewports stay disabled, the water skips the
+field on a uniform branch); the mirror's pass adds the air's few ALU per pixel. While the brush presses: two 136² (high)
+canvas passes per 40 Hz step and five texture reads per water pixel inside the field's window. One A/B pass (main's
+files vs this round, tools/perf/run.sh, water and city views, high and low) ran with another agent's perf probe on the
+GPU at the same time (gpu_ms 65-1005 ms a frame, the sampler may follow the other probe's process): own ms high water
+4.6 → 6.1, city 28.2 → 10.8, low water 2.2 → 2.4, city 3.0 → 5.8, i.e. noise; a quiet re-run is still owed.
+
 ## Not ported yet
 
-- The broom's pressure waves (web `pressure-field.js`: a 112-136² CPU wave field round the broom, its bow waves,
-  facets and breaking froth) and the spray (`wake-spray.js`). Near her on the broom the web's water is rougher and
-  darker (fly_wake low_left: web 70,115,152, client now 98,138,164).
+- The pressure field's wet mask, vertex lift and reflection bend; the drops' entrainment, stretch and landing rings;
+  the plume (`wake-spray.js`). See the pressure waves above.
 - Ripple and wake rings (web `wRing`: 12 ripples, 24 wakes).
-- Haze on the reflection: in the mirror pass `mv_air` (render/look.gdshaderinc) returns only the clip marker, so
-  reflected banks and trees miss the air of their reflected path (the web's mirror draws its fog), which keeps them
-  darker than the web's (river low_left 46,122,113 vs 84,136,140).
+- The trail's foam is still the client's 32 wake points (the last ~0.5 s of flight at 60 fps); the web lays its trail
+  into the wake map (`flora/wake-field.js`, freshness exp(−age / 9 s), out to 45 s).
 - The web's small-object skip in the mirror (far props under 1-1.5 % of the view, people beyond 18-42 m, grass, ferns
   and flowers): the client leaves out the grass rings and the wild flower wedges (layer 18, `systems/look`) and fx
   (layer 20); far props and people are still drawn.

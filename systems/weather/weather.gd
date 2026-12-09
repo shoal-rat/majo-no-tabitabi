@@ -91,6 +91,7 @@ func set_enabled(on: bool) -> void:
 		if _veil_mi:
 			_veil_mi.visible = false
 		_send_globals(0.0, 0.0)
+		_set_column_box(Vector4(_col_box.x, _col_box.y, _col_box.z, 0.0))
 
 
 ## Next frame: the sky clock jumps to the save's time and the weather snaps (a load, a new game).
@@ -504,6 +505,8 @@ func _build_veil(sky) -> void:
 	if P and P.has_method("sea_level"):
 		_veil_mat.set_shader_parameter("sea_level", float(P.sea_level()))
 	_veil_mat.set_shader_parameter("beam_steps", _beam_steps())
+	_veil_mat.set_shader_parameter("air_taps", _air_taps())
+	_veil_mat.set_shader_parameter("air_tests", _air_tests())
 	_build_column()
 
 
@@ -511,6 +514,30 @@ func _build_veil(sky) -> void:
 ## pixel marches, so fewer: low 6, med 12, high 16, ultra 20)
 func _beam_steps() -> int:
 	return 6 if _tier < 0.5 else 12 if _tier < 0.9 else 16 if _tier <= 1.0 else 20
+
+
+## screen-space taps toward the sun that tell whether the air of a near beam step is in a cast shadow (web
+## nearbyOcclusion): low 2, med 3, high and ultra 4
+func _air_taps() -> int:
+	return 2 if _tier < 0.5 else 3 if _tier < 0.9 else 4
+
+
+## at most this many air tests per pixel (low 3, med 4, high 5, ultra 6); the steps past the last keep its answer
+func _air_tests() -> int:
+	return 3 if _tier < 0.5 else 4 if _tier < 0.9 else 5 if _tier <= 1.0 else 6
+
+
+## The web's first sun cascade, where its beams test the air against the shadow map (render/shadows.js: round her,
+## pushed 0.3 half widths along the view; half width high 15 m, med 18, low 24)
+func _air_box(cam: Camera3D) -> Vector4:
+	var half := 24.0 if _tier < 0.5 else 18.0 if _tier < 0.9 else 15.0
+	var P = G.sys("player")
+	var f: Vector3 = P.pos if P and "pos" in P else cam.global_position
+	var v := -cam.global_transform.basis.z
+	v.y = 0.0
+	v = v.normalized() if v.length_squared() > 1e-4 else Vector3(0, 0, -1)
+	f += v * half * 0.3
+	return Vector4(f.x, f.y, f.z, half)
 
 
 ## web createCloudShafts column: low 192 texels over 3840 m (5 steps per column), med 288 / 5120 m (7), high 384 (9)
@@ -530,7 +557,17 @@ func _build_column() -> void:
 	_blur_vp = _survey_viewport("cloud_column_blur", COLUMN_BLUR, blur)
 	_veil_mat.set_shader_parameter("column_map", _col_vp.get_texture())
 	_veil_mat.set_shader_parameter("column_blur", _blur_vp.get_texture())
-	_veil_mat.set_shader_parameter("column_box", Vector4(0, 0, 1.0 / _col_span, 0))
+	# the land's cloud shadows read the same survey (render/look.gdshaderinc mv_cloud_shadow, web mvCloudSunAt)
+	RenderingServer.global_shader_parameter_set("mv_cloud_sun_map", _col_vp.get_texture())
+	_set_column_box(Vector4(0, 0, 1.0 / _col_span, 0))
+
+
+## The survey's corner x, z (m), 1 / span and ready flag, for the veil and (global mv_cloud_sun_box) every lit shader
+func _set_column_box(b: Vector4) -> void:
+	_col_box = b
+	if _veil_mat:
+		_veil_mat.set_shader_parameter("column_box", b)
+	RenderingServer.global_shader_parameter_set("mv_cloud_sun_box", b)
 
 
 func _survey_viewport(nm: String, size: int, mat: ShaderMaterial) -> SubViewport:
@@ -557,8 +594,7 @@ func _update_column(sky, cam: Camera3D, base: float) -> void:
 	var sun: Vector3 = sky.sun_dir
 	if sun.y < 0.025:
 		if _col_box.w > 0.0:
-			_col_box.w = 0.0
-			_veil_mat.set_shader_parameter("column_box", _col_box)
+			_set_column_box(Vector4(_col_box.x, _col_box.y, _col_box.z, 0.0))
 		return
 	var p := cam.global_position
 	var offset := maxf(0.0, base - p.y) / maxf(0.055, sun.y)
@@ -570,18 +606,17 @@ func _update_column(sky, cam: Camera3D, base: float) -> void:
 	if _col_box.w > 0.0 and _col_x == x and _col_z == z and absf(t - _col_t) < 0.18 \
 			and absf(shape.x - _col_last.x) < 0.009 and absf(sun.y - _col_last.y) < 0.003:
 		return
-	_col_box = Vector4(x, z, 1.0 / _col_span, 1.0)
 	_col_x = x
 	_col_z = z
 	_col_t = t
 	_col_last = Vector2(shape.x, sun.y)
-	_col_mat.set_shader_parameter("box", _col_box)
+	_col_mat.set_shader_parameter("box", Vector4(x, z, 1.0 / _col_span, 1.0))
 	_col_mat.set_shader_parameter("cloud_shape", shape)
 	_col_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_blur_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_col_blur_next = true   # and once more next frame, in case it was drawn before the survey this frame
 	_col_updates += 1
-	_veil_mat.set_shader_parameter("column_box", _col_box)
+	_set_column_box(Vector4(x, z, 1.0 / _col_span, 1.0))
 
 
 func _draw_veil(sky) -> void:
@@ -601,13 +636,17 @@ func _draw_veil(sky) -> void:
 	var shafts := minf(1.0, float(look.get("shafts", 1.0)) * (1.0 - float(state.eclipse)) * (1.0 - float(state.night)) * (1.0 - overcast * 0.91)
 		* (1.0 - smoothstep(base - 2.0, base + 19.0, y)) * smoothstep(0.025, 0.14, sun_y) * (1.0 + float(state.warmth) * 0.19))
 	var deck := y > base - 160.0
+	# the survey also casts the land's cloud shadows: drawn whenever the sun is up (web sky.js updateMap every frame)
+	var q = G.quality if "quality" in G else {}
+	if shafts > 0.001 or not (q is Dictionary) or bool(q.get("cloud_shadows", true)):
+		_update_column(sky, cam, base)
 	_veil_mi.visible = deck or shafts > 0.001
 	if not _veil_mi.visible:
 		return
 	_veil_mat.set_shader_parameter("deck", deck)
 	_veil_mat.set_shader_parameter("shaft_k", shafts)
 	if shafts > 0.001:
-		_update_column(sky, cam, base)
+		_veil_mat.set_shader_parameter("air_box", _air_box(cam))
 	var warmth: float = state.warmth
 	_veil_mat.set_shader_parameter("shaft_col", Vector3(1.0, 0.93 - warmth * 0.10, 0.82 - warmth * 0.24))
 	for k in ["cloud_shape", "cloud_lit", "cloud_sh", "hor_col", "sun_vis", "cloud_steps"]:

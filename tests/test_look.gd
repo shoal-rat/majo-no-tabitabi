@@ -285,6 +285,13 @@ func run(t) -> void:
 	t.eq(Look.plot_at(2308.0, 142.0).kind, "vegetable", "web plot grid: a vegetable bed")
 	t.eq(farm_bare.call(2265.0, 185.0), 1.0 if Look.PADDY_CROPS else 0.0,
 		"a rice bed grows its hills with PADDY_CROPS (the blades gather on them), else it is bare and painted")
+	# the web plants its rice by paddyLayout.js farmWeight, whose shrine is Fran's forest glade (POI.forest), the ground
+	# and the grass by the hometown's: a rice bed 64 m from her glade keeps no plants (bare, painted)
+	t.eq(Look.plot_at(2154.0, -58.0).kind, "ripe", "web plot grid: a ripe bed near Fran's glade")
+	t.eq(farm_bare.call(2154.0, -58.0), 0.0, "... no rice near the glade (web farmWeight's shrine term), no grass on the farm")
+	t.eq([Look.paddy_reach({"name": "high"}), Look.paddy_reach({"name": "med"}), Look.paddy_reach({"name": "low"}),
+		Look.paddy_reach({"name": "ultra"})], [60.0, 50.0, 38.0, 60.0], "rice to the web's reach per tier (paddies.js profiles)")
+	t.eq(Look.paddy_lod({"name": "high"}), [7.2, 21.0, 60.0, 2.0, 5.0], "... with its detail levels: near / mid m, mid / far stride")
 	t.eq(Look.plot_at(2248.0, 182.0).kind, "soil", "web plot grid: a tilled bed")
 	t.eq(farm_bare.call(2248.0, 182.0), 0.0, "no grass on tilled soil")
 	var veg := 0.0
@@ -327,6 +334,10 @@ func run(t) -> void:
 			"... the flowers the zones out to their own reach (%d)" % fn)
 	t.eq(ring.get_shader_parameter("settle_n"), 1, "... the hometown's plaza")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 170.0, "... and the farm ring round it")
+	var plod := Look.paddy_lod(G.quality)
+	t.eq([ring.get_shader_parameter("paddy_reach"), ring.get_shader_parameter("paddy_lod"), ring.get_shader_parameter("paddy_shrine")],
+		[Look.paddy_reach(G.quality), Vector4(plod[0], plod[1], plod[3], plod[4]), Look.PADDY_SHRINE],
+		"... the tier's rice levels and the rice's own shrine (web POI.forest)")
 	# in the City of Magic's square the near rings lie wholly in its bare box: hidden (the shader would clear every
 	# blade, but their vertices would still run); back in the meadow every ring shows again
 	Look.grass_follow(grass, Vector3(-2157.0, 20.0, -609.0))
@@ -356,7 +367,7 @@ func run(t) -> void:
 	if tm is ShaderMaterial:
 		t.eq(tm.get_shader_parameter("settle_n"), 8, "the terrain paints all eight settlements (web trSettle)")
 		t.eq(tm.get_shader_parameter("farm"), Vector4(2220.0, 50.0, 64.0, 170.0), "... and the hometown's farm (web trFarm)")
-		t.eq(tm.get_shader_parameter("paddy_reach"), Look.PADDY_REACH if Look.PADDY_CROPS else 0.0,
+		t.eq(tm.get_shader_parameter("paddy_reach"), Look.paddy_reach(G.quality) if Look.PADDY_CROPS else 0.0,
 			"... and its far rice paint starts where the grass's rice hills end")
 		t.ok(tm.get_shader_parameter("has_lawn_tex") == true and tm.get_shader_parameter("lawn_tex") is Texture2D
 			and tm.get_shader_parameter("clover_nrm") is Texture2D, "... and the web's lawn detail tiles (GRASS, CLOVER)")

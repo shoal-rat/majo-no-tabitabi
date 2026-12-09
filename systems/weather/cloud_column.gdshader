@@ -7,6 +7,7 @@
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
 
+#define MV_NO_CLOUD_SUN   // this pass draws the map the land reads
 #include "res://render/look.gdshaderinc"
 #include "res://systems/weather/cloud_density.gdshaderinc"
 

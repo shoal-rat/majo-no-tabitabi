@@ -142,6 +142,12 @@ static func create(id: String, path: String) -> Actor:
 	# carries the web ambient in its shaders), so an unconverted rig went black against the sun. Look.apply skips
 	# materials that are already cel, so callers that apply it again (foe_body) change nothing.
 	Look.apply(m, id, {"character": true})
+	# the manifest's per-model scale (web core/assets.js: gltf.scene.scale.setScalar(info.scale)): Fran 1.095, the
+	# exam witch 1.057, Elaina's father 1.148 and mother 1.064, the innkeeper 1.045, Saya 0.978
+	var row = Look.manifest().get(id)
+	var s := float(row.get("scale", 1.0)) if row is Dictionary else 1.0
+	if s > 0.0 and not is_equal_approx(s, 1.0):
+		m.scale = Vector3.ONE * s
 	a._build(m)
 	return a
 

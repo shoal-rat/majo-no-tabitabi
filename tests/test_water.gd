@@ -124,3 +124,36 @@ func run(t) -> void:
 	t.ok(Vector2(cur.x, cur.y).length() > 0.6 and Vector2(cur.x, cur.y).length() < 2.9, "the current's speed is in the web's range")
 	t.eq(water.flow_at(-1500.0, 1500.0), Vector3.ZERO, "no current far from the rivers")
 	t.ok(water.flow_at(120.0, 401.0).z < 0.05, "no current in the middle of the lake")
+
+	# the broom's pressure waves (web pressure-field.js): the window round the brush, its whole-cell moves, the linger
+	var pf = water.pressure
+	t.ok(pf != null and pf.n >= 88 and pf.cell > 0.5, "the water has a pressure field")
+	var PF = load("res://systems/water/pressure.gd")
+	var pw = PF.new()
+	t.root.add_child(pw)
+	pw.setup(1)
+	t.eq(pw.n, 112, "tier 1: 112 nodes")
+	t.ok(not pw.active(), "no brush yet: the field is off")
+	var src := {"x": 100.0, "z": 200.0, "dx": 0.0, "dz": 1.0, "speed": 14.0, "drive": 0.4, "turn": 0.0}
+	pw.advance(1.0 / 60.0, 0.0, src)
+	t.ok(pw.active() and pw.steps == 1, "the first press starts the field at once")
+	var mid: Vector2 = Vector2(pw.rect.x, pw.rect.y) + Vector2.ONE * (pw.n >> 1) * pw.cell
+	t.ok(absf(mid.x - 100.0) < pw.cell and absf(mid.y - 190.0) < pw.cell, "the window's centre trails the brush by 10 m")
+	t.ok(is_equal_approx(pw.rect.z, 1.0 / (pw.n * pw.cell)) and is_equal_approx(pw.rect.w, 0.5 / pw.n), "rect maps world to the texture")
+	var x0: float = pw.rect.x
+	var s0: int = pw.steps
+	for i in 6:
+		src.z += 14.0 / 60.0
+		pw.advance(1.0 / 60.0, i / 60.0, src)
+	t.eq(pw.steps - s0, 4, "40 steps a second at 60 fps")
+	t.eq(pw.rect.x, x0, "under 5 cells off: the window stays")
+	src.z += 4.0
+	pw.advance(1.0 / 30.0, 0.2, src)
+	t.ok(pw.rect.y > -2000.0 and absf(pw.rect.y + (pw.n >> 1) * pw.cell - (src.z - 10.0)) < pw.cell, "5 cells off: it moves by whole cells")
+	for i in 280:
+		pw.advance(1.0 / 60.0, 1.0, null)
+	t.ok(pw.active(), "the waves run on after the brush lifts")
+	for i in 40:
+		pw.advance(1.0 / 60.0, 1.0, null)
+	t.ok(not pw.active(), "5 s without a brush: the field stops")
+	pw.queue_free()

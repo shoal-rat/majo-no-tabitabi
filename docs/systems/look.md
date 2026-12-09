@@ -81,7 +81,7 @@ sources named in each file's header: `celmat.js`, `veilhook.js`, `atmo.js`, `wor
 
 | file | what |
 |---|---|
-| `render/look.gdshaderinc` | globals, `mv_fbm4`, the cloud macro field + cloud shadow on the ground, `mv_ambient`, the meadow's flower ribbons and petal colours, the GTAO share (`mv_ao_affect`), the surface detail (`mv_surface`) |
+| `render/look.gdshaderinc` | globals, `mv_fbm4`, the cloud macro field + cloud shadow on the ground (by day the sun-column survey, docs/systems/weather.md), `mv_ambient`, the meadow's flower ribbons and petal colours, the GTAO share (`mv_ao_affect`), the surface detail (`mv_surface`) |
 | `render/canyon.gdshaderinc` | the City of Magic's street canyons (`mv_canyon`, web mvCanyonSky; constants from web data/bellcrown.js) |
 | `render/lamps.gdshaderinc` | the night lamp pools (`mv_lamp_pool`, globals `mv_lamp_map` / `mv_lamp_box`) and `mv_ambient_at` |
 | `render/toon.gdshader` | world / prop toon: band, wrap, rim, stylised spec, translucency, shadow tint, point lights |
@@ -179,8 +179,11 @@ along the gust field), and from 5 m out the blade turns into a stroke of the gro
 turns the normal round on the back of a double-sided surface, which before round 8 left every blade seen from behind
 in its own shade and the near meadow 25-40/255 darker than the web. Light: the web's sun on its `flora-grass` material (planes and
 wrap .4 as every lit surface, rim .12, translucency .55) plus the blades' own back-lit glow (grass.js `vGTrans`); the
-roots' darkness is in the colour only. Wind gusts travel in bands about 140 m apart. `grass_range` and
-`flora_density` in the tier cut rings and scale blades.
+roots' darkness is in the colour only; the indirect is × 0.85 wherever the sun does not reach (web `mvLitK`: cast
+and cloud shadow and the faces turned from the sun). A blade's normal starts from the ground's (web gGround `tn`),
+rounded over its clump toward the tip, so a hillside's grass takes the same light as the painted terrain past the
+rings (round 12; before, every blade shaded as on flat ground). Wind gusts travel in bands about 140 m apart.
+`grass_range` and `flora_density` in the tier cut rings and scale blades.
 
 **Wild flowers.** The web's meadow sprays (flora/meadowFlowers.js, grass.js flowerRings) ride on the grass rings:
 `Look.FLOWER_RINGS` per tier (high: one spray per 2.2 m cell out to 29 m, 3.8 m to 112 m, 6.8 m to 207 m; each ring
@@ -277,7 +280,7 @@ lists the same places and `Look.grass_clear` hands the near ones to the shader:
 | the city | web bellcrown.js BELL: (−2157, −609), half 234 × 157 m | none, `smoothstep(−0.2, 1.2)` at the edge |
 | crown country | web journey-map.js CROWN: (−1250, 455), r 40 m | none inside the ring wall (±1.5 m) |
 | flower sea | poi flowersea, r 64 m | low turf (× 0.42), from 12 m inside to 6 m outside |
-| farm plots | web paddyLayout.js around the hometown (r + 6 to 170 m, flat, 1.4–22 m high, away from paths and rivers), 26 × 17 m plots on the rotated grid | young and ripe rice grow as hills within 16 m of the camera (below); tilled soil bare; vegetable beds grow low dark rows (0.34 m); the meadow thins toward the plots |
+| farm plots | web paddyLayout.js around the hometown (r + 6 to 170 m, flat, 1.4–22 m high, away from paths and rivers), 26 × 17 m plots on the rotated grid | young and ripe rice grow as plants to the tier's reach (60 m on high; below); tilled soil bare; vegetable beds grow low dark rows (0.34 m); the meadow thins toward the plots |
 
 The rims, yard islands and vegetable tones read the bake's terrain noise (`terrain/noise_rgba8.bin`, the web's
 gNoise; `Look.grass(…, ground_noise)`), not the look's noise4.png. A blade vertex loops over what its ring holds
@@ -289,15 +292,28 @@ clearing: no instance stands inside a room, and the tarn's 7 lilies and 26 reeds
 the web's own planting.
 
 **Rice.** The young and ripe plots grow the web's rice (terrain/paddies.js, ricePlant.js) from the grass blades
-themselves: a hill every 0.46 m on rows 0.57 m apart (odd rows shifted 0.28), and every blade near a hill stands on
-it, so the hill is a tussock. Young: 0.3–0.4 m leaves fanning out (0x55934d); ripe: ~1 m stems (0xad993e) turning
-golden over their top third (0xefc468 / 0xfade8c) and a few leaves. Leaves per hill follow the web's detail levels
-(young 10 / 6 / 3, ripe 5 / 4 / 2 within 7.2 / 21 m and beyond; `blade_density` per ring), and only hills whose farm
-weight passes the web's 0.33 + 0.29 (1 − hash) cover test grow. The web keeps hills to 60 m; here they fade out over
-the 8 m before `Look.PADDY_REACH` (16 m), and from there the terrain's far rice paint (green rows, golden tops; its
-`paddy_reach`) takes over. Cost at high with a screen of paddies (1920×1080, in-process on/off passes): +0.34 ms a
-frame at 16 m, +0.88 ms at 24 m, +1.09 ms at 38 m; the budget is 0.5 ms. `Look.PADDY_CROPS = false` turns the hills
-off (and the CPU mirror with them): the beds are then bare and painted.
+themselves: a hill every 0.46 m on rows 0.57 m apart (odd rows shifted 0.28), on the hills whose farm weight passes
+the web's 0.33 + 0.29 (1 − hash) cover test; the blades near a hill gather on it as one plant. That weight is the
+web's CPU farmWeight, whose shrine term keeps off Fran's forest glade (POI.forest, `Look.PADDY_SHRINE`), not the
+hometown's as for the ground paint and the grass (plotGLSL): so rice also stands on the plots 64–125 m from the
+village, in the meadow's grass, and a bed near the glade is bare and painted. Detail levels per tier
+(`Look.PADDY_LODS`, the web's paddies.js profiles): near / mid / reach m and the hills kept beyond near, high 7.2 / 21
+/ 60 m, every hill, one in 2, one in 5; med 6.2 / 17 / 50 m, 1 / 3 / 7; low 5.2 / 13.5 / 38 m, 1 / 4 / 9. A plant has
+near young 10 leaves, ripe 3 stems and 6 leaves (the web's); mid young 6, ripe 2 stems and 1 leaf (web 2); far young 2
+(web 3), ripe one stalk card twice as wide as the web's two (frame cost, below). A row's hills go in groups of the
+stride and one of them, by hash, takes the group's blades, so the far rings' few blades still make whole plants; the
+patch's evenly scattered blades (1 in 5, `grass_patch`) go first and the clumps make up the rest, so every plant gets
+about its count. Shapes and colours are ricePlant.js': a ripe stem (half-width 1.1 cm, mid 2.2, far 5.5) rises to its
+peak at two thirds of its length, then its panicle arcs over and hangs the tip 0.2 m lower and 0.3 m out, golden over
+the top third (grain shadow / grain / light across it); its leaves grow from 0.4 m up, widest halfway, the folded half
+0x858547 and the sunny half 0xc8b459; young leaves 0x337247 / 0x89b85d; all × (.95, .965, .95), the tops lighter as a
+gust runs over them (cropMaterial). Light is the web's crop material, not the grass look: a solid lit on the face
+toward the eye, rounded across a stem and folded across a leaf, rim .3, no back-light, so a field seen against the sun
+stands dark with lit edges (round 12; before, up-facing blades with the grass's translucency read as pale straw). The
+plants thin out over the 8 m before the reach, where the terrain's far rice paint (green rows, golden tops; its
+`paddy_reach`) takes over. Parity kit, isolated sweep against the web's frames: the ripe bed (`paddies_ripe`) d
+41.7 before round 12, 21.9 after. Cost: below ("Frame cost").
+`Look.PADDY_CROPS = false` turns the plants off (and the CPU mirror with them): the beds are then bare and painted.
 
 **Ground paint.** Where the blades are gone the terrain carries the web's ground (terrain/shader.js), fed once at load
 by `Look.terrain_ground` (the same settlement and farm rows, the bake's terrain noise): raked gravel rings round the
@@ -308,7 +324,7 @@ and paved, and the plots: flooded rice beds with the sky in them and darker hill
 stubble with golden tops from afar (web 0x80673d / 0xa29853 stubble, 0x9d994a / 0xceaf58 tops), vegetable rows,
 grass dikes. The plot paint mixes in linearly with the farm weight, as on the web, so a plot's soft edge fades into the
 meadow instead of a hard stripe; the ripe and young beds take their far look (golden tops, green rows) in full from
-the rice hills' reach (`PADDY_REACH`) on. The stone and soil details of the web (terrain/detail.js, baked at boot)
+the rice's reach (`Look.paddy_reach`) on. The stone and soil details of the web (terrain/detail.js, baked at boot)
 are procedural here: cell noise for flagstones (0.68 m) and pebbles (3.6 cm), mip-mapped noise for grain, each
 blurred to its mean before it would alias. Open grass carries the web's lawn: tone drift (× 0.9 + 0.12 n3 + 0.08 n4),
 then the GRASS detail tile (2.4 m, blade strokes) and, in patches, the CLOVER tile (1.5 m), both made by
@@ -521,6 +537,13 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
 - Trimmed in round 10: grass rings and flower wedges wholly inside a bare box (the City of Magic, a room floor) are
   hidden (`_grass_hide_bare`); the shader cleared every blade there but the vertices ran. City street: high burst
   58.4 → 52.1 ms (−11 %), low 25.1 → 19.9 ms (−21 %); the shots match outside the wind and the clouds.
+- Rice to the web's reach (round 12; the parity kit's ripe-paddies view on high, own ms, the round's shader at 16 m
+  and the new one alternating per sample of 32-64 draws, 6-8 pairs; the GPU was shared with three other probes and
+  WindowServer at 100 %, single samples ran 2.7-17 ms): the web's levels to 60 m with the web's blade counts read
+  +1.07 ms median pair difference (+19 %, minimum 3.65 → 4.21); with fewer mid and far blades (mid ripe 2 stems and
+  1 leaf, far one stalk) the minimum is 2.74 → 2.76 ms (+1 %), median difference +0.4 within the noise (IQR
+  −0.8..+1.3). The meadow view (no rice) as the control read −0.72 ms (noise). Low (38 m, before the cut): paddies
+  +0.70 ms, the meadow control +0.70 too. Paired runs on a quiet GPU should confirm.
 - Open: the mirror where buildings or hills hide all the water (an occlusion test in `water_columns`); ultra (SDFGI + SSIL +
   volumetric fog + 8192 shadows) stays meant for desktop GPUs. Cheap wins for a later round: the cloud trace at
   quarter resolution with temporal reuse, fewer near-ring blades on med and high, a smaller sky radiance cubemap (it
@@ -545,6 +568,24 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
   (views hero / wide / water / props). The test patch sits at the web capture spot (−455, 150). The world-space
   cloud field changes with place, so this lines the clouds up with the web captures from
   `node tools/play.mjs --params "pos=-455,150"` in the web repo.
+- The parity sweep (`tools/audit/sweep/`): 26 setups in `setups.json` shot on both sides with the same camera, hour and
+  weather. `probe.sh <prefix>` shoots the client and `web/shoot.sh <prefix>` the web edition into `.tmp/sweep/img/`, one
+  Godot process or one `play.mjs` page per setup. `measure.py <web prefix> <client prefix>` prints the mean sRGB of each
+  patch in `patches.json` and its distance d to the web; `sheet.sh` lays the frames side by side;
+  `--probe-variants=pre:spec;…` adds A/B toggles inside a row (`noveil`, `nogate`, `noshadow` …, list in `probe.gd`
+  `_variant`). Before round 12 one process ran every row, and a row inherited the sky clock, weather, story state and
+  caches of the rows before it (home_square low_left d 163 in a round 10 full run, not alone). `--shared` still runs
+  every row in one process, faster, but water ripples, wind, fidgets and fire follow that process's clock, so its rows
+  are not independent. Each row holds the sky at its hour (`sky._hold_h`, the `--hour` hold; on the save's clock alone a
+  story beat's hour won), clears elements and fx, and times a cast in game time like the web's `G.time.t`, so a hitstop
+  doesn't shift the frame. NPC rows also write `<prefix><setup>.json`: a face box that follows the face (the
+  `J_Adj_*_FaceEye` joints' midpoint 4.5 cm down, on both sides) and the eyes' height over the stand point. `measure.py`
+  uses the box in place of the fixed rect, which landed on hats and hair whenever the framing moved (`--fixed` keeps the
+  rects, for older sweeps). A setup shot alone and in a full run lands within d 0.6 per patch (round 12: cottage_out,
+  home_square, city_night, witch_close). Web runs repeat within d 6, except the fire rows (flames step by wall-clock
+  frames: d ~40 at 0.3 s, ~15 at 0.9 s between runs, though `capture_body.js` seeds `Math.random` from the cast), which
+  round 12 measured against the mean of four web runs, and Fran's face, whose head pose varies between web runs. Water
+  rows repeat on each side, but the two sides' ripple phases are unrelated.
 
 ## Not ported yet (round 1)
 

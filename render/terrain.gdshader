@@ -30,7 +30,7 @@ uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform vec4 settle[8];                           // web trSettle: x, z, r, kind + plaza radius fraction
 uniform int settle_n = 0;
 uniform vec4 farm = vec4(0.0);                    // web trFarm: village x, z, inner r, outer r (w = 0: no farm)
-uniform float paddy_reach = 0.0;                  // where the grass's rice hills end (Look.PADDY_REACH; 0 = none)
+uniform float paddy_reach = 0.0;                  // where the grass's rice hills end (Look.paddy_reach; 0 = none)
 uniform sampler2D ground_noise : filter_linear_mipmap, repeat_enable;   // the bake's terrain noise (web trNoise)
 uniform sampler2D wood_tex : filter_linear, repeat_disable;   // bake terrain/woodland_r8.bin (web scorch alpha)
 uniform bool has_wood = false;
@@ -365,12 +365,14 @@ void fragment() {
 		plaza_m = pm;
 	}
 	// the river's banks (web): grey gravel out to 8-11.5 m from its line at any height, damp darker ground beyond;
-	// beach sand near the sea's water line
+	// beach sand near the sea's water line, none within 30-60 m of a river (web awayRiver: the banks stay gravel and
+	// grass down to the water)
 	float gbank = 1.0 - smoothstep(8.0, 11.5 + g2 * 3.0, f.b);
 	float damp = (1.0 - smoothstep(10.0, 24.0, f.b)) * (1.0 - gbank);
 	c = mix(c, c * vec3(0.8, 0.9, 0.84), damp * 0.7);
 	c = mix(c, mix(GRAVEL_B, GRAVEL_A, n3) * (0.92 + 0.16 * n4), gbank);
-	float sea_bank = 1.0 - smoothstep(0.6, 2.2 + n1, h);
+	float sand_l = 0.9 + n2 * 1.8;
+	float sea_bank = (1.0 - smoothstep(sand_l, sand_l + 1.1, h)) * smoothstep(30.0, 60.0, f.b);
 	c = mix(c, sand_col * (0.92 + 0.12 * n2), clamp(sea_bank, 0.0, 1.0));
 	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)

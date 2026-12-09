@@ -124,6 +124,14 @@ mv_cloud_pocket={
 "type": "vec4",
 "value": Quaternion(-2160, -520, 0, 1)
 }
+mv_cloud_sun_map={
+"type": "sampler2D",
+"value": ""
+}
+mv_cloud_sun_box={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 0)
+}
 mv_weather={
 "type": "vec4",
 "value": Quaternion(0, 0, 0, 0)

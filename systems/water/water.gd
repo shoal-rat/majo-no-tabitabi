@@ -24,6 +24,8 @@ const WAKE_N := 32
 const WAKE_LIFE := 2.4
 const MIRROR := preload("res://systems/water/mirror.gd")
 const SKY_PROBE := preload("res://systems/water/sky_probe.gd")
+const PRESSURE := preload("res://systems/water/pressure.gd")
+const PRESSURE_TIER := {"low": 0, "med": 1, "high": 2, "ultra": 2}
 const FLOW_HALF := 2560.0        # the flow map's half extent (web DATA_HALF = ATLAS_HALF)
 const FLOW_N := 640              # texels per side: 8 m (web maps.js flowTexture N = DATA_HALF / 4)
 const FLOW_REACH := 36.0         # m from a river's line where its current ends
@@ -41,6 +43,12 @@ var _sky
 var _mats: Array[ShaderMaterial] = []
 var mirror: Node                 # systems/water/mirror.gd (planar reflection of the sea-level plane)
 var sky_probe: Node              # systems/water/sky_probe.gd (the sky along the reflected rays)
+var pressure: Node               # systems/water/pressure.gd (the broom's pressure waves)
+var wake_src := {}               # the brush pressing the water this frame (web flight-wake.js source), empty when none
+var wake_strength := 0.0         # its drive 0..1 (web flightWake.strength)
+var _clock := 0.0
+var _drop_acc := 0.0
+var _drop_density := 1.0
 var _calm_lake := Vector4.ZERO   # sheltered water on the sea plane (render/water.gdshader calm_*; web wLake / wMoat / wTrial)
 var _calm_moat := Vector4.ZERO
 var _calm_trial := Vector4.ZERO
@@ -79,6 +87,12 @@ func setup() -> void:
 	var sk = G.sys("sky") if G.has_sys("sky") else null
 	sky_probe.setup(sk, sk.view if sk and sk.get("view") else get_viewport())
 	sky_probe.mats = _mats
+	pressure = PRESSURE.new()
+	pressure.name = "Pressure"
+	add_child(pressure)
+	var ptier := int(PRESSURE_TIER.get(str(G.quality.get("name", "high")), 2))
+	pressure.setup(ptier)
+	_drop_density = [0.61, 0.84, 1.0][ptier]
 	for m in _mats:
 		m.set_shader_parameter("mirror_tex", mirror.texture())
 		m.set_shader_parameter("sky_tex", sky_probe.texture())
@@ -125,6 +139,8 @@ func make_material(calm: float) -> ShaderMaterial:
 		m.set_shader_parameter("flow_rect", Vector3(-FLOW_HALF, -FLOW_HALF, 1.0 / (2.0 * FLOW_HALF)))
 	if mirror:
 		m.set_shader_parameter("mirror_tex", mirror.texture())
+	if pressure:
+		m.set_shader_parameter("press_cell", pressure.cell)
 	if sky_probe:
 		m.set_shader_parameter("sky_tex", sky_probe.texture())
 		if sky_probe.on:
@@ -308,12 +324,93 @@ func spray(pos: Vector3, amount := 1.0, vel := Vector3.ZERO) -> void:
 		_spray.emit_particle(xf, v, Color(1, 1, 1, 1), Color(), GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY)
 
 
+## The brush pressing the water (web flight-wake.js update): the lower, outer bristle envelope (the broom holder's
+## (0, -0.09, -0.96)) within 1.65 m of the surface at over 1 m/s relative to the current. drive = wakeDrive(speed) x
+## (1 - smoothstep(0.12, 1.65, clearance)) x the shore's smoothstep(0.065, 0.83, depth). Fills wake_src.
+func _brush() -> bool:
+	wake_strength = 0.0
+	var P = G.sys("player") if G.has_sys("player") else null
+	if P == null or not P.get("on_broom") or P.get("broom") == null:
+		return false
+	var holder = P.get("_broom_holder")
+	if not (holder is Node3D) or not holder.is_inside_tree() or not holder.visible:
+		return false
+	var tip: Vector3 = holder.global_transform * Vector3(0.0, -0.09, -0.96)
+	var surface := level_at(tip.x, tip.z)
+	var clearance := tip.y - surface
+	if clearance >= 1.65:
+		return false
+	var wv = G.sys("world") if G.has_sys("world") else null
+	var depth := surface - float(wv.height_at(tip.x, tip.z)) if wv and wv.has_method("height_at") else 10.0
+	if depth < 0.06:
+		return false
+	var cur := flow_at(tip.x, tip.z) if flow_img else Vector3.ZERO
+	var v: Vector3 = P.vel
+	var vx := v.x - cur.x
+	var vz := v.z - cur.y
+	var speed := sqrt(vx * vx + vz * vz)
+	if speed <= 1.0 or Vector2(v.x, v.z).length() <= 1.0:
+		return false
+	var b = P.broom
+	var drive := Broom.wake_drive(speed) * (1.0 - smoothstep(0.12, 1.65, clearance)) * smoothstep(0.065, 0.83, depth)
+	if drive <= 0.012:
+		return false
+	var arc := float(b.yaw_rate) / 1.05
+	var load := -sin(float(b.bank)) / 0.72
+	wake_strength = drive
+	wake_src.x = tip.x
+	wake_src.z = tip.z
+	wake_src.dx = vx / speed
+	wake_src.dz = vz / speed
+	wake_src.speed = speed
+	wake_src.drive = drive
+	wake_src.turn = clampf(0.45 * arc + 0.55 * load, -1.0, 1.0)
+	wake_src.clearance = clearance
+	wake_src.y = surface
+	wake_src.cx = cur.x
+	wake_src.cz = cur.y
+	# the droplets torn off the shoulders (web: spray = speedK x (1 - smoothstep(0.30, 1.36, clearance)) x shore)
+	wake_src.spray = Broom.wake_drive(speed) * (1.0 - smoothstep(0.30, 1.36, clearance)) * smoothstep(0.065, 0.83, depth)
+	wake_src.speed_k = Broom.wake_drive(speed)
+	return true
+
+
+## Droplets torn off the shedding shoulders aft and outboard of the bristles (web flight-wake.js update): (26 + 102 x
+## speedK) x spray per second (x 0.61 / 0.84 / 1 by tier), a loaded outside bank throwing the longer, higher sheet.
+func _shed(dt: float) -> void:
+	var sp := float(wake_src.spray)
+	if sp <= 0.0 or not _spray:
+		_drop_acc = 0.0
+		return
+	_drop_acc += dt * (26.0 + 102.0 * float(wake_src.speed_k)) * sp * _drop_density
+	var turn := float(wake_src.turn)
+	var drive := float(wake_src.drive)
+	var dx := float(wake_src.dx)
+	var dz := float(wake_src.dz)
+	var n := 0
+	while _drop_acc >= 1.0 and n < 8:
+		_drop_acc -= 1.0
+		n += 1
+		var side := 1.0 if randf() < 0.5 + 0.30 * turn else -1.0
+		var r := randf()
+		var force := 1.0 + 0.53 * side * turn
+		var aft := (0.28 + pow(randf(), 1.5) * 3.9) * sp
+		var spread := side * ((0.60 + drive * 1.12) * force + aft * 0.19 + 0.48 * (r - 0.5))
+		var outward := side * (1.35 + 4.2 * r + 2.3 * drive) * sqrt(sp) * force
+		var carry := (0.8 + randf() * 2.6) * sp
+		var at := Vector3(float(wake_src.x) - dx * aft - dz * spread, float(wake_src.y) + 0.014, float(wake_src.z) - dz * aft + dx * spread)
+		var v := Vector3(float(wake_src.cx) - dz * outward + dx * carry, 0.48 + (1.35 + 3.25 * randf()) * sqrt(sp) * force,
+			float(wake_src.cz) + dx * outward + dz * carry)
+		_spray.emit_particle(Transform3D(Basis.from_scale(Vector3.ONE * (0.35 + r * r * (0.4 + 0.9 * sp))), at), v,
+			Color(1, 1, 1, 1), Color(), GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_ROTATION_SCALE | GPUParticles3D.EMIT_FLAG_VELOCITY)
+
+
 func _make_spray() -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.name = "WaterSpray"
 	p.amount = 256
 	p.lifetime = 1.1
-	p.emitting = true
+	p.emitting = false   # Godot takes emit_particle()'s particles only while the system is not emitting by itself
 	p.one_shot = false
 	var pm := ParticleProcessMaterial.new()
 	pm.gravity = Vector3(0, -9.8, 0)
@@ -322,17 +419,21 @@ func _make_spray() -> GPUParticles3D:
 	pm.damping_min = 0.5
 	pm.damping_max = 1.2
 	p.process_material = pm
-	p.amount_ratio = 0.0   # nothing emits by itself: only emit_particle() bursts
-	var q := QuadMesh.new()
-	q.size = Vector2(0.12, 0.12)
+	var q := SphereMesh.new()   # web flight-wake.js: white low-poly spheres at 0.82 opacity
+	q.radius = 0.06
+	q.height = 0.12
+	q.radial_segments = 6
+	q.rings = 3
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.92, 0.97, 1.0, 0.8)
+	m.albedo_color = Color(0.89, 0.96, 1.0, 0.82)
 	q.material = m
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# world-space drops: the node follows the camera (_process) so its box, not the world origin, decides the culling
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-60.0, -20.0, -60.0), Vector3(120.0, 40.0, 120.0))
 	return p
 
 
@@ -340,6 +441,8 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d() if get_viewport() else null
 	if cam and sea:
 		sea.global_position = Vector3(snappedf(cam.global_position.x, SEA_SNAP), sea_level, snappedf(cam.global_position.z, SEA_SNAP))
+		if _spray and _spray.is_inside_tree():
+			_spray.global_position = cam.global_position
 	if _sky == null:
 		_sky = G.sys("sky")
 	var zen = _sky.sky_mat.get_shader_parameter("zen_col") if _sky and _sky.sky_mat else Vector3(0.03, 0.25, 0.6)
@@ -353,6 +456,22 @@ func _process(dt: float) -> void:
 			_wake[i] = w
 			alive = true
 	var count := _wake_live if alive else 0   # every point faded: the shader skips its 32-point loop
+	_clock += dt
+	var pr_on := false
+	if pressure:
+		var was: bool = pressure.active()
+		var pressing := _brush()
+		pressure.advance(dt, _clock, wake_src if pressing else null)
+		if pressing:
+			_shed(dt)
+		else:
+			_drop_acc = 0.0
+		pr_on = pressure.active()
+		if pr_on or was:
+			var tex: Texture2D = pressure.texture()
+			for m: ShaderMaterial in _mats:
+				m.set_shader_parameter("press_tex", tex)
+				m.set_shader_parameter("press_rect", pressure.rect)
 	# the trial basin is sheltered water only while it is flooded (systems/world set_flooded)
 	if _world == null and G.has_sys("world"):
 		_world = G.sys("world")

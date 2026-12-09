@@ -78,11 +78,15 @@ const GRASS_SETTLE_MAX := 8
 const GRASS_CLEAR_BAND := [0.0, 1.0]
 const GRASS_CLEAR_STEP := 16.0
 const FARM_REACH := 200.0
-## Rice hills on the young and ripe plots (render/grass.gdshader paddy_crops) out to PADDY_REACH m from the camera,
-## where the terrain's far rice paint takes over (the web keeps hills to 60 m). Cost at high with a screen of paddies:
-## +0.34 ms at 16 m, +0.88 at 24, +1.09 at 38. Off, those beds are bare and the terrain paints them.
+## Rice on the young and ripe plots (render/grass.gdshader paddy_crops), by the web's detail levels per tier (web
+## terrain/paddies.js profiles): [near m, mid m, reach m, mid stride, far stride]: every hill grows within near, one in
+## `stride` beyond; past the reach the terrain's far rice paint takes over. Off, those beds are bare and painted.
 const PADDY_CROPS := true
-const PADDY_REACH := 16.0
+const PADDY_LODS := {"high": [7.2, 21.0, 60.0, 2.0, 5.0], "med": [6.2, 17.0, 50.0, 3.0, 7.0],
+	"low": [5.2, 13.5, 38.0, 4.0, 9.0]}
+## The web plants its rice by paddyLayout.js farmWeight, whose shrine term keeps off Fran's forest glade (POI.forest);
+## the ground paint and the grass take the hometown as the shrine (web plotGLSL with trSettle[0]).
+const PADDY_SHRINE := Vector2(2055.0, -34.0)
 ## The terrain's lawn detail tiles (web terrain/detail.js GRASS and CLOVER, 2.4 m and 1.5 m tiles).
 const LAWN_TILES := {"lawn_tex": "res://render/tex/ground_grass.png", "lawn_nrm": "res://render/tex/ground_grass_n.png",
 	"clover_tex": "res://render/tex/ground_clover.png", "clover_nrm": "res://render/tex/ground_clover_n.png"}
@@ -689,7 +693,10 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		m.set_shader_parameter("cell", cell)
 		m.set_shader_parameter("blade_density", float(blades) / (cell * cell))
 		m.set_shader_parameter("paddy_crops", PADDY_CROPS)
-		m.set_shader_parameter("paddy_reach", PADDY_REACH)
+		m.set_shader_parameter("paddy_reach", paddy_reach(q))
+		var pl := paddy_lod(q)
+		m.set_shader_parameter("paddy_lod", Vector4(pl[0], pl[1], pl[3], pl[4]))
+		m.set_shader_parameter("paddy_shrine", PADDY_SHRINE)
 		m.set_shader_parameter("ground_y", ground_y)
 		if field:
 			m.set_shader_parameter("field", field)
@@ -984,10 +991,11 @@ static func grass_clear_at(zones: Array, x: float, z: float, ground: float, fld 
 			"farm":
 				if not fld.is_empty():
 					var c := Vector2(float(zn.x), float(zn.z))
-					var fw := paddy_farm(Vector2(x, z), ground, float(fld.slope), float(fld.road), float(fld.river),
-						Vector4(c.x, c.y, float(zn.r0), float(zn.r1)), c)
+					var vil := Vector4(c.x, c.y, float(zn.r0), float(zn.r1))
+					var fw := paddy_farm(Vector2(x, z), ground, float(fld.slope), float(fld.road), float(fld.river), vil, c)
 					var pl := plot_at(x, z)
-					if PADDY_CROPS and (pl.kind == "young" or pl.kind == "ripe") and fw > 0.33:
+					if PADDY_CROPS and (pl.kind == "young" or pl.kind == "ripe") and paddy_farm(Vector2(x, z), ground,
+							float(fld.slope), float(fld.road), float(fld.river), vil, PADDY_SHRINE) > 0.33:
 						pass   # rice: the shader gathers the blades on the hills (count as 1)
 					elif fw > 0.5:
 						amt *= (0.0 if pl.kind != "vegetable" else (1.0 if pl.rows >= 0.45 else 0.0) * (1.0 - pl.dike * 0.7))
@@ -1011,6 +1019,15 @@ static func paddy_farm(p: Vector2, h: float, slope: float, road: float, river: f
 	return smoothstep(village.z, village.z + 10.0, d) * (1.0 - smoothstep(village.w - 50.0, village.w, d + edge)) \
 		* (1.0 - smoothstep(0.06, 0.13, slope)) * smoothstep(1.4, 2.2, h) * (1.0 - smoothstep(16.0, 22.0, h)) \
 		* smoothstep(3.5, 6.0, road) * smoothstep(16.0, 22.0, river) * smoothstep(95.0, 125.0, p.distance_to(shrine) + shoulder)
+
+
+## The tier's rice detail levels (PADDY_LODS; ultra takes high's) and the reach of its hills (m from the camera).
+static func paddy_lod(q: Dictionary) -> Array:
+	return PADDY_LODS.get(str(q.get("name", "high")), PADDY_LODS.high)
+
+
+static func paddy_reach(q: Dictionary) -> float:
+	return float(paddy_lod(q)[2])
 
 
 ## web paddyLayout.js plotAt on the rotated 26 x 17 m plot grid: {kind young | soil | ripe | vegetable, rows, dike}
@@ -1494,5 +1511,5 @@ static func terrain_ground(m: ShaderMaterial, zones: Array, ground_noise: Textur
 	m.set_shader_parameter("settle", pk.settle)
 	m.set_shader_parameter("settle_n", (pk.settle as PackedVector4Array).size())
 	m.set_shader_parameter("farm", pk.farm)
-	m.set_shader_parameter("paddy_reach", PADDY_REACH if PADDY_CROPS else 0.0)
+	m.set_shader_parameter("paddy_reach", paddy_reach(G.quality) if PADDY_CROPS else 0.0)
 	m.set_shader_parameter("ground_noise", ground_noise if ground_noise else noise())
