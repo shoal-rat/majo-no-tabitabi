@@ -483,4 +483,8 @@ func run(t) -> void:
 	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel"]:
 		var code := FileAccess.get_file_as_string("res://render/%s.gdshader" % sn)
 		t.ok(code.contains("FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS)"), "%s writes the air with the near fade (mv_air)" % sn)
+	# round 13: under an overcast day sky the air is the web's hooked fog (veilhook mvFc: 75 % its day fog row, no
+	# aerial fog on top); clear skies keep the x1.2 aerial share that stands in for the sunbeam haze
+	var inc := FileAccess.get_file_as_string("res://render/look.gdshaderinc")
+	t.ok(inc.contains("1.2 * (1.0 - ov) * mv_fog.w") and inc.contains("mix(mv_fog_col, MV_FOG_DAY, 0.75 * ov)"), "overcast air: no aerial fog, the web's hooked fog colour")
 	t.ok(FileAccess.get_file_as_string("res://render/cel.gdshader").contains("mv_ambient_at(nw, key, tint_k, v_wp"), "characters take the City of Magic's street canyon and the lamp pools")

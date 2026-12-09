@@ -315,7 +315,10 @@ func apply_quality(q: Dictionary) -> void:
 	sky_mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)))
 	env.ssao_enabled = bool(q.get("ssao", false))
 	env.ssao_radius = 2.2
-	env.ssao_intensity = 1.0
+	# round 13: the web's GTAO (post.js: pow 1.5) darkens the recesses of a shaded street front to about half (crown_street
+	# wall 68 -> 50 with / without it). Intensity 2 takes a third of that gap; more (power 2.5: the whole of it) turns
+	# the grey forest's trunks near black, where the web's GTAO leaves them grey
+	env.ssao_intensity = 2.0
 	env.ssao_power = 1.5
 	# the world's look shaders say how much of the AO they take (AO_LIGHT_AFFECT, web post.js: built things all, foliage a
 	# third); Godot only reads a material's own share when the channel affect is on, and adds the light affect below to it

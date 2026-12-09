@@ -3,6 +3,7 @@ extends RefCounted
 ## emitter / flames / decal / sigil / shape / beam / trail / light handles work and are safe after removal, marks
 ## merge and cap, stats count, colours parse, shake drives the camera hook and decays.
 
+const Specs := preload("res://systems/fx/specs.gd")
 const BURSTS := ["explosion", "explosion_big", "hit_fire", "hit_water", "hit_ice", "hit_wind", "hit_thunder", "hit_earth",
 	"hit_sun", "hit_moon", "hit_dark", "splash", "crown", "steam", "shatter_ice", "shatter_rock", "charge_done", "summon",
 	"clash", "clash_big", "dust", "spark", "leaves", "purify", "ignite", "embers", "crater", "wood_break", "magic_circle",
@@ -103,6 +104,8 @@ func run(t) -> void:
 	fl.set_cell(5, at, 1.2, 0.0)
 	fl.set_cell(6, at, 0.7, 0.9, 0, 1.8)
 	t.eq(fl._last2[6], Vector2(0, 1.8), "a web tongue keeps its layer and height / width")
+	fl.set_loop(7, 11, at, 3.5, 0.4, Vector3(2.4, 8.0, 2.3), Vector3(1.0, 0.0, 0.25))
+	t.eq(int(fl._last2[7].x), 11, "a smoke loop rides the flames' draw, marked by its kind (web smokeLoop)")
 	fl.count = 10
 	t.eq(fl.count, 10, "flames count settable")
 	t.eq(fx.stats().flames, fh0 + 1, "flames counted")
@@ -208,15 +211,21 @@ func run(t) -> void:
 	fx.lights.clear()
 	# a fire-coloured big blast is thermal: no fireball / dome shapes (web thermalBlast); another colour keeps them
 	var sh0: int = fx.stats().shapes
+	var sg0: int = fx.ribbons.counts().segments
 	fx.burst("explosion_big", at, {"color": Color("ff7a2a")})
 	t.eq(fx.stats().shapes, sh0, "thermal explosion_big draws no fireball or dome")
+	t.ok(fx.ribbons.counts().segments - sg0 >= 12, "it throws 12 ballistic impact trails (web fireVolumes impactTrails)")
 	# its bloom is flame cards (web flames.js burst): 3 fat tongues + 8 licking ones, gone after ~1.1 s
 	var bl0: int = fx.flames_mod.bloom_count()
 	t.ok(bl0 >= 11, "thermal explosion_big blooms flame tongues (%d)" % bl0)
 	fx.step(0.3)
 	t.ok(fx.flames_mod.bloom_count() == bl0, "bloom tongues still up at .3 s")
+	t.eq(fx.flames_mod.puff_count(), 4, "a big bloom rolls 4 smoke cards off its top (web burst: timed smoke)")
 	fx.step(1.0)
 	t.eq(fx.flames_mod.bloom_count(), 0, "bloom tongues gone by 1.3 s")
+	t.ok(fx.flames_mod.puff_count() > 0, "its smoke still rising at 1.3 s")
+	fx.step(3.0)
+	t.eq(fx.flames_mod.puff_count(), 0, "the bloom's smoke gone within 4.3 s (2.2-3.1 s from .32 s)")
 	sh0 = fx.stats().shapes
 	fx.burst("explosion_big", at, {"color": 0x8a3cff})
 	t.ok(fx.stats().shapes > sh0, "a dark explosion_big keeps its fireball and dome")
@@ -224,6 +233,12 @@ func run(t) -> void:
 	li.pos = at + Vector3.UP
 	li.energy = 5.0
 	t.ok(fx.stats().lights >= 2, "flash + sustained light")
+	var l2 = fx.light(at, 0xff8a3a, 3.0, 22.0, 2.0)
+	t.eq(l2.node.omni_attenuation if l2.node else -1.0, 2.0, "a sustained light can take the web's decay 2 (fire lights)")
+	l2.remove()
+	# particle fade: the web's fadeOut is where the fade starts (smoke 0.35, chunks 0.8), emitters converted to it
+	t.eq(Specs.SPECS.dust.fade, [0.12, 0.35], "dust keeps the web's smoke fade (fade-out from 35 % of its life)")
+	t.ok(float(Specs.SPECS.e_rain.fade[1]) > 0.9, "rain keeps its drops until the last 5 % of their life")
 	li.remove()
 	li.remove()
 	t.eq(fx.element_color("thunder"), Color("#b98cff"), "element colour table")

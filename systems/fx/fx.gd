@@ -254,6 +254,10 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 	var c2 := _col(o.get("color2"), Color("#bfefff"))
 	var radius_k := float(o.get("radius", 0.0))
 	var end := now
+	# web fx.js burst(): every hit within 65 m throws 4 ballistic impact trails of its colour (fireVolumes.js)
+	if name.begins_with("hit_") and do_parts and dist < 65.0 and k > 0.15:
+		var tc: Color = ccol if has_col else ELEMENT_COLOR.get(name.substr(4), Color("ffd38a"))
+		ribbons.impact_trails(at, normal, sc * 0.65, tc, 4)
 	var thermal := not has_col or _is_fire(ccol)
 	for st in steps:
 		var op: String = st[0]
@@ -337,6 +341,10 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 						d = -d
 					var L := float(st[2]) * sc * (0.55 + 0.45 * randf())
 					ribbons.bolt(at, at + d * L, ac, 0.14 * sqrt(sc), float(st[4]), 0, 1.3)
+			"trails":   # ["trails", radius k, count]: the web's ballistic impact trails (fireVolumes.js impactTrails)
+				if not do_parts:
+					continue
+				ribbons.impact_trails(at, normal, float(st[1]) * sc, Color("ff771e"), roundi(float(st[2]) * clampf(q, 0.0, 1.0)))
 			"bloom":
 				if not do_parts:
 					continue
@@ -558,6 +566,9 @@ func trail(o := {}) -> Object:
 		var t = Ribbons.Trail.new()
 		t.removed = true
 		return t
+	if o.get("style") == "comet":
+		o = o.duplicate()
+		o.color2 = _col(o.get("color2", o.get("color")), Color("#ffd27a"))
 	return ribbons.trail(o, _col(o.get("color"), Color("#fff3c4")))
 
 
@@ -577,12 +588,12 @@ static func _is_fire(c: Color) -> bool:
 	return absf(c.r - 1.0) < 0.03 and c.g > 0.45 and c.g < 0.57 and absf(c.b - 0.165) < 0.04
 
 
-func light(pos: Vector3, color = Color.WHITE, energy := 2.0, range := 8.0) -> Object:
+func light(pos: Vector3, color = Color.WHITE, energy := 2.0, range := 8.0, decay := 1.2) -> Object:
 	if not _ready_ok:
 		var l = Lights.Light.new()
 		l.removed = true
 		return l
-	return lights.light(pos, _col(color, Color.WHITE), energy, range)
+	return lights.light(pos, _col(color, Color.WHITE), energy, range, decay)
 
 
 func sky_flash(color = Color.WHITE, k := 0.15) -> void:

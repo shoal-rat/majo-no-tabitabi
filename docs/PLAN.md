@@ -65,7 +65,9 @@ Activities, life and weather moved into round 3. Round 4 is CI and packaging fir
 - **gd-ci**: push / PR tests for the client on the public work branch `godot-client-ci` (then `godot-client`). Clean
   checkout, Godot 4.7.2 and the web source pinned, generated assets rebuilt, headless tests. Export and launch
   acceptance run as separate jobs. Candidates: macOS (Apple Silicon first) and Windows x86_64 with version, licences and
-  SHA256. Acceptance kinds stay apart: CI archive, this Mac, real devices. No public release, no web download link.
+  SHA256. Acceptance kinds stay apart: CI archive, this Mac, real devices. No public release, no web download link
+  (until the director's call of 2026-12-09: a Windows preview went out as the GitHub pre-release `client-v0.1.0-preview`,
+  built and launch-checked by client CI; the web edition's download entries point to its page; macOS stays internal).
 - **gd-story**: port episode two in full, episode three and the post-game free travel from web main (079f11a, no
   trial card). Add a client-owned story layer (`data/story/`) for the expansion, a per-chapter active play clock, and
   tests for three-chapter progress, saves, old saves, completion and key resources.

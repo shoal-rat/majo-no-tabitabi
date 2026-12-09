@@ -519,6 +519,17 @@ func attach(node: Node3D, bone_key: String, pos: Vector3 = Vector3.ZERO, rot: Ve
 	ba.add_child(node)
 
 
+## World position of a bone as posed this frame (web rig.bones[key].getWorldPosition), or null when the actor is
+## hidden or has no such bone. Spells start at the right hand this way (web S.handPos).
+func bone_pos(bone_key: String) -> Variant:
+	if skeleton == null or not is_visible_in_tree():
+		return null
+	var b := skeleton.find_bone(str(BONES.get(bone_key, bone_key)))
+	if b < 0:
+		return null
+	return skeleton.global_transform * skeleton.get_bone_global_pose(b).origin
+
+
 # ---- per frame ------------------------------------------------------------------------------------------------------
 
 func _process(dt: float) -> void:

@@ -446,8 +446,13 @@ static func _logs(R, B) -> void:
 		R.P.mana = R.P.max_mana
 		# the woodpile's parts as they are now (a part the world rebuilt since the last look is a new node)
 		logs = C.parts_near(site, 16.0).filter(func(o): return is_instance_valid(o))
+		if logs.size() < 3:
+			# mid-rebuild (the walk up can bring the woodpile's chunk in again): wait for its logs to be back
+			await R.until(func(): return C.parts_near(site, 16.0).filter(func(o): return is_instance_valid(o)).size() >= 3, 6.0)
+			logs = C.parts_near(site, 16.0).filter(func(o): return is_instance_valid(o))
 		logs.sort_custom(func(x, y): return C.assembly_of(x).size() > C.assembly_of(y).size())
 		if logs.size() < 3:
+			print("  logs: only %d at the woodpile" % logs.size())
 			break
 		var stack: Array = C.assembly_of(logs[0])
 		var loose: Array = logs.filter(func(o): return not stack.has(o))

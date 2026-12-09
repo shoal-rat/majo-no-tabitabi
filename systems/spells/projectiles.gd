@@ -80,6 +80,12 @@ var count: int:
 		return list.size()
 
 
+# web fx/magic.js CPAL: every magic bullet streams a comet trail, this head colour into the bullet's own colour
+const COMET := {"fire": [0xffe2a0, 0xff6a1e], "water": [0xeefaff, 0x2f9cf0], "ice": [0xffffff, 0x6fd0ff],
+	"wind": [0xf4fff8, 0x46d69a], "thunder": [0xffffff, 0x8f5cff], "earth": [0xfff0d0, 0xc98a40], "sun": [0xfff8e0, 0xffb648],
+	"moon": [0xffffff, 0x9a8cff], "dark": [0xf0d8ff, 0x8a3cff]}
+
+
 ## spawn({el, shape, pos, vel, color, size, radius, power, team, owner, life, gravity, target, turn, pierce, impact
 ## (Callable p, hit), expire (Callable p), trail {...}|null, emitter name|null, damage, spell, form, data})
 func spawn(o: Dictionary) -> Proj:
@@ -127,12 +133,24 @@ func spawn(o: Dictionary) -> Proj:
 	var fx = G.sys("fx")
 	if fx:
 		var tr = o.get("trail")
+		var pal = COMET.get(p.el)
+		var comet: bool = pal != null and not (p.el == "fire" and p.shape == "orb")   # the fireball keeps its streaks
 		if tr is Dictionary and fx.has_method("trail"):
 			var to: Dictionary = tr.duplicate()
 			to.pos = p.pos
 			if not to.has("color"):
 				to.color = p.color
+			if comet:   # web fx/magic.js comet(): the trail restyled, hot head colour into the bullet's own colour
+				to.style = "comet"
+				to.color = pal[0]
+				to.color2 = p.color
+				to.width = maxf(float(to.get("width", 0.2)), p.size * 1.05)
+				to.life = minf(0.75, maxf(0.36, float(to.get("life", 0.25)) * 2.6))
+				to.intensity = 1.7
 			p.trail = fx.trail(to)
+		elif comet and fx.has_method("trail"):
+			p.trail = fx.trail({"style": "comet", "color": pal[0], "color2": p.color, "width": p.size * 1.05, "life": 0.45,
+				"intensity": 1.6, "pos": p.pos})
 		var em = o.get("emitter")
 		if em is String and em != "" and fx.has_method("emitter"):
 			p.emitter = fx.emitter(em, {"pos": p.pos, "color": o.get("emitter_color", p.color), "scale": o.get("emitter_scale", 1.0),

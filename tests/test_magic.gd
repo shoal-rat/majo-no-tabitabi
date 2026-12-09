@@ -164,11 +164,20 @@ func _ground_fire(t, at: Vector3) -> void:
 			if gf._flames._last[i].w > 0.001:
 				lay[int(gf._flames._last2[i].x)] = true
 	t.ok(lay.has(0) and lay.has(1) and lay.has(2), "ground fire draws back, middle and front tongues (%s)" % str(lay.keys()))
+	t.ok(gf._glow_n > 0 and gf._smoke_n > 0 and gf._ember_n > 0,
+		"hot patches pool firelight and loop smoke and embers (web emitGround: %d glows, %d smoke, %d embers)" % [gf._glow_n, gf._smoke_n, gf._ember_n])
+	gf._pick_lights()
+	var lit := 0
+	for w in gf._lt_w:
+		lit += 1 if w > 0.0 else 0
+	t.ok(gf._lights.size() == 4 and lit > 0, "fire lights stand over the nearest hot patches (web pickLights: %d of 4)" % lit)
 	if cam is Node3D and cam.is_inside_tree():
 		cam.global_position = cam0
 	t.ok(E.nearest_burning(at, 14.0) != null, "audio sees the fire (nearest_burning)")
 	var out: int = E.extinguish_ground(at, 40.0)
 	t.ok(out > 0 and E.fire_count == 0, "water puts the ground fire out (%d cells)" % out)
+	_run_for(1.5, 0.1)
+	t.ok(gf._lights.is_empty(), "the fire lights fade out and are given back once the fire is out")
 	E.wet_ground(at, 6.0)
 	t.eq(E.ignite_ground(at, 1.2, 1.0), 0, "wet ground does not catch")
 	await t.frames(1)
@@ -198,6 +207,17 @@ func _casts(t, at: Vector3) -> void:
 	t.eq(S.level("fire"), 2, "learn_all: fire at level 2")
 	t.ok(S.knows("kinkan") and S.knows("guard") and S.knows("shikigami"), "learn_all: every art")
 	_stand(at + Vector3(0, 0, -12))
+	# her spells start at her right hand bone (web S.handPos), not a fixed offset in front of her
+	# (her model follows a smoothed position: wait until it has caught up with the teleport)
+	var P = g.sys("player")
+	for i in 120:
+		await t.frames(1)
+		if P == null or P.actor == null or P.actor.global_position.distance_to(P.pos) < 0.5:
+			break
+	var hb = P.actor.bone_pos("handR") if P and P.actor else null
+	t.ok(hb is Vector3 and hb.distance_to(P.pos) < 1.6, "the right hand bone is near her")
+	if hb is Vector3:
+		t.ok(S.hand_pos().distance_to(hb) < 0.001, "hand_pos is the right hand bone")
 	var origin := at + Vector3(0, 1.5, -12)
 	var point := at
 	var dir := (point - origin).normalized()

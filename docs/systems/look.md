@@ -36,7 +36,13 @@ sources named in each file's header: `celmat.js`, `veilhook.js`, `atmo.js`, `wor
   perspective start. Before round 10 the environment's fog began at 0 m and lit a near-black bark 20-45 m off 2-4 %
   toward the sky blue, which reads as navy (cottage_out oak 44,35,37 vs the web's 39,20,14; now 33,15,11), and
   turned the market's shaded trees teal. The web's own height-thinned curve was tried and dropped: it lost the far
-  haze (crown_ring centre 97,93,87 → 90,70,54, web 132,113,94). A material that writes `FOG` skips the environment's
+  haze (crown_ring centre 97,93,87 → 90,70,54, web 132,113,94). That x1.2 aerial share stands in for the clear day's
+  sunbeam haze, so it fades out with overcast (`mv_sky.z`, by day): under a grey or rainy sky the air is the web's
+  base fog alone, and its colour is the web's hooked fog (veilhook `mvFc`: the camera's fog only 25 %, the day fog row
+  0x77abc1 x1.05 75 %), bluer than the camera's grey fog. Round 13: rain_meadow centre 123,156,133 → 100,148,117 (web
+  96,145,122), sea_grey top 126,137,143 → 117,130,133 (web 121,131,133); clear and night skies unchanged. The web's
+  aerial perspective is a tint of the lit colour (value toward the fog, blue depth), which `FOG` cannot express; its
+  height thinning (`exp(-0.0042 h)`, ~0.9 at 20-40 m camera heights) is left out. A material that writes `FOG` skips the environment's
   fog, so in the water mirror's pass (the only camera without render layers 18-20) `mv_air` returns the mirror's
   clip fog (`mv_fog_clip`, magenta x 8 under the plane). Materials that do not write `FOG` (flowers, outlines,
   water, crowd bodies, fx) keep the environment's fog.
@@ -70,7 +76,11 @@ sources named in each file's header: `celmat.js`, `veilhook.js`, `atmo.js`, `wor
   shader writes that share to `AO_LIGHT_AFFECT` (`mv_ao_affect`), and the sky sets the environment's SSAO light
   affect to 0 and its channel affect to 1, so Godot multiplies each surface's light by `mix(1, ao, share)`. Before
   round 8 the SSAO did nothing: Godot reads the light affect only through the AO channel, which was left at 0.
-  Intensity 1.0, radius 2.2, power 1.5 (A/B against the web captures).
+  Intensity 2.0, radius 2.2, power 1.5 (round 13; intensity was 1.0). A web frame shot with its GTAO off showed
+  that the whole gap on crown_street's shaded street front is the AO (web wall 50,45,37, without AO 68,60,47,
+  client 70,61,47). Intensity 2 takes about a third of it (crown_street d 13.6 → 10.5, A/B); power 2.5 would take
+  all of it (d 8.0) but turned grey_lane's birch trunks near black (right_mid d 3 → 32, web 70,72,72): Godot's
+  SSAO over-occludes thin trunks in front of a dense wood where the web's GTAO (thickness 3) does not.
 - **Colour path check (round 7):** unlit patches of linear 0.18, 0.214, 1.0, 2.0 grey and the meadow green, 3 m in
   front of the same camera on both editions, read within 1/255 of each other on screen. The post chain and the
   root's transfer match the web, so remaining differences come from albedo and light.
@@ -601,6 +611,11 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
   cottage trunk went orange where the web's is dark brown, so it stays). A meadow trunk in its crown's shade no
   longer turns navy (round 10: the web's near
   fog fade); a far one (~50 m) stays darker than the web's (cottage_out 22,19,21 vs 43,27,23). World texture
-  `repeat` and `offset` are ignored.
+  `repeat` and `offset` are ignored. A tree group's crown shadow is see-through, dappled with lit gaps, where the
+  web's lies nearly solid (round 13, the cottage from 70 m up at 10 h: same sun, same reach and direction), so the
+  meadow in front of the cottage stays lit (cottage_out low_right 127,164,83 vs web 85,129,54); the cards' shadow
+  coverage (alpha, card size or count in the shadow pass) is the suspect, not the sun.
+- The web's aerial perspective as a tint of the lit colour (its value toward the fog's, blue depth by day): `FOG`
+  blends toward one colour, so the clear-day air stands in with more fog (`mv_air`).
 - Water: the rivers' flow layer and streaks, the broom's pressure waves and their foam, the web's sky hemisphere
   texture (the mirror's own sky stands in; off the mirror, the analytic sky, without the web's exact AgX).
