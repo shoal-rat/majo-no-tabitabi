@@ -12,6 +12,7 @@
   { "name": "player", "script": "res://systems/player/player.gd" },
   { "name": "camera", "script": "res://systems/camera/camera.gd" },
   { "name": "combat", "script": "res://systems/combat/combat.gd" },
+  { "name": "physics", "script": "res://systems/physics/physics.gd" },
   { "name": "fx", "script": "res://systems/fx/fx.gd" },
   { "name": "elements", "script": "res://systems/elements/elements.gd" },
   { "name": "marks", "script": "res://systems/marks/marks.gd" },

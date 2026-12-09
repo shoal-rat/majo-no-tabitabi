@@ -175,8 +175,10 @@ static func poise_hit(C, e: Foe, n: float, info: Dictionary, countered: bool) ->
 		var d := Vector3(e.pos.x - sp.x, 0, e.pos.z - sp.z)
 		if d.length_squared() > 1e-4:
 			d = d.normalized()
-			e.vel.x += d.x * 5.0
-			e.vel.z += d.z * 5.0
+			var ph = G.sys("physics")
+			var kb: float = ph.knock_dv(5.0, e.radius, e.height) if ph and ph.has_method("knock_dv") else 5.0
+			e.vel.x += d.x * kb
+			e.vel.z += d.z * kb
 			if not e.fly:
 				e.vel.y = maxf(e.vel.y, 3.0)
 	var top := Vector3(e.pos.x, e.pos.y + e.height + 0.55, e.pos.z)

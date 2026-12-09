@@ -1823,7 +1823,9 @@ func _ride(on: bool) -> void:
 		if trunk_ride.get_parent():
 			trunk_ride.get_parent().remove_child(trunk_ride)
 		holder.add_child(trunk_ride)
-	trunk_ride.position = Vector3(0, 0.62, -0.72)
+	# on the twig bundle, clear of her: 0.72 m back it sat against her back, her hair and robe streaming in the wind
+	# (the bundle's top there is ~0.15 m over the shaft at Broom.SEAT.y; the box is 0.4 m along the broom)
+	trunk_ride.position = Vector3(0, 0.74, -0.95)
 	trunk_ride.visible = true
 
 

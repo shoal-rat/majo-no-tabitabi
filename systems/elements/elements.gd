@@ -1215,7 +1215,7 @@ func _bodies_near(pos: Vector3, r: float) -> Array:
 	_q.shape = _sphere
 	_q.transform = Transform3D(Basis(), pos)
 	_q.collide_with_areas = false
-	_q.collision_mask = 0xFFFFFFFF
+	_q.collision_mask = 0xFFFFFFFF & ~4   # not the debris layer (systems/physics pieces have no node and would crowd out props)
 	for h in root.get_world_3d().direct_space_state.intersect_shape(_q, 64):
 		var b = h.get("collider")
 		if b is RigidBody3D and not out.has(b):
@@ -1223,10 +1223,12 @@ func _bodies_near(pos: Vector3, r: float) -> Array:
 	return out
 
 
-## radial push: bodies (mass-scaled), her (when not her own team)
+## radial push: bodies (mass-scaled), her (when not her own team). The impulse lands on the body's face toward the blast,
+## above its centre of mass (systems/physics impulse): crates topple, barrels spin away; loose debris flies too.
 func push(pos: Vector3, r: float, impulse: float, up := 0.5, team := "neutral") -> void:
 	if not (impulse > 0.0):
 		return
+	var ph = G.sys("physics")
 	for b in _bodies_near(pos, r):
 		var d: Vector3 = b.global_position - pos
 		var l := d.length()
@@ -1234,7 +1236,13 @@ func push(pos: Vector3, r: float, impulse: float, up := 0.5, team := "neutral") 
 		if k <= 0.0:
 			continue
 		var dir := (d / l if l > 1e-3 else Vector3.UP) + Vector3(0, up, 0)
-		b.apply_central_impulse(dir.normalized() * impulse * k * minf(b.mass, 40.0))
+		var J: Vector3 = dir.normalized() * impulse * k * minf(b.mass, 40.0)
+		if ph and ph.has_method("impulse"):
+			ph.impulse(b, J, pos)
+		else:
+			b.apply_central_impulse(J)
+	if ph and ph.has_method("blast"):
+		ph.blast(pos, r, impulse, up)
 	if team != "player":
 		var P = G.sys("player")
 		if P and P.get("pos") is Vector3 and not P.get("dead"):
@@ -1252,13 +1260,20 @@ func push_cone(pos: Vector3, dir: Vector3, r: float, half_angle: float, impulse:
 		return
 	var dn := dir.normalized()
 	var ca := cos(half_angle)
+	var ph = G.sys("physics")
 	for b in _bodies_near(pos, r):
 		var d: Vector3 = b.global_position - pos
 		var l := d.length()
 		if l > 1e-3 and d.dot(dn) / l < ca and l > 1.5:
 			continue
 		var k := 1.0 - minf(1.0, l / r)
-		b.apply_central_impulse((dn + Vector3(0, 0.25, 0)).normalized() * impulse * k * minf(b.mass, 40.0))
+		var J: Vector3 = (dn + Vector3(0, 0.25, 0)).normalized() * impulse * k * minf(b.mass, 40.0)
+		if ph and ph.has_method("impulse"):
+			ph.impulse(b, J, b.global_position - dn * 2.0)
+		else:
+			b.apply_central_impulse(J)
+	if ph and ph.has_method("blast"):
+		ph.blast(pos, r, impulse, 0.25, dn, ca)
 	if team != "player":
 		var P = G.sys("player")
 		if P and P.get("pos") is Vector3 and not P.get("dead"):

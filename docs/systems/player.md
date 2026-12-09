@@ -92,8 +92,9 @@ layer 1 (the world's static colliders, roofs' stepped slats included, and the te
 by at most 0.12 m, the way out is slow (2.6/s, 4/s on the broom); a start inside a solid falls back to the thin ray.
 The floor under the lens is the camera's own ray (+0.35 m). What has no collider (tree crowns, foliage cards, small
 props, a passer-by) thins out by an ordered dither near the lens: the `mv_near` shader global (x on, reaches 1.5 m
-flora and the flower sea's heads, stems and petals, 0.6 m world toon, 0.45 m cel), on only while this follow camera frames her (off for rigs, cinematics, `track`
-and the free camera).
+flora and the flower sea's heads, stems and petals, 0.6 m world toon, 0.45 m cel) while this follow camera frames her.
+Rigs (trailer takes), cinematics and `track` get the lens-only reaches (0.55 m flora, 0.35 m solids, 0.3 m cel): their
+foreground framing stays, a crown, a door jamb or her hat brim the lens is inside goes. Off for the free camera.
 Web numbers: pivot 1.42 / 1.25 broom / 0.55 swim; distance 5.2 foot, 5.6 air or swim, 6.6 glide,
 4.55 + 2.8·drive − 0.55·skim on the broom, 3.4 aiming, +1.4 locked on; FOV 60 + 13·drive (+2 sprinting) + kick.
 
@@ -124,9 +125,43 @@ full-body slots, two upper-body slots filtered to the upper bones), face morphs 
 Spring colliders are the web's (`spring.js` COLLIDERS from `actors.spring`: hips, thighs, shins, chest, arms, head,
 neck, bone-to-bone capsules), and each chain kind feels only its own (`KIND[kind].cols`): coat / skirt the hips, legs
 and shins; sleeves the hips, thighs and chest, never the arms they hang from; tails the hips and thighs; hair the
-chest, arms, head and neck. While she rides, the player adds the broom shaft (r 0.034 m) and the twig bundle
-(r 0.085 m) as colliders every chain feels, and `SeatLift` (`systems/player/seat_lift.gd`, a modifier between
-ActorPose and the springs) lifts coat / skirt roots that sit on the shaft over it (to 0.044 m above its axis).
+chest, arms, head and neck, and (in code, over the data) the hips, so long hair lies on the waist instead of in it.
+Skirt and coat chains also feel a sphere round each hand (`Actor.HAND_R` 0.09 m) and a capsule along a prop held in
+a hand (`attach` to a hand: the wand), so a swinging skirt stops at them. While she rides, the player adds the broom
+shaft (r 0.034 m) and the twig bundle (r 0.085 m) as colliders every chain feels.
+
+**Cloth skinning** (`Actor._drape_long_cloth`, once per mesh, kept on it): garments the source rig weights to the
+hips alone (her long overcoat, its lining and hem band) are re-skinned onto the skirt chains by angle round the hips
+and by height, so they drape; skirts and coats already on the chains keep each vertex's share per chain but spread it
+along the chain by height (no hem hanging on the second bone above its joint, which swung the wrong way round it).
+The skirt / coat panels sit 9-30 cm out from these leg-hugging chains: what keeps the cloth clear is how the chains
+turn, not where the joints are.
+
+**Riding** (`SeatLift`, `systems/player/seat_lift.gd`, twice in the stack): she sits on the shaft with her legs to
+one side, so her skirt and coat can only clear the broom if the hem passes over it on both sides of her seat. Each
+cloth chain gets a role from where it hangs at rest: front of the leg, LAP (follows the thighs); back, UNDER (hangs
+from the waist like a skirt, behind the shaft, instead of turning with the thigh into the seat); outer side, SIDE
+(lies along the broom's top outward from her seat, so its outer face is up). Before the springs (`seat_lift`) the
+roots over the shaft are lifted 0.07 m over its axis and UNDER / SIDE first bones are set to their drape; after them
+(`seat_drape`) any segment that would pass through the shaft or the twig bundle (the broom mesh's sections plus a
+0.045 m cloth margin) is turned past it to its role's side. The broom sits 12 mm lower than her seated contact
+points (`Broom.SEAT`): the skirt she sits on.
+
+**Hands off the cloth and the brim** (`ActorPose`): standing and walking, a hand inside the garment's rest shape
+round the hips (`Actor._cloth_envelope`: radius per 4 cm band and 30° sector) is moved straight out onto it, plus
+0.05 m (the hand, a wand's butt); a hand near her hat brim's height and inside its radius (`Actor._hat_brim`) is
+moved out past the rim, so a raised wand does not run through it.
+
+**People round her** (`systems/cast/cast.gd`): story anchors and walks can put two people on one spot, or one on
+her; standing people are eased apart on their drawn positions, 0.58 m from each other and 0.8 m from her (her coat
+flares to about 0.4 m), and let back as the overlap clears. A flyer's broom shows 0.2 s after the seated pose starts
+fading in and goes at once when they land; on a broom, dialogue gestures play on the upper body only.
+
+`tests/test_clip.gd` measures all this on the CPU-skinned meshes with the pose as drawn (springs and both SeatLift
+stages, copied in `skeleton_updated`): coat / skirt triangles crossed by the shaft (axis and surface) and the twigs
+over cruise, weave and boost; by her hands and the wand standing, walking, stopping into a gust; her hat crossed by
+forearms, hands and wand through eight cast clips; spring joints inside a body collider their chain feels; two story
+people on one spot beside her. Both outfits; `-- --clip-verbose` prints where and the layers' frame cost.
 
 `ActorPose` (a SkeletonModifier3D before the springs):
 

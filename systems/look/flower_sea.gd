@@ -25,6 +25,7 @@ const HEADS_TEX := "res://render/tex/flower_heads.png"
 const HEADS_MASK := "res://render/tex/flower_heads_m.png"
 const BED_TEX := "res://render/tex/flower_bed.png"
 const BED_MASK := "res://render/tex/flower_bed_m.png"
+const SEA_BANDS := "res://render/tex/flower_sea_bands.png"   # the band of each spot (tools/look/gen-sea-bands.py)
 const PETALS_TEX := "res://render/tex/flower_petals.png"
 const HEAD_SHADER := "res://render/flower_head.gdshader"
 const PETAL_SHADER := "res://render/flower_petal.gdshader"
@@ -124,6 +125,9 @@ static func head_material() -> ShaderMaterial:
 	m.set_shader_parameter("heads_m", load(HEADS_MASK))
 	m.set_shader_parameter("bed_tex", load(BED_TEX))
 	m.set_shader_parameter("bed_m", load(BED_MASK))
+	if ResourceLoader.exists(SEA_BANDS):
+		m.set_shader_parameter("sea_bands", load(SEA_BANDS))
+		m.set_shader_parameter("has_bands", true)
 	m.set_shader_parameter("look_noise", Look.noise())
 	m.resource_name = "look flowerSea heads"
 	_head_mat = m

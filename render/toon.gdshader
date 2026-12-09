@@ -31,9 +31,20 @@ uniform vec4 field_rect = vec4(0.0, 0.0, 1.0, 16.0);   // grid origin x, z, cell
 uniform vec4 surf = vec4(-1.0, 0.0, 0.0, 1.0);
 uniform float surf_fine = 0.0;
 uniform sampler2DArray surf_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+// weathering of built things (r17, Look.set_ground / set_world_surface): the ground under a fragment from the bake's
+// terrain data texture (r = ground height m, mapped by ground_rect: origin x, z, size x, z; size 0 = none). weather_k
+// 0..1: the wall foot's splash grime and its lost sky light, the rain streaks down the walls
+uniform sampler2D ground_field : filter_linear, repeat_disable;
+uniform vec4 ground_rect = vec4(0.0);
+uniform float weather_k = 0.0;
+// window glass in the painted parts (r17, Look._weather on "paint"): the bake merges every painted part of a building
+// into one vertex-coloured material, so the panes are found by colour (blue over red, at least as blue as green) on
+// upright faces; they take a dark interior and the sky / street they face, by a soft Fresnel
+uniform float glass_k = 0.0;
 
 varying vec3 v_wp;
 varying float v_det_h;   // the surface pattern's height at the fragment (0.5 flat): shifts the cel band in light()
+varying float v_foot;    // how much of the sky the ground hides at the foot of a wall (0..1), for light()
 
 float fl_h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fl_n(vec2 p) {
@@ -96,6 +107,26 @@ void fragment() {
 		if (fc.w < fl_h(FRAGCOORD.xy)) discard;   // ragged, dithered rim
 		c = vec4(fc.rgb, 1.0);
 	}
+	// window glass (r17, glass_k): found on the part's own colour and face, before the painted pattern bends either
+	float v_glass = 0.0;   // 0..1 how much of the fragment is a pane (its light is mostly the reflection)
+	vec3 glass_refl = vec3(0.0);
+	vec3 glass_c = c.rgb;
+	vec3 glass_n = NORMAL;
+	if (glass_k > 0.0 && !field_paint) {
+		float blue = smoothstep(1.2, 1.55, c.b / max(c.r, 0.01)) * smoothstep(0.95, 1.1, c.b / max(c.g, 0.01))
+			* smoothstep(0.06, 0.14, c.b);   // not the near-black navy of iron lamp posts
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		v_glass = blue * (1.0 - smoothstep(0.3, 0.6, abs(wn.y))) * glass_k;
+		if (v_glass > 0.0) {
+			vec3 vd = normalize(v_wp - INV_VIEW_MATRIX[3].xyz);
+			vec3 r = reflect(vd, wn);
+			float ndv = clamp(dot(-vd, wn), 0.0, 1.0);
+			float fres = 0.2 + 0.8 * pow(1.0 - ndv, 4.0);
+			vec3 sky_r = mix(mv_fog_col * 1.15, mv_hemi_sky * vec3(0.55, 0.7, 1.0), smoothstep(0.05, 0.7, r.y));
+			glass_refl = mix(mv_hemi_gnd * 0.35, sky_r, smoothstep(-0.08, 0.25, r.y)) * fres;
+			glass_refl += mv_sun_col * 0.5 * pow(max(dot(r, mv_sun_dir), 0.0), 300.0);
+		}
+	}
 	// the surface detail (web veilhook FRAG_DETAIL): colour drift, the kind's painted pattern and speckle, the shading
 	// normal bent by its relief; without a kind the painted wash, a faint warm / cool macro drift, quiet by design
 	v_det_h = 0.5;
@@ -109,6 +140,30 @@ void fragment() {
 		float wash = field_paint ? 0.0 : mv_fbm4(look_noise, v_wp.xz / 37.0) - 0.5;
 		c.rgb *= vec3(1.0 + 0.05 * wash, 1.0, 1.0 - 0.05 * wash);
 	}
+	if (v_glass > 0.0) {   // a pane: no brush strokes, a flat face, a dark room behind it
+		c.rgb = mix(c.rgb, glass_c * 0.3, v_glass);
+		NORMAL = normalize(mix(NORMAL, glass_n, v_glass));
+	}
+	// weathering (r17): within 2.4 m of the ground a wall loses sky light, within ~1 m it takes the splash grime (a
+	// ragged band, darker and earthier); higher up, faint vertical rain streaks. Walls and posts only, not floors / roofs
+	v_foot = 0.0;
+	if (weather_k > 0.0 && ground_rect.z > 0.0 && !field_paint) {
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float side = 1.0 - smoothstep(0.5, 0.8, abs(wn.y));
+		if (side > 0.0) {
+			float gh = textureLod(ground_field, (v_wp.xz - ground_rect.xy) / ground_rect.zw, 0.0).r;
+			float above = v_wp.y - gh;
+			vec2 along = normalize(vec2(wn.z, -wn.x) + vec2(1e-4, 0.0));
+			float u = dot(v_wp.xz, along);
+			vec4 nz = texture(look_noise, vec2(u * 0.21, v_wp.y * 0.013 + 0.31));
+			float rag = nz.g * 0.6 + nz.b * 0.4;
+			float grime = (1.0 - smoothstep(0.1, 0.55 + 0.75 * rag, above)) * step(-0.5, above) * side * weather_k;
+			c.rgb = mix(c.rgb, c.rgb * vec3(0.66, 0.62, 0.56), grime * 0.8);
+			float streak = smoothstep(0.52, 0.78, nz.b * 0.7 + nz.a * 0.3) * smoothstep(0.8, 2.2, above) * side * weather_k;
+			c.rgb *= 1.0 - 0.13 * streak;
+			v_foot = (1.0 - smoothstep(0.0, 2.4, above)) * step(-0.5, above) * side * weather_k;
+		}
+	}
 	if (season_snow > 0.0 && mv_season.x > 0.001) {
 		vec4 sm = mv_season_at(v_wp.xz);
 		float w = sm.x * mv_season.x * step(sm.z + 0.05, v_wp.y);
@@ -121,7 +176,7 @@ void fragment() {
 	}
 	ALBEDO = c.rgb;
 	if (alpha_scissor > 0.0) { ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = alpha_scissor; }
-	EMISSION = emission_col * emission_k;
+	EMISSION = emission_col * emission_k + glass_refl * v_glass;
 	ROUGHNESS = 1.0;
 	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, length(VERTEX));   // web post.js GTAO share (look.gdshaderinc)
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
@@ -146,7 +201,7 @@ void light() {
 		float fres = (1.0 - ndv) * (1.0 - ndv); fres *= fres;
 		float back = 0.4 + 0.6 * clamp(dot(-V, L), 0.0, 1.0);
 		float toL = clamp(ndl * 0.6 + 0.55, 0.0, 1.0);
-		SPECULAR_LIGHT += col * mix(ALBEDO, vec3(1.0), 0.35) * (1.7 * look_a.x * fres * toL * back * sh * mv_light.z) / PI;
+		SPECULAR_LIGHT += col * mix(ALBEDO, vec3(1.0), 0.15) * (1.7 * look_a.x * fres * toL * back * sh * mv_light.z) / PI;
 		if (look_a.y > 0.0) {
 			vec3 H = normalize(L + V);
 			float s = pow(clamp(dot(N, H), 0.0, 1.0), max(look_b.y, 1.0));
@@ -158,7 +213,7 @@ void light() {
 		}
 		// the whole ambient lives here (the environment's own ambient is black): see docs/systems/look.md
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz);
-		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, look_a.w, v_wp, INV_VIEW_MATRIX[3].xyz) / PI;
+		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, look_a.w, v_wp, INV_VIEW_MATRIX[3].xyz) * (1.0 - 0.4 * v_foot) / PI;
 	} else {
 		// lanterns / point lights: half-wrapped, rolled off so a lamp beside a wall never clips it white
 		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(ndl * 0.75 + 0.25, 0.0, 1.0) / PI;

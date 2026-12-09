@@ -58,11 +58,14 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
 - **Trees** (`trees.gd`): reads the world's own instance tables and proto meshes; a tree is found by position. Felling
   hides the instance in the world's MultiMeshes (and again when the chunk streams back), switches its trunk collider
   off in the world's chunk body (rechecked every 2 s as bodies are rebuilt), draws the fall from the instance's own
-  row, then lays 1–2 `log` parts and leaves a stump. The wreck record keeps the fall for the rewind.
+  row, then lays 1–2 `log` parts and leaves a stump. The wreck record keeps the fall for the rewind. The fall is a Jolt
+  rigid body hinged at the stump (docs/systems/physics.md): its start spin is solved so it lands in the web's
+  1.1 + .06 h s on flat ground; the slope and what it strikes change the rest; the logs lie along the trunk where it
+  came down, moving as it moved. A broken part's splinters are physics debris bodies.
 - **Rewind** (`rewind.gd`): {rewind} lights it; the target under her aim is the nearest of: wrecked trees, broken
   parts (`prop:broken`, KEEP by tier) and remembered site breaks, craters (`scars()`), burns. {attack} runs it: the
   silver-blue tick ring (36 ticks, 96 dashes) turns the wrong way, motes are drawn into the target, a screen ripple
-  rolls inward. A felled tree's logs fly back into the trunk and it rises (ease-out from 1.42 rad); a charred tree's
+  rolls inward. A felled tree's logs fly back into the trunk and it rises (ease-out from where it lay); a charred tree's
   colours come back; a burn drains in 6 steps, a crater in 3; a broken part re-forms from 12 shards where it broke.
 - **Lessons** (`lessons.gd`): LEARN by `quests.passed(quest, step)` (banner + toast, or a quiet toast for a save past
   the beat); BEATS through `onboarding.add`; SITES: Fran's woodpile spawns its parts within 70 m once the thread is

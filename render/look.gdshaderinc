@@ -53,7 +53,7 @@ bool mv_near_cut(vec3 view_pos, vec2 frag, float reach) {
 }
 
 #define MV_FILL_LIT 0.045
-#define MV_FILL_SHADE 0.095
+#define MV_FILL_SHADE 0.12
 
 float mv_lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
@@ -217,22 +217,27 @@ float mv_ao_affect(vec3 c, float dist) {
 // CAMERA_VISIBLE_LAYERS). The web's fog (veilhook.js FOG) has no haze in the first 15 m and grows to full by 60 m,
 // and its aerial perspective starts at 40 m (full from 100 m); the environment's exponential fog that stood in for
 // both (fog_d x2.2 from 0 m) lit a near-black bark 20-45 m off 2-4 % toward the sky blue, which reads as navy. Here
-// the web's base fog (fog_d) takes the web's near fade, and the aerial share (the environment's extra x1.2) the
-// aerial's 40-100 m ramp: past 100 m the air is exactly the environment's fog as before (the far haze is kept: the
-// web's own height-thinned curve lost the haze over the high views, where the web's light shafts add theirs).
-// Colour and the 0.12 sun scatter toward the key as the environment's. A material that writes FOG skips the
+// the web's base fog (fog_d) takes the web's near fade, and the aerial share (the environment's extra x1.2) a
+// 50-150 m ramp. Round 17 (clear air): both thin with height, density x exp(-(mean height of the path - 10 m) /
+// MV_AIR_THIN), so the upper slopes and the views from a height keep their colour; at sea level and past 150 m it is
+// the environment's fog within a few %. Colour and the 0.08 sun scatter toward the key as the environment's. A material that writes FOG skips the
 // environment's fog, so the water mirror's pass (systems/water/mirror.gd: the only camera that leaves out render
 // layers 18-20) gets the same air along the reflected path, and magenta x 8 under the plane (water.gdshader
 // MIRROR_MARK). Materials that leave FOG alone keep the environment fog. mv_fog: xyz direction to the key, w fog_d.
-#define MV_FOG_SCATTER 0.12
+#define MV_FOG_SCATTER 0.08
+#define MV_AIR_THIN 260.0
 const vec3 MV_FOG_DAY = vec3(0.1937, 0.4276, 0.5601);   // the web's day fog row (atmo.js fog 0x77abc1 x1.05)
 #define MV_MIRROR_LAYERS 917504u
 vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec3 rd = mat3(inv_view) * view_pos;   // camera -> fragment, world
 	float d = length(view_pos);
 	float ov = mv_sky.z * (1.0 - mv_sky.x);
-	float base = (1.0 - exp(-mv_fog.w * d)) * smoothstep(15.0, 60.0, d);
-	float aerial = (1.0 - exp(-1.2 * (1.0 - ov) * mv_fog.w * d)) * smoothstep(40.0, 100.0, d);
+	// the air thins with height (r17): density x exp(-(mean height of the path - 10 m) / 260 m), so a mountain's upper
+	// slopes and the view from a tower keep their colour while the valleys stay airy
+	float air_thin = exp(-max(inv_view[3].y + 0.5 * rd.y - 10.0, 0.0) / MV_AIR_THIN);
+	float fd = mv_fog.w * air_thin;
+	float base = (1.0 - exp(-fd * d)) * smoothstep(15.0, 60.0, d);
+	float aerial = (1.0 - exp(-1.2 * (1.0 - ov) * mv_fog.w * air_thin * d)) * smoothstep(50.0, 150.0, d);
 	vec3 c = mix(mv_fog_col, MV_FOG_DAY, 0.75 * ov) + mv_sun_col * pow(max(dot(rd / max(d, 1e-3), mv_fog.xyz), 0.0), 8.0) * MV_FOG_SCATTER;
 	vec4 air = vec4(c, base + (1.0 - base) * aerial);
 	if ((layers & MV_MIRROR_LAYERS) == 0u) {

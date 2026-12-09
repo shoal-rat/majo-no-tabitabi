@@ -5,7 +5,9 @@ extends "res://tools/trailer/shot.gd"
 ## NPC rows also write <prefix><setup>.json: the tracked face box (_face_box), which measure.py uses over the fixed rect.
 ## Setup fields (see web/capture_body.js): story [q, webStep, clientStep], weather 'story'|{cover,rain}, hero, npc, cast, lake,
 ## fly.end [x, z] (the web's end of flight: her last steps land there), wtime (s: the web frame's water clock wTime, which web/shoot.sh logs; the row holds the client's water clock there, so
-## the near water compares the same moment of the waves; rows without it keep the clock running, or --water-clock=S).
+## the near water compares the same moment of the waves; rows without it keep the clock running, or --water-clock=S),
+## fell [x, z, deg] (client only: fell the tree nearest x, z toward deg, 0 = +z; its logs settle before the shot),
+## parts [[type, x, z, yaw deg], …] (client only: craft parts dropped on the ground), wait (extra frames before the shot).
 
 var _cur := {}
 var _camnode: Camera3D
@@ -280,6 +282,18 @@ func setup(R) -> void:
 				var pp := Vector2(cam.x, cam.z) - dd * 7.0
 				await R.place(Vector3(pp.x, 0.0, pp.y), atan2(dd.x, dd.y))
 		_cur = {"cam": cam, "look": look, "fov": float(row.get("fov", 50.0))}
+		var craft = G.sys("craft") if G.has_sys("craft") else null
+		if craft and row.has("fell") and craft.trees:
+			var f: Array = row.fell
+			var tr: Dictionary = craft.trees.find(Vector3(float(f[0]), 0.0, float(f[1])), 10.0)
+			var a := deg_to_rad(float(f[2]))
+			print("[probe] fell ", tr.get("id", "none"), " ", (not tr.is_empty()) and craft.trees.fell(tr, Vector3(sin(a), 0.0, cos(a))))
+		if craft and row.has("parts"):
+			for q: Array in row.parts:
+				var gy: float = R.world.height_at(float(q[1]), float(q[2])) if R.world else 0.0
+				craft.spawn(str(q[0]), Vector3(float(q[1]), gy + 0.8, float(q[2])), {"yaw": deg_to_rad(float(q[3]))})
+		if row.has("wait"):
+			await _tick(R, float(row.hour), int(row.wait))
 		R.settle(cam)
 		await _tick(R, float(row.hour), 150)
 		R.settle(cam)

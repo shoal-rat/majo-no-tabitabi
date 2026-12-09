@@ -24,7 +24,7 @@ extends Node
 const SURFACE_RIM := {"stone": 0.045, "rock": 0.055, "plaster": 0.035, "wood": 0.065, "bark": 0.055, "thatch": 0.08,
 	"paper": 0.09, "cloth": 0.07, "earth": 0.035, "tile": 0.08, "paint": 0.09, "metal": 0.20}
 const LOOK_DEFAULTS := {"rim": 0.3, "spec": 0.0, "specPower": 24.0, "wrap": 0.4, "shadowTint": 1.0, "trans": 0.0, "band": 0.0}
-## web surfaces.js SURFACES: kind -> [layer of render/tex/surfaces.png, metres per tile, albedo amp, bump, fine amp]
+## web surfaces.js SURFACES: kind -> [layer of the surface library (surfaces()), metres per tile, albedo amp, bump, fine amp]
 const SURFACES := {"paint": [0, 4.0, 0.5, 0.3, 0.0], "wood": [1, 1.6, 0.85, 0.6, 0.1], "plaster": [2, 3.2, 0.6, 0.35, 0.0],
 	"stone": [3, 2.2, 0.85, 0.7, 0.08], "rock": [4, 6.0, 0.85, 0.85, 0.1], "thatch": [5, 1.5, 0.95, 0.7, 0.08],
 	"tile": [6, 1.8, 0.8, 0.9, 0.05], "cloth": [7, 0.6, 0.35, 0.25, 0.04], "paper": [8, 1.2, 0.35, 0.15, 0.04],
@@ -52,6 +52,16 @@ const GARMENT := {"p": [0.47, 0.1, 0.68, 1.0], "q": [0.0, 0.0, 0.05, 0.0], "k": 
 const FINISH := {"stretch": [0.17, 0.11, 0.035, 0.0], "voile": [0.20, 0.08, 0.06, 0.0], "wool": [0.15, 0.035, 0.15, 0.0],
 	"linen": [0.19, 0.06, 0.10, 0.0], "leather": [0.30, 0.15, 0.085, -0.5], "brass": [0.61, 0.15, 0.012, 0.56], "glass": [0.53, 0.12, 0.005, 0.8]}
 const KINDS := {"cloth": 0, "skin": 1, "face": 2, "hair": 3, "eye": 4, "line": 5, "fur": 6}
+## The characters' surface classes (client only, render/cel.gdshader surf): what a cloth part is made of decides how it
+## takes the light. class -> [surf id, rim, sheen, gloss, detail strength, detail tile m (render/tex/char_detail.png)]
+const SURF := {"wool": [1, 0.34, 0.7, 0.0, 0.22, 0.045], "felt": [2, 0.3, 0.35, 0.0, 0.16, 0.05],
+	"cotton": [3, 0.32, 0.3, 0.0, 0.18, 0.028], "silk": [4, 0.4, 0.6, 0.0, 0.04, 0.02],
+	"leather": [5, 0.3, 0.3, 0.7, 0.25, 0.05], "metal": [6, 0.45, 0.0, 0.9, 0.0, 0.0], "glass": [7, 0.5, 0.0, 1.0, 0.0, 0.0]}
+## part name -> class when the finish does not say (web finish "woven" and parts without one), first match wins; ""
+## keeps the plain cel cloth (wood: her broom and wand)
+const SURF_NAMES := [["broom|wand|wood|twig|staff", ""], ["metal|brass|gold|button|buckle|clasp|brooch", "metal"], ["gem|glass|jewel", "glass"],
+	["leather|sole|boot|shoe|ankle|toe|belt|strap|book|satchel", "leather"], ["ribbon|bow|sash|silk|satin|organza|accent", "silk"],
+	["hat", "felt"], ["coat|cloak|robe|cape|lining|turnback|hemwelt|edge|wool", "wool"]]
 const COOL := Color(0.78, 0.82, 1.0)
 const WARM := Color(1.0, 0.8, 0.82)
 ## parts that never cast shadow-map shadows (web celify `tiny`)
@@ -78,6 +88,11 @@ const GRASS_SETTLE_MAX := 8
 const GRASS_CLEAR_BAND := [0.0, 1.0]
 const GRASS_CLEAR_STEP := 16.0
 const FARM_REACH := 200.0
+## Things lying on the grass keep it down under them (Look.grass_hold): the 16 nearest within 60 m of the camera,
+## looked at again every 0.25 s (render/grass.gdshader press_*).
+const GRASS_HOLD_MAX := 16
+const GRASS_HOLD_R := 60.0
+const GRASS_HOLD_STEP := 250
 ## Rice on the young and ripe plots (render/grass.gdshader paddy_crops), by the web's detail levels per tier (web
 ## terrain/paddies.js profiles): [near m, mid m, reach m, mid stride, far stride]: every hill grows within near, one in
 ## `stride` beyond; past the reach the terrain's far rice paint takes over. Off, those beds are bare and painted.
@@ -102,9 +117,18 @@ static var _shaders := {}
 static var _cel_ds: Shader
 static var _noise: Texture2D
 static var _surf: TextureLayered
+static var _char_detail: Texture2D
+static var _uv_m_cache := {}
 const FlowerSea = preload("res://systems/look/flower_sea.gd")
 
 static var _manifest = null
+## Weathering of the world's built surfaces (r17, render/toon.gdshader weather_k / ground_field): the share each surface
+## kind takes (wall-foot grime and lost sky light, rain streaks), and the ground under them, the bake's terrain data
+## texture, kept from terrain_material and handed to every weathered world material (also those made before it).
+const WEATHER := {"plaster": 1.0, "stone": 1.0, "paint": 0.8, "wood": 0.7, "earth": 0.6, "rock": 0.6}
+static var _ground: Texture2D
+static var _ground_rect := Vector4()
+static var _weathered: Array = []   # weakrefs of the weathered world materials, for a ground that comes later
 static var _converted := {}      # source material → converted material (shared across clones)
 static var _re_tiny: RegEx
 
@@ -173,10 +197,20 @@ static func noise() -> Texture2D:
 	return _noise
 
 
-## The web's surface-detail library (render/tex/surfaces.png, web surfaces.js: one layer per kind in SURFACES).
+## The characters' cloth / leather relief (render/tex/char_detail.png, tools/look/gen-char-detail.mjs).
+static func char_detail() -> Texture2D:
+	if _char_detail == null:
+		_char_detail = load("res://render/tex/char_detail.png")
+	return _char_detail
+
+
+## The surface-detail library, one layer per kind in SURFACES: render/tex/surfaces_rich.png (r17,
+## tools/look/gen-surfaces-rich.mjs: the web's layers with paint, plaster, stone and metal given their material's grain),
+## else the web's own render/tex/surfaces.png (web surfaces.js).
 static func surfaces() -> TextureLayered:
 	if _surf == null:
-		_surf = load("res://render/tex/surfaces.png")
+		var rich := "res://render/tex/surfaces_rich.png"
+		_surf = load(rich) if ResourceLoader.exists(rich) else load("res://render/tex/surfaces.png")
 	return _surf
 
 
@@ -238,6 +272,25 @@ static func kind_of(n: String) -> String:
 		if r.search(n):
 			return pair[1]
 	return "cloth"
+
+
+## The surface class of a character's cloth part (SURF): the web finish first, else the part's name; cotton by default
+## ("" for wood and unnamed parts: the plain cel cloth).
+static func surf_of(n: String, finish := "") -> String:
+	match finish:
+		"brass": return "metal"
+		"glass": return "glass"
+		"leather": return "leather"
+		"wool": return "felt" if n.findn("hat") >= 0 else "wool"
+		"linen", "voile", "stretch": return "cotton"
+	if n == "":
+		return ""
+	var r := RegEx.new()
+	for pair in SURF_NAMES:
+		r.compile("(?i)" + str(pair[0]))
+		if r.search(n):
+			return str(pair[1])
+	return "cotton"
 
 
 static func _extras(m: Material) -> Dictionary:
@@ -363,6 +416,12 @@ static func cel(src: Material, kind := "", extra := {}) -> ShaderMaterial:
 		q[3] = 0.6
 	if kind == "eye" and n.findn("Iris") >= 0:
 		q[3] = 0.2
+	var sclass := surf_of(n, str(ex.get("finish", ""))) if kind == "cloth" else ""
+	var sk: Array = SURF.get(sclass, [0, p[2], 0.0, 0.0, 0.0, 0.0])
+	if sclass != "":
+		p[2] = sk[1]
+		if int(sk[0]) >= 6:
+			q[3] = 0.0   # metal / glass draw their own glint (render/cel.gdshader surf)
 	var m := ShaderMaterial.new()
 	m.shader = _cel_double() if double_sided else shader("cel")
 	_finish_material(m, d)
@@ -373,6 +432,12 @@ static func cel(src: Material, kind := "", extra := {}) -> ShaderMaterial:
 	m.set_shader_parameter("cel_g", Vector4(g[0], g[1], g[2], g[3]))
 	m.set_shader_parameter("shade_tint", Vector3(shade.r, shade.g, shade.b))
 	m.set_shader_parameter("tint_k", 0.35 if kind == "skin" or kind == "face" else 1.0)
+	m.set_shader_parameter("surf", int(sk[0]))
+	var uv_m := float(extra.get("uv_m", 0.0))
+	m.set_shader_parameter("surf_k", Vector4(uv_m / float(sk[5]) if float(sk[5]) > 0.0 else 0.0,
+		sk[2], sk[3], sk[4]))
+	if float(sk[5]) > 0.0:
+		m.set_shader_parameter("detail_tex", char_detail())
 	if extra.has("head_c"):
 		m.set_shader_parameter("head_c", extra["head_c"])
 	m.set_shader_parameter("head_rigid", bool(extra.get("head_rigid", false)))
@@ -522,6 +587,8 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 				var ex2 := {"head_c": head_c, "head_rigid": character and kind in ["face", "hair", "eye", "line"]}
 				if kind == "hair":
 					ex2["hair_top"] = mi.mesh.get_aabb().end.y - head_c.y
+				if kind == "cloth":
+					ex2["uv_m"] = _uv_metres(mi.mesh, i)
 				var cm := cel(src, kind, ex2)
 				var d := _base(src)
 				# web buildOutlines: no ink on blended / alpha-tested parts, the eyes, the face lines or the back hair
@@ -547,6 +614,39 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 	return root
 
 
+## Metres of the mesh per unit of its UV on one surface (the median over a few hundred edges; 0 without UVs): the
+## characters' detail relief is laid on the garment's own UVs at a fixed size in metres (SURF tile).
+static func _uv_metres(mesh: Mesh, s: int) -> float:
+	var key := "%d:%d" % [mesh.get_instance_id(), s]
+	if _uv_m_cache.has(key):
+		return _uv_m_cache[key]
+	var out := 0.0
+	if mesh is ArrayMesh:
+		var arr := (mesh as ArrayMesh).surface_get_arrays(s)
+		var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var uv = arr[Mesh.ARRAY_TEX_UV]
+		var idx = arr[Mesh.ARRAY_INDEX]
+		if uv is PackedVector2Array and (uv as PackedVector2Array).size() == pos.size() and pos.size() >= 3:
+			var n: int = (idx as PackedInt32Array).size() / 3 if idx is PackedInt32Array and not (idx as PackedInt32Array).is_empty() else pos.size() / 3
+			var step := maxi(1, n / 300)
+			var ratios := PackedFloat32Array()
+			for t in range(0, n, step):
+				for e in 3:
+					var a := t * 3 + e
+					var b := t * 3 + (e + 1) % 3
+					if idx is PackedInt32Array and not (idx as PackedInt32Array).is_empty():
+						a = idx[a]
+						b = idx[b]
+					var lu: float = (uv[a] as Vector2).distance_to(uv[b])
+					if lu > 1e-6:
+						ratios.append(pos[a].distance_to(pos[b]) / lu)
+			if ratios.size() > 8:
+				ratios.sort()
+				out = ratios[ratios.size() / 2]
+	_uv_m_cache[key] = out
+	return out
+
+
 ## The head centre in bind space (web: the box centre of the Face material's base positions, morphs left out).
 static func _head_centre(meshes: Array) -> Vector3:
 	for mi: MeshInstance3D in meshes:
@@ -568,8 +668,14 @@ static func _head_centre(meshes: Array) -> Vector3:
 	return Vector3(0, 1.45, 0)
 
 
-## One grass patch: B blades in an S x S m cell (web grass.js patch geometry: soft clumps of blades leaning outward,
-## ~1/5 loose between them). All vertices of a blade sit at its root; render/grass.gdshader grows it on the ground.
+## One grass patch: B blades in an S x S m cell (web grass.js patchGeometry: n x n soft clumps, n = max(2, round(sqrt(B /
+## 12))), blades spread .34 / n of the cell round a clump's centre and facing out from it, 1 in 5 loose between them,
+## evenly scattered). All vertices of a blade sit at its root; render/grass.gdshader grows it on the ground. Per vertex:
+## UV = (side x the level's width, t) at the web's levels (3 segments: widths 1 / .72 / .4 at t 0 / .42 / .76, 2: 1 / .52
+## at 0 / .55, then the tip), UV2 = (height hash, clump hash), COLOR = (facing / TAU, lean, keep, width hashes), VERTEX.y =
+## the blade's distance from its clump centre (web cR, 0..1) or -1 loose, -2 a loose basal leaf (web: loose and a hash
+## over .72). The facing is the web's fountain: normalize(outward x cR x 1.6 + a random way x (.45 | 1 loose)).
+const BLADE_LEVELS := {3: [[1.0, 0.0], [0.72, 0.42], [0.4, 0.76]], 2: [[1.0, 0.0], [0.52, 0.55]], 1: [[1.0, 0.0]]}
 static func grass_patch(cell: float, blades: int, segs: int, seed := 7) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -579,38 +685,47 @@ static func grass_patch(cell: float, blades: int, segs: int, seed := 7) -> Array
 	var uv2s := PackedVector2Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
+	var levels: Array = BLADE_LEVELS.get(segs, BLADE_LEVELS[1])
+	var n := maxi(2, roundi(sqrt(blades / 12.0)))
 	var centres: Array[Vector2] = []
 	var clump_h: Array[float] = []
-	for cy in 2:
-		for cx in 2:
-			centres.append(Vector2((cx + 0.2 + 0.6 * rng.randf()) * 0.5, (cy + 0.2 + 0.6 * rng.randf()) * 0.5) * cell)
-			clump_h.append(0.1 + 0.9 * rng.randf())
+	for k in n * n:
+		centres.append(Vector2((k % n + 0.2 + 0.6 * rng.randf()) / n, (k / n + 0.2 + 0.6 * rng.randf()) / n))
+		clump_h.append(rng.randf())
+	var spread := 0.34 / n
 	var g := int(ceil(sqrt(float(blades))))
 	for b in blades:
 		var root: Vector2
-		var yaw: float
-		var ch := 0.0
-		if rng.randf() < 0.2:
-			root = Vector2((b % g + rng.randf()) / g, (b / g % g + rng.randf()) / g) * cell
-			yaw = rng.randf() * TAU
+		var out := Vector2.ZERO   # web dir0: outward from the clump centre x cR
+		var ch: float
+		var kind := 0.0
+		var loose := rng.randf() < 0.2
+		if loose:
+			root = Vector2((b % g + rng.randf()) / g, (b / g % g + rng.randf()) / g)
+			ch = rng.randf()
+			kind = -2.0 if rng.randf() > 0.72 else -1.0
 		else:
 			var ci := rng.randi() % centres.size()
+			var r := sqrt(rng.randf())
 			var a := rng.randf() * TAU
-			root = centres[ci] + Vector2(cos(a), sin(a)) * sqrt(rng.randf()) * 0.16 * cell
-			yaw = a + rng.randf_range(-0.4, 0.4)
+			out = Vector2(cos(a), sin(a)) * r
+			root = (centres[ci] + out * spread).clamp(Vector2(0.001, 0.001), Vector2(0.999, 0.999))
 			ch = clump_h[ci]
-		root = Vector2(fposmod(root.x, cell), fposmod(root.y, cell))
-		var col := Color(fposmod(yaw, TAU) / TAU, rng.randf(), rng.randf(), rng.randf())
+			kind = r
+		root *= cell
+		var y0 := rng.randf() * TAU
+		var fwd := (out * 1.6 + Vector2(cos(y0), sin(y0)) * (1.0 if loose else 0.45) + Vector2(1e-4, 0.0)).normalized()
+		var col := Color(fposmod(fwd.angle(), TAU) / TAU, rng.randf(), rng.randf(), rng.randf())
 		var u2 := Vector2(rng.randf(), ch)
 		var base := verts.size()
-		for k in segs:
+		for lv in levels:
 			for side in [-1.0, 1.0]:
-				verts.append(Vector3(root.x, 0.0, root.y))
-				uvs.append(Vector2(side, float(k) / segs))
+				verts.append(Vector3(root.x, kind, root.y))
+				uvs.append(Vector2(side * lv[0], lv[1]))
 				uv2s.append(u2)
 				cols.append(col)
 				norms.append(Vector3.UP)
-		verts.append(Vector3(root.x, 0.0, root.y))
+		verts.append(Vector3(root.x, kind, root.y))
 		uvs.append(Vector2(0.0, 1.0))
 		uv2s.append(u2)
 		cols.append(col)
@@ -690,6 +805,7 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		m.set_shader_parameter("ring", Vector4(lo, hi, band_lo, band_hi))
 		m.set_shader_parameter("last_ring", 1.0 if last else 0.0)
 		m.set_shader_parameter("width_k", float(r[5]))
+		m.set_shader_parameter("segs", float(r[4]))
 		m.set_shader_parameter("cell", cell)
 		m.set_shader_parameter("blade_density", float(blades) / (cell * cell))
 		m.set_shader_parameter("paddy_crops", PADDY_CROPS)
@@ -721,6 +837,8 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		m.set_shader_parameter("flowers", true)
 		m.set_shader_parameter("flower_ring", Vector4(r_in, r_out, float(fr[i - 1][3]) if i > 0 else 0.0, float(r[3])))
 		m.set_shader_parameter("ray_k", 1.72 if i == 2 else 1.0)
+		m.set_shader_parameter("mesh_rays", float(FLOWER_RAYS[1 if i > 0 else 0]))
+		m.set_shader_parameter("head_r", 0.215 if i > 0 else 0.183)
 		m.set_shader_parameter("flower_sea", FLOWER_SEA)
 		m.set_shader_parameter("look_noise", noise())
 		m.set_shader_parameter("ground_noise", ground_noise if ground_noise else noise())
@@ -765,12 +883,21 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 	return node
 
 
-## One wild flower spray (web flora/meadowFlowers.js flowerPatch): stems with two leaves, each with three heads of ray
-## florets round a golden centre (the far rings: three stems, two heads, fewer and wider rays, no leaves). CUSTOM0 =
-## the stem's spot in the cell (u, v), yaw, variation; CUSTOM1 = role (0 stem, 1 leaf, 2 ray, 3 centre), shade, rank;
-## CUSTOM2 = the head's centre. render/grass.gdshader (flowers) plants one spray per cell and grows it.
+## One wild flower spray: stems with two leaves, each with heads of petals round a centre (the far rings: three stems,
+## two heads, fewer petals, no leaves). The heads are not built here: every petal and centre vertex carries where it
+## sits on its head (polar), and render/grass.gdshader (flowers) gives each head its flower (petal count, width, cup,
+## size, tilt, colour) by the petal colour of the place. CUSTOM0 = the stem's spot in the cell (u, v), yaw, variation;
+## CUSTOM1 = role (0 stem, 1 leaf, 2 petal, 3 centre), petal index k, rank (the order the wake takes them), side l
+## (-1..1 across the petal; the centre: 0 apex, 1 rim); CUSTOM2 = the head's centre (spray space), r (0..1 out along the
+## petal; the centre's rim index). VERTEX = the form (stems, leaves) or the head's centre (petals, centres).
+const FLOWER_RAYS := [8, 5]       # petals per head in the mesh (near, far): a head of fewer petals folds the rest away
 static func flower_patch(distant: bool) -> ArrayMesh:
 	var stems: Array = [[0.24, 0.4], [0.53, 0.57], [0.75, 0.32]] if distant else [[0.16, 0.4], [0.4, 0.31], [0.63, 0.58], [0.77, 0.71]]
+	var rays: int = FLOWER_RAYS[1 if distant else 0]
+	# a petal's outline as (r, side): near a blunt-tipped petal (3 tris), far a wedge (1 tri)
+	var outline: Array = [[0.1, 0.0], [0.95, -0.8], [0.95, 0.8]] if distant else \
+		[[0.1, 0.0], [0.5, -1.0], [0.92, -0.6], [0.92, 0.6], [0.5, 1.0]]
+	var rim_n := 3 if distant else 5
 	var g := {"pos": [], "c0": [], "c1": [], "c2": [], "idx": []}
 	for j in stems.size():
 		var bl := [float(stems[j][0]), float(stems[j][1]), j * 2.399 + 0.34, fmod(j * 0.373 + 0.12, 1.0)]
@@ -779,34 +906,28 @@ static func flower_patch(distant: bool) -> ArrayMesh:
 			for lf in [[0.2, 1.0], [0.43, -1.0]]:
 				var t: float = lf[0]
 				var sd: float = lf[1]
-				var a := _fp_add(g, bl, Vector3(0.0, t, 0.0), 1.0)
-				var b := _fp_add(g, bl, Vector3(sd * 0.07, t + 0.08, -0.032), 1.0)
-				var c := _fp_add(g, bl, Vector3(sd * 0.17, t + 0.18, 0.03), 1.0)
-				var d := _fp_add(g, bl, Vector3(sd * 0.06, t + 0.115, 0.041), 1.0)
+				var a := _fp_add(g, bl, Vector3(0.0, t, 0.0), [1.0, 0.0, 0.0, 0.0])
+				var b := _fp_add(g, bl, Vector3(sd * 0.07, t + 0.08, -0.032), [1.0, 0.0, 0.0, 0.0])
+				var c := _fp_add(g, bl, Vector3(sd * 0.17, t + 0.18, 0.03), [1.0, 0.0, 0.0, 0.0])
+				var d := _fp_add(g, bl, Vector3(sd * 0.06, t + 0.115, 0.041), [1.0, 0.0, 0.0, 0.0])
 				g.idx.append_array([a, b, c, a, c, d])
 		for k in (2 if distant else 3):
 			var ang: float = bl[2] + (k + 1) * 2.35
 			var ctr := Vector3(0.035, 0.99, 0.015) if k == 0 else Vector3(cos(ang) * (0.11 + 0.02 * k), 0.7 + 0.09 * k, sin(ang) * 0.105)
 			if k > 0:
 				_fp_ribbon(g, bl, Vector3(0.02, ctr.y - 0.18, 0.009), ctr, 0.009 if distant else 0.005)
-			var rays := 5 if distant else 6
-			var rad := (0.79 if k > 0 else 1.0) * (0.215 if distant else 0.183)
-			var core := _fp_add(g, bl, ctr + Vector3(0.0, 0.012, 0.0), 3.0, ctr)
-			var rim: Array = []
 			for k2 in rays:
-				var an := k2 * TAU / rays + 0.22 * k
 				var rank := (fmod(k2 * (2 if distant else 5) + k + j, rays) + 0.5) / rays
-				var at := func(off: float, rr: float, y: float) -> Vector3:
-					return ctr + Vector3(rr * cos(an + off), y, rr * sin(an + off))
-				rim.append(_fp_add(g, bl, at.call(0.0, rad * 0.31, 0.012), 3.0, ctr, rank))
-				var a0 := _fp_add(g, bl, at.call(0.0, rad * 0.2, 0.0), 2.0, ctr, rank)
-				var a1 := _fp_add(g, bl, at.call(-0.32, rad * (0.94 if distant else 0.72), 0.018), 2.0, ctr, rank)
-				var a2 := _fp_add(g, bl, at.call(-0.04, rad, 0.034), 2.0, ctr, rank)
-				var a3 := _fp_add(g, bl, at.call(0.34, rad * (0.94 if distant else 0.74), 0.023), 2.0, ctr, rank)
-				g.idx.append_array([a0, a1, a3] if distant else [a0, a1, a2, a0, a2, a3])
-			# the small golden centre reads as one shape at both distances
-			for ii in range(0, rays, 2):
-				g.idx.append_array([core, rim[ii], rim[ii + 2] if ii + 2 < rays else rim[0]])
+				var first: int = g.pos.size()
+				for o: Array in outline:
+					_fp_add(g, bl, ctr, [2.0, float(k2), rank, float(o[1])], ctr, float(o[0]))
+				for e in outline.size() - 2:
+					g.idx.append_array([first, first + e + 1, first + e + 2])
+			var apex := _fp_add(g, bl, ctr, [3.0, 0.0, 0.0, 0.0], ctr, 0.0)
+			for e in rim_n:
+				_fp_add(g, bl, ctr, [3.0, 0.0, 0.0, 1.0], ctr, float(e))
+			for e in rim_n:
+				g.idx.append_array([apex, apex + 1 + e, apex + 1 + (e + 1) % rim_n])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array(g.pos)
@@ -825,19 +946,19 @@ static func flower_patch(distant: bool) -> ArrayMesh:
 	return mesh
 
 
-static func _fp_add(g: Dictionary, bl: Array, p: Vector3, role: float, ctr := Vector3.ZERO, rank := 0.0) -> int:
+static func _fp_add(g: Dictionary, bl: Array, p: Vector3, c1: Array, ctr := Vector3.ZERO, r := 0.0) -> int:
 	g.pos.append(p)
 	g.c0.append_array(bl)
-	g.c1.append_array([role, clampf(0.48 + 3.8 * (p.x - ctr.x) + 2.7 * (p.z - ctr.z), 0.0, 1.0), rank, 0.0])
-	g.c2.append_array([ctr.x, ctr.y, ctr.z, 0.0])
+	g.c1.append_array(c1)
+	g.c2.append_array([ctr.x, ctr.y, ctr.z, r])
 	return g.pos.size() - 1
 
 
 static func _fp_ribbon(g: Dictionary, bl: Array, a: Vector3, b: Vector3, w: float) -> void:
-	var i := _fp_add(g, bl, a - Vector3(w, 0.0, 0.0), 0.0)
-	_fp_add(g, bl, a + Vector3(w, 0.0, 0.0), 0.0)
-	_fp_add(g, bl, b + Vector3(w * 0.6, 0.0, 0.0), 0.0)
-	_fp_add(g, bl, b - Vector3(w * 0.6, 0.0, 0.0), 0.0)
+	var i := _fp_add(g, bl, a - Vector3(w, 0.0, 0.0), [0.0, 0.0, 0.0, 0.0])
+	_fp_add(g, bl, a + Vector3(w, 0.0, 0.0), [0.0, 0.0, 0.0, 0.0])
+	_fp_add(g, bl, b + Vector3(w * 0.6, 0.0, 0.0), [0.0, 0.0, 0.0, 0.0])
+	_fp_add(g, bl, b - Vector3(w * 0.6, 0.0, 0.0), [0.0, 0.0, 0.0, 0.0])
 	g.idx.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
 
 
@@ -851,6 +972,112 @@ static func grass_follow(node: Node3D, pos: Vector3) -> void:
 	node.set_meta("follow_at", p)
 	if node.has_meta("clear_zones") and p.distance_to(node.get_meta("clear_at", Vector2.INF)) > GRASS_CLEAR_STEP:
 		_grass_clear_near(node, p)
+	var now := Time.get_ticks_msec()
+	if now - _hold_ms >= GRASS_HOLD_STEP or now < _hold_ms:
+		_hold_ms = now
+		_grass_hold_near(node, p)
+
+
+static var _holds: Array = []
+static var _hold_ms := 0
+static var _hold_a := PackedVector4Array()
+static var _hold_b := PackedVector4Array()
+
+
+## Something lying on the grass keeps the blades and flowers down under its footprint, with a short band round it
+## where they come back: a prop for good, a rigid body (a craft part: logs, crates, barrels) only while it rests
+## (asleep or frozen, not held), and only where its bottom lies on the ground (not up on a roof, a table or in her
+## hands). half = the half extents of its box in its own frame, centred on it; Vector3.ZERO: the box of its meshes,
+## taken the first time it is near. Freed nodes drop out by themselves.
+static func grass_hold(n: Node3D, half := Vector3.ZERO) -> void:
+	n.set_meta("grass_hold", AABB(-half, half * 2.0) if half != Vector3.ZERO else AABB())
+	if not _holds.has(n):
+		_holds.append(n)
+
+
+static func _hold_rests(h: Node3D) -> bool:
+	if h is RigidBody3D:
+		var b := h as RigidBody3D
+		return (b.sleeping or b.freeze) and b.get("held") != true
+	return true
+
+
+## The footprint on the ground of a box (local AABB under the node's transform) as an oriented rectangle: centre x, z
+## + its long axis (unit), and half length, half width, the bottom's height.
+static func _hold_rect(xf: Transform3D, box: AABB) -> Array:
+	var c := xf * box.get_center()
+	var hb := box.size * 0.5
+	var ax := [xf.basis.x * hb.x, xf.basis.y * hb.y, xf.basis.z * hb.z]
+	var u := Vector2.ZERO
+	for a: Vector3 in ax:
+		if a.x * a.x + a.z * a.z > u.length_squared():
+			u = Vector2(a.x, a.z)
+	if u.length_squared() < 1e-6:
+		return []
+	u = u.normalized()
+	var v := Vector2(-u.y, u.x)
+	var hu := 0.0
+	var hv := 0.0
+	var hy := 0.0
+	for a: Vector3 in ax:
+		hu += absf(a.x * u.x + a.z * u.y)
+		hv += absf(a.x * v.x + a.z * v.y)
+		hy += absf(a.y)
+	return [Vector4(c.x, c.z, u.x, u.y), Vector4(hu, hv, c.y - hy, 0.0)]
+
+
+static func _grass_hold_near(node: Node3D, p: Vector2) -> void:
+	var near: Array = []
+	var i := _holds.size() - 1
+	while i >= 0:
+		var h = _holds[i]
+		if not is_instance_valid(h):
+			_holds.remove_at(i)
+		elif (h as Node3D).is_inside_tree() and (h as Node3D).is_visible_in_tree() and _hold_rests(h):
+			var g: Vector3 = (h as Node3D).global_position
+			var dd := Vector2(g.x - p.x, g.z - p.y).length_squared()
+			if dd < GRASS_HOLD_R * GRASS_HOLD_R:
+				near.append([dd, h])
+		i -= 1
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var pa := PackedVector4Array()
+	var pb := PackedVector4Array()
+	for e: Array in near:
+		if pa.size() >= GRASS_HOLD_MAX:
+			break
+		var h: Node3D = e[1]
+		var box: AABB = h.get_meta("grass_hold", AABB())
+		if box.size == Vector3.ZERO:
+			box = _hold_mesh_box(h)
+			h.set_meta("grass_hold", box)
+			if box.size == Vector3.ZERO:
+				continue
+		var r := _hold_rect(h.global_transform, box)
+		if not r.is_empty():
+			pa.append(r[0])
+			pb.append(r[1])
+	if pa == _hold_a and pb == _hold_b and node.has_meta("hold_set"):
+		return
+	_hold_a = pa
+	_hold_b = pb
+	node.set_meta("hold_set", true)
+	for k in node.get_child_count():
+		var mi := node.get_child(k) as MultiMeshInstance3D
+		if mi and mi.material_override is ShaderMaterial:
+			var m := mi.material_override as ShaderMaterial
+			m.set_shader_parameter("press_a", pa)
+			m.set_shader_parameter("press_b", pb)
+			m.set_shader_parameter("press_n", pa.size())
+
+
+## The box of a node's meshes in its own frame (a prop handed over without its size).
+static func _hold_mesh_box(h: Node3D) -> AABB:
+	var box := AABB()
+	var inv := h.global_transform.affine_inverse()
+	for vi in h.find_children("*", "VisualInstance3D", true, false):
+		var b: AABB = (inv * (vi as VisualInstance3D).global_transform) * (vi as VisualInstance3D).get_aabb()
+		box = b if box.size == Vector3.ZERO else box.merge(b)
+	return box
 
 
 ## Where grass does not grow or stays short (render/grass.gdshader, web grass.js gGround). zones = Array of:
@@ -994,8 +1221,8 @@ static func grass_clear_at(zones: Array, x: float, z: float, ground: float, fld 
 					var vil := Vector4(c.x, c.y, float(zn.r0), float(zn.r1))
 					var fw := paddy_farm(Vector2(x, z), ground, float(fld.slope), float(fld.road), float(fld.river), vil, c)
 					var pl := plot_at(x, z)
-					if PADDY_CROPS and (pl.kind == "young" or pl.kind == "ripe") and paddy_farm(Vector2(x, z), ground,
-							float(fld.slope), float(fld.road), float(fld.river), vil, PADDY_SHRINE) > 0.33:
+					if PADDY_CROPS and (pl.kind == "young" or pl.kind == "ripe") and minf(fw, paddy_farm(Vector2(x, z), ground,
+							float(fld.slope), float(fld.road), float(fld.river), vil, PADDY_SHRINE)) > 0.33:
 						pass   # rice: the shader gathers the blades on the hills (count as 1)
 					elif fw > 0.5:
 						amt *= (0.0 if pl.kind != "vegetable" else (1.0 if pl.rows >= 0.45 else 0.0) * (1.0 - pl.dike * 0.7))
@@ -1121,6 +1348,7 @@ static func world_material(row: Dictionary) -> Material:
 	set_knobs(m, surface_of(tag, textured, see_through, nm), lk, nm)
 	set_world_surface(m, tag, textured, see_through, nm, lk)
 	m.set_shader_parameter("season_snow", 1.0)   # the story's winter lies on the baked world (systems/look/seasons.gd)
+	_weather(m, surface_of(tag, textured, see_through, nm))
 	if str(row.get("name", "")) == "flora-fields":
 		_set_fields(m)
 	if str(row.get("season", "")) == "trunk":
@@ -1509,7 +1737,32 @@ static func _world_texture(id: int) -> Texture2D:
 
 ## The terrain look for the baked island: render/terrain.gdshader over the bake's data texture (terrain/
 ## data_rgba16f.bin: height, footpath m, river m, wall shade) covering rect (x0, z0, w, d).
+## A world toon material weathers by its surface kind (WEATHER; data/quality.json "weathering", off on low: two more
+## reads per wall pixel);
+## the painted kind also finds its window glass (render/toon.gdshader glass_k).
+static func _weather(m: ShaderMaterial, kind: String) -> void:
+	var wk := float(WEATHER.get(kind, 0.0))
+	if wk <= 0.0 or (G != null and not bool(G.quality.get("weathering", true))):
+		return
+	m.set_shader_parameter("weather_k", wk)
+	if kind == "paint":
+		m.set_shader_parameter("glass_k", 1.0)
+	if _ground:
+		m.set_shader_parameter("ground_field", _ground)
+		m.set_shader_parameter("ground_rect", _ground_rect)
+	_weathered.append(weakref(m))
+
+
 static func terrain_material(field: Texture2D, rect: Vector4) -> ShaderMaterial:
+	if field:
+		_ground = field
+		_ground_rect = rect
+		for w in _weathered:
+			var wm = w.get_ref()
+			if wm is ShaderMaterial:
+				wm.set_shader_parameter("ground_field", field)
+				wm.set_shader_parameter("ground_rect", rect)
+		_weathered = _weathered.filter(func(w): return w.get_ref() != null)
 	var m := ShaderMaterial.new()
 	m.shader = shader("terrain")
 	m.set_shader_parameter("look_noise", noise())

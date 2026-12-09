@@ -16,6 +16,7 @@ uniform vec3 flash = vec3(0.0);
 uniform float tone_exp = 1.05;
 uniform float tone_ct = 1.13;
 uniform float tone_sat = 1.03;
+uniform float tone_pow = 1.0;
 uniform float sat = 1.24;
 uniform float vib = 0.55;
 uniform float knee = 0.3;
@@ -38,6 +39,7 @@ vec3 agx(vec3 c) {
 	c = (log2(max(c, vec3(1e-10))) + 12.47393) / 16.499999;
 	c = clamp(0.606 + (c - 0.606) * tone_ct, 0.0, 1.0);
 	c = agx_sig(c);
+	c = pow(max(c, vec3(0.0)), vec3(tone_pow));
 	c = mix(vec3(lum(c)), c, tone_sat);
 	c = AGX_OUT * c;
 	c = FROM2020 * pow(max(c, vec3(0.0)), vec3(2.2));

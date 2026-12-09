@@ -295,8 +295,14 @@ func _lift(at: Vector3, R: float, top: float, H: float) -> void:
 			P.vel.y = 0.0
 
 
-## n small rock chunks flung from p (short-lived physics debris on their own layer: they never block her)
+## n small rock chunks flung from p (physics debris on their own layer: they never block her). With the physics system
+## they come from its pool (convex Jolt bodies that settle, lie and sink away); without it, one body each.
 func debris(p: Vector3, n: int, size: float, mat: Material = null) -> void:
+	var ph = G.sys("physics")
+	if ph and ph.has_method("rocks"):
+		var col: Color = Color("3a2a22") if mat != null and mat == _meteor_mat else Color(0.55, 0.52, 0.48)
+		if ph.rocks(p, n, size, {"color": col}) > 0:
+			return
 	if _debris_mesh == null:
 		_debris_mesh = SphereMesh.new()
 		_debris_mesh.radius = 1.0

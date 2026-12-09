@@ -25,6 +25,20 @@ var strength := 1.0            # the heroine's: GIRL_STRENGTH (or -- --demeanor=
 var reach := {"R": null, "L": null, "FR": null, "FL": null}
 ## idle hands-together target in front of her (world), set by the Actor; weight in w.idle * clasp
 var clasp := 0.0
+## her skirt / coat at rest round the hips (Actor._cloth_envelope): horizontal radius per height band and sector.
+## Standing and walking, a hand inside it is moved out onto the cloth.
+var cloth_env := PackedFloat32Array()
+const ENV_TOP := 0.12      # m above the hips: the first band
+const ENV_DY := 0.04       # m per band
+const ENV_NB := 14         # bands, down to 0.44 m below the hips
+const ENV_NS := 12         # sectors round the hips
+const HAND_CLEAR := 0.05   # m: the hand's half thickness and what it holds (a wand's butt), outside the cloth
+const HAND_REACH := 0.05   # m: from the wrist to the middle of the hand
+## her hat's brim (Actor._hat_brim): Vector2(radius, rim height above the head bone); zero without a hat. A hand near
+## the brim's height and inside its radius (a wand raised by the head) is moved out past the rim.
+var hat := Vector2.ZERO
+const BRIM_BAND := Vector2(-0.3, 0.3)   # m: hand heights round the rim where the forearm or a held wand would cross it
+const BRIM_CLEAR := 0.06                # m: past the rim (the hand, the wand's thickness and the rim's own droop)
 
 var _b := {}
 var _ok := false
@@ -66,6 +80,14 @@ func _process_modification_with_delta(dt: float) -> void:
 	_t += dt
 	if style == "girl":
 		_girl(sk, dt)
+		if not cloth_env.is_empty():
+			var k := clampf(w.idle + w.walk, 0.0, 1.0)
+			if k > 0.01:
+				_hand_off_cloth(sk, _b.armR, _b.foreR, _b.handR, k)
+				_hand_off_cloth(sk, _b.armL, _b.foreL, _b.handL, k)
+		if hat.x > 0.0 and _b.head >= 0:
+			_hand_off_brim(sk, _b.armR, _b.foreR, _b.handR)
+			_hand_off_brim(sk, _b.armL, _b.foreL, _b.handL)
 	var inv := sk.global_transform.affine_inverse()
 	for side in ["R", "L"]:
 		var r = reach[side]
@@ -156,6 +178,69 @@ func _girl(sk: Skeleton3D, dt: float) -> void:
 		var k := clasp * wi
 		_two_bone(sk, _b.armR, _b.foreR, _b.handR, _gpos(sk, _b.handR).lerp(base + Vector3(-0.035, 0, 0), k))
 		_two_bone(sk, _b.armL, _b.foreL, _b.handL, _gpos(sk, _b.handL).lerp(base + Vector3(0.035, 0.01, 0.015), k))
+
+
+# ---- hands off the cloth -------------------------------------------------------------------------------------------
+
+## cloth_env cell of a point relative to the hips (rest frame: +Y up, +Z her front), or -1 outside the bands
+static func env_index(d: Vector3) -> int:
+	var b := int(floor((ENV_TOP - d.y) / ENV_DY))
+	if b < 0 or b >= ENV_NB:
+		return -1
+	var s := int(floor((atan2(d.x, d.z) + PI) / TAU * ENV_NS)) % ENV_NS
+	return b * ENV_NS + s
+
+
+## The cloth's radius at a point (the cell and its neighbours, so a hand between two cells clears both)
+func _env_r(d: Vector3) -> float:
+	var r := 0.0
+	var a0 := atan2(d.x, d.z)
+	for iy in 3:
+		for ia in 3:
+			var a := a0 + (ia - 1) * 0.5 * TAU / ENV_NS
+			var i := env_index(Vector3(sin(a), d.y + (iy - 1) * 0.5 * ENV_DY, cos(a)))
+			if i >= 0:
+				r = maxf(r, cloth_env[i])
+	return r
+
+
+## A hand whose middle is inside the cloth's rest shape (in the hips' frame, so it turns with her) is moved straight
+## out to HAND_CLEAR past it, by weight k.
+func _hand_off_cloth(sk: Skeleton3D, arm: int, fore: int, hand: int, k: float) -> void:
+	var hips := sk.get_bone_global_pose(_b.hips)
+	var hx := sk.get_bone_global_pose(hand)
+	var dir := (hx.origin - _gpos(sk, fore)).normalized()
+	var m := hips.affine_inverse() * (hx.origin + dir * HAND_REACH)
+	var rest_hips := sk.get_bone_global_rest(_b.hips)
+	m = rest_hips.basis * m   # the hips' pose frame -> rest-frame axes (+Y up, +Z front)
+	var r := Vector2(m.x, m.z).length()
+	var need := _env_r(m) + HAND_CLEAR - r
+	if need <= 0.0 or r < 1e-4:
+		return
+	var out := hips.basis * (rest_hips.basis.inverse() * Vector3(m.x / r, 0.0, m.z / r))
+	_two_bone(sk, arm, fore, hand, hx.origin + out.normalized() * need * k)
+
+
+## A hand in the brim's band and inside its radius is moved straight out (in the brim's plane) past the rim.
+func _hand_off_brim(sk: Skeleton3D, arm: int, fore: int, hand: int) -> void:
+	var head := sk.get_bone_global_pose(_b.head)
+	var up := head.basis.y.normalized()
+	var c := head.origin + up * hat.y
+	var hx := sk.get_bone_global_pose(hand)
+	var m := hx.origin + (hx.origin - _gpos(sk, fore)).normalized() * HAND_REACH
+	var v := m - c
+	var ax := v.dot(up)
+	if ax < BRIM_BAND.x or ax > BRIM_BAND.y:
+		return
+	var rad := v - up * ax
+	var r := rad.length()
+	var need := hat.x + BRIM_CLEAR - r
+	if need <= 0.0:
+		return
+	# fade in over the band's edges, so a hand passing by is moved smoothly
+	var k := clampf(minf(ax - BRIM_BAND.x, BRIM_BAND.y - ax) / 0.08, 0.0, 1.0)
+	var out := rad / r if r > 1e-4 else head.basis.z.normalized()
+	_two_bone(sk, arm, fore, hand, hx.origin + out * need * k)
 
 
 # ---- IK (web rig.js twoBoneTo / legTwoBone), skeleton space --------------------------------------------------------

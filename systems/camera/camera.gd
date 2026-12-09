@@ -24,6 +24,11 @@ const SOLID_MASK := 1
 const NEAR_FLORA := 1.5
 const NEAR_SOLID := 0.6
 const NEAR_CAST := 0.45   # her and the cast (cel): the hat brim or a passer-by right at the lens
+## Composed shots (trailer rig, story cinematics, tracks) keep their foreground, but what is right at the lens still
+## goes: a tree crown or a door jamb the camera passes through, the inside of her hat brim.
+const LENS_FLORA := 0.55
+const LENS_SOLID := 0.35
+const LENS_CAST := 0.3
 
 var cam: Camera3D
 var yaw := 0.0
@@ -77,7 +82,7 @@ func setup() -> void:
 	_sq.shape = _lens
 	_sq.collision_mask = SOLID_MASK
 	_sq.margin = 0.01
-	_near(false)
+	_near(0)
 	var inp = G.sys("input")
 	if inp and inp.has_method("setting"):
 		_settings({"sens": inp.setting("sens", 1.0), "invertY": inp.setting("invertY", false)})
@@ -178,12 +183,18 @@ func _floor_at(P, x: float, z: float, top: float) -> float:
 	return float(w.height_at(x, z)) if w and w.has_method("height_at") else P.ground_y_at(x, z, top)
 
 
-## The world shaders' near fade (mv_near): on while this follow camera frames her, off for rig / cinematic / free shots.
-func _near(on: bool) -> void:
-	if int(on) == _near_on:
+## The world shaders' near fade (mv_near): mode 1 while this follow camera frames her; 2 (the lens only) for rig,
+## cinematic and track shots; 0 off for the free camera.
+func _near(mode: int) -> void:
+	if mode == _near_on:
 		return
-	_near_on = int(on)
-	RenderingServer.global_shader_parameter_set("mv_near", Vector4(1.0 if on else 0.0, NEAR_FLORA, NEAR_SOLID, NEAR_CAST))
+	_near_on = mode
+	var v := Vector4(0.0, NEAR_FLORA, NEAR_SOLID, NEAR_CAST)
+	if mode == 1:
+		v.x = 1.0
+	elif mode == 2:
+		v = Vector4(1.0, LENS_FLORA, LENS_SOLID, LENS_CAST)
+	RenderingServer.global_shader_parameter_set("mv_near", v)
 
 
 func _process(rdt: float) -> void:
@@ -191,20 +202,20 @@ func _process(rdt: float) -> void:
 		return
 	if rig is Callable and rig.is_valid() and rig.call(cam, rdt):
 		forward = -cam.global_transform.basis.z
-		_near(false)
+		_near(2)
 		return
 	var inp = G.sys("input")
 	var look: Vector2 = inp.take_look() if inp else Vector2.ZERO
 	var sens: float = SENS * _sens
 	var ymul := -1.0 if _invert_y else 1.0
 	if free_fly:
-		_near(false)
+		_near(0)
 		_free_fly(rdt, look, sens)
 		return
 	var P = G.sys("player")
 	if not (P is PlayerSystem) or P.body == null:
 		return
-	_near(track == null and _cine == null)
+	_near(1 if track == null and _cine == null else 2)
 	if track is Vector3:
 		var at: Vector3 = P.visual_pos
 		cam.global_position = at + track

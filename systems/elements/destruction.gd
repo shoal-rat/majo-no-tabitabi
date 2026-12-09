@@ -198,7 +198,15 @@ func throw_earth(x: float, y: float, z: float, n: int, o: Dictionary = {}) -> in
 	var opts := {"count": m, "speed": o.get("speed", 7.0), "up": o.get("up", 7.0), "stones": o.get("stones", 0.25),
 		"sods": o.get("sods", 0.25), "scale": o.get("size", 1.0), "spread": o.get("spread", 1.0), "soil": SOIL,
 		"sod": SOD, "stone": STONE}
-	fx.burst("earth", Vector3(x, y + 0.35, z), opts)
+	# near the camera the clods, sods and stones are Jolt bodies (systems/physics): they land, roll and lie on the
+	# ground a while; the fx burst then only adds its pebbles
+	var ph = G.sys("physics")
+	var at := Vector3(x, y + 0.35, z)
+	if ph and ph.has_method("throw_earth") and ph.near_camera(at):
+		ph.throw_earth(at, m, {"speed": opts.speed, "up": opts.up, "stones": opts.stones, "sods": opts.sods,
+			"size": opts.scale, "spread": opts.spread, "soil": SOIL, "sod": SOD, "stone": STONE})
+		opts["chunks"] = false
+	fx.burst("earth", at, opts)
 	st.debris += m
 	return m
 

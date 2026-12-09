@@ -44,6 +44,7 @@ uniform bool has_lawn_tex = false;
 
 varying vec3 v_wp;
 varying vec3 v_wn;
+varying float v_lawn;   // r18: how much of the fragment is open lawn, for its shade in light()
 
 // web terrain/shader.js C (linear)
 const vec3 GRAVEL_W = vec3(0.624, 0.5647, 0.4508);
@@ -433,6 +434,7 @@ void fragment() {
 	float grassy = (1.0 - path) * (1.0 - clamp(bank, 0.0, 1.0)) * (1.0 - rock) * (1.0 - farm_k) * (1.0 - plaza_m)
 		* smoothstep(-1.5, 0.0, h) * (1.0 - bare);
 	c *= mix(1.0, 0.55 + 0.45 * dn_acc.b, 0.5 * det_k * grassy);
+	v_lawn = grassy;
 	c *= mix(vec3(1.0), mix(ROOT_SHADE, mix(vec3(1.0), GRASS_TOP, 0.6), smoothstep(3.0, 32.0, dist)), grassy);
 	// frost on the lawn near the eye lies in the blades' shade (the web's frosted carpet shows dark slate between white
 	// tips there, its blades' shadow map; the client's grass casts none, so a white ground glared between the blades)
@@ -520,13 +522,19 @@ void light() {
 		float inc = clamp(ndl, 0.0, 1.0);
 		float planes = 0.27 + 0.32 * smoothstep(0.16, 0.35, inc) + 0.41 * smoothstep(0.57, 0.79, inc);
 		DIFFUSE_LIGHT += LIGHT_COLOR * (lit * mix(0.17 + 0.83 * inc, planes, 0.62) + (1.0 - lit) * soft * 0.075 * sh) / PI;
-		// the web's rim toward the sun (terrain look rim 0.3): ground seen at a grazing angle pales toward the light
+		// the rim toward the sun (the web's terrain look rim 0.3, 35 % white; r17: 0.12, 15 %, the web's paled the ground):
+		// ground seen at a grazing angle brightens toward the light
 		float ndv = clamp(dot(N, V), 0.0, 1.0);
 		float fres = (1.0 - ndv) * (1.0 - ndv); fres *= fres;
 		float back = 0.4 + 0.6 * clamp(dot(-V, L), 0.0, 1.0);
-		SPECULAR_LIGHT += LIGHT_COLOR * mix(ALBEDO, vec3(1.0), 0.35) * (1.7 * 0.3 * fres * clamp(ndl * 0.6 + 0.55, 0.0, 1.0) * back * sh * mv_light.z) / PI;
+		SPECULAR_LIGHT += LIGHT_COLOR * mix(ALBEDO, vec3(1.0), 0.15) * (1.7 * 0.12 * fres * clamp(ndl * 0.6 + 0.55, 0.0, 1.0) * back * sh * mv_light.z) / PI;
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz);
-		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) / PI;
+		// lawn out of the sun (r18): the open sky's blue on the blades and a slow value drift, so a verge in a wall's
+		// shadow reads as cool shaded grass rather than a flat green (its albedo has no blue for the sky fill to tint)
+		float shade = (1.0 - lit) * v_lawn;
+		float drift = shade > 0.0 ? texture(look_noise, v_wp.xz * 0.09 + 0.17).g : 0.5;
+		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * (1.0 - shade * (0.2 - (drift - 0.5) * 0.4)) / PI;
+		SPECULAR_LIGHT += mv_hemi_sky * mv_shadow_tint * (0.08 + 0.07 * drift) * shade / PI;
 	} else {
 		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(ndl * 0.75 + 0.25, 0.0, 1.0) / PI;
 		DIFFUSE_LIGHT += e * mv_roll_k(e * ALBEDO, 0.9, 1.6);

@@ -21,6 +21,16 @@ func run(t) -> void:
 		t.ok(tiers.get(name, {}).has("render_scale"), name + " has render_scale")
 	t.eq(Look.kind_of("Face"), "face", "face part kind")
 	t.eq(Look.kind_of("Hair_01"), "hair", "hair part kind")
+	# what each cloth part is made of (r17 surfaces): the finish first, else the part's name
+	for pr in [["cloth_traveller_wool", "wool", "wool"], ["cloth_witch_hat", "wool", "felt"], ["cloth_fran_hat", "woven", "felt"],
+			["cloth_fran_hatRibbon", "woven", "silk"], ["cloth_fran_coat", "woven", "wool"], ["cloth_fran_sole", "woven", "leather"],
+			["cloth_elaina_ankle", "leather", "leather"], ["cloth_fran_metal", "brass", "metal"], ["cloth_exam_gem", "glass", "glass"],
+			["cloth_fran_blouse", "woven", "cotton"], ["cloth_traveller_linen", "linen", "cotton"], ["Ribbon", "", "silk"],
+			["cloth_Journey_birch_broom", "", ""], ["", "", ""]]:
+		t.eq(Look.surf_of(pr[0], pr[1]), pr[2], "%s is %s" % [pr[0], pr[2]])
+	var dt := Look.char_detail()
+	t.ok(dt != null and dt.get_width() == 256 and dt.get_image().has_mipmaps(),
+		"the cloth relief map loads with mips (regenerate: node tools/look/gen-char-detail.mjs)")
 
 	# a plain StandardMaterial3D box becomes a toon shader material
 	var root := Node3D.new()
@@ -136,6 +146,26 @@ func run(t) -> void:
 	var none_m = Look.world_material({"id": 5, "type": "MeshToonMaterial", "color": "#ffffff", "userData": {"surface": "none"}})
 	var ns = none_m.get_shader_parameter("surf")
 	t.ok(ns is Vector4 and ns.x < 0.0 and is_equal_approx(ns.y, 0.6), "a \"none\" row keeps the colour drift alone (got %s)" % str(ns))
+	# round 17: the surface library with the material grain, and the built world's weathering (wall foot, streaks) on
+	# the ground the terrain material hands over, also to materials made before it; none on cloth, none on low
+	t.ok(str(Look.surfaces().resource_path).ends_with("surfaces_rich.png"), "the rich surface library is the one in use")
+	var plaster_m = Look.world_material({"id": 26, "type": "MeshToonMaterial", "color": "#ffffff", "vertexColors": true, "userData": {"surface": "plaster"}})
+	var cloth_m = Look.world_material({"id": 10, "type": "MeshToonMaterial", "color": "#ffffff", "vertexColors": true, "userData": {"surface": "cloth"}})
+	var low := not bool(g.quality.get("weathering", true))
+	t.ok(low or is_equal_approx(float(plaster_m.get_shader_parameter("weather_k")), 1.0), "a baked plaster row weathers")
+	t.ok(cloth_m.get_shader_parameter("weather_k") == null or float(cloth_m.get_shader_parameter("weather_k")) == 0.0, "... cloth does not")
+	var gimg := Image.create(4, 4, false, Image.FORMAT_RGBAH)
+	var gtex := ImageTexture.create_from_image(gimg)
+	var grect := Vector4(-2560, -2560, 5120, 5120)
+	var prev_ground = Look._ground
+	var prev_rect = Look._ground_rect
+	Look.terrain_material(gtex, grect)
+	t.ok(low or (plaster_m.get_shader_parameter("ground_field") == gtex and plaster_m.get_shader_parameter("ground_rect") == grect),
+		"the terrain's data texture reaches a weathered material made before it")
+	if prev_ground:
+		Look.terrain_material(prev_ground, prev_rect)
+	t.ok(FileAccess.get_file_as_string("res://render/toon.gdshader").contains("* (1.0 - 0.4 * v_foot)"), "the wall foot loses sky light")
+	t.ok(FileAccess.get_file_as_string("res://render/post.gdshader").contains("pow(max(c, vec3(0.0)), vec3(tone_pow))"), "the post pass takes the AgX look power")
 	var tex_m = Look.world_material({"id": 38, "type": "MeshToonMaterial", "color": "#edd2aa", "map": 0, "userData": {}})
 	var xs = tex_m.get_shader_parameter("surf")
 	t.ok(xs == null or (xs is Vector4 and xs.y <= 0.0), "a textured row carries no detail (got %s)" % str(xs))
@@ -221,6 +251,18 @@ func run(t) -> void:
 		t.ok(face != null and absf(float(face.next_pass.get_shader_parameter("weight")) - 0.45) < 1e-3, "face ink 0.45")
 		var coat: ShaderMaterial = mat_of.call("traveller_coat")
 		t.ok(coat != null and absf((coat.get_shader_parameter("cel_g") as Vector4).z - 2.0) < 1e-3, "wardrobe cloth takes its own shade hue")
+		# r17 surfaces: the coat is wool with its twill on its own UVs, the boots leather, the brass metal, the hat felt
+		t.ok(coat != null and int(coat.get_shader_parameter("surf")) == 1, "her coat is wool")
+		var ck = coat.get_shader_parameter("surf_k") if coat else null
+		t.ok(ck is Vector4 and (ck as Vector4).x > 1.0 and (ck as Vector4).x < 5000.0 and coat.get_shader_parameter("detail_tex") == Look.char_detail(),
+			"the coat's twill is laid on its UVs at a size in metres (repeats %s)" % [str(ck)])
+		var boot: ShaderMaterial = mat_of.call("elaina_ankle")
+		t.ok(boot != null and int(boot.get_shader_parameter("surf")) == 5, "her boots are leather")
+		var brass: ShaderMaterial = mat_of.call("elaina_metal")
+		t.ok(brass != null and int(brass.get_shader_parameter("surf")) == 6, "her buttons and brooch are metal")
+		t.ok(hat != null and int(hat.get_shader_parameter("surf")) == 2, "her hat is felt")
+		t.ok(hair != null and int(hair.get_shader_parameter("surf")) == 0 and face != null and int(face.get_shader_parameter("surf")) == 0,
+			"hair and face keep their own shading (no cloth surface)")
 		t.ok(e.find_child("cel_head", true, false) != null, "the head frame follows the rig")
 		t.root.add_child(e)
 		await t.frames(2)
@@ -340,6 +382,26 @@ func run(t) -> void:
 		return
 	var ring: ShaderMaterial = (grass.get_child(0) as MultiMeshInstance3D).material_override
 	t.eq((grass.get_meta("clear_zones", []) as Array).size(), zones.size(), "the rings hold every zone")
+	# the blades (web grass.js patchGeometry): soft clumps with their distance from the clump centre (cR), 1 in 5 loose, a
+	# quarter of those basal leaves; the web's blade levels (widths 1 / .72 / .4 at t 0 / .42 / .76, then the tip)
+	var pm: ArrayMesh = Look.grass_patch(0.8, 1040, 3)
+	var pa := pm.surface_get_arrays(0)
+	var pv: PackedVector3Array = pa[Mesh.ARRAY_VERTEX]
+	var puv: PackedVector2Array = pa[Mesh.ARRAY_TEX_UV]
+	var n_loose := 0
+	var n_basal := 0
+	var max_cr := 0.0
+	for b in 1040:
+		var ky: float = pv[b * 7].y
+		n_loose += 1 if ky < -0.5 else 0
+		n_basal += 1 if ky < -1.5 else 0
+		max_cr = maxf(max_cr, ky)
+	t.ok(n_loose > 160 and n_loose < 260, "about 1 in 5 blades loose (%d of 1040)" % n_loose)
+	t.ok(n_basal > 30 and n_basal < 90, "about 28 %% of those basal leaves (%d)" % n_basal)
+	t.ok(max_cr > 0.95 and max_cr <= 1.0, "clumped blades carry cR 0..1 (max %.2f)" % max_cr)
+	t.eq([puv[0], puv[3], puv[4], puv[6]], [Vector2(-1.0, 0.0), Vector2(0.72, 0.42), Vector2(-0.4, 0.76), Vector2(0.0, 1.0)],
+		"the web's blade levels")
+	t.eq(ring.get_shader_parameter("segs"), 3.0, "the near ring's blades have 3 segments (the rice keeps k / segs)")
 	# the meadow's wild flower sprays (web meadowFlowers.js) ride on the grass rings: wedges of each flower ring, the
 	# same ground rules (they get the zones too), one spray per cell
 	var fl: Array = []
@@ -353,7 +415,7 @@ func run(t) -> void:
 	t.ok(fm != null and fm.get_shader_parameter("flowers") == true and fm.shader == Look.shader("grass"),
 		"a flower ring is the grass shader in its flower mode")
 	t.eq([Look.flower_patch(false).get_faces().size() > 0, (Look.flower_patch(false).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(),
-		(Look.flower_patch(true).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()], [true, 452, 180],
+		(Look.flower_patch(true).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()], [true, 632, 138],
 		"a near spray has 4 stems, leaves and 3 heads (452 vertices), a far one 3 stems and 2 heads (180), as the web")
 	Look.grass_follow(grass, Vector3(2220.0, 19.0, 60.0))
 	t.eq(ring.get_shader_parameter("clear_n"), 1, "at home the shader tests only the home's floor")

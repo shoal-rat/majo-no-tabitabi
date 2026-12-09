@@ -204,6 +204,9 @@ All from the web (main 2.1.0); the test files check the ones marked ✓.
 - Damage pipeline (`damage`): iframes → `damage_scale` → shade light → exposed ×1.5 → ward routing (the countering
   element ×2 into the ward, a matching reaction ×2, a fusion ×3, cap 360) → filters → knockback and flinch → statuses
   → rally / phase 2 → kill. Charm hits count ×0.6 on poise, heavy ×1.8, shatter ×2, a reaction ×1.6 ✓.
+- Knockback is an impulse (docs/systems/physics.md): the web's Δv is for a wolf-sized foe (r .55, h 1); others get
+  it × their mass ratio within .6–1.4. A knocked or leaping foe stops against walls and trunks (`wall_hit`: a ray
+  from its waist along the tick's slide, bounce .25).
 - Pacing ✓: rally at 40 % hp (elites 50 %, named 33 %), phase 2 at 66 %, perfect guard 0.25 s, dodge read 0.45 s,
   parry opens the attacker 2.2 s, a read 1.8 s. Camps hit at ×0.6 (`CAMP_K`).
 - Foe bolts ✓: guard radius 1.45 m + the shot's radius, reflect within 0.25 s of raising the guard, else block.

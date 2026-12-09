@@ -320,6 +320,11 @@ func hurl(c: Dictionary) -> void:
 	if h.body:
 		var b: RigidBody3D = h.body
 		b.linear_velocity = d * HURL_SPEED + Vector3(0, 2, 0)
+		# a hurled thing tumbles end over end (spin across the throw) and sweeps its path while fast (34 m/s is
+		# .57 m a physics tick: without continuous collision it could pass through a thin wall or a foe's shield)
+		var side := d.cross(Vector3.UP)
+		b.angular_velocity = (side.normalized() if side.length_squared() > 1e-4 else Vector3.RIGHT) * -6.0 + d * 1.5
+		b.continuous_cd = true
 		b.sleeping = false
 	else:
 		if thing.get("vel") is Vector3:
@@ -342,6 +347,8 @@ func _update_thrown(dt: float) -> void:
 		if b == null or not is_instance_valid(b) or th.t > 2.5:
 			if th.trail != null and th.trail.has_method("stop"):
 				th.trail.stop()
+			if th.body and b != null and is_instance_valid(b) and b is RigidBody3D:
+				(b as RigidBody3D).continuous_cd = false
 			thrown.remove_at(i)
 			continue
 		var bp: Vector3 = b.global_position if th.body else b.pos
@@ -360,6 +367,18 @@ func _update_thrown(dt: float) -> void:
 				continue
 			th.hit[r] = true
 			var dmg := roundf(clampf(10.0 + mass * 0.7, 14.0, 70.0) * clampf(sp / 25.0, 0.6, 1.4))
+			if th.body and r.get("foe") is Object:
+				# it strikes the foe and rebounds (momentum shared: a light crate bounces back off a heavy foe)
+				var fo = r.foe
+				var fm := 80.0
+				var ph = G.sys("physics")
+				if ph and fo.get("radius") != null and fo.get("height") != null:
+					fm = ph.foe_mass(float(fo.radius), float(fo.height))
+				var nrm: Vector3 = vel.normalized()
+				var vn := vel.dot(nrm)
+				var e := 0.3
+				var after := vn * (mass - e * fm) / (mass + fm)
+				(b as RigidBody3D).linear_velocity = vel + nrm * (after - vn) + Vector3(0, 2.0, 0)
 			E.apply("moon", bp, rad + 0.4, 1.0, {"source": th.caster, "team": th.team, "damage": dmg, "heavy": true, "no_ground": true,
 				"spell": "moon", "kind": "spell"})
 			S.burst("hit_moon", bp, {"scale": 1.3})

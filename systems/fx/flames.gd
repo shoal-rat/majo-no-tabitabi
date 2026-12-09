@@ -26,7 +26,9 @@ class Flames:
 		set(v):
 			if _mm:
 				_mm.visible_instance_count = clampi(v, 0, _max)
-				_mmi.visible = _mm.visible_instance_count > 0   # nothing to draw: no draw call
+				# a scene teardown can free the node before the handle is removed
+				if is_instance_valid(_mmi):
+					_mmi.visible = _mm.visible_instance_count > 0   # nothing to draw: no draw call
 
 	## layer -1: picked by the seed (0 back, 1 middle, 2 front); aspect 0: the height follows the strength, else
 	## height = size x aspect (the web's tongue w, h)
@@ -44,7 +46,8 @@ class Flames:
 		_mm.set_instance_custom_data(i, Color(clampf(strength, 0.0, 1.5), float(i % 97) / 97.0, float(layer + 1), aspect))
 		if i >= _mm.visible_instance_count:
 			_mm.visible_instance_count = i + 1
-			_mmi.visible = true
+			if is_instance_valid(_mmi):
+				_mmi.visible = true
 
 	## the web's other card kinds in the same draw (fx_flame.gdshader header): kind EMBER / SMOKE loops at `pos` (the
 	## source's foot), `heat` = ember heat or smoke density (0 hides), `a` = (spread m, rise m, puff size m), `b` = (wind
@@ -62,7 +65,8 @@ class Flames:
 		_mm.set_instance_custom_data(i, Color(maxf(heat, 0.0), seed, float(kind), 0.0))
 		if i >= _mm.visible_instance_count:
 			_mm.visible_instance_count = i + 1
-			_mmi.visible = true
+			if is_instance_valid(_mmi):
+				_mmi.visible = true
 
 	func remove() -> void:
 		if removed:
