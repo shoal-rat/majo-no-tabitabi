@@ -2,7 +2,10 @@
 // setup fields: name, hour, cam [x,y,z], look [x,y,z], abs (y absolute, else over heightAt), fov,
 //   story [quest, webStep, clientStep?], weather 'story' | {cover, rain} (default calm: rain 0, cloud .3),
 //   hero [x,y?,z] (teleport here instead of 7 m behind the camera), npc {id, face, d, h, lh, side},
-//   cast {el, form, hero [x,z], yaw, ahead, at [s of game time,...], drop (m: fall onto the point)}, fly {...}
+//   cast {el, form, hero [x,z], yaw, ahead, at [s of game time,...], drop (m: fall onto the point)}, fly {...; end [x,z]:
+//   read by probe.gd only, the end of flight this capture logs}
+// out[name].wTime: the water's clock at the shot (s), logged by shoot.sh; a row's wtime field carries it to probe.gd,
+//   which holds the client's water clock there (the web's clock runs: nothing here changes how a frame is taken)
 const st = document.createElement('style'); st.textContent = '#ui{visibility:hidden!important;opacity:0!important}'; document.head.appendChild(st);
 const u0 = G.cam.update.bind(G.cam);
 let FOV = 50;
@@ -22,7 +25,8 @@ const wx = () => {
 const V = G.camera.position.constructor;
 // freeze game time while the screenshot is taken: T.shot round-trips through CDP while the game runs on, and a shot
 // asked for at 0.3 s of a heavy cast lands up to ~1 s later (r11: the 0.3 s fire rows were really ~1.2 s)
-const shot = async (n) => { const s = G.time.scale; G.time.scale = 0; try { await T.frames(1); await T.shot(n); } finally { G.time.scale = s; } };
+let shotW = null;   // the water's clock (wTime) in the last shot
+const shot = async (n) => { const s = G.time.scale; G.time.scale = 0; try { await T.frames(1); shotW = +(G.water?.uniforms?.wTime?.value ?? -1).toFixed(3); await T.shot(n); } finally { G.time.scale = s; } };
 // the tracked face box of an NPC row (r12; client: probe.gd _face_box): the eyes' midpoint (J_Adj_L/R_FaceEye) lowered
 // 4.5 cm, w = 1.0 and h = 0.5 times the eyes' projected spacing, projected through the view camera (T.viewCam gives
 // G.camera back to the game between frames, so a clone is posed at the view)
@@ -45,6 +49,7 @@ const out = { log: [] };
 const H = (x, z) => G.world.heightAt(x, z);
 let lastStory = '';
 for (const s of SETUPS) {
+  shotW = null;
   try {
     FOV = s.fov || 50;
     if (s.story) {
@@ -141,7 +146,7 @@ for (const s of SETUPS) {
         if (eye && q) out[s.name + '_eye_h'] = +(eye.getWorldPosition(new V()).y - q.y).toFixed(3);   // probe.gd _eye_height
       }
     }
-    out[s.name] = { cam: [cx, +cy.toFixed(2), cz].map((v) => +(+v).toFixed(2)), look: [lx, +ly.toFixed(2), lz].map((v) => +(+v).toFixed(2)), fov: FOV, info: G.sky.info, sunDir: G.env.sunDir.toArray().map((v) => +v.toFixed(4)), cover: G.journeyWeather?.state?.cover, sunOff: G.state.flags.journey_sun_offset, playTime: G.state.playTime, rain: G.journeyWeather?.state?.rain, stats: T.stats?.() };
+    out[s.name] = { cam: [cx, +cy.toFixed(2), cz].map((v) => +(+v).toFixed(2)), look: [lx, +ly.toFixed(2), lz].map((v) => +(+v).toFixed(2)), fov: FOV, info: G.sky.info, sunDir: G.env.sunDir.toArray().map((v) => +v.toFixed(4)), cover: G.journeyWeather?.state?.cover, sunOff: G.state.flags.journey_sun_offset, playTime: G.state.playTime, rain: G.journeyWeather?.state?.rain, wTime: shotW ?? +(G.water?.uniforms?.wTime?.value ?? -1).toFixed(3), stats: T.stats?.() };
   } catch (e) { out.log.push(`${s.name}: ERROR ${e.message}`); }
 }
 T.cam();

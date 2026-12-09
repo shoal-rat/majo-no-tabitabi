@@ -8,10 +8,14 @@ extends RefCounted
 ##        layers (mask 1 outer band, 2 star, 4 inner ring, 8 core), dur, out_dur, out ("flare" | "collapse" | "fade"),
 ##        draw (s to draw on), fill, delay, handle (held: lives until released; pos / normal / radius / charge follow)
 ##   cast(e) the circles of a spell:cast event (web magic.js): a quick small one at the wand, or for a big cast a
-##        barrel of three down the line of the cast, and under her feet the layered ground circle (big casts, earth)
+##        barrel of three down the line of the cast, and under her feet the layered ground circle (big casts, earth);
+##        a charge's lingering circles near the cast flare out instead (the wand one) and fade (the ground one)
+##   linger(h) a released charge circle waits LINGER s for its cast (flare_linger), else it collapses
+##   sigil(pos, normal, r, color, dur, I, spin) the web's ground sigil (fx.js circleOpts): a fading layered circle
 ##
 ## Slots are reused oldest first (held ones are never stolen); the per-slot numbers live in a 4 x CAP float texture
-## uploaded on a frame where something changed. Nothing alive: the node is hidden (no draw).
+## uploaded on a frame where something changed (a held circle's charge rides in its instance custom data: no upload
+## per frame). Nothing alive: the node is hidden (no draw).
 
 const SHADER := preload("res://systems/fx/fx_circle.gdshader")
 const FX_LAYER := 1 << 19      # render layer 20, as every fx mesh (decals skip it)
@@ -21,6 +25,7 @@ const OUT := {"flare": 0.0, "collapse": 1.0, "fade": 2.0}
 const COL := {"fire": 0xff7a2a, "water": 0x58c6ff, "ice": 0xbfefff, "wind": 0xb6f5d0, "thunder": 0xb98cff,
 	"earth": 0xc49a6c, "sun": 0xffd27a, "moon": 0xb9a8ff, "charm": 0xfff0c8}
 const FAR := 90.0              # web onCast: no circles for a cast farther than this from the camera
+const LINGER := 0.45           # web magic.js: a released charge circle waits this long for its cast
 
 
 ## A held circle (o.handle): move it, grow it, charge it, then release it.
@@ -79,6 +84,8 @@ var _handles: Array = []
 var _next := 0
 var _dirty := false
 var _until := -1.0                  # last end of a timed circle
+var _lg: Array = []                 # lingering charge circles: [handle, ground circle, until]
+var ground_flared := false          # the last flare_linger() faded a ground circle
 
 
 func setup(parent: Node, q: float) -> void:
@@ -105,10 +112,12 @@ func setup(parent: Node, q: float) -> void:
 	_mat.set_shader_parameter("glyph_i", gi)
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_mm.use_custom_data = true
 	_mm.mesh = _quad()
 	_mm.instance_count = cap
 	for i in cap:
 		_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1e-4, 1.0, 1e-4)), Vector3(0, -1e4, 0)))
+		_mm.set_instance_custom_data(i, Color(-1.0, 0.0, 0.0, 0.0))
 	_node = MultiMeshInstance3D.new()
 	_node.name = "circles"
 	_node.multimesh = _mm
@@ -200,6 +209,8 @@ func add(o: Dictionary):
 	_data[b + 12] = float(int(o.get("layers", 15)) & 15)
 	_data[b + 13] = float(o.get("fill", 1.0))
 	_data[b + 14] = 1.0
+	_data[b + 15] = float(o.get("tag", 0.0))
+	_mm.set_instance_custom_data(s, Color(float(o.get("charge", -1.0)), 0.0, 0.0, 0.0))
 	_end[s] = INF if held else birth + dur
 	if not held:
 		_until = maxf(_until, birth + dur)
@@ -259,6 +270,8 @@ func update(t: float) -> void:
 	now = t
 	if not _node.visible:
 		return
+	if not _lg.is_empty():
+		_linger_step()
 	var held := false
 	for s in cap:
 		var h = _handles[s]
@@ -272,7 +285,8 @@ func update(t: float) -> void:
 		held = true
 		_place(s, h.pos, h.normal, Vector3.ZERO, maxf(1e-3, h.radius))
 		if _data[s * 16 + 11] != h.charge:
-			_put(s, 11, h.charge)
+			_data[s * 16 + 11] = h.charge
+			_mm.set_instance_custom_data(s, Color(h.charge, 0.0, 0.0, 0.0))
 	if not held and now > _until + 0.05:
 		_node.visible = false
 		return
@@ -291,7 +305,73 @@ func live() -> int:
 	return n
 
 
+## live sigils (fx.sigil and the recipes' sigil steps)
+func sigils() -> int:
+	var n := 0
+	for s in cap:
+		if _end[s] > now and _data[s * 16 + 14] > 0.0 and _data[s * 16 + 15] == 1.0:
+			n += 1
+	return n
+
+
+## web fx.js sigil / X.sigil (circleOpts): a layered circle that draws itself on (.12-.4 s), turns and fades; layers
+## 13 under r 1.2 (no star), else all. dur 0 = held until its handle is removed (returns the Handle).
+func sigil(pos: Vector3, n: Vector3, r: float, col: Color, dur: float, I: float, spin: float, delay := 0.0):
+	var held := dur <= 0.0
+	var d := maxf(0.1, dur)
+	return add({"pos": pos, "normal": n, "radius": r, "color": col, "intensity": I, "spin": spin, "layers": 13 if r < 1.2 else 15,
+		"dur": d, "out_dur": minf(0.45, d * 0.3), "out": "fade", "draw": minf(0.4, maxf(0.12, d * 0.28)),
+		"delay": delay, "handle": held, "tag": 1.0})
+
+
+# ---- a charge's circles: linger, then flare with the cast or fold away (web magic.js lingerCircle / flareLinger) -----
+
+## A released charge circle waits LINGER s for its cast; false when it is already gone.
+func linger(h) -> bool:
+	if h == null or not (h is Handle) or not h.alive:
+		return false
+	_lg.append([h, h.normal.y > 0.97 and h.radius > 1.0, now + LINGER])
+	return true
+
+
+## A cast at P: flare the lingering circles near it (wand 2.2 m, ground 3.5 m). True when the wand circle flared (no
+## new one needed); ground_flared when the ground one faded (no new ground circle).
+func flare_linger(P: Vector3, big: bool) -> bool:
+	var wand := false
+	ground_flared = false
+	var i := _lg.size() - 1
+	while i >= 0:
+		var it: Array = _lg[i]
+		var h: Handle = it[0]
+		if not h.alive:
+			_lg.remove_at(i)
+		elif h.pos.distance_to(P) <= (3.5 if it[1] else 2.2):
+			if it[1]:
+				h.release("fade", 0.7)
+				ground_flared = true
+			else:
+				h.release("flare", 0.42 if big else 0.26)
+				wand = true
+			_lg.remove_at(i)
+		i -= 1
+	return wand
+
+
+func _linger_step() -> void:
+	var i := _lg.size() - 1
+	while i >= 0:
+		var it: Array = _lg[i]
+		var h: Handle = it[0]
+		if not h.alive:
+			_lg.remove_at(i)
+		elif now >= float(it[2]):
+			h.release("collapse", 0.22)
+			_lg.remove_at(i)
+		i -= 1
+
+
 func clear() -> void:
+	_lg.clear()
 	for s in cap:
 		var h = _handles[s]
 		if h != null:
@@ -330,7 +410,9 @@ func cast(e: Dictionary, cam_pos: Vector3, ground: Callable):
 	if spell == "charm" or not COL.has(el) or P.distance_to(cam_pos) > FAR:
 		return null
 	var col := Color.hex((int(COL[el]) << 8) | 0xff)
-	if not big:
+	if flare_linger(P, big):
+		pass
+	elif not big:
 		add({"pos": P + D * 0.3, "normal": D, "radius": 0.5, "color": col, "layers": 9, "dur": 0.38, "draw": 0.08,
 			"out_dur": 0.17, "out": "flare", "spin": 2.6, "intensity": 1.5})
 	else:
@@ -347,9 +429,10 @@ func cast(e: Dictionary, cam_pos: Vector3, ground: Callable):
 	if cp.y - gy >= 2.5:   # no ground circle far below a flier
 		return null
 	var F := Vector3(cp.x, gy + 0.06, cp.z)
-	add({"pos": F, "normal": Vector3.UP, "radius": 2.3 if big else 1.25, "color": col,
-		"layers": 15 if big else 9, "dur": 1.35 if big else 0.8, "draw": 0.22 if big else 0.14, "out": "fade",
-		"spin": 1.1 if big else 1.6, "intensity": 1.15 if big else 1.0})
+	if not ground_flared:
+		add({"pos": F, "normal": Vector3.UP, "radius": 2.3 if big else 1.25, "color": col,
+			"layers": 15 if big else 9, "dur": 1.35 if big else 0.8, "draw": 0.22 if big else 0.14, "out": "fade",
+			"spin": 1.1 if big else 1.6, "intensity": 1.15 if big else 1.0})
 	return F if big else null
 
 

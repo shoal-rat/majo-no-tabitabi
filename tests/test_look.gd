@@ -65,12 +65,15 @@ func run(t) -> void:
 				vmax = maxf(vmax, vimg.get_pixel(i, 0).r)
 		t.ok(bool(trunk.get_shader_parameter("has_vcol")) and vimg != null and vimg.get_width() > 100 and vmax > vmin * 1.1,
 			"a trunk keeps its own vertex colours, not only their mean (red %.3f..%.3f)" % [vmin, vmax])
-		# web refreshLook on its 'flora' material: every part translucent .55 (bark rim .055); every painted crown the
-		# needle look .04 / .57 (Look.PAINTED_LOOK, by A/B), the specimen crowns (birch, maple...) .13 / .55, trans .48
+		# web refreshLook on its 'flora' material: every part translucent .55 (bark rim .055); the conifers' tiers the
+		# needle look .04 / .57 (Look.PAINTED_LOOK), the painted broadleaf LEAF_LOOK .28 / .55 with the bake's clumps
+		# (else the needle look), the specimen crowns (birch, maple...) .13 / .55, trans .48
 		var lb = trunk.get_shader_parameter("look_b") if trunk is ShaderMaterial else null
 		t.ok(lb is Vector4 and is_equal_approx(lb.x, 0.55), "a trunk takes the flora translucency (got %s)" % str(lb))
 		var la = broad.get_shader_parameter("look_a") if broad is ShaderMaterial else null
-		t.ok(la is Vector4 and is_equal_approx(la.x, 0.04) and is_equal_approx(la.z, 0.57), "a painted broadleaf crown takes the painted look (got %s)" % str(la))
+		var lr := 0.28 if bool(broad.get_shader_parameter("has_leaf")) else 0.04
+		var lw := 0.55 if bool(broad.get_shader_parameter("has_leaf")) else 0.57
+		t.ok(la is Vector4 and is_equal_approx(la.x, lr) and is_equal_approx(la.z, lw), "a painted broadleaf crown takes its look, rim %.2f (got %s)" % [lr, str(la)])
 		var pine = Look.world_material({"id": 132, "type": null, "instanced": true, "map": 5})
 		var pa = pine.get_shader_parameter("look_a") if pine is ShaderMaterial else null
 		t.ok(pine is ShaderMaterial and bool(pine.get_shader_parameter("painted")) and pa is Vector4 and is_equal_approx(pa.x, 0.04)
@@ -84,8 +87,17 @@ func run(t) -> void:
 		var bci = birch.get_shader_parameter("crown_ir")
 		t.ok(bcc is Vector4 and bcc.w > 0.5 and bcc.y > 5.0 and bci is Vector3 and bci.x > 0.2 and bci.x < 0.5,
 			"a birch crown carries its crown volume (got %s, %s)" % [str(bcc), str(bci)])
+		# round 15: the bake keeps the leaf clumps (web aLeaf, CUSTOM0): the painted crowns take the crown volume and
+		# their clumps' planes (crownPlane), every leaf part the clumps' hue drift; an older bake (no clumps) leaves the
+		# painted crowns their own shade
 		var pcc = broad.get_shader_parameter("crown_c")
-		t.ok(pcc == null or (pcc is Vector4 and pcc.w < 0.5), "a painted crown keeps its own shade")
+		if bool(broad.get_shader_parameter("has_leaf")):
+			t.ok(pcc is Vector4 and pcc.w > 0.5, "a painted crown with the bake's clumps carries its crown volume (got %s)" % str(pcc))
+			t.ok(bool(birch.get_shader_parameter("has_leaf")) and bool(pine.get_shader_parameter("has_leaf")),
+				"the birch's crown and the pines' needle tiers read their clumps")
+			t.ok(not bool(trunk.get_shader_parameter("has_leaf")), "a trunk has no leaf clumps")
+		else:
+			t.ok(pcc == null or (pcc is Vector4 and pcc.w < 0.5), "a painted crown without the bake's clumps keeps its own shade")
 		# round 14: the places' site trees (typed toon in the bake) take the flora look; the birch's bark is a FLORA_TEX
 		# data read from its own repeating map, solid (no cut-out), a closed part with the bark light
 		var sb = Look.world_material({"id": 183, "type": "MeshToonMaterial", "name": "flora", "instanced": true, "map": 6, "color": "#ffffff"})

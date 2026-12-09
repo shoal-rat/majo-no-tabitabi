@@ -26,6 +26,7 @@ class Flames:
 		set(v):
 			if _mm:
 				_mm.visible_instance_count = clampi(v, 0, _max)
+				_mmi.visible = _mm.visible_instance_count > 0   # nothing to draw: no draw call
 
 	## layer -1: picked by the seed (0 back, 1 middle, 2 front); aspect 0: the height follows the strength, else
 	## height = size x aspect (the web's tongue w, h)
@@ -43,6 +44,7 @@ class Flames:
 		_mm.set_instance_custom_data(i, Color(clampf(strength, 0.0, 1.5), float(i % 97) / 97.0, float(layer + 1), aspect))
 		if i >= _mm.visible_instance_count:
 			_mm.visible_instance_count = i + 1
+			_mmi.visible = true
 
 	## the web's other card kinds in the same draw (fx_flame.gdshader header): kind EMBER / SMOKE loops at `pos` (the
 	## source's foot), `heat` = ember heat or smoke density (0 hides), `a` = (spread m, rise m, puff size m), `b` = (wind
@@ -60,6 +62,7 @@ class Flames:
 		_mm.set_instance_custom_data(i, Color(maxf(heat, 0.0), seed, float(kind), 0.0))
 		if i >= _mm.visible_instance_count:
 			_mm.visible_instance_count = i + 1
+			_mmi.visible = true
 
 	func remove() -> void:
 		if removed:
@@ -125,6 +128,7 @@ func add(n: int) -> Flames:
 	h._mmi.material_override = _mat
 	h._mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	h._mmi.custom_aabb = AABB(Vector3(-1e5, -1e4, -1e5), Vector3(2e5, 2e4, 2e5))
+	h._mmi.visible = false
 	root.add_child(h._mmi)
 	_live.append(h)
 	return h
@@ -133,6 +137,7 @@ func add(n: int) -> Flames:
 func _free(h: Flames) -> void:
 	_live.erase(h)
 	if h._mmi:
+		h._mmi.visible = false   # gone this frame, not at the frame's end
 		h._mmi.queue_free()
 		h._mmi = null
 	h._mm = null

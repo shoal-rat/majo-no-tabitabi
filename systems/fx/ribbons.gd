@@ -100,6 +100,7 @@ var _ends := PackedFloat32Array()   # end time per slot (stats)
 var _beams: Array = []
 var _beam_pool: Array = []
 var _trails: Array = []
+var _seg_until := -1.0              # game time the last live segment ends (the node hides after it)
 
 
 static func quad() -> ArrayMesh:
@@ -137,6 +138,7 @@ func setup(parent: Node3D) -> void:
 	_mmi.material_override = _seg_mat
 	_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mmi.custom_aabb = AABB(Vector3(-1e5, -1e4, -1e5), Vector3(2e5, 2e4, 2e5))
+	_mmi.visible = false
 	root.add_child(_mmi)
 
 
@@ -150,6 +152,8 @@ func seg(a: Vector3, b: Vector3, hw: float, life: float, intensity: float, kind:
 	var c := col.srgb_to_linear()
 	_mm.set_instance_color(i, Color(c.r, c.g, c.b, core))
 	_ends[i] = birth + life
+	_seg_until = maxf(_seg_until, birth + life)
+	_mmi.visible = true
 
 
 ## The web's ballistic impact trails (fx/fireVolumes.js impactTrails): `count` hot streaks thrown out of a surface round
@@ -286,7 +290,11 @@ func beam(o: Dictionary, col: Color) -> Beam:
 
 func update(t: float, dt: float) -> void:
 	now = t
-	_seg_mat.set_shader_parameter("now", now)
+	if _mmi.visible:
+		if now > _seg_until + 0.05:
+			_mmi.visible = false
+		else:
+			_seg_mat.set_shader_parameter("now", now)
 	_beam_mat.set_shader_parameter("now", now)
 	var i := _beams.size() - 1
 	while i >= 0:
@@ -314,6 +322,8 @@ func counts() -> Dictionary:
 
 
 func clear() -> void:
+	_seg_until = -1.0
+	_mmi.visible = false
 	for i in CAP:
 		_ends[i] = 0.0
 		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3(0.0, -10.0, 0.001), Vector3.ZERO), Vector3.ZERO))

@@ -33,13 +33,16 @@ uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform int season_kind = 0;
 uniform float season_hue = 0.5;
 // the crown as one soft volume (web flora/material.js VERT_CROWN, on every leaf card part with a crown): w 1 = on; xyz
-// the crown's centre, crown_ir 1 / its radii (model). Each corner takes the crown ellipsoid's normal there; an unpainted
-// crown also its tone (lit top, a darker cooler core toward crown_core). The bake keeps no clump centres (aLeaf), so the
-// web's per-clump lit top / shaded underside enters at its mean.
+// the crown's centre, crown_ir 1 / its radii (model). Each corner takes the crown ellipsoid's normal there and its tone:
+// an unpainted crown a lit top, a darker cooler core toward crown_core and every clump its own lit top; a painted one
+// (web crownPlane) one flat value per clump by where the clump sits in the crown.
 uniform vec4 crown_c = vec4(0.0);
 uniform vec3 crown_ir = vec3(1.0);
 uniform vec3 crown_core = vec3(0.8, 0.88, 1.05);   // web CORE_LEAF; BLOSSOM_CORE on the cherries
 uniform vec3 crown_vc = vec3(0.88);   // the mean of the part's vertex colours (Look._mesh_colours; COLOR has the tint in it)
+// the bake kept the leaf clumps (tools/bake/page.js, web procgen.js aLeaf): CUSTOM0 = the clump's centre (model) and
+// phase, CUSTOM1.x = the vertex colour's green. Without them (an older bake) the clump terms enter at their mean.
+uniform bool has_leaf = false;
 
 varying vec3 v_wp;
 varying vec3 v_col;    // the part colour (web vColor x vFCol)
@@ -48,6 +51,24 @@ varying vec4 v_season;   // winter at the tree, autumn, bare (crowns) / winter, 
 varying float v_card;    // the card's hash
 varying vec3 v_ctr;      // the card centre (view space): its one shadow value (web VERT_BILL_WP)
 varying vec3 v_n0;       // the bake's own card normal (view space): that shadow value's offset (web VERT_BILL_WP)
+
+// web canopyBrush.js crownPlane: a painted crown's clump (its centre in crown units) as one flat value, lighter outside
+// and toward the top, the core cooler and darker
+vec3 crown_plane(vec3 cl, vec3 core) {
+	float outside = smoothstep(0.13, 1.1, length(cl));
+	float top = smoothstep(-0.73, 0.78, cl.y + 0.18 * cl.x - 0.12 * cl.z);
+	return mix(0.75, 1.0, outside) * mix(0.7, 1.09, top) * mix(core, vec3(1.0), 0.28 + 0.68 * top);
+}
+
+// web material.js (tint parts): every leaf clump drifts in hue (±14 deg about the grey axis) and value by its phase and
+// the plant's (web aFx.z; here a hash of the instance origin), so a crown is a range of neighbouring colours. Keep in
+// step with render/flora.gdshader.
+vec3 leaf_drift(vec3 c, float phase, vec3 org) {
+	float ip = fract(sin(dot(org.xz, vec2(27.17, 91.31))) * 13758.5453);
+	float th = (fract(phase * 7.31 + ip * 3.7) - 0.5) * 0.5, ct = cos(th), st = sin(th);
+	vec3 kx = vec3(0.57735);
+	return max(c * ct + cross(kx, c) * st + kx * dot(kx, c) * (1.0 - ct), vec3(0.0)) * (0.92 + 0.16 * fract(phase * 13.7 + ip * 5.1));
+}
 
 void vertex() {
 	if (mv_cast_skip(MODEL_MATRIX, PROJECTION_MATRIX)) {   // a shadow pass this instance casts nothing in (cast_gate)
@@ -77,6 +98,7 @@ void vertex() {
 			else if (inst_kind == 2) v_col = COLOR.rgb * (INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : tint_col);   // Look.site_tree_tints
 			v_col2 = (tint_part ? vec3(0.82) : v_col / max(land, vec3(1e-3))) * col2 * land;
 		}
+		if (has_leaf && tint_part) v_col = leaf_drift(v_col, CUSTOM0.w, MODEL_MATRIX[3].xyz);
 		float sc = length(MODEL_MATRIX[0].xyz);
 		vec3 nm = NORMAL;
 		if (crown_c.w > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
@@ -86,16 +108,27 @@ void vertex() {
 			float rl = length(rel);
 			nm = normalize(normalize(rel * crown_ir + vec3(0.0, 1e-4, 0.0)) * 0.86 + normalize(NORMAL + vec3(0.0, 1e-4, 0.0)) * 0.14
 				+ vec3(0.0, 0.1, 0.0));
-			if (!painted && tint_part) {
-				// the vertex colour's hue only (web hueC = vColor / vColor.g), shaded by depth in the crown and height:
-				// a lit top, a shaded underside, a darker and cooler core; 0.875 = the clump term's mean. v_col is the
-				// vertex colour x the tint, so / its green leaves hueC x the tint (the green taken at the part's mean)
-				float outc = smoothstep(0.25, 1.05, rl);
-				float ups = smoothstep(0.18, 0.82, clamp(rel.y / max(rl, 1e-3) * 0.5 + 0.5, 0.0, 1.0));
-				vec3 k = (mix(0.6, 1.0, outc) * (0.7 + 0.34 * ups) * 0.875) * mix(crown_core, vec3(1.0), outc * (0.55 + 0.45 * ups))
-					/ max(crown_vc.g, 1e-3);
-				v_col *= k;
-				v_col2 *= crown_vc * k / 0.82;   // v_col2 = 0.82 (the vertex colour's stand-in) x col2 x land
+			if (tint_part && (!painted || has_leaf)) {
+				// the vertex colour's hue only (web hueC = vColor / vColor.g): v_col is the vertex colour x the tint, so
+				// / its green leaves hueC x the tint (the part's mean green on an older bake). Unpainted: shaded by depth
+				// in the crown and height (a lit top, a shaded underside, a darker and cooler core) and by the corner's
+				// place in its own clump (0.875, that term's mean, without the clumps). Painted: crownPlane by the clump.
+				vec3 k;
+				if (painted) {
+					k = crown_plane((CUSTOM0.xyz - crown_c.xyz) * crown_ir, crown_core);
+				} else {
+					float outc = smoothstep(0.25, 1.05, rl);
+					float ups = smoothstep(0.18, 0.82, clamp(rel.y / max(rl, 1e-3) * 0.5 + 0.5, 0.0, 1.0));
+					float upk = 0.875;
+					if (has_leaf) {
+						vec3 rk = centre + oi - CUSTOM0.xyz;
+						upk = 0.6 + 0.55 * smoothstep(0.3, 0.74, clamp(rk.y / max(length(rk), 1e-3) * 0.5 + 0.5, 0.0, 1.0));
+					}
+					k = (mix(0.6, 1.0, outc) * (0.7 + 0.34 * ups) * upk) * mix(crown_core, vec3(1.0), outc * (0.55 + 0.45 * ups));
+				}
+				v_col *= k / max(has_leaf ? CUSTOM1.x : crown_vc.g, 1e-3);
+				// v_col2 = 0.82 (the vertex colour's stand-in) x col2 x land: the part's mean hue instead
+				v_col2 *= crown_vc / max(crown_vc.g, 1e-3) * k / 0.82;
 			}
 		}
 		vec4 v = MODELVIEW_MATRIX * vec4(centre, 1.0);

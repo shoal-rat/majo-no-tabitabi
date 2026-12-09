@@ -81,6 +81,7 @@
 },
 {
 "name": "sea_shore",
+"wtime": 12.033,
 "hour": 9,
 "cam": [
 2338,
@@ -96,6 +97,7 @@
 },
 {
 "name": "river",
+"wtime": 15.299,
 "hour": 13,
 "cam": [
 819,
@@ -337,6 +339,7 @@
 },
 {
 "name": "fly_wake",
+"wtime": 18.966,
 "hour": 9,
 "fly": {
 "start": [
@@ -347,6 +350,10 @@
 "alt": 0.95,
 "speed": 14,
 "t": 2.0,
+"end": [
+2445.8,
+-277.2
+],
 "back": 5.5,
 "side": 1.6,
 "up": 1.4
@@ -370,6 +377,7 @@
 },
 {
 "name": "trial_lake",
+"wtime": 16.283,
 "hour": 10,
 "story": [
 "mages",

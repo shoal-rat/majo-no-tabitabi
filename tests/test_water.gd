@@ -173,3 +173,67 @@ func run(t) -> void:
 		pw.advance(1.0 / 60.0, 1.0, null)
 	t.ok(not pw.active(), "5 s without a brush: the field stops")
 	pw.queue_free()
+
+	# the sea's mesh (web waterGeometry): ~2 m apart at the centre, 4500 m out at the rim; the fine grid while the
+	# pressure waves run; the lift (swell x wsea + pressure height) on the sea only
+	var gm: ArrayMesh = water.grid_mesh(128)
+	var gv: PackedVector3Array = gm.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	t.eq(gv.size(), 129 * 129, "the base grid: 129² vertices")
+	t.ok(absf(gv[0].x + 4500.0) < 0.01 and absf(gv[128].x - 4500.0) < 0.01, "it reaches 4500 m at the rim")
+	var c0: Vector3 = gv[64 * 129 + 64]
+	t.ok(c0.length() < 0.01 and absf(gv[64 * 129 + 65].x - c0.x - 2.0) < 0.05, "about 2 m apart at its centre")
+	var fv: PackedVector3Array = water.grid_mesh(176, 0.48, 4500.0, 12.0).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	t.ok(absf(fv[88 * 177 + 89].x - 0.48) < 0.01, "the fine grid: 0.48 m at its centre")
+	t.ok(water.sea.mesh is ArrayMesh, "the sea is drawn on the grid")
+	t.eq(float(water.mat.get_shader_parameter("lift")), 1.0, "the sea lifts with the swell")
+	t.ok(water.make_material(1.0).get_shader_parameter("lift") == null, "pools stay flat")
+	t.ok(absf(water.swell_at(2446.0, -277.0, 17.0, 18.966, Vector3(2444.0, 2.0, -283.0)) - 0.142) < 0.003, "the swell's height matches the web's swellAt")
+	t.eq(water.swell_at(2446.0, -277.0, 2.0, 18.966, Vector3(2444.0, 2.0, -283.0)), 0.0, "no swell over shallows")
+	t.eq(water.swell_at(2446.0, -277.0, 17.0, 18.966, Vector3(2846.0, 2.0, -277.0)), 0.0, "nor 380 m from the camera")
+
+	# rings (web wRing): ripples and wake rings on their own clock, only over water; swimming lays one per 0.14 s
+	var rip0: int = water._rip_i
+	t.ok(water.ripple(2446.0, -277.0, 0.8), "a ripple on the open sea")
+	t.eq(water._rip_i, (rip0 + 1) % water.RIPPLE_N, "it takes the next ripple slot")
+	var rv: Vector4 = water._ripples[rip0]
+	t.ok(is_equal_approx(rv.x, 2446.0) and is_equal_approx(rv.y, -277.0) and is_equal_approx(rv.w, 0.8), "x, z, strength")
+	t.ok(not water.ripple(2056.0, -6.0, 0.8), "no ripple on dry ground")
+	t.ok(water.ripple(2446.0, -277.0, 9.0) and water._ripples[(rip0 + 1) % water.RIPPLE_N].w == 1.5, "strength held at 1.5")
+	await t.frames(2)
+	t.ok(float(water.mat.get_shader_parameter("ring_time")) > -90.0, "a live ring: the shader runs its loops")
+	var wk0: int = water._wkr_i
+	water._wkr_last = Vector3(1e9, 0.0, -99.0)
+	water.wake(Vector3(2446.0, 0.0, -277.0), 0.6)
+	water.wake(Vector3(2446.3, 0.0, -277.0), 0.6)
+	t.eq(water._wkr_i, (wk0 + 1) % water.WAKE_RING_N, "two calls within 0.14 s and 1.5 m: one wake ring")
+
+	# the air her brush displaces (web broom-air-trail.js): downwash between the cores, lift outside them
+	var at = water.AIR_TRAIL.new()
+	for i in 30:
+		at.record(Vector3(0.0, 0.9, i * 0.4), Vector3(0.0, 0.0, 24.0), 0.0, 0.0, i / 60.0)
+	t.ok(at.count >= 3, "sections laid along her track")
+	var dwn: Vector3 = at.sample(Vector3(0.0, 0.8, 6.0), 0.6)
+	var lift: Vector3 = at.sample(Vector3(2.6, 0.8, 6.0), 0.6)
+	t.ok(dwn.y < -0.5 and lift.y > 0.0, "downwash between the cores (%.2f), lift outside (%.2f)" % [dwn.y, lift.y])
+	t.ok(at.sample(Vector3(40.0, 0.8, 6.0), 0.6) == Vector3.ZERO, "still air far off")
+	t.ok(at.sample(Vector3(0.0, 0.8, 6.0), 4.0) == Vector3.ZERO, "and once it has rolled out (2.5 s)")
+	at.record(Vector3(0.0, 8.0, 12.0), Vector3(0.0, 0.0, 24.0), 0.0, 0.0, 0.6)
+	var n0: int = at.count
+	at.record(Vector3(0.0, 8.0, 14.0), Vector3(0.0, 0.0, 24.0), 0.0, 0.0, 0.7)
+	t.eq(at.count, n0, "over 5 m up: no new section")
+
+	# drops (web flight-wake.js drops): thrown, landing on water rings it; the plume (wake-spray.js): one draw
+	t.ok(water.drops.mmi.multimesh.mesh is SphereMesh and water.drops.cap == 152, "high: 152 drops, low-poly spheres")
+	t.ok(water.plume.cap == 720 and water.plume.mmi.multimesh.use_custom_data, "high: a 720-sprite plume")
+	var rings0: int = water.drops.rings
+	water.drops._cool = 0.0
+	water.drops.add(Vector3(2446.0, 0.3, -277.0), Vector3(1.0, 1.0, 0.0), 0.03, false)
+	for i in 60:
+		water.drops.step(1.0 / 60.0, 0.0, null, water)
+	t.ok(water.drops.landings > 0 and water.drops.rings > rings0, "a drop lands and rings the water")
+	water.plume.spray(1.0 / 30.0, Vector3(2446.0, 0.5, -277.0), 0.0, 0.0, 1.0, 0.0, 24.0, 0.8, 0.0)
+	water.plume.step(1.0 / 60.0, 0.0, null, Vector3(2440.0, 2.0, -285.0))
+	t.ok(water.plume.live > 20 and water.plume.mmi.visible, "the plume throws its four kinds (%d sprites)" % water.plume.live)
+	for i in 180:
+		water.plume.step(1.0 / 60.0, 0.0, null, Vector3(2440.0, 2.0, -285.0))
+	t.eq(water.plume.live, 0, "and it all falls back within 3 s")

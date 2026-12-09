@@ -6,8 +6,12 @@ extends Node
 ## API (G.sys("water")):
 ##   level_at(x, z) -> float          water surface height at a point (sea level 0, or a pool's level)
 ##   is_water(x, z, y) -> bool        point under a water surface
-##   wake(pos, strength = 1.0)        add a foam point to the trail (swimming, creatures; the broom's own calls are
-##                                    skipped while systems/wake keeps her trail: trail_by_wake); call each frame
+##   wake(pos, strength = 1.0)        a wake ring where something moves through the water (swimming, creatures; web
+##                                    water.wake: 1.5 m/s, 2.6 s), at most one per 0.14 s within 1.5 m of the last;
+##                                    the broom's own calls lay foam points instead, and are skipped while systems/wake
+##                                    keeps her trail (trail_by_wake); call each frame
+##   ripple(x, z, strength = 1.0) -> bool   an expanding ring (a splash, a drop landing, a cast; web water.ripple:
+##                                    2.4 m/s, 2.6 s); false over dry ground
 ##   spray(pos, amount = 1.0, vel = Vector3.ZERO)   one-shot splash of droplets (dive, landing, spells)
 ##   add_body(x, z, y, w, d, calm = 1.0, round = false) -> MeshInstance3D   a lake / pool surface (round: a disc, w = diameter)
 ##   remove_body(node)                 drop a surface added with add_body
@@ -19,13 +23,25 @@ extends Node
 ##   MIRROR.WATER_LAYER / MIRROR.SKIP_LAYER   render layers the mirror never draws (water / grass and small things)
 ##   flow_at(x, z) -> Vector3          the rivers' current there: (vx, vz) m/s and the river weight 0..1 (web flowAt)
 
-const SEA_SIZE := 2400.0
-const SEA_SNAP := 64.0
+# the sea's mesh (web water.js waterGeometry): one grid round the camera, ~2 m apart near its centre and stretching to
+# 4500 m at the rim; while the broom's pressure waves run, a finer one (0.65 / 0.54 / 0.48 m) carries their lift
+const GRID_N := [96, 128, 128]          # web baseGrid: 96 on low, else 128 cells a side
+const GRID_PRESS_N := [120, 152, 176]   # web pressureGrid
+const GRID_PRESS_NEAR := [0.65, 0.54, 0.48]
+const GRID_FAR := 4500.0
+const GRID_SNAP := 4.0                  # m the base grid moves by (web gridStep), 0.5 m for the fine one
+const GRID_SNAP_PRESS := 0.5
 const WAKE_N := 32
 const WAKE_LIFE := 2.4
+const RIPPLE_N := 12             # web MAX_RIPPLES
+const WAKE_RING_N := 24          # web MAX_WAKES (med and up; low draws the ripples only)
+const RING_LIFE := 2.6           # s (web wRing life)
 const MIRROR := preload("res://systems/water/mirror.gd")
 const SKY_PROBE := preload("res://systems/water/sky_probe.gd")
 const PRESSURE := preload("res://systems/water/pressure.gd")
+const AIR_TRAIL := preload("res://systems/water/air_trail.gd")
+const DROPS := preload("res://systems/water/drops.gd")
+const PLUME := preload("res://systems/water/plume.gd")
 const PRESSURE_TIER := {"low": 0, "med": 1, "high": 2, "ultra": 2}
 const FLOW_HALF := 2560.0        # the flow map's half extent (web DATA_HALF = ATLAS_HALF)
 const FLOW_N := 640              # texels per side: 8 m (web maps.js flowTexture N = DATA_HALF / 4)
@@ -45,6 +61,10 @@ var _mats: Array[ShaderMaterial] = []
 var mirror: Node                 # systems/water/mirror.gd (planar reflection of the sea-level plane)
 var sky_probe: Node              # systems/water/sky_probe.gd (the sky along the reflected rays)
 var pressure: Node               # systems/water/pressure.gd (the broom's pressure waves)
+var air_trail                    # systems/water/air_trail.gd (the air her brush displaces; web broom.airTrail)
+var drops                        # systems/water/drops.gd (the beads torn off the shoulders)
+var plume                        # systems/water/plume.gd (the skimming spray plume)
+var _trail_on := false
 var wake_src := {}               # the brush pressing the water this frame (web flight-wake.js source), empty when none
 var wake_strength := 0.0         # its drive 0..1 (web flightWake.strength)
 var trail_by_wake := false       # systems/wake lays the broom's trail foam (web: the wake map's alpha), set by it
@@ -53,6 +73,15 @@ var _wtime := 0.0                # the surface's clock (web wTime: += dt from th
 var _wtime_hold := -1.0          # --water-clock=S: hold the surface's clock at S s (stills matched to a web frame's wTime)
 var _drop_acc := 0.0
 var _drop_density := 1.0
+var _ripples := PackedVector4Array()     # x, z, birth (ring clock s), strength (0 = free): web wRipples
+var _wake_rings := PackedVector4Array()  # web wWakes
+var _rip_i := 0
+var _wkr_i := 0
+var _rclock := 0.0               # the rings' clock: runs on while a sweep holds the surface's clock
+var _ring_last := -99.0          # ring clock of the newest ring (the shader skips its loops 2.6 s after it)
+var _wkr_last := Vector3(1e9, 0.0, -99.0)   # the last wake() ring: x, z, ring clock
+var _wade_t := 0.0               # web water.update wadeT
+var _ring_was := false
 var _calm_lake := Vector4.ZERO   # sheltered water on the sea plane (render/water.gdshader calm_*; web wLake / wMoat / wTrial)
 var _calm_moat := Vector4.ZERO
 var _calm_trial := Vector4.ZERO
@@ -61,21 +90,26 @@ var _flooded := false
 var _world
 var flow_img: Image              # the rivers' current (RGBA8, see flow_texture)
 var _flow_tex: ImageTexture
+var _grid_base: ArrayMesh
+var _grid_press: ArrayMesh
 
 
 func setup() -> void:
 	_wake.resize(WAKE_N)
+	_ripples.resize(RIPPLE_N)
+	_wake_rings.resize(WAKE_RING_N)
 	_wake_t.resize(WAKE_N)
 	mat = make_material(0.0)
 	_mats.append(mat)
 	var root: Node = G.world_root if G.world_root else self
 	sea = MeshInstance3D.new()
 	sea.name = "Sea"
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(SEA_SIZE, SEA_SIZE)
-	pm.subdivide_width = 16
-	pm.subdivide_depth = 16
-	sea.mesh = pm
+	var gtier := int(PRESSURE_TIER.get(str(G.quality.get("name", "high")), 2))
+	_grid_base = grid_mesh(GRID_N[gtier])
+	_grid_press = grid_mesh(GRID_PRESS_N[gtier], GRID_PRESS_NEAR[gtier], GRID_FAR, 12.0)
+	sea.mesh = _grid_base
+	sea.extra_cull_margin = 4.0   # the swell and the pressure waves lift it (render/water.gdshader vertex)
+	mat.set_shader_parameter("lift", 1.0)   # the sea only: pools and dug ponds stay flat
 	sea.material_override = mat
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sea.layers = MIRROR.WATER_LAYER
@@ -97,6 +131,11 @@ func setup() -> void:
 	var ptier := int(PRESSURE_TIER.get(str(G.quality.get("name", "high")), 2))
 	pressure.setup(ptier)
 	_drop_density = [0.61, 0.84, 1.0][ptier]
+	air_trail = AIR_TRAIL.new()
+	drops = DROPS.new()
+	drops.setup(root, ptier, MIRROR.FX_LAYER)
+	plume = PLUME.new()
+	plume.setup(root, ptier, MIRROR.FX_LAYER)
 	for m in _mats:
 		m.set_shader_parameter("mirror_tex", mirror.texture())
 		m.set_shader_parameter("sky_tex", sky_probe.texture())
@@ -111,11 +150,59 @@ func setup() -> void:
 
 
 func _build_flow() -> void:
+	# the terrain's data texture (r = height, m; web wData): the swell's depth mask for the sea's lift
+	var wv = G.sys("world") if G.has_sys("world") else null
+	var dt = wv.get("_data_tex") if wv else null
+	if dt is Texture2D:
+		mat.set_shader_parameter("data_tex", dt)
+		mat.set_shader_parameter("data_half", FLOW_HALF)   # the bake's square [-2560, 2560]² (web DATA_HALF)
 	flow_img = flow_image(sea_level)
 	_flow_tex = ImageTexture.create_from_image(flow_img)
 	for m in _mats:
 		m.set_shader_parameter("flow_tex", _flow_tex)
 		m.set_shader_parameter("flow_rect", Vector3(-FLOW_HALF, -FLOW_HALF, 1.0 / (2.0 * FLOW_HALF)))
+
+
+## The web's water grid (water.js waterGeometry): (n + 1)² vertices on the plane y = 0, the axis
+## f(s) = sign(s) (a |s| + (far - a) |s|^exponent) for s in [-1, 1], a = near n / 2: ~`near` m apart at the centre,
+## `far` m out at the rim. Front faces up (Godot: clockwise seen from above).
+static func grid_mesh(n: int, near := 2.0, far := GRID_FAR, exponent := 4.0) -> ArrayMesh:
+	var a := near * float(n) * 0.5
+	var axis := PackedFloat32Array()
+	axis.resize(n + 1)
+	for i in n + 1:
+		var s := 2.0 * float(i) / float(n) - 1.0
+		axis[i] = signf(s) * (a * absf(s) + (far - a) * pow(absf(s), exponent))
+	var pos := PackedVector3Array()
+	pos.resize((n + 1) * (n + 1))
+	var nrm := PackedVector3Array()
+	nrm.resize(pos.size())
+	nrm.fill(Vector3.UP)
+	for j in n + 1:
+		for i in n + 1:
+			pos[j * (n + 1) + i] = Vector3(axis[i], 0.0, axis[j])
+	var idx := PackedInt32Array()
+	idx.resize(n * n * 6)
+	var o := 0
+	for j in n:
+		for i in n:
+			var a0 := j * (n + 1) + i
+			var c := a0 + n + 1
+			idx[o] = a0
+			idx[o + 1] = a0 + 1
+			idx[o + 2] = c
+			idx[o + 3] = a0 + 1
+			idx[o + 4] = c + 1
+			idx[o + 5] = c
+			o += 6
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pos
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 ## Planar mirror size: a fraction of the 3D view per axis (0 = off: the water reflects the analytic sky only), drawn
@@ -152,6 +239,7 @@ func make_material(calm: float) -> ShaderMaterial:
 		if sky_probe.on:
 			m.set_shader_parameter("sky_vp", sky_probe.view_proj)
 			m.set_shader_parameter("sky_k", 1.0)
+	m.set_shader_parameter("ring_wakes", str(G.quality.get("name", "high")) != "low")   # web: wakes for WQ > 0
 	m.render_priority = -1
 	return m
 
@@ -314,18 +402,94 @@ func is_water(x: float, z: float, y: float) -> bool:
 
 
 func wake(pos: Vector3, strength := 1.0) -> void:
+	var P = G.sys("player") if G.has_sys("player") else null
+	var broom: bool = P != null and P.get("on_broom") and Vector2(pos.x - P.pos.x, pos.z - P.pos.z).length_squared() < 1.0
+	if not broom:
+		# web water.wake: a ring (swimming calls every frame; the web lays one per 0.14 s)
+		if _rclock - _wkr_last.z >= 0.14 or Vector2(pos.x - _wkr_last.x, pos.z - _wkr_last.y).length_squared() > 2.25:
+			if _ring(_wake_rings, _wkr_i, pos.x, pos.z, minf(1.2, maxf(0.05, strength))):
+				_wkr_i = (_wkr_i + 1) % WAKE_RING_N
+				_wkr_last = Vector3(pos.x, pos.z, _rclock)
+		return
 	if trail_by_wake:
-		# the broom's own call (her position, on the broom): her trail lives in the wake map
-		var P = G.sys("player")
-		if P and P.get("on_broom") and Vector2(pos.x - P.pos.x, pos.z - P.pos.z).length_squared() < 1.0:
-			return
+		return   # the broom's own call: her trail lives in the wake map (systems/wake)
 	_wake[_wake_i] = Vector4(pos.x, level_at(pos.x, pos.z), pos.z, clampf(strength, 0.0, 1.0))
 	_wake_t[_wake_i] = 0.0
 	_wake_i = (_wake_i + 1) % WAKE_N
 	_wake_live = mini(_wake_live + 1, WAKE_N)
 
 
+## web water.ripple: an expanding ring (2.4 m/s for 2.6 s), strength 0.05-1.5; false over dry ground.
+func ripple(x: float, z: float, strength := 1.0) -> bool:
+	if not _ring(_ripples, _rip_i, x, z, minf(1.5, maxf(0.05, strength))):
+		return false
+	_rip_i = (_rip_i + 1) % RIPPLE_N
+	return true
+
+
+func _ring(arr: PackedVector4Array, i: int, x: float, z: float, k: float) -> bool:
+	if not _wet(x, z):
+		return false
+	arr[i] = Vector4(x, z, _rclock, k)
+	_ring_last = _rclock
+	return true
+
+
+## The visible surface at (x, z) (web water.surfaceAt): the level plus the open sea's swell (the shader's lift);
+## -INF over dry ground. The pressure waves' height stays on the GPU and is left out.
+func surface_at(x: float, z: float) -> float:
+	var lv := level_at(x, z)
+	if _world == null and G.has_sys("world"):
+		_world = G.sys("world")
+	if _world == null or not _world.has_method("height_at"):
+		return lv
+	var h := float(_world.height_at(x, z))
+	if h >= lv:
+		return -INF
+	if lv != sea_level:
+		return lv
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	var c := cam.global_position if cam else Vector3(x, 0.0, z)
+	return lv + swell_at(x, z, lv - h, _wtime, c)
+
+
+## web swellAt: the shader's swell height (render/water.gdshader w_swell_h x wsea), 0 off the deep open sea
+func swell_at(x: float, z: float, depth: float, t: float, cam: Vector3) -> float:
+	var k := smoothstep(4.0, 10.0, depth) * (1.0 - calm_at(x, z)) * (1.0 - smoothstep(140.0, 380.0, Vector2(x - cam.x, z - cam.z).length()))
+	if k <= 0.0:
+		return 0.0
+	var a1 := 0.165 * (0.8 * x + 0.6 * z) - 1.27 * t
+	var a2 := 0.262 * (-0.3 * x + 0.954 * z) - 1.60 * t
+	var a3 := 0.419 * (0.954 * x - 0.3 * z) - 2.03 * t
+	return (0.18 * sin(a1) + 0.10 * sin(a2) + 0.05 * sin(a3)) * k
+
+
+## web wCalmAt: the lake, the moat ring, the flooded trial basin
+func calm_at(x: float, z: float) -> float:
+	var lake := 0.0
+	if _calm_lake.z > 0.0:
+		lake = 1.0 - smoothstep(_calm_lake.z - 25.0, _calm_lake.z + 10.0, Vector2(x - _calm_lake.x, z - _calm_lake.y).length())
+	var moat := 0.0
+	if _calm_moat.w > 0.0:
+		var md := Vector2(x - _calm_moat.x, z - _calm_moat.y).length()
+		moat = smoothstep(_calm_moat.z - 8.0, _calm_moat.z + 2.0, md) * (1.0 - smoothstep(_calm_moat.w - 2.0, _calm_moat.w + 10.0, md))
+	var basin := 0.0
+	if _calm_trial.z >= 1.0:
+		basin = 1.0 - smoothstep(1.12, 1.38, Vector2((x - _calm_trial.x) / _calm_trial.z, (z - _calm_trial.y) / _calm_trial.w).length())
+	return maxf(basin, maxf(lake, moat))
+
+
+## Water at (x, z): the ground under the surface there (web heightAt < SEA_LEVEL).
+func _wet(x: float, z: float) -> bool:
+	if _world == null and G.has_sys("world"):
+		_world = G.sys("world")
+	if _world == null or not _world.has_method("height_at"):
+		return true
+	return float(_world.height_at(x, z)) < level_at(x, z)
+
+
 func spray(pos: Vector3, amount := 1.0, vel := Vector3.ZERO) -> void:
+	ripple(pos.x, pos.z, clampf(amount, 0.3, 1.5))   # web splash: a ring with the burst
 	if not _spray:
 		return
 	var xf := Transform3D(Basis(), Vector3(pos.x, level_at(pos.x, pos.z), pos.z))
@@ -333,6 +497,45 @@ func spray(pos: Vector3, amount := 1.0, vel := Vector3.ZERO) -> void:
 	for i in n:
 		var v := vel * 0.4 + Vector3(randf_range(-1.5, 1.5), randf_range(2.0, 4.5), randf_range(-1.5, 1.5)) * sqrt(amount)
 		_spray.emit_particle(xf, v, Color(1, 1, 1, 1), Color(), GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY)
+
+
+## Wading and swimming (web water.update): off the broom, in the water (under 0.4 m above it, over ground below it)
+## at over 0.6 m/s or swimming, a ripple every 0.4 s (0.7 s under 3 m/s), 0.7 strong (0.3 when slower). The swim's
+## wake rings come through wake() (systems/player).
+func _wade(dt: float) -> void:
+	_wade_t -= dt
+	if _wade_t > 0.0:
+		return
+	var P = G.sys("player") if G.has_sys("player") else null
+	if P == null or P.get("on_broom"):
+		return
+	var p: Vector3 = P.pos
+	var sp := float(P.get("speed"))
+	var swim: bool = P.get("state") == "swim"
+	if p.y < level_at(p.x, p.z) + 0.4 and (sp > 0.6 or swim) and ripple(p.x, p.z, 0.7 if sp > 0.6 else 0.3):
+		_wade_t = 0.4 if sp > 3.0 else 0.7
+
+
+## The air her brush displaces (web broom.js: airTrail.record every frame on the broom, over ground or water; cleared
+## off it).
+func _air(_dt: float) -> void:
+	if air_trail == null:
+		return
+	var P = G.sys("player") if G.has_sys("player") else null
+	if P == null or not P.get("on_broom") or P.get("broom") == null:
+		if _trail_on:
+			air_trail.clear()
+			_trail_on = false
+		return
+	_trail_on = true
+	var p: Vector3 = P.pos
+	var lv := level_at(p.x, p.z)
+	var g := lv
+	if _world and _world.has_method("height_at"):
+		g = float(_world.height_at(p.x, p.z))
+	var b = P.broom
+	var turn := clampf(0.45 * float(b.yaw_rate) / 1.05 + 0.55 * (-sin(float(b.bank)) / 0.72), -1.0, 1.0)
+	air_trail.record(p, P.vel, maxf(lv, g), turn, _clock)
 
 
 ## The brush pressing the water (web flight-wake.js update): the lower, outer bristle envelope (the broom holder's
@@ -390,14 +593,19 @@ func _brush() -> bool:
 ## speedK) x spray per second (x 0.61 / 0.84 / 1 by tier), a loaded outside bank throwing the longer, higher sheet.
 func _shed(dt: float) -> void:
 	var sp := float(wake_src.spray)
-	if sp <= 0.0 or not _spray:
-		_drop_acc = 0.0
-		return
-	_drop_acc += dt * (26.0 + 102.0 * float(wake_src.speed_k)) * sp * _drop_density
 	var turn := float(wake_src.turn)
 	var drive := float(wake_src.drive)
 	var dx := float(wake_src.dx)
 	var dz := float(wake_src.dz)
+	var spd := float(wake_src.speed)
+	# the plume grows faster than the beads: a dive or a boost throws a tall sheet (web flight-wake.js)
+	if plume:
+		plume.spray(dt, Vector3(float(wake_src.x), float(wake_src.y), float(wake_src.z)), float(wake_src.y), dx, dz, dx * spd, dz * spd,
+			sp * (0.55 + 0.65 * float(wake_src.speed_k)), turn)
+	if sp <= 0.0 or drops == null:
+		_drop_acc = 0.0
+		return
+	_drop_acc += dt * (26.0 + 102.0 * float(wake_src.speed_k)) * sp * _drop_density
 	var n := 0
 	while _drop_acc >= 1.0 and n < 8:
 		_drop_acc -= 1.0
@@ -409,11 +617,29 @@ func _shed(dt: float) -> void:
 		var spread := side * ((0.60 + drive * 1.12) * force + aft * 0.19 + 0.48 * (r - 0.5))
 		var outward := side * (1.35 + 4.2 * r + 2.3 * drive) * sqrt(sp) * force
 		var carry := (0.8 + randf() * 2.6) * sp
-		var at := Vector3(float(wake_src.x) - dx * aft - dz * spread, float(wake_src.y) + 0.014, float(wake_src.z) - dz * aft + dx * spread)
+		var ax := float(wake_src.x) - dx * aft - dz * spread
+		var az := float(wake_src.z) - dz * aft + dx * spread
+		# web drop(): on water at least 5.5 cm deep, with no dry land between the bristles and it (every 0.55 m)
+		var surf := surface_at(ax, az)
+		if is_inf(surf) or not _drop_path(float(wake_src.x), float(wake_src.z), ax, az):
+			continue
 		var v := Vector3(float(wake_src.cx) - dz * outward + dx * carry, 0.48 + (1.35 + 3.25 * randf()) * sqrt(sp) * force,
 			float(wake_src.cz) + dx * outward + dz * carry)
-		_spray.emit_particle(Transform3D(Basis.from_scale(Vector3.ONE * (0.35 + r * r * (0.4 + 0.9 * sp))), at), v,
-			Color(1, 1, 1, 1), Color(), GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_ROTATION_SCALE | GPUParticles3D.EMIT_FLAG_VELOCITY)
+		drops.add(Vector3(ax, surf + 0.014, az), v, 0.014 + r * r * (0.017 + 0.037 * sp), true)
+
+
+func _drop_path(x0: float, z0: float, x1: float, z1: float) -> bool:
+	if _world == null or not _world.has_method("height_at"):
+		return true
+	var ox := x1 - x0
+	var oz := z1 - z0
+	var steps := ceili(sqrt(ox * ox + oz * oz) / 0.55)
+	for i in range(1, steps + 1):
+		var x := x0 + ox * i / steps
+		var z := z0 + oz * i / steps
+		if level_at(x, z) - float(_world.height_at(x, z)) < 0.055:
+			return false
+	return true
 
 
 func _make_spray() -> GPUParticles3D:
@@ -451,7 +677,13 @@ func _make_spray() -> GPUParticles3D:
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d() if get_viewport() else null
 	if cam and sea:
-		sea.global_position = Vector3(snappedf(cam.global_position.x, SEA_SNAP), sea_level, snappedf(cam.global_position.z, SEA_SNAP))
+		# the fine grid while the pressure waves run or their foam lasts (web hasPressure), snapped finer
+		var fine: bool = pressure != null and pressure.active()
+		var step := GRID_SNAP_PRESS if fine else GRID_SNAP
+		var gm: ArrayMesh = _grid_press if fine else _grid_base
+		if sea.mesh != gm:
+			sea.mesh = gm
+		sea.global_position = Vector3(snappedf(cam.global_position.x, step), sea_level, snappedf(cam.global_position.z, step))
 		if _spray and _spray.is_inside_tree():
 			_spray.global_position = cam.global_position
 	if _sky == null:
@@ -469,6 +701,9 @@ func _process(dt: float) -> void:
 	var count := _wake_live if alive else 0   # every point faded: the shader skips its 32-point loop
 	_clock += dt
 	_wtime = _wtime_hold if _wtime_hold >= 0.0 else fmod(_wtime + dt, 3600.0)
+	_rclock += dt
+	_wade(dt)
+	var rings := _rclock - _ring_last < RING_LIFE + 0.1   # a ring still spreading: the shader runs its loops
 	var pr_on := false
 	if pressure:
 		var was: bool = pressure.active()
@@ -479,6 +714,11 @@ func _process(dt: float) -> void:
 		else:
 			_drop_acc = 0.0
 		pr_on = pressure.active()
+		_air(dt)
+		if drops:
+			drops.step(dt, _clock, air_trail, self)
+		if plume and cam:
+			plume.step(dt, _clock, air_trail, cam.global_position)
 		if pr_on or was:
 			var tex: Texture2D = pressure.texture()
 			for m: ShaderMaterial in _mats:
@@ -499,3 +739,8 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("wake", _wake)
 		m.set_shader_parameter("wake_count", count)
 		m.set_shader_parameter("w_time", _wtime)
+		if rings or _ring_was:
+			m.set_shader_parameter("ripples", _ripples)
+			m.set_shader_parameter("wake_rings", _wake_rings)
+			m.set_shader_parameter("ring_time", _rclock if rings else -99.0)
+	_ring_was = rings

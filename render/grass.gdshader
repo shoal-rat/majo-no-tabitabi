@@ -361,8 +361,11 @@ void vertex() {
 		v_glow = glow;
 		NORMAL = normalize(vec3(bend.x * 0.08, 0.9, bend.y * 0.08) + vec3(rc.x * 0.15, 0.0, rc.y * 0.15));
 	} else {
-		// meadow ribbons of longer leaves over low turf, taller sedges near water (web reach / lane / bh)
-		float tall = smoothstep(0.34, 0.7, mv_fbm4(look_noise, root / 37.0 + 0.19));
+		// meadow ribbons of longer leaves over low turf, taller sedges near water (web reach / lane / bh): the long
+		// leaves grow between the flower ribbons (web meadowRibbon), the turf in them stays low
+		float ribbon = meadow_ribbon(root, textureLod(ground_noise, root / 128.0 + 0.31, 0.0).g,
+			textureLod(ground_noise, root / 20.0 + 0.42, 0.0).b);
+		float tall = smoothstep(0.12, 0.85, (1.0 - ribbon) * 0.8 + n2 * 0.27);
 		float wet = 1.0 - smoothstep(18.0, 33.0, river);
 		float reach = mix(mix(0.48, 1.23, tall) + 0.18 * wet + 0.09 * land.y, mix(0.34, mix(0.98, 0.45, rice_leaf), ripe),
 			crop);
@@ -370,10 +373,15 @@ void vertex() {
 		// rare seeding stems in a few clumps, in broad patches of the meadow: taller, thin, pale seed heads (web seed)
 		float seed = step(0.82, height_h) * step(0.66, clump_h) * (1.0 - crop) * (1.0 - land.z)
 			* smoothstep(0.38, 0.62, textureLod(ground_noise, root / 270.0 + 0.31, 0.0).g);
-		float bh = mix((0.6 + 0.42 * height_h * height_h) * (0.78 + 0.44 * clump_h) + seed * 0.55, 0.9 + 0.16 * height_h, crop);
+		// soft field-scale height noise (web clumpN)
+		float clump_n = textureLod(ground_noise, root / 1.9 + 0.13, 0.0).r;
+		float bh = mix((0.6 + 0.42 * height_h * height_h) * (0.78 + 0.44 * clump_h) * (0.82 + 0.36 * clump_n) + seed * 0.55,
+			0.9 + 0.16 * height_h, crop);
 		// the last ring shrinks into the painted grass; rice keeps its height to the reach (it fades out by count)
 		float shrink = last_ring > 0.5 && rice < 0.5 ? 1.0 - smoothstep(ring.y * 0.55, ring.y, d) : 1.0;
 		float len = reach * lane * bh * (1.0 - 0.3 * land.z) * height_k * amt * keep * shrink * smoothstep(0.2, 0.8, d);
+		// the lens stays clear (web eyeLevel): a blade that would reach the camera's height shrinks within 3 m of it
+		len *= mix(mix(0.1, 1.0, smoothstep(0.55, 2.8, d)), 1.0, smoothstep(-0.05, 0.76, cam.y - gh - len));
 		float w = (0.016 + 0.015 * width_h) * width_k * (1.0 + crop) * (seed > 0.5 ? (t > 0.6 ? 1.3 : 0.5) : 1.0);
 		float stem = rice * ripe * (1.0 - rice_leaf);
 		if (rice > 0.5) {
@@ -479,7 +487,7 @@ void vertex() {
 			vec3 lc = lp < 0.4 ? vec3(0.62, 0.22, 0.04) : lp < 0.7 ? vec3(0.72, 0.46, 0.08) : vec3(0.36, 0.2, 0.08);
 			v_col = mix(v_col, lc, step(fract(lp * 7.7), s_lit * 0.9) * smoothstep(0.1, 0.6, t));
 		}
-		v_col = mv_marks_frost(v_col, mk, t, fract(keep_h * 5.7 + height_h * 2.3), 1.0 - smoothstep(8.0, 16.0, d));
+		v_col = mv_marks_frost(v_col, mk, t, fract(keep_h * 5.7 + height_h * 2.3), d);
 	}
 }
 

@@ -11,6 +11,8 @@ extends RefCounted
 ##   ["shape", kind, radius, color, life, grow, alpha, height]  ["arc", n, length, color, dur]
 ##   ["later", t, name, dx, dy, dz, scale]  ["bloom", radius, big]  a fireball bloom of flame cards (flames.gd bloom)
 ##   ["trails", radius, count]  ballistic impact trails (ribbons.gd impact_trails, web fireVolumes.js)
+##   ["shock", radius, color, dur, width, I]  the web kit.shock: a thin ring running out round the burst, facing its
+##        normal (in the air too: the web gates it on nothing), its band `width` of the radius wide
 ## Step flags after "@" in the first element: g = only when the burst sits on the ground ("ring@g", "mark@g", "p@g"),
 ## t = only when the burst is thermal (fire-coloured or no colour: web recipes.js thermal()), n = only when it is not.
 ## Emitters: name -> layers [spec, rate, tinted (takes o.color), sized ("r" radius / "rh" radius + height / "")].
@@ -75,14 +77,14 @@ const BURSTS := {
 		["shape@n", "fireball", 1.1, 0xffa040, 0.55, 2.0, 0.8, 0.0], ["shape@n", "dome", 2.6, 0xffc890, 0.45, 1.7, 0.3, 0.0],
 		["ring@ng", 4.5, 0xffa040, 0.45, 0.0], ["disc@ng", 4.0, 0xff8a3a, 0.5, 1.6], ["mark@ng", 2.4, "scorch", 8.0],
 		["bloom@t", 1.42, 0], ["trails@t", 1.55, 8], ["p@t", "ex_embers", 9], ["p@t", "ex_sparks", 5],
-		["p@tg", "dust_ring", 3, 2.0], ["ring@tg", 2.4, 0xffa04a, 0.28, 0.0], ["mark@tg", 1.05, "scorch", 6.0],
+		["p@tg", "dust_ring", 3, 2.0], ["shock@t", 2.4, 0xffa04a, 0.28, 0.055, 0.8], ["mark@tg", 1.05, "scorch", 6.0],
 		["light", 0xffa040, 160.0, 0.35, 22.0], ["shake", 0.35, 0.35]],
 	"explosion_big": [["p@n", "flash", 1, 10.0, 0xfff0c0], ["p@n", "glow", 1, 15.0, 0xffa040], ["p@n", "star", 1, 5.0, 0xfff3d0], ["p@n", "fire_heart", 6, 4.2],
 		["p@n", "fire_puff", 16, 3.8], ["p@n", "sparks", 24, 3.0], ["p@n", "embers", 16, 2.8], ["p@n", "soot", 8, 3.0], ["p@n", "chunks", 12, 2.0],
 		["p@ng", "dust_ring", 12, 4.0], ["shape@n", "fireball", 2.3, 0xffa040, 0.8, 2.0, 0.8, 0.0], ["shape@n", "dome", 5.5, 0xffc890, 0.55, 1.8, 0.6, 0.0],
 		["ring@ng", 10.0, 0xffa040, 0.55, 0.0], ["ring@ng", 14.0, 0xffd9a0, 0.8, 0.1], ["disc@ng", 9.0, 0xff8a3a, 0.8, 0.8], ["mark@ng", 5.0, "scorch", 12.0],
 		["bloom@t", 2.98, 1], ["trails@t", 3.26, 12], ["p@t", "ex_embers", 17], ["p@t", "ex_sparks", 9],
-		["p@tg", "dust_ring", 6, 2.0], ["p@tg", "chunks", 3, 1.3], ["ring@tg", 5.0, 0xffa04a, 0.28, 0.0], ["mark@tg", 2.2, "scorch", 9.0],
+		["p@tg", "dust_ring", 6, 2.0], ["p@tg", "chunks", 3, 1.3], ["shock@t", 5.0, 0xffa04a, 0.28, 0.055, 0.8], ["mark@tg", 2.2, "scorch", 9.0],
 		["light", 0xffa040, 240.0, 0.5, 40.0], ["shake", 0.6, 0.5]],
 	"crater": [["p", "flash", 1, 14.0, 0xfff0c0], ["p", "glow", 1, 20.0, 0xffa040], ["p", "fire_heart", 6, 5.8], ["p", "fire_puff", 16, 5.0],
 		["p", "sparks", 24, 4.0], ["p", "chunks", 26, 3.0], ["p", "chunks", 16, 1.6], ["p", "embers", 20, 3.0], ["p", "soot", 8, 4.5],
@@ -102,6 +104,7 @@ const BURSTS := {
 	"charge_done": [["p", "pring", 1, 1.2, 0xfff0c0], ["p", "star", 1, 1.4, 0xfff0c0], ["p", "twinkle", 6, 1.0, 0xffffff], ["p", "glitter", 8, 1.0, 0xffffff]],
 	"summon": [["sigil", 1.6, 0xdfe9ff, 1.2], ["p", "star", 1, 1.0, 0xfff8e6], ["p", "pillar", 8, 0.6, 0xfff8e6], ["p", "paper", 10], ["p", "puff", 8],
 		["p", "twinkle", 10, 1.0, 0xdfe9ff], ["light", 0xfff8e6, 40.0, 0.35, 10.0]],
+	"sparkle_hang": [["p", "hang_twinkle", 18], ["p", "hang_dot", 26]],   # web B.sparkle_hang (after a big cast)
 	"magic_circle": [["sigil", 2.0, 0xffd98a, 1.7], ["disc@g", 2.4, 0xffd98a, 1.5, 0.5], ["p", "runes", 10], ["p", "rise", 14, 1.0, 0xffd98a]],
 	# ---- movement / pickups (extras the player and ui may use) ----
 	"land": [["p", "dust_ring", 10, 0.6], ["p", "pebbles", 5, 0.5]],
