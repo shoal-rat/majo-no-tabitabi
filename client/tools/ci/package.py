@@ -8,7 +8,7 @@
 
 Writes <out>/majo-client-<version>+<commit7>-<platform>.zip and updates <out>/SHA256SUMS. Layout inside the zip:
     majo-client-<version>+<commit7>-<platform>/
-        <the game: the .app bundle (macOS) or majo-client.exe + majo-client.pck (Windows)>
+        <game, plus the root launcher for --preview packages>
         README.txt  VERSION.txt
         LICENSES/   GODOT-ENGINE.txt (engine licence + third-party notices, from the engine itself)
                     PROJECT-LICENSE.txt (the repository's MIT licence for the project's own code)
@@ -117,6 +117,13 @@ def readme(platform, version, commit, preview=False):
         sign = ("macOS: ad-hoc signature only, no Developer ID or notarization. Gatekeeper may block this app.\n"
                 "  macOS：仅本地签名，未经 Apple 公证。系统可能会拦截，建议此时使用网页试玩。")
     kind = "public preview" if preview else "internal candidate"
+    updates = ""
+    if preview:
+        launch = "Majo.app" if platform.startswith("macos") else "majo-client.exe"
+        updates = (f"请完整解压，运行 {launch}。以后继续使用这个入口。\n"
+                   "新版本会在游玩时后台下载，下次启动生效。在设置中可关闭自动更新。\n"
+                   f"Extract everything and always start {launch}. Updates download while playing,\n"
+                   "then take effect on next launch. You can turn them off in Settings.\n")
     return f"""魔女之旅 · 骑帚旅行（客户端版） {version} — {kind} ({commit[:7]})
 Wandering Witch fan game, desktop client {version} — {kind}.
 
@@ -125,6 +132,7 @@ Unofficial, non-profit fan game. The rights to the original work's title, charac
 
 {sign}
 
+{updates}
 Saves: the game keeps its save and settings in the Godot user folder for this game
   (macOS ~/Library/Application Support/Godot/app_userdata/<game name>/, Windows %APPDATA%\\Godot\\app_userdata\\<game name>\\).
 Licences and credits: LICENSES/. Build details: VERSION.txt.
@@ -139,6 +147,7 @@ def main():
     ap.add_argument("--notices", required=True)
     ap.add_argument("--out", default=os.path.join(ROOT, "builds", "candidates"))
     ap.add_argument("--commit", default="", help="the commit the build is from (default: HEAD)")
+    ap.add_argument("--launcher", help="desktop launcher executable for public previews")
     ap.add_argument("--preview", action="store_true", help="label this package as a public preview")
     a = ap.parse_args()
 
@@ -155,6 +164,12 @@ def main():
     if not files:
         sys.exit("nothing exported at " + a.export)
     check_map(files)
+    if a.preview:
+        if not a.launcher:
+            sys.exit("public packages require tools/updater/build.sh")
+        sys.path.insert(0, os.path.join(ROOT, "..", "tools", "updater"))
+        import bundle
+        files = bundle.wrap(files, a.launcher, a.platform.startswith("macos"))
     lic = [
         ("LICENSES/MUSIC.md", os.path.join(ROOT, "docs", "systems", "score.md")),
         ("LICENSES/GODOT-ENGINE.txt", a.notices),
@@ -162,6 +177,9 @@ def main():
         ("LICENSES/ASSET-CREDITS.md", os.path.join(a.web, "CREDITS.md")),
         ("LICENSES/asset-manifest.json", os.path.join(a.web, "assets", "manifest.json")),
     ]
+    if a.preview:
+        goroot = subprocess.check_output(["go", "env", "GOROOT"], text=True).strip()
+        lic.append(("LICENSES/GO.txt", os.path.join(goroot, "LICENSE")))
     fonts = os.path.join(a.web, "assets", "fonts", "zh-CN")
     for f in sorted(os.listdir(fonts)):
         if f.startswith("OFL"):
@@ -180,6 +198,7 @@ def main():
         "platform: " + a.platform,
         "commit: " + commit,
         "commit_time: " + when,
+        "desktop_build: " + (bundle.BUILD if a.preview else "none"),
         "web_source: github.com/shoal-rat/majo-no-tabitabi @ " + web_sha,
         "engine: Godot %s, official export template (%s sha256 %s)" % (
             lock("tools/ci/godot.lock", "tag"), "macos.zip" if a.platform.startswith("macos") else "windows_release_x86_64.exe",

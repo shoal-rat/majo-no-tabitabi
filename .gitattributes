@@ -1,0 +1,3 @@
+site/release.json text eol=lf
+site/release.sig text eol=lf
+tools/updater/public.pem text eol=lf

@@ -18,6 +18,15 @@ func run(tt) -> void:
 	if ui == null:
 		return
 	_basics()
+	var updates := preload("res://ui/desktop_update.gd")
+	if updates.home() != "" and updates.home().contains("/.tmp/"):
+		var enabled := updates.enabled()
+		ui.settings.set_value("desktopUpdates", false)
+		t.ok(not ui.settings.get_value("desktopUpdates"), "disable updates separately from the save")
+		t.eq(updates.status(), g.t("client.update.disabled"), "title uses the disabled label")
+		ui.settings.set_value("desktopUpdates", true)
+		t.ok(ui.settings.get_value("desktopUpdates"), "resume automatic updates")
+		ui.settings.set_value("desktopUpdates", enabled)
 	_codes()
 	await _api_smoke()
 	await _dialogue()

@@ -5,6 +5,7 @@ extends RefCounted
 ## disk, so tests and captures never touch a player's files). Every change emits `settings:changed` (web name).
 
 ## web defaultSettings() + the desktop rows (display mode, vsync)
+const Updates = preload("res://ui/desktop_update.gd")
 const DEFAULTS := {
 	"master": 0.8, "music": 0.6, "sfx": 0.85, "sens": 1.0, "invertY": false, "quality": "high", "shake": true, "hints": true,
 	"lang": "zh-CN", "look": "soft", "cinematic": true, "keys": {}, "sprintMode": "hold",
@@ -25,6 +26,8 @@ func _save():
 
 
 func get_value(k: String, fallback = null):
+	if k == "desktopUpdates":
+		return Updates.enabled()
 	var s = _save()
 	if s and s.has_method("setting"):
 		var v = s.setting(k, DEFAULTS.get(k, fallback))
@@ -33,6 +36,9 @@ func get_value(k: String, fallback = null):
 
 
 func set_value(k: String, v) -> void:
+	if k == "desktopUpdates":
+		Updates.set_enabled(bool(v))
+		return
 	var s = _save()
 	if s and s.has_method("set_setting"):
 		s.set_setting(k, v)

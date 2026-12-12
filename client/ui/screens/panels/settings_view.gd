@@ -73,6 +73,8 @@ func _sections() -> Array:
 	]
 	if OS.has_feature("web"):
 		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync"])
+	elif preload("res://ui/desktop_update.gd").home() != "":
+		secs[2].rows.append(tog.call("desktopUpdates", "client.settings.desktopUpdates"))
 	var keys := []
 	for a in MvInput.REBIND:
 		keys.append({"k": a, "label": "ui.settings.key." + a, "type": "key"})

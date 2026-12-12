@@ -5,6 +5,7 @@ extends Control
 ## the world still wakes behind it (continue / new are dimmed; a choice made early is kept and carried out when ready).
 ##   var id = await ui.show_title({has_save, save_info: {place | player: Vector3, play_time}, ready: Signal | bool})
 
+const Updates = preload("res://ui/desktop_update.gd")
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
@@ -30,6 +31,8 @@ var menu: Control
 var items: Array = []        # [{id, btn, info}]
 var foot: HBoxContainer
 var ver: Label
+var _edition_text := ""
+var _update_poll := 0.0
 var load_box: Control
 var load_tx: Label
 var load_fill: Control
@@ -195,7 +198,10 @@ func _paint_texts() -> void:
 	var edition := "web.edition" if OS.has_feature("web") else "client.title.edition"
 	if G.has_text(edition):
 		v += "　" + G.t(edition)
+	_edition_text = v
 	ver.text = v
+	if Updates.home() != "":
+		_refresh_update()
 	foot = U.hint_line(foot, "ui.title.hint", {"up": "↑", "down": "↓", "ok": ui.input.code_label("Enter")},
 		13.0, Color(246 / 255.0, 236 / 255.0, 214 / 255.0, 0.85), false)
 	_halo_all(foot)
@@ -318,6 +324,8 @@ func set_ready() -> void:
 
 
 func _paint_ready() -> void:
+	if world_ready:
+		Updates.ready()
 	if load_box == null:
 		return
 	load_box.visible = not world_ready
@@ -353,8 +361,21 @@ func _mark(_instant := false) -> void:
 		items[i].btn.set_sel(i == sel)
 
 
+func _refresh_update() -> void:
+	var status := Updates.status()
+	var line := _edition_text if status.is_empty() else status + "　·　" + _edition_text
+	if ver.text != line:
+		ver.text = line
+		_layout()
+
+
 func _update(rdt: float) -> void:
 	_t += rdt
+	_update_poll -= rdt
+	if _update_poll <= 0.0:
+		_update_poll = 1.0
+		if Updates.home() != "":
+			_refresh_update()
 	_sheen()
 	if not busy:
 		var inp = ui.input
