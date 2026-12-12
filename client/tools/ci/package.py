@@ -179,7 +179,11 @@ def main():
     ]
     if a.preview:
         goroot = subprocess.check_output(["go", "env", "GOROOT"], text=True).strip()
-        lic.append(("LICENSES/GO.txt", os.path.join(goroot, "LICENSE")))
+        # Homebrew keeps the distribution licence one level above its libexec GOROOT.
+        go_license = os.path.join(goroot, "LICENSE")
+        if not os.path.isfile(go_license) and os.path.basename(goroot) == "libexec":
+            go_license = os.path.join(os.path.dirname(goroot), "LICENSE")
+        lic.append(("LICENSES/GO.txt", go_license))
     fonts = os.path.join(a.web, "assets", "fonts", "zh-CN")
     for f in sorted(os.listdir(fonts)):
         if f.startswith("OFL"):
