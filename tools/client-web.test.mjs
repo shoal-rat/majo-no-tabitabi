@@ -46,6 +46,13 @@ test('verify the client artifact before replacing the public site', t => {
   for (const platform of ['windows','macos'])
     assert.ok(home.includes('/majo-' + platform + '.zip'));
   assert.doesNotMatch(home, /\.bin|\.wasm|engine-|{{/);
+  const feed = JSON.parse(fs.readFileSync(path.join(root,'client-update.json'), 'utf8'));
+  const release = JSON.parse(Buffer.from(feed.data,'base64').toString('utf8'));
+  assert.ok(home.includes('/download/'+release.tag+'/majo-windows.zip'));
+  assert.equal(release.files.macos.sha256.length,64);
+  write('site/client-update.json', JSON.stringify({...feed,signature:'bad'}));
+  assert.throws(() => verifySite(root), /update feed/);
+  verifySite(root, true);
   write('site/index.html', home.replace('./play/', './stale/'));
   assert.throws(() => verifySite(root), /Stale/);
   verifySite(root, true);

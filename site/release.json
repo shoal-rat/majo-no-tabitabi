@@ -1,18 +1,32 @@
 {
-  "tag": "client-v0.1.0-atelier.1",
-  "commit": "c8d86a1b531a4ff99e8224e33a13b36132336c51",
+  "tag": "client-v0.2.0-atelier.1",
+  "commit": "2bf39f36054aa41e802a1a2544e3d0eb42ffdb81",
+  "serial": 1,
   "files": {
     "web": {
-      "bytes": 500064322,
-      "sha256": "cdd5bc28c5149e80363ef4f175f90bdfa599d4ebf0e69ea2b74340ef5acaa285"
+      "bytes": 500083244,
+      "sha256": "47e8bdee054178e9d7a023f472dd6065a427112aef9e6b9734d0455e40ee0365"
     },
     "windows": {
-      "bytes": 528437850,
-      "sha256": "af392efcf6440b74dd9fe3e246c9bb390f7591664235ca6e16b3eaada8b7dcfc"
+      "bytes": 531325035,
+      "sha256": "255d349c9ca42b340dfca905557eb8fb55146d19facf0bcec0be712cc3b955ec",
+      "game": {
+        "majo-client.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "majo-client.pck": "03f7abf91fec89ec89ca63ee4fd817877c3ed63f23ff29bcebb4683afa396e1c"
+      }
     },
     "macos": {
-      "bytes": 550829673,
-      "sha256": "386d5df290694a2f9ef99ba8c45fa65f7c7fcce922ccd09f4b3f1ad60ef3ec68"
+      "bytes": 556340207,
+      "sha256": "850f862ca7132f75e4305318060b3655a47875638295fe421ce334f57cfaf3f5",
+      "game": {
+        "Journey.app/Contents/Info.plist": "d137c1f1b6840d5e362eea51668aa34a6061d95f6b6f2018c0ceca3d342fe0b7",
+        "Journey.app/Contents/MacOS/魔女之旅 · 骑帚旅行": "294213dd43914cb5cd33454fb89f556fff23e031432b889fbf1264dceb3767d2",
+        "Journey.app/Contents/PkgInfo": "7e50a30efad50208a173203ced60818d693bb61266b75aa10927d1a2adce80cb",
+        "Journey.app/Contents/Resources/PrivacyInfo.xcprivacy": "0535353bb08c25b8ce5ed9ac7e442a5994f402e0f6cbc4bed668cfc63c2ceac3",
+        "Journey.app/Contents/Resources/icon.icns": "779ff524928785811d6d4c61f47a26491160b1092db9b610e85fcdfd9b2d2b2a",
+        "Journey.app/Contents/Resources/魔女之旅 · 骑帚旅行.pck": "03f7abf91fec89ec89ca63ee4fd817877c3ed63f23ff29bcebb4683afa396e1c",
+        "Journey.app/Contents/_CodeSignature/CodeResources": "1236864277124ad64880ab5e5bfaa67e58d74f485aa4dd7a604bebdd95680955"
+      }
     }
   }
 }

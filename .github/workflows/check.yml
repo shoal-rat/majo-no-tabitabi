@@ -26,6 +26,11 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node tools/acceptance/mod-logic.mjs
       - run: node --test tools/client-web.test.mjs
+      - name: Verify the signed channel and test offline recovery
+        run: |
+          node tools/update-feed.mjs verify
+          cd tools/updater
+          go test -race ./...
       - run: node tools/journey/check-fit.mjs
       - run: node tools/acceptance/guild-logic.mjs
       - run: node --test client/tools/web/download.test.mjs
@@ -68,8 +73,13 @@ jobs:
           node tools/entry.mjs windows majo-windows.zip
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Expand-Archive majo-windows.zip preview
-          $game = Get-ChildItem preview -Recurse -Filter majo-client.exe
+          $game = Get-Item preview/*/majo-client.exe
           python client/tools/ci/smoke.py $game.FullName "$env:RUNNER_TEMP/smoke"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:MAJO_TEST_GAME = (Join-Path $game.DirectoryName 'game/majo-client.exe')
+          $env:MAJO_TEST_ARCHIVE = (Resolve-Path majo-windows.zip).Path
+          Set-Location tools/updater
+          go test -timeout 12m -count=1 -run '^TestPublishedUpdate$' -v .
 
   deploy:
     name: Publish game to GitHub Pages

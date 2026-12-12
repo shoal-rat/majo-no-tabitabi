@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {registerLocale, t, has} from '../src/core/i18n.js';
 import strings from '../src/locales/zh-CN/site.js';
+import {feed} from './update-feed.mjs';
 
 const site = fileURLToPath(new URL('../site/', import.meta.url));
 const release = JSON.parse(fs.readFileSync(path.join(site, 'release.json'), 'utf8'));
@@ -39,10 +40,13 @@ export function entry(pack) {
 
 export function stage(dir, pack) {
   for (const file of assets) fs.copyFileSync(path.join(site,file), path.join(dir,file));
+  fs.writeFileSync(path.join(dir,'client-update.json'), feed());
   fs.writeFileSync(path.join(dir,'index.html'), entry(pack));
 }
 
 export function checkEntry(dir, pack) {
+  if (fs.readFileSync(path.join(dir,'client-update.json'),'utf8') !== feed())
+    throw Error('The update feed does not match the published downloads');
   if (fs.readFileSync(path.join(dir,'index.html'), 'utf8') !== entry(pack))
     throw Error('Stale landing page or download links');
   for (const file of assets) {
@@ -55,6 +59,7 @@ export function checkEntry(dir, pack) {
 if (path.resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
   const [target, archive] = process.argv.slice(2);
   if (target === 'metadata') {
+    feed();
     const meta = JSON.parse(fs.readFileSync(archive, 'utf8'));
     if (meta.draft || meta.tag_name !== release.tag || meta.target_commitish !== release.commit)
       throw Error('Unexpected release or source commit');

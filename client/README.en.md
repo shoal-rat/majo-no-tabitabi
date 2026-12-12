@@ -8,7 +8,7 @@ This Godot 4 project powers the macOS, Windows and Web editions of the fan game 
 
 This is an unofficial, non-commercial fan project with no connection to the rights holders of the original work.
 
-**Status:** in development (0.1.0); no public installer yet. On every push, GitHub Actions builds internal candidate packages for macOS (universal) and Windows x64 from a clean checkout and checks that they launch on both systems. The candidates are not properly signed. They are for development testing and are not a release.
+**Desktop 0.2.0** supports automatic updates. Download once from the [public site](https://weikezhang.cn/majo-no-tabitabi/), extract everything and keep launching the top-level `majo-client.exe` or `Majo.app`. Your local save carries over. Automatic updates can be disabled in Settings. Windows is unsigned. The Mac app is ad-hoc signed without notarization. See the [desktop release notes](../tools/updater/README.md).
 
 ## The picture: the same style, lit natively
 

@@ -16,7 +16,9 @@
 
 本站从 [Godot 客户端](client/)构建网页游戏。扩写后的剧情、旅行手记、地图、配乐、战斗和物理都与桌面版共用。网页默认使用低画质，部分阴影和后处理效果受 WebGL 2 限制。首次载入约需 478 MiB 流量，还需要足够的运行内存，建议使用无线局域网。断线或刷新后可以复用已校验的资源。
 
-[网页版试玩](https://weikezhang.cn/majo-no-tabitabi/play/) · [下载 Windows 与 macOS 客户端](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.1.0-atelier.1)。Windows 版未签名。Mac 版支持 Apple 芯片和 Intel，仅本地签名，未经公证。遇到系统拦截时可以使用网页版。两端各自保存进度。
+[网页版试玩](https://weikezhang.cn/majo-no-tabitabi/play/) · [下载 Windows 与 macOS 客户端](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.2.0-atelier.1)。Windows 版未签名。Mac 版支持 Apple 芯片和 Intel，仅本地签名，未经公证。遇到系统拦截时可以使用网页版。两端各自保存进度。
+
+**从 0.1.0 升级**　请重新下载一次，完整解压到新目录。使用原系统账户即可继续存档。Windows 打开最外层的 `majo-client.exe`，Mac 打开 `Majo.app`。以后继续从这个入口启动，游戏会在后台下载已签名的新版本，下次启动生效。每次约 500 MiB，断线后可续传。可在设置中关闭「自动更新客户端」。
 
 ## 三话的行程
 
@@ -139,7 +141,7 @@ npm run serve
 
 ## 构建与发布
 
-`npm run build` 和 `npm run release` 都会生成经过校验的 `dist/`。根目录供玩家选择版本，`play/` 是网页游戏。把整个目录部署到支持 HTTPS 的站点，可放在子目录下。发布时先上传同一提交导出的三个压缩包及 `SHA256SUMS`，再更新 `site/release.json` 的标签、提交、大小与 SHA-256。Pages 先校验 GitHub Release 记录和网页资源，再检测 Windows 存档读写，全部通过后才会更新站点。
+`npm run build` 和 `npm run release` 都会生成经过校验的 `dist/`。根目录供玩家选择版本，`play/` 是网页游戏。把整个目录部署到支持 HTTPS 的站点，可放在子目录下。[客户端发布流程](tools/updater/README.md)会对同一提交导出的三个压缩包生成校验值，并签名版本清单。站点部署前会验证签名和 GitHub Release 文件，还会用 Windows 实包测试更新、存档和读档。
 
 ## 想改什么，从哪里开始
 

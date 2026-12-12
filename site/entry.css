@@ -31,6 +31,7 @@ h1 {font-size:clamp(68px,7.65vw,142px);line-height:1.32;letter-spacing:.095em}
 footer,.file,.links {justify-content:space-between}
 footer {font-size:12px;letter-spacing:.12em;color:#fff9ea}
 dialog {border:1px solid #f8dca6af;color:#fff8ea;padding:28px clamp(20px,4vw,36px);width:min(460px,92vw);background:linear-gradient(150deg,#203f60,#112641);box-shadow:0 15px 100px #06142666;border-radius:8px}
+dialog .updates {color:#ffe9b5;line-height:1.65;margin:16px 0 10px}
 dialog::backdrop {background:#07152cb8;backdrop-filter:blur(7px)}
 dialog h2 {font-size:25px;letter-spacing:.14em;margin-bottom:22px}
 button {position:absolute;right:16px;top:16px;background:none;color:inherit;border:0;cursor:pointer;font-size:25px;width:40px;height:40px}

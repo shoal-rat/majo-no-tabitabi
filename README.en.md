@@ -16,7 +16,9 @@ This is an unofficial, non-profit project made by a fan. It has no connection wi
 
 The website now builds from the [Godot client](client/). Both editions share the expanded episodes, book, map, music, combat and physics. WebGL 2 starts on low by default and limits some shadows and post-processing. First load needs about 478 MiB plus memory for the world. Use Wi-Fi if possible. Verified pieces can be reused after a disconnection or refresh.
 
-[Play online](https://weikezhang.cn/majo-no-tabitabi/play/) · [Download for Windows or macOS](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.1.0-atelier.1). Windows is unsigned. The universal Mac app is ad-hoc signed and has no notarization. Use the browser if your system blocks the app. Saves stay on each platform.
+[Play online](https://weikezhang.cn/majo-no-tabitabi/play/) · [Download for Windows or macOS](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.2.0-atelier.1). Windows is unsigned. The universal Mac app is ad-hoc signed and has no notarization. Use the browser if your system blocks the app. Saves stay on each platform.
+
+**Upgrading from 0.1.0**  Download the new package once and extract everything into a fresh folder. Use the same OS account to keep your save. Always start the top-level `majo-client.exe` on Windows or `Majo.app` on Mac. The launcher downloads signed releases while you play and applies them on your next start. Each update is about 500 MiB and supports resume. You can disable automatic updates in Settings.
 
 ## The three episodes
 
@@ -139,7 +141,7 @@ Open [the preview](http://127.0.0.1:8751/). If you already have a verified `dist
 
 ## Build and publish
 
-`npm run build` and `npm run release` produce `dist/` with a choice of editions at the root and the game in `play/`. Host that directory over HTTPS, including under a subpath. Publish the three archives from the same commit and `SHA256SUMS` before updating `site/release.json` with the tag, source SHA, sizes and digests. Pages checks the release assets and game data, then requires a Windows save/reload test before deployment.
+`npm run build` and `npm run release` produce `dist/` with a choice of editions at the root and the game in `play/`. Host that directory over HTTPS, including under a subpath. The [desktop release instructions](tools/updater/README.md) cover building all three archives from the same commit and signing the feed. Pages verifies the signature and the actual GitHub assets, then tests a Windows update and save reload before deployment.
 
 ## Where to start changing things
 
