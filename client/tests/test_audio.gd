@@ -286,7 +286,7 @@ func _bed(name: String) -> Dictionary:
 func check_ambience() -> void:
 	await until(func(): return absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, 3.0)
 	t.ok(absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, "title: the meadow bed at 0.8 (web)")
-	var sky := fake("var night := 1.0\nvar weather := {'night': 1.0, 'eclipse': 0.0}\nvar time := 0.0\nfunc hour(): return 0.0")
+	var sky := fake("var night := 1.0\nvar weather := {'night': 1.0, 'eclipse': 0.0, 'rain': 0.0}\nvar time := 0.0\nfunc hour(): return 0.0")
 	# the weather system drives the real sky every frame; it pauses while the fake one stands in
 	var wx = g._systems.get("weather")
 	if wx != null:

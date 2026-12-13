@@ -377,8 +377,15 @@ func _side(c: Dictionary, q: Vector3) -> Vector3:
 	var s := float(c.get("side", 0.0))
 	if absf(s) < 0.01:
 		return Vector3.ZERO
-	var d := Vector3(q.x - c.pos.x, 0, q.z - c.pos.z)
-	return d.normalized().cross(Vector3.UP) * s if d.length() > 0.1 else Vector3.ZERO
+	# Use the leg's bearing. Steering perpendicular to the shrinking gap from the
+	# rider makes the offset orbit a waypoint at coarse physics steps.
+	var d := Vector3.ZERO
+	if c.i > 0:
+		d = q - c.pts[c.i - 1]
+	elif c.pts.size() > 1:
+		d = c.pts[1] - q
+	d.y = 0.0
+	return d.normalized().cross(Vector3.UP) * s if d.length_squared() > 0.01 else Vector3.RIGHT * s
 
 
 func _aim(c: Dictionary, step: Vector3, dt: float) -> void:

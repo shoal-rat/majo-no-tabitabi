@@ -659,6 +659,9 @@ func _build_paint() -> void:
 	paint_mat = ShaderMaterial.new()
 	paint_mat.shader = load("res://tools/map/paint.gdshader")
 	paint_mat.set_shader_parameter("data_tex", data_tex)
+	if _mp != null and not _mp.L.get("snow", []).is_empty():
+		var sn: Dictionary = _mp.L.snow[0]
+		paint_mat.set_shader_parameter("snow_zone", Vector4(sn.x, sn.z, sn.r, sn.line))
 	paint_mat.set_shader_parameter("wood_tex", wood_tex)
 	paint_mat.set_shader_parameter("noise_tex", noise_tex)
 	paint_mat.set_shader_parameter("canopy_tex", canopy_vp.get_texture())

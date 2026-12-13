@@ -111,7 +111,7 @@ func record(id: String) -> bool:
 
 
 func _on_cast(ev) -> void:
-	if not (ev is Dictionary) or str(ev.get("spell", "")) != "wind":
+	if not (ev is Dictionary) or ev.get("failed", false) or str(ev.get("spell", "")) != "wind":
 		return
 	var c = ev.get("caster")
 	if not ((c is String and c == "player") or (c != null and not (c is String) and is_same(c, G.sys("player")))):
@@ -151,6 +151,10 @@ func _process(_dt: float) -> void:
 func markers() -> Array:
 	var out: Array = []
 	var disc := _discovered()
+	var errands = G.sys("errands")
+	if errands and errands.ferry and errands.ferry.stage() != "":
+		var at: Vector3 = errands.ferry.home
+		out.append({"x": at.x, "z": at.z, "label": G.t("client.ferry.map"), "kind": "place", "icon": "journal", "color": "#c67d40"})
 	for p in points:
 		if disc.get(key(p.id), false):
 			out.append({"x": p.x, "z": p.z, "label": _text(p.id, "title"), "kind": "place", "icon": "journal", "color": "#87966d"})
@@ -160,6 +164,10 @@ func markers() -> Array:
 func journal() -> Array:
 	var out: Array = []
 	var flags := _flags()
+	var errands = G.sys("errands")
+	if errands and errands.ferry and errands.ferry.done:
+		out.append({"id": "journey_ferry", "title": G.t("client.ferry.entry"),
+			"text": G.t("client.book." + errands.ferry.stage())})
 	for p in points:
 		if flags.get(key(p.id), false):
 			out.append({"id": key(p.id), "title": _text(p.id, "title"), "text": _text(p.id, "text")})

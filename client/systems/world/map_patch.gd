@@ -1,5 +1,5 @@
 extends RefCounted
-## Round 20's height patch (docs/systems/map-design.md): the regions of data/map/patch.bin (int16 cm deltas, zlib) that
+## Round 20's height patch (docs/systems/map-design.md): the regions of data/map/patch.bin (signed 16/32-bit cm deltas, zlib) that
 ## tools/map/gen-map.mjs writes from the bake, laid on the world's height grid and its data texture at load, before any
 ## terrain tile, heightfield or grass reads them. Everything that stands on the baked ground keeps it (the generator
 ## fades the patch to zero round every gameplay point and structure); flora inside a region is set down on the new
@@ -19,12 +19,16 @@ const HALF := 2560.0
 const STEP := 2.0
 const TREE_LINE := 178.0   # no tree above this on the new ground (the Frostwatch's alpine meadow)
 
+var streams := preload("res://systems/world/catchments.gd").new()
 var L: Dictionary = {}
 var regions: Array = []        # [{name, i0, j0, nx, nz, d: PackedFloat32Array (m)}]
 var _all: Array = []          # baked regions plus runtime town grading
 var lod_tiles: Dictionary = {}
 var snow: Image                # the Frostwatch's snow mask (R8, L.snow_mask's rect), or null
 var _keys: Dictionary = {}
+
+
+var roads := preload("res://systems/windbells/roads.gd").new()
 
 
 func load_data() -> bool:
@@ -43,10 +47,15 @@ func load_data() -> bool:
 		var nx := int(r.nx)
 		var nz := int(r.nz)
 		var off := int(r.offset)
+		var stride := int(r.get("stride", 2))
+		if stride not in [2, 4] or nx <= 0 or nz <= 0 or off < 0 or off + nx * nz * stride > raw.size():
+			push_error("[map] invalid height patch region: %s" % str(r.name))
+			return false
 		var d := PackedFloat32Array()
 		d.resize(nx * nz)
 		for k in nx * nz:
-			d[k] = raw.decode_s16(off + 2 * k) * 0.01
+			var cm := raw.decode_s32(off + 4 * k) if stride == 4 else raw.decode_s16(off + 2 * k)
+			d[k] = cm * 0.01
 		register_region(str(r.name), int(r.i0), int(r.j0), nx, nz, d)
 	var sm: Dictionary = L.get("snow_mask", {})
 	if not sm.is_empty() and FileAccess.file_exists(DATA + str(sm.file)):
@@ -102,16 +111,71 @@ func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
 				var i := int(r.i0) + a - fi0
 				if i >= 0 and i < fnx:
 					fp[j * fnx + i] += d[b * nx + a]
+	_summit(h,n)
+	streams.build(self, h, n)
+	_skerry(h, n)
 
 
 ## The data texture's height channel (r of RGBAH, texel centres at -HALF + (i + 0.5) * 2: the mean of the four grid
 ## samples round it) over each region; h is the patched grid.
 func apply_data(bytes: PackedByteArray, dn: int, h: PackedFloat32Array, n: int) -> void:
+	streams.paint(bytes, dn)
+	roads.stamp(self, bytes, dn)
 	for r in _all:
 		for j in range(maxi(int(r.j0) - 1, 0), mini(int(r.j0) + int(r.nz), dn)):
 			for i in range(maxi(int(r.i0) - 1, 0), mini(int(r.i0) + int(r.nx), dn)):
 				var k := j * n + i
 				bytes.encode_half((j * dn + i) * 8, (h[k] + h[k + 1] + h[k + n] + h[k + n + 1]) * 0.25)
+
+
+## A lee beach, a flat landing under the beacon and a wave-cut rim. Bake this
+## into the same heightfield, collision and water mask as the coast, even in fog.
+func _skerry(h: PackedFloat32Array, n: int) -> void:
+	const SIDE := 45
+	var i0 := roundi((HALF - 120) / STEP) - 22
+	var j0 := roundi((HALF + 866) / STEP) - 22
+	var d := PackedFloat32Array()
+	d.resize(SIDE * SIDE)
+	for j in SIDE:
+		for i in SIDE:
+			var x := float(i - 22) * STEP
+			var z := float(j - 22) * STEP
+			var a := atan2(z, x)
+			var r := Vector2(x, z * 1.13).length() + 1.7 * sin(a * 5.0) + 1.03 * cos(a * 9.0)
+			var k := (j0 + j) * n + i0 + i
+			var beach := 11.4 - 10.1 * smoothstep(5.5, 23.0, r) + 0.58 * sin(x * 0.54) * sin(z * 0.45)
+			var y := lerpf(beach, h[k], smoothstep(23.0, 39.0, r))
+			d[j * SIDE + i] = maxf(0, y - h[k])
+			h[k] += d[j * SIDE + i]
+	register_region("Tide Lantern", i0, j0, SIDE, SIDE, d, true)
+
+
+## A wind-packed shoulder on the sheltered side of the final arete.
+## Keep the surveyed high point and the cliff on its west side. The
+## landing and two lower steps are part of the same collision grid.
+func _summit(h: PackedFloat32Array,n: int) -> void:
+	if not L.has("summit"):
+		return
+	var peak: Dictionary = L.summit
+	var x := roundi((float(peak.x)+HALF)/STEP)
+	var z := roundi((float(peak.z)+HALF)/STEP)
+	var d := PackedFloat32Array()
+	d.resize(11*15)
+	for j in 15:
+		for i in 11:
+			var k := (z+j-5)*n+x+i-5
+			if h[k] < float(peak.y)-41.0:
+				continue
+			var shift := Vector2(i-5,j-5)*STEP
+			var delta := 0.0
+			for pad: Vector4 in [Vector4(0.62,-0.6,0,2.72), Vector4(0.4,6.3,-7.9,3.5), Vector4(-1.9,13,-12.1,3.1)]:
+				var pos := shift - Vector2(pad.x,pad.y)
+				var falloff := 1.0-smoothstep(pad.w-0.28,pad.w+5.9,pos.length())
+				var y := float(peak.y)+pad.z-0.083*pos.length_squared()
+				delta = maxf(delta, (y-h[k])*falloff)
+			d[i+j*11] = delta
+			h[k] += delta
+	register_region("cornice",x-5,z-5,11,15,d,true)
 
 
 func snow_at(x: float, z: float) -> float:
@@ -172,7 +236,7 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> Pa
 		var o := i * stride
 		var x := buf[o + 3]
 		var z := buf[o + 11]
-		if flora and W.districts.cleared(x, z):
+		if flora and (W.districts.cleared(x, z) or streams.submerged(x, z) or roads.cleared(x, z)):
 			continue
 		var dd := delta_at(x, z)
 		if dd != 0.0 and drops_at(x, z, W):
@@ -189,7 +253,7 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> Pa
 func ground_cyl(c: Array, W) -> Array:
 	var x := float(c[0])
 	var z := float(c[3])
-	if W.districts.cleared(x, z):
+	if W.districts.cleared(x, z) or streams.submerged(x, z) or roads.cleared(x, z):
 		return []
 	var dd := delta_at(x, z)
 	if dd == 0.0:

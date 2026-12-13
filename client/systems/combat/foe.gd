@@ -32,6 +32,14 @@ var attack_id := 0
 var atk = null                 # Dictionary {name, t, windup, recover, fire, fired, cancel, during, lock} or null
 var cd := 1.0
 var aggro := false
+var roadside := false
+var notice := 0.0
+var lost_t := 0.0
+var sight_after := -1.0
+var screened := false
+var rustle := Vector3.ZERO
+var listen_t := 0.0
+var listen_after := -1.0
 var camp = null                # Dictionary {id, x, z, r, …} or null
 var wave = null
 var encounter = null
@@ -132,6 +140,7 @@ func _init(type_: String, def_: Dictionary, p: Vector3, o: Dictionary) -> void:
 	boss = bool(def.get("boss", false))
 	cd = 1.0 + randf()
 	aggro = bool(o.get("aggro", false))
+	roadside = bool(o.get("roadside", false))
 	camp = o.get("camp")
 	wave = o.get("wave")
 	persistent = bool(o.get("persistent", false))
@@ -151,6 +160,11 @@ var burning: bool:
 	get: return float(status.get("burning", 0.0)) > 0.0
 var position: Vector3:
 	get: return pos
+
+
+func can_stray() -> bool:
+	return roadside and not (persistent or boss or elite or named != null or wave != null or ignore_calm \
+		or def.get("disguise", false) or def.get("anchored", false))
 
 
 func center() -> Vector3:

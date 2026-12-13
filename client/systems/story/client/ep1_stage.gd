@@ -635,7 +635,7 @@ func _on_spell(p) -> void:
 	if not (p is Dictionary) or G.mode != "play":
 		return
 	var who = p.get("caster")
-	if not ((who is String and who == "player") or who == P()):
+	if p.get("failed", false) or not ((who is String and who == "player") or is_same(who, P())):
 		return
 	var at: Vector3 = p.get("pos", Vector3.ZERO)
 	_listen.cast_t = _clock

@@ -7,7 +7,7 @@ numbers as web 2.1.0.
 | Script | What |
 |---|---|
 | `systems/errands/errands.gd` | `G.sys("errands")`: state, offers, talking, the stove, set dressing, providers |
-| `systems/errands/travellers.gd` | `ErrandTravellers`: the six travellers (journey-cast Actors, recoloured) |
+| `systems/errands/travellers.gd` | `ErrandTravellers`: the six errand travellers and a ferry operator (journey-cast Actors, recoloured) |
 | `systems/errands/hat.gd` | `ErrandHat`: er_hat's hat on the wind |
 | `systems/errands/ford.gd` | `ErrandFord`: er_ford's ford, ice sheet + slab, the carter's crossing |
 | `systems/errands/props.gd` | `ErrandProps`: hat, easel, seat, stove, cart (sculpted GLBs), the ice sheet (built) |
@@ -39,6 +39,19 @@ numbers as web 2.1.0.
 - **er_stars**: counts the wilds' stray stars (`wilds.star_count()`, else `state.wilds.stars`), moves on at 6
   (`wilds:star`); the last talk reads the note `gameplay.wilds.note.1` aloud.
 
+## The lamp at the reed ferry
+
+`systems/errands/ferry.gd` places a short scene on the existing lake shore (x 124, z 386.7). Look for a
+boardwalk, a boat and a drifting orange light. Walk east along z 386 to reach the ring from the bank, aim
+wind at the lamp from within 24 m, or use the learned [star thread](craft.md). The gust follows a 2.65 s
+curve with ripples. The thread lifts the light over 1.85 s. Nera reacts to the method, and a light answers
+from the far shore. The scene works in either encounter order and adds no required errand or payout.
+
+`flags.journey_ferry` stores a first sighting (`seen`), conversation (`promise`), pickup before or after
+meeting Nera (`found` or `held`), or the outcome (`walk`, `wind`, `thread`). A reload during a cast restores
+the last stable state. `journey_ferry_at` and the optional `met_at` field on older errands use play time for
+the [bookmark](ui.md#journal-bookmark). Check `test_ferry.gd` for pickup, dialogue, reloads and both spells.
+
 ## Travellers
 
 Journey-cast bodies (innkeeper, mother, father, examining witch) as full Actors, every material whose name matches a
@@ -68,7 +81,7 @@ Rewards go through `wilds.grant` when the wilds system is there, else `collect.s
 Placement records resolve through `wilds.resolve_at` when present, else locally (landmark x, z rotated by its angle;
 y modes h / h0 / abs).
 
-Tests: `tests/test_errands.gd` (84 checks): data and homes, the ford geometry, travellers (broom, flag, load, tint,
+Tests: `tests/test_errands.gd`: data and homes, the ford geometry, travellers (broom, flag, load, tint,
 facing, let go, cast lookup), the letter through the real dialogue with pay and keepsake, the hat (hook, gust, catch,
 snag after a reload, back on his head), the stove (no fire, fire lights it, already burning), the ford (ice, slab,
 crossing, thaw), the stars count, blocking by the story's target, markers / journal / tracker.

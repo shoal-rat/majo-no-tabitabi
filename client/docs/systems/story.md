@@ -1,5 +1,32 @@
 # Story: quests, dialogue, cast, scenes, spar, onboarding
 
+## Finding a missed destination
+
+`systems/quests/search_help.gd` runs on the quest tracker's half-second
+clock. It uses movement, held movement input, camera turns and the closest
+3D distance seen for this goal. Progress of 5% (bounded to 2.8–8 m), arrival,
+a different objective or a new search area cancels the visible clue.
+A teleport, respawn or new game starts a fresh search. Idling for six
+seconds clears accumulated effort. Heading off on a detour stays quiet.
+
+A fruitless circuit takes 17 s nearby or 29 s farther away. Searching in
+place takes 28 or 48 s. Nine seconds of sustained movement input against
+an obstacle also counts. The first card lasts 10 s. It uses a contextual
+landmark or the objective and a compass direction. A floor difference of
+at least 5 m is called out immediately. After at least 26 more seconds of
+unsuccessful searching the card gives a measured bearing and highlights
+the relevant coin. Further cues wait 90 s.
+
+Use the current wind route, ferry state, personal bearing and tracked
+errand before looking up the remaining story targets. The opening arch
+keeps its name and precise location hidden. The collection errand only
+suggests uncollected stars within 105 m. A solved mechanism can point to its
+visible, unclaimed chest within 36 m. A player bearing or errand keeps
+its own marker. No clue changes a quest, reveals the map or writes a save.
+The hints setting, lessons switch, dialogue, menus, races, combat and
+tutorial cards take precedence. `tests/test_search_help.gd` exercises
+detection, state transitions and the HUD.
+
 Port of the web journey's three chapters (round 2: episodes one and two at web 2.1.0; round 4: episode two retold
 in 30 steps, episode three 「如花般的少女」 and free travel, web 079f11a: `src/story/*`, `src/core/interact.js`,
 `src/gameplay/onboarding.js`, the eclipse clock of `src/world/journey-weather.js`). Same steps, guards, numbers and
@@ -124,6 +151,18 @@ resumes at the step its insert row named (`after` → the step after it, `before
 Sample (the layer's proof): `c_sampleRest`, an `object` step after episode three's `meadow` — a rest on a stone at
 the flower sea's edge (place `c_sampleStone`, prompt `story.prompt.c_sit`, two lines `story.dlg.client.c_sampleRest`).
 It is off unless `--story_sample` is given; `tests/test_story_layer.gd` switches it on.
+
+
+## Shared street and travel scenes
+
+The return bell on East Post Hill is part of the second chapter's journey from the camp to the wilds. See [Return bells](windbells.md) for the bearing on the lake and the four optional ascents.
+
+`systems/cast/inn_street.gd` keeps the baker, inn host and porter under their own actor IDs. The shepherd uses the same cast and dialogue interfaces. Stage changes leave them in place. A single model request per path feeds all residents using that asset. Headless checks load the same scenes synchronously.
+
+- The baker lifts two baskets from the street into the awning when rain exceeds 0.20 and sets them back out below 0.08. The separate thresholds prevent shuffling in drizzle.
+- Lamps switch on from 17:45 to 05:45. The porter passes through the door in about eight seconds and sits by the supper bowl. The host steps indoors. Arriving after a time skip reconstructs the current arrangement.
+- Conversations pause the street transition. Site dialogue takes lower priority than story interactions. Listeners keep relaxed hands and turn their eyes, neck and standing posture toward the speaker in sequence. Short answers are quiet by default. Eligible longer clauses alternate with quiet lines. The dialogue box delivers at most one accent during normal text reveal, respecting punctuation delays. Completing the line instantly skips that accent. Authored actions take precedence. End and skip release the shared pose controls. See [movement and timing](motion.md#movement-and-timing).
+- Group flight offsets use the authored leg as their lateral axis so the two outside riders cannot circle a waypoint at low frame rates. `test_story_kit.gd` checks both lanes at 20, 30 and 60 Hz. `test_inn_street.gd` checks weather, the clock, resident identity, speech and cleanup.
 
 ## Story kit — `S.layer.kit` (`systems/story/kit/`, EXPANSION §3 K1–K4, K6, K7)
 

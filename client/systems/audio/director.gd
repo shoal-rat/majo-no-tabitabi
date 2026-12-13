@@ -38,6 +38,12 @@ var beds := {}      # bed name -> AudioLoop
 var levels := {}    # bed name -> target level
 var env := {}
 var _ring8: Array = []
+var hush := 0.0
+var music_target := 1.0
+var music_gain := 1.0
+var brush_acc := 0.0
+var brush_gap := 0.0
+var previous := Vector3.INF
 
 
 func _init(audio: Node) -> void:
@@ -161,6 +167,9 @@ func reset() -> void:
 	flight_t = 0.0
 	hot_until = -99.0
 	A.intensity = 0.0
+	music_target = 1.0
+	music_gain = 1.0
+	previous = Vector3.INF
 	kick()
 
 
@@ -172,6 +181,54 @@ func update(dt: float) -> void:
 		_sample_env()
 		_update_music(elapsed)
 		_update_ambience()
+	music_gain = move_toward(music_gain, music_target, dt * 0.85)
+	_brush(dt)
+
+
+# The listener travels with the broom. Sweep between samples, so a fast pass can't
+# skip a small crown. Place the sound relative to the camera for a close stereo pass.
+func _brush(dt: float) -> void:
+	brush_acc += dt
+	brush_gap -= dt
+	if brush_acc < 0.095:
+		return
+	brush_acc = 0.0
+	if G.mode != "play" or not env.get("on_broom", false) or float(env.get("alt", 99.0)) > 35.0 or hush > 0.3:
+		previous = Vector3.INF
+		return
+	var f := _focus() + Vector3.UP
+	var start := previous
+	previous = f
+	if not start.is_finite() or brush_gap > 0.0:
+		return
+	var length := f.distance_to(start)
+	var craft = G.sys("craft")
+	if length < 0.55 or length > 10.0 or not craft or not craft.has_method("trees_near"):
+		return
+	var trees: Array = craft.trees_near(start.lerp(f, 0.5), 6.0 + length * 0.5)
+	var offset := crown_pass(start, f, trees)
+	if not offset.is_finite():
+		return
+	var cam: Camera3D = A._cam()
+	var point := cam.global_position if cam else f
+	var rush := smoothstep(0.55, 3.2, length)
+	A.sfx("canopy", {"pos": point + offset, "pitch": 0.88 + rush * 0.37,
+		"vol": (0.65 + rush * 0.65) * (1.0 - smoothstep(1.0, 6.0, offset.length()))})
+	brush_gap = 0.34 - 0.14 * rush
+
+
+static func crown_pass(start: Vector3, end: Vector3, trees: Array) -> Vector3:
+	var best := Vector3.INF
+	for tree in trees:
+		var h := float(tree.height)
+		var crown: Vector3 = tree.pos + Vector3.UP * h * 0.72
+		var nearest := Geometry3D.get_closest_point_to_segment(crown, start, end)
+		crown.y = clampf(nearest.y, tree.pos.y + h * 0.42, tree.pos.y + h)
+		var offset := crown - nearest
+		if absf(offset.y) <= 0.9 and offset.length() <= clampf(h * 0.36 + 0.95, 1.8, 5.3) \
+				and offset.length_squared() < best.length_squared():
+			best = offset
+	return best
 
 
 # ------------------------------------------------------------------ inputs (other systems, all optional)
@@ -376,7 +433,8 @@ func _bed(name: String, level: float) -> void:
 		var e := {"name": "amb:" + name, "ids": [def["id"]], "vol": float(def.get("vol", 1.0)), "bus": "amb"}
 		if def.has("synth"):
 			e["synth"] = def["synth"]
-		h = A.make_loop(e, {"vol": 0.0, "bus": "amb", "smooth": 0.9})
+		var glide := 3.4 if name == "lake" or name == "river" else (2.1 if name == "broom" else 0.9)
+		h = A.make_loop(e, {"vol": 0.0, "bus": "amb", "smooth": glide})
 		h.is_bed = true
 		h.idle_t = 0.0
 		beds[name] = h
@@ -404,6 +462,10 @@ func _sample_env() -> Dictionary:
 	var x := f.x
 	var z := f.z
 	var sea := float(A._pget(W, "sea_level", A._pget(W, "SEA", 0.0)))
+	if water and water.has_method("level_at"):
+		sea = float(water.level_at(x, z))
+	var weather = G.sys("weather")
+	hush = weather.eclipse_hush(x, z) if weather and weather.has_method("eclipse_hush") else 0.0
 	var ground := maxf(W.height_at(x, z), sea) if W != null and W.has_method("height_at") else 0.0
 	var alt := maxf(0.0, f.y - ground)
 	var v := _veil()
@@ -460,7 +522,7 @@ func _sample_env() -> Dictionary:
 	var speed := (vel as Vector3).length() if vel is Vector3 else pace
 	var blooms = A._pget(G.sys("story"), "flowers")
 	env = {"x": roundi(x), "z": roundi(z), "alt": snappedf(alt, 0.1), "veil": snappedf(v, 0.01), "region": region,
-		"wet": snappedf(wet, 0.01), "river": snappedf(river, 0.01), "mount": snappedf(mount, 0.01),
+		"water_gap": maxf(0.0, f.y - sea), "wet": snappedf(wet, 0.01), "river": snappedf(river, 0.01), "mount": snappedf(mount, 0.01),
 		"town": snappedf(town, 0.01), "rain": rain, "fire": snappedf(fire, 0.01), "on_broom": on_broom,
 		"speed": snappedf(maxf(speed, pace) if on_broom else speed, 0.1), "hour": hour,
 		"pace": 0.0 if on_broom or G.mode != "play" else pace, "shower": shower, "snow": snow,
@@ -471,24 +533,33 @@ func _sample_env() -> Dictionary:
 
 func _update_ambience() -> void:
 	var e := env
-	var low := 1.0 - smoothstep(18.0, 90.0, e["alt"])          # birds / crickets fade as she climbs
+	var low := 1.0 - smoothstep(12.0, 64.0, e["alt"])          # birds / crickets fade as she climbs
 	var sun_w := 1.0 - smoothstep(0.08, 0.4, e["veil"])
 	var night_w := smoothstep(0.55, 0.85, e["veil"])
 	var dusk_w := maxf(0.0, 1.0 - sun_w - night_w)
 	var keep: float = (1.0 - e["mount"] * 0.85) * (1.0 - e["town"] * 0.7) * low
 	var quiet := 0.8 if G.mode == "title" or G.mode == "boot" else 1.0
-	_bed("meadow", sun_w * keep * quiet)
-	_bed("dusk", dusk_w * keep * quiet)
-	_bed("night", night_w * keep * quiet)
-	_bed("mountain", e["mount"] * (0.6 + 0.4 * low))
-	_bed("town", e["town"] * low)
-	_bed("river", e["river"] * (1.0 - e["wet"] * 0.5) * low)
-	_bed("lake", sqrt(e["wet"]) * (1.0 - e["river"] * 0.75) * low)
-	_bed("rain", e["rain"])
-	_bed("fire", e["fire"])
-	var wind_alt := smoothstep(20.0, 150.0, e["alt"])
-	_bed("wind", clampf(wind_alt * 0.85 + (smoothstep(8.0, 30.0, e["speed"]) * 0.35 if e["on_broom"] else 0.0), 0.0, 1.0))
-	_bed("broom", 0.12 + smoothstep(4.0, 30.0, e["speed"]) * 0.88 if e["on_broom"] else 0.0)
+	if e.on_broom:
+		quiet *= 1.0 - float(e.wet) * 0.77
+	var high := smoothstep(35.0, 105.0, e.alt) if e.on_broom else 0.0
+	var other := (1.0 - high) * (1.0 - hush)
+	var wash := 1.0 - smoothstep(1.4, 10.0, e.water_gap) if e.on_broom else low
+	# A last sound of water carries over the lake at totality, even when hovering.
+	wash = maxf(wash, 0.46 * hush * (1.0 - high))
+	_bed("meadow", sun_w * keep * quiet * other)
+	_bed("dusk", dusk_w * keep * quiet * other)
+	_bed("night", night_w * keep * quiet * other)
+	_bed("mountain", e.mount * (0.6 + 0.4 * low) * other)
+	_bed("town", e.town * low * other)
+	_bed("river", e.river * (1.0 - e.wet * 0.5) * wash)
+	_bed("lake", sqrt(e.wet) * (1.0 - e.river * 0.75) * wash)
+	_bed("rain", e.rain * other)
+	_bed("fire", e.fire * other)
+	var breeze := smoothstep(8.0, 30.0, e.speed) * 0.35 if e.on_broom else 0.0
+	_bed("wind", lerpf(maxf(breeze, hush * 0.17), 0.16, high))
+	_bed("broom", (0.12 + smoothstep(4.0, 30.0, e.speed) * 0.88) * other if e.on_broom else 0.0)
+	var protect: bool = A.override_set or (URGENT.has(str(want)) and want != "eclipse")
+	music_target = 1.0 if protect else (1.0 - hush) * (1.0 - high)
 	# drop silent beds after a while (frees the player)
 	for k in beds.keys():
 		var h = beds[k]

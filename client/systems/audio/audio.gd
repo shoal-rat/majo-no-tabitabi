@@ -1021,6 +1021,8 @@ func _update_music(rdt: float) -> void:
 			if held != d.player.stream_paused:
 				d.player.stream_paused = held
 		var gv := sin(d.level * PI / 2.0) * d.trim
+		if director and not override_set:
+			gv *= director.music_gain
 		if absf(gv - d.sent) > 0.002:
 			d.sent = gv
 			d.player.volume_db = _db(gv)

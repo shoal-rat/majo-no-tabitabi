@@ -22,6 +22,8 @@ void vertex() {
 	w_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
+#include "res://render/lee_snow.gdshaderinc"
+
 void fragment() {
 	vec2 p = w_pos.xz;
 	vec2 uv = (p + half_extent) / (2.0 * half_extent);
@@ -78,6 +80,7 @@ void fragment() {
 	col = mix(col, mix(lin(vec3(0.647, 0.549, 0.424)), lin(vec3(0.776, 0.671, 0.525)), n3), path * (1.0 - rock) * 0.9);
 	// shade along walls (street canyons)
 	col *= mix(vec3(1.0), vec3(0.8, 0.8, 0.84), d.a * 0.5);
+	col = mix(col, vec3(0.74, 0.86, 0.96), lee_snow(p, n2));
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;

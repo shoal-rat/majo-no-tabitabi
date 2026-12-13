@@ -8,6 +8,11 @@ var holder: Node3D
 var weight := 0.0
 var brace := 0.0
 var boost := 0.0
+var intent := 0.0
+var loading := 0.0
+var landing := 0.0
+var lead := 0.0
+var shoulder := 0.0
 var targets := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _rows := BroomMesh.shaft_rows()
 var _l: Array[Quaternion] = []
@@ -27,6 +32,10 @@ func _axis(z: float) -> Vector3:
 func advance(a, dt: float) -> void:
 	weight = 0.0
 	brace = 0.0
+	# Steering intent rises before physical bank. Keep the two dampers
+	# separate so the head is already looking into the turn on entry.
+	shoulder = lerpf(shoulder, lead, 1.0 - exp(-6.0 * dt))
+	lead = lerpf(lead, intent, 1.0 - exp(-19.0 * dt))
 	if not is_instance_valid(holder) or not holder.visible:
 		return
 	match a.current:
@@ -43,6 +52,28 @@ func advance(a, dt: float) -> void:
 	weight *= 1.0 - a._u
 	if a.pose.motion.focus.amount <= 0.0:
 		brace = weight
+
+
+func posture(m, sk: Skeleton3D) -> void:
+	var b: Dictionary = m._b
+	if loading > 0.0:
+		# Transfer the pelvis across the handle before the upward push.
+		var load_k := loading * smoothstep(0.0, 0.16, m.motion.mount_time)
+		var hip := sk.get_bone_global_pose(b.hips)
+		hip.origin += Vector3(0.021, -0.024, 0.022) * load_k
+		sk.set_bone_global_pose(b.hips, hip)
+		m._rot(sk, b.spine, 3.8 * load_k, -2.0 * load_k, 1.3 * load_k)
+		m._rot(sk, b.neck, -2.25 * load_k, 0.0, 0.0)
+	if landing > 0.0:
+		m._rot(sk, b.chest, 3.4 * sin(PI * landing), 0.0, 0.0)
+		m._rot(sk, b.neck, 3.6 * landing, 0.0, 0.0)
+	if absf(lead) + absf(shoulder) < 0.001:
+		return
+	var k: float = 1.0 - m.motion.concentration * 0.72
+	m._rot(sk, b.chest, 0.0, 2.3 * shoulder * k, -1.9 * shoulder)
+	m._rot(sk, b.neck, 0.0, 4.7 * lead * k, 2.3 * shoulder)
+	m._rot(sk, b.head, 0.7 * absf(lead), 6.1 * lead * k, 3.6 * shoulder)
+	m.eye_offset(sk, Vector2(0.0, (intent * 7.5 - lead * 4.8) * k))
 
 
 func apply(m, sk: Skeleton3D) -> void:

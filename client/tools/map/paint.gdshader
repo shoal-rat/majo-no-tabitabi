@@ -17,6 +17,7 @@ uniform vec4 tile = vec4(-2560.0, -2560.0, 5120.0, 2.5);       // x0, z0, size (
 uniform vec4 static_rect = vec4(-2560.0, -2560.0, 5120.0, 0.0); // x0, z0, size (m)
 uniform bool has_static = false;
 uniform float half_ext = 2560.0;
+uniform vec4 snow_zone = vec4(0.0, 0.0, 1.0, 1e6); // centre, radius, snow line (m)
 
 const vec3 SUN = vec3(-0.55, 0.72, -0.42);
 const float PUFF = 26.0;       // forest puff cell (m): big lumps; small ones at PUFF * 0.4 on top
@@ -114,10 +115,13 @@ void fragment() {
 		tint *= 0.93 + 0.14 * n4.r;
 		land = mix(land, tint, k);
 	}
-	// rock on the steep and the high, snow on top
-	float rocky = smoothstep(0.7, 1.25, slope + (n3.b - 0.5) * 0.3) * 0.8 + smoothstep(220.0, 275.0, hv) * 0.75;
+	// The table is a warm plateau even though it rises above the alpine snow line.
+	float alpine = 1.0 - smoothstep(snow_zone.z * 0.8, snow_zone.z, distance(p, snow_zone.xy));
+	float rocky = smoothstep(0.7, 1.25, slope + (n3.b - 0.5) * 0.3) * 0.8 + smoothstep(220.0, 275.0, hv) * 0.75 * alpine;
 	land = mix(land, mix(rock, rock * vec3(0.92, 0.91, 0.88), n3.r), clamp(rocky, 0.0, 1.0));
-	float snowy = smoothstep(262.0, 292.0, h + (n2.b - 0.5) * 26.0) * (1.0 - smoothstep(0.9, 1.6, slope));
+	float high = h - snow_zone.w + (n2.b - 0.5) * 40.0;
+	float snowy = alpine * smoothstep(-19.0, 32.0, high) * (1.0 - smoothstep(1.0, 4.7, slope));
+	snowy = max(snowy, alpine * smoothstep(45.0, 422.0, high) * 0.71);
 	land = mix(land, snow, snowy);
 	// soft hillshade: low contrast, warm light, cool shade
 	float lt = clamp(lit, -0.55, 0.35);

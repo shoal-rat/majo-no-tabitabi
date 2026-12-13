@@ -2,6 +2,7 @@ extends SceneTree
 ## Clipping audit (穿模): what pokes through what in the baked world and the story's places. Headless, read-only.
 ##
 ##   tools/godot.sh --headless --path . -s res://tools/audit/clip_audit.gd -- [--out=<dir>] [--keys=8_7,9_7] [--top=40]
+##     [--baked-field]       use the source path mask instead of the client's stamped streets
 ##     [--map=x0,z0,x1,z1]   also a character map of the floor cells there (map_<x0>_<z0>.txt)
 ##     [--probe=x,y,z;...]   only print what stands round each point (0.25 m cells) and the surfaces under it, then stop
 ##
@@ -216,7 +217,21 @@ func _tables() -> void:
 	var d: Dictionary = t.get("data", {})
 	if not d.is_empty():
 		var dn := int(d.n)
-		field = Image.create_from_data(dn, dn, false, Image.FORMAT_RGBAH, FileAccess.get_file_as_bytes(DIR + str(d.file)))
+		# Use the exact CPU tiles of the texture sent to grass and terrain, including
+		# district paving. The headless renderer cannot read the GPU texture back.
+		var size: int = W.understory.COUNT
+		var tiles: Array = W.understory._fields
+		var side := floori(float(dn) / size)
+		if not OS.get_cmdline_user_args().has("--baked-field") and tiles.size() == side * side and size * side == dn:
+			field = Image.create(dn, dn, false, Image.FORMAT_RGBAH)
+			for j in side:
+				for i in side:
+					var pixels: PackedByteArray = tiles[j * side + i].decompress(size * size * 8, FileAccess.COMPRESSION_FASTLZ)
+					var tile := Image.create_from_data(size, size, false, Image.FORMAT_RGBAH, pixels)
+					field.blit_rect(tile, Rect2i(0, 0, size, size), Vector2i(i, j) * size)
+			print("[audit] using live terrain and paving")
+		else:
+			field = Image.create_from_data(dn, dn, false, Image.FORMAT_RGBAH, FileAccess.get_file_as_bytes(DIR + str(d.file)))
 	zones = W.grass_clear_zones()
 	var poi: Dictionary = _json(DIR + "anchors.json", {}).get("poi", {})
 	for k in poi:

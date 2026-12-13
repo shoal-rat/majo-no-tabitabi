@@ -18,6 +18,71 @@ func jitter(a: float, b: float) -> float:
 var bed := preload("res://systems/world/atelier_mesh.gd").new()
 var simple := false
 var scatter := RandomNumberGenerator.new()
+var footings := PackedVector3Array()
+var ribs := PackedVector3Array()
+
+
+## Passable, flat fractured caps. Contact faces come directly from
+## the visible stones, independent of decorative scattering and LOD.
+func step_stone(p: Vector3, flow: Vector3, radius: float, phase: float) -> void:
+	var start := bed._p.size()
+	var across := U.cross(flow)
+	var foot := PackedVector3Array()
+	var rim := PackedVector3Array()
+	for i in 8:
+		var t := TAU*i/8.0 + phase
+		var d := (across*sin(t)*0.82 + flow*cos(t)) * radius * (1.0 + 0.097*cos(3.0*t+phase))
+		foot.append(p + d*1.24 - U*0.91)
+		rim.append(p + d - U*(0.058+0.026*sin(3.0*t)))
+	for i in 8:
+		var k := (i+1) % 8
+		_facet(foot[i],rim[i],foot[k],0.29)
+		_facet(foot[k],rim[i],rim[k],0.43)
+		_facet(rim[i],p,rim[k],0.52+0.11*cos(phase))
+	footings.append_array(bed._p.slice(start))
+
+
+## A lean rib running down the face. The four edges of the grid are
+## buried. The top tier breaks back to form a shallow shelf for snow.
+func buttress(grid: PackedVector3Array) -> void:
+	var start := bed._p.size()
+	for i in 5:
+		for j in 5:
+			var a := i*6+j
+			var tint := 0.26+0.12*j if i < 4 else 0.84
+			_facet(grid[a],grid[a+6],grid[a+1],tint)
+			_facet(grid[a+1],grid[a+6],grid[a+7],tint)
+	ribs.append_array(bed._p.slice(start))
+
+
+## A broken, buried wedge. Faceted split plane, sloping crown and
+## downhill toe, 15 triangles rather than a stack of rounded shelves.
+func shard(p: Vector3, out: Vector3, radius: float, height: float, depth: float, value: float) -> void:
+	var right := U.cross(out)
+	var foot := PackedVector3Array()
+	var rim := PackedVector3Array()
+	var seed_angle := scatter.randf_range(-0.54,0.54)
+	var apex := p + height * U - depth * 0.26 * out
+	for k in 5:
+		var t := k*TAU/5.0 + seed_angle + scatter.randf_range(-0.16,0.16)
+		var d := right * sin(t) * radius + out * cos(t) * depth
+		foot.append(p + d - U * (height*0.52 + depth*0.36))
+		rim.append(p + d * scatter.randf_range(0.57,0.95) + U * height * (0.59 - 0.29*cos(t)) - out*depth*0.16)
+	for k in 5:
+		var i := (k+1)%5
+		_facet(foot[k],rim[k],foot[i],value)
+		_facet(foot[i],rim[k],rim[i],value)
+		_facet(rim[k],apex,rim[i],value+0.12)
+
+
+func _facet(a: Vector3,b: Vector3,c: Vector3,value: float) -> void:
+	var n := (c-a).cross(b-a).normalized()
+	var color := Color(1.0,1.0,0.0,clampf(value,0.0,1.0))
+	var k := bed._p.size()
+	bed.point(a,n,color,BASE,0.0)
+	bed.point(b,n,color,BASE,0.0)
+	bed.point(c,n,color,BASE,0.0)
+	bed._tri.append_array([k,k+1,k+2])
 
 
 ## Rock shares the terrain material. A slanted shelf pinches out at
@@ -78,7 +143,7 @@ func mass(p: Vector3, r: float, h: float, col: Color, foliage := true, facing :=
 		return
 	var along := U.cross(facing)
 	var small := r < 0.56
-	var count := 5 if simple else (n if small else n+2)
+	var count := 5 if simple else (n if small or h < r*0.5 else n+2)
 	var dark := col.darkened(0.22)
 	var wind := minf(1.0, r * 1.94)
 	var rot := scatter.randf_range(0.0, 3.2)
@@ -103,7 +168,7 @@ func mass(p: Vector3, r: float, h: float, col: Color, foliage := true, facing :=
 		_tri.append_array(PackedInt32Array([a,a+1,c, c,a+1,c+1, a+1,start,c+1, a,c,start+1]))
 	if simple:
 		return
-	for k in range(0, count, 3 if small else 2):
+	for k in range(0, count, 3 if small or h < r*0.5 else 2):
 		var edge := start + 2 + k * 2
 		var q := _p[edge].lerp(_p[edge+1],scatter.randf_range(0.12,0.95))
 		var d := ((q-p) * Vector3(1,0,1)).normalized()

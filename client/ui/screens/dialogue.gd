@@ -215,6 +215,7 @@ func say(o: Dictionary) -> int:
 		G.mode = "talk"
 	var ch = o.get("choices", [])
 	cur = {"text": s, "n": 0, "len": s.length(), "acc": 0.0, "wait": 0.0, "done": false,
+		"accent_at": o.get("accent_at", -1), "accent": o.get("accent", Callable()),
 		"choices": ch if ch is Array else [], "sel": 0, "t": ui.real_time}
 	_layout()
 	if cur.len == 0:
@@ -431,6 +432,12 @@ func update(rdt: float) -> void:
 					c.acc = 0.0
 					break
 			if moved:
+				# The typewriter is the only clock, including punctuation
+				# pauses. Completing a line with a tap skips a pending beat.
+				if c.accent_at > 0 and c.n >= c.accent_at:
+					c.accent_at = -1
+					if c.accent.is_valid():
+						c.accent.call()
 				if c.n >= c.len:
 					_complete()
 				else:

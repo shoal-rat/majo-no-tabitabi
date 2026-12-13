@@ -24,6 +24,8 @@ func run(tt) -> void:
 	await _round_trip()
 	_import()
 	await _restart_to_title()
+	# Continuing brings back the crowd with its asynchronous rig loads.
+	await t.settle_crowds()
 	_cleanup()
 
 

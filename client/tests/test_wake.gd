@@ -101,7 +101,7 @@ func run(t) -> void:
 	t.eq(wk.at(fp.x, fp.y).foam, 0.0, "foam gone after 49 s")
 	wk.clear()
 	wk.frozen = false
-	await t.frames(2)
+	await t.settle_crowds()
 
 
 ## The shader's decode (render/wake.gdshaderinc mv_wake_read, nearest on both maps) of the texel at (x, z) against the

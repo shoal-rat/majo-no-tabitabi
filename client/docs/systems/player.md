@@ -1,5 +1,11 @@
 # Player, camera, input, actors
 
+The shared Godot exports use a 1,250 m flight limit. This leaves 161.6 m
+of headroom above the new Frostwatch summit. Ground probes can reach the
+coast from the new limit. When loading an older journey, the player stands
+at least as high as the rebuilt ground. Cruise, boost, climb and mana use
+are unchanged. See [measured relief](wonders.md#measured-relief).
+
 Round 1 port of the web heroine (web `src/player/*`, `src/actors/rig.js`, `src/core/input.js`, web main 2.1.0).
 Same numbers as the web; Godot's AnimationTree does the blending.
 
@@ -24,7 +30,7 @@ them in the arena:
 | full jump / tap hop / jump + air jump | 1.22 / 0.73–0.78 / 2.24 m | 1.22 / 0.67 (2-tick tap) / 2.24 |
 | dodge | 6 m in 0.36 s | 6.26 m after 22 ticks |
 | swim / fast swim | 3.3 / 5.0 m/s | 3.30 / 5.0 |
-| broom cruise / boost / ceiling | 15 / 26 m/s / 300 m | 14.6 (still accelerating at 3 s) / 25.9 / 300 |
+| broom cruise / boost / ceiling | 15 / 26 m/s / 300 m in the historical JS fixture | 14.6 (still accelerating at 3 s) / 25.9 / 1,250 m |
 
 ## World contract
 
@@ -63,6 +69,12 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
   instead of mantling), `surface = "stone" | "wood" | …`, `terrain = true` (or a body named `terrain`).
   Cylinders thinner than 0.9 m radius are not climbable.
 
+### Mounted clearance
+
+While riding, a second capsule (1.94 m long, 0.12 m radius) follows the shaft's heading and pitch about the seat.
+Both ends move with the normal character sweep. Dismounting removes it from contact. Mount and hover lifts
+also sweep into overhangs. The hair and coat still have their own spring contacts.
+
 ## API — `G.sys("player")`
 
 - Read: `pos`, `vel`, `yaw`, `state` (`ground | air | climb | swim | glide | broom | dead`), `grounded`, `on_broom`,
@@ -100,9 +112,10 @@ This leaves room for the reflected hat without changing the steering pitch. The 
 between 1.55 and 4.5 m, for steep views, targets and cinematics. Lens clearance uses the local pool level.
 
 The world streams around this camera, and `snap()` takes effect on the camera's next frame.
-Collision: a 0.24 m lens sphere is swept from her head out to the shoulder, then out to the wanted distance, against
-layer 1 (the world's static colliders, roofs' stepped slats included, and the terrain heightfield); a pull-in may lag
-by at most 0.12 m, the way out is slow (2.6/s, 4/s on the broom); a start inside a solid falls back to the thin ray.
+A 0.24 m lens sphere sweeps from the head to the shoulder and then to the desired distance against layer 1.
+Recovery is gradual (2.6/s, 4/s on the broom). A final sweep starts inside the actual capsule so pivot lag,
+the floor clamp and shake cannot push the eye past a close wall. There is no minimum pull-in distance.
+Spell aiming starts at the safe unshaken position. Scripted shots keep their authored eye.
 The floor under the lens is the camera's own ray (+0.35 m). What has no collider (tree crowns, foliage cards, small
 props, a passer-by) thins out by an ordered dither near the lens: the `mv_near` shader global (x on, reaches 1.5 m
 flora and the flower sea's heads, stems and petals, 0.6 m world toon, 0.45 m cel) while this follow camera frames her.
@@ -220,14 +233,7 @@ beside her. Both outfits; `-- --clip-verbose` prints where and the layers' frame
   the four planted or recovering limbs in render space and leaves these story targets untouched. Diagonal
   pairs move with measured displacement. A mantle records the lip separately from the walkable floor.
   See the [wall and ledge pass](atelier.md#wall-and-ledge-pass) for the stride, launch and release rules.
-- **Demeanor** (`pose.style = "girl"` for the heroine): small offsets on top of every clip, by state weight, so she
-  moves like a girl rather than the library's neutral mannequin — idle weight on one leg (swapping every 5–9 s) with
-  the free knee turned in, toes in, hands together in front, head tilted; walking with the feet on one line and the
-  pelvis dropping on the swinging side while the chest stays level; running with elbows in, forearms loose, heels
-  kicked up and out; knees together in the air and turned in on landing; shoulders drawn a little forward and up while
-  she stands. The numbers are in `ActorPose._girl`, laid on at `ActorPose.GIRL_STRENGTH` (1.6, raised from 1.0 after
-  the director's review); `-- --demeanor=k` overrides it while tuning.
-  This layer is the client's own (the web has only the heroine-motion clip corrections, also ported).
+- **Demeanor** (`pose.style = "girl"` for the heroine) adds a weight shift, breathing, chest counter-rotation and small gestures. The normal strength is 1.6, adjustable via `-- --demeanor=k`. Each running knee now follows its own ankle in the travel plane. A foot can pivot during a turn. Launch, braking and landing use the flight state and physical floor contact. See [movement and timing](motion.md#movement-and-timing) for the controls, references and regression cases shared across builds.
 
 ## Captures
 
@@ -240,7 +246,7 @@ frame first (the parked off-screen window is occluded on macOS).
 
 ## Not yet
 
-- Full-speed foot locking, arbitrary scene gaze targets and the web landing-knee fit (`fitLandingKnee`).
+- Full-speed foot locking and tracking arbitrary scene objects. Dialogue partners and steering use explicit gaze targets.
 - Gait cycles are not phase-locked across the blend space (Godot's sync keeps time, not foot contacts).
 - Full-body one-shots may restart on a wardrobe change. Upper one-shots keep their progress.
 - Stamina ring and toasts belong to the UI round; gamepad buttons are not rebindable.

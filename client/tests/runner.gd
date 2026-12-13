@@ -85,3 +85,15 @@ func boot() -> void:
 	g = root.get_node("G")
 	if not g.booted_ok:
 		await g.booted
+
+
+## Returning to the world from a physics fixture starts town rigs
+## asynchronously. Finish these before releasing the headless scene.
+func settle_crowds() -> void:
+	var g = root.get_node("G")
+	await frames(2)
+	for id in ["city", "folk"]:
+		var crowd = g.sys("life").modules.get(id)
+		if crowd and crowd.phase == "loading":
+			await crowd.load_now()
+	await frames(2)

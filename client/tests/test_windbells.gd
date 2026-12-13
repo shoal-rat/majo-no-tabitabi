@@ -19,7 +19,7 @@ func run(tt) -> void:
 	sv = g.sys("save")
 	story = g.sys("story")
 	inp = g.sys("input")
-	t.ok(B != null and B.routes.size() == 5, "five postal routes")
+	t.ok(B != null and B.routes.size() == 5, "five separate ascents")
 	if not B:
 		return
 	var before: Dictionary = sv.state.duplicate(true)
@@ -38,9 +38,14 @@ func run(tt) -> void:
 	g.mode = "play"
 	g.on("dialogue:start", _heard)
 	t.eq(B.journal().size(), 0, "an older save does not invent letters")
-	t.eq(B.markers().size(), B.routes.size(), "one map destination per pass")
+	t.eq(B.markers().size(), 0, "uncharted wards hidden until approached")
+	t.ok(not B.story_goal("lake").is_empty(), "opening gives only a bearing")
+	t.ok(B.story_targets("lake").is_empty(), "no moving distance pin on a bearing")
+	t.ok(B.story_targets("wilds").size() == 1, "the only required letter has a destination")
 	_terrain()
+	await _sights()
 	await _flight()
+	await _bank()
 	for i in [3, 0, 4, 2, 1]:
 		await _walk(i)
 	t.ok(B.complete() and B.journal().size() == 6, "five accounts and the letter home")
@@ -49,6 +54,7 @@ func run(tt) -> void:
 	t.ok(B.guidance().is_empty(), "quest HUD returned after the last ascent")
 	_reload()
 	t.ok(B.complete(), "all five permissions survive a save round-trip")
+	t.ok(B.scenery.mill_open and not B.scenery.veil.visible, "waking the coast and the mills survives reloading")
 	sv.state = sv.default_state()
 	B._start(null)
 	t.ok(B.stage(0) == 0 and not B.complete() and B.journal().is_empty(), "a new game starts without postal stamps")
@@ -110,10 +116,59 @@ func _ticks(n: int) -> void:
 		await t.physics_frame
 
 
+func _sights() -> void:
+	var w = g.sys("world")
+	var art = B.scenery
+	var flooded: bool = w.flooded
+	var frame: MeshInstance3D = art.lake_root.get_child(0)
+	var rock: StaticBody3D = frame.get_child(0)
+	w.set_flooded(false)
+	art.restore(false, false)
+	t.ok(not art.lake_root.visible and rock.collision_layer == 0, "no arch collision before the meteor lake")
+	w.set_flooded(true)
+	P.teleport(B.ARCH + Vector3(149, 20, 0), false)
+	await _ticks(3)
+	t.ok(art.lake_root.visible and rock.collision_layer != 0, "visible arch and matching solid after flood")
+	t.ok(not sv.flag("wind_arch_seen") and B.markers().is_empty(), "a distant landmark stays unnamed")
+	P.teleport(B.ARCH + Vector3(78, 20, 0), false)
+	await _ticks(3)
+	t.ok(sv.flag("wind_arch_seen") and B.markers().size() == 1 and B.story_goal("lake") == "", "first approach charts the arch")
+	w.set_flooded(flooded)
+	t.ok(art.veil.visible and w.height_at(B.ISLE.x, B.ISLE.z) > 10, "skerry has real land even in fog")
+	var blade: Node3D = art.mill_blades[0]
+	var angle := blade.rotation.z
+	art.tick(1.0, art.shepherd, B.SOUTH)
+	t.ok(art.pointing and art.flag.visible and art.lowered > 0.0, "shepherd takes in the flag")
+	art.tick(1.1, art.shepherd, B.SOUTH)
+	t.ok(not art.flag.visible and blade.rotation.z == angle, "stowed banner, sails still")
+	art.awaken("south")
+	art.awaken("sea")
+	art.reveal(1.4, B.routes[B.SOUTH].points[2])
+	t.ok(art.veil.visible and art.clearing > 0.0 and art.clearing < 1.0, "fog parts over time")
+	art.reveal(2.4, B.routes[B.SOUTH].points[2])
+	t.ok(blade.rotation.z != angle and not art.veil.visible, "sails turn and fog clears during the reveal")
+	var pass_road: Dictionary = B.routes[B.PASS]
+	var eye: Vector3 = pass_road.points[0] + Vector3.UP * 1.55
+	var bell: Vector3 = B._art._bells[B.PASS].global_position
+	var visible := true
+	for j in range(1, 100):
+		var q := eye.lerp(bell, j * 0.01)
+		visible = visible and w.height_at(q.x, q.z) < q.y
+	t.ok(visible and pass_road.inner[-1] == pass_road.path[-1], "the same bell is visible over the ridge from the fork")
+	sv.set_flag("wind_snow_passed")
+	_reload()
+	t.ok(B.stage(B.SNOW) == 2 and B.discovered(B.SNOW), "an old snow stamp carries through, without a new letter")
+	t.ok(art.veil.visible and not art.mill_open and not art.pointing, "reload before ringing resets both reveals")
+
+
 func _flight() -> void:
 	var p: Vector3 = B.routes[0].points[0]
 	P.teleport(Vector3(1230, 76, -130), false)
 	t.ok(P.mount_broom(), "free flight outside the boundary")
+	await _ticks(3)
+	t.ok(B.approaching() == B.POST and not B.discovered(B.POST) and P.on_broom, "advance warning without revealing the stops")
+	t.ok(not g.sys("onboarding")._flight_paused("land") and g.sys("onboarding")._flight_paused("boost"),
+		"first flight leaves landing available and holds back the boost lesson")
 	var hp: float = P.hp
 	var notes = g.sys("onboarding")
 	for beat in notes.beats:
@@ -151,6 +206,23 @@ func _flight() -> void:
 	P.dismount_broom()
 
 
+func _bank() -> void:
+	P.teleport(Vector3(-224, 29, 658), false)
+	t.ok(P.mount_broom(), "approach from open water")
+	P.teleport(Vector3(-171, 29, 663), false)
+	await _ticks(3)
+	var w = g.sys("world")
+	t.ok(P.wind_landing and P.wind_bank.is_finite(), "wind aims at a dry shore over the inlet")
+	var snap := {}
+	sv._collect_player(snap)
+	t.ok(w.height_at(snap.player.x, snap.player.z) > 1.4, "continue on the bank, not the seabed")
+	for k in 540:
+		if P.grounded:
+			break
+		await _ticks(1)
+	t.ok(P.grounded and P.pos.y > 1.0 and B.locked_at(P.pos) == B.SEA, "glides to dry land without controls")
+
+
 func _interact(id: String) -> void:
 	var D = story.dialogue
 	inp.sim_tap("interact")
@@ -167,29 +239,37 @@ func _interact(id: String) -> void:
 
 func _walk(i: int) -> void:
 	var r: Dictionary = B.routes[i]
-	t.eq(B.stage(i), 0, r.id + " independent and still asleep")
-	P.teleport(r.points[2])
-	await _ticks(4)
-	t.ok(not B._enabled(i, 2) and not P.mount_broom(), "cannot start at the summit")
+	var old_stamp: bool = sv.flag(r.tags[1])
+	t.eq(B.stage(i), 0 if i == 0 else 2, r.id + " independent and still asleep")
 	P.teleport(r.points[0])
 	await _ticks(12)
-	t.ok(B._enabled(i, 0), "postal box is reachable on foot at " + r.id)
-	await _interact("wind_" + r.id + "_foot")
-	t.eq(B.stage(i), 1, r.id + " collected")
-	t.ok(sv.flag("wind_law"), "a traveller who missed the camp knows the law")
-	_reload()
-	t.ok(B.stage(i) == 1 and not B._enabled(i, 0), "reloading preserves a unique letter")
+	t.ok(not P.mount_broom() and B.discovered(i), r.id + " found and locked")
+	if i == 0:
+		t.ok(B._enabled(i, 0), "postal box is reachable on foot")
+		await _interact("wind_post_foot")
+		t.eq(B.stage(i), 1, "east letter collected")
+		t.ok(sv.flag("wind_law"), "a traveller who missed the camp knows the law")
+		_reload()
+		t.ok(B.stage(i) == 1 and not B._enabled(i, 0), "reloading preserves a unique letter")
+	else:
+		t.ok(not B._enabled(i, 0) and not sv.flag(r.tags[0]), "no repeat postal stop")
 	if "--walk_bells" in OS.get_cmdline_user_args():
+		if r.has("inner"):
+			await _follow({"id": "inside", "path": r.inner})
+			t.ok(B._enabled(i, 2), "inner path reaches the pull cord")
+			P.teleport(r.points[0])
+			await _ticks(8)
 		await _follow(r)
 	else:
+		if i == 0:
+			P.teleport(r.points[2])
+			await _ticks(4)
+			t.ok(not B._enabled(i, 2), "can't skip the hillside")
+			P.teleport(r.points[1])
+			await _ticks(12)
 		P.teleport(r.points[2])
-		await _ticks(3)
-		t.ok(not B._enabled(i, 2), "can't skip the hillside")
-		P.teleport(r.points[1])
 		await _ticks(12)
-		P.teleport(r.points[2])
-		await _ticks(12)
-	t.eq(B.stage(i), 2, r.id + " stamped by walking past")
+	t.eq(sv.flag(r.tags[1]), i == 0 or old_stamp, "only the post stamps a letter, earlier flags stay intact")
 	t.ok(B._enabled(i, 2), r.id + " ready to ring")
 	await _interact("wind_" + r.id + "_bell")
 	t.ok(B.stage(i) == 3 and not B._enabled(i, 2), "the bell grants passage once")

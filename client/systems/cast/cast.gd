@@ -50,10 +50,12 @@ const SEP_H := 1.2         # m: only people standing at about the same height
 const BROOM_IN := 0.2      # s: a flyer's broom shows this long after the seated pose starts fading in (0.25 s)
 const ENROLLED := ["invitation", "storm", "honest", "practice", "duel", "invest"]
 
+var street := preload("res://systems/cast/inn_street.gd").new()
 var list: Array = []
 var by_id: Dictionary = {}
 var _last_tag := ""
 var _faces: Dictionary = {}
+var _pending := {}
 var _hold: Dictionary = {}     # path -> PackedScene (keeps finished threaded loads in the cache)
 var _root: Node3D
 var tint: Dictionary = {}      # id -> [[regex, hex]] multiplied (web CAST_TINT)
@@ -83,7 +85,6 @@ class Npc:
 	var actor: Actor = null
 	var holder: Node3D = null  # the node in the world: the actor and her broom
 	var broom: Node3D = null
-	var loading := false
 	var cur_yaw := 0.0
 	var mounted := false       # on the broom (the pose); the broom itself shows once the seated pose is mostly in
 	var broom_in := 0.0
@@ -146,6 +147,7 @@ func setup() -> void:
 			var r = places[k]
 			if r is Dictionary and r.get("face") != null and not _faces.has(k):
 				_faces[k] = float(r.face)
+	street.setup(self)
 
 
 func _add(id: String, asset: String) -> void:
@@ -281,6 +283,8 @@ func stage(force := false) -> void:
 		_last_tag = tag
 		var spots := homes(step)
 		for n in list:
+			if street.people.has(n.id):
+				continue
 			var poses: Dictionary = POSES.get(n.id, {})
 			n.pose = poses.get(step, POSE_ALL.get(n.id) if POSE_ALL.has(n.id) and spots.get(n.id) != null else null)
 			_locate(n, spots.get(n.id))
@@ -351,15 +355,19 @@ func _world_root() -> Node3D:
 func _spawn(n: Npc) -> void:
 	if n.actor or not ResourceLoader.exists(n.path):
 		return
+	# Multiple residents can share a model. Join the same request by path and
+	# collect it once. The dummy renderer has no thread-safe mesh storage.
+	if not _hold.has(n.path) and DisplayServer.get_name() == "headless":
+		_hold[n.path] = load(n.path)
 	if not _hold.has(n.path):
-		if not n.loading:
-			n.loading = true
+		if not _pending.has(n.path):
+			_pending[n.path] = true
 			ResourceLoader.load_threaded_request(n.path)
 			return
 		var st := ResourceLoader.load_threaded_get_status(n.path)
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
-		n.loading = false
+		_pending.erase(n.path)
 		if st != ResourceLoader.THREAD_LOAD_LOADED:
 			push_warning("[cast] could not load " + n.path)
 			return
@@ -420,6 +428,7 @@ func tick(dt: float) -> void:
 	if P == null:
 		return
 	var p: Vector3 = P.pos
+	street.tick(dt, p)
 	for n in list:
 		var distance := Vector2(n.pos.x - p.x, n.pos.z - p.z).length()
 		if n.anchor == null or distance > ERASE_R:
@@ -450,8 +459,8 @@ func tick(dt: float) -> void:
 			n.posed = loop
 			a.play(loop)
 		# on the bed's edge she faces the room; to kneel or bow she gets down onto the floor in front of the bed
-		var seated: bool = n.pose == "sit" and n.anchor == "innRoom"
-		var off_bed: bool = seated and (a.current == "kneel" or a.current == "bow")
+		var seated: bool = n.pose == "sit" and (n.anchor == "innRoom" or n.id == "porter")
+		var off_bed: bool = seated and n.anchor == "innRoom" and (a.current == "kneel" or a.current == "bow")
 		var at: Vector3 = n.pos
 		if off_bed:
 			at.x -= 0.72   # the floor in front of the bed (she sits facing -x)
@@ -472,12 +481,17 @@ func tick(dt: float) -> void:
 		elif n.still:
 			yaw = float(_faces.get(n.anchor, 0.0))
 		elif seated and not off_bed:
-			yaw = -PI / 2
+			yaw = n.yaw if n.id == "porter" else -PI / 2
+		elif a.pose and a.pose.attention.is_finite():
+			yaw = atan2(a.pose.attention.x - at.x, a.pose.attention.z - at.z)
 		elif distance < FACE_R:
 			yaw = atan2(p.x - n.pos.x, p.z - n.pos.z)
 		else:
 			yaw = float(_faces.get(n.anchor, 0.0))
-		n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
+		if a.pose and a.pose.attention.is_finite() and not airborne and not n.walking and not n.still and not seated:
+			n.cur_yaw = a.pose.follow_yaw(n.cur_yaw, yaw, dt)
+		else:
+			n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
 		n.holder.rotation = Vector3(0, n.cur_yaw, 0)
 
 

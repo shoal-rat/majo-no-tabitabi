@@ -1,0 +1,200 @@
+extends RefCounted
+## Physical queries on the streamed world, including the camera's own lens sweep.
+const DOME := Vector3(-2160.0, 94.43, -685.075)
+const U := Vector3.UP
+var space: PhysicsDirectSpaceState3D
+var excluded: Array[RID] = []
+
+
+func _hit(a: Vector3, b: Vector3) -> Dictionary:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1, excluded))
+
+
+func _top(x: float, z: float) -> float:
+	var p := Vector3(x, 0, z)
+	return _hit(p + U * 156, p).get("position", Vector3.ZERO).y
+
+
+func run(t) -> void:
+	await t.boot()
+	var g = t.root.get_node("G")
+	var w = g.sys("world")
+	var p = g.sys("player")
+	var cam = g.sys("camera")
+	var start: Vector3 = p.pos
+	space = w.root.get_world_3d().direct_space_state
+	excluded.append(p.body.get_rid())
+	p.teleport(DOME + U * 50, false)
+	w.settle(DOME)
+	await t.frames(3)
+	var sides := 0
+	var lens := 0
+	var capsule := 0
+	var crowns := 0
+	for j in 24:
+		var dir := Vector3(cos(j * TAU / 24), 0.0, sin(j * TAU / 24))
+		var target := DOME + U * 4.0
+		var a := target + dir * 15.0
+		var hit := _hit(a, target)
+		if not hit.is_empty() and absf(hit.position.distance_to(target) - 8.53) < 0.49:
+			sides += 1
+		var d: float = cam._sweep(a, -dir, 15.0)
+		if d > 4.0 and d < 7.3:
+			lens += 1
+		var xf: Transform3D = p.body.global_transform
+		xf.origin = a - U * 0.8
+		var contact := KinematicCollision3D.new()
+		if p.body.test_move(xf, -dir * 13.0, contact) and contact.get_travel().length() < 7.5:
+			capsule += 1
+		var q := DOME + dir * 5.3
+		if absf(_top(q.x, q.z) - 102.22) < 0.49:
+			crowns += 1
+	print("[contacts] dome / lens / rider / landing: ", [sides, lens, capsule, crowns])
+	t.eq(sides, 24, "closed dome from all sides")
+	t.eq(lens, 24, "orbit camera stays outside the dome")
+	t.eq(capsule, 24, "character sweep catches the dome at speed")
+	t.eq(crowns, 24, "support follows the dome curvature")
+	for x: float in [-2175.37, -2144.63]:
+		var y := _top(x + 1.0, -663.18)
+		t.ok(y > 116.0 and y < 131.0, "octagonal spire on both bell towers %.2f" % y)
+	t.ok(_top(-2159, DOME.z) > 112.0, "lantern rises above the dome")
+	t.ok(_top(-2137.4, -572) > 84.0, "spire above the clock")
+	t.ok(_top(-2164, -700.7) > 75.0, "conical roof of the apse")
+	t.ok(_top(-2145, -681) < 71.0, "no invisible platform over the side aisle")
+	t.ok(_top(-2145, -681) > 65.0, "the side aisle itself supports landing")
+	t.ok(_hit(Vector3(-2160, 32, -439), Vector3(-2160, 32, -480)).is_empty(), "gate remains open")
+	t.ok(_hit(Vector3(-2119, 31.3, -502.5), Vector3(-2119, 31.3, -506.5)).is_empty(), "inn doorway remains open")
+	var desk := Vector3(-2114, 36, -521.2)
+	var floor_hit := _hit(desk, desk - U * 7.0)
+	t.ok(not floor_hit.is_empty() and absf(floor_hit.position.y - 30.0) < 0.2,
+		"night board interaction resolves to the inn floor")
+	_tight_space(t, cam, p)
+	_extensions(t, w.districts)
+	await _baked(t, w)
+	p.teleport(start, false)
+	w.settle(start)
+	await t.frames(12)
+
+
+func _tight_space(t, cam, p) -> void:
+	# Facing the edge of the church dome. A near surface is
+	# closer than the old 90 cm camera minimum.
+	var outside := DOME + Vector3(15, 3.5, 0)
+	var hit := _hit(outside, DOME + U * 3.5)
+	if hit.is_empty():
+		t.fail("missing curved wall for lens test")
+		return
+	var near: Vector3 = hit.position + Vector3.RIGHT * 0.52
+	var eye: Vector3 = cam._safe_follow(near, near + Vector3.LEFT * 1.1)
+	t.ok(eye.x > hit.position.x + 0.12 and eye.x <= near.x, "close lens and shake cannot cross a wall")
+	# Clean vertical tower face. Compare the same sweep on foot, nose first
+	# and tail first, then dismount. This uses the rider's actual compound.
+	var xf: Transform3D = p.body.global_transform
+	xf.origin = Vector3(-2175.37, 89.2, -651)
+	var distances := []
+	var prior: String = p.state
+	for mode in ["air", "broom", "broom", "air"]:
+		p.set_state(mode)
+		if p.on_broom:
+			p._ride_contact(PI if distances.size() == 1 else 0.0, 0.0)
+		var contact := KinematicCollision3D.new()
+		if p.body.test_move(xf, Vector3.FORWARD * 44.0, contact):
+			distances.append(contact.get_travel().length())
+	p.set_state(prior)
+	print("[contacts] foot / nose / tail / foot: ", distances)
+	t.ok(distances.size() == 4 and distances[0] - distances[1] > 0.22 and distances[1] - distances[2] > 0.23
+		and absf(distances[0] - distances[3]) < 0.01, "broom clearance follows heading and mount state")
+
+
+func _extensions(t, districts) -> void:
+	var checked := 0
+	var missing := []
+	var towers := 0
+	var stalls := 0
+	for body in districts._root.get_children():
+		for node in body.get_children():
+			if not node is MultiMeshInstance3D:
+				continue
+			var key := str(node.name)
+			var mm: MultiMesh = node.multimesh
+			var placements: Array = node.get_meta("placements", [])
+			for i in mm.instance_count:
+				var xf: Transform3D = node.global_transform * (mm.get_instance_transform(i) if placements.is_empty() else placements[i])
+				if key.begins_with("shell"):
+					var style := key.substr(5).to_int()
+					var h: float = districts.Kit.height(style) + districts.Kit.rise(style)
+					var top := xf * Vector3(2.86 if style % 2 else -2.86, h + 1.455, -1.67)
+					if _hit(top + U * 0.18, top - U * 0.17).is_empty():
+						missing.append(top)
+					checked += 1
+				elif key.begins_with("spire"):
+					var top := xf * (U * (20.81 + (6.6 if key == "spire1" else 8.1) + 0.48))
+					if _hit(top + Vector3.RIGHT * 1.3, top).is_empty():
+						missing.append(top)
+					towers += 1
+				elif key.begins_with("stall"):
+					var top := xf * Vector3(0.45, 2.87, 0.27)
+					if _hit(top + U * 0.28, top - U * 0.28).is_empty():
+						missing.append(top)
+					stalls += 1
+	print("[contacts] chimneys / finials / awnings: ", [checked,towers,stalls])
+	t.ok(checked >= 270 and towers >= 20 and stalls >= 16, "test the whole generated city")
+	t.eq(missing.size(), 0, "exposed district features %s" % str(missing.slice(0, 5)))
+
+
+func _baked(t, w) -> void:
+	# Test through the actual streamed broadphase on both sides of tile seams.
+	# Each old roof strip contributes an independent vertical landing probe.
+	var checked := 0
+	var missed := []
+	var tested := {}
+	for point: Vector3 in [Vector3(-2230, 85, -610), Vector3(-1970, 76, -583),
+			Vector3(-1250, 72, 434), Vector3(2210, 40, 45)]:
+		w.settle(point)
+		await t.frames(2)
+		if point.x < -2200:
+			_stack(t, -2119, -515, 8, 10.5, 50.175)
+		elif point.x == -1250:
+			_stack(t, -1266, 459, 8, 10.5, 70.175)
+		elif point.x == 2210:
+			_stack(t, 2220, 48, 7.75, 8, 29.375)
+			w.settle(Vector3(2055, 36, -35))
+			await t.frames(2)
+			_stack(t, 2055, -35, 7.7, 8, 37.525)
+		for key in w._city_shells:
+			if not tested.has(key):
+				tested[key] = true
+				checked += _check_strips(w._col_path(key), missed)
+	print("[contacts] old strip probes: ", checked, " misses: ", missed.size(), " ", missed.slice(0, 6))
+	t.eq(checked, 2239, "loaded all town clusters including four cutaway roofs")
+	t.eq(missed.size(), 0, "landings above former strips")
+	var east := "18_10"
+	for flooded in [true, false]:
+		var previous: RID = w._city_shells.get(east, RID())
+		w.set_flooded(flooded)
+		w.settle(Vector3(2210, 40, 45))
+		await t.frames(2)
+		t.ok(w._city_shells.has(east) and previous != w._city_shells[east], "replace shell with water variant")
+		var path: String = w._col_path(east)
+		t.eq(path.contains("/flooded/"), flooded, "use the matching contact file")
+		var gaps := []
+		t.eq(_check_strips(path, gaps), 72, "all eastern roofs loaded")
+		t.eq(gaps.size(), 0, "roofs after flood transition")
+
+
+func _stack(t, x: float, z: float, width: float, depth: float, height: float) -> void:
+	for offset in [-0.275, 0.275]:
+		var y := _top(x + width * 0.51 + offset, z - depth * 0.56)
+		t.ok(absf(y - height) < 0.08, "chimney at (%.1f, %.1f) reaches %.2f, got %.2f" % [x, z, height, y])
+
+
+func _check_strips(path: String, missed: Array) -> int:
+	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(path)).plats
+	var file := FileAccess.open(path.replace("/colliders/", "/contacts/").get_basename() + ".bin", FileAccess.READ)
+	var n := file.get_32()
+	for j in n:
+		var v: Array = rows[file.get_32()]
+		var at := Vector3(v[0], v[2], v[3])
+		if _hit(at + U * 2.5, at - U * 0.55).is_empty():
+			missed.append(at)
+	return n

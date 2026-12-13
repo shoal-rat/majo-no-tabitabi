@@ -678,6 +678,22 @@ func _race_api() -> void:
 	t.ok(await R.until(func(): return CO.state("fran").done, 4.0), "leader race: reaches the last point (13 m/s)")
 	CO.stop("fran")
 	t.eq(CO.state("fran").mode, "", "leader: stop() lets her go")
+	# The two outside children used to circle the first turn at 30 Hz.
+	for hz in [20, 30, 60]:
+		for side in [-1.4, 1.4]:
+			var child: Dictionary = CO._new("fran", "leader", true)
+			child.pts = PackedVector3Array([a, a + Vector3(-44, 12, -14), a + Vector3(-39, 8, 24)])
+			child.pos = a
+			child.stops = [0.0, 0.0, 0.0]
+			child.speeds = [0.0, 0.0, 0.0]
+			child.speed = CO.RACE_SPEED
+			child.race = true
+			child.side = side
+			for i in 10 * hz:
+				CO._lead(child, P, 1.0 / hz)
+				if child.done:
+					break
+			t.ok(child.done, "outside rider reaches the belfry at %d Hz, lane %s" % [hz, side])
 
 
 # ---- K3 thinking board (deduce) ----------------------------------------------------------------------------------------

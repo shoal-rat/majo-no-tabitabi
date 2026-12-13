@@ -69,12 +69,15 @@ the road in front of the gate. Its checkpoint stays on the original route.
    use the journey clock. Streetlamps and shop lamps register with the
    existing night light map. The chimney batches reuse the ambient smoke
    shader. No additional image assets are required.
-4. Each district has one static body, assembled before it enters Jolt.
-   Roof hulls follow the hips and ridges. Balconies, decks, ramps and the
-   galleries of towers have standing surfaces. A four-metre clearance
-   grid accounts for the new silhouettes in city flights. Fine fittings,
-   textiles and ornamental rails use visual geometry only. The added
-   houses have exterior shells. They do not add enterable interiors.
+4. Each district has a compound for the main solids and a separate
+   two-sided mesh for smaller architectural surfaces. The kit records
+   the faces of chimneys, dormers, awnings, rails and tower caps once.
+   The same transforms place the visible instances and their collision.
+   The bridge parapets stop at the circular landings so the inside of
+   each turn stays open. Flagstone paths follow the retaining walls
+   where a slope meets the lower courses. A four-metre clearance grid
+   accounts for the new silhouettes in city flights. Small fittings
+   remain visual. The added houses have exterior shells only.
 5. `district_map.gd` records roofs, streets, greenery and curtain walls
    during placement. One coloured mesh draws over the existing tiles and
    under the exploration veil and labels, including on the fallback map.

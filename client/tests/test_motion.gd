@@ -166,6 +166,14 @@ func _check_gestures(t) -> void:
 	_a.stop("upper", 0.1)
 
 
+## A combat flag alone no longer draws the wand. Raise it through the
+## real one-hand channel and return to the ready stance before measuring.
+func _ready_hand(t, p) -> void:
+	p.play_action("cast_channel", {"face_aim": false})
+	await _ticks(t, 16)
+	_a.stop("upper", 0.1)
+
+
 func run(t) -> void:
 	await t.boot()
 	var g = t.root.get_node("G")
@@ -193,6 +201,9 @@ func run(t) -> void:
 		t.ok(not _a.pose._holding(0) and _a.pose.motion.grip == 0.0 and _a.pose.motion.relaxed > 0.9,
 			id + " stands with empty, relaxed hands outside combat")
 		combat.in_combat = true
+		await _ticks(t, 18)
+		t.ok(not _a.pose._holding(0), id + " proximity alone keeps both hands free")
+		await _ready_hand(t, p)
 		await _ticks(t, 24)
 		_clear = INF
 		_outside = INF
@@ -210,6 +221,9 @@ func run(t) -> void:
 		if id == "apprentice":
 			await _check_gestures(t)
 			await _ticks(t, 14)
+	# Centre a complete, naturally timed weight transfer in the five
+	# second sample regardless of how long the preceding cast test ran.
+	_a.pose._stance_t = 1.5
 	_still = true
 	_down = 1.0
 	await _ticks(t, 300)
@@ -264,11 +278,15 @@ func run(t) -> void:
 	t.ok(_peak > 0.34 and actor_motion.concentration < 0.03 and not _bad, "effort peaks, then recovers")
 	await _check_gestures(t)
 	combat.in_combat = true
+	await _ready_hand(t, p)
 	await _ticks(t, 24)
 	p.play_action("wave")
 	await _ticks(t, 14)
 	t.ok(not wand.visible and actor_motion.grip == 0.0, "a greeting frees the hand")
 	_a.stop("upper", 0.1)
+	await _ticks(t, 18)
+	t.ok(not wand.visible, "a greeting does not rearm on its own")
+	await _ready_hand(t, p)
 	await _ticks(t, 18)
 	t.ok(wand.visible and actor_motion.grip > 0.96, "the hand closes around the returning wand")
 	wand.hide()
@@ -281,7 +299,9 @@ func run(t) -> void:
 	t.ok(not wand.visible and actor_motion.carry == 0.0, "conversation has both hands free")
 	g.mode = "play"
 	await _ticks(t, 14)
-	t.ok(wand.visible, "return to an active fight restores the prop")
+	t.ok(not wand.visible, "a conversation never silently rearms the player")
+	await _ready_hand(t, p)
+	t.ok(wand.visible, "the next deliberate spell restores the prop")
 	await _ticks(t, 26)
 	_tip = Vector3.INF
 	_walking = true
@@ -337,3 +357,4 @@ func run(t) -> void:
 	p.use_world()
 	await p.set_outfit(outfit, true)
 	g.mode = mode
+	await t.settle_crowds()

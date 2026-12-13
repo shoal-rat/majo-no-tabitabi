@@ -17,6 +17,13 @@ func run(t) -> void:
 	t.ok(d.chart.mesh != null and d.chart.mesh.get_surface_count() == 1, "town plan built in one canvas mesh")
 	t.ok(d.routes.size() >= 18 and d.counters.size() >= 16, "pedestrian journeys and selling spots")
 	t.ok(d.cleared(-1794, -612) and w.carve_guard(-1794, -612) == 1.0, "tree- and crater-free square")
+	# Sample the path channel that the terrain shader actually receives.
+	for pt in [Vector2(-2241, -671), Vector2(-1251, 415), Vector2(-1209, 455)]:
+		var ij := Vector2i((pt + Vector2(2560, 2560)) * 0.5)
+		var tile: int = (ij.y >> 7) * 20 + (ij.x >> 7)
+		var cells: PackedByteArray = w.understory._fields[tile].decompress(128 * 128 * 8, FileAccess.COMPRESSION_FASTLZ)
+		var dist := cells.decode_half(((ij.y % 128) * 128 + ij.x % 128) * 8 + 2)
+		t.ok(dist < -1.0, "wall footing gets flagstones at %s" % str(pt))
 	var combat = g.sys("combat")
 	if combat and combat.encounters:
 		for pt: Vector2 in [Vector2(-1794, -612), Vector2(2296, 107), Vector2(-1345, 463)]:

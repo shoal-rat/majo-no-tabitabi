@@ -1,7 +1,7 @@
 extends RefCounted
 ## Round 20's landforms (docs/systems/map-design.md): the height patch (systems/world/map_patch.gd) and the landform
-## layer (systems/world/landforms.gd) from data/map (tools/map/gen-map.mjs). The patch is laid on, every gameplay point
-## keeps its baked ground, the new rock stands and is solid, the water bodies hold, the data texture follows.
+## layer (systems/world/landforms.gd) from data/map (tools/map/gen-map.mjs). The patch is laid on, fixed gameplay points
+## keep their baked ground, the new rock stands and is solid, the water bodies hold, the data texture follows.
 
 
 func run(t) -> void:
@@ -20,9 +20,12 @@ func run(t) -> void:
 
 	# the landforms' heights
 	var s: Dictionary = L.summit
-	t.ok(w.height_at(float(s.x), float(s.z)) > 270.0, "the Frostwatch's summit stands over 270 m (%.1f)" % w.height_at(float(s.x), float(s.z)))
+	var peak: float = w.height_at(float(s.x), float(s.z))
+	t.ok(absf(peak - 1088.4) < 0.3, "the summit rises 1,000 m above the tarn (%.1f)" % peak)
+	t.ok(absf(w.height_at(-970, 600) - 120.0) < 0.2, "the central cliff is 120 m above the ocean")
+	t.ok(absf(w.height_at(85.9, -725.5) - 431.0) < 0.2, "the snowmelt drops from a solid rock sill")
 	t.ok(w.height_at(960.0, -1000.0) < 0.0 or w.height_at(940.0, -980.0) < 0.0, "the Pillar Bay is sea")
-	t.ok(absf(w.height_at(1296.0, -575.0) - 114.6) < 2.5, "the tepui's table top at ~114.6 m (%.1f)" % w.height_at(1296.0, -575.0))
+	t.ok(absf(w.height_at(1296.0, -575.0) - 675.7) < 2.5, "the tepui's table top at ~675.7 m (%.1f)" % w.height_at(1296.0, -575.0))
 	t.ok(w.height_at(1640.0, -318.0) - w.base_height_at(1640.0, -318.0) < 0.01, "base_height_at sees the patched ground")
 
 	# every gameplay point keeps its baked ground: anchors, wilds sites
@@ -36,9 +39,17 @@ func run(t) -> void:
 	for kind in ["stars", "cairns", "puzzles"]:
 		for site: Dictionary in ws.get(kind, []):
 			var p = site.get("pos", site.get("p"))
+			if site.id == "pk_northmoor":
+				var found := false
+				for star in g.sys("wilds").star_list:
+					if star.id == site.id:
+						var pos: Vector3 = star.pos
+						found = pos.x == float(p[0]) and pos.z == float(p[2]) and absf(pos.y - w.height_at(pos.x, pos.z) - 1.6) < 0.05
+				t.ok(found, "the Moor star stays within reach after uplifting the table")
+				continue
 			if p is Array and absf(mp.delta_at(float(p[0]), float(p[2]))) > 0.05:
 				moved.append(str(site.id))
-	t.eq(moved.size(), 0, "no anchor or wilds site moved (%s)" % str(moved))
+	t.eq(moved.size(), 0, "no fixed anchor or wilds site moved (%s)" % str(moved))
 
 	# the data texture's height channel follows the grid (the grass, the water's depth, the terrain shader read it)
 	var img: Image = w._data_tex.get_image()
@@ -62,14 +73,46 @@ func run(t) -> void:
 	t.ok(int(lf.stats.get("groups", 0)) > 5 and int(lf.stats.get("instances", 0)) > 200, "rock groups and trees placed")
 	var hero: Dictionary = {}
 	for tw: Dictionary in L.towers:
+		if tw.kind == "stack" and tw.x == -905.0:
+			t.ok(tw.top == 51.0, "the needle by the arch is 51 m high")
 		if hero.is_empty() or float(tw.top) > float(hero.top):
 			hero = tw
+	t.ok(absf(float(hero.top) - 350.0) < 0.1, "the tallest karst tower rises 350 m above the bay")
 	await t.frames(3)
 	var space: PhysicsDirectSpaceState3D = w.root.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(Vector3(float(hero.x), 400.0, float(hero.z)), Vector3(float(hero.x), -20.0, float(hero.z)))
 	var hit := space.intersect_ray(q)
 	t.ok(not hit.is_empty() and absf(hit.position.y - float(hero.top)) < 6.0, "the tallest tower is solid, its top at %.0f m (%s)" % [float(hero.top), str(hit.get("position"))])
+	_arch_clearance(t, space, L.arches[0])
 	var water = g.sys("water")
 	for p: Dictionary in L.pools:
 		t.ok(absf(water.level_at(float(p.x), float(p.z)) - float(p.level)) < 0.1, "pool %s holds water at %.1f m" % [p.id, float(p.level)])
 	t.eq(L.falls.size(), 5, "five falls (Frostwatch, two isles, tepui, South Cliffs)")
+	t.ok(absf(mp.streams.outlets.cliff_fall0.y - 30.0) < 0.03, "30 m waterfall at the chalk coast")
+	var sv = g.sys("save")
+	var old: Dictionary = sv.state
+	sv.state = old.duplicate(true)
+	sv.state.player = {"x":1310.0, "z":-580.0, "y":114.6}
+	sv.restore_player()
+	var p = g.sys("player")
+	t.ok(absf(p.pos.y - w.height_at(1310,-580)) < 0.45, "older saves stand on top of the rebuilt plateau")
+	sv.state = old
+	await t.settle_crowds()
+
+
+func _arch_clearance(t, space: PhysicsDirectSpaceState3D, arch: Dictionary) -> void:
+	var a := Vector3(arch.a[0], 3.0, arch.a[2])
+	var b := Vector3(arch.b[0], 3.0, arch.b[2])
+	var centre := a.lerp(b, 0.53)
+	var normal := (b - a).normalized().cross(Vector3.UP)
+	var left := space.intersect_ray(PhysicsRayQueryParameters3D.create(centre, a))
+	var right := space.intersect_ray(PhysicsRayQueryParameters3D.create(centre, b))
+	var span := 0.0
+	if not left.is_empty() and not right.is_empty():
+		span = left.position.distance_to(right.position)
+	print("[survey] arch at 3 m: ", span)
+	t.ok(absf(span - 30.0) < 1.0, "a 30 m passage between the eroded feet")
+	for level in [3.0, 17.0]:
+		centre.y = level
+		var cross := PhysicsRayQueryParameters3D.create(centre - normal * 17.0, centre + normal * 17.0)
+		t.ok(space.intersect_ray(cross).is_empty(), "a clear line of flight at %.1f m" % level)

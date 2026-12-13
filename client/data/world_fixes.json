@@ -6,6 +6,9 @@
   "flora_fallen1": "x"
  },
  "instances": {
+  "1_9": [
+   {"proto": "flora_birch", "at": [-2175.68, -218.11], "drop": true, "why": "two trees share a trunk footprint"}
+  ],
   "0_7": [
    {"proto": "flora_maple3", "at": [-2387.05, -535.7], "drop": true, "why": "trunk through a building"},
    {"proto": "flora_bush3", "at": [-2345.41, -692.85], "drop": true, "why": "plant through a building"}
@@ -26,6 +29,7 @@
    {"proto": "flora_bush3", "at": [1823.73, -94.63], "drop": true, "why": "plant through a building"}
   ],
   "18_10": [
+   {"proto": "flora_fern2", "at": [2114.51, 77.35], "drop": true, "why": "fern through paving"},
    {"proto": "flora_flower4", "at": [2140.07, 104.54], "drop": true, "why": "grows up through a floor (near c_e1_night4)"},
    {"proto": "flora_flower4", "at": [2139.77, 104.48], "drop": true, "why": "grows up through a floor (near c_e1_night4)"},
    {"proto": "flora_flower4", "at": [2139.45, 104.82], "drop": true, "why": "grows up through a floor (near c_e1_night4)"},
@@ -72,6 +76,10 @@
    {"proto": "flora_maple3", "at": [-2168.37, -768.5], "drop": true, "why": "trunk through a building"}
   ],
   "1_7": [
+   {"proto": "flora_broad3", "at": [-2102.35, -763.99], "drop": true, "why": "crown enters the north wall"},
+   {"proto": "flora_broad3", "at": [-2096.15, -761.22], "drop": true, "why": "crown enters the north wall"},
+   {"proto": "flora_broad3", "at": [-2087.73, -759.42], "drop": true, "why": "crown enters the north wall"},
+   {"proto": "flora_ginkgo1", "at": [-2100.29, -757.61], "drop": true, "why": "crown enters the north wall"},
    {"proto": "flora_pine1", "at": [-2156.86, -766.58], "drop": true, "why": "trunk through a building"},
    {"proto": "flora_maple3", "at": [-2094.41, -755.09], "drop": true, "why": "trunk through a building"},
    {"proto": "flora_broad3", "at": [-2194.97, -764.29], "drop": true, "why": "trunk through a building"},
@@ -135,6 +143,36 @@
    {"proto": "flora_beech", "at": [-1514.91, 217.52], "drop": true, "why": "trunk inside another trunk (near snag)"}
   ],
   "4_11": [
+   {"proto": "flora_broad4", "at": [-1507.16, 327.61], "drop": true, "why": "tree grows through the orchard wall"},
+   {"proto": "flora_broad4", "at": [-1503.12, 325.41], "drop": true, "why": "tree grows through the orchard wall"},
+   {"proto": "flora_beech", "at": [-1450.59, 332.87], "drop": true, "why": "tree grows through the orchard wall"},
+   {"proto": "flora_broad4", "at": [-1455.05, 323.74], "drop": true, "why": "tree grows through the orchard wall"},
+   {"proto": "flora_broad3", "at": [-1458.93, 313.22], "drop": true, "why": "tree grows through the orchard wall"},
+   {"proto": "flora_oak", "at": [-1460.01, 310.6], "drop": true, "why": "tree grows through the orchard wall"},
+   {"proto": "flora_broad4", "at": [-1396.82, 327.25], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_beech", "at": [-1417.01, 312.86], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad4", "at": [-1435.26, 302.91], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad4", "at": [-1465.26, 290.58], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad3", "at": [-1379.55, 347.61], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad3", "at": [-1424.12, 328.66], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad3", "at": [-1474.86, 323.31], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad3", "at": [-1429.44, 321.28], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad3", "at": [-1461.48, 303.15], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad3", "at": [-1460.33, 300.01], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad2", "at": [-1437.37, 328.81], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad1", "at": [-1503.43, 317.82], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_beech", "at": [-1415.33, 334.12], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_beech", "at": [-1479.28, 321.91], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad4", "at": [-1441.87, 325.26], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad4", "at": [-1470.75, 323.38], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad4", "at": [-1449.7, 303.47], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_broad4", "at": [-1512.16, 306.59], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_beech", "at": [-1442.1, 294.03], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_beech", "at": [-1464.88, 282.6], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_beech", "at": [-1505.58, 282.24], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_beech", "at": [-1480.65, 261.01], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_beech", "at": [-1505.91, 261.69], "drop": true, "why": "two trees share a trunk footprint"},
+   {"proto": "flora_beech", "at": [-1521.47, 261.5], "drop": true, "why": "two trees share a trunk footprint"},
    {"proto": "flora_broad2", "at": [-1412.68, 281.69], "drop": true, "why": "trunk inside another trunk (near c_e3_print4)"},
    {"proto": "flora_broad2", "at": [-1439.53, 264.92], "drop": true, "why": "trunk inside another trunk (near c_e3_print5)"},
    {"proto": "flora_broad3", "at": [-1372.39, 321.25], "drop": true, "why": "trunk inside another trunk (near c_e3_print3)"},
@@ -156,6 +194,7 @@
    {"proto": "flora_broad2", "at": [-1422.25, 307.32], "drop": true, "why": "trunk inside another trunk (near c_e3_print4)"}
   ],
   "5_11": [
+   {"proto": "flora_broad2", "at": [-1261.14, 280.57], "drop": true, "why": "two trees share a trunk footprint"},
    {"proto": "flora_reed2", "at": [-1103.11, 326.39], "drop": true, "why": "grows up through a floor"},
    {"proto": "flora_reed2", "at": [-1093.21, 321.71], "drop": true, "why": "grows up through a floor"},
    {"proto": "flora_reed1", "at": [-1103.58, 326.22], "drop": true, "why": "grows up through a floor"}
@@ -178,6 +217,37 @@
   ]
  },
  "grass_clear": [
+  {"x": -2395.5, "z": -587.5, "hx": 5, "hz": 34, "why": "west curtain wall foot"},
+  {"x": -1919, "z": -600, "hx": 4.5, "hz": 24.5, "why": "east curtain wall foot"},
+  {"x": -2194.5, "z": -448.5, "hx": 1, "hz": 1, "why": "outlying paving"},
+  {"x": -1902.5, "z": -324.5, "hx": 1, "hz": 1, "why": "outlying paving"},
+  {"x": -2189.5, "z": -1030.5, "hx": 1, "hz": 4, "why": "stone footing on the north ridge"},
+  {"x": -2211, "z": -1007, "hx": 2.5, "hz": 1.5, "why": "stone footing on the north ridge"},
+  {"x": -2193.5, "z": -1012.5, "hx": 3, "hz": 2, "why": "stone footing on the north ridge"},
+  {"x": -2192.5, "z": -1006.5, "hx": 3, "hz": 4, "why": "stone footing on the north ridge"},
+  {"x": -2187.5, "z": -1011.5, "hx": 1, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2196.5, "z": -1030.5, "hx": 2, "hz": 2, "why": "stone footing on the north ridge"},
+  {"x": -2176.5, "z": -1024.5, "hx": 1, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2168.5, "z": -1005.5, "hx": 2, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2202.5, "z": -996, "hx": 2, "hz": 1.5, "why": "stone footing on the north ridge"},
+  {"x": -2173, "z": -1006.5, "hx": 1.5, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2173, "z": -999, "hx": 1.5, "hz": 1.5, "why": "stone footing on the north ridge"},
+  {"x": -2181.5, "z": -1016.5, "hx": 1, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2178.5, "z": -995.5, "hx": 1, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2197.5, "z": -991.5, "hx": 1, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2190.5, "z": -992.5, "hx": 1, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2184, "z": -991, "hx": 1.5, "hz": 1.5, "why": "stone footing on the north ridge"},
+  {"x": -2191.5, "z": -989.5, "hx": 1, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2208.5, "z": -1000.5, "hx": 1, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2209.5, "z": -1021.5, "hx": 1, "hz": 1, "why": "stone footing on the north ridge"},
+  {"x": -2202, "z": -1026, "hx": 1.5, "hz": 1.5, "why": "stone footing on the north ridge"},
+  {"x": -1103.5, "z": 311.5, "hx": 1, "hz": 1, "why": "tarn stone foot"},
+  {"x": -1100.5, "z": 310.5, "hx": 1, "hz": 1, "why": "tarn stone foot"},
+  {"x": -1096.5, "z": 311.5, "hx": 1, "hz": 1, "why": "tarn stone foot"},
+  {"x": -1090.5, "z": 319.5, "hx": 1, "hz": 1, "why": "tarn stone foot"},
+  {"x": -1091.5, "z": 323.5, "hx": 1, "hz": 1, "why": "tarn stone foot"},
+  {"x": -1094.5, "z": 327.5, "hx": 1, "hz": 1, "why": "tarn stone foot"},
+  {"x": -2040, "z": -30, "hx": 1.5, "hz": 1.5, "why": "outlying paving"},
   {
    "x": -1250.0,
    "z": 413.5,

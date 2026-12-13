@@ -334,6 +334,8 @@ func _collect_player(st) -> void:
 	var sp: Dictionary = st.get("player", {}) if st.get("player") is Dictionary else {}
 	st["player"] = sp
 	var p: Vector3 = P.pos
+	if P.wind_landing and P.wind_bank.is_finite():
+		p = P.wind_bank + Vector3.UP * 1.5
 	sp["x"] = snappedf(p.x, 0.01)
 	sp["z"] = snappedf(p.z, 0.01)
 	sp["y"] = snappedf(p.y, 0.01)
@@ -374,6 +376,9 @@ func restore_player() -> void:
 	var x := float(sp.x) if _num(sp.get("x")) else 2220.0
 	var z := float(sp.z) if _num(sp.get("z")) else 50.0
 	var gy: float = P.ground_y_at(x, z, (float(sp.y) + 0.5) if _num(sp.get("y")) else (w.height_at(x, z) + 1.25 if w and w.has_method("height_at") else 1000.0))
+	# A save from before a terrain change may start below the new ground.
+	if w and w.has_method("height_at"):
+		gy = maxf(gy, w.height_at(x, z))
 	var y := maxf(float(sp.y), gy) if _num(sp.get("y")) else gy
 	if w and w.has_method("settle"):
 		w.settle(Vector3(x, y, z))

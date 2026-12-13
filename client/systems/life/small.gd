@@ -19,6 +19,8 @@ const Brains := preload("res://systems/life/small_brains.gd")
 const Kinds := preload("res://systems/life/small_kinds.gd")
 const Meshes := preload("res://systems/life/small_meshes.gd")
 const SPAWN_EVERY := 0.35
+const Refuges := preload("res://systems/life/small_sites.gd")
+var refuges := Refuges.new()
 
 var L
 var tier := 1.0
@@ -60,6 +62,7 @@ func setup(life) -> void:
 	brains.tier = tier
 	brains.W = G.sys("world")
 	brains.Wa = G.sys("water")
+	refuges.setup(brains.W)
 	kinds = Kinds.new(brains)
 	_need.resize(kinds.defs.size())
 	var lo := str(G.quality.get("name", "high")) == "low"
@@ -130,16 +133,55 @@ func update(dt: float) -> void:
 
 
 # ---- group management (web manage / trySpawn) --------------------------------------------------------------------------
+## One resident group while in range. Use the existing bodies, group
+## caps and threat response. Recycle the old shift when weather changes.
+func _residents(site: Refuges.Site, hour: float, rain: float) -> void:
+	var kind := site.species(hour,rain) if site else ""
+	var found := false
+	for g in groups:
+		if g.leaving:
+			continue
+		if g.home_id.is_empty():
+			if site and g.def.beh == Brains.B_INSECT and (rain > 0.32 or hour < 6.4 or hour >= 18.4):
+				g.leaving = true
+			continue
+		if not site or g.home_id != site.id or g.def.id != kind:
+			g.leaving = true
+		else:
+			found = true
+	if kind.is_empty() or found:
+		return
+	var g := Brains.Group.new()
+	g.def = kinds.by_id[kind]
+	g.home_id = site.id
+	g.spot_x = site.nest.x
+	g.spot_y = site.nest.y
+	g.spot_z = site.nest.z
+	g.x = g.spot_x
+	g.y = g.spot_y
+	g.z = g.spot_z
+	g.has_spot_y = true
+	g.has_wa = kind == "frogs"
+	g.wa = PI  # the tarn's south beach, facing into the water
+	brains.init_group(g,kinds.species[g.def.sp])
+	groups.push_front(g)
+
+
 func _manage() -> void:
 	var px := brains.px
 	var pz := brains.pz
 	var wt = G.sys("weather")
 	var sheltered: bool = wt != null and "state" in wt and bool(wt.state.get("sheltered", false))   # web journeyWeather.state
+	var site := refuges.lookup(Vector3(px,brains.py,pz),false)
+	var sky = G.sys("sky")
+	var rain := float(sky.weather.rain) if sky else 0.0
+	var hour := float(sky.hour()) if sky else 12.0
+	_residents(null if sheltered else site,hour,rain)
 	# drop groups that are far behind; swallows leave when she is sheltered
 	for g in groups:
 		var dx: float = g.x - px
 		var dz: float = g.z - pz
-		if dx * dx + dz * dz > g.def.keep * g.def.keep or (sheltered and g.def.id == "swallows"):
+		if g.home_id.is_empty() and (dx * dx + dz * dz > g.def.keep * g.def.keep or (sheltered and g.def.id == "swallows")):
 			g.leaving = true
 	var w_here := Kinds.land_weights(kinds.veil_at(px, pz))
 	# companions that follow her (swallows, bats, geese) leave when she walks into another land
@@ -150,6 +192,8 @@ func _manage() -> void:
 	for i in kinds.defs.size():
 		var d: Kinds.Def = kinds.defs[i]
 		_need[i] = 0.0
+		if site and d.beh == Brains.B_INSECT and (rain > 0.32 or hour < 6.4 or hour >= 18.4):
+			continue
 		if sheltered and d.id == "swallows":
 			continue
 		if float(_fail.get(d, -1.0)) > time:

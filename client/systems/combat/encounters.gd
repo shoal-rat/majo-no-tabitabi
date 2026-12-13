@@ -249,7 +249,7 @@ func spawn_group(g: Dictionary, kinds: Array):
 		for j in int(k[1]):
 			var p := _ring(float(g.x), float(g.z), r, i, total)
 			i += 1
-			var e: Foe = C.spawn(str(k[0]), p, {"camp": g})
+			var e: Foe = C.spawn(str(k[0]), p, {"camp": g, "roadside": true})
 			if e == null:
 				continue
 			e.encounter = g
@@ -403,7 +403,7 @@ func _r() -> float:
 
 
 func _try_ambush(P, force := "") -> void:
-	if ambush != null or C.time < _next_ambush_t or not P.on_broom:
+	if ambush != null or C.time < _next_ambush_t or not P.on_broom or C.skim:
 		return
 	var pp: Vector3 = P.pos
 	if pp.x > 1000.0 or pp.x < -1600.0:
@@ -415,7 +415,7 @@ func _try_ambush(P, force := "") -> void:
 	if _ambush_roll_t > 0.0:
 		return
 	_ambush_roll_t = 4.0
-	if _r() > 0.2:
+	if _r() > 0.09:
 		return
 	var raiders: bool = (force == "raiders") if force != "" else (pp.x < 500.0 and _r() < 0.4)
 	var type := "raider" if raiders else "moth"
@@ -427,10 +427,10 @@ func _try_ambush(P, force := "") -> void:
 		return
 	if CombatSpawner.MAX_ACTIVE - C.enemies.size() < n or not C.TYPES.has(type):
 		return
-	var g := {"id": "ambush", "x": x, "z": z, "r": 6.0, "alive": [], "t": 0.0, "far_t": 0.0, "retreating": false, "rt": 0.0}
+	var g := {"id": "ambush", "engaged": false, "raiders": raiders, "x": x, "z": z, "r": 6.0, "alive": [], "t": 0.0, "far_t": 0.0, "retreating": false, "rt": 0.0}
 	for k in n:
 		var v := Vector3(x + (_r() - 0.5) * 8.0, pp.y + 3.0 + _r() * 3.0, z + (_r() - 0.5) * 8.0)
-		var e: Foe = C.spawn(type, v, {"aggro": true, "snap": false})
+		var e: Foe = C.spawn(type, v, {"roadside": true, "snap": false, "yaw": a + PI})
 		if e == null:
 			continue
 		e.encounter = g
@@ -442,8 +442,6 @@ func _try_ambush(P, force := "") -> void:
 	if g.alive.is_empty():
 		return
 	ambush = g
-	C.toast(G.t("combat.ambush.raiders" if raiders else "combat.ambush.bats"), {"dur": 3})
-	G.emit("combat:ambush", {"kind": "raiders" if raiders else "bats", "count": g.alive.size()})
 
 
 func _update_ambush(dt: float, P, calm_now: bool) -> void:
@@ -462,6 +460,10 @@ func _update_ambush(dt: float, P, calm_now: bool) -> void:
 	var pp: Vector3 = P.pos
 	var near := false
 	for e in alive:
+		if e.aggro and not g.engaged and not g.retreating:
+			g.engaged = true
+			C.toast(G.t("combat.ambush.raiders" if g.raiders else "combat.ambush.bats"), {"dur": 3})
+			G.emit("combat:ambush", {"kind": "raiders" if g.raiders else "bats", "count": alive.size()})
 		if (e.pos as Vector3).distance_to(pp) < 85.0:
 			near = true
 	g.far_t = 0.0 if near else g.far_t + dt
@@ -469,7 +471,7 @@ func _update_ambush(dt: float, P, calm_now: bool) -> void:
 	if not g.retreating and (calm_now or float(P.hp) <= 28.0 or g.t > 70.0 or outran or P.dead or in_no_foes(pp.x, pp.z)):
 		g.retreating = true
 		g.rt = 0.0
-		if not calm_now and not P.dead:
+		if g.engaged and not calm_now and not P.dead:
 			C.toast(G.t("combat.ambush.outran" if outran else "combat.ambush.retreat"), {"dur": 2.5})
 		for e in alive:
 			e.aggro = false
@@ -484,7 +486,8 @@ func _update_ambush(dt: float, P, calm_now: bool) -> void:
 			e.move = Vector3(v.x * 12.0, 0.0, v.z * 12.0)
 		if g.rt > 2.5 or outran:
 			for e in alive:
-				C.fx.burst("summon", e.center(), {"color": Color("#d0c0ff"), "scale": 0.6})
+				if g.engaged:
+					C.fx.burst("summon", e.center(), {"color": Color("#d0c0ff"), "scale": 0.6})
 				C.despawn(e)
 			alive.clear()
 			ambush = null

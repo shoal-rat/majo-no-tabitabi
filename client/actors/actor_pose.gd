@@ -3,15 +3,15 @@ extends SkeletonModifier3D
 ## The procedural layer on top of the AnimationTree, before the spring bones (a Skeleton3D child):
 ##
 ## 1. Demeanor (`style`): how she carries herself, added to every clip by state weight. The heroine's is a girl's —
-##    a light, narrow, tidy way of moving rather than the shared library's broad stride:
+##    a light, balanced gait with the knees tracking the toes:
 ##      idle   weight on one leg (contrapposto, swapping every few seconds), the free knee bent and turned in, toes
 ##             in, hands together in front, head tilted a little;
-##      walk   feet on one line (thighs together), the pelvis dropping on the swinging side with the chest held level,
+##      walk   feet on separate tracks, the pelvis dropping on the swinging side with the chest held level,
 ##             elbows soft and close, chin down;
-##      run    elbows in at the ribs with the forearms loose and out, knees close with the heels kicked up and out,
+##      run    elbows in at the ribs with the forearms loose and out, knees forward with the heels folded back,
 ##             less chest pumping;
 ##      air    knees together, heels tucked back, arms out a little for balance;
-##      land   knees turned in on the catch.
+##      land   flex at the hip with the knee tracking the foot.
 ##    Rotations are small offsets (degrees) in each bone's own frame — the cast shares the VRoid skeleton with identity
 ##    rests, so +X is her left, +Y up, +Z forward on every joint. Side sign s = +1 left, -1 right.
 ## 2. Reach IK (`reach`): hands / feet held on targets (web rig.reach): R / L = two-bone arm keeping its bend plane,
@@ -120,6 +120,11 @@ const BONES := {
 var sole_l := Vector4(0, 1, 0, 0)   # support normal in world space, height relative to the capsule's foot
 var sole_r := Vector4(0, 1, 0, 0)
 var support := 0.0
+var _datum := 0.0
+var _edge := Vector4.ZERO
+var _bottom := 0.0
+var _center_y := -INF
+var _treads := false
 const FLAT := Vector4(0, 1, 0, 0)
 
 
@@ -132,18 +137,36 @@ func release_feet() -> void:
 
 
 func sample_feet(player, dt: float) -> void:
+	var landing: bool = player.on_broom and player.broom.settle > 0.4
 	if not _ok or _b.footL < 0 or _b.footR < 0 or _b.thighR < 0 or _b.kneeL < 0 or _b.kneeR < 0 \
-			or not player.grounded or player.state != "ground" \
+			or (not landing and (not player.grounded or player.state != "ground")) \
 			or player.on_slide or player.holding or player.dead or player.dodge_t > 0.0 or player.speed > 10.5:
 		release_feet()
 		return
 	var sk := get_skeleton()
 	var pace := smoothstep(3.0, 9.0, float(player.speed))
 	var k := 1.0 - exp(-lerpf(24.0, 41.0, pace) * dt)
-	var influence := lerpf(1.0, 0.52, pace)
+	var influence := lerpf(1.0, 0.78, pace)
 	support = lerpf(support, influence, k)
-	sole_l = sole_l.lerp(_sample_sole(player, sk, _b.footL), k)
-	sole_r = sole_r.lerp(_sample_sole(player, sk, _b.footR), k)
+	_datum = player.pos.y
+	_edge = player.tread
+	_bottom = player.tread_base
+	sole_l = _follow_sole(sole_l, _sample_sole(player, sk, _b.footL), k)
+	sole_r = _follow_sole(sole_r, _sample_sole(player, sk, _b.footR), k)
+	_center_y = -INF
+	_treads = _edge != Vector4.ZERO or (minf(sole_l.y, sole_r.y) > 0.98 and absf(sole_l.w - sole_r.w) > 0.065)
+	if minf(sole_l.w, sole_r.w) < -0.05 and maxf(sole_l.y, sole_r.y) > 0.985:
+		var under := _sole_hit(player, player.pos, Vector3.ZERO)
+		if under.y > 0.985:
+			_center_y = _datum + under.w
+
+
+static func _follow_sole(prior: Vector4, hit: Vector4, k: float) -> Vector4:
+	var sole := prior.lerp(hit, k)
+	# Filter noise on a slope, never filter a new solid through the shoe.
+	if hit.w > prior.w or absf(hit.w - prior.w) > 0.055:
+		sole.w = hit.w
+	return sole
 
 
 ## Sample the heel and toe independently. Both hits are projected to the
@@ -169,60 +192,128 @@ func _sample_sole(player, sk: Skeleton3D, bone: int) -> Vector4:
 	var front := sk.global_basis.z.slide(Vector3.UP).normalized()
 	var heel := _sole_hit(player, center, front * -0.055)
 	var toe := _sole_hit(player, center, front * 0.15)
+	# The leading boot starts clearing a riser before its tip crosses it.
+	if player.speed > 0.4 and player.speed < 6.5 and toe.y > 0.985:
+		var look := _sole_hit(player, center, front * 0.15 + Vector3(player.vel.x, 0.0, player.vel.z).limit_length(2.4) * 0.057)
+		if look.y > 0.985 and look.w - toe.w > 0.055:
+			toe.w = lerpf(toe.w, look.w, 0.68)
 	return boot_plane(heel, toe)
 
 
 func _sole_hit(player, center: Vector3, offset: Vector3) -> Vector4:
 	var at := center + offset
-	var hit: Dictionary = player.ray(at + Vector3.UP * 0.33, at - Vector3.UP * 0.32)
+	var hit: Dictionary = player.ray(at + Vector3.UP * 0.49, at - Vector3.UP * 0.60)
 	if hit.is_empty():
 		return NO_FLOOR
 	var n: Vector3 = hit.normal
 	if n.y < 0.60:
 		return NO_FLOOR
 	var delta := (hit.position as Vector3).y - center.y + offset.dot(n) / n.y
-	return Vector4(n.x, n.y, n.z, clampf(delta - float(player.step_vis) * 0.68, -0.185, 0.235))
+	return Vector4(n.x, n.y, n.z, clampf(delta, -0.32, 0.39))
 
 
 func _ground_pose(sk: Skeleton3D) -> void:
 	if support < 0.001 or reach.FR != null or reach.FL != null:
 		return
-	if sole_l.is_equal_approx(FLAT) and sole_r.is_equal_approx(FLAT):
+	if sole_l.is_equal_approx(FLAT) and sole_r.is_equal_approx(FLAT) and _edge == Vector4.ZERO and (not motion or (motion.speed < 0.1 and motion._arrive == 0.0)):
 		return
-	# Preserve the clip's toe clearance in swing. Sink the pelvis on the downhill side so the
-	# straighter leg can still reach, then solve both knees and undo the induced ankle roll.
 	var left := sk.get_bone_global_pose(_b.footL)
 	var right := sk.get_bone_global_pose(_b.footR)
-	# A raised toe approaching a riser needs clearance before touchdown.
-	var contact_l := support * (1.0 - smoothstep(0.025, 0.115 + maxf(sole_l.w, 0.0) * 0.48, left.origin.y - right.origin.y))
-	var contact_r := support * (1.0 - smoothstep(0.025, 0.115 + maxf(sole_r.w, 0.0) * 0.48, right.origin.y - left.origin.y))
-	var dip := clampf(minf(sole_l.w * contact_l, sole_r.w * contact_r), -0.105, 0.0)
 	var up := sk.global_basis.inverse() * Vector3.UP
-	if dip < -0.0001:
+	var plant := 0.0
+	if _treads and motion:
+		plant = 1.0 - smoothstep(3.9, 6.6, motion.speed)
+	var diff := left.origin.y - right.origin.y
+	var low := _foot_goal(sk, left, _b.footL, sole_l, plant * (1.0 - smoothstep(-0.02, 0.08, diff)))
+	var high := _foot_goal(sk, right, _b.footR, sole_r, plant * smoothstep(-0.08, 0.02, diff))
+	# Let the pelvis follow the lower contact on descent. Keep both
+	# ankle targets in world space while the knees absorb the difference.
+	var dip := clampf(minf(low.w, high.w) * 0.82, -0.16, 0.0)
+	var bend := minf(0.026, absf(low.w - high.w) * 0.14)
+	if dip - bend < -0.0001:
 		var hip := sk.get_bone_global_pose(_b.hips)
-		hip.origin += up * dip
+		hip.origin += up * (dip - bend)
 		sk.set_bone_global_pose(_b.hips, hip)
-	_plant(sk, left, _b.thighL, _b.kneeL, _b.footL, sole_l, contact_l, up)
-	_plant(sk, right, _b.thighR, _b.kneeR, _b.footR, sole_r, contact_r, up)
+	_plant(sk, left, _b.thighL, _b.kneeL, _b.footL, low, up, 1.0)
+	_plant(sk, right, _b.thighR, _b.kneeR, _b.footR, high, up, -1.0)
 
 
-func _plant(sk: Skeleton3D, ankle: Transform3D, thigh: int, knee: int, foot: int, sample: Vector4, weight: float, up: Vector3) -> void:
-	if weight < 0.001:
-		return
-	var target := ankle.origin + up * (sample.w * weight)
+## Ray heights were measured during physics. Project the animated boot
+## onto the same plane after interpolation, bank and the step transfer.
+func _foot_goal(sk: Skeleton3D, ankle: Transform3D, foot: int, sample: Vector4, plant: float) -> Vector4:
+	var at := sk.global_transform * ankle
+	var floor_y := _datum + sample.w
+	if _edge != Vector4.ZERO:
+		var across := Vector3(_edge.x, 0, _edge.z)
+		var d := at.origin.dot(across) - _edge.w
+		var forward := at.basis.z.dot(across)
+		var reach := d + minf(forward * 0.15, -forward * 0.055)
+		if absf(reach) < 0.32 and absf(_edge.y - _datum) < 0.36:
+			floor_y = lerpf(_edge.y, _bottom, smoothstep(0.035, 0.135, reach))
+	# A foot pinned to the current tread can lag the sampled animation
+	# by a full step. Do not send it through that tread on the way down.
+	if _center_y > floor_y + 0.05 and sample.y > 0.98:
+		var delta := (at.origin - sk.global_position).slide(Vector3.UP)
+		var rear := delta - at.basis.z * 0.055
+		var front := delta + at.basis.z * 0.135
+		var overlap := minf(delta.length(), minf(rear.slide(Vector3.UP).length(), front.slide(Vector3.UP).length()))
+		floor_y = lerpf(_center_y, floor_y, smoothstep(0.225, 0.346, overlap))
+	var h := clampf(sk.get_bone_global_rest(foot).origin.y, 0.108, 0.139)
+	var lift := ankle.origin.y - h
+	var contact := maxf(plant, 1.0 - smoothstep(0.025, 0.136, lift)) * support
+	var n := Vector3(sample.x, sample.y, sample.z).normalized()
+	var heel := at.basis * Vector3(0, -h + 0.006, -0.048)
+	var tip := at.basis * Vector3(0, -0.092, 0.135)
+	var clearance := -minf(heel.dot(n), tip.dot(n)) / maxf(0.60, n.y)
+	var sole := lerpf(clearance, h, contact)
+	var bias := clampf(floor_y - sk.global_position.y, -0.34, 0.41)
+	var base := bias + sole + sk.global_position.y - at.origin.y
+	var dy := maxf(lerpf(bias * contact, base, plant), base)
+	if _treads:
+		# A folded trailing boot can sweep a second riser with the toe
+		# pointing down. Add swing clearance and release it before contact.
+		var folded := smoothstep(0.38, 0.84, -at.basis.z.y)
+		dy += 0.044 * folded * smoothstep(0.06, 0.17, lift)
+	if motion and motion.ride.landing > 0.0:
+		dy *= motion._arrive
+	return Vector4(n.x * contact, n.y * contact, n.z * contact, clampf(dy, -0.28, 0.43))
+
+
+func _plant(sk: Skeleton3D, ankle: Transform3D, thigh: int, knee: int, foot: int, goal: Vector4, up: Vector3, side: float) -> void:
+	var target := ankle.origin + up * goal.w
 	if target.distance_squared_to(_gpos(sk, foot)) > 0.000001:
-		_leg_two_bone(sk, thigh, knee, foot, target, Vector3.BACK)
-	var n := sk.global_basis.inverse() * Vector3(sample.x, sample.y, sample.z)
-	var angle := _from_to(up, n)
+		var dir := Basis(Vector3.UP, motion.travel if motion else 0.0) * Vector3(0.05 * side, 0, 1)
+		_leg_two_bone(sk, thigh, knee, foot, target, dir, 0.55, 0.17, 0.18 if _treads else -0.05)
+	var n := Vector3(goal.x, goal.y, goal.z)
 	var posed := sk.get_bone_global_pose(foot)
-	posed.basis = Basis(Quaternion.IDENTITY.slerp(angle, 0.85 * weight)) * ankle.basis
+	posed.basis = ankle.basis
+	if n.length_squared() > 0.0001:
+		var axis := sk.global_basis.inverse() * n.normalized()
+		var angle := _from_to(ankle.basis.y.normalized(), axis.normalized())
+		posed.basis = Basis(Quaternion.IDENTITY.slerp(angle, minf(1.0, n.length()))) * ankle.basis
 	sk.set_bone_global_pose(foot, posed)
+
+
+var _eye_l := -1
+var _eye_r := -1
+
+
+## Eye bones are optional. Apply small absolute offsets independent of the
+## wardrobe's demeanor strength and of the current facial expression.
+func eye_offset(sk: Skeleton3D, degrees: Vector2) -> void:
+	var q := Quaternion.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), 0.0))
+	if _eye_l >= 0:
+		sk.set_bone_pose_rotation(_eye_l, sk.get_bone_rest(_eye_l).basis.get_rotation_quaternion() * q)
+	if _eye_r >= 0:
+		sk.set_bone_pose_rotation(_eye_r, sk.get_bone_rest(_eye_r).basis.get_rotation_quaternion() * q)
 
 
 func _resolve() -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
+	_eye_l = sk.find_bone("J_Adj_L_FaceEye")
+	_eye_r = sk.find_bone("J_Adj_R_FaceEye")
 	for k in BONES:
 		_b[k] = sk.find_bone(BONES[k])
 	_ok = _b.hips >= 0 and _b.thighL >= 0 and _b.armL >= 0
@@ -262,11 +353,14 @@ func _process_modification_with_delta(dt: float) -> void:
 		_girl(sk, dt)
 		if motion:
 			motion.body(self, sk)
+		if cast_idle > 0.001 and not _holding(0) and not _holding(1):
+			_dialogue_stance(sk, cast_idle * stand)
 		_ground_pose(sk)
 		if motion:
 			motion.hands(self, sk)
 	elif cast_idle > 0.001 and not _holding(0) and not _holding(1):
 		_dialogue_stance(sk, cast_idle * stand)
+	_look_at_speaker(sk, dt)
 	if hands:
 		_rw = clampf(maxf(_clasp_on, clasped), 0.0, 1.0) if body_rest.size() == body_env.size() else 0.0
 		# Relax the swing allowance at a standstill. Do not lose the
@@ -379,14 +473,15 @@ func _girl(sk: Skeleton3D, dt: float) -> void:
 		_rot(sk, shoulder, 0.0, -s * (4.0 * wi + 2.5 * wk), s * (3.0 * wi + 1.5 * wk))
 		var free := clampf(-st * s, 0.0, 1.0)                    # this leg is the idle free leg
 		var flex: float = clampf(((fl if L else fr).y - minf(fl.y, fr.y)) / 0.12, 0.0, 1.0)   # foot lifted
-		# thighs: together (adduct), knees turned in; the free leg bends forward and in
-		var add := -s * (2.0 * wi + 4.0 * wk + 3.0 * wr + 5.0 * wa + 3.0 * wl)
-		var inrot := -s * (4.0 * wi * (0.5 + free) + 3.0 * wk + 6.0 * wr + 6.0 * wa + 10.0 * wl)
+		# Reserve a small inward turn for a relaxed stance. In running
+		# the knee follows the second toe, without kicking the shin out.
+		var add := -s * (1.4 * wi - 0.35 * wk - 0.52 * wr + 2.4 * wa - 0.62 * wl)
+		var inrot := -s * (2.1 * wi * (0.5 + free) - 0.72 * wk - 1.2 * wr + 2.0 * wa - 1.34 * wl)
 		_rot(sk, thigh, -6.0 * wi * free - 4.0 * wa, inrot, add)
-		# knees: the free knee bends; running and in the air the heels kick up and out
-		_rot(sk, knee, 12.0 * wi * free + 10.0 * wr * flex + 22.0 * wa, 0.0, s * (6.0 * wr * flex + 8.0 * wa))
+		# Fold the trailing shin without flaring the ankle.
+		_rot(sk, knee, 12.0 * wi * free + 4.0 * wr * flex + 22.0 * wa, 0.0, s * 3.0 * wa)
 		# toes in
-		_rot(sk, foot, 0.0, -s * (6.0 * wi + 3.0 * wk), 0.0)
+		_rot(sk, foot, 0.0, -s * (2.5 * wi - 1.1 * wk), 0.0)
 		# arms: close to the body, elbows soft; running, forearms loose and out; in the air out a little
 		_rot(sk, arm, 0.0, 0.0, s * (-4.0 * wk - 6.0 * wr + 10.0 * wa))
 		_rot(sk, fore, 0.0, -s * (8.0 * wk + 4.0 * wr + 6.0 * wa), 0.0)
@@ -438,18 +533,99 @@ func _env_at(x: float, y: float) -> float:
 var cast_idle := 0.0
 ## Listening, shy, speaking A and B. Keeping the four weights together lets a
 ## speaker change hands without passing through the source clip's two raised fists.
+var attention := Vector3.INF
+var _gaze := Vector2.ZERO
 var _conversation := Vector4.ZERO
+var _eyes := Vector2.ZERO
 var _loose: Array[Quaternion] = []
 const RELAXED := [Vector3(13, 18, 8), Vector3(18, 22, 12), Vector3(22, 28, 14), Vector3(29, 31, 17)]
+var speaking := false
+var _line := false
+var _accent_age := 1.0
+var _listen_age := 1.0
+var _turn_age := 1.0
+var emphasis := 0.0
+
+
+func attend(target: Vector3, speaker: bool) -> void:
+	var change := not attention.is_finite() or not target.is_finite() or attention.distance_squared_to(target) > 0.12
+	if change:
+		_turn_age = 0.0
+	if speaker:
+		_listen_age = 1.0
+	elif change or speaking:
+		_listen_age = 0.0
+	attention = target
+	speaking = speaker
+	_line = true
+	_accent_age = 1.0
+	emphasis = 0.0
+
+
+func end_line() -> void:
+	attention = Vector3.INF
+	_line = false
+	# Even a skip on the handover frame must allow the gaze to ease out.
+	_turn_age = 1.0
+	speaking = false
+	_accent_age = 1.0
+	_listen_age = 1.0
+	emphasis = 0.0
+
+
+func accent() -> void:
+	if _line and speaking:
+		_accent_age = 0.0
+
+
+## Let the eyes acquire the speaker, then the head. Only after that
+## should a standing listener follow with the shoulders and feet.
+func follow_yaw(yaw: float, desired: float, dt: float) -> float:
+	var rate := smoothstep(0.125, 0.24, _turn_age)
+	var delta := angle_difference(yaw, desired)
+	return yaw + clampf(delta * (1.0 - exp(-7.3 * dt)), -4.7 * dt, 4.7 * dt) * rate
+
+
+func _look_at_speaker(sk: Skeleton3D, dt: float) -> void:
+	if not attention.is_finite() and _gaze.length_squared() + _eyes.length_squared() < 0.0001:
+		return
+	var aim := Vector2.ZERO
+	if attention.is_finite() and _b.head >= 0:
+		var eye: Vector3 = (sk.global_transform * sk.get_bone_global_pose(_b.head)).origin
+		var d := sk.global_basis.orthonormalized().transposed() * (attention - eye)
+		aim.x = clampf(-rad_to_deg(atan2(d.y, maxf(0.1, Vector2(d.x, d.z).length()))), -14.0, 13.0)
+		aim.y = clampf(rad_to_deg(atan2(d.x, d.z)), -40.0, 40.0)
+	var lead := smoothstep(0.031, 0.098, _turn_age)
+	var head := Vector2(aim.x * 0.73, aim.y * 0.79)
+	# When conversation ends let the eyes settle independently. There
+	# is no new fixed target to counter-rotate toward as the head returns.
+	var rate := 12.4 if attention.is_finite() else 16.0
+	_gaze = _gaze.lerp(head, (1.0 - exp(-rate * dt)) * lead)
+	var residual := aim - _gaze if attention.is_finite() else Vector2.ZERO
+	_eyes = _eyes.lerp(residual.clamp(Vector2(-4, -10), Vector2(4, 10)), 1.0 - exp(-39.0 * dt))
+	eye_offset(sk, _eyes)
+	# A brief listening nod only on a handover. Preserve explicit head clips.
+	var nod := 2.3 * smoothstep(0.25, 0.46, _listen_age) * (1.0 - smoothstep(0.46, 0.74, _listen_age))
+	var pitch := (_gaze.x + nod - emphasis * 1.45) / maxf(strength, 0.01)
+	var yaw := _gaze.y / maxf(strength, 0.01)
+	_rot(sk, _b.neck, pitch * 0.38, yaw * 0.38, 0)
+	_rot(sk, _b.head, pitch * 0.62, yaw * 0.62, 0)
 
 
 func conversation(state: String, dt: float) -> void:
+	if _line:
+		_turn_age += dt
+		_accent_age += dt
+		_listen_age += dt
+		emphasis = smoothstep(0.0, 0.16, _accent_age) * (1.0 - smoothstep(0.21, 0.51, _accent_age))
 	var target := Vector4.ZERO
 	match state:
 		"listen": target.x = 1.0
 		"shy": target.y = 1.0
 		"talk": target.z = 1.0
 		"talk_b": target.w = 1.0
+	if _line and state in ["talk", "talk_b"]:
+		target = Vector4(1, 0, 0, 0).lerp(target, emphasis)
 	if target == Vector4.ZERO and _conversation == target:
 		return
 	if climbing or reach.R != null or reach.L != null or _holding(0) or _holding(1):
@@ -489,8 +665,8 @@ func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb :
 
 
 ## The shared idle puts one foot far forward, as if bracing for a hit.
-## Narrow only a wide, planted cast stance. Restore both ankle orientations
-## after the knee solve and leave the player's terrain contacts alone.
+## Bring the feet in only on a level, planted stance. Keep the ankle
+## orientations and solve terrain contacts after this adjustment.
 func _dialogue_stance(sk: Skeleton3D, k: float) -> void:
 	if reach.FR != null or reach.FL != null or _b.footL < 0 or _b.footR < 0 \
 			or _b.thighL < 0 or _b.thighR < 0 or _b.kneeL < 0 or _b.kneeR < 0:
@@ -543,7 +719,9 @@ func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: flo
 	# The large bell sleeve and satchel sit higher on the right. Start
 	# outside them so the clearance pass need not straighten the arm.
 	var wide := smoothstep(0.075, 0.125, cuff_r) if motion else 0.0
-	rest += Vector3(0.064 * s, 0.068 - 0.021 * s, 0.042) * wide
+	# At ease, let gravity take the forearm down. Keep slightly more
+	# room on the bag side. The sleeve pass resolves the final gap.
+	rest += Vector3((0.040 if right else 0.024) * s, 0.035 - 0.015 * s, 0.023) * wide
 	var folded := Vector3(0.064 * s, 0.065 - 0.019 * s, 0.205 - 0.024 * s + 0.005 * breath)
 	var accent := Vector3(s * (0.164 + 0.04 * beat), 0.084 + 0.117 * beat, 0.201 + 0.058 * beat)
 	var offset := rest + (folded - rest) * shy + (accent - rest) * speak
@@ -1241,7 +1419,7 @@ static func _two_bone(sk: Skeleton3D, upper: int, lower: int, end: int, T: Vecto
 
 
 ## Leg IK toward T with the knee toward `fwd` (model space), never above the hip.
-static func _leg_two_bone(sk: Skeleton3D, thigh: int, knee: int, foot: int, Tw: Vector3, fwd: Vector3, pole_weight := 0.0) -> void:
+static func _leg_two_bone(sk: Skeleton3D, thigh: int, knee: int, foot: int, Tw: Vector3, fwd: Vector3, pole_weight := 0.0, min_reach := 0.55, knee_limit := -0.05) -> void:
 	if thigh < 0 or knee < 0 or foot < 0:
 		return
 	var H := _gpos(sk, thigh)
@@ -1253,13 +1431,13 @@ static func _leg_two_bone(sk: Skeleton3D, thigh: int, knee: int, foot: int, Tw: 
 	if a < 1e-4 or b < 1e-4:
 		return
 	var T := Tw
-	T.y = minf(T.y, H.y - 0.55 * L)
+	T.y = minf(T.y, H.y - min_reach * L)
 	var dir := T - H
 	var c := dir.length()
 	if c < 1e-4:
 		return
 	dir /= c
-	c = clampf(c, maxf(0.55 * L, absf(a - b) + 1e-3), L - 1e-3)
+	c = clampf(c, maxf(min_reach * L, absf(a - b) + 1e-3), L - 1e-3)
 	T = H + dir * c
 	var po := K - H
 	po -= dir * po.dot(dir)
@@ -1279,8 +1457,9 @@ static func _leg_two_bone(sk: Skeleton3D, thigh: int, knee: int, foot: int, Tw: 
 	var x := (a * a - b * b + c * c) / (2.0 * c)
 	var h := sqrt(maxf(0.0, a * a - x * x))
 	var Kd := H + dir * x + po * h
-	if Kd.y > H.y - 0.05 * a:
-		Kd.y = H.y - 0.05 * a
+	# A leading thigh can rise just above horizontal to clear a stair.
+	if Kd.y > H.y + knee_limit * a:
+		Kd.y = H.y + knee_limit * a
 		Kd = H + (Kd - H).normalized() * a
 	_rot_global(sk, thigh, _from_to(K - H, Kd - H))
 	K = _gpos(sk, knee)

@@ -31,13 +31,29 @@ The WebAssembly and PCK together require about 478 MiB of first-visit transfer i
 * The host reuses the legacy localStorage keys `majo_no_tabitabi_episodes_save_v1` and `majo_no_tabitabi_settings_v1`. Save validation and overwrite prompts stay in the client. Save on page hide is best effort. Retain the same browser profile, scheme, host and port to see a previous web save. The desktop save and other origins remain separate. The stock template and unavailable localStorage use Godot's normal user directory.
 * Web defaults to low unless settings specify an existing tier. WebGL 2 uses Compatibility with a capped pixel area, up to 2x MSAA, no temporal upscaling, volumetric fog, screen-space ambient occlusion, global illumination or planar mirror. The sky, depth reconstruction, character and effects shaders share their visual algorithms across renderers. A few materials and instance attributes use a different representation on WebGL.
 
+## Web resolution
+
+`canvasExtent` sets the drawing buffer from the CSS size and device pixel ratio once, including after a
+monitor change. Desktop has a 4.15 MP / 4096 px ceiling, coarse pointers 1.60 MP / 2560 px. Devices reporting
+4 GiB or less start with lower ceilings of 2.40 and 1.10 MP. A resize is sent to Godot only on a real change.
+The scene uses the host buffer dimensions directly because the root viewport can account for pixel ratio again.
+
+The HUD, menus and input stay at the buffer size. Only the 3D viewport changes. It starts at the smaller of
+the display size and 2.10 MP for desktop or 0.95 MP for touch. The controller measures frame intervals using
+a monotonic clock during play and conversations. Two consecutive 1.25 s windows above 36.5 ms lower the scale.
+Three fast windows or seven steady windows near 30 Hz allow an increase. A costly trial rolls back and waits
+18 s before retrying. Startup, menus, resizing and long suspensions reset sampling. The controller never
+increases the scene past the buffer. Graphics tiers, saves and native desktop and Android sizing are unchanged.
+
 ## Acceptance
 
 ```sh
-node --test tools/web/download.test.mjs
+node --test tools/web/download.test.mjs tools/web/resolution.test.mjs
 node tools/web/smoke.mjs builds/web .tmp/check-home
 node tools/web/smoke.mjs builds/web .tmp/check-market --city
 node tools/web/smoke.mjs builds/web .tmp/check-touch --touch
+node tools/web/smoke.mjs builds/web .tmp/check-dense --city --dense
+node tools/web/smoke.mjs builds/web .tmp/check-rotation --touch --dense --city
 ```
 
 The smoke test uses an installed Playwright and its Chromium. Set `PW` to the Playwright package directory and `BIN` to an isolated test executable if needed. Each run uses a temporary profile, a nested local URL and a synthetic legacy save. The test interrupts a WASM request and corrupts a PCK response. It checks continue, play, map, movement, save, cache reuse and loading again. Touch emulation covers tap and joystick input. It cannot establish phone performance or real pointer-lock permission.

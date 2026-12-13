@@ -609,6 +609,19 @@ Two stacks of three rows flank the foe plate. Large numbers reserve two rows and
 them. Merged hits extend their reservation. Overflow retires the first span due to expire so
 new damage remains legible. The controller vibration toggle is independent of camera shake.
 
+## Journal bookmark
+
+Opening the journal directly returns to the first leaf of All. Other shortcuts retain their destination.
+`ui/screens/menu/bookmark.gd` reads the current tracked step, the most recent active promise and objects
+still carried. Consecutive story beats share the preceding scene's first-person entry. The key prefix is
+`client.book.leaf.`. On older saves missing encounter times, data order resolves ties. A lamp in hand takes
+precedence. Picking it up before meeting its owner gives a clue without her name or a task marker.
+
+Ink sketches use the menu canvas. The two optional buttons pan the existing chart to live targets without
+replacing the player's pin. The opening flight keeps its bearing until the stone arch is discovered. The
+bookmark is outside quest totals, filters and completion. `test_bookmark.gd` reads each step of the three
+chapters, round-trips the save and checks the chart focus. Also run `test_touch.gd` in Android preview.
+
 ## Field chart
 
 [Island routes and chart controls](wayfinding.md) describes the height contours, ink trails, sighting emblems, cursor zoom and saved destination. The destination uses its own HUD layer and hides during a duel.

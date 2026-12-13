@@ -64,11 +64,11 @@ func _land(variant: int) -> void:
 		_stack(Vector3(233.0 * sin(i * 2.4), 0, 59.0 + 26.0 * cos(5.1 * i)), s, 4 + 0.81 * s, 21 + i, 0.61, 0.27)
 
 
-func _stack(p: Vector3, r: float, h: float, seed: int, taper: float, pale: float) -> void:
-	var n := 13 if h > 30.0 else 7
+func _stack(p: Vector3, r: float, h: float, seed: int, taper: float, pale: float, near := false) -> void:
+	var n := 13 if near or h > 30.0 else 7
 	var drift := radial(seed * 12.7) * (r * 0.39)
 	var last := PackedVector3Array()
-	var levels := [0.0, 0.14, 0.37, 0.405, 0.61, 0.79, 0.87, 0.95, 1.0] if h > 30 else [0.0, 0.5, 1.0]
+	var levels := [0.0, 0.14, 0.37, 0.405, 0.61, 0.79, 0.87, 0.95, 1.0] if near or h > 30 else [0.0, 0.5, 1.0]
 	for level: float in levels:
 		var ring := PackedVector3Array()
 		var w := lerpf(1.0, taper, pow(level, 0.74)) * (0.91 if level == 0.405 or level == 0.87 else 1.0)

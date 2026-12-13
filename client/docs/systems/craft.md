@@ -98,6 +98,18 @@ Events: `craft:mode {mode}`, `craft:grab`, `craft:release`, `craft:tie`, `craft:
 unpaid}`, `flora:chop {id, k}`, `flora:fell {id, pos, dir}`, `prop:broken {type, pos, quat, by}`. Listens:
 `spell:cast` (her wind on sails), `prop:broken` (remembered for the rewind).
 
+### Threading a light object
+
+The reticle first honours a direct hit on a movable part. Otherwise it scores candidates within hand range by
+distance to the camera ray, bounded by the first hit. The tolerance grows with distance from 0.32 to 0.85 m.
+This also works with open sky or water behind the object. Tests can pin a ray from the hand with `set_aim`.
+
+`add_reel(point, pull)` registers a point provider and a one-shot pull for an object with its own path.
+Return null from the point provider when unavailable or finished. The thread draws the knot and moving beam
+and consumes the usual attack input. The [ferry](errands.md) owns the path and save state. The original
+part grab, rotation, mass, mana and joining rules still apply to loose parts. See `test_craft.gd` and
+`test_ferry.gd`.
+
 ## Contracts
 
 - **magic** (`G.sys("magic")`, merged): elements calls the hooks above (`trees_near`, `tree_hit`, `char_tree`);

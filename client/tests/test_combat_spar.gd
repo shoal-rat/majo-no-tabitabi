@@ -5,7 +5,7 @@ extends RefCounted
 ##           yield when the heroine reaches her damage floor; hold after 20 casts
 ##   recall  movement 3 at 30 casts, every 4th spell a beam, the guard catches it, the 对波 won → a long opening
 ##   hygiene stop_spar ends with "" and Fran alive, no Fran foe / shot left behind, the story's node is never freed
-## Runs in the baked world around her spawn (the arena centre is where she stands).
+## Use the same clearing as the story. The roof above spawn blocks the beam.
 
 const ANSWERS := {"fan": "wind", "rain": "wind", "bubbles": "fire", "frost": "fire", "dive": "wind", "volley": "wind"}
 
@@ -30,7 +30,11 @@ func run(t_) -> void:
 	t.eq(g.mode, "play", "in play")
 	g.params["god"] = true
 	g.params["nohitstop"] = true
-	base = P.pos
+	var start: Vector3 = P.pos
+	base = g.sys("story").anchor("franTrial")
+	t.ok(base.is_finite() and base != Vector3.ZERO, "duel clearing exists")
+	P.teleport(base)
+	g.sys("world").settle(base)
 	var hooks := {}
 	for n in ["spar:phase", "spar:broken", "spar:tumble", "beam:struggle", "enemy:killed", "enemy:hit", "combat:cue"]:
 		hooks[n] = func(e): ev.append([n, e])
@@ -51,6 +55,7 @@ func run(t_) -> void:
 	FoeBody.clear_pool()   # release any detached sparring rigs between headless suites
 	g.params.erase("god")
 	g.params.erase("nohitstop")
+	P.teleport(start)
 
 
 # ---- helpers --------------------------------------------------------------------------------------------------------
@@ -148,8 +153,14 @@ func _story_casts() -> void:
 	t.ok(C.in_combat, "in combat while the spar runs")
 	t.eq(_st("phase"), 0, "movement 0 at 5 casts")
 	t.eq(fr.max_hp, 105.0, "story: 105 hp")
-	await _ticks(150)
-	t.ok(P.actor.pose._holding(0) and P.actor.pose.motion.grip > 0.99, "the spar readies the wand even before the first cast")
+	# Split the original 150-frame rest between idle, draw and follow-through.
+	await _ticks(82)
+	t.ok(not P.actor.pose._holding(0) and P.actor.pose.motion.grip == 0.0, "a held lesson alone leaves the hands empty")
+	t.ok(P.play_action("cast_channel", {"face_aim": false}), "start the first casting gesture")
+	await _ticks(20)
+	P.actor.stop("upper", 0.12, "cast_channel")
+	await _ticks(48)
+	t.ok(P.actor.pose._holding(0) and P.actor.pose.motion.grip > 0.99, "remain ready between casts in the spar")
 	t.eq(int(log.fired), 5, "a held lesson keeps her resting (no cast in 2.5 s)")
 	t.eq(_st("stage"), "rest", "resting while held")
 	g.emit("spell:clash", {"a": "guard", "result": "block", "defender": fr})

@@ -47,7 +47,9 @@ try {
         args:['--mute-audio','--enable-webgl','--ignore-gpu-blocklist',
             ...(process.platform==='darwin'?['--use-gl=angle','--use-angle=metal']:['--enable-unsafe-swiftshader'])]});
     const touch = process.argv.includes('--touch');
-    const context = await browser.newContext({viewport:touch ? {width:852,height:393} : {width:1280,height:720},hasTouch:touch});
+    const dense = process.argv.includes('--dense');
+    const context = await browser.newContext({viewport:touch ? {width:852,height:393} : {width:1280,height:720},
+        hasTouch:touch,deviceScaleFactor:dense ? 2 : 1});
     const page = await context.newPage();
     const key = 'majo_no_tabitabi_episodes_save_v1';
     const save = JSON.parse(fs.readFileSync('data/gen/core.save.json','utf8')).defaultState;
@@ -80,6 +82,22 @@ try {
     await page.waitForTimeout(900);
     assert.equal(await page.locator('#phase').textContent(), JSON.parse(fs.readFileSync('data/locales_client.json','utf8'))['web.awake']);
     assert.equal(await page.locator('html').getAttribute('data-quality'),'low');
+    const pixels = () => page.evaluate(() => {
+        const c = document.querySelector('#game');
+        return [c.width,c.height,MajoWeb.sceneWidth,MajoWeb.sceneHeight];
+    });
+    const check = async label => {
+        const [w,h,x,y] = await pixels();
+        log(label,'canvas',w,h,'scene',x,y);
+        assert.ok(x>0 && y>0 && x<=w && y<=h);
+        assert.ok(Math.abs(w/h-x/y)<0.008);
+        return [w,h,x,y];
+    };
+    const [w,h,x,y] = await check('Before play');
+    if (dense) {
+        assert.ok(w*h > (touch ? 950000 : 2100000));
+        assert.ok(Math.abs(x*y - (touch ? 950000 : 2100000)) < 3500);
+    }
     await shot('title');
     assert.equal(seen.get(flaky),2);
     assert.equal(seen.get(broken),2);
@@ -88,13 +106,38 @@ try {
     else await page.keyboard.press('Enter');
     await mode('play');
     await page.waitForTimeout(process.argv.includes('--city') ? 5600 : 1700);
+    if (dense) {
+        // Wait for multiple cost windows on a real WebGL view, including warm-up.
+        for (let i=0; i<4; i++) {
+            await page.waitForTimeout(3300);
+            const sample = await check('Playing ' + (i+1));
+            assert.deepEqual(sample.slice(0,2), [w,h]);
+        }
+    }
     await shot('play');
+    const play = await check('After play');
+    assert.deepEqual(play.slice(0,2),[w,h]);
     if (touch) {
         await page.locator('[data-action=map]').tap();
     } else await page.keyboard.press('m');
     await mode('menu');
     await page.waitForTimeout(900);
     await shot('map');
+    if (dense) {
+        const original = page.viewportSize();
+        const resize = async size => {
+            await page.setViewportSize(size);
+            await page.waitForFunction(([a,b]) => {
+                const c = document.querySelector('#game');
+                return Math.abs(c.width/c.height - a/b) < .008 &&
+                    Math.abs(MajoWeb.sceneWidth/MajoWeb.sceneHeight - a/b) < .008;
+            },[size.width,size.height],{timeout:10000});
+            return check('Resized');
+        };
+        await resize(touch ? {width:393,height:852} : {width:1024,height:768});
+        const restored = await resize(original);
+        assert.deepEqual(restored.slice(0,2),[w,h]);
+    }
     if (touch) await page.locator('.back').tap();
     else await page.keyboard.press('Escape');
     await mode('play');

@@ -29,6 +29,8 @@ var by_id: Dictionary = {}
 var npcs: Dictionary = {}             # ERRAND_NPCS
 var giver_of: Dictionary = {}         # npc id -> errand row
 var root: Node3D
+const Ferry := preload("res://systems/errands/ferry.gd")
+var ferry
 var travellers: ErrandTravellers
 var hat: ErrandHat
 var ford: ErrandFord
@@ -77,7 +79,9 @@ func setup() -> void:
 		push_warning("[errands] no data/gen/errands.json")
 		return
 	errands = D.get("ERRANDS", [])
-	npcs = D.get("ERRAND_NPCS", {})
+	npcs = D.get("ERRAND_NPCS", {}).duplicate()
+	if G.sys("world"):
+		npcs[Ferry.NPC] = Ferry.ACTOR
 	for e in errands:
 		by_id[str(e.id)] = e
 		giver_of[str(e.giver)] = e
@@ -90,6 +94,7 @@ func setup() -> void:
 	hat = ErrandHat.new(self, D.get("HAT", {}))
 	ford = ErrandFord.new(self, D.get("FORD", {}))
 	if G.sys("world"):
+		ferry = Ferry.new(self)
 		ford.init(root)
 		hat.init(root)
 		_init_stove()
@@ -126,8 +131,13 @@ func _talk_enabled(id: String) -> bool:
 func _on_cast(ev) -> void:
 	if not (ev is Dictionary) or str(ev.get("spell", "")) != "wind" or not _by_player(ev.get("caster")):
 		return
-	if ev.get("pos") is Vector3 and ev.get("dir") is Vector3 and hat:
-		hat.gust(ev.pos, (ev.dir as Vector3).normalized())
+	if ev.get("failed", false) or not (ev.get("pos") is Vector3 and ev.get("dir") is Vector3):
+		return
+	var dir := (ev.dir as Vector3).normalized()
+	if hat:
+		hat.gust(ev.pos, dir)
+	if ferry:
+		ferry.gust(ev.pos, dir)
 
 
 func _on_star(_ev) -> void:
@@ -156,6 +166,8 @@ func start(_loaded = null) -> void:
 		hat.restore()
 	if ford:
 		ford.restore()
+	if ferry:
+		ferry.restore()
 	if not stove.is_empty():
 		var s = step_of("er_stove")
 		ErrandProps.stove_light(stove.st, is_done("er_stove") or s == "warm")
@@ -264,7 +276,7 @@ func accept(id: String) -> bool:
 	var es = estate()
 	if es == null or es.list.has(id) or not by_id.has(id):
 		return false
-	es.list[id] = {"s": "active", "step": 0, "v": {}}
+	es.list[id] = {"s": "active", "step": 0, "v": {}, "met_at": float(_sv_state().get("playTime", 0.0))}
 	toast(tt("toast.accepted", {"title": tt("title." + id)}), {"icon": "side", "dur": 3.2})
 	sfx("ui_page", {"vol": 0.6})
 	G.emit("errand:accepted", {"id": id})
@@ -280,6 +292,7 @@ func advance(id: String) -> bool:
 	var e = by_id.get(id)
 	if r == null or e == null or str(r.get("s", "")) != "active":
 		return false
+	r["met_at"] = float(_sv_state().get("playTime", 0.0))
 	r.step = int(r.get("step", 0)) + 1
 	if r.step >= (e.steps as Array).size():
 		return complete(id)
@@ -425,6 +438,8 @@ func resolve_at(lm: String, r: Dictionary) -> Vector3:
 # ---- who is out where ------------------------------------------------------------------------------------------------------
 
 func _present(npc: String) -> bool:
+	if npc == Ferry.NPC:
+		return ferry != null and G.sys("save") != null and G.sys("save").started
 	if npc == "greta":
 		return by_id.has("er_letter") and open(by_id.er_letter) and rec("er_letter") != null
 	var e = giver_of.get(npc)
@@ -432,6 +447,8 @@ func _present(npc: String) -> bool:
 
 
 func _place_of(id: String):
+	if id == Ferry.NPC and ferry:
+		return ferry.home
 	return ford.place_at() if id == "tomas" and ford and ford.ok else null
 
 
@@ -511,6 +528,10 @@ func talk(npc: String) -> void:
 	if not can_talk():
 		return
 	talking = true
+	if npc == Ferry.NPC and ferry:
+		await ferry.talk()
+		talking = false
+		return
 	var e = by_id.get("er_letter") if npc == "greta" else giver_of.get(npc)
 	if e == null:
 		talking = false
@@ -660,6 +681,8 @@ func _process(dt: float) -> void:
 	if mode == "play":
 		ford.update(dt)
 		_stove_tick(dt)
+		if playing and ferry:
+			ferry.update(dt, P.pos)
 	# seen travellers (map pins), compass
 	if P and playing:
 		var es = estate()
@@ -750,7 +773,7 @@ func tracker() -> Dictionary:
 	var id := str(tr.e.id)
 	if not free and float(tr.d) > float(D.get("TRACK_NEAR", 700)) and not (id == "er_hat" and hat.state == "fly"):
 		return {}
-	return {"title": tt("title." + id), "objective": objective(id)}
+	return {"source_id": id, "title": tt("title." + id), "objective": objective(id)}
 
 
 func _push_compass() -> void:

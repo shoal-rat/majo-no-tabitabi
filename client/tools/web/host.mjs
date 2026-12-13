@@ -1,4 +1,15 @@
 import {t} from './text.mjs';
+// The root holds text and controls at display density. The scene starts at
+// the previous area budget and can grow into this buffer on faster hardware.
+export function canvasExtent(w, h, dpr, coarse, memory) {
+    const constrained = memory && memory <= 4;
+    const pixels = coarse ? (constrained ? 1100000 : 1600000) :
+        (constrained ? 2400000 : 4147200);
+    const ratio = Math.min(dpr || 1, Math.sqrt(pixels / Math.max(1, w * h)),
+        (coarse ? 2560 : 4096) / Math.max(1, w, h));
+    return [Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio))];
+}
+
 // Web platform events enter the same virtual input channel as gamepads and tests.
 export function connectHost(canvas, onReady, warn) {
     let send = null;
@@ -107,6 +118,10 @@ export function connectHost(canvas, onReady, warn) {
     // the schema, sanitization, autosave scheduling and explicit overwrite confirmation.
     window.MajoWeb = {
         storage,
+        coarse: matchMedia('(pointer: coarse)').matches,
+        get bufferWidth() { return canvas.width; },
+        get bufferHeight() { return canvas.height; },
+        resized() { send?.('resize', canvas.width, canvas.height); },
         connectGame(callback) { clear(); send = callback; },
         ready(value, quality) {
             root.dataset.quality = quality;

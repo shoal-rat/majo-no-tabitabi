@@ -17,6 +17,33 @@ const RUBBLE := Color("a3897d")
 const JADE := Color("58ffed")
 
 
+# Reserve only load-bearing geometry. Each kit is built once, then its
+# contact faces use the same instance transforms as the visible pieces.
+var contact := PackedVector3Array()
+
+
+func build() -> ArrayMesh:
+	var mesh := super.build()
+	if mesh and not contact.is_empty():
+		mesh.set_meta("contact", contact)
+	return mesh
+
+
+func mark() -> int:
+	return _tri.size()
+
+
+func keep(start: int) -> void:
+	for i in range(start, _tri.size(), 3):
+		var a := _p[_tri[i]]
+		var b := _p[_tri[i + 1]]
+		var c := _p[_tri[i + 2]]
+		if (b - a).cross(c - a).length_squared() > 0.000004:
+			contact.append(a)
+			contact.append(b)
+			contact.append(c)
+
+
 static func height(style: int) -> float:
 	return 6.8 + 3.0 * floori(style / 6.0)
 
@@ -67,9 +94,11 @@ func shell(style: int) -> ArrayMesh:
 				_panel(p, -f, 0.77, 1.8, DUSK)
 				_panel(p + r * 0.014 + U * 0.08, -f, 0.61, 1.64, BLUE, PANE, i * side + level * 11)
 	block(U * (h + y), Vector3(2 * w + 0.21, 0.2, 0.27), roof.lightened(0.18))
+	var chimney_start := mark()
 	var chimney := Vector3(2.86 if k % 2 else -2.86, h + y - 0.68, -1.67)
 	block(chimney, Vector3(0.79, 3.92, 0.82), STONE, Basis.IDENTITY, ASHLAR)
 	block(chimney + U * 1.97, Vector3(1.02, 0.33, 1.03), DARK)
+	keep(chimney_start)
 	return build()
 
 
@@ -122,11 +151,13 @@ func joinery(style: int) -> ArrayMesh:
 	# Hipped dormer with a projecting sash and two roof planes.
 	for side: int in [-1, 1]:
 		var q := Vector3(side * 1.97, h + y * 0.41, 3.21)
+		var dormer := mark()
 		block(q, Vector3(1.47, 1.36, 1.64), STONE)
 		_panel(q + F * 0.83 - U * 0.52, R, 0.51, 1.03, DUSK)
 		block(q + F * 0.86, Vector3(0.066, 1.05, 0.065), CREAM)
 		for b: int in [-1, 1]:
 			beam(q + U * 1.18, q + R * b + U * 0.48, 0.16, DARK, 2.16)
+		keep(dormer)
 	# Limewashed bands, corner quoins and pegged timber braces.
 	for s: int in [-1, 1]:
 		var r := R * s
@@ -165,6 +196,7 @@ func _shop(col: Color, k: int) -> void:
 	lamp(a + F * 0.72 - U * 0.36, 1.44)
 	if k % 3 == 0:
 		var p := door + U * 3.62
+		var rail := mark()
 		block(p + F * 0.71, Vector3(4.72, 0.26, 1.66), STONE)
 		for j in 13:
 			block(p + Vector3((j - 6) * 0.37, 0.55, 1.46), Vector3(0.065, 0.99, 0.065), IRON)
@@ -172,12 +204,15 @@ func _shop(col: Color, k: int) -> void:
 		for s: int in [-1, 1]:
 			beam(p + R * s * 1.9 - U * 0.72, p + R * s * 1.9 + F * 1.26, 0.17, OAK)
 			block(p + R * s * 2.25 + U * 1.03 + F * 0.72, Vector3(0.11, 0.12, 1.49), GILT)
+		keep(rail)
 	else:
 		canopy(door + U * 3.48, 8.37, 1.77, col)
 	var signpost := door + R * 4.61 + U * 2.78
 	beam(signpost, signpost + F * 1.53, 0.084, IRON)
 	var sig := signpost + F * 1.03 - U * 0.61
+	var board := mark()
 	block(sig, Vector3(0.19, 0.92, 0.88), col)
+	keep(board)
 	hoop(sig, 0.51, 0.06, GILT, Basis(F, PI * 0.5), 12)
 	if k % 2:
 		block(sig, Vector3(0.23, 0.49, 0.49), SEAM, Basis(R, PI * 0.25))
@@ -196,6 +231,7 @@ func arc(p: Vector3, radius: float, width: float, col: Color, n := 12) -> void:
 
 
 func canopy(p: Vector3, w: float, depth: float, col: Color) -> void:
+	var roof := mark()
 	for j in 15:
 		var a := p + R * (j / 15.0 - 0.5) * w
 		var span := R * w / 15
@@ -208,6 +244,7 @@ func canopy(p: Vector3, w: float, depth: float, col: Color) -> void:
 			q = end
 		face(q, q - U * 0.24, q + span - U * 0.24, q + span, tint, SILK, 0, 0.11)
 		face(q - U * 0.24, q + span * 0.19 - U * 0.33, q + span * 0.81 - U * 0.33, q + span - U * 0.24, tint)
+	keep(roof)
 	for s: int in [-1, 1]:
 		beam(p + R * s * w * 0.46 - U * 1.4, p + R * s * w * 0.46 + F * depth - U * 0.58, 0.068, OAK)
 
@@ -230,12 +267,14 @@ func spire(k: int) -> ArrayMesh:
 		var a := Basis(U, TAU * (i + 0.5) / oct)
 		block(v * 4.1 + U * 7.3, Vector3(0.48, 14.91, 0.56), CREAM, b)
 		block(a.z * (3.84 if oct == 8 else 4.0) + U * 9.12, Vector3(0.56, 2.69, 0.15), DUSK, a)
+		var post := mark()
 		block(a.z * 4.34 + U * 16.41, Vector3(2.31 if oct == 12 else 3.43, 0.78, 0.38), wall, a)
 		block(v * 4.5 + U * 16.67, Vector3(0.61, 1.55, 0.69), CREAM, b)
 		if i % 3 == 0:
 			bead(v * 4.5 + U * 17.58, 0.31, 0.36, JADE, LAMP)
 		if k != 0 or i % 2 == 0:
 			block(v * 2.59 + U * 18.32, Vector3(0.49, 4.87, 0.52), CREAM, b)
+		keep(post)
 	lathe(U * 16, PackedVector2Array([Vector2(1.98, 0), Vector2(1.98, 4.65), Vector2(3.22, 4.94)]), DUSK, oct)
 	for i in range(0, oct, 3):
 		var angle := TAU * (i + 0.5) / oct
@@ -251,15 +290,19 @@ func spire(k: int) -> ArrayMesh:
 			Vector2(1.56, 4.82), Vector2(0.48, 5.4), Vector2(0, 6.6)]))
 	else:
 		line.append_array(PackedVector2Array([Vector2(2.46, 1.58), Vector2(0.45, 7.38), Vector2(0, 8.1)]))
+	var bell := mark()
 	lathe(cap, line, roof, oct, TILE)
+	keep(bell)
 	for i in range(0, oct, 2):
 		var v := radial(TAU * i / oct)
 		for j in range(1, line.size()):
 			beam(cap + v * line[j - 1].x + U * line[j - 1].y, cap + v * line[j].x + U * line[j].y, 0.107, GILT, BRASS)
 	hoop(cap, 3.68, 0.14, GILT, Basis.IDENTITY, oct)
 	var tip := cap + U * line[-1].y
+	var finial := mark()
 	beam(tip - U * 1.1, tip + U * 2.46, 0.17, GILT, BRASS)
 	bead(tip + U * 0.47, 0.56, 0.63, JADE if k <= 1 else GILT, LAMP if k <= 1 else BRASS)
+	keep(finial)
 	if k == 1 or k == 2:
 		hoop(tip + U * 1.21, 1.46, 0.081, GILT, Basis(R, 1.13))
 		hoop(tip + U * 1.21, 1.46, 0.081, GILT, Basis(R, -1.13))
@@ -292,7 +335,9 @@ func stall(k: int) -> ArrayMesh:
 	for s: int in [-1, 1]:
 		for b: int in [-1, 1]:
 			var p := Vector3(1.79 * s, 0, 0.61 * b)
+			var support := mark()
 			block(p + U * 1.35, Vector3(0.136, 2.74, 0.135), DARK)
+			keep(support)
 	block(U * 0.98, Vector3(4.03, 0.18, 1.59), STONE)
 	canopy(Vector3(0, 3.05, -0.83), 4.42, 2.23, cloth)
 	for j in 3:
@@ -314,8 +359,10 @@ func stall(k: int) -> ArrayMesh:
 
 
 func lantern() -> ArrayMesh:
+	var post := mark()
 	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.33, 0), Vector2(0.33, 0.29), Vector2(0.16, 0.51),
 		Vector2(0.078, 3.67), Vector2(0.01, 4.0)]), IRON, 8)
+	keep(post)
 	bead(U * 3.83, 0.15, 0.25, GILT, BRASS)
 	for i: int in [-1, 1]:
 		beam(U * 3.44, U * 3.44 + R * i * 0.78, 0.085, IRON)

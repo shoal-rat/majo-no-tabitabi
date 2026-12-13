@@ -330,6 +330,8 @@ func run(t) -> void:
 	t.eq(bare.call(-1100.0, 320.0), 0.0, "no grass in the reed tarn's water")
 	t.eq(bare.call(-1093.0, 323.0), 0.0, "no grass near the tarn's rim, under water")
 	t.eq(bare.call(-455.0, 150.0), 1.0, "the open meadow keeps its grass")
+	t.eq(bare.call(-2392.5, -564.5), 0.0, "west wall paving stays clear")
+	t.eq(bare.call(-1917.5, -601.5), 0.0, "east wall paving stays clear")
 	t.eq(bare.call(2055.0, -24.5), 1.0, "grass grows again 1 m outside the cottage's 9 m box")
 	# the web's other clearings (grass.js gGround): settlement plazas, the city's box, the crown ring, the flower sea
 	t.eq(bare.call(2205.0, 62.0), 0.0, "the hometown square is bare (raked gravel)")
@@ -432,6 +434,10 @@ func run(t) -> void:
 		"... the tier's rice levels and the rice's own shrine (web POI.forest)")
 	# in the City of Magic's square the near rings lie wholly in its bare box: hidden (the shader would clear every
 	# blade, but their vertices would still run); back in the meadow every ring shows again
+	for at: Vector3 in [Vector3(-2392.5, 33, -564.5), Vector3(-1917.5, 33, -601.5), Vector3(-2190, 90, -1008)]:
+		Look.grass_follow(grass, at)
+		var count := int(ring.get_shader_parameter("clear_n"))
+		t.ok(count > 0 and count <= Look.GRASS_CLEAR_MAX, "only local paving sent to grass rings")
 	Look.grass_follow(grass, Vector3(-2157.0, 20.0, -609.0))
 	var hid: Array = []
 	for c in grass.get_children():

@@ -1,6 +1,6 @@
 import {t} from './text.mjs';
 import {assemble, cacheFor, prune} from './download.mjs';
-import {connectHost} from './host.mjs';
+import {canvasExtent, connectHost} from './host.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -58,12 +58,13 @@ function fail(err) {
     $('begin').hidden = true;
 }
 function viewport() {
-    const w = innerWidth, h = innerHeight;
-    const ratio = Math.min(devicePixelRatio || 1, Math.sqrt((small ? 950000 : 2100000) / Math.max(1, w * h)));
-    const width = Math.max(1, Math.round(w * ratio)), height = Math.max(1, Math.round(h * ratio));
+    const [width, height] = canvasExtent(innerWidth, innerHeight, devicePixelRatio,
+        small, navigator.deviceMemory);
     // Reassigning even the current size clears a WebGL drawing buffer.
+    if (width === canvas.width && height === canvas.height) return;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
+    window.MajoWeb?.resized();
 }
 function reveal() {
     if (running || stopped) return;
@@ -87,8 +88,13 @@ async function begin() {
     if (!window.DecompressionStream) throw Error(t('decompress'));
     if (!window.bindMajoEngine) throw Error(t('noEngine'));
     if (!document.createElement('canvas').getContext('webgl2')) throw Error(t('enableGL'));
-    viewport();
     addEventListener('resize', viewport);
+    // Moving to a different display can change DPR without changing CSS size.
+    function density() {
+        matchMedia('(resolution: ' + devicePixelRatio + 'dppx)').addEventListener('change', density, {once:true});
+        viewport();
+    }
+    density();
     canvas.addEventListener('webglcontextlost', () => fail(Error(t('lostGL'))));
     connectHost(canvas, reveal, warn);
     const cache = await cacheFor(base);

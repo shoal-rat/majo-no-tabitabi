@@ -10,6 +10,7 @@ const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const D_ = preload("res://ui/widgets/mv_draw.gd")
 const K = preload("res://ui/screens/menu/kit.gd")
+const Bookmark = preload("res://ui/screens/menu/bookmark.gd")
 const Notes = preload("res://ui/screens/menu/notes.gd")
 const Wilds = preload("res://ui/screens/menu/wilds.gd")
 
@@ -160,6 +161,9 @@ func render() -> void:
 	var chapters := _chapters(quests) if mode == "quests" else []
 	data = []
 	if mode == "quests":
+		var sv = G.sys("save")
+		if filter == "all" and sv and sv.started and not ui.model.sample.has("journal"):
+			data.append(Bookmark.page())
 		for c in chapters:
 			data.append_array(c.list)
 	elif mode == "notes":
@@ -198,6 +202,11 @@ func render() -> void:
 			"wilds":
 				Wilds.row(r, q)
 			"quests":
+				if q.get("bookmark", false):
+					K.row_icon(r, "journal", 17.0, T.WINE)
+					K.row_title(r, q.title)
+					rows.append(r)
+					continue
 				var done: bool = q.get("state") == "done"
 				K.seal(r.box, G.t("ui.seal.main" if q.get("main", false) else "ui.seal.side"), not q.get("main", false)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				K.row_title(r, str(q.get("title", "")), done)
@@ -273,6 +282,9 @@ func _detail(i: int) -> void:
 	if i < 0 or i >= data.size():
 		return
 	var q: Dictionary = data[i]
+	if q.get("bookmark", false):
+		Bookmark.detail(flow, q, menu)
+		return
 	if mode == "notes":
 		Notes.detail(flow, q, ui.model.state())
 		return
@@ -339,6 +351,10 @@ func keys(inp) -> void:
 		K.sfx("ui_move", 0.5)
 		return
 	if nav:
+		if data[nav.i].get("bookmark", false) and inp.confirm(true):
+			var q: Dictionary = data[nav.i]
+			Bookmark.locate(menu, q.main_at if q.main_at != null else q.side_at)
+			return
 		nav.keys(inp)
 
 

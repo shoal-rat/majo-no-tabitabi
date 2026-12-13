@@ -4,11 +4,12 @@ extends RefCounted
 ## and stand in when a file is missing. Same formulas and the same seeded RNG (mulberry32) as the web edition.
 
 const KINDS: Array[String] = ["tick", "snow", "sand", "hum", "wind", "rumble", "sparkle", "chime", "thud",
-	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair"]
+	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy"]
 
 ## Local feedback. Keep the onset audible underneath a positional spell
 ## even at the far end of its range. The audio worker renders each once.
 const ACCENTS := {
+	"canopy": {"vol": 0.36, "cd": 0.11, "pitch": 0.085, "range": 15.0, "bus": "amb", "pri": 1},
 	"wand_lift": {"vol": 0.12, "cd": 0.12},
 	"wand_snap": {"vol": 0.21, "cd": 0.06},
 	"wand_empty": {"vol": 0.22, "cd": 0.19},
@@ -91,7 +92,36 @@ static func _accent(k: String, sr: int, rng: Mulberry32) -> PackedFloat32Array:
 	return out
 
 
+## A short canopy pass. The broad swish carries several irregular, much
+## shorter high-frequency leaf tips. Mono by design: the 3D voice pans it.
+static func _canopy(sr: int, rng: Mulberry32) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 0.48))
+	var air := 0.0
+	var body := 0.0
+	var brush := 0.0
+	var click := 0.0
+	var until := 0.0
+	var a := 1.0 - exp(-TAU * 5400.0 / sr)
+	var b := 1.0 - exp(-TAU * 620.0 / sr)
+	for i in out.size():
+		var t := float(i) / sr
+		var n := 2.0 * rng.next() - 1.0
+		air += a * (n - air)
+		body += b * (air - body)
+		if t > until:
+			until = t + 0.007 + 0.035 * rng.next()
+			click = 0.25 + 0.75 * rng.next()
+		click *= 1.0 - 125.0 / sr
+		brush += (click - brush) * (1650.0 / sr)
+		var env := smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.15, 0.48, t))
+		out[i] = env * (body * 0.95 + (air - body) * (0.25 + 1.45 * brush) + (n - air) * brush * 0.25)
+	return out
+
+
 static func _kind(k: String, sr: int, rng: Mulberry32) -> Array:
+	if k == "canopy":
+		return [_canopy(sr, rng)]
 	if ACCENTS.has(k):
 		return [_accent(k, sr, rng)]
 	match k:

@@ -81,6 +81,8 @@ func setup() -> void:
 	G.on("element:reaction", _on_reaction)
 	G.on("element:combo", _on_combo)
 	G.on("player:died", _on_died)
+	G.on("player:dodge", _break_gesture)
+	G.on("player:damaged", _break_gesture)
 	G.mode_changed.connect(_on_mode)
 	if G.params.has("allspells"):
 		learn_all()
@@ -399,6 +401,42 @@ func _on_combo(e) -> void:
 		add_gauge(0.06 if e.get("big", false) else 0.03)
 
 
+## A dodge or an unguarded hit takes the upper layer immediately. Only
+## reservations still waiting for the release tick are reversible. Never
+## remove a projectile already in flight or restart an unrelated gesture.
+func _break_gesture(event) -> void:
+	if event is Dictionary and (event.get("dot", false) or event.get("guarded", false)):
+		return
+	var p = G.sys("player")
+	if p == null:
+		return
+	_clear_input()
+	var interrupted := charging or _beam != null or not _pending.is_empty() or _guard_h != null
+	if _guard_h != null:
+		arts.stop_guard()
+		_guard_h = null
+	for q in _pending:
+		if q.cost > 0.0:
+			p.add_mana(q.cost)
+		_cd.erase(q.id + ":" + q.form)
+		if q.id == "kinkan":
+			gauge = 1.0
+	_pending.clear()
+	_stop_beam()
+	_stop_charge()
+	if p.get("actor") is Actor:
+		var actor: Actor = p.actor
+		var top := actor.upper_state
+		if top.begins_with("cast_") or top.begins_with("charm_") or top.begins_with("kinkan_"):
+			actor.stop("upper", 0.074)
+			interrupted = true
+		if actor.pose and actor.pose.motion and (interrupted or actor.pose.motion.focus.amount > 0.0):
+			actor.pose.motion.interrupt()
+		if interrupted:
+			p.face_aim_t = 0.0
+			p.face_yaw = null
+
+
 func _on_died(_e) -> void:
 	_clear_input()
 	_pending.clear()
@@ -530,7 +568,7 @@ func _caster_pos(caster) -> Vector3:
 
 
 ## her auto-aim: what the crosshair rests on, else the best hostile in a narrow cone (range 38 m, cos .9)
-func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone := 0.9):
+func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone := 0.9, spare_patrol := false):
 	var t = aim.target
 	if t != null and (not (t is Object) or is_instance_valid(t)) and t.get("dead") != true:
 		return t
@@ -540,6 +578,9 @@ func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone 
 	if cb and cb.get("enemies") is Array:
 		for e in cb.enemies:
 			if e == null or not is_instance_valid(e) or e.dead or str(e.get("team")) == team:
+				continue
+			# Reticle hits and explicit locks still win. Keep an aimed splash on the ground.
+			if spare_patrol and e is Foe and e.can_stray() and not e.aggro:
 				continue
 			var df = e.get("def")
 			if df is Dictionary and df.get("disguise", false) and not e.get("aggro"):
@@ -610,9 +651,12 @@ func cast(id: String, form := "small", o: Dictionary = {}) -> Dictionary:
 		var h = caster.get("height") if caster is Object else null
 		origin = cp + Vector3(0, (float(h) if h != null else 1.6) * 0.75, 0) + dir * 0.6
 	var point = o.get("point") if o.get("point") is Vector3 else (aim.point if is_p else null)
+	# A directed water shot without a destination must not lob toward a stale camera point.
+	if id == "water" and form == "small" and o.has("dir") and not (o.get("point") is Vector3):
+		point = null
 	var target = o.get("target") if o.has("target") else null
 	if not o.has("target") and is_p and (id == "charm" or def.element == "fire" or id == "water" or id == "ice" or id == "thunder"):
-		target = auto_target(origin, dir, team)
+		target = auto_target(origin, dir, team, 38.0, 0.9, id == "water" and form == "small")
 		# A bracketed projectile target has a real centre. The camera ray
 		# may end in the terrain far behind it, especially at close range.
 		if o.get("gesture", false) and target != null and is_same(target, aim.target) and (
@@ -1189,6 +1233,15 @@ func _physics_process(dt: float) -> void:
 		if P.dead and arts.holds_for("player"):
 			arts.drop()
 		_wheel = 0
+		return
+	# Do not replay a held attack over the first frames of a roll or
+	# stagger. A fresh tap can already queue the next follow-through.
+	if (P.get("dodge_t") != null and P.dodge_t > BUFFER) or (P.get("stun_t") != null and P.stun_t > 0.0):
+		if inp.pressed("attack"):
+			# The repeat timer stops when the button is up. This is a new
+			# press, so only the live spell cooldown limits the next shot.
+			_charm_t = 0.0
+			_tap = true
 		return
 	var cr = G.sys("craft")
 	if cr and cr.get("busy") == true:

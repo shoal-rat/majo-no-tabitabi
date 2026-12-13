@@ -26,7 +26,16 @@ varying float v_age;
 void vertex() {
 	v_c = COLOR;
 	v_age = 0.0;
-	if (mode == 1) {
+	if (mode == 1 && UV2.x < 0.0) {
+		float rise = -UV2.x;
+		float life = fract(mv_look.w * speed * inversesqrt(0.8155 * rise) + UV2.y);
+		float az = UV2.y * 257.71;
+		vec3 spread = vec3(sin(az),0.0,cos(az)) * (0.9 + rise*1.52);
+		vec3 velocity = spread + vec3(0.0,4.0*rise*(1.0-2.0*life),0.0);
+		VERTEX += spread * life + vec3(0.0,4.0*rise*life*(1.0-life),0.0);
+		VERTEX += INV_VIEW_MATRIX[0].xyz * (UV.x-0.5)*0.064 + velocity * (UV.y-0.5)*0.032;
+		v_age = life;
+	} else if (mode == 1) {
 		float life = fract(mv_look.w * 0.13 * speed + UV2.y);
 		float sz = UV2.x * (0.55 + 0.9 * life);
 		vec2 cr = UV * 2.0 - 1.0;
@@ -48,7 +57,8 @@ void fragment() {
 		// curtain carry pale, short-lived crests down the same paths.
 		float travel = sqrt(1.0 + 0.56 * UV.y) - 1.0;
 		float wake = travel - t * 1.62;
-		vec2 p = vec2(u * 2.2 + v_c.g * 5.0, wake);
+		float twist = sin(u*23.0 + v_c.g*11.4 + travel*1.9) * 0.041;
+		vec2 p = vec2(u * 2.2 + v_c.g * 5.0 + twist, wake + twist*4.8);
 		float n = texture(look_noise, p * vec2(1.0, 0.35)).r * 0.6 + texture(look_noise, p * vec2(2.6, 0.9) + 0.31).g * 0.4;
 		float m = texture(look_noise, vec2(u * 1.3, UV.y / 40.0 - t * 0.8) + 0.57).b;
 		float brk = smoothstep(breakup, 1.0, s);
@@ -58,22 +68,32 @@ void fragment() {
 		float glint = smoothstep(0.65, 0.78, n * 0.57 + rib * 0.43);
 		float sheet = mix(0.62 + 0.38 * smoothstep(0.35, 0.7, n), smoothstep(0.45 + 0.1 * brk, 0.75, n * 0.7 + m * 0.5), brk);
 		a = edge * sheet * mix(0.92, 0.55, brk) * (1.0 - smoothstep(0.92, 1.0, s) * 0.6);
-		float froth = smoothstep(0.45,0.64,n + 0.16 * (m - 0.5) + 0.13 * rib);
+		float froth = smoothstep(0.46,0.67,n + 0.16 * (m - 0.5) + 0.13 * rib);
 		float crest = 1.0 - smoothstep(0.35, 3.2, UV.y);
 		col = mix(vec3(0.19, 0.52, 0.66), vec3(0.83,0.96,1.0), 0.16 + 0.63 * froth + 0.21 * brk);
 		col = mix(col, vec3(1.15), max(glint, crest * n));
-		a *= 0.85 + 0.15 * rib;
+		float lace = texture(look_noise, vec2(u*6.7 + twist, wake*0.57)).g;
+		float flute = smoothstep(0.39,0.68,0.46*lace+rib*0.30+n*0.24);
+		float open = smoothstep(0.06,0.95,s) * (1.0-smoothstep(0.21,0.56,lace*0.45+rib*0.31+n*0.24));
+		a *= (0.81 + 0.19 * flute)*(1.0-0.86*open);
+		col *= mix(vec3(0.73,0.91,1.0),vec3(1.16,1.12,1.04),flute);
+		col = mix(col, vec3(0.075,0.44,0.53), (1.0-froth)*crest*0.63);
 		if (v_c.b > 0.5) {
 			float pulse = texture(look_noise, vec2(v_c.g, wake * 0.31)).g;
 			a *= (0.22 + 0.68 * smoothstep(0.26, 0.62, pulse)) * (1.0 - 0.32 * brk);
 			col = mix(col, vec3(0.87, 0.98, 1.0), 0.64);
 		}
+	} else if (mode == 1 && UV2.x < 0.0) {
+		a = smoothstep(0.0,0.09,v_age)*(1.0-smoothstep(0.72,1.0,v_age))*0.93;
+		col = vec3(1.42,1.58,1.68);
 	} else if (mode == 1) {
 		vec2 c = UV * 2.0 - 1.0;
 		float r = length(c);
 		float n = texture(look_noise, UV * 0.6 + UV2.y * 3.0 + vec2(0.0, -t * 0.05)).r;
-		a = (1.0 - smoothstep(0.35, 1.0, r + (n - 0.5) * 0.5)) * (1.0 - v_age) * smoothstep(0.0, 0.15, v_age) * 0.42;
-		col = vec3(0.93, 0.96, 0.98);
+		a = (1.0 - smoothstep(0.35, 1.0, r + (n - 0.5) * 0.5)) * (1.0 - v_age) * smoothstep(0.0, 0.15, v_age) * 0.29;
+		// Avoid looking into an opaque billboard while flying through the plume.
+		a *= smoothstep(0.12,1.24,length(VERTEX)/max(UV2.x,0.01));
+		col = vec3(0.77, 0.91, 0.98);
 		// r21: the rainbow in the spray, real optics: the primary bow 40.6-42.4 deg round the antisolar point (red
 		// outside), so it shows only with the sun behind the camera and low enough; faint, a tint of the droplets
 		vec3 cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -89,9 +109,11 @@ void fragment() {
 	} else if (mode == 2) {
 		float r = length(UV);
 		float n = texture(look_noise, wp.xz / 9.0 + vec2(t * 0.02, -t * 0.03)).r;
-		float pulse = fract(r * 4.0 - t * 0.34 + n * 0.63);
+		float cells = texture(look_noise, wp.xz * 0.43 + vec2(n*0.21,-t*0.08)).b;
+		float pulse = fract(r * 3.6 - t * 0.39 + n * 0.63 + cells * 0.29);
 		float rings = smoothstep(0.54, 0.84, pulse) * (1.0 - smoothstep(0.84, 0.96, pulse));
-		a = (1.0 - smoothstep(0.45, 1.0, r)) * (0.35 + 0.65 * rings) * (0.55 + 0.45 * n) * 0.85;
+		a = (1.0 - smoothstep(0.45, 1.0, r)) * (0.31 + 0.69*rings) * smoothstep(0.09,0.64,cells+n*0.29);
+		a = max(a, (1.0-smoothstep(0.09,0.47,r)) * (0.51+0.48*cells));
 		col = vec3(0.95, 0.98, 1.0);
 	} else if (mode == 4) {
 		// surf: foam lines running in to the cliff foot (u 0 = the sea side, 1 = the rock), breaking up as they go
@@ -104,16 +126,23 @@ void fragment() {
 		col = vec3(0.95, 0.98, 1.0);
 	} else {
 		float u = UV.x;
-		vec2 p = vec2(u * 1.6, UV.y / 5.0 - t * 0.9);
-		float n = texture(look_noise, p).r * 0.6 + texture(look_noise, p * 2.1 + 0.4).g * 0.4;
-		float edge = smoothstep(0.0, 0.25, u) * smoothstep(1.0, 0.75, u);
-		a = edge * (0.62 + 0.3 * smoothstep(0.55, 0.8, n));
-		col = mix(vec3(0.068, 0.48, 0.58), vec3(0.92, 0.97, 1.0), smoothstep(0.51, 0.69, n + 0.12 * abs(u - 0.5)));
+		if (!FRONT_FACING) discard;
+		float side = abs(2.0*u-1.0);
+		float rim = smoothstep(0.48,1.0,side);
+		vec2 p = vec2(1.4*u,UV.y*0.21-t*0.62);
+		vec3 water = texture(look_noise,p).rgb;
+		float wake = texture(look_noise,p*vec2(2.27,1.41)+water.rg*0.13+vec2(0.24,t*0.22)).g;
+		float ridge = 1.0 - smoothstep(0.023,0.084,abs(water.r*0.52+wake*0.48-0.54));
+		float foam = smoothstep(0.61,0.84,wake*0.62+water.g*0.38 + rim*0.21);
+		float edge = 1.0-smoothstep(0.74,1.0,side+(water.b-0.5)*0.105);
+		a = edge * (0.79+0.17*foam-0.11*rim);
+		col = mix(vec3(0.026,0.21,0.36),vec3(0.15,0.61,0.66),water.g*0.86+rim*0.14);
+		col = mix(col,vec3(0.92,1.03,1.12),clamp(0.74*foam+ridge*(0.078+rim*0.176),0.0,1.0));
 	}
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, mv_clip_depth(depth), 1.0);
 	vp.xyz /= vp.w;
-	float soft = clamp((VERTEX.z - vp.z) / (mode == 1 ? 4.0 : (mode == 3 ? 0.115 : 1.5)), 0.0, 1.0);
+	float soft = clamp((VERTEX.z - vp.z) / (mode == 1 && UV2.x > 0.0 ? 3.6 : (mode == 0 ? 0.42 : 0.106)), 0.0, 1.0);
 	ALBEDO = col;
 	ALPHA = clamp(a * soft, 0.0, 1.0);
 	EMISSION = col * mv_hemi_sky * 0.22;   // r21: the open sky's fill on the white water (it reads against lit rock)

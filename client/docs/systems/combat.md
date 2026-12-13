@@ -184,6 +184,19 @@ sprinkles equal to the web's spots, waves, the trial, save round trip, the guild
 `test_combat_wildlife.gd` (every kind's numbers, models and clips, scare radii, alert → flee, cows and dogs, the cap,
 far animals asleep and pooled, never a target).
 
+## Passing a patrol
+
+Only groups tagged `roadside` use the extra senses. Persistent, named, elite, boss, wave, disguised and
+anchored foes keep their encounter rules. Ordinary patrols pause and turn on a glimpse, using facing, height,
+staggered obstruction checks and noise. A clear view takes 1.25 s to confirm, a boost 0.5 s. Close contact and
+taking damage still draw immediate attention. Breaking contact for 1.65 s after the recent-hit window lets
+the group return home without a kill, clear or loot.
+
+Cruising up to 2.45 m above open water cuts the effective sight range to 31% and blocks random air spawns.
+Boosting breaks concealment. Eligible air rolls now have a 9% chance. A patrol ahead only signals an ambush
+once someone actually engages. A missed [spell](magic.md) can draw idle patrols toward its sound for 4.8 s,
+with an eight-second cooldown and a 26 m home leash. `test_patrol.gd` exercises both decisions and real casts.
+
 ## Feel and defeat
 
 What a blow, a wind-up and a defeat look like on top of the web's rules. Look and physical response only: damage,

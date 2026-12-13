@@ -94,6 +94,98 @@ static func speed_of(e: Foe, fallback := 2.0) -> float:
 	return float(e.def.get("speed", fallback))
 
 
+## Roadside groups only. A sound pulls a patrol's attention, never a duel,
+## a named enemy or a foe already exchanging blows with the player.
+static func hear(ev: Dictionary) -> void:
+	if not C or C.calm or G.mode != "play" or not C._is_player(ev.get("source")):
+		return
+	var at: Vector3 = ev.pos
+	var radius := float(ev.radius)
+	for e: Foe in C.enemies:
+		if not e.can_stray() or e.dead or e.dormant or e.held or e.aggro or e.atk != null or e.stun_t > 0.0:
+			continue
+		var distance := e.pos.distance_to(at)
+		if distance < 2.0 or distance > radius or e.home.distance_to(at) > 26.0 or C.time < e.listen_after:
+			continue
+		if C.solid_fraction(e.center(), at + Vector3.UP * 0.5 - e.center()) < 0.93:
+			continue
+		e.rustle = at
+		e.listen_t = 4.8
+		e.listen_after = C.time + 8.0
+		e.notice = 0.0
+
+
+static func _follow_sound(e: Foe, dt: float) -> void:
+	e.listen_t = maxf(0.0, e.listen_t - dt)
+	var at := e.rustle
+	if e.listen_t > 4.36 or e.listen_t < 0.7:
+		e.face(at.x, at.z, dt)
+		e.move = Vector3.ZERO
+	else:
+		go_toward(e, at.x, at.z, minf(speed_of(e) * 0.75, 3.2), dt, 1.4)
+	anim(e, e.move.length_squared() > 0.05)
+	if e.listen_t == 0.0:
+		e.data["wp"] = {"x": e.home.x, "z": e.home.z, "rest": false}
+		e.data["wt"] = 6.0
+
+
+## A glimpse first stops the patrol, then turns it towards the noise. Sight
+## checks are staggered and only needed near a player who could be detected.
+static func _sense(e: Foe, dt: float, d: float, up: float, sight: float, reach: float) -> bool:
+	var pl = P()
+	var pp: Vector3 = pl.pos
+	var delta := pp - e.pos
+	var facing := (delta.x * sin(e.yaw) + delta.z * cos(e.yaw)) / maxf(d, 0.01)
+	var flying: bool = pl.on_broom
+	var fast: bool = flying and pl.boosting
+	var skim: bool = C.skim and not fast
+	var height := absf(up)
+	var near := d < 2.65 and height < 3.0
+	var audible := 9.0 if fast else (2.7 if skim else (5.0 if pl.speed > 5.0 else 3.0))
+	var range_k := 0.31 if skim else (1.13 if fast else 1.0)
+	var visible := facing > 0.18 and d < sight * range_k and height < reach
+	if (visible or d < audible or e.aggro) and d < 35.0 and C.time >= e.sight_after:
+		e.sight_after = C.time + 0.13 + (e.id % 5) * 0.012
+		var eye := e.center() + Vector3.UP * e.height * 0.28
+		e.screened = C.solid_fraction(eye, pp + Vector3.UP - eye) < 0.97
+	if e.aggro or C.time - e.last_hit_t < 0.5:
+		e.listen_t = 0.0
+		e.notice = 0.0
+		var lost := d > maxf(26.0, sight * 1.5) or height > reach + 4.0 or (d > 6.0 and (e.screened or skim))
+		e.lost_t = e.lost_t + dt if lost and C.time - e.last_hit_t > 2.0 else 0.0
+		if e.lost_t >= 1.65:
+			e.aggro = false
+			e.lost_t = 0.0
+			e.data["wp"] = {"x": e.home.x, "z": e.home.z, "rest": false}
+			e.data["wt"] = 6.0
+			e.data["dive"] = 0.0
+			e.data["swoop"] = 0.0
+			e.data["charge"] = 0.0
+			return false
+		return true
+	if near and not e.screened:
+		e.listen_t = 0.0
+		return true
+	if e.listen_t > 0.0:
+		_follow_sound(e, dt)
+		return false
+	var heard := d < audible and height < audible
+	if not e.screened and (heard or visible):
+		e.notice += dt / (0.50 if fast else (0.80 if heard else 1.25))
+	else:
+		e.notice = maxf(0.0, e.notice - dt * 1.55)
+	if e.notice >= 1.0:
+		e.notice = 0.0
+		e.lost_t = 0.0
+		return true
+	if e.notice > 0.0:
+		e.move = Vector3.ZERO
+		if e.notice > 0.16 and not e.screened:
+			e.face(pp.x, pp.z, dt, 4.2)
+		anim(e, false)
+	return false
+
+
 ## Aggro, calm, leash, fear (web beasts.js front). Returns busy | idle | fight.
 static func front(e: Foe, dt: float) -> String:
 	var Pl = P()
@@ -104,6 +196,8 @@ static func front(e: Foe, dt: float) -> String:
 	if e.data.get("leaving", false):
 		return "busy"
 	if C.calm and not e.boss and not e.ignore_calm:
+		e.notice = 0.0
+		e.listen_t = 0.0
 		e.aggro = false
 		if e.atk != null:
 			e.stop_attack()
@@ -137,7 +231,12 @@ static func front(e: Foe, dt: float) -> String:
 	var up: float = Pl.pos.y - e.pos.y
 	var sight := float(e.def.get("sight", 14.0))
 	var reach := 30.0 if e.fly or e.def.get("ranged", false) else 11.0
-	if not e.aggro and ((d < sight and up < reach) or C.time - e.last_hit_t < 0.5):
+	var detected: bool = (d < sight and up < reach) or C.time - e.last_hit_t < 0.5
+	if e.can_stray():
+		detected = _sense(e, dt, d, up, sight, reach)
+		if not detected and (e.notice > 0.0 or e.listen_t > 0.0):
+			return "idle"
+	if not e.aggro and detected:
 		e.aggro = true
 		e.cd = maxf(e.cd, 1.0 + randf() * 1.4)
 		if e.on_aggro.is_valid():

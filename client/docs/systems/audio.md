@@ -121,10 +121,20 @@ pieces resume within 150 s, wrapping at the score loop point. Each deck computes
 
 **Ambience.** The director samples context about four times a second. The same snapshot drives the score
 and beds. Mountain and settlement weights subtract from the ground beds as they rise. At altitude birds and
-insects fade over 18–90 m. Wind rises over 20–150 m and with broom speed. Two rings at 16 and 38 m sample
+insects fade over 12–64 m. Two rings at 16 and 38 m sample
 water against ground height. The flow map adds river detail. Spells can add immediate rain independently
 of the weather track. Fire follows nearby burning cells and props. A bed eases in about 1.1 s and is released
 after 12 s of silence. The title reduces the ground beds by 20%.
+
+**Flying by ear.** The broom mix uses separate distances to ground and water. At 1.4–10 m above the local water
+level the wash fades out, even along a high cliff. From 35 to 105 m above the surface the score, broom and ground
+beds fall away to a thin wind at 0.16. During ordinary flight the wind still follows airspeed. Every 95 ms the
+director sweeps the path through nearby standing crowns from the craft index. A pass plays one short, synthesized
+mono rustle in 3D on the ambience bus, offset from the listener on the passing side. Teleports reset the sweep.
+
+At the trial lake [weather](weather.md) also drives a rest spanning totality. Both music decks keep their playback
+positions moving. Manual overrides and urgent combat cues take priority. Neither rule alters saved volumes, UI or
+combat effects. Check `test_flight_sound.gd` and run `test_audio.gd` on a real-time clock.
 
 **Capture.** `tools/godot.sh --headless --path . -- --audio-record=<name> [--audio-record-s=20]` records the master output
 (after the compressor) to `.tmp/audio/<name>.wav`, prints `debug()` and quits. The headless dummy driver mixes in real
