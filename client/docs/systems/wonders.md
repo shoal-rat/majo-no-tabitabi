@@ -1,9 +1,8 @@
 # Natural wonders
 
-The four large landforms and the solitary waytree use the existing height patch,
-tower and sweep rings, trunk transforms and water system. The additions stay
-in the landforms worker and the terrain, mist, falls and wonder shaders. No
-new gameplay region, per-frame scene traversal or collision body is needed.
+The four large landforms and the waytree share the existing height patch,
+tower and sweep rings, trunk transforms and water system. Terrain, collision,
+vegetation, ambient life and exploration use the same surveyed map anchors.
 
 ## Landscape studies
 
@@ -39,47 +38,85 @@ None of the reference images are shipped.
   so a small upward-facing shelf does not turn into a grass platform. Alpha
   sets its relative value. Keep the four generated tint rows in their existing
   order of scree, karst, tepui and chalk.
-- The 35 groups include small accents fading at 242 m and wider shapes
-  fading at 930 m on high. On low the ranges are 152 m and 630 m, with
-  simpler foliage and fewer samples. Small accents cast no shadows.
-  The waytree has separate bounds for its original trunk and crown, with
-  32 m of extra visibility beyond the added boughs. Otherwise the shared
-  broadleaf bounds can hide the trunk on low while the branches remain.
-  High builds 588,794 triangles across all five sites, low 108,606. The 15
-  matched high views showed a median increase of 3.0% in submitted primitives
-  and 13 draws against the previous branch tip. This includes changes in
-  streamed content and is a workload sample. Fixed-timestep captures do
-  not measure interactive frame rate.
+- The camera-facing details fade at 242 m on high and 152 m on low.
+  Larger features last to 930 m on high and 630 m on low. Small accents
+  cast no shadows. The waytree keeps separate bounds for the trunk and
+  crown, with 32 m of extra visibility beyond the added boughs.
+- On the journey map the detail builder reports 610,248 triangles across
+  48 groups on high and 106,805 across 46 on low. The high baseline at
+  `c261ae8` was 648,842. These are counts from `wonder_tris` only. Water,
+  island caps, grass, terrain, other instancing and shadow passes have
+  separate costs. Fixed-timestep probes do not measure interactive FPS.
+
+## Sightlines and playable terrain
+
+The [Odle group](https://www.suedtirolerland.it/images/cms/main/754x435/B_0693-geisler.JPG)
+inspired the long split ribs and bands of angular debris. Each rib is
+surveyed along several height contours. Its outer edges turn into the
+wall. Share the resulting surface with collision on every preset.
+A band of weathering fractures the steep faces while snow collects on
+shelves and in sheltered gullies. Cushion plants at the toe follow the
+[alpine tundra](https://www.nps.gov/romo/learn/nature/alpine_tundra_ecosystem.htm)
+pattern of low growth sheltered below the wind. Grass and meadow blooms
+thin out below the snow line.
+
+The tarn frames the gully, which leads to a shelf below the fall. The
+last three shoulders are part of the 2 m height grid. Keep the highest
+one clear so the view opens towards Pillar Bay. The high point remains
+at (24, 308.2, -804). The [Wulingyuan sandstone pillars](https://whc.unesco.org/en/list/640/)
+inform the sparse crown pines and ledge vegetation there. At the coast
+the pale arch frames the sea from above. Dark flint beds and tidal algae
+appear on a second pass near the waterline.
 
 ## Water route
 
-The five authored falls keep their sources. The main sheet ends at the spray
-and foam, with thinner side streams in the same mesh and a square-root phase
-for the falling highlights. The original Frostwatch endpoint was at the tarn
-level beneath the hillside. Instead the exposed fall ends around 131 m and a
-separate brook bends along the gully into the 88.4 m pool. Brooks sample a
-center and both banks, with extra sections at the tepui lip. The water bodies,
-swimming rules, terrain heights, far collision and traversal anchors are unchanged.
-These ribbons model the appearance of flowing water. They do not simulate
-fluid volume or erosion. The small outcrops and roots have no independent
-contact surface.
+`catchments.gd` runs after the authored map patch, before the terrain,
+heightfield and grass sample it. Six paths use the same positions and
+widths for the bed, exposed gravel, tree exclusion, bank plants and
+flowing surface. Interpolate the plan cubically and water levels linearly
+to avoid rising segments. Preserve the existing steep alpine bed.
+The frost fall meets a bench at about 131 m, then follows the gully to
+the 88.4 m tarn. The chalk creek drains in two directions from its divide.
+
+As at [Canaima](https://whc.unesco.org/en/list/701/), an uneven lip
+splits the headwater on the table mountain. One row of measured points
+per outlet drives both the end of the stream and the start of the fall.
+The stream's UVs account for the difference in setback. On the islands
+both cap meshes have a groove leading from the spring to the open rim.
+The cut follows each radial sector to avoid folded triangles. The near
+cap and shell provide contact, including the hollow under the spring.
+Falling sheets narrow and then spread into threads. The foot combines
+a scalloped foam patch, spray and ballistic drops in the existing passes.
+
+The two shallow crossings have five uneven stones each. Their visible
+caps and sides supply the collision triangles attached to the existing
+static body. Small gravel and roots are decorative. These streams are
+wadeable terrain with animated water. Pool heights, swimming rules and
+quest anchors stay in place. There is no fluid-volume or erosion solver.
+See [small life](life-small.md) and [field stops](wilds.md) for the
+wildlife and exploration links.
 
 ## Reproduction
 
-Run `test_landforms` and `test_wonders` through the wrapper. Repeat on low
+Run `test_landforms`, `test_wonders` and `test_watersheds` through the wrapper. Repeat on low
 with `--quality=low` after the double dash. Tests cover support, water levels,
 mesh bounds, finite vertices, index ranges, distances, material assignment,
-budgets and the continuity of the upper and lower halves of the frost stream.
+budgets, crest clearance, contact on each ford, continuity of the water
+meshes, local populations and one-shot discoveries.
 
 ```sh
 tools/godot.sh --headless --path . -s res://tests/runner.gd -- --nosave --only=test_wonders
+tools/godot.sh --headless --path . -s res://tests/runner.gd -- --nosave --only=test_watersheds
 tools/audit/sweep/probe.sh wonders_ --shared --probe-setups=res://tools/look/wonders.json
+tools/audit/sweep/probe.sh close_ --shared --probe-setups=res://tools/look/watersheds.json
 tools/godot.sh --path . --fixed-fps 60 --disable-render-loop --disable-vsync \
   --resolution 1x1 --position -30000,-30000 -- --offscreen --size=1280x720 \
   --take=res://tools/look/wonder_take.gd --take-out=.tmp/wonders/ridge --nosave --wonder-view=ridge
 ```
 
-The fixed cameras in `tools/look/wonders.json` span 15 views. For the six
+The fixed cameras in `tools/look/wonders.json` span 15 views.
+`tools/look/watersheds.json` adds close views including both crossings,
+the crest, the waterline, rain at the tarn, moths at dusk and eagle flight. For the six
 moving shots choose `ridge`, `bay`, `isle`, `table`, `arch` or `tree` and a fresh
 output directory for each. Each high take includes 210 recorded frames at
 60 Hz after 1.65 seconds of warmup.

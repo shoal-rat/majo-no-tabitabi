@@ -39,6 +39,7 @@ var _groups: Dictionary = {}     # Vector2i -> {near: [v, n, i], far: [v, n, i],
 var _inst: Dictionary = {}       # proto -> PackedFloat32Array (stride 20)
 var _cyls: Array = []            # [x, y0, y1, z, r]
 var _water: Array = []           # [mode, arrays, params]
+var _brinks := {}                 # outlet -> surveyed shared row
 var _feet: Image
 var _fixed: Dictionary = {}      # tower ids a bridge stands on (no fused columns there)
 var _foam_v := PackedVector3Array()   # r21: the surf ring round every tower foot in the sea (falls.gdshader mode 4)
@@ -61,6 +62,12 @@ func setup(world, mp) -> void:
 		if pool.get("landmark") == "setpiece_crag_falls":
 			crag = true
 	_ground_look(W._terrain_mat)
+	if world._grass:
+		for sn: Dictionary in L.get("snow", []):
+			var limit := Vector4(sn.x,sn.z,sn.r,sn.line)
+			for ring in world._grass.get_children():
+				if ring is MultiMeshInstance3D and ring.material_override is ShaderMaterial:
+					ring.material_override.set_shader_parameter("map_snow",limit)
 	_task = WorkerThreadPool.add_task(_build)
 
 
@@ -158,10 +165,11 @@ func _build() -> void:
 		_fall({"id": "crag_falls", "top": [-299.98,115.42,-759.77], "bottom": [-299.63,85.634,-754.86],
 			"w": 4.25, "out": [0.06976,0.99756], "spray": 2, "breakup": 0.51,
 			"strands": [[0.0,1.0], [-1.83,0.34,0.19], [2.04,0.24,0.12]]})
-	for s: Dictionary in L.get("streams", []):
-		_stream(s)
+	for run: Dictionary in MP.streams.runs:
+		_channel(run.site, run.samples, _brinks.get(run.outlet, PackedVector3Array()))
+	_brinks.clear()
 	for s: Dictionary in L.get("surf", []):
-		_stream(s, 4, 0.05)
+		_surf(s)
 	for z: Dictionary in L.get("flora", []):
 		_forest(z)
 	for tr: Dictionary in L.get("trees", []):
@@ -584,7 +592,7 @@ func _pick(rng: RandomNumberGenerator, autumn: bool) -> String:
 
 ## One tree: the bake's prototype at `at`, scaled, its tint from the bake's palette (jittered), leaning `tilt` rad
 ## (outward along `out` when given); a trunk collider for the bigger ones.
-func _tree(pid: String, at: Vector3, sc: float, rng: RandomNumberGenerator, tilt: float, col: Color, out := Vector2.ZERO) -> void:
+func _tree(pid: String, at: Vector3, sc: float, rng: RandomNumberGenerator, tilt: float, col: Color, out := Vector2.ZERO, omit := false) -> void:
 	var b := Basis(Vector3.UP, rng.randf() * TAU)
 	var dir := out if out != Vector2.ZERO else Vector2.from_angle(rng.randf() * TAU)
 	var tl := tilt * rng.randf_range(0.3, 1.0)
@@ -593,6 +601,8 @@ func _tree(pid: String, at: Vector3, sc: float, rng: RandomNumberGenerator, tilt
 	b = b.scaled(Vector3(sc, sc, sc))
 	var c: Color = TINT.get(pid, Color(0.15, 0.33, 0.08)) if col == Color() else col
 	c = Color(c.r * rng.randf_range(0.88, 1.12), c.g * rng.randf_range(0.9, 1.1), c.b * rng.randf_range(0.9, 1.1), 0.0)
+	if omit:  # consume the same draws so removing a flooded tree does not move its neighbours
+		return
 	_push(pid, b, at, c, Color(1, 1, 1, 0))
 	if sc > 0.9:
 		_cyls.append([at.x, at.y, at.y + 4.0 * sc, at.z, 0.22 * sc])
@@ -753,12 +763,30 @@ func _isle(i: Dictionary, nz: FastNoiseLite) -> void:
 	var r2 := RandomNumberGenerator.new()
 	r2.seed = int(i.get("seed", 1)) * 31 + 5
 	var fa := float(i.get("fall", 0.0))
-	var spring := Vector2(x + cos(fa) * r * 0.35, z + sin(fa) * r * 0.35)   # gen-map's spring pool
+	var spring := Vector2(x,z) + Vector2.from_angle(fa)*r*0.35
+	var level := y+0.45
+	for pool: Dictionary in L.get("pools",[]):
+		if pool.get("isle","") == i.id:
+			spring = Vector2(pool.x,pool.z)
+			level = pool.level
+	var lip := Vector2(x,z) + Vector2.from_angle(fa)*r
+	var spill := y+0.3
+	var width := 2.5
+	for fall: Dictionary in L.get("falls",[]):
+		if fall.id == "fall_"+str(i.id):
+			lip = Vector2(fall.top[0],fall.top[2])
+			spill = fall.top[1]
+			width = float(fall.w)*0.5
+	var flow := spring.direction_to(lip)
+	var cross_flow := flow.orthogonal()
+	var source := Vector2(x,z)
+	var brink := (lip-source).dot(flow)
+	var reach := spring.distance_to(lip)
 	var tier_ph := r2.randf() * 4.5
 	var rim_ring := PackedVector3Array()
 	var ledge_rings: Array = []
 	for lod in 2:
-		var segs := 40 if lod == 0 else 12
+		var segs := 120 if lod == 0 else 60
 		var nring := 26 if lod == 0 else 7
 		var rings: Array = []
 		for b in nring + 1:
@@ -785,7 +813,18 @@ func _isle(i: Dictionary, nz: FastNoiseLite) -> void:
 				var pz := z + sin(th) * rad
 				var q := 1.0 + 0.14 * nz.get_noise_3d(px * 0.07, yy * 0.05, pz * 0.07) + 0.05 * nz.get_noise_3d(px * 0.35, yy * 0.15, pz * 0.35)
 				yy += 1.2 * nz.get_noise_3d(px * 0.2, 3.0, pz * 0.2) * (1.0 - yn)
-				ring.append(Vector3(x + cos(th) * rad * q, yy, z + sin(th) * rad * q))
+				var spoke := Vector2.from_angle(th) * rad * q
+				var pos := source + spoke
+				# Clip along the radius. Moving along the flow instead
+				# folds the adjacent sectors over one another on wide lobes.
+				var station := spoke.dot(flow)
+				var limit := brink - lerpf(1.63,0.42,smoothstep(0.82,1.0,yn))
+				if station > limit:
+					var projected := source + spoke * (brink/station)
+					var shoulder := absf((projected-lip).dot(cross_flow))
+					var cut := 1.0-smoothstep(width+0.38,width+10.2,shoulder)
+					pos -= spoke * ((station-limit)/station) * cut
+				ring.append(Vector3(pos.x,yy,pos.y))
 			rings.append(ring)
 			if lod == 0 and yn > 0.3 and yn < 0.9 and b % 3 == 0:
 				ledge_rings.append(ring)
@@ -794,31 +833,37 @@ func _isle(i: Dictionary, nz: FastNoiseLite) -> void:
 			rim_ring = top
 		# the grassed top: a low dome, a hollow where the spring rises and a shallow runnel to the fall's lip
 		var cap: Array = [top]
-		var fs := [0.9, 0.78, 0.66, 0.54, 0.42, 0.3, 0.18, 0.06, 0.0] if lod == 0 else [0.66, 0.3, 0.0]
-		for f: float in fs:
+		var sections := 29 if lod == 0 else 15
+		for row in sections:
+			var f := 1.0-float(row+1)/sections
 			var ring := PackedVector3Array()
 			for p: Vector3 in top:
 				var q := Vector3(x, y, z) + (p - Vector3(x, y, z)) * f
 				q.y = y + 1.4 * (1.0 - f * f) + nz.get_noise_2d(q.x * 0.25, q.z * 0.25) * 0.5 * f
-				var ds := Vector2(q.x, q.z).distance_to(spring)
-				q.y = minf(q.y, lerpf(y + 0.05, q.y, smoothstep(1.8, 4.6, ds)))
-				var along := (Vector2(q.x, q.z) - spring).dot(Vector2.from_angle(fa))
-				var across := absf((Vector2(q.x, q.z) - spring).dot(Vector2.from_angle(fa + PI * 0.5)))
-				if along > 0.0:
-					q.y -= 0.35 * (1.0 - smoothstep(0.8, 2.2, across))
+				var delta := Vector2(q.x,q.z)-spring
+				var edge := delta.length()-3.0+0.12*sin(delta.angle()*5.0)
+				q.y = minf(q.y,lerpf(y+0.06,q.y,smoothstep(-0.69,0.79,edge)))
+				var t := clampf(delta.dot(flow)/reach,0.0,1.0)
+				var across := absf(delta.dot(cross_flow)-_bend(t))-_half_width(t,width)
+				if t > 0.0:
+					q.y = minf(q.y,lerpf(y+0.04,q.y,smoothstep(-0.31,0.84,across)))
 				ring.append(q)
 			cap.append(ring)
 		var under := func(p: Vector3) -> Color:   # the underside a touch paler (the bay's light thrown back up)
 			return Color(1.0, 1.0 - 0.3 * smoothstep(y - 4.0, y - depth * 0.6, p.y), 1.0, 1.0)
-		_strip(g.near if lod == 0 else g.far, rings, true, {} if lod == 0 else g, under)
-		_strip(g.near if lod == 0 else g.far, cap, true, {} if lod == 0 else g)
+		# Both sides of the brink use the close mesh for collision. A
+		# coarse cap would bridge the narrow bed and leave feet in the air.
+		_strip(g.near if lod == 0 else g.far, rings, true, g if lod == 0 else {}, under)
+		_strip(g.near if lod == 0 else g.far, cap, true, g if lod == 0 else {})
 		if lod == 0 and _wonders:
-			_wonders.island(i, cap, ledge_rings, spring)
+			_wonders.island(i, cap, ledge_rings, spring, lip, width)
 	# roots and vines: from the rim and the ledges, swaying a little, the longest from the rim
 	var roots := 22 + int(r)
 	for k in roots:
 		var src: PackedVector3Array = rim_ring if (k % 3 != 0 or ledge_rings.is_empty()) else ledge_rings[k % ledge_rings.size()]
 		var p: Vector3 = src[r2.randi() % src.size()]
+		if (Vector2(p.x,p.z)-lip).length() < width+1.6:
+			continue
 		var d := Vector2(p.x - x, p.z - z).normalized()
 		var at := Vector3(p.x - d.x * 0.5, p.y - 0.6, p.z - d.y * 0.5)
 		var ln := r2.randf_range(3.0, 7.0) * (1.6 if src == rim_ring else 1.0) * (1.0 + r / 30.0)
@@ -831,14 +876,20 @@ func _isle(i: Dictionary, nz: FastNoiseLite) -> void:
 		if absf(Vector2(p.x - x, p.z - z).angle_to(Vector2.from_angle(fa))) < 0.6 and d > r * 0.2:
 			continue
 		_tree(_pick(rng, k == 0), p, rng.randf_range(0.9, 1.4), rng, 0.05, Color())
-	var pts: Array = []
-	for k in 9:
-		var t := float(k) / 8.0
-		var q := spring + Vector2.from_angle(fa) * lerpf(2.8, r * 0.62, t) + Vector2.from_angle(fa + PI * 0.5) * sin(t * 5.0) * 0.6
-		var fq := minf(Vector2(q.x - x, q.y - z).length() / r, 1.0)
-		pts.append(Vector3(q.x, y + 1.4 * (1.0 - fq * fq) - 0.35 + 0.2, q.y))
-	pts.append(Vector3(x + cos(fa) * (r - 1.0), y + 0.35, z + sin(fa) * (r - 1.0)))
-	_trickle(pts, 1.6)
+	var samples := PackedVector4Array()
+	for k in 33:
+		var t := lerpf(1.62/reach,1.0,k/32.0)
+		var q := spring.lerp(lip,t)+cross_flow*_bend(t)
+		samples.append(Vector4(q.x,lerpf(level,spill,t),q.y,_half_width(t,width)))
+	_channel("isle",samples)
+
+
+func _bend(t: float) -> float:
+	return sin(t*PI)*sin(t*3.7)*0.76
+
+
+func _half_width(t: float, width: float) -> float:
+	return lerpf(1.21,width,smoothstep(0.42,1.0,t))
 
 
 ## A hanging root or vine: a thin three-sided strand of a few segments, tapering, swinging out and back.
@@ -858,31 +909,6 @@ func _root(acc: Array, at: Vector3, ln: float, w: float, out: Vector2, rng: Rand
 	_strip(acc, rings, true, {}, func(_p: Vector3) -> Color: return Color(0.0, 1.0, 1.0, 1.0))
 
 
-## A brook ribbon through given points (their own heights: the isles' tops are not the ground).
-func _trickle(pts: Array, w: float) -> void:
-	var v := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var idx := PackedInt32Array()
-	var along := 0.0
-	for k in pts.size():
-		var p: Vector3 = pts[k]
-		var q: Vector3 = pts[mini(k + 1, pts.size() - 1)] if k + 1 < pts.size() else p
-		var o: Vector3 = pts[maxi(k - 1, 0)]
-		var d := Vector2((q - o).x, (q - o).z).normalized()
-		var sd := Vector2(-d.y, d.x) * w * 0.5
-		if k > 0:
-			along += p.distance_to(pts[k - 1])
-		for e: float in [-1.0, 1.0]:
-			v.append(Vector3(p.x + sd.x * e, p.y, p.z + sd.y * e))
-			uv.append(Vector2(e * 0.5 + 0.5, along))
-	for k in pts.size() - 1:
-		var a := k * 2
-		idx.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
-	_water.append([3, _arrays(v, uv, PackedColorArray(), idx), {}])
-
-
-# ---- water ----------------------------------------------------------------------------------------------------------
-
 ## A fall: one ribbon per strand (f.strands: [offset along the rim m, share of w, drop of its lip m]; one by default),
 ## spray puffs at the foot (spray 3: a tall cloud, as the big plunges throw up) and the foam pool.
 func _fall(f: Dictionary) -> void:
@@ -894,11 +920,10 @@ func _fall(f: Dictionary) -> void:
 	# endpoint is the water level inside the hillside. Continue in the
 	# exposed gully and turn east below the rock spur to meet the tarn.
 	if f.id == "frost_fall":
-		bot = Vector3(82.5, 0, -709)
-		bot.y = W.height_at(bot.x, bot.z) + 0.16
-		_stream({"pts": [[82.5,-709], [79,-704], [76,-699], [78,-693],
-			[80,-689], [81,-685], [91,-680], [95,-673], [94,-665], [93,-660]],
-			"w": 4.3}, 3, 0.19)
+		for run: Dictionary in MP.streams.runs:
+			if run.site == "alpine":
+				var start: Vector4 = run.samples[0]
+				bot = Vector3(start.x,start.y,start.z)
 	var h := top.y - bot.y
 	var w := float(f.w)
 	var throw := clampf(h * 0.06, 1.5, 9.0)
@@ -909,7 +934,14 @@ func _fall(f: Dictionary) -> void:
 		var st: Array = strands[k]
 		var drop := float(st[2]) if st.size() > 2 else 0.0
 		var off := side * float(st[0])
-		_ribbon(top + off - Vector3(0, drop, 0), bot + off, out, side, w * float(st[1]), throw, fposmod(seed + 0.37 * k, 1.0), brk)
+		var id := str(f.id) + str(k)
+		var lip: Vector3 = MP.streams.outlets.get(id,top + off - Vector3(0, drop, 0))
+		var width := w * float(st[1])
+		var brink := PackedVector3Array()
+		if MP.streams.outlets.has(id):
+			brink = _survey(lip, side, out, width)
+			_brinks[id] = brink
+		_ribbon(lip, bot + off, out, side, width, throw, fposmod(seed + 0.37 * k, 1.0), brk, brink)
 	# spray puffs at the foot and the foam pool
 	var spray := int(f.get("spray", 1))
 	if spray > 0:
@@ -925,11 +957,11 @@ func _fall(f: Dictionary) -> void:
 		rng.seed = int(seed * 1000.0) + 7
 		for i in n:
 			var c := foot + Vector3(rng.randf_range(-1, 1) * w, rng.randf_range(0.5, 4.0), rng.randf_range(-1, 1) * w)
-			var size := rng.randf_range(0.8, 1.6) * ws * (1.4 if h > 80.0 else 1.0)
+			var size := rng.randf_range(0.32, 0.87) * ws * (1.4 if h > 80.0 else 1.0)
 			if big:   # the cloud a big plunge throws up: wider at the base, rising a fifth of the drop, drifting out
 				var e := rng.randf()
 				c = foot + side * rng.randf_range(-0.8, 0.8) * w + out * rng.randf_range(-0.2, 1.0) * w * 0.7 + Vector3(0, 1.0 + e * e * h * 0.2, 0)
-				size = rng.randf_range(0.9, 1.7) * ws * (1.5 - 0.5 * e)
+				size = rng.randf_range(0.36, 0.79) * ws * (1.2 - 0.44 * e)
 			var ph := rng.randf()
 			var o := pv.size()
 			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
@@ -937,6 +969,18 @@ func _fall(f: Dictionary) -> void:
 				puv.append(corner)
 				puv2.append(Vector2(size, ph))
 			pidx.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
+		# UV2.x < 0 tags impact droplets. One ballistic parabola per
+		# droplet, using the same mesh and draw as the soft spray.
+		for i in ((26 if _q == "low" else 85) * (3 if big else 1)):
+			var o := pv.size()
+			var c := foot + side*rng.randf_range(-0.54,0.54)*w + out*rng.randf_range(-0.5,0.6)
+			var ph := rng.randf()
+			var rise := rng.randf_range(0.42,1.87) * (1.97 if big else 1.0)
+			for corner: Vector2 in [Vector2(0,0),Vector2(1,0),Vector2(0.5,1)]:
+				pv.append(c)
+				puv.append(corner)
+				puv2.append(Vector2(-rise,ph))
+			pidx.append_array([o,o+1,o+2])
 		var arr := _arrays(pv, puv, PackedColorArray(), pidx)
 		arr[Mesh.ARRAY_TEX_UV2] = puv2
 		_water.append([1, arr, {}])
@@ -944,28 +988,53 @@ func _fall(f: Dictionary) -> void:
 		var fv := PackedVector3Array()
 		var fuv := PackedVector2Array()
 		var fidx := PackedInt32Array()
-		var fr := minf(ws * 2.6, 3.8) if f.id == "frost_fall" else ws * 2.6
+		var fr := 1.74 if f.id == "frost_fall" else ws * 1.17
 		var y0 := bot.y + 0.06
 		fv.append(foot * Vector3(1, 0, 1) + Vector3(0, y0, 0))
 		fuv.append(Vector2.ZERO)
-		for k in 25:
-			var th := TAU * k / 24
-			fv.append(Vector3(foot.x + cos(th) * fr, y0, foot.z + sin(th) * fr))
+		for k in 49:
+			var th := TAU * k / 48
+			var rr := fr*(0.91+0.07*sin(3.0*th)+0.085*cos(7.0*th+seed*TAU))
+			var rim := foot+side*cos(th)*rr+out*sin(th)*rr*0.73
+			rim.y = W.height_at(rim.x,rim.z)+0.26 if f.id == "frost_fall" else y0
+			fv.append(rim)
 			fuv.append(Vector2(cos(th), sin(th)))
-		for k in 24:
+		for k in 48:
 			fidx.append_array([0, k + 2, k + 1])
 		_water.append([2, _arrays(fv, fuv, PackedColorArray(), fidx), {}])
 
 
+## A wide curtain cannot start at the same setback across a broken
+## cliff. Survey the carved ground once and stitch both meshes to it.
+func _survey(lip: Vector3, side: Vector3, out: Vector3, width: float) -> PackedVector3Array:
+	var row := PackedVector3Array()
+	var steps := 10 if _q == "low" else 24
+	for k in steps + 1:
+		var p := lip + side * (float(k)/steps - 0.5) * width
+		var lo := -11.0
+		var hi := 5.0
+		for j in 9:
+			var d := (lo + hi) * 0.5
+			var q := p + out * d
+			if W.height_at(q.x,q.z) > lip.y - 1.35:
+				lo = d
+			else:
+				hi = d
+		row.append(p + out * (lo + 0.22))
+	return row
+
+
 ## One falling sheet: a curved ribbon from the lip (COLOR.r = 0) to the foot (1), thrown out a little as it falls,
 ## widening as it goes.
-func _ribbon(top: Vector3, bot: Vector3, out: Vector3, side: Vector3, w: float, throw: float, seed: float, brk: float) -> void:
+func _ribbon(top: Vector3, bot: Vector3, out: Vector3, side: Vector3, w: float, throw: float, seed: float, brk: float, brink: PackedVector3Array) -> void:
 	var h := top.y - bot.y
 	var v := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var cl := PackedColorArray()
 	var idx := PackedInt32Array()
-	var rows := clampi(int(h / 3.0), 8, 48)
+	var rows := clampi(ceili(h / 1.72), 18, 82)
+	if _q == "low":
+		rows = maxi(14, rows*2/3)
 	# Independently curved, thin filaments detach at the edges. They
 	# share the sheet's draw call and begin at its lip, under the crest.
 	var strands := 2 if _q == "low" else (6 if w > 8.0 else 4)
@@ -974,11 +1043,16 @@ func _ribbon(top: Vector3, bot: Vector3, out: Vector3, side: Vector3, w: float, 
 		var bias := fposmod(seed + 0.618 * j, 1.0)
 		var x := sign_x * (0.32 + 0.097 * bias)
 		var start := v.size()
+		var shift := Vector3.ZERO
+		if not brink.is_empty():
+			var lane := (x + 0.5) * (brink.size()-1)
+			shift = brink[floori(lane)].lerp(brink[ceili(lane)],fposmod(lane,1.0)) - top - side*x*w
 		for b in rows + 1:
-			var s := float(b) / rows
+			var s := pow(float(b)/rows,1.68)
 			var reach := sqrt(s)
 			var drift := (0.8 + bias * 0.67) * throw * (reach - s) + bias * 0.18 * w * s
 			var mid := top.lerp(Vector3(bot.x, top.y, bot.z), reach) + out * drift
+			mid += shift * (1.0 - reach)
 			mid.y -= s * h
 			mid += side * w * (x * (1.0 + reach * (0.38 + bias * 0.68)) + 0.037 * sin(7.0*s + bias*TAU) * s)
 			var width := minf(1.3, w * (0.048 + 0.071 * bias)) * (0.78 + s * 0.57)
@@ -992,7 +1066,7 @@ func _ribbon(top: Vector3, bot: Vector3, out: Vector3, side: Vector3, w: float, 
 	var offset := v.size()
 	var cols := 10 if _q == "low" else 24
 	for b in rows + 1:
-		var s := float(b) / rows
+		var s := pow(float(b)/rows,1.68)
 		# Both edges taper back to the authored impact, shared with the
 		# foam and spray. Pull the sheet clear of the vertical cliff.
 		var horiz := top.lerp(Vector3(bot.x, top.y, bot.z), sqrt(s)) + out * throw * (sqrt(s) - s)
@@ -1001,9 +1075,14 @@ func _ribbon(top: Vector3, bot: Vector3, out: Vector3, side: Vector3, w: float, 
 		for a in cols + 1:
 			var u := float(a) / cols
 			var ph := (u - 0.5) * 2.4
-			var q := p + side * sin(ph) * ww * 0.5 + out * (cos(ph) - 1.0) * ww * 0.35
+			var arc := smoothstep(0.0,0.12,s)
+			var q := p + side * lerpf(u-0.5,0.5*sin(ph),arc) * ww
+			if not brink.is_empty():
+				q += (brink[a] - top - side*(u-0.5)*w) * (1.0 - sqrt(s))
+			q += out * ((cos(ph)-1.0)*ww*0.28*arc - 0.44*(1.0-arc))
 			var rill := sin(31.0 * u + seed * 47.0 + 3.1 * s) * 0.67 + 0.33 * sin(73.0 * u - 5.0 * s)
-			q += out * w * (0.031 + 0.049 * s) * rill * sin(s * PI)
+			q += out * w * (0.041 + 0.069*s) * rill * sin(s * PI)
+			q += side * w * 0.037 * sin(8.7*s+u*5.7+seed*31.0)*sin(PI*s)
 			v.append(q)
 			uv.append(Vector2(u, h * s))
 			cl.append(Color(s, seed, 0, 1))
@@ -1014,7 +1093,55 @@ func _ribbon(top: Vector3, bot: Vector3, out: Vector3, side: Vector3, w: float, 
 	_water.append([0, _arrays(v, uv, cl, idx), {"breakup": brk}])
 
 
-func _stream(s: Dictionary, mode := 3, lift := 0.12) -> void:
+## A connected set of stations. Follow the thalweg through the steep
+## hanging valley. Other streams have a carved bed below a level section.
+func _channel(site: String, samples: PackedVector4Array, brink := PackedVector3Array()) -> void:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var length := 0.0
+	var slices := 12 if site == "mesa" else 6
+	var mouth := samples[-1]
+	var end := Vector2(mouth.x,mouth.z)
+	var delta := PackedVector2Array()
+	if not brink.is_empty():
+		slices = brink.size()-1
+		var prev := samples[-2]
+		var side := Vector2(prev.z-mouth.z,mouth.x-prev.x).normalized()
+		for j in brink.size():
+			var p := brink[j]
+			delta.append(Vector2(p.x,p.z) - end - side * (2.0*j/slices-1.0) * mouth.w)
+	for i in samples.size():
+		var a := samples[maxi(0,i-1)]
+		var b := samples[mini(i+1,samples.size()-1)]
+		var p := samples[i]
+		var normal := Vector2(a.z-b.z,b.x-a.x).normalized()
+		length += Vector3(p.x-a.x,p.y-a.y,p.z-a.z).length()
+		var pull := 1.0 - smoothstep(0.0,22.0,Vector2(p.x,p.z).distance_to(end))
+		for j in slices+1:
+			var u := float(j)/slices
+			var offset := 2.0*u-1.0
+			var q := Vector2(p.x,p.z) + normal * offset * p.w
+			var along := length
+			if not delta.is_empty():
+				q += delta[j] * pull
+				along += delta[j].dot(Vector2(normal.y,-normal.x)) * pull
+			var y := p.y
+			if site == "alpine":
+				var bed: float = W.height_at(q.x,q.y) + 0.18
+				y = lerpf(bed, p.y, smoothstep(0.75,1.0,float(i)/(samples.size()-1)))
+			v.append(Vector3(q.x, y - 0.043*offset*offset, q.y))
+			uv.append(Vector2(u,along))
+			if i and j:
+				var k := v.size()-1
+				var prev := k-slices-1
+				idx.append_array([prev-1,k-1,prev,prev,k-1,k])
+	_water.append([3, _arrays(v, uv, PackedColorArray(), idx), {}])
+	if _wonders:
+		_wonders.banks(W,site,samples)
+
+
+func _surf(s: Dictionary) -> void:
 	var pts: Array = s.pts
 	var w := float(s.get("w", 2.5))
 	var v := PackedVector3Array()
@@ -1022,23 +1149,20 @@ func _stream(s: Dictionary, mode := 3, lift := 0.12) -> void:
 	var idx := PackedInt32Array()
 	var along := 0.0
 	var rows := 0
-	# On a bank the two edges can be metres above the bed. Follow the
-	# middle of the channel as well, including where it fans over a lip.
-	var slices := 1 if mode != 3 else (12 if s.get("id") == "tepui_brook" else 6)
+	var slices := 1
 	for i in pts.size() - 1:
 		var a := Vector2(float(pts[i][0]), float(pts[i][1]))
 		var b := Vector2(float(pts[i + 1][0]), float(pts[i + 1][1]))
-		var n := maxi(2, int(a.distance_to(b) / (0.65 if mode == 3 else 2.0)))
+		var n := maxi(2, int(a.distance_to(b) / 2.0))
 		for k in n + (1 if i == pts.size() - 2 else 0):
 			var p := a.lerp(b, float(k) / n)
 			var d := (b - a).normalized()
-			var fan := smoothstep(0.86, 1.0, float(k) / n) if i == pts.size() - 2 and s.get("id") == "tepui_brook" else 0.0
-			var sd := Vector2(-d.y, d.x) * w * (0.5 + 3.8 * fan)
-			var wob := sin(along * 0.11) * 0.8 * (1.0 - fan)
+			var sd := Vector2(-d.y, d.x) * w * 0.5
+			var wob := sin(along * 0.11) * 0.8
 			for j in slices + 1:
 				var e := 2.0 * j / slices - 1.0
 				var q := p + sd * e + Vector2(-d.y, d.x) * wob
-				v.append(Vector3(q.x, (W.height_at(q.x, q.y) + lift) if mode == 3 else lift, q.y))
+				v.append(Vector3(q.x, 0.05, q.y))
 				uv.append(Vector2(e * 0.5 + 0.5, along))
 			along += p.distance_to(a.lerp(b, float(k + 1) / n))
 			rows += 1
@@ -1047,7 +1171,7 @@ func _stream(s: Dictionary, mode := 3, lift := 0.12) -> void:
 			var a := r * (slices + 1) + j
 			var b := a + slices + 1
 			idx.append_array([a, b, a + 1, a + 1, b, b + 1])
-	_water.append([mode, _arrays(v, uv, PackedColorArray(), idx), {}])
+	_water.append([4, _arrays(v, uv, PackedColorArray(), idx), {}])
 
 
 func _arrays(v: PackedVector3Array, uv: PackedVector2Array, cl: PackedColorArray, idx: PackedInt32Array) -> Array:
@@ -1140,7 +1264,7 @@ func _forest(zn: Dictionary) -> void:
 						"broadleaf": pid = ["flora_broad3", "flora_broad2", "flora_oak"][rng.randi() % 3]
 						"autumn": pid = ["flora_maple1", "flora_maple2", "flora_ginkgo1"][rng.randi() % 3]
 					break
-			_tree(pid, Vector3(px, y - 0.25, pz), rng.randf_range(1.0, 1.7) * (1.0 - 0.35 * smoothstep(y1 - 40.0, y1, y)), rng, 0.03, Color())
+			_tree(pid, Vector3(px, y - 0.25, pz), rng.randf_range(1.0, 1.7) * (1.0 - 0.35 * smoothstep(y1 - 40.0, y1, y)), rng, 0.03, Color(),Vector2.ZERO,MP.streams.submerged(px,pz))
 		x += step
 
 
@@ -1277,7 +1401,7 @@ func _attach() -> void:
 			mi.position = Vector3(float(m.x), lerpf(float(m.y0) + 3.0, float(m.y1), f), float(m.z))
 			root.add_child(mi)
 	if _wonders:
-		_wonders.attach(root, mat, noise, stats)
+		_wonders.attach(root, body, mat, noise, stats)
 	stats["near_tris"] = tris
 	stats["groups"] = _groups.size()
 	stats["instances"] = ninst

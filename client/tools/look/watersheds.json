@@ -1,0 +1,20 @@
+[
+ {"name":"head","cam":[1435,117,-559],"look":[1448,113,-554],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"cleft","cam":[1469,108,-542],"look":[1449,106,-556],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"basin","cam":[1478,8,-555],"look":[1459,13,-555],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"pond","cam":[828,154,-1055],"look":[831,150,-1064],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"islejet","cam":[834,150,-1084],"look":[829,149,-1074],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"creek","cam":[91,100,-671],"look":[84,101,-682],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"crag","cam":[-293,105,-733],"look":[-300,100,-759],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"shore","cam":[-1036,10,614],"look":[-1046,16,587],"abs":true,"hour":14.4,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"crown","cam":[44,299,-776],"look":[24,295,-804],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"flowers","cam":[104,92,-632],"look":[96,89,-642],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"brook","cam":[-1042,54,575],"look":[-1046,51,584],"abs":true,"hour":14.4,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"pillar","cam":[944,88,-1051],"look":[906,90,-1035],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64},
+ {"name":"ford","cam":[1399.5,116,-553],"look":[1406,113.8,-558],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64,"hero":[1396.8,114,-552],"wait":60},
+ {"name":"slabs","cam":[-1045,53.35,568.4],"look":[-1049,51.25,572],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64,"hero":[-1045,52,566],"wait":60},
+ {"name":"crest","cam":[25,309.92,-802],"look":[42,303,-807],"abs":true,"hour":10.1,"wtime":12.3,"weather":{"cover":0.24,"rain":0},"fov":64,"hero":[22,308,-803],"wait":48},
+ {"name":"frogs","cam":[93,89.49,-634.1],"look":[93,89.05,-631.05],"abs":true,"hour":14,"wtime":12.3,"weather":{"cover":0.74,"rain":0.37},"fov":62,"hero":[99,89.94,-630],"wait":72},
+ {"name":"moths","cam":[829.7,151.64,-1063],"look":[833.1,151.44,-1060],"abs":true,"hour":19.45,"wtime":12.3,"weather":{"cover":0.18,"rain":0},"fov":66,"hero":[829,152,-1066],"wait":72},
+ {"name":"birds","cam":[6,316,-828],"look":[24,319,-804],"abs":true,"hour":9.5,"wtime":12.3,"weather":{"cover":0.18,"rain":0},"fov":68,"hero":[24,308.23,-804],"wait":72}
+]

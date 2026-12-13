@@ -28,6 +28,7 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform bool has_field = false;
+uniform vec4 map_snow = vec4(0.0,0.0,0.0,1e9);
 uniform vec4 field_rect = vec4(-2560.0, -2560.0, 5120.0, 5120.0);
 // the flooded trial lake (World.set_flooded → Look.grass_flood): the bake's height patch over the field's dry heights,
 // its samples 2 m apart from flood_rect.xy, flood_rect.zw = 2 m x the sample counts; zw 0 while the land is dry
@@ -232,6 +233,12 @@ void vertex() {
 	amt *= (1.0 - smoothstep(0.35, 1.0, bank)) * smoothstep(0.25, 0.5, gh)
 		* (1.0 - (1.0 - smoothstep(sand_l + 0.3, sand_l + 1.5, gh)) * smoothstep(30.0, 60.0, river))
 		* (1.0 - smoothstep(0.17, 0.27, slope + (n2 - 0.5) * 0.12));
+	// Match the patchy upper limit on the Frostwatch. The last turf
+	// gives way to cushion plants below the wind-scoured rock.
+	if (gh > map_snow.w - 42.0) {
+		float alpine = 1.0 - smoothstep(map_snow.z*0.8,map_snow.z,length(root-map_snow.xy));
+		amt *= 1.0 - alpine * smoothstep(map_snow.w-42.0,map_snow.w-12.0,gh+(n2-0.5)*12.0);
+	}
 	// forest floor under the established crowns (web woodFloor): thinner, shorter, darker blades
 	float wood = 0.0;
 	if (has_wood && has_field)

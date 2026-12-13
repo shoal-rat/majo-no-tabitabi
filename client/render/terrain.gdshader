@@ -274,6 +274,7 @@ void fragment() {
 	vec3 cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec2 pixel = fwidth(xz);
 	float px = max(length(dFdx(xz)), length(dFdy(xz)));
+	float face_px = max(length(dFdx(v_wp)), length(dFdy(v_wp)));
 	float n1 = mv_fbm4(look_noise, xz / 23.0);
 	float n2 = mv_fbm4(look_noise, xz / 6.1 + 0.37);
 	float nb = mv_fbm4(look_noise, xz / 97.0 + 0.71);
@@ -560,7 +561,7 @@ void fragment() {
 		float bh = tr_h21(vec2(bid, 3.1) * 13.7), bh0 = tr_h21(vec2(bid - 1.0, 3.1) * 13.7);
 		float lf = 1.0 - smoothstep(0.06, 0.25, fw_sy);
 		float steep_j = smoothstep(0.32, 0.6, slope);
-		float aa = px + 1e-3;
+		float aa = face_px + 1e-3;
 		vec3 tint = vec3(1.0);
 		// In the map bake the four tints are scree, karst, tepui and chalk.
 		// Use their existing feathered masks so ordinary ground is unchanged.
@@ -651,13 +652,46 @@ void fragment() {
 		}
 		rc = mix(rc, rc * vec3(0.4, 0.43, 0.42), wetf * 0.85);
 		rc = mix(rc, ROCK_MOSS * 0.9, wedge * smoothstep(0.4, 0.6, zB.g) * 0.6);
+		// Tilted cleavage on the alpine faces, low dipping sandstone
+		// benches on the table and thin, near-horizontal chalk beds.
+		// World y remains a separate coordinate even on a sheer wall.
+		float site_rock = max(max(region.x,region.y),max(region.z,region.w));
+		float bevel = 0.0;
+		if (site_rock > 0.001) {
+			float dip = dot(xz,vec2(0.39,-0.27)) * (0.072+region.x*0.88+region.y*0.36);
+			float seam_y = h + dip + (zB.b-0.5)*0.45 + (zA.r-0.5)*3.2;
+			float pitch = 2.73+region.x*1.63+region.z*1.55-region.w*0.92;
+			float bed = seam_y / pitch + 0.145*sin(seam_y*0.69+zA.g*4.3);
+			float split = (fract(bed)-0.5)*pitch;
+			float widths = smoothstep(0.2,0.72,zB.r*0.68+0.32*jt.z);
+			float flake = (1.0-smoothstep(0.026,0.12+aa*0.7,abs(split)))*widths;
+			float facing = smoothstep(0.08,0.48,v_wn.y);
+			float weight = site_rock * (1.0-talus*0.85) * (1.0-0.63*facing);
+			float ledge = (1.0-smoothstep(0.04,0.17+aa,abs(split-0.19))) * widths;
+			float fossil = smoothstep(0.5,0.72, zA.b*0.38 + zB.b*0.32 + tr_h21(vec2(floor(bed),4.7))*0.30);
+			float fine = 1.0-smoothstep(0.16,0.83,aa);
+			bevel = weight * fine * (ledge-0.91*flake);
+			rc *= 1.0 + weight*(0.14*fossil - 0.105 + fine*(0.19*ledge-0.54*flake));
+			// A second set of fractures terminates against the bedding.
+			float tilt = dot(xz,vec2(0.86,0.71)) + 0.32*h + 0.48*zB.a + 0.51*zA.r;
+			float crack = abs(fract(tilt*0.51+floor(bed)*0.34)-0.5);
+			float fleck = (1.0-smoothstep(0.005,0.023+aa*0.45,crack))*smoothstep(0.32,0.66,zB.g);
+			rc *= 1.0-weight*fine*fleck*0.42;
+			float rust = region.z*smoothstep(0.32,0.76,zB.g)*(1.0-wetf);
+			rc *= mix(vec3(1.0),vec3(1.36,0.93,0.75),rust*0.71);
+			float fern = max(region.y,region.z)*smoothstep(0.20,0.62,v_wn.y+ledge*0.48)
+				* smoothstep(0.32,0.61,zB.b+0.09*wedge);
+			rc = mix(rc, mix(vec3(0.048,0.17,0.091),vec3(0.27,0.39,0.094),zB.r),fern*0.78);
+			float splash = smoothstep(-0.15,0.32,h)*(1.0-smoothstep(1.2,3.8,h+zB.g*1.8));
+			rc = mix(rc,vec3(0.079,0.139,0.087)+0.15*rc,region.w*splash*0.76);
+		}
 		// hanging roots and vines under the floating isles (v_col.r)
 		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.35, 0.65, zB.g)), 1.0 - v_col.r);
 		rc *= tint * mix(1.0, 0.62 + 0.47 * v_col.a, outcrop);
 		// normals: the facets turn a little about the vertical, ledges tip up, recesses down
 		float ang = (jt.z - 0.5) * 0.6 * steep_j;
 		vec3 rn = vec3(v_wn.x * cos(ang) - v_wn.z * sin(ang), v_wn.y, v_wn.x * sin(ang) + v_wn.z * cos(ang));
-		rn = normalize(rn + vec3(0.0, 1.5, 0.0) * lip - vec3(0.0, 0.6, 0.0) * under);
+		rn = normalize(rn + vec3(0.0, 1.5, 0.0) * lip + vec3(0.0,0.81*bevel,0.0) - vec3(0.0, 0.6, 0.0) * under);
 		rock_n = (rn - v_wn) * rock;
 		c = mix(c, rc, rock);
 	}
@@ -678,11 +712,34 @@ void fragment() {
 			float gust = dot(v_wn.xz, vec2(0.094,-0.084));
 			float chute = (flake.r - 0.5) * 0.49 + (g1 - 0.5) * 0.23 + (n2 - 0.5) * 0.09;
 			float crest = smoothstep(line - 4.0, line + 85.0, h);
-			float ledge = smoothstep(0.24, 0.34, v_wn.y + chute + gust + 0.26 * crest);
-			float glacial = above * max(ledge, 0.96 * smoothstep(line + 68.0, line + 104.0, h));
+			float ledge = smoothstep(0.31, 0.44, v_wn.y + chute + gust + 0.14 * crest);
+			float glacial = above * ledge;
+			// Dark fractured ribs between wind-packed cornices. The highest
+			// point still carries snow on top, not down every exposed face.
+			float shelf = smoothstep(0.18,0.52,v_wn.y + chute + gust);
+			float cuts = sin(dot(xz,vec2(0.65,-0.49)) + h*0.38 + flake.r*5.2);
+			float scour = smoothstep(-0.72,0.22,cuts+0.58*gust) * (1.0-shelf);
+			glacial *= 1.0 - 0.94*scour;
+			lie *= 1.0 - 0.72*scour;
+			float strata = smoothstep(0.33,0.69,flake.g+0.21*(flake.a-0.5)+0.127*cuts);
+			float wall = above * (1.0 - smoothstep(0.31,0.71,v_wn.y));
+			vec3 shale = mix(vec3(0.083,0.123,0.21),vec3(0.32,0.36,0.47),strata);
+			c = mix(c,shale*(0.76+0.38*flake.b),wall*(0.62+0.28*scour));
+			// Broken dipping seams and finer wind-driven rime. Only sample at
+			// walking distance on the upper headwall.
+			if (above > 0.02 && dist < 104.0) {
+				vec4 grain = tr_face(look_noise, v_wp, wxz, aw.y, vec2(0.41,0.23));
+				float near_k = above * (1.0-smoothstep(38.0,104.0,dist)) * (1.0-smoothstep(0.037,0.133,face_px));
+				float joint = abs(fract(0.47*flake.g+0.124*grain.g+0.089*h+dot(xz,vec2(-0.19,0.23)))-0.5);
+				float seam = (1.0-smoothstep(0.002,0.026,joint))*smoothstep(0.21,0.49,grain.r);
+				c *= 1.0 + near_k*(0.19*(grain.g-0.5) - 0.28*seam);
+				rock_n += (grain.rgg-0.5)*0.099*near_k;
+				glacial *= 1.0-0.24*wall*near_k*smoothstep(0.46,0.61,grain.r);
+			}
 			map_snow_k = clamp(max(lie, glacial), 0.0, 1.0);
-			vec3 ice = mix(vec3(0.42,0.68,0.9), vec3(0.94,0.98,1.0), smoothstep(0.06,0.52,v_wn.y + 0.46 * crest + chute));
-			c = mix(c, ice * (0.93 + 0.1 * n3), map_snow_k);
+			vec3 ice = mix(vec3(0.42,0.68,0.9), vec3(0.94,0.98,1.0), smoothstep(0.06,0.52,v_wn.y + 0.22 * crest + chute));
+			ice = mix(ice*vec3(0.57,0.73,0.97), ice, smoothstep(0.08,0.67,v_wn.y+0.23+chute-scour*0.31));
+			c = mix(c, ice * (0.91 + 0.13 * flake.b), map_snow_k);
 			rock_n *= 1.0 - map_snow_k;
 		}
 	}

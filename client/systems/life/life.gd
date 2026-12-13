@@ -122,6 +122,12 @@ func set_enabled(on: bool) -> void:
 		clear()
 
 
+## A nearby, reachable nature observation at the current altitude.
+func field_site(pos: Vector3):
+	var m = modules.get("small")
+	return m.refuges.lookup(pos,true) if m and enabled else null
+
+
 func spawn(id: String, x: float, z: float, force := false):
 	var s = modules.get("small")
 	return s.spawn(id, x, z, force) if s and s.has_method("spawn") else null

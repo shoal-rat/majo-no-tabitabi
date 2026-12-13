@@ -40,6 +40,8 @@ var _cairn_h: Array = []
 var _scan_t := 0.0
 var _perch_t := 0.0
 var _next_chime := 0.0
+var _watching := ""
+var _linger := 0.0
 var _time := 0.0
 var _x := Transform3D()
 var _local := {}                    # state when no save system exists (tests of a bare system)
@@ -81,6 +83,7 @@ func setup() -> void:
 func start(_loaded := false) -> void:
 	var w := wstate()
 	roads.start(w)
+	_reset_watch()
 	_next_chime = 0.0
 	for s in star_list:
 		_show_star(s, not w.stars.has(s.id))
@@ -577,6 +580,8 @@ func _process(dt: float) -> void:
 	var P = G.sys("player")
 	var sv = G.sys("save")
 	var playing: bool = G.mode == "play" and P != null and "pos" in P and not P.dead and (sv == null or sv.started)
+	if not playing:
+		_reset_watch()
 	if playing:
 		var pp: Vector3 = P.pos
 		var py := pp.y + 0.9
@@ -596,11 +601,14 @@ func _process(dt: float) -> void:
 			var W = G.sys("world")
 			var w := wstate()
 			if roads.scan(pp, w):
+				_reset_watch()
 				markers_dirty = true
 				if _time >= _next_chime:
 					_next_chime = _time + 5.0
 					_sfx("bell_small", {"vol":0.33, "pitch":1.16})
 					_toast(G.t("chart.heard", {"name":G.t("chart.hint"+str(roads.last_family))}), {"icon":"journal", "dur":2.8})
+			else:
+				_observe(pp,w,absf(float(P.speed)),not P.grounded or P.on_broom or P.gliding)
 			if W:
 				var gy: float = W.height_at(pp.x, pp.z)
 				for e in lms:
@@ -612,6 +620,40 @@ func _process(dt: float) -> void:
 			_check_perches(P)
 	if puzzles:
 		puzzles.update(dt, playing, cam)
+
+
+func _reset_watch() -> void:
+	_watching = ""
+	_linger = 0.0
+
+
+## A quiet pause on foot reveals nearby, already existing stars. No
+## pickup, new currency, route requirement or change to star counts.
+func _observe(pos: Vector3, w: Dictionary, speed: float, flying: bool) -> void:
+	if flying or speed > 1.15:
+		_reset_watch()
+		return
+	var life = G.sys("life")
+	var site = life.field_site(pos) if life and life.has_method("field_site") else null
+	if not site or w.seen.has(site.key):
+		_reset_watch()
+		return
+	if _watching != site.key:
+		_watching = site.key
+		_linger = 0.0
+		return
+	_linger += 0.3
+	if _linger < 1.8 or _time < _next_chime:
+		return
+	w.seen[site.key] = 1
+	_reset_watch()
+	var n := sight_from(site.at,site.reach,{"silent":true})
+	var line := G.t("client.field."+str(site.id))
+	if n > 0:
+		line += G.t("client.field.sighted",{"n":n})
+	_next_chime = _time+5.0
+	_sfx("bell_small",{"vol":0.27,"pitch":1.27})
+	_toast(line,{"icon":"journal","dur":5.0})
 
 
 # ---- helpers ------------------------------------------------------------------------------------------------------

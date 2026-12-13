@@ -133,6 +133,7 @@ class Agent:
 
 
 class Group:
+	var home_id := ""
 	var def                       # small_kinds.gd Def
 	var x := 0.0
 	var y := 0.0
@@ -669,6 +670,10 @@ func circle_init(g: Group, sp: Sp, n0: float, n1: float, r0: float, r1: float, h
 	g.R = rnd(r0, r1)
 	g.H = rnd(h0, h1)
 	g.base = maxf(ground(g.x, g.z), 0.0)
+	if not g.home_id.is_empty():
+		g.base = g.spot_y
+		g.H = 10.0 if g.home_id == "summit" else 6.4
+		g.R = 15.0 if g.home_id == "summit" else 11.5
 	var n := maxi(1, roundi(rnd(n0, n1) * maxf(0.6, tier)))
 	for i in n:
 		var a := bird_agent(sp, 0.0, 0.0, 0.0)
@@ -693,6 +698,9 @@ func circle_update(g: Group) -> void:
 	var w := wind_g(g, g.x, g.base + g.H, g.z)
 	g.x += w.x * dt * 0.15   # thermals drift with the wind
 	g.z += w.z * dt * 0.15
+	if not g.home_id.is_empty():
+		g.x = damp(g.x,g.spot_x,0.28,dt)
+		g.z = damp(g.z,g.spot_z,0.28,dt)
 	for a in g.agents:
 		a.ang += dt * (sp.speed / a.rr) * a.dir
 		var tx := g.x + sin(a.ang) * a.rr
@@ -824,6 +832,8 @@ func insect_init(g: Group, sp: Sp, n0: float, n1: float, how: int) -> void:
 		a.amp = sp.amp
 		a.glow = sp.glow
 		var r := rnd(0.4, 1.1) if how == H_ORBIT else (rnd(1.0, 4.0) if how == H_DART else rnd(0.5, 4.0))
+		if not g.home_id.is_empty():
+			r = minf(r,1.9)
 		var an := rnd(0.0, TAU)
 		a.ax = g.x + (0.0 if how == H_ORBIT else sin(an) * r)
 		a.az = g.z + (0.0 if how == H_ORBIT else cos(an) * r)
@@ -900,6 +910,8 @@ func insect_update(g: Group) -> void:
 					a.rx = a.x + rnd(-0.6, 0.6)
 					a.rz = a.z + rnd(-0.6, 0.6)
 					a.ry = ground(a.rx, a.rz)
+					if not g.home_id.is_empty():
+						a.ry = maxf(a.ry,g.spot_y)
 			if a.resting:
 				tx = a.rx
 				tz = a.rz
@@ -914,6 +926,10 @@ func insect_update(g: Group) -> void:
 				k = 2.5
 		var d := steer(a, tx + a.ox + w.x * light_k, ty + a.oy, tz + a.oz + w.z * light_k, speed, k, 3.0)
 		var gy := ground_a(a, a.x, a.z, 0.15)
+		if not g.home_id.is_empty():
+			# The islands float over sea level. The terrain alone would
+			# put a resting insect a hundred metres below its spring.
+			gy = maxf(gy,g.spot_y + (0.86 if g.home_id.begins_with("isle_") else 0.0))
 		if a.y < gy + 0.12:
 			a.y = gy + 0.12
 		if how == H_DART and a.y < 0.15 and gy < 0.0:
@@ -1046,6 +1062,8 @@ func frog_init(g: Group, sp: Sp) -> void:
 		var a := agent(FROG, sp, g.x + rnd(-2.0, 2.0), 0.0, g.z + rnd(-2.0, 2.0))
 		a.size = sp.size * rnd(0.85, 1.2)
 		a.pa = pack(offset_hsl(sp.a, rnd(-0.03, 0.03), 0.0, rnd(-0.05, 0.05)))
+		if g.home_id == "tarn":
+			a.z = g.z + rnd(0.03,0.45)
 		a.y = ground(a.x, a.z)
 		if a.y < 0.02:
 			a.x = g.x
@@ -1064,7 +1082,7 @@ func frog_update(g: Group) -> void:
 			a.t -= dt
 			if a.t <= 0.0 and sqrt((px - g.x) * (px - g.x) + (pz - g.z) * (pz - g.z)) > 9.0:
 				a.x = g.x + rnd(-1.5, 1.5)
-				a.z = g.z + rnd(-1.5, 1.5)
+				a.z = g.z + (rnd(0.03,0.45) if g.home_id == "tarn" else rnd(-1.5,1.5))
 				if ground(a.x, a.z) > 0.02:
 					a.y = ground(a.x, a.z)
 					a.state = SIT
@@ -1123,8 +1141,17 @@ func frog_update(g: Group) -> void:
 			a.hx1 = a.x + sin(dir) * len
 			a.hz1 = a.z + cos(dir) * len
 			var gy := ground(a.hx1, a.hz1)
+			if g.home_id == "tarn":
+				# Small hops stay on land, a scare sends the frog back
+				# into the shallows even after wandering up the beach.
+				a.hx1 = clampf(a.hx1,g.x-2.36,g.x+2.36)
+				a.hz1 = g.z-1.42 if into else clampf(a.hz1,g.z,g.z+0.93)
+				gy = ground(a.hx1,a.hz1)
 			a.into = into or gy < -0.05
-			a.hy1 = surface(a.hx1, a.hz1) - 0.05 if a.into else gy
+			a.hy1 = gy
+			if a.into:
+				var level := g.spot_y if g.home_id == "tarn" else surface(a.hx1,a.hz1)
+				a.hy1 = level - 0.05
 			a.yaw = dir
 
 

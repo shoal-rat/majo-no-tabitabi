@@ -14,6 +14,32 @@ again and fade out when she leaves. Purely visual: no colliders, no save state, 
 | `systems/life/small_lit.gdshaderinc` | the look's toon light for the lit bodies + colour unpacking |
 | `systems/life/small_bird.gdshader`, `small_insect.gdshader`, `small_frog.gdshader`, `small_fish.gdshader`, `small_jelly.gdshader` | wing / leg / neck / tail / bell motion from per-instance data |
 
+## Local wildlife at the landmarks
+
+`small_sites.gd` derives nine habitats from the same pools, stream
+stations, summit, arch and waytree used by the world builder. On the
+0.35 s population tick, at most one local group is requested. It shares
+the five existing draw pools, tier caps, avoidance and fade behaviour.
+The active radius is 39 m on the ground and 126 m for circling birds.
+The more precise [field stops](wilds.md) only count when standing near
+a particular feature.
+
+| Habitat | Day | Evening and night |
+| --- | --- | --- |
+| Summit and arch | Eagles and gulls, respectively | Roost |
+| Tarn | Dragonflies | Frogs |
+| Frost bench | Butterflies | Rest |
+| Island springs and tepui fork | Dragonflies | Glowmoths |
+| Chalk divide | Butterflies | Glowmoths |
+| Waytree | Bees | Glowmoths |
+
+Day lasts from 6.4 to 18.4 world hours. Rain at 0.25 brings frogs out
+on the tarn shore. Above 0.32 the local insects shelter and above 0.73
+the resident birds leave. Frogs hop toward the shallows when startled.
+The island springs supply a height floor for resting insects over the sea.
+These are transient visible groups. They have no persistent population
+or loot. `test_watersheds` exercises both shifts, rain and altitude.
+
 ## How it works
 
 - **Manager** (web `manage` / `trySpawn`, every 0.35 s). Groups further than their `keep` distance start leaving;
