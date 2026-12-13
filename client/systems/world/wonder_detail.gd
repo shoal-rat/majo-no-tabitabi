@@ -433,7 +433,7 @@ func _tide_pool(g: Batch, foot: Vector3, out: Vector3, r: float) -> void:
 
 ## A wet, broken red escarpment beneath an unbroken green summit. The
 ## overhanging gardens are densest where the lip drains into the fall.
-func _table(w) -> void:
+func _table(w, rise: float) -> void:
 	var center := Vector3(1296,0,-575)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 94451
@@ -442,7 +442,7 @@ func _table(w) -> void:
 		var d := Vector3(sin(k * TAU / n),0,cos(k * TAU / n))
 		var a := center + d * 59.0
 		var b := center + d * 184.0
-		var p := _edge(w,a,b,108.0)
+		var p := _edge(w,a,b,108.0 + rise)
 		if not p.is_finite() or (p.x > 1400 and absf(p.z + 554) < 17.0):
 			continue
 		var g := _batch("mesa", p)
@@ -455,7 +455,7 @@ func _table(w) -> void:
 		if k % 3:
 			_trail(g, rim + d * 1.5, d, r * g.jitter(1.6,3.3), false)
 		for j in (1 if low else 3):
-			var q := _edge(w,a,b, 90.0 - j * 26 + 8.0 * sin(k * 0.4 + j))
+			var q := _edge(w,a,b, (90.0 - j * 26 + 8.0 * sin(k * 0.4 + j)) * (1.0 + rise / 114.0))
 			if not q.is_finite() or w.ground_normal(q.x,q.z).y > 0.26:
 				continue
 			var scale := r * g.jitter(0.45,0.78)
@@ -470,7 +470,7 @@ func _table(w) -> void:
 		var sign_x := -1.0 if k % 2 else 1.0
 		var z := -561.6 + (x-1374.6) * 0.098 + (rng.randf_range(2.9,6.1) + 10.1 * smoothstep(1439.0,1449.0,x)) * sign_x
 		var p := _ground(w,Vector3(x,0,z))
-		if p.y < 111.0:
+		if p.y < 111.0 + rise:
 			continue
 		var g := _batch("mesa",p,true)
 		g.mass(p, g.jitter(0.41,1.41), g.jitter(0.24,0.88), FERN if k % 2 else Color("865549"), k % 2 == 1)
@@ -689,4 +689,4 @@ func ground(w, data: Dictionary) -> void:
 					_buttresses(w,Vector3(sn.x,0,sn.z),data.summit)
 	for s: Dictionary in data.get("streams", []):
 		if s.id == "tepui_brook":
-			_table(w)
+			_table(w, float(s.get("rise", 0.0)))

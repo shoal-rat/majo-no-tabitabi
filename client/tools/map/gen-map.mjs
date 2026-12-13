@@ -2,7 +2,7 @@
 // Round-20 landforms (docs/systems/map-design.md): the height patch and the landform list, from the baked world.
 //   node tools/map/gen-map.mjs [--preview=<dir>]
 // Reads assets/world (heights, colliders, anchors, placements, water), data/wilds_sites.json, data/story/**, data/gen/
-// camps.json; writes data/map/patch.bin (zlib: per region int16 height deltas in cm, row = z) and data/map/landforms.json
+// camps.json; writes data/map/patch.bin (zlib: per region int16 or int32 height deltas in cm, row = z) and data/map/landforms.json
 // (regions, towers, knobs, stacks, arch, bridge, isles, falls, pools, mist, boulders, tint / snow zones, LOD tiles).
 // Deterministic: same bake in, same bytes out. The game applies both at load (systems/world/map_patch.gd, landforms.gd).
 // Every gameplay point (story anchors and places, wilds sites, placements, camps, structure colliders, roads, rivers,
@@ -91,6 +91,7 @@ for (const it of rd(path.join(WD, 'placements.json')).items) {
 }
 const wilds = rd(path.join(ROOT, 'data/wilds_sites.json'));
 for (const [k, r] of [['stars', 6], ['cairns', 8], ['puzzles', 14]]) for (const s of wilds[k]) {
+	if (s.id === 'pk_northmoor') continue; // follows the raised plateau in Wilds._build_stars
 	const p = s.pos || s.p || s.at;
 	if (Array.isArray(p)) discs.push([p[0], p.length > 2 ? p[2] : p[1], r, 'wilds:' + s.id]);
 }
@@ -425,7 +426,7 @@ let FROST = null;   // the Frostwatch's couloirs and snow line, for the snow mas
 	const surf = g.grid((x, z, old, a, b) => {
 		const k = b * g.nx + a;
 		let h = Math.max(ped[k], M[k]);
-		if (h > 296) h = 296 + 34 * Math.tanh((h - 296) / 34);   // the summit stays under 330 m without a flat top
+		if (h > 296) h = 296 + 34 * Math.tanh((h - 296) / 34);   // round off the erosion model before rescaling to local relief
 		if (S[k] > ped[k]) h = Math.max(h, ped[k] + (S[k] - ped[k]) * keepF(k) + 1.6 * (ridged(x, z, 1 / 11) - 0.5) - 0.6);
 		if (SF[k] > ped[k]) {   // concave: ~37 deg under the apex easing to the meadow at the toe, ribbed
 			const e = SF[k] - ped[k], e2 = e * Math.min(1, Math.sqrt(e / 40)) * keepF(k);
@@ -631,8 +632,11 @@ const T = L.towers;
 // 3  the Moor Tepui: the round mound turned table mountain; buttresses, slot gullies, its fall into the bay (Roraima)
 // =====================================================================================================================
 {
-	const g = new Reg('tepui', 1080, 1520, -770, -420);
+	const g = new Reg('tepui', 814, 1520, -784, -338);
 	const X0 = 1296, Z0 = -575, ROT = 0.25, TOP = 114.6;
+	// Kukenán's single drop is measured to the water, from the main
+	// outlet rather than the high point of the tabletop.
+	const rise = 674 - 112.9;
 	const GULLY = [0.35, 1.45, 2.4, 3.3, 4.6, 5.5].map((a, k) => [a + (hash2(k, 41) - 0.5) * 0.3, 0.018 + 0.012 * hash2(k, 43), 0.08 + 0.06 * hash2(k, 47)]);
 	const shape = (x, z) => {
 		const c = Math.cos(ROT), s = Math.sin(ROT), u = ((x - X0) * c + (z - Z0) * s) / 150, v = (-(x - X0) * s + (z - Z0) * c) / 92;
@@ -648,30 +652,50 @@ const T = L.towers;
 	const lphi = (x, z) => { const c = Math.cos(ROT), s = Math.sin(ROT); return Math.atan2((-(x) * s + (z) * c) / 92, ((x) * c + (z) * s) / 150); };
 	const phiF = lphi(FD[0], FD[1]);
 	const surf = g.grid((x, z, old) => {
+		// The adjoining beds step down to the west and south. Fold them
+		// around the charcoal camp and the cart path instead of lifting either.
+		const texture = fbm(x, z, 1 / 95, 4) - 0.5;
+		const cracks = fbm(x, z, 1 / 34, 3) - 0.5;
+		const bench = (px, pz, rx, rz, h, slope) => {
+			const u = (x - px) / rx, v = (z - pz - slope * (x - px)) / rz;
+			const dist = (Math.abs(u) ** 3.1 + Math.abs(v) ** 3.1) ** (1 / 3.1) + texture * 0.34 + cracks * 0.14;
+			const lift = 1 - ss(0.83, 1.39, dist) * 0.38 - ss(0.73, 0.92, dist) * 0.62;
+			return lift * (h + texture * 52 + cracks * 12);
+		};
+		const cover = ss(817, 914, x) * ss(-782, -737, z) * (1 - ss(-394, -342, z)) *
+			(1 - ss(1398, 1438, x)) * (1 - ss(-579, -535, z) * (1 - ss(1060, 1128, x)));
+		const slope = Math.max(bench(1085, -656, 216, 92, 515, 0.12), bench(1167, -600, 114, 105, 564, -0.4),
+			bench(1264, -498, 153, 111, 367, 0.15), bench(1371, -466, 67, 93, 229, -0.24));
 		const d = shape(x, z);
 		const dm = (d - 1) * 110;   // metres outside the rim (about)
 		const da = lphi(x - X0, z - Z0) - phiF, gorge = Math.exp(-((Math.atan2(Math.sin(da), Math.cos(da)) / 0.07) ** 2));
 		const top = TOP + 1.4 * (fbm(x, z, 1 / 25) - 0.5) + 0.9 * ss(-14, -2, dm) - 2.5 * gorge * ss(-24, 0, dm);   // the brook's notch
-		if (dm <= 0) return top;
+		if (dm <= 0) return top + rise;
 		const foot = lerp(old + (TOP - old) * 0.3 + 6 * (fbm(x, z, 1 / 20, 2) - 0.5), Math.min(old, -2), gorge);
 		const talus = foot - (dm - 2.5) * (0.8 + 5 * gorge);
-		return dm < 2.5 ? lerp(top, Math.max(foot, old), dm / 2.5) : Math.max(old, talus);
+		const low = dm < 2.5 ? lerp(top, Math.max(foot, old), dm / 2.5) : Math.max(old, talus);
+		// Stepped sandstone walls above a skirt of debris. Keep the two
+		// spillways vertical and taper the apron before the patch seam.
+		const cut = ss(1404, 1436, x);
+		const rim = 1 - ss(0, lerp(11, 2.5, cut), dm);
+		const apron = (1 - cut) * ss(1082, 1128, x) * ss(-766, -712, z) * (1 - ss(-475, -424, z));
+		return Math.max(low + rise * lerp(rim, 1 - ss(0, 56, dm), 0.31 * apron), old + cover * slope);
 	});
 	g.apply(surf, 'set');
 	regs.push(g);
 	// its fall: from the east rim into the arm of the bay, facing the farewell hill where the journey starts
 	const dir = FD;
-	const lp = lip(X0, Z0, dir[0], dir[1], TOP - 4);
+	const lp = lip(X0, Z0, dir[0], dir[1], TOP + rise - 4);
 	if (lp) {
 		const l = Math.hypot(dir[0], dir[1]), ox = dir[0] / l, oz = dir[1] / l;
 		let s = 0; while (s < 60 && hAt(lp[0] + ox * s, lp[1] + oz * s) > 0.6) s += 1;
 		L.falls.push({ id: 'tepui_fall', top: [r1(lp[0]), r1(hAt(lp[0], lp[1])), r1(lp[1])], bottom: [r1(lp[0] + ox * (s + 3)), 0, r1(lp[1] + oz * (s + 3))], w: 30, spray: 3, out: [r1(ox), r1(oz)],
 			strands: [[-5, 0.62], [9, 0.3, 3]], breakup: 0.68 });   // r21: two strands, a sheet most of the way (reads from the farewell hill)
-		L.streams.push({ id: 'tepui_brook', pts: [[r1(X0 - 20), r1(Z0 + 6)], [r1((X0 - 20 + lp[0]) / 2 + 12), r1((Z0 + 6 + lp[1]) / 2)], [r1(lp[0]), r1(lp[1])]], w: 3 });
+		L.streams.push({ id: 'tepui_brook', rise, pts: [[r1(X0 - 20), r1(Z0 + 6)], [r1((X0 - 20 + lp[0]) / 2 + 12), r1((Z0 + 6 + lp[1]) / 2)], [r1(lp[0]), r1(lp[1])]], w: 3 });
 	}
 	// dark sandstone (Roraima): black algae streaks down the whole wall, softer joints
 	L.tint.push({ x: X0, z: Z0, r: 190, col: [0.74, 0.6, 0.52], style: [1.0, 0, 0.6, 0.6] });
-	L.flora.push({ id: 'tepui_top', x: X0, z: Z0, rx: 150, rz: 120, y0: 108, y1: 125, slope: 0.4, density: 1 / 85,
+	L.flora.push({ id: 'tepui_top', x: X0, z: Z0, rx: 150, rz: 120, y0: 108 + rise, y1: 125 + rise, slope: 0.4, density: 1 / 85,
 		kinds: { pine: 0.35, broadleaf: 0.45, autumn: 0.2 }, seed: 303, clump: 1 });
 }
 
@@ -732,7 +756,7 @@ const T = L.towers;
 	// the arch: a buttress the sea has cut through (a leg on the wall, an outer pier, the lintel between)
 	{
 		const ax = -852, az = zeAt(-852) - 2, bx = -870, bz = zeAt(-870) + 52;
-		L.arches.push({ id: 'cliff_arch', a: [ax, r1(hAt(ax, az)), r1(az)], b: [bx, 0, r1(bz)], top: 44, width: 15, hole: [24, 27], seed: 77 });
+		L.arches.push({ id: 'cliff_arch', a: [ax, r1(hAt(ax, az)), r1(az)], b: [bx, 0, r1(bz)], top: 44, width: 15, hole: [30, 27], seed: 77 });
 	}
 	// fallen blocks along the foot and on the platform
 	for (let x = -1160; x < -800; x += 3) {
@@ -755,7 +779,91 @@ const T = L.towers;
 	const g = new Reg('waytree', 1560, 1720, -400, -280);
 	g.apply(g.grid((x, z, old) => old + 11 * Math.exp(-((x - 1640) ** 2 + (z + 318) ** 2) / 38 ** 2)), 'set');
 	regs.push(g);
-	L.trees.push({ id: 'waytree', x: 1640, z: -318, scale: 3.6, kind: 'broadleaf', seed: 5 });
+	L.trees.push({ id: 'waytree', x: 1640, z: -318, scale: 1.44, height_scale: 1.2, kind: 'broadleaf', seed: 5 });
+}
+
+// Surveyed local relief, in metres. Lay it over the erosion model after choosing
+// the watercourses, so changing a headwall doesn't move the mouth of a river.
+{
+	const g = FROST.g, peak = L.summit, lip = L.falls.find(f => f.id === 'frost_fall').top;
+	const crest = L.pools.find(p => p.id === 'frost_tarn').level + 1000;
+	const head = 431;  // 300 m to the first bench, not to the tarn behind it
+	const ceiling = hAt(peak.x, peak.z);
+	// Limestone bedding planes extend out from the summit in three directions.
+	// Use a long asymmetric ramp on the north side and a cirque to the south.
+	// The slabs are wider than individual pinnacles, with a second series of
+	// shorter spurs between them. The gentle approach to the tarn stays clear.
+	const originalZ = peak.z;
+	peak.z -= 188;
+	const spurs = [
+		[peak.x, peak.z, crest, 2.18, 2.38, -0.25], [-192, -1036, 823, 2.7, 3.1, 0.41],
+		[241, -933, 790, 2.52, 2.91, -0.33], [367, -878, 571, 2.88, 3.6, 0.18],
+		[-113, -838, 610, 3.4, 3.08, -0.44], [118, -820, 534, 2.16, 3.27, 0.28],
+	];
+	const rock = g.grid((x, z, old) => {
+		const west = -418 + 159 * ss(-1020, -865, z);
+		const mask = ss(west, west + 100, x) * (1 - ss(397, 546, x)) * ss(-1214, -1115, z);
+		if (mask === 0 || z > -666) return old;
+		const ridge = fbm(x, z, 1 / 140, 4) - 0.5;
+		const fault = fbm(x + 271, z * 0.63, 1 / 50, 3) - 0.5;
+		const crag = (fbm(x + 405, z, 1 / 24, 2) - 0.5);
+		const warp = ss(6, 96, Math.hypot(x - peak.x, z - peak.z));
+		const u = x + (ridge * 83 + fault * 26) * warp, v = z + (fault * 39 + ridge * 24) * warp;
+		let flank = 0;
+		for (const [px, pz, y, a, b, tilt] of spurs) {
+			const dx = u - px, dz = v - pz;
+			const loss = Math.abs(dx + dz * tilt) * a + Math.abs(dz - dx * tilt) * b;
+			flank = Math.max(flank, y - loss);
+		}
+		const wall = ss(-835, -700, z);
+		const basin = 1 - ss(50, 215, Math.abs(x - 75));
+		const edge = ss(-792 + (1 - basin) * 31, -678 - 23 * basin, z + 24 * ridge);
+		flank += (ridge * 130 + fault * 72 + crag * 22) * warp;
+		flank -= 104 * wall * basin;
+		const sx = peak.x + (x - peak.x) / 1.93;
+		const sz = originalZ + (z - peak.z) / (z < peak.z ? 1.67 : 3.28);
+		const spine = clamp((hAt(sx, sz) - 136) / (ceiling - 136), 0, 1);
+		const ribs = 90 + (crest - 90) * spine * (1 - 0.39 * wall);
+		const massif = Math.min(crest, Math.max(ribs, flank) + (spine - 1) * 53 * warp);
+		const valley = ss(-725, -712, z) * (1 - ss(19, 57, Math.abs(x - lip[0])));
+		// A descending snowfield feeds the lip rather than a freestanding spire.
+		const cirque = head + (-z - 727) * 0.91 - Math.max(0, Math.abs(x - lip[0]) - 9) * 3.4;
+		const source = lerp(old, cirque, ss(-869, -782, z) * (1 - ss(-731, -716, z)));
+		const shaped = lerp(old, Math.max(old, massif), (1 - edge) * (1 - valley));
+		// Incise a slot the full width of the falling sheet. Lateral runout
+		// increases down the face, so the water stays clear of the buttresses.
+		const t = ss(-729, -710, z);
+		const channel = (1 - ss(8 + 9 * t, 26 + 16 * t, Math.abs(x - lip[0]))) * ss(-754, -733, z) * (1 - ss(-718, -712, z));
+		const shelf = lerp(130.9, head + Math.max(0, -727 - z) * 0.21, 1 - ss(-724, -719, z));
+		return lerp(old, lerp(Math.max(source, shaped), shelf, channel), mask);
+	});
+	g.apply(rock);
+	peak.y = r1(hAt(peak.x, peak.z));
+	lip[1] = r1(hAt(lip[0], lip[2]));
+	FROST.line = L.snow[0].line = 455;
+}
+{
+	// Lower sea stacks stay small. A single isolated needle flanks the arch.
+	const g = regs.find(g => g.name === 'south_cliffs');
+	const brook = L.streams.find(s => s.id === 'cliff_brook');
+	const fall = L.falls.find(f => f.id === 'cliff_fall');
+	// A smaller sea outlet interrupts the cliff. Lower the downstream
+	// stations with the meadow and preserve the divide at the spring.
+	brook.incision = { start: 520, end: 571, depth: 51.12 - 30 };
+	const { start, end, depth } = brook.incision;
+	g.apply(g.grid((x, z, old) => {
+		const bluff = 65.5 * ss(-1034, -973, x) * (1 - ss(-962, -880, x)) * ss(490, 576, z) * ss(1, 45, old);
+		const valley = depth * ss(start, end, z) * (1 - ss(10, 52, Math.abs(x + 1046))) * ss(0, 27, old);
+		return old + bluff - valley;
+	}));
+	fall.top[1] = r1(51.12 - depth);
+	for (const t of L.towers) {
+		if (t.kind === 'stack' && t.x === -905) t.top = 51;
+		if (t.kind !== 'karst' || t.top <= 90 || L.bridges.some(b => b.ta === t.id || b.tb === t.id)) continue;
+		const y = r1(t.top + 132 * ((t.top - 90) / 128) ** 1.35);
+		t.lean = t.lean.map(k => k * (t.top - t.base) / (y - t.base));
+		t.top = y;
+	}
 }
 
 // ---- outputs -------------------------------------------------------------------------------------------------------
@@ -764,19 +872,20 @@ const parts = [];
 let off = 0, maxd = 0, changed = 0;
 const done = new Uint8Array(N * N);   // regions overlap (the tepui's and the bay's): each cell's delta lives in one region
 for (const g of regs) {
-	const d = new Int16Array(g.nx * g.nz);
+	const wide = ['frostwatch', 'tepui', 'pillar_bay'].includes(g.name);
+	const d = wide ? new Int32Array(g.nx * g.nz) : new Int16Array(g.nx * g.nz);
 	for (let b = 0; b < g.nz; b++) for (let a = 0; a < g.nx; a++) {
 		const k = g.idx(a, b);
 		if (done[k]) continue;
 		done[k] = 1;
 		const v = Math.round((H[k] - H0[k]) * 100);
-		if (Math.abs(v) > 32767) throw new Error(`${g.name}: delta ${v} cm does not fit int16`);
+		if (!wide && Math.abs(v) > 32767) throw new Error(`${g.name}: delta ${v} cm does not fit int16`);
 		d[b * g.nx + a] = v;
 		maxd = Math.max(maxd, Math.abs(v));
 		if (Math.abs(v) > 5) changed++;
 	}
 	parts.push(Buffer.from(d.buffer));
-	L.regions.push({ name: g.name, i0: g.i0, j0: g.j0, nx: g.nx, nz: g.nz, offset: off, kept: [...new Set(g.kept)].length });
+	L.regions.push({ name: g.name, i0: g.i0, j0: g.j0, nx: g.nx, nz: g.nz, offset: off, stride: d.BYTES_PER_ELEMENT, kept: [...new Set(g.kept)].length });
 	off += d.byteLength;
 }
 // the Frostwatch's snow mask (4 m, R8): ledges and gentle ground above the line, and the couloirs' floors far below it
@@ -808,7 +917,7 @@ if (FROST) {
 const raw = Buffer.concat(parts);
 const z = zlib.deflateSync(raw, { level: 9 });
 fs.writeFileSync(path.join(OUT, 'patch.bin'), z);
-L.patch = { file: 'patch.bin', format: 'zlib (Godot COMPRESSION_DEFLATE) of int16 little-endian cm deltas, per region, row = z; a cell overlapped by two regions holds its delta in the first', bytes: raw.length };
+L.patch = { file: 'patch.bin', format: 'zlib (Godot COMPRESSION_DEFLATE) of signed little-endian cm deltas (stride 2 or 4), per region, row = z; a cell overlapped by two regions holds its delta in the first', bytes: raw.length };
 // terrain tiles under the landforms keep at least LOD 2 (8 m) at any distance: their silhouettes
 const lod = new Set();
 for (const g of regs) if (g.name !== 'waytree')

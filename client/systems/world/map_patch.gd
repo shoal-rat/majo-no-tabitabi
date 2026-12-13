@@ -1,5 +1,5 @@
 extends RefCounted
-## Round 20's height patch (docs/systems/map-design.md): the regions of data/map/patch.bin (int16 cm deltas, zlib) that
+## Round 20's height patch (docs/systems/map-design.md): the regions of data/map/patch.bin (signed 16/32-bit cm deltas, zlib) that
 ## tools/map/gen-map.mjs writes from the bake, laid on the world's height grid and its data texture at load, before any
 ## terrain tile, heightfield or grass reads them. Everything that stands on the baked ground keeps it (the generator
 ## fades the patch to zero round every gameplay point and structure); flora inside a region is set down on the new
@@ -47,10 +47,15 @@ func load_data() -> bool:
 		var nx := int(r.nx)
 		var nz := int(r.nz)
 		var off := int(r.offset)
+		var stride := int(r.get("stride", 2))
+		if stride not in [2, 4] or nx <= 0 or nz <= 0 or off < 0 or off + nx * nz * stride > raw.size():
+			push_error("[map] invalid height patch region: %s" % str(r.name))
+			return false
 		var d := PackedFloat32Array()
 		d.resize(nx * nz)
 		for k in nx * nz:
-			d[k] = raw.decode_s16(off + 2 * k) * 0.01
+			var cm := raw.decode_s32(off + 4 * k) if stride == 4 else raw.decode_s16(off + 2 * k)
+			d[k] = cm * 0.01
 		register_region(str(r.name), int(r.i0), int(r.j0), nx, nz, d)
 	var sm: Dictionary = L.get("snow_mask", {})
 	if not sm.is_empty() and FileAccess.file_exists(DATA + str(sm.file)):

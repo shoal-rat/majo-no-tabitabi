@@ -376,6 +376,9 @@ func restore_player() -> void:
 	var x := float(sp.x) if _num(sp.get("x")) else 2220.0
 	var z := float(sp.z) if _num(sp.get("z")) else 50.0
 	var gy: float = P.ground_y_at(x, z, (float(sp.y) + 0.5) if _num(sp.get("y")) else (w.height_at(x, z) + 1.25 if w and w.has_method("height_at") else 1000.0))
+	# A save from before a terrain change may start below the new ground.
+	if w and w.has_method("height_at"):
+		gy = maxf(gy, w.height_at(x, z))
 	var y := maxf(float(sp.y), gy) if _num(sp.get("y")) else gy
 	if w and w.has_method("settle"):
 		w.settle(Vector3(x, y, z))

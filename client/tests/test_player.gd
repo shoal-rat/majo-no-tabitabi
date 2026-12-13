@@ -92,8 +92,11 @@ func _numbers() -> void:
 		_same(cl.CLIMB, m, "CLIMB")
 	var br = g.data("player.broom")
 	if br is Dictionary and br.has("BROOM"):
-		_same(br.BROOM, Broom.new(P).get_script().get_script_constant_map(), "BROOM", ["SEAT"])
-	t.eq([Broom.CRUISE, Broom.BOOST, Broom.CLIMB, Broom.BOOST_MANA, Broom.MAX_Y], [15.0, 26.0, 9.0, 12.0, 300.0], "broom numbers")
+		# The old JS fixture predates the 1 km summit. Verify both ceilings
+		# separately. The shared Godot web and native exports use the new one.
+		t.ok(Broom.MAX_Y >= float(br.BROOM.MAX_Y), "at least the original flight envelope")
+		_same(br.BROOM, Broom.new(P).get_script().get_script_constant_map(), "BROOM", ["SEAT", "MAX_Y"])
+	t.eq([Broom.CRUISE, Broom.BOOST, Broom.CLIMB, Broom.BOOST_MANA, Broom.MAX_Y], [15.0, 26.0, 9.0, 12.0, 1250.0], "broom numbers")
 	t.ok(absf(Broom.wake_drive(15.0) - 0.38) < 1e-3 and absf(Broom.wake_drive(26.0) - 1.0) < 1e-3, "wake drive 0.38 at cruise, 1 at boost")
 
 
@@ -265,10 +268,10 @@ func _flight() -> void:
 	print("  [player] broom boost %.2f m/s" % P.speed)
 	t.ok(P.mana < P.max_mana, "boost spends mana")
 	I.sim_up("sprint")
-	P.set_pos(Vector3(P.pos.x, 299.0, P.pos.z))
+	P.set_pos(Vector3(P.pos.x, Broom.MAX_Y - 1.0, P.pos.z))
 	I.sim_down("jump")
 	await _ticks(60)
-	t.ok(P.pos.y <= 300.05, "never above MAX_Y 300 (got %.2f)" % P.pos.y)
+	t.ok(P.pos.y <= Broom.MAX_Y + 0.05 and P.pos.y > Broom.MAX_Y - 1.0, "approach but never exceed MAX_Y (got %.2f)" % P.pos.y)
 	I.sim_release_all()
 	I.sim_tap("broom")
 	await _ticks(20)

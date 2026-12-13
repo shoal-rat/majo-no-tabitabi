@@ -269,8 +269,10 @@ func run(t) -> void:
 	t.eq(at.count, n0, "over 5 m up: no new section")
 
 	# drops (web flight-wake.js drops): thrown, landing on water rings it; the plume (wake-spray.js): one draw
-	t.ok(water.drops.mmi.multimesh.mesh is SphereMesh and water.drops.cap == 152, "high: 152 drops, low-poly spheres")
-	t.ok(water.plume.cap == 720 and water.plume.mmi.multimesh.use_custom_data, "high: a 720-sprite plume")
+	var preset := str(g.quality.get("name", "high"))
+	var expected := Vector2i(60,400) if preset == "low" else (Vector2i(100,600) if preset == "med" else Vector2i(152,720))
+	t.ok(water.drops.mmi.multimesh.mesh is SphereMesh and water.drops.cap == expected.x, "%s uses %d spherical drops" % [preset,expected.x])
+	t.ok(water.plume.cap == expected.y and water.plume.mmi.multimesh.use_custom_data, "%s uses a %d-sprite plume" % [preset,expected.y])
 	var rings0: int = water.drops.rings
 	water.drops._cool = 0.0
 	water.drops.add(Vector3(2446.0, 0.3, -277.0), Vector3(1.0, 1.0, 0.0), 0.03, false)

@@ -738,7 +738,12 @@ void fragment() {
 				rock_n += (grain.rgg-0.5)*0.099*near_k;
 				glacial *= 1.0-0.24*wall*near_k*smoothstep(0.46,0.61,grain.r);
 			}
-			map_snow_k = clamp(max(lie, glacial), 0.0, 1.0);
+			// At mountain scale the smaller ledges merge into snowfields.
+			// Keep the vertical ribs visible through the snow, even from the shore.
+			float crown = smoothstep(line + 18.0, line + 438.0, h + 135.0 * (g2 - 0.5)) * zr;
+			float fold = clamp(v_wn.y + 0.41 * (g1 - 0.45) + 0.21 * gust + 0.09 * chute, -0.1, 1.0);
+			float pack = crown * smoothstep(0.04, 0.31, fold + 0.13 * crown);
+			map_snow_k = clamp(max(max(lie, glacial), pack), 0.0, 1.0);
 			vec3 ice = mix(vec3(0.42,0.68,0.9), vec3(0.94,0.98,1.0), smoothstep(0.06,0.52,v_wn.y + 0.22 * crest + chute));
 			ice = mix(ice*vec3(0.57,0.73,0.97), ice, smoothstep(0.08,0.67,v_wn.y+0.23+chute-scour*0.31));
 			c = mix(c, ice * (0.91 + 0.13 * flake.b), map_snow_k);
@@ -789,6 +794,19 @@ void fragment() {
 	float shelf = smoothstep(0.4, 0.96, sin(shelf_phase)) * smoothstep(0.22, 0.77, g1);
 	vec3 mineral = mix(vec3(0.68, 0.78, 0.99), vec3(1.18, 1.10, 0.95), g0 + 0.24 * shelf);
 	c *= mix(vec3(1.0), mineral * (0.93 + 0.21 * shelf), cliffs * 0.94);
+	// At a distance resolve large, inclined beds rather than repeating the
+	// same few-metre fracture pattern hundreds of times up the headwall.
+	float wall_scale = smoothstep(128.0, 372.0, dist) * smoothstep(92.0, 203.0, h) * rock * (1.0 - smoothstep(-410.0, -315.0, xz.y));
+	if (wall_scale > 0.001) {
+		float bed_y = h + dot(xz, vec2(0.13, -0.16)) + g1 * 21.0 + g0 * 54.0;
+		float sediment = 0.55 + 0.23 * sin(0.059 * bed_y) + 0.17 * cos(0.021 * bed_y + g1 * 5.2);
+		float edge_lit = 0.86 + 0.27 * smoothstep(-0.4, 0.75, v_wn.x * 0.8 - v_wn.z * 0.3);
+		vec3 bed_color = mix(vec3(0.10, 0.14, 0.22), vec3(0.39, 0.41, 0.47), sediment);
+		vec3 wet_rock = mix(vec3(0.14, 0.066, 0.071), vec3(0.50, 0.23, 0.132), sediment);
+		float mesa = smoothstep(800.0, 880.0, xz.x) * smoothstep(-824.0, -764.0, xz.y) * (1.0 - smoothstep(-398.0, -324.0, xz.y));
+		vec3 mass = mix(bed_color, wet_rock, mesa) * edge_lit;
+		c = mix(c, mass, wall_scale * 0.63 * (1.0 - map_snow_k));
+	}
 	// ---- story seasons (systems/look/seasons.gd: the zone round a chapter's home ground, mv_season_map)
 	float snow_cov = 0.0;
 	float glint = 0.0;

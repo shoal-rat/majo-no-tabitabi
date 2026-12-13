@@ -1,4 +1,18 @@
-# Map design (rounds 20–21)
+# Map design
+
+See [measured relief](wonders.md#measured-relief) for the current heights,
+widths and field references. The round 20–21 surveys below describe earlier
+iterations. Rebuild the shared world with `node tools/map/gen-map.mjs`,
+then repaint the three chart levels with `tools/map/bake.sh` from the client
+directory. Commit all three files in `data/map` together. The chart tiles
+are generated locally and excluded from Git.
+
+The map patch stores signed little-endian centimetres. Each region declares
+a byte stride, 4 for the crown, table and overlapping pillar bay, 2 elsewhere.
+Old patches default to 2. The loader checks region bounds before decoding.
+The same grid drives physics, ground queries, textures and instancing.
+The Moor summit star keeps its x and z and follows the table with 1.6 m
+of clearance. All fixed sites still use the protected-ground mask.
 
 The owner asked for a map designer to make the island more beautiful, more spectacular and more fun to explore, on
 the broom and on foot. This page is the survey of the island as baked from the web edition, the principles we design
@@ -180,14 +194,13 @@ Perf is the extra cost on the high tier when the thing is in view.
 Data → load → draw, nothing written into `assets/world`:
 
 - **Generator** `tools/map/gen-map.mjs` (Node, ~50 s; `--preview=<dir>` also writes the patched heights). It reads the
-  baked heights and every gameplay point, and writes `data/map/patch.bin` (int16 cm height deltas, zlib, ~270 KB) and
+  baked heights and every gameplay point, and writes `data/map/patch.bin` (signed centimetre height deltas, zlib) and
   `data/map/landforms.json` (regions, towers, arch, bridge, isles, falls, pools, streams, surf, boulders, flora zones,
   rock tints, snow, mist, cloud holes, the summit) and `data/map/snow.bin` (the snow mask). Seeded and deterministic: edit the generator, run it, commit both.
 - **Protected ground.** Every edit goes through one weight map that is zero, with a 14 m fade, round every story
   anchor and client place (r 10), wilds star (6), cairn (8), puzzle (14), placement (chests, ring gates, page trials,
   errands 8; camps and foes 22), story walk point (8), camp (22), every non-flora collider of the bake (r + 6), 10 m
-  either side of every road, 32 m round rivers and pools. `tests/test_landforms.gd` checks that no anchor or wilds spot
-  moved.
+  either side of every road, 32 m round rivers and pools. `tests/test_landforms.gd` checks every fixed site and the height of the table star.
 - **Height patch** `systems/world/map_patch.gd`: at load, before any tile, heightfield or grass reads them, the deltas
   go on the height grid (and the flooded lake's grid) and the data texture's height channel; terrain tiles under a
   landform stay at LOD 2 (8 m) or finer at any distance (the crown and the walls keep their shape). Flora instances

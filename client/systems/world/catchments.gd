@@ -8,6 +8,8 @@ var runs: Array[Dictionary] = []
 var outlets := {}
 var _banks := {}  # field texel -> signed metres from edge
 var _pool: Dictionary = {}
+var _table_rise := 0.0
+var _incision := {}
 
 
 func build(mp, h: PackedFloat32Array, n: int) -> void:
@@ -19,6 +21,7 @@ func build(mp, h: PackedFloat32Array, n: int) -> void:
 		var r := float(stream.w) * 0.5
 		match str(stream.id):
 			"tepui_brook":
+				_table_rise = float(stream.get("rise", 0.0))
 				# Two notches of the same table have different setbacks.
 				var fork := Vector4(1411,113.61,-558,2.38)
 				_reach("mesa", [Vector4(pts[0][0],114.33,pts[0][1],0.55), Vector4(1298,114.21,-566,1.9),
@@ -29,6 +32,7 @@ func build(mp, h: PackedFloat32Array, n: int) -> void:
 				_reach("mesa", [fork, Vector4(1420,113.42,-555,1.71),Vector4(1430,113.17,-549,2.67),
 					Vector4(1436,112.99,-546.8,3.8),Vector4(1444.5,112.75,-545.3,4.5)], "tepui_fall1")
 			"cliff_brook":
+				_incision = stream.get("incision", {})
 				# A crest between the two outlets. Reverse the north fork.
 				var spring := Vector4(-1072.6,62.94,476,1.95)
 				_reach("chalk", [spring, Vector4(-1076,60.9,468,1.21), Vector4(-1080,59.33,454,r),
@@ -61,6 +65,12 @@ func build(mp, h: PackedFloat32Array, n: int) -> void:
 
 
 func _reach(site: String, path: Array, outlet := "", stop := "") -> void:
+	if site == "mesa":
+		for k in path.size():
+			path[k].y += _table_rise
+	elif site == "chalk" and not _incision.is_empty():
+		for k in path.size():
+			path[k].y -= float(_incision.depth) * smoothstep(_incision.start, _incision.end, path[k].z)
 	var samples := PackedVector4Array()
 	for i in path.size()-1:
 		var a: Vector4 = path[i]

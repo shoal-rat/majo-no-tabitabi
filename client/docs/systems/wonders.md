@@ -4,6 +4,36 @@ The four large landforms and the waytree share the existing height patch,
 tower and sweep rings, trunk transforms and water system. Terrain, collision,
 vegetation, ambient life and exploration use the same surveyed map anchors.
 
+## Measured relief
+
+All lengths are in world metres. Use the same endpoints for the model and
+the survey. For a mountain these are the visible foot and the crown. For a
+waterfall, measure from the actual outlet to the first impact. The chart
+still covers 5.12 km on each side. The longer approaches and the extents of
+whole mountain ranges remain compressed. The two floating isles retain
+their authored altitudes and spring levels.
+
+| In-game measurement | Previous | Current | Reference and design choice |
+| --- | ---: | ---: | --- |
+| Frostwatch, tarn to crown | 219.8 m | 1,000 m | [Sassolungo, Via Pichl ascent](https://www.giovanemontagna.org/public/files/articoli/2020-1-01-numero_completo.pdf#page=56). Use the route's local relief. Recess the crown 188 m to give the south face room above the cirque. |
+| Frostwatch, ice lip to bench | 35.1 m | 300 m | [Staubbachfall](https://www.jungfrau.ch/de-ch/lauterbrunnen/staubbachfall/). Keep a continuous plunge to the bench and a separate brook to the tarn. |
+| Pillar Bay, highest freestanding pillar | 218 m | 350 m | [Wulingyuan, Golden Whip Rock](https://dkj.gxzf.gov.cn/cxzt/dxkp/P020230428680975809740.pdf#page=1). Scale the tall end of the distribution while keeping the bridge supports in place. |
+| Moor Tepui, main outlet to sea | 112.9 m | 674 m | [Kukenán, single drop](https://www.worldwaterfalldatabase.com/tallest-waterfalls/free-falling). The two arms drain a table at about 676 m above a stepped apron. |
+| South Cliffs, central bluff above sea | 54.5 m | 120 m | [Hag's Head, Cliffs of Moher](https://www.cliffsofmoher.ie/wp-content/uploads/2024/06/Ciffs-of-Moher-2040-Strategy-Draft-SEA-Environmental-Report-June-2024.pdf#page=39). Taper down towards the lower headlands. |
+| Coastal needle above sea | 28 m | 51 m | [Étretat](https://www.lehavre-etretat-tourisme.com/fr/fiche/etretat/les-falaises-d-etretat_TFOPNANOR076V50SWW5/). Keep the adjacent stacks small. |
+| Arch, nominal opening width | 24 m | 30 m | [Durdle Door](https://sipocketguide.app/en/guide/gb-durdle-door). The eroded collision span at 3 m above the water measures 29.6 m. |
+| Chalk stream, mouth to sea | 51.1 m | 30 m | [Múlafossur at Gásadalur](https://www.filmshusid.fo/en/location/gasadalur/). Lower the last reach together with its bed, preserving the divide. |
+| Waytree, height and horizontal spread | 41.3 m and 62.5 × 48.3 m | 13.6 m and 25.0 × 19.3 m | [Miharu Takizakura](https://www.town.miharu.fukushima.jp/soshiki/19/digital-museum030.html). Use the town's tree height of 13.5 m and opposing branch lengths of 25 and 20 m. |
+
+The rock faces have metre-scale detail near the ground and broader beds at
+distance. Snow accumulates on wind-sheltered folds above the 455 m snow
+line. The chart uses the same snow zone so the high green table stays green.
+The snow landing, the solid opening, the table star, old save placement and
+water clearance are covered by `test_landforms.gd`, `test_watersheds.gd` and
+`test_wonders.gd`. The latter samples the centre of each mainland sheet
+between 4% and 96% of the drop. The existing lip and impact tests check
+the ends.
+
 ## Landscape studies
 
 | Place | Field reference | Choices in the client |
@@ -62,8 +92,8 @@ thin out below the snow line.
 
 The tarn frames the gully, which leads to a shelf below the fall. The
 last three shoulders are part of the 2 m height grid. Keep the highest
-one clear so the view opens towards Pillar Bay. The high point remains
-at (24, 308.2, -804). The [Wulingyuan sandstone pillars](https://whc.unesco.org/en/list/640/)
+one clear so the view opens towards Pillar Bay. The high point is now
+at (24, 1088.4, -992). The [Wulingyuan sandstone pillars](https://whc.unesco.org/en/list/640/)
 inform the sparse crown pines and ledge vegetation there. At the coast
 the pale arch frames the sea from above. Dark flint beds and tidal algae
 appear on a second pass near the waterline.

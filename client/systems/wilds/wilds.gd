@@ -196,6 +196,9 @@ func _build_stars() -> void:
 		var r = by_id.get(d.id)
 		if r is Dictionary and r.get("p") is Array:
 			pos = Vector3(float(r.p[0]), float(r.p[1]), float(r.p[2]))
+			# This peak moved with the table. Preserve its horizontal fix and clearance.
+			if d.id == "pk_northmoor" and W:
+				pos.y = W.height_at(pos.x, pos.z) + float(d.rec.get("dy", 1.6))
 		elif d.lm != "":
 			if not LM.has(d.lm):
 				continue

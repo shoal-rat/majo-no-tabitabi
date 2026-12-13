@@ -424,7 +424,7 @@ func ray(from: Vector3, to: Vector3, inside: bool = false) -> Dictionary:
 
 ## Height of the first surface below (x, y_top, z), or the land height when nothing is hit. Sets ground_normal.
 func ground_y_at(x: float, z: float, y_top: float) -> float:
-	var hit := ray(Vector3(x, y_top, z), Vector3(x, y_top - 400.0, z))
+	var hit := ray(Vector3(x, y_top, z), Vector3(x, minf(y_top - 400.0, -60.0), z))
 	if hit.is_empty():
 		ground_normal = Vector3.UP
 		return _world.height_at(x, z) if _world else -1e9

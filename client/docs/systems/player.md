@@ -1,5 +1,11 @@
 # Player, camera, input, actors
 
+The shared Godot exports use a 1,250 m flight limit. This leaves 161.6 m
+of headroom above the new Frostwatch summit. Ground probes can reach the
+coast from the new limit. When loading an older journey, the player stands
+at least as high as the rebuilt ground. Cruise, boost, climb and mana use
+are unchanged. See [measured relief](wonders.md#measured-relief).
+
 Round 1 port of the web heroine (web `src/player/*`, `src/actors/rig.js`, `src/core/input.js`, web main 2.1.0).
 Same numbers as the web; Godot's AnimationTree does the blending.
 
@@ -24,7 +30,7 @@ them in the arena:
 | full jump / tap hop / jump + air jump | 1.22 / 0.73–0.78 / 2.24 m | 1.22 / 0.67 (2-tick tap) / 2.24 |
 | dodge | 6 m in 0.36 s | 6.26 m after 22 ticks |
 | swim / fast swim | 3.3 / 5.0 m/s | 3.30 / 5.0 |
-| broom cruise / boost / ceiling | 15 / 26 m/s / 300 m | 14.6 (still accelerating at 3 s) / 25.9 / 300 |
+| broom cruise / boost / ceiling | 15 / 26 m/s / 300 m in the historical JS fixture | 14.6 (still accelerating at 3 s) / 25.9 / 1,250 m |
 
 ## World contract
 

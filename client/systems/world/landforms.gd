@@ -183,7 +183,8 @@ func _build() -> void:
 		# distant waytree out of the scattered broadleaf group's bounds.
 		# The offline bake still expects prototype keys in its instance map.
 		_tree(WAYTREE if landmark and _wonders else pid, Vector3(x, W.height_at(x,z) - 0.3, z),
-			float(tr.get("scale",2.0)), rng, 0.0, Color(0.67,0.217,0.296) if landmark else Color(0.2,0.38,0.09))
+			float(tr.get("scale",2.0)), rng, 0.0, Color(0.67,0.217,0.296) if landmark else Color(0.2,0.38,0.09),
+			Vector2.ZERO, false, float(tr.get("height_scale", tr.get("scale", 2.0))))
 	for b in L.get("boulders", []):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(b[3])
@@ -592,20 +593,21 @@ func _pick(rng: RandomNumberGenerator, autumn: bool) -> String:
 
 ## One tree: the bake's prototype at `at`, scaled, its tint from the bake's palette (jittered), leaning `tilt` rad
 ## (outward along `out` when given); a trunk collider for the bigger ones.
-func _tree(pid: String, at: Vector3, sc: float, rng: RandomNumberGenerator, tilt: float, col: Color, out := Vector2.ZERO, omit := false) -> void:
+func _tree(pid: String, at: Vector3, sc: float, rng: RandomNumberGenerator, tilt: float, col: Color, out := Vector2.ZERO, omit := false, height_scale := -1.0) -> void:
 	var b := Basis(Vector3.UP, rng.randf() * TAU)
 	var dir := out if out != Vector2.ZERO else Vector2.from_angle(rng.randf() * TAU)
 	var tl := tilt * rng.randf_range(0.3, 1.0)
 	if tl > 0.0:
 		b = Basis(Vector3(-dir.y, 0.0, dir.x), -tl) * b
-	b = b.scaled(Vector3(sc, sc, sc))
+	var sy := height_scale if height_scale > 0.0 else sc
+	b = b.scaled(Vector3(sc, sy, sc))
 	var c: Color = TINT.get(pid, Color(0.15, 0.33, 0.08)) if col == Color() else col
 	c = Color(c.r * rng.randf_range(0.88, 1.12), c.g * rng.randf_range(0.9, 1.1), c.b * rng.randf_range(0.9, 1.1), 0.0)
 	if omit:  # consume the same draws so removing a flooded tree does not move its neighbours
 		return
 	_push(pid, b, at, c, Color(1, 1, 1, 0))
 	if sc > 0.9:
-		_cyls.append([at.x, at.y, at.y + 4.0 * sc, at.z, 0.22 * sc])
+		_cyls.append([at.x, at.y, at.y + 4.0 * sy, at.z, 0.22 * sc])
 
 
 func _rock(at: Vector3, s: float, rng: RandomNumberGenerator) -> void:
@@ -709,7 +711,9 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 		return [w * (0.85 + 0.15 * (1.0 - s)), bot, y1]
 	var g := _group(p1.x, p1.z)
 	_sweep(g.near, {}, path, sec, 46, 20, nz, true)
-	_sweep(g.far, g, path, sec, 18, 10, nz, true)
+	# The far surface also supplies the collision triangles. A coarse
+	# ring at either foot narrowed the passage compared with the visible rock.
+	_sweep(g.far, g, path, sec, 46, 20, nz, true)
 
 
 ## Trace the actual two sea contacts of the arch, including the
@@ -926,7 +930,7 @@ func _fall(f: Dictionary) -> void:
 				bot = Vector3(start.x,start.y,start.z)
 	var h := top.y - bot.y
 	var w := float(f.w)
-	var throw := clampf(h * 0.06, 1.5, 9.0)
+	var throw := clampf(h * 0.06, 1.5, 24.0)
 	var seed := float(absi(hash(str(f.id))) % 1000) / 1000.0
 	var brk := float(f.get("breakup", 0.45 if h > 80.0 else 0.62))
 	var strands: Array = f.get("strands", [[0.0, 1.0]])
@@ -1032,7 +1036,7 @@ func _ribbon(top: Vector3, bot: Vector3, out: Vector3, side: Vector3, w: float, 
 	var uv := PackedVector2Array()
 	var cl := PackedColorArray()
 	var idx := PackedInt32Array()
-	var rows := clampi(ceili(h / 1.72), 18, 82)
+	var rows := clampi(ceili(h / 1.72), 18, 288)
 	if _q == "low":
 		rows = maxi(14, rows*2/3)
 	# Independently curved, thin filaments detach at the edges. They
