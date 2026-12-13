@@ -279,6 +279,8 @@ func _water_small_impact(p, h: Dictionary) -> String:
 	S.burst("hit_water", v, {"dir": p.vel, "scale": 1.4})
 	S.burst("crown", v, {"scale": 1.3})
 	S.ring(at, {"color": Book.color("water"), "radius": 4.0, "dur": 0.5})
+	if p.team == "player":
+		G.emit("spell:rustle", {"pos": at, "source": p.owner, "radius": 17.0})
 	S.sfx("splash", at, 0.9)
 	S.sfx("hit_water", at, 0.6)
 	S.shake(0.08, at)
@@ -421,6 +423,13 @@ func _wind_small(c: Dictionary) -> Dictionary:
 	var fx = G.sys("fx")
 	if fx and fx.has_method("shape"):
 		fx.shape({"kind": "cone", "pos": o, "up": f, "radius": 2.36, "height": 12.2, "color": Book.color("wind"), "alpha": 0.14, "life": 0.35})
+	if c.team == "player" and cb:
+		# The loose leaves at the far end of the gust are the audible lure.
+		var step := f * 12.0
+		var at: Vector3 = o + step * minf(1.0, cb.solid_fraction(o, step) * 0.97)
+		S.burst("leaves", at, {"dir": f, "scale": 0.57})
+		S.sfx("leaves", at, 1.1)
+		G.emit("spell:rustle", {"pos": at, "source": c.caster, "radius": 14.0})
 	S.sfx("cast_wind", o, 0.9)
 	S.sfx("whoosh", o, 0.6)
 	S.shake(0.08, o)

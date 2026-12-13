@@ -568,7 +568,7 @@ func _caster_pos(caster) -> Vector3:
 
 
 ## her auto-aim: what the crosshair rests on, else the best hostile in a narrow cone (range 38 m, cos .9)
-func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone := 0.9):
+func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone := 0.9, spare_patrol := false):
 	var t = aim.target
 	if t != null and (not (t is Object) or is_instance_valid(t)) and t.get("dead") != true:
 		return t
@@ -578,6 +578,9 @@ func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone 
 	if cb and cb.get("enemies") is Array:
 		for e in cb.enemies:
 			if e == null or not is_instance_valid(e) or e.dead or str(e.get("team")) == team:
+				continue
+			# Reticle hits and explicit locks still win. Keep an aimed splash on the ground.
+			if spare_patrol and e is Foe and e.can_stray() and not e.aggro:
 				continue
 			var df = e.get("def")
 			if df is Dictionary and df.get("disguise", false) and not e.get("aggro"):
@@ -648,9 +651,12 @@ func cast(id: String, form := "small", o: Dictionary = {}) -> Dictionary:
 		var h = caster.get("height") if caster is Object else null
 		origin = cp + Vector3(0, (float(h) if h != null else 1.6) * 0.75, 0) + dir * 0.6
 	var point = o.get("point") if o.get("point") is Vector3 else (aim.point if is_p else null)
+	# A directed water shot without a destination must not lob toward a stale camera point.
+	if id == "water" and form == "small" and o.has("dir") and not (o.get("point") is Vector3):
+		point = null
 	var target = o.get("target") if o.has("target") else null
 	if not o.has("target") and is_p and (id == "charm" or def.element == "fire" or id == "water" or id == "ice" or id == "thunder"):
-		target = auto_target(origin, dir, team)
+		target = auto_target(origin, dir, team, 38.0, 0.9, id == "water" and form == "small")
 		# A bracketed projectile target has a real centre. The camera ray
 		# may end in the terrain far behind it, especially at close range.
 		if o.get("gesture", false) and target != null and is_same(target, aim.target) and (

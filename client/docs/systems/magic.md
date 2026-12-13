@@ -147,6 +147,14 @@ block, defender, attacker}`, `spell:meteor {pos, crater: bool, team}`. Charge an
 k)`, `field_at(pos, kind)`, `apply(...)`, `cast(...)`, `shoot(o)`: forwards to elements / spells (null-safe when one is
 missing).
 
+### Environmental sounds
+
+The player's small wind spell emits `spell:rustle` at the far leaves of the gust (up to 12 m away, heard
+within 14 m). A small water shot emits it at its actual impact (heard within 17 m). The event carries
+`pos`, `source` and `radius`. Soft targeting leaves idle patrols alone for a water shot aimed beside them.
+Direct hits and explicit locks still work. An explicit direction without a point takes precedence over a stale
+reticle location. See [patrols](combat.md#passing-a-patrol) and `test_patrol.gd`.
+
 ## Damage contract
 
 - A foe inside an `apply()` disc: elements works out the reaction from `foe.status` and the element (the web table),

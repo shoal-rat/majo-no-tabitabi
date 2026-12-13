@@ -1,6 +1,6 @@
 extends RefCounted
 ## errands (web src/gameplay/errands.js + errands-npc.js + errands-props.js):
-##   data        5 errands, 6 travellers with homes at their landmarks (the carter on the ford's near bank), the ford
+##   data        5 errands, 7 travellers with homes at their landmarks (the carter on the ford's near bank), the ford
 ##               across the east brook (water edges, banks), the stove beside the shepherd's hut, easel and seat
 ##   travellers  out only with the broom (er_stars after majo_named); load within 140 m, recoloured, face her within
 ##               7 m, let go beyond 165 m; the cast / dialogue find them (cast.actor, cast.name_of)
@@ -129,7 +129,7 @@ func _flat(a: Vector3, b: Vector3) -> float:
 
 func _data() -> void:
 	t.eq(E.errands.size(), 5, "five errands")
-	t.eq(E.npcs.size(), 6, "six travellers")
+	t.eq(E.npcs.size(), 7, "the six travellers and the ferry operator")
 	var homes_ok := true
 	for id in E.npcs:
 		var d: Dictionary = E.npcs[id]

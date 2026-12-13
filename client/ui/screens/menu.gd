@@ -332,6 +332,9 @@ func open(t: String = "") -> void:
 		page = ""
 	if jmode != "":
 		panes.journal.mode = jmode
+	elif t == "journal":
+		panes.journal.mode = "quests"
+		panes.journal.filter = "all"
 	if is_open:
 		select(page if page != "" else cur)
 		return

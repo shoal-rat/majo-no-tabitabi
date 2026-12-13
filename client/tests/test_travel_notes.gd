@@ -68,3 +68,4 @@ func run(t_) -> void:
 	sv.state = st0
 	sv.started = started0
 	sv.disabled = dis0
+	await t.settle_crowds()

@@ -22,6 +22,8 @@ var lock_extras: Array = []
 var in_combat := false
 var calm := false
 var story_calm := false
+var skim := false
+const Immersion := preload("res://systems/physics/immersion.gd")
 var camps_enabled := true
 var wildlife_enabled := true    # web wildlifeEnabled: the world's animals (wildlife.gd)
 var force_armed := false
@@ -104,6 +106,7 @@ func setup() -> void:
 			if not e.persistent:
 				e.aggro = false)
 	G.on("element:applied", _on_element_applied)
+	G.on("spell:rustle", CombatTypes.hear)
 	G.on("save:collect", _on_save_collect)
 	process_physics_priority = 10    # after the player moved this tick
 	if G.has_signal("mode_changed"):
@@ -864,6 +867,7 @@ func _physics_process(dt: float) -> void:
 			or (lt.pos as Vector3).distance_to(player.pos) > (float(lt.lock_range) + 10.0 if float(lt.get("lock_range")) > 0.0 else 45.0)):
 		lock_target = null
 	calm = story_calm or (G.mode != "play")
+	skim = skimming()
 	encounters.update(dt)
 	_update_enemies(dt)
 	_shots.update(dt)
@@ -886,6 +890,14 @@ func _physics_process(dt: float) -> void:
 				hot = true
 				break
 	in_combat = spar.active or trials.active or guardians.is_active() or extra or hot
+
+
+func skimming() -> bool:
+	if not player or not player.on_broom or player.boosting:
+		return false
+	var p: Vector3 = player.pos
+	var level := Immersion.level(p.x, p.z)
+	return p.y >= level - 0.35 and p.y <= level + 2.45
 
 
 func guard_age() -> float:
