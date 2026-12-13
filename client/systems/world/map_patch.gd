@@ -28,6 +28,9 @@ var snow: Image                # the Frostwatch's snow mask (R8, L.snow_mask's r
 var _keys: Dictionary = {}
 
 
+var roads := preload("res://systems/windbells/roads.gd").new()
+
+
 func load_data() -> bool:
 	if not FileAccess.file_exists(DATA + "landforms.json") or not FileAccess.file_exists(DATA + "patch.bin"):
 		return false
@@ -105,17 +108,41 @@ func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
 					fp[j * fnx + i] += d[b * nx + a]
 	_summit(h,n)
 	streams.build(self, h, n)
+	_skerry(h, n)
 
 
 ## The data texture's height channel (r of RGBAH, texel centres at -HALF + (i + 0.5) * 2: the mean of the four grid
 ## samples round it) over each region; h is the patched grid.
 func apply_data(bytes: PackedByteArray, dn: int, h: PackedFloat32Array, n: int) -> void:
 	streams.paint(bytes, dn)
+	roads.stamp(self, bytes, dn)
 	for r in _all:
 		for j in range(maxi(int(r.j0) - 1, 0), mini(int(r.j0) + int(r.nz), dn)):
 			for i in range(maxi(int(r.i0) - 1, 0), mini(int(r.i0) + int(r.nx), dn)):
 				var k := j * n + i
 				bytes.encode_half((j * dn + i) * 8, (h[k] + h[k + 1] + h[k + n] + h[k + n + 1]) * 0.25)
+
+
+## A lee beach, a flat landing under the beacon and a wave-cut rim. Bake this
+## into the same heightfield, collision and water mask as the coast, even in fog.
+func _skerry(h: PackedFloat32Array, n: int) -> void:
+	const SIDE := 45
+	var i0 := roundi((HALF - 120) / STEP) - 22
+	var j0 := roundi((HALF + 866) / STEP) - 22
+	var d := PackedFloat32Array()
+	d.resize(SIDE * SIDE)
+	for j in SIDE:
+		for i in SIDE:
+			var x := float(i - 22) * STEP
+			var z := float(j - 22) * STEP
+			var a := atan2(z, x)
+			var r := Vector2(x, z * 1.13).length() + 1.7 * sin(a * 5.0) + 1.03 * cos(a * 9.0)
+			var k := (j0 + j) * n + i0 + i
+			var beach := 11.4 - 10.1 * smoothstep(5.5, 23.0, r) + 0.58 * sin(x * 0.54) * sin(z * 0.45)
+			var y := lerpf(beach, h[k], smoothstep(23.0, 39.0, r))
+			d[j * SIDE + i] = maxf(0, y - h[k])
+			h[k] += d[j * SIDE + i]
+	register_region("Tide Lantern", i0, j0, SIDE, SIDE, d, true)
 
 
 ## A wind-packed shoulder on the sheltered side of the final arete.
@@ -204,7 +231,7 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> Pa
 		var o := i * stride
 		var x := buf[o + 3]
 		var z := buf[o + 11]
-		if flora and (W.districts.cleared(x, z) or streams.submerged(x, z)):
+		if flora and (W.districts.cleared(x, z) or streams.submerged(x, z) or roads.cleared(x, z)):
 			continue
 		var dd := delta_at(x, z)
 		if dd != 0.0 and drops_at(x, z, W):
@@ -221,7 +248,7 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> Pa
 func ground_cyl(c: Array, W) -> Array:
 	var x := float(c[0])
 	var z := float(c[3])
-	if W.districts.cleared(x, z) or streams.submerged(x, z):
+	if W.districts.cleared(x, z) or streams.submerged(x, z) or roads.cleared(x, z):
 		return []
 	var dd := delta_at(x, z)
 	if dd == 0.0:

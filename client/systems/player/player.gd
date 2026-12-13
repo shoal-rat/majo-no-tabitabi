@@ -124,6 +124,7 @@ var land_lock := 0.0
 var face_aim_t := 0.0
 var face_yaw = null
 var fall_max_vy := 0.0
+var wind_bank := Vector3.INF
 var wind_landing := false   # The return bell catches a flying traveller, even before wings unlock.
 var air_t := 0.0
 var step_acc := 0.0
@@ -663,15 +664,18 @@ func mount_broom() -> bool:
 	return true
 
 
-func land_on_wind() -> void:
+func land_on_wind(bank_target := Vector3.INF) -> void:
 	if not on_broom:
 		return
 	broom.dismount("wind")
 	set_state("glide")
 	wind_landing = true
+	wind_bank = bank_target
+	if wind_bank.is_finite():
+		vel = Vector3.ZERO
 	fall_max_vy = 0.0
 	vel = vel.limit_length(6.0)
-	vel.y = -2.0
+	vel.y = 0.0 if wind_bank.is_finite() else -2.0
 	fx("feathers", pos + Vector3.UP, {"scale": 1.1, "color": Color("ffe9a8")})
 	sfx("chime")
 
@@ -791,6 +795,7 @@ func set_state(s: String) -> void:
 		climb_pose.release()
 	state = s
 	wind_landing = false
+	wind_bank = Vector3.INF
 	grounded = s == "ground"
 	on_broom = s == "broom"
 	var gl := s == "glide"
@@ -1403,7 +1408,19 @@ func _step_glide(dt: float, I: Dictionary) -> void:
 		vel.z += w.z * 0.6 * dt
 	wings_lift = Broom.damp(wings_lift, clampf(lift / 8.0, 0.0, 1.0), 3.0, dt)
 	var sink := -(GLIDE_SINK * (1.6 if I.sprint else 1.0) * (3.2 if I.down else 1.0))
-	if wind_landing:
+	if wind_landing and wind_bank.is_finite():
+		# Ease onto the nearest shelf in one continuous glide. Slow down before
+		# touching down, so holding forward cannot carry her back into the sea.
+		var gap := (wind_bank - pos) * Vector3(1, 0, 1)
+		var drift := (gap * 2.8).limit_length(13.0)
+		yaw = lerp_angle(yaw, atan2(gap.x, gap.z), minf(1.0, dt * 5.0))
+		vel.x = Broom.damp(vel.x, drift.x, 11.0, dt)
+		vel.z = Broom.damp(vel.z, drift.z, 11.0, dt)
+		var shelf := maxf(wind_bank.y, height_at(pos.x + drift.x * 0.35, pos.z + drift.z * 0.35))
+		sink = clampf((shelf + 3.2 - pos.y) * 2.0, -16.0, 9.0)
+		if gap.length_squared() < 0.7:
+			wind_bank = Vector3.INF
+	elif wind_landing:
 		var elevation := pos.y - maxf(height_at(pos.x, pos.z), sea_level())
 		sink = -clampf(3.0 + elevation * 0.45, 3.0, 18.0)
 	var vy_t := sink + lift * 1.1

@@ -19,7 +19,7 @@ const GAP := 20.0   # seconds between two cards (tests: --tipGap=n)
 const FLIGHT_LESSONS := ["broom_call", "broom_climb", "boost", "empty", "dive", "land", "rings"]
 
 var beats: Array = []
-var s := {"play_t": 0.0, "walk_t": 0.0, "broom_t": 0.0, "broom_total": 0.0, "road_t": 0.0, "respawned": false,
+var s := {"has_flown": false, "play_t": 0.0, "walk_t": 0.0, "broom_t": 0.0, "broom_total": 0.0, "road_t": 0.0, "respawned": false,
 	"look_acc": 0.0, "gap_t": 8.0, "cur": null, "cur_t": 0.0, "skip": null, "scan_t": 0.0, "at": 0.0}
 var evs: Dictionary = {}
 
@@ -27,6 +27,16 @@ var evs: Dictionary = {}
 func setup() -> void:
 	for b in _defaults():
 		add(b)
+	G.on("player:mount", func(_e):
+		if not _flags().get("wind_first_landing", false):
+			s.gap_t = 3.0
+		s.has_flown = true
+	)
+	G.on("game:start", func(_e):
+		s.has_flown = false
+		s.broom_total = 0.0
+		s.broom_t = 0.0
+	)
 	G.on("player:respawn", func(_e): s.respawned = true)
 
 
@@ -151,8 +161,8 @@ func _defaults() -> Array:
 		{"id": "empty", "ctx": func(_st): return P().on_broom and P().mana < P().max_mana * 0.12, "max": 10.0},
 		{"id": "dive", "ctx": func(_st): return P().on_broom and alt() > 24.0,
 			"check": func(_st): return P().on_broom and P().vel.y < -6.0 and P().speed > 14.0, "max": 16.0, "after": ["boost"]},
-		{"id": "land", "ctx": func(st): return P().on_broom and st.broom_total > 45.0, "check": func(_st): return not P().on_broom,
-			"shown_only": true, "max": 14.0, "after": ["broom_climb"]},
+		{"id": "land", "ctx": func(st): return P().on_broom and st.broom_t > 3.0, "check": func(_st): return not P().on_broom,
+			"shown_only": true, "max": 14.0, "after": ["broom_call"]},
 		# survival
 		{"id": "heal", "ctx": func(_st): return not P().on_broom and P().hp < P().max_hp * 0.55 and _inv("dango") > 0, "ev": "player:healed", "max": 14.0},
 		{"id": "respawn", "ctx": func(st): return st.respawned, "max": 10.0},
@@ -262,7 +272,7 @@ func _close(how: String) -> void:
 	elif ui:
 		ui.coach({})
 	s.cur = null
-	s.gap_t = float(G.params.get("tipGap", GAP))
+	s.gap_t = 2.0 if b.id == "broom_call" else float(G.params.get("tipGap", GAP))
 
 
 func _want() -> bool:
@@ -273,6 +283,10 @@ func _want() -> bool:
 
 # Keep interrupted lessons available when the player next has control of the broom.
 static func _flight_paused(id: String) -> bool:
+	if id not in ["broom_call", "land"] and P() and P().on_broom:
+		var q = G.sys("quests")
+		if (q and q.at("mages", "lake")) or (not _flags().get("wind_first_landing", false) and not _flags().get("tip_land", false)):
+			return true
 	if id not in FLIGHT_LESSONS:
 		return false
 	var p = P()
@@ -307,6 +321,8 @@ func _process(dt: float) -> void:
 		s.broom_t = s.broom_t + dt if p.on_broom else 0.0
 		if p.on_broom:
 			s.broom_total += dt
+		elif s.has_flown and p.grounded and not _flags().get("wind_first_landing", false):
+			sv.set_flag("wind_first_landing", true)
 		if left():
 			s.road_t += dt
 	# things she already did tick themselves off, shown or not (twice a second)

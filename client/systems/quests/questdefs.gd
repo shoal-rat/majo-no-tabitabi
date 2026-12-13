@@ -84,7 +84,7 @@ func attach(qid: String, st: Dictionary) -> void:
 		"mages.lake":
 			st["check"] = func(c): return _lake(c)
 		"mages.wilds":
-			st["check"] = func(_c): return _on_broom() and _at("wilds", 115.0)
+			st["check"] = func(_c): return _flag("wind_post_awake") and _on_broom() and _at("wilds", 115.0)
 		"mages.gate":
 			st["check"] = func(_c):
 				var s = S()

@@ -112,6 +112,12 @@ func objective(id: String, step) -> String:
 	if not (step is Dictionary):
 		return ""
 	var story = G.sys("story")
+	if id == "mages" and step.id == step_id(id):
+		var bells = G.sys("windbells")
+		if bells:
+			var goal: String = bells.story_goal(step.id)
+			if not goal.is_empty():
+				return goal
 	var txt := G.t("story.quests.%s.steps.%s" % [id, step.id])
 	return story.fill(txt) if story else txt
 
@@ -312,6 +318,12 @@ func targets(id: String) -> Array:
 	var c := ctx_of(id)
 	if not (c.step is Dictionary) or not (c.step.get("target") is Callable):
 		return []
+	if id == "mages":
+		var bells = G.sys("windbells")
+		if bells:
+			var approach: Array = bells.story_targets(c.step.id)
+			if not approach.is_empty() or (c.step.id == "lake" and not bells.story_goal("lake").is_empty()):
+				return approach
 	var v = c.step.target.call(c)
 	return v if v is Array else []
 

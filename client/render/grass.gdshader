@@ -162,6 +162,8 @@ float g_ground(vec2 p, float dry) {
 	return dry;
 }
 
+#include "res://render/lee_snow.gdshaderinc"
+
 void vertex() {
 	v_fold = 0.0;
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -233,6 +235,9 @@ void vertex() {
 	amt *= (1.0 - smoothstep(0.35, 1.0, bank)) * smoothstep(0.25, 0.5, gh)
 		* (1.0 - (1.0 - smoothstep(sand_l + 0.3, sand_l + 1.5, gh)) * smoothstep(30.0, 60.0, river))
 		* (1.0 - smoothstep(0.17, 0.27, slope + (n2 - 0.5) * 0.12));
+	if (root.x > 108.0 && root.x < 466.0 && root.y < -424.0 && root.y > -766.0) {
+		amt *= 1.0 - lee_snow(root, n2);
+	}
 	// Match the patchy upper limit on the Frostwatch. The last turf
 	// gives way to cushion plants below the wind-scoured rock.
 	if (gh > map_snow.w - 42.0) {

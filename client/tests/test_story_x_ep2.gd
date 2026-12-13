@@ -390,6 +390,7 @@ func _web_step(R, rt, id: String, st) -> void:
 		"lake":
 			await rt._lake()
 		"wilds":
+			await rt._post_road()
 			var a: Vector3 = S.anchor("wilds")
 			await R.go(Vector3(a.x + 40.0, S.ground(a.x + 40.0, a.z) + 27.0, a.z), {"air": true})
 			await R.until(func(): return R.step() != id, 4.0)

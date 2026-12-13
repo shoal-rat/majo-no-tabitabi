@@ -81,6 +81,7 @@ func skip() -> void:
 func reset() -> void:
 	if cur:
 		cur["aborted"] = true
+		_release(cur)
 		var ui = G.sys("ui")
 		if ui and ui.has_method("cancel_dialogue"):
 			ui.cancel_dialogue()
@@ -196,6 +197,9 @@ func _gesture(who: String, act, ctx: Dictionary, text: String) -> void:
 			return
 		ctx.talk_n += 1
 		act = "talk_b" if ctx.talk_n & 1 else "talk"
+	if a and str(act) in SPEECH and a.has(str(act)):
+		a.play(str(act), {"layer": "upper", "restart": true, "fade": 0.16})
+		return
 	if who == "elaina":
 		var P = G.sys("player")
 		if P:
@@ -206,17 +210,45 @@ func _gesture(who: String, act, ctx: Dictionary, text: String) -> void:
 		C.gesture(who, str(act))
 
 
-## The heroine listens while someone else speaks (upper-body listen; her own gestures replace it).
-func _hero_listens(on: bool) -> void:
-	var P = G.sys("player")
-	if P == null or P.actor == null:
-		return
-	var us := str(P.actor.get("upper_state"))
-	if on:
-		if us == "":
-			P.play_action("listen", {"layer": "upper", "face_aim": false})
-	elif us == "listen":
-		P.play_action("stop")
+## Keep the lower-body loop (including a seat or a broom) and hand over the upper
+## body at the start of the next line, even when the previous clip is mid-gesture.
+const SPEECH := ["talk", "talk_b", "listen", "nod", "point", "wave", "shake_head", "shy", "laugh", "surprised"]
+
+
+func _turn(ctx: Dictionary, who: String) -> void:
+	if who != "narrator" and who != "elaina" and _pos_of(who) is Vector3:
+		ctx.partner = who
+		_face_partner(ctx)
+	if not ctx.voices.has(who) and who != "narrator":
+		ctx.voices.append(who)
+	var p = _pos_of(who)
+	for id in ctx.voices:
+		var actor = _actor_of(id)
+		if actor == null:
+			continue
+		var speaking: bool = id == who
+		var target = _pos_of(ctx.partner if id == "elaina" else "elaina") if speaking or who == "narrator" else p
+		var at = _pos_of(id)
+		if actor.get("pose"):
+			actor.pose.attention = Vector3.INF
+			if target is Vector3 and at is Vector3 and at.distance_squared_to(target) < 225.0:
+				actor.pose.attention = target + Vector3.UP * 1.46
+		if actor.upper_state in SPEECH and (speaking or actor.upper_state != "listen"):
+			actor.stop("upper", 0.15)
+		if not speaking and actor.upper_state == "" and actor.has("listen"):
+			actor.play("listen", {"layer": "upper", "fade": 0.18})
+
+
+func _release(ctx: Dictionary) -> void:
+	for id in ctx.get("voices", []):
+		var actor = _actor_of(id)
+		if not actor:
+			continue
+		if actor.get("pose"):
+			actor.pose.attention = Vector3.INF
+		if actor.upper_state in SPEECH:
+			actor.stop("upper", 0.18)
+		_set_expr(id, null, null)
 
 
 # ---- camera -------------------------------------------------------------------------------------------------------------
@@ -314,6 +346,14 @@ func _run(id, opts: Dictionary) -> Dictionary:
 			if w != "" and w != "elaina" and w != "narrator" and C and C.is_present(w):
 				ctx.partner = w
 				break
+	ctx.voices = ["elaina"]
+	if ctx.partner != "" and ctx.partner != "elaina":
+		ctx.voices.append(ctx.partner)
+	for ln in L:
+		if ln is Dictionary:
+			var id_in_line := fill(ln.get("who", ""), ctx.vars)
+			if id_in_line not in ["", "narrator"] and not ctx.voices.has(id_in_line) and C and C.is_present(id_in_line):
+				ctx.voices.append(id_in_line)
 	cur = ctx
 	G.emit("dialogue:start", {"id": sid})
 	var own_mode := G.mode == "play"
@@ -347,10 +387,7 @@ func _run(id, opts: Dictionary) -> Dictionary:
 		var who := fill(ln.get("who", "narrator"), ctx.vars)
 		var text := fill(ln.get("text", ""), ctx.vars)
 		_set_expr(who, ln.get("expr"), ln.get("act"))
-		if who != "elaina":
-			_hero_listens(true)
-		else:
-			_hero_listens(false)
+		_turn(ctx, who)
 		_gesture(who, ln.get("act"), ctx, text)
 		if who != "narrator":
 			_frame(ctx, who)
@@ -370,15 +407,6 @@ func _run(id, opts: Dictionary) -> Dictionary:
 		var r: int = await ui.line(o)
 		if ctx.aborted:
 			break
-		# the listener acknowledges now and then
-		if choices == null and randf() < 0.33:
-			if who == "elaina":
-				if ctx.partner != "" and C:
-					var pa = C.actor(ctx.partner)
-					if pa and str(pa.get("upper_state")) == "":
-						C.gesture(ctx.partner, "nod")
-			elif who != "narrator" and P and P.actor and str(P.actor.get("upper_state")) in ["", "listen"]:
-				P.play_action("nod", {"face_aim": false})
 		if opts.get("skippable", false) and ctx.get("skip_requested", false):
 			ctx.skipped = true
 		_run_do(ln.get("do"), ctx)
@@ -393,11 +421,7 @@ func _run(id, opts: Dictionary) -> Dictionary:
 			break
 		i = labels.get(nxt, i + 1) if nxt != null else i + 1
 	# ---- finally
-	for w in [ctx.partner, "elaina"]:
-		if w != "":
-			_set_expr(w, null, null)
-	if P and P.actor and str(P.actor.get("upper_state")) != "":
-		P.play_action("stop")
+	_release(ctx)
 	var cam = G.sys("camera")
 	if not opts.get("keep_cam", false) and G.mode != "cutscene" and cam and cam.has_method("release"):
 		cam.release()

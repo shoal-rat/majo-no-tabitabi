@@ -1,11 +1,12 @@
 extends RefCounted
-## The postal trail shares meshes across all five mountains. A swinging bell is a
+## Only the teaching route uses postal stakes. A swinging bell is a
 ## separate piece, pivoted at its hanger. Gold light marks the next stop.
 const Geo = preload("res://systems/life/ambient_geo.gd")
 const BRASS := 0xe7ad50
 const WOOD := 0x693c32
 const BLUE := 0x217177
 const STONE := 0xacaaa1
+const TOWER := 21.5
 const WAX := 0xc54330
 const PAPER := 0xffe6ad
 var _meshes: Dictionary = {}
@@ -58,9 +59,15 @@ func build(root: Node3D, r: Dictionary) -> void:
 		var d := path[maxi(j - 1, 0)] - path[mini(j + 1, path.size() - 1)]
 		var yaw := atan2(d.x, d.z)
 		if j == path.size() - 1:
-			var frame := _place(root, p, yaw, "frame", 370.0)
-			_bells.append(_place(frame, Vector3.UP * 3.34, 0, "bell", 370.0))
-			lights.append(_place(frame, Vector3.UP * 4.65, 0, "light", 370.0))
+			var tower: bool = r.id == "pass"
+			var frame := _place(root, p + Vector3.UP * (TOWER if tower else 0.0), yaw, "frame", 540.0)
+			if tower:
+				frame.rotation.y = 0.0
+				frame.scale = Vector3.ONE * 3.14
+			_bells.append(_place(frame, Vector3.UP * 3.34, 0, "bell", 540.0))
+			lights.append(_place(frame, Vector3.UP * 4.65, 0, "light", 540.0))
+		elif r.id != "post":
+			continue
 		elif j == 0 or j == r.rest:
 			var stake := _place(root, p, yaw, "foot", 235.0)
 			lights.append(_place(stake, Vector3.UP * 3.40, 0, "light", 235.0))
@@ -70,8 +77,8 @@ func build(root: Node3D, r: Dictionary) -> void:
 
 
 func light(i: int, step: int) -> void:
-	for j in 3:
-		_lit[i][j].visible = j == step
+	for j in _lit[i].size():
+		_lit[i][j].visible = j == step if i == 0 else step < 3
 	_bells[i].material_override = _awake if step == 3 else null
 
 

@@ -1562,8 +1562,21 @@ func _draw_wind() -> void:
 	var bells = G.sys("windbells")
 	if not bells:
 		return
+	# A bearing with no destination pin, label or countdown until the first sighting.
+	var q = G.sys("quests")
+	var rider = G.sys("player")
+	if rider and q and q.at("mages", "lake") and not bells.story_goal("lake").is_empty():
+		var origin := to_screen(rider.pos.x, rider.pos.z)
+		var heading := (to_screen(bells.ARCH.x, bells.ARCH.z) - origin).normalized()
+		for j in 3:
+			var tip := origin + heading * (30.0 + j * 12.0)
+			var foot := tip - heading * 6.5
+			var wing := heading.orthogonal() * 6.0
+			var path := PackedVector2Array([foot + wing, tip, foot - wing])
+			_routes.draw_polyline(path, Color("7d5038"), 4.0, true)
+			_routes.draw_polyline(path, Color("ffe6a5"), 2.25, true)
 	for i in bells.routes.size():
-		if bells.stage(i) == 3:
+		if bells.stage(i) == 3 or (not bells.discovered(i) and bells.approaching() != i):
 			continue
 		var r: Dictionary = bells.routes[i]
 		var c := to_screen(r.center.x, r.center.y)
@@ -1574,12 +1587,16 @@ func _draw_wind() -> void:
 		_routes.draw_colored_polygon(ring, Color("de87441e"))
 		ring.append(ring[0])
 		_routes.draw_polyline(ring, Color("f1b265cd"), 1.3, true)
-		var path := PackedVector2Array()
-		for p: Vector3 in r.path:
-			path.append(to_screen(p.x, p.z))
-		_routes.draw_polyline(path, Color("814e33"), 3.5, true)
-		_routes.draw_polyline(path, Color("ffe3a7"), 1.8, true)
-		for p: Vector3 in r.points:
+		if not bells.discovered(i):
+			continue
+		if r.id == "post" or r.has("inner"):
+			for trail in ([r.path, r.inner] if r.has("inner") else [r.path]):
+				var path := PackedVector2Array()
+				for p: Vector3 in trail:
+					path.append(to_screen(p.x, p.z))
+				_routes.draw_polyline(path, Color("814e33"), 3.5, true)
+				_routes.draw_polyline(path, Color("ffe3a7"), 1.8, true)
+		for p: Vector3 in (r.points if r.id == "post" else [r.points[2]]):
 			var at := to_screen(p.x, p.z)
 			_routes.draw_circle(at, 3.8, Color("814e33"))
 			_routes.draw_circle(at, 2.4, Color("ffedc5"))

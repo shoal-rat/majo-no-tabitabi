@@ -1308,8 +1308,9 @@ func _process(dt: float) -> void:
 		if quiet and (upper_state == "" or upper_state == "nod") and (G.mode == "talk" or G.mode == "cutscene"):
 			gs = "listen"
 		pose.conversation(gs if quiet or current == "listen" else "", dt)
-		if pose.style == "":
-			pose.cast_idle = move_toward(pose.cast_idle, 1.0 if current == "idle" and not busy else 0.0, dt * 5.0)
+		var conversing := G.mode == "talk" and pose.attention.is_finite()
+		var settle := (current == "idle" if pose.style == "" else conversing and quiet) and not busy
+		pose.cast_idle = move_toward(pose.cast_idle, 1.0 if settle else 0.0, dt * 5.0)
 	if fidgets:
 		_fidget(dt)
 	if pose and pose.style != "":
@@ -1356,7 +1357,7 @@ func _demeanor(dt: float) -> void:
 
 func _fidget(dt: float) -> void:
 	var still := (current == "idle" or (current == "move" and _move_v < 0.05)) and _u < 0.01 and not busy
-	if not still or (pose and pose.motion and pose.motion.focus.amount > 0.0):
+	if not still or G.mode == "talk" or (pose and pose.motion and pose.motion.focus.amount > 0.0):
 		_idle_t = 0.0
 		return
 	_idle_t += dt

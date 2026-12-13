@@ -269,6 +269,8 @@ void vertex() {
 	v_col = COLOR;
 }
 
+#include "res://render/lee_snow.gdshaderinc"
+
 void fragment() {
 	vec2 xz = v_wp.xz;
 	vec3 cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -742,6 +744,12 @@ void fragment() {
 			c = mix(c, ice * (0.91 + 0.13 * flake.b), map_snow_k);
 			rock_n *= 1.0 - map_snow_k;
 		}
+	}
+	if (xz.x > 108.0 && xz.x < 466.0 && xz.y < -424.0 && xz.y > -766.0) {
+		float east = lee_snow(xz, g2);
+		map_snow_k = max(map_snow_k, east);
+		c = mix(c, mix(vec3(0.63, 0.79, 0.93), vec3(0.96, 0.98, 1.0), n1), east);
+		rock_n *= 1.0 - east;
 	}
 	// sea bed below the water line
 	c = mix(c, c * vec3(0.62, 0.72, 0.74), 1.0 - smoothstep(-1.5, 0.0, h));

@@ -47,6 +47,7 @@ func play(r) -> void:
 			"lake":
 				await _lake()
 			"wilds":
+				await _post_road()
 				var a: Vector3 = S.anchor("wilds")
 				await R.go(Vector3(a.x + 40.0, S.ground(a.x + 40.0, a.z) + 27.0, a.z), {"air": true})
 				await R.until(func(): return R.step() != id, 4.0)
@@ -104,6 +105,26 @@ func play(r) -> void:
 
 
 # ---- helpers --------------------------------------------------------------------------------------------------------------
+
+## Only this road is part of the chapter. Follow physical stops through the interaction system.
+func _post_road() -> void:
+	var bells = g.sys("windbells")
+	var road: Dictionary = bells.routes[0]
+	for k in 3:
+		if bells.stage(0) > k:
+			continue
+		await R.go(road.points[k], {"walk": true, "r": 1.8})
+		if k != 1:
+			var ready: bool = await R.until(func(): return bells._enabled(0, k) and I.current != null, 3.0)
+			R.ok(ready, "east road stop %d" % k)
+			if not ready:
+				return
+			inp.sim_tap("interact")
+			await R.f(4)
+			await R.read(func(): return not S.dialogue.active, 24)
+		await R.until(func(): return bells.stage(0) > k, 3.0)
+	R.ok(bells.stage(0) == 3, "the mail reaches East Hill before the wilds")
+
 
 ## Read any dialogue still open and wait until no beat plays.
 func _settle() -> void:

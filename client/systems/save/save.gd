@@ -334,6 +334,8 @@ func _collect_player(st) -> void:
 	var sp: Dictionary = st.get("player", {}) if st.get("player") is Dictionary else {}
 	st["player"] = sp
 	var p: Vector3 = P.pos
+	if P.wind_landing and P.wind_bank.is_finite():
+		p = P.wind_bank + Vector3.UP * 1.5
 	sp["x"] = snappedf(p.x, 0.01)
 	sp["z"] = snappedf(p.z, 0.01)
 	sp["y"] = snappedf(p.y, 0.01)

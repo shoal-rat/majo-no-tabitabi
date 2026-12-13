@@ -262,11 +262,24 @@ func _process_modification_with_delta(dt: float) -> void:
 		_girl(sk, dt)
 		if motion:
 			motion.body(self, sk)
+		if cast_idle > 0.001 and not _holding(0) and not _holding(1):
+			_dialogue_stance(sk, cast_idle * stand)
 		_ground_pose(sk)
 		if motion:
 			motion.hands(self, sk)
 	elif cast_idle > 0.001 and not _holding(0) and not _holding(1):
 		_dialogue_stance(sk, cast_idle * stand)
+	if attention.is_finite() or _gaze.length_squared() > 0.0001:
+		var aim := Vector2.ZERO
+		if attention.is_finite() and _b.head >= 0:
+			var eye: Vector3 = (sk.global_transform * sk.get_bone_global_pose(_b.head)).origin
+			var d: Vector3 = sk.global_basis.orthonormalized().transposed() * (attention - eye)
+			var horizontal := maxf(0.1, Vector2(d.x, d.z).length())
+			aim.x = clampf(-rad_to_deg(atan2(d.y, horizontal)), -13.0, 12.0)
+			aim.y = clampf(rad_to_deg(atan2(d.x, d.z)), -29.0, 29.0)
+		_gaze = _gaze.lerp(aim, 1.0 - exp(-10.0 * dt))
+		_rot(sk, _b.neck, _gaze.x * 0.38, _gaze.y * 0.38, 0)
+		_rot(sk, _b.head, _gaze.x * 0.62, _gaze.y * 0.62, 0)
 	if hands:
 		_rw = clampf(maxf(_clasp_on, clasped), 0.0, 1.0) if body_rest.size() == body_env.size() else 0.0
 		# Relax the swing allowance at a standstill. Do not lose the
@@ -438,6 +451,8 @@ func _env_at(x: float, y: float) -> float:
 var cast_idle := 0.0
 ## Listening, shy, speaking A and B. Keeping the four weights together lets a
 ## speaker change hands without passing through the source clip's two raised fists.
+var attention := Vector3.INF
+var _gaze := Vector2.ZERO
 var _conversation := Vector4.ZERO
 var _loose: Array[Quaternion] = []
 const RELAXED := [Vector3(13, 18, 8), Vector3(18, 22, 12), Vector3(22, 28, 14), Vector3(29, 31, 17)]
@@ -489,8 +504,8 @@ func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb :
 
 
 ## The shared idle puts one foot far forward, as if bracing for a hit.
-## Narrow only a wide, planted cast stance. Restore both ankle orientations
-## after the knee solve and leave the player's terrain contacts alone.
+## Bring the feet in only on a level, planted stance. Keep the ankle
+## orientations and solve terrain contacts after this adjustment.
 func _dialogue_stance(sk: Skeleton3D, k: float) -> void:
 	if reach.FR != null or reach.FL != null or _b.footL < 0 or _b.footR < 0 \
 			or _b.thighL < 0 or _b.thighR < 0 or _b.kneeL < 0 or _b.kneeR < 0:

@@ -142,11 +142,36 @@
   "chart.visited": "走过的景点",
   "chart.legend": "岔路上的线索",
   "ui.hud.returnWind": "归风缓降",
+  "story.name.loaves": "面包师米拉",
+  "story.name.doorhost": "旅馆招待露茜",
+  "story.name.porter": "脚夫尤里",
+  "story.name.herder": "牧人托马",
+  "street.prompt": "和{name}聊聊",
+  "street.loaves.day": "这篮刚出炉。再晚来一会儿，可就只剩下给旅馆留的那一篮啦。",
+  "street.loaves.rain": "慢点，篮子刚挪进来。淋湿了的面包，连街口那位都不肯吃。",
+  "street.loaves.night": "炉火熄了。想吃热的？往旁边走两步，今晚的汤管够。",
+  "street.doorhost.day": "往里请。闻见面包香了吧？隔壁一开炉，我们就把门敞开。",
+  "street.doorhost.rain": "帽子挂在门边吧。雨点落在木地板上，听着可像有人在敲门呢。",
+  "street.doorhost.night": "灯点上了。靠门那位刚卸完货，麻烦您给他留半条面包。",
+  "street.porter.day": "问路就找我。天黑以后嘛，去旅馆找我也成。",
+  "street.porter.rain": "这场雨一下，送来的箱子全重了两斤。",
+  "street.porter.night": "在路口站了一天，坐下来才发觉肚子饿。来一块面包吗？",
+  "street.herder.path": "旗子得收了。看那道旧栅栏，沿着羊踩出来的路走，上头就有铃。",
+  "street.herder.open": "听见磨盘响了吗？再等上一会儿，山下就该有人来送面粉了。",
   "wind.law": "从前，山里的邮差遇上了雾。他骑着扫帚盘旋了一夜，直到女儿踩着泥来牵他的手。从此，五座山各守着一口归风铃。风只肯借给认得回程的人。",
   "wind.title": "归风铃 · {place}",
   "wind.prompt.foot": "取下寄给山顶的信",
   "wind.prompt.bell": "投信，摇响归风铃",
-  "wind.warning": "前方是{place}的封风界。进山后，风会送你落地。",
+  "wind.prompt.ring": "拉动铃绳，唤醒山风",
+  "wind.warning.post": "前方东原驿丘封风。循红旗落到驿箱旁，替邮差送一封信。",
+  "wind.optional": "可绕行　·　距铃 {d} 米",
+  "wind.arch.bearing": "向西飞。找一面朝着来风飘的旗",
+  "wind.arch.name": "倒风石门",
+  "wind.arch.found": "记下了新地方　·　倒风石门",
+  "wind.isle": "潮灯屿",
+  "wind.shore.prompt": "读一读歪斜的木牌",
+  "wind.shore.line": "沿白石走到水边。船夫看浪，骑扫帚的看旗。别跟着旗尾走，那面旗子偏爱逆风。",
+  "wind.warning": "前方封风，越界会缓降。沿山缘绕行可以继续飞。",
   "wind.enter": "{place} · 风托住了你。落地后，{goal}。",
   "wind.walk": "{place} · 归风铃还在沉睡。{goal}。",
   "wind.block": "{place}还不能骑扫帚。{goal}。",
@@ -198,145 +223,65 @@
     }
   ],
   "wind.snow.name": "霜见东脊",
-  "wind.snow.letter": "父亲，雪化之前别出门。门外那行脚印是我踩的。去时倒着走，回来就正着走。",
-  "wind.snow.rest": "雪花印在纸上。脚印的鞋尖全朝着山顶。",
-  "wind.snow.entry": "照顾一位爱送行的父亲，要先学会倒着走路。我想起出发那天的爸爸。一直到拐过街角，他还端着那杯早就凉了的茶。",
-  "story.dlg.client.wind_snow_foot": [
-    {
-      "who": "narrator",
-      "text": "驿箱里只剩下一封信。收信人一栏写着「霜见东脊，归风铃下」。"
-    },
-    {
-      "who": "narrator",
-      "text": "「父亲，雪化之前别出门。门外那行脚印是我踩的。去时倒着走，回来就正着走。」"
-    },
-    {
-      "who": "elaina",
-      "text": "同一行脚印，走了两趟？她在跟谁捉迷藏呢？",
-      "expr": "fun"
-    },
-    {
-      "who": "narrator",
-      "text": "封底印着一行小字。「请沿红旗走过半山的邮戳，再到山顶投信摇铃。回程可以乘风。」"
-    }
-  ],
+  "wind.snow.hint": "循雪桩、背风面的脚印和铃音寻路，走偏了可就近折返",
+  "wind.snow.note": "桩子朝北的一面结了一层冰。有人把围巾的一缕红线绑在了背面。",
+  "wind.snow.entry": "出门的人踩着旧脚印下山，留下的鞋尖却都指向家里。我在最后一个脚印旁边，也添了自己的。",
   "story.dlg.client.wind_snow_bell": [
     {
       "who": "narrator",
-      "text": "门边留着父亲的回信。「看见脚印只进不出，我就知道你已经回家。今晚总算能睡好了。」"
+      "text": "雪桩后，半只脚印里落满了新雪。铃声一响，一扇很远的窗子亮了。"
     },
     {
       "who": "elaina",
-      "text": "她怕父亲看见她离开的脚印，又赶下山去送她啊。",
-      "expr": "sorrow"
+      "text": "看样子，今晚有人可以放心睡觉了。"
     }
   ],
   "wind.pass.name": "群峰西隘",
-  "wind.pass.letter": "今天请在日落前摇铃两次。只响一声的话，弟弟会以为是回音。",
-  "wind.pass.rest": "邮戳像一对耳朵。石壁把脚步声送了回来。",
-  "wind.pass.entry": "隔着一座山，也有人每天约好了说晚安。西隘的回音会迟上一拍，那个孩子总想赢它。今天他赢了。",
-  "story.dlg.client.wind_pass_foot": [
-    {
-      "who": "narrator",
-      "text": "驿箱里只剩下一封信。收信人一栏写着「群峰西隘，归风铃下」。"
-    },
-    {
-      "who": "narrator",
-      "text": "「今天请在日落前摇铃两次。只响一声的话，弟弟会以为是回音。」"
-    },
-    {
-      "who": "elaina",
-      "text": "要是回音也响两次，他打算怎么办？",
-      "expr": "fun"
-    },
-    {
-      "who": "narrator",
-      "text": "封底印着一行小字。「请沿红旗走过半山的邮戳，再到山顶投信摇铃。回程可以乘风。」"
-    }
-  ],
+  "wind.pass.hint": "看高架上的金铃。外侧石阶平缓，内侧窄脊近",
+  "wind.pass.note": "路口刻着两双鞋。一双鞋底又厚又平，另一双只剩下脚尖。它们指向同一口铃。",
+  "wind.pass.entry": "原来山那边的小孩约定，晚安要说两次。只响一声的话，弟弟会当成回音。",
   "story.dlg.client.wind_pass_bell": [
     {
       "who": "narrator",
-      "text": "第一声刚落，山谷深处就答了一声。第二声落下，有个小小的声音抢在回音前大喊，「听见啦！」"
+      "text": "第一声还在石壁间打转，第二声已经传到了谷底。远处有人吹了两下口哨。"
     },
     {
       "who": "elaina",
-      "text": "……明明听得出来嘛。大概只是想多听一会儿吧。",
-      "expr": "joy"
+      "text": "晚安。还有，晚安。"
     }
   ],
   "wind.south.name": "南原牧岭",
-  "wind.south.letter": "致拾得者。我的羊丢了。白色，四条腿，脖子上挂着一只铃铛。",
-  "wind.south.rest": "信上盖了个蹄印。红旗上勾着一团白毛。",
-  "wind.south.entry": "我把两张告示抄在一起。回头看时，山坡上有两个白点，一前一后地朝同一间小屋跑去。",
-  "story.dlg.client.wind_south_foot": [
-    {
-      "who": "narrator",
-      "text": "驿箱里只剩下一封信。收信人一栏写着「南原牧岭，归风铃下」。"
-    },
-    {
-      "who": "narrator",
-      "text": "「致拾得者。我的羊丢了。白色，四条腿，脖子上挂着一只铃铛。」"
-    },
-    {
-      "who": "elaina",
-      "text": "有幸见过这种罕见的动物。山下还有大约三百只。",
-      "expr": "fun"
-    },
-    {
-      "who": "narrator",
-      "text": "封底印着一行小字。「请沿红旗走过半山的邮戳，再到山顶投信摇铃。回程可以乘风。」"
-    }
-  ],
+  "wind.south.hint": "看牧人收旗的方向，沿旧牧道上山",
+  "wind.south.note": "羊群在栅栏拐角磨出了一条小路。牧人说，跟着走就好，它们挑的路从来不费腿。",
+  "wind.south.entry": "磨坊停了三天。风一回来，先跑起来的是羊，接着是孩子，最后才是磨坊主。",
   "story.dlg.client.wind_south_bell": [
     {
       "who": "narrator",
-      "text": "铃旁钉着第二封寻物启事，笔迹一模一样。「羊已找回。现寻一只擅自跟羊走了的牧羊犬。」"
+      "text": "山下，第一片帆慢慢抬起头。隔着一片麦田，另一架风车也跟着转了起来。"
     },
     {
       "who": "elaina",
-      "text": "这次总该有点好认的特征了吧？……白色，四条腿。",
-      "expr": "joy"
+      "text": "这下，明早的面包有着落了。"
     }
   ],
   "wind.sea.name": "临海断崖",
-  "wind.sea.letter": "请替我听一听。从山顶能听见海吗？从前我住在那儿，如今已经爬不上去了。",
-  "wind.sea.rest": "纸上浮出一枚贝壳。风里已经有了盐味。",
-  "wind.sea.entry": "临海断崖的风会替人送回声音。我听见瓶子里先是长长的一声，然后是海浪，最后是我自己没忍住的笑声。",
-  "story.dlg.client.wind_sea_foot": [
-    {
-      "who": "narrator",
-      "text": "驿箱里只剩下一封信。收信人一栏写着「临海断崖，归风铃下」。"
-    },
-    {
-      "who": "narrator",
-      "text": "「请替我听一听。从山顶能听见海吗？从前我住在那儿，如今已经爬不上去了。」"
-    },
-    {
-      "who": "elaina",
-      "text": "寄信人附了一个小小的空瓶子。嗯，看来这封信还得有回音。",
-      "expr": "fun"
-    },
-    {
-      "who": "narrator",
-      "text": "封底印着一行小字。「请沿红旗走过半山的邮戳，再到山顶投信摇铃。回程可以乘风。」"
-    }
-  ],
+  "wind.sea.hint": "沿歪向山里的燕尾旗，绕到背风面走旧石阶",
+  "wind.sea.note": "浪沫倒飞上崖，旧驿道却只湿了半边。走到旗子背后，就听得见铃了。",
+  "wind.sea.entry": "退雾后，海上亮起一盏孤灯。地图到海岸就画完了。我只好把那座岛画在页边。",
   "story.dlg.client.wind_sea_bell": [
     {
       "who": "narrator",
-      "text": "我把瓶口对着大海。偏偏这时，肚子响得比海浪还大。瓶塞啪的一声，自己扣上了。"
+      "text": "铃声顺着石阶，一直滚到海里。崖下的白雾向两侧散开了。"
     },
     {
       "who": "elaina",
-      "text": "……要不要附上一句说明呢？算了，就说这附近有鲸鱼吧。",
-      "expr": "joy"
+      "text": "那边的灯……刚才海上有座岛吗？"
     }
   ],
   "story.dlg.client.wind_home": [
     {
       "who": "narrator",
-      "text": "第五枚邮戳落下。我伸手去接风吹回来的信封，外套的袖口恰巧翻了过来。"
+      "text": "第五口铃的余音还没散。我伸手压住帽檐，外套的袖口恰巧翻了过来。"
     },
     {
       "who": "narrator",
