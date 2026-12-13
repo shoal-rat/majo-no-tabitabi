@@ -167,6 +167,7 @@ var _kc := KinematicCollision3D.new()
 var _visual: Node3D          # top_level: yaw
 var _tilt: Node3D            # bank / pitch / squash
 var _broom_holder: Node3D
+var _broom_guard: CollisionShape3D             # swept world contact on both ends, only while riding
 var _broom_col: SpringBoneCollisionCapsule3D   # the shaft for her cloth / hair springs while she rides (else parked)
 var _twigs_col: SpringBoneCollisionCapsule3D   # the twig bundle behind her, likewise
 var _seat_lift: SeatLift                      # lifts the coat's roots over the shaft while she rides
@@ -249,6 +250,14 @@ func _build_body() -> void:
 	cs.shape = cap
 	cs.position.y = HEIGHT * 0.5
 	body.add_child(cs)
+	_broom_guard = CollisionShape3D.new()
+	_broom_guard.name = "BroomContact"
+	var shaft := CapsuleShape3D.new()
+	shaft.radius = 0.12
+	shaft.height = 1.94
+	_broom_guard.shape = shaft
+	_broom_guard.disabled = true
+	body.add_child(_broom_guard)
 	G.world_root.add_child(body)
 	_visual = Node3D.new()
 	_visual.name = "player_visual"
@@ -436,6 +445,8 @@ func move_to(p: Vector3) -> void:
 ## move_and_slide with the web velocity; returns true when the head hit a ceiling. Near the world's edge the outward
 ## part of v fades (EDGE).
 func move_body(v: Vector3, snap: float) -> bool:
+	if on_broom:
+		_ride_contact(broom.heading, pitch)
 	if _world != _arena:
 		var p := body.global_position
 		if v.x * p.x > 0.0:
@@ -446,6 +457,14 @@ func move_body(v: Vector3, snap: float) -> bool:
 	body.floor_snap_length = snap
 	body.move_and_slide()
 	return body.is_on_ceiling()
+
+
+## Match the shaft and twigs in props.gd (-1.17 to +0.73 along local Z).
+## One sweep with the rider preserves sliding, even when backing into a roof.
+func _ride_contact(heading: float, tilt: float) -> void:
+	var pose := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, tilt)
+	_broom_guard.transform = Transform3D(pose * Basis(Vector3.RIGHT, PI / 2),
+		pose * (Broom.SEAT + Vector3.FORWARD * 0.22))
 
 
 func upgrade(name: String) -> int:
@@ -655,7 +674,7 @@ func mount_broom() -> bool:
 	set_state("broom")
 	broom.mount()
 	if from_ground or state == "swim":
-		body.global_position.y += 0.35
+		body.move_and_collide(Vector3.UP * 0.35)
 	if from_ground:
 		act("broom_mount", {"restart": true})
 	else:
@@ -798,6 +817,10 @@ func set_state(s: String) -> void:
 	wind_bank = Vector3.INF
 	grounded = s == "ground"
 	on_broom = s == "broom"
+	if _broom_guard and (prev == "broom" or on_broom):
+		if on_broom:
+			_ride_contact(yaw, 0.0)
+		_broom_guard.disabled = not on_broom
 	var gl := s == "glide"
 	if gl != gliding:
 		gliding = gl

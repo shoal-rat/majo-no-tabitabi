@@ -271,6 +271,21 @@ func _sweep(from: Vector3, dir: Vector3, maxd: float) -> float:
 	return r[0] * maxd
 
 
+## Shoulder offset, lag on a turn, the ground clamp and impact shake all move
+## the final eye away from the original sweep. Start inside the rider's capsule,
+## even when the damped pivot itself has already gone behind a thin wall.
+func _safe_follow(origin: Vector3, eye: Vector3) -> Vector3:
+	var d := eye - origin
+	var length := d.length()
+	if length < 0.0001:
+		return origin
+	var direction := d / length
+	var bound := _sweep(origin, direction, length)
+	if bound < 0.0:
+		bound = _ray(origin, direction, length + LENS_R, _ex) - LENS_R
+	return origin + direction * clampf(bound, 0.0, length)
+
+
 ## The lowest the lens may sit at (x, z): the topmost solid under it (roofs, the land), else the baked height field.
 func _floor_at(P, x: float, z: float, top: float) -> float:
 	_rq.from = Vector3(x, top, z)
@@ -435,7 +450,7 @@ func _process(rdt: float) -> void:
 	var free := _sweep(base, dir, want)
 	if free < 0.0:
 		free = _ray(base, dir, want + 0.4, _ex) - 0.35
-	free = maxf(0.9, minf(free, want))
+	free = clampf(free, 0.0, want)
 	if _snap:
 		dist = free
 	elif free < dist:
@@ -504,6 +519,13 @@ func _process(rdt: float) -> void:
 		pos = _rel_pos.lerp(pos, e)
 		_look = _rel_look.lerp(_look, e)
 
+	# Aim rays subtract lens_offset. Keep their unshaken origin outside walls too.
+	var impulse := shake + _kick
+	var displaced := pos + impulse
+	if _cine == null:
+		var origin: Vector3 = P.pos + Vector3.UP * (0.55 if swim else 1.16)
+		pos = _safe_follow(origin, pos)
+		displaced = pos if impulse.is_zero_approx() else _safe_follow(origin, pos + impulse)
 	cam.global_position = pos
 	if pos.distance_squared_to(_look) > 1e-6:
 		cam.look_at(_look, Vector3.UP)
@@ -511,8 +533,8 @@ func _process(rdt: float) -> void:
 	_chase_roll = _damp(_chase_roll, clampf(-P.broom.bank * 0.19, -0.12, 0.12) if free_flight else 0.0, 6.0, rdt)
 	if free_flight:
 		cam.rotate_object_local(Vector3(0, 0, 1), _chase_roll)
-	lens_offset = shake + _kick
-	cam.global_position += lens_offset
+	lens_offset = displaced - pos
+	cam.global_position = displaced
 	cam.fov = _fov + _punch
 	forward = -cam.global_transform.basis.z
 	_snap = false

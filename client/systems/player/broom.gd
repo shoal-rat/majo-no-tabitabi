@@ -238,7 +238,8 @@ func fly(dt: float, inp: Dictionary) -> String:
 		# rising land lifts the broom smoothly instead of a hard snap
 		var ny: float = minf(floor_y, before.y + maxf(0.0, floor_y - before.y) * minf(1.0, dt * 14.0) + 0.02)
 		ny = maxf(ny, floor_y - 0.6)
-		P.set_pos(Vector3(pos.x, ny, pos.z))
+		# Sweep the hover correction as well, especially below low shop roofs.
+		P.body.move_and_collide(Vector3.UP * (ny - pos.y))
 		vy = maxf(vy, 0.0)
 		pos = P.pos
 	var hgt: float = pos.y - floor_y

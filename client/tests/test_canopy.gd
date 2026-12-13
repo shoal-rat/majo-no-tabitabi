@@ -224,3 +224,11 @@ func run(t) -> void:
 	_effects(t, g)
 	await _sweep(t, g)
 	await _traverse(t, g)
+	# Returning from the stairs arena starts the town crowd bake. Let the
+	# outstanding animation jobs release their temporary rigs before exit.
+	await t.frames(2)
+	for id in ["city", "folk"]:
+		var mod = g.sys("life").modules.get(id)
+		if mod and mod.phase == "loading":
+			await mod.load_now()
+	await t.frames(2)

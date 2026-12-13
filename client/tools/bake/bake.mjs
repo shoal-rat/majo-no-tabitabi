@@ -26,6 +26,7 @@
 // colliders.json); a chunk whose hash is unchanged and whose file exists is not exported or uploaded again.
 // --force re-exports everything. Output layout: docs/systems/world.md.
 import fs from 'node:fs';
+import { bakeContacts } from './contacts.mjs';
 import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -255,4 +256,8 @@ console.log(`\nbake finished in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${fi
 if (summary) { fs.writeFileSync(path.join(TMP, 'last-summary.json'), summary); console.log('summary: ' + TMP + '/last-summary.json'); }
 else console.log('the page did not report done');
 if (!KEEP) fs.rmSync(wrapper, { force: true });
+if (summary && !problems.length && (!ONLY.length || ONLY.some(k => ['static','colliders','flooded','parts'].includes(k)))) {
+  if (['chunks.json','colliders.json','parts.json','flooded/flooded.json'].every(f => fs.existsSync(path.join(OUT,f))))
+    bakeContacts(OUT);
+}
 process.exit(summary && !problems.length ? 0 : 2);

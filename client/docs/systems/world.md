@@ -63,7 +63,7 @@ docs/systems/look.md "Baked flora").
   three per frame. Materials come from `material(id)`.
 - **Instances**: one MultiMesh per chunk, prototype and part, out to the tree range; each block hides itself by its
   visibility range (trees 900 m, rocks 500 m, plants 300 m, props 600 m on high). Prototypes load once at setup.
-- **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one static body per chunk.
+- **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one primitive compound and an optional city mesh per chunk.
 - Physics follows her as well as the camera: terrain heightfields and collider chunks stream within 192 m of the
   camera, of the player's feet, and of the last `settle(pos)` for `PIN_MS` = 5 s (the camera stays where it was
   until the teleport after the settle: before this pin, the next frame's scan dropped the settled ground again).
@@ -172,11 +172,36 @@ stars, errands (5), pickups (star, heart, orb), story scenes (5), the Antiquaria
 lanterns and crystal pedestals, NPCs, creatures and city life (`life`, city ambient, wind couriers), the player, fx,
 destruction ponds, warm-up sculpts, lights and cameras.
 
+## City collision
+
+The source pillars and walls keep their primitives. `tools/bake/contacts.mjs` reads the pinned GLB chunks and
+the separately streamed room roofs. It groups complete rows of five, seven and nine roof strips across chunk
+boundaries. Each row becomes a continuous two- or four-sided roof. Tile joints would catch the walking capsule.
+Above these solids it keeps the exposed structural faces, including the cathedral dome, ribs, belfries, apse
+and chimney stacks. The old nave box covered air above the low aisles. Only its centre remains solid.
+
+`contacts/<key>.bin` stores a 32-bit count, that many sorted platform indices, then clockwise float32 triangle
+positions in world metres. The same layout is used below `flooded/`. Positions share a 1/128 m grid. The world
+reads both files in the same streaming job and creates a separate two-sided Jolt mesh so the large compound
+does not exhaust its sub-shape index bits. Both bodies retire together, including during a flood. Without
+contact data a local development build keeps the original primitives.
+
+A full bake and `tools/ci/prepare.sh --skip-bake` refresh the contact files. For an older local bake, run
+`node tools/bake/contacts.mjs` from the client directory, then `tools/ci/world-check.sh`. Update the checked-in
+digest after deliberate changes to the bake. The pinned dry world contains 434 reconstructed roofs and five
+obsolete cathedral strips. `tests/test_city_contacts.gd` queries the live physics space at all 2,239 former
+supports, at both water levels in the east, from 24 directions around the dome and across the district details.
+The samples test clearance and support. Small fittings, textiles and fully scripted camera moves need visual review.
+
 ## Clipping audit
 
 `tools/audit/clip_audit.gd` (headless, read-only; usage in its header) walks the 167 chunks in 3×3 windows with its
 own collision on layers 21–23: the static chunks' and parts' solid triangles (what is drawn), the web colliders, the
 trunk cylinders, and the instances as trunk cylinders / crown and rock ellipsoids. It checks:
+
+The audit reads the live stamped terrain field from the same compressed tiles used for ground cover. Pass
+`--baked-field` to compare with the raw source path mask. Rock piles at the foot of the curtain walls are
+partly buried by design. Check a reported surface and its direction before moving a wall or a story marker.
 
 - a: story places, web anchors, cast homes (stand points) and prop spots: a 0.3 m body from 0.2 to 1.7 m inside a
   solid, feet floating or buried more than 0.25 m, closer than 0.4 m to a wall; flight points (and broom points
@@ -198,11 +223,11 @@ into `stills/`. `--probe=x,y,z` prints the solids round a point and the surfaces
 The baked world is generated, so the client corrects it at load (systems/world); the audit reads the same tables:
 
 - `instances`: per chunk key, `{proto, at: [x, z], drop | offset, why}` matched within 0.15 m. A dropped tree also
-  loses its trunk collider. Now 134 drops: trees whose trunk or crown stands deep in a city or town building, trees
+  loses its trunk collider. Corrections cover trees whose trunk or crown stands deep in a city or town building, trees
   on a web person's spot (lake ferryman, sunhill painter), one of each pair of interlocked trunks near a path or a
   story spot, flowers and plants growing up through floors.
-- `fit`: long props (`flora_logMoss`, `flora_log1`, `flora_fallen1`) pitched along their axis to the ground under
-  both ends (they floated up to 0.9 m at one end on slopes).
+- `fit` aligns short fallen trunks with the local bank and checks all four corners of the footprint. The large
+  landmark trunk retains its two-end fit so the attached details follow it.
 - `grass_clear`: paved boxes the bake's clearings miss (kind `paved`; band −0.2 … 0.8 m): the crown country's gates,
   the City of Magic's wall line outside the gate, the trial ground's paving, decks and floors by the paths.
 - `anchors`: web anchors moved clear (merged over anchors.json): `market` (the roof flyer stood 0.8 m deep in the

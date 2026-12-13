@@ -1167,10 +1167,9 @@ static func _hold_mesh_box(h: Node3D) -> AABB:
 ## reach + GRASS_CLEAR_STEP of the camera: grass_follow picks again each time the camera has gone GRASS_CLEAR_STEP m.
 static func grass_clear(node: Node3D, zones: Array) -> void:
 	node.set_meta("clear_zones", zones.duplicate())
-	if node.has_meta("follow_at"):
-		_grass_clear_near(node, node.get_meta("follow_at"))
-	else:
-		_grass_clear_set(node, zones)
+	# At boot a ring may not have followed the camera yet. Never send the
+	# whole map to a fixed-size local uniform buffer, even for one frame.
+	_grass_clear_near(node, node.get_meta("follow_at", Vector2.ZERO))
 
 
 ## How far (m) a point lies outside what a zone can touch (<= 0: inside).
@@ -1889,7 +1888,7 @@ static func _set_wood(m: ShaderMaterial) -> void:
 static func terrain_ground(m: ShaderMaterial, zones: Array, ground_noise: Texture2D = null) -> void:
 	if m == null:
 		return
-	var pk := _clear_pack(zones)
+	var pk := _clear_pack(zones.filter(func(z: Dictionary) -> bool: return z.get("kind") in ["settle", "farm"]))
 	m.set_shader_parameter("settle", pk.settle)
 	m.set_shader_parameter("settle_n", (pk.settle as PackedVector4Array).size())
 	m.set_shader_parameter("farm", pk.farm)

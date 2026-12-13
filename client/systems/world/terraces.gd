@@ -44,12 +44,25 @@ func grade(mp, h: PackedFloat32Array, n: int) -> void:
 	_pad(mp, h, n, CROWN, VINE, 47, 11)
 	_pad(mp, h, n, CROWN, ROSE, 39, 17)
 
+	# At the two old citadels the hills meet the foot of the wall above
+	# the level stone slabs. Carry the paving onto that sloping ground.
+	_wall_walk(CAPITAL + Vector2(0, -150), 80.6, 44, 0.5, 3.2)
+	_wall_walk(Vector2(-1250, 455), 40.0, 56, 0.0, 1.8)
+	# A narrow return where the rising north terrace meets the rear lane.
+	paving(Vector3(-2165, 32, -765), Basis.IDENTITY, 35, 1.8)
 	_clear_span(mp, CAPITAL, APPROACH, 4)
 	for road in [VINE_ROAD, ROSE_ROAD]:
 		var path := []
 		for q: Vector3 in road:
 			path.append(Vector2(q.x, q.z))
 		_clear_span(mp, CROWN, path, 3)
+
+
+func _wall_walk(centre: Vector2, radius: float, count: int, phase: float, depth: float) -> void:
+	var chord := radius * sin(PI / count)
+	for i in count:
+		var b := Basis(Vector3.UP, (i + phase) * TAU / count)
+		paving(Vector3(centre.x, 0, centre.y) + b.z * radius, b, chord + 0.5, depth)
 
 
 func _clear_span(mp, centre: Vector2, path: Array, half: int) -> void:

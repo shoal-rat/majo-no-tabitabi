@@ -77,12 +77,23 @@ func _find_spot() -> void:
 	for i in 400:
 		var h := _ground_hit(at)
 		if not h.is_empty():
-			# flat enough: the normal within ~15°
-			if (h.normal as Vector3).y > 0.96:
+			# A level chimney cap or a dormer is too small for the 3 m
+			# knockback lane. Require continuous support out to the test wall.
+			if (h.normal as Vector3).y > 0.96 and _clear_lane(h.position):
 				spot = h.position
 				return
-			at += Vector3(1.5, 0, 0.7)
+		at += Vector3(1.5, 0, 0.7)
 		await t.physics_frame
+
+
+func _clear_lane(base: Vector3) -> bool:
+	for i in range(1, 7):
+		var h := _ground_hit(base + Vector3.RIGHT * i * 0.5)
+		if h.is_empty() or absf(h.position.y - base.y) > 0.10 or (h.normal as Vector3).y < 0.96:
+			return false
+	var origin := base + Vector3.UP * 0.55
+	var ray := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.RIGHT * 3.2, 1)
+	return g.world_root.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _live() -> int:
@@ -279,6 +290,10 @@ func _knock_wall() -> void:
 		wall.queue_free()
 		return
 	e.set("held", false)
+	# Keep chase steering out of the measured impulse. A sloping roof now
+	# moves this fixture outdoors, where a wolf can see the player.
+	e.stun(2.5)
+	e.move = Vector3.ZERO
 	await _ticks(2)
 	e.vel = Vector3(12.0, 0.0, 0.0)
 	var far := -INF
@@ -287,6 +302,12 @@ func _knock_wall() -> void:
 		far = maxf(far, e.pos.x - spot.x)
 	t.ok(far < 3.0 - 0.15, "knocked at a wall it stops against it (%.2f m, wall face at 2.8 m)" % far)
 	t.ok(far > 1.5, "it slid up to the wall (%.2f m)" % far)
+	# A second impulse would take it through the wall without collision.
+	e.vel = Vector3(12.0, 0.0, 0.0)
+	for f in 60:
+		await t.physics_frame
+		far = maxf(far, e.pos.x - spot.x)
+	t.ok(far > 2.0 and far < 2.85, "full wall approach keeps the body outside (%.2f m)" % far)
 	CB.despawn(e)
 	wall.queue_free()
 	await _ticks(2)

@@ -1,4 +1,4 @@
-# assets/world baked from web 079f11a9510aed86a27959d6aa3ec56e05c89452 by tools/bake at this commit: 583 files, aggregate 64ec235294d2cfbd27bc731b6089ead1bc2de6b72654cefa840c74dda6e8ef47.
+# assets/world baked from web 079f11a9510aed86a27959d6aa3ec56e05c89452 by tools/bake at this commit: 594 files, aggregate 9187b3ab65e7ce10e9812a33b048d2cd6e555d6df3f54e82e2f33aaceec21629.
 # Written by tools/ci/world-check.sh --record; CI compares every fresh bake with it (docs/systems/ci.md).
 web=079f11a9510aed86a27959d6aa3ec56e05c89452
 effe7fc5ac3920e75b3216d5766793abec8b3083b135203bd3c8ad69ce3557fd  ./anchors.json
@@ -231,6 +231,15 @@ b86e918c9c6fc95301dad8394b22774557e896c79bdd34f6179cebc5f424d090  ./colliders/9_
 b12dea7e5198c999819dcb95911a2ffebd29bb7a11e14251570dbac1346bd982  ./colliders/9_7.json
 b5de1b312726473f5527a2ba80e58e9c144099a8bd9a7d426b95a2dda74c2951  ./colliders/9_8.json
 fc943e87f17488ebb541117c7166b2a530220fa721d6911d3c647dd043e04c97  ./colliders/9_9.json
+614e64d12eab82893c6cc510f8d97495af27d4526d34588e5a18082a44fa5ec2  ./contacts/0_7.bin
+0629be3bc1f9fed3efc75660968c28fdb984010c6786c71beacffe4e65ea0ea4  ./contacts/0_8.bin
+819029c7b06f4ac447b3e128a0d4225c67fd580ce55fa7b7c21488df8fb91cdd  ./contacts/18_10.bin
+882efb1b85202351ad37f8a1b33365097be73b4772cb5e77183dd0693ed4e821  ./contacts/18_9.bin
+aacdc6c03ff89fa53a829a13192a1d50968f352b167c6ad3fea04b2fe41c2cd8  ./contacts/1_7.bin
+505574110e5ff815fb44e69ce2512b561a85f83ccc06d818fd7c01688048d5b0  ./contacts/1_8.bin
+e5bd5516d5b7f718d42f61097e11a7fb17ded001a4be94a4093f92c9dbd4492c  ./contacts/2_7.bin
+79901c65c74e82e243cc949352ac3102fc0953eed83d522a65b5ed8a2f0919db  ./contacts/2_8.bin
+2c72f1fd9cfe6affd7ff9e5322379629553f58c7f14d728ea8571df03c433443  ./contacts/5_11.bin
 efce5a27a07cb757da9e4da6ad3bd45f63f39019693a66f646580bcf99ae39f1  ./flooded/chunks.json
 e0c15b760840674ad65cf3098f80702404cc8dbbdd4c465f8d7e8f6ce3f66e1a  ./flooded/chunks/15_10.glb
 8236a9b4c40076ec8ebe59d4494bc85aa23b123f8168cae112ab38fe4898290b  ./flooded/chunks/15_9.glb
@@ -252,6 +261,8 @@ f2d037fccb58416fe4456b79224f8e46439cbe5061ee69deb3fac6abdb306bae  ./flooded/coll
 9ca9e5b30e2b48bd5be724d8d83fa8321edfcac8ed1e037b9bf6bd1ade27dbc4  ./flooded/colliders/18_10.json
 82be2e4e2577ef19c4a05ca2379efcb6933c513730ec9ab00f16fe4c75e6c1cd  ./flooded/colliders/18_8.json
 597946da10c32127008de484ef0f466f49f106111b96941f72f7a64e4196f1b4  ./flooded/colliders/18_9.json
+819029c7b06f4ac447b3e128a0d4225c67fd580ce55fa7b7c21488df8fb91cdd  ./flooded/contacts/18_10.bin
+882efb1b85202351ad37f8a1b33365097be73b4772cb5e77183dd0693ed4e821  ./flooded/contacts/18_9.bin
 db2ac028a5e9ab48b3e55202d30bf644507a4fb2f352fb52830260631b2a44d0  ./flooded/flooded.json
 391a850435aba5cd955c78ab2787a7e2bfe5ec15ce7cfb23d74e77527b374ab5  ./flooded/height_patch_f32.bin
 077b17917082aec7968a1d3c0c8af8e9fa15773f328ca59cf5d240992135ea3b  ./flooded/instances/15_10.bin

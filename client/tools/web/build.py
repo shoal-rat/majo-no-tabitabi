@@ -144,6 +144,7 @@ def main():
         publish(a.raw, a.out.resolve(), web)
         return
     for p in ["data/gen/core.save.json", "assets/web/manifest.json", "assets/world/terrain/height_f32.bin",
+              "assets/world/contacts/1_7.bin", "assets/world/flooded/contacts/18_10.bin",
               "assets/map/L0_0_0.res", "assets/score/bgm_title.mp3"]:
         if not (ROOT / p).is_file():
             ap.error(f"Missing {p}. Prepare the client and bake the map first.")

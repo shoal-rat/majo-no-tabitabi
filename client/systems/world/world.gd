@@ -121,6 +121,7 @@ var understory := preload("res://systems/world/understory.gd").new()
 var canopy := preload("res://systems/world/canopy.gd").new()
 var _instances: Dictionary = {}  # key -> Node3D
 var _part_nodes: Dictionary = {} # key -> Node3D | "loading"
+var _city_shells: Dictionary = {} # key -> RID, one concave mesh beside the primitive compound
 var _bodies: Dictionary = {}     # key -> RID (static collider body of a chunk)
 var _tiles: Dictionary = {}      # Vector2i -> {lod, node, task, body}
 var _pending: Dictionary = {}    # resource path -> [kind, key, version]
@@ -556,6 +557,27 @@ func on_slope(at: Transform3D, ai: int, half: float) -> Transform3D:
 	return Transform3D(b, org)
 
 
+## A short round log on a bank also rolls across the slope. Pitch alone
+## can leave the downhill side hanging even when both ends touch. Sample
+## the local tangent and check the footprint after the rotation.
+func _bank_log(xf: Transform3D, half_x: float, half_z: float) -> Transform3D:
+	var p := xf.origin
+	var r := 0.65
+	var dx := height_at(p.x - r, p.z) - height_at(p.x + r, p.z)
+	var dz := height_at(p.x, p.z - r) - height_at(p.x, p.z + r)
+	var normal := Vector3(dx, 2.0 * r, dz).normalized()
+	xf.basis = Basis(Quaternion(xf.basis.y.normalized(), normal)) * xf.basis
+	var ground := height_at(p.x, p.z)
+	var gap := p.y - ground
+	for i in [-half_x, half_x]:
+		for j in [-half_z, half_z]:
+			var q: Vector3 = xf * Vector3(i, 0, j)
+			gap = maxf(gap, q.y - height_at(q.x, q.z))
+	# Keep the middle of the trunk visible on convex ground.
+	xf.origin.y = maxf(ground - 0.19, p.y - maxf(gap - 0.13, 0.0))
+	return xf
+
+
 ## "fit": the web lays logs level wherever they fall, so on a hillside one end hangs in the air and the other runs into
 ## the slope. Each is pitched along its long axis to the ground under its two ends (at most 0.6 rad) and set down on
 ## them, keeping the bake's set-down under the middle.
@@ -570,7 +592,11 @@ func _fit_block(proto: String, buf: PackedFloat32Array, stride: int) -> PackedFl
 		var b := Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]),
 			Vector3(buf[o + 2], buf[o + 6], buf[o + 10]))
 		var org := Vector3(buf[o + 3], buf[o + 7], buf[o + 11])
-		var aligned := on_slope(Transform3D(b, org), ai, half)
+		var aligned: Transform3D
+		if proto in ["flora_logMoss", "flora_log1"]:
+			aligned = _bank_log(Transform3D(b, org), float(box.max[0]) * 0.85, float(box.max[2]) * 0.85)
+		else:
+			aligned = on_slope(Transform3D(b, org), ai, half)
 		b = aligned.basis
 		org = aligned.origin
 		buf[o] = b.x.x
@@ -2204,7 +2230,7 @@ func _load_colliders(key: String) -> void:
 		return
 	var path := _col_path(key)
 	if path != "":
-		_build_colliders(key, JSON.parse_string(FileAccess.get_file_as_string(path)))
+		_build_colliders(key, _read_colliders(path))
 
 
 func _col_path(key: String) -> String:
@@ -2215,10 +2241,42 @@ func _col_path(key: String) -> String:
 
 ## Worker thread: read and parse one collider chunk; the body is built on the main thread.
 func _parse_cols_task(key: String, path: String, ver: int) -> void:
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var data = _read_colliders(path)
 	_mutex.lock()
 	_done_cols.append([key, ver, data])
 	_mutex.unlock()
+
+
+## Read with the same flood variant and generation as the coarse collision.
+## The source mesh can extend across chunk boundaries, as can a single roof.
+## The header lists only the indexed support strips replaced by the real roof.
+static func _read_colliders(path: String):
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var file := path.replace("/colliders/", "/contacts/").get_basename() + ".bin"
+	if not (data is Dictionary) or not FileAccess.file_exists(file):
+		return data
+	var f := FileAccess.open(file, FileAccess.READ)
+	if not f or f.get_length() < 4:
+		return data
+	var n := f.get_32()
+	var size: int = f.get_length() - 4 * (n + 1)
+	if n > data.plats.size() or size <= 0 or size % 36:
+		push_error("[world] invalid contact file " + file)
+		return data
+	var ids := f.get_buffer(4 * n).to_int32_array()
+	var faces := f.get_buffer(size).to_vector3_array()
+	if faces.size() * 12 != size or (n > 0 and ids[-1] >= data.plats.size()):
+		return data
+	for j in range(n - 1, -1, -1):
+		data.plats.remove_at(ids[j])
+	# The broad church box reached the nave height over both side aisles.
+	# Keep a solid core. The two lower roofs now catch the player themselves.
+	for box in data.boxes:
+		if box[0] == -2160 and box[3] == -680 and is_equal_approx(box[4], 20.155):
+			box[4] = 10.15
+			box[5] = 18.85
+	data.contacts = faces
+	return data
 
 
 ## One static body per chunk. The shapes go in before the body joins the space (Jolt rebuilds a body's compound
@@ -2254,6 +2312,16 @@ func _build_colliders(key: String, data) -> void:
 		var shape := PhysicsServer3D.cylinder_shape_create()
 		PhysicsServer3D.shape_set_data(shape, {"radius": float(c[4]), "height": y1 - y0})
 		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis(), Vector3(float(c[0]), (y0 + y1) * 0.5, float(c[3]))))
+	if data.has("contacts"):
+		var shell := PhysicsServer3D.concave_polygon_shape_create()
+		PhysicsServer3D.shape_set_data(shell, {"faces": data.contacts, "backface_collision": true})
+		# The mesh and thousands of coarse shapes together exhaust Jolt's
+		# sub-shape index bits on dense tiles. Stream and free both together.
+		var city := PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(city, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_add_shape(city, shell)
+		PhysicsServer3D.body_set_space(city, _space)
+		_city_shells[key] = city
 	PhysicsServer3D.body_set_space(body, _space)
 	_bodies[key] = body
 	_stats.col_loads += 1
@@ -2264,6 +2332,9 @@ func _drop_body(key: String) -> void:
 	if _bodies.has(key):
 		_free_body(_bodies[key])
 		_bodies.erase(key)
+	if _city_shells.has(key):
+		_free_body(_city_shells[key])
+		_city_shells.erase(key)
 
 
 # =================================================================================================================

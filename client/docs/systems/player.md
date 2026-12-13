@@ -63,6 +63,12 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
   instead of mantling), `surface = "stone" | "wood" | …`, `terrain = true` (or a body named `terrain`).
   Cylinders thinner than 0.9 m radius are not climbable.
 
+### Mounted clearance
+
+While riding, a second capsule (1.94 m long, 0.12 m radius) follows the shaft's heading and pitch about the seat.
+Both ends move with the normal character sweep. Dismounting removes it from contact. Mount and hover lifts
+also sweep into overhangs. The hair and coat still have their own spring contacts.
+
 ## API — `G.sys("player")`
 
 - Read: `pos`, `vel`, `yaw`, `state` (`ground | air | climb | swim | glide | broom | dead`), `grounded`, `on_broom`,
@@ -100,9 +106,10 @@ This leaves room for the reflected hat without changing the steering pitch. The 
 between 1.55 and 4.5 m, for steep views, targets and cinematics. Lens clearance uses the local pool level.
 
 The world streams around this camera, and `snap()` takes effect on the camera's next frame.
-Collision: a 0.24 m lens sphere is swept from her head out to the shoulder, then out to the wanted distance, against
-layer 1 (the world's static colliders, roofs' stepped slats included, and the terrain heightfield); a pull-in may lag
-by at most 0.12 m, the way out is slow (2.6/s, 4/s on the broom); a start inside a solid falls back to the thin ray.
+A 0.24 m lens sphere sweeps from the head to the shoulder and then to the desired distance against layer 1.
+Recovery is gradual (2.6/s, 4/s on the broom). A final sweep starts inside the actual capsule so pivot lag,
+the floor clamp and shake cannot push the eye past a close wall. There is no minimum pull-in distance.
+Spell aiming starts at the safe unshaken position. Scripted shots keep their authored eye.
 The floor under the lens is the camera's own ray (+0.35 m). What has no collider (tree crowns, foliage cards, small
 props, a passer-by) thins out by an ordered dither near the lens: the `mv_near` shader global (x on, reaches 1.5 m
 flora and the flower sea's heads, stems and petals, 0.6 m world toon, 0.45 m cel) while this follow camera frames her.
