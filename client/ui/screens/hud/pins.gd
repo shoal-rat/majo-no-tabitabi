@@ -68,6 +68,7 @@ func set_markers(list: Array, layer: String = "main") -> void:
 			var ic := icon_of(m)
 			if p.col != col or p.icn != ic:
 				p.col = col
+				p.dist = -1
 				p.icn = ic
 				Compass.style_mark(p.cm, col, ic)
 				p.box.set_param("out_a_c", col)
@@ -150,7 +151,8 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 		var kind := str(m.get("kind", ""))
 		var tracked: bool = kind == "quest" or kind == "boss" or m.get("track", false) == true
 		var rng := float(m.get("range", INF if tracked else 70.0))
-		if dist > rng or dist < 2.5 or (in_duel and (kind == "quest" or m.get("id") == "wind_bearing")):
+		var focus: bool = m.get("focus", false)
+		if dist > rng or (dist < 2.5 and (not focus or absf(mp.y - fp.y) < 4.0)) or (in_duel and (kind == "quest" or m.get("id") == "wind_bearing")):
 			_hide(p)
 			continue
 		var wp := Vector3(mp.x, mp.y + float(m.get("lift", 2.4)), mp.z)
@@ -191,6 +193,8 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 			p.ar.visible = not on
 		var near := on and absf(sx - s.x * 0.5) < 46.0 and absf(sy - s.y * 0.5) < 46.0
 		var alpha := 0.4 if near else 1.0
+		if focus:
+			alpha = 0.89 + 0.11 * sin(ui.real_time * 4.0)
 		if focused and on and kind != "race":
 			# Keep the compass coin and edge arrows. Fade only the world
 			# pin when it crosses the centre of a fight or a charge.
@@ -198,6 +202,8 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 			alpha *= smoothstep(0.37, 0.63, radial)
 		p.pin.modulate.a = alpha
 		p.pin.position = Vector2(sx, sy)
+		if focus:
+			p.pin.position.y += 3.0 * sin(ui.real_time * 4.0)
 		p.lb.visible = on and not tuck
 		p.lb.modulate.a = yield_a
 		if not on:
@@ -206,6 +212,6 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 			var dn := int(roundf(dist)) if dist < 100.0 else int(roundf(dist / 10.0)) * 10
 			if p.dist != dn:
 				p.dist = dn
-				p.ds.text = U.t("ui.hud.dist", {"n": dn})
+				p.ds.text = U.t("client.search.meters" if focus else "ui.hud.dist", {"n": dn})
 				var w := HK.text_w(p.ds)
 				HK.place(p.ds, -roundf(w * 0.5), 18, 16.25)

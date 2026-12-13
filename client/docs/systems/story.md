@@ -1,5 +1,32 @@
 # Story: quests, dialogue, cast, scenes, spar, onboarding
 
+## Finding a missed destination
+
+`systems/quests/search_help.gd` runs on the quest tracker's half-second
+clock. It uses movement, held movement input, camera turns and the closest
+3D distance seen for this goal. Progress of 5% (bounded to 2.8–8 m), arrival,
+a different objective or a new search area cancels the visible clue.
+A teleport, respawn or new game starts a fresh search. Idling for six
+seconds clears accumulated effort. Heading off on a detour stays quiet.
+
+A fruitless circuit takes 17 s nearby or 29 s farther away. Searching in
+place takes 28 or 48 s. Nine seconds of sustained movement input against
+an obstacle also counts. The first card lasts 10 s. It uses a contextual
+landmark or the objective and a compass direction. A floor difference of
+at least 5 m is called out immediately. After at least 26 more seconds of
+unsuccessful searching the card gives a measured bearing and highlights
+the relevant coin. Further cues wait 90 s.
+
+Use the current wind route, ferry state, personal bearing and tracked
+errand before looking up the remaining story targets. The opening arch
+keeps its name and precise location hidden. The collection errand only
+suggests uncollected stars within 105 m. A solved mechanism can point to its
+visible, unclaimed chest within 36 m. A player bearing or errand keeps
+its own marker. No clue changes a quest, reveals the map or writes a save.
+The hints setting, lessons switch, dialogue, menus, races, combat and
+tutorial cards take precedence. `tests/test_search_help.gd` exercises
+detection, state transitions and the HUD.
+
 Port of the web journey's three chapters (round 2: episodes one and two at web 2.1.0; round 4: episode two retold
 in 30 steps, episode three 「如花般的少女」 and free travel, web 079f11a: `src/story/*`, `src/core/interact.js`,
 `src/gameplay/onboarding.js`, the eclipse clock of `src/world/journey-weather.js`). Same steps, guards, numbers and

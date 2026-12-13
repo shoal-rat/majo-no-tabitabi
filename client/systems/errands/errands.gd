@@ -773,7 +773,7 @@ func tracker() -> Dictionary:
 	var id := str(tr.e.id)
 	if not free and float(tr.d) > float(D.get("TRACK_NEAR", 700)) and not (id == "er_hat" and hat.state == "fly"):
 		return {}
-	return {"title": tt("title." + id), "objective": objective(id)}
+	return {"source_id": id, "title": tt("title." + id), "objective": objective(id)}
 
 
 func _push_compass() -> void:
