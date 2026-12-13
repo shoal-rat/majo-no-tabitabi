@@ -12,6 +12,8 @@ var summon := 0.0
 var sweep := 0.0
 var _stay := 0.0
 var _watch := 0.0
+var _engaged := false
+var _cut := false
 var lift := 0.0
 var _blocked := false
 var _pose: ActorPose
@@ -23,6 +25,8 @@ var _light: MeshInstance3D
 
 
 func inherit_timing(old) -> void:
+	_engaged = old._engaged
+	_cut = old._cut
 	amount = old.amount
 	_stay = old._stay
 	_watch = old._watch
@@ -76,7 +80,16 @@ func _apply(next: float, force := false) -> void:
 		MvDrawParam.put(_light, &"unfold", amount)
 
 
+func interrupt() -> void:
+	_engaged = false
+	_stay = 0.0
+	_watch = 0.0
+	_cut = true
+
+
 func stow() -> void:
+	_engaged = false
+	_cut = false
 	_stay = 0.0
 	_watch = 0.0
 	lift = 0.0
@@ -107,10 +120,17 @@ func advance(a, dt: float, release: float) -> void:
 	var top: String = a.upper_state
 	var reach = a.pose.reach.R
 	var playing := G.mode == "play"
-	if (not playing and G.mode != "cutscene") or a.pose.climbing or base in BUSY or (reach != null and reach.w > 0.01):
+	if (not playing and G.mode != "cutscene") or a.pose.climbing or (base in BUSY and not (base == "broom_dismount" and _magic(top))) or (reach != null and reach.w > 0.01):
 		stow()
 		return
 	var casting := _magic(top) if top != "" else _magic(base)
+	if _cut:
+		if casting:
+			_cut = false
+		else:
+			_apply(move_toward(amount, 0.0, dt / 0.102))
+			_cut = amount > 0.0
+			return
 	var defs: Dictionary = a.clips()
 	var gesture = defs.get(top if top != "" else base)
 	var mounted := base in RIDING
@@ -142,10 +162,13 @@ func advance(a, dt: float, release: float) -> void:
 			stow()
 		return
 	var combat = G.sys("combat") if playing and not mounted else null
-	var ready: bool = combat != null and combat.in_combat and top == ""
+	# Passing an enemy does not materialise a wand. Only the player's
+	# own magic can start a ready stance and a handover ends it.
+	_engaged = combat != null and combat.in_combat and (_engaged or casting)
+	var ready: bool = _engaged and top == ""
 	# One small upward turn when she first notices trouble. No repeated
 	# wand inspections during a fight, even if she is standing still.
-	_watch = minf(2.0, _watch + dt) if ready else (2.0 if casting else 0.0)
+	_watch = minf(2.0, _watch + dt) if ready else (_watch if _engaged else 0.0)
 	var flick := smoothstep(0.19, 0.75, _watch) * (1.0 - smoothstep(1.04, 1.91, _watch))
 	lift = lerpf(lift, flick, 1.0 - exp(-11.0 * dt))
 	if casting or ready:

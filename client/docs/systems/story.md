@@ -134,7 +134,7 @@ The return bell on East Post Hill is part of the second chapter's journey from t
 
 - The baker lifts two baskets from the street into the awning when rain exceeds 0.20 and sets them back out below 0.08. The separate thresholds prevent shuffling in drizzle.
 - Lamps switch on from 17:45 to 05:45. The porter passes through the door in about eight seconds and sits by the supper bowl. The host steps indoors. Arriving after a time skip reconstructs the current arrangement.
-- Conversations pause the street transition. Site dialogue takes lower priority than story interactions. Each line hands the gesture to its speaker. Listeners keep their lower-body pose and follow that speaker with their gaze. End and skip release the shared pose controls.
+- Conversations pause the street transition. Site dialogue takes lower priority than story interactions. Listeners keep relaxed hands and turn their eyes, neck and standing posture toward the speaker in sequence. Short answers are quiet by default. Eligible longer clauses alternate with quiet lines. The dialogue box delivers at most one accent during normal text reveal, respecting punctuation delays. Completing the line instantly skips that accent. Authored actions take precedence. End and skip release the shared pose controls. See [movement and timing](motion.md#movement-and-timing).
 - Group flight offsets use the authored leg as their lateral axis so the two outside riders cannot circle a waypoint at low frame rates. `test_story_kit.gd` checks both lanes at 20, 30 and 60 Hz. `test_inn_street.gd` checks weather, the clock, resident identity, speech and cleanup.
 
 ## Story kit — `S.layer.kit` (`systems/story/kit/`, EXPANSION §3 K1–K4, K6, K7)

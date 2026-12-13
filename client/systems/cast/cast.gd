@@ -488,7 +488,10 @@ func tick(dt: float) -> void:
 			yaw = atan2(p.x - n.pos.x, p.z - n.pos.z)
 		else:
 			yaw = float(_faces.get(n.anchor, 0.0))
-		n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
+		if a.pose and a.pose.attention.is_finite() and not airborne and not n.walking and not n.still and not seated:
+			n.cur_yaw = a.pose.follow_yaw(n.cur_yaw, yaw, dt)
+		else:
+			n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
 		n.holder.rotation = Vector3(0, n.cur_yaw, 0)
 
 

@@ -58,6 +58,62 @@ func run(t) -> void:
 		t.ok(gaze.is_finite() and gaze.distance_to(host.pos + Vector3.UP * 1.46) < 1.1, "look follows new speaker")
 		d._release(ctx)
 		t.ok(not p.actor.pose.attention.is_finite() and host.actor.upper_state == "", "skip clears gesture and gaze")
+		var prior_yaw: float = p.yaw
+		var face: Vector3 = host.pos - p.pos
+		p.yaw = atan2(face.x, face.z) - 0.9
+		var start_yaw: float = p.yaw
+		var line := "Before the bell, follow the broken path beside the river!"
+		t.ok(d.accent_at("Fine.") < 0 and d.accent_at(line) > 10, "reserve a gesture for the next important phrase")
+		var box = g.sys("ui").screens.dialogue
+		d.play([{"who":"doorhost", "text":line}, {"who":"loaves", "text":line, "act":"talk"}],
+			{"npc":"doorhost", "cam":false, "skippable":true})
+		await t.frames(4)
+		var pose: ActorPose = p.actor.pose
+		t.ok(pose._eyes.length() > 0.5 and absf(angle_difference(start_yaw, p.yaw)) < 0.01,
+			"the gaze leads the standing listener")
+		t.ok(pose._eye_l >= 0 and pose._eye_r >= 0 and not pose.speaking, "two animated eyes on the listening rig")
+		var peak := 0.0
+		var early := false
+		var nodded := false
+		for i in 121:
+			await t.process_frame
+			if box.cur and box.cur.n <= 16 and host.actor.pose.emphasis > 0.01:
+				early = true
+			peak = maxf(peak, host.actor.pose.emphasis)
+			nodded = nodded or (pose._listen_age > 0.31 and pose._listen_age < 0.64)
+		t.ok(not early and peak > 0.85 and host.actor.pose.emphasis == 0.0, "one gesture after the pause then return to rest")
+		t.ok(nodded and absf(angle_difference(start_yaw, p.yaw)) > 0.44 and pose._conversation.x > 0.9,
+			"hands down, slight nod, then body follows the speaker")
+		box._advance()
+		await t.frames(2)
+		t.ok(pose.attention.distance_to(baker.pos + Vector3.UP * 1.46) < 1.1 and host.actor.upper_state == "listen",
+			"live three-way exchange transfers focus")
+		# The standing turn drives little steps on the lower layer. Sample
+		# both solved wrists throughout the turn, including spring substeps.
+		var wrists := [0, INF, -INF]
+		var listen_probe := func():
+			var sk := pose.get_skeleton()
+			var b := pose._b
+			var pelvis := sk.get_bone_global_pose(b.hips).origin
+			var l := sk.get_bone_global_pose(b.handL).origin - pelvis
+			var r := sk.get_bone_global_pose(b.handR).origin - pelvis
+			wrists[0] += 1
+			wrists[1] = minf(wrists[1], minf(l.x, -r.x))
+			wrists[2] = maxf(wrists[2], maxf(l.z, r.z))
+		pose.modification_processed.connect(listen_probe)
+		box._advance()
+		await t.frames(31)
+		pose.modification_processed.disconnect(listen_probe)
+		print("[street] turning listener samples, minimum lateral and maximum forward reach ", wrists)
+		t.ok(wrists[0] > 15 and wrists[1] > 0.14 and wrists[2] < 0.19, "wrists stay by their own hip through the pivot")
+		t.ok(baker.actor.pose.emphasis == 0.0, "skip-to-end does not deliver a pending gesture")
+		# Handover and skip in one frame must release even a prior gaze.
+		pose.attend(host.pos + Vector3.UP * 1.46, false)
+		d.reset()
+		await t.frames(26)
+		t.ok(pose._gaze.length() < 0.1 and pose._eyes.length() < 0.1, "same-frame skip releases eyes and head")
+		t.ok(not d.active and not pose.attention.is_finite() and not pose.speaking, "cancelling releases every participant")
+		p.yaw = prior_yaw
 	else:
 		t.fail("street dialogue needs present actors")
 	sv.state = before

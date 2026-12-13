@@ -66,6 +66,7 @@ func run(t_) -> void:
 	await _people()
 	I.sim_release_all()
 	P.use_world()
+	await t.settle_crowds()
 	print("  [clip] spring joints inside a body collider they feel: %d at worst (%s)" % [_joint_worst, _joint_at])
 	t.eq(_joint_worst, 0, "no spring joint sits inside a body collider (standing, walking, turning, a gust, riding)")
 
@@ -314,6 +315,12 @@ func _joints_inside(where: String) -> int:
 func _stand(outfit: String, held: bool) -> void:
 	var seen := 0
 	await _place(Vector3(O.x - 90.0, 0.0, O.z - 60.0), 0.6)
+	if held:
+		# Enter combat readiness via the same channel as normal play.
+		P.play_action("cast_channel", {"face_aim": false})
+		await _ticks(16)
+		P.actor.stop("upper", 0.1, "cast_channel")
+		await _ticks(22)
 	var worst := {"hands": 0, "wand": 0}
 	var at := {"hands": "", "wand": ""}
 	var cam = g.sys("camera")

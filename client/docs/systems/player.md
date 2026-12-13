@@ -227,14 +227,7 @@ beside her. Both outfits; `-- --clip-verbose` prints where and the layers' frame
   the four planted or recovering limbs in render space and leaves these story targets untouched. Diagonal
   pairs move with measured displacement. A mantle records the lip separately from the walkable floor.
   See the [wall and ledge pass](atelier.md#wall-and-ledge-pass) for the stride, launch and release rules.
-- **Demeanor** (`pose.style = "girl"` for the heroine): small offsets on top of every clip, by state weight, so she
-  moves like a girl rather than the library's neutral mannequin — idle weight on one leg (swapping every 5–9 s) with
-  the free knee turned in, toes in, hands together in front, head tilted; walking with the feet on one line and the
-  pelvis dropping on the swinging side while the chest stays level; running with elbows in, forearms loose, heels
-  kicked up and out; knees together in the air and turned in on landing; shoulders drawn a little forward and up while
-  she stands. The numbers are in `ActorPose._girl`, laid on at `ActorPose.GIRL_STRENGTH` (1.6, raised from 1.0 after
-  the director's review); `-- --demeanor=k` overrides it while tuning.
-  This layer is the client's own (the web has only the heroine-motion clip corrections, also ported).
+- **Demeanor** (`pose.style = "girl"` for the heroine) adds a weight shift, breathing, chest counter-rotation and small gestures. The normal strength is 1.6, adjustable via `-- --demeanor=k`. Each running knee now follows its own ankle in the travel plane. A foot can pivot during a turn. Launch, braking and landing use the flight state and physical floor contact. See [movement and timing](motion.md#movement-and-timing) for the controls, references and regression cases shared across builds.
 
 ## Captures
 
@@ -247,7 +240,7 @@ frame first (the parked off-screen window is occluded on macOS).
 
 ## Not yet
 
-- Full-speed foot locking, arbitrary scene gaze targets and the web landing-knee fit (`fitLandingKnee`).
+- Full-speed foot locking and tracking arbitrary scene objects. Dialogue partners and steering use explicit gaze targets.
 - Gait cycles are not phase-locked across the blend space (Godot's sync keeps time, not foot contacts).
 - Full-body one-shots may restart on a wardrobe change. Upper one-shots keep their progress.
 - Stamina ring and toasts belong to the UI round; gamepad buttons are not rebindable.

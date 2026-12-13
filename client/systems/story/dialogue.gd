@@ -185,19 +185,39 @@ func _set_expr(who: String, expr, act) -> void:
 		a.set_expression(e, (1.0 if expr != null else 0.7) if e == x else 0.0, 6.0)
 
 
-## Speaker acting: the line's `act`, else (most lines long enough to carry one) an explaining hand, A / B alternating.
+## Pick one accent in an explanatory clause, never an automatic wave for
+## a short answer. Character counts match the dialogue box, pauses included.
+static func accent_at(text: String) -> int:
+	if text.length() < 12:
+		return -1
+	for i in range(3, text.length() - 4):
+		if "，,。；;：:——「“".contains(text[i]):
+			return i + 2
+	if text.ends_with("！") or text.ends_with("？") or text.ends_with("!") or text.ends_with("?"):
+		return floori(text.length() * 0.58)
+	return -1
+
+
 func _gesture(who: String, act, ctx: Dictionary, text: String) -> void:
+	ctx["accent"] = -1
 	if who == "narrator":
 		return
 	var a = _actor_of(who)
-	if act == null or str(act) == "":
-		if a == null or text.length() < 9 or (str(a.get("upper_state")) not in ["", "listen"]) or a.get("busy"):
-			return
-		if randf() < 0.22:
+	var automatic := act == null or str(act) == ""
+	var at := accent_at(text)
+	if automatic:
+		if a == null or at < 0 or a.upper_state not in ["", "listen"] or a.busy:
 			return
 		ctx.talk_n += 1
-		act = "talk_b" if ctx.talk_n & 1 else "talk"
+		if ctx.talk_n % 2 == 0:
+			return
+		act = "talk_b" if ctx.talk_n % 4 == 1 else "talk"
 	if a and str(act) in SPEECH and a.has(str(act)):
+		if act in ["talk", "talk_b"] and a.get("pose"):
+			ctx["accent"] = at if at > 0 else maxi(1, floori(text.length() * 0.35))
+			ctx["hand"] = str(act)
+			if automatic:
+				return
 		a.play(str(act), {"layer": "upper", "restart": true, "fade": 0.16})
 		return
 	if who == "elaina":
@@ -210,6 +230,18 @@ func _gesture(who: String, act, ctx: Dictionary, text: String) -> void:
 		C.gesture(who, str(act))
 
 
+## Called by the active text reveal only. No timer can leak a gesture
+## into the next line, a skipped scene or a replacement actor.
+func _accent(who: String, hand: String) -> void:
+	if not cur or cur.aborted or cur.skipped:
+		return
+	var actor = _actor_of(who)
+	if actor and actor.get("pose") and actor.pose.speaking and actor.upper_state in ["", "listen", "talk", "talk_b"]:
+		if actor.upper_state != hand:
+			actor.play(hand, {"layer": "upper", "restart": true, "fade": 0.12})
+		actor.pose.accent()
+
+
 ## Keep the lower-body loop (including a seat or a broom) and hand over the upper
 ## body at the start of the next line, even when the previous clip is mid-gesture.
 const SPEECH := ["talk", "talk_b", "listen", "nod", "point", "wave", "shake_head", "shy", "laugh", "surprised"]
@@ -218,7 +250,6 @@ const SPEECH := ["talk", "talk_b", "listen", "nod", "point", "wave", "shake_head
 func _turn(ctx: Dictionary, who: String) -> void:
 	if who != "narrator" and who != "elaina" and _pos_of(who) is Vector3:
 		ctx.partner = who
-		_face_partner(ctx)
 	if not ctx.voices.has(who) and who != "narrator":
 		ctx.voices.append(who)
 	var p = _pos_of(who)
@@ -230,9 +261,10 @@ func _turn(ctx: Dictionary, who: String) -> void:
 		var target = _pos_of(ctx.partner if id == "elaina" else "elaina") if speaking or who == "narrator" else p
 		var at = _pos_of(id)
 		if actor.get("pose"):
-			actor.pose.attention = Vector3.INF
+			var look := Vector3.INF
 			if target is Vector3 and at is Vector3 and at.distance_squared_to(target) < 225.0:
-				actor.pose.attention = target + Vector3.UP * 1.46
+				look = target + Vector3.UP * 1.46
+			actor.pose.attend(look, speaking)
 		if actor.upper_state in SPEECH and (speaking or actor.upper_state != "listen"):
 			actor.stop("upper", 0.15)
 		if not speaking and actor.upper_state == "" and actor.has("listen"):
@@ -245,7 +277,7 @@ func _release(ctx: Dictionary) -> void:
 		if not actor:
 			continue
 		if actor.get("pose"):
-			actor.pose.attention = Vector3.INF
+			actor.pose.end_line()
 		if actor.upper_state in SPEECH:
 			actor.stop("upper", 0.18)
 		_set_expr(id, null, null)
@@ -303,19 +335,6 @@ func _frame(ctx: Dictionary, who: String) -> void:
 	ctx.shots += 1
 
 
-func _face_partner(ctx: Dictionary) -> void:
-	var P = G.sys("player")
-	if P == null or ctx.partner == "":
-		return
-	var b = _pos_of(ctx.partner)
-	if not (b is Vector3):
-		return
-	var dx: float = b.x - P.pos.x
-	var dz: float = b.z - P.pos.z
-	if dx * dx + dz * dz > 0.01:
-		P.yaw = atan2(dx, dz)
-
-
 # ---- run --------------------------------------------------------------------------------------------------------------
 
 ## ★ Play a script (locale id or inline lines). Calls queue one after another.
@@ -362,7 +381,6 @@ func _run(id, opts: Dictionary) -> Dictionary:
 	var P = G.sys("player")
 	if P:
 		P.set_control(false)
-	_face_partner(ctx)
 	var labels := {}
 	for k in L.size():
 		if L[k] is Dictionary and L[k].has("label"):
@@ -404,6 +422,9 @@ func _run(id, opts: Dictionary) -> Dictionary:
 			"portrait": "" if who == "narrator" else ui.portrait_of(who), "side": "left" if who == "elaina" else "right"}
 		if choices != null:
 			o["choices"] = choices
+		if ctx.accent > 0:
+			o["accent_at"] = ctx.accent
+			o["accent"] = _accent.bind(who, ctx.hand)
 		var r: int = await ui.line(o)
 		if ctx.aborted:
 			break

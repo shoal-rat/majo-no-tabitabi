@@ -81,6 +81,8 @@ func setup() -> void:
 	G.on("element:reaction", _on_reaction)
 	G.on("element:combo", _on_combo)
 	G.on("player:died", _on_died)
+	G.on("player:dodge", _break_gesture)
+	G.on("player:damaged", _break_gesture)
 	G.mode_changed.connect(_on_mode)
 	if G.params.has("allspells"):
 		learn_all()
@@ -397,6 +399,42 @@ func _on_reaction(e) -> void:
 func _on_combo(e) -> void:
 	if e is Dictionary and str(e.get("team", "")) == "player" and not e.get("quiet", false):
 		add_gauge(0.06 if e.get("big", false) else 0.03)
+
+
+## A dodge or an unguarded hit takes the upper layer immediately. Only
+## reservations still waiting for the release tick are reversible. Never
+## remove a projectile already in flight or restart an unrelated gesture.
+func _break_gesture(event) -> void:
+	if event is Dictionary and (event.get("dot", false) or event.get("guarded", false)):
+		return
+	var p = G.sys("player")
+	if p == null:
+		return
+	_clear_input()
+	var interrupted := charging or _beam != null or not _pending.is_empty() or _guard_h != null
+	if _guard_h != null:
+		arts.stop_guard()
+		_guard_h = null
+	for q in _pending:
+		if q.cost > 0.0:
+			p.add_mana(q.cost)
+		_cd.erase(q.id + ":" + q.form)
+		if q.id == "kinkan":
+			gauge = 1.0
+	_pending.clear()
+	_stop_beam()
+	_stop_charge()
+	if p.get("actor") is Actor:
+		var actor: Actor = p.actor
+		var top := actor.upper_state
+		if top.begins_with("cast_") or top.begins_with("charm_") or top.begins_with("kinkan_"):
+			actor.stop("upper", 0.074)
+			interrupted = true
+		if actor.pose and actor.pose.motion and (interrupted or actor.pose.motion.focus.amount > 0.0):
+			actor.pose.motion.interrupt()
+		if interrupted:
+			p.face_aim_t = 0.0
+			p.face_yaw = null
 
 
 func _on_died(_e) -> void:
@@ -1189,6 +1227,15 @@ func _physics_process(dt: float) -> void:
 		if P.dead and arts.holds_for("player"):
 			arts.drop()
 		_wheel = 0
+		return
+	# Do not replay a held attack over the first frames of a roll or
+	# stagger. A fresh tap can already queue the next follow-through.
+	if (P.get("dodge_t") != null and P.dodge_t > BUFFER) or (P.get("stun_t") != null and P.stun_t > 0.0):
+		if inp.pressed("attack"):
+			# The repeat timer stops when the button is up. This is a new
+			# press, so only the live spell cooldown limits the next shot.
+			_charm_t = 0.0
+			_tap = true
 		return
 	var cr = G.sys("craft")
 	if cr and cr.get("busy") == true:

@@ -211,6 +211,8 @@ and live water entry. The player now uses the elemental stride multiplier in her
 
 ## Casting response
 
+An ordinary charm uses a 205 ms source clip window with a short fade. It can chain at the original rate of three per second. A held element follows actual charge progress. Strong gestures use a larger shoulder wind-up and wrist recoil after the release mark. An unguarded hit or a dodge interrupts the pose, beam, channel and any pending release. Only a spell still waiting for its release frame returns its reserved mana, cooldown and any committed gauge. Projectiles already launched continue. A press during a dodge can carry into recovery and still respects the gameplay cooldown. Damage over time and guarded hits leave the gesture alone.
+
 A press and release within one physics tick can fire a charm or quick spell. A charm tap or
 an elemental release within 120 ms of recovery can wait once. It spends mana and starts the
 cooldown only when accepted. The wand samples live aim on release. Changing elements, guarding,

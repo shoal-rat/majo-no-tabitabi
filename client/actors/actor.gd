@@ -908,6 +908,11 @@ func play(state: String, o: Dictionary = {}) -> bool:
 	if (o.get("from") is float or o.get("from") is int) and not o.get("loop", d.get("loop", false)):
 		d = d.duplicate()
 		d["from"] = clampf(float(o.from), 0.0, float(d.get("to", d.get("release", INF))))
+	# The charm stream fires three times per second. Leave part of each
+	# beat free for recovery and never modify the shared library clip.
+	if state.begins_with("charm_"):
+		d = d.duplicate()
+		d.to = float(d.get("from", 0.0)) + 0.205
 	var layer: String = o.get("layer", d.get("layer", "full"))
 	var loop: bool = o.get("loop", d.get("loop", false))
 	var fade: float = o.get("fade", d.get("fade", 0.2))
@@ -944,7 +949,7 @@ func play(state: String, o: Dictionary = {}) -> bool:
 	_setup_slot(_uslot, an, d, loop, sp)
 	tree.set("parameters/upper/transition_request", _uslot)
 	upper_state = state
-	_u_target = 1.0
+	_u_target = 0.56 if state.begins_with("charm_") else 1.0
 	_u_fade = maxf(0.02, fade)
 	_uone.t = 0.0
 	_uone.dur = 1e9 if loop else _dur(an, d) / maxf(0.01, sp)
@@ -1298,17 +1303,20 @@ func _process(dt: float) -> void:
 			if nx != "":
 				play(nx, {"layer": "upper"})
 			else:
-				stop("upper", 0.2)
+				stop("upper", 0.095 if upper_state.begins_with("charm_") else 0.2)
 	_u = move_toward(_u, _u_target, dt / _u_fade)
 	tree.set("parameters/mix/blend_amount", _u)
 	if pose:
 		pose.stand = move_toward(pose.stand, _stand_to(), dt * 4.0)
 		var gs: String = upper_state if upper_state != "" else current
 		var quiet := current == "idle" or (current == "move" and _move_v * _ground_k < 0.1 and not busy)
-		if quiet and (upper_state == "" or upper_state == "nod") and (G.mode == "talk" or G.mode == "cutscene"):
-			gs = "listen"
-		pose.conversation(gs if quiet or current == "listen" else "", dt)
+		# Turning in place drives the walk blend for the feet. Preserve
+		# the conversation on the upper layer through those little steps.
 		var conversing := G.mode == "talk" and pose.attention.is_finite()
+		var acting := quiet or (conversing and current == "move" and not busy)
+		if acting and (upper_state == "" or upper_state == "nod") and (G.mode == "talk" or G.mode == "cutscene"):
+			gs = "listen"
+		pose.conversation(gs if acting or current == "listen" else "", dt)
 		var settle := (current == "idle" if pose.style == "" else conversing and quiet) and not busy
 		pose.cast_idle = move_toward(pose.cast_idle, 1.0 if settle else 0.0, dt * 5.0)
 	if fidgets:
