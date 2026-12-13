@@ -23,7 +23,16 @@ func _init(save: Node) -> void:
 func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	if is_instance_valid(_save):
+		var sky = G.sys("sky")
+		if sky and sky.view:
+			sky.view.size_changed.connect(_report_size.bind(sky.view))
+			_report_size(sky.view)
 		host.ready(G.mode, str(G.quality.name))
+
+
+func _report_size(view: SubViewport) -> void:
+	host.sceneWidth = view.size.x
+	host.sceneHeight = view.size.y
 
 
 func _mode(mode: String) -> void:
@@ -37,6 +46,12 @@ func _mode(mode: String) -> void:
 
 func _event(args: Array) -> void:
 	if not is_instance_valid(_save) or args.is_empty():
+		return
+	if args[0] == "resize" and args.size() == 3:
+		G.quality.web_extent = Vector2i(int(args[1]), int(args[2]))
+		var sky = G.sys("sky")
+		if sky and sky.view:
+			sky.call_deferred("_resize_view")
 		return
 	var i = G.sys("input")
 	if not i:
@@ -107,8 +122,10 @@ func configure(settings: Dictionary, stored: bool) -> void:
 	q.name = tier
 	for key in ["fsr", "taa", "fxaa", "ssao", "ssil", "sdfgi", "volumetric_fog"]:
 		q[key] = false
-	# Screen area is already capped by the host. Avoid a second downsample on
-	# smaller screens, especially when reading signs and viewing the heroine.
+	# The sky view owns the scene budget. Keep one scaler and a native HUD.
+	q.web_touch = host != null and host.coarse == true
+	if host and host.bufferWidth != null:
+		q.web_extent = Vector2i(int(host.bufferWidth), int(host.bufferHeight))
 	q.render_scale = 1.0
 	q.msaa = mini(int(q.msaa), 2)
 	q.water_mirror = 0.0

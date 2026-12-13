@@ -134,6 +134,8 @@ var post_layer: CanvasLayer
 ## before the shared grade in render/post.gdshader. The root blends the sRGB UI over this view.
 ## Quality settings for the 3D (scale, MSAA, FXAA, LOD) go to this viewport (Look.apply_quality).
 var view: SubViewport
+var _web_resolution
+var _draw_usec := 0
 var _view_cam: Camera3D
 var _portrait := CameraAttributesPractical.new()
 var _portrait_frame := -1
@@ -278,6 +280,8 @@ func _build_view() -> void:
 	var root_vp := get_viewport()
 	view = SubViewport.new()
 	view.name = "LookView"
+	if OS.has_feature("web"):
+		_web_resolution = preload("res://systems/sky/web_resolution.gd").new()
 	view.world_3d = root_vp.find_world_3d()
 	view.use_hdr_2d = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -298,7 +302,7 @@ func _build_view() -> void:
 	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if G.quality.get("mobile", false) else CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if _web_resolution or G.quality.get("mobile", false) else CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tr.texture = view.get_texture()
 	_view_layer.add_child(tr)
@@ -318,7 +322,11 @@ func _mobile_view(mode: String) -> void:
 ## The view renders at the root's real pixel size (its render target), not the UI's stretched 1280×720 canvas size.
 func _resize_view() -> void:
 	var s := get_viewport().get_texture().get_size()
-	if G.quality.get("mobile", false):
+	if _web_resolution:
+		# With the host-owned canvas, the root texture can report DPR twice.
+		# The drawing buffer already accounts for DPR and browser memory limits.
+		view.size = _web_resolution.resize(G.quality.get("web_extent", Vector2i(s)), G.quality.get("web_touch", false))
+	elif G.quality.get("mobile", false):
 		view.size = preload("res://systems/save/handheld.gd").render_size(s, str(G.quality.name))
 	else:
 		view.size = Vector2i(maxi(int(s.x), 1), maxi(int(s.y), 1))
@@ -487,6 +495,15 @@ func set_custom_grade(grade: Dictionary, k: float) -> void:
 # ---- frame --------------------------------------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
+	if _web_resolution:
+		if G.mode == "play" or G.mode == "talk":
+			var now := Time.get_ticks_usec()
+			if _draw_usec and _web_resolution.sample((now - _draw_usec) * 0.000001):
+				view.size = _web_resolution.resolution()
+			_draw_usec = now
+		elif _draw_usec:
+			_draw_usec = 0
+			_web_resolution.reset()
 	if G.mode != "menu":
 		time += dt
 	_update(dt)
