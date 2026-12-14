@@ -5,6 +5,9 @@ const Source = preload("res://systems/input/hand_source.gd")
 const Pose = Source.Pose
 const LOSS_MS := 250
 const HITCH_MS := 550
+const DRAW_HITCH_MS := 850
+const VIDEO_CALLBACK_MS := 180
+const FIST_CALLBACK_MS := 350
 const POLL_MS := 40
 
 var source = Source.new()
@@ -144,24 +147,35 @@ func tick(inp, now: int, in_range := false) -> void:
 		_fail(inp, "unavailable")
 		return
 	var pose := Source.NONE
+	var held_fist: bool = stage == "draw" and _candidate == Pose.FIST and _samples >= 3 and _spell != "sun"
+	var draw_hitch := now < _await_frame_to
 	if now >= _next:
 		var late := now - _next
+		# Physics can poll once between a fresh frame and the render stall.
+		# Repeated misses before the stall do not qualify for recovery.
+		var recent := _next - POLL_MS - _last < 120
+		if late > 120 and recent and held_fist:
+			draw_hitch = true
 		_next = now + POLL_MS
 		pose = source.read()
-		# A render stall can precede the browser's video callback. Allow two
-		# polls for the same closed fist. Regular missing samples never qualify.
+		# Physics can run several times before the next video callback.
+		# Bound the wait in real time, including the stall itself.
 		if pose != Source.NONE:
 			_await_frame_to = 0
-		elif late > 120 and _await_frame_to == 0 and stage == "draw" and _candidate == Pose.FIST and _spell != "sun":
-			_await_frame_to = now + POLL_MS * 2
+		elif draw_hitch and _await_frame_to == 0:
+			_await_frame_to = mini(now + VIDEO_CALLBACK_MS, _last + DRAW_HITCH_MS)
 		if pose >= Pose.DENIED and pose <= Pose.STOPPED:
 			_fail(inp, "denied" if pose == Pose.DENIED else "unavailable")
 			return
 	var gap := now - _last
 	if _last >= 0 and gap > LOSS_MS:
 		# Never accept a release across a gap. A matching fresh pose is required.
-		var waiting := pose == Source.NONE and now < _await_frame_to
-		if gap > HITCH_MS or (not waiting and (pose == Source.NONE or pose != _candidate)):
+		# A busy renderer may still poll normally while the decoder skips
+		# two frames. Only a confirmed fist can wait for that callback.
+		var pending := held_fist and _await_frame_to == 0 and gap < FIST_CALLBACK_MS
+		var waiting := pose == Source.NONE and (pending or now < _await_frame_to)
+		var limit := DRAW_HITCH_MS if draw_hitch else HITCH_MS
+		if gap > limit or (not waiting and (pose == Source.NONE or pose != _candidate)):
 			reset_pose(inp)
 		elif pointer.mode != "":
 			# The hand can keep pointing after a hitch, but time spent off camera
@@ -228,10 +242,17 @@ func tick(inp, now: int, in_range := false) -> void:
 			_since = now
 			return
 		_samples += 1
-		if _samples >= 3 and now - _since >= (190 if pose == Pose.UPRIGHT else 105):
+		if _samples >= 3 and now - _since >= (225 if pose == Pose.UPRIGHT else 105):
 			pointer.begin(pose == Pose.UPRIGHT, source.tip, now, source.palm_radius)
 			stage = pointer.mode if pointer.mode != "" else "raise"
 		return
+	# At low camera rates the third fresh frame can already show a fist.
+	# Count that transition only for arming, with two closely spaced palm
+	# observations. The fist and release each still need their own full dwell.
+	if stage == "raise" and pose == Pose.FIST and _candidate == Pose.PALM and _samples == 2:
+		var age := now - _since
+		if age >= 165 and age <= LOSS_MS and gap <= 125 and age - gap >= 75:
+			stage = "ready"
 	# Closing the hand or spreading it for release must not jerk aim off the target.
 	if (stage == "ready" and pose == Pose.PALM) or (stage == "repeat" and pose == Pose.SPLIT):
 		_steer(now, gap)

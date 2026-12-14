@@ -115,13 +115,24 @@ test('colour is optional, a clipped hand gives feedback and a distant fist canno
     assert.equal(aim.hint,Hint.none);
 });
 
-test('a fresh matching closed fist stays measurable across a render hitch, never beyond 550 ms',()=>{
+test('a short fist track expires beyond 550 ms even with a matching silhouette',()=>{
     const read=calibrated();
     assert.equal(read(sample('palm'),1600),Pose.palm);
     assert.equal(read(sample('fist'),1680),Pose.fist);
     assert.equal(read(sample('fist'),1999),Pose.fist);
     assert.equal(read(sample('fist'),2550),Pose.uncertain);
     assert.equal(read(sample('empty'),2600),Pose.absent);
+});
+
+test('a long render hitch needs three prior closed frames and a fresh matching fist',()=>{
+    for (const [gap,dx,scale,want] of [[671,0,1,Pose.fist],[671,10,1,Pose.uncertain],
+            [671,0,0.75,Pose.uncertain],[870,0,1,Pose.uncertain]]) {
+        const read=calibrated();
+        assert.equal(read(sample('palm'),1600),Pose.palm);
+        for(let i=1;i<=3;i++) assert.equal(read(sample('fist'),1600+i*100),Pose.fist);
+        assert.equal(read(sample('fist',scale,dx),1900+gap),want);
+        assert.equal(read(sample('empty'),2000+gap),Pose.absent);
+    }
 });
 
 test('preview estimate ignores flat backgrounds and locates a central oval',()=>{
@@ -227,4 +238,52 @@ test('near index keeps up with lateral motion and a short projection is distinct
     assert.ok(aim.tx-start>0.09);
     assert.equal(read(shoulder('forward'),1690),Pose.pointing);
     assert.equal(read(shoulder('fist'),1790),Pose.uncertain);
+});
+
+test('a sunlit vertical frame touching the knuckles cannot become the index',()=>{
+    const read=createRecognizer({},CAMERA_SIDE,CAMERA_ROWS);
+    function lit(pose) {
+        const buf=shoulder(pose);
+        for(let y=33;y<148;y++) for(let x=65;x<87;x++) {
+            const p=(y*CAMERA_SIDE+x)*4;
+            if (buf[p]===183) buf.set([167,137,99],p);
+        }
+        return buf;
+    }
+    const empty=lit('empty');
+    for(let i=0;i<15;i++) read(empty,100*i);
+    let at=1500;
+    for(const [pose,want] of [['palm',Pose.palm],['fist',Pose.fist],['split',Pose.split],
+            ['point',Pose.upright],['forward',Pose.pointing]]) {
+        const frame=lit(pose);
+        for(let i=0;i<4;i++) assert.equal(read(frame,at+=80),want,pose);
+    }
+    for(let i=0;i<6;i++) assert.ok([Pose.absent,Pose.uncertain].includes(read(empty,at+=80)));
+});
+
+// Synthetic knuckles in the lower half of a right-shoulder crop.
+// The bright diagonal is the visible part of a finger lying across them.
+function knuckles(cy,diagonal=false) {
+    const buf=shoulder('empty');
+    for(let i=0;i<buf.length/4;i++) {
+        const x=i%CAMERA_SIDE-81, y=Math.floor(i/CAMERA_SIDE)-cy;
+        const fist=x*x+y*y<23**2 || (x-12)**2+(y+4)**2<21**2;
+        const lobe=(x+24)**2+(y+17)**2<15**2;
+        if(!fist && !lobe) continue;
+        const lit=diagonal && Math.abs(x+y)<5 && x>-14 && x<15;
+        buf.set(lit ? [185,143,117] : [117,86,67],i*4);
+    }
+    return buf;
+}
+
+test('a crossing finger follows the highlight on the hand, never a cached tip',()=>{
+    const aim={}, read=createRecognizer(aim,CAMERA_SIDE,CAMERA_ROWS);
+    const empty=shoulder('empty');
+    for(let i=0;i<15;i++) read(empty,100*i);
+    assert.equal(read(knuckles(166),1500),Pose.pointing);
+    assert.ok(aim.ty<0.63);
+    assert.equal(read(knuckles(166,true),1600),Pose.pointing);
+    assert.ok(Math.abs(aim.ty-0.75)<0.035 && Math.abs(aim.tx-0.56)<0.035);
+    assert.equal(read(empty,1700),Pose.uncertain);
+    assert.equal(read(knuckles(218),1800),Pose.uncertain,'lowering cannot restart a cursor');
 });

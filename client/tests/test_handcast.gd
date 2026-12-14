@@ -278,6 +278,9 @@ func _finger_wheel() -> void:
 	await _show(Pose.UPRIGHT, 2)
 	t.ok(hand.finger_visible() and hand.raise_hint() == "wheelHold", "the preview gives feedback before first confirmation")
 	t.ok(not wheel.open, "a passing index does not invoke the wheel")
+	clock += 80
+	await _show(Pose.UPRIGHT, 1)
+	t.ok(not wheel.open, "a finger passing through vertical for 200 ms leaves the wheel closed")
 	clock += 275
 	await _show(Pose.UPRIGHT, 1)
 	t.ok(not wheel.open, "a hitch cannot turn a passing index into a hold")
@@ -553,6 +556,33 @@ func _exercise() -> void:
 	await _show(Pose.PALM, 1)
 	await _show(Pose.FIST)
 	t.ok(not spells.charging, "single noisy frame does not arm")
+	await _reset()
+	await _show(Pose.PALM, 2)
+	await _show(Pose.FIST)
+	t.ok(not spells.charging, "two fast palm samples cannot arm a spell")
+	await _reset()
+	clock += 40
+	await _show(Pose.PALM, 1)
+	clock += 40
+	await _show(Pose.PALM, 1)
+	clock += 100
+	await _show(Pose.FIST)
+	t.ok(not spells.charging, "a late fist cannot complete a missed palm")
+	await _reset()
+	for _i in 2:
+		clock += 40
+		await _show(Pose.PALM, 1)
+	clock += 40
+	await _show(Pose.FIST, 1)
+	t.ok(not spells.charging and shots.is_empty(), "a transition sample alone cannot charge or fire")
+	await _show(Pose.FIST, 3)
+	t.ok(spells.charging and shots.is_empty(), "low cadence palm into a distinct fist starts a hold")
+	await _show(Pose.PALM, 1)
+	t.ok(shots.is_empty(), "a low cadence hold still requires a complete release")
+	await _show(Pose.PALM, 4)
+	await t.frames(35)
+	t.eq(shots, ["wind:small"], "a quick low cadence sequence gives exactly one shot")
+	await _reset()
 	inp.sim_down("forward")
 	await _draw()
 	t.ok(inp.move_y > 0.9 and spells.charging and inp.held("cast"), "walking while a real spell charges")
@@ -592,6 +622,43 @@ func _exercise() -> void:
 	clock += 268
 	await _show(Pose.PALM, 1)
 	t.ok(not spells.charging and shots.is_empty(), "a different pose after a gap is never a release")
+	await _draw()
+	clock += 610
+	await _show(Pose.FIST, 1)
+	t.ok(spells.charging and shots.is_empty(), "same fist survives a 670 ms render stall just after starting a charge")
+	clock += 610
+	await _show(Pose.PALM, 1)
+	t.ok(not spells.charging and shots.is_empty(), "an opening across a long render stall cannot release")
+	await _draw()
+	clock += 810
+	await _show(Pose.FIST, 1)
+	t.ok(not spells.charging and shots.is_empty(), "a matching fist after 870 ms is too late")
+	await _draw()
+	await _show(Source.NONE, 1)
+	clock += 430
+	await _show(Source.NONE, 1)
+	await _show(Source.NONE, 1)
+	await _show(Pose.FIST, 1)
+	t.ok(spells.charging and shots.is_empty(), "a fresh fist 120 ms after the late physics poll continues the charge")
+	await _reset()
+	await _draw()
+	clock += 450
+	await _show(Source.NONE, 4)
+	t.ok(not spells.charging and shots.is_empty(), "an overdue video callback cannot sustain the charge")
+	await _draw()
+	await _show(Source.NONE, 2)
+	clock += 500
+	await _show(Pose.FIST, 1)
+	t.ok(not spells.charging and shots.is_empty(), "missing samples are distinct from a render stall")
+	await _draw()
+	await _show(Source.NONE, 4)
+	clock += 23
+	await _show(Source.NONE, 1)
+	await _show(Pose.FIST, 1)
+	t.ok(spells.charging and shots.is_empty(), "a 323 ms decoder gap during regular physics polling can only continue a fist")
+	await _show(Source.NONE, 5)
+	await _show(Pose.PALM, 1)
+	t.ok(not spells.charging and shots.is_empty(), "opening after missed camera callbacks still cancels")
 	await _draw()
 	await _show(Source.NONE, 6)
 	t.ok(not spells.charging and not inp.held("cast") and shots.is_empty(), "stalled video never releases")

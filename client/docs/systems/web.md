@@ -47,23 +47,33 @@ of the view triggers recalibration.
 The motion mask compensates for brightness drift measured at the border, following the general
 [OpenCV background subtraction](https://docs.opencv.org/4.x/d1/dc5/tutorial_background_subtraction.html)
 approach. A separate colour mask uses local chroma relative to the surrounding view to separate
-the hand from neutral sleeves and shadows. A 3 × 3 majority pass and exterior flood fill remove
+the hand from neutral sleeves and shadows. If bright amber surfaces cover over 3% of the samples,
+compare red and yellow contrast more strictly until that fraction falls below 1.2%. This prevents
+a warm vertical background strip from extending an index above a closed hand. Motion by itself
+cannot replace an unresolved colour track. A 3 × 3 majority pass and exterior flood fill remove
 interior noise while preserving open gaps. Border clutter is excluded per component. Prefer the
-candidate near the previous palm, or near the centre for acquisition. A closed hand can keep
-its measurement reference for 550 ms to match [the controller's hitch policy](player.md#camera-casting).
-Only a new observation can continue a hold. The ordinary tracking timeout is 250 ms.
+candidate near the previous palm, or near the centre for acquisition. The ordinary tracking
+timeout is 250 ms. A fist can retain its measurement reference for 550 ms. After at least three
+consecutive colour observations of a fist, a longer rendering stall of up to 850 ms requires the
+fresh fist centre to be within half the old palm radius and its radius within 80–125% of the old
+value. The [controller](player.md#camera-casting) checks the active gesture and elapsed time
+independently. No pose is replayed.
 
 The recognizer estimates the palm using a contour distance transform. It estimates the direction
 of extended fingers with a bounded wrist correction, then counts separated fingers in rotated
 scanlines. Counts are normalized by palm radius. A V needs at least 0.70 radii of two-finger
-rows and 1.35 times as many of those rows as spread rows. A fist requires a nearby tracked palm.
+rows and 1.35 times as many of those rows as spread rows. With a wide upper silhouette, require
+1.12 radii of separation to avoid treating a sideways palm as a V. A fist requires a tracked palm.
 The controller requires a fresh open palm before either action. A visible single extension can
 open the wheel or aim directly. Several narrow rows, their height, the width of the hand and
 the length of visible wrist help separate a short index from a folded thumb.
 
-A pointing tip must initially reach 1.42 palm radii. Once acquired, the minimum is 1.26 while
-the finger remains visible. The previous tip relative to the moving palm helps resolve competing
-contour points. Coordinates always come from a patch of the current frame. The camera adapter
+The upper contour must reach 1.42 palm radii to acquire a pointer and 1.26 to keep it. A narrow
+index may shorten as it turns towards the lens. Avoid starting a new pointer on a folded hand
+leaving through the bottom of the crop. The previous tip relative to the moving palm helps resolve
+competing contour points. For a tracked right index crossing the knuckles, a connected highlight
+inside the hand can locate the tip below the contour peaks. With no clear highlight the contour
+still supplies the tip. Coordinates come from a patch of the current frame. The camera adapter
 converts this patch and palm radius back into the original square guide even with the mirror
 hidden. Keep the fingertip slightly above the knuckles when pointing towards the screen.
 A ring in the mirror shows a detected index before any lock or selection. Hints cover framing,

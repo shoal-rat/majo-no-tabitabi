@@ -152,8 +152,10 @@ A failure, denial, 30 s consent timeout or 2.6 s without video after startup dis
 Ordinary bindings remain available.
 
 Raise the right hand beside the shoulder, palm forward. Show the palm for 165 ms, close it for
-85 ms or more and reopen it to release the selected element. Each transition requires at least
-three fresh samples. A level-one spell fires on reopening. Without a selected element the same
+85 ms or more and reopen it to release the selected element. At low frame rates the third
+arming sample can already show a fist if the first two palms were at least 75 ms apart,
+the last gap was at most 125 ms and the sequence took 165–250 ms. Both the fist and reopening
+still require three fresh samples each. A level-one spell fires on reopening. Without a selected element the same
 sequence taps the basic attack. A level-two element uses normal charging, including the 0.9 s
 threshold and the sustained sun beam. After arming, hold a V for 270 ms to repeat basic attacks.
 A deliberate V during a charge cancels it first, including its practice power bonus. A momentary
@@ -165,7 +167,7 @@ An extended index can start either interaction below without arming a cast. The 
 chooses the interaction. Once it starts, either index shape can steer the pointer. Lower the hand
 or show the palm before the next selection. A continuing point confirms only once.
 
-- Raise the index vertically for 190 ms. The fingertip at that moment becomes the wheel centre.
+- Raise the index vertically for 225 ms. The fingertip at that moment becomes the wheel centre.
   Move it by at least 6.6% of the guide width towards one of eight sectors. Once highlighted, a sector
   stays active down to 4.6% displacement and up to 0.51 radians from its centre. Only the displayed
   star eases towards the icon. Dwell for 390 ms over a learned element to select it.
@@ -202,11 +204,15 @@ In the [range](ui.md#spell-practice) the same gesture states drive only the prac
 
 `hand_cast.gd` runs before virtual edges enter the physics tick. It never directly creates a spell.
 Losing the hand, opening the wheel, changing elements, dodging, taking a hit or switching to manual
-controls cancels only the gesture-owned hold. Missing frames or ambiguous poses expire after 250 ms.
-A renderer hitch up to 550 ms can preserve a hold only on a fresh matching pose. If the poll itself
-is over 120 ms late, a closed fist can wait up to 80 ms within this limit for the delayed camera
-callback. The extra wait excludes the sustained sun spell. A changed pose across a gap cannot
-release a spell. The normal mana, cooldown, interruption and targeting rules apply.
+controls cancels only the gesture-owned hold. Ambiguity and missing frames normally expire after
+250 ms. During a confirmed non-sun charge, a missing camera callback can take up to 350 ms
+to deliver the same fist. Opening across a gap longer than 250 ms always cancels.
+A render hitch up to 550 ms can preserve a hold only on a fresh matching pose. When a poll
+arrives over 120 ms late during a confirmed charge, a fresh matching fist can restore the hold
+within 850 ms. This includes up to 180 ms after the late poll for the next video callback.
+An ordinary poll between adjacent camera frames is harmless. Polling without fresh frames
+for 120 ms before the stall or channeling the sun spell disables this extension. A changed
+pose across a gap cannot release a spell. Normal mana, cooldown and interruption rules apply.
 
 The Mac export uses AVFoundation video and Vision hand joints in `Contents/Helpers/MajoHand`.
 The wrist and middle two knuckles give roll in aspect-correct pixel coordinates. The parent
