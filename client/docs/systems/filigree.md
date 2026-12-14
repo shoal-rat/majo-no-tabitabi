@@ -77,19 +77,53 @@ uses 76 percent of those ranges. The visual additions do not change pathfinding 
 
 ## Wardrobe
 
+`actors/garment_fit.gd` makes cached runtime copies of the affected garment surfaces at all
+quality levels. The back of the short jacket rolls out 29 mm to clear the cloak. Both
+lower front corners come in by up to 27 mm under the swinging hands. The two sides of the cloak
+sample the same chain weights by UV location. The 192 lace intervals take their hinge
+weights from the 128 pleat intervals. Boots blend from foot to shin through the ankle.
+The two organza layers share their first two rows of weights, with at least 3.5 mm of
+projected allowance at paired sample points in the rest pose.
+
+`actors/lap_drape.gd` gives the three skirts separate child bones for the pleats.
+On foot they follow the leg and cloth chains. During side-saddle flight the front
+opens over the lap and follows the pelvis, while the cloak remains free to trail
+behind the seat. The rear panel rises by up to 30 mm and moves up to 40 mm across
+the shaft to clear the bracing wrist. The seat shape and the raised trim fade in
+with the seat lift. Each panel resolves `seatTuck` by name so `wallFold` can keep
+its original slot on the travel coat. Climbing suppresses the seated fold.
+
+The festival shirt has an additional normalized shape at index 1. Its loose corner pulls
+up 45 mm and back 44 mm at full weight, with falloff into the shoulder and centre seam.
+The rear corner opens by up to 36 mm. The reaching sleeve slides up to 18 mm along the
+upper arm and tapers back to its original length before the elbow. The seat modifier
+drives this shape on both the cloth and its trim. The original riding key
+stays at index 0. Tucking ends as the mount weight falls on dismount.
+
 `actors/needlework.gd` runs after cloth re-skinning. It reads seam rows in UV space or walks
 the open boundary of the shirt panels that lack UVs. Each stitch stores the four original skin weights.
-The new geometry shares the source skeleton and preserves the riding and wall shape deltas.
+A change in surface normal rotates the raised work around its anchor during each fold.
+The festival blossoms use actual vertices two rows inside the hem. A single winding per
+row keeps the braid continuous around cuffs, including the mirrored sleeve.
 The travel coat's fourth panel gathers with its facing, welt and outer layer on the wall.
 A cache keyed by outfit gives each visible costume one additional surface. The source GLBs,
 body proportions and face meshes are unchanged in this pass.
 
 | Existing outfit | Raised bands | Added triangles | Main features |
 | --- | ---: | ---: | --- |
-| Apprentice | 9 | 7,218 | Cuffs, waist, two skirt edges, boot binding, flower clasp |
-| Traveller | 13 | 8,992 | Coat piping, stars, sleeve bands, satchel edging, waist, skirt and boots |
-| Beach A | 5 | 6,235 | Shirt hems, five appliqué flowers, skirt trim and clasp |
-| Beach B | 2 | 4,517 | Scalloped peplum, folded bow, hair and wrist fittings |
+| Apprentice | 9 | 8,058 | Gathered sleeves, covered buttons, leaf sprigs, boot binding, hair clasp |
+| Traveller | 13 | 9,852 | Compass rose, overcoat piping, stars, cuffs, satchel, waist, skirt and boots |
+| Beach A | 5 | 8,539 | Two-tone waves, five petal appliqués, skirt and sleeve embroidery, clasp |
+| Beach B | 2 | 6,845 | Double scalloped neckline and peplum, folded bow, hair and wrist fittings |
+
+`test_tailoring.gd` checks the sampled gaps, hinges, heel weights and shape registration.
+`test_clip.gd` includes all four outfits and applies the active tuck before CPU skinning.
+It samples hands, wand, shaft and twig lines during scripted movement. On the broom it
+checks both wrists and lines 20 mm inward during cruise, turns and acceleration. Rays at
+62% of thigh length (40% for the shorter festival hem) must reach the skirt itself at all
+17 samples on both sides. Each sample also checks the festival shirt edges against
+the posed body. The empty-handed travel coat turn is checked on every frame from 150
+to 288, including the stop. Extreme combinations of motion and wind still need visual review.
 
 Fine garment relief is visible up to 10 m on medium and 18 m on high and ultra.
 Low omits the extra garment surface, skyline, stacks, place relief and window gardens.
@@ -143,12 +177,14 @@ tools/godot.sh --headless --path . --import
 for tier in low med high ultra
 do
   tools/godot.sh --headless --path . -s res://tests/runner.gd -- --only=test_filigree --quality="$tier" --nosave
+  tools/godot.sh --headless --path . -s res://tests/runner.gd -- --only=test_tailoring --quality="$tier" --nosave
 done
 for suite in test_atelier test_canopy test_water test_wake test_fx test_world test_look \
-    test_landforms test_magic test_player test_clip test_wall_pose test_sky test_weather test_marks test_smoke test_portrait test_physics
+    test_landforms test_magic test_player test_motion test_wand test_wall_pose test_sky test_weather test_marks test_smoke test_portrait test_physics
 do
   tools/godot.sh --headless --path . -s res://tests/runner.gd -- --only="$suite" --nosave
 done
+tools/godot.sh --headless --path . -s res://tests/runner.gd -- --only=test_clip --file-timeout=900 --nosave
 tools/godot.sh --headless --path . -s res://tests/runner.gd -- --only=test_wall_pose --quality=low --nosave
 mkdir -p .tmp/filigree
 tools/godot.sh --path . --fixed-fps 60 --disable-render-loop --disable-vsync --resolution 1x1 \

@@ -99,6 +99,13 @@ func _sleeves(source: Mesh) -> ArrayMesh:
 				# Turn the open seam into the bodice, where the original cap protruded by the collar.
 				var seam := (1.0 - smoothstep(0.068, 0.112, absf(pt.x))) * smoothstep(1.246, 1.29, pt.y)
 				pt.y -= 0.034 * seam
+				# Linen gathers between the sleeve ties. Ease to zero at the
+				# wrist and shoulder and leave room for the elbow to bend.
+				var fullness := smoothstep(0.16, 0.30, v) * (1.0 - smoothstep(0.36, 0.49, v))
+				fullness += smoothstep(0.50, 0.65, v) * (1.0 - smoothstep(0.70, 0.84, v))
+				var phase := 6.0 * atan2(n.y, n.z) + 2.7 * v
+				pt += n.normalized() * fullness * (0.0032 + 0.0026 * cos(phase))
+				n += Vector3(0, n.z, -n.y) * (0.29 * fullness * sin(phase))
 				_pos.append(pt)
 				_normal.append(n.normalized())
 				_uv.append(Vector2(float(col) / (COLS - 1), v))
