@@ -3,6 +3,9 @@ extends RefCounted
 ## All camera data is transient. A low-resolution texture exists only while the mirror is on.
 enum Pose { ABSENT, PALM, FIST, SPLIT, UNCERTAIN, PREPARING, DENIED, UNAVAILABLE, STOPPED, UPRIGHT, POINTING }
 const NONE := -1
+# Match Hint in tools/web/hand.mjs. No additional video data crosses the bridge.
+const HINTS := ["raise", "seen", "frame", "closer", "spread", "light"]
+var hint := "raise"
 
 var _web
 var _pipe := {}
@@ -56,6 +59,7 @@ func read() -> int:
 	if _web != null:
 		var code := int(_web.read())
 		if code >= 0 and (code < Pose.DENIED or code == Pose.UPRIGHT or code == Pose.POINTING):
+			hint = HINTS[clampi(int(_web.hint), 0, HINTS.size()-1)]
 			roll = float(_web.roll)
 			if code == Pose.UPRIGHT or code == Pose.POINTING:
 				tip = Vector2(_web.tx, _web.ty)
@@ -118,6 +122,7 @@ func _present(img: Image, region: Vector4) -> void:
 
 
 func stop() -> void:
+	hint = "raise"
 	texture = null
 	_buffer.clear()
 	face = Vector4.ZERO

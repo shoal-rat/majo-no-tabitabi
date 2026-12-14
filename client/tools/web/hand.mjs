@@ -4,16 +4,38 @@
 export const Pose = Object.freeze({none:-1, absent:0, palm:1, fist:2, split:3,
     uncertain:4, preparing:5, denied:6, unavailable:7, stopped:8, upright:9, pointing:10});
 export const SIDE = 96;
-const N = SIDE * SIDE;
+// Match the guide in the mirror. Sample more densely than the original
+// 96-pixel fixtures so real gaps and foreshortened fingertips survive scaling.
+export const CAMERA_SIDE = 160;
+export const Hint = Object.freeze({none:0, seen:1, frame:2, closer:3, spread:4, light:5});
 
-export function createRecognizer(aim={}) {
+export function createRecognizer(aim={}, resolution=SIDE) {
+    const SIDE=resolution, N=SIDE*SIDE, unit=SIDE/96;
     const bg = new Float32Array(N*4);
+    const motion = new Uint8Array(N);
+    const colour = new Uint8Array(N);
     const mask = new Uint8Array(N);
     const queue = new Int32Array(N);
     const part = new Int32Array(N);
     const depth = new Int16Array(N);
-    let count = 0, start = -1, washedOut = -1, anchor = null;
+    const levels = new Uint16Array(511);
+    const reds = new Uint16Array(511);
+    const minArea = Math.round(N*0.0075);
+    let count = 0, start = -1, washedOut = -1;
+    let ax=0, ay=0, ar=0, lastSeen=-Infinity, trackedColour=false;
+    let lastPose=Pose.absent, refreshOnExit=false;
+
+    function median(hist, n) {
+        let left = n>>1;
+        for (let i=0; i<hist.length; i++) {
+            left -= hist[i];
+            if (left<0) return i-255;
+        }
+        return 0;
+    }
+
     return function recognize(rgb, now) {
+        aim.hint=Hint.none;
         if (start < 0) start = now;
         if (now - start < 1450 || count < 7) {
             // Let exposure settle before giving the last few frames the most weight.
@@ -21,53 +43,141 @@ export function createRecognizer(aim={}) {
             for (let i=0; i<rgb.length; i++) bg[i] += (rgb[i]-bg[i])*k;
             return Pose.preparing;
         }
-        mask.fill(0);
-        let area = 0;
+        // Estimate exposure drift separately from local changes. Use a second,
+        // spatial colour proposal even when a raised hand was in the first frame.
+        levels.fill(0);
+        reds.fill(0);
+        let samples=0;
+        for (let y=2;y<SIDE;y+=5) for (let x=2;x<SIDE;x+=5) {
+            // Estimate the room from the border, leaving the raised hand out.
+            if (x>SIDE*0.16 && x<SIDE*0.84 && y>SIDE*0.15 && y<SIDE*0.90) continue;
+            const p=(y*SIDE+x)*4;
+            levels[255+Math.round(rgb[p+1]-bg[p+1])]++;
+            reds[255+rgb[p]-rgb[p+1]]++;
+            samples++;
+        }
+        const drift=median(levels,samples);
+        const warmth=Math.max(0,Math.min(31,median(reds,samples)));
+        const shift=Math.abs(drift)<=48 ? drift : 0;
+        let area=0, warm=0;
         for (let i=SIDE+1; i<N-SIDE-1; i++) {
             if (i%SIDE===0 || i%SIDE===SIDE-1) continue;
             const p = i*4;
-            const r = rgb[p]-bg[p], g = rgb[p+1]-bg[p+1], b = rgb[p+2]-bg[p+2];
-            if (r*r+g*g+b*b > 2600 || Math.max(r,g,b)-Math.min(r,g,b)>36) {
-                mask[i] = 1;
-                area++;
-            } else {
-                // Follow slow daylight changes without learning a stationary hand.
-                for (let c=p; c<p+3; c++) bg[c] += (rgb[c]-bg[c]) * 0.025;
+            const R=rgb[p], G=rgb[p+1], B=rgb[p+2];
+            const r=R-bg[p]-shift, g=G-bg[p+1]-shift, b=B-bg[p+2]-shift;
+            const delta=Math.max(r,g,b)-Math.min(r,g,b);
+            const moved=r*r+g*g+b*b>2600 || delta>23;
+            // Relative chroma separates a hand from its shadow and an attached
+            // cuff. The independent motion path also works with gloves or cool light.
+            const red=R-G;
+            const candidate=red>Math.max(5,warmth+3,G*0.04) && R-B>Math.max(8,red*0.48) &&
+                red<105 && G-B<red*1.6+12 && R>15;
+            colour[i]=+candidate;
+            if (candidate) warm++;
+            motion[i]=+moved;
+            if (moved) area++;
+            else {
+                for (let c=p; c<p+3; c++) bg[c]+=(rgb[c]-bg[c])*0.025;
             }
         }
-        if (area < 110) { anchor = null; washedOut = -1; return Pose.absent; }
-        if (area > N*0.58) {
-            // Moving the laptop or switching on a lamp invalidates the background.
-            anchor = null;
-            if (washedOut < 0) washedOut = now;
-            if (now-washedOut < 700) return Pose.uncertain;
-            washedOut = start = -1;
-            count = 0;
+        // Keep only the measurement scale for a previously closed fist during
+        // a render hitch. The game still requires a fresh matching pose and
+        // cancels on a changed pose after 250 ms. Never replay a camera result.
+        if (now-lastSeen>(lastPose===Pose.fist ? 550 : 250)) { ar=0; trackedColour=false; }
+        let pose=Pose.absent;
+        if (warm>=minArea && warm<N*0.60 && Math.abs(drift)<=72) {
+            pose=propose(colour);
+            if (pose!==Pose.uncertain && pose!==Pose.absent) {
+                trackedColour=true;
+                refreshOnExit=true;
+                lastSeen=now;
+                lastPose=pose;
+                washedOut=-1;
+                return pose;
+            }
+        }
+        // Restoring the hand pixels alone leaves an inverse silhouette of
+        // the cuff. Rebase the whole square on the first clear observation
+        // after colour tracking, before allowing motion-only acquisition.
+        if (refreshOnExit && pose===Pose.absent && Math.abs(drift)<=48) {
+            refreshOnExit=false;
+            bg.set(rgb);
+            area=0;
+        }
+        if (area>N*0.58) {
+            ar=0;
+            trackedColour=false;
+            aim.hint=Hint.light;
+            if (washedOut<0) washedOut=now;
+            if (now-washedOut<700) return Pose.uncertain;
+            refreshOnExit=false;
+            washedOut=start=-1;
+            count=0;
             return Pose.preparing;
         }
-        washedOut = -1;
+        washedOut=-1;
+        // A hand present at calibration leaves an inverse silhouette when it
+        // exits. Never let this ghost release a colour-tracked charge.
+        if (area>=minArea && !trackedColour) {
+            const other=propose(motion);
+            if (other!==Pose.absent) pose=other;
+        }
+        if (pose===Pose.absent) { ar=0; trackedColour=false; }
+        else if (pose!==Pose.uncertain) lastSeen=now;
+        lastPose=pose;
+        return pose;
+    };
 
-        // Retain a single connected foreground object. Reject tiny motion, the
-        // whole room changing brightness, and features cut off by a side edge.
-        let best = 0;
-        for (let i=0; i<N; i++) {
-            if (!mask[i]) continue;
-            let n = 1;
-            queue[0] = i;
-            mask[i] = 0;
-            for (let j=0; j<n; j++) {
-                const q = queue[j];
-                for (let k=0; k<4; k++) {
-                    const v = q + (k===0 ? -1 : k===1 ? 1 : k===2 ? -SIDE : SIDE);
-                    if (mask[v]) { mask[v] = 0; queue[n++] = v; }
-                }
-            }
-            if (n > best) {
-                best = n;
-                part.set(queue.subarray(0,n));
+    function propose(src) {
+        // Majority filter removes small holes and isolated sensor noise.
+        for (let i=SIDE+1;i<N-SIDE-1;i++) {
+            if (i%SIDE===0 || i%SIDE===SIDE-1) continue;
+            const sum=src[i-1]+src[i]+src[i+1]+src[i-SIDE-1]+src[i-SIDE]+src[i-SIDE+1]+
+                src[i+SIDE-1]+src[i+SIDE]+src[i+SIDE+1];
+            mask[i]=+(sum>=5);
+        }
+        // Restore enclosed knuckle shadows without closing the external gaps
+        // between fingers. Flood from the rim through all exterior pixels.
+        let tail=1;
+        queue[0]=0;
+        mask[0]=2;
+        for(let j=0;j<tail;j++) {
+            const q=queue[j];
+            for(let k=0;k<4;k++) {
+                const v=q+(k===0?-1:k===1?1:k===2?-SIDE:SIDE);
+                if (mask[v]===0) { mask[v]=2; queue[tail++]=v; }
             }
         }
-        if (best < 110) return Pose.absent;
+        for(let i=0;i<N;i++) mask[i]=+(mask[i]!==2);
+        // Reject border clutter per component. A face or moving curtain at the
+        // edge must not veto an otherwise complete hand inside the guide.
+        let best=0, score=0;
+        for (let i=0;i<N;i++) {
+            if (!mask[i]) continue;
+            let n=1, sx=0, sy=0, clipped=false;
+            queue[0]=i;
+            mask[i]=0;
+            for (let j=0;j<n;j++) {
+                const q=queue[j], x=q%SIDE, y=Math.floor(q/SIDE);
+                sx+=x; sy+=y;
+                if (y<2 || ((x<2 || x>=SIDE-2) && y<SIDE*0.72)) clipped=true;
+                for (let k=0;k<4;k++) {
+                    const v=q+(k===0?-1:k===1?1:k===2?-SIDE:SIDE);
+                    if (mask[v]) { mask[v]=0; queue[n++]=v; }
+                }
+            }
+            if (n<minArea) continue;
+            if (clipped || n>N*0.50) { aim.hint=Hint.frame; continue; }
+            const d=Math.hypot(sx/n-(ar?ax:SIDE*0.5),sy/n-(ar?ay:SIDE*0.55));
+            const weight=Math.min(n,N*0.13)/(1+d*d*24/N);
+            if (weight>score) {
+                score=weight;
+                best=n;
+                for(let j=0;j<n;j++) part[j]=queue[j];
+            }
+        }
+        if (!best) return aim.hint===Hint.frame ? Pose.uncertain : Pose.absent;
+        aim.hint=Hint.seen;
         depth.fill(0);
         let top = SIDE, left = SIDE, right = 0, bottom = 0;
         for (let i=0; i<best; i++) {
@@ -78,7 +188,6 @@ export function createRecognizer(aim={}) {
             left = Math.min(left,x);
             right = Math.max(right,x);
         }
-        if (top < 2 || left < 2 || right >= SIDE-2) return Pose.uncertain;
         // Chamfer distance to the contour. Use the palm as the scale and
         // centre, so a long sleeve below the wrist cannot simulate fingers.
         for (let i=SIDE+1; i<N-SIDE-1; i++) {
@@ -93,7 +202,9 @@ export function createRecognizer(aim={}) {
             if (depth[i] >= depth[center]) center = i;
         }
         const radius = depth[center]/3, cx = center%SIDE, cy = Math.floor(center/SIDE);
-        if (radius < 5 || radius > 21 || bottom-cy < radius*1.1) return Pose.uncertain;
+        if (radius < 4.1*unit) { aim.hint=Hint.closer; return Pose.uncertain; }
+        if (radius > 24*unit || bottom-cy < radius*0.8) { aim.hint=Hint.frame; return Pose.uncertain; }
+        aim.hint=Hint.spread;
         // Measure the direction of extended fingers, excluding the thumb and sleeve.
         // Rotate the scan rows back into palm space before counting finger gaps.
         let dx=0, dy=0;
@@ -136,18 +247,18 @@ export function createRecognizer(aim={}) {
                 }
                 width = 0;
             }
-            if (runs===1 && cy-y>radius*1.17) single++;
+            if (runs===1 && cy-y>radius*1.04) single++;
             if (runs>=3 && b-a>radius*1.2) spread++;
             if (runs===2 && b-a>radius && cy-y>radius*1.4) split++;
         }
         if (spread >= Math.max(2,radius*0.25) && height > 1.55 && height < 4.5) {
             if (Math.abs(aim.roll)>48) return Pose.uncertain;
-            anchor = {cx,cy,radius};
+            ax=cx; ay=cy; ar=radius;
             return Pose.palm;
         }
         // A long upright silhouette invokes the wheel. A shorter projected index
         // or an oblique one moves the screen cursor. Never infer depth from a fist.
-        if (single>=Math.max(3,radius*0.3) && spread<2 && split<radius*0.32) {
+        if (single>=Math.max(3,radius*0.25) && spread<2 && split<radius*0.32) {
             let far=0, tip=0;
             for (let i=0; i<best; i++) {
                 const v=part[i], x=v%SIDE-cx, y=cy-Math.floor(v/SIDE);
@@ -156,7 +267,9 @@ export function createRecognizer(aim={}) {
                 if (d>far) { far=d; tip=v; }
             }
             const reach=Math.sqrt(far)/radius;
-            if (reach>1.55 && reach<3.95) {
+            // A finger tilted towards the screen has a short projection.
+            // Still require multiple narrow scanlines beyond the knuckles.
+            if (reach>1.42 && reach<3.95) {
                 // Average a small patch at the tip to suppress pixel jitter.
                 let n=0, tx=0, ty=0;
                 for(let i=0;i<best;i++) {
@@ -172,12 +285,12 @@ export function createRecognizer(aim={}) {
         }
         // A compact object alone is never enough to cast. It must remain
         // near the hand that opened, with a similar palm width.
-        if (!anchor || Math.hypot(cx-anchor.cx,cy-anchor.cy) > anchor.radius*1.45 ||
-            radius < anchor.radius*0.6 || radius > anchor.radius*1.6) return Pose.uncertain;
+        if (!ar || Math.hypot(cx-ax,cy-ay) > ar*1.45 ||
+            radius < ar*0.6 || radius > ar*1.6) return Pose.uncertain;
         if (split >= radius*0.55 && height > 1.9 && spread < 2) return Pose.split;
         if (height < 1.52 && right-left < radius*3.4 && !spread && !split) return Pose.fist;
         return Pose.uncertain;
-    };
+    }
 }
 
 // Browsers without Shape Detection use a conservative central oval estimate for
@@ -199,7 +312,7 @@ export function faceOval(pixels,w,h) {
 }
 
 export function createHandCamera() {
-    const api={start,read,stop,roll:0,tx:0,ty:0,fx:0,fy:0,fw:0,fh:0,
+    const api={start,read,stop,hint:Hint.none,roll:0,tx:0,ty:0,fx:0,fy:0,fw:0,fh:0,
         takePreview() { const data=latest; latest=null; return data; }};
     let mirror=null, latest=null, detector=null, busy=false, smooth=false;
     let lastPreview=-Infinity, lastFace=-Infinity;
@@ -238,6 +351,7 @@ export function createHandCamera() {
         mirror=latest=detector=null;
         busy=smooth=false;
         lastPreview=lastFace=-Infinity;
+        api.hint=Hint.none;
         api.roll=api.tx=api.ty=0;
         region(null);
         fresh = false;
@@ -263,13 +377,13 @@ export function createHandCamera() {
             if (!track || track.readyState !== 'live') { stop(Pose.unavailable); return; }
             track.addEventListener('ended',()=>{ if (id===epoch) stop(Pose.unavailable); });
             const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = SIDE;
+            canvas.width = canvas.height = CAMERA_SIDE;
             context = canvas.getContext('2d',{willReadFrequently:true});
             if (!context) { stop(Pose.unavailable); return; }
             video = document.createElement('video');
             video.muted = video.playsInline = true;
             video.srcObject = opened;
-            recognize = createRecognizer(api);
+            recognize = createRecognizer(api,CAMERA_SIDE);
             if (show) {
                 const c=document.createElement('canvas');
                 c.width=240;
@@ -310,8 +424,8 @@ export function createHandCamera() {
         const side = Math.floor(Math.min(w*0.48,h*0.90));
         try {
             preview(now,w,h);
-            context.drawImage(video,w*0.02,h*0.47-side*0.5,side,side,0,0,SIDE,SIDE);
-            return recognize(context.getImageData(0,0,SIDE,SIDE).data,now);
+            context.drawImage(video,w*0.02,h*0.47-side*0.5,side,side,0,0,CAMERA_SIDE,CAMERA_SIDE);
+            return recognize(context.getImageData(0,0,CAMERA_SIDE,CAMERA_SIDE).data,now);
         } catch {
             stop(Pose.unavailable);
             return state;

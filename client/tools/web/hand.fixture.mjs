@@ -24,6 +24,7 @@ export function sample(pose, scale=1, dx=0, angle=0, brightness=0, dy=0) {
             if(pose==='split') fg ||= capsule(x,y,-5,-6,-12,-28,2.6) || capsule(x,y,2,-9,10,-29,2.7);
             if(pose==='point') fg ||= capsule(x,y,4,-6,6,-27,2.5);
             if(pose==='forward') fg ||= capsule(x,y,2,-6,4,-18,2.5);
+            if(pose==='short') fg ||= capsule(x,y,2,-6,4,-16,2.5);
         }
         const noise = i*73%9 + brightness;
         buf[i*4]=(fg ? 172 : 52)+noise;

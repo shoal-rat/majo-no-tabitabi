@@ -71,6 +71,23 @@ func reset_pose(inp) -> void:
 	stage = "raise"
 
 
+func finger_visible() -> bool:
+	return _candidate == Pose.UPRIGHT or _candidate == Pose.POINTING
+
+
+func raise_hint() -> String:
+	match _candidate:
+		Pose.PALM:
+			return "steady"
+		Pose.UPRIGHT:
+			return "wheelHold"
+		Pose.POINTING:
+			return "pointHold"
+		Pose.FIST, Pose.SPLIT:
+			return "spread"
+	return source.hint
+
+
 func _blocked(inp, spells) -> bool:
 	var p = G.sys("player")
 	var ui = G.sys("ui")
@@ -202,7 +219,7 @@ func tick(inp, now: int, in_range := false) -> void:
 			_since = now
 			return
 		_samples += 1
-		if _samples >= 3 and now - _since >= (235 if pose == Pose.UPRIGHT else 145):
+		if _samples >= 3 and now - _since >= (190 if pose == Pose.UPRIGHT else 105):
 			pointer.begin(pose == Pose.UPRIGHT, source.tip, now)
 			stage = pointer.mode if pointer.mode != "" else "raise"
 		return

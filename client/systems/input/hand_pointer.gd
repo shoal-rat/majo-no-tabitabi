@@ -2,10 +2,15 @@ extends RefCounted
 ## A single index acts as one clutch. The pose at entry chooses a mode, then
 ## either index shape can steer it. Only fresh camera samples advance a dwell.
 const WHEEL_MS := 390
-const LOCK_MS := 420
-const ASSIST_MS := 520
+const LOCK_MS := 315
+const ASSIST_MS := 415
+const RELEASE_MS := 420
 const CENTRE := Vector2(0.5, 0.38)
-const SPAN := Vector2(0.52, 0.46)
+const SPAN := Vector2(0.38, 0.34)
+# One Euro filter in guide units. Slow movements get a steadier cursor.
+const MIN_HZ := 1.65
+const SPEED_GAIN := 13.0
+const DERIVATIVE_HZ := 3.0
 var room
 var wheel
 var mode := ""
@@ -19,6 +24,8 @@ var candidate = null
 var progress := 0.0
 var _origin := Vector2.ZERO
 var _filtered := Vector2.ZERO
+var _raw := Vector2.ZERO
+var _speed := Vector2.ZERO
 var _start := 0
 var _last := 0
 var _frames := 0
@@ -50,6 +57,8 @@ func begin(upright: bool, tip: Vector2, now: int) -> void:
 	clear()
 	_origin = tip
 	_filtered = tip
+	_raw = tip
+	_speed = Vector2.ZERO
 	_last = now
 	if upright:
 		var ui = G.sys("ui")
@@ -79,11 +88,22 @@ func _dwell(value, now: int, duration: int) -> bool:
 	return progress >= 1.0 and _frames >= 4
 
 
+func _alpha(hz: float, dt: float) -> float:
+	var k := TAU * hz * dt
+	return k / (1.0 + k)
+
+
 func step(tip: Vector2, now: int) -> void:
 	var elapsed := now - _last
-	var dt := clampi(elapsed, 0, 120)
 	_last = now
-	_filtered = _filtered.lerp(tip, 1.0 - exp(-0.022 * dt))
+	if elapsed > 250:
+		_filtered = tip
+		_speed = Vector2.ZERO
+	elif elapsed > 0:
+		var dt := elapsed * 0.001
+		_speed = _speed.lerp((tip - _raw) / dt, _alpha(DERIVATIVE_HZ, dt))
+		_filtered = _filtered.lerp(tip, _alpha(MIN_HZ + SPEED_GAIN * _speed.length(), dt))
+	_raw = tip
 	if mode == "choose":
 		if not owns_wheel():
 			clear()
@@ -131,7 +151,7 @@ func _point(provider, velocity: Vector2, now: int) -> void:
 		point_hint = "adjust" if undecided or release else "point"
 		return
 	if _frames == 0 or not is_same(candidate, target):
-		_lock_delay = ASSIST_MS if assisted else LOCK_MS
+		_lock_delay = RELEASE_MS if release else (ASSIST_MS if assisted else LOCK_MS)
 	point_hint = "releaseLock" if release else ("assist" if _lock_delay == ASSIST_MS else "point")
 	if _dwell(target, now, _lock_delay):
 		mode = "locked" if provider.finger_lock(target) else "unlocked"

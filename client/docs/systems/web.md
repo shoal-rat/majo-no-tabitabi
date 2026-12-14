@@ -35,10 +35,20 @@ The WebAssembly and PCK together require about 478 MiB of first-visit transfer i
 
 On desktop HTTPS or localhost the player can opt in to camera casting from the settings page.
 `tools/web/hand.mjs` requests only video, prefers the front camera and never sends frames to a server.
-The recognizer samples a 96 × 96 square over the right shoulder, on the left of the unmirrored feed.
-Keep the camera stationary and lower the hand for the initial 1.45 s exposure and background sample.
-Raise the hand against a contrasting background with separated fingers. Reopen the menu and return
-to play to recalibrate. A sustained change across most of the view also triggers recalibration.
+The recognizer samples a 160 × 160 square over the right shoulder, on the left of the unmirrored feed.
+The first 1.45 seconds establish exposure and background. A second, spatial proposal can recognize
+a hand that was already up when capture began. A hand that leaves reveals the new background, so
+a negative imprint cannot act as the release gesture. A sustained illumination change across most
+of the view triggers recalibration.
+
+The motion mask compensates for brightness drift measured at the border, following the general
+[OpenCV background subtraction](https://docs.opencv.org/4.x/d1/dc5/tutorial_background_subtraction.html)
+approach. A separate colour mask uses local chroma relative to the surrounding view to separate
+the hand from neutral sleeves and shadows. A 3 × 3 majority pass and exterior flood fill remove
+interior noise while preserving open gaps. Border clutter is excluded per component. Prefer the
+candidate near the previous palm, or near the centre for acquisition. A closed hand can keep
+its measurement reference for 550 ms to match [the controller's hitch policy](player.md#camera-casting).
+Only a new observation can continue a hold. The ordinary tracking timeout is 250 ms.
 
 The recognizer estimates the palm using a contour distance transform. It estimates the direction
 of extended fingers with a bounded wrist correction, then counts separated fingers in rotated
@@ -47,6 +57,9 @@ open the wheel or aim at a target directly. The recognizer compares the extensio
 and angle to the palm radius, then averages a small cluster of pixels at the tip. It returns
 mirrored X and Y in the same guide square as the Mac adapter, even with the mirror hidden.
 Keep a forward-pointing fingertip slightly above the knuckles so its silhouette remains visible.
+The projected tip needs to reach 1.42 palm radii from the centre with several narrow rows.
+A ring in the mirror shows a detected index before any lock or selection. Hints cover framing,
+distance, separating fingers and lighting changes.
 It works best with even lighting and a clear background. Clothing, movement behind the hand and
 low contrast can interfere. This is a geometric heuristic. The Mac app uses Vision instead.
 Both feed the [same controller](player.md#camera-casting). The host stops every track on blur,
@@ -60,7 +73,10 @@ estimate uses colour and shape near the centre of the frame. Lighting, skin tone
 can affect this estimate. A rejected estimate leaves the mirror unfiltered. No preview frame enters
 local storage, the game save or a network request.
 
-`node --test tools/web/*.test.mjs` exercises generated silhouettes and permission races. Pass
+Offline checks used the MediaPipe [vision test data](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/testdata/vision/BUILD)
+(`right_hands.jpg`, `pointing_up.jpg`, `victory.jpg`, `fist.jpg`). No photos, SDK or learned model
+are bundled. `node --test tools/web/*.test.mjs` exercises generated silhouettes, sleeves, exposure
+shifts, early hands, missing frames and permission races. Pass
 `--handcast` to `tools/web/smoke.mjs` for a WebGL playthrough with a synthetic canvas stream.
 It exercises settings, the preview, left and right tilts, a charged shot, repeated shots, returning
 from practice, simultaneous movement, hidden windows and a reload with the camera off.

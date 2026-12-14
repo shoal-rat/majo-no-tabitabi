@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHandCamera,createRecognizer,faceOval,Pose} from './hand.mjs';
+import {createHandCamera,createRecognizer,faceOval,Pose,Hint,CAMERA_SIDE,SIDE} from './hand.mjs';
 import {sample} from './hand.fixture.mjs';
 
 function calibrated() {
@@ -44,6 +44,84 @@ test('roll follows the mirrored right hand and does not change the open gesture'
         assert.equal(read(sample('palm',1,0,angle),1750), Pose.palm, 'open at '+angle);
         assert.ok(Math.abs(aim.roll+angle*180/Math.PI)<6,'degrees '+aim.roll+' at '+angle);
     }
+});
+
+// Resample the chart at shipping resolution. Add a neutral cuff wider than
+// the palm, a shadow covering the edge and an exposure change in the room.
+function room(pose,light=0,clutter=false,dx=0) {
+    const src=sample(pose,1,dx);
+    const out=new Uint8ClampedArray(CAMERA_SIDE*CAMERA_SIDE*4);
+    for(let i=0;i<out.length/4;i++) {
+        const x=Math.floor(i%CAMERA_SIDE*SIDE/CAMERA_SIDE);
+        const y=Math.floor(i/CAMERA_SIDE*SIDE/CAMERA_SIDE);
+        const hand=src[(y*SIDE+x)*4]>100;
+        let rgb=hand ? [171,117,96] : [192,187,172];
+        if (clutter && (x>76 || y>=67 && Math.abs(x-48)<17)) rgb=[84,83,90];
+        if (clutter && (x-49)**2+(y-55)**2<12) rgb=[52,52,52];
+        for(let c=0;c<3;c++) out[i*4+c]=rgb[c]+light+i%5;
+        out[i*4+3]=255;
+    }
+    return out;
+}
+
+test('a hand already up at startup works, removing it never leaves a phantom release',()=>{
+    for(const [pose,want] of [['palm',Pose.palm],['point',Pose.upright],['short',Pose.pointing]]) {
+        const read=createRecognizer({},CAMERA_SIDE);
+        const raised=room(pose);
+        for(let i=0;i<15;i++) read(raised,i*100);
+        assert.equal(read(raised,1500),want);
+        if (pose==='palm') assert.equal(read(room('fist'),1600),Pose.fist);
+        for(let j=0;j<12;j++) assert.equal(read(room('empty'),1700+j*65),Pose.absent);
+        assert.equal(read(room('fist'),2600),Pose.uncertain,'lowering cancels the anchor');
+    }
+});
+
+test('the cuff cannot become a pointer on an empty wall after a hand-up start',()=>{
+    for(const gap of [65,390]) {
+        const read=createRecognizer({},CAMERA_SIDE);
+        const first=room('palm',0,true);
+        const wall=room('empty');
+        for(let i=0;i<16;i++) read(first,i*100);
+        assert.equal(read(first,1600),Pose.palm);
+        assert.equal(read(room('fist',0,true),1680),Pose.fist);
+        for(let i=0;i<15;i++) assert.equal(read(wall,1680+gap+i*65),Pose.absent);
+        assert.equal(read(room('point'),3100),Pose.upright,'a fresh finger can reacquire');
+    }
+});
+
+test('exposure change, sleeve, interior shadows and large edge motion do not swallow the hand',()=>{
+    const aim={}, read=createRecognizer(aim,CAMERA_SIDE);
+    for(let i=0;i<16;i++) read(room('empty'),i*100);
+    let at=1600;
+    for(const [pose,want] of [['palm',Pose.palm],['fist',Pose.fist],['palm',Pose.palm],
+        ['split',Pose.split],['point',Pose.upright],['short',Pose.pointing]]) {
+        for(let j=0;j<5;j++) assert.equal(read(room(pose,-37+j,true),at+=65),want,pose);
+    }
+    assert.ok(aim.tx>0.4 && aim.tx<0.5 && aim.ty>0.33 && aim.ty<0.47);
+    assert.equal(read(room('empty'),at+70),Pose.absent);
+});
+
+test('colour is optional, a clipped hand gives feedback and a distant fist cannot fire',()=>{
+    const aim={}, read=createRecognizer(aim);
+    for(let i=0;i<16;i++) read(sample('empty'),i*100);
+    const glove=sample('palm');
+    for(let i=0;i<glove.length;i+=4) if (glove[i]>100) glove.set([68,134,160],i);
+    assert.equal(read(glove,1650),Pose.palm);
+    assert.equal(read(sample('fist'),2040),Pose.uncertain,'no fist across a gap');
+    assert.equal(aim.hint,Hint.spread);
+    assert.equal(read(sample('palm',1,-34),2110),Pose.uncertain);
+    assert.equal(aim.hint,Hint.frame);
+    assert.equal(read(sample('empty'),2170),Pose.absent);
+    assert.equal(aim.hint,Hint.none);
+});
+
+test('a fresh matching closed fist stays measurable across a render hitch, never beyond 550 ms',()=>{
+    const read=calibrated();
+    assert.equal(read(sample('palm'),1600),Pose.palm);
+    assert.equal(read(sample('fist'),1680),Pose.fist);
+    assert.equal(read(sample('fist'),1999),Pose.fist);
+    assert.equal(read(sample('fist'),2550),Pose.uncertain);
+    assert.equal(read(sample('empty'),2600),Pose.absent);
 });
 
 test('preview estimate ignores flat backgrounds and locates a central oval',()=>{

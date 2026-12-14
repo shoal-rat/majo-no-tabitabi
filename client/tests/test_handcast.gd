@@ -13,6 +13,7 @@ class Frames:
 	var mirror := false
 	var texture: ImageTexture
 	var beauty := 1
+	var hint := "raise"
 
 	func available() -> bool:
 		return true
@@ -261,12 +262,15 @@ func _finger_wheel() -> void:
 	spells._refresh_rows()
 	device.tip = Vector2(0.5,0.38)
 	await _show(Pose.UPRIGHT, 2)
+	t.ok(hand.finger_visible() and hand.raise_hint() == "wheelHold", "the preview gives feedback before first confirmation")
 	t.ok(not wheel.open, "a passing index does not invoke the wheel")
 	clock += 275
 	await _show(Pose.UPRIGHT, 1)
 	t.ok(not wheel.open, "a hitch cannot turn a passing index into a hold")
 	await _show(Pose.UPRIGHT, 5)
 	t.ok(wheel.open and wheel.finger and wheel.hover == -1, "an upright index alone opens a centred selector")
+	t.eq(wheel.move_finger(Vector2.UP*0.052), -1, "tiny drift cannot highlight a spell")
+	t.eq(wheel.move_finger(Vector2.UP*0.070), 0, "a seven percent movement now reaches a spell")
 	t.eq(wheel.move_finger(Vector2.UP*0.085), 0, "a shorter deliberate motion reaches a sector")
 	t.eq(wheel.move_finger(Vector2.UP.rotated(0.49)*0.065), 0, "a wobble across the sector edge keeps the choice")
 	t.eq(wheel.move_finger(Vector2.UP.rotated(0.56)*0.12), 1, "a deliberate turn still selects the next sector")
@@ -319,6 +323,23 @@ func _finger_wheel() -> void:
 
 
 func _finger_targets() -> void:
+	# Raw camera values, deliberately independent of the mapping constants.
+	device.tip = Vector2(0.5, 0.38)
+	await _show(Pose.POINTING, 1)
+	t.ok(hand.finger_visible() and hand.raise_hint() == "pointHold", "a point is visible before a lock")
+	await _show(Pose.POINTING, 2)
+	t.ok(hand.pointer.mode == "point" and hand.pointer.screen.distance_to(Vector2(0.5,0.5)) < 0.001,
+			"a deliberate point starts in three fresh frames at 60 ms")
+	device.tip = Vector2(0.502,0.378)
+	await _show(Pose.POINTING, 1)
+	t.ok(hand.pointer.screen.distance_to(Vector2(0.5,0.5)) < 0.004, "slow fingertip noise is damped")
+	device.tip = Vector2(0.69,0.21)
+	await _show(Pose.POINTING, 1)
+	t.ok(hand.pointer.screen.x > 0.91 and hand.pointer.screen.y < 0.09, "fast intentional motion crosses most of a quadrant in one frame")
+	await _show(Pose.POINTING, 3)
+	t.ok(hand.pointer.screen.distance_to(Vector2.RIGHT) < 0.003, "reach the corner inside the guide")
+	await _show(Pose.ABSENT,1)
+	t.ok(not hand.finger_visible(), "no marker after hand loss")
 	var combat = g.sys("combat")
 	var rig = g.sys("camera")
 	var cam: Camera3D = g.camera
@@ -479,6 +500,10 @@ func _exercise() -> void:
 	hand.set_enabled(inp, true)
 	await _show(Pose.PREPARING)
 	t.eq(hand.stage, "prepare", "calibration cannot cast")
+	device.hint = "frame"
+	await _show(Pose.UNCERTAIN, 1)
+	t.ok(hand.stage == "raise" and hand.raise_hint() == "frame", "the guide explains a clipped frame")
+	device.hint = "raise"
 	await _finger_wheel()
 	await _finger_targets()
 	await _steering()

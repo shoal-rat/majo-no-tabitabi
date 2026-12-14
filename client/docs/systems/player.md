@@ -162,18 +162,24 @@ An extended index can start either interaction below without arming a cast. The 
 chooses the interaction. Once it starts, either index shape can steer the pointer. Lower the hand
 or show the palm before the next selection. A continuing point confirms only once.
 
-- Raise the index vertically for 235 ms. The fingertip at that moment becomes the wheel centre.
-  Move it by at least 8.2% of the guide width towards one of eight sectors. Once highlighted, a sector
-  stays active down to 5.8% displacement and up to 0.51 radians from its centre. Only the displayed
+- Raise the index vertically for 190 ms. The fingertip at that moment becomes the wheel centre.
+  Move it by at least 6.6% of the guide width towards one of eight sectors. Once highlighted, a sector
+  stays active down to 4.6% displacement and up to 0.51 radians from its centre. Only the displayed
   star eases towards the icon. Dwell for 390 ms over a learned element to select it.
   Lowering the hand closes the wheel without changing the element.
-- Point forward for 145 ms with the fingertip visible at a slight angle. The star maps mirrored
-  guide coordinates to the viewport. It uses a 52% by 46% area around (0.50, 0.38) in the guide.
+- Point forward for 105 ms with the fingertip visible at a slight angle. The star maps mirrored
+  guide coordinates to the viewport. It uses a 38% by 34% area around (0.50, 0.38) in the guide.
   This is a two-dimensional cursor. A single camera cannot recover depth or a hidden fingertip.
-  Dwell for 420 ms on a [visible target](combat.md#read) to lock it or switch directly to it.
-  An offset greater than 4.4% of the screen height beyond its projected body gets a 520 ms dwell
+  Dwell for 315 ms on a [visible target](combat.md#read) to lock it or switch directly to it.
+  An offset greater than 4.4% of the screen height beyond its projected body gets a 415 ms dwell
   when in the assist area. The duration is chosen once per candidate. To release an existing lock,
-  point again inside the direct area. An offset guess, a tie or a fast sweep cannot unlock it.
+  point again inside the direct area for 420 ms. An offset guess, a tie or a fast sweep cannot unlock it.
+
+Both input modes need three fresh observations to start. The preview marks the fingertip immediately
+and gives feedback while deciding. A [One Euro filter](https://gery.casiez.net/1euro/) adapts to
+finger speed in camera time. Its cutoff is 1.65 Hz plus 13 times the filtered speed in guide widths
+per second. The derivative filter uses 3 Hz. After a gap longer than 250 ms, a new observation
+resets both filters. The wheel uses the filtered displacement from the initial position.
 
 Both confirmations require at least four new observations of the same candidate. Ambiguous
 frames, a different candidate and gaps longer than 250 ms restart the dwell. A single index
