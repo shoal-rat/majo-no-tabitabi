@@ -42,7 +42,11 @@ to play to recalibrate. A sustained change across most of the view also triggers
 
 The recognizer estimates the palm using a contour distance transform. It estimates the direction
 of extended fingers with a bounded wrist correction, then counts separated fingers in rotated
-scanlines. A fist or V requires a nearby previously open hand.
+scanlines. A fist or V requires a nearby previously open hand. A visible single extension can
+open the wheel or aim at a target directly. The recognizer compares the extension's length
+and angle to the palm radius, then averages a small cluster of pixels at the tip. It returns
+mirrored X and Y in the same guide square as the Mac adapter, even with the mirror hidden.
+Keep a forward-pointing fingertip slightly above the knuckles so its silhouette remains visible.
 It works best with even lighting and a clear background. Clothing, movement behind the hand and
 low contrast can interfere. This is a geometric heuristic. The Mac app uses Vision instead.
 Both feed the [same controller](player.md#camera-casting). The host stops every track on blur,

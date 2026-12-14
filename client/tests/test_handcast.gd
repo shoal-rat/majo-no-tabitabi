@@ -9,6 +9,7 @@ class Frames:
 	var stops := 0
 	var value := -1
 	var roll := 0.0
+	var tip := Vector2(0.5, 0.38)
 	var mirror := false
 	var texture: ImageTexture
 	var beauty := 1
@@ -48,7 +49,7 @@ func _show(pose: int, n := 4) -> void:
 	for i in n:
 		clock += 60
 		device.value = pose
-		hand.tick(inp, clock)
+		hand.tick(inp, clock, hand.training)
 		await t.frames(2)
 
 
@@ -116,6 +117,13 @@ func _preview_packets() -> void:
 	src.ingest(packet.slice(0, 7))
 	src.stop()
 	t.ok(src.texture == null and src.face == Vector4.ZERO and src.roll == 0.0, "close releases the mirror")
+	var finger := PackedByteArray([Pose.UPRIGHT, 90, 127, 110, 53, 89, 0, 0, 191, 64])
+	finger.encode_u16(6, jpeg.size())
+	t.eq(src.ingest(finger.slice(0, 9)), Source.NONE, "partial fingertip waits for both coordinates")
+	t.eq(src.ingest(finger.slice(9) + jpeg), Pose.UPRIGHT, "native index packet includes a valid mirror")
+	t.ok(src.texture != null and src.tip.distance_to(Vector2(0.75,0.25)) < 0.002, "native tip precedes the image")
+	src.stop()
+	t.ok(src.tip == Vector2.ZERO, "the native pointer is cleared on close")
 	src.mirror = false
 	t.eq(src.ingest(packet), Pose.PALM, "reopen starts on a fresh header")
 	t.ok(src.texture == null and src.face == Vector4.ZERO and src.roll == 21.0, "hidden preview keeps steering without decoding")
@@ -159,10 +167,163 @@ func _practice(view) -> void:
 	inp._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	await t.frames(5)
 	t.ok(room._full == 0 and room._shots.is_empty(), "losing focus cancels a held practice shot")
+	var original = spells.selected
+	clock = Time.get_ticks_msec() + 300000
+	hand.set_enabled(inp, true)
+	device.tip = Vector2(0.5,0.38)
+	await _show(Pose.UPRIGHT, 7)
+	t.ok(room.wheel.open and not ui.wheel_open, "practice opens a private wheel")
+	device.tip.x = 0.67
+	await _show(Pose.UPRIGHT, 10)
+	t.ok(room.wheel.practice_id == "ice" and spells.selected == original, "range elements stay in practice")
+	await _show(Pose.ABSENT, 1)
+	var goal = room.stage.targets[6]
+	var uv := (room.stage.camera.unproject_position(goal.position) as Vector2) / Vector2(room.view.size)
+	_tip_at(uv)
+	await _show(Pose.POINTING, 14)
+	t.ok(room.lock_target == goal and g.sys("combat").lock_target == null, "range locks only its own disk")
+	t.ok(is_equal_approx(room.angle,room.STEP*2), "range faces the selected disk")
+	await _show(Pose.ABSENT, 1)
+	await _show(Pose.POINTING, 13)
+	t.ok(room.lock_target == null, "repoint to unlock")
+	await _show(Pose.ABSENT, 1)
+	await _show(Pose.UPRIGHT, 7)
 	room.close()
 	await t.frames(3)
 	t.ok(not hand.training and not hand.live and g.mode == "menu", "close returns to the same menu")
+	t.ok(hand.pointer.room == null and hand.pointer.mode == "", "no lingering practice cursor or wheel")
+	hand.set_enabled(inp, false)
 	t.ok(pos.is_equal_approx(player.pos) and player.mana == mana, "practice does not touch the live player")
+
+
+func _tip_at(uv: Vector2) -> void:
+	device.tip = hand.pointer.CENTRE + (uv-Vector2.ONE*0.5)*hand.pointer.SPAN
+
+
+func _finger_wheel() -> void:
+	var ui = g.sys("ui")
+	var wheel = ui.scr("wheel")
+	var tm = g.sys("time")
+	var speed: float = tm.scale if tm else Engine.time_scale
+	spells.state().spells.erase("moon")
+	spells._refresh_rows()
+	device.tip = Vector2(0.5,0.38)
+	await _show(Pose.UPRIGHT, 2)
+	t.ok(not wheel.open, "a passing index does not invoke the wheel")
+	clock += 275
+	await _show(Pose.UPRIGHT, 1)
+	t.ok(not wheel.open, "a hitch cannot turn a passing index into a hold")
+	await _show(Pose.UPRIGHT, 5)
+	t.ok(wheel.open and wheel.finger and wheel.hover == -1, "an upright index alone opens a centred selector")
+	for i in 8:
+		device.tip = Vector2(0.5,0.38) + Vector2.UP.rotated(i*PI/4)*0.16
+		await _show(Pose.UPRIGHT, 3)
+		t.eq(wheel.hover, i, "radial sector " + str(i))
+	device.tip = Vector2(0.5,0.38)
+	await _show(Pose.UPRIGHT, 3)
+	t.ok(wheel.hover == -1 and spells.selected == "wind", "neutral centre cancels a hover")
+	device.tip = Vector2(0.38,0.26)
+	await _show(Pose.POINTING, 11)
+	t.ok(wheel.open and wheel.hover == 7 and spells.selected == "wind", "unlearned magic stays locked")
+	device.tip = Vector2(0.67,0.38)
+	await _show(Pose.UPRIGHT, 4)
+	t.ok(hand.pointer.progress > 0 and wheel.hover == 2, "hover previews without selecting")
+	await _show(Pose.UNCERTAIN, 1)
+	t.eq(hand.pointer.progress, 0.0, "ambiguous frame interrupts dwell")
+	await _show(Pose.UPRIGHT, 5)
+	t.ok(wheel.open and spells.selected == "wind", "interrupted dwell cannot finish early")
+	clock += 280
+	await _show(Pose.UPRIGHT, 1)
+	t.ok(wheel.open and hand.pointer.progress == 0.0, "time without a frame does not confirm the element")
+	await _show(Pose.UPRIGHT, 8)
+	t.ok(not wheel.open and spells.selected == "ice", "stable right pointer selects ice")
+	t.ok(is_equal_approx(tm.scale if tm else Engine.time_scale, speed), "selection restores world time")
+	await _show(Pose.UPRIGHT, 10)
+	t.ok(not wheel.open and hand.stage == "selected", "a raised finger confirms only once")
+	await _show(Pose.FIST)
+	t.ok(not spells.charging and shots.is_empty(), "retracting a pointer never casts")
+	await _show(Pose.ABSENT)
+	await _show(Pose.UPRIGHT, 7)
+	inp._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	t.ok(not wheel.open and hand.pointer.mode == "" and not hand.live, "focus loss closes the gesture wheel")
+	inp._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _show(Pose.UPRIGHT, 7)
+	await _show(Pose.ABSENT, 1)
+	t.ok(not wheel.open and spells.selected == "ice", "lowering the finger leaves the selection unchanged")
+	wheel.open_wheel(true)
+	await _show(Pose.UPRIGHT, 8)
+	t.ok(wheel.open and not wheel.finger, "a manual wheel is never stolen")
+	wheel.close_wheel(false)
+	await _show(Pose.ABSENT, 2)
+	spells.select("wind")
+	await _draw()
+	await _show(Pose.POINTING, 2)
+	t.ok(not spells.charging and shots.is_empty(), "pointing cancels a charge without release")
+	await _show(Pose.ABSENT, 2)
+
+
+func _finger_targets() -> void:
+	var combat = g.sys("combat")
+	var rig = g.sys("camera")
+	var cam: Camera3D = g.camera
+	var saved_track = rig.track
+	rig.track = Vector3(0, 2.0, 4.0)
+	var pos: Vector3 = player.pos
+	var left = combat.spawn("wolf", pos+Vector3(-1.6,0,-8), {"no_appear":true})
+	var right = combat.spawn("wolf", pos+Vector3(1.6,0,-8), {"no_appear":true})
+	left.stun_t = 10.0
+	right.stun_t = 10.0
+	await t.frames(6)
+	var size := cam.get_viewport().get_visible_rect().size
+	var a := cam.unproject_position(left.center()) / size
+	var b := cam.unproject_position(right.center()) / size
+	t.ok(combat.finger_target(a) == left and combat.finger_target(b) == right, "projected neighbours can be picked separately")
+	_tip_at(a)
+	await _show(Pose.POINTING, 7)
+	t.ok(combat.lock_target == null and hand.pointer.candidate == left, "preview before lock")
+	_tip_at(b)
+	await _show(Pose.POINTING, 5)
+	t.ok(combat.lock_target == null and hand.pointer.candidate == right, "changing candidates restarts the timer")
+	clock += 300
+	await _show(Pose.POINTING, 1)
+	t.ok(combat.lock_target == null and hand.pointer.progress == 0.0, "the camera must see the whole lock dwell")
+	await _show(Pose.POINTING, 16)
+	t.ok(combat.lock_target == right and hand.stage == "locked", "sustained point locks exactly one real enemy")
+	await _show(Pose.ABSENT, 1)
+	_tip_at(Vector2(0.02,0.05))
+	await _show(Pose.POINTING, 15)
+	t.ok(combat.lock_target == right, "empty sky keeps the current target")
+	await _show(Pose.ABSENT, 1)
+	_tip_at(a)
+	await _show(Pose.POINTING, 14)
+	t.ok(combat.lock_target == left, "pointing at the second foe switches without cycling")
+	await _show(Pose.ABSENT, 1)
+	await _show(Pose.POINTING, 14)
+	t.ok(combat.lock_target == null, "point again to release the selected foe")
+	await _show(Pose.ABSENT, 1)
+	left.dormant = true
+	t.ok(combat.finger_target(a) == null, "dormant foes are excluded")
+	left.dormant = false
+	left.lock_range = 1.0
+	t.ok(combat.finger_target(a) == null, "range limits apply")
+	left.lock_range = 0.0
+	var barrier := StaticBody3D.new()
+	barrier.collision_layer = PlayerSystem.WORLD_MASK
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.1, 4.0, 0.3)
+	collider.shape = shape
+	barrier.add_child(collider)
+	combat.world.add_child(barrier)
+	barrier.global_position = cam.global_position.lerp(left.center(),0.55)
+	await t.frames(3)
+	t.ok(combat.finger_target(a) == null and combat.finger_target(b) == right, "a wall blocks only the occluded candidate")
+	barrier.queue_free()
+	combat.despawn(left)
+	combat.despawn(right)
+	rig.track = saved_track
+	await t.frames(5)
+	t.ok(shots.is_empty(), "target gestures never create a spell")
 
 
 func _steering() -> void:
@@ -231,6 +392,8 @@ func _exercise() -> void:
 	hand.set_enabled(inp, true)
 	await _show(Pose.PREPARING)
 	t.eq(hand.stage, "prepare", "calibration cannot cast")
+	await _finger_wheel()
+	await _finger_targets()
 	await _steering()
 	await _show(Pose.FIST)
 	t.ok(not spells.charging and not inp.held("cast"), "requires a deliberate open palm before any action")
@@ -248,6 +411,8 @@ func _exercise() -> void:
 	await t.frames(28)
 	t.ok(not spells.charging and shots.is_empty() and player.mana == player.max_mana, "lowering cancels without spending")
 	await _draw()
+	await _show(Pose.UPRIGHT, 1)
+	t.ok(spells.charging and hand.stage == "draw", "one index frame while unfolding preserves the held spell")
 	await _show(Pose.PALM)
 	await t.frames(35)
 	t.eq(shots, ["wind:small"], "one small spell, no repeat for a steady open hand")

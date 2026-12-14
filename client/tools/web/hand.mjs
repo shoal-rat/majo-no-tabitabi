@@ -2,7 +2,7 @@
 // square on the player's right. No photo, device label or permission state is saved.
 // The only values exposed to the game match systems/input/hand_source.gd.
 export const Pose = Object.freeze({none:-1, absent:0, palm:1, fist:2, split:3,
-    uncertain:4, preparing:5, denied:6, unavailable:7, stopped:8});
+    uncertain:4, preparing:5, denied:6, unavailable:7, stopped:8, upright:9, pointing:10});
 export const SIDE = 96;
 const N = SIDE * SIDE;
 
@@ -121,7 +121,7 @@ export function createRecognizer(aim={}) {
         const cs=Math.cos(theta), sn=Math.sin(theta);
         aim.roll=-theta*180/Math.PI;
         const height = (cy-top)/radius;
-        let spread = 0, split = 0;
+        let spread = 0, split = 0, single = 0;
         for (let y=cy-Math.ceil(radius*3.6); y<=cy-radius*0.76; y++) {
             let runs = 0, a = SIDE, b = 0, width = 0;
             const reach=Math.ceil(radius*2.9);
@@ -136,6 +136,7 @@ export function createRecognizer(aim={}) {
                 }
                 width = 0;
             }
+            if (runs===1 && cy-y>radius*1.17) single++;
             if (runs>=3 && b-a>radius*1.2) spread++;
             if (runs===2 && b-a>radius && cy-y>radius*1.4) split++;
         }
@@ -143,6 +144,31 @@ export function createRecognizer(aim={}) {
             if (Math.abs(aim.roll)>48) return Pose.uncertain;
             anchor = {cx,cy,radius};
             return Pose.palm;
+        }
+        // A long upright silhouette invokes the wheel. A shorter projected index
+        // or an oblique one moves the screen cursor. Never infer depth from a fist.
+        if (single>=Math.max(3,radius*0.3) && spread<2 && split<radius*0.32) {
+            let far=0, tip=0;
+            for (let i=0; i<best; i++) {
+                const v=part[i], x=v%SIDE-cx, y=cy-Math.floor(v/SIDE);
+                if (y<radius*0.65) continue;
+                const d=x*x+y*y;
+                if (d>far) { far=d; tip=v; }
+            }
+            const reach=Math.sqrt(far)/radius;
+            if (reach>1.55 && reach<3.95) {
+                // Average a small patch at the tip to suppress pixel jitter.
+                let n=0, tx=0, ty=0;
+                for(let i=0;i<best;i++) {
+                    const x=part[i]%SIDE, y=Math.floor(part[i]/SIDE);
+                    if ((x-tip%SIDE)**2+(y-Math.floor(tip/SIDE))**2>radius*radius*0.12) continue;
+                    tx+=x; ty+=y; n++;
+                }
+                tx/=n; ty/=n;
+                aim.tx=1-tx/(SIDE-1);
+                aim.ty=ty/(SIDE-1);
+                return reach>2.32 && Math.abs(tx-cx)<0.55*(cy-ty) ? Pose.upright : Pose.pointing;
+            }
         }
         // A compact object alone is never enough to cast. It must remain
         // near the hand that opened, with a similar palm width.
@@ -173,7 +199,7 @@ export function faceOval(pixels,w,h) {
 }
 
 export function createHandCamera() {
-    const api={start,read,stop,roll:0,fx:0,fy:0,fw:0,fh:0,
+    const api={start,read,stop,roll:0,tx:0,ty:0,fx:0,fy:0,fw:0,fh:0,
         takePreview() { const data=latest; latest=null; return data; }};
     let mirror=null, latest=null, detector=null, busy=false, smooth=false;
     let lastPreview=-Infinity, lastFace=-Infinity;
@@ -212,7 +238,7 @@ export function createHandCamera() {
         mirror=latest=detector=null;
         busy=smooth=false;
         lastPreview=lastFace=-Infinity;
-        api.roll=0;
+        api.roll=api.tx=api.ty=0;
         region(null);
         fresh = false;
         previous = -1;

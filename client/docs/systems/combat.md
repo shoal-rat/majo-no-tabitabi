@@ -40,6 +40,12 @@ Everything copes with absent systems (`G.sys(...)` null). Times are game seconds
 - `enemies: Array[Foe]` live foes (not the dying). `time: float` combat clock.
 - `lock_target` (Foe, a lock extra, or null): has `pos`, `height`, `radius`, `dead` — the player, camera and ui read it.
 - `lock_extras: Array` non-foe lock targets (`{pos, height, radius, lock_range, dead}` objects; Fran in the spar).
+- `finger_target(uv, previous)` returns a visible lock candidate at a normalized viewport position and
+  sets `finger_mark` to its projected centre on a hit. It shares range and state checks with `cycle_lock()`.
+  The picker projects body segments for foes and sparring targets, skips offscreen centres, tests solid
+  occlusion and slightly favours the previous candidate to avoid flicker. A miss leaves the lock unchanged.
+  The [gesture controller](player.md#camera-casting) calls `finger_lock(target)` only when the dwell
+  completes. It sets the same lock used by the camera and spells, or releases a repeated target.
 - `in_combat: bool` (music, touch lock): a spar / guardian / trial runs, or an aggro foe within 30 m in the last 4 s.
 - `calm: bool` (story scenes, dialogue, cutscene, eclipse: foes stand down, nothing new spawns). Set from the mode
   every frame plus `story_calm` (story sets it while it needs quiet).

@@ -8,6 +8,7 @@ const HITCH_MS := 550
 const POLL_MS := 40
 
 var source = Source.new()
+var pointer := preload("res://systems/input/hand_pointer.gd").new()
 var enabled := false
 var live := false
 var focused := true
@@ -50,6 +51,7 @@ func _fail(inp, reason: String) -> void:
 
 
 func reset_pose(inp) -> void:
+	pointer.clear()
 	if _owned != "":
 		# sim_up would launch the spell. Cancel only input owned by this controller.
 		inp.cancel_touch(_owned)
@@ -76,9 +78,9 @@ func _blocked(inp, spells) -> bool:
 	var combat = G.sys("combat")
 	if not p or not spells or not p.control or p.dead or p.state == "climb" or p.dodge_t > 0.0 or p.stun_t > 0.0:
 		return true
-	if (ui and (ui.wheel_open or not ui.modals.is_empty())) or (craft and craft.busy) or (combat and combat.struggle != null):
+	if (ui and ((ui.wheel_open and not pointer.owns_wheel()) or not ui.modals.is_empty())) or (craft and craft.busy) or (combat and combat.struggle != null):
 		return true
-	if inp.held("wheel") or inp.held("guard") or inp.held("dodge") or inp.held("summon") or inp.held("ultimate"):
+	if inp.held("wheel") or inp.held("lock") or inp.held("guard") or inp.held("dodge") or inp.held("summon") or inp.held("ultimate"):
 		return true
 	if Input.is_action_pressed("cast") or Input.is_action_pressed("attack") \
 			or Input.is_action_just_pressed("cast") or Input.is_action_just_pressed("attack"):
@@ -131,7 +133,7 @@ func tick(inp, now: int, in_range := false) -> void:
 			_await_frame_to = 0
 		elif late > 120 and _await_frame_to == 0 and stage == "draw" and _candidate == Pose.FIST and _spell != "sun":
 			_await_frame_to = now + POLL_MS * 2
-		if pose >= Pose.DENIED:
+		if pose >= Pose.DENIED and pose <= Pose.STOPPED:
 			_fail(inp, "denied" if pose == Pose.DENIED else "unavailable")
 			return
 	var gap := now - _last
@@ -140,12 +142,20 @@ func tick(inp, now: int, in_range := false) -> void:
 		var waiting := pose == Source.NONE and now < _await_frame_to
 		if gap > HITCH_MS or (not waiting and (pose == Source.NONE or pose != _candidate)):
 			reset_pose(inp)
+		elif pointer.mode != "":
+			# The hand can keep pointing after a hitch, but time spent off camera
+			# must never confirm a selection or change the current target.
+			pointer.interrupt()
+		elif _candidate == Pose.UPRIGHT or _candidate == Pose.POINTING:
+			reset_pose(inp)
 	if pose != Source.NONE:
 		_last = now
 	if not training and (_blocked(inp, spells) or (stage == "draw" and _spell != spells.selected)):
 		reset_pose(inp)
 		stage = "blocked"
 		return
+	if pointer.mode == "choose" and not pointer.owns_wheel():
+		reset_pose(inp)
 	if pose == Source.NONE:
 		return
 	if pose == Pose.PREPARING:
@@ -155,6 +165,7 @@ func tick(inp, now: int, in_range := false) -> void:
 	if stage == "waiting" or stage == "prepare" or stage == "blocked":
 		stage = "raise"
 	if pose == Pose.ABSENT or pose == Pose.UNCERTAIN:
+		pointer.interrupt()
 		_candidate = Source.NONE
 		if _unclear < 0:
 			_unclear = now
@@ -162,6 +173,39 @@ func tick(inp, now: int, in_range := false) -> void:
 			reset_pose(inp)
 		return
 	_unclear = -1
+	var index := pose == Pose.UPRIGHT or pose == Pose.POINTING
+	if pointer.mode != "":
+		if index and source.tip.is_finite():
+			_candidate = pose
+			pointer.step(source.tip, now)
+			stage = pointer.mode if pointer.mode != "" else "raise"
+			return
+		# A folded finger cannot double as the beginning of a cast.
+		reset_pose(inp)
+		if pose != Pose.PALM:
+			return
+	if index:
+		if stage == "repeat" or not source.tip.is_finite():
+			reset_pose(inp)
+			return
+		if stage == "draw":
+			# The index may appear a frame before the other fingers unfold.
+			# A sustained pointer cancels the hold without firing it.
+			if _candidate == Pose.UPRIGHT or _candidate == Pose.POINTING or _spell == "sun":
+				reset_pose(inp)
+			else:
+				_candidate = pose
+			return
+		if pose != _candidate:
+			_candidate = pose
+			_samples = 1
+			_since = now
+			return
+		_samples += 1
+		if _samples >= 3 and now - _since >= (235 if pose == Pose.UPRIGHT else 145):
+			pointer.begin(pose == Pose.UPRIGHT, source.tip, now)
+			stage = pointer.mode if pointer.mode != "" else "raise"
+		return
 	# Closing the hand or spreading it for release must not jerk aim off the target.
 	if (stage == "ready" and pose == Pose.PALM) or (stage == "repeat" and pose == Pose.SPLIT):
 		_steer(now, gap)

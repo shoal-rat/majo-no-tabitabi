@@ -16,10 +16,25 @@ test('open palm, fist, split fingers across sizes, position, tilt and exposure',
         const hand = (pose,dx=0)=>read(sample(pose,scale,dx,angle,9),2200);
         assert.equal(hand('fist'),Pose.uncertain,'closed hand cannot arm');
         for (const [pose,dx,want] of [['palm',-4,Pose.palm],['fist',0,Pose.fist],
-            ['palm',2,Pose.palm],['split',5,Pose.split],['point',5,Pose.uncertain]]) {
+            ['palm',2,Pose.palm],['split',5,Pose.split],['point',5,Pose.upright],['forward',5,Pose.pointing]]) {
             assert.equal(hand(pose,dx),want,pose+' '+scale+' '+angle);
         }
     }
+});
+
+test('an index alone is a mirrored pointer before the palm arms a spell',()=>{
+    const aim={}, read=createRecognizer(aim);
+    for(let i=0;i<15;i++) read(sample('empty'),i*100);
+    assert.equal(read(sample('point'),1700),Pose.upright);
+    const origin=aim.tx;
+    assert.equal(read(sample('point',1,-14),1800),Pose.upright);
+    assert.ok(aim.tx-origin>0.13);
+    for(const dy of [-12,0,15]) {
+        assert.equal(read(sample('forward',1,5,0,0,dy),2000+dy),Pose.pointing);
+        assert.ok(Math.abs(aim.ty-(36+dy)/95)<0.035);
+    }
+    assert.equal(read(sample('fist'),2200),Pose.uncertain,'pointing cannot arm a cast');
+    assert.equal(read(sample('box'),2300),Pose.uncertain);
 });
 
 test('roll follows the mirrored right hand and does not change the open gesture',()=>{

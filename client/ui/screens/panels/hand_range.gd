@@ -19,6 +19,12 @@ var hint: Label
 var back
 var reset
 var card := Guide.new()
+var wheel := preload("res://ui/screens/wheel.gd").new()
+var cursor := preload("res://ui/widgets/finger_cursor.gd").new()
+var lock_target: Node3D
+var finger_mark := Vector2.ZERO
+var element: Label
+var _element := ""
 var angle := 0.0
 var hits := 0
 var total := 0
@@ -42,6 +48,7 @@ func open(owner) -> void:
 	hand = inp.hand
 	hand.suspend(inp)
 	hand.training = true
+	hand.pointer.room = self
 	_was_enabled = hand.enabled
 	name = "HandPractice"
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -84,7 +91,14 @@ func open(owner) -> void:
 	for b in [reset, back]:
 		b.hovered.connect(func(): b.set_sel(true))
 		b.mouse_exited.connect(func(): b.set_sel(false))
+	element = U.label(self, "", "display", 18, T.BRASS2, 600, 0.06, true)
+	element.position = Vector2(36, 90)
+	add_child(wheel)
+	wheel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wheel.practice_id = "wind"
+	wheel.setup(ui)
 	add_child(card)
+	cursor.setup(self, card)
 	restart()
 	resized.connect(_layout)
 	_layout()
@@ -117,7 +131,13 @@ func _overlay(ci: Control) -> void:
 	ci.draw_line(Vector2(22,75), Vector2(w-22,75), T.BRASS, 1)
 	ci.draw_rect(Rect2(0,h-89,428,89), Color("#11243dd9"))
 	ci.draw_line(Vector2(0,h-89),Vector2(428,h-89),T.BRASS,1)
+	if wheel.open or hand.pointer.mode == "point":
+		return
 	var c := _aim
+	if lock_target:
+		ci.draw_arc(c, 34, 0, TAU, 56, Color("#10223c9c"), 6, true)
+		for j in 4:
+			ci.draw_arc(c, 34, j*PI/2 - 0.56, j*PI/2 + 0.56, 20, Color("#8dffe1"), 3, true)
 	var radius := 20.0+4*_full
 	var col := T.BRASS2 if _full < 1.0 else Color("#81ffdd")
 	ci.draw_arc(c,radius,0,TAU,48,Color("#103655a0"),5,true)
@@ -142,6 +162,7 @@ func restart() -> void:
 	_feedback = 0
 	_repeat = 0
 	angle = 0
+	lock_target = null
 	_manual = false
 	_waiting = true
 	hand.reset_pose(inp)
@@ -152,12 +173,50 @@ func restart() -> void:
 	stage.flashes.fill(0)
 	message.text = ""
 	_update_score()
+	_sync_element()
 	_help()
+
+
+func _sync_element() -> void:
+	if _element == wheel.practice_id:
+		return
+	_element = wheel.practice_id
+	element.text = G.t("client.range.element", {"name":G.t("core.element." + _element)})
+	var color: Color = T.EL_COLOR[_element]
+	element.add_theme_color_override("font_color", color.lightened(0.25))
+	stage.tint_magic(color)
+
+
+func finger_target(uv: Vector2, previous = null):
+	var best = null
+	var distance := INF
+	var at := uv * size
+	for target in stage.targets:
+		var pos := stage.camera.unproject_position(target.position) * size / Vector2(view.size)
+		var d := at.distance_to(pos)
+		if d > minf(size.y*0.068, size.x*0.052):
+			continue
+		if target == previous:
+			d -= size.y*0.009
+		if d < distance:
+			distance = d
+			best = target
+			finger_mark = pos / size
+	return best
+
+
+func finger_lock(target) -> bool:
+	lock_target = null if target == lock_target else target
+	_sfx("ui_select" if lock_target else "ui_cancel_soft")
+	return lock_target != null
 
 
 func _help() -> void:
 	guide.text = G.t("client.range.guide" if hand.enabled else "client.range.manual")
-	hint.text = G.t("client.range.noCam" if _was_enabled and not hand.enabled else "client.range.safe")
+	if hand.enabled:
+		hint.text = G.t("client.range.finger")
+	else:
+		hint.text = G.t("client.range.noCam" if _was_enabled else "client.range.safe")
 
 
 func _end_draw() -> void:
@@ -206,7 +265,10 @@ func fire(repeating := false) -> void:
 		var at = stage.actor.bone_pos("handR")
 		if at is Vector3:
 			start = at
-		stage.actor.play("charm_a" if repeating else ("cast_wind" if charged else "cast_wind_q"), {"restart":true})
+		var clip := "cast_" + _element + ("" if charged else "_q")
+		if not stage.actor.has(clip):
+			clip = "cast_wind" if charged else "cast_wind_q"
+		stage.actor.play("charm_a" if repeating else clip, {"restart":true})
 	var end := _aim_point(i)
 	orb.position = start
 	orb.visible = true
@@ -244,6 +306,10 @@ func _impact(shot: Dictionary) -> void:
 func _step(dt: float) -> void:
 	var keys = ui.input
 	if keys.cancel():
+		if wheel.open:
+			hand.reset_pose(inp)
+			keys.eat()
+			return
 		close()
 		return
 	if keys.code_pressed("KeyR"):
@@ -251,6 +317,8 @@ func _step(dt: float) -> void:
 	var was: String = hand.stage
 	var active: bool = hand.enabled
 	hand.tick(inp, Time.get_ticks_msec(), true)
+	wheel.update(dt)
+	_sync_element()
 	if active != hand.enabled:
 		_help()
 	var pose: String = hand.stage
@@ -259,6 +327,11 @@ func _step(dt: float) -> void:
 		_manual = false
 		_waiting = true
 		_end_draw()
+	elif hand.pointer.mode != "":
+		_manual = false
+		_waiting = true
+		_repeat = 0
+		_end_draw()
 	elif aiming:
 		if _manual:
 			_end_draw()
@@ -266,7 +339,8 @@ func _step(dt: float) -> void:
 		_waiting = true
 		if pose != "repeat":
 			_repeat = 0.0
-		angle = clampf(hand.bearing,-LIMIT,LIMIT)
+		if not lock_target:
+			angle = clampf(hand.bearing,-LIMIT,LIMIT)
 		if pose == "draw":
 			_charge(dt)
 		elif was == "draw" and pose == "ready":
@@ -281,6 +355,8 @@ func _step(dt: float) -> void:
 		if not _manual:
 			_end_draw()
 		var turn := float(keys.action_held("uiRight"))-float(keys.action_held("uiLeft"))
+		if turn != 0.0:
+			lock_target = null
 		angle = clampf(angle + turn*minf(dt,0.06)*0.78,-LIMIT,LIMIT)
 		if not keys.code_held("Space"):
 			_waiting = false
@@ -290,6 +366,8 @@ func _step(dt: float) -> void:
 		elif not _waiting:
 			_manual = true
 			_charge(dt)
+	if lock_target:
+		angle = Stage.azimuth(stage.targets.find(lock_target))
 	stage.animate(dt, angle, _full)
 	for i in range(_shots.size()-1,-1,-1):
 		var shot: Dictionary = _shots[i]
@@ -305,12 +383,14 @@ func _step(dt: float) -> void:
 	_aim = stage.camera.unproject_position(_aim_point(_nearest())) * size / Vector2(view.size)
 	_reticle.queue_redraw()
 	card.refresh(hand,size,size.y-279)
+	cursor.refresh(hand)
 	keys.eat()
 
 
 func _suspend() -> void:
 	if hand and hand.training:
 		hand.suspend(inp)
+		hand.pointer.room = null
 		hand.training = false
 
 

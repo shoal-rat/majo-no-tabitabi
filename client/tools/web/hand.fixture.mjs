@@ -2,7 +2,7 @@
 // This module is never shipped with the game. No live camera is used.
 import {SIDE} from './hand.mjs';
 
-export function sample(pose, scale=1, dx=0, angle=0, brightness=0) {
+export function sample(pose, scale=1, dx=0, angle=0, brightness=0, dy=0) {
     const buf = new Uint8ClampedArray(SIDE*SIDE*4);
     const capsule = (x,y,x0,y0,x1,y1,r) => {
         const a=x1-x0, b=y1-y0;
@@ -10,7 +10,7 @@ export function sample(pose, scale=1, dx=0, angle=0, brightness=0) {
         return Math.hypot(x-x0-t*a,y-y0-t*b)<=r;
     };
     for(let i=0; i<SIDE*SIDE; i++) {
-        const u=(i%SIDE-48-dx)/scale, v=(Math.floor(i/SIDE)-54)/scale;
+        const u=(i%SIDE-48-dx)/scale, v=(Math.floor(i/SIDE)-54-dy)/scale;
         const x=u*Math.cos(angle)+v*Math.sin(angle), y=v*Math.cos(angle)-u*Math.sin(angle);
         let fg = false;
         if (pose==='box') fg = Math.abs(x)<20 && Math.abs(y)<22;
@@ -23,6 +23,7 @@ export function sample(pose, scale=1, dx=0, angle=0, brightness=0) {
             }
             if(pose==='split') fg ||= capsule(x,y,-5,-6,-12,-28,2.6) || capsule(x,y,2,-9,10,-29,2.7);
             if(pose==='point') fg ||= capsule(x,y,4,-6,6,-27,2.5);
+            if(pose==='forward') fg ||= capsule(x,y,2,-6,4,-18,2.5);
         }
         const noise = i*73%9 + brightness;
         buf[i*4]=(fg ? 172 : 52)+noise;

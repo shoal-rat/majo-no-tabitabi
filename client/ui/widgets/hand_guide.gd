@@ -24,34 +24,41 @@ static func draw_hand(ci: Control, c: Vector2, kind: int, k: float, tint: Color)
 	for i in 4:
 		var root := c + Vector2(-7.5 + 5.0 * i, 1) * k
 		var d := Vector2(-4 + 2.5 * i, [-14, -18, -16, -11][i])
-		if kind == 1 or (kind == 2 and i > 1):
+		if kind == 1 or (kind == 2 and i > 1) or (kind >= 3 and i > 0):
 			d = Vector2(0, -5 if i in [1, 2] else -3)
 		elif kind == 2:
 			d.x = -3 if i == 0 else 6
+		elif kind >= 3:
+			d = Vector2(0, -17) if kind == 3 else Vector2(9, -9)
 		ci.draw_line(root, root + d * k, tint, 4.1 * k, true)
 		ci.draw_circle(root + d * k, 2.05 * k, tint, true, -1.0, true)
+	if kind == 4:
+		var tip := c + Vector2(1.5, -8) * k
+		ci.draw_circle(tip, 4.1*k, tint, true, -1.0, true)
+		ci.draw_arc(tip, 7*k, 0.0, TAU, 28, tint, 1.0, true)
 	var thumb := c + Vector2(-10, -1) * k if kind != 0 else c + Vector2(-15, 0) * k
 	ci.draw_line(palm + Vector2(-4, 4) * k, thumb, tint, 5 * k, true)
 	ci.draw_circle(thumb, 2.5 * k, tint, true, -1.0, true)
 
 
 static func guide(parent: Control, inp) -> Control:
+	const SIGNS := ["palm", "fist", "split", "index", "aim"]
 	var box := U.drawer(parent, Rect2(), func(ci):
-		for i in 3:
-			var x: float = ci.size.x * (i + 0.5) / 3.0
+		for i in SIGNS.size():
+			var x: float = ci.size.x * (i + 0.5) / float(SIGNS.size())
 			draw_hand(ci, Vector2(x, 39), i, 1.03, INK)
 			if i > 0:
-				var a := Vector2(ci.size.x * i / 3.0, 24)
+				var a := Vector2(ci.size.x * i / float(SIGNS.size()), 24)
 				ci.draw_line(a, a + Vector2(0, 92), T.a(T.BRASS3, 0.35), 1, true)
 		ci.draw_line(Vector2(18, 133), Vector2(ci.size.x - 18, 133), T.a(T.BRASS3, 0.35)))
 	box.mouse_filter = MOUSE_FILTER_IGNORE
-	for i in 3:
+	for i in SIGNS.size():
 		for j in 2:
-			var key: String = ["palm", "fist", "split"][i]
+			var key: String = SIGNS[i]
 			var lb := U.tlabel(box, "client.hand." + key + ("Note" if j else ""), {}, "body" if j else "display",
 				14 if j else 17, T.INK2 if j else T.INK, 400 if j else 600)
-			lb.anchor_left = i / 3.0
-			lb.anchor_right = (i + 1) / 3.0
+			lb.anchor_left = i / float(SIGNS.size())
+			lb.anchor_right = (i + 1) / float(SIGNS.size())
 			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lb.position.y = 96 if j else 68
 	var lock: Array = inp.bindings.get("lock", [])
@@ -138,4 +145,9 @@ func _draw() -> void:
 	var closed := _stage in ["draw", "beam", "charm"]
 	var tint := LIGHT if closed or _stage in ["ready", "repeat"] else GOLD
 	draw_circle(Vector2(68, size.y - 51), 3.4, tint, true, -1, true)
-	draw_hand(self, Vector2(32, size.y - 34), 2 if _stage == "repeat" else (1 if closed else 0), 0.86, tint)
+	var sign_id := 2 if _stage == "repeat" else (1 if closed else 0)
+	if _stage == "choose" or _stage == "selected":
+		sign_id = 3
+	elif _stage in ["point", "locked", "unlocked"]:
+		sign_id = 4
+	draw_hand(self, Vector2(32, size.y - 34), sign_id, 0.86, tint)

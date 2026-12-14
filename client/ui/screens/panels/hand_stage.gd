@@ -19,6 +19,7 @@ var _time := 0.0
 var _paint := {}
 var _focus: Node3D
 var _stars: Node3D
+var _magic := StandardMaterial3D.new()
 
 
 func _material(color: Color) -> StandardMaterial3D:
@@ -142,7 +143,10 @@ func build() -> void:
 		_target(i)
 	_focus = Node3D.new()
 	add_child(_focus)
-	_ring(_focus, Vector3.ZERO, 0.3, 0.009, JADE).rotation.x = PI/2.0
+	_magic.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var charge := _ring(_focus, Vector3.ZERO, 0.3, 0.009, JADE)
+	charge.rotation.x = PI/2.0
+	charge.material_override = _magic
 	_ring(_focus, Vector3.ZERO, 0.255, 0.004, PEARL).rotation.x = PI/2.0
 	_stars = Node3D.new()
 	_focus.add_child(_stars)
@@ -169,9 +173,14 @@ func build() -> void:
 		_mesh(shot, ball, Vector3.ZERO, PEARL)
 		for j in 6:
 			var fleck := _jewel(shot, Vector3(0,0,j * 0.15), 0.15 - j*0.019, JADE)
+			fleck.material_override = _magic
 			fleck.scale.z = 2.0
 		shot.visible = false
 		orbs.append(shot)
+
+
+func tint_magic(color: Color) -> void:
+	_magic.albedo_color = color
 
 
 func animate(dt: float, angle: float, draw: float) -> void:

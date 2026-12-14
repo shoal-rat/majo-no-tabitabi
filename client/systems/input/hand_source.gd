@@ -1,7 +1,7 @@
 extends RefCounted
 ## Both adapters return ONE latest observation, never replay a backlog after a stall.
 ## All camera data is transient. A low-resolution texture exists only while the mirror is on.
-enum Pose { ABSENT, PALM, FIST, SPLIT, UNCERTAIN, PREPARING, DENIED, UNAVAILABLE, STOPPED }
+enum Pose { ABSENT, PALM, FIST, SPLIT, UNCERTAIN, PREPARING, DENIED, UNAVAILABLE, STOPPED, UPRIGHT, POINTING }
 const NONE := -1
 
 var _web
@@ -9,6 +9,7 @@ var _pipe := {}
 var _path := ""
 var _buffer := PackedByteArray()
 var roll := 0.0
+var tip := Vector2.ZERO
 var mirror := true
 var beauty := 1
 var texture: ImageTexture
@@ -45,8 +46,10 @@ func start() -> bool:
 func read() -> int:
 	if _web != null:
 		var code := int(_web.read())
-		if code >= 0 and code < Pose.DENIED:
+		if code >= 0 and (code < Pose.DENIED or code == Pose.UPRIGHT or code == Pose.POINTING):
 			roll = float(_web.roll)
+			if code == Pose.UPRIGHT or code == Pose.POINTING:
+				tip = Vector2(_web.tx, _web.ty)
 			if mirror:
 				var raw = _web.takePreview()
 				if raw != null and JavaScriptBridge.is_js_buffer(raw):
@@ -66,25 +69,31 @@ func read() -> int:
 	return NONE
 
 
-# A pipe read can split the 8-byte header or the JPEG. Decode only the latest complete
+# A pipe read can split the header, optional fingertip or JPEG. Decode only the latest complete
 # mirror, even after a slow render. Pose-only messages do not invalidate the last texture.
 func ingest(bytes: PackedByteArray) -> int:
 	_buffer.append_array(bytes)
 	var at := 0
 	var pose := NONE
 	var photo := -1
+	var pixels := -1
 	while _buffer.size() - at >= 8:
 		var length := _buffer.decode_u16(at + 6)
-		if _buffer.size() - at < 8 + length:
+		var finger := _buffer[at] == Pose.UPRIGHT or _buffer[at] == Pose.POINTING
+		var header := 10 if finger else 8
+		if _buffer.size() - at < header + length:
 			break
 		pose = _buffer[at]
 		roll = float(_buffer[at + 1]) - 90.0
+		if finger:
+			tip = Vector2(_buffer[at+8], _buffer[at+9]) / 255.0
 		if length > 0 and mirror:
 			photo = at
-		at += 8 + length
+			pixels = at + header
+		at += header + length
 	if photo >= 0:
 		var jpg := Image.new()
-		if jpg.load_jpg_from_buffer(_buffer.slice(photo + 8, photo + 8 + _buffer.decode_u16(photo + 6))) == OK:
+		if jpg.load_jpg_from_buffer(_buffer.slice(pixels, pixels + _buffer.decode_u16(photo + 6))) == OK:
 			_present(jpg, Vector4(_buffer[photo+2], _buffer[photo+3], _buffer[photo+4], _buffer[photo+5]) / 255.0)
 	if at:
 		_buffer = _buffer.slice(at)
@@ -104,6 +113,7 @@ func stop() -> void:
 	_buffer.clear()
 	face = Vector4.ZERO
 	roll = 0.0
+	tip = Vector2.ZERO
 	if _web != null:
 		_web.stop()
 	if not _pipe.is_empty():

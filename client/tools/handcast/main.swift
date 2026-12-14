@@ -7,17 +7,24 @@ import CoreImage
 
 enum Pose: UInt8 {
     case absent, palm, fist, split, uncertain, preparing, denied, unavailable
+    case upright = 9, pointing
 }
 
 // Header: pose, signed roll biased by 90, normalized face box, little-endian JPEG length.
-// The parent can receive partial packets. Every observation carries its own complete header.
-func send(_ pose: Pose, roll: Int = 0, face: CGRect = .zero, pixels: Data = Data()) {
+// Only single-finger packets have two extra bytes before the image, in mirrored guide coordinates.
+func send(_ pose: Pose, roll: Int = 0, face: CGRect = .zero, pixels: Data = Data(), tip: CGPoint = .zero) {
     func unit(_ value: CGFloat) -> UInt8 { UInt8(clamping: Int((value * 255).rounded())) }
     let count = pixels.count < 65536 ? pixels.count : 0
     var packet = Data([pose.rawValue, UInt8(clamping: roll + 90), unit(face.midX), unit(1 - face.midY),
                        unit(face.width), unit(face.height), UInt8(count & 255), UInt8(count >> 8)])
+    if pose == .upright || pose == .pointing { packet.append(contentsOf: [unit(tip.x), unit(tip.y)]) }
     if count > 0 { packet.append(pixels) }
     FileHandle.standardOutput.write(packet)
+}
+
+func guidePoint(_ p: CGPoint, _ width: CGFloat, _ height: CGFloat) -> CGPoint {
+    let side = min(width * 0.48, height * 0.90)
+    return CGPoint(x: 1 - (p.x - width * 0.02) / side, y: 0.5 + (height * 0.53 - p.y) / side)
 }
 
 func roll(_ wrist: CGPoint, _ a: CGPoint, _ b: CGPoint) -> Int {
@@ -43,6 +50,17 @@ func classify(_ wrist: CGPoint, _ knuckles: [CGPoint], _ joints: [CGPoint], _ ti
         }
     }
     if straight == 15 { return .palm }
+    // Require a visible index beyond the closed knuckles. An end-on finger hidden
+    // inside the fist silhouette cannot safely supply a pointing direction.
+    if bent & 14 == 14 {
+        let root = knuckles[0], tip = tips[0]
+        let rise = tip.y - root.y, run = abs(tip.x - root.x)
+        if rise > scale * 0.65 && run < rise * 0.55 && straight & 1 == 1 { return .upright }
+        let visible = distance(tip, root) > scale * 0.34 && rise > -scale * 0.12
+        if visible && (straight & 1 == 1 || (rise > scale * 0.22 && tip.y >= joints[0].y - scale * 0.12)) {
+            return .pointing
+        }
+    }
     if bent == 15 { return .fist }
     if straight == 3 && bent == 12 && distance(tips[0], tips[1]) > 0.46 * scale { return .split }
     return .uncertain
@@ -119,7 +137,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             let joints = [.indexPIP, .middlePIP, .ringPIP, .littlePIP].compactMap(point)
             let tips = [.indexTip, .middleTip, .ringTip, .littleTip].compactMap(point)
             guard knuckles.count == 4, joints.count == 4, tips.count == 4 else { report(.uncertain); return }
-            report(classify(wrist, knuckles, joints, tips), roll(wrist, knuckles[1], knuckles[2]))
+            let pose = classify(wrist, knuckles, joints, tips)
+            send(pose, roll: roll(wrist, knuckles[1], knuckles[2]), face: face, pixels: frame,
+                 tip: guidePoint(tips[0], width, height))
         } catch { report(.uncertain) }
     }
 }
@@ -134,7 +154,13 @@ if CommandLine.arguments.dropFirst() == ["--self-test"] {
     send(classify(wrist, base, joints, tips))
     send(classify(wrist, base, joints, closed))
     send(classify(wrist, base, joints, [CGPoint(x: 20, y: 155), tips[1], closed[2], closed[3]]))
-    send(classify(wrist, base, joints, [tips[0], closed[1], closed[2], closed[3]]))
+    send(classify(wrist, base, joints, [tips[0], closed[1], tips[2], closed[3]]))
+    let centre = guidePoint(CGPoint(x: 166.4, y: 254.4), 640, 480)
+    precondition(abs(centre.x - 0.5) < 0.001 && abs(centre.y - 0.5) < 0.001)
+    let up = [tips[0], closed[1], closed[2], closed[3]]
+    let forward = [CGPoint(x: 58, y: 121), closed[1], closed[2], closed[3]]
+    send(classify(wrist, base, joints, up), tip: centre)
+    send(classify(wrist, base, joints, forward), tip: CGPoint(x: 0.75, y: 0.25))
     exit(0)
 }
 

@@ -147,7 +147,7 @@ The optional setting lives on `G.sys("input").hand` for one play session. It sta
 no save key and cannot be enabled by importing settings. Capture runs only in focused play and
 the explicitly opened practice room. Dialogue, ordinary menus, switching applications and leaving
 practice shut down the provider and clear the mirror, steering and recognition.
-Resuming the same session requires another open palm. Returning to the title forgets the opt-in.
+Resuming the same session requires a fresh open palm before casting. Returning to the title forgets the opt-in.
 A failure, denial, 30 s consent timeout or 2.6 s without video after startup disables the feature.
 Ordinary bindings remain available.
 
@@ -156,7 +156,26 @@ Raise the right hand beside the shoulder, palm forward. Show the palm for 165 ms
 three fresh samples. A level-one spell fires on reopening. Without a selected element the same
 sequence taps the basic attack. A level-two element uses normal charging, including the 0.9 s
 threshold and the sustained sun beam. After arming, hold a V for 270 ms to repeat basic attacks.
-Movement, element selection and target lock use the player's existing bindings.
+Movement, element selection and target lock retain their existing bindings.
+
+An extended index can start either interaction below without arming a cast. The initial pose
+chooses the interaction. Once it starts, either index shape can steer the pointer. Lower the hand
+or show the palm before the next selection. A continuing point confirms only once.
+
+- Raise the index vertically for 235 ms. The fingertip at that moment becomes the wheel centre.
+  Move it by at least 9.4% of the guide width towards one of eight sectors. The neutral circle and
+  angular hysteresis suppress tremor. Dwell for 390 ms over a learned element to select it.
+  Lowering the hand closes the wheel without changing the element.
+- Point forward for 145 ms with the fingertip visible at a slight angle. The star maps mirrored
+  guide coordinates to the viewport. It uses a 52% by 46% area around (0.50, 0.38) in the guide.
+  This is a two-dimensional cursor. A single camera cannot recover depth or a hidden fingertip.
+  Dwell for 420 ms on a [visible target](combat.md#read) to lock it or switch directly to it.
+  Point again at the same target to unlock. A miss leaves the current lock alone.
+
+Both confirmations require at least four new observations of the same candidate. Ambiguous
+frames, a different candidate and gaps longer than 250 ms restart the dwell. A single index
+frame while opening a fist is tolerated during a regular charge. Two consecutive index frames
+cancel the held spell without releasing it. The sustained sun beam stops at the first one.
 
 With an open palm, tip the fingers to either side. A 4° dead zone, 1.65 gain, exponential smoothing
 and ±48° limit map the signed wrist angle to a heading. The camera consumes each change once
@@ -178,9 +197,11 @@ The wrist and middle two knuckles give roll in aspect-correct pixel coordinates.
 writes one mode byte to the anonymous pipe (1 for gestures only, 2 with mirror, 3 with local
 retouch). The helper replies with an eight-byte header and an optional JPEG up to 240 × 180.
 The header stores pose, degrees plus 90, four normalized bytes for the face centre and size,
-and a little-endian 16-bit image length. Vision supplies a rectangle only in mode 3. The reader
+and a little-endian 16-bit image length. Only poses 9 and 10 add two bytes after that header
+and before any JPEG. They encode mirrored guide X and Y in 0–255 and do not count towards
+the JPEG length. Vision supplies a face rectangle only in mode 3. The reader
 retains packet fragments, takes the newest pose and decodes at most one thumbnail per poll.
-Full frames and joint positions stay in the helper. Closing the pipe exits the process even
+Full frames and raw joint positions stay in the helper. Closing the pipe exits the process even
 during a permission prompt. No audio, recording or network is involved. `tools/godot.sh --headless --path . --export-release macOS <output.zip>` builds and
 self-tests both architectures with the Mac command line tools. The signed game and outer launcher
 include the camera usage explanation. Editor, headless, Windows and Android builds have no native

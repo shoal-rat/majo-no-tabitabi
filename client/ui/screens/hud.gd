@@ -20,6 +20,7 @@ const Bars = preload("res://ui/screens/hud/bars.gd")
 const Dial = preload("res://ui/screens/hud/dial.gd")
 const Pins = preload("res://ui/screens/hud/pins.gd")
 
+var finger_cursor := preload("res://ui/widgets/finger_cursor.gd").new()
 var hand_indicator := preload("res://ui/widgets/hand_guide.gd").new()
 const TR_W := 310.0
 const TR_IN := TR_W - 36.0
@@ -132,6 +133,7 @@ func setup(u) -> void:
 	cg.add_child(dial)
 	dial.build(ui)
 	cg.add_child(hand_indicator)
+	finger_cursor.setup(cg, hand_indicator)
 	if ui.touch != null:
 		dial.visible = false
 		hints.visible = false
@@ -569,6 +571,7 @@ func update(rdt: float) -> void:
 	var play := mode == "play"
 	var inp = G.sys("input")
 	hand_indicator.refresh(inp.hand if play and inp else null, size, tr_rect.end.y)
+	finger_cursor.refresh(inp.hand if play and inp else null)
 	var show := play or mode == "talk" or mode == "cutscene"
 	var sa := HK.tw(show_a, 1.0 if show else 0.0, 0.35, rdt)
 	if sa != show_a:

@@ -57,6 +57,9 @@ try {
         const {sample}=await import('./hand.fixture.mjs');
         const frames = ['empty','palm','fist','split','palm','palm'].map((pose,i)=>
             Buffer.from(sample(pose,1,0,i===4 ? -0.21 : i===5 ? 0.34 : 0)).toString('base64'));
+        for(const [pose,x,y] of [['point',0,0],['point',-15,0],['forward',-11,-4],['forward',-5,-2]]) {
+            frames.push(Buffer.from(sample(pose,1,x,0,0,y)).toString('base64'));
+        }
         await page.addInitScript(frames=>{
             const images = frames.map(src=>new ImageData(Uint8ClampedArray.from(atob(src),s=>s.charCodeAt(0)),96,96));
             window.probe={starts:0,pose:0,tracks:[],seen:[]};
@@ -102,6 +105,7 @@ try {
     if (process.argv.includes('--city')) Object.assign(save.player, {x:-2160, z:-500, y:null});
     if (handcast) {
         save.spells.wind=2;
+        save.spells.ice=1;
         save.selectedSpell='wind';
         Object.assign(save.player,{x:2214.5,z:59.5,y:null});
     }
@@ -197,7 +201,8 @@ try {
         assert.equal(await page.evaluate(()=>probe.starts),0,'never open a camera in the menu');
         const present=async (id,wait=650)=>{
             await page.evaluate(v=>{probe.pose=v; probe.seen=[];},id);
-            await page.waitForFunction(v=>probe.seen.filter(n=>n===v).length>=4,id>=4 ? 1 : id,{timeout:15000});
+            const pose=[0,1,2,3,1,1,9,9,10,10][id];
+            await page.waitForFunction(v=>probe.seen.filter(n=>n===v).length>=4,pose,{timeout:15000});
             await page.waitForTimeout(wait);
             log('Hand',id,await page.evaluate(()=>probe.seen.slice(-12).join(',')));
         };
@@ -221,6 +226,25 @@ try {
         assert.ok(await page.evaluate(()=>MajoWeb.hand.roll < -11));
         await present(3,1100);
         await shot('range-burst');
+        await present(0,100);
+        await present(6,270);
+        await present(7,0);
+        await shot('range-wheel');
+        await page.waitForTimeout(540);
+        await present(0,100);
+        await present(8,80);
+        await shot('range-point');
+        await page.waitForTimeout(520);
+        await shot('range-locked');
+        await present(1,270);
+        await present(2,1040);
+        await shot('range-ice');
+        await present(1,530);
+        await shot('range-hit');
+        await present(0,120);
+        await present(9,650);
+        await shot('range-retarget');
+        await present(0,130);
         await page.keyboard.press('Escape');
         await mode('menu');
         await page.waitForTimeout(400);
@@ -246,6 +270,14 @@ try {
         await present(1,300);
         await present(3);
         await shot('hand-attack');
+        await present(0,120);
+        await present(6,340);
+        await present(7,0);
+        await shot('hand-wheel');
+        await page.waitForTimeout(540);
+        await shot('hand-selected');
+        await present(0,120);
+        await present(6,350);
         await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
         await page.waitForTimeout(500);
         assert.equal(await page.evaluate(()=>probe.tracks.every(t=>t.readyState==='ended')),true);
