@@ -58,8 +58,10 @@ func _init(u) -> void:
 
 
 func _val(k: String):
-	if k == "_hand":
+	if k == "_hand" or k == "_mirror":
 		var inp = G.sys("input")
+		if k == "_mirror" and inp:
+			return inp.hand.source.beauty if inp.hand.source.mirror else -1
 		return inp != null and inp.hand.enabled
 	return ui.settings.get_value(k)
 
@@ -102,10 +104,17 @@ func _sections() -> Array:
 		"opts": [{"v": "hold", "l": "ui.settings.sprintModeHold"}, {"v": "toggle", "l": "ui.settings.sprintModeToggle"}]}]})
 	if not G.quality.get("web_touch", false):
 		var inp = G.sys("input")
+		var practice := {"k": "_range", "label": "client.range.open", "type": "action"}
 		if inp and inp.hand.source.available():
 			secs.append({"head": "client.hand.title", "rows": [
 				{"k": "_hand", "label": "client.hand.mode", "type": "choice",
-					"opts": [{"v": false, "l": "ui.settings.off"}, {"v": true, "l": "ui.settings.on"}]}]})
+					"opts": [{"v": false, "l": "ui.settings.off"}, {"v": true, "l": "ui.settings.on"}]},
+				{"k": "_mirror", "label": "client.hand.mirror", "type": "choice",
+					"opts": [{"v": -1, "l": "client.hand.hide"}, {"v": 0, "l": "client.hand.raw"},
+						{"v": 1, "l": "client.hand.natural"}, {"v": 2, "l": "client.hand.soft"}]},
+				practice]})
+		else:
+			secs.back().rows.append(practice)
 		secs.append({"head": "client.pad.title", "rows": [
 			{"k": "trackpadMode", "label": "client.pad.mode", "type": "choice",
 				"opts": _opts(["auto", "on", "off"], "client.pad.")},
@@ -225,7 +234,7 @@ func _row(d: Dictionary) -> void:
 			r.gui_input.connect(func(e):
 				if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 					r.accept_event()
-					_reset_keys())
+					_action(d))
 		_:
 			var opts: Array = [{"v": true, "l": "ui.settings.on"}, {"v": false, "l": "ui.settings.off"}] if d.type == "toggle" else d.opts
 			d.vals = []
@@ -356,8 +365,8 @@ func _layout() -> void:
 		hand_guide.visible = _secs[section].key == "client.hand.title"
 		if hand_guide.visible:
 			hand_guide.position = Vector2(0, y)
-			hand_guide.size = Vector2(w, 260)
-			y += 260
+			hand_guide.size = Vector2(w, 217)
+			y += 217
 	content.custom_minimum_size = Vector2(w, y + 2.0)
 	content.size = content.custom_minimum_size
 	rail.size = Vector2(225, size.y)
@@ -461,10 +470,13 @@ func _place_row(d: Dictionary, p: Vector2, w: float) -> void:
 func write(k: String, v) -> void:
 	if _val(k) == v:
 		return
-	if k == "_hand":
+	if k == "_hand" or k == "_mirror":
 		var inp = G.sys("input")
-		if inp:
+		if inp and k == "_hand":
 			inp.hand.set_enabled(inp, v)
+		elif inp:
+			inp.hand.source.mirror = int(v) >= 0
+			inp.hand.source.beauty = maxi(int(v), 0)
 	else:
 		ui.settings.set_value(k, v)
 	if k == "trackpadMode":
@@ -486,7 +498,7 @@ func _slide_at(d: Dictionary, x: float) -> void:
 
 func paint() -> void:
 	for d in defs:
-		var v = _val(d.k) if d.k != "_reset" else null
+		var v = _val(d.k) if d.type != "action" else null
 		match d.type:
 			"slider":
 				var fv: float = float(v) if (v is float or v is int) else d.min
@@ -626,6 +638,17 @@ func _take(code: String) -> void:
 	paint()
 
 
+func _action(d: Dictionary) -> void:
+	if d.k == "_range":
+		ui.input.eat()
+		var room := preload("res://ui/screens/panels/hand_range.gd").new()
+		room.open(ui)
+		# A denied permission turns off the session switch while the form is covered.
+		room.tree_exited.connect(paint, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	else:
+		_reset_keys()
+
+
 func _reset_keys() -> void:
 	var k = ui.settings.get_value("keys", {})
 	if k is Dictionary and k.size():
@@ -665,7 +688,7 @@ func keys() -> void:
 			"key":
 				_start_capture(d)
 			"action":
-				_reset_keys()
+				_action(d)
 			"toggle":
 				write(d.k, not bool(_val(d.k)))
 			"choice":

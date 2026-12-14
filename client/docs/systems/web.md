@@ -40,17 +40,26 @@ Keep the camera stationary and lower the hand for the initial 1.45 s exposure an
 Raise the hand against a contrasting background with separated fingers. Reopen the menu and return
 to play to recalibrate. A sustained change across most of the view also triggers recalibration.
 
-The recognizer estimates the palm using a contour distance transform. It checks finger separation
-above the palm and requires a nearby previously open hand before accepting a fist or two fingers.
+The recognizer estimates the palm using a contour distance transform. It estimates the direction
+of extended fingers with a bounded wrist correction, then counts separated fingers in rotated
+scanlines. A fist or V requires a nearby previously open hand.
 It works best with even lighting and a clear background. Clothing, movement behind the hand and
 low contrast can interfere. This is a geometric heuristic. The Mac app uses Vision instead.
 Both feed the [same controller](player.md#camera-casting). The host stops every track on blur,
 page hide and departure from play, including streams granted after the user has left.
-No frames enter local storage or the game save.
+The practice room can start a fresh session inside settings and stops it on exit.
+
+When the player shows the mirror, a second canvas sends the newest 240-pixel-wide frame to a
+Godot texture in memory. Camera casting always reads the original video. Natural and soft modes
+request a local face rectangle at most every 330 ms. Where FaceDetector is unavailable, an oval
+estimate uses colour and shape near the centre of the frame. Lighting, skin tone and background
+can affect this estimate. A rejected estimate leaves the mirror unfiltered. No preview frame enters
+local storage, the game save or a network request.
 
 `node --test tools/web/*.test.mjs` exercises generated silhouettes and permission races. Pass
 `--handcast` to `tools/web/smoke.mjs` for a WebGL playthrough with a synthetic canvas stream.
-It exercises the actual settings, recognition bridge, hidden window and reload behaviour.
+It exercises settings, the preview, left and right tilts, a charged shot, repeated shots, returning
+from practice, simultaneous movement, hidden windows and a reload with the camera off.
 
 ## Trackpad input
 

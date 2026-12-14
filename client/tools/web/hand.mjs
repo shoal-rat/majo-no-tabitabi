@@ -6,7 +6,7 @@ export const Pose = Object.freeze({none:-1, absent:0, palm:1, fist:2, split:3,
 export const SIDE = 96;
 const N = SIDE * SIDE;
 
-export function createRecognizer() {
+export function createRecognizer(aim={}) {
     const bg = new Float32Array(N*4);
     const mask = new Uint8Array(N);
     const queue = new Int32Array(N);
@@ -94,12 +94,41 @@ export function createRecognizer() {
         }
         const radius = depth[center]/3, cx = center%SIDE, cy = Math.floor(center/SIDE);
         if (radius < 5 || radius > 21 || bottom-cy < radius*1.1) return Pose.uncertain;
+        // Measure the direction of extended fingers, excluding the thumb and sleeve.
+        // Rotate the scan rows back into palm space before counting finger gaps.
+        let dx=0, dy=0;
+        for (let i=0; i<best; i++) {
+            const x=part[i]%SIDE-cx, y=cy-Math.floor(part[i]/SIDE);
+            const reach=Math.hypot(x,y);
+            if (y<radius*0.65 || reach < radius*1.68 || reach>radius*3.6) continue;
+            const weight=Math.max(0,reach/radius-1.6);
+            dx+=x*weight;
+            dy+=y*weight;
+        }
+        const fingers=Math.atan2(dx,dy);
+        // Counterbalance the longer middle finger with the short visible segment
+        // just below the palm. Bound the correction when only the wrist turns.
+        let wx=0, wy=0;
+        for (let i=0; i<best; i++) {
+            const x=part[i]%SIDE-cx, y=Math.floor(part[i]/SIDE)-cy;
+            const r=Math.hypot(x,y);
+            if (r<radius*1.25 || r>radius*1.92 || y<radius*0.68) continue;
+            wx-=x;
+            wy+=y;
+        }
+        const offset=wy ? Math.atan2(wx,wy)-fingers : 0;
+        const theta=fingers+Math.max(-0.15,Math.min(0.15,offset*0.66));
+        const cs=Math.cos(theta), sn=Math.sin(theta);
+        aim.roll=-theta*180/Math.PI;
         const height = (cy-top)/radius;
         let spread = 0, split = 0;
-        for (let y=top; y<=cy-radius*0.76; y++) {
+        for (let y=cy-Math.ceil(radius*3.6); y<=cy-radius*0.76; y++) {
             let runs = 0, a = SIDE, b = 0, width = 0;
-            for (let x=left; x<=right+1; x++) {
-                if (depth[y*SIDE+x]) { width++; continue; }
+            const reach=Math.ceil(radius*2.9);
+            for (let x=cx-reach; x<=cx+reach; x++) {
+                const px=Math.round(cx+(x-cx)*cs-(y-cy)*sn);
+                const py=Math.round(cy+(x-cx)*sn+(y-cy)*cs);
+                if (px>=0 && px<SIDE && py>=0 && py<SIDE && depth[py*SIDE+px]) { width++; continue; }
                 if (width >= 2 && width <= radius*0.88) {
                     runs++;
                     a = Math.min(a,x-width);
@@ -111,6 +140,7 @@ export function createRecognizer() {
             if (runs===2 && b-a>radius && cy-y>radius*1.4) split++;
         }
         if (spread >= Math.max(2,radius*0.25) && height > 1.55 && height < 4.5) {
+            if (Math.abs(aim.roll)>48) return Pose.uncertain;
             anchor = {cx,cy,radius};
             return Pose.palm;
         }
@@ -124,7 +154,51 @@ export function createRecognizer() {
     };
 }
 
+// Browsers without Shape Detection use a conservative central oval estimate for
+// the small mirror. Reject broad flat backgrounds. No identity or history is kept.
+export function faceOval(pixels,w,h) {
+    let n=0, sx=0, sy=0, xx=0, yy=0;
+    for(let y=2;y<h*0.77;y+=3) for(let x=Math.round(w*0.32);x<w*0.78;x+=3) {
+        const i=(y*w+x)*4, r=pixels[i], g=pixels[i+1], b=pixels[i+2];
+        const cr=128+0.5*r-0.4187*g-0.0813*b, cb=128-0.1687*r-0.3313*g+0.5*b;
+        if (r<37 || cr<133 || cr>183 || cb<73 || cb>130 || r<=b) continue;
+        n++; sx+=x; sy+=y; xx+=x*x; yy+=y*y;
+    }
+    if (n<35) return null;
+    const x=sx/n, y=sy/n;
+    const width=4*Math.sqrt(xx/n-x*x), height=4*Math.sqrt(yy/n-y*y);
+    if (!(width>w*0.075 && width<w*0.39 && height>width*0.86 && height<width*1.96 &&
+        n*9 > width*height*0.28 && height<h*0.74)) return null;
+    return [x/w,y/h,width/w,height/h];
+}
+
 export function createHandCamera() {
+    const api={start,read,stop,roll:0,fx:0,fy:0,fw:0,fh:0,
+        takePreview() { const data=latest; latest=null; return data; }};
+    let mirror=null, latest=null, detector=null, busy=false, smooth=false;
+    let lastPreview=-Infinity, lastFace=-Infinity;
+    function region(box) {
+        [api.fx,api.fy,api.fw,api.fh]=box || [0,0,0,0];
+    }
+    function preview(now,w,h) {
+        if (!mirror || now-lastPreview<75) return;
+        lastPreview=now;
+        const height=Math.min(320,Math.round(h*240/w));
+        if (mirror.canvas.height!==height) mirror.canvas.height=height;
+        mirror.drawImage(video,0,0,240,height);
+        latest=mirror.getImageData(0,0,240,height).data;
+        if (!smooth || busy || now-lastFace<330) return;
+        lastFace=now;
+        if (!detector) { region(faceOval(latest,240,height)); return; }
+        const id=epoch;
+        busy=true;
+        detector.detect(mirror.canvas).then(faces=>{
+            if (epoch!==id) return;
+            const box=faces[0]?.boundingBox;
+            region(box && [(box.x+box.width/2)/240,(box.y+box.height/2)/height,box.width/240,box.height/height]);
+        }).catch(()=>{ if (epoch===id) { detector=null; region(null); } })
+            .finally(()=>{ if (epoch===id) busy=false; });
+    }
     let epoch = 0, stream = null, video = null, context = null, recognize = null;
     let state = Pose.stopped, fresh = false, previous = -1, sampled = -Infinity;
     function stop(status=Pose.stopped) {
@@ -134,11 +208,17 @@ export function createHandCamera() {
         if (video) { video.pause(); video.srcObject = null; }
         if (context) context.canvas.width = 0;
         stream = video = context = recognize = null;
+        if (mirror) mirror.canvas.width=0;
+        mirror=latest=detector=null;
+        busy=smooth=false;
+        lastPreview=lastFace=-Infinity;
+        api.roll=0;
+        region(null);
         fresh = false;
         previous = -1;
         sampled = -Infinity;
     }
-    async function start() {
+    async function start(show=false,retouch=false) {
         stop(Pose.none);
         const id = epoch;
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || document.hidden) {
@@ -163,7 +243,17 @@ export function createHandCamera() {
             video = document.createElement('video');
             video.muted = video.playsInline = true;
             video.srcObject = opened;
-            recognize = createRecognizer();
+            recognize = createRecognizer(api);
+            if (show) {
+                const c=document.createElement('canvas');
+                c.width=240;
+                mirror=c.getContext('2d',{willReadFrequently:true});
+                smooth=retouch;
+                if (smooth && window.FaceDetector) {
+                    try { detector=new window.FaceDetector({fastMode:true,maxDetectedFaces:1}); }
+                    catch { detector=null; }
+                }
+            }
             function update() {
                 if (epoch !== id) return;
                 fresh = true;
@@ -193,6 +283,7 @@ export function createHandCamera() {
         const w = video.videoWidth, h = video.videoHeight;
         const side = Math.floor(Math.min(w*0.48,h*0.90));
         try {
+            preview(now,w,h);
             context.drawImage(video,w*0.02,h*0.47-side*0.5,side,side,0,0,SIDE,SIDE);
             return recognize(context.getImageData(0,0,SIDE,SIDE).data,now);
         } catch {
@@ -200,5 +291,5 @@ export function createHandCamera() {
             return state;
         }
     }
-    return {start,read,stop};
+    return api;
 }

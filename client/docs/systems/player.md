@@ -144,8 +144,9 @@ Input owns the key format; the ui settings form calls it (`systems/ui/mv_input.g
 ### Camera casting
 
 The optional setting lives on `G.sys("input").hand` for one play session. It starts disabled, has
-no save key and cannot be enabled by importing settings. The camera runs during focused gameplay.
-Opening a menu, talking, switching applications or leaving play stops capture and clears recognition.
+no save key and cannot be enabled by importing settings. Capture runs only in focused play and
+the explicitly opened practice room. Dialogue, ordinary menus, switching applications and leaving
+practice shut down the provider and clear the mirror, steering and recognition.
 Resuming the same session requires another open palm. Returning to the title forgets the opt-in.
 A failure, denial, 30 s consent timeout or 2.6 s without video after startup disables the feature.
 Ordinary bindings remain available.
@@ -157,16 +158,30 @@ sequence taps the basic attack. A level-two element uses normal charging, includ
 threshold and the sustained sun beam. After arming, hold a V for 270 ms to repeat basic attacks.
 Movement, element selection and target lock use the player's existing bindings.
 
+With an open palm, tip the fingers to either side. A 4° dead zone, 1.65 gain, exponential smoothing
+and ±48° limit map the signed wrist angle to a heading. The camera consumes each change once
+and the player faces the aim direction. Lock-on and cinematic cameras take precedence. Closing
+the hand freezes the aim through release, plus 380 ms in play or 90 ms in practice. A steady V
+can steer a stream of ordinary attacks. Lower the hand to disengage at the current heading.
+In the [range](ui.md#spell-practice) the same gesture states drive only the practice rig.
+
 `hand_cast.gd` runs before virtual edges enter the physics tick. It never directly creates a spell.
 Losing the hand, opening the wheel, changing elements, dodging, taking a hit or switching to manual
 controls cancels only the gesture-owned hold. Missing frames or ambiguous poses expire after 250 ms.
-A renderer hitch up to 550 ms can preserve a hold only on a fresh matching pose. A changed pose
-across a gap cannot release a spell. The normal mana, cooldown, interruption and targeting rules apply.
+A renderer hitch up to 550 ms can preserve a hold only on a fresh matching pose. If the poll itself
+is over 120 ms late, a closed fist can wait up to 80 ms within this limit for the delayed camera
+callback. The extra wait excludes the sustained sun spell. A changed pose across a gap cannot
+release a spell. The normal mana, cooldown, interruption and targeting rules apply.
 
 The Mac export uses AVFoundation video and Vision hand joints in `Contents/Helpers/MajoHand`.
-The camera process emits a single classification byte per observation. Closing its control pipe
-also exits the process while a permission request is pending. No audio, storage or network is
-involved. `tools/godot.sh --headless --path . --export-release macOS <output.zip>` builds and
+The wrist and middle two knuckles give roll in aspect-correct pixel coordinates. The parent
+writes one mode byte to the anonymous pipe (1 for gestures only, 2 with mirror, 3 with local
+retouch). The helper replies with an eight-byte header and an optional JPEG up to 240 × 180.
+The header stores pose, degrees plus 90, four normalized bytes for the face centre and size,
+and a little-endian 16-bit image length. Vision supplies a rectangle only in mode 3. The reader
+retains packet fragments, takes the newest pose and decodes at most one thumbnail per poll.
+Full frames and joint positions stay in the helper. Closing the pipe exits the process even
+during a permission prompt. No audio, recording or network is involved. `tools/godot.sh --headless --path . --export-release macOS <output.zip>` builds and
 self-tests both architectures with the Mac command line tools. The signed game and outer launcher
 include the camera usage explanation. Editor, headless, Windows and Android builds have no native
 camera provider. The [desktop browser](web.md#camera-casting) has its own video adapter.

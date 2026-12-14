@@ -8,6 +8,10 @@ class Frames:
 	var starts := 0
 	var stops := 0
 	var value := -1
+	var roll := 0.0
+	var mirror := false
+	var texture: ImageTexture
+	var beauty := 1
 
 	func available() -> bool:
 		return true
@@ -63,6 +67,7 @@ func _reset() -> void:
 
 func run(runner) -> void:
 	t = runner
+	_preview_packets()
 	await t.boot()
 	g = t.root.get_node("G")
 	var mode = g.mode
@@ -94,6 +99,95 @@ func run(runner) -> void:
 	await t.settle_crowds()
 
 
+func _preview_packets() -> void:
+	var src := Source.new()
+	var frame := Image.create(24, 18, false, Image.FORMAT_RGB8)
+	frame.fill(Color("#4b7882"))
+	var jpeg := frame.save_jpg_to_buffer()
+	var packet := PackedByteArray([Pose.PALM, 111, 130, 110, 53, 89, 0, 0])
+	packet.encode_u16(6, jpeg.size())
+	packet.append_array(jpeg)
+	var next := PackedByteArray([Pose.FIST, 85, 0, 255, 0, 0, 0, 0])
+	t.eq(src.ingest(packet.slice(0, 4)), Source.NONE, "partial mirror header waits")
+	t.eq(src.ingest(packet.slice(4, 24)), Source.NONE, "partial JPEG waits")
+	t.ok(src.texture == null and src.roll == 0.0, "partial frames cannot steer")
+	t.eq(src.ingest(packet.slice(24) + next), Pose.FIST, "read the latest pose after a hitch")
+	t.ok(src.texture != null and src.face.z > 0.2 and src.roll == -5.0, "preview can arrive slower than pose")
+	src.ingest(packet.slice(0, 7))
+	src.stop()
+	t.ok(src.texture == null and src.face == Vector4.ZERO and src.roll == 0.0, "close releases the mirror")
+	src.mirror = false
+	t.eq(src.ingest(packet), Pose.PALM, "reopen starts on a fresh header")
+	t.ok(src.texture == null and src.face == Vector4.ZERO and src.roll == 21.0, "hidden preview keeps steering without decoding")
+
+
+func _practice(view) -> void:
+	var pos: Vector3 = player.pos
+	var mana: float = player.mana
+	var ui = g.sys("ui")
+	var idx: int = view.index_of("_range")
+	t.ok(idx >= 0, "training reachable from settings")
+	view._action(view.defs[idx])
+	await t.frames(5)
+	var room = ui.top_modal().node
+	t.ok(hand.training and not hand.live and device.starts == 0, "offline practice cannot open the camera")
+	t.eq(room.stage.targets.size(), 9, "nine separate practice lights")
+	t.ok(room.stage.actor != null and room.stage.actor != player.actor, "practice uses an isolated rig")
+	ui.input.held["ArrowRight"] = true
+	await t.frames(6)
+	ui.input.held.erase("ArrowRight")
+	t.ok(room.angle > 0.01, "keyboard can also turn on the spot")
+	room.restart()
+	await t.frames(2)
+	ui.input.held["Space"] = true
+	await t.frames(8)
+	t.ok(room._full > 0 and not spells.charging, "practice charge stays local")
+	ui.input.held.erase("Space")
+	await t.frames(34)
+	t.ok(room.hits == 1 and room.points >= 100, "centre release scores a bullseye")
+	room.angle = room.STEP * 1.5
+	room.fire()
+	await t.frames(36)
+	t.ok(room.total == 2 and room.chain == 0 and room.hits == 1, "shot between targets misses")
+	room.restart()
+	t.ok(room.total == 0 and room.points == 0, "restart clears the score")
+	ui.input.held["Space"] = true
+	await t.frames(6)
+	inp._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await t.frames(3)
+	ui.input.held.erase("Space")
+	inp._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await t.frames(5)
+	t.ok(room._full == 0 and room._shots.is_empty(), "losing focus cancels a held practice shot")
+	room.close()
+	await t.frames(3)
+	t.ok(not hand.training and not hand.live and g.mode == "menu", "close returns to the same menu")
+	t.ok(pos.is_equal_approx(player.pos) and player.mana == mana, "practice does not touch the live player")
+
+
+func _steering() -> void:
+	var camera = g.sys("camera")
+	var yaw: float = camera.yaw
+	device.roll = 1.0
+	await _show(Pose.PALM, 5)
+	t.ok(absf(hand.bearing) < 0.001, "neutral tilt has a dead zone")
+	device.roll = 24.0
+	await _show(Pose.PALM, 7)
+	var turned: float = camera.yaw
+	t.ok(hand.bearing > 0.5 and angle_difference(yaw,turned) < -0.5, "lean right turns the world aim right")
+	var facing: float = player.yaw
+	device.roll = -22.0
+	await _show(Pose.PALM, 9)
+	t.ok(angle_difference(yaw,camera.yaw)>0.42 and absf(angle_difference(player.yaw,facing)) > 0.25, "actor turns with left aim")
+	var hold: float = hand.bearing
+	device.roll = 25.0
+	await _show(Pose.FIST)
+	t.ok(is_equal_approx(hold,hand.bearing), "gripping freezes the chosen heading")
+	await _show(Pose.ABSENT,1)
+	t.ok(not spells.charging and hand.bearing==0, "lower the hand to clutch the view without an extra cast")
+	device.roll = 0.0
+
+
 func _exercise() -> void:
 	player.teleport(player.use_arena() + Vector3.UP)
 	g.sys("combat").camps_enabled = false
@@ -123,7 +217,12 @@ func _exercise() -> void:
 	view.write("_hand", true)
 	t.ok(hand.enabled and not hand.live and device.starts == 0, "menu can opt in but does not open the camera")
 	t.ok(view.hand_guide.visible and view.detail.text == g.t("client.hand.about"), "session and controls explained")
+	view.write("_mirror", -1)
+	t.ok(not device.mirror, "hiding the mirror disables preview production")
+	view.write("_mirror", 2)
+	t.ok(device.mirror and device.beauty == 2, "soft mirror is session local")
 	view.write("_hand", false)
+	await _practice(view)
 	menu.close()
 	await t.frames(10)
 	g.on("spell:cast", _spell)
@@ -132,6 +231,7 @@ func _exercise() -> void:
 	hand.set_enabled(inp, true)
 	await _show(Pose.PREPARING)
 	t.eq(hand.stage, "prepare", "calibration cannot cast")
+	await _steering()
 	await _show(Pose.FIST)
 	t.ok(not spells.charging and not inp.held("cast"), "requires a deliberate open palm before any action")
 	await _show(Pose.PALM, 1)
@@ -159,6 +259,17 @@ func _exercise() -> void:
 	await t.frames(45)
 	t.eq(shots, ["wind:big"], "one charged release")
 	await _reset()
+	await _draw()
+	clock += 216
+	await _show(Source.NONE, 1)
+	await _show(Pose.FIST, 1)
+	t.ok(spells.charging and hand.stage == "draw", "first video callback after a stalled renderer confirms the fist")
+	await _show(Pose.ABSENT, 1)
+	await _draw()
+	clock += 216
+	await _show(Source.NONE, 1)
+	await _show(Pose.PALM, 1)
+	t.ok(not spells.charging and shots.is_empty(), "opening during the callback delay never fires")
 	await _draw()
 	clock += 268
 	await _show(Pose.PALM, 1)

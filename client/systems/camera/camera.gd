@@ -373,6 +373,12 @@ func _process(rdt: float) -> void:
 	var cb = G.sys("combat")
 	var lt = cb.get("lock_target") if cb else null
 	var tpos = lt.get("pos") if lt and not lt.get("dead") else null
+	if inp and inp.hand.live and not inp.hand.training and G.mode == "play":
+		var turn: float = inp.hand.take_turn()
+		if tpos == null and _cine == null and inp.hand.stage in ["ready", "draw", "repeat"]:
+			yaw -= turn
+			_idle_look = 0.0
+			P.face_aim_t = maxf(P.face_aim_t, 0.14)
 	_lock_w = _damp(_lock_w, 1.0 if tpos != null else 0.0, 5.0, rdt)
 	if tpos == null:
 		_lock_lv = Vector3.ZERO

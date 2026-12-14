@@ -12,6 +12,11 @@ var enabled := false
 var live := false
 var focused := true
 var stage := "waiting"
+var training := false
+var bearing := 0.0
+var _steered := 0.0
+var _freeze_to := 0
+var _await_frame_to := 0
 var _last := -1
 var _next := 0
 var _since := 0
@@ -33,7 +38,7 @@ func suspend(inp) -> void:
 	if live:
 		source.stop()
 		live = false
-	_cancel(inp)
+	reset_pose(inp)
 	stage = "waiting"
 
 
@@ -44,7 +49,7 @@ func _fail(inp, reason: String) -> void:
 		ui.toast(G.t("client.hand." + reason))
 
 
-func _cancel(inp) -> void:
+func reset_pose(inp) -> void:
 	if _owned != "":
 		# sim_up would launch the spell. Cancel only input owned by this controller.
 		inp.cancel_touch(_owned)
@@ -53,6 +58,10 @@ func _cancel(inp) -> void:
 			if spells:
 				spells.cancel_hand_cast()
 		_owned = ""
+	bearing = 0.0
+	_steered = 0.0
+	_freeze_to = 0
+	_await_frame_to = 0
 	_spell = null
 	_candidate = Source.NONE
 	_samples = 0
@@ -79,8 +88,24 @@ func _blocked(inp, spells) -> bool:
 	return _owned != "attack" and inp.held("attack")
 
 
-func tick(inp, now: int) -> void:
-	if not enabled or not focused or G.mode != "play":
+# Palm roll is an absolute offset from the view where the open hand armed.
+# Consume its change once. Lowering the hand leaves the final view in place.
+func take_turn() -> float:
+	var delta := bearing - _steered
+	_steered = bearing
+	return delta
+
+
+func _steer(now: int, gap: int) -> void:
+	if now < _freeze_to or not is_finite(source.roll):
+		return
+	var angle: float = source.roll
+	var want := deg_to_rad(signf(angle) * minf(48.0, maxf(0.0, absf(angle) - 4.0) * 1.65))
+	bearing = lerpf(bearing, want, 1.0 - exp(-0.016 * clampi(gap, 1, 100)))
+
+
+func tick(inp, now: int, in_range := false) -> void:
+	if not enabled or not focused or training != in_range or (not in_range and G.mode != "play"):
 		return
 	if not live:
 		_first = now
@@ -97,28 +122,34 @@ func tick(inp, now: int) -> void:
 		return
 	var pose := Source.NONE
 	if now >= _next:
+		var late := now - _next
 		_next = now + POLL_MS
 		pose = source.read()
+		# A render stall can precede the browser's video callback. Allow two
+		# polls for the same closed fist. Regular missing samples never qualify.
+		if pose != Source.NONE:
+			_await_frame_to = 0
+		elif late > 120 and _await_frame_to == 0 and stage == "draw" and _candidate == Pose.FIST and _spell != "sun":
+			_await_frame_to = now + POLL_MS * 2
 		if pose >= Pose.DENIED:
 			_fail(inp, "denied" if pose == Pose.DENIED else "unavailable")
 			return
 	var gap := now - _last
 	if _last >= 0 and gap > LOSS_MS:
-		# A first spell can stall the renderer while its shaders compile. Only a
-		# fresh, identical pose may bridge that hitch. Never accept a release
-		# across a gap, and never extend a hold if the camera itself stopped.
-		if gap > HITCH_MS or pose == Source.NONE or pose != _candidate:
-			_cancel(inp)
+		# Never accept a release across a gap. A matching fresh pose is required.
+		var waiting := pose == Source.NONE and now < _await_frame_to
+		if gap > HITCH_MS or (not waiting and (pose == Source.NONE or pose != _candidate)):
+			reset_pose(inp)
 	if pose != Source.NONE:
 		_last = now
-	if _blocked(inp, spells) or (stage == "draw" and _spell != spells.selected):
-		_cancel(inp)
+	if not training and (_blocked(inp, spells) or (stage == "draw" and _spell != spells.selected)):
+		reset_pose(inp)
 		stage = "blocked"
 		return
 	if pose == Source.NONE:
 		return
 	if pose == Pose.PREPARING:
-		_cancel(inp)
+		reset_pose(inp)
 		stage = "prepare"
 		return
 	if stage == "waiting" or stage == "prepare" or stage == "blocked":
@@ -128,15 +159,18 @@ func tick(inp, now: int) -> void:
 		if _unclear < 0:
 			_unclear = now
 		if pose == Pose.ABSENT or now - _unclear >= LOSS_MS or stage == "repeat":
-			_cancel(inp)
+			reset_pose(inp)
 		return
 	_unclear = -1
+	# Closing the hand or spreading it for release must not jerk aim off the target.
+	if (stage == "ready" and pose == Pose.PALM) or (stage == "repeat" and pose == Pose.SPLIT):
+		_steer(now, gap)
 	if _candidate != pose:
 		_candidate = pose
 		_since = now
 		_samples = 1
 		if stage == "repeat":
-			_cancel(inp)
+			reset_pose(inp)
 		return
 	_samples += 1
 	# A V must be a deliberate hold, not two fingers momentarily raised while closing.
@@ -147,14 +181,18 @@ func tick(inp, now: int) -> void:
 		"raise":
 			if pose == Pose.PALM:
 				stage = "ready"
+				_steer(now, gap)
 		"ready":
 			if pose == Pose.SPLIT:
-				_owned = "attack"
-				inp.sim_down(_owned)
+				if not training:
+					_owned = "attack"
+					inp.sim_down(_owned)
 				stage = "repeat"
 			elif pose == Pose.FIST:
-				_spell = spells.selected
 				stage = "draw"
+				if training:
+					return
+				_spell = spells.selected
 				# Level one and a held object fire on press. Defer that press until
 				# the hand opens so lowering a closed fist always cancels safely.
 				if _spell != null and spells.level(_spell) >= 2 and spells.holding == null:
@@ -162,6 +200,10 @@ func tick(inp, now: int) -> void:
 					inp.sim_down(_owned)
 		"draw":
 			if pose == Pose.PALM:
+				stage = "ready"
+				_freeze_to = now + (90 if training else 380)
+				if training:
+					return
 				if _owned != "":
 					inp.sim_up(_owned)
 					_owned = ""
@@ -170,6 +212,5 @@ func tick(inp, now: int) -> void:
 					inp.sim_down(action)
 					inp.sim_up(action)
 				_spell = null
-				stage = "ready"
 			elif pose == Pose.SPLIT:
-				_cancel(inp)
+				reset_pose(inp)

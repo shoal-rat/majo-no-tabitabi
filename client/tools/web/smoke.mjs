@@ -55,7 +55,8 @@ try {
     const page = await context.newPage();
     if (handcast) {
         const {sample}=await import('./hand.fixture.mjs');
-        const frames = ['empty','palm','fist','split'].map(pose=>Buffer.from(sample(pose)).toString('base64'));
+        const frames = ['empty','palm','fist','split','palm','palm'].map((pose,i)=>
+            Buffer.from(sample(pose,1,0,i===4 ? -0.21 : i===5 ? 0.34 : 0)).toString('base64'));
         await page.addInitScript(frames=>{
             const images = frames.map(src=>new ImageData(Uint8ClampedArray.from(atob(src),s=>s.charCodeAt(0)),96,96));
             window.probe={starts:0,pose:0,tracks:[],seen:[]};
@@ -66,6 +67,19 @@ try {
                     canvas.width=200;
                     canvas.height=128;
                     const ctx=canvas.getContext('2d');
+                    // Synthetic camera chart, with a face-shaped colour swatch outside the hand ROI.
+                    ctx.fillStyle='#32443e';
+                    ctx.fillRect(0,0,200,128);
+                    const oval=(x,y,w,h,c)=>{
+                        ctx.fillStyle=c;
+                        ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,2*Math.PI); ctx.fill();
+                    };
+                    oval(137,53,31,42,'#202331');
+                    oval(137,132,46,46,'#568294');
+                    oval(137,54,23,29,'#ddaa87');
+                    oval(137,28,21,10,'#202331');
+                    for(const x of [128,146]) oval(x,52,2,3,'#212636');
+                    oval(137,68,4,1.3,'#b45944');
                     const stream=canvas.captureStream(16);
                     const track=stream.getVideoTracks()[0];
                     window.probe.tracks.push(track);
@@ -181,20 +195,50 @@ try {
         }
         await shot('hand-settings');
         assert.equal(await page.evaluate(()=>probe.starts),0,'never open a camera in the menu');
-        await page.keyboard.press('Escape');
-        await mode('play');
         const present=async (id,wait=650)=>{
             await page.evaluate(v=>{probe.pose=v; probe.seen=[];},id);
-            await page.waitForFunction(v=>probe.seen.filter(n=>n===v).length>=4,id,{timeout:15000});
+            await page.waitForFunction(v=>probe.seen.filter(n=>n===v).length>=4,id>=4 ? 1 : id,{timeout:15000});
             await page.waitForTimeout(wait);
             log('Hand',id,await page.evaluate(()=>probe.seen.slice(-12).join(',')));
         };
+        for (const key of ['ArrowDown','ArrowDown','Enter']) {
+            await page.keyboard.press(key);
+            await page.waitForTimeout(300);
+        }
+        await page.waitForTimeout(900);
+        await present(0,180);
+        await shot('range-intro');
+        assert.equal(await page.evaluate(()=>MajoWeb.hand.fw>0 && MajoWeb.hand.fh>0),true,'local preview oval');
+        await present(1,370);
+        await present(4,380);
+        assert.ok(await page.evaluate(()=>MajoWeb.hand.roll>9));
+        await shot('range-aim');
+        await present(2,1030);
+        await shot('range-draw');
+        await present(1,360);
+        await shot('range-cast');
+        await present(5,300);
+        assert.ok(await page.evaluate(()=>MajoWeb.hand.roll < -11));
+        await present(3,1100);
+        await shot('range-burst');
+        await page.keyboard.press('Escape');
+        await mode('menu');
+        await page.waitForTimeout(400);
+        assert.equal(await page.evaluate(()=>probe.tracks.every(t=>t.readyState==='ended')),true);
+        assert.equal(await page.evaluate(()=>probe.starts),1);
+        assert.equal(await page.evaluate(()=>MajoWeb.hand.takePreview()===null && MajoWeb.hand.fw===0),
+            true,'exiting practice clears the mirror and face region');
+        await page.evaluate(()=>{probe.pose=0;probe.starts=0;});
+        await page.keyboard.press('Escape');
+        await mode('play');
         await present(0);
         await present(1);
         await shot('hand-ready');
         await page.keyboard.down('a');
-        await present(2,120);
+        await present(4,470);
         await page.keyboard.up('a');
+        await present(1,370);
+        await present(2,120);
         await page.waitForTimeout(1000);
         await shot('hand-draw');
         await present(1,180);

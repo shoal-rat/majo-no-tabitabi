@@ -96,8 +96,12 @@ Port of `src/ui/panels.js`.
   keyboard groups with screen controls.
   - The camera row uses an explicit session switch outside persistent settings. The diagrams in
     `ui/widgets/hand_guide.gd` show the three hand shapes, the live lock binding, privacy and framing tips.
-    A small status card below the objective shows when capture is active and which action is available.
-    Map pins avoid both cards. See [camera casting](player.md#camera-casting).
+    A small card below the objective shows capture status, the next action and current tilt. Map pins
+    avoid both cards. Gold corner marks indicate where to raise the right hand until it is tracked.
+    The mirror can be hidden, unfiltered, natural (default) or soft. The shader flips
+    only the small preview, smooths similar colours within the face oval, lifts the midtones and narrows
+    the lower cheeks. A missing face box leaves the image unchanged. Hiding the preview also disables
+    its generation. See [camera casting](player.md#camera-casting) and [spell practice](#spell-practice).
   - Click the index, use Page Up / Down or press LT / RT. Moving past the end of a section also changes groups.
     The embedded form preserves its position across page switches. Raw key capture precedes all menu shortcuts.
   - Sliders step .05 (sensitivity .1 in .2–3). The keys are ↑ ↓ to move and ← → to adjust; Enter starts a key
@@ -661,3 +665,21 @@ chapters, round-trips the save and checks the chart focus. Also run `test_touch.
 ## Field chart
 
 [Island routes and chart controls](wayfinding.md) describes the height contours, ink trails, sighting emblems, cursor zoom and saved destination. The destination uses its own HUD layer and hides during a duel.
+
+## Spell practice
+
+Open the last camera casting row to enter the floating range. Desktops without a camera adapter
+expose the keyboard range under movement. The camera is optional. With it off, use left and right
+to turn and hold Space to charge. Release Space to shoot. R resets practice and Esc returns to
+the same settings page. Loss of focus cancels a hold.
+
+`hand_range.gd` runs above settings in the modal stack. `hand_stage.gd` owns a separate 3D world,
+a stationary copy of the active outfit, a camera and nine floating targets across a 72° arc.
+The player stays at the original location. Practice never invokes live spell dispatch, changes
+mana, writes a score to the save or advances a quest. The guide moves to the lower right.
+
+Only height is assisted. Each release projects the chosen heading onto the nearest target plane.
+The projectile travels at 39 units per second and checks the moving disk on arrival. A centre hit
+scores 100 and an outer hit scores 50. A 0.9 s charge extends the valid radius by 25% and adds 40.
+Successive hits add 5 per step up to a 50-point bonus. Misses break the chain. Hold a V to repeat
+every 340 ms. See `tests/test_handcast.gd` for score, suspension and isolation checks.

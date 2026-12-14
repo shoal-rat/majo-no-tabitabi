@@ -9,6 +9,9 @@ const INK := Color("#224f56")
 var _stage := ""
 var _status: Label
 var _title: Label
+var _mirror: TextureRect
+var _dial: Control
+var _angle := 0.0
 
 
 static func draw_hand(ci: Control, c: Vector2, kind: int, k: float, tint: Color) -> void:
@@ -36,11 +39,11 @@ static func guide(parent: Control, inp) -> Control:
 	var box := U.drawer(parent, Rect2(), func(ci):
 		for i in 3:
 			var x: float = ci.size.x * (i + 0.5) / 3.0
-			draw_hand(ci, Vector2(x, 50), i, 1.2, INK)
+			draw_hand(ci, Vector2(x, 39), i, 1.03, INK)
 			if i > 0:
 				var a := Vector2(ci.size.x * i / 3.0, 24)
-				ci.draw_line(a, a + Vector2(0, 111), T.a(T.BRASS3, 0.35), 1, true)
-		ci.draw_line(Vector2(18, 159), Vector2(ci.size.x - 18, 159), T.a(T.BRASS3, 0.35)))
+				ci.draw_line(a, a + Vector2(0, 92), T.a(T.BRASS3, 0.35), 1, true)
+		ci.draw_line(Vector2(18, 133), Vector2(ci.size.x - 18, 133), T.a(T.BRASS3, 0.35)))
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	for i in 3:
 		for j in 2:
@@ -50,13 +53,13 @@ static func guide(parent: Control, inp) -> Control:
 			lb.anchor_left = i / 3.0
 			lb.anchor_right = (i + 1) / 3.0
 			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			lb.position.y = 119 if j else 89
+			lb.position.y = 96 if j else 68
 	var lock: Array = inp.bindings.get("lock", [])
 	var keys := {"key": inp.code_label("KeyT") if lock.size() > 0 and lock[0] == "Mouse1" and lock.has("KeyT") else inp.key_label("lock")}
 	for i in 3:
 		var key: String = ["keys", "privacy", "webHint" if OS.has_feature("web") else "macHint"][i]
 		var lb := U.tlabel(box, "client.hand." + key, keys, "body", 14, INK if i == 0 else T.INK2, 500)
-		lb.position = Vector2(24, 173 + 28 * i)
+		lb.position = Vector2(24, 140 + 25 * i)
 	return box
 
 
@@ -68,15 +71,50 @@ func _init() -> void:
 	_title.position = Vector2(77, 9)
 	_status = U.label(self, "", "body", 15, T.STAR, 500)
 	_status.position = Vector2(64, 31)
+	_mirror = TextureRect.new()
+	_mirror.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_mirror.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_mirror.mouse_filter = MOUSE_FILTER_IGNORE
+	_mirror.position = Vector2(6, 6)
+	_mirror.size = Vector2(231, 160)
+	_mirror.material = ShaderMaterial.new()
+	_mirror.material.shader = preload("res://ui/widgets/hand_mirror.gdshader")
+	add_child(_mirror)
+	_dial = U.drawer(self, Rect2(68, 56, 154, 7), _draw_dial)
+
+
+func _draw_dial(ci: Control) -> void:
+	ci.draw_line(Vector2(0, 3), Vector2(154, 3), T.a(GOLD, 0.54), 1.0, true)
+	ci.draw_line(Vector2(77, 0), Vector2(77, 6), GOLD, 1.0, true)
+	U.star(ci, Vector2(77 + _angle * 74, 3), 9, LIGHT)
 
 
 func refresh(hand, screen: Vector2, top: float) -> void:
 	visible = hand != null and hand.live
 	if not visible:
+		_mirror.texture = null
 		return
-	position = Vector2(screen.x - size.x - 22, maxf(202, top + 14))
+	var camera = hand.source
+	var show_picture: bool = camera.mirror and camera.texture != null
+	var extra := 170.0 if show_picture else 0.0
+	if _mirror.visible != show_picture or size.y != 68 + extra:
+		_mirror.visible = show_picture
+		size.y = 68 + extra
+		_title.position.y = extra + 8
+		_status.position.y = extra + 29
+		_dial.position.y = extra + 56
+		queue_redraw()
+	_mirror.texture = camera.texture if show_picture else null
+	if show_picture:
+		_mirror.material.set_shader_parameter("face", camera.face)
+		_mirror.material.set_shader_parameter("beauty", 0.0 if camera.beauty == 0 else (0.58 if camera.beauty == 1 else 0.93))
+	var next_angle: float = hand.bearing / deg_to_rad(48)
+	if absf(next_angle - _angle) > 0.002:
+		_angle = next_angle
+		_dial.queue_redraw()
+	position = Vector2(screen.x - size.x - 22, maxf(64, top + 14))
 	var next: String = hand.stage
-	if next == "draw":
+	if next == "draw" and not hand.training:
 		var spells = G.sys("spells")
 		if spells and spells.beaming:
 			next = "beam"
@@ -84,6 +122,7 @@ func refresh(hand, screen: Vector2, top: float) -> void:
 			next = "charm"
 	if _stage != next:
 		_stage = next
+		_mirror.material.set_shader_parameter("guide", next == "raise" or next == "prepare")
 		_title.text = G.t("client.hand.live")
 		_status.text = G.t("client.hand." + _stage)
 		queue_redraw()
@@ -98,5 +137,5 @@ func _draw() -> void:
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var closed := _stage in ["draw", "beam", "charm"]
 	var tint := LIGHT if closed or _stage in ["ready", "repeat"] else GOLD
-	draw_circle(Vector2(68, 18), 3.4, tint, true, -1, true)
-	draw_hand(self, Vector2(32, 32), 2 if _stage == "repeat" else (1 if closed else 0), 0.86, tint)
+	draw_circle(Vector2(68, size.y - 51), 3.4, tint, true, -1, true)
+	draw_hand(self, Vector2(32, size.y - 34), 2 if _stage == "repeat" else (1 if closed else 0), 0.86, tint)

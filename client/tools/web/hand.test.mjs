@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHandCamera,createRecognizer,Pose} from './hand.mjs';
+import {createHandCamera,createRecognizer,faceOval,Pose} from './hand.mjs';
 import {sample} from './hand.fixture.mjs';
 
 function calibrated() {
@@ -20,6 +20,24 @@ test('open palm, fist, split fingers across sizes, position, tilt and exposure',
             assert.equal(hand(pose,dx),want,pose+' '+scale+' '+angle);
         }
     }
+});
+
+test('roll follows the mirrored right hand and does not change the open gesture',()=>{
+    for (const angle of [-0.5,-0.36,-0.2,0,0.2,0.36,0.5]) {
+        const aim={}, read=createRecognizer(aim);
+        for(let i=0;i<15;i++) read(sample('empty'),i*100);
+        assert.equal(read(sample('palm',1,0,angle),1750), Pose.palm, 'open at '+angle);
+        assert.ok(Math.abs(aim.roll+angle*180/Math.PI)<6,'degrees '+aim.roll+' at '+angle);
+    }
+});
+
+test('preview estimate ignores flat backgrounds and locates a central oval',()=>{
+    const pixels=new Uint8ClampedArray(240*180*4);
+    assert.equal(faceOval(pixels,240,180),null);
+    for(let y=0;y<180;y++) for(let x=0;x<240;x++)
+        if (((x-132)/28)**2+((y-70)/36)**2<1) pixels.set([161,109,88,255],(y*240+x)*4);
+    const [x,y,w,h]=faceOval(pixels,240,180);
+    assert.ok(Math.abs(x-0.55)<0.02 && Math.abs(y-0.389)<0.02 && w>0.20 && h>0.32);
 });
 
 test('rejects motion elsewhere, a wall, lighting change and a lost hand',()=>{

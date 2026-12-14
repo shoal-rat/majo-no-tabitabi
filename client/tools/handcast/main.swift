@@ -1,16 +1,29 @@
-// Camera-only child of the Mac game. Frames and joints never cross the process boundary.
-// stdout carries one byte per fresh observation, stdin EOF ends the session even during consent.
+// Local child of the Mac game. Only the optional small mirror crosses the pipe.
+// Raw frames and joint positions never leave this process. Closing stdin ends capture.
 import AVFoundation
 import Foundation
 import Vision
+import CoreImage
 
 enum Pose: UInt8 {
     case absent, palm, fist, split, uncertain, preparing, denied, unavailable
 }
 
-func send(_ pose: Pose) {
-    var byte = pose.rawValue
-    _ = Darwin.write(STDOUT_FILENO, &byte, 1)
+// Header: pose, signed roll biased by 90, normalized face box, little-endian JPEG length.
+// The parent can receive partial packets. Every observation carries its own complete header.
+func send(_ pose: Pose, roll: Int = 0, face: CGRect = .zero, pixels: Data = Data()) {
+    func unit(_ value: CGFloat) -> UInt8 { UInt8(clamping: Int((value * 255).rounded())) }
+    let count = pixels.count < 65536 ? pixels.count : 0
+    var packet = Data([pose.rawValue, UInt8(clamping: roll + 90), unit(face.midX), unit(1 - face.midY),
+                       unit(face.width), unit(face.height), UInt8(count & 255), UInt8(count >> 8)])
+    if count > 0 { packet.append(pixels) }
+    FileHandle.standardOutput.write(packet)
+}
+
+func roll(_ wrist: CGPoint, _ a: CGPoint, _ b: CGPoint) -> Int {
+    let x = wrist.x - (a.x + b.x) * 0.5
+    let y = (a.y + b.y) * 0.5 - wrist.y
+    return Int((atan2(x, max(1, y)) * 180 / .pi).rounded())
 }
 
 func distance(_ p: CGPoint, _ q: CGPoint) -> CGFloat { hypot(p.x - q.x, p.y - q.y) }
@@ -39,7 +52,30 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
     let queue = DispatchQueue(label: "journey.hands")
     let request = VNDetectHumanHandPoseRequest()
+    private let faces = VNDetectFaceRectanglesRequest()
+    private lazy var renderer = CIContext(options: [.cacheIntermediates: false])
+    private var face = CGRect.zero
+    private var lastFace: Double = -1
+    private var lastMirror: Double = -1
+    var mirror = false
+    var retouch = false
     var last: Double = 0
+
+    func preview(_ image: CVPixelBuffer, _ now: Double) -> Data {
+        guard mirror, now - lastMirror > 0.075 else { return Data() }
+        lastMirror = now
+        let src = CIImage(cvPixelBuffer: image)
+        let scale = min(240 / src.extent.width, 180 / src.extent.height)
+        let small = src.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        if retouch && now - lastFace > 0.32 {
+            lastFace = now
+            try? VNImageRequestHandler(ciImage: small, orientation: .up).perform([faces])
+            face = faces.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width })?.boundingBox ?? .zero
+        }
+        let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
+        return renderer.jpegRepresentation(of: small, colorSpace: CGColorSpaceCreateDeviceRGB(),
+                                            options: [quality: 0.73]) ?? Data()
+    }
 
     func start() {
         guard let device = AVCaptureDevice.default(for: .video),
@@ -67,22 +103,24 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let now = ProcessInfo.processInfo.systemUptime
         guard now - last >= 0.055, let image = CMSampleBufferGetImageBuffer(buffer) else { return }
         last = now
+        let frame = preview(image, now)
+        func report(_ pose: Pose, _ degrees: Int = 0) { send(pose, roll: degrees, face: face, pixels: frame) }
         do {
             try VNImageRequestHandler(cvPixelBuffer: image, orientation: .up).perform([request])
-            guard let hand = request.results?.first else { send(.absent); return }
+            guard let hand = request.results?.first else { report(.absent); return }
             let points = try hand.recognizedPoints(.all)
             let width = CGFloat(CVPixelBufferGetWidth(image)), height = CGFloat(CVPixelBufferGetHeight(image))
             func point(_ name: VNHumanHandPoseObservation.JointName) -> CGPoint? {
                 guard let p = points[name], p.confidence >= 0.38 else { return nil }
                 return CGPoint(x: p.x * width, y: p.y * height)
             }
-            guard let wrist = point(.wrist), wrist.x < width * 0.57 else { send(.absent); return }
+            guard let wrist = point(.wrist), wrist.x < width * 0.57 else { report(.absent); return }
             let knuckles = [.indexMCP, .middleMCP, .ringMCP, .littleMCP].compactMap(point)
             let joints = [.indexPIP, .middlePIP, .ringPIP, .littlePIP].compactMap(point)
             let tips = [.indexTip, .middleTip, .ringTip, .littleTip].compactMap(point)
-            guard knuckles.count == 4, joints.count == 4, tips.count == 4 else { send(.uncertain); return }
-            send(classify(wrist, knuckles, joints, tips))
-        } catch { send(.uncertain) }
+            guard knuckles.count == 4, joints.count == 4, tips.count == 4 else { report(.uncertain); return }
+            report(classify(wrist, knuckles, joints, tips), roll(wrist, knuckles[1], knuckles[2]))
+        } catch { report(.uncertain) }
     }
 }
 
@@ -91,6 +129,8 @@ if CommandLine.arguments.dropFirst() == ["--self-test"] {
     let wrist = CGPoint(x: 70, y: 10)
     func row(_ y: CGFloat) -> [CGPoint] { [40, 60, 80, 100].map { CGPoint(x: CGFloat($0), y: y) } }
     let base = row(90), joints = row(120), tips = row(159), closed = row(82)
+    precondition(roll(wrist, CGPoint(x: 38, y: 80), CGPoint(x: 46, y: 80)) > 15)
+    precondition(roll(wrist, CGPoint(x: 94, y: 80), CGPoint(x: 106, y: 80)) < -15)
     send(classify(wrist, base, joints, tips))
     send(classify(wrist, base, joints, closed))
     send(classify(wrist, base, joints, [CGPoint(x: 20, y: 155), tips[1], closed[2], closed[3]]))
@@ -98,13 +138,16 @@ if CommandLine.arguments.dropFirst() == ["--self-test"] {
     exit(0)
 }
 
-guard CommandLine.arguments.dropFirst() == ["--camera"], isatty(STDIN_FILENO) == 0,
-      getchar() == 1 else { exit(0) }
+guard CommandLine.arguments.dropFirst() == ["--camera"], isatty(STDIN_FILENO) == 0 else { exit(0) }
+let mode = getchar()
+guard (1...3).contains(mode) else { exit(0) }
 DispatchQueue.global().async {
     _ = getchar()  // A stop byte or a closed parent pipe revokes the whole capture process.
     exit(0)
 }
 let camera = Camera()
+camera.mirror = mode >= 2
+camera.retouch = mode == 3
 AVCaptureDevice.requestAccess(for: .video) { granted in
     if granted { camera.start() }
     else { send(.denied) }
