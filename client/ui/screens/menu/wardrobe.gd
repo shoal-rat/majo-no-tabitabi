@@ -369,6 +369,10 @@ func _lay() -> void:
 	note.size = Vector2(size.x, 18)
 
 
+func input_changed() -> void:
+	_paint()
+
+
 func _paint() -> void:
 	var w := _worn()
 	var touch := ui.touch != null

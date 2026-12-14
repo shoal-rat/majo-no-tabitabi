@@ -86,6 +86,7 @@ var _vmy := 0.0
 var _look := Vector2.ZERO
 var _headless := false
 var _pad := -1
+var _pad_hints := {}
 var _motor_until := 0
 var _motor_rank := 0
 
@@ -180,11 +181,15 @@ func held(action: String) -> bool:
 
 
 func pressed(action: String) -> bool:
+	# B cancels the spell wheel. Its gameplay edge must not also start a dodge.
 	if not _ok(action) or _consumed.has(action):
 		return false
-	if (_vpressed if Engine.is_in_physics_frame() else _vframe_down).has(action):
-		return true
-	return InputMap.has_action(action) and Input.is_action_just_pressed(action)
+	var edge: bool = (_vpressed if Engine.is_in_physics_frame() else _vframe_down).has(action) or (InputMap.has_action(action) and Input.is_action_just_pressed(action))
+	if edge and (action == "dodge" or action.begins_with("el")):
+		var ui = G.sys("ui")
+		if ui and ui.get("wheel_open") == true:
+			return false
+	return edge
 
 
 func released(action: String) -> bool:
@@ -208,8 +213,15 @@ func take_look() -> Vector2:
 	return v
 
 
+# The interaction and quest systems ask gameplay for their labels, even when the UI owns the active hints.
+func set_pad_hints(labels: Dictionary) -> void:
+	_pad_hints = labels
+
+
 ## Human-readable label of an action's first key ("E", "Shift" …): the locale key core.key.<code> when there is one.
 func key_label(action: String) -> String:
+	if _pad_hints.has(action):
+		return _pad_hints[action]
 	if touch and G.has_text("ui.touch.key." + action):
 		return G.t("ui.touch.key." + action)
 	var list: Array = bindings.get(action, [])
@@ -262,6 +274,9 @@ func _process(dt: float) -> void:
 	_vframe_pend = {}
 	_vframe_upend = {}
 	if G.mode != "play" or _headless:
+		return
+	var ui = G.sys("ui")
+	if (ui and ui.get("wheel_open") == true) or held("wheel"):
 		return
 	var st := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 	if st != Vector2.ZERO:
@@ -558,6 +573,8 @@ static func code_event(c: String) -> InputEvent:
 			"NumpadEnter": code = KEY_KP_ENTER
 			"Backspace": code = KEY_BACKSPACE
 			"Tab": code = KEY_TAB
+			"PageUp": code = KEY_PAGEUP
+			"PageDown": code = KEY_PAGEDOWN
 			"Backquote": code = KEY_QUOTELEFT
 			"Minus": code = KEY_MINUS
 			"Equal": code = KEY_EQUAL

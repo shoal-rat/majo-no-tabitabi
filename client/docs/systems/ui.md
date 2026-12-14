@@ -56,6 +56,11 @@ the web's `late()` does. While playing with no modal open, it gives the map pain
 - **Rebinding.** `rebind(action, code)` gives the key to the action and swaps it with its previous owner. It returns
   that owner, or "same" when nothing changed. `reset_keys()` restores the web defaults. Key labels (`key_label`,
   `key_labels`, `code_label`) come from `core.key.*`.
+- **Gamepad.** UI edges and held states live separately from keyboard capture. They share the keyboard repeat
+  timer (360 ms delay, 85 ms repeat). The left stick crosses a .58 threshold to engage and .36 to release.
+  Resolve its dominant axis once per frame to avoid changing a slider during diagonal navigation. Only the
+  physical left D-pad button opens the spell wheel. Device changes refresh prompts without reconstructing the
+  modal. On focus loss or pad disconnection, discard stale input and cancel an active wheel.
 - **Settings.** `mv_settings.gd` holds every web setting with its default: master / music / sfx, sens, invertY,
   quality, look, display, vsync, shake, cinematic, hints, sprintMode, keys. `set_value` applies window mode and vsync
   at once. Values live in memory until a save system stores them (`settings.data`).
@@ -70,7 +75,8 @@ awaitable. They return the choice index, or -1 for a plain line.
 - **Typing.** 34 characters a second (`ui.layout.typeSpeed`), with a .13 s pause after 。！？，…
 - **Narration.** No portrait, ruled lines and a flourish.
 - **Keys.** The first confirm (Space / Enter / E / click) completes the line; the second one advances. A star bobs
-  at the bottom right when the line is done.
+  at the bottom right when the line is done. A click inside the text card consumes its confirm edge once.
+  When choices are up, clicking outside the replies leaves the choice pending.
 - **Choices.** Pills with the `choice` / `choice_sel` skins and a coin number. They are right-aligned at 50% + 410u,
   200u from the bottom, and come in staggered by .06 s. Pick with ↑ ↓ + confirm, digits 1–9 or the mouse.
 - **Mode.** A conversation sets `G.mode` to "talk" and restores "play" when it ends.
@@ -79,16 +85,19 @@ awaitable. They return the choice index, or -1 for a plain line.
 
 Port of `src/ui/panels.js`.
 
-- **Settings form.** Two balanced columns, 40u rows with a 52u gap and a rule between them. Sections: sound,
+- **Settings form.** A fixed section index beside a scrolling panel with 48u rows. Choose sound,
   view, picture (quality from `data/quality.json` with its note, look, display, vsync, shake, cinematic, hints),
-  keys (every rebindable action plus reset) and movement (sprint hold / toggle).
+  keys (every rebindable action plus reset) and movement (sprint hold / toggle). On touch, screen controls replace the keyboard groups.
+  - Click the index, use Page Up / Down or press LT / RT. Moving past the end of a section also changes groups.
+    The embedded form preserves its position across page switches. Raw key capture precedes all menu shortcuts.
   - Sliders step .05 (sensitivity .1 in .2–3). The keys are ↑ ↓ to move and ← → to adjust; Enter starts a key
     capture.
   - The capture swallows the next key; Esc cancels it. Mouse buttons count only after .25 s, so the click that
     started the capture does not end it. A key that is taken asks through the confirm box (`ui.settings.keyTaken*`).
   - The pause grimoire embeds the same form (`embed_settings(host)`, `settings_input()`).
 - **Controls table.** Four groups (move, fight, spell, misc) in two columns. Live keycaps sit right-aligned in 132u
-  with "/" between alternatives, so rebound keys show.
+  with "/" between alternatives, so rebound keys show. Gamepad input swaps in button and stick hints.
+  On touch, three groups of 39u rows fit the full guide, including the journal tap and look gesture.
 - **Sheet.** `open_sheet("settings" | "controls")`, awaitable. A 1000u parchment card at most 640u tall, under a
   radial veil (rgba(10,14,32,.42) → rgba(4,6,16,.8)) and the backdrop blur. It has a seal, a 26u title, an ink rule,
   a close cross, the body, and a footer with the hint line and a back button. It fades in over .24 s, scales from
@@ -103,7 +112,8 @@ Port of the web title screen (`index.template.html` #title + `src/ui/title.js`).
 - **Name.** 92u with a gradient fill and a shadow copy. The sheen runs every 9 s. Under it: the 430×22u gradient
   flourish and the tagline with a 44u rule.
 - **Menu.** Continue (with the save's place and play time), new journey, settings, controls. Items are left
-  aligned, 330×48u minimum, with a brass wash, an underline and a star on the current one.
+  aligned, 358×53u minimum. A star and a teal wash mark the current choice. The save caption shares the
+  continue button's click area. A compass rose above the title echoes the chart.
 - **Footer and status.** The key hint line, the version plus `client.title.edition`, and the load line (text plus a
   300×2u bar) while the world streams in.
 - **API.** `show_title({has_save, save_info, ready})` returns "continue" | "new". It queues the pick until the world
@@ -200,6 +210,14 @@ controls, sheet-settings, rebind, confirm, coach, learn, ending, credits, shop, 
 - the pause grimoire opening and closing;
 - the title resolving "new".
 
+Run the input regression from the client directory with
+`tools/godot.sh --headless --fixed-fps 60 --path . -s res://tests/runner.gd -- --nosave --only=test_travel_ui`.
+The desktop run feeds key, mouse and synthetic controller events. It checks immediate tab changes, guide
+return, key capture, joystick hysteresis, map control, equipment, wheel cancellation, disconnect, dialogue and
+overlapping markers. Append `--android-preview` for the touch path, including a drag starting over the objective.
+For teardown checks, capture controls, settings, confirm and shop back to back in one gallery batch.
+The UI discards modal callbacks on rebuild and exit without triggering any pending choice.
+
 ## HUD, combat overlays, ceremonies, pause grimoire
 
 ### In-play HUD, stamina ring and spell wheel (ui/screens/hud.gd + hud/*.gd, stamina.gd, wheel.gd)
@@ -225,8 +243,8 @@ objective card, struggle and prompt stay. Under the letterbox (`stage.letterboxe
 the wheel is open, the crosshair, pins and prompt hide (.15 s). Marker names yield (.4 s) while stage's place card is
 up (`stage.ban_t >= 0`, web --mv-yield). Idle timers:
 - vitals rest after 4 s whole and out of a fight
-- hints rest after 12 s (opacity .28 over .8 s)
-- the objective card rests after 14 s
+- hints rest after 12 s (opacity .64) and disappear under the spell wheel
+- the objective card folds after 14 s, or after 2.5 s in a fight
 - the dial rests after 9 s without a swap, a charge or a fight (opacity .62 over .8 s)
 
 **Vitals crest (`crest.gd`).** A 96u crest at (22,16). It has a 66u brass astrolabe behind it.
@@ -237,24 +255,27 @@ up (`stage.ban_t >= 0`, web --mv-yield). Idle timers:
     life the fill pulses (.7 s) and the number turns #ffb0a6.
 - Orb and sky: the orb MvBox (54u) holds a clipped sky. The moon slides over the sun by veil: offset k·(21,−9) with
   k = 1 − veil.
-- Numbers at x 104: hp display 700 22u #fff4ef, with "/ max" 600 9u brass .62 on the same baseline. Mana: a 7u star
-  and 600 13u #cfe3ff.
-- Status chips: at y 44, using the `status` skin with the element's ring colour, a 13u icon and core.status.* 600
+- Numbers at x 104: hp display 700 22u #fff4ef, with "/ max" 600 13u brass on the same baseline. Mana: a 7u star
+  and 600 16u #cfe3ff. A fading night wash behind the figures protects contrast over sky.
+- Status chips: at y 48, using the `status` skin with the element's ring colour, a 13u icon and core.status.* 600
   11.5u .08em. They pop in over .25 s.
-- Rest: opacity .5, and the numbers fade and slide −6u over .6 s.
+- Rest: opacity .72, and the numbers fade and slide −6u over .6 s.
 
 **Compass (`compass.gd`).** A 476×40 nine-sliced ribbon at the top centre with a 400u window.
 - Scale: 2.4u per degree, a tick every 15°, a star every 45°.
 - Cardinals: ui.compass.n/e/s/w, display 700 15.5u; north is #ffa597. The edges fade over 10 %.
 - Needle: a 12u star at the top and an 8×6u caret below.
 - Heading: atan2(fwd.x, −fwd.z) of the camera, the same as three.js.
-- Marker coins: 20u, at ±78° at most, alpha .5 at the edge.
+- Marker coins sit below the scale and yield to the boss bar. Coins closer than 22u share a bearing,
+  prioritising a focused objective and then tracked markers. Clamp to ±78° with alpha .5 at the edge.
 
 **Pins (`pins.gd`).** `set_markers(list, layer)` replaces one layer ("main" quests, "race" rings …).
 - Entries: {id, pos (Vector3), kind, name, color, track, range, icon}. Missing ids get "layer:i".
 - Each pin: a 30u glass coin with a rim and glow in the kind's colour, the kind icon 16u, the name 600 16u .06em
   above, and the steps below. Steps use ui.hud.dist, rounded to tens past 100 and refreshed every 8 frames.
 - Kinds use the web KIND_ICON / KIND_COLOR tables.
+- Reuse the occupied positions each frame. Move overlapping off-screen arrows along the edge without changing
+  the arrow angle. A world marker stays attached to its point and yields when a higher-priority marker covers it.
 - Tracked pins (quest | boss | track) stay on screen:
   - Off screen: clamped inside the frame (|nx| < .9, −.72 < ny < .82) with a 48u edge arrow.
   - Behind the camera: projected from the view direction, pushed below the centre.
@@ -306,13 +327,12 @@ up (`stage.ban_t >= 0`, web --mv-yield). Idle timers:
 - Prompt: `prompt("E  调查")`. Text matching `^(\S{1,6})\s{2,}(.+)$` splits into a 32u medal keycap and the text
   (parch pill, 700 15.5u .06em ink). Placed at bottom 150u; it fades and rises 8u over .18 s. "" hides it.
 - Tracker: `set_tracker({title, objective, progress})`, where progress is "a/b" | 0..1 | {n, max}, as the web.
-  - Card: 290u at top 58, right 22, `tracker` skin with a wine bookmark. Title 700 15.5u ink, wrapped at 238u;
-    objective body 15u/1.5 ink2; a 256×4u bar (brass3 → brass).
-  - Animation: slides 12u in over .4 s; a changed objective flashes the out ring (1 s). After 14 s out of a fight it
-    folds to the title (.5 s, alpha .82).
-  - Its rect is shared with the pins.
+  - A 310u panel at y 58, 22u from the right edge (123u on touch). A gold 17u heading and ivory 16u body
+    sit above a mint progress bar. The journal key reflects the live binding.
+  - The card slides in 12u over .4 s. A changed objective flashes the rim. It folds to the title in .5 s.
+    Pins avoid its bounds. A tap inside the card opens the journal. Drags past 14u retain camera control.
 - Purse: a 28u glass chip at the top right, with a 20u coin, the stardust number counting up, and a 1.16 bump.
-- Hints: bottom-left rows of keycap + body 13.5u .06em with a halo (attack / cast / dodge / broom / wheel …). They
+- Hints: the bottom-left night panel uses 15u text and switches to two columns for four or more actions. Hints
   follow settings "hints" and the abilities the player has. There is also a ride chip (broom | wings + ui.hud.broom |
   glide). Key labels come from `ui.input.key_label` and are rebuilt in `relabel()`.
 
@@ -333,7 +353,8 @@ up (`stage.ban_t >= 0`, web --mv-yield). Idle timers:
     slot grows ×1.18 in .14 s with its element's ring.
   - Needle: an 18u star at r 117.
   - Middle: a faint 140u glyph, the name 600 30u .12em, and the forms with mana costs (or the locked text).
-  - Hint: ui.wheel.hint via U.hint_line.
+  - Hints follow the active device. With the D-pad held left, the right stick controls the needle and camera
+    look pauses. B or Esc cancels and waits for release before reopening.
 - Picking:
   - Mouse motion moves a virtual stick. When the mouse is captured, relative motion is integrated with a limit of
     150; otherwise the mouse is read from the centre.
@@ -483,7 +504,7 @@ is a Control with `setup(ui, menu)`, `show_page()`, `render()`, `keys(inp)` and 
 **API.** `menu.open(tab)` takes "" (the last page, the map at first), map, journal, notes, wilds, spells, items,
 wardrobe or settings; notes and wilds open the journal in that mode. The menu also has `close()`, `is_open`,
 `select(id)`, `step(±1)`, `refresh()`, `relabel()` and `gallery(scene)`. Opening enters menu mode and pushes a
-modal. Closing pops it and leaves menu mode after the .24 s fade.
+modal. Closing pops it and resumes play immediately while the sheet fades.
 
 **Data.** Pages read `ui.providers.<journal|map_markers|items|lore|spells|outfits>` (a Callable or an Array). Without
 one they read the save state and `G.data`; the gallery uses `ui.model.sample`.
@@ -492,14 +513,17 @@ one they read the save state and `G.data`; the gallery uses `ui.model.sample`.
 - Backdrop: the backdrop blur, then the radial veil (a click on it closes the menu).
 - Sheet: a 1180×660 night sheet with the night filigree (inset 4, 16u).
 - Open: rises 8u and scales from .985 over .3 s; close fades .24 s.
-- Header: a 32u seal, then the place (15u) and play time (12u ink .62). Tabs are 16u .14em at .55 opacity, .85 on
-  hover and brass2 when current, with an underline and a star.
+- The header contains the pause seal, location, elapsed time, six 48u tabs, controls guide and close button.
+  The selected tab has a pale gold face and ink text. Keyboard shortcuts appear on each tab.
 - Body: Rect(34, 95, 1112, 498) on flat paper with the paper filigree (inset 5, 22u). Panes fade .25 s and
   rise 6u.
 - Ribbon: 18×36u at right 64, top −14.
-- Foot: resume and quit buttons (14.5u night) and the hint row (12.5u rgba(255,247,232,.62)).
-- Keys: Q / E or Tab switch tabs, Esc closes, M / J / B jump to their pages. Input is ignored for .18 s after
-  opening. Every control also works with the mouse.
+- Resume and quit sit beside 13u hints. Tab or Y focuses these buttons. Esc or B closes the menu.
+- Q / E, LB / RB and scrolling over a tab turn the page. Digits 1–6 select a tab directly. M / J / B still use
+  the player's actual bindings. Consume the opening press once so the following frame accepts new input.
+  F1, clicking the left stick or tapping the question mark opens the controls guide over the current page.
+- On the map, keyboard panning displays a centre crosshair. F places a destination and X clears it. On a
+  gamepad, use X and right-stick click respectively, triggers to zoom and A to return to the player.
 - Quit: asks through the confirm box, saves, fades and returns to the title (`G.restart()` when core has it, else
   the scene reloads).
 
@@ -561,16 +585,18 @@ print; one she lacks is a dashed outline with the name in ink3. Names are balanc
 - Notes and wilds: rows and details as on the web.
 
 **Spells.** A 440u split. A four-column grid of the 8 element orbs plus a seven-column arts row. Levels show as
-pips with the held seal (20u); forms and costs are in #3d6fa8.
+pips with the held seal (20u). Opening the page focuses the equipped element. A button or confirm equips
+another learned element through `spells.select`. Locked elements and arts are for inspection only.
 
 **Items.** A 400u split with four columns of square tiles (radial ivory, 36u icons). The detail has a 96u coin.
-Eat / use calls `gameplay.use_item` when it exists.
+Eat / use calls `gameplay.use_item` when it exists. In both grids the selection stays put when the pointer
+crosses other tiles on its way to a detail action.
 
 **Wardrobe.** Four arched cards, (W − 20 − 54) / 4 wide, or / 4.35 when there are more than four. Each has its
 painted `ui_outfit_<id>.webp` and a 21u name (.16em). The worn one gets a badge; the selected one lifts 3u; a
 locked card shakes. Wearing goes through `player.set_outfit` (a refusal shows a toast).
 
-**Settings tab.** Embeds the panels' settings form each time the tab opens. While a key capture runs, every key goes
+**Settings tab.** Reuses the embedded settings form when returning to the tab. While a key capture runs, every key goes
 to it.
 
 **Gaps.**

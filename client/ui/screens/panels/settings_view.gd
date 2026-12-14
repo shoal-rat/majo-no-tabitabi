@@ -1,7 +1,7 @@
 extends Control
-## The settings form (web panels.js createSettings): two columns of sections on parchment, rows of sliders, on/off and
+## The settings form: fixed section index and scrolling parchment, rows of sliders, on/off and
 ## choice pills, and the key list (rebinding with a swap when the key is taken). Keyboard: ↑ ↓ choose a row, ← → change
-## it, Enter / Space act; mouse: hover selects, click / drag change. The owner calls keys() each frame while it has focus.
+## it, Enter / Space act; PgUp / PgDn switch sections, click / drag change. The owner calls keys() each frame while it has focus.
 ## Desktop rows the web lacks: display mode (window / fullscreen) and vsync, in the picture section.
 
 const T = preload("res://ui/theme/mv_tok.gd")
@@ -9,9 +9,8 @@ const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
 const MvInput = preload("res://systems/ui/mv_input.gd")
 
-const ROW_H := 40.0
-const GAP := 52.0
-const PAD := Vector2(6, 4)
+const ROW_H := 48.0
+const TRACK := 238.0
 const LINE_C := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.22)
 
 var ui
@@ -25,8 +24,12 @@ var _took_t := -9.0
 var _boot_quality := ""
 var _note: Label
 var _pulse := 0.0
-var _secs: Array = []       # [{head: Control, rows: [def], h}]
-var _rule_x := -1.0
+var _secs: Array = []
+var section := 0
+var rail: Control
+var landscape: Control
+var heading: Label
+var detail: Label
 var _built := false
 
 
@@ -41,11 +44,13 @@ func _init(u) -> void:
 	content = Control.new()
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(content)
-	var rule := U.drawer(content, Rect2(), func(ci):
-		if _rule_x >= 0.0:
-			ci.draw_rect(Rect2(_rule_x, 0, 1, ci.size.y), LINE_C))
-	rule.name = "colrule"
-	rule.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rail = U.drawer(self, Rect2(), func(ci):
+		ci.draw_rect(Rect2(ci.size.x - 1, 0, 1, ci.size.y), LINE_C))
+	heading = U.label(self, "", "display", 23, T.INK, 700, 0.1)
+	heading.position = Vector2(247, 0)
+	detail = U.label(self, "", "body", 14, T.INK2, 400, 0.04)
+	detail.position = Vector2(248, 36)
+	landscape = U.drawer(self, Rect2(), _landscape)
 	_boot_quality = str(_val("quality"))
 	resized.connect(_layout)
 	render()
@@ -119,16 +124,18 @@ func _slider(k: String, label: String, mn: float, mx: float, step: float, fmt: C
 # build
 
 func render() -> void:
-	for c in content.get_children():
-		if c.name != "colrule":
-			content.remove_child(c)
-			c.queue_free()
+	for parent in [content, rail]:
+		for child in parent.get_children():
+			parent.remove_child(child)
+			child.queue_free()
+	capturing = null
 	defs.clear()
 	_secs.clear()
 	_note = null
 	for sec in _sections():
-		var s := {"rows": [], "head": _head(sec.head)}
+		var s := {"rows": [], "btn": _section_button(sec.head, _secs.size()), "key": sec.head, "first": defs.size()}
 		for d in sec.rows:
+			d.section = _secs.size()
 			_row(d)
 			s.rows.append(d)
 			defs.append(d)
@@ -139,18 +146,6 @@ func render() -> void:
 	_built = true
 	_layout()
 	paint()
-
-
-func _head(key: String) -> Control:
-	var h := Control.new()
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(h)
-	var l := U.tlabel(h, key, {}, "display", 14, T.BRASS3, 600, 0.24, false, 1.0)
-	l.name = "l"
-	var line := U.drawer(h, Rect2(), func(ci):
-		U.hgrad(ci, Rect2(0, 0, ci.size.x, 1), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.5), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.0)))
-	line.name = "line"
-	return h
 
 
 func _row(d: Dictionary) -> void:
@@ -164,29 +159,31 @@ func _row(d: Dictionary) -> void:
 	var bg := U.drawer(r, Rect2(), func(ci): _draw_row_bg(ci, d))
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	d.bg = bg
-	d.lb = U.tlabel(r, d.label, {}, "body", 15, T.INK, 400, 0.06, false, 1.3)
+	d.lb = U.tlabel(r, d.label, {}, "body", 16, T.INK, 400, 0.06, false, 1.3)
 	var idx := defs.size()
 	r.mouse_entered.connect(func():
 		d.hover = true
-		bg.queue_redraw()
-		if sel != idx:
-			set_sel(idx))
+		bg.queue_redraw())
+	r.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and capturing == null:
+			set_sel(idx, true, false))
 	r.mouse_exited.connect(func(): d.hover = false; bg.queue_redraw())
 	match d.type:
 		"slider":
 			var trk := Control.new()
 			trk.mouse_filter = Control.MOUSE_FILTER_STOP
-			trk.size = Vector2(168, 22)
+			trk.size = Vector2(TRACK, 38)
 			r.add_child(trk)
 			d.trk = trk
-			MvBox.make(trk, "track", Rect2(0, 9, 168, 4))
-			d.fil = MvBox.make(trk, "track_fill", Rect2(0, 9, 0, 4))
-			d.knob = MvBox.make(trk, "knob", Rect2(0, 3, 16, 16))
+			MvBox.make(trk, "track", Rect2(0, 17, TRACK, 4))
+			d.fil = MvBox.make(trk, "track_fill", Rect2(0, 17, 0, 4))
+			d.knob = MvBox.make(trk, "knob", Rect2(0, 11, 16, 16))
 			d.val = U.label(r, "", "display", 13.5, T.INK2, 600, 0.0, false, 1.0)
 			d.val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			trk.gui_input.connect(func(e):
 				if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 					if e.pressed:
+						set_sel(idx, true, false)
 						d.drag = true
 						_slide_at(d, e.position.x)
 					else:
@@ -218,7 +215,7 @@ func _row(d: Dictionary) -> void:
 				r.add_child(n)
 				var on_bg := MvBox.make(n, "opt_on")
 				on_bg.name = "on"
-				var l := U.tlabel(n, op.l, {}, "display", 13.5, T.INK3, 600, 0.06, false, 1.5)
+				var l := U.tlabel(n, op.l, {}, "display", 15, T.INK3, 600, 0.06, false, 1.5)
 				l.name = "l"
 				var v = op.v
 				n.mouse_entered.connect(func(): n.set_meta("hov", true); _paint_opts(d))
@@ -227,6 +224,7 @@ func _row(d: Dictionary) -> void:
 					if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 						n.accept_event()
 						_sfx("ui_select", 0.6)
+						set_sel(idx, true, false)
 						write(d.k, v))
 				d.vals.append(v)
 				d.opt_nodes.append(n)
@@ -237,7 +235,8 @@ func _row(d: Dictionary) -> void:
 
 func _draw_row_bg(ci: Control, d: Dictionary) -> void:
 	var on: bool = defs.find(d) == sel
-	var a := 0.12 if on else (0.06 if d.hover else 0.0)
+	ci.draw_rect(Rect2(18, ci.size.y - 1, ci.size.x - 36, 1), LINE_C)
+	var a := 0.15 if on else (0.06 if d.hover else 0.0)
 	if a > 0.0:
 		var sb := _sb(a)
 		ci.draw_style_box(sb, Rect2(Vector2.ZERO, ci.size))
@@ -252,7 +251,7 @@ var _sbs := {}
 func _sb(a: float) -> StyleBoxFlat:
 	if not _sbs.has(a):
 		var s := StyleBoxFlat.new()
-		s.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, a)
+		s.bg_color = Color(0.08, 0.41, 0.43, a)
 		s.set_corner_radius_all(4)
 		s.anti_aliasing = true
 		_sbs[a] = s
@@ -260,77 +259,113 @@ func _sb(a: float) -> StyleBoxFlat:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# layout: CSS columns 2 with unbreakable sections, column gap 52u and a hairline rule
+# A fixed index keeps the other sections reachable while the binding list scrolls.
+const HELP := {
+	"ui.settings.sound": "client.ui.sound", "ui.settings.view": "client.ui.view",
+	"ui.settings.picture": "client.ui.picture", "ui.settings.keys": "client.ui.keys",
+	"ui.settings.movement": "client.ui.movement", "ui.touch.set.head": "client.ui.touch",
+}
 
-func _sec_h(s: Dictionary) -> float:
-	var h := 6.0 + 14.0 + 10.0
-	for d in s.rows:
-		h += ROW_H
-		if d.has("note_node"):
-			h += 20.0
-	return h + 18.0
+
+func _section_button(key: String, idx: int) -> Control:
+	var btn := U.drawer(rail, Rect2(0, idx * 59 + 8, 205, 51), func(ci):
+		var active := section == idx
+		if active:
+			U.hgrad(ci, Rect2(Vector2.ZERO, ci.size), Color("#18314a"), Color("#285456"))
+			ci.draw_rect(Rect2(0, 0, 4, ci.size.y), T.BRASS)
+			U.star(ci, Vector2(ci.size.x - 22, 25), 13, T.BRASS2)
+		elif ci.get_meta("hover", false):
+			ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color("#bd954628"))
+		else:
+			ci.draw_rect(Rect2(10, 50, ci.size.x - 20, 1), LINE_C))
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.mouse_entered.connect(func(): btn.set_meta("hover", true); btn.queue_redraw())
+	btn.mouse_exited.connect(func(): btn.set_meta("hover", false); btn.queue_redraw())
+	btn.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			btn.accept_event()
+			if capturing == null:
+				set_sel(_secs[idx].first))
+	var nr := U.label(btn, "%02d" % (idx + 1), "display", 14, T.BRASS3, 600)
+	nr.name = "nr"
+	nr.position = Vector2(17, 15)
+	var name_lb := U.tlabel(btn, key, {}, "display", 17, T.INK, 600, 0.1)
+	name_lb.name = "title"
+	name_lb.position = Vector2(56, 12)
+	return btn
 
 
 func _layout() -> void:
-	if not _built or size.x <= 0:
+	if not _built or size.x <= 0 or defs.is_empty():
 		return
-	var W := size.x - 10.0      # leave the thin scrollbar room
-	var cw := (W - PAD.x * 2.0 - GAP) * 0.5
-	# the shortest column height that fits every section in two columns, in order
-	var total := 0.0
-	var tallest := 0.0
-	for s in _secs:
-		total += _sec_h(s)
-		tallest = maxf(tallest, _sec_h(s))
-	var H := maxf(tallest, total * 0.5)
-	var split := _secs.size()
-	while true:
-		var acc := 0.0
-		split = _secs.size()
-		var ok := true
-		for i in _secs.size():
-			var h := _sec_h(_secs[i])
-			if acc + h > H + 0.5:
-				split = i
-				break
-			acc += h
-		var rest := 0.0
-		for i in range(split, _secs.size()):
-			rest += _sec_h(_secs[i])
-		if rest <= H + 0.5:
-			break
-		H += 8.0
-	var y := PAD.y
-	var x := PAD.x
+	section = defs[sel].section
+	var x := 244.0
+	scroll.offset_left = x
+	scroll.offset_top = 72.0
+	var w := size.x - x - 16.0
+	var y := 1.0
 	for i in _secs.size():
-		if i == split:
-			x = PAD.x + cw + GAP
-			y = PAD.y
 		var s: Dictionary = _secs[i]
-		var hd: Control = s.head
-		hd.position = Vector2(x, y + 6.0)
-		hd.size = Vector2(cw, 14)
-		var l: Label = hd.get_node("l")
-		var lw := l.get_minimum_size().x
-		l.position = Vector2(0, -3)
-		l.size = Vector2(lw, 20)
-		var line: Control = hd.get_node("line")
-		line.position = Vector2(lw + 10.0, 7)
-		line.size = Vector2(maxf(0.0, cw - lw - 10.0), 1)
-		line.queue_redraw()
-		y += 30.0
+		var active := section == i
+		var b: Control = s.btn
+		b.get_node("title").add_theme_color_override("font_color", T.STAR if active else T.INK)
+		b.get_node("nr").add_theme_color_override("font_color", T.BRASS2 if active else T.BRASS3)
+		b.queue_redraw()
+		if active:
+			heading.text = G.t(s.key)
+			detail.text = G.t(HELP[s.key])
 		for d in s.rows:
-			_place_row(d, Vector2(x, y), cw)
+			d.node.visible = active
+			if d.has("note_node"):
+				d.note_node.visible = active
+			if not active:
+				continue
+			_place_row(d, Vector2(1, y), w - 2)
 			y += ROW_H
 			if d.has("note_node"):
-				d.note_node.position = Vector2(x + 24, y + 2)
-				d.note_node.size = Vector2(cw - 24, 18)
-				y += 20.0
-		y += 18.0
-	_rule_x = PAD.x + cw + GAP * 0.5 if split < _secs.size() else -1.0
-	content.custom_minimum_size = Vector2(W, H + PAD.y * 2.0)
+				d.note_node.position = Vector2(24, y)
+				d.note_node.size = Vector2(w - 26, 18)
+				y += 18.0
+	content.custom_minimum_size = Vector2(w, y + 2.0)
 	content.size = content.custom_minimum_size
-	content.get_node("colrule").queue_redraw()
+	rail.size = Vector2(225, size.y)
+	rail.queue_redraw()
+	landscape.visible = y + 230 <= size.y
+	if landscape.visible:
+		landscape.position = Vector2(x, size.y - 145)
+		landscape.size = Vector2(w, 145)
+		landscape.queue_redraw()
+
+
+# Two translucent ink passes on the unused lower margin of short settings pages.
+func _landscape(ci: Control) -> void:
+	var w := ci.size.x
+	var sun := Vector2(w * 0.79, 45)
+	ci.draw_circle(sun, 27, Color("#bd863f32"), true, -1.0, true)
+	ci.draw_arc(sun, 34, 0, TAU, 64, Color("#ad793854"), 1, true)
+	U.star(ci, sun + Vector2(26, -22), 11, Color("#b17d3ba6"))
+	for layer in 2:
+		var line := PackedVector2Array()
+		for i in 121:
+			var u := i / 120.0
+			var x := u * w
+			var noise := 14 * sin(u * 18 + layer * 1.7) + 6 * cos(u * 51) + 2 * sin(u * 123 + layer)
+			var y := 134 - (63 - 25 * layer + noise) * smoothstep(0.0, 0.7, u)
+			line.append(Vector2(x, y))
+		var ink := Color("#41626323") if layer == 0 else Color("#1b50552a")
+		ci.draw_polyline(line, T.a(ink, 0.23), 1.0, true)
+		line.append(Vector2(w, 138))
+		line.append(Vector2(0, 138))
+		ci.draw_colored_polygon(line, ink)
+	for i in 4:
+		var c := Vector2(w * 0.57 + 21 * i, 34 - 6 * sin(float(i) * 2))
+		ci.draw_polyline(PackedVector2Array([c + Vector2(-6, -2), c + Vector2(0, 1), c + Vector2(6, -4)]), Color("#254c5280"), 1.2, true)
+
+
+func jump_section(direction: int) -> void:
+	if capturing == null:
+		set_sel(_secs[posmod(section + direction, _secs.size())].first)
 
 
 func _place_row(d: Dictionary, p: Vector2, w: float) -> void:
@@ -345,7 +380,7 @@ func _place_row(d: Dictionary, p: Vector2, w: float) -> void:
 		"slider":
 			d.val.size = Vector2(36, 16)
 			d.val.position = Vector2(right - 36, (ROW_H - 16) * 0.5)
-			d.trk.position = Vector2(right - 36 - 10 - 168, (ROW_H - 22) * 0.5)
+			d.trk.position = Vector2(right - 36 - 10 - TRACK, (ROW_H - 38) * 0.5)
 		"key":
 			var cap: Control = d.cap
 			cap.position = Vector2(right - cap.size.x, (ROW_H - cap.size.y) * 0.5)
@@ -361,11 +396,11 @@ func _place_row(d: Dictionary, p: Vector2, w: float) -> void:
 				var n: Control = d.opt_nodes[i]
 				var l: Label = n.get_node("l")
 				var ls := l.get_minimum_size()
-				n.size = Vector2(ls.x + 22, 26)
+				n.size = Vector2(ls.x + 34, 36)
 				x -= n.size.x
-				n.position = Vector2(x, (ROW_H - 26) * 0.5)
+				n.position = Vector2(x, (ROW_H - 36) * 0.5)
 				x -= 4.0
-				l.position = Vector2(11, (26 - ls.y) * 0.5)
+				l.position = Vector2(17, (36 - ls.y) * 0.5)
 				l.size = ls
 				var on: Control = n.get_node("on")
 				on.size = n.size
@@ -389,7 +424,7 @@ func _snap(d: Dictionary, v: float) -> float:
 
 
 func _slide_at(d: Dictionary, x: float) -> void:
-	var f := clampf(x / 168.0, 0.0, 1.0)
+	var f := clampf(x / TRACK, 0.0, 1.0)
 	write(d.k, _snap(d, d.min + f * (d.max - d.min)))
 
 
@@ -400,8 +435,8 @@ func paint() -> void:
 			"slider":
 				var fv: float = float(v) if (v is float or v is int) else d.min
 				var f: float = (fv - d.min) / (d.max - d.min)
-				d.fil.size = Vector2(168.0 * f, 4)
-				d.knob.position = Vector2(168.0 * f - 8.0, 3)
+				d.fil.size = Vector2(TRACK * f, 4)
+				d.knob.position = Vector2(TRACK * f - 8.0, 11)
 				d.val.text = d.fmt.call(fv)
 			"key":
 				var on: bool = capturing == d
@@ -434,7 +469,7 @@ func _paint_opts(d: Dictionary) -> void:
 		n.get_node("l").add_theme_color_override("font_color", T.INK if (on or hov) else T.INK3)
 
 
-func set_sel(i: int, quiet := false) -> void:
+func set_sel(i: int, quiet := false, reveal := true) -> void:
 	if defs.is_empty():
 		return
 	i = posmod(i, defs.size())
@@ -442,13 +477,19 @@ func set_sel(i: int, quiet := false) -> void:
 		_sfx("ui_move", 0.45)
 	var old := sel
 	sel = i
+	if defs[sel].section != section:
+		_layout()
+		scroll.scroll_vertical = 0
+	if reveal:
+		scroll.ensure_control_visible.call_deferred(defs[sel].node)
+	if old == sel:
+		return
 	for j in [old, sel]:
 		if j >= 0 and j < defs.size():
 			var d: Dictionary = defs[j]
 			var tw: Tween = d.node.create_tween()
 			tw.tween_method(func(k): d.k_sel = k; d.bg.queue_redraw(), d.k_sel, 1.0 if j == sel else 0.0, 0.18) \
 				.set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	scroll.ensure_control_visible(defs[sel].node)
 
 
 func _adjust(dir: int) -> void:
@@ -487,7 +528,7 @@ func _end_capture() -> void:
 
 func _poll_capture() -> void:
 	var inp = ui.input
-	if capturing == null or ui.real_time - _cap_t < 0.2:
+	if capturing == null:
 		return
 	if inp.code_pressed("Escape"):
 		_sfx("ui_move", 0.4)
@@ -547,6 +588,12 @@ func keys() -> void:
 		capturing.wait.modulate.a = 0.45 + 0.55 * (0.5 - 0.5 * cos(_pulse / 0.9 * PI))
 		_poll_capture()
 		inp.eat()
+		return
+	if inp.code_pressed("PageUp"):
+		jump_section(-1)
+		return
+	if inp.code_pressed("PageDown"):
+		jump_section(1)
 		return
 	if inp.U:
 		set_sel(sel - 1)

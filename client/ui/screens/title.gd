@@ -82,6 +82,21 @@ func _build(save_info: Dictionary) -> void:
 	]:
 		var w = MvBox.make(R, "", Rect2(), o)
 		w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Borrow the map's brass wind rose for the title's upper corner.
+	var wind := U.drawer(R, Rect2(0, 0, 310, 54), func(ci):
+		var mid := Vector2(26, 26)
+		ci.draw_arc(mid, 20, 0, TAU, 60, T.BRASS2, 1, true)
+		for j in 24:
+			var dir := Vector2.UP.rotated(j * TAU / 24)
+			var r := 28 if j % 6 == 0 else (24 if j % 3 == 0 else 22)
+			ci.draw_line(mid + dir * 19, mid + dir * r, T.BRASS2, 1, true)
+		var d := Vector2(9, -17)
+		var side := d.orthogonal().normalized() * 4.5
+		ci.draw_colored_polygon(PackedVector2Array([mid + d, mid + side, mid - d, mid - side]), T.BRASS2)
+		ci.draw_circle(mid, 2, Color("#16253f"))
+		U.hgrad(ci, Rect2(62, 26, 193, 1), T.BRASS2, Color.TRANSPARENT)
+		U.star(ci, Vector2(139, 26), 9, T.BRASS2))
+	wind.name = "windrose"
 	# the name
 	name_box = Control.new()
 	name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -165,8 +180,8 @@ func _add_item(id: String, ic: String, key: String, info = null) -> void:
 	var b := U.button(menu, G.t(key), ic, true, false, 21)
 	b.style = "title"
 	b.halo = true
-	b.pad = Vector4(36, 9, 18, 9)
-	b.custom_minimum_size = Vector2(330, 48)
+	b.pad = Vector4(36, 10, 18, 34 if info != null else 10)
+	b.custom_minimum_size = Vector2(358, 53)
 	b._restyle()
 	U.bind(b.lab, key)
 	var it := {"id": id, "btn": b, "info": null, "info_args": info}
@@ -211,6 +226,12 @@ func _paint_texts() -> void:
 	_halo_all(foot)
 
 
+func input_changed() -> void:
+	if R:
+		_paint_texts()
+		_layout()
+
+
 func relabel() -> void:
 	if R:
 		_paint_texts()
@@ -231,11 +252,12 @@ func _layout() -> void:
 		still.size = ts * k
 		still.position = Vector2((S.x - ts.x * k) * 0.6, (S.y - ts.y * k) * 0.45)
 	var x := roundf(S.x * LEFT)
+	R.get_node("windrose").position = Vector2(x, roundf(S.y * 0.06))
 	# name block: its bottom (with 26u padding) at 49% from the bottom
 	var nsz := nm.get_minimum_size()
 	var tsz := tag.get_minimum_size()
 	var h := nsz.y + 8 + 22 + 12 + tsz.y + 26
-	name_box.position = Vector2(x, S.y * 0.51 - h)
+	name_box.position = Vector2(x, S.y * 0.49 - h)
 	name_box.size = Vector2(maxf(nsz.x, 430), h)
 	nm.position = Vector2.ZERO
 	nm.size = nsz
@@ -247,8 +269,8 @@ func _layout() -> void:
 	tag_line.position = Vector2(0, nsz.y + 8 + 22 + 12 + tsz.y * 0.5)
 	tag.position = Vector2(44 + 14, nsz.y + 8 + 22 + 12)
 	tag.size = tsz
-	# menu at 53%
-	menu.position = Vector2(x, roundf(S.y * 0.53))
+	# The save caption sits inside the first item, with a larger continuous hit target.
+	menu.position = Vector2(x, roundf(S.y * 0.50))
 	var y := 0.0
 	for it in items:
 		var b: Control = it.btn
@@ -257,10 +279,9 @@ func _layout() -> void:
 		if it.info:
 			var l: Label = it.info
 			var ls := l.get_minimum_size()
-			l.position = Vector2(66, y)
+			l.position = Vector2(62, y - 28)
 			l.size = ls
-			y += ls.y + 8
-	menu.size = Vector2(330, y)
+	menu.size = Vector2(358, y)
 	# foot, version, load line
 	var fs := foot.get_combined_minimum_size()
 	foot.position = Vector2(x, S.y * (1.0 - 0.038) - fs.y)
@@ -336,7 +357,7 @@ func _paint_ready() -> void:
 	for it in items:
 		if it.id == "new" or it.id == "continue":
 			var q: bool = queued == it.id
-			it.btn.modulate.a = 1.0 if world_ready else (0.85 if q else 0.6)
+			it.btn.modulate.a = 1.0 if world_ready else (0.96 if q else 0.85)
 
 
 ## boot progress: {frac, text, got, total}

@@ -29,7 +29,7 @@ const _NAMED := {
 	"Tab": KEY_TAB, "CapsLock": KEY_CAPSLOCK, "ArrowUp": KEY_UP, "ArrowDown": KEY_DOWN, "ArrowLeft": KEY_LEFT, "ArrowRight": KEY_RIGHT,
 	"Backquote": KEY_QUOTELEFT, "Minus": KEY_MINUS, "Equal": KEY_EQUAL, "BracketLeft": KEY_BRACKETLEFT,
 	"BracketRight": KEY_BRACKETRIGHT, "Backslash": KEY_BACKSLASH, "Semicolon": KEY_SEMICOLON, "Quote": KEY_APOSTROPHE,
-	"Comma": KEY_COMMA, "Period": KEY_PERIOD, "Slash": KEY_SLASH, "NumpadAdd": KEY_KP_ADD, "NumpadSubtract": KEY_KP_SUBTRACT,
+	"Comma": KEY_COMMA, "Period": KEY_PERIOD, "Slash": KEY_SLASH, "PageUp": KEY_PAGEUP, "PageDown": KEY_PAGEDOWN, "NumpadAdd": KEY_KP_ADD, "NumpadSubtract": KEY_KP_SUBTRACT,
 	"NumpadMultiply": KEY_KP_MULTIPLY, "NumpadDivide": KEY_KP_DIVIDE, "NumpadDecimal": KEY_KP_PERIOD,
 	"ShiftLeft": KEY_SHIFT, "ShiftRight": KEY_SHIFT, "ControlLeft": KEY_CTRL, "ControlRight": KEY_CTRL,
 	"AltLeft": KEY_ALT, "AltRight": KEY_ALT, "MetaLeft": KEY_META, "MetaRight": KEY_META,
@@ -48,6 +48,38 @@ var L := false
 var R := false
 var label_fn: Callable   # (key, args) -> String
 var on_rebound: Callable
+
+# Pad edges never enter the raw keyboard dictionaries used by rebinding.
+const PAD_ACTION := {
+	"pause": "Start", "map": "Back", "confirm": "A", "cancel": "B", "wheel": "Left",
+	"uiLeft": "Left", "uiRight": "Right", "uiUp": "Up", "uiDown": "Down",
+}
+const PAD_LABEL := {
+	"pause": "Start", "map": "Back", "confirm": "A", "cancel": "B", "wheel": "←",
+	"attack": "RT", "cast": "LT", "dodge": "B", "broom": "Y", "guard": "↓", "heal": "↑",
+	"jump": "A", "descend": "RB", "sprint": "LB", "interact": "X", "lock": "RS", "autoForward": "→",
+}
+const PAD_BUTTON := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start", JOY_BUTTON_RIGHT_STICK: "RS", JOY_BUTTON_LEFT_STICK: "LS",
+	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_DPAD_LEFT: "Left", JOY_BUTTON_DPAD_RIGHT: "Right",
+	JOY_BUTTON_DPAD_UP: "Up", JOY_BUTTON_DPAD_DOWN: "Down",
+}
+const PAD_NAV := {
+	"ArrowLeft": "Left", "ArrowRight": "Right", "ArrowUp": "Up", "ArrowDown": "Down",
+	"KeyQ": "LB", "KeyE": "RB", "Tab": "Y", "KeyF": "X", "KeyX": "RS",
+	"Equal": "RT", "Minus": "LT", "PageUp": "LT", "PageDown": "RT",
+	"Escape": "B", "Enter": "A", "F1": "LS",
+}
+var using_pad := false
+var _device := -1
+var _pad_down := {}
+var _pad_taps := {}
+var _stick_dir := ""
+var _stick_tap := ""
+var left_stick := Vector2.ZERO
+var right_stick := Vector2.ZERO
 
 
 # ---- code <-> InputEvent ----
@@ -128,6 +160,8 @@ func has_text(key: String) -> bool:
 
 ## Label of one code ('KeyW' -> 'W', 'Mouse0' -> the locale's word for it; '' -> unbound).
 func code_label(c: String) -> String:
+	if using_pad and c in ["Escape", "Enter", "Tab"]:
+		return PAD_NAV[c]
 	if c in ["Enter", "Space", "Escape"]:
 		var inp = _input_sys()
 		if inp and inp.get("touch") == true:
@@ -147,6 +181,8 @@ func code_label(c: String) -> String:
 
 ## Key label of an action's first binding, e.g. key_label('interact') -> 'E'.
 func key_label(action: String) -> String:
+	if using_pad and PAD_LABEL.has(action):
+		return PAD_LABEL[action]
 	var inp = _input_sys()
 	if inp and inp.has_method("key_label"):
 		return inp.key_label(action)
@@ -290,7 +326,79 @@ func _input_sys():
 
 # ---- per-frame state (web dom.js K) ----
 
+func release_all() -> void:
+	end_frame()
+	held.clear()
+	_pad_down.clear()
+	left_stick = Vector2.ZERO
+	right_stick = Vector2.ZERO
+	_stick_dir = ""
+	for k in _rep:
+		_rep[k] = 0.0
+
+
+func connection_changed(device: int, connected: bool) -> void:
+	if not connected and device == _device:
+		release_all()
+		using_pad = false
+		_device = -1
+
+
+func _pad_edge(key: String, down: bool) -> void:
+	if not down:
+		_pad_down.erase(key)
+	elif not _pad_down.has(key):
+		_pad_down[key] = true
+		_pad_taps[key] = true
+		any_pressed = true
+
+
+func _pad_input(e: InputEvent) -> void:
+	var active: bool = e.pressed if e is InputEventJoypadButton else absf(e.axis_value) > 0.55
+	if _device != e.device:
+		if not active:
+			return
+		release_all()
+		_device = e.device
+	if active:
+		using_pad = true
+	if e is InputEventJoypadButton:
+		if PAD_BUTTON.has(e.button_index):
+			_pad_edge(PAD_BUTTON[e.button_index], e.pressed)
+		return
+	match e.axis:
+		JOY_AXIS_LEFT_X: left_stick.x = e.axis_value
+		JOY_AXIS_LEFT_Y: left_stick.y = e.axis_value
+		JOY_AXIS_RIGHT_X: right_stick.x = e.axis_value
+		JOY_AXIS_RIGHT_Y: right_stick.y = e.axis_value
+		JOY_AXIS_TRIGGER_LEFT: _pad_edge("LT", e.axis_value > (0.32 if _pad_down.has("LT") else 0.62))
+		JOY_AXIS_TRIGGER_RIGHT: _pad_edge("RT", e.axis_value > (0.32 if _pad_down.has("RT") else 0.62))
+
+
+# Resolve both axes once per frame. A diagonal must not change a slider on the way down.
+func _stick_step() -> void:
+	var next := ""
+	var x := absf(left_stick.x)
+	var y := absf(left_stick.y)
+	if maxf(x, y) > (0.36 if _stick_dir != "" else 0.58):
+		if absf(x - y) < 0.1 and _stick_dir != "":
+			return
+		if x > y:
+			next = "Right" if left_stick.x > 0.0 else "Left"
+		else:
+			next = "Down" if left_stick.y > 0.0 else "Up"
+	if next != _stick_dir:
+		_stick_dir = next
+		if next != "":
+			_stick_tap = next
+
+
 func feed(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+		_pad_input(e)
+		return
+	if e is InputEventMouseMotion and e.relative.length_squared() >= 16.0:
+		using_pad = false
 	var c := event_code(e)
 	if c == "":
 		return
@@ -298,6 +406,7 @@ func feed(e: InputEvent) -> void:
 	if e is InputEventKey and e.echo:
 		return
 	if down:
+		using_pad = false
 		if not held.has(c):
 			pressed[c] = true
 			any_pressed = true
@@ -313,14 +422,20 @@ func press(code: String) -> void:
 
 
 func code_pressed(c: String) -> bool:
-	return pressed.has(c)
+	return pressed.has(c) or (PAD_NAV.has(c) and (_pad_taps.has(PAD_NAV[c]) or _stick_tap == PAD_NAV[c]))
 
 
 func code_held(c: String) -> bool:
-	return held.has(c)
+	return held.has(c) or (PAD_NAV.has(c) and _pad_held(PAD_NAV[c]))
+
+
+func _pad_held(key: String) -> bool:
+	return _pad_down.has(key) or _stick_dir == key
 
 
 func action_pressed(a: String) -> bool:
+	if PAD_ACTION.has(a) and (_pad_taps.has(PAD_ACTION[a]) or (a != "wheel" and _stick_tap == PAD_ACTION[a])):
+		return true
 	for c in bindings(a) if InputMap.has_action(a) else DEFAULTS.get(a, []):
 		if pressed.has(c):
 			return true
@@ -328,6 +443,9 @@ func action_pressed(a: String) -> bool:
 
 
 func action_held(a: String) -> bool:
+	# The stick's left direction only navigates. The wheel needs a physical D-pad press.
+	if PAD_ACTION.has(a) and (_pad_down.has(PAD_ACTION[a]) or (a != "wheel" and _stick_dir == PAD_ACTION[a])):
+		return true
 	for c in bindings(a) if InputMap.has_action(a) else DEFAULTS.get(a, []):
 		if held.has(c):
 			return true
@@ -348,6 +466,7 @@ func _step(k: String, action: String, rdt: float) -> bool:
 
 ## once per frame, before any modal reads it
 func tick(rdt: float) -> void:
+	_stick_step()
 	U = _step("u", "uiUp", rdt)
 	D = _step("d", "uiDown", rdt)
 	L = _step("l", "uiLeft", rdt)
@@ -356,22 +475,24 @@ func tick(rdt: float) -> void:
 
 ## Enter / Space / (E). Mouse clicks are handled by the controls themselves.
 func confirm(allow_e := true) -> bool:
-	return pressed.has("Enter") or pressed.has("NumpadEnter") or pressed.has("Space") or (allow_e and pressed.has("KeyE"))
+	return _pad_taps.has("A") or pressed.has("Enter") or pressed.has("NumpadEnter") or pressed.has("Space") or (allow_e and pressed.has("KeyE"))
 
 
 func confirm_held() -> bool:
-	return held.has("Enter") or held.has("Space") or held.has("KeyE")
+	return _pad_down.has("A") or held.has("Enter") or held.has("Space") or held.has("KeyE")
 
 
 func cancel() -> bool:
-	return pressed.has("Escape") or pressed.has("Backspace")
+	return _pad_taps.has("B") or pressed.has("Escape") or pressed.has("Backspace")
 
 
 ## forget this frame's presses (the UI used them)
 func eat() -> void:
 	pressed.clear()
+	_pad_taps.clear()
+	_stick_tap = ""
 
 
 func end_frame() -> void:
-	pressed.clear()
+	eat()
 	any_pressed = false

@@ -43,15 +43,15 @@ class Pill extends Control:
 	var on := false
 	var hover := false
 	var chip := false
-	var pad := Vector4(9, 5, 9, 5)
+	var pad := Vector4(8, 8, 8, 8)
 
 	func _init(is_chip: bool) -> void:
 		chip = is_chip
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if chip:
-			pad = Vector4(12, 4, 12, 4)
-		lab = U.label(self, "", "display", 12.5 if chip else 14.0, T.INK3, 600, 0.08 if chip else 0.06, false, 1.3 if chip else 1.4)
+			pad = Vector4(13, 8, 13, 8)
+		lab = U.label(self, "", "display", 14.0 if chip else 14.5, T.INK2, 600, 0.08 if chip else 0.06, false, 1.3 if chip else 1.4)
 		num = U.label(self, "", "display", 11.0, T.INK3, 500, 0.0, false, 1.0)
 		mouse_entered.connect(func(): hover = true; _paint())
 		mouse_exited.connect(func(): hover = false; _paint())
@@ -118,7 +118,7 @@ func setup(u, m) -> void:
 		var p := Pill.new(false)
 		sub_row.add_child(p)
 		p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		p.picked.connect(func(): if mode != m2: mode = m2; render(); K.sfx("ui_page", 0.6))
+		p.picked.connect(func(): if mode != m2: mode = m2; render(); menu.refresh_hints(); K.sfx("ui_page", 0.6))
 		sub_tabs[m2] = p
 	_gap_a = K.gap(col, 8)
 	filt_row = K.hbox(col, 6)
@@ -343,6 +343,7 @@ func keys(inp) -> void:
 		var k := MODES.find(mode)
 		mode = MODES[(k + (MODES.size() - 1 if inp.L else 1)) % MODES.size()]
 		render()
+		menu.refresh_hints()
 		K.sfx("ui_page", 0.6)
 		return
 	if mode == "quests" and inp.code_pressed("KeyF"):
@@ -359,7 +360,10 @@ func keys(inp) -> void:
 
 
 func hints() -> Array:
-	return [["ui.menu.hintMove", {"up": "↑", "down": "↓"}], ["ui.menu.hintSub", {"key": "← →"}], ["ui.journal.hintFilter", {"key": "F"}]]
+	var out := [["ui.menu.hintMove", {"up": "↑", "down": "↓"}], ["ui.menu.hintSub", {"key": "← →"}]]
+	if mode == "quests":
+		out.append(["ui.journal.hintFilter", {"key": "X" if ui.input.using_pad else "F"}])
+	return out
 
 
 static func sample_wilds() -> Dictionary:

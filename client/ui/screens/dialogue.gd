@@ -28,6 +28,7 @@ var port_glyph: Label
 var text: Label
 var narr_orn: Control
 var next_mark: Control
+var instruction: HBoxContainer
 var choices_box: Control
 var choice_nodes: Array = []
 
@@ -99,8 +100,21 @@ func setup(u) -> void:
 	text = U.label(box, "", "body", 20, T.INK, 400, 0.04, false, 1.75)
 	U.wrap(text, TextServer.AUTOWRAP_ARBITRARY)
 	next_mark = U.drawer(box, Rect2(0, 0, 14, 14), func(ci): U.star(ci, Vector2(7, 7), 14, T.BRASS3))
+	instruction = HBoxContainer.new()
+	instruction.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(instruction)
+	instruction.hide()
 	visible = false
 	resized.connect(_layout)
+
+
+func input_changed() -> void:
+	if not active:
+		return
+	var caps := {"ok": ui.input.code_label("Enter"), "up": "↑", "down": "↓"}
+	U.hint_line(instruction, "ui.dialogue.choose" if choosing else "client.ui.next", caps, 13, T.INK2)
+	instruction.visible = ui.touch == null and cur.done
+	_layout()
 
 
 func _draw_rules(ci: Control) -> void:
@@ -119,12 +133,12 @@ func _layout() -> void:
 	var pl := 52.0
 	var pr := 52.0
 	var pt := 34.0
-	var pb := 28.0
+	var pb := 39.0
 	if _narr:
 		pl = 76.0
 		pr = 76.0
 		pt = 38.0
-		pb = 30.0
+		pb = 39.0
 	elif _has_port:
 		if _right:
 			pr = 180.0
@@ -161,13 +175,16 @@ func _layout() -> void:
 		px = 168.0
 	plate.position = Vector2(W - px - plate.size.x if _right else px, -16)
 	next_mark.position = Vector2(W - (174.0 if (_has_port and _right) else 34.0) - 14, h - 20 - 14)
+	if instruction.visible:
+		instruction.size = instruction.get_combined_minimum_size()
+		instruction.position = Vector2(W - pr - instruction.size.x - 12, h - 36)
 	_layout_choices()
 
 
 func _layout_choices() -> void:
 	var right_edge := size.x * 0.5 + 410.0
 	var left_edge := size.x * 0.5 - 410.0
-	var y := size.y - 200.0
+	var y := minf(size.y - 200.0, box.position.y - 22.0)
 	for i in range(choice_nodes.size() - 1, -1, -1):
 		var c: Dictionary = choice_nodes[i]
 		var n: Control = c.node
@@ -202,6 +219,7 @@ func say(o: Dictionary) -> int:
 	plate_lb.text = nm
 	_set_portrait(portrait, nm)
 	text.text = s
+	instruction.hide()
 	text.visible_characters = 0
 	box.set_skin("paper")
 	hide_at = -1
@@ -269,6 +287,7 @@ func _complete() -> void:
 	text.visible_characters = -1
 	if cur.choices.size():
 		_show_choices()
+	input_changed()
 
 
 func _clear_choices() -> void:
@@ -300,7 +319,7 @@ func _show_choices() -> void:
 		var lh := maxf(26.0, l.get_line_count() * (l.get_line_height() + l.get_theme_constant("line_spacing")))
 		l.size.y = lh
 		var w := maxf(300.0, 9 + 26 + 12 + tw + 26)
-		n.size = Vector2(w, lh + 16)
+		n.size = Vector2(w, lh + 24)
 		coin.position.y = (n.size.y - 26) * 0.5
 		l.position.y = (n.size.y - lh) * 0.5
 		n.mouse_entered.connect(func(): if cur and cur.sel != idx: cur.sel = idx; _mark(); _sfx("ui_move", 0.5))
@@ -364,7 +383,11 @@ func _advance() -> void:
 
 func _on_box_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and cur and ui.real_time - cur.t > 0.12:
-		_advance()
+		# Mouse0 is also the confirm action. Consume it once, never auto-pick a reply.
+		box.accept_event()
+		ui.input.eat()
+		if not choosing:
+			_advance()
 
 
 ## Drop the box at once (scene change, game over); a waiting say() returns -1.
@@ -396,7 +419,6 @@ func update(rdt: float) -> void:
 		c.node.modulate.a = e
 		var target := 1.0 if (cur and choice_nodes.find(c) == cur.sel) else 0.0
 		c.k = move_toward(c.k, target, rdt / 0.16)
-		c.node.position.x += 0.0
 	if choice_nodes.size():
 		_layout_choices()
 		for c in choice_nodes:

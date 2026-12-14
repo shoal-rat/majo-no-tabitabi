@@ -416,6 +416,11 @@ func _build_foot(S: Dictionary) -> void:
 	leave.mouse_exited.connect(func(): leave.set_sel(false))
 
 
+func input_changed() -> void:
+	if active != null:
+		_hint(active)
+
+
 func _hint(S: Dictionary) -> void:
 	if ui.touch != null:
 		return
@@ -537,6 +542,7 @@ func _finish(S: Dictionary, _gesture: bool) -> void:
 	if active == S:
 		active = null
 	ui.pop_modal(S.modal)
+	S.modal.clear()  # The update and relabel closures both capture S.
 	var M: Control = S.M
 	M.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	S.out = 0.0

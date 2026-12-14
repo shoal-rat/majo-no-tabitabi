@@ -21,6 +21,8 @@ const PAGES := {
 }
 
 const TABS: Array[String] = ["map", "journal", "spells", "items", "wardrobe", "settings"]
+const DIGITS := ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6"]
+const NUMS := ["Numpad1", "Numpad2", "Numpad3", "Numpad4", "Numpad5", "Numpad6"]
 const SHEET := Vector2(1180, 660)
 ## sheet padding 22u 34u 20u; the body sits under the tabs (43u) and the sub line (8 + 12 + 10u); the foot is 35u + 12u
 const BODY := Rect2(34, 95, 1112, 498)
@@ -44,7 +46,6 @@ var tab: String:
 var focus_foot := false
 var foot_sel := 0
 var quitting := false
-var opened_at := 0.0
 var modal := {}
 
 var _built := false
@@ -57,6 +58,7 @@ var ke: Control
 var info_place: Label
 var info_time: Label
 var sub_lb: Label
+var help_key: Control
 var body: Control
 var pane_box: Control
 var panes := {}           # id -> page Control (settings: a host Control)
@@ -87,6 +89,7 @@ class Tab extends Control:
 	var id := ""
 	var ic: Control
 	var lab: Label
+	var index: Label
 	var on := false
 	var hover := false
 	var _k := 0.0
@@ -95,8 +98,10 @@ class Tab extends Control:
 		id = tab_id
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		ic = U.icon(self, tab_id, 16.0, Color(1, 247 / 255.0, 232 / 255.0, 0.55))
-		lab = U.label(self, "", "display", 16.0, Color(1, 247 / 255.0, 232 / 255.0, 0.55), 600, 0.14, false, 1.0)
+		ic = U.icon(self, tab_id, 18.0, T.STAR)
+		lab = U.label(self, "", "display", 17.0, T.STAR, 600, 0.06, false, 1.0)
+		index = U.label(self, str(TABS.find(id) + 1), "body", 11.0, T.BRASS2, 600)
+		index.position = Vector2(8, 2)
 		mouse_entered.connect(func(): hover = true; _paint())
 		mouse_exited.connect(func(): hover = false; _paint())
 		gui_input.connect(func(e):
@@ -106,13 +111,13 @@ class Tab extends Control:
 
 	func set_text(s: String) -> void:
 		lab.text = s
-		# padding 10u 15u 13u; icon 16u, gap 8u; line-height 1
 		var ls := lab.get_minimum_size()
-		var w := 15.0 + 16.0 + 8.0 + ls.x + 15.0
-		custom_minimum_size = Vector2(w, 39)
+		var w := maxf(111.0, 62.0 + ls.x)
+		custom_minimum_size = Vector2(w, 48)
 		size = custom_minimum_size
-		ic.position = Vector2(15, 10 + (16 - 16) * 0.5 + 0.5)
-		lab.position = Vector2(15 + 16 + 8, 10 + (16.0 - ls.y) * 0.5)
+		var start := roundf((w - ls.x - 26) * 0.5 + 2.0)
+		ic.position = Vector2(start, 15)
+		lab.position = Vector2(start + 26, roundf((48 - ls.y) * 0.5))
 		lab.size = ls
 		_paint()
 
@@ -122,33 +127,29 @@ class Tab extends Control:
 			_paint()
 
 	func _paint() -> void:
-		var c := T.BRASS2 if on else Color(1, 247 / 255.0, 232 / 255.0, 0.85 if hover else 0.55)
-		lab.add_theme_color_override("font_color", c)
-		ic.set_color(c)
-		ic.modulate.a = 0.85
+		var col := Color("#172e41") if on else (T.STAR if hover else Color("#e0e5ef"))
+		lab.add_theme_color_override("font_color", col)
+		index.add_theme_color_override("font_color", T.a(col, 0.7))
+		ic.set_color(col if on else T.BRASS2)
+		queue_redraw()
 
 	func step(rdt: float) -> bool:
 		var want := 1.0 if on else 0.0
 		if _k == want:
 			return false
-		_k = move_toward(_k, want, rdt / 0.26)
+		_k = move_toward(_k, want, rdt / 0.16)
 		queue_redraw()
 		return true
 
 	func _draw() -> void:
-		if _k <= 0.001:
-			return
-		# ::after — a brass rule (left 12u right 12u bottom 2u, 1.5u) growing from scaleX(.2), with a soft glow
-		var e := 1.0 - pow(1.0 - _k, 3.0)
-		var a := minf(1.0, _k / 0.7)
-		var full_w := size.x - 24.0
-		var w := full_w * (0.2 + 0.8 * e)
-		var x0 := 12.0 + (full_w - w) * 0.5
-		var y := size.y - 2.0 - 1.5
-		D_.hline(self, x0, x0 + w, y - 2.0, 5.5, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.12 * a), 0.25)
-		D_.hline(self, x0, x0 + w, y, 1.5, T.a(T.BRASS2, a), 0.25)
-		# ::before — the star under it (10u, bottom -3u), from scale .4
-		D_.star(self, Vector2(size.x * 0.5, size.y + 3.0 - 5.0), 10.0 * (0.4 + 0.6 * e), T.a(T.BRASS2, a))
+		var w := size.x
+		var h := size.y
+		var shape := PackedVector2Array([Vector2(7, 0), Vector2(w, 0), Vector2(w, h-7), Vector2(w-7, h), Vector2(0, h), Vector2(0, 7)])
+		draw_colored_polygon(shape, Color("#f6e5bb") if on else Color(0.7, 0.88, 1.0, 0.18 if hover else 0.058))
+		if on:
+			var u := w * 0.5
+			D_.hline(self, u - 46 * _k, u + 46 * _k, h + 3, 1, T.BRASS2)
+			D_.star(self, Vector2(u, h + 3), 9 * _k, T.BRASS2)
 
 
 func _build() -> void:
@@ -189,22 +190,28 @@ func _build() -> void:
 	info_time = U.label(sheet, "", "body", 12.0, Color(1, 247 / 255.0, 232 / 255.0, 0.6), 400, 0.06, false, 1.5)
 	info_time.position = Vector2(84, 47)
 	info_time.size = Vector2(166, 18)
-	tabs_box = K.hbox(sheet, 2)
+	_header_action(true)
+	_header_action(false)
+	tabs_box = K.hbox(sheet, 5)
 	tabs_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kq = _cap_btn("Q", -1)
 	for id in TABS:
 		var tb := Tab.new(id)
 		tabs_box.add_child(tb)
-		tb.picked.connect(func(): select(id))
+		tb.picked.connect(func(): if id != cur: select(id))
+		tb.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+				tb.accept_event()
+				step(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1))
 		tab_nodes[id] = tb
 	ke = _cap_btn("E", 1)
 	if ui.touch != null:
 		kq.hide()
 		ke.hide()
 
-	sub_lb = U.label(sheet, "", "display", 12.0, T.a(T.BRASS2, 0.8), 600, 0.36, false, 1.0)
+	sub_lb = U.label(sheet, "", "display", 13.0, T.BRASS2, 600, 0.24, false, 1.0)
 	sub_lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub_lb.position = Vector2(34, 73)
+	sub_lb.position = Vector2(34, 74)
 	sub_lb.size = Vector2(1112, 12)
 
 	# the parchment page
@@ -242,7 +249,7 @@ func _build() -> void:
 	# foot: hints, then the two buttons
 	foot_hint = HFlowContainer.new()
 	foot_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foot_hint.add_theme_constant_override("h_separation", 16)
+	foot_hint.add_theme_constant_override("h_separation", 12)
 	foot_hint.add_theme_constant_override("v_separation", 4)
 	sheet.add_child(foot_hint)
 	btn_resume = U.button(sheet, G.t("ui.menu.resume"), "resume", true, false, 14.5)
@@ -255,6 +262,56 @@ func _build() -> void:
 	btn_quit.hovered.connect(func(): if focus_foot: foot_sel = 1; _mark_foot())
 	_relabel_static()
 	_layout()
+
+
+func _header_action(help: bool) -> void:
+	var btn := U.drawer(sheet, Rect2(1040 if help else 1096, 19, 52, 52), func(ci):
+		var mid := Vector2(26, 26)
+		var over: bool = ci.get_meta("hover", false)
+		ci.draw_circle(mid, 20, (Color("#285456") if help else Color("#944052")) if over else Color("#18213a"))
+		ci.draw_arc(mid, 20, 0, TAU, 48, T.BRASS2 if over else T.HAIR2, 1, true)
+		if help:
+			return
+		for dy in [-7, 7]:
+			var r := Vector2(7, dy)
+			ci.draw_line(mid - r, mid + r, T.STAR, 1.6, true))
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.tooltip_text = G.t("ui.title.controls" if help else "ui.menu.resume")
+	if help:
+		var mark := U.label(btn, "?", "display", 23, T.BRASS2, 700)
+		mark.position = ((btn.size - mark.get_minimum_size()) * 0.5).round()
+		help_key = U.keycap(btn, "F1", true)
+		help_key.position = Vector2(32, 31)
+	btn.mouse_entered.connect(func(): btn.set_meta("hover", true); btn.queue_redraw())
+	btn.mouse_exited.connect(func(): btn.set_meta("hover", false); btn.queue_redraw())
+	btn.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			btn.accept_event()
+			if help:
+				ui.open_sheet("controls")
+			else:
+				close())
+
+
+func _device_caps() -> void:
+	var pad: bool = ui.input.using_pad
+	help_key.visible = ui.touch == null
+	help_key.set_text("LS" if pad else "F1")
+	kq.get_child(0).set_text("LB" if pad else "Q")
+	ke.get_child(0).set_text("RB" if pad else "E")
+	for id in TABS:
+		tab_nodes[id].index.visible = not pad and ui.touch == null
+
+
+func input_changed() -> void:
+	if not _built:
+		return
+	_device_caps()
+	if is_open:
+		if panes[cur].has_method("input_changed"):
+			panes[cur].input_changed()
+		_paint_hints()
 
 
 func _cap_btn(text: String, d: int) -> Control:
@@ -297,12 +354,12 @@ func _layout() -> void:
 	var e := 1.0 - pow(1.0 - _k, 3.0)
 	sheet.position = ((size - SHEET) * 0.5).round() + Vector2(0, 8.0 * (1.0 - e))
 	sheet.scale = Vector2.ONE * (0.985 + 0.015 * e)
-	# tabs: centred between the two 210u side blocks (gap 8u), padding 0 6u
+	# Leave the region seal and close control outside the tab strip.
 	var ts := tabs_box.get_combined_minimum_size()
 	var x0 := 40.0 + 210.0 + 8.0
-	var x1 := 34.0 + 1112.0 - 6.0 - 210.0 - 8.0
+	var x1 := 1036.0
 	tabs_box.size = ts
-	tabs_box.position = Vector2(round(x0 + (x1 - x0 - ts.x) * 0.5), 26 + (39 - ts.y) * 0.5)
+	tabs_box.position = Vector2(round(x0 + (x1 - x0 - ts.x) * 0.5), 18 + (48 - ts.y) * 0.5)
 	# foot: margin-top 12u, padding 0 4u, gap 10u; buttons at the right
 	var fy: float = SHEET.y - 20.0 - btn_resume.size.y
 	btn_quit.position = Vector2(34 + 1112 - 4 - btn_quit.size.x, fy)
@@ -339,7 +396,6 @@ func open(t: String = "") -> void:
 		select(page if page != "" else cur)
 		return
 	is_open = true
-	opened_at = ui.real_time
 	ui.enter_menu_mode()
 	if ui.has_method("prompt"):
 		ui.prompt("")
@@ -422,13 +478,21 @@ func _region() -> String:
 	return str(r) if r != null else ""
 
 
+func refresh_hints() -> void:
+	if is_open:
+		_paint_hints()
+
+
 func _paint_hints() -> void:
 	for c in foot_hint.get_children():
 		foot_hint.remove_child(c)
 		c.queue_free()
 	if ui.touch != null:
 		return
-	_hint("ui.menu.hintTabs", {"prev": "Q", "next": "E"})
+	if ui.input.using_pad:
+		_hint("ui.menu.hintTabs", {"prev": "LB", "next": "RB"})
+	else:
+		_hint("ui.menu.hintTabs", {"prev": "Q", "next": "E"})
 	var p: Control = panes[cur]
 	if p.has_method("hints"):
 		for h in p.hints():
@@ -436,17 +500,19 @@ func _paint_hints() -> void:
 	if cur == "settings":
 		_hint("ui.menu.hintMove", {"up": "↑", "down": "↓"})
 		_hint("ui.menu.hintAdjust", {"left": "←", "right": "→"})
+		_hint("client.ui.sections", {"prev": "LT" if ui.input.using_pad else "PgUp", "next": "RT" if ui.input.using_pad else "PgDn"})
 	_hint("ui.menu.hintFoot", {"key": ui.input.code_label("Tab")})
 	_hint("ui.menu.hintClose", {"key": ui.input.code_label("Escape")})
 	_layout()
 
 
 func _hint(key: String, caps: Dictionary) -> void:
-	var h := U.hint_line(null, key, caps, 12.5, Color(1, 247 / 255.0, 232 / 255.0, 0.62), false, true, 0.06)
+	var h := U.hint_line(null, key, caps, 13.0, Color("#e0e5ef"), false, true, 0.06)
 	foot_hint.add_child(h)
 
 
 func _relabel_static() -> void:
+	_device_caps()
 	for id in TABS:
 		tab_nodes[id].set_text(G.t("ui.menu.tabs." + id))
 	btn_resume.set_text(G.t("ui.menu.resume"))
@@ -510,10 +576,7 @@ func _modal_update(rdt: float) -> void:
 	var inp = ui.input
 	if cur == "map":
 		panes.map.update(rdt)
-	# the Esc that opened us must not close us again
-	if ui.real_time - opened_at < 0.18 and not (ui.touch != null and inp.cancel()):
-		inp.eat()
-		return
+	# Opening edges are consumed in _hotkeys. The next frame is already a fresh input.
 	var p = ui.scr("panels")
 	# a key being chosen in the settings takes every key (M / J / B / Q / E / Tab / Esc included)
 	if cur == "settings" and not focus_foot and p and p.get("settings_capturing"):
@@ -534,10 +597,20 @@ func _modal_update(rdt: float) -> void:
 			select(hk)
 		inp.eat()
 		return
-	if inp.cancel() or (inp.action_pressed("pause") and not inp.code_pressed("Escape")):
+	if inp.cancel() or inp.action_pressed("pause"):
 		close()
 		inp.eat()
 		return
+	if inp.code_pressed("F1"):
+		inp.eat()
+		ui.open_sheet("controls")
+		return
+	for i in TABS.size():
+		if inp.code_pressed(DIGITS[i]) or inp.code_pressed(NUMS[i]):
+			if TABS[i] != cur:
+				select(TABS[i])
+			inp.eat()
+			return
 	if inp.code_pressed("KeyQ"):
 		step(-1)
 	elif inp.code_pressed("KeyE"):

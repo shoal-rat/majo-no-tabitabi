@@ -31,6 +31,7 @@ var disc_k := 0.0
 var whs := 1.0
 var prev_scale := 1.0
 var moved := false
+var _cancel_until_release := false
 var _shown := "~"
 var _last_us := 0
 
@@ -157,8 +158,16 @@ func _place_hint() -> void:
 	hint.position = Vector2(roundf(size.x * 0.5 - hs.x * 0.5), roundf(size.y * 0.5 + 292.0 * whs))
 
 
+func input_changed() -> void:
+	if open:
+		relabel()
+
+
 func relabel() -> void:
-	U.hint_line(hint, "ui.touch.wheelHint" if ui.touch != null else "ui.wheel.hint", {"key": ui.input.key_label("wheel")}, 14, T.STAR, false, true, 0.1)
+	var msg := "ui.touch.wheelHint" if ui.touch != null else "client.ui.wheel"
+	if ui.input.using_pad:
+		msg = "client.ui.padWheel"
+	U.hint_line(hint, msg, {"key": ui.input.key_label("wheel"), "cancel": ui.input.code_label("Escape")}, 14, T.STAR, false, true, 0.1)
 	for c in hint.get_children():
 		if c is Label:
 			U.style_label(c, "body", 14, T.STAR, 400, 0.1, true, 1.0)
@@ -182,6 +191,7 @@ func _fill() -> void:
 		e.locked = s.level <= 0
 		e.cur = s.id == sel and s.level > 0
 		e.lk.visible = e.locked
+		e.num.visible = ui.touch == null and not ui.input.using_pad
 		e.nm.text = s.name if s.level > 0 else U.t("core.element." + s.id)
 		_style_slot(i)
 		e.ic_draw.queue_redraw()
@@ -430,7 +440,13 @@ func update(_rdt: float) -> void:
 	var rdt := clampf((now - _last_us) / 1e6, 0.0, 0.1) if _last_us > 0 else 0.016
 	_last_us = now
 	var inp = ui.input
-	var want: bool = G.mode == "play" and (hold or inp.action_held("wheel")) and ui.modals.is_empty()
+	if not inp.action_held("wheel"):
+		_cancel_until_release = false
+	if open and inp.cancel():
+		_cancel_until_release = true
+		close_wheel(false)
+		inp.eat()
+	var want: bool = not _cancel_until_release and G.mode == "play" and (hold or inp.action_held("wheel")) and ui.modals.is_empty()
 	if want and not open:
 		open_wheel()
 	elif not want and open:
@@ -439,6 +455,9 @@ func update(_rdt: float) -> void:
 	if not open:
 		return
 	var h := hover
+	if inp.using_pad and inp.right_stick.length_squared() > 0.26:
+		vx = inp.right_stick.x * 108.0
+		vy = inp.right_stick.y * 108.0
 	if sqrt(vx * vx + vy * vy) > 34.0:
 		var a := atan2(vx, -vy)
 		h = posmod(int(roundf(a / (PI / 4.0))), 8)
