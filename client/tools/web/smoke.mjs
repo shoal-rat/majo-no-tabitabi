@@ -130,10 +130,13 @@ try {
     };
     const shot = async label => page.screenshot({path:path.join(out,label+'.png'),timeout:75000});
     await page.goto(url,{waitUntil:'domcontentloaded'});
-    if (await page.locator('#begin').isVisible()) {
-        await shot('arrival');
-        await page.locator('#begin').click();
-    } else await shot('arrival');
+    // The touch loader reveals its button after the module has initialized.
+    // isVisible() only takes a snapshot and can miss the button on a fast reload.
+    const start = page.locator('#begin');
+    if (touch) await start.waitFor({state:'visible'});
+    await shot('arrival');
+    if (touch) await start.tap();
+    else if (await start.isVisible()) await start.click();
     await mode('title');
     await page.waitForTimeout(900);
     assert.equal(await page.locator('#phase').textContent(), JSON.parse(fs.readFileSync('data/locales_client.json','utf8'))['web.awake']);
@@ -179,6 +182,24 @@ try {
     await mode('menu');
     await page.waitForTimeout(900);
     await shot('map');
+    if (touch) {
+        // Navigate to the final settings row, then exercise the actual touch
+        // contact at the centre star. The native test checks the score as well.
+        for (const key of ['6','ArrowUp','Enter']) {
+            await page.keyboard.press(key);
+            await page.waitForTimeout(540);
+        }
+        await page.waitForTimeout(1250);
+        await shot('touch-range');
+        await page.touchscreen.tap(426,176);
+        await page.waitForTimeout(480);
+        await shot('touch-hit');
+        await page.waitForTimeout(1150);
+        await shot('touch-respawn');
+        await page.locator('.back').tap();
+        await page.waitForTimeout(700);
+        await mode('menu');
+    }
     if (handcast) {
         assert.equal(await page.evaluate(()=>probe.starts),0);
         await page.evaluate(()=>{
@@ -228,6 +249,10 @@ try {
         await present(3,1100);
         await shot('range-burst');
         await present(0,100);
+        // Restore the two bearings used by the synthetic fingertip. Both may
+        // have shattered during the previous burst.
+        await page.keyboard.press('r');
+        await page.waitForTimeout(770);
         await present(6,270);
         await present(7,0);
         await shot('range-wheel');
@@ -393,7 +418,8 @@ try {
     if (process.argv.includes('--city')) await shot('market');
     const prev=bytes;
     await page.reload({waitUntil:'domcontentloaded'});
-    if (await page.locator('#begin').isVisible()) await page.locator('#begin').click();
+    if (touch) await start.tap();
+    else if (await start.isVisible()) await start.click();
     await mode('title');
     log('Warm bytes',bytes-prev);
     assert.equal(bytes,prev);
