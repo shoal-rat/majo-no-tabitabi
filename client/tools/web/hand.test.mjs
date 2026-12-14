@@ -277,6 +277,24 @@ test('a short lobe on a small low silhouette cannot acquire the cursor',()=>{
     assert.equal(read(lowContour(8),1850),Pose.pointing);
 });
 
+test('a late close needs a new measurement in the same position at the same scale',()=>{
+    const aim={}, read=createRecognizer(aim,CAMERA_SIDE,CAMERA_ROWS);
+    const wall=shoulder('empty');
+    for(let i=0;i<15;i++) read(wall,i*100);
+    const palm=shoulder('palm',0,-0.21), fist=shoulder('fist');
+    for(let i=0;i<4;i++) assert.equal(read(palm,1500+i*100),Pose.palm);
+    assert.equal(read(fist,2079),Pose.fist);
+    assert.equal(aim.lateClose,true);
+    assert.equal(read(fist,2179),Pose.fist);
+    assert.equal(aim.lateClose,false);
+    assert.equal(read(palm,2279),Pose.palm);
+    assert.equal(read(shoulder('fist',29),2560),Pose.uncertain);
+    assert.equal(aim.lateClose,false);
+    assert.equal(read(palm,2660),Pose.palm);
+    assert.equal(read(fist,3020),Pose.uncertain);
+    assert.equal(aim.lateClose,false);
+});
+
 test('near palm, raised thumb on a fist, V, release and exit in the tall crop',()=>{
     const aim={}, read=createRecognizer(aim,CAMERA_SIDE,CAMERA_ROWS);
     const wall=shoulder('empty');

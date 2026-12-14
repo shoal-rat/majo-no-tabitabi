@@ -55,7 +55,10 @@ interior noise while preserving open gaps. Border clutter is excluded per compon
 candidate near the previous palm, or near the centre for acquisition. The ordinary tracking
 timeout is 250 ms. During a visible palm-to-fist transition the reference can survive for up
 to 400 ms from the last confirmed sample while the hand stays within 0.8 palm radii. Losing
-the hand clears this allowance. A fist can retain its measurement reference for 550 ms. After at least three
+the hand clears this allowance. For a first fist arriving 250–350 ms after a tracked palm, the
+adapter checks the same centre and radius bounds as for a long render stall below. It flags
+that measurement for the controller, which still requires the full fist and release sequences.
+A fist can retain its measurement reference for 550 ms. After at least three
 consecutive colour observations of a fist, a longer rendering stall of up to 850 ms requires the
 fresh fist centre to be within half the old palm radius and its radius within 80–125% of the old
 value. The [controller](player.md#camera-casting) checks the active gesture and elapsed time

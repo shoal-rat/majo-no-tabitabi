@@ -177,13 +177,15 @@ func tick(inp, now: int, in_range := false) -> void:
 			return
 	var gap := now - _last
 	if _last >= 0 and gap > LOSS_MS:
-		# Never accept a release across a gap. A matching fresh pose is required.
-		# A busy renderer may still poll normally while the decoder skips
-		# two frames. Only a confirmed fist can wait for that callback.
-		var pending := held_fist and _await_frame_to == 0 and gap < FIST_CALLBACK_MS
+		# A confirmed palm may wait for a late close only when the camera
+		# checks the new fist against its last centre and scale. The fresh
+		# close starts a new dwell. A release must never cross a gap.
+		var open_hand := stage == "ready" and _candidate == Pose.PALM and _samples >= 3
+		var close: bool = open_hand and pose == Pose.FIST and source.late_close and gap <= FIST_CALLBACK_MS
+		var pending := (held_fist or open_hand) and _await_frame_to == 0 and gap < FIST_CALLBACK_MS
 		var waiting := pose == Source.NONE and (pending or now < _await_frame_to)
 		var limit := DRAW_HITCH_MS if draw_hitch else HITCH_MS
-		if gap > limit or (not waiting and (pose == Source.NONE or pose != _candidate)):
+		if gap > limit or (not waiting and not close and (pose == Source.NONE or pose != _candidate)):
 			reset_pose(inp)
 		elif pointer.mode != "":
 			# The hand can keep pointing after a hitch, but time spent off camera
@@ -259,7 +261,7 @@ func tick(inp, now: int, in_range := false) -> void:
 			stage = pointer.mode if pointer.mode != "" else "raise"
 			return
 		# A folded finger cannot double as the beginning of a cast.
-		var confirmed := pointer.mode == "locked" or pointer.mode == "selected"
+		var confirmed := pointer.has_selection()
 		reset_pose(inp)
 		if pose != Pose.PALM:
 			return
@@ -283,13 +285,16 @@ func tick(inp, now: int, in_range := false) -> void:
 			_since = now
 			return
 		_samples += 1
-		if _samples >= 3 and now - _since >= (225 if pose == Pose.UPRIGHT else 105):
+		# Let a close fingertip settle before using its height as the
+		# horizon. The mirror still follows the very first observation.
+		var settle := 165 if source.palm_radius > 0.12 else 105
+		if _samples >= 3 and now - _since >= (225 if pose == Pose.UPRIGHT else settle):
 			pointer.begin(pose == Pose.UPRIGHT, source.tip, now, source.palm_radius)
 			stage = pointer.mode if pointer.mode != "" else "raise"
 		return
 	# Count a measured close at the end of the palm hold, regardless of
-	# how many extra palm frames fit before it. A just-confirmed wheel or
-	# lock can flow into a shorter palm. Never shorten the fist or release.
+	# how many extra palm frames fit before it. A confirmed element or
+	# active lock permits a shorter palm. Never shorten the fist or release.
 	if stage == "raise" and pose == Pose.FIST and _candidate == Pose.PALM and _samples >= 2:
 		var age := now - _since
 		var held := age >= 165 and age - gap >= 75 and gap <= 125

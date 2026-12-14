@@ -12,6 +12,7 @@ var _pipe := {}
 var _path := ""
 var _buffer := PackedByteArray()
 var roll := 0.0
+var late_close := false
 var tip := Vector2.ZERO
 var palm_radius := 0.0
 var mirror := true
@@ -59,6 +60,7 @@ func start() -> bool:
 func read() -> int:
 	if _web != null:
 		var code := int(_web.read())
+		late_close = code == Pose.FIST and _web.lateClose == true
 		if code >= 0 and (code < Pose.DENIED or code == Pose.UPRIGHT or code == Pose.POINTING or code == Pose.JOINED):
 			hint = HINTS[clampi(int(_web.hint), 0, HINTS.size()-1)]
 			roll = float(_web.roll)

@@ -38,6 +38,7 @@ export function createRecognizer(aim={}, resolution=SIDE, rows=resolution) {
 
     return function recognize(rgb, now) {
         aim.hint=Hint.none;
+        aim.lateClose=false;
         if (start < 0) start = now;
         if (now - start < 1450 || count < 7) {
             // Let exposure settle before giving the last few frames the most weight.
@@ -94,7 +95,11 @@ export function createRecognizer(aim={}, resolution=SIDE, rows=resolution) {
         // the geometry a little longer only for a confirmed, stationary fist.
         // Never replay an old pose or accept an opening across the gap.
         const gap=now-lastSeen;
-        const resume=lastPose===Pose.fist && fistFrames>=3 && gap>550 && gap<=850;
+        const resumeFist=lastPose===Pose.fist && fistFrames>=3 && gap>550 && gap<=850;
+        // A slow WebGL frame can coincide with the start of a close.
+        // Demand the same position and scale as for a resumed fist.
+        const lateClose=trackedColour && lastPose===Pose.palm && gap>250 && gap<=350;
+        const resume=resumeFist || lateClose;
         // A closing palm can briefly look like neither an open hand
         // nor a fist. Only keep its scale while the outline stays in view.
         const closing=folding && lastPose===Pose.uncertain && gap<=400;
@@ -109,6 +114,7 @@ export function createRecognizer(aim={}, resolution=SIDE, rows=resolution) {
             pose=propose(colour,rgb,resume,closing);
             if (pose!==Pose.uncertain && pose!==Pose.absent) {
                 fistFrames=pose===Pose.fist ? (gap<=250 ? fistFrames+1 : 1) : 0;
+                aim.lateClose=lateClose && pose===Pose.fist;
                 trackedColour=true;
                 refreshOnExit=true;
                 lastSeen=now;
@@ -478,7 +484,7 @@ export function faceOval(pixels,w,h) {
 }
 
 export function createHandCamera() {
-    const api={start,read,stop,hint:Hint.none,roll:0,tx:0,ty:0,radius:0,fx:0,fy:0,fw:0,fh:0,
+    const api={start,read,stop,hint:Hint.none,lateClose:false,roll:0,tx:0,ty:0,radius:0,fx:0,fy:0,fw:0,fh:0,
         takePreview() { const data=latest; latest=null; return data; }};
     let mirror=null, latest=null, detector=null, busy=false, smooth=false;
     let lastPreview=-Infinity, lastFace=-Infinity;
@@ -518,6 +524,7 @@ export function createHandCamera() {
         busy=smooth=false;
         lastPreview=lastFace=-Infinity;
         api.hint=Hint.none;
+        api.lateClose=false;
         api.roll=api.tx=api.ty=api.radius=0;
         region(null);
         fresh = false;

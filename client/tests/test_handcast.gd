@@ -9,6 +9,7 @@ class Frames:
 	var stops := 0
 	var value := -1
 	var roll := 0.0
+	var late_close := false
 	var tip := Vector2(0.5, 0.38)
 	var palm_radius := 0.0
 	var mirror := false
@@ -468,6 +469,11 @@ func _finger_targets() -> void:
 	_tip_at(Vector2(0.02,0.05))
 	await _show(Pose.POINTING, 15)
 	t.ok(combat.lock_target == right, "empty sky keeps the current target")
+	await _show(Pose.UNCERTAIN, 2)
+	await _show(Pose.PALM, 2)
+	await _show(Pose.FIST, 3)
+	t.ok(hand.stage == "draw" and combat.lock_target == right and shots.is_empty(),
+			"a retained lock still permits a quick palm after moving the cursor away")
 	await _show(Pose.ABSENT, 1)
 	_tip_at(a)
 	await _show(Pose.POINTING, 14)
@@ -625,6 +631,30 @@ func _exercise() -> void:
 	await _show(Pose.PALM, 4)
 	await t.frames(35)
 	t.eq(shots, ["wind:small"], "a quick low cadence sequence gives exactly one shot")
+	await _reset()
+	await _show(Pose.PALM)
+	clock += 220
+	await _show(Pose.FIST)
+	t.ok(not spells.charging, "a different pose after a gap needs camera evidence")
+	await _reset()
+	await _show(Pose.PALM)
+	clock += 210
+	await _show(Source.NONE, 1)
+	device.late_close = true
+	await _show(Pose.FIST, 1)
+	device.late_close = false
+	await _show(Pose.FIST, 1)
+	t.ok(not spells.charging and shots.is_empty(), "time waiting on a close cannot be used to charge")
+	await _show(Pose.FIST, 1)
+	t.ok(spells.charging and shots.is_empty(), "a verified late close can start a fresh fist dwell")
+	await _reset()
+	await _show(Pose.PALM)
+	clock += 300
+	device.late_close = true
+	await _show(Pose.FIST, 1)
+	device.late_close = false
+	await _show(Pose.FIST, 3)
+	t.ok(not spells.charging and shots.is_empty(), "a close over the callback limit cannot bridge a gap")
 	await _reset()
 	inp.sim_down("forward")
 	await _draw()

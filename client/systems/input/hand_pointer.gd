@@ -46,6 +46,17 @@ func owns_wheel() -> bool:
 	return is_instance_valid(wheel) and wheel.open and wheel.finger
 
 
+func has_selection() -> bool:
+	if mode == "locked" or mode == "selected":
+		return true
+	if mode != "point":
+		return false
+	# Pointing into open space leaves an existing lock intact. Returning
+	# to the palm should feel the same as right after confirming it.
+	var provider = room if is_instance_valid(room) else G.sys("combat")
+	return provider != null and is_instance_valid(provider.lock_target)
+
+
 func interrupt() -> void:
 	undecided = false
 	point_hint = "point"
@@ -147,7 +158,7 @@ func step(tip: Vector2, now: int) -> void:
 		# As a low hand rises, give back excess travel gradually. A slope
 		# below one keeps the cursor moving throughout the return.
 		if _neutral.y > _rest_y:
-			_neutral.y = minf(_neutral.y, _rest_y + maxf(0.0, _filtered.y - _rest_y) * 0.78 + 0.08)
+			_neutral.y = minf(_neutral.y, _rest_y + maxf(0.0, _filtered.y - _rest_y) * 0.88 + 0.08)
 		# Slide the active area at the rim so reversing takes effect immediately.
 		var slack := ((_filtered - _neutral).abs() - _span * 0.08).max(Vector2.ZERO) * 0.8
 		_origin = _origin.clamp(_neutral - slack, _neutral + slack)

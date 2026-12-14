@@ -154,9 +154,9 @@ Ordinary bindings remain available.
 Raise the right hand beside the shoulder, palm forward. Show the palm for 165 ms, close it for
 85 ms or more and reopen it to release the selected element. A closing fist can complete the
 165–250 ms arming interval if at least two consecutive palm observations span 75 ms or more
-and the final gap is at most 125 ms. Immediately after a confirmed element selection or target
-lock, a 110–250 ms transition can use a palm span of at least 50 ms and a final gap of at most
-90 ms. Both the fist and reopening still require three fresh samples each. A level-one spell fires on reopening. Without a selected element the same
+and the final gap is at most 125 ms. After selecting an element or finishing a point with a
+target still locked, a 110–250 ms transition can use a palm span of at least 50 ms and a final
+gap of at most 90 ms. Both the fist and reopening still require three fresh samples each. A level-one spell fires on reopening. Without a selected element the same
 sequence taps the basic attack. A level-two element uses normal charging, including the 0.9 s
 threshold and the sustained sun beam. After arming, hold a V for 270 ms to repeat basic attacks.
 A deliberate V during a charge cancels it first, including its practice power bonus. A momentary
@@ -178,7 +178,9 @@ zero. A continuing point confirms only once. Lower the hand or show the palm to 
   stays active down to 4.6% displacement and up to 0.51 radians from its centre. Only the displayed
   star eases towards the icon. Dwell for 390 ms over a learned element to select it.
   Lowering the hand closes the wheel without changing the element.
-- Point forward for 105 ms with the fingertip visible at a slight angle. The star maps mirrored
+- Point forward for 105 ms with the fingertip visible at a slight angle. When the measured palm
+  radius exceeds 12% of the guide width, allow 165 ms for the fingertip to settle before using
+  its height. The mirror marks it immediately. The star maps mirrored
   guide coordinates to the viewport. The active area is 38% by 34% around (0.50, 0.38).
   On Web the active area expands smoothly to 56% square as palm radius moves from 12% to
   16% of guide width. For a close hand, the initial fingertip height within 32–64% of the guide
@@ -213,7 +215,9 @@ In the [range](ui.md#spell-practice) the same gesture states drive only the prac
 `hand_cast.gd` runs before virtual edges enter the physics tick. It never directly creates a spell.
 Losing the hand, opening the wheel, changing elements, dodging, taking a hit or switching to manual
 controls cancels only the gesture-owned hold. Ambiguity and missing frames normally expire after
-250 ms. During a confirmed non-sun charge, a missing camera callback can take up to 350 ms
+250 ms. After at least three palm observations in the ready state, Web can start a new fist dwell
+on a delayed frame up to 350 ms later if the [camera](web.md) confirms the hand stayed in place.
+During a confirmed non-sun charge, a missing camera callback can take up to 350 ms
 to deliver the same fist. Opening across a gap longer than 250 ms always cancels.
 A render hitch up to 550 ms can preserve a hold only on a fresh matching pose. When a poll
 arrives over 120 ms late during a confirmed charge, a fresh matching fist can restore the hold
