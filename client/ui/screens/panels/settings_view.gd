@@ -31,6 +31,7 @@ var landscape: Control
 var heading: Label
 var detail: Label
 var _built := false
+var hand_guide: Control
 
 
 func _init(u) -> void:
@@ -57,6 +58,9 @@ func _init(u) -> void:
 
 
 func _val(k: String):
+	if k == "_hand":
+		var inp = G.sys("input")
+		return inp != null and inp.hand.enabled
 	return ui.settings.get_value(k)
 
 
@@ -97,6 +101,11 @@ func _sections() -> Array:
 	secs.append({"head": "ui.settings.movement", "rows": [{"k": "sprintMode", "label": "ui.settings.sprintMode", "type": "choice",
 		"opts": [{"v": "hold", "l": "ui.settings.sprintModeHold"}, {"v": "toggle", "l": "ui.settings.sprintModeToggle"}]}]})
 	if not G.quality.get("web_touch", false):
+		var inp = G.sys("input")
+		if inp and inp.hand.source.available():
+			secs.append({"head": "client.hand.title", "rows": [
+				{"k": "_hand", "label": "client.hand.mode", "type": "choice",
+					"opts": [{"v": false, "l": "ui.settings.off"}, {"v": true, "l": "ui.settings.on"}]}]})
 		secs.append({"head": "client.pad.title", "rows": [
 			{"k": "trackpadMode", "label": "client.pad.mode", "type": "choice",
 				"opts": _opts(["auto", "on", "off"], "client.pad.")},
@@ -141,6 +150,7 @@ func render() -> void:
 	defs.clear()
 	_secs.clear()
 	_note = null
+	hand_guide = null
 	for sec in _sections():
 		var s := {"rows": [], "btn": _section_button(sec.head, _secs.size()), "key": sec.head, "first": defs.size()}
 		for d in sec.rows:
@@ -148,6 +158,8 @@ func render() -> void:
 			_row(d)
 			s.rows.append(d)
 			defs.append(d)
+		if sec.head == "client.hand.title":
+			hand_guide = preload("res://ui/widgets/hand_guide.gd").guide(content, G.sys("input"))
 		_secs.append(s)
 	sel = clampi(sel, 0, defs.size() - 1)
 	if defs.size():
@@ -270,6 +282,7 @@ func _sb(a: float) -> StyleBoxFlat:
 # ---------------------------------------------------------------------------------------------------------------
 # A fixed index keeps the other sections reachable while the binding list scrolls.
 const HELP := {
+	"client.hand.title": "client.hand.about",
 	"ui.settings.sound": "client.ui.sound", "ui.settings.view": "client.ui.view",
 	"ui.settings.picture": "client.ui.picture", "ui.settings.keys": "client.ui.keys",
 	"ui.settings.movement": "client.ui.movement", "ui.touch.set.head": "client.ui.touch",
@@ -339,6 +352,12 @@ func _layout() -> void:
 				d.note_node.position = Vector2(24, y)
 				d.note_node.size = Vector2(w - 26, 18)
 				y += 18.0
+	if hand_guide:
+		hand_guide.visible = _secs[section].key == "client.hand.title"
+		if hand_guide.visible:
+			hand_guide.position = Vector2(0, y)
+			hand_guide.size = Vector2(w, 260)
+			y += 260
 	content.custom_minimum_size = Vector2(w, y + 2.0)
 	content.size = content.custom_minimum_size
 	rail.size = Vector2(225, size.y)
@@ -440,9 +459,14 @@ func _place_row(d: Dictionary, p: Vector2, w: float) -> void:
 # values
 
 func write(k: String, v) -> void:
-	if ui.settings.get_value(k) == v:
+	if _val(k) == v:
 		return
-	ui.settings.set_value(k, v)
+	if k == "_hand":
+		var inp = G.sys("input")
+		if inp:
+			inp.hand.set_enabled(inp, v)
+	else:
+		ui.settings.set_value(k, v)
 	if k == "trackpadMode":
 		_pad_help()
 	if k == "display" or k == "vsync":
@@ -462,7 +486,7 @@ func _slide_at(d: Dictionary, x: float) -> void:
 
 func paint() -> void:
 	for d in defs:
-		var v = ui.settings.get_value(d.k) if d.k != "_reset" else null
+		var v = _val(d.k) if d.k != "_reset" else null
 		match d.type:
 			"slider":
 				var fv: float = float(v) if (v is float or v is int) else d.min
@@ -491,7 +515,7 @@ func paint() -> void:
 
 
 func _paint_opts(d: Dictionary) -> void:
-	var v = ui.settings.get_value(d.k)
+	var v = _val(d.k)
 	var cur = bool(v) if d.type == "toggle" else v
 	for i in d.opt_nodes.size():
 		var n: Control = d.opt_nodes[i]
@@ -528,7 +552,7 @@ func _adjust(dir: int) -> void:
 	var d: Dictionary = defs[sel]
 	if d.type == "key" or d.type == "action":
 		return
-	var v = ui.settings.get_value(d.k)
+	var v = _val(d.k)
 	if d.type == "slider":
 		write(d.k, _snap(d, (float(v) if (v is float or v is int) else d.min) + dir * d.step))
 	else:
@@ -643,9 +667,9 @@ func keys() -> void:
 			"action":
 				_reset_keys()
 			"toggle":
-				write(d.k, not bool(ui.settings.get_value(d.k)))
+				write(d.k, not bool(_val(d.k)))
 			"choice":
-				var i: int = d.vals.find(ui.settings.get_value(d.k))
+				var i: int = d.vals.find(_val(d.k))
 				write(d.k, d.vals[(i + 1) % d.vals.size()])
 
 

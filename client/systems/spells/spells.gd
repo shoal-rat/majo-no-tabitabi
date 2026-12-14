@@ -836,6 +836,12 @@ func cancel_charge() -> void:
 		_stop_charge()
 
 
+## Gesture cancellation also ends a sustained sun beam, without treating tracking loss as a release.
+func cancel_hand_cast() -> void:
+	cancel_charge()
+	_stop_beam()
+
+
 func _stop_charge() -> void:
 	if charging:
 		_end_channel_pose()

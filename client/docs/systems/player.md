@@ -141,6 +141,40 @@ Input owns the key format; the ui settings form calls it (`systems/ui/mv_input.g
 - `rebind(action, code) -> String`: the action that had the key and now gets the old one (a swap), `""` for a plain
   change, `"same"` when nothing changes (same key, unknown action, unbindable code).
 
+### Camera casting
+
+The optional setting lives on `G.sys("input").hand` for one play session. It starts disabled, has
+no save key and cannot be enabled by importing settings. The camera runs during focused gameplay.
+Opening a menu, talking, switching applications or leaving play stops capture and clears recognition.
+Resuming the same session requires another open palm. Returning to the title forgets the opt-in.
+A failure, denial, 30 s consent timeout or 2.6 s without video after startup disables the feature.
+Ordinary bindings remain available.
+
+Raise the right hand beside the shoulder, palm forward. Show the palm for 165 ms, close it for
+85 ms or more and reopen it to release the selected element. Each transition requires at least
+three fresh samples. A level-one spell fires on reopening. Without a selected element the same
+sequence taps the basic attack. A level-two element uses normal charging, including the 0.9 s
+threshold and the sustained sun beam. After arming, hold a V for 270 ms to repeat basic attacks.
+Movement, element selection and target lock use the player's existing bindings.
+
+`hand_cast.gd` runs before virtual edges enter the physics tick. It never directly creates a spell.
+Losing the hand, opening the wheel, changing elements, dodging, taking a hit or switching to manual
+controls cancels only the gesture-owned hold. Missing frames or ambiguous poses expire after 250 ms.
+A renderer hitch up to 550 ms can preserve a hold only on a fresh matching pose. A changed pose
+across a gap cannot release a spell. The normal mana, cooldown, interruption and targeting rules apply.
+
+The Mac export uses AVFoundation video and Vision hand joints in `Contents/Helpers/MajoHand`.
+The camera process emits a single classification byte per observation. Closing its control pipe
+also exits the process while a permission request is pending. No audio, storage or network is
+involved. `tools/godot.sh --headless --path . --export-release macOS <output.zip>` builds and
+self-tests both architectures with the Mac command line tools. The signed game and outer launcher
+include the camera usage explanation. Editor, headless, Windows and Android builds have no native
+camera provider. The [desktop browser](web.md#camera-casting) has its own video adapter.
+
+Run `tools/godot.sh --headless --fixed-fps 60 --path . -s res://tests/runner.gd -- --nosave --only=test_handcast`
+for simulated poses and gameplay integration. `bash tools/handcast/build.sh` tests the Mac classifier
+with generated joints. Neither test requests access to hardware.
+
 ### Trackpad on macOS
 
 The desktop and Web builds use `systems/input/trackpad.gd`. Auto enables the profile on a Mac with a fine

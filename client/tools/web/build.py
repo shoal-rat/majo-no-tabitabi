@@ -96,7 +96,7 @@ def publish(raw, out, web):
     if "const GODOT_THREADS_ENABLED = false;" not in src or config["gdextensionLibs"]:
         raise ValueError("Expected Godot's standard single-threaded Web template")
     runtime = [raw / ("index" + s) for s in (".js", ".audio.worklet.js", ".audio.position.worklet.js")]
-    modules = [HERE / s for s in ("download.mjs", "host.mjs", "launch.mjs", "text.mjs")]
+    modules = [HERE / s for s in ("download.mjs", "host.mjs", "hand.mjs", "launch.mjs", "text.mjs")]
     tag = hashlib.sha256(b"".join(f.read_bytes() for f in runtime + modules)).hexdigest()[:20]
     folder = out / ("engine-" + tag)
     folder.mkdir(exist_ok=True)

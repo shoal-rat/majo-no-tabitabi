@@ -91,8 +91,13 @@ Port of `src/ui/panels.js`.
 
 - **Settings form.** A fixed section index beside a scrolling panel with 48u rows. Choose sound,
   view, picture (quality from `data/quality.json` with its note, look, display, vsync, shake, cinematic, hints),
-  keys (every rebindable action plus reset), movement (sprint hold / toggle) and trackpad. Touchscreen builds
-  omit trackpad settings. Android replaces the keyboard groups with screen controls.
+  keys (every rebindable action plus reset), movement (sprint hold / toggle), camera casting on supported
+  desktops and trackpad. Touchscreen builds omit both desktop gesture sections. Android replaces the
+  keyboard groups with screen controls.
+  - The camera row uses an explicit session switch outside persistent settings. The diagrams in
+    `ui/widgets/hand_guide.gd` show the three hand shapes, the live lock binding, privacy and framing tips.
+    A small status card below the objective shows when capture is active and which action is available.
+    Map pins avoid both cards. See [camera casting](player.md#camera-casting).
   - Click the index, use Page Up / Down or press LT / RT. Moving past the end of a section also changes groups.
     The embedded form preserves its position across page switches. Raw key capture precedes all menu shortcuts.
   - Sliders step .05 (sensitivity .1 in .2–3). The keys are ↑ ↓ to move and ← → to adjust; Enter starts a key

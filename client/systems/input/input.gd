@@ -89,6 +89,7 @@ var _headless := false
 var _pad := -1
 var _pad_hints := {}
 var trackpad := Trackpad.new()
+var hand := preload("res://systems/input/hand_cast.gd").new()
 var pointer_denied := false
 var _trackpad_auto := false
 var _trackpad_mobile := false
@@ -107,6 +108,8 @@ func setup() -> void:
 	sprint_mode = "toggle" if str(setting("sprintMode", "hold")) == "toggle" else "hold"
 	_trackpad_auto = OS.has_feature("macos") or G.params.has("web-mac")
 	_trackpad_mobile = touch or G.quality.get("web_touch", false) == true
+	if not _trackpad_mobile and not _headless:
+		hand.source.setup()
 	var prefs := {}
 	for name in Trackpad.DEFAULTS:
 		prefs[name] = setting(name, Trackpad.DEFAULTS[name])
@@ -272,6 +275,8 @@ func code_label(c: String) -> String:
 # ---- per tick ---------------------------------------------------------------------------------------------------------
 
 func _physics_process(_dt: float) -> void:
+	if hand.enabled:
+		hand.tick(self, Time.get_ticks_msec())
 	# virtual presses become visible for exactly this tick
 	_vpressed = _vpend_down
 	_vreleased = _vpend_up
@@ -353,6 +358,11 @@ func capture_pointer() -> void:
 
 
 func _input_mode(m: String) -> void:
+	if hand.enabled and m != "play":
+		if m == "title":
+			hand.set_enabled(self, false)
+		else:
+			hand.suspend(self)
 	_look = Vector2.ZERO
 	if m != "play":
 		_stop_motor()
@@ -369,7 +379,12 @@ func _pad_connection(device: int, connected: bool) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		hand.focused = true
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_EXIT_TREE:
+		hand.focused = false
+		if hand.enabled:
+			hand.suspend(self)
 		_stop_motor()
 		_pad = -1
 		_look = Vector2.ZERO

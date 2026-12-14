@@ -46,6 +46,9 @@ def wrap(files, launcher, mac):
                     CFBundleExecutable="Majo", CFBundlePackageType="APPL", CFBundleIconFile="icon.icns",
                     CFBundleIdentifier="io.github.shoal-rat.majo-launcher", CFBundleVersion=BUILD,
                     CFBundleShortVersionString=original["CFBundleShortVersionString"], LSUIElement=True)
+        # macOS can attribute a nested game helper's consent prompt to the outer launcher.
+        if "NSCameraUsageDescription" in original:
+            info["NSCameraUsageDescription"] = original["NSCameraUsageDescription"]
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
         subprocess.run(["codesign", "--verify", "--strict", inner], check=True)
         subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", outer], check=True)

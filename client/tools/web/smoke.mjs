@@ -49,9 +49,36 @@ try {
     const touch = process.argv.includes('--touch');
     const dense = process.argv.includes('--dense');
     const trackpad = process.argv.includes('--trackpad') && !touch;
+    const handcast = process.argv.includes('--handcast') && !touch;
     const context = await browser.newContext({viewport:touch ? {width:852,height:393} : {width:1280,height:720},
         hasTouch:touch,deviceScaleFactor:dense ? 2 : 1});
     const page = await context.newPage();
+    if (handcast) {
+        const {sample}=await import('./hand.fixture.mjs');
+        const frames = ['empty','palm','fist','split'].map(pose=>Buffer.from(sample(pose)).toString('base64'));
+        await page.addInitScript(frames=>{
+            const images = frames.map(src=>new ImageData(Uint8ClampedArray.from(atob(src),s=>s.charCodeAt(0)),96,96));
+            window.probe={starts:0,pose:0,tracks:[],seen:[]};
+            Object.defineProperty(navigator,'mediaDevices',{value:{
+                async getUserMedia(options) {
+                    if (options.audio!==false) throw Error('audio requested');
+                    const canvas=document.createElement('canvas');
+                    canvas.width=200;
+                    canvas.height=128;
+                    const ctx=canvas.getContext('2d');
+                    const stream=canvas.captureStream(16);
+                    const track=stream.getVideoTracks()[0];
+                    window.probe.tracks.push(track);
+                    window.probe.starts++;
+                    const timer=setInterval(()=>{
+                        if(track.readyState!=='live') {clearInterval(timer);return;}
+                        ctx.putImageData(images[window.probe.pose],4,12);
+                    },60);
+                    return stream;
+                }
+            }});
+        },frames);
+    }
     if (trackpad) await page.addInitScript(() => {
         Object.defineProperty(navigator,'platform',{value:'MacIntel'});
         Object.defineProperty(navigator,'userAgentData',{value:undefined});
@@ -59,6 +86,11 @@ try {
     const key = 'majo_no_tabitabi_episodes_save_v1';
     const save = JSON.parse(fs.readFileSync('data/gen/core.save.json','utf8')).defaultState;
     if (process.argv.includes('--city')) Object.assign(save.player, {x:-2160, z:-500, y:null});
+    if (handcast) {
+        save.spells.wind=2;
+        save.selectedSpell='wind';
+        Object.assign(save.player,{x:2214.5,z:59.5,y:null});
+    }
     save.playTime = 321;
     save.flags.web_probe = true;
     await page.addInitScript(({key, save})=>{
@@ -128,6 +160,60 @@ try {
     await mode('menu');
     await page.waitForTimeout(900);
     await shot('map');
+    if (handcast) {
+        assert.equal(await page.evaluate(()=>probe.starts),0);
+        await page.evaluate(()=>{
+            const read=MajoWeb.hand.read;
+            MajoWeb.hand.read=()=>{
+                const result=read();
+                if (result>=0) {
+                    const now=performance.now();
+                    if (probe.last && now-probe.last>200) console.log('[debug] camera gap',result, Math.round(now-probe.last));
+                    probe.last=now;
+                    probe.seen.push(result);
+                }
+                return result;
+            };
+        });
+        for (const key of ['6','PageUp','PageUp','ArrowRight']) {
+            await page.keyboard.press(key);
+            await page.waitForTimeout(425);
+        }
+        await shot('hand-settings');
+        assert.equal(await page.evaluate(()=>probe.starts),0,'never open a camera in the menu');
+        await page.keyboard.press('Escape');
+        await mode('play');
+        const present=async (id,wait=650)=>{
+            await page.evaluate(v=>{probe.pose=v; probe.seen=[];},id);
+            await page.waitForFunction(v=>probe.seen.filter(n=>n===v).length>=4,id,{timeout:15000});
+            await page.waitForTimeout(wait);
+            log('Hand',id,await page.evaluate(()=>probe.seen.slice(-12).join(',')));
+        };
+        await present(0);
+        await present(1);
+        await shot('hand-ready');
+        await page.keyboard.down('a');
+        await present(2,120);
+        await page.keyboard.up('a');
+        await page.waitForTimeout(1000);
+        await shot('hand-draw');
+        await present(1,180);
+        await shot('hand-cast');
+        await present(1,300);
+        await present(3);
+        await shot('hand-attack');
+        await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+        await page.waitForTimeout(500);
+        assert.equal(await page.evaluate(()=>probe.tracks.every(t=>t.readyState==='ended')),true);
+        assert.equal(await page.evaluate(()=>probe.starts),1,'stay off while another window has focus');
+        await page.evaluate(()=>{probe.pose=0; window.dispatchEvent(new Event('focus'));});
+        await page.waitForFunction(()=>probe.starts===2,null,{timeout:5000});
+        await page.keyboard.press('m');
+        await mode('menu');
+        assert.equal(await page.evaluate(()=>probe.tracks.every(t=>t.readyState==='ended')),true);
+        assert.equal(await page.evaluate(()=>probe.starts),2);
+        log('Hand camera opt-in, local recognition, movement, blur and menu suspension');
+    }
     if (trackpad) {
         assert.equal(await page.evaluate(()=>window.MajoWeb.trackpadEnabled),true);
         const gesture = (dx,dy,pinch=false) => page.evaluate(([dx,dy,pinch])=>{
@@ -239,6 +325,7 @@ try {
         await page.touchscreen.tap(105, 222);
     } else await page.keyboard.press('Enter');
     await mode('play');
+    if (handcast) assert.equal(await page.evaluate(()=>probe.starts),0,'a reload must start disarmed');
     assert.deepEqual(errors,[]);
     log('PASS');
 } finally {

@@ -68,6 +68,10 @@ func _event(args: Array) -> void:
 	if not i:
 		return
 	match args[0]:
+		"handFocus":
+			i.hand.focused = args.size() == 2 and args[1] == true
+			if i.hand.enabled and not i.hand.focused:
+				i.hand.suspend(i)
 		"hidden":
 			i.sim_release_all()
 			i.release_pointer()

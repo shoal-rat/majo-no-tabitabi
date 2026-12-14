@@ -1,4 +1,5 @@
 import {t} from './text.mjs';
+import {createHandCamera} from './hand.mjs';
 // The root holds text and controls at display density. The scene starts at
 // the previous area budget and can grow into this buffer on faster hardware.
 export function canvasExtent(w, h, dpr, coarse, memory) {
@@ -71,6 +72,7 @@ export function connectHost(canvas, onReady, warn) {
     const pad = document.querySelector('#touch');
     const stick = pad.querySelector('#stick');
     const pointers = new Map();
+    const hand = createHandCamera();
     const coarse = matchMedia('(pointer: coarse)').matches;
     const resetGestures = connectTrackpad(canvas, () => !!send && window.MajoWeb?.trackpadEnabled &&
         !coarse && ['play','menu','title'].includes(root.dataset.mode), (...args) => send(...args));
@@ -91,6 +93,7 @@ export function connectHost(canvas, onReady, warn) {
     function mode(value) {
         clear();
         root.dataset.mode = value;
+        if (value !== 'play') hand.stop();
         if (value !== 'play' && document.pointerLockElement === canvas) document.exitPointerLock();
     }
     function change(e) {
@@ -133,16 +136,22 @@ export function connectHost(canvas, onReady, warn) {
     function suspend() {
         if (hidden) return;
         hidden = true;
+        handFocus(false);
         clear();
         if (document.pointerLockElement === canvas) document.exitPointerLock();
         send?.('hidden');
     }
     window.addEventListener('pagehide', suspend);
-    window.addEventListener('pageshow', () => { hidden = false; });
-    window.addEventListener('blur', clear);
+    function handFocus(active) {
+        if (!active) hand.stop();
+        send?.('handFocus', active);
+    }
+    window.addEventListener('pageshow', () => { hidden = false; handFocus(document.hasFocus()); });
+    window.addEventListener('blur', () => { handFocus(false); clear(); });
+    window.addEventListener('focus', () => handFocus(!document.hidden));
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) suspend();
-        else hidden = false;
+        else { hidden = false; handFocus(document.hasFocus()); }
     });
     // Pointer lock needs a real mouse gesture. After denial the game takes
     // over pointer movement, including one-finger orbit on a Mac.
@@ -174,6 +183,7 @@ export function connectHost(canvas, onReady, warn) {
     // Keep the original same-origin localStorage keys. The client's Save system still owns
     // the schema, sanitization, autosave scheduling and explicit overwrite confirmation.
     window.MajoWeb = {
+        hand,
         storage,
         coarse,
         trackpadMac: /^Mac/i.test(navigator.userAgentData?.platform || navigator.platform || '') &&

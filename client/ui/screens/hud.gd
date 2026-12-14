@@ -20,6 +20,7 @@ const Bars = preload("res://ui/screens/hud/bars.gd")
 const Dial = preload("res://ui/screens/hud/dial.gd")
 const Pins = preload("res://ui/screens/hud/pins.gd")
 
+var hand_indicator := preload("res://ui/widgets/hand_guide.gd").new()
 const TR_W := 310.0
 const TR_IN := TR_W - 36.0
 const RAD2DEG := 180.0 / PI
@@ -130,6 +131,7 @@ func setup(u) -> void:
 	dial = Dial.new()
 	cg.add_child(dial)
 	dial.build(ui)
+	cg.add_child(hand_indicator)
 	if ui.touch != null:
 		dial.visible = false
 		hints.visible = false
@@ -565,6 +567,8 @@ func struggle(d: Dictionary = {}) -> void:
 func update(rdt: float) -> void:
 	var mode: String = G.mode
 	var play := mode == "play"
+	var inp = G.sys("input")
+	hand_indicator.refresh(inp.hand if play and inp else null, size, tr_rect.end.y)
 	var show := play or mode == "talk" or mode == "cutscene"
 	var sa := HK.tw(show_a, 1.0 if show else 0.0, 0.35, rdt)
 	if sa != show_a:
@@ -648,7 +652,11 @@ func _late(rdt: float, player, focused: bool) -> void:
 		var combat = ui.model.sys("combat")
 		var duel = ui.model.prop(combat, P_DUEL)
 		var in_duel: bool = duel != null and duel != false
-		pins.update(cam, size, fp, has_fp, heading, tr_rect, in_duel, yield_a, focused)
+		var occupied := tr_rect
+		if hand_indicator.visible:
+			var card := hand_indicator.get_rect()
+			occupied = occupied.merge(card) if occupied.has_area() else card
+		pins.update(cam, size, fp, has_fp, heading, occupied, in_duel, yield_a, focused)
 	_update_lock(cam, rdt)
 
 

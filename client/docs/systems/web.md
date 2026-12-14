@@ -31,6 +31,27 @@ The WebAssembly and PCK together require about 478 MiB of first-visit transfer i
 * The host reuses the legacy localStorage keys `majo_no_tabitabi_episodes_save_v1` and `majo_no_tabitabi_settings_v1`. Save validation and overwrite prompts stay in the client. Save on page hide is best effort. Retain the same browser profile, scheme, host and port to see a previous web save. The desktop save and other origins remain separate. The stock template and unavailable localStorage use Godot's normal user directory.
 * Web defaults to low unless settings specify an existing tier. WebGL 2 uses Compatibility with a capped pixel area, up to 2x MSAA, no temporal upscaling, volumetric fog, screen-space ambient occlusion, global illumination or planar mirror. The sky, depth reconstruction, character and effects shaders share their visual algorithms across renderers. A few materials and instance attributes use a different representation on WebGL.
 
+## Camera casting
+
+On desktop HTTPS or localhost the player can opt in to camera casting from the settings page.
+`tools/web/hand.mjs` requests only video, prefers the front camera and never sends frames to a server.
+The recognizer samples a 96 × 96 square over the right shoulder, on the left of the unmirrored feed.
+Keep the camera stationary and lower the hand for the initial 1.45 s exposure and background sample.
+Raise the hand against a contrasting background with separated fingers. Reopen the menu and return
+to play to recalibrate. A sustained change across most of the view also triggers recalibration.
+
+The recognizer estimates the palm using a contour distance transform. It checks finger separation
+above the palm and requires a nearby previously open hand before accepting a fist or two fingers.
+It works best with even lighting and a clear background. Clothing, movement behind the hand and
+low contrast can interfere. This is a geometric heuristic. The Mac app uses Vision instead.
+Both feed the [same controller](player.md#camera-casting). The host stops every track on blur,
+page hide and departure from play, including streams granted after the user has left.
+No frames enter local storage or the game save.
+
+`node --test tools/web/*.test.mjs` exercises generated silhouettes and permission races. Pass
+`--handcast` to `tools/web/smoke.mjs` for a WebGL playthrough with a synthetic canvas stream.
+It exercises the actual settings, recognition bridge, hidden window and reload behaviour.
+
 ## Trackpad input
 
 The browser cannot reliably identify the hardware behind a pixel wheel event. Auto uses the Mac platform
