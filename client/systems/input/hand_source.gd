@@ -1,7 +1,7 @@
 extends RefCounted
 ## Both adapters return ONE latest observation, never replay a backlog after a stall.
 ## All camera data is transient. A low-resolution texture exists only while the mirror is on.
-enum Pose { ABSENT, PALM, FIST, SPLIT, UNCERTAIN, PREPARING, DENIED, UNAVAILABLE, STOPPED, UPRIGHT, POINTING }
+enum Pose { ABSENT, PALM, FIST, SPLIT, UNCERTAIN, PREPARING, DENIED, UNAVAILABLE, STOPPED, UPRIGHT, POINTING, JOINED }
 const NONE := -1
 # Match Hint in tools/web/hand.mjs. No additional video data crosses the bridge.
 const HINTS := ["raise", "seen", "frame", "closer", "spread", "light"]
@@ -59,7 +59,7 @@ func start() -> bool:
 func read() -> int:
 	if _web != null:
 		var code := int(_web.read())
-		if code >= 0 and (code < Pose.DENIED or code == Pose.UPRIGHT or code == Pose.POINTING):
+		if code >= 0 and (code < Pose.DENIED or code == Pose.UPRIGHT or code == Pose.POINTING or code == Pose.JOINED):
 			hint = HINTS[clampi(int(_web.hint), 0, HINTS.size()-1)]
 			roll = float(_web.roll)
 			if code == Pose.UPRIGHT or code == Pose.POINTING:

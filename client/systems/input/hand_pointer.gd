@@ -23,6 +23,8 @@ var _lock_delay := LOCK_MS
 var candidate = null
 var progress := 0.0
 var _neutral := CENTRE
+var _span := SPAN
+var _rest_y := CENTRE.y
 var _origin := Vector2.ZERO
 var _filtered := Vector2.ZERO
 var _raw := Vector2.ZERO
@@ -56,10 +58,23 @@ func interrupt() -> void:
 
 func begin(upright: bool, tip: Vector2, now: int, palm_radius := 0.0) -> void:
 	clear()
-	# A hand close to a laptop camera usually points from lower in the
-	# image. Sample its size once, so changing depth cannot move a dwell.
 	_neutral = CENTRE
-	_neutral.y += clampf(palm_radius - 0.14, 0.0, 0.12)
+	_span = SPAN
+	# Take a single measurement. Changes in apparent hand size must
+	# never move an active cursor or restart a dwell.
+	_rest_y = CENTRE.y + clampf(palm_radius - 0.14, 0.0, 0.12)
+	if not upright and palm_radius > 0.0:
+		# A close hand moves farther across the guide. Make room for a
+		# sweep without clipping at the rim. Keep distant hands sensitive.
+		var near := smoothstep(0.12, 0.16, palm_radius)
+		_span = SPAN.lerp(Vector2(0.56, 0.56), near)
+		# Learn the player's resting height, leaving the extremes free
+		# for deliberate high and low points. Practice disks sit above
+		# centre. World targets keep the normal horizon.
+		var height := clampf(tip.y, 0.32, 0.64)
+		if is_instance_valid(room):
+			height += _span.y * 0.10
+		_neutral.y = lerpf(_rest_y, height, near)
 	_origin = tip if upright else _neutral
 	_filtered = tip
 	_raw = tip
@@ -129,15 +144,16 @@ func step(tip: Vector2, now: int) -> void:
 			clear()
 			return
 		var before := screen
-		# Slide the active area only at the rim. A low hand can move back
-		# from the bottom edge immediately, even after a large overshoot.
-		# Shed the offset on the way back to the middle of the guide.
-		# A slope below one keeps a slow return moving all the way.
-		var slack := ((_filtered - _neutral).abs() - SPAN * 0.08).max(Vector2.ZERO) * 0.8
+		# As a low hand rises, give back excess travel gradually. A slope
+		# below one keeps the cursor moving throughout the return.
+		if _neutral.y > _rest_y:
+			_neutral.y = minf(_neutral.y, _rest_y + maxf(0.0, _filtered.y - _rest_y) * 0.78 + 0.08)
+		# Slide the active area at the rim so reversing takes effect immediately.
+		var slack := ((_filtered - _neutral).abs() - _span * 0.08).max(Vector2.ZERO) * 0.8
 		_origin = _origin.clamp(_neutral - slack, _neutral + slack)
-		var offset := (_filtered - _origin).clamp(-SPAN * 0.5, SPAN * 0.5)
+		var offset := (_filtered - _origin).clamp(-_span * 0.5, _span * 0.5)
 		_origin = _filtered - offset
-		screen = offset / SPAN + Vector2.ONE * 0.5
+		screen = offset / _span + Vector2.ONE * 0.5
 		var velocity := Vector2.ZERO
 		if elapsed > 0 and elapsed <= 250:
 			velocity = (screen - before) * (1000.0 / elapsed)

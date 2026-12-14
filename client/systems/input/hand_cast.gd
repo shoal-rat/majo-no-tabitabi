@@ -9,6 +9,7 @@ const DRAW_HITCH_MS := 850
 const VIDEO_CALLBACK_MS := 180
 const FIST_CALLBACK_MS := 350
 const POLL_MS := 40
+const SPLIT_RETURN_MS := 800
 
 var source = Source.new()
 var pointer := preload("res://systems/input/hand_pointer.gd").new()
@@ -28,6 +29,9 @@ var _candidate := Source.NONE
 var _samples := 0
 var _first := 0
 var _unclear := -1
+var _split_return_to := 0
+var _selected_tip := Vector2.ZERO
+var _after_selection := false
 var _owned := ""
 var _spell = null
 
@@ -75,6 +79,8 @@ func reset_pose(inp) -> void:
 	_candidate = Source.NONE
 	_samples = 0
 	_unclear = -1
+	_split_return_to = 0
+	_after_selection = false
 	stage = "raise"
 
 
@@ -83,6 +89,8 @@ func finger_visible() -> bool:
 
 
 func raise_hint() -> String:
+	if _split_return_to > 0:
+		return "split"
 	match _candidate:
 		Pose.PALM:
 			return "steady"
@@ -199,8 +207,22 @@ func tick(inp, now: int, in_range := false) -> void:
 		return
 	if stage == "waiting" or stage == "prepare" or stage == "blocked":
 		stage = "raise"
+	# Closing the two fingers ends repeat immediately. An observed pair
+	# can reopen into a *new* V dwell, never into a charge or target lock.
+	if pose == Pose.JOINED:
+		if stage == "repeat" and gap <= LOSS_MS:
+			reset_pose(inp)
+			_split_return_to = now + SPLIT_RETURN_MS
+		elif _candidate != Source.NONE or now > _split_return_to or gap > LOSS_MS:
+			reset_pose(inp)
+		return
+	if _split_return_to > 0 and (pose != Pose.SPLIT or gap > LOSS_MS \
+			or (now > _split_return_to and _candidate != Pose.SPLIT)):
+		_split_return_to = 0
 	if pose == Pose.ABSENT or pose == Pose.UNCERTAIN:
 		pointer.interrupt()
+		_samples = 0
+		_after_selection = false
 		_candidate = Source.NONE
 		if _unclear < 0:
 			_unclear = now
@@ -217,14 +239,33 @@ func tick(inp, now: int, in_range := false) -> void:
 	if pointer.mode != "":
 		if index and source.tip.is_finite():
 			_candidate = pose
+			# After choosing an element the player can reach out to a
+			# different part of the guide. Never reuse the sector dwell.
+			if pointer.mode == "selected":
+				if pose != Pose.POINTING or source.tip.distance_to(_selected_tip) < 0.16 or gap > LOSS_MS:
+					_samples = 0
+					return
+				if _samples == 0:
+					_since = now
+				_samples += 1
+				if _samples >= 3 and now - _since >= 225:
+					pointer.begin(false, source.tip, now, source.palm_radius)
+					stage = pointer.mode if pointer.mode != "" else "raise"
+				return
 			pointer.step(source.tip, now)
+			if pointer.mode == "selected":
+				_selected_tip = source.tip
+				_samples = 0
 			stage = pointer.mode if pointer.mode != "" else "raise"
 			return
 		# A folded finger cannot double as the beginning of a cast.
+		var confirmed := pointer.mode == "locked" or pointer.mode == "selected"
 		reset_pose(inp)
 		if pose != Pose.PALM:
 			return
+		_after_selection = confirmed and gap <= LOSS_MS
 	if index:
+		_after_selection = false
 		if stage == "repeat" or not source.tip.is_finite():
 			reset_pose(inp)
 			return
@@ -246,13 +287,17 @@ func tick(inp, now: int, in_range := false) -> void:
 			pointer.begin(pose == Pose.UPRIGHT, source.tip, now, source.palm_radius)
 			stage = pointer.mode if pointer.mode != "" else "raise"
 		return
-	# At low camera rates the third fresh frame can already show a fist.
-	# Count that transition only for arming, with two closely spaced palm
-	# observations. The fist and release each still need their own full dwell.
-	if stage == "raise" and pose == Pose.FIST and _candidate == Pose.PALM and _samples == 2:
+	# Count a measured close at the end of the palm hold, regardless of
+	# how many extra palm frames fit before it. A just-confirmed wheel or
+	# lock can flow into a shorter palm. Never shorten the fist or release.
+	if stage == "raise" and pose == Pose.FIST and _candidate == Pose.PALM and _samples >= 2:
 		var age := now - _since
-		if age >= 165 and age <= LOSS_MS and gap <= 125 and age - gap >= 75:
+		var held := age >= 165 and age - gap >= 75 and gap <= 125
+		var follow := _after_selection and age >= 110 and age - gap >= 50 and gap <= 90
+		if age <= LOSS_MS and (held or follow):
 			stage = "ready"
+	if pose != Pose.PALM:
+		_after_selection = false
 	# Closing the hand or spreading it for release must not jerk aim off the target.
 	if (stage == "ready" and pose == Pose.PALM) or (stage == "repeat" and pose == Pose.SPLIT):
 		_steer(now, gap)
@@ -268,7 +313,8 @@ func tick(inp, now: int, in_range := false) -> void:
 	var delay := 270 if pose == Pose.SPLIT else (165 if stage == "raise" else 85)
 	if _samples < 3 or now - _since < delay:
 		return
-	if pose == Pose.SPLIT and (stage == "ready" or stage == "draw"):
+	if pose == Pose.SPLIT and (stage == "ready" or stage == "draw" or _split_return_to > 0):
+		_split_return_to = 0
 		# Opening two fingers from a closed hand is a natural way to make
 		# a V. Cancel the charge without an up edge before starting attack.
 		_cancel_action(inp)

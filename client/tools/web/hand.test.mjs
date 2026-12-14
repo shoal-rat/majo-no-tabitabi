@@ -213,6 +213,70 @@ function shoulder(pose,dx=0,tilt=0) {
     return buf;
 }
 
+function foreshortened(lit=true) {
+    const buf=shoulder('empty');
+    for(let y=120;y<208;y++) for(let x=28;x<130;x++) {
+        const pad=lit && (x-101)**2+(y-150)**2<8**2;
+        if (((x-76)/40)**2+((y-166)/32)**2<1)
+            buf.set(pad ? [156,99,80] : [117,86,67],4*(y*CAMERA_SIDE+x));
+    }
+    return buf;
+}
+
+function touching() {
+    const buf=shoulder('point');
+    for(let y=60;y<148;y++) for(let x=42;x<105;x++) {
+        if ((x-78)**2+Math.min(0,y-82)**2<17**2)
+            buf.set([117,86,67],4*(y*CAMERA_SIDE+x));
+    }
+    return buf;
+}
+
+test('a foreshortened pad can continue a measured point but cannot start one',()=>{
+    const aim={}, read=createRecognizer(aim,CAMERA_SIDE,CAMERA_ROWS);
+    const wall=shoulder('empty');
+    for(let i=0;i<15;i++) read(wall,i*100);
+    const compact=foreshortened();
+    assert.equal(read(compact,1600),Pose.uncertain);
+    assert.equal(read(shoulder('forward'),1700),Pose.pointing);
+    assert.equal(read(compact,1800),Pose.pointing);
+    assert.ok(Math.abs(aim.tx-(1-101/159))<0.015 && Math.abs(aim.ty-150/239)<0.015);
+    assert.equal(read(foreshortened(false),1900),Pose.uncertain);
+    assert.equal(read(compact,2000),Pose.uncertain);
+    assert.equal(read(shoulder('forward'),2100),Pose.pointing);
+    assert.equal(read(compact,2500),Pose.uncertain);
+});
+
+test('touching fingers pause a tracked V without opening the wheel or acquiring a point',()=>{
+    const read=createRecognizer({},CAMERA_SIDE,CAMERA_ROWS);
+    const wall=shoulder('empty'), joined=touching();
+    for(let i=0;i<15;i++) read(wall,i*100);
+    assert.equal(read(joined,1600),Pose.uncertain);
+    assert.equal(read(shoulder('palm'),1700),Pose.palm);
+    assert.equal(read(shoulder('split'),1800),Pose.split);
+    for(let i=0;i<4;i++) assert.equal(read(joined,1900+i*100),Pose.joined);
+    assert.equal(read(shoulder('split'),2300),Pose.split);
+    assert.equal(read(joined,2700),Pose.uncertain);
+});
+
+function lowContour(extra) {
+    const buf=shoulder('empty');
+    for(let y=126;y<204;y++) for(let x=50;x<113;x++) {
+        const oval=((x-80)/18)**2+((y-180)/15)**2<1;
+        const lobe=(x-87)**2+Math.min(0,y-(161-extra))**2<8**2 && y<181;
+        if (oval || lobe) buf.set([117,86,67],4*(y*CAMERA_SIDE+x));
+    }
+    return buf;
+}
+
+test('a short lobe on a small low silhouette cannot acquire the cursor',()=>{
+    const read=createRecognizer({},CAMERA_SIDE,CAMERA_ROWS);
+    const wall=shoulder('empty');
+    for(let i=0;i<15;i++) read(wall,i*100);
+    for(let i=0;i<3;i++) assert.equal(read(lowContour(i*2),1600+i*80),Pose.uncertain);
+    assert.equal(read(lowContour(8),1850),Pose.pointing);
+});
+
 test('near palm, raised thumb on a fist, V, release and exit in the tall crop',()=>{
     const aim={}, read=createRecognizer(aim,CAMERA_SIDE,CAMERA_ROWS);
     const wall=shoulder('empty');

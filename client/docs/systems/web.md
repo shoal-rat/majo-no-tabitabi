@@ -53,7 +53,9 @@ a warm vertical background strip from extending an index above a closed hand. Mo
 cannot replace an unresolved colour track. A 3 × 3 majority pass and exterior flood fill remove
 interior noise while preserving open gaps. Border clutter is excluded per component. Prefer the
 candidate near the previous palm, or near the centre for acquisition. The ordinary tracking
-timeout is 250 ms. A fist can retain its measurement reference for 550 ms. After at least three
+timeout is 250 ms. During a visible palm-to-fist transition the reference can survive for up
+to 400 ms from the last confirmed sample while the hand stays within 0.8 palm radii. Losing
+the hand clears this allowance. A fist can retain its measurement reference for 550 ms. After at least three
 consecutive colour observations of a fist, a longer rendering stall of up to 850 ms requires the
 fresh fist centre to be within half the old palm radius and its radius within 80–125% of the old
 value. The [controller](player.md#camera-casting) checks the active gesture and elapsed time
@@ -64,16 +66,21 @@ of extended fingers with a bounded wrist correction, then counts separated finge
 scanlines. Counts are normalized by palm radius. A V needs at least 0.70 radii of two-finger
 rows and 1.35 times as many of those rows as spread rows. With a wide upper silhouette, require
 1.12 radii of separation to avoid treating a sideways palm as a V. A fist requires a tracked palm.
-The controller requires a fresh open palm before either action. A visible single extension can
+When the two fingertips of a tracked V touch, a broad, tall contour can report a joined pair.
+Only the [controller](player.md#camera-casting) can authorize a return to the V. Joined fingers
+cannot arm a spell. A visible single extension can
 open the wheel or aim directly. Several narrow rows, their height, the width of the hand and
 the length of visible wrist help separate a short index from a folded thumb.
 
-The upper contour must reach 1.42 palm radii to acquire a pointer and 1.26 to keep it. A narrow
+The contour path requires 1.42 palm radii to acquire a pointer and 1.26 to keep it. A narrow
 index may shorten as it turns towards the lens. Avoid starting a new pointer on a folded hand
 leaving through the bottom of the crop. The previous tip relative to the moving palm helps resolve
 competing contour points. For a tracked right index crossing the knuckles, a connected highlight
-inside the hand can locate the tip below the contour peaks. With no clear highlight the contour
-still supplies the tip. Coordinates come from a patch of the current frame. The camera adapter
+inside the hand can locate the tip below the contour peaks. When an already tracked forward
+finger shortens into the silhouette, look for a pad above the knuckles. Weight pixels by squared
+red–green contrast above the local mean plus ten. This requires a compact hand, sufficient area
+and a centre inside the silhouette. A flat patch leaves the contour path in charge. The pad
+cannot start a pointer on its own. Coordinates come from the current frame. The camera adapter
 converts this patch and palm radius back into the original square guide even with the mirror
 hidden. Keep the fingertip slightly above the knuckles when pointing towards the screen.
 A ring in the mirror shows a detected index before any lock or selection. Hints cover framing,
@@ -94,7 +101,8 @@ local storage, the game save or a network request.
 Offline checks used the MediaPipe [vision test data](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/testdata/vision/BUILD)
 (`right_hands.jpg`, `pointing_up.jpg`, `victory.jpg`, `fist.jpg`). No photos, SDK or learned model
 are bundled. To validate a change locally, mark stable gestures on a timeline, fit thresholds
-on the first block and compare the same later block under both recognizers. Check controller
+on training intervals and compare the same held-out intervals under both recognizers. Count a
+missing fingertip as a miss when scoring against an independent tip reference. Check controller
 state transitions separately from the per-frame pose counts. A screen preview can include
 cursor overlays and fewer distinct frames than the camera. Keep such recordings and their
 labels outside the export and repository. `node --test tools/web/*.test.mjs` exercises generated
