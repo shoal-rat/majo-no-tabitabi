@@ -82,6 +82,7 @@ func _sections() -> Array:
 			tog.call("vsync", "client.settings.vsync"),
 			tog.call("shake", "ui.settings.shake"), tog.call("cinematic", "ui.settings.cinematic"), tog.call("hints", "ui.settings.hints")]},
 	]
+	var practice := {"k": "_range", "label": "client.range.open", "type": "action"}
 	if ui.touch != null:
 		secs[1].rows = secs[1].rows.filter(func(row): return row.k != "sens")
 		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync"])
@@ -90,6 +91,7 @@ func _sections() -> Array:
 			_slider("touchSize", "ui.touch.set.size", 0.8, 1.15, 0.05, pct),
 			_slider("touchAlpha", "ui.touch.set.alpha", 0.35, 1, 0.05, pct),
 			_slider("touchSens", "ui.touch.set.sens", 0.3, 3, 0.1, func(v): return "%.1f" % float(v))]})
+		secs.back().rows.append(practice)
 		return secs
 	if OS.has_feature("web"):
 		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync"])
@@ -104,7 +106,6 @@ func _sections() -> Array:
 		"opts": [{"v": "hold", "l": "ui.settings.sprintModeHold"}, {"v": "toggle", "l": "ui.settings.sprintModeToggle"}]}]})
 	if not G.quality.get("web_touch", false):
 		var inp = G.sys("input")
-		var practice := {"k": "_range", "label": "client.range.open", "type": "action"}
 		if inp and inp.hand.source.available():
 			secs.append({"head": "client.hand.title", "rows": [
 				{"k": "_hand", "label": "client.hand.mode", "type": "choice",
@@ -123,6 +124,8 @@ func _sections() -> Array:
 			tog.call("trackpadReverse", "client.pad.reverse"),
 			_slider("trackpadAim", "client.pad.aim", 0.4, 1.0, 0.05, func(v): return "%d%%" % roundi(v * 100)),
 		]})
+	else:
+		secs.back().rows.append(practice)
 	return secs
 
 

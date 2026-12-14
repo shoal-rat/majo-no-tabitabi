@@ -37,6 +37,15 @@ func start() -> bool:
 		return true
 	if _path.is_empty():
 		return false
+	# Early accelerated launchers reconstruct all files outside MacOS/ with
+	# owner read/write only. Repair just our signed, bundled helper on opt-in.
+	var mode := FileAccess.get_unix_permissions(_path)
+	if mode == (FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER):
+		var parent := DirAccess.open(_path.get_base_dir())
+		if not parent or parent.is_link("MajoHand"):
+			return false
+		if FileAccess.set_unix_permissions(_path, mode | FileAccess.UNIX_EXECUTE_OWNER) != OK:
+			return false
 	_pipe = OS.execute_with_pipe(_path, PackedStringArray(["--camera"]), false)
 	if _pipe.is_empty():
 		return false

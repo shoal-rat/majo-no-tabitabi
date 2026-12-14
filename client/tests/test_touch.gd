@@ -189,6 +189,31 @@ func run(runner) -> void:
 	ui.close_menu()
 	await t.frames(26)
 	p.use_world()
+	ui.open_menu("settings")
+	await t.frames(20)
+	var page = ui.scr("menu")._settings_view
+	var practice: int = page.index_of("_range")
+	t.ok(practice >= 0 and page.index_of("_hand") < 0, "mobile practice has no camera switch")
+	if practice >= 0:
+		page._action(page.defs[practice])
+		await t.frames(18)
+		var room = ui.top_modal().node
+		var goal: Vector2 = room.stage.camera.unproject_position(room.stage.targets[4].position)
+		var xy: Vector2 = pad.get_global_transform_with_canvas().affine_inverse() * (room.get_global_transform_with_canvas() * (goal * room.size / Vector2(room.view.size)))
+		_finger(1, xy, true)
+		await t.frames(6)
+		t.ok(room._full > 0, "touching a star charges a practice cast")
+		_finger(1, xy, false, true)
+		await t.frames(4)
+		t.ok(room._full == 0 and room._shots.is_empty(), "a cancelled touch does not fire")
+		_tap(xy)
+		await t.frames(35)
+		t.ok(room.hits == 1 and not room.stage.targets[4].visible, "tap breaks the selected star")
+		_tap(_center(room.back))
+		await t.frames(5)
+		t.ok(not inp.hand.training, "touch can leave practice")
+	ui.close_menu()
+	await t.frames(26)
 	var stage = ui.screens.stage
 	var fade_done := {"value": false}
 	var transition := func():
