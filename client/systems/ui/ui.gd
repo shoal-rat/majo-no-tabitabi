@@ -235,7 +235,44 @@ func _notification(what: int) -> void:
 		touch.suspend()
 
 
+func _trackpad(e: InputEventGesture) -> bool:
+	var play_input = G.sys("input")
+	if not play_input or not play_input.trackpad.enabled:
+		return false
+	input.using_pad = false
+	var now := Time.get_ticks_msec()
+	if G.mode == "play" and modals.is_empty():
+		play_input.trackpad_play(e, now)
+		return true
+	var menu = screens.get("menu")
+	if menu and menu.is_open and top_modal() == menu.modal and menu.trackpad_input(e, play_input.trackpad, now):
+		return true
+	# A fling on a list must not turn into a spell change after closing it.
+	play_input.trackpad.block(now)
+	if e is InputEventPanGesture and e.delta.is_finite():
+		return _scroll_list(get_viewport().gui_get_hovered_control(), e.position, e.delta.y * play_input.trackpad.POINTS)
+	return false
+
+
+## A keycap or slider can stop GUI propagation before its list gets the pan.
+## Find only the hovered control's nearest scrollable parent.
+func _scroll_list(from: Control, at: Vector2, delta: float) -> bool:
+	var node := from
+	while node:
+		if node is ScrollContainer and node.get_v_scroll_bar().visible:
+			var local := node.get_global_transform_with_canvas().affine_inverse() * at
+			if not Rect2(Vector2.ZERO, node.size).has_point(local):
+				return false
+			node.scroll_vertical += roundi(delta)
+			return true
+		node = node.get_parent_control()
+	return false
+
+
 func _input(e: InputEvent) -> void:
+	if e is InputEventGesture and _trackpad(e):
+		get_viewport().set_input_as_handled()
+		return
 	if touch != null and (e is InputEventScreenTouch or e is InputEventScreenDrag):
 		touch.feed(e)
 		get_viewport().set_input_as_handled()
@@ -351,8 +388,10 @@ func leave_menu_mode() -> void:
 	if G.mode == "menu":
 		G.mode = _prev_mode if _prev_mode != "" and _prev_mode != "menu" else "play"
 	# Web pointer lock requires a fresh canvas gesture. Input captures the next click.
-	if G.mode == "play" and touch == null and not OS.has_feature("web") and DisplayServer.get_name() != "headless" and G.has_sys("player"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if G.mode == "play" and G.has_sys("player"):
+		var play_input = G.sys("input")
+		if play_input:
+			play_input.capture_pointer()
 
 
 func relabel() -> void:

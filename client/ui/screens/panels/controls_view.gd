@@ -57,6 +57,8 @@ func _caps(spec: String) -> Array:
 	var inp = ui.input
 	if inp.using_pad:
 		return [[inp.PAD_LABEL.get(spec, spec)], false]
+	var play_input = G.sys("input")
+	var trackpad: bool = play_input != null and play_input.trackpad.enabled
 	match spec:
 		"@move":
 			var out := []
@@ -65,11 +67,11 @@ func _caps(spec: String) -> Array:
 				out.append(l[0] if l.size() else "")
 			return [out, false]
 		"@mouse":
-			return [[G.t("ui.controls.mouse")], false]
+			return [[G.t("client.pad.finger" if trackpad else "ui.controls.mouse")], false]
 		"@select":
 			var a: Array = inp.key_labels("el1")
 			var b: Array = inp.key_labels("el8")
-			return [[a[0] if a.size() else "", "–", b[0] if b.size() else "", G.t("ui.controls.wheelScroll")], false]
+			return [[a[0] if a.size() else "", "–", b[0] if b.size() else "", G.t("client.pad.two" if trackpad and play_input.trackpad.swipe_enabled else "ui.controls.wheelScroll")], false]
 	return [inp.key_labels(spec), true]
 
 

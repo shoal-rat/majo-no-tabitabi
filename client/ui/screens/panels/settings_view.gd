@@ -96,6 +96,15 @@ func _sections() -> Array:
 	secs.append({"head": "ui.settings.keys", "rows": keys})
 	secs.append({"head": "ui.settings.movement", "rows": [{"k": "sprintMode", "label": "ui.settings.sprintMode", "type": "choice",
 		"opts": [{"v": "hold", "l": "ui.settings.sprintModeHold"}, {"v": "toggle", "l": "ui.settings.sprintModeToggle"}]}]})
+	if not G.quality.get("web_touch", false):
+		secs.append({"head": "client.pad.title", "rows": [
+			{"k": "trackpadMode", "label": "client.pad.mode", "type": "choice",
+				"opts": _opts(["auto", "on", "off"], "client.pad.")},
+			tog.call("trackpadSwipe", "client.pad.swap"),
+			_slider("trackpadThreshold", "client.pad.distance", 20, 100, 5, func(v): return str(roundi(v))),
+			tog.call("trackpadReverse", "client.pad.reverse"),
+			_slider("trackpadAim", "client.pad.aim", 0.4, 1.0, 0.05, func(v): return "%d%%" % roundi(v * 100)),
+		]})
 	return secs
 
 
@@ -314,7 +323,10 @@ func _layout() -> void:
 		b.queue_redraw()
 		if active:
 			heading.text = G.t(s.key)
-			detail.text = G.t(HELP[s.key])
+			if s.key == "client.pad.title":
+				_pad_help()
+			else:
+				detail.text = G.t(HELP[s.key])
 		for d in s.rows:
 			d.node.visible = active
 			if d.has("note_node"):
@@ -339,6 +351,24 @@ func _layout() -> void:
 
 
 # Two translucent ink passes on the unused lower margin of short settings pages.
+func _pad_help() -> void:
+	var inp = G.sys("input")
+	if inp == null:
+		return
+	if not inp.trackpad.enabled:
+		detail.text = G.t("client.pad.idle")
+		return
+	var hints := {"reset": ""}
+	for action in ["attack", "cast"]:
+		var assist: String = inp.trackpad.SHORTCUTS[action]
+		var list: Array = inp.bindings[action]
+		var code: String = assist if list.has(assist) else list[0]
+		hints["key" if action == "cast" else action] = inp.code_label(code)
+	if not inp.keys.values().has("Digit0"):
+		hints.reset = G.t("client.pad.reset", {"key": inp.code_label("Digit0")})
+	detail.text = G.t("client.pad.help", hints)
+
+
 func _landscape(ci: Control) -> void:
 	var w := ci.size.x
 	var sun := Vector2(w * 0.79, 45)
@@ -413,6 +443,8 @@ func write(k: String, v) -> void:
 	if ui.settings.get_value(k) == v:
 		return
 	ui.settings.set_value(k, v)
+	if k == "trackpadMode":
+		_pad_help()
 	if k == "display" or k == "vsync":
 		ui.settings.apply_window()
 	paint()

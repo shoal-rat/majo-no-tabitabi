@@ -61,6 +61,10 @@ the web's `late()` does. While playing with no modal open, it gives the map pain
   Resolve its dominant axis once per frame to avoid changing a slider during diagonal navigation. Only the
   physical left D-pad button opens the spell wheel. Device changes refresh prompts without reconstructing the
   modal. On focus loss or pad disconnection, discard stale input and cancel an active wheel.
+- **Trackpad.** A horizontal or vertical swipe on the tab strip advances one page. On the chart, pan moves
+  both axes and pinch keeps the world position under the pointer. Both gestures cancel a pending click and any
+  stamp animation. The nearest scrollable panel under the pointer owns list scrolling. See the input profile
+  and checks in [Player](player.md#trackpad-on-macos).
 - **Settings.** `mv_settings.gd` holds every web setting with its default: master / music / sfx, sens, invertY,
   quality, look, display, vsync, shake, cinematic, hints, sprintMode, keys. `set_value` applies window mode and vsync
   at once. Values live in memory until a save system stores them (`settings.data`).
@@ -87,7 +91,8 @@ Port of `src/ui/panels.js`.
 
 - **Settings form.** A fixed section index beside a scrolling panel with 48u rows. Choose sound,
   view, picture (quality from `data/quality.json` with its note, look, display, vsync, shake, cinematic, hints),
-  keys (every rebindable action plus reset) and movement (sprint hold / toggle). On touch, screen controls replace the keyboard groups.
+  keys (every rebindable action plus reset), movement (sprint hold / toggle) and trackpad. Touchscreen builds
+  omit trackpad settings. Android replaces the keyboard groups with screen controls.
   - Click the index, use Page Up / Down or press LT / RT. Moving past the end of a section also changes groups.
     The embedded form preserves its position across page switches. Raw key capture precedes all menu shortcuts.
   - Sliders step .05 (sensitivity .1 in .2–3). The keys are ↑ ↓ to move and ← → to adjust; Enter starts a key

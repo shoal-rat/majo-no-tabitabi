@@ -10,6 +10,58 @@ export function canvasExtent(w, h, dpr, coarse, memory) {
     return [Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio))];
 }
 
+// A pixel wheel in Chromium can be either a trackpad or a conventional
+// mouse. Preserve line/page wheels and common discrete ticks. Safari reports
+// pinch as an absolute scale, Chromium and Firefox as Ctrl + pixel wheel.
+export function connectTrackpad(canvas, enabled, post) {
+    const opts = {capture:true, passive:false};
+    let previousScale = 0, lastPinch = -Infinity, lastPan = -Infinity;
+    function emit(e, dx, dy, factor) {
+        const rect = canvas.getBoundingClientRect();
+        if (!(rect.width > 0 && rect.height > 0)) return;
+        const x = Number.isFinite(e.clientX) ? (e.clientX - rect.left) / rect.width : 0.5;
+        const y = Number.isFinite(e.clientY) ? (e.clientY - rect.top) / rect.height : 0.5;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        post('trackpad', x, y, dx, dy, factor);
+    }
+    canvas.addEventListener('wheel', e => {
+        if (!enabled() || e.deltaMode !== 0 || e.metaKey || e.altKey) return;
+        const dx = e.deltaX, dy = e.deltaY;
+        if (!Number.isFinite(dx + dy) || !(dx || dy)) return;
+        if (e.ctrlKey) {
+            if (previousScale || e.timeStamp - lastPinch < 80) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                return;
+            }
+            emit(e, 0, 0, Math.exp(-Math.max(-40, Math.min(40, dy)) * 0.01));
+            return;
+        }
+        const tick = Math.abs(dy);
+        if (!dx && e.timeStamp - lastPan >= 185 && (tick === 40 || tick === 80 ||
+                (tick >= 100 && (tick % 100 === 0 || tick % 120 === 0)))) return;
+        lastPan = e.timeStamp;
+        emit(e, dx, dy, 0);
+    }, opts);
+    function pinch(e) {
+        if (!enabled()) { previousScale = 0; return; }
+        if (e.type === 'gesturestart') previousScale = 1;
+        if (!previousScale) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        lastPinch = e.timeStamp;
+        if (e.type === 'gestureend') { previousScale = 0; return; }
+        if (Number.isFinite(e.scale) && e.scale > 0 && e.scale !== previousScale) {
+            const ratio = e.scale / previousScale;
+            previousScale = e.scale;
+            emit(e, 0, 0, ratio);
+        }
+    }
+    for (const kind of ['gesturestart','gesturechange','gestureend']) canvas.addEventListener(kind, pinch, opts);
+    return () => { previousScale = 0; lastPan = lastPinch = -Infinity; };
+}
+
 // Web platform events enter the same virtual input channel as gamepads and tests.
 export function connectHost(canvas, onReady, warn) {
     let send = null;
@@ -19,6 +71,9 @@ export function connectHost(canvas, onReady, warn) {
     const pad = document.querySelector('#touch');
     const stick = pad.querySelector('#stick');
     const pointers = new Map();
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    const resetGestures = connectTrackpad(canvas, () => !!send && window.MajoWeb?.trackpadEnabled &&
+        !coarse && ['play','menu','title'].includes(root.dataset.mode), (...args) => send(...args));
     const end = id => {
         const p = pointers.get(id);
         if (!p) return;
@@ -30,6 +85,7 @@ export function connectHost(canvas, onReady, warn) {
         } else if (p.action !== 'look') send?.('up', p.action);
     };
     function clear() {
+        resetGestures();
         for (const id of pointers.keys()) end(id);
     }
     function mode(value) {
@@ -88,22 +144,23 @@ export function connectHost(canvas, onReady, warn) {
         if (document.hidden) suspend();
         else hidden = false;
     });
-    // Pointer lock needs a real mouse gesture. If a browser denies it let the
-    // game use right-drag look, without swallowing subsequent attack clicks.
-    let dragOnly = false;
+    // Pointer lock needs a real mouse gesture. After denial the game takes
+    // over pointer movement, including one-finger orbit on a Mac.
+    let lockUnavailable = false;
     const denied = () => {
-        if (!dragOnly) {
-            warn(t('fallback'), 5000);
-            dragOnly = true;
-            send?.('unlocked');
+        if (!lockUnavailable) {
+            warn(window.MajoWeb?.trackpadEnabled ? t('padFallback') : t('fallback'), 5000);
+            lockUnavailable = true;
+            send?.('denied');
         }
     };
     canvas.addEventListener('mousedown', e => {
-        if (!send || dragOnly || e.button !== 0 || root.dataset.mode !== 'play' ||
-            document.pointerLockElement || e.sourceCapabilities?.firesTouchEvents || !canvas.requestPointerLock) return;
+        if (!send || lockUnavailable || e.button !== 0 || root.dataset.mode !== 'play' ||
+            document.pointerLockElement || e.sourceCapabilities?.firesTouchEvents) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         canvas.focus({preventScroll:true});
+        if (!canvas.requestPointerLock) { denied(); return; }
         try { Promise.resolve(canvas.requestPointerLock()).catch(denied); }
         catch { denied(); }
     }, true);
@@ -118,7 +175,10 @@ export function connectHost(canvas, onReady, warn) {
     // the schema, sanitization, autosave scheduling and explicit overwrite confirmation.
     window.MajoWeb = {
         storage,
-        coarse: matchMedia('(pointer: coarse)').matches,
+        coarse,
+        trackpadMac: /^Mac/i.test(navigator.userAgentData?.platform || navigator.platform || '') &&
+            !coarse && !(navigator.maxTouchPoints > 1),
+        trackpadEnabled: false,
         get bufferWidth() { return canvas.width; },
         get bufferHeight() { return canvas.height; },
         resized() { send?.('resize', canvas.width, canvas.height); },

@@ -141,6 +141,30 @@ Input owns the key format; the ui settings form calls it (`systems/ui/mv_input.g
 - `rebind(action, code) -> String`: the action that had the key and now gets the old one (a swap), `""` for a plain
   change, `"same"` when nothing changes (same key, unknown action, unbindable code).
 
+### Trackpad on macOS
+
+The desktop and Web builds use `systems/input/trackpad.gd`. Auto enables the profile on a Mac with a fine
+pointer. The player can force it on other desktops or disable it when using a mouse. The profile keeps the
+ordinary bindings. K repeats the primary attack and V holds or releases the selected spell when the default
+mouse bindings are in place and the keys are free. T remains the alternate lock key. A custom assignment
+takes precedence. No extra keys enter the save's `keys` dictionary.
+
+One finger feeds the normal orbit. Aiming scales only pointer deltas (default 75%, adjustable from 40 to
+100%). A pinch eases the free camera's arm between 0.72 and 1.40 times its normal length before collision
+checks. Aiming and lock framing retain priority. The top-row zero resets the temporary distance unless it
+already belongs to another action.
+
+Godot 4.7.2 macOS emits a pan for a phased scroll and its momentum. The input adapter converts those deltas
+to approximate points with a factor of 320. In play, a vertical stroke crosses 45 points by default and
+must exceed lateral motion by a factor of 1.25. It can select at most one element until 185 ms of quiet.
+The wheel, casting, attacks and other interface surfaces block the tail. Carrying a part sends a step to
+the star thread instead. The swipe distance, direction, precision gain, enablement and mode persist with
+the player's settings. If the engine changes how it scales macOS scroll deltas, recheck this conversion.
+
+Run `tools/godot.sh --headless --fixed-fps 60 --path . -s res://tests/runner.gd -- --nosave --only=test_trackpad`
+and repeat with `--android-preview` for the touch exclusion. The test injects Godot gestures and key events.
+Check the movement threshold on hardware with natural scrolling both enabled and disabled.
+
 ## Actors
 
 `Actor.create(asset_id, glb_path)`: the cast model, the shared clip libraries (`anim_ual`, `anim_miko`) retargeted

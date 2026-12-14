@@ -1194,14 +1194,19 @@ func spar_hit(pos: Vector3, radius: float, el: String, power: float, damage: flo
 	return bool(_spar.try_hit_fran(_fran_q))
 
 
+func scroll_element(direction: int) -> void:
+	if _can_act() and not charging:
+		_wheel += direction
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if G.mode != "play":
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_wheel -= 1
+			scroll_element(-1)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_wheel += 1
+			scroll_element(1)
 
 
 # ---------------------------------------------------------------------------------------------------------------------

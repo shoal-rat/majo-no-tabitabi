@@ -113,6 +113,7 @@ static func default_settings() -> Dictionary:
 	if preload("res://systems/save/handheld.gd").enabled():
 		out["android60"] = false
 		out["quality"] = "low"
+	out.merge(preload("res://systems/input/trackpad.gd").DEFAULTS)
 	for k in DESKTOP_SETTINGS:
 		if not out.has(k):
 			out[k] = DESKTOP_SETTINGS[k]

@@ -442,6 +442,30 @@ func select(id: String, quiet := false) -> void:
 	_paint_hints()
 
 
+## Resolve gestures at the actual canvas transform, including wide windows
+## and the sheet's opening animation. Only the tab strip owns page swipes.
+func trackpad_input(e: InputEventGesture, pad, now: int) -> bool:
+	if not is_open or not _built:
+		return false
+	var panels = ui.scr("panels")
+	if panels and panels.settings_capturing:
+		pad.block(now)
+		return true
+	var local := tabs_box.get_global_transform_with_canvas().affine_inverse() * e.position
+	if Rect2(Vector2.ZERO, tabs_box.size).has_point(local):
+		if e is InputEventPanGesture:
+			var direction: int = pad.swipe(e.delta * pad.POINTS, "tabs", now)
+			if direction:
+				step(direction)
+		else:
+			pad.block(now)
+		return true
+	if cur == "map" and panes.map.trackpad_input(e, pad.POINTS):
+		pad.block(now)
+		return true
+	return false
+
+
 func step(d: int) -> void:
 	select(TABS[(TABS.find(cur) + d + TABS.size()) % TABS.size()])
 

@@ -54,6 +54,8 @@ func run(runner) -> void:
 	await t.frames(5)
 	if ui.touch != null:
 		await _touch()
+		# Let the same asynchronous scene loads finish as on the longer desktop path.
+		await t.settle_crowds()
 		return
 
 	_axis(JOY_AXIS_LEFT_X, -0.94)

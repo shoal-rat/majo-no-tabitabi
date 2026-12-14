@@ -1032,7 +1032,9 @@ func _build() -> void:
 func input_changed() -> void:
 	if not foot:
 		return
-	_help.text = G.t("android.map.help" if ui.touch != null else ("client.ui.padFocus" if ui.input.using_pad else "chart.help"))
+	var input = G.sys("input")
+	var chart_help := "client.pad.chart" if input and input.trackpad.enabled else "chart.help"
+	_help.text = G.t("android.map.help" if ui.touch != null else ("client.ui.padFocus" if ui.input.using_pad else chart_help))
 	_reticle.visible = ui.input.using_pad
 	for c in foot.get_children():
 		foot.remove_child(c)
@@ -1046,6 +1048,8 @@ func input_changed() -> void:
 		clear.picked.connect(func(): pin_at(Vector2.INF))
 	else:
 		var msg := "client.ui.padMap" if ui.input.using_pad else "ui.menu.hintMap"
+		if not ui.input.using_pad and input and input.trackpad.enabled:
+			msg = "client.pad.center"
 		var hl := U.hint_line(null, msg, {"ok": ui.input.code_label("Enter")}, 13.0, T.INK2, true, true, 0.04)
 		foot.add_child(hl)
 
@@ -1378,6 +1382,32 @@ func _wheel(p: Vector2,factor: float) -> void:
 	_clamp_view()
 
 
+func trackpad_input(e: InputEventGesture, points: float) -> bool:
+	if not is_instance_valid(vw) or vw.size.x <= 0.0 or vw.size.y <= 0.0:
+		return false
+	var at := vw.get_global_transform_with_canvas().affine_inverse() * e.position
+	if not Rect2(Vector2.ZERO, vw.size).has_point(at):
+		return false
+	_reticle.hide()
+	_pan_or_zoom(e, at, points)
+	return true
+
+
+func _pan_or_zoom(e: InputEventGesture, at: Vector2, units: float) -> void:
+	# Two fingers take over from a pending click and any stamp animation.
+	_drag = null
+	_fly = null
+	_hover(null)
+	if e is InputEventMagnifyGesture and is_finite(e.factor) and e.factor > 0.0:
+		_wheel(at, clampf(e.factor, 0.65, 1.5))
+	elif e is InputEventPanGesture and e.delta.is_finite():
+		var delta: Vector2 = e.delta * units / maxf(0.00001, _base_scale() * float(view.zoom))
+		view.cx += delta.x
+		view.cz += delta.y
+		_clamp_view()
+		_dirty = true
+
+
 func _on_view_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton or e is InputEventMouseMotion:
 		_reticle.hide()
@@ -1411,13 +1441,9 @@ func _on_view_input(e: InputEvent) -> void:
 		_dirty = true
 	elif e is InputEventMouseMotion:
 		_hover(_pick(e.position))
-	elif e is InputEventMagnifyGesture:
-		_wheel(e.position,e.factor)
-	elif e is InputEventPanGesture:
-		view.cx += e.delta.x * 8.0 / _scale
-		view.cz += e.delta.y * 8.0 / _scale
-		_clamp_view()
-		_dirty = true
+	elif e is InputEventGesture:
+		_pan_or_zoom(e, e.position, 8.0)
+		accept_event()
 
 
 func update(rdt: float) -> void:

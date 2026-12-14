@@ -19,6 +19,7 @@ extends Node
 ## "pressed" lasts exactly one physics tick: this node runs its physics step first (process_physics_priority -100) and
 ## the player reads it in its own physics step.
 
+const Trackpad = preload("res://systems/input/trackpad.gd")
 const DEFAULT_BINDINGS := {
 	# gameplay
 	"forward": ["KeyW", "ArrowUp"], "back": ["KeyS", "ArrowDown"], "left": ["KeyA", "ArrowLeft"], "right": ["KeyD", "ArrowRight"],
@@ -87,6 +88,11 @@ var _look := Vector2.ZERO
 var _headless := false
 var _pad := -1
 var _pad_hints := {}
+var trackpad := Trackpad.new()
+var pointer_denied := false
+var _trackpad_auto := false
+var _trackpad_mobile := false
+var _grab_button := MOUSE_BUTTON_NONE
 var _motor_until := 0
 var _motor_rank := 0
 
@@ -99,8 +105,14 @@ func setup() -> void:
 	var k = setting("keys", {})
 	keys = (k as Dictionary).duplicate() if k is Dictionary else {}
 	sprint_mode = "toggle" if str(setting("sprintMode", "hold")) == "toggle" else "hold"
+	_trackpad_auto = OS.has_feature("macos") or G.params.has("web-mac")
+	_trackpad_mobile = touch or G.quality.get("web_touch", false) == true
+	var prefs := {}
+	for name in Trackpad.DEFAULTS:
+		prefs[name] = setting(name, Trackpad.DEFAULTS[name])
+	trackpad.configure(prefs, _trackpad_auto, _trackpad_mobile)
 	G.on("settings:changed", _on_settings)
-	G.mode_changed.connect(_pad_mode)
+	G.mode_changed.connect(_input_mode)
 	Input.joy_connection_changed.connect(_pad_connection)
 	apply_bindings()
 
@@ -160,15 +172,26 @@ func _on_settings(all) -> void:
 		_stop_motor()
 	var sm := "toggle" if str(all.get("sprintMode", sprint_mode)) == "toggle" else "hold"
 	sprint_mode = sm
+	var was := trackpad.enabled
+	if all.has("trackpadMode"):
+		trackpad.configure(all, _trackpad_auto, _trackpad_mobile)
 	var k = all.get("keys")
-	if k is Dictionary and k != keys:
+	var rebound: bool = k is Dictionary and k != keys
+	if rebound:
 		keys = (k as Dictionary).duplicate()
+	if rebound or was != trackpad.enabled:
 		apply_bindings()
+	if was != trackpad.enabled:
+		var ui = G.sys("ui")
+		if ui and ui.scr("hud"):
+			ui.scr("hud").input_changed()
 
 
 # ---- queries --------------------------------------------------------------------------------------------------------
 
 func _ok(action: String) -> bool:
+	if _grab_button != MOUSE_BUTTON_NONE and not _always.has(action) and bindings.has(action) and bindings[action].has("Mouse0"):
+		return false
 	return _always.has(action) or G.mode == "play"
 
 
@@ -226,6 +249,11 @@ func key_label(action: String) -> String:
 		return G.t("ui.touch.key." + action)
 	var list: Array = bindings.get(action, [])
 	var c: String = list[0] if list.size() > 0 else ""
+	if trackpad.enabled:
+		if action == "cast" and list.has("KeyV"):
+			c = "KeyV"
+		elif action == "lock" and list.has("KeyT") and c == "Mouse1":
+			c = "KeyT"
 	return code_label(c)
 
 
@@ -299,6 +327,8 @@ func _stick(ax: int, ay: int) -> Vector2:
 ## Only the controller actually in use may answer a blow. No motor is left
 ## running on the previous device when switching to keyboard or pausing.
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and not event.pressed and event.button_index == _grab_button:
+		_grab_button = MOUSE_BUTTON_NONE
 	if _headless or G.mode != "play":
 		return
 	var next := _pad
@@ -314,9 +344,22 @@ func _input(event: InputEvent) -> void:
 		_pad = next
 
 
-func _pad_mode(m: String) -> void:
+func capture_pointer() -> void:
+	if _headless or touch or OS.has_feature("web") or G.params.has("nolock") or G.params.has("offscreen"):
+		return
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	locked = true
+
+
+func _input_mode(m: String) -> void:
+	_look = Vector2.ZERO
 	if m != "play":
 		_stop_motor()
+		if trackpad.enabled:
+			release_pointer()
+	elif trackpad.enabled:
+		capture_pointer()
 
 
 func _pad_connection(device: int, connected: bool) -> void:
@@ -329,6 +372,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_EXIT_TREE:
 		_stop_motor()
 		_pad = -1
+		_look = Vector2.ZERO
+		_grab_button = MOUSE_BUTTON_NONE
+		trackpad.block(Time.get_ticks_msec())
 
 
 func _stop_motor() -> void:
@@ -352,17 +398,49 @@ func pulse(weak: float, strong: float, duration: float, rank: int) -> void:
 		Input.vibrate_handheld(roundi(sec * 700.0), clampf(maxf(weak, strong), 0.15, 1.0))
 
 
+## Route continuous pans once per stroke. Gameplay still commits the selected
+## action on its normal tick, with the usual spell and crafting checks.
+func trackpad_play(e: InputEventGesture, now: int) -> void:
+	var ui = G.sys("ui")
+	var cr = G.sys("craft")
+	var spells = G.sys("spells")
+	var player = G.sys("player")
+	var handling: bool = cr != null and cr.get("busy") == true
+	if G.mode != "play" or (ui and (ui.wheel_open or ui.is_open)) or held("wheel") or not player or not player.control or player.dead:
+		trackpad.block(now)
+		return
+	if e is InputEventMagnifyGesture:
+		trackpad.magnify(e.factor, now)
+	elif e is InputEventPanGesture:
+		if handling and cr.mode == "hold":
+			var step := trackpad.swipe(e.delta * Trackpad.POINTS, "craft", now)
+			if step:
+				cr.scroll_held(step)
+		elif handling or not spells or spells.charging or held("cast") or held("attack"):
+			trackpad.block(now)
+		else:
+			var step := trackpad.swipe(e.delta * Trackpad.POINTS, "spell", now)
+			if step:
+				spells.scroll_element(step)
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
-		if locked and G.mode == "play":
-			_look += (e as InputEventMouseMotion).relative
-		elif G.mode == "play" and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not locked:
-			_look += (e as InputEventMouseMotion).relative   # drag-look fallback (web: dragging without pointer lock)
-	elif e is InputEventMouseButton and e.pressed and G.mode == "play" and not locked and not _headless and not G.params.has("nolock"):
-		# the click that grabs the pointer is not an attack (web: swallowClick)
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		locked = true
-		get_viewport().set_input_as_handled()
+		if G.mode != "play":
+			return
+		var captured := locked or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		var aiming := trackpad.enabled and (held("cast") or held("attack"))
+		if captured or (trackpad.enabled and pointer_denied) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aiming:
+			_look += e.relative * (trackpad.aim if aiming else 1.0)
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_0:
+		if trackpad.enabled and G.mode == "play" and not e.is_command_or_control_pressed() and not keys.values().has("Digit0"):
+			trackpad.zoom = 1.0
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and G.mode == "play" and not locked:
+		capture_pointer()
+		if locked:
+			# The click that grabs the pointer is not an attack.
+			_grab_button = e.button_index
+			get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and (e as InputEventKey).keycode == KEY_ESCAPE and locked:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		locked = false
@@ -457,6 +535,13 @@ func apply_bindings() -> void:
 		if list.size() == 0 or not (list[0] is String) or list[0] == "":
 			list = []
 		bindings[k] = list
+	# Extra keys belong only to default mouse actions. Never take a custom key
+	# or write a platform-specific shortcut into a player's shared bindings.
+	if trackpad.enabled:
+		for action in Trackpad.SHORTCUTS:
+			var code: String = Trackpad.SHORTCUTS[action]
+			if want[action] == _default_keys[action] and not want.values().has(code):
+				bindings[action].append(code)
 	_build_input_map()
 	G.emit("input:rebound")
 

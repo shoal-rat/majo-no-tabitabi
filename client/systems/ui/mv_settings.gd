@@ -5,6 +5,7 @@ extends RefCounted
 ## disk, so tests and captures never touch a player's files). Every change emits `settings:changed` (web name).
 
 ## web defaultSettings() + the desktop rows (display mode, vsync)
+const Trackpad = preload("res://systems/input/trackpad.gd")
 const Updates = preload("res://ui/desktop_update.gd")
 const DEFAULTS := {
 	"master": 0.8, "music": 0.6, "sfx": 0.85, "sens": 1.0, "invertY": false, "quality": "high", "shake": true, "hints": true,
@@ -19,6 +20,7 @@ var _g: Node
 func _init(g: Node = null) -> void:
 	_g = g
 	_mem = DEFAULTS.duplicate(true)
+	_mem.merge(Trackpad.DEFAULTS)
 
 
 func _save():
@@ -55,6 +57,8 @@ func all() -> Dictionary:
 	var out := {}
 	for k in DEFAULTS:
 		out[k] = get_value(k)
+	for k in Trackpad.DEFAULTS:
+		out[k] = get_value(k, Trackpad.DEFAULTS[k])
 	if preload("res://systems/save/handheld.gd").enabled():
 		for k in ["touchSize", "touchAlpha", "touchSens", "android60"]:
 			out[k] = get_value(k)

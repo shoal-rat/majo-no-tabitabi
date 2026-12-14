@@ -48,9 +48,14 @@ try {
             ...(process.platform==='darwin'?['--use-gl=angle','--use-angle=metal']:['--enable-unsafe-swiftshader'])]});
     const touch = process.argv.includes('--touch');
     const dense = process.argv.includes('--dense');
+    const trackpad = process.argv.includes('--trackpad') && !touch;
     const context = await browser.newContext({viewport:touch ? {width:852,height:393} : {width:1280,height:720},
         hasTouch:touch,deviceScaleFactor:dense ? 2 : 1});
     const page = await context.newPage();
+    if (trackpad) await page.addInitScript(() => {
+        Object.defineProperty(navigator,'platform',{value:'MacIntel'});
+        Object.defineProperty(navigator,'userAgentData',{value:undefined});
+    });
     const key = 'majo_no_tabitabi_episodes_save_v1';
     const save = JSON.parse(fs.readFileSync('data/gen/core.save.json','utf8')).defaultState;
     if (process.argv.includes('--city')) Object.assign(save.player, {x:-2160, z:-500, y:null});
@@ -123,6 +128,38 @@ try {
     await mode('menu');
     await page.waitForTimeout(900);
     await shot('map');
+    if (trackpad) {
+        assert.equal(await page.evaluate(()=>window.MajoWeb.trackpadEnabled),true);
+        const gesture = (dx,dy,pinch=false) => page.evaluate(([dx,dy,pinch])=>{
+            const canvas = document.querySelector('#game');
+            const r = canvas.getBoundingClientRect();
+            const e = new WheelEvent('wheel',{cancelable:true,bubbles:true,deltaX:dx,deltaY:dy,
+                clientX:r.left+r.width*.5,clientY:r.top+r.height*.54,ctrlKey:pinch});
+            return !canvas.dispatchEvent(e);
+        },[dx,dy,pinch]);
+        assert.ok(await gesture(26,12));
+        assert.ok(await gesture(0,-32,true));
+        await page.waitForTimeout(650);
+        await shot('map-gesture');
+        await page.keyboard.press('6');
+        await page.waitForTimeout(500);
+        await page.keyboard.press('PageUp');
+        await page.waitForTimeout(500);
+        await shot('trackpad');
+        // Toggle the live bridge from settings. Keyboard labels and input
+        // change together without a reload or a second set of listeners.
+        for (const [key, active] of [['ArrowRight',true],['ArrowRight',false],['ArrowLeft',true],['ArrowLeft',true]]) {
+            await page.keyboard.press(key);
+            await page.waitForTimeout(250);
+            assert.equal(await page.evaluate(()=>window.MajoWeb.trackpadEnabled),active);
+        }
+        await page.keyboard.press('F1');
+        await page.waitForTimeout(650);
+        await shot('trackpad-help');
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(400);
+        log('Mac gestures, trackpad settings and guide');
+    }
     if (dense) {
         const original = page.viewportSize();
         const resize = async size => {
@@ -151,13 +188,18 @@ try {
         await page.mouse.click(550, 350);
         await page.waitForFunction(() => window.lockDenied || document.pointerLockElement, null, {timeout:8000});
         const locked = await page.evaluate(() => document.pointerLockElement === document.getElementById('game'));
-        log(locked ? 'Canvas captured' : 'Pointer lock denied, testing drag + click fallback');
+        log(locked ? 'Canvas captured' : trackpad ? 'Pointer lock denied, testing pointer motion without dragging' :
+            'Pointer lock denied, testing drag + click fallback');
         assert.equal(await page.evaluate(() => window.gameClicks || 0), 0);
         await page.mouse.click(550, 350);
         assert.equal(await page.evaluate(() => window.gameClicks), 1);
-        if (!locked) await page.mouse.down({button:'right'});
+        if (!locked && !trackpad) await page.mouse.down({button:'right'});
         await page.mouse.move(682, 357, {steps:6});
-        if (!locked) await page.mouse.up({button:'right'});
+        if (!locked && !trackpad) await page.mouse.up({button:'right'});
+        if (trackpad) {
+            await page.waitForTimeout(600);
+            await shot('orbit');
+        }
         await page.keyboard.press('m');
         await mode('menu');
         await page.waitForFunction(() => !document.pointerLockElement, null, {timeout:5000});
