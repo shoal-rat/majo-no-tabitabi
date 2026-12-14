@@ -675,10 +675,16 @@ chapters, round-trips the save and checks the chart focus. Also run `test_touch.
 Open the last camera casting row to enter the floating range. Desktops without a camera adapter
 expose the keyboard range under movement. The camera is optional. With it off, use left and right
 to turn and hold Space to charge. Release Space to shoot. R resets practice and Esc returns to
-the same settings page. Loss of focus cancels a hold.
+the same settings page. On touch devices the range is also available without camera access.
+Tap a target to fire, or hold and release to charge. A mouse can do the same with gestures off.
+Loss of focus or a cancelled contact cancels a hold.
 
 `hand_range.gd` runs above settings in the modal stack. `hand_stage.gd` owns a separate 3D world,
-a stationary copy of the active outfit, a camera and nine floating targets across a 72° arc.
+a stationary copy of the active outfit, a camera and nine bearings across a 72° arc. Five disks
+rise in a staggered opening. Hits immediately remove a disk from aiming and scoring, clear its
+lock and scatter fourteen reusable fragments. A new disk rises after 0.78–0.94 seconds, using
+another bearing when one is clear. Shots belong to the generation visible on release. The
+backdrop renders once per viewport size, with a separate pass for stars and meteors.
 The player stays at the original location. Practice never invokes live spell dispatch, changes
 mana, writes a score to the save or advances a quest. The guide moves to the lower right.
 

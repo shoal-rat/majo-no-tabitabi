@@ -11,6 +11,7 @@
   "client.range.score": "命中 {hit} / {total}　　连中 {chain}　　得分 {points}",
   "client.range.guide": "左右倾掌瞄准　握拳蓄力　张掌释放　比 V 连发",
   "client.range.manual": "方向键左右瞄准　按住空格蓄力，松开发射",
+  "client.range.touch": "轻点星靶发射　长按蓄力，松开发射",
   "client.range.safe": "练习不消耗法力　·　不影响旅途进度",
   "client.range.hit": "命中　+{points}",
   "client.range.center": "正中靶心　+{points}",

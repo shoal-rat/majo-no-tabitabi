@@ -12,6 +12,7 @@ var hand
 var stage := Stage.new()
 var modal := {}
 var view := SubViewport.new()
+var vista := SubViewport.new()
 var score: Label
 var message: Label
 var guide: Label
@@ -35,6 +36,7 @@ var _feedback := 0.0
 var _repeat := 0.0
 var _manual := false
 var _waiting := true
+var _pressed_disk: Node3D
 var _was_enabled := false
 var _shots: Array[Dictionary] = []
 var _aim := Vector2.ZERO
@@ -55,12 +57,25 @@ func open(owner) -> void:
 	ui.layers.host.add_child(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# Cache the detailed nebula at display size. Only the stars and passing
+	# meteors need to move every frame.
+	vista.disable_3d = true
+	vista.size = Vector2i(1280,720)
+	vista.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(vista)
 	var sky := ColorRect.new()
-	sky.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(sky)
+	vista.add_child(sky)
 	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sky.material = ShaderMaterial.new()
 	sky.material.shader = preload("res://ui/screens/panels/hand_sky.gdshader")
+	var stars := TextureRect.new()
+	stars.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stars.mouse_filter = MOUSE_FILTER_IGNORE
+	stars.texture = vista.get_texture()
+	stars.material = ShaderMaterial.new()
+	stars.material.shader = preload("res://ui/screens/panels/hand_starlight.gdshader")
+	add_child(stars)
+	stars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.own_world_3d = true
 	view.transparent_bg = true
 	view.msaa_3d = Viewport.MSAA_2X
@@ -111,7 +126,11 @@ func _layout() -> void:
 	if not is_inside_tree() or size.x < 1 or size.y < 1:
 		return
 	var px := size*get_global_transform_with_canvas().get_scale()
-	view.size = Vector2i(px * minf(1.0, 1920.0 / maxf(px.x,px.y)))
+	var cap := 1440.0 if _touch() else 1920.0
+	view.size = Vector2i(px * minf(1.0, cap / maxf(px.x,px.y)))
+	if vista.size != view.size:
+		vista.size = view.size
+		vista.render_target_update_mode = SubViewport.UPDATE_ONCE
 	stage.camera.fov = maxf(55, rad_to_deg(2.0 * atan(0.82 * size.y/size.x)))
 	back.position = Vector2(size.x - back.size.x - (77 if OS.has_feature("web") else 26), 16)
 	reset.position = Vector2(back.position.x - reset.size.x - 15, 16)
@@ -127,10 +146,16 @@ func _layout() -> void:
 func _overlay(ci: Control) -> void:
 	var w := ci.size.x
 	var h := ci.size.y
-	ci.draw_rect(Rect2(0,0,w,76), Color("#10233ee6"))
-	ci.draw_line(Vector2(22,75), Vector2(w-22,75), T.BRASS, 1)
-	ci.draw_rect(Rect2(0,h-89,428,89), Color("#11243dd9"))
+	ci.draw_rect(Rect2(0,0,w,70), Color("#060e25bc"))
+	ci.draw_line(Vector2(22,70), Vector2(w-22,70), Color("#e3c48493"), 1)
+	ci.draw_line(Vector2(w*.5-86,70), Vector2(w*.5+86,70), T.BRASS2, 1.6)
+	for i in 5:
+		var x := w*.5+(i-2)*17
+		ci.draw_circle(Vector2(x,70),5,Color("#101b39"))
+		U.star(ci, Vector2(x,70), 11 if i==2 else 7, T.STAR if chain%5>i or (chain>0 and chain%5==0) else T.BRASS)
+	ci.draw_rect(Rect2(0,h-89,428,89), Color("#091630c9"))
 	ci.draw_line(Vector2(0,h-89),Vector2(428,h-89),T.BRASS,1)
+	U.star(ci,Vector2(428,h-89),11,T.BRASS2)
 	if wheel.open or hand.pointer.mode == "point":
 		return
 	var c := _aim
@@ -138,6 +163,10 @@ func _overlay(ci: Control) -> void:
 		ci.draw_arc(c, 34, 0, TAU, 56, Color("#10223c9c"), 6, true)
 		for j in 4:
 			ci.draw_arc(c, 34, j*PI/2 - 0.56, j*PI/2 + 0.56, 20, Color("#8dffe1"), 3, true)
+	if not stage.active(_nearest()) and _full <= 0.0:
+		ci.draw_arc(c,9,0,TAU,32,Color("#ffdea6a6"),1.1,true)
+		U.star(ci,c,7,T.STAR)
+		return
 	var radius := 20.0+4*_full
 	var col := T.BRASS2 if _full < 1.0 else Color("#81ffdd")
 	ci.draw_arc(c,radius,0,TAU,48,Color("#103655a0"),5,true)
@@ -167,10 +196,11 @@ func restart() -> void:
 	_waiting = true
 	hand.reset_pose(inp)
 	_end_draw()
+	_pressed_disk = null
 	_shots.clear()
 	for orb in stage.orbs:
 		orb.visible = false
-	stage.flashes.fill(0)
+	stage.reset_targets()
 	message.text = ""
 	_update_score()
 	_sync_element()
@@ -194,7 +224,10 @@ func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
 	var best = null
 	var at := uv * size
 	var scale_uv := size / Vector2(view.size)
-	for target in stage.targets:
+	for i in Stage.COUNT:
+		if not stage.active(i):
+			continue
+		var target := stage.targets[i]
 		var pos := stage.camera.unproject_position(target.position) * scale_uv
 		if not Rect2(Vector2.ZERO, size).has_point(pos):
 			continue
@@ -208,13 +241,44 @@ func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
 
 
 func finger_lock(target) -> bool:
+	if not stage.active(stage.targets.find(target)):
+		return false
 	lock_target = null if target == lock_target else target
+	if lock_target:
+		angle = Stage.azimuth(stage.targets.find(target))
 	_sfx("ui_select" if lock_target else "ui_cancel_soft")
 	return lock_target != null
 
 
+func _touch() -> bool:
+	return ui.touch != null or G.quality.get("web_touch", false)
+
+
+# Touchscreen menus already forward a single, cancellable mouse contact.
+# Only a press that started on an active glyph can become a cast.
+func _gui_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if _closed or not hand.focused or hand.enabled or _manual:
+		return
+	if event.pressed:
+		if event.position.y <= 70:
+			return
+		_pressed_disk = finger_target(event.position/size)
+		if _pressed_disk:
+			lock_target = _pressed_disk
+			angle = Stage.azimuth(stage.targets.find(_pressed_disk))
+	elif _pressed_disk:
+		if not event.canceled and stage.active(stage.targets.find(_pressed_disk)) and Rect2(Vector2.ZERO,size).has_point(event.position):
+			fire()
+		else:
+			_end_draw()
+		lock_target = null
+		_pressed_disk = null
+
+
 func _help() -> void:
-	guide.text = G.t("client.range.guide" if hand.enabled else "client.range.manual")
+	guide.text = G.t("client.range.touch" if _touch() else ("client.range.guide" if hand.enabled else "client.range.manual"))
 	if hand.enabled:
 		hint.text = G.t("client.range.finger")
 	else:
@@ -262,6 +326,12 @@ func fire(repeating := false) -> void:
 		return
 	var charged := _full >= 1.0
 	var i := _nearest()
+	if repeating:
+		if not stage.active(i):
+			return
+		for inflight in _shots:
+			if inflight.index == i:
+				return
 	var start := Vector3(0,1.19,0) + Stage.direction(angle)*0.7
 	if stage.actor:
 		var at = stage.actor.bone_pos("handR")
@@ -276,7 +346,7 @@ func fire(repeating := false) -> void:
 	orb.visible = true
 	orb.scale = Vector3.ONE * (1.85 if charged else 1.0)
 	orb.look_at(end)
-	_shots.append({"orb":orb, "from":start, "to":end, "t":0.0, "dur":start.distance_to(end)/39.0, "index":i, "big":charged})
+	_shots.append({"orb":orb, "from":start, "to":end, "t":0.0, "dur":start.distance_to(end)/39.0, "index":i, "generation":stage.generation(i), "big":charged})
 	_sfx("ui_confirm" if charged else "ui_select")
 	_full = 0
 	if not repeating:
@@ -289,15 +359,21 @@ func _impact(shot: Dictionary) -> void:
 	var target := stage.targets[i]
 	var error := target.position.distance_to(shot.to) / target.scale.x
 	total += 1
-	if error <= (1.25 if shot.big else 1.0):
+	if shot.generation >= 0 and stage.generation(i) == shot.generation and error <= (1.25 if shot.big else 1.0):
 		hits += 1
 		chain += 1
 		var bull := error <= 0.34
 		var add := (100 if bull else 50) + (40 if shot.big else 0) + mini(chain-1, 10)*5
 		points += add
-		stage.flashes[i] = 0.44
+		if lock_target == target:
+			lock_target = null
+		if hand.pointer.candidate == target:
+			hand.pointer.interrupt()
+		stage.shatter(i, shot.big)
 		message.text = G.t("client.range.center" if bull else "client.range.hit", {"points":add})
 		_sfx("bell_small" if bull else "ui_confirm")
+		if chain%5 == 0:
+			_sfx("ui_open")
 	else:
 		chain = 0
 		message.text = G.t("client.range.miss")
@@ -326,9 +402,18 @@ func _step(dt: float) -> void:
 	var pose: String = hand.stage
 	var aiming: bool = hand.live and (pose == "ready" or pose == "draw" or pose == "repeat")
 	if not hand.focused:
+		if _pressed_disk:
+			lock_target = null
+			_pressed_disk = null
 		_manual = false
 		_waiting = true
 		_end_draw()
+	elif _pressed_disk != null:
+		if stage.active(stage.targets.find(_pressed_disk)):
+			_charge(dt)
+		else:
+			_pressed_disk = null
+			_end_draw()
 	elif hand.pointer.mode != "":
 		_manual = false
 		_waiting = true

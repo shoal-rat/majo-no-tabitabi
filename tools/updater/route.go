@@ -202,7 +202,8 @@ func (l launcher) fill(ctx context.Context, path, old string, seq []piece, advan
 		return err
 	}
 	mode := os.FileMode(0600)
-	if strings.HasSuffix(path, ".exe") || filepath.Base(filepath.Dir(path)) == "MacOS" {
+	if strings.HasSuffix(path, ".exe") || filepath.Base(filepath.Dir(path)) == "MacOS" ||
+		strings.HasSuffix(filepath.ToSlash(path), "/Journey.app/Contents/Helpers/MajoHand") {
 		mode = 0700
 	}
 	target, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
