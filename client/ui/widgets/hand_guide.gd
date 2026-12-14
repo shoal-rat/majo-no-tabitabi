@@ -121,6 +121,8 @@ func refresh(hand, screen: Vector2, top: float) -> void:
 		_dial.queue_redraw()
 	position = Vector2(screen.x - size.x - 22, maxf(64, top + 14))
 	var next: String = hand.stage
+	if next == "point":
+		next = hand.pointer.point_hint
 	if next == "draw" and not hand.training:
 		var spells = G.sys("spells")
 		if spells and spells.beaming:
@@ -148,6 +150,6 @@ func _draw() -> void:
 	var sign_id := 2 if _stage == "repeat" else (1 if closed else 0)
 	if _stage == "choose" or _stage == "selected":
 		sign_id = 3
-	elif _stage in ["point", "locked", "unlocked"]:
+	elif _stage in ["point", "adjust", "assist", "releaseLock", "locked", "unlocked"]:
 		sign_id = 4
 	draw_hand(self, Vector2(32, size.y - 34), sign_id, 0.86, tint)

@@ -448,11 +448,14 @@ func touch_point(delta: Vector2) -> void:
 func move_finger(offset: Vector2) -> int:
 	_offset = (offset * 1320.0).limit_length(234.0)
 	var i := -1
-	if offset.length() >= (0.072 if hover >= 0 else 0.094):
+	if offset.length() >= (0.058 if hover >= 0 else 0.082):
 		var a := atan2(offset.x, -offset.y)
 		i = posmod(roundi(a * 4.0 / PI), 8)
-		if hover >= 0 and absf(angle_difference(hover*PI/4, a)) < 0.465:
+		if hover >= 0 and absf(angle_difference(hover*PI/4, a)) < 0.51:
 			i = hover
+		# Ease the star towards the centre of the chosen icon, leaving
+		# the unsnapped offset in control of sector changes.
+		_offset = _offset.lerp(Vector2.UP.rotated(i*PI/4) * R_SLOT, 0.38)
 	_set_hover(i)
 	_pointer.queue_redraw()
 	return i

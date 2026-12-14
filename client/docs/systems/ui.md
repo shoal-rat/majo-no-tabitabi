@@ -99,7 +99,9 @@ Port of `src/ui/panels.js`.
     A small card below the objective shows capture status, the next action and current tilt. Map pins
     avoid both cards. Gold corner marks indicate where to raise the right hand until it is tracked.
     The star follows the mirrored fingertip. A mint arc fills over the current wheel slot or target.
-    The preview dims if it covers the pointing cursor. A pointer can close only the wheel it opened.
+    A short line links an offset star to its predicted target. Two gold brackets ask the player to
+    nudge towards one of two equally plausible choices. The preview dims if it covers the pointer
+    or a candidate. A pointer can close only the wheel it opened.
     The mirror can be hidden, unfiltered, natural (default) or soft. The shader flips
     only the small preview, smooths similar colours within the face oval, lifts the midtones and narrows
     the lower cheeks. A missing face box leaves the image unchanged. Hiding the preview also disables
@@ -682,7 +684,8 @@ mana, writes a score to the save or advances a quest. The guide moves to the low
 
 The range wheel lets the player try all eight elements, including those still locked in the story.
 Its private selection changes the practice particles and casting pose. It emits no gameplay wheel
-events and leaves world time alone. Point at a floating disk to hold its azimuth, point at another
+events and leaves world time alone. The projected radius of each floating disk feeds the same
+[assistance rules](combat.md#read) as live enemies. Point at a disk to hold its azimuth, point at another
 to switch, or lower and point at the same disk again to release. Manual turns also clear the lock.
 
 When aiming freely, only height is assisted. Each release projects the chosen heading onto the nearest target plane.

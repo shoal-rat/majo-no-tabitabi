@@ -40,10 +40,16 @@ Everything copes with absent systems (`G.sys(...)` null). Times are game seconds
 - `enemies: Array[Foe]` live foes (not the dying). `time: float` combat clock.
 - `lock_target` (Foe, a lock extra, or null): has `pos`, `height`, `radius`, `dead` — the player, camera and ui read it.
 - `lock_extras: Array` non-foe lock targets (`{pos, height, radius, lock_range, dead}` objects; Fran in the spar).
-- `finger_target(uv, previous)` returns a visible lock candidate at a normalized viewport position and
-  sets `finger_mark` to its projected centre on a hit. It shares range and state checks with `cycle_lock()`.
-  The picker projects body segments for foes and sparring targets, skips offscreen centres, tests solid
-  occlusion and slightly favours the previous candidate to avoid flicker. A miss leaves the lock unchanged.
+- `finger_target(uv, previous, velocity)` returns a visible lock candidate at a normalized viewport position
+  and sets `finger_pick.mark` to its projected centre. It shares range and state checks with `cycle_lock()`.
+  Offscreen, hidden and occluded bodies cannot win or cast doubt on an eligible neighbour.
+  The shared `finger_pick.gd` scorer measures the distance to the projected body segment and centre.
+  Padding tapers from 8.8% to 6% of viewport height as the projected radius grows from zero to 14%.
+  A target already accumulating dwell gets another 1.6% and a small score advantage to absorb tremor.
+  Motion above 0.16 viewport heights per second biases the score towards the direction of approach.
+  Lead is capped at 2.6% of height and never extends the search area. Speeds above 1.2 allow preview
+  only. A score gap below 0.012 pauses selection between distinct neighbours. A nudge resolves it.
+  Targets within 1.8% of the same sight line can be separated by depth. A miss preserves the lock.
   The [gesture controller](player.md#camera-casting) calls `finger_lock(target)` only when the dwell
   completes. It sets the same lock used by the camera and spells, or releases a repeated target.
 - `in_combat: bool` (music, touch lock): a spar / guardian / trial runs, or an aggro foe within 30 m in the last 4 s.

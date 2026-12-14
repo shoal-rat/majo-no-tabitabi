@@ -163,14 +163,17 @@ chooses the interaction. Once it starts, either index shape can steer the pointe
 or show the palm before the next selection. A continuing point confirms only once.
 
 - Raise the index vertically for 235 ms. The fingertip at that moment becomes the wheel centre.
-  Move it by at least 9.4% of the guide width towards one of eight sectors. The neutral circle and
-  angular hysteresis suppress tremor. Dwell for 390 ms over a learned element to select it.
+  Move it by at least 8.2% of the guide width towards one of eight sectors. Once highlighted, a sector
+  stays active down to 5.8% displacement and up to 0.51 radians from its centre. Only the displayed
+  star eases towards the icon. Dwell for 390 ms over a learned element to select it.
   Lowering the hand closes the wheel without changing the element.
 - Point forward for 145 ms with the fingertip visible at a slight angle. The star maps mirrored
   guide coordinates to the viewport. It uses a 52% by 46% area around (0.50, 0.38) in the guide.
   This is a two-dimensional cursor. A single camera cannot recover depth or a hidden fingertip.
   Dwell for 420 ms on a [visible target](combat.md#read) to lock it or switch directly to it.
-  Point again at the same target to unlock. A miss leaves the current lock alone.
+  An offset greater than 4.4% of the screen height beyond its projected body gets a 520 ms dwell
+  when in the assist area. The duration is chosen once per candidate. To release an existing lock,
+  point again inside the direct area. An offset guess, a tie or a fast sweep cannot unlock it.
 
 Both confirmations require at least four new observations of the same candidate. Ambiguous
 frames, a different candidate and gaps longer than 250 ms restart the dwell. A single index

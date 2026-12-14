@@ -22,7 +22,7 @@ var card := Guide.new()
 var wheel := preload("res://ui/screens/wheel.gd").new()
 var cursor := preload("res://ui/widgets/finger_cursor.gd").new()
 var lock_target: Node3D
-var finger_mark := Vector2.ZERO
+var finger_pick := preload("res://systems/input/finger_pick.gd").new()
 var element: Label
 var _element := ""
 var angle := 0.0
@@ -187,21 +187,23 @@ func _sync_element() -> void:
 	stage.tint_magic(color)
 
 
-func finger_target(uv: Vector2, previous = null):
+func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
+	if size.y < 1 or size.x < 1 or view.size.y < 1 or view.size.x < 1:
+		return null
+	finger_pick.begin(size, uv, velocity)
 	var best = null
-	var distance := INF
 	var at := uv * size
+	var scale_uv := size / Vector2(view.size)
 	for target in stage.targets:
-		var pos := stage.camera.unproject_position(target.position) * size / Vector2(view.size)
-		var d := at.distance_to(pos)
-		if d > minf(size.y*0.068, size.x*0.052):
+		var pos := stage.camera.unproject_position(target.position) * scale_uv
+		if not Rect2(Vector2.ZERO, size).has_point(pos):
 			continue
-		if target == previous:
-			d -= size.y*0.009
-		if d < distance:
-			distance = d
+		var rim := stage.camera.unproject_position(target.position + Vector3.UP*target.scale.x) * scale_uv
+		var radius := pos.distance_to(rim)
+		var gap := at.distance_to(pos)
+		var keep := is_same(target, previous)
+		if finger_pick.near(gap, radius, keep) and finger_pick.offer(pos, gap, radius, keep):
 			best = target
-			finger_mark = pos / size
 	return best
 
 

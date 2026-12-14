@@ -57,7 +57,8 @@ try {
         const {sample}=await import('./hand.fixture.mjs');
         const frames = ['empty','palm','fist','split','palm','palm'].map((pose,i)=>
             Buffer.from(sample(pose,1,0,i===4 ? -0.21 : i===5 ? 0.34 : 0)).toString('base64'));
-        for(const [pose,x,y] of [['point',0,0],['point',-15,0],['forward',-11,-4],['forward',-5,-2]]) {
+        // Aim below the right disk to exercise assistance, then directly at the centre disk.
+        for(const [pose,x,y] of [['point',0,0],['point',-15,0],['forward',-11,1.5],['forward',-5,-2]]) {
             frames.push(Buffer.from(sample(pose,1,x,0,0,y)).toString('base64'));
         }
         await page.addInitScript(frames=>{
@@ -234,7 +235,7 @@ try {
         await present(0,100);
         await present(8,80);
         await shot('range-point');
-        await page.waitForTimeout(520);
+        await page.waitForTimeout(670);
         await shot('range-locked');
         await present(1,270);
         await present(2,1040);

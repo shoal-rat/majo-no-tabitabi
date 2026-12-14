@@ -18,7 +18,7 @@ var enemies: Array = []
 var dying: Array = []
 var TYPES: Dictionary = {}
 var lock_target = null
-var finger_mark := Vector2.ZERO
+var finger_pick := preload("res://systems/input/finger_pick.gd").new()
 var lock_extras: Array = []
 var in_combat := false
 var calm := false
@@ -671,9 +671,9 @@ func _lockable(e) -> bool:
 	return (e.pos as Vector3).distance_squared_to(player.pos) <= limit * limit
 
 
-## Pick against the projected body. Test the world only for a potential winner,
-## after the cheap range and screen checks. Never cycle to a different enemy on a miss.
-func finger_target(uv: Vector2, previous = null):
+## Score only visible bodies. Hidden neighbours cannot win or cast doubt on
+## a clear choice. Never cycle to a different enemy on a miss.
+func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
 	var cam: Camera3D = G.camera
 	if player == null or not cam or not cam.is_inside_tree() or not uv.is_finite():
 		return null
@@ -682,7 +682,7 @@ func finger_target(uv: Vector2, previous = null):
 		return null
 	var at := uv * size
 	var best = null
-	var best_score := INF
+	finger_pick.begin(size, uv, velocity)
 	var eye := cam.global_position
 	var right := cam.global_basis.x
 	for group in 2:
@@ -702,21 +702,14 @@ func finger_target(uv: Vector2, previous = null):
 			var point := Geometry2D.get_closest_point_to_segment(at, lower, upper)
 			var r := float(e.radius) if e.get("radius") != null else 0.55
 			var radius := anchor.distance_to(cam.unproject_position(centre + right*r))
-			var tolerance := size.y*0.044 + minf(radius, size.y*0.14)
 			var gap := point.distance_to(at)
-			if gap > tolerance:
-				continue
-			var score := gap/tolerance + anchor.distance_to(at)/size.y*0.35
-			score += eye.distance_to(centre)*0.001
-			if is_same(previous, e):
-				score -= 0.10
-			if score >= best_score:
+			var keep := is_same(previous, e)
+			if not finger_pick.near(gap, radius, keep):
 				continue
 			if solid_fraction(eye, centre - eye) < 0.995:
 				continue
-			best_score = score
-			best = e
-			finger_mark = anchor / size
+			if finger_pick.offer(anchor, gap, radius, keep, eye.distance_to(centre)):
+				best = e
 	return best
 
 

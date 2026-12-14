@@ -69,6 +69,7 @@ func _reset() -> void:
 func run(runner) -> void:
 	t = runner
 	_preview_packets()
+	_pick_geometry()
 	await t.boot()
 	g = t.root.get_node("G")
 	var mode = g.mode
@@ -129,6 +130,37 @@ func _preview_packets() -> void:
 	t.ok(src.texture == null and src.face == Vector4.ZERO and src.roll == 21.0, "hidden preview keeps steering without decoding")
 
 
+func _pick_geometry() -> void:
+	var pick := preload("res://systems/input/finger_pick.gd").new()
+	for size in [Vector2(1280,720), Vector2(1920,1080), Vector2(1024,768)]:
+		var mid: Vector2 = size * 0.5
+		var span: Vector2 = Vector2.RIGHT * (size.y * 0.075)
+		var r: float = size.y * 0.024
+		pick.begin(size, Vector2(0.5,0.5), Vector2.ZERO)
+		t.ok(pick.near(span.length(), r, false), "a small target attracts a near miss")
+		t.ok(not pick.near(size.y*0.13, r, false), "assistance has an outer limit")
+		t.ok(not pick.near(size.y*0.115, r, false) and pick.near(size.y*0.115, r, true),
+				"an existing candidate tolerates extra tremor")
+		pick.offer(mid-span, span.length(), r, false)
+		pick.offer(mid+span, span.length(), r, false)
+		t.ok(pick.ambiguous(), "between equal choices we wait for a nudge")
+		for sign_x in [-1,1]:
+			var velocity := Vector2(sign_x*0.5*size.y/size.x,0)
+			pick.begin(size, Vector2(0.5,0.5), velocity)
+			pick.offer(mid-span, span.length(), r, false)
+			pick.offer(mid+span, span.length(), r, false)
+			t.ok(not pick.ambiguous() and signf(pick.mark.x-0.5) == sign_x,
+					"the approaching side wins the prediction in either direction")
+		pick.begin(size, Vector2(0.5,0.5), Vector2.ZERO)
+		pick.offer(mid-span, span.length(), r, false)
+		pick.offer(mid+span, span.length(), r, true)
+		t.ok(not pick.ambiguous() and pick.mark.x > 0.5, "a held target wins a small midpoint wobble")
+		pick.begin(size, Vector2(0.5,0.5), Vector2.ZERO)
+		pick.offer(mid, 0.0, r, false, 21.0)
+		t.ok(pick.offer(mid, 0.0, r, false, 7.0) and not pick.ambiguous(),
+				"the nearer of two exactly aligned silhouettes wins")
+
+
 func _practice(view) -> void:
 	var pos: Vector3 = player.pos
 	var mana: float = player.mana
@@ -179,11 +211,12 @@ func _practice(view) -> void:
 	await _show(Pose.ABSENT, 1)
 	var goal = room.stage.targets[6]
 	var uv := (room.stage.camera.unproject_position(goal.position) as Vector2) / Vector2(room.view.size)
-	_tip_at(uv)
-	await _show(Pose.POINTING, 14)
+	_tip_at(uv + Vector2.DOWN*0.094)
+	await _show(Pose.POINTING, 17)
 	t.ok(room.lock_target == goal and g.sys("combat").lock_target == null, "range locks only its own disk")
-	t.ok(is_equal_approx(room.angle,room.STEP*2), "range faces the selected disk")
+	t.ok(is_equal_approx(room.angle,room.STEP*2), "range faces the selected disk even with an offset")
 	await _show(Pose.ABSENT, 1)
+	_tip_at(uv)
 	await _show(Pose.POINTING, 13)
 	t.ok(room.lock_target == null, "repoint to unlock")
 	await _show(Pose.ABSENT, 1)
@@ -215,6 +248,10 @@ func _finger_wheel() -> void:
 	t.ok(not wheel.open, "a hitch cannot turn a passing index into a hold")
 	await _show(Pose.UPRIGHT, 5)
 	t.ok(wheel.open and wheel.finger and wheel.hover == -1, "an upright index alone opens a centred selector")
+	t.eq(wheel.move_finger(Vector2.UP*0.085), 0, "a shorter deliberate motion reaches a sector")
+	t.eq(wheel.move_finger(Vector2.UP.rotated(0.49)*0.065), 0, "a wobble across the sector edge keeps the choice")
+	t.eq(wheel.move_finger(Vector2.UP.rotated(0.56)*0.12), 1, "a deliberate turn still selects the next sector")
+	t.eq(wheel.move_finger(Vector2.ZERO), -1, "moving back to centre releases the sector")
 	for i in 8:
 		device.tip = Vector2(0.5,0.38) + Vector2.UP.rotated(i*PI/4)*0.16
 		await _show(Pose.UPRIGHT, 3)
@@ -269,15 +306,44 @@ func _finger_targets() -> void:
 	var saved_track = rig.track
 	rig.track = Vector3(0, 2.0, 4.0)
 	var pos: Vector3 = player.pos
-	var left = combat.spawn("wolf", pos+Vector3(-1.6,0,-8), {"no_appear":true})
-	var right = combat.spawn("wolf", pos+Vector3(1.6,0,-8), {"no_appear":true})
-	left.stun_t = 10.0
-	right.stun_t = 10.0
+	var left = combat.spawn("wolf", pos+Vector3(-1.08,0,-8), {"no_appear":true})
+	var right = combat.spawn("wolf", pos+Vector3(1.08,0,-8), {"no_appear":true})
+	left.stun_t = 25.0
+	right.stun_t = 25.0
 	await t.frames(6)
 	var size := cam.get_viewport().get_visible_rect().size
 	var a := cam.unproject_position(left.center()) / size
 	var b := cam.unproject_position(right.center()) / size
 	t.ok(combat.finger_target(a) == left and combat.finger_target(b) == right, "projected neighbours can be picked separately")
+	var mid := (a+b)*0.5
+	var r := cam.unproject_position(left.center() + cam.global_basis.x*left.radius).distance_to(a*size)
+	var offset := a - Vector2.RIGHT*((r+size.y*0.062)/size.x)
+	_tip_at(mid)
+	await _show(Pose.POINTING, 16)
+	t.ok(hand.pointer.undecided and hand.pointer.progress == 0.0 and combat.lock_target == null,
+			"a tie stays a preview no matter how long it is held")
+	_tip_at(offset)
+	await _show(Pose.POINTING, 1)
+	t.ok(hand.pointer.progress == 0.0, "a fast sweep cannot inherit progress")
+	await _show(Pose.POINTING, 6)
+	t.ok(hand.pointer.point_hint == "assist" and hand.pointer.candidate == left and combat.lock_target == null,
+			"a near miss previews the intended foe beyond the old radius")
+	for i in 7:
+		_tip_at(offset + Vector2(0,0.007 if i%2 else -0.007))
+		await _show(Pose.POINTING,1)
+	t.ok(combat.lock_target == left, "steady pointing beside a small foe survives tremor")
+	await _show(Pose.ABSENT,1)
+	_tip_at(offset)
+	await _show(Pose.POINTING,16)
+	t.ok(combat.lock_target == left and hand.pointer.point_hint == "adjust", "a near miss cannot unlock")
+	await _show(Pose.ABSENT,1)
+	_tip_at(mid)
+	await _show(Pose.POINTING,16)
+	t.ok(combat.lock_target == left and hand.pointer.undecided, "a tie also preserves an existing lock")
+	_tip_at(a)
+	await _show(Pose.POINTING,15)
+	t.ok(combat.lock_target == null, "nudging onto the current target permits a deliberate release")
+	await _show(Pose.ABSENT,1)
 	_tip_at(a)
 	await _show(Pose.POINTING, 7)
 	t.ok(combat.lock_target == null and hand.pointer.candidate == left, "preview before lock")
@@ -318,6 +384,8 @@ func _finger_targets() -> void:
 	barrier.global_position = cam.global_position.lerp(left.center(),0.55)
 	await t.frames(3)
 	t.ok(combat.finger_target(a) == null and combat.finger_target(b) == right, "a wall blocks only the occluded candidate")
+	t.ok(combat.finger_target(mid) == right and not combat.finger_pick.ambiguous(),
+			"an occluded target cannot attract a guess or create a tie")
 	barrier.queue_free()
 	combat.despawn(left)
 	combat.despawn(right)
