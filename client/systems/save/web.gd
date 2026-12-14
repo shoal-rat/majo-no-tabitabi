@@ -14,6 +14,9 @@ func _init(save: Node) -> void:
 		# The host takes the first click in the actual browser gesture, before
 		# Godot buffers the event. Wait for pointerlockchange to confirm it.
 		G.params["nolock"] = "1"
+		if host.trackpadMac == true:
+			G.params["web-mac"] = "1"
+		G.on("settings:changed", _trackpad_settings)
 		_callback = JavaScriptBridge.create_callback(_event)
 		host.connectGame(_callback)
 		G.mode_changed.connect(_mode)
@@ -27,7 +30,15 @@ func _ready() -> void:
 		if sky and sky.view:
 			sky.view.size_changed.connect(_report_size.bind(sky.view))
 			_report_size(sky.view)
+		_trackpad_settings(_save.settings)
 		host.ready(G.mode, str(G.quality.name))
+
+
+func _trackpad_settings(settings) -> void:
+	if not settings is Dictionary or not settings.has("trackpadMode"):
+		return
+	var pad = preload("res://systems/input/trackpad.gd")
+	host.trackpadEnabled = pad.available(settings.trackpadMode, host.trackpadMac == true, host.coarse == true)
 
 
 func _report_size(view: SubViewport) -> void:
@@ -57,14 +68,38 @@ func _event(args: Array) -> void:
 	if not i:
 		return
 	match args[0]:
+		"handFocus":
+			i.hand.focused = args.size() == 2 and args[1] == true
+			if i.hand.enabled and not i.hand.focused:
+				i.hand.suspend(i)
 		"hidden":
 			i.sim_release_all()
 			i.release_pointer()
 			if _save.started and not _save.disabled and G.mode in ["play", "menu"]:
 				_save.write(true)
+		"trackpad":
+			if args.size() != 6 or not i.trackpad.enabled:
+				return
+			var viewport: Viewport = i.get_viewport()
+			var at := Vector2(float(args[1]), float(args[2])) * viewport.get_visible_rect().size
+			if not at.is_finite():
+				return
+			if float(args[5]) > 0.0:
+				var mag := InputEventMagnifyGesture.new()
+				mag.position = at
+				mag.factor = float(args[5])
+				viewport.push_input(mag, true)
+			else:
+				var pan := InputEventPanGesture.new()
+				pan.position = at
+				pan.delta = Vector2(float(args[3]), float(args[4])) / i.trackpad.POINTS
+				viewport.push_input(pan, true)
 		"locked":
+			i.pointer_denied = false
 			i.locked = G.mode == "play"
-		"unlocked":
+		"unlocked", "denied":
+			if args[0] == "denied":
+				i.pointer_denied = true
 			if i.locked:
 				i.release_pointer()
 				G.emit("input:lockLost")

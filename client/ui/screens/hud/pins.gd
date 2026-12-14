@@ -23,6 +23,12 @@ var compass
 var layers := {}          # layer -> Array
 var pool := {}            # id -> entry
 var count := 0
+# Reuse occupied bounds across frames. The compass always keeps the original bearing.
+var _slots := PackedVector2Array()
+var _used := 0
+var _bearings := PackedFloat32Array()
+var _bearing_count := 0
+var _ordered := []
 
 
 func setup(u, c) -> void:
@@ -87,6 +93,17 @@ func set_markers(list: Array, layer: String = "main") -> void:
 			p.pin.queue_free()
 			pool.erase(id)
 	count = pool.size()
+	_slots.resize(count)
+	_bearings.resize(count)
+	_ordered.clear()
+	for p in pool.values():
+		if p.m.get("focus", false):
+			_ordered.push_front(p)
+		elif p.m.get("track", false) or p.m.get("kind") in ["quest", "boss"]:
+			_ordered.append(p)
+	for p in pool.values():
+		if not (p.m.get("focus", false) or p.m.get("track", false) or p.m.get("kind") in ["quest", "boss"]):
+			_ordered.append(p)
 
 
 func _make() -> Dictionary:
@@ -127,12 +144,30 @@ func _hide(p: Dictionary) -> void:
 		p.pin.visible = false
 
 
+func _reserve_bearing(x: float) -> bool:
+	for i in _bearing_count:
+		if absf(x - _bearings[i]) < 22:
+			return false
+	_bearings[_bearing_count] = x
+	_bearing_count += 1
+	return true
+
+
+func _occupied(x: float, y: float) -> bool:
+	for i in _used:
+		if absf(x - _slots[i].x) < 82 and absf(y - _slots[i].y) < 67:
+			return true
+	return false
+
+
 ## heading: camera bearing (deg); cam may be null (then pins hide; compass coins still follow `fp` when has_fp)
 func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float, tr_rect: Rect2, in_duel: bool, yield_a: float, focused := false) -> void:
 	var frame: int = ui.frame
 	var inv := cam.global_transform.affine_inverse() if cam else Transform3D.IDENTITY
 	var vs := cam.get_viewport().get_visible_rect().size if cam else s
-	for p in pool.values():
+	_used = 0
+	_bearing_count = 0
+	for p in _ordered:
 		var m: Dictionary = p.m
 		var mp: Vector3 = m.pos
 		var dx := mp.x - fp.x
@@ -143,6 +178,7 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 			var diff := atan2(dx, -dz) * RAD2DEG - heading
 			diff = fposmod(diff + 540.0, 360.0) - 180.0
 			compass.place_mark(p.cm, diff)
+			p.cm.visible = _reserve_bearing(p.cm.position.x)
 		else:
 			p.cm.visible = false
 		if cam == null:
@@ -186,6 +222,26 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 		var tuck := tr_rect.size.x > 0.0 and sx > tr_rect.position.x - 80.0 and sy - 44.0 < tr_rect.end.y and sy > tr_rect.position.y - 40.0
 		if tuck:
 			sy = roundf(tr_rect.end.y + 22.0)
+		# Split coincident arrows along their edge. Never move a world pin off its actual landmark.
+		if not on and _occupied(sx, sy):
+			var side := absf(nx) > 0.895
+			for i in 6:
+				var step := (1.0 if i % 2 == 0 else -1.0) * (1 + floorf(float(i) / 2.0))
+				var x := sx if side else sx + step * 88
+				var y := sy + step * 71 if side else sy
+				if x < 54 or x > s.x - 54 or y < 62 or y > s.y - 78:
+					continue
+				if tr_rect.has_area() and tr_rect.grow(34).has_point(Vector2(x, y)):
+					continue
+				if not _occupied(x, y):
+					sx = x
+					sy = y
+					break
+		if _occupied(sx, sy):
+			_hide(p)
+			continue
+		_slots[_used] = Vector2(sx, sy)
+		_used += 1
 		var st := "on" if on else "edge"
 		if p.st != st:
 			p.st = st
@@ -207,7 +263,7 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 		p.lb.visible = on and not tuck
 		p.lb.modulate.a = yield_a
 		if not on:
-			p.ar.rotation = atan2(sx - s.x * 0.5, -(sy - s.y * 0.5))
+			p.ar.rotation = atan2(nx * s.x, ny * s.y)
 		if (frame & 7) == 0 or p.dist < 0:
 			var dn := int(roundf(dist)) if dist < 100.0 else int(roundf(dist / 10.0)) * 10
 			if p.dist != dn:

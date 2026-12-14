@@ -28,7 +28,6 @@ var sel := 0
 
 
 class Cell extends Control:
-	signal hovered
 	var art := false
 	var locked := false
 	var on := false
@@ -83,7 +82,7 @@ class Cell extends Control:
 		if not art or locked:
 			h += 6.0 + 8.0
 		custom_minimum_size = Vector2(0, h)
-		mouse_entered.connect(func(): hover = true; queue_redraw(); hovered.emit())
+		mouse_entered.connect(func(): hover = true; queue_redraw())
 		mouse_exited.connect(func(): hover = false; queue_redraw())
 		resized.connect(_lay)
 
@@ -117,10 +116,10 @@ class Cell extends Control:
 			var sb := StyleBoxFlat.new()
 			sb.anti_aliasing = true
 			sb.set_corner_radius_all(6)
-			sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.12 if on else 0.06)
+			sb.bg_color = Color("#bcd8cd") if on else Color("#bc944023")
 			if on:
 				sb.set_border_width_all(1)
-				sb.border_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.45)
+				sb.border_color = Color("#347475")
 			draw_style_box(sb, Rect2(Vector2.ZERO, size))
 		# the pips: two 8u stars (elements); a locked art shows one dim pip
 		var y := 9.0 + od + 6.0 + name_lb.get_minimum_size().y + 6.0 + 4.0
@@ -144,6 +143,9 @@ func setup(u, m) -> void:
 
 
 func show_page() -> void:
+	var held := T.ELEMENTS.find(ui.model.selected_id())
+	if held >= 0:
+		sel = held
 	render()
 
 
@@ -237,7 +239,6 @@ func render() -> void:
 		cells.append(c)
 	for i in cells.size():
 		var idx := i
-		cells[i].hovered.connect(func(): _set_sel(idx, true))
 		cells[i].gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 				_set_sel(idx, true))
@@ -293,6 +294,24 @@ func _detail(i: int) -> void:
 		_form(f, s, 2, "ui.spells.big", str(s.big), float(s.cost_big))
 		if s.id == held:
 			K.kick(v, [G.t("ui.spells.equipped")], 14)
+		elif not locked:
+			K.gap(v, 12)
+			var use := U.button(K.hbox(v), G.t("client.ui.equip"), s.id, false, false, 16)
+			use.set_sel(true)
+			use.picked.connect(_equip.bind(i))
+
+
+func _equip(i: int) -> void:
+	if i < 0 or i >= data.size():
+		return
+	var s: Dictionary = data[i]
+	if s.kind != "el" or s.level <= 0 or s.id == ui.model.selected_id():
+		return
+	var spells = G.sys("spells")
+	if spells and spells.select(s.id):
+		sel = i
+		render()
+		menu.refresh_hints()
 
 
 ## `.sp-form`: flex 1 (≤ 280u), padding 12u 16u, a brass-washed slip; off (not learned) at 40 %
@@ -324,6 +343,9 @@ func _form(parent: Control, s: Dictionary, lv: int, kk: String, nm: String, cost
 
 
 func keys(inp) -> void:
+	if inp.confirm(false):
+		_equip(sel)
+		return
 	# two grids: the elements (EL_COLS a row) then the arts (ART_COLS a row)
 	var n_el := 0
 	for s in data:
@@ -352,4 +374,4 @@ func keys(inp) -> void:
 
 
 func hints() -> Array:
-	return [["ui.menu.hintMove", {"up": "↑ ↓", "down": "← →"}]]
+	return [["ui.menu.hintMove", {"up": "↑ ↓", "down": "← →"}], ["client.ui.spellHint", {"key": ui.input.code_label("Enter")}]]

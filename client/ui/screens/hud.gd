@@ -20,8 +20,10 @@ const Bars = preload("res://ui/screens/hud/bars.gd")
 const Dial = preload("res://ui/screens/hud/dial.gd")
 const Pins = preload("res://ui/screens/hud/pins.gd")
 
-const TR_W := 290.0
-const TR_IN := 256.0                  # 290 − padding 18 + 16
+var finger_cursor := preload("res://ui/widgets/finger_cursor.gd").new()
+var hand_indicator := preload("res://ui/widgets/hand_guide.gd").new()
+const TR_W := 310.0
+const TR_IN := TR_W - 36.0
 const RAD2DEG := 180.0 / PI
 const AIM_DEF := Color("#ffe2a0")
 ## property-name lists for ui.model.prop (consts: no array built per frame)
@@ -54,6 +56,9 @@ var dust_bump := 1.0
 # objective card
 var tracker: Control
 var tr_box: Control
+var tr_open: Control
+var tr_book: Control
+var hint_back: Control
 var tr_title: Label
 var tr_obj: Label
 var tr_prog: Label
@@ -127,6 +132,8 @@ func setup(u) -> void:
 	dial = Dial.new()
 	cg.add_child(dial)
 	dial.build(ui)
+	cg.add_child(hand_indicator)
+	finger_cursor.setup(cg, hand_indicator)
 	if ui.touch != null:
 		dial.visible = false
 		hints.visible = false
@@ -144,17 +151,33 @@ func _layout() -> void:
 	bars.layout(s)
 	aim.layout(s)
 	_layout_purse()
-	tracker.position.x = s.x - 22.0 - TR_W + 12.0 * (1.0 - HK.ease(tr_on_k))
+	tracker.position.x = s.x - (123.0 if ui.touch != null else 22.0) - TR_W + 12.0 * (1.0 - HK.ease(tr_on_k))
 	_layout_prompt()
 	_layout_hints()
 	dial.position = Vector2(s.x - 30.0, s.y - 24.0)
 
 
-func relabel() -> void:
+func input_changed() -> void:
+	_refresh_keys()
+	dial.relabel()
+	bars.relabel()
+
+
+func _refresh_keys() -> void:
+	tr_book.visible = ui.touch != null or ui.input.using_pad
+	tr_open.visible = not tr_book.visible
+	tr_open.set_text(ui.input.key_label("journal"))
+	tr_open.position = Vector2(TR_W - 13 - tr_open.size.x, 14)
 	for a in ["attack", "interact"]:
 		keys[a] = ui.input.key_label(a)
 	hint_key = -99
 	ride_key = ""
+	if not tr_data.is_empty():
+		_layout_tracker()
+
+
+func relabel() -> void:
+	_refresh_keys()
 	crest.relabel()
 	compass.relabel()
 	pins.relabel()
@@ -215,7 +238,7 @@ func _update_purse(rdt: float) -> void:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# objective card (.hud-tracker): inked parchment, wine edge, a ribbon bookmark; folds to its title when quiet
+# objective card (.hud-tracker): a night-blue slip, folded to the heading when quiet or fighting
 
 func _build_tracker() -> void:
 	tracker = Control.new()
@@ -225,27 +248,33 @@ func _build_tracker() -> void:
 	tracker.modulate.a = 0.0
 	tracker.visible = false
 	add_child(tracker)
-	tr_box = MvBox.make(tracker, "tracker", Rect2(0, 0, TR_W, 80), {"out_a": Vector2(0, 3), "out_a_c": Color(0, 0, 0, 0)})
-	U.drawer(tracker, Rect2(TR_W - 12 - 14, -7, 14, 26), func(ci):
-		# ::before — a wine bookmark ribbon with a swallowtail foot
-		var a := Color("#6a2231")
-		var m := T.WINE2
-		var b := Color("#74283a")
-		ci.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(7, 0), Vector2(7, 20.3), Vector2(0, 26)]), PackedColorArray([a, m, m, a]))
-		ci.draw_polygon(PackedVector2Array([Vector2(7, 0), Vector2(14, 0), Vector2(14, 26), Vector2(7, 20.3)]), PackedColorArray([m, b, b, m])))
-	tr_title = U.label(tracker, "", "display", 15.5, T.INK, 700, 0.04, false, 1.35)
+	tr_box = MvBox.make(tracker, "", Rect2(0, 0, TR_W, 80), {
+		"radius": Vector4.ONE * 9.0, "fill_kind": 1, "fill_angle": 90.0,
+		"fill0": Color("#0c1a31ec"), "fill1": Color("#1c3547da"),
+		"out_a": Vector2(0, 2), "out_a_c": Color.TRANSPARENT,
+		"ring_a": Vector2(0, 1), "ring_a_c": T.a(T.BRASS2, 0.6),
+		"sh_blur": 12.0, "sh_off": Vector2(0, 4), "sh_c": Color(0, 0, 0, 0.24)})
+	var accent := U.drawer(tracker, Rect2(), func(ci):
+		var mid: float = minf(23.0, ci.size.y * 0.5)
+		ci.draw_rect(Rect2(0, 10, 2, maxf(0, ci.size.y - 20)), T.BRASS)
+		U.star(ci, Vector2(1, mid), 14, T.BRASS2))
+	accent.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tr_open = U.keycap(tracker, "", true)
+	tr_book = U.icon(tracker, "journal", 20, T.BRASS2)
+	tr_book.position = Vector2(TR_W - 32, 13)
+	tr_title = U.label(tracker, "", "display", 17, T.BRASS2, 700, 0.04, false, 1.35)
 	U.wrap(tr_title, TextServer.AUTOWRAP_WORD_SMART)
-	tr_obj = U.label(tracker, "", "body", 15, T.INK2, 400, 0.03, false, 1.5)
+	tr_obj = U.label(tracker, "", "body", 16, T.STAR, 400, 0.03, false, 1.5)
 	U.wrap(tr_obj, TextServer.AUTOWRAP_WORD_SMART)
-	tr_prog = U.label(tracker, "", "display", 12.5, T.BRASS3, 700, 0.04, false, 1.3)
+	tr_prog = U.label(tracker, "", "display", 14, Color("#a6ecdc"), 700, 0.04, false, 1.3)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = T.rgba(42, 36, 30, 0.12)
+	sb.bg_color = T.a(T.MOON, 0.20)
 	sb.set_corner_radius_all(2)
 	tr_bar = U.drawer(tracker, Rect2(18, 0, TR_IN, 4), func(ci):
 		var r := Rect2(Vector2.ZERO, ci.size)
 		ci.draw_style_box(sb, r)
 		if tr_frac > 0.0:
-			U.hgrad(ci, Rect2(0, 0, r.size.x * tr_frac, r.size.y), T.BRASS3, T.BRASS))
+			U.hgrad(ci, Rect2(0, 0, r.size.x * tr_frac, r.size.y), Color("#52c5b8"), Color("#b7f4df")))
 
 
 static func _lines(l: Label, w: float) -> int:
@@ -255,15 +284,16 @@ static func _lines(l: Label, w: float) -> int:
 
 func _layout_tracker() -> void:
 	var y := 11.0
-	var n := _lines(tr_title, TR_IN - 18.0)
-	_ml(tr_title, 18, y, TR_IN - 18.0, n, 15.5 * 1.35)
-	y += n * 15.5 * 1.35
+	var head_width := TR_IN - (26.0 if tr_book.visible else tr_open.size.x + 6.0)
+	var n := _lines(tr_title, head_width)
+	_ml(tr_title, 18, y, head_width, n, 23)
+	y += n * 23
 	var c := 1.0 - HK.ease(tr_rest_k)
 	if tr_obj.text != "":
 		var m := _lines(tr_obj, TR_IN)
-		y += 4.0 * c
-		_ml(tr_obj, 18, y, TR_IN, m, 22.5)
-		y += m * 22.5 * c
+		y += 5.0 * c
+		_ml(tr_obj, 18, y, TR_IN, m, 24)
+		y += m * 24.0 * c
 	tr_obj.modulate.a = c
 	if tr_prog.visible:
 		y += 3.0 * c
@@ -330,7 +360,7 @@ func set_tracker(d: Dictionary = {}) -> void:
 func _update_tracker(rdt: float, fight: bool, lb: bool) -> void:
 	var on := not tr_data.is_empty()
 	var ok := HK.tw(tr_on_k, 1.0 if on else 0.0, 0.4, rdt)
-	var rk := HK.tw(tr_rest_k, 1.0 if (on and rest.tr > 14.0 and not fight) else 0.0, 0.5, rdt)
+	var rk := HK.tw(tr_rest_k, 1.0 if (on and (rest.tr > 14.0 or (fight and rest.tr > 2.5))) else 0.0, 0.5, rdt)
 	var lk := HK.tw(tr_lb_k, 1.0 if lb else 0.0, 0.4, rdt)
 	if ok != tr_on_k or rk != tr_rest_k or lk != tr_lb_k:
 		tr_on_k = ok
@@ -421,24 +451,36 @@ func _build_hints() -> void:
 	ride_ic = U.icon(ride, "broom", 15, T.BRASS2)
 	ride_ic.position = Vector2(9, 5.5)
 	ride_lb = U.label(ride, "", "display", 12.5, T.BRASS2, 600, 0.14, false, 1.0)
+	hint_back = MvBox.make(hints, "", Rect2(), {
+		"radius": Vector4.ONE * 9, "fill_kind": 1, "fill_angle": 90.0,
+		"fill0": Color("#0a142fd8"), "fill1": Color("#102336b2"),
+		"ring_a": Vector2(0, 1), "ring_a_c": T.a(T.BRASS2, 0.33)})
 	hint_rows = Control.new()
 	hint_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hints.add_child(hint_rows)
 
 
 func _layout_hints() -> void:
-	var y := 0.0
 	var rows := hint_rows.get_children()
-	var h := rows.size() * 22.0 + maxf(0.0, rows.size() - 1) * 6.0
-	var top := 0.0
-	if ride.visible:
-		top = 26.0 + 4.0 + (6.0 if rows.size() else 0.0)
-	hints.position = Vector2(22, size.y - 22.0 - top - h)
+	var columns := 2 if rows.size() > 3 else 1
+	var line_count := ceili(float(rows.size()) / columns)
+	var left := 0.0
+	var right := 0.0
+	for i in rows.size():
+		if i % columns == 0:
+			left = maxf(left, rows[i].size.x)
+		else:
+			right = maxf(right, rows[i].size.x)
+	var h := line_count * 31.0 + 13.0
+	var top := 34.0 if ride.visible and line_count else 0.0
+	hints.position = Vector2(22, size.y - 22.0 - top - (h if line_count else 26.0))
 	ride.position = Vector2(0, 0)
-	hint_rows.position = Vector2(0, top)
-	for r in rows:
-		r.position = Vector2(0, y)
-		y += 22.0 + 6.0
+	hint_rows.position = Vector2(13, top + 11)
+	hint_back.position = Vector2(0, top)
+	hint_back.visible = line_count > 0
+	hint_back.size = Vector2(left + right + (22 if columns > 1 else 0) + 32, h)
+	for i in rows.size():
+		rows[i].position = Vector2(0 if i % columns == 0 else left + 22, floorf(float(i) / columns) * 31.0)
 
 
 func _hint_row(action: String, text_key: String) -> void:
@@ -446,7 +488,7 @@ func _hint_row(action: String, text_key: String) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_rows.add_child(row)
 	var kc := U.keycap(row, ui.input.key_label(action))
-	var l := U.tlabel(row, "ui.hint." + text_key, {}, "body", 13.5, T.STAR, 400, 0.06, true, 1.0)
+	var l := U.tlabel(row, "ui.hint." + text_key, {}, "body", 15, T.STAR, 500, 0.04, false, 1.0)
 	HK.place(l, kc.size.x + 9.0, 0, 22)
 	row.size = Vector2(kc.size.x + 9.0 + HK.text_w(l), 22)
 
@@ -527,6 +569,9 @@ func struggle(d: Dictionary = {}) -> void:
 func update(rdt: float) -> void:
 	var mode: String = G.mode
 	var play := mode == "play"
+	var inp = G.sys("input")
+	hand_indicator.refresh(inp.hand if play and inp else null, size, tr_rect.end.y)
+	finger_cursor.refresh(inp.hand if play and inp else null)
 	var show := play or mode == "talk" or mode == "cutscene"
 	var sa := HK.tw(show_a, 1.0 if show else 0.0, 0.35, rdt)
 	if sa != show_a:
@@ -552,6 +597,7 @@ func update(rdt: float) -> void:
 	var model = ui.model
 	var v: Dictionary = model.vitals()
 	var fight: bool = model.in_combat() or bars.b_on
+	compass.marks.visible = not bars.b_on
 	var ch: float = model.charge()
 	var whole: bool = v.hp >= v.max_hp - 0.5 and v.mana >= v.max_mana - 0.5 and not v.dead
 	rest.vit = 0.0 if (fight or not whole) else rest.vit + rdt
@@ -569,8 +615,8 @@ func update(rdt: float) -> void:
 	_update_ride(v)
 	if ui.touch != null:
 		ride.visible = false
-	hints_a = move_toward(hints_a, 0.28 if (rest.hint > 12.0 and not fight) else 1.0, rdt * 0.72 / 0.8)
-	hints.modulate.a = hints_a
+	hints_a = move_toward(hints_a, 0.64 if (rest.hint > 12.0 and not fight) else 1.0, rdt * 0.72 / 0.8)
+	hints.modulate.a = hints_a * wh_a
 	_update_tracker(rdt, fight, lb)
 	# crosshair: warm when the aim rests on something that can be hit; the charge ring in the element's colour
 	var player = model.sys("player")
@@ -609,7 +655,11 @@ func _late(rdt: float, player, focused: bool) -> void:
 		var combat = ui.model.sys("combat")
 		var duel = ui.model.prop(combat, P_DUEL)
 		var in_duel: bool = duel != null and duel != false
-		pins.update(cam, size, fp, has_fp, heading, tr_rect, in_duel, yield_a, focused)
+		var occupied := tr_rect
+		if hand_indicator.visible:
+			var card := hand_indicator.get_rect()
+			occupied = occupied.merge(card) if occupied.has_area() else card
+		pins.update(cam, size, fp, has_fp, heading, occupied, in_duel, yield_a, focused)
 	_update_lock(cam, rdt)
 
 

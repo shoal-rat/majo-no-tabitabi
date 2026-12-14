@@ -659,6 +659,8 @@ var _bake_v := -1
 var _fog_v := -1
 var _routes: Control
 var _trim: Control
+var _reticle: Control
+var _help: Label
 var _legs: Array[Dictionary] = []
 var _over: Marker
 var _home := ""
@@ -717,6 +719,13 @@ func setup(u, m) -> void:
 	_trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_trim.draw.connect(_ornament)
 	vw.add_child(_trim)
+	_reticle = U.drawer(vw, Rect2(0, 0, 42, 42), func(ci):
+		var mid := Vector2(21, 21)
+		for dir in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			ci.draw_line(mid + dir * 7, mid + dir * 18, Color("#0c172e"), 4, true)
+			ci.draw_line(mid + dir * 8, mid + dir * 17, T.STAR, 2, true)
+		ci.draw_circle(mid, 2.5, T.BRASS2))
+	_reticle.hide()
 	wait_lb = U.label(vw, G.t("ui.map.painting"), "display", 14.0, T.STAR, 600, 0.24, true, 1.0)
 	zoom_in = ZoomBtn.new("+")
 	zoom_out = ZoomBtn.new("−")
@@ -807,7 +816,7 @@ func _build_side() -> void:
 	_legend("place", "chart.visited")
 	_legend("clue", "chart.legend")
 	_legend("q", "ui.map.legendQuest")
-	U.tlabel(side, "android.map.help" if ui.touch != null else "chart.help", {}, "body", 12.5, T.INK2, 500, 0.0, false, 1.3)
+	_help = U.label(side, "", "body", 13, T.INK2, 500, 0.0, false, 1.3)
 	foot = K.hbox(side)
 
 
@@ -861,6 +870,7 @@ func _layout() -> void:
 	veil.size = vw.size
 	ov.size = vw.size
 	_trim.size = vw.size
+	_reticle.position = (vw.size - _reticle.size) * 0.5
 	_routes.size = vw.size
 	vw.get_node("shade").size = vw.size
 	zoom_in.position = Vector2(vwid - 12 - 28, size.y - 12 - 28 - 6 - 28)
@@ -1015,6 +1025,17 @@ func _build() -> void:
 			_sub = guide.card.objective
 	_caption()
 	_paint_stamps()
+	input_changed()
+	_dirty = true
+
+
+func input_changed() -> void:
+	if not foot:
+		return
+	var input = G.sys("input")
+	var chart_help := "client.pad.chart" if input and input.trackpad.enabled else "chart.help"
+	_help.text = G.t("android.map.help" if ui.touch != null else ("client.ui.padFocus" if ui.input.using_pad else chart_help))
+	_reticle.visible = ui.input.using_pad
 	for c in foot.get_children():
 		foot.remove_child(c)
 		c.queue_free()
@@ -1026,9 +1047,11 @@ func _build() -> void:
 		center.picked.connect(_recenter)
 		clear.picked.connect(func(): pin_at(Vector2.INF))
 	else:
-		var hl := U.hint_line(null, "ui.menu.hintMap", {"ok": ui.input.code_label("Enter")}, 12.0, T.INK3, true, true, 0.04)
+		var msg := "client.ui.padMap" if ui.input.using_pad else "ui.menu.hintMap"
+		if not ui.input.using_pad and input and input.trackpad.enabled:
+			msg = "client.pad.center"
+		var hl := U.hint_line(null, msg, {"ok": ui.input.code_label("Enter")}, 13.0, T.INK2, true, true, 0.04)
 		foot.add_child(hl)
-	_dirty = true
 
 
 ## An episode shows once it is under way (a stamp from it, or one of its quests in the journal); the ones after it
@@ -1359,7 +1382,35 @@ func _wheel(p: Vector2,factor: float) -> void:
 	_clamp_view()
 
 
+func trackpad_input(e: InputEventGesture, points: float) -> bool:
+	if not is_instance_valid(vw) or vw.size.x <= 0.0 or vw.size.y <= 0.0:
+		return false
+	var at := vw.get_global_transform_with_canvas().affine_inverse() * e.position
+	if not Rect2(Vector2.ZERO, vw.size).has_point(at):
+		return false
+	_reticle.hide()
+	_pan_or_zoom(e, at, points)
+	return true
+
+
+func _pan_or_zoom(e: InputEventGesture, at: Vector2, units: float) -> void:
+	# Two fingers take over from a pending click and any stamp animation.
+	_drag = null
+	_fly = null
+	_hover(null)
+	if e is InputEventMagnifyGesture and is_finite(e.factor) and e.factor > 0.0:
+		_wheel(at, clampf(e.factor, 0.65, 1.5))
+	elif e is InputEventPanGesture and e.delta.is_finite():
+		var delta: Vector2 = e.delta * units / maxf(0.00001, _base_scale() * float(view.zoom))
+		view.cx += delta.x
+		view.cz += delta.y
+		_clamp_view()
+		_dirty = true
+
+
 func _on_view_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton or e is InputEventMouseMotion:
+		_reticle.hide()
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
 			_wheel(e.position,1.2)
@@ -1390,13 +1441,9 @@ func _on_view_input(e: InputEvent) -> void:
 		_dirty = true
 	elif e is InputEventMouseMotion:
 		_hover(_pick(e.position))
-	elif e is InputEventMagnifyGesture:
-		_wheel(e.position,e.factor)
-	elif e is InputEventPanGesture:
-		view.cx += e.delta.x * 8.0 / _scale
-		view.cz += e.delta.y * 8.0 / _scale
-		_clamp_view()
-		_dirty = true
+	elif e is InputEventGesture:
+		_pan_or_zoom(e, e.position, 8.0)
+		accept_event()
 
 
 func update(rdt: float) -> void:
@@ -1673,9 +1720,6 @@ func _draw_line(p: Array, col: Color, w: float) -> void:
 
 
 func keys(inp) -> void:
-	var arrows: bool = inp.code_held("ArrowLeft") or inp.code_held("ArrowRight") or inp.code_held("ArrowUp") or inp.code_held("ArrowDown")
-	if _fly != null and arrows:
-		_fly = null
 	var sp: float = 260.0 / (float(view.zoom) * 6.0) * clampf(_rdt * 60.0, 0.25, 4.0)
 	var moved := false
 	if inp.code_held("ArrowLeft") or inp.code_held("KeyA"):
@@ -1701,9 +1745,11 @@ func keys(inp) -> void:
 	if inp.confirm(false):
 		_recenter()
 	if moved:
+		_reticle.show()
+		_fly = null
 		_clamp_view()
 		_dirty = true
 
 
 func hints() -> Array:
-	return []
+	return [["client.ui.pin", {"pin": "X" if ui.input.using_pad else "F", "clear": "RS" if ui.input.using_pad else "X"}]]

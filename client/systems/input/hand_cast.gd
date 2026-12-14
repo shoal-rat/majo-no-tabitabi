@@ -1,0 +1,260 @@
+extends RefCounted
+## Session-only gesture input. A tracked OPEN -> CLOSED -> OPEN, never disappearance,
+## counts as a release. Debounce in camera time, independent of gameplay time scale.
+const Source = preload("res://systems/input/hand_source.gd")
+const Pose = Source.Pose
+const LOSS_MS := 250
+const HITCH_MS := 550
+const POLL_MS := 40
+
+var source = Source.new()
+var pointer := preload("res://systems/input/hand_pointer.gd").new()
+var enabled := false
+var live := false
+var focused := true
+var stage := "waiting"
+var training := false
+var bearing := 0.0
+var _steered := 0.0
+var _freeze_to := 0
+var _await_frame_to := 0
+var _last := -1
+var _next := 0
+var _since := 0
+var _candidate := Source.NONE
+var _samples := 0
+var _first := 0
+var _unclear := -1
+var _owned := ""
+var _spell = null
+
+
+func set_enabled(inp, on: bool) -> void:
+	enabled = on and source.available()
+	if not enabled:
+		suspend(inp)
+
+
+func suspend(inp) -> void:
+	if live:
+		source.stop()
+		live = false
+	reset_pose(inp)
+	stage = "waiting"
+
+
+func _fail(inp, reason: String) -> void:
+	set_enabled(inp, false)
+	var ui = G.sys("ui")
+	if ui:
+		ui.toast(G.t("client.hand." + reason))
+
+
+func reset_pose(inp) -> void:
+	pointer.clear()
+	if _owned != "":
+		# sim_up would launch the spell. Cancel only input owned by this controller.
+		inp.cancel_touch(_owned)
+		if _owned == "cast":
+			var spells = G.sys("spells")
+			if spells:
+				spells.cancel_hand_cast()
+		_owned = ""
+	bearing = 0.0
+	_steered = 0.0
+	_freeze_to = 0
+	_await_frame_to = 0
+	_spell = null
+	_candidate = Source.NONE
+	_samples = 0
+	_unclear = -1
+	stage = "raise"
+
+
+func _blocked(inp, spells) -> bool:
+	var p = G.sys("player")
+	var ui = G.sys("ui")
+	var craft = G.sys("craft")
+	var combat = G.sys("combat")
+	if not p or not spells or not p.control or p.dead or p.state == "climb" or p.dodge_t > 0.0 or p.stun_t > 0.0:
+		return true
+	if (ui and ((ui.wheel_open and not pointer.owns_wheel()) or not ui.modals.is_empty())) or (craft and craft.busy) or (combat and combat.struggle != null):
+		return true
+	if inp.held("wheel") or inp.held("lock") or inp.held("guard") or inp.held("dodge") or inp.held("summon") or inp.held("ultimate"):
+		return true
+	if Input.is_action_pressed("cast") or Input.is_action_pressed("attack") \
+			or Input.is_action_just_pressed("cast") or Input.is_action_just_pressed("attack"):
+		return true
+	if _owned != "cast" and (inp.held("cast") or spells.charging or spells.beaming):
+		return true
+	return _owned != "attack" and inp.held("attack")
+
+
+# Palm roll is an absolute offset from the view where the open hand armed.
+# Consume its change once. Lowering the hand leaves the final view in place.
+func take_turn() -> float:
+	var delta := bearing - _steered
+	_steered = bearing
+	return delta
+
+
+func _steer(now: int, gap: int) -> void:
+	if now < _freeze_to or not is_finite(source.roll):
+		return
+	var angle: float = source.roll
+	var want := deg_to_rad(signf(angle) * minf(48.0, maxf(0.0, absf(angle) - 4.0) * 1.65))
+	bearing = lerpf(bearing, want, 1.0 - exp(-0.016 * clampi(gap, 1, 100)))
+
+
+func tick(inp, now: int, in_range := false) -> void:
+	if not enabled or not focused or training != in_range or (not in_range and G.mode != "play"):
+		return
+	if not live:
+		_first = now
+		_last = -1
+		_next = now
+		stage = "waiting"
+		live = true
+		if not source.start():
+			_fail(inp, "unavailable")
+			return
+	var spells = G.sys("spells")
+	if now - (_last if _last >= 0 else _first) > (2600 if _last >= 0 else 30000):
+		_fail(inp, "unavailable")
+		return
+	var pose := Source.NONE
+	if now >= _next:
+		var late := now - _next
+		_next = now + POLL_MS
+		pose = source.read()
+		# A render stall can precede the browser's video callback. Allow two
+		# polls for the same closed fist. Regular missing samples never qualify.
+		if pose != Source.NONE:
+			_await_frame_to = 0
+		elif late > 120 and _await_frame_to == 0 and stage == "draw" and _candidate == Pose.FIST and _spell != "sun":
+			_await_frame_to = now + POLL_MS * 2
+		if pose >= Pose.DENIED and pose <= Pose.STOPPED:
+			_fail(inp, "denied" if pose == Pose.DENIED else "unavailable")
+			return
+	var gap := now - _last
+	if _last >= 0 and gap > LOSS_MS:
+		# Never accept a release across a gap. A matching fresh pose is required.
+		var waiting := pose == Source.NONE and now < _await_frame_to
+		if gap > HITCH_MS or (not waiting and (pose == Source.NONE or pose != _candidate)):
+			reset_pose(inp)
+		elif pointer.mode != "":
+			# The hand can keep pointing after a hitch, but time spent off camera
+			# must never confirm a selection or change the current target.
+			pointer.interrupt()
+		elif _candidate == Pose.UPRIGHT or _candidate == Pose.POINTING:
+			reset_pose(inp)
+	if pose != Source.NONE:
+		_last = now
+	if not training and (_blocked(inp, spells) or (stage == "draw" and _spell != spells.selected)):
+		reset_pose(inp)
+		stage = "blocked"
+		return
+	if pointer.mode == "choose" and not pointer.owns_wheel():
+		reset_pose(inp)
+	if pose == Source.NONE:
+		return
+	if pose == Pose.PREPARING:
+		reset_pose(inp)
+		stage = "prepare"
+		return
+	if stage == "waiting" or stage == "prepare" or stage == "blocked":
+		stage = "raise"
+	if pose == Pose.ABSENT or pose == Pose.UNCERTAIN:
+		pointer.interrupt()
+		_candidate = Source.NONE
+		if _unclear < 0:
+			_unclear = now
+		if pose == Pose.ABSENT or now - _unclear >= LOSS_MS or stage == "repeat":
+			reset_pose(inp)
+		return
+	_unclear = -1
+	var index := pose == Pose.UPRIGHT or pose == Pose.POINTING
+	if pointer.mode != "":
+		if index and source.tip.is_finite():
+			_candidate = pose
+			pointer.step(source.tip, now)
+			stage = pointer.mode if pointer.mode != "" else "raise"
+			return
+		# A folded finger cannot double as the beginning of a cast.
+		reset_pose(inp)
+		if pose != Pose.PALM:
+			return
+	if index:
+		if stage == "repeat" or not source.tip.is_finite():
+			reset_pose(inp)
+			return
+		if stage == "draw":
+			# The index may appear a frame before the other fingers unfold.
+			# A sustained pointer cancels the hold without firing it.
+			if _candidate == Pose.UPRIGHT or _candidate == Pose.POINTING or _spell == "sun":
+				reset_pose(inp)
+			else:
+				_candidate = pose
+			return
+		if pose != _candidate:
+			_candidate = pose
+			_samples = 1
+			_since = now
+			return
+		_samples += 1
+		if _samples >= 3 and now - _since >= (235 if pose == Pose.UPRIGHT else 145):
+			pointer.begin(pose == Pose.UPRIGHT, source.tip, now)
+			stage = pointer.mode if pointer.mode != "" else "raise"
+		return
+	# Closing the hand or spreading it for release must not jerk aim off the target.
+	if (stage == "ready" and pose == Pose.PALM) or (stage == "repeat" and pose == Pose.SPLIT):
+		_steer(now, gap)
+	if _candidate != pose:
+		_candidate = pose
+		_since = now
+		_samples = 1
+		if stage == "repeat":
+			reset_pose(inp)
+		return
+	_samples += 1
+	# A V must be a deliberate hold, not two fingers momentarily raised while closing.
+	var delay := 270 if pose == Pose.SPLIT else (165 if stage == "raise" else 85)
+	if _samples < 3 or now - _since < delay:
+		return
+	match stage:
+		"raise":
+			if pose == Pose.PALM:
+				stage = "ready"
+				_steer(now, gap)
+		"ready":
+			if pose == Pose.SPLIT:
+				if not training:
+					_owned = "attack"
+					inp.sim_down(_owned)
+				stage = "repeat"
+			elif pose == Pose.FIST:
+				stage = "draw"
+				if training:
+					return
+				_spell = spells.selected
+				# Level one and a held object fire on press. Defer that press until
+				# the hand opens so lowering a closed fist always cancels safely.
+				if _spell != null and spells.level(_spell) >= 2 and spells.holding == null:
+					_owned = "cast"
+					inp.sim_down(_owned)
+		"draw":
+			if pose == Pose.PALM:
+				stage = "ready"
+				_freeze_to = now + (90 if training else 380)
+				if training:
+					return
+				if _owned != "":
+					inp.sim_up(_owned)
+					_owned = ""
+				else:
+					var action := "attack" if _spell == null else "cast"
+					inp.sim_down(action)
+					inp.sim_up(action)
+				_spell = null
+			elif pose == Pose.SPLIT:
+				reset_pose(inp)

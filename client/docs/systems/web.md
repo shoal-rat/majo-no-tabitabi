@@ -27,9 +27,57 @@ The WebAssembly and PCK together require about 478 MiB of first-visit transfer i
 ## Platform adapter
 
 * `tools/web/` owns the HTML, sizing, cache, progress and browser events. The loader binds the official engine script to a private fetch function for the verified WASM and installs the verified PCK through Godot's file API. It leaves other requests alone. Browser copy comes from the same locale files as the game.
-* `systems/save/web.gd` routes touch through existing input and UI actions. A canvas click requests pointer lock. If the browser refuses, right drag turns the camera. Map and pause release capture. Touch works best in landscape. Menus and conversations remain Godot controls.
+* `systems/save/web.gd` routes touch through existing input and UI actions. A canvas click requests pointer lock. If the browser refuses, trackpad mode uses pointer motion within the canvas. Mouse mode keeps right-drag look. Map and pause release capture. Touch works best in landscape. Menus and conversations remain Godot controls.
 * The host reuses the legacy localStorage keys `majo_no_tabitabi_episodes_save_v1` and `majo_no_tabitabi_settings_v1`. Save validation and overwrite prompts stay in the client. Save on page hide is best effort. Retain the same browser profile, scheme, host and port to see a previous web save. The desktop save and other origins remain separate. The stock template and unavailable localStorage use Godot's normal user directory.
 * Web defaults to low unless settings specify an existing tier. WebGL 2 uses Compatibility with a capped pixel area, up to 2x MSAA, no temporal upscaling, volumetric fog, screen-space ambient occlusion, global illumination or planar mirror. The sky, depth reconstruction, character and effects shaders share their visual algorithms across renderers. A few materials and instance attributes use a different representation on WebGL.
+
+## Camera casting
+
+On desktop HTTPS or localhost the player can opt in to camera casting from the settings page.
+`tools/web/hand.mjs` requests only video, prefers the front camera and never sends frames to a server.
+The recognizer samples a 96 × 96 square over the right shoulder, on the left of the unmirrored feed.
+Keep the camera stationary and lower the hand for the initial 1.45 s exposure and background sample.
+Raise the hand against a contrasting background with separated fingers. Reopen the menu and return
+to play to recalibrate. A sustained change across most of the view also triggers recalibration.
+
+The recognizer estimates the palm using a contour distance transform. It estimates the direction
+of extended fingers with a bounded wrist correction, then counts separated fingers in rotated
+scanlines. A fist or V requires a nearby previously open hand. A visible single extension can
+open the wheel or aim at a target directly. The recognizer compares the extension's length
+and angle to the palm radius, then averages a small cluster of pixels at the tip. It returns
+mirrored X and Y in the same guide square as the Mac adapter, even with the mirror hidden.
+Keep a forward-pointing fingertip slightly above the knuckles so its silhouette remains visible.
+It works best with even lighting and a clear background. Clothing, movement behind the hand and
+low contrast can interfere. This is a geometric heuristic. The Mac app uses Vision instead.
+Both feed the [same controller](player.md#camera-casting). The host stops every track on blur,
+page hide and departure from play, including streams granted after the user has left.
+The practice room can start a fresh session inside settings and stops it on exit.
+
+When the player shows the mirror, a second canvas sends the newest 240-pixel-wide frame to a
+Godot texture in memory. Camera casting always reads the original video. Natural and soft modes
+request a local face rectangle at most every 330 ms. Where FaceDetector is unavailable, an oval
+estimate uses colour and shape near the centre of the frame. Lighting, skin tone and background
+can affect this estimate. A rejected estimate leaves the mirror unfiltered. No preview frame enters
+local storage, the game save or a network request.
+
+`node --test tools/web/*.test.mjs` exercises generated silhouettes and permission races. Pass
+`--handcast` to `tools/web/smoke.mjs` for a WebGL playthrough with a synthetic canvas stream.
+It exercises settings, the preview, left and right tilts, a charged shot, repeated shots, returning
+from practice, simultaneous movement, hidden windows and a reload with the camera off.
+
+## Trackpad input
+
+The browser cannot reliably identify the hardware behind a pixel wheel event. Auto uses the Mac platform
+with a fine pointer. `connectTrackpad` listens only on the game canvas and the enabled mode follows settings
+without a restart. It leaves line and page wheels and common mouse ticks to the engine. A high-resolution
+mouse can still resemble a trackpad. Disable the profile to retain the original mouse behaviour.
+
+The host passes the position as a fraction of the canvas rectangle, keeping the pinch anchor independent of
+the display density. Pixel deltas, Ctrl-wheel pinch and Safari gesture scale ratios become the same pan and
+magnify events as native input. The game owns page navigation, thresholds, spell selection and camera distance.
+
+Run `node --test tools/web/*.test.mjs` for event conversion. Add `--trackpad` to the browser smoke run to
+use a Mac profile, send map gestures, change modes in settings and inspect the guide in the exported game.
 
 ## Web resolution
 

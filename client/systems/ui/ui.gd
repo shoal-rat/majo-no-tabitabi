@@ -51,6 +51,7 @@ var _prev_mode := ""
 var _scale := 1.0
 var real_time := 0.0        # seconds on the real clock (the UI keeps time while the world is paused)
 var frame := 0
+var _pad_hints := false
 
 
 func setup() -> void:
@@ -60,6 +61,7 @@ func setup() -> void:
 	model = MvModel.new(G)
 	input = MvInput.new()
 	input.settings = settings
+	Input.joy_connection_changed.connect(_joy_changed)
 	input.label_fn = func(k, a): return G.t(k, a)
 	input.on_rebound = func(): G.emit("input:rebound", null); relabel()
 	# a method Callable, not a lambda: a lambda kept in a static var is freed after the engine's teardown and aborts
@@ -84,7 +86,7 @@ func setup() -> void:
 ## Throw every screen away and build them fresh (the gallery's batch captures; a locale switch could use it too).
 ## Waiting say() / show_title() calls of the old screens never return.
 func rebuild() -> void:
-	modals.clear()
+	_discard_modals()
 	_menu_depth = 0
 	if root:
 		root.get_parent().remove_child(root)
@@ -214,7 +216,17 @@ func scr(name: String):
 # ------------------------------------------------------------------------------------------------------------------
 # frame
 
+func _joy_changed(device: int, connected: bool) -> void:
+	input.connection_changed(device, connected)
+	if not connected and screens.has("wheel") and not input.action_held("wheel") and not screens.wheel.hold:
+		screens.wheel.close_wheel(false)
+
+
 func _notification(what: int) -> void:
+	if input and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		input.release_all()
+		if screens.has("wheel"):
+			screens.wheel.close_wheel(false)
 	if not is_instance_valid(touch) or not is_inside_tree():
 		return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -223,7 +235,44 @@ func _notification(what: int) -> void:
 		touch.suspend()
 
 
+func _trackpad(e: InputEventGesture) -> bool:
+	var play_input = G.sys("input")
+	if not play_input or not play_input.trackpad.enabled:
+		return false
+	input.using_pad = false
+	var now := Time.get_ticks_msec()
+	if G.mode == "play" and modals.is_empty():
+		play_input.trackpad_play(e, now)
+		return true
+	var menu = screens.get("menu")
+	if menu and menu.is_open and top_modal() == menu.modal and menu.trackpad_input(e, play_input.trackpad, now):
+		return true
+	# A fling on a list must not turn into a spell change after closing it.
+	play_input.trackpad.block(now)
+	if e is InputEventPanGesture and e.delta.is_finite():
+		return _scroll_list(get_viewport().gui_get_hovered_control(), e.position, e.delta.y * play_input.trackpad.POINTS)
+	return false
+
+
+## A keycap or slider can stop GUI propagation before its list gets the pan.
+## Find only the hovered control's nearest scrollable parent.
+func _scroll_list(from: Control, at: Vector2, delta: float) -> bool:
+	var node := from
+	while node:
+		if node is ScrollContainer and node.get_v_scroll_bar().visible:
+			var local := node.get_global_transform_with_canvas().affine_inverse() * at
+			if not Rect2(Vector2.ZERO, node.size).has_point(local):
+				return false
+			node.scroll_vertical += roundi(delta)
+			return true
+		node = node.get_parent_control()
+	return false
+
+
 func _input(e: InputEvent) -> void:
+	if e is InputEventGesture and _trackpad(e):
+		get_viewport().set_input_as_handled()
+		return
 	if touch != null and (e is InputEventScreenTouch or e is InputEventScreenDrag):
 		touch.feed(e)
 		get_viewport().set_input_as_handled()
@@ -240,6 +289,15 @@ func _process(sdt: float) -> void:
 	real_time += dt
 	frame += 1
 	input.tick(dt)
+	if _pad_hints != input.using_pad:
+		_pad_hints = input.using_pad
+		var play_input = G.sys("input")
+		if play_input and play_input.has_method("set_pad_hints"):
+			play_input.set_pad_hints(MvInput.PAD_LABEL if _pad_hints else {})
+		# Refresh keycaps without rebuilding pages or resetting selection.
+		for screen in screens.values():
+			if screen.has_method("input_changed"):
+				screen.input_changed()
 	var top = top_modal()
 	if top:
 		if top.has("update") and top.update.is_valid():
@@ -285,6 +343,18 @@ func _hotkeys() -> void:
 # ------------------------------------------------------------------------------------------------------------------
 # modal stack and menu mode (web dom.js)
 
+func _exit_tree() -> void:
+	_discard_modals()
+
+
+## Rebuilding or quitting bypasses the normal close functions. Break the callback
+## cycles without firing any abandoned dialog's confirm or cancel action.
+func _discard_modals() -> void:
+	for m in modals:
+		m.clear()
+	modals.clear()
+
+
 func push_modal(m: Dictionary) -> void:
 	modals.append(m)
 
@@ -318,8 +388,10 @@ func leave_menu_mode() -> void:
 	if G.mode == "menu":
 		G.mode = _prev_mode if _prev_mode != "" and _prev_mode != "menu" else "play"
 	# Web pointer lock requires a fresh canvas gesture. Input captures the next click.
-	if G.mode == "play" and touch == null and not OS.has_feature("web") and DisplayServer.get_name() != "headless" and G.has_sys("player"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if G.mode == "play" and G.has_sys("player"):
+		var play_input = G.sys("input")
+		if play_input:
+			play_input.capture_pointer()
 
 
 func relabel() -> void:

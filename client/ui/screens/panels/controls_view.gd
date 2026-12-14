@@ -13,7 +13,15 @@ const LINE_C := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.22)
 const TOUCH_GROUPS := [
 	{"head": "move", "rows": [["stick"], ["look"], ["jump"], ["sprint"], ["dodge"], ["broom"], ["descend"]]},
 	{"head": "buttons", "rows": [["attack"], ["cast"], ["swap"], ["guard"], ["heal"], ["interact"]]},
-	{"head": "other", "rows": [["corner"], ["skip"]]},
+	{"head": "other", "rows": [["corner"], ["client.ui.journal"], ["skip"]]},
+]
+
+const PAD_GROUPS := [
+	{"head": "move", "rows": [["move", "LS"], ["look", "RS"], ["jump", "jump"], ["descend", "descend"], ["sprint", "sprint"], ["dodge", "dodge"], ["broom", "broom"]]},
+	{"head": "fight", "rows": [["attack", "attack"], ["guard", "guard"], ["lock", "lock"], ["heal", "heal"]]},
+	{"head": "spell", "rows": [["cast", "cast"], ["wheel", "wheel"], ["client.ui.padSelect", "RS"]]},
+	{"head": "misc", "rows": [["interact", "interact"], ["map", "map"], ["pause", "pause"],
+		["client.ui.page", "LB / RB"], ["client.ui.padConfirm", "A / B"]]},
 ]
 
 const GROUPS := [
@@ -47,6 +55,10 @@ func _init(u) -> void:
 ## the caps of one row: [labels], plus whether "/" goes between them
 func _caps(spec: String) -> Array:
 	var inp = ui.input
+	if inp.using_pad:
+		return [[inp.PAD_LABEL.get(spec, spec)], false]
+	var play_input = G.sys("input")
+	var trackpad: bool = play_input != null and play_input.trackpad.enabled
 	match spec:
 		"@move":
 			var out := []
@@ -55,11 +67,11 @@ func _caps(spec: String) -> Array:
 				out.append(l[0] if l.size() else "")
 			return [out, false]
 		"@mouse":
-			return [[G.t("ui.controls.mouse")], false]
+			return [[G.t("client.pad.finger" if trackpad else "ui.controls.mouse")], false]
 		"@select":
 			var a: Array = inp.key_labels("el1")
 			var b: Array = inp.key_labels("el8")
-			return [[a[0] if a.size() else "", "–", b[0] if b.size() else "", G.t("ui.controls.wheelScroll")], false]
+			return [[a[0] if a.size() else "", "–", b[0] if b.size() else "", G.t("client.pad.two" if trackpad and play_input.trackpad.swipe_enabled else "ui.controls.wheelScroll")], false]
 	return [inp.key_labels(spec), true]
 
 
@@ -72,7 +84,8 @@ func render() -> void:
 		if _rule_x >= 0.0:
 			ci.draw_rect(Rect2(_rule_x, 0, 1, ci.size.y), LINE_C))
 	rule.name = "colrule"
-	for g in (TOUCH_GROUPS if ui.touch != null else GROUPS):
+	var groups := PAD_GROUPS if ui.input.using_pad else GROUPS
+	for g in (TOUCH_GROUPS if ui.touch != null else groups):
 		var b := {"head": Control.new(), "rows": []}
 		b.head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(b.head)
@@ -101,7 +114,10 @@ func render() -> void:
 					_or(ks, "/")
 				var k := U.keycap(ks, l, true, true)
 				k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			var ds := U.tlabel(r, ("ui.touch.guide." if ui.touch != null else "ui.controls.") + row[0], {}, "body", 14.5, T.INK, 400, 0.04, false, 1.28 if ui.touch != null else 1.4)
+			var key := ("ui.touch.guide." if ui.touch != null else "ui.controls.") + str(row[0])
+			if str(row[0]).begins_with("client."):
+				key = row[0]
+			var ds := U.tlabel(r, key, {}, "body", 14.5, T.INK, 400, 0.04, false, 1.16 if ui.touch != null else 1.4)
 			b.rows.append({"node": r, "ks": ks, "ds": ds})
 		_blocks.append(b)
 	_layout()
@@ -112,8 +128,13 @@ func _or(box: Node, s: String) -> void:
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
+func keys() -> void:
+	if ui.input.D or ui.input.U:
+		scroll.scroll_vertical += roundi(_height()) * (1 if ui.input.D else -1)
+
+
 func _height() -> float:
-	return 46.0 if ui.touch != null else ROW_H
+	return 39.0 if ui.touch != null else ROW_H
 
 
 func _block_h(b: Dictionary) -> float:

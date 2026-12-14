@@ -18,6 +18,7 @@ var enemies: Array = []
 var dying: Array = []
 var TYPES: Dictionary = {}
 var lock_target = null
+var finger_pick := preload("res://systems/input/finger_pick.gd").new()
 var lock_extras: Array = []
 var in_combat := false
 var calm := false
@@ -663,6 +664,64 @@ func make_elite(e: Foe, list: Array) -> void:
 
 # ---- lock-on -------------------------------------------------------------------------------------------------------
 
+func _lockable(e) -> bool:
+	if e == null or e.dead or (e is Foe and (e.dormant or (e.def.get("disguise", false) and not e.aggro))):
+		return false
+	var limit := float(e.lock_range) if float(e.get("lock_range")) > 0.0 else 35.0
+	return (e.pos as Vector3).distance_squared_to(player.pos) <= limit * limit
+
+
+## Score only visible bodies. Hidden neighbours cannot win or cast doubt on
+## a clear choice. Never cycle to a different enemy on a miss.
+func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
+	var cam: Camera3D = G.camera
+	if player == null or not cam or not cam.is_inside_tree() or not uv.is_finite():
+		return null
+	var size := cam.get_viewport().get_visible_rect().size
+	if size.x < 1 or size.y < 1:
+		return null
+	var at := uv * size
+	var best = null
+	finger_pick.begin(size, uv, velocity)
+	var eye := cam.global_position
+	var right := cam.global_basis.x
+	for group in 2:
+		var list := enemies if group == 0 else lock_extras
+		for e in list:
+			if not _lockable(e):
+				continue
+			var h := maxf(0.1, float(e.height))
+			var centre: Vector3 = e.pos + Vector3.UP*h*0.55
+			if cam.is_position_behind(centre):
+				continue
+			var anchor := cam.unproject_position(centre)
+			if not Rect2(Vector2.ZERO, size).has_point(anchor):
+				continue
+			var upper := cam.unproject_position(centre + Vector3.UP*h*0.31)
+			var lower := cam.unproject_position(centre - Vector3.UP*h*0.34)
+			var point := Geometry2D.get_closest_point_to_segment(at, lower, upper)
+			var r := float(e.radius) if e.get("radius") != null else 0.55
+			var radius := anchor.distance_to(cam.unproject_position(centre + right*r))
+			var gap := point.distance_to(at)
+			var keep := is_same(previous, e)
+			if not finger_pick.near(gap, radius, keep):
+				continue
+			if solid_fraction(eye, centre - eye) < 0.995:
+				continue
+			if finger_pick.offer(anchor, gap, radius, keep, eye.distance_to(centre)):
+				best = e
+	return best
+
+
+## Called only on the fresh sample that completed the dwell above.
+func finger_lock(target) -> bool:
+	if player == null or not _lockable(target):
+		return false
+	lock_target = null if is_same(lock_target, target) else target
+	sfx("ui_select" if lock_target else "ui_cancel_soft", {"vol": 0.5})
+	return lock_target != null
+
+
 ## Cycle to the next target in front of the camera; past the last one clears the lock (web cycleLock).
 func cycle_lock():
 	if player == null or G.camera == null:
@@ -673,12 +732,9 @@ func cycle_lock():
 	var pool: Array = enemies.duplicate()
 	pool.append_array(lock_extras)
 	for e in pool:
-		if e.dead or (e is Foe and (e.dormant or (e.def.get("disguise", false) and not e.aggro))):
+		if not _lockable(e):
 			continue
 		var d: float = (e.pos as Vector3).distance_to(player.pos)
-		var lr := float(e.lock_range) if float(e.get("lock_range")) > 0.0 else 35.0
-		if d > lr:
-			continue
 		var w := (Vector3(e.pos.x, e.pos.y + float(e.height) * 0.5, e.pos.z) - cam.global_position).normalized()
 		var dot := w.dot(fwd)
 		if dot < 0.2:

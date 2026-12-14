@@ -115,6 +115,7 @@ static func style_mark(m: Control, col: Color, icon_name: String) -> void:
 func place_mark(m: Control, diff: float) -> void:
 	var edge := absf(diff) > LIM
 	var cx := roundf((200.0 + clampf(diff, -LIM, LIM) * PPD) * 2.0) / 2.0
-	m.position = Vector2(cx - 10.0, 8.0)
+	# Put coins below the scale. In the previous single lane a quest could cover the cardinal letter.
+	m.position = Vector2(cx - 10.0, 33.0)
 	m.modulate.a = (0.5 if edge else 1.0) * fade(cx)
 	m.visible = true

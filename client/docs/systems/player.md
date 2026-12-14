@@ -141,6 +141,103 @@ Input owns the key format; the ui settings form calls it (`systems/ui/mv_input.g
 - `rebind(action, code) -> String`: the action that had the key and now gets the old one (a swap), `""` for a plain
   change, `"same"` when nothing changes (same key, unknown action, unbindable code).
 
+### Camera casting
+
+The optional setting lives on `G.sys("input").hand` for one play session. It starts disabled, has
+no save key and cannot be enabled by importing settings. Capture runs only in focused play and
+the explicitly opened practice room. Dialogue, ordinary menus, switching applications and leaving
+practice shut down the provider and clear the mirror, steering and recognition.
+Resuming the same session requires a fresh open palm before casting. Returning to the title forgets the opt-in.
+A failure, denial, 30 s consent timeout or 2.6 s without video after startup disables the feature.
+Ordinary bindings remain available.
+
+Raise the right hand beside the shoulder, palm forward. Show the palm for 165 ms, close it for
+85 ms or more and reopen it to release the selected element. Each transition requires at least
+three fresh samples. A level-one spell fires on reopening. Without a selected element the same
+sequence taps the basic attack. A level-two element uses normal charging, including the 0.9 s
+threshold and the sustained sun beam. After arming, hold a V for 270 ms to repeat basic attacks.
+Movement, element selection and target lock retain their existing bindings.
+
+An extended index can start either interaction below without arming a cast. The initial pose
+chooses the interaction. Once it starts, either index shape can steer the pointer. Lower the hand
+or show the palm before the next selection. A continuing point confirms only once.
+
+- Raise the index vertically for 235 ms. The fingertip at that moment becomes the wheel centre.
+  Move it by at least 8.2% of the guide width towards one of eight sectors. Once highlighted, a sector
+  stays active down to 5.8% displacement and up to 0.51 radians from its centre. Only the displayed
+  star eases towards the icon. Dwell for 390 ms over a learned element to select it.
+  Lowering the hand closes the wheel without changing the element.
+- Point forward for 145 ms with the fingertip visible at a slight angle. The star maps mirrored
+  guide coordinates to the viewport. It uses a 52% by 46% area around (0.50, 0.38) in the guide.
+  This is a two-dimensional cursor. A single camera cannot recover depth or a hidden fingertip.
+  Dwell for 420 ms on a [visible target](combat.md#read) to lock it or switch directly to it.
+  An offset greater than 4.4% of the screen height beyond its projected body gets a 520 ms dwell
+  when in the assist area. The duration is chosen once per candidate. To release an existing lock,
+  point again inside the direct area. An offset guess, a tie or a fast sweep cannot unlock it.
+
+Both confirmations require at least four new observations of the same candidate. Ambiguous
+frames, a different candidate and gaps longer than 250 ms restart the dwell. A single index
+frame while opening a fist is tolerated during a regular charge. Two consecutive index frames
+cancel the held spell without releasing it. The sustained sun beam stops at the first one.
+
+With an open palm, tip the fingers to either side. A 4° dead zone, 1.65 gain, exponential smoothing
+and ±48° limit map the signed wrist angle to a heading. The camera consumes each change once
+and the player faces the aim direction. Lock-on and cinematic cameras take precedence. Closing
+the hand freezes the aim through release, plus 380 ms in play or 90 ms in practice. A steady V
+can steer a stream of ordinary attacks. Lower the hand to disengage at the current heading.
+In the [range](ui.md#spell-practice) the same gesture states drive only the practice rig.
+
+`hand_cast.gd` runs before virtual edges enter the physics tick. It never directly creates a spell.
+Losing the hand, opening the wheel, changing elements, dodging, taking a hit or switching to manual
+controls cancels only the gesture-owned hold. Missing frames or ambiguous poses expire after 250 ms.
+A renderer hitch up to 550 ms can preserve a hold only on a fresh matching pose. If the poll itself
+is over 120 ms late, a closed fist can wait up to 80 ms within this limit for the delayed camera
+callback. The extra wait excludes the sustained sun spell. A changed pose across a gap cannot
+release a spell. The normal mana, cooldown, interruption and targeting rules apply.
+
+The Mac export uses AVFoundation video and Vision hand joints in `Contents/Helpers/MajoHand`.
+The wrist and middle two knuckles give roll in aspect-correct pixel coordinates. The parent
+writes one mode byte to the anonymous pipe (1 for gestures only, 2 with mirror, 3 with local
+retouch). The helper replies with an eight-byte header and an optional JPEG up to 240 × 180.
+The header stores pose, degrees plus 90, four normalized bytes for the face centre and size,
+and a little-endian 16-bit image length. Only poses 9 and 10 add two bytes after that header
+and before any JPEG. They encode mirrored guide X and Y in 0–255 and do not count towards
+the JPEG length. Vision supplies a face rectangle only in mode 3. The reader
+retains packet fragments, takes the newest pose and decodes at most one thumbnail per poll.
+Full frames and raw joint positions stay in the helper. Closing the pipe exits the process even
+during a permission prompt. No audio, recording or network is involved. `tools/godot.sh --headless --path . --export-release macOS <output.zip>` builds and
+self-tests both architectures with the Mac command line tools. The signed game and outer launcher
+include the camera usage explanation. Editor, headless, Windows and Android builds have no native
+camera provider. The [desktop browser](web.md#camera-casting) has its own video adapter.
+
+Run `tools/godot.sh --headless --fixed-fps 60 --path . -s res://tests/runner.gd -- --nosave --only=test_handcast`
+for simulated poses and gameplay integration. `bash tools/handcast/build.sh` tests the Mac classifier
+with generated joints. Neither test requests access to hardware.
+
+### Trackpad on macOS
+
+The desktop and Web builds use `systems/input/trackpad.gd`. Auto enables the profile on a Mac with a fine
+pointer. The player can force it on other desktops or disable it when using a mouse. The profile keeps the
+ordinary bindings. K repeats the primary attack and V holds or releases the selected spell when the default
+mouse bindings are in place and the keys are free. T remains the alternate lock key. A custom assignment
+takes precedence. No extra keys enter the save's `keys` dictionary.
+
+One finger feeds the normal orbit. Aiming scales only pointer deltas (default 75%, adjustable from 40 to
+100%). A pinch eases the free camera's arm between 0.72 and 1.40 times its normal length before collision
+checks. Aiming and lock framing retain priority. The top-row zero resets the temporary distance unless it
+already belongs to another action.
+
+Godot 4.7.2 macOS emits a pan for a phased scroll and its momentum. The input adapter converts those deltas
+to approximate points with a factor of 320. In play, a vertical stroke crosses 45 points by default and
+must exceed lateral motion by a factor of 1.25. It can select at most one element until 185 ms of quiet.
+The wheel, casting, attacks and other interface surfaces block the tail. Carrying a part sends a step to
+the star thread instead. The swipe distance, direction, precision gain, enablement and mode persist with
+the player's settings. If the engine changes how it scales macOS scroll deltas, recheck this conversion.
+
+Run `tools/godot.sh --headless --fixed-fps 60 --path . -s res://tests/runner.gd -- --nosave --only=test_trackpad`
+and repeat with `--android-preview` for the touch exclusion. The test injects Godot gestures and key events.
+Check the movement threshold on hardware with natural scrolling both enabled and disabled.
+
 ## Actors
 
 `Actor.create(asset_id, glb_path)`: the cast model, the shared clip libraries (`anim_ual`, `anim_miko`) retargeted

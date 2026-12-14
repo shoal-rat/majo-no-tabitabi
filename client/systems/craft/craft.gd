@@ -799,12 +799,17 @@ func drop() -> void:
 		rewind.toggle(false)
 
 
+func scroll_held(direction: int) -> void:
+	if mode == "hold":
+		_wheel -= direction
+
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if mode == "hold" and ev is InputEventMouseButton and ev.pressed:
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_wheel += 1.0
+			scroll_held(-1)
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_wheel -= 1.0
+			scroll_held(1)
 
 
 func _process(dt: float) -> void:

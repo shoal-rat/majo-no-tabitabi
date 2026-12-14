@@ -41,6 +41,7 @@ var yaw := 0.0
 var pitch := -0.18
 var dist := 5.2
 var target_dist := 5.2
+var _gesture_distance := 1.0
 var shoulder := 0.0
 var forward := Vector3(0, 0, -1)
 var free_fly := false
@@ -372,6 +373,12 @@ func _process(rdt: float) -> void:
 	var cb = G.sys("combat")
 	var lt = cb.get("lock_target") if cb else null
 	var tpos = lt.get("pos") if lt and not lt.get("dead") else null
+	if inp and inp.hand.live and not inp.hand.training and G.mode == "play":
+		var turn: float = inp.hand.take_turn()
+		if tpos == null and _cine == null and inp.hand.stage in ["ready", "draw", "repeat"]:
+			yaw -= turn
+			_idle_look = 0.0
+			P.face_aim_t = maxf(P.face_aim_t, 0.14)
 	_lock_w = _damp(_lock_w, 1.0 if tpos != null else 0.0, 5.0, rdt)
 	if tpos == null:
 		_lock_lv = Vector3.ZERO
@@ -422,6 +429,13 @@ func _process(rdt: float) -> void:
 		want = 6.6
 	elif swim or P.state == "air":
 		want = 5.6
+	# Pinch only changes the free camera's desired arm. Keep obstacle sweeps,
+	# lock framing and the normal aiming distance in charge.
+	var distance := 1.0
+	if inp and inp.trackpad.enabled and _cine == null and tpos == null:
+		distance = inp.trackpad.zoom
+	_gesture_distance = _damp(_gesture_distance, distance, 13.0, fdt)
+	want *= lerpf(_gesture_distance, 1.0, shoulder)
 	want = lerpf(want, 3.4, shoulder * 0.8)
 	want += _lock_w * (1.4 + clampf(lock_up * 0.3, 0.0, 3.0))
 	if pitch > 0.1:

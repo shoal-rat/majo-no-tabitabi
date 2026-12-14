@@ -1,0 +1,133 @@
+extends RefCounted
+## Both adapters return ONE latest observation, never replay a backlog after a stall.
+## All camera data is transient. A low-resolution texture exists only while the mirror is on.
+enum Pose { ABSENT, PALM, FIST, SPLIT, UNCERTAIN, PREPARING, DENIED, UNAVAILABLE, STOPPED, UPRIGHT, POINTING }
+const NONE := -1
+
+var _web
+var _pipe := {}
+var _path := ""
+var _buffer := PackedByteArray()
+var roll := 0.0
+var tip := Vector2.ZERO
+var mirror := true
+var beauty := 1
+var texture: ImageTexture
+var face := Vector4.ZERO
+
+
+func setup() -> void:
+	if OS.has_feature("web"):
+		var host = JavaScriptBridge.get_interface("window").MajoWeb
+		if host:
+			_web = host.hand
+	elif OS.has_feature("macos") and not OS.has_feature("editor"):
+		var helper := OS.get_executable_path().get_base_dir().get_base_dir().path_join("Helpers/MajoHand")
+		if FileAccess.file_exists(helper):
+			_path = helper
+
+
+func available() -> bool:
+	return _web != null or not _path.is_empty()
+
+
+func start() -> bool:
+	if _web != null:
+		_web.start(mirror, beauty > 0)
+		return true
+	if _path.is_empty():
+		return false
+	_pipe = OS.execute_with_pipe(_path, PackedStringArray(["--camera"]), false)
+	if _pipe.is_empty():
+		return false
+	return _pipe.stdio.store_8(1 if not mirror else (3 if beauty > 0 else 2))
+
+
+func read() -> int:
+	if _web != null:
+		var code := int(_web.read())
+		if code >= 0 and (code < Pose.DENIED or code == Pose.UPRIGHT or code == Pose.POINTING):
+			roll = float(_web.roll)
+			if code == Pose.UPRIGHT or code == Pose.POINTING:
+				tip = Vector2(_web.tx, _web.ty)
+			if mirror:
+				var raw = _web.takePreview()
+				if raw != null and JavaScriptBridge.is_js_buffer(raw):
+					var rgba := JavaScriptBridge.js_buffer_to_packed_byte_array(raw)
+					if rgba.size() % 960 == 0 and rgba.size() > 0 and rgba.size() <= 960 * 320:
+						_present(Image.create_from_data(240, rgba.size() / 960, false, Image.FORMAT_RGBA8, rgba),
+							Vector4(_web.fx, _web.fy, _web.fw, _web.fh))
+		return code
+	if not _pipe.is_empty():
+		var n: int = _pipe.stdio.get_length()
+		if n > 0:
+			var code := ingest(_pipe.stdio.get_buffer(n))
+			if code != NONE:
+				return code
+		if not OS.is_process_running(_pipe.pid):
+			return Pose.UNAVAILABLE
+	return NONE
+
+
+# A pipe read can split the header, optional fingertip or JPEG. Decode only the latest complete
+# mirror, even after a slow render. Pose-only messages do not invalidate the last texture.
+func ingest(bytes: PackedByteArray) -> int:
+	_buffer.append_array(bytes)
+	var at := 0
+	var pose := NONE
+	var photo := -1
+	var pixels := -1
+	while _buffer.size() - at >= 8:
+		var length := _buffer.decode_u16(at + 6)
+		var finger := _buffer[at] == Pose.UPRIGHT or _buffer[at] == Pose.POINTING
+		var header := 10 if finger else 8
+		if _buffer.size() - at < header + length:
+			break
+		pose = _buffer[at]
+		roll = float(_buffer[at + 1]) - 90.0
+		if finger:
+			tip = Vector2(_buffer[at+8], _buffer[at+9]) / 255.0
+		if length > 0 and mirror:
+			photo = at
+			pixels = at + header
+		at += header + length
+	if photo >= 0:
+		var jpg := Image.new()
+		if jpg.load_jpg_from_buffer(_buffer.slice(pixels, pixels + _buffer.decode_u16(photo + 6))) == OK:
+			_present(jpg, Vector4(_buffer[photo+2], _buffer[photo+3], _buffer[photo+4], _buffer[photo+5]) / 255.0)
+	if at:
+		_buffer = _buffer.slice(at)
+	return pose
+
+
+func _present(img: Image, region: Vector4) -> void:
+	if texture == null or texture.get_size() != Vector2(img.get_size()) or texture.get_format() != img.get_format():
+		texture = ImageTexture.create_from_image(img)
+	else:
+		texture.update(img)
+	face = face.lerp(region, 0.38) if region.z > 0.0 and face.z > 0.0 else region
+
+
+func stop() -> void:
+	texture = null
+	_buffer.clear()
+	face = Vector4.ZERO
+	roll = 0.0
+	tip = Vector2.ZERO
+	if _web != null:
+		_web.stop()
+	if not _pipe.is_empty():
+		var pid: int = _pipe.pid
+		_pipe.stdio.store_8(0)
+		_pipe.stdio.close()
+		_pipe.stderr.close()
+		_pipe.clear()
+		_reap(pid)
+
+
+# Unix children stay in the process table until their parent collects their status.
+# Allow the capture session to exit without ever blocking a render or physics tick.
+func _reap(pid: int) -> void:
+	var tree = Engine.get_main_loop()
+	while tree is SceneTree and OS.is_process_running(pid):
+		await tree.create_timer(0.25, true, false, true).timeout
