@@ -22,6 +22,7 @@ var point_hint := "point"
 var _lock_delay := LOCK_MS
 var candidate = null
 var progress := 0.0
+var _neutral := CENTRE
 var _origin := Vector2.ZERO
 var _filtered := Vector2.ZERO
 var _raw := Vector2.ZERO
@@ -53,9 +54,13 @@ func interrupt() -> void:
 		wheel.set_finger_progress(0.0)
 
 
-func begin(upright: bool, tip: Vector2, now: int) -> void:
+func begin(upright: bool, tip: Vector2, now: int, palm_radius := 0.0) -> void:
 	clear()
-	_origin = tip
+	# A hand close to a laptop camera usually points from lower in the
+	# image. Sample its size once, so changing depth cannot move a dwell.
+	_neutral = CENTRE
+	_neutral.y += clampf(palm_radius - 0.14, 0.0, 0.12)
+	_origin = tip if upright else _neutral
 	_filtered = tip
 	_raw = tip
 	_speed = Vector2.ZERO
@@ -124,7 +129,15 @@ func step(tip: Vector2, now: int) -> void:
 			clear()
 			return
 		var before := screen
-		screen = ((_filtered - CENTRE) / SPAN + Vector2.ONE * 0.5).clamp(Vector2.ZERO, Vector2.ONE)
+		# Slide the active area only at the rim. A low hand can move back
+		# from the bottom edge immediately, even after a large overshoot.
+		# Shed the offset on the way back to the middle of the guide.
+		# A slope below one keeps a slow return moving all the way.
+		var slack := ((_filtered - _neutral).abs() - SPAN * 0.08).max(Vector2.ZERO) * 0.8
+		_origin = _origin.clamp(_neutral - slack, _neutral + slack)
+		var offset := (_filtered - _origin).clamp(-SPAN * 0.5, SPAN * 0.5)
+		_origin = _filtered - offset
+		screen = offset / SPAN + Vector2.ONE * 0.5
 		var velocity := Vector2.ZERO
 		if elapsed > 0 and elapsed <= 250:
 			velocity = (screen - before) * (1000.0 / elapsed)

@@ -1,6 +1,7 @@
 extends Node3D
 ## Private practice stage. It never uses the player's physics body, spell pool, or quest events.
 const COUNT := 9
+const SIGIL_RADIUS := 1.82
 const STEP := PI / 20.0
 const DEPTH := [13.7, 12.5, 15.0, 12.0, 10.0, 12.0, 15.0, 12.5, 13.7]
 const HEIGHT := [3.6, 2.4, 4.0, 2.8, 2.1, 3.8, 2.6, 3.0, 3.65]
@@ -118,7 +119,7 @@ func _target(i: int) -> void:
 	node.rotation.y = -azimuth(i)
 	targets.append(node)
 	var gem: Color = HUES[i%HUES.size()]
-	_faces.append(_sigil(node,3.64,gem,i,false))
+	_faces.append(_sigil(node,2.0*SIGIL_RADIUS,gem,i,false))
 	var rim := _ring(node, Vector3(0,0,0.016), 1.0, 0.045, GOLD)
 	rim.rotation.x = PI/2.0
 	for k in 4:

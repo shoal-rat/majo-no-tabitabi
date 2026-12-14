@@ -682,7 +682,10 @@ Loss of focus or a cancelled contact cancels a hold.
 `hand_range.gd` runs above settings in the modal stack. `hand_stage.gd` owns a separate 3D world,
 a stationary copy of the active outfit, a camera and nine bearings across a 72° arc. Five disks
 rise in a staggered opening. Hits immediately remove a disk from aiming and scoring, clear its
-lock and scatter fourteen reusable fragments. A new disk rises after 0.78–0.94 seconds, using
+lock and scatter fourteen reusable fragments. Fingertip acquisition considers the surrounding
+sigil out to 1.82 disk radii before the usual near-miss padding. Target ranking, direct selection,
+unlock and hit scoring still use the solid disk. Switching from a charged fist to a sustained V
+discards the charge before the first normal shot. A new disk rises after 0.78–0.94 seconds, using
 another bearing when one is clear. Shots belong to the generation visible on release. The
 backdrop renders once per viewport size, with a separate pass for stars and meteors.
 The player stays at the original location. Practice never invokes live spell dispatch, changes

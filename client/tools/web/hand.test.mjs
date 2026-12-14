@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHandCamera,createRecognizer,faceOval,Pose,Hint,CAMERA_SIDE,SIDE} from './hand.mjs';
+import {createHandCamera,createRecognizer,faceOval,Pose,Hint,CAMERA_SIDE,CAMERA_ROWS,SIDE} from './hand.mjs';
 import {sample} from './hand.fixture.mjs';
 
 function calibrated() {
@@ -181,4 +181,50 @@ test('consent is opt-in and a late permission grant never reopens a stopped came
         delete globalThis.window;
         delete globalThis.document;
     }
+});
+
+// A near hand fills a laptop guide. At this scale a square crop loses the
+// wrist, and a folded thumb projects slightly beyond the other knuckles.
+// These are geometric charts. No recorded camera pixels are test fixtures.
+function shoulder(pose,dx=0,tilt=0) {
+    const chart=sample(pose,1,0,tilt);
+    const buf=new Uint8ClampedArray(CAMERA_SIDE*CAMERA_ROWS*4);
+    for(let i=0;i<buf.length/4;i++) {
+        const x=i%CAMERA_SIDE, y=Math.floor(i/CAMERA_SIDE);
+        const u=(x-70-dx)/3.2, v=(y-167)/3.2;
+        const col=Math.round(u+48), row=Math.round(v+54);
+        const finger=col>=0 && col<SIDE && row>=0 && row<SIDE && chart[(row*SIDE+col)*4]>100;
+        const thumb=pose==='fist' && (u-8)**2+(v+11)**2<13;
+        const bg=x>141 && y>139 ? [100,71,55] : [183,173,151];
+        buf.set(finger || thumb ? [117,86,67] : bg,i*4);
+        buf[i*4+3]=255;
+    }
+    return buf;
+}
+
+test('near palm, raised thumb on a fist, V, release and exit in the tall crop',()=>{
+    const aim={}, read=createRecognizer(aim,CAMERA_SIDE,CAMERA_ROWS);
+    const wall=shoulder('empty');
+    for(let i=0;i<15;i++) read(wall,i*100);
+    let at=1600;
+    for(const [pose,want] of [['palm',Pose.palm],['fist',Pose.fist],['split',Pose.split],
+            ['palm',Pose.palm],['fist',Pose.fist],['palm',Pose.palm]]) {
+        const buf=shoulder(pose);
+        for(let i=0;i<6;i++) assert.equal(read(buf,at+=80),want,pose);
+    }
+    for(let i=0;i<8;i++) assert.ok([Pose.absent,Pose.uncertain].includes(read(wall,at+=80)));
+    assert.equal(read(shoulder('fist'),at+100),Pose.uncertain);
+});
+
+test('near index keeps up with lateral motion and a short projection is distinct from a fist',()=>{
+    const aim={}, read=createRecognizer(aim,CAMERA_SIDE,CAMERA_ROWS);
+    const initial=shoulder('point');
+    for(let i=0;i<15;i++) read(initial,i*100);
+    assert.equal(read(initial,1510),Pose.upright);
+    const start=aim.tx;
+    assert.ok(aim.radius>0.20 && aim.radius<0.29);
+    assert.equal(read(shoulder('point',-19),1590),Pose.upright);
+    assert.ok(aim.tx-start>0.09);
+    assert.equal(read(shoulder('forward'),1690),Pose.pointing);
+    assert.equal(read(shoulder('fist'),1790),Pose.uncertain);
 });

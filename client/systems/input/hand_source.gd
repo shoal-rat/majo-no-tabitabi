@@ -13,6 +13,7 @@ var _path := ""
 var _buffer := PackedByteArray()
 var roll := 0.0
 var tip := Vector2.ZERO
+var palm_radius := 0.0
 var mirror := true
 var beauty := 1
 var texture: ImageTexture
@@ -63,6 +64,7 @@ func read() -> int:
 			roll = float(_web.roll)
 			if code == Pose.UPRIGHT or code == Pose.POINTING:
 				tip = Vector2(_web.tx, _web.ty)
+				palm_radius = float(_web.radius)
 			if mirror:
 				var raw = _web.takePreview()
 				if raw != null and JavaScriptBridge.is_js_buffer(raw):
@@ -128,6 +130,7 @@ func stop() -> void:
 	face = Vector4.ZERO
 	roll = 0.0
 	tip = Vector2.ZERO
+	palm_radius = 0.0
 	if _web != null:
 		_web.stop()
 	if not _pipe.is_empty():

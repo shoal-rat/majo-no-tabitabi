@@ -35,7 +35,10 @@ The WebAssembly and PCK together require about 478 MiB of first-visit transfer i
 
 On desktop HTTPS or localhost the player can opt in to camera casting from the settings page.
 `tools/web/hand.mjs` requests only video, prefers the front camera and never sends frames to a server.
-The recognizer samples a 160 × 160 square over the right shoulder, on the left of the unmirrored feed.
+The right shoulder occupies the left side of the raw feed. The mirror retains its square
+aiming guide. The recognizer samples at 160 pixels wide and up to 240 pixels high, keeping
+the original aspect ratio. The extra rows include the wrist below the guide when a nearby
+hand fills the square. A video format change that changes the row count restarts calibration.
 The first 1.45 seconds establish exposure and background. A second, spatial proposal can recognize
 a hand that was already up when capture began. A hand that leaves reveals the new background, so
 a negative imprint cannot act as the release gesture. A sustained illumination change across most
@@ -52,12 +55,17 @@ Only a new observation can continue a hold. The ordinary tracking timeout is 250
 
 The recognizer estimates the palm using a contour distance transform. It estimates the direction
 of extended fingers with a bounded wrist correction, then counts separated fingers in rotated
-scanlines. A fist or V requires a nearby previously open hand. A visible single extension can
-open the wheel or aim at a target directly. The recognizer compares the extension's length
-and angle to the palm radius, then averages a small cluster of pixels at the tip. It returns
-mirrored X and Y in the same guide square as the Mac adapter, even with the mirror hidden.
-Keep a forward-pointing fingertip slightly above the knuckles so its silhouette remains visible.
-The projected tip needs to reach 1.42 palm radii from the centre with several narrow rows.
+scanlines. Counts are normalized by palm radius. A V needs at least 0.70 radii of two-finger
+rows and 1.35 times as many of those rows as spread rows. A fist requires a nearby tracked palm.
+The controller requires a fresh open palm before either action. A visible single extension can
+open the wheel or aim directly. Several narrow rows, their height, the width of the hand and
+the length of visible wrist help separate a short index from a folded thumb.
+
+A pointing tip must initially reach 1.42 palm radii. Once acquired, the minimum is 1.26 while
+the finger remains visible. The previous tip relative to the moving palm helps resolve competing
+contour points. Coordinates always come from a patch of the current frame. The camera adapter
+converts this patch and palm radius back into the original square guide even with the mirror
+hidden. Keep the fingertip slightly above the knuckles when pointing towards the screen.
 A ring in the mirror shows a detected index before any lock or selection. Hints cover framing,
 distance, separating fingers and lighting changes.
 It works best with even lighting and a clear background. Clothing, movement behind the hand and
@@ -75,8 +83,13 @@ local storage, the game save or a network request.
 
 Offline checks used the MediaPipe [vision test data](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/testdata/vision/BUILD)
 (`right_hands.jpg`, `pointing_up.jpg`, `victory.jpg`, `fist.jpg`). No photos, SDK or learned model
-are bundled. `node --test tools/web/*.test.mjs` exercises generated silhouettes, sleeves, exposure
-shifts, early hands, missing frames and permission races. Pass
+are bundled. To validate a change locally, mark stable gestures on a timeline, fit thresholds
+on the first block and compare the same later block under both recognizers. Check controller
+state transitions separately from the per-frame pose counts. A screen preview can include
+cursor overlays and fewer distinct frames than the camera. Keep such recordings and their
+labels outside the export and repository. `node --test tools/web/*.test.mjs` exercises generated
+silhouettes, near hands, folded thumbs, sleeves, exposure changes, startup, missing frames
+and permission races. Pass
 `--handcast` to `tools/web/smoke.mjs` for a WebGL playthrough with a synthetic canvas stream.
 It exercises settings, the preview, left and right tilts, a charged shot, repeated shots, returning
 from practice, simultaneous movement, hidden windows and a reload with the camera off.

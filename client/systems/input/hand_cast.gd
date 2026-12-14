@@ -50,8 +50,7 @@ func _fail(inp, reason: String) -> void:
 		ui.toast(G.t("client.hand." + reason))
 
 
-func reset_pose(inp) -> void:
-	pointer.clear()
+func _cancel_action(inp) -> void:
 	if _owned != "":
 		# sim_up would launch the spell. Cancel only input owned by this controller.
 		inp.cancel_touch(_owned)
@@ -60,11 +59,16 @@ func reset_pose(inp) -> void:
 			if spells:
 				spells.cancel_hand_cast()
 		_owned = ""
+	_spell = null
+
+
+func reset_pose(inp) -> void:
+	pointer.clear()
+	_cancel_action(inp)
 	bearing = 0.0
 	_steered = 0.0
 	_freeze_to = 0
 	_await_frame_to = 0
-	_spell = null
 	_candidate = Source.NONE
 	_samples = 0
 	_unclear = -1
@@ -186,8 +190,13 @@ func tick(inp, now: int, in_range := false) -> void:
 		_candidate = Source.NONE
 		if _unclear < 0:
 			_unclear = now
-		if pose == Pose.ABSENT or now - _unclear >= LOSS_MS or stage == "repeat":
+		if pose == Pose.ABSENT or now - _unclear >= LOSS_MS:
 			reset_pose(inp)
+		elif stage == "repeat":
+			# Stop immediately on ambiguity. A steady V can requalify in
+			# the same armed session without a second open palm.
+			_cancel_action(inp)
+			stage = "ready"
 		return
 	_unclear = -1
 	var index := pose == Pose.UPRIGHT or pose == Pose.POINTING
@@ -220,7 +229,7 @@ func tick(inp, now: int, in_range := false) -> void:
 			return
 		_samples += 1
 		if _samples >= 3 and now - _since >= (190 if pose == Pose.UPRIGHT else 105):
-			pointer.begin(pose == Pose.UPRIGHT, source.tip, now)
+			pointer.begin(pose == Pose.UPRIGHT, source.tip, now, source.palm_radius)
 			stage = pointer.mode if pointer.mode != "" else "raise"
 		return
 	# Closing the hand or spreading it for release must not jerk aim off the target.
@@ -238,18 +247,22 @@ func tick(inp, now: int, in_range := false) -> void:
 	var delay := 270 if pose == Pose.SPLIT else (165 if stage == "raise" else 85)
 	if _samples < 3 or now - _since < delay:
 		return
+	if pose == Pose.SPLIT and (stage == "ready" or stage == "draw"):
+		# Opening two fingers from a closed hand is a natural way to make
+		# a V. Cancel the charge without an up edge before starting attack.
+		_cancel_action(inp)
+		if not training:
+			_owned = "attack"
+			inp.sim_down(_owned)
+		stage = "repeat"
+		return
 	match stage:
 		"raise":
 			if pose == Pose.PALM:
 				stage = "ready"
 				_steer(now, gap)
 		"ready":
-			if pose == Pose.SPLIT:
-				if not training:
-					_owned = "attack"
-					inp.sim_down(_owned)
-				stage = "repeat"
-			elif pose == Pose.FIST:
+			if pose == Pose.FIST:
 				stage = "draw"
 				if training:
 					return
@@ -273,5 +286,3 @@ func tick(inp, now: int, in_range := false) -> void:
 					inp.sim_down(action)
 					inp.sim_up(action)
 				_spell = null
-			elif pose == Pose.SPLIT:
-				reset_pose(inp)

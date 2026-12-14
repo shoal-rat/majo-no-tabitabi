@@ -156,6 +156,9 @@ Raise the right hand beside the shoulder, palm forward. Show the palm for 165 ms
 three fresh samples. A level-one spell fires on reopening. Without a selected element the same
 sequence taps the basic attack. A level-two element uses normal charging, including the 0.9 s
 threshold and the sustained sun beam. After arming, hold a V for 270 ms to repeat basic attacks.
+A deliberate V during a charge cancels it first, including its practice power bonus. A momentary
+unclear frame stops repetition immediately. Holding a fresh V can start it again if the hand
+remained visible and the interruption stayed below 250 ms. Losing the hand disarms the session.
 Movement, element selection and target lock retain their existing bindings.
 
 An extended index can start either interaction below without arming a cast. The initial pose
@@ -168,7 +171,11 @@ or show the palm before the next selection. A continuing point confirms only onc
   star eases towards the icon. Dwell for 390 ms over a learned element to select it.
   Lowering the hand closes the wheel without changing the element.
 - Point forward for 105 ms with the fingertip visible at a slight angle. The star maps mirrored
-  guide coordinates to the viewport. It uses a 38% by 34% area around (0.50, 0.38) in the guide.
+  guide coordinates to the viewport. The active area is 38% by 34% around (0.50, 0.38).
+  On Web the centre moves down by the amount that palm radius exceeds 14% of guide width,
+  capped at 12%. The offset is measured once on entry so depth jitter cannot move a dwell.
+  At the rim the active area slides to take up overtravel. Returning the finger towards
+  the middle gradually restores the original mapping. The mirror keeps showing the actual tip.
   This is a two-dimensional cursor. A single camera cannot recover depth or a hidden fingertip.
   Dwell for 315 ms on a [visible target](combat.md#read) to lock it or switch directly to it.
   An offset greater than 4.4% of the screen height beyond its projected body gets a 415 ms dwell

@@ -1,16 +1,17 @@
-// A local, short-lived foreground model for a fixed laptop camera. Samples a small
-// square on the player's right. No photo, device label or permission state is saved.
+// A local, short-lived foreground model over the player's right shoulder.
+// No photo, device label or permission state is saved.
 // The only values exposed to the game match systems/input/hand_source.gd.
 export const Pose = Object.freeze({none:-1, absent:0, palm:1, fist:2, split:3,
     uncertain:4, preparing:5, denied:6, unavailable:7, stopped:8, upright:9, pointing:10});
 export const SIDE = 96;
-// Match the guide in the mirror. Sample more densely than the original
-// 96-pixel fixtures so real gaps and foreshortened fingertips survive scaling.
+// The visible square is for aiming. Keep the knuckles and wrist below it
+// in the analysis crop without rescaling the hand into an oval.
 export const CAMERA_SIDE = 160;
+export const CAMERA_ROWS = 240;
 export const Hint = Object.freeze({none:0, seen:1, frame:2, closer:3, spread:4, light:5});
 
-export function createRecognizer(aim={}, resolution=SIDE) {
-    const SIDE=resolution, N=SIDE*SIDE, unit=SIDE/96;
+export function createRecognizer(aim={}, resolution=SIDE, rows=resolution) {
+    const SIDE=resolution, N=SIDE*rows, unit=SIDE/96;
     const bg = new Float32Array(N*4);
     const motion = new Uint8Array(N);
     const colour = new Uint8Array(N);
@@ -24,6 +25,7 @@ export function createRecognizer(aim={}, resolution=SIDE) {
     let count = 0, start = -1, washedOut = -1;
     let ax=0, ay=0, ar=0, lastSeen=-Infinity, trackedColour=false;
     let lastPose=Pose.absent, refreshOnExit=false;
+    let lastX=0, lastY=0;
 
     function median(hist, n) {
         let left = n>>1;
@@ -48,9 +50,9 @@ export function createRecognizer(aim={}, resolution=SIDE) {
         levels.fill(0);
         reds.fill(0);
         let samples=0;
-        for (let y=2;y<SIDE;y+=5) for (let x=2;x<SIDE;x+=5) {
+        for (let y=2;y<rows;y+=5) for (let x=2;x<SIDE;x+=5) {
             // Estimate the room from the border, leaving the raised hand out.
-            if (x>SIDE*0.16 && x<SIDE*0.84 && y>SIDE*0.15 && y<SIDE*0.90) continue;
+            if (x>SIDE*0.16 && x<SIDE*0.84 && y>rows*0.15 && y<rows*0.91) continue;
             const p=(y*SIDE+x)*4;
             levels[255+Math.round(rgb[p+1]-bg[p+1])]++;
             reds[255+rgb[p]-rgb[p+1]]++;
@@ -70,7 +72,7 @@ export function createRecognizer(aim={}, resolution=SIDE) {
             // Relative chroma separates a hand from its shadow and an attached
             // cuff. The independent motion path also works with gloves or cool light.
             const red=R-G;
-            const candidate=red>Math.max(5,warmth+3,G*0.04) && R-B>Math.max(8,red*0.48) &&
+            const candidate=red>Math.max(5,Math.min(18,warmth*1.35+4),G*0.05) && R-B>Math.max(8,red*0.48) &&
                 red<105 && G-B<red*1.6+12 && R>15;
             colour[i]=+candidate;
             if (candidate) warm++;
@@ -83,7 +85,11 @@ export function createRecognizer(aim={}, resolution=SIDE) {
         // Keep only the measurement scale for a previously closed fist during
         // a render hitch. The game still requires a fresh matching pose and
         // cancels on a changed pose after 250 ms. Never replay a camera result.
-        if (now-lastSeen>(lastPose===Pose.fist ? 550 : 250)) { ar=0; trackedColour=false; }
+        if (now-lastSeen>(lastPose===Pose.fist ? 550 : 250)) {
+            ar=0;
+            trackedColour=false;
+            lastPose=Pose.absent;
+        }
         let pose=Pose.absent;
         if (warm>=minArea && warm<N*0.60 && Math.abs(drift)<=72) {
             pose=propose(colour);
@@ -97,7 +103,7 @@ export function createRecognizer(aim={}, resolution=SIDE) {
             }
         }
         // Restoring the hand pixels alone leaves an inverse silhouette of
-        // the cuff. Rebase the whole square on the first clear observation
+        // the cuff. Rebase the whole crop on the first clear observation
         // after colour tracking, before allowing motion-only acquisition.
         if (refreshOnExit && pose===Pose.absent && Math.abs(drift)<=48) {
             refreshOnExit=false;
@@ -116,9 +122,9 @@ export function createRecognizer(aim={}, resolution=SIDE) {
             return Pose.preparing;
         }
         washedOut=-1;
-        // A hand present at calibration leaves an inverse silhouette when it
-        // exits. Never let this ghost release a colour-tracked charge.
-        if (area>=minArea && !trackedColour) {
+        // Do not replace a measured hand in transition with the moving
+        // sleeve or the negative imprint left by its previous position.
+        if (area>=minArea && !trackedColour && aim.hint!==Hint.spread) {
             const other=propose(motion);
             if (other!==Pose.absent) pose=other;
         }
@@ -154,21 +160,29 @@ export function createRecognizer(aim={}, resolution=SIDE) {
         let best=0, score=0;
         for (let i=0;i<N;i++) {
             if (!mask[i]) continue;
-            let n=1, sx=0, sy=0, clipped=false;
+            let n=1, sx=0, sy=0, clipped=false, edge=0;
             queue[0]=i;
             mask[i]=0;
             for (let j=0;j<n;j++) {
                 const q=queue[j], x=q%SIDE, y=Math.floor(q/SIDE);
                 sx+=x; sy+=y;
-                if (y<2 || ((x<2 || x>=SIDE-2) && y<SIDE*0.72)) clipped=true;
+                if (y<2) clipped=true;
+                if (x<2 || x>=SIDE-2) edge++;
                 for (let k=0;k<4;k++) {
                     const v=q+(k===0?-1:k===1?1:k===2?-SIDE:SIDE);
                     if (mask[v]) { mask[v]=0; queue[n++]=v; }
                 }
             }
             if (n<minArea) continue;
-            if (clipped || n>N*0.50) { aim.hint=Hint.frame; continue; }
-            const d=Math.hypot(sx/n-(ar?ax:SIDE*0.5),sy/n-(ar?ay:SIDE*0.55));
+            // A near hand may graze the side with a wrist or a pinky.
+            // Keep the mass of the hand inside and exclude broad edge patches.
+            const offSide=edge && (sx/n<SIDE*0.15 || sx/n>SIDE*0.85 ||
+                n<SIDE*SIDE*0.14 || edge>rows*0.55);
+            if (n>N*0.50 || offSide || clipped) {
+                aim.hint=Hint.frame;
+                continue;
+            }
+            const d=Math.hypot(sx/n-(ar?ax:SIDE*0.5),sy/n-(ar?ay:rows*0.62));
             const weight=Math.min(n,N*0.13)/(1+d*d*24/N);
             if (weight>score) {
                 score=weight;
@@ -179,7 +193,7 @@ export function createRecognizer(aim={}, resolution=SIDE) {
         if (!best) return aim.hint===Hint.frame ? Pose.uncertain : Pose.absent;
         aim.hint=Hint.seen;
         depth.fill(0);
-        let top = SIDE, left = SIDE, right = 0, bottom = 0;
+        let top = rows, left = SIDE, right = 0, bottom = 0;
         for (let i=0; i<best; i++) {
             const v = part[i], x = v%SIDE, y = Math.floor(v/SIDE);
             depth[v] = 2000;
@@ -203,7 +217,7 @@ export function createRecognizer(aim={}, resolution=SIDE) {
         }
         const radius = depth[center]/3, cx = center%SIDE, cy = Math.floor(center/SIDE);
         if (radius < 4.1*unit) { aim.hint=Hint.closer; return Pose.uncertain; }
-        if (radius > 24*unit || bottom-cy < radius*0.8) { aim.hint=Hint.frame; return Pose.uncertain; }
+        if (radius>Math.min(rows*0.25,SIDE*0.35) || bottom-cy<radius*0.8) { aim.hint=Hint.frame; return Pose.uncertain; }
         aim.hint=Hint.spread;
         // Measure the direction of extended fingers, excluding the thumb and sleeve.
         // Rotate the scan rows back into palm space before counting finger gaps.
@@ -239,7 +253,7 @@ export function createRecognizer(aim={}, resolution=SIDE) {
             for (let x=cx-reach; x<=cx+reach; x++) {
                 const px=Math.round(cx+(x-cx)*cs-(y-cy)*sn);
                 const py=Math.round(cy+(x-cx)*sn+(y-cy)*cs);
-                if (px>=0 && px<SIDE && py>=0 && py<SIDE && depth[py*SIDE+px]) { width++; continue; }
+                if (px>=0 && px<SIDE && py>=0 && py<rows && depth[py*SIDE+px]) { width++; continue; }
                 if (width >= 2 && width <= radius*0.88) {
                     runs++;
                     a = Math.min(a,x-width);
@@ -251,44 +265,70 @@ export function createRecognizer(aim={}, resolution=SIDE) {
             if (runs>=3 && b-a>radius*1.2) spread++;
             if (runs===2 && b-a>radius && cy-y>radius*1.4) split++;
         }
-        if (spread >= Math.max(2,radius*0.25) && height > 1.55 && height < 4.5) {
+        // A closed hand has a low, broad ridge. An index tilted towards the
+        // camera can be shorter than a palm radius beyond that ridge.
+        let far=0, tip=0, scoreTip=-Infinity;
+        // Use the previous tip relative to the moving palm as a tie-breaker.
+        // Every reported point still has to be present in this contour.
+        const following=lastPose===Pose.pointing;
+        const continuity=(following || lastPose===Pose.upright) ? 0.8 : 0;
+        for (let i=0; i<best; i++) {
+            const v=part[i], x=v%SIDE-cx, y=cy-Math.floor(v/SIDE);
+            if (y<radius*0.65) continue;
+            const d=x*x+y*y;
+            far=Math.max(far,d);
+            const score=d-continuity*((x-lastX*radius)**2+(y-lastY*radius)**2);
+            if (score>scoreTip) { scoreTip=score; tip=v; }
+        }
+        const reach=Math.sqrt(far)/radius;
+        const wrist=(bottom-cy)/radius;
+        const aspect=(right-left)/(bottom-top);
+        const incline=Math.abs(tip%SIDE-cx)/Math.max(1,cy-Math.floor(tip/SIDE));
+        // Count runs relative to palm size. Two long fingers can brush a
+        // third contour at the edge without turning the V into a palm.
+        const fork=split>=radius*0.70 && split>spread*1.35 && height>1.9;
+        if (!fork && spread>=Math.max(2,radius*0.20) && height>1.6 && height<4.5) {
             if (Math.abs(aim.roll)>48) return Pose.uncertain;
             ax=cx; ay=cy; ar=radius;
             return Pose.palm;
         }
-        // A long upright silhouette invokes the wheel. A shorter projected index
-        // or an oblique one moves the screen cursor. Never infer depth from a fist.
-        if (single>=Math.max(3,radius*0.25) && spread<2 && split<radius*0.32) {
-            let far=0, tip=0;
-            for (let i=0; i<best; i++) {
-                const v=part[i], x=v%SIDE-cx, y=cy-Math.floor(v/SIDE);
-                if (y<radius*0.65) continue;
-                const d=x*x+y*y;
-                if (d>far) { far=d; tip=v; }
-            }
-            const reach=Math.sqrt(far)/radius;
-            // A finger tilted towards the screen has a short projection.
-            // Still require multiple narrow scanlines beyond the knuckles.
-            if (reach>1.42 && reach<3.95) {
-                // Average a small patch at the tip to suppress pixel jitter.
-                let n=0, tx=0, ty=0;
-                for(let i=0;i<best;i++) {
-                    const x=part[i]%SIDE, y=Math.floor(part[i]/SIDE);
-                    if ((x-tip%SIDE)**2+(y-Math.floor(tip/SIDE))**2>radius*radius*0.12) continue;
-                    tx+=x; ty+=y; n++;
-                }
-                tx/=n; ty/=n;
-                aim.tx=1-tx/(SIDE-1);
-                aim.ty=ty/(SIDE-1);
-                return reach>2.32 && Math.abs(tx-cx)<0.55*(cy-ty) ? Pose.upright : Pose.pointing;
-            }
+        const anchored=ar && Math.hypot(cx-ax,cy-ay)<=ar*1.45 && radius>=ar*0.6 && radius<=ar*1.6;
+        if (fork) {
+            // Let the controller enforce open-palm arming. Keep following a
+            // moving V so a whole new palm is not needed after a small shift.
+            if (anchored) { ax=cx; ay=cy; ar=radius; }
+            return Pose.split;
         }
-        // A compact object alone is never enough to cast. It must remain
-        // near the hand that opened, with a similar palm width.
-        if (!ar || Math.hypot(cx-ax,cy-ay) > ar*1.45 ||
-            radius < ar*0.6 || radius > ar*1.6) return Pose.uncertain;
-        if (split >= radius*0.55 && height > 1.9 && spread < 2) return Pose.split;
-        if (height < 1.52 && right-left < radius*3.4 && !spread && !split) return Pose.fist;
+        const upright=height>1.95 && incline<0.95 && single>radius*0.8;
+        const extended=single>radius*0.60 && height>1.5;
+        const short=height>(following ? 1.12 : 1.24) && wrist<1.52 &&
+            single>=Math.max(3,radius*0.08);
+        // Horizontal foreshortening can leave a narrow lobe to one side.
+        const lateral=aspect>1.12 && reach>1.62 && single>=radius*0.30;
+        // Favour a folded thumb on a tracked fist over a spurious pointer.
+        // Narrow fingers are still visible at a distance on a raised wrist.
+        const narrow=(right-left)<radius*2.35 && single>=Math.max(3,radius*0.25);
+        if ((extended || lateral || short || narrow) && spread<Math.max(2,radius*0.15) && split<radius*0.32 &&
+                reach>(following ? 1.26 : 1.42) && reach<3.95) {
+            // Average a small patch at the tip to suppress pixel jitter.
+            let n=0, tx=0, ty=0;
+            for(let i=0;i<best;i++) {
+                const x=part[i]%SIDE, y=Math.floor(part[i]/SIDE);
+                if ((x-tip%SIDE)**2+(y-Math.floor(tip/SIDE))**2>radius*radius*0.12) continue;
+                tx+=x; ty+=y; n++;
+            }
+            if (lastPose===Pose.upright || following) ar=0;
+            lastX=(tx/n-cx)/radius;
+            lastY=(cy-ty/n)/radius;
+            aim.radius=radius/SIDE;
+            aim.tx=1-tx/n/(SIDE-1);
+            aim.ty=ty/n/(rows-1);
+            return upright ? Pose.upright : Pose.pointing;
+        }
+        if (anchored && height<1.68 && right-left<radius*3.65 && spread<radius*0.18 && split<radius*0.18) {
+            ax=cx; ay=cy; ar=radius;
+            return Pose.fist;
+        }
         return Pose.uncertain;
     }
 }
@@ -312,7 +352,7 @@ export function faceOval(pixels,w,h) {
 }
 
 export function createHandCamera() {
-    const api={start,read,stop,hint:Hint.none,roll:0,tx:0,ty:0,fx:0,fy:0,fw:0,fh:0,
+    const api={start,read,stop,hint:Hint.none,roll:0,tx:0,ty:0,radius:0,fx:0,fy:0,fw:0,fh:0,
         takePreview() { const data=latest; latest=null; return data; }};
     let mirror=null, latest=null, detector=null, busy=false, smooth=false;
     let lastPreview=-Infinity, lastFace=-Infinity;
@@ -352,7 +392,7 @@ export function createHandCamera() {
         busy=smooth=false;
         lastPreview=lastFace=-Infinity;
         api.hint=Hint.none;
-        api.roll=api.tx=api.ty=0;
+        api.roll=api.tx=api.ty=api.radius=0;
         region(null);
         fresh = false;
         previous = -1;
@@ -377,13 +417,12 @@ export function createHandCamera() {
             if (!track || track.readyState !== 'live') { stop(Pose.unavailable); return; }
             track.addEventListener('ended',()=>{ if (id===epoch) stop(Pose.unavailable); });
             const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = CAMERA_SIDE;
+            canvas.width = CAMERA_SIDE;
             context = canvas.getContext('2d',{willReadFrequently:true});
             if (!context) { stop(Pose.unavailable); return; }
             video = document.createElement('video');
             video.muted = video.playsInline = true;
             video.srcObject = opened;
-            recognize = createRecognizer(api,CAMERA_SIDE);
             if (show) {
                 const c=document.createElement('canvas');
                 c.width=240;
@@ -421,11 +460,28 @@ export function createHandCamera() {
         sampled = now;
         // Raw front video is not mirrored. The right shoulder is on the left.
         const w = video.videoWidth, h = video.videoHeight;
-        const side = Math.floor(Math.min(w*0.48,h*0.90));
+        if (!w || !h) return Pose.none;
+        const width=Math.min(w*0.50,h*0.94);
+        const height=Math.min(h,width*CAMERA_ROWS/CAMERA_SIDE);
+        const rows=Math.round(CAMERA_SIDE*height/width);
+        const top=(h-height)/2;
         try {
             preview(now,w,h);
-            context.drawImage(video,w*0.02,h*0.47-side*0.5,side,side,0,0,CAMERA_SIDE,CAMERA_SIDE);
-            return recognize(context.getImageData(0,0,CAMERA_SIDE,CAMERA_SIDE).data,now);
+            // Avoid letterboxing the background estimator on widescreen webcams.
+            if (!recognize || context.canvas.height!==rows) {
+                context.canvas.height=rows;
+                recognize=createRecognizer(api,CAMERA_SIDE,rows);
+            }
+            context.drawImage(video,0,top,width,height,0,0,CAMERA_SIDE,rows);
+            const pose=recognize(context.getImageData(0,0,CAMERA_SIDE,rows).data,now);
+            if (pose===Pose.upright || pose===Pose.pointing) {
+                // Invert the crop into the mirror shader's original guide space.
+                const side=Math.min(w*0.48,h*0.90);
+                api.radius*=width/side;
+                api.tx=1-((1-api.tx)*width-w*0.02)/side;
+                api.ty=0.5+(top+api.ty*height-h*0.47)/side;
+            }
+            return pose;
         } catch {
             stop(Pose.unavailable);
             return state;

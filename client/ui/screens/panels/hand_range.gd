@@ -235,7 +235,9 @@ func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
 		var radius := pos.distance_to(rim)
 		var gap := at.distance_to(pos)
 		var keep := is_same(target, previous)
-		if finger_pick.near(gap, radius, keep) and finger_pick.offer(pos, gap, radius, keep):
+		# Include the outer sigil for assistance only. The physical disk
+		# still sets ranking, direct lock and deliberate unlock distance.
+		if finger_pick.near(gap, radius * Stage.SIGIL_RADIUS, keep) and finger_pick.offer(pos, gap, radius, keep):
 			best = target
 	return best
 
@@ -433,6 +435,8 @@ func _step(dt: float) -> void:
 		elif was == "draw" and pose == "ready":
 			fire()
 		elif pose == "repeat":
+			if was == "draw":
+				_end_draw()
 			_repeat -= dt
 			if _repeat <= 0.0:
 				fire(true)

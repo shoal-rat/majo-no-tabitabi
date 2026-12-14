@@ -10,6 +10,7 @@ class Frames:
 	var value := -1
 	var roll := 0.0
 	var tip := Vector2(0.5, 0.38)
+	var palm_radius := 0.0
 	var mirror := false
 	var texture: ImageTexture
 	var beauty := 1
@@ -221,6 +222,19 @@ func _practice(view) -> void:
 	await _show(Pose.ABSENT, 1)
 	var goal = room.stage.targets[6]
 	var uv := (room.stage.camera.unproject_position(goal.position) as Vector2) / Vector2(room.view.size)
+	# Headless can boot with a square viewport. The same disk has a
+	# smaller projected radius there than in the landscape web export.
+	var original_size: Vector2 = room.size
+	for viewport in [Vector2(1280,1280), Vector2(1280,720)]:
+		room.size = viewport
+		room._layout()
+		var centre := (room.stage.camera.unproject_position(goal.position) as Vector2) / Vector2(room.view.size)
+		var gap := 0.132 if viewport.x > viewport.y else 0.12
+		t.ok(room.finger_target(centre + Vector2.DOWN*gap) == goal and room.finger_pick.miss > room.finger_pick.DIRECT,
+				"a point near the outer sigil is assisted only at " + str(viewport))
+		t.ok(room.finger_target(centre + Vector2.DOWN*0.18) == null, "far below the disk remains outside assistance")
+	room.size = original_size
+	room._layout()
 	_tip_at(uv + Vector2.DOWN*0.094)
 	await _show(Pose.POINTING, 17)
 	t.ok(room.lock_target == goal and g.sys("combat").lock_target == null, "range locks only its own disk")
@@ -340,6 +354,33 @@ func _finger_targets() -> void:
 	t.ok(hand.pointer.screen.distance_to(Vector2.RIGHT) < 0.003, "reach the corner inside the guide")
 	await _show(Pose.ABSENT,1)
 	t.ok(not hand.finger_visible(), "no marker after hand loss")
+	device.tip = Vector2(0.82, 0.79)
+	await _show(Pose.POINTING, 5)
+	t.ok(hand.pointer.screen.is_equal_approx(Vector2.ONE), "a low point starts at the right bottom corner")
+	device.tip = Vector2(0.75, 0.72)
+	await _show(Pose.POINTING, 2)
+	t.ok(hand.pointer.screen.x < 0.85 and hand.pointer.screen.y < 0.85,
+			"moving back a little escapes the corner after a large overshoot")
+	device.tip = Vector2(0.69, 0.63)
+	await _show(Pose.POINTING, 6)
+	var rim: Vector2 = hand.pointer.screen
+	device.tip -= Vector2(0.04, 0.04)
+	await _show(Pose.POINTING, 6)
+	t.ok(hand.pointer.screen.x < rim.x - 0.01 and hand.pointer.screen.y < rim.y - 0.01,
+			"slow inward movement keeps moving while the guide recentres")
+	await _show(Pose.ABSENT, 1)
+	device.tip = Vector2(0.5, 0.38)
+	await _show(Pose.POINTING, 4)
+	t.ok(hand.pointer.screen.is_equal_approx(Vector2.ONE * 0.5), "a new point uses the neutral area")
+	await _show(Pose.ABSENT, 1)
+	device.tip = Vector2(0.5, 0.46)
+	device.palm_radius = 0.22
+	await _show(Pose.POINTING, 4)
+	t.ok(hand.pointer.screen.distance_to(Vector2.ONE * 0.5) < 0.001, "a near hand can rest a little lower")
+	device.palm_radius = 0.0
+	await _show(Pose.POINTING, 3)
+	t.ok(hand.pointer.screen.distance_to(Vector2.ONE * 0.5) < 0.001, "scale jitter cannot move a dwell")
+	await _show(Pose.ABSENT, 1)
 	var combat = g.sys("combat")
 	var rig = g.sys("camera")
 	var cam: Camera3D = g.camera
@@ -584,6 +625,26 @@ func _exercise() -> void:
 	t.ok(inp.held("attack") and shots.count("charm:small") >= 2, "steady V repeats ordinary attacks")
 	await _show(Pose.ABSENT)
 	t.ok(not inp.held("attack"), "relax to stop")
+	await _reset()
+	await _show(Pose.SPLIT, 8)
+	t.ok(not inp.held("attack") and shots.is_empty(), "a V without a palm cannot arm")
+	spells.select("wind")
+	await _draw()
+	await _show(Pose.SPLIT, 2)
+	t.ok(spells.charging and not inp.held("attack"), "a transient V leaves the charge alone")
+	await _show(Pose.SPLIT, 6)
+	t.ok(not spells.charging and not inp.held("cast") and inp.held("attack"),
+			"a deliberate V after closing cancels the charge and starts normal attacks")
+	t.ok(not shots.has("wind:small") and not shots.has("wind:big"), "the cancelled spell never fires")
+	await _show(Pose.UNCERTAIN, 1)
+	t.ok(not inp.held("attack"), "an ambiguous V pauses attacks immediately")
+	await _show(Pose.SPLIT, 2)
+	t.ok(not inp.held("attack"), "a resumed V needs a fresh dwell")
+	await _show(Pose.SPLIT, 5)
+	t.ok(inp.held("attack"), "a brief interruption does not discard the earlier palm")
+	await _show(Pose.ABSENT, 1)
+	await _show(Pose.SPLIT, 9)
+	t.ok(not inp.held("attack"), "losing the hand still disarms")
 	await _reset()
 	spells.select("wind")
 	await _draw()
