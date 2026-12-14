@@ -331,6 +331,7 @@ func set_actor(a: Node3D) -> void:
 			_seat_drape = SeatLift.new()
 			_seat_drape.name = "seat_drape"
 			_seat_drape.post = true
+			_seat_drape.lap_drape = a.lap
 			a.skeleton.add_child(_seat_drape)                           # last: after the springs
 
 
@@ -1804,6 +1805,7 @@ func _process(dt: float) -> void:
 			_twigs_col.position = BROOM_COL_PARK
 		_seat_lift.w = Broom.damp(_seat_lift.w, 1.0 if riding else 0.0, 10.0, dt)
 		_seat_drape.w = 1.0 if riding else 0.0
+		(actor as Actor).seated_fold(_seat_lift.w)
 		if _seat_lift.w > 0.001:
 			_seat_lift.shaft = (actor as Actor).skeleton.global_transform.affine_inverse() * hx
 			_seat_drape.shaft = _seat_lift.shaft

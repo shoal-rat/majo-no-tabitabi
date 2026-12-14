@@ -162,6 +162,10 @@ static func clips() -> Dictionary:
 	return CLIPS
 
 
+const GarmentFit := preload("res://actors/garment_fit.gd")
+const Lap := preload("res://actors/lap_drape.gd")
+
+
 static func create(id: String, path: String) -> Actor:
 	if not ResourceLoader.exists(path):
 		return null
@@ -174,6 +178,7 @@ static func create(id: String, path: String) -> Actor:
 	# materials that are already cel, so callers that apply it again (foe_body) change nothing.
 	preload("res://actors/portrait_mesh.gd").fit(m, id)
 	preload("res://actors/costume_detail.gd").tailor(m, id)
+	GarmentFit.fit(m, id)
 	Look.apply(m, id, {"character": true})
 	# the manifest's per-model scale (web core/assets.js: gltf.scene.scale.setScalar(info.scale)): Fran 1.095, the
 	# exam witch 1.057, Elaina's father 1.148 and mother 1.064, the innkeeper 1.045, Saya 0.978
@@ -183,10 +188,42 @@ static func create(id: String, path: String) -> Actor:
 		m.scale = Vector3.ONE * s
 	a._build(m)
 	preload("res://actors/costume_detail.gd").dress(a.skeleton, id)
+	var skirt: MeshInstance3D
+	if id in ["char_elaina", "char_elaina_apprentice", "char_elaina_swim_a"]:
+		var summer := id == "char_elaina_swim_a"
+		skirt = a.skeleton.get_node_or_null("akari_skirt" if summer else "traveller_skirt")
+		if skirt:
+			a.lap = Lap.new()
+			a.lap.install(a.skeleton, skirt, summer)
 	var trim := preload("res://actors/needlework.gd").sew(a.skeleton, id)
-	if trim and trim.mesh.get_blend_shape_count() == 2 and trim.mesh.get_blend_shape_name(1) == &"wallFold":
+	if trim and trim.mesh.get_blend_shape_count() >= 2 and trim.mesh.get_blend_shape_name(1) == &"wallFold":
 		a._climb_panels.append(trim)
+	if skirt:
+		if trim:
+			trim.skin = skirt.skin
+		for part in [skirt, a.skeleton.get_node_or_null("akari_beach_shirt"), trim]:
+			if part is MeshInstance3D:
+				var slot: int = part.find_blend_shape_by_name(GarmentFit.TUCK)
+				if slot >= 0:
+					a._seat_panels.append(part)
+					a._seat_keys.append(slot)
 	return a
+
+
+var lap: Lap
+var _seat_panels: Array[MeshInstance3D] = []
+var _seat_keys := PackedInt32Array()
+
+
+func seated_fold(weight: float) -> void:
+	if _seat_panels.is_empty():
+		return
+	var f := smoothstep(0.01, 0.78, weight) * (1.0 - smoothstep(0.0, 1.0, _fold))
+	if is_equal_approx(lap.weight, f):
+		return
+	lap.weight = f
+	for j in _seat_panels.size():
+		_seat_panels[j].set_blend_shape_value(_seat_keys[j], f)
 
 
 func has(state: String) -> bool:
@@ -418,6 +455,8 @@ func _drape_long_cloth() -> void:
 			for s in mm.mesh.get_surface_count():
 				var arr := mm.mesh.surface_get_arrays(s)
 				var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				if panel and mm.name == &"elaina_turnback":
+					V = GarmentFit.coat_reference(skeleton, arr)
 				var SB: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 				var SW: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 				var per := SB.size() / maxi(1, V.size())
@@ -473,6 +512,8 @@ func _drape_long_cloth() -> void:
 						W[i * 4 + j] = acc[keys[j]] / tot if ok and tot > 0.0 else 0.0
 				arr[Mesh.ARRAY_BONES] = B
 				arr[Mesh.ARRAY_WEIGHTS] = W
+				if mm.name == &"traveller_skirt" and s == 2:
+					GarmentFit.underskirt(out.surface_get_arrays(1), arr)
 				var morphs := mm.mesh.surface_get_blend_shape_arrays(s)
 				if panel:
 					morphs.append(_climb_fold(arr))
@@ -674,6 +715,10 @@ func _hand_env_of(mm: MeshInstance3D, hp: Vector3) -> void:
 			var c := ActorPose.env_index(v - hp)
 			if c >= 0:
 				var rr := Vector2(v.x - hp.x, v.z - hp.z).length()
+				# Reserve the depth of the folded jacket edge during a turn.
+				# Leave the opening for clasped hands and the other rigs alone.
+				if mm.name == &"traveller_coat":
+					rr += 0.013 * smoothstep(0.09, 0.17, absf(v.x)) * (1.0 - smoothstep(0.87, 0.99, v.y))
 				e[c] = maxf(e[c], rr + sway)
 				e0[c] = maxf(e0[c], rr + sway * HAND_SWAY_HELD)
 	mm.mesh.set_meta(&"hand_env", e)
