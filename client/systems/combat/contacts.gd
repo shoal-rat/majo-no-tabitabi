@@ -110,12 +110,43 @@ func separate(a: Foe, b: Foe) -> void:
 		b.pos += travel(b, axis * maxf(0.0, depth + da.dot(axis)))
 
 
+## A radius at the feet cannot represent a galloping body. The second
+## horizontal capsule runs along the spine, including the snout and the
+## leading paws. Full stretch and rest were measured on the skinned clips.
+## Keep the old side clearance. Push the creature,
+## never the camera or the player, and preserve tangential movement.
+func _forequarters(a: Foe, at: Vector3, facing: Vector3, reach: float, half_width: float) -> void:
+	var gap := a.pos - at
+	gap.y = 0.0
+	var along := -gap.dot(facing)
+	if along <= 0.0:
+		return
+	gap += facing * minf(reach, along)
+	var stop := PlayerSystem.RADIUS + half_width
+	if gap.length_squared() >= stop * stop:
+		return
+	var distance := gap.length()
+	var axis := gap / distance if distance > 0.0001 else -facing
+	a.pos += travel(a, axis * minf(stop - distance, 0.38))
+	var approaching := a.vel.dot(axis)
+	if approaching < 0.0:
+		a.vel -= axis * (approaching * 1.10)
+
+
 func clear_player(a: Foe, at: Vector3) -> void:
 	if a.fly or a.def.get("anchored", false) or absf(a.pos.y - at.y) >= 1.6 or a.k <= 0.0:
 		return
 	var gap := a.pos - at
 	gap.y = 0
-	var rr := a.radius + 0.42
+	if gap.length_squared() < 7.84:
+		var extension := smoothstep(0.0, 0.16, a.reach_hold)
+		if a.type == "wolf":
+			_forequarters(a, at, Vector3(sin(a.yaw), 0, cos(a.yaw)), lerpf(0.94, 0.87, extension), 0.42)
+		elif a.type == "froststag":
+			_forequarters(a, at, Vector3(sin(a.yaw), 0, cos(a.yaw)), lerpf(0.75, 1.08, extension), 0.48)
+		gap = a.pos - at
+		gap.y = 0.0
+	var rr := a.radius + PlayerSystem.RADIUS + 0.02
 	if gap.length_squared() >= rr * rr:
 		return
 	var d := gap.length()

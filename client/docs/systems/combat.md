@@ -248,8 +248,6 @@ hp, poise, timings and outcomes are the web's, and the tests above still hold.
   that tumble and rest), a paper sprite bursts into fluttering pages, mud slumps flat and throws clods, a wisp scatters
   embers. Defeated rogues slide on with the blow (or drop from broom height) and shrink to the ground in motes. A
   taken foe is not in `combat.dying`; its node is back in the pool within 3 s. Nothing gory: bodies fade into light.
-- The wolf's bite is checked from the end of its lunge's recovery (0.7 s) for the leap's length + 0.1 s, as on the
-  web (`types.js` wolf: the bite runs in `think`, after `stepAttack` lets go).
 
 ## Numbers carried over
 
@@ -338,7 +336,17 @@ A windup owns its warning through `Foe.attack_id`. The reusable warning slots in
 when the attack starts. The 24 slots are independent of cosmetic hits. Release follows firing, interruption,
 replacement, dormancy or death. Timings come from the attack clock. A short blocked charge still gets a disc.
 
-- Wolf bites resolve during the leap. The bat commits to its dive and can drain mana only on damage.
+- A wolf commits to the position at the start of the tell. Time the 0.40 s crouch in the clip so it
+  leaves the ground at release, and scale the aerial part by the drag-limited distance to the paws.
+  Check the bite during flight, before the recovery consumes the frame. An interruption cancels it.
+  The bat folds upward after its low pass. A wall interrupts the dive and only damage can drain mana.
+- A horizontal capsule along the spine keeps galloping wolves and stags off the player. Its front
+  clearance follows the pose, including the landing. The contact keeps the tangent, sweeps the creature
+  against scenery and leaves the player and camera alone. A stag pulls up after a successful charge.
+  To inspect actual skinned vertices with attached ornaments, use the take command below with
+  `--take=res://tools/audit/melee_fit.gd` and `--battle-view=wolf`, `charge` or `moth`. The last frame
+  reports overlaps inside a 29 cm radius, 3–168 cm above the feet. This checks the central body under
+  controlled conditions. Loose sleeves, hats, moving players and other terrain need separate checks.
 - The snake faces its marked sector for a 0.75 s windup. Interrupting the snap removes the hit.
 - The frost stag telegraphs a route using the same cylinder sweep as its charge. A head-on wall hit
   gives 0.82 s stun and at least 1.35 s exposure. Sidestep to lure it into masonry.
