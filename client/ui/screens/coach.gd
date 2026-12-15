@@ -25,6 +25,7 @@ var done := false
 var fade_t := 0.0
 var _k := 0.0
 var _compact := false
+var _subtitle := false
 var _who := ""
 var _line := ""
 
@@ -57,7 +58,8 @@ func setup(u) -> void:
 func _fill_line() -> void:
 	ln.clear()
 	if _who != "":
-		ln.push_font(MvFonts.display(700, 0.12, 12), 12)
+		var pts := 16 if _subtitle else 12
+		ln.push_font(MvFonts.display(700, 0.12, pts), pts)
 		ln.push_color(T.WINE)
 		ln.add_text(_who)
 		ln.pop()
@@ -65,7 +67,8 @@ func _fill_line() -> void:
 		ln.push_font(MvFonts.body(0.0, 6), 6)
 		ln.add_text("  ")     # margin-right 6u
 		ln.pop()
-	ln.push_font(MvFonts.body(0.03, 13.5), 13.5)
+	var pt := 18.0 if _subtitle else 13.5
+	ln.push_font(MvFonts.body(0.03, pt), pt)
 	ln.add_text(_line)
 	ln.pop()
 
@@ -83,6 +86,7 @@ func set_card(o) -> void:
 		return
 	done = false
 	_compact = o.get("compact", false)
+	_subtitle = o.get("subtitle", false)
 	_who = str(o.get("who", ""))
 	if _who != "" and G.has_text("story.name." + _who):
 		_who = G.t("story.name." + _who)
@@ -112,6 +116,8 @@ func _bottom() -> float:
 
 func _layout() -> void:
 	var full := minf(MAX_W, maxf(240.0, size.x * 0.46)) if _compact else MAX_W
+	if _subtitle:
+		full = clampf(size.x * 0.47, 272.0, 598.0)
 	var inner := full - PAD.x - PAD.z
 	var w := 0.0
 	var y := PAD.y

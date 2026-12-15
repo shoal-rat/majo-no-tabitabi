@@ -73,7 +73,11 @@ static func _vane(_S, B, ok: Callable) -> void:
 		var close := G.t("story.ep1.vaneThree" if B._vane.need == 3 else "story.ep1.vaneFive")
 		await B.say("c_e1_vaneEnd", {"vars": {"lastCount": close}})
 		if ok.call() and B.props.fountain:
-			B.frame_exit(B.props.fountain.global_position, -0.084)
+			# From the clock house a straight line to the fountain goes
+			# through the corner shop. Look along the open side of the lane.
+			var pool: Vector3 = B.props.fountain.global_position
+			var approach := Vector3(3.8, 0, -4.75) if B.P() and B.P().pos.x > pool.x + 14.0 else Vector3.ZERO
+			B.frame_exit(pool + approach, -0.084)
 
 
 ## The fountain: their talk heard through once without interrupting them.
@@ -81,3 +85,8 @@ static func _gossip(_S, B, ok: Callable) -> void:
 	var done: bool = await B.listen_task(ok)
 	if done and ok.call():
 		await B.say("c_e1_gossipEnd")
+		if ok.call():
+			# The edge itself is behind the corner house. Look through
+			# the opening by the water. Keep the actual forest on the compass.
+			var green: Vector3 = B.props.fountain.global_position + Vector3(-15.0, 0, -7.3)
+			B.frame_exit(green, -0.031)

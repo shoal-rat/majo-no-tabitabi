@@ -1385,9 +1385,9 @@ func _process(dt: float) -> void:
 		var quiet := current == "idle" or (current == "move" and _move_v * _ground_k < 0.1 and not busy)
 		# Turning in place drives the walk blend for the feet. Preserve
 		# the conversation on the upper layer through those little steps.
-		var conversing := G.mode == "talk" and pose.attention.is_finite()
+		var conversing: bool = pose.attention.is_finite() and (G.mode == "talk" or pose.style == "")
 		var acting := quiet or (conversing and current == "move" and not busy)
-		if acting and (upper_state == "" or upper_state == "nod") and (G.mode == "talk" or G.mode == "cutscene"):
+		if acting and (upper_state == "" or upper_state == "nod") and (conversing or G.mode == "talk" or G.mode == "cutscene"):
 			gs = "listen"
 		pose.conversation(gs if acting or current == "listen" else "", dt)
 		var settle := (current == "idle" if pose.style == "" else conversing and quiet) and not busy
@@ -1438,7 +1438,8 @@ func _demeanor(dt: float) -> void:
 
 func _fidget(dt: float) -> void:
 	var still := (current == "idle" or (current == "move" and _move_v < 0.05)) and _u < 0.01 and not busy
-	if not still or G.mode == "talk" or (pose and pose.motion and pose.motion.focus.amount > 0.0):
+	if not still or G.mode == "talk" or (pose and pose.attention.is_finite()) \
+			or (pose and pose.motion and pose.motion.focus.amount > 0.0):
 		_idle_t = 0.0
 		return
 	_idle_t += dt

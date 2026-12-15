@@ -71,6 +71,7 @@ func run(t) -> void:
 	r.ok(scene.jar.position.distance_to(Shop.DISH) < 0.001, "same placement on stage restore")
 	await _clock(r, b)
 	await _spring(r, b)
+	await _bystander(r, b)
 	r.inp.sim_release_all()
 	await r.sv.flow.start_journey("new")
 	await r.f(8)
@@ -144,6 +145,56 @@ static func _spring(r, b) -> void:
 	await r.place(p + Vector3(26.0, 0, -10.0))
 	await r.f(20)
 	r.ok(scene._spout_loop == null and run != null and run.stopping, "fade on leaving the street")
+
+
+static func _bystander(r, b) -> void:
+	var centre: Vector3 = b.props.fountain.global_position
+	await r.place(centre + Vector3(4.4, 0, 0))
+	await r.f(11)
+	r.inp.sim_tap("interact")
+	var l = b._listen
+	var heard: bool = await r.until(func(): return l.on and l.t > 0.1, 2.0)
+	r.ok(heard, "the story hotspot still reaches the pool from the street")
+	if not heard:
+		return
+	var c = G.sys("cast")
+	var baker = c.actor(l.BAKER)
+	var gardener = c.actor(l.GARDENER)
+	var card = r.ui.screens.coach
+	r.ok(baker and gardener and baker.pose.speaking and not gardener.pose.speaking, "first line belongs to the baker")
+	r.ok(baker and baker.pose.attention.distance_to(c.pos_of(l.GARDENER) + Vector3.UP * 1.5) < 0.38, "eyes toward the listener")
+	r.ok(card._subtitle and card._line == l.lines[0].text, "street-sized caption and text agree")
+	await r.until(func(): return l.i == 1 and l.t > 0.16, 5.0)
+	r.ok(gardener and gardener.pose.speaking and baker and not baker.pose.speaking, "handover at the next line")
+	await r.place(centre + Vector3(8.7, 0, 0))
+	await r.f(21)
+	r.ok(l.i == 1 and l.t == 0.0 and l.stops == 0, "losing earshot keeps this line")
+	r.ok(gardener and not gardener.pose.attention.is_finite() and not card._subtitle, "clear both the gesture and the caption")
+	await r.place(centre + Vector3(4.4, 0, 0))
+	await r.f(10)
+	r.ok(l.i == 1 and l.t > 0.0 and card._line == l.lines[1].text, "subtitles return from the same sentence")
+	await r.place(centre + Vector3(2.93, 0, -0.08))
+	await r.f(9)
+	r.ok(l.stops == 1 and r.S.dialogue.active, "one greeting for the approach")
+	await r.read(func(): return not r.S.dialogue.active)
+	Engine.time_scale = 3.0
+	await r.wait(8.6)
+	r.ok(l.stop > 0.0 and l.stops == 1 and not r.S.dialogue.active, "standing at 2.93 m never triggers another greeting")
+	r.eq(l.hint, "story.ep1.task.listenBack", "a direction instead of a silent pause")
+	await r.place(centre + Vector3(4.1, 0, -0.1))
+	await r.wait(3.35)
+	r.ok(l.i == 0 and l.t > 0.0 and l.stops == 1, "resume from the top after stepping back")
+	r.inp.sim_tap("cast")
+	r.ok(await r.until(func(): return l.stops == 2 and r.S.dialogue.active, 2.0), "a new disturbance during the opening line")
+	await r.read(func(): return not r.S.dialogue.active)
+	r.ok(await r.until(func(): return not l.on, 44.0), "ambient lines eventually finish")
+	await r.read(func(): return r.step() != "c_e1_gossip")
+	Engine.time_scale = 1.0
+	await r.f(10)
+	r.eq(r.step(), "c_e1_forest", "return to play toward the forest")
+	r.ok(not l.on and not l.greeting and not card.vis, "no caption or deferred greeting")
+	r.ok(baker and gardener and not baker.pose.speaking and not gardener.pose.speaking, "actors at rest")
+	r.ok(c.pos_of(l.GARDENER).distance_to(centre) < 2.6, "no disappearance during the exit shot")
 
 
 static func _lit(scene) -> int:

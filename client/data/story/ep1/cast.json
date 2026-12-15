@@ -44,7 +44,9 @@
   ],
   "hair": 9063210,
   "homes": {
+   "apprentice.c_e1_vane": "c_e1_fountainA",
    "apprentice.c_e1_gossip": "c_e1_fountainA",
+   "apprentice.c_e1_forest": "c_e1_fountainA",
    "*": "c_e1_baker",
    "apprentice.promise": "c_e1_roadA",
    "apprentice.c_e1_roadBread": "c_e1_roadA",
@@ -72,7 +74,9 @@
   ],
   "hair": 14276303,
   "homes": {
+   "apprentice.c_e1_vane": "c_e1_fountainB",
    "apprentice.c_e1_gossip": "c_e1_fountainB",
+   "apprentice.c_e1_forest": "c_e1_fountainB",
    "*": "c_e1_gardener",
    "apprentice.promise": "c_e1_roadB",
    "apprentice.c_e1_roadBread": "c_e1_roadB",

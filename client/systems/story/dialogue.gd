@@ -243,6 +243,12 @@ func _gesture(who: String, act, ctx: Dictionary, text: String) -> void:
 func _accent(who: String, hand: String) -> void:
 	if not cur or cur.aborted or cur.skipped:
 		return
+	stress(who, hand)
+
+
+## Also used by conversations in earshot. Those never own the camera or
+## input, and keep their own short-lived cue instead of a dialogue timer.
+func stress(who: String, hand: String) -> void:
 	var actor = _actor_of(who)
 	if actor and actor.get("pose") and actor.pose.speaking and actor.upper_state in ["", "listen", "talk", "talk_b"]:
 		if actor.upper_state != hand:
@@ -267,31 +273,61 @@ func _turn(ctx: Dictionary, who: String) -> void:
 		var speaking: bool = id == who
 		var listener := str(ctx.partner) if id == "elaina" else "elaina"
 		var focused := listener if speaking or who == "narrator" else who
-		var target = _pos_of(focused)
-		var at = _pos_of(id)
-		if actor.get("pose"):
-			var look := Vector3.INF
-			if target is Vector3 and at is Vector3 and at.distance_squared_to(target) < 225.0:
-				look = Lens.eyes(_actor_of(focused), target)
-			actor.pose.attend(look, speaking)
-		if actor.upper_state in SPEECH and (speaking or actor.upper_state != "listen"):
-			actor.stop("upper", 0.15)
-		if not speaking and actor.upper_state == "" and actor.has("listen"):
-			actor.play("listen", {"layer": "upper", "fade": 0.18})
+		_address(actor, id, focused, speaking)
+
+
+func _address(actor, id: String, focused: String, speaking: bool) -> void:
+	var target = _pos_of(focused)
+	var at = _pos_of(id)
+	if actor.get("pose"):
+		var look := Vector3.INF
+		if target is Vector3 and at is Vector3 and at.distance_squared_to(target) < 225.0:
+			look = Lens.eyes(_actor_of(focused), target)
+		actor.pose.attend(look, speaking)
+	if actor.upper_state in SPEECH and (speaking or actor.upper_state != "listen"):
+		actor.stop("upper", 0.15)
+	if not speaking and actor.upper_state == "" and actor.has("listen"):
+		actor.play("listen", {"layer": "upper", "fade": 0.18})
+
+
+## A local exchange heard in play mode. Both residents are free to
+## turn toward one another rather than toward the player walking by.
+func overhear(speaker: String, other: String, text: String) -> void:
+	var voice = _actor_of(speaker)
+	var listener = _actor_of(other)
+	if listener:
+		_address(listener, other, speaker, false)
+		if listener.has_method("end_reading"):
+			listener.end_reading()
+	if voice:
+		_address(voice, speaker, other, true)
+		if voice.has_method("begin_reading"):
+			voice.begin_reading(text)
+
+
+func leave_pair(a: String, b: String) -> void:
+	for id in [a, b]:
+		if cur and id in cur.get("voices", []):
+			continue
+		_relax(id)
 
 
 func _release(ctx: Dictionary) -> void:
 	for id in ctx.get("voices", []):
-		var actor = _actor_of(id)
-		if not actor:
-			continue
-		if actor.has_method("end_reading"):
-			actor.end_reading()
-		if actor.get("pose"):
-			actor.pose.end_line()
-		if actor.upper_state in SPEECH:
-			actor.stop("upper", 0.18)
+		_relax(id)
 		_set_expr(id, null, null)
+
+
+func _relax(id: String) -> void:
+	var actor = _actor_of(id)
+	if not actor:
+		return
+	if actor.has_method("end_reading"):
+		actor.end_reading()
+	if actor.get("pose"):
+		actor.pose.end_line()
+	if actor.upper_state in SPEECH:
+		actor.stop("upper", 0.18)
 
 
 # ---- camera -------------------------------------------------------------------------------------------------------------

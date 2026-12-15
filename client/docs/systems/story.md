@@ -110,6 +110,14 @@ floor just below the water, a collidable lip and a central post. The stone and w
 one draw before shadows. One spatial ambience fades on the 18 m street and releases its voice
 outside it. Rose bushes flank the scene, without covering the view from the clock-house.
 
+The baker and gardener stay together from the clock-house visit to the forest edge.
+`fountain_listening.gd` runs their conversation in play, including eyelines, handover and
+the occasional speaking accent. Getting too close (under 3 m) or making noise interrupts
+once. A three-second quiet interval can start only beyond 3.12 m and within earshot (7 m).
+Leaving quietly stores the line index, not its half-elapsed timer. Captions, lips and gaze
+are restored together and released on interruption or cancellation. The old 2.93 m loop,
+a second spell and actually proceeding to the forest are in `tests/test_market_lesson.gd`.
+
 ## Finding a missed destination
 
 `systems/quests/search_help.gd` runs on the quest tracker's half-second

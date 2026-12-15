@@ -74,7 +74,7 @@ var _hot: Array = []              # interact handles of the current step
 var _bark_t := 0.0
 var _barked := {}
 var _vane := preload("res://systems/story/client/weathercock.gd").new()
-var _listen := {"on": false, "i": 0, "t": 0.0, "stop": 0.0, "stops": 0, "cast_t": -9.0, "lines": []}
+var _listen := preload("res://systems/story/client/fountain_listening.gd").new()
 var _rests: Array = []
 var _trail := {"on": false, "i": 0, "t": 0.0, "scatter": 0, "regather": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "cast_t": -9.0}
 var _rhythm := {"on": false, "t": 0.0, "n": 0, "good": 0, "period": 0.72}
@@ -216,7 +216,7 @@ func abort() -> void:
 	_wind.on = false
 	_prec.on = false
 	_vane.on = false
-	_listen.on = false
+	_listen.finish(self)
 	_trail.on = false
 	_rhythm.on = false
 	stepped.emit(-1.0)
@@ -226,6 +226,8 @@ func abort() -> void:
 
 
 func live_objective(id: String) -> String:
+	if key == id and id == "c_e1_gossip" and _listen.on:
+		return G.t("story.ep1.task.listen")
 	if key == id and id == "c_e1_vane" and task == "vane":
 		return G.t("story.ep1.task.vane")
 	if key == id and id == "c_e1_herbs" and task == "wind":
@@ -299,7 +301,7 @@ func tick(dt: float) -> void:
 	if _vane.on:
 		_vane.tick(self, dt)
 	if _listen.on:
-		_listen_tick(dt)
+		_listen.tick(self, dt)
 	if _trail.on:
 		_trail_tick(dt)
 
@@ -920,69 +922,24 @@ func vane_task(ok: Callable) -> bool:
 
 func listen_task(ok: Callable) -> bool:
 	task = "listen"
-	var lines: Array = []
-	var raw = G.raw("story.ep1.gossip")
-	for ln in (raw if raw is Array else []):
-		if ln is Dictionary and (str(ln.get("if", "")) == "" or (str(ln.if) == "c_e1_jarBroken" and int(lget("ep1_jars")) > 0)):
-			lines.append(ln)
-	_listen.lines = lines
-	_listen.i = 0
-	_listen.t = 0.0
-	_listen.stop = 0.0
-	_listen.stops = 0
-	_listen.on = true
-	task_card("story.ep1.task.listen")
+	_listen.begin(self)
 	while _listen.on:
-		await get_tree().process_frame
-		if not ok.call():
-			_listen.on = false
+		var dt: float = await stepped
+		if dt < 0.0:
 			return false
-		if float(_listen.stop) > 0.0 and not _listen.get("said", false):
-			_listen["said"] = true
-			await say("c_e1_gossipStop%d" % (int(_listen.stops) % 2))
+		if not ok.call():
+			_listen.finish(self)
+			task = ""
+			coach({})
+			return false
+		if _listen.greeting:
+			await say("c_e1_gossipStop%d" % (_listen.stops % 2))
 			if not ok.call():
 				return false
+			_listen.greeting = false
 	task = ""
 	coach({})
 	return true
-
-
-func _listen_tick(dt: float) -> void:
-	var p = P()
-	var f = place("c_e1_fountain")
-	if p == null:
-		return
-	var d := Vector2(p.pos.x - f.x, p.pos.z - f.z).length()
-	if float(_listen.stop) > 0.0:
-		# they stopped: they start again from the top once she has stood back a few seconds
-		if d > 2.6 and not hurrying() and not S.dialogue.active:
-			_listen.stop = float(_listen.stop) - dt
-			if float(_listen.stop) <= 0.0:
-				_listen.i = 0
-				_listen.t = 0.0
-				_listen["said"] = false
-		return
-	var rude := d < 3.0 or (d < 9.0 and hurrying()) or (_clock - float(_listen.cast_t) < 0.2 and d < 12.0)
-	if rude and int(_listen.i) > 0:
-		_listen.stop = 3.0
-		_listen.stops = int(_listen.stops) + 1
-		_listen["said"] = false
-		coach({"task": G.t("story.ep1.task.listen")})
-		return
-	if d > 7.0:
-		coach({"task": G.t("story.ep1.task.listen")})
-		return
-	var lines: Array = _listen.lines
-	var i := int(_listen.i)
-	if i >= lines.size():
-		_listen.on = false
-		return
-	if float(_listen.t) <= 0.0:
-		coach({"who": str(lines[i].who), "line": str(lines[i].text), "task": G.t("story.ep1.task.listen")})
-	_listen.t = float(_listen.t) + dt
-	if float(_listen.t) > 1.8 + str(lines[i].text).length() * 0.1:
-		_listen.i = i + 1
-		_listen.t = 0.0
 
 
 # ---- ep1-03: the butterfly trail ---------------------------------------------------------------------------------------
