@@ -49,6 +49,8 @@ var linen: Laundry
 const Flock := preload("res://systems/story/client/pilgrim_butterflies.gd")
 var cloud: Flock
 var _cloud := {"pos": Vector3.ZERO, "moving": false, "burst": 0.0}
+const Breakfast := preload("res://systems/story/client/cottage_table.gd")
+var breakfast: Breakfast
 var fran_yard: Node3D
 var shed: Node3D
 var spider: Node3D
@@ -116,7 +118,6 @@ func mat(id: String) -> Material:
 		"green": m = Look.toon(Color("5e8f45"), {"surface": "leaf"})
 		"green2": m = Look.toon(Color("7fae58"), {"surface": "leaf"})
 		"leafdark": m = Look.toon(Color("3f6e3a"), {"surface": "leaf"})
-
 		"white": m = Look.toon(Color("f7f4ee"), {"surface": "petal"})
 		"pink": m = Look.toon(Color("d9614f"), {"surface": "petal"})
 		"yellow": m = Look.toon(Color("f1df8a"), {"surface": "petal"})
@@ -247,6 +248,8 @@ func show_for(id: String) -> void:
 		_jar_home()
 	if linen:
 		linen.scene(id, in_ep1)
+	if breakfast:
+		breakfast.stage(id)
 	if cloud:
 		cloud.visible = id in ["c_e1_forest", "c_e1_butterflies"]
 		if cloud.visible:
@@ -281,6 +284,8 @@ func tick(dt: float) -> void:
 		garden.tick(dt, _t)
 	if linen:
 		linen.tick(dt, B.P())
+	if breakfast and breakfast.clock >= 0.0:
+		breakfast.tick(dt)
 	if cloud and cloud.visible:
 		_cloud_tick(dt)
 	if spider and spider.visible:
@@ -813,23 +818,8 @@ func cloud_on(p: Vector3) -> void:
 
 func _build_fran_yard() -> void:
 	fran_yard = _root_at("c_e1_table")
-	box(fran_yard, Vector3(1.4, 0.07, 0.8), "pale", Vector3(0, 0.76, 0))
-	for x in [-0.6, 0.6]:
-		for z in [-0.32, 0.32]:
-			box(fran_yard, Vector3(0.07, 0.74, 0.07), "wood", Vector3(x, 0.37, z))
-	# benches; Fran's (-z, c_e1_tableFran) 12 cm further out than Elaina's: seated at 0.72 m her forearms and hands
-	# went into the table's edge
-	for z in [-0.84, 0.72]:
-		box(fran_yard, Vector3(1.3, 0.06, 0.3), "wood", Vector3(0, 0.45, z))
-	# yesterday's bread, two cups
-	box(fran_yard, Vector3(0.26, 0.1, 0.14), "jar", Vector3(0, 0.84, 0), Vector3(0, 0.3, 0))
-	for x in [-0.4, 0.4]:
-		cyl(fran_yard, 0.04, 0.035, 0.07, "plaster", Vector3(x, 0.835, 0.12))
-	var porch := _root_at("c_e1_porch")
-	box(porch, Vector3(1.6, 0.07, 0.42), "wood", Vector3(0, 0.45, 0))
-	for x in [-0.66, 0.66]:
-		box(porch, Vector3(0.07, 0.44, 0.36), "dark", Vector3(x, 0.22, 0))
-	box(porch, Vector3(1.6, 0.4, 0.06), "wood", Vector3(0, 0.75, -0.2))
+	breakfast = Breakfast.new()
+	breakfast.build(fran_yard, _root_at("c_e1_porch"))
 
 
 func _build_shed() -> void:

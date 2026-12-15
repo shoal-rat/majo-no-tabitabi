@@ -222,6 +222,7 @@ func _start() -> void:
 	book = clean(v.get(JAR))
 	v[JAR] = book
 	props.geckos_reset(book)
+	props.breakfast.take()
 	_wait.resize(TOTAL)
 	_wait.fill(0.0)
 	for i in TOTAL:

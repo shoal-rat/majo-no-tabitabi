@@ -19,6 +19,17 @@ sends the animal to the base. The movable cover belongs to craft, with its own k
 uncovered gecko steps off the plank's footprint. `tests/test_gecko_hunt.gd` uses real save and continue
 at two catches, at uncovering, and at four catches. The chapter route also takes the plank last.
 
+The table, stools and porch bench have shaped surfaces and physical tops. At the fourth breakfast an
+empty jar takes the place of the bread. Once lent, it is absent even on reload. Five display copies of
+the caught animals briefly appear when Fran opens the jar. They are never interactive. Leave the line
+as early as desired. A chapter transition clears the performance, including the lid and the copies.
+
+`actors/bench_cloth.gd` derives two corrective shapes from the existing retargeted clips and skin weights.
+Only the coat, lining, dress and their trim on the seated host opt in. Cache the shapes per source mesh.
+Reading from behind a seated speaker does not turn the seat. Resting hands and boots are posed in the
+skeleton modifier. `tests/test_tea_table.gd` samples the deformed cloth against the board, the wrists above
+the lap and both soles on the hillside during `skeleton_updated`, before the engine restores the input pose.
+
 ### A sheet beside the line
 
 The two existing interactions after the butterfly trail take place on the objects in the lines. The
@@ -134,11 +145,12 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   own choice waits in `state.story.ownOutfit` and is worn again on `quest:completed flowers`
   (`restore_own_outfit()`). `--outfit=` wins. After the journey a loaded save wears her own choice.
 - `begin_eclipse()` — the weather system's when it exists (`begin_eclipse()`), else `eclipse.gd`.
-- `dialogue.play(id | lines, {npc, vars, cam, keep_cam, insert, skippable, skip_all})` → awaitable `{id, result, choice,
+- `dialogue.play(id | lines, {npc, vars, cam, keep_cam, insert, narration, skippable, skip_all})` → awaitable `{id, result, choice,
   skipped}`. Scripts are locale arrays `story.dlg.main.<id>` / `story.dlg.side.<id>` of `{who, text, expr?, act?,
   choices?, do?, if?, goto?, label?}`; `dialogue.hook(id, fn(arg, ctx))`, `dialogue.cond(id, fn(arg, ctx) -> bool)`.
   Mode `talk` while it runs (back to `play` after), the camera tries an establishing two-shot before cutting
-  to a portrait on a change of speaker. `camera/conversation.gd` uses each actor's head height, the near-plane
+  to a portrait on a change of speaker. A distant reply or a seated actor facing away can go straight
+  to a solo shot. `narration` may supply an insert on the narrator's own line. `camera/conversation.gd` uses each actor's head height, the near-plane
   sweep, alternate sides and foreground clearance. A non-solid prop can register a marker at face height in
   `dialogue_foreground`. Checked shots hold through consecutive lines. Cuts and the return to play do not
   interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.

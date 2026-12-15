@@ -58,9 +58,12 @@ static func _logs(B, ok: Callable) -> void:
 static func _geckos(B, ok: Callable) -> void:
 	var done: bool = await B.gecko_task(ok)
 	if done and ok.call():
-		await B.say("c_e1_geckosEnd")
+		var table = B.props.breakfast
+		table.bring_back(B.props.geckos)
+		await B.say("c_e1_geckosEnd", {"narration": table.release})
 		if ok.call():
 			B.S.vars().erase(B.Jar.JAR)
+			B.frame_exit(B.place("c_e1_table"), -0.13)
 
 
 ## From the doorway: a gust inside the band, toward the window, lifts the spider out on its thread like a seed.

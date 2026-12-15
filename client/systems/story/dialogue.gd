@@ -307,13 +307,18 @@ func _frame(ctx: Dictionary, who: String) -> void:
 	# Cut to the prop only for the first line. On a blocked lens use the
 	# normal shot, without changing the player's preferred orbit.
 	var inset: Dictionary = ctx.opts.get("insert", {})
-	if ctx.shots == 0 and not inset.is_empty():
+	var narration = ctx.opts.get("narration")
+	var aside: bool = who == "narrator" and narration is Callable and narration.is_valid()
+	if aside:
+		inset = narration.call()
+	if (ctx.shots == 0 or aside) and not inset.is_empty():
 		var view: Vector3 = inset.eye
 		var focus: Vector3 = inset.aim
 		var head := Lens.eyes(P.actor, P.pos)
 		var beam := Geometry3D.get_closest_point_to_segment(head, view, focus)
 		if head.distance_squared_to(beam) > 0.36 and not cam.dialogue_blocked(focus, view):
 			cam.conversation(inset)
+			ctx.framed = ""
 			ctx.shots += 1
 			return
 	if who == "narrator":
@@ -347,8 +352,18 @@ func _frame(ctx: Dictionary, who: String) -> void:
 	for prop: Node3D in cam.cam.get_tree().get_nodes_in_group(&"dialogue_foreground"):
 		if prop.is_visible_in_tree() and prop.global_position.distance_squared_to(a) < 225.0:
 			others.append(prop.global_position)
-	var shot := Lens.compose(cam, a, b, Vector3(sin(P.yaw), 0, cos(P.yaw)),
-		who == "elaina", ctx.shots == 0, _side, others)
+	# At the far end of an errand there may be no viable two-shot. A
+	# reply then needs its own eyeline, particularly when the speaker is
+	# seated facing away from the visitor. Only cut to a live actor.
+	var actor = _actor_of(who) if who != "elaina" and b.is_finite() else null
+	var shot: Dictionary
+	if actor is Node3D and _separate(actor, a, b):
+		others.append(a)
+		var front: Vector3 = actor.get_parent().global_transform.basis.z
+		shot = Lens.compose(cam, b, Vector3.INF, front, true, true, _side, others)
+	else:
+		shot = Lens.compose(cam, a, b, Vector3(sin(P.yaw), 0, cos(P.yaw)),
+			who == "elaina", ctx.shots == 0, _side, others)
 	cam.conversation(shot)
 	if shot.is_empty():
 		return
@@ -358,6 +373,19 @@ func _frame(ctx: Dictionary, who: String) -> void:
 	ctx.partner_shot = ctx.partner
 	ctx.mark_a = a
 	ctx.mark_b = b
+
+
+static func _separate(actor: Node3D, a: Vector3, b: Vector3) -> bool:
+	if not actor.is_visible_in_tree() or not (actor.get_parent() is Node3D):
+		return false
+	var d := a - b
+	d.y = 0.0
+	if d.length_squared() >= 144.0:
+		return true
+	if actor.get("current") in ["sit", "sit_ground"]:
+		var front: Vector3 = actor.get_parent().global_transform.basis.z.normalized()
+		return d.normalized().dot(front) < 0.68
+	return false
 
 
 # ---- run --------------------------------------------------------------------------------------------------------------

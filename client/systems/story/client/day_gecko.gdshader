@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 
 uniform float clock;
 uniform float above_grass;
+uniform bool quiet = false;
 varying vec3 tint;
 
 void vertex() {
@@ -20,6 +21,7 @@ void vertex() {
 		VERTEX *= 1.0 + 1.45 * smoothstep(3.0, 14.0, dist);
 		VERTEX += vec3((0.21 + 0.22 * smoothstep(2.5, 6.0, dist)) * sin(2.8 * t), above_grass + 0.235 + 0.124 * sin(2.1 * t), 0.322 + 0.05 * cos(1.33 * t));
 		tint *= 1.42 + 0.59 * sin(4.0 * t);
+		if (quiet) VERTEX = vec3(0.0);
 	} else {
 		// Flex only behind the hips. Hands and pads stay planted.
 		float tip = smoothstep(0.086, 0.224, -VERTEX.z);

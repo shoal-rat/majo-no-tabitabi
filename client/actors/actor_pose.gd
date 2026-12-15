@@ -397,6 +397,13 @@ func _process_modification_with_delta(dt: float) -> void:
 		if hat.x > 0.0 and _b.head >= 0:
 			_hand_off_brim(sk, _b.armR, _b.foreR, _b.handR)
 			_hand_off_brim(sk, _b.armL, _b.foreL, _b.handL)
+	if seated_grass > 0.001:
+		# One leg is drawn up, the other rests on the back of the heel.
+		_meadow_foot(sk, _b.thighR, _b.kneeR, _b.footR, 0.059)
+		_meadow_foot(sk, _b.thighL, _b.kneeL, _b.footL, 0.076)
+	if seated_lap > 0.001 and _near(sk):
+		_on_lap(sk, true)
+		_on_lap(sk, false)
 	var inv := sk.global_transform.affine_inverse()
 	for side in ["R", "L"]:
 		var r = reach[side]
@@ -779,8 +786,50 @@ func _dialogue_foot(sk: Skeleton3D, thigh: int, knee: int, foot: int, ankle: Tra
 	sk.set_bone_global_pose(foot, planted)
 
 
-## In skeleton space, keep the clip's shoulders, timing and emphasis. The
-## listener's arms hang beside the garment. Only the shy pose meets in front.
+## A slope-aligned sitting pose. Lift each sole out of the turf without
+## rotating the boot or raising the pelvis and both supporting hands.
+var seated_grass := 0.0
+
+
+func _meadow_foot(sk: Skeleton3D, thigh: int, knee: int, foot: int, height: float) -> void:
+	if mini(thigh, mini(knee, foot)) < 0:
+		return
+	var ankle := sk.get_bone_global_pose(foot)
+	var unit := sk.global_transform.basis.y.length()
+	_two_bone(sk, thigh, knee, foot, ankle.origin + Vector3.UP * (height * seated_grass / maxf(unit, 0.001)))
+	var planted := sk.get_bone_global_pose(foot)
+	planted.basis = ankle.basis
+	sk.set_bone_global_pose(foot, planted)
+
+
+## Keep resting palms over the seated pleats. The authored gesture takes
+## over continuously as the speaker raises a hand. Leave reach targets alone.
+var seated_lap := 0.0
+
+
+func _on_lap(sk: Skeleton3D, right: bool) -> void:
+	if (reach.R if right else reach.L) != null:
+		return
+	var arm: int = _b.armR if right else _b.armL
+	var fore: int = _b.foreR if right else _b.foreL
+	var hand: int = _b.handR if right else _b.handL
+	if mini(arm, mini(fore, hand)) < 0:
+		return
+	var hip := _gpos(sk, _b.hips)
+	var k := seated_lap * (1.0 - smoothstep(0.083, 0.205, _gpos(sk, hand).y - hip.y))
+	if k <= 0.001:
+		return
+	var s := -1.0 if right else 1.0
+	var wrist := hip + Vector3(s * 0.116, 0.084 - 0.005 * s + 0.002 * sin(1.7 * _t), 0.183 + 0.009 * s)
+	arm_toward(sk, arm, fore, hand, wrist, Vector3(s * 0.51, -0.83, -0.89), k)
+	var x := Vector3(-s * 0.42, -0.114, 0.91).normalized() * s
+	var y := Vector3(s * 0.21, 1.0, 0.0).slide(x).normalized()
+	var p := sk.get_bone_global_pose(hand)
+	p.basis = p.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), k)
+	sk.set_bone_global_pose(hand, p)
+	relax_hand(sk, right, k, 0.365, 0.52)
+
+
 ## The speaking hand turns palm up as it rises, the other stays at rest.
 func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: float) -> void:
 	var arm: int = _b.armR if right else _b.armL

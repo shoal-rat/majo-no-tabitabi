@@ -26,6 +26,7 @@ func run(t) -> void:
 	var start: Vector3 = r.S.target(r.S.current())
 	await r.place(start + Vector3.RIGHT)
 	r.ok(not r.S.busy and e.hunt == null, "an older save without the jar still offers it at breakfast")
+	r.ok(e.props.breakfast.jar.visible and not e.props.breakfast.dishes.visible, "jar on the table before the task")
 	if await Lesson._start(r, Hunt.STEP, Lesson._task_on(r, "geckos")):
 		await _round_trip(r, e)
 	r.inp.sim_release_all()
@@ -65,7 +66,8 @@ func _take(r, e, kind: String) -> void:
 		if r.g.sys("interact").current:
 			r.inp.sim_tap("interact")
 			await r.f(6)
-			await Lesson._calm(r)
+			if kind != "plank":
+				await Lesson._calm(r)
 	r.ok(not p.geckos[i].free and not p.geckos[i].node.visible, "caught " + kind)
 
 
@@ -73,6 +75,7 @@ func _round_trip(r, e) -> void:
 	var p = e.props
 	var c = r.g.sys("craft")
 	var board := Hunt.index("plank")
+	r.ok(not p.breakfast.jar.visible, "one jar, now with the player")
 	r.ok(r.Q.targets(CHAPTER).is_empty(), "never send her back for the jar")
 	r.ok(is_instance_valid(p.plank) and not p.gecko_free(board), "the covered one cannot be taken")
 	r.ok(p.plank.is_ancestor_of(p.garden._knot), "the handle belongs to the physical board")
@@ -100,6 +103,7 @@ func _round_trip(r, e) -> void:
 	if not await r.until(func(): return e.hunt != null and e.task == "geckos", 2.0):
 		r.ok(false, "resume away from breakfast")
 		return
+	r.ok(not p.breakfast.jar.visible, "no second jar after loading")
 	r.ok(Bookmark.page().main == first.main and Bookmark.page().caught == 2, "same clue and catches")
 	r.ok(not p.geckos[0].free and not p.geckos[1].free and not p.gecko_free(board), "no duplicates or open board")
 	e.request_clue()
@@ -131,6 +135,15 @@ func _round_trip(r, e) -> void:
 	r.ok(e.hunt.book.hint == "plank", "two more catches do not reroll the clue")
 	r.ok(p.geckos.filter(func(g): return g.free).size() == 1, "no respawn")
 	await _take(r, e, "plank")
+	await r.read(func(): return p.breakfast.jar.visible, 12)
+	r.ok(p.breakfast.jar.visible and p.breakfast.exits.size() == 5, "the five are back at Fran's table")
+	await r.read(func(): return p.breakfast.clock >= 0.0, 20)
+	await r.f(32)
+	r.ok(p.breakfast.clock > 0.0 and p.breakfast.lid.position.distance_to(p.breakfast.CAP) > 0.26, "the lid moves only on its line")
+	r.ok(p.breakfast.exits.any(func(n): return n.visible and n.position.length() > 0.23), "the first gecko has reached the tabletop")
 	await r.read(func(): return r.step() != Hunt.STEP, 24)
+	await r.f(6)
+	r.ok(p.breakfast.dishes.visible and not p.breakfast.jar.visible and p.breakfast.clock < 0.0, "a clean table after a quick read")
+	r.ok(p.breakfast.exits.all(func(n): return not n.visible), "no stray animals")
 	r.ok(r.step() == "c_e1_day9" and not r.S.vars().has(Hunt.JAR), "all caught once, next breakfast")
 	r.ok(not e.field_note().has("clue") and not Bookmark.page().has("clue"), "normal bookmark")
