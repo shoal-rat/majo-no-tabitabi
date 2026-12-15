@@ -24,6 +24,7 @@ var vis := false
 var done := false
 var fade_t := 0.0
 var _k := 0.0
+var _compact := false
 var _who := ""
 var _line := ""
 
@@ -81,6 +82,7 @@ func set_card(o) -> void:
 		_paint_done()
 		return
 	done = false
+	_compact = o.get("compact", false)
 	_who = str(o.get("who", ""))
 	if _who != "" and G.has_text("story.name." + _who):
 		_who = G.t("story.name." + _who)
@@ -104,8 +106,13 @@ func _paint_done() -> void:
 	U.style_label(tk_mark, "display", 14 if done else 12, DONE_C if done else T.BRASS2, 700, 0.0, false, 1.0)
 
 
+func _bottom() -> float:
+	return 14.0 if _compact else 66.0
+
+
 func _layout() -> void:
-	var inner := MAX_W - PAD.x - PAD.z
+	var full := minf(MAX_W, maxf(240.0, size.x * 0.46)) if _compact else MAX_W
+	var inner := full - PAD.x - PAD.z
 	var w := 0.0
 	var y := PAD.y
 	var ns := nn.get_minimum_size()
@@ -132,11 +139,11 @@ func _layout() -> void:
 	y += PAD.w
 	if nn.text != "":
 		w = maxf(w, nn.get_minimum_size().x + 30.0)
-	var W := minf(MAX_W, w + PAD.x + PAD.z)
+	var W := minf(full, w + PAD.x + PAD.z)
 	card.size = Vector2(W, y)
 	nn.position = Vector2(W - 10.0 - ns.x, 6)
 	nn.size = ns
-	card.position = Vector2((size.x - W) * 0.5, size.y - 66.0 - y + (1.0 - _k) * 6.0)
+	card.position = Vector2((size.x - W) * 0.5, size.y - _bottom() - y + (1.0 - _k) * 6.0)
 
 
 func update(rdt: float) -> void:
@@ -149,7 +156,7 @@ func update(rdt: float) -> void:
 		_k = move_toward(_k, want, rdt / 0.35)
 		card.visible = _k > 0.0
 		card.modulate.a = _k
-		card.position.y = size.y - 66.0 - card.size.y + (1.0 - _k) * 6.0
+		card.position.y = size.y - _bottom() - card.size.y + (1.0 - _k) * 6.0
 
 
 func gallery(scene: String) -> bool:

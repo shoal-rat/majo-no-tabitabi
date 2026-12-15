@@ -154,7 +154,9 @@ max 560u, centred 66u from the bottom.
 - **Content.** The speaker's name in wine (display 700 12u), then the line (13.5u). Under it the task follows a
   brass ✦, which turns into a green ✓ (#6a7d3a) when done. "n / of" sits in the corner, and the line keeps clear
   of it.
-- **When.** Shown only in play. It fades over .35 s.
+- **When.** Shown only in play. It fades over .35 s. Ordinary travel lessons yield during a fight,
+  lock, cast or guard and return after a quiet interval. Survival and immediate elemental help can use
+  `compact` for a short task at the foot of the screen with no interaction prompt.
 - **API.** `coach({who, line, task, n, of, dur})` shows it; `coach({done: true, hold})` ticks it off; `coach({})`
   hides it.
 

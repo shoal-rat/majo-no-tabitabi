@@ -18,6 +18,11 @@ const GAP := 20.0   # seconds between two cards (tests: --tipGap=n)
 
 const FLIGHT_LESSONS := ["broom_call", "broom_climb", "boost", "empty", "dive", "land", "rings"]
 
+## Lessons tied to a live threat can still offer one line of help.
+## Travel instructions wait until both hands are free.
+const DEFENSE := ["heal", "earthwall", "conduct", "empty"]
+var _danger_t := 0.0
+var _compact := false
 var beats: Array = []
 var s := {"has_flown": false, "play_t": 0.0, "walk_t": 0.0, "broom_t": 0.0, "broom_total": 0.0, "road_t": 0.0, "respawned": false,
 	"look_acc": 0.0, "gap_t": 8.0, "cur": null, "cur_t": 0.0, "skip": null, "scan_t": 0.0, "at": 0.0}
@@ -33,6 +38,8 @@ func setup() -> void:
 		s.has_flown = true
 	)
 	G.on("game:start", func(_e):
+		_danger_t = 0.0
+		_compact = false
 		s.has_flown = false
 		s.broom_total = 0.0
 		s.broom_t = 0.0
@@ -310,12 +317,23 @@ func _busy() -> bool:
 	return w != null and w.get("page_lessons_active") == true
 
 
+func _pressure(dt: float) -> void:
+	var combat = G.sys("combat")
+	var input = G.sys("input")
+	if (combat and (combat.in_combat or combat.lock_target != null)) or (input and
+			(input.held("attack") or input.held("cast") or input.held("guard"))):
+		_danger_t = 1.35
+	else:
+		_danger_t = maxf(0.0, _danger_t - dt)
+
+
 func _process(dt: float) -> void:
 	var sv = G.sys("save")
 	var p = P()
 	if sv == null or not sv.started or p == null or not (dt > 0.0):
 		return
 	if G.mode == "play":
+		_pressure(dt)
 		s.play_t += dt
 		s.walk_t = s.walk_t + dt if p.state == "ground" and p.speed > 1.2 else maxf(0.0, s.walk_t - dt * 0.2)
 		s.broom_t = s.broom_t + dt if p.on_broom else 0.0
@@ -336,18 +354,18 @@ func _process(dt: float) -> void:
 				_mark(b, "known")
 	var cur = s.cur
 	if cur:
-		if _busy() or _flight_paused(cur.id):
+		if _busy() or _flight_paused(cur.id) or (_danger_t > 0.0 and not _compact):
 			var ui = G.sys("ui")
 			if ui:
 				ui.coach({})
 			s.cur = null
-			s.gap_t = 4.0   # a story beat took over: ask again later
+			s.gap_t = 0.6 if _danger_t > 0.0 else 4.0   # ask again after the interruption
 			return
 		s.cur_t += dt
 		if evs.has(cur.id) or (cur.get("check") is Callable and _safe(cur.check)):
 			_close("done")
 			return
-		if s.cur_t >= float(cur.max):
+		if s.cur_t >= (minf(float(cur.max), 6.0) if _compact else float(cur.max)):
 			_close("timeout" if cur.get("check") is Callable or cur.has("ev") else "done")
 		return
 	if not _want() or _busy():
@@ -359,10 +377,11 @@ func _process(dt: float) -> void:
 	for n in beats:
 		if _done(n) or not _after_done(n):
 			continue
-		if n.get("calm", false) and in_combat():
+		if _danger_t > 0.0 and (n.get("calm", false) or n.id not in DEFENSE):
 			continue
 		if not _safe(n.ctx) or _flight_paused(n.id):
 			continue
+		_compact = _danger_t > 0.0
 		s.cur = n
 		s.cur_t = 0.0
 		s.at = alt()
@@ -371,13 +390,17 @@ func _process(dt: float) -> void:
 		var story = G.sys("story")
 		if ui:
 			var task := G.t(k + ".task")
-			ui.coach({"who": G.t("gameplay.tips.who"), "line": G.t(k + ".line"), "task": story.fill(task) if story else task})
+			var words = story.fill(task) if story else task
+			if _compact:
+				ui.coach({"task": words, "compact": true})
+			else:
+				ui.coach({"who": G.t("gameplay.tips.who"), "line": G.t(k + ".line"), "task": words})
 		if s.skip == null:
 			var I = G.sys("interact")
 			if I:
 				# the lowest priority: any real interactable in reach wins the key
 				s.skip = I.add({"get_pos": func(_o): return P().pos + Vector3(0, 1, 0), "radius": 3.0, "priority": -10, "broom": true,
-					"enabled": func(): return s.cur != null, "prompt": func(): return G.t("gameplay.tips.skip"),
+					"enabled": func(): return s.cur != null and not _compact and _danger_t <= 0.0, "prompt": func(): return G.t("gameplay.tips.skip"),
 					"on_interact": func(): _close("skip")})
 		return
 
