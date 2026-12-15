@@ -202,6 +202,52 @@ func _ride() -> void:
 	t.ok(p.on_broom and not p.broom.braking and p.broom.settle == 0.0 and p.pos.y > o.y + 3.0, "climb input interrupts the approach")
 
 
+func _low_flight() -> void:
+	await _place(Vector3(38, 6, 48), false)
+	p.mana = 100.0
+	p.mount_broom()
+	p.broom.speed = 26.0
+	p.broom.vy = -9.0
+	inp.sim_move(0, 1)
+	inp.sim_down("descend")
+	inp.sim_down("sprint")
+	await _ticks(71)
+	t.ok(p.on_broom and p.broom.boosting and p.broom.speed > 20.0, "boost and descend keep the broom out in a low pass")
+	t.ok(p.pos.y - o.y > 2.0 and p.pos.y - o.y < 3.2 and p.broom.settle == 0.0, "the pass follows dry land without a touchdown")
+	inp.sim_tap("broom")
+	await _ticks(5)
+	t.ok(p.broom.braking and p.on_broom, "explicit landing still brakes through held boost")
+	await _ticks(78)
+	t.ok(not p.on_broom and p.grounded, "explicit dismount takes priority")
+
+	# Two openings: a shallow house lip with space behind, then the
+	# middle of a solid platform where there is no way round.
+	await _place(Vector3(0, 3.8, 16.4), false)
+	p.yaw = 0.0
+	cam.set_behind(p.yaw)
+	cam.pitch = -0.83
+	cam.snap()
+	p.mount_broom()
+	inp.sim_down("jump")
+	var close := INF
+	var crossed := false
+	for k in 85:
+		await t.physics_frame
+		if k > 6:
+			close = minf(close, cam.cam.global_position.distance_to(p.pos + Vector3.UP * 1.16))
+		var at: Vector3 = p.pos - o
+		crossed = crossed or (at.z >= 15.71 and at.y > 4.45 and at.y < 6.24)
+	print("[cues] eave ", p.pos - o, " closest eye ", close)
+	t.ok(not crossed and p.pos.y - o.y > 6.4 and p.pos.z - o.z < 15.7, "rise around the outer lip without passing through it")
+	t.ok(close > 1.45, "rider stays visible under rafters")
+	await _place(Vector3(0, 11.6, 40), false)
+	p.mount_broom()
+	inp.sim_down("jump")
+	await _ticks(46)
+	var under: Vector3 = p.pos - o
+	t.ok(under.y < 12.5 and absf(under.z - 40.0) < 0.05 and absf(under.x) < 0.05, "do not push under a continuous ceiling")
+
+
 func _handoff() -> void:
 	await _place(Vector3(38, 4, 33), false)
 	p.mount_broom()
@@ -306,6 +352,7 @@ func run(runner) -> void:
 	await _touchdown(38.0, -3.475, "stair lip")
 	await _touchdown(0.0, -38.0, "south slope")
 	await _ride()
+	await _low_flight()
 	await _handoff()
 	await _spell()
 	p.actor.pose.modification_processed.disconnect(_sample)

@@ -102,6 +102,15 @@ Optional hooks the player calls when the systems exist: `fx.burst(kind, at, opts
 `ui.toast(key)`, `save.flags() / get_value / set_value / setting / upgrade / ability`,
 `combat.lock_target {pos, height, dead}`, `G.sys("sky")` (else the arena adds plain lighting).
 
+### Low passes and overhangs
+
+Holding boost, forward and descend follows the land instead of starting the automatic brake.
+Release boost to settle, or use the broom toggle near the ground to commit to landing.
+Exhaustion and the deep-water dive still take priority. If a climb hits a ceiling, a short
+wall probe distinguishes a lip with clear space outside from a continuous roof. The broom can
+back out of a lip only while rising. Normal swept movement still checks the head, feet, nose
+and bristles. Releasing climb cancels the assist immediately.
+
 ## Camera — `G.sys("camera")`
 
 `yaw`, `pitch`, `dist`, `forward`; `fov_kick(k)`, `snap()`, `set_behind(player_yaw)`,
@@ -115,6 +124,9 @@ The world streams around this camera, and `snap()` takes effect on the camera's 
 A 0.24 m lens sphere sweeps from the head to the shoulder and then to the desired distance against layer 1.
 Recovery is gradual (2.6/s, 4/s on the broom). A final sweep starts inside the actual capsule so pivot lag,
 the floor clamp and shake cannot push the eye past a close wall. There is no minimum pull-in distance.
+In a free broom orbit just below a roof, a second sweep from lower in the capsule keeps
+the desired eye if the lip only grazes the head sweep. For a deep overhang a clear shot
+under it can replace the collapsed arm, releasing back to the requested pitch over 0.38 s.
 Spell aiming starts at the safe unshaken position. Scripted shots keep their authored eye.
 The floor under the lens is the camera's own ray (+0.35 m). What has no collider (tree crowns, foliage cards, small
 props, a passer-by) thins out by an ordered dither near the lens: the `mv_near` shader global (x on, reaches 1.5 m

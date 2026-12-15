@@ -51,6 +51,7 @@ var rig = null                 # trailer takes (tools/trailer/rig.gd): Callable(
 
 var _pivot := Vector3.ZERO
 var _look := Vector3.ZERO
+var _under_lip := 0.0
 var _snap := true
 var _fov_kick := 0.0
 var _fov := 60.0
@@ -203,6 +204,7 @@ func angle(at: Vector3, o := {}) -> void:
 
 
 func snap() -> void:
+	_under_lip = 0.0
 	_snap = true
 
 
@@ -320,6 +322,40 @@ func _safe_follow(origin: Vector3, eye: Vector3) -> Vector3:
 	if bound < 0.0:
 		bound = _ray(origin, direction, length + LENS_R, _ex) - LENS_R
 	return origin + direction * clampf(bound, 0.0, length)
+
+
+## The ordinary sweep pulls in along the orbit arm. At an overhang it
+## can collapse to the rider's eyes while a clear shot exists just under
+## the rafters. Swing down only under an actual ceiling and blend back to
+## the requested pitch. Neither steering nor the orbit controls are reset.
+func _under_eave(origin: Vector3, raw: Vector3, pos: Vector3, dt: float) -> Vector3:
+	var cramped := pos.distance_squared_to(origin) < 1.95 * 1.95
+	var blocked := cramped and pitch < -0.07 and _ray(origin, Vector3.UP, 1.46, _ex) < 1.45
+	# A sloping lip can skim the top of the sweep for only a few frames.
+	# Hold the orbit if the hip still has a full, clear line to the lens.
+	if blocked:
+		var hip := origin - Vector3.UP * 0.53
+		if _safe_follow(hip, raw).distance_squared_to(raw) < 0.0025:
+			pos = raw
+			blocked = false
+	if not blocked:
+		_under_lip = maxf(0.0, _under_lip - dt / 0.38)
+		if _under_lip == 0.0:
+			return pos
+	var rear := Vector3(sin(_chase_yaw), 0.0, cos(_chase_yaw))
+	var shoulder := Vector3(rear.z, 0.0, -rear.x) * 0.30
+	var low := _safe_follow(origin, origin + rear * 3.86 + shoulder - Vector3.UP * 0.42)
+	if blocked:
+		if low.distance_squared_to(origin) <= maxf(2.25, pos.distance_squared_to(origin)):
+			_under_lip = 0.0
+			return pos
+		_under_lip = 1.0
+	var w := smoothstep(0.0, 1.0, _under_lip)
+	var aim := origin + shoulder + Vector3.UP * 0.045
+	_look = _look.lerp(aim + (aim - low).normalized() * 3.6, w)
+	if w == 1.0:
+		return low
+	return _safe_follow(origin, pos.lerp(low, w))
 
 
 ## The lowest the lens may sit at (x, z): the topmost solid under it (roofs, the land), else the baked height field.
@@ -578,7 +614,12 @@ func _process(rdt: float) -> void:
 	var displaced := pos + impulse
 	if _cine == null:
 		var origin: Vector3 = P.pos + Vector3.UP * (0.55 if swim else 1.16)
+		var orbit := pos
 		pos = _safe_follow(origin, pos)
+		if on_broom and tpos == null and _release_t <= 0.0:
+			pos = _under_eave(origin, orbit, pos, rdt)
+		else:
+			_under_lip = 0.0
 		displaced = pos if impulse.is_zero_approx() else _safe_follow(origin, pos + impulse)
 	cam.global_position = pos
 	if pos.distance_squared_to(_look) > 1e-6:

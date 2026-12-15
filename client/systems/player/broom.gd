@@ -48,6 +48,11 @@ var braking := false
 var settle := 0.0
 var _explicit := false
 var _descent := 0.0
+# A short, swept move away from a wall can clear the lip of an eave.
+# Never give the broom a horizontal shove under an uninterrupted ceiling.
+var _out := Vector3.ZERO
+var _lip := 0.0
+var _probe := 0.0
 var dive_t := 0.0
 var hover_t := 0.0
 var _was_boost := false
@@ -101,6 +106,8 @@ func mount(on_land := false) -> bool:
 	if active:
 		return false
 	active = true
+	_lip = 0.0
+	_probe = 0.0
 	clear_approach()
 	look = 0.0
 	launch = on_land
@@ -202,6 +209,40 @@ static func can_land(height: float, along: float, across: float, surface_y: floa
 	return height >= -0.10 and height < 0.12 and along * along + across * across < 25.0 and surface_y >= floor_limit
 
 
+## Only after a real ceiling contact, look for a wall and a short path
+## around the lip. Require both the exit and the headroom outside to be
+## open. Movement itself still sweeps the rider and the long shaft.
+func _find_edge() -> void:
+	var chest: Vector3 = P.pos + Vector3.UP * 0.92
+	for angle in [0.0, 1.18, -1.18, PI]:
+		var aim := heading + float(angle)
+		var hit: Dictionary = P.ray(chest, chest + Vector3(sin(aim), 0, cos(aim)) * 1.62)
+		if hit.is_empty() or absf(hit.normal.y) > 0.28:
+			continue
+		var outward := Vector3(hit.normal.x, 0.0, hit.normal.z).normalized()
+		var outside := chest + 1.35 * outward
+		if not P.ray(chest, outside, true).is_empty():
+			continue
+		if not P.ray(outside, outside + Vector3.UP * 3.1, true).is_empty():
+			continue
+		# A deeper cornice may clear her head but still catch the nose
+		# or bristles about a metre below. Leave space for both.
+		var near := chest + 0.50 * outward
+		var deep: bool = not P.ray(near, near + Vector3.UP * 1.70, true).is_empty()
+		if deep and not P.ray(outside, outside + 0.94 * outward, true).is_empty():
+			continue
+		_out = outward
+		_lip = 0.58 if deep else 0.34
+		return
+
+
+func _clear_lip(dt: float, velocity: Vector3) -> Vector3:
+	_lip = maxf(0.0, _lip - dt)
+	var along := velocity.dot(_out)
+	var away := 4.35 * smoothstep(0.0, 0.095, _lip)
+	return velocity + _out * maxf(0.0, away - along)
+
+
 ## One flight tick. inp = { mx, my, up, down, boost }. Returns "fly", "landed" or "dive".
 func fly(dt: float, inp: Dictionary) -> String:
 	var k: float = 1.0 + 0.08 * P.upgrade("broom")
@@ -213,7 +254,10 @@ func fly(dt: float, inp: Dictionary) -> String:
 	elif P.mana > 15.0:
 		exhausted = false
 	flight_t += dt
-	if inp.up:
+	# Descend while driving the broom into a low pass. Only release the
+	# boost to brake, or explicitly ask to land. A deep dive stays a dive.
+	var pass_low: bool = inp.boost and inp.my > 0.0 and not exhausted and not _explicit
+	if inp.up or pass_low:
 		clear_approach()
 	# Once the feet are committed a brief key release is fine. Up always aborts.
 	elif not inp.down and not _explicit and settle == 0.0:
@@ -278,6 +322,12 @@ func fly(dt: float, inp: Dictionary) -> String:
 	var rx := -fz
 	var rz := fx
 	P.vel = Vector3(fx * speed + rx * strafe, vy, fz * speed + rz * strafe)
+	_probe = maxf(0.0, _probe - dt)
+	var climbing: bool = inp.up and not inp.down and not exhausted and vy_t > 0.0
+	if not climbing:
+		_lip = 0.0
+	elif _lip > 0.0:
+		P.vel = _clear_lip(dt, P.vel)
 	var before: Vector3 = pos
 	var hit_ceiling: bool = P.move_body(P.vel, 0.0)
 	if P.body.is_on_wall():
@@ -288,6 +338,9 @@ func fly(dt: float, inp: Dictionary) -> String:
 		speed = resolved.x * fx + resolved.z * fz
 		strafe = resolved.x * rx + resolved.z * rz
 	pos = P.pos
+	if hit_ceiling and climbing and _lip <= 0.0 and _probe <= 0.0:
+		_probe = 0.21
+		_find_edge()
 	if hit_ceiling or pos.y > MAX_Y:
 		if pos.y > MAX_Y:
 			P.set_pos(Vector3(pos.x, MAX_Y, pos.z))
@@ -301,7 +354,7 @@ func fly(dt: float, inp: Dictionary) -> String:
 	var gap := pos.y - gy
 	var limit := cos(P.body.floor_max_angle)
 	var landable: bool = not over_water and P.ground_normal.y >= limit and gap < APPROACH and gap >= -0.07
-	if not landable or inp.up:
+	if not landable or inp.up or pass_low:
 		clear_approach()
 	elif flight_t > 0.38:
 		_descent = _descent + dt if inp.down else 0.0
