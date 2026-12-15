@@ -71,6 +71,7 @@ var _bark_t := 0.0
 var _barked := {}
 var _vane := {"on": false, "a": 0.0, "w": 0.0, "hold": 0.0, "count": 0.0, "resets": 0, "in": false, "need": 5.0, "tol": 0.42}
 var _listen := {"on": false, "i": 0, "t": 0.0, "stop": 0.0, "stops": 0, "cast_t": -9.0, "lines": []}
+var _rests: Array = []
 var _trail := {"on": false, "i": 0, "t": 0.0, "scatter": 0, "regather": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "cast_t": -9.0}
 var _rhythm := {"on": false, "t": 0.0, "n": 0, "good": 0, "period": 0.72}
 var _clock := 0.0
@@ -226,6 +227,10 @@ func live_objective(id: String) -> String:
 
 
 func targets(c):
+	# A return trip to the first clearing is especially misleading once
+	# the cloud has long since left it. Track the insects, never the finish.
+	if _trail.on and c.step.id == "c_e1_butterflies" and key == c.step.id:
+		return [props._cloud.pos]
 	if c.step.id == "c_e1_room" and c.step.id == key and props.page_floating():
 		return [props.page.global_position]
 	if props._pin.loose and c.step.id == key:
@@ -435,6 +440,21 @@ func hour(hour_name: String, fade := true) -> void:
 ## The yaw that faces from a point toward another (the cast's convention: +z at 0).
 func face_to(from: Vector3, to: Vector3) -> float:
 	return atan2(to.x - from.x, to.z - from.z)
+
+
+## Cut from conversation to the next subject. Do not pan or bind input
+## after control returns, and leave moving players' bearings untouched.
+func frame_exit(point: Vector3, angle: float) -> void:
+	var p = P()
+	var cam = G.sys("camera")
+	var inp = G.sys("input")
+	if p == null or cam == null or p.on_broom or cam.free_fly or cam.track != null or cam.rig != null:
+		return
+	if inp and (inp.held("forward") or inp.held("back") or inp.held("left") or inp.held("right")):
+		return
+	cam.set_behind(face_to(p.pos, point))
+	cam.pitch = angle
+	cam.snap()
 
 
 ## A wind task: the small wind in her hand (she knows it from the book on; nothing selected yet → wind).
@@ -935,17 +955,22 @@ func trail_task(ok: Callable) -> bool:
 	_trail.t = 1.0
 	_trail.scatter = 0
 	_trail.regather = 0.0
-	var rests: Array = props.trail()
-	if rests.is_empty():
+	_rests = props.trail()
+	if _rests.is_empty():
+		task = ""
 		return true
-	_trail.from = rests[0]
-	_trail.to = rests[0]
+	_trail.from = _rests[0]
+	_trail.to = _rests[0]
 	_trail.on = true
+	# The player may have approached from town, the hill or even behind
+	# the tree. Leave the line looking down the first flight exactly once.
+	if _rests.size() > 1:
+		frame_exit(_rests[1], -0.15)
 	task_card("story.ep1.task.follow")
 	var said := 0
 	while _trail.on:
-		await get_tree().process_frame
-		if not ok.call():
+		var dt: float = await stepped
+		if dt < 0.0 or not ok.call():
 			_trail.on = false
 			return false
 		var sc := int(_trail.scatter)
@@ -963,7 +988,7 @@ func trail_task(ok: Callable) -> bool:
 
 
 func _trail_tick(dt: float) -> void:
-	var rests: Array = props.trail()
+	var rests := _rests
 	var p = P()
 	if p == null or rests.is_empty():
 		return

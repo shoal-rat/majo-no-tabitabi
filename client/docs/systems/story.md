@@ -1,5 +1,14 @@
 # Story: quests, dialogue, cast, scenes, spar, onboarding
 
+### Following the butterflies
+
+The first line cuts back along the first flight if the player is still. Once the cloud leaves, the
+compass and the quest pin follow the group as it moves. No pin is placed at the final clearing.
+Moving slowly, scattering, waiting and the six rests still use the same rules. The wings have a dark
+rim and a scatter of yellow spots. Each pair folds in a shared mesh. There is one draw surface for
+the entire group. `tests/test_butterfly_trail.gd` covers the initial bearing, the mid-flight target
+and cancellation before meeting the teacher.
+
 ### The loose leaf
 
 At the back window, face the books from the middle or step to either shutter for an optional memory.

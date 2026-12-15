@@ -47,10 +47,9 @@ var vane: Node3D
 var vane_arrow: Node3D
 var fountain: Node3D
 var line_set: Node3D
-var cloud: Node3D
-var flies: Array = []           # [Node3D] with wings as children 0 and 1
-var _fly_seed: PackedFloat32Array = PackedFloat32Array()
-var _cloud := {"pos": Vector3.ZERO, "moving": false, "on": false, "perch": null}
+const Flock := preload("res://systems/story/client/pilgrim_butterflies.gd")
+var cloud: Flock
+var _cloud := {"pos": Vector3.ZERO, "moving": false, "burst": 0.0}
 var fran_yard: Node3D
 var shed: Node3D
 var spider: Node3D
@@ -137,11 +136,6 @@ func mat(id: String) -> Material:
 				s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 			m = s
-		"wing", "wing2", "wing3":
-			# the world's toon light (its own ambient: a plain lit material goes black in the wood's shade) and a little
-			# glow of their own, so they read as wings at any hour: brimstone yellow, a pale blue, an orange tip
-			var col := Color("f5dc58") if id == "wing" else (Color("a8c8f8") if id == "wing2" else Color("f4a85e"))
-			m = Look.toon(col, {"surface": "petal", "emission": col, "emission_k": 0.45})
 		"thread":
 			var t := StandardMaterial3D.new()
 			t.albedo_color = Color(0.95, 0.95, 0.95, 0.5)
@@ -252,7 +246,8 @@ func show_for(id: String) -> void:
 		_jar_home()
 	if cloud:
 		cloud.visible = id in ["c_e1_forest", "c_e1_butterflies"]
-		if cloud.visible and not _cloud.on:
+		if cloud.visible:
+			_cloud["burst"] = 0.0
 			var rest: Array = trail()
 			if rest.size():
 				set_cloud(rest[0], false)
@@ -761,38 +756,15 @@ func trail() -> Array:
 
 
 func _build_cloud() -> void:
-	cloud = Node3D.new()
+	cloud = Flock.new()
 	add_child(cloud)
-	var n: int = 9 + int(clampf(float(G.quality.get("density", 1.0)) if G.quality is Dictionary else 1.0, 0.5, 2.0) * 4.0)
-	_fly_seed.resize(n * 4)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 711
-	for i in n:
-		var f := Node3D.new()
-		cloud.add_child(f)
-		var wid: String = ["wing2", "wing", "wing3"][i % 3]
-		for s in [-1.0, 1.0]:
-			var w := Node3D.new()
-			f.add_child(w)
-			# a broad forewing ahead, a smaller hindwing behind: the shape reads as a butterfly, not a scrap
-			for face in [-PI / 2.0, PI / 2.0]:
-				var sw: float = s * (1.0 if face < 0.0 else -1.0)   # the back face's sweep mirrors with its turn
-				var q := quad(w, Vector2(0.12, 0.085), wid, Vector3(s * 0.062, 0, -0.022), Vector3(face, 0, sw * 0.25))
-				q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var h := quad(w, Vector2(0.075, 0.06), wid, Vector3(s * 0.042, 0, 0.04), Vector3(face, 0, -sw * 0.3))
-				h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		flies.append(f)
-		_fly_seed[i * 4] = rng.randf() * TAU
-		_fly_seed[i * 4 + 1] = rng.randf_range(0.4, 1.3)
-		_fly_seed[i * 4 + 2] = rng.randf_range(0.6, 1.4)
-		_fly_seed[i * 4 + 3] = rng.randf_range(-0.3, 0.6)
 	cloud.visible = false
 
 
 func set_cloud(p: Vector3, moving: bool) -> void:
 	_cloud.pos = p
 	_cloud.moving = moving
-	_cloud.on = true
+	cloud.position = p
 
 
 func scatter_fx(p: Vector3) -> void:
@@ -801,20 +773,10 @@ func scatter_fx(p: Vector3) -> void:
 
 
 func _cloud_tick(dt: float) -> void:
-	var c: Vector3 = _cloud.pos
-	var spread := 0.7 + (1.6 if _cloud.moving else 0.0) + float(_cloud.get("burst", 0.0)) * 3.0
-	_cloud["burst"] = maxf(0.0, float(_cloud.get("burst", 0.0)) - dt * 0.8)
-	for i in flies.size():
-		var f: Node3D = flies[i]
-		var ph: float = _fly_seed[i * 4]
-		var sp: float = _fly_seed[i * 4 + 1]
-		var r: float = _fly_seed[i * 4 + 2] * spread
-		var a := ph + _t * sp
-		f.position = c + Vector3(cos(a) * r, _fly_seed[i * 4 + 3] + sin(a * 1.7) * 0.35, sin(a * 0.9) * r)
-		f.rotation.y = -a
-		var flap := sin(_t * (14.0 + sp * 6.0) + ph) * 1.0
-		(f.get_child(0) as Node3D).rotation.z = flap
-		(f.get_child(1) as Node3D).rotation.z = -flap
+	var burst: float = _cloud.get("burst", 0.0)
+	var p = B.P()
+	cloud.fly(_cloud.pos, _cloud.moving, burst, _t, dt, p.pos.distance_to(_cloud.pos) if p else 0.0)
+	_cloud["burst"] = maxf(0.0, burst - dt * 0.8)
 
 
 ## The cloud comes down on Fran at the end of the trail (her hat and fingers).
