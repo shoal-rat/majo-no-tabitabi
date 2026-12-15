@@ -391,7 +391,11 @@ func _sync_view_camera() -> void:
 	_view_cam.cull_mask = c.cull_mask & ~(MIRROR_LIGHT_LAYER | hidden)
 	_view_cam.environment = c.environment
 	# A second draw (e.g. a still capture) may follow the same pose on the next idle tick.
-	if c.attributes == null and c.fov < 45.0 and _portrait_strength > 0.0 and _portrait_frame >= Engine.get_process_frames() - 1:
+	# Compatibility has no physical depth of field. A prop close-up
+	# also mustn't borrow the focus of a head outside its render mask.
+	if _portrait_strength > 0.0 and c.fov < 45.0 and c.attributes == null \
+			and _portrait_frame >= Engine.get_process_frames() - 1 and (c.cull_mask & PlayerSystem.RIDER_LAYER) \
+			and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		_portrait.dof_blur_far_enabled = true
 		_portrait.dof_blur_far_distance = _portrait_depth + 0.62
 		_portrait.dof_blur_far_transition = 3.4

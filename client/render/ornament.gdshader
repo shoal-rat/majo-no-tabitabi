@@ -133,6 +133,19 @@ void fragment() {
 	} else if (stone > 0.5) {
 		ALBEDO = country_rock(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
 	}
+	// The arch and gallery put their metalwork in permanent shadow.
+	// Keep a broad band of sky on the convex edges, a dark reflected
+	// floor underneath and a narrow highlight along the rubbed lip.
+	// Fade the narrow bands before they are smaller than a pixel.
+	if (steel > 0.57 && steel < 0.63) {
+		vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
+		float eye = 1.0 - smoothstep(5.5, 23.0, length(VERTEX));
+		float sky = smoothstep(-0.15, 0.53, r.y);
+		float edge = 1.0 - smoothstep(0.055, 0.175, abs(r.y - 0.58 - 0.19 * r.x));
+		float rim = 1.0 - smoothstep(0.02, 0.15, abs(r.y + 0.62));
+		ALBEDO *= mix(1.0, 0.51 + 0.84 * sky + 0.46 * rim, eye);
+		ALBEDO += vec3(0.78, 0.63, 0.38) * edge * eye;
+	}
 	EMISSION = pigment * lit_glass;
 	ROUGHNESS = 0.83;
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);

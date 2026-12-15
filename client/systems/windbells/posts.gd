@@ -102,8 +102,20 @@ func build(root: Node3D, r: Dictionary) -> void:
 
 func light(i: int, step: int) -> void:
 	for j in _lit[i].size():
+		_lit[i][j].scale = Vector3.ONE
 		_lit[i][j].visible = j == step if i == 0 else step < 3
+	_bells[i].rotation.z = 0.0
 	_bells[i].material_override = _awake if step == 3 else null
+
+
+## Seen across 350 m of water. Briefly catch the light on the
+## existing finial in time with a damped swing of the casting.
+func answer(i: int, t: float) -> void:
+	var star: MeshInstance3D = _lit[i][0]
+	star.visible = t < 1.0
+	var glow := smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.24, 0.91, t))
+	star.scale = Vector3.ONE + Vector3(6.14, 5.61, 6.14) * glow
+	_bells[i].rotation.z = 0.52 * sin(t * PI * 4.0) * (1.0 - t)
 
 
 func ring(i: int) -> void:

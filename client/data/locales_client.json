@@ -543,6 +543,25 @@
   "wind.sea.hint": "沿歪向山里的燕尾旗，绕到背风面走旧石阶",
   "wind.sea.note": "浪沫倒飞上崖，旧驿道却只湿了半边。走到旗子背后，就听得见铃了。",
   "wind.sea.entry": "退雾后，海上亮起一盏孤灯。地图到海岸就画完了。我只好把那座岛画在页边。",
+  "wind.lamp.read": "读门上的铜牌",
+  "wind.lamp.repeat": "再敲两下",
+  "wind.lamp.entry": "灯塔的门环要敲两下，岸上的铃就会答一声。我在地图上把两处连起来，才发现刚才的路走了那么远。\n\n下次来，带一份给两个人的点心吧。",
+  "story.dlg.client.wind_lantern": [
+    {
+      "who": "narrator",
+      "text": "门上钉着一块小铜牌。『到了，请敲两下。雾一起来，岸上的人就看不见你了。』",
+      "do": "knocker:tap"
+    },
+    {
+      "who": "narrator",
+      "text": "我提起黄铜门环。咚，咚。门没开。铜牌上的两颗小玻璃珠却亮了起来。",
+      "do": "knocker:listen"
+    },
+    {
+      "who": "narrator",
+      "text": "叮。隔着一片海，山上的铃回了我一声。……奇怪。我走的时候，那儿明明一个人也没有呀。"
+    }
+  ],
   "story.dlg.client.wind_sea_bell": [
     {
       "who": "narrator",

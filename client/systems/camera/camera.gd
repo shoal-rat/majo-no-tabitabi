@@ -72,6 +72,7 @@ var _high_frame := 0.0
 var _chase_roll := 0.0
 var _lock_w := 0.0
 var _lock_lv := Vector3.ZERO   # the lock-on look direction, eased
+var _cut_rider := false
 var _cine = null               # {from_pos, from_look, to_pos, to_look, t, dur, ease, cur_pos, cur_look}
 var _release_t := 0.0
 var _rel_pos := Vector3.ZERO
@@ -243,7 +244,7 @@ func conversation(shot: Dictionary) -> void:
 	var aim: Vector3 = shot.aim
 	_cine = {"from_pos": eye, "from_look": aim, "to_pos": eye, "to_look": aim, "t": 0.0,
 		"dur": 2.8, "ease": "out", "cur_pos": eye, "cur_look": aim, "done": true, "dialogue_fov": shot.fov,
-		"wide": bool(shot.get("wide", false))}
+		"wide": bool(shot.get("wide", false)), "object_only": bool(shot.get("object_only", false))}
 	_release_t = 0.0
 	_angle_hold = -1.0
 
@@ -288,7 +289,20 @@ func dialogue_blocked(face: Vector3, eye: Vector3) -> bool:
 	return dialogue_eye(face, eye).distance_squared_to(eye) > 0.0009
 
 
+## A cut to a letter, carved plate or small instrument can be closer
+## than the reader. Exclude only the rider layer from this lens. Keep
+## the actor, cloth, accessories and all physics running on the spot.
+func _object_only(on: bool) -> void:
+	if on and not _cut_rider and (cam.cull_mask & PlayerSystem.RIDER_LAYER):
+		cam.cull_mask &= ~PlayerSystem.RIDER_LAYER
+		_cut_rider = true
+	elif not on and _cut_rider:
+		cam.cull_mask |= PlayerSystem.RIDER_LAYER
+		_cut_rider = false
+
+
 func release() -> void:
+	_object_only(false)
 	_angle_hold = -1.0
 	if _cine == null:
 		return
@@ -416,6 +430,7 @@ func _near(mode: int) -> void:
 func _process(rdt: float) -> void:
 	if cam == null:
 		return
+	_object_only(track == null and rig == null and not free_fly and _cine != null and _cine.get("object_only", false))
 	var fdt := _real_dt(rdt)
 	_fx_step(fdt)
 	lens_offset = Vector3.ZERO

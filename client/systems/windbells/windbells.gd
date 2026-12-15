@@ -21,6 +21,7 @@ var _sound_timer := 0.0
 var _source := -1
 var _beat := 0
 var _heard_wind := false
+var answer = preload("res://systems/windbells/answer.gd").new()
 
 var routes: Array = []
 var _save
@@ -60,6 +61,8 @@ func setup() -> void:
 					"enabled": _enabled.bind(i, stop), "prompt": G.t("wind.prompt." + STOPS[stop] if i == POST else "wind.prompt.ring"),
 					"on_interact": _visit.bind(i, stop)})
 	scenery.build(G.world_root, W, routes)
+	if scenery.tower:
+		answer.setup(scenery.tower, routes[SEA].points[2])
 	G.on("game:start", _start)
 	_start(null)
 
@@ -71,6 +74,7 @@ func _start(_event) -> void:
 	_heard_wind = false
 	_source = -1
 	scenery.restore(stage(SEA) == 3, stage(SOUTH) == 3)
+	answer.restore(stage(SEA) == 3, _save and _save.flag(answer.FLAG))
 	for i in routes.size():
 		_art.light(i, stage(i))
 
@@ -180,6 +184,11 @@ func _physics_process(dt: float) -> void:
 	var P = G.sys("player")
 	if not P or P.dead or not P.body:
 		return
+	if answer.active:
+		answer.tick(dt, P.pos)
+		var t: float = answer.flash()
+		if t > 0.0:
+			_art.answer(SEA, t)
 	if G.mode == "talk":
 		scenery.reveal(dt, P.pos)
 		return
@@ -242,6 +251,8 @@ func _visit(i: int, step: int) -> void:
 	if step == 2:
 		_art.ring(i)
 		scenery.awaken(r.id)
+		if i == SEA:
+			answer.open = true
 		P.fx("feathers", r.points[2] + Vector3.UP * 2.5, {"scale": 1.6, "color": Color("ffdf86")})
 		P.sfx("charge_done", 1.0, 0.86 + 0.075 * i)
 		if r.id == "pass":
@@ -377,6 +388,8 @@ func journal() -> Array:
 			body = G.t("wind.law" if n == 0 else "wind.post.letter")
 		else:
 			body = G.t("wind." + id + (".entry" if n == 3 else ".note"))
+		if i == SEA and n == 3 and _save.flag(answer.FLAG):
+			body += "\n\n" + G.t("wind.lamp.entry")
 		body += "\n\n" + _goal(i, n)
 		out.append({"id": "wind_" + id, "title": G.t("wind.title", {"place": _name(i)}), "text": body})
 	if complete():

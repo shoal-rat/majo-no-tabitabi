@@ -353,7 +353,8 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 		var focus: Vector3 = inset.aim
 		var head := Lens.eyes(P.actor, P.pos)
 		var beam := Geometry3D.get_closest_point_to_segment(head, view, focus)
-		if head.distance_squared_to(beam) > 0.36 and not cam.dialogue_blocked(focus, view):
+		var prop_only := aside and bool(inset.get("object_only", false))
+		if (prop_only or head.distance_squared_to(beam) > 0.36) and not cam.dialogue_blocked(focus, view):
 			cam.conversation(inset)
 			ctx.framed = ""
 			ctx.shots += 1

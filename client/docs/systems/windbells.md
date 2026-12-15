@@ -41,6 +41,16 @@ Two red bands and a broken band of lantern glass give a bearing from the arch. T
 
 The outside wall can be climbed. The threshold, lantern cap and gallery rail are separate smooth barriers. A hands-off fall back into the gallery should settle on its floor, 14.32 m above the apron. The follow camera can lift the beginning of a sweep to see past a low rail, provided both parts of the new route to the eye are clear.
 
+After the coast has opened, land on the step or beside it and read the copper plate. The door
+is within reach at 2.64 m on the seaward side. The two hinge strokes trip two small glass lamps,
+0.38 s apart. The reply from the coast cannot arrive faster than the sound would travel both ways
+at 343 m/s. If the reader lingers on the second line, hold the reply until the cut across the water.
+A short swing and a glint on the actual belfry share that return cue. A skip leaves full control
+with the player. A replay uses the ring and sound without moving the camera.
+
+The only persistent addition is `wind_lantern_reply`. It restores the two lamps and the new paragraph
+on the same coastal page. It does not award a stamp or change route, chapter or flight access.
+
 ## Landscape references
 
 - [Étretat, Normandy](https://en.normandie-tourisme.fr/unmissable-sites/etretat/) informed the chalk layers, grass above the arch, cliff path and pale shingle on the waterline.

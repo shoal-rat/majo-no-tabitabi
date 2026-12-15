@@ -204,6 +204,10 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.
   A first-line `insert` ({eye, aim, fov}) can frame a prop. The normal conversation takes over if the lens
   would intersect the world or the player's head. For example, both pinwheel scenes cut to the child's hand.
+  A narrator's cut to a stationary object (`object_only`) can exclude the rider layer
+  from that camera, for example when reading the plate above the lighthouse knocker at arm's length.
+  The world sweep stays active. On the next shot, release, cancellation or skip, the original layer
+  returns. A hidden reader cannot pull focus from the object. Physical focus is disabled on Compatibility.
   `actors/line_reading.gd` articulates the actual filled text on the speaker's five mouth morphs. The optional
   macOS vocabulary refresh is documented in `tools/look/reading.swift`. The shipped lookup is tiny, offline
   and approximate for polyphonic words. No speech synthesis, player recording or change to reading speed.

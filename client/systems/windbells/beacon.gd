@@ -22,6 +22,8 @@ const DECK := 14.32
 const RAIL := 3.56
 const LIGHT := 16.49
 const NEAR := 193.0
+const HINGE := Vector3(0, 1.815, -3.733)
+const PLAQUE := Vector3(0, 2.163, -3.632)
 
 
 static func _radius(h: float) -> float:
@@ -272,11 +274,40 @@ func _door() -> void:
 	block(flap - F * 0.04, Vector3(0.638, 0.129, 0.025), IRON)
 	block(flap - F * 0.086 + U * 0.035, Vector3(0.611, 0.111, 0.035), DARK_GOLD, Basis(R, -0.616), BRASS)
 	var pin := p + U * 1.815 - F * 0.099
-	bead(pin, 0.154, 0.163, GILT, BRASS)
-	hoop(pin - U * 0.174 - F * 0.077, 0.164, 0.027, GILT, axis_basis(F), 24)
-	for j in 8:
-		var d := R * cos(j * PI * 0.25) + U * sin(j * PI * 0.25)
-		beam(pin + d * 0.121 + F * 0.052, pin + d * 0.202 + F * 0.052, 0.042, GILT, BRASS)
+	var along := axis_basis(-F)
+	lathe(pin, PackedVector2Array([Vector2(0.023, -0.07), Vector2(0.124, -0.061),
+		Vector2(0.146, -0.048), Vector2(0.142, -0.027), Vector2(0.116, -0.018),
+		Vector2(0.071, 0.03), Vector2(0.022, 0.04)]), DARK_GOLD, 24, BRASS, along)
+	hoop(pin - F * 0.004, 0.119, 0.009, FLASH, along, 24)
+	hoop(pin - F * 0.023, 0.086, 0.008, GILT, along, 22)
+	lathe(pin - F * 0.041, PackedVector2Array([Vector2(0.081, -0.024),
+		Vector2(0.07, 0.005), Vector2(0.026, 0.036), Vector2(0.001, 0.039)]), PATINA, 20, BRASS, along)
+	# A line of rivets in the blackened return of the escutcheon.
+	for i in 12:
+		var theta := TAU * i / 12.0
+		bead(pin + (R * sin(theta) + U * cos(theta)) * 0.1 - F * 0.013, 0.009, 0.01, GILT, BRASS)
+	# One little light for each tap. The ring turns independently.
+	block(PLAQUE + F * 0.029, Vector3(0.674, 0.216, 0.076), DARK_GOLD, b, BRASS)
+	block(PLAQUE, Vector3(0.63, 0.177, 0.049), GILT, b, BRASS)
+	for s: float in [-1, 1]:
+		var glass := PLAQUE + R * 0.104 * s - F * 0.039
+		hoop(glass, 0.064, 0.011, DARK_GOLD, axis_basis(F), 16)
+		lathe(glass, PackedVector2Array([Vector2(0.056, -0.012), Vector2(0.053, 0.014),
+			Vector2(0.027, 0.031), Vector2(0.001, 0.035)]), NAVY, 18, BRASS, along)
+		hoop(glass - F * 0.009, 0.058, 0.004, FLASH, along, 19)
+		bead(PLAQUE - F * 0.033 + R * s * 0.264, 0.018, 0.018, DARK_GOLD, BRASS)
+		for j in 3:
+			var at := PLAQUE + R * 0.216 * s + U * (j - 1) * 0.037
+			block(at - F * 0.025, Vector3(0.025, 0.013, 0.008), IRON)
+	for j in 12:
+		var d := R * cos(j * PI / 6.0) + U * sin(j * PI / 6.0)
+		var x := d.cross(F)
+		var o := pin + d * 0.109 + F * 0.052
+		var fin := 0.104 if j % 3 == 0 else 0.072
+		var tip := o + d * fin
+		var neck := o + d * 0.026 - F * 0.021
+		for s: float in [-1.0, 1.0]:
+			face(o + x * 0.035 * s, neck, tip, tip + x * s * 0.004, GILT if s > 0 else DARK_GOLD, BRASS)
 	block(p - R * 0.652 - F * 0.039 + U * 1.259, Vector3(0.134, 0.347, 0.108), IRON)
 	bead(p - R * 0.652 - F * 0.165 + U * 1.291, 0.101, 0.099, GILT, BRASS)
 	# Salt-worn threshold and a pair of small lanterns at either shoulder.
@@ -330,6 +361,30 @@ func lintel() -> Shape3D:
 	block(Vector3(0, 1.38, -3.258), Vector3(2.265, 2.56, 0.824), OAK)
 	block(Vector3(0, 2.695, -3.285), Vector3(1.758, 0.889, 0.807), OAK)
 	return build().create_trimesh_shape()
+
+
+func knocker() -> ArrayMesh:
+	hoop(-U * 0.174, 0.164, 0.027, GILT, axis_basis(F), 28)
+	var along := axis_basis(R)
+	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.015, -0.078), Vector2(0.037, -0.068),
+		Vector2(0.037, 0.068), Vector2(0.015, 0.078)]), DARK_GOLD, 16, BRASS, along)
+	for s: float in [-1.0, 1.0]:
+		hoop(R * s * 0.056, 0.036, 0.009, FLASH, along, 12)
+	for t: float in [-0.48, 0.0, 0.48]:
+		var d := R * sin(t) - U * cos(t)
+		var tangent := d.cross(F)
+		var o := d * 0.164 - U * 0.174
+		lathe(o, PackedVector2Array([Vector2(0.025, -0.019), Vector2(0.035, -0.012),
+			Vector2(0.035, 0.012), Vector2(0.025, 0.019)]), DARK_GOLD, 10, BRASS, axis_basis(tangent))
+		bead(o - F * 0.031, 0.015, 0.015, FLASH, BRASS)
+	return build()
+
+
+func jewel() -> ArrayMesh:
+	var along := axis_basis(-F)
+	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.052, 0.004), Vector2(0.049, 0.021),
+		Vector2(0.031, 0.031), Vector2(0.001, 0.038)]), FLASH, 16, LAMP, along)
+	return build()
 
 
 func mark() -> ArrayMesh:

@@ -37,6 +37,7 @@ var snow := 0.0
 var _sign := Vector3.ZERO
 var _lake_live := false
 var doorway: OmniLight3D
+var tower: MeshInstance3D
 var _sky
 
 
@@ -218,7 +219,7 @@ func _farm(p: Vector3) -> void:
 
 
 func _lantern(base: Vector3) -> void:
-	var tower := MeshInstance3D.new()
+	tower = MeshInstance3D.new()
 	tower.name = "TideLantern"
 	tower.mesh = Beacon.new().mark()
 	tower.material_override = W.details.material()
