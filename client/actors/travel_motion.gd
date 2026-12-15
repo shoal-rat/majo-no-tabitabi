@@ -65,6 +65,7 @@ var _age := Vector2.ZERO
 var _step := 0.0
 var _active := false
 var _apprentice := false
+var _wardrobe := ""
 var _fingers: Array[Quaternion] = []
 var _body: Dictionary = {}
 
@@ -163,6 +164,8 @@ func advance(a, dt: float) -> void:
 	if grip > 0.0 or a.current == "broom_dismount":
 		_handoff = 0.38
 	relaxed = 0.0
+	_wardrobe = a.asset_id
+	_apprentice = _wardrobe == "char_elaina_apprentice"
 	_active = (G.mode == "play" or (G.mode == "cutscene" and grip > 0.0)) and not a.pose.climbing
 	if not _active:
 		reset_contacts()
@@ -185,7 +188,6 @@ func advance(a, dt: float) -> void:
 		return
 	mount_time = mount_time + dt if a.current == "broom_mount" else 0.0
 	ride.advance(a, dt)
-	_apprentice = a.asset_id == "char_elaina_apprentice"
 	var moving: bool = a.current == "move" and not a.busy
 	_settling = a.current == "broom_dismount" and ride.landing == 0.0 and a.pose.support > 0.0
 	_arrive = 1.0 if _settling else smoothstep(0.48, 0.94, ride.landing)
@@ -381,6 +383,31 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 	sk.set_bone_global_pose(foot, placed)
 
 
+## A long travelling coat has a purse projecting out to the right,
+## whereas the summer shirt opens at the front. Let the hand settle
+## diagonally in front of those hems instead of straight out to the side.
+## Keep a soft elbow by deriving height from the remaining reach.
+func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
+	var h: Vector3
+	if _wardrobe == "char_elaina":
+		h = Vector3(-0.205, 0.0, 0.157) if right else Vector3(0.225, 0.0, 0.149)
+	elif _wardrobe == "char_elaina_swim_a":
+		h = Vector3(-0.173, 0.0, 0.158) if right else Vector3(0.176, 0.0, 0.162)
+	elif _apprentice:
+		h = Vector3(-0.206, 0.0, 0.114) if right else Vector3(0.204, 0.0, 0.110)
+	else:
+		h = Vector3(-0.185, 0.0, 0.086) if right else Vector3(0.183, 0.0, 0.062)
+	h.z += 0.006 * inhale
+	var reach_xz := Vector2(h.x - shoulder.x, h.z - shoulder.z)
+	# Arm length is 408 mm in each of the supplied player rigs. Leave
+	# room for the wrist to yield to the left sleeve and flared skirt.
+	var length := (0.378 if right else 0.369) - 0.0025 * inhale
+	if _wardrobe == "char_elaina":
+		length = (0.371 if right else 0.362) - 0.0025 * inhale
+	h.y = clampf(shoulder.y - sqrt(maxf(0.0, length * length - reach_xz.length_squared())), -0.035, 0.045)
+	return h
+
+
 func hands(m, sk: Skeleton3D) -> void:
 	if not _active or _weight < 0.001:
 		return
@@ -395,9 +422,10 @@ func hands(m, sk: Skeleton3D) -> void:
 		# A small asymmetry around the satchel. Lower the wrist and let
 		# the fingers hang along the seam when there is nothing to hold.
 		var waist := sk.get_bone_global_pose(b.hips).origin
-		var side := 0.207 if _apprentice else 0.249
-		var target := waist + Vector3(-side - 0.005 * glance, 0.018 + 0.003 * breath, 0.097 + 0.014 * glance)
-		m.arm_toward(sk, b.armR, b.foreR, b.handR, target, Vector3(-0.33, -1.0, -0.86), relaxed)
+		var shoulder := sk.get_bone_global_pose(b.armR).origin - waist
+		var target: Vector3 = waist + resting_wrist(shoulder, true, breath)
+		target += Vector3(-0.004, 0.01, 0.011) * glance
+		m.arm_toward(sk, b.armR, b.foreR, b.handR, target, Vector3(-0.14, -0.32, -1.0), relaxed)
 		_hand(sk, b.handR, Vector3(0.16, 0.11, 1.0), Vector3(0.047, -1.0, 0.15), relaxed)
 	if right:
 		var arm_swing := sk.get_bone_global_pose(b.handR).origin - sk.get_bone_global_pose(b.hips).origin
@@ -449,7 +477,11 @@ func hands(m, sk: Skeleton3D) -> void:
 		# The opposite cuff settles back as the right hand lifts. Its fingers
 		# remain loose and never come up to meet the handle.
 		var p := waist + Vector3(0.19 if _apprentice else 0.214, 0.022 + 0.004 * breath, 0.045 - 0.032 * lift)
-		m.arm_toward(sk, b.armL, b.foreL, b.handL, p, Vector3(0.28, -1.0, -0.84), loose)
+		var shoulder := sk.get_bone_global_pose(b.armL).origin - waist
+		var ease := relaxed / maxf(relaxed + carry, 0.001)
+		p = p.lerp(waist + resting_wrist(shoulder, false, breath), ease)
+		var pole := Vector3(0.28, -1.0, -0.84).lerp(Vector3(0.14, -0.32, -1.0), ease)
+		m.arm_toward(sk, b.armL, b.foreL, b.handL, p, pole, loose)
 		var hand := sk.get_bone_global_pose(b.handL)
 		var x := Vector3(-0.055, -0.99, 0.2 - 0.067 * lift).normalized()
 		var z := Vector3(-0.15, 0.1, 1.0).slide(x).normalized()
@@ -625,4 +657,4 @@ func _grasp(m, sk: Skeleton3D) -> void:
 
 
 func _relax(m, sk: Skeleton3D, k: float, right := false) -> void:
-	m.relax_hand(sk, right, k, 1.0 - 0.58 * strike + 0.08 * breath)
+	m.relax_hand(sk, right, k, 1.0 + 0.11 * relaxed - 0.58 * strike + 0.08 * breath, relaxed)

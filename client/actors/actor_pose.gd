@@ -538,6 +538,9 @@ var _gaze := Vector2.ZERO
 var _conversation := Vector4.ZERO
 var _eyes := Vector2.ZERO
 var _loose: Array[Quaternion] = []
+# Thumb pad lies beside the index, with a shallower arch than a wand grip.
+static var _thumb_rest := [Quaternion.from_euler(Vector3(0.1, 0.46, -0.085)),
+	Quaternion.from_euler(Vector3(0.09, 0.205, -0.13)), Quaternion.from_euler(Vector3(0.03, 0.15, -0.085))]
 const RELAXED := [Vector3(13, 18, 8), Vector3(18, 22, 12), Vector3(22, 28, 14), Vector3(29, 31, 17)]
 var speaking := false
 var _line := false
@@ -655,7 +658,7 @@ func conversation(state: String, dt: float) -> void:
 
 ## An absolute finger pose shared with travel: adding curl to an already bent
 ## imported hand would close the fist and leave just its thumb pointing out.
-func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb := false) -> void:
+func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb := 0.0) -> void:
 	if k < 0.001:
 		return
 	if _loose.is_empty():
@@ -671,8 +674,11 @@ func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb :
 		if bone < 0:
 			continue
 		var q := _loose[i]
-		if i == 0 and tuck_thumb:
-			q = Quaternion.from_euler(Vector3(0.08, 0.31, -0.21))
+		if i < 3 and tuck_thumb > 0.0:
+			if motion:
+				q = q.slerp(_thumb_rest[i], tuck_thumb)
+			elif i == 0:
+				q = Quaternion.from_euler(Vector3(0.08, 0.31, -0.21))
 		if right:
 			q = Quaternion(q.x, -q.y, -q.z, q.w)
 		if i >= 3:
@@ -732,29 +738,27 @@ func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: flo
 	var breath := sin(1.72 * _t + s * 0.64)
 	var side := clampf(cuff_r * 0.8, 0.04, 0.105)
 	var rest := Vector3(s * (0.154 + side), -0.029 - 0.007 * s, 0.063 + 0.012 * s + 0.008 * breath)
-	# The large bell sleeve and satchel sit higher on the right. Start
-	# outside them so the clearance pass need not straighten the arm.
-	var wide := smoothstep(0.075, 0.125, cuff_r) if motion else 0.0
-	# At ease, let gravity take the forearm down. Keep slightly more
-	# room on the bag side. The sleeve pass resolves the final gap.
-	rest += Vector3((0.040 if right else 0.024) * s, 0.035 - 0.015 * s, 0.023) * wide
+	if motion:
+		rest = motion.resting_wrist(a - hip, right, breath) / scale_arm
 	var folded := Vector3(0.064 * s, 0.065 - 0.019 * s, 0.205 - 0.024 * s + 0.005 * breath)
 	var accent := Vector3(s * (0.164 + 0.04 * beat), 0.084 + 0.117 * beat, 0.201 + 0.058 * beat)
 	var offset := rest + (folded - rest) * shy + (accent - rest) * speak
 	var target := hip + offset * scale_arm
 	# Don't let a turned shoulder lock the elbow at full extension.
 	target = a + (target - a).limit_length(0.397 * scale_arm)
-	arm_toward(sk, arm, fore, hand, target, Vector3(0.50 * s, -0.8, -1.0), k)
+	var settle := maxf(0.0, 1.0 - shy - speak) if motion else 0.0
+	var pole := Vector3(0.50 * s, -0.8, -1.0).lerp(Vector3(0.14 * s, -0.32, -1.0), settle)
+	arm_toward(sk, arm, fore, hand, target, pole, k)
 	var wrist := sk.get_bone_global_pose(hand)
 	var along := (wrist.origin - _gpos(sk, fore)).normalized()
 	var down := Vector3(-0.04 * s, -1.0, 0.15)
 	var front := Vector3(-0.29 * s, 0.12 * beat, 1.0)
 	var aim := down.lerp(Vector3(-0.64 * s, -0.55, 0.54), shy).lerp(front, speak)
-	var x := along.slerp(aim.normalized(), 0.52).normalized() * s
+	var x := along.slerp(aim.normalized(), 0.52 + settle * 0.14).normalized() * s
 	var y := Vector3(s, -speak * 0.98, -0.2 * shy).slide(x).normalized()
 	wrist.basis = wrist.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), k)
 	sk.set_bone_global_pose(hand, wrist)
-	relax_hand(sk, right, k, 1.14 + 0.04 * breath - 0.68 * speak, true)
+	relax_hand(sk, right, k, 1.14 + 0.04 * breath - 0.68 * speak, 1.0)
 
 
 # ---- hands off the body --------------------------------------------------------------------------------------------
