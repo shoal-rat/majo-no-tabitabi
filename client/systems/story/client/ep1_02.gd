@@ -65,12 +65,15 @@ static func _herbs(_S, B, ok: Callable) -> void:
 ## The clock-house witch: hold the rooster's beak toward the north hills (wind from the north: she blows from the north
 ## side) while she counts to five; the west breeze swings it back.
 static func _vane(_S, B, ok: Callable) -> void:
-	await B.say("c_e1_vane")
+	await B.say("c_e1_vane", {"insert": B.props.close_up("rooster"), "insert_line": 2})
 	if not ok.call():
 		return
 	var done: bool = await B.vane_task(ok)
 	if done and ok.call():
-		await B.say("c_e1_vaneEnd")
+		var close := G.t("story.ep1.vaneThree" if B._vane.need == 3 else "story.ep1.vaneFive")
+		await B.say("c_e1_vaneEnd", {"vars": {"lastCount": close}})
+		if ok.call() and B.props.fountain:
+			B.frame_exit(B.props.fountain.global_position, -0.084)
 
 
 ## The fountain: their talk heard through once without interrupting them.

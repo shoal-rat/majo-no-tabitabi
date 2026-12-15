@@ -42,7 +42,9 @@ var jar: Node3D
 var _jar := {"mode": "shelf", "t": 0.0, "to": Vector3.ZERO}
 var _mint: Node3D
 var _shards: Node3D
+const Clock := preload("res://systems/story/client/clock_house.gd")
 var vane: Node3D
+var chimes: Array[MeshInstance3D] = []
 var vane_arrow: Node3D
 var fountain: Node3D
 var line_set: Node3D
@@ -246,6 +248,10 @@ func show_for(id: String) -> void:
 		page.visible = true
 	if jar:
 		_jar_home(Q != null and Q.passed("apprentice", "c_e1_herbs"))
+	if vane:
+		var won: bool = Q != null and Q.passed("apprentice", "c_e1_vane")
+		set_vane(PI if won else -PI / 2.0)
+		strike(5 if won else 0)
 	if linen:
 		linen.scene(id, in_ep1)
 	if breakfast:
@@ -502,6 +508,10 @@ func _build_window() -> void:
 
 
 func close_up(subject: String) -> Dictionary:
+	if subject == "rooster" and vane_arrow:
+		var bar := vane_arrow.global_position
+		return {"eye": bar + Vector3(1.46, 0.073, -4.46),
+			"aim": bar + Vector3(0, -0.084, -0.17), "fov": 38.0}
 	if subject == "mint":
 		return {"eye": stall.to_global(Vector3(1.74, 3.393, 0.46)),
 			"aim": jar.global_position + Vector3.UP * 0.26, "fov": 34.0}
@@ -713,31 +723,27 @@ func jar_busy() -> bool:
 func _build_vane() -> void:
 	var h := _place("c_e1_clockHouse")
 	vane = Node3D.new()
+	vane.position = Vector3(h.x, 29.34, 69.64)
 	add_child(vane)
-	# the clock face under the north gable, the vane on the ridge's north end
-	var face := Node3D.new()
-	face.position = Vector3(h.x, 25.3, 69.82)
-	add_child(face)
-	cyl(face, 0.5, 0.5, 0.06, "plaster", Vector3.ZERO, Vector3(PI / 2.0, 0, 0), 16)
-	cyl(face, 0.56, 0.56, 0.04, "dark", Vector3(0, 0, 0.02), Vector3(PI / 2.0, 0, 0), 16)
-	box(face, Vector3(0.04, 0.32, 0.02), "iron", Vector3(0, 0.13, -0.05))
-	box(face, Vector3(0.24, 0.04, 0.02), "iron", Vector3(0.1, 0, -0.05))
-	vane.position = Vector3(h.x, 28.9, 70.6)
-	cyl(vane, 0.03, 0.04, 1.4, "iron", Vector3(0, 0.7, 0))
-	for k in 4:
-		var a := k * PI / 2.0
-		box(vane, Vector3(0.03, 0.03, 0.5), "iron", Vector3(sin(a) * 0.22, 1.0, cos(a) * 0.22), Vector3(0, a, 0))
-	vane_arrow = Node3D.new()
-	vane_arrow.position = Vector3(0, 1.45, 0)
-	vane.add_child(vane_arrow)
-	box(vane_arrow, Vector3(0.03, 0.03, 1.1), "iron", Vector3.ZERO)
-	# the rooster: body, tail plate, head and beak (the beak points +z of the arrow)
-	box(vane_arrow, Vector3(0.03, 0.3, 0.36), "iron", Vector3(0, 0.18, 0.12))
-	box(vane_arrow, Vector3(0.03, 0.34, 0.16), "iron", Vector3(0, 0.26, -0.16), Vector3(0.4, 0, 0))
-	box(vane_arrow, Vector3(0.03, 0.12, 0.1), "iron", Vector3(0, 0.38, 0.3))
-	box(vane_arrow, Vector3(0.03, 0.03, 0.08), "iron", Vector3(0, 0.37, 0.38))
-	box(vane_arrow, Vector3(0.03, 0.1, 0.18), "iron", Vector3(0, 0.0, -0.5))
+	Clock.new().dial(self, Vector3(h.x, 25.3, 69.82))
+	Clock.new().mast(vane)
+	vane_arrow = Clock.new().rooster(vane)
+	var jewels := Clock.new().light()
+	for i in 5:
+		var glow := MeshInstance3D.new()
+		glow.mesh = jewels
+		glow.material_override = vane_arrow.material_override
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		glow.position = Clock.lantern(i)
+		glow.hide()
+		vane.add_child(glow)
+		chimes.append(glow)
 	set_vane(-PI / 2.0)
+
+
+func strike(n: int) -> void:
+	for i in chimes.size():
+		chimes[i].visible = i < n
 
 
 ## yaw of the beak (0 = +z, PI = -z: north).

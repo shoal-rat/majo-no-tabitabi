@@ -69,8 +69,61 @@ func run(t) -> void:
 	r.ok(scene.jar.position.distance_to(Shop.DISH) < 0.001, "the caddy stays on the counter")
 	b.reset(r.step(), true)
 	r.ok(scene.jar.position.distance_to(Shop.DISH) < 0.001, "same placement on stage restore")
+	await _clock(r, b)
 	r.inp.sim_release_all()
 	await r.sv.flow.start_journey("new")
 	await r.f(8)
 	r.ok(scene.jar.position.distance_to(Shop.CADDY) < 0.001, "shelf restocked on another journey")
 	r.sv.started = false
+
+
+static func _clock(r, b) -> void:
+	var scene = b.props
+	var bar: Vector3 = scene.at("vane")
+	var cut: Dictionary = scene.close_up("rooster")
+	r.ok(not r.cam.dialogue_blocked(cut.aim, cut.eye), "see the bird when she points it out")
+	var ground_y: float = b.S.ground(bar.x, bar.z + 0.18, bar.y - 0.11)
+	r.ok(ground_y >= 28.9 and ground_y < bar.y, "attached to the sloping roof")
+	r.ok(r.cam.dialogue_blocked(bar - Vector3(1.0, 0.37, 0), bar + Vector3(1.0, -0.37, 0)),
+		"camera and flight stop at the copper pole")
+	await r.place(Vector3(bar.x, 19.0, bar.z - 8.0))
+	var exam = b._vane
+	exam.begin(b)
+	var origin := bar - Vector3(0, 10.0, 8.0)
+	var dir := (bar - origin).normalized()
+	exam.gust(b, origin, -dir)
+	exam.gust(b, origin, Vector3.UP)
+	r.ok(exam.hold == 0.0, "backwards and vertical spells cannot turn the arrow north")
+	for rate in [20, 60, 120]:
+		exam.begin(b)
+		var dt := 1.0 / float(rate)
+		for beat in 5:
+			exam.gust(b, origin, dir)
+			for i in rate:
+				exam.tick(b, dt)
+			r.ok(absf(exam.count - (beat + 1)) < 0.0001, "seconds track elapsed time at %d Hz" % rate)
+		exam.tick(b, dt)
+		r.ok(exam.last_number == 5 and _lit(scene) == 5, "stop at five at %d Hz" % rate)
+	exam.begin(b)
+	for attempt in 5:
+		exam.gust(b, origin, dir)
+		for i in 121:
+			exam.tick(b, 1.0 / 60.0)
+		r.ok(exam.resets == attempt + 1 and _lit(scene) == 0 and exam.count == 0.0,
+			"breeze %d resets the lamps and count exactly once (resets %d, time %.2f)" % [attempt + 1, exam.resets, exam.count])
+	r.ok(exam.need == 3 and exam.tol >= 0.745, "after five resets the hint and goal both change")
+	exam.on = false
+	await Lesson._vane(r, b)
+	await r.f(9)
+	r.eq(r.step(), "c_e1_gossip", "passed on real wind casts")
+	r.ok(_lit(scene) == 5, "the lights stay on after the exam")
+	b.reset(r.step(), true)
+	r.ok(_lit(scene) == 5, "trial result survives a stage restore")
+
+
+static func _lit(scene) -> int:
+	var lit := 0
+	for jewel in scene.chimes:
+		if jewel.visible:
+			lit += 1
+	return lit

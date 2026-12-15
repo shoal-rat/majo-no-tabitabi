@@ -73,7 +73,7 @@ var _wind := {"on": false, "pos": Vector3.ZERO, "get": Callable(), "a": 3.0, "b"
 var _hot: Array = []              # interact handles of the current step
 var _bark_t := 0.0
 var _barked := {}
-var _vane := {"on": false, "a": 0.0, "w": 0.0, "hold": 0.0, "count": 0.0, "resets": 0, "in": false, "need": 5.0, "tol": 0.42}
+var _vane := preload("res://systems/story/client/weathercock.gd").new()
 var _listen := {"on": false, "i": 0, "t": 0.0, "stop": 0.0, "stops": 0, "cast_t": -9.0, "lines": []}
 var _rests: Array = []
 var _trail := {"on": false, "i": 0, "t": 0.0, "scatter": 0, "regather": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "cast_t": -9.0}
@@ -226,6 +226,8 @@ func abort() -> void:
 
 
 func live_objective(id: String) -> String:
+	if key == id and id == "c_e1_vane" and task == "vane":
+		return G.t("story.ep1.task.vane")
 	if key == id and id == "c_e1_herbs" and task == "wind":
 		return G.t("story.ep1.task.jar")
 	if key == id and id == "c_e1_room":
@@ -243,6 +245,8 @@ func targets(c):
 	# Keep the location on the compass but track the actual prop.
 	if c.step.id == key and key == "c_e1_herbs" and task == "wind" and props.jar:
 		return [props.at("jar")]
+	if c.step.id == key and key == "c_e1_vane" and task == "vane" and props.vane:
+		return [props.at("vane")]
 	if hunt and not hunt.book.is_empty() and key == Jar.STEP and c.step.id == key:
 		return hunt.targets()
 	# A return trip to the first clearing is especially misleading once
@@ -293,7 +297,7 @@ func tick(dt: float) -> void:
 	if key == "c_e1_walkHome":
 		_barks(dt)
 	if _vane.on:
-		_vane_tick(dt)
+		_vane.tick(self, dt)
 	if _listen.on:
 		_listen_tick(dt)
 	if _trail.on:
@@ -858,7 +862,7 @@ func _on_spell(p) -> void:
 	if key == "request" and not S.busy and props.linen and props.linen.catches(at, dir, P()):
 		_lift_linen.call_deferred(session)
 	if _vane.on:
-		_vane_gust(at, dir)
+		_vane.gust(self, at, dir)
 	if _wind.on and _wind.get is Callable and _wind.get.is_valid():
 		var t = _wind.get.call()
 		if not (t is Vector3):
@@ -886,78 +890,30 @@ func _lift_linen(ses: int) -> void:
 # ---- ep1-02: the weathervane (it points into the wind; a gust is wind from where she stands; the west breeze swings it
 # back once her gust has passed) ------------------------------------------------------------------------------------------
 
-const VANE_NORTH := PI         # yaw of the beak toward -z (the hills north of town)
-const VANE_WEST := -PI / 2.0   # the breeze's yaw (from the west: the beak points -x)
-
 func vane_task(ok: Callable) -> bool:
 	task = "vane"
 	ready_wind()
-	_vane.a = VANE_WEST
-	_vane.w = 0.0
-	_vane.hold = 0.0
-	_vane.count = 0.0
-	_vane.resets = 0
-	_vane["in"] = false
-	_vane.need = 5.0
-	_vane.tol = 0.42
-	_vane.on = true
-	task_card("story.ep1.task.vane")
+	_vane.begin(self)
 	var hinted := false
 	while _vane.on:
-		await get_tree().process_frame
+		var dt: float = await stepped
+		if dt < 0.0:
+			return false
 		if not ok.call():
 			_vane.on = false
 			return false
-		if int(_vane.resets) >= 3 and not hinted:
+		if _vane.resets >= 3 and not hinted:
 			hinted = true
 			_vane.on = false
 			await say("c_e1_vaneHint")
 			if not ok.call():
 				return false
 			_vane.on = true
-		if int(_vane.resets) >= 5 and float(_vane.need) > 3.0:
-			_vane.need = 3.0
-			_vane.tol = 0.75
-		if float(_vane.count) >= float(_vane.need):
+		if _vane.count >= _vane.need:
 			_vane.on = false
 	task = ""
 	coach({})
 	return true
-
-
-func _vane_gust(at: Vector3, dir: Vector3) -> void:
-	var piv = props.at("vane")
-	if not (piv is Vector3):
-		return
-	var c: Vector3 = (piv as Vector3) - at
-	var along := c.dot(dir)
-	if along < 0.0 or along > 30.0 or (c - dir * along).length() > 3.0:
-		return
-	# the beak turns into the wind: toward where the gust came from
-	_vane.a = atan2(-dir.x, -dir.z)
-	_vane.hold = 1.1
-	burst(piv, Color("d6f2e6"), 0.35)
-
-
-func _vane_tick(dt: float) -> void:
-	if float(_vane.hold) > 0.0:
-		_vane.hold = float(_vane.hold) - dt
-	else:
-		# the breeze takes it back to the west in about a second and a half
-		var d := wrapf(VANE_WEST - float(_vane.a), -PI, PI)
-		_vane.a = float(_vane.a) + d * minf(1.0, dt * 2.2)
-	props.set_vane(float(_vane.a))
-	var inside := absf(wrapf(float(_vane.a) - VANE_NORTH, -PI, PI)) < float(_vane.tol)
-	if inside:
-		var before := int(_vane.count)
-		_vane.count = float(_vane.count) + dt
-		if int(_vane.count) != before or not _vane["in"]:
-			task_card("story.ep1.task.vane", -1, -1, G.t("story.ep1.count", {"n": str(int(_vane.count) + 1)}))
-	elif _vane["in"]:
-		_vane.count = 0.0
-		_vane.resets = int(_vane.resets) + 1
-		task_card("story.ep1.task.vane")
-	_vane["in"] = inside
 
 
 # ---- ep1-02: listening at the fountain --------------------------------------------------------------------------------

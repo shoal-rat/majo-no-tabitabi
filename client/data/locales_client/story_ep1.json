@@ -137,7 +137,16 @@
  "story.ep1.task.jarBack": "太近会吹碎罐子。往街上退几步。",
  "story.ep1.task.jarAim": "抬头瞄准最上层那只蓝罐。",
  "story.ep1.task.jarReady": "对准蓝罐，送一阵轻风。",
- "story.ep1.task.vane": "让风向鸡的嘴朝着北边的山，站住",
+ "story.ep1.task.vane": "让风向鸡朝北，听钟楼的魔女数数。",
+ "story.ep1.task.vaneSide": "站到钟楼北面，从那里向屋顶吹。",
+ "story.ep1.task.vaneBack": "面朝钟楼，往街上退几步，看清屋顶。",
+ "story.ep1.task.vaneNear": "风吹不到那么远，再靠近钟楼一点。",
+ "story.ep1.task.vaneWind": "换成风魔法，朝屋顶的风向鸡吹。",
+ "story.ep1.task.vaneAim": "抬头瞄准屋顶的风向鸡。",
+ "story.ep1.task.vaneReady": "朝风向鸡吹风，让它迎着你。",
+ "story.ep1.task.vaneLost": "它转回去了。再试试，这次接着吹。",
+ "story.ep1.task.vaneHold": "朝北了。每隔一拍补一阵风。",
+ "story.ep1.task.vaneAgain": "趁它还没转回去，再吹一次。",
  "story.ep1.task.listen": "别打扰他们",
  "story.ep1.task.follow": "跟着金点蝶慢慢走，它们会等你。",
  "story.ep1.task.logs": "把三根木柴捆成一垛",
@@ -185,7 +194,8 @@
  "story.ep1.task.drill": "用风切下做了记号的树枝",
  "story.ep1.weak": "风不够……",
  "story.ep1.strong": "太猛了！",
- "story.ep1.count": "{n}……",
+ "story.ep1.vaneFive": "四、五",
+ "story.ep1.vaneThree": "二、三",
  "story.ep1.day.1": "第一天",
  "story.ep1.day.4": "第四天",
  "story.ep1.day.9": "第九天",
@@ -702,7 +712,7 @@
  "story.dlg.client.c_e1_vaneEnd": [
   {
    "who": "c_e1_clockWitch",
-   "text": "……四、五。站、站住了……"
+   "text": "……{lastCount}。站、站住了……"
   },
   {
    "who": "c_e1_clockWitch",

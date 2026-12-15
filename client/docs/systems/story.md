@@ -83,6 +83,23 @@ the camera. A broken jar tumbles clear of the caster, then the next jar appears 
 For a good cast follow its arc to the felt dish, releasing the camera on the first look or step.
 The passed quest step puts it back on the dish after a reload. See `tests/test_market_lesson.gd`.
 
+### The clock-house
+
+The painted dial shares the town's minute updates. The rooster's tapering copper neck, raised wings
+and curved tail take their cues from [Olde Hope's weathercock](https://oldehope.com/american-antique-rooster-weathervane/)
+and the [curved vanes and arrow on a bantam spinner](https://www.greatoutdoorgoods.co.uk/products/bantam-rooster-copper-verdigris-farmhouse-weathervane).
+From street level the weights would disappear behind the gable. The boot is on the first ridge tile
+and the north star faces the player. The shaft and brass centre have collision. Only the bird turns.
+
+`weathercock.gd` owns the wind lesson. In a 3 m radius and within 30 m, a gust sets the bearing
+for 1.1 seconds. Then the west breeze takes over. A damped presentation angle preserves the original
+0.42-radian tolerance and the five continuous seconds. The lights, notes and count advance together.
+The third reset offers timing advice. The fifth widens the target to 0.75 radians and lowers the
+requirement to three, without counting the same departing gust again. The examiner says the right
+count in both cases. The lights stay on across later visits. The orbit returns to the street toward
+the fountain unless the player is moving. `tests/test_market_lesson.gd` checks the bearing, count,
+wind resets at the assistance threshold and completion on real spells.
+
 ## Finding a missed destination
 
 `systems/quests/search_help.gd` runs on the quest tracker's half-second
