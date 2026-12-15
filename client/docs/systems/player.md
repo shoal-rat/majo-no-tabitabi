@@ -120,6 +120,12 @@ In free broom chase over water the shoulder drops by up to 1.05 m and the boom e
 This leaves room for the reflected hat without changing the steering pitch. The adjustment releases
 between 1.55 and 4.5 m, for steep views, targets and cinematics. Lens clearance uses the local pool level.
 
+In a free orbit on foot, a high look brings the camera up beside the shoulder. Sweep the arm
+along the shallower path first, then construct the view along the original aim. On level ground
+the lens stays at least 0.7 m high. A shortened arm against a wall can still fade the entire rig.
+On a clear flank the upper body and the rim light stay solid even from a metre away. The free
+look, zoom and spell ray stay live throughout. Flight and an active lock keep their own framing.
+
 The world streams around this camera, and `snap()` takes effect on the camera's next frame.
 A 0.24 m lens sphere sweeps from the head to the shoulder and then to the desired distance against layer 1.
 Recovery is gradual (2.6/s, 4/s on the broom). A final sweep starts inside the actual capsule so pivot lag,

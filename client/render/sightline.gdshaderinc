@@ -26,8 +26,13 @@ bool mv_cast_cut(vec3 view_pos, vec2 frag, vec3 base, mat4 inv_view, uint layers
 	offset.y += mv_follow_focus.w > 0.9 ? 0.18 : 0.41;
 	float d = length(offset);
 	if (d >= 1.64) return false;
+	// Looking up over an unobstructed shoulder is intentionally close.
+	// Keep her opaque at the side of the frame. Against a wall the
+	// centre still fades out before the lens reaches the face or hat.
+	float flank = smoothstep(0.40, 0.58, abs(mv_follow_focus.x))
+		* smoothstep(0.27, 0.51, offset.y) * (1.0 - step(0.9, mv_follow_focus.w));
 	float ign = fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715))));
-	return smoothstep(0.90, 1.64, d) <= ign;
+	return smoothstep(0.90, mix(1.64, 1.10, flank), d) <= ign;
 }
 
 bool mv_leaf_cut(vec3 view_pos, vec2 frag, uint layers) {

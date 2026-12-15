@@ -68,6 +68,7 @@ var _angle_hold := -1.0         # an angle() shot holding (s left), -1 = none
 var _idle_look := 0.0
 var _chase_yaw := 0.0
 var _water_frame := 0.0
+var _high_frame := 0.0
 var _chase_roll := 0.0
 var _lock_w := 0.0
 var _lock_lv := Vector3.ZERO   # the lock-on look direction, eased
@@ -548,6 +549,14 @@ func _process(rdt: float) -> void:
 	want += _lock_w * (1.4 + clampf(lock_up * 0.3, 0.0, 3.0))
 	if pitch > 0.1:
 		want *= lerpf(1.0, 0.55, clampf((pitch - 0.1) / 0.8, 0.0, 1.0))
+	# A high reticle should look past her shoulder. On the old circular
+	# boom the lens hit the street by 14 degrees and stayed at ankle
+	# height while the spell, roof and most of her face disappeared.
+	var foot_view := 1.0 if not on_broom and not gliding and not swim and tpos == null else 0.0
+	_high_frame = foot_view if _snap else _damp(_high_frame, foot_view, 10.0, rdt)
+	var high := _high_frame * smoothstep(0.10, 0.745, pitch)
+	var high_arm := lerpf(1.43, 0.924, smoothstep(0.58, 1.04, pitch))
+	want = lerpf(want, minf(want, high_arm), high)
 	target_dist = want
 
 	# ---- desired position ----
@@ -557,7 +566,17 @@ func _process(rdt: float) -> void:
 		_chase_yaw = _chase_yaw + angle_difference(_chase_yaw, yaw) * (1.0 - exp(-(10.0 - 5.0 * drive) * rdt))
 	var pp := pitch * (1.0 - 0.22 * skim)
 	var dir := Vector3(sin(_chase_yaw) * cos(pp), -sin(pp), cos(_chase_yaw) * cos(pp))
-	var sh := 0.28 + 0.42 * shoulder
+	var sight := dir
+	if pitch > 0.08 and _high_frame > 0.001:
+		# Rotate the arm and the view independently. Constrain the boom
+		# before sweeping, never lift a swept lens through a ceiling.
+		var drop := lerpf(0.68, 0.587, smoothstep(0.12, 0.665, pitch)) + 0.118 * shoulder * high
+		var low := maxf(-drop / maxf(0.1, want), dir.y)
+		dir.y = lerpf(dir.y, low, _high_frame)
+		var flat := sqrt(maxf(0.0, 1.0 - dir.y * dir.y))
+		dir.x = sin(_chase_yaw) * flat
+		dir.z = cos(_chase_yaw) * flat
+	var sh := lerpf(0.28 + 0.42 * shoulder, 0.615 + 0.09 * shoulder, high)
 	var base := Vector3(_pivot.x + cos(_chase_yaw) * sh, _pivot.y + 0.12 * shoulder - 1.05 * _water_frame, _pivot.z - sin(_chase_yaw) * sh)
 	# collision: the lens sphere swept against the world's colliders and the land (her capsule excluded): from her head
 	# out to the shoulder, then back to the wanted distance; in fast (never more than LENS_LAG behind), out slowly
@@ -586,7 +605,7 @@ func _process(rdt: float) -> void:
 	if swim or (on_broom and P.world_is_water(pos.x, pos.z)):
 		floor_y = maxf(gy, P.water_surface_at(pos.x, pos.z))
 	pos.y = maxf(pos.y, floor_y + 0.35 + 0.9 * _lock_w * clampf(lock_up / 3.0, 0.0, 1.0))
-	_look = base - dir * 6.0 + Vector3(0, 0.15, 0)
+	_look = base - dir * 6.0 + (dir - sight) * (dist + 6.0) + Vector3(0, 0.15, 0)
 	if on_broom and _cine == null and tpos == null:
 		var lead := 0.105 * drive
 		_look += Vector3(P.vel.x * lead, -0.45 * skim - 0.39 * _water_frame, P.vel.z * lead)
