@@ -70,6 +70,7 @@ func run(t) -> void:
 	b.reset(r.step(), true)
 	r.ok(scene.jar.position.distance_to(Shop.DISH) < 0.001, "same placement on stage restore")
 	await _clock(r, b)
+	await _spring(r, b)
 	r.inp.sim_release_all()
 	await r.sv.flow.start_journey("new")
 	await r.f(8)
@@ -119,6 +120,30 @@ static func _clock(r, b) -> void:
 	r.ok(_lit(scene) == 5, "the lights stay on after the exam")
 	b.reset(r.step(), true)
 	r.ok(_lit(scene) == 5, "trial result survives a stage restore")
+
+
+static func _spring(r, b) -> void:
+	var scene = b.props
+	var p: Vector3 = scene.fountain.global_position
+	await r.place(p + Vector3(3.84, 0, 0))
+	await r.f(21)
+	var run = scene._spout_loop
+	r.ok(run != null and run.bus == "Ambience" and run.pos.distance_to(p) < 1.0, "one local voice at the taps")
+	var lip := p + Vector3(1.54, 0.507, 0)
+	r.ok(r.cam.dialogue_blocked(lip + Vector3.RIGHT, lip), "a solid rim at the neighbours' feet")
+	# Sweep the complete camera sphere, not just its centre.
+	var over: Vector3 = lip + Vector3.UP * (0.12 + r.cam.LENS_R)
+	r.ok(not r.cam.dialogue_blocked(over + Vector3.RIGHT, over), "open above the rim")
+	r.ok(r.cam.dialogue_blocked(p + Vector3(1.0, 1.3, 0), p + Vector3.UP * 1.3), "a solid central pillar")
+	# A previous release allowed walking directly into the column.
+	await r.place(p + Vector3(0.32, 0, -0.13))
+	await r.f(19)
+	r.ok(r.P.pos.y > p.y + 0.37, "standing on stone in the trough")
+	r.ok(r.P.pos.distance_to(p) > 0.59, "an old position is pushed off the shaft")
+	r.ok(scene._spout_loop == run, "approaching does not layer voices")
+	await r.place(p + Vector3(26.0, 0, -10.0))
+	await r.f(20)
+	r.ok(scene._spout_loop == null and run != null and run.stopping, "fade on leaving the street")
 
 
 static func _lit(scene) -> int:

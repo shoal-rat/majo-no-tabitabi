@@ -100,6 +100,16 @@ count in both cases. The lights stay on across later visits. The orbit returns t
 the fountain unless the player is moving. `tests/test_market_lesson.gd` checks the bearing, count,
 wind resets at the assistance threshold and completion on real spells.
 
+### The neighbours' fountain
+
+The low rose stone basin and plantings draw on [Eguisheim](https://monumentum.fr/monument-historique/pa00085418/eguisheim-fontaine-datee-de-1557-situee-devant-lecole-des-filles).
+The ring courses, metal fittings and compact footprint follow the [Fontaine de la Sinne in Riquewihr](https://monumentum.fr/monument-historique/pa00085602/riquewihr-fontaine-de-la-sinne).
+Our swallows bring back a letter. Four curved jets narrow as they fall, and their highlights,
+foam, expanding rings and spray share the same impact points. The hollow octagon has an interior
+floor just below the water, a collidable lip and a central post. The stone and water each occupy
+one draw before shadows. One spatial ambience fades on the 18 m street and releases its voice
+outside it. Rose bushes flank the scene, without covering the view from the clock-house.
+
 ## Finding a missed destination
 
 `systems/quests/search_help.gd` runs on the quest tracker's half-second

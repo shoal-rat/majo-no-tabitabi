@@ -46,7 +46,10 @@ const Clock := preload("res://systems/story/client/clock_house.gd")
 var vane: Node3D
 var chimes: Array[MeshInstance3D] = []
 var vane_arrow: Node3D
+const Spring := preload("res://systems/story/client/fountain.gd")
 var fountain: Node3D
+var _spout_loop
+var _spout_due := 0.0
 var line_set: Node3D
 const Laundry := preload("res://systems/story/client/cottage_linen.gd")
 var linen: Laundry
@@ -280,6 +283,11 @@ func show_for(id: String) -> void:
 func tick(dt: float) -> void:
 	_t += dt
 	_corsage()
+	if fountain:
+		_spout_due -= dt
+		if _spout_due <= 0.0:
+			_spout_due = 0.24
+			_spout_sound()
 	if _pin.stick and _pin.stick.visible:
 		_pin.tick(dt)
 	if page and page.visible and _page.mode != "sill":
@@ -754,15 +762,45 @@ func set_vane(yaw: float) -> void:
 
 func _build_fountain() -> void:
 	fountain = _root_at("c_e1_fountain")
-	cyl(fountain, 1.6, 1.7, 0.55, "stone", Vector3(0, 0.27, 0), Vector3.ZERO, 20)
-	cyl(fountain, 1.42, 1.42, 0.06, "water", Vector3(0, 0.48, 0), Vector3.ZERO, 20)
-	cyl(fountain, 0.2, 0.26, 1.5, "stone", Vector3(0, 0.95, 0), Vector3.ZERO, 10)
-	cyl(fountain, 0.5, 0.25, 0.18, "stone", Vector3(0, 1.72, 0), Vector3.ZERO, 14)
-	cyl(fountain, 0.44, 0.44, 0.04, "water", Vector3(0, 1.8, 0), Vector3.ZERO, 14)
-	# a flower trough on the rim, the Alsatian way
-	box(fountain, Vector3(0.9, 0.22, 0.26), "wood", Vector3(0, 0.66, 1.55))
-	for i in 5:
-		ball(fountain, 0.09, "pink" if i % 2 else "white", Vector3(-0.34 + i * 0.17, 0.82, 1.55))
+	Spring.new().stone(fountain)
+	Spring.new().water(fountain)
+	G.mode_changed.connect(_spout_mode)
+
+
+func _spout_mode(mode: String) -> void:
+	if mode == "title":
+		_silence()
+
+
+func _exit_tree() -> void:
+	_silence()
+
+
+func _silence() -> void:
+	if _spout_loop:
+		_spout_loop.stop(1.6)
+		_spout_loop = null
+
+
+# The same distance curve and Ambience fader as a river, but local to
+# the trough. Do not fetch a stream or allocate a voice from across town.
+func _spout_sound() -> void:
+	if G.mode != "play" and G.mode != "talk" and G.mode != "cutscene":
+		return
+	var p = B.P()
+	if p == null:
+		return
+	var centre := fountain.global_position + Vector3.UP * 0.83
+	var d2 := centre.distance_squared_to(p.pos)
+	if _spout_loop and _spout_loop.dead:
+		_spout_loop = null
+	if d2 > 24.0 * 24.0:
+		_silence()
+	elif d2 < 19.0 * 19.0 and not _spout_loop:
+		var audio = G.sys("audio")
+		if audio and audio.has_asset("amb_river"):
+			_spout_loop = audio.make_loop({"name": "fountain", "ids": ["amb_river"], "vol": 0.258,
+				"range": 18.0, "rate": 1.047}, {"pos": centre, "bus": "amb", "smooth": 3.75})
 
 
 # ---- forest -------------------------------------------------------------------------------------------------------------
