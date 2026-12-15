@@ -377,7 +377,8 @@ func _build_easel() -> void:
 	for x in [-0.42, 0.42]:
 		box(easel, Vector3(0.06, 1.7, 0.06), "wood", Vector3(x, 0.85, 0.0), Vector3(0.12, 0, 0))
 	box(easel, Vector3(0.06, 1.6, 0.06), "wood", Vector3(0, 0.8, -0.32), Vector3(-0.28, 0, 0))
-	box(easel, Vector3(1.0, 0.75, 0.04), "dark", Vector3(0, 1.32, 0.06), Vector3(0.12, 0, 0))
+	var panel := box(easel, Vector3(1.0, 0.75, 0.04), "dark", Vector3(0, 1.32, 0.06), Vector3(0.12, 0, 0))
+	panel.add_to_group(&"dialogue_foreground")
 	box(easel, Vector3(0.7, 0.5, 0.01), "paper", Vector3(0, 1.34, 0.09), Vector3(0.12, 0, 0))
 	easel.visible = false
 

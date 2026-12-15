@@ -229,9 +229,44 @@ func cinematic(pos: Vector3, look: Vector3, dur: float = 1.2, ease_kind: String 
 	await arrived
 
 
+## A dialogue is cut on the line. Never interpolate through a face or a
+## solid door between two safe camera positions. The gradual lens change
+## does not move the camera outside the verified space.
+func conversation(shot: Dictionary) -> void:
+	if shot.is_empty():
+		release()
+		return
+	var eye: Vector3 = shot.eye
+	var aim: Vector3 = shot.aim
+	_cine = {"from_pos": eye, "from_look": aim, "to_pos": eye, "to_look": aim, "t": 0.0,
+		"dur": 2.8, "ease": "out", "cur_pos": eye, "cur_look": aim, "done": true, "dialogue_fov": shot.fov}
+	_release_t = 0.0
+	_angle_hold = -1.0
+
+
+func dialogue_eye(face: Vector3, eye: Vector3) -> Vector3:
+	var safe := _safe_follow(face, eye)
+	var space := safe.distance_to(face)
+	if space < 0.01:
+		return face
+	# Leave an extra handspan for trim protruding from the collision box.
+	var dir := (safe - face) / space
+	var wall := _ray(face, dir, space + 0.43, _ex)
+	return face + dir * clampf(wall - 0.43, 0.0, space)
+
+
+func dialogue_blocked(face: Vector3, eye: Vector3) -> bool:
+	return dialogue_eye(face, eye).distance_squared_to(eye) > 0.0009
+
+
 func release() -> void:
 	_angle_hold = -1.0
 	if _cine == null:
+		return
+	if _cine.has("dialogue_fov"):
+		_cine = null
+		_release_t = 0.0
+		_snap = true
 		return
 	_rel_pos = _cine.cur_pos
 	_rel_look = _cine.cur_look
@@ -511,11 +546,14 @@ func _process(rdt: float) -> void:
 		_fov = maxf(_fov, 60.0 + 8.0 * _lock_w * clampf((lock_up - 2.0) / 4.0, 0.0, 1.0))
 
 	# ---- cinematic blend ----
+	var view_fov := _fov
 	if _cine != null:
 		var c: Dictionary = _cine
 		var cdt := fdt if _angle_hold >= 0.0 else rdt    # an angle() shot flies in on the frame clock (slow beats)
 		c.t = minf(1.0, c.t + (cdt / c.dur if c.dur > 0.0 else 1.0))
 		var e := _ease(c.ease, c.t)
+		if c.has("dialogue_fov"):
+			view_fov = float(c.dialogue_fov) + 1.2 * (1.0 - e)
 		c.cur_pos = (c.from_pos as Vector3).lerp(c.to_pos, e)
 		c.cur_look = (c.from_look as Vector3).lerp(c.to_look, e)
 		pos = c.cur_pos
@@ -549,7 +587,7 @@ func _process(rdt: float) -> void:
 		cam.rotate_object_local(Vector3(0, 0, 1), _chase_roll)
 	lens_offset = displaced - pos
 	cam.global_position = displaced
-	cam.fov = _fov + _punch
+	cam.fov = view_fov + _punch
 	forward = -cam.global_transform.basis.z
 	_snap = false
 

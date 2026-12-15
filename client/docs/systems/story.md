@@ -75,7 +75,11 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
 - `dialogue.play(id | lines, {npc, vars, cam, keep_cam, skippable, skip_all})` → awaitable `{id, result, choice,
   skipped}`. Scripts are locale arrays `story.dlg.main.<id>` / `story.dlg.side.<id>` of `{who, text, expr?, act?,
   choices?, do?, if?, goto?, label?}`; `dialogue.hook(id, fn(arg, ctx))`, `dialogue.cond(id, fn(arg, ctx) -> bool)`.
-  Mode `talk` while it runs (back to `play` after), the camera frames a two-shot / over-the-shoulder.
+  Mode `talk` while it runs (back to `play` after), the camera tries an establishing two-shot before cutting
+  to a portrait on a change of speaker. `camera/conversation.gd` uses each actor's head height, the near-plane
+  sweep, alternate sides and foreground clearance. A non-solid prop can register a marker at face height in
+  `dialogue_foreground`. Checked shots hold through consecutive lines. Cuts and the return to play do not
+  interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.
   Events `dialogue:start {id}`, `dialogue:end {id, result}`.
 - `scenes.star_pos(i)`, `scenes.hoop_pos(i)`, `scenes.burst(pos, color, scale)`, `scenes.shake(amp, dur)`.
 - `spar.active`, `spar.memory` (the recollection), `spar.stats`, `spar.last`, `spar.lessons` (`.active`, `.state`),
