@@ -428,7 +428,13 @@ func apply_quality(q: Dictionary) -> void:
 	env.glow_enabled = bool(q.get("bloom", true)) and RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	post_mat.set_shader_parameter("sharp", float(q.get("sharpen", 0.0)))
 	sun.shadow_enabled = int(q.get("shadow_size", 2048)) > 0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(q.get("shadow_splits", 4)) >= 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var splits := int(q.get("shadow_splits", 4))
+	if splits == 1:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	elif splits >= 4:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	else:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = float(q.get("shadow_distance", 200.0))
 	var vp := get_viewport()
 	if vp and DisplayServer.get_name() != "headless":

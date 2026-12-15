@@ -159,6 +159,8 @@ func configure(settings: Dictionary, stored: bool) -> void:
 		q[key] = false
 	# The sky view owns the scene budget. Keep one scaler and a native HUD.
 	q.web_touch = host != null and host.coarse == true
+	if q.web_touch and tier == "low":
+		preload("res://systems/save/handheld.gd").compact(q)
 	if host and host.bufferWidth != null:
 		q.web_extent = Vector2i(int(host.bufferWidth), int(host.bufferHeight))
 	q.render_scale = 1.0

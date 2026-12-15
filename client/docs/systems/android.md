@@ -26,6 +26,14 @@ tools/test.sh --nosave --only=test_smoke
 - Modals get one UI pointer. Pinching the map cancels the pending pin and zooms at the midpoint. Back dismisses the wheel or current panel and opens pause during play. Leaving the app releases held actions and pauses active play. Backgrounding during gameplay or the pause menu invokes the existing save path. Dialogue and cutscenes keep the normal safe checkpoint rules.
 - The compatibility profile caps only the 3D view at 720, 900 or 1080 lines with an aspect-aware width limit. Text and controls use the window resolution. Tier changes apply on the next load. On Android the default is low at a 30 FPS limit. The optional 60 FPS limit changes live. The simulation stays at 60 physics ticks. Full-screen menus reuse the last 3D frame. Phones keep at most twelve high-detail map tiles because the shared BC1 tiles expand on GLES.
 
+- Low shares one 1024 px, 46 m directional shadow view with touch WebGL. It
+  retains the regular high-detail terrain over every 160 m collider tile
+  and closer, and reduces subdivisions at 168, 336, 672 and 1344 m. Distant
+  grouped trees switch to the same canopy mesh with a 104 m floor plus
+  the group's radius. Meadow flowers keep their seeds, petal count, central
+  discs, magic response and placement. A near petal uses three triangles
+  instead of seven. Other tiers and keyboard/mouse WebGL retain their rules.
+
 On device the tier size is the upper limit. The shared scene scaler measures wall time during
 play and dialogue. It tries smaller render targets under sustained load and restores the original
 pixel budget if two reductions produce no measurable benefit. A change to the frame cap restarts

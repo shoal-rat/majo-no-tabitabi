@@ -51,6 +51,16 @@ func run(runner) -> void:
 		return
 	t.ok(inp.touch and pad != null, "Android input attached")
 	t.ok(g.quality.mobile and g.quality.name == "low" and not g.quality.fsr, "first boot uses phone budgets")
+	var sun = g.sys("sky").sun
+	var w = g.sys("world")
+	t.ok(g.quality.compact_world and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+		and sun.directional_shadow_max_distance == 46.0, "one close shadow pass on the phone preset")
+	t.ok(w.R.lod[0] >= w.R.collider and w.R.tree == 450 and w.canopy.compact and w._distance_mesh.compact,
+		"compact foliage with the same collision surface and tree horizon")
+	var patch = w._grass.get_node("Flowers0_0").multimesh.mesh
+	var full := preload("res://systems/look/look.gd").flower_patch(false)
+	t.ok(patch.surface_get_array_index_len(0) < full.surface_get_array_index_len(0) * 0.63
+		and patch.surface_get_array_len(0) > 500, "keep real cups and leaves under a smaller vertex budget")
 	var adaptive = g.sys("sky")._frame_size
 	t.ok(adaptive and adaptive._cap == 30, "adaptive Android view starts on the battery-friendly target")
 	t.ok(g.sys("save").disabled and g.params.has("nolock"), "test cannot overwrite real saves or grab the pointer")

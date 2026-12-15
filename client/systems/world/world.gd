@@ -203,7 +203,8 @@ var cast_gate := true:
 
 func setup() -> void:
 	var q: Dictionary = G.quality
-	_distance_mesh.compact = q.get("name") == "low" and (q.get("mobile", false) or q.get("web_touch", false))
+	_distance_mesh.compact = q.get("compact_world", false)
+	canopy.compact = _distance_mesh.compact
 	R = (TIERS.get(str(q.get("name", "high")), TIERS["high"]) as Dictionary).duplicate(true)
 	var over = q.get("world")
 	if over is Dictionary:

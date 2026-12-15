@@ -903,7 +903,7 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		var r_in: float = r[2]
 		# the sprays reach past the grass (207 m on high): their own clear zones are picked out to here
 		node.set_meta("reach_flowers", maxf(float(node.get_meta("reach_flowers", 0.0)), r_out + 1.5 * cell + 3.0))
-		var mesh := flower_patch(i > 0)
+		var mesh := flower_patch(i > 0, q.get("compact_world", false))
 		mesh.custom_aabb = AABB(Vector3(-2.0, -200.0, -2.0), Vector3(cell + 4.0, 800.0, cell + 4.0))
 		var m := ShaderMaterial.new()
 		m.shader = shader("grass")
@@ -946,13 +946,18 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 ## (-1..1 across the petal; the centre: 0 apex, 1 rim); CUSTOM2 = the head's centre (spray space), r (0..1 out along the
 ## petal; the centre's rim index). VERTEX = the form (stems, leaves) or the head's centre (petals, centres).
 const FLOWER_RAYS := [8, 5]       # petals per head in the mesh (near, far): a head of fewer petals folds the rest away
-static func flower_patch(distant: bool) -> ArrayMesh:
+static func flower_patch(distant: bool, compact := false) -> ArrayMesh:
 	var stems: Array = [[0.24, 0.4], [0.53, 0.57], [0.75, 0.32]] if distant else [[0.16, 0.4], [0.4, 0.31], [0.63, 0.58], [0.77, 0.71]]
 	var rays: int = FLOWER_RAYS[1 if distant else 0]
 	# Paired shoulders and a scalloped lip. Even the far spray has a
 	# shaped tip. The folds share the shader's species and contact data.
 	var outline: Array = [[0.1, 0.0], [0.72, -0.88], [1.0, 0.0], [0.72, 0.88]] if distant else \
 		[[0.09, 0.0], [0.46, -0.91], [0.81, -0.92], [1.0, -0.36], [1.0, 0.36], [0.81, 0.92], [0.46, 0.91]]
+	# The mobile strip keeps the near spray's species, petal count, hit
+	# response and seeds. Triangulate the cup from the heart instead of
+	# adding a centre rib and a separate edge for every side of each petal.
+	if compact and not distant:
+		outline = [[0.08, 0.0], [0.61, -0.94], [0.97, -0.47], [0.97, 0.47], [0.61, 0.94]]
 	var rim_n := 4 if distant else 7
 	var g := {"pos": [], "c0": [], "c1": [], "c2": [], "idx": []}
 	for j in stems.size():
@@ -979,6 +984,8 @@ static func flower_patch(distant: bool) -> ArrayMesh:
 					_fp_add(g, bl, ctr, [2.0, float(k2), rank, float(o[1])], ctr, float(o[0]))
 				if distant:
 					g.idx.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+				elif compact:
+					g.idx.append_array([first, first+1, first+2, first, first+2, first+3, first, first+3, first+4])
 				else:
 					var rib := _fp_add(g, bl, ctr, [2.0, float(k2), rank, 0.0], ctr, 0.55)
 					for e in outline.size():
