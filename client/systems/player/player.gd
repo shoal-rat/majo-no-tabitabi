@@ -449,6 +449,18 @@ func move_to(p: Vector3) -> void:
 		body.move_and_collide(d)
 
 
+## The support solves just after walking. Put the result in this tick's
+## sample too, or the actor and camera lag a complete lift step behind.
+func ride_surface(rise: float) -> void:
+	move_to(pos + Vector3.UP * rise)
+	_cur_pos.y = pos.y
+	if grounded:
+		ground_y = pos.y
+	if actor is Actor:
+		var dt := maxf(get_physics_process_delta_time(), 0.001)
+		actor.air_velocity.y = clampf((_cur_pos.y - _prev_pos.y) / dt, -24.0, 24.0)
+
+
 ## move_and_slide with the web velocity; returns true when the head hit a ceiling. Near the world's edge the outward
 ## part of v fades (EDGE).
 func move_body(v: Vector3, snap: float) -> bool:

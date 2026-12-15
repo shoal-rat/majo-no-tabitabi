@@ -20,6 +20,9 @@ var daises: Array = []
 # Registry owns the binding. A reactor callback must not retain its own
 # structure through a bound dictionary if the world closes mid-spell.
 var _structures := {}
+const Surface := preload("res://systems/spells/rising_surface.gd")
+var _carrier := Surface.new()
+var _supports := 0
 var _rock_mat: StandardMaterial3D
 var _stone_mat: ShaderMaterial
 var _ice_mat: StandardMaterial3D
@@ -33,6 +36,7 @@ var _compass_mat: ShaderMaterial
 
 func _init(spells) -> void:
 	S = spells
+	S.add_child(_carrier)
 
 
 func _E():
@@ -65,15 +69,25 @@ func _add(e: Dictionary) -> Dictionary:
 		e.t = 0.0
 	if e.get("reactor") != null:
 		_structures[e.reactor.id] = e
+	if e.kind == "pillar" or e.kind == "dais":
+		e.draw_delta = 0.0
+		_supports += 1
+		_carrier.set_physics_process(true)
 	ents.append(e)
 	return e
 
 
-func update(dt: float) -> void:
+func update(dt: float, platforms := false) -> void:
 	for i in range(ents.size() - 1, -1, -1):
 		if i >= ents.size():
 			continue
 		var e: Dictionary = ents[i]
+		if e.kind == "pillar" or e.kind == "dais":
+			if not platforms:
+				Surface.draw(e)
+				continue
+		elif platforms:
+			continue
 		var keep := true
 		match e.kind:
 			"pillar":
@@ -108,6 +122,10 @@ func _dispose(e: Dictionary) -> void:
 	if e.get("disposed", false):
 		return
 	e.disposed = true
+	if e.kind == "pillar" or e.kind == "dais":
+		_supports -= 1
+		if _supports <= 0:
+			_carrier.set_physics_process(false)
 	var E = _E()
 	if e.get("reactor") != null:
 		_structures.erase(e.reactor.id)
@@ -179,6 +197,7 @@ func spawn_pillar(at: Vector3, c: Dictionary) -> Dictionary:
 	var R := 2.4
 	var H := 6.6
 	var gy := _gy(at.x, at.z)
+	var rise := Surface.limit(Vector3(at.x,gy,at.z), R * 0.9, H - 0.6)
 	var root := Node3D.new()
 	root.name = "spell_pillar"
 	var mi := MeshInstance3D.new()
@@ -205,8 +224,8 @@ func spawn_pillar(at: Vector3, c: Dictionary) -> Dictionary:
 	root.position = Vector3(at.x, gy - H, at.z)
 	_parent().add_child(root)
 	var e := {"kind": "pillar", "t": 0.0, "at": Vector3(at.x, gy, at.z), "gy": gy, "R": R, "H": H, "node": root, "body": body,
-		"y": gy - H, "life": 25.0, "dying": -1.0, "hit_done": false, "sink_from": 0.0, "team": c.team, "caster": c.caster,
-		"power": c.power, "stone": mi, "rod": 0.0, "rod_tick": 0.0, "rod_team": "", "rod_src": null}
+		"y": gy - H, "rise": rise, "contact_r": cyl.radius, "life": 25.0, "dying": -1.0, "hit_done": false, "sink_from": 0.0, "team": c.team, "caster": c.caster,
+		"power": c.power, "stone": mi, "vis": mi, "rod": 0.0, "rod_tick": 0.0, "rod_team": "", "rod_src": null}
 	var E = _E()
 	if E:
 		e.reactor = E.register({"owner": null, "kind": "structure", "material": "stone", "conductive": true, "node": root,
@@ -254,14 +273,19 @@ func _tick_pillar(e: Dictionary, dt: float) -> bool:
 	var gy: float = e.gy
 	var at: Vector3 = e.at
 	if e.dying < 0.0:
-		var k := _ease_out_back(clampf(e.t / 0.45, 0.0, 1.0))
-		e.y = gy - H + (H - 0.6) * k
+		var k := Surface.ease(e.t / 0.45)
+		var requested: float = gy + e.rise * k
+		var actual := _carrier.carry(at, e.contact_r, pillar_top(e), requested)
+		if actual < requested - 0.001:
+			e.rise = maxf(0.0, actual - gy)
+		e.y = minf(requested, actual) - H
 		if not e.hit_done and e.t > 0.05:
 			e.hit_done = true
 			var E = _E()
 			if E:
 				var v := Vector3(at.x, gy + 1.0, at.z)
-				var info := {"source": e.caster, "team": e.team, "damage": Book.damage_of("earth", "small"), "heavy": true, "no_ground": true}
+				var info := {"source": e.caster, "team": e.team, "damage": Book.damage_of("earth", "small"), "heavy": true,
+					"no_ground": true, "no_heave": e.rise < H - 0.61}
 				E.apply("earth", v, e.R + 0.4, e.power, info)
 				E.touch_ground("earth", Vector3(at.x, gy + 0.3, at.z), e.R + 0.6, e.power, {"source": e.caster, "team": e.team})
 				E.push(Vector3(at.x, gy - 0.5, at.z), e.R + 1.2, 10.0, 1.6, e.team)
@@ -277,13 +301,16 @@ func _tick_pillar(e: Dictionary, dt: float) -> bool:
 	var root: Node3D = e.node
 	if not is_instance_valid(root):
 		return false
-	root.position.y = e.y
+	e.draw_delta = root.position.y - e.y
+	if absf(e.draw_delta) > 0.00001:
+		root.position.y = e.y
 	if e.t < 1.5 or e.rod > 0.0 or e.dying >= 0.0:
 		MvDrawParam.put(e.stone, "life", Vector2(e.t, clampf(e.rod * 2.0,0.0,1.0)))
 	if e.dying >= 0.0:
-		root.rotation.z = sin(e.dying * 40.0) * 0.01
-	if e.dying < 0.0 and e.t < 0.6:
-		_lift(at, e.R, e.y + H, H)
+		# Preserve support through the initial fracture. Once the summit
+		# reaches the soil its hidden body cannot catch a landing.
+		if e.y + H <= gy + 0.01:
+			e.body.collision_layer = 0
 	return true
 
 
@@ -299,25 +326,6 @@ func crumble(e: Dictionary) -> void:
 	S.burst("dust", Vector3(at.x, e.gy + 0.5, at.z), {"scale": 2.0})
 	S.sfx("rock_crumble", at)
 	debris(v, 5, 0.55)
-	var body = e.get("body")
-	if body is CollisionObject3D and is_instance_valid(body):
-		body.collision_layer = 0
-
-
-## she rides up on a rising slab
-func _lift(at: Vector3, R: float, top: float, H: float) -> void:
-	var P = G.sys("player")
-	if P == null or P.get("body") == null:
-		return
-	var p: Vector3 = P.pos
-	var dx := p.x - at.x
-	var dz := p.z - at.z
-	if dx * dx + dz * dz > R * R:
-		return
-	if p.y < top and p.y > top - H - 0.5:
-		P.body.global_position.y = top + 0.02
-		if P.vel.y < 0.0:
-			P.vel.y = 0.0
 
 
 ## n small rock chunks flung from p (physics debris on their own layer: they never block her). With the physics system
@@ -368,6 +376,7 @@ func spawn_dais(at: Vector3, caster, team := "") -> Dictionary:
 	var R := 3.3
 	var H := 1.7
 	var gy := _gy(at.x, at.z)
+	var rise := Surface.limit(Vector3(at.x,gy,at.z), R, H - 0.25)
 	var root := Node3D.new()
 	root.name = "spell_dais"
 	var mi := MeshInstance3D.new()
@@ -383,6 +392,7 @@ func spawn_dais(at: Vector3, caster, team := "") -> Dictionary:
 	mi.position.y = 0.5
 	var vis := Node3D.new()
 	vis.add_child(mi)
+	vis.scale = Vector3(R,H,R)
 	vis.rotation.y = randf() * TAU
 	root.add_child(vis)
 	var body := AnimatableBody3D.new()
@@ -400,10 +410,10 @@ func spawn_dais(at: Vector3, caster, team := "") -> Dictionary:
 	root.position = Vector3(at.x, gy - H, at.z)
 	_parent().add_child(root)
 	var e := {"kind": "dais", "t": 0.0, "at": Vector3(at.x, gy, at.z), "gy": gy, "R": R, "H": H, "node": root, "vis": vis, "mat": mat,
-		"shape": cyl, "cs": cs, "life": 22.0, "team": team, "caster": caster, "blasted": false}
+		"shape": cyl, "cs": cs, "life": 22.0, "rise": rise, "top": gy, "thaw": 4.0, "team": team, "caster": caster, "blasted": false}
 	var E = _E()
 	if E:
-		e.reactor = E.register({"owner": null, "kind": "structure", "material": "ice", "pos": Vector3(at.x, gy, at.z), "radius": R,
+		e.reactor = E.register({"owner": null, "kind": "structure", "material": "ice", "node": root, "radius": R,
 			"height": H, "team": "neutral", "center": false, "on": {"hit": _dais_hit}})
 	_add(e)
 	daises.append(e)
@@ -419,14 +429,22 @@ func _dais_hit(r, el, _pw, h) -> void:
 		e.blasted = true
 		var src = hd.get("source")
 		S.fusions.steamblast(e.at, e.team, src if src != null else e.caster)
-		e.life = minf(e.life, e.t + 1.2)
+		_shorten_dais(e, 1.2)
 		return
-	e.life = minf(e.life, e.t + 3.0)
+	_shorten_dais(e, 3.0)
 	S.burst("steam", Vector3(e.at.x, e.gy + e.H, e.at.z), {"scale": 1.5})
 
 
+func _shorten_dais(e: Dictionary, sec: float) -> void:
+	var remain: float = e.life - e.t
+	if sec < remain:
+		var state := clampf(remain / e.thaw, 0.001, 1.0)
+		e.life = e.t + sec
+		e.thaw = maxf(0.001, sec / state)
+
+
 func melt_dais(e: Dictionary, sec: float) -> void:
-	e.life = minf(e.life, e.t + sec)
+	_shorten_dais(e, sec)
 	daises.erase(e)
 
 
@@ -434,26 +452,31 @@ func _tick_dais(e: Dictionary, dt: float) -> bool:
 	e.t += dt
 	var R: float = e.R
 	var H: float = e.H
-	var k := _ease_out_back(clampf(e.t / 0.4, 0.0, 1.0))
-	var melt := clampf((e.life - e.t) / 4.0, 0.0, 1.0)
+	var k := Surface.ease(e.t / 0.4)
+	var melt := clampf((e.life - e.t) / e.thaw, 0.0, 1.0)
 	var sc := 0.55 + 0.45 * melt
-	var hy := H * (0.25 + 0.75 * melt)
+	var hy: float = 0.25 + minf(H - 0.25, e.rise) * melt
 	var root: Node3D = e.node
 	if not is_instance_valid(root):
 		return false
-	var y: float = e.gy - 0.25 - H * (1.0 - k)
-	root.position.y = y
-	e.vis.scale = Vector3(R * sc, hy, R * sc)
-	e.mat.albedo_color.a = 0.86 * clampf(melt * 1.5, 0.0, 1.0)
-	var top := y + hy
-	e.shape.radius = R * sc
-	e.shape.height = maxf(0.2, hy)
-	e.cs.position.y = hy * 0.5
-	if e.get("reactor") != null:
-		e.reactor.height = hy
-		e.reactor.radius = R * sc
-	if e.t < 0.55:
-		_lift(e.at, R * 0.9, top, H + 1.0)
+	var requested: float = e.gy + (hy - 0.25) * k
+	var top := _carrier.carry(e.at, R * sc, e.top, requested)
+	if top < requested - 0.001:
+		e.rise = maxf(0.0, top - e.gy)
+	e.draw_delta = e.top - top
+	e.top = top
+	if e.t < 0.5 or melt < 1.0 or not is_equal_approx(root.position.y, top - hy):
+		root.position.y = top - hy
+		e.vis.scale = Vector3(R * sc, hy, R * sc)
+		e.mat.albedo_color.a = 0.86 * clampf(melt * 1.5, 0.0, 1.0)
+		if not is_equal_approx(e.shape.radius, R * sc):
+			e.shape.radius = R * sc
+		if not is_equal_approx(e.shape.height, hy):
+			e.shape.height = hy
+			e.cs.position.y = hy * 0.5
+		if e.get("reactor") != null:
+			e.reactor.height = hy
+			e.reactor.radius = R * sc
 	if melt < 1.0 and randf() < dt * 4.0:
 		S.burst("splash", Vector3(e.at.x + (randf() - 0.5) * 4.0, top, e.at.z + (randf() - 0.5) * 4.0), {"scale": 0.4})
 	return e.t < e.life

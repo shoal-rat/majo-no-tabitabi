@@ -125,6 +125,11 @@ Events (web names):
   Both variants own a serial until expiry or stop. A delayed second release cannot interrupt a new beam.
   Structure reactions resolve an active pillar or ice dais by its reactor ID. No reaction callback retains
   its own structure dictionary across shutdown.
+- The two solid spell platforms advance on physics ticks at priority 6, after walk and floor snap. The support
+  node sleeps when the last one is gone. At cast time 19 upward samples find overhangs, leaving 2.01 m for the
+  rider. A body sweep also protects a moving rider between samples. A restricted pillar skips terrain heave
+  without changing its damage or status effects. Neither lift overshoots, and the visuals interpolate between
+  the same two heights as the player. A shortened thaw preserves the current ice height and radius.
 - `add_gauge(k, team)`, `auto_target(origin, dir, team, rng := 38, cone := .9)`, `stats()`, `clear()`.
 
 Input (her, while `G.mode == "play"`, control on, not dead or climbing): `attack` charm stream (every .33 s while held),

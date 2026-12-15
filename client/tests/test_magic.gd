@@ -26,6 +26,7 @@ func _run_for(sec: float, step := 0.05) -> void:
 	var n := int(ceil(sec / step))
 	for i in n:
 		E._process(step)
+		S.entities.update(step, true)
 		S._process(step)
 
 

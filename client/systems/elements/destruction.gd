@@ -742,6 +742,10 @@ func _on_applied(e) -> void:
 	if not (p is Vector3) or not p.is_finite():
 		return
 	var info: Dictionary = e.get("info", {}) if e.get("info") is Dictionary else {}
+	# A restricted column may stop just below an arch. A second metre of
+	# terrain rise underneath it would negate that headroom.
+	if e.get("element") == "earth" and info.get("no_heave", false):
+		return
 	_queue.append({"kind": "el", "element": str(e.get("element", "")), "x": p.x, "y": p.y, "z": p.z,
 		"radius": float(e.get("radius", 1.0)), "power": float(e.get("power", 1.0)), "team": str(e.get("team", "neutral")),
 		"source": info.get("source"), "no_ground": bool(info.get("no_ground", false)), "heavy": bool(info.get("heavy", false)),
