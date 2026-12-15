@@ -884,6 +884,7 @@ func settle(pos: Vector3) -> void:
 	if landforms:
 		landforms.settle()
 	botany.prepare(true)
+	trim.shops.prepare(true)
 
 
 func stats() -> Dictionary:
@@ -1190,6 +1191,7 @@ func _process(dt: float) -> void:
 		_cost_mark("scan", t0)
 	_pump()
 	botany.prepare()
+	trim.shops.prepare()
 	var pl = G.sys("player")
 	if G.mode == "play" and her.is_finite() and not get_tree().paused:
 		meadow.advance(dt, her, pl.grounded and not pl.on_broom and not pl.holding, pl.vel.y)

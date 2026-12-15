@@ -12,6 +12,7 @@ func run(t) -> void:
 	var start: Vector3 = p.pos
 	var count := 0
 	var trade := [0, 0, 0, 0, 0, 0]
+	var shown := 0
 	var solid := 0
 	var roofs := 0
 	var open := 0
@@ -36,6 +37,9 @@ func run(t) -> void:
 			print("[shops] missing ", key, " ", chunk, " ", visit, " ", g.camera.global_position, " ", g.mode, " ", p.pos)
 			continue
 		chunks += 1
+		for view in fronts.get_children():
+			if view is MeshInstance3D and view.mesh and view.mesh.get_aabb().size.z > 0.19:
+				shown += 1
 		for row in windows:
 			count += 1
 			trade[int(row[5])] += 1
@@ -63,6 +67,15 @@ func run(t) -> void:
 	print("[shops] tiles, sites, display, shade, headroom, hems ", [chunks, count, solid, roofs, open, hems])
 	t.eq(trade, [31, 21, 24, 34, 18, 19], "six kinds of shops, even when the neighbours hold the matching stripe")
 	t.eq(chunks, 6, "shop-only tile gets relief without ordinary panes")
+	t.eq(shown, count, "each shop has one three-dimensional display, including the corner shops")
+	t.ok(w.trim.shops._jobs.is_empty() and w.trim.shops._waiting.is_empty(), "settle drains in one pass")
+	t.eq(w.trim.shops._windows.size(), 24, "shared variations, independent of storefront count")
+	for kind in 6:
+		var sample: ArrayMesh = w.trim.shops._windows[kind * 10 + 5]
+		var limits := sample.get_aabb()
+		t.ok(limits.position.z >= -0.015 and limits.end.z <= 0.268 and limits.position.x >= -0.01 and limits.end.x < 3.511,
+			"each display fits its jambs and front contact " + str(kind))
+		t.ok(sample.surface_get_array_index_len(0) < 31000, "largest display remains below 10,334 triangles")
 	t.eq(solid, count, "outside face of every display")
 	t.eq(roofs, count, "all awnings face out and take a landing")
 	t.eq(open, count, "no wall across the pavement")

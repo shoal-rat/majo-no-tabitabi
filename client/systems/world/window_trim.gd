@@ -100,7 +100,7 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 	if not local:
 		return
 	if row.has("shop_fronts"):
-		shops.attach(local, row.shop_fronts)
+		shops.attach(local, row.shop_fronts, relief)
 	if row.panes.is_empty():
 		return
 	if _mesh == null:

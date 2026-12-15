@@ -17,6 +17,8 @@ void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = mv_wind.w;
 	float kind = round(UV.x);
+	bool display = kind >= 32.0;
+	if (display) kind -= 32.0;
 	pigment = COLOR.rgb;
 	world_pos = p;
 	stone = step(6.5, kind) * (1.0 - step(7.5, kind));
@@ -76,6 +78,29 @@ void vertex() {
 	} else if (kind == 6.0) {
 		float turn = max(0.0, cos(UV.y - t * 1.23));
 		lit_glass = (0.08 + 4.0 * pow(turn, 7.0)) * (0.2 + mv_sky.y + mv_sky.x);
+	}
+	if (display) {
+		// Warmth comes from the shelf above. Every bay belongs to one
+		// interior, even when another house has gone to bed.
+		float dark = smoothstep(0.12, 0.86, mv_sky.x + 0.33 * mv_sky.y + 0.17 * mv_sky.z);
+		float shift = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(0.86, 4.53))) * 156.24);
+		float closed = (1.0 - smoothstep(5.0, 6.4, local_hour) + smoothstep(21.0, 23.7, local_hour))
+			* smoothstep(0.07, 0.36, shift);
+		float warm = dark * (1.0 - closed * 0.94);
+		vec3 sunset = vec3(1.0, 0.71, 0.45);
+		if (kind == 22.0) {
+			float height = smoothstep(1.20, 2.34, VERTEX.y);
+			pigment *= 0.32 + height * 0.71;
+			float gold = 0.5 + 0.32 * height;
+			pigment = mix(pigment, vec3(0.87, 0.394, 0.14) * gold, warm * 0.92);
+			lit_glass = 0.032 + warm * 0.43;
+			steel = 0.95;
+		} else {
+			vec3 n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+			float rim = smoothstep(-0.5, 0.68, n.y);
+			pigment = mix(pigment, pigment * sunset, warm * 0.67);
+			lit_glass += (0.028 + 0.29 * warm + 0.018 * dark) * (0.33 + rim * 0.89);
+		}
 	}
 }
 
@@ -145,6 +170,16 @@ void fragment() {
 		float rim = 1.0 - smoothstep(0.02, 0.15, abs(r.y + 0.62));
 		ALBEDO *= mix(1.0, 0.51 + 0.84 * sky + 0.46 * rim, eye);
 		ALBEDO += vec3(0.78, 0.63, 0.38) * edge * eye;
+	}
+	if (steel > 0.90) {
+		// The moving reflection is confined to the glass behind the goods.
+		vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
+		float sky = smoothstep(-0.31, 0.65, r.y);
+		float d = abs(r.y - 0.19 + 0.62 * r.x + 0.37 * r.z);
+		float drift = 1.0 - smoothstep(0.04, 0.29, d);
+		float feather = 1.0 - smoothstep(0.01, 0.037, abs(d - 0.144));
+		float light = (1.0 - 0.85 * mv_sky.x) * (1.0 - smoothstep(9.0, 39.0, length(VERTEX)));
+		ALBEDO += vec3(0.516, 0.755, 0.883) * light * (0.13 * sky + 0.052 * drift + 0.062 * feather);
 	}
 	EMISSION = pigment * lit_glass;
 	ROUGHNESS = 0.83;

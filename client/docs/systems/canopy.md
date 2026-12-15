@@ -41,6 +41,16 @@ See [Close foliage and meadow contact](botany.md) for the near plants, branch ge
   grab from following the wall through the canvas. `test_shops.gd` queries the loaded
   display and clearance on each facade. `test_inn_lane.gd` runs and jumps into a bookshop.
 
+  Each sheltered display reuses its original panel width. Two to five panels share
+  one draw, with 24 mesh variants across six trades. Each shop has a single lighting
+  schedule. Deep blue joinery, diamond lights above the display and a mix of upright
+  and face-out books were informed by a [photograph of Le Pont Traversé in Paris](https://www.messynessychic.com/2014/05/28/the-old-butchers-bookshop-paris/).
+  No external geometry or texture is used. A finish offset of 32 distinguishes the cabinet
+  light in `ornament.gdshader`. The glass below the transoms responds to view direction.
+  A newly streamed district builds at most one panel per frame, for up to 30 frames.
+  Explicit `world.settle` calls drain this queue, including when a saved game loads
+  in front of a shop. The small geometry ends at 23 m on Low or 54 m on other tiers.
+
 The 10,000 s sweep also exposed horizon stripes from long-running cloud motion. The sky and the depth
 composite now use the same [bounded drift and radial sampling](sky.md#clouds-on-long-saves).
 A/B checks used `hill_vista` with the veil off, fog off and the ordinary rendering path.
