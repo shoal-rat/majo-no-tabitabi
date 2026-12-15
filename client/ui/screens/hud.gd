@@ -7,7 +7,7 @@ extends Control
 ##
 ## Visibility (web .mv-hud): shown in play, talk and cutscene (.35 s); out of play the "cg" parts (crest, compass, purse,
 ## pins, crosshair, lock-on, hints, dial) fade out (.3 s) and the boss bar, objective card, struggle and prompt stay;
-## the objective steps aside under the letterbox; the crosshair, pins and prompt hide while the spell wheel is open.
+## the objective steps aside during conversations and under the letterbox; the crosshair, pins and prompt hide while the spell wheel is open.
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
@@ -586,7 +586,7 @@ func update(rdt: float) -> void:
 	aim.cross.modulate.a = wh_a
 	pins.modulate.a = wh_a
 	var st = ui.scr("stage")
-	var lb: bool = st != null and st.get("letterboxed") == true
+	var lb: bool = mode == "talk" or (st != null and st.get("letterboxed") == true)
 	# marker names yield to the place-name card (web --mv-yield)
 	var card_on: bool = st != null and st.get("ban_t") is float and st.get("ban_t") >= 0.0
 	yield_a = HK.tw(yield_a, 0.0 if card_on else 1.0, 0.4, rdt)

@@ -251,6 +251,17 @@ See the [forest and street review](canopy.md) for the species mesh cache, visibi
 lighting and measurement procedure. Rebuild `data/window_trim.json` with `python3 tools/look/window_trim.py`
 after changing chunk geometry.
 
+## Interior detail and contact
+
+The exported shell and furniture define the collision footprint. `hearths.gd` adds a local
+`room_dress.gd` mesh, a `room_light.gd` mesh and an `illuminated_page.gd` spread per room.
+The inns reuse all three resources. Window light responds to cloud, night and eclipse.
+The book inscription and result name use the game's locale and embedded fonts.
+`foot_contacts.gd` collects up to twelve nearby grounded cast members in one depth-tested
+draw. It follows rendered feet on the physics plane, corrects the higher board and rug surfaces,
+and fades with height. A mounted character never gets a grounded contact. The sun shadow pass
+is unchanged. `tests/test_parlours.gd` checks the placement, shared batches and support frame.
+
 ## World details
 
 The [island art guide](atlas.md) covers the near-terrain plant worker, field

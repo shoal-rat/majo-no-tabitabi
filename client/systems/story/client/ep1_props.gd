@@ -379,8 +379,34 @@ func _build_easel() -> void:
 	box(easel, Vector3(0.06, 1.6, 0.06), "wood", Vector3(0, 0.8, -0.32), Vector3(-0.28, 0, 0))
 	var panel := box(easel, Vector3(1.0, 0.75, 0.04), "dark", Vector3(0, 1.32, 0.06), Vector3(0.12, 0, 0))
 	panel.add_to_group(&"dialogue_foreground")
+	_results_card(panel)
 	box(easel, Vector3(0.7, 0.5, 0.01), "paper", Vector3(0, 1.34, 0.09), Vector3(0.12, 0, 0))
 	easel.visible = false
+
+
+func _results_card(panel: MeshInstance3D) -> void:
+	var world = G.sys("world")
+	if not world:
+		return
+	var card := MeshInstance3D.new()
+	card.name = "Certificate"
+	card.mesh = preload("res://systems/world/illuminated_page.gd").new().certificate()
+	card.material_override = world.details.material()
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	card.visibility_range_end = 36.0
+	panel.add_child(card)
+	var label := Label3D.new()
+	label.name = "Candidate"
+	label.font = preload("res://ui/theme/mv_fonts.gd").display(640, 0.075, 72)
+	label.font_size = 72
+	label.text = G.t("story.name.elaina")
+	label.modulate = Color("493041")
+	label.outline_size = 0
+	label.pixel_size = 0.00121
+	label.position = Vector3(0, -0.015, 0.054)
+	label.double_sided = false
+	label.visibility_range_end = 17.0
+	card.add_child(label)
 
 
 func _build_pinwheel() -> void:

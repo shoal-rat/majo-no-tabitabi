@@ -101,6 +101,7 @@ var _data_tex: ImageTexture          # the web terrain data texture (r height, g
 var districts = preload("res://systems/world/districts.gd").new()
 var _mp: RefCounted = null           # round 20's height patch (systems/world/map_patch.gd), null without data/map
 var landforms: RefCounted = null     ## round 20's landforms (systems/world/landforms.gd): towers, falls, mist, trees
+var _contacts := preload("res://systems/world/foot_contacts.gd").new()
 var _hearth = preload("res://systems/world/hearths.gd").new()   # the rooms' shared hearth fire light (web)
 var _lamps = preload("res://systems/world/lamps.gd").new()   # the lanterns' pools of light by night (web light r3)
 var _grass: Node3D                   # the look's grass rings, when the look system exists
@@ -218,6 +219,8 @@ func setup() -> void:
 	G.world_root.add_child(root)
 	_space = root.get_world_3d().space
 	_hearth.setup(root, details.material())
+	if not _sync_loads:
+		_contacts.setup(root)
 	understory.setup(str(q.get("name", "high")))
 	_load_terrain()
 	_load_tables()
@@ -1062,6 +1065,7 @@ func _process(dt: float) -> void:
 	if G.mode == "play" and her.is_finite() and not get_tree().paused:
 		meadow.advance(dt, her, pl.grounded and not pl.on_broom and not pl.holding, pl.vel.y)
 	_hearth.update(pl.pos if pl else p, Time.get_ticks_msec() * 0.001)
+	_contacts.update(p, pl, G.sys("cast"), _hearth.room, _hearth.ROOMS)
 	var sk = G.sys("sky")
 	if sk and districts.active:
 		districts.tick(sk)
