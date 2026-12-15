@@ -54,7 +54,7 @@ vec3 hsl2rgb(vec3 h) {
 }
 
 void fragment() {
-	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3])) discard;
+	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], false)) discard;
 	// the web samples a 64 px copy of the map per vertex: a coarse mip keeps the ink free of texel noise
 	float lod = max(0.0, log2(float(textureSize(albedo_tex, 0).y) / 64.0));
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(textureLod(albedo_tex, UV, lod));

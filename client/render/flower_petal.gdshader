@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, alpha_to_coverage;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 
 uniform sampler2D petal_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 look_a = vec4(0.16, 0.0, 0.45, 1.0);
@@ -38,6 +39,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (mv_follow_focus.w < 0.0 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
 	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;   // the follow camera's near fade (look.gdshaderinc)
 	vec2 uv = vec2(v_tile + clamp(UV.x, 0.0, 1.0) * 0.25, UV.y);
 	vec4 t = texture(petal_tex, uv);

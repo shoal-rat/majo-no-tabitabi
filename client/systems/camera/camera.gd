@@ -241,7 +241,8 @@ func conversation(shot: Dictionary) -> void:
 	var eye: Vector3 = shot.eye
 	var aim: Vector3 = shot.aim
 	_cine = {"from_pos": eye, "from_look": aim, "to_pos": eye, "to_look": aim, "t": 0.0,
-		"dur": 2.8, "ease": "out", "cur_pos": eye, "cur_look": aim, "done": true, "dialogue_fov": shot.fov}
+		"dur": 2.8, "ease": "out", "cur_pos": eye, "cur_look": aim, "done": true, "dialogue_fov": shot.fov,
+		"wide": bool(shot.get("wide", false))}
 	_release_t = 0.0
 	_angle_hold = -1.0
 
@@ -371,7 +372,7 @@ func _floor_at(P, x: float, z: float, top: float) -> float:
 
 
 ## The world shaders' near fade (mv_near): mode 1 while this follow camera frames her; 2 (the lens only) for rig,
-## cinematic and track shots; 0 off for the free camera.
+## cinematic and track shots; 3 protects the speaking pair; 0 off for the free camera.
 func _near(mode: int) -> void:
 	if mode == _near_on:
 		return
@@ -381,7 +382,7 @@ func _near(mode: int) -> void:
 	var v := Vector4(0.0, NEAR_FLORA, NEAR_SOLID, NEAR_CAST)
 	if mode == 1:
 		v.x = 1.0
-	elif mode == 2:
+	elif mode >= 2:
 		v = Vector4(1.0, LENS_FLORA, LENS_SOLID, LENS_CAST)
 	RenderingServer.global_shader_parameter_set("mv_near", v)
 
@@ -411,7 +412,10 @@ func _process(rdt: float) -> void:
 	var P = G.sys("player")
 	if not (P is PlayerSystem) or P.body == null:
 		return
-	_near(1 if track == null and _cine == null else 2)
+	if track == null and _cine != null and _cine.has("dialogue_fov"):
+		_near(3)
+	else:
+		_near(1 if track == null and _cine == null else 2)
 	if track is Vector3:
 		var at: Vector3 = P.visual_pos
 		cam.global_position = at + track
@@ -637,6 +641,12 @@ func _process(rdt: float) -> void:
 		var chest := cam.to_local(P.visual_pos + Vector3.UP * (0.53 if swim else 1.0))
 		var width := 1.04 if on_broom or gliding else 0.62
 		RenderingServer.global_shader_parameter_set("mv_follow_focus", Vector4(chest.x, chest.y, chest.z, width))
+	elif _near_on == 3:
+		# A negative radius marks the conversational framing, never an
+		# actor to fade. It ends on the cut, including an interrupted line.
+		var at := cam.to_local(_look)
+		var width := clampf(-at.z * 0.66, 0.78, 3.2) if _cine.wide else 0.64
+		RenderingServer.global_shader_parameter_set("mv_follow_focus", Vector4(at.x, at.y, at.z, -width))
 	forward = -cam.global_transform.basis.z
 	_snap = false
 

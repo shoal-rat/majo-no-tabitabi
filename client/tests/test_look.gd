@@ -211,6 +211,19 @@ func run(t) -> void:
 			plain_props += 1
 	t.eq(plain_props, 0, "broom parts are cel")
 	broom.free()
+	var wand := PlayerProps.travel_wand()
+	var grip := wand.get_node("InlaidWood") as MeshInstance3D
+	var grip_mat := grip.get_active_material(0) as ShaderMaterial
+	t.ok(grip_mat != null and grip_mat.get_shader_parameter("carried") == true, "the wand shares the rider fade")
+	wand.free()
+	var ep := preload("res://systems/story/client/ep1_props.gd").new(null)
+	ep._build_corsage()
+	var pin := ep.corsage as MeshInstance3D
+	t.ok(pin != null and pin.layers == PlayerSystem.RIDER_LAYER and pin.get_active_material(0).get_shader_parameter("carried") == true,
+		"the flowers stay on the collar through a compressed lens and reflection")
+	t.ok(pin != null and pin.mesh.get_surface_count() == 1 and pin.mesh.get_aabb().size.z >= 0.02,
+		"one sculpted corsage draw including the bells and leaf")
+	ep.free()
 	var rig_path := "res://assets/web/models/journey/elaina_apprentice.glb"
 	if ResourceLoader.exists(rig_path):
 		var a := Actor.create("char_elaina_apprentice", rig_path)

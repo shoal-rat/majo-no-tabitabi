@@ -31,6 +31,7 @@ render_mode diffuse_lambert, specular_disabled;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform bool has_tex = false;
+uniform bool carried = false;
 uniform bool use_vertex_color = false;
 uniform float alpha_scissor = 0.0;
 uniform int kind = 0;
@@ -131,7 +132,7 @@ vec3 shade_col(vec3 a) {
 }
 
 void fragment() {
-	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3])) discard;
+	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], carried)) discard;
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(texture(albedo_tex, UV));
 	if (use_vertex_color) c *= COLOR;
 	bool garment = cel_g.z > 0.5;

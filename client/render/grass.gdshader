@@ -20,6 +20,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/marks.gdshaderinc"
 #include "res://render/wake.gdshaderinc"
@@ -388,6 +389,20 @@ void vertex() {
 	// The same springs drive blades and whole flower stems. Magic and broom
 	// marks keep their independent, much longer recovery.
 	vec3 press = meadow_contact(root, gh);
+	// In a low reverse shot, comb a passage in the direction of the
+	// lens. Use the actual root so an entire spray follows its stem,
+	// keeping opaque grass in the early depth pass on small devices.
+	if (mv_follow_focus.w < 0.0 && d < 10.0 && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u) {
+		vec3 low = (VIEW_MATRIX * vec4(root.x, gh, root.y, 1.0)).xyz;
+		float front = -mv_follow_focus.z;
+		float width = mix(0.31, -mv_follow_focus.w, clamp(-low.z / max(front, 0.35), 0.0, 1.0));
+		float comb = (1.0 - smoothstep(width, width + 0.51, abs(low.x)))
+			* smoothstep(-0.49, -0.02, -low.z)
+			* (1.0 - smoothstep(front + 0.06, front + 0.55, -low.z))
+			* (1.0 - smoothstep(1.38, 2.0, -low.y));
+		flat_k = max(flat_k, 0.83 * comb);
+		amt *= 1.0 - (flowers ? 0.88 : 0.41) * comb;
+	}
 	bend += press.xy * (flowers ? 1.24 : 0.97);
 	if (flowers) flat_k = max(flat_k, press.z * 0.68);
 	amt *= mv_marks_keep(mk);

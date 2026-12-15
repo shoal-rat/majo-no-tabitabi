@@ -136,7 +136,12 @@ foreground framing stays, a crown, a door jamb or her hat brim the lens is insid
 If the arm collapses against a wall, the far brim may still be more than 45 cm from the lens.
 Both cel and ink use the same noise and fade the rig as a whole between 1.64 and 0.90 m
 from the head. The follow focus identifies the rig by its root. The camera keeps its
-usual layers so the planar reflection and shadows survive.
+usual layers so the planar reflection and shadows survive. The folding wand, summoning glint
+and apprentice's three bellflowers opt into the same fade even though their origins are on moving
+bones. If the chase lens is behind a nearby actor, the foreground cel fade reaches 1.31 m.
+In conversation a negative follow radius selects a speaker or a wider pair. The meadow lowers
+whole stems from their roots in a narrow corridor in front of them. Branches and flower heads
+open around the line of sight. Ordinary rigs, mirrors and the free camera keep their own framing.
 Web numbers: pivot 1.42 / 1.25 broom / 0.55 swim; distance 5.2 foot, 5.6 air or swim, 6.6 glide,
 4.55 + 2.8·drive − 0.55·skim on the broom, 3.4 aiming, +1.4 locked on; FOV 60 + 13·drive (+2 sprinting) + kick.
 

@@ -2,20 +2,27 @@
 // the swept arm. Feather only leaf fragments between the lens and the
 // rider. The tapered aperture follows the actual shoulder offset, height
 // and bank using one view-space point. Solid bark and the mirror remain.
-global uniform vec4 mv_follow_focus;   // centre in view metres, width (0 = off)
+global uniform vec4 mv_follow_focus;   // centre in view metres, width (+ follow, - dialogue, 0 off)
 
 // A corner can compress the arm to zero. A per-fragment distance test
 // alone leaves the far side of the brim and a floating ink silhouette.
 // Fade the complete rig from its origin. Other actors use the usual
 // near cut. Both passes use the same noise and keep the mirror and
 // orthographic shadow cameras independent of the follow lens.
-bool mv_cast_cut(vec3 view_pos, vec2 frag, vec3 base, mat4 inv_view, uint layers, float ortho) {
+bool mv_cast_cut(vec3 view_pos, vec2 frag, vec3 base, mat4 inv_view, uint layers, float ortho, bool carried) {
 	if (ortho > 0.5 || (layers & MV_MIRROR_LAYERS) == 0u) return false;
-	if (mv_near_cut(view_pos, frag, mv_near.w)) return true;
-	if (mv_follow_focus.w <= 0.0 || -mv_follow_focus.z > 2.25) return false;
+	// A seated neighbour's brim can enclose the lens as the player
+	// crosses behind them. Only soften the very near foreground.
+	bool behind = mv_follow_focus.w > 0.0 && -mv_follow_focus.z > 2.25;
+	if (mv_near_cut(view_pos, frag, behind ? 1.31 : mv_near.w)) return true;
+	if (mv_follow_focus.w <= 0.0 || behind) return false;
 	vec3 offset = mat3(inv_view) * mv_follow_focus.xyz;
 	vec3 relative = (base - inv_view[3].xyz) - offset;
-	if (dot(relative.xz, relative.xz) > 0.10 || abs(relative.y + 0.82) > 0.64) return false;
+	// A hand or a pin on her collar has its own moving origin. Use
+	// the owner's coverage, including the last glint as the wand folds.
+	if (carried) {
+		if (dot(relative, relative) > 2.89) return false;
+	} else if (dot(relative.xz, relative.xz) > 0.10 || abs(relative.y + 0.82) > 0.64) return false;
 	offset.y += mv_follow_focus.w > 0.9 ? 0.18 : 0.41;
 	float d = length(offset);
 	if (d >= 1.64) return false;
@@ -26,10 +33,10 @@ bool mv_cast_cut(vec3 view_pos, vec2 frag, vec3 base, mat4 inv_view, uint layers
 bool mv_leaf_cut(vec3 view_pos, vec2 frag, uint layers) {
 	float front = -mv_follow_focus.z;
 	float depth = -view_pos.z;
-	if (mv_follow_focus.w <= 0.0 || depth > front + 0.32 || depth < 0.0 || (layers & MV_MIRROR_LAYERS) == 0u) return false;
+	if (mv_follow_focus.w == 0.0 || depth > front + 0.32 || depth < 0.0 || (layers & MV_MIRROR_LAYERS) == 0u) return false;
 	float k = depth / max(front, 0.35);
 	vec2 delta = view_pos.xy - mv_follow_focus.xy * k;
-	vec2 radius = vec2(0.125) + vec2(mv_follow_focus.w, 1.10) * k;
+	vec2 radius = vec2(0.125) + vec2(abs(mv_follow_focus.w), 1.10) * k;
 	vec2 oval = delta / radius;
 	float r2 = dot(oval, oval);
 	if (r2 > 1.75) return false;

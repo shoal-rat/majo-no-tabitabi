@@ -157,7 +157,9 @@ static func travel_wand() -> Node3D:
 		var mat := StandardMaterial3D.new()
 		mat.vertex_color_use_as_albedo = true
 		mat.roughness = 0.72
-		_turned.surface_set_material(0, Look.cel(mat, "cloth"))
+		var finish := Look.cel(mat, "cloth")
+		finish.set_shader_parameter("carried", true)
+		_turned.surface_set_material(0, finish)
 	shaft.mesh = _turned
 	holder.add_child(shaft)
 	return holder

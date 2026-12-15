@@ -332,16 +332,46 @@ func _build_town() -> void:
 
 
 func _build_corsage() -> void:
-	corsage = Node3D.new()
-	corsage.name = "corsage"
-	add_child(corsage)
-	# a bellflower: three nodding violet bells on a short stem, a green leaf behind
+	# Three bellflowers curl out of one stem. Pale folded hems, shaded
+	# throats and gilded pistils read even in the close reverse shot.
+	var m := preload("res://systems/world/atelier_mesh.gd").new()
+	var tie := Vector3(0, 0.012, -0.003)
+	for s: float in [-1.0, 1.0]:
+		m.leaf(tie, Vector3(s * 0.020, 0.022 - 0.005 * s, 0.003), 0.0065, Color("529079"))
 	for i in 3:
-		var a := -0.5 + i * 0.5
-		var bell := ball(corsage, 0.018, "violet", Vector3(sin(a) * 0.022, -0.004 - absf(a) * 0.01, cos(a) * 0.006), Vector3(1.0, 1.25, 1.0))
-		bell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var leaf := box(corsage, Vector3(0.016, 0.05, 0.004), "green", Vector3(-0.012, 0.018, -0.006), Vector3(0, 0, 0.5))
-	leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var s := float(i - 1)
+		var lip := Vector3(s * 0.0145, -0.020 + 0.011 * absf(s), 0.009)
+		var axis := Vector3(s * 0.48, -0.66, 0.93).normalized()
+		var base := lip - axis * 0.020
+		var frame := m.axis_basis(axis)
+		m.cord([tie, base + Vector3(0,0.008,0), base], 0.00155, Color("45846d"), m.GREEN, 4)
+		for j in 10:
+			var a := frame * m.radial(TAU * j / 10)
+			var b := frame * m.radial(TAU * (j + 1) / 10)
+			var r0 := base + a * 0.002
+			var r1 := base + b * 0.002
+			var waist := base + axis * 0.011
+			var h0 := waist + a * 0.008
+			var h1 := waist + b * 0.008
+			var l0 := lip + a * (0.012 if j % 2 == 0 else 0.009) + axis * (0.003 if j % 2 == 0 else -0.001)
+			var l1 := lip + b * (0.012 if j % 2 == 1 else 0.009) + axis * (0.003 if j % 2 == 1 else -0.001)
+			m.gradient(r0,r1,h1,h0, Color("5e428d"), Color("a477eb"))
+			m.gradient(h0,h1,l1,l0, Color("956ae4"), Color("e1dbff"))
+			m.gradient(l0,l1,waist + b * 0.001,waist + a * 0.001, Color("ba9afb"), Color("542b84"))
+		m.bead(lip - axis * 0.002, 0.0034, 0.0040, Color("ffcd69"))
+	m.bead(tie + Vector3(0,0,0.004), 0.004, 0.0044, Color("f5bd70"))
+	var pin := MeshInstance3D.new()
+	pin.name = "corsage"
+	pin.mesh = m.build()
+	var cloth := StandardMaterial3D.new()
+	cloth.vertex_color_use_as_albedo = true
+	var finish := Look.cel(cloth, "cloth")
+	finish.set_shader_parameter("carried", true)
+	pin.material_override = finish
+	pin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pin.layers = PlayerSystem.RIDER_LAYER
+	corsage = pin
+	add_child(corsage)
 	corsage.visible = false
 
 
