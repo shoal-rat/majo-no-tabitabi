@@ -34,6 +34,7 @@ var _bones := {}
 var easel: Node3D
 var _pin := preload("res://systems/story/client/pinwheel.gd").new()
 var yard: Node3D
+const Sash := preload("res://systems/story/client/garden_window.gd")
 var window: Node3D
 var page: Node3D
 var _page := {"mode": "off", "t": 0.0, "from": Vector3.ZERO, "drift": 0.0}
@@ -240,7 +241,12 @@ func show_for(id: String) -> void:
 			anchor = Transform3D(Basis(Vector3.UP, _face("c_e1_corner")), _place("c_e1_corner"))
 		_pin.show_for(active, anchor)
 	if page:
-		page.visible = id == "c_e1_room" and _page.mode != "sill"
+		_page.mode = "sill"
+		_page.t = 0.0
+		_page.wob = 0.0
+		page.global_transform = _rest_page()
+		_page.lights.hide()
+		page.visible = true
 	if jar:
 		jar.visible = true
 		_jar_home()
@@ -269,7 +275,7 @@ func tick(dt: float) -> void:
 	_corsage()
 	if _pin.stick and _pin.stick.visible:
 		_pin.tick(dt)
-	if page and page.visible:
+	if page and page.visible and _page.mode != "sill":
 		_page_tick(dt)
 	if jar and _jar.mode != "shelf":
 		_jar_tick(dt)
@@ -284,9 +290,9 @@ func tick(dt: float) -> void:
 func at(what: String):
 	match what:
 		"scorch":
-			return window.to_global(Vector3(0.78, 1.55, 0.12)) if window and _key == "c_e1_room" else null
+			return window.to_global(Sash.SCORCH) if window and _key == "c_e1_room" else null
 		"notice":
-			return window.to_global(Vector3(-0.95, 1.4, 0.3)) if window and _key == "c_e1_room" else null
+			return window.to_global(Sash.NOTICE) if window and _key == "c_e1_room" else null
 		"vane":
 			return vane_arrow.global_position if vane_arrow else null
 		"jar":
@@ -304,7 +310,7 @@ func at(what: String):
 		"shedWindow":
 			return shed.to_global(Vector3(-1.62, 1.65, 0.0)) if shed else null
 		"sill":
-			return window.to_global(Vector3(0, 1.02, 0.25)) if window else null
+			return window.to_global(Sash.SILL) if window else null
 	return null
 
 
@@ -450,69 +456,46 @@ func _build_yard() -> void:
 
 func _build_window() -> void:
 	window = _root_at("c_e1_window")
-	# the frame proud of the wall, two open shutters, a deep sill with five volumes and a lamp; the bench below
-	var w := 1.3
-	box(window, Vector3(w + 0.2, 0.12, 0.42), "stone", Vector3(0, 0.95, 0.12))
-	box(window, Vector3(w + 0.2, 0.12, 0.14), "wood", Vector3(0, 2.35, 0.04))
-	for x in [-w / 2.0 - 0.05, w / 2.0 + 0.05]:
-		box(window, Vector3(0.12, 1.4, 0.14), "wood", Vector3(x, 1.65, 0.04))
-	var glass := box(window, Vector3(w, 1.28, 0.02), "dark", Vector3(0, 1.66, -0.06))
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for s in [-1.0, 1.0]:
-		var sh := Node3D.new()
-		sh.position = Vector3(s * (w / 2.0 + 0.1), 1.65, 0.08)
-		sh.rotation.y = s * -1.25
-		window.add_child(sh)
-		box(sh, Vector3(0.66, 1.34, 0.04), "red", Vector3(s * 0.33, 0, 0))
-		for y in [-0.4, 0.0, 0.4]:
-			box(sh, Vector3(0.6, 0.05, 0.05), "dark", Vector3(s * 0.33, y, 0.02))
-	# the notice pinned on the left shutter, the scorch on the right post
-	box(window, Vector3(0.22, 0.3, 0.01), "paper", Vector3(-0.96, 1.4, 0.32), Vector3(0, -0.3, 0))
-	var scorch := box(window, Vector3(0.1, 0.32, 0.01), "char", Vector3(w / 2.0 + 0.05, 1.56, 0.115))
-	scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 5:
-		var h := 0.24 + (i % 3) * 0.025
-		box(window, Vector3(0.05, h, 0.17), "book%d" % (i + 1), Vector3(-0.42 + i * 0.065, 1.01 + h / 2.0, 0.17), Vector3(0, 0, -0.06 if i == 4 else 0.0))
-	var lamp := cyl(window, 0.06, 0.08, 0.16, "lamp", Vector3(0.42, 1.09, 0.17))
-	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var light := OmniLight3D.new()
-	light.light_color = Color("ffd7a0")
-	light.light_energy = 0.7
-	light.omni_range = 4.0
-	light.position = Vector3(0.42, 1.25, 0.4)
-	window.add_child(light)
-	# the bench under the window
-	box(window, Vector3(1.6, 0.07, 0.38), "wood", Vector3(0, 0.45, 1.25))
-	for x in [-0.65, 0.65]:
-		box(window, Vector3(0.07, 0.44, 0.32), "dark", Vector3(x, 0.22, 1.25))
-	# the loose page
-	page = Node3D.new()
-	add_child(page)
-	var q := quad(page, Vector2(0.2, 0.27), "paper", Vector3.ZERO)
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var back := quad(page, Vector2(0.2, 0.27), "paper", Vector3.ZERO, Vector3(0, PI, 0))
-	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	page.visible = false
+	Sash.build(window)
+	page = Sash.page(self)
+	_page.lights = Sash.guide(page)
 	# the light deep in the forest, one breath at the end of the night
 	forest_light = quad(self, Vector2(2.2, 2.2), "glow", Vector3(2090, 31.0, -20.0))
 	forest_light.visible = false
 
 
-## The page: "sill" (on the sill, hidden), "float" (over the garden, drifting away), "home" (flying back), "eaves" (blown
+func close_up(subject: String) -> Dictionary:
+	return Sash.close_up(window, subject)
+
+
+func _rest_page() -> Transform3D:
+	return window.global_transform * Transform3D(Sash.FACE, Sash.SILL)
+
+
+## The page: "sill" (beside the lamp), "float" (over the garden, drifting away), "home" (flying back), "eaves" (blown
 ## up against the gable for a moment).
 func page_start() -> void:
-	_page.mode = "float"
+	_page.mode = "rise"
 	_page.t = 0.0
 	_page.drift = 0.0
 	page.visible = true
-	page.global_position = _page_float()
+	page.global_transform = _rest_page()
+	_page.lights.show()
 
 
 func _page_float() -> Vector3:
 	var w: Vector3 = at("sill")
 	var out := window.global_basis.z.normalized()
 	var d := 3.6 + float(_page.drift)
-	return w + out * d + Vector3(0, 0.45 + sin(_t * 1.3) * 0.18, 0) + window.global_basis.x * sin(_t * 0.4) * 0.6
+	# Small lateral drift keeps a gust sighted on the path valid over
+	# the whole oscillation. Don't let a reload randomise the cast.
+	return w + out * d + Vector3(0, 0.407 + sin(_t * 1.3) * 0.137, 0) + window.global_basis.x * sin(_t * 0.7) * 0.271
+
+
+func _hover() -> Basis:
+	var flutter := float(_page.get("wob", 0.0)) * sin(_t * 30.0) * 0.38
+	return window.global_basis * Basis.from_euler(Vector3(sin(_t * 1.7) * 0.45 + flutter,
+		sin(1.34 * _t) * 0.7, sin(_t * 1.1) * 0.5))
 
 
 func page_floating() -> bool:
@@ -521,6 +504,7 @@ func page_floating() -> bool:
 
 func page_back() -> void:
 	_page.mode = "home"
+	_page.basis = page.global_basis
 	_page.t = 0.0
 	_page.from = page.global_position
 
@@ -537,28 +521,44 @@ func page_wobble() -> void:
 
 func _page_tick(dt: float) -> void:
 	_page.t = float(_page.t) + dt
+	var time := float(_page.t)
+	var lamps: Node3D = _page.lights
+	lamps.rotation.z = sin(_t * 1.56) * 0.39
+	lamps.scale = Vector3.ONE * (1.0 + 0.072 * sin(4.5 * _t))
 	match str(_page.mode):
+		"rise":
+			var k := minf(1.0, time / 1.055)
+			var rim := _rest_page()
+			var arc := window.global_basis * Vector3(sin(PI * k) * 0.683, sin(PI * k) * 1.13, 0)
+			page.global_position = rim.origin.lerp(_page_float(), smoothstep(0.0, 1.0, k)) + arc
+			page.global_basis = rim.basis.slerp(_hover(), k).rotated(Vector3.UP, sin(PI * k) * 1.04)
+			if k >= 1.0:
+				_page.mode = "float"
 		"float":
 			_page.drift = minf(3.0, float(_page.drift) + dt * 0.12)
 			page.global_position = page.global_position.lerp(_page_float(), minf(1.0, dt * 2.0))
-			page.rotation = Vector3(sin(_t * 1.7) * 0.5 + float(_page.get("wob", 0.0)) * sin(_t * 30.0) * 0.4, _t * 0.6, sin(_t * 1.1) * 0.4)
+			page.global_basis = _hover()
 			_page["wob"] = maxf(0.0, float(_page.get("wob", 0.0)) - dt * 1.5)
 		"home":
 			var k := minf(1.0, float(_page.t) / 1.3)
 			page.global_position = (_page.from as Vector3).lerp(at("sill"), smoothstep(0.0, 1.0, k)) + Vector3(0, sin(k * PI) * 0.6, 0)
-			page.rotation = Vector3(-PI / 2.0 * k, 0, 0)
+			var tilt: Basis = _page.basis
+			page.global_basis = tilt.slerp(_rest_page().basis, smoothstep(0.47, 1.0, k)).rotated(
+				window.global_basis.z, 1.13 * sin(PI * k))
+			if k >= 0.846:
+				lamps.hide()
 			if k >= 1.0:
 				_page.mode = "sill"
-				page.visible = false
+				page.global_transform = _rest_page()
 		"eaves":
 			var k2 := float(_page.t)
-			var top: Vector3 = window.to_global(Vector3(0, 5.6, 0.4))
+			var top: Vector3 = window.to_global(Vector3(-0.4, 5.22, 0.74))
 			if k2 < 0.7:
 				page.global_position = (_page.from as Vector3).lerp(top, smoothstep(0.0, 1.0, k2 / 0.7))
 			elif k2 > 1.6:
 				var k3 := minf(1.0, (k2 - 1.6) / 1.6)
 				page.global_position = top.lerp(_page_float(), k3)
-				page.rotation.z = sin(_t * 6.0) * 0.6
+				page.global_basis = _hover().rotated(window.global_basis.z, sin(_t * 6.0) * (1.0 - k3))
 				if k3 >= 1.0:
 					_page.mode = "float"
 

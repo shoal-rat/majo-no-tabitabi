@@ -60,6 +60,7 @@ var year: Year                    # ep1-05 … ep1-08 (ep1_year.gd)
 var night: Night                  # ep1-09 (ep1_night.gd)
 var key := ""                     # the step the beats are set for
 var session := -1
+var _leaf_hint := ""
 var task := ""                    # the running task ("" = none)
 var tasks_done := 0
 
@@ -185,6 +186,7 @@ func reset(id: String, restore := false) -> void:
 		abort()
 	var began := id != key and not restore
 	key = id
+	_leaf_hint = ""
 	if key == "c_e1_pinwheel":
 		coach({})
 	props.show_for(id)
@@ -213,6 +215,8 @@ func abort() -> void:
 
 
 func live_objective(id: String) -> String:
+	if key == id and id == "c_e1_room":
+		return G.t("story.ep1.task.page" if task == "wind" else "story.ep1.task.window")
 	if key == id and id in ["c_e1_pinwheel", "c_e1_roadPin"]:
 		if props._pin.loose:
 			return G.t("story.ep1.task.pinRecall" if props._pin.floor_time >= props._pin.RECALL else "story.ep1.task.pinLost")
@@ -222,6 +226,8 @@ func live_objective(id: String) -> String:
 
 
 func targets(c):
+	if c.step.id == "c_e1_room" and c.step.id == key and props.page_floating():
+		return [props.page.global_position]
 	if props._pin.loose and c.step.id == key:
 		return [props._pin.landing]
 	return null
@@ -246,6 +252,8 @@ func tick(dt: float) -> void:
 	elif not S.busy and S.current_id() != key:
 		reset(S.current_id(), false)
 	props.tick(dt)
+	if key == "c_e1_room" and _wind.on and props.page_floating():
+		_leaf_prompt()
 	stepped.emit(dt)
 	year.tick(dt)
 	night.tick(dt)
@@ -452,8 +460,35 @@ func _hotspots(id: String) -> void:
 			h.remove()
 	_hot.clear()
 	if id == "c_e1_room":
-		hot(func(): return props.at("scorch"), "story.prompt.c_e1_scorch", func(): _look("c_e1_scorch", "ep1_scorch"))
-		hot(func(): return props.at("notice"), "story.prompt.c_e1_notice", func(): _look("c_e1_notice", ""))
+		hot(func(): return props.at("scorch"), "story.prompt.c_e1_scorch",
+			func(): _look("c_e1_scorch", "ep1_scorch", "scorch"), HOT_R, _shutter.bind(1.0))
+		hot(func(): return props.at("notice"), "story.prompt.c_e1_notice",
+			func(): _look("c_e1_notice", "", "notice"), HOT_R, _shutter.bind(-1.0))
+
+
+## Depth is not intent. The projecting shutters used to win even directly
+## in front of the shelf, and the optional lines remained live mid-cast.
+func _shutter(side: float) -> bool:
+	return not S.busy and props.window.to_local(P().pos).x * side > 0.608
+
+
+func _leaf_prompt() -> void:
+	var v: Vector3 = P().pos - props.page.global_position
+	v.y = 0.0
+	var out: Vector3 = props.window.global_basis.z
+	var key_hint := "pageNear"
+	if v.dot(out) < 1.8:
+		key_hint = "pageBehind"
+	elif v.length_squared() > 49.0:
+		key_hint = "pageFar"
+	else:
+		var camera = G.sys("camera")
+		if camera and camera.cam and (camera.cam.global_basis.z.dot(out) < 0.87
+				or not camera.cam.is_position_in_frustum(props.page.global_position)):
+			key_hint = "pageTurn"
+	if _leaf_hint != key_hint:
+		_leaf_hint = key_hint
+		task_card("story.ep1.task." + key_hint)
 
 
 ## An interact hotspot (play mode only): pos_fn() → Vector3 | null, prompt key, fire().
@@ -536,12 +571,12 @@ func last_dir() -> Vector3:
 	return props._last_cast.dir
 
 
-func _look(dlg: String, ledger_key: String) -> void:
+func _look(dlg: String, ledger_key: String, subject: String) -> void:
 	if S.dialogue.active or G.mode != "play":
 		return
 	if ledger_key != "":
 		lset(ledger_key, true)
-	await say(dlg)
+	await say(dlg, {"insert": props.close_up(subject)})
 
 
 # ---- ep1-01: the barks on the way home -----------------------------------------------------------------------------
@@ -625,6 +660,7 @@ func wind_task(ok: Callable, o: Dictionary) -> bool:
 			_wind.b = float(o.wide[1])
 			_wind.r *= 1.4
 		_wind.on = true
+		_leaf_hint = ""
 		task_card(str(o.get("task", "story.ep1.task.wind")))
 	_wind.on = false
 	task = ""

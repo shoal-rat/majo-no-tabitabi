@@ -119,7 +119,13 @@
  "story.prompt.c_e1_sketch": "翻开写生本",
  "story.ep1.task.wind": "对准它施放风魔法（{cast}）",
  "story.ep1.task.pinwheel": "退开几步，瞄准彩色叶片施放风魔法",
- "story.ep1.task.page": "用风把书页吹回窗台",
+ "story.ep1.task.page": "从院子里朝亮灯的窗台吹回散页。",
+ "story.ep1.task.pageBehind": "往院子里退，让散页落在你和窗台之间。",
+ "story.ep1.task.pageFar": "靠近散页，从两三步外朝窗台送一阵风。",
+ "story.ep1.task.pageTurn": "转向窗台，让散页挡住灯光，再用风魔法。",
+ "story.ep1.task.pageNear": "朝金光里的散页轻轻送风。",
+ "story.ep1.task.window": "翻翻窗台正中的书。两扇窗板上还留着旧事。",
+ "story.ep1.leafKept": "已收进手记  ·  见闻",
  "story.ep1.task.jar": "用风把蓝罐子请下来",
  "story.ep1.task.vane": "让风向鸡的嘴朝着北边的山，站住",
  "story.ep1.task.listen": "别打扰他们",
@@ -405,6 +411,12 @@
    "text": "回来。不是往上，是往里。"
   }
  ],
+ "story.dlg.client.c_e1_pageHint": [
+  {
+   "who": "elaina",
+   "text": "对了。退到院子里，等纸页正好挡住那盏灯，再送一阵风。"
+  }
+ ],
  "story.dlg.client.c_e1_pageWeak": [
   {
    "who": "elaina",
@@ -518,6 +530,8 @@
    "act": "laugh"
   }
  ],
+ "story.notes.c_e1_page.title": "第五卷  ·  借来的灯火",
+ "story.notes.c_e1_page.text": "天一黑，我倒认得路了。\n山腰的灯，一盏接一盏地亮起来。\n每家只照几步，竟一路照到了山顶。",
  "story.notes.c_e1_corsage_easy.title": "桔梗胸花",
  "story.notes.c_e1_corsage_easy.text": "考试简单得有点无聊。爸爸差点把茶杯掉了，妈妈什么也没说。明天起，就该有人抢着要我了。",
  "story.notes.c_e1_corsage_weak.title": "桔梗胸花",

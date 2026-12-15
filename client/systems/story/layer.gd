@@ -459,8 +459,10 @@ func notes() -> Array:
 	var d = _data("notes")
 	var sv = G.sys("save")
 	if d is Dictionary and d.get("notes") is Array and sv != null:
+		var q = G.sys("quests")
 		for f in d.notes:
-			if sv.flag(str(f)):
+			# Recover a formerly unreadable leaf for existing travellers.
+			if sv.flag(str(f)) or (f == "c_e1_page" and q and q.passed("apprentice", "c_e1_room")):
 				out.append({"id": str(f), "title": G.t("story.notes.%s.title" % f), "text": G.t("story.notes.%s.text" % f)})
 	if kit and kit.board:
 		out.append_array(kit.board.notes())

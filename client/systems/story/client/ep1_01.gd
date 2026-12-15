@@ -92,13 +92,13 @@ static func _dinner(_S, B, ok: Callable) -> void:
 static func _room(_S, B, ok: Callable) -> void:
 	var read := 0
 	while read < 5:
-		var r: Dictionary = await B.say("c_e1_volMenu")
+		var r: Dictionary = await B.say("c_e1_volMenu", {"insert": B.props.close_up("volumes")})
 		if not ok.call():
 			return
 		var c = r.get("choice")
 		if c == null or int(c) >= 5:
 			break
-		await B.say("c_e1_vol%d" % (int(c) + 1))
+		await B.say("c_e1_vol%d" % (int(c) + 1), {"insert": B.props.close_up("shelf")})
 		if not ok.call():
 			return
 		read += 1
@@ -106,16 +106,20 @@ static func _room(_S, B, ok: Callable) -> void:
 			break
 	var P = B.props
 	P.page_start()
-	await B.wait(1.2)
-	if not ok.call():
+	B.sfx("ui_page")
+	if not await B.hold(1.2, ok):
 		return
 	var said := {"strong": false, "weak": false}
 	var on := func(kind: String, _misses: int) -> bool:
 		match kind:
 			"ok":
 				P.page_back()
-				await B.wait(1.4)
-				await B.say("c_e1_pageOk")
+				B.coach({})
+				if not await B.hold(1.4, ok):
+					return false
+				G.sys("save").set_flag("c_e1_page", true)
+				B.sfx("ui_page")
+				await B.say("c_e1_pageOk", {"insert": P.close_up("page"), "leaf": "c_e1_page"})
 				return true
 			"strong":
 				P.page_eaves()
@@ -124,7 +128,7 @@ static func _room(_S, B, ok: Callable) -> void:
 					await B.say("c_e1_pageEaves")
 				else:
 					B.toast(G.t("story.ep1.strong"))
-				await B.wait(2.6)
+				await B.hold(2.6, ok)
 				return false
 			_:
 				P.page_wobble()
@@ -136,7 +140,7 @@ static func _room(_S, B, ok: Callable) -> void:
 				return false
 	await B.wind_task(ok, {"get": func(): return P.at("page") if P.page_floating() else null, "a": 1.5, "b": 7.0,
 		"r": 1.0, "wide": [1.0, 11.0], "dir_to": P.at("sill"), "dot": 0.3, "task": "story.ep1.task.page",
-		"hint": "c_e1_pinwheelHint", "on": on})
+		"hint": "c_e1_pageHint", "on": on})
 
 
 ## Mother on the bench under the window: the question she does not ask outright, Elaina's answer (ep1_refused), the

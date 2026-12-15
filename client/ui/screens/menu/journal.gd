@@ -292,6 +292,12 @@ func _detail(i: int) -> void:
 		Wilds.detail(flow, q)
 		return
 	var v := K.det_flow(flow)
+	if mode == "lore" and q.get("id") == "c_e1_page":
+		var leaf := preload("res://ui/widgets/story_leaf.gd").new()
+		leaf.custom_minimum_size.y = 395
+		v.add_child(leaf)
+		leaf.write(q.title, q.text)
+		return
 	if mode == "quests":
 		var main: bool = q.get("main", false)
 		var done: bool = q.get("state") == "done"

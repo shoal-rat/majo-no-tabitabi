@@ -1,5 +1,15 @@
 # Story: quests, dialogue, cast, scenes, spar, onboarding
 
+### The loose leaf
+
+At the back window, face the books from the middle or step to either shutter for an optional memory.
+The page turns broadside over the yard. Its gold trail, objective and directional hint follow the same
+moving point used for the wind test. A successful cast lands a physical sheet under the lamp and opens
+the illustrated text in a screen-space margin. J → 手记 → 见闻 reads the same leaf again. The collection
+flag is written before the line opens. Saves already past the window also have the leaf. The prop and
+the journal echo the same climb. Both reading views reuse the same illustration and line breaks.
+See `tests/test_garden_window.gd`.
+
 ### The child's pinwheel
 
 The paper turns independently of the stick. The right hand drives the handle at the end of the skeleton

@@ -448,6 +448,8 @@ func _run(id, opts: Dictionary) -> Dictionary:
 			"portrait": "" if who == "narrator" else ui.portrait_of(who), "side": "left" if who == "elaina" else "right"}
 		if choices != null:
 			o["choices"] = choices
+		elif ctx.opts.has("leaf"):
+			o["leaf"] = ctx.opts.leaf
 		if ctx.accent > 0:
 			o["accent_at"] = ctx.accent
 			o["accent"] = _accent.bind(who, ctx.hand)
