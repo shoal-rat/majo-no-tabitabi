@@ -1,5 +1,24 @@
 # Story: quests, dialogue, cast, scenes, spar, onboarding
 
+### The glass jar on day four
+
+Taking the jar starts a continuous scene. The table pin disappears. On the first page of the journal the
+player may ask for an observation, a more precise description and finally one marker, in that order. Ask
+at the table for the same advice. The third hint sticks to the moving animal and can be put away. Walking
+elsewhere or collecting a different animal does not switch the subject. Five dots keep count.
+
+`apprentice.vars.glassJar` stores distinct site names, bounded fright counts, the open plank, the two
+one-off reactions and the current hint. The scene writes on pickup, uncovering, catches and clue requests,
+and resumes in place while the step is still current. No recorded jar means the old table interaction.
+Older versions kept progress on the call stack, so a save they already wrote cannot tell us which animals
+had been caught. Releasing the last animal in dialogue clears the record.
+
+`gecko_garden.gd` holds contact planes measured on visible triangles. Dashes last 235 ms with a 530 ms
+calm interval between frights. The little moth and the animal share one opaque surface. A felled tree
+sends the animal to the base. The movable cover belongs to craft, with its own knotted handle, and an
+uncovered gecko steps off the plank's footprint. `tests/test_gecko_hunt.gd` uses real save and continue
+at two catches, at uncovering, and at four catches. The chapter route also takes the plank last.
+
 ### Following the butterflies
 
 The first line cuts back along the first flight if the player is still. Once the cloud leaves, the

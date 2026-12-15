@@ -37,6 +37,7 @@ const HOT_R := 3.0
 ## who sits (or kneels) where at a step: [[id, pose]]; applied once their actor is up
 const POSES := {"c_e1_dinner": [["mother", "sit"], ["father", "sit"]], "c_e1_tea": [["mother", "sit"]],
 	"c_e1_butterflies": [["fran", "sit_ground"]], "request": [["fran", "sit_ground"]],
+	"c_e1_logs": [["fran", "sit"]], "c_e1_geckos": [["fran", "sit"]],
 	"c_e1_day1": [["fran", "sit"]], "c_e1_day4": [["fran", "sit"]], "c_e1_day9": [["fran", "sit"]],
 	"c_e1_day15": [["fran", "sit"]], "c_e1_day22": [["fran", "sit"]],
 	"c_e1_hearth": [["fran", "sit"]], "c_e1_weeds": [["fran", "sit"]],
@@ -60,6 +61,8 @@ var year: Year                    # ep1-05 … ep1-08 (ep1_year.gd)
 var night: Night                  # ep1-09 (ep1_night.gd)
 var key := ""                     # the step the beats are set for
 var session := -1
+const Jar := preload("res://systems/story/client/gecko_hunt.gd")
+var hunt: Jar
 var _leaf_hint := ""
 var task := ""                    # the running task ("" = none)
 var tasks_done := 0
@@ -203,6 +206,9 @@ func reset(id: String, restore := false) -> void:
 
 func abort() -> void:
 	task = ""
+	if hunt:
+		props.garden.stop()
+		hunt = null
 	_wind.on = false
 	_prec.on = false
 	_vane.on = false
@@ -227,6 +233,8 @@ func live_objective(id: String) -> String:
 
 
 func targets(c):
+	if hunt and not hunt.book.is_empty() and key == Jar.STEP and c.step.id == key:
+		return hunt.targets()
 	# A return trip to the first clearing is especially misleading once
 	# the cloud has long since left it. Track the insects, never the finish.
 	if _trail.on and c.step.id == "c_e1_butterflies" and key == c.step.id:
@@ -257,6 +265,10 @@ func tick(dt: float) -> void:
 	elif not S.busy and S.current_id() != key:
 		reset(S.current_id(), false)
 	props.tick(dt)
+	if key == Jar.STEP and not S.busy and G.mode == "play" and S.current_id() == key:
+		var record = S.vars()
+		if record is Dictionary and record.get(Jar.JAR) is Dictionary:
+			S.interact() # load back into the hunt, even far away from the table
 	if key == "c_e1_room" and _wind.on and props.page_floating():
 		_leaf_prompt()
 	stepped.emit(dt)
@@ -1028,55 +1040,25 @@ func _trail_tick(dt: float) -> void:
 
 func gecko_task(ok: Callable) -> bool:
 	task = "geckos"
-	var caught: int = 0
-	props.geckos_reset()
-	var darts := {}
-	var hinted := false
-	var said1 := false
-	var pick := {"i": -1}
-	for gi in props.gecko_count():
-		var idx: int = gi
-		hot(func(): return props.gecko_pos(idx) if props.gecko_free(idx) else null, "story.prompt.c_e1_gecko",
-			func(): pick.i = idx, 1.4)
-	task_card("story.ep1.task.geckos", 0, 5)
-	while caught < 5:
-		await get_tree().process_frame
-		if not ok.call():
-			return false
-		var p = P()
-		if p == null:
-			continue
-		# darting: a gecko she rushes at (or casts near) scurries 2–3 m along its surface; five darts and it gives up
-		for gi in props.gecko_count():
-			if not props.gecko_free(gi):
-				continue
-			var gp: Vector3 = props.gecko_pos(gi)
-			var near: bool = p.pos.distance_to(gp) < 4.0
-			var cast_near: bool = _clock - float(_trail.cast_t) < 0.05 and _trail.has("cast_at") and (_trail.cast_at as Vector3).distance_to(gp) < 6.0
-			if near and (hurrying() or cast_near) and int(darts.get(gi, 0)) < 5 and props.gecko_dart(gi):
-				darts[gi] = int(darts.get(gi, 0)) + 1
-				if not said1:
-					said1 = true
-					await say("c_e1_geckoDart1")
-				elif int(darts[gi]) >= 3 and not hinted:
-					hinted = true
-					await say("c_e1_geckoHint")
-				if not ok.call():
-					return false
-		if int(pick.i) >= 0:
-			var gi: int = pick.i
-			pick.i = -1
-			if props.gecko_free(gi):
-				props.gecko_catch(gi)
-				caught += 1
-				task_card("story.ep1.task.geckos", caught, 5)
-				await say("c_e1_gecko%d" % caught)
-				if not ok.call():
-					return false
-	_hotspots("")
-	task = ""
-	coach({})
-	return true
+	hunt = Jar.new(self)
+	var session_hunt := hunt
+	var success := await session_hunt.play(ok)
+	if hunt == session_hunt:
+		hunt = null
+		props.garden.stop()
+		_hotspots("")
+		task = ""
+		coach({})
+	return success
+
+
+func field_note() -> Dictionary:
+	return hunt.note() if hunt and task == "geckos" else {}
+
+
+func request_clue() -> void:
+	if hunt and task == "geckos":
+		hunt.ask()
 
 
 # ---- ep1-04: greens by the sketchbook ----------------------------------------------------------------------------------

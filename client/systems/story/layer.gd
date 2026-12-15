@@ -355,13 +355,14 @@ func module_objective(id: String) -> String:
 	return ""
 
 
-## A module's places for the step (its targets(c)), else null.
+## A module's places for the step. An empty list deliberately removes the
+## marker (for instance after taking the jar). Only null means no override.
 func module_targets(c):
 	for dir in modules:
 		var m = modules[dir]
 		if m.has_method("targets"):
 			var t = m.targets(c)
-			if t is Array and not t.is_empty():
+			if t is Array:
 				return t
 	return null
 

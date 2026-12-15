@@ -17,9 +17,6 @@ const STEPS_TOWN := ["book", "c_e1_results", "c_e1_walkHome", "c_e1_pinwheel", "
 	"refusal", "c_e1_herbs", "c_e1_vane", "c_e1_gossip"]
 const PLANTS := {"garlic": [true, Vector2(-1.5, 1.4)], "lily": [false, Vector2(-0.4, 0.6)], "sorrel": [true, Vector2(1.8, -0.9)],
 	"arum": [false, Vector2(2.6, 0.4)], "chick": [true, Vector2(-2.4, -1.4)], "pimp": [false, Vector2(-1.1, -2.2)]}
-## the five geckos: [kind, x, y offset over the ground (or absolute y when > 10), z, yaw]
-const GECKOS := [["wall", 2049.5, 1.7, -26.66, 0.0], ["roof", 2060.1, 33.5, -31.0, 1.1], ["rock", 2094.5, 27.86, -66.4, 0.6],
-	["tree", 2074.3, 2.5, -21.25, 0.0], ["plank", 2084.0, 0.08, -50.0, 0.4]]
 
 var B   # ep1_beats
 var _mats := {}
@@ -54,9 +51,12 @@ var fran_yard: Node3D
 var shed: Node3D
 var spider: Node3D
 var _spider := {"mode": "rim", "t": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO}
-var geckos: Array = []          # [{node, home: Vector3, pos: Vector3, yaw, free, darts, kind}]
-var plank = null                # CraftPart (the fifth gecko's roof)
-var _plank_home := Vector3.ZERO
+const HidingPlaces := preload("res://systems/story/client/gecko_garden.gd")
+var garden := HidingPlaces.new()
+var geckos: Array:
+	get: return garden.animals
+var plank: CraftPart:
+	get: return garden.plank
 var plants := {}                # id -> {node, pos, there}
 var trunk: Node3D
 var branches: Array = []        # [{node, pos: Vector3, marked, cut, shake}]
@@ -118,7 +118,6 @@ func mat(id: String) -> Material:
 		"white": m = Look.toon(Color("f7f4ee"), {"surface": "petal"})
 		"pink": m = Look.toon(Color("d9614f"), {"surface": "petal"})
 		"yellow": m = Look.toon(Color("f1df8a"), {"surface": "petal"})
-		"gecko": m = Look.toon(Color("8c9a5a"), {"surface": "skin"})
 		"spider": m = Look.toon(Color("5a4330"), {"surface": "skin"})
 		"water": m = Look.toon(Color("7fb3c4"), {"surface": "water"})
 		"char": m = Look.toon(Color("2b2622"), {"surface": "stone"})
@@ -255,8 +254,8 @@ func show_for(id: String) -> void:
 		spider.visible = id == "c_e1_spider"
 		_spider.mode = "rim"
 		_spider_home()
-	for g in geckos:
-		g.node.visible = id == "c_e1_geckos" and g.free
+	if id != "c_e1_geckos":
+		garden.stop()
 	for k in plants:
 		plants[k].node.visible = id in ["c_e1_day15", "c_e1_greens"] and plants[k].there
 	if trunk:
@@ -274,6 +273,8 @@ func tick(dt: float) -> void:
 		_page_tick(dt)
 	if jar and _jar.mode != "shelf":
 		_jar_tick(dt)
+	if garden.active:
+		garden.tick(dt, _t)
 	if cloud and cloud.visible:
 		_cloud_tick(dt)
 	if spider and spider.visible:
@@ -725,7 +726,6 @@ func _build_forest() -> void:
 	_build_cloud()
 	_build_fran_yard()
 	_build_shed()
-	_build_geckos()
 	_build_plants()
 	_build_trunk()
 
@@ -895,50 +895,12 @@ func spider_busy() -> bool:
 	return str(_spider.mode) in ["swing", "slam", "out"]
 
 
-func _build_geckos() -> void:
-	for row in GECKOS:
-		var n := Node3D.new()
-		add_child(n)
-		ball(n, 0.035, "gecko", Vector3(0, 0, 0), Vector3(0.8, 0.45, 2.0))
-		ball(n, 0.024, "gecko", Vector3(0, 0.005, 0.085), Vector3(1.0, 0.7, 1.2))
-		cyl(n, 0.004, 0.014, 0.12, "gecko", Vector3(0, 0, -0.12), Vector3(PI / 2.0, 0, 0), 5)
-		for s in [-1.0, 1.0]:
-			for z in [-0.035, 0.04]:
-				box(n, Vector3(0.05, 0.008, 0.012), "gecko", Vector3(s * 0.035, -0.008, z), Vector3(0, s * 0.4, 0))
-		var y: float = row[2] if float(row[2]) > 10.0 else _terrain(row[1], row[3]) + float(row[2])
-		var home := Vector3(row[1], y, row[3])
-		n.position = home
-		var kind: String = row[0]
-		if kind == "wall":
-			n.rotation = Vector3(-PI / 2.0, 0, 0)        # flat on the south face, head up
-		elif kind == "tree":
-			n.rotation = Vector3(-PI / 2.0, 0, 0)
-		else:
-			n.rotation.y = float(row[4])
-		n.visible = false
-		geckos.append({"node": n, "home": home, "pos": home, "free": true, "darts": 0, "kind": kind, "t": -1.0, "from": home, "to": home})
-
-
-func geckos_reset() -> void:
+func geckos_reset(record := {}) -> void:
 	_build_forest()
-	for g in geckos:
-		g.free = true
-		g.darts = 0
-		g.pos = g.home
-		g.node.position = g.home
-		g.node.visible = true
-	_spawn_plank()
-
-
-func _spawn_plank() -> void:
-	var C = G.sys("craft")
-	if C == null:
-		return
-	if plank != null and is_instance_valid(plank):
-		return
-	var g: Dictionary = geckos[4]
-	_plank_home = (g.home as Vector3) + Vector3(0, 0.12, 0)
-	plank = C.spawn("plank", _plank_home, {"yaw": 0.4, "sleep": true})
+	if geckos.is_empty():
+		garden.build(self)
+		G.on("flora:fell", garden.tree_fell)
+	garden.start(record)
 
 
 func gecko_count() -> int:
@@ -946,40 +908,17 @@ func gecko_count() -> int:
 
 
 func gecko_free(i: int) -> bool:
-	if i < 0 or i >= geckos.size() or not geckos[i].free:
-		return false
-	# the fifth hides under a plank: free once the plank has been lifted off it with the star thread
-	if geckos[i].kind == "plank" and plank != null and is_instance_valid(plank):
-		return (plank as Node3D).global_position.distance_to(_plank_home) > 0.6
-	return true
+	return garden.free_at(i)
 
 
 func gecko_pos(i: int) -> Vector3:
 	return geckos[i].node.global_position
 
 
-## A dart 2–3 m along its surface (alternating sides); false when it has nowhere to go (it stays).
 func gecko_dart(i: int) -> bool:
-	var g: Dictionary = geckos[i]
-	if g.kind == "plank" and not gecko_free(i):
+	if not garden.dash(i):
 		return false
-	g.darts = int(g.darts) + 1
-	var s := 1.0 if int(g.darts) % 2 else -1.0
-	var off := Vector3(s * 2.4, 0, 0)
-	if g.kind == "wall":
-		off = Vector3(s * 2.2, 0.0, 0.0)
-	elif g.kind == "tree":
-		off = Vector3(0, s * 0.6, 0)
-	elif g.kind == "roof":
-		off = Vector3(0, 0, s * 2.4)
-	elif g.kind == "rock":
-		off = Vector3(s * 0.8, 0, s * 0.6)
-	var to: Vector3 = (g.home as Vector3) + off * (0.5 + 0.5 * float(int(g.darts) % 2))
-	if g.kind == "plank":
-		to = (g.home as Vector3) + Vector3(s * 1.2, 0, 0.8)
-		to.y = _terrain(to.x, to.z) + 0.06
-	g.node.position = to
-	B.burst(to + Vector3(0, 0.05, 0), Color("c8d8a0"), 0.15)
+	B.burst(gecko_pos(i) + Vector3(0, 0.05, 0), Color("c8d8a0"), 0.15)
 	return true
 
 

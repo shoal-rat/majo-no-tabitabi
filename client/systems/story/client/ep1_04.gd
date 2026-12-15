@@ -59,6 +59,8 @@ static func _geckos(B, ok: Callable) -> void:
 	var done: bool = await B.gecko_task(ok)
 	if done and ok.call():
 		await B.say("c_e1_geckosEnd")
+		if ok.call():
+			B.S.vars().erase(B.Jar.JAR)
 
 
 ## From the doorway: a gust inside the band, toward the window, lifts the spider out on its thread like a seed.

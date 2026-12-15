@@ -27,6 +27,17 @@ static func page() -> Dictionary:
 	var id = Q.tracked_id() if Q else null
 	if id != null:
 		var step := str(Q.step_id(id))
+		if step == "c_e1_geckos" and story and story.layer:
+			var stage = story.layer.module("ep1")
+			var jar: Dictionary = stage.field_note() if stage else {}
+			if not jar.is_empty():
+				leaf["clue"] = jar.label
+				leaf["caught"] = jar.count
+				leaf.main = jar.clue
+				leaf.aside = jar.page
+				leaf.things = jar.seal
+				leaf.sketch = "jar"
+				return leaf
 		# Each entry covers one continuous scene, including its short action beats.
 		var ix: int = Q.step_index(id)
 		var steps: Array = Q.defs[id].steps
@@ -91,14 +102,14 @@ static func locate(menu, at) -> void:
 	menu.panes.map.fly_to(Vector3(at.x, at.z, 65.0))
 
 
-static func detail(flow: Control, q: Dictionary, menu) -> void:
+static func detail(flow: Control, q: Dictionary, menu, ask := Callable()) -> void:
 	var v := K.det_flow(flow)
 	var top := K.hbox(v, 12)
 	var title := K.vbox(top)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	K.kick(title, [G.t(WORDS + "heading")], 9)
 	K.big(title, G.t(WORDS + "title"))
-	var art := U.drawer(top, Rect2(), _ink.bind(str(q.sketch)))
+	var art := U.drawer(top, Rect2(), _ink.bind(str(q.sketch), int(q.get("caught", 0))))
 	art.custom_minimum_size = Vector2(158, 92)
 	K.ink_rule(v)
 	if q.aside != "":
@@ -111,6 +122,14 @@ static func detail(flow: Control, q: Dictionary, menu) -> void:
 	var h := HFlowContainer.new()
 	h.add_theme_constant_override("h_separation", 14)
 	v.add_child(h)
+	if q.has("clue") and ask.is_valid():
+		var inp = G.sys("input")
+		var text: String = q.clue
+		if inp and not inp.touch:
+			text = G.t("story.ep1.jar.tap", {"key": "A" if menu.ui.input.using_pad else "Enter", "line": text})
+		var b := U.button(h, text, "journal", false, true, 16.0)
+		b.set_sel(true)
+		b.picked.connect(ask)
 	for key in ["main_at", "side_at"]:
 		var at = q[key]
 		if at is Vector3 and at.is_finite():
@@ -127,12 +146,35 @@ static func _stroke(ci, points: Array, color: Color, width := 1.6) -> void:
 
 
 ## A different little pen drawing for the page tucked into the journal.
-static func _ink(ci, kind: String) -> void:
+static func _ink(ci, kind: String, caught: int) -> void:
 	var ink := Color("#725340")
 	var wash := Color("#a7c3b4", 0.6)
 	var gold := Color("#edb058")
 	ci.draw_circle(Vector2(84, 45), 36, Color("#ead6aa", 0.42))
 	ci.draw_arc(Vector2(84, 45), 37, -2.6, 0.18, 30, T.BRASS, 0.9, true)
+	if kind == "jar":
+		# Five spaces on the label, a drop of ink per animal.
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(66,20),Vector2(99,20),Vector2(106,33),
+			Vector2(104,72),Vector2(98,77),Vector2(65,77),Vector2(58,72),Vector2(59,33)]), wash)
+		_stroke(ci, [66,20, 66,26, 59,32, 58,41, 58,70, 62,75, 70,77, 97,77, 104,74, 106,69, 106,34, 99,26, 99,20], ink)
+		_stroke(ci, [64,20, 63,14, 99,13, 101,19, 64,20, 76,24, 101,24], ink)
+		_stroke(ci, [62,39, 62,63], T.PARCH, 3.1)
+		_stroke(ci, [65,34, 71,30], T.PARCH, 2.8)
+		_stroke(ci, [60,55, 116,50, 124,57, 118,64, 59,68], ink)
+		_stroke(ci, [67,25, 55,22, 53,26, 67,25, 54,34], T.WINE, 2)
+		for j in 5:
+			var at := Vector2(70 + 10 * j, 61 - j)
+			ci.draw_circle(at, 3.0, T.WINE if j < caught else T.PARCH)
+			ci.draw_arc(at, 3.3, 0, TAU, 15, ink, 0.9, true)
+		# A thief poised on the rim.
+		_stroke(ci, [29,29, 22,27, 24,21, 33,19, 42,20, 57,14, 71,12, 87,12], ink, 2.2)
+		_stroke(ci, [51,17, 47,10, 39,12, 36,8, 39,12, 35,15], ink)
+		_stroke(ci, [70,12, 73,6, 79,8], ink)
+		_stroke(ci, [66,15, 73,18, 70,24], ink)
+		ci.draw_circle(Vector2(84,11), 4.3, gold)
+		ci.draw_circle(Vector2(85,10), 1.65, ink)
+		_stroke(ci, [106,10, 113,5, 116,9, 114,14, 121,9, 125,14, 119,17, 113,16, 106,10], T.BRASS)
+		return
 	if kind == "letter":
 		ci.draw_colored_polygon(PackedVector2Array([Vector2(41,34),Vector2(111,18),Vector2(121,60),Vector2(51,76)]), T.PARCH)
 		_stroke(ci, [41,34, 111,18, 121,60, 51,76, 41,34, 83,50, 111,18], ink)
