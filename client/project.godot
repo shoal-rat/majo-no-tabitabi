@@ -189,6 +189,10 @@ mv_near={
 "type": "vec4",
 "value": Quaternion(0, 1.5, 0.6, 0.45)
 }
+mv_follow_focus={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 0)
+}
 mv_lamp_map={
 "type": "sampler2D",
 "value": ""
