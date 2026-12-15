@@ -37,7 +37,8 @@ back 0.62 rad), wave, carry. On top of Vat: every surface is sorted into a costu
 `partOf`: robe, hat, hair, trim, hat trim recoloured per instance from a 4-colour palette row; skin, eyes, leather
 kept), with the texture's own light / dark detail kept as a shade (luminance over the surface mean, 0.35..1.7); a
 broom (shaft, brush, band) and a parcel hang on an extra bone that is identity in the broom states and collapsed on
-foot. LODs: the welded mesh (same position and part) is simplified with `ImporterMesh.generate_lods` (meshoptimizer)
+foot. The geometry is fitted once by the same rest recipe used for portraits and shipping actors.
+LODs: the welded mesh (same position and part, original normals and part UVs) is simplified with `ImporterMesh.generate_lods` (meshoptimizer)
 and the chain entry nearest the web targets is kept (~16k with the face details / ~3.6k / ~1k without), each compacted
 to the vertices it uses. Bodies are cached (`Bodies.cache`), so the hometown folk reuse the city's town bodies.
 
@@ -107,8 +108,8 @@ Counts per tier (L.tier = quality `life`: low 0.3, med 0.65, high 1.0, ultra 1.3
 | high | 116 | 50 / 16 / 14 | 10 | 12 |
 | ultra | 150 | 65 / 21 / 18 | 10 | 12 |
 
-Triangles per body (LOD0 / LOD1 / LOD2): saya 15102 / 2770 / 1142, exam witch 13071 / 2320 / 854, Fran 13089 /
-3179 / 685, innkeeper 10518 / 2544 / 1301, Elaina's father 13797 / 3323 / 1465. Bake 260-350 ms per body
+Triangles per body (LOD0 / LOD1 / LOD2): saya 15116 / 2746 / 1142, exam witch 13083 / 2548 / 858, Fran 13117 /
+3190 / 1545, innkeeper 10520 / 2516 / 1299, Elaina's father 13799 / 3321 / 648. Typical former bake 260-350 ms per body
 (headless, M-series Mac), once per run.
 
 From `tools/test.sh --only=life_city` (high tier, her at the gate square, 120 + 240 frames headless) and the shots:

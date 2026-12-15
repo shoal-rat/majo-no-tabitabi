@@ -54,6 +54,7 @@ func _city(t, g, L, C) -> void:
 			continue
 		nb += 1
 		var tr: PackedInt32Array = b.tris
+		t.ok(tr[0] > tr[1] and tr[1] > tr[2], "%s has distinct near, street and skyline bodies" % b.id)
 		t.ok(tr[0] > 6000 and tr[0] <= 17000 and tr[1] > 1500 and tr[1] < 5500 and tr[2] > 400 and tr[2] < 2200,
 			"%s LOD tris %s (web ~16k / ~3.6k / ~1k)" % [b.id, tr])
 	t.eq(nb, 5, "five bodies baked (load %d ms, per body %s ms)" % [load_ms, Bodies.bake_ms])

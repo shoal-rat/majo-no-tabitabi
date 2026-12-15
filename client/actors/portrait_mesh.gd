@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Bind-space proportion edits for the supplied, shared head. The transformed mesh is
 ## cached on its source. Skin, UV seams, surface order and expression indices stay intact.

@@ -173,9 +173,8 @@ const Lap := preload("res://actors/lap_drape.gd")
 ## The lighting baker needs the exact mesh order and cut of the cloth
 ## that will be handed to Look before dressing the moving skeleton.
 static func fit_rest_mesh(m: Node3D, id: String) -> void:
-	preload("res://actors/portrait_mesh.gd").fit(m, id)
+	preload("res://actors/rest_fit.gd").apply(m, id)
 	preload("res://actors/costume_detail.gd").tailor(m, id)
-	GarmentFit.fit(m, id)
 
 
 static func create(id: String, path: String) -> Actor:

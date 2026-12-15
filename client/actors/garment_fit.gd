@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Cut in bind space. Imported vertex numbers can change on reimport, so match
 ## the pieces by their actual UV charts. No work on the per-frame skinning path.

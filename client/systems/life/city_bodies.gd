@@ -109,6 +109,7 @@ static func bake(i: int, host: Node) -> Dictionary:
 static func _bake(i: int, host: Node) -> Dictionary:
 	var tree := host.get_tree()
 	var model: Node3D = (load(FILES[i]) as PackedScene).instantiate()
+	preload("res://actors/rest_fit.gd").apply(model, IDS[i])
 	model.position = Vector3(0, -5000, 0)   # baked off-stage (Vat.bake skips hidden meshes; the bake is frame-independent)
 	host.add_child(model)
 	var skel: Skeleton3D = model.find_child("Skeleton3D", true, false)
@@ -263,8 +264,8 @@ static func _finish(i: int, baked: Dictionary) -> Dictionary:
 	var tex := ImageTexture.create_from_image(Image.create_from_data(w1, rows, false, Image.FORMAT_RGBAF, dst.to_byte_array()))
 	# LODs: simplified on a welded copy (same position and part), then compacted to the vertices each one uses
 	var weld := _weld(P, UV, nv)
-	var chain_full := _chain(P, i_full, weld)
-	var chain_lod := _chain(P, i_lod, weld)
+	var chain_full := _chain(P, N, UV, i_full, weld)
+	var chain_lod := _chain(P, N, UV, i_lod, weld)
 	var lods: Array = []
 	var tris := PackedInt32Array()
 	for l in 3:
@@ -352,7 +353,7 @@ static func _weld(P: PackedVector3Array, UV: PackedVector2Array, n: int) -> Pack
 
 ## The welded index set and its simplified chain (meshoptimizer through ImporterMesh.generate_lods: each about half
 ## the one before).
-static func _chain(P: PackedVector3Array, idx: PackedInt32Array, weld: PackedInt32Array) -> Array:
+static func _chain(P: PackedVector3Array, N: PackedVector3Array, UV: PackedVector2Array, idx: PackedInt32Array, weld: PackedInt32Array) -> Array:
 	var wi := PackedInt32Array()
 	wi.resize(idx.size())
 	for k in idx.size():
@@ -364,6 +365,10 @@ static func _chain(P: PackedVector3Array, idx: PackedInt32Array, weld: PackedInt
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = P
+	# Missing normals make the importer synthesize them per corner and then
+	# look them up by vertex. Keep the actual normals and the clothing seams.
+	a[Mesh.ARRAY_NORMAL] = N
+	a[Mesh.ARRAY_TEX_UV] = UV
 	a[Mesh.ARRAY_INDEX] = wi
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
 	im.generate_lods(25.0, 60.0, [])

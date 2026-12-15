@@ -1,8 +1,28 @@
 # Character, landscape and motion review
 
 This pass was developed on `codex/atelier-flight` from `cffcdbb` in a separate worktree.
-The branch uses the existing offline models, expression clips, map and input bindings. It fits the face and clothes at load time.
+The branch uses the existing offline models, expression clips, map and input bindings. It uses the existing rest-mesh fitting recipe at export or on first use.
 All added geometry is built in the client from the local source meshes. The patch contains no captured artwork.
+
+## Shipping fitted meshes
+
+The optional editor exporter in `addons/actor_export` runs `actors/rest_fit.gd` on the four outfits and Fran
+at package time. It replaces each selected GLB with a single compressed PackedScene under the original public
+resource path via Godot's export remap. Material and animation dependencies keep their own paths. The local
+source import is unchanged. The development build, a missing plugin and a failed replacement all retain the
+same live recipe. Sleeve complexity stays tied to runtime quality. The city crowd uses this recipe too.
+Stable scene and mesh subresource IDs keep otherwise identical packages reproducible for the desktop
+updater. When changing the export, compare two Web packs and a Windows pack from the same import cache
+with `shasum -a 256`. All three should match.
+
+Run from client/ with an existing PCK at `.tmp/pack/game.pck`. A clean result prints the same ten `[rig]`
+lines in both runs. These cover material identities, mesh arrays, skin, expressions, the assembled rig,
+and compatibility with the [light](look.md) and [hand clearance](player.md) data.
+
+```sh
+tools/godot.sh --headless --path . -s res://tools/ci/actor_pack.gd -- --nosave
+tools/godot.sh --headless --path .tmp/pack --main-pack "$PWD/.tmp/pack/game.pck" -s "$PWD/tools/ci/actor_pack.gd" -- --nosave --packed
+```
 
 ## What to compare
 
