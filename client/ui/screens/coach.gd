@@ -49,7 +49,7 @@ func setup(u) -> void:
 	tk_mark = U.label(card, "✦", "display", 12, T.BRASS2, 700, 0.0, false, 1.0)
 	tk = U.label(card, "", "display", 15, T.INK, 700, 0.04, false, 1.4)
 	U.wrap(tk, TextServer.AUTOWRAP_ARBITRARY)
-	nn = U.label(card, "", "display", 10, Color(90 / 255.0, 66 / 255.0, 30 / 255.0, 0.65), 600, 0.12, false, 1.0)
+	nn = U.label(card, "", "display", 13, T.WINE, 700, 0.047, false, 1.0)
 	card.visible = false
 	resized.connect(_layout)
 
@@ -116,32 +116,36 @@ func _layout() -> void:
 	var w := 0.0
 	var y := PAD.y
 	var ns := nn.get_minimum_size()
+	# A task alone is also the first row. Keep the counter in a column
+	# of its own even while narrow layouts wrap the task below it.
+	var gutter := ns.x + 14.0 if nn.text != "" else 0.0
 	if ln.visible:
 		# the line keeps clear of the n / of mark in the corner
-		ln.size = Vector2(inner - (ns.x + 6.0 if nn.text != "" else 0.0), 0)
+		ln.size = Vector2(inner - gutter, 0)
 		ln.position = Vector2(PAD.x, y)
 		var cw := ln.get_content_width()
-		w = maxf(w, cw + (ns.x + 6.0 if nn.text != "" else 0.0))
+		w = maxf(w, cw + gutter)
 		ln.size = Vector2(cw + 2.0, ln.get_content_height())
 		y += ln.get_content_height()
 	if tk.visible:
 		y += 3.0
 		var ms := tk_mark.get_minimum_size()
 		var font: Font = tk.get_theme_font("font")
-		var tw := minf(font.get_string_size(tk.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0, inner - ms.x - 7.0)
+		var reserved := gutter if not ln.visible else 0.0
+		var tw := minf(font.get_string_size(tk.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0, inner - reserved - ms.x - 7.0)
 		tk.size = Vector2(tw, 10)
 		tk.size.y = tk.get_minimum_size().y
 		tk_mark.position = Vector2(PAD.x, y + (21.0 - ms.y) * 0.5 - 1.0)
 		tk_mark.size = ms
 		tk.position = Vector2(PAD.x + ms.x + 7.0, y)
-		w = maxf(w, ms.x + 7.0 + tw)
+		w = maxf(w, ms.x + 7.0 + tw + reserved)
 		y += tk.size.y
 	y += PAD.w
 	if nn.text != "":
 		w = maxf(w, nn.get_minimum_size().x + 30.0)
 	var W := minf(full, w + PAD.x + PAD.z)
 	card.size = Vector2(W, y)
-	nn.position = Vector2(W - 10.0 - ns.x, 6)
+	nn.position = Vector2(W - PAD.z - ns.x, PAD.y + (0.0 if ln.visible else 4.0))
 	nn.size = ns
 	card.position = Vector2((size.x - W) * 0.5, size.y - _bottom() - y + (1.0 - _k) * 6.0)
 

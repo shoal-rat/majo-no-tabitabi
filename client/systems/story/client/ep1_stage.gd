@@ -1211,20 +1211,35 @@ func drill_task(ok: Callable, on_cut: Callable) -> bool:
 
 func logs_task(ok: Callable) -> bool:
 	task = "logs"
-	task_card("story.ep1.task.logs")
 	var C = G.sys("craft")
 	var site := place("c_e1_woodpile")
-	while true:
-		await get_tree().create_timer(0.25, false).timeout
-		if not ok.call():
+	var last := ""
+	var last_count := -1
+	var check := 0.0
+	var best := 0
+	while C != null:
+		if check <= 0.0:
+			check = 0.2
+			best = 0
+			for part in C.parts_near(site, 16.0):
+				var count := int(C.assembly_of(part).size())
+				if count > 1:
+					best = maxi(best, count)
+			if best >= 3:
+				break
+		var label := "woodBegin"
+		if C.mode == "aim":
+			label = "woodLift" if C.aimed else "woodAim"
+		elif C.mode == "hold":
+			label = "woodTie" if C.ready_to_tie else "woodMove"
+		if last != label or best != last_count:
+			last = label
+			last_count = best
+			task_card("story.ep1.task.logs", best, 3, S.fill(G.t("story.ep1.task." + label)))
+		var dt: float = await stepped
+		if dt < 0.0 or not ok.call():
 			return false
-		if C == null:
-			break
-		var best := 0
-		for part in C.parts_near(site, 16.0):
-			best = maxi(best, C.assembly_of(part).size())
-		if best >= 3:
-			break
+		check -= dt
 	task = ""
 	coach({})
 	return true
