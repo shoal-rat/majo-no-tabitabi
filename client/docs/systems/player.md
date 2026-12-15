@@ -67,7 +67,7 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
 - Colliders on physics layer 1. Metadata read by the climb probe and footsteps:
   `climb = false` (never climbable: roofs, thin trunks), `climb = "ladder"`, `eave = true` (hang under the top
   instead of mantling), `surface = "stone" | "wood" | …`, `terrain = true` (or a body named `terrain`).
-  Cylinders thinner than 0.9 m radius are not climbable.
+  Cylinders thinner than 0.9 m radius are not climbable. On the final 1.5 m of a drop with no movement input or horizontal momentum, facing a wall no longer catches it. Steering in still catches it, as do upward jumps and long falls. Tests pair the two approaches on the same arena wall.
 
 ### Mounted clearance
 

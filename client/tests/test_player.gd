@@ -198,6 +198,17 @@ func _dodge() -> void:
 
 
 func _climb() -> void:
+	# Facing a wall on a small, hands-off drop should not steal the
+	# landing. Steering into it during the same drop must still catch.
+	await _place(24.28, 0, PI / 2)
+	var mark: Vector3 = P.pos
+	P.teleport(mark + Vector3.UP * 0.91, false)
+	await _ticks(33)
+	t.ok(P.grounded and P.pos.distance_to(mark) < 0.1, "neutral descent lands beside a wall")
+	P.teleport(mark + Vector3.UP * 0.91, false)
+	I.sim_move(0, 1)
+	await _ticks(5)
+	t.ok(P.state == "climb", "push towards the wall still catches it")
 	await _place(23.2, 0, PI / 2)
 	I.sim_move(0, 1)
 	var grabbed := false
