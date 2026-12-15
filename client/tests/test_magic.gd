@@ -175,6 +175,8 @@ func _ground_fire(t, at: Vector3) -> void:
 	if cam is Node3D and cam.is_inside_tree():
 		cam.global_position = cam0
 	t.ok(E.nearest_burning(at, 14.0) != null, "audio sees the fire (nearest_burning)")
+	if gf.count > 0:
+		_check_burning_floor(t, gf, gf.cells.values()[0])
 	var out: int = E.extinguish_ground(at, 40.0)
 	t.ok(out > 0 and E.fire_count == 0, "water puts the ground fire out (%d cells)" % out)
 	_run_for(1.5, 0.1)
@@ -182,6 +184,29 @@ func _ground_fire(t, at: Vector3) -> void:
 	E.wet_ground(at, 6.0)
 	t.eq(E.ignite_ground(at, 1.2, 1.0), 0, "wet ground does not catch")
 	await t.frames(1)
+
+
+func _check_burning_floor(t, gf, c: Dictionary) -> void:
+	var world = g.sys("world")
+	var ix := floori((c.x + world.HALF) / world.STEP) - 1
+	var iz := floori((c.z + world.HALF) / world.STEP) - 1
+	var base: PackedFloat32Array = world.deform_read(ix,iz,4,4)
+	var crest := base.duplicate()
+	for j in crest.size():
+		crest[j] += 1.46
+	var meta := {"kind":"restore", "x":c.x,"z":c.z,"r":3.0,"amount":0.0}
+	var prev := Vector2(c.ay,c.by)
+	var near_key: int = gf.key(c.ix - 2, c.iz)
+	var far_key: int = gf.key(c.ix + 30, c.iz)
+	gf.ok[near_key] = 0
+	gf.ok[far_key] = 1
+	world.deform_write(ix,iz,4,4,crest,meta)
+	t.ok(Vector2(c.ay,c.by).is_equal_approx(prev + Vector2.ONE * 1.46), "both burning tufts follow a rising floor")
+	t.ok(not gf.ok.has(near_key) and gf.ok.has(far_key), "local edits include neighbouring slope samples only")
+	world.deform_write(ix,iz,4,4,base,meta)
+	t.ok(Vector2(c.ay,c.by).is_equal_approx(prev), "a rewound ledge carries both tufts back down")
+	gf.invalidate(-world.HALF,world.HALF,-world.HALF,world.HALF)
+	t.ok(gf.ok.is_empty() and gf.cells.has(c.k), "reset clears the sparse cache while retaining active fire")
 
 
 func _fields(t, at: Vector3) -> void:

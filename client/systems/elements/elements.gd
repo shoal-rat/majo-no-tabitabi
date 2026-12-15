@@ -82,9 +82,13 @@ func _on_deformed(d) -> void:
 	if not (d is Dictionary):
 		return
 	var r := float(d.get("r", 4.0))
-	fire.invalidate(float(d.get("x0", d.x - r)), float(d.get("x1", d.x + r)), float(d.get("z0", d.z - r)), float(d.get("z1", d.z + r)))
+	var x := float(d.get("x", 0.0))
+	var z := float(d.get("z", 0.0))
+	if fire.invalidate(float(d.get("x0", x - r)), float(d.get("x1", x + r)),
+			float(d.get("z0", z - r)), float(d.get("z1", z + r))):
+		_heat_t = 0.0
 	if float(d.get("amount", 0.0)) < 0.0:
-		fire.extinguish(float(d.x), float(d.z), r)
+		fire.extinguish(x, z, r)
 
 
 # =================================================================================================================

@@ -67,6 +67,9 @@ burnout, shock, freeze, shatter, ...}, data}`. `statuses` of a foe IS `foe.statu
 - `ignite_ground(pos, r, power)`, `extinguish_ground(pos, r)`, `wet_ground(pos, r, sec)`, `burning_at(pos) -> bool`,
   `is_burning_at(x, z) -> bool`, `heat_at(pos) -> float`, `fire_count` (burning ground cells),
   `nearest_burning(pos, r)` (a burning reactor's pos, else a burning ground cell, else null).
+  Deforming terrain resamples both jittered roots in each affected burning cell and refreshes the 6 m heat
+  grid on the next tick. Eligibility includes neighbouring samples for the slope. Large restore rectangles
+  invalidate the sparse cache directly instead of erasing a key for every square of the map.
 - `active: Array` — registered reactors with a status plus foe wrappers whose `foe.status` is not empty, rebuilt every
   .1 s (for the hud / debug; never walk `reactors` per frame). `query_all(pos, rad, out := [])` reactors and foe
   wrappers in a disc (fills `out`, no allocation).
