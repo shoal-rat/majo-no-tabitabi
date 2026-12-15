@@ -167,6 +167,7 @@ var _dg_rect := Rect2i()         # cells written while batching
 var _guard: Array = []           # [x, z, r]: discs magic never reshapes (web ground.js STORY_GUARD)
 var _story := PackedVector2Array() # the web JOURNEY_ANCHORS (protectionAt)
 var _fix: Dictionary = {}        # chunk key -> [fix rows] (data/world_fixes.json "instances": drop / move one instance)
+var trunks := preload("res://systems/world/trunk_layout.gd").new()
 var _fix_zones: Array = []       # data/world_fixes.json "grass_clear": paved ground the bake's clearings miss
 var _fit: Dictionary = {}        # proto -> "x" | "z": long props pitched to the ground along that axis (world_fixes "fit")
 var _flora_tag := -1             # colliders.json tag index of the trees' trunk cylinders
@@ -345,13 +346,13 @@ func _load_tables() -> void:
 		_cols[row.key] = row
 		_col_key[Vector2i(int(row.i), int(row.j))] = str(row.key)
 	_flora_tag = (ci.get("tags", []) as Array).find("flora")
-	_load_fixes()
 	for row in _json("parts.json", {}).get("parts", []):
 		if not _parts.has(row.key):
 			_parts[row.key] = []
 		_parts[row.key].append(row)
 	for row in _json("protos.json", {}).get("protos", []):
 		_protos[row.id] = row
+	_load_fixes()
 	var m: Dictionary = _json("materials.json", {})
 	_mat_rows = m.get("materials", [])
 	_tex_rows = m.get("textures", [])
@@ -483,7 +484,7 @@ func _web_clearings() -> Array:
 
 ## data/world_fixes.json: the client's small corrections to the baked world, found by tools/audit/clip_audit.gd (docs/
 ## systems/world.md "Clipping fixes"). instances: {key: [{proto, at: [x, z], drop: true | offset: [dx, dy, dz], why}]}
-## (matched within 0.15 m, so a bake that moves nothing keeps them; a dropped tree takes its trunk collider along);
+## (0.02 m for trunks and their collision centres, 0.15 m for other props);
 ## grass_clear: [{x, z, hx, hz | r, why}] paved ground where the grass stays off (grass_clear_zones kind "paved").
 func _load_fixes() -> void:
 	var f = G.data("world_fixes", {})
@@ -493,7 +494,11 @@ func _load_fixes() -> void:
 	if inst is Dictionary:
 		for k in inst:
 			if inst[k] is Array:
-				_fix[str(k)] = inst[k]
+				for row in inst[k]:
+					if _is_tree(str(row.proto)):
+						trunks.add(str(k), row)
+					else:
+						_fix.get_or_add(str(k), []).append(row)
 	var fit = f.get("fit", {})
 	if fit is Dictionary:
 		for k in fit:
@@ -514,13 +519,40 @@ func _load_fixes() -> void:
 			_fix_zones.append(zn)
 
 
-## The fixes for one prototype's instance block of one chunk (20 floats each, rows of the 3x4 transform; origin at
-## 3 / 7 / 11): drops and moves, then long props pitched to the ground. tools/audit/clip_audit.gd reads instances
-## through this too, so the audit sees what the game draws.
-func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int) -> PackedFloat32Array:
+func _is_tree(pid: String) -> bool:
+	return _protos.get(pid, {}).get("def", {}).get("kind", "") == "tree"
+
+
+## Shared by the renderer, craft index, distant silhouettes and clipping audit.
+## ids is empty for identity. Otherwise it maps each surviving tree back to
+## its original save index, including detail parts and the orchard extension.
+func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int,
+		ids := PackedInt32Array()) -> PackedFloat32Array:
+	var patch: bool = _mp != null and _mp.touches(key)
+	var garden := key == "18_10" and stride == 20 and trim.GARDEN.has(proto) and not _use_flooded(key)
+	if not (patch or garden or trunks.has(key) or _fix.has(key) or _fit.has(proto)):
+		return buf
+	var pid := proto.trim_suffix("_detail")
+	var tree := _is_tree(pid)
+	var count := buf.size() / stride
+	if tree:
+		ids.resize(count)
+		for i in count:
+			ids[i] = i
 	var out := buf
-	if _mp and _mp.touches(key):   # round 20's height patch: set down on the new ground, or dropped
-		out = _mp.ground_block(out, stride, self, proto.begins_with("flora_"))
+	if patch:
+		out = _mp.ground_block(out, stride, self, proto.begins_with("flora_"), ids)
+	if tree and trunks.has(key):
+		trunks.place(self, key, pid, out, stride, ids)
+	if garden:
+		trim.orchard(proto, out, height_at)
+		if tree:
+			for i in trim.GARDEN[proto].size():
+				ids.append(count + i)
+	if tree:
+		if not garden and ids.size() == count:
+			ids.clear()
+		return out
 	if _fit.has(proto):
 		out = _fit_block(proto, out, stride)
 	for f: Dictionary in _fix.get(key, []):
@@ -618,16 +650,32 @@ func _fit_block(proto: String, buf: PackedFloat32Array, stride: int) -> PackedFl
 	return buf
 
 
-## A trunk collider whose tree a fix dropped.
-func _fix_drops_cyl(key: String, c: Array) -> bool:
-	if _flora_tag < 0 or c.size() < 6 or int(c[5]) != _flora_tag:
-		return false
-	for f: Dictionary in _fix.get(key, []):
-		if f.get("offset") is Array or not (f.get("at") is Array):
-			continue
-		if Vector2(float(c[0]) - float(f.at[0]), float(c[3]) - float(f.at[1])).length() < maxf(float(c[4]) * 2.0, 0.6):
-			return true
-	return false
+## Identical population for Jolt and the scene audit. An unrelated flower or
+## a tree within the old 2-radius search circle cannot remove a neighbour.
+func placed_cylinders(key: String, raw: Array) -> Array:
+	var patch: bool = _mp != null and _mp.touches(key)
+	var garden := key == "18_10" and not _use_flooded(key)
+	if not (patch or garden or trunks.has(key)):
+		return raw
+	var out := []
+	for c in raw:
+		if _flora_tag >= 0 and c.size() > 5 and int(c[5]) == _flora_tag:
+			if patch:
+				c = _mp.ground_cyl(c, self)
+			if not c.is_empty() and trunks.has(key) and (c.size() < 7 or int(c[6]) == 0):
+				c = trunks.collider(self, key, c)
+			if c.is_empty():
+				continue
+		out.append(c)
+	if garden:
+		for pid in trim.GARDEN:
+			if not _is_tree(pid):
+				continue
+			var pr: Dictionary = _protos[pid]
+			for p in trim.GARDEN[pid]:
+				var y := height_at(p[0], p[1]) - 0.11
+				out.append([p[0], y - 1.0, y + pr.height * p[2], p[1], pr.def.trunkR * p[2], _flora_tag, 0])
+	return out
 
 
 func _grass_clear_refresh(_payload = null) -> void:
@@ -1900,23 +1948,20 @@ func _load_instances(key: String) -> void:
 		var off := int(b.offset)
 		var stride := int(b.stride)
 		var buf := bytes.slice(off, off + count * stride * 4).to_float32_array()
-		if _fix.has(key) or _fit.has(str(b.proto)) or (_mp and _mp.touches(key)):
-			buf = fix_block(key, str(b.proto), buf, stride)
-			count = buf.size() / stride
-			if count == 0:
-				continue
-		if key == "18_10" and not fl and stride == 20 and trim.GARDEN.has(str(b.proto)):
-			trim.orchard(str(b.proto), buf, height_at)
-			count = buf.size() / stride
+		var ids := PackedInt32Array()
+		buf = fix_block(key, str(b.proto), buf, stride, ids)
+		count = buf.size() / stride
+		if count == 0:
+			continue
 		# the places' site trees: their leaf tints, which the bake drops (Look.site_tree_tints → instance custom)
 		if str(b.proto).begins_with("im_siteTree_") and _look_cls and _look_cls.has_method("site_tree_tints"):
 			buf = _look_cls.site_tree_tints(buf, stride)
 		var groups := []
-		if count >= TreeBlocks.MIN_TREES and count == int(b.count) and stride == 20 and b.get("kind") == "flora" \
+		if count >= TreeBlocks.MIN_TREES and stride == 20 and b.get("kind") == "flora" \
 				and _cast_kind(str(b.proto)) == 1 and not _protos.get(str(b.proto), {}).has("source"):
-			groups = TreeBlocks.split(buf)
+			groups = TreeBlocks.split(buf, ids)
 		if groups.is_empty():
-			box = _add_block(holder, key, b, buf, stride, file, box)
+			box = _add_block(holder, key, b, buf, stride, file, box, ids)
 		else:
 			for group in groups:
 				box = _add_block(holder, key, b, group[0], stride, file, box, group[1])
@@ -2341,13 +2386,7 @@ func _build_colliders(key: String, data) -> void:
 			PhysicsServer3D.shape_set_data(shape, Vector3(float(b[4]), (y1 - y0) * 0.5, float(b[5])))
 			xf = Transform3D(Basis(Vector3.UP, float(b[6])), Vector3(float(b[0]), (y0 + y1) * 0.5, float(b[3])))
 		PhysicsServer3D.body_add_shape(body, shape, xf)
-	for c in data.get("cyls", []):
-		if _fix.has(key) and _fix_drops_cyl(key, c):
-			continue
-		if _mp and _mp.touches(key) and c.size() > 5 and int(c[5]) == _flora_tag:
-			c = _mp.ground_cyl(c, self)
-			if c.is_empty():
-				continue
+	for c in placed_cylinders(key, data.get("cyls", [])):
 		var y0 := float(c[1])
 		var y1 := float(c[2])
 		var shape := PhysicsServer3D.cylinder_shape_create()

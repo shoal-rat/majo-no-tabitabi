@@ -7,7 +7,7 @@ const MIN_TREES := 120
 const STRIDE := 20
 
 
-static func split(buf: PackedFloat32Array) -> Array:
+static func split(buf: PackedFloat32Array, source_ids := PackedInt32Array()) -> Array:
 	var count := buf.size() / STRIDE
 	if count < MIN_TREES or count * STRIDE != buf.size():
 		return []
@@ -36,9 +36,11 @@ static func split(buf: PackedFloat32Array) -> Array:
 		if ids.is_empty():
 			continue
 		var data := PackedFloat32Array()
-		for i in ids:
-			var start := i * STRIDE
+		for j in ids.size():
+			var start := ids[j] * STRIDE
 			data.append_array(buf.slice(start, start + STRIDE))
+			if not source_ids.is_empty():
+				ids[j] = source_ids[ids[j]]
 		out.append([data, ids])
 	return out
 

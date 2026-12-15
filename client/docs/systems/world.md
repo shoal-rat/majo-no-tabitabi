@@ -222,10 +222,13 @@ into `stills/`. `--probe=x,y,z` prints the solids round a point and the surfaces
 
 The baked world is generated, so the client corrects it at load (systems/world); the audit reads the same tables:
 
-- `instances`: per chunk key, `{proto, at: [x, z], drop | offset, why}` matched within 0.15 m. A dropped tree also
-  loses its trunk collider. Corrections cover trees whose trunk or crown stands deep in a city or town building, trees
-  on a web person's spot (lake ferryman, sunhill painter), one of each pair of interlocked trunks near a path or a
-  story spot, flowers and plants growing up through floors.
+- `instances`: per chunk key, `{proto, at: [x, z], drop | offset, why}`. Props match within 15 cm.
+  A tree and its millimetre-rounded collision centre match within 2 cm. Changes to a trunk also
+  apply to its detail meshes, distant canopy and harvest index. An offset with `ground: true`
+  adds the local elevation difference. A shared origin with a climbable rock keeps the rock.
+  The orchard follows the original source indices. Identities survive cuts for roads, buildings,
+  streams, steep slopes and the subsequent spatial partition. `test_forest_contacts` checks the
+  actual centres and upper and lower caps, including a ridge on the threshold and a removed birch.
 - `fit` aligns short fallen trunks with the local bank and checks all four corners of the footprint. The large
   landmark trunk retains its two-end fit so the attached details follow it.
 - `grass_clear`: paved boxes the bake's clearings miss (kind `paved`; band −0.2 … 0.8 m): the crown country's gates,

@@ -228,7 +228,8 @@ func drops_at(x: float, z: float, W) -> bool:
 	return (W.ground_normal(x, z) as Vector3).y < 0.8
 
 
-func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> PackedFloat32Array:
+func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false,
+		ids := PackedInt32Array()) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(buf.size())
 	var n := 0
@@ -236,6 +237,11 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> Pa
 		var o := i * stride
 		var x := buf[o + 3]
 		var z := buf[o + 11]
+		if not ids.is_empty():
+			# The collider JSON stores millimetres. Resolve steep-slope
+			# thresholds at that same sample even on a ridge boundary.
+			x = snappedf(x, 0.001)
+			z = snappedf(z, 0.001)
 		if flora and (W.districts.cleared(x, z) or streams.submerged(x, z) or roads.cleared(x, z)):
 			continue
 		var dd := delta_at(x, z)
@@ -244,7 +250,11 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> Pa
 		for k in stride:
 			out[n + k] = buf[o + k]
 		out[n + 7] += dd
+		if not ids.is_empty():
+			ids[n / stride] = ids[i]
 		n += stride
+	if not ids.is_empty():
+		ids.resize(n / stride)
 	out.resize(n)
 	return out
 

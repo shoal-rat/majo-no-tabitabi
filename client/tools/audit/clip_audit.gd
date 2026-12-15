@@ -61,7 +61,6 @@ var parts_by_key: Dictionary = {}
 var col_tags: Array = []
 var field: Image
 var zones: Array = []
-var fixes: Dictionary = {}
 
 var spots: Array = []         # {id, pos, air, who, kinds, src}
 var spot_pts: PackedVector2Array = PackedVector2Array()
@@ -238,7 +237,6 @@ func _tables() -> void:
 		var p = poi[k]
 		if p is Dictionary and p.has("r") and float(p.r) < 300.0 and k != "wilds" and k != "trialLake":
 			settles.append([Vector2(float(p.x), float(p.z)), float(p.r)])
-	fixes = _json("res://data/world_fixes.json", {})
 	for a in 12:
 		for b in range(1, 6):
 			var th := a * TAU / 12.0
@@ -592,7 +590,7 @@ func _build(k: String) -> void:
 				if not fl:
 					var r := maxf(float(b[4]), absf(float(b[5])))
 					_mark_box(float(b[0]), float(b[3]), r)
-			for cyd in data.get("cyls", []):
+			for cyd in W.placed_cylinders(k, data.get("cyls", [])):
 				var y0 := float(cyd[1])
 				var y1 := float(cyd[2])
 				var cs := CollisionShape3D.new()
@@ -603,9 +601,6 @@ func _build(k: String) -> void:
 				cs.position = Vector3(float(cyd[0]), (y0 + y1) * 0.5, float(cyd[3]))
 				var tag := _tag(cyd[5]) if cyd.size() > 5 else "?"
 				var fl := tag == "flora"
-				if fl and _dropped_near(k, float(cyd[0]), float(cyd[3]), maxf(float(cyd[4]) * 2.0, 0.6)):
-					cs.free()
-					continue
 				(bf if fl else bc).add_child(cs)
 				(names_f if fl else names_c).append(tag)
 				if not fl:
@@ -617,14 +612,6 @@ func _build(k: String) -> void:
 			nodes.append(bc)
 			nodes.append(bf)
 	_win[k] = nodes
-
-
-## A dropped instance (data/world_fixes.json) within r m of (x, z): its trunk collider goes with it (systems/world).
-func _dropped_near(k: String, x: float, z: float, r: float) -> bool:
-	for f in fixes.get("instances", {}).get(k, []):
-		if not (f.get("offset") is Array) and f.get("at") is Array and Vector2(x - float(f.at[0]), z - float(f.at[1])).length() < r:
-			return true
-	return false
 
 
 func _tag(t) -> String:
@@ -771,10 +758,11 @@ func _inst_of(k: String) -> Array:
 			kind = "shelf"
 		var buf := bytes.slice(int(b.offset), int(b.offset) + int(b.count) * int(b.stride) * 4).to_float32_array()
 		var st := int(b.stride)
-		if W.has_method("fix_block"):
-			buf = W.fix_block(k, pid, buf, st)   # data/world_fixes.json, as the game draws it
-		for i in buf.size() / st:
-			var o := i * st
+		var ids := PackedInt32Array()
+		buf = W.fix_block(k, pid, buf, st, ids)
+		for slot in buf.size() / st:
+			var i := slot if ids.is_empty() else ids[slot]
+			var o := slot * st
 			var xf := Transform3D(Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]),
 				Vector3(buf[o + 2], buf[o + 6], buf[o + 10])), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
 			var rec := {"key": k, "proto": pid, "i": i, "kind": kind, "xf": xf, "s": xf.basis.get_scale().y, "def": df,
