@@ -1,4 +1,4 @@
-"""Extract upright window panes and parked book carts from the project's GLB bake. Run from repository root.
+"""Extract upright panes, shop fronts and parked carts from the project's GLB bake. Run from repository root.
 
 Store local, millimetre-rounded centres, outward facing and aperture sizes.
 Only paired triangle faces with a glass tint in an opaque paint batch qualify.
@@ -57,7 +57,67 @@ def carts(position, index, count):
                        round(z - math.sin(yaw) * 0.38, 4), round(yaw, 6)]
 
 
-def views(blob, parked):
+def canopies(position, normal, color, vertices, origin, hems):
+    """The leading stripe starts 65 mm behind the warm pane.
+
+    All six trades share the geometry. Read the dye in linear RGB,
+    allowing for the baked vertex shading. Return world-space stripe vertices.
+    """
+    for i in range(vertices):
+        x, y, z = position(i)
+        if abs(y - 32.71) < 0.0005:
+            hems.append((x + origin[0], z + origin[1]))
+        if abs(y - 33.42) > 0.0005:
+            continue
+        _, ny, _ = normal(i)
+        if not 0.87 < ny < 1.02:
+            continue
+        r, g, b, _ = color(i)
+        if min(r, g, b) > 30000:
+            continue
+        if r > g and r > b:
+            kind = 0 if g > b else 4   # baker, tailor
+        elif b > g:
+            kind = 2 if r > g else 3   # broom maker, books
+        else:
+            kind = 1 if b > r else 5   # apothecary, florist
+        yield x + origin[0], z + origin[1], kind
+
+
+def shop_windows(position, normal, index, count):
+    """Only the 1.9 m single quad between the mullions, never a room door."""
+    for i in range(0, count - 5, 6):
+        j = index(i)[0]
+        if abs(position(j)[1] - 30.82) > 0.001:
+            continue
+        corners = {position(index(k)[0]) for k in range(i, i + 6)}
+        if len(corners) != 4:
+            continue
+        xs, ys, zs = zip(*corners)
+        if abs(max(ys) - 32.72) > 0.001 or len(set(ys)) != 2:
+            continue
+        nx, ny, nz = normal(j)
+        width = math.hypot(max(xs) - min(xs), max(zs) - min(zs))
+        if width >= 1.199 and abs(ny) < 0.005:
+            yield sum(xs) / 4, sum(zs) / 4, math.atan2(nx, nz), width
+
+
+def join_shops(panes, origin, stripes, hems):
+    # A material boundary can put the glass and the cloth in different
+    # chunks. Match in world space, keep the transform local to the glass.
+    for x, z, yaw, width in panes:
+        side = width * 0.5 + 0.35
+        u, v = math.cos(yaw), math.sin(yaw)
+        sx = origin[0] + x - u * side - v * 0.065
+        sz = origin[1] + z + v * side - u * 0.065
+        kind = next((k for ax, az, k in stripes if abs(ax - sx) < 0.002 and abs(az - sz) < 0.002), None)
+        if kind is not None:
+            full = any(abs(ax - sx - 1.25 * v) < 0.002 and abs(az - sz - 1.25 * u) < 0.002
+                       for ax, az in hems)
+            yield [round(x, 4), 30, round(z, 4), round(yaw, 6), round(width, 4), kind, full]
+
+
+def views(blob, parked, display, origin, dyes, hems):
     size = struct.unpack_from("<I", blob, 12)[0]
     doc = json.loads(blob[20:20 + size])
     base = 28 + size
@@ -79,13 +139,16 @@ def views(blob, parked):
         attrs = batch["attributes"]
         if "COLOR_0" not in attrs:
             continue
-        position, _ = accessor(attrs["POSITION"])
+        position, vertices = accessor(attrs["POSITION"])
         normal, _ = accessor(attrs["NORMAL"])
         color, _ = accessor(attrs["COLOR_0"])
         index, count = accessor(batch["indices"])
         if node["name"] == "wm10":
             parked.extend(carts(position, index, count))
+            dyes.extend(canopies(position, normal, color, vertices, origin, hems))
             continue
+        if node["name"] == "wm16":
+            display.extend(shop_windows(position, normal, index, count))
         for i in range(0, count - 5, 6):
             j = index(i)[0]
             r, g, b, _ = color(j)
@@ -108,20 +171,31 @@ def views(blob, parked):
                 round(math.atan2(nx, nz), 5), round(width, 3), round(dy, 3)]
 
 
+
 def bake():
     rows = {}
     chunks = json.loads((WORLD / "chunks.json").read_text())["chunks"]
+    fronts, dyes, hems = [], [], []
     for row in chunks:
         path = WORLD / row["file"]
-        parked = []
-        panes = list(views(path.read_bytes(), parked))
-        if panes:
-            rows[row["key"]] = {"hash": row["hash"], "panes": panes}
+        parked, display = [], []
+        panes = list(views(path.read_bytes(), parked, display, row["centre"], dyes, hems))
+        if panes or display or parked:
+            key = row["key"]
+            rows[key] = {"hash": row["hash"], "panes": panes}
             if parked:
-                rows[row["key"]]["book_carts"] = sorted(parked)
+                rows[key]["book_carts"] = sorted(parked)
+            if display:
+                fronts.append((key, row["centre"], display))
+    for key, origin, windows in fronts:
+        shops = list(join_shops(windows, origin, dyes, hems))
+        if shops:
+            rows[key]["shop_fronts"] = sorted(shops)
     out = Path("data/window_trim.json")
     out.write_text(json.dumps(rows, separators=(",", ":"), sort_keys=True) + "\n")
-    print(f"{sum(len(x['panes']) for x in rows.values())} pane faces across {len(rows)} chunks")
+    panes = [len(x["panes"]) for x in rows.values() if x["panes"]]
+    stores = sum(len(x.get("shop_fronts", [])) for x in rows.values())
+    print(f"{sum(panes)} pane faces across {len(panes)} chunks, {stores} shop fronts")
 
 
 if __name__ == "__main__":

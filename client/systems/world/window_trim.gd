@@ -2,6 +2,7 @@ extends RefCounted
 ## Dress the existing pane faces. Shared geometry in window-local metres,
 ## one MultiMesh per static batch. Above-ground fittings stay clear of the climbing layer.
 const INDEX := "res://data/window_trim.json"
+var shops := preload("res://systems/world/shopfront.gd").new()
 var street := preload("res://systems/world/street.gd").new()
 # Outer gardens behind the nine buildings. The existing tree and hedge
 # buffers provide the same foliage tint, wind, seasons and distant models.
@@ -97,6 +98,10 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 		return
 	var local := n.get_node_or_null("chunk_" + str(chunk.key)) as Node3D
 	if not local:
+		return
+	if row.has("shop_fronts"):
+		shops.attach(local, row.shop_fronts)
+	if row.panes.is_empty():
 		return
 	if _mesh == null:
 		_mesh = _build()

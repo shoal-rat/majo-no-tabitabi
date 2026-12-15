@@ -129,6 +129,26 @@ func _bookshop(t) -> void:
 	await t.frames(16)
 	inp.sim_move(0, 0)
 	t.ok((p.pos - centre).dot(out) > gap + 0.62, "back away immediately")
+	# A player may still jump onto the cart. Holding forward after
+	# that jump used to attach to the wall behind the display.
+	p.teleport(centre + out * 3.4 + Vector3.UP * 0.08)
+	cam.set_behind(deg_to_rad(198.436))
+	cam.snap()
+	await t.frames(32)
+	inp.sim_move(0, 1)
+	await t.frames(17)
+	inp.sim_down("jump")
+	await t.frames(14)
+	inp.sim_up("jump")
+	var climbing := false
+	for i in 122:
+		await t.process_frame
+		climbing = climbing or p.state == "climb"
+	inp.sim_move(0, -1)
+	await t.frames(38)
+	inp.sim_move(0, 0)
+	t.ok(not climbing, "a deliberate jump cannot latch onto the wall through the awning")
+	t.ok(p.grounded and p.pos.y < 30.15, "jump down to the lane")
 
 
 func _doorway(t) -> void:

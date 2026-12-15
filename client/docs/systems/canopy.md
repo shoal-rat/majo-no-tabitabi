@@ -34,7 +34,12 @@ See [Close foliage and meadow contact](botany.md) for the near plants, branch ge
   Unmatched chunk hashes skip the relief. The builder mounts a shared mesh inside the imported chunk node,
   using the pane's local axes for the sill, brackets, painted wood and brass ornament. The window glass responds
   to view direction and sky brightness. Surface shading adds staggered courses and filters the joints at distance.
-  The trim is decorative. The original climbing and collision geometry stays intact.
+  Residential trim is decorative. The same bake pairs **147** warm panes with their first
+  awning stripe on six city tiles, including three matches across a tile boundary. This is
+  separate from the residential count. Shop windows, projecting canopies, the 96 hanging
+  hems and goods have simple contacts even on the lowest tier. They keep an automatic
+  grab from following the wall through the canvas. `test_shops.gd` queries the loaded
+  display and clearance on each facade. `test_inn_lane.gd` runs and jumps into a bookshop.
 
 The 10,000 s sweep also exposed horizon stripes from long-running cloud motion. The sky and the depth
 composite now use the same [bounded drift and radial sampling](sky.md#clouds-on-long-saves).
