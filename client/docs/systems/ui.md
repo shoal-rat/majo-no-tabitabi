@@ -166,6 +166,9 @@ Port of the web's toasts, place banner, foe banner, letterbox, fade, hurt vignet
 
 - **Toasts.** Slips at the left, at most 4 with the rest queued. Each has an optional ink stamp that lands at −10°;
   it slides in .38 s and out .32 s. A toast that wraps grows its slip.
+  Combat limits visibility to two slips. `urgent` replaces the last refusal, refreshing matching
+  feedback in place. `reading` defers longer grant and discovery messages until .68 s of quiet play.
+  Read one at a time in arrival order, pausing the timer on any interruption. A new game clears all queues.
 - **Banners.** `banner(title, sub, {kind})` shows the place card, or the foe banner with `kind: "foe"`.
 - **Screen effects.** `fade(alpha, dur, color)`, `letterbox(on)`, `hurt(k)`, `saved()`.
 
@@ -175,7 +178,7 @@ All calls go through `G.sys("ui")` and are safe when the systems they read are a
 
 | call | what |
 |---|---|
-| `toast(text, {icon, color, dur})` | a slip at the left (stage) |
+| `toast(text, {icon, color, dur, urgent, reading})` | a slip at the left (stage) |
 | `banner(title, sub, {kind})` | place card, or the foe banner with kind "foe" |
 | `prompt(text)` / `prompt_action(action, verb_key, args)` | interact pill; "" hides; the action's live key label |
 | `set_tracker({title, objective, progress})` / `set_markers(list, layer)` | quest card / world pins |
@@ -452,8 +455,9 @@ right 34u, top 46 %: the count (display 700 40u, soft brass glow), 连击 (11.5u
 **Reactions (`reactions.gd`, HUD layer).** `element:combo` {id, pos, team: "player", mult, big, quiet} opens one of 7
 callouts (the same reaction within 6 m and 0.9 s bumps the live one): a two-colour glass pill (each end = the element
 colour mixed 46 % into night glass), the element pictograms, the name (display 600 21u; fusions 30u with their kind
-over the pill), ×mult (> 1.01). It sits 30u left of the point 2.5 m under the combo point (right of it in the left
-32 % of the screen) and plays rx-pop: 1.6 s (2.3 s big), in from .55× to 1.14× by 10 %, settles by 20 %, rises to
+over the pill), ×mult (> 1.01). Eight candidate positions around the projected effect keep the
+player, HUD edges and other combinations clear. Retain the previous lane across small movements.
+The pill plays rx-pop: 1.6 s (2.3 s big), in from .55× to 1.14× by 10 %, settles by 20 %, rises to
 −90 % and fades after 72 %. Hidden beyond 70 m. Status marks: up to 10 foes within 40 m (`G.sys("elements").active`,
 not hers), up to 4 marks each: a 22u glass coin with the status pictogram and a ring draining clockwise from the top
 (t / full: burning 6 s, wet 12, frozen 6, shocked 1.4, muddy 5, chilled 4; colours and icons from

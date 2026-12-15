@@ -18,6 +18,9 @@ const MAX_PIPS := 10
 const PIP_SLOTS := 4
 const CALL_DROP := 2.5
 const STATUS_IDS := ["burning", "wet", "frozen", "shocked", "muddy", "chilled"]
+const POP := [[0.0, 0.0], [0.1, 1.0], [0.72, 1.0], [1.0, 0.0]]
+const SWELL := [[0.0, 0.55], [0.1, 1.14], [0.2, 1.0], [1.0, 0.96]]
+const RISE := [[0.0, -0.5], [0.2, -0.5], [1.0, -0.9]]
 const EASE := Vector4(0.2, 0.8, 0.2, 1.0)
 const KIT := ["wind", "water", "fire", "ice", "thunder", "earth"]
 
@@ -40,6 +43,10 @@ var pips_on := true            # web api.pips (a cutscene may switch the marks o
 var _snap = null
 var _watch_t := 0.0
 var _pending: Array = []
+var _hero := Rect2()
+var _used := 0
+var _labels: Array[Rect2] = []
+var _probe := {"x":0.0, "y":0.0, "d":0.0}
 ## gallery: callouts at fixed screen spots ({at: Vector2 fraction}), held at a point of the pop (0..1); fake pips
 var hold_p := -1.0
 var fake_pips: Array = []
@@ -56,6 +63,7 @@ func setup(u) -> void:
 		status_full[k] = float(FX.P(FX.P(rx, ["STATUS_FULL"], {}), [k], 5.0))
 	layer = U.layer(self, "rx")
 	layer.clip_contents = true
+	_labels.resize(MAX_CALLS)
 	for i in MAX_CALLS:
 		calls.append(_build_call())
 	for i in MAX_PIPS:
@@ -104,7 +112,7 @@ func _build_call() -> Dictionary:
 	inn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	node.add_child(inn)
 	var k := {"node": node, "inn": inn, "id": "", "live": false, "t0": 0.0, "life": 1.6, "pos": Vector3.ZERO,
-		"w": 100.0, "h": 34.0, "big": false, "at": null}
+		"w": 100.0, "h": 34.0, "big": false, "at": null, "lane":-1}
 	k.bg = MvBox.make(inn, "", Rect2(), {"radius": Vector4.ONE * 18.0, "fill_kind": 1, "fill_angle": 90.0,
 		"ring_a": Vector2(0, 1), "ring_a_c": Color(1, 247 / 255.0, 232 / 255.0, 0.4), "sh_off": Vector2(0, 4), "sh_blur": 12.0, "sh_c": Color(0, 0, 0, 0.3)})
 	k.bg.modulate.a = 0.92
@@ -161,6 +169,8 @@ func _open_call(id: String, c: Dictionary, pos: Vector3, mult: float, big_ev: bo
 			if q.t0 < k.t0:
 				k = q
 	var big: bool = bool(c.get("big", false)) or big_ev
+	if not k.live or k.id != id:
+		k.lane = -1
 	k.id = id
 	k.live = true
 	k.t0 = now
@@ -234,7 +244,7 @@ func _project(p: Vector3, cam: Camera3D, out: Dictionary) -> bool:
 	if local.z > -0.4:
 		return false
 	out.d = -local.z
-	var vs := get_viewport().get_visible_rect().size
+	var vs := cam.get_viewport().get_visible_rect().size
 	var sp := cam.unproject_position(p)
 	if absf(sp.x / vs.x * 2.0 - 1.0) > 1.2 or absf(sp.y / vs.y * 2.0 - 1.0) > 1.2:
 		return false
@@ -246,7 +256,61 @@ func _project(p: Vector3, cam: Camera3D, out: Dictionary) -> bool:
 var _pp := {"x": 0.0, "y": 0.0, "d": 0.0}
 
 
+# Reserve the on-screen hat, body and sleeves. Use the same interpolated
+# foot position as the rendered player, once per frame with live calls.
+func _protect(cam: Camera3D) -> void:
+	_hero = Rect2()
+	var actor = G.sys("player")
+	if actor == null or cam == null:
+		return
+	var foot: Vector3 = actor.visual_pos
+	if not _project(foot + Vector3.UP*0.98,cam,_probe):
+		return
+	var centre := Vector2(_probe.x,_probe.y)
+	var reach := size.y*0.17
+	if _project(foot + Vector3.UP*1.98,cam,_probe):
+		reach = clampf(centre.y - _probe.y, 26.0, size.y * 0.43)
+	var extent := Vector2(reach * (1.01 if actor.state == "broom" else 0.68) + 10.0, reach*1.17+12.0)
+	_hero = Rect2(centre - extent, extent * 2.0)
+
+
+# Try either shoulder, then one row above or below. Protect the caster
+# and prior labels. Keep the chosen side until a real obstruction occurs.
+func _place(k: Dictionary, target: Vector2) -> Vector2:
+	var span := Vector2(k.w*1.14 + 14.0, k.h*1.14 + (26.0 if k.big else 12.0))
+	var right_first := target.x >= (_hero.get_center().x if _hero.has_area() else size.x*0.5)
+	var best := Rect2()
+	var lane := -1
+	var cost := INF
+	for slot in 8:
+		var right := slot % 2 == 0
+		var shift := 0.0 if slot < 2 else (-1.0 if slot < 4 else (1.0 if slot < 6 else -2.0))
+		var x := target.x + 24.0 if right else target.x - 24.0 - span.x
+		var y := target.y - span.y*0.5 + shift*span.y
+		var origin := Vector2(clampf(x,12.0,maxf(12.,size.x-span.x-12.0)),clampf(y,76.0,maxf(76.,size.y-span.y-86.0)))
+		var box := Rect2(origin,span)
+		var loss := (0.0 if right == right_first else 4.0) + absf(shift)*11.0
+		loss += 3.0 * (absf(origin.x-x) + absf(origin.y-y))
+		if k.lane == slot:
+			loss -= 10.0
+		if _hero.intersects(box):
+			loss += 460.0 + _hero.intersection(box).get_area()
+		for j in _used:
+			if _labels[j].intersects(box):
+				loss += 320.0 + _labels[j].intersection(box).get_area()
+		if loss < cost:
+			cost = loss
+			best = box
+			lane = slot
+	k.lane = lane
+	_labels[_used] = best
+	_used += 1
+	return Vector2(best.position.x - 23.0 if lane % 2 == 0 else best.end.x + 23.0,
+		best.get_center().y + (6.0 if k.big else 0.0))
+
+
 func _update_calls(cam: Camera3D) -> void:
+	_used = 0
 	var now: float = ui.real_time
 	for k in calls:
 		if not k.live:
@@ -265,12 +329,18 @@ func _update_calls(cam: Camera3D) -> void:
 			continue
 		k.node.visible = true
 		var right: bool = _pp.x < size.x * 0.32
-		k.node.position = Vector2(roundf(_pp.x), roundf(_pp.y))
+		var anchor := Vector2(_pp.x, _pp.y)
+		if k.at == null:
+			if _used == 0:
+				_protect(cam)
+			anchor = _place(k,anchor)
+			right = k.lane % 2 == 0
+		k.node.position = anchor.round()
 		# rx-pop: opacity 0 → 1 (10 %) … 1 (72 %) → 0; scale .55 → 1.14 (10 %) → 1 (20 %) → .96; rises −50 % → −90 %
 		var p: float = age / k.life
-		var op := FX.kf(p, [[0.0, 0.0], [0.1, 1.0], [0.72, 1.0], [1.0, 0.0]], EASE)
-		var sc := FX.kf(p, [[0.0, 0.55], [0.1, 1.14], [0.2, 1.0], [1.0, 0.96]], EASE)
-		var ty := FX.kf(p, [[0.0, -0.5], [0.2, -0.5], [1.0, -0.9]], EASE)
+		var op := FX.kf(p, POP, EASE)
+		var sc := FX.kf(p, SWELL, EASE)
+		var ty := FX.kf(p, RISE, EASE)
 		var inn: Control = k.inn
 		inn.modulate.a = op
 		inn.scale = Vector2(sc, sc)
@@ -471,9 +541,9 @@ func _on_discovered(e) -> void:
 		return
 	var els: Array = c.get("els", [])
 	var last := str(els[els.size() - 1]) if els.size() else "star"
-	ui.toast(G.t("elements.ui.discovered", {"name": _name(id)}), {"icon": last, "dur": 3.6, "color": _el_col(last)})
+	ui.toast(G.t("elements.ui.discovered", {"name": _name(id)}), {"reading": true, "icon": last, "dur": 3.6, "color": _el_col(last)})
 	if int(FX.N(e, ["total"], 0.0)) == 1:
-		ui.toast(G.t("elements.ui.first", {"key": ui.input.key_label("journal") if ui.input else "J"}), {"icon": "journal", "dur": 6.0})
+		ui.toast(G.t("elements.ui.first", {"key": ui.input.key_label("journal") if ui.input else "J"}), {"reading": true, "icon": "journal", "dur": 6.0})
 	var a = G.sys("audio")
 	if a and a.has_method("sfx"):
 		a.sfx("ui_chime", {"vol": 0.5})
@@ -496,7 +566,7 @@ func _watch_grants(rdt: float) -> void:
 			continue
 		var q: Dictionary = _pending[i]
 		_pending.remove_at(i)
-		ui.toast(q.text, {"icon": q.icon, "dur": q.get("dur", 5.0)})
+		ui.toast(q.text, {"reading": true, "icon": q.icon, "dur": q.get("dur", 5.0)})
 	_watch_t -= rdt
 	if _watch_t > 0.0:
 		return
