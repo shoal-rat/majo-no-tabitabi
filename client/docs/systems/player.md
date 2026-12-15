@@ -339,6 +339,14 @@ by bone name (`ClipLib`), an AnimationTree (locomotion BlendSpace1D on the web g
 full-body slots, two upper-body slots filtered to the upper bones), face morphs with blinks, spring bones for the
 `J_Sec_*` chains. `play(state, opts)`, `move(v, back)`, `stop(layer)`, `set_expression(name, w)`, `attach(node, bone)`.
 
+**Sharing motion.** `ClipLib.attach` roots the mixer at its own skeleton. An animation only depends
+on the presence of source bones, any tagged clip copies, and whether it uses the player's posture
+corrections. The current nineteen rigs share two read-only libraries. The mixer, gesture filters,
+blend graph, local playback time, facial expressions and secondary motion stay per actor. The only
+position track is the hips, so Godot's `Skeleton3D.motion_scale` handles height differences. The
+city's direct sampler applies the same scale when combining riding and waving. Changing names
+of ancestor nodes or adding skirt joints has no effect on this mapping. See `test_retarget.gd`.
+
 Spring colliders are the web's (`spring.js` COLLIDERS from `actors.spring`: hips, thighs, shins, chest, arms, head,
 neck, bone-to-bone capsules), and each chain kind feels only its own (`KIND[kind].cols`): coat / skirt the hips, legs
 and shins; sleeves the hips, thighs and chest, never the arms they hang from; tails the hips and thighs; hair the

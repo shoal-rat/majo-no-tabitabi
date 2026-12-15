@@ -145,7 +145,6 @@ var _spring_from_ok := false
 ## web spring.js: the air a chain feels (air x wk) against its own weight (grav x 9.8 m/s²), carried over to the
 ## client's spring gravity: m/s of wind -> gravity units here. Skirt: the wind's lift x .25 (airV).
 const GUST_AIR := [0.0251, 0.0138, 0.0079, 0.0574]
-var _skel_path := ""
 
 
 func reset_air() -> void:
@@ -261,7 +260,6 @@ func _build(m: Node3D) -> void:
 	skeleton = m.find_child("Skeleton3D", true, false)
 	if skeleton == null:
 		return
-	_skel_path = str(m.get_path_to(skeleton))
 	_hips_k = ClipLib.hips_height(asset_id) / ClipLib.LIB_HIPS
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		var mm := mi as MeshInstance3D
@@ -278,12 +276,10 @@ func _build(m: Node3D) -> void:
 	for mi in _cloth_mis:
 		if mi.mesh.get_blend_shape_count() == 2 and mi.mesh.get_blend_shape_name(1) == &"wallFold":
 			_climb_panels.append(mi)
-	var lib := ClipLib.library_for(asset_id, skeleton, _skel_path, clips())
 	tree = AnimationTree.new()
 	tree.name = "AnimationTree"
 	m.add_child(tree)
-	tree.root_node = NodePath("..")
-	tree.add_animation_library("", lib)
+	ClipLib.attach(asset_id, skeleton, tree, clips())
 	tree.tree_root = _graph()
 	tree.active = true
 	pose = ActorPose.new()
@@ -354,7 +350,7 @@ func _graph() -> AnimationNodeBlendTree:
 	for i in skeleton.get_bone_count():
 		var bn := skeleton.get_bone_name(i)
 		if ClipLib.UPPER.search(bn) != null:
-			mix.set_filter_path(NodePath(_skel_path + ":" + bn), true)
+			mix.set_filter_path(NodePath(".:" + bn), true)
 	bt.add_node("mix", mix)
 	bt.connect_node("mix", 0, "full")
 	bt.connect_node("mix", 1, "upper")

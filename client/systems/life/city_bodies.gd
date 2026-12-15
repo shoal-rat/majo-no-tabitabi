@@ -117,9 +117,7 @@ static func _bake(i: int, host: Node) -> Dictionary:
 		return {}
 	var ap := AnimationPlayer.new()
 	model.add_child(ap)
-	ap.root_node = NodePath("..")
-	var lib := ClipLib.library_for(IDS[i], skel, str(model.get_path_to(skel)), Actor.clips())
-	ap.add_animation_library("", lib)
+	var lib := ClipLib.attach(IDS[i], skel, ap, Actor.clips())
 	await tree.process_frame
 	var baked := _sample(model, skel, ap, lib)
 	model.queue_free()
@@ -160,7 +158,7 @@ static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: A
 			var tr := fposmod(t01 * wave_len, maxf(ride.length, 0.001))
 			for rt in ride_tracks:
 				if rt[2]:
-					sk.set_bone_pose_position(rt[1], ride.position_track_interpolate(rt[0], tr))
+					sk.set_bone_pose_position(rt[1], ride.position_track_interpolate(rt[0], tr) * sk.motion_scale)
 				else:
 					sk.set_bone_pose_rotation(rt[1], ride.rotation_track_interpolate(rt[0], tr))
 		elif state == "lookup" and neck >= 0 and head >= 0:
