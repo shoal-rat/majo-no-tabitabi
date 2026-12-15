@@ -99,11 +99,27 @@ func _go_offscreen() -> void:
 	RenderingServer.viewport_set_update_mode(w.get_viewport_rid(), RenderingServer.VIEWPORT_UPDATE_ALWAYS)
 
 
+## Interactive launches can paint while loading. Keep headless tests, probes,
+## replays and the save shortcuts on their deterministic synchronous route.
+func preparing_title() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	for key in ["autostart", "play", "continue", "import-save", "ui-gallery"]:
+		if params.has(key):
+			return false
+	return not params.has("offscreen") or params.has("title")
+
+
 ## Called once by scenes/boot.gd with the main scene's roots. Starts every system in systems.json order.
 func start(world: Node3D, ui: CanvasLayer) -> void:
 	world_root = world
 	ui_root = ui
 	quality = _pick_quality()
+	# An earlier system may yield while its title is already interactive.
+	# Keep every later system discoverable, but don't tick it before setup.
+	var pending := {}
+	var paced := preparing_title()
+	var checkpoint := Time.get_ticks_msec()
 	var manifest: Array = _load_json(SYSTEMS_MANIFEST, [])
 	for row in manifest:
 		var name: String = row.get("name", "")
@@ -118,8 +134,15 @@ func start(world: Node3D, ui: CanvasLayer) -> void:
 		add_child(node)
 		_systems[name] = node
 		_order.append(name)
+		pending[name] = node.process_mode
+		node.process_mode = Node.PROCESS_MODE_DISABLED
+		if paced and Time.get_ticks_msec() - checkpoint > 40:
+			emit("boot:progress", {"frac": 0.02 + 0.05 * _order.size() / manifest.size(), "text": t("core.boot.assets")})
+			await get_tree().process_frame
+			checkpoint = Time.get_ticks_msec()
 	for name in _order:
 		var s: Node = _systems[name]
+		s.process_mode = pending[name]
 		if s.has_method("setup"):
 			await s.setup()   # a system may await inside setup (asset loads); plain functions return at once
 	booted_ok = true
