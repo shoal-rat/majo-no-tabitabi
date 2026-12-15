@@ -9,6 +9,7 @@ extends Node
 ##                  quests; autostart: begins with the journey, tracked)
 ##   steps.json     {inserts: [{quest, after | before, requires?, steps: [step]}]}   client steps between web steps
 ##   places.json    {<anchor id>: {x, z, y?, face?}}     anchors the world bake does not have (no y: the terrain; roofs give y)
+##   steps.json restage: [{quest, id, anchor, prompt, scene}]   reblock a plain interaction, retain its save slot
 ##   cast.json      {<person id>: {asset, tint?, hair?, set?, flyer?, homes: {"quest.step" | "quest" | "*": anchor}}}
 ##   cues.json      {<step id>: [cue name | {cover, rain, warmth, wind}, x, z, radius]}   the story's weather by step
 ##   notes.json     {notes: [flag]}                      journal notes (story.notes.<flag>.title / .text)
@@ -154,6 +155,26 @@ static func merge(defs: Dictionary, order: Array, logic) -> void:
 				add.append(attach_step(qid, sd.duplicate(true)))
 		for k in add.size():
 			steps.insert(at + k, add[k])
+	# Keep the original id, position in the quest, grants and callbacks.
+	# Re-blocking a talk as an object must move both the marker and the
+	# actual interaction, including old journeys loaded into that step.
+	if ins is Dictionary:
+		for row in ins.get("restage", []):
+			if not (row is Dictionary) or not enabled(row):
+				continue
+			var qid := str(row.get("quest", ""))
+			var id := str(row.get("id", ""))
+			var steps: Array = defs.get(qid, {}).get("steps", [])
+			var at := steps.find_custom(func(step): return step.get("id") == id)
+			if at < 0 or steps[at].get("action") not in ["talk", "object"] or steps[at].get("layer", false):
+				push_warning("[layer] no base interaction %s.%s" % [qid, id])
+				continue
+			if not row.has("anchor") or not row.has("prompt") or not row.has("scene"):
+				push_warning("[layer] incomplete staging for %s.%s" % [qid, id])
+				continue
+			var step: Dictionary = steps[at]
+			step.merge({"layer": true, "kind": "object", "action": "object", "anchor": row.anchor,
+				"prompt": row.prompt, "scene": row.scene}, true)
 	# chapters: each listed quest leads to the next one (a web quest without `next` gets it here)
 	var ch := chapter_list()
 	for i in ch.size() - 1:

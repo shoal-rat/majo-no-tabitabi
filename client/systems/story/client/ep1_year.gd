@@ -116,7 +116,6 @@ var rain: Node3D
 var cloud_balls: Array = []
 var drops: MultiMeshInstance3D
 var _drop_n := 0
-var wet_quads: Array = []
 var _rain := {"on": false, "i": 0, "pos": Vector3.ZERO, "home": Vector3.ZERO, "wet": 0.0, "hail": 0.0, "push": Vector3.ZERO,
 	"gone": false, "how": ""}
 var ring_set: Node3D
@@ -186,7 +185,7 @@ func mat(id: String) -> Material:
 		return _mats[id]
 	var m: Material
 	match id:
-		"flame", "flame2", "ice", "steam", "smoke", "rain", "hail", "wet", "mirror", "cloud":
+		"flame", "flame2", "ice", "steam", "smoke", "rain", "hail", "mirror", "cloud":
 			var s := StandardMaterial3D.new()
 			s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -209,8 +208,6 @@ func mat(id: String) -> Material:
 					s.albedo_color = Color(0.75, 0.85, 1.0, 0.55)
 				"hail":
 					s.albedo_color = Color(0.95, 0.98, 1.0, 0.95)
-				"wet":
-					s.albedo_color = Color(0.25, 0.32, 0.4, 0.0)
 				"mirror":
 					s.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 					s.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
@@ -359,6 +356,7 @@ func reset(id: String, _restore := false) -> void:
 	if rain:
 		rain.visible = false
 		_rain.on = false
+		_set_wet(0.0)
 	if ring_set:
 		ring_set.visible = id == "c_e1_autumn"
 		_leaves.on = false
@@ -875,18 +873,11 @@ func _build_rain() -> void:
 	drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rain.add_child(drops)
 	rain.visible = false
-	# a darker veil over each sheet: how wet it is
-	if PR.line_set:
-		for i in 3:
-			var q: MeshInstance3D = PR.quad(PR.line_set, Vector2(1.22, 1.02), "cloth", Vector3(-2.0 + i * 1.6, 1.5, 0.016))
-			q.material_override = mat("wet").duplicate()
-			wet_quads.append(q)
 
 
 func _set_wet(k: float) -> void:
-	for q in wet_quads:
-		var m: StandardMaterial3D = (q as MeshInstance3D).material_override
-		m.albedo_color.a = clampf(k, 0.0, 1.0) * 0.55
+	if PR.linen:
+		PR.linen.soak(k)
 
 
 func _line_center() -> Vector3:

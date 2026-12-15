@@ -44,6 +44,8 @@ var vane: Node3D
 var vane_arrow: Node3D
 var fountain: Node3D
 var line_set: Node3D
+const Laundry := preload("res://systems/story/client/cottage_linen.gd")
+var linen: Laundry
 const Flock := preload("res://systems/story/client/pilgrim_butterflies.gd")
 var cloud: Flock
 var _cloud := {"pos": Vector3.ZERO, "moving": false, "burst": 0.0}
@@ -114,7 +116,7 @@ func mat(id: String) -> Material:
 		"green": m = Look.toon(Color("5e8f45"), {"surface": "leaf"})
 		"green2": m = Look.toon(Color("7fae58"), {"surface": "leaf"})
 		"leafdark": m = Look.toon(Color("3f6e3a"), {"surface": "leaf"})
-		"violet": m = Look.toon(Color("a99ad8"), {"surface": "petal", "emission": Color("a99ad8"), "emission_k": 0.12})
+
 		"white": m = Look.toon(Color("f7f4ee"), {"surface": "petal"})
 		"pink": m = Look.toon(Color("d9614f"), {"surface": "petal"})
 		"yellow": m = Look.toon(Color("f1df8a"), {"surface": "petal"})
@@ -243,6 +245,8 @@ func show_for(id: String) -> void:
 	if jar:
 		jar.visible = true
 		_jar_home()
+	if linen:
+		linen.scene(id, in_ep1)
 	if cloud:
 		cloud.visible = id in ["c_e1_forest", "c_e1_butterflies"]
 		if cloud.visible:
@@ -275,6 +279,8 @@ func tick(dt: float) -> void:
 		_jar_tick(dt)
 	if garden.active:
 		garden.tick(dt, _t)
+	if linen:
+		linen.tick(dt, B.P())
 	if cloud and cloud.visible:
 		_cloud_tick(dt)
 	if spider and spider.visible:
@@ -762,17 +768,8 @@ func _build_forest() -> void:
 
 func _build_line() -> void:
 	line_set = _root_at("c_e1_line")
-	# each pole stands on its own ground (the meadow falls 0.6 m along the line) and is set 0.12 m into it; the line
-	# stays level 2.2 m over the middle
-	for x in [-3.2, 3.2]:
-		var w: Vector3 = line_set.transform * Vector3(x, 0, 0)
-		var foot := _terrain(w.x, w.z) - line_set.position.y - 0.12
-		cyl(line_set, 0.05, 0.06, 2.2 - foot, "wood", Vector3(x, (2.2 + foot) * 0.5, 0))
-	box(line_set, Vector3(6.4, 0.012, 0.012), "cloth", Vector3(0, 2.02, 0))
-	for i in 3:
-		var s := box(line_set, Vector3(1.2, 1.0, 0.02), "cloth" if i != 1 else "cloth2", Vector3(-2.0 + i * 1.6, 1.5, 0))
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	box(line_set, Vector3(1.2, 0.02, 1.0), "cloth", Vector3(0.6, 0.02, 0.9), Vector3(0, 0.3, 0))
+	linen = Laundry.new()
+	linen.build(self, line_set)
 
 
 ## The trail's rests (places c_e1_rest0 … c_e1_rest5): the first by the forest edge, the last by the washing line.

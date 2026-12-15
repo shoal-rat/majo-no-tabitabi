@@ -19,6 +19,21 @@ sends the animal to the base. The movable cover belongs to craft, with its own k
 uncovered gecko steps off the plank's footprint. `tests/test_gecko_hunt.gd` uses real save and continue
 at two catches, at uncovering, and at four catches. The chapter route also takes the plank last.
 
+### A sheet beside the line
+
+The two existing interactions after the butterfly trail take place on the objects in the lines. The
+first is on the fallen cloth (pick it up or direct wind towards it). The second is under the blue
+awning. The basket points out the route but the shelf never waits for the animation. After loading a
+save by the house it hovers over the shelf. After delivery it stays there for the remaining lessons.
+The summer downpour darkens the same two cloths as they take on water.
+
+To change the blocking of a base `talk` or `object`, `steps.json` accepts a `restage` list. Each row
+has `quest, id, anchor, prompt, scene` and an optional `requires`. The client turns that interaction
+into an object at the new anchor, leaving its slot, id, advancement and grants intact. Only the two
+laundry interactions use this. Test both a new walk through the woods and a save already at the line.
+The former includes the low reverse shot across the basket. `tests/test_story_cottage.gd` covers the
+old slots, pickup, wind, first delivery and re-entry.
+
 ### Following the butterflies
 
 The first line cuts back along the first flight if the player is still. Once the cloud leaves, the
@@ -163,7 +178,7 @@ weather cues and journal notes, as data, with the text in `data/locales_client.j
 |---|---|---|
 | `chapters.json` | `{chapters: [{n, quest}]}` | chapter order; the last one ends in the credits and free travel |
 | `quests.json` | `{<quest>: {main, chapter, prev, next?, steps: [step]}}` | whole client chapters or side quests |
-| `steps.json` | `{inserts: [{quest, after \| before, requires?, steps: [step]}]}` | client steps between web steps |
+| `steps.json` | `inserts` of `{quest, after \| before, requires?, steps: [step]}` or `restage` as above | insert client steps or move a base interaction |
 | `places.json` | `{<id>: {x, z, y?, face?}}` | anchors the bake does not have (`y` absent = the ground) |
 | `cast.json` | `{<id>: {asset, tint?, hair?, set?, flyer?, homes: {"quest.step" \| "quest" \| "*": anchor}}}` | client people |
 | `cues.json` | `{<step id>: [cue name \| {cover, rain, warmth, wind}, x, z, radius]}` | the story's weather by step |

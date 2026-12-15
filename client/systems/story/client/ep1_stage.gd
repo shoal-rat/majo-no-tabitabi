@@ -25,7 +25,7 @@ const LEDGER_DEFAULT := {"ep1_boast": "time", "ep1_scorch": false, "ep1_refused"
 ## the client steps this chapter plays (scene per card)
 const SCENES := {"ep1_01": ["c_e1_results", "c_e1_pinwheel", "c_e1_dinner", "c_e1_room", "c_e1_tea"],
 	"ep1_02": ["c_e1_herbs", "c_e1_vane", "c_e1_gossip"],
-	"ep1_03": ["c_e1_butterflies"],
+	"ep1_03": ["c_e1_butterflies", "request", "chores"],
 	"ep1_04": ["c_e1_day1", "c_e1_logs", "c_e1_day4", "c_e1_geckos", "c_e1_day9", "c_e1_spider", "c_e1_day15",
 		"c_e1_greens", "c_e1_day22", "c_e1_day29"],
 	"ep1_05": ["c_e1_clap", "c_e1_breakdown", "c_e1_hearth", "c_e1_cook"],
@@ -37,6 +37,7 @@ const HOT_R := 3.0
 ## who sits (or kneels) where at a step: [[id, pose]]; applied once their actor is up
 const POSES := {"c_e1_dinner": [["mother", "sit"], ["father", "sit"]], "c_e1_tea": [["mother", "sit"]],
 	"c_e1_butterflies": [["fran", "sit_ground"]], "request": [["fran", "sit_ground"]],
+	"chores": [["fran", "sit"]],
 	"c_e1_logs": [["fran", "sit"]], "c_e1_geckos": [["fran", "sit"]],
 	"c_e1_day1": [["fran", "sit"]], "c_e1_day4": [["fran", "sit"]], "c_e1_day9": [["fran", "sit"]],
 	"c_e1_day15": [["fran", "sit"]], "c_e1_day22": [["fran", "sit"]],
@@ -793,6 +794,10 @@ func _on_spell(p) -> void:
 	if _prec.on:
 		_prec_soft.call_deferred()
 	var dir: Vector3 = (p.get("dir", Vector3.FORWARD) as Vector3).normalized()
+	if props.linen:
+		props.linen.wind(at, dir)
+	if key == "request" and not S.busy and props.linen and props.linen.catches(at, dir, P()):
+		_lift_linen.call_deferred(session)
 	if _vane.on:
 		_vane_gust(at, dir)
 	if _wind.on and _wind.get is Callable and _wind.get.is_valid():
@@ -811,6 +816,11 @@ func _on_spell(p) -> void:
 				gusted.emit("weak")
 				return
 		gusted.emit("strong" if along < float(_wind.a) else ("weak" if along > float(_wind.b) else "ok"))
+
+
+func _lift_linen(ses: int) -> void:
+	if ses == S.session and not S.busy and S.current_id() == "request" and G.mode == "play":
+		S.interact()
 
 
 # ---- ep1-02: the weathervane (it points into the wind; a gust is wind from where she stands; the west breeze swings it
