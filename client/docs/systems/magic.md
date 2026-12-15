@@ -122,6 +122,9 @@ Events (web names):
   projectiles finds the pair itself in `combat.shots`); `guard_check(proj, a, b) -> bool`.
 - `beam_start(c) -> {alive, stop: Callable}` — 天照: `combat.beam_start(cfg)` when combat has it (cfg `"mana": false`:
   spells drains her 22 mana / s itself while `cast` is held), else a local beam (fx.beam + an apply every .12 s).
+  Both variants own a serial until expiry or stop. A delayed second release cannot interrupt a new beam.
+  Structure reactions resolve an active pillar or ice dais by its reactor ID. No reaction callback retains
+  its own structure dictionary across shutdown.
 - `add_gauge(k, team)`, `auto_target(origin, dir, team, rng := 38, cone := .9)`, `stats()`, `clear()`.
 
 Input (her, while `G.mode == "play"`, control on, not dead or climbing): `attack` charm stream (every .33 s while held),

@@ -279,6 +279,20 @@ func _fusions(t, at: Vector3) -> void:
 	t.ok(_seen("element:applied", "element", "thunder"), "the storm strikes")
 	stop_rain.call()
 	t.ok(rain_cast.zone is Dictionary and rain_cast.zone.t == rain_cast.zone.duration, "stop kept at cast time ends the delayed rain")
+	# Expiry in combat and explicit stops must also retire the cast handle.
+	var beam: Dictionary = S.cast("sun", "big", {"caster": "player", "team": "player", "dir": Vector3.RIGHT})
+	var stop: Callable = beam.stop
+	if not beam.local:
+		g.sys("combat").beam_stop(beam.combat)
+		_run_for(0.1)
+		t.ok(not beam.alive and S.stats().beams == 0, "an expired beam retires its issuing handle")
+	else:
+		stop.call()
+	var fresh: Dictionary = S.cast("sun", "big", {"caster": "player", "team": "player", "dir": Vector3.RIGHT})
+	stop.call()
+	t.ok(fresh.alive, "an old callback cannot cancel a later channel")
+	S.clear()
+	t.ok(not fresh.alive and S.stats().beams == 0, "clearing a live spell cuts the beam even outside input")
 	# pillar + her thunder = lightning rod
 	var q := _ground(p.x + 20, p.z)
 	S.cast("earth", "small", {"caster": "player", "team": "player", "origin": q + Vector3(0, 1.5, -10), "dir": Vector3(0, 0, 1), "point": q})
@@ -298,6 +312,7 @@ func _fusions(t, at: Vector3) -> void:
 		E.apply("fire", Vector3(d.x, da.gy + 1.0, d.z), 2.0, 1.0, {"team": "player", "source": "player", "damage": 0})
 		t.ok(_seen("element:combo", "id", "steamblast"), "her fire on her dais: a steamblast")
 	S.clear()
+	t.ok(S.entities._structures.is_empty(), "clearing removes every structure binding")
 	await t.frames(1)
 
 

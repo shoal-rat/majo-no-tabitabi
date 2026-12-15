@@ -17,6 +17,9 @@ var S
 var ents: Array = []
 var pillars: Array = []
 var daises: Array = []
+# Registry owns the binding. A reactor callback must not retain its own
+# structure through a bound dictionary if the world closes mid-spell.
+var _structures := {}
 var _rock_mat: StandardMaterial3D
 var _stone_mat: ShaderMaterial
 var _ice_mat: StandardMaterial3D
@@ -60,6 +63,8 @@ func _parent() -> Node:
 func _add(e: Dictionary) -> Dictionary:
 	if not e.has("t"):
 		e.t = 0.0
+	if e.get("reactor") != null:
+		_structures[e.reactor.id] = e
 	ents.append(e)
 	return e
 
@@ -104,9 +109,11 @@ func _dispose(e: Dictionary) -> void:
 		return
 	e.disposed = true
 	var E = _E()
-	if e.get("reactor") != null and E:
-		E.unregister(e.reactor)
-	e.erase("reactor")  # its hit handler is bound to this pillar or ice dais
+	if e.get("reactor") != null:
+		_structures.erase(e.reactor.id)
+		if E:
+			E.unregister(e.reactor)
+		e.erase("reactor")
 	for k in ["em", "em2", "trail"]:
 		var h = e.get(k)
 		if h != null:
@@ -204,7 +211,7 @@ func spawn_pillar(at: Vector3, c: Dictionary) -> Dictionary:
 	if E:
 		e.reactor = E.register({"owner": null, "kind": "structure", "material": "stone", "conductive": true, "node": root,
 			"radius": R, "height": H, "team": "neutral", "center": false,
-			"on": {"shatter": _pillar_shatter.bind(e), "hit": _pillar_hit.bind(e)}})
+			"on": {"shatter": _pillar_shatter, "hit": _pillar_hit}})
 	var v := Vector3(at.x, gy + 0.3, at.z)
 	S.flourish("basalt", at, Vector3.UP, 3.15, 0.88)
 	S.burst("dust", v, {"scale": 1.6})
@@ -222,11 +229,15 @@ func pillar_top(e: Dictionary) -> float:
 	return e.y + e.H
 
 
-func _pillar_shatter(_r, _info, e: Dictionary) -> void:
-	crumble(e)
+func _pillar_shatter(r, _info) -> void:
+	if _structures.has(r.id):
+		crumble(_structures[r.id])
 
 
-func _pillar_hit(_r, el, pw, h, e: Dictionary) -> void:
+func _pillar_hit(r, el, pw, h) -> void:
+	if not _structures.has(r.id):
+		return
+	var e: Dictionary = _structures[r.id]
 	var hd: Dictionary = h if h is Dictionary else {}
 	var team := str(hd.get("team", ""))
 	if el == "thunder" and not hd.get("fusion", false) and team != "" and team != "neutral" and team == e.team and S.fusions:
@@ -393,15 +404,16 @@ func spawn_dais(at: Vector3, caster, team := "") -> Dictionary:
 	var E = _E()
 	if E:
 		e.reactor = E.register({"owner": null, "kind": "structure", "material": "ice", "pos": Vector3(at.x, gy, at.z), "radius": R,
-			"height": H, "team": "neutral", "center": false, "on": {"hit": _dais_hit.bind(e)}})
+			"height": H, "team": "neutral", "center": false, "on": {"hit": _dais_hit}})
 	_add(e)
 	daises.append(e)
 	return e
 
 
-func _dais_hit(_r, el, _pw, h, e: Dictionary) -> void:
-	if el != "fire":
+func _dais_hit(r, el, _pw, h) -> void:
+	if el != "fire" or not _structures.has(r.id):
 		return
+	var e: Dictionary = _structures[r.id]
 	var hd: Dictionary = h if h is Dictionary else {}
 	if not e.blasted and e.t > 0.3 and not hd.get("fusion", false) and str(hd.get("team", "")) == e.team and e.team != "neutral" and S.fusions:
 		e.blasted = true

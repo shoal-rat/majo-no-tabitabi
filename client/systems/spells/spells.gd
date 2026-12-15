@@ -987,8 +987,12 @@ func _shot_expire(p) -> void:
 # ---------------------------------------------------------------------------------------------------------------------
 # 天照 the beam: combat's beams (both sides, the 对波 struggle) when combat has them, else a plain local beam
 # ---------------------------------------------------------------------------------------------------------------------
-# A stopped handle stays callable. Its old closure captured the same
-# dictionary, keeping the beam's renderer and caster alive indefinitely.
+# Held by the spell system for exactly one channel, including scripted
+# channels. Callers may drop the handle or keep its stop callback forever.
+var _cast_beams: Array[Dictionary] = []
+var _beam_serial := 0
+
+
 static func _beam_ended() -> void:
 	pass
 
@@ -1003,38 +1007,52 @@ func beam_start(c: Dictionary) -> Dictionary:
 			"strength": float(c.get("strength") if c.get("strength") != null else 1.0), "color": Book.color("sun"), "el": "sun", "free": false,
 			"len": BEAM_LEN, "mana": false})
 		var hd: Dictionary = h if h is Dictionary else {}
-		var out := {"combat": hd, "alive": true, "local": false}
-		out.stop = func():
-			out.stop = _beam_ended
-			out.alive = false
-			if cb.has_method("beam_stop"):
-				cb.beam_stop(hd)
-		return out
+		return _track_beam({"combat": hd, "alive": true, "local": false})
 	var fx = _fx()
 	var b := {"alive": true, "local": true, "t": 0.0, "tick": 0.0, "team": c.team, "caster": c.caster, "power": c.power, "dir": c.dir,
 		"origin": c.origin, "to": c.origin + c.dir * BEAM_LEN, "is_p": is_p,
 		"duration": INF if is_p else float(c.get("duration") if c.get("duration") != null else 4.0), "fx": null}
 	if fx and fx.has_method("beam"):
 		b.fx = fx.beam({"from": b.origin, "to": b.to, "color": Book.color("sun"), "el": "sun", "width": 0.8 * sqrt(c.power), "intensity": 1.0})
-	b.stop = func():
-		b.stop = _beam_ended
-		if b.alive:
-			b.alive = false
-			if b.fx != null and b.fx.has_method("remove"):
-				b.fx.remove()
-	_local_beams.append(b)
 	sfx("cast_sun", c.origin)
+	return _track_beam(b)
+
+
+func _track_beam(b: Dictionary) -> Dictionary:
+	_beam_serial += 1
+	b["serial"] = _beam_serial
+	b["stop"] = _retire_beam.bind(_beam_serial)
+	_cast_beams.append(b)
 	return b
 
 
-var _local_beams: Array = []
+func _retire_beam(serial: int) -> void:
+	for i in _cast_beams.size():
+		var b := _cast_beams[i]
+		if b.serial != serial:
+			continue
+		_cast_beams.remove_at(i)
+		b.stop = _beam_ended
+		b.alive = false
+		if b.local:
+			if b.fx != null and b.fx.has_method("remove"):
+				b.fx.remove()
+		elif b.combat.get("alive", false):
+			var cb = G.sys("combat")
+			if cb and cb.has_method("beam_stop"):
+				cb.beam_stop(b.combat)
+		return
 
 
-func _update_local_beams(dt: float) -> void:
-	for i in range(_local_beams.size() - 1, -1, -1):
-		var b: Dictionary = _local_beams[i]
-		if not b.alive:
-			_local_beams.remove_at(i)
+func _update_beams(dt: float) -> void:
+	for i in range(_cast_beams.size() - 1, -1, -1):
+		if i >= _cast_beams.size():
+			continue
+		var b := _cast_beams[i]
+		if not b.alive or (not b.local and not b.combat.get("alive", false)):
+			_retire_beam(b.serial)
+			continue
+		if not b.local:
 			continue
 		b.t += dt
 		if b.t > b.duration:
@@ -1416,7 +1434,7 @@ func _process(dt: float) -> void:
 			if (tm.fn as Callable).is_valid():
 				tm.fn.call()
 	proj.update(dt)
-	_update_local_beams(dt)
+	_update_beams(dt)
 	arts.update(dt)
 	entities.update(dt)
 	fusions.update(dt)
@@ -1436,9 +1454,8 @@ func clear() -> void:
 	_clear_input()
 	_charm_t = 0.0
 	proj.clear()
-	for b in _local_beams:
-		b.stop.call()
-	_local_beams.clear()
+	while not _cast_beams.is_empty():
+		_retire_beam(_cast_beams.back().serial)
 	arts.clear()
 	fusions.clear()
 	entities.clear()
@@ -1451,6 +1468,6 @@ func clear() -> void:
 
 
 func stats() -> Dictionary:
-	return {"projectiles": proj.count, "beams": _local_beams.size(), "ents": entities.ents.size(), "timers": timers.size(),
+	return {"projectiles": proj.count, "beams": _cast_beams.size(), "ents": entities.ents.size(), "timers": timers.size(),
 		"bubbles": time_bubbles.size(), "holding": arts.holding != null, "cranes": arts.cranes != null,
 		"tornadoes": fusions.tornadoes.size(), "rains": fusions.rains.size()}
