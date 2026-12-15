@@ -53,6 +53,7 @@ uniform float emission_k = 0.0;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 // round 19: the crease shade, one value per vertex (systems/look/char_ao.gd: AO_W texels a row, read by VERTEX_ID)
 uniform bool has_ao = false;
+uniform int ao_first = 0;
 uniform sampler2D ao_tex : filter_nearest, repeat_disable;
 // posed -> bind space for head parts (rows of a 3x4 transform, systems/look/cel_head.gd)
 #include "res://render/local.gdshaderinc"
@@ -102,7 +103,8 @@ void vertex() {
 	vec3 pb = VERTEX;
 	if (head_rigid) pb = vec3(dot(head_x.xyz, VERTEX) + head_x.w, dot(head_y.xyz, VERTEX) + head_y.w, dot(head_z.xyz, VERTEX) + head_z.w);
 	v_obj = pb - head_c;
-	v_ao = has_ao ? texelFetch(ao_tex, ivec2(VERTEX_ID % 512, VERTEX_ID / 512), 0).r : 1.0;
+	int vertex_address = VERTEX_ID + ao_first;
+	v_ao = has_ao ? texelFetch(ao_tex, ivec2(vertex_address % 512, vertex_address / 512), 0).r : 1.0;
 	v_face_key = vec3(0.0, 0.0, 1.0);
 	if (kind == 2) {
 		mat3 mm = mat3(MODEL_MATRIX);

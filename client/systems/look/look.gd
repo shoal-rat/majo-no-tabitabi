@@ -113,6 +113,7 @@ const TINY := "Eye|FaceEyeline|FaceEyelash|FaceBrow|FaceMouth|FaceLines|HairBack
 
 const SEASONS := preload("res://systems/look/seasons.gd")
 const CEL_HEAD := preload("res://systems/look/cel_head.gd")
+const FittedLight := preload("res://systems/look/actor_light.gd")
 const CHAR_AO := preload("res://systems/look/char_ao.gd")
 static var _ao_mats := {}
 static var _head_c_cache := {}
@@ -144,6 +145,8 @@ var seasons: Node
 
 
 func _exit_tree() -> void:
+	_ao_mats.clear()
+	FittedLight.clear()
 	CHAR_AO.release()
 
 
@@ -578,8 +581,21 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 	var meshes: Array = root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:
 		meshes.append(root)
-	var head_c := _head_centre(meshes) if character else Vector3(0, 1.45, 0)
-	var ao := _char_ao(meshes) if character else {}
+	var head_c := Vector3(0, 1.45, 0)
+	var panels := {}
+	var atlas: ImageTexture
+	var ao := {}
+	if character:
+		var shade := G == null or str(G.quality.get("name", "high")) != "low"
+		var sheet := FittedLight.find(asset_id, meshes, shade)
+		if sheet:
+			head_c = sheet.head
+			panels = sheet.panel
+			atlas = sheet.atlas
+		else:
+			head_c = _head_centre(meshes)
+			if shade:
+				ao = _char_ao(meshes)
 	for mi: MeshInstance3D in meshes:
 		if mi.mesh == null:
 			continue
@@ -588,6 +604,8 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 			var src: Material = mi.get_active_material(i)
 			if src is ShaderMaterial and (src as ShaderMaterial).shader in [shader("toon"), shader("cel"), _cel_ds]:
 				continue
+			var ak := "%d:%d" % [mi.mesh.get_instance_id(), i] if character else ""
+			var baked = panels.get(ak) if character else null
 			var key: Resource = src if src else mi.mesh
 			var m: Material
 			if _converted.has(key):
@@ -603,7 +621,7 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 				if kind == "hair":
 					ex2["hair_top"] = mi.mesh.get_aabb().end.y - head_c.y
 				if kind == "cloth":
-					ex2["uv_m"] = _uv_metres(mi.mesh, i)
+					ex2["uv_m"] = baked[0] if baked != null else _uv_metres(mi.mesh, i)
 				var cm := cel(src, kind, ex2)
 				var d := _base(src)
 				# web buildOutlines: no ink on blended / alpha-tested parts, the eyes, the face lines or the back hair
@@ -618,8 +636,9 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 			# three's GLTFLoader turns vertex colours on whenever the primitive has COLOR_0; Godot's importer doesn't always
 			if m is ShaderMaterial and mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
 				(m as ShaderMaterial).set_shader_parameter("use_vertex_color", true)
-			var ak := "%d:%d" % [mi.mesh.get_instance_id(), i]
-			if ao.has(ak):
+			if atlas and baked != null and baked[1] >= 0:
+				m = _ao_material(m, ak, atlas, baked[1])
+			elif ao.has(ak):
 				m = _ao_material(m, ak, ao[ak])
 			mi.set_surface_override_material(i, m)
 			if character and src and _re_tiny.search(src.resource_name):
@@ -632,8 +651,8 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 	return root
 
 
-## The crease shade of a character (systems/look/char_ao.gd): its skin and cloth surfaces -> {"mesh:surface": texture};
-## nothing on the low tier.
+## Offline authoring, or a new/incompatible model on a compute-capable
+## renderer. Keep the live path available for modelling and custom assets.
 static func _char_ao(meshes: Array) -> Dictionary:
 	if G != null and str(G.quality.get("name", "high")) == "low":
 		return {}
@@ -654,13 +673,14 @@ static func _char_ao(meshes: Array) -> Dictionary:
 
 ## One material per surface where the crease shade is baked (the converted material is shared by its source material,
 ## which a model may use on many surfaces); clones of the model share it.
-static func _ao_material(m: Material, key: String, tex: Texture2D) -> Material:
+static func _ao_material(m: Material, key: String, tex: Texture2D, first := 0) -> Material:
 	if not (m is ShaderMaterial):
 		return m
 	if _ao_mats.has(key):
 		return _ao_mats[key]
 	var d := (m as ShaderMaterial).duplicate() as ShaderMaterial
 	d.set_shader_parameter("ao_tex", tex)
+	d.set_shader_parameter("ao_first", first)
 	d.set_shader_parameter("has_ao", true)
 	_ao_mats[key] = d
 	return d

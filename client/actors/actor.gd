@@ -170,6 +170,14 @@ const GarmentFit := preload("res://actors/garment_fit.gd")
 const Lap := preload("res://actors/lap_drape.gd")
 
 
+## The lighting baker needs the exact mesh order and cut of the cloth
+## that will be handed to Look before dressing the moving skeleton.
+static func fit_rest_mesh(m: Node3D, id: String) -> void:
+	preload("res://actors/portrait_mesh.gd").fit(m, id)
+	preload("res://actors/costume_detail.gd").tailor(m, id)
+	GarmentFit.fit(m, id)
+
+
 static func create(id: String, path: String) -> Actor:
 	if not ResourceLoader.exists(path):
 		return null
@@ -180,9 +188,7 @@ static func create(id: String, path: String) -> Actor:
 	# the look's cel + ink outline: the imported materials take no ambient (the environment's own is black, the look
 	# carries the web ambient in its shaders), so an unconverted rig went black against the sun. Look.apply skips
 	# materials that are already cel, so callers that apply it again (foe_body) change nothing.
-	preload("res://actors/portrait_mesh.gd").fit(m, id)
-	preload("res://actors/costume_detail.gd").tailor(m, id)
-	GarmentFit.fit(m, id)
+	fit_rest_mesh(m, id)
 	Look.apply(m, id, {"character": true})
 	# the manifest's per-model scale (web core/assets.js: gltf.scene.scale.setScalar(info.scale)): Fran 1.095, the
 	# exam witch 1.057, Elaina's father 1.148 and mother 1.064, the innkeeper 1.045, Saya 0.978
