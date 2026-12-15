@@ -67,6 +67,17 @@ A falling tree takes the same template on its own pivot. Unloading a chunk
 drops its spatial groups. Synchronous world settlement waits for pending
 geometry before a capture or teleport.
 
+## Distant flower sea
+
+`flower_sea.gd` supplies two topologies for the same instance and shader data.
+The close cup uses 120 triangles. The 60-triangle distant version removes the
+four already collapsed inner rings and the four hidden side stalks, retaining
+the full central ten-spoke cup for the spent star and both painted layers.
+`distance_mesh.gd` uses distance to the nearest point of each batch AABB,
+switching out at 25 m and back at 20 m, before `stalk_far` (16 m). Each swap
+keeps the existing MultiMesh buffer so the chapter material, scripted sway,
+fading and reload behaviour are preserved.
+
 ## Contact
 
 `systems/world/meadow_motion.gd` sweeps the grounded player's stride across

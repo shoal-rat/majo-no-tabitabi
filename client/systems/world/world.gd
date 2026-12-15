@@ -119,6 +119,7 @@ var country := preload("res://systems/world/countryside.gd").new()
 var meadow := preload("res://systems/world/meadow_motion.gd").new()
 var botany := preload("res://systems/world/botany.gd").new()
 var understory := preload("res://systems/world/understory.gd").new()
+var _distance_mesh := preload("res://systems/world/distance_mesh.gd").new()
 var canopy := preload("res://systems/world/canopy.gd").new()
 var _instances: Dictionary = {}  # key -> Node3D
 var _part_nodes: Dictionary = {} # key -> Node3D | "loading"
@@ -1961,6 +1962,8 @@ func _load_instances(key: String) -> void:
 func _drop_instances(key: String) -> void:
 	botany.drop(key)
 	var n = _instances.get(key)
+	if n is Node3D:
+		_distance_mesh.drop(n)
 	_instances.erase(key)
 	_cast_boxes.erase(key)
 	_queue_inst.erase(key)
@@ -2023,6 +2026,8 @@ func source_look(source: String) -> Array:
 func _src_look(mmi: MultiMeshInstance3D) -> void:
 	var lk = _src_looks.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
 	mmi.multimesh.mesh = lk[0] if lk != null else mmi.get_meta("mesh", mmi.multimesh.mesh)
+	if mmi.multimesh.mesh != null and (mmi.multimesh.mesh.has_meta("horizon_mesh") or mmi.is_inside_tree()):
+		_distance_mesh.bind(mmi)
 	_cast_block(mmi)
 	if lk != null or mmi.has_meta("wm"):
 		mmi.material_override = _own_material(mmi)
@@ -2107,6 +2112,7 @@ func _cast_view(c: Camera3D, sz: Vector2) -> void:
 	var pl := Projection(_cast_plane(rt + fwd * th, p), _cast_plane(fwd * th - rt, p), _cast_plane(fwd * tv - up, p),
 		_cast_plane(up + fwd * tv, p))
 	var np := Vector4(fwd.x, fwd.y, fwd.z, -fwd.dot(p) - c.near)
+	_distance_mesh.follow(p)
 	botany.follow(p, pl)
 	RenderingServer.global_shader_parameter_set("mv_cast", Vector4(p.x, p.z, far, near))
 	RenderingServer.global_shader_parameter_set("mv_cast_planes", pl)

@@ -4,10 +4,12 @@ extends RefCounted
 ## and render/flower_petal.gdshader. All static; built once and shared.
 ##
 ##   const FlowerSea = preload("res://systems/look/flower_sea.gd")
-##   FlowerSea.head_mesh() → ArrayMesh      one clump: a main head (10 segments) and four side heads (6, 5, 5, 5) as cups
+##   FlowerSea.head_mesh() → ArrayMesh      one clump: a main head (10 segments) and four side heads (8, 6, 6, 6) as cups
 ##                                           of two rings, four stalks, a card of painted side views (a bunch, UV2.x 16) and a
-##                                           bed of heads seen from above (UV2.x 24); 105 tris. The shader shapes it per band (UV = the disc
+##                                           bed of heads seen from above (UV2.x 24); 120 tris. The shader shapes it per band (UV = the disc
 ##                                           coordinate, UV2.x = the head 0..4, + 8 on a stalk vertex, UV2.y unused)
+##   FlowerSea.horizon_mesh() → ArrayMesh    only the 60 non-degenerate triangles of a distant clump. Keeps
+##                                           the complete central cup for the scripted five-point star.
 ##   FlowerSea.head_material() → ShaderMaterial   the heads' own look (systems/look sets it on the world:
 ##                                           world.set_source_look(SOURCE, head_mesh(), head_material(), false))
 ##   FlowerSea.head_shader() → Shader       the heads' shader (the story's K5 copy patches its code)
@@ -36,6 +38,7 @@ const PETAL_LEN := 0.04
 const PETAL_W := 0.034
 
 static var _head_mesh: ArrayMesh
+static var _horizon: ArrayMesh
 static var _head_mat: ShaderMaterial
 static var _petal_mesh: ArrayMesh
 static var _stem_mesh: ArrayMesh
@@ -48,8 +51,19 @@ static func head_shader() -> Shader:
 
 
 static func head_mesh() -> ArrayMesh:
-	if _head_mesh:
-		return _head_mesh
+	if not _head_mesh:
+		_head_mesh = _model(false)
+		_head_mesh.set_meta("horizon_mesh", horizon_mesh())
+	return _head_mesh
+
+
+static func horizon_mesh() -> ArrayMesh:
+	if not _horizon:
+		_horizon = _model(true)
+	return _horizon
+
+
+static func _model(remote: bool) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -61,6 +75,14 @@ static func head_mesh() -> ArrayMesh:
 		var outer := 1.0 / cos(PI / seg)   # the polygon round the painted disc (radius 1), not inside it
 		var c := v.size()
 		_vert(v, n, uv, uv2, Vector2.ZERO, id)
+		if remote and id > 0:
+			# Beyond ring_far the shader collapses the entire inner ring
+			# to the centre. Send a fan with the identical rim instead.
+			for k in seg:
+				var a := rot + TAU * k / seg
+				_vert(v, n, uv, uv2, Vector2(cos(a), sin(a)) * outer, id)
+				idx.append_array([c, c + 1 + (k + 1) % seg, c + 1 + k])
+			continue
 		for k in seg:
 			var a := rot + TAU * k / seg
 			_vert(v, n, uv, uv2, Vector2(cos(a), sin(a)) * RING, id)
@@ -72,7 +94,8 @@ static func head_mesh() -> ArrayMesh:
 			idx.append_array([c, c + 1 + k1, c + 1 + k])
 			idx.append_array([c + 1 + k, c + 1 + seg + k1, c + 1 + seg + k])
 			idx.append_array([c + 1 + k, c + 1 + k1, c + 1 + seg + k1])
-	for id in range(1, HEADS.size()):   # the side heads' stalks: UV.x across (-1, 1), UV.y 0 under the head .. 1 on the stem
+	# The side stalks are already discarded at 16 m in the vertex shader.
+	for id in range(1, 1 if remote else HEADS.size()):
 		var c := v.size()
 		for s in [Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1)]:
 			v.append(Vector3(0.0, -0.5 * s.y, 0.0))
@@ -104,8 +127,7 @@ static func head_mesh() -> ArrayMesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	m.custom_aabb = AABB(Vector3(-3.5, -4.0, -3.5), Vector3(7.0, 5.0, 7.0))   # model units (× the head's ~0.13–0.33 m)
-	m.resource_name = "flowerSea head clump"
-	_head_mesh = m
+	m.resource_name = "flowerSea distant fans" if remote else "flowerSea head clump"
 	return m
 
 
