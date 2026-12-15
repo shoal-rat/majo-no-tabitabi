@@ -152,6 +152,7 @@ func _build() -> void:
 	flames_mod.setup(root)
 	lights = Lights.new()
 	lights.setup(root)
+	RenderingServer.frame_pre_draw.connect(_expose_flashes)
 	circles = Circles.new()
 	circles.setup(root, q)
 	bodies = Bodies.new()
@@ -812,7 +813,19 @@ func _on_combo(e) -> void:
 	_motif(els[1], at + UP * 0.27, UP, r * 0.72, 0.63, -1.0)
 
 
+# Spells and secondary impacts can post flashes after our _process.
+# Resolve them together, just before the first frame that sees them.
+func _expose_flashes() -> void:
+	if lights._flash.is_empty():
+		return
+	var c := _cam()
+	if c:
+		lights.expose(c.global_position, tan(deg_to_rad(c.fov * 0.5)))
+
+
 func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_expose_flashes):
+		RenderingServer.frame_pre_draw.disconnect(_expose_flashes)
 	if flames_mod:
 		flames_mod.clear()
 	G.off("spell:clash", _on_clash)

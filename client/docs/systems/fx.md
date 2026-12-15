@@ -67,6 +67,10 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   reach = min(range, 6 + 3.2 √I); decay 2; energy = budget / π. Recipe `light` steps are in web candela (explosion 160,
   crater 260, clash 90 …). Burst steps may carry flags after `@`: `g` grounded, `t` only for thermal bursts (no colour
   or the fire colour: the web's thermalBlast, no core / glow / star / fireball / dome), `n` only for the others.
+  Before each draw, up to four live flashes share a local exposure budget. Compare their strengths at 2.5 m,
+  weight neighbours out to 7 m and smoothly compress the sum above 2.2 energy at portrait distance. Past a
+  half-frame span of 13 m the knee reaches 26. The original source energies still drive slot priority and lifetime.
+  This preserves small sparks, colour, distant accents, held lamps and the rest of the frame through hit stop.
   The thermal explosions are the web's thermalBlast: a `bloom` step (flame cards and their smoke, below; radius 1.42 ×
   scale, the big one × 2.1), a `trails` step (8 / 12 ballistic impact trails, below), `ex_embers` / `ex_sparks` (web exEmbers / exSparks, at the caller's scale, not the
   blast's), a dust ring, a 0.28 s shock ring and a scorch. Their ground fire is the caller's (spells: `elements.apply`
@@ -105,7 +109,7 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 - **Ground.** Forward+ projects Godot `Decal`s straight down, so rings, rune circles, puddles, lava and scorch drape over
   slopes, steps and grass. Textures are generated once per style (FastNoiseLite cells, ridges, fbm) with emission
   premultiplied by coverage, and fall to zero before the square's edge. Decals skip render layer 20 (`FX_LAYER`, every
-  fx mesh is on it): a decal on a premultiplied particle quad would light the whole quad.
+  fx mesh is on it) and the rider's visual layer 15. This keeps ice off her dress and avoids lighting entire quads.
   Compatibility (web and Android) has no native decals. `ground_projector.gd` gives the same pool a unit box that
   reconstructs the nearest opaque surface from depth, keeps slope and grassy depth edges, fades near the actor and
   reads the same ink, emission, alpha and spin. These stamps share the 150–190 m fade and draw before the other

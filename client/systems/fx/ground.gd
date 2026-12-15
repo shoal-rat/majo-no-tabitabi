@@ -108,8 +108,8 @@ var root: Node3D
 var now := 0.0
 var mark_cap := 96
 ## Decal.cull_mask: everything but the fx layer (a decal tints the albedo of what it touches, and on a premultiplied
-## particle quad that lights the whole quad). Put the terrain on its own layer to keep her and the foes clean too.
-var decal_mask := 0xFFFFF & ~FX_LAYER
+## particle quad that lights the whole quad). The rider already has a separate visual layer for reflections.
+var decal_mask := 0xFFFFF & ~(FX_LAYER | PlayerSystem.RIDER_LAYER)
 var _free: Array[Node3D] = [] # pooled hidden stamps
 var _active: Array = []       # items animating
 var _marks: Array = []        # live mark items (oldest first)

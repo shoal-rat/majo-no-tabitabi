@@ -179,6 +179,8 @@ func run(t) -> void:
 	var surface: Node3D = d0._it.node
 	var separate: bool = (surface.cull_mask & fx_layer) == 0 if surface is Decal else (surface.layers & fx_layer) != 0
 	t.ok(separate and (pnode.layers & fx_layer) != 0, "decals skip the fx layer (no tinted particle quads)")
+	if surface is Decal:
+		t.ok((surface.cull_mask & PlayerSystem.RIDER_LAYER) == 0, "ice and lava never project onto her dress")
 	# Exercise the GL surface even on a headless desktop run. Uniforms
 	# must be private to the pooled node, while all share one mesh.
 	var projector := preload("res://systems/fx/ground_projector.gd")
@@ -285,7 +287,27 @@ func run(t) -> void:
 	for i in 5:
 		fx.flash_cd(at, Color.WHITE, 30.0, 0.5, 12.0)
 	t.eq(fx.lights.counts(), 4, "four flashes at most; a new one takes the dimmest")
+	var eye := at + Vector3.BACK * 5.0
+	fx.lights.expose(eye, 0.6)
+	var pile := 0.0
+	for f in fx.lights._flash:
+		pile += f.node.light_energy
+	t.ok(pile > 6.0 and pile < 7.31, "stacked lights retain a hot centre without bleaching the floor (%.2f)" % pile)
+	var initial: float = fn.light_energy
+	fx.lights.expose(eye, 0.6)
+	t.ok(is_equal_approx(initial, fn.light_energy), "extra mirror draw does not re-compress the previous result")
+	fx.lights.expose(at + Vector3.BACK * 40.0, 0.6)
+	t.ok(fn.light_energy > initial * 4.0, "far strikes remain distinct")
 	fx.lights.clear()
+	fx.flash(at, Color.AQUA, 0.8, 0.5, 6.0)
+	fx.flash_cd(at + Vector3.RIGHT * 18.0, Color.WHITE, 500.0, 0.4, 33.0)
+	fx.lights.expose(eye, 0.6)
+	t.ok(is_equal_approx(fx.lights._flash[0].node.light_energy, 0.8), "a distant blast cannot dim a small local spark")
+	fx.lights.update(fx.lights.now + 0.25)
+	fx.lights.expose(eye, 0.6)
+	t.ok(is_equal_approx(fx.lights._flash[0].node.light_energy, 0.2), "isolated glints keep their natural decay")
+	fx.lights.clear()
+	fx.lights.update(fx.now)
 	# a fire-coloured big blast is thermal: no fireball / dome shapes (web thermalBlast); another colour keeps them
 	var sh0: int = fx.stats().shapes
 	var sg0: int = fx.ribbons.counts().segments
