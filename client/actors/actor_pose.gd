@@ -346,7 +346,11 @@ func eye_offset(sk: Skeleton3D, degrees: Vector2) -> void:
 
 
 func _resolve() -> void:
-	var sk := get_skeleton()
+	bind_rig(get_skeleton())
+
+
+## The traffic baker resolves these joints without installing a live modifier.
+func bind_rig(sk: Skeleton3D) -> void:
 	if sk == null:
 		return
 	_eye_l = sk.find_bone("J_Adj_L_FaceEye")

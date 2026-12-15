@@ -11,6 +11,7 @@ gameplay events, no player-visible text. `--nocity` skips the city module (A/B);
 |---|---|
 | `systems/life/city.gd` | the module: lifecycle (wait / loading / live / off), camera + frustum, the draw loop, stats, shots |
 | `systems/life/city_plan.gd` | the exported layout (`data/life_city.json`): grids, perches, lanes, streets, shops, keep-out zones |
+| `systems/life/post_broom.gd` | two scales of birch twigs, shaft and satchel in each flying body |
 | `systems/life/city_bodies.gd` | the five baked bodies (parts, broom bone, LODs) and the draw pool (one MultiMesh per body x LOD) |
 | `systems/life/people_pack.gd`, `data/life/people` | checked local meshes, one shared animation atlas |
 | `tools/life/bake_people.gd`, `tools/life/people_lod.mjs` | offline sampler and pose-aware surface reduction |
@@ -38,8 +39,11 @@ neck and head), mount, dismount, idle, walk, jog, talk, listen (fold arms), rail
 back 0.62 rad), wave, carry. On top of Vat: every surface is sorted into a costume part by material name (web
 `partOf`: robe, hat, hair, trim, hat trim recoloured per instance from a 4-colour palette row; skin, eyes, leather
 kept), with the texture's own light / dark detail kept as a shade (luminance over the surface mean, 0.35..1.7); a
-broom (shaft, brush, band) and a parcel hang on an extra bone that is identity in the broom states and collapsed on
-foot. The geometry is fitted once by the same rest recipe used for portraits and shipping actors.
+broom and satchel use a visibility track that collapses on foot. Only the three flying roles carry these meshes.
+Grip placement uses the player's curved shaft and two-arm solver during the offline bake. A greeting frees the
+forward hand while the back hand stays braced. The ground poses start with clean joints, including translations
+that have no animation tracks. Mounts, dismounts and waves hold their last row while fading into the next state.
+The geometry is fitted once by the same rest recipe used for portraits and shipping actors.
 The build-time simplifier in the existing Three package runs on each material separately. It measures normals and
 the actual skinned positions in a riding pose, a stride and a wave as well as the bind pose. This protects the
 hands, boots, face and hat that whole-object pruning sometimes dropped even when the triangle budget was met.

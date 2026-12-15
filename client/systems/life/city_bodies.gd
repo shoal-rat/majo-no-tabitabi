@@ -65,7 +65,8 @@ const STATES := [
 const LOOK_UP := -0.62                 # lookup: neck + head pitched back (web STATES.lookup look)
 const LOD_TRIS := [16000, 3600, 1000]   # web meshopt targets
 const CAP := [4, 24, 110]              # instances per (body, LOD) pool
-const BROOM_SEAT := Vector3(0.022, 0.392, 0.02)   # web actors/broom-contact.js broomSeat (rig space)
+const HOLDER := Transform3D(Basis.IDENTITY, Broom.SEAT)
+const PostBroom := preload("res://systems/life/post_broom.gd")
 
 static var RIGHT_ARM := RegEx.create_from_string("J_Bip_R_(Shoulder|UpperArm|LowerArm|Hand|Thumb|Index|Middle|Ring|Little)|J_Bip_C_(Neck|Head)")
 static var DETAIL := RegEx.create_from_string("(?i)^Eye|FaceEyelash|FaceMouth|Glint|EyeHighlight")
@@ -155,6 +156,9 @@ static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: A
 			reset_bones.append(b)
 	var neck := skel.find_bone("J_Bip_C_Neck")
 	var head := skel.find_bone("J_Bip_C_Head")
+	var grips := ActorPose.new()
+	grips.bind_rig(skel)
+	var fit := preload("res://actors/ride_pose.gd").new()
 	var pose := func(sk: Skeleton3D, state: String, t01: float) -> void:
 		if state == "rwave" and ride:
 			for b in reset_bones:
@@ -168,6 +172,14 @@ static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: A
 		elif state == "lookup" and neck >= 0 and head >= 0:
 			sk.set_bone_pose_rotation(neck, sk.get_bone_pose_rotation(neck) * Quaternion(Vector3.RIGHT, LOOK_UP * 0.45))
 			sk.set_bone_pose_rotation(head, sk.get_bone_pose_rotation(head) * Quaternion(Vector3.RIGHT, LOOK_UP * 0.55))
+		if state in ["ride", "boost", "rwave", "mount", "dismount"]:
+			fit.weight = seated(state, t01)
+			fit.brace = fit.weight
+			fit.boost = 1.0 if state == "boost" else 0.0
+			var front := 1.0
+			if state == "rwave":
+				front = 1.0 - smoothstep(0.0, 0.17, t01) + smoothstep(0.80, 0.96, t01)
+			fit.fit(grips, sk, HOLDER, front)
 	# surfaces: part + 8 · detail + 16 · surface (unpacked below)
 	var names := PackedStringArray()
 	var part_fn := func(mat: Material, _mi: MeshInstance3D, _s: int) -> int:
@@ -182,9 +194,18 @@ static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: A
 	for s in STATES:
 		clips[s[0]] = [s[1], s[2]]
 	var b := Vat.bake(model, ap, clips, {"part_of": part_fn, "skip": skip_fn, "skip_alpha": false, "pose": pose, "intermediate": true})
+	grips.free()
 	if not b.is_empty():
 		b.names = names
 	return b
+
+
+static func seated(state: String, t: float) -> float:
+	if state == "mount":
+		return smoothstep(0.37, 0.67, t)
+	if state == "dismount":
+		return 1.0 - smoothstep(0.0, 0.34, t)
+	return 1.0
 
 
 ## Parts / shade, broom + parcel on the extra bone, the bone texture with that bone, the three LODs.
@@ -223,22 +244,10 @@ static func prepare(i: int, baked: Dictionary, levels: Array = []) -> Dictionary
 	var nb: int = baked.n_bones
 	# broom / parcel at two detail levels, bound to the extra bone nb
 	var extra := [PackedInt32Array(), PackedInt32Array()]
-	for d in 2:
-		for bp in _broom_parts(d):
-			var a: Array = bp[0]
-			var bpos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			var bnrm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-			var bidx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-			var v0 := P.size()
-			for k in bpos.size():
-				P.append(bpos[k])
-				N.append(bnrm[k])
-				C.append(bp[1])
-				UV.append(Vector2(float(bp[2]), 1.0))
-				BI.append_array([float(nb), 0.0, 0.0, 0.0])
-				BW.append_array([1.0, 0.0, 0.0, 0.0])
-			for k in bidx.size():
-				extra[d].append(v0 + bidx[k])
+	if i < 3:
+		for d in 2:
+			_bind_prop(PostBroom.branch(d == 0), P_BROOM, P, N, C, UV, BI, BW, extra[d], nb)
+			_bind_prop(PostBroom.satchel(d == 0), P_PARCEL, P, N, C, UV, BI, BW, extra[d], nb)
 	# the bone texture with the broom bone: identity on the broom states, collapsed (zero) on foot
 	var rows: int = baked.rows
 	var w0 := nb * 3
@@ -286,46 +295,19 @@ static func prepare(i: int, baked: Dictionary, levels: Array = []) -> Dictionary
 		"states": baked.clips.keys()}
 
 
-## web broomParts: a shaft, a brush, a band, a parcel and its strap along +Z, the seat at BROOM_SEAT (rig space).
-## -> [[arrays, colour (linear), part]]
-static func _broom_parts(detail: int) -> Array:
-	var seg := 5 if detail else 10
-	var out: Array = []
-	var specs := [
-		[_cyl(0.021, 0.019, 1.2, seg), Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, 0.13), Color(0.36, 0.21, 0.12), P_BROOM],
-		[_cyl(0.035, 0.13, 0.62, seg + 2), Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0.02, -0.78), Color(0.55, 0.38, 0.2), P_BROOM],
-		[_cyl(0.04, 0.04, 0.05, seg), Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -0.47), Color(0.42, 0.12, 0.08), P_BROOM],
-		[_box(Vector3(0.34, 0.24, 0.3)), Basis(), Vector3(0, 0.2, -0.72), Color(0.62, 0.42, 0.24), P_PARCEL],
-		[_box(Vector3(0.36, 0.25, 0.04)), Basis(), Vector3(0, 0.2, -0.72), Color(0.25, 0.12, 0.08), P_PARCEL],
-	]
-	for sp in specs:
-		var a: Array = sp[0]
-		var xf := Transform3D(sp[1], sp[2] + BROOM_SEAT + Vector3(0, -0.02, 0))
-		var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var nrm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		for k in pos.size():
-			pos[k] = xf * pos[k]
-			nrm[k] = (xf.basis * nrm[k]).normalized()
-		a[Mesh.ARRAY_VERTEX] = pos
-		a[Mesh.ARRAY_NORMAL] = nrm
-		out.append([a, sp[3], sp[4]])
-	return out
-
-
-static func _cyl(top: float, bottom: float, h: float, seg: int) -> Array:
-	var m := CylinderMesh.new()
-	m.top_radius = top
-	m.bottom_radius = bottom
-	m.height = h
-	m.radial_segments = seg
-	m.rings = 1
-	return m.get_mesh_arrays()
-
-
-static func _box(size: Vector3) -> Array:
-	var m := BoxMesh.new()
-	m.size = size
-	return m.get_mesh_arrays()
+## Like a rigid surface but bound to the extra visibility track.
+static func _bind_prop(a: Array, part: int, P, N, C, UV, BI, BW, idx: PackedInt32Array, nb: int) -> void:
+	var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var base: int = P.size()
+	for v in pos:
+		P.append(HOLDER * v)
+		UV.append(Vector2(float(part), 1.0))
+		BI.append_array([float(nb), 0.0, 0.0, 0.0])
+		BW.append_array([1.0, 0.0, 0.0, 0.0])
+	N.append_array(a[Mesh.ARRAY_NORMAL])
+	C.append_array(a[Mesh.ARRAY_COLOR])
+	for j in a[Mesh.ARRAY_INDEX]:
+		idx.append(base + j)
 
 
 ## Source-tree fallback if an offline bundle has not been supplied.
@@ -542,16 +524,20 @@ class Bucket:
 		# frame rows: the old clip's frame and the new one's during a cross-fade, else two frames of the clip
 		var cur := a.clip
 		var fc := frames[cur]
-		var f := fposmod(a.clip_t * fps[cur], float(fc))
+		var looped: bool = STATES[cur][4]
+		var t := a.clip_t * fps[cur]
+		var f := fposmod(t, float(fc)) if looped else clampf(t, 0.0, float(fc - 1))
 		var fi := int(f)
 		if a.fade < 1.0 and a.prev >= 0:
-			var pf := int(fposmod(a.prev_t * fps[a.prev], float(frames[a.prev])))
+			var last := frames[a.prev]
+			var old := a.prev_t * fps[a.prev]
+			var pf := int(fposmod(old, float(last))) if STATES[a.prev][4] else clampi(int(old), 0, last - 1)
 			buf[o + 12] = float(row0[a.prev] + pf)
 			buf[o + 13] = float(row0[cur] + fi)
 			buf[o + 14] = a.fade
 		else:
 			buf[o + 12] = float(row0[cur] + fi)
-			buf[o + 13] = float(row0[cur] + (fi + 1) % fc)
+			buf[o + 13] = float(row0[cur] + ((fi + 1) % fc if looped else mini(fi + 1, fc - 1)))
 			buf[o + 14] = f - float(fi)
 		if MvDrawParam.local:
 			# Preserve the exact palette row. Half floats lose it when high
