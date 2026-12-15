@@ -28,11 +28,13 @@ var _inside := -1
 var _warning := -1
 var _cooldown := 0.0
 var _art := Posts.new()
-var _wind := preload("res://systems/windbells/return_wind.gd").new()
+const ReturnWind := preload("res://systems/windbells/return_wind.gd")
+var _wind: ReturnWind
 
 
 func setup() -> void:
 	_save = G.sys("save")
+	_wind = ReturnWind.new()
 	G.world_root.add_child(_wind)
 	var W = G.sys("world")
 	var I = G.sys("interact")

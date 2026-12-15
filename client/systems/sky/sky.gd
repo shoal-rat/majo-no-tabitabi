@@ -322,6 +322,13 @@ func _view_mode(mode: String) -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_DISABLED if mode in ["title", "menu", "boot"] else SubViewport.UPDATE_ALWAYS
 
 
+# Warm the very first 3D draw under the opaque title. It can include shader
+# compilation. An idle title still performs no world passes.
+func prepare_view() -> void:
+	if view and view.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 func _mobile_cap(settings) -> void:
 	if settings is Dictionary:
 		_frame_size.set_cap(60 if settings.get("android60", false) else 30)

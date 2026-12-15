@@ -256,10 +256,22 @@ func run(runner) -> void:
 	g.mode = "boot"
 	t.ok(not ui.screens.menu.visible, "instant close before the fade cannot intercept title touches")
 	var r := {"id": ""}
-	var f := func(): r.id = await ui.show_title({"has_save": false})
+	var f := func(): r.id = await ui.show_title({"has_save": false, "ready": false})
 	f.call()
 	await t.frames(38)
 	var btn = ui.screens.title.items[0].btn
+	ui.boot_progress({"frac": 0.56, "text": g.t("core.boot.structures")})
 	_tap(_center(btn))
+	_tap(_center(btn))
+	await t.frames(3)
+	var title = ui.screens.title
+	t.eq(r.id, "", "early double tap cannot start before the scene is ready")
+	t.ok(title.queued == "new" and title.load_box.visible and title.load_tx.text.contains(g.t("ui.title.new")),
+		"show the queued choice alongside the current loading phase")
+	ui.boot_progress({"frac": 0.91, "text": g.t("core.boot.player")})
+	t.ok(title.load_tx.text.contains(g.t("core.boot.player")) and title.load_tx.text.contains(g.t("ui.title.new")),
+		"next stage keeps the selected trip visible")
+	title.set_ready()
+	title.set_ready()
 	await t.frames(70)
-	t.eq(r.id,"new","tap on the title starts a journey")
+	t.eq(r.id, "new", "the queued tap starts one journey after loading")

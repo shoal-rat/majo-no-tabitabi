@@ -82,7 +82,8 @@ var _scale_seen := 1.0
 var _guard_on := false
 var _guard_t := -9.0
 var last_dodge_t := -9.0
-var feedback := preload("res://systems/combat/feedback.gd").new()
+const Feedback := preload("res://systems/combat/feedback.gd")
+var feedback: Feedback
 var contacts := preload("res://systems/combat/contacts.gd").new()
 var _rq := PhysicsRayQueryParameters3D.new()
 
@@ -97,6 +98,7 @@ func setup() -> void:
 	world.name = "combat"
 	G.world_root.add_child(world)
 	contacts.setup(world, _rq.exclude)
+	feedback = Feedback.new()
 	add_child(feedback)
 	feedback.setup(self)
 	fx = CombatFx.new()

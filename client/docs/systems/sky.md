@@ -200,8 +200,9 @@ puts the save's clock (`playTime` + `journey_sun_offset`) back on its first fram
 
 ## Covered views
 
-The world viewport is suspended during boot, title and full-screen menus on every
-platform. The journal keeps the last image behind its paper. The root UI and
+The world viewport is suspended during boot, idle title and full-screen menus on every
+platform. Confirming a journey schedules one covered world draw while the loading line
+is still visible, so first-use shader preparation can happen before the fade. The journal keeps the last image behind its paper. The root UI and
 training stage continue to draw independently. The rider and landscape reflections
 and the water sky probe also stop while their host is suspended. Leaving the menu
 restores the world on the same mode change, including a return to a conversation.

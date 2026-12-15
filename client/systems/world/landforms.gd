@@ -129,10 +129,17 @@ func poll() -> void:
 func settle() -> void:
 	if ready_ok or _task < 0:
 		return
-	WorkerThreadPool.wait_for_task_completion(_task)
-	_task = -1
+	join_build()
 	_attach()
 	ready_ok = true
+
+
+# The worker samples the world's height arrays. During an early quit only
+# join it. Attaching its meshes to a departing scene would be unsafe.
+func join_build() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 # =================================================================================================================

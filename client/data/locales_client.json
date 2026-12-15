@@ -283,6 +283,7 @@
   "client.field.blossom": "白天来访的是蜜蜂。等天色暗下来，花荫里会亮起另一双翅膀。",
   "client.field.sighted": "  ·  地图上多了 {n} 处星光",
   "client.title.edition": "客户端版",
+  "client.title.queued": "已选「{pick}」　{stage}",
   "client.settings.desktopUpdates": "自动更新客户端",
   "client.update.disabled": "已关闭自动更新",
   "client.update.checking": "正在检查更新",

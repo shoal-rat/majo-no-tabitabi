@@ -201,6 +201,42 @@ var cast_gate := true:
 # setup
 # =================================================================================================================
 
+func _progress(frac: float, key: String) -> void:
+	G.emit("boot:progress", {"frac": frac, "text": G.t("core.boot." + key)})
+	await get_tree().process_frame
+
+
+func _unpacked() -> int:
+	return maxi(0, _tiles.size() - int(_stats.tile_builds)) + _pending.size() + _queue_inst.size() \
+		+ _queue_col.size() + _col_tasks.size() + _queue_tbody.size() + skyline.queue.size()
+
+
+# Use the actual streaming queues. Bound uploads to a slice, yielding early
+# when the workers are still busy. settle() remains the final barrier.
+func _open_world(at: Vector3) -> void:
+	_scan(at)
+	var count := _unpacked()
+	var total := maxi(count, 1)
+	var last := -1
+	while count > 0 or (landforms and not landforms.ready_ok):
+		var until := Time.get_ticks_usec() + 18000
+		for i in 32:
+			var before := count
+			if landforms:
+				landforms.poll()
+			_pump()
+			count = _unpacked()
+			if count == 0 or count >= before or Time.get_ticks_usec() > until:
+				break
+		# Don't relayout fresh labels when workers have nothing new to show.
+		var step := floori(36.0 * (1.0 - float(count) / total))
+		if step > last:
+			await _progress(0.52 + 0.01 * step, "structures" if count else "landforms")
+			last = step
+		else:
+			await get_tree().process_frame
+
+
 func setup() -> void:
 	var q: Dictionary = G.quality
 	_distance_mesh.compact = q.get("compact_world", false)
@@ -225,13 +261,22 @@ func setup() -> void:
 	_hearth.setup(root, details.material())
 	if not _sync_loads:
 		_contacts.setup(root)
+	var opening: bool = G.preparing_title() and G.has_sys("ui")
+	if opening:
+		# Save's deferred title is constructed before the next scene tick.
+		await get_tree().process_frame
+		await _progress(0.08, "terrain")
 	understory.setup(str(q.get("name", "high")))
-	_load_terrain()
+	await _load_terrain(opening)
+	if opening:
+		await _progress(0.26, "props")
 	_load_tables()
 	country.setup(self)
 	if q.get("name") != "low":
 		preload("res://systems/world/sea_stacks.gd").coast(root, details.material())
 	skyline.setup(float(R.tree), str(q.get("name", "high")))
+	if opening:
+		await _progress(0.34, "flora")
 	_hook_look()
 	meadow.setup(_grass, understory._material)
 	botany.setup(root, _look_cls, str(q.get("name", "high")), meadow, _proto)
@@ -252,13 +297,19 @@ func setup() -> void:
 		_bench_work.resize(_bench_dt.size())
 	if _fly or G.params.has("cam") or _bench > 0.0:
 		_make_camera()
+	if opening:
+		await _progress(0.46, "landforms")
 	for pid in _protos: # instance prototypes are small (81, ~25 MB in all): load them once, up front
 		_proto(pid)
-	ready_ok = true
 	var c := _camera()
 	var at: Vector3 = c.global_position if c else anchor("home")
 	if at == Vector3.INF:
 		at = Vector3.ZERO
+	if opening:
+		await _progress(0.52, "structures")
+		await _open_world(at)
+		await _progress(0.91, "player")
+	ready_ok = true
 	settle(at)
 	print("[world] ready: %d static chunks, %d instance chunks, %d collider chunks, %d protos, %d materials; flooded %s" % [
 		_chunks.size(), _inst.size(), _cols.size(), _protos.size(), _mat_rows.size(), flooded])
@@ -272,7 +323,7 @@ func _json(rel: String, fallback):
 	return fallback if v == null else v
 
 
-func _load_terrain() -> void:
+func _load_terrain(opening: bool) -> void:
 	var t: Dictionary = _meta.get("terrain", {})
 	_n = int(t.get("n", 0))
 	_h = FileAccess.get_file_as_bytes(DIR + str(t.get("file", "terrain/height_f32.bin"))).to_float32_array()
@@ -307,6 +358,8 @@ func _load_terrain() -> void:
 			_mp.apply_heights(_h, _n, [_patch, _pi0, _pj0, _pnx, _pnz])
 			districts.grade(_mp, _h, _n)
 			districts.setup(self)
+	if opening:
+		await _progress(0.18, "structures")
 	_terrain_mat = ShaderMaterial.new()
 	_terrain_mat.shader = load("res://systems/world/terrain_basic.gdshader")
 	_terrain_mat.set_shader_parameter("half_extent", HALF)
@@ -2526,6 +2579,8 @@ func _fly_move(dt: float) -> void:
 ## Quitting while chunks stream: finish every threaded load and worker task first (a load still running when the engine
 ## shuts down aborts the process on exit).
 func _exit_tree() -> void:
+	if landforms:
+		landforms.join_build()
 	botany.prepare(true)
 	G.off("water:bodies", _grass_clear_refresh)
 	if RenderingServer.frame_pre_draw.is_connected(_cast_pre_draw):

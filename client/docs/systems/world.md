@@ -56,6 +56,30 @@ docs/systems/look.md "Baked flora").
 
 ## Runtime (`systems/world/world.gd`)
 
+A normal interactive boot shows the title before building the terrain. Coarse steps
+follow the real map, district, prop and canopy setup. The first region uses the
+standard worker and upload queues, with up to 32 pump calls per slice, stopping
+after an 18 ms budget or when waiting on workers. A single upload can overrun
+that budget. The progress bar counts remaining jobs in this phase. A final
+synchronous `settle` still finishes physics, landmark geometry and prototype
+work before play. Fixed-camera captures, save shortcuts and headless tests
+keep the direct synchronous path. Closing the title joins the landmark worker
+before its terrain data goes away, without attaching any late meshes. Systems
+that have not reached setup yet do not run or own unparented feedback nodes.
+City and hometown bystanders build their pose samplers only in the sampling
+step. This keeps callbacks out of suspended work at the final handoff.
+
+To check interrupted boot, run once for each `N` in `4 8 18 26 46 52 80 91`
+(on a host with a renderer). Each run must print `Exiting during load`, exit 0,
+and produce no errors, leaked instances or resources left in use.
+
+```sh
+tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
+  --resolution 1x1 --position -30000,-30000 --disable-vsync --disable-render-loop \
+  -s res://tools/ci/boot_exit.gd -- --offscreen --nosave --title --size=960x540 \
+  --android-preview --quality=low --stop-at="$N"
+```
+
 - **Terrain**: 400 tiles of 256 m, built on worker threads from the height grid with 5 LODs (vertex every 2^k grid
   steps) and a skirt against cracks; LOD rings 384 / 768 / 1536 / 3072 m (high). Heightfield collision for tiles
   within 192 m. Placeholder shader `terrain_basic.gdshader`: the web's day palette driven by the data texture.

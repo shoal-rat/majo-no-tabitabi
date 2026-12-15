@@ -13,7 +13,7 @@ extends RefCounted
 ##    vertices it uses: one ArrayMesh per (body, LOD).
 ## The shared states (STATES) are baked into every body in the same order; a state a body lacks falls back to idle.
 ##
-##   var b := Bodies.bake(index, host)      # host: a Node in the tree (the model is parented there while baking)
+##   var b := await Bodies.bake(index, host)      # host: a Node in the tree (the model is parented there while baking)
 ##   var pool := Bodies.Pool.new(root, bodies, tier, cap_scale)
 ##   pool.begin(cam_pos) · pool.put(agent, lod) · pool.end()     # every frame, no allocation
 ##   pool.set_palette(id, robe, hat, hair, trim)                  # per agent (rarely)
@@ -120,6 +120,20 @@ static func _bake(i: int, host: Node) -> Dictionary:
 	ap.root_node = NodePath("..")
 	var lib := ClipLib.library_for(IDS[i], skel, str(model.get_path_to(skel)), Actor.clips())
 	ap.add_animation_library("", lib)
+	await tree.process_frame
+	var baked := _sample(model, skel, ap, lib)
+	model.queue_free()
+	Vat.clear_cache()
+	if baked.is_empty() or not baked.clips.has("idle"):
+		return {}
+	await tree.process_frame
+	return _finish(i, baked)
+
+
+# Static lambdas retain their script. Holding them in a suspended static
+# coroutine could keep that coroutine, the animation library and its tracks
+# alive if the player quit on this frame. Keep them local to the sample.
+static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: AnimationLibrary) -> Dictionary:
 	# rwave: the ride on every bone but the right arm, neck and head, which wave (web STATES.rwave upper: 'Wave')
 	var ride: Animation = lib.get_animation(Vat.find_anim(ap, "Broom_Ride")) if Vat.find_anim(ap, "Broom_Ride") != "" else null
 	var wave_len := 1.7
@@ -165,14 +179,7 @@ static func _bake(i: int, host: Node) -> Dictionary:
 	var clips := {}
 	for s in STATES:
 		clips[s[0]] = [s[1], s[2]]
-	await tree.process_frame
-	var baked := Vat.bake(model, ap, clips, {"part_of": part_fn, "skip": skip_fn, "skip_alpha": false, "pose": pose, "intermediate": true})
-	model.queue_free()
-	Vat.clear_cache()
-	if baked.is_empty() or not baked.clips.has("idle"):
-		return {}
-	await tree.process_frame
-	return _finish(i, baked)
+	return Vat.bake(model, ap, clips, {"part_of": part_fn, "skip": skip_fn, "skip_alpha": false, "pose": pose, "intermediate": true})
 
 
 ## Parts / shade, broom + parcel on the extra bone, the bone texture with that bone, the three LODs.

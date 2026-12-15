@@ -1148,7 +1148,8 @@ func _process(delta: float) -> void:
 	var r := minf(0.1, delta)
 	_poll_loads()
 	_flush_ev()
-	if director:
+	# A visible title can precede the element grid and terrain samplers.
+	if director and G.booted_ok:
 		director.update(r)
 	_update_music(r)
 	_update_loops(r)

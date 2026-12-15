@@ -180,6 +180,12 @@ The smoke test uses an installed Playwright and its Chromium. Set `PW` to the Pl
 
 ## Loading screen and Pages
 
+Once transfers finish, the detail line follows `boot:progress` through the same
+host bridge as the game controls. The bytes and transfer bar stay complete.
+The second measure represents scene preparation. The browser only reveals the
+canvas after the game is ready and has drawn a frame. The smoke test follows
+the progress line in the DOM and checks that preparation advances in order.
+
 The choice of editions lives at the site root. The loading screen belongs to `play/`. Its source image is `docs/images/city-bank.webp` in the web checkout. The exporter writes it to `play/journey.webp` and puts the first 16 digits of its SHA-256 hash in the image URL. A change of artwork leaves the engine and the cached game pieces alone.
 
 The Pages job verifies the release selected by `site/release.json` before unpacking `majo-web.zip` into `dist/play/`. From the repository root, `node tools/client-web.mjs stage` refreshes the inline stylesheet and artwork in that copy using `build.py --restyle`. This also works with a release that still contains the previous picture. The signed archive stays intact. `npm run verify:web` checks both the image bytes and the versioned URL along with the game and entry page. A local `npm run serve` refreshes the styles in an existing distribution before serving it.

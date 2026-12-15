@@ -96,7 +96,13 @@ async function begin() {
     }
     density();
     canvas.addEventListener('webglcontextlost', () => fail(Error(t('lostGL'))));
-    connectHost(canvas, reveal, warn);
+    // The byte counter remains at the measured download size. After transfer,
+    // the detail line follows the client as it assembles its initial region.
+    connectHost(canvas, reveal, warn, (fraction, label) => {
+        if (stopped || running || !label || !Number.isFinite(fraction)) return;
+        const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+        $('detail').textContent = label + ' ' + pct + '%';
+    });
     const cache = await cacheFor(base);
     const protocol = performance.getEntriesByType('navigation')[0]?.nextHopProtocol;
     const options = {base, cache, signal:transfer.signal, slots: small || slow ? 3 : (/^h[23]/.test(protocol) ? 7 : 5)};

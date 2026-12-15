@@ -42,6 +42,22 @@ fixed pixel count, so their geometry or image comparisons are repeatable. `test_
 the actual preview viewport a synthetic time series, independent of host render speed. These tests do
 not measure a phone's performance or prove an APK boots on a particular model.
 
+## Reporting startup failures
+
+Distinguish a missing download, package installer refusal, a closed app and a
+stalled first scene. For an app failure record the device, Android version,
+preview version and last visible step. Preserve app data and saves. The stock
+template launches through the exported `com.godot.game.GodotAppLauncher`
+alias. Its `GodotApp` target is private. A missing export on the target alone
+is expected. Check both the launcher filter on the alias and the native
+libraries' alignment for the device. Package metadata alone does not confirm
+that a particular phone can install, run or sustain a frame rate.
+
+Interactive startup first paints the loading artwork while registering systems.
+It can accept a choice on the title while the world is loading. A second tap
+on that same choice is ignored. The title confirms the selected journey while
+showing the current scene stage. Entering settings cancels a queued choice.
+
 ## Building the preview on macOS
 
 1. Prepare the normal shared client assets, including the map bake, world, imported resources, and generated data. Install the official Godot 4.7.2 Android release template alongside the other export templates. Use JDK 21, Python 3, OpenSSL, Android platform-tools and build-tools 36.0.0.

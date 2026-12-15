@@ -19,11 +19,18 @@ func _init(save: Node) -> void:
 		G.on("settings:changed", _trackpad_settings)
 		_callback = JavaScriptBridge.create_callback(_event)
 		host.connectGame(_callback)
+		G.on("boot:progress", _world_progress)
 		G.mode_changed.connect(_mode)
 		G.booted.connect(_ready, CONNECT_ONE_SHOT)
 
 
+func _world_progress(info: Dictionary) -> void:
+	if host and host.worldStep != null:
+		host.worldStep(info.frac, info.text)
+
+
 func _ready() -> void:
+	G.off("boot:progress", _world_progress)
 	await RenderingServer.frame_post_draw
 	if is_instance_valid(_save):
 		var sky = G.sys("sky")

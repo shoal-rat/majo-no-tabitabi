@@ -37,6 +37,7 @@ var load_box: Control
 var load_tx: Label
 var load_fill: Control
 var load_frac := 0.0
+var _stage_text := ""
 var open := false
 var world_ready := true
 var queued := ""
@@ -155,7 +156,7 @@ func _build(save_info: Dictionary) -> void:
 	load_box = Control.new()
 	load_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	R.add_child(load_box)
-	load_tx = U.label(load_box, "", "body", 13, Color(1, 247 / 255.0, 232 / 255.0, 0.8), 400, 0.0, true, 1.6)
+	load_tx = U.label(load_box, "", "body", 18 if ui.touch != null else 16, Color("#fff1c8"), 500, 0.0, true, 1.36)
 	U.drawer(load_box, Rect2(0, 25, 300, 2), func(ci): ci.draw_rect(Rect2(0, 0, 300, 2), Color(1, 247 / 255.0, 232 / 255.0, 0.18)))
 	load_fill = U.drawer(load_box, Rect2(0, 25, 300, 2), func(ci):
 		var w := 300.0 * load_frac
@@ -289,10 +290,10 @@ func _layout() -> void:
 	var vs := ver.get_minimum_size()
 	ver.position = Vector2(S.x * 0.96 - vs.x, S.y * (1.0 - 0.038) - vs.y)
 	ver.size = vs
-	load_box.position = Vector2(x, S.y * (1.0 - 0.078) - 27)
+	load_box.position = Vector2(x, S.y * (1.0 - 0.082) - 27)
 	load_box.size = Vector2(300, 27)
 	load_tx.position = Vector2.ZERO
-	load_tx.size = Vector2(300, 21)
+	load_tx.size = Vector2(390, 23)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -321,9 +322,12 @@ func show_title(opts: Dictionary = {}) -> String:
 	_paint_ready()
 	sel = 0
 	_mark(true)
-	R.modulate.a = 0.0
-	var tw := R.create_tween()
-	tw.tween_property(R, "modulate:a", 1.0, 0.55)
+	if world_ready:
+		R.modulate.a = 0.0
+		var tw := R.create_tween()
+		tw.tween_property(R, "modulate:a", 1.0, 0.55)
+	else:
+		progress({"frac": 0.02, "text": G.t("core.boot.assets")})
 	_t = 0.0
 	_modal = {"node": R, "update": _update, "relabel": relabel}
 	ui.push_modal(_modal)
@@ -354,10 +358,18 @@ func _paint_ready() -> void:
 	if load_box == null:
 		return
 	load_box.visible = not world_ready
+	_label_progress()
 	for it in items:
 		if it.id == "new" or it.id == "continue":
 			var q: bool = queued == it.id
 			it.btn.modulate.a = 1.0 if world_ready else (0.96 if q else 0.85)
+
+
+func _label_progress() -> void:
+	if queued.is_empty():
+		load_tx.text = _stage_text
+	else:
+		load_tx.text = G.t("client.title.queued", {"pick": G.t("ui.title." + queued), "stage": _stage_text})
 
 
 ## boot progress: {frac, text, got, total}
@@ -368,7 +380,8 @@ func progress(p) -> void:
 	if tx == "" and p.has("got") and p.has("total"):
 		tx = G.t("core.boot.bytes", {"got": "%.1f" % float(p.got), "total": "%.1f" % float(p.total)})
 	if tx != "":
-		load_tx.text = tx
+		_stage_text = tx
+		_label_progress()
 	load_frac = clampf(float(p.get("frac", load_frac)), 0.0, 1.0)
 	load_fill.queue_redraw()
 
@@ -428,8 +441,13 @@ func _sheen() -> void:
 
 
 func _pick(id: String, from_queue := false) -> void:
-	if busy:
+	if busy or (not from_queue and queued == id):
 		return
+	if not from_queue and not queued.is_empty():
+		# Opening a sheet or selecting another action cancels a queued
+		# choice. Never enter a save from behind a confirmation modal.
+		queued = ""
+		_paint_ready()
 	if not from_queue:
 		_sfx("ui_select")
 	if id == "settings" or id == "controls":
@@ -449,6 +467,13 @@ func _pick(id: String, from_queue := false) -> void:
 		_paint_ready()
 		return
 	busy = true
+	var sky = G.sys("sky")
+	if sky and G.preparing_title() and sky.view:
+		load_box.visible = true
+		progress({"frac": 0.97, "text": G.t("core.boot.waking")})
+		await get_tree().process_frame
+		sky.prepare_view()
+		await get_tree().process_frame
 	var tw := R.create_tween()
 	tw.tween_property(R, "modulate:a", 0.0, 0.55)
 	ui.pop_modal(_modal)

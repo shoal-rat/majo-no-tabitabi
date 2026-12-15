@@ -132,6 +132,16 @@ try {
         log(name);
     };
     const shot = async label => page.screenshot({path:path.join(out,label+'.png'),timeout:75000});
+    await page.addInitScript(() => {
+        window.worldStages = [];
+        document.addEventListener('DOMContentLoaded', () => {
+            const box = document.getElementById('detail');
+            new MutationObserver(() => {
+                const state = box.textContent.match(/ (\d+)%$/);
+                if (state) window.worldStages.push(Number(state[1]));
+            }).observe(box, {childList:true});
+        });
+    });
     await page.goto(url,{waitUntil:'domcontentloaded'});
     // The touch loader reveals its button after the module has initialized.
     // isVisible() only takes a snapshot and can miss the button on a fast reload.
@@ -144,6 +154,11 @@ try {
     await page.waitForTimeout(900);
     assert.equal(await page.locator('#phase').textContent(), JSON.parse(fs.readFileSync('data/locales_client.json','utf8'))['web.awake']);
     assert.equal(await page.locator('html').getAttribute('data-quality'),'low');
+    const stages = await page.evaluate(() => window.worldStages);
+    assert.ok(stages.length >= 5 && stages[0] <= 20 && stages.at(-1) >= 90,
+        'the loading page receives world construction progress after the file transfer');
+    assert.deepEqual(stages, [...stages].sort((a,b) => a-b), 'monotonic world progress');
+    log('Prepared world',stages.length,'stages');
     const pixels = () => page.evaluate(() => {
         const c = document.querySelector('#game');
         return [c.width,c.height,MajoWeb.sceneWidth,MajoWeb.sceneHeight];
