@@ -6,11 +6,12 @@ extends RefCounted
 const Accents := preload("res://systems/audio/accents.gd")
 
 const KINDS: Array[String] = ["tick", "snow", "sand", "hum", "wind", "rumble", "sparkle", "chime", "thud",
-	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream"]
+	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream", "martin"]
 
 ## Local feedback. Keep the onset audible underneath a positional spell
 ## even at the far end of its range. The audio worker renders each once.
 const ACCENTS := {
+	"martin": {"vol": 0.16, "cd": 0.24, "pitch": 0.039, "range": 19.0, "bus": "amb", "pri": 1},
 	"canopy": {"vol": 0.36, "cd": 0.11, "pitch": 0.085, "range": 15.0, "bus": "amb", "pri": 1},
 	"wand_lift": {"vol": 0.12, "cd": 0.12},
 	"wand_snap": {"vol": 0.21, "cd": 0.06},
@@ -84,7 +85,32 @@ static func _canopy(sr: int, rng: Mulberry32) -> PackedFloat32Array:
 	return out
 
 
+## A pair of dry contact calls. Stagger the three strokes and shake
+## the pitch inside each one. A single 3D source carries the whole phrase.
+static func _martin(sr: int, rng: Mulberry32) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 0.348))
+	for note: Vector4 in [Vector4(0.0, 0.063, 2940.0, 0.67), Vector4(0.061, 0.096, 2580.0, 1.0),
+			Vector4(0.221, 0.114, 2310.0, 0.812)]:
+		var phase := 0.0
+		var rasp := 0.0
+		var start := int(note.x * sr)
+		for j in int(note.y * sr):
+			var t := float(j) / sr
+			var u := t / note.y
+			var env := smoothstep(0.0, 0.121, u) * pow(1.0 - u, 1.17)
+			var flutter := sin(TAU * (t * 58.0 - 7.4 * t * t))
+			rasp = 0.83 * rasp + (rng.next() - 0.5) * 0.17
+			var hz := note.z * (0.87 + 0.26 * sin(u * 3.67) + 0.051 * flutter + rasp * 0.148)
+			phase += TAU * hz / sr
+			var call := sin(phase) + 0.193 * sin(phase * 2.012) + 0.11 * sin(phase * 0.546 + 1.7 * flutter)
+			out[start + j] += note.w * env * (call * (0.86 + 0.17 * flutter) + 0.271 * rasp)
+	return out
+
+
 static func _kind(k: String, sr: int, rng: Mulberry32) -> Array:
+	if k == "martin":
+		return [_martin(sr, rng)]
 	if k == "canopy":
 		return [_canopy(sr, rng)]
 	if ACCENTS.has(k):

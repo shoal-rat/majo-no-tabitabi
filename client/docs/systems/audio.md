@@ -170,3 +170,14 @@ centred for mono playback. Short staggered returns widen the higher modes. The s
 `canopy` pass remains mono so its world position can move across the listener. Each has a short cooldown. The local sound joins the
 positional sound at the target. Run `test_audio` on the real audio clock and `test_feedback`
 for the rendered samples.
+
+## The book lane
+
+The 348 ms mono `martin` call is a positional ambience cue. The first two
+strokes are separated by 61 ms and the third follows at 221 ms. A little
+breath noise rides a descending, fluttering chirrup. The [Naturalis species
+account](https://bris.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/taxon.php?id=112460)
+describes the dry contact sound. No field recording is bundled.
+The source is the ledge above the book lane. It calls once when approaching
+with the timber and answers quietly on landing or on a deliberate visit.
+The 19 m falloff keeps it inside the block.
