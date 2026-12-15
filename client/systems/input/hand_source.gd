@@ -14,6 +14,8 @@ var _buffer := PackedByteArray()
 var roll := 0.0
 var late_close := false
 var tip := Vector2.ZERO
+# Lens-centred eye midpoint and separation in mirrored guide widths. Zero means unavailable.
+var eyes := Vector3.ZERO
 var palm_radius := 0.0
 var mirror := true
 var beauty := 1
@@ -60,6 +62,7 @@ func start() -> bool:
 func read() -> int:
 	if _web != null:
 		var code := int(_web.read())
+		eyes = Vector3(_web.ex, _web.ey, _web.es) if code == Pose.POINTING else Vector3.ZERO
 		late_close = code == Pose.FIST and _web.lateClose == true
 		if code >= 0 and (code < Pose.DENIED or code == Pose.UPRIGHT or code == Pose.POINTING or code == Pose.JOINED):
 			hint = HINTS[clampi(int(_web.hint), 0, HINTS.size()-1)]
@@ -96,11 +99,13 @@ func ingest(bytes: PackedByteArray) -> int:
 	var pixels := -1
 	while _buffer.size() - at >= 8:
 		var length := _buffer.decode_u16(at + 6)
-		var finger := _buffer[at] == Pose.UPRIGHT or _buffer[at] == Pose.POINTING
-		var header := 10 if finger else 8
+		var with_eyes := _buffer[at] == (Pose.POINTING | 0x80)
+		var finger := _buffer[at] == Pose.UPRIGHT or _buffer[at] == Pose.POINTING or with_eyes
+		var header := 13 if with_eyes else (10 if finger else 8)
 		if _buffer.size() - at < header + length:
 			break
-		pose = _buffer[at]
+		pose = Pose.POINTING if with_eyes else _buffer[at]
+		eyes = Vector3(_buffer[at+10], _buffer[at+11], _buffer[at+12]) / 255.0 if with_eyes else Vector3.ZERO
 		roll = float(_buffer[at + 1]) - 90.0
 		if finger:
 			tip = Vector2(_buffer[at+8], _buffer[at+9]) / 255.0
@@ -132,6 +137,7 @@ func stop() -> void:
 	face = Vector4.ZERO
 	roll = 0.0
 	tip = Vector2.ZERO
+	eyes = Vector3.ZERO
 	palm_radius = 0.0
 	if _web != null:
 		_web.stop()

@@ -11,6 +11,7 @@ class Frames:
 	var roll := 0.0
 	var late_close := false
 	var tip := Vector2(0.5, 0.38)
+	var eyes := Vector3.ZERO
 	var palm_radius := 0.0
 	var mirror := false
 	var texture: ImageTexture
@@ -72,6 +73,7 @@ func _reset() -> void:
 func run(runner) -> void:
 	t = runner
 	_preview_packets()
+	_eye_assist()
 	_pick_geometry()
 	await t.boot()
 	g = t.root.get_node("G")
@@ -126,11 +128,48 @@ func _preview_packets() -> void:
 	t.eq(src.ingest(finger.slice(0, 9)), Source.NONE, "partial fingertip waits for both coordinates")
 	t.eq(src.ingest(finger.slice(9) + jpeg), Pose.UPRIGHT, "native index packet includes a valid mirror")
 	t.ok(src.texture != null and src.tip.distance_to(Vector2(0.75,0.25)) < 0.002, "native tip precedes the image")
-	src.stop()
-	t.ok(src.tip == Vector2.ZERO, "the native pointer is cleared on close")
+	var aim := PackedByteArray([Pose.POINTING | 0x80,90,127,110,53,89,0,0,128,128,165,101,75])
+	aim.encode_u16(6, jpeg.size())
+	t.eq(src.ingest(aim.slice(0, 12)), Source.NONE, "an eye packet waits for its last coordinate")
+	t.eq(src.ingest(aim.slice(12) + jpeg), Pose.POINTING, "an optional pair precedes the mirror")
+	t.ok(src.eyes.is_equal_approx(Vector3(165,101,75)/255.0) and src.texture != null,
+			"decode the eye midpoint and scale from the same observation")
+	var old_point := PackedByteArray([Pose.POINTING,90,0,0,0,0,0,0,88,102])
+	t.eq(src.ingest(old_point), Pose.POINTING, "existing helpers keep their ten-byte point")
+	t.ok(src.eyes == Vector3.ZERO and src.tip.is_equal_approx(Vector2(88,102)/255.0),
+			"a fingertip-only frame never borrows a previous pair")
 	src.mirror = false
+	aim.encode_u16(6, 0)
+	t.eq(src.ingest(aim), Pose.POINTING, "the native eye cue does not require the mirror")
+	t.ok(src.eyes.z > 0.0, "a point with no JPEG still supplies the pair")
+	src.stop()
+	t.ok(src.tip == Vector2.ZERO and src.eyes == Vector3.ZERO, "the native point is cleared on close")
 	t.eq(src.ingest(packet), Pose.PALM, "reopen starts on a fresh header")
 	t.ok(src.texture == null and src.face == Vector4.ZERO and src.roll == 21.0, "hidden preview keeps steering without decoding")
+
+
+func _eye_assist() -> void:
+	var pointer := preload("res://systems/input/hand_pointer.gd").new()
+	var eyes := Vector3(0.42, 0.55, 0.26)
+	var tip := Vector2(0.47, 0.43)
+	for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		pointer.clear()
+		var drift: Vector2 = direction * 0.044
+		var pair := eyes + Vector3(drift.x, drift.y, 0.0)
+		t.eq(pointer._parallax(eyes, tip, 0, 0), Vector2.ZERO, "the reference cannot steer")
+		t.eq(pointer._parallax(pair, tip + drift, 60, 60), Vector2.ZERO, "one change is not enough")
+		var correction := pointer._parallax(pair, tip + drift, 160, 100)
+		t.ok(correction.dot(direction) < -0.02 and absf(correction.cross(direction)) < 0.001,
+				"shared motion favours the original neighbour on either axis")
+		t.eq(pointer._parallax(Vector3.ZERO, tip, 220, 60), Vector2.ZERO, "missing eyes give no hint")
+		t.eq(pointer._parallax(eyes, tip, 300, 80), Vector2.ZERO, "reacquisition starts fresh")
+		t.eq(pointer._parallax(pair, tip, 500, 200), Vector2.ZERO, "moving the head alone cannot steer")
+		t.eq(pointer._parallax(pair, tip - drift, 600, 100), Vector2.ZERO, "deliberate opposite motion wins")
+		t.eq(pointer._parallax(eyes, tip, 900, 300), Vector2.ZERO, "a camera stall discards the reference")
+	t.eq(pointer._parallax(Vector3(0.15,0.2,0.26), tip, 1100, 200), Vector2.ZERO, "reject a switched pair")
+	t.eq(pointer._parallax(Vector3(NAN,0.2,0.26), tip, 1300, 200), Vector2.ZERO, "ignore invalid coordinates")
+	pointer.clear()
+	t.ok(pointer._eye_origin == Vector3.ZERO and pointer._eye_tip == Vector2.ZERO, "no reference after stop")
 
 
 func _pick_geometry() -> void:
@@ -397,6 +436,17 @@ func _finger_targets() -> void:
 	t.ok(hand.pointer.screen.distance_to(Vector2.ONE * 0.5) < 0.001, "scale jitter cannot move a dwell")
 	await _show(Pose.ABSENT, 1)
 	device.palm_radius = 0.18
+	device.tip = Vector2(0.5, 0.55)
+	device.eyes = Vector3(0.3, 0.60, 0.25)
+	await _show(Pose.POINTING, 4)
+	device.tip.y = 0.60
+	await _show(Pose.POINTING, 2)
+	t.ok(absf(hand.pointer.screen.y - 0.5) < 0.01, "a close hand can finish settling at eye level")
+	device.tip.y += 0.06
+	await _show(Pose.POINTING, 3)
+	t.ok(hand.pointer.screen.y > 0.58, "deliberately aiming lower still moves the point")
+	device.eyes = Vector3.ZERO
+	await _show(Pose.ABSENT, 1)
 	device.tip = Vector2(0.34, 0.61)
 	await _show(Pose.POINTING, 4)
 	var low: Vector2 = hand.pointer.screen
@@ -481,6 +531,51 @@ func _finger_targets() -> void:
 	await _show(Pose.ABSENT, 1)
 	await _show(Pose.POINTING, 14)
 	t.ok(combat.lock_target == null, "point again to release the selected foe")
+	await _show(Pose.ABSENT, 1)
+	# Start left, then let both the finger and the eyes drift right by
+	# the same amount. The raw point ends slightly right of the midpoint.
+	device.eyes = Vector3(0.42, 0.53, 0.26)
+	_tip_at(mid - Vector2.RIGHT * 0.065)
+	await _show(Pose.POINTING, 4)
+	for i in range(1,5):
+		device.eyes.x = 0.42 + i * 0.009
+		device.tip.x += 0.009
+		await _show(Pose.POINTING, 1)
+	t.ok(combat.lock_target == null, "an eye hint cannot skip the confirmation interval")
+	await _show(Pose.POINTING, 10)
+	t.ok(hand.pointer.screen.x > mid.x and combat.lock_target == left, "common motion keeps the intended neighbour")
+	await _show(Pose.ABSENT, 1)
+	var probe := preload("res://systems/input/hand_pointer.gd").new()
+	probe.screen = mid
+	for i in 12:
+		probe._point(combat, Vector2.ZERO, i * 60, a - mid)
+	t.ok(probe.undecided and combat.lock_target == left, "assistance alone cannot release a lock")
+	device.eyes = Vector3.ZERO
+	_tip_at(a)
+	await _show(Pose.POINTING, 14)
+	t.ok(combat.lock_target == null, "a direct point releases an assisted lock")
+	await _show(Pose.ABSENT, 1)
+	probe.clear()
+	probe.screen = a
+	for i in 6:
+		probe._point(combat, Vector2.ZERO, i * 50, Vector2.ZERO, 50)
+	var progress := probe.progress
+	var jump := Vector2(0, 1.3)
+	probe._point(combat, jump, 300, Vector2.ZERO, 50)
+	t.ok(progress > 0.5 and probe.progress == progress and combat.lock_target == null,
+			"one fast sample on the same body pauses confirmation")
+	probe._point(combat, Vector2.ZERO, 350, Vector2.ZERO, 50)
+	t.ok(probe.progress > progress and combat.lock_target == null, "the jump adds no time to the dwell")
+	probe._point(combat, jump, 400, Vector2.ZERO, 50)
+	probe._point(combat, jump, 450, Vector2.ZERO, 50)
+	t.ok(probe.progress == 0.0 and combat.lock_target == null, "a continuing sweep cancels the dwell")
+	device.eyes = Vector3(0.42, 0.53, 0.26)
+	_tip_at(mid)
+	await _show(Pose.POINTING, 4)
+	device.eyes.x += 0.045
+	await _show(Pose.POINTING, 13)
+	t.ok(hand.pointer.undecided and combat.lock_target == null, "a head turn alone cannot resolve a tie")
+	device.eyes = Vector3.ZERO
 	await _show(Pose.ABSENT, 1)
 	left.dormant = true
 	t.ok(combat.finger_target(a) == null, "dormant foes are excluded")

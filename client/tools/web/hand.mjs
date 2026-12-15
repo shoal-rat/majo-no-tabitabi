@@ -483,8 +483,117 @@ export function faceOval(pixels,w,h) {
     return [x/w,y/h,width/w,height/h];
 }
 
+
+// Estimate the midpoint of a pair of eyes, not gaze or identity. Look for
+// two dark valleys between the brows and cheeks on either side of a lighter
+// bridge. The entire search uses one downsampled, unretouched camera frame.
+export function createEyeLocator() {
+    const stride=241;
+    const sum=new Int32Array(stride*181);
+    function average(x,y,w,h) {
+        const a=(y-h)*stride+x-w, b=(y+h+1)*stride+x-w, dx=2*w+1;
+        return (sum[b+dx]-sum[b]-sum[a+dx]+sum[a])/(dx*(2*h+1));
+    }
+    function contrast(x,y,d,w,h) {
+        const dark=average(x,y,w,h);
+        const lower=average(x,y+Math.round(d*0.32),w*2,h*2);
+        const upper=average(x,y-Math.round(d*0.16),w,h);
+        if (lower-dark<8 || upper-dark<3 || upper-dark>80 || lower-dark>100) return 0;
+        const brow=average(x,y-Math.round(d*0.32),w*2,h);
+        if (lower-brow<5) return 0;
+        return (lower-dark)*0.55+(upper-dark)*0.25+(lower-brow)*0.20;
+    }
+    return function locate(rgba,width,height) {
+        if (width<64 || width>240 || height<64 || height>180 || rgba.length!==width*height*4) return null;
+        for(let y=0;y<height;y++) {
+            let line=0, p=(y+1)*stride;
+            for(let x=0;x<width;x++) {
+                line+=rgba[4*(y*width+x)+1];
+                p++;
+                sum[p]=sum[p-stride]+line;
+            }
+        }
+        let best=0,bx=0,by=0,bd=0,runner=0;
+        for(let d=12;d<=Math.min(height*0.33,width*0.20);d+=4) {
+            const w=Math.max(1,Math.round(d*0.10)),h=Math.max(1,Math.round(d*0.04));
+            const x0=Math.max(d,Math.floor(width*0.31)),x1=Math.min(width-d,width*0.79);
+            const y0=Math.max(Math.round(d*0.55),Math.floor(height*0.18)),y1=Math.min(height-d,height*0.8);
+            for(let y=y0;y<y1;y+=2) for(let x=x0;x<x1;x+=2) {
+                const l=contrast(x-d/2,y,d,w,h);
+                if (l<8) continue;
+                const r=contrast(x+d/2,y,d,w,h);
+                if (r<8 || Math.min(l,r)<Math.max(l,r)*0.34) continue;
+                const mid=average(x,y-h,w,h*2);
+                const eyes=average(x-d/2,y,w,h)+average(x+d/2,y,w,h);
+                const bridge=mid-eyes*0.5;
+                if (bridge<7) continue;
+                const row=y+Math.round(d*0.44);
+                const a=average(x-d/2,row,w*2,h*2), b=average(x+d/2,row,w*2,h*2);
+                if (Math.abs(a-b)>55 || Math.abs(mid-(a+b)*0.5)>68) continue;
+                const nose=average(x,row,w,h);
+                if (Math.abs(nose-(a+b)*0.5)>30 || Math.abs(nose-mid)>32 ||
+                        Math.abs(average(x-d/2,y,w,h)-average(x+d/2,y,w,h))>37) continue;
+                const y2=y+Math.round(d*0.66);
+                const pair=average(x-d/2,y2,w*2,h*2)+average(x+d/2,y2,w*2,h*2);
+                if (Math.abs(pair-(a+b))>40 || Math.abs(nose*2-pair)>60) continue;
+                // Background edges on either side of the hand often have
+                // stronger contrast than a face. Check that the lower half
+                // is continuous before accepting the two dark patches.
+                const p=(row*width+x)*4;
+                let lo=255,hi=0;
+                for(let z=-2;z<=2;z++){
+                    const j=p+Math.round(z*d*0.26)*4;
+                    lo=Math.min(lo,rgba[j+1]); hi=Math.max(hi,rgba[j+1]);
+                }
+                if (hi-lo>60 || bridge>69) continue;
+                const score=(l+r)*0.28+Math.min(l,r)*0.44+Math.min(bridge,38)*0.28-Math.abs(a-b)*0.14-Math.abs(nose-mid)*0.23-(hi-lo)*0.12;
+                const separate=Math.abs(x-bx)>d*0.44 || Math.abs(y-by)>d*0.38;
+                if (score>best) {
+                    if (separate) runner=best;
+                    bx=x; by=y; bd=d; best=score;
+                } else if (separate && score>runner) runner=score;
+            }
+        }
+        sum.fill(0);
+        if (best<15 || runner>=best*0.88) return null;
+        return [bx,by,bd];
+    };
+}
+
+// The raw sensor is unmirrored. Centre the two measurements on the lens,
+// then express offsets and eye spacing in the same units as the fingertip.
+export function eyeGuide(pair,width,height,side,output) {
+    output.ex=output.ey=output.es=0;
+    if (!pair || !(side>0)) return;
+    output.ex=0.5+(width*0.5-pair[0])/side;
+    output.ey=0.5+(pair[1]-height*0.5)/side;
+    output.es=pair[2]/side;
+}
+
 export function createHandCamera() {
-    const api={start,read,stop,hint:Hint.none,lateClose:false,roll:0,tx:0,ty:0,radius:0,fx:0,fy:0,fw:0,fh:0,
+    const eyes=createEyeLocator();
+    let eyeContext=null;
+    function measureEyes(now,w,h,side) {
+        const scale=Math.min(240/w,180/h), width=Math.round(w*scale), height=Math.round(h*scale);
+        let pixels;
+        if (mirror && lastPreview===now && width===240 && mirror.canvas.height===height) {
+            pixels=latest;
+        } else {
+            if (!eyeContext) {
+                const c=document.createElement('canvas');
+                eyeContext=c.getContext('2d',{willReadFrequently:true});
+            }
+            if (!eyeContext) return;
+            if (eyeContext.canvas.width!==width) eyeContext.canvas.width=width;
+            if (eyeContext.canvas.height!==height) eyeContext.canvas.height=height;
+            eyeContext.drawImage(video,0,0,width,height);
+            pixels=eyeContext.getImageData(0,0,width,height).data;
+            eyeContext.clearRect(0,0,width,height);
+        }
+        eyeGuide(eyes(pixels,width,height),width,height,side*scale,api);
+    }
+    const api={start,read,stop,hint:Hint.none,lateClose:false,roll:0,tx:0,ty:0,radius:0,
+        ex:0,ey:0,es:0,fx:0,fy:0,fw:0,fh:0,
         takePreview() { const data=latest; latest=null; return data; }};
     let mirror=null, latest=null, detector=null, busy=false, smooth=false;
     let lastPreview=-Infinity, lastFace=-Infinity;
@@ -520,7 +629,8 @@ export function createHandCamera() {
         if (context) context.canvas.width = 0;
         stream = video = context = recognize = null;
         if (mirror) mirror.canvas.width=0;
-        mirror=latest=detector=null;
+        mirror=latest=detector=eyeContext=null;
+        api.ex=api.ey=api.es=0;
         busy=smooth=false;
         lastPreview=lastFace=-Infinity;
         api.hint=Hint.none;
@@ -578,6 +688,7 @@ export function createHandCamera() {
         }
     }
     function read() {
+        api.ex=api.ey=api.es=0;
         if (!video) return state;
         if (stream.getVideoTracks()[0]?.muted) return Pose.none;
         const now = performance.now();
@@ -610,6 +721,10 @@ export function createHandCamera() {
             if (pose===Pose.upright || pose===Pose.pointing) {
                 // Invert the crop into the mirror shader's original guide space.
                 const side=Math.min(w*0.48,h*0.90);
+                if (pose===Pose.pointing) {
+                    // Failure of the optional eye cue cannot stop hand input.
+                    try { measureEyes(now,w,h,side); } catch { eyeContext=null; }
+                }
                 api.radius*=width/side;
                 api.tx=1-((1-api.tx)*width-w*0.02)/side;
                 api.ty=0.5+(top+api.ty*height-h*0.47)/side;

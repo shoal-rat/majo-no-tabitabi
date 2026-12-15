@@ -251,10 +251,10 @@ func tick(inp, now: int, in_range := false) -> void:
 					_since = now
 				_samples += 1
 				if _samples >= 3 and now - _since >= 225:
-					pointer.begin(false, source.tip, now, source.palm_radius)
+					pointer.begin(false, source.tip, now, source.palm_radius, source.eyes)
 					stage = pointer.mode if pointer.mode != "" else "raise"
 				return
-			pointer.step(source.tip, now)
+			pointer.step(source.tip, now, source.eyes)
 			if pointer.mode == "selected":
 				_selected_tip = source.tip
 				_samples = 0
@@ -289,7 +289,7 @@ func tick(inp, now: int, in_range := false) -> void:
 		# horizon. The mirror still follows the very first observation.
 		var settle := 165 if source.palm_radius > 0.12 else 105
 		if _samples >= 3 and now - _since >= (225 if pose == Pose.UPRIGHT else settle):
-			pointer.begin(pose == Pose.UPRIGHT, source.tip, now, source.palm_radius)
+			pointer.begin(pose == Pose.UPRIGHT, source.tip, now, source.palm_radius, source.eyes)
 			stage = pointer.mode if pointer.mode != "" else "raise"
 		return
 	# Count a measured close at the end of the palm hold, regardless of

@@ -32,6 +32,14 @@ var _speed := Vector2.ZERO
 var _start := 0
 var _last := 0
 var _frames := 0
+var _paused_sample := false
+var _eye_origin := Vector3.ZERO
+var _eye_tip := Vector2.ZERO
+var _last_eye := Vector2.ZERO
+var _eye_filtered := Vector2.ZERO
+var _eye_since := 0
+var _aim_offset := Vector2.ZERO
+var _settle_until := 0
 
 
 func clear() -> void:
@@ -58,6 +66,17 @@ func has_selection() -> bool:
 
 
 func interrupt() -> void:
+	_eye_origin = Vector3.ZERO
+	_last_eye = Vector2.ZERO
+	_eye_filtered = Vector2.ZERO
+	_eye_tip = Vector2.ZERO
+	_aim_offset = Vector2.ZERO
+	_settle_until = 0
+	_reset_dwell()
+
+
+func _reset_dwell() -> void:
+	_paused_sample = false
 	undecided = false
 	point_hint = "point"
 	candidate = null
@@ -67,7 +86,7 @@ func interrupt() -> void:
 		wheel.set_finger_progress(0.0)
 
 
-func begin(upright: bool, tip: Vector2, now: int, palm_radius := 0.0) -> void:
+func begin(upright: bool, tip: Vector2, now: int, palm_radius := 0.0, eyes := Vector3.ZERO) -> void:
 	clear()
 	_neutral = CENTRE
 	_span = SPAN
@@ -83,6 +102,10 @@ func begin(upright: bool, tip: Vector2, now: int, palm_radius := 0.0) -> void:
 		# for deliberate high and low points. Practice disks sit above
 		# centre. World targets keep the normal horizon.
 		var height := clampf(tip.y, 0.32, 0.64)
+		# When the finger starts just above eye level, a fast camera
+		# may catch the hand before it finishes dropping into place.
+		if near == 1.0 and tip.y == height and eyes.y > tip.y and eyes.y - tip.y < eyes.z * 0.35:
+			_settle_until = now + 120
 		if is_instance_valid(room):
 			height += _span.y * 0.10
 		_neutral.y = lerpf(_rest_y, height, near)
@@ -103,12 +126,12 @@ func begin(upright: bool, tip: Vector2, now: int, palm_radius := 0.0) -> void:
 		wheel.open_wheel(true, true)
 	else:
 		mode = "point"
-		step(tip, now)
+		step(tip, now, eyes)
 
 
 func _dwell(value, now: int, duration: int) -> bool:
 	if value == null:
-		interrupt()
+		_reset_dwell()
 		return false
 	if _frames == 0 or not is_same(value, candidate):
 		candidate = value
@@ -124,7 +147,51 @@ func _alpha(hz: float, dt: float) -> float:
 	return k / (1.0 + k)
 
 
-func step(tip: Vector2, now: int) -> void:
+# Compare changes of the eye-to-tip ray with the original hand motion.
+# A laptop camera cannot recover depth. Keep only the component shared by
+# the head and the hand. Looking around with a still finger gives no vote.
+func _parallax(eyes: Vector3, tip: Vector2, now: int, elapsed: int) -> Vector2:
+	if not eyes.is_finite() or eyes.z < 0.08 or eyes.z > 0.44 or absf(eyes.x - 0.5) > 0.48 or absf(eyes.y - 0.5) > 0.48:
+		_eye_origin = Vector3.ZERO
+		_settle_until = 0
+		return Vector2.ZERO
+	var midpoint := Vector2(eyes.x, eyes.y)
+	var origin := Vector2(_eye_origin.x, _eye_origin.y)
+	if _eye_origin.z == 0.0 or elapsed > 250 or absf(eyes.z - _eye_origin.z) > _eye_origin.z * 0.32 \
+			or midpoint.distance_to(_last_eye) > eyes.z * 0.38 or midpoint.distance_to(origin) > eyes.z * 0.32:
+		if _eye_origin.z > 0.0:
+			_settle_until = 0
+		_eye_origin = eyes
+		_eye_tip = tip
+		_last_eye = midpoint
+		_eye_filtered = midpoint
+		_eye_since = now
+		return Vector2.ZERO
+	if _settle_until > 0 and now <= _settle_until:
+		# Only follow actual downward finger travel towards the initial
+		# eye line. A moving or lowered face cannot drag a still cursor.
+		var rest := minf(_eye_tip.y + 0.05, minf(_eye_origin.y, _filtered.y))
+		var height := minf(0.64, rest) + (_span.y * 0.10 if is_instance_valid(room) else 0.0)
+		_origin.y += maxf(0.0, height - _neutral.y)
+		_neutral.y = maxf(_neutral.y, height)
+	# Compare the current pair with a moving rest position. The fast
+	# filter damps landmark jitter. The slower one forgets old turns.
+	_last_eye = midpoint
+	_eye_filtered = _eye_filtered.lerp(midpoint, 1.0 - exp(-0.018 * maxf(0.0, elapsed)))
+	var drift := _eye_filtered - origin
+	var blend := 1.0 - exp(-0.0009 * maxf(0.0, elapsed))
+	_eye_origin = _eye_origin.lerp(eyes, blend)
+	_eye_tip = _eye_tip.lerp(tip, blend)
+	# Scale the noise floor with apparent interocular distance.
+	var amount := drift.length() * smoothstep(0.06, 0.13, drift.length() / _eye_origin.z)
+	if now - _eye_since < 140 or amount <= 0.0:
+		return Vector2.ZERO
+	var direction := drift.normalized()
+	var shared := maxf(0.0, (tip - _eye_tip).dot(direction))
+	return -direction * minf(amount, shared) / _span
+
+
+func step(tip: Vector2, now: int, eyes := Vector3.ZERO) -> void:
 	var elapsed := now - _last
 	_last = now
 	if elapsed > 250:
@@ -155,6 +222,7 @@ func step(tip: Vector2, now: int) -> void:
 			clear()
 			return
 		var before := screen
+		var bias := _parallax(eyes, tip, now, elapsed)
 		# As a low hand rises, give back excess travel gradually. A slope
 		# below one keeps the cursor moving throughout the return.
 		if _neutral.y > _rest_y:
@@ -168,15 +236,26 @@ func step(tip: Vector2, now: int) -> void:
 		var velocity := Vector2.ZERO
 		if elapsed > 0 and elapsed <= 250:
 			velocity = (screen - before) * (1000.0 / elapsed)
-		_point(provider, velocity, now)
+		_point(provider, velocity, now, bias, elapsed)
 
 
-func _point(provider, velocity: Vector2, now: int) -> void:
-	# A guess between two neighbours must not become certain merely because
-	# it was shown last frame. Only a deliberate dwell gets hysteresis.
-	var target = provider.finger_target(screen, candidate if _frames > 0 else null, velocity)
+func _point(provider, velocity: Vector2, now: int, bias: Vector2, elapsed := 0) -> void:
+	# Do not introduce a new correction late in a dwell. A missing or
+	# reversed cue immediately restores the unassisted position.
+	if progress < 0.6:
+		_aim_offset = bias.limit_length(0.08)
+	elif bias.dot(_aim_offset) <= 0.0:
+		_aim_offset = Vector2.ZERO
+	# Only an actual dwell gets hysteresis. Keep the visible finger and
+	# sweep velocity independent of the estimate used for picking.
+	var previous = candidate if _frames > 0 else null
+	var aim := (screen + _aim_offset).clamp(Vector2.ZERO, Vector2.ONE)
+	var target = provider.finger_target(aim, previous, velocity)
+	# Releasing a lock always needs an unassisted, unambiguous point.
+	if _aim_offset != Vector2.ZERO and target != null and is_same(target, provider.lock_target):
+		target = provider.finger_target(screen, previous, velocity)
 	if target == null:
-		interrupt()
+		_reset_dwell()
 		return
 	var pick = provider.finger_pick
 	mark = pick.mark
@@ -184,6 +263,15 @@ func _point(provider, velocity: Vector2, now: int) -> void:
 	other_mark = pick.runner_mark
 	var release := is_same(provider.lock_target, target)
 	var assisted: bool = pick.miss > pick.DIRECT
+	# At high camera rates a tiny jump after repeated frames can look
+	# like a sweep. One such sample on the same target earns no time.
+	if pick.sweeping and not undecided and not release and not _paused_sample \
+			and _frames >= 3 and is_same(candidate, target) and velocity.length() <= 1.4 \
+			and elapsed > 0 and elapsed <= 75:
+		_paused_sample = true
+		_start += elapsed
+		return
+	_paused_sample = false
 	if undecided or pick.sweeping or (release and assisted):
 		candidate = target
 		_frames = 0

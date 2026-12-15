@@ -1,5 +1,5 @@
-// Local child of the Mac game. Only the optional small mirror crosses the pipe.
-// Raw frames and joint positions never leave this process. Closing stdin ends capture.
+// Local child of the Mac game. The pipe carries gestures, guide coordinates
+// and an optional small preview. Closing stdin ends capture.
 import AVFoundation
 import Foundation
 import Vision
@@ -11,13 +11,33 @@ enum Pose: UInt8 {
 }
 
 // Header: pose, signed roll biased by 90, normalized face box, little-endian JPEG length.
-// Only single-finger packets have two extra bytes before the image, in mirrored guide coordinates.
-func send(_ pose: Pose, roll: Int = 0, face: CGRect = .zero, pixels: Data = Data(), tip: CGPoint = .zero) {
+// Index packets include a tip. Bit 7 on a point adds three bytes for the
+// eye midpoint and separation in the same mirrored units as the guide.
+struct EyePair {
+    let x, y, span: CGFloat
+
+    init?(_ a: CGPoint, _ b: CGPoint, width: CGFloat, height: CGFloat) {
+        let side = min(width * 0.48, height * 0.90)
+        let dx = abs(a.x - b.x)
+        guard side > 0, dx > 0, abs(a.y - b.y) < dx * 0.32 else { return nil }
+        x = 0.5 + (width - a.x - b.x) * 0.5 / side
+        y = 0.5 + (height - a.y - b.y) * 0.5 / side
+        span = dx / side
+        guard (0.08...0.44).contains(span), (0...1).contains(x), (0...1).contains(y) else { return nil }
+    }
+}
+
+func send(_ pose: Pose, roll: Int = 0, face: CGRect = .zero, pixels: Data = Data(),
+          tip: CGPoint = .zero, eyes: EyePair? = nil) {
     func unit(_ value: CGFloat) -> UInt8 { UInt8(clamping: Int((value * 255).rounded())) }
     let count = pixels.count < 65536 ? pixels.count : 0
     var packet = Data([pose.rawValue, UInt8(clamping: roll + 90), unit(face.midX), unit(1 - face.midY),
                        unit(face.width), unit(face.height), UInt8(count & 255), UInt8(count >> 8)])
     if pose == .upright || pose == .pointing { packet.append(contentsOf: [unit(tip.x), unit(tip.y)]) }
+    if pose == .pointing, let pair = eyes {
+        packet[0] |= 0x80
+        packet.append(contentsOf: [unit(pair.x), unit(pair.y), unit(pair.span)])
+    }
     if count > 0 { packet.append(pixels) }
     FileHandle.standardOutput.write(packet)
 }
@@ -71,6 +91,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let queue = DispatchQueue(label: "journey.hands")
     let request = VNDetectHumanHandPoseRequest()
     private let faces = VNDetectFaceRectanglesRequest()
+    private let landmarks = VNDetectFaceLandmarksRequest()
     private lazy var renderer = CIContext(options: [.cacheIntermediates: false])
     private var face = CGRect.zero
     private var lastFace: Double = -1
@@ -78,6 +99,28 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var mirror = false
     var retouch = false
     var last: Double = 0
+
+    // Use this same frame only when pointing. No pupil tracking or face
+    // template is needed and the small preview may be switched off.
+    func eyePair(_ image: CVPixelBuffer) -> EyePair? {
+        let src = CIImage(cvPixelBuffer: image)
+        let scale = min(320 / src.extent.width, 240 / src.extent.height)
+        let small = src.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        do {
+            try VNImageRequestHandler(ciImage: small, orientation: .up).perform([landmarks])
+        } catch { return nil }
+        guard let list = landmarks.results, list.count == 1, let f = list.first, f.confidence > 0.65 else { return nil }
+        func center(_ region: VNFaceLandmarkRegion2D?) -> CGPoint? {
+            guard let r = region, r.pointCount > 0 else { return nil }
+            let points = r.normalizedPoints
+            let x = points.reduce(CGFloat.zero) { $0 + $1.x } / CGFloat(points.count)
+            let y = points.reduce(CGFloat.zero) { $0 + $1.y } / CGFloat(points.count)
+            return CGPoint(x: (f.boundingBox.minX + x * f.boundingBox.width) * small.extent.width,
+                           y: (f.boundingBox.minY + y * f.boundingBox.height) * small.extent.height)
+        }
+        guard let left = center(f.landmarks?.leftEye), let right = center(f.landmarks?.rightEye) else { return nil }
+        return EyePair(left, right, width: small.extent.width, height: small.extent.height)
+    }
 
     func preview(_ image: CVPixelBuffer, _ now: Double) -> Data {
         guard mirror, now - lastMirror > 0.075 else { return Data() }
@@ -139,7 +182,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             guard knuckles.count == 4, joints.count == 4, tips.count == 4 else { report(.uncertain); return }
             let pose = classify(wrist, knuckles, joints, tips)
             send(pose, roll: roll(wrist, knuckles[1], knuckles[2]), face: face, pixels: frame,
-                 tip: guidePoint(tips[0], width, height))
+                 tip: guidePoint(tips[0], width, height), eyes: pose == .pointing ? eyePair(image) : nil)
         } catch { report(.uncertain) }
     }
 }
@@ -161,6 +204,10 @@ if CommandLine.arguments.dropFirst() == ["--self-test"] {
     let forward = [CGPoint(x: 58, y: 121), closed[1], closed[2], closed[3]]
     send(classify(wrist, base, joints, up), tip: centre)
     send(classify(wrist, base, joints, forward), tip: CGPoint(x: 0.75, y: 0.25))
+    let pair = EyePair(CGPoint(x: 86, y: 102), CGPoint(x: 120, y: 102), width: 240, height: 180)
+    precondition(pair != nil && pair!.x > 0.5 && pair!.y < 0.5)
+    precondition(EyePair(.zero, CGPoint(x: 1, y: 22), width: 240, height: 180) == nil)
+    send(.pointing, tip: centre, eyes: pair)
     exit(0)
 }
 

@@ -185,7 +185,9 @@ zero. A continuing point confirms only once. Lower the hand or show the palm to 
   On Web the active area expands smoothly to 56% square as palm radius moves from 12% to
   16% of guide width. For a close hand, the initial fingertip height within 32–64% of the guide
   sets the horizon. In practice the horizon follows the row of disks at 40% of screen height.
-  The camera samples size and height once on entry so depth jitter cannot move a dwell.
+  The camera samples hand size once on entry. If a close hand starts just above eye level,
+  its resting height can follow the finger down towards that line during the first 120 ms,
+  by at most 5% of the guide width. This runs alongside normal pointing.
   Raising a low hand gradually gives back vertical travel. At the rim the active area slides
   to absorb overtravel. The mirror keeps showing the actual tip.
   This is a two-dimensional cursor. A single camera cannot recover depth or a hidden fingertip.
@@ -194,6 +196,15 @@ zero. A continuing point confirms only once. Lower the hand or show the palm to 
   when in the assist area. The duration is chosen once per candidate. To release an existing lock,
   point again inside the direct area for 420 ms. An offset guess, a tie or a fast sweep cannot unlock it.
 
+Forward pointing uses a short-lived eye-to-finger reference on both platforms. A fast filter
+smooths the eye midpoint. A slower reference follows both the eyes and the fingertip. After
+140 ms of reliable pairs the controller subtracts only the motion common to both, capped at
+8% in normalized screen coordinates. Apparent eye spacing sets the tremor threshold. A large
+jump, a changed scale, a lost pair or a time gap discards the reference. The corrected position
+feeds the same visible-target checks in combat and practice. The displayed cursor and sweep
+test still follow the finger. Past 60% of a dwell the estimate can drop out but cannot grow.
+Unlocking always requires an unassisted direct point. Wheel choice and casting ignore the pair.
+
 Both input modes need three fresh observations to start. The preview marks the fingertip immediately
 and gives feedback while deciding. A [One Euro filter](https://gery.casiez.net/1euro/) adapts to
 finger speed in camera time. Its cutoff is 1.65 Hz plus 13 times the filtered speed in guide widths
@@ -201,8 +212,10 @@ per second. The derivative filter uses 3 Hz. After a gap longer than 250 ms, a n
 resets both filters. The wheel uses the filtered displacement from the initial position.
 
 Both confirmations require at least four new observations of the same candidate. Ambiguous
-frames, a different candidate and gaps longer than 250 ms restart the dwell. A single index
-frame while opening a fist is tolerated during a regular charge. Two consecutive index frames
+frames, a different candidate and gaps longer than 250 ms restart the dwell. After three
+steady observations, a single fast sample on the same unambiguous target can pause acquisition
+for up to 75 ms. It earns no time or confirmation. A continued sweep resets progress and
+the exception never applies to unlocking. A single index frame while opening a fist is tolerated during a regular charge. Two consecutive index frames
 cancel the held spell without releasing it. The sustained sun beam stops at the first one.
 
 With an open palm, tip the fingers to either side. A 4° dead zone, 1.65 gain, exponential smoothing
@@ -233,7 +246,11 @@ retouch). The helper replies with an eight-byte header and an optional JPEG up t
 The header stores pose, degrees plus 90, four normalized bytes for the face centre and size,
 and a little-endian 16-bit image length. Only poses 9 and 10 add two bytes after that header
 and before any JPEG. They encode mirrored guide X and Y in 0–255 and do not count towards
-the JPEG length. Vision supplies a face rectangle only in mode 3. The reader
+the JPEG length. On forward points the helper also looks for one reliable pair of eyes using
+Vision landmarks at up to 320 × 240, independent of the mirror setting. Bit 7 on pose 10
+signals three more bytes before any JPEG for the lens-centred, mirrored eye midpoint and
+horizontal separation, scaled in guide widths. Points without this flag keep the original
+ten-byte header. Vision supplies the preview rectangle only in mode 3. The reader
 retains packet fragments, takes the newest pose and decodes at most one thumbnail per poll.
 Full frames and raw joint positions stay in the helper. Closing the pipe exits the process even
 during a permission prompt. No audio, recording or network is involved. `tools/godot.sh --headless --path . --export-release macOS <output.zip>` builds and

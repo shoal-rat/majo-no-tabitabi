@@ -94,7 +94,16 @@ Both feed the [same controller](player.md#camera-casting). The host stops every 
 page hide and departure from play, including streams granted after the user has left.
 The practice room can start a fresh session inside settings and stops it on exit.
 
-When the player shows the mirror, a second canvas sends the newest 240-pixel-wide frame to a
+Forward points can also supply an eye midpoint and eye separation for short-term posture
+compensation. `createEyeLocator` uses a summed-area table of the green channel to compare paired
+shadows, brows, cheeks and the lighter bridge between them at several scales. The unfiltered
+frame is at most 240 × 180 pixels. Use the current mirror sample when it matches, otherwise
+sample directly from video, including when the mirror is off. Clear the scratch canvas and
+integral table after reading it. Missing, competing or low-contrast pairs yield no correction.
+The bridge passes three numbers in mirrored guide units. They expire on the next poll.
+The estimate cannot measure gaze. No calibration profile or eye images are saved.
+
+When the player shows the mirror, a separate canvas sends the newest 240-pixel-wide frame to a
 Godot texture in memory. Camera casting always reads the original video. Natural and soft modes
 request a local face rectangle at most every 330 ms. Where FaceDetector is unavailable, an oval
 estimate uses colour and shape near the centre of the frame. Lighting, skin tone and background

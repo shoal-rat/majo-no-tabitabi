@@ -82,7 +82,10 @@ try {
                     oval(137,132,46,46,'#568294');
                     oval(137,54,23,29,'#ddaa87');
                     oval(137,28,21,10,'#202331');
-                    for(const x of [128,146]) oval(x,52,2,3,'#212636');
+                    for(const x of [128,146]) {
+                        oval(x,46,5,1.3,'#a38565');
+                        oval(x,52,3.8,2,'#766e68');
+                    }
                     oval(137,68,4,1.3,'#b45944');
                     const stream=canvas.captureStream(16);
                     const track=stream.getVideoTracks()[0];
@@ -211,6 +214,10 @@ try {
                     if (probe.last && now-probe.last>200) console.log('[debug] camera gap',result, Math.round(now-probe.last));
                     probe.last=now;
                     probe.seen.push(result);
+                    const {ex,ey,es}=MajoWeb.hand;
+                    if (result===10 && Math.abs(ex-0.115)<0.05 && Math.abs(ey-0.375)<0.05 && es>0.14 && es<0.24) {
+                        probe.forwardPair=true;
+                    }
                 }
                 return result;
             };
@@ -262,6 +269,7 @@ try {
         await shot('range-point');
         await page.waitForTimeout(670);
         await shot('range-locked');
+        assert.equal(await page.evaluate(()=>probe.forwardPair),true,'forward point includes the mirrored eye pair');
         await present(1,270);
         await present(2,1040);
         await shot('range-ice');

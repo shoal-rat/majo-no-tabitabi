@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHandCamera,createRecognizer,faceOval,Pose,Hint,CAMERA_SIDE,CAMERA_ROWS,SIDE} from './hand.mjs';
+import {createHandCamera,createRecognizer,faceOval,createEyeLocator,eyeGuide,Pose,Hint,CAMERA_SIDE,CAMERA_ROWS,SIDE} from './hand.mjs';
 import {sample} from './hand.fixture.mjs';
 
 function calibrated() {
@@ -132,6 +132,87 @@ test('a long render hitch needs three prior closed frames and a fresh matching f
         for(let i=1;i<=3;i++) assert.equal(read(sample('fist'),1600+i*100),Pose.fist);
         assert.equal(read(sample('fist',scale,dx),1900+gap),want);
         assert.equal(read(sample('empty'),2000+gap),Pose.absent);
+    }
+});
+
+function eyeChart(centres=[122],single=false) {
+    const data=new Uint8ClampedArray(240*180*4).fill(160);
+    for(const mid of centres) for(const dx of single?[-14]:[-14,14]) {
+        for(let x=-7;x<=7;x++) for(let y=-11;y<=3;y++) {
+            const p=4*((92+y)*240+mid+dx+x);
+            if(y<=-8) data[p+1]=130;
+            if(x*x/25+y*y/6.25<=1) data[p+1]=105;
+        }
+    }
+    return data;
+}
+
+test('only an isolated pair supplies a mirrored eye centre in guide units',()=>{
+    const find=createEyeLocator(), cue={};
+    const pair=find(eyeChart(),240,180);
+    assert.deepEqual(pair,[122,92,28]);
+    eyeGuide(pair,240,180,120,cue);
+    const start=cue.ex;
+    assert.ok(start<0.5 && cue.ey>0.5 && cue.es===28/120);
+    eyeGuide(find(eyeChart([140]),240,180),240,180,120,cue);
+    assert.ok(Math.abs(cue.ex-start+18/120)<1e-6);
+    for(const frame of [eyeChart([],false),eyeChart([130],true),eyeChart([94,160]),new Uint8Array(0)]) {
+        const missing=find(frame,240,180);
+        assert.equal(missing,null);
+        eyeGuide(missing,240,180,120,cue);
+        assert.deepEqual(cue,{ex:0,ey:0,es:0});
+    }
+});
+
+test('both mirror settings measure a fresh point without storing eye cues across frames',async()=>{
+    const camera=createHandCamera(), track={readyState:'live',stop(){},addEventListener(){}};
+    const video={currentTime:0,readyState:4,videoWidth:640,videoHeight:480,play(){},pause(){}};
+    const original=Object.getOwnPropertyDescriptor(navigator,'mediaDevices');
+    let hand,clock=0,eyes=eyeChart();
+    globalThis.window={isSecureContext:true};
+    globalThis.document={hidden:false,createElement(tag) {
+        if(tag==='video') return video;
+        return {getContext() {return {canvas:this,drawImage(){},clearRect(){},
+            getImageData:()=>({data:this.width===CAMERA_SIDE?hand:eyes})};}};
+    }};
+    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>({
+        getTracks:()=>[track],getVideoTracks:()=>[track]
+    })}});
+    const now=Object.getOwnPropertyDescriptor(performance,'now');
+    Object.defineProperty(performance,'now',{configurable:true,value:()=>clock});
+    function read() {
+        clock+=100;
+        video.currentTime+=0.1;
+        return camera.read();
+    }
+    try {
+        for(const mirror of [false,true]) {
+            eyes=eyeChart();
+            await camera.start(mirror,false);
+            hand=shoulder('point');
+            for(let i=0;i<16;i++) read();
+            assert.equal(read(),Pose.upright);
+            assert.equal(camera.es,0);
+            hand=shoulder('forward');
+            assert.equal(read(),Pose.pointing);
+            assert.ok(camera.es>0.2 && camera.ex<0.5);
+            assert.equal(!!camera.takePreview(),mirror);
+            assert.equal(camera.read(),Pose.none);
+            assert.equal(camera.es,0);
+            eyes=eyeChart([]);
+            assert.equal(read(),Pose.pointing);
+            assert.equal(camera.es,0);
+            camera.stop();
+            assert.equal(camera.ex,0);
+        }
+    } finally {
+        camera.stop();
+        if(now) Object.defineProperty(performance,'now',now);
+        else delete performance.now;
+        if(original) Object.defineProperty(navigator,'mediaDevices',original);
+        else delete navigator.mediaDevices;
+        delete globalThis.window;
+        delete globalThis.document;
     }
 });
 
