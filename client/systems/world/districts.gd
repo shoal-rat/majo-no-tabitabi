@@ -18,6 +18,7 @@ var _base: Vector3
 var _city: String
 var _blocks: Dictionary = {}
 var _meshes: Dictionary = {}
+var _crowns: Dictionary = {}
 var _batch: Kit
 var _low := false
 var _seed := 0
@@ -57,6 +58,7 @@ func setup(w) -> void:
 	w._lamps.register_districts(_root)
 	chart.build()
 	_meshes.clear()
+	_crowns.clear()
 	_body = null
 	_batch = null
 	print("[districts] ", counts, ", ", routes.size(), " routes in ", Time.get_ticks_msec() - start, " ms")
@@ -92,6 +94,8 @@ func _finish() -> void:
 		var local: PackedVector3Array = multi.mesh.get_meta("contact", PackedVector3Array())
 		for i in pieces.size():
 			multi.set_instance_transform(i, pieces[i])
+			if _crowns.has(key):
+				_leaves(_crowns[key], pieces[i])
 			if not local.is_empty():
 				var xf: Transform3D = pieces[i]
 				contacts.append_array(xf * local)
@@ -389,12 +393,31 @@ func _court(x: float, z: float, radius: float, fountain: bool) -> void:
 				p + d * (1.19 + b * 0.57) + U * (2.09 - 1.5 * b * b), 0.087, Kit.WATER, Kit.SPRAY)
 
 
+# Keep each planter's small detail independent of the district's much larger
+# AABB. Share the base transform, material and exterior visibility mask.
+func _leaves(parts: Array, xf: Transform3D) -> void:
+	var scale := xf.basis.x.length()
+	for layer in [1, 2]:
+		var node := MeshInstance3D.new()
+		node.name = "Spray" if layer == 1 else "Blossom"
+		node.layers = preload("res://systems/world/room_portal.gd").GARDEN
+		node.mesh = parts[layer]
+		node.material_override = _mat
+		node.transform = xf
+		var distance := (88.0 if _low else 144.0) if layer == 1 else (35.0 if _low else 64.0)
+		node.visibility_range_end = distance * scale
+		node.visibility_range_end_margin = distance * 0.09
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_body.add_child(node)
+
+
 func _garden(x: float, z: float, s: float, k: int) -> void:
 	var p := Vector3(x, 0, z)
 	chart.disc(_base + p, 2.74 * s, chart.GREEN)
 	var key := "tree%d" % k
 	if not _meshes.has(key):
-		_meshes[key] = Kit.new().tree(k)
+		_crowns[key] = preload("res://systems/world/planter_tree.gd").new().grow(k)
+		_meshes[key] = _crowns[key][0]
 	_instance(key, Transform3D(Basis(U, sin(x * z) * 3).scaled(Vector3.ONE * s), p))
 	_cylinder(p, 1.38 * s, 0.53 * s)
 	_cylinder(p, 0.35 * s, 4 * s)
