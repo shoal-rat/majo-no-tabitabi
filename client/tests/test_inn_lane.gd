@@ -58,6 +58,52 @@ func _solids(t) -> void:
 	t.ok(absf(_height(guest.pos) - guest.pos.y - 0.445) < 0.01, "seat top meets the sitting pose")
 
 
+func _tray(t) -> void:
+	var n = street.people.loaves
+	var a = n.actor
+	if not a or not a.pose:
+		t.fail("serving baker needs the resident rig")
+		return
+	var sk: Skeleton3D = a.pose.get_skeleton()
+	var b = a.pose._b
+	street.update(0, 10.0, 0.0, true)
+	await t.frames(24)
+	# Weather is stepped independently from the cast in this test.
+	var check := [0, 0.0, 0.0]
+	var watch := func():
+		if street.sheltered < 0.19 or street.sheltered > 0.81:
+			return
+		var load_at: Vector3 = street.tray.global_position
+		var right := sk.to_global(sk.get_bone_global_pose(b.handR).origin) - load_at
+		var left := sk.to_global(sk.get_bone_global_pose(b.handL).origin) - load_at
+		var foot := minf(sk.to_global(sk.get_bone_global_pose(b.footL).origin).y,
+			sk.to_global(sk.get_bone_global_pose(b.footR).origin).y)
+		check[0] += 1
+		check[1] = maxf(check[1], maxf(left.distance_to(Vector3(0.728, 0.121, 0.127)),
+			right.distance_to(Vector3(0.728, 0.121, -0.127))))
+		check[2] = maxf(check[2], absf(foot - street.SHOP.y - 0.115))
+	a.pose.modification_processed.connect(watch)
+	var exposed: Vector3 = street.tray.position
+	street.update(0.16, 10.0, 0.84)
+	await t.frames(4)
+	t.ok(street.tray.position.is_equal_approx(exposed) and n.walking, "turn to the handle before moving the tray")
+	# First reverse twice halfway across, then let both transfers finish.
+	for span in [[0.84, 76], [0.0, 47], [0.81, 138], [0.0, 138]]:
+		for j in span[1]:
+			street.update(1.0 / 60, 10.0, span[0])
+			await t.process_frame
+		var stopped: Vector3 = street.tray.position
+		await t.frames(5)
+		t.ok(street.tray.position.is_equal_approx(stopped), "dialogue pauses the tray in either direction")
+	a.pose.modification_processed.disconnect(watch)
+	print("[lane] wrist samples, maximum contact error and maximum plant error ", check)
+	t.ok(check[0] > 80 and check[1] < 0.016, "both hands stay on the rail through a change of weather")
+	t.ok(check[2] < 0.031, "side steps keep a supporting foot under the load")
+	t.ok(street.tray.position.is_equal_approx(exposed) and not n.walking and a.fidgets, "tray back outside after a shower")
+	t.ok(a.reach.R == null and a.reach.L == null and a.reach.FR == null and a.reach.FL == null,
+		"carrying releases both arms and feet for a conversation")
+
+
 func run(t) -> void:
 	await t.boot()
 	g = t.root.get_node("G")
@@ -86,6 +132,7 @@ func run(t) -> void:
 	inp.sim_release_all()
 	await _counter(t)
 	await _solids(t)
+	await _tray(t)
 	inp.sim_release_all()
 	sv.state = old
 	sv.started = was_started

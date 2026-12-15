@@ -447,6 +447,10 @@ func tick(dt: float) -> void:
 			continue
 		var airborne: bool = n.air
 		var loop: String = str(n.pose) if n.pose != null else "idle"
+		# The baker side-steps a fixed counter. A forward walking cycle
+		# underneath the hand and foot contacts would drive her away from it.
+		if n.id == "loaves" and n.walking:
+			loop = "idle"
 		# the seated pose fades in over 0.25 s: the broom shows only once she is mostly seated (it used to show at once,
 		# its shaft through the hips of someone still standing), and goes at once when she gets off
 		if n.broom and n.mounted != airborne:

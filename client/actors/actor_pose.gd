@@ -446,6 +446,9 @@ func _process_modification_with_delta(dt: float) -> void:
 		var r = reach[side]
 		if r != null and r.w > 0.01:
 			var hand: int = _b["hand" + side]
+			if r.has("crossbar"):
+				_crossbar(sk, side == "R", inv * (r.target as Vector3), r.w)
+				continue
 			# A carried upright prop is attached to a living hand. Its
 			# axis and grip point are supplied in the actor's rest frame.
 			if side == "R" and r.has("shaft"):
@@ -460,7 +463,33 @@ func _process_modification_with_delta(dt: float) -> void:
 		if r != null and r.w > 0.01:
 			var foot: int = _b["foot" + side]
 			var T: Vector3 = _gpos(sk, foot).lerp(inv * (r.target as Vector3), clampf(r.w, 0.0, 1.0))
-			_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3(0, 0, 1))
+			if r.has("plant") and foot >= 0:
+				# Keep the sole level as the leg reaches sideways.
+				var flat := sk.get_bone_global_pose(foot).basis
+				_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3.BACK, r.w)
+				var ankle := sk.get_bone_global_pose(foot)
+				ankle.basis = flat
+				sk.set_bone_global_pose(foot, ankle)
+			else:
+				_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3.BACK)
+
+
+## Both hands over a low horizontal handle. Inside elbows and a level
+## knuckle line keep the wrists from rolling with the underlying idle.
+func _crossbar(sk: Skeleton3D, right: bool, wrist: Vector3, weight: float) -> void:
+	var arm: int = _b.armR if right else _b.armL
+	var fore: int = _b.foreR if right else _b.foreL
+	var hand: int = _b.handR if right else _b.handL
+	if mini(arm, mini(fore, hand)) < 0:
+		return
+	var s := -1.0 if right else 1.0
+	arm_toward(sk, arm, fore, hand, wrist, Vector3(0.54 * s, -0.91, -0.83), weight)
+	var grip := sk.get_bone_global_pose(hand)
+	var x := Vector3(-0.02 * s, -0.075, 1.0).normalized() * s
+	var y := Vector3(0.16 * s, 1, 0).slide(x).normalized()
+	grip.basis = grip.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), weight)
+	sk.set_bone_global_pose(hand, grip)
+	relax_hand(sk, right, weight, 2.45, 1.0)
 
 
 ## Near enough the camera for hands on the body to show (none: always).

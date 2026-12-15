@@ -10,6 +10,10 @@ const TABLE := Vector3(-2117.34, 30.031, -507.45)
 const WALK := [CORNER, Vector3(-2119, 30.062, -502.35), INN, TABLE]
 const FOLK := {"loaves": "char_elaina_mother", "doorhost": "char_innkeeper",
 	"porter": "char_elaina_father", "herder": "char_elaina_father"}
+const HANDS := ["R", "L"]
+const DRY := 1.69
+const WET := 0.607
+var _contacts := {"R": {"crossbar": true}, "L": {"crossbar": true}, "FR": {"plant": true}, "FL": {"plant": true}}
 var people := {}
 var supper: Node3D
 var tray: Node3D
@@ -40,10 +44,15 @@ func setup(cast) -> void:
 			I.add({"get_pos": _position.bind(n), "enabled": _available.bind(n), "priority": -2,
 				"prompt": G.t("street.prompt", {"name": G.t("story.name." + id)}), "radius": 2.45,
 				"on_interact": _talk.bind(id)})
-	cast.paint_set["loaves"] = [["(?i)cloth|dress", 0x983b35]]
-	cast.paint_set["porter"] = [["(?i)cloth|coat", 0x245578]]
-	cast.paint_set["herder"] = [["(?i)cloth|coat", 0x557037]]
-	cast.paint_set["doorhost"] = [["(?i)cloth|coat", 0x573450]]
+	# Preserve the cut of each outfit: the apron ties, leather, soles,
+	# fasteners and collars must not take the colour of the whole dress.
+	cast.paint_set["loaves"] = [["_blouse$", 0xffe6be], ["_skirt$", 0x8e3039],
+		["_sash$", 0x285667], ["_collar$|_edge$", 0xb64c38]]
+	cast.paint_set["porter"] = [["_coat$", 0x245578], ["_skirt$", 0x283440],
+		["_blouse$", 0xf3c583], ["_collar$", 0xb15b3b]]
+	cast.paint_set["herder"] = [["_coat$", 0x557037], ["_skirt$", 0x574436], ["_collar$", 0xb68540]]
+	cast.paint_set["doorhost"] = [["_blouse$", 0xfcdcc0], ["_skirt$", 0x573450],
+		["_edge$|_sash$", 0xb8883f], ["_collar$", 0x723957]]
 	cast.hair["porter"] = 0x753829
 	cast.hair["herder"] = 0xc3b593
 	cast.hair["loaves"] = 0x6a392a
@@ -124,6 +133,40 @@ func tick(dt: float, p: Vector3) -> void:
 		_near = true
 
 
+# Reach before the load moves. Both shoes have a planted half-beat.
+# Evaluating an absolute phase makes a mid-step reversal continuous even
+# if the shower ends before the baker reaches the back of the counter.
+func _serve(n) -> void:
+	var a = n.actor
+	if not a or not a.pose:
+		return
+	if not n.walking:
+		if is_same(a.reach.L, _contacts.L):
+			for side in _contacts:
+				if is_same(a.reach[side], _contacts[side]):
+					a.reach[side] = null
+			a.fidgets = true
+		return
+	a.fidgets = false
+	var grip := smoothstep(0.046, 0.172, minf(sheltered, 1.0 - sheltered))
+	var weight := smoothstep(0.022, 0.144, minf(sheltered, 1.0 - sheltered))
+	var phase := clampf((sheltered - 0.164) / 0.672, 0.0, 1.0) * 3.0
+	for side in HANDS:
+		var left: bool = side == "L"
+		var s := 1.0 if left else -1.0
+		var h = _contacts[side]
+		h.target = tray.global_position + Vector3(0.728, 0.121, 0.127 * s)
+		h.w = grip
+		a.reach[side] = h
+		var shoe := "FL" if left else "FR"
+		var foot = _contacts[shoe]
+		var step := smoothstep(0.425 if left else 0.0, 1.0 if left else 0.575, fposmod(phase, 1.0))
+		var z := lerpf(DRY, WET, (floorf(phase) + step) / 3.0)
+		foot.target = SHOP + Vector3(0.944 - s * 0.032, 0.115 + 0.078 * sin(PI * step), z + 0.06 + s * 0.096)
+		foot.w = weight
+		a.reach[shoe] = foot
+
+
 func update(dt: float, hour: float, rain: float, snap := false) -> void:
 	wet = rain > (0.08 if wet and not snap else 0.2)
 	late = hour >= 17.75 or hour < 5.75
@@ -131,9 +174,10 @@ func update(dt: float, hour: float, rain: float, snap := false) -> void:
 	sheltered = target if snap else move_toward(sheltered, target, dt * 0.48)
 	var n = people.loaves
 	var carrying := sheltered != target
-	var a := smoothstep(0.0, 1.0, sheltered)
+	var u := clampf((sheltered - 0.164) / 0.672, 0.0, 1.0)
+	var a := lerpf(u, smoothstep(0.0, 1.0, u), 0.19)
 	# Only move the two smooth collision shapes while the tray is in transit.
-	var at := SHOP + Vector3(0, Bakery.TOP + 0.023 + 0.201 * sin(PI * sheltered), lerpf(1.69, 0.607, a))
+	var at := SHOP + Vector3(0, Bakery.TOP + 0.023 + 0.084 * sin(PI * u), lerpf(DRY, WET, a))
 	if tray.position != at:
 		tray.position = at
 	n.pos = at + Vector3(0.937, 0, 0.06)
@@ -141,6 +185,7 @@ func update(dt: float, hour: float, rain: float, snap := false) -> void:
 	n.walking = carrying
 	n.yaw = -PI / 2
 	n.pose = "carry" if carrying else null
+	_serve(n)
 	var end := 1.0 if late else 0.0
 	host = end if snap else move_toward(host, end, dt * 0.56)
 	var innkeeper = people.doorhost

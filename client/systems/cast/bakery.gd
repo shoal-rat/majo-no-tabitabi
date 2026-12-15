@@ -146,8 +146,10 @@ func rolls() -> void:
 				_bun(at, Vector3(0.13, 0.072, 0.083), 0.54 + j * PI * 0.5, Color("bb6931"), 3)
 		_bun(basket + U * 0.303, Vector3(0.164, 0.083, 0.097), 0.62 * side, Color("d77b36"), 3)
 	for s in [-1.0, 1.0]:
-		beam(Vector3(0.54, 0.012, 0.19 * s), Vector3(0.629, 0.045, 0.19 * s), 0.029, WALNUT)
-	beam(Vector3(0.629, 0.045, -0.2), Vector3(0.629, 0.045, 0.2), 0.027, COPPER, BRASS)
+		beam(Vector3(0.54, 0.012, 0.19 * s), Vector3(0.649, 0.094, 0.19 * s), 0.029, WALNUT)
+	beam(Vector3(0.649, 0.094, -0.20), Vector3(0.649, 0.094, 0.20), 0.027, COPPER, BRASS)
+	for s in [-1, 1]:
+		bead(Vector3(0.649, 0.094, s * 0.2), 0.023, 0.023, COPPER, BRASS)
 
 
 func _sign() -> void:
