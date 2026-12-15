@@ -264,7 +264,14 @@ func _visit(i: int, step: int) -> void:
 		# The dialogue owns release, including a skip on the first frame.
 		var camera = G.sys("camera")
 		if camera and i == SEA:
-			camera.cinematic(r.points[2] + Vector3(2, 4.1, 4), ISLE, 1.25)
+			# Cut across the roof instead of trucking through its posts.
+			# Hold the clearing just above the dialogue box. The next
+			# forward input should carry her into that same stretch of sea.
+			var out: Vector3 = ISLE - P.pos
+			camera.yaw = atan2(-out.x, -out.z)
+			camera.pitch = -0.37
+			camera.conversation({"eye": r.points[2] + Vector3(1.7, 5.1, 5.7),
+				"aim": ISLE + Vector3.DOWN * 16.0, "fov": 24.0, "wide": true})
 		elif camera and i == SOUTH:
 			camera.cinematic(r.points[2] + Vector3(3, 5.2, -1), Vector3(1580, 68, 506), 1.4)
 		var result: Dictionary = await S.dialogue.play(script, {"id": sid, "cam": false, "skippable": true})
@@ -274,7 +281,10 @@ func _visit(i: int, step: int) -> void:
 			await S.dialogue.play("wind_home", {"cam": false, "skippable": true})
 	if step == 2 and is_inside_tree():
 		var ui = G.sys("ui")
-		if ui:
+		if i == SEA:
+			# A slip in the margin leaves the distant light in sight.
+			_toast(G.t("wind.awake", {"place": _name(i)}) + "　" + G.t("wind.returned"))
+		elif ui:
 			ui.banner(G.t("wind.awake", {"place": _name(i)}), G.t("wind.returned"))
 		G.emit("wind:awake", {"id": r.id, "all": final})
 

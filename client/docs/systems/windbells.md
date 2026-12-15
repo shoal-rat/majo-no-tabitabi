@@ -28,7 +28,8 @@ The east road alone uses stages 0, 1, 2 and 3. It gates the end of the existing 
 
 - `roads.gd` feeds the terrain path channel, vegetation clearance, camera sightline, geometry, interactions and maps. The island uses the heightfield, water mask and streamed terrain collision. It is still present in fog.
 - `trails.gd` builds nearby detail in batches. The wind, spray and snow use a vertex shader. Fine flakes, spray, pebbles and island plants scale with quality. Important trail markers and the cover of the fog are constant. The same snow mask drives grass, detailed terrain and fallback terrain.
-- During the closing dialogue, the camera turns towards the mills or island. The world change continues in dialogue and survives skipping. The camera releases with the dialogue.
+- The timber gate, pulley, casting and flared crown share a 3.54 m span between the posts. The stone feet sit on the terrain, with short footings on the western tower. A separate smooth shell carries the player and camera on the posts, roof and casting. Only the bell swings. The pull runs beside the opening. The western rope hangs off centre so it clears the path underneath.
+- During the closing dialogue the camera looks towards the mills or island. The sea shot cuts to a 24° view over the cape, leaving the foreground free for the open book. On release the unobstructed arch frames the same bearing. Set the direction just once, before the first line. Skipping and steering work immediately, even while the mist is lifting.
 - The existing `wind_<id>_seen`, `_taken`, `_passed`, `_awake` and `wind_law` flags stay in the journey. Older stamps count as discovery and are left intact. New flags `wind_arch_seen` and `wind_first_landing` default to false. No save schema, quest step index or installation preferences change.
 
 ## Landscape references

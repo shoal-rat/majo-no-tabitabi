@@ -44,6 +44,7 @@ func run(tt) -> void:
 	t.ok(B.story_targets("wilds").size() == 1, "the only required letter has a destination")
 	_terrain()
 	await _sights()
+	_belfries()
 	await _flight()
 	await _bank()
 	for i in [3, 0, 4, 2, 1]:
@@ -161,6 +162,22 @@ func _sights() -> void:
 	t.ok(art.veil.visible and not art.mill_open and not art.pointing, "reload before ringing resets both reveals")
 
 
+func _belfries() -> void:
+	var space: PhysicsDirectSpaceState3D = P.body.get_world_3d().direct_space_state
+	for i in B.routes.size():
+		var porch: Node3D = B._art._bells[i].get_parent()
+		var shell = porch.get_node_or_null("Belfry")
+		if not shell:
+			t.fail("missing belfry support")
+			continue
+		var cross := PhysicsRayQueryParameters3D.create(porch.global_transform * Vector3(1.0, 1.65, 0), porch.global_transform * Vector3(2.6, 1.65, 0))
+		t.ok(space.intersect_ray(cross).get("collider") == shell, "a solid post in " + B.routes[i].id)
+		var walk := PhysicsRayQueryParameters3D.create(porch.global_transform * Vector3(0, 1.56, 1.8), porch.global_transform * Vector3(0, 1.56, -1.8))
+		t.ok(space.intersect_ray(walk).is_empty(), "walk through the opening in " + B.routes[i].id)
+		var roof := PhysicsRayQueryParameters3D.create(porch.global_transform * Vector3(0.75, 7.5, 0), porch.global_transform * Vector3(0.75, 4.77, 0))
+		t.ok(space.intersect_ray(roof).get("collider") == shell, "a solid cap in " + B.routes[i].id)
+
+
 func _flight() -> void:
 	var p: Vector3 = B.routes[0].points[0]
 	P.teleport(Vector3(1230, 76, -130), false)
@@ -228,6 +245,13 @@ func _interact(id: String) -> void:
 	inp.sim_tap("interact")
 	await _ticks(3)
 	t.ok(seen.has(id), "interaction plays " + id)
+	if id == "wind_sea_bell":
+		var eye: Camera3D = g.camera
+		var point: Vector3 = B.ISLE + Vector3.UP * 16.0
+		var axis := -eye.global_basis.z
+		t.ok(eye.fov <= 35.0 and eye.fov >= 17.0, "use the long lens for a small skerry")
+		t.ok(not eye.is_position_behind(point) and axis.angle_to(point - eye.global_position) < deg_to_rad(9.0),
+			"the lantern is in the open part of the frame on the first line")
 	for n in 6:
 		if not D.active:
 			break
@@ -274,6 +298,15 @@ func _walk(i: int) -> void:
 	await _interact("wind_" + r.id + "_bell")
 	t.ok(B.stage(i) == 3 and not B._enabled(i, 2), "the bell grants passage once")
 	t.ok(not g.sys("ui").model.vitals().broom_locked, "mount hint returns in the open region")
+	if i == B.SEA:
+		var camera = g.sys("camera")
+		var aim: Vector3 = B.ISLE - P.pos
+		t.ok(not camera.cinematic_active, "skipping frees the lookout immediately")
+		t.ok(absf(angle_difference(camera.yaw, atan2(-aim.x, -aim.z))) < 0.05, "forward heads out to the light")
+		var next_yaw: float = camera.yaw + 0.38
+		camera.yaw = next_yaw
+		await _ticks(4)
+		t.ok(absf(angle_difference(camera.yaw, next_yaw)) < 0.001, "steering belongs to the player")
 	t.ok(P.mount_broom(), r.id + " can fly immediately")
 	P.dismount_broom()
 

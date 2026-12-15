@@ -227,8 +227,13 @@ func _tower(p: Vector3) -> void:
 				g.block(mid, Vector3(0.73, 0.45, 0.73), GOLD, Basis.IDENTITY, M.BRASS)
 		g.banner(Vector3(x * 3.45, h - 0.18, 1.8), 2.13, 14.5, CLOTH)
 	g.block(U * (h - 0.2), Vector3(10.2, 0.54, 4.6), TIMBER)
-	g.beam(U * 1.15, U * (h + 8.31), 0.086, PALE)
-	g.hoop(U * 1.15, 0.24, 0.046, GOLD, Basis(Vector3.RIGHT, PI / 2))
+	var pull := Vector3(1.22, 1.43, 0.91)
+	var high := Vector3(pull.x, h + 5.57, pull.z)
+	g.cord(PackedVector3Array([pull + U * 0.213, high, high + U * 0.17, U * (h + 7.57)]), 0.043, PALE)
+	g.hoop(pull, 0.24, 0.046, GOLD, Basis(Vector3.RIGHT, PI / 2))
+	g.hoop(Vector3(pull.x, h + 0.07, pull.z), 0.147, 0.039, GOLD)
+	g.lathe(pull - U * 0.25, PackedVector2Array([Vector2(0.097, -0.25), Vector2(0.043, -0.065),
+		Vector2(0.084, -0.037), Vector2(0.048, 0.01)]), CLOTH, 12)
 	_place(g, p, 555.0, null, true)
 
 
