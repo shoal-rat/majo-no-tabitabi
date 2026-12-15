@@ -70,9 +70,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var path := str(G.params.get("take", ""))
 	var scr = load(path) if path != "" and ResourceLoader.exists(path) else null
-	shot = scr.new() if scr is GDScript else null
+	# A script with a parse error can still load as a GDScript resource.
+	# Avoid aborting _ready() and leaving the hidden game running forever.
+	shot = scr.new() if scr is GDScript and scr.can_instantiate() else null
 	if shot == null:
-		push_error("[take] no shot file at '%s'" % path)
+		push_error("[take] missing or invalid shot at '%s'" % path)
 		get_tree().quit(2)
 		return
 	for k in shot.args:
