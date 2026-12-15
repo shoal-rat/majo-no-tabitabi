@@ -145,7 +145,10 @@ func _skerry(h: PackedFloat32Array, n: int) -> void:
 			var a := atan2(z, x)
 			var r := Vector2(x, z * 1.13).length() + 1.7 * sin(a * 5.0) + 1.03 * cos(a * 9.0)
 			var k := (j0 + j) * n + i0 + i
-			var beach := 11.4 - 10.1 * smoothstep(5.5, 23.0, r) + 0.58 * sin(x * 0.54) * sin(z * 0.45)
+			# Bed the lighthouse in the rock. Keep the undulating strand, but
+			# leave a small, truly level footing beneath the entry and steps.
+			var rough := 11.4 - 10.1 * smoothstep(5.5, 23.0, r) + 0.58 * sin(x * 0.54) * sin(z * 0.45)
+			var beach := lerpf(11.4, rough, smoothstep(5.24, 9.16, Vector2(x, z).length()))
 			var y := lerpf(beach, h[k], smoothstep(23.0, 39.0, r))
 			d[j * SIDE + i] = maxf(0, y - h[k])
 			h[k] += d[j * SIDE + i]

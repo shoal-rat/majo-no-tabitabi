@@ -77,6 +77,8 @@ func stamp(mp, bytes: PackedByteArray, n: int) -> void:
 		_stamp_line(mp, route.path, 1.65 if route.id == "pass" else 1.08)
 		if route.has("inner"):
 			_stamp_line(mp, route.inner, 0.62)
+	# Keep long grass and wildflower roots out of the lantern and apron.
+	_stamp_line(mp, [Vector2(-120, 866), Vector2(-120, 862)], 3.862)
 	for cell: Vector2i in cells:
 		var offset := (cell.y * n + cell.x) * 8 + 2
 		bytes.encode_half(offset, minf(bytes.decode_half(offset), maxf(0.0, cells[cell])))

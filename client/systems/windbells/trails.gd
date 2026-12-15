@@ -3,6 +3,7 @@ extends RefCounted
 ## Mesh origins stay close to the camera for the moving parts and cloth.
 const M = preload("res://systems/world/atelier_mesh.gd")
 const Rock = preload("res://systems/world/sea_stacks.gd")
+const Beacon := preload("res://systems/windbells/beacon.gd")
 const Markers := preload("res://systems/windbells/markers.gd")
 const Stoneway := preload("res://systems/windbells/stoneway.gd")
 const Posts = preload("res://systems/windbells/posts.gd")
@@ -35,6 +36,8 @@ var whiteout: MeshInstance3D
 var snow := 0.0
 var _sign := Vector3.ZERO
 var _lake_live := false
+var doorway: OmniLight3D
+var _sky
 
 
 func build(parent: Node3D, world, routes: Array) -> void:
@@ -214,6 +217,53 @@ func _farm(p: Vector3) -> void:
 		mill_blades.append(_place(g, Vector3(0, 11, 4.88), 555.0, tower))
 
 
+func _lantern(base: Vector3) -> void:
+	var tower := MeshInstance3D.new()
+	tower.name = "TideLantern"
+	tower.mesh = Beacon.new().mark()
+	tower.material_override = W.details.material()
+	tower.position = base
+	tower.visibility_range_end = 930.0
+	tower.visibility_range_end_margin = 24.0
+	root.add_child(tower)
+	var trim := MeshInstance3D.new()
+	trim.name = "Copperwork"
+	trim.mesh = Beacon.new().finish()
+	trim.material_override = tower.material_override
+	trim.visibility_range_end = Beacon.NEAR
+	trim.visibility_range_end_margin = 14.0
+	tower.add_child(trim)
+	var shell := StaticBody3D.new()
+	shell.name = "Gallery"
+	shell.collision_mask = 0
+	var collision := CollisionShape3D.new()
+	collision.shape = Beacon.new().hull()
+	shell.add_child(collision)
+	tower.add_child(shell)
+	var jamb := StaticBody3D.new()
+	jamb.name = "DoorAndLantern"
+	jamb.collision_mask = 0
+	jamb.set_meta("climb", false)
+	var door := CollisionShape3D.new()
+	door.shape = Beacon.new().lintel()
+	jamb.add_child(door)
+	tower.add_child(jamb)
+	var cap := CollisionShape3D.new()
+	cap.shape = Beacon.new().lantern()
+	jamb.add_child(cap)
+	_sky = G.sys("sky")
+	doorway = OmniLight3D.new()
+	doorway.name = "EntryLamps"
+	doorway.position = Vector3(0.0, 2.631, -4.969)
+	doorway.light_color = Color("ffbf74")
+	doorway.omni_range = 4.977
+	doorway.omni_attenuation = 0.967
+	doorway.light_specular = 0.184
+	doorway.shadow_enabled = false
+	doorway.visible = false
+	tower.add_child(doorway)
+
+
 func _coast() -> void:
 	# The skerry itself belongs to the terrain grid. Only its fog recedes.
 	var g := Rock.new()
@@ -235,26 +285,7 @@ func _coast() -> void:
 			if i % 2:
 				strand.flowers(p + U * 0.43, 1.48, i, Color("ffd288"))
 	_place(strand, ISLAND, 197.0)
-	var kit := M.new()
-	var base := _ground(ISLAND)
-	kit.lathe(Vector3.ZERO, PackedVector2Array([Vector2(3.5, -2.7), Vector2(2.8, 2.6),
-		Vector2(2.12, 13.9), Vector2(3.16, 14.2)]), PALE, 12)
-	kit.lathe(U * 14, PackedVector2Array([Vector2(3.1, 0), Vector2(3.16, 0.5), Vector2(2.13, 0.68)]), TIMBER)
-	kit.lamp(U * 16.65, 12.0)
-	kit.hoop(U * 11, 2.49, 0.33, CLOTH)
-	kit.hoop(U * 4, 2.72, 0.52, CLOTH)
-	for i in 12:
-		var angle := TAU * i / 12
-		var d := Vector3(sin(angle), 0, cos(angle))
-		kit.beam(U * 14.5 + d * 2.95, U * 15.58 + d * 2.95, 0.083, TIMBER)
-	kit.hoop(U * 15.58, 2.95, 0.11, TIMBER)
-	for i in 6:
-		var a := i * TAU / 6
-		var d := Vector3(sin(a), 0, cos(a))
-		kit.block(U * 8.29 + d * 2.58, Vector3(0.6, 1.36, 0.16), SLATE, Basis(U, a))
-		kit.block(U * 7.59 + d * 2.63, Vector3(0.84, 0.13, 0.23), TIMBER, Basis(U, a))
-	kit.block(Vector3(0, 1.21, -3.08), Vector3(1.55, 2.54, 0.43), TIMBER)
-	_place(kit, base, 930.0, null, true)
+	_lantern(_ground(ISLAND))
 	veil = _weather(2, 19, ISLAND, Vector3(264, 120, 245))
 	spindrift = _weather(1, 395, Vector3(30, 0.2, 476), Vector3(110, 117, 98))
 
@@ -415,6 +446,14 @@ func awaken(id: String) -> void:
 
 
 func reveal(dt: float, p: Vector3) -> void:
+	if doorway and _sky:
+		var night: float = _sky.weather.night
+		var warmth := night * (1.0 - smoothstep(53.0, 91.0, p.distance_to(ISLAND)))
+		if warmth > 0.006:
+			doorway.light_energy = warmth * 2.08
+			doorway.visible = true
+		elif doorway.visible:
+			doorway.visible = false
 	if clear_sea and clearing < 1.0:
 		clearing = minf(1, clearing + dt / 3.6)
 		veil.material_override.set_shader_parameter("opening", clearing)

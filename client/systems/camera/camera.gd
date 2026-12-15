@@ -670,6 +670,16 @@ func _process(rdt: float) -> void:
 		var origin: Vector3 = P.pos + Vector3.UP * (0.55 if swim else 1.16)
 		var orbit := pos
 		pos = _safe_follow(origin, pos)
+		# A low parapet can catch the final, lower sweep even though
+		# the shoulder cleared it. Check the entire route via the eyes
+		# before accepting that view. No shortening past solid masonry.
+		if P.grounded and pitch < 0.07 and pos.distance_squared_to(origin) < 3.24 \
+				and orbit.distance_squared_to(origin) > 5.29:
+			var eyes := origin + Vector3.UP * 0.29
+			if _safe_follow(origin, eyes).distance_squared_to(eyes) < 0.00001 \
+					and _safe_follow(eyes, orbit).distance_squared_to(orbit) < 0.00001:
+				origin = eyes
+				pos = orbit
 		if on_broom and tpos == null and _release_t <= 0.0:
 			pos = _under_eave(origin, orbit, pos, rdt)
 		else:

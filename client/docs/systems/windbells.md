@@ -35,10 +35,18 @@ The east road alone uses stages 0, 1, 2 and 3. It gates the end of the existing 
 - During the closing dialogue the camera looks towards the mills or island. The sea shot cuts to a 24° view over the cape, leaving the foreground free for the open book. On release the unobstructed arch frames the same bearing. Set the direction just once, before the first line. Skipping and steering work immediately, even while the mist is lifting.
 - The existing `wind_<id>_seen`, `_taken`, `_passed`, `_awake` and `wind_law` flags stay in the journey. Older stamps count as discovery and are left intact. New flags `wind_arch_seen` and `wind_first_landing` default to false. No save schema, quest step index or installation preferences change.
 
+## Crossing to the light
+
+Two red bands and a broken band of lantern glass give a bearing from the arch. The shaft, lantern and gallery stay in the distant view. The cut stones, shutters and balustrade fittings stop drawing beyond the near approach. The apron follows the existing skerry into a level circle below the door. A very short spur keeps the treads free of grass. Neither the island footprint nor the height of the landing has changed.
+
+The outside wall can be climbed. The threshold, lantern cap and gallery rail are separate smooth barriers. A hands-off fall back into the gallery should settle on its floor, 14.32 m above the apron. The follow camera can lift the beginning of a sweep to see past a low rail, provided both parts of the new route to the eye are clear.
+
 ## Landscape references
 
 - [Étretat, Normandy](https://en.normandie-tourisme.fr/unmissable-sites/etretat/) informed the chalk layers, grass above the arch, cliff path and pale shingle on the waterline.
 - [Nugget Point, Otago](https://lostraveleros.com/que-hacer-en-dunedin/) suggested a lighthouse silhouetted among detached rock stacks. The headland becomes a small offshore island here.
+- [Trinity House on daymarks](https://www.trinityhouse.co.uk/about-us/trinity-house-faq/why-are-lighthouses-different-colours-and-heights) informed the bands that make the light recognisable against sky and cliff.
+- [South Stack on Anglesey](https://www.visitanglesey.co.uk/en-gb/region/west) and [the coastal path](https://avenue85.co.uk/blogs/advice-inspiration/best-things-to-do-anglesey-families) suggested the contrast between a bright masonry tower on an open grass slope and the darker intertidal rock.
 - [Kinderdijk](https://kinderdijk.nl/en/visit-the-windmills/) informed the spacing and legible sails of working mills in a shared landscape. Here the mills belong to the pastoral valley.
 - The [Cairngorm plateau](https://www.kompaswatches.com/blog/cairngorms-winter-guide) informed the loss of the horizon in blowing snow. Short-range markers and sounds are game navigation aids.
 
@@ -48,6 +56,7 @@ From `client/`, run the project wrapper. The long walking pass drives real movem
 
 ```sh
 tools/godot.sh --headless --fixed-fps 30 --path . -s res://tests/runner.gd -- --nosave --only=test_windbells.gd --walk_bells --file-timeout=2400
+tools/godot.sh --headless --fixed-fps 30 --path . -s res://tests/runner.gd -- --nosave --only=test_tide_lantern.gd
 tools/godot.sh --headless --fixed-fps 30 --path . -s res://tests/runner.gd -- --nosave --only=test_inn_street.gd
 tools/godot.sh --headless --fixed-fps 30 --path . -s res://tests/runner.gd -- --nosave --only=test_story.gd
 ```

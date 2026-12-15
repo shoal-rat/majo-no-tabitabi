@@ -130,6 +130,8 @@ The world streams around this camera, and `snap()` takes effect on the camera's 
 A 0.24 m lens sphere sweeps from the head to the shoulder and then to the desired distance against layer 1.
 Recovery is gradual (2.6/s, 4/s on the broom). A final sweep starts inside the actual capsule so pivot lag,
 the floor clamp and shake cannot push the eye past a close wall. There is no minimum pull-in distance.
+On foot, when a parapet catches that sweep but leaves the shoulder clear, verify both the
+way up to eye height and the full route from there to the camera. A wall still cuts the view short.
 In a free broom orbit just below a roof, a second sweep from lower in the capsule keeps
 the desired eye if the lip only grazes the head sweep. For a deep overhang a clear shot
 under it can replace the collapsed arm, releasing back to the requested pitch over 0.38 s.
