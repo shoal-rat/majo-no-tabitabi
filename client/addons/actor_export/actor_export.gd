@@ -1,6 +1,6 @@
 @tool
 extends EditorPlugin
-## Process only five designated GLBs. Opting into global scene customization
+## Process only the designated GLBs. Opting into global scene customization
 ## would deserialize every other PackedScene, including entire city tiles.
 var _writer: EditorExportPlugin
 

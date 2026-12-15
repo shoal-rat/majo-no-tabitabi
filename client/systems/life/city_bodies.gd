@@ -387,6 +387,12 @@ static func _pick(P: PackedVector3Array, chain: Array, tris: int) -> PackedInt32
 		var n := (c as PackedInt32Array).size() / 3
 		if n <= tris * 1.15 and n > best.size() / 3:
 			best = c
+	# A pruned chain can jump straight from a usable silhouette to a
+	# handful of disconnected scraps. Prefer the next finer level then.
+	if best.size() < tris * 3 * 0.5:
+		for c in chain:
+			if (c as PackedInt32Array).size() >= tris * 3 * 0.5:
+				best = c
 	if best.size() > tris * 3 * 1.6:
 		best = _cluster(P, best, tris)
 	return best.duplicate()

@@ -4,7 +4,7 @@ extends RefCounted
 ## play, command-line runs and packages. The Low sleeve cut is selected later.
 const Portrait := preload("res://actors/portrait_mesh.gd")
 const Clothes := preload("res://actors/garment_fit.gd")
-const RIGS := ["elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "fran"]
+const RIGS := ["elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "fran", "saya"]
 const STAMP := &"tailored"
 
 

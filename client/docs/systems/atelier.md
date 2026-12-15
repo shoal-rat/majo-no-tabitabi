@@ -6,7 +6,7 @@ All added geometry is built in the client from the local source meshes. The patc
 
 ## Shipping fitted meshes
 
-The optional editor exporter in `addons/actor_export` runs `actors/rest_fit.gd` on the four outfits and Fran
+The optional editor exporter in `addons/actor_export` runs `actors/rest_fit.gd` on the four outfits, Fran and Saya
 at package time. It replaces each selected GLB with a single compressed PackedScene under the original public
 resource path via Godot's export remap. Material and animation dependencies keep their own paths. The local
 source import is unchanged. The development build, a missing plugin and a failed replacement all retain the
@@ -15,7 +15,7 @@ Stable scene and mesh subresource IDs keep otherwise identical packages reproduc
 updater. When changing the export, compare two Web packs and a Windows pack from the same import cache
 with `shasum -a 256`. All three should match.
 
-Run from client/ with an existing PCK at `.tmp/pack/game.pck`. A clean result prints the same ten `[rig]`
+Run from client/ with an existing PCK at `.tmp/pack/game.pck`. A clean result prints the same twelve `[rig]`
 lines in both runs. These cover material identities, mesh arrays, skin, expressions, the assembled rig,
 and compatibility with the [light](look.md) and [hand clearance](player.md) data.
 
@@ -23,6 +23,10 @@ and compatibility with the [light](look.md) and [hand clearance](player.md) data
 tools/godot.sh --headless --path . -s res://tools/ci/actor_pack.gd -- --nosave
 tools/godot.sh --headless --path .tmp/pack --main-pack "$PWD/.tmp/pack/game.pck" -s "$PWD/tools/ci/actor_pack.gd" -- --nosave --packed
 ```
+
+The apprentice’s knit and boot are complete overlapping meshes. The live and crowd fits tuck the inner
+toe and ankle inside the boot and ease the upper overlap below the welt. This preserves the source coverage,
+UVs and weights over the whole leg, including when the knee bends on the broom.
 
 ## What to compare
 

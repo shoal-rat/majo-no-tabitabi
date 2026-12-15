@@ -10,6 +10,8 @@ static func fit(root: Node, id: String) -> void:
 		_fit_panel(root, "elaina_ankle")
 		if id == "char_elaina":
 			_fit_panel(root, "traveller_coat")
+	elif id == "char_saya":
+		_fit_panel(root, "akari_body")
 	elif id == "char_elaina_swim_a":
 		_fit_panel(root, "akari_beach_shirt")
 	elif id == "char_elaina_swim_b":
@@ -29,6 +31,8 @@ static func _fit_panel(root: Node, label: String) -> void:
 	var count := 6 if shirt else (1 if label == "elaina_ankle" else 2)
 	if src.get_surface_count() < count or src.get_blend_shape_count() != (1 if shirt else 0):
 		return
+	if label == "akari_body" and (not src.surface_get_material(1) or src.surface_get_material(1).resource_name != "cloth_saya_stockings"):
+		return
 	var out := ArrayMesh.new()
 	if shirt:
 		if src.blend_shape_mode != Mesh.BLEND_SHAPE_MODE_NORMALIZED:
@@ -43,6 +47,8 @@ static func _fit_panel(root: Node, label: String) -> void:
 		if shirt:
 			morphs = src.surface_get_blend_shape_arrays(s)
 			morphs.append(_tuck(a, s >= 4))
+		elif label == "akari_body":
+			_saya_lining(a, s)
 		elif label == "traveller_coat":
 			_jacket(a)
 		elif label == "elaina_ankle":
@@ -56,6 +62,24 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out.surface_set_material(s, src.surface_get_material(s))
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
+
+
+## The apprentice's dark knit runs all the way to the toes, under a
+## separate pale boot. The overlap at the other end is only 1 mm.
+## Recess the hidden layers into the boot and below the top welt.
+## Keep the two visible edges, bindings, morphs and UVs untouched.
+static func _saya_lining(a: Array, panel: int) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		var p := v[i]
+		if panel == 0 and p.y < 0.715:
+			var axis := Vector3(0.065 * signf(p.x), p.y, 0.0)
+			v[i] = p.lerp(axis, 0.24 * (1.0 - smoothstep(0.679, 0.715, p.y)))
+		elif panel == 1 and p.y < 0.255:
+			var axis := Vector3(0.052 * signf(p.x), 0.105, -0.010)
+			var ease := 0.72 * (1.0 - smoothstep(0.190, 0.255, p.y))
+			v[i] = p.lerp(axis, ease)
+			v[i].y = lerpf(v[i].y, p.y, smoothstep(0.074, 0.159, p.y))
 
 
 ## Below the belt the short jacket is worn over the travelling cloak.
