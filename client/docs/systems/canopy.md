@@ -51,6 +51,15 @@ See [Close foliage and meadow contact](botany.md) for the near plants, branch ge
   Explicit `world.settle` calls drain this queue, including when a saved game loads
   in front of a shop. The small geometry ends at 23 m on Low or 54 m on other tiers.
 
+- The street batch also contains 513 solid doors, including 251 with a curved head.
+  Their painted leaves and panels sat 40 and 5 mm inside the rendered wall respectively.
+  The extractor recognises the two leaf heights in the original wood batch. It ignores
+  the separate room portals. The face now clears even the 100 mm boxed surround.
+  Two persistent silhouettes per loaded street tile use the room lighting schedule,
+  plus two matching sets of fittings culled in 32 m blocks. Only the enamel uses
+  the six per-house tints. A white instance colour preserves the original vertex
+  colours on the rest of the mesh in Compatibility.
+
 The 10,000 s sweep also exposed horizon stripes from long-running cloud motion. The sky and the depth
 composite now use the same [bounded drift and radial sampling](sky.md#clouds-on-long-saves).
 A/B checks used `hill_vista` with the veil off, fog off and the ordinary rendering path.

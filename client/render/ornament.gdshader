@@ -43,6 +43,13 @@ void vertex() {
 		float winter = mv_season_at(p.xz).x * mv_season.x;
 		pigment = mix(pigment, MV_SNOW, winter * 0.85);
 		VERTEX.xz += mv_wind.xy * UV.y * 0.07 * sin(t * 2.2 + p.x + 2.0 * p.y) * mv_wind.z;
+	} else if (kind == 18.0) {
+		// Only the enamel carries the house colour. Brass, timber and
+		// the semi-circular light remain independent of the paint.
+		float upper = clamp((VERTEX.y - 0.27) * 0.51, 0.0, 1.0);
+		pigment *= INSTANCE_CUSTOM.rgb * (0.82 + 0.51 * upper);
+		lit_glass = 0.026 + 0.064 * upper;
+		steel = 0.21;
 	} else if (kind == 17.0) {
 		stone = 6.0;
 	} else if (kind == 16.0) {

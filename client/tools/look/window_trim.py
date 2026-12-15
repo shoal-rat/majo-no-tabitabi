@@ -1,4 +1,4 @@
-"""Extract upright panes, shop fronts and parked carts from the project's GLB bake. Run from repository root.
+"""Extract upright panes, shop fronts, doors and parked carts from the project's GLB bake. Run from repository root.
 
 Store local, millimetre-rounded centres, outward facing and aperture sizes.
 Only paired triangle faces with a glass tint in an opaque paint batch qualify.
@@ -117,7 +117,36 @@ def join_shops(panes, origin, stripes, hems):
             yield [round(x, 4), 30, round(z, 4), round(yaw, 6), round(width, 4), kind, full]
 
 
-def views(blob, parked, display, origin, dyes, hems):
+def street_doors(position, normal, index, count):
+    """The panel below a 1.1 m shop or house transom in the street wall.
+
+    The inn and the rooms are separate scenes. Match only the solid
+    street batch and its authored, outward-facing leaf, not a portal.
+    """
+    found = set()
+    for i in range(0, count - 2, 3):
+        first = index(i)[0]
+        y = position(first)[1]
+        if min(abs(y - h) for h in (30.32, 31.88, 32.30)) > 0.001:
+            continue
+        nx, ny, nz = normal(first)
+        if abs(ny) > 0.001:
+            continue
+        a, b, c = (position(index(j)[0]) for j in range(i, i + 3))
+        ys = {round(p[1], 3) for p in (a, b, c)}
+        if ys not in ({30.32, 31.88}, {30.32, 32.30}):
+            continue
+        p, q = max(((p, q) for p, q in ((a, b), (b, c), (c, a))), key=lambda pair: math.dist(*pair))
+        dx, dz = p[0] - q[0], p[2] - q[2]
+        if abs(math.hypot(dx, dz) - 1.1) > 0.001 or abs(dx * nx + dz * nz) > 0.001:
+            continue
+        mid = (round(0.5 * (p[0] + q[0]), 4), 30, round(0.5 * (p[2] + q[2]), 4), round(math.atan2(nx, nz), 6))
+        if mid not in found:
+            found.add(mid)
+            yield [*mid, 32.30 in ys]
+
+
+def views(blob, parked, display, origin, dyes, hems, doors):
     size = struct.unpack_from("<I", blob, 12)[0]
     doc = json.loads(blob[20:20 + size])
     base = 28 + size
@@ -133,7 +162,7 @@ def views(blob, parked, display, origin, dyes, hems):
         return lambda i: item.unpack_from(blob, start + i * stride), acc["count"]
 
     for node in doc["nodes"]:
-        if node.get("name") not in {"wm10", "wm16", "wm40"} or "mesh" not in node:
+        if node.get("name") not in {"wm10", "wm11", "wm16", "wm40"} or "mesh" not in node:
             continue
         batch = doc["meshes"][node["mesh"]]["primitives"][0]
         attrs = batch["attributes"]
@@ -143,6 +172,9 @@ def views(blob, parked, display, origin, dyes, hems):
         normal, _ = accessor(attrs["NORMAL"])
         color, _ = accessor(attrs["COLOR_0"])
         index, count = accessor(batch["indices"])
+        if node["name"] == "wm11":
+            doors.extend(street_doors(position, normal, index, count))
+            continue
         if node["name"] == "wm10":
             parked.extend(carts(position, index, count))
             dyes.extend(canopies(position, normal, color, vertices, origin, hems))
@@ -171,18 +203,19 @@ def views(blob, parked, display, origin, dyes, hems):
                 round(math.atan2(nx, nz), 5), round(width, 3), round(dy, 3)]
 
 
-
 def bake():
     rows = {}
     chunks = json.loads((WORLD / "chunks.json").read_text())["chunks"]
     fronts, dyes, hems = [], [], []
     for row in chunks:
         path = WORLD / row["file"]
-        parked, display = [], []
-        panes = list(views(path.read_bytes(), parked, display, row["centre"], dyes, hems))
-        if panes or display or parked:
+        parked, display, doors = [], [], []
+        panes = list(views(path.read_bytes(), parked, display, row["centre"], dyes, hems, doors))
+        if panes or display or parked or doors:
             key = row["key"]
             rows[key] = {"hash": row["hash"], "panes": panes}
+            if doors:
+                rows[key]["doors"] = sorted(doors)
             if parked:
                 rows[key]["book_carts"] = sorted(parked)
             if display:
@@ -195,7 +228,8 @@ def bake():
     out.write_text(json.dumps(rows, separators=(",", ":"), sort_keys=True) + "\n")
     panes = [len(x["panes"]) for x in rows.values() if x["panes"]]
     stores = sum(len(x.get("shop_fronts", [])) for x in rows.values())
-    print(f"{sum(panes)} pane faces across {len(panes)} chunks, {stores} shop fronts")
+    count = sum(len(x.get("doors", [])) for x in rows.values())
+    print(f"{sum(panes)} pane faces across {len(panes)} chunks, {stores} shop fronts, {count} doors")
 
 
 if __name__ == "__main__":

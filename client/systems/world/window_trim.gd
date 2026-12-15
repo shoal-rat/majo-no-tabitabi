@@ -21,6 +21,7 @@ var _patterns := {}
 var _mesh: ArrayMesh
 var _material: Material
 var _cart: ArrayMesh
+var _doors: Array[ArrayMesh] = []
 var _box := BoxMesh.new()
 var _verts: PackedVector3Array
 var _normals: PackedVector3Array
@@ -101,6 +102,11 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 		return
 	if row.has("shop_fronts"):
 		shops.attach(local, row.shop_fronts, relief)
+	if row.has("doors") and relief:
+		var entry := Node3D.new()
+		entry.name = "DoorLeaves"
+		local.add_child(entry)
+		preload("res://systems/world/door_leaf.gd").new().attach(entry, row.doors, relief, _doors)
 	if row.panes.is_empty():
 		return
 	if _mesh == null:

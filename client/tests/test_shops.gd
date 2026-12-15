@@ -11,6 +11,9 @@ func run(t) -> void:
 	await t.frames(6)
 	var start: Vector3 = p.pos
 	var count := 0
+	var doors := [0, 0]
+	var dressed := 0
+	var backed := 0
 	var trade := [0, 0, 0, 0, 0, 0]
 	var shown := 0
 	var solid := 0
@@ -28,6 +31,9 @@ func run(t) -> void:
 		visit += Vector3(sin(windows[0][3]), 0, cos(windows[0][3])) * 2.4
 		p.teleport(visit, false)
 		g.sys("camera").snap()
+		# A corner shop can be 280 m from the opposite door. Settle
+		# the middle too, so the physics radius includes both edges.
+		w.settle(Vector3(mid[0], 30.11, mid[1]))
 		w.settle(visit)
 		await t.frames(2)
 		var chunk = w._static.get(key)
@@ -37,6 +43,24 @@ func run(t) -> void:
 			print("[shops] missing ", key, " ", chunk, " ", visit, " ", g.camera.global_position, " ", g.mode, " ", p.pos)
 			continue
 		chunks += 1
+		var leaves = chunk.get_node_or_null("chunk_" + key + "/DoorLeaves")
+		if leaves:
+			for child in leaves.get_children():
+				var amount: int = child.multimesh.instance_count
+				if child.name == &"Transoms":
+					doors[0] += amount
+				elif child.name == &"Arches":
+					doors[1] += amount
+				else:
+					dressed += amount
+		for row in w.trim._rows[key].get("doors", []):
+			var center := Vector3(mid[0] + row[0], row[1] + 1.328, mid[1] + row[2])
+			var outside := Vector3(sin(row[3]), 0, cos(row[3]))
+			var contact: Dictionary = p.ray(center + outside * 0.44, center - outside * 0.28, false)
+			if contact and absf(outside.dot(contact.position - center)) < 0.038:
+				backed += 1
+			else:
+				print("[doors] missed ", key, " ", center, " ", contact.get("collider"))
 		for view in fronts.get_children():
 			if view is MeshInstance3D and view.mesh and view.mesh.get_aabb().size.z > 0.19:
 				shown += 1
@@ -67,6 +91,14 @@ func run(t) -> void:
 	print("[shops] tiles, sites, display, shade, headroom, hems ", [chunks, count, solid, roofs, open, hems])
 	t.eq(trade, [31, 21, 24, 34, 18, 19], "six kinds of shops, even when the neighbours hold the matching stripe")
 	t.eq(chunks, 6, "shop-only tile gets relief without ordinary panes")
+	t.eq(doors, [262, 251], "flat and arched fanlights on solid street walls")
+	t.eq(dressed, 513, "one set of fittings on every door")
+	t.eq(backed, dressed, "all leaves on walls rather than portals")
+	t.eq(w.trim._doors.size(), 4, "four shared door meshes for the whole city")
+	for mesh in w.trim._doors:
+		var limit: AABB = mesh.get_aabb()
+		t.ok(limit.end.z <= 0.219 and limit.end.x < 0.59, "ironwork stays inside its surround")
+		t.ok(mesh.surface_get_array_index_len(0) < 3000, "door or dressing remains below 1000 triangles")
 	t.eq(shown, count, "each shop has one three-dimensional display, including the corner shops")
 	t.ok(w.trim.shops._jobs.is_empty() and w.trim.shops._waiting.is_empty(), "settle drains in one pass")
 	t.eq(w.trim.shops._windows.size(), 24, "shared variations, independent of storefront count")
