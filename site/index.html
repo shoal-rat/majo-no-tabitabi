@@ -37,52 +37,107 @@
  <p class="intro">{{intro}}</p>
  <div class="actions">
   <a class="choice play" href="./play/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3l14 9-14 9Z"/></svg>{{action}}</a>
-  <a class="choice" id="get" href="{{release}}" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#drop"/></svg>{{download}}</a>
+  <a class="choice" id="get" data-android="{{androidDownload}}" href="{{release}}" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#drop"/></svg>{{download}}</a>
  </div>
+ <noscript><a class="choice" href="{{androidUrl}}">{{android}} · {{androidSpec}}</a></noscript>
  <p class="hint">{{loading}}</p>
 </main>
 <footer><span>{{edition}}</span><span>{{version}} &nbsp;{{versionId}}</span></footer>
-<dialog aria-labelledby="choose">
+<dialog aria-labelledby="choose" id="download" role="dialog">
  <form method="dialog"><button aria-label="{{close}}" autofocus>×</button></form>
  <h2 id="choose">{{choose}}</h2>
  <div class="builds">
  <a class="file" data-sha="{{windowsSha}}" data-plan="{{windowsPlan}}" href="{{windows}}"><span>Windows<small>{{win}}</small></span><span>{{windowsSize}} <svg><use href="#drop"/></svg></span></a>
  <a class="file" data-sha="{{macosSha}}" data-plan="{{macosPlan}}" href="{{macos}}"><span>macOS<small>{{mac}}</small></span><span>{{macosSize}} <svg><use href="#drop"/></svg></span></a>
- <a class="file android" title="{{android}} {{androidVersion}}" data-sha="{{androidSha}}" data-plan="{{androidPlan}}" href="{{androidUrl}}"><span>{{android}}<small>{{androidSpec}}</small></span><span>{{androidSize}} <svg><use href="#drop"/></svg></span></a>
+ <a class="file android" title="{{android}} {{androidVersion}}" data-sha="{{androidSha}}" data-plan="{{androidPlan}}" href="{{androidUrl}}"><span>{{android}}<small>{{androidSpec}}</small><small class="version">{{androidVersion}}</small></span><span>{{androidSize}} <svg><use href="#drop"/></svg></span></a>
  </div>
  <section id="transfer" hidden data-pause="{{pause}}" data-resume="{{resume}}" data-paused="{{paused}}" data-start="{{preparing}}" data-cached="{{cached}}" data-check="{{verify}}" data-fail="{{failed}}" data-ok="{{done}}" data-backup="{{backup}}">
   <output id="transfer-info" aria-live="off"></output>
   <progress id="transfer-meter" aria-label="{{progress}}" value="0" max="1"></progress>
-  <div><button id="pause-transfer" type="button">{{pause}}</button><a id="save-file" hidden>{{saveAgain}}</a></div>
+  <div><button id="pause-transfer" type="button">{{pause}}</button><a id="save-file" data-again="{{saveAgain}}" data-apk="{{androidSave}}" hidden>{{saveAgain}}</a></div>
  </section>
- <p class="updates">{{androidNotice}}</p>
- <p>{{updates}}</p>
- <p>{{windowsNotice}}</p><p>{{macNotice}}</p><p>{{saves}}</p>
+ <p class="updates" data-help="{{androidHelp}}"><bdi class="filename">{{androidName}}</bdi><span>{{androidNotice}}</span></p>
+ <details class="other-systems" open><summary>{{desktopHelp}}</summary>
+  <p>{{updates}}</p>
+  <p>{{windowsNotice}}</p><p>{{macNotice}}</p>
+ </details>
+ <p>{{saves}}</p>
  <div class="links"><a href="./play/">{{webInstead}}</a><a href="{{sums}}">{{checksums}}</a><a href="{{androidUrl}}.sha256">{{apkChecksum}}</a></div>
 </dialog>
 <script>
 const dialog = document.querySelector('dialog');
-if (dialog.showModal) {
-  document.querySelector('#get').addEventListener('click', e => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    dialog.showModal();
-    syncFilm();
+const get = document.querySelector('#get');
+const apk = dialog.querySelector('.android');
+const phone = (navigator.userAgentData && navigator.userAgentData.platform === 'Android') ||
+  /Android/i.test(navigator.userAgent);
+if (phone) {
+  get.lastChild.textContent = get.dataset.android;
+  apk.parentNode.insertBefore(apk, apk.parentNode.firstChild);
+  dialog.classList.add('phone');
+  dialog.querySelector('.other-systems').open = false;
+}
+// Keep the platform list reachable from an in-game link even on older WebViews
+// without showModal or ES module support. Regular anchors are usable throughout.
+const legacy = !dialog.showModal;
+if (legacy) {
+  dialog.classList.add('legacy');
+  dialog.setAttribute('aria-modal','true');
+  dialog.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    dismiss();
   });
+  document.addEventListener('keydown', event => {
+    if (!dialog.hasAttribute('open')) return;
+    if (event.key === 'Escape') dismiss();
+    if (event.key !== 'Tab') return;
+    const elements = Array.from(dialog.querySelectorAll('button, a[href], summary'))
+      .filter(el => el.getClientRects().length);
+    const first = elements[0], last = elements[elements.length-1];
+    if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  });
+} else {
   dialog.addEventListener('click', e => {
     if (e.target !== dialog) return;
     const {left, right, top, bottom} = dialog.getBoundingClientRect();
     if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) dialog.close();
   });
 }
+function dismiss() {
+  dialog.removeAttribute('open');
+  document.body.classList.remove('selecting');
+  get.focus();
+  dialog.dispatchEvent(new Event('close'));
+}
+function openDownloads() {
+  if (dialog.hasAttribute('open')) return;
+  if (legacy) {
+    document.body.classList.add('selecting');
+    dialog.setAttribute('open','');
+    dialog.querySelector('button').focus();
+  } else dialog.showModal();
+  dialog.scrollTop = 0;
+  syncFilm();
+}
+get.addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  openDownloads();
+});
+function followHash() {
+  if (location.hash === '#download') openDownloads();
+}
+window.addEventListener('hashchange', followHash);
 // Keep the full still on slow connections, when motion is reduced, or if playback fails.
 const film = document.querySelector('.sky video');
 const motion = document.querySelector('.motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const connection = navigator.connection;
-let requested = !reduced.matches && !connection?.saveData && !['2g', 'slow-2g'].includes(connection?.effectiveType);
+let requested = !reduced.matches && !(connection && (connection.saveData || /^(slow-)?2g$/.test(connection.effectiveType)));
 function syncFilm() {
-  const running = requested && !document.hidden && !dialog.open;
+  const running = requested && !document.hidden && !dialog.hasAttribute('open');
   motion.classList.toggle('running', running);
   motion.title = running ? motion.dataset.pause : motion.dataset.play;
   motion.setAttribute('aria-label', motion.title);
@@ -107,7 +162,7 @@ film.addEventListener('error', () => {
   requested = false;
   film.hidden = motion.hidden = true;
 });
-reduced.addEventListener('change', () => {
+if (reduced.addEventListener) reduced.addEventListener('change', () => {
   if (reduced.matches) {
     requested = false;
     syncFilm();
@@ -115,7 +170,8 @@ reduced.addEventListener('change', () => {
 });
 dialog.addEventListener('close', syncFilm);
 document.addEventListener('visibilitychange', syncFilm);
-syncFilm();
+if (location.hash === '#download') followHash();
+else syncFilm();
 </script>
 <script type="module" src="./transfer.mjs?v={{scriptId}}"></script>
 </body>

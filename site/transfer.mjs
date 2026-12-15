@@ -140,8 +140,7 @@ async function store(name) {
 function install() {
     const $ = sel => document.querySelector(sel);
     const dialog = $('dialog');
-    if (!dialog?.showModal) return;
-    if (location.hash === '#download') $('#get').click();
+    if (!dialog) return;
     const choices = [...document.querySelectorAll('.file')];
     if (!globalThis.crypto?.subtle || !globalThis.DecompressionStream || !globalThis.AbortSignal?.prototype.throwIfAborted) return;
     const base = new URL('.', document.baseURI);
@@ -149,6 +148,8 @@ function install() {
     const stat = $('#transfer-info'), progress = $('#transfer-meter');
     const pause = $('#pause-transfer'), save = $('#save-file');
     const text = panel.dataset;
+    const hint = $('.updates span'), install = hint.textContent;
+    const guide = $('.updates').dataset.help;
     const webKey = 'majo-journey-1-' + new URL('play/', base).href;
     const prefix = 'majo-files-1-' + base.href + '|';
     const extraKey = prefix + choices.map(link => link.dataset.plan).join('.');
@@ -163,6 +164,7 @@ function install() {
         if (ready) URL.revokeObjectURL(ready);
         ready = null;
         panel.hidden = true;
+        hint.textContent = install;
         current?.removeAttribute('aria-current');
     }
     dialog.addEventListener('close', clear);
@@ -185,6 +187,8 @@ function install() {
         stat.textContent = text.start;
         const start = performance.now();
         const name = new URL(link.href).pathname.split('/').pop();
+        const android = link.classList.contains('android');
+        save.textContent = android ? save.dataset.apk : save.dataset.again;
         const kind = link.querySelector('span').firstChild.textContent.trim();
         let received = false;
         function update(done, total, reused, checking) {
@@ -217,6 +221,7 @@ function install() {
             stat.textContent = kind + ' · ' + text.ok;
             pause.hidden = true;
             save.hidden = false;
+            if (android) hint.textContent = guide;
             save.download = name;
             save.href = ready = URL.createObjectURL(file);
             save.click();
@@ -236,6 +241,9 @@ function install() {
             pause.hidden = true;
             stat.textContent = text.backup;
             save.removeAttribute('download');
+            save.hidden = false;
+            save.textContent = save.dataset.again;
+            if (android) hint.textContent = guide;
             save.href = link.href;
             save.click();
         }

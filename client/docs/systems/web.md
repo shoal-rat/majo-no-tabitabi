@@ -186,6 +186,15 @@ For a visual check, compare the loading screen at 1600 × 900, 852 × 393 and 39
 
 ## Installer downloads on the game site
 
+On Android the primary download link names the APK. The same dialog opens at `#download`,
+including when the optional transfer module fails to load or native HTML dialogs are missing.
+Show the package name and where to find it. Requesting a save does not confirm the browser
+wrote the file. The save link reuses the verified object URL until the dialog closes.
+Run `node tools/web/entry_smoke.mjs` from `client/` with the Playwright settings above.
+The test intercepts all requests and downloads a few inert bytes in isolated contexts.
+It covers availability, placement, transfer failures and repeat saves. Test installation,
+launch and upgrades separately on an actual ARM64 device.
+
 Selecting a platform starts a parallel download from the game site. Each platform has a pinned
 plan and a GitHub Release URL for compatibility. Browsers without Web Crypto or streaming gzip
 and platforms without a plan use that URL directly. If the site is unreachable after retries,
