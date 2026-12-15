@@ -79,6 +79,7 @@ func run(runner) -> void:
 	t.eq(adaptive._cap, 60, "the active scene sees sixty")
 	ui.settings.set_value("android60", false)
 	t.eq(adaptive._cap, 30, "the scene responds when the switch is reset")
+	await _lesson_card()
 	var sky = g.sys("sky")
 	var layout: Vector2 = _at(pad.buttons.attack)
 	var surface: Vector2i = sky.view.size
@@ -275,3 +276,27 @@ func run(runner) -> void:
 	title.set_ready()
 	await t.frames(70)
 	t.eq(r.id, "new", "the queued tap starts one journey after loading")
+
+## At the end of the overheard talk there is a long two-line caption.
+## It must still be legible beside the healing button and the left stick.
+func _lesson_card() -> void:
+	var raw: Array = g.raw("story.ep1.gossip")
+	var last: Dictionary = raw.back()
+	var original: float = ui.settings.get_value("touchSize", 1.0)
+	var panel = ui.screens.coach
+	ui.coach({"who": last.who, "line": last.text, "subtitle": true})
+	for k in [0.8, 1.0, 1.15]:
+		ui.settings.set_value("touchSize", k)
+		await t.frames(5)
+		var box: Rect2 = panel.card.get_rect()
+		var open: bool = box.position.x > 156.0 + pad.STICK * k
+		for id in pad.buttons:
+			var r: float = pad._radius(id)
+			var centre: Vector2 = pad.buttons[id]
+			open = open and not box.intersects(Rect2(centre - Vector2.ONE * r, Vector2.ONE * r * 2.0))
+		t.ok(open, "long caption between the controls at scale %.2f" % k)
+		t.ok(panel.ln.get_content_height() <= panel.ln.size.y + 1 and panel.ln.position.y + panel.ln.size.y < box.size.y,
+			"the full line inside the parchment at scale %.2f" % k)
+	ui.coach({})
+	ui.settings.set_value("touchSize", original)
+	await t.frames(4)

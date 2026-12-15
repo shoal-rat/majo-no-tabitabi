@@ -45,6 +45,9 @@ var ui
 var inp
 var fingers := {}
 var buttons := {}           # visible id -> centre
+# Left and right limits for the bottom caption, updated only when
+# thumb controls change. Both are in the same canvas units as the HUD.
+var caption_band := Vector2.ZERO
 var owners := {}            # id -> pointer index
 var captions := {}
 var _stick_origin := Vector2.ZERO
@@ -248,12 +251,17 @@ func update(dt: float) -> void:
 	_layout_dirty = false
 	_mask = mask
 	buttons.clear()
+	caption_band = Vector2(156.0 + STICK * _scale + 24.0, size.x - 26.0)
 	bit = 1
 	for id in KEYS:
 		if mask & bit:
 			var site: Array = KEYS[id]
 			var k := _scale if site[1] > 0 else 1.0
-			buttons[id] = Vector2(size.x - site[0] * k, size.y - site[1] * k if site[1] > 0 else -site[1])
+			var p := Vector2(size.x - site[0] * k, size.y - site[1] * k if site[1] > 0 else -site[1])
+			buttons[id] = p
+			var radius := _radius(id)
+			if p.y + radius >= size.y - 176.0:
+				caption_band.y = minf(caption_band.y, p.x - radius - 18.0)
 		elif owners.has(id):
 			_finish(owners[id], true)
 		bit <<= 1

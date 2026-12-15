@@ -149,7 +149,11 @@ Under the title screen only the backdrop stays. It fades out over .8 s.
 ## Coach card (`ui/screens/coach.gd`)
 
 Port of `src/ui/coach.js`. One lesson at a time on a parchment pill: radius 4/18/18/4, a 3u wine bar on the left,
-max 560u, centred 66u from the bottom.
+max 560u, centred 66u from the bottom on desktop. Ambient conversations set `subtitle` for a 16u
+name and 18u line (18u and 21u on touch). On handhelds, the caption sits 25u above the bottom.
+The layout reserves the joystick and the leftmost active lower button with its current radius,
+including changes in control size and the extra actions while moving a craft part. It reflows
+an existing message only on a change of that space. See `tests/test_touch.gd`.
 
 - **Content.** The speaker's name in wine (display 700 12u), then the line (13.5u). Under it the task follows a
   brass ✦, which turns into a green ✓ (#6a7d3a) when done. "n / of" sits in the corner, and the line keeps clear

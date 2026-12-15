@@ -26,6 +26,7 @@ var fade_t := 0.0
 var _k := 0.0
 var _compact := false
 var _subtitle := false
+var _band := Vector2.ZERO
 var _who := ""
 var _line := ""
 
@@ -58,7 +59,7 @@ func setup(u) -> void:
 func _fill_line() -> void:
 	ln.clear()
 	if _who != "":
-		var pts := 16 if _subtitle else 12
+		var pts := (18 if ui.touch else 16) if _subtitle else 12
 		ln.push_font(MvFonts.display(700, 0.12, pts), pts)
 		ln.push_color(T.WINE)
 		ln.add_text(_who)
@@ -67,7 +68,7 @@ func _fill_line() -> void:
 		ln.push_font(MvFonts.body(0.0, 6), 6)
 		ln.add_text("  ")     # margin-right 6u
 		ln.pop()
-	var pt := 18.0 if _subtitle else 13.5
+	var pt := (21.0 if ui.touch else 18.0) if _subtitle else 13.5
 	ln.push_font(MvFonts.body(0.03, pt), pt)
 	ln.add_text(_line)
 	ln.pop()
@@ -111,6 +112,8 @@ func _paint_done() -> void:
 
 
 func _bottom() -> float:
+	if ui and ui.touch:
+		return 25.0
 	return 14.0 if _compact else 66.0
 
 
@@ -118,6 +121,9 @@ func _layout() -> void:
 	var full := minf(MAX_W, maxf(240.0, size.x * 0.46)) if _compact else MAX_W
 	if _subtitle:
 		full = clampf(size.x * 0.47, 272.0, 598.0)
+	_band = ui.touch.caption_band if ui and ui.touch else Vector2.ZERO
+	if _band.y > _band.x:
+		full = minf(full, maxf(174.0, _band.y - _band.x))
 	var inner := full - PAD.x - PAD.z
 	var w := 0.0
 	var y := PAD.y
@@ -153,7 +159,10 @@ func _layout() -> void:
 	card.size = Vector2(W, y)
 	nn.position = Vector2(W - PAD.z - ns.x, PAD.y + (0.0 if ln.visible else 4.0))
 	nn.size = ns
-	card.position = Vector2((size.x - W) * 0.5, size.y - _bottom() - y + (1.0 - _k) * 6.0)
+	var left := (size.x - W) * 0.5
+	if _band.y > _band.x:
+		left = clampf(left, _band.x, maxf(_band.x, _band.y - W))
+	card.position = Vector2(left, size.y - _bottom() - y + (1.0 - _k) * 6.0)
 
 
 func update(rdt: float) -> void:
@@ -161,6 +170,8 @@ func update(rdt: float) -> void:
 		fade_t -= rdt
 		if fade_t <= 0.0:
 			vis = false
+	if vis and ui.touch and ui.touch.caption_band != _band:
+		_layout()
 	var want := 1.0 if (vis and G.mode == "play") else 0.0
 	if _k != want:
 		_k = move_toward(_k, want, rdt / 0.35)
