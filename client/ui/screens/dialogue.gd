@@ -233,6 +233,7 @@ func say(o: Dictionary) -> int:
 		G.mode = "talk"
 	var ch = o.get("choices", [])
 	cur = {"text": s, "n": 0, "len": s.length(), "acc": 0.0, "wait": 0.0, "done": false,
+		"end_reading": o.get("end_reading", Callable()),
 		"accent_at": o.get("accent_at", -1), "accent": o.get("accent", Callable()),
 		"choices": ch if ch is Array else [], "sel": 0, "t": ui.real_time}
 	_layout()
@@ -282,6 +283,8 @@ func _set_portrait(p, name: String) -> void:
 func _complete() -> void:
 	if cur == null or cur.done:
 		return
+	if (cur.n < cur.len or cur.choices.size()) and cur.end_reading.is_valid():
+		cur.end_reading.call()
 	cur.n = cur.len
 	cur.done = true
 	text.visible_characters = -1

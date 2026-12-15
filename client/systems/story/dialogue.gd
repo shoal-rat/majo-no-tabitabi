@@ -252,18 +252,19 @@ func _turn(ctx: Dictionary, who: String) -> void:
 		ctx.partner = who
 	if not ctx.voices.has(who) and who != "narrator":
 		ctx.voices.append(who)
-	var p = _pos_of(who)
 	for id in ctx.voices:
 		var actor = _actor_of(id)
 		if actor == null:
 			continue
 		var speaking: bool = id == who
-		var target = _pos_of(ctx.partner if id == "elaina" else "elaina") if speaking or who == "narrator" else p
+		var listener := str(ctx.partner) if id == "elaina" else "elaina"
+		var focused := listener if speaking or who == "narrator" else who
+		var target = _pos_of(focused)
 		var at = _pos_of(id)
 		if actor.get("pose"):
 			var look := Vector3.INF
 			if target is Vector3 and at is Vector3 and at.distance_squared_to(target) < 225.0:
-				look = target + Vector3.UP * 1.46
+				look = Lens.eyes(_actor_of(focused), target)
 			actor.pose.attend(look, speaking)
 		if actor.upper_state in SPEECH and (speaking or actor.upper_state != "listen"):
 			actor.stop("upper", 0.15)
@@ -276,6 +277,8 @@ func _release(ctx: Dictionary) -> void:
 		var actor = _actor_of(id)
 		if not actor:
 			continue
+		if actor.has_method("end_reading"):
+			actor.end_reading()
 		if actor.get("pose"):
 			actor.pose.end_line()
 		if actor.upper_state in SPEECH:
@@ -426,7 +429,13 @@ func _run(id, opts: Dictionary) -> Dictionary:
 		if ctx.accent > 0:
 			o["accent_at"] = ctx.accent
 			o["accent"] = _accent.bind(who, ctx.hand)
+		var reader = _actor_of(who) if who != "narrator" else null
+		if reader and reader.has_method("begin_reading"):
+			reader.begin_reading(text)
+			o["end_reading"] = reader.end_reading
 		var r: int = await ui.line(o)
+		if is_instance_valid(reader) and reader.has_method("end_reading"):
+			reader.end_reading()
 		if ctx.aborted:
 			break
 		if opts.get("skippable", false) and ctx.get("skip_requested", false):

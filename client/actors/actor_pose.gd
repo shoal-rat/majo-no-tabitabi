@@ -544,10 +544,17 @@ var _line := false
 var _accent_age := 1.0
 var _listen_age := 1.0
 var _turn_age := 1.0
+var _thought_age := 1.0
 var emphasis := 0.0
 
 
+func thought() -> void:
+	if _line and speaking:
+		_thought_age = 0.0
+
+
 func attend(target: Vector3, speaker: bool) -> void:
+	_thought_age = 1.0
 	var change := not attention.is_finite() or not target.is_finite() or attention.distance_squared_to(target) > 0.12
 	if change:
 		_turn_age = 0.0
@@ -564,6 +571,7 @@ func attend(target: Vector3, speaker: bool) -> void:
 
 func end_line() -> void:
 	attention = Vector3.INF
+	_thought_age = 1.0
 	_line = false
 	# Even a skip on the handover frame must allow the gaze to ease out.
 	_turn_age = 1.0
@@ -591,7 +599,10 @@ func _look_at_speaker(sk: Skeleton3D, dt: float) -> void:
 		return
 	var aim := Vector2.ZERO
 	if attention.is_finite() and _b.head >= 0:
-		var eye: Vector3 = (sk.global_transform * sk.get_bone_global_pose(_b.head)).origin
+		var centre := sk.get_bone_global_pose(_b.head).origin
+		if _eye_l >= 0 and _eye_r >= 0:
+			centre = (sk.get_bone_global_pose(_eye_l).origin + sk.get_bone_global_pose(_eye_r).origin) * 0.5
+		var eye := sk.global_transform * centre
 		var d := sk.global_basis.orthonormalized().transposed() * (attention - eye)
 		aim.x = clampf(-rad_to_deg(atan2(d.y, maxf(0.1, Vector2(d.x, d.z).length()))), -14.0, 13.0)
 		aim.y = clampf(rad_to_deg(atan2(d.x, d.z)), -40.0, 40.0)
@@ -602,6 +613,10 @@ func _look_at_speaker(sk: Skeleton3D, dt: float) -> void:
 	var rate := 12.4 if attention.is_finite() else 16.0
 	_gaze = _gaze.lerp(head, (1.0 - exp(-rate * dt)) * lead)
 	var residual := aim - _gaze if attention.is_finite() else Vector2.ZERO
+	if _thought_age < 0.4:
+		# A brief glance down during a clause break. Keep the head still.
+		var glance := smoothstep(0.0, 0.075, _thought_age) * (1.0 - smoothstep(0.18, 0.4, _thought_age))
+		residual += Vector2(2.4, -signf(aim.y) * 1.1) * glance
 	_eyes = _eyes.lerp(residual.clamp(Vector2(-4, -10), Vector2(4, 10)), 1.0 - exp(-39.0 * dt))
 	eye_offset(sk, _eyes)
 	# A brief listening nod only on a handover. Preserve explicit head clips.
@@ -614,6 +629,7 @@ func _look_at_speaker(sk: Skeleton3D, dt: float) -> void:
 
 func conversation(state: String, dt: float) -> void:
 	if _line:
+		_thought_age += dt
 		_turn_age += dt
 		_accent_age += dt
 		_listen_age += dt

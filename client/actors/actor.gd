@@ -106,6 +106,8 @@ var _face_t: Dictionary = {}
 var _face_k: Dictionary = {}
 var _blink_t := 2.0
 var _blink_ph := -1.0
+const Reading := preload("res://actors/line_reading.gd")
+var _reading: Reading
 var _slot := "a"             # the full-layer slot that played last
 var _uslot := "ua"
 var _full_in := "loco"       # the active input of the full Transition
@@ -1074,6 +1076,22 @@ func set_expression(name: String, w: float = 1.0, spd: float = 8.0) -> void:
 		_face_k[name] = spd
 
 
+## A line owns a transient contribution, never an expression target.
+func begin_reading(text: String) -> void:
+	end_reading()
+	if _face_mesh and _face_idx.has("a") and not text.is_empty():
+		_reading = Reading.new(text)
+
+
+func end_reading() -> void:
+	if not _reading:
+		return
+	_reading = null
+	for key in Reading.MOUTHS:
+		if _face_idx.has(key):
+			_face_mesh.set_blend_shape_value(_face_idx[key], _face_w[key])
+
+
 func clear_expressions() -> void:
 	for f in FACE:
 		_face_t[f] = 0.0
@@ -1438,6 +1456,21 @@ func _natural(v: float) -> float:
 func _face(dt: float) -> void:
 	if _face_mesh == null:
 		return
+	var voice := 0.0
+	if _reading:
+		if not _reading.advance(dt):
+			_reading = null
+		else:
+			if _reading.breath:
+				if blink_enabled and _blink_ph < 0.0 and _blink_t < 1.35:
+					_blink_t = 0.0
+				if pose:
+					pose.thought()
+			# Preserve authored vowels and reserve space for expressions
+			# which already deform the mouth corners or lower the jaw.
+			var vowel: float = _face_w.a + _face_w.i + _face_w.u + _face_w.e + _face_w.o
+			var emotion: float = _face_w.joy * 0.58 + _face_w.surprised * 0.41 + _face_w.sorrow * 0.32
+			voice = maxf(0.0, 1.0 - emotion) * (1.0 - smoothstep(0.0, 0.18, vowel))
 	# automatic blinks every 1.8–5.4 s, sometimes double
 	if blink_enabled:
 		_blink_t -= dt * blink_rate
@@ -1457,6 +1490,10 @@ func _face(dt: float) -> void:
 			w = lerpf(w, t, 1.0 - exp(-float(_face_k[f]) * dt))
 			_face_w[f] = w
 		var out := w
+		if voice > 0.0:
+			var id := Reading.MOUTHS.find(f)
+			if id >= 0:
+				out = maxf(w, _reading.weights[id] * voice)
 		# Gameplay effort is a small additive read. Story and hurt morphs
 		# keep their targets and never inherit the expression after a cut.
 		if pose and pose.motion and G.mode == "play" and _face_w.sorrow < 0.01 and _face_w.surprised < 0.01:

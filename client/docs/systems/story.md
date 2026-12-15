@@ -80,6 +80,11 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   sweep, alternate sides and foreground clearance. A non-solid prop can register a marker at face height in
   `dialogue_foreground`. Checked shots hold through consecutive lines. Cuts and the return to play do not
   interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.
+  `actors/line_reading.gd` articulates the actual filled text on the speaker's five mouth morphs. The optional
+  macOS vocabulary refresh is documented in `tools/look/reading.swift`. The shipped lookup is tiny, offline
+  and approximate for polyphonic words. No speech synthesis, player recording or change to reading speed.
+  Clause pauses, a brief down-glance and each other actor's head height inform the eyes. A tap to reveal,
+  choices, cancellation, narration or a cut all release the contribution. Authored vowel targets take precedence.
   Events `dialogue:start {id}`, `dialogue:end {id, result}`.
 - `scenes.star_pos(i)`, `scenes.hoop_pos(i)`, `scenes.burst(pos, color, scale)`, `scenes.shake(amp, dur)`.
 - `spar.active`, `spar.memory` (the recollection), `spar.stats`, `spar.last`, `spar.lessons` (`.active`, `.state`),
