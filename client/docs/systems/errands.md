@@ -52,6 +52,46 @@ meeting Nera (`found` or `held`), or the outcome (`walk`, `wind`, `thread`). A r
 the last stable state. `journey_ferry_at` and the optional `met_at` field on older errands use play time for
 the [bookmark](ui.md#journal-bookmark). Check `test_ferry.gd` for pickup, dialogue, reloads and both spells.
 
+## The two lodgers
+
+The pinned request outside the hotel is an optional short detour on the way to
+the bookseller. Start outside the hotel in the second episode. Go east along
+the same side of the street, turn left and look for green and blue awnings.
+The pear and book signs flank the turning. The same bird printed on the
+request hangs over the bend. A call comes from the eaves 10.85 m before the
+ledge. A strip of the baker's blue shawl is caught on a hook.
+
+The hotel notice inside still belongs to the main story. This one sits
+outside, has low interaction priority, and asks for an explicit second choice.
+Decline, skip, check the hooks first, or walk past. No fee, clock, level,
+ability unlock, reward roll, required leg, or tracker slot is involved.
+The three street residents have a line for the walk out and another for
+the walk home. Only the lane entrance goes on the map. The journal tucks
+the folded directions, then a memory of the visit, into keepsakes.
+
+- `guild.gd` owns the interaction and the optional `flags.inn_martins`.
+  A missing flag is a fresh notice. `out` moves the timber off the board.
+  `home` puts the nests on the wall and a thank-you picture back at the inn.
+  Commit when the player hangs the shelf, so skipping a caption or reloading
+  never loses the result. A loaded slot invalidates pending dialogue choices.
+- `bulletin.gd`, `book_lane.gd` and `shop_lane.gd` build the notice, two
+  sides of the turning, corner mark and eaves. The ash and coloured shutters
+  take their cues from [Eguisheim](https://www.touropia.com/gfx/b/2016/12/Eguisheim.jpg)
+  and its [window boxes and shaded bends](https://lion-tours.de/media/2/2345/elsass-frankreich-eguisheim_md.jpg).
+  The flower boxes and cap have separate contacts above the old plinth.
+  Build the street in seventeen sections during the approach. The eaves use
+  the outer lip for interaction so the natural turn past the window boxes
+  brings the hooks within reach.
+- `martins.gd` models a pair under the soffit. The deep blue wings, short
+  tail fork and white rump follow a [house martin photograph](https://avise-birds.bio.uci.edu/passeriformes/hirundinidae/delichon_urbicum/images/2homa.jpg).
+  The [RSPB account](https://www.rspb.org.uk/birds-and-wildlife/house-martin)
+  informed the raised pellets and small, high opening of a closed mud nest.
+  Two independent arrivals, folded wings at rest, a single banking circuit
+  by the second bird and a synthesised short call keep the ledge inhabited.
+- `tests/test_inn_board.gd` includes reaching either site first, accepting,
+  declining, interruption, restored slots, the return picture, camera framing
+  and the original story and save invariants.
+
 ## Travellers
 
 Journey-cast bodies (innkeeper, mother, father, examining witch) as full Actors, every material whose name matches a

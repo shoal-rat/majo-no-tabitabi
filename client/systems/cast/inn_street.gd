@@ -90,6 +90,11 @@ func line(id: String) -> String:
 	if id == "herder":
 		var sv = G.sys("save")
 		return G.t("street.herder.open" if sv and sv.flag("wind_south_awake") else "street.herder.path")
+	var errands = G.sys("errands")
+	if errands and errands.guild and not late and not wet:
+		var aside: String = errands.guild.comment(id)
+		if not aside.is_empty():
+			return aside
 	return G.t("street." + id + (".night" if late else (".rain" if wet else ".day")))
 
 
