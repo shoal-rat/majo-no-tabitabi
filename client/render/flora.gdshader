@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/bark.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/botanical_lod.gdshaderinc"
 #include "res://render/cast_gate.gdshaderinc"
@@ -152,23 +153,7 @@ void fragment() {
 	// A few broad, irregular ridges on close trunks and an upward wash of moss near
 	// the roots. Sample in world space so neighbouring bark triangles stay continuous.
 	if ((season_kind == 4 || surf.x == 11.0 || tex_mode == 2) && length(VERTEX) < 43.0) {
-		float near_bark = 1.0 - smoothstep(18.0, 43.0, length(VERTEX));
-		vec2 axis = vec2(v_wp.x + 0.67 * v_wp.z, v_wp.z - 0.67 * v_wp.x);
-		vec3 grooves = texture(look_noise, axis * 0.19 + v_wp.y * vec2(0.014, 0.027)).rgb;
-		// Interrupted, vertically stretched flakes, with patches of lichen
-		// keyed to height above the instance's own trunk base.
-		vec2 bark_uv = vec2(dot(axis, vec2(0.37, 0.56)), v_wp.y * 0.26 + dot(axis, vec2(0.064, 0.18)));
-		vec3 fleck = texture(look_noise, bark_uv + grooves.rg * 0.16).rgb;
-		float ridge = smoothstep(0.45, 0.58, fleck.r * 0.58 + grooves.b * 0.42);
-		float plane = smoothstep(0.39, 0.57, grooves.r + 0.21 * (grooves.g - 0.5));
-		float root_h = v_wp.y - MODEL_MATRIX[3].y;
-		float moss = 1.0 - smoothstep(0.15, 1.5, root_h + 2.1 * (0.51 - grooves.g));
-		c.rgb *= mix(vec3(1.0), mix(vec3(0.80, 0.85, 0.97), vec3(1.17, 1.09, 1.01), plane), near_bark);
-		c.rgb *= mix(vec3(1.0), mix(vec3(0.77, 0.79, 0.84), vec3(1.21, 1.13, 1.03), ridge), near_bark);
-		float lichen = smoothstep(0.56, 0.65, 0.51 * grooves.g + 0.33 * fleck.b + 0.16 * fleck.g);
-		c.rgb = mix(c.rgb, vec3(0.19, 0.29, 0.17) * (0.54 + 0.76 * fleck.r), near_bark * lichen * (0.55 + 0.26 * moss));
-		c.rgb = mix(c.rgb, vec3(0.10, 0.18, 0.067) * (0.5 + grooves.b),
-			moss * near_bark * smoothstep(0.38, 0.58, grooves.g) * 0.82);
+		c.rgb = mv_bark(look_noise, v_wp, MODEL_MATRIX[3].y, length(VERTEX), c.rgb);
 	}
 	if (v_season.x + v_season.y > 0.001) {
 		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;

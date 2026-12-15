@@ -19,7 +19,11 @@ owner each, independent of GLB node order.
 - In `botanical_mesh.gd`, UV2 offsets locate billboard centres. Fixed
   leaves in a mixed crown have zero offsets. Sample them in local space
   to recover their extent. Their original surfaces fade with the other
-  underlayers. Each tree has tapered root shoulders and branching joints.
+  underlayers. Root colours and the basal radius are sampled from the actual
+  wood vertices. Each tree has a fluted collar with shared normals and swept
+  side roots. The latter flatten to boot height outside the trunk in world
+  metres. Negative CUSTOM1.x marks root wood, CUSTOM1.y is the local radius.
+  `bark.gdshaderinc` keeps moss, grain and fissures continuous across both meshes.
   Leaves include lobed oak, toothed birch, split maple, fan-shaped ginkgo,
   drooping willow and folded oval profiles. A pine follows the top of its
   own trunk, with descending whorls and a narrow terminal tuft.
