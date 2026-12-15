@@ -1393,7 +1393,11 @@ func _step_up(before: Vector3, dt: float) -> bool:
 		return false
 	var ny := t.origin.y + _kc.get_travel().y
 	var rise := ny - before.y
-	if rise < 0.02 or rise > STEP + 0.02:
+	# A round foot can already be on the corner while its bottom is
+	# still well below it. Check the height at the contact, but move
+	# only by the swept distance so ordinary stairs keep their weight.
+	var lip := rise + RADIUS * (1.0 - _kc.get_normal().y)
+	if rise < 0.02 or lip > STEP + 0.02:
 		return false
 	body.global_position = Vector3(t.origin.x, ny, t.origin.z)
 	_step_weight(maxf(step_vis, 0.0) - minf(rise * 0.84, 0.39))

@@ -69,6 +69,13 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
   instead of mantling), `surface = "stone" | "wood" | …`, `terrain = true` (or a body named `terrain`).
   Cylinders thinner than 0.9 m radius are not climbable. On the final 1.5 m of a drop with no movement input or horizontal momentum, facing a wall no longer catches it. Steering in still catches it, as do upward jumps and long falls. Tests pair the two approaches on the same arena wall.
 
+The 0.55 m walking step limit uses the height at the point of contact.
+On the rounded cap that can be several centimetres above the feet.
+The run into the bookshop in `test_inn_lane.gd` used to step an effective
+0.71 m onto the books and catch the wall behind them. A deliberate jump
+can still reach the top. `test_movement_cues.gd` checks ordinary stairs in
+both directions.
+
 ### Mounted clearance
 
 While riding, a second capsule (1.94 m long, 0.12 m radius) follows the shaft's heading and pitch about the seat.

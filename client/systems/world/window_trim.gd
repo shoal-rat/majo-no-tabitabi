@@ -19,6 +19,7 @@ var _rows: Dictionary = {}
 var _patterns := {}
 var _mesh: ArrayMesh
 var _material: Material
+var _cart: ArrayMesh
 var _box := BoxMesh.new()
 var _verts: PackedVector3Array
 var _normals: PackedVector3Array
@@ -121,11 +122,46 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 	inst.visibility_range_end_margin = 18.0
 	inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	local.add_child(inst)
+	if row.has("book_carts") and relief:
+		_books(local, row.book_carts, relief)
 
 	if G.quality.get("name") != "low":
 		_gardens(local, row.panes, chunk.key)
 		if relief:
 			street.attach(local, chunk.key, row.panes, relief)
+
+
+## The painted blocks in the bake are 90 mm wide. Add hard covers
+## around them, mount the wheels and keep the footpath in front open.
+func _books(local: Node3D, rows: Array, relief: Material) -> void:
+	if not _cart:
+		_cart = preload("res://systems/world/book_cart.gd").new().parked()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _cart
+	mm.instance_count = rows.size()
+	var body := StaticBody3D.new()
+	body.name = "ParkedCarts"
+	body.collision_mask = 0
+	body.set_meta("climb", false)
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.998, 0.823, 0.584)
+	for i in rows.size():
+		var at: Array = rows[i]
+		var xf := Transform3D(Basis(Vector3.UP, at[3]), Vector3(at[0], at[1], at[2]))
+		mm.set_instance_transform(i, xf)
+		var hit := CollisionShape3D.new()
+		hit.shape = box
+		hit.transform = xf.translated_local(Vector3(0, 0.411, 0.035))
+		body.add_child(hit)
+	var m := MultiMeshInstance3D.new()
+	m.name = "Bindings"
+	m.multimesh = mm
+	m.material_override = relief
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visibility_range_end = 40.0 + 0.5 * mm.get_aabb().size.length()
+	m.add_child(body)
+	local.add_child(m)
 
 
 func _gardens(local: Node3D, panes: Array, key: String) -> void:

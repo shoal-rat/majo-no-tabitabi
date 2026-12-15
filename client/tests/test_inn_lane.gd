@@ -104,6 +104,33 @@ func _tray(t) -> void:
 		"carrying releases both arms and feet for a conversation")
 
 
+func _bookshop(t) -> void:
+	var centre := Vector3(-2103.986, 30.0, -541.747)
+	var out := Vector3(0.316, 0, 0.949).normalized()
+	p.teleport(centre + out * 3.0 + Vector3.UP * 0.08)
+	p.yaw = deg_to_rad(198.436)
+	cam.set_behind(p.yaw)
+	cam.snap()
+	await t.frames(32)
+	t.ok(absf(_height(centre) - 30.823) < 0.012, "parked cart shields the covers")
+	t.ok(_height(centre + out * 0.84) < 30.13, "open pavement in front of the wheels")
+	inp.sim_move(0, 1)
+	var peak := 0.0
+	for i in 97:
+		await t.process_frame
+		peak = maxf(peak, p.pos.y)
+	inp.sim_move(0, 0)
+	await t.frames(8)
+	var gap: float = (p.pos - centre).dot(out)
+	print("[lane] bookshop ", p.pos, " max ", peak, " gap ", gap)
+	t.ok(peak < 30.19 and p.grounded, "running into a cart does not step through its books and into the awning")
+	t.ok(gap > 0.685 and gap < 0.78, "the customer stops by the wheel")
+	inp.sim_move(0, -1)
+	await t.frames(16)
+	inp.sim_move(0, 0)
+	t.ok((p.pos - centre).dot(out) > gap + 0.62, "back away immediately")
+
+
 func _doorway(t) -> void:
 	# Outside the inn, around the corner, and at the bend behind the books.
 	for view in [Vector4(-2119.22, -500.67, 354.6, -18.8), Vector4(-2107.99, -503.24, 32.2, -13.2),
@@ -172,6 +199,7 @@ func run(t) -> void:
 	g.sys("world").settle(street.SHOP + Vector3.UP * 2.0)
 	inp.sim_release_all()
 	await _counter(t)
+	await _bookshop(t)
 	await _doorway(t)
 	await _solids(t)
 	await _tray(t)

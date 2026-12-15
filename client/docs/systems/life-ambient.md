@@ -52,7 +52,7 @@ Files: `systems/life/ambient.gd` (the life module: spots, tiers, meshes, per-fra
 | pigeons | T2 18 / T1 12 / T0 6 per fountain. Every third bird on the rim (r - 0.15, +1.03 m), the rest at r + 0.8 + 3.5·hash01. r = 3.9 m. Peck `pow(max(0, sin(t·2.3 + φ·37)), 6)` × 0.9 rad | body 0x8d929c, neck 0x6f8a8a, beak 0xd8a05a, tail body × 0.7 |
 | cats | scale 1.6. Tail wag 0.09 m at 1.3 rad/s, head turn ±0.35 rad at 0.37 rad/s | coats 0xe39a52, 0x2c2a2e, 0x9a9aa2, 0xf2ede4, 0x7a5a3e by hash01(z, x); ears (0.85, 0.72, 0.72) |
 | glints | 5 per shop window, spread 1.2 × 0.8 m, +0.15 m out. Cycle 2.86 s: rise 0.5 m, size 0.18 · sin(πt) | (1, 0.92, 0.65) × 2.2, additive |
-| books | cart floats 0.75 m: bob 0.12 m, rock 0.06 rad/m. Top book +0.25 m, bobs 0.08 m, slides 0.1 m | wood 0x6e4c38, five book colours |
+| books | cart floats at 0.75 m with 0.12 m bob and 0.06 rad sway. A separate ledger bobs 0.08 m and slides 0.1 m. | stitched bindings, eight upright books and one turning leaf |
 | windows | 0.64 × 1.98 m pane, 1.66 m up, 0.0215 m out, width × the spot's scale | 0xffc27a, opacity 0.85·k, k = clamp((0.72 - light) / 0.4) |
 | mist | drift ±9 m in x, ±7 m in z, ±1.5 m in y, at 0.035–0.071 rad/s. Size × (0.92 + 0.08 sin), quad 1.6 × 0.75 of size. Fades in from 18 to 70 m and out from 1600 to 2300 m | shade = fog · (0.85 + 0.25 day). lit = mix(fog, (1, 0.97, 0.92), 0.65 day) · (0.6 + 0.5 day). alpha (0.54 - 0.22 rain) · (0.45 + 0.55 day) |
 
@@ -73,12 +73,12 @@ quality density: low 0.5, med 0.75, high 1, so 70 × density puffs.
 | tier | smoke | lanterns | pigeons | cats | glints | books | windows | mist | draws (day / night) |
 |---|---|---|---|---|---|---|---|---|---|
 | low | 147 (49 chimneys × 3) | – | 18 | – | – | – | – | 35 | 3 / 3 |
-| med | 584 | 72 | 36 | 59 | 225 | 0 | 5982 | 53 | 6 / 7 |
-| high | 876 | 72 | 54 | 59 | 225 | 0 | 5982 | 70 | 6 / 7 |
-| ultra | as high | | | | | | | 70 | 6 / 7 |
+| med | 584 | 72 | 36 | 59 | 225 | 34 | 5982 | 53 | 7 / 8 |
+| high | 876 | 72 | 54 | 59 | 225 | 34 | 5982 | 70 | 7 / 8 |
+| ultra | as high | | | | | | | 70 | 7 / 8 |
 
 Draws: the windows draw only while k > 0.01. Outside 420 m only the mist draws; past 2600 m nothing does. Triangles:
-lantern 96, pigeon 72, cat 162, book cart 144, quad 2. CPU per frame: about 0.02 ms (life `ms` with the module on, high tier).
+lantern 96, pigeon 72, cat 162, book cart 908, quad 2. CPU per frame: about 0.02 ms (life `ms` with the module on, high tier).
 
 ## Tests and captures
 
@@ -104,11 +104,27 @@ lantern 96, pigeon 72, cat 162, book cart 144, quad 2. CPU per frame: about 0.02
   - `ambient_dusk`: the central square at 19:00, with the windows and lanterns lit.
   - `ambient_mist`: the plateau from 60 m above the eastern woods, with the mist skirt below the walls.
 
+## The book carts
+
+The active city export includes 34 book carts in `dress.books`. They share the
+geometry from `systems/world/book_cart.gd` in one draw. Two tall bindings once passed the old
+420 mm motion threshold. Instead the shader uses a part tag
+in UV.x for that book and another for its moving leaf. Rotate the leaf around
+the fold before rocking the whole tray. Even a 424 mm top edge stays attached.
+The flying shelf eases clear of an approaching visitor, moving out under
+the end of the awning then overhead. The visitor uniform uses the actor's
+feet so orbiting the camera cannot lift a shelf. When a vertical approach
+leaves no clearance it folds away briefly, then unfolds beneath the rider.
+
+The carts at rest in front of the windows are separate scenery. The window trim
+bake finds rows of seven closed covers in the static meshes by their edge lengths,
+spacing and heights. The 24 matches get a jacket, raised spine, wheel hubs and
+axles in one instanced batch per affected chunk at all quality settings. Each
+gets one box with automatic climbing disabled. The street ahead stays open.
+`python3 tools/look/window_trim.py` refreshes both the pane and cart positions.
+
 ## Missing / known
 
-- **Book carts**: none in `data/life_city.json`. The web build has 34 (`counts.bookCart`), but
-  `tools/life/export-city.mjs` reads `by.books` while the mesh is named `cityAmbient:bookCart`, so the spots are
-  dropped. The module builds the carts from `dress.books` (or `dress.bookCart`) as soon as the export carries them.
 - Phones use the web's T0; the client has no phone tier, so low = T0.
 - The cart's wood surface detail (web `surface: 'wood', look.detail 0.4`) is not carried over. The body shader uses
   plain vertex colours with the look's painted wash.
