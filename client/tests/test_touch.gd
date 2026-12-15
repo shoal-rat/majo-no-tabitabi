@@ -51,6 +51,8 @@ func run(runner) -> void:
 		return
 	t.ok(inp.touch and pad != null, "Android input attached")
 	t.ok(g.quality.mobile and g.quality.name == "low" and not g.quality.fsr, "first boot uses phone budgets")
+	var adaptive = g.sys("sky")._frame_size
+	t.ok(adaptive and adaptive._cap == 30, "adaptive Android view starts on the battery-friendly target")
 	t.ok(g.sys("save").disabled and g.params.has("nolock"), "test cannot overwrite real saves or grab the pointer")
 	g.mode = "play"
 	var p = g.sys("player")
@@ -64,7 +66,24 @@ func run(runner) -> void:
 	await t.frames(30)
 	ui.settings.set_value("android60", true)
 	t.ok(ui.settings.all().get("android60", false), "Android frame cap survives the UI settings snapshot")
+	t.eq(adaptive._cap, 60, "the active scene sees sixty")
 	ui.settings.set_value("android60", false)
+	t.eq(adaptive._cap, 30, "the scene responds when the switch is reset")
+	var sky = g.sys("sky")
+	var layout: Vector2 = _at(pad.buttons.attack)
+	var surface: Vector2i = sky.view.size
+	var extent: Vector2i = adaptive.extent
+	adaptive.resize(Vector2i(1280, 720), true)
+	adaptive.scale = 1.0
+	adaptive.reset()
+	for i in 107:
+		sky._measure_draw(1.0 / 22.0)
+	t.ok(sky.view.size.x < 1280 and sky.view.size == adaptive.resolution(), "the actual 3D viewport steps down")
+	t.eq(_at(pad.buttons.attack), layout, "the touch control keeps its window coordinates")
+	adaptive.resize(extent, true)
+	adaptive.scale = float(surface.x) / extent.x
+	adaptive.reset()
+	sky.view.size = surface
 	t.ok(pad.buttons.has("attack") and pad.buttons.has("swap") and pad.buttons.has("cast"), "known spells have touch targets")
 	if not pad.buttons.has("swap"):
 		t.fail("wheel unavailable")

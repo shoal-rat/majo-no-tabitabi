@@ -26,6 +26,14 @@ tools/test.sh --nosave --only=test_smoke
 - Modals get one UI pointer. Pinching the map cancels the pending pin and zooms at the midpoint. Back dismisses the wheel or current panel and opens pause during play. Leaving the app releases held actions and pauses active play. Backgrounding during gameplay or the pause menu invokes the existing save path. Dialogue and cutscenes keep the normal safe checkpoint rules.
 - The compatibility profile caps only the 3D view at 720, 900 or 1080 lines with an aspect-aware width limit. Text and controls use the window resolution. Tier changes apply on the next load. On Android the default is low at a 30 FPS limit. The optional 60 FPS limit changes live. The simulation stays at 60 physics ticks. Full-screen menus reuse the last 3D frame. Phones keep at most twelve high-detail map tiles because the shared BC1 tiles expand on GLES.
 
+On device the tier size is the upper limit. The shared scene scaler measures wall time during
+play and dialogue. It tries smaller render targets under sustained load and restores the original
+pixel budget if two reductions produce no measurable benefit. A change to the frame cap restarts
+the measurement. The desktop preview exercises the same logic. Offscreen render probes keep a
+fixed pixel count, so their geometry or image comparisons are repeatable. `test_touch` feeds
+the actual preview viewport a synthetic time series, independent of host render speed. These tests do
+not measure a phone's performance or prove an APK boots on a particular model.
+
 ## Building the preview on macOS
 
 1. Prepare the normal shared client assets, including the map bake, world, imported resources, and generated data. Install the official Godot 4.7.2 Android release template alongside the other export templates. Use JDK 21, Python 3, OpenSSL, Android platform-tools and build-tools 36.0.0.
