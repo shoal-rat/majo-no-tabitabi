@@ -48,6 +48,8 @@ function allowance(name, level, role, count) {
     n *= level === 0 ? 1.65 : 1.44;
   }
   if (role === 0 && kind === 'Body') n *= 1.1;
+  // Reserve room for the inner face of the short moving hem.
+  if (role === 0 && level === 0) n -= ({hair: 176, hairShade: 73, hatRibbon: 88}[kind] || 0);
   return Math.min(Math.round(n), count);
 }
 

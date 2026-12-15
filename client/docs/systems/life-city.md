@@ -43,7 +43,10 @@ broom and satchel use a visibility track that collapses on foot. Only the three 
 Grip placement uses the player's curved shaft and two-arm solver during the offline bake. A greeting frees the
 forward hand while the back hand stays braced. The ground poses start with clean joints, including translations
 that have no animation tracks. Mounts, dismounts and waves hold their last row while fading into the next state.
-The geometry is fitted once by the same rest recipe used for portraits and shipping actors.
+The geometry uses the same rest recipe as portraits and shipping actors. `courier_fold.gd` then gathers
+the skirts over the seat before the broom unfolds from under the rider. The pleats use the ordinary four
+weights and the original pelvis and thigh transforms on foot. The short hem is faced after reduction.
+`test_couriers.gd` measures the reduced grip and checks the shaft against the cloth at all three detail levels.
 The build-time simplifier in the existing Three package runs on each material separately. It measures normals and
 the actual skinned positions in a riding pose, a stride and a wave as well as the bind pose. This protects the
 hands, boots, face and hat that whole-object pruning sometimes dropped even when the triangle budget was met.
@@ -60,8 +63,8 @@ tools/godot.sh --headless --path . -s res://tools/life/bake_people.gd -- --nosav
 ```
 
 Only weighted joints survive. A joint can share its column with any other whose complete animation track
-matches including the inverse bind. The five current figures address 54 tracks over 396 rows, stored losslessly
-as one 162 by 396 RGBA32F texture. The city and hometown share the uploaded bodies. A schema, clip list,
+matches including the inverse bind. The five current figures address 71 tracks over 396 rows, stored losslessly
+as one 213 by 396 RGBA32F texture. The city and hometown share the uploaded bodies. A schema, clip list,
 size bound, file hashes and the atlas digest protect lookup. Absent or incompatible data retains the original
 live bake with regular Godot mesh reduction, actual normals and a guard against undersized levels.
 

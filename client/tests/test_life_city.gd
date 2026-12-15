@@ -50,7 +50,6 @@ func _city(t, g, L, C) -> void:
 	# bodies: three LODs each (web ~16k / ~3.6k / ~1k)
 	var nb := 0
 	var motion: Texture2D
-	var atlas := Bodies.People.unpack(Bodies.People.MOTION).to_float32_array()
 	for b in C.bodies:
 		if not (b is Dictionary) or b.is_empty():
 			continue
@@ -59,8 +58,6 @@ func _city(t, g, L, C) -> void:
 			motion = b.tex
 		t.ok(b.has("atlas") and b.tex == motion and b.n_bones < 80 and b.tex.get_width() == b.n_bones * 3 and b.tex.get_height() == b.rows,
 			"%s shares its complete packed animation" % b.id)
-		if b.index < 3:
-			_hands(t, b, atlas)
 		if b.index == 0:
 			_last(t, b)
 		for lod in 3:
@@ -189,49 +186,6 @@ func _silhouette(t, b: Dictionary, lod: int) -> void:
 			valid = valid and bones[k] >= 0 and bones[k] < b.n_bones
 		valid = valid and absf(total - 1.0) < 0.0002
 	t.ok(valid and needed.values().min() >= 3, "%s LOD%d weighted silhouette %s" % [b.id, lod, needed])
-
-
-## Sample the actual reduced fingers and uploaded matrix layout. During a
-## greeting the back hand stays on the branch and the front hand lifts away.
-func _hands(t, b: Dictionary, atlas: PackedFloat32Array) -> void:
-	var a: Array = b.meshes[0].surface_get_arrays(0)
-	var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-	var idx: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
-	var weights: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
-	var hand := PackedInt32Array()
-	for v in pos.size():
-		if roundi(uv[v].x) == Bodies.P_KEEP and absf(pos[v].x) > 0.51 and pos[v].y > 1.1:
-			hand.append(v)
-	var worst := 0.0
-	var loose := 0.0
-	var deepest := 1.0
-	var shaft := preload("res://actors/ride_pose.gd").new()
-	for clip in [Bodies.RIDE, Bodies.BOOST, Bodies.RWAVE]:
-		for f in b.frames[clip]:
-			var row: int = (b.row0[clip] + f) * b.n_bones
-			var nearest := Vector2(1.0, 1.0)
-			for v in hand:
-				var p := pos[v]
-				var q := -Broom.SEAT
-				for i in 4:
-					var k := 4 * v + i
-					if weights[k] == 0.0:
-						continue
-					var o := 12 * (row + roundi(idx[k]))
-					for d in 3:
-						q[d] += weights[k] * (Vector3(atlas[o], atlas[o + 1], atlas[o + 2]).dot(p) + atlas[o + 3])
-						o += 4
-				var side := 0 if p.x > 0 else 1
-				if q.z * signf(p.x) < -0.07 and absf(q.z) < 0.44:
-					nearest[side] = minf(nearest[side], q.distance_to(shaft._axis(q.z)))
-			if clip == Bodies.RWAVE:
-				loose = maxf(loose, nearest.y)
-				nearest.y = nearest.x
-			worst = maxf(worst, maxf(nearest.x, nearest.y))
-			deepest = minf(deepest, minf(nearest.x, nearest.y))
-	t.ok(worst < 0.024 and deepest > 0.009 and loose > 0.20,
-		"%s holds stem in flight and through greeting, %.1f..%.1f mm from axis" % [b.id, deepest * 1000, worst * 1000])
 
 
 func _last(t, b: Dictionary) -> void:

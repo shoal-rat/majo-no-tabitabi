@@ -66,6 +66,7 @@ const LOOK_UP := -0.62                 # lookup: neck + head pitched back (web S
 const LOD_TRIS := [16000, 3600, 1000]   # web meshopt targets
 const CAP := [4, 24, 110]              # instances per (body, LOD) pool
 const HOLDER := Transform3D(Basis.IDENTITY, Broom.SEAT)
+const CourierFold := preload("res://systems/life/courier_fold.gd")
 const PostBroom := preload("res://systems/life/post_broom.gd")
 
 static var RIGHT_ARM := RegEx.create_from_string("J_Bip_R_(Shoulder|UpperArm|LowerArm|Hand|Thumb|Index|Middle|Ring|Little)|J_Bip_C_(Neck|Head)")
@@ -125,6 +126,15 @@ static func sample(i: int, host: Node) -> Dictionary:
 	var lib := ClipLib.attach(IDS[i], skel, ap, Actor.clips())
 	await tree.process_frame
 	var baked := _sample(model, skel, ap, lib)
+	if i < 3 and not baked.is_empty():
+		var fold := PackedFloat32Array()
+		fold.resize(baked.rows)
+		for s in STATES:
+			if s[3] and baked.clips.has(s[0]):
+				var clip: Dictionary = baked.clips[s[0]]
+				for r in clip.frames:
+					fold[clip.row0 + r] = seated(s[0], float(r) / clip.frames, true)
+		CourierFold.bake(baked, skel, fold)
 	model.queue_free()
 	Vat.clear_cache()
 	if baked.is_empty() or not baked.clips.has("idle"):
@@ -200,11 +210,12 @@ static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: A
 	return b
 
 
-static func seated(state: String, t: float) -> float:
+# Gather the skirt before the broom unfolds and release it after departure.
+static func seated(state: String, t: float, cloth := false) -> float:
 	if state == "mount":
-		return smoothstep(0.37, 0.67, t)
+		return smoothstep(0.32, 0.57, t) if cloth else smoothstep(0.37, 0.67, t)
 	if state == "dismount":
-		return 1.0 - smoothstep(0.0, 0.34, t)
+		return 1.0 - (smoothstep(0.18, 0.43, t) if cloth else smoothstep(0.0, 0.34, t))
 	return 1.0
 
 
@@ -219,6 +230,8 @@ static func prepare(i: int, baked: Dictionary, levels: Array = []) -> Dictionary
 	var BW: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM1]
 	var I: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	var nv := P.size()
+	var lining := PackedInt32Array()
+	var skirt: int = baked.names.find("cloth_saya_skirt")
 	# per-surface shade: luminance over the surface's mean (0.35..1.7), web PS.y
 	var sum := {}
 	var cnt := {}
@@ -229,6 +242,8 @@ static func prepare(i: int, baked: Dictionary, levels: Array = []) -> Dictionary
 	for v in nv:
 		var code := int(UV[v].x + 0.5)
 		var sid := code >> 4
+		if sid == skirt:
+			lining.append(v)
 		var c := C[v]
 		sum[sid] = float(sum.get(sid, 0.0)) + 0.3 * c.r + 0.59 * c.g + 0.11 * c.b
 		cnt[sid] = int(cnt.get(sid, 0)) + 1
@@ -241,6 +256,8 @@ static func prepare(i: int, baked: Dictionary, levels: Array = []) -> Dictionary
 		UV[v] = Vector2(float(part[v]), clampf((0.3 * c.r + 0.59 * c.g + 0.11 * c.b) / mean, 0.35, 1.7))
 	if levels.is_empty():
 		levels = _live_levels(P, N, UV, I, detail)
+	if not lining.is_empty():
+		CourierFold.line(lining, levels, P, N, C, UV, BI, BW)
 	var nb: int = baked.n_bones
 	# broom / parcel at two detail levels, bound to the extra bone nb
 	var extra := [PackedInt32Array(), PackedInt32Array()]
@@ -248,28 +265,36 @@ static func prepare(i: int, baked: Dictionary, levels: Array = []) -> Dictionary
 		for d in 2:
 			_bind_prop(PostBroom.branch(d == 0), P_BROOM, P, N, C, UV, BI, BW, extra[d], nb)
 			_bind_prop(PostBroom.satchel(d == 0), P_PARCEL, P, N, C, UV, BI, BW, extra[d], nb)
-	# the bone texture with the broom bone: identity on the broom states, collapsed (zero) on foot
+	# the bone texture with the broom bone: identity in flight, collapsed on foot
 	var rows: int = baked.rows
 	var w0 := nb * 3
 	var src: PackedFloat32Array = baked.matrices
 	var w1 := (nb + 1) * 3
 	var dst := PackedFloat32Array()
 	dst.resize(w1 * rows * 4)
-	var broom_rows := PackedByteArray()
+	var broom_rows := PackedFloat32Array()
 	broom_rows.resize(rows)
 	for s in STATES:
 		if baked.clips.has(s[0]) and s[3]:
 			var ci: Dictionary = baked.clips[s[0]]
 			for r in ci.frames:
-				broom_rows[ci.row0 + r] = 1
+				var phase := float(r) / float(ci.frames)
+				var scale := 1.0
+				if s[0] == "mount":
+					scale = smoothstep(0.54, 0.74, phase)
+				elif s[0] == "dismount":
+					scale = 1.0 - smoothstep(0.0, 0.18, phase)
+				broom_rows[ci.row0 + r] = scale
 	for y in rows:
 		for k in w0 * 4:
 			dst[y * w1 * 4 + k] = src[y * w0 * 4 + k]
 		var o := y * w1 * 4 + w0 * 4
 		var on := float(broom_rows[y])
-		dst[o] = on        # row x: (1, 0, 0, 0)
-		dst[o + 5] = on    # row y: (0, 1, 0, 0)
-		dst[o + 10] = on   # row z: (0, 0, 1, 0)
+		# Scale about the seat. Scaling from the balcony beneath her feet
+		# sends the brush through both boots before the shaft reaches her.
+		for d in 3:
+			dst[o + 5 * d] = on
+			dst[o + 4 * d + 3] = Broom.SEAT[d] * (1.0 - on)
 	var lods: Array = []
 	var tris := PackedInt32Array()
 	for l in 3:
