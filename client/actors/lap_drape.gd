@@ -54,7 +54,9 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 		mesh.add_blend_shape(Fit.TUCK)
 		for s in source.get_surface_count():
 			var a := source.surface_get_arrays(s)
-			var keys := source.surface_get_blend_shape_arrays(s)
+			var keys: Array[Array] = []
+			if source.get_blend_shape_count():
+				keys = source.surface_get_blend_shape_arrays(s)
 			var shape := []
 			shape.resize(Mesh.ARRAY_MAX)
 			for field in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT]:

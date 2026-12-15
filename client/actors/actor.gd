@@ -533,7 +533,9 @@ func _drape_long_cloth(cut: Dictionary = {}) -> void:
 				arr[Mesh.ARRAY_WEIGHTS] = W
 				if mm.name == &"traveller_skirt" and s == 2:
 					GarmentFit.underskirt(out.surface_get_arrays(1), arr)
-				var morphs := mm.mesh.surface_get_blend_shape_arrays(s)
+				var morphs: Array[Array] = []
+				if mm.mesh.get_blend_shape_count():
+					morphs = mm.mesh.surface_get_blend_shape_arrays(s)
 				if panel:
 					morphs.append(_climb_fold(arr))
 				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, morphs)

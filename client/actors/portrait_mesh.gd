@@ -89,13 +89,27 @@ static func _shape(src: ArrayMesh, face: bool) -> ArrayMesh:
 		mesh.add_blend_shape(src.get_blend_shape_name(i))
 	for surface in src.get_surface_count():
 		var base := src.surface_get_arrays(surface)
-		var shapes := src.surface_get_blend_shape_arrays(surface)
+		var shapes: Array[Array] = []
+		if src.get_blend_shape_count():
+			shapes = src.surface_get_blend_shape_arrays(surface)
 		# Normalized targets in these GLBs hold absolute positions. Sharing the derivative
 		# across identical points also keeps the two sides of a split UV seam coincident.
 		var samples := {}
+		# Many absolute targets repeat the neutral surface in full. Only
+		# reuse when the normals and tangent frame agree as well.
+		var shared := PackedByteArray()
+		shared.resize(shapes.size())
+		for k in shapes.size():
+			var data := shapes[k]
+			shared[k] = int(data[Mesh.ARRAY_VERTEX] == base[Mesh.ARRAY_VERTEX] and
+					data[Mesh.ARRAY_NORMAL] == base[Mesh.ARRAY_NORMAL] and data[Mesh.ARRAY_TANGENT] == base[Mesh.ARRAY_TANGENT])
 		_deform(base, face, samples)
-		for data in shapes:
-			_deform(data, face, samples)
+		for k in shapes.size():
+			if shared[k]:
+				for field in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT]:
+					shapes[k][field] = base[field]
+			else:
+				_deform(shapes[k], face, samples)
 		mesh.add_surface_from_arrays(src.surface_get_primitive_type(surface), base, shapes)
 		mesh.surface_set_name(surface, src.surface_get_name(surface))
 		mesh.surface_set_material(surface, src.surface_get_material(surface))

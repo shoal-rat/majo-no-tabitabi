@@ -35,17 +35,21 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out.blend_shape_mode = src.blend_shape_mode
 		out.add_blend_shape(src.get_blend_shape_name(0))
 		out.add_blend_shape(TUCK)
+	var inner: Array
 	for s in src.get_surface_count():
 		var a := src.surface_get_arrays(s)
-		var morphs := src.surface_get_blend_shape_arrays(s)
+		var morphs: Array[Array] = []
 		if shirt:
+			morphs = src.surface_get_blend_shape_arrays(s)
 			morphs.append(_tuck(a, s >= 4))
 		elif label == "traveller_coat":
 			_jacket(a)
 		elif label == "elaina_ankle":
 			_boot(a)
+		elif s == 0:
+			inner = a
 		elif s == 1:
-			_separate(src.surface_get_arrays(0), a, label == "akari_swim_waist")
+			_separate(inner, a, label == "akari_swim_waist")
 		out.add_surface_from_arrays(src.surface_get_primitive_type(s), a, morphs)
 		out.surface_set_name(s, src.surface_get_name(s))
 		out.surface_set_material(s, src.surface_get_material(s))
