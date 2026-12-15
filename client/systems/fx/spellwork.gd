@@ -15,9 +15,9 @@ const PALETTE := {
 }
 # Element, angle swept over a lifetime (radians), translation in local radii.
 const DESIGN := {
-	"flick":["charm", 2.6, 0.14], "return":["charm",-2.6,0.14], "seal":["charm",1.9,0.23],
+	"flick":["charm",1.45,0.25], "return":["charm",-1.45,0.25], "seal":["charm",1.51,0.23],
 	"quill":["charm",0.49,0.13], "fire":["fire",1.74,0.15], "inferno":["fire",2.35,0.23],
-	"water":["water",0.82,-0.25], "rain":["water",0.18,-0.54],
+	"water":["water",0.16,0.0], "rain":["water",0.18,-0.54],
 	"ice":["ice",0.13,0.0], "winter":["ice",0.17,0.0],
 	"wind":["wind",3.1,3.8], "vortex":["wind",6.7,0.22], "bolt":["thunder",0.06,0.0],
 	"basalt":["earth",0.11,0.14], "fall":["earth",0.25,0.1], "sun":["sun",0.88,0.28],
@@ -87,13 +87,13 @@ func cast(e: Dictionary) -> void:
 	var id := str(e.get("spell",""))
 	if not PALETTE.has(id) or id == "guard" or e.get("failed",false):
 		return
-	var d: Vector3 = e.dir if e.get("dir") is Vector3 else Y
+	var d: Vector3 = e.dir.normalized() if e.get("dir") is Vector3 else Y
 	if id == "charm":
 		var own: bool = e.get("team","player") == "player"
 		if own and _now - _last > 1.05:
 			_beat = 0
 		var beat := _beat if own else 0
-		play(BEATS[beat], e.pos + d * 0.19, d, 0.85 if beat == 2 else 0.66, 0.38)
+		play(BEATS[beat], e.pos + d * 0.23, d, 0.58 if beat == 2 else 0.46, 0.26 if beat == 2 else 0.22)
 		if own:
 			_beat = (_beat+1) % 3
 			_last = _now
@@ -101,8 +101,8 @@ func cast(e: Dictionary) -> void:
 	if id == "shikigami":
 		return # the birds draw from their actual summoning point
 	var big: bool = e.get("form","") == "big" or id == "kinkan"
-	play("seal" if big else "flick", e.pos + d * 0.23, d, 1.12 if big else 0.6,
-		0.61 if big else 0.4, id, id)
+	play("seal" if big else "flick", e.pos + d * 0.23, d, 0.9 if big else 0.42,
+		0.51 if big else 0.25, id, id)
 
 
 func play(kind: String, pos: Vector3, axis: Vector3, radius: float, life: float, one := "", two := "") -> void:
@@ -118,7 +118,15 @@ func play(kind: String, pos: Vector3, axis: Vector3, radius: float, life: float,
 	s.life = life
 	s.t = 0.0
 	s.p = pos
+	# Only compact the decorative impact. Fields, damage and landing
+	# telegraphs keep their gameplay radii even right under the lens.
 	s.size = radius
+	if kind in ["quill", "water", "ice", "fire", "bolt"]:
+		var eye: Camera3D = G.camera
+		if is_instance_valid(eye) and eye.is_inside_tree():
+			var span := pos.distance_to(eye.global_position) * tan(deg_to_rad(eye.fov * 0.5))
+			var share := 0.32 if kind == "quill" else (0.61 if kind == "water" else 0.52)
+			s.size = minf(radius, maxf(0.39, span * share))
 	s.frame = _basis(axis)
 	s.node.mesh = meshes[kind]
 	var dye: Array = PALETTE[DESIGN[kind][0]]
@@ -138,6 +146,7 @@ func _pose(s: Stroke) -> void:
 	var travel: float = 1.0 - pow(1.0 - t, 2.15)
 	var size: float = 0.2 + 0.8 * (1.0 - pow(1.0 - t, 4.0))
 	var lift := float(info[2]) * t
+	var vertical := 1.0
 	match s.kind:
 		"rewind":
 			size = 1.1 - 1.04 * t * t
@@ -148,13 +157,20 @@ func _pose(s: Stroke) -> void:
 			size = 1.0
 			lift = 0.27 - 0.81 * t * t
 		"water":
-			lift = -0.32 * t * t
+			# The rim keeps spreading as the sheet rises and collapses.
+			size = 0.19 + 0.93 * (1.0 - pow(1.0 - t, 2.05))
+			vertical = maxf(0.04, 1.08 - 4.65 * (t - 0.32) * (t - 0.32)) / size
 		"bolt", "quill":
 			size = 0.48 + 0.61 * travel
 	var turn := float(info[1]) * lerpf(t, travel, 0.52)
 	var b := s.frame * Basis(Y,turn) * size * s.size
+	b.y *= vertical
 	s.node.transform = Transform3D(b, s.p + s.frame.y * lift * s.size)
 	var alpha := (1.0 - smoothstep(0.36, 1.0, t)) * (0.92 if s.size < 7.0 else 0.8)
+	if s.kind == "water":
+		alpha *= 1.0 - smoothstep(0.47, 0.83, t)
+	elif s.kind == "quill":
+		alpha *= 1.0 - smoothstep(0.14, 0.87, t)
 	MvDrawParam.put(s.node, "beat",Vector4(t,alpha,1 if rev else 0,0))
 
 

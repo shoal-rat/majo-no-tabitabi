@@ -236,17 +236,20 @@ func _fade_out(it: Item, fade: float) -> void:
 
 # ---- the public pieces (fx.gd forwards) ----
 
-func ring(pos: Vector3, radius: float, col: Color, dur: float, delay: float, width: float, energy: float) -> void:
+func ring(pos: Vector3, radius: float, col: Color, dur: float, delay: float, width: float, energy: float, on_surface := false) -> void:
 	var it := Item.new()
 	it.kind = "ring"
 	it.col = col
-	if not _setup_item(it, "ring", pos.x, pos.z, pos.y, maxf(radius * 0.15, 0.1)):
+	var stroke := "ring_fine" if width <= 0.09 else "ring"
+	if not _setup_item(it, stroke, pos.x, pos.z, pos.y, maxf(radius * 0.15, 0.1)):
 		return
+	if on_surface:
+		it.y = pos.y
+		it.node.global_position = pos
 	it.birth = now + delay
 	it.dur = maxf(0.05, dur)
 	it.r0 = radius
 	it.energy = energy
-	it.s = width
 	it.node.visible = delay <= 0.0
 	_rings += 1
 	_wake(it)

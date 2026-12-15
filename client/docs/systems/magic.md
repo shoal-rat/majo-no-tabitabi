@@ -267,4 +267,14 @@ their original point. Camera shake and recoil are removed from the aiming ray.
 
 `systems/fx/spell_lines.gd` 负责造型，`spellwork.gd` 复用网格、材质和实例。短时效果上限为 32 个，粒子预算低于 0.8 时为 16 个。格挡用独立实例保证在队列满时仍可读。粒子、音效、火场和原有技能实体沿用各自生命周期。低画质的近景火舌在 11 至 17 米间淡出，24 米内单次大爆炸在现有粒子槽有余量时保留完整外形。
 
+### Contact and readability
+
+Charm strokes alternate for 0.22 s, then finish the phrase in 0.26 s, leaving space before the next 0.33 s input beat.
+The small hit uses its own paper spark recipe. A high airborne water hit throws spray along the deflected normal.
+An additional crown requires water, walkable ground, or a supported surface within 1.95 m below the contact.
+Its six-row sheet, broken crest and attached jets share a mesh. The crest rises and folds while the ring keeps
+widening. Secondary bodies get droplets on first wetting. Soaking the caster still enables reactions.
+The active camera bounds the decorative contact radius for quill, water, ice, fire and bolts. Spell reach,
+area rings, cost, damage and collision are independent of this presentation limit.
+
 自动检查见 `tests/test_spellwork.gd`、`tests/test_magic.gd` 和 `tests/test_fx.gd`。离屏实机用 `tools/look/folio_take.gd` 搭配 `--folio=0` 到 `--folio=4`。五组依次是对敌连射、岩柱与陨石、风暴与月穹、防御与日轮、月术和木箱修复。拍摄时会安排出手时机、敌人和镜头。命中和伤害仍由游戏结算。

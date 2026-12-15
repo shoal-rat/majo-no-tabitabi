@@ -16,7 +16,7 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 
 - **`F.burst(name, at, o)`**, o: `scale`, `color`, `color2`, `dir`, `normal`, `power` (0.25–3), `radius`, `count`,
   `grounded`. Names: `explosion explosion_big crater hit_fire hit_water hit_ice hit_wind hit_thunder hit_earth hit_sun
-  hit_moon hit_dark splash crown steam shatter_ice shatter_rock charge_done summon clash clash_big dust dust_ring spark
+  hit_moon hit_dark hit_charm splash wash damp crown steam shatter_ice shatter_rock charge_done summon clash clash_big dust dust_ring spark
   leaves petals feathers purify ignite extinguish embers wood_break magic_circle debris smoke snow land jump dash
   pickup heal levelup sparkle_hang`. An unknown name makes a small puff and warns once.
 - **`F.emitter(name, o)`** → handle `pos`, `rate`, `active`, `stop()` (live particles finish), `remove()`. o: `pos`,
@@ -35,7 +35,9 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   `"fire"` or `"candle"` (two tongues on a wick, a small light), `light` the weight of its light ((8 + 20 x night) cd x
   it, as the ground fire's pickLights; 0 none), `range` (m), `smoke` / `glow` (x, 0 none), `embers` (count), `ground` (m
   from the foot down to the ground the firelight card lies on).
-- **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. **`F.sigil(pos, o)`** → a circle handle (`pos`,
+- **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. Width up to .09 uses the fine wavelet
+  stamp, wider shocks use the broad stamp. `on_surface` respects a measured hit elevation, including steps.
+  **`F.sigil(pos, o)`** → a circle handle (`pos`,
   `remove()`, `alive`; radius, color or `el`, dur, 0 = held, intensity, spin, delay, y): the web's sigil, the layered
   circle flat on the ground (circleOpts: 13 layers under r 1.2, else 15; draws on in .12-.4 s, fades out over the last
   30 % up to .45 s). Recipes' `sigil` steps draw the same circle (flat when grounded, else facing the burst normal).

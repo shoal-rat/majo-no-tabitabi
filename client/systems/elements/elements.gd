@@ -742,8 +742,16 @@ func apply(element: String, pos: Vector3, radius := 1.0, power := 1.0, info: Dic
 							react.call("extinguish", at, null)
 						_hit(r, element, power, _hinfo(info, element, power, ex))
 						continue
-					soak(r, C.WET * clampf(power, 1.0, 2.0))
-					burst("hit_water", at)
+					var dry := st(r, "wet") <= 0.0
+					var affected := soak(r, C.WET * clampf(power, 1.0, 2.0))
+					# One crown at the missile's point of contact. The caster
+					# can still get wet. Extra bodies need only a few drops,
+					# and only on the dry -> wet transition.
+					if dry and affected:
+						if info.get("spell") != "water" and r.dist_to(pos) < 0.55:
+							burst("hit_water", at)
+						elif r.team != team and r.dist_to(pos) >= 0.55:
+							burst("damp", at, {"scale": clampf(r.radius, 0.4, 0.84)})
 				"ice":
 					if st(r, "burning") > 0.0:
 						extinguish(r, info)

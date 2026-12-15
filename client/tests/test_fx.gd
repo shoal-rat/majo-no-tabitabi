@@ -4,7 +4,7 @@ extends RefCounted
 ## merge and cap, stats count, colours parse, shake drives the camera hook and decays.
 
 const Specs := preload("res://systems/fx/specs.gd")
-const BURSTS := ["explosion", "explosion_big", "hit_fire", "hit_water", "hit_ice", "hit_wind", "hit_thunder", "hit_earth",
+const BURSTS := ["damp", "wash", "hit_charm", "explosion", "explosion_big", "hit_fire", "hit_water", "hit_ice", "hit_wind", "hit_thunder", "hit_earth",
 	"hit_sun", "hit_moon", "hit_dark", "splash", "crown", "steam", "shatter_ice", "shatter_rock", "charge_done", "summon", "broom_call",
 	"clash", "clash_big", "dust", "spark", "leaves", "purify", "ignite", "embers", "crater", "wood_break", "magic_circle",
 	"feathers", "debris", "smoke", "snow", "sparkle_hang"]
@@ -245,6 +245,12 @@ func run(t) -> void:
 	sg.pos = at + Vector3(0, 0, 1)
 	fx.ring(at, {"radius": 5.0, "color": 0xffa040, "dur": 0.5})
 	t.ok(fx.stats().rings > 0, "ring live")
+	var wide_ink: Texture2D = fx.ground._all.back().node.texture_albedo
+	var stair := at + Vector3.UP * 4.0
+	fx.ring(stair, {"radius": 4.0, "width": 0.075, "on_surface": true})
+	var crest = fx.ground._all.back().node
+	t.ok(crest.global_position.is_equal_approx(stair), "a ripple can sit on a raised landing")
+	t.ok(crest.texture_albedo != wide_ink, "fine ripples do not reuse the broad shock stamp")
 	var sh = fx.shape({"kind": "dome", "pos": at, "radius": 3.0, "color": "sun", "alpha": 0.8, "life": 0.0})
 	t.ok(sh != null and sh.node is Node3D, "shape handle with a node")
 	sh.radius = 4.0

@@ -413,8 +413,8 @@ func cast(e: Dictionary, cam_pos: Vector3, ground: Callable):
 	if flare_linger(P, big):
 		pass
 	elif not big:
-		add({"pos": P + D * 0.3, "normal": D, "radius": 0.5, "color": col, "layers": 9, "dur": 0.38, "draw": 0.08,
-			"out_dur": 0.17, "out": "flare", "spin": 2.6, "intensity": 1.5})
+		add({"pos": P + D * 0.38, "normal": D, "radius": 0.38, "color": col, "layers": 9, "dur": 0.26, "draw": 0.06,
+			"out_dur": 0.15, "out": "fade", "spin": 2.2, "intensity": 1.06})
 	else:
 		for i in 3:
 			add({"pos": P + D * (0.35 + i * 0.7), "normal": D, "radius": [1.15, 0.8, 0.52][i], "color": col,
