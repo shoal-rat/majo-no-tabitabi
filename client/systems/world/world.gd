@@ -1911,52 +1911,75 @@ func _load_instances(key: String) -> void:
 		# the places' site trees: their leaf tints, which the bake drops (Look.site_tree_tints → instance custom)
 		if str(b.proto).begins_with("im_siteTree_") and _look_cls and _look_cls.has_method("site_tree_tints"):
 			buf = _look_cls.site_tree_tints(buf, stride)
-		var vis := _range_for(str(b.proto))
-		var far: MultiMeshInstance3D = canopy.add(holder, _protos.get(str(b.proto), {}), buf, count, vis, float(R.cast_tree))
-		for part in _proto(str(b.proto)):
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = true
-			mm.use_custom_data = true
-			mm.mesh = part[0]
-			mm.instance_count = count
-			mm.buffer = buf
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.name = str(b.proto)
-			if str(b.proto).begins_with("flora_") or str(b.proto).begins_with("im_siteTree_"):
-				mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
-			# Logs, stumps and tiny mushrooms have vertex pigments but
-			# no web material id. The default GLB material loses those.
-			if int(part[1]) >= 0 or (b.get("kind", "") == "flora" and part[4] != ""):
-				var ck := _cast_kind(str(b.proto))
-				mmi.material_override = _inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck)
-				mmi.set_meta("wm", [int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck])
-			if not _src_looks.is_empty():
-				mmi.set_meta("mesh", part[0])
-				_src_look(mmi)
-			_src_material(mmi)
-			mmi.visibility_range_end = vis
-			mmi.visibility_range_end_margin = vis * 0.08
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			holder.add_child(mmi)
-			if far:
-				mmi.visibility_parent = mmi.get_path_to(far)
-				mmi.visibility_range_end = far.visibility_range_begin + 54.0
-				mmi.visibility_range_end_margin = 0.0
-				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-			box = mmi.get_aabb() if box.size == Vector3.ZERO else box.merge(mmi.get_aabb())
-			_cast_block(mmi)
-			if stride == 20:
-				botany.index_block(key, str(b.proto), part, mmi, buf, _protos)
-			if _protos.get(str(b.proto), {}).has("source"):   # set_fade re-reads the baked block (never the GPU's copy)
-				mmi.set_meta("bake", [file, off, int(b.count) * stride * 4, key])
-				if not _fades.is_empty():
-					_fade_mmi(mmi)
+		var groups := []
+		if count >= TreeBlocks.MIN_TREES and count == int(b.count) and stride == 20 and b.get("kind") == "flora" \
+				and _cast_kind(str(b.proto)) == 1 and not _protos.get(str(b.proto), {}).has("source"):
+			groups = TreeBlocks.split(buf)
+		if groups.is_empty():
+			box = _add_block(holder, key, b, buf, stride, file, box)
+		else:
+			for group in groups:
+				box = _add_block(holder, key, b, group[0], stride, file, box, group[1])
 	# _cast_view's test box: every instance's 32 m flora chunk (cast_gate) lies within one chunk + pad of its origin
 	_cast_boxes[key] = box.grow(CAST_CHUNK + CAST_PAD)
 	_cast_at = Vector3.INF
 	_stats.inst_loads += 1
+
+
+const TreeBlocks := preload("res://systems/world/tree_blocks.gd")
+
+
+func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Array, stride: int,
+		file: String, box: AABB, ids := PackedInt32Array()) -> AABB:
+	var count := buf.size() / stride
+	var vis := _range_for(str(b.proto))
+	var far: MultiMeshInstance3D = canopy.add(holder, _protos.get(str(b.proto), {}), buf, count, vis, float(R.cast_tree))
+	if far:
+		far.set_meta("canopy_proto", str(b.proto))
+		TreeBlocks.tag(far, ids, int(b.count))
+	for part in _proto(str(b.proto)):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = part[0]
+		mm.instance_count = count
+		mm.buffer = buf
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.name = str(b.proto)
+		mmi.set_meta("proto", str(b.proto))
+		TreeBlocks.tag(mmi, ids, int(b.count))
+		if str(b.proto).begins_with("flora_") or str(b.proto).begins_with("im_siteTree_"):
+			mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
+		# Logs, stumps and tiny mushrooms have vertex pigments but
+		# no web material id. The default GLB material loses those.
+		if int(part[1]) >= 0 or (b.get("kind", "") == "flora" and part[4] != ""):
+			var ck := _cast_kind(str(b.proto))
+			mmi.material_override = _inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck)
+			mmi.set_meta("wm", [int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck])
+		if not _src_looks.is_empty():
+			mmi.set_meta("mesh", part[0])
+			_src_look(mmi)
+		_src_material(mmi)
+		mmi.visibility_range_end = vis
+		mmi.visibility_range_end_margin = vis * 0.08
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		holder.add_child(mmi)
+		if far:
+			mmi.visibility_parent = mmi.get_path_to(far)
+			mmi.visibility_range_end = far.visibility_range_begin + 54.0
+			mmi.visibility_range_end_margin = 0.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		box = mmi.get_aabb() if box.size == Vector3.ZERO else box.merge(mmi.get_aabb())
+		_cast_block(mmi)
+		if stride == 20:
+			botany.index_block(key, str(b.proto), part, mmi, buf, _protos)
+		if _protos.get(str(b.proto), {}).has("source"):   # set_fade re-reads the baked block (never the GPU's copy)
+			mmi.set_meta("bake", [file, int(b.offset), int(b.count) * stride * 4, key])
+			if not _fades.is_empty():
+				_fade_mmi(mmi)
+	return box
 
 
 func _drop_instances(key: String) -> void:
@@ -1985,7 +2008,7 @@ func set_source_material(source: String, m: Material) -> void:
 		var h = _instances[key]
 		if h is Node3D:
 			for c in h.get_children():
-				if c is MultiMeshInstance3D and str(_protos.get(String(c.name), {}).get("source", "")) == source:
+				if c is MultiMeshInstance3D and str(_protos.get(_block_id(c), {}).get("source", "")) == source:
 					if m == null:
 						c.material_override = _own_material(c)
 					else:
@@ -2011,7 +2034,7 @@ func set_source_look(source: String, mesh: Mesh, m: Material = null, shadow := t
 		var h = _instances[key]
 		if h is Node3D:
 			for c in h.get_children():
-				if c is MultiMeshInstance3D and str(_protos.get(String(c.name), {}).get("source", "")) == source:
+				if c is MultiMeshInstance3D and str(_protos.get(_block_id(c), {}).get("source", "")) == source:
 					if not c.has_meta("mesh"):
 						c.set_meta("mesh", c.multimesh.mesh)
 					_src_look(c)
@@ -2022,9 +2045,15 @@ func source_look(source: String) -> Array:
 	return _src_looks.get(source, [])
 
 
+## Multiple parts and sectors share their prototype but not their node
+## names. Godot renames same-name siblings as soon as they enter the tree.
+static func _block_id(mmi: MultiMeshInstance3D) -> String:
+	return str(mmi.get_meta("proto", mmi.name))
+
+
 ## The source's look on one block (or the baked mesh back): mesh, shadow and its own material; _src_material follows.
 func _src_look(mmi: MultiMeshInstance3D) -> void:
-	var lk = _src_looks.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var lk = _src_looks.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	mmi.multimesh.mesh = lk[0] if lk != null else mmi.get_meta("mesh", mmi.multimesh.mesh)
 	if mmi.multimesh.mesh != null and (mmi.multimesh.mesh.has_meta("horizon_mesh") or mmi.is_inside_tree()):
 		_distance_mesh.bind(mmi)
@@ -2036,7 +2065,7 @@ func _src_look(mmi: MultiMeshInstance3D) -> void:
 ## An instance block's own material: the source's look (set_source_look), else its "wm" row's instanced material, or
 ## null when the bake gave it none.
 func _own_material(mmi: MultiMeshInstance3D) -> Material:
-	var lk = _src_looks.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var lk = _src_looks.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	if lk != null and lk[1] != null:
 		return lk[1]
 	if not mmi.has_meta("wm"):
@@ -2070,10 +2099,10 @@ func _cast_kind(proto: String) -> int:
 ## rock block also while _cast_view finds its whole chunk out of reach or out of the view. Inside, the shader gate
 ## (render/cast_gate.gdshaderinc) keeps the instances the web would pack.
 func _cast_block(mmi: MultiMeshInstance3D) -> void:
-	if String(mmi.name).begins_with("canopy_"):
+	if mmi.has_meta("canopy_proto") or String(mmi.name).begins_with("canopy_"):
 		return
-	var lk = _src_looks.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
-	var k := _cast_kind(String(mmi.name))
+	var lk = _src_looks.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
+	var k := _cast_kind(_block_id(mmi))
 	var h := mmi.get_parent()
 	var on := (lk == null or bool(lk[2])) and (not cast_gate or (k >= 0 and (k == 0 or h == null or bool(h.get_meta("cast", true)))))
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2158,7 +2187,7 @@ static func _cast_box_out(b: AABB, q: Vector4) -> bool:
 func _src_material(mmi: MultiMeshInstance3D) -> void:
 	if _src_mats.is_empty():
 		return
-	var m = _src_mats.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var m = _src_mats.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	if m != null:
 		mmi.material_override = m
 
@@ -2173,7 +2202,7 @@ func set_fade(source: String, k: float, how: Dictionary = {}) -> void:
 		var h = _instances[key]
 		if h is Node3D:
 			for c in h.get_children():
-				if c is MultiMeshInstance3D and str(_protos.get(String(c.name), {}).get("source", "")) == source:
+				if c is MultiMeshInstance3D and str(_protos.get(_block_id(c), {}).get("source", "")) == source:
 					_fade_mmi(c)
 	if k <= 0.0:
 		_fades.erase(source)
@@ -2184,7 +2213,7 @@ func fade_of(source: String) -> float:
 
 
 func _fade_mmi(mmi: MultiMeshInstance3D) -> void:
-	var f = _fades.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var f = _fades.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	var mm := mmi.multimesh
 	var src = mmi.get_meta("bake", null)
 	var k: float = f[0] if f != null else 0.0
@@ -2195,8 +2224,8 @@ func _fade_mmi(mmi: MultiMeshInstance3D) -> void:
 		return
 	fa.seek(int(src[1]))
 	var base := fa.get_buffer(int(src[2])).to_float32_array()
-	if src.size() > 3 and (_fix.has(str(src[3])) or _fit.has(String(mmi.name)) or (_mp and _mp.touches(str(src[3])))):
-		base = fix_block(str(src[3]), String(mmi.name), base, 20)
+	if src.size() > 3 and (_fix.has(str(src[3])) or _fit.has(_block_id(mmi)) or (_mp and _mp.touches(str(src[3])))):
+		base = fix_block(str(src[3]), _block_id(mmi), base, 20)
 	mmi.set_meta("fade_k", k)
 	if k <= 0.0 or base.size() < mm.instance_count * 20:
 		mm.buffer = base

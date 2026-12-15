@@ -6,6 +6,17 @@ The art direction borrows the separation of near foliage from distant tree group
 a shared impact in [elemental reaction gameplay](https://gurugamer.com/mobile-games/genshin-impact-elemental-reactions-tier-list-18393).
 The meshes, materials and timing here come from the client bake, the existing spell book and new procedural geometry.
 
+## Forest draw distance
+
+Large tree groups (120 or more in one 256 m tile) are partitioned into at
+most sixteen small spatial batches in `tree_blocks.gd`. The two levels of every
+tree share the same ordered placement indices. The simulation, collision and
+saved record keep the original ID. Craft maps it to the correct visible slot,
+including the distant crown when a tree falls, chars or rewinds. Only the
+original mesh parts attach to the falling pivot. The cast gate and source
+lookups use retained prototype IDs even when Godot renames sibling nodes.
+`test_tree_blocks.gd` covers the mapping, vertex data and real streamed forest.
+
 ## World
 
 See [Close foliage and meadow contact](botany.md) for the near plants, branch geometry and foot response.

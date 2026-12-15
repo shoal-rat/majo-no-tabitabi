@@ -287,10 +287,14 @@ func _holder(key: String) -> Node:
 	return W.root.get_node_or_null("inst_" + key) if W and "root" in W and W.root else null
 
 
+const TreeBlocks := preload("res://systems/world/tree_blocks.gd")
+
+
 ## Every MultiMeshInstance of the chunk that draws tree t (its proto parts and the close-up detail parts):
 ## [[mmi, index, original transform, colour, custom], ...]. Matched by the world's own proto meshes and the block's
-## instance count (one block per proto and chunk), so it works whatever the renderer keeps.
-func _mmis(t: Dictionary) -> Array:
+## original stream index. A canopy proxy is hidden and retinted with its
+## trunk but never attached to the falling pivot as a second tree.
+func _mmis(t: Dictionary, include_canopy := false) -> Array:
 	var out := []
 	var h := _holder(t.key)
 	if h == null:
@@ -304,10 +308,14 @@ func _mmis(t: Dictionary) -> Array:
 		var mm: MultiMesh = (c as MultiMeshInstance3D).multimesh
 		if mm == null:
 			continue
-		if mm.instance_count == int(t.count) and main.has(mm.mesh):
-			out.append([c, int(t.i), t.xf, t.col, t.cus])
-		elif det != null and mm.instance_count == int(det[2]) and dm.has(mm.mesh):
-			out.append([c, int(det[1]), det[3], det[4], det[5]])
+		if main.has(mm.mesh) or (include_canopy and c.get_meta("canopy_proto", "") == t.proto):
+			var i := TreeBlocks.slot(c, int(t.count), int(t.i))
+			if i >= 0:
+				out.append([c, i, t.xf, t.col, t.cus])
+		elif det != null and dm.has(mm.mesh):
+			var i := TreeBlocks.slot(c, int(det[2]), int(det[1]))
+			if i >= 0:
+				out.append([c, i, det[3], det[4], det[5]])
 	return out
 
 
@@ -322,7 +330,7 @@ func _meshes(pid: String) -> Array:
 func _hide(t: Dictionary, on: bool) -> void:
 	if W and "botany" in W:
 		W.botany.invalidate()
-	for it in _mmis(t):
+	for it in _mmis(t, true):
 		var mm: MultiMesh = it[0].multimesh
 		var xf: Transform3D = it[2]
 		mm.set_instance_transform(it[1], Transform3D(Basis().scaled(Vector3.ONE * 1e-4), xf.origin) if on else xf)
@@ -332,7 +340,7 @@ func _hide(t: Dictionary, on: bool) -> void:
 func _tint_k(t: Dictionary, k: float) -> void:
 	if W and "botany" in W:
 		W.botany.invalidate()
-	for it in _mmis(t):
+	for it in _mmis(t, true):
 		var mm: MultiMesh = it[0].multimesh
 		var cu := _char_k(it[3], it[4], k)
 		if mm.use_colors:
