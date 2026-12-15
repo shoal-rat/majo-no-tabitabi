@@ -104,6 +104,47 @@ func _tray(t) -> void:
 		"carrying releases both arms and feet for a conversation")
 
 
+func _doorway(t) -> void:
+	# Outside the inn, around the corner, and at the bend behind the books.
+	for view in [Vector4(-2119.22, -500.67, 354.6, -18.8), Vector4(-2107.99, -503.24, 32.2, -13.2),
+			Vector4(-2106.76, -557.23, -89.6, 9.9)]:
+		p.teleport(Vector3(view.x, 30.06, view.y))
+		cam.yaw = deg_to_rad(view.z)
+		cam.pitch = deg_to_rad(view.w)
+		cam.snap()
+		await t.frames(32)
+		var first: Vector3 = g.camera.global_position
+		var lateral := Vector3(cos(cam.yaw), 0, -sin(cam.yaw))
+		var face: Vector3 = p.visual_pos + Vector3.UP * 1.41
+		print("[lane] view ", view, " arm ", cam.dist, " side ", cam._corner)
+		t.ok(first.distance_to(face) > 1.74, "pull around a post instead of losing the traveller")
+		for dx in [0.0, 0.32, -0.32]:
+			t.ok(p.ray(face + lateral * dx, first, false).is_empty(), "the post clears the head and shoulders")
+		await t.frames(16)
+		t.ok(first.distance_to(g.camera.global_position) < 0.035, "holding still does not switch shoulders")
+		t.ok(absf(cam.yaw - deg_to_rad(view.z)) < 0.001 and absf(cam.pitch - deg_to_rad(view.w)) < 0.001,
+			"the sight direction remains under player control")
+	p.teleport(Vector3(-2117.54, 30.41, -500.52))
+	cam.yaw = deg_to_rad(-2.9)
+	cam.pitch = deg_to_rad(-17.4)
+	cam.snap()
+	await t.frames(29)
+	t.ok(cam.dist < 0.66 and cam._corner == 0, "no path behind a solid wall")
+	inp.sim_move(0, 1)
+	var clear := true
+	var span := 0.0
+	for i in 60:
+		await t.process_frame
+		if p.pos.z < -502.53 or i == 58:
+			span = cam.dist
+			break
+		clear = clear and p.ray(p.visual_pos + Vector3.UP * 1.41, g.camera.global_position, false).is_empty()
+	inp.sim_move(0, 0)
+	await t.frames(12)
+	print("[lane] away from wall ", p.pos, " recovered ", span)
+	t.ok(clear and span > 1.09 and cam.dist > 1.64, "coming off the wall recovers a clear view within two steps")
+
+
 func run(t) -> void:
 	await t.boot()
 	g = t.root.get_node("G")
@@ -131,6 +172,7 @@ func run(t) -> void:
 	g.sys("world").settle(street.SHOP + Vector3.UP * 2.0)
 	inp.sim_release_all()
 	await _counter(t)
+	await _doorway(t)
 	await _solids(t)
 	await _tray(t)
 	inp.sim_release_all()

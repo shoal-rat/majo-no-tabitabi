@@ -128,7 +128,12 @@ look, zoom and spell ray stay live throughout. Flight and an active lock keep th
 
 The world streams around this camera, and `snap()` takes effect on the camera's next frame.
 A 0.24 m lens sphere sweeps from the head to the shoulder and then to the desired distance against layer 1.
-Recovery is gradual (2.6/s, 4/s on the broom). A final sweep starts inside the actual capsule so pivot lag,
+Recovery is gradual (2.6/s, 4/s on the broom). After a close squeeze on foot, recover the first
+two metres more quickly (up to 9.4/s) so she can see herself step away. In a free orbit, if
+a column or a doorpost forces the arm below 1.47 m, test a sideways step to either shoulder.
+Check both swept legs, the face, the chest and the width of the brim before accepting the view.
+Keep a small preference for the current side while moving. Leave aim, lock, dialogue and flight alone.
+A final sweep starts inside the actual capsule so pivot lag,
 the floor clamp and shake cannot push the eye past a close wall. There is no minimum pull-in distance.
 On foot, when a parapet catches that sweep but leaves the shoulder clear, verify both the
 way up to eye height and the full route from there to the camera. A wall still cuts the view short.

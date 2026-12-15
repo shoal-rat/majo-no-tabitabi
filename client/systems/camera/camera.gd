@@ -32,6 +32,8 @@ const NEAR_CAST := 0.45   # her and the cast (cel): the hat brim or a passer-by 
 const LENS_FLORA := 0.55
 const LENS_SOLID := 0.35
 const LENS_CAST := 0.3
+const PEEK := 1.16
+const PEEK_DEPTH := 2.24
 ## Lock-on never tilts the look more than this above level (rad): a rider high overhead is framed by craning up and
 ## back, not by aiming at the sky.
 const LOCK_TILT := 0.3
@@ -52,6 +54,9 @@ var rig = null                 # trailer takes (tools/trailer/rig.gd): Callable(
 var _pivot := Vector3.ZERO
 var _look := Vector3.ZERO
 var _under_lip := 0.0
+var _corner := 0.0
+var _corner_want := 0.0
+var _corner_check := 0.0
 var _snap := true
 var _fov_kick := 0.0
 var _fov := 60.0
@@ -207,6 +212,9 @@ func angle(at: Vector3, o := {}) -> void:
 
 func snap() -> void:
 	_under_lip = 0.0
+	_corner = 0.0
+	_corner_want = 0.0
+	_corner_check = 0.0
 	_snap = true
 
 
@@ -363,6 +371,49 @@ func _safe_follow(origin: Vector3, eye: Vector3) -> Vector3:
 	if bound < 0.0:
 		bound = _ray(origin, direction, length + LENS_R, _ex) - LENS_R
 	return origin + direction * clampf(bound, 0.0, length)
+
+
+## In a recessed doorway the normal arm may run straight into a post.
+## Ease sideways along the clear side of the jamb. The lens still has to
+## fit through both legs and see her face and chest at the final position.
+func _visible_across(support: Vector3, eye: Vector3) -> bool:
+	var d := eye - support
+	var l := d.length()
+	return l < 0.001 or _ray(support, d / l, l, _ex) >= l
+
+
+func _clear_corner(origin: Vector3, eye: Vector3, lateral: Vector3) -> bool:
+	var face := origin + Vector3.UP * 0.25
+	return _visible_across(face, eye) and _visible_across(origin - Vector3.UP * 0.13, eye) \
+			and _visible_across(face + lateral * 0.35, eye) and _visible_across(face - lateral * 0.35, eye)
+
+
+func _corner_arm(origin: Vector3, normal: Vector3, dir: Vector3, free: float, want: float, dt: float) -> Vector3:
+	var lateral := Vector3(cos(_chase_yaw), 0, -sin(_chase_yaw))
+	_corner_check -= dt
+	if free >= 2.04:
+		_corner_want = 0.0
+	elif _corner_check <= 0.0 and (free < 1.47 or _corner_want != 0.0):
+		_corner_check = 0.085
+		var choice := 0.0
+		var score := maxf(1.37, free + 0.42)
+		var high := origin + Vector3.UP * 0.26
+		var reach := minf(want, PEEK_DEPTH)
+		for i in 2:
+			var side := PEEK if i == 0 else -PEEK
+			var joint := _safe_follow(origin, high + lateral * side)
+			var eye := _safe_follow(joint, joint + dir * reach)
+			var span := (eye - joint).dot(dir)
+			var value := span + (0.49 if _corner_want == side else 0.0)
+			if span > 1.32 and value > score and _clear_corner(origin, eye, lateral):
+				choice = side
+				score = value
+		_corner_want = choice
+	_corner = _corner_want if _snap else move_toward(_corner, _corner_want, dt * 5.9)
+	if _corner == 0.0:
+		return normal
+	var aim := origin + Vector3.UP * 0.26 + lateral * (PEEK if _corner > 0 else -PEEK)
+	return _safe_follow(origin, normal.lerp(aim, absf(_corner) / PEEK))
 
 
 ## The ordinary sweep pulls in along the orbit arm. At an overhang it
@@ -607,12 +658,25 @@ func _process(rdt: float) -> void:
 	if free < 0.0:
 		free = _ray(base, dir, want + 0.4, _ex) - 0.35
 	free = clampf(free, 0.0, want)
+	var on_foot: bool = foot_view > 0 and P.grounded and _cine == null and _release_t <= 0.0 \
+			and not aiming and shoulder < 0.15 and pitch < 0.25 and pitch > -0.64
+	if on_foot and (free < 1.47 or _corner != 0.0 or _corner_want != 0.0):
+		base = _corner_arm(P.pos + Vector3.UP * 1.16, base, dir, free, want, rdt)
+		if _corner != 0.0:
+			free = _safe_follow(base, base + dir * minf(PEEK_DEPTH, want)).distance_to(base)
+	else:
+		_corner = 0.0
+		_corner_want = 0.0
+		_corner_check = 0.0
 	if _snap:
 		dist = free
 	elif free < dist:
 		dist = minf(_damp(dist, free, 30.0, rdt), free + LENS_LAG)
 	else:
-		dist = _damp(dist, free, 4.0 if on_broom else 2.6, rdt)
+		var gain := 4.0 if on_broom else 2.6
+		if on_foot and dist < 2.24:
+			gain = lerpf(9.4, gain, smoothstep(1.12, 2.24, dist))
+		dist = _damp(dist, free, gain, rdt)
 	var pos := base + dir * dist
 	# never inside the ground (or under the water surface when swimming / flying over water)
 	var gy: float = _floor_at(P, pos.x, pos.z, pos.y + 0.3)
@@ -695,6 +759,11 @@ func _process(rdt: float) -> void:
 					and _safe_follow(eyes, orbit).distance_squared_to(orbit) < 0.00001:
 				origin = eyes
 				pos = orbit
+		if _corner != 0.0 and pos.distance_squared_to(orbit) > 0.001 \
+				and _clear_corner(P.pos + Vector3.UP * 1.16, orbit, Vector3(cos(yaw), 0, -sin(yaw))) \
+				and _safe_follow(base, orbit).distance_squared_to(orbit) < 0.00001:
+			origin = base
+			pos = orbit
 		if on_broom and tpos == null and _release_t <= 0.0:
 			pos = _under_eave(origin, orbit, pos, rdt)
 		else:
