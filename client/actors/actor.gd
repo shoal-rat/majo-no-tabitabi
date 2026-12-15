@@ -165,6 +165,7 @@ static func clips() -> Dictionary:
 	return CLIPS
 
 
+const Clearance := preload("res://actors/clearance.gd")
 const GarmentFit := preload("res://actors/garment_fit.gd")
 const Lap := preload("res://actors/lap_drape.gd")
 
@@ -261,7 +262,8 @@ func _build(m: Node3D) -> void:
 	if skeleton == null:
 		return
 	_hips_k = ClipLib.hips_height(asset_id) / ClipLib.LIB_HIPS
-	for mi in m.find_children("*", "MeshInstance3D", true, false):
+	var meshes := m.find_children("*", "MeshInstance3D", true, false)
+	for mi in meshes:
 		var mm := mi as MeshInstance3D
 		if mm.mesh and mm.mesh.get_blend_shape_count() >= 5 and _face_mesh == null:
 			_face_mesh = mm
@@ -272,7 +274,8 @@ func _build(m: Node3D) -> void:
 		_face_w[f] = 0.0
 		_face_t[f] = 0.0
 		_face_k[f] = 8.0
-	_drape_long_cloth()
+	var cut := Clearance.find(asset_id, skeleton, meshes, ActorPose.ENV_NB * ActorPose.ENV_NS)
+	_drape_long_cloth(cut)
 	for mi in _cloth_mis:
 		if mi.mesh.get_blend_shape_count() == 2 and mi.mesh.get_blend_shape_name(1) == &"wallFold":
 			_climb_panels.append(mi)
@@ -284,9 +287,15 @@ func _build(m: Node3D) -> void:
 	tree.active = true
 	pose = ActorPose.new()
 	pose.name = "pose"
-	pose.hat = _hat_brim()
+	pose.hat = cut.hat if cut else _hat_brim()
 	skeleton.add_child(pose)
-	_hand_envelope()
+	if cut:
+		pose.body_env = cut.reach
+		pose.body_rest = cut.rest
+		pose.arm_r = cut.arm
+		pose.cuff_r = cut.cuff
+	else:
+		_hand_envelope()
 	_springs()
 	for g in GAITS:
 		_gait_v[g] = float(clips().get(g, {}).get("v", 0.0)) * _hips_k
@@ -408,7 +417,9 @@ static func cloth_chains(sk: Skeleton3D, tails := true) -> Array[PackedInt32Arra
 const CLOTH_SKIN := &"cloth_skin"   # meta on the source mesh: its re-skinned ArrayMesh, or false (leave it)
 var _cloth_mis: Array[MeshInstance3D] = []   # her skirt / coat meshes (re-skinned onto the cloth chains)
 
-func _drape_long_cloth() -> void:
+func _drape_long_cloth(cut: Dictionary = {}) -> void:
+	if cut and cut.panels.is_empty():
+		return
 	var hips := skeleton.find_bone("J_Bip_C_Hips")
 	if hips < 0:
 		return
@@ -435,6 +446,8 @@ func _drape_long_cloth() -> void:
 		var mm := mi as MeshInstance3D
 		if mm.skin == null or mm.mesh == null or not (mm.mesh is ArrayMesh) or mm == _face_mesh:
 			continue
+		if cut and not cut.panels.has(str(mm.name)):
+			continue
 		if mm.mesh.has_meta(CLOTH_SKIN):
 			if mm.mesh.get_meta(CLOTH_SKIN) is ArrayMesh:
 				mm.mesh = mm.mesh.get_meta(CLOTH_SKIN)
@@ -449,7 +462,7 @@ func _drape_long_cloth() -> void:
 			bone_of.append(b)
 		var long := chains.size() >= 6 and mm.mesh.get_aabb().position.y < hp.y - 0.35 and _hips_only(mm, hips)
 		var out: ArrayMesh = null
-		if long or _on_chains(mm, of, bone_of):
+		if cut or long or _on_chains(mm, of, bone_of):
 			out = ArrayMesh.new()
 			for k in mm.mesh.get_blend_shape_count():
 				out.add_blend_shape(mm.mesh.get_blend_shape_name(k))

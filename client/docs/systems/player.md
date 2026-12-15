@@ -392,6 +392,24 @@ roots over the shaft are lifted 0.07 m over its axis and UNDER / SIDE first bone
 0.045 m cloth margin) is turned past it to its role's side. The broom sits 12 mm lower than her seated contact
 points (`Broom.SEAT`): the skirt she sits on.
 
+### Preparing clearance
+
+The quick path in `actors/clearance.gd` supplies the 19 × 16 hand grids (free and held),
+upper arm, forearm and cuff radii, hat rim, and names of the panels that actually need cloth
+skinning. It is keyed by actor, fitted surface layout, bone names, hierarchy, local rest
+matrices and skin bind order. Only three models have such panels. The apprentice has distinct
+measurements at Low. Changes to the rig, a missing file or a bad checksum select the live scan.
+Spring response, hand solving and the seat pose still run on the current pose at runtime.
+
+After fitting or reimporting an actor, regenerate from client/ with the same assets as the light
+bake. The check recomputes the data without using it and compares the final skinned positions,
+binds and weights, including reorders that leave bounds and counts unchanged. Both commands are headless.
+
+```sh
+tools/godot.sh --headless --path . -s res://tools/look/bake_clearance.gd -- --nosave --write-clearance
+tools/godot.sh --headless --path . -s res://tools/look/bake_clearance.gd -- --nosave --check-clearance
+```
+
 **Hands off the body and the brim** (`ActorPose`, every actor near the camera, standing or walking): the shared clips
 put hands inside these bodies (Huff's hands on the hips in the coat, her hands crossed in front through each other and
 the wand through the skirt, folded arms into the other sleeve, gestures). `Actor._hand_envelope` keeps the rest shape
