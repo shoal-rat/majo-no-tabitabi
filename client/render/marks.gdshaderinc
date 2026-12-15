@@ -22,7 +22,9 @@ vec4 mv_marks_at(vec2 mk_xz) {
 // ---- grass (web grass.js gGround / gBend / vGCol) ----------------------------------------------------------------------
 // blades over a burn: none until it has faded below 0.58 (~2.5 min), then they grow back from its edge (~6 min)
 float mv_marks_keep(vec4 mk_m) {
-	return 1.0 - smoothstep(0.0, 0.58, mk_m.r);
+	// The dry grass lattice can only root on the old ground. A restored
+	// burn can regrow, but bare crater soil must first be levelled.
+	return (1.0 - smoothstep(0.0, 0.58, mk_m.r)) * (1.0 - smoothstep(.036,.16,mk_m.a));
 }
 
 // wet ground: the grass's ground colour darker and cooler

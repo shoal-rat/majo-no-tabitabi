@@ -1,135 +1,128 @@
-// The fx kit's ground marks (web src/fx/kit.js `mark`, drawn as fx/shapes.js discs): a flat disc on the ground plane
-// under it, one MultiMesh (systems/marks/stains.gd). Instance basis: Y = the plane's normal, turned by a random start
-// angle; origin = the plane at the centre + 0.03 m. CUSTOM = radius m, kind, birth s, life s; COLOR.r = seed,
-// COLOR.g = the noise's tiles round the disc. Mesh: a (u, v) grid, u round the disc, v out from the centre.
-// Life (web shapes.js): the size grows over 1 - (1 - t)³, the erosion threshold runs over t and eats the noise away
-// from the rim inward; the eroded edges take colour B (the rim), the body A, the deep inside A x core. Smoke kinds
-// (scorch, crack) are lit by the web's fx ambient (hemisphere x .55 + sun x .32); output premultiplied, no additive.
+// The same world lattice and diagonal as near terrain. No tiling in
+// polar space, which gave a scorch three identical pinwheel lobes.
+// Both erosion and the initial heat follow game time.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-
+#include "res://render/colour_space.gdshaderinc"
 global uniform vec3 mv_hemi_sky;
 global uniform vec3 mv_sun_col;
+uniform sampler2D bed : filter_nearest, repeat_disable;
 uniform float now = 0.0;
+varying vec2 root;
+varying vec2 grain;
+varying flat vec4 phase; // relative age, erode, growth, kind
 
-varying vec4 v_q;      // u, v, alive, kind
-varying float v_e;     // erosion threshold
-varying vec2 v_tex;    // the noise's coordinates (web vTex)
+// Scorch, frost, wet and impact cracks.
+const vec2 RANGE[4] = {vec2(.12,.95),vec2(.18,.95),vec2(.18,.95),vec2(.55,.98)};
+const float START[4] = { .6, .25, .4, .5 };
 
-// kind: 0 scorch, 1 frost, 2 wet, 3 crack (web kit.mark)
-const vec3 COL_A[4] = { vec3(0.0080, 0.0060, 0.0052), vec3(0.3916, 0.6867, 0.9047), vec3(0.0123, 0.0437, 0.0844),
-	vec3(0.0070, 0.0048, 0.0037) };   // 0x161210 · 0xa8d8f4 · 0x1d3b52 · 0x140f0c
-const vec3 COL_B[4] = { vec3(0.0423, 0.0262, 0.0176), vec3(1.0), vec3(0.3467, 0.7454, 1.0),
-	vec3(0.0232, 0.0144, 0.0097) };   // 0x3a2d24 · 0xffffff · 0x9fe0ff · 0x2a2019
-const vec2 GROW[4] = { vec2(0.6, 1.0), vec2(0.25, 1.0), vec2(0.4, 1.0), vec2(0.5, 1.0) };
-const vec2 ERODE[4] = { vec2(0.12, 0.95), vec2(0.18, 0.95), vec2(0.18, 0.95), vec2(0.55, 0.98) };
-const float TILE_V[4] = { 1.0, 0.7, 1.0, 1.0 };
-const vec4 LOOK[4] = { vec4(0.85, 0.05, 0.6, 1.0), vec4(0.45, 0.05, 1.0, 1.1), vec4(0.45, 0.04, 1.0, 0.9),
-	vec4(1.0, 0.03, 1.0, 1.0) };      // body alpha, soft, core, intensity
-
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+float hash(vec2 p) {
+	vec3 v = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+	v += dot(v,v.yzx + 33.33);
+	return fract((v.x+v.y)*v.z);
 }
 
-// value noise periodic in (px, py) lattice cells (web makeNoiseTexture vnoise)
-float vnp(vec2 p, vec2 per, float s) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	vec2 i0 = mod(i, per), i1 = mod(i + 1.0, per);
-	return mix(mix(h21(i0 + s), h21(vec2(i1.x, i0.y) + s), f.x), mix(h21(vec2(i0.x, i1.y) + s), h21(i1 + s), f.x), f.y);
+float fleck(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p-i;
+	f = f*f*(3.0-2.0*f);
+	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
 
-float fbm(vec2 uv, vec2 per, float s, int oct) {
-	vec2 p = uv * per;
-	float sum = 0.0, a = 0.5, nrm = 0.0;
-	for (int o = 0; o < oct; o++) {
-		sum += a * vnp(p, per, s + float(o) * 17.0);
-		nrm += a;
-		a *= 0.5;
-		p *= 2.0;
-		per *= 2.0;
-	}
-	return sum / nrm;
-}
-
-// web texture R: billows (puffy, contrasty): fbm(u, v, 4, 4) sharpened, a finer fbm shifting it
-float billow(vec2 uv) {
-	vec2 q = fract(uv);
-	return smoothstep(0.28, 0.78, fbm(q, vec2(4.0), 1.0, 4) + 0.18 * (fbm(q, vec2(8.0), 5.0, 2) - 0.5));
-}
-
-// web texture G: streaks running along v, fbm(u, v, 18, 2) sharpened
-float streaks(vec2 uv) {
-	return smoothstep(0.3, 0.8, fbm(fract(uv), vec2(18.0, 2.0), 9.0, 3));
-}
-
-// web texture B: cells, periodic 7 x 7 Worley: bright bodies, dark seams
-float cells(vec2 uv) {
-	vec2 p = fract(uv) * 7.0;
-	vec2 c = floor(p);
-	float f1 = 9.0, f2 = 9.0;
-	for (int j = -1; j <= 1; j++) {
-		for (int i = -1; i <= 1; i++) {
-			vec2 q = c + vec2(float(i), float(j));
-			vec2 w = mod(q, 7.0);
-			vec2 pt = q + 0.15 + 0.7 * vec2(h21(w + 91.0), h21(w + 92.0));
-			float d = length(p - pt);
-			if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+// Keep only the separations between nearest neighbours.
+float crack(vec2 p) {
+	vec2 base = floor(p);
+	vec2 f = p - base;
+	float a = 9.;
+	float b = 9.;
+	for (int j=-1;j<=1;j++){
+		for (int i=-1;i<=1;i++){
+			vec2 off = vec2(float(i),float(j));
+			vec2 q = base+off;
+			vec2 d = off+.12+.76*vec2(hash(q),hash(q+17.))-f;
+			float k = dot(d,d);
+			b = min(b,max(a,k));
+			a = min(a,k);
 		}
 	}
-	return smoothstep(0.0, 0.28, f2 - f1) * (0.75 + 0.25 * vnp(fract(uv) * 8.0, vec2(8.0), 13.0));
+	return sqrt(b)-sqrt(a);
 }
 
 void vertex() {
 	vec4 cu = INSTANCE_CUSTOM;
-	float age = now - cu.z;
-	float dur = cu.w;
-	int k = clamp(int(cu.y + 0.5), 0, 3);
-	float u = UV.x, v = UV.y;
-	v_q = vec4(u, v, 0.0, float(k));
-	v_e = 2.0;
-	v_tex = vec2(0.0);
-	if (age >= 0.0 && age < dur && dur > 0.0) {
-		float t = age / dur;
-		float g = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
-		float s = mix(GROW[k].x, GROW[k].y, g);
-		float a = u * TAU;
-		VERTEX = vec3(cos(a), 0.0, sin(a)) * (cu.x * v * s) + vec3(0.0, 0.04, 0.0);
-		v_e = mix(ERODE[k].x, ERODE[k].y, t);
-		v_tex = vec2(u * COLOR.g, v * TILE_V[k]) + COLOR.r * 7.13;
-		v_q.z = 1.0;
+	float age = now-cu.z;
+	root = vec2(2.);
+	grain = vec2(0.);
+	phase = vec4(1.,1.,1.,0.);
+	if (age>=0. && age<cu.w && cu.x>.0) {
+		ivec2 dims = textureSize(bed,0);
+		float t = clamp(age/cu.w,0.,1.);
+		int k = clamp(int(cu.y+.5),0,3);
+		float g = 1.-(1.-t)*(1.-t)*(1.-t);
+		float h = ceil(cu.x*.5+.5);
+		vec2 sample_offset = clamp(VERTEX.xz,vec2(-h),vec2(h));
+		ivec2 uv = ivec2(sample_offset) + ivec2(dims.x/2);
+		uv.y += INSTANCE_ID*dims.x;
+		float y = texelFetch(bed,uv,0).r;
+		vec2 pivot = MODEL_MATRIX[3].xz;
+		vec2 delta = floor(pivot*.5+.5)*2.-pivot + sample_offset*2.;
+		VERTEX = vec3(delta.x,y+.018,delta.y);
+		root = delta / cu.x;
+		vec2 rot = COLOR.gb*2.-1.;
+		vec2 local = mat2(rot,vec2(-rot.y,rot.x)) * root;
+		// The phase offsets both noise fields. Growth reveals existing
+		// grain instead of stretching it across the surface.
+		grain = local*clamp(cu.x*.91,1.42,5.) + COLOR.r*28.7;
+		phase = vec4(t,mix(RANGE[k].x,RANGE[k].y,t),mix(START[k],1.,g),float(k));
 	} else {
-		VERTEX = vec3(0.0);
+		VERTEX = vec3(0.);
 	}
 }
 
 void fragment() {
-	if (v_q.z < 0.5) discard;
-	int k = int(v_q.w + 0.5);
-	float v = v_q.y, e = v_e;
-	vec4 lk = LOOK[k];
-	float n;
-	if (k == 3) {
-		n = (1.0 - cells(v_tex)) * (1.0 - 0.45 * v);   // seams: the cells' dark seams as cracks
-	} else if (k == 1) {
-		n = streaks(v_tex) * 0.68 + streaks(v_tex * vec2(2.03, 1.97) + vec2(0.37, 0.61)) * 0.32;
+	float r = length(root)/phase.z;
+	if (r>=1.15 || phase.x>=1.) discard;
+	int k = int(phase.w+.5);
+	float broad = fleck(grain*2.7);
+	float band = fleck(grain*6.4 + broad*1.41);
+	float dust = fleck(grain*16.8 + band*2.4);
+	float n = .56*broad + .29*band + .15*dust;
+	float rag = r + .21*(band-.5) + .18*(n-.5);
+	float end = smoothstep(.7,1.,phase.x);
+	float m = 1.-smoothstep(.48-.29*end,1.015-.23*end,rag);
+	float coverage = smoothstep(phase.y-.07,phase.y+.14,n + .23 - .24*rag);
+	float alpha = coverage*m;
+	vec3 col;
+	if (k==0) {
+		// Loam showing through fine clinker. Only fresh fissures glow.
+		float glass = smoothstep(.53,.86,n+.16*dust);
+		float joint = 1.-smoothstep(.006,.026,abs(band-.52));
+		float edge = smoothstep(.52,.89,rag) * smoothstep(.34,.75,n);
+		vec3 rock = mix(vec3(.028,.016,.025),vec3(.156,.097,.063),.72*glass+.28*dust);
+		vec3 ash = mix(rock,vec3(.239,.204,.186),.53*smoothstep(.64,.86,band)*dust);
+		vec3 ambient = max(mv_hemi_sky*.55 + mv_sun_col*.32, vec3(.16,.18,.26));
+		float fire = (joint*n + .55*edge) * (1.-smoothstep(.01,.27,phase.x));
+		col = ash * ambient + vec3(1.33,.212,.013)*fire;
+		alpha *= .52+.25*band;
+	} else if (k==1) {
+		float stem = abs(dot(root,vec2(.88,-.47)));
+		float vein = fleck(grain*vec2(18.,3.) + n*.91);
+		float fringe = smoothstep(.35,.76,vein-.07*stem);
+		col = mix(vec3(.29,.64,.91),vec3(.95,1.,1.),fringe*.89+.11*dust);
+		alpha *= .26+.46*fringe;
+	} else if (k==2) {
+		float glint = smoothstep(.63,.86,n) * smoothstep(.39,.92,rag);
+		col = mix(vec3(.021,.061,.125),vec3(.39,.74,.9),glint);
+		alpha *= .54;
 	} else {
-		n = billow(v_tex) * 0.68 + billow(v_tex * vec2(2.03, 1.97) + vec2(0.37, 0.61)) * 0.32;
+		float vein = crack(grain*3.48 + .15*band);
+		float v = 1.-smoothstep(.006,.07,vein);
+		vec3 sun = max(mv_hemi_sky*.55 + mv_sun_col*.32, vec3(.16,.18,.26));
+		col = mix(vec3(.028,.013,.008),vec3(.18,.089,.036),smoothstep(.011,.09,vein)) * sun;
+		alpha = m * v * (1.-smoothstep(1.-.41*phase.y,1.,phase.x+.32*rag))*.92;
 	}
-	float m = smoothstep(0.0, 0.2, 1.0 - v);   // the rim erodes first
-	float soft = max(lk.y, 0.005);
-	float val = n * m - (1.0 - m) * 0.5;
-	float alpha = smoothstep(e, e + soft, val);
-	float d = val - e;
-	float rim = 1.0 - smoothstep(0.07, 0.07 + soft, d);
-	float core = smoothstep(0.3, 0.3 + soft, d);
-	vec3 col = mix(COL_A[k], COL_B[k], rim);
-	col = mix(col, COL_A[k] * lk.z, core * (1.0 - rim));
-	alpha *= mix(lk.x, 1.0, rim);
-	if (k == 0 || k == 3)
-		col *= max(mv_hemi_sky * 0.55 + mv_sun_col * 0.32, vec3(0.1, 0.11, 0.16));
-	alpha = clamp(alpha, 0.0, 1.0);
-	if (alpha < 0.004) discard;
-	ALBEDO = col * lk.w * alpha;
+	alpha *= (1.-end)*smoothstep(.12,.58,-VERTEX.z);
+	if (alpha < .004) discard;
+	ALBEDO = mv_surface_out(col)*alpha;
 	ALPHA = alpha;
 }

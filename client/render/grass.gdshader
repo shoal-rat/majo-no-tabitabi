@@ -614,7 +614,9 @@ void vertex() {
 		v_fold = UV.x;
 		float twist = close_blade * t * (0.86 * lean_h - 0.43);
 		vec2 edge = normalize(sidev + fwd * (twist + 0.32 * curl));
-		w *= 1.0 - 0.17 * close_blade * (1.0 - basal);
+		// A collapsed blade still had a full-width fold. Viewed from
+		// above a crater it appeared as a bright floating triangle.
+		w *= smoothstep(.003,.084,len) * (1.0 - 0.17 * close_blade * (1.0 - basal));
 		p.xz += edge * side * w * taper;
 		// The innermost ring has a longitudinal fold. Keep its ridge rooted.
 		p.xz += fwd * close_blade * w * 0.39 * (1.0 - abs(side)) * sin(PI * t);
