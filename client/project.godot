@@ -36,6 +36,10 @@ window/stretch/mode="disabled"
 window/vsync/vsync_mode=1
 window/handheld/orientation.android=0
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/actor_export/plugin.cfg")
+
 [input_devices]
 
 pointing/emulate_mouse_from_touch.android=false
