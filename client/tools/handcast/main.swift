@@ -86,10 +86,47 @@ func classify(_ wrist: CGPoint, _ knuckles: [CGPoint], _ joints: [CGPoint], _ ti
     return .uncertain
 }
 
+// The matte stays in sensor coordinates. Keep the original bounds so hand
+// joints and eye centres still map into the same mirrored aiming guide.
+func isolate(_ image: CIImage, with mask: CIImage) -> CIImage {
+    let area = image.extent
+    let scale = CGAffineTransform(scaleX: area.width / mask.extent.width, y: area.height / mask.extent.height)
+    // Keep a narrow margin around the low-resolution contour for thin fingers.
+    let coverage = mask.transformed(by: scale).clampedToExtent()
+        .applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: min(area.width, area.height) * 0.015])
+        .cropped(to: area)
+    // A flat field at the frame's mean colour removes all room detail
+    // without introducing a hard-coded grey that can hide a hand.
+    let neutral = image.applyingFilter("CIAreaAverage",
+        parameters: [kCIInputExtentKey: CIVector(cgRect: area)]).clampedToExtent().cropped(to: area)
+    return image.applyingFilter("CIBlendWithMask", parameters: [
+        kCIInputBackgroundImageKey: neutral, kCIInputMaskImageKey: coverage
+    ]).cropped(to: area)
+}
+
+final class Foreground {
+    // Older supported systems have hand tracking but no person request.
+    private let segmentation: VNImageBasedRequest? = {
+        guard #available(macOS 12.0, *) else { return nil }
+        let request = VNGeneratePersonSegmentationRequest()
+        request.qualityLevel = .fast
+        request.outputPixelFormat = kCVPixelFormatType_OneComponent8
+        return request
+    }()
+
+    func extract(_ image: CIImage) throws -> CIImage? {
+        guard let segmentation else { return image }
+        try VNImageRequestHandler(ciImage: image, orientation: .up).perform([segmentation])
+        guard let matte = segmentation.results?.first as? VNPixelBufferObservation else { return nil }
+        return isolate(image, with: CIImage(cvPixelBuffer: matte.pixelBuffer))
+    }
+}
+
 final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
     let queue = DispatchQueue(label: "journey.hands")
     let request = VNDetectHumanHandPoseRequest()
+    private let person = Foreground()
     private let faces = VNDetectFaceRectanglesRequest()
     private let landmarks = VNDetectFaceLandmarksRequest()
     private lazy var renderer = CIContext(options: [.cacheIntermediates: false])
@@ -102,8 +139,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     // Use this same frame only when pointing. No pupil tracking or face
     // template is needed and the small preview may be switched off.
-    func eyePair(_ image: CVPixelBuffer) -> EyePair? {
-        let src = CIImage(cvPixelBuffer: image)
+    func eyePair(_ src: CIImage) -> EyePair? {
         let scale = min(320 / src.extent.width, 240 / src.extent.height)
         let small = src.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         do {
@@ -167,7 +203,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let frame = preview(image, now)
         func report(_ pose: Pose, _ degrees: Int = 0) { send(pose, roll: degrees, face: face, pixels: frame) }
         do {
-            try VNImageRequestHandler(cvPixelBuffer: image, orientation: .up).perform([request])
+            guard let foreground = try person.extract(CIImage(cvPixelBuffer: image)) else {
+                report(.uncertain)
+                return
+            }
+            try VNImageRequestHandler(ciImage: foreground, orientation: .up).perform([request])
             guard let hand = request.results?.first else { report(.absent); return }
             let points = try hand.recognizedPoints(.all)
             let width = CGFloat(CVPixelBufferGetWidth(image)), height = CGFloat(CVPixelBufferGetHeight(image))
@@ -182,7 +222,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             guard knuckles.count == 4, joints.count == 4, tips.count == 4 else { report(.uncertain); return }
             let pose = classify(wrist, knuckles, joints, tips)
             send(pose, roll: roll(wrist, knuckles[1], knuckles[2]), face: face, pixels: frame,
-                 tip: guidePoint(tips[0], width, height), eyes: pose == .pointing ? eyePair(image) : nil)
+                 tip: guidePoint(tips[0], width, height), eyes: pose == .pointing ? eyePair(foreground) : nil)
         } catch { report(.uncertain) }
     }
 }
@@ -207,6 +247,20 @@ if CommandLine.arguments.dropFirst() == ["--self-test"] {
     let pair = EyePair(CGPoint(x: 86, y: 102), CGPoint(x: 120, y: 102), width: 240, height: 180)
     precondition(pair != nil && pair!.x > 0.5 && pair!.y < 0.5)
     precondition(EyePair(.zero, CGPoint(x: 1, y: 22), width: 240, height: 180) == nil)
+    // The matte is prepared before the hand and face requests. A blank
+    // side should hide the foreground while a solid side keeps the source.
+    let bounds = CGRect(x: 0, y: 0, width: 64, height: 32)
+    let blue = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: bounds)
+    let baseImage = CIImage(color: CIColor(red: 1, green: 0, blue: 0))
+        .cropped(to: CGRect(x: 0, y: 0, width: 32, height: 32)).composited(over: blue)
+    let matte = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 8, height: 8))
+        .composited(over: CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 16, height: 8)))
+    let cut = isolate(baseImage, with: matte)
+    precondition(cut.extent == bounds)
+    var rgba = [UInt8](repeating: 0, count: 64 * 32 * 4)
+    CIContext().render(cut, toBitmap: &rgba, rowBytes: 64 * 4, bounds: bounds,
+                       format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+    precondition(rgba[16] > 240 && rgba[17] < 5 && rgba[240] > 70 && rgba[242] > 70 && rgba[241] < 5)
     send(.pointing, tip: centre, eyes: pair)
     exit(0)
 }

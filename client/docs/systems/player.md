@@ -240,6 +240,11 @@ for 120 ms before the stall or channeling the sun spell disables this extension.
 pose across a gap cannot release a spell. Normal mana, cooldown and interruption rules apply.
 
 The Mac export uses AVFoundation video and Vision hand joints in `Contents/Helpers/MajoHand`.
+On macOS 12 and newer, a fast Vision person mask isolates the foreground before measuring
+hand joints and eye landmarks. A small margin retains fingers. The area outside the mask
+uses a uniform colour sampled from the frame average. The original sensor bounds are
+preserved, and the optional mirror still shows the camera view. A failed segmentation
+request yields an uncertain pose. macOS 11 uses the original full-frame Vision path.
 The wrist and middle two knuckles give roll in aspect-correct pixel coordinates. The parent
 writes one mode byte to the anonymous pipe (1 for gestures only, 2 with mirror, 3 with local
 retouch). The helper replies with an eight-byte header and an optional JPEG up to 240 × 180.

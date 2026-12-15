@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHandCamera,createRecognizer,faceOval,createEyeLocator,eyeGuide,Pose,Hint,CAMERA_SIDE,CAMERA_ROWS,SIDE} from './hand.mjs';
+import {createPersonMask} from './person.mjs';
 import {sample} from './hand.fixture.mjs';
 
 function calibrated() {
@@ -147,6 +148,86 @@ function eyeChart(centres=[122],single=false) {
     return data;
 }
 
+function portrait(centres=[158]) {
+    const frame=eyeChart(centres);
+    for(let y=0;y<180;y++) for(let x=120;x<240;x++){
+        if(((x-158)/28)**2+((y-92)/37)**2<=1) {
+            const i=4*(y*240+x);
+            frame[i]=196;
+            frame[i+2]=139;
+        }
+    }
+    return frame;
+}
+
+// The wide view and the fine crop must describe the same frame.
+function sensorView(hand,centres) {
+    const frame=portrait(centres);
+    for(let y=0;y<180;y++) for(let x=0;x<120;x++){
+        const j=4*(Math.floor(y/0.75)*CAMERA_SIDE+Math.floor(x/0.75));
+        frame.set(hand.subarray(j,j+4),4*(y*240+x));
+    }
+    return frame;
+}
+
+function shoulderWithTrim(pose,slope) {
+    const hand=shoulder(pose);
+    for(let y=12;y<187;y++) for(let x=59;x<=69;x++){
+        const i=4*(y*CAMERA_SIDE+x+Math.round((y-162)*slope));
+        if (hand[i]===183) hand.set([167,112,92],i);
+    }
+    return hand;
+}
+
+test('isolate the player before choosing between the real eye pair and matching wall marks',()=>{
+    const matte=createPersonMask(240,180,CAMERA_SIDE,CAMERA_ROWS,0.5,1);
+    const frame=portrait([94,158]);
+    const locate=createEyeLocator();
+    assert.equal(locate(frame,240,180),null);
+    matte.estimate(frame,0);
+    assert.deepEqual(locate(frame,240,180,matte),[158,92,28]);
+    const blank=eyeChart([94]);
+    matte.estimate(blank,500);
+    assert.equal(locate(blank,240,180,matte),null);
+});
+
+test('a moving patch away from the head and arms cannot enter the hand proposals',()=>{
+    const matte=createPersonMask(240,180,CAMERA_SIDE,CAMERA_ROWS,0.5,1);
+    const hand=shoulder('empty'),run=createRecognizer({},CAMERA_SIDE,CAMERA_ROWS);
+    for(let i=0;i<24;i++){
+        const crop=hand.slice(), x=40+2*i;
+        if(i>=16) for(let u=-21;u<=21;u++) for(let v=-25;v<=25;v++)
+            if((u/21)**2+(v/25)**2<1) crop.set([158,98,77],4*((70+v)*CAMERA_SIDE+x+u));
+        matte.estimate(sensorView(crop),i*100);
+        const mask=matte.project(crop);
+        assert.equal(mask[70*CAMERA_SIDE+x],0);
+        const pose=run(crop,i*100,mask);
+        if(i>=16) assert.equal(pose,Pose.absent);
+    }
+});
+
+for(const slope of [0,0.3]) test(`warm trim (slope ${slope}) cannot extend an index, cover the hand or linger`,()=>{
+    const matte=createPersonMask(240,180,CAMERA_SIDE,CAMERA_ROWS,.5,1);
+    const aim={},run=createRecognizer(aim,CAMERA_SIDE,CAMERA_ROWS);
+    let at=0;
+    for(const [pose,expected,n] of [
+        ['empty',Pose.absent,18],['point',Pose.upright,20],['forward',Pose.pointing,6],
+        ['palm',Pose.palm,5],['fist',Pose.fist,5],['empty',Pose.absent,6]
+    ]){
+        const hand=shoulderWithTrim(pose,slope);
+        const full=sensorView(hand);
+        for(let i=0;i<n;i++){
+            at+=100;
+            matte.estimate(full,at);
+            const guide=matte.project(hand);
+            assert.equal(guide[42*CAMERA_SIDE+64-Math.round(120*slope)],0);
+            if(pose!=='empty') assert.equal(guide[162*CAMERA_SIDE+64],1);
+            const result=run(hand,at,guide);
+            if(i===n-1) assert.equal(result,expected,pose);
+        }
+    }
+});
+
 test('only an isolated pair supplies a mirrored eye centre in guide units',()=>{
     const find=createEyeLocator(), cue={};
     const pair=find(eyeChart(),240,180);
@@ -168,12 +249,12 @@ test('both mirror settings measure a fresh point without storing eye cues across
     const camera=createHandCamera(), track={readyState:'live',stop(){},addEventListener(){}};
     const video={currentTime:0,readyState:4,videoWidth:640,videoHeight:480,play(){},pause(){}};
     const original=Object.getOwnPropertyDescriptor(navigator,'mediaDevices');
-    let hand,clock=0,eyes=eyeChart();
+    let hand,clock=0,eyes;
     globalThis.window={isSecureContext:true};
     globalThis.document={hidden:false,createElement(tag) {
         if(tag==='video') return video;
         return {getContext() {return {canvas:this,drawImage(){},clearRect(){},
-            getImageData:()=>({data:this.width===CAMERA_SIDE?hand:eyes})};}};
+            getImageData:()=>({data:this.width===CAMERA_SIDE?hand:sensorView(hand,eyes)})};}};
     }};
     Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>({
         getTracks:()=>[track],getVideoTracks:()=>[track]
@@ -187,7 +268,7 @@ test('both mirror settings measure a fresh point without storing eye cues across
     }
     try {
         for(const mirror of [false,true]) {
-            eyes=eyeChart();
+            eyes=[158];
             await camera.start(mirror,false);
             hand=shoulder('point');
             for(let i=0;i<16;i++) read();
@@ -199,7 +280,7 @@ test('both mirror settings measure a fresh point without storing eye cues across
             assert.equal(!!camera.takePreview(),mirror);
             assert.equal(camera.read(),Pose.none);
             assert.equal(camera.es,0);
-            eyes=eyeChart([]);
+            eyes=[];
             assert.equal(read(),Pose.pointing);
             assert.equal(camera.es,0);
             camera.stop();

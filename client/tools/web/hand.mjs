@@ -1,3 +1,5 @@
+import {createPersonMask} from './person.mjs';
+
 // A local, short-lived foreground model over the player's right shoulder.
 // No photo, device label or permission state is saved.
 // The only values exposed to the game match systems/input/hand_source.gd.
@@ -36,7 +38,7 @@ export function createRecognizer(aim={}, resolution=SIDE, rows=resolution) {
         return 0;
     }
 
-    return function recognize(rgb, now) {
+    return function recognize(rgb, now, foreground=null) {
         aim.hint=Hint.none;
         aim.lateClose=false;
         if (start < 0) start = now;
@@ -73,6 +75,12 @@ export function createRecognizer(aim={}, resolution=SIDE, rows=resolution) {
         for (let i=SIDE+1; i<N-SIDE-1; i++) {
             if (i%SIDE===0 || i%SIDE===SIDE-1) continue;
             const p = i*4;
+            // Use room pixels for exposure only. Both hand proposals
+            // must be inside the current person's silhouette.
+            if (foreground && !foreground[i]) {
+                colour[i]=motion[i]=0;
+                continue;
+            }
             const R=rgb[p], G=rgb[p+1], B=rgb[p+2];
             const r=R-bg[p]-shift, g=G-bg[p+1]-shift, b=B-bg[p+2]-shift;
             const delta=Math.max(r,g,b)-Math.min(r,g,b);
@@ -503,7 +511,7 @@ export function createEyeLocator() {
         if (lower-brow<5) return 0;
         return (lower-dark)*0.55+(upper-dark)*0.25+(lower-brow)*0.20;
     }
-    return function locate(rgba,width,height) {
+    return function locate(rgba,width,height,foreground=null) {
         if (width<64 || width>240 || height<64 || height>180 || rgba.length!==width*height*4) return null;
         for(let y=0;y<height;y++) {
             let line=0, p=(y+1)*stride;
@@ -519,6 +527,7 @@ export function createEyeLocator() {
             const x0=Math.max(d,Math.floor(width*0.31)),x1=Math.min(width-d,width*0.79);
             const y0=Math.max(Math.round(d*0.55),Math.floor(height*0.18)),y1=Math.min(height-d,height*0.8);
             for(let y=y0;y<y1;y+=2) for(let x=x0;x<x1;x+=2) {
+                if (foreground && !foreground.head(x,y,d)) continue;
                 const l=contrast(x-d/2,y,d,w,h);
                 if (l<8) continue;
                 const r=contrast(x+d/2,y,d,w,h);
@@ -572,25 +581,24 @@ export function eyeGuide(pair,width,height,side,output) {
 
 export function createHandCamera() {
     const eyes=createEyeLocator();
-    let eyeContext=null;
-    function measureEyes(now,w,h,side) {
-        const scale=Math.min(240/w,180/h), width=Math.round(w*scale), height=Math.round(h*scale);
+    let person=null, sensorWidth=0, sensorHeight=0, fullContext=null;
+    function sensorFrame(now,width,height) {
         let pixels;
         if (mirror && lastPreview===now && width===240 && mirror.canvas.height===height) {
             pixels=latest;
         } else {
-            if (!eyeContext) {
+            if (!fullContext) {
                 const c=document.createElement('canvas');
-                eyeContext=c.getContext('2d',{willReadFrequently:true});
+                fullContext=c.getContext('2d',{willReadFrequently:true});
             }
-            if (!eyeContext) return;
-            if (eyeContext.canvas.width!==width) eyeContext.canvas.width=width;
-            if (eyeContext.canvas.height!==height) eyeContext.canvas.height=height;
-            eyeContext.drawImage(video,0,0,width,height);
-            pixels=eyeContext.getImageData(0,0,width,height).data;
-            eyeContext.clearRect(0,0,width,height);
+            if (!fullContext) return;
+            if (fullContext.canvas.width!==width) fullContext.canvas.width=width;
+            if (fullContext.canvas.height!==height) fullContext.canvas.height=height;
+            fullContext.drawImage(video,0,0,width,height);
+            pixels=fullContext.getImageData(0,0,width,height).data;
+            fullContext.clearRect(0,0,width,height);
         }
-        eyeGuide(eyes(pixels,width,height),width,height,side*scale,api);
+        return pixels;
     }
     const api={start,read,stop,hint:Hint.none,lateClose:false,roll:0,tx:0,ty:0,radius:0,
         ex:0,ey:0,es:0,fx:0,fy:0,fw:0,fh:0,
@@ -629,7 +637,9 @@ export function createHandCamera() {
         if (context) context.canvas.width = 0;
         stream = video = context = recognize = null;
         if (mirror) mirror.canvas.width=0;
-        mirror=latest=detector=eyeContext=null;
+        if (fullContext) fullContext.canvas.width=0;
+        mirror=latest=detector=fullContext=person=null;
+        sensorWidth=sensorHeight=0;
         api.ex=api.ey=api.es=0;
         busy=smooth=false;
         lastPreview=lastFace=-Infinity;
@@ -711,19 +721,30 @@ export function createHandCamera() {
         const top=(h-height)/2;
         try {
             preview(now,w,h);
-            // Avoid letterboxing the background estimator on widescreen webcams.
-            if (!recognize || context.canvas.height!==rows) {
+            const scale=Math.min(240/w,180/h);
+            const fw=Math.round(w*scale), fh=Math.round(h*scale);
+            if (!person || w!==sensorWidth || h!==sensorHeight) {
+                sensorWidth=w;
+                sensorHeight=h;
                 context.canvas.height=rows;
+                person=createPersonMask(fw,fh,CAMERA_SIDE,rows,width/w,height/h);
                 recognize=createRecognizer(api,CAMERA_SIDE,rows);
             }
+            // Only reuse a preview captured on this very sample. Segment
+            // the entire frame before the shoulder or eye search.
+            const frame=sensorFrame(now,fw,fh);
+            if (!frame) return Pose.uncertain;
+            person.estimate(frame,now);
             context.drawImage(video,0,top,width,height,0,0,CAMERA_SIDE,rows);
-            const pose=recognize(context.getImageData(0,0,CAMERA_SIDE,rows).data,now);
+            const crop=context.getImageData(0,0,CAMERA_SIDE,rows).data;
+            const pose=recognize(crop,now,person.project(crop));
             if (pose===Pose.upright || pose===Pose.pointing) {
                 // Invert the crop into the mirror shader's original guide space.
                 const side=Math.min(w*0.48,h*0.90);
                 if (pose===Pose.pointing) {
                     // Failure of the optional eye cue cannot stop hand input.
-                    try { measureEyes(now,w,h,side); } catch { eyeContext=null; }
+                    try { eyeGuide(eyes(frame,fw,fh,person),fw,fh,side*scale,api); }
+                    catch { api.ex=api.ey=api.es=0; }
                 }
                 api.radius*=width/side;
                 api.tx=1-((1-api.tx)*width-w*0.02)/side;

@@ -35,10 +35,23 @@ The WebAssembly and PCK together require about 478 MiB of first-visit transfer i
 
 On desktop HTTPS or localhost the player can opt in to camera casting from the settings page.
 `tools/web/hand.mjs` requests only video, prefers the front camera and never sends frames to a server.
+
+On each sample, `tools/web/person.mjs` first estimates a player silhouette on the unmirrored
+frame (at most 240 × 180 pixels). It measures colour and brightness changes along paths
+from the borders. Broad regions near the centre suggest the head and shoulders. Connected
+components and motion help retain an arm entering from below, even without a visible face.
+The mask is projected into the shoulder crop with a thin margin for rotating fingers.
+Long, flat strips such as door trim are filtered at the finer resolution. A hand covering
+a strip can still enter the mask as its pixels change. The room remains available to the
+exposure estimator. Only foreground pixels can contribute to the two hand proposals.
+The matte, motion and trim history are session-local and discarded on stop or size change.
+This is a geometric estimate for one player. Nearby people, clutter that touches the arm
+and a hand with very little contrast against the wall can still confuse it.
+
 The right shoulder occupies the left side of the raw feed. The mirror retains its square
 aiming guide. The recognizer samples at 160 pixels wide and up to 240 pixels high, keeping
 the original aspect ratio. The extra rows include the wrist below the guide when a nearby
-hand fills the square. A video format change that changes the row count restarts calibration.
+hand fills the square. A change in camera dimensions restarts calibration.
 The first 1.45 seconds establish exposure and background. A second, spatial proposal can recognize
 a hand that was already up when capture began. A hand that leaves reveals the new background, so
 a negative imprint cannot act as the release gesture. A sustained illumination change across most
@@ -88,17 +101,15 @@ converts this patch and palm radius back into the original square guide even wit
 hidden. Keep the fingertip slightly above the knuckles when pointing towards the screen.
 A ring in the mirror shows a detected index before any lock or selection. Hints cover framing,
 distance, separating fingers and lighting changes.
-It works best with even lighting and a clear background. Clothing, movement behind the hand and
-low contrast can interfere. This is a geometric heuristic. The Mac app uses Vision instead.
-Both feed the [same controller](player.md#camera-casting). The host stops every track on blur,
+Even lighting works best. The Mac app uses Vision. Both feed the [same controller](player.md#camera-casting). The host stops every track on blur,
 page hide and departure from play, including streams granted after the user has left.
 The practice room can start a fresh session inside settings and stops it on exit.
 
 Forward points can also supply an eye midpoint and eye separation for short-term posture
 compensation. `createEyeLocator` uses a summed-area table of the green channel to compare paired
-shadows, brows, cheeks and the lighter bridge between them at several scales. The unfiltered
-frame is at most 240 × 180 pixels. Use the current mirror sample when it matches, otherwise
-sample directly from video, including when the mirror is off. Clear the scratch canvas and
+shadows, brows, cheeks and the lighter bridge between them at several scales. Require both eyes
+inside the foreground near the head. This uses the same unfiltered frame as the matte, from
+the current mirror sample when it matches or directly from video. Clear the scratch canvas and
 integral table after reading it. Missing, competing or low-contrast pairs yield no correction.
 The bridge passes three numbers in mirrored guide units. They expire on the next poll.
 The estimate cannot measure gaze. No calibration profile or eye images are saved.
