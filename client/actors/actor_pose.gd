@@ -188,13 +188,30 @@ static func boot_plane(heel: Vector4, toe: Vector4) -> Vector4:
 
 func _sample_sole(player, sk: Skeleton3D, bone: int) -> Vector4:
 	var offset := sk.global_basis * _gpos(sk, bone)
-	var center: Vector3 = player.pos + Vector3(offset.x, 0.0, offset.z)
 	var front := sk.global_basis.z.slide(Vector3.UP).normalized()
-	var heel := _sole_hit(player, center, front * -0.055)
-	var toe := _sole_hit(player, center, front * 0.15)
+	var back := -0.055
+	var tip := 0.15
+	if motion and motion.steps and motion.steps.weight > 0.0 and player.actor.current == "move":
+		var gait = motion.steps
+		var left := bone == int(_b.footL)
+		var arc: Vector3 = gait.left if left else gait.right
+		var shoe: Vector3 = gait.shoe(arc, 1.0 if left else -1.0, motion._path, sk)
+		offset = offset.lerp(sk.global_basis * shoe, gait.weight)
+		front = (sk.global_basis * (motion._path as Basis).z).slide(Vector3.UP).normalized()
+		# A folded heel can reach farther up the previous tread than
+		# the flat shoe. Cover that extremity on descents.
+		back = minf(-0.063, -0.064 * cos(arc.z) - 0.14 * sin(arc.z))
+		# The visible root trails the physics sweep by up to one tick.
+		# Include the heel at the start of that interval before letting
+		# the boot descend to a lower tread.
+		back -= minf(0.172, maxf(0.0, front.dot(player.vel)) * player.get_physics_process_delta_time() * 1.48)
+		tip = maxf(0.165, gait.front * cos(arc.z) - 0.117 * sin(arc.z) + 0.017)
+	var center: Vector3 = player.pos + Vector3(offset.x, 0.0, offset.z)
+	var heel := _sole_hit(player, center, front * back)
+	var toe := _sole_hit(player, center, front * tip)
 	# The leading boot starts clearing a riser before its tip crosses it.
 	if player.speed > 0.4 and player.speed < 6.5 and toe.y > 0.985:
-		var look := _sole_hit(player, center, front * 0.15 + Vector3(player.vel.x, 0.0, player.vel.z).limit_length(2.4) * 0.057)
+		var look := _sole_hit(player, center, front * tip + Vector3(player.vel.x, 0.0, player.vel.z).limit_length(2.4) * 0.057)
 		if look.y > 0.985 and look.w - toe.w > 0.055:
 			toe.w = lerpf(toe.w, look.w, 0.68)
 	return boot_plane(heel, toe)
@@ -249,7 +266,8 @@ func _foot_goal(sk: Skeleton3D, ankle: Transform3D, foot: int, sample: Vector4, 
 		var forward := at.basis.z.dot(across)
 		var reach := d + minf(forward * 0.15, -forward * 0.055)
 		if absf(reach) < 0.32 and absf(_edge.y - _datum) < 0.36:
-			floor_y = lerpf(_edge.y, _bottom, smoothstep(0.035, 0.135, reach))
+			var edge_y := lerpf(_edge.y, _bottom, smoothstep(0.035, 0.135, reach))
+			floor_y = maxf(floor_y, edge_y) if motion and motion.gait_weight > 0.0 else edge_y
 	# A foot pinned to the current tread can lag the sampled animation
 	# by a full step. Do not send it through that tread on the way down.
 	if _center_y > floor_y + 0.05 and sample.y > 0.98:
@@ -259,6 +277,8 @@ func _foot_goal(sk: Skeleton3D, ankle: Transform3D, foot: int, sample: Vector4, 
 		var overlap := minf(delta.length(), minf(rear.slide(Vector3.UP).length(), front.slide(Vector3.UP).length()))
 		floor_y = lerpf(_center_y, floor_y, smoothstep(0.225, 0.346, overlap))
 	var h := clampf(sk.get_bone_global_rest(foot).origin.y, 0.108, 0.139)
+	if motion and motion.steps:
+		h = motion.steps.boot
 	var lift := ankle.origin.y - h
 	var contact := maxf(plant, 1.0 - smoothstep(0.025, 0.136, lift)) * support
 	var n := Vector3(sample.x, sample.y, sample.z).normalized()
@@ -269,11 +289,25 @@ func _foot_goal(sk: Skeleton3D, ankle: Transform3D, foot: int, sample: Vector4, 
 	var bias := clampf(floor_y - sk.global_position.y, -0.34, 0.41)
 	var base := bias + sole + sk.global_position.y - at.origin.y
 	var dy := maxf(lerpf(bias * contact, base, plant), base)
+	if motion and motion.gait_weight > 0.0 and not _treads:
+		# Preserve the ankle roll during heel contact and toe-off. A
+		# rising plane still has priority over the swing curve.
+		var step = motion.steps
+		var fore_foot := at.basis * Vector3(0, -step.boot, step.front)
+		var heel_edge := at.basis * Vector3(0, -step.boot, -0.046)
+		var foot_y := -minf(heel_edge.dot(n), fore_foot.dot(n)) / maxf(0.60, n.y)
+		var minimum := floor_y + foot_y - at.origin.y
+		var offset := maxf(bias * contact, minimum)
+		dy = lerpf(dy, offset, motion.gait_weight)
 	if _treads:
 		# A folded trailing boot can sweep a second riser with the toe
 		# pointing down. Add swing clearance and release it before contact.
 		var folded := smoothstep(0.38, 0.84, -at.basis.z.y)
 		dy += 0.044 * folded * smoothstep(0.06, 0.17, lift)
+		# Leave a seam allowance over the lip while the contact normal
+		# blends to the top of the next stair.
+		if motion and motion.steps:
+			dy += 0.006 * contact
 	if motion and motion.ride.landing > 0.0:
 		dy *= motion._arrive
 	return Vector4(n.x * contact, n.y * contact, n.z * contact, clampf(dy, -0.28, 0.43))
@@ -289,7 +323,10 @@ func _plant(sk: Skeleton3D, ankle: Transform3D, thigh: int, knee: int, foot: int
 	posed.basis = ankle.basis
 	if n.length_squared() > 0.0001:
 		var axis := sk.global_basis.inverse() * n.normalized()
-		var angle := _from_to(ankle.basis.y.normalized(), axis.normalized())
+		var shoe := ankle.basis.y.normalized()
+		if motion and motion.gait_weight > 0.0 and not _treads:
+			shoe = shoe.slerp(up.normalized(), motion.gait_weight)
+		var angle := _from_to(shoe, axis.normalized())
 		posed.basis = Basis(Quaternion.IDENTITY.slerp(angle, minf(1.0, n.length()))) * ankle.basis
 	sk.set_bone_global_pose(foot, posed)
 

@@ -89,7 +89,7 @@ also sweep into overhangs. The hair and coat still have their own spring contact
 - Mode: the title flow (`ui.show_title`, called by the story) moves `G.mode` from boot to play. With no ui system, or
   with `--play`, she starts straight in play.
 
-Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed}`, `player:step {surface, …}`,
+Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed}`, `player:step {surface, speed, left}`,
 `player:dodge {dir, air}`, `player:glide {on}`, `player:climb {on, kind?, how?, why?}`, `player:mantle {from, rise}`,
 `player:eave {col}`, `player:slide {on}`, `player:dive {speed, from}`, `player:stroke`, `player:swim_wake {pos, …}`,
 `player:splash {pos, power}`, `player:drowned`, `player:stamina {winded}`, `player:damaged {amount, element, …}`,
@@ -431,13 +431,43 @@ frame first (the parked off-screen window is occluded on macOS).
 ## Not yet
 
 - Full-speed foot locking and tracking arbitrary scene objects. Dialogue partners and steering use explicit gaze targets.
-- Gait cycles are not phase-locked across the blend space (Godot's sync keeps time, not foot contacts).
+- Background walkers still blend clips in seconds. The player has a separate contact clock on foot.
 - Full-body one-shots may restart on a wardrobe change. Upper one-shots keep their progress.
 - Stamina ring and toasts belong to the UI round; gamepad buttons are not rebindable.
 - The glTF importer reports sparse-accessor size mismatches on some cast models. The two player outfits and Fran
   have vertex checks for all 13 facial shapes. The remaining cast have no equivalent per-shape test.
 
 ## Foot contact, flight and secondary motion
+
+### Stride and sound
+
+`actors/ground_stride.gd` measures displacement after the physics sweep. It
+advances one normalized phase for the hero, including walking backwards
+while aiming. A step crossing starts a surface sound. The camera, reflection
+and spring solver can sample the same phase repeatedly without triggering
+more sounds. No steps accrue against a wall or during a teleport.
+
+The level-ground cadence and stance fractions draw on the
+[measured rhythm of running on different grades](https://doi.org/10.1038/s41598-025-09968-y)
+and [thigh motion at different speeds](https://pmc.ncbi.nlm.nih.gov/articles/PMC7595692/).
+These are animation targets, shortened to fit the legs on our rigs. At 3.9 m/s
+the target is 2.98 steps per second with roughly 200 ms of support per foot.
+Gameplay speed, acceleration and the time when input takes effect are unchanged.
+
+The heel rolls to the toe, the knee flexes early in the return arc and the
+shoulder leads opposite the foot. The travel axis turns with the actor. On
+stairs the physics tick projects the next ankle target for each boot because
+the skeleton between modifier runs contains the uncorrected animation.
+Rendering evaluates the curve again at the player's interpolation fraction.
+Two shoe profiles distinguish the depth under the ankle in the travelling
+and student boots from the two summer rigs. Carry, spell and flight poses
+take precedence over the free arm.
+
+`test_stride` covers the phase in both directions at four tick rates, repeated
+sampling and the soles on a flat Jolt surface. `test_movement_cues` covers
+stairs, pivots, landings and attacks. Use `test_clip` for wardrobe clearance.
+
+### Ground, air and fabric
 
 The [character and motion review](atelier.md) covers the support rays, two-bone pose, relative wind, wall slide,
 local water height and frame-independent landing response. It also records where the outfit is refined before
