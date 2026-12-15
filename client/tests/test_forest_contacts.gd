@@ -45,8 +45,28 @@ func run(t) -> void:
 	if not garden.is_empty():
 		w.settle(garden.xf.origin)
 		t.ok(not trees._mmis(garden).is_empty(), "the orchard is addressable in the streamed meshes")
+	# Frostwatch's last turn had two complete crowns reaching across
+	# the stamp. The two trees keep their harvest/save IDs, not only
+	# their rendered trunks. Allow for the width of the sprays.
+	var sentries := {
+		"11_7:flora_pine3:402": 8.2, "11_7:flora_pine2:378": 7.8, "11_7:flora_pine3:350": 3.7,
+	}
+	var last: PackedVector3Array = g.sys("windbells").routes[1].path
+	for tree in trees._chunk("11_7"):
+		if not sentries.has(tree.id):
+			continue
+		var point := Vector2(tree.x, tree.z)
+		var below := INF
+		for i in range(1, last.size()):
+			var start := Vector2(last[i - 1].x, last[i - 1].z)
+			var end := Vector2(last[i].x, last[i].z)
+			below = minf(below, point.distance_to(Geometry2D.get_closest_point_to_segment(point, start, end)))
+		t.ok(below > sentries[tree.id] + 1.0, "daylight over the last snow stakes for " + tree.id)
+		t.ok(absf(w.height_at(tree.x, tree.z) - tree.y) < 0.6, "root still in the ground")
+		sentries.erase(tree.id)
+	t.ok(sentries.is_empty(), "keep the snow trees and their saved identities")
 	# Cross-check rendered height against both caps, not just the XZ footprint.
-	for key in ["1_9", "3_10", "4_10", "10_7", "11_7", "18_10"]:
+	for key in ["1_9", "3_10", "4_10", "6_7", "10_7", "11_7", "13_9", "18_10"]:
 		var occupied := {}
 		for c in w.placed_cylinders(key, _cylinders(w, key)):
 			if c[5] == w._flora_tag and c[6] == 0:
