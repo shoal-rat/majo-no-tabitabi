@@ -284,10 +284,8 @@ func _build_view() -> void:
 		_web_resolution = preload("res://systems/sky/web_resolution.gd").new()
 	view.world_3d = root_vp.find_world_3d()
 	view.use_hdr_2d = RenderingServer.get_current_rendering_method() != "gl_compatibility"
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	if G.quality.get("mobile", false):
-		G.mode_changed.connect(_mobile_view)
-		_mobile_view(G.mode)
+	G.mode_changed.connect(_view_mode)
+	_view_mode(G.mode)
 	view.audio_listener_enable_3d = false
 	view.gui_disable_input = true
 	view.positional_shadow_atlas_size = root_vp.positional_shadow_atlas_size
@@ -313,9 +311,10 @@ func _build_view() -> void:
 	RenderingServer.frame_pre_draw.connect(_sync_view_camera)
 
 
-## Keep the last frame when a full-screen menu covers the scene. The title
-## has its own artwork. Leaving either resumes rendering before the fade.
-func _mobile_view(mode: String) -> void:
+## The title is opaque. Menus keep the last world frame under the paper.
+## The UI and the training room draw into separate viewports. Wake this
+## one synchronously, including the first frame back from a conversation.
+func _view_mode(mode: String) -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_DISABLED if mode in ["title", "menu", "boot"] else SubViewport.UPDATE_ALWAYS
 
 
@@ -354,7 +353,7 @@ func offer_portrait(c: Camera3D, head: Vector3) -> void:
 
 ## Right before each draw: the view's camera becomes the root's current camera (after every system moved it).
 func _sync_view_camera() -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or view.render_target_update_mode == SubViewport.UPDATE_DISABLED:
 		return
 	var c := get_viewport().get_camera_3d()
 	if c == null:
