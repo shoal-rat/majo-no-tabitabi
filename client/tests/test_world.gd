@@ -196,13 +196,19 @@ func _source_material(t, g, w) -> void:
 			var h = w._instances[key]
 			if h is Node3D:
 				for c in h.get_children():
-					if c is MultiMeshInstance3D and str(w._protos.get(String(c.name), {}).get("source", "")) == "flowerSea:heads":
+					if c is MultiMeshInstance3D and str(w._protos.get(w._block_id(c), {}).get("source", "")) == "flowerSea:heads":
 						out.append(c)
 		return out
 	var before: Array = heads.call()
 	t.ok(before.size() > 0, "the flower sea's heads are loaded at the field (%d blocks)" % before.size())
 	if before.is_empty():
 		return
+	var count := 0
+	for bed in before:
+		var bake: Array = bed.get_meta("bake")
+		t.eq(bake[2], bed.multimesh.instance_count * 80, "the story reads this exact bed")
+		count += bed.multimesh.instance_count
+	t.eq(count, 36000, "no loss or duplication in the whole field")
 	var m := StandardMaterial3D.new()
 	w.set_source_material("flowerSea:heads", m)
 	t.ok(heads.call().all(func(c): return c.material_override == m), "set_source_material: every loaded heads block takes it")

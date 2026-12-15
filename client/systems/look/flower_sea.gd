@@ -32,6 +32,7 @@ const PETALS_TEX := "res://render/tex/flower_petals.png"
 const HEAD_SHADER := "res://render/flower_head.gdshader"
 const PETAL_SHADER := "res://render/flower_petal.gdshader"
 ## the clump: [segments, rotation of the polygon] per head (the shader places, sizes and tilts them)
+enum Form { CUP, STAR, FAN, FIELD, SPECK }
 const HEADS := [[10, 0.0], [8, 0.4], [6, 1.1], [6, 2.3], [6, 0.7]]
 const RING := 0.42     # the inner ring (cup) as a fraction of the head radius
 const PETAL_LEN := 0.04
@@ -52,30 +53,39 @@ static func head_shader() -> Shader:
 
 static func head_mesh() -> ArrayMesh:
 	if not _head_mesh:
-		_head_mesh = _model(false)
+		_head_mesh = _model(Form.CUP)
 		_head_mesh.set_meta("horizon_mesh", horizon_mesh())
+		_head_mesh.set_meta("fresh_mesh", _model(Form.FAN))
+		_head_mesh.set_meta("field_mesh", _model(Form.FIELD))
+		_head_mesh.set_meta("speck_mesh", _model(Form.SPECK))
 	return _head_mesh
 
 
 static func horizon_mesh() -> ArrayMesh:
 	if not _horizon:
-		_horizon = _model(true)
+		_horizon = _model(Form.STAR)
 	return _horizon
 
 
-static func _model(remote: bool) -> ArrayMesh:
+## STAR retains the entire scripted centre. Fresh cups collapse their
+## inner rings at 7.5 m. The two handheld distances retain both layers
+## of colour with living geometry on top of them.
+static func _model(form: Form) -> ArrayMesh:
+	var remote := form != Form.CUP
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
-	for id in HEADS.size():
+	for id in (1 if form == Form.SPECK else HEADS.size()):
 		var seg: int = HEADS[id][0]
+		if form == Form.FIELD or form == Form.SPECK:
+			seg = 6 if id == 0 else 4
 		var rot: float = HEADS[id][1]
 		var outer := 1.0 / cos(PI / seg)   # the polygon round the painted disc (radius 1), not inside it
 		var c := v.size()
 		_vert(v, n, uv, uv2, Vector2.ZERO, id)
-		if remote and id > 0:
+		if remote and (form != Form.STAR or id > 0):
 			# Beyond ring_far the shader collapses the entire inner ring
 			# to the centre. Send a fan with the identical rim instead.
 			for k in seg:
@@ -127,12 +137,14 @@ static func _model(remote: bool) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	m.custom_aabb = AABB(Vector3(-3.5, -4.0, -3.5), Vector3(7.0, 5.0, 7.0))   # model units (× the head's ~0.13–0.33 m)
-	m.resource_name = "flowerSea distant fans" if remote else "flowerSea head clump"
+	m.resource_name = ["flowerSea head clump", "flowerSea distant fans", "flowerSea bloom", "flowerSea ribbons", "flowerSea horizon"][form]
 	return m
 
 
 static func _vert(v: PackedVector3Array, n: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, d: Vector2, id: int) -> void:
-	v.append(Vector3(d.x * 0.15, 0.05 * d.length(), d.y * 0.15))
+	# Actual elevation comes from the shader. Keep the CPU envelope
+	# constant even on the more widely circumscribed four-spoke cups.
+	v.append(Vector3(d.x * 0.15, 0.05 * minf(d.length(), 1.0 / cos(PI / 6.0)), d.y * 0.15))
 	n.append(Vector3.UP)
 	uv.append(d)
 	uv2.append(Vector2(id, 0))
@@ -194,6 +206,8 @@ static func stem_mesh() -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	m.custom_aabb = AABB(Vector3(-6.0, 0.0, -6.0), Vector3(12.0, 1.05, 12.0))   # x, z in the bake's ~3.5 cm units
 	m.resource_name = "flowerSea stem"
+	# flower_stem.gdshader collapses the entire stalk at 30 m.
+	m.set_meta("stalk_limit", 30.0)
 	_stem_mesh = m
 	return m
 

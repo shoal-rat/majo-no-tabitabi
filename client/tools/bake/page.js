@@ -523,9 +523,14 @@ async function writeProto(id, parts, extra) {
 }
 /** per chunk key: list of { proto, kind, stride, data: Float32Array[] } */
 const instChunks = new Map();
-function instPush(key, proto, kind, stride, rec) {
+function instPush(key, proto, kind, stride, rec, source = '') {
   let c = instChunks.get(key); if (!c) instChunks.set(key, (c = new Map()));
-  let b = c.get(proto); if (!b) c.set(proto, (b = { proto, kind, stride, list: [] }));
+  // The field's heads and stems used to fill the whole tile in one batch.
+  // Bake smaller, contiguous beds so the loader and story fade can still read
+  // one byte interval per draw. Preserve every row in the other sources.
+  const bed = source === 'flowerSea:heads' || source === 'flowerSea:stems';
+  const slot = bed ? proto + ':' + Math.floor(Math.fround(rec[3]) / 24) + ':' + Math.floor(Math.fround(rec[11]) / 24) : proto;
+  let b = c.get(slot); if (!b) c.set(slot, (b = { proto, kind, stride, list: [] }));
   b.list.push(rec);
 }
 const _M = new THREE.Matrix4(), _P = new THREE.Vector3(), _Q = new THREE.Quaternion(), _S = new THREE.Vector3(), _E = new THREE.Euler();
@@ -599,7 +604,7 @@ async function collectInstancers(filter) {
       const rec = rows12(e);
       if (o.instanceColor) { o.getColorAt(i, c); rec.push(c.r, c.g, c.b, 1); } else rec.push(1, 1, 1, 1);
       rec.push(0, 0, 0, 0);
-      instPush(cKey(ci, cj), id, 'inst', 20, rec);
+      instPush(cKey(ci, cj), id, 'inst', 20, rec, o.name);
       n++;
     }
   }
@@ -612,7 +617,7 @@ async function exportInstances(prefix, prev) {
   for (const [key, blocks] of [...instChunks].sort()) {
     const [i, j] = key.split('_').map(Number);
     let floats = 0;
-    const list = [...blocks.values()].sort((a, b) => (a.proto < b.proto ? -1 : 1));
+    const list = [...blocks.values()].sort((a, b) => (a.proto < b.proto ? -1 : a.proto > b.proto ? 1 : 0));
     for (const b of list) floats += b.list.length * b.stride;
     const buf = new Float32Array(floats);
     let o = 0;

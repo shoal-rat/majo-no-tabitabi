@@ -203,6 +203,7 @@ var cast_gate := true:
 
 func setup() -> void:
 	var q: Dictionary = G.quality
+	_distance_mesh.compact = q.get("name") == "low" and (q.get("mobile", false) or q.get("web_touch", false))
 	R = (TIERS.get(str(q.get("name", "high")), TIERS["high"]) as Dictionary).duplicate(true)
 	var over = q.get("world")
 	if over is Dictionary:
@@ -2103,7 +2104,8 @@ static func _block_id(mmi: MultiMeshInstance3D) -> String:
 func _src_look(mmi: MultiMeshInstance3D) -> void:
 	var lk = _src_looks.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	mmi.multimesh.mesh = lk[0] if lk != null else mmi.get_meta("mesh", mmi.multimesh.mesh)
-	if mmi.multimesh.mesh != null and (mmi.multimesh.mesh.has_meta("horizon_mesh") or mmi.is_inside_tree()):
+	if mmi.multimesh.mesh != null and (mmi.multimesh.mesh.has_meta("horizon_mesh")
+			or mmi.multimesh.mesh.has_meta("stalk_limit") or mmi.is_inside_tree()):
 		_distance_mesh.bind(mmi)
 	_cast_block(mmi)
 	if lk != null or mmi.has_meta("wm"):
@@ -2275,6 +2277,7 @@ func _fade_mmi(mmi: MultiMeshInstance3D) -> void:
 	if src.size() > 3 and (_fix.has(str(src[3])) or _fit.has(_block_id(mmi)) or (_mp and _mp.touches(str(src[3])))):
 		base = fix_block(str(src[3]), _block_id(mmi), base, 20)
 	mmi.set_meta("fade_k", k)
+	_distance_mesh.fade(mmi, k > 0.0)
 	if k <= 0.0 or base.size() < mm.instance_count * 20:
 		mm.buffer = base
 		return

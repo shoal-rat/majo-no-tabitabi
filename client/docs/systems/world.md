@@ -117,6 +117,17 @@ Source hooks (by protos.json `source`, for loaded blocks at once and for chunks 
 without shadows; a null mesh gives the bake's back); `set_source_material(source, m)` overrides the material on top
 (chapter three's moving heads; null: their own again); `set_fade(source, k, how)` rewrites their instance colours and transforms from the bake (the grey return).
 
+The bake partitions only the flower sea into 24 m beds inside the normal 256 m stream chunks.
+Each head and stem has its original transform and tint. The source name and byte interval still
+drive the story, including when several beds have the same prototype id. Use `_block_id` for that
+id, never a scene-tree name. Regenerate with `--only instances` to update an older cache. Unsplit
+files remain playable. At runtime the closest point of the entire box, with a metre of movement
+slack and hysteresis, selects one mesh. Fresh distant clumps use the same five outer rims without
+the collapsed inner fans. At the lowest Android and touch Web tier a clump uses 26 triangles at
+distance and 10 beyond 90 m. The grey return still gets the full two-ring, ten-spoke central
+flower, including when the camera is stationary. Stems past the shader's 30 m limit stop drawing.
+These changes do not thin the story grid, alter physics, or affect the nearby 120-triangle clump.
+
 Sun-shadow casters of the instance blocks (round 11, web `world/flora.js` repack + `flora/impostor.js`): the web packs
 only the 32 m flora chunks whose crown-padded box is in the camera's view, and a prefix of them casts: trees out to
 the impostor shadow reach, rocks out to the near-model reach, plants never. Godot drew every 256 m block (plants too)
