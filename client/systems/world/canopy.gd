@@ -105,6 +105,7 @@ func add(holder: Node3D, row: Dictionary, buf: PackedFloat32Array, count: int, r
 	mm.instance_count = count
 	mm.buffer = buf
 	var block := MultiMeshInstance3D.new()
+	block.layers = preload("res://systems/world/room_portal.gd").GARDEN
 	block.name = "canopy_" + str(row.id)
 	block.multimesh = mm
 	block.material_override = _material

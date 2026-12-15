@@ -251,6 +251,15 @@ See the [forest and street review](canopy.md) for the species mesh cache, visibi
 lighting and measurement procedure. Rebuild `data/window_trim.json` with `python3 tools/look/window_trim.py`
 after changing chunk geometry.
 
+## Sightlines from rooms
+
+`room_portal.gd` reserves layer 14 for exterior-only vegetation and district details. From a camera
+fully inside one of the four opaque shells, `sky.gd` can omit those batches and layer 18 (meadow
+and fine vegetation) from the main view only when the padded south doorway is outside the frustum.
+The door frame, terrain, all room props and speakers remain visible. Projection offsets and cameras
+near the walls take the unrestricted path. If a room gains a second opening or a transparent window,
+extend the portal test for it before drawing that opening.
+
 ## Interior detail and contact
 
 The exported shell and furniture define the collision footprint. `hearths.gd` adds a local

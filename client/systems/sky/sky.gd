@@ -368,7 +368,10 @@ func _sync_view_camera() -> void:
 	_view_cam.h_offset = c.h_offset
 	_view_cam.v_offset = c.v_offset
 	_view_cam.frustum_offset = c.frustum_offset
-	_view_cam.cull_mask = c.cull_mask & ~MIRROR_LIGHT_LAYER
+	# A visible sliver of open street keeps the entire outside layer.
+	var hidden := preload("res://systems/world/room_portal.gd").mask(c, view.size,
+		preload("res://systems/world/hearths.gd").ROOMS)
+	_view_cam.cull_mask = c.cull_mask & ~(MIRROR_LIGHT_LAYER | hidden)
 	_view_cam.environment = c.environment
 	# A second draw (e.g. a still capture) may follow the same pose on the next idle tick.
 	if c.attributes == null and c.fov < 45.0 and _portrait_strength > 0.0 and _portrait_frame >= Engine.get_process_frames() - 1:

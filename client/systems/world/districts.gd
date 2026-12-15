@@ -96,6 +96,7 @@ func _finish() -> void:
 				var xf: Transform3D = pieces[i]
 				contacts.append_array(xf * local)
 		var node := MultiMeshInstance3D.new()
+		node.layers = preload("res://systems/world/room_portal.gd").GARDEN
 		node.name = key
 		node.multimesh = multi
 		# The headless renderer discards MultiMesh transforms. Retain them only

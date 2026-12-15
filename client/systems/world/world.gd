@@ -1923,6 +1923,8 @@ func _load_instances(key: String) -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.name = str(b.proto)
+			if str(b.proto).begins_with("flora_") or str(b.proto).begins_with("im_siteTree_"):
+				mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
 			# Logs, stumps and tiny mushrooms have vertex pigments but
 			# no web material id. The default GLB material loses those.
 			if int(part[1]) >= 0 or (b.get("kind", "") == "flora" and part[4] != ""):

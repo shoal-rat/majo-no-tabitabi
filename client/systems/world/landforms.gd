@@ -1340,6 +1340,7 @@ func _attach() -> void:
 			mm.buffer = buf
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
+			mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
 			mmi.name = "waytree_%d" % part[1] if pid == WAYTREE else pid
 			if int(part[1]) >= 0:
 				mmi.material_override = W._inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]))
