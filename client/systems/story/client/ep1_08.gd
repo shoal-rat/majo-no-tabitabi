@@ -51,8 +51,7 @@ static func _pin(B, ok: Callable) -> void:
 		match kind:
 			"ok":
 				P.pin_spin(22.0)
-				await B.wait(0.8)
-				return true
+				return await B.hold(0.8, ok)
 			"strong":
 				first.clean = false
 				if not await B.recover_pin(ok):

@@ -43,8 +43,7 @@ static func _pinwheel(_S, B, ok: Callable) -> void:
 		match kind:
 			"ok":
 				P.pin_spin(16.0)
-				await B.wait(0.8)
-				if not ok.call():
+				if not await B.hold(0.8, ok):
 					return false
 				await B.say("c_e1_pinwheelOk", {"insert": P._pin.detail()})
 				return true

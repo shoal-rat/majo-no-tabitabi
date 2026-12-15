@@ -26,6 +26,7 @@ var hooks: Dictionary = {}
 var conds: Dictionary = {}
 var cur = null           # the running ctx, else null
 var _busy := false
+var _closing := false
 var _side := 1.0
 
 
@@ -85,6 +86,13 @@ func reset() -> void:
 		var ui = G.sys("ui")
 		if ui and ui.has_method("cancel_dialogue"):
 			ui.cancel_dialogue()
+
+
+## Unlike a load, a teardown must not start a pending line on the next
+## waiter once the last live choice returns.
+func shutdown() -> void:
+	_closing = true
+	reset()
 
 
 static func _flags() -> Dictionary:
@@ -356,8 +364,10 @@ func _frame(ctx: Dictionary, who: String) -> void:
 
 ## ★ Play a script (locale id or inline lines). Calls queue one after another.
 func play(id, opts: Dictionary = {}) -> Dictionary:
-	while _busy:
+	while _busy and not _closing:
 		await _freed
+	if _closing:
+		return {"id": id, "aborted": true, "skipped": false, "choice": null, "result": null}
 	_busy = true
 	var ctx: Dictionary = await _run(id, opts)
 	_busy = false
@@ -464,6 +474,9 @@ func _run(id, opts: Dictionary) -> Dictionary:
 			break
 		i = labels.get(nxt, i + 1) if nxt != null else i + 1
 	# ---- finally
+	if _closing:
+		cur = null
+		return ctx
 	_release(ctx)
 	var cam = G.sys("camera")
 	if not opts.get("keep_cam", false) and G.mode != "cutscene" and cam and cam.has_method("release"):

@@ -51,6 +51,7 @@ const CHILD_SCALE := 0.8
 
 signal gusted(kind: String)       # "ok" | "strong" | "weak" | "abort"
 signal tapped                     # the rhythm's {interact}
+signal stepped(dt: float)         # a prop update, or -1 on cancellation
 
 var driven := false   # the layer drives this module (hook A): no self-ticking
 var S
@@ -205,6 +206,7 @@ func abort() -> void:
 	_listen.on = false
 	_trail.on = false
 	_rhythm.on = false
+	stepped.emit(-1.0)
 	gusted.emit("abort")
 	tapped.emit()
 	coach({})
@@ -244,6 +246,7 @@ func tick(dt: float) -> void:
 	elif not S.busy and S.current_id() != key:
 		reset(S.current_id(), false)
 	props.tick(dt)
+	stepped.emit(dt)
 	year.tick(dt)
 	night.tick(dt)
 	_pose_t -= dt
@@ -321,6 +324,17 @@ func sfx(id: String) -> void:
 	var A = G.sys("audio")
 	if A and A.has_method("sfx") and (not A.has_method("has") or A.has(id)):
 		A.sfx(id, {})
+
+
+## Wait for an animation without trapping a static scene in a timer or
+## SceneTree await when a player leaves halfway through the lesson.
+func hold(sec: float, ok: Callable) -> bool:
+	while sec > 0.0 and ok.call():
+		var dt: float = await stepped
+		if dt < 0.0:
+			return false
+		sec -= dt
+	return ok.call()
 
 
 func wait(sec: float) -> void:
@@ -476,7 +490,10 @@ func recover_pin(ok: Callable) -> bool:
 	props.pin_snap(last_dir())
 	task_card("story.ep1.task.pinLost")
 	q.refresh()
-	await wait(pin.RISE)
+	while pin.fly >= 0.0 and ok.call():
+		var dt: float = await stepped
+		if dt < 0.0:
+			return false
 	if not ok.call():
 		return false
 	var fx = G.sys("fx")
@@ -494,7 +511,9 @@ func recover_pin(ok: Callable) -> bool:
 			recall = hot(func(): return pin.stick.global_position, "story.prompt.c_e1_recall", take, 2.35)
 			task_card("story.ep1.task.pinRecall")
 			q.refresh()
-		await get_tree().process_frame
+		var dt: float = await stepped
+		if dt < 0.0:
+			break
 	for h in [near, recall]:
 		if h:
 			h.remove()
@@ -504,8 +523,7 @@ func recover_pin(ok: Callable) -> bool:
 	props.pin_fix()
 	task_card("story.ep1.task.pinReady")
 	q.refresh()
-	await wait(pin.RETURN)
-	if not ok.call():
+	if not await hold(pin.RETURN, ok):
 		return false
 	sfx("ui_confirm")
 	if fx:
