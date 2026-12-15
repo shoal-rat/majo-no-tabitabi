@@ -155,11 +155,14 @@ client has no browser unlock step. Web ambience and effects must still be synced
 
 ## Wand and contact sounds
 
-The client adds seven short procedural sounds in `Synth.ACCENTS`. They use the existing Sfx
+The client adds nine short combat sounds in `Synth.ACCENTS`. They use the existing Sfx
 bus, synth cache and voice budget with up to two voices per name. `wand_lift` follows charge,
 `wand_snap` follows the actual release and `wand_empty` answers a refusal. The pitch follows
 the element and cycles with the three charm gestures. Combat uses `strike` for light contact,
 `resonance` for heavy contact, `ward_tick` for shield contact and `crystal_pair` for openings,
-breaks, finishes and perfect defense. Each has a short cooldown. The local sound joins the
+finishes and parries. A break scatters glass harmonics. A perfect dodge sweeps air into two light notes.
+`accents.gd` bakes these cues once on the synthesis worker. The first transient and low modes are
+centred for mono playback. Short staggered returns widen the higher modes. The separate 480 ms
+`canopy` pass remains mono so its world position can move across the listener. Each has a short cooldown. The local sound joins the
 positional sound at the target. Run `test_audio` on the real audio clock and `test_feedback`
 for the rendered samples.

@@ -410,4 +410,20 @@ func _sound() -> void:
 				and pcm.data.size() == roundi(0.48 * pcm.mix_rate) * 2, "full mono canopy pass at the device rate")
 		else:
 			t.ok(pcm is AudioStreamWAV and pcm.get_length() < 0.34 and pcm.data.size() > 1000, "short baked voice " + name)
+			if not pcm is AudioStreamWAV:
+				continue
+			t.ok(pcm.stereo, "local reflections are ready for " + name)
+			var data: PackedByteArray = pcm.data
+			var mono := 0.0
+			var side := 0.0
+			var peak := 0.0
+			for i in range(0, data.size(), 4):
+				var l := float(data.decode_s16(i))
+				var r := float(data.decode_s16(i + 2))
+				mono += (l + r) * (l + r)
+				side += (l - r) * (l - r)
+				peak = maxf(peak, maxf(absf(l), absf(r)))
+			t.ok(side > 0.0 and mono > 4.0 * side, "distinct stereo field survives a mono phone " + name)
+			t.ok(peak >= 26000 and peak < 26300, "consistent rendered headroom " + name)
+			t.ok(data.decode_u32(0) == 0 and data.decode_u32(data.size() - 4) == 0, "no edge discontinuity " + name)
 	await ticks(2)

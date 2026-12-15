@@ -5,7 +5,7 @@ extends Node
 const Book := preload("res://systems/spells/book.gd")
 const PITCH := {"fire": 0.90, "earth": 0.76, "ice": 1.28, "water": 1.08, "thunder": 1.16,
 	"wind": 1.21, "moon": 0.95, "sun": 1.03}
-const CADENCE := [0.97, 1.09, 1.18]
+const CADENCE := [1.0, 1.122462, 1.189207]   # A, B, C above the opening of the battle cue
 var C
 var _rank := 0
 var _kind := ""
@@ -166,7 +166,9 @@ func _process(_dt: float) -> void:
 		var strong := rank >= 3 and not _beam
 		var sound := "resonance" if strong else "strike"
 		C.sfx(sound, {"vol": 0.68 + 0.32 * weight, "pitch": 1.14 - 0.25 * weight})
-		if rank >= 4:
+		if _kind == "break":
+			C.sfx("glass_break")
+		elif rank >= 4:
 			C.sfx("crystal_pair", {"pitch": 1.17 if rank == 6 else 1.0, "vol": 0.94 if rank >= 5 else 0.66})
 		if strong:
 			C.fx.shake(0.07 + 0.095 * weight, 0.18)
@@ -205,7 +207,7 @@ func _defense(kind: String) -> void:
 	var perfect := kind != "block"
 	var tint := Color("#8be4ff") if kind == "dodge" else Color("#ffdb82")
 	if perfect:
-		C.sfx("crystal_pair", {"pitch": 1.27 if kind == "dodge" else 0.92})
+		C.sfx("slipstream" if kind == "dodge" else "crystal_pair", {"pitch": 1.0 if kind == "dodge" else 0.92})
 		_pulse(0.53, 0.29, 0.079, 8)
 	else:
 		C.sfx("ward_tick", {"pitch": 0.76})
