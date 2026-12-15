@@ -16,7 +16,7 @@ const PALETTE := {
 # Element, angle swept over a lifetime (radians), translation in local radii.
 const DESIGN := {
 	"flick":["charm",1.45,0.25], "return":["charm",-1.45,0.25], "seal":["charm",1.51,0.23],
-	"quill":["charm",0.49,0.13], "fire":["fire",1.74,0.15], "inferno":["fire",2.35,0.23],
+	"quill":["charm",0.49,0.13], "fire":["fire",0.79,0.10], "inferno":["fire",0.93,0.10],
 	"water":["water",0.16,0.0], "rain":["water",0.18,-0.54],
 	"ice":["ice",0.13,0.0], "winter":["ice",0.17,0.0],
 	"wind":["wind",3.1,3.8], "vortex":["wind",6.7,0.22], "bolt":["thunder",0.06,0.0],
@@ -150,6 +150,12 @@ func _pose(s: Stroke) -> void:
 	match s.kind:
 		"rewind":
 			size = 1.1 - 1.04 * t * t
+		"fire", "inferno":
+			# Pressure runs out across the ground before the flame lifts.
+			# Keep the middle open for the enemy's recovery animation.
+			size = 0.21 + 0.86 * (1.0 - pow(1.0 - t, 3.4))
+			vertical = (0.16 + 0.77 * smoothstep(0.025, 0.64, t)) / size
+			lift = 0.024 * t + 0.26 * t * t * t
 		"wind":
 			size = 0.17 + 0.93 * travel
 			lift = float(info[2]) * travel
@@ -169,6 +175,8 @@ func _pose(s: Stroke) -> void:
 	var alpha := (1.0 - smoothstep(0.36, 1.0, t)) * (0.92 if s.size < 7.0 else 0.8)
 	if s.kind == "water":
 		alpha *= 1.0 - smoothstep(0.47, 0.83, t)
+	elif s.kind == "fire" or s.kind == "inferno":
+		alpha *= 1.0 - smoothstep(0.39, 0.9, t)
 	elif s.kind == "quill":
 		alpha *= 1.0 - smoothstep(0.14, 0.87, t)
 	MvDrawParam.put(s.node, "beat",Vector4(t,alpha,1 if rev else 0,0))

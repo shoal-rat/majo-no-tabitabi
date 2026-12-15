@@ -223,15 +223,23 @@ func _fire_big_impact(p, h: Dictionary) -> String:
 		S.burst("splash", at, {"scale": 2.5})
 		S.sfx("steam_sizzle", at, 1.2)
 		return ""
+	var reach := 3.0 if p.team == "enemy" else 7.0
 	var E = _E()
 	if E:
 		if not _enemy_miss(p, h):
-			E.apply("fire", at, 3.0 if p.team == "enemy" else 7.0, 1.4 * p.power, _info(p))
+			E.apply("fire", at, reach, 1.4 * p.power, _info(p))
 		E.push(at, 7.5, 16.0 * p.power, 0.55, p.team)
 	var v: Vector3 = at + h.normal * 0.6
-	S.flourish("inferno", at, Vector3.UP, 6.65, 1.03)
+	var support := _impact_floor(at, h.normal, h)
+	if support.is_empty():
+		S.flourish("inferno", at, Vector3.UP, reach * 0.75, 0.76)
+		S.ring(at, {"color": Book.color("fire"), "radius": reach, "dur": 0.47, "width": 0.06, "intensity": 0.83})
+	else:
+		var up: Vector3 = support.normal
+		var base: Vector3 = support.position
+		S.flourish("inferno", base + up * 0.048, up, reach * 0.95, 0.94)
+		S.ring(base, {"color": Book.color("fire"), "radius": reach, "dur": 0.67, "width": 0.09, "intensity": 1.45, "on_surface": true})
 	S.burst("explosion_big", v, {"color": Book.color("fire"), "normal": h.normal, "scale": sqrt(p.power), "power": 1.5 * p.power})
-	S.ring(at, {"color": Book.color("fire"), "radius": 8.0, "dur": 0.8, "intensity": 2.2})
 	S.flash(v, Book.color("fire"), 220.0 * p.power, 0.45, 40.0)
 	S.sfx("explosion_large", at)
 	S.sfx("cast_fire_2", at, 0.6)
@@ -267,29 +275,32 @@ func _water_small(c: Dictionary) -> Dictionary:
 	return {"projectile": p}
 
 
-# A splash has two origins. Spray bounces off the actual hit, but the
-# crown needs support. Cast down for the street, stair or ledge beneath
-# a creature. A high airborne hit gets spray alone.
+# Spray and sparks bounce off the hit, but the pressure front needs
+# support. Probe the actual street, stair, water or ledge below.
+func _impact_floor(at: Vector3, normal: Vector3, h: Dictionary) -> Dictionary:
+	if h.water:
+		return {"position":at, "normal":Vector3.UP}
+	if h.ground and normal.y >= 0.62:
+		return {"position":at, "normal":normal}
+	var player = G.sys("player")
+	if not player or not player.has_method("ray"):
+		return {}
+	var start := at + normal * 0.13 + Vector3.UP * 0.09
+	var floor_hit: Dictionary = player.ray(start, start - Vector3.UP * 1.95)
+	var wy: float = Immersion.level(start.x, start.z)
+	if wy <= start.y and wy >= start.y - 1.95 and (floor_hit.is_empty() or wy > floor_hit.position.y):
+		return {"position":Vector3(start.x,wy,start.z), "normal":Vector3.UP}
+	if not floor_hit.is_empty() and floor_hit.normal.y >= 0.62:
+		return floor_hit
+	return {}
+
+
 func _water_lip(at: Vector3, normal: Vector3, h: Dictionary) -> void:
-	var base := at
-	var up := Vector3.UP
-	if not h.water:
-		if h.ground and normal.y >= 0.62:
-			up = normal
-		else:
-			var player = G.sys("player")
-			if not player or not player.has_method("ray"):
-				return
-			var start := at + normal * 0.13 + Vector3.UP * 0.09
-			var floor_hit: Dictionary = player.ray(start, start - Vector3.UP * 1.95)
-			var wy: float = Immersion.level(start.x, start.z)
-			if wy <= start.y and wy >= start.y - 1.95 and (floor_hit.is_empty() or wy > floor_hit.position.y):
-				base = Vector3(start.x, wy, start.z)
-			elif not floor_hit.is_empty() and floor_hit.normal.y >= 0.62:
-				base = floor_hit.position
-				up = floor_hit.normal
-			else:
-				return
+	var support := _impact_floor(at, normal, h)
+	if support.is_empty():
+		return
+	var base: Vector3 = support.position
+	var up: Vector3 = support.normal
 	S.flourish("water", base + up * 0.037, up, 2.15, 0.78)
 	S.burst("wash", base + up * 0.09, {"normal": up, "scale": 0.85})
 	S.ring(base, {"color": Book.color("water"), "radius": 4.0, "dur": 0.59, "width": 0.075, "intensity": 0.46, "on_surface": true})

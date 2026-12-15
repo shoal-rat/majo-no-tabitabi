@@ -97,6 +97,21 @@ func _check_impacts(t, g, fx, p: Vector3) -> void:
 	ink.play("quill", cam.global_position - cam.global_basis.z * 42.0, Vector3.RIGHT, 1.3, 0.3)
 	t.ok(is_equal_approx(ink._live[0].size, 1.3), "distant quill retains its reach")
 	ink.clear()
+	ink.play("inferno", p, Vector3.UP, 6.65, 1.0)
+	var pressure = ink._live[0]
+	ink.update(0.18,0.18,null)
+	var low: Basis = pressure.node.basis
+	ink.update(0.56,0.38,null)
+	var high: Basis = pressure.node.basis
+	t.ok(low.x.length() > 2.0 * low.y.length(), "the initial explosion runs across the floor")
+	t.ok(high.y.length() > low.y.length() * 2.0, "thermal plume rolls up after impact")
+	t.ok(pressure.node.position.y-p.y < 0.65, "no floating high halo")
+	var jet := false
+	var arrays: Array = ink.meshes.inferno.surface_get_arrays(0)
+	for v in arrays[Mesh.ARRAY_COLOR]:
+		jet = jet or (v.g > 0.18 and v.g < 0.32)
+	t.ok(jet and arrays[Mesh.ARRAY_INDEX].size() < 6000, "folded tongues, one draw within the flame budget")
+	ink.clear()
 	var plane := Vector3(0.26, 0.93, -0.07).normalized()
 	forms._water_lip(p, plane, {"water":false, "ground":true})
 	t.eq(ink.count(), 1, "one crown at the contact")

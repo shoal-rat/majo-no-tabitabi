@@ -204,6 +204,54 @@ func _quill() -> void:
 		_gem(p, p + 0.24 * d + Y * 0.39, 0.024, float(i % 3) * 0.44, 0.67)
 
 
+# A lick thrown out from the impact, cupped by the hot air. Each section
+# bends twice. The raised faces catch light even from above. Green = .25
+# reserves the combustion shader, blue carries its individual phase.
+func _lick(a: float, length: float, h: float, width: float, seed: float, fork: bool) -> void:
+	var rows := 10 if fork else 16
+	var turn := 0.37 + 0.33 * seed
+	for row in rows + 1:
+		var s := float(row) / rows
+		var u := 0.36 + 0.64 * s if fork else s
+		var angle := a + u * turn - 0.12 * sin(u * TAU + seed * 5.3) + (0.25 * s if fork else 0.0)
+		var d := _rad(angle)
+		var cross := Vector3(-d.z,0,d.x)
+		var r := 0.11 + length * (1.0 - pow(1.0 - u, 2.4)) + (0.13 * s * s if fork else 0.0)
+		var lift := (0.034 + h * pow(u,1.52)) * (1.0 - 0.39 * s if fork else 1.0)
+		var p := d * r + Y * lift
+		var scale := (0.39 if fork else 1.0) * (1.0 - s * 0.73) * (1.0 + 0.21 * sin(seed * 19.0 + s * 15.0))
+		var w := maxf(0.0007,width * scale * pow(maxf(0.0, sin(s * PI)),0.61))
+		var normal := (Y * (1.1 - u) - d * u).normalized()
+		var base := points.size()
+		for col in 5:
+			var side := (col - 2) * 0.5
+			points.append(p + cross * w * side + normal * w * (0.54 * side * side + side * (0.41 - seed)))
+			uv.append(Vector2(s, side))
+			tints.append(Color(0.27 if fork else 0.0, 0.25, seed, 0.91 if fork else 1.0))
+			if row and col:
+				var k := base + col
+				index.append_array(PackedInt32Array([k-6,k-5,k, k-6,k,k-1]))
+
+
+func _eruption(big: bool) -> void:
+	var n := 9 if big else 5
+	for i in n:
+		var seed := 0.5 + 0.48 * sin(i * 19.3 + i * i * 0.11)
+		var a := i * TAU / n + 0.07 * sin(7.7 * i)
+		var reach := 0.47 + 0.23 * seed + 0.073 * cos(4.53*i)
+		var high := 0.23 + 0.65 * (1.0 - seed) + 0.13 * sin(8.51 * i)
+		var width := 0.138 + 0.047 * cos(2.84 * i)
+		_lick(a,reach,high,width,seed,false)
+		if i % 3 != 1:
+			_lick(a,reach,high,width,seed,true)
+		var d := _rad(a + 0.24)
+		_gem(d * (reach+0.12) + Y * 0.073, d * (reach+0.26) + Y * high * 0.52,0.013 + 0.009*seed,1,0.94)
+		# A broken, short shock front. The full damaging area retains
+		# its own ground ring, independent of this curling envelope.
+		if i % 2 == 0:
+			_arc(reach,0.036,a,0.51+seed*0.49,0.016,1,0.14,0.19,0.042,0.87)
+
+
 func bake(kind: String) -> ArrayMesh:
 	match kind:
 		"flick", "return", "seal":
@@ -211,18 +259,7 @@ func bake(kind: String) -> ArrayMesh:
 		"quill":
 			_quill()
 		"fire", "inferno":
-			var n := 9 if kind == "inferno" else 5
-			for i in n:
-				var path := PackedVector3Array()
-				var a := i * TAU / n
-				var high := 0.87 + 0.35 * sin(i * 14.6)
-				for j in 21:
-					var s := j / 20.0
-					var reach := 0.13 + sin(PI * pow(s, 0.84)) * 0.61 + 0.13 * sin(s * 7.1 + i)
-					path.push_back(_rad(a + s * 1.92) * reach + Y * (0.02 + s * high))
-				_stroke(path, 0.108, i % 2, _rad(a + 1.1))
-				_gem(_rad(a) * 0.74 + Y * 0.28, _rad(a+0.23) * 0.95 + Y * high * 0.91, 0.041, 1)
-			_arc(0.93, 0.07, 0, 5.65, 0.043, 0, 0.19, -0.35)
+			_eruption(kind == "inferno")
 		"water":
 			_water()
 		"rain":

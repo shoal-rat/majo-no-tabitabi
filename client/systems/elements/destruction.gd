@@ -816,7 +816,8 @@ func _on_fire(e: Dictionary, g: Dictionary) -> void:
 		carve(e.x, e.z, 2.5 + 0.35 * k, -0.85 * k, 0.4, CAP_DEPTH.fire)
 		scorch_star(e.x, e.z, 3.6, 6.5, 8, 1.0, 0.3)
 		throw_earth(e.x, g.h, e.z, 12, {"speed": 8.0, "up": 8.0, "stones": 0.2, "sods": 0.3, "spread": 1.6})
-		fx_burst("dust", Vector3(e.x, g.h + 0.5, e.z), {"scale": 2.2})
+		# Keep the dust at the sheared rim instead of hiding a staggered foe.
+		fx_burst("dust_ring", Vector3(e.x, g.h + 0.13, e.z), {"scale": 1.23})
 		_topple(e.x, e.z, 3.2)
 		_rumble(e.x, g.h, e.z, 0.7 * _near_k(e.x, g.h, e.z), 0.75, "rock_crumble")
 		_clear_grass(e.x, e.z, 4.2, 160.0)

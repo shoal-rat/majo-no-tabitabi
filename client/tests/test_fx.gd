@@ -322,11 +322,28 @@ func run(t) -> void:
 	var shk = fx.shapes._live[fx.shapes._live.size() - 1]
 	t.ok(shk.node.basis.y.normalized().is_equal_approx(Vector3.UP) and absf(shk.radius - 5.0) < 0.01, "the shock faces the blast normal, 2.4 x 2.1 scale")
 	t.ok(fx.ribbons.counts().segments - sg0 >= 12, "it throws 12 ballistic impact trails (web fireVolumes impactTrails)")
-	# its bloom is flame cards (web flames.js burst): 3 fat tongues + 8 licking ones, gone after ~1.1 s
+	# timed, closed tongues (web flames.js burst): 3 fat tongues + 8 licking ones, gone after ~1.1 s
 	var bl0: int = fx.flames_mod.bloom_count()
 	t.ok(bl0 >= 11, "thermal explosion_big blooms flame tongues (%d)" % bl0)
 	fx.step(0.3)
 	t.ok(fx.flames_mod.bloom_count() == bl0, "bloom tongues still up at .3 s")
+	var flames = fx.flames_mod
+	var active = flames._bl
+	var idx: int = flames.PUFF_MAX
+	t.ok(active.thermal and not active.grass and active._seeds.size() == active._max,
+		"blast and domestic hearths use independent flame treatments")
+	# The dummy renderer keeps no MultiMesh data. Read the actual GPU tags
+	# in both offscreen renderers and check slot ownership in all drivers.
+	if DisplayServer.get_name() != "headless":
+		t.ok(active._mm.get_instance_custom_data(idx).b < -0.5, "burst tagged for the thermal shader")
+	var peak: float = flames._phase[flames._bn - 1]
+	var last_life: float = flames._bd[flames._bn - 1]
+	var before_swap: int = flames._bn
+	flames._bd[0] = 0.02
+	fx.step(0.001)
+	t.eq(flames._bn, before_swap - 1, "only the expired tongue leaves the pool")
+	t.ok(is_equal_approx(flames._bd[0],last_life) and is_equal_approx(flames._phase[0],peak)
+		and is_equal_approx(active._seeds[idx],peak), "a swapped tongue keeps its bend and heating phase")
 	t.eq(fx.flames_mod.puff_count(), 4, "a big bloom rolls 4 smoke cards off its top (web burst: timed smoke)")
 	fx.step(1.0)
 	t.eq(fx.flames_mod.bloom_count(), 0, "bloom tongues gone by 1.3 s")

@@ -13,6 +13,14 @@ varying vec3 hue;
 void vertex() {
 	hue = mix(ink.rgb, foil.rgb, COLOR.r);
 	pulse = beat;
+	if (COLOR.g > .18 && COLOR.g < .32) {
+		// Pressure pushes the root out first. The tongue curls back,
+		// with a different period and break time on each arm.
+		float x = UV.x;
+		float drift = beat.x * 13. + COLOR.b * 17. - x * 7.;
+		VERTEX.xz += vec2(sin(drift),cos(drift * .74)) * (.043*x*x);
+		VERTEX.y += .035*x*sin(drift-2.*x);
+	}
 }
 
 void fragment() {
@@ -31,7 +39,22 @@ void fragment() {
 	vec3 col = hue * (1.16 + ridge * 0.66 + shine * 0.62 - trim * 0.68)
 		+ paper * (ridge * (0.45 + shine * 1.16) + trim * 0.034);
 	float opacity = taper * (1.0 - smoothstep(0.86,1.0,side) * 0.60);
-	if (COLOR.g > 0.5) {
+	if (COLOR.g > .18 && COLOR.g < .32) {
+		// A rolling yellow front leaves a red edge. Cavities travel
+		// up through the sheet and the root dissolves first.
+		float p = COLOR.b;
+		float roll = age*16. - t*10. + p*13.;
+		float fold = .16*sin(roll + UV.y*4.) + .087*cos(roll*1.77 - UV.y*5.7);
+		float ember = 1.-smoothstep(.41,.84,t + .28*side + .22*age + fold);
+		float heat = .72*ember + .23*(1.-side) + fold*.37;
+		vec3 base = mix(vec3(.82,.018,.006), vec3(1.63,.196,.007), smoothstep(.16,.33,heat));
+		col = mix(base,vec3(2.07,.75,.041),smoothstep(.54,.71,heat));
+		col += vec3(.51,.68,.33) * smoothstep(.81,.95,heat) + vec3(.42,.12,.02)*shine;
+		float open = 1.-smoothstep(.63,.98,side + fold + age*.29);
+		float ragged = 1.-smoothstep(.51,.73,side*.42 + .43*age + fold + .15*cos(t*25. - p*3.1));
+		float tail = smoothstep(-.05,.17,t - smoothstep(.27,.94,age)*.82 + fold);
+		opacity = (.23+.71*open)*ragged * tail * smoothstep(-.03,.22,age*3.05 - t + (.13-p*.08));
+	} else if (COLOR.g > 0.5) {
 		// The underside of the water sheet transmits the ground colour.
 		// Narrow bands of reflected sky travel through a thinning lip.
 		float x = COLOR.b;
