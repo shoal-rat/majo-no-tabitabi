@@ -71,7 +71,7 @@ function prevHashes(indexFile, sub) {
   if (!idx || FORCE) return out;
   for (const c of idx.chunks || []) {
     const f = c.file && path.join(OUT, sub || '', c.file);
-    if (f && fs.existsSync(f)) out[c.key] = { h: c.hash, b: fs.statSync(f).size }; // b: the row's bytes, as a fresh bake writes it
+    if (f && fs.existsSync(f)) out[c.key] = { h: c.hash, b: fs.statSync(f).size, layout: c.layout, verts: c.verts }; // b: the row's bytes, as a fresh bake writes it
   }
   return out;
 }
@@ -112,6 +112,11 @@ const server = http.createServer((rq, rs) => {
   rs.setHeader('Access-Control-Allow-Private-Network', 'true');
   if (rq.method === 'OPTIONS') { rs.writeHead(204); rs.end(); return; }
   const u = new URL(rq.url, 'http://x');
+  if (rq.method === 'GET' && u.pathname === '/blocks.mjs') {
+    rs.setHeader('content-type', 'text/javascript');
+    rs.end(fs.readFileSync(path.join(HERE, 'blocks.mjs')));
+    return;
+  }
   if (rq.method === 'GET' && u.pathname === '/lib.mjs') { rs.writeHead(200, { 'content-type': 'text/javascript' }); rs.end(LIB); return; }
   if (rq.method === 'GET' && (u.pathname === '/ck/canvaskit.js' || u.pathname === '/ck/canvaskit.wasm')) {
     const name = path.basename(u.pathname);

@@ -61,6 +61,7 @@ func run(t) -> void:
 	t.ok(w.is_loaded("static", gk), "static chunk at the city gate loaded after moving")
 	t.ok(not w.is_loaded("static", hk), "home chunk dropped 4.4 km away")
 	t.ok(not w.is_loaded("instances", hk), "home instances dropped")
+	_facades(t, w)
 
 	# colliders: terrain heightfield and baked boxes stop a ray
 	await t.frames(3)
@@ -266,3 +267,31 @@ func _view(t, g, at: Vector3) -> void:
 	if c and c.has_method("snap"):
 		c.snap()
 	await t.frames(2)
+
+## The same streaming object owns all blocks. Each must still take the
+## shared material, including the pieces outside the current camera.
+func _facades(t, w) -> void:
+	var row: Dictionary = w._chunks["1_7"]
+	var tile = w._static.get(row.key)
+	if not tile is Node3D or not row.has("layout"):
+		t.fail("Missing city blocks. Re-bake static and flooded chunks, then import.")
+		return
+	var tris := 0
+	var verts := 0
+	var pieces := 0
+	var surfaces := {}
+	var bound := true
+	for child in tile.get_node("chunk_" + str(row.key)).get_children():
+		if not child is MeshInstance3D or not str(child.name).begins_with("wm"):
+			continue
+		var item := child as MeshInstance3D
+		var id := str(item.name).get_slice("_", 0).substr(2).to_int()
+		bound = bound and item.get_surface_override_material(0) == w.material(id)
+		surfaces[id] = true
+		pieces += 1
+		tris += item.mesh.surface_get_array_index_len(0) / 3
+		verts += item.mesh.surface_get_array_len(0)
+	t.ok(bound and surfaces.size() == row.mats.size(), "all facade pieces retain their materials")
+	t.ok(pieces > surfaces.size() and pieces < 3 * surfaces.size(), "bounded draw count for dense skyline")
+	t.eq(tris, int(row.tris), "whole city tile triangle count preserved")
+	t.ok(verts == int(row.verts) and verts < 2 * tris, "duplicate corners compacted")

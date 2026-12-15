@@ -32,7 +32,7 @@ node tools/bake/bake.mjs --force               # ignore the per-chunk cache
 | `terrain/data_rgba16f.bin` | the web's terrain data texture, 2560² half float: height, footpath distance (cap 30), river distance (cap 120), wall shade |
 | `terrain/noise_rgba8.bin`, `woodland_r8.bin` | the terrain shader's noise (256², tileable) and forest-floor mask (2560²) |
 | `terrain/web_terrain_cache.gz`, `samples.json` | the web's own terrain cache; 300 web `heightAt` samples + every anchor, for the test |
-| `chunks/<i_j>.glb` + `chunks.json` | static geometry per chunk, chunk-local; 59 chunks, 3.18 M triangles. Mesh materials are placeholders named `wm<id>` |
+| `chunks/<i_j>.glb` + `chunks.json` | static geometry per chunk, chunk-local; 62 chunks, 3.66 M triangles. Mesh materials are placeholders named `wm<id>` |
 | `materials.json` | 191 web materials (type, colour, emissive, opacity, alpha test, side, vertex colours, toon gradient, maps, `userData.look` rim / wrap / shadow tint, shader uniforms) and 7 textures (`textures/t<id>.png`) |
 | `instances/<i_j>.bin` + `instances.json` | 321,140 flora + 840 instanced props in 167 chunks, already in Godot's MultiMesh buffer layout (below) |
 | `protos/<id>.glb` + `protos.json` | 81 instance prototypes (55 flora species, their close-up detail parts, instanced props) with each part's colour rule, side, texture and `card` flag |
@@ -84,7 +84,15 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
   steps) and a skirt against cracks; LOD rings 384 / 768 / 1536 / 3072 m (high). Heightfield collision for tiles
   within 192 m. Placeholder shader `terrain_basic.gdshader`: the web's day palette driven by the data texture.
 - **Static chunks**: threaded loads of the imported GLBs within 1500 m of the chunk box (1.15× hysteresis to drop),
-  three per frame. Materials come from `material(id)`.
+  three per frame. Materials come from `material(id)`. Dense opaque architecture gets independently culled
+  draws at bake time (`tools/bake/blocks.mjs`). Keep each pair of triangles together for the shop, wall and door
+  readers. Keep the GLB hierarchy and material names, adding `_0`, `_1`, etc. only to the sibling mesh node names.
+  Split across the longer horizontal axis while over 29,600 triangles and 55 m, skipping thin tails. Within each
+  batch weld corners only after comparing every bit of every attribute, including colour and shading seams.
+  The source hash still identifies content to the window trim. The separate layout revision invalidates old caches.
+  The dry and flooded builds together keep 3,215,291 triangles in the ten touched tiles, with 5,915,536 vertices
+  instead of 9,596,087. Collision meshes are generated from the same triangles in the new order. To verify changes
+  use `node --test tools/bake/blocks.test.mjs` and `test_world.gd` after re-baking and importing.
 - **Instances**: one MultiMesh per chunk, prototype and part, out to the tree range; each block hides itself by its
   visibility range (trees 900 m, rocks 500 m, plants 300 m, props 600 m on high). Prototypes load once at setup.
 - **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one primitive compound and an optional city mesh per chunk.

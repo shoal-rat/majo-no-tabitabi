@@ -162,7 +162,8 @@ def views(blob, parked, display, origin, dyes, hems, doors):
         return lambda i: item.unpack_from(blob, start + i * stride), acc["count"]
 
     for node in doc["nodes"]:
-        if node.get("name") not in {"wm10", "wm11", "wm16", "wm40"} or "mesh" not in node:
+        batch_name = node.get("name", "").partition("_")[0]
+        if batch_name not in {"wm10", "wm11", "wm16", "wm40"} or "mesh" not in node:
             continue
         batch = doc["meshes"][node["mesh"]]["primitives"][0]
         attrs = batch["attributes"]
@@ -172,14 +173,14 @@ def views(blob, parked, display, origin, dyes, hems, doors):
         normal, _ = accessor(attrs["NORMAL"])
         color, _ = accessor(attrs["COLOR_0"])
         index, count = accessor(batch["indices"])
-        if node["name"] == "wm11":
+        if batch_name == "wm11":
             doors.extend(street_doors(position, normal, index, count))
             continue
-        if node["name"] == "wm10":
+        if batch_name == "wm10":
             parked.extend(carts(position, index, count))
             dyes.extend(canopies(position, normal, color, vertices, origin, hems))
             continue
-        if node["name"] == "wm16":
+        if batch_name == "wm16":
             display.extend(shop_windows(position, normal, index, count))
         for i in range(0, count - 5, 6):
             j = index(i)[0]
