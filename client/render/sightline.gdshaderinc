@@ -4,6 +4,25 @@
 // and bank using one view-space point. Solid bark and the mirror remain.
 global uniform vec4 mv_follow_focus;   // centre in view metres, width (0 = off)
 
+// A corner can compress the arm to zero. A per-fragment distance test
+// alone leaves the far side of the brim and a floating ink silhouette.
+// Fade the complete rig from its origin. Other actors use the usual
+// near cut. Both passes use the same noise and keep the mirror and
+// orthographic shadow cameras independent of the follow lens.
+bool mv_cast_cut(vec3 view_pos, vec2 frag, vec3 base, mat4 inv_view, uint layers, float ortho) {
+	if (ortho > 0.5 || (layers & MV_MIRROR_LAYERS) == 0u) return false;
+	if (mv_near_cut(view_pos, frag, mv_near.w)) return true;
+	if (mv_follow_focus.w <= 0.0 || -mv_follow_focus.z > 2.25) return false;
+	vec3 offset = mat3(inv_view) * mv_follow_focus.xyz;
+	vec3 relative = (base - inv_view[3].xyz) - offset;
+	if (dot(relative.xz, relative.xz) > 0.10 || abs(relative.y + 0.82) > 0.64) return false;
+	offset.y += mv_follow_focus.w > 0.9 ? 0.18 : 0.41;
+	float d = length(offset);
+	if (d >= 1.64) return false;
+	float ign = fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715))));
+	return smoothstep(0.90, 1.64, d) <= ign;
+}
+
 bool mv_leaf_cut(vec3 view_pos, vec2 frag, uint layers) {
 	float front = -mv_follow_focus.z;
 	float depth = -view_pos.z;
