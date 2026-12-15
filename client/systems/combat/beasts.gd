@@ -188,6 +188,31 @@ static func _her_facing() -> float:
 	return atan2(f.x, f.z)
 
 
+## The attack and its projected ink share a rounded corridor. Outside
+## the ink, a late slide or a ricochet cannot manufacture an extra hit.
+static func _route(e: Foe, goal: Vector3, reach: float, width: float, hue: Color) -> void:
+	var axis := CombatAttacks.flat_dir(e.pos, goal)
+	var span: float = C.fx.accents.tells.route(C, e, axis, reach, width, hue)
+	e.data["run_start"] = e.pos
+	e.data["run_axis"] = axis
+	e.data["run_span"] = span
+	e.data["run_width"] = width
+
+
+static func in_route(e: Foe, point: Vector3) -> bool:
+	var v: Vector3 = point - e.data.run_start
+	v.y = 0.0
+	var axis: Vector3 = e.data.run_axis
+	var span: float = e.data.run_span
+	var width: float = e.data.run_width
+	var d := v.dot(axis)
+	if d < 0.0 or d > span:
+		return false
+	var cap := minf(span * 0.5, width)
+	v -= axis * clampf(d, cap, span - cap)
+	return v.length_squared() <= width * width
+
+
 ## Horizontal exponential drag while airborne (Foe.step). Stop at the
 ## leading paws rather than aiming for the player's centre of mass.
 static func _flight_time(origin: Vector3, target: Vector3) -> float:
@@ -203,7 +228,8 @@ static func wolf_think(e: Foe, dt: float) -> void:
 	# which time a wolf may already have passed through the attack arc.
 	if float(D.get("bite", 0.0)) > 0.0:
 		D.bite = maxf(0.0, D.bite - dt)
-		if e.atk != null and e.atk.fired and G.mode == "play" and CombatAttacks.in_arc(C, e, 1.46, 0.81):
+		if e.atk != null and e.atk.fired and G.mode == "play" \
+				and in_route(e, C.player.pos) and CombatAttacks.in_arc(C, e, 1.46, 0.81):
 			D.bite = 0.0
 			C.fx.accents.claw(e, Color("#ff8c49"), 1.78)
 			var dealt := CombatAttacks.hurt_player(C, e, 13.0, {"knock": 6.0})
@@ -263,8 +289,7 @@ static func wolf_think(e: Foe, dt: float) -> void:
 			C.sfx("growl", {"pos": en.pos, "pitch": 1.2}), {
 			"tell": func(en):
 				tg.p = P.pos
-				C.fx.accents.tells.route(C, en, CombatAttacks.flat_dir(en.pos, tg.p),
-					minf(11.0, en.pos.distance_to(tg.p) + 1.1), 1.82, Color("#ff582d"))
+				_route(en, tg.p, minf(11.0, en.pos.distance_to(tg.p) + 1.42), 1.36, Color("#ff582d"))
 				C.fx.burst("charge_done", en.head_pos(0.75), {"color": Color("#ffb070"), "scale": 0.5})
 				C.sfx("growl", {"pos": en.pos}),
 			"during": func(en, a, ddt):
@@ -524,9 +549,7 @@ static func stag_charge(e: Foe) -> void:
 		en.yaw = atan2(dir.x, dir.z)
 		C.sfx("hit_earth", {"pos": en.pos}), {
 		"tell": func(en):
-			var dir := CombatAttacks.flat_dir(en.pos, tg.p)
-			C.fx.accents.tells.route(C, en, dir, minf(22.1, en.pos.distance_to(tg.p) + 5.0),
-				1.84, Color("#46caff"))
+			_route(en, tg.p, minf(22.1, en.pos.distance_to(tg.p) + 5.0), 1.53, Color("#46caff"))
 			en.play("kick", {"once": true, "speed": 0.8})
 			C.sfx("growl", {"pos": en.pos, "pitch": 0.8}),
 		"during": func(en, a, ddt):
@@ -545,7 +568,7 @@ static func stag_think(e: Foe, dt: float) -> void:
 		if D.wake <= 0.0:
 			D.wake = 0.105
 			C.fx.accents.wake(e, Color("#47ccff"), 1.53)
-		if not D.get("hit", false) and CombatAttacks.in_arc(C, e, 1.65, 0.83):
+		if not D.get("hit", false) and in_route(e, P.pos) and CombatAttacks.in_arc(C, e, 1.65, 0.83):
 			D["hit"] = true
 			C.fx.accents.claw(e, Color("#64dcff"), 2.12)
 			if CombatAttacks.hurt_player(C, e, 18.0, {"knock": 9.0}) > 0.0:

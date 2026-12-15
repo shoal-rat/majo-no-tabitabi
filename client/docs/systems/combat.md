@@ -347,6 +347,11 @@ replacement, dormancy or death. Timings come from the attack clock. A short bloc
   `--take=res://tools/audit/melee_fit.gd` and `--battle-view=wolf`, `charge` or `moth`. The last frame
   reports overlaps inside a 29 cm radius, 3–168 cm above the feet. This checks the central body under
   controlled conditions. Loose sleeves, hats, moving players and other terrain need separate checks.
+- The wolf and stag use the same rounded run in simulation and in the warning shader. The width
+  is measured from the attack arc. The real terrain sweep cuts it off at an obstruction. The moving
+  mark bends the meadow in discrete slices using the existing wake field. No extra scene pass.
+  A circular stamp, two curved fangs or a moving set of three scratches distinguish the different
+  forms without relying on colour.
 - The snake faces its marked sector for a 0.75 s windup. Interrupting the snap removes the hit.
 - The frost stag telegraphs a route using the same cylinder sweep as its charge. A head-on wall hit
   gives 0.82 s stun and at least 1.35 s exposure. Sidestep to lure it into masonry.

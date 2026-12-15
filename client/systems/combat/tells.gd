@@ -16,7 +16,7 @@ func _ready() -> void:
 func _point(C, origin: Vector3, offset: Vector3, uv: Vector2) -> void:
 	var at := origin + offset
 	var ground: float = C.ground_at(at.x, at.z, at.y + 1.85)
-	offset.y += clampf(ground - at.y, -2.2, 1.65) + 0.205
+	offset.y += clampf(ground - at.y, -2.2, 1.65) + 0.174
 	_st.set_uv(uv)
 	_st.add_vertex(offset)
 
@@ -69,7 +69,7 @@ func disc(C, e: Foe, at: Vector3, radius: float, tint: Color) -> void:
 
 
 ## A single connected route. Use the same body sweep as the charge and
-## follow changing elevation so the arrows stop at the first solid wall.
+## follow changing elevation so the trail stops at the first solid wall.
 func route(C, e: Foe, dir: Vector3, reach: float, width: float, tint: Color) -> float:
 	var side := Vector3(-dir.z, 0, dir.x)
 	var along := 0.0
@@ -89,10 +89,15 @@ func route(C, e: Foe, dir: Vector3, reach: float, width: float, tint: Color) -> 
 		return along
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for p in points:
-		for i in 3:
-			_point(C, e.pos, p + side * (float(i - 1) * width), Vector2(0.5 * i, p.dot(dir) / along))
-	_grid(points.size() - 1, 2)
-	_place(e, e.pos, tint, maxf(1.0, along / 1.65))
+		for i in 5:
+			_point(C, e.pos, p + side * ((0.5 * i - 1.0) * width), Vector2(0.25 * i, p.dot(dir) / along))
+	_grid(points.size() - 1, 4)
+	_place(e, e.pos, tint, along / maxf(0.1, width))
+	var h := _live.back() as Dictionary
+	h["path"] = points
+	h["flow"] = dir
+	h["width"] = width
+	h["next"] = 0
 	return along
 
 
@@ -124,7 +129,19 @@ func step() -> void:
 		if e == null or e.dead or e.dormant or e.attack_id != h.seq or e.atk == null or e.atk.fired:
 			_release(i)
 			continue
-		MvDrawParam.put(h.mi, "progress", clampf(e.atk.t / maxf(0.001, e.atk.windup), 0.0, 1.0))
+		var t := clampf(e.atk.t / maxf(0.001, e.atk.windup), 0.0, 1.0)
+		MvDrawParam.put(h.mi, "progress", t)
+		if h.has("path"):
+			# One small swath per terrain slice. Pausing an attack also
+			# pauses the advancing wind. Never resample a completed slice.
+			var path: PackedVector3Array = h.path
+			var until := mini(path.size() - 1, floori((path.size() - 1) * t + 0.45))
+			if h.next <= until:
+				var wind = G.sys("wake")
+				while h.next <= until:
+					if wind:
+						wind.gust(h.mi.global_position + path[h.next], h.width + 0.66, 0.63, h.flow)
+					h.next += 2
 
 
 func clear() -> void:

@@ -235,6 +235,16 @@ func _windows() -> void:
 	var stag: Foe = C.spawn("froststag", P.pos + Vector3.RIGHT * 4.2)
 	CombatBeasts.stag_charge(stag)
 	t.eq(fx.tells._live.size(), 1, "one continuous charge path")
+	t.ok(CombatBeasts.in_route(stag, P.pos), "the projected charge contains the committed point")
+	t.ok(not CombatBeasts.in_route(stag, P.pos + Vector3.BACK * 1.65), "step over either side to avoid the charge")
+	t.ok(not CombatBeasts.in_route(stag, P.pos + Vector3.LEFT * 5.2), "the charge cannot strike beyond its tip")
+	t.ok(not CombatBeasts.in_route(stag, stag.pos + Vector3.BACK), "the rounded rear leaves both corners safe")
+	stag.atk.t = 0.65
+	fx.step(0.0)
+	var slice: int = fx.tells._live[0].next
+	fx.step(0.0)
+	t.ok(slice > 0 and fx.tells._live[0].next == slice, "a stopped attack cannot spread the grass twice")
+	stag.atk.t = 0.0
 	stag.step_attack(0.86)
 	fx.step(0.0)
 	t.eq(fx.tells._live.size(), 0, "charge launch retires the path")
