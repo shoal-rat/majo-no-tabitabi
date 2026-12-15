@@ -12,6 +12,7 @@ extends RefCounted
 
 const Score := preload("res://systems/audio/score.gd")
 const URGENT: Array[String] = ["battle", "boss", "duel", "final", "ending", "title", "eclipse"]
+const Rooms := preload("res://systems/world/hearths.gd")
 const FIGHT: Array[String] = ["battle", "boss", "duel", "final"]
 
 var score := Score.new()
@@ -521,7 +522,13 @@ func _sample_env() -> Dictionary:
 	var pace := float(A._pget(P, "speed", 0.0))
 	var speed := (vel as Vector3).length() if vel is Vector3 else pace
 	var blooms = A._pget(G.sys("story"), "flowers")
+	var bells = G.sys("windbells")
+	var coast := 0
+	if bells and bells.has_method("coast_at"):
+		coast = bells.coast_at(f, 24.0 if current == "tide" else 0.0)
+	var room := Rooms.room_at(f) if not on_broom and G.mode != "title" and G.mode != "boot" else -1
 	env = {"x": roundi(x), "z": roundi(z), "alt": snappedf(alt, 0.1), "veil": snappedf(v, 0.01), "region": region,
+		"coast": coast, "room": room,
 		"water_gap": maxf(0.0, f.y - sea), "wet": snappedf(wet, 0.01), "river": snappedf(river, 0.01), "mount": snappedf(mount, 0.01),
 		"town": snappedf(town, 0.01), "rain": rain, "fire": snappedf(fire, 0.01), "on_broom": on_broom,
 		"speed": snappedf(maxf(speed, pace) if on_broom else speed, 0.1), "hour": hour,
@@ -547,6 +554,9 @@ func _update_ambience() -> void:
 		quiet *= 1.0 - 0.32 * smoothstep(5.0, 18.0, e.speed)
 	var fight := FIGHT.has(str(want))
 	var space := 0.68 if fight else 1.0
+	if e.get("room", -1) >= 0:
+		quiet *= 0.19
+		space *= 0.37
 	if G.mode != "title" and G.mode != "boot":
 		quiet *= 1.0 - 0.81 * smoothstep(0.13, 0.83, e.rain)
 		quiet *= 0.29 if fight else 1.0
@@ -563,7 +573,8 @@ func _update_ambience() -> void:
 	_bed("river", e.river * (1.0 - e.wet * 0.5) * wash)
 	_bed("lake", sqrt(e.wet) * (1.0 - e.river * 0.75) * wash)
 	_bed("rain", e.rain * other * space)
-	_bed("fire", e.fire * other)
+	var hearth := 0.22 if e.get("room", -1) in [0, 1] else 0.0
+	_bed("fire", maxf(hearth, e.fire) * other)
 	var breeze := smoothstep(8.0, 30.0, e.speed) * 0.35 if e.on_broom else 0.0
 	_bed("wind", lerpf(maxf(breeze, hush * 0.17), 0.16, high))
 	_bed("broom", (0.12 + smoothstep(4.0, 30.0, e.speed) * 0.88) * other if e.on_broom else 0.0)

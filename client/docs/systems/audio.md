@@ -113,10 +113,10 @@ rumble, sparkle, chime and thud. They are rendered once on a worker thread into 
 loop. They voice the names that have no file (snow and sand steps, the dialogue tick, the beam hum, quake) and stand in
 when a file fails to load.
 
-**Music decks.** Each mood uses an AudioStreamPlayer on Music. Eight scores use AudioStreamSynchronized
+**Music decks.** Each mood uses an AudioStreamPlayer on Music. Ten scores use AudioStreamSynchronized
 with two streams sharing a start time and repeat point. A mismatch of 20 ms or more disables the extra part.
 The two sides of a crossfade start together once the requested streams are ready. The current deck
-keeps playing if the next stem is still loading. Fades follow sin(level × π/2). A fading deck can return without restarting. The 16 exploration
+keeps playing if the next stem is still loading. Fades follow sin(level × π/2). A fading deck can return without restarting. The 17 exploration
 pieces resume within 150 s, wrapping at the score loop point. Each deck computes its own gain while fading.
 `set_intensity` overrides the layer gain for tests. See [score.md](score.md) for the musical decisions and clocks.
 
@@ -125,7 +125,8 @@ and beds. Mountain and settlement weights subtract from the ground beds as they 
 insects fade over 12–64 m. Two rings at 16 and 38 m sample
 water against ground height. The flow map adds river detail. Spells can add immediate rain independently
 of the weather track. Fire follows nearby burning cells and props. A bed eases in about 1.1 s and is released
-after 12 s of silence. The title reduces the ground beds by 20%. Rain quiets the field chorus. During a fight
+after 12 s of silence. The title reduces the ground beds by 20%. The two parlours share the same room test as the fire light.
+They soften outdoor beds and bring up a quiet fire. The inn rooms soften the street without an extra fire. Rain quiets the field chorus. During a fight
 field birds and insects fall to 29%, while rain, the wider city and the mountains keep 68% of their level.
 
 **Flying by ear.** The broom mix uses separate distances to ground and water. At 1.4–10 m above the local water

@@ -1040,10 +1040,12 @@ func _update_music(rdt: float) -> void:
 				want = intensity_override
 			var air := d.id == "bgm_flight"
 			var walking := d.id == "bgm_sun"
+			var door := d.id == "bgm_home"
 			if want > d.l_level:
 				d.l_level = minf(want, d.l_level + rdt / (0.85 if air else 2.0))
 			else:
-				d.l_level = maxf(want, d.l_level - rdt / (2.7 if air or walking else 6.0))
+				var release := 1.35 if door else 2.7 if air or walking else 6.0
+				d.l_level = maxf(want, d.l_level - rdt / release)
 			var lv := sin(d.l_level * PI / 2.0)
 			if absf(lv - d.l_sent) > 0.002:
 				d.l_sent = lv

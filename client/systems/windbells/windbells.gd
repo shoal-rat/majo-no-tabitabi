@@ -97,6 +97,28 @@ func region_at(p: Vector3, margin := 0.0) -> int:
 	return -1
 
 
+## For the score on the stone stair and the crossing beyond the bell.
+## Keep the short trip to the light in the same piece, even on a broom.
+## 0 elsewhere, 1 on the quiet road, 2 in earshot of both shores.
+func coast_at(p: Vector3, margin := 0.0) -> int:
+	if routes.size() <= SEA:
+		return 0
+	var q := Vector2(p.x, p.z)
+	var r: Dictionary = routes[SEA]
+	var b: Vector3 = r.points[2]
+	var a: Vector3 = r.points[0]
+	var bell := Vector2(b.x, b.z)
+	var step := Geometry2D.get_closest_point_to_segment(q, Vector2(a.x, a.z), bell)
+	var awake := stage(SEA) == 3
+	if q.distance_squared_to(step) <= (69.0 + margin) * (69.0 + margin):
+		return 2 if awake else 1
+	if awake:
+		var boat := Geometry2D.get_closest_point_to_segment(q, bell, Vector2(ISLE.x, ISLE.z))
+		if q.distance_squared_to(boat) <= (94.0 + margin) * (94.0 + margin):
+			return 2
+	return 0
+
+
 func locked_at(p: Vector3) -> int:
 	var i := region_at(p)
 	return i if i >= 0 and stage(i) < 3 else -1
