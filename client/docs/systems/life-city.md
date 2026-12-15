@@ -11,6 +11,7 @@ gameplay events, no player-visible text. `--nocity` skips the city module (A/B);
 |---|---|
 | `systems/life/city.gd` | the module: lifecycle (wait / loading / live / off), camera + frustum, the draw loop, stats, shots |
 | `systems/life/city_plan.gd` | the exported layout (`data/life_city.json`): grids, perches, lanes, streets, shops, keep-out zones |
+| `systems/life/town_pose.gd` | shoulder, resting hand, boarding arc and one-handed greeting in the offline bake |
 | `systems/life/post_broom.gd` | two scales of birch twigs, shaft and satchel in each flying body |
 | `systems/life/city_bodies.gd` | the five baked bodies (parts, broom bone, LODs) and the draw pool (one MultiMesh per body x LOD) |
 | `systems/life/people_pack.gd`, `data/life/people` | checked local meshes, one shared animation atlas |
@@ -46,7 +47,11 @@ that have no animation tracks. Mounts, dismounts and waves hold their last row w
 The geometry uses the same rest recipe as portraits and shipping actors. `courier_fold.gd` then gathers
 the skirts over the seat before the broom unfolds from under the rider. The pleats use the ordinary four
 weights and the original pelvis and thigh transforms on foot. The short hem is faced after reduction.
-`test_couriers.gd` measures the reduced grip and checks the shaft against the cloth at all three detail levels.
+Keep wrist width along the flank, preserving the original forward swing. While boarding, carry the wrist
+around the gathering skirt before taking hold. Keep the high wave and relax the other hand. All five bodies
+share this correction. At a distance pin both sides of the waist in the two long coats, since collapsing a
+triangle from the shoulder to the hem can pass through the fingertips even when the pose itself is clear.
+`test_couriers.gd` intersects actual finger and skirt faces in five ground clips on all five bodies. It measures the reduced grip and checks the shaft against the cloth at all three detail levels.
 The build-time simplifier in the existing Three package runs on each material separately. It measures normals and
 the actual skinned positions in a riding pose, a stride and a wave as well as the bind pose. This protects the
 hands, boots, face and hat that whole-object pruning sometimes dropped even when the triangle budget was met.

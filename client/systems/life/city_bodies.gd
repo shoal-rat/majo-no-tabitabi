@@ -65,7 +65,7 @@ const STATES := [
 const LOOK_UP := -0.62                 # lookup: neck + head pitched back (web STATES.lookup look)
 const LOD_TRIS := [16000, 3600, 1000]   # web meshopt targets
 const CAP := [4, 24, 110]              # instances per (body, LOD) pool
-const HOLDER := Transform3D(Basis.IDENTITY, Broom.SEAT)
+const TownPose := preload("res://systems/life/town_pose.gd")
 const CourierFold := preload("res://systems/life/courier_fold.gd")
 const PostBroom := preload("res://systems/life/post_broom.gd")
 
@@ -133,7 +133,7 @@ static func sample(i: int, host: Node) -> Dictionary:
 			if s[3] and baked.clips.has(s[0]):
 				var clip: Dictionary = baked.clips[s[0]]
 				for r in clip.frames:
-					fold[clip.row0 + r] = seated(s[0], float(r) / clip.frames, true)
+					fold[clip.row0 + r] = TownPose.seated(s[0], float(r) / clip.frames, true)
 		CourierFold.bake(baked, skel, fold)
 	model.queue_free()
 	Vat.clear_cache()
@@ -182,14 +182,7 @@ static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: A
 		elif state == "lookup" and neck >= 0 and head >= 0:
 			sk.set_bone_pose_rotation(neck, sk.get_bone_pose_rotation(neck) * Quaternion(Vector3.RIGHT, LOOK_UP * 0.45))
 			sk.set_bone_pose_rotation(head, sk.get_bone_pose_rotation(head) * Quaternion(Vector3.RIGHT, LOOK_UP * 0.55))
-		if state in ["ride", "boost", "rwave", "mount", "dismount"]:
-			fit.weight = seated(state, t01)
-			fit.brace = fit.weight
-			fit.boost = 1.0 if state == "boost" else 0.0
-			var front := 1.0
-			if state == "rwave":
-				front = 1.0 - smoothstep(0.0, 0.17, t01) + smoothstep(0.80, 0.96, t01)
-			fit.fit(grips, sk, HOLDER, front)
+		TownPose.apply(grips, fit, sk, state, t01)
 	# surfaces: part + 8 · detail + 16 · surface (unpacked below)
 	var names := PackedStringArray()
 	var part_fn := func(mat: Material, _mi: MeshInstance3D, _s: int) -> int:
@@ -208,15 +201,6 @@ static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: A
 	if not b.is_empty():
 		b.names = names
 	return b
-
-
-# Gather the skirt before the broom unfolds and release it after departure.
-static func seated(state: String, t: float, cloth := false) -> float:
-	if state == "mount":
-		return smoothstep(0.32, 0.57, t) if cloth else smoothstep(0.37, 0.67, t)
-	if state == "dismount":
-		return 1.0 - (smoothstep(0.18, 0.43, t) if cloth else smoothstep(0.0, 0.34, t))
-	return 1.0
 
 
 ## Parts / shade, broom + parcel on the extra bone, the bone texture with that bone, the three LODs.
@@ -325,7 +309,7 @@ static func _bind_prop(a: Array, part: int, P, N, C, UV, BI, BW, idx: PackedInt3
 	var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var base: int = P.size()
 	for v in pos:
-		P.append(HOLDER * v)
+		P.append(TownPose.HOLDER * v)
 		UV.append(Vector2(float(part), 1.0))
 		BI.append_array([float(nb), 0.0, 0.0, 0.0])
 		BW.append_array([1.0, 0.0, 0.0, 0.0])

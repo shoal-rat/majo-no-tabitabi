@@ -11,7 +11,7 @@ var weights: PackedFloat32Array
 
 func run(t) -> void:
 	atlas = Bodies.People.unpack(Bodies.People.MOTION).to_float32_array()
-	for i in 3:
+	for i in Bodies.IDS.size():
 		var b := Bodies.People.read(Bodies.IDS[i], i, Bodies.STATES)
 		if b.is_empty() or b.rows * b.n_bones * 12 != atlas.size():
 			t.fail("Missing motion for " + Bodies.IDS[i])
@@ -22,6 +22,9 @@ func run(t) -> void:
 			uv = a[Mesh.ARRAY_TEX_UV]
 			idx = a[Mesh.ARRAY_CUSTOM0]
 			weights = a[Mesh.ARRAY_CUSTOM1]
+			_side(t, b, a[Mesh.ARRAY_INDEX], lod)
+			if i >= 3:
+				continue
 			if lod == 0:
 				_hands(t, b)
 			_coat(t, b, a[Mesh.ARRAY_INDEX], lod)
@@ -133,3 +136,66 @@ func _coat(t, b: Dictionary, tris: PackedInt32Array, lod: int) -> void:
 	var msg := "%s LOD%d, %d poses, minimum %.1f mm" % [b.id, lod, active, 1000 * worst]
 	print("[hem] ", msg)
 	t.ok(active > 2 * (b.frames[Bodies.RIDE] + b.frames[Bodies.BOOST] + b.frames[Bodies.RWAVE]) and worst > 0.028, msg)
+
+## Stage the fitted, reduced fingers against the actual skirt triangles.
+## Checking rest vertices alone misses a lining spanning half the torso.
+func _side(t, b: Dictionary, tris: PackedInt32Array, lod: int) -> void:
+	var hand := PackedInt32Array()
+	var panel := PackedInt32Array()
+	var used := {}
+	for k in range(0, tris.size(), 3):
+		var i := tris[k]
+		var p := (pos[i] + pos[tris[k + 1]] + pos[tris[k + 2]]) / 3.0
+		var part := roundi(uv[i].x)
+		var skin := part == Bodies.P_KEEP and absf(p.x) > 0.5
+		if not skin and (part != Bodies.P_ROBE or p.y >= 1.07 or p.y <= 0.05):
+			continue
+		for d in 3:
+			var v := tris[k + d]
+			if skin:
+				hand.append(v)
+			else:
+				panel.append(v)
+			used[v] = true
+	var pose := PackedVector3Array()
+	pose.resize(pos.size())
+	var free := not hand.is_empty() and not panel.is_empty()
+	for clip in [Bodies.IDLE, Bodies.WALK, Bodies.LOOKUP, Bodies.WAVE, Bodies.CARRY]:
+		for phase in [0.18, 0.46, 0.72]:
+			var row: int = (b.row0[clip] + int(phase * b.frames[clip])) * b.n_bones
+			for v in used:
+				pose[v] = _at(v, row)
+			if _cuts_panel(pose, hand, panel):
+				free = false
+				break
+	t.ok(free, "%s LOD%d fingers clear of skirt and lining" % [b.id, lod])
+
+
+func _cuts_panel(q: PackedVector3Array, hand: PackedInt32Array, panel: PackedInt32Array) -> bool:
+	if hand.is_empty():
+		return true
+	var box := AABB(q[hand[0]], Vector3.ZERO)
+	for v in hand:
+		box = box.expand(q[v])
+	for j in range(0, panel.size(), 3):
+		var a := q[panel[j]]
+		var b := q[panel[j + 1]]
+		var c := q[panel[j + 2]]
+		var f := AABB(a, Vector3.ZERO).expand(b).expand(c)
+		if not f.intersects(box):
+			continue
+		for k in range(0, hand.size(), 3):
+			var x := q[hand[k]]
+			var y := q[hand[k + 1]]
+			var z := q[hand[k + 2]]
+			if not f.intersects(AABB(x, Vector3.ZERO).expand(y).expand(z)):
+				continue
+			if _cross(x, y, z, a, b, c) or _cross(a, b, c, x, y, z):
+				return true
+	return false
+
+
+func _cross(x: Vector3, y: Vector3, z: Vector3, a: Vector3, b: Vector3, c: Vector3) -> bool:
+	return (Geometry3D.segment_intersects_triangle(x, y, a, b, c) != null
+		or Geometry3D.segment_intersects_triangle(y, z, a, b, c) != null
+		or Geometry3D.segment_intersects_triangle(z, x, a, b, c) != null)

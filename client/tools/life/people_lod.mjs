@@ -48,9 +48,29 @@ function allowance(name, level, role, count) {
     n *= level === 0 ? 1.65 : 1.44;
   }
   if (role === 0 && kind === 'Body') n *= 1.1;
+  // Keep the seam connected on the skyline as well.
+  if ((role === 1 || role === 2) && level === 2 && kind === 'lining') n = 86;
   // Reserve room for the inner face of the short moving hem.
   if (role === 0 && level === 0) n -= ({hair: 176, hairShade: 73, hatRibbon: 88}[kind] || 0);
   return Math.min(Math.round(n), count);
+}
+
+// A single triangle from shoulder to hem cuts the fingers when the hips
+// sway. Keep the sideways arc in the two long coats at street distance.
+function sideSeams(pos, vertices) {
+  const anchors = new Uint8Array(pos.length / 3);
+  for (const side of [-1, 1]) {
+    for (const z of [-0.093, -0.057, -0.012, 0.045, 0.081]) {
+      let best = -1, error = 0.003;
+      for (const v of vertices) {
+        if (pos[v*3] * side < 0.145) continue;
+        const e = (pos[v*3+1]-0.79)**2 + (pos[v*3+2]-z)**2;
+        if (e < error) { best = v; error = e; }
+      }
+      if (best >= 0) anchors[best] = 1;
+    }
+  }
+  return anchors;
 }
 
 function reduce(pos, attr, groups, meta, level) {
@@ -62,8 +82,10 @@ function reduce(pos, attr, groups, meta, level) {
     const name = meta.names[id];
     const goal = allowance(name, level, meta.role, vertices.length / 3);
     if (!goal) continue;
+    const lock = level > 0 && [1, 2].includes(meta.role) && /_(lining|coat)$/.test(name)
+      ? sideSeams(pos, vertices) : null;
     const [indices] = MeshoptSimplifier.simplifyWithAttributes(
-      Uint32Array.from(vertices), pos, 3, attr, 12, weights, null, 3 * goal, 1,
+      Uint32Array.from(vertices), pos, 3, attr, 12, weights, lock, 3 * goal, 1,
       ['Sparse', 'Permissive', 'RegularizeLight']
     );
     if (indices.length === 0 || indices.length > 4.5 * goal) {
