@@ -36,10 +36,12 @@ var window: Node3D
 var page: Node3D
 var _page := {"mode": "off", "t": 0.0, "from": Vector3.ZERO, "drift": 0.0}
 var forest_light: MeshInstance3D
+const Pharmacy := preload("res://systems/story/client/apothecary.gd")
 var stall: Node3D
 var jar: Node3D
-var _jar := {"mode": "shelf", "t": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO}
-var shards: Array = []
+var _jar := {"mode": "shelf", "t": 0.0, "to": Vector3.ZERO}
+var _mint: Node3D
+var _shards: Node3D
 var vane: Node3D
 var vane_arrow: Node3D
 var fountain: Node3D
@@ -114,7 +116,6 @@ func mat(id: String) -> Material:
 		"paper": m = Look.toon(Color("f6f0df"), {"surface": "paper"})
 		"red": m = Look.toon(Color("b4473d"), {"surface": "cloth"})
 		"blue": m = Look.toon(Color("4a74b0"), {"surface": "glaze"})
-		"jar": m = Look.toon(Color("c58d5a"), {"surface": "glaze"})
 		"green": m = Look.toon(Color("5e8f45"), {"surface": "leaf"})
 		"green2": m = Look.toon(Color("7fae58"), {"surface": "leaf"})
 		"leafdark": m = Look.toon(Color("3f6e3a"), {"surface": "leaf"})
@@ -244,8 +245,7 @@ func show_for(id: String) -> void:
 		_page.lights.hide()
 		page.visible = true
 	if jar:
-		jar.visible = true
-		_jar_home()
+		_jar_home(Q != null and Q.passed("apprentice", "c_e1_herbs"))
 	if linen:
 		linen.scene(id, in_ep1)
 	if breakfast:
@@ -278,7 +278,7 @@ func tick(dt: float) -> void:
 		_pin.tick(dt)
 	if page and page.visible and _page.mode != "sill":
 		_page_tick(dt)
-	if jar and _jar.mode != "shelf":
+	if jar and _jar.mode != "shelf" and _jar.mode != "served":
 		_jar_tick(dt)
 	if garden.active:
 		garden.tick(dt, _t)
@@ -303,7 +303,7 @@ func at(what: String):
 		"vane":
 			return vane_arrow.global_position if vane_arrow else null
 		"jar":
-			return jar.global_position if jar else null
+			return jar.global_position + Vector3.UP * 0.19 if jar else null
 		"page":
 			return page.global_position if page else null
 		"pinwheel":
@@ -502,6 +502,16 @@ func _build_window() -> void:
 
 
 func close_up(subject: String) -> Dictionary:
+	if subject == "mint":
+		return {"eye": stall.to_global(Vector3(1.74, 3.393, 0.46)),
+			"aim": jar.global_position + Vector3.UP * 0.26, "fov": 34.0}
+	if subject == "served":
+		return {"eye": stall.to_global(Vector3(3.51, 1.752, -0.75)),
+			"aim": stall.to_global(Vector3(0.984, 1.315, -0.49)), "fov": 34.0}
+	if subject == "spilled":
+		var rise := Vector3(1.34, 0.96, 0.94 if _shards.position.z > 1.0 else -0.94)
+		return {"eye": stall.to_global(_shards.position + rise),
+			"aim": _shards.global_position + Vector3.UP * 0.17, "fov": 42.0}
 	return Sash.close_up(window, subject)
 
 
@@ -607,63 +617,51 @@ func light_in_forest(on: bool) -> void:
 
 func _build_stall() -> void:
 	stall = _root_at("c_e1_stall")
-	# against the west house's front wall: an awning, a drying rack of herb bunches, a dresser of jars, a counter
-	box(stall, Vector3(0.5, 0.06, 3.6), "red", Vector3(0.25, 2.75, 0), Vector3(0, 0, -0.35))
-	for z in [-1.7, 1.7]:
-		box(stall, Vector3(0.08, 3.6, 0.08), "dark", Vector3(0.05, 1.8, z))
-	box(stall, Vector3(0.08, 0.08, 3.5), "dark", Vector3(0.05, 3.55, 0))
-	box(stall, Vector3(0.36, 0.05, 1.6), "wood", Vector3(0.18, 1.02, 0.85))
-	box(stall, Vector3(0.36, 0.05, 1.6), "wood", Vector3(0.18, 2.02, 0.85))
-	box(stall, Vector3(0.36, 0.05, 1.6), "wood", Vector3(0.18, 3.02, 0.85))
-	for z in [0.07, 1.63]:
-		box(stall, Vector3(0.36, 3.1, 0.05), "wood", Vector3(0.18, 1.55, z))
-	var cols := ["jar", "jar", "blue", "jar", "jar"]
-	for row in 2:
-		for i in 5:
-			cyl(stall, 0.08, 0.09, 0.2 + (i % 2) * 0.06, cols[(i + row) % 5], Vector3(0.18, 1.15 + row * 1.0 + (i % 2) * 0.03, 0.25 + i * 0.3))
-	# herb bunches hanging head-down under the bar
-	for i in 9:
-		var z := -1.5 + i * 0.36
-		cyl(stall, 0.07, 0.01, 0.42, "green" if i % 3 else "green2", Vector3(0.12, 3.25, z), Vector3(PI, 0, 0), 6)
-	box(stall, Vector3(0.8, 0.95, 1.6), "wood", Vector3(1.3, 0.48, -0.75))
-	box(stall, Vector3(0.9, 0.05, 1.7), "pale", Vector3(1.3, 0.97, -0.75))
-	jar = Node3D.new()
-	add_child(jar)
-	cyl(jar, 0.09, 0.11, 0.26, "blue", Vector3(0, 0.13, 0))
-	cyl(jar, 0.06, 0.06, 0.05, "pale", Vector3(0, 0.285, 0))
+	Pharmacy.new().stall(stall)
+	jar = Pharmacy.new().mint_pot(stall)
+	_mint = Pharmacy.new().breeze(stall)
+	_shards = Node3D.new()
+	stall.add_child(_shards)
+	for i in 3:
+		Pharmacy.new().fragments(_shards, i)
 	_jar_home()
-	for i in 6:
-		var s := box(self, Vector3(0.07, 0.03, 0.06), "blue", Vector3.ZERO, Vector3(0, i, 0))
-		s.visible = false
-		shards.append(s)
 
 
-func _jar_shelf() -> Vector3:
-	return stall.to_global(Vector3(0.18, 3.05, 1.2))
-
-
-func _jar_home() -> void:
-	if jar == null:
+func _jar_home(delivered := false) -> void:
+	if not jar:
 		return
-	_jar.mode = "shelf"
-	jar.global_position = _jar_shelf()
-	jar.rotation = Vector3.ZERO
-	jar.visible = true
-
-
-## The jar: "ok" floats down into the herbalist's hands; "strong" leaps off and smashes; "weak" rocks.
-func jar_gust(kind: String, dir: Vector3) -> void:
+	_jar.mode = "served" if delivered else "shelf"
 	_jar.t = 0.0
-	_jar.from = jar.global_position
+	jar.position = Pharmacy.DISH if delivered else Pharmacy.CADDY
+	jar.rotation = Vector3.ZERO
+	jar.show()
+	_mint.hide()
+	_shards.hide()
+
+
+## The counter stays set once the quest advances, including after reload.
+func jar_gust(kind: String, dir: Vector3) -> void:
+	if not jar or _jar.mode != "shelf":
+		return
+	_jar.t = 0.0
 	if kind == "ok":
 		_jar.mode = "down"
-		_jar.to = _place("c_e1_herbShop") + Vector3(-0.45, 1.05, 0.0)
+		_mint.position = jar.position
+		_mint.show()
+		var camera = G.sys("camera")
+		if camera:
+			var start := stall.to_global(Vector3(0.255, 3.12, 0.86))
+			var eye := stall.to_global(Vector3(3.71, 2.12, -0.56))
+			var end := stall.to_global(Vector3(1.10, 1.365, -0.49))
+			camera.glance({"eye": eye, "aim": start, "fov": 43.0}, end, 2.34)
 	elif kind == "strong":
 		_jar.mode = "smash"
-		var d := Vector3(dir.x, 0, dir.z).normalized() if Vector3(dir.x, 0, dir.z).length() > 0.01 else Vector3.RIGHT
-		var to: Vector3 = _jar.from + d * 3.4
-		to.y = _ground(to.x, to.z, to.y + 4.0)
-		_jar.to = to
+		# The gust banks off the dresser into the street. Even a head-on
+		# cast must not send the vessel into the house behind the shelves.
+		var caster := stall.to_local(B.P().pos) if B.P() else Vector3.ZERO
+		var to := stall.to_global(Pharmacy.scatter(caster, (stall.global_basis.inverse() * dir).z))
+		to.y = _ground(to.x, to.z, to.y + 0.76)
+		_jar.to = stall.to_local(to)
 	else:
 		_jar.mode = "rock"
 
@@ -673,34 +671,38 @@ func _jar_tick(dt: float) -> void:
 	var k: float = _jar.t
 	match str(_jar.mode):
 		"rock":
-			jar.rotation.x = sin(k * 22.0) * 0.18 * maxf(0.0, 1.0 - k)
-			if k > 1.0:
-				_jar.mode = "shelf"
-				jar.rotation = Vector3.ZERO
+			var tilt := sin(k * 22.0) * 0.23 * maxf(0.0, 1.0 - k)
+			jar.rotation.x = tilt
+			jar.position.y = Pharmacy.CADDY.y + absf(sin(tilt)) * 0.113
+			if k >= 1.0:
+				_jar_home()
 		"down":
 			var u := minf(1.0, k / 2.4)
-			jar.global_position = (_jar.from as Vector3).lerp(_jar.to, smoothstep(0.0, 1.0, u)) + Vector3(sin(u * PI * 2.0) * 0.25, 0, 0)
-			jar.rotation.z = sin(u * PI * 3.0) * 0.2
+			jar.position = Pharmacy.delivery(u)
+			jar.rotation.z = sin(u * PI * 3.0) * 0.178
+			jar.rotation.y = -0.94 * sin(u * PI)
+			_mint.position = jar.position
+			_mint.rotation.y = u * TAU * 2.0
+			_mint.scale = Vector3.ONE * maxf(0.01, smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.78, 0.99, u)))
 			if u >= 1.0:
-				_jar.mode = "held"
+				_jar_home(true)
+				B.sfx("pickup")
 		"smash":
-			var u2 := minf(1.0, k / 0.55)
-			jar.global_position = (_jar.from as Vector3).lerp(_jar.to, u2) + Vector3(0, sin(u2 * PI) * 0.9, 0)
-			jar.rotation.x += dt * 12.0
-			if u2 >= 1.0:
-				jar.visible = false
-				for i in shards.size():
-					var s: MeshInstance3D = shards[i]
-					var a := i * TAU / shards.size()
-					s.global_position = (_jar.to as Vector3) + Vector3(cos(a) * (0.25 + i * 0.07), 0.03, sin(a) * (0.3 + i * 0.05))
-					s.visible = true
-				B.burst((_jar.to as Vector3) + Vector3(0, 0.2, 0), Color("9fd38a"), 0.45)
+			var u := minf(1.0, k / 0.55)
+			jar.position = Pharmacy.missed(u, _jar.to)
+			jar.rotation.x = u * TAU
+			if u >= 1.0:
+				jar.hide()
+				_shards.position = _jar.to
+				_shards.show()
+				Pharmacy.settle(_shards, 0.0)
+				B.sfx("glass_break")
 				_jar.mode = "broken"
 				_jar.t = 0.0
 		"broken":
-			if k > 1.6:
-				for s in shards:
-					s.visible = false
+			if k < 0.42 or k - dt < 0.42:
+				Pharmacy.settle(_shards, k)
+			if k > 1.6 and G.mode == "play":
 				_jar_home()
 
 

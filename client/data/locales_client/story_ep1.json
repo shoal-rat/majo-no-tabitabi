@@ -130,7 +130,13 @@
  "story.ep1.task.pageNear": "朝金光里的散页轻轻送风。",
  "story.ep1.task.window": "翻翻窗台正中的书。两扇窗板上还留着旧事。",
  "story.ep1.leafKept": "已收进手记  ·  见闻",
- "story.ep1.task.jar": "用风把蓝罐子请下来",
+ "story.ep1.task.jar": "请顶层的蓝罐落到柜台的红托盘上。",
+ "story.ep1.task.jarFront": "到柜台正面，抬头找蓝罐。",
+ "story.ep1.task.jarWind": "换成风魔法，轻轻吹动蓝罐。",
+ "story.ep1.task.jarNear": "风还没到就散了。往柜台走几步。",
+ "story.ep1.task.jarBack": "太近会吹碎罐子。往街上退几步。",
+ "story.ep1.task.jarAim": "抬头瞄准最上层那只蓝罐。",
+ "story.ep1.task.jarReady": "对准蓝罐，送一阵轻风。",
  "story.ep1.task.vane": "让风向鸡的嘴朝着北边的山，站住",
  "story.ep1.task.listen": "别打扰他们",
  "story.ep1.task.follow": "跟着金点蝶慢慢走，它们会等你。",
@@ -617,6 +623,12 @@
   {
    "who": "c_e1_herbalist",
    "text": "它只是在打瞌睡。"
+  }
+ ],
+ "story.dlg.client.c_e1_jarFar": [
+  {
+   "who": "elaina",
+   "text": "离得太远了。再靠近几步，风才吹得动它。"
   }
  ],
  "story.dlg.client.c_e1_jarHint": [

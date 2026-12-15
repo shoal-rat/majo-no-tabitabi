@@ -206,6 +206,9 @@ func reset(id: String, restore := false) -> void:
 
 
 func abort() -> void:
+	var cam = G.sys("camera")
+	if is_instance_valid(cam):
+		cam.end_glance()
 	task = ""
 	if hunt:
 		props.garden.stop()
@@ -223,6 +226,8 @@ func abort() -> void:
 
 
 func live_objective(id: String) -> String:
+	if key == id and id == "c_e1_herbs" and task == "wind":
+		return G.t("story.ep1.task.jar")
 	if key == id and id == "c_e1_room":
 		return G.t("story.ep1.task.page" if task == "wind" else "story.ep1.task.window")
 	if key == id and id in ["c_e1_pinwheel", "c_e1_roadPin"]:
@@ -234,6 +239,10 @@ func live_objective(id: String) -> String:
 
 
 func targets(c):
+	# A shopkeeper's pin through the jar or the dial covers the lesson.
+	# Keep the location on the compass but track the actual prop.
+	if c.step.id == key and key == "c_e1_herbs" and task == "wind" and props.jar:
+		return [props.at("jar")]
 	if hunt and not hunt.book.is_empty() and key == Jar.STEP and c.step.id == key:
 		return hunt.targets()
 	# A return trip to the first clearing is especially misleading once
@@ -272,6 +281,8 @@ func tick(dt: float) -> void:
 			S.interact() # load back into the hunt, even far away from the table
 	if key == "c_e1_room" and _wind.on and props.page_floating():
 		_leaf_prompt()
+	if key == "c_e1_herbs" and _wind.on and G.mode == "play" and not props.jar_busy():
+		_jar_prompt()
 	stepped.emit(dt)
 	year.tick(dt)
 	night.tick(dt)
@@ -505,6 +516,54 @@ func _shutter(side: float) -> bool:
 	return not S.busy and props.window.to_local(P().pos).x * side > 0.608
 
 
+## Leave a good player's aim alone. If the conversation ends facing
+## the ground or the wrong shop, reveal the high shelf above the reticle.
+func present_shelf() -> void:
+	var camera = G.sys("camera")
+	if camera == null or camera.cam == null or P() == null:
+		return
+	var point: Vector3 = props.at("jar")
+	var v: Vector3 = point - P().pos
+	var yaw := face_to(P().pos, point) + PI
+	var tilt := atan2(v.y - 1.42, maxf(0.1, Vector2(v.x, v.z).length()))
+	if absf(angle_difference(camera.yaw, yaw)) < 0.21 and absf(tilt - camera.pitch) < 0.27:
+		return
+	frame_exit(point, clampf(tilt - 0.19, 0.055, 0.39))
+
+
+# Use the same reach in the preview and the cast. Her hand can travel
+# half a metre between an idle pose and raising the wand. Keep the real
+# spell ray for accuracy, without punishing a pose change with a broken jar.
+func _jar_reach(point: Vector3) -> float:
+	return point.distance_to(P().pos + Vector3.UP * 1.2)
+
+
+func _jar_prompt() -> void:
+	var sp = G.sys("spells")
+	var p = P()
+	if not sp or not p or not props.jar:
+		return
+	var point: Vector3 = props.at("jar")
+	var d: Vector3 = point - sp.hand_pos()
+	var dir: Vector3 = sp.aim.dir
+	var along := d.dot(dir)
+	var reach := _jar_reach(point)
+	var tip := "jarReady"
+	if sp.selected != "wind":
+		tip = "jarWind"
+	elif props.stall.to_local(p.pos).x < 0.36:
+		tip = "jarFront"
+	elif reach < float(_wind.a):
+		tip = "jarBack"
+	elif reach > float(_wind.b):
+		tip = "jarNear"
+	elif along < 0.0 or (d - dir * along).length_squared() > _wind.r * _wind.r:
+		tip = "jarAim"
+	if _leaf_hint != tip:
+		_leaf_hint = tip
+		task_card("story.ep1.task." + tip)
+
+
 func _leaf_prompt() -> void:
 	var v: Vector3 = P().pos - props.page.global_position
 	v.y = 0.0
@@ -684,7 +743,7 @@ func wind_task(ok: Callable, o: Dictionary) -> bool:
 			misses += 1
 		if misses >= 3 and not hinted and str(o.get("hint", "")) != "":
 			hinted = true
-			await say(str(o.hint))
+			await say("c_e1_jarFar" if key == "c_e1_herbs" and kind == "weak" else str(o.hint))
 			if not ok.call():
 				return false
 		if misses >= 5 and not wide and o.get("wide") is Array:
@@ -815,7 +874,8 @@ func _on_spell(p) -> void:
 			if want.length() > 0.01 and d2.length() > 0.01 and d2.normalized().dot(want.normalized()) < float(_wind.dot):
 				gusted.emit("weak")
 				return
-		gusted.emit("strong" if along < float(_wind.a) else ("weak" if along > float(_wind.b) else "ok"))
+		var reach := _jar_reach(t) if key == "c_e1_herbs" and P() != null else along
+		gusted.emit("strong" if reach < float(_wind.a) else ("weak" if reach > float(_wind.b) else "ok"))
 
 
 func _lift_linen(ses: int) -> void:

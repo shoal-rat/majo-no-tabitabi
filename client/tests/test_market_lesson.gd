@@ -1,0 +1,76 @@
+extends RefCounted
+## The apothecary and clock-house are one leg of the first morning.
+## Use the real chapter lesson scripts, not a second quest implementation.
+const Route := preload("res://tests/story/route.gd")
+const Lesson := preload("res://tests/test_story_x_ep1.gd")
+const Stage := preload("res://systems/story/client/ep1_stage.gd")
+const Shop := preload("res://systems/story/client/apothecary.gd")
+const CHAPTER := "apprentice"
+
+
+func run(t) -> void:
+	await t.boot()
+	var r = Route.new(t)
+	await r.sv.flow.start_journey("new")
+	await r.f(9)
+	r.Q.debug_skip_to(CHAPTER, "c_e1_herbs")
+	await r.f(12)
+	var b = Stage.of(r.S)
+	var scene = b.props
+	var stall: Node3D = scene.stall
+	var p: Vector3 = stall.global_position
+	await r.place(p + Vector3(3.82, 0, -4.34))
+	var shot: Dictionary = scene.close_up("mint")
+	r.ok(not r.cam.dialogue_blocked(shot.aim, shot.eye), "mint is in front of the shelf, clear of the awning")
+	r.ok(scene.jar.position.distance_to(Shop.CADDY) < 0.001, "on the top shelf only")
+	var counter := p + Vector3(1.46, 0.62, -0.75)
+	var cupboard := p + Vector3(-0.15, 1.21, 0.12)
+	var path := p + Vector3(0, 1.31, 1.38)
+	r.ok(r.cam.dialogue_blocked(counter + Vector3.RIGHT, counter), "the counter is solid")
+	r.ok(r.cam.dialogue_blocked(cupboard + Vector3.RIGHT, cupboard), "solid cupboard below the mint")
+	r.ok(not r.cam.dialogue_blocked(path + Vector3.RIGHT, path), "the old door is clear")
+	var flight := true
+	for i in 145:
+		var u := i / 144.0
+		var point := Shop.delivery(u)
+		var lower := point.y - 0.116 * absf(sin(sin(3.0 * u * PI) * 0.178))
+		if point.x < 0.483 and lower < Shop.CADDY.y - 0.001 or lower < Shop.DISH.y - 0.001:
+			flight = false
+	r.ok(flight, "no shelf or serving dish intersection at 60 Hz")
+	r.ok(Shop.delivery(1.0).distance_to(Shop.DISH) < 0.001, "no jump on the last frame")
+	# Right beside the caddy, an idle hand on the far side of the
+	# body previously predicted success even though the jar would break.
+	await r.place(p + Vector3(1.92, 0, 0.76))
+	r.ok(b._jar_reach(scene.at("jar")) < 3.0, "the preview warns from the player's stance")
+	var clearance := INF
+	for k in 64:
+		var az := k * TAU / 64.0
+		for radius in [1.32, 1.94, 2.24]:
+			var foot := Vector3(Shop.CADDY.x, 0, Shop.CADDY.z) + Vector3(sin(az), 0, cos(az)) * float(radius)
+			for side in [-1, 0, 1]:
+				var landing := Shop.scatter(foot, side)
+				for i in range(25, 41):
+					var here := Shop.missed(i / 40.0, landing)
+					here.y = 0.0
+					clearance = minf(clearance, here.distance_to(foot))
+	r.ok(clearance > 1.0, "both fall and scatter clear the caster")
+	await r.place(p + Vector3(3.82, 0, -4.34))
+	var bearing: float = r.cam.yaw
+	r.cam.glance(shot, shot.aim, 2.4)
+	await r.f(3)
+	r.ok(r.cam.cinematic_active, "can see the caddy while it is moving")
+	r.inp.sim_look(25, 0)
+	await r.f(3)
+	r.ok(not r.cam.cinematic_active and absf(r.cam.yaw - bearing) > 0.025, "the first look input takes over")
+	await Lesson._herbs(r, b)
+	await r.f(8)
+	r.eq(r.step(), "c_e1_vane", "after the delivery, the same clock-house invitation")
+	r.ok(scene.jar.visible and not scene._shards.visible and not scene._mint.visible, "no lingering debris or swirl")
+	r.ok(scene.jar.position.distance_to(Shop.DISH) < 0.001, "the caddy stays on the counter")
+	b.reset(r.step(), true)
+	r.ok(scene.jar.position.distance_to(Shop.DISH) < 0.001, "same placement on stage restore")
+	r.inp.sim_release_all()
+	await r.sv.flow.start_journey("new")
+	await r.f(8)
+	r.ok(scene.jar.position.distance_to(Shop.CADDY) < 0.001, "shelf restocked on another journey")
+	r.sv.started = false

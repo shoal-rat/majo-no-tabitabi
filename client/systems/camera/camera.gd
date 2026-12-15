@@ -247,6 +247,31 @@ func conversation(shot: Dictionary) -> void:
 	_angle_hold = -1.0
 
 
+## A brief look at a moving prop. It never owns controls and has no
+## coroutine to leave behind if the player takes over or the step ends.
+func glance(shot: Dictionary, end: Vector3, span: float) -> void:
+	var p = G.sys("player")
+	if p == null or cam == null or free_fly or rig != null or track != null or cinematic_active \
+			or G.mode != "play" or not p.grounded or p.on_broom or p.speed > 0.44:
+		return
+	var eye: Vector3 = shot.eye
+	var head: Vector3 = p.pos + Vector3.UP * 1.36
+	for at: Vector3 in [shot.aim, end, (shot.aim as Vector3).lerp(end, 0.5)]:
+		if head.distance_squared_to(Geometry3D.get_closest_point_to_segment(head, eye, at)) < 0.64 \
+				or dialogue_blocked(at, eye):
+			return
+	conversation(shot)
+	_cine.to_look = end
+	_cine.dur = maxf(span, 0.016)
+	_cine.ease = "inOut"
+	_cine["glance"] = span + 0.68
+
+
+func end_glance() -> void:
+	if _cine != null and _cine.has("glance"):
+		release()
+
+
 func dialogue_eye(face: Vector3, eye: Vector3) -> Vector3:
 	var safe := _safe_follow(face, eye)
 	var space := safe.distance_to(face)
@@ -412,6 +437,12 @@ func _process(rdt: float) -> void:
 	var P = G.sys("player")
 	if not (P is PlayerSystem) or P.body == null:
 		return
+	if _cine != null and _cine.has("glance"):
+		_cine.glance -= rdt
+		if _cine.glance <= 0.0 or look.length_squared() > 0.64 or P.speed > 0.44 or P.on_broom \
+				or (inp and (inp.held("forward") or inp.held("back") or inp.held("left") or inp.held("right") \
+				or inp.pressed("cast") or inp.pressed("attack") or inp.pressed("dodge"))):
+			release()
 	if track == null and _cine != null and _cine.has("dialogue_fov"):
 		_near(3)
 	else:

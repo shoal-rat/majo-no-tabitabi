@@ -18,32 +18,36 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 
 
 ## The jar on the top shelf: strength is distance. Close, it leaps off and shatters; far, it rocks; between, it floats
-## down into the herbalist's hands.
+## down onto the padded dish beside her.
 static func _herbs(_S, B, ok: Callable) -> void:
-	await B.say("c_e1_herbs")
+	await B.say("c_e1_herbs", {"insert": B.props.close_up("mint"), "insert_line": 2})
 	if not ok.call():
 		return
 	var P = B.props
+	B.present_shelf()
 	var said := {"weak": false}
 	var on := func(kind: String, _misses: int) -> bool:
 		match kind:
 			"ok":
+				B.coach({})
 				P.jar_gust("ok", B.last_dir())
-				await B.wait(2.6)
-				return true
+				return await B.hold(2.6, ok)
 			"strong":
 				P.jar_gust("strong", B.last_dir())
 				B.ladd("ep1_jars")
-				await B.wait(0.7)
-				await B.say("c_e1_jarSmash1" if int(B.lget("ep1_jars")) == 1 else "c_e1_jarSmash")
-				while P.jar_busy():
-					await B.wait(0.2)
+				if not await B.hold(0.7, ok):
+					return false
+				await B.say("c_e1_jarSmash1" if int(B.lget("ep1_jars")) == 1 else "c_e1_jarSmash",
+					{"insert": P.close_up("spilled")})
+				while ok.call() and P.jar_busy():
+					if not await B.hold(0.2, ok):
+						return false
 				return false
 			_:
 				P.jar_gust("weak", B.last_dir())
 				if not said.weak:
 					said.weak = true
-					await B.say("c_e1_jarWeak")
+					await B.say("c_e1_jarWeak", {"insert": P.close_up("mint")})
 				else:
 					B.toast(G.t("story.ep1.weak"))
 				return false
@@ -51,7 +55,7 @@ static func _herbs(_S, B, ok: Callable) -> void:
 		"b": 8.0, "r": 1.0, "wide": [2.0, 12.0], "task": "story.ep1.task.jar", "hint": "c_e1_jarHint", "on": on})
 	if not done or not ok.call():
 		return
-	await B.say("c_e1_herbsEnd")
+	await B.say("c_e1_herbsEnd", {"insert": P.close_up("served")})
 	if int(B.lget("ep1_jars")) >= 1 and ok.call():
 		await B.say("c_e1_herbsJar")
 	if ok.call():

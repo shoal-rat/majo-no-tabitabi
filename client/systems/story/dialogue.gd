@@ -299,19 +299,20 @@ func _release(ctx: Dictionary) -> void:
 const Lens := preload("res://systems/camera/conversation.gd")
 
 
-func _frame(ctx: Dictionary, who: String) -> void:
+func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 	var cam = G.sys("camera")
 	var P = G.sys("player")
 	if not ctx.opts.get("cam", true) or not cam or not P or not cam.cam:
 		return
-	# Cut to the prop only for the first line. On a blocked lens use the
+	# The prop belongs on the line referring to it. On a blocked lens use the
 	# normal shot, without changing the player's preferred orbit.
 	var inset: Dictionary = ctx.opts.get("insert", {})
 	var narration = ctx.opts.get("narration")
 	var aside: bool = who == "narrator" and narration is Callable and narration.is_valid()
 	if aside:
 		inset = narration.call()
-	if (ctx.shots == 0 or aside) and not inset.is_empty():
+	var detail: bool = line_index == int(ctx.opts.insert_line) if ctx.opts.has("insert_line") else ctx.shots == 0
+	if (detail or aside) and not inset.is_empty():
 		var view: Vector3 = inset.eye
 		var focus: Vector3 = inset.aim
 		var head := Lens.eyes(P.actor, P.pos)
@@ -462,7 +463,7 @@ func _run(id, opts: Dictionary) -> Dictionary:
 		_set_expr(who, ln.get("expr"), ln.get("act"))
 		_turn(ctx, who)
 		_gesture(who, ln.get("act"), ctx, text)
-		_frame(ctx, who)
+		_frame(ctx, who, i)
 		var nm := ""
 		if who != "narrator":
 			var other = C.name_of(who) if C and C.has_method("name_of") else null

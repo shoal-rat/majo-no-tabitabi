@@ -73,6 +73,16 @@ child also offers a recall. Both routes return to the same wind band (2.5–7 m 
 same assistance after repeated attempts. A reload restarts the exchange with an intact toy. There is no
 persistent loose physics object. See `tests/test_pinwheel.gd` and the street pickup in `test_story_x_ep1`.
 
+### The apothecary
+
+The high shelf beside the old door is a sightline and a physical target. The exchange cuts to the
+caddy when the shopkeeper names it. Wind must still pass within one metre of it. Measure the 3–8 m
+strength band (2–12 m with assistance) to a stable point 1.2 m above the caster's feet, both when
+showing advice and when the spell leaves the moving wand. The counter and dresser block movement and
+the camera. A broken jar tumbles clear of the caster, then the next jar appears after the exchange.
+For a good cast follow its arc to the felt dish, releasing the camera on the first look or step.
+The passed quest step puts it back on the dish after a reload. See `tests/test_market_lesson.gd`.
+
 ## Finding a missed destination
 
 `systems/quests/search_help.gd` runs on the quest tracker's half-second
