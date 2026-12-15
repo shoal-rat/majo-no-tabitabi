@@ -16,6 +16,24 @@ static func masks_face(eye: Vector3, face: Vector3, other: Vector3) -> bool:
 	return separation.length_squared() < FACE_R * FACE_R
 
 
+## A more distant head cannot cover the speaker. It can, however, seem
+## to be attached to a hat. Compare both centres in the speaker's plane
+## and prefer a clear silhouette, retaining a safe fallback in a crowd.
+static func stacked(eye: Vector3, face: Vector3, others: Array[Vector3]) -> bool:
+	var ray := face - eye
+	var length2 := maxf(ray.length_squared(), 0.001)
+	for p in others:
+		var depth := (p - eye).dot(ray) / length2
+		if depth < 1.03 or depth > 4.5:
+			continue
+		var gap := eye + (p - eye) / depth - face
+		gap.y *= 0.73
+		var span := 0.29 + 0.19 / depth
+		if gap.length_squared() < span * span:
+			return true
+	return false
+
+
 static func eyes(actor, feet: Vector3) -> Vector3:
 	if actor and actor.has_method("bone_pos"):
 		var head = actor.bone_pos("head")
@@ -71,6 +89,8 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 	var best := Vector3.INF
 	var best_room := 0.0
 	var best_side := side
+	var fallback := Vector3.INF
+	var fallback_side := side
 	for hand in [side, -side]:
 		for offset: float in [0.52, 0.87, 0.23, 1.48]:
 			var axis := (forward * cos(offset) + cross * float(hand) * sin(offset)).normalized()
@@ -80,11 +100,18 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 			var safe: Vector3 = camera.dialogue_eye(speaking, eye)
 			var space := safe.distance_to(speaking)
 			if space > radius - 0.03:
+				if stacked(eye, speaking, others):
+					if not fallback.is_finite():
+						fallback = eye
+						fallback_side = float(hand)
+					continue
 				return {eye = eye, aim = target, fov = 37.0, side = hand, wide = false}
 			if space > best_room and not (pair and masks_face(safe, speaking, partner)) and not obscured(safe, speaking, others):
 				best_side = float(hand)
 				best = safe
 				best_room = space
+	if fallback.is_finite():
+		return {eye = fallback, aim = target, fov = 37.0, side = fallback_side, wide = false}
 	if best_room >= 0.97:
 		var fov := clampf(rad_to_deg(2.0 * atan(0.70 / best_room)), 38.0, 62.0)
 		return {eye = best, aim = target, fov = fov, side = best_side, wide = false}

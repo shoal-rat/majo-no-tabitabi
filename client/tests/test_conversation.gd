@@ -40,6 +40,18 @@ func run(t) -> void:
 	var clean := Lens.compose(cam, a, b, dir, false, false, first.side, extra)
 	t.ok(not clean.is_empty() and not Lens.obscured(clean.eye, b, extra), "third listener cannot cover the speaker")
 	extra.clear()
+	var portrait := Lens.compose(cam, a, Vector3.INF, dir, true, true, 1.0, extra)
+	var behind: Vector3 = a + (a - portrait.eye) * 1.18 + Vector3.UP * 0.29
+	extra.append(behind)
+	t.ok(Lens.stacked(portrait.eye, a, extra) and not Lens.obscured(portrait.eye, a, extra),
+		"a resident immediately above her head is a composition issue, not a wall")
+	var better := Lens.compose(cam, a, Vector3.INF, dir, true, true, 1.0, extra)
+	t.ok(not better.is_empty() and not Lens.stacked(better.eye, a, extra), "choose another open bearing")
+	for i in 64:
+		extra.append(a + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 64.0) * 3.0)
+	var crowd := Lens.compose(cam, a, Vector3.INF, dir, true, true, 1.0, extra)
+	t.ok(not crowd.is_empty() and not Lens.obscured(crowd.eye, a, extra), "never lose the subject for an impossible background")
+	extra.clear()
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var panel := BoxShape3D.new()

@@ -196,7 +196,10 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   Mode `talk` while it runs (back to `play` after), the camera tries an establishing two-shot before cutting
   to a portrait on a change of speaker. A distant reply or a seated actor facing away can go straight
   to a solo shot. `narration` may supply an insert on the narrator's own line. `camera/conversation.gd` uses each actor's head height, the near-plane
-  sweep, alternate sides and foreground clearance. A non-solid prop can register a marker at face height in
+  sweep, alternate sides and foreground clearance. At each new cut, nearby non-participating actors
+  also contribute their actual eye positions. A head immediately behind a portrait steers composition
+  to a cleaner bearing if one is free. A crowd cannot suppress the last safe angle.
+  A non-solid prop can register a marker at face height in
   `dialogue_foreground`. Checked shots hold through consecutive lines. Cuts and the return to play do not
   interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.
   A first-line `insert` ({eye, aim, fov}) can frame a prop. The normal conversation takes over if the lens
@@ -633,4 +636,3 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
 
 - Fran's spar visuals beyond the chalk ring and the stand-in bolts (combat's).
 - The accident roof's own repaired mesh (`structures` in the web): the tiles gather, the roof does not change.
-- Lip sync and look-at of the cast while talking (the client Actor has no `say` / `look_at` yet).

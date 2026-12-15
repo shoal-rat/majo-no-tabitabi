@@ -384,6 +384,10 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 		var at = _pos_of(id)
 		if at is Vector3:
 			others.append(Lens.eyes(_actor_of(id), at))
+	var cast = G.sys("cast")
+	if cast:
+		for n in cast.bystanders(ctx.voices, a, b):
+			others.append(Lens.eyes(n.actor, n.holder.global_position))
 	# Set pieces like the results board must not occupy the lens even
 	# though they intentionally have no physical collider.
 	for prop: Node3D in cam.cam.get_tree().get_nodes_in_group(&"dialogue_foreground"):

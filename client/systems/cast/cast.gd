@@ -553,6 +553,19 @@ func get_npc(id: String):
 	return by_id.get(id)
 
 
+## Sample the nearby cast only for a new camera cut, using the drawn
+## positions after spacing and steps. No scene-tree scan or per-frame list.
+func bystanders(voices: Array, a: Vector3, b: Vector3) -> Array:
+	var visible_people: Array = []
+	for n: Npc in list:
+		if not n.actor or n.id in voices or not n.actor.is_visible_in_tree():
+			continue
+		var point := n.holder.global_position
+		if point.distance_squared_to(a) < 64.0 or (b.is_finite() and point.distance_squared_to(b) < 64.0):
+			visible_people.append(n)
+	return visible_people
+
+
 func actor(id: String):
 	var n: Npc = by_id.get(id)
 	if n:
