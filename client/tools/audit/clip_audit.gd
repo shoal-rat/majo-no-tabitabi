@@ -63,6 +63,7 @@ var field: Image
 var zones: Array = []
 
 var spots: Array = []         # {id, pos, air, who, kinds, src}
+var walks := {}  # key -> sampled on-foot leader segments, including the spaces between story markers
 var spot_pts: PackedVector2Array = PackedVector2Array()
 var settles: Array = []       # [Vector2 centre, r]
 var items: Array = []
@@ -147,6 +148,7 @@ func _run() -> void:
 	for key in keys:
 		await _window(key)
 		_check_spots(key)
+		_check_walks(key)
 		_check_pieces(key)
 		_check_instances(key)
 		_raster_floors(key)
@@ -329,6 +331,8 @@ func _walk(o, u: Dictionary, src: String, step := {}) -> void:
 					kind = "air"
 				_use(u, v, kind, {"src": src, "who": st.get("npc", "")} if st.get("npc") is String else {"src": src})
 			elif k == "points" and v is Array:
+				if st.get("kind") == "follow_trail" and st.has("npc") and not st.get("broom", false):
+					_record_walk(st.id, v)
 				for p in v:
 					if p is String:
 						_use(u, p, "air" if bool(st.get("broom", false)) else "route", {"src": src})
@@ -864,6 +868,41 @@ func spot_role(sp: Dictionary) -> String:
 	if k.has("prop"):
 		return "prop"
 	return "set"
+
+
+## A leader walks the whole segment. A waypoint at either side of a
+## waist-high wall can be perfectly clear even while the walk clips it.
+func _record_walk(id: String, points: Array) -> void:
+	var prev := Vector3.INF
+	for i in points.size():
+		var a = points[i]
+		var name := str(a.get("at", "")) if a is Dictionary else str(a)
+		if name.is_empty():
+			prev = Vector3.INF
+			continue
+		var p: Vector3 = S.anchor(name)
+		if prev.is_finite() and p.is_finite():
+			var span := Vector2(p.x - prev.x, p.z - prev.z).length()
+			var steps := ceili(span / 0.15)
+			for j in steps:
+				var at := prev.lerp(p, float(j) / steps)
+				at.y = W.height_at(at.x, at.z)
+				walks.get_or_add(_key_of(at.x, at.z), []).append([at, id, i])
+		prev = p
+
+
+func _check_walks(key: String) -> void:
+	var reported := {}
+	for sample in walks.get(key, []):
+		var leg := "%s/%d" % [sample[1], sample[2]]
+		if reported.has(leg):
+			continue
+		var pos: Vector3 = sample[0]
+		var xf := Transform3D(Basis(), pos + Vector3.UP * 0.95)
+		var hits := _hits(_cap03, xf, L_MESH | L_COL | L_FLORA)
+		if not hits.is_empty():
+			_item("a", "walk_blocked", pos, 3, "walking %s: through %s" % [leg, _names(hits)], {"route": leg})
+			reported[leg] = true
 
 
 func _check_spots(key: String) -> void:

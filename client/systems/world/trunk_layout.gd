@@ -30,7 +30,7 @@ func _find(grid: Dictionary, x: float, z: float, proto := "") -> Dictionary:
 	return {}
 
 
-func _delta(W, f: Dictionary) -> Vector3:
+func displacement(W, f: Dictionary) -> Vector3:
 	var d := Vector3(f.offset[0], f.offset[1], f.offset[2])
 	if f.get("ground", false):
 		d.y += W.height_at(f.at[0] + d.x, f.at[1] + d.z) - W.height_at(f.at[0], f.at[1])
@@ -47,7 +47,7 @@ func place(W, key: String, proto: String, buf: PackedFloat32Array, stride: int, 
 		if not f.is_empty():
 			if not f.has("offset"):
 				continue
-			var d := _delta(W, f)
+			var d := displacement(W, f)
 			buf[o + 3] += d.x
 			buf[o + 7] += d.y
 			buf[o + 11] += d.z
@@ -66,7 +66,7 @@ func collider(W, key: String, c: Array) -> Array:
 		return c
 	if not f.has("offset"):
 		return []
-	var d := _delta(W, f)
+	var d := displacement(W, f)
 	var out := c.duplicate()
 	out[0] += d.x
 	out[1] += d.y

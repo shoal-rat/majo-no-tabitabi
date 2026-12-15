@@ -564,9 +564,10 @@ func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int,
 			if absf(out[o + 3] - float(at[0])) > 0.15 or absf(out[o + 11] - float(at[1])) > 0.15:
 				continue
 			if f.get("offset") is Array:
-				out[o + 3] += float(f.offset[0])
-				out[o + 7] += float(f.offset[1])
-				out[o + 11] += float(f.offset[2])
+				var d := trunks.displacement(self, f)
+				out[o + 3] += d.x
+				out[o + 7] += d.y
+				out[o + 11] += d.z
 			else:
 				var cut := out.slice(0, o)
 				cut.append_array(out.slice(o + stride))
