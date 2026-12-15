@@ -326,6 +326,13 @@ along the chain by height (no hem hanging on the second bone above its joint, wh
 The skirt / coat panels sit 9-30 cm out from these leg-hugging chains: what keeps the cloth clear is how the chains
 turn, not where the joints are.
 
+The three pleated skirts have a second pass in `actors/lap_drape.gd` (see
+[filigree](filigree.md)). The short hem follows the actual thighs, independently
+of the long coat. Finish the last spring substep with the post modifiers enabled
+and update the skeleton before a late-process draw. Otherwise the skin may be
+submitted at the penultimate, uncorrected pose. `test_pleats` samples both the
+submitted fold and skinned geometry through starts, straight runs and turns.
+
 **Riding** (`SeatLift`, `systems/player/seat_lift.gd`, twice in the stack): she sits on the shaft with her legs to
 one side, so her skirt and coat can only clear the broom if the hem passes over it on both sides of her seat. Each
 cloth chain gets a role from where it hangs at rest: front of the leg, LAP (follows the thighs); back, UNDER (hangs

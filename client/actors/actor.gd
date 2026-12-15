@@ -152,6 +152,8 @@ func reset_air() -> void:
 	air_velocity = Vector3.ZERO
 	_relative_wind = Vector3.ZERO
 	_spring_from_ok = false
+	if lap:
+		lap.reset()
 	if springs:
 		springs.reset()
 
@@ -1263,6 +1265,8 @@ func _gust_springs(dt: float) -> void:
 		var goal := (air * 0.48 - travel).limit_length(6.0)
 		_relative_wind = _relative_wind.lerp(goal, 1.0 - exp(-8.0 * dt))
 		w += _relative_wind
+	if lap:
+		lap.air = w.limit_length(14.0)
 	if w.length_squared() < 0.01:
 		if _gusting:
 			_gusting = false
@@ -1320,7 +1324,13 @@ func _step_springs(dt: float) -> void:
 		for i in range(after, mini(skeleton.get_child_count(), after + 30)):
 			if post & (1 << (i - after)):
 				(skeleton.get_child(i) as SkeletonModifier3D).active = true
+	if lap:
+		lap.frame_time = dt
 	skeleton.advance(dt / n)
+	# advance() queues the modifier update. Finish it here, before a
+	# late-process draw can submit the last intermediate spring step
+	# with the seat, the pleats and any other post modifiers disabled.
+	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	_spring_from = to
 	_spring_from_ok = true
 
