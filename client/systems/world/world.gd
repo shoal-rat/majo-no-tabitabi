@@ -315,6 +315,8 @@ func _load_terrain() -> void:
 		if _mp:
 			_mp.apply_data(db, dn, _h, _n)
 			districts.pave(db, dn)
+		var ground := preload("res://systems/world/yard_ground.gd").new()
+		ground.stamp(db, dn, G.data("landmarks", {}).get("LANDMARKS", []))
 		var img := Image.create_from_data(dn, dn, false, Image.FORMAT_RGBAH, db)
 		understory.index_map(img, false)
 		_data_tex = ImageTexture.create_from_image(img)
