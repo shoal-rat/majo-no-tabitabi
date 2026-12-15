@@ -569,18 +569,23 @@ func _caster_pos(caster) -> Vector3:
 
 ## her auto-aim: what the crosshair rests on, else the best hostile in a narrow cone (range 38 m, cos .9)
 func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone := 0.9, spare_patrol := false):
+	var cb = G.sys("combat")
+	if team == "player" and cb and cb.lock_obscured:
+		# Keep the shot manual through a short loss of sight. Seeking a
+		# different creature here would turn a miss into an accidental pull.
+		return null
 	var t = aim.target
 	if t != null and (not (t is Object) or is_instance_valid(t)) and t.get("dead") != true:
-		return t
+		var goal = proj.target_point(t)
+		return t if goal is Vector3 and (not cb or cb.clear_segment(origin, goal)) else null
 	var best = null
 	var bs := -1.0
-	var cb = G.sys("combat")
 	if cb and cb.get("enemies") is Array:
 		for e in cb.enemies:
 			if e == null or not is_instance_valid(e) or e.dead or str(e.get("team")) == team:
 				continue
 			# Reticle hits and explicit locks still win. Keep an aimed splash on the ground.
-			if spare_patrol and e is Foe and e.can_stray() and not e.aggro:
+			if e is Foe and (e.dormant or (spare_patrol and e.can_stray() and not e.aggro)):
 				continue
 			var df = e.get("def")
 			if df is Dictionary and df.get("disguise", false) and not e.get("aggro"):
@@ -596,7 +601,7 @@ func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone 
 			if c < cone:
 				continue
 			var s := c - d / (rng * 4.0)
-			if s > bs:
+			if s > bs and cb.clear_segment(origin, tp):
 				bs = s
 				best = e
 	var E = G.sys("elements")
@@ -612,7 +617,7 @@ func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone 
 			if c < cone:
 				continue
 			var s := c - d / (rng * 4.0)
-			if s > bs:
+			if s > bs and (not cb or cb.clear_segment(origin, origin + w)):
 				bs = s
 				best = r
 	return best
@@ -1125,17 +1130,21 @@ func _update_aim() -> void:
 				body = null
 				break
 			d += 2.0
+	var hand := hand_pos()
 	var target = null
 	var cb = G.sys("combat")
 	if cb:
 		var lt = cb.get("lock_target")
 		if lt != null and is_instance_valid(lt) and lt.get("dead") != true:
-			target = lt
+			if not cb.lock_obscured:
+				target = lt
 		elif cb.get("enemies") is Array:
 			var bd := INF
 			var lim := from.distance_to(point) + 2.0
 			for e in cb.enemies:
 				if e == null or not is_instance_valid(e) or e.dead:
+					continue
+				if e is Foe and (e.dormant or (e.def.get("disguise", false) and not e.aggro)):
 					continue
 				var tp = proj.target_point(e)
 				if tp == null:
@@ -1146,7 +1155,7 @@ func _update_aim() -> void:
 					continue
 				var perp := (w - dir * along).length()
 				var rr := (float(e.get("radius")) if e.get("radius") != null else 0.6) + 0.6
-				if perp < rr and along < bd:
+				if perp < rr and along < bd and cb.clear_segment(from, tp) and cb.clear_segment(hand, tp):
 					bd = along
 					target = e
 	if target == null and spar_on and from.distance_to(spar_fran) < 30.0:
@@ -1155,7 +1164,6 @@ func _update_aim() -> void:
 		if Vector2(tf.x, tf.z).normalized().dot(Vector2(dir.x, dir.z).normalized()) > cos(deg_to_rad(40.0)):
 			point = spar_fran
 			body = null
-	var hand := hand_pos()
 	var adir := point - hand
 	aim.point = point
 	aim.dir = adir.normalized() if adir.length_squared() > 1.0 else dir

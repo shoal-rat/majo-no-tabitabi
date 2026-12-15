@@ -32,6 +32,7 @@ const P_TARGET := ["target"]
 const P_POS := ["pos"]
 const P_DUEL := ["duel"]
 const P_LOCK := ["lock_target", "lockTarget"]
+const P_COVER := ["lock_obscured"]
 const P_DEAD := ["dead"]
 const P_HEIGHT := ["height"]
 const P_RADIUS := ["radius"]
@@ -693,7 +694,8 @@ func _update_lock(cam: Camera3D, rdt: float) -> void:
 	var hp = ui.model.prop(tg, P_HP)
 	var mx := float(ui.model.prop(tg, P_MAXHP, 0.0))
 	var f := clampf(float(hp) / mx, 0.0, 1.0) if (hp != null and mx > 0.0) else 1.0
-	aim.update_lock(true, Vector2((nx * 0.5 + 0.5) * size.x, (-ny * 0.5 + 0.5) * size.y), sc, f, rdt)
+	aim.update_lock(true, Vector2((nx * 0.5 + 0.5) * size.x, (-ny * 0.5 + 0.5) * size.y), sc, f, rdt,
+		gallery_lock == null and bool(ui.model.prop(ui.model.sys("combat"), P_COVER, false)))
 
 
 # ---------------------------------------------------------------------------------------------------------------

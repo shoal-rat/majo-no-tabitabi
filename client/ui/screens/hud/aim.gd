@@ -23,6 +23,7 @@ var full := false
 var cc := Color("#ecd9a4")
 var lock_hp := -1.0
 var lock_on := false
+var lock_blocked := false
 var _t := 0.0
 var _cross_dirty := true
 var _hp_sb := StyleBoxFlat.new()
@@ -104,12 +105,16 @@ func _draw_cross(ci: Control) -> void:
 
 
 ## lock-on at a screen point; sc = the web's depth scale (0.7–2.6); hp = 0..1 or < 0 for none
-func update_lock(on: bool, at: Vector2, sc: float, hp: float, rdt: float) -> void:
+func update_lock(on: bool, at: Vector2, sc: float, hp: float, rdt: float, blocked := false) -> void:
 	if on != lock_on:
 		lock_on = on
 		lock.visible = on
 	if not on:
 		return
+	if lock_blocked != blocked:
+		lock_blocked = blocked
+		lock_sq.modulate.a = 0.32 if blocked else 1.0
+		lock_draw.queue_redraw()
 	lock.position = at.round()
 	var s := roundf(sc * 20.0) / 20.0
 	lock.scale = Vector2(s, s)
@@ -143,6 +148,14 @@ func _draw_brackets(ci: Control) -> void:
 
 func _draw_lock(ci: Control) -> void:
 	var c := Vector2(30, 46)      # the lock's origin inside this drawer
+	if lock_blocked:
+		var col := Color("#fbd68b")
+		var d := Vector2(8, -8)
+		ci.draw_arc(c, 12, 0, TAU, 32, Color("#151933ca"), 6.0, true)
+		ci.draw_arc(c, 12, 0, TAU, 32, col, 2.6, true)
+		ci.draw_line(c - d, c + d, Color("#151933"), 5.0, true)
+		ci.draw_line(c - d, c + d, col, 2.6, true)
+		return
 	U.star(ci, c + Vector2(0, -37 + 1), 12, Color(0, 0, 0, 0.6))
 	U.star(ci, c + Vector2(0, -37), 10, Color("#ffb4a8"))
 	# .hp: 52×4u at +36u, dark glass, faint brass hairline, life gradient

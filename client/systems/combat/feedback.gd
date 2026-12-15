@@ -55,6 +55,14 @@ func _mark(kind: String, tint: Color, strength: float, direction := Vector3.ZERO
 	G.emit("combat:cue", {"kind": kind, "color": tint, "strength": strength, "direction": direction})
 
 
+func cover() -> void:
+	if G.mode == "play" and C.rt >= _deny_at:
+		_deny_at = C.rt + 0.24
+		_mark("cover", Color("#fbd68b"), 0.5)
+		C.sfx("ui_cancel_soft", {"vol": 0.40})
+		_pulse(0.08, 0.04, 0.032, 1)
+
+
 func _spell(ev: Dictionary) -> void:
 	if G.mode != "play":
 		return

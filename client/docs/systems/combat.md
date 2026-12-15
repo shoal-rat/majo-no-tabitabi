@@ -40,6 +40,12 @@ Everything copes with absent systems (`G.sys(...)` null). Times are game seconds
 - `enemies: Array[Foe]` live foes (not the dying). `time: float` combat clock.
 - `lock_target` (Foe, a lock extra, or null): has `pos`, `height`, `radius`, `dead` — the player, camera and ui read it.
 - `lock_extras: Array` non-foe lock targets (`{pos, height, radius, lock_range, dead}` objects; Fran in the spar).
+- Keyboard, pad and finger lock require unobstructed paths from both the camera and the casting hand.
+  `cycle_lock()` scores unvisited enemies so that turning the camera cannot cause an endless two-way cycle.
+  Already locked enemies behind cover retain framing for 0.72 s. During this interval `lock_obscured` switches
+  the HUD to a barred amber ring and suspends homing. Leaving cover recovers the same lock. Staying behind
+  cover releases it without selecting a bystander. Free shots can still hit terrain and ignite wood.
+  Run `test_target_cover` for shoulder parallax, target switching, reacquisition and expiry.
 - `finger_target(uv, previous, velocity)` returns a visible lock candidate at a normalized viewport position
   and sets `finger_pick.mark` to its projected centre. It shares range and state checks with `cycle_lock()`.
   Offscreen, hidden and occluded bodies cannot win or cast doubt on an eligible neighbour.
