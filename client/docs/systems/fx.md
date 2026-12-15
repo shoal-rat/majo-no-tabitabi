@@ -102,10 +102,15 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   Smoke sprites (4) take the web atlas's volume shading: darker down the far side, a dark noise mottle.
   Counts scale with `G.quality` (flora_density, clamped 0.4–1.3) and with distance; bursts past 140 m × reach skip
   their particles, and emitters past that stop emitting.
-- **Ground.** Godot `Decal`s projected straight down, so rings, rune circles, puddles, lava and scorch drape over
+- **Ground.** Forward+ projects Godot `Decal`s straight down, so rings, rune circles, puddles, lava and scorch drape over
   slopes, steps and grass. Textures are generated once per style (FastNoiseLite cells, ridges, fbm) with emission
   premultiplied by coverage, and fall to zero before the square's edge. Decals skip render layer 20 (`FX_LAYER`, every
   fx mesh is on it): a decal on a premultiplied particle quad would light the whole quad.
+  Compatibility (web and Android) has no native decals. `ground_projector.gd` gives the same pool a unit box that
+  reconstructs the nearest opaque surface from depth, keeps slope and grassy depth edges, fades near the actor and
+  reads the same ink, emission, alpha and spin. These stamps share the 150–190 m fade and draw before the other
+  transparent effects. Their pigment approximates lighting in the LDR pass. It cannot retint an occluded floor or
+  perfectly exclude a moving creature on the footprint. The craft stand-ins use the same path.
 - **Ribbons.** One MultiMesh of 1536 camera-facing capsule segments (bolts, arcs, trails); the web `bolts.js`
   zig-zag, branches and ground forks. Trails with `style: "comet"` (`color` head, `color2` tail) are the web's style 3
   comet: hot thin core, soft halo with beads running down it, head colour into tail colour, tapering; spell bullets

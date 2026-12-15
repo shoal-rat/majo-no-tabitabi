@@ -1,5 +1,5 @@
 extends RefCounted
-## fx on the ground: Godot Decal nodes projected straight down onto the terrain (Forward+), so rings, rune circles,
+## Ground pigment projects through a native decal or compatibility volume. Rings, rune circles,
 ## puddles, lava and scorch drape over slopes, steps and roots. Web sources: src/fx/decals.js (RING, DISC), circles.js
 ## (the layered rune circle), kit.js marks, src/elements/fields.js (field looks).
 ##
@@ -8,6 +8,7 @@ extends RefCounted
 
 const FX_LAYER := 1 << 19      # render layer 20: every fx mesh (decals skip it)
 
+const Projector := preload("res://systems/fx/ground_projector.gd")
 const Tex := preload("res://systems/fx/tex.gd")
 
 const CAP_NODES := 320
@@ -19,7 +20,7 @@ const MARK_KINDS := ["scorch", "char", "frost", "mud", "wet", "crack"]
 
 class Item:
 	extends RefCounted
-	var node: Decal
+	var node: Node3D
 	var kind := ""            # ring | sigil | disc | field | mark
 	var birth := 0.0
 	var dur := 0.0            # 0 = until removed
@@ -109,7 +110,7 @@ var mark_cap := 96
 ## Decal.cull_mask: everything but the fx layer (a decal tints the albedo of what it touches, and on a premultiplied
 ## particle quad that lights the whole quad). Put the terrain on its own layer to keep her and the foes clean too.
 var decal_mask := 0xFFFFF & ~FX_LAYER
-var _free: Array = []         # pooled hidden Decals
+var _free: Array[Node3D] = [] # pooled hidden stamps
 var _active: Array = []       # items animating
 var _marks: Array = []        # live mark items (oldest first)
 var _all: Array = []          # every live field / sigil item (clear() and handles)
@@ -135,21 +136,24 @@ static func ground_y(x: float, z: float, fallback: float) -> float:
 	return fallback
 
 
-func _node() -> Decal:
-	var d: Decal
+func _node() -> Node3D:
+	var d: Node3D
 	if _free.size() > 0:
 		d = _free.pop_back()
 	else:
 		if nodes >= CAP_NODES:
 			return null
-		d = Decal.new()
-		d.cull_mask = decal_mask
-		d.upper_fade = 0.25
-		d.lower_fade = 0.35
-		d.normal_fade = 0.25
-		d.distance_fade_enabled = true
-		d.distance_fade_begin = 150.0
-		d.distance_fade_length = 40.0
+		if Projector.needed():
+			d = Projector.new()
+		else:
+			d = Decal.new()
+			d.cull_mask = decal_mask
+			d.upper_fade = 0.25
+			d.lower_fade = 0.35
+			d.normal_fade = 0.25
+			d.distance_fade_enabled = true
+			d.distance_fade_begin = 150.0
+			d.distance_fade_length = 40.0
 		root.add_child(d)
 		nodes += 1
 	d.visible = true

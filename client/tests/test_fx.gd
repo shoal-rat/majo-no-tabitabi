@@ -176,7 +176,29 @@ func run(t) -> void:
 	t.ok(d0._it.node.modulate.is_equal_approx(Color(0.5, 0.8, 1.0)), "decal colour sets modulate")
 	var fx_layer := 1 << 19
 	var pnode: GPUParticles3D = fx.parts._pools.values()[0][0].node
-	t.ok((d0._it.node.cull_mask & fx_layer) == 0 and (pnode.layers & fx_layer) != 0, "decals skip the fx layer (no tinted particle quads)")
+	var surface: Node3D = d0._it.node
+	var separate: bool = (surface.cull_mask & fx_layer) == 0 if surface is Decal else (surface.layers & fx_layer) != 0
+	t.ok(separate and (pnode.layers & fx_layer) != 0, "decals skip the fx layer (no tinted particle quads)")
+	# Exercise the GL surface even on a headless desktop run. Uniforms
+	# must be private to the pooled node, while all share one mesh.
+	var projector := preload("res://systems/fx/ground_projector.gd")
+	var a = projector.new()
+	var b = projector.new()
+	a.texture_albedo = surface.texture_albedo
+	a.texture_emission = surface.texture_emission
+	a.size = Vector3(8.0, 3.0, 8.0)
+	a.modulate = Color.AQUA
+	a.albedo_mix = 0.56
+	a.emission_energy = 1.8
+	t.ok(a.mesh == b.mesh and a.material_override != b.material_override, "one volume with independent inks")
+	t.eq(a.scale, a.size, "the projector covers the field diameter")
+	t.eq(a.material_override.get_shader_parameter("paint"), surface.texture_albedo, "compatibility uses the original artwork")
+	t.eq(a.material_override.get_shader_parameter("dye"), Color.AQUA, "field colour reaches the shader")
+	t.ok(is_equal_approx(a.material_override.get_shader_parameter("opacity"), 0.56), "field alpha propagates")
+	a.texture_emission = null
+	t.eq(a.material_override.get_shader_parameter("light_map"), null, "pooling removes the earlier glow texture")
+	a.free()
+	b.free()
 	for i in 10:
 		fx.step(0.05)
 	t.ok(absf(d0._it.node.albedo_mix - 0.5) < 0.05, "decal alpha reaches its target (%.2f)" % d0._it.node.albedo_mix)
