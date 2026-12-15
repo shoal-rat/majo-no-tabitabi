@@ -42,6 +42,12 @@ static func _face(p: Vector3) -> Vector3:
 	var dy := eye * ((y - 1.396) * -0.052 + (x - 0.033) * 0.028 - 0.0027)
 	dx += x * (-0.04 * cheek + 0.024 * jaw + 0.20 * lips)
 	dy += 0.0045 * jaw + lips * (0.002 + smoothstep(0.004, 0.015, x) * 0.0009)
+	# Carry the lash corner up and slightly outward. The endpoint stays
+	# attached to the closing lid in every expression, including a wink.
+	var flick := smoothstep(0.046, 0.059, x) * (1.0 - smoothstep(0.059, 0.071, x))
+	flick *= 1.0 - smoothstep(0.001, 0.013, absf(y - 1.395))
+	dx += flick * 0.0015
+	dy += flick * 0.0021
 	var dz := 0.0017 * cheek + 0.0017 * lips - 0.0016 * nose - 0.001 * jaw
 	return p + front * Vector3(signf(p.x) * dx, dy, dz)
 
@@ -58,7 +64,21 @@ static func _fringe(p: Vector3) -> Vector3:
 	curl *= smoothstep(1.32, 1.355, p.y) * (1.0 - smoothstep(1.366, 1.425, p.y))
 	var dx := -(0.006 + p.x * 0.18) * bang + 0.009 * signf(p.x) * curl
 	var dy := (0.009 + 0.26 * absf(p.x - 0.01)) * bang + 0.004 * curl
-	return p + Vector3(dx, dy, -0.006 * bang - 0.011 * curl)
+	# Pull the ends of three broad, flat-tipped ribbons into unequal
+	# points. Side walls and backs use the same field across split UVs.
+	var tip := smoothstep(0.073, 0.091, p.z) * (1.0 - smoothstep(1.397, 1.425, p.y))
+	tip *= smoothstep(1.377, 1.393, p.y)
+	var middle := 1.0 - smoothstep(0.012, 0.027, absf(p.x - 0.012))
+	var side := smoothstep(0.033, 0.048, x) * (1.0 - smoothstep(0.064, 0.081, x))
+	dx += tip * (middle * (-0.002 + 0.17 * (0.012 - p.x)) + side * 0.0025 * signf(p.x))
+	dy -= tip * (middle * 0.008 + side * (0.0045 if p.x < 0.0 else 0.006))
+	# Taper the thick end cap in depth as well. A flat cap is visible
+	# even from the front because the head rests slightly turned.
+	var end := (1.0 - smoothstep(1.397, 1.410, p.y)) * middle * smoothstep(0.080, 0.089, p.z)
+	var taper := (0.094 - p.z) * end * 0.59
+	dx += end * (0.011 - p.x) * 0.47
+	dy -= end * 0.0017
+	return p + Vector3(dx, dy, taper - 0.006 * bang - 0.011 * curl + 0.0015 * tip)
 
 
 static func _shape(src: ArrayMesh, face: bool) -> ArrayMesh:

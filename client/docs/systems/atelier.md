@@ -34,8 +34,10 @@ link the eye, cheek, mouth and chin contours through proportional edits. The thr
 surfaces with separate UVs. A common deformation field in `actors/portrait_mesh.gd` moves all six surfaces
 and the 13 absolute expression targets together. It rounds the centre of each iris, tapers the outer cheek,
 softens the nose, lifts the jaw tip by up to 4.5 mm and widens the smile. For the two silver-haired outfits it
-also sweeps the original fringe off the pupil and draws the cheek curls back. Four tapered secondary locks break
-the large central section. Low uses the fitted base meshes without the added detail.
+also sweeps the original fringe off the pupil and draws the cheek curls back. The end caps taper in depth as well as across the forehead. Fine side strands and a larger bevel
+on the central lock use six-point sections with the closest source skin weights. This leaves space for a second
+long curl on the trailing silhouette within the existing triangle and draw budget. Low uses the fitted base meshes
+without the extra layers.
 
 The transform is evaluated at the bind point and its three axis offsets. Normals use the inverse transpose of
 that local derivative. Tangents are reprojected onto the new surface. UVs, indices, binding weights and blend
@@ -46,7 +48,10 @@ The modelling work changes proportions within the original topology. It keeps th
 `cel_head.gd` reads the final head from `skeleton_updated`. An earlier sample during `_process` saw the unmodified
 animation. This offset the cheek and lip shading when the pose modifier tilted the head. A smaller idle tilt, a
 cooler lower iris arc, sclera bounce, cheek hatching and a softer shadow cut under the hat help the eyes read
-across rotations. The expression reel cycles the full set at 0.4 seconds per key, with a neutral frame at each end.
+across rotations. A small lift of the outer lash is shared with the closing lid. The iris holds a navy perimeter,
+a broken cold reflection and a lower fleck. A warm nose plane, angled cheek strokes and the separation between
+teeth and tongue use the moving head frame or the original moving mouth. The hair has a second tapered stroke
+which fades at small scales. The expression reel cycles the full set at 0.4 seconds per key, with a neutral frame at each end.
 
 ## Wall and ledge pass
 

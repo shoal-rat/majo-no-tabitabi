@@ -83,8 +83,8 @@ vec3 silver_hair_lift(vec2 fibre, vec3 p, float n_dot_key, float day_k, vec3 bas
 	float aa = min(0.025, max(0.006, fwidth(plane) * 1.1));
 	float shade = smoothstep(0.27 - aa, 0.27 + aa, plane);
 	float deep = smoothstep(0.49 - aa, 0.49 + aa, plane);
-	vec3 ink = mix(vec3(0.95, 0.947, 1.01), vec3(0.69, 0.70, 0.85), shade);
-	ink = mix(ink, vec3(0.53, 0.54, 0.70), deep * 0.70);
+	vec3 ink = mix(vec3(0.95, 0.947, 1.01), vec3(0.633, 0.676, 0.888), shade);
+	ink = mix(ink, vec3(0.448, 0.451, 0.725), deep * 0.83);
 	ink *= mix(vec3(1.0), vec3(0.87, 0.89, 0.99), root);
 	float center = 0.066 + 0.013 * cos(theta + 0.33) + 0.006 * sin(2.0 * theta - 0.42);
 	center += 0.028 * (fibre.x - 0.46) + 0.0025 * cos(3.0 * theta + 1.0);
@@ -103,6 +103,14 @@ vec3 silver_hair_lift(vec2 fibre, vec3 p, float n_dot_key, float day_k, vec3 bas
 	float comb = line * lit_lock * brush * gap * (1.0 - whorl);
 	vec3 lift = mix(ink, vec3(1.44, 1.47, 1.54), clamp(paint + comb * 0.62, 0.0, 1.0));
 	lift *= mix(vec3(1.0), vec3(0.78) / max(base, vec3(0.18)), 0.33 * whorl);
+	// Smaller secondary stroke over the curved locks. It narrows towards
+	// the sides and disappears under minification or the hat.
+	float flank = abs(fibre.x - 0.5);
+	float cap = 1.0 - smoothstep(0.09, 0.25, flank);
+	float strand = abs(p.y - center + 0.018 - 0.016 * flank);
+	float pearl = 1.0 - smoothstep(0.001 - stroke_aa, 0.003 + stroke_aa, strand);
+	float shine = pearl * cap * lit_lock * (1.0 - smoothstep(0.001, 0.004, stroke_aa));
+	lift = mix(lift, vec3(1.65, 1.64, 1.78), shine * (0.29 + facing * 0.42) * (0.44 + 0.56 * day_k));
 	whorl_out = whorl;
 	return lift;
 }

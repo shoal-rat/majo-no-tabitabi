@@ -9,6 +9,8 @@ func run(t) -> void:
 		var path := "res://assets/web/models/journey/%s.glb" % id
 		var root := (load(path) as PackedScene).instantiate()
 		var mi := root.find_child("akari_face", true, false) as MeshInstance3D
+		var hair := root.find_child("akari_hair", true, false) as MeshInstance3D
+		var previous := hair.mesh as ArrayMesh if hair else null
 		var source := mi.mesh as ArrayMesh
 		var skin := mi.skin
 		Portrait.fit(root, "char_" + id)
@@ -43,8 +45,43 @@ func run(t) -> void:
 		t.ok(topology, id + " material, UVs, indices and weights unchanged")
 		t.ok(finite, id + " all normals and positions finite")
 		t.ok(expressions and changed > 5000, id + " expressions use the same continuous field as the base face")
+		if id.begins_with("elaina"):
+			if previous and hair:
+				_fringe(t, id, previous, hair.mesh)
+			else:
+				t.fail("missing hair " + id)
 		var copy := (load(path) as PackedScene).instantiate()
 		Portrait.fit(copy, "char_" + id)
 		t.eq(copy.find_child("akari_face", true, false).mesh, fitted, id + " wardrobes reuse the derived face")
 		copy.free()
 		root.free()
+
+
+func _fringe(t, id: String, previous: ArrayMesh, hair: ArrayMesh) -> void:
+	var a := previous.surface_get_arrays(0)
+	var b := hair.surface_get_arrays(0)
+	var before: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var after: PackedVector3Array = b[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = b[Mesh.ARRAY_NORMAL]
+	var seams := {}
+	var valid := before.size() == after.size()
+	var count := 0
+	var tip := Vector3.ZERO
+	for i in before.size():
+		var p := before[i]
+		var q := after[i]
+		if seams.has(p):
+			valid = valid and q == seams[p]
+		seams[p] = q
+		valid = valid and q.is_finite() and normals[i].is_normalized()
+		if p.z > 0.079 and absf(p.x) < 0.018 and p.y > 1.38 and (tip == Vector3.ZERO or q.y < tip.y):
+			tip = q
+		if p != q:
+			count += 1
+			valid = valid and q.distance_to(Portrait._fringe(p)) < 0.00001
+		if p.z < 0.036 or p.y > 1.49 or p.y < 1.32:
+			valid = valid and p == q
+	t.ok(valid and count > 100, id + " forelocks keep split seams, crown and long hair")
+	t.ok(tip.y > 1.38 and tip.y < 1.402 and absf(tip.x) < 0.015, id + " tip tapers between the pupils")
+	for field in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
+		t.ok(a[field] == b[field], id + " original hair bindings and UVs")
