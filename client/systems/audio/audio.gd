@@ -996,12 +996,22 @@ func _attach_deck(d: Deck) -> void:
 
 
 func _update_music(rdt: float) -> void:
+	# Loading can outlast the fade, particularly on a cold Web export.
+	# Start the two gain ramps together on the first playable frame.
+	# A cancelled request has zero level and can still be removed here.
+	var elapsed := rdt
+	for next: Deck in _decks:
+		if next.waiting and next.target > 0.0:
+			_attach_deck(next)
+			if next.waiting:
+				elapsed = 0.0
+			break
 	for i in range(_decks.size() - 1, -1, -1):
 		var d: Deck = _decks[i]
 		if d.level < d.target:
-			d.level = minf(d.target, d.level + d.rate * rdt)
+			d.level = minf(d.target, d.level + d.rate * elapsed)
 		elif d.level > d.target:
-			d.level = maxf(d.target, d.level - d.rate * rdt)
+			d.level = maxf(d.target, d.level - d.rate * elapsed)
 		if d.target == 0.0 and d.level <= 0.0:
 			if d.player != null:
 				_resume[d.id] = {"offset": d.player.get_playback_position(), "at": _now()}
@@ -1011,8 +1021,6 @@ func _update_music(rdt: float) -> void:
 			d.dead = true
 			_decks.remove_at(i)
 			continue
-		if d.waiting and d.target > 0.0:
-			_attach_deck(d)
 		if d.player == null:
 			continue
 		if d.id == "bgm_eclipse" and d.target > 0.0 and not override_set:
