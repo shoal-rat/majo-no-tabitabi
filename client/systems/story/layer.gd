@@ -344,6 +344,17 @@ func module(dir: String):
 	return modules.get(dir)
 
 
+## A running scene may temporarily change what the player is looking
+## for. The step id, saved progress and completed journal rows stay put.
+func module_objective(id: String) -> String:
+	for m in modules.values():
+		if m.has_method("live_objective"):
+			var text: String = m.live_objective(id)
+			if not text.is_empty():
+				return text
+	return ""
+
+
 ## A module's places for the step (its targets(c)), else null.
 func module_targets(c):
 	for dir in modules:

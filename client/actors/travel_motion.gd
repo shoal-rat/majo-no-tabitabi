@@ -66,7 +66,6 @@ var _step := 0.0
 var _active := false
 var _apprentice := false
 var _wardrobe := ""
-var _fingers: Array[Quaternion] = []
 var _body: Dictionary = {}
 
 
@@ -426,7 +425,7 @@ func hands(m, sk: Skeleton3D) -> void:
 		var target: Vector3 = waist + resting_wrist(shoulder, true, breath)
 		target += Vector3(-0.004, 0.01, 0.011) * glance
 		m.arm_toward(sk, b.armR, b.foreR, b.handR, target, Vector3(-0.14, -0.32, -1.0), relaxed)
-		_hand(sk, b.handR, Vector3(0.16, 0.11, 1.0), Vector3(0.047, -1.0, 0.15), relaxed)
+		m.align_grip(sk, b.handR, Vector3(0.16, 0.11, 1.0), Vector3(0.047, -1.0, 0.15), relaxed)
 	if right:
 		var arm_swing := sk.get_bone_global_pose(b.handR).origin - sk.get_bone_global_pose(b.hips).origin
 		if carry > 0.001:
@@ -440,7 +439,7 @@ func hands(m, sk: Skeleton3D) -> void:
 				0.097 + 0.123 * lift + 0.004 * breath, 0.199 + 0.046 * lift + 0.023 * arc)
 			m.arm_toward(sk, b.armR, b.foreR, b.handR, at, Vector3(-0.31, -1.0, -0.83), carry)
 			var axis := Vector3(-0.42 - 0.12 * arc + 0.135 * turn_up, -0.225 + 0.93 * turn_up + 0.022 * breath, 0.91 - 0.25 * turn_up)
-			_hand(sk, b.handR, axis, Vector3(0.06 + 0.21 * lift, -1.0 + 0.52 * lift, 0.18 + 0.69 * lift), carry)
+			m.align_grip(sk, b.handR, axis, Vector3(0.06 + 0.21 * lift, -1.0 + 0.52 * lift, 0.18 + 0.69 * lift), carry)
 		if gait > 0.001:
 			# Read the swing from the unmodified clip, so the wrist still
 			# opposes the advancing leg. Move in front of the travelling bag
@@ -453,9 +452,9 @@ func hands(m, sk: Skeleton3D) -> void:
 			m.arm_toward(sk, b.armR, b.foreR, b.handR, target, Vector3(-0.4,-1.0,-0.82), gait * 0.69)
 			var reach := sk.get_bone_global_pose(b.handR).origin - sk.get_bone_global_pose(b.foreR).origin
 			var axis := Vector3(-0.44 + 0.22 * swing, -0.22 + 0.68 * swing + jog * 0.32, 0.94 - jog * 0.21)
-			_hand(sk, b.handR, axis, reach + Vector3(0.035,-0.07,0.08), gait)
+			m.align_grip(sk, b.handR, axis, reach + Vector3(0.035,-0.07,0.08), gait)
 		if _air > 0.001:
-			_hand(sk, b.handR, Vector3(-0.49, 0.56, 0.79), Vector3(-0.05, -0.65, 0.88), _air * 0.84)
+			m.align_grip(sk, b.handR, Vector3(-0.49, 0.56, 0.79), Vector3(-0.05, -0.65, 0.88), _air * 0.84)
 		if focus.summon > 0.0:
 			_call_broom(m, sk)
 		elif _arc > 0.001 or channel > 0.001:
@@ -506,7 +505,7 @@ func hands(m, sk: Skeleton3D) -> void:
 		if m.reach.R == null and grip < 1.0 and ride.weight < 0.001:
 			_relax(m, sk, _free * (1.0 - grip), true)
 		if right:
-			_grasp(m, sk)
+			m.grasp_right(sk, grip, -0.12 * focus.lift * carry + 0.067 * strike)
 		if free:
 			_relax(m, sk, maxf(_free, maxf(0.86 * strike, channel)))
 
@@ -547,7 +546,7 @@ func _call_broom(m, sk: Skeleton3D) -> void:
 	var wrist := Vector3(-0.29 - 0.039 * arc, 0.21 - 0.096 * u + 0.013 * arc, 0.156 + 0.12 * u)
 	m.arm_toward(sk, b.armR, b.foreR, b.handR, hip + wrist, Vector3(-0.53, -1.0, -0.7), focus.summon)
 	var axis := Vector3(-0.53 + 0.35 * u, 0.72 - 1.07 * u, 0.63 + 0.3 * u)
-	_hand(sk, b.handR, axis, Vector3(0.08, -0.64, 0.85), focus.summon)
+	m.align_grip(sk, b.handR, axis, Vector3(0.08, -0.64, 0.85), focus.summon)
 
 
 ## Draw back, extend and decelerate along a continuous arc in model space.
@@ -575,7 +574,7 @@ func _present(m, sk: Skeleton3D) -> void:
 		pos = pos.lerp(Vector3(-0.165, 0.221 + 0.011 * breath, 0.31) + Vector3(-0.071, 0.065, -0.103) * charge, hold)
 		z = z.lerp(Vector3(-0.12 - 0.2 * charge, 0.84 + 0.22 * charge, 0.8), hold)
 	m.arm_toward(sk, b.armR, b.foreR, b.handR, hip + pos, Vector3(-0.58, -1.0, -0.34), amt)
-	_hand(sk, b.handR, z, Vector3(0.28, -0.29, 1.0), amt)
+	m.align_grip(sk, b.handR, z, Vector3(0.28, -0.29, 1.0), amt)
 
 
 ## Filter a wrist target before cloth separation, never after. The solver
@@ -600,60 +599,6 @@ func _flow(m, sk: Skeleton3D, weight := 1.0) -> void:
 	var pose := sk.get_bone_global_pose(b.handR)
 	pose.basis = _wrist.basis if weight >= 1.0 else original.basis.orthonormalized().slerp(_wrist.basis, weight)
 	sk.set_bone_global_pose(b.handR, pose)
-
-
-## The shaft follows local +Z, the knuckles point along -X. Solving both
-## directions prevents a roll about the wand as the forearm changes pitch.
-func _hand(sk: Skeleton3D, bone: int, axis: Vector3, knuckles: Vector3, amount: float) -> void:
-	var pose := sk.get_bone_global_pose(bone)
-	var z := axis.normalized()
-	var x := -knuckles.slide(z)
-	if x.length_squared() < 0.00001:
-		return
-	x = x.normalized()
-	pose.basis = pose.basis.orthonormalized().slerp(Basis(x, z.cross(x), z), amount)
-	sk.set_bone_global_pose(bone, pose)
-
-
-## Fitted to the four supplied right hands. The shaft passes between palm
-## and middle phalanges. Index and thumb oppose, the little finger sits lower.
-const CLOSURE := [Vector3(50, 82, 42), Vector3(59, 84, 47), Vector3(56, 84, 49), Vector3(49, 85, 51)]
-
-
-func _fit(m, sk: Skeleton3D) -> void:
-	_fingers.resize(15)
-	for i in 15:
-		_fingers[i] = Quaternion.IDENTITY
-	for f in 4:
-		for j in 3:
-			var i := 3 + f * 3 + j
-			_fingers[i] = Quaternion(Vector3.BACK, deg_to_rad(CLOSURE[f][j]))
-	# The thumb starts on the inside of the wrist. Fit its three links
-	# in the rest hand frame, then store local rotations for reuse.
-	var parent := Basis.IDENTITY
-	for j in 3:
-		var bone: int = m._hbR[4 + j]
-		var next: int = m._hbR[5 + j] if j < 2 else bone
-		var prev: int = bone if j < 2 else m._hbR[5]
-		if mini(bone, mini(next, prev)) < 0:
-			break
-		var ray := sk.get_bone_global_rest(next).origin - sk.get_bone_global_rest(prev).origin
-		var aim: Vector3 = [Vector3(-35, -20, 19), Vector3(-14, -10, -20), Vector3(-12, 3, -13)][j]
-		_fingers[j] = m._from_to(ray, parent.inverse() * aim)
-		parent *= Basis(_fingers[j])
-
-
-func _grasp(m, sk: Skeleton3D) -> void:
-	if _fingers.is_empty():
-		_fit(m, sk)
-	for i in 15:
-		var bone: int = m._hbR[i + 4]
-		if bone < 0:
-			continue
-		var q := _fingers[i]
-		if i == 5:
-			q *= Quaternion(Vector3.BACK, -0.12 * focus.lift * carry + 0.067 * strike)
-		sk.set_bone_pose_rotation(bone, sk.get_bone_pose_rotation(bone).slerp(q, grip))
 
 
 func _relax(m, sk: Skeleton3D, k: float, right := false) -> void:

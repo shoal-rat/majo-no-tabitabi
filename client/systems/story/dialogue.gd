@@ -296,6 +296,18 @@ func _frame(ctx: Dictionary, who: String) -> void:
 	var P = G.sys("player")
 	if not ctx.opts.get("cam", true) or not cam or not P or not cam.cam:
 		return
+	# Cut to the prop only for the first line. On a blocked lens use the
+	# normal shot, without changing the player's preferred orbit.
+	var inset: Dictionary = ctx.opts.get("insert", {})
+	if ctx.shots == 0 and not inset.is_empty():
+		var view: Vector3 = inset.eye
+		var focus: Vector3 = inset.aim
+		var head := Lens.eyes(P.actor, P.pos)
+		var beam := Geometry3D.get_closest_point_to_segment(head, view, focus)
+		if head.distance_squared_to(beam) > 0.36 and not cam.dialogue_blocked(focus, view):
+			cam.conversation(inset)
+			ctx.shots += 1
+			return
 	if who == "narrator":
 		# The first line describes the open pages. Look from above the
 		# desk, to the right of the candle, before cutting to the reader.

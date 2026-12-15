@@ -1,5 +1,14 @@
 # Story: quests, dialogue, cast, scenes, spar, onboarding
 
+### The child's pinwheel
+
+The paper turns independently of the stick. The right hand drives the handle at the end of the skeleton
+update. A close gust detaches the folded head, tries clear lanes across the cobbles, then shifts the active
+objective and the pin to the actual landing. Pick it up to refit it. After five seconds on the ground the
+child also offers a recall. Both routes return to the same wind band (2.5–7 m along the spell) and the
+same assistance after repeated attempts. A reload restarts the exchange with an intact toy. There is no
+persistent loose physics object. See `tests/test_pinwheel.gd` and the street pickup in `test_story_x_ep1`.
+
 ## Finding a missed destination
 
 `systems/quests/search_help.gd` runs on the quest tracker's half-second
@@ -72,7 +81,7 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   own choice waits in `state.story.ownOutfit` and is worn again on `quest:completed flowers`
   (`restore_own_outfit()`). `--outfit=` wins. After the journey a loaded save wears her own choice.
 - `begin_eclipse()` — the weather system's when it exists (`begin_eclipse()`), else `eclipse.gd`.
-- `dialogue.play(id | lines, {npc, vars, cam, keep_cam, skippable, skip_all})` → awaitable `{id, result, choice,
+- `dialogue.play(id | lines, {npc, vars, cam, keep_cam, insert, skippable, skip_all})` → awaitable `{id, result, choice,
   skipped}`. Scripts are locale arrays `story.dlg.main.<id>` / `story.dlg.side.<id>` of `{who, text, expr?, act?,
   choices?, do?, if?, goto?, label?}`; `dialogue.hook(id, fn(arg, ctx))`, `dialogue.cond(id, fn(arg, ctx) -> bool)`.
   Mode `talk` while it runs (back to `play` after), the camera tries an establishing two-shot before cutting
@@ -80,6 +89,8 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   sweep, alternate sides and foreground clearance. A non-solid prop can register a marker at face height in
   `dialogue_foreground`. Checked shots hold through consecutive lines. Cuts and the return to play do not
   interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.
+  A first-line `insert` ({eye, aim, fov}) can frame a prop. The normal conversation takes over if the lens
+  would intersect the world or the player's head. For example, both pinwheel scenes cut to the child's hand.
   `actors/line_reading.gd` articulates the actual filled text on the speaker's five mouth morphs. The optional
   macOS vocabulary refresh is documented in `tools/look/reading.swift`. The shipped lookup is tiny, offline
   and approximate for polyphonic words. No speech synthesis, player recording or change to reading speed.

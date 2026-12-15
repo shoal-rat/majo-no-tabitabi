@@ -32,9 +32,7 @@ var _t := 0.0
 var corsage: Node3D
 var _bones := {}
 var easel: Node3D
-var pin_stick: Node3D
-var pin_head: Node3D
-var _pin := {"spin": 0.0, "fly": -1.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "loose": false}
+var _pin := preload("res://systems/story/client/pinwheel.gd").new()
 var yard: Node3D
 var window: Node3D
 var page: Node3D
@@ -235,11 +233,12 @@ func show_for(id: String) -> void:
 		_build_forest()
 	if easel:
 		easel.visible = id == "c_e1_results"
-	if pin_stick:
-		pin_stick.visible = id in ["c_e1_walkHome", "c_e1_pinwheel", "c_e1_roadPin"]
-		pin_head.visible = pin_stick.visible
-		_pin.loose = false
-		_pin.fly = -1.0
+	if _pin.stick:
+		var active := id in ["c_e1_walkHome", "c_e1_pinwheel", "c_e1_roadPin"]
+		var anchor := Transform3D.IDENTITY
+		if active:
+			anchor = Transform3D(Basis(Vector3.UP, _face("c_e1_corner")), _place("c_e1_corner"))
+		_pin.show_for(active, anchor)
 	if page:
 		page.visible = id == "c_e1_room" and _page.mode != "sill"
 	if jar:
@@ -268,8 +267,8 @@ func show_for(id: String) -> void:
 func tick(dt: float) -> void:
 	_t += dt
 	_corsage()
-	if pin_head and pin_head.visible:
-		_pin_tick(dt)
+	if _pin.stick and _pin.stick.visible:
+		_pin.tick(dt)
 	if page and page.visible:
 		_page_tick(dt)
 	if jar and _jar.mode != "shelf":
@@ -295,9 +294,9 @@ func at(what: String):
 		"page":
 			return page.global_position if page else null
 		"pinwheel":
-			return pin_head.global_position if pin_head and pin_head.visible else null
+			return _pin.head.global_position if _pin.head and _pin.head.visible else null
 		"pinhead":
-			return pin_head.global_position if pin_head and _pin.loose else null
+			return _pin.head.global_position if _pin.head and _pin.loose else null
 		"spider":
 			return spider.global_position if spider else null
 		"window":
@@ -322,7 +321,7 @@ func _build_town() -> void:
 	_built["town"] = true
 	_build_corsage()
 	_build_easel()
-	_build_pinwheel()
+	_pin.build(self)
 	_build_yard()
 	_build_window()
 	_build_stall()
@@ -409,74 +408,16 @@ func _results_card(panel: MeshInstance3D) -> void:
 	card.add_child(label)
 
 
-func _build_pinwheel() -> void:
-	pin_stick = Node3D.new()
-	add_child(pin_stick)
-	cyl(pin_stick, 0.009, 0.011, 0.62, "pale", Vector3(0, -0.3, 0))
-	pin_head = Node3D.new()
-	add_child(pin_head)
-	var cols := ["red", "yellow", "blue", "white"]
-	for i in 4:
-		var blade := Node3D.new()
-		blade.rotation.z = i * PI / 2.0
-		pin_head.add_child(blade)
-		var q := quad(blade, Vector2(0.13, 0.13), cols[i], Vector3(0.05, 0.05, 0.0), Vector3(0, 0.45, 0.785))
-		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ball(pin_head, 0.012, "yellow", Vector3.ZERO)
-	pin_stick.visible = false
-	pin_head.visible = false
-
-
-func _pin_anchor() -> Transform3D:
-	var C = G.sys("cast")
-	var at = C.pos_of("c_e1_child") if C else null
-	var p: Vector3 = at if at is Vector3 else _place("c_e1_corner")
-	var n = C.get_npc("c_e1_child") if C else null
-	var yaw: float = float(n.yaw) if n else _face("c_e1_corner")
-	var fwd := Vector3(sin(yaw), 0, cos(yaw))
-	var side := Vector3(cos(yaw), 0, -sin(yaw))
-	return Transform3D(Basis(Vector3.UP, yaw), p + fwd * 0.32 - side * 0.12 + Vector3(0, 1.22, 0))
-
-
-func _pin_tick(dt: float) -> void:
-	var xf := _pin_anchor()
-	pin_stick.global_transform = xf
-	if float(_pin.fly) >= 0.0:
-		_pin.fly = float(_pin.fly) + dt
-		var k := minf(1.0, float(_pin.fly) / 0.9)
-		var hop := sin(k * PI) * 1.2
-		pin_head.global_position = (_pin.from as Vector3).lerp(_pin.to, k) + Vector3(0, hop, 0)
-		pin_head.rotation.x += dt * 9.0
-		if k >= 1.0:
-			_pin.fly = -1.0
-		return
-	if _pin.loose:
-		return
-	pin_head.global_transform = xf
-	pin_head.rotate_object_local(Vector3.FORWARD, _t * 0.0 + float(_pin.spin))
-	_pin.spin = float(_pin.spin) + dt * 0.0
-	pin_head.rotation.z = fposmod(pin_head.rotation.z + dt * _pin.get("w", 0.0), TAU)
-	_pin["w"] = maxf(0.0, float(_pin.get("w", 0.0)) - dt * 3.5)
-
-
 func pin_spin(power: float) -> void:
-	_pin["w"] = power
+	_pin.speed = power
 
 
-## The head tears off the stick and rolls away along the cobbles (she picks it up).
 func pin_snap(dir: Vector3) -> void:
-	_pin.loose = true
-	_pin.from = pin_head.global_position
-	var d := Vector3(dir.x, 0, dir.z).normalized() if Vector3(dir.x, 0, dir.z).length() > 0.01 else Vector3.FORWARD
-	var to: Vector3 = _pin.from + d * 3.2
-	to.y = _ground(to.x, to.z, to.y + 2.0) + 0.08
-	_pin.to = to
-	_pin.fly = 0.0
+	_pin.drop(G.sys("player"), dir)
 
 
 func pin_fix() -> void:
-	_pin.loose = false
-	_pin.fly = -1.0
+	_pin.reattach()
 
 
 func _build_yard() -> void:

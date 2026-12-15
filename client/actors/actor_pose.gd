@@ -402,6 +402,13 @@ func _process_modification_with_delta(dt: float) -> void:
 		var r = reach[side]
 		if r != null and r.w > 0.01:
 			var hand: int = _b["hand" + side]
+			# A carried upright prop is attached to a living hand. Its
+			# axis and grip point are supplied in the actor's rest frame.
+			if side == "R" and r.has("shaft"):
+				arm_toward(sk, _b.armR, _b.foreR, hand, r.wrist, Vector3(-0.4, -1.0, -0.6), r.w)
+				align_grip(sk, hand, r.shaft, Vector3(0.0, 0.0, 1.0), r.w)
+				grasp_right(sk, r.w)
+				continue
 			var T: Vector3 = _gpos(sk, hand).lerp(inv * (r.target as Vector3), clampf(r.w, 0.0, 1.0))
 			_two_bone(sk, _b["arm" + side], _b["fore" + side], hand, T)
 	for side in ["R", "L"]:
@@ -537,6 +544,7 @@ var attention := Vector3.INF
 var _gaze := Vector2.ZERO
 var _conversation := Vector4.ZERO
 var _eyes := Vector2.ZERO
+var _fingers: Array[Quaternion] = []
 var _loose: Array[Quaternion] = []
 # Thumb pad lies beside the index, with a shallower arch than a wand grip.
 static var _thumb_rest := [Quaternion.from_euler(Vector3(0.1, 0.46, -0.085)),
@@ -654,6 +662,60 @@ func conversation(state: String, dt: float) -> void:
 		if _conversation.distance_squared_to(target) < 0.00001:
 			_conversation = target
 	clasped = _conversation.y
+
+
+## The shaft follows local +Z, the knuckles point along -X. Solving both
+## directions prevents a roll about the wand as the forearm changes pitch.
+func align_grip(sk: Skeleton3D, bone: int, axis: Vector3, knuckles: Vector3, amount: float) -> void:
+	var pose := sk.get_bone_global_pose(bone)
+	var z := axis.normalized()
+	var x := -knuckles.slide(z)
+	if x.length_squared() < 0.00001:
+		return
+	x = x.normalized()
+	pose.basis = pose.basis.orthonormalized().slerp(Basis(x, z.cross(x), z), amount)
+	sk.set_bone_global_pose(bone, pose)
+
+
+## Fitted to the four supplied right hands. The shaft passes between palm
+## and middle phalanges. Index and thumb oppose, the little finger sits lower.
+const CLOSURE := [Vector3(50, 82, 42), Vector3(59, 84, 47), Vector3(56, 84, 49), Vector3(49, 85, 51)]
+
+
+func _fit_grip(sk: Skeleton3D) -> void:
+	_fingers.resize(15)
+	for i in 15:
+		_fingers[i] = Quaternion.IDENTITY
+	for f in 4:
+		for j in 3:
+			var i := 3 + f * 3 + j
+			_fingers[i] = Quaternion(Vector3.BACK, deg_to_rad(CLOSURE[f][j]))
+	# The thumb starts on the inside of the wrist. Fit its three links
+	# in the rest hand frame, then store local rotations for reuse.
+	var parent := Basis.IDENTITY
+	for j in 3:
+		var bone: int = _hbR[4 + j]
+		var next: int = _hbR[5 + j] if j < 2 else bone
+		var prev: int = bone if j < 2 else _hbR[5]
+		if mini(bone, mini(next, prev)) < 0:
+			break
+		var ray := sk.get_bone_global_rest(next).origin - sk.get_bone_global_rest(prev).origin
+		var aim: Vector3 = [Vector3(-35, -20, 19), Vector3(-14, -10, -20), Vector3(-12, 3, -13)][j]
+		_fingers[j] = _from_to(ray, parent.inverse() * aim)
+		parent *= Basis(_fingers[j])
+
+
+func grasp_right(sk: Skeleton3D, grip: float, index_flex := 0.0) -> void:
+	if _fingers.is_empty():
+		_fit_grip(sk)
+	for i in 15:
+		var bone: int = _hbR[i + 4]
+		if bone < 0:
+			continue
+		var q := _fingers[i]
+		if i == 5:
+			q *= Quaternion(Vector3.BACK, index_flex)
+		sk.set_bone_pose_rotation(bone, sk.get_bone_pose_rotation(bone).slerp(q, grip))
 
 
 ## An absolute finger pose shared with travel: adding curl to an already bent

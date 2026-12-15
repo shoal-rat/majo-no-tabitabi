@@ -44,15 +44,13 @@ static func _pinwheel(_S, B, ok: Callable) -> void:
 			"ok":
 				P.pin_spin(16.0)
 				await B.wait(0.8)
-				await B.say("c_e1_pinwheelOk")
+				if not ok.call():
+					return false
+				await B.say("c_e1_pinwheelOk", {"insert": P._pin.detail()})
 				return true
 			"strong":
-				P.pin_snap(B.last_dir())
-				await B.wait(1.0)
-				var got: bool = await B.wait_interact(func(): return P.at("pinhead"), "story.prompt.c_e1_pickHead", ok, 2.2)
-				if not got:
+				if not await B.recover_pin(ok):
 					return false
-				P.pin_fix()
 				if not said.strong:
 					said.strong = true
 					await B.say("c_e1_pinwheelSnap")

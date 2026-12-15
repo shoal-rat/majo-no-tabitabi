@@ -184,6 +184,8 @@ func reset(id: String, restore := false) -> void:
 		abort()
 	var began := id != key and not restore
 	key = id
+	if key == "c_e1_pinwheel":
+		coach({})
 	props.show_for(id)
 	year.reset(id, restore)
 	night.reset(id, restore)
@@ -208,7 +210,18 @@ func abort() -> void:
 	coach({})
 
 
-func targets(_c):
+func live_objective(id: String) -> String:
+	if key == id and id in ["c_e1_pinwheel", "c_e1_roadPin"]:
+		if props._pin.loose:
+			return G.t("story.ep1.task.pinRecall" if props._pin.floor_time >= props._pin.RECALL else "story.ep1.task.pinLost")
+		if _wind.on:
+			return G.t("story.ep1.task.pinRange")
+	return ""
+
+
+func targets(c):
+	if props._pin.loose and c.step.id == key:
+		return [props._pin.landing]
 	return null
 
 
@@ -455,6 +468,51 @@ func wait_interact(pos_fn: Callable, prompt_key: String, ok: Callable, r := 2.0)
 	return hit.on
 
 
+## A missed lesson must always be recoverable from the child, even if a
+## moving platform, a changed collision tile or a save interrupts a throw.
+func recover_pin(ok: Callable) -> bool:
+	var q = G.sys("quests")
+	var pin = props._pin
+	props.pin_snap(last_dir())
+	task_card("story.ep1.task.pinLost")
+	q.refresh()
+	await wait(pin.RISE)
+	if not ok.call():
+		return false
+	var fx = G.sys("fx")
+	if fx:
+		fx.ring(pin.landing, {"color": Color("ffd87d"), "radius": 0.68, "width": 0.038, "dur": 0.63})
+		fx.burst("pickup", pin.landing, {"scale": 0.63})
+	sfx("pickup")
+	var state := {"got": false}
+	var take := func(): state.got = true
+	var landed := func(): return pin.landing if pin.loose and pin.fly < 0.0 else null
+	var near = hot(landed, "story.prompt.c_e1_pickHead", take, 2.2)
+	var recall = null
+	while ok.call() and not state.got:
+		if recall == null and pin.floor_time >= pin.RECALL:
+			recall = hot(func(): return pin.stick.global_position, "story.prompt.c_e1_recall", take, 2.35)
+			task_card("story.ep1.task.pinRecall")
+			q.refresh()
+		await get_tree().process_frame
+	for h in [near, recall]:
+		if h:
+			h.remove()
+			_hot.erase(h)
+	if not ok.call():
+		return false
+	props.pin_fix()
+	task_card("story.ep1.task.pinReady")
+	q.refresh()
+	await wait(pin.RETURN)
+	if not ok.call():
+		return false
+	sfx("ui_confirm")
+	if fx:
+		fx.burst("pickup", pin.head.global_position, {"scale": 0.34})
+	return true
+
+
 ## The direction of her last spell (flat), for the props a gust throws.
 func last_dir() -> Vector3:
 	return props._last_cast.dir
@@ -496,11 +554,12 @@ func _bark_lines(k: String) -> void:
 		return
 	var ses: int = S.session
 	for ln in lines:
-		if ses != S.session:
+		if ses != S.session or key != "c_e1_walkHome":
 			return
 		coach({"who": str(ln.who), "line": str(ln.text)})
 		await wait(1.6 + str(ln.text).length() * 0.09)
-	coach({})
+	if ses == S.session and key == "c_e1_walkHome":
+		coach({})
 
 
 # ---- the wind band: a light thing that a gust from the right distance moves, a close gust overdoes, a far one barely
