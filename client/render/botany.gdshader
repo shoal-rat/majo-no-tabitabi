@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 #include "res://render/bark.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/botanical_lod.gdshaderinc"
@@ -120,6 +121,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (leaf_uv.x >= -0.5 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
 	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
 	NORMAL = normalize(volume_n);
 	ALBEDO = pigment;

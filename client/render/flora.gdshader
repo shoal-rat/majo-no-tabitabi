@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 #include "res://render/bark.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/botanical_lod.gdshaderinc"
@@ -125,6 +126,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (leaf > 0.5 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
 	if (v_plant_cut > 0.0 && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) < v_plant_cut) discard;
 	v_back = solid && !FRONT_FACING ? 1.0 : 0.0;
 	if (v_back > 0.5) NORMAL = -NORMAL;

@@ -340,6 +340,8 @@ func _near(mode: int) -> void:
 	if mode == _near_on:
 		return
 	_near_on = mode
+	if mode != 1:
+		RenderingServer.global_shader_parameter_set("mv_follow_focus", Vector4.ZERO)
 	var v := Vector4(0.0, NEAR_FLORA, NEAR_SOLID, NEAR_CAST)
 	if mode == 1:
 		v.x = 1.0
@@ -588,6 +590,12 @@ func _process(rdt: float) -> void:
 	lens_offset = displaced - pos
 	cam.global_position = displaced
 	cam.fov = view_fov + _punch
+	if _near_on == 1:
+		# View space after lens displacement, so the opening follows shoulder
+		# aim and the bank of the horizon without polling any tree instances.
+		var chest := cam.to_local(P.visual_pos + Vector3.UP * (0.53 if swim else 1.0))
+		var width := 1.04 if on_broom or gliding else 0.62
+		RenderingServer.global_shader_parameter_set("mv_follow_focus", Vector4(chest.x, chest.y, chest.z, width))
 	forward = -cam.global_transform.basis.z
 	_snap = false
 

@@ -363,6 +363,15 @@ water.mirror_stats()                         # {on, scale, size, draws, objects,
 Materials expose `land` (vec3) on water and grass: the place's sun / dusk / night weights (the web's Veil zones). In
 2.1.0 the Veil sits far off the map, so the default (1, 0, 0) is right everywhere.
 
+## Foliage between the camera and the player
+
+The chase camera sends the final view-space centre of the traveller in `mv_follow_focus` after
+shoulder aim, bank and recoil. `sightline.gdshaderinc` feathers only foreground leaves and fine
+sprays inside the resulting tapered ellipse. The solid trunk, its collision and the view beyond
+her remain. It uses ordered coverage in the existing draw. The water reflection, free camera,
+composed shots and cutscenes keep their foreground. For a useful test, face south at the low
+fork around (1166.15, −229.57), then sidestep and aim through the branches in both renderers.
+
 ## Grass
 
 The web blades as MultiMesh patches. Each instance is an S × S m cell of B curved blades. Each blade's vertices sit at
