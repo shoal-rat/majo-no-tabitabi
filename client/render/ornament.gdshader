@@ -78,6 +78,10 @@ void vertex() {
 }
 
 void fragment() {
+	// Even a swept camera can pass into an uncollided basket or garland.
+	// Keep shadow and reflection views intact.
+	if (PROJECTION_MATRIX[3][3] < 0.5 && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u
+			&& mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
 	ALBEDO = pigment;
 	if (stone > 2.5) {
 		// Staggered limestone courses, pavers and pantiles. Filter joints

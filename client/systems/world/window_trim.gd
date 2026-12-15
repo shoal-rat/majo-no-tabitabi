@@ -1,6 +1,6 @@
 extends RefCounted
 ## Dress the existing pane faces. Shared geometry in window-local metres,
-## one MultiMesh per static batch. No blockers on the climbing layer.
+## one MultiMesh per static batch. Above-ground fittings stay clear of the climbing layer.
 const INDEX := "res://data/window_trim.json"
 var street := preload("res://systems/world/street.gd").new()
 # Outer gardens behind the nine buildings. The existing tree and hedge

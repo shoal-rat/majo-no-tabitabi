@@ -114,6 +114,38 @@ func shell(parent: Node3D, id: String, material: Material) -> void:
 	_flush(parent, material)
 
 
+# Boxes against the wall used to enclose the lens when looking upwards.
+# Give their solid bases the same lifetime and transforms as the mesh.
+# Buds and vines remain soft. Both sills are below her normal step height.
+static func _bases(batch: MultiMeshInstance3D, kind: int, placements: Array) -> void:
+	var shape: Shape3D
+	var centre: Vector3
+	if kind == Shop.BOWER:
+		var box := BoxShape3D.new()
+		box.size = Shop.PLANTER_SIZE
+		shape = box
+		centre = Shop.PLANTER_CENTRE
+	elif kind == Shop.LATTICE:
+		var pot := CylinderShape3D.new()
+		pot.radius = 0.24 * Shop.POT_SCALE
+		pot.height = 0.4 * Shop.POT_SCALE
+		shape = pot
+		centre = Shop.POT_CENTRE + Vector3.UP * pot.height * 0.5
+	else:
+		return
+	var body := StaticBody3D.new()
+	body.name = "PlanterBases"
+	body.collision_mask = 0
+	# Read CPU placements, never render-server instance transforms (also
+	# unavailable with the headless renderer).
+	for xf: Transform3D in placements:
+		var bit := CollisionShape3D.new()
+		bit.shape = shape
+		bit.transform = xf.translated_local(centre)
+		body.add_child(bit)
+	batch.add_child(body)
+
+
 func _flush(parent: Node3D, material: Material) -> void:
 	for k in _groups:
 		if not _kits.has(k):
@@ -142,5 +174,6 @@ func _flush(parent: Node3D, material: Material) -> void:
 		batch.visibility_range_end = (112.0 if G.quality.get("name") == "high" else 76.0) + mm.get_aabb().size.length() * 0.5
 		batch.visibility_range_end_margin = 16.0
 		batch.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		_bases(batch, k, _groups[k])
 		parent.add_child(batch)
 	_groups.clear()
