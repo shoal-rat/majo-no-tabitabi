@@ -45,6 +45,7 @@ func run(tt) -> void:
 	_terrain()
 	await _sights()
 	_belfries()
+	_stairs()
 	await _flight()
 	await _bank()
 	for i in [3, 0, 4, 2, 1]:
@@ -178,6 +179,34 @@ func _belfries() -> void:
 		t.ok(space.intersect_ray(roof).get("collider") == shell, "a solid cap in " + B.routes[i].id)
 
 
+func _stairs() -> void:
+	var w = g.sys("world")
+	var runs := 0
+	var tops := 0
+	for kit in B.scenery.root.get_children():
+		var body := kit.get_node_or_null("StoneTreads") as StaticBody3D
+		if not body:
+			continue
+		var mesh: ConcavePolygonShape3D = body.get_child(0).shape
+		var faces := mesh.get_faces()
+		var swept := true
+		var exposed := true
+		runs += 1
+		for i in range(0, faces.size(), 3):
+			var a := faces[i]
+			var b := faces[i + 1]
+			var c := faces[i + 2]
+			var n := (c - a).cross(b - a).normalized()
+			if absf(n.y) < 0.0001:
+				continue # Upright riser or exposed side.
+			swept = swept and n.y > cos(P.SLIDE_SLOPE)
+			tops += 1
+			var p := (a + b + c) / 3.0
+			exposed = exposed and p.y - w.terrain_top_at(p.x, p.z) > 0.005
+		t.ok(swept and exposed, "no cliff or ground through " + kit.name)
+	t.ok(runs == 11 and tops > 500, "both stone roads have a continuous walking surface")
+
+
 func _flight() -> void:
 	var p: Vector3 = B.routes[0].points[0]
 	P.teleport(Vector3(1230, 76, -130), false)
@@ -309,6 +338,40 @@ func _walk(i: int) -> void:
 		t.ok(absf(angle_difference(camera.yaw, next_yaw)) < 0.001, "steering belongs to the player")
 	t.ok(P.mount_broom(), r.id + " can fly immediately")
 	P.dismount_broom()
+	if "--walk_bells" in OS.get_cmdline_user_args() and (i == B.SEA or i == B.PASS):
+		await _downhill(r)
+
+
+func _downhill(r: Dictionary) -> void:
+	var steps: PackedVector3Array = r.path.duplicate()
+	steps.reverse()
+	P.teleport(steps[0])
+	await _ticks(14)
+	await _follow({"id": r.id + " descent", "path": steps, "stairs": true})
+	t.ok(P.grounded and P.pos.distance_to(steps[-1]) < 3.6, "descend and stop by " + r.id)
+	# Step off on the open side of the stones, then rejoin from the hillside.
+	await _across(r, 1, 0.5)
+	if r.id == "pass":
+		await _across(r, 2, 0.19)
+		await _across(r, 2, 0.817)
+		await _across(r, 4, 0.91)
+	if "--sweep_bells" in OS.get_cmdline_user_args():
+		for i in r.path.size() - 1:
+			for u: float in [0.19, 0.38, 0.56, 0.817, 0.91]:
+				await _across(r, i, u)
+
+
+func _across(r: Dictionary, i: int, u: float) -> void:
+	var steps: PackedVector3Array = r.path
+	var mid := steps[i].lerp(steps[i + 1], u)
+	var side := (steps[i + 1] - steps[i]).cross(Vector3.UP).normalized()
+	var position := mid - side * 0.14
+	position.y = g.sys("world").height_at(position.x, position.z) + 0.75
+	P.teleport(position)
+	await _ticks(14)
+	var across := PackedVector3Array([position, mid - side * 3.8, mid + side * 0.48])
+	await _follow({"id": "%s across %d at %.3f" % [r.id, i, u], "path": across, "stairs": true, "cross": true})
+	t.ok(P.grounded and Vector2(P.pos.x - mid.x, P.pos.z - mid.z).length() < 1.9, "return to " + r.id)
 
 
 ## Optional slow pass (--walk_bells). Steer with the same camera and input axes
@@ -316,7 +379,10 @@ func _walk(i: int) -> void:
 func _follow(r: Dictionary) -> void:
 	var cam = g.sys("camera")
 	inp.sim_down("forward")
-	inp.sim_down("sprint")
+	if not r.get("cross", false):
+		inp.sim_down("sprint")
+	var steps: bool = r.get("stairs", false) or r.id in ["sea", "pass"]
+	var radius := 0.54 if r.get("cross", false) else 1.8
 	for j in range(1, r.path.size()):
 		var target: Vector3 = r.path[j]
 		var best := INF
@@ -324,13 +390,13 @@ func _follow(r: Dictionary) -> void:
 		for k in 1200:
 			var d: Vector3 = target - P.pos
 			var distance := Vector2(d.x, d.z).length()
-			if distance < 1.8:
+			if distance < radius:
 				break
 			if distance < best - 0.1:
 				best = distance
 				stalled = 0
 			stalled += 1
-			if stalled == 40:
+			if stalled == 40 and not steps:
 				inp.sim_tap("jump")
 			if stalled > 150 or k == 1199:
 				t.fail("stalled on %s at %s heading for %s (%s)" % [r.id, P.pos, target, P.state])

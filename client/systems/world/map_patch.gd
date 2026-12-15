@@ -67,7 +67,8 @@ func load_data() -> bool:
 	return true
 
 
-func register_region(label: String, i0: int, j0: int, nx: int, nz: int, d: PackedFloat32Array, fine := false) -> void:
+func register_region(label: String, i0: int, j0: int, nx: int, nz: int, d: PackedFloat32Array, fine := false,
+		keep_silhouette := true) -> void:
 	var row := {"name": label, "i0": i0, "j0": j0, "nx": nx, "nz": nz, "d": d}
 	_all.append(row)
 	if not fine:
@@ -75,7 +76,7 @@ func register_region(label: String, i0: int, j0: int, nx: int, nz: int, d: Packe
 	for cj in range(floori(j0 / 128.0), floori((j0 + nz - 1) / 128.0) + 1):
 		for ci in range(floori(i0 / 128.0), floori((i0 + nx - 1) / 128.0) + 1):
 			mark_tile(ci, cj)
-			if fine:
+			if fine and keep_silhouette:
 				lod_tiles[Vector2i(ci, cj)] = true
 
 
@@ -114,6 +115,7 @@ func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
 	_summit(h,n)
 	streams.build(self, h, n)
 	_skerry(h, n)
+	roads.grade_banks(self, h, n)
 
 
 ## The data texture's height channel (r of RGBAH, texel centres at -HALF + (i + 0.5) * 2: the mean of the four grid

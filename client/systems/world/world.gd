@@ -4,6 +4,7 @@ extends Node
 ## docs/systems/world.md for the file layout, the numbers carried over and what is still missing.
 ##
 ##   height_at(x, z) -> float        ground height (the web's heightAt on its 2 m grid; the flooded state is applied)
+##   terrain_top_at(x, z) -> float  the higher of the LOD 0 face and height_at for stone foundations
 ##   ground_normal(x, z) -> Vector3
 ##   anchor(name) -> Vector3         JOURNEY_ANCHORS + world anchors (y = the topmost surface); Vector3.INF if unknown
 ##   water_level_at(x, z) -> float   sea level where the ground is below it, a rock pool's level inside it, else -INF
@@ -439,6 +440,27 @@ func height_at(x: float, z: float) -> float:
 	var fu := u - i
 	var fv := v - j
 	return lerpf(lerpf(_hs(i, j), _hs(i + 1, j), fu), lerpf(_hs(i, j + 1), _hs(i + 1, j + 1), fu), fv)
+
+
+## Higher of the walker's bilinear sample and the fine terrain triangles.
+## Use when setting a foundation. The high corner can otherwise poke
+## through the paving at the diagonal even on a closely sampled road.
+func terrain_top_at(x: float, z: float) -> float:
+	if _n == 0:
+		return 0.0
+	var u := clampf((x + HALF) / STEP, 0.0, _n - 1.001)
+	var v := clampf((z + HALF) / STEP, 0.0, _n - 1.001)
+	var i := int(u)
+	var j := int(v)
+	u -= i
+	v -= j
+	var nw := _hs(i, j)
+	var ne := _hs(i + 1, j)
+	var sw := _hs(i, j + 1)
+	var se := _hs(i + 1, j + 1)
+	var bilinear := lerpf(lerpf(nw, ne, u), lerpf(sw, se, u), v)
+	var diagonal := maxf(0.0, ne + sw - nw - se)
+	return bilinear + minf(u * v, (1.0 - u) * (1.0 - v)) * diagonal
 
 
 func ground_normal(x: float, z: float) -> Vector3:

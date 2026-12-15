@@ -41,6 +41,8 @@ void vertex() {
 		float winter = mv_season_at(p.xz).x * mv_season.x;
 		pigment = mix(pigment, MV_SNOW, winter * 0.85);
 		VERTEX.xz += mv_wind.xy * UV.y * 0.07 * sin(t * 2.2 + p.x + 2.0 * p.y) * mv_wind.z;
+	} else if (kind == 17.0) {
+		stone = 6.0;
 	} else if (kind == 16.0) {
 		float open = smoothstep(6.25, 6.45, local_hour) * (1.0 - smoothstep(20.25, 20.45, local_hour));
 		VERTEX.y = mix(VERTEX.y, 2.51 + 0.022 * VERTEX.y, open);
@@ -77,13 +79,37 @@ void vertex() {
 	}
 }
 
+// Salt staining, worn quartz stringers and tool marks on dressed
+// stone. Geometry carries the joint. Fade the marks before they alias.
+vec3 rubbed_stone(vec3 p, vec3 n, float distance_m, vec3 tint) {
+	vec2 x = vec2(p.x + p.z * 0.26, p.z - p.x * 0.26) + p.y * vec2(0.92, 0.53);
+	vec2 z = x * vec2(2.94, 4.77);
+	float warp = sin(z.x * 2.71 + z.y * 0.09) + 0.37 * cos(z.y * 2.1 + z.x * 1.65);
+	float run = sin(z.y + z.x * 0.53 + 0.67 * warp);
+	float crystal = (1.0 - smoothstep(0.012, 0.095, abs(run - 0.28)))
+		* smoothstep(0.03, 1.09, warp + 0.49 * sin(z.x - 3.93 * run));
+	vec2 grain = (x + vec2(run, warp) * 0.019) * vec2(22.0, 29.0);
+	vec2 uv = fract(grain) - 0.5;
+	float seed = fract(52.9829 * fract(dot(floor(grain), vec2(0.0671, 0.00583))));
+	float nick = (1.0 - smoothstep(0.011, 0.115, dot(uv, uv * vec2(0.791, 1.97)))) * step(0.62, seed);
+	float close = 1.0 - smoothstep(4.0, 12.0, distance_m);
+	float shape = 1.0 - smoothstep(11.0, 41.0, distance_m);
+	vec3 clay = mix(vec3(0.91, 0.936, 0.99), vec3(1.02, 1.0, 0.949), 0.54 + run * 0.42);
+	float wet = smoothstep(0.31, 1.0, mv_weather.y) * smoothstep(0.55, 0.98, n.y);
+	float rough = close * nick * (seed > 0.944 ? 0.26 : -0.237);
+	rough += shape * (crystal * 0.16 + 0.04 * warp + 0.035 * run);
+	return tint * clay * (1.0 + rough - 0.11 * wet);
+}
+
 void fragment() {
 	// Even a swept camera can pass into an uncollided basket or garland.
 	// Keep shadow and reflection views intact.
 	if (PROJECTION_MATRIX[3][3] < 0.5 && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u
 			&& mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
 	ALBEDO = pigment;
-	if (stone > 2.5) {
+	if (stone > 5.5) {
+		ALBEDO = rubbed_stone(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
+	} else if (stone > 2.5) {
 		// Staggered limestone courses, pavers and pantiles. Filter joints
 		// by their screen footprint before they collapse to sub-pixel lines.
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);

@@ -8,6 +8,8 @@ const WOOD := 0x693c32
 const BLUE := 0x217177
 const STONE := 0xacaaa1
 const TOWER := 21.5
+# Face the opening between the head of the wide steps and the inner ridge.
+const TOWER_YAW := -31.0 * PI / 180.0
 const WAX := 0xc54330
 const PAPER := 0xffe6ad
 var _meshes: Dictionary = {}
@@ -73,7 +75,7 @@ func build(root: Node3D, r: Dictionary) -> void:
 			var frame := _place(root, p + Vector3.UP * (TOWER if tower else 0.0), yaw,
 				"tower" if tower else "frame", 540.0)
 			if tower:
-				frame.rotation.y = 0.0
+				frame.rotation.y = TOWER_YAW
 				frame.scale = Vector3.ONE * Belfry.SCALE
 			elif r.id == "sea":
 				# Approach diagonally on the steps. Leave the opposite opening
