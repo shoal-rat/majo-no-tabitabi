@@ -3,13 +3,13 @@ extends RefCounted
 ## city module (flyers, townsfolk, residents) and the hometown folk.
 ##
 ## Five bodies from the journey cast GLBs (0 apprentice witch = char_saya, 1 travelling witch = char_exam_witch, 2 older
-## witch = char_fran, 3 townswoman = char_innkeeper, 4 townsman = char_elaina_father), baked once with Vat.bake through
+## witch = char_fran, 3 townswoman = char_innkeeper, 4 townsman = char_elaina_father), baked offline with Vat.bake through
 ## the shared retargeted clip libraries. On top of Vat:
 ##  * every surface is sorted into a costume part by its material name (skin, eyes, leather kept; robe, hat, hair, trim,
 ##    hat trim recoloured per instance from four palette colours); the texture's own light / dark detail is kept as a
 ##    shade (UV.y = luminance / the surface's mean). UV.x = part.
 ##  * a broom (and a parcel) on an extra bone: identity in the ride states, collapsed on foot.
-##  * three LODs by simplification (~16k tris with the face details / ~3.6k / ~1k without them), each compacted to the
+##  * three LODs by surface and pose (~16k tris with fine features / ~3.6k / ~1k), each compacted to the
 ##    vertices it uses: one ArrayMesh per (body, LOD).
 ## The shared states (STATES) are baked into every body in the same order; a state a body lacks falls back to idle.
 ##
@@ -18,6 +18,7 @@ extends RefCounted
 ##   pool.begin(cam_pos) · pool.put(agent, lod) · pool.end()     # every frame, no allocation
 ##   pool.set_palette(id, robe, hat, hair, trim)                  # per agent (rarely)
 
+const People := preload("res://systems/life/people_pack.gd")
 const Vat := preload("res://systems/life/vat.gd")
 const SHADER := preload("res://systems/life/city_body.gdshader")
 
@@ -92,21 +93,23 @@ static func part_of_name(n: String) -> int:
 	return P_KEEP
 
 
-## Bake body i (0..4) once; the result is cached for every module. {} when the model or the clips are missing.
+## Prepare body i (0..4) once. Cache across both city and hometown pools.
 ## Yields between the heavy steps (await it) so a frame never carries more than one of them.
 static func bake(i: int, host: Node) -> Dictionary:
 	if cache.has(i):
 		return cache[i]
 	var t0 := Time.get_ticks_msec()
-	var out := {}
-	if ResourceLoader.exists(FILES[i]):
-		out = await _bake(i, host)
+	var out := People.realize(People.read(IDS[i], i, STATES))
+	if out.is_empty() and ResourceLoader.exists(FILES[i]):
+		var baked := await sample(i, host)
+		if not baked.is_empty():
+			out = People.realize(prepare(i, baked))
 	bake_ms[i] = Time.get_ticks_msec() - t0
 	cache[i] = out
 	return out
 
 
-static func _bake(i: int, host: Node) -> Dictionary:
+static func sample(i: int, host: Node) -> Dictionary:
 	var tree := host.get_tree()
 	var model: Node3D = (load(FILES[i]) as PackedScene).instantiate()
 	preload("res://actors/rest_fit.gd").apply(model, IDS[i])
@@ -126,7 +129,7 @@ static func _bake(i: int, host: Node) -> Dictionary:
 	if baked.is_empty() or not baked.clips.has("idle"):
 		return {}
 	await tree.process_frame
-	return _finish(i, baked)
+	return baked
 
 
 # Static lambdas retain their script. Holding them in a suspended static
@@ -166,11 +169,11 @@ static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: A
 			sk.set_bone_pose_rotation(neck, sk.get_bone_pose_rotation(neck) * Quaternion(Vector3.RIGHT, LOOK_UP * 0.45))
 			sk.set_bone_pose_rotation(head, sk.get_bone_pose_rotation(head) * Quaternion(Vector3.RIGHT, LOOK_UP * 0.55))
 	# surfaces: part + 8 · detail + 16 · surface (unpacked below)
-	var counter := [0]
+	var names := PackedStringArray()
 	var part_fn := func(mat: Material, _mi: MeshInstance3D, _s: int) -> int:
 		var n: String = String(mat.resource_name) if mat else ""
-		var code: int = part_of_name(n) + (8 if DETAIL.search(n) != null else 0) + 16 * int(counter[0])
-		counter[0] += 1
+		var code: int = part_of_name(n) + (8 if DETAIL.search(n) != null else 0) + 16 * names.size()
+		names.append(n)
 		return code
 	var skip_fn := func(_mi: MeshInstance3D, _s: int, mat: Material) -> bool:
 		var n: String = String(mat.resource_name) if mat else ""
@@ -178,11 +181,14 @@ static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: A
 	var clips := {}
 	for s in STATES:
 		clips[s[0]] = [s[1], s[2]]
-	return Vat.bake(model, ap, clips, {"part_of": part_fn, "skip": skip_fn, "skip_alpha": false, "pose": pose, "intermediate": true})
+	var b := Vat.bake(model, ap, clips, {"part_of": part_fn, "skip": skip_fn, "skip_alpha": false, "pose": pose, "intermediate": true})
+	if not b.is_empty():
+		b.names = names
+	return b
 
 
 ## Parts / shade, broom + parcel on the extra bone, the bone texture with that bone, the three LODs.
-static func _finish(i: int, baked: Dictionary) -> Dictionary:
+static func prepare(i: int, baked: Dictionary, levels: Array = []) -> Dictionary:
 	var arr: Array = baked.arrays
 	var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var N: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
@@ -212,14 +218,8 @@ static func _finish(i: int, baked: Dictionary) -> Dictionary:
 		var mean := maxf(0.02, float(sum[sid]) / maxf(1.0, float(cnt[sid])))
 		var c := C[v]
 		UV[v] = Vector2(float(part[v]), clampf((0.3 * c.r + 0.59 * c.g + 0.11 * c.b) / mean, 0.35, 1.7))
-	# index sets: full (LOD0) and without the face details (LOD1 / LOD2)
-	var i_full := I
-	var i_lod := PackedInt32Array()
-	for k in range(0, I.size(), 3):
-		if detail[I[k]] == 0 and detail[I[k + 1]] == 0 and detail[I[k + 2]] == 0:
-			i_lod.append(I[k])
-			i_lod.append(I[k + 1])
-			i_lod.append(I[k + 2])
+	if levels.is_empty():
+		levels = _live_levels(P, N, UV, I, detail)
 	var nb: int = baked.n_bones
 	# broom / parcel at two detail levels, bound to the extra bone nb
 	var extra := [PackedInt32Array(), PackedInt32Array()]
@@ -261,18 +261,12 @@ static func _finish(i: int, baked: Dictionary) -> Dictionary:
 		dst[o] = on        # row x: (1, 0, 0, 0)
 		dst[o + 5] = on    # row y: (0, 1, 0, 0)
 		dst[o + 10] = on   # row z: (0, 0, 1, 0)
-	var tex := ImageTexture.create_from_image(Image.create_from_data(w1, rows, false, Image.FORMAT_RGBAF, dst.to_byte_array()))
-	# LODs: simplified on a welded copy (same position and part), then compacted to the vertices each one uses
-	var weld := _weld(P, UV, nv)
-	var chain_full := _chain(P, N, UV, i_full, weld)
-	var chain_lod := _chain(P, N, UV, i_lod, weld)
 	var lods: Array = []
 	var tris := PackedInt32Array()
 	for l in 3:
-		var idx := _pick(P, chain_full if l == 0 else chain_lod, LOD_TRIS[l])
+		var idx: PackedInt32Array = levels[l]
 		idx.append_array(extra[0 if l == 0 else 1])
-		var mesh := _compact(P, N, C, UV, BI, BW, idx)
-		lods.append(mesh)
+		lods.append(_compact(P, N, C, UV, BI, BW, idx))
 		tris.append(idx.size() / 3)
 	# clips as flat arrays by state index (missing -> idle)
 	var row0 := PackedInt32Array()
@@ -286,7 +280,8 @@ static func _finish(i: int, baked: Dictionary) -> Dictionary:
 		frames.append(ci.frames)
 		fps.append(ci.fps)
 		dur.append(ci.dur)
-	return {"id": IDS[i], "index": i, "meshes": lods, "tex": tex, "n_bones": nb + 1, "rows": rows, "row0": row0,
+	return {"id": IDS[i], "index": i, "layers": lods, "poses": dst.to_byte_array(), "n_bones": nb + 1,
+		"rev": People.REV, "clips": STATES, "rows": rows, "row0": row0,
 		"frames": frames, "fps": fps, "dur": dur, "tris": tris, "height": baked.height, "src_tris": I.size() / 3,
 		"states": baked.clips.keys()}
 
@@ -331,6 +326,20 @@ static func _box(size: Vector3) -> Array:
 	var m := BoxMesh.new()
 	m.size = size
 	return m.get_mesh_arrays()
+
+
+## Source-tree fallback if an offline bundle has not been supplied.
+static func _live_levels(P: PackedVector3Array, N: PackedVector3Array, UV: PackedVector2Array, I: PackedInt32Array, detail: PackedByteArray) -> Array:
+	var i_lod := PackedInt32Array()
+	for k in range(0, I.size(), 3):
+		if detail[I[k]] == 0 and detail[I[k + 1]] == 0 and detail[I[k + 2]] == 0:
+			i_lod.append(I[k])
+			i_lod.append(I[k + 1])
+			i_lod.append(I[k + 2])
+	var weld := _weld(P, UV, P.size())
+	var full := _chain(P, N, UV, I, weld)
+	var simple := _chain(P, N, UV, i_lod, weld)
+	return [_pick(P, full, LOD_TRIS[0]), _pick(P, simple, LOD_TRIS[1]), _pick(P, simple, LOD_TRIS[2])]
 
 
 ## Each vertex -> the first vertex with the same position (1 mm) and part: seams of the source mesh closed for the
@@ -424,11 +433,13 @@ static func _cluster(P: PackedVector3Array, idx: PackedInt32Array, tris: int) ->
 	return out
 
 
-static func _compact(P, N, C, UV, BI, BW, idx: PackedInt32Array) -> ArrayMesh:
+## Share the same palette on GL and Metal. Vertex COLOR is unreliable on
+## WebGL MultiMesh. For palette parts only the shade (uv.y) is needed.
+static func _compact(P, N, C, UV, BI, BW, idx: PackedInt32Array) -> Array:
 	var remap := {}
 	var p2 := PackedVector3Array()
 	var n2 := PackedVector3Array()
-	var c2 := PackedColorArray()
+	var rg := PackedVector2Array()
 	var u2 := PackedVector2Array()
 	var bi2 := PackedFloat32Array()
 	var bw2 := PackedFloat32Array()
@@ -442,8 +453,14 @@ static func _compact(P, N, C, UV, BI, BW, idx: PackedInt32Array) -> ArrayMesh:
 			remap[v] = r
 			p2.append(P[v])
 			n2.append(N[v])
-			c2.append(C[v])
-			u2.append(UV[v])
+			var part: Vector2 = UV[v]
+			if part.x < 0.5 or part.x >= 5.5:
+				var col: Color = C[v]
+				rg.append(Vector2(col.r, col.g))
+				part.y = col.b
+			else:
+				rg.append(Vector2.ZERO)
+			u2.append(part)
 			for j in 4:
 				bi2.append(BI[v * 4 + j])
 				bw2.append(BW[v * 4 + j])
@@ -452,15 +469,12 @@ static func _compact(P, N, C, UV, BI, BW, idx: PackedInt32Array) -> ArrayMesh:
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = p2
 	a[Mesh.ARRAY_NORMAL] = n2
-	a[Mesh.ARRAY_COLOR] = c2
+	a[Mesh.ARRAY_TEX_UV2] = rg
 	a[Mesh.ARRAY_TEX_UV] = u2
 	a[Mesh.ARRAY_CUSTOM0] = bi2
 	a[Mesh.ARRAY_CUSTOM1] = bw2
 	a[Mesh.ARRAY_INDEX] = i2
-	var mesh := ArrayMesh.new()
-	Vat.vertex_colours(a, true)
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Vat.FMT)
-	return mesh
+	return a
 
 
 ## An agent drawn through a Pool (flyers, townsfolk, residents, hometown folk extend it).
