@@ -20,12 +20,13 @@ var daises: Array = []
 # Registry owns the binding. A reactor callback must not retain its own
 # structure through a bound dictionary if the world closes mid-spell.
 var _structures := {}
+const Terraces := preload("res://systems/spells/terraces.gd")
 const Surface := preload("res://systems/spells/rising_surface.gd")
 var _carrier := Surface.new()
 var _supports := 0
 var _rock_mat: StandardMaterial3D
 var _stone_mat: ShaderMaterial
-var _ice_mat: StandardMaterial3D
+var _ice_mat: ShaderMaterial
 var _meteor_mat: StandardMaterial3D
 var _debris_mesh: SphereMesh
 var _fresnel: Shader
@@ -197,16 +198,17 @@ func spawn_pillar(at: Vector3, c: Dictionary) -> Dictionary:
 	var R := 2.4
 	var H := 6.6
 	var gy := _gy(at.x, at.z)
-	var rise := Surface.limit(Vector3(at.x,gy,at.z), R * 0.9, H - 0.6)
+	var contact_r := R * 0.9
+	var rise := Surface.limit(Vector3(at.x,gy,at.z), contact_r, H - 0.6)
 	var root := Node3D.new()
 	root.name = "spell_pillar"
 	var mi := MeshInstance3D.new()
-	mi.mesh = _column_mesh()
+	mi.mesh = Terraces.column()
 	if _stone_mat == null:
 		_stone_mat = ShaderMaterial.new()
 		_stone_mat.shader = preload("res://systems/spells/spellstone.gdshader")
 	mi.material_override = _stone_mat
-	mi.scale = Vector3(R, H, R)
+	mi.scale = Vector3(contact_r, H, contact_r)
 	mi.rotation.y = randf() * TAU
 	root.add_child(mi)
 	var body := AnimatableBody3D.new()
@@ -215,7 +217,7 @@ func spawn_pillar(at: Vector3, c: Dictionary) -> Dictionary:
 	body.sync_to_physics = false
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
-	cyl.radius = R * 0.9
+	cyl.radius = contact_r
 	cyl.height = H
 	cs.shape = cyl
 	cs.position.y = H * 0.5
@@ -380,16 +382,11 @@ func spawn_dais(at: Vector3, caster, team := "") -> Dictionary:
 	var root := Node3D.new()
 	root.name = "spell_dais"
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.9
-	cm.bottom_radius = 1.0
-	cm.height = 1.0
-	cm.radial_segments = 8
-	cm.rings = 1
-	mi.mesh = cm
-	var mat: StandardMaterial3D = _ice().duplicate()
-	mi.material_override = mat
-	mi.position.y = 0.5
+	mi.mesh = Terraces.shelf()
+	if _ice_mat == null:
+		_ice_mat = ShaderMaterial.new()
+		_ice_mat.shader = preload("res://systems/spells/frost_shelf.gdshader")
+	mi.material_override = _ice_mat
 	var vis := Node3D.new()
 	vis.add_child(mi)
 	vis.scale = Vector3(R,H,R)
@@ -409,7 +406,7 @@ func spawn_dais(at: Vector3, caster, team := "") -> Dictionary:
 	root.add_child(body)
 	root.position = Vector3(at.x, gy - H, at.z)
 	_parent().add_child(root)
-	var e := {"kind": "dais", "t": 0.0, "at": Vector3(at.x, gy, at.z), "gy": gy, "R": R, "H": H, "node": root, "vis": vis, "mat": mat,
+	var e := {"kind": "dais", "t": 0.0, "at": Vector3(at.x, gy, at.z), "gy": gy, "R": R, "H": H, "node": root, "vis": vis, "ice": mi,
 		"shape": cyl, "cs": cs, "life": 22.0, "rise": rise, "top": gy, "thaw": 4.0, "team": team, "caster": caster, "blasted": false}
 	var E = _E()
 	if E:
@@ -468,7 +465,6 @@ func _tick_dais(e: Dictionary, dt: float) -> bool:
 	if e.t < 0.5 or melt < 1.0 or not is_equal_approx(root.position.y, top - hy):
 		root.position.y = top - hy
 		e.vis.scale = Vector3(R * sc, hy, R * sc)
-		e.mat.albedo_color.a = 0.86 * clampf(melt * 1.5, 0.0, 1.0)
 		if not is_equal_approx(e.shape.radius, R * sc):
 			e.shape.radius = R * sc
 		if not is_equal_approx(e.shape.height, hy):
@@ -477,6 +473,8 @@ func _tick_dais(e: Dictionary, dt: float) -> bool:
 		if e.get("reactor") != null:
 			e.reactor.height = hy
 			e.reactor.radius = R * sc
+	if e.t < 1.3 or melt < 1.0:
+		MvDrawParam.put(e.ice, "life", Vector2(e.t, melt))
 	if melt < 1.0 and randf() < dt * 4.0:
 		S.burst("splash", Vector3(e.at.x + (randf() - 0.5) * 4.0, top, e.at.z + (randf() - 0.5) * 4.0), {"scale": 0.4})
 	return e.t < e.life
@@ -886,20 +884,6 @@ func _rock() -> StandardMaterial3D:
 	return _rock_mat
 
 
-func _ice() -> StandardMaterial3D:
-	if _ice_mat == null:
-		_ice_mat = StandardMaterial3D.new()
-		_ice_mat.albedo_color = Color(0.86, 0.95, 1.0, 0.86)
-		_ice_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_ice_mat.emission_enabled = true
-		_ice_mat.emission = Color("3c7fa6")
-		_ice_mat.emission_energy_multiplier = 0.35
-		_ice_mat.roughness = 0.25
-		_ice_mat.rim_enabled = true
-		_ice_mat.rim = 0.6
-	return _ice_mat
-
-
 func _meteor() -> StandardMaterial3D:
 	if _meteor_mat == null:
 		_meteor_mat = StandardMaterial3D.new()
@@ -909,49 +893,6 @@ func _meteor() -> StandardMaterial3D:
 		_meteor_mat.emission = Color("ff5a1a")
 		_meteor_mat.emission_energy_multiplier = 0.9
 	return _meteor_mat
-
-
-## a faceted rock column, unit radius and height (base at y 0), flaring into a rubble skirt at the foot
-func _column_mesh() -> ArrayMesh:
-	var N := 9
-	var levels := [[0.0, 1.42], [0.06, 1.12], [0.22, 1.0], [0.45, 0.95], [0.7, 0.9], [0.92, 0.84], [1.0, 0.66]]
-	var a0 := randf() * TAU
-	var rings: Array = []
-	for lv in levels:
-		var ring := []
-		for i in N:
-			var a := a0 + float(i) / N * TAU + (randf() - 0.5) * 0.25
-			var rr: float = lv[1] * (0.9 + randf() * 0.18)
-			ring.append(Vector3(cos(a) * rr, lv[0] + (randf() - 0.5) * 0.02, sin(a) * rr))
-		rings.append(ring)
-	var lo := Color("5e4a36")
-	var hi := Color("b89a76")
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	for j in rings.size() - 1:
-		var A: Array = rings[j]
-		var B: Array = rings[j + 1]
-		for i in N:
-			var i2 := (i + 1) % N
-			var col := lo.lerp(hi, clampf(float(levels[j][0]) * 1.1 + 0.1, 0.0, 1.0)).darkened(randf() * 0.18)
-			st.set_color(col)
-			# Godot front faces wind clockwise when viewed from outside.
-			st.add_vertex(A[i])
-			st.add_vertex(B[i2])
-			st.add_vertex(B[i])
-			st.add_vertex(A[i])
-			st.add_vertex(A[i2])
-			st.add_vertex(B[i2])
-	var top: Array = rings[rings.size() - 1]
-	var c := Vector3(0, 1.04, 0)
-	for i in N:
-		st.set_color(hi.darkened(randf() * 0.12))
-		st.add_vertex(c)
-		st.add_vertex(top[i])
-		st.add_vertex(top[(i + 1) % N])
-	st.generate_normals()
-	return st.commit()
 
 
 ## an open cone for the funnel: radius .18 at the foot → 1 at the top, unit height, uv.y up the funnel

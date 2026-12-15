@@ -2,6 +2,7 @@ extends RefCounted
 ## Physical columns outside town and below a measured roof. Follow the
 ## real input and body tick so a visual-only teleport can't pass.
 const Surface := preload("res://systems/spells/rising_surface.gd")
+const Terraces := preload("res://systems/spells/terraces.gd")
 const CAST := {"caster":"player", "team":"player", "power":1.0}
 
 var _t
@@ -29,6 +30,8 @@ func _place() -> void:
 
 
 func run(t) -> void:
+	_geometry(t, Terraces.column(), Terraces.column(), "basalt")
+	_geometry(t, Terraces.shelf(), Terraces.shelf(), "ice")
 	await t.boot()
 	_t = t
 	_g = t.root.get_node("G")
@@ -146,3 +149,30 @@ func _edge() -> void:
 	_s.entities._carrier.carry(_ground,2.16,_ground.y+3.0,_ground.y+3.1)
 	_t.ok(_p.pos.is_equal_approx(out), "no teleport through the side of a rising slab")
 	_s.entities.crumble(pl)
+
+
+func _geometry(t, mesh: ArrayMesh, repeat: ArrayMesh, label: String) -> void:
+	t.ok(mesh == repeat and mesh.get_surface_count() == 1, label + ": one shared surface")
+	var arrays := mesh.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	t.ok(0 < indices.size() and indices.size() <= 4600 * 3, label + ": indexed budget")
+	var ring := 0
+	var flat := true
+	var extent := 0.0
+	for i in positions.size():
+		var p := positions[i]
+		var r := Vector2(p.x,p.z).length()
+		extent = maxf(r, extent)
+		flat = flat and p.y <= 1.00001
+		if colors[i].b > 0.5:
+			flat = flat and is_equal_approx(p.y, 1.0) and normals[i].y > 0.99
+			if r > 0.001:
+				if r >= 0.985 and r <= 1.0:
+					ring += 1
+				else:
+					flat = false
+	t.ok(flat and ring >= Terraces.N, label + ": flat top fits the physical rim")
+	t.ok(extent <= 1.035, label + ": no leg-clipping overshoot on side walls")

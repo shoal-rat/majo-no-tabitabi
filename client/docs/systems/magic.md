@@ -130,6 +130,11 @@ Events (web names):
   rider. A body sweep also protects a moving rider between samples. A restricted pillar skips terrain heave
   without changing its damage or status effects. Neither lift overshoots, and the visuals interpolate between
   the same two heights as the player. A shortened thaw preserves the current ice height and radius.
+  Both visible platforms use `terraces.gd` (one cached, indexed surface per type). The upper tread ends
+  1.2–1.3% inside the collider with a bevel out to the edge. Side flutes and the buried skirt follow
+  the same transform. The pillar has a 2.16 m walkable radius inside the 2.4 m reaction volume. Its
+  inlay conducts lightning. The icy tread is opaque for depth sorting, with a parallax fault plane
+  below the fixed six-armed frost. Neither surface reads back a depth or colour buffer.
 - `add_gauge(k, team)`, `auto_target(origin, dir, team, rng := 38, cone := .9)`, `stats()`, `clear()`.
 
 Input (her, while `G.mode == "play"`, control on, not dead or climbing): `attack` charm stream (every .33 s while held),
