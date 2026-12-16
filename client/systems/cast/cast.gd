@@ -239,7 +239,7 @@ func stand_point(id: String, anchor_name: String) -> Vector3:
 	var S = _S()
 	var a: Vector3 = S.anchor(anchor_name) if S else Vector3.ZERO
 	var out := a
-	if id == "father":
+	if id == "father" and anchor_name != "c_e1_yardFather":
 		out.x += 2.3 if anchor_name == "home" else 1.75
 		out.z -= 0.65
 	if id == "mother" and anchor_name == "home":
@@ -472,7 +472,8 @@ func tick(dt: float) -> void:
 		# on the bed's edge she faces the room; to kneel or bow she gets down onto the floor in front of the bed
 		# An anchored seat does not swivel as the player walks past.
 		# Listening still turns the neck and eyes independently.
-		var bench: bool = n.pose == "sit" and (n.anchor == "c_e1_tableFran" or n.anchor == "c_e1_porch")
+		var yard_seat: bool = n.anchor == "c_e1_yardMother" or n.anchor == "c_e1_yardFather"
+		var bench: bool = n.pose == "sit" and (yard_seat or n.anchor == "c_e1_tableFran" or n.anchor == "c_e1_porch")
 		var meadow: bool = n.pose == "sit_ground" and n.anchor == "c_e1_franLie"
 		var seated: bool = n.pose == "sit" and (bench or n.anchor == "innRoom" or n.id == "porter")
 		var off_bed: bool = seated and n.anchor == "innRoom" and (a.current == "kneel" or a.current == "bow")
@@ -488,15 +489,14 @@ func tick(dt: float) -> void:
 				n.sep = n.sep.move_toward(Vector3.ZERO, dt * 0.25)   # back to the anchor, slowly, once clear
 		else:
 			n.sep = Vector3.ZERO
-		if n.wand:
-			var resting: bool = not airborne and (a.current == "sit" or a.current == "sit_ground")
-			if n.wand.visible == resting:
-				n.wand.visible = not resting
-			if resting and not n.folds:
-				n.folds = BenchCloth.new()
-				n.folds.install(a)
-			if n.folds:
-				at.y += n.folds.tick(a, dt)
+		var resting: bool = not airborne and (a.current == "sit" or a.current == "sit_ground")
+		if n.wand and n.wand.visible == resting:
+			n.wand.visible = not resting
+		if resting and (n.wand or yard_seat) and not n.folds:
+			n.folds = BenchCloth.new()
+			n.folds.install(a)
+		if n.folds:
+			at.y += n.folds.tick(a, dt)
 		at += n.sep
 		n.holder.global_position = at
 		var yaw: float
@@ -512,7 +512,9 @@ func tick(dt: float) -> void:
 			yaw = atan2(p.x - n.pos.x, p.z - n.pos.z)
 		else:
 			yaw = float(_faces.get(n.anchor, 0.0))
-		if a.pose and a.pose.attention.is_finite() and not airborne and not n.walking and not n.still and not seated and n.pose != "sit_ground":
+		if bench:
+			n.cur_yaw = yaw
+		elif a.pose and a.pose.attention.is_finite() and not airborne and not n.walking and not n.still and not seated and n.pose != "sit_ground":
 			n.cur_yaw = a.pose.follow_yaw(n.cur_yaw, yaw, dt)
 		else:
 			n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
@@ -609,10 +611,10 @@ func name_of(id: String):
 func gesture(id: String, state: String) -> void:
 	var a = actor(id)
 	if a and a.has_method("has") and a.has(state):
-		# on a broom only the upper body gestures: a full-body nod or point stood them up in the air, the shaft through
-		# their hips
+		# A full-body nod dismounts a rider or drives a seated actor's legs through the boards.
 		var n: Npc = by_id.get(id)
-		a.play(state, {"restart": true, "layer": "upper"} if n != null and n.mounted else {"restart": true})
+		var supported: bool = n != null and (n.mounted or n.pose == "sit" or n.pose == "sit_ground")
+		a.play(state, {"restart": true, "layer": "upper"} if supported else {"restart": true})
 
 
 # ---- accessories (joints of the models) -----------------------------------------------------------------------------------

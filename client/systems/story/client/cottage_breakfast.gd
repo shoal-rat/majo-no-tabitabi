@@ -37,10 +37,10 @@ func bench(at: Vector3, width: float, back: bool) -> void:
 			block(p + F * 0.016, Vector3(0.038, 0.038, 0.011), INDIGO if j % 2 else RED, Basis(F, PI * 0.25))
 
 
-func boards() -> void:
+func boards(trestle := 0.535, rail := 0.069) -> void:
 	# Two splayed trestles joined by a keyed stretcher.
 	for s: float in [-1, 1]:
-		var p := R * (s * 0.535)
+		var p := R * (s * trestle)
 		block(p + U * 0.694, Vector3(0.118, 0.101, 0.769), OAK)
 		block(p + U * 0.204, Vector3(0.072, 0.098, 0.607), PINE)
 		block(p + U * 0.204 + R * s * 0.078, Vector3(0.029, 0.159, 0.095), UMBER, Basis(F, 0.1 * s))
@@ -50,14 +50,14 @@ func boards() -> void:
 			beam(foot, neck, 0.082, OAK)
 			beam(p * 0.68 + U * 0.674 + F * 0.284 * edge, neck.lerp(foot, 0.34), 0.05, PINE)
 			beam(foot.lerp(neck, 0.095), foot.lerp(neck, 0.16), 0.093, SLATE)
-		slat(Vector3(0, 0.678, s * 0.354), Vector3(1.256, 0.069, 0.047), PINE)
-	slat(U * 0.204, Vector3(1.327, 0.069, 0.062), OAK)
+		slat(Vector3(0, 0.7125 - 0.5 * rail, s * 0.354), Vector3(minf(trestle * 2.0 + 0.186, 1.414), rail, 0.047), PINE)
+	slat(U * 0.204, Vector3(2.0 * trestle + 0.257, 0.069, 0.062), OAK)
 	for j in 6:
 		var y := (j - 2.5) * 0.138
 		var shade := LIGHT.lerp(PINE, 0.22 + 0.137 * sin(1.74 * j))
 		slat(Vector3(0, TOP - 0.032, y), Vector3(1.468 + 0.009 * cos(4.6 * j), 0.064, 0.136), shade)
 		for s: float in [-1, 1]:
-			bead(Vector3(0.529 * s, TOP, y), 0.011, 0.003, OAK)
+			bead(Vector3((trestle - 0.006) * s, TOP, y), 0.011, 0.003, OAK)
 	# A linen runner with a woven stripe, folded over both end boards.
 	var mid := U * (TOP + 0.003)
 	face(mid + Vector3(-0.74, 0, -0.185), mid + Vector3(-0.74, 0, 0.185),

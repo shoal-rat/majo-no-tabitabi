@@ -47,7 +47,8 @@ const POSES := {"c_e1_dinner": [["mother", "sit"], ["father", "sit"]], "c_e1_tea
 	"c_e1_theory4": [["fran", "sit"]], "c_e1_theory5": [["fran", "sit"]], "c_e1_theory6": [["fran", "sit"]],
 	"c_e1_eave": [["fran", "sit"]], "c_e1_night": [["fran", "sit"]], "c_e1_nightSky": [["fran", "sit_ground"]],
 	"c_e1_home": [["mother", "sit"], ["father", "sit"]],
-	"c_e1_pack": [["mother", "sit"], ["father", "sit"]]}
+	"c_e1_pack": [["mother", "sit"], ["father", "sit"]],
+	"c_e1_mirror": [["father", "sit"]]}
 ## the child is a child: her model (a recolour) at this size
 const CHILD_SCALE := 0.8
 
@@ -195,6 +196,10 @@ func reset(id: String, restore := false) -> void:
 	if key == "c_e1_pinwheel":
 		coach({})
 	props.show_for(id)
+	if restore and props.yard and not G.params.has("at"):
+		var save = G.sys("save")
+		if save and save.loaded and P():
+			props.Yard.recover(props.yard, P(), save.state.get("player"))
 	year.reset(id, restore)
 	night.reset(id, restore)
 	_hotspots(id)

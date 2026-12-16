@@ -4,7 +4,8 @@ extends RefCounted
 ## boards. Fit two corrective shapes once, in the space of the actual
 ## retargeted clips. The cuffs, boot laces and the standing skin stay as
 ## authored. No vertex uploads during play.
-const CLOTH := [&"fran_coat", &"fran_edge", &"fran_skirt", &"fran_lining", &"fran_metal"]
+const CLOTH := [&"fran_coat", &"fran_edge", &"fran_skirt", &"fran_lining", &"fran_metal",
+	&"mother_skirt", &"mother_sash"]
 const CLIPS := ["sit", "sit_ground"]
 const CACHE := &"cottage_seats"
 const SOLE := 0.034
@@ -231,6 +232,7 @@ static func _wrap(p: Vector3, item: StringName, ground: bool) -> Vector3:
 	var fold := (1.0 - smoothstep(0.264, 0.946, p.y)) * (0.008 * sin(13.0 * phase) + 0.006 * cos(8.0 * phase))
 	var layer := 0.0
 	match item:
+		&"mother_sash": layer = 0.022
 		&"fran_lining": layer = 0.017
 		&"fran_coat": layer = 0.024
 		&"fran_edge": layer = 0.030 if p.y > 0.229 or p.z > 0.13 and p.z < 0.23 else 0.005
@@ -254,4 +256,9 @@ static func _wrap(p: Vector3, item: StringName, ground: bool) -> Vector3:
 		# Give the diagonals crossing the front edge of the boards
 		# clearance as well, including the longer rear panel.
 		h = maxf(h, 0.488 * maxf(smoothstep(0.53, 0.595, p.y), 1.0 - smoothstep(0.201, 0.247, z))) - SOLE
+		# The shorter dress has one ring fewer than the long coat. Take
+		# its rear seam down onto the seat instead of bridging it in air.
+		if item == &"mother_skirt":
+			var seam := 1.0 - smoothstep(0.016, 0.127, absf(p.y - 0.885))
+			h = lerpf(h, 0.482 - SOLE, seam * (1.0 - smoothstep(0.05, 0.24, u)))
 	return Vector3(d.x * (width + out), h, z)

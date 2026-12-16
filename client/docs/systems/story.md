@@ -30,6 +30,20 @@ Reading from behind a seated speaker does not turn the seat. Resting hands and b
 skeleton modifier. `tests/test_tea_table.gd` samples the deformed cloth against the board, the wrists above
 the lap and both soles on the hillside during `skeleton_updated`, before the engine restores the input pose.
 
+### Supper in the courtyard
+
+`yard_table.gd` shares the cottage's joinery, linen, crockery and loaf. Its two seats at ±0.78 m
+support the family at dinner, packing and homecoming. The lamp turns on with `sky:night`. The father
+uses his seat directly, including when mother gets up to the mirror. Seated loops keep the feet
+and hips still when watching the visitor or gesturing. Mother's apron and skirt use two cached
+bench corrections. Her boot trim stays on the feet. `no_step` on the wood prevents a casual walk
+turning into an automatic step up onto the bench. Landings still use the real table and bench tops.
+
+Before these props were solid, a save could put the visitor in the middle of the table. On
+restore, test the saved capsule against the local planks, including the first floor snap on
+heightless saves. Only an overlap can pick a nearby level position, with full body clearance.
+No new save fields. `test_yard_table.gd` follows the reload, walking, dinner and return home.
+
 ### A sheet beside the line
 
 The two existing interactions after the butterfly trail take place on the objects in the lines. The

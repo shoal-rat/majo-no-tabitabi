@@ -30,6 +30,7 @@ var corsage: Node3D
 var _bones := {}
 var easel: Node3D
 var _pin := preload("res://systems/story/client/pinwheel.gd").new()
+const Yard := preload("res://systems/story/client/yard_table.gd")
 var yard: Node3D
 const Sash := preload("res://systems/story/client/garden_window.gd")
 var window: Node3D
@@ -479,30 +480,7 @@ func pin_fix() -> void:
 
 func _build_yard() -> void:
 	yard = _root_at("c_e1_yard")
-	# a trestle table, two benches, a lamp on a post, cups and dishes
-	box(yard, Vector3(1.9, 0.07, 0.9), "wood", Vector3(0, 0.76, 0))
-	for x in [-0.8, 0.8]:
-		box(yard, Vector3(0.08, 0.74, 0.7), "dark", Vector3(x, 0.37, 0))
-	for z in [-0.78, 0.78]:
-		box(yard, Vector3(1.8, 0.06, 0.3), "wood", Vector3(0, 0.45, z))
-		for x in [-0.7, 0.7]:
-			box(yard, Vector3(0.07, 0.44, 0.24), "dark", Vector3(x, 0.22, z))
-	cyl(yard, 0.05, 0.06, 2.4, "dark", Vector3(1.25, 1.2, -0.2))
-	box(yard, Vector3(0.5, 0.05, 0.05), "dark", Vector3(1.05, 2.36, -0.2))
-	var lamp := cyl(yard, 0.1, 0.13, 0.22, "lamp", Vector3(0.84, 2.2, -0.2))
-	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var light := OmniLight3D.new()
-	light.light_color = Color("ffd7a0")
-	light.light_energy = 0.9
-	light.omni_range = 5.5
-	light.position = Vector3(0.84, 2.05, -0.2)
-	light.shadow_enabled = false
-	yard.add_child(light)
-	for xz in [[-0.55, -0.22], [0.0, 0.25], [0.5, -0.2]]:
-		cyl(yard, 0.11, 0.08, 0.03, "plaster", Vector3(xz[0], 0.81, xz[1]))
-	for xz in [[-0.3, 0.1], [0.28, 0.05], [0.62, 0.22]]:
-		cyl(yard, 0.04, 0.035, 0.07, "plaster", Vector3(xz[0], 0.835, xz[1]))
-	cyl(yard, 0.07, 0.08, 0.13, "blue", Vector3(0.05, 0.86, -0.05))
+	Yard.new().furnish(yard)
 
 
 func _build_window() -> void:

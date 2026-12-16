@@ -1389,6 +1389,11 @@ func _step_up(before: Vector3, dt: float) -> bool:
 	t.origin += fwd
 	if not body.test_move(t, Vector3(0, -STEP - 0.05, 0), _kc):
 		return false
+	# Bench seats support a deliberate jump, but walking up to a seated
+	# speaker should not put a foot on their lap.
+	var surface := _kc.get_collider()
+	if surface is StaticBody3D and surface.has_meta(&"no_step"):
+		return false
 	if _kc.get_normal().y < cos(SLIDE_SLOPE):
 		return false
 	var ny := t.origin.y + _kc.get_travel().y
