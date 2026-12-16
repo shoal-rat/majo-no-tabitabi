@@ -5,9 +5,25 @@ extends RefCounted
 const CACHE := &"atelier_portrait"
 const STEP := 0.00035
 const Household := preload("res://actors/household_face.gd")
+# Width, cheek drop and depth of the original cast edits. See
+# tools/journey/build-cast.mjs. Their body mesh retained the base skull.
+const NECK := {
+	"char_elaina": Vector3.ZERO, "char_elaina_apprentice": Vector3.ZERO,
+	"char_fran": Vector3(-0.032, -0.0035, 0), "char_saya": Vector3(0.045, 0, 0),
+	"char_elaina_mother": Vector3(0.025, 0, 0), "char_innkeeper": Vector3(0.084, 0, 0.004),
+	"char_exam_witch": Vector3(-0.004, 0, 0)
+}
 
 
 static func fit(root: Node, id: String) -> void:
+	if NECK.has(id):
+		var body := root.find_child("akari_body", true, false) as MeshInstance3D
+		if body and body.mesh is ArrayMesh and not body.mesh.get_blend_shape_count():
+			var source := body.mesh as ArrayMesh
+			if not source.has_meta(CACHE):
+				var rounded := id in ["char_elaina", "char_elaina_apprentice", "char_fran"]
+				source.set_meta(CACHE, _shape(source, _neck.bind(NECK[id], rounded), false))
+			body.mesh = source.get_meta(CACHE)
 	if id not in ["char_elaina", "char_elaina_apprentice", "char_fran", "char_elaina_father"]:
 		return
 	for node in root.find_children("*", "MeshInstance3D", true, false):
@@ -25,6 +41,22 @@ static func fit(root: Node, id: String) -> void:
 			var form := Household.sculpt if household else (_face if face else _fringe)
 			src.set_meta(CACHE, _shape(src, form, household))
 		mi.mesh = src.get_meta(CACHE)
+
+
+## Continue the face warp onto the other side of its shared 228-point
+## boundary. Return to the unmodified body inside the collar and behind
+## the scalp. The restored householder already tapers at this boundary.
+static func _neck(p: Vector3, shape: Vector3, rounded: bool) -> Vector3:
+	if p.y <= 1.278 or p.z <= -0.086 or absf(p.x) >= 0.16:
+		return p
+	var cheek := maxf(0.0, 1.0 - absf(p.y - 1.355) / 0.076)
+	var q := p
+	q.x *= 1.0 + shape.x * (0.42 + 0.58 * cheek)
+	q.y += shape.y * cheek
+	q.z += shape.z * cheek
+	if rounded:
+		q = _face(q)
+	return p.lerp(q, smoothstep(1.278, 1.328, p.y) * smoothstep(-0.086, -0.036, p.z))
 
 
 static func _face(p: Vector3) -> Vector3:

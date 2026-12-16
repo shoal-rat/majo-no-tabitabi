@@ -6,8 +6,8 @@ All added geometry is built in the client from the local source meshes. The patc
 
 ## Shipping fitted meshes
 
-The optional editor exporter in `addons/actor_export` runs `actors/rest_fit.gd` on the four outfits, Fran, Saya and the two parents
-at package time. It replaces each selected GLB with a single compressed PackedScene under the original public
+The optional editor exporter in `addons/actor_export` runs `actors/rest_fit.gd` on the four outfits,
+Fran, Saya, the two parents, the examiner and the innkeeper at package time. It replaces each selected GLB with a single compressed PackedScene under the original public
 resource path via Godot's export remap. Material and animation dependencies keep their own paths. The local
 source import is unchanged. The development build, a missing plugin and a failed replacement all retain the
 same live recipe. Sleeve complexity stays tied to runtime quality. The city crowd uses this recipe too.
@@ -15,7 +15,7 @@ Stable scene and mesh subresource IDs keep otherwise identical packages reproduc
 updater. When changing the export, compare two Web packs and a Windows pack from the same import cache
 with `shasum -a 256`. All three should match.
 
-Run from client/ with an existing PCK at `.tmp/pack/game.pck`. A clean result prints the same sixteen `[rig]`
+Run from client/ with an existing PCK at `.tmp/pack/game.pck`. A clean result prints the same twenty `[rig]`
 lines in both runs. These cover material identities, mesh arrays, skin, expressions, the assembled rig,
 and compatibility with the [light](look.md) and [hand clearance](player.md) data.
 
@@ -75,9 +75,12 @@ the bind space before adding each of the thirteen original deltas. The new jaw, 
 deform together and the displacement tapers to zero at the rear neck seam. `test_family_portrait.gd` checks
 each target and rest with 288 frontal rays through skin and sclera. In the original rest pose 32 missed both.
 
-`actors/household_tailor.gd` adjusts the fit of sleeves, waistcoat, hair and apron. Both parents keep this cut
-at all distances and qualities. Each has one extra near batch at medium and above, with waist and shoulder
+`actors/household_tailor.gd` adjusts the fit of sleeves, waistcoat, hair and apron. Both parents and the innkeeper
+keep this cut at all distances and qualities. Each has one extra near batch at medium and above, with waist and shoulder
 weights taken from the actual garments. This is applied after baking the contact and lighting data.
+The fitted sailor collars and piping follow the shoulder weights. The apprentice's blouse continues up to
+the neck, and roots and ribbons are fitted to the actual crowns. `tests/test_cast_seams.gd` checks skin
+weights, the open neck and scalp edges through every expression, the shirt front, hat and collar trim.
 Rebuild the skin, clearance, ambient light and people caches when the rest meshes change.
 
 `cel_head.gd` reads the final head from `skeleton_updated`. An earlier sample during `_process` saw the unmodified

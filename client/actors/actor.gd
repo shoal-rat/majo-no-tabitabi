@@ -206,7 +206,7 @@ static func create(id: String, path: String) -> Actor:
 			a.lap = Lap.new()
 			a.lap.install(a.skeleton, skirt, summer)
 	var trim: MeshInstance3D
-	if id == "char_elaina_father" or id == "char_elaina_mother":
+	if id in ["char_elaina_father", "char_elaina_mother", "char_innkeeper"]:
 		trim = preload("res://actors/household_details.gd").family(a.skeleton, id)
 	else:
 		trim = preload("res://actors/needlework.gd").sew(a.skeleton, id)

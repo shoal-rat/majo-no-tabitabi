@@ -140,9 +140,9 @@ Counts per tier (L.tier = quality `life`: low 0.3, med 0.65, high 1.0, ultra 1.3
 | high | 116 | 50 / 16 / 14 | 10 | 12 |
 | ultra | 150 | 65 / 21 / 18 | 10 | 12 |
 
-Triangles per body (LOD0 / LOD1 / LOD2) are 16922 / 4410 / 1384 for Saya, 16064 / 3819 / 1248 for
-the exam witch, 16165 / 3822 / 1242 for Fran, 13976 / 3128 / 939 for the innkeeper and 12970 / 3412 /
-1094 for Elaina's father. The compact files total about 2.37 MiB. The single atlas occupies 1,026,432 bytes, down from 16,746,048 before sharing. The Mac GL probe
+Triangles per body (LOD0 / LOD1 / LOD2) are 16923 / 4414 / 1385 for Saya, 16058 / 3815 / 1245 for
+the exam witch, 16174 / 3818 / 1247 for Fran, 13976 / 3129 / 932 for the innkeeper and 12970 / 3412 /
+1094 for Elaina's father. The compact files total about 2.39 MiB. The single atlas occupies 1,026,432 bytes, down from 16,746,048 before sharing. The Mac GL probe
 measured the five cold body preparations together in about 14 ms, down from 1.12 s for the former live bake.
 This isolates loading and the upload calls. Frame times on a phone need a device run.
 

@@ -88,5 +88,5 @@ func run(t) -> void:
 	Rest.apply(node, "char_elaina_father")
 	t.ok(part.mesh == mesh, "apply only once")
 	node.free()
-	for tag in ["elaina_father", "elaina_mother"]:
+	for tag in ["elaina_father", "elaina_mother", "innkeeper"]:
 		_seams(t, tag)

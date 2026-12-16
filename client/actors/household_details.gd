@@ -5,7 +5,7 @@ extends "res://actors/needlework.gd"
 const BLUE := Color("23435d")
 const RUSSET := Color("854453")
 const VIOLET := Color("694875")
-const PALE := Color("f9ccba")
+const TEAL := Color("1c535d")
 const F := Vector3.BACK
 const U := Vector3.UP
 const R := Vector3.RIGHT
@@ -15,25 +15,27 @@ static func family(sk: Skeleton3D, id: String) -> MeshInstance3D:
 	if not sk or G.quality.get("name") == "low":
 		return null
 	var man := id == "char_elaina_father"
-	var source := sk.get_node_or_null("father_hair" if man else "mother_hair") as MeshInstance3D
+	var inn := id == "char_innkeeper"
+	var label := "father_hair" if man else ("innkeeper_hair" if inn else "mother_hair")
+	var source := sk.get_node_or_null(label) as MeshInstance3D
 	if not source or not source.skin:
 		return null
 	if not _patterns.has(id):
 		var work = new()
 		work._sk = sk
 		work._skin = source.skin
-		_patterns[id] = work._family(man)
+		_patterns[id] = work._family(man, inn)
 	return _attach(sk, source, _patterns[id]) if _patterns[id] else null
 
 
-func _family(man: bool) -> ArrayMesh:
+func _family(man: bool, inn: bool) -> ArrayMesh:
 	if _use(_sk, "J_Bip_C_UpperChest"):
 		if man:
 			_waistcoat()
 		else:
-			_linen()
+			_linen(inn)
 	if _use(_sk, "J_Bip_C_Head"):
-		_locks(man)
+		_locks(man, inn)
 	if _tri.is_empty():
 		return null
 	var mesh := ArrayMesh.new()
@@ -117,10 +119,12 @@ func _anchor(p: Vector3) -> int:
 	return at
 
 
-func _linen() -> void:
+func _linen(inn: bool) -> void:
+	var bow := TEAL if inn else VIOLET
+	var tail := BLUE if inn else PLUM
 	# Follow the slope of the collar. The back runs all the way down to
 	# the waist tape and takes the spine weights from each blouse row.
-	if not _fabric("mother_blouse", 0):
+	if not _fabric("innkeeper_blouse" if inn else "mother_blouse", 0):
 		return
 	var rows := PackedVector3Array([
 		Vector3(0.039, 1.222, 0.107), Vector3(0.052, 1.246, 0.103),
@@ -141,18 +145,54 @@ func _linen() -> void:
 			var anchor := _anchor(center)
 			for j in 5:
 				var p := center + axis * ((j - 2) * 0.006) - n * (0.00074 * absf(j - 2))
-				var color := VIOLET if j == 0 or j == 4 else PEARL
+				var color := bow if j == 0 or j == 4 else PEARL
 				_stitch(anchor, p, n + R * ((j - 2) * 0.20), color)
 			if i:
 				_zip(start + (i - 1) * 5, 5)
 		_jewel(Vector3(s * 0.037, 1.222, 0.111), F, 0.006, 0.006, GOLD)
 		var a := Vector3(s * 0.005, 1.265, 0.088)
 		_lock(a, a + R * s * 0.033 + U * 0.031, a + R * s * 0.056 - U * 0.006, a + U * 0.002,
-			0.011, F, VIOLET, false)
+			0.011, F, bow, false)
 		_lock(a, Vector3(s * 0.013, 1.246, 0.104), Vector3(s * 0.028, 1.24, 0.115),
-			Vector3(s * 0.022, 1.212, 0.124), 0.008, F, PLUM, false)
-	_badge(Vector3(0, 1.265, 0.094), F, 0.016, TIDE)
-	_jewel(Vector3(0, 1.236, 0.108), F, 0.0034, 0.008, GOLD)
+			Vector3(s * 0.022, 1.212, 0.124), 0.008, F, tail, false)
+	if inn:
+		_room_key()
+	else:
+		_badge(Vector3(0, 1.265, 0.094), F, 0.016, TIDE)
+		_jewel(Vector3(0, 1.236, 0.108), F, 0.0034, 0.008, GOLD)
+
+
+## A little brass passkey loops through the knot and follows the slope of
+## the bib. The open ring, stem and two teeth share the apron draw.
+func _room_key() -> void:
+	var c := Vector3(0.0, 1.264, 0.098)
+	var down := Vector3(0.08, -1, 0.59).normalized()
+	var n := down.cross(R).normalized()
+	var across := n.cross(down)
+	_jewel(c - down * 0.009, n, 0.005, 0.006, TEAL)
+	for i in 19:
+		var a := TAU * i / 18
+		var radial := across * cos(a) + down * sin(a)
+		_brass(c + radial * 0.011, radial, n, i, 0.0026)
+	_rod(c + down * 0.010, down * 0.035, across, n)
+	for t: float in [0.032, 0.041]:
+		_rod(c + down * t, across * (0.012 if t > 0.04 else 0.008), -down, n)
+
+
+func _rod(a: Vector3, span: Vector3, side: Vector3, n: Vector3) -> void:
+	const T := [0.0, 0.10, 0.90, 1.0]
+	for i in 4:
+		_brass(a + span * float(T[i]), side, n, i, 0.0028 if i in [1, 2] else 0.0003)
+
+
+func _brass(center: Vector3, side: Vector3, n: Vector3, row: int, size: float) -> void:
+	for j in 8:
+		var a := TAU * j / 8
+		var q := side * cos(a) + n * sin(a)
+		var tint := LIGHT if j in [1, 2] else (GOLD if j < 5 else DARK)
+		_point(center + q * size, q, tint)
+	if row:
+		_bridge(_pos.size() - 16, 8)
 
 
 func _zip(first: int, count: int) -> void:
@@ -162,7 +202,7 @@ func _zip(first: int, count: int) -> void:
 		_triangle(i + 1, i + count + 1, i + count)
 
 
-func _locks(man: bool) -> void:
+func _locks(man: bool, inn: bool) -> void:
 	if man:
 		var shade := Color("51455a")
 		_lock(Vector3(0.038, 1.503, 0.042), Vector3(0.038, 1.499, 0.095),
@@ -176,10 +216,12 @@ func _locks(man: bool) -> void:
 				Vector3(s * 0.080, 1.431, 0.055), Vector3(s * 0.079, 1.405, 0.028),
 				0.006, R * s + F, shade, false)
 	else:
+		var silk := Color("a75b41") if inn else SILVER
+		var under := Color("613033") if inn else UNDER
 		_lock(Vector3(-0.025, 1.49, 0.069), Vector3(0.014, 1.458, 0.113),
-			Vector3(0.043, 1.457, 0.098), Vector3(0.064, 1.415, 0.078), 0.0068, F, SILVER, false)
+			Vector3(0.043, 1.457, 0.098), Vector3(0.064, 1.415, 0.078), 0.0068, F, silk, false)
 		_lock(Vector3(0.0, 1.475, 0.068), Vector3(-0.017, 1.437, 0.102),
-			Vector3(-0.086, 1.439, 0.089), Vector3(-0.066, 1.373, 0.083), 0.004, F, UNDER, false)
+			Vector3(-0.086, 1.439, 0.089), Vector3(-0.066, 1.373, 0.083), 0.004, F, under, false)
 		for s: float in [-1, 1]:
 			var axis := Vector3(s, 0.20, -0.36).normalized()
-			_badge(Vector3(s * 0.063, 1.399, -0.106), axis, 0.014, TIDE)
+			_badge(Vector3(s * 0.063, 1.399, -0.106), axis, 0.014, TEAL if inn else TIDE)

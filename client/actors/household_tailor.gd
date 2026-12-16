@@ -1,9 +1,17 @@
 @tool
 extends RefCounted
-## The household figures are also used by the baker, herder and porter.
+## The supporting cast also supplies the baker, herder and porter.
 ## Cut the garments in their shared bind space so that their creases,
 ## contact envelope, crowd LODs and visible actors get the same fit.
 const KEY := &"household_cut"
+const Mantle := preload("res://actors/mantle_fit.gd")
+const Hair := preload("res://actors/cast_hair.gd")
+const Hat := preload("res://actors/cast_hat.gd")
+const LOCKS := [
+	&"exam_hair", &"exam_hairShade", &"exam_hairGlint",
+	&"fran_hair", &"fran_hairShade", &"fran_hairGlint",
+	&"saya_hair", &"saya_hairShade", &"saya_hairGlint", &"saya_accent",
+]
 const PALETTE := {
 	&"father_hair": Color("504454"), &"father_hairShade": Color("584b59"),
 	&"father_blouse": Color("e3e0d6"), &"father_collar": Color("f8edd0"),
@@ -13,59 +21,62 @@ const PALETTE := {
 	&"mother_hairGlint": Color("ffe4cf"), &"mother_blouse": Color("ae7c8b"),
 	&"mother_collar": Color("ffedcb"), &"mother_skirt": Color("523662"),
 	&"mother_sash": Color("ebc9a9"), &"mother_metal": Color("d19d43"),
+	&"innkeeper_hair": Color("663e33"), &"innkeeper_hairShade": Color("7b5347"),
+	&"innkeeper_hairGlint": Color("c49164"), &"innkeeper_blouse": Color("c28a57"),
+	&"innkeeper_collar": Color("ffe2b4"), &"innkeeper_skirt": Color("245057"),
+	&"innkeeper_sash": Color("eadab9"), &"innkeeper_metal": Color("ac7548"),
+	&"exam_collar": Color("e3d3c0"), &"exam_edge": Color("bf986b"),
+	&"fran_collar": Color("b5c4de"), &"fran_edge": Color("d4b575"),
+	&"saya_blouse": Color("fde6c6"), &"saya_collar": Color("637294"),
+	&"saya_coat": Color("354466"), &"saya_edge": Color("a1815d"),
+	&"saya_sash": Color("d9c4be"),
 }
 
 
 static func fit(root: Node) -> void:
+	var layers := {}
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
-		if not PALETTE.has(part.name):
+		var hat := part.name.ends_with("_hat") or part.name.ends_with("_hatRibbon")
+		if not hat and not PALETTE.has(part.name) and not LOCKS.has(part.name):
 			continue
 		var src := part.mesh as ArrayMesh
 		if not src or src.get_surface_count() != 1 or src.get_blend_shape_count():
 			continue
 		if not src.has_meta(KEY):
-			src.set_meta(KEY, _panel(src, part.name))
+			if hat and layers.is_empty():
+				layers = Hat.layers(part)
+			src.set_meta(KEY, _panel(src, part, layers))
 		part.mesh = src.get_meta(KEY)
 
 
-static func _panel(src: ArrayMesh, piece: StringName) -> ArrayMesh:
+static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary) -> ArrayMesh:
+	var piece := part.name
 	var source := src.surface_get_material(0) as StandardMaterial3D
 	if not source:
 		return src
 	var mat := source.duplicate() as StandardMaterial3D
 	mat.resource_name = source.resource_name
-	mat.albedo_color = PALETTE[piece]
+	mat.albedo_color = PALETTE.get(piece, source.albedo_color)
 	var a := src.surface_get_arrays(0)
-	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-	var colors := PackedColorArray()
-	colors.resize(p.size())
-	colors.fill(Color.WHITE)
-	var dye := false
-	var changed := false
-	for i in p.size():
-		var point := _fit(piece, p[i], uv[i])
-		if point != p[i]:
-			changed = true
-			p[i] = point
-		if piece == &"father_coat":
-			# Darkened facing on both sides of the button band.
-			var v := minf(uv[i].x, 1.0 - uv[i].x)
-			var edge := 1.0 - smoothstep(0.0, 0.025, v)
-			colors[i] = Color.WHITE.lerp(Color("8e7399").srgb_to_linear(), edge)
-			dye = true
-		elif piece == &"mother_sash":
-			var low := 1.0 - smoothstep(0.438, 0.57, point.y)
-			var edge := 1.0 - smoothstep(0.0, 0.036, minf(uv[i].x, 1.0 - uv[i].x))
-			colors[i] = Color.WHITE.lerp(Color("de958c").srgb_to_linear(), maxf(low * 0.83, edge * 0.71))
-			dye = true
-	if dye:
-		mat.vertex_color_use_as_albedo = true
-		a[Mesh.ARRAY_COLOR] = colors
-	if changed:
-		a[Mesh.ARRAY_VERTEX] = p
-		_normals(a)
+	var original: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
+	if layers.has(piece):
+		a = layers[piece]
+	if piece == &"saya_blouse":
+		if not preload("res://actors/blouse_neck.gd").close(a):
+			return src
+		original = a[Mesh.ARRAY_VERTEX].duplicate()
+	var hair := LOCKS.has(piece)
+	if hair and not Hair.fit(part, a):
+		return src
+	var cape := piece in [&"exam_collar", &"exam_edge", &"fran_collar", &"fran_edge"]
+	if cape and not Mantle.lay(part, a, piece.ends_with("_edge")):
+		return src
+	var shaped := cape or hair or layers.has(piece)
+	if not shaped:
+		shaped = _shape(piece, a, mat) or piece == &"saya_blouse"
+	if shaped:
+		_normals(a, original)
 	var mesh := ArrayMesh.new()
 	mesh.resource_name = src.resource_name
 	mesh.add_surface_from_arrays(src.surface_get_primitive_type(0), a)
@@ -74,9 +85,53 @@ static func _panel(src: ArrayMesh, piece: StringName) -> ArrayMesh:
 	return mesh
 
 
+static func _shape(piece: StringName, a: Array, mat: StandardMaterial3D) -> bool:
+	var inn := piece.begins_with("innkeeper_")
+	if inn:
+		piece = StringName("mother_" + piece.trim_prefix("innkeeper_"))
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var colors := PackedColorArray()
+	if piece in [&"father_coat", &"mother_sash"]:
+		colors.resize(p.size())
+	var changed := false
+	for i in p.size():
+		var point := _fit(piece, p[i], uv[i])
+		if inn and piece in [&"mother_hair", &"mother_hairShade", &"mother_hairGlint"]:
+			var curl := smoothstep(0.038, 0.076, point.z) * (1.0 - smoothstep(1.406, 1.490, point.y))
+			point.x += 0.010 * curl
+			point.y -= (0.005 + 0.008 * signf(point.x)) * curl
+		if point != p[i]:
+			changed = true
+			p[i] = point
+		if piece == &"father_coat":
+			# Darkened facing on both sides of the button band.
+			var v := minf(uv[i].x, 1.0 - uv[i].x)
+			var edge := 1.0 - smoothstep(0.0, 0.025, v)
+			colors[i] = Color.WHITE.lerp(Color("8e7399").srgb_to_linear(), edge)
+		elif piece == &"mother_sash":
+			var low := 1.0 - smoothstep(0.438, 0.57, point.y)
+			var edge := 1.0 - smoothstep(0.0, 0.036, minf(uv[i].x, 1.0 - uv[i].x))
+			colors[i] = Color.WHITE.lerp((Color("9ea99a") if inn else Color("de958c")).srgb_to_linear(), maxf(low * 0.83, edge * 0.71))
+	if not colors.is_empty():
+		mat.vertex_color_use_as_albedo = true
+		a[Mesh.ARRAY_COLOR] = colors
+	if changed:
+		a[Mesh.ARRAY_VERTEX] = p
+	return changed
+
+
 static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 	var x := absf(p.x)
 	match piece:
+		&"saya_sash", &"saya_edge":
+			# Ease both the belt and its three fine cords around the coat.
+			if piece == &"saya_sash" or (p.y > 1.0 and p.y < 1.08 and x < 0.131):
+				var belt := smoothstep(0.925, 1.0, p.y)
+				p.x *= 1.0 + 0.096 * belt
+				p.z += 0.102 * (p.z + 0.006) * belt
+				# The inner tail drapes over the gathered skirt.
+				p.z += 0.006 * (1.0 - smoothstep(0.90, 0.99, p.y))
 		&"father_coat":
 			# Rows run from hem to neckline. The top now goes over the
 			# shoulder instead of ending in the middle of the shirt.
@@ -157,7 +212,7 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 	return p
 
 
-static func _normals(a: Array) -> void:
+static func _normals(a: Array, original: PackedVector3Array) -> void:
 	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var indices: PackedInt32Array = a[Mesh.ARRAY_INDEX]
@@ -168,7 +223,8 @@ static func _normals(a: Array) -> void:
 		var b := indices[j + 1]
 		var c := indices[j + 2]
 		var face := (p[b] - p[i]).cross(p[c] - p[i])
-		if face.dot(n[i] + n[b] + n[c]) < 0.0:
+		var prior := (original[b] - original[i]).cross(original[c] - original[i])
+		if prior.dot(n[i] + n[b] + n[c]) < 0.0:
 			face = -face
 		summed[i] += face
 		summed[b] += face
