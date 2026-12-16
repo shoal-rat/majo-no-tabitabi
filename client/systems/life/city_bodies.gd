@@ -3,21 +3,22 @@ extends RefCounted
 ## city module (flyers, townsfolk, residents) and the hometown folk.
 ##
 ## Five bodies from the journey cast GLBs (0 apprentice witch = char_saya, 1 travelling witch = char_exam_witch, 2 older
-## witch = char_fran, 3 townswoman = char_innkeeper, 4 townsman = char_elaina_father), baked once with Vat.bake through
+## witch = char_fran, 3 townswoman = char_innkeeper, 4 townsman = char_elaina_father), baked offline with Vat.bake through
 ## the shared retargeted clip libraries. On top of Vat:
 ##  * every surface is sorted into a costume part by its material name (skin, eyes, leather kept; robe, hat, hair, trim,
 ##    hat trim recoloured per instance from four palette colours); the texture's own light / dark detail is kept as a
 ##    shade (UV.y = luminance / the surface's mean). UV.x = part.
 ##  * a broom (and a parcel) on an extra bone: identity in the ride states, collapsed on foot.
-##  * three LODs by simplification (~16k tris with the face details / ~3.6k / ~1k without them), each compacted to the
+##  * three LODs by surface and pose (~16k tris with fine features / ~3.6k / ~1k), each compacted to the
 ##    vertices it uses: one ArrayMesh per (body, LOD).
 ## The shared states (STATES) are baked into every body in the same order; a state a body lacks falls back to idle.
 ##
-##   var b := Bodies.bake(index, host)      # host: a Node in the tree (the model is parented there while baking)
+##   var b := await Bodies.bake(index, host)      # host: a Node in the tree (the model is parented there while baking)
 ##   var pool := Bodies.Pool.new(root, bodies, tier, cap_scale)
 ##   pool.begin(cam_pos) · pool.put(agent, lod) · pool.end()     # every frame, no allocation
 ##   pool.set_palette(id, robe, hat, hair, trim)                  # per agent (rarely)
 
+const People := preload("res://systems/life/people_pack.gd")
 const Vat := preload("res://systems/life/vat.gd")
 const SHADER := preload("res://systems/life/city_body.gdshader")
 
@@ -64,7 +65,9 @@ const STATES := [
 const LOOK_UP := -0.62                 # lookup: neck + head pitched back (web STATES.lookup look)
 const LOD_TRIS := [16000, 3600, 1000]   # web meshopt targets
 const CAP := [4, 24, 110]              # instances per (body, LOD) pool
-const BROOM_SEAT := Vector3(0.022, 0.392, 0.02)   # web actors/broom-contact.js broomSeat (rig space)
+const TownPose := preload("res://systems/life/town_pose.gd")
+const CourierFold := preload("res://systems/life/courier_fold.gd")
+const PostBroom := preload("res://systems/life/post_broom.gd")
 
 static var RIGHT_ARM := RegEx.create_from_string("J_Bip_R_(Shoulder|UpperArm|LowerArm|Hand|Thumb|Index|Middle|Ring|Little)|J_Bip_C_(Neck|Head)")
 static var DETAIL := RegEx.create_from_string("(?i)^Eye|FaceEyelash|FaceMouth|Glint|EyeHighlight")
@@ -92,23 +95,26 @@ static func part_of_name(n: String) -> int:
 	return P_KEEP
 
 
-## Bake body i (0..4) once; the result is cached for every module. {} when the model or the clips are missing.
+## Prepare body i (0..4) once. Cache across both city and hometown pools.
 ## Yields between the heavy steps (await it) so a frame never carries more than one of them.
 static func bake(i: int, host: Node) -> Dictionary:
 	if cache.has(i):
 		return cache[i]
 	var t0 := Time.get_ticks_msec()
-	var out := {}
-	if ResourceLoader.exists(FILES[i]):
-		out = await _bake(i, host)
+	var out := People.realize(People.read(IDS[i], i, STATES))
+	if out.is_empty() and ResourceLoader.exists(FILES[i]):
+		var baked := await sample(i, host)
+		if not baked.is_empty():
+			out = People.realize(prepare(i, baked))
 	bake_ms[i] = Time.get_ticks_msec() - t0
 	cache[i] = out
 	return out
 
 
-static func _bake(i: int, host: Node) -> Dictionary:
+static func sample(i: int, host: Node) -> Dictionary:
 	var tree := host.get_tree()
 	var model: Node3D = (load(FILES[i]) as PackedScene).instantiate()
+	preload("res://actors/rest_fit.gd").apply(model, IDS[i])
 	model.position = Vector3(0, -5000, 0)   # baked off-stage (Vat.bake skips hidden meshes; the bake is frame-independent)
 	host.add_child(model)
 	var skel: Skeleton3D = model.find_child("Skeleton3D", true, false)
@@ -117,9 +123,30 @@ static func _bake(i: int, host: Node) -> Dictionary:
 		return {}
 	var ap := AnimationPlayer.new()
 	model.add_child(ap)
-	ap.root_node = NodePath("..")
-	var lib := ClipLib.library_for(IDS[i], skel, str(model.get_path_to(skel)), Actor.clips())
-	ap.add_animation_library("", lib)
+	var lib := ClipLib.attach(IDS[i], skel, ap, Actor.clips())
+	await tree.process_frame
+	var baked := _sample(model, skel, ap, lib)
+	if i < 3 and not baked.is_empty():
+		var fold := PackedFloat32Array()
+		fold.resize(baked.rows)
+		for s in STATES:
+			if s[3] and baked.clips.has(s[0]):
+				var clip: Dictionary = baked.clips[s[0]]
+				for r in clip.frames:
+					fold[clip.row0 + r] = TownPose.seated(s[0], float(r) / clip.frames, true)
+		CourierFold.bake(baked, skel, fold)
+	model.queue_free()
+	Vat.clear_cache()
+	if baked.is_empty() or not baked.clips.has("idle"):
+		return {}
+	await tree.process_frame
+	return baked
+
+
+# Static lambdas retain their script. Holding them in a suspended static
+# coroutine could keep that coroutine, the animation library and its tracks
+# alive if the player quit on this frame. Keep them local to the sample.
+static func _sample(model: Node3D, skel: Skeleton3D, ap: AnimationPlayer, lib: AnimationLibrary) -> Dictionary:
 	# rwave: the ride on every bone but the right arm, neck and head, which wave (web STATES.rwave upper: 'Wave')
 	var ride: Animation = lib.get_animation(Vat.find_anim(ap, "Broom_Ride")) if Vat.find_anim(ap, "Broom_Ride") != "" else null
 	var wave_len := 1.7
@@ -139,6 +166,9 @@ static func _bake(i: int, host: Node) -> Dictionary:
 			reset_bones.append(b)
 	var neck := skel.find_bone("J_Bip_C_Neck")
 	var head := skel.find_bone("J_Bip_C_Head")
+	var grips := ActorPose.new()
+	grips.bind_rig(skel)
+	var fit := preload("res://actors/ride_pose.gd").new()
 	var pose := func(sk: Skeleton3D, state: String, t01: float) -> void:
 		if state == "rwave" and ride:
 			for b in reset_bones:
@@ -146,18 +176,19 @@ static func _bake(i: int, host: Node) -> Dictionary:
 			var tr := fposmod(t01 * wave_len, maxf(ride.length, 0.001))
 			for rt in ride_tracks:
 				if rt[2]:
-					sk.set_bone_pose_position(rt[1], ride.position_track_interpolate(rt[0], tr))
+					sk.set_bone_pose_position(rt[1], ride.position_track_interpolate(rt[0], tr) * sk.motion_scale)
 				else:
 					sk.set_bone_pose_rotation(rt[1], ride.rotation_track_interpolate(rt[0], tr))
 		elif state == "lookup" and neck >= 0 and head >= 0:
 			sk.set_bone_pose_rotation(neck, sk.get_bone_pose_rotation(neck) * Quaternion(Vector3.RIGHT, LOOK_UP * 0.45))
 			sk.set_bone_pose_rotation(head, sk.get_bone_pose_rotation(head) * Quaternion(Vector3.RIGHT, LOOK_UP * 0.55))
+		TownPose.apply(grips, fit, sk, state, t01)
 	# surfaces: part + 8 · detail + 16 · surface (unpacked below)
-	var counter := [0]
+	var names := PackedStringArray()
 	var part_fn := func(mat: Material, _mi: MeshInstance3D, _s: int) -> int:
 		var n: String = String(mat.resource_name) if mat else ""
-		var code: int = part_of_name(n) + (8 if DETAIL.search(n) != null else 0) + 16 * int(counter[0])
-		counter[0] += 1
+		var code: int = part_of_name(n) + (8 if DETAIL.search(n) != null else 0) + 16 * names.size()
+		names.append(n)
 		return code
 	var skip_fn := func(_mi: MeshInstance3D, _s: int, mat: Material) -> bool:
 		var n: String = String(mat.resource_name) if mat else ""
@@ -165,18 +196,15 @@ static func _bake(i: int, host: Node) -> Dictionary:
 	var clips := {}
 	for s in STATES:
 		clips[s[0]] = [s[1], s[2]]
-	await tree.process_frame
-	var baked := Vat.bake(model, ap, clips, {"part_of": part_fn, "skip": skip_fn, "skip_alpha": false, "pose": pose, "intermediate": true})
-	model.queue_free()
-	Vat.clear_cache()
-	if baked.is_empty() or not baked.clips.has("idle"):
-		return {}
-	await tree.process_frame
-	return _finish(i, baked)
+	var b := Vat.bake(model, ap, clips, {"part_of": part_fn, "skip": skip_fn, "skip_alpha": false, "pose": pose, "intermediate": true})
+	grips.free()
+	if not b.is_empty():
+		b.names = names
+	return b
 
 
 ## Parts / shade, broom + parcel on the extra bone, the bone texture with that bone, the three LODs.
-static func _finish(i: int, baked: Dictionary) -> Dictionary:
+static func prepare(i: int, baked: Dictionary, levels: Array = []) -> Dictionary:
 	var arr: Array = baked.arrays
 	var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var N: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
@@ -186,6 +214,8 @@ static func _finish(i: int, baked: Dictionary) -> Dictionary:
 	var BW: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM1]
 	var I: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	var nv := P.size()
+	var lining := PackedInt32Array()
+	var skirt: int = baked.names.find("cloth_saya_skirt")
 	# per-surface shade: luminance over the surface's mean (0.35..1.7), web PS.y
 	var sum := {}
 	var cnt := {}
@@ -196,6 +226,8 @@ static func _finish(i: int, baked: Dictionary) -> Dictionary:
 	for v in nv:
 		var code := int(UV[v].x + 0.5)
 		var sid := code >> 4
+		if sid == skirt:
+			lining.append(v)
 		var c := C[v]
 		sum[sid] = float(sum.get(sid, 0.0)) + 0.3 * c.r + 0.59 * c.g + 0.11 * c.b
 		cnt[sid] = int(cnt.get(sid, 0)) + 1
@@ -206,67 +238,53 @@ static func _finish(i: int, baked: Dictionary) -> Dictionary:
 		var mean := maxf(0.02, float(sum[sid]) / maxf(1.0, float(cnt[sid])))
 		var c := C[v]
 		UV[v] = Vector2(float(part[v]), clampf((0.3 * c.r + 0.59 * c.g + 0.11 * c.b) / mean, 0.35, 1.7))
-	# index sets: full (LOD0) and without the face details (LOD1 / LOD2)
-	var i_full := I
-	var i_lod := PackedInt32Array()
-	for k in range(0, I.size(), 3):
-		if detail[I[k]] == 0 and detail[I[k + 1]] == 0 and detail[I[k + 2]] == 0:
-			i_lod.append(I[k])
-			i_lod.append(I[k + 1])
-			i_lod.append(I[k + 2])
+	if levels.is_empty():
+		levels = _live_levels(P, N, UV, I, detail)
+	if not lining.is_empty():
+		CourierFold.line(lining, levels, P, N, C, UV, BI, BW)
 	var nb: int = baked.n_bones
 	# broom / parcel at two detail levels, bound to the extra bone nb
 	var extra := [PackedInt32Array(), PackedInt32Array()]
-	for d in 2:
-		for bp in _broom_parts(d):
-			var a: Array = bp[0]
-			var bpos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			var bnrm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-			var bidx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-			var v0 := P.size()
-			for k in bpos.size():
-				P.append(bpos[k])
-				N.append(bnrm[k])
-				C.append(bp[1])
-				UV.append(Vector2(float(bp[2]), 1.0))
-				BI.append_array([float(nb), 0.0, 0.0, 0.0])
-				BW.append_array([1.0, 0.0, 0.0, 0.0])
-			for k in bidx.size():
-				extra[d].append(v0 + bidx[k])
-	# the bone texture with the broom bone: identity on the broom states, collapsed (zero) on foot
+	if i < 3:
+		for d in 2:
+			_bind_prop(PostBroom.branch(d == 0), P_BROOM, P, N, C, UV, BI, BW, extra[d], nb)
+			_bind_prop(PostBroom.satchel(d == 0), P_PARCEL, P, N, C, UV, BI, BW, extra[d], nb)
+	# the bone texture with the broom bone: identity in flight, collapsed on foot
 	var rows: int = baked.rows
 	var w0 := nb * 3
 	var src: PackedFloat32Array = baked.matrices
 	var w1 := (nb + 1) * 3
 	var dst := PackedFloat32Array()
 	dst.resize(w1 * rows * 4)
-	var broom_rows := PackedByteArray()
+	var broom_rows := PackedFloat32Array()
 	broom_rows.resize(rows)
 	for s in STATES:
 		if baked.clips.has(s[0]) and s[3]:
 			var ci: Dictionary = baked.clips[s[0]]
 			for r in ci.frames:
-				broom_rows[ci.row0 + r] = 1
+				var phase := float(r) / float(ci.frames)
+				var scale := 1.0
+				if s[0] == "mount":
+					scale = smoothstep(0.54, 0.74, phase)
+				elif s[0] == "dismount":
+					scale = 1.0 - smoothstep(0.0, 0.18, phase)
+				broom_rows[ci.row0 + r] = scale
 	for y in rows:
 		for k in w0 * 4:
 			dst[y * w1 * 4 + k] = src[y * w0 * 4 + k]
 		var o := y * w1 * 4 + w0 * 4
 		var on := float(broom_rows[y])
-		dst[o] = on        # row x: (1, 0, 0, 0)
-		dst[o + 5] = on    # row y: (0, 1, 0, 0)
-		dst[o + 10] = on   # row z: (0, 0, 1, 0)
-	var tex := ImageTexture.create_from_image(Image.create_from_data(w1, rows, false, Image.FORMAT_RGBAF, dst.to_byte_array()))
-	# LODs: simplified on a welded copy (same position and part), then compacted to the vertices each one uses
-	var weld := _weld(P, UV, nv)
-	var chain_full := _chain(P, i_full, weld)
-	var chain_lod := _chain(P, i_lod, weld)
+		# Scale about the seat. Scaling from the balcony beneath her feet
+		# sends the brush through both boots before the shaft reaches her.
+		for d in 3:
+			dst[o + 5 * d] = on
+			dst[o + 4 * d + 3] = Broom.SEAT[d] * (1.0 - on)
 	var lods: Array = []
 	var tris := PackedInt32Array()
 	for l in 3:
-		var idx := _pick(P, chain_full if l == 0 else chain_lod, LOD_TRIS[l])
+		var idx: PackedInt32Array = levels[l]
 		idx.append_array(extra[0 if l == 0 else 1])
-		var mesh := _compact(P, N, C, UV, BI, BW, idx)
-		lods.append(mesh)
+		lods.append(_compact(P, N, C, UV, BI, BW, idx))
 		tris.append(idx.size() / 3)
 	# clips as flat arrays by state index (missing -> idle)
 	var row0 := PackedInt32Array()
@@ -280,51 +298,39 @@ static func _finish(i: int, baked: Dictionary) -> Dictionary:
 		frames.append(ci.frames)
 		fps.append(ci.fps)
 		dur.append(ci.dur)
-	return {"id": IDS[i], "index": i, "meshes": lods, "tex": tex, "n_bones": nb + 1, "rows": rows, "row0": row0,
+	return {"id": IDS[i], "index": i, "layers": lods, "poses": dst.to_byte_array(), "n_bones": nb + 1,
+		"rev": People.REV, "clips": STATES, "rows": rows, "row0": row0,
 		"frames": frames, "fps": fps, "dur": dur, "tris": tris, "height": baked.height, "src_tris": I.size() / 3,
 		"states": baked.clips.keys()}
 
 
-## web broomParts: a shaft, a brush, a band, a parcel and its strap along +Z, the seat at BROOM_SEAT (rig space).
-## -> [[arrays, colour (linear), part]]
-static func _broom_parts(detail: int) -> Array:
-	var seg := 5 if detail else 10
-	var out: Array = []
-	var specs := [
-		[_cyl(0.021, 0.019, 1.2, seg), Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, 0.13), Color(0.36, 0.21, 0.12), P_BROOM],
-		[_cyl(0.035, 0.13, 0.62, seg + 2), Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0.02, -0.78), Color(0.55, 0.38, 0.2), P_BROOM],
-		[_cyl(0.04, 0.04, 0.05, seg), Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -0.47), Color(0.42, 0.12, 0.08), P_BROOM],
-		[_box(Vector3(0.34, 0.24, 0.3)), Basis(), Vector3(0, 0.2, -0.72), Color(0.62, 0.42, 0.24), P_PARCEL],
-		[_box(Vector3(0.36, 0.25, 0.04)), Basis(), Vector3(0, 0.2, -0.72), Color(0.25, 0.12, 0.08), P_PARCEL],
-	]
-	for sp in specs:
-		var a: Array = sp[0]
-		var xf := Transform3D(sp[1], sp[2] + BROOM_SEAT + Vector3(0, -0.02, 0))
-		var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var nrm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		for k in pos.size():
-			pos[k] = xf * pos[k]
-			nrm[k] = (xf.basis * nrm[k]).normalized()
-		a[Mesh.ARRAY_VERTEX] = pos
-		a[Mesh.ARRAY_NORMAL] = nrm
-		out.append([a, sp[3], sp[4]])
-	return out
+## Like a rigid surface but bound to the extra visibility track.
+static func _bind_prop(a: Array, part: int, P, N, C, UV, BI, BW, idx: PackedInt32Array, nb: int) -> void:
+	var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var base: int = P.size()
+	for v in pos:
+		P.append(TownPose.HOLDER * v)
+		UV.append(Vector2(float(part), 1.0))
+		BI.append_array([float(nb), 0.0, 0.0, 0.0])
+		BW.append_array([1.0, 0.0, 0.0, 0.0])
+	N.append_array(a[Mesh.ARRAY_NORMAL])
+	C.append_array(a[Mesh.ARRAY_COLOR])
+	for j in a[Mesh.ARRAY_INDEX]:
+		idx.append(base + j)
 
 
-static func _cyl(top: float, bottom: float, h: float, seg: int) -> Array:
-	var m := CylinderMesh.new()
-	m.top_radius = top
-	m.bottom_radius = bottom
-	m.height = h
-	m.radial_segments = seg
-	m.rings = 1
-	return m.get_mesh_arrays()
-
-
-static func _box(size: Vector3) -> Array:
-	var m := BoxMesh.new()
-	m.size = size
-	return m.get_mesh_arrays()
+## Source-tree fallback if an offline bundle has not been supplied.
+static func _live_levels(P: PackedVector3Array, N: PackedVector3Array, UV: PackedVector2Array, I: PackedInt32Array, detail: PackedByteArray) -> Array:
+	var i_lod := PackedInt32Array()
+	for k in range(0, I.size(), 3):
+		if detail[I[k]] == 0 and detail[I[k + 1]] == 0 and detail[I[k + 2]] == 0:
+			i_lod.append(I[k])
+			i_lod.append(I[k + 1])
+			i_lod.append(I[k + 2])
+	var weld := _weld(P, UV, P.size())
+	var full := _chain(P, N, UV, I, weld)
+	var simple := _chain(P, N, UV, i_lod, weld)
+	return [_pick(P, full, LOD_TRIS[0]), _pick(P, simple, LOD_TRIS[1]), _pick(P, simple, LOD_TRIS[2])]
 
 
 ## Each vertex -> the first vertex with the same position (1 mm) and part: seams of the source mesh closed for the
@@ -347,7 +353,7 @@ static func _weld(P: PackedVector3Array, UV: PackedVector2Array, n: int) -> Pack
 
 ## The welded index set and its simplified chain (meshoptimizer through ImporterMesh.generate_lods: each about half
 ## the one before).
-static func _chain(P: PackedVector3Array, idx: PackedInt32Array, weld: PackedInt32Array) -> Array:
+static func _chain(P: PackedVector3Array, N: PackedVector3Array, UV: PackedVector2Array, idx: PackedInt32Array, weld: PackedInt32Array) -> Array:
 	var wi := PackedInt32Array()
 	wi.resize(idx.size())
 	for k in idx.size():
@@ -359,6 +365,10 @@ static func _chain(P: PackedVector3Array, idx: PackedInt32Array, weld: PackedInt
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = P
+	# Missing normals make the importer synthesize them per corner and then
+	# look them up by vertex. Keep the actual normals and the clothing seams.
+	a[Mesh.ARRAY_NORMAL] = N
+	a[Mesh.ARRAY_TEX_UV] = UV
 	a[Mesh.ARRAY_INDEX] = wi
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
 	im.generate_lods(25.0, 60.0, [])
@@ -377,6 +387,12 @@ static func _pick(P: PackedVector3Array, chain: Array, tris: int) -> PackedInt32
 		var n := (c as PackedInt32Array).size() / 3
 		if n <= tris * 1.15 and n > best.size() / 3:
 			best = c
+	# A pruned chain can jump straight from a usable silhouette to a
+	# handful of disconnected scraps. Prefer the next finer level then.
+	if best.size() < tris * 3 * 0.5:
+		for c in chain:
+			if (c as PackedInt32Array).size() >= tris * 3 * 0.5:
+				best = c
 	if best.size() > tris * 3 * 1.6:
 		best = _cluster(P, best, tris)
 	return best.duplicate()
@@ -408,11 +424,13 @@ static func _cluster(P: PackedVector3Array, idx: PackedInt32Array, tris: int) ->
 	return out
 
 
-static func _compact(P, N, C, UV, BI, BW, idx: PackedInt32Array) -> ArrayMesh:
+## Share the same palette on GL and Metal. Vertex COLOR is unreliable on
+## WebGL MultiMesh. For palette parts only the shade (uv.y) is needed.
+static func _compact(P, N, C, UV, BI, BW, idx: PackedInt32Array) -> Array:
 	var remap := {}
 	var p2 := PackedVector3Array()
 	var n2 := PackedVector3Array()
-	var c2 := PackedColorArray()
+	var rg := PackedVector2Array()
 	var u2 := PackedVector2Array()
 	var bi2 := PackedFloat32Array()
 	var bw2 := PackedFloat32Array()
@@ -426,8 +444,14 @@ static func _compact(P, N, C, UV, BI, BW, idx: PackedInt32Array) -> ArrayMesh:
 			remap[v] = r
 			p2.append(P[v])
 			n2.append(N[v])
-			c2.append(C[v])
-			u2.append(UV[v])
+			var part: Vector2 = UV[v]
+			if part.x < 0.5 or part.x >= 5.5:
+				var col: Color = C[v]
+				rg.append(Vector2(col.r, col.g))
+				part.y = col.b
+			else:
+				rg.append(Vector2.ZERO)
+			u2.append(part)
 			for j in 4:
 				bi2.append(BI[v * 4 + j])
 				bw2.append(BW[v * 4 + j])
@@ -436,15 +460,12 @@ static func _compact(P, N, C, UV, BI, BW, idx: PackedInt32Array) -> ArrayMesh:
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = p2
 	a[Mesh.ARRAY_NORMAL] = n2
-	a[Mesh.ARRAY_COLOR] = c2
+	a[Mesh.ARRAY_TEX_UV2] = rg
 	a[Mesh.ARRAY_TEX_UV] = u2
 	a[Mesh.ARRAY_CUSTOM0] = bi2
 	a[Mesh.ARRAY_CUSTOM1] = bw2
 	a[Mesh.ARRAY_INDEX] = i2
-	var mesh := ArrayMesh.new()
-	Vat.vertex_colours(a, true)
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Vat.FMT)
-	return mesh
+	return a
 
 
 ## An agent drawn through a Pool (flyers, townsfolk, residents, hometown folk extend it).
@@ -512,16 +533,20 @@ class Bucket:
 		# frame rows: the old clip's frame and the new one's during a cross-fade, else two frames of the clip
 		var cur := a.clip
 		var fc := frames[cur]
-		var f := fposmod(a.clip_t * fps[cur], float(fc))
+		var looped: bool = STATES[cur][4]
+		var t := a.clip_t * fps[cur]
+		var f := fposmod(t, float(fc)) if looped else clampf(t, 0.0, float(fc - 1))
 		var fi := int(f)
 		if a.fade < 1.0 and a.prev >= 0:
-			var pf := int(fposmod(a.prev_t * fps[a.prev], float(frames[a.prev])))
+			var last := frames[a.prev]
+			var old := a.prev_t * fps[a.prev]
+			var pf := int(fposmod(old, float(last))) if STATES[a.prev][4] else clampi(int(old), 0, last - 1)
 			buf[o + 12] = float(row0[a.prev] + pf)
 			buf[o + 13] = float(row0[cur] + fi)
 			buf[o + 14] = a.fade
 		else:
 			buf[o + 12] = float(row0[cur] + fi)
-			buf[o + 13] = float(row0[cur] + (fi + 1) % fc)
+			buf[o + 13] = float(row0[cur] + ((fi + 1) % fc if looped else mini(fi + 1, fc - 1)))
 			buf[o + 14] = f - float(fi)
 		if MvDrawParam.local:
 			# Preserve the exact palette row. Half floats lose it when high

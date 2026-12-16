@@ -36,6 +36,10 @@ window/stretch/mode="disabled"
 window/vsync/vsync_mode=1
 window/handheld/orientation.android=0
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/actor_export/plugin.cfg")
+
 [input_devices]
 
 pointing/emulate_mouse_from_touch.android=false
@@ -188,6 +192,10 @@ mv_season_map={
 mv_near={
 "type": "vec4",
 "value": Quaternion(0, 1.5, 0.6, 0.45)
+}
+mv_follow_focus={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 0)
 }
 mv_lamp_map={
 "type": "sampler2D",

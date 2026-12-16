@@ -82,7 +82,10 @@ try {
                     oval(137,132,46,46,'#568294');
                     oval(137,54,23,29,'#ddaa87');
                     oval(137,28,21,10,'#202331');
-                    for(const x of [128,146]) oval(x,52,2,3,'#212636');
+                    for(const x of [128,146]) {
+                        oval(x,46,5,1.3,'#a38565');
+                        oval(x,52,3.8,2,'#766e68');
+                    }
                     oval(137,68,4,1.3,'#b45944');
                     const stream=canvas.captureStream(16);
                     const track=stream.getVideoTracks()[0];
@@ -129,6 +132,16 @@ try {
         log(name);
     };
     const shot = async label => page.screenshot({path:path.join(out,label+'.png'),timeout:75000});
+    await page.addInitScript(() => {
+        window.worldStages = [];
+        document.addEventListener('DOMContentLoaded', () => {
+            const box = document.getElementById('detail');
+            new MutationObserver(() => {
+                const state = box.textContent.match(/ (\d+)%$/);
+                if (state) window.worldStages.push(Number(state[1]));
+            }).observe(box, {childList:true});
+        });
+    });
     await page.goto(url,{waitUntil:'domcontentloaded'});
     // The touch loader reveals its button after the module has initialized.
     // isVisible() only takes a snapshot and can miss the button on a fast reload.
@@ -141,6 +154,11 @@ try {
     await page.waitForTimeout(900);
     assert.equal(await page.locator('#phase').textContent(), JSON.parse(fs.readFileSync('data/locales_client.json','utf8'))['web.awake']);
     assert.equal(await page.locator('html').getAttribute('data-quality'),'low');
+    const stages = await page.evaluate(() => window.worldStages);
+    assert.ok(stages.length >= 5 && stages[0] <= 20 && stages.at(-1) >= 90,
+        'the loading page receives world construction progress after the file transfer');
+    assert.deepEqual(stages, [...stages].sort((a,b) => a-b), 'monotonic world progress');
+    log('Prepared world',stages.length,'stages');
     const pixels = () => page.evaluate(() => {
         const c = document.querySelector('#game');
         return [c.width,c.height,MajoWeb.sceneWidth,MajoWeb.sceneHeight];
@@ -211,6 +229,10 @@ try {
                     if (probe.last && now-probe.last>200) console.log('[debug] camera gap',result, Math.round(now-probe.last));
                     probe.last=now;
                     probe.seen.push(result);
+                    const {ex,ey,es}=MajoWeb.hand;
+                    if (result===10 && Math.abs(ex-0.115)<0.05 && Math.abs(ey-0.375)<0.05 && es>0.14 && es<0.24) {
+                        probe.forwardPair=true;
+                    }
                 }
                 return result;
             };
@@ -262,6 +284,7 @@ try {
         await shot('range-point');
         await page.waitForTimeout(670);
         await shot('range-locked');
+        assert.equal(await page.evaluate(()=>probe.forwardPair),true,'forward point includes the mirrored eye pair');
         await present(1,270);
         await present(2,1040);
         await shot('range-ice');
@@ -331,7 +354,9 @@ try {
         await shot('map-gesture');
         await page.keyboard.press('6');
         await page.waitForTimeout(500);
-        await page.keyboard.press('PageUp');
+        // Settings remembers the last section. In the combined run we
+        // just used the hand controls, one section before the trackpad.
+        await page.keyboard.press(handcast ? 'PageDown' : 'PageUp');
         await page.waitForTimeout(500);
         await shot('trackpad');
         // Toggle the live bridge from settings. Keyboard labels and input

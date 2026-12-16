@@ -371,45 +371,6 @@ func lantern() -> ArrayMesh:
 	return build()
 
 
-func tree(k: int) -> ArrayMesh:
-	var tone: Color = [Color("628f48"), Color("8dba4c"), Color("e38b85"), Color("b39d4e")][k]
-	lathe(Vector3.ZERO, PackedVector2Array([Vector2(1.39, 0), Vector2(1.29, 0.34), Vector2(1.52, 0.52),
-		Vector2(1.5, 0.62), Vector2(1.11, 0.62), Vector2(0, 0.49)]), STONE, 10, ASHLAR)
-	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.41, 0.45), Vector2(0.235, 1.31), Vector2(0.19, 2.85),
-		Vector2(0.091, 4.47)]), OAK, 8)
-	for j in 5:
-		var dir := radial(1.25 * j)
-		beam(U * 1.13, U * 0.58 + dir * 0.57, 0.173, OAK)
-		flowers(U * 0.53 + dir * 0.94, 0.75, j, Color("e6ac6d") if j % 2 else CREAM)
-	for i in 8:
-		var d := radial(i * 2.4)
-		var p := U * (3.6 + i * 0.355) + d * (1.67 - i * 0.19)
-		beam(U * (1.72 + i * 0.28), p, 0.21, OAK)
-		bead(p, 1.14, 0.97, tone.darkened(0.14).lerp(LIME, i * 0.034), GREEN, 0.61)
-		for j in 7:
-			var v := radial(j * 2.4)
-			var q := p + v * (1.26 + 0.27 * sin(i * 3.1 + j)) + U * 0.89 * sin(j * 5.7 + i)
-			beam(p, q, 0.066, OAK)
-			var hue := tone.lerp(Color("ffd6cc") if k == 2 else LIME, 0.16 * (j % 3))
-			# Open the spaces between branches. A folded rosette shades
-			# the inside of each cluster, with smaller leaves at its rim.
-			for m in 12:
-				var f := radial(m * 2.39 + i + j)
-				var tilt := sin(2.1 * m + i * j)
-				var shoot := f * (0.47 + 0.16 * sin(m * 4.8 + j)) + U * 0.46 * tilt
-				var s := q + shoot * 0.74
-				leaf(q, shoot, 0.19, hue, U + f * 0.39)
-				if m % 2 == 0:
-					leaf(s, shoot * 0.46 + f.cross(U) * 0.24 + U * 0.081, 0.092, hue, U)
-				var light := hue.lerp(CREAM, 0.27 if (m + j) % 4 == 0 else 0.055)
-				leaf(s, f * (0.24 + 0.06 * sin(m)) + U * (0.23 * tilt - 0.17), 0.132, light, U + f * 0.31)
-				if k == 2 and m % 3 == 0:
-					for l in 5:
-						leaf(s, radial(l * TAU / 5) * 0.102 + U * 0.038, 0.051, Color("ffc4bf"), U)
-	flowers(U * 0.55 + F * 0.74, 0.96, k, RED)
-	return build()
-
-
 ## A raised stone dial, gilt indices, hands and carved sun. The drum changes
 ## section at the clock floor, above the eaves of the surrounding shop roofs.
 func dial() -> ArrayMesh:

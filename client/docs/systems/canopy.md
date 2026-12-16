@@ -6,6 +6,17 @@ The art direction borrows the separation of near foliage from distant tree group
 a shared impact in [elemental reaction gameplay](https://gurugamer.com/mobile-games/genshin-impact-elemental-reactions-tier-list-18393).
 The meshes, materials and timing here come from the client bake, the existing spell book and new procedural geometry.
 
+## Forest draw distance
+
+Large tree groups (120 or more in one 256 m tile) are partitioned into at
+most sixteen small spatial batches in `tree_blocks.gd`. The two levels of every
+tree share the same ordered placement indices. The simulation, collision and
+saved record keep the original ID. Craft maps it to the correct visible slot,
+including the distant crown when a tree falls, chars or rewinds. Only the
+original mesh parts attach to the falling pivot. The cast gate and source
+lookups use retained prototype IDs even when Godot renames sibling nodes.
+`test_tree_blocks.gd` covers the mapping, vertex data and real streamed forest.
+
 ## World
 
 See [Close foliage and meadow contact](botany.md) for the near plants, branch geometry and foot response.
@@ -23,7 +34,31 @@ See [Close foliage and meadow contact](botany.md) for the near plants, branch ge
   Unmatched chunk hashes skip the relief. The builder mounts a shared mesh inside the imported chunk node,
   using the pane's local axes for the sill, brackets, painted wood and brass ornament. The window glass responds
   to view direction and sky brightness. Surface shading adds staggered courses and filters the joints at distance.
-  The trim is decorative. The original climbing and collision geometry stays intact.
+  Residential trim is decorative. The same bake pairs **147** warm panes with their first
+  awning stripe on six city tiles, including three matches across a tile boundary. This is
+  separate from the residential count. Shop windows, projecting canopies, the 96 hanging
+  hems and goods have simple contacts even on the lowest tier. They keep an automatic
+  grab from following the wall through the canvas. `test_shops.gd` queries the loaded
+  display and clearance on each facade. `test_inn_lane.gd` runs and jumps into a bookshop.
+
+  Each sheltered display reuses its original panel width. Two to five panels share
+  one draw, with 24 mesh variants across six trades. Each shop has a single lighting
+  schedule. Deep blue joinery, diamond lights above the display and a mix of upright
+  and face-out books were informed by a [photograph of Le Pont Traversé in Paris](https://www.messynessychic.com/2014/05/28/the-old-butchers-bookshop-paris/).
+  No external geometry or texture is used. A finish offset of 32 distinguishes the cabinet
+  light in `ornament.gdshader`. The glass below the transoms responds to view direction.
+  A newly streamed district builds at most one panel per frame, for up to 30 frames.
+  Explicit `world.settle` calls drain this queue, including when a saved game loads
+  in front of a shop. The small geometry ends at 23 m on Low or 54 m on other tiers.
+
+- The street batch also contains 513 solid doors, including 251 with a curved head.
+  Their painted leaves and panels sat 40 and 5 mm inside the rendered wall respectively.
+  The extractor recognises the two leaf heights in the original wood batch. It ignores
+  the separate room portals. The face now clears even the 100 mm boxed surround.
+  Two persistent silhouettes per loaded street tile use the room lighting schedule,
+  plus two matching sets of fittings culled in 32 m blocks. Only the enamel uses
+  the six per-house tints. A white instance colour preserves the original vertex
+  colours on the rest of the mesh in Compatibility.
 
 The 10,000 s sweep also exposed horizon stripes from long-running cloud motion. The sky and the depth
 composite now use the same [bounded drift and radial sampling](sky.md#clouds-on-long-saves).

@@ -56,7 +56,10 @@ time s; size 0 while no tile holds a mark, and then the shaders skip the texture
 its last 16 m).
 
 - **Grass** (`render/grass.gdshader`, web `gGround` / `gBend` / `vGCol`): no blades on a burn until it has faded below
-  0.58 (~2.5 min), then they grow back from its edge (~6 min); wet ground × (.62, .68, .78); frost whitens the blades
+  0.58 (~2.5 min), then they grow back from its edge (~6 min). Bare earth from unrepaired craters
+  suppresses the dry grass and herb lattice. The near fold narrows with the blade through the last
+  8.4 cm so a flattened tip cannot leave green triangles above the bowl. Wet ground × (.62, .68, .78).
+  Frost whitens the blades
   to `0xe8f4ff` (× .8 by 0.6). The web's frosted lawn is an even pale grey a few metres out and white tips over dark
   slate only close to the camera (its shadow map's finest reach). So where the frost is full (smoothstep(.2, .7,
   frost)) and within 2.5 m of the camera (gone by 5 m) the white keeps the carpet's depth: × (.14, .17, .25) at the
@@ -92,32 +95,31 @@ The leaf burst of the gust (`fx.burst("leaves")`) and the cone stay in `systems/
 
 ## The stains (`systems/marks/stains.gd`)
 
-The web's kit `mark` is an fx disc (fx/shapes.js kind 0) laid on `groundPlane` (world/ground.js: least squares over the
-centre and three rings of 8, tilted ≤ 0.7, lowered until no sample is more than .12 under it) + .03 m, the disc itself
-.04 over its plane. Here: one MultiMesh (32 slots, oldest reused) with the same plane fit on `world.height_at`, the
-web's numbers per kind, the noise made in the shader (the web's painted texture: billow fbm 4 × 4 sharpened, streaks
-18 × 2, 7 × 7 cells / seams), unshaded, premultiplied, no additive share:
+A mark follows the land, including a crater cut after the blast. Each slot stores the height of the
+two-metre samples around its centre, relative to the original surface. A shared lattice uses the
+terrain tile's actual diagonal. The animated footprint expands over the lattice and sits 18 mm above
+it. A terrain edit refreshes only the slots it intersects. The largest supported radius is 11 m.
+The shader rotates the grain in Cartesian coordinates. This prevents a repeated angular pattern
+at the centre. Lifetime and the growth and erosion thresholds retain the original kit values.
 
-| kind | grow | erode | noise, tiles | A → rim B | body, soft, core, I | lit |
-|---|---|---|---|---|---|---|
-| scorch | .6 → 1 | .12 → .95 | billow 3 × 1 | `0x161210` → `0x3a2d24` | .85, .05, .6, 1 | fx ambient |
-| frost | .25 → 1 | .18 → .95 | streaks max(6, round(4r)) × .7 | `0xa8d8f4` → white | .45, .05, 1, 1.1 | – |
-| wet | .4 → 1 | .18 → .95 | billow 2 × 1 | `0x1d3b52` → `0x9fe0ff` | .45, .04, 1, .9 | – |
-| crack | .5 → 1 | .55 → .98 | seams 3 × 1 | `0x140f0c` → `0x2a2019` | 1, .03, 1, 1 | fx ambient |
+| kind | grow | erode | finish |
+|---|---|---|---|
+| scorch | .6 → 1 | .12 → .95 | brown clinker, pale ash inclusions, initial hot fissures |
+| frost | .25 → 1 | .18 → .95 | pale blue ice with bands of white rime |
+| wet | .4 → 1 | .18 → .95 | blue-grey film with scattered highlights |
+| crack | .5 → 1 | .55 → .98 | dark seams between fragments |
 
-Size × mix(grow) over 1 − (1 − t)³; the erosion threshold e runs over t; the rim mask smoothstep(0, .2, 1 − v) eats the
-edge first; alpha = smoothstep(e, e + soft, n), the rims of the holes (n − e < .07) colour B, the deep inside
-(n − e > .3) A × core, alpha × body off the rims. Fx ambient (web fx.js updateAmbientLight) = hemisphere × .55 + sun ×
-.32, at least (.1, .11, .16).
+Overlay colours are composed in linear light and converted to the display space before premultiplying.
+The existing underlying mark map still dries, cools and recovers on its own clock.
 
 **Who lays them.** The fx recipes' `mark` steps (`systems/fx/recipes.gd`: hit_fire, hit_water, hit_ice, hit_thunder,
 hit_earth, shatter_ice, shatter_rock, the explosions) go to `marks.stain(x, z, y, r, kind, life)`; char, mud, a mark
 that never fades, and a blast with a deck, a bridge or a roof under it (one ray down from 1 m over the blast finds a
 surface .35 m over the land) stay fx decals, which drape over those. The step lays its mark when the blast is within
 1.6 m × max(1, scale) of the ground (web recipes.js `near()`), not the 0.8 m `grounded` test of the other ground steps:
-a fire blast bursts 0.6 m over a hit point that is itself ~.3 m up, and its scorch was skipped (round 15). As on the
-web, destruction digs the blast's crater a frame after the burst (its queue), so the scorch lies on the ground as it was
-and floats over the fresh bowl as a crisp disc, the bowl showing through its holes.
+a fire blast bursts 0.6 m over a hit point that is itself ~.3 m up, and its scorch was skipped (round 15). The land can change
+after that blast, including during rewind. The next update reuses the same grain, erosion and age
+with new elevations, avoiding a floating black disc over the bowl.
 
 ## Cost
 
@@ -128,8 +130,9 @@ and floats over the fresh bowl as a crisp disc, the bowl showing through its hol
 - CPU: a paint touches (2.5 r / 2 + 2)² texels; a fade pass walks only the live 16² tiles; a window move clears and
   repaints a 64-texel strip and reads the earth of the remembered deform blocks inside it; a deform reads its block.
 - Shapes: 2 draws while any shape lives (≤ 64 prisms × 32 tris, ≤ 24 ribbons × 192 tris).
-- Stains: 1 draw while any stain lives (≤ 32 discs × 384 tris; 12–24 value-noise taps per disc fragment); laying one
-  takes 25 height samples and one ray.
+- Stains use one draw for up to 32 slots of 288 triangles each. The 13 × 416 R32F texture costs
+  21,632 bytes and updates once per dirty frame. A 2.2 m hit samples 25 heights plus one support
+  check at the centre. The shader collapses unused cells to the boundary.
 
 ## Verify
 

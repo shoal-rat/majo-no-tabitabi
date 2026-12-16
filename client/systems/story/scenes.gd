@@ -1,5 +1,5 @@
 extends Node3D
-## The episodes' small staged scenes (web src/story/episode-scenes.js): the laundry basket of the chores, Fran's storm
+## The episodes' small staged scenes (web src/story/episode-scenes.js): Fran's storm
 ## of the trial (a ring on the ground that falls where she stood), the three stars of the practice, the roof crash of
 ## episode two and the tiles mended by magic, Saya's hoop course with Saya flying her line 1.15 s behind.
 ##   star_pos(i) / hoop_pos(i) · reset(step_id) · tick(dt) · await repair() · await crash()
@@ -34,7 +34,6 @@ var warning: MeshInstance3D
 var point: MeshInstance3D
 var course: Node3D
 var hoops: Array = []         # [{frame, torus}]
-var basket: Node3D
 var broken: Node3D
 var tiles: Array = []         # [{piece, origin, dest, from_yaw}]
 var _shake_t := 0.0
@@ -86,21 +85,6 @@ func _ready() -> void:
 			var tail := _mesh(frame, _box(Vector3(0.1, 0.43 - k * 0.04, 0.01)), _flat(Color8(0x71, 0xaa, 0xae)))
 			tail.position = Vector3(-0.21 + k * 0.21, -2.85, 0)
 		hoops.append({"frame": frame, "torus": torus})
-	basket = Node3D.new()
-	holder.add_child(basket)
-	var wicker := _lit(Color8(0xa7, 0x79, 0x51))
-	var soft := _lit(Color8(0xc9, 0xc4, 0xb9))
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.47
-	cyl.bottom_radius = 0.33
-	cyl.height = 0.43
-	_mesh(basket, cyl, wicker).position.y = 0.215
-	var lip := _mesh(basket, _torus(0.464, 0.037), _lit(Color8(0xb5, 0x8a, 0x65)))
-	lip.position.y = 0.423
-	for i in 3:
-		var sheet := _mesh(basket, _box(Vector3(0.63 - i * 0.07, 0.075, 0.46)), soft)
-		sheet.position = Vector3(-0.035, i * 0.065 + 0.4, 0)
-		sheet.rotation.y = i * 0.2
 	broken = Node3D.new()
 	holder.add_child(broken)
 	for i in 7:
@@ -221,15 +205,12 @@ func reset(id: String) -> void:
 	last_p = null
 	repair_t = 0.0
 	demo.clear()
-	if basket == null:
+	if broken == null:
 		return
-	basket.visible = id == "chores"
 	broken.visible = id == "repair"
 	stars.visible = id == "practice"
 	signal_grp.visible = false
 	course.visible = id == "course"
-	if basket.visible:
-		basket.global_position = S.anchor("franLesson")
 	if broken.visible:
 		broken.global_position = S.anchor("repair")
 		for i in tiles.size():

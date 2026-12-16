@@ -24,12 +24,14 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/cel_paint.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform bool has_tex = false;
+uniform bool carried = false;
 uniform bool use_vertex_color = false;
 uniform float alpha_scissor = 0.0;
 uniform int kind = 0;
@@ -51,6 +53,7 @@ uniform float emission_k = 0.0;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 // round 19: the crease shade, one value per vertex (systems/look/char_ao.gd: AO_W texels a row, read by VERTEX_ID)
 uniform bool has_ao = false;
+uniform int ao_first = 0;
 uniform sampler2D ao_tex : filter_nearest, repeat_disable;
 // posed -> bind space for head parts (rows of a 3x4 transform, systems/look/cel_head.gd)
 #include "res://render/local.gdshaderinc"
@@ -95,12 +98,23 @@ vec3 cel_key_dir() {
 	return normalize(mix(s, m, mv_moon_k()));
 }
 
+#ifdef MV_DRAW_SKIN
+#include "res://render/live_skin.gdshaderinc"
+#endif
+
 void vertex() {
+#ifdef MV_DRAW_SKIN
+#ifdef MV_EXPRESS
+	mv_morph(VERTEX, NORMAL, CUSTOM0.xy);
+#endif
+	mv_draw_skin(VERTEX, NORMAL, ivec4(BONE_INDICES), BONE_WEIGHTS);
+#endif
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 pb = VERTEX;
 	if (head_rigid) pb = vec3(dot(head_x.xyz, VERTEX) + head_x.w, dot(head_y.xyz, VERTEX) + head_y.w, dot(head_z.xyz, VERTEX) + head_z.w);
 	v_obj = pb - head_c;
-	v_ao = has_ao ? texelFetch(ao_tex, ivec2(VERTEX_ID % 512, VERTEX_ID / 512), 0).r : 1.0;
+	int vertex_address = VERTEX_ID + ao_first;
+	v_ao = has_ao ? texelFetch(ao_tex, ivec2(vertex_address % 512, vertex_address / 512), 0).r : 1.0;
 	v_face_key = vec3(0.0, 0.0, 1.0);
 	if (kind == 2) {
 		mat3 mm = mat3(MODEL_MATRIX);
@@ -130,7 +144,7 @@ vec3 shade_col(vec3 a) {
 }
 
 void fragment() {
-	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.w)) discard;   // the follow camera's near fade (look.gdshaderinc)
+	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], carried)) discard;
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(texture(albedo_tex, UV));
 	if (use_vertex_color) c *= COLOR;
 	bool garment = cel_g.z > 0.5;
@@ -177,28 +191,48 @@ void fragment() {
 		vec2 q = (vec2(abs(v_obj.x), v_obj.y) - vec2(0.043, -0.044)) / vec2(0.028, 0.015);
 		float front = smoothstep(0.011, 0.034, v_obj.z);
 		float cheek = (1.0 - smoothstep(0.04, 1.22, dot(q, q))) * front;
-		float hatch = q.x * 6.8 - q.y * 1.13;
-		float aa = min(0.5, fwidth(hatch));
-		float line = (1.0 - smoothstep(0.04, 0.105 + aa, abs(fract(hatch + 0.5) - 0.5)))
-				* (1.0 - smoothstep(0.012, 0.12, dot(q, q))) * (1.0 - 2.0 * aa);
+		// Five tapered strokes per cheek. Integrate their footprint down to
+		// a soft wash before they shrink to a pixel in a conversation.
+		float hatch = q.x * 5.2 + q.y * 1.02;
+		float aa = min(0.48, fwidth(hatch) * 0.62);
+		float edge = abs(fract(hatch + 0.5) - 0.5);
+		float line = (1.0 - smoothstep(0.07 - aa, 0.12 + aa, edge))
+				* (1.0 - smoothstep(0.03, 0.30, dot(q, q * vec2(0.9, 2.25)))) * (1.0 - 2.0 * aa);
 		vec2 lip = (v_obj.xy - vec2(0.001, -0.069)) / vec2(0.009, 0.003);
 		float rose = (1.0 - smoothstep(0.05, 1.16, dot(lip, lip))) * front;
-		c.rgb *= mix(vec3(1.0), vec3(1.14, 0.84, 0.89), cheek * (0.9 + line));
+		c.rgb *= mix(vec3(1.0), vec3(1.14, 0.765, 0.85), cheek * (0.76 + 1.38 * line));
 		c.rgb *= mix(vec3(1.0), vec3(1.03, 0.88, 0.90), rose);
 		c.rgb *= mix(vec3(1.0), vec3(1.09, 1.12, 1.155), front);
 		// In head space the reflected warmth stays below the eyes as she
 		// turns. Keep a little depth under the fringe even in flat light.
-		float fringe = smoothstep(-0.027, 0.006, v_obj.y);
+		float fold = abs(v_obj.x - 0.007 * v_face_key.x);
+		float part = 0.011 * smoothstep(0.003, 0.022, fold) * (1.0 - smoothstep(0.032, 0.057, fold));
+		float fringe = smoothstep(-0.025 + part, 0.002 + part, v_obj.y);
+		vec2 bridge = (v_obj.xy - vec2(-0.0018 * v_face_key.x, -0.040)) / vec2(0.0033, 0.00145);
+		float nose = (1.0 - smoothstep(0.05, 1.04, dot(bridge, bridge))) * front * 0.72;
+		c.rgb *= mix(vec3(1.0), vec3(1.02, 0.63, 0.69), nose);
 		float chin = 1.0 - smoothstep(-0.102, -0.067, v_obj.y);
-		c.rgb *= mix(vec3(1.0), vec3(0.86, 0.774, 0.86), front * fringe);
+		c.rgb *= mix(vec3(1.0), vec3(0.86, 0.716, 0.82), front * fringe);
 		c.rgb *= mix(vec3(1.0), vec3(1.018, 0.926, 0.877), front * chin);
 	} else if (kind == 5 && head_rigid && v_obj.z > 0.026 && v_obj.y < -0.051) {
 		// Mouth line follows the dialogue shape keys.
-		c.rgb *= vec3(0.75, 0.49, 0.58);
+		// Keep the enamel and the tongue distinct in an open vowel.
+		float enamel = smoothstep(0.32, 0.83, min(c.r, min(c.g, c.b)));
+		c.rgb *= mix(vec3(0.78, 0.52, 0.64), vec3(0.98, 0.93, 1.0), enamel);
+	} else if (kind == 5 && head_rigid && v_obj.z > 0.023) {
+		// A plum wash on the brow, walnut at the far end of the inked lid.
+		float wing = smoothstep(0.036, 0.055, abs(v_obj.x));
+		c.rgb = c.rgb * vec3(1.06, 0.91, 1.0) + vec3(0.030, 0.007, 0.021) * wing;
 	}
 	if (kind == 4 && cel_q.w > 0.16 && cel_q.w < 0.3) {
 		float lid = 1.0 - smoothstep(0.1, 0.46, UV.y);
-		c.rgb *= mix(vec3(1.0), vec3(0.63, 0.60, 0.75), lid);
+		vec2 lens = (UV - vec2(0.5, 0.48)) * vec2(1.04, 0.94);
+		float band = 1.0 - smoothstep(0.39, 0.49, length(lens));
+		c.rgb *= mix(vec3(0.56, 0.45, 0.76), vec3(1.06, 1.02, 1.08), band);
+		c.rgb *= mix(vec3(1.0), vec3(0.55, 0.48, 0.76), lid);
+	} else if (kind == 4 && head_rigid && cel_q.w <= 0.16) {
+		float hood = 1.0 - smoothstep(0.08, 0.52, UV.y);
+		c.rgb *= mix(vec3(1.06, 1.10, 1.12), vec3(0.68, 0.65, 0.82), hood);
 	}
 	ALBEDO = c.rgb;
 	if (alpha_scissor > 0.0) { ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = alpha_scissor; }
@@ -231,10 +265,14 @@ void fragment() {
 			float aa = min(0.085, max(0.009, fwidth(iris.x)));
 			float glint = 1.0 - smoothstep(0.054 - aa, 0.054 + aa, length(iris - vec2(-0.23, 0.16)));
 			float detail = 1.0 - smoothstep(2.6, 6.5, length(VERTEX));
-			e += (vec3(0.09, 0.26, 0.39) * arc * smoothstep(0.08, 0.34, iris.y)
-				+ vec3(1.15, 1.29, 1.41) * glint) * detail * (1.0 - 0.62 * mv_sky.x);
+			float caustic = smoothstep(0.11, 0.35, iris.y) * arc;
+			float fleck = 1.0 - smoothstep(0.014 - 0.5 * aa, 0.026 + aa, length(iris - vec2(0.17, 0.27)));
+			float lower = 1.0 - smoothstep(0.23, 0.31, abs(iris.x));
+			e += (mix(vec3(0.17, 0.19, 0.54), vec3(0.014, 0.439, 0.524), lower) * caustic
+				+ vec3(1.15, 1.29, 1.41) * glint + vec3(0.31, 0.52, 0.68) * fleck)
+				* detail * (1.0 - 0.62 * mv_sky.x);
 		}
-		if (cel_q.w <= 0.16) e += vec3(0.145, 0.164, 0.19) * c.rgb * (1.0 - 0.71 * mv_sky.x);
+		if (cel_q.w <= 0.16) e += vec3(0.225, 0.234, 0.265) * c.rgb * (1.0 - 0.71 * mv_sky.x);
 		if (cel_q.w > 0.3) e += c.rgb * (0.55 + 0.12 * sin(TIME * 3.1 + v_obj.x * 40.0));
 	}
 	if (kind == 2) e += c.rgb * vec3(1.0, 0.9, 0.86) * 0.04;   // face: warm lift in the shade, stable under any light

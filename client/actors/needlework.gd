@@ -16,6 +16,7 @@ var _key_names: Array[StringName] = []
 var _slot := PackedInt32Array()
 var _seams := 0
 var _adj := {}
+var _fabric_cache := {}
 
 
 static func sew(sk: Skeleton3D, id: String) -> MeshInstance3D:
@@ -32,9 +33,13 @@ static func sew(sk: Skeleton3D, id: String) -> MeshInstance3D:
 		_patterns[id] = work._cut(id)
 	if not _patterns[id]:
 		return null
+	return _attach(sk, source, _patterns[id])
+
+
+static func _attach(sk: Skeleton3D, source: MeshInstance3D, pattern: ArrayMesh) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.name = "GarmentRelief"
-	part.mesh = _patterns[id]
+	part.mesh = pattern
 	part.skin = source.skin
 	part.skeleton = source.skeleton
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -226,7 +231,29 @@ func _fabric(label: String, surface: int) -> bool:
 	var mi := _sk.get_node_or_null(label) as MeshInstance3D
 	if not mi or not mi.mesh or mi.mesh.get_surface_count() <= surface:
 		return false
-	_hair = mi.mesh.surface_get_arrays(surface)
+	# A pattern often sews several rows on one panel. Retain its arrays
+	# only for this cut, including the outward-facing normals below.
+	var panel := [label, surface]
+	if _fabric_cache.has(panel):
+		_hair = _fabric_cache[panel][0]
+		_source_keys = _fabric_cache[panel][1]
+	else:
+		_hair = mi.mesh.surface_get_arrays(surface)
+		_source_keys = mi.mesh.surface_get_blend_shape_arrays(surface) if mi.mesh.get_blend_shape_count() else []
+		_fabric_cache[panel] = [_hair, _source_keys]
+		_orient(label)
+	_slot.resize(_source_keys.size())
+	for k in _source_keys.size():
+		var key: StringName = mi.mesh.get_blend_shape_name(k)
+		if not _key_names.has(key):
+			_key_names.append(key)
+			_shifts.append(PackedVector3Array())
+			_turned.append(PackedVector3Array())
+		_slot[k] = _key_names.find(key)
+	return _hair[Mesh.ARRAY_BONES] != null and _hair[Mesh.ARRAY_BONES].size() == 4 * _hair[Mesh.ARRAY_VERTEX].size()
+
+
+func _orient(label: String) -> void:
 	# Mirrored cuffs and the satchel flap use inward normals. Find the
 	# outward side of each closed section before offsetting the stitches.
 	if label in ["traveller_sleeves", "traveller_satchel"]:
@@ -242,16 +269,6 @@ func _fabric(label: String, surface: int) -> bool:
 		if facing < 0:
 			for i in p.size():
 				normal[i] = -normal[i]
-	_source_keys = mi.mesh.surface_get_blend_shape_arrays(surface)
-	_slot.resize(_source_keys.size())
-	for k in _source_keys.size():
-		var key: StringName = mi.mesh.get_blend_shape_name(k)
-		if not _key_names.has(key):
-			_key_names.append(key)
-			_shifts.append(PackedVector3Array())
-			_turned.append(PackedVector3Array())
-		_slot[k] = _key_names.find(key)
-	return _hair[Mesh.ARRAY_BONES] != null and _hair[Mesh.ARRAY_BONES].size() == 4 * _hair[Mesh.ARRAY_VERTEX].size()
 
 
 func _binding(label: String, surface: int, v: float, width: float, edge: Color, shade: Color, repeats: int, side := 0) -> void:

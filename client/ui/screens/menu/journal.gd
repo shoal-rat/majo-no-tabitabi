@@ -283,7 +283,7 @@ func _detail(i: int) -> void:
 		return
 	var q: Dictionary = data[i]
 	if q.get("bookmark", false):
-		Bookmark.detail(flow, q, menu)
+		Bookmark.detail(flow, q, menu, _ask_clue)
 		return
 	if mode == "notes":
 		Notes.detail(flow, q, ui.model.state())
@@ -292,6 +292,12 @@ func _detail(i: int) -> void:
 		Wilds.detail(flow, q)
 		return
 	var v := K.det_flow(flow)
+	if mode == "lore" and q.get("id") == "c_e1_page":
+		var leaf := preload("res://ui/widgets/story_leaf.gd").new()
+		leaf.custom_minimum_size.y = 395
+		v.add_child(leaf)
+		leaf.write(q.title, q.text)
+		return
 	if mode == "quests":
 		var main: bool = q.get("main", false)
 		var done: bool = q.get("state") == "done"
@@ -305,8 +311,11 @@ func _detail(i: int) -> void:
 		if obs.size():
 			K.ink_rule(v)
 			K.obh(v, G.t("ui.journal.objectives"))
-			for o in obs:
-				_objective(v, str(o.get("text", "")), bool(o.get("done", false)))
+			# Put the current line above the fold, keeping history in order.
+			for complete in [false, true]:
+				for o in obs:
+					if bool(o.get("done", false)) == complete:
+						_objective(v, str(o.get("text", "")), complete)
 	else:
 		K.ghost(flow, "ema", true)
 		K.kick(v, [G.t("ui.journal.lore")])
@@ -338,6 +347,17 @@ func _objective(v: Control, text: String, done: bool) -> void:
 	K.para(h, text, "body", 15.0, T.INK3 if done else T.INK, 400, 0.0, 1.6)
 
 
+func _ask_clue() -> void:
+	var story = G.sys("story")
+	if not story or story.current_id() != "c_e1_geckos" or not story.layer:
+		return
+	var stage = story.layer.module("ep1")
+	if stage:
+		stage.request_clue()
+		K.sfx("ui_page", 0.6)
+		render()
+
+
 func keys(inp) -> void:
 	if inp.L or inp.R:
 		var k := MODES.find(mode)
@@ -354,7 +374,10 @@ func keys(inp) -> void:
 	if nav:
 		if data[nav.i].get("bookmark", false) and inp.confirm(true):
 			var q: Dictionary = data[nav.i]
-			Bookmark.locate(menu, q.main_at if q.main_at != null else q.side_at)
+			if q.has("clue"):
+				_ask_clue()
+			else:
+				Bookmark.locate(menu, q.main_at if q.main_at != null else q.side_at)
 			return
 		nav.keys(inp)
 

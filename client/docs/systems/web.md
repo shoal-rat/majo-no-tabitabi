@@ -29,38 +29,110 @@ The WebAssembly and PCK together require about 478 MiB of first-visit transfer i
 * `tools/web/` owns the HTML, sizing, cache, progress and browser events. The loader binds the official engine script to a private fetch function for the verified WASM and installs the verified PCK through Godot's file API. It leaves other requests alone. Browser copy comes from the same locale files as the game.
 * `systems/save/web.gd` routes touch through existing input and UI actions. A canvas click requests pointer lock. If the browser refuses, trackpad mode uses pointer motion within the canvas. Mouse mode keeps right-drag look. Map and pause release capture. Touch works best in landscape. Menus and conversations remain Godot controls.
 * The host reuses the legacy localStorage keys `majo_no_tabitabi_episodes_save_v1` and `majo_no_tabitabi_settings_v1`. Save validation and overwrite prompts stay in the client. Save on page hide is best effort. Retain the same browser profile, scheme, host and port to see a previous web save. The desktop save and other origins remain separate. The stock template and unavailable localStorage use Godot's normal user directory.
+* The [scene scaler](sky.md#scene-resolution-on-web-and-android) also checks whether smaller frames help on touch screens. A slow simulation or a fixed refresh rate can otherwise blur the game without making it run faster.
+* Coarse-pointer devices on low use the [handheld scene budget](android.md) for shadows, foliage and terrain. This leaves other browser tiers and the desktop low preset alone.
 * Web defaults to low unless settings specify an existing tier. WebGL 2 uses Compatibility with a capped pixel area, up to 2x MSAA, no temporal upscaling, volumetric fog, screen-space ambient occlusion, global illumination or planar mirror. The sky, depth reconstruction, character and effects shaders share their visual algorithms across renderers. A few materials and instance attributes use a different representation on WebGL.
 
 ## Camera casting
 
 On desktop HTTPS or localhost the player can opt in to camera casting from the settings page.
 `tools/web/hand.mjs` requests only video, prefers the front camera and never sends frames to a server.
-The recognizer samples a 96 × 96 square over the right shoulder, on the left of the unmirrored feed.
-Keep the camera stationary and lower the hand for the initial 1.45 s exposure and background sample.
-Raise the hand against a contrasting background with separated fingers. Reopen the menu and return
-to play to recalibrate. A sustained change across most of the view also triggers recalibration.
+
+On each sample, `tools/web/person.mjs` first estimates a player silhouette on the unmirrored
+frame (at most 240 × 180 pixels). It measures colour and brightness changes along paths
+from the borders. Broad regions near the centre suggest the head and shoulders. Connected
+components and motion help retain an arm entering from below, even without a visible face.
+The mask is projected into the shoulder crop with a thin margin for rotating fingers.
+Long, flat strips such as door trim are filtered at the finer resolution. A hand covering
+a strip can still enter the mask as its pixels change. The room remains available to the
+exposure estimator. Only foreground pixels can contribute to the two hand proposals.
+The matte, motion and trim history are session-local and discarded on stop or size change.
+This is a geometric estimate for one player. Nearby people, clutter that touches the arm
+and a hand with very little contrast against the wall can still confuse it.
+
+The right shoulder occupies the left side of the raw feed. The mirror retains its square
+aiming guide. The recognizer samples at 160 pixels wide and up to 240 pixels high, keeping
+the original aspect ratio. The extra rows include the wrist below the guide when a nearby
+hand fills the square. A change in camera dimensions restarts calibration.
+The first 1.45 seconds establish exposure and background. A second, spatial proposal can recognize
+a hand that was already up when capture began. A hand that leaves reveals the new background, so
+a negative imprint cannot act as the release gesture. A sustained illumination change across most
+of the view triggers recalibration.
+
+The motion mask compensates for brightness drift measured at the border, following the general
+[OpenCV background subtraction](https://docs.opencv.org/4.x/d1/dc5/tutorial_background_subtraction.html)
+approach. A separate colour mask uses local chroma relative to the surrounding view to separate
+the hand from neutral sleeves and shadows. If bright amber surfaces cover over 3% of the samples,
+compare red and yellow contrast more strictly until that fraction falls below 1.2%. This prevents
+a warm vertical background strip from extending an index above a closed hand. Motion by itself
+cannot replace an unresolved colour track. A 3 × 3 majority pass and exterior flood fill remove
+interior noise while preserving open gaps. Border clutter is excluded per component. Prefer the
+candidate near the previous palm, or near the centre for acquisition. The ordinary tracking
+timeout is 250 ms. During a visible palm-to-fist transition the reference can survive for up
+to 400 ms from the last confirmed sample while the hand stays within 0.8 palm radii. Losing
+the hand clears this allowance. For a first fist arriving 250–350 ms after a tracked palm, the
+adapter checks the same centre and radius bounds as for a long render stall below. It flags
+that measurement for the controller, which still requires the full fist and release sequences.
+A fist can retain its measurement reference for 550 ms. After at least three
+consecutive colour observations of a fist, a longer rendering stall of up to 850 ms requires the
+fresh fist centre to be within half the old palm radius and its radius within 80–125% of the old
+value. The [controller](player.md#camera-casting) checks the active gesture and elapsed time
+independently. No pose is replayed.
 
 The recognizer estimates the palm using a contour distance transform. It estimates the direction
 of extended fingers with a bounded wrist correction, then counts separated fingers in rotated
-scanlines. A fist or V requires a nearby previously open hand. A visible single extension can
-open the wheel or aim at a target directly. The recognizer compares the extension's length
-and angle to the palm radius, then averages a small cluster of pixels at the tip. It returns
-mirrored X and Y in the same guide square as the Mac adapter, even with the mirror hidden.
-Keep a forward-pointing fingertip slightly above the knuckles so its silhouette remains visible.
-It works best with even lighting and a clear background. Clothing, movement behind the hand and
-low contrast can interfere. This is a geometric heuristic. The Mac app uses Vision instead.
-Both feed the [same controller](player.md#camera-casting). The host stops every track on blur,
+scanlines. Counts are normalized by palm radius. A V needs at least 0.70 radii of two-finger
+rows and 1.35 times as many of those rows as spread rows. With a wide upper silhouette, require
+1.12 radii of separation to avoid treating a sideways palm as a V. A fist requires a tracked palm.
+When the two fingertips of a tracked V touch, a broad, tall contour can report a joined pair.
+Only the [controller](player.md#camera-casting) can authorize a return to the V. Joined fingers
+cannot arm a spell. A visible single extension can
+open the wheel or aim directly. Several narrow rows, their height, the width of the hand and
+the length of visible wrist help separate a short index from a folded thumb.
+
+The contour path requires 1.42 palm radii to acquire a pointer and 1.26 to keep it. A narrow
+index may shorten as it turns towards the lens. Avoid starting a new pointer on a folded hand
+leaving through the bottom of the crop. The previous tip relative to the moving palm helps resolve
+competing contour points. For a tracked right index crossing the knuckles, a connected highlight
+inside the hand can locate the tip below the contour peaks. When an already tracked forward
+finger shortens into the silhouette, look for a pad above the knuckles. Weight pixels by squared
+red–green contrast above the local mean plus ten. This requires a compact hand, sufficient area
+and a centre inside the silhouette. A flat patch leaves the contour path in charge. The pad
+cannot start a pointer on its own. Coordinates come from the current frame. The camera adapter
+converts this patch and palm radius back into the original square guide even with the mirror
+hidden. Keep the fingertip slightly above the knuckles when pointing towards the screen.
+A ring in the mirror shows a detected index before any lock or selection. Hints cover framing,
+distance, separating fingers and lighting changes.
+Even lighting works best. The Mac app uses Vision. Both feed the [same controller](player.md#camera-casting). The host stops every track on blur,
 page hide and departure from play, including streams granted after the user has left.
 The practice room can start a fresh session inside settings and stops it on exit.
 
-When the player shows the mirror, a second canvas sends the newest 240-pixel-wide frame to a
+Forward points can also supply an eye midpoint and eye separation for short-term posture
+compensation. `createEyeLocator` uses a summed-area table of the green channel to compare paired
+shadows, brows, cheeks and the lighter bridge between them at several scales. Require both eyes
+inside the foreground near the head. This uses the same unfiltered frame as the matte, from
+the current mirror sample when it matches or directly from video. Clear the scratch canvas and
+integral table after reading it. Missing, competing or low-contrast pairs yield no correction.
+The bridge passes three numbers in mirrored guide units. They expire on the next poll.
+The estimate cannot measure gaze. No calibration profile or eye images are saved.
+
+When the player shows the mirror, a separate canvas sends the newest 240-pixel-wide frame to a
 Godot texture in memory. Camera casting always reads the original video. Natural and soft modes
 request a local face rectangle at most every 330 ms. Where FaceDetector is unavailable, an oval
 estimate uses colour and shape near the centre of the frame. Lighting, skin tone and background
 can affect this estimate. A rejected estimate leaves the mirror unfiltered. No preview frame enters
 local storage, the game save or a network request.
 
-`node --test tools/web/*.test.mjs` exercises generated silhouettes and permission races. Pass
+Offline checks used the MediaPipe [vision test data](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/testdata/vision/BUILD)
+(`right_hands.jpg`, `pointing_up.jpg`, `victory.jpg`, `fist.jpg`). No photos, SDK or learned model
+are bundled. To validate a change locally, mark stable gestures on a timeline, fit thresholds
+on training intervals and compare the same held-out intervals under both recognizers. Count a
+missing fingertip as a miss when scoring against an independent tip reference. Check controller
+state transitions separately from the per-frame pose counts. A screen preview can include
+cursor overlays and fewer distinct frames than the camera. Keep such recordings and their
+labels outside the export and repository. `node --test tools/web/*.test.mjs` exercises generated
+silhouettes, near hands, folded thumbs, sleeves, exposure changes, startup, missing frames
+and permission races. Pass
 `--handcast` to `tools/web/smoke.mjs` for a WebGL playthrough with a synthetic canvas stream.
 It exercises settings, the preview, left and right tilts, a charged shot, repeated shots, returning
 from practice, simultaneous movement, hidden windows and a reload with the camera off.
@@ -108,6 +180,12 @@ The smoke test uses an installed Playwright and its Chromium. Set `PW` to the Pl
 
 ## Loading screen and Pages
 
+Once transfers finish, the detail line follows `boot:progress` through the same
+host bridge as the game controls. The bytes and transfer bar stay complete.
+The second measure represents scene preparation. The browser only reveals the
+canvas after the game is ready and has drawn a frame. The smoke test follows
+the progress line in the DOM and checks that preparation advances in order.
+
 The choice of editions lives at the site root. The loading screen belongs to `play/`. Its source image is `docs/images/city-bank.webp` in the web checkout. The exporter writes it to `play/journey.webp` and puts the first 16 digits of its SHA-256 hash in the image URL. A change of artwork leaves the engine and the cached game pieces alone.
 
 The Pages job verifies the release selected by `site/release.json` before unpacking `majo-web.zip` into `dist/play/`. From the repository root, `node tools/client-web.mjs stage` refreshes the inline stylesheet and artwork in that copy using `build.py --restyle`. This also works with a release that still contains the previous picture. The signed archive stays intact. `npm run verify:web` checks both the image bytes and the versioned URL along with the game and entry page. A local `npm run serve` refreshes the styles in an existing distribution before serving it.
@@ -115,6 +193,15 @@ The Pages job verifies the release selected by `site/release.json` before unpack
 For a visual check, compare the loading screen at 1600 × 900, 852 × 393 and 390 × 844. In landscape the title and progress stay on the left. In portrait the crop centres on the rider, with the title above the hat and the meter below. Check the initial touch prompt as well as the download state.
 
 ## Installer downloads on the game site
+
+On Android the primary download link names the APK. The same dialog opens at `#download`,
+including when the optional transfer module fails to load or native HTML dialogs are missing.
+Show the package name and where to find it. Requesting a save does not confirm the browser
+wrote the file. The save link reuses the verified object URL until the dialog closes.
+Run `node tools/web/entry_smoke.mjs` from `client/` with the Playwright settings above.
+The test intercepts all requests and downloads a few inert bytes in isolated contexts.
+It covers availability, placement, transfer failures and repeat saves. Test installation,
+launch and upgrades separately on an actual ARM64 device.
 
 Selecting a platform starts a parallel download from the game site. Each platform has a pinned
 plan and a GitHub Release URL for compatibility. Browsers without Web Crypto or streaming gzip

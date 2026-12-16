@@ -260,7 +260,9 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 		p.pin.position = Vector2(sx, sy)
 		if focus:
 			p.pin.position.y += 3.0 * sin(ui.real_time * 4.0)
-		p.lb.visible = on and not tuck
+		# A chapter title across the object itself hides a perched insect,
+		# a bottle or a small clue. The chapter stays in the tracker.
+		p.lb.visible = on and not tuck and (kind != "quest" or dist > 21.0 or focus)
 		p.lb.modulate.a = yield_a
 		if not on:
 			p.ar.rotation = atan2(nx * s.x, ny * s.y)

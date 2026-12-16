@@ -141,6 +141,11 @@ var busy: bool:
 var holding: CraftPart:
 	get: return _hold.get("body") if _hold.has("body") else null
 
+## A release can still take the last good contact for a quarter second.
+## Keep the lesson and the magnet on exactly the same side of this edge.
+var ready_to_tie: bool:
+	get: return mode == "hold" and (_preview_n > 0 or (_keep_t > 0.0 and _kept_n > 0))
+
 
 func caps() -> Dictionary:
 	return CraftData.caps(G.quality)
@@ -461,7 +466,7 @@ func release(do_tie := true) -> int:
 		return 0
 	var H := _hold
 	var made := 0
-	if do_tie and _preview_n == 0 and _keep_t > 0.0:
+	if do_tie and _preview_n == 0 and ready_to_tie:
 		_preview_n = _kept_n
 		for i in _kept_n:
 			_copy_pv(_kept[i], _preview[i])
@@ -482,6 +487,7 @@ func release(do_tie := true) -> int:
 	_preview_n = 0
 	mode = "aim"
 	_beam.visible = false
+	_lower_hand()
 	G.emit("craft:release", {"tied": made})
 	return made
 
@@ -792,7 +798,7 @@ func drop() -> void:
 		release(false)
 	_set_aimed(null)
 	reel = {}
-	pulling = {}
+	_finish_reel()
 	mode = "off"
 	turning = false
 	if rewind and rewind.mode != "off":
@@ -860,7 +866,7 @@ func _process(dt: float) -> void:
 				P.move_mul = 1.0
 	if mode == "aim":
 		if not pulling.is_empty() and pulling.point.call() == null:
-			pulling = {}
+			_finish_reel()
 		_set_aimed(_pick() if pulling.is_empty() else null)
 		reel = _find_reel() if not aimed and pulling.is_empty() else NO_REEL
 		if inp and inp.pressed("attack"):
@@ -1030,6 +1036,20 @@ func _fx(kind: String, at: Vector3, opts: Dictionary = {}) -> void:
 		f.burst(kind, at, opts)
 	elif rewind:
 		rewind.sparkle(at, opts.get("color", Color("ffe2a0")), float(opts.get("scale", 0.5)))
+
+
+## Unlike a one-shot gesture, the upper-body channel has no clocked end.
+## Only let go of our own pose. A hit or dodge can already own this arm.
+func _lower_hand() -> void:
+	var p = G.sys("player")
+	if p and p.actor:
+		p.actor.stop("upper", 0.14, "cast_channel")
+
+
+func _finish_reel() -> void:
+	if not pulling.is_empty():
+		pulling = {}
+		_lower_hand()
 
 
 func _act(n: String) -> void:

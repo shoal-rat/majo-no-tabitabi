@@ -1,47 +1,51 @@
 extends RefCounted
-## A short skirt needs a lap, while the cloak on the same spring chains
-## must continue trailing behind the seat. Duplicate only the skirt's
-## moving binds. On foot each child inherits its spring or leg unchanged.
+## A short skirt needs the shape of the lap, not the long coat's
+## backwards pull. A small fan of skin joints under the waistband lets
+## each pleat clear the rising thigh. The same weights drive the lace,
+## the binding and the seated fold. Nothing is re-meshed at runtime.
 const Fit := preload("res://actors/garment_fit.gd")
+const COUNT := 16
 var weight := 0.0
+var frame_time := 0.0
+var air := Vector3.ZERO
+var _wind := Vector3.ZERO
+var _t := 0.0
 var _hip := -1
-var _copies := PackedInt32Array()
-var _rest: Array[Transform3D] = []
+var _left := -1
+var _right := -1
+var _knee_l := -1
+var _knee_r := -1
+var _festival := false
+var _bones := PackedInt32Array()
+var _directions := PackedVector2Array()
+var _fold := PackedFloat32Array()
 
 
 func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 	_hip = sk.find_bone("J_Bip_C_Hips")
-	if _hip < 0 or not skirt.skin or not skirt.mesh is ArrayMesh:
+	_left = sk.find_bone("J_Bip_L_UpperLeg")
+	_right = sk.find_bone("J_Bip_R_UpperLeg")
+	_knee_l = sk.find_bone("J_Bip_L_LowerLeg")
+	_knee_r = sk.find_bone("J_Bip_R_LowerLeg")
+	if _hip < 0 or _left < 0 or _right < 0 or _knee_l < 0 or _knee_r < 0 or not skirt.skin or not skirt.mesh is ArrayMesh:
 		return
 	var source := skirt.mesh as ArrayMesh
 	if source.get_surface_count() < (2 if festival else 3):
 		return
 	var skin := skirt.skin.duplicate() as Skin
 	var hp := sk.get_bone_global_rest(_hip)
-	var remap := {}
 	var pieces := [0] if festival else [1, 2]
-	for s in pieces:
-		var a := source.surface_get_arrays(s)
-		var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
-		var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
-		for i in b.size():
-			if w[i] > 0.0:
-				remap[b[i]] = b[i]
-	for slot in remap:
-		var name := skin.get_bind_name(slot)
-		var parent := sk.find_bone(name) if name != &"" else skin.get_bind_bone(slot)
-		if parent < 0:
-			continue
-		var label := sk.get_bone_name(parent)
-		if not label.contains("Hakama") and not label.ends_with("UpperLeg"):
-			continue
-		var child := sk.add_bone("Pleat_%d" % slot)
-		sk.set_bone_parent(child, parent)
-		sk.set_bone_rest(child, Transform3D.IDENTITY)
-		_copies.append(child)
-		_rest.append(hp.affine_inverse() * sk.get_bone_global_rest(parent))
-		remap[slot] = skin.get_bind_count()
-		skin.add_named_bind(sk.get_bone_name(child), skin.get_bind_pose(slot))
+	var start := skin.get_bind_count()
+	_festival = festival
+	for j in COUNT:
+		var b := sk.add_bone("Pleat_%d" % j)
+		sk.set_bone_parent(b, _hip)
+		sk.set_bone_rest(b, Transform3D.IDENTITY)
+		_bones.append(b)
+		var a := TAU * j / COUNT
+		_directions.append(Vector2(sin(a), cos(a)))
+		_fold.append(0.0)
+		skin.add_named_bind(sk.get_bone_name(b), hp.affine_inverse())
 	if not source.has_meta(&"lap_mesh"):
 		var mesh := ArrayMesh.new()
 		mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
@@ -50,16 +54,16 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 		mesh.add_blend_shape(Fit.TUCK)
 		for s in source.get_surface_count():
 			var a := source.surface_get_arrays(s)
-			var keys := source.surface_get_blend_shape_arrays(s)
+			var keys: Array[Array] = []
+			if source.get_blend_shape_count():
+				keys = source.surface_get_blend_shape_arrays(s)
 			var shape := []
 			shape.resize(Mesh.ARRAY_MAX)
 			for field in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT]:
 				if a[field] != null:
 					shape[field] = a[field].duplicate()
 			if s in pieces:
-				var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
-				for i in b.size():
-					b[i] = remap.get(b[i], b[i])
+				_rebind(a, skin, start, hp.origin)
 				_cut(a, shape, hp.origin.y, 6 if festival else (8 if s == 1 else 4), festival)
 			keys.append(shape)
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, keys)
@@ -68,6 +72,40 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 		source.set_meta(&"lap_mesh", mesh)
 	skirt.mesh = source.get_meta(&"lap_mesh")
 	skirt.skin = skin
+
+
+## Each pleat takes two adjacent supports. Keep the existing spine
+## seam intact so tilting the torso cannot open a gap at the belt.
+func _rebind(a: Array, skin: Skin, start: int, centre: Vector3) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var fixed := PackedByteArray()
+	for slot in start:
+		fixed.append(int(skin.get_bind_name(slot) in [&"J_Bip_C_Spine", &"J_Bip_C_Chest", &"J_Bip_C_UpperChest"]))
+	for i in v.size():
+		var p := v[i] - centre
+		if p.y > 0.072:
+			continue
+		var share := 1.0
+		var base := 4 * i
+		var k := 0
+		for h in range(base, base+4):
+			if w[h] > 0.0 and fixed[b[h]] and k < 2:
+				b[base+k] = b[h]
+				w[base+k] = w[h]
+				share -= w[h]
+				k += 1
+		var angle := fposmod(atan2(p.x*0.91, p.z),TAU) * COUNT / TAU
+		var u := floori(angle)
+		var d := angle - u
+		b[base+k] = start + (u % COUNT)
+		b[base+k+1] = start + ((u+1) % COUNT)
+		w[base+k] = maxf(0,share) * (1.0-d)
+		w[base+k+1] = maxf(0,share) * d
+		for h in range(k+2,4):
+			b[base+h] = 0
+			w[base+h] = 0.0
 
 
 ## Leave the waistband with the torso. Fan the front over the two thighs,
@@ -96,15 +134,49 @@ func _cut(a: Array, shape: Array, y: float, count: int, festival: bool) -> void:
 	Fit._refresh_frame(shape, rows)
 
 
-## Called after the real cloth chains finish avoiding the shaft. Override
-## only their pleat children, which the skeleton restores after rendering.
+func reset() -> void:
+	_fold.fill(0.0)
+	air = Vector3.ZERO
+	_wind = Vector3.ZERO
+
+
+## Evaluate after leg IK. Leg angles live in the moving pelvis frame so
+## leaning in a turn or playing an uphill step does not fool the cloth.
 func drape(sk: Skeleton3D) -> void:
-	if weight <= 0.0 or _hip < 0:
+	if _bones.is_empty():
 		return
-	var hips := sk.get_bone_global_pose(_hip)
-	for j in _copies.size():
-		var b := _copies[j]
-		var to := hips * _rest[j]
-		if weight < 1.0:
-			to = sk.get_bone_global_pose(b).interpolate_with(to, weight)
-		sk.set_bone_global_pose(b, to)
+	if weight >= 0.99999:
+		_fold.fill(0.0)
+		return
+	var inv := sk.get_bone_global_pose(_hip).basis.inverse()
+	var l := (inv * (sk.get_bone_global_pose(_knee_l).origin - sk.get_bone_global_pose(_left).origin)).normalized()
+	var r := (inv * (sk.get_bone_global_pose(_knee_r).origin - sk.get_bone_global_pose(_right).origin)).normalized()
+	var left := atan2(l.z, -l.y)
+	var right := atan2(r.z, -r.y)
+	# The coat ran several small spring steps. This pass runs only on
+	# the final one and has the full frame to recover after a step.
+	var dt := frame_time
+	var follow := 1.0 - exp(-24.0 * dt)
+	_t = fmod(_t + dt, TAU * 5.0)
+	var flow := inv * (sk.global_basis.inverse() * air)
+	_wind = _wind.lerp(flow, 1.0 - exp(-9.0 * dt))
+	for j in COUNT:
+		var d := _directions[j]
+		var side := 1.0 if d.y > 0.0 else -1.0
+		var mask_l := smoothstep(-0.49, 0.14, d.x - l.x)
+		var mask_r := smoothstep(-0.49, 0.14, r.x - d.x)
+		var reach := maxf(left * side * mask_l, right * side * mask_r)
+		var angle := clampf(reach - (0.475 if not _festival else 0.40), 0.0, 1.6)
+		angle *= smoothstep(0.025, 0.68, absf(d.y))
+		# Lift as the knee arrives, trail it briefly on the way down.
+		angle = maxf(angle, lerpf(_fold[j],angle,follow))
+		_fold[j] = angle
+		# Only the free edge ripples, and only on the leeward side.
+		var breeze := maxf((_wind.z*d.y + _wind.x*d.x) + 0.3*_wind.y,0.0)
+		var billow := minf(0.145, breeze*0.042) * (0.82 + 0.18*sin(_t*6.4 + j*PI/4))
+		angle += billow*absf(d.y)
+		var lateral := maxf(0.0, (l.x if d.x > 0 else -r.x) - 0.12) * d.x * absf(d.x)
+		lateral += billow*d.x
+		var hinge := Vector3(0, 0.052, side * (0.046 if _festival else 0.053))
+		var basis := Basis(Vector3.BACK, lateral*(1.0-weight)) * Basis(Vector3.RIGHT, -side*angle*(1.0-weight))
+		sk.set_bone_pose(_bones[j], Transform3D(basis, hinge - basis*hinge))

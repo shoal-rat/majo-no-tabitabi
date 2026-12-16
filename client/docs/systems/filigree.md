@@ -85,8 +85,11 @@ weights from the 128 pleat intervals. Boots blend from foot to shin through the 
 The two organza layers share their first two rows of weights, with at least 3.5 mm of
 projected allowance at paired sample points in the rest pose.
 
-`actors/lap_drape.gd` gives the three skirts separate child bones for the pleats.
-On foot they follow the leg and cloth chains. During side-saddle flight the front
+`actors/lap_drape.gd` gives the three skirts 16 supports under the waistband.
+On foot, the hem and lace share neighbouring supports. The final knee directions
+in pelvis space open only the necessary sectors. Gravity lets the folds settle
+and relative air adds a small travelling ripple. Teleporting resets the lag.
+During side-saddle flight the front
 opens over the lap and follows the pelvis, while the cloak remains free to trail
 behind the seat. The rear panel rises by up to 30 mm and moves up to 40 mm across
 the shaft to clear the bracing wrist. The seat shape and the raised trim fade in

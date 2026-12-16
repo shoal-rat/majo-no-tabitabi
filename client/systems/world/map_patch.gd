@@ -67,7 +67,8 @@ func load_data() -> bool:
 	return true
 
 
-func register_region(label: String, i0: int, j0: int, nx: int, nz: int, d: PackedFloat32Array, fine := false) -> void:
+func register_region(label: String, i0: int, j0: int, nx: int, nz: int, d: PackedFloat32Array, fine := false,
+		keep_silhouette := true) -> void:
 	var row := {"name": label, "i0": i0, "j0": j0, "nx": nx, "nz": nz, "d": d}
 	_all.append(row)
 	if not fine:
@@ -75,7 +76,7 @@ func register_region(label: String, i0: int, j0: int, nx: int, nz: int, d: Packe
 	for cj in range(floori(j0 / 128.0), floori((j0 + nz - 1) / 128.0) + 1):
 		for ci in range(floori(i0 / 128.0), floori((i0 + nx - 1) / 128.0) + 1):
 			mark_tile(ci, cj)
-			if fine:
+			if fine and keep_silhouette:
 				lod_tiles[Vector2i(ci, cj)] = true
 
 
@@ -114,6 +115,7 @@ func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
 	_summit(h,n)
 	streams.build(self, h, n)
 	_skerry(h, n)
+	roads.grade_banks(self, h, n)
 
 
 ## The data texture's height channel (r of RGBAH, texel centres at -HALF + (i + 0.5) * 2: the mean of the four grid
@@ -143,7 +145,10 @@ func _skerry(h: PackedFloat32Array, n: int) -> void:
 			var a := atan2(z, x)
 			var r := Vector2(x, z * 1.13).length() + 1.7 * sin(a * 5.0) + 1.03 * cos(a * 9.0)
 			var k := (j0 + j) * n + i0 + i
-			var beach := 11.4 - 10.1 * smoothstep(5.5, 23.0, r) + 0.58 * sin(x * 0.54) * sin(z * 0.45)
+			# Bed the lighthouse in the rock. Keep the undulating strand, but
+			# leave a small, truly level footing beneath the entry and steps.
+			var rough := 11.4 - 10.1 * smoothstep(5.5, 23.0, r) + 0.58 * sin(x * 0.54) * sin(z * 0.45)
+			var beach := lerpf(11.4, rough, smoothstep(5.24, 9.16, Vector2(x, z).length()))
 			var y := lerpf(beach, h[k], smoothstep(23.0, 39.0, r))
 			d[j * SIDE + i] = maxf(0, y - h[k])
 			h[k] += d[j * SIDE + i]
@@ -228,7 +233,8 @@ func drops_at(x: float, z: float, W) -> bool:
 	return (W.ground_normal(x, z) as Vector3).y < 0.8
 
 
-func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> PackedFloat32Array:
+func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false,
+		ids := PackedInt32Array()) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(buf.size())
 	var n := 0
@@ -236,6 +242,11 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> Pa
 		var o := i * stride
 		var x := buf[o + 3]
 		var z := buf[o + 11]
+		if not ids.is_empty():
+			# The collider JSON stores millimetres. Resolve steep-slope
+			# thresholds at that same sample even on a ridge boundary.
+			x = snappedf(x, 0.001)
+			z = snappedf(z, 0.001)
 		if flora and (W.districts.cleared(x, z) or streams.submerged(x, z) or roads.cleared(x, z)):
 			continue
 		var dd := delta_at(x, z)
@@ -244,7 +255,11 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false) -> Pa
 		for k in stride:
 			out[n + k] = buf[o + k]
 		out[n + 7] += dd
+		if not ids.is_empty():
+			ids[n / stride] = ids[i]
 		n += stride
+	if not ids.is_empty():
+		ids.resize(n / stride)
 	out.resize(n)
 	return out
 

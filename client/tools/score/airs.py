@@ -46,7 +46,7 @@ def title():
 
 def home():
     # The last bar of each verse is for the other side of the kitchen table.
-    s = Piece("home", 84, 6, space=0.17, room=1.72, lufs=-19.8)
+    s = Piece("home", 84, 6, space=0.204, room=1.86, lufs=-19.8, overlay="home_lane", delta=4.8)
     s.movement("C C/E F6 G Am C/E D9 Gs", rubato=0.065)
     s.line(0, "piano", ". G2 d e d|c2 G E2 D|C2 A, C E G|D3 . D E|A3 B c G|E2 G E2 C|D2 E F A c|B3 G2", 0.73)
     s.figure(0, 8, "harp", "0.12.. 01.32. 0..123 0.1.2.", 0.49, 2.4)
@@ -64,6 +64,30 @@ def home():
     s.roll(24, 11, "harp", 0.46, pattern=(0, 1, 3))
     s.bow(24, 6, 0.29, upper=False)
     s.line(30, "vibe", ".2 C . G|D2 .2 D|E2", 0.32, 1)
+
+    # A quiet extra verse indoors. The answer can come from the street
+    # at any point in the same bar if she opens the door and heads out.
+    s.movement("F9 C/E D9 G Am9 Fm6 C/G Gs C6", rubato=0.077, stretch=1.06)
+    # Leave a single seven-note bar for the bell. Keep the end of the
+    # recording off the first 47 samples of a LAME frame (extra padding).
+    s.movement("-", beats=7, stretch=1.065)
+    s.line(36, "vc", ". C A2 G A|G3 . E2|F3 A2 G|B,3 D2|C2 E B2 A|Ab2 G F D2|E5|D3 . C2|C4", 0.615, -1)
+    s.line(36, "piano", ".3 G A c|B2 . G E2|.2 D E F2|G3|.3 E2 G|F4|E2 . C D2|. G,2 D2|C3~", 0.475)
+    s.roll(36, 9, "harp", 0.31, pattern=(0, 1, 2))
+
+    # From the market, a little jig underneath the parlour theme.
+    s.figure(0, 8, "bass", "0..1.. 0..... 0..1.2 0...1.", 0.43, 1.48, 1)
+    s.figure(0, 24, "pizz", "..2.3. .3..4. .2..34 ..3..4", 0.39, 1.23, 1)
+    s.line(0, "flute", ".3 E2 C|.2 D E G2|A2 . G2 E|G3 . G2|A c2 B c2|G2 . C2|F3 . D2|D3", 0.519, layer=1)
+    s.line(8, "vln", "E4 D2|B,3 D2|E3 . G2|D5|C3 . A2|G3 E2|F2 A G F2|D4", 0.42, layer=1)
+    s.line(16, "vibe", ".3 A2|. G2 E2||A2 C3|.3 D2||G2 . D2|C2", 0.31, 1, 1)
+    s.rhythm(8, 16, "leaf", "4..3.2 4.12.. ..2... 3.14..", 0.2, 1)
+    s.line(24, "reed", "E3 A2|D3 . C2|B, D2 G2|C3 G,2|A,3 C3|D4|. E3|G4", 0.57, layer=1)
+    s.figure(24, 11, "pizz", ".3.4.. ..3.4. .3...4 .2.3..", 0.371, 1.5, 1)
+    s.line(32, "flute", ". G2 E G2|c2 G2 A2|G4~", 0.58, layer=1)
+    s.figure(36, 9, "pizz", "..2.3. ..42.. .2.34. ....4.", 0.44, 1.36, 1)
+    s.line(36, "whistle", "A3 . B c|G3 c B G|A2 . F D2|D4|G2 A c B2|Ab3 . F2|G2 c2 G2|F3 D2|E4~", 0.49, layer=1)
+    s.line(39, "bell", ".2 G2~|||.3 E2|D2~|C3~", 0.237, 1, 1)
     return s
 
 
@@ -280,6 +304,49 @@ def lake():
     return s
 
 
+def tide():
+    # A hand on the shore bell. The little break at the end of a phrase
+    # is the missing reply. Both shores count the same uneven bars.
+    s = Piece("tide", 81, 6, 0.329, 3.32, -20.7, "tide_reply", 2.8)
+    s.movement("Dm C/E F9 C/G Bb9 F/A Gs A7 Dm C/E F9 Am Bb9 C9 Ds2 -", (6, 6, 6, 5), rubato=0.052)
+    s.line(0, "piano", ". D3 A, C|E2 D C2~|. A3 G E|G3~|. F2 A c2|A3 F2 D|C2 . D3|C#2~", 0.63)
+    s.line(0, "vibe", ".3 A2~|.3 G2~|||.3 D3|||.2 E2", 0.35, 1)
+    s.figure(0, 15, "harp", "0..31. 1..4.2 0.21.. 1...3 0.1.3. 1..2.. 0.1..2 0..3.", 0.415, 2.65)
+    s.line(7, "reed", ".3 E~ A|F3 E D2|C2 . G2 E|A3 G2 c|B2 A3|F2 . C D2|E G3 C2|D4", 0.735)
+    s.line(8, "piano", "D2 .2 A,2||F2 . C2|E2~|. F A c3|G4 E2|A,5", 0.49)
+    s.line(4, "vc", "Bb,5|A,3 . C2|D5|E2~", 0.34, -1)
+
+    # In the middle the two motifs share a bar. A horn answers the
+    # clarinet across the channel while the bow falls behind the beat.
+    s.movement("Bb9 F/A Gm C7 F9 C/E Dm C9 Bb9 Am Gm Dm/F Bb9 C9 As A7", rubato=0.041)
+    s.line(16, "vc", "D2 F c2~ A|A4 . F|G2 A Bb3|G3 . G E|F2 A e2 d|c3 G3|D2 F A . c|G3", 0.66, -1)
+    s.line(16, "piano", ".3 F2 A|C3~|.3 D2 Bb,|E3 . G2|A3 . C2|E3~|.3 A2 F|E4 . G", 0.51)
+    s.figure(16, 16, "harp", "0.124. 1.32.4 0..12. 0.31..", 0.438, 2.15)
+    s.line(24, "reed", "F2 D F . A|E3 C2 A,|Bb, D G2 A G|F3 . A,2|D3 F2 C|G2 E G2 B|A2 D E2 A|C#3", 0.76)
+    s.line(24, "piano", ". D2 F3|C2 . E3|. D3||.3 Bb,2 D|C3 .2 G,|A,4 D2|E3~", 0.46)
+    s.line(29, "vibe", ".3 G2|.3 A2|.3 C#2~", 0.28, 1)
+    s.movement("Dm C/E F9 C/G Bb9 F/A Ds2 -", (6, 6, 6, 5), rubato=0.095, stretch=1.07)
+    s.line(32, "piano", ". D3 A, C|E2 D C2|. A3 G E|G2 . C2|D2 F Bb2 A|F2 C A,2|D4", 0.602)
+    s.roll(32, 7, "harp", 0.365, pattern=(0, 1, 3))
+    s.line(32, "vibe", ".3 A3|||.2 G2~||. D2~", 0.335, 1)
+
+    # After the ascent the answer crosses the missing fifth. A high
+    # flute line, a quieter lower string, two glints on the lantern glass.
+    s.line(0, "flute", "A2 d3 e|c2 G2 . E|F2 A c3~|B2 G2|d3 c A2|c2 A G F2|G2 d e2 d|c#3", 0.77, layer=1)
+    s.line(7, "flute", ".3 E~ G~|A3 d3|c3 . G2|A2 e d2 c|A4", 0.68, layer=1)
+    s.line(12, "vln", "d2 c A2 F|G3 c2 B|A2 E D2~", 0.62, layer=1)
+    s.figure(0, 15, "pizz", "...4.. ..3..4 ...5.. ..4..", 0.413, 1.52, 1)
+    s.line(4, "bell", "D2~||||A,2~|||.3 C2~", 0.277, 1, 1)
+    s.bow(8, 7, 0.268, 1, upper=False)
+    s.line(16, "horn", "Bb,5|C4 A,2|G,3 D3|E3 C2|A,3 C3|B,3 G,2|A,3 D3|E4", 0.49, layer=1)
+    s.line(16, "flute", ".3 A c d|c3 A3|Bb2 d3 c|G5|. c2 e2 d|c2 B G3|A3 . F2|G4", 0.72, layer=1)
+    s.line(24, "vln", "d3 . c A|c3 B2 A|G2 Bb d3|c2 A F2 A|d3 e d c|e3 G2 A|d3 . A2|c#2", 0.71, layer=1)
+    s.bow(24, 8, 0.284, 1, upper=False)
+    s.line(32, "flute", "A2 d3 e|c2 G3 E|F A c3 A|G3|. F A d3|c3 A2 F|E2 D3~", 0.68, layer=1)
+    s.line(32, "vibe", ".3 D2||. A2~|||.2 C2|D3", 0.394, 1, 1)
+    return s
+
+
 def ridge():
     s = Piece("ridge", 67, 8, 0.46, 4.0, -21.0)
     s.movement("Ds2 - G/D - D9 - Bb9 - F/A C9 G/D - Ds2 - -", rubato=0.132)
@@ -372,12 +439,24 @@ def flight():
     )
     s.bow(36, 8, 0.4)
     s.figure(36, 8, "piano", "0124.3.124.3 0.123.4.32.1", 0.52, 2.52)
-    for i, n in [(0, 28), (32, 12)]:
-        s.figure(i, n, "low", "0..1..0.10.. 0..1.20..1.0", 0.66, 0.88, 1)
-        s.figure(i, n, "bow", ".232.432.423 232.34.234.3", 0.49, 0.84, 1)
-        s.rhythm(i, n, "drum", "8.....6..3.. 8..3..6....3", 0.67, 1)
-        s.rhythm(i, n, "leaf", "825542735542 725432635652", 0.46, 1)
-        s.rhythm(i, n, "tamb", "...4.....6.. ...4.2...5..", 0.39, 1)
+    # Four surges. The sail is a second orchestration of the same
+    # melody, with an open middle for the rider to hear the wind.
+    s.line(0, "vc", "C4~ .2 E3 D3|C6 .2 C3|E4 .2 A,3 C3|D4", 0.339, -1)
+    s.line(3, "vibe", ".6 D2 G3|G4~||.6 E3~|D3", 0.271, 1)
+    s.line(8, "vln", "A6 E4|E3 G3 C4|D4 F4|D8", 0.372)
+    s.line(20, "reed", "G4 A2 G4|D6 .2 E2 D2|E2 G2 C4|F6 E3|D2 A,2 D4|D6 . C3|D4 . G4|D6", 0.455)
+    for i, n in [(0, 12), (12, 14), (32, 11)]:
+        s.figure(i, n, "low", "0..1..0.10.. 0..1.20..1.0 0..10.1..2.. 0..1..2.....", 0.66, 0.91, 1)
+        s.rhythm(i, n, "drum", "8.....6..3.. 8..3..6....3 7..2..6..4.. 8.....5.....", 0.64, 1)
+        s.rhythm(i, n, "leaf", "825542735542 725432635652 8..4..734..2 73543.62....", 0.395, 1)
+        s.rhythm(i, n, "tamb", "......2..4.. ...4.2...5.. ...4.....3.. ......5.....", 0.28, 1)
+    s.figure(0, 4, "pizz", ".2.3.4..3.2. ...4..3..2..", 0.57, 1.24, 1)
+    s.line(0, "vln", "E3 G3 c4 B2|A6 G3 A3|E4 G2 A3 E3|F3 D3 . G3", 0.49, layer=1)
+    s.figure(4, 8, "bow", "2..3.432.423 .32.34...4.3 2..3.42.343. 2..3..4.....", 0.48, 0.83, 1)
+    s.figure(12, 14, "bow", "2.3.4..3.423 .3.434...2.3 2..4.35.4..3 2..3..4.....", 0.51, 0.85, 1)
+    s.line(26, "vln", "A3 c2 A D4|D6~|||E4 . G4|D3 . G4", 0.366, layer=1)
+    s.figure(32, 11, "bow", ".234.2.3.54. 2..3.423..4. 2..3..4..3.2 .34..2.3.234", 0.48, 0.86, 1)
+    s.line(42, "horn", "D6 G4|G9", 0.54, layer=1)
     s.line(3, "horn", "D6 G6|E6 G4|D6 B,6|C6 E6|B,9|C6 D2 E4|C9|A,3 C3 D6|G6", 0.58, layer=1)
     s.line(18, "horn", "F4 G4 A4|B6 G4|E6 C6|D6 G4|A6 E4|F6 C4|D6 F4|D6 C6|D9", 0.53, layer=1)
     s.line(36, "vln", "B6 G4|A6 F#4|G4 A2 B6|E8|E3 G3 A6|A6 F#4|G8|D6", 0.68, layer=1)
@@ -419,9 +498,23 @@ def battle():
         "D A c d . c A F|E C G . c2 B G|A G E C D F G A|B4 . D G B|G#3 A B2 F D|C2 E A c2 B A|G F E C A, C D F|E2 G# B d3",
         0.85,
     )
-    s.figure(0, 40, "bow", "234.32.3 2.343.42 432.32.4 2..34323", 0.59, 0.82, 1)
-    s.rhythm(0, 40, "snare", "..3.8..3 ..4.8.26 ..3.9..2 ....8436", 0.58, 1)
-    s.rhythm(0, 40, "leaf", "73549456 63437464", 0.37, 1)
+    # A three-note answer to the quick charm. Reserve the high, short
+    # attacks for the phrases between her responses and the long bows.
+    s.line(0, "vc", "A,3 E3 . A,|G,3 . G,2 B,2|A,2 . C3 F2|E4 .2 B,2", 0.49, -1)
+    s.line(4, "vln", ".3 D E F2 A|E3 . C3|C2 A, . E2 F2|E5", 0.553)
+    s.line(8, "vc", "C2 E G3 E2|D4 .3 G,|A,3 C4|B,3 E3|C4 A,3|G,3 . D4|A,3 B,2 E3|E4", 0.5, -1)
+    s.line(24, "flute", ".4 A B c2|B3 . E2 G2|A3 . c3|B2 . E4", 0.46)
+    for i in (0, 24):
+        s.figure(i, 8, "bow", "23.43..3 2.343.42 4.2.3..4 2..34...", 0.54, 0.8, 1)
+        s.rhythm(i, 8, "snare", "..3.8..3 ..4.8.26 ..3.9..2 ....6...", 0.432, 1)
+        s.rhythm(i, 8, "leaf", "73549456 63437464 7..53.64 ..43.6..", 0.35, 1)
+    s.figure(8, 8, "bow", "2..43.23 2..343.2 32.4.3.4 2..32...", 0.582, 0.85, 1)
+    s.line(8, "oboe", ".3 C2 D E2|D4 . G2|E2 C3 . A,2|B,3 . E3|A3 . C3|D2 E G3 B,2|A,3 . B,2 D2|E5", 0.55, layer=1)
+    s.figure(16, 8, "pizz", ".23..3.2 2..3..2. .23..4.3 ...3..4.", 0.64, 1.15, 1)
+    s.rhythm(20, 4, "skin", "7..5..6. 8..3.4.2 82.4..6. 82.4.678", 0.65, 1)
+    s.figure(32, 8, "bow", "234.32.3 2.343.42 432.32.4 2..34323", 0.56, 0.8, 1)
+    s.rhythm(32, 8, "snare", "3...8..3 .4.37.26 ..5.8..3 3..68436", 0.47, 1)
+    s.rhythm(32, 8, "leaf", "72547456 53427464", 0.32, 1)
     s.line(0, "horn", "E3 A,3 C2|D4 . G,3|A,3 C3 F2|E5|D3 F3|E4 C4|F3 G2 A3|G#4", 0.62, layer=1)
     s.bow(8, 8, 0.36, 1)
     s.line(16, "vln", "A4 F4|G4 B4|c5 B3|A6|F#3 A3 B2|G5|A3 G3 F2|E6", 0.75, layer=1)
@@ -614,6 +707,7 @@ def book():
         flowers(),
         ash(),
         lake(),
+        tide(),
         ridge(),
         eclipse(),
         pages(),

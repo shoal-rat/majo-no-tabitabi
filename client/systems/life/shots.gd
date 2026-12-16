@@ -130,13 +130,12 @@ func _bake_actor(id: String, path: String, clips: Dictionary) -> Dictionary:
 	if not ResourceLoader.exists(path):
 		return {}
 	var m: Node3D = (load(path) as PackedScene).instantiate()
+	preload("res://actors/rest_fit.gd").apply(m, id)
 	add_child(m)
 	var skel: Skeleton3D = m.find_child("Skeleton3D", true, false)
 	var ap := AnimationPlayer.new()
 	m.add_child(ap)
-	ap.root_node = NodePath("..")
-	var lib := ClipLib.library_for(id, skel, str(m.get_path_to(skel)), Actor.clips())
-	ap.add_animation_library("", lib)
+	ClipLib.attach(id, skel, ap, Actor.clips())
 	var b := Vat.bake(m, ap, clips)
 	m.queue_free()
 	return b

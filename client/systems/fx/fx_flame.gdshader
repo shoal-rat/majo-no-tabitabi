@@ -17,6 +17,7 @@ global uniform vec4 mv_sky;      // x night
 global uniform vec3 mv_hemi_sky;
 global uniform vec3 mv_sun_col;
 varying vec4 v_d;      // strength (heat), seed, layer, near fade
+varying vec3 v_flow;   // grass / burst, transverse fold, normalized size
 varying vec4 v_x;      // kind (0 tongue, 10 ember, 11 smoke, 12 glow), loop phase, card uv
 
 float h11(float n) { return fract(sin(n * 127.1 + 0.37) * 43758.5453); }
@@ -85,6 +86,7 @@ void vertex() {
 	bool spark = kind > 9.5 && !gas;
 	bool shape = gas ? piece == 0.0 : (spark ? piece == 4.0 : piece > 0.5 && piece < 3.5);
 	v_d = vec4(0.0);
+	v_flow = vec3(0.0);
 	v_x = vec4(0.0);
 	if (!shape || heat <= 0.001) {
 		VERTEX = vec3(0.0, 0.0, 10.0);
@@ -100,7 +102,9 @@ void vertex() {
 		float sz = length(MODEL_MATRIX[0].xyz);
 		// Layers 5..7 are open grass. Keep hearths and spell flames separate.
 		bool grass = kind > 4.5;
+		bool burst = kind < -.5;
 		float layer = kind > 0.5 ? kind - (grass ? 5.0 : 1.0) : floor(h11(seed * 7.31) * 2.999);
+		if (burst) { layer = -2.0-kind; }
 		// A negative aspect selects a domestic grate. It is sheltered
 		// from the travelling wind and constrained by the irons in Z.
 		bool enclosed = INSTANCE_CUSTOM.w < 0.0;
@@ -117,6 +121,18 @@ void vertex() {
 		float radius = (0.75 - 0.32 * wing) * (1.0 + 0.19 * sin(phase - 8.5 * y));
 		vec2 whorl = vec2(sin(phase - 5.3 * y), cos(t * 3.6 - y * 4.2 + piece));
 		vec2 offset = whorl * (0.032 + 0.12 * y) * y + side * wing * (0.145 + 0.22 * y);
+		if (grass || burst) {
+			float pulse = .5+.5*sin(phase*1.27 - y*7.1 + 1.24*sin(phase*.47 + 2.7*piece));
+			float draw = (1.-.53*wing)*y;
+			radius *= mix(.64,1.05,pulse) * (1.-.14*draw);
+			float gust = .5+.5*sin(phase*1.27 + 1.24*sin(phase*.47 + 2.7*piece));
+			lift *= burst ? .77+.12*gust : .84+.21*gust+.10*wing;
+			vec2 carry = vec2(cos(seed*39.),sin(seed*39.));
+			offset += (carry * sin(phase-8.*y) + side*.53) * (.17+.09*wing)*y;
+			offset += .087*whorl*draw + side*wing*y*y*.115;
+			// A vertex on the far face still contributes the base light.
+			v_flow = vec3(grass?1.:2.,dot(VERTEX.xz,carry)*1.58,sz);
+		}
 		vec3 wp = o + vec3(0.0, lift * y * h, 0.0);
 		wp.xz += (VERTEX.xz * radius + offset) * w;
 		vec2 lean = mv_wind.xy * (0.4 + mv_wind.z) * 0.22 * h;
@@ -132,7 +148,7 @@ void vertex() {
 		float fade = smoothstep(0.04, max(0.16, h * 0.55), length(eye));
 		VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 		if (grass) {
-			fade *= mix(0.04, 0.79, smoothstep(1.0, 5.8, length(eye)));
+			fade *= mix(0.025, 0.94, smoothstep(1.05, 5.2, length(eye)));
 			fade *= 1.0 - 0.27 * smoothstep(0.40, 0.92, y);
 		}
 		v_d = vec4(heat, seed, layer, fade);
@@ -193,6 +209,37 @@ void fragment() {
 			ALBEDO = col * a;
 			ALPHA = a;
 		}
+	} else if (v_flow.x > .5) {
+		// Hot gases spiral up from a narrow, pale root, leaving ragged
+		// red outer edges. The advancing sheet breaks up first.
+		float x = v_flow.y;
+		float y = v_x.y;
+		float flame = v_x.z;
+		float ph = seed*23. + now*6.4 - y*10.1 + x*6.3;
+		float fold = .16*v_x.w + .09*sin(ph + 1.2*sin(ph*.59 + 3.8*y));
+		float wing = v_x.x;
+		float layer = v_d.z;
+		float eddy = .5+.5*cos(ph*.71 - x*3.2 + sin(1.33*ph));
+		float envelope = y - fold*.94 - .19*flame + wing*.05;
+		float core = smoothstep(.47,.69,flame) * (1.-smoothstep(.15,.43,envelope));
+		float bright = 1.-smoothstep(.15,.57,envelope);
+		vec3 red = mix(vec3(.71,.012,.017),vec3(1.4,.116,.002),1.-smoothstep(.32,.68,envelope));
+		vec3 col = mix(red,vec3(1.87,.42,.009),bright);
+		col = mix(col,vec3(2.26,.94,.11),core * (.44+.48*eddy));
+		col += vec3(.34,.11,.008)*smoothstep(.76,.92,eddy)*bright;
+		float fringe = 1.-smoothstep(.57,.84,envelope+.12*cos(3.21*ph));
+		float holes = smoothstep(.09,.84,y)*smoothstep(.36,.93,.8*eddy+.2*(1.-flame));
+		float alpha = clamp(heat*1.15,0.,1.) * v_d.w * (.56 + .23*flame);
+		alpha *= smoothstep(.0,.13,y)*fringe*(1.-.82*holes);
+		alpha *= .86+.07*layer;
+		if (v_flow.x > 1.5) {
+			// The larger centre of a blast rises and tears open early,
+			// so the target shows through the lower half on recovery.
+			alpha *= (.92-.31*smoothstep(1.5,5.,v_flow.z));
+			alpha *= 1.-smoothstep(.84,1.,y);
+		}
+		ALBEDO = col*alpha*(.92-.22*mv_sky.x);
+		ALPHA = alpha;
 	} else {
 		// A cool rim and a white-gold seam inside a hot, folded surface.
 		float y = v_x.y;

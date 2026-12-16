@@ -66,6 +66,17 @@ func face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, kind := BA
 	_tri.append_array(PackedInt32Array([i, i + 2, i + 1, i, i + 3, i + 2]))
 
 
+## A band with a soft transition across its width. AB and CD are the edges.
+func gradient(a: Vector3, b: Vector3, c: Vector3, d: Vector3, inner: Color, outer: Color, kind := BASE) -> void:
+	var n := (b - a).cross(d - a).normalized()
+	var i := _p.size()
+	point(a, n, inner, kind, 0.0)
+	point(b, n, inner, kind, 0.0)
+	point(c, n, outer, kind, 0.0)
+	point(d, n, outer, kind, 0.0)
+	_tri.append_array(PackedInt32Array([i, i + 2, i + 1, i, i + 3, i + 2]))
+
+
 func block(p: Vector3, size: Vector3, col: Color, frame := Basis.IDENTITY, kind := BASE, v := 0.0) -> void:
 	var basis := frame.scaled_local(size * 0.5)
 	for k in 3:

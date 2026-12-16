@@ -67,7 +67,14 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
 - Colliders on physics layer 1. Metadata read by the climb probe and footsteps:
   `climb = false` (never climbable: roofs, thin trunks), `climb = "ladder"`, `eave = true` (hang under the top
   instead of mantling), `surface = "stone" | "wood" | …`, `terrain = true` (or a body named `terrain`).
-  Cylinders thinner than 0.9 m radius are not climbable.
+  Cylinders thinner than 0.9 m radius are not climbable. On the final 1.5 m of a drop with no movement input or horizontal momentum, facing a wall no longer catches it. Steering in still catches it, as do upward jumps and long falls. Tests pair the two approaches on the same arena wall.
+
+The 0.55 m walking step limit uses the height at the point of contact.
+On the rounded cap that can be several centimetres above the feet.
+The run into the bookshop in `test_inn_lane.gd` used to step an effective
+0.71 m onto the books and catch the wall behind them. A deliberate jump
+can still reach the top. `test_movement_cues.gd` checks ordinary stairs in
+both directions.
 
 ### Mounted clearance
 
@@ -89,7 +96,7 @@ also sweep into overhangs. The hair and coat still have their own spring contact
 - Mode: the title flow (`ui.show_title`, called by the story) moves `G.mode` from boot to play. With no ui system, or
   with `--play`, she starts straight in play.
 
-Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed}`, `player:step {surface, …}`,
+Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed}`, `player:step {surface, speed, left}`,
 `player:dodge {dir, air}`, `player:glide {on}`, `player:climb {on, kind?, how?, why?}`, `player:mantle {from, rise}`,
 `player:eave {col}`, `player:slide {on}`, `player:dive {speed, from}`, `player:stroke`, `player:swim_wake {pos, …}`,
 `player:splash {pos, power}`, `player:drowned`, `player:stamina {winded}`, `player:damaged {amount, element, …}`,
@@ -102,6 +109,15 @@ Optional hooks the player calls when the systems exist: `fx.burst(kind, at, opts
 `ui.toast(key)`, `save.flags() / get_value / set_value / setting / upgrade / ability`,
 `combat.lock_target {pos, height, dead}`, `G.sys("sky")` (else the arena adds plain lighting).
 
+### Low passes and overhangs
+
+Holding boost, forward and descend follows the land instead of starting the automatic brake.
+Release boost to settle, or use the broom toggle near the ground to commit to landing.
+Exhaustion and the deep-water dive still take priority. If a climb hits a ceiling, a short
+wall probe distinguishes a lip with clear space outside from a continuous roof. The broom can
+back out of a lip only while rising. Normal swept movement still checks the head, feet, nose
+and bristles. Releasing climb cancels the assist immediately.
+
 ## Camera — `G.sys("camera")`
 
 `yaw`, `pitch`, `dist`, `forward`; `fov_kick(k)`, `snap()`, `set_behind(player_yaw)`,
@@ -111,16 +127,41 @@ In free broom chase over water the shoulder drops by up to 1.05 m and the boom e
 This leaves room for the reflected hat without changing the steering pitch. The adjustment releases
 between 1.55 and 4.5 m, for steep views, targets and cinematics. Lens clearance uses the local pool level.
 
+In a free orbit on foot, a high look brings the camera up beside the shoulder. Sweep the arm
+along the shallower path first, then construct the view along the original aim. On level ground
+the lens stays at least 0.7 m high. A shortened arm against a wall can still fade the entire rig.
+On a clear flank the upper body and the rim light stay solid even from a metre away. The free
+look, zoom and spell ray stay live throughout. Flight and an active lock keep their own framing.
+
 The world streams around this camera, and `snap()` takes effect on the camera's next frame.
 A 0.24 m lens sphere sweeps from the head to the shoulder and then to the desired distance against layer 1.
-Recovery is gradual (2.6/s, 4/s on the broom). A final sweep starts inside the actual capsule so pivot lag,
+Recovery is gradual (2.6/s, 4/s on the broom). After a close squeeze on foot, recover the first
+two metres more quickly (up to 9.4/s) so she can see herself step away. In a free orbit, if
+a column or a doorpost forces the arm below 1.47 m, test a sideways step to either shoulder.
+Check both swept legs, the face, the chest and the width of the brim before accepting the view.
+Keep a small preference for the current side while moving. Leave aim, lock, dialogue and flight alone.
+A final sweep starts inside the actual capsule so pivot lag,
 the floor clamp and shake cannot push the eye past a close wall. There is no minimum pull-in distance.
+On foot, when a parapet catches that sweep but leaves the shoulder clear, verify both the
+way up to eye height and the full route from there to the camera. A wall still cuts the view short.
+In a free broom orbit just below a roof, a second sweep from lower in the capsule keeps
+the desired eye if the lip only grazes the head sweep. For a deep overhang a clear shot
+under it can replace the collapsed arm, releasing back to the requested pitch over 0.38 s.
 Spell aiming starts at the safe unshaken position. Scripted shots keep their authored eye.
 The floor under the lens is the camera's own ray (+0.35 m). What has no collider (tree crowns, foliage cards, small
 props, a passer-by) thins out by an ordered dither near the lens: the `mv_near` shader global (x on, reaches 1.5 m
 flora and the flower sea's heads, stems and petals, 0.6 m world toon, 0.45 m cel) while this follow camera frames her.
 Rigs (trailer takes), cinematics and `track` get the lens-only reaches (0.55 m flora, 0.35 m solids, 0.3 m cel): their
 foreground framing stays, a crown, a door jamb or her hat brim the lens is inside goes. Off for the free camera.
+If the arm collapses against a wall, the far brim may still be more than 45 cm from the lens.
+Both cel and ink use the same noise and fade the rig as a whole between 1.64 and 0.90 m
+from the head. The follow focus identifies the rig by its root. The camera keeps its
+usual layers so the planar reflection and shadows survive. The folding wand, summoning glint
+and apprentice's three bellflowers opt into the same fade even though their origins are on moving
+bones. If the chase lens is behind a nearby actor, the foreground cel fade reaches 1.31 m.
+In conversation a negative follow radius selects a speaker or a wider pair. The meadow lowers
+whole stems from their roots in a narrow corridor in front of them. Branches and flower heads
+open around the line of sight. Ordinary rigs, mirrors and the free camera keep their own framing.
 Web numbers: pivot 1.42 / 1.25 broom / 0.55 swim; distance 5.2 foot, 5.6 air or swim, 6.6 glide,
 4.55 + 2.8·drive − 0.55·skim on the broom, 3.4 aiming, +1.4 locked on; FOV 60 + 13·drive (+2 sprinting) + kick.
 
@@ -152,32 +193,70 @@ A failure, denial, 30 s consent timeout or 2.6 s without video after startup dis
 Ordinary bindings remain available.
 
 Raise the right hand beside the shoulder, palm forward. Show the palm for 165 ms, close it for
-85 ms or more and reopen it to release the selected element. Each transition requires at least
-three fresh samples. A level-one spell fires on reopening. Without a selected element the same
+85 ms or more and reopen it to release the selected element. A closing fist can complete the
+165–250 ms arming interval if at least two consecutive palm observations span 75 ms or more
+and the final gap is at most 125 ms. After selecting an element or finishing a point with a
+target still locked, a 110–250 ms transition can use a palm span of at least 50 ms and a final
+gap of at most 90 ms. Both the fist and reopening still require three fresh samples each. A level-one spell fires on reopening. Without a selected element the same
 sequence taps the basic attack. A level-two element uses normal charging, including the 0.9 s
 threshold and the sustained sun beam. After arming, hold a V for 270 ms to repeat basic attacks.
+A deliberate V during a charge cancels it first, including its practice power bonus. A momentary
+unclear frame stops repetition immediately. Holding a fresh V can start it again if the hand
+remained visible and the interruption stayed below 250 ms. On Web, touching the two fingers of an
+active V stops fire immediately. While the pair stays visible, reopening within 800 ms can start
+a new 270 ms V hold. A different gesture, ambiguity or hand loss cancels that opportunity.
+Losing the hand disarms the session.
 Movement, element selection and target lock retain their existing bindings.
 
 An extended index can start either interaction below without arming a cast. The initial pose
-chooses the interaction. Once it starts, either index shape can steer the pointer. Lower the hand
-or show the palm before the next selection. A continuing point confirms only once.
+chooses the interaction. Once it starts, either index shape can steer the pointer. After selecting
+an element, move at least 16% of the guide width away from the confirmation point and point
+forward for 225 ms across at least three new samples to start aiming. Target dwell starts from
+zero. A continuing point confirms only once. Lower the hand or show the palm to start over.
 
-- Raise the index vertically for 235 ms. The fingertip at that moment becomes the wheel centre.
-  Move it by at least 8.2% of the guide width towards one of eight sectors. Once highlighted, a sector
-  stays active down to 5.8% displacement and up to 0.51 radians from its centre. Only the displayed
+- Raise the index vertically for 225 ms. The fingertip at that moment becomes the wheel centre.
+  Move it by at least 6.6% of the guide width towards one of eight sectors. Once highlighted, a sector
+  stays active down to 4.6% displacement and up to 0.51 radians from its centre. Only the displayed
   star eases towards the icon. Dwell for 390 ms over a learned element to select it.
   Lowering the hand closes the wheel without changing the element.
-- Point forward for 145 ms with the fingertip visible at a slight angle. The star maps mirrored
-  guide coordinates to the viewport. It uses a 52% by 46% area around (0.50, 0.38) in the guide.
+- Point forward for 105 ms with the fingertip visible at a slight angle. When the measured palm
+  radius exceeds 12% of the guide width, allow 165 ms for the fingertip to settle before using
+  its height. The mirror marks it immediately. The star maps mirrored
+  guide coordinates to the viewport. The active area is 38% by 34% around (0.50, 0.38).
+  On Web the active area expands smoothly to 56% square as palm radius moves from 12% to
+  16% of guide width. For a close hand, the initial fingertip height within 32–64% of the guide
+  sets the horizon. In practice the horizon follows the row of disks at 40% of screen height.
+  The camera samples hand size once on entry. If a close hand starts just above eye level,
+  its resting height can follow the finger down towards that line during the first 120 ms,
+  by at most 5% of the guide width. This runs alongside normal pointing.
+  Raising a low hand gradually gives back vertical travel. At the rim the active area slides
+  to absorb overtravel. The mirror keeps showing the actual tip.
   This is a two-dimensional cursor. A single camera cannot recover depth or a hidden fingertip.
-  Dwell for 420 ms on a [visible target](combat.md#read) to lock it or switch directly to it.
-  An offset greater than 4.4% of the screen height beyond its projected body gets a 520 ms dwell
+  Dwell for 315 ms on a [visible target](combat.md#read) to lock it or switch directly to it.
+  An offset greater than 4.4% of the screen height beyond its projected body gets a 415 ms dwell
   when in the assist area. The duration is chosen once per candidate. To release an existing lock,
-  point again inside the direct area. An offset guess, a tie or a fast sweep cannot unlock it.
+  point again inside the direct area for 420 ms. An offset guess, a tie or a fast sweep cannot unlock it.
+
+Forward pointing uses a short-lived eye-to-finger reference on both platforms. A fast filter
+smooths the eye midpoint. A slower reference follows both the eyes and the fingertip. After
+140 ms of reliable pairs the controller subtracts only the motion common to both, capped at
+8% in normalized screen coordinates. Apparent eye spacing sets the tremor threshold. A large
+jump, a changed scale, a lost pair or a time gap discards the reference. The corrected position
+feeds the same visible-target checks in combat and practice. The displayed cursor and sweep
+test still follow the finger. Past 60% of a dwell the estimate can drop out but cannot grow.
+Unlocking always requires an unassisted direct point. Wheel choice and casting ignore the pair.
+
+Both input modes need three fresh observations to start. The preview marks the fingertip immediately
+and gives feedback while deciding. A [One Euro filter](https://gery.casiez.net/1euro/) adapts to
+finger speed in camera time. Its cutoff is 1.65 Hz plus 13 times the filtered speed in guide widths
+per second. The derivative filter uses 3 Hz. After a gap longer than 250 ms, a new observation
+resets both filters. The wheel uses the filtered displacement from the initial position.
 
 Both confirmations require at least four new observations of the same candidate. Ambiguous
-frames, a different candidate and gaps longer than 250 ms restart the dwell. A single index
-frame while opening a fist is tolerated during a regular charge. Two consecutive index frames
+frames, a different candidate and gaps longer than 250 ms restart the dwell. After three
+steady observations, a single fast sample on the same unambiguous target can pause acquisition
+for up to 75 ms. It earns no time or confirmation. A continued sweep resets progress and
+the exception never applies to unlocking. A single index frame while opening a fist is tolerated during a regular charge. Two consecutive index frames
 cancel the held spell without releasing it. The sustained sun beam stops at the first one.
 
 With an open palm, tip the fingers to either side. A 4° dead zone, 1.65 gain, exponential smoothing
@@ -189,20 +268,35 @@ In the [range](ui.md#spell-practice) the same gesture states drive only the prac
 
 `hand_cast.gd` runs before virtual edges enter the physics tick. It never directly creates a spell.
 Losing the hand, opening the wheel, changing elements, dodging, taking a hit or switching to manual
-controls cancels only the gesture-owned hold. Missing frames or ambiguous poses expire after 250 ms.
-A renderer hitch up to 550 ms can preserve a hold only on a fresh matching pose. If the poll itself
-is over 120 ms late, a closed fist can wait up to 80 ms within this limit for the delayed camera
-callback. The extra wait excludes the sustained sun spell. A changed pose across a gap cannot
-release a spell. The normal mana, cooldown, interruption and targeting rules apply.
+controls cancels only the gesture-owned hold. Ambiguity and missing frames normally expire after
+250 ms. After at least three palm observations in the ready state, Web can start a new fist dwell
+on a delayed frame up to 350 ms later if the [camera](web.md) confirms the hand stayed in place.
+During a confirmed non-sun charge, a missing camera callback can take up to 350 ms
+to deliver the same fist. Opening across a gap longer than 250 ms always cancels.
+A render hitch up to 550 ms can preserve a hold only on a fresh matching pose. When a poll
+arrives over 120 ms late during a confirmed charge, a fresh matching fist can restore the hold
+within 850 ms. This includes up to 180 ms after the late poll for the next video callback.
+An ordinary poll between adjacent camera frames is harmless. Polling without fresh frames
+for 120 ms before the stall or channeling the sun spell disables this extension. A changed
+pose across a gap cannot release a spell. Normal mana, cooldown and interruption rules apply.
 
 The Mac export uses AVFoundation video and Vision hand joints in `Contents/Helpers/MajoHand`.
+On macOS 12 and newer, a fast Vision person mask isolates the foreground before measuring
+hand joints and eye landmarks. A small margin retains fingers. The area outside the mask
+uses a uniform colour sampled from the frame average. The original sensor bounds are
+preserved, and the optional mirror still shows the camera view. A failed segmentation
+request yields an uncertain pose. macOS 11 uses the original full-frame Vision path.
 The wrist and middle two knuckles give roll in aspect-correct pixel coordinates. The parent
 writes one mode byte to the anonymous pipe (1 for gestures only, 2 with mirror, 3 with local
 retouch). The helper replies with an eight-byte header and an optional JPEG up to 240 × 180.
 The header stores pose, degrees plus 90, four normalized bytes for the face centre and size,
 and a little-endian 16-bit image length. Only poses 9 and 10 add two bytes after that header
 and before any JPEG. They encode mirrored guide X and Y in 0–255 and do not count towards
-the JPEG length. Vision supplies a face rectangle only in mode 3. The reader
+the JPEG length. On forward points the helper also looks for one reliable pair of eyes using
+Vision landmarks at up to 320 × 240, independent of the mirror setting. Bit 7 on pose 10
+signals three more bytes before any JPEG for the lens-centred, mirrored eye midpoint and
+horizontal separation, scaled in guide widths. Points without this flag keep the original
+ten-byte header. Vision supplies the preview rectangle only in mode 3. The reader
 retains packet fragments, takes the newest pose and decodes at most one thumbnail per poll.
 Full frames and raw joint positions stay in the helper. Closing the pipe exits the process even
 during a permission prompt. No audio, recording or network is involved. `tools/godot.sh --headless --path . --export-release macOS <output.zip>` builds and
@@ -245,6 +339,14 @@ by bone name (`ClipLib`), an AnimationTree (locomotion BlendSpace1D on the web g
 full-body slots, two upper-body slots filtered to the upper bones), face morphs with blinks, spring bones for the
 `J_Sec_*` chains. `play(state, opts)`, `move(v, back)`, `stop(layer)`, `set_expression(name, w)`, `attach(node, bone)`.
 
+**Sharing motion.** `ClipLib.attach` roots the mixer at its own skeleton. An animation only depends
+on the presence of source bones, any tagged clip copies, and whether it uses the player's posture
+corrections. The current nineteen rigs share two read-only libraries. The mixer, gesture filters,
+blend graph, local playback time, facial expressions and secondary motion stay per actor. The only
+position track is the hips, so Godot's `Skeleton3D.motion_scale` handles height differences. The
+city's direct sampler applies the same scale when combining riding and waving. Changing names
+of ancestor nodes or adding skirt joints has no effect on this mapping. See `test_retarget.gd`.
+
 Spring colliders are the web's (`spring.js` COLLIDERS from `actors.spring`: hips, thighs, shins, chest, arms, head,
 neck, bone-to-bone capsules), and each chain kind feels only its own (`KIND[kind].cols`): coat / skirt the hips, legs
 and shins; sleeves the hips, thighs and chest, never the arms they hang from; tails the hips and thighs; hair the
@@ -273,6 +375,13 @@ along the chain by height (no hem hanging on the second bone above its joint, wh
 The skirt / coat panels sit 9-30 cm out from these leg-hugging chains: what keeps the cloth clear is how the chains
 turn, not where the joints are.
 
+The three pleated skirts have a second pass in `actors/lap_drape.gd` (see
+[filigree](filigree.md)). The short hem follows the actual thighs, independently
+of the long coat. Finish the last spring substep with the post modifiers enabled
+and update the skeleton before a late-process draw. Otherwise the skin may be
+submitted at the penultimate, uncorrected pose. `test_pleats` samples both the
+submitted fold and skinned geometry through starts, straight runs and turns.
+
 **Riding** (`SeatLift`, `systems/player/seat_lift.gd`, twice in the stack): she sits on the shaft with her legs to
 one side, so her skirt and coat can only clear the broom if the hem passes over it on both sides of her seat. Each
 cloth chain gets a role from where it hangs at rest: front of the leg, LAP (follows the thighs); back, UNDER (hangs
@@ -282,6 +391,24 @@ roots over the shaft are lifted 0.07 m over its axis and UNDER / SIDE first bone
 (`seat_drape`) any segment that would pass through the shaft or the twig bundle (the broom mesh's sections plus a
 0.045 m cloth margin) is turned past it to its role's side. The broom sits 12 mm lower than her seated contact
 points (`Broom.SEAT`): the skirt she sits on.
+
+### Preparing clearance
+
+The quick path in `actors/clearance.gd` supplies the 19 × 16 hand grids (free and held),
+upper arm, forearm and cuff radii, hat rim, and names of the panels that actually need cloth
+skinning. It is keyed by actor, fitted surface layout, bone names, hierarchy, local rest
+matrices and skin bind order. Only three models have such panels. The apprentice has distinct
+measurements at Low. Changes to the rig, a missing file or a bad checksum select the live scan.
+Spring response, hand solving and the seat pose still run on the current pose at runtime.
+
+After fitting or reimporting an actor, regenerate from client/ with the same assets as the light
+bake. The check recomputes the data without using it and compares the final skinned positions,
+binds and weights, including reorders that leave bounds and counts unchanged. Both commands are headless.
+
+```sh
+tools/godot.sh --headless --path . -s res://tools/look/bake_clearance.gd -- --nosave --write-clearance
+tools/godot.sh --headless --path . -s res://tools/look/bake_clearance.gd -- --nosave --check-clearance
+```
 
 **Hands off the body and the brim** (`ActorPose`, every actor near the camera, standing or walking): the shared clips
 put hands inside these bodies (Huff's hands on the hips in the coat, her hands crossed in front through each other and
@@ -344,13 +471,43 @@ frame first (the parked off-screen window is occluded on macOS).
 ## Not yet
 
 - Full-speed foot locking and tracking arbitrary scene objects. Dialogue partners and steering use explicit gaze targets.
-- Gait cycles are not phase-locked across the blend space (Godot's sync keeps time, not foot contacts).
+- Background walkers still blend clips in seconds. The player has a separate contact clock on foot.
 - Full-body one-shots may restart on a wardrobe change. Upper one-shots keep their progress.
 - Stamina ring and toasts belong to the UI round; gamepad buttons are not rebindable.
 - The glTF importer reports sparse-accessor size mismatches on some cast models. The two player outfits and Fran
   have vertex checks for all 13 facial shapes. The remaining cast have no equivalent per-shape test.
 
 ## Foot contact, flight and secondary motion
+
+### Stride and sound
+
+`actors/ground_stride.gd` measures displacement after the physics sweep. It
+advances one normalized phase for the hero, including walking backwards
+while aiming. A step crossing starts a surface sound. The camera, reflection
+and spring solver can sample the same phase repeatedly without triggering
+more sounds. No steps accrue against a wall or during a teleport.
+
+The level-ground cadence and stance fractions draw on the
+[measured rhythm of running on different grades](https://doi.org/10.1038/s41598-025-09968-y)
+and [thigh motion at different speeds](https://pmc.ncbi.nlm.nih.gov/articles/PMC7595692/).
+These are animation targets, shortened to fit the legs on our rigs. At 3.9 m/s
+the target is 2.98 steps per second with roughly 200 ms of support per foot.
+Gameplay speed, acceleration and the time when input takes effect are unchanged.
+
+The heel rolls to the toe, the knee flexes early in the return arc and the
+shoulder leads opposite the foot. The travel axis turns with the actor. On
+stairs the physics tick projects the next ankle target for each boot because
+the skeleton between modifier runs contains the uncorrected animation.
+Rendering evaluates the curve again at the player's interpolation fraction.
+Two shoe profiles distinguish the depth under the ankle in the travelling
+and student boots from the two summer rigs. Carry, spell and flight poses
+take precedence over the free arm.
+
+`test_stride` covers the phase in both directions at four tick rates, repeated
+sampling and the soles on a flat Jolt surface. `test_movement_cues` covers
+stairs, pivots, landings and attacks. Use `test_clip` for wardrobe clearance.
+
+### Ground, air and fabric
 
 The [character and motion review](atelier.md) covers the support rays, two-bone pose, relative wind, wall slide,
 local water height and frame-independent landing response. It also records where the outfit is refined before

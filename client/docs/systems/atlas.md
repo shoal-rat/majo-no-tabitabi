@@ -81,6 +81,13 @@ to their shells. Lamp positions travel with their batch, so the existing
 night collector discovers them only once and drops stale sources. No light
 nodes or additional per-frame scene scans are required.
 
+The camera used to enter a flower box across from the apothecary on an
+upward look. Ground planters and rose pots now carry one shared box or
+cylinder shape per batch. Only the base is solid, 48 or 50.8 cm high, below
+the 55 cm step. Unloading the batch takes its body with it. Small details
+such as baskets use the normal near cut in the ornament shader. Mirror
+and shadow passes keep the full shape.
+
 `countryside.gd` indexes the landmark data by static chunk. A site contributes
 one cacheable mesh, assembled from `rural.gd` and `outcrop.gd` using the
 ground sampler. Local +Z faces out. The pier uses 5π/16, the broken bridge
@@ -172,8 +179,8 @@ puzzle suite still logs three null materials in Godot's dummy renderer.
 
 ## Limits
 
-These fittings and rock aprons are visual. Existing collision, interaction,
-quest anchors and save data remain authoritative. Small plants follow rebuilt
+Except for the two planter bases the fittings and rock aprons are visual.
+Existing interaction, quest anchors and save data remain authoritative. Small plants follow rebuilt
 tiles. Cached static architecture does not deform with excavation. The low
 tier retains the original window treatment and omits most small furnishings.
 The cliff and canopy silhouettes can still show facets at very close range.

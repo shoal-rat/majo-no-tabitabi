@@ -121,6 +121,10 @@ func objective(id: String, step) -> String:
 			var goal: String = bells.story_goal(step.id)
 			if not goal.is_empty():
 				return goal
+	if story and story.busy and story.layer and step.get("layer", false) and step.id == step_id(id):
+		var live: String = story.layer.module_objective(step.id)
+		if not live.is_empty():
+			return live
 	var txt := G.t("story.quests.%s.steps.%s" % [id, step.id])
 	return story.fill(txt) if story else txt
 

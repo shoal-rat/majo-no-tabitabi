@@ -22,6 +22,10 @@ const C2 := -2
 
 const BURSTS := {
 	# ---- elemental hits ----
+	"hit_charm": [["p", "flash", 1, 0.52, 0xffc674], ["p", "sparks", 5, 0.86, 0xffdf8f], ["p", "motes", 3, 0.64, 0x7ceeff],
+		["p", "glitter", 3, 0.76, 0xffe6a8], ["light", 0xffcd6b, 14.0, 0.135, 5.0]],
+	"damp": [["p", "droplets", 4, 0.72], ["p", "spray", 5, 0.83]],
+	"wash": [["p", "crown", 12, 0.72], ["p", "spray", 8], ["p", "ripple", 1, 0.88], ["p", "mist", 1, 0.78]],
 	"hit_sun": [["p", "flash", 1, 1.1, 0xffe6a8], ["p", "star", 1, 1.0, 0xfff3c4], ["p", "rays", 5, 0.8, 0xffd27a], ["p", "sparks", 8, 1.0, 0xfff0b8],
 		["p", "motes", 6, 1.0, 0xffe6a8], ["p", "glitter", 4, 1.0, 0xffd27a], ["p", "pring", 1, 1.0, 0xffd27a], ["light", 0xffd27a, 30.0, 0.18, 8.0],
 		["sigil@g", 1.4, 0xffc24a, 0.9]],

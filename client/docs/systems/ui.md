@@ -149,12 +149,18 @@ Under the title screen only the backdrop stays. It fades out over .8 s.
 ## Coach card (`ui/screens/coach.gd`)
 
 Port of `src/ui/coach.js`. One lesson at a time on a parchment pill: radius 4/18/18/4, a 3u wine bar on the left,
-max 560u, centred 66u from the bottom.
+max 560u, centred 66u from the bottom on desktop. Ambient conversations set `subtitle` for a 16u
+name and 18u line (18u and 21u on touch). On handhelds, the caption sits 25u above the bottom.
+The layout reserves the joystick and the leftmost active lower button with its current radius,
+including changes in control size and the extra actions while moving a craft part. It reflows
+an existing message only on a change of that space. See `tests/test_touch.gd`.
 
 - **Content.** The speaker's name in wine (display 700 12u), then the line (13.5u). Under it the task follows a
   brass ✦, which turns into a green ✓ (#6a7d3a) when done. "n / of" sits in the corner, and the line keeps clear
   of it.
-- **When.** Shown only in play. It fades over .35 s.
+- **When.** Shown only in play. It fades over .35 s. Ordinary travel lessons yield during a fight,
+  lock, cast or guard and return after a quiet interval. Survival and immediate elemental help can use
+  `compact` for a short task at the foot of the screen with no interaction prompt.
 - **API.** `coach({who, line, task, n, of, dur})` shows it; `coach({done: true, hold})` ticks it off; `coach({})`
   hides it.
 
@@ -164,6 +170,9 @@ Port of the web's toasts, place banner, foe banner, letterbox, fade, hurt vignet
 
 - **Toasts.** Slips at the left, at most 4 with the rest queued. Each has an optional ink stamp that lands at −10°;
   it slides in .38 s and out .32 s. A toast that wraps grows its slip.
+  Combat limits visibility to two slips. `urgent` replaces the last refusal, refreshing matching
+  feedback in place. `reading` defers longer grant and discovery messages until .68 s of quiet play.
+  Read one at a time in arrival order, pausing the timer on any interruption. A new game clears all queues.
 - **Banners.** `banner(title, sub, {kind})` shows the place card, or the foe banner with `kind: "foe"`.
 - **Screen effects.** `fade(alpha, dur, color)`, `letterbox(on)`, `hurt(k)`, `saved()`.
 
@@ -173,7 +182,7 @@ All calls go through `G.sys("ui")` and are safe when the systems they read are a
 
 | call | what |
 |---|---|
-| `toast(text, {icon, color, dur})` | a slip at the left (stage) |
+| `toast(text, {icon, color, dur, urgent, reading})` | a slip at the left (stage) |
 | `banner(title, sub, {kind})` | place card, or the foe banner with kind "foe" |
 | `prompt(text)` / `prompt_action(action, verb_key, args)` | interact pill; "" hides; the action's live key label |
 | `set_tracker({title, objective, progress})` / `set_markers(list, layer)` | quest card / world pins |
@@ -450,8 +459,9 @@ right 34u, top 46 %: the count (display 700 40u, soft brass glow), 连击 (11.5u
 **Reactions (`reactions.gd`, HUD layer).** `element:combo` {id, pos, team: "player", mult, big, quiet} opens one of 7
 callouts (the same reaction within 6 m and 0.9 s bumps the live one): a two-colour glass pill (each end = the element
 colour mixed 46 % into night glass), the element pictograms, the name (display 600 21u; fusions 30u with their kind
-over the pill), ×mult (> 1.01). It sits 30u left of the point 2.5 m under the combo point (right of it in the left
-32 % of the screen) and plays rx-pop: 1.6 s (2.3 s big), in from .55× to 1.14× by 10 %, settles by 20 %, rises to
+over the pill), ×mult (> 1.01). Eight candidate positions around the projected effect keep the
+player, HUD edges and other combinations clear. Retain the previous lane across small movements.
+The pill plays rx-pop: 1.6 s (2.3 s big), in from .55× to 1.14× by 10 %, settles by 20 %, rises to
 −90 % and fades after 72 %. Hidden beyond 70 m. Status marks: up to 10 foes within 40 m (`G.sys("elements").active`,
 not hers), up to 4 marks each: a 22u glass coin with the status pictogram and a ring draining clockwise from the top
 (t / full: burning 6 s, wet 12, frozen 6, shocked 1.4, muddy 5, chilled 4; colours and icons from
@@ -682,7 +692,10 @@ Loss of focus or a cancelled contact cancels a hold.
 `hand_range.gd` runs above settings in the modal stack. `hand_stage.gd` owns a separate 3D world,
 a stationary copy of the active outfit, a camera and nine bearings across a 72° arc. Five disks
 rise in a staggered opening. Hits immediately remove a disk from aiming and scoring, clear its
-lock and scatter fourteen reusable fragments. A new disk rises after 0.78–0.94 seconds, using
+lock and scatter fourteen reusable fragments. Fingertip acquisition considers the surrounding
+sigil out to 1.82 disk radii before the usual near-miss padding. Target ranking, direct selection,
+unlock and hit scoring still use the solid disk. Switching from a charged fist to a sustained V
+discards the charge before the first normal shot. A new disk rises after 0.78–0.94 seconds, using
 another bearing when one is clear. Shots belong to the generation visible on release. The
 backdrop renders once per viewport size, with a separate pass for stars and meteors.
 The player stays at the original location. Practice never invokes live spell dispatch, changes

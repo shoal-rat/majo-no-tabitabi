@@ -446,9 +446,9 @@ func touch_point(delta: Vector2) -> void:
 # The anchor is the first upright fingertip, not the top of the wheel.
 # A small neutral circle and a wider exit sector absorb finger tremor.
 func move_finger(offset: Vector2) -> int:
-	_offset = (offset * 1320.0).limit_length(234.0)
+	_offset = (offset * 1650.0).limit_length(234.0)
 	var i := -1
-	if offset.length() >= (0.058 if hover >= 0 else 0.082):
+	if offset.length() >= (0.046 if hover >= 0 else 0.066):
 		var a := atan2(offset.x, -offset.y)
 		i = posmod(roundi(a * 4.0 / PI), 8)
 		if hover >= 0 and absf(angle_difference(hover*PI/4, a)) < 0.51:

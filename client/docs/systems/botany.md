@@ -19,7 +19,11 @@ owner each, independent of GLB node order.
 - In `botanical_mesh.gd`, UV2 offsets locate billboard centres. Fixed
   leaves in a mixed crown have zero offsets. Sample them in local space
   to recover their extent. Their original surfaces fade with the other
-  underlayers. Each tree has tapered root shoulders and branching joints.
+  underlayers. Root colours and the basal radius are sampled from the actual
+  wood vertices. Each tree has a fluted collar with shared normals and swept
+  side roots. The latter flatten to boot height outside the trunk in world
+  metres. Negative CUSTOM1.x marks root wood, CUSTOM1.y is the local radius.
+  `bark.gdshaderinc` keeps moss, grain and fissures continuous across both meshes.
   Leaves include lobed oak, toothed birch, split maple, fan-shaped ginkgo,
   drooping willow and folded oval profiles. A pine follows the top of its
   own trunk, with descending whorls and a narrow terminal tuft.
@@ -66,6 +70,17 @@ and tint follow the source MultiMesh, including scorch, felling and rewind.
 A falling tree takes the same template on its own pivot. Unloading a chunk
 drops its spatial groups. Synchronous world settlement waits for pending
 geometry before a capture or teleport.
+
+## Distant flower sea
+
+`flower_sea.gd` supplies two topologies for the same instance and shader data.
+The close cup uses 120 triangles. The 60-triangle distant version removes the
+four already collapsed inner rings and the four hidden side stalks, retaining
+the full central ten-spoke cup for the spent star and both painted layers.
+`distance_mesh.gd` uses distance to the nearest point of each batch AABB,
+switching out at 25 m and back at 20 m, before `stalk_far` (16 m). Each swap
+keeps the existing MultiMesh buffer so the chapter material, scripted sway,
+fading and reload behaviour are preserved.
 
 ## Contact
 

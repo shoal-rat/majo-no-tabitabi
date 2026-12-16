@@ -26,7 +26,11 @@ The drawn hand and the free arm use different lines of action. The references we
 
 The right hand alone holds the wand. The left can balance a sustained spell, gesture independently, hold a story prop or keep contact with the broom. Both hands can rest on the broom when flying. Listening leaves both hands open at the sides. Only the shy gesture folds them at the waist. The fallback clasp never puts a second hand on a held prop.
 
-For standing dialogue, `ActorPose.conversation` crossfades the listener, shy pose and two speaking gestures. Each speaking gesture keeps the clip’s shoulder motion and maps wrist elevation to one open palm. The other arm hangs beside the hip. The targets scale with arm length and cuff width. A slight stagger leaves space for the satchel. Fingers blend toward an absolute relaxed shape so a pre-curled source hand cannot close twice. Prop and reach targets take priority, then the existing cloth, sleeve and brim checks run. The cast’s broad idle also narrows the step while preserving the source ankle angles. Mounted and climbing poses keep their own contacts.
+For standing dialogue, `ActorPose.conversation` crossfades the listener, shy pose and two speaking gestures. Each speaking gesture keeps the clip’s shoulder motion and maps wrist elevation to one open palm. The other arm hangs beside the hip. The targets scale with arm length and cuff width. The player's idle and dialogue share the same wrist solver in `TravelMotion.resting_wrist`.
+The four supplied rigs share an arm length of 408 mm. The satchel and jacket project further at the sides.
+The forearm settles around their front edges and its vertical drop is derived from the remaining reach.
+The left and right targets are staggered. A near-vertical wrist and a partially tucked thumb keep the palm relaxed.
+The speaking gesture, riding grip, wand fitting and shy pose retain priority. Fingers blend toward an absolute relaxed shape so a pre-curled source hand cannot close twice. Prop and reach targets take priority, then the existing cloth, sleeve and brim checks run. The cast’s broad idle also narrows the step while preserving the source ankle angles. Mounted and climbing poses keep their own contacts.
 
 `actors/wand_motion.gd` advances once with the actor. It binds after measuring the full-size shaft. The controller retains a hidden attachment between spells, with its cloth capsule parked and grip released. The sources of a draw are as follows.
 

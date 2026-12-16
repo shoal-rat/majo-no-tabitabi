@@ -125,6 +125,9 @@ func _check_gestures(t) -> void:
 			_a.play(state, {"restart": true, "layer": "upper"})
 			var closest := INF
 			var samples := 0
+			var span := 0.0
+			var soft := Vector2.ZERO
+			var thumb := true
 			var relaxed := true
 			var speakers := true
 			var bend := 0.0
@@ -138,11 +141,19 @@ func _check_gestures(t) -> void:
 				var gp: Array = probe._hgp
 				var m := _a.pose
 				var hip: Vector3 = gp[m._b.hips].origin
+				if state == "listen":
+					span += absf(gp[m._b.handL].origin.x - gp[m._b.handR].origin.x)
 				for right in [true, false]:
 					var hb := m._hbR if right else m._hbL
 					var h: Vector3 = gp[hb[0]].origin
 					var e: Vector3 = gp[m._b.foreR if right else m._b.foreL].origin
 					var f: Vector3 = gp[hb[10]].origin
+					if state == "listen":
+						var shoulder: Vector3 = gp[m._b.armR if right else m._b.armL].origin
+						soft[0 if right else 1] += rad_to_deg((e - shoulder).angle_to(h - e))
+						var web := Geometry3D.get_closest_points_between_segments(gp[hb[5]].origin,
+							gp[hb[6]].origin.lerp(gp[hb[5]].origin, -0.8), gp[hb[7]].origin, gp[hb[8]].origin)
+						thumb = thumb and web[0].distance_to(web[1]) > 0.017 and web[0].distance_to(web[1]) < 0.034
 					bend = maxf(bend, rad_to_deg((h - e).angle_to(f - h)))
 					if state == "shy":
 						continue
@@ -155,6 +166,13 @@ func _check_gestures(t) -> void:
 						relaxed = relaxed and f.y < h.y - 0.02 and (gp[hb[12]].origin - h).length() > 0.085
 			var tag: String = "%s %s %s" % [_a.asset_id, mode, state]
 			print("[motion] ", tag, " gap (m) ", closest, " max wrist bend (deg) ", bend, " frames ", samples)
+			if state == "listen" and samples > 0:
+				soft /= samples
+				span /= samples
+				print("[motion] ", tag, " wrist span (m) ", span, ", elbow flexion (deg) ", soft)
+				t.ok(span < 0.521 and soft.x > 18 and soft.y > 18 and soft.x < 60 and soft.y < 60,
+					tag + " hands hang close with two soft elbows")
+				t.ok(thumb, tag + " thumb rests beside the index without gripping")
 			t.ok(closest >= 0.012, tag + " keeps fingers apart throughout the gesture")
 			t.ok(samples > 8 and bend < 40.0, tag + " keeps the palm in line with the forearm")
 			if state == "shy":
@@ -218,7 +236,6 @@ func run(t) -> void:
 		t.ok(_outside > 0.16 and _clear > 0.34 and _clear < INF, id + " carries one-handed outside the silhouette")
 		if id != "elaina":
 			m.modification_processed.disconnect(_sample)
-		if id == "apprentice":
 			await _check_gestures(t)
 			await _ticks(t, 14)
 	# Centre a complete, naturally timed weight transfer in the five

@@ -69,6 +69,14 @@ the road in front of the gate. Its checkpoint stays on the original route.
    use the journey clock. Streetlamps and shop lamps register with the
    existing night light map. The chimney batches reuse the ambient smoke
    shader. No additional image assets are required.
+   Each of the four flowering tree varieties shares a trio of meshes from
+   `planter_tree.gd`. The stone pot, tapered forks and open leaf silhouette
+   cast shadows for the whole district. Each tree adds sprays out to 144 m
+   and stamens, folded tips and bedding flowers to 64 m (88 and 35 on low,
+   scaled by tree size). The same wind weight drives each end of a shared
+   petal joint. The detail nodes use the planter's own transform, exterior
+   render mask and independent range margins. Trunk and pot contacts stay
+   in the original district compound.
 4. Each district has a compound for the main solids and a separate
    two-sided mesh for smaller architectural surfaces. The kit records
    the faces of chimneys, dormers, awnings, rails and tower caps once.

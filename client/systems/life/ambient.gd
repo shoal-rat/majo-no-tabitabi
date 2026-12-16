@@ -23,6 +23,7 @@ extends RefCounted
 ## T, near, mist_on, windows_k, counts {kind: instances}, mist_n, stats(), shots().
 
 const Geo := preload("res://systems/life/ambient_geo.gd")
+const Books := preload("res://systems/world/book_cart.gd")
 const SH_BODY := preload("res://systems/life/ambient_body.gdshader")
 const SH_SMOKE := preload("res://systems/life/ambient_smoke.gdshader")
 const SH_GLINT := preload("res://systems/life/ambient_glint.gdshader")
@@ -61,6 +62,7 @@ var _win: MultiMeshInstance3D
 var _mats: Array[ShaderMaterial] = []
 var _smoke_mat: ShaderMaterial
 var _win_mat: ShaderMaterial
+var _book_mat: ShaderMaterial
 var _mist_mat: ShaderMaterial
 var _near_c := Vector2(-2162.0, -610.0)
 var _mist_c := Vector2(-2157.0, -609.0)
@@ -167,6 +169,7 @@ func _free() -> void:
 	_win = null
 	_smoke_mat = null
 	_win_mat = null
+	_book_mat = null
 	_mist_mat = null
 	_mats.clear()
 	counts.clear()
@@ -371,23 +374,13 @@ func _books(list: Array) -> void:
 	if list.is_empty():
 		counts["books"] = 0
 		return
-	var b := Geo.new()
-	var cols: Array = [0x9e3b35, 0x3d5f8c, 0xd9b45a, 0x6c9a52, 0xe8dfcc].map(func(h): return Geo.hex(h))
-	b.colour(Geo.hex(0x6e4c38))
-	b.box(-0.5, 0, -0.28, 0.5, 0.08, 0.28)
-	for sg in [-1.0, 1.0]:
-		b.box(sg * 0.5 - 0.03, 0.08, -0.28, sg * 0.5 + 0.03, 0.3, 0.28)
-	for k in 8:
-		b.colour(cols[k % 5])
-		b.box(-0.44 + k * 0.11, 0.08, -0.18, -0.36 + k * 0.11, 0.3 + 0.06 * (k % 3), 0.18)
-	b.colour(cols[0])
-	b.box(-0.12, 0.42, -0.14, 0.14, 0.47, 0.16)
 	var xfs: Array = []
 	var cu: Array = []
 	for s in list:
 		xfs.append(_xf(s[0], s[1], s[2], s[3]))
 		cu.append(Color(hash01(s[0], s[2]), 0, 0, 0))
-	_draw("books", b.mesh(), _body_mat(2, Vector4(0.3, 0.0, 0.4, 1.0)), xfs, cu, 2.0)
+	_book_mat = _body_mat(2, Vector4(0.3, 0.0, 0.4, 1.0))
+	_draw("books", Books.new().flying(), _book_mat, xfs, cu, 4.65)
 
 
 func _windows(list: Array) -> void:
@@ -435,6 +428,9 @@ func update(dt: float) -> void:
 	for m in _mats:
 		m.set_shader_parameter(U_TIME, time)
 	var cam := Vector3(life.player_info.x, life.player_info.y, life.player_info.z)
+	# The visitor is in the street even if the lens is across it.
+	if _book_mat and _group.visible:
+		_book_mat.set_shader_parameter(&"visitor", cam)
 	var vp: Viewport = life.root.get_viewport() if life.root and life.root.is_inside_tree() else null
 	var c3: Camera3D = vp.get_camera_3d() if vp else null
 	if c3:

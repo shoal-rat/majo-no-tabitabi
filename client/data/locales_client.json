@@ -47,12 +47,20 @@
   "client.range.finger": "竖食指选魔法　·　指向靶子锁定，再指解除",
   "client.range.element": "练习 · {name}",
   "client.hand.privacy": "仅在本机识别，不录音，不保存或上传画面。退出游戏后自动关闭。",
-  "client.hand.webHint": "先放低手，再在右肩旁举手。小窗金框是识别区，保持镜头稳定，避开杂乱背景。",
+  "client.hand.webHint": "在右肩旁举手，五指分开。金框是识别区，指尖亮圈表示已识别。指向屏幕时，略抬指尖。",
   "client.hand.macHint": "右手举到右肩旁，指尖朝上。小窗金框内要能看到手指和手腕。",
   "client.hand.live": "手势施法 · 摄像头开启",
   "client.hand.waiting": "等待摄像头许可",
   "client.hand.prepare": "请放低手，保持不动",
-  "client.hand.raise": "张开右手，掌心向前",
+  "client.hand.raise": "右肩旁张开手掌",
+  "client.hand.seen": "已看到手，请稍停",
+  "client.hand.frame": "请露出完整右手",
+  "client.hand.closer": "右手再靠近一点",
+  "client.hand.spread": "先张掌，五指分开",
+  "client.hand.light": "光线变化，请稍等",
+  "client.hand.steady": "看到手掌了，稍停",
+  "client.hand.wheelHold": "保持竖指 · 打开轮盘",
+  "client.hand.pointHold": "指向目标 · 稍停锁定",
   "client.hand.ready": "握拳施法 · V 字普攻",
   "client.hand.draw": "张掌释放 · 放下取消",
   "client.hand.beam": "引导中 · 张手停止",
@@ -275,6 +283,7 @@
   "client.field.blossom": "白天来访的是蜜蜂。等天色暗下来，花荫里会亮起另一双翅膀。",
   "client.field.sighted": "  ·  地图上多了 {n} 处星光",
   "client.title.edition": "客户端版",
+  "client.title.queued": "已选「{pick}」　{stage}",
   "client.settings.desktopUpdates": "自动更新客户端",
   "client.update.disabled": "已关闭自动更新",
   "client.update.checking": "正在检查更新",
@@ -412,6 +421,46 @@
   "story.name.doorhost": "旅馆招待露茜",
   "story.name.porter": "脚夫尤里",
   "story.name.herder": "牧人托马",
+  "guild.board": "读旅人协会的委托板",
+  "guild.letter": "再看看米拉的便条",
+  "guild.reply": "读委托板上的回信",
+  "guild.clue": "看看屋檐下的两只钩子",
+  "guild.fit": "挂回燕巢的托板",
+  "guild.visit": "听听屋檐下的动静",
+  "guild.map": "书店后巷 · 蓝披肩",
+  "guild.title": "系着蓝绳的杉木板",
+  "guild.memory": "屋檐下的门牌",
+  "guild.route": "答应面包师米拉，替书店后巷的小燕子挂回托板。从旅馆向东，路口左拐，钻进绿白和蓝白雨篷之间。她的蓝披肩就晾在那儿。",
+  "guild.end": "米拉给那两位老房客也配了一块门牌。每到春天，书店后巷的第一声早安，总是从屋檐底下传来的。",
+  "guild.loaves.out": "托板上的蓝绳是我用旧披肩的边角搓的。等你到了巷子里，看一眼就知道。",
+  "guild.loaves.home": "今天开炉时，书店那两位已经来兜过一圈了。飞得可真早。",
+  "guild.porter.out": "找书店？旅馆往东走，路口朝北，左边卖青果，右边卖书。两家中间那条缝也算条路。",
+  "guild.porter.home": "刚才有两位从我头顶飞过去，一声招呼都没打。唔，倒落下根白羽毛。",
+  "guild.doorhost.out": "米拉在书店后巷晾了件蓝披肩。好找得很，走进巷子抬头就能瞧见。",
+  "guild.doorhost.home": "米拉把那两位也记进了住客簿。我只好在房号那栏填了个「屋檐」。",
+  "guild.offer": [
+    {"who": "narrator", "text": "旅人协会的委托板上，钉着一张沾了面粉的便条。"},
+    {"who": "narrator", "text": "「两位老房客快回来了。昨夜风大，把他们的房间吹掉了。谁去书店，能顺路帮忙挂回去吗？」"},
+    {"who": "narrator", "text": "纸角画着两只小燕子。底下用蓝绳系着一块杉木板，上面托着两只小泥窝。"},
+    {"who": "narrator", "text": "「去书店和青果铺之间的小巷。蓝披肩下，找两只旧钩子。」\n——面包师米拉", "choices": [{"text": "改天再来"},{"text": "正好顺路，带上托板"}]}
+  ],
+  "guild.follow": [
+    {"who": "narrator", "text": "米拉在便条背面画了条小路。沿旅馆外墙向东走，路口向左拐。绿白和蓝白雨篷之间，藏着一条晒衣服的小巷。"}
+  ],
+  "guild.thanks": [
+    {"who": "narrator", "text": "原来钉着便条的地方，多了一幅小画。两只燕子挤在一块儿，每只嘴里都衔了一小块泥。"},
+    {"who": "narrator", "text": "「两位都回来啦。谢谢你，路过的房东。」——米拉"}
+  ],
+  "guild.trace": [
+    {"who": "narrator", "text": "蓝披肩下，屋檐边只剩两只旧钩子。褪色的布条上绣着一条面包，和旅馆门口摊子上的一模一样。"}
+  ],
+  "guild.return": [
+    {"who": "narrator", "text": "蓝绳套上旧钩子，杉木板稳稳地靠住了墙。"},
+    {"who": "narrator", "text": "还没来得及试试牢不牢靠，就有两位房客替我试了。"}
+  ],
+  "guild.nest": [
+    {"who": "narrator", "text": "两位本地住客，分文不付，还要叫我早起。真是间奇妙的旅馆。"}
+  ],
   "street.prompt": "和{name}聊聊",
   "street.loaves.day": "这篮刚出炉。再晚来一会儿，可就只剩下给旅馆留的那一篮啦。",
   "street.loaves.rain": "慢点，篮子刚挪进来。淋湿了的面包，连街口那位都不肯吃。",
@@ -534,6 +583,25 @@
   "wind.sea.hint": "沿歪向山里的燕尾旗，绕到背风面走旧石阶",
   "wind.sea.note": "浪沫倒飞上崖，旧驿道却只湿了半边。走到旗子背后，就听得见铃了。",
   "wind.sea.entry": "退雾后，海上亮起一盏孤灯。地图到海岸就画完了。我只好把那座岛画在页边。",
+  "wind.lamp.read": "读门上的铜牌",
+  "wind.lamp.repeat": "再敲两下",
+  "wind.lamp.entry": "灯塔的门环要敲两下，岸上的铃就会答一声。我在地图上把两处连起来，才发现刚才的路走了那么远。\n\n下次来，带一份给两个人的点心吧。",
+  "story.dlg.client.wind_lantern": [
+    {
+      "who": "narrator",
+      "text": "门上钉着一块小铜牌。『到了，请敲两下。雾一起来，岸上的人就看不见你了。』",
+      "do": "knocker:tap"
+    },
+    {
+      "who": "narrator",
+      "text": "我提起黄铜门环。咚，咚。门没开。铜牌上的两颗小玻璃珠却亮了起来。",
+      "do": "knocker:listen"
+    },
+    {
+      "who": "narrator",
+      "text": "叮。隔着一片海，山上的铃回了我一声。……奇怪。我走的时候，那儿明明一个人也没有呀。"
+    }
+  ],
   "story.dlg.client.wind_sea_bell": [
     {
       "who": "narrator",

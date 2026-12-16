@@ -26,11 +26,59 @@ const ROUTES := [
 var cells := {}
 
 
+## A narrow bench cut beneath the two stone roads. Sample the old
+## centreline before moving anything. A bend belongs to its nearest
+## segment only, so the two ends of a mitre don't double the fill.
+## Heights, Jolt, feet, foliage and the terrain texture share this grid.
+func grade_banks(mp, h: PackedFloat32Array, n: int) -> void:
+	for route in ROUTES:
+		if route.id != "sea" and route.id != "pass":
+			continue
+		var path: Array = route.path
+		var lo: Vector2 = path[0]
+		var hi := lo
+		for p: Vector2 in path:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		var start := Vector2i((lo + Vector2.ONE * mp.HALF) / mp.STEP) - Vector2i(5, 5)
+		var span := Vector2i((hi - lo) / mp.STEP) + Vector2i(11, 11)
+		var d := PackedFloat32Array()
+		d.resize(span.x * span.y)
+		for j in span.y:
+			for i in span.x:
+				var pos := start + Vector2i(i, j)
+				var p: Vector2 = Vector2(pos) * mp.STEP - Vector2.ONE * mp.HALF
+				var near := Vector2.ZERO
+				var reach := 6.0
+				for k in range(1, path.size()):
+					var foot := Geometry2D.get_closest_point_to_segment(p, path[k - 1], path[k])
+					var distance := foot.distance_to(p)
+					if distance < reach:
+						near = foot
+						reach = distance
+				if reach >= 6.0 or reach < 0.001:
+					continue
+				var at: Vector2 = (near + Vector2.ONE * mp.HALF) / mp.STEP
+				var u := at.x - floorf(at.x)
+				var v := at.y - floorf(at.y)
+				var index := floori(at.y) * n + floori(at.x)
+				var level := lerpf(lerpf(h[index], h[index + 1], u), lerpf(h[index + n], h[index + n + 1], u), v)
+				var weight := 0.91 * (1.0 - smoothstep(2.07, 6.0, reach))
+				weight *= smoothstep(1.7, 7.0, minf(near.distance_to(path[0]), near.distance_to(path[-1])))
+				d[j * span.x + i] = clampf((level - h[pos.y * n + pos.x]) * weight, -1.42, 1.42)
+		for j in span.y:
+			for i in span.x:
+				h[(start.y + j) * n + start.x + i] += d[j * span.x + i]
+		mp.register_region("Stone footing " + route.id, start.x, start.y, span.x, span.y, d, true, false)
+
+
 func stamp(mp, bytes: PackedByteArray, n: int) -> void:
 	for route in ROUTES:
 		_stamp_line(mp, route.path, 1.65 if route.id == "pass" else 1.08)
 		if route.has("inner"):
 			_stamp_line(mp, route.inner, 0.62)
+	# Keep long grass and wildflower roots out of the lantern and apron.
+	_stamp_line(mp, [Vector2(-120, 866), Vector2(-120, 862)], 3.862)
 	for cell: Vector2i in cells:
 		var offset := (cell.y * n + cell.x) * 8 + 2
 		bytes.encode_half(offset, minf(bytes.decode_half(offset), maxf(0.0, cells[cell])))

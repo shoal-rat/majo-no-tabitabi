@@ -10,19 +10,23 @@ render_mode diffuse_lambert, specular_disabled;
 
 uniform int kind = 0;
 uniform float u_time = 0.0;
+uniform vec3 visitor = vec3(0.0);
 uniform vec4 look_a = vec4(0.3, 0.0, 0.4, 1.0);
 uniform vec4 look_b = vec4(0.0, 24.0, 0.0, 0.0);
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_wp;
 varying vec3 v_col;
-varying vec3 v_part;
+
+mat2 book_rotation(float angle) {
+	float c = cos(angle), s = sin(angle);
+	return mat2(vec2(c, s), vec2(-s, c));
+}
 
 void vertex() {
 	float ph = INSTANCE_CUSTOM.x;
 	vec3 p = VERTEX;   // the web's `position` (rest pose); VERTEX = its `transformed`
 	v_col = COLOR.rgb;
-	v_part = p;
 	if (kind == 0) {
 		float pk = pow(max(0.0, sin(u_time * 2.3 + ph * 37.0)), 6.0);
 		if (p.z > 0.05) {
@@ -46,30 +50,42 @@ void vertex() {
 	} else {
 		float bob = sin(u_time * 0.9 + ph * 6.28);
 		float rk = sin(u_time * 0.6 + ph * 3.0) * 0.06;
-		VERTEX.y += 0.75 + bob * 0.12 + VERTEX.x * rk;
-		if (p.y > 0.4) {
-			VERTEX.y += 0.25 + sin(u_time * 1.7 + ph) * 0.08;
-			VERTEX.x += sin(u_time * 0.8) * 0.1;
+		// UV.x is the part, never infer it from the height of a book.
+		// Rotate the leaf on its spine, then the whole ledger and the frame.
+		if (UV.x > 19.5) {
+			if (UV.x > 20.5) {
+				float u = smoothstep(-0.77, 0.77, cos(u_time * 1.63 + ph * 6.28));
+				mat2 page = book_rotation(mix(0.217, 2.9246, u));
+				VERTEX.xy = page * (VERTEX.xy - vec2(0., 0.523)) + vec2(0., 0.523);
+				NORMAL.xy = page * NORMAL.xy;
+			}
+			mat2 lift = book_rotation(0.44 + 0.073 * sin(u_time * 1.92 + ph));
+			VERTEX.yz = lift * (VERTEX.yz - vec2(0.473, 0.0)) + vec2(0.723 + sin(u_time * 1.7 + ph) * 0.08, 0.);
+			NORMAL.yz = lift * NORMAL.yz;
+			VERTEX.x += sin(u_time * 0.8 + ph * 6.28) * 0.1;
 		}
+		mat2 tilt = book_rotation(rk);
+		VERTEX.xy = tilt * VERTEX.xy;
+		NORMAL.xy = tilt * NORMAL.xy;
+		// One visitor uniform for the whole street. Slip outside the
+		// awning lip before rising. A rider passing vertically through
+		// the lift leaves the little library safely folded away.
+		vec3 delta = visitor - MODEL_MATRIX[3].xyz;
+		float close = 1.0 - smoothstep(1.32, 3.74, length(delta.xz));
+		float rise = close * (1.0 - smoothstep(1.67, 2.17, delta.y));
+		float fold = close * smoothstep(1.14, 1.67, delta.y) * (1.0 - smoothstep(2.17, 2.69, delta.y));
+		VERTEX *= 1.0 - fold;
+		VERTEX.z += 0.395 * smoothstep(0.02, 0.36, rise);
+		VERTEX.y += 0.75 + bob * 0.12 + (1.81 + clamp(delta.y, 0.0, 1.22)) * rise;
 	}
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+	if (kind == 2 && mv_near_cut(VERTEX, FRAGCOORD.xy, 1.22)) discard;
 	vec3 c = v_col;
 	float wash = mv_fbm4(look_noise, v_wp.xz / 37.0) - 0.5;
 	c *= vec3(1.0 + 0.05 * wash, 1.0, 1.0 - 0.05 * wash);
-	if (kind == 2) {
-		// Moving books retain their gilt rules and exposed paper in object space.
-		float up = (mat3(INV_VIEW_MATRIX) * NORMAL).y;
-		float spine = step(0.081, v_part.y) * (1.0 - step(0.45, abs(v_part.x)));
-		float upright = 1.0 - step(0.412, v_part.y);
-		float paper = mix(1.0 - smoothstep(0.013, 0.022, abs(v_part.y - 0.445)), smoothstep(0.8, 0.99, up), upright);
-		float rule = min(abs(v_part.y - 0.122), abs(v_part.y - 0.148));
-		float band = (1.0 - smoothstep(0.002, 0.004 + fwidth(v_part.y), rule)) * upright;
-		c = mix(c, vec3(0.91, 0.544, 0.133), band * spine);
-		c = mix(c, vec3(0.824, 0.694, 0.47), paper * spine);
-	}
 	ALBEDO = mv_surface_out(c);
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY

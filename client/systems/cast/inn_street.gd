@@ -2,17 +2,18 @@ extends RefCounted
 ## The baker carries a real tray between the shop and the street. The porter
 ## walks through the door in both directions. No quest steps own these actors.
 const M = preload("res://systems/world/atelier_mesh.gd")
-const U := Vector3.UP
-const SHOP := Vector3(-2123.62, 30, -504.53)
-const INN := Vector3(-2119, 30, -504.5)
+const Bakery = preload("res://systems/cast/bakery.gd")
+const SHOP := Vector3(-2123.62, 30.078, -504.53)
+const INN := Vector3(-2119, 30.066, -504.5)
 const CORNER := Vector3(-2112.1, 30, -502.25)
-const TABLE := Vector3(-2117.34, 30, -507.45)
-const WALK := [CORNER, Vector3(-2119, 30, -502.35), INN, TABLE]
+const TABLE := Vector3(-2117.34, 30.031, -507.45)
+const WALK := [CORNER, Vector3(-2119, 30.062, -502.35), INN, TABLE]
 const FOLK := {"loaves": "char_elaina_mother", "doorhost": "char_innkeeper",
 	"porter": "char_elaina_father", "herder": "char_elaina_father"}
-const WOOD := Color("814632")
-const LINEN := Color("ffe6bb")
-const AWNING := Color("be5241")
+const HANDS := ["R", "L"]
+const DRY := 1.69
+const WET := 0.607
+var _contacts := {"R": {"crossbar": true}, "L": {"crossbar": true}, "FR": {"plant": true}, "FL": {"plant": true}}
 var people := {}
 var supper: Node3D
 var tray: Node3D
@@ -43,10 +44,15 @@ func setup(cast) -> void:
 			I.add({"get_pos": _position.bind(n), "enabled": _available.bind(n), "priority": -2,
 				"prompt": G.t("street.prompt", {"name": G.t("story.name." + id)}), "radius": 2.45,
 				"on_interact": _talk.bind(id)})
-	cast.paint_set["loaves"] = [["(?i)cloth|dress", 0x983b35]]
-	cast.paint_set["porter"] = [["(?i)cloth|coat", 0x245578]]
-	cast.paint_set["herder"] = [["(?i)cloth|coat", 0x557037]]
-	cast.paint_set["doorhost"] = [["(?i)cloth|coat", 0x573450]]
+	# Preserve the cut of each outfit: the apron ties, leather, soles,
+	# fasteners and collars must not take the colour of the whole dress.
+	cast.paint_set["loaves"] = [["_blouse$", 0xffe6be], ["_skirt$", 0x8e3039],
+		["_sash$", 0x285667], ["_collar$|_edge$", 0xb64c38]]
+	cast.paint_set["porter"] = [["_coat$", 0x245578], ["_skirt$", 0x283440],
+		["_blouse$", 0xf3c583], ["_collar$", 0xb15b3b]]
+	cast.paint_set["herder"] = [["_coat$", 0x557037], ["_skirt$", 0x574436], ["_collar$", 0xb68540]]
+	cast.paint_set["doorhost"] = [["_blouse$", 0xfcdcc0], ["_skirt$", 0x573450],
+		["_edge$|_sash$", 0xb8883f], ["_collar$", 0x723957]]
 	cast.hair["porter"] = 0x753829
 	cast.hair["herder"] = 0xc3b593
 	cast.hair["loaves"] = 0x6a392a
@@ -84,6 +90,11 @@ func line(id: String) -> String:
 	if id == "herder":
 		var sv = G.sys("save")
 		return G.t("street.herder.open" if sv and sv.flag("wind_south_awake") else "street.herder.path")
+	var errands = G.sys("errands")
+	if errands and errands.guild and not late and not wet:
+		var aside: String = errands.guild.comment(id)
+		if not aside.is_empty():
+			return aside
 	return G.t("street." + id + (".night" if late else (".rain" if wet else ".day")))
 
 
@@ -127,6 +138,40 @@ func tick(dt: float, p: Vector3) -> void:
 		_near = true
 
 
+# Reach before the load moves. Both shoes have a planted half-beat.
+# Evaluating an absolute phase makes a mid-step reversal continuous even
+# if the shower ends before the baker reaches the back of the counter.
+func _serve(n) -> void:
+	var a = n.actor
+	if not a or not a.pose:
+		return
+	if not n.walking:
+		if is_same(a.reach.L, _contacts.L):
+			for side in _contacts:
+				if is_same(a.reach[side], _contacts[side]):
+					a.reach[side] = null
+			a.fidgets = true
+		return
+	a.fidgets = false
+	var grip := smoothstep(0.046, 0.172, minf(sheltered, 1.0 - sheltered))
+	var weight := smoothstep(0.022, 0.144, minf(sheltered, 1.0 - sheltered))
+	var phase := clampf((sheltered - 0.164) / 0.672, 0.0, 1.0) * 3.0
+	for side in HANDS:
+		var left: bool = side == "L"
+		var s := 1.0 if left else -1.0
+		var h = _contacts[side]
+		h.target = tray.global_position + Vector3(0.728, 0.121, 0.127 * s)
+		h.w = grip
+		a.reach[side] = h
+		var shoe := "FL" if left else "FR"
+		var foot = _contacts[shoe]
+		var step := smoothstep(0.425 if left else 0.0, 1.0 if left else 0.575, fposmod(phase, 1.0))
+		var z := lerpf(DRY, WET, (floorf(phase) + step) / 3.0)
+		foot.target = SHOP + Vector3(0.944 - s * 0.032, 0.115 + 0.078 * sin(PI * step), z + 0.06 + s * 0.096)
+		foot.w = weight
+		a.reach[shoe] = foot
+
+
 func update(dt: float, hour: float, rain: float, snap := false) -> void:
 	wet = rain > (0.08 if wet and not snap else 0.2)
 	late = hour >= 17.75 or hour < 5.75
@@ -134,13 +179,18 @@ func update(dt: float, hour: float, rain: float, snap := false) -> void:
 	sheltered = target if snap else move_toward(sheltered, target, dt * 0.48)
 	var n = people.loaves
 	var carrying := sheltered != target
-	var a := smoothstep(0.0, 1.0, sheltered)
-	tray.position = SHOP + Vector3(0, 0.88 + 0.28 * sin(PI * sheltered), lerpf(1.69, 0.52, a))
-	n.pos = tray.position + Vector3(0.79, 0, 0.06)
-	n.pos.y = SHOP.y
+	var u := clampf((sheltered - 0.164) / 0.672, 0.0, 1.0)
+	var a := lerpf(u, smoothstep(0.0, 1.0, u), 0.19)
+	# Only move the two smooth collision shapes while the tray is in transit.
+	var at := SHOP + Vector3(0, Bakery.TOP + 0.023 + 0.084 * sin(PI * u), lerpf(DRY, WET, a))
+	if tray.position != at:
+		tray.position = at
+	n.pos = at + Vector3(0.937, 0, 0.06)
+	n.pos.y = SHOP.y - 0.012
 	n.walking = carrying
 	n.yaw = -PI / 2
 	n.pose = "carry" if carrying else null
+	_serve(n)
 	var end := 1.0 if late else 0.0
 	host = end if snap else move_toward(host, end, dt * 0.56)
 	var innkeeper = people.doorhost
@@ -162,6 +212,10 @@ func update(dt: float, hour: float, rain: float, snap := false) -> void:
 		guest.pos = WALK[1].lerp(WALK[2], (k - 6.9) / 2.15)
 	else:
 		guest.pos = WALK[2].lerp(WALK[3], (k - 9.05) / 3.40)
+	# Street asphalt, the raised flagstones, then the lower hall.
+	# Compensate for the seated clip's lower heel on the last half-step.
+	if k > 0.0:
+		guest.pos.y = 30.0 + 0.062 * smoothstep(0.0, 1.52, k) + 0.002 * smoothstep(9.05, 12.45, k)
 	guest.walking = dinner != end
 	if guest.walking and old != dinner:
 		guest.yaw = atan2(guest.pos.x - previous.x, guest.pos.z - previous.z)
@@ -172,15 +226,13 @@ func update(dt: float, hour: float, rain: float, snap := false) -> void:
 	guest.pose = "sit" if eating else ("walk" if guest.walking else null)
 
 
-static func _mesh(site: Node3D, mat: Material, g, pos: Vector3, solid := false) -> MeshInstance3D:
+static func _mesh(site: Node3D, mat: Material, g, pos: Vector3, limit := 122.0) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = g.build()
 	m.material_override = mat
 	m.position = pos
-	m.visibility_range_end = 122.0
+	m.visibility_range_end = limit
 	site.add_child(m)
-	if solid:
-		m.create_trimesh_collision()
 	return m
 
 
@@ -198,58 +250,26 @@ static func _lamp(site: Node3D, p: Vector3) -> OmniLight3D:
 
 
 func _build(site: Node3D, mat: Material) -> void:
+	var shop := Bakery.new()
+	shop.shop()
+	Bakery.shop_bounds(_mesh(site, mat, shop, SHOP))
+	var bread := Bakery.new()
+	bread.rolls()
+	tray = _mesh(site, mat, bread, SHOP, 62.0)
+	Bakery.tray_bounds(tray)
 	var g := M.new()
-	# Narrow shelf leaves the central lane to arrivals and quest traffic.
-	g.block(Vector3(0, 0.78, 1.13), Vector3(1.26, 0.15, 1.95), WOOD)
-	for side in [-1, 1]:
-		for z in [0.26, 1.91]:
-			g.beam(Vector3(side * 0.49, 0, z), Vector3(side * 0.49, 0.76, z), 0.085, WOOD)
-		g.beam(Vector3(side * 1.49, 0, 0.41), Vector3(side * 1.49, 2.94, 0.41), 0.11, WOOD)
-		g.beam(Vector3(side * 1.49, 2.86, 0.38), Vector3(side * 1.49, 2.46, 1.59), 0.095, WOOD)
-		g.pot(Vector3(side * 1.47, 0, 0.83), 1.23, side + 5, AWNING)
-	for i in 11:
-		var edge := -1.62 + i * 0.294
-		var shade := AWNING if i % 2 == 0 else LINEN
-		g.block(Vector3(edge + 0.147, 2.72, 0.8), Vector3(0.296, 0.057, 1.71), shade, Basis(Vector3.RIGHT, 0.31))
-		g.block(Vector3(edge + 0.147, 2.36, 1.61), Vector3(0.296, 0.22, 0.052), shade)
-		g.bead(Vector3(edge + 0.147, 2.26, 1.61), 0.148, 0.125, shade)
-	g.beam(Vector3(-1.72, 2.5, 1.61), Vector3(1.72, 2.5, 1.61), 0.072, WOOD)
-	_mesh(site, mat, g, SHOP, true)
-	g = M.new()
-	for side in [-1, 1]:
-		var basket := Vector3(side * 0.282, 0, 0)
-		g.lathe(basket, PackedVector2Array([Vector2(0.18, 0), Vector2(0.27, 0.2)]), Color("c58447"))
-		for j in 4:
-			g.hoop(basket + U * (0.045 + 0.046 * j), 0.2 + j * 0.022, 0.017, Color("f5bb6e"))
-		for j in 6:
-			var a := j * PI * 0.4
-			var p := basket + Vector3(0.153 * cos(a), 0.243, 0.153 * sin(a)) if j < 5 else basket + U * 0.35
-			g.bead(p, 0.112, 0.117, Color("df8432"))
-			for k in [-1, 1]:
-				g.beam(p + Vector3(-0.049, 0.082, 0.023 * k), p + Vector3(0.035, 0.085, 0.023 * k), 0.018, LINEN)
-	tray = _mesh(site, mat, g, SHOP)
-	g = M.new()
 	g.lamp(Vector3(-1.25, 2.02, 0.28), 1.24)
 	g.lamp(Vector3(1.24, 2.02, 0.28), 1.24)
 	g.lamp(Vector3(-3.46, 2.18, 1.1), 0.99)
 	glow = _mesh(site, mat, g, INN)
 	light = _lamp(site, SHOP + Vector3(0.35, 2.14, 1.41))
 	room = _lamp(site, INN + Vector3(0, 1.98, -0.58))
-	g = M.new()
-	g.block(Vector3(0, 0.397, 0), Vector3(0.48, 0.09, 0.64), WOOD)
-	g.block(Vector3(0.78, 0.73, 0), Vector3(0.76, 0.08, 1.2), WOOD)
-	for s in [-1, 1]:
-		g.block(Vector3(0, 0.18, s * 0.22), Vector3(0.36, 0.36, 0.06), WOOD)
-		g.block(Vector3(0.78, 0.35, s * 0.48), Vector3(0.49, 0.7, 0.07), WOOD)
-	_mesh(site, mat, g, TABLE, true)
-	g = M.new()
-	g.block(Vector3(0.8, 0.778, 0), Vector3(0.7, 0.01, 0.87), LINEN)
-	g.lathe(Vector3(0.71, 0.78, 0), PackedVector2Array([Vector2(0.09, 0), Vector2(0.18, 0.12),
-		Vector2(0.175, 0.135), Vector2(0.156, 0.12)]), AWNING)
-	g.bead(Vector3(0.71, 0.886, 0), 0.155, 0.014, Color("df9431"))
-	g.beam(Vector3(0.68, 0.9, 0.06), Vector3(0.52, 0.97, 0.17), 0.019, WOOD)
-	g.bead(Vector3(0.65, 0.85, -0.29), 0.11, 0.09, Color("da8135"))
-	supper = _mesh(site, mat, g, TABLE)
+	var counter := Bakery.new()
+	counter.place()
+	Bakery.seat_bounds(_mesh(site, mat, counter, TABLE))
+	var food := Bakery.new()
+	food.dinner()
+	supper = _mesh(site, mat, food, TABLE, 46.0)
 	var table_lamp := _lamp(supper, Vector3(0.51, 1.6, 0.68))
 	table_lamp.light_energy = 0.75
 	table_lamp.omni_range = 2.56

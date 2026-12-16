@@ -28,22 +28,45 @@ The east road alone uses stages 0, 1, 2 and 3. It gates the end of the existing 
 
 - `roads.gd` feeds the terrain path channel, vegetation clearance, camera sightline, geometry, interactions and maps. The island uses the heightfield, water mask and streamed terrain collision. It is still present in fog.
 - `trails.gd` builds nearby detail in batches. The wind, spray and snow use a vertex shader. Fine flakes, spray, pebbles and island plants scale with quality. Important trail markers and the cover of the fog are constant. The same snow mask drives grass, detailed terrain and fallback terrain.
-- During the closing dialogue, the camera turns towards the mills or island. The world change continues in dialogue and survives skipping. The camera releases with the dialogue.
+- Forest layout uses the existing grounded offsets in `data/world_fixes.json`. Low fir branches can be wider than the original prototype. The ridge survey allowed room for the outer sprays (1.48 times the bounding radius plus 1.5 m on the snow road, with an extra apron at a bell). The same 55 trees stay in their original chunks with the same IDs for felling and loading, and the collision follows the slope. Deciduous crowns high over the wide road keep their shade.
+- The lee and outer pass roads have a narrow graded footing. The centreline is sampled before grading. The cut and fill taper to zero at 6 m and never exceed 1.42 m. It affects the same near terrain, texture and physics grid, with no change to the distant terrain budget. The pass tower faces between the two approaches so neither leads into a pier.
+- `stoneway.gd` joins flights on a shared mitre. Broad treads get a small crown, a draining outer course and a solid coping edge. Steep grades carry a reduced lip or a run of pitched slabs, so the step edges don't stop a walking capsule. Check against both the grid interpolation and the actual LOD 0 face. A low triangle face can hide a projecting corner on the diagonal. Marker posts and the split rail have simple physical shells. Flags, relief and flowers don't snag the player.
+- The timber gate, pulley, casting and flared crown share a 3.54 m span between the posts. The stone feet sit on the terrain, with short footings on the western tower. A separate smooth shell carries the player and camera on the posts, roof and casting. Only the bell swings. The pull runs beside the opening. The western rope hangs off centre so it clears the path underneath.
+- During the closing dialogue the camera looks towards the mills or island. The sea shot cuts to a 24° view over the cape, leaving the foreground free for the open book. On release the unobstructed arch frames the same bearing. Set the direction just once, before the first line. Skipping and steering work immediately, even while the mist is lifting.
 - The existing `wind_<id>_seen`, `_taken`, `_passed`, `_awake` and `wind_law` flags stay in the journey. Older stamps count as discovery and are left intact. New flags `wind_arch_seen` and `wind_first_landing` default to false. No save schema, quest step index or installation preferences change.
+
+## Crossing to the light
+
+Two red bands and a broken band of lantern glass give a bearing from the arch. The shaft, lantern and gallery stay in the distant view. The cut stones, shutters and balustrade fittings stop drawing beyond the near approach. The apron follows the existing skerry into a level circle below the door. A very short spur keeps the treads free of grass. Neither the island footprint nor the height of the landing has changed.
+
+The outside wall can be climbed. The threshold, lantern cap and gallery rail are separate smooth barriers. A hands-off fall back into the gallery should settle on its floor, 14.32 m above the apron. The follow camera can lift the beginning of a sweep to see past a low rail, provided both parts of the new route to the eye are clear.
+
+After the coast has opened, land on the step or beside it and read the copper plate. The door
+is within reach at 2.64 m on the seaward side. The two hinge strokes trip two small glass lamps,
+0.38 s apart. The reply from the coast cannot arrive faster than the sound would travel both ways
+at 343 m/s. If the reader lingers on the second line, hold the reply until the cut across the water.
+A short swing and a glint on the actual belfry share that return cue. A skip leaves full control
+with the player. A replay uses the ring and sound without moving the camera.
+
+The only persistent addition is `wind_lantern_reply`. It restores the two lamps and the new paragraph
+on the same coastal page. It does not award a stamp or change route, chapter or flight access.
 
 ## Landscape references
 
 - [Étretat, Normandy](https://en.normandie-tourisme.fr/unmissable-sites/etretat/) informed the chalk layers, grass above the arch, cliff path and pale shingle on the waterline.
 - [Nugget Point, Otago](https://lostraveleros.com/que-hacer-en-dunedin/) suggested a lighthouse silhouetted among detached rock stacks. The headland becomes a small offshore island here.
+- [Trinity House on daymarks](https://www.trinityhouse.co.uk/about-us/trinity-house-faq/why-are-lighthouses-different-colours-and-heights) informed the bands that make the light recognisable against sky and cliff.
+- [South Stack on Anglesey](https://www.visitanglesey.co.uk/en-gb/region/west) and [the coastal path](https://avenue85.co.uk/blogs/advice-inspiration/best-things-to-do-anglesey-families) suggested the contrast between a bright masonry tower on an open grass slope and the darker intertidal rock.
 - [Kinderdijk](https://kinderdijk.nl/en/visit-the-windmills/) informed the spacing and legible sails of working mills in a shared landscape. Here the mills belong to the pastoral valley.
 - The [Cairngorm plateau](https://www.kompaswatches.com/blog/cairngorms-winter-guide) informed the loss of the horizon in blowing snow. Short-range markers and sounds are game navigation aids.
 
 ## Checks
 
-From `client/`, run the project wrapper. The long walking pass drives real movement and interaction input along all six approaches, including both branches. The usual story driver travels by placement between objectives.
+From `client/`, run the project wrapper. The long walking pass drives real movement and interaction input along all six approaches, including both branches. It goes back down both paved roads, then from the trail to the open bank and back. There is no jump on a paved route. Add `--sweep_bells` to the long run for 55 more crossings, including the last pier. The usual story driver travels by placement between objectives.
 
 ```sh
 tools/godot.sh --headless --fixed-fps 30 --path . -s res://tests/runner.gd -- --nosave --only=test_windbells.gd --walk_bells --file-timeout=2400
+tools/godot.sh --headless --fixed-fps 30 --path . -s res://tests/runner.gd -- --nosave --only=test_tide_lantern.gd
 tools/godot.sh --headless --fixed-fps 30 --path . -s res://tests/runner.gd -- --nosave --only=test_inn_street.gd
 tools/godot.sh --headless --fixed-fps 30 --path . -s res://tests/runner.gd -- --nosave --only=test_story.gd
 ```

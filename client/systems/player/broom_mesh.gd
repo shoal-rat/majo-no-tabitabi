@@ -26,7 +26,11 @@ static func shaft_rows() -> Array:
 		var x := 0.007 * sin(TAU * u) + 0.003 * sin(TAU * 2.3 * (h - 0.36))
 		var y := 0.005 * sin(PI * u)
 		var r := 0.0226 - 0.0032 * _smooth(u) - 0.0012 * _smooth((h - 0.72) / 0.08) * _smooth((1.33 - h) / 0.08)
-		rows.append([(x + 0.0032), (y - 0.005), (h - 0.9) * 1.18, r])
+		# Narrow the branch only under the hands. Keep the seat and twine
+		# full thickness. Each grip spans the rider's reach adjustment.
+		var z := (h - 0.9) * 1.18
+		var grip := smoothstep(0.065, 0.147, absf(z)) * (1.0 - smoothstep(0.318, 0.405, absf(z)))
+		rows.append([x + 0.0032, y - 0.005, z, lerpf(r, 0.0164, grip)])
 	rows.append_array([[0.006, -0.007, 0.679, 0.017], [0.008, -0.007, 0.72, 0.011], [0.008, -0.007, 0.734, 0.002]])
 	return rows
 
@@ -38,7 +42,7 @@ static func _smooth(x: float) -> float:
 
 static func _build() -> ArrayMesh:
 	var b := {"p": [], "c": [], "i": []}   # plain Arrays: appended in place
-	_rod(b, shaft_rows(), SHAFT, 15)
+	sweep(b, shaft_rows(), SHAFT, 15)
 	var rs := 1937   # the web's LCG, same draws
 	for n in 57:
 		var a := n * 2.399963
@@ -49,7 +53,7 @@ static func _build() -> ArrayMesh:
 		var k := 0.9 + rs / 4294967296.0 * 0.21
 		rs = (rs * 1664525 + 1013904223) & 0xFFFFFFFF
 		var z := -0.94 - 0.23 * rs / 4294967296.0
-		_rod(b, [
+		sweep(b, [
 			[x * 0.023, y * 0.022, -0.459, 0.005],
 			[x * 0.041, y * 0.034, -0.56, 0.015 * k],
 			[x * 0.075, y * 0.063 + 0.005, -0.697, 0.021 * k],
@@ -58,7 +62,7 @@ static func _build() -> ArrayMesh:
 			[x * 0.16 + 0.009 * sin(a * 3.0), y * 0.117 + 0.086, z, 0.0012],
 		], TONES[n % TONES.size()], 6)
 		if n % 3 == 0:
-			_rod(b, [
+			sweep(b, [
 				[x * 0.104, y * 0.08 + 0.016, -0.79, 0.005],
 				[x * 0.145 + 0.018, y * 0.11 + 0.047, -0.91, 0.003],
 				[x * 0.173 + 0.015, y * 0.127 + 0.1, z - 0.03, 0.0007],
@@ -68,7 +72,13 @@ static func _build() -> ArrayMesh:
 		for s in 23:
 			var a := TAU * s / 22.0
 			pts.append([zr[1] * cos(a), zr[1] * 0.86 * sin(a), zr[0] + 0.0015 * cos(3.0 * a), 0.0042])
-		_rod(b, pts, TWINE, 6)
+		sweep(b, pts, TWINE, 6)
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays(b))
+	return m
+
+
+static func arrays(b: Dictionary) -> Array:
 	# smooth vertex normals from the web's counter-clockwise triangles (three computeVertexNormals), then the
 	# triangles go out clockwise (Godot's front faces)
 	var pos := PackedVector3Array(b.p)
@@ -97,14 +107,12 @@ static func _build() -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = nrm
 	arrays[Mesh.ARRAY_COLOR] = PackedColorArray(b.c)
 	arrays[Mesh.ARRAY_INDEX] = out
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return m
+	return arrays
 
 
 ## One rod: rings of `sides` vertices along the rows [x, y, z, radius], capped at both ends (web maker().rod).
 ## Vertex colours are linear like the web's (three converts the hex once; the cel shader reads COLOR raw).
-static func _rod(b: Dictionary, rows: Array, col: String, sides: int) -> void:
+static func sweep(b: Dictionary, rows: Array, col: String, sides: int) -> void:
 	var path := []
 	for r in rows:
 		path.append(Vector3(r[0], r[1], r[2]))

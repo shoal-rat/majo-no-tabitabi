@@ -188,13 +188,30 @@ static func boot_plane(heel: Vector4, toe: Vector4) -> Vector4:
 
 func _sample_sole(player, sk: Skeleton3D, bone: int) -> Vector4:
 	var offset := sk.global_basis * _gpos(sk, bone)
-	var center: Vector3 = player.pos + Vector3(offset.x, 0.0, offset.z)
 	var front := sk.global_basis.z.slide(Vector3.UP).normalized()
-	var heel := _sole_hit(player, center, front * -0.055)
-	var toe := _sole_hit(player, center, front * 0.15)
+	var back := -0.055
+	var tip := 0.15
+	if motion and motion.steps and motion.steps.weight > 0.0 and player.actor.current == "move":
+		var gait = motion.steps
+		var left := bone == int(_b.footL)
+		var arc: Vector3 = gait.left if left else gait.right
+		var shoe: Vector3 = gait.shoe(arc, 1.0 if left else -1.0, motion._path, sk)
+		offset = offset.lerp(sk.global_basis * shoe, gait.weight)
+		front = (sk.global_basis * (motion._path as Basis).z).slide(Vector3.UP).normalized()
+		# A folded heel can reach farther up the previous tread than
+		# the flat shoe. Cover that extremity on descents.
+		back = minf(-0.063, -0.064 * cos(arc.z) - 0.14 * sin(arc.z))
+		# The visible root trails the physics sweep by up to one tick.
+		# Include the heel at the start of that interval before letting
+		# the boot descend to a lower tread.
+		back -= minf(0.172, maxf(0.0, front.dot(player.vel)) * player.get_physics_process_delta_time() * 1.48)
+		tip = maxf(0.165, gait.front * cos(arc.z) - 0.117 * sin(arc.z) + 0.017)
+	var center: Vector3 = player.pos + Vector3(offset.x, 0.0, offset.z)
+	var heel := _sole_hit(player, center, front * back)
+	var toe := _sole_hit(player, center, front * tip)
 	# The leading boot starts clearing a riser before its tip crosses it.
 	if player.speed > 0.4 and player.speed < 6.5 and toe.y > 0.985:
-		var look := _sole_hit(player, center, front * 0.15 + Vector3(player.vel.x, 0.0, player.vel.z).limit_length(2.4) * 0.057)
+		var look := _sole_hit(player, center, front * tip + Vector3(player.vel.x, 0.0, player.vel.z).limit_length(2.4) * 0.057)
 		if look.y > 0.985 and look.w - toe.w > 0.055:
 			toe.w = lerpf(toe.w, look.w, 0.68)
 	return boot_plane(heel, toe)
@@ -249,7 +266,8 @@ func _foot_goal(sk: Skeleton3D, ankle: Transform3D, foot: int, sample: Vector4, 
 		var forward := at.basis.z.dot(across)
 		var reach := d + minf(forward * 0.15, -forward * 0.055)
 		if absf(reach) < 0.32 and absf(_edge.y - _datum) < 0.36:
-			floor_y = lerpf(_edge.y, _bottom, smoothstep(0.035, 0.135, reach))
+			var edge_y := lerpf(_edge.y, _bottom, smoothstep(0.035, 0.135, reach))
+			floor_y = maxf(floor_y, edge_y) if motion and motion.gait_weight > 0.0 else edge_y
 	# A foot pinned to the current tread can lag the sampled animation
 	# by a full step. Do not send it through that tread on the way down.
 	if _center_y > floor_y + 0.05 and sample.y > 0.98:
@@ -259,6 +277,8 @@ func _foot_goal(sk: Skeleton3D, ankle: Transform3D, foot: int, sample: Vector4, 
 		var overlap := minf(delta.length(), minf(rear.slide(Vector3.UP).length(), front.slide(Vector3.UP).length()))
 		floor_y = lerpf(_center_y, floor_y, smoothstep(0.225, 0.346, overlap))
 	var h := clampf(sk.get_bone_global_rest(foot).origin.y, 0.108, 0.139)
+	if motion and motion.steps:
+		h = motion.steps.boot
 	var lift := ankle.origin.y - h
 	var contact := maxf(plant, 1.0 - smoothstep(0.025, 0.136, lift)) * support
 	var n := Vector3(sample.x, sample.y, sample.z).normalized()
@@ -269,11 +289,25 @@ func _foot_goal(sk: Skeleton3D, ankle: Transform3D, foot: int, sample: Vector4, 
 	var bias := clampf(floor_y - sk.global_position.y, -0.34, 0.41)
 	var base := bias + sole + sk.global_position.y - at.origin.y
 	var dy := maxf(lerpf(bias * contact, base, plant), base)
+	if motion and motion.gait_weight > 0.0 and not _treads:
+		# Preserve the ankle roll during heel contact and toe-off. A
+		# rising plane still has priority over the swing curve.
+		var step = motion.steps
+		var fore_foot := at.basis * Vector3(0, -step.boot, step.front)
+		var heel_edge := at.basis * Vector3(0, -step.boot, -0.046)
+		var foot_y := -minf(heel_edge.dot(n), fore_foot.dot(n)) / maxf(0.60, n.y)
+		var minimum := floor_y + foot_y - at.origin.y
+		var offset := maxf(bias * contact, minimum)
+		dy = lerpf(dy, offset, motion.gait_weight)
 	if _treads:
 		# A folded trailing boot can sweep a second riser with the toe
 		# pointing down. Add swing clearance and release it before contact.
 		var folded := smoothstep(0.38, 0.84, -at.basis.z.y)
 		dy += 0.044 * folded * smoothstep(0.06, 0.17, lift)
+		# Leave a seam allowance over the lip while the contact normal
+		# blends to the top of the next stair.
+		if motion and motion.steps:
+			dy += 0.006 * contact
 	if motion and motion.ride.landing > 0.0:
 		dy *= motion._arrive
 	return Vector4(n.x * contact, n.y * contact, n.z * contact, clampf(dy, -0.28, 0.43))
@@ -289,7 +323,10 @@ func _plant(sk: Skeleton3D, ankle: Transform3D, thigh: int, knee: int, foot: int
 	posed.basis = ankle.basis
 	if n.length_squared() > 0.0001:
 		var axis := sk.global_basis.inverse() * n.normalized()
-		var angle := _from_to(ankle.basis.y.normalized(), axis.normalized())
+		var shoe := ankle.basis.y.normalized()
+		if motion and motion.gait_weight > 0.0 and not _treads:
+			shoe = shoe.slerp(up.normalized(), motion.gait_weight)
+		var angle := _from_to(shoe, axis.normalized())
 		posed.basis = Basis(Quaternion.IDENTITY.slerp(angle, minf(1.0, n.length()))) * ankle.basis
 	sk.set_bone_global_pose(foot, posed)
 
@@ -309,7 +346,11 @@ func eye_offset(sk: Skeleton3D, degrees: Vector2) -> void:
 
 
 func _resolve() -> void:
-	var sk := get_skeleton()
+	bind_rig(get_skeleton())
+
+
+## The traffic baker resolves these joints without installing a live modifier.
+func bind_rig(sk: Skeleton3D) -> void:
 	if sk == null:
 		return
 	_eye_l = sk.find_bone("J_Adj_L_FaceEye")
@@ -397,11 +438,28 @@ func _process_modification_with_delta(dt: float) -> void:
 		if hat.x > 0.0 and _b.head >= 0:
 			_hand_off_brim(sk, _b.armR, _b.foreR, _b.handR)
 			_hand_off_brim(sk, _b.armL, _b.foreL, _b.handL)
+	if seated_grass > 0.001:
+		# One leg is drawn up, the other rests on the back of the heel.
+		_meadow_foot(sk, _b.thighR, _b.kneeR, _b.footR, 0.059)
+		_meadow_foot(sk, _b.thighL, _b.kneeL, _b.footL, 0.076)
+	if seated_lap > 0.001 and _near(sk):
+		_on_lap(sk, true)
+		_on_lap(sk, false)
 	var inv := sk.global_transform.affine_inverse()
 	for side in ["R", "L"]:
 		var r = reach[side]
 		if r != null and r.w > 0.01:
 			var hand: int = _b["hand" + side]
+			if r.has("crossbar"):
+				_crossbar(sk, side == "R", inv * (r.target as Vector3), r.w)
+				continue
+			# A carried upright prop is attached to a living hand. Its
+			# axis and grip point are supplied in the actor's rest frame.
+			if side == "R" and r.has("shaft"):
+				arm_toward(sk, _b.armR, _b.foreR, hand, r.wrist, Vector3(-0.4, -1.0, -0.6), r.w)
+				align_grip(sk, hand, r.shaft, Vector3(0.0, 0.0, 1.0), r.w)
+				grasp_right(sk, r.w)
+				continue
 			var T: Vector3 = _gpos(sk, hand).lerp(inv * (r.target as Vector3), clampf(r.w, 0.0, 1.0))
 			_two_bone(sk, _b["arm" + side], _b["fore" + side], hand, T)
 	for side in ["R", "L"]:
@@ -409,7 +467,33 @@ func _process_modification_with_delta(dt: float) -> void:
 		if r != null and r.w > 0.01:
 			var foot: int = _b["foot" + side]
 			var T: Vector3 = _gpos(sk, foot).lerp(inv * (r.target as Vector3), clampf(r.w, 0.0, 1.0))
-			_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3(0, 0, 1))
+			if r.has("plant") and foot >= 0:
+				# Keep the sole level as the leg reaches sideways.
+				var flat := sk.get_bone_global_pose(foot).basis
+				_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3.BACK, r.w)
+				var ankle := sk.get_bone_global_pose(foot)
+				ankle.basis = flat
+				sk.set_bone_global_pose(foot, ankle)
+			else:
+				_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3.BACK)
+
+
+## Both hands over a low horizontal handle. Inside elbows and a level
+## knuckle line keep the wrists from rolling with the underlying idle.
+func _crossbar(sk: Skeleton3D, right: bool, wrist: Vector3, weight: float) -> void:
+	var arm: int = _b.armR if right else _b.armL
+	var fore: int = _b.foreR if right else _b.foreL
+	var hand: int = _b.handR if right else _b.handL
+	if mini(arm, mini(fore, hand)) < 0:
+		return
+	var s := -1.0 if right else 1.0
+	arm_toward(sk, arm, fore, hand, wrist, Vector3(0.54 * s, -0.91, -0.83), weight)
+	var grip := sk.get_bone_global_pose(hand)
+	var x := Vector3(-0.02 * s, -0.075, 1.0).normalized() * s
+	var y := Vector3(0.16 * s, 1, 0).slide(x).normalized()
+	grip.basis = grip.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), weight)
+	sk.set_bone_global_pose(hand, grip)
+	relax_hand(sk, right, weight, 2.45, 1.0)
 
 
 ## Near enough the camera for hands on the body to show (none: always).
@@ -537,17 +621,28 @@ var attention := Vector3.INF
 var _gaze := Vector2.ZERO
 var _conversation := Vector4.ZERO
 var _eyes := Vector2.ZERO
+var _fingers: Array[Quaternion] = []
 var _loose: Array[Quaternion] = []
+# Thumb pad lies beside the index, with a shallower arch than a wand grip.
+static var _thumb_rest := [Quaternion.from_euler(Vector3(0.1, 0.46, -0.085)),
+	Quaternion.from_euler(Vector3(0.09, 0.205, -0.13)), Quaternion.from_euler(Vector3(0.03, 0.15, -0.085))]
 const RELAXED := [Vector3(13, 18, 8), Vector3(18, 22, 12), Vector3(22, 28, 14), Vector3(29, 31, 17)]
 var speaking := false
 var _line := false
 var _accent_age := 1.0
 var _listen_age := 1.0
 var _turn_age := 1.0
+var _thought_age := 1.0
 var emphasis := 0.0
 
 
+func thought() -> void:
+	if _line and speaking:
+		_thought_age = 0.0
+
+
 func attend(target: Vector3, speaker: bool) -> void:
+	_thought_age = 1.0
 	var change := not attention.is_finite() or not target.is_finite() or attention.distance_squared_to(target) > 0.12
 	if change:
 		_turn_age = 0.0
@@ -564,6 +659,7 @@ func attend(target: Vector3, speaker: bool) -> void:
 
 func end_line() -> void:
 	attention = Vector3.INF
+	_thought_age = 1.0
 	_line = false
 	# Even a skip on the handover frame must allow the gaze to ease out.
 	_turn_age = 1.0
@@ -591,7 +687,10 @@ func _look_at_speaker(sk: Skeleton3D, dt: float) -> void:
 		return
 	var aim := Vector2.ZERO
 	if attention.is_finite() and _b.head >= 0:
-		var eye: Vector3 = (sk.global_transform * sk.get_bone_global_pose(_b.head)).origin
+		var centre := sk.get_bone_global_pose(_b.head).origin
+		if _eye_l >= 0 and _eye_r >= 0:
+			centre = (sk.get_bone_global_pose(_eye_l).origin + sk.get_bone_global_pose(_eye_r).origin) * 0.5
+		var eye := sk.global_transform * centre
 		var d := sk.global_basis.orthonormalized().transposed() * (attention - eye)
 		aim.x = clampf(-rad_to_deg(atan2(d.y, maxf(0.1, Vector2(d.x, d.z).length()))), -14.0, 13.0)
 		aim.y = clampf(rad_to_deg(atan2(d.x, d.z)), -40.0, 40.0)
@@ -602,6 +701,10 @@ func _look_at_speaker(sk: Skeleton3D, dt: float) -> void:
 	var rate := 12.4 if attention.is_finite() else 16.0
 	_gaze = _gaze.lerp(head, (1.0 - exp(-rate * dt)) * lead)
 	var residual := aim - _gaze if attention.is_finite() else Vector2.ZERO
+	if _thought_age < 0.4:
+		# A brief glance down during a clause break. Keep the head still.
+		var glance := smoothstep(0.0, 0.075, _thought_age) * (1.0 - smoothstep(0.18, 0.4, _thought_age))
+		residual += Vector2(2.4, -signf(aim.y) * 1.1) * glance
 	_eyes = _eyes.lerp(residual.clamp(Vector2(-4, -10), Vector2(4, 10)), 1.0 - exp(-39.0 * dt))
 	eye_offset(sk, _eyes)
 	# A brief listening nod only on a handover. Preserve explicit head clips.
@@ -614,6 +717,7 @@ func _look_at_speaker(sk: Skeleton3D, dt: float) -> void:
 
 func conversation(state: String, dt: float) -> void:
 	if _line:
+		_thought_age += dt
 		_turn_age += dt
 		_accent_age += dt
 		_listen_age += dt
@@ -637,9 +741,63 @@ func conversation(state: String, dt: float) -> void:
 	clasped = _conversation.y
 
 
+## The shaft follows local +Z, the knuckles point along -X. Solving both
+## directions prevents a roll about the wand as the forearm changes pitch.
+func align_grip(sk: Skeleton3D, bone: int, axis: Vector3, knuckles: Vector3, amount: float) -> void:
+	var pose := sk.get_bone_global_pose(bone)
+	var z := axis.normalized()
+	var x := -knuckles.slide(z)
+	if x.length_squared() < 0.00001:
+		return
+	x = x.normalized()
+	pose.basis = pose.basis.orthonormalized().slerp(Basis(x, z.cross(x), z), amount)
+	sk.set_bone_global_pose(bone, pose)
+
+
+## Fitted to the four supplied right hands. The shaft passes between palm
+## and middle phalanges. Index and thumb oppose, the little finger sits lower.
+const CLOSURE := [Vector3(50, 82, 42), Vector3(59, 84, 47), Vector3(56, 84, 49), Vector3(49, 85, 51)]
+
+
+func _fit_grip(sk: Skeleton3D) -> void:
+	_fingers.resize(15)
+	for i in 15:
+		_fingers[i] = Quaternion.IDENTITY
+	for f in 4:
+		for j in 3:
+			var i := 3 + f * 3 + j
+			_fingers[i] = Quaternion(Vector3.BACK, deg_to_rad(CLOSURE[f][j]))
+	# The thumb starts on the inside of the wrist. Fit its three links
+	# in the rest hand frame, then store local rotations for reuse.
+	var parent := Basis.IDENTITY
+	for j in 3:
+		var bone: int = _hbR[4 + j]
+		var next: int = _hbR[5 + j] if j < 2 else bone
+		var prev: int = bone if j < 2 else _hbR[5]
+		if mini(bone, mini(next, prev)) < 0:
+			break
+		var ray := sk.get_bone_global_rest(next).origin - sk.get_bone_global_rest(prev).origin
+		var aim: Vector3 = [Vector3(-35, -20, 19), Vector3(-14, -10, -20), Vector3(-12, 3, -13)][j]
+		_fingers[j] = _from_to(ray, parent.inverse() * aim)
+		parent *= Basis(_fingers[j])
+
+
+func grasp_right(sk: Skeleton3D, grip: float, index_flex := 0.0) -> void:
+	if _fingers.is_empty():
+		_fit_grip(sk)
+	for i in 15:
+		var bone: int = _hbR[i + 4]
+		if bone < 0:
+			continue
+		var q := _fingers[i]
+		if i == 5:
+			q *= Quaternion(Vector3.BACK, index_flex)
+		sk.set_bone_pose_rotation(bone, sk.get_bone_pose_rotation(bone).slerp(q, grip))
+
+
 ## An absolute finger pose shared with travel: adding curl to an already bent
 ## imported hand would close the fist and leave just its thumb pointing out.
-func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb := false) -> void:
+func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb := 0.0) -> void:
 	if k < 0.001:
 		return
 	if _loose.is_empty():
@@ -655,8 +813,11 @@ func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb :
 		if bone < 0:
 			continue
 		var q := _loose[i]
-		if i == 0 and tuck_thumb:
-			q = Quaternion.from_euler(Vector3(0.08, 0.31, -0.21))
+		if i < 3 and tuck_thumb > 0.0:
+			if motion:
+				q = q.slerp(_thumb_rest[i], tuck_thumb)
+			elif i == 0:
+				q = Quaternion.from_euler(Vector3(0.08, 0.31, -0.21))
 		if right:
 			q = Quaternion(q.x, -q.y, -q.z, q.w)
 		if i >= 3:
@@ -695,8 +856,50 @@ func _dialogue_foot(sk: Skeleton3D, thigh: int, knee: int, foot: int, ankle: Tra
 	sk.set_bone_global_pose(foot, planted)
 
 
-## In skeleton space, keep the clip's shoulders, timing and emphasis. The
-## listener's arms hang beside the garment. Only the shy pose meets in front.
+## A slope-aligned sitting pose. Lift each sole out of the turf without
+## rotating the boot or raising the pelvis and both supporting hands.
+var seated_grass := 0.0
+
+
+func _meadow_foot(sk: Skeleton3D, thigh: int, knee: int, foot: int, height: float) -> void:
+	if mini(thigh, mini(knee, foot)) < 0:
+		return
+	var ankle := sk.get_bone_global_pose(foot)
+	var unit := sk.global_transform.basis.y.length()
+	_two_bone(sk, thigh, knee, foot, ankle.origin + Vector3.UP * (height * seated_grass / maxf(unit, 0.001)))
+	var planted := sk.get_bone_global_pose(foot)
+	planted.basis = ankle.basis
+	sk.set_bone_global_pose(foot, planted)
+
+
+## Keep resting palms over the seated pleats. The authored gesture takes
+## over continuously as the speaker raises a hand. Leave reach targets alone.
+var seated_lap := 0.0
+
+
+func _on_lap(sk: Skeleton3D, right: bool) -> void:
+	if (reach.R if right else reach.L) != null:
+		return
+	var arm: int = _b.armR if right else _b.armL
+	var fore: int = _b.foreR if right else _b.foreL
+	var hand: int = _b.handR if right else _b.handL
+	if mini(arm, mini(fore, hand)) < 0:
+		return
+	var hip := _gpos(sk, _b.hips)
+	var k := seated_lap * (1.0 - smoothstep(0.083, 0.205, _gpos(sk, hand).y - hip.y))
+	if k <= 0.001:
+		return
+	var s := -1.0 if right else 1.0
+	var wrist := hip + Vector3(s * 0.116, 0.084 - 0.005 * s + 0.002 * sin(1.7 * _t), 0.183 + 0.009 * s)
+	arm_toward(sk, arm, fore, hand, wrist, Vector3(s * 0.51, -0.83, -0.89), k)
+	var x := Vector3(-s * 0.42, -0.114, 0.91).normalized() * s
+	var y := Vector3(s * 0.21, 1.0, 0.0).slide(x).normalized()
+	var p := sk.get_bone_global_pose(hand)
+	p.basis = p.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), k)
+	sk.set_bone_global_pose(hand, p)
+	relax_hand(sk, right, k, 0.365, 0.52)
+
+
 ## The speaking hand turns palm up as it rises, the other stays at rest.
 func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: float) -> void:
 	var arm: int = _b.armR if right else _b.armL
@@ -716,29 +919,27 @@ func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: flo
 	var breath := sin(1.72 * _t + s * 0.64)
 	var side := clampf(cuff_r * 0.8, 0.04, 0.105)
 	var rest := Vector3(s * (0.154 + side), -0.029 - 0.007 * s, 0.063 + 0.012 * s + 0.008 * breath)
-	# The large bell sleeve and satchel sit higher on the right. Start
-	# outside them so the clearance pass need not straighten the arm.
-	var wide := smoothstep(0.075, 0.125, cuff_r) if motion else 0.0
-	# At ease, let gravity take the forearm down. Keep slightly more
-	# room on the bag side. The sleeve pass resolves the final gap.
-	rest += Vector3((0.040 if right else 0.024) * s, 0.035 - 0.015 * s, 0.023) * wide
+	if motion:
+		rest = motion.resting_wrist(a - hip, right, breath) / scale_arm
 	var folded := Vector3(0.064 * s, 0.065 - 0.019 * s, 0.205 - 0.024 * s + 0.005 * breath)
 	var accent := Vector3(s * (0.164 + 0.04 * beat), 0.084 + 0.117 * beat, 0.201 + 0.058 * beat)
 	var offset := rest + (folded - rest) * shy + (accent - rest) * speak
 	var target := hip + offset * scale_arm
 	# Don't let a turned shoulder lock the elbow at full extension.
 	target = a + (target - a).limit_length(0.397 * scale_arm)
-	arm_toward(sk, arm, fore, hand, target, Vector3(0.50 * s, -0.8, -1.0), k)
+	var settle := maxf(0.0, 1.0 - shy - speak) if motion else 0.0
+	var pole := Vector3(0.50 * s, -0.8, -1.0).lerp(Vector3(0.14 * s, -0.32, -1.0), settle)
+	arm_toward(sk, arm, fore, hand, target, pole, k)
 	var wrist := sk.get_bone_global_pose(hand)
 	var along := (wrist.origin - _gpos(sk, fore)).normalized()
 	var down := Vector3(-0.04 * s, -1.0, 0.15)
 	var front := Vector3(-0.29 * s, 0.12 * beat, 1.0)
 	var aim := down.lerp(Vector3(-0.64 * s, -0.55, 0.54), shy).lerp(front, speak)
-	var x := along.slerp(aim.normalized(), 0.52).normalized() * s
+	var x := along.slerp(aim.normalized(), 0.52 + settle * 0.14).normalized() * s
 	var y := Vector3(s, -speak * 0.98, -0.2 * shy).slide(x).normalized()
 	wrist.basis = wrist.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), k)
 	sk.set_bone_global_pose(hand, wrist)
-	relax_hand(sk, right, k, 1.14 + 0.04 * breath - 0.68 * speak, true)
+	relax_hand(sk, right, k, 1.14 + 0.04 * breath - 0.68 * speak, 1.0)
 
 
 # ---- hands off the body --------------------------------------------------------------------------------------------

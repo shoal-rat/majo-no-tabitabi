@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, alpha_to_coverage;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 
 uniform vec3 stem_col : source_color = vec3(0.373, 0.541, 0.235);
 uniform vec3 leaf_col : source_color = vec3(0.30, 0.47, 0.20);
@@ -69,6 +70,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (mv_follow_focus.w < 0.0 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
 	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;   // the follow camera's near fade (look.gdshaderinc)
 	vec3 c;
 	float a = 1.0;

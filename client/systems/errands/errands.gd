@@ -30,7 +30,9 @@ var npcs: Dictionary = {}             # ERRAND_NPCS
 var giver_of: Dictionary = {}         # npc id -> errand row
 var root: Node3D
 const Ferry := preload("res://systems/errands/ferry.gd")
+const Guild := preload("res://systems/errands/guild.gd")
 var ferry
+var guild
 var travellers: ErrandTravellers
 var hat: ErrandHat
 var ford: ErrandFord
@@ -95,6 +97,7 @@ func setup() -> void:
 	ford = ErrandFord.new(self, D.get("FORD", {}))
 	if G.sys("world"):
 		ferry = Ferry.new(self)
+		guild = Guild.new(self)
 		ford.init(root)
 		hat.init(root)
 		_init_stove()
@@ -168,6 +171,8 @@ func start(_loaded = null) -> void:
 		ford.restore()
 	if ferry:
 		ferry.restore()
+	if guild:
+		guild.restore()
 	if not stove.is_empty():
 		var s = step_of("er_stove")
 		ErrandProps.stove_light(stove.st, is_done("er_stove") or s == "warm")
@@ -678,6 +683,8 @@ func _process(dt: float) -> void:
 	travellers.update(dt)
 	if mode == "play" or mode == "talk":
 		hat.update(dt, playing, time)
+		if guild and P:
+			guild.tick(dt, P.pos)
 	if mode == "play":
 		ford.update(dt)
 		_stove_tick(dt)
@@ -734,6 +741,8 @@ func markers() -> Array:
 			var p = target(id)
 			if p is Vector3:
 				out.append({"x": p.x, "z": p.z, "icon": "side", "label": tt("title." + id), "kind": "quest", "color": MARK_ACTIVE})
+	if guild:
+		guild.mark_route(out)
 	return out
 
 
@@ -833,6 +842,8 @@ func journal() -> Dictionary:
 		var k := str(e.get("keep", ""))
 		if k != "" and es.keep.get(k):
 			keeps.append({"id": k, "name": tt("keep." + k + ".name"), "text": tt("keep." + k + ".text")})
+	if guild:
+		guild.add_keepsake(keeps)
 	return {"list": list, "keeps": keeps, "done": nd, "active": na, "of": list.size()}
 
 

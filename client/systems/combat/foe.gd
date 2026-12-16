@@ -20,6 +20,7 @@ var hp := 50.0
 var max_hp := 50.0
 var radius := 0.5
 var height := 1.2
+var reach_hold := 0.0       # stretched forequarters persist through the landing even on a parry
 var material := "shade"
 var fly := false
 var hover := 0.0
@@ -258,6 +259,7 @@ func step(dt: float, C) -> float:
 	_statuses(dt, C)
 	var fr := frozen
 	var kd := dt * k
+	reach_hold = maxf(0.0, reach_hold - kd)
 	if held:
 		vel = Vector3.ZERO
 		move = Vector3.ZERO

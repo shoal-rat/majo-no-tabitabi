@@ -129,10 +129,17 @@ func poll() -> void:
 func settle() -> void:
 	if ready_ok or _task < 0:
 		return
-	WorkerThreadPool.wait_for_task_completion(_task)
-	_task = -1
+	join_build()
 	_attach()
 	ready_ok = true
+
+
+# The worker samples the world's height arrays. During an early quit only
+# join it. Attaching its meshes to a departing scene would be unsafe.
+func join_build() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 # =================================================================================================================
@@ -1340,6 +1347,7 @@ func _attach() -> void:
 			mm.buffer = buf
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
+			mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
 			mmi.name = "waytree_%d" % part[1] if pid == WAYTREE else pid
 			if int(part[1]) >= 0:
 				mmi.material_override = W._inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]))

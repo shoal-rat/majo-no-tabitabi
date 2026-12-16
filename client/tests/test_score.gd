@@ -19,8 +19,8 @@ func run(runner) -> void:
 
 
 func _library() -> void:
-	t.eq(A.music_table.size(), 23, "all 23 moods registered")
-	t.eq(A.music_layers.size(), 8, "four exploration and four combat parts")
+	t.eq(A.music_table.size(), 24, "all 24 moods registered")
+	t.eq(A.music_layers.size(), 10, "six exploration and four combat parts")
 	var expected := {}
 	for id in A.music_table.values() + A.music_layers.values() + Score.CHIMES:
 		expected[id] = true
@@ -70,6 +70,41 @@ func _travel() -> void:
 		t.eq(D._choose_mood(), row[1], "anchor " + row[0])
 		if row[0] == "gate":
 			t.ok(D.env.town > 0.9, "the market reaches the actual gate")
+	p.body.global_position = world.anchor("home")
+	D._sample_env()
+	t.eq(Score.layer("bgm_home", D.env, 1.0), 0.0, "room leaves space for the table")
+	D._update_ambience()
+	t.ok(D.levels.fire > 0.1 and D.levels.meadow < 0.21, "quiet room and nearby grate")
+	p.body.global_position = Vector3(2220, 19, 65)
+	D._sample_env()
+	t.eq(D._choose_mood(), "home", "same piece in the lane")
+	t.eq(Score.layer("bgm_home", D.env, 0.0), 1.0, "street ensemble")
+	var bells = g.sys("windbells")
+	var flags: Dictionary = g.sys("save").flags()
+	var id: String = bells.routes[bells.SEA].tags[2]
+	var here = flags.get(id)
+	flags.erase(id)
+	p.body.global_position = bells.routes[bells.SEA].points[2]
+	D._sample_env()
+	t.eq(D._choose_mood(), "tide", "the old stair has a melody")
+	t.eq(Score.layer("bgm_tide", D.env, 1.0), 0.0, "no answer before ringing")
+	t.eq(bells.coast_at(bells.ISLE), 0, "do not reveal the light from offshore")
+	flags[id] = true
+	D._sample_env()
+	t.eq(D._choose_mood(), "tide", "keep the phrase when fog lifts")
+	t.eq(Score.layer("bgm_tide", D.env, 0.0), 1.0, "lantern answers on the same downbeat")
+	for i in [0.25, 0.5, 0.75, 1.0]:
+		p.body.global_position = (bells.routes[bells.SEA].points[2] as Vector3).lerp(bells.ISLE, i)
+		D._sample_env()
+		D.env.alt = 15.0
+		t.eq(Score.travel(D.env, "tide", true, false), "tide", "stay with the light in crossing")
+		D.env.racing = true
+		t.eq(Score.travel(D.env, "tide", true, false), "flight", "a race still has priority")
+	t.eq(bells.coast_at(Vector3(222, 15, 700)), 0, "do not annex the whole coast")
+	if here == null:
+		flags.erase(id)
+	else:
+		flags[id] = here
 	for row in [[-1750,-646,"town"],[-2154,-824,"town"],[-1153,465,"crown"],[2310,73,"home"],[-1235,-286,"ridge"]]:
 		var x: int = row[0]
 		var z: int = row[1]

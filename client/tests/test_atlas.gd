@@ -115,15 +115,32 @@ func _plants(t, world, low: bool) -> void:
 
 func _streets(t, world, low: bool) -> void:
 	world.settle(world.anchor("home"))
+	await t.frames(3)  # let Jolt see the freshly loaded shell
 	var batches := 0
 	var points := 0
 	var roots := []
+	var bases := 0
+	var supported := true
 	for node in world.root.find_children("Street_*", "MultiMeshInstance3D", true, false):
 		batches += 1
+		if node.name == "Street_%d" % Shop.BOWER or node.name == "Street_%d" % Shop.LATTICE:
+			var feet: StaticBody3D = node.get_node_or_null("PlanterBases")
+			bases += node.multimesh.instance_count
+			supported = supported and feet != null and feet.get_child_count() == node.multimesh.instance_count
+		elif node.has_node("PlanterBases"):
+			supported = false
 		if node.has_meta("lanterns"):
 			points += node.get_meta("lanterns").size()
 			roots.append(node)
 	t.ok((batches == 0 and points == 0) if low else (batches >= 5 and points > 2), "street furniture follows tier")
+	t.ok(supported and (bases == 0 if low else bases > 0), "solid planters only where their instances were drawn")
+	if not low:
+		# Standing in front of the herbalist, looking up and back across
+		# the street. The former lens centre was *inside* the planter.
+		var camera = t.root.get_node("G").sys("camera")
+		var start := Vector3(2200.32, 20.35, 36.16)
+		var lens: Vector3 = camera._safe_follow(start, Vector3(2202.467, 19.35, 32.901))
+		t.ok(lens.z > 33.42 and lens.z < 34.18, "low orbit clears the wooden planter without collapsing: %s" % lens)
 	var pool := Lamps.new()
 	pool._scan(roots)
 	pool._scan(roots)
@@ -176,4 +193,4 @@ func run(t) -> void:
 	_gorge(t)
 	_sites(t, world, low)
 	_plants(t, world, low)
-	_streets(t, world, low)
+	await _streets(t, world, low)

@@ -188,6 +188,10 @@ static func bake(model: Node3D, player: AnimationPlayer, clips: Dictionary, opts
 		info[state] = {"row0": rows.size(), "frames": frames, "fps": frames / dur, "dur": dur}
 		player.play(an)
 		for f in frames:
+			# A fit may have moved a joint or changed its local translation.
+			# Rotation-only or missing tracks must start from bind pose too.
+			if pose_fn != null:
+				skel.reset_bone_poses()
 			player.seek(float(f) / frames * dur, true)
 			if pose_fn != null:
 				pose_fn.call(skel, state, float(f) / frames)

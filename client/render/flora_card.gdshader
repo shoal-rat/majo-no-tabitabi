@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, skip_vertex_transform;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/botanical_lod.gdshaderinc"
 #include "res://render/cast_gate.gdshaderinc"
@@ -174,6 +175,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (leaf > 0.5 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
 	if (v_fixed_cut > 0.0 && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) < v_fixed_cut) discard;
 	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;   // the follow camera's near fade (look.gdshaderinc)
 	vec4 c = mv_colour_sample(albedo);

@@ -21,6 +21,7 @@ var _sound_timer := 0.0
 var _source := -1
 var _beat := 0
 var _heard_wind := false
+var answer = preload("res://systems/windbells/answer.gd").new()
 
 var routes: Array = []
 var _save
@@ -28,11 +29,13 @@ var _inside := -1
 var _warning := -1
 var _cooldown := 0.0
 var _art := Posts.new()
-var _wind := preload("res://systems/windbells/return_wind.gd").new()
+const ReturnWind := preload("res://systems/windbells/return_wind.gd")
+var _wind: ReturnWind
 
 
 func setup() -> void:
 	_save = G.sys("save")
+	_wind = ReturnWind.new()
 	G.world_root.add_child(_wind)
 	var W = G.sys("world")
 	var I = G.sys("interact")
@@ -58,6 +61,8 @@ func setup() -> void:
 					"enabled": _enabled.bind(i, stop), "prompt": G.t("wind.prompt." + STOPS[stop] if i == POST else "wind.prompt.ring"),
 					"on_interact": _visit.bind(i, stop)})
 	scenery.build(G.world_root, W, routes)
+	if scenery.tower:
+		answer.setup(scenery.tower, routes[SEA].points[2])
 	G.on("game:start", _start)
 	_start(null)
 
@@ -69,6 +74,7 @@ func _start(_event) -> void:
 	_heard_wind = false
 	_source = -1
 	scenery.restore(stage(SEA) == 3, stage(SOUTH) == 3)
+	answer.restore(stage(SEA) == 3, _save and _save.flag(answer.FLAG))
 	for i in routes.size():
 		_art.light(i, stage(i))
 
@@ -93,6 +99,28 @@ func region_at(p: Vector3, margin := 0.0) -> int:
 		if d.length_squared() <= 1.0:
 			return i
 	return -1
+
+
+## For the score on the stone stair and the crossing beyond the bell.
+## Keep the short trip to the light in the same piece, even on a broom.
+## 0 elsewhere, 1 on the quiet road, 2 in earshot of both shores.
+func coast_at(p: Vector3, margin := 0.0) -> int:
+	if routes.size() <= SEA:
+		return 0
+	var q := Vector2(p.x, p.z)
+	var r: Dictionary = routes[SEA]
+	var b: Vector3 = r.points[2]
+	var a: Vector3 = r.points[0]
+	var bell := Vector2(b.x, b.z)
+	var step := Geometry2D.get_closest_point_to_segment(q, Vector2(a.x, a.z), bell)
+	var awake := stage(SEA) == 3
+	if q.distance_squared_to(step) <= (69.0 + margin) * (69.0 + margin):
+		return 2 if awake else 1
+	if awake:
+		var boat := Geometry2D.get_closest_point_to_segment(q, bell, Vector2(ISLE.x, ISLE.z))
+		if q.distance_squared_to(boat) <= (94.0 + margin) * (94.0 + margin):
+			return 2
+	return 0
 
 
 func locked_at(p: Vector3) -> int:
@@ -156,6 +184,11 @@ func _physics_process(dt: float) -> void:
 	var P = G.sys("player")
 	if not P or P.dead or not P.body:
 		return
+	if answer.active:
+		answer.tick(dt, P.pos)
+		var t: float = answer.flash()
+		if t > 0.0:
+			_art.answer(SEA, t)
 	if G.mode == "talk":
 		scenery.reveal(dt, P.pos)
 		return
@@ -218,6 +251,8 @@ func _visit(i: int, step: int) -> void:
 	if step == 2:
 		_art.ring(i)
 		scenery.awaken(r.id)
+		if i == SEA:
+			answer.open = true
 		P.fx("feathers", r.points[2] + Vector3.UP * 2.5, {"scale": 1.6, "color": Color("ffdf86")})
 		P.sfx("charge_done", 1.0, 0.86 + 0.075 * i)
 		if r.id == "pass":
@@ -240,7 +275,14 @@ func _visit(i: int, step: int) -> void:
 		# The dialogue owns release, including a skip on the first frame.
 		var camera = G.sys("camera")
 		if camera and i == SEA:
-			camera.cinematic(r.points[2] + Vector3(2, 4.1, 4), ISLE, 1.25)
+			# Cut across the roof instead of trucking through its posts.
+			# Hold the clearing just above the dialogue box. The next
+			# forward input should carry her into that same stretch of sea.
+			var out: Vector3 = ISLE - P.pos
+			camera.yaw = atan2(-out.x, -out.z)
+			camera.pitch = -0.37
+			camera.conversation({"eye": r.points[2] + Vector3(1.7, 5.1, 5.7),
+				"aim": ISLE + Vector3.DOWN * 16.0, "fov": 24.0, "wide": true})
 		elif camera and i == SOUTH:
 			camera.cinematic(r.points[2] + Vector3(3, 5.2, -1), Vector3(1580, 68, 506), 1.4)
 		var result: Dictionary = await S.dialogue.play(script, {"id": sid, "cam": false, "skippable": true})
@@ -250,7 +292,10 @@ func _visit(i: int, step: int) -> void:
 			await S.dialogue.play("wind_home", {"cam": false, "skippable": true})
 	if step == 2 and is_inside_tree():
 		var ui = G.sys("ui")
-		if ui:
+		if i == SEA:
+			# A slip in the margin leaves the distant light in sight.
+			_toast(G.t("wind.awake", {"place": _name(i)}) + "　" + G.t("wind.returned"))
+		elif ui:
 			ui.banner(G.t("wind.awake", {"place": _name(i)}), G.t("wind.returned"))
 		G.emit("wind:awake", {"id": r.id, "all": final})
 
@@ -343,6 +388,8 @@ func journal() -> Array:
 			body = G.t("wind.law" if n == 0 else "wind.post.letter")
 		else:
 			body = G.t("wind." + id + (".entry" if n == 3 else ".note"))
+		if i == SEA and n == 3 and _save.flag(answer.FLAG):
+			body += "\n\n" + G.t("wind.lamp.entry")
 		body += "\n\n" + _goal(i, n)
 		out.append({"id": "wind_" + id, "title": G.t("wind.title", {"place": _name(i)}), "text": body})
 	if complete():

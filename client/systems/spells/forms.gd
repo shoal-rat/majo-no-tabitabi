@@ -145,8 +145,8 @@ func _charm_impact(p, h: Dictionary) -> String:
 		var E = _E()
 		if E:
 			E.apply("sun", at, 1.1, 0.35 * p.power, _info(p, {"no_ground": true}))
-	S.flourish("quill", at + h.normal * 0.08, -p.vel, 1.51, 0.48)
-	S.burst("hit_sun", at, {"dir": p.vel, "scale": 0.7})
+	S.flourish("quill", at + h.normal * 0.08, -p.vel, 0.94, 0.32)
+	S.burst("hit_charm", at, {"dir": p.vel, "normal": h.normal, "scale": 0.83})
 	S.sfx("paper", at, 0.5, 1.2)
 	if h.body is RigidBody3D:
 		var b: RigidBody3D = h.body
@@ -156,7 +156,7 @@ func _charm_impact(p, h: Dictionary) -> String:
 
 
 func _charm_expire(p) -> void:
-	S.burst("hit_sun", p.pos, {"scale": 0.4})
+	S.burst("hit_charm", p.pos, {"scale": 0.32})
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -193,7 +193,7 @@ func _fire_small_impact(p, h: Dictionary) -> String:
 			E.apply("fire", at, 1.1 if p.team == "enemy" else 3.0, p.power, _info(p))
 		E.push(at, 3.4, 7.0 * p.power, 0.45, p.team)
 	var v: Vector3 = at + h.normal * 0.4
-	S.flourish("fire", at, h.normal, 2.45, 0.69)
+	S.flourish("fire", at, h.normal.lerp(Vector3.UP, 0.68), 1.84, 0.56)
 	S.burst("explosion", v, {"color": Book.color("fire"), "normal": h.normal, "scale": 0.75 * sqrt(p.power), "power": p.power})
 	S.burst("embers", v, {"dir": p.vel, "normal": h.normal, "scale": 0.7})
 	S.flash(v, Book.color("fire"), 70.0 * p.power, 0.22, 16.0)
@@ -223,15 +223,23 @@ func _fire_big_impact(p, h: Dictionary) -> String:
 		S.burst("splash", at, {"scale": 2.5})
 		S.sfx("steam_sizzle", at, 1.2)
 		return ""
+	var reach := 3.0 if p.team == "enemy" else 7.0
 	var E = _E()
 	if E:
 		if not _enemy_miss(p, h):
-			E.apply("fire", at, 3.0 if p.team == "enemy" else 7.0, 1.4 * p.power, _info(p))
+			E.apply("fire", at, reach, 1.4 * p.power, _info(p))
 		E.push(at, 7.5, 16.0 * p.power, 0.55, p.team)
 	var v: Vector3 = at + h.normal * 0.6
-	S.flourish("inferno", at, Vector3.UP, 6.65, 1.03)
+	var support := _impact_floor(at, h.normal, h)
+	if support.is_empty():
+		S.flourish("inferno", at, Vector3.UP, reach * 0.75, 0.76)
+		S.ring(at, {"color": Book.color("fire"), "radius": reach, "dur": 0.47, "width": 0.06, "intensity": 0.83})
+	else:
+		var up: Vector3 = support.normal
+		var base: Vector3 = support.position
+		S.flourish("inferno", base + up * 0.048, up, reach * 0.95, 0.94)
+		S.ring(base, {"color": Book.color("fire"), "radius": reach, "dur": 0.67, "width": 0.09, "intensity": 1.45, "on_surface": true})
 	S.burst("explosion_big", v, {"color": Book.color("fire"), "normal": h.normal, "scale": sqrt(p.power), "power": 1.5 * p.power})
-	S.ring(at, {"color": Book.color("fire"), "radius": 8.0, "dur": 0.8, "intensity": 2.2})
 	S.flash(v, Book.color("fire"), 220.0 * p.power, 0.45, 40.0)
 	S.sfx("explosion_large", at)
 	S.sfx("cast_fire_2", at, 0.6)
@@ -267,18 +275,47 @@ func _water_small(c: Dictionary) -> Dictionary:
 	return {"projectile": p}
 
 
+# Spray and sparks bounce off the hit, but the pressure front needs
+# support. Probe the actual street, stair, water or ledge below.
+func _impact_floor(at: Vector3, normal: Vector3, h: Dictionary) -> Dictionary:
+	if h.water:
+		return {"position":at, "normal":Vector3.UP}
+	if h.ground and normal.y >= 0.62:
+		return {"position":at, "normal":normal}
+	var player = G.sys("player")
+	if not player or not player.has_method("ray"):
+		return {}
+	var start := at + normal * 0.13 + Vector3.UP * 0.09
+	var floor_hit: Dictionary = player.ray(start, start - Vector3.UP * 1.95)
+	var wy: float = Immersion.level(start.x, start.z)
+	if wy <= start.y and wy >= start.y - 1.95 and (floor_hit.is_empty() or wy > floor_hit.position.y):
+		return {"position":Vector3(start.x,wy,start.z), "normal":Vector3.UP}
+	if not floor_hit.is_empty() and floor_hit.normal.y >= 0.62:
+		return floor_hit
+	return {}
+
+
+func _water_lip(at: Vector3, normal: Vector3, h: Dictionary) -> void:
+	var support := _impact_floor(at, normal, h)
+	if support.is_empty():
+		return
+	var base: Vector3 = support.position
+	var up: Vector3 = support.normal
+	S.flourish("water", base + up * 0.037, up, 2.15, 0.78)
+	S.burst("wash", base + up * 0.09, {"normal": up, "scale": 0.85})
+	S.ring(base, {"color": Book.color("water"), "radius": 4.0, "dur": 0.59, "width": 0.075, "intensity": 0.46, "on_surface": true})
+
+
 func _water_small_impact(p, h: Dictionary) -> String:
 	var at: Vector3 = h.point
 	var E = _E()
 	if E:
 		E.apply("water", at, 4.0, p.power, _info(p))
 		E.push(at, 4.0, 6.0 * p.power, 0.2, p.team)
-	var v: Vector3 = at + h.normal * 0.3
-	S.flourish("water", v, h.normal, 3.28, 0.81)
-	S.burst("splash", v, {"scale": 1.9, "power": p.power})
-	S.burst("hit_water", v, {"dir": p.vel, "scale": 1.4})
-	S.burst("crown", v, {"scale": 1.3})
-	S.ring(at, {"color": Book.color("water"), "radius": 4.0, "dur": 0.5})
+	var n: Vector3 = h.normal
+	var bounce := n.lerp(Vector3.UP, 0.54)
+	S.burst("hit_water", at + n * 0.12, {"normal": bounce, "dir": p.vel, "scale": 0.74, "grounded": false})
+	_water_lip(at, n, h)
 	if p.team == "player":
 		G.emit("spell:rustle", {"pos": at, "source": p.owner, "radius": 17.0})
 	S.sfx("splash", at, 0.9)
@@ -335,7 +372,7 @@ func _ice_small(c: Dictionary) -> Dictionary:
 
 func _ice_small_impact(p, h: Dictionary) -> String:
 	var at: Vector3 = h.point
-	S.flourish("ice", at, -p.vel if h.reactor != null else h.normal, 1.65, 0.59)
+	S.flourish("ice", at, -p.vel if h.reactor != null else h.normal, 1.11 if h.reactor != null else 1.53, 0.45)
 	var E = _E()
 	if h.reactor != null:
 		var r = h.reactor
@@ -354,7 +391,7 @@ func _ice_small_impact(p, h: Dictionary) -> String:
 	if E:
 		E.apply("ice", at, 2.4, p.power, _info(p))
 	S.burst("shatter_ice", at + h.normal * 0.3, {"scale": 0.7})
-	S.ring(at, {"color": Color("8fd0eb"), "radius": 2.45, "dur": 0.38, "intensity": 0.75, "thickness": 0.07})
+	S.ring(at, {"color": Color("8fd0eb"), "radius": 2.45, "dur": 0.38, "intensity": 0.65, "width": 0.07})
 	S.sfx("ice_shatter", at, 0.6)
 	S.shake(0.1, at)
 	return ""

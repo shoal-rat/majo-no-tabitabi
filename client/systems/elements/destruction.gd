@@ -742,6 +742,10 @@ func _on_applied(e) -> void:
 	if not (p is Vector3) or not p.is_finite():
 		return
 	var info: Dictionary = e.get("info", {}) if e.get("info") is Dictionary else {}
+	# A restricted column may stop just below an arch. A second metre of
+	# terrain rise underneath it would negate that headroom.
+	if e.get("element") == "earth" and info.get("no_heave", false):
+		return
 	_queue.append({"kind": "el", "element": str(e.get("element", "")), "x": p.x, "y": p.y, "z": p.z,
 		"radius": float(e.get("radius", 1.0)), "power": float(e.get("power", 1.0)), "team": str(e.get("team", "neutral")),
 		"source": info.get("source"), "no_ground": bool(info.get("no_ground", false)), "heavy": bool(info.get("heavy", false)),
@@ -812,7 +816,8 @@ func _on_fire(e: Dictionary, g: Dictionary) -> void:
 		carve(e.x, e.z, 2.5 + 0.35 * k, -0.85 * k, 0.4, CAP_DEPTH.fire)
 		scorch_star(e.x, e.z, 3.6, 6.5, 8, 1.0, 0.3)
 		throw_earth(e.x, g.h, e.z, 12, {"speed": 8.0, "up": 8.0, "stones": 0.2, "sods": 0.3, "spread": 1.6})
-		fx_burst("dust", Vector3(e.x, g.h + 0.5, e.z), {"scale": 2.2})
+		# Keep the dust at the sheared rim instead of hiding a staggered foe.
+		fx_burst("dust_ring", Vector3(e.x, g.h + 0.13, e.z), {"scale": 1.23})
 		_topple(e.x, e.z, 3.2)
 		_rumble(e.x, g.h, e.z, 0.7 * _near_k(e.x, g.h, e.z), 0.75, "rock_crumble")
 		_clear_grass(e.x, e.z, 4.2, 160.0)

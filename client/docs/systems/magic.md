@@ -67,6 +67,9 @@ burnout, shock, freeze, shatter, ...}, data}`. `statuses` of a foe IS `foe.statu
 - `ignite_ground(pos, r, power)`, `extinguish_ground(pos, r)`, `wet_ground(pos, r, sec)`, `burning_at(pos) -> bool`,
   `is_burning_at(x, z) -> bool`, `heat_at(pos) -> float`, `fire_count` (burning ground cells),
   `nearest_burning(pos, r)` (a burning reactor's pos, else a burning ground cell, else null).
+  Deforming terrain resamples both jittered roots in each affected burning cell and refreshes the 6 m heat
+  grid on the next tick. Eligibility includes neighbouring samples for the slope. Large restore rectangles
+  invalidate the sparse cache directly instead of erasing a key for every square of the map.
 - `active: Array` — registered reactors with a status plus foe wrappers whose `foe.status` is not empty, rebuilt every
   .1 s (for the hud / debug; never walk `reactors` per frame). `query_all(pos, rad, out := [])` reactors and foe
   wrappers in a disc (fills `out`, no allocation).
@@ -122,6 +125,19 @@ Events (web names):
   projectiles finds the pair itself in `combat.shots`); `guard_check(proj, a, b) -> bool`.
 - `beam_start(c) -> {alive, stop: Callable}` — 天照: `combat.beam_start(cfg)` when combat has it (cfg `"mana": false`:
   spells drains her 22 mana / s itself while `cast` is held), else a local beam (fx.beam + an apply every .12 s).
+  Both variants own a serial until expiry or stop. A delayed second release cannot interrupt a new beam.
+  Structure reactions resolve an active pillar or ice dais by its reactor ID. No reaction callback retains
+  its own structure dictionary across shutdown.
+- The two solid spell platforms advance on physics ticks at priority 6, after walk and floor snap. The support
+  node sleeps when the last one is gone. At cast time 19 upward samples find overhangs, leaving 2.01 m for the
+  rider. A body sweep also protects a moving rider between samples. A restricted pillar skips terrain heave
+  without changing its damage or status effects. Neither lift overshoots, and the visuals interpolate between
+  the same two heights as the player. A shortened thaw preserves the current ice height and radius.
+  Both visible platforms use `terraces.gd` (one cached, indexed surface per type). The upper tread ends
+  1.2–1.3% inside the collider with a bevel out to the edge. Side flutes and the buried skirt follow
+  the same transform. The pillar has a 2.16 m walkable radius inside the 2.4 m reaction volume. Its
+  inlay conducts lightning. The icy tread is opaque for depth sorting, with a parallax fault plane
+  below the fixed six-armed frost. Neither surface reads back a depth or colour buffer.
 - `add_gauge(k, team)`, `auto_target(origin, dir, team, rng := 38, cone := .9)`, `stats()`, `clear()`.
 
 Input (her, while `G.mode == "play"`, control on, not dead or climbing): `attack` charm stream (every .33 s while held),
@@ -263,5 +279,15 @@ their original point. Camera shake and recoil are removed from the aiming ray.
 额外覆盖魔法丝线的抓取、连接和剪断，光翼展开、召唤和收起扫帚、加速以及时间倒流。倒流的刻度逆转并随物件半径收拢，在恢复事件处点亮。元素反应与弹体相碰读取双方颜色，连续反应以 0.22 秒为间隔，静默状态跳动不重复播放。
 
 `systems/fx/spell_lines.gd` 负责造型，`spellwork.gd` 复用网格、材质和实例。短时效果上限为 32 个，粒子预算低于 0.8 时为 16 个。格挡用独立实例保证在队列满时仍可读。粒子、音效、火场和原有技能实体沿用各自生命周期。低画质的近景火舌在 11 至 17 米间淡出，24 米内单次大爆炸在现有粒子槽有余量时保留完整外形。
+
+### Contact and readability
+
+Charm strokes alternate for 0.22 s, then finish the phrase in 0.26 s, leaving space before the next 0.33 s input beat.
+The small hit uses its own paper spark recipe. A high airborne water hit throws spray along the deflected normal.
+An additional crown requires water, walkable ground, or a supported surface within 1.95 m below the contact.
+Its six-row sheet, broken crest and attached jets share a mesh. The crest rises and folds while the ring keeps
+widening. Secondary bodies get droplets on first wetting. Soaking the caster still enables reactions.
+The active camera bounds the decorative contact radius for quill, water, ice, fire and bolts. Spell reach,
+area rings, cost, damage and collision are independent of this presentation limit.
 
 自动检查见 `tests/test_spellwork.gd`、`tests/test_magic.gd` 和 `tests/test_fx.gd`。离屏实机用 `tools/look/folio_take.gd` 搭配 `--folio=0` 到 `--folio=4`。五组依次是对敌连射、岩柱与陨石、风暴与月穹、防御与日轮、月术和木箱修复。拍摄时会安排出手时机、敌人和镜头。命中和伤害仍由游戏结算。

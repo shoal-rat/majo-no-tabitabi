@@ -1,15 +1,22 @@
 extends RefCounted
 ## Both adapters return ONE latest observation, never replay a backlog after a stall.
 ## All camera data is transient. A low-resolution texture exists only while the mirror is on.
-enum Pose { ABSENT, PALM, FIST, SPLIT, UNCERTAIN, PREPARING, DENIED, UNAVAILABLE, STOPPED, UPRIGHT, POINTING }
+enum Pose { ABSENT, PALM, FIST, SPLIT, UNCERTAIN, PREPARING, DENIED, UNAVAILABLE, STOPPED, UPRIGHT, POINTING, JOINED }
 const NONE := -1
+# Match Hint in tools/web/hand.mjs. No additional video data crosses the bridge.
+const HINTS := ["raise", "seen", "frame", "closer", "spread", "light"]
+var hint := "raise"
 
 var _web
 var _pipe := {}
 var _path := ""
 var _buffer := PackedByteArray()
 var roll := 0.0
+var late_close := false
 var tip := Vector2.ZERO
+# Lens-centred eye midpoint and separation in mirrored guide widths. Zero means unavailable.
+var eyes := Vector3.ZERO
+var palm_radius := 0.0
 var mirror := true
 var beauty := 1
 var texture: ImageTexture
@@ -55,10 +62,14 @@ func start() -> bool:
 func read() -> int:
 	if _web != null:
 		var code := int(_web.read())
-		if code >= 0 and (code < Pose.DENIED or code == Pose.UPRIGHT or code == Pose.POINTING):
+		eyes = Vector3(_web.ex, _web.ey, _web.es) if code == Pose.POINTING else Vector3.ZERO
+		late_close = code == Pose.FIST and _web.lateClose == true
+		if code >= 0 and (code < Pose.DENIED or code == Pose.UPRIGHT or code == Pose.POINTING or code == Pose.JOINED):
+			hint = HINTS[clampi(int(_web.hint), 0, HINTS.size()-1)]
 			roll = float(_web.roll)
 			if code == Pose.UPRIGHT or code == Pose.POINTING:
 				tip = Vector2(_web.tx, _web.ty)
+				palm_radius = float(_web.radius)
 			if mirror:
 				var raw = _web.takePreview()
 				if raw != null and JavaScriptBridge.is_js_buffer(raw):
@@ -88,11 +99,13 @@ func ingest(bytes: PackedByteArray) -> int:
 	var pixels := -1
 	while _buffer.size() - at >= 8:
 		var length := _buffer.decode_u16(at + 6)
-		var finger := _buffer[at] == Pose.UPRIGHT or _buffer[at] == Pose.POINTING
-		var header := 10 if finger else 8
+		var with_eyes := _buffer[at] == (Pose.POINTING | 0x80)
+		var finger := _buffer[at] == Pose.UPRIGHT or _buffer[at] == Pose.POINTING or with_eyes
+		var header := 13 if with_eyes else (10 if finger else 8)
 		if _buffer.size() - at < header + length:
 			break
-		pose = _buffer[at]
+		pose = Pose.POINTING if with_eyes else _buffer[at]
+		eyes = Vector3(_buffer[at+10], _buffer[at+11], _buffer[at+12]) / 255.0 if with_eyes else Vector3.ZERO
 		roll = float(_buffer[at + 1]) - 90.0
 		if finger:
 			tip = Vector2(_buffer[at+8], _buffer[at+9]) / 255.0
@@ -118,11 +131,14 @@ func _present(img: Image, region: Vector4) -> void:
 
 
 func stop() -> void:
+	hint = "raise"
 	texture = null
 	_buffer.clear()
 	face = Vector4.ZERO
 	roll = 0.0
 	tip = Vector2.ZERO
+	eyes = Vector3.ZERO
+	palm_radius = 0.0
 	if _web != null:
 		_web.stop()
 	if not _pipe.is_empty():

@@ -3,6 +3,38 @@ extends RefCounted
 ## 420 m group test and the 2600 m mist test, warm windows off by day and on at night, the mist count.
 
 
+func _bindings(t, a, g) -> void:
+	var b := preload("res://systems/world/book_cart.gd").new()
+	var mesh: ArrayMesh = b.flying()
+	var data := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var tags: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+	var top := 0.0
+	var bottom := INF
+	var leaves := 0
+	var separated := true
+	for i in tags.size():
+		if tags[i].x < b.OPEN:
+			top = maxf(top, vertices[i].y)
+		else:
+			bottom = minf(bottom, vertices[i].y)
+			leaves += int(tags[i].x == b.TURN)
+	for i in range(0, indices.size(), 3):
+		var tag := tags[indices[i]].x
+		if tags[indices[i + 1]].x != tag or tags[indices[i + 2]].x != tag:
+			separated = false
+	t.ok(top > 0.42 and bottom > top and separated, "the two tallest books never stretch up into the floating binding")
+	t.ok(leaves > 0, "the turning leaf has its own fold")
+	t.ok(a.tris.books < 1250, "the flying library is a single shared lightweight model")
+	var total := 0
+	for row in g.sys("world").trim._rows.values():
+		total += row.get("book_carts", []).size()
+	var fixed: ArrayMesh = preload("res://systems/world/book_cart.gd").new().parked()
+	print("[bindings] templates ", a.tris.books, " ", a._tris(fixed), " stationary ", total)
+	t.eq(total, 24, "parked rows recovered from closed covers in five chunks")
+
+
 func run(t) -> void:
 	await t.boot()
 	var g = t.root.get_node("G")
@@ -60,6 +92,9 @@ func run(t) -> void:
 	for k in ["pigeons", "cats", "lanterns"]:
 		t.ok(int(A.tris.get(k, 0)) > 10, k + " mesh built (%d tris)" % int(A.tris.get(k, 0)))
 
+	_bindings(t, A, g)
+	t.ok(A._book_mat != null and A._group.get_node("books").custom_aabb.end.y >= 34.6,
+		"the raised library stays inside the shared bounds")
 	for kind in ["books", "cats", "pigeons"]:
 		var actor = A._group.get_node_or_null(kind)
 		if int(A.counts.get(kind, 0)) > 0:

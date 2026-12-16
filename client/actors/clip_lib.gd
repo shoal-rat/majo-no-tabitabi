@@ -1,10 +1,9 @@
 class_name ClipLib
 extends RefCounted
 ## The shared humanoid clip libraries (web manifest clipsFrom ['anim_ual', 'anim_miko']) retargeted onto a character by
-## bone name: every cast model is the same VRoid skeleton (J_Bip_*), so a library track "Root/J_Bip_C_Hips/…/J_Bip_C_Head"
-## becomes "<skeleton>:J_Bip_C_Head". Rotation tracks carry over as they are (identity-rest joints on both sides), the
-## hips position track is scaled by hipsHeight / 0.887, scale tracks and tracks for bones the character lacks are
-## dropped. The heroine's outfits get the web heroine-motion pose corrections. One AnimationLibrary per asset id, cached.
+## bone name. Root the mixer at the skeleton. Each track targets ".:J_Bip_…" regardless of the GLB node names.
+## Rotation tracks use identity-rest joints on both sides. Only the hips retain translation, scaled by the
+## skeleton's motion_scale. The heroine's outfits get a separate library with the heroine-motion corrections.
 ##
 ## Godot's importer strips a "_Loop" suffix from clip names (and sets the loop): anim_name("Idle_Loop") == "Idle".
 
@@ -15,7 +14,9 @@ const HEROINE := ["char_elaina_apprentice", "char_elaina", "char_elaina_swim_a",
 static var UPPER := RegEx.create_from_string("Spine|Chest|Neck|Head|Shoulder|Arm|Hand|Thumb|Index|Middle|Ring|Little|Hair|Bust|Eye")
 
 static var _src: Array = []            # [Animation] from both libraries
-static var _libs: Dictionary = {}      # asset id -> AnimationLibrary
+static var _tracks := {}              # source -> [track, bone name, mask bit]
+static var _bones := {}               # source bone -> mask bit
+static var _libs := {}                # immutable retarget inputs -> AnimationLibrary
 static var _manifest = null
 
 
@@ -55,57 +56,79 @@ static func _load_sources() -> void:
 				var a := ap.get_animation(n)
 				a.resource_name = n
 				_src.append(a)
+				var rows := []
+				for t in a.get_track_count():
+					var ty := a.track_get_type(t)
+					if ty != Animation.TYPE_ROTATION_3D and ty != Animation.TYPE_POSITION_3D:
+						continue
+					var path := str(a.track_get_path(t))
+					var bone := path.get_slice("/", path.get_slice_count("/") - 1)
+					if ty == Animation.TYPE_POSITION_3D and bone != "J_Bip_C_Hips":
+						continue
+					if not _bones.has(bone):
+						_bones[bone] = _bones.size()
+					rows.append([t, bone, _bones[bone]])
+				_tracks[a] = rows
 		inst.free()
 
 
-## The retargeted library for a character model whose skeleton sits at `skel_path` (relative to the AnimationTree root).
-static func library_for(asset_id: String, skel: Skeleton3D, skel_path: String, clip_defs: Dictionary) -> AnimationLibrary:
-	if _libs.has(asset_id):
-		return _libs[asset_id]
-	_load_sources()
-	var k := hips_height(asset_id) / LIB_HIPS
-	var heroine := HEROINE.has(asset_id)
-	var lib := AnimationLibrary.new()
-	for src in _src:
-		var a := _retarget(src, skel, skel_path, k, heroine)
-		lib.add_animation(src.resource_name, a)
-	# 'Name@tag' states: the same tracks as a separate animation
-	for st in clip_defs:
-		var c: String = clip_defs[st].get("clip", "")
-		if c.find("@") > 0:
-			var base := anim_name(c.substr(0, c.find("@")))
-			if lib.has_animation(base) and not lib.has_animation(anim_name(c)):
-				lib.add_animation(anim_name(c), lib.get_animation(base).duplicate(true))
-	_libs[asset_id] = lib
+## Keep the mixer and height local to the actor. The animation data can then
+## be shared even between characters with different heights and asset paths.
+static func attach(id: String, skel: Skeleton3D, mixer: AnimationMixer, clip_defs: Dictionary) -> AnimationLibrary:
+	skel.motion_scale = hips_height(id) / LIB_HIPS
+	mixer.root_node = mixer.get_path_to(skel)
+	var lib := library_for(id, skel, clip_defs)
+	mixer.add_animation_library("", lib)
 	return lib
 
 
-static func _retarget(src: Animation, skel: Skeleton3D, skel_path: String, k: float, heroine: bool) -> Animation:
+static func library_for(asset_id: String, skel: Skeleton3D, clip_defs: Dictionary) -> AnimationLibrary:
+	_load_sources()
+	var heroine := HEROINE.has(asset_id)
+	# The actual dependency is whether a source bone is present. Extra
+	# hair or skirt springs and the order of the binds do not affect it.
+	var mask := PackedByteArray()
+	mask.resize(_bones.size())
+	for name in _bones:
+		mask[_bones[name]] = int(skel.find_bone(name) >= 0)
+	var tags := PackedStringArray()
+	for st in clip_defs:
+		var c: String = clip_defs[st].get("clip", "")
+		if c.find("@") > 0:
+			tags.append(c)
+	var key := [mask, heroine, tags]
+	if _libs.has(key):
+		return _libs[key]
+	var lib := AnimationLibrary.new()
+	for src in _src:
+		var a := _retarget(src, mask, heroine)
+		lib.add_animation(src.resource_name, a)
+	# 'Name@tag' states: the same tracks as a separate animation
+	for c in tags:
+		var base := anim_name(c.substr(0, c.find("@")))
+		if lib.has_animation(base) and not lib.has_animation(anim_name(c)):
+			lib.add_animation(anim_name(c), lib.get_animation(base).duplicate(true))
+	_libs[key] = lib
+	return lib
+
+
+static func _retarget(src: Animation, mask: PackedByteArray, heroine: bool) -> Animation:
 	var a := Animation.new()
 	a.length = src.length
 	a.loop_mode = src.loop_mode
 	var mode := _mode_of(src.resource_name) if heroine else ""
-	for t in src.get_track_count():
-		var ty := src.track_get_type(t)
-		if ty != Animation.TYPE_ROTATION_3D and ty != Animation.TYPE_POSITION_3D:
+	for row in _tracks[src]:
+		if not mask[row[2]]:
 			continue
-		var path := str(src.track_get_path(t))
-		var bone := path.get_slice("/", path.get_slice_count("/") - 1)
-		if skel.find_bone(bone) < 0:
-			continue
-		if ty == Animation.TYPE_POSITION_3D and bone != "J_Bip_C_Hips":
-			continue
-		var nt := a.add_track(ty)
-		a.track_set_path(nt, NodePath(skel_path + ":" + bone))
-		a.track_set_interpolation_type(nt, src.track_get_interpolation_type(t))
-		var corr := mode != "" and ty == Animation.TYPE_ROTATION_3D and _corrects(mode, bone)
-		for i in src.track_get_key_count(t):
-			var v = src.track_get_key_value(t, i)
-			if ty == Animation.TYPE_POSITION_3D:
-				v = (v as Vector3) * k
-			elif corr:
-				v = _heroine_rot(mode, bone, v)
-			a.track_insert_key(nt, src.track_get_key_time(t, i), v)
+		var t: int = row[0]
+		var bone: String = row[1]
+		var nt := a.get_track_count()
+		src.copy_track(t, a)
+		a.track_set_imported(nt, false)
+		a.track_set_path(nt, NodePath(".:" + bone))
+		if mode != "" and src.track_get_type(t) == Animation.TYPE_ROTATION_3D and _corrects(mode, bone):
+			for i in src.track_get_key_count(t):
+				a.track_set_key_value(nt, i, _heroine_rot(mode, bone, src.track_get_key_value(t, i)))
 	return a
 
 

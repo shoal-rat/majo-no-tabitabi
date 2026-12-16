@@ -3,6 +3,9 @@ extends RefCounted
 ## Mesh origins stay close to the camera for the moving parts and cloth.
 const M = preload("res://systems/world/atelier_mesh.gd")
 const Rock = preload("res://systems/world/sea_stacks.gd")
+const Beacon := preload("res://systems/windbells/beacon.gd")
+const Markers := preload("res://systems/windbells/markers.gd")
+const Stoneway := preload("res://systems/windbells/stoneway.gd")
 const Posts = preload("res://systems/windbells/posts.gd")
 const U := Vector3.UP
 const TIMBER := Color("754335")
@@ -33,6 +36,9 @@ var whiteout: MeshInstance3D
 var snow := 0.0
 var _sign := Vector3.ZERO
 var _lake_live := false
+var doorway: OmniLight3D
+var tower: MeshInstance3D
+var _sky
 
 
 func build(parent: Node3D, world, routes: Array) -> void:
@@ -72,59 +78,6 @@ func _place(g, p: Vector3, far: float, parent: Node3D = null, solid := false) ->
 	return m
 
 
-## A forked pennant, stitched hem, spar and tie. Vertex weights only free the tail.
-func _vane(g, p: Vector3, d: Vector3, s: float, colour: Color) -> void:
-	var side := U.cross(d)
-	var a := p
-	for k in range(1, 7):
-		var t := k / 6.0
-		var b := p + (d * (2.5 * t) + side * (0.32 * sin(7.7 * t)) + U * (0.22 * sin(4.1 * t) - 0.15 * t)) * s
-		for h in [-1.0, 1.0]:
-			var fork := d * (0.55 * s if k == 6 else 0.0)
-			g.face(a, a + U * h * 0.39 * s, b + U * h * 0.39 * s + fork, b,
-				PALE if k == 2 else colour, M.SILK, t - 1.0 / 6.0, t)
-		a = b
-
-
-func _post(g, p: Vector3, d: Vector3, id: String, k: int) -> void:
-	var high := 1.48 if id == "snow" else (3.4 if id == "sea" else 1.12)
-	var end := p + U * high
-	if id == "sea":
-		end += d * 0.55
-	g.beam(p - U * 0.48, end, 0.18, TIMBER)
-	g.beam(end - U * 0.34, end - U * 0.14, 0.216, CLOTH if id != "pass" else GOLD)
-	if id == "snow":
-		g.bead(end, 0.21, 0.14, SNOW)
-		g.beam(end - U * 0.75, end - U * 0.51, 0.21, PALE)
-		g.beam(end - U * 0.27, end - U * 0.27 + d * 0.56, 0.13, TIMBER)
-		g.bead(end - U * 0.46 + d * 0.48, 0.11, 0.16, GOLD, M.LAMP)
-		_vane(g, end - U * 0.28, Vector3(0.94, 0, 0.34), 0.44, CLOTH)
-		g.bead(p, 0.62, 0.31, SNOW)
-	elif id == "sea":
-		_vane(g, end - U * 0.41, (d + Vector3.BACK * 0.5).normalized(), 0.97, CLOTH)
-		g.bead(end, 0.15, 0.19, GOLD, M.BRASS)
-	elif id == "pass" or id == "inner":
-		g.block(end, Vector3(0.31, 0.1, 0.31), PALE)
-		if k % 2 == 0:
-			g.lamp(end + U * 0.32, 0.72)
-
-
-## Fit each corner separately so a rising tread cannot float over a side slope.
-func _tile(g, p: Vector3, d: Vector3, half: float, span: float, paint: Color, lift: float, depth: float) -> void:
-	var side := d.cross(U) * half
-	var lo := d * span
-	var a := _ground(p - side - lo, lift)
-	var b := _ground(p + side - lo, lift)
-	var c := _ground(p + side + lo, lift)
-	var e := _ground(p - side + lo, lift)
-	g.face(a, b, c, e, paint)
-	if depth > 0.0:
-		var step := U * depth
-		g.face(a, a - step, b - step, b, paint.darkened(0.27))
-		g.face(e, e - step, a - step, a, paint.darkened(0.2))
-		g.face(b, b - step, c - step, c, paint.darkened(0.2))
-
-
 ## Separate soles and heels, always conforming to the same triangles as the feet.
 func _print(g, p: Vector3, dir: Vector3, k: int) -> void:
 	var turn := 1.0 if k % 2 else -1.0
@@ -147,6 +100,8 @@ func _print(g, p: Vector3, dir: Vector3, k: int) -> void:
 
 func _road(path: PackedVector3Array, id: String) -> void:
 	var stone := id == "pass" or id == "sea"
+	if stone:
+		Stoneway.new().lay(root, W, path, id == "pass")
 	var width := 1.57 if id == "pass" else (1.12 if id == "sea" else 0.68)
 	var step := 0.78 if stone or id == "snow" else 1.12
 	var k := 0
@@ -159,7 +114,7 @@ func _road(path: PackedVector3Array, id: String) -> void:
 		var side := d.cross(U)
 		var count := ceili(line.length() / step)
 		var span := line.length() / count
-		var g := M.new()
+		var g := Markers.new()
 		for q in count:
 			var p := _ground(from + d * ((q + 0.5) * span))
 			var n := sin(13.45 * k)
@@ -167,58 +122,39 @@ func _road(path: PackedVector3Array, id: String) -> void:
 				# Alternating heel and toe on the downwind side of the snow poles.
 				var foot := p + side * (0.16 if k % 2 else -0.16) + Vector3.RIGHT * 0.26
 				_print(g, foot, d, k)
-			elif stone:
-				var cut := n * 0.34
-				for sign_x in [-1, 1]:
-					var half: float = (width - cut * sign_x) * 0.5
-					var tint := Color("bbad97") if id == "pass" else Color("aba392")
-					_tile(g, p + side * (cut + sign_x * half), d, half - 0.02, span * 0.486,
-						tint.lightened(0.085 * sin(k * 23.7 + sign_x)), 0.067, 0.24)
-				if k % 4 == 0:
-					g.bead(_ground(p + side * (width + 0.1)), 0.32, 0.23, SLATE)
-			else:
+			elif not stone:
 				g.bead(_ground(p + side * n * 0.63, 0.05), 0.11 + 0.046 * n, 0.065, PALE)
 			var spacing := 8.0 if id == "snow" else (5.0 if id == "pass" or id == "south" else 13.0)
 			if id != "post" and p.distance_squared_to(stake) > spacing * spacing and p.distance_to(path[-1]) > 4.0:
 				stake = p
-				var post := _ground(p + side * (width + 0.46) * (-1.0 if id == "snow" or id == "south" else 1.0))
-				_post(g, post, d, id, k)
-				if last.is_finite() and (id == "pass" or id == "south"):
-					g.beam(last + U * 0.85, post + U * 0.85, 0.1, TIMBER)
-					g.beam(last + U * 0.45, post + U * 0.45, 0.085, TIMBER)
+				var space := width + (1.078 if id == "sea" else 0.63)
+				var offset := -space if id == "snow" or id == "south" else space
+				var post := _ground(p + side * offset)
+				g.stake(post, last, d, id, k)
 				last = post
 			k += 1
-		_place(g, Vector3.ZERO, 167.0 if id != "pass" else 275.0)
+		var holder := _place(g, Vector3.ZERO, 167.0 if id != "pass" else 275.0)
+		g.fasten(holder)
 
 
-## Two small boots cut into the timber at the fork, a broad sole towards
-## the stairs and a lighter one along the spine.
 func _fork(p: Vector3) -> void:
-	var g := M.new()
-	g.beam(U * -0.5, U * 1.87, 0.13, TIMBER)
-	for side: int in [-1, 1]:
-		var d := Vector3(side, 0, 0)
-		var a := U * (1.29 + side * 0.23) + Vector3.BACK * 0.12
-		g.block(a + d * 0.35, Vector3(1.22, 0.37, 0.13), Color("7c4024"))
-		var tip := a + d * 0.88 + Vector3.BACK * 0.074
-		for h in [-1, 1]:
-			g.beam(tip, tip - d * 0.13 + U * h * 0.096, 0.035, GOLD)
-		for j in 2:
-			var toe := a + d * (0.28 + j * 0.24) + Vector3.BACK * 0.072 + U * (0.063 if j else -0.063)
-			g.bead(toe, 0.069, 0.063 if side < 0 else 0.037, PALE)
-			g.block(toe - d * 0.104, Vector3(0.058, 0.071, 0.032), PALE)
-	g.beam(U * 1.76, U * 1.86, 0.17, GOLD, M.BRASS)
-	_place(g, _ground(p + Vector3(-1.36, 0, -5.14)), 95.0)
+	var g := Markers.new()
+	g.fork()
+	# The rail and the two approaches must stay clear of both arms.
+	var holder := _place(g, _ground(p + Vector3(-2.187, 0, -12.092)), 146.0)
+	g.fasten(holder)
 
 
 func _tower(p: Vector3) -> void:
 	var g := M.new()
 	var h := float(Posts.TOWER)
+	var frame := Basis(U, Posts.TOWER_YAW)
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
 			var foot := Vector3(x * 3.75, 0, z * 1.82)
 			var top := Vector3(x * 2.82, h, z * 1.54)
-			g.beam(_ground(p + foot, -1.5) - p, top, 0.54, TIMBER)
+			var anchor := _ground(p + frame * foot, -1.5)
+			g.beam(frame.inverse() * (anchor - p), top, 0.54, TIMBER)
 			for i in 4:
 				var mid := foot.lerp(top, (i + 1) * 0.25)
 				var bot := foot.lerp(top, i * 0.25)
@@ -227,9 +163,14 @@ func _tower(p: Vector3) -> void:
 				g.block(mid, Vector3(0.73, 0.45, 0.73), GOLD, Basis.IDENTITY, M.BRASS)
 		g.banner(Vector3(x * 3.45, h - 0.18, 1.8), 2.13, 14.5, CLOTH)
 	g.block(U * (h - 0.2), Vector3(10.2, 0.54, 4.6), TIMBER)
-	g.beam(U * 1.15, U * (h + 8.31), 0.086, PALE)
-	g.hoop(U * 1.15, 0.24, 0.046, GOLD, Basis(Vector3.RIGHT, PI / 2))
-	_place(g, p, 555.0, null, true)
+	var pull := Vector3(1.22, 1.43, 0.91)
+	var high := Vector3(pull.x, h + 5.57, pull.z)
+	g.cord(PackedVector3Array([pull + U * 0.213, high, high + U * 0.17, U * (h + 7.57)]), 0.043, PALE)
+	g.hoop(pull, 0.24, 0.046, GOLD, Basis(Vector3.RIGHT, PI / 2))
+	g.hoop(Vector3(pull.x, h + 0.07, pull.z), 0.147, 0.039, GOLD)
+	g.lathe(pull - U * 0.25, PackedVector2Array([Vector2(0.097, -0.25), Vector2(0.043, -0.065),
+		Vector2(0.084, -0.037), Vector2(0.048, 0.01)]), CLOTH, 12)
+	_place(g, p, 555.0, null, true).rotation.y = Posts.TOWER_YAW
 
 
 func _farm(p: Vector3) -> void:
@@ -241,7 +182,7 @@ func _farm(p: Vector3) -> void:
 	g.beam(Vector3(0.09, 0.7, 0), Vector3(0.09, 3.55, 0), 0.022, PALE)
 	_place(g, pole, 175.0)
 	g = M.new()
-	_vane(g, Vector3.ZERO, Vector3(0.89, 0, 0.456), 1.1, CLOTH)
+	Markers.pennant(g, Vector3.ZERO, Vector3(0.89, 0, 0.456), 1.1, CLOTH)
 	flag = _place(g, pole + U * 3.15, 195.0)
 	for site in [Vector3(1622, 0, 402), Vector3(1540, 0, 544)]:
 		var hub := _ground(site)
@@ -277,6 +218,53 @@ func _farm(p: Vector3) -> void:
 		mill_blades.append(_place(g, Vector3(0, 11, 4.88), 555.0, tower))
 
 
+func _lantern(base: Vector3) -> void:
+	tower = MeshInstance3D.new()
+	tower.name = "TideLantern"
+	tower.mesh = Beacon.new().mark()
+	tower.material_override = W.details.material()
+	tower.position = base
+	tower.visibility_range_end = 930.0
+	tower.visibility_range_end_margin = 24.0
+	root.add_child(tower)
+	var trim := MeshInstance3D.new()
+	trim.name = "Copperwork"
+	trim.mesh = Beacon.new().finish()
+	trim.material_override = tower.material_override
+	trim.visibility_range_end = Beacon.NEAR
+	trim.visibility_range_end_margin = 14.0
+	tower.add_child(trim)
+	var shell := StaticBody3D.new()
+	shell.name = "Gallery"
+	shell.collision_mask = 0
+	var collision := CollisionShape3D.new()
+	collision.shape = Beacon.new().hull()
+	shell.add_child(collision)
+	tower.add_child(shell)
+	var jamb := StaticBody3D.new()
+	jamb.name = "DoorAndLantern"
+	jamb.collision_mask = 0
+	jamb.set_meta("climb", false)
+	var door := CollisionShape3D.new()
+	door.shape = Beacon.new().lintel()
+	jamb.add_child(door)
+	tower.add_child(jamb)
+	var cap := CollisionShape3D.new()
+	cap.shape = Beacon.new().lantern()
+	jamb.add_child(cap)
+	_sky = G.sys("sky")
+	doorway = OmniLight3D.new()
+	doorway.name = "EntryLamps"
+	doorway.position = Vector3(0.0, 2.631, -4.969)
+	doorway.light_color = Color("ffbf74")
+	doorway.omni_range = 4.977
+	doorway.omni_attenuation = 0.967
+	doorway.light_specular = 0.184
+	doorway.shadow_enabled = false
+	doorway.visible = false
+	tower.add_child(doorway)
+
+
 func _coast() -> void:
 	# The skerry itself belongs to the terrain grid. Only its fog recedes.
 	var g := Rock.new()
@@ -298,26 +286,7 @@ func _coast() -> void:
 			if i % 2:
 				strand.flowers(p + U * 0.43, 1.48, i, Color("ffd288"))
 	_place(strand, ISLAND, 197.0)
-	var kit := M.new()
-	var base := _ground(ISLAND)
-	kit.lathe(Vector3.ZERO, PackedVector2Array([Vector2(3.5, -2.7), Vector2(2.8, 2.6),
-		Vector2(2.12, 13.9), Vector2(3.16, 14.2)]), PALE, 12)
-	kit.lathe(U * 14, PackedVector2Array([Vector2(3.1, 0), Vector2(3.16, 0.5), Vector2(2.13, 0.68)]), TIMBER)
-	kit.lamp(U * 16.65, 12.0)
-	kit.hoop(U * 11, 2.49, 0.33, CLOTH)
-	kit.hoop(U * 4, 2.72, 0.52, CLOTH)
-	for i in 12:
-		var angle := TAU * i / 12
-		var d := Vector3(sin(angle), 0, cos(angle))
-		kit.beam(U * 14.5 + d * 2.95, U * 15.58 + d * 2.95, 0.083, TIMBER)
-	kit.hoop(U * 15.58, 2.95, 0.11, TIMBER)
-	for i in 6:
-		var a := i * TAU / 6
-		var d := Vector3(sin(a), 0, cos(a))
-		kit.block(U * 8.29 + d * 2.58, Vector3(0.6, 1.36, 0.16), SLATE, Basis(U, a))
-		kit.block(U * 7.59 + d * 2.63, Vector3(0.84, 0.13, 0.23), TIMBER, Basis(U, a))
-	kit.block(Vector3(0, 1.21, -3.08), Vector3(1.55, 2.54, 0.43), TIMBER)
-	_place(kit, base, 930.0, null, true)
+	_lantern(_ground(ISLAND))
 	veil = _weather(2, 19, ISLAND, Vector3(264, 120, 245))
 	spindrift = _weather(1, 395, Vector3(30, 0.2, 476), Vector3(110, 117, 98))
 
@@ -377,8 +346,8 @@ func _lake() -> void:
 	var flag_kit := M.new()
 	flag_kit.beam(U * -5.0, U * 8.25, 0.28, TIMBER)
 	flag_kit.bead(U * 8.36, 0.37, 0.38, GOLD, M.BRASS)
-	_vane(flag_kit, U * 6.5, Vector3(0.57, 0, -0.822), 3.7, CLOTH)
-	_vane(flag_kit, U * 4.04, Vector3(0.61, 0, -0.792), 1.42, GOLD)
+	Markers.pennant(flag_kit, U * 6.5, Vector3(0.57, 0, -0.822), 3.7, CLOTH)
+	Markers.pennant(flag_kit, U * 4.04, Vector3(0.61, 0, -0.792), 1.42, GOLD)
 	_place(flag_kit, Vector3(1724, 29, -44), 930.0, lake_root)
 	# Rebuild the shore only after the flooded heightfield is installed.
 	_lake_live = true
@@ -408,7 +377,7 @@ func _set_lake(show: bool) -> void:
 			g.beam(edge + Vector3.RIGHT * 0.68, edge - Vector3.RIGHT * 0.6, 0.055, PALE)
 			g.beam(edge - Vector3.RIGHT * 0.64, edge + Vector3(-0.41, 0.18, 0), 0.05, PALE)
 			g.beam(edge - Vector3.RIGHT * 0.64, edge + Vector3(-0.41, -0.18, 0), 0.05, PALE)
-		_vane(g, U * 2.19, Vector3(-0.85, 0, 0.527), 0.56, JADE)
+		Markers.pennant(g, U * 2.19, Vector3(-0.85, 0, 0.527), 0.56, JADE)
 		_place(g, _sign, 171.0, lake_root)
 		g = M.new()
 		var stones := roundi(162 * density)
@@ -478,6 +447,14 @@ func awaken(id: String) -> void:
 
 
 func reveal(dt: float, p: Vector3) -> void:
+	if doorway and _sky:
+		var night: float = _sky.weather.night
+		var warmth := night * (1.0 - smoothstep(53.0, 91.0, p.distance_to(ISLAND)))
+		if warmth > 0.006:
+			doorway.light_energy = warmth * 2.08
+			doorway.visible = true
+		elif doorway.visible:
+			doorway.visible = false
 	if clear_sea and clearing < 1.0:
 		clearing = minf(1, clearing + dt / 3.6)
 		veil.material_override.set_shader_parameter("opening", clearing)

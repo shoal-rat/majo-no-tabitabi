@@ -86,7 +86,7 @@ func _resolve() -> void:
 func _process_modification_with_delta(_dt: float) -> void:
 	fixes = 0
 	if w <= 0.001:
-		if post and lap_drape and lap_drape.weight > 0.0:
+		if post and lap_drape:
 			lap_drape.drape(get_skeleton())
 		return
 	if not _ok:

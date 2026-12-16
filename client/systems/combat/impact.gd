@@ -81,6 +81,9 @@ func hit(at: Vector3, dir: Vector3, size: float, hue: Color, duration := 0.41) -
 
 
 func wave(C, at: Vector3, radius: float, hue: Color, icy: bool) -> void:
+	var wind = G.sys("wake")
+	if wind:
+		wind.gust(at, radius, 0.93)
 	# Four slope samples bend the outgoing rim and its shards together.
 	# Limit discontinuities at ledges, parapets and overhangs.
 	var grade := Vector4.ZERO

@@ -114,6 +114,7 @@ func refresh(hand, screen: Vector2, top: float) -> void:
 	_mirror.texture = camera.texture if show_picture else null
 	if show_picture:
 		_mirror.material.set_shader_parameter("face", camera.face)
+		_mirror.material.set_shader_parameter("tip", camera.tip if hand.finger_visible() else Vector2(-1, -1))
 		_mirror.material.set_shader_parameter("beauty", 0.0 if camera.beauty == 0 else (0.58 if camera.beauty == 1 else 0.93))
 	var next_angle: float = hand.bearing / deg_to_rad(48)
 	if absf(next_angle - _angle) > 0.002:
@@ -121,6 +122,8 @@ func refresh(hand, screen: Vector2, top: float) -> void:
 		_dial.queue_redraw()
 	position = Vector2(screen.x - size.x - 22, maxf(64, top + 14))
 	var next: String = hand.stage
+	if next == "raise":
+		next = hand.raise_hint()
 	if next == "point":
 		next = hand.pointer.point_hint
 	if next == "draw" and not hand.training:
@@ -131,7 +134,7 @@ func refresh(hand, screen: Vector2, top: float) -> void:
 			next = "charm"
 	if _stage != next:
 		_stage = next
-		_mirror.material.set_shader_parameter("guide", next == "raise" or next == "prepare")
+		_mirror.material.set_shader_parameter("guide", hand.stage == "raise" or hand.stage == "prepare")
 		_title.text = G.t("client.hand.live")
 		_status.text = G.t("client.hand." + _stage)
 		queue_redraw()
@@ -148,8 +151,8 @@ func _draw() -> void:
 	var tint := LIGHT if closed or _stage in ["ready", "repeat"] else GOLD
 	draw_circle(Vector2(68, size.y - 51), 3.4, tint, true, -1, true)
 	var sign_id := 2 if _stage == "repeat" else (1 if closed else 0)
-	if _stage == "choose" or _stage == "selected":
+	if _stage in ["choose", "selected", "wheelHold"]:
 		sign_id = 3
-	elif _stage in ["point", "adjust", "assist", "releaseLock", "locked", "unlocked"]:
+	elif _stage in ["pointHold", "point", "adjust", "assist", "releaseLock", "locked", "unlocked"]:
 		sign_id = 4
 	draw_hand(self, Vector2(32, size.y - 34), sign_id, 0.86, tint)

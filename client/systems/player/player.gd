@@ -127,7 +127,7 @@ var fall_max_vy := 0.0
 var wind_bank := Vector3.INF
 var wind_landing := false   # The return bell catches a flying traveller, even before wings unlock.
 var air_t := 0.0
-var step_acc := 0.0
+var footsteps := preload("res://actors/ground_stride.gd").new()
 var safe := Vector3.ZERO
 var safe_t := 0.0
 var swim_t := 0.0
@@ -449,6 +449,18 @@ func move_to(p: Vector3) -> void:
 		body.move_and_collide(d)
 
 
+## The support solves just after walking. Put the result in this tick's
+## sample too, or the actor and camera lag a complete lift step behind.
+func ride_surface(rise: float) -> void:
+	move_to(pos + Vector3.UP * rise)
+	_cur_pos.y = pos.y
+	if grounded:
+		ground_y = pos.y
+	if actor is Actor:
+		var dt := maxf(get_physics_process_delta_time(), 0.001)
+		actor.air_velocity.y = clampf((_cur_pos.y - _prev_pos.y) / dt, -24.0, 24.0)
+
+
 ## move_and_slide with the web velocity; returns true when the head hit a ceiling. Near the world's edge the outward
 ## part of v fades (EDGE).
 func move_body(v: Vector3, snap: float) -> bool:
@@ -630,6 +642,7 @@ func teleport(p: Vector3, snap: bool = true) -> void:
 	_prev_pos = body.global_position
 	_cur_pos = _prev_pos
 	visual_pos = _prev_pos
+	footsteps.reset()
 	tread = Vector4.ZERO
 	_tread_time = 0.0
 	slide_t = 0.0
@@ -939,6 +952,14 @@ func _physics_process(dt: float) -> void:
 	_prev_pos = _cur_pos
 	_tick(dt)
 	_cur_pos = body.global_position
+	# Resolve sound on the same contact phase as the boots, using actual
+	# travel after the physics sweep. A held key at a wall is silent.
+	var metres := Vector2(_cur_pos.x - _prev_pos.x, _cur_pos.z - _prev_pos.z).length()
+	var step := footsteps.advance(metres, dt,
+		state == "ground" and not on_slide and not holding and not dead and dodge_t <= 0.0,
+		actor is Actor and actor._move_back)
+	if step >= 0:
+		G.emit("player:step", {"surface": "water" if wade else _surface(), "speed": speed, "left": step == 1})
 	if actor is Actor and actor.pose:
 		if state == "climb" and not dead:
 			climb_pose.sample(self, actor.pose, dt)
@@ -949,6 +970,10 @@ func _physics_process(dt: float) -> void:
 			ride.intent = broom.look if on_broom else 0.0
 			ride.loading = (1.0 - smoothstep(0.18, 0.43, broom.flight_t)) if on_broom and broom.launch else 0.0
 			ride.landing = broom.settle if on_broom else 0.0
+			# The skeleton restores clip transforms between modifier passes.
+			# Sample the incoming ankle curve for Jolt, not that stale clip.
+			footsteps.sample(1.0, actor.asset_id)
+			actor.pose.motion.steps = footsteps
 		actor.pose.sample_feet(self, dt)
 		# Airflow is visual only. Read actual travel so the cloth relaxes against a wall.
 		var motion := (_cur_pos - _prev_pos) / maxf(dt, 0.001)
@@ -1364,11 +1389,20 @@ func _step_up(before: Vector3, dt: float) -> bool:
 	t.origin += fwd
 	if not body.test_move(t, Vector3(0, -STEP - 0.05, 0), _kc):
 		return false
+	# Bench seats support a deliberate jump, but walking up to a seated
+	# speaker should not put a foot on their lap.
+	var surface := _kc.get_collider()
+	if surface is StaticBody3D and surface.has_meta(&"no_step"):
+		return false
 	if _kc.get_normal().y < cos(SLIDE_SLOPE):
 		return false
 	var ny := t.origin.y + _kc.get_travel().y
 	var rise := ny - before.y
-	if rise < 0.02 or rise > STEP + 0.02:
+	# A round foot can already be on the corner while its bottom is
+	# still well below it. Check the height at the contact, but move
+	# only by the swept distance so ordinary stairs keep their weight.
+	var lip := rise + RADIUS * (1.0 - _kc.get_normal().y)
+	if rise < 0.02 or lip > STEP + 0.02:
 		return false
 	body.global_position = Vector3(t.origin.x, ny, t.origin.z)
 	_step_weight(maxf(step_vis, 0.0) - minf(rise * 0.84, 0.39))
@@ -1633,15 +1667,6 @@ func _after_move(dt: float) -> void:
 		if env and "weather" in env:
 			light = clampf(float(env.weather.get("sunlight", 1.0)) * (1.0 - float(env.weather.get("night", 0.0))), 0.0, 1.0)
 		mana = minf(max_mana, mana + maxf(1.6, 6.0 * light) * dt)
-	# footsteps by distance travelled
-	if state == "ground" and speed > 0.8 and dodge_t <= 0.0:
-		step_acc += speed * dt
-		var stride := 1.55 if speed > 7.0 else (1.15 if speed > 3.5 else 0.72)
-		if step_acc >= stride:
-			step_acc = 0.0
-			G.emit("player:step", {"surface": "water" if wade else _surface(), "speed": speed})
-	else:
-		step_acc = 0.5
 	# stamina refills on firm ground and on the broom
 	stam.tick(dt, state == "ground" or state == "broom")
 
@@ -1710,10 +1735,10 @@ func _animate(dt: float, _I: Dictionary) -> void:
 				want = "move"
 				v = speed
 				if v > 0.5:
-					var rel := angle_difference(atan2(vel.x, vel.z), yaw)
+					var rel := angle_difference(yaw, atan2(vel.x, vel.z))
 					if absf(rel) > 1.95:
 						back = true
-						leg_yaw = clampf(angle_difference(rel, PI), -0.95, 0.95)
+						leg_yaw = clampf(angle_difference(PI, rel), -0.95, 0.95)
 					else:
 						leg_yaw = clampf(rel, -1.05, 1.05)
 					if back:
@@ -1745,6 +1770,8 @@ func _process(dt: float) -> void:
 	var f := Engine.get_physics_interpolation_fraction()
 	visual_pos = _prev_pos.lerp(_cur_pos, f)
 	_visual.global_position = visual_pos
+	if actor is Actor and actor.pose and actor.pose.motion:
+		footsteps.sample(f, actor.asset_id)
 	if G.mode == "talk" and grounded and actor is Actor and actor.pose and actor.pose.attention.is_finite():
 		var to: Vector3 = actor.pose.attention - visual_pos
 		if to.x * to.x + to.z * to.z > 0.01:

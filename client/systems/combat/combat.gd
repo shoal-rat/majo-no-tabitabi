@@ -17,7 +17,23 @@ const MAX_ACTIVE := 24
 var enemies: Array = []
 var dying: Array = []
 var TYPES: Dictionary = {}
-var lock_target = null
+## A brief loss of sight (a pillar or a dodge) should neither change the
+## victim nor hold the camera facing a dead end for the rest of the fight.
+const COVER_GRACE := 0.72
+var _lock_history: Array = []
+var _cover_t := 0.0
+var lock_obscured := false
+var lock_target = null:
+	set(value):
+		if is_same(lock_target, value):
+			return
+		lock_target = value
+		lock_obscured = false
+		_cover_t = 0.0
+		if value == null:
+			_lock_history.clear()
+		elif not _lock_history.has(value):
+			_lock_history.append(value)
 var finger_pick := preload("res://systems/input/finger_pick.gd").new()
 var lock_extras: Array = []
 var in_combat := false
@@ -66,7 +82,8 @@ var _scale_seen := 1.0
 var _guard_on := false
 var _guard_t := -9.0
 var last_dodge_t := -9.0
-var feedback := preload("res://systems/combat/feedback.gd").new()
+const Feedback := preload("res://systems/combat/feedback.gd")
+var feedback: Feedback
 var contacts := preload("res://systems/combat/contacts.gd").new()
 var _rq := PhysicsRayQueryParameters3D.new()
 
@@ -81,6 +98,7 @@ func setup() -> void:
 	world.name = "combat"
 	G.world_root.add_child(world)
 	contacts.setup(world, _rq.exclude)
+	feedback = Feedback.new()
 	add_child(feedback)
 	feedback.setup(self)
 	fx = CombatFx.new()
@@ -671,6 +689,37 @@ func _lockable(e) -> bool:
 	return (e.pos as Vector3).distance_squared_to(player.pos) <= limit * limit
 
 
+## The hand and lens are metres apart in the shoulder camera. A shot
+## through either ray's wall must not get a red lock. No shape casts or
+## allocations while following a target. Keep the physics, not the HUD,
+## authoritative about where a released shot actually stops.
+func clear_segment(start: Vector3, end: Vector3) -> bool:
+	return solid_fraction(start, end - start) >= 0.999
+
+
+func _hand() -> Vector3:
+	var spells = G.sys("spells")
+	return spells.hand_pos() if spells else player.pos + Vector3.UP
+
+
+func _lock_point(e) -> Vector3:
+	return e.pos + Vector3.UP * maxf(0.1, float(e.height)) * 0.55
+
+
+func _track_cover(dt: float) -> void:
+	if lock_target == null or player == null or G.camera == null or G.mode != "play":
+		return
+	var point := _lock_point(lock_target)
+	if clear_segment(G.camera.global_position, point) and clear_segment(_hand(), point):
+		_cover_t = 0.0
+		lock_obscured = false
+		return
+	_cover_t += dt
+	lock_obscured = true
+	if _cover_t >= COVER_GRACE:
+		lock_target = null
+
+
 ## Score only visible bodies. Hidden neighbours cannot win or cast doubt on
 ## a clear choice. Never cycle to a different enemy on a miss.
 func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
@@ -685,6 +734,7 @@ func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
 	finger_pick.begin(size, uv, velocity)
 	var eye := cam.global_position
 	var right := cam.global_basis.x
+	var hand := _hand()
 	for group in 2:
 		var list := enemies if group == 0 else lock_extras
 		for e in list:
@@ -706,7 +756,7 @@ func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
 			var keep := is_same(previous, e)
 			if not finger_pick.near(gap, radius, keep):
 				continue
-			if solid_fraction(eye, centre - eye) < 0.995:
+			if not clear_segment(eye, centre) or not clear_segment(hand, centre):
 				continue
 			if finger_pick.offer(anchor, gap, radius, keep, eye.distance_to(centre)):
 				best = e
@@ -717,38 +767,52 @@ func finger_target(uv: Vector2, previous = null, velocity := Vector2.ZERO):
 func finger_lock(target) -> bool:
 	if player == null or not _lockable(target):
 		return false
+	if not is_same(lock_target, target):
+		var point := _lock_point(target)
+		if not G.camera or not clear_segment(G.camera.global_position, point) or not clear_segment(_hand(), point):
+			return false
+		_lock_history.clear()
 	lock_target = null if is_same(lock_target, target) else target
 	sfx("ui_select" if lock_target else "ui_cancel_soft", {"vol": 0.5})
 	return lock_target != null
 
 
-## Cycle to the next target in front of the camera; past the last one clears the lock (web cycleLock).
+## Re-rank only unvisited visible targets. The lock camera recentres after
+## each tap, so sorting a fresh list and taking the item after the current
+## target can otherwise oscillate between two enemies indefinitely.
 func cycle_lock():
 	if player == null or G.camera == null:
 		return null
 	var cam: Camera3D = G.camera
 	var fwd := -cam.global_basis.z
-	var cand := []
-	var pool: Array = enemies.duplicate()
-	pool.append_array(lock_extras)
-	for e in pool:
-		if not _lockable(e):
-			continue
-		var d: float = (e.pos as Vector3).distance_to(player.pos)
-		var w := (Vector3(e.pos.x, e.pos.y + float(e.height) * 0.5, e.pos.z) - cam.global_position).normalized()
-		var dot := w.dot(fwd)
-		if dot < 0.2:
-			continue
-		cand.append({"e": e, "s": (1.0 - dot) * 30.0 + d * 0.15})
-	cand.sort_custom(func(a, b): return a.s < b.s)
-	if cand.is_empty():
-		lock_target = null
+	var eye := cam.global_position
+	var hand := _hand()
+	var best = null
+	var score := INF
+	var covered := false
+	for group in 2:
+		var list := enemies if group == 0 else lock_extras
+		for e in list:
+			if not _lockable(e) or _lock_history.has(e):
+				continue
+			var centre := _lock_point(e)
+			var dot := (centre - eye).normalized().dot(fwd)
+			if dot < 0.2:
+				continue
+			var d: float = (e.pos as Vector3).distance_to(player.pos)
+			var cost := (1.0 - dot) * 30.0 + d * 0.15
+			if cost >= score:
+				continue
+			if not clear_segment(eye, centre) or not clear_segment(hand, centre):
+				covered = true
+				continue
+			best = e
+			score = cost
+	if best == null and lock_target == null:
+		if covered:
+			feedback.cover()
 		return null
-	var idx := -1
-	for i in cand.size():
-		if cand[i].e == lock_target:
-			idx = i
-	lock_target = cand[0].e if idx < 0 else (cand[idx + 1].e if idx + 1 < cand.size() else null)
+	lock_target = best
 	sfx("ui_select" if lock_target else "ui_cancel_soft", {"vol": 0.5})
 	return lock_target
 
@@ -926,6 +990,7 @@ func _physics_process(dt: float) -> void:
 	skim = skimming()
 	encounters.update(dt)
 	_update_enemies(dt)
+	_track_cover(dt)
 	_shots.update(dt)
 	beams.update(dt)
 	combo.update(dt)

@@ -203,6 +203,24 @@ func _catalogue(t, w) -> void:
 			ok = ok and verts[i].is_finite() and normals[i].length_squared() > 0.89
 		for i in indices:
 			ok = ok and i >= 0 and i < verts.size()
+		if name in ["beech", "birch", "maple1", "pine1", "broad3", "ancient", "willow1", "oak"]:
+			var paint: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM1]
+			var tints: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+			var colour := Vector2.ZERO
+			var count := 0
+			for i in verts.size():
+				if paint[2 * i] >= -0.5:
+					continue
+				count += 1
+				colour += tints[i]
+			colour /= maxf(1.0, count)
+			t.ok(count >= 200 and count < 700, str(name) + " fluted continuous root collar within budget")
+			t.ok(colour.x > 0.012 and colour.y > 0.006, str(name) + " live root pigment")
+			if name in ["beech", "birch"]:
+				t.ok(colour.y > 0.135 and colour.y / colour.x > 0.8, str(name) + " silver bark carries into the roots")
+			if name == "maple1":
+				t.ok(colour.y < 0.069 and colour.y / colour.x < 0.7, "maple keeps its warm dark root wood")
+			print("  [collar] ", name, " ", count, " ", colour)
 		t.ok(ok, str(name) + " finite, bounded indexed geometry")
 		print("  [specimen] ", name, " ", indices.size() / 3)
 	for m in parts:

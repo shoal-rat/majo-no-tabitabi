@@ -49,7 +49,9 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
 - **Thread**: a camera ray picks the aimed part (gold rim highlight); {attack} catches it; the part (and every part
   tied to it) is driven toward her aim at the held distance (wheel / craftNear / craftFar), turned with {guard} +
   mouse (the camera holds still) or craftTurn / craftTilt by π/4. Mana drains 1.5/s; she walks at 0.6
-  (`player.move_mul`). {attack} lets go and ties, {cast} snips.
+  (`player.move_mul`). {attack} lets go and ties, {cast} snips. The contact preview and
+  apprentice lesson share `ready_to_tie`, including the short grace window. Releasing a part, dropping a reel or
+  finishing a pull fades the looping upper-body channel without cancelling a new action.
 - **Knots**: on release every held part looks for loose parts within REACH (shape query, then a test motion toward
   each: the travel is the gap, the contact point is the knot). Each knot costs KNOT.MANA and respects the tier caps.
   A tie is a Generic6DOFJoint3D (all axes locked = fixed joint) with collisions between the pair off.

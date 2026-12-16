@@ -95,6 +95,7 @@ class Piece:
         self.space, self.room, self.lufs = space, room, lufs
         self.overlay, self.delta, self.once = overlay, delta, once
         self.events, self.bars, self.ends = [], [], [0.0]
+        self.lines = []
         self.loop = 0.0
 
     @property
@@ -122,6 +123,7 @@ class Piece:
 
     def line(self, i, voice, text, level=0.85, octave=0, layer=0, lag=0.0):
         """A vertical stroke always resets the local clock. Short bars end in a breath."""
+        start = len(self.events)
         for j, measure in enumerate(text.split("|")):
             bar = i + j
             total = self.bars[bar][1]
@@ -138,6 +140,7 @@ class Piece:
                     self.note(bar, t, voice, pitch(p) + 12 * octave, dur * leg, vel, layer, lag)
                 t += dur
             assert t <= total, (self.id, bar, measure, t, total)
+        self.lines.append(range(start, len(self.events)))
 
     def figure(self, i, n, voice, shapes, v, hold=1.8, layer=0, up=0):
         """Broken chords. Each pattern consumes one bar and may group e.g. 3+2+2."""

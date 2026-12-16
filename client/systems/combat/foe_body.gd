@@ -650,7 +650,7 @@ static func _pose_step(e: Foe, p: Dictionary, dt: float) -> void:
 	if not e.dead:
 		if e.atk != null and not e.atk.fired and e.atk.name == "lunge":
 			# Hindquarters coil before take-off, forequarters stay low.
-			lt += fwd * (0.12 * e.tell * K)
+			lt += fwd * (0.069 * e.tell * K)
 			st -= 0.19 * smoothstep(0.06, 0.85, e.tell)
 		elif float(e.data.get("charge", 0.0)) > 0.0:
 			lt += fwd * 0.19
@@ -662,13 +662,19 @@ static func _pose_step(e: Foe, p: Dictionary, dt: float) -> void:
 			lt -= fwd * (0.16 * e.tell * K)
 			st -= (0.11 if not e.actor else 0.0) * e.tell * K
 		if sp > 1.2:
-			lt += vh * ((0.05 if not e.grounded else 0.032) * K)
+			if e.type == "wolf" and e.reach_hold > 0.0:
+				# The leap clip already stretches the neck and shoulders.
+				# Follow the ballistic arc with a small pitch instead of
+				# rotating the entire animal nose-first into the ground.
+				lt -= fwd * (clampf(e.vel.y * 0.026, -0.10, 0.10) * K)
+			else:
+				lt += vh * ((0.05 if not e.grounded else 0.032) * K)
 		if e.stun_t > 0.0:
 			var tt: float = C.time if C else 0.0
 			lt += Vector2(sin(tt * 7.3 + e.id), cos(tt * 5.9 + e.id)) * 0.09 * K
 	# the release: the tell drops from a full wind-up to nothing as the blow goes out
 	if float(p.tell) > 0.55 and e.tell == 0.0 and not e.dead:
-		p.vl += fwd * (3.0 * K)
+		p.vl += fwd * ((-0.8 if e.type == "wolf" and e.reach_hold > 0.0 else 3.0) * K)
 		if not e.actor:
 			p.vs += 2.6 * K
 	p.tell = e.tell

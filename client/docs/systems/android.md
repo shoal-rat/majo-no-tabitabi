@@ -26,6 +26,38 @@ tools/test.sh --nosave --only=test_smoke
 - Modals get one UI pointer. Pinching the map cancels the pending pin and zooms at the midpoint. Back dismisses the wheel or current panel and opens pause during play. Leaving the app releases held actions and pauses active play. Backgrounding during gameplay or the pause menu invokes the existing save path. Dialogue and cutscenes keep the normal safe checkpoint rules.
 - The compatibility profile caps only the 3D view at 720, 900 or 1080 lines with an aspect-aware width limit. Text and controls use the window resolution. Tier changes apply on the next load. On Android the default is low at a 30 FPS limit. The optional 60 FPS limit changes live. The simulation stays at 60 physics ticks. Full-screen menus reuse the last 3D frame. Phones keep at most twelve high-detail map tiles because the shared BC1 tiles expand on GLES.
 
+- Low shares one 1024 px, 46 m directional shadow view with touch WebGL. It
+  retains the regular high-detail terrain over every 160 m collider tile
+  and closer, and reduces subdivisions at 168, 336, 672 and 1344 m. Distant
+  grouped trees switch to the same canopy mesh with a 104 m floor plus
+  the group's radius. Meadow flowers keep their seeds, petal count, central
+  discs, magic response and placement. A near petal uses three triangles
+  instead of seven. Other tiers and keyboard/mouse WebGL retain their rules.
+
+On device the tier size is the upper limit. The shared scene scaler measures wall time during
+play and dialogue. It tries smaller render targets under sustained load and restores the original
+pixel budget if two reductions produce no measurable benefit. A change to the frame cap restarts
+the measurement. The desktop preview exercises the same logic. Offscreen render probes keep a
+fixed pixel count, so their geometry or image comparisons are repeatable. `test_touch` feeds
+the actual preview viewport a synthetic time series, independent of host render speed. These tests do
+not measure a phone's performance or prove an APK boots on a particular model.
+
+## Reporting startup failures
+
+Distinguish a missing download, package installer refusal, a closed app and a
+stalled first scene. For an app failure record the device, Android version,
+preview version and last visible step. Preserve app data and saves. The stock
+template launches through the exported `com.godot.game.GodotAppLauncher`
+alias. Its `GodotApp` target is private. A missing export on the target alone
+is expected. Check both the launcher filter on the alias and the native
+libraries' alignment for the device. Package metadata alone does not confirm
+that a particular phone can install, run or sustain a frame rate.
+
+Interactive startup first paints the loading artwork while registering systems.
+It can accept a choice on the title while the world is loading. A second tap
+on that same choice is ignored. The title confirms the selected journey while
+showing the current scene stage. Entering settings cancels a queued choice.
+
 ## Building the preview on macOS
 
 1. Prepare the normal shared client assets, including the map bake, world, imported resources, and generated data. Install the official Godot 4.7.2 Android release template alongside the other export templates. Use JDK 21, Python 3, OpenSSL, Android platform-tools and build-tools 36.0.0.

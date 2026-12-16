@@ -9,6 +9,7 @@ extends Node
 ##                  quests; autostart: begins with the journey, tracked)
 ##   steps.json     {inserts: [{quest, after | before, requires?, steps: [step]}]}   client steps between web steps
 ##   places.json    {<anchor id>: {x, z, y?, face?}}     anchors the world bake does not have (no y: the terrain; roofs give y)
+##   steps.json restage: [{quest, id, anchor, prompt, scene}]   reblock a plain interaction, retain its save slot
 ##   cast.json      {<person id>: {asset, tint?, hair?, set?, flyer?, homes: {"quest.step" | "quest" | "*": anchor}}}
 ##   cues.json      {<step id>: [cue name | {cover, rain, warmth, wind}, x, z, radius]}   the story's weather by step
 ##   notes.json     {notes: [flag]}                      journal notes (story.notes.<flag>.title / .text)
@@ -154,6 +155,26 @@ static func merge(defs: Dictionary, order: Array, logic) -> void:
 				add.append(attach_step(qid, sd.duplicate(true)))
 		for k in add.size():
 			steps.insert(at + k, add[k])
+	# Keep the original id, position in the quest, grants and callbacks.
+	# Re-blocking a talk as an object must move both the marker and the
+	# actual interaction, including old journeys loaded into that step.
+	if ins is Dictionary:
+		for row in ins.get("restage", []):
+			if not (row is Dictionary) or not enabled(row):
+				continue
+			var qid := str(row.get("quest", ""))
+			var id := str(row.get("id", ""))
+			var steps: Array = defs.get(qid, {}).get("steps", [])
+			var at := steps.find_custom(func(step): return step.get("id") == id)
+			if at < 0 or steps[at].get("action") not in ["talk", "object"] or steps[at].get("layer", false):
+				push_warning("[layer] no base interaction %s.%s" % [qid, id])
+				continue
+			if not row.has("anchor") or not row.has("prompt") or not row.has("scene"):
+				push_warning("[layer] incomplete staging for %s.%s" % [qid, id])
+				continue
+			var step: Dictionary = steps[at]
+			step.merge({"layer": true, "kind": "object", "action": "object", "anchor": row.anchor,
+				"prompt": row.prompt, "scene": row.scene}, true)
 	# chapters: each listed quest leads to the next one (a web quest without `next` gets it here)
 	var ch := chapter_list()
 	for i in ch.size() - 1:
@@ -344,13 +365,25 @@ func module(dir: String):
 	return modules.get(dir)
 
 
-## A module's places for the step (its targets(c)), else null.
+## A running scene may temporarily change what the player is looking
+## for. The step id, saved progress and completed journal rows stay put.
+func module_objective(id: String) -> String:
+	for m in modules.values():
+		if m.has_method("live_objective"):
+			var text: String = m.live_objective(id)
+			if not text.is_empty():
+				return text
+	return ""
+
+
+## A module's places for the step. An empty list deliberately removes the
+## marker (for instance after taking the jar). Only null means no override.
 func module_targets(c):
 	for dir in modules:
 		var m = modules[dir]
 		if m.has_method("targets"):
 			var t = m.targets(c)
-			if t is Array and not t.is_empty():
+			if t is Array:
 				return t
 	return null
 
@@ -448,8 +481,10 @@ func notes() -> Array:
 	var d = _data("notes")
 	var sv = G.sys("save")
 	if d is Dictionary and d.get("notes") is Array and sv != null:
+		var q = G.sys("quests")
 		for f in d.notes:
-			if sv.flag(str(f)):
+			# Recover a formerly unreadable leaf for existing travellers.
+			if sv.flag(str(f)) or (f == "c_e1_page" and q and q.passed("apprentice", "c_e1_room")):
 				out.append({"id": str(f), "title": G.t("story.notes.%s.title" % f), "text": G.t("story.notes.%s.text" % f)})
 	if kit and kit.board:
 		out.append_array(kit.board.notes())

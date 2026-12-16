@@ -23,6 +23,7 @@ var _rng := RandomNumberGenerator.new()
 var _name: String
 var detail := 3
 var trunk := 0.0
+var bark := PackedColorArray()
 var _skeleton := PackedVector3Array()
 
 
@@ -36,6 +37,7 @@ func grow(species: String, src: Array, crown: Dictionary, fruit: bool, branches:
 	# Keep the original trunk, including its collision and felling pivot.
 	if trunk > 0.0 and not fruit:
 		_roots(trunk)
+		bark.clear()
 	if species in ["stump", "fallen1", "log1", "logMoss"]:
 		_deadwood(src, false)
 	elif species.begins_with("dead"):
@@ -319,27 +321,109 @@ func _sprays(arr: Array, c: Vector3, r: Vector3, fruit: bool, branches: PackedVe
 				_blade(b, dir * len, crosswise * len * width, n + dir * 0.48 + UP * 0.32, LEAF, tone * _rnd(0.81, 1.28), 0 if compact and t % 2 == 0 else form)
 
 
-# Fluted root collars. Overlap the centre line at the high end and bury
-# the tips. The lateral forks also break the seam on a sloping bank.
+# Resolve the butt of each actual trunk. In the bake a beech has silvery
+# cambium and a very different flare to a pine of the same collision radius.
+func _root_sample(r: float) -> Vector4:
+	var tint := Vector3.ZERO
+	var outer := 0.0
+	var count := 0
+	for i in mini(_skeleton.size(), 80):
+		var p := _skeleton[i]
+		var rr := Vector2(p.x, p.z).length() / r
+		if absf(p.y) > r * 0.92 or rr < 0.73 or rr > 1.67:
+			continue
+		outer = maxf(outer, rr)
+		if i < bark.size():
+			var c := bark[i]
+			tint += Vector3(c.r, c.g, c.b)
+			count += 1
+	if count > 0:
+		tint /= float(count)
+	else:
+		tint = Vector3(0.125, 0.073, 0.043)
+	return Vector4(tint.x, tint.y, tint.z, clampf(outer, 1.1, 1.56))
+
+
+# A continuous fluted collar with tapering ridges. Each ridge curls out of
+# the same ring, then sinks into the soil. No exposed triangle-tube ends.
 func _roots(radius: float) -> void:
-	var wood := Vector3(0.29, 0.22, 0.16) if _name == "birch" else Vector3(0.135, 0.078, 0.048)
-	for i in (6 if detail == 1 else 9):
-		var d := _axis(i * GOLD)
-		var s := d.cross(UP)
-		var width := _rnd(0.29, 0.56) * radius
-		var top := (d * 0.31 + UP * _rnd(1.3, 3.4)) * radius
-		var knee := (d * 1.18 + s * _rnd(-0.32, 0.32) + UP * 0.28) * radius
-		var end := (d * _rnd(2.0, 3.5) - UP * 0.76 + s * _rnd(-0.68, 0.68)) * radius
+	var basis := _root_sample(radius)
+	var wood := Vector3(basis.x, basis.y, basis.z)
+	var spokes := 6 if detail == 1 else 9
+	var stride := 3 if detail == 1 else 4
+	var ring := spokes * stride
+	var start := _p.size()
+	var phase := float(absi(_name.hash()) % 217) * 0.11
+	# height, core, maximum buttress projection, brightness
+	var shape := [Vector4(-0.72, 0.99, 0.68, 0.48), Vector4(-0.02, 1.0, 0.62, 0.81),
+		Vector4(0.34, 0.946, 0.41, 0.94), Vector4(0.93, 0.849, 0.23, 0.99),
+		Vector4(1.51, 0.75, 0.108, 1.03), Vector4(2.21, 0.56, 0.025, 1.02)]
+	for j in shape.size():
+		var profile: Vector4 = shape[j]
+		for i in ring:
+			var a := TAU * float(i) / ring + phase
+			var w := sin(a * 3.0 - 0.31 * profile.x)
+			var dir := _axis(a + 0.042 * w)
+			var peak := cos(i * TAU / stride)
+			var ridge := pow((peak + 1.0) * 0.5, 1.44)
+			var dist := profile.y * basis.w + profile.z * ridge * (0.77 + 0.23 * w)
+			var at := dir * dist + UP * profile.x * (0.92 + 0.12 * sin(a * 5.0))
+			var lateral := dir.cross(UP)
+			var normal := dir + lateral * (0.57 * sin(i * TAU / stride) * profile.z)
+			normal.y += 0.14 + 0.45 * ridge * profile.z
+			var tint := wood * profile.w * (0.93 + 0.14 * ridge + 0.052 * w)
+			_v(at * radius, normal, BARK, tint, -1.0, radius)
+			if j > 0:
+				var p := start + (j - 1) * ring
+				var next := (i + 1) % ring
+				_strip(p + i, p + next, p + ring + i, p + ring + next)
+	for i in spokes:
+		var a := i * TAU / spokes + phase
+		var d := _axis(a + 0.042 * sin(a * 3.0))
+		var side := d.cross(UP)
+		var width := _rnd(0.172, 0.29) * radius
+		var knuckle := _rnd(0.055, 0.15)
+		var bend := _rnd(-0.16, 0.16)
+		var distal := _rnd(2.1, 2.85)
+		var turn := _rnd(-0.68, 0.68)
 		_phase = _rng.randf()
-		var col := wood * _rnd(1.13, 1.81)
-		var heel := top.lerp(knee, 0.61) - (UP + d) * width * 0.21
-		_stem(top, heel, width * 0.61, BARK, col, 1.51)
-		_stem(heel, knee, width, BARK, col, 0.89)
-		var toe := knee.lerp(end, 0.52) + s * width * 0.23
-		_stem(knee, toe, width * 0.91, BARK, col * 0.91, 0.67)
-		_stem(toe, end, width * 0.63, BARK, col * 0.84, 0.19)
-		var tilt := s * radius * (0.77 if i % 2 == 0 else -0.77)
-		_stem(knee, knee.lerp(end, 0.72) + tilt, width * 0.46, BARK, col * 0.78, 0.12)
+		var tint := wood * _rnd(0.78, 1.06)
+		var heel := (d * (basis.w - 0.31) + UP * 0.64) * radius
+		var knee := (d * (basis.w + 0.25) + side * bend + UP * knuckle) * radius
+		var toe := (d * distal + side * turn - UP * 0.74) * radius
+		_root_sweep(heel, knee, toe, side, tint, width)
+		if detail > 1 and i % 2 == 0:
+			var fork := (knee + toe) * 0.5 + (side * 0.73 - UP * 0.68) * radius
+			_root_sweep(knee, knee.lerp(fork, 0.41) + d * 0.19 * radius, fork,
+				(d - side * 0.58).normalized(), tint * 0.91, width * 0.62, true)
+
+
+# Blend the narrow crown of a root into broad, occluded sides. Connected
+# sections share normals. Both open ends are hidden inside wood or soil.
+func _root_sweep(a: Vector3, b: Vector3, c: Vector3, s: Vector3, pigment: Vector3, r: float, fork := false) -> void:
+	var sides := 5 if detail > 1 and not fork else 4
+	var last := 2 if fork else 3
+	var start := _p.size()
+	var mid := 2.0 * b - (a + c) * 0.5
+	for j in last + 1:
+		var t := float(j) / last
+		var x := a.lerp(mid, t)
+		var y := mid.lerp(c, t)
+		var tangent := (y - x).normalized()
+		var up := tangent.cross(s).normalized()
+		if up.y < 0.0:
+			up = -up
+		var across := tangent.cross(up).normalized()
+		var centre := x.lerp(y, t)
+		for i in sides:
+			var phi := i * TAU / sides
+			var n := up * cos(phi) + across * sin(phi)
+			var vertex := centre + n * r * (1.1 - smoothstep(0.17, 1.0, t) * 0.95)
+			_v(vertex, n + UP * 0.12, BARK, pigment * (0.84 + 0.19 * n.y), -1.0, trunk)
+			if j > 0:
+				var p := start + (j - 1) * sides
+				var next := (i + 1) % sides
+				_strip(p + i, p + next, p + sides + i, p + sides + next)
 
 
 # Dead crowns use sparse forked branch tips. Fallen wood keeps its cut

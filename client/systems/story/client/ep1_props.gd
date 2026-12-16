@@ -17,9 +17,6 @@ const STEPS_TOWN := ["book", "c_e1_results", "c_e1_walkHome", "c_e1_pinwheel", "
 	"refusal", "c_e1_herbs", "c_e1_vane", "c_e1_gossip"]
 const PLANTS := {"garlic": [true, Vector2(-1.5, 1.4)], "lily": [false, Vector2(-0.4, 0.6)], "sorrel": [true, Vector2(1.8, -0.9)],
 	"arum": [false, Vector2(2.6, 0.4)], "chick": [true, Vector2(-2.4, -1.4)], "pimp": [false, Vector2(-1.1, -2.2)]}
-## the five geckos: [kind, x, y offset over the ground (or absolute y when > 10), z, yaw]
-const GECKOS := [["wall", 2049.5, 1.7, -26.66, 0.0], ["roof", 2060.1, 33.5, -31.0, 1.1], ["rock", 2094.5, 27.86, -66.4, 0.6],
-	["tree", 2074.3, 2.5, -21.25, 0.0], ["plank", 2084.0, 0.08, -50.0, 0.4]]
 
 var B   # ep1_beats
 var _mats := {}
@@ -32,33 +29,46 @@ var _t := 0.0
 var corsage: Node3D
 var _bones := {}
 var easel: Node3D
-var pin_stick: Node3D
-var pin_head: Node3D
-var _pin := {"spin": 0.0, "fly": -1.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "loose": false}
+var _pin := preload("res://systems/story/client/pinwheel.gd").new()
+const Yard := preload("res://systems/story/client/yard_table.gd")
 var yard: Node3D
+const Sash := preload("res://systems/story/client/garden_window.gd")
 var window: Node3D
 var page: Node3D
 var _page := {"mode": "off", "t": 0.0, "from": Vector3.ZERO, "drift": 0.0}
 var forest_light: MeshInstance3D
+const Pharmacy := preload("res://systems/story/client/apothecary.gd")
 var stall: Node3D
 var jar: Node3D
-var _jar := {"mode": "shelf", "t": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO}
-var shards: Array = []
+var _jar := {"mode": "shelf", "t": 0.0, "to": Vector3.ZERO}
+var _mint: Node3D
+var _shards: Node3D
+const Clock := preload("res://systems/story/client/clock_house.gd")
 var vane: Node3D
+var chimes: Array[MeshInstance3D] = []
 var vane_arrow: Node3D
+const Spring := preload("res://systems/story/client/fountain.gd")
 var fountain: Node3D
+var _spout_loop
+var _spout_due := 0.0
 var line_set: Node3D
-var cloud: Node3D
-var flies: Array = []           # [Node3D] with wings as children 0 and 1
-var _fly_seed: PackedFloat32Array = PackedFloat32Array()
-var _cloud := {"pos": Vector3.ZERO, "moving": false, "on": false, "perch": null}
+const Laundry := preload("res://systems/story/client/cottage_linen.gd")
+var linen: Laundry
+const Flock := preload("res://systems/story/client/pilgrim_butterflies.gd")
+var cloud: Flock
+var _cloud := {"pos": Vector3.ZERO, "moving": false, "burst": 0.0}
+const Breakfast := preload("res://systems/story/client/cottage_table.gd")
+var breakfast: Breakfast
 var fran_yard: Node3D
 var shed: Node3D
 var spider: Node3D
 var _spider := {"mode": "rim", "t": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO}
-var geckos: Array = []          # [{node, home: Vector3, pos: Vector3, yaw, free, darts, kind}]
-var plank = null                # CraftPart (the fifth gecko's roof)
-var _plank_home := Vector3.ZERO
+const HidingPlaces := preload("res://systems/story/client/gecko_garden.gd")
+var garden := HidingPlaces.new()
+var geckos: Array:
+	get: return garden.animals
+var plank: CraftPart:
+	get: return garden.plank
 var plants := {}                # id -> {node, pos, there}
 var trunk: Node3D
 var branches: Array = []        # [{node, pos: Vector3, marked, cut, shake}]
@@ -112,15 +122,12 @@ func mat(id: String) -> Material:
 		"paper": m = Look.toon(Color("f6f0df"), {"surface": "paper"})
 		"red": m = Look.toon(Color("b4473d"), {"surface": "cloth"})
 		"blue": m = Look.toon(Color("4a74b0"), {"surface": "glaze"})
-		"jar": m = Look.toon(Color("c58d5a"), {"surface": "glaze"})
 		"green": m = Look.toon(Color("5e8f45"), {"surface": "leaf"})
 		"green2": m = Look.toon(Color("7fae58"), {"surface": "leaf"})
 		"leafdark": m = Look.toon(Color("3f6e3a"), {"surface": "leaf"})
-		"violet": m = Look.toon(Color("a99ad8"), {"surface": "petal", "emission": Color("a99ad8"), "emission_k": 0.12})
 		"white": m = Look.toon(Color("f7f4ee"), {"surface": "petal"})
 		"pink": m = Look.toon(Color("d9614f"), {"surface": "petal"})
 		"yellow": m = Look.toon(Color("f1df8a"), {"surface": "petal"})
-		"gecko": m = Look.toon(Color("8c9a5a"), {"surface": "skin"})
 		"spider": m = Look.toon(Color("5a4330"), {"surface": "skin"})
 		"water": m = Look.toon(Color("7fb3c4"), {"surface": "water"})
 		"char": m = Look.toon(Color("2b2622"), {"surface": "stone"})
@@ -138,11 +145,6 @@ func mat(id: String) -> Material:
 				s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 			m = s
-		"wing", "wing2", "wing3":
-			# the world's toon light (its own ambient: a plain lit material goes black in the wood's shade) and a little
-			# glow of their own, so they read as wings at any hour: brimstone yellow, a pale blue, an orange tip
-			var col := Color("f5dc58") if id == "wing" else (Color("a8c8f8") if id == "wing2" else Color("f4a85e"))
-			m = Look.toon(col, {"surface": "petal", "emission": col, "emission_k": 0.45})
 		"thread":
 			var t := StandardMaterial3D.new()
 			t.albedo_color = Color(0.95, 0.95, 0.95, 0.5)
@@ -235,19 +237,33 @@ func show_for(id: String) -> void:
 		_build_forest()
 	if easel:
 		easel.visible = id == "c_e1_results"
-	if pin_stick:
-		pin_stick.visible = id in ["c_e1_walkHome", "c_e1_pinwheel", "c_e1_roadPin"]
-		pin_head.visible = pin_stick.visible
-		_pin.loose = false
-		_pin.fly = -1.0
+	if _pin.stick:
+		var active := id in ["c_e1_walkHome", "c_e1_pinwheel", "c_e1_roadPin"]
+		var anchor := Transform3D.IDENTITY
+		if active:
+			anchor = Transform3D(Basis(Vector3.UP, _face("c_e1_corner")), _place("c_e1_corner"))
+		_pin.show_for(active, anchor)
 	if page:
-		page.visible = id == "c_e1_room" and _page.mode != "sill"
+		_page.mode = "sill"
+		_page.t = 0.0
+		_page.wob = 0.0
+		page.global_transform = _rest_page()
+		_page.lights.hide()
+		page.visible = true
 	if jar:
-		jar.visible = true
-		_jar_home()
+		_jar_home(Q != null and Q.passed("apprentice", "c_e1_herbs"))
+	if vane:
+		var won: bool = Q != null and Q.passed("apprentice", "c_e1_vane")
+		set_vane(PI if won else -PI / 2.0)
+		strike(5 if won else 0)
+	if linen:
+		linen.scene(id, in_ep1)
+	if breakfast:
+		breakfast.stage(id)
 	if cloud:
 		cloud.visible = id in ["c_e1_forest", "c_e1_butterflies"]
-		if cloud.visible and not _cloud.on:
+		if cloud.visible:
+			_cloud["burst"] = 0.0
 			var rest: Array = trail()
 			if rest.size():
 				set_cloud(rest[0], false)
@@ -255,8 +271,8 @@ func show_for(id: String) -> void:
 		spider.visible = id == "c_e1_spider"
 		_spider.mode = "rim"
 		_spider_home()
-	for g in geckos:
-		g.node.visible = id == "c_e1_geckos" and g.free
+	if id != "c_e1_geckos":
+		garden.stop()
 	for k in plants:
 		plants[k].node.visible = id in ["c_e1_day15", "c_e1_greens"] and plants[k].there
 	if trunk:
@@ -268,12 +284,23 @@ func show_for(id: String) -> void:
 func tick(dt: float) -> void:
 	_t += dt
 	_corsage()
-	if pin_head and pin_head.visible:
-		_pin_tick(dt)
-	if page and page.visible:
+	if fountain:
+		_spout_due -= dt
+		if _spout_due <= 0.0:
+			_spout_due = 0.24
+			_spout_sound()
+	if _pin.stick and _pin.stick.visible:
+		_pin.tick(dt)
+	if page and page.visible and _page.mode != "sill":
 		_page_tick(dt)
-	if jar and _jar.mode != "shelf":
+	if jar and _jar.mode != "shelf" and _jar.mode != "served":
 		_jar_tick(dt)
+	if garden.active:
+		garden.tick(dt, _t)
+	if linen:
+		linen.tick(dt, B.P())
+	if breakfast and breakfast.clock >= 0.0:
+		breakfast.tick(dt)
 	if cloud and cloud.visible:
 		_cloud_tick(dt)
 	if spider and spider.visible:
@@ -285,19 +312,19 @@ func tick(dt: float) -> void:
 func at(what: String):
 	match what:
 		"scorch":
-			return window.to_global(Vector3(0.78, 1.55, 0.12)) if window and _key == "c_e1_room" else null
+			return window.to_global(Sash.SCORCH) if window and _key == "c_e1_room" else null
 		"notice":
-			return window.to_global(Vector3(-0.95, 1.4, 0.3)) if window and _key == "c_e1_room" else null
+			return window.to_global(Sash.NOTICE) if window and _key == "c_e1_room" else null
 		"vane":
 			return vane_arrow.global_position if vane_arrow else null
 		"jar":
-			return jar.global_position if jar else null
+			return jar.global_position + Vector3.UP * 0.19 if jar else null
 		"page":
 			return page.global_position if page else null
 		"pinwheel":
-			return pin_head.global_position if pin_head and pin_head.visible else null
+			return _pin.head.global_position if _pin.head and _pin.head.visible else null
 		"pinhead":
-			return pin_head.global_position if pin_head and _pin.loose else null
+			return _pin.head.global_position if _pin.head and _pin.loose else null
 		"spider":
 			return spider.global_position if spider else null
 		"window":
@@ -305,7 +332,7 @@ func at(what: String):
 		"shedWindow":
 			return shed.to_global(Vector3(-1.62, 1.65, 0.0)) if shed else null
 		"sill":
-			return window.to_global(Vector3(0, 1.02, 0.25)) if window else null
+			return window.to_global(Sash.SILL) if window else null
 	return null
 
 
@@ -322,7 +349,7 @@ func _build_town() -> void:
 	_built["town"] = true
 	_build_corsage()
 	_build_easel()
-	_build_pinwheel()
+	_pin.build(self)
 	_build_yard()
 	_build_window()
 	_build_stall()
@@ -331,16 +358,46 @@ func _build_town() -> void:
 
 
 func _build_corsage() -> void:
-	corsage = Node3D.new()
-	corsage.name = "corsage"
-	add_child(corsage)
-	# a bellflower: three nodding violet bells on a short stem, a green leaf behind
+	# Three bellflowers curl out of one stem. Pale folded hems, shaded
+	# throats and gilded pistils read even in the close reverse shot.
+	var m := preload("res://systems/world/atelier_mesh.gd").new()
+	var tie := Vector3(0, 0.012, -0.003)
+	for s: float in [-1.0, 1.0]:
+		m.leaf(tie, Vector3(s * 0.020, 0.022 - 0.005 * s, 0.003), 0.0065, Color("529079"))
 	for i in 3:
-		var a := -0.5 + i * 0.5
-		var bell := ball(corsage, 0.018, "violet", Vector3(sin(a) * 0.022, -0.004 - absf(a) * 0.01, cos(a) * 0.006), Vector3(1.0, 1.25, 1.0))
-		bell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var leaf := box(corsage, Vector3(0.016, 0.05, 0.004), "green", Vector3(-0.012, 0.018, -0.006), Vector3(0, 0, 0.5))
-	leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var s := float(i - 1)
+		var lip := Vector3(s * 0.0145, -0.020 + 0.011 * absf(s), 0.009)
+		var axis := Vector3(s * 0.48, -0.66, 0.93).normalized()
+		var base := lip - axis * 0.020
+		var frame := m.axis_basis(axis)
+		m.cord([tie, base + Vector3(0,0.008,0), base], 0.00155, Color("45846d"), m.GREEN, 4)
+		for j in 10:
+			var a := frame * m.radial(TAU * j / 10)
+			var b := frame * m.radial(TAU * (j + 1) / 10)
+			var r0 := base + a * 0.002
+			var r1 := base + b * 0.002
+			var waist := base + axis * 0.011
+			var h0 := waist + a * 0.008
+			var h1 := waist + b * 0.008
+			var l0 := lip + a * (0.012 if j % 2 == 0 else 0.009) + axis * (0.003 if j % 2 == 0 else -0.001)
+			var l1 := lip + b * (0.012 if j % 2 == 1 else 0.009) + axis * (0.003 if j % 2 == 1 else -0.001)
+			m.gradient(r0,r1,h1,h0, Color("5e428d"), Color("a477eb"))
+			m.gradient(h0,h1,l1,l0, Color("956ae4"), Color("e1dbff"))
+			m.gradient(l0,l1,waist + b * 0.001,waist + a * 0.001, Color("ba9afb"), Color("542b84"))
+		m.bead(lip - axis * 0.002, 0.0034, 0.0040, Color("ffcd69"))
+	m.bead(tie + Vector3(0,0,0.004), 0.004, 0.0044, Color("f5bd70"))
+	var pin := MeshInstance3D.new()
+	pin.name = "corsage"
+	pin.mesh = m.build()
+	var cloth := StandardMaterial3D.new()
+	cloth.vertex_color_use_as_albedo = true
+	var finish := Look.cel(cloth, "cloth")
+	finish.set_shader_parameter("carried", true)
+	pin.material_override = finish
+	pin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pin.layers = PlayerSystem.RIDER_LAYER
+	corsage = pin
+	add_child(corsage)
 	corsage.visible = false
 
 
@@ -377,174 +434,111 @@ func _build_easel() -> void:
 	for x in [-0.42, 0.42]:
 		box(easel, Vector3(0.06, 1.7, 0.06), "wood", Vector3(x, 0.85, 0.0), Vector3(0.12, 0, 0))
 	box(easel, Vector3(0.06, 1.6, 0.06), "wood", Vector3(0, 0.8, -0.32), Vector3(-0.28, 0, 0))
-	box(easel, Vector3(1.0, 0.75, 0.04), "dark", Vector3(0, 1.32, 0.06), Vector3(0.12, 0, 0))
+	var panel := box(easel, Vector3(1.0, 0.75, 0.04), "dark", Vector3(0, 1.32, 0.06), Vector3(0.12, 0, 0))
+	panel.add_to_group(&"dialogue_foreground")
+	_results_card(panel)
 	box(easel, Vector3(0.7, 0.5, 0.01), "paper", Vector3(0, 1.34, 0.09), Vector3(0.12, 0, 0))
 	easel.visible = false
 
 
-func _build_pinwheel() -> void:
-	pin_stick = Node3D.new()
-	add_child(pin_stick)
-	cyl(pin_stick, 0.009, 0.011, 0.62, "pale", Vector3(0, -0.3, 0))
-	pin_head = Node3D.new()
-	add_child(pin_head)
-	var cols := ["red", "yellow", "blue", "white"]
-	for i in 4:
-		var blade := Node3D.new()
-		blade.rotation.z = i * PI / 2.0
-		pin_head.add_child(blade)
-		var q := quad(blade, Vector2(0.13, 0.13), cols[i], Vector3(0.05, 0.05, 0.0), Vector3(0, 0.45, 0.785))
-		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ball(pin_head, 0.012, "yellow", Vector3.ZERO)
-	pin_stick.visible = false
-	pin_head.visible = false
-
-
-func _pin_anchor() -> Transform3D:
-	var C = G.sys("cast")
-	var at = C.pos_of("c_e1_child") if C else null
-	var p: Vector3 = at if at is Vector3 else _place("c_e1_corner")
-	var n = C.get_npc("c_e1_child") if C else null
-	var yaw: float = float(n.yaw) if n else _face("c_e1_corner")
-	var fwd := Vector3(sin(yaw), 0, cos(yaw))
-	var side := Vector3(cos(yaw), 0, -sin(yaw))
-	return Transform3D(Basis(Vector3.UP, yaw), p + fwd * 0.32 - side * 0.12 + Vector3(0, 1.22, 0))
-
-
-func _pin_tick(dt: float) -> void:
-	var xf := _pin_anchor()
-	pin_stick.global_transform = xf
-	if float(_pin.fly) >= 0.0:
-		_pin.fly = float(_pin.fly) + dt
-		var k := minf(1.0, float(_pin.fly) / 0.9)
-		var hop := sin(k * PI) * 1.2
-		pin_head.global_position = (_pin.from as Vector3).lerp(_pin.to, k) + Vector3(0, hop, 0)
-		pin_head.rotation.x += dt * 9.0
-		if k >= 1.0:
-			_pin.fly = -1.0
+func _results_card(panel: MeshInstance3D) -> void:
+	var world = G.sys("world")
+	if not world:
 		return
-	if _pin.loose:
-		return
-	pin_head.global_transform = xf
-	pin_head.rotate_object_local(Vector3.FORWARD, _t * 0.0 + float(_pin.spin))
-	_pin.spin = float(_pin.spin) + dt * 0.0
-	pin_head.rotation.z = fposmod(pin_head.rotation.z + dt * _pin.get("w", 0.0), TAU)
-	_pin["w"] = maxf(0.0, float(_pin.get("w", 0.0)) - dt * 3.5)
+	var card := MeshInstance3D.new()
+	card.name = "Certificate"
+	card.mesh = preload("res://systems/world/illuminated_page.gd").new().certificate()
+	card.material_override = world.details.material()
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	card.visibility_range_end = 36.0
+	panel.add_child(card)
+	var label := Label3D.new()
+	label.name = "Candidate"
+	label.font = preload("res://ui/theme/mv_fonts.gd").display(640, 0.075, 72)
+	label.font_size = 72
+	label.text = G.t("story.name.elaina")
+	label.modulate = Color("493041")
+	label.outline_size = 0
+	label.pixel_size = 0.00121
+	label.position = Vector3(0, -0.015, 0.054)
+	label.double_sided = false
+	label.visibility_range_end = 17.0
+	card.add_child(label)
 
 
 func pin_spin(power: float) -> void:
-	_pin["w"] = power
+	_pin.speed = power
 
 
-## The head tears off the stick and rolls away along the cobbles (she picks it up).
 func pin_snap(dir: Vector3) -> void:
-	_pin.loose = true
-	_pin.from = pin_head.global_position
-	var d := Vector3(dir.x, 0, dir.z).normalized() if Vector3(dir.x, 0, dir.z).length() > 0.01 else Vector3.FORWARD
-	var to: Vector3 = _pin.from + d * 3.2
-	to.y = _ground(to.x, to.z, to.y + 2.0) + 0.08
-	_pin.to = to
-	_pin.fly = 0.0
+	_pin.drop(G.sys("player"), dir)
 
 
 func pin_fix() -> void:
-	_pin.loose = false
-	_pin.fly = -1.0
+	_pin.reattach()
 
 
 func _build_yard() -> void:
 	yard = _root_at("c_e1_yard")
-	# a trestle table, two benches, a lamp on a post, cups and dishes
-	box(yard, Vector3(1.9, 0.07, 0.9), "wood", Vector3(0, 0.76, 0))
-	for x in [-0.8, 0.8]:
-		box(yard, Vector3(0.08, 0.74, 0.7), "dark", Vector3(x, 0.37, 0))
-	for z in [-0.78, 0.78]:
-		box(yard, Vector3(1.8, 0.06, 0.3), "wood", Vector3(0, 0.45, z))
-		for x in [-0.7, 0.7]:
-			box(yard, Vector3(0.07, 0.44, 0.24), "dark", Vector3(x, 0.22, z))
-	cyl(yard, 0.05, 0.06, 2.4, "dark", Vector3(1.25, 1.2, -0.2))
-	box(yard, Vector3(0.5, 0.05, 0.05), "dark", Vector3(1.05, 2.36, -0.2))
-	var lamp := cyl(yard, 0.1, 0.13, 0.22, "lamp", Vector3(0.84, 2.2, -0.2))
-	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var light := OmniLight3D.new()
-	light.light_color = Color("ffd7a0")
-	light.light_energy = 0.9
-	light.omni_range = 5.5
-	light.position = Vector3(0.84, 2.05, -0.2)
-	light.shadow_enabled = false
-	yard.add_child(light)
-	for xz in [[-0.55, -0.22], [0.0, 0.25], [0.5, -0.2]]:
-		cyl(yard, 0.11, 0.08, 0.03, "plaster", Vector3(xz[0], 0.81, xz[1]))
-	for xz in [[-0.3, 0.1], [0.28, 0.05], [0.62, 0.22]]:
-		cyl(yard, 0.04, 0.035, 0.07, "plaster", Vector3(xz[0], 0.835, xz[1]))
-	cyl(yard, 0.07, 0.08, 0.13, "blue", Vector3(0.05, 0.86, -0.05))
+	Yard.new().furnish(yard)
 
 
 func _build_window() -> void:
 	window = _root_at("c_e1_window")
-	# the frame proud of the wall, two open shutters, a deep sill with five volumes and a lamp; the bench below
-	var w := 1.3
-	box(window, Vector3(w + 0.2, 0.12, 0.42), "stone", Vector3(0, 0.95, 0.12))
-	box(window, Vector3(w + 0.2, 0.12, 0.14), "wood", Vector3(0, 2.35, 0.04))
-	for x in [-w / 2.0 - 0.05, w / 2.0 + 0.05]:
-		box(window, Vector3(0.12, 1.4, 0.14), "wood", Vector3(x, 1.65, 0.04))
-	var glass := box(window, Vector3(w, 1.28, 0.02), "dark", Vector3(0, 1.66, -0.06))
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for s in [-1.0, 1.0]:
-		var sh := Node3D.new()
-		sh.position = Vector3(s * (w / 2.0 + 0.1), 1.65, 0.08)
-		sh.rotation.y = s * -1.25
-		window.add_child(sh)
-		box(sh, Vector3(0.66, 1.34, 0.04), "red", Vector3(s * 0.33, 0, 0))
-		for y in [-0.4, 0.0, 0.4]:
-			box(sh, Vector3(0.6, 0.05, 0.05), "dark", Vector3(s * 0.33, y, 0.02))
-	# the notice pinned on the left shutter, the scorch on the right post
-	box(window, Vector3(0.22, 0.3, 0.01), "paper", Vector3(-0.96, 1.4, 0.32), Vector3(0, -0.3, 0))
-	var scorch := box(window, Vector3(0.1, 0.32, 0.01), "char", Vector3(w / 2.0 + 0.05, 1.56, 0.115))
-	scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 5:
-		var h := 0.24 + (i % 3) * 0.025
-		box(window, Vector3(0.05, h, 0.17), "book%d" % (i + 1), Vector3(-0.42 + i * 0.065, 1.01 + h / 2.0, 0.17), Vector3(0, 0, -0.06 if i == 4 else 0.0))
-	var lamp := cyl(window, 0.06, 0.08, 0.16, "lamp", Vector3(0.42, 1.09, 0.17))
-	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var light := OmniLight3D.new()
-	light.light_color = Color("ffd7a0")
-	light.light_energy = 0.7
-	light.omni_range = 4.0
-	light.position = Vector3(0.42, 1.25, 0.4)
-	window.add_child(light)
-	# the bench under the window
-	box(window, Vector3(1.6, 0.07, 0.38), "wood", Vector3(0, 0.45, 1.25))
-	for x in [-0.65, 0.65]:
-		box(window, Vector3(0.07, 0.44, 0.32), "dark", Vector3(x, 0.22, 1.25))
-	# the loose page
-	page = Node3D.new()
-	add_child(page)
-	var q := quad(page, Vector2(0.2, 0.27), "paper", Vector3.ZERO)
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var back := quad(page, Vector2(0.2, 0.27), "paper", Vector3.ZERO, Vector3(0, PI, 0))
-	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	page.visible = false
+	Sash.build(window)
+	page = Sash.page(self)
+	_page.lights = Sash.guide(page)
 	# the light deep in the forest, one breath at the end of the night
 	forest_light = quad(self, Vector2(2.2, 2.2), "glow", Vector3(2090, 31.0, -20.0))
 	forest_light.visible = false
 
 
-## The page: "sill" (on the sill, hidden), "float" (over the garden, drifting away), "home" (flying back), "eaves" (blown
+func close_up(subject: String) -> Dictionary:
+	if subject == "rooster" and vane_arrow:
+		var bar := vane_arrow.global_position
+		return {"eye": bar + Vector3(1.46, 0.073, -4.46),
+			"aim": bar + Vector3(0, -0.084, -0.17), "fov": 38.0}
+	if subject == "mint":
+		return {"eye": stall.to_global(Vector3(1.74, 3.393, 0.46)),
+			"aim": jar.global_position + Vector3.UP * 0.26, "fov": 34.0}
+	if subject == "served":
+		return {"eye": stall.to_global(Vector3(3.51, 1.752, -0.75)),
+			"aim": stall.to_global(Vector3(0.984, 1.315, -0.49)), "fov": 34.0}
+	if subject == "spilled":
+		var rise := Vector3(1.34, 0.96, 0.94 if _shards.position.z > 1.0 else -0.94)
+		return {"eye": stall.to_global(_shards.position + rise),
+			"aim": _shards.global_position + Vector3.UP * 0.17, "fov": 42.0}
+	return Sash.close_up(window, subject)
+
+
+func _rest_page() -> Transform3D:
+	return window.global_transform * Transform3D(Sash.FACE, Sash.SILL)
+
+
+## The page: "sill" (beside the lamp), "float" (over the garden, drifting away), "home" (flying back), "eaves" (blown
 ## up against the gable for a moment).
 func page_start() -> void:
-	_page.mode = "float"
+	_page.mode = "rise"
 	_page.t = 0.0
 	_page.drift = 0.0
 	page.visible = true
-	page.global_position = _page_float()
+	page.global_transform = _rest_page()
+	_page.lights.show()
 
 
 func _page_float() -> Vector3:
 	var w: Vector3 = at("sill")
 	var out := window.global_basis.z.normalized()
 	var d := 3.6 + float(_page.drift)
-	return w + out * d + Vector3(0, 0.45 + sin(_t * 1.3) * 0.18, 0) + window.global_basis.x * sin(_t * 0.4) * 0.6
+	# Small lateral drift keeps a gust sighted on the path valid over
+	# the whole oscillation. Don't let a reload randomise the cast.
+	return w + out * d + Vector3(0, 0.407 + sin(_t * 1.3) * 0.137, 0) + window.global_basis.x * sin(_t * 0.7) * 0.271
+
+
+func _hover() -> Basis:
+	var flutter := float(_page.get("wob", 0.0)) * sin(_t * 30.0) * 0.38
+	return window.global_basis * Basis.from_euler(Vector3(sin(_t * 1.7) * 0.45 + flutter,
+		sin(1.34 * _t) * 0.7, sin(_t * 1.1) * 0.5))
 
 
 func page_floating() -> bool:
@@ -553,6 +547,7 @@ func page_floating() -> bool:
 
 func page_back() -> void:
 	_page.mode = "home"
+	_page.basis = page.global_basis
 	_page.t = 0.0
 	_page.from = page.global_position
 
@@ -569,28 +564,44 @@ func page_wobble() -> void:
 
 func _page_tick(dt: float) -> void:
 	_page.t = float(_page.t) + dt
+	var time := float(_page.t)
+	var lamps: Node3D = _page.lights
+	lamps.rotation.z = sin(_t * 1.56) * 0.39
+	lamps.scale = Vector3.ONE * (1.0 + 0.072 * sin(4.5 * _t))
 	match str(_page.mode):
+		"rise":
+			var k := minf(1.0, time / 1.055)
+			var rim := _rest_page()
+			var arc := window.global_basis * Vector3(sin(PI * k) * 0.683, sin(PI * k) * 1.13, 0)
+			page.global_position = rim.origin.lerp(_page_float(), smoothstep(0.0, 1.0, k)) + arc
+			page.global_basis = rim.basis.slerp(_hover(), k).rotated(Vector3.UP, sin(PI * k) * 1.04)
+			if k >= 1.0:
+				_page.mode = "float"
 		"float":
 			_page.drift = minf(3.0, float(_page.drift) + dt * 0.12)
 			page.global_position = page.global_position.lerp(_page_float(), minf(1.0, dt * 2.0))
-			page.rotation = Vector3(sin(_t * 1.7) * 0.5 + float(_page.get("wob", 0.0)) * sin(_t * 30.0) * 0.4, _t * 0.6, sin(_t * 1.1) * 0.4)
+			page.global_basis = _hover()
 			_page["wob"] = maxf(0.0, float(_page.get("wob", 0.0)) - dt * 1.5)
 		"home":
 			var k := minf(1.0, float(_page.t) / 1.3)
 			page.global_position = (_page.from as Vector3).lerp(at("sill"), smoothstep(0.0, 1.0, k)) + Vector3(0, sin(k * PI) * 0.6, 0)
-			page.rotation = Vector3(-PI / 2.0 * k, 0, 0)
+			var tilt: Basis = _page.basis
+			page.global_basis = tilt.slerp(_rest_page().basis, smoothstep(0.47, 1.0, k)).rotated(
+				window.global_basis.z, 1.13 * sin(PI * k))
+			if k >= 0.846:
+				lamps.hide()
 			if k >= 1.0:
 				_page.mode = "sill"
-				page.visible = false
+				page.global_transform = _rest_page()
 		"eaves":
 			var k2 := float(_page.t)
-			var top: Vector3 = window.to_global(Vector3(0, 5.6, 0.4))
+			var top: Vector3 = window.to_global(Vector3(-0.4, 5.22, 0.74))
 			if k2 < 0.7:
 				page.global_position = (_page.from as Vector3).lerp(top, smoothstep(0.0, 1.0, k2 / 0.7))
 			elif k2 > 1.6:
 				var k3 := minf(1.0, (k2 - 1.6) / 1.6)
 				page.global_position = top.lerp(_page_float(), k3)
-				page.rotation.z = sin(_t * 6.0) * 0.6
+				page.global_basis = _hover().rotated(window.global_basis.z, sin(_t * 6.0) * (1.0 - k3))
 				if k3 >= 1.0:
 					_page.mode = "float"
 
@@ -602,63 +613,51 @@ func light_in_forest(on: bool) -> void:
 
 func _build_stall() -> void:
 	stall = _root_at("c_e1_stall")
-	# against the west house's front wall: an awning, a drying rack of herb bunches, a dresser of jars, a counter
-	box(stall, Vector3(0.5, 0.06, 3.6), "red", Vector3(0.25, 2.75, 0), Vector3(0, 0, -0.35))
-	for z in [-1.7, 1.7]:
-		box(stall, Vector3(0.08, 3.6, 0.08), "dark", Vector3(0.05, 1.8, z))
-	box(stall, Vector3(0.08, 0.08, 3.5), "dark", Vector3(0.05, 3.55, 0))
-	box(stall, Vector3(0.36, 0.05, 1.6), "wood", Vector3(0.18, 1.02, 0.85))
-	box(stall, Vector3(0.36, 0.05, 1.6), "wood", Vector3(0.18, 2.02, 0.85))
-	box(stall, Vector3(0.36, 0.05, 1.6), "wood", Vector3(0.18, 3.02, 0.85))
-	for z in [0.07, 1.63]:
-		box(stall, Vector3(0.36, 3.1, 0.05), "wood", Vector3(0.18, 1.55, z))
-	var cols := ["jar", "jar", "blue", "jar", "jar"]
-	for row in 2:
-		for i in 5:
-			cyl(stall, 0.08, 0.09, 0.2 + (i % 2) * 0.06, cols[(i + row) % 5], Vector3(0.18, 1.15 + row * 1.0 + (i % 2) * 0.03, 0.25 + i * 0.3))
-	# herb bunches hanging head-down under the bar
-	for i in 9:
-		var z := -1.5 + i * 0.36
-		cyl(stall, 0.07, 0.01, 0.42, "green" if i % 3 else "green2", Vector3(0.12, 3.25, z), Vector3(PI, 0, 0), 6)
-	box(stall, Vector3(0.8, 0.95, 1.6), "wood", Vector3(1.3, 0.48, -0.75))
-	box(stall, Vector3(0.9, 0.05, 1.7), "pale", Vector3(1.3, 0.97, -0.75))
-	jar = Node3D.new()
-	add_child(jar)
-	cyl(jar, 0.09, 0.11, 0.26, "blue", Vector3(0, 0.13, 0))
-	cyl(jar, 0.06, 0.06, 0.05, "pale", Vector3(0, 0.285, 0))
+	Pharmacy.new().stall(stall)
+	jar = Pharmacy.new().mint_pot(stall)
+	_mint = Pharmacy.new().breeze(stall)
+	_shards = Node3D.new()
+	stall.add_child(_shards)
+	for i in 3:
+		Pharmacy.new().fragments(_shards, i)
 	_jar_home()
-	for i in 6:
-		var s := box(self, Vector3(0.07, 0.03, 0.06), "blue", Vector3.ZERO, Vector3(0, i, 0))
-		s.visible = false
-		shards.append(s)
 
 
-func _jar_shelf() -> Vector3:
-	return stall.to_global(Vector3(0.18, 3.05, 1.2))
-
-
-func _jar_home() -> void:
-	if jar == null:
+func _jar_home(delivered := false) -> void:
+	if not jar:
 		return
-	_jar.mode = "shelf"
-	jar.global_position = _jar_shelf()
-	jar.rotation = Vector3.ZERO
-	jar.visible = true
-
-
-## The jar: "ok" floats down into the herbalist's hands; "strong" leaps off and smashes; "weak" rocks.
-func jar_gust(kind: String, dir: Vector3) -> void:
+	_jar.mode = "served" if delivered else "shelf"
 	_jar.t = 0.0
-	_jar.from = jar.global_position
+	jar.position = Pharmacy.DISH if delivered else Pharmacy.CADDY
+	jar.rotation = Vector3.ZERO
+	jar.show()
+	_mint.hide()
+	_shards.hide()
+
+
+## The counter stays set once the quest advances, including after reload.
+func jar_gust(kind: String, dir: Vector3) -> void:
+	if not jar or _jar.mode != "shelf":
+		return
+	_jar.t = 0.0
 	if kind == "ok":
 		_jar.mode = "down"
-		_jar.to = _place("c_e1_herbShop") + Vector3(-0.45, 1.05, 0.0)
+		_mint.position = jar.position
+		_mint.show()
+		var camera = G.sys("camera")
+		if camera:
+			var start := stall.to_global(Vector3(0.255, 3.12, 0.86))
+			var eye := stall.to_global(Vector3(3.71, 2.12, -0.56))
+			var end := stall.to_global(Vector3(1.10, 1.365, -0.49))
+			camera.glance({"eye": eye, "aim": start, "fov": 43.0}, end, 2.34)
 	elif kind == "strong":
 		_jar.mode = "smash"
-		var d := Vector3(dir.x, 0, dir.z).normalized() if Vector3(dir.x, 0, dir.z).length() > 0.01 else Vector3.RIGHT
-		var to: Vector3 = _jar.from + d * 3.4
-		to.y = _ground(to.x, to.z, to.y + 4.0)
-		_jar.to = to
+		# The gust banks off the dresser into the street. Even a head-on
+		# cast must not send the vessel into the house behind the shelves.
+		var caster := stall.to_local(B.P().pos) if B.P() else Vector3.ZERO
+		var to := stall.to_global(Pharmacy.scatter(caster, (stall.global_basis.inverse() * dir).z))
+		to.y = _ground(to.x, to.z, to.y + 0.76)
+		_jar.to = stall.to_local(to)
 	else:
 		_jar.mode = "rock"
 
@@ -668,34 +667,38 @@ func _jar_tick(dt: float) -> void:
 	var k: float = _jar.t
 	match str(_jar.mode):
 		"rock":
-			jar.rotation.x = sin(k * 22.0) * 0.18 * maxf(0.0, 1.0 - k)
-			if k > 1.0:
-				_jar.mode = "shelf"
-				jar.rotation = Vector3.ZERO
+			var tilt := sin(k * 22.0) * 0.23 * maxf(0.0, 1.0 - k)
+			jar.rotation.x = tilt
+			jar.position.y = Pharmacy.CADDY.y + absf(sin(tilt)) * 0.113
+			if k >= 1.0:
+				_jar_home()
 		"down":
 			var u := minf(1.0, k / 2.4)
-			jar.global_position = (_jar.from as Vector3).lerp(_jar.to, smoothstep(0.0, 1.0, u)) + Vector3(sin(u * PI * 2.0) * 0.25, 0, 0)
-			jar.rotation.z = sin(u * PI * 3.0) * 0.2
+			jar.position = Pharmacy.delivery(u)
+			jar.rotation.z = sin(u * PI * 3.0) * 0.178
+			jar.rotation.y = -0.94 * sin(u * PI)
+			_mint.position = jar.position
+			_mint.rotation.y = u * TAU * 2.0
+			_mint.scale = Vector3.ONE * maxf(0.01, smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.78, 0.99, u)))
 			if u >= 1.0:
-				_jar.mode = "held"
+				_jar_home(true)
+				B.sfx("pickup")
 		"smash":
-			var u2 := minf(1.0, k / 0.55)
-			jar.global_position = (_jar.from as Vector3).lerp(_jar.to, u2) + Vector3(0, sin(u2 * PI) * 0.9, 0)
-			jar.rotation.x += dt * 12.0
-			if u2 >= 1.0:
-				jar.visible = false
-				for i in shards.size():
-					var s: MeshInstance3D = shards[i]
-					var a := i * TAU / shards.size()
-					s.global_position = (_jar.to as Vector3) + Vector3(cos(a) * (0.25 + i * 0.07), 0.03, sin(a) * (0.3 + i * 0.05))
-					s.visible = true
-				B.burst((_jar.to as Vector3) + Vector3(0, 0.2, 0), Color("9fd38a"), 0.45)
+			var u := minf(1.0, k / 0.55)
+			jar.position = Pharmacy.missed(u, _jar.to)
+			jar.rotation.x = u * TAU
+			if u >= 1.0:
+				jar.hide()
+				_shards.position = _jar.to
+				_shards.show()
+				Pharmacy.settle(_shards, 0.0)
+				B.sfx("glass_break")
 				_jar.mode = "broken"
 				_jar.t = 0.0
 		"broken":
-			if k > 1.6:
-				for s in shards:
-					s.visible = false
+			if k < 0.42 or k - dt < 0.42:
+				Pharmacy.settle(_shards, k)
+			if k > 1.6 and G.mode == "play":
 				_jar_home()
 
 
@@ -706,31 +709,27 @@ func jar_busy() -> bool:
 func _build_vane() -> void:
 	var h := _place("c_e1_clockHouse")
 	vane = Node3D.new()
+	vane.position = Vector3(h.x, 29.34, 69.64)
 	add_child(vane)
-	# the clock face under the north gable, the vane on the ridge's north end
-	var face := Node3D.new()
-	face.position = Vector3(h.x, 25.3, 69.82)
-	add_child(face)
-	cyl(face, 0.5, 0.5, 0.06, "plaster", Vector3.ZERO, Vector3(PI / 2.0, 0, 0), 16)
-	cyl(face, 0.56, 0.56, 0.04, "dark", Vector3(0, 0, 0.02), Vector3(PI / 2.0, 0, 0), 16)
-	box(face, Vector3(0.04, 0.32, 0.02), "iron", Vector3(0, 0.13, -0.05))
-	box(face, Vector3(0.24, 0.04, 0.02), "iron", Vector3(0.1, 0, -0.05))
-	vane.position = Vector3(h.x, 28.9, 70.6)
-	cyl(vane, 0.03, 0.04, 1.4, "iron", Vector3(0, 0.7, 0))
-	for k in 4:
-		var a := k * PI / 2.0
-		box(vane, Vector3(0.03, 0.03, 0.5), "iron", Vector3(sin(a) * 0.22, 1.0, cos(a) * 0.22), Vector3(0, a, 0))
-	vane_arrow = Node3D.new()
-	vane_arrow.position = Vector3(0, 1.45, 0)
-	vane.add_child(vane_arrow)
-	box(vane_arrow, Vector3(0.03, 0.03, 1.1), "iron", Vector3.ZERO)
-	# the rooster: body, tail plate, head and beak (the beak points +z of the arrow)
-	box(vane_arrow, Vector3(0.03, 0.3, 0.36), "iron", Vector3(0, 0.18, 0.12))
-	box(vane_arrow, Vector3(0.03, 0.34, 0.16), "iron", Vector3(0, 0.26, -0.16), Vector3(0.4, 0, 0))
-	box(vane_arrow, Vector3(0.03, 0.12, 0.1), "iron", Vector3(0, 0.38, 0.3))
-	box(vane_arrow, Vector3(0.03, 0.03, 0.08), "iron", Vector3(0, 0.37, 0.38))
-	box(vane_arrow, Vector3(0.03, 0.1, 0.18), "iron", Vector3(0, 0.0, -0.5))
+	Clock.new().dial(self, Vector3(h.x, 25.3, 69.82))
+	Clock.new().mast(vane)
+	vane_arrow = Clock.new().rooster(vane)
+	var jewels := Clock.new().light()
+	for i in 5:
+		var glow := MeshInstance3D.new()
+		glow.mesh = jewels
+		glow.material_override = vane_arrow.material_override
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		glow.position = Clock.lantern(i)
+		glow.hide()
+		vane.add_child(glow)
+		chimes.append(glow)
 	set_vane(-PI / 2.0)
+
+
+func strike(n: int) -> void:
+	for i in chimes.size():
+		chimes[i].visible = i < n
 
 
 ## yaw of the beak (0 = +z, PI = -z: north).
@@ -741,15 +740,45 @@ func set_vane(yaw: float) -> void:
 
 func _build_fountain() -> void:
 	fountain = _root_at("c_e1_fountain")
-	cyl(fountain, 1.6, 1.7, 0.55, "stone", Vector3(0, 0.27, 0), Vector3.ZERO, 20)
-	cyl(fountain, 1.42, 1.42, 0.06, "water", Vector3(0, 0.48, 0), Vector3.ZERO, 20)
-	cyl(fountain, 0.2, 0.26, 1.5, "stone", Vector3(0, 0.95, 0), Vector3.ZERO, 10)
-	cyl(fountain, 0.5, 0.25, 0.18, "stone", Vector3(0, 1.72, 0), Vector3.ZERO, 14)
-	cyl(fountain, 0.44, 0.44, 0.04, "water", Vector3(0, 1.8, 0), Vector3.ZERO, 14)
-	# a flower trough on the rim, the Alsatian way
-	box(fountain, Vector3(0.9, 0.22, 0.26), "wood", Vector3(0, 0.66, 1.55))
-	for i in 5:
-		ball(fountain, 0.09, "pink" if i % 2 else "white", Vector3(-0.34 + i * 0.17, 0.82, 1.55))
+	Spring.new().stone(fountain)
+	Spring.new().water(fountain)
+	G.mode_changed.connect(_spout_mode)
+
+
+func _spout_mode(mode: String) -> void:
+	if mode == "title":
+		_silence()
+
+
+func _exit_tree() -> void:
+	_silence()
+
+
+func _silence() -> void:
+	if _spout_loop:
+		_spout_loop.stop(1.6)
+		_spout_loop = null
+
+
+# The same distance curve and Ambience fader as a river, but local to
+# the trough. Do not fetch a stream or allocate a voice from across town.
+func _spout_sound() -> void:
+	if G.mode != "play" and G.mode != "talk" and G.mode != "cutscene":
+		return
+	var p = B.P()
+	if p == null:
+		return
+	var centre := fountain.global_position + Vector3.UP * 0.83
+	var d2 := centre.distance_squared_to(p.pos)
+	if _spout_loop and _spout_loop.dead:
+		_spout_loop = null
+	if d2 > 24.0 * 24.0:
+		_silence()
+	elif d2 < 19.0 * 19.0 and not _spout_loop:
+		var audio = G.sys("audio")
+		if audio and audio.has_asset("amb_river"):
+			_spout_loop = audio.make_loop({"name": "fountain", "ids": ["amb_river"], "vol": 0.258,
+				"range": 18.0, "rate": 1.047}, {"pos": centre, "bus": "amb", "smooth": 3.75})
 
 
 # ---- forest -------------------------------------------------------------------------------------------------------------
@@ -762,24 +791,14 @@ func _build_forest() -> void:
 	_build_cloud()
 	_build_fran_yard()
 	_build_shed()
-	_build_geckos()
 	_build_plants()
 	_build_trunk()
 
 
 func _build_line() -> void:
 	line_set = _root_at("c_e1_line")
-	# each pole stands on its own ground (the meadow falls 0.6 m along the line) and is set 0.12 m into it; the line
-	# stays level 2.2 m over the middle
-	for x in [-3.2, 3.2]:
-		var w: Vector3 = line_set.transform * Vector3(x, 0, 0)
-		var foot := _terrain(w.x, w.z) - line_set.position.y - 0.12
-		cyl(line_set, 0.05, 0.06, 2.2 - foot, "wood", Vector3(x, (2.2 + foot) * 0.5, 0))
-	box(line_set, Vector3(6.4, 0.012, 0.012), "cloth", Vector3(0, 2.02, 0))
-	for i in 3:
-		var s := box(line_set, Vector3(1.2, 1.0, 0.02), "cloth" if i != 1 else "cloth2", Vector3(-2.0 + i * 1.6, 1.5, 0))
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	box(line_set, Vector3(1.2, 0.02, 1.0), "cloth", Vector3(0.6, 0.02, 0.9), Vector3(0, 0.3, 0))
+	linen = Laundry.new()
+	linen.build(self, line_set)
 
 
 ## The trail's rests (places c_e1_rest0 … c_e1_rest5): the first by the forest edge, the last by the washing line.
@@ -793,38 +812,15 @@ func trail() -> Array:
 
 
 func _build_cloud() -> void:
-	cloud = Node3D.new()
+	cloud = Flock.new()
 	add_child(cloud)
-	var n: int = 9 + int(clampf(float(G.quality.get("density", 1.0)) if G.quality is Dictionary else 1.0, 0.5, 2.0) * 4.0)
-	_fly_seed.resize(n * 4)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 711
-	for i in n:
-		var f := Node3D.new()
-		cloud.add_child(f)
-		var wid: String = ["wing2", "wing", "wing3"][i % 3]
-		for s in [-1.0, 1.0]:
-			var w := Node3D.new()
-			f.add_child(w)
-			# a broad forewing ahead, a smaller hindwing behind: the shape reads as a butterfly, not a scrap
-			for face in [-PI / 2.0, PI / 2.0]:
-				var sw: float = s * (1.0 if face < 0.0 else -1.0)   # the back face's sweep mirrors with its turn
-				var q := quad(w, Vector2(0.12, 0.085), wid, Vector3(s * 0.062, 0, -0.022), Vector3(face, 0, sw * 0.25))
-				q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var h := quad(w, Vector2(0.075, 0.06), wid, Vector3(s * 0.042, 0, 0.04), Vector3(face, 0, -sw * 0.3))
-				h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		flies.append(f)
-		_fly_seed[i * 4] = rng.randf() * TAU
-		_fly_seed[i * 4 + 1] = rng.randf_range(0.4, 1.3)
-		_fly_seed[i * 4 + 2] = rng.randf_range(0.6, 1.4)
-		_fly_seed[i * 4 + 3] = rng.randf_range(-0.3, 0.6)
 	cloud.visible = false
 
 
 func set_cloud(p: Vector3, moving: bool) -> void:
 	_cloud.pos = p
 	_cloud.moving = moving
-	_cloud.on = true
+	cloud.position = p
 
 
 func scatter_fx(p: Vector3) -> void:
@@ -833,20 +829,10 @@ func scatter_fx(p: Vector3) -> void:
 
 
 func _cloud_tick(dt: float) -> void:
-	var c: Vector3 = _cloud.pos
-	var spread := 0.7 + (1.6 if _cloud.moving else 0.0) + float(_cloud.get("burst", 0.0)) * 3.0
-	_cloud["burst"] = maxf(0.0, float(_cloud.get("burst", 0.0)) - dt * 0.8)
-	for i in flies.size():
-		var f: Node3D = flies[i]
-		var ph: float = _fly_seed[i * 4]
-		var sp: float = _fly_seed[i * 4 + 1]
-		var r: float = _fly_seed[i * 4 + 2] * spread
-		var a := ph + _t * sp
-		f.position = c + Vector3(cos(a) * r, _fly_seed[i * 4 + 3] + sin(a * 1.7) * 0.35, sin(a * 0.9) * r)
-		f.rotation.y = -a
-		var flap := sin(_t * (14.0 + sp * 6.0) + ph) * 1.0
-		(f.get_child(0) as Node3D).rotation.z = flap
-		(f.get_child(1) as Node3D).rotation.z = -flap
+	var burst: float = _cloud.get("burst", 0.0)
+	var p = B.P()
+	cloud.fly(_cloud.pos, _cloud.moving, burst, _t, dt, p.pos.distance_to(_cloud.pos) if p else 0.0)
+	_cloud["burst"] = maxf(0.0, burst - dt * 0.8)
 
 
 ## The cloud comes down on Fran at the end of the trail (her hat and fingers).
@@ -856,23 +842,8 @@ func cloud_on(p: Vector3) -> void:
 
 func _build_fran_yard() -> void:
 	fran_yard = _root_at("c_e1_table")
-	box(fran_yard, Vector3(1.4, 0.07, 0.8), "pale", Vector3(0, 0.76, 0))
-	for x in [-0.6, 0.6]:
-		for z in [-0.32, 0.32]:
-			box(fran_yard, Vector3(0.07, 0.74, 0.07), "wood", Vector3(x, 0.37, z))
-	# benches; Fran's (-z, c_e1_tableFran) 12 cm further out than Elaina's: seated at 0.72 m her forearms and hands
-	# went into the table's edge
-	for z in [-0.84, 0.72]:
-		box(fran_yard, Vector3(1.3, 0.06, 0.3), "wood", Vector3(0, 0.45, z))
-	# yesterday's bread, two cups
-	box(fran_yard, Vector3(0.26, 0.1, 0.14), "jar", Vector3(0, 0.84, 0), Vector3(0, 0.3, 0))
-	for x in [-0.4, 0.4]:
-		cyl(fran_yard, 0.04, 0.035, 0.07, "plaster", Vector3(x, 0.835, 0.12))
-	var porch := _root_at("c_e1_porch")
-	box(porch, Vector3(1.6, 0.07, 0.42), "wood", Vector3(0, 0.45, 0))
-	for x in [-0.66, 0.66]:
-		box(porch, Vector3(0.07, 0.44, 0.36), "dark", Vector3(x, 0.22, 0))
-	box(porch, Vector3(1.6, 0.4, 0.06), "wood", Vector3(0, 0.75, -0.2))
+	breakfast = Breakfast.new()
+	breakfast.build(fran_yard, _root_at("c_e1_porch"))
 
 
 func _build_shed() -> void:
@@ -965,50 +936,12 @@ func spider_busy() -> bool:
 	return str(_spider.mode) in ["swing", "slam", "out"]
 
 
-func _build_geckos() -> void:
-	for row in GECKOS:
-		var n := Node3D.new()
-		add_child(n)
-		ball(n, 0.035, "gecko", Vector3(0, 0, 0), Vector3(0.8, 0.45, 2.0))
-		ball(n, 0.024, "gecko", Vector3(0, 0.005, 0.085), Vector3(1.0, 0.7, 1.2))
-		cyl(n, 0.004, 0.014, 0.12, "gecko", Vector3(0, 0, -0.12), Vector3(PI / 2.0, 0, 0), 5)
-		for s in [-1.0, 1.0]:
-			for z in [-0.035, 0.04]:
-				box(n, Vector3(0.05, 0.008, 0.012), "gecko", Vector3(s * 0.035, -0.008, z), Vector3(0, s * 0.4, 0))
-		var y: float = row[2] if float(row[2]) > 10.0 else _terrain(row[1], row[3]) + float(row[2])
-		var home := Vector3(row[1], y, row[3])
-		n.position = home
-		var kind: String = row[0]
-		if kind == "wall":
-			n.rotation = Vector3(-PI / 2.0, 0, 0)        # flat on the south face, head up
-		elif kind == "tree":
-			n.rotation = Vector3(-PI / 2.0, 0, 0)
-		else:
-			n.rotation.y = float(row[4])
-		n.visible = false
-		geckos.append({"node": n, "home": home, "pos": home, "free": true, "darts": 0, "kind": kind, "t": -1.0, "from": home, "to": home})
-
-
-func geckos_reset() -> void:
+func geckos_reset(record := {}) -> void:
 	_build_forest()
-	for g in geckos:
-		g.free = true
-		g.darts = 0
-		g.pos = g.home
-		g.node.position = g.home
-		g.node.visible = true
-	_spawn_plank()
-
-
-func _spawn_plank() -> void:
-	var C = G.sys("craft")
-	if C == null:
-		return
-	if plank != null and is_instance_valid(plank):
-		return
-	var g: Dictionary = geckos[4]
-	_plank_home = (g.home as Vector3) + Vector3(0, 0.12, 0)
-	plank = C.spawn("plank", _plank_home, {"yaw": 0.4, "sleep": true})
+	if geckos.is_empty():
+		garden.build(self)
+		G.on("flora:fell", garden.tree_fell)
+	garden.start(record)
 
 
 func gecko_count() -> int:
@@ -1016,40 +949,17 @@ func gecko_count() -> int:
 
 
 func gecko_free(i: int) -> bool:
-	if i < 0 or i >= geckos.size() or not geckos[i].free:
-		return false
-	# the fifth hides under a plank: free once the plank has been lifted off it with the star thread
-	if geckos[i].kind == "plank" and plank != null and is_instance_valid(plank):
-		return (plank as Node3D).global_position.distance_to(_plank_home) > 0.6
-	return true
+	return garden.free_at(i)
 
 
 func gecko_pos(i: int) -> Vector3:
 	return geckos[i].node.global_position
 
 
-## A dart 2–3 m along its surface (alternating sides); false when it has nowhere to go (it stays).
 func gecko_dart(i: int) -> bool:
-	var g: Dictionary = geckos[i]
-	if g.kind == "plank" and not gecko_free(i):
+	if not garden.dash(i):
 		return false
-	g.darts = int(g.darts) + 1
-	var s := 1.0 if int(g.darts) % 2 else -1.0
-	var off := Vector3(s * 2.4, 0, 0)
-	if g.kind == "wall":
-		off = Vector3(s * 2.2, 0.0, 0.0)
-	elif g.kind == "tree":
-		off = Vector3(0, s * 0.6, 0)
-	elif g.kind == "roof":
-		off = Vector3(0, 0, s * 2.4)
-	elif g.kind == "rock":
-		off = Vector3(s * 0.8, 0, s * 0.6)
-	var to: Vector3 = (g.home as Vector3) + off * (0.5 + 0.5 * float(int(g.darts) % 2))
-	if g.kind == "plank":
-		to = (g.home as Vector3) + Vector3(s * 1.2, 0, 0.8)
-		to.y = _terrain(to.x, to.z) + 0.06
-	g.node.position = to
-	B.burst(to + Vector3(0, 0.05, 0), Color("c8d8a0"), 0.15)
+	B.burst(gecko_pos(i) + Vector3(0, 0.05, 0), Color("c8d8a0"), 0.15)
 	return true
 
 

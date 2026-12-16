@@ -32,7 +32,7 @@ node tools/bake/bake.mjs --force               # ignore the per-chunk cache
 | `terrain/data_rgba16f.bin` | the web's terrain data texture, 2560² half float: height, footpath distance (cap 30), river distance (cap 120), wall shade |
 | `terrain/noise_rgba8.bin`, `woodland_r8.bin` | the terrain shader's noise (256², tileable) and forest-floor mask (2560²) |
 | `terrain/web_terrain_cache.gz`, `samples.json` | the web's own terrain cache; 300 web `heightAt` samples + every anchor, for the test |
-| `chunks/<i_j>.glb` + `chunks.json` | static geometry per chunk, chunk-local; 59 chunks, 3.18 M triangles. Mesh materials are placeholders named `wm<id>` |
+| `chunks/<i_j>.glb` + `chunks.json` | static geometry per chunk, chunk-local; 62 chunks, 3.66 M triangles. Mesh materials are placeholders named `wm<id>` |
 | `materials.json` | 191 web materials (type, colour, emissive, opacity, alpha test, side, vertex colours, toon gradient, maps, `userData.look` rim / wrap / shadow tint, shader uniforms) and 7 textures (`textures/t<id>.png`) |
 | `instances/<i_j>.bin` + `instances.json` | 321,140 flora + 840 instanced props in 167 chunks, already in Godot's MultiMesh buffer layout (below) |
 | `protos/<id>.glb` + `protos.json` | 81 instance prototypes (55 flora species, their close-up detail parts, instanced props) with each part's colour rule, side, texture and `card` flag |
@@ -56,11 +56,43 @@ docs/systems/look.md "Baked flora").
 
 ## Runtime (`systems/world/world.gd`)
 
+A normal interactive boot shows the title before building the terrain. Coarse steps
+follow the real map, district, prop and canopy setup. The first region uses the
+standard worker and upload queues, with up to 32 pump calls per slice, stopping
+after an 18 ms budget or when waiting on workers. A single upload can overrun
+that budget. The progress bar counts remaining jobs in this phase. A final
+synchronous `settle` still finishes physics, landmark geometry and prototype
+work before play. Fixed-camera captures, save shortcuts and headless tests
+keep the direct synchronous path. Closing the title joins the landmark worker
+before its terrain data goes away, without attaching any late meshes. Systems
+that have not reached setup yet do not run or own unparented feedback nodes.
+City and hometown bystanders build their pose samplers only in the sampling
+step. This keeps callbacks out of suspended work at the final handoff.
+
+To check interrupted boot, run once for each `N` in `4 8 18 26 46 52 80 91`
+(on a host with a renderer). Each run must print `Exiting during load`, exit 0,
+and produce no errors, leaked instances or resources left in use.
+
+```sh
+tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
+  --resolution 1x1 --position -30000,-30000 --disable-vsync --disable-render-loop \
+  -s res://tools/ci/boot_exit.gd -- --offscreen --nosave --title --size=960x540 \
+  --android-preview --quality=low --stop-at="$N"
+```
+
 - **Terrain**: 400 tiles of 256 m, built on worker threads from the height grid with 5 LODs (vertex every 2^k grid
   steps) and a skirt against cracks; LOD rings 384 / 768 / 1536 / 3072 m (high). Heightfield collision for tiles
   within 192 m. Placeholder shader `terrain_basic.gdshader`: the web's day palette driven by the data texture.
 - **Static chunks**: threaded loads of the imported GLBs within 1500 m of the chunk box (1.15× hysteresis to drop),
-  three per frame. Materials come from `material(id)`.
+  three per frame. Materials come from `material(id)`. Dense opaque architecture gets independently culled
+  draws at bake time (`tools/bake/blocks.mjs`). Keep each pair of triangles together for the shop, wall and door
+  readers. Keep the GLB hierarchy and material names, adding `_0`, `_1`, etc. only to the sibling mesh node names.
+  Split across the longer horizontal axis while over 29,600 triangles and 55 m, skipping thin tails. Within each
+  batch weld corners only after comparing every bit of every attribute, including colour and shading seams.
+  The source hash still identifies content to the window trim. The separate layout revision invalidates old caches.
+  The dry and flooded builds together keep 3,215,291 triangles in the ten touched tiles, with 5,915,536 vertices
+  instead of 9,596,087. Collision meshes are generated from the same triangles in the new order. To verify changes
+  use `node --test tools/bake/blocks.test.mjs` and `test_world.gd` after re-baking and importing.
 - **Instances**: one MultiMesh per chunk, prototype and part, out to the tree range; each block hides itself by its
   visibility range (trees 900 m, rocks 500 m, plants 300 m, props 600 m on high). Prototypes load once at setup.
 - **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one primitive compound and an optional city mesh per chunk.
@@ -116,6 +148,17 @@ Source hooks (by protos.json `source`, for loaded blocks at once and for chunks 
 (the look draws the flower sea's heads as clumps of painted flowers and its stems as thin leafy strips this way,
 without shadows; a null mesh gives the bake's back); `set_source_material(source, m)` overrides the material on top
 (chapter three's moving heads; null: their own again); `set_fade(source, k, how)` rewrites their instance colours and transforms from the bake (the grey return).
+
+The bake partitions only the flower sea into 24 m beds inside the normal 256 m stream chunks.
+Each head and stem has its original transform and tint. The source name and byte interval still
+drive the story, including when several beds have the same prototype id. Use `_block_id` for that
+id, never a scene-tree name. Regenerate with `--only instances` to update an older cache. Unsplit
+files remain playable. At runtime the closest point of the entire box, with a metre of movement
+slack and hysteresis, selects one mesh. Fresh distant clumps use the same five outer rims without
+the collapsed inner fans. At the lowest Android and touch Web tier a clump uses 26 triangles at
+distance and 10 beyond 90 m. The grey return still gets the full two-ring, ten-spoke central
+flower, including when the camera is stationary. Stems past the shader's 30 m limit stop drawing.
+These changes do not thin the story grid, alter physics, or affect the nearby 120-triangle clump.
 
 Sun-shadow casters of the instance blocks (round 11, web `world/flora.js` repack + `flora/impostor.js`): the web packs
 only the 32 m flora chunks whose crown-padded box is in the camera's view, and a prefix of them casts: trees out to
@@ -222,14 +265,20 @@ into `stills/`. `--probe=x,y,z` prints the solids round a point and the surfaces
 
 The baked world is generated, so the client corrects it at load (systems/world); the audit reads the same tables:
 
-- `instances`: per chunk key, `{proto, at: [x, z], drop | offset, why}` matched within 0.15 m. A dropped tree also
-  loses its trunk collider. Corrections cover trees whose trunk or crown stands deep in a city or town building, trees
-  on a web person's spot (lake ferryman, sunhill painter), one of each pair of interlocked trunks near a path or a
-  story spot, flowers and plants growing up through floors.
+- `instances`: per chunk key, `{proto, at: [x, z], drop | offset, why}`. Props match within 15 cm.
+  A tree and its millimetre-rounded collision centre match within 2 cm. Changes to a trunk also
+  apply to its detail meshes, distant canopy and harvest index. An offset with `ground: true`
+  adds the local elevation difference. A shared origin with a climbable rock keeps the rock.
+  The orchard follows the original source indices. Identities survive cuts for roads, buildings,
+  streams, steep slopes and the subsequent spatial partition. `test_forest_contacts` checks the
+  actual centres and upper and lower caps, including a ridge on the threshold and a removed birch.
 - `fit` aligns short fallen trunks with the local bank and checks all four corners of the footprint. The large
   landmark trunk retains its two-end fit so the attached details follow it.
 - `grass_clear`: paved boxes the bake's clearings miss (kind `paved`; band −0.2 … 0.8 m): the crown country's gates,
   the City of Magic's wall line outside the gate, the trial ground's paving, decks and floors by the paths.
+- Rural compounds also stamp packed earth around equipment, thresholds, plinths and equipment tracks with
+  `yard_ground.gd` at boot. It rotates each stamp with the landmark, keeps existing paths and paving,
+  and reuses the terrain map's green distance channel for ground cover and the terrain material.
 - `anchors`: web anchors moved clear (merged over anchors.json): `market` (the roof flyer stood 0.8 m deep in the
   stalls), `townWitch` (in the house wall).
 
@@ -250,6 +299,26 @@ touching trunks in woods and settlements and 11 crowns brushing city facades (dr
 See the [forest and street review](canopy.md) for the species mesh cache, visibility dependencies, pane bake,
 lighting and measurement procedure. Rebuild `data/window_trim.json` with `python3 tools/look/window_trim.py`
 after changing chunk geometry.
+
+## Sightlines from rooms
+
+`room_portal.gd` reserves layer 14 for exterior-only vegetation and district details. From a camera
+fully inside one of the four opaque shells, `sky.gd` can omit those batches and layer 18 (meadow
+and fine vegetation) from the main view only when the padded south doorway is outside the frustum.
+The door frame, terrain, all room props and speakers remain visible. Projection offsets and cameras
+near the walls take the unrestricted path. If a room gains a second opening or a transparent window,
+extend the portal test for it before drawing that opening.
+
+## Interior detail and contact
+
+The exported shell and furniture define the collision footprint. `hearths.gd` adds a local
+`room_dress.gd` mesh, a `room_light.gd` mesh and an `illuminated_page.gd` spread per room.
+The inns reuse all three resources. Window light responds to cloud, night and eclipse.
+The book inscription and result name use the game's locale and embedded fonts.
+`foot_contacts.gd` collects up to twelve nearby grounded cast members in one depth-tested
+draw. It follows rendered feet on the physics plane, corrects the higher board and rug surfaces,
+and fades with height. A mounted character never gets a grounded contact. The sun shadow pass
+is unchanged. `tests/test_parlours.gd` checks the placement, shared batches and support frame.
 
 ## World details
 

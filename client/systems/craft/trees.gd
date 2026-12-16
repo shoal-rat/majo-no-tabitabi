@@ -114,12 +114,14 @@ func _chunk(key: String) -> Array:
 		if not pid.ends_with("_detail"):
 			continue
 		var f := bytes.slice(int(b.offset), int(b.offset) + int(b.count) * int(b.stride) * 4).to_float32_array()
+		var ids := PackedInt32Array()
+		f = W.fix_block(key, pid, f, int(b.stride), ids)
 		var m := {}
-		for i in int(b.count):
+		for i in f.size() / int(b.stride):
 			var o := i * int(b.stride)
 			var dxf := Transform3D(Basis(Vector3(f[o], f[o + 4], f[o + 8]), Vector3(f[o + 1], f[o + 5], f[o + 9]), Vector3(f[o + 2], f[o + 6], f[o + 10])),
 				Vector3(f[o + 3], f[o + 7], f[o + 11]))
-			m["%d_%d" % [roundi(f[o + 3] * 10.0), roundi(f[o + 11] * 10.0)]] = [bi, i, int(b.count), dxf,
+			m["%d_%d" % [roundi(f[o + 3] * 10.0), roundi(f[o + 11] * 10.0)]] = [bi, i if ids.is_empty() else ids[i], int(b.count), dxf,
 				Color(f[o + 12], f[o + 13], f[o + 14], f[o + 15]), Color(f[o + 16], f[o + 17], f[o + 18], f[o + 19]), pid]
 		details[pid] = m
 	for bi in blocks.size():
@@ -130,8 +132,11 @@ func _chunk(key: String) -> Array:
 		var pr: Dictionary = _protos[pid]
 		var f := bytes.slice(int(b.offset), int(b.offset) + int(b.count) * int(b.stride) * 4).to_float32_array()
 		var stride := int(b.stride)
-		for i in int(b.count):
-			var o := i * stride
+		var ids := PackedInt32Array()
+		f = W.fix_block(key, pid, f, stride, ids)
+		for row_i in f.size() / stride:
+			var i := row_i if ids.is_empty() else ids[row_i]
+			var o := row_i * stride
 			var bas := Basis(Vector3(f[o], f[o + 4], f[o + 8]), Vector3(f[o + 1], f[o + 5], f[o + 9]), Vector3(f[o + 2], f[o + 6], f[o + 10]))
 			var org := Vector3(f[o + 3], f[o + 7], f[o + 11])
 			var s := bas.y.length()
@@ -287,10 +292,14 @@ func _holder(key: String) -> Node:
 	return W.root.get_node_or_null("inst_" + key) if W and "root" in W and W.root else null
 
 
+const TreeBlocks := preload("res://systems/world/tree_blocks.gd")
+
+
 ## Every MultiMeshInstance of the chunk that draws tree t (its proto parts and the close-up detail parts):
 ## [[mmi, index, original transform, colour, custom], ...]. Matched by the world's own proto meshes and the block's
-## instance count (one block per proto and chunk), so it works whatever the renderer keeps.
-func _mmis(t: Dictionary) -> Array:
+## original stream index. A canopy proxy is hidden and retinted with its
+## trunk but never attached to the falling pivot as a second tree.
+func _mmis(t: Dictionary, include_canopy := false) -> Array:
 	var out := []
 	var h := _holder(t.key)
 	if h == null:
@@ -304,10 +313,14 @@ func _mmis(t: Dictionary) -> Array:
 		var mm: MultiMesh = (c as MultiMeshInstance3D).multimesh
 		if mm == null:
 			continue
-		if mm.instance_count == int(t.count) and main.has(mm.mesh):
-			out.append([c, int(t.i), t.xf, t.col, t.cus])
-		elif det != null and mm.instance_count == int(det[2]) and dm.has(mm.mesh):
-			out.append([c, int(det[1]), det[3], det[4], det[5]])
+		if main.has(mm.mesh) or (include_canopy and c.get_meta("canopy_proto", "") == t.proto):
+			var i := TreeBlocks.slot(c, int(t.count), int(t.i))
+			if i >= 0:
+				out.append([c, i, t.xf, t.col, t.cus])
+		elif det != null and dm.has(mm.mesh):
+			var i := TreeBlocks.slot(c, int(det[2]), int(det[1]))
+			if i >= 0:
+				out.append([c, i, det[3], det[4], det[5]])
 	return out
 
 
@@ -322,7 +335,7 @@ func _meshes(pid: String) -> Array:
 func _hide(t: Dictionary, on: bool) -> void:
 	if W and "botany" in W:
 		W.botany.invalidate()
-	for it in _mmis(t):
+	for it in _mmis(t, true):
 		var mm: MultiMesh = it[0].multimesh
 		var xf: Transform3D = it[2]
 		mm.set_instance_transform(it[1], Transform3D(Basis().scaled(Vector3.ONE * 1e-4), xf.origin) if on else xf)
@@ -332,7 +345,7 @@ func _hide(t: Dictionary, on: bool) -> void:
 func _tint_k(t: Dictionary, k: float) -> void:
 	if W and "botany" in W:
 		W.botany.invalidate()
-	for it in _mmis(t):
+	for it in _mmis(t, true):
 		var mm: MultiMesh = it[0].multimesh
 		var cu := _char_k(it[3], it[4], k)
 		if mm.use_colors:
@@ -396,13 +409,19 @@ func _collider(rec: Dictionary, off: bool) -> void:
 			var si: int = hit.shape
 			var sh := PhysicsServer3D.body_get_shape(rid, si)
 			var ty := PhysicsServer3D.shape_get_type(sh)
-			if ty != PhysicsServer3D.SHAPE_CYLINDER and ty != PhysicsServer3D.SHAPE_CAPSULE and ty != PhysicsServer3D.SHAPE_BOX:
+			if ty != PhysicsServer3D.SHAPE_CYLINDER or W._bodies.get(t.key) != rid:
 				continue
 			var sxf: Transform3D = PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM) * PhysicsServer3D.body_get_shape_transform(rid, si)
-			if Vector2(sxf.origin.x - t.x, sxf.origin.z - t.z).length() > maxf(0.6, float(t.trunk_r) * 2.0):
+			if Vector2(sxf.origin.x - t.x, sxf.origin.z - t.z).length_squared() > W.trunks.EPS * W.trunks.EPS:
+				continue
+			# A climbable boulder can share the anchor of a pine. Match
+			# the tree's full height so cutting it leaves the rock intact.
+			var size: Dictionary = PhysicsServer3D.shape_get_data(sh)
+			if absf(float(size.height) - t.h - 1.0) > 0.03:
 				continue
 			PhysicsServer3D.body_set_shape_disabled(rid, si, true)
 			rec.cols.append([rid, si])
+			return
 
 
 ## The falling / rising tree: one-instance MultiMeshes with the instance's own row, under a pivot at its foot.

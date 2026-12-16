@@ -95,12 +95,16 @@ def source(name, key, rr):
 
 
 @lru_cache(maxsize=390)
-def pitched(name, pitch, rr):
-    if name in DRUMS:
+def pitched(name, pitch, rr, alternate=None):
+    if alternate is not None:
+        key = alternate
+    elif name in DRUMS:
         key = 60
     else:
         key = min(samples[name], key=lambda p: abs(p - pitch))
     x, sr, off = source(name, key, rr)
+    if alternate is not None:
+        off += 0.037 if pitch % 2 else -0.035
     speed = sr / SR * 2 ** ((pitch - key - off) / 12)
     # Fourier resampling with padded edges avoids imaging when a bell is shifted up a third.
     pad = 2400
@@ -118,17 +122,95 @@ def pitched(name, pitch, rr):
     return (out * np.sqrt([1 - seat, 1 + seat])).astype("f")
 
 
-def strike(track, start, secs, inst, pitch, velocity, cycle):
+def phrases(cue):
+    """Mark consecutive notes played under one bow or breath in a written solo."""
+    marks = {}
+    winds = {"flute", "whistle", "oboe", "reed", "horn"}
+    for part in cue.lines:
+        if not part:
+            continue
+        last = None
+        breath = 0.0
+        for index in part:
+            at, seconds, voice, key, gain, layer = cue.events[index]
+            if voice not in LONG:
+                continue
+            if last is not None:
+                start, dur, _, old, *_ = cue.events[last]
+                # Score.line leaves six per cent of the time for articulation.
+                gap = at - start - dur / 0.94
+                tied = abs(gap) < 0.04 and old != key and abs(old - key) <= 7
+                breathe = voice in winds and at - breath > 4.65 and (dur > 0.48 or abs(old - key) >= 4)
+                if tied and not breathe:
+                    marks[last][1] = True
+                    marks[index] = [True, False, 0.0]
+                    last = index
+                    continue
+                if breathe and abs(gap) < 0.04:
+                    marks[last][2] = 0.072
+            marks[index] = [False, False, 0.0]
+            breath, last = at, index
+    return marks
+
+
+@lru_cache(maxsize=108)
+def soft_keys(pitch, level):
+    """Voicing for each dynamic. A soft hammer keeps the body of the piano."""
+    out = pitched("key" if level > 4 else "piano", pitch, 0)
+    cutoff = [1950, 2380, 2930, 3850, 4920, 6030, 7780][level]
+    return signal.sosfilt(signal.butter(2, cutoff, fs=SR, output="sos"), out, axis=0).astype("f")
+
+
+@lru_cache(maxsize=120)
+def section(name, pitch, rr):
+    """Another recorded player on a nearby string, behind the direct pair."""
+    x = pitched(name, pitch, rr)
+    _, other = sorted(samples[name], key=lambda k: abs(k - pitch))[:2]
+    if abs(other - pitch) > 5:
+        return x
+    # Draw the desk behind the first one from another recorded attack.
+    y = pitched(name, pitch, 1 - rr, other)
+    delay = int(SR * (0.014 if name in ("low", "bow") else 0.028))
+    n = min(len(x) - delay, len(y))
+    out = x * 0.925
+    if n > 0:
+        out[delay : delay + n] += y[:n, ::-1] * 0.33
+    return out
+
+
+def strike(track, start, secs, inst, pitch, velocity, cycle, shaped=False, mark=None):
     """Apply envelopes before summing. Use separate short bows for the ostinati."""
-    if inst == "piano" and velocity > 0.72:
-        inst = "key"
-    x = pitched(inst, pitch, cycle % 2 if inst in ("low", "bow", "snare", "leaf", "skin", "tamb", "drum") else 0)
+    rr = cycle % 2 if inst in ("low", "bow", "snare", "leaf", "skin", "tamb", "drum") else 0
+    if shaped and inst == "piano":
+        x = soft_keys(pitch, min(6, max(0, round((velocity - 0.35) * 8))))
+    elif shaped and inst in ("vln", "vc", "bow", "low"):
+        x = section(inst, pitch, rr)
+    else:
+        if inst == "piano" and velocity > 0.72:
+            inst = "key"
+        x = pitched(inst, pitch, rr)
     long = inst in LONG
     att = min(secs * 0.26, 0.115 if inst in ("vln", "vc", "horn") else 0.05) if long else 0.0017
     rel = SEAT[inst][2]
     if long:
         rel = min(rel, secs * 0.35)
         start -= att * 0.72
+    if shaped and inst == "piano":
+        att = 0.0015 + 0.012 * max(0, 1 - velocity)
+        rel = 0.58 + 0.13 * max(0, (62 - pitch) / 20)
+        velocity *= 0.93
+    if mark:
+        following, leads, breath = mark
+        if following:
+            start -= 0.018
+        else:
+            velocity *= 0.95
+        if leads:
+            secs = secs / 0.94 + 0.02
+            rel = min(rel, 0.133)
+        else:
+            secs = max(0.06, secs - breath)
+            rel = min(rel, 0.085 if breath else 0.237)
     if inst in ("low", "bow"):
         start -= 0.023
     i = max(0, round(start * SR))
@@ -136,7 +218,10 @@ def strike(track, start, secs, inst, pitch, velocity, cycle):
     if n < 2:
         return
     env = np.full(n, velocity, "f")
-    if long:
+    if mark:
+        env *= np.interp(np.arange(n) / n, [0, 0.28, 0.59, 0.92, 1],
+                         [0.91 if following else 0.73, 1, 0.965, 0.89 if leads else 0.66, 0.74 if leads else 0.5])
+    elif long:
         env *= np.interp(np.arange(n) / n, [0, 0.22, 0.62, 1], [0.81, 0.96, 1, 0.72])
     a = min(n, round(att * SR))
     env[:a] *= np.linspace(0, 1, a, dtype="f") ** 1.3
@@ -163,13 +248,19 @@ def render(cue, layer):
     end = round(cue.seconds * SR)
     buf = np.zeros((end + SR * 8, 2), "f")
     cycle = {}
-    for at, dur, inst, note, strength, stem in sorted(cue.events):
+    # Keep the existing recordings reproducible outside this set of arrangements.
+    shaped = cue.id in ("tide", "flight", "battle", "home")
+    marks = phrases(cue) if shaped else {}
+    for idx, (at, dur, inst, note, strength, stem) in sorted(enumerate(cue.events), key=lambda row: row[1]):
         if stem != layer:
             continue
         key = (inst, note)
         cycle[key] = cycle.get(key, 0) + 1
         jitter = 0.006 if cue.bpm > 108 or inst in DRUMS else 0.011
-        strike(buf, at + rand.normal(0, jitter), dur, inst, note, strength * rand.uniform(0.945, 1.055), cycle[key])
+        if idx in marks:
+            jitter = 0.004
+        strike(buf, at + rand.normal(0, jitter), dur, inst, note, strength * rand.uniform(0.945, 1.055), cycle[key],
+               shaped, marks.get(idx))
     mono = buf.mean(axis=1)
     for c in range(2):
         buf[:, c] += cue.space * signal.oaconvolve(mono, chapel(cue.room, c))[: len(buf)]

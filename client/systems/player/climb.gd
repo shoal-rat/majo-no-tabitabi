@@ -287,6 +287,12 @@ static func try_grab(P, I: Dictionary, dt: float, from: String) -> bool:
 		dx = I.wx if I.wish > 0.0 else P.vel.x
 		dz = I.wz if I.wish > 0.0 else P.vel.z
 		if Vector2(dx, dz).length() < 0.2:
+			# With no input and a safe floor within reach, let a descending
+			# player land. Facing the wall is not itself a grab request.
+			# Keep the old reach for active jumps and high falls.
+			if from == "air" and I.wish <= 0.0 and P.vel.y <= 0.0 and P.pos.y - P.ground_y <= HANDS:
+				P.wall_push = 0.0
+				return false
 			dx = sin(P.yaw); dz = cos(P.yaw)
 	var p: Vector3 = P.pos
 	var fy: float = p.y - 0.75 if from == "swim" else p.y

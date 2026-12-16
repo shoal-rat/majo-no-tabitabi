@@ -24,6 +24,16 @@ var on := false
 var _k := 0.0
 
 
+func first_paint() -> void:
+	U.tr_fn = G.t
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	setup(null)
+	set_on(true)
+	progress({"frac": 0.02, "text": G.t("core.boot.assets")})
+	group.pivot_offset = size * 0.5
+	group.scale = Vector2.ONE * clampf(size.y / 540.0, 0.92, 3.0)
+
+
 func setup(u) -> void:
 	ui = u
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -87,11 +97,14 @@ func progress(p) -> void:
 	if not (p is Dictionary):
 		return
 	frac = clampf(float(p.get("frac", frac)), 0.0, 1.0)
+	if ui == null:
+		_shown = frac
+		bar.queue_redraw()
 	var tx := str(p.get("text", ""))
 	if tx == "" and p.has("got") and p.has("total"):
 		var args := {"got": "%.1f" % float(p.got), "total": "%.1f" % float(p.total)}
 		tx = G.t("core.boot.retry" if p.get("retry", false) else "core.boot.bytes", args)
-	if tx != "":
+	if tx != "" and tx != msg.text:
 		U.unbind(msg)       # a fed text no longer follows the key
 		msg.text = tx
 		_layout()

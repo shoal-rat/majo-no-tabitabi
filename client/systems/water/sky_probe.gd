@@ -69,6 +69,8 @@ func texture() -> Texture2D:
 func _pre_draw() -> void:
 	if not active or not is_inside_tree() or vp == null or not cam.is_inside_tree():
 		return
+	if _sky and _sky.view.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+		return
 	var root := get_tree().root if get_tree() else null
 	var c: Camera3D = root.get_camera_3d() if root else null
 	if c == null:

@@ -51,6 +51,18 @@ func run(runner) -> void:
 		return
 	t.ok(inp.touch and pad != null, "Android input attached")
 	t.ok(g.quality.mobile and g.quality.name == "low" and not g.quality.fsr, "first boot uses phone budgets")
+	var sun = g.sys("sky").sun
+	var w = g.sys("world")
+	t.ok(g.quality.compact_world and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+		and sun.directional_shadow_max_distance == 46.0, "one close shadow pass on the phone preset")
+	t.ok(w.R.lod[0] >= w.R.collider and w.R.tree == 450 and w.canopy.compact and w._distance_mesh.compact,
+		"compact foliage with the same collision surface and tree horizon")
+	var patch = w._grass.get_node("Flowers0_0").multimesh.mesh
+	var full := preload("res://systems/look/look.gd").flower_patch(false)
+	t.ok(patch.surface_get_array_index_len(0) < full.surface_get_array_index_len(0) * 0.63
+		and patch.surface_get_array_len(0) > 500, "keep real cups and leaves under a smaller vertex budget")
+	var adaptive = g.sys("sky")._frame_size
+	t.ok(adaptive and adaptive._cap == 30, "adaptive Android view starts on the battery-friendly target")
 	t.ok(g.sys("save").disabled and g.params.has("nolock"), "test cannot overwrite real saves or grab the pointer")
 	g.mode = "play"
 	var p = g.sys("player")
@@ -64,7 +76,25 @@ func run(runner) -> void:
 	await t.frames(30)
 	ui.settings.set_value("android60", true)
 	t.ok(ui.settings.all().get("android60", false), "Android frame cap survives the UI settings snapshot")
+	t.eq(adaptive._cap, 60, "the active scene sees sixty")
 	ui.settings.set_value("android60", false)
+	t.eq(adaptive._cap, 30, "the scene responds when the switch is reset")
+	await _lesson_card()
+	var sky = g.sys("sky")
+	var layout: Vector2 = _at(pad.buttons.attack)
+	var surface: Vector2i = sky.view.size
+	var extent: Vector2i = adaptive.extent
+	adaptive.resize(Vector2i(1280, 720), true)
+	adaptive.scale = 1.0
+	adaptive.reset()
+	for i in 107:
+		sky._measure_draw(1.0 / 22.0)
+	t.ok(sky.view.size.x < 1280 and sky.view.size == adaptive.resolution(), "the actual 3D viewport steps down")
+	t.eq(_at(pad.buttons.attack), layout, "the touch control keeps its window coordinates")
+	adaptive.resize(extent, true)
+	adaptive.scale = float(surface.x) / extent.x
+	adaptive.reset()
+	sky.view.size = surface
 	t.ok(pad.buttons.has("attack") and pad.buttons.has("swap") and pad.buttons.has("cast"), "known spells have touch targets")
 	if not pad.buttons.has("swap"):
 		t.fail("wheel unavailable")
@@ -227,10 +257,46 @@ func run(runner) -> void:
 	g.mode = "boot"
 	t.ok(not ui.screens.menu.visible, "instant close before the fade cannot intercept title touches")
 	var r := {"id": ""}
-	var f := func(): r.id = await ui.show_title({"has_save": false})
+	var f := func(): r.id = await ui.show_title({"has_save": false, "ready": false})
 	f.call()
 	await t.frames(38)
 	var btn = ui.screens.title.items[0].btn
+	ui.boot_progress({"frac": 0.56, "text": g.t("core.boot.structures")})
 	_tap(_center(btn))
+	_tap(_center(btn))
+	await t.frames(3)
+	var title = ui.screens.title
+	t.eq(r.id, "", "early double tap cannot start before the scene is ready")
+	t.ok(title.queued == "new" and title.load_box.visible and title.load_tx.text.contains(g.t("ui.title.new")),
+		"show the queued choice alongside the current loading phase")
+	ui.boot_progress({"frac": 0.91, "text": g.t("core.boot.player")})
+	t.ok(title.load_tx.text.contains(g.t("core.boot.player")) and title.load_tx.text.contains(g.t("ui.title.new")),
+		"next stage keeps the selected trip visible")
+	title.set_ready()
+	title.set_ready()
 	await t.frames(70)
-	t.eq(r.id,"new","tap on the title starts a journey")
+	t.eq(r.id, "new", "the queued tap starts one journey after loading")
+
+## At the end of the overheard talk there is a long two-line caption.
+## It must still be legible beside the healing button and the left stick.
+func _lesson_card() -> void:
+	var raw: Array = g.raw("story.ep1.gossip")
+	var last: Dictionary = raw.back()
+	var original: float = ui.settings.get_value("touchSize", 1.0)
+	var panel = ui.screens.coach
+	ui.coach({"who": last.who, "line": last.text, "subtitle": true})
+	for k in [0.8, 1.0, 1.15]:
+		ui.settings.set_value("touchSize", k)
+		await t.frames(5)
+		var box: Rect2 = panel.card.get_rect()
+		var open: bool = box.position.x > 156.0 + pad.STICK * k
+		for id in pad.buttons:
+			var r: float = pad._radius(id)
+			var centre: Vector2 = pad.buttons[id]
+			open = open and not box.intersects(Rect2(centre - Vector2.ONE * r, Vector2.ONE * r * 2.0))
+		t.ok(open, "long caption between the controls at scale %.2f" % k)
+		t.ok(panel.ln.get_content_height() <= panel.ln.size.y + 1 and panel.ln.position.y + panel.ln.size.y < box.size.y,
+			"the full line inside the parchment at scale %.2f" % k)
+	ui.coach({})
+	ui.settings.set_value("touchSize", original)
+	await t.frames(4)

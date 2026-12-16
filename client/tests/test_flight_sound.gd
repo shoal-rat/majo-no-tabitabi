@@ -54,6 +54,22 @@ func run(t) -> void:
 		var pass_by: Vector3 = d.crown_pass(Vector3(0, 6, 4), Vector3(0, 6, -4), trees)
 		t.eq(signf(pass_by.x), float(side), "a swept crown on the correct side")
 		t.ok(not d.crown_pass(Vector3(0, 1, 4), Vector3(0, 1, -4), trees).is_finite(), "no leaf sound under the crown")
+	d.hush = 0.0
+	d.env.merge({"on_broom": false, "alt": 0.0, "veil": 1.0, "town": 0.0, "rain": 0.0, "wet": 0.0, "mount": 0.0}, true)
+	d.want = "night"
+	d._update_ambience()
+	var clear: float = d.levels.night
+	d.env.rain = 0.86
+	d._update_ambience()
+	var shower: float = d.levels.night
+	t.ok(clear >= 0.75 and shower < 0.5 * clear, "a downpour masks field crickets")
+	d.want = "battle"
+	d._update_ambience()
+	t.ok(d.levels.night < 0.45 * shower and d.levels.rain > 0.37 and d.levels.rain < 0.73, "make room for danger while the rain continues")
+	d.want = "flight"
+	d.env.merge({"on_broom": true, "alt": 20.0, "veil": 0.0, "rain": 0.0, "speed": 17.0}, true)
+	d._update_ambience()
+	t.ok(d.levels.meadow < 0.42 and d.levels.wind > 0.0, "birds retreat below a cruising broom")
 	wx.state.eclipse_age = old_age
 	p.body.global_position = was
 	p.on_broom = old_flight

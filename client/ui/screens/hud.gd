@@ -7,7 +7,7 @@ extends Control
 ##
 ## Visibility (web .mv-hud): shown in play, talk and cutscene (.35 s); out of play the "cg" parts (crest, compass, purse,
 ## pins, crosshair, lock-on, hints, dial) fade out (.3 s) and the boss bar, objective card, struggle and prompt stay;
-## the objective steps aside under the letterbox; the crosshair, pins and prompt hide while the spell wheel is open.
+## the objective steps aside during conversations and under the letterbox; the crosshair, pins and prompt hide while the spell wheel is open.
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
@@ -32,6 +32,7 @@ const P_TARGET := ["target"]
 const P_POS := ["pos"]
 const P_DUEL := ["duel"]
 const P_LOCK := ["lock_target", "lockTarget"]
+const P_COVER := ["lock_obscured"]
 const P_DEAD := ["dead"]
 const P_HEIGHT := ["height"]
 const P_RADIUS := ["radius"]
@@ -586,7 +587,7 @@ func update(rdt: float) -> void:
 	aim.cross.modulate.a = wh_a
 	pins.modulate.a = wh_a
 	var st = ui.scr("stage")
-	var lb: bool = st != null and st.get("letterboxed") == true
+	var lb: bool = mode == "talk" or (st != null and st.get("letterboxed") == true)
 	# marker names yield to the place-name card (web --mv-yield)
 	var card_on: bool = st != null and st.get("ban_t") is float and st.get("ban_t") >= 0.0
 	yield_a = HK.tw(yield_a, 0.0 if card_on else 1.0, 0.4, rdt)
@@ -693,7 +694,8 @@ func _update_lock(cam: Camera3D, rdt: float) -> void:
 	var hp = ui.model.prop(tg, P_HP)
 	var mx := float(ui.model.prop(tg, P_MAXHP, 0.0))
 	var f := clampf(float(hp) / mx, 0.0, 1.0) if (hp != null and mx > 0.0) else 1.0
-	aim.update_lock(true, Vector2((nx * 0.5 + 0.5) * size.x, (-ny * 0.5 + 0.5) * size.y), sc, f, rdt)
+	aim.update_lock(true, Vector2((nx * 0.5 + 0.5) * size.x, (-ny * 0.5 + 0.5) * size.y), sc, f, rdt,
+		gallery_lock == null and bool(ui.model.prop(ui.model.sys("combat"), P_COVER, false)))
 
 
 # ---------------------------------------------------------------------------------------------------------------

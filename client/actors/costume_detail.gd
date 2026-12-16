@@ -409,7 +409,11 @@ func _nearest(p: Vector3) -> int:
 ## inside the source mass, fine offshoots separate toward their ends. Width is a half-width.
 func _lock(a: Vector3, b: Vector3, c: Vector3, d: Vector3, width: float, normal: Vector3, tint: Color, hair := true) -> void:
 	var start := _pos.size()
-	var steps := 16 if hair else 10
+	# Spend more rings on long curls. Fine split ends are shorter than
+	# the cheek and share the same draw and skin as the other tresses.
+	var fine := hair and width <= 0.005
+	var steps := (11 if width >= 0.002 else 10) if fine else (16 if hair else 10)
+	var section := 6 if fine else 8
 	for i in steps + 1:
 		var t := float(i) / steps
 		var center := a.bezier_interpolate(b, c, d, t)
@@ -418,14 +422,14 @@ func _lock(a: Vector3, b: Vector3, c: Vector3, d: Vector3, width: float, normal:
 		var outside := side.cross(tangent)
 		var radius := width * (0.016 + pow(maxf(sin(t * PI), 0.0), 0.68) * (1.32 - 0.62 * t))
 		var anchor := _nearest(center) if hair else -1
-		for j in 8:
-			var phase := TAU * j / 8.0
+		for j in section:
+			var phase := TAU * j / section
 			var p := center + (side * cos(phase) + outside * (sin(phase) * 0.36)) * radius
 			var n := side * cos(phase) * 0.62 + outside * sin(phase)
 			var col := tint if j != 1 else tint.lightened(0.18)
 			_point(p, n, col, Vector2(cos(phase) * 0.48 + 0.5, 0.22 - 0.09 * sin(phase)), anchor)
 		if i:
-			_bridge(start + 8 * (i - 1), 8)
+			_bridge(start + section * (i - 1), section)
 
 
 func _tresses() -> void:
@@ -438,6 +442,22 @@ func _tresses() -> void:
 		Vector3(0.073, 1.445, 0.097), Vector3(0.061, 1.404, 0.081), 0.0043, Vector3.BACK, SILVER)
 	_lock(Vector3(-0.050, 1.47, 0.055), Vector3(-0.068, 1.431, 0.098),
 		Vector3(-0.044, 1.437, 0.099), Vector3(-0.047, 1.412, 0.086), 0.0035, Vector3.BACK, SILVER)
+	# One larger curled bevel on the main fringe and a loose long lock
+	# which catches the light on the back of the walking silhouette.
+	_lock(Vector3(-0.041, 1.482, 0.071), Vector3(-0.035, 1.442, 0.115),
+		Vector3(0.008, 1.431, 0.110), Vector3(-0.003, 1.399, 0.096), 0.0048, Vector3.BACK, Color("d3cfe8"))
+	_lock(Vector3(-0.019, 1.488, -0.064), Vector3(-0.114, 1.379, -0.145),
+		Vector3(-0.034, 1.196, -0.224), Vector3(-0.128, 1.062, -0.192), 0.0049, Vector3.FORWARD, Color("efedfa"))
+	# Counter-curves split away before the temple. The two sides have
+	# different lengths and colour so the silhouette survives a turn.
+	_lock(Vector3(-0.027, 1.471, 0.086), Vector3(-0.033, 1.438, 0.115),
+		Vector3(0.009, 1.416, 0.110), Vector3(0.002, 1.398, 0.098), 0.0018, Vector3.BACK, Color("f5efff"))
+	_lock(Vector3(0.015, 1.469, 0.075), Vector3(0.033, 1.437, 0.101),
+		Vector3(0.066, 1.431, 0.098), Vector3(0.051, 1.408, 0.087), 0.0017, Vector3.BACK, Color("dad9f7"))
+	_lock(Vector3(-0.058, 1.463, 0.062), Vector3(-0.073, 1.432, 0.092),
+		Vector3(-0.052, 1.419, 0.091), Vector3(-0.060, 1.400, 0.083), 0.0016, Vector3.BACK, Color("edeaff"))
+	_lock(Vector3(0.058, 1.424, 0.055), Vector3(0.088, 1.402, 0.071),
+		Vector3(0.078, 1.359, 0.080), Vector3(0.046, 1.357, 0.079), 0.0019, Vector3.BACK, Color("b5bade"))
 	for sign_x in [-1.0, 1.0]:
 		var s: float = sign_x
 		var outward := Vector3(0.78 * s, 0.0, -0.63)

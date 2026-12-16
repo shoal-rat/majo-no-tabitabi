@@ -527,7 +527,15 @@ func _on_scorch(e) -> void:
 
 ## web terrain.js: a freshly dug spell crater leaves a scorched, broken rim; every reshape refreshes the bare earth
 func _on_deformed(e) -> void:
-	if not (e is Dictionary) or e.get("x") == null:
+	if not (e is Dictionary):
+		return
+	if stains:
+		var radius := float(e.get("r", 2.0))
+		var cx := float(e.get("x", 0.0))
+		var cz := float(e.get("z", 0.0))
+		stains.reshape(float(e.get("x0", cx-radius)), float(e.get("z0", cz-radius)),
+			float(e.get("x1", cx+radius)), float(e.get("z1", cz+radius)), _now)
+	if e.get("x") == null:
 		return
 	var kind := str(e.get("kind", ""))
 	if kind == "spell" and float(e.get("amount", 0.0)) < 0.0:

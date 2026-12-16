@@ -28,6 +28,7 @@ func run(tt) -> void:
 		t.ok(ui.settings.get_value("desktopUpdates"), "resume automatic updates")
 		ui.settings.set_value("desktopUpdates", enabled)
 	_codes()
+	_combat_readability()
 	await _api_smoke()
 	await _dialogue()
 	await _choices()
@@ -62,6 +63,66 @@ func _basics() -> void:
 func _codes() -> void:
 	for c in ["KeyW", "Digit1", "Space", "ShiftLeft", "ArrowUp", "Mouse0", "Mouse2", "Escape"]:
 		t.eq(MvInput.event_code(MvInput.code_to_event(c)), c, "web code round trip " + c)
+
+
+func _combat_readability() -> void:
+	var stage = ui.scr("stage")
+	var tags = ui.scr("reactions")
+	var combat = g.sys("combat")
+	var previous = g.mode
+	var was_hot: bool = combat.in_combat
+	g.mode = "play"
+	combat.in_combat = true
+	stage._clear_toasts()
+	var options := {"reading":true,"dur":5.0}
+	stage.toast("a lesson",options)
+	stage.toast("another lesson",options)
+	stage.toast("a lesson",options)
+	stage._update_toasts(0.9)
+	t.eq(stage.live.size(),0,"lessons wait during a fight")
+	t.eq(stage.reading.size(),2,"ordered, distinct lessons are retained")
+	for j in 9:
+		stage.toast("cannot cast",{"urgent":true,"dur":0.8})
+	t.eq(stage.live.size(),1,"holding a failed spell does not flood the screen")
+	stage.toast("try again",{"urgent":true, "reading":true, "dur":0.8})
+	stage._update_toasts(0.1)
+	t.ok(stage.live.size()==1 and stage.live[0].node.visible and stage.live[0].text=="try again",
+		"a current refusal replaces stale feedback, even if marked for reading")
+	stage._update_toasts(1.0)
+	stage._update_toasts(0.4)
+	combat.in_combat = false
+	stage._update_toasts(0.41)
+	t.ok(stage.live.is_empty(), "short aggro gaps do not open a lesson")
+	stage._update_toasts(0.53)
+	t.ok(stage.live.size()==1 and stage.live[0].text=="a lesson","read one slip in original order")
+	if stage.live.size():
+		var card = stage.live[0]
+		var left: float = card.left
+		combat.in_combat = true
+		stage._update_toasts(8.0)
+		t.ok(not card.node.visible and card.left == left,"an interruption pauses reading time")
+		combat.in_combat = false
+		stage._update_toasts(0.7)
+		t.ok(card.node.visible and card.left < left, "reading resumes after the threat")
+	stage._clear_toasts()
+	t.ok(stage.reading.is_empty() and stage.live.is_empty(),"no lessons cross into another journey")
+	var centre: Vector2 = tags.size * 0.5
+	tags._hero = Rect2(centre - Vector2(70,87),Vector2(140,224))
+	tags._used = 0
+	var a := {"w":135.0,"h":37.0,"big":false,"lane":-1}
+	var b := a.duplicate()
+	tags._place(a,centre+Vector2(117,0))
+	tags._place(b,centre+Vector2(116,4))
+	t.ok(not tags._hero.intersects(tags._labels[0]) and not tags._hero.intersects(tags._labels[1]),
+		"reaction text avoids the player")
+	t.ok(not tags._labels[0].intersects(tags._labels[1]), "two reactions share a target without overlap")
+	var slot: int = a.lane
+	tags._used = 0
+	tags._place(a,centre+Vector2(115,1))
+	t.eq(a.lane,slot,"small motion holds the previous side")
+	tags._used = 0
+	combat.in_combat = was_hot
+	g.mode = previous
 
 
 func _api_smoke() -> void:

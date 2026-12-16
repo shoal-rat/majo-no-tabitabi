@@ -198,6 +198,28 @@ puts the save's clock (`playTime` + `journey_sun_offset`) back on its first fram
   the sun only, so moonlight has none.
 - The night sky itself (zenith, horizon) keeps its own tuning. It is not the web palette's night column.
 
+## Covered views
+
+The world viewport is suspended during boot, idle title and full-screen menus on every
+platform. Confirming a journey schedules one covered world draw while the loading line
+is still visible, so first-use shader preparation can happen before the fade. The journal keeps the last image behind its paper. The root UI and
+training stage continue to draw independently. The rider and landscape reflections
+and the water sky probe also stop while their host is suspended. Leaving the menu
+restores the world on the same mode change, including a return to a conversation.
+
+## Scene resolution on Web and Android
+
+The shared scaler in `web_resolution.gd` measures wall time in 1.25 s windows during play and
+dialogue. Discount the worst frame when there are at least eight samples. Two overloaded windows
+step down only the 3D viewport. Recovery is slower and a failed climb backs off. A 30 Hz cap can
+still recover. Picking Android's 60 Hz option changes the target without touching physics.
+
+Touch devices check the response to a smaller scene. If two steps reduce the number of pixels
+substantially and frame time stays within 4%, restore the old size. Wait for a different load before
+testing again. This also handles a fixed refresh rate below the requested one. The browser canvas,
+the Android window, HUD and pointer transforms keep their size. The native ceiling comes from
+`Handheld.render_size`. The Web budget comes from the actual browser drawing buffer.
+
 ## Portrait camera
 
 The HDR camera reuses eligible head positions on narrow lenses. Explicit camera attributes take precedence.

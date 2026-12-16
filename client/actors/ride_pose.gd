@@ -1,9 +1,9 @@
 extends RefCounted
 ## Side-saddle riding. The web edition bakes these grips into four clips.
 ## Here the targets live in the moving holder's frame, like the cloth.
-const BENDS := [Vector3(15, 48, 52), Vector3(16, 56, 51), Vector3(20, 58, 54), Vector3(24, 52, 49)]
-const THUMB := [Vector3(-13, -39, 13), Vector3(2, -25, -8), Vector3(-1, -16, -10)]
-const WRIST := Vector3(-0.004, 0.075, 0.0)
+const BENDS := [Vector3(14, 48, 52), Vector3(16, 56, 51), Vector3(18, 55, 53), Vector3(13, 52, 45)]
+const THUMB := [Vector3(-16, -39, 13), Vector3(0, -25, -8), Vector3(-2, -16, -10)]
+const WRIST := Vector3(-0.0028, 0.075, 0.0)
 var holder: Node3D
 var weight := 0.0
 var brace := 0.0
@@ -77,17 +77,25 @@ func posture(m, sk: Skeleton3D) -> void:
 
 
 func apply(m, sk: Skeleton3D) -> void:
+	if brace < 0.001:
+		return
+	var xf := sk.global_transform.affine_inverse() * holder.global_transform.orthonormalized()
+	fit(m, sk, xf)
+
+
+## Runtime rider and offline crowd use the same saddle, reach sphere and
+## finger curls. The greeting releases just the forward hand.
+func fit(m, sk: Skeleton3D, xf: Transform3D, front := 1.0) -> void:
 	var b: Dictionary = m._b
 	if brace < 0.001 or b.upperChest < 0 or b.neck < 0:
 		return
-	var xf := sk.global_transform.affine_inverse() * holder.global_transform.orthonormalized()
 	var torso := Quaternion(Vector3.UP, lerpf(0.68, 0.59, boost) * weight)
 	m._rot_global(sk, b.upperChest, torso)
 	m._rot_global(sk, b.neck, torso.inverse())
-	if weight > 0.001 and m.reach.R == null:
-		_side(m, sk, xf, false, b.shoulderR, b.armR, b.foreR, b.handR, m._hbR)
+	if weight * front > 0.001 and m.reach.R == null:
+		_side(m, sk, xf, false, b.shoulderR, b.armR, b.foreR, b.handR, m._hbR, weight * front)
 	if m.reach.L == null:
-		_side(m, sk, xf, true, b.shoulderL, b.armL, b.foreL, b.handL, m._hbL)
+		_side(m, sk, xf, true, b.shoulderL, b.armL, b.foreL, b.handL, m._hbL, brace)
 	if m.reach.FL == null and m.reach.FR == null:
 		_trail(m, sk, b.kneeL, b.footL)
 		_trail(m, sk, b.kneeR, b.footR)
@@ -102,10 +110,9 @@ func _trail(m, sk: Skeleton3D, knee: int, foot: int) -> void:
 	m._rot_global(sk, foot, q.inverse())
 
 
-func _side(m, sk: Skeleton3D, xf: Transform3D, left: bool, shoulder: int, arm: int, fore: int, hand: int, bones: PackedInt32Array) -> void:
+func _side(m, sk: Skeleton3D, xf: Transform3D, left: bool, shoulder: int, arm: int, fore: int, hand: int, bones: PackedInt32Array, k: float) -> void:
 	if mini(mini(shoulder, arm), mini(fore, hand)) < 0:
 		return
-	var k := brace if left else weight
 	var sign_x := 1.0 if left else -1.0
 	var z := lerpf(-0.254, -0.242, boost) if left else lerpf(0.266, 0.265, boost)
 	var origin := sk.get_bone_global_pose(arm).origin

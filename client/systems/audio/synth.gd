@@ -3,12 +3,15 @@ extends RefCounted
 ## They cover names with no fitting file (snow / sand steps, the dialogue tick, beam hum, quake rumble, sparkle, chime)
 ## and stand in when a file is missing. Same formulas and the same seeded RNG (mulberry32) as the web edition.
 
+const Accents := preload("res://systems/audio/accents.gd")
+
 const KINDS: Array[String] = ["tick", "snow", "sand", "hum", "wind", "rumble", "sparkle", "chime", "thud",
-	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy"]
+	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream", "martin"]
 
 ## Local feedback. Keep the onset audible underneath a positional spell
 ## even at the far end of its range. The audio worker renders each once.
 const ACCENTS := {
+	"martin": {"vol": 0.16, "cd": 0.24, "pitch": 0.039, "range": 19.0, "bus": "amb", "pri": 1},
 	"canopy": {"vol": 0.36, "cd": 0.11, "pitch": 0.085, "range": 15.0, "bus": "amb", "pri": 1},
 	"wand_lift": {"vol": 0.12, "cd": 0.12},
 	"wand_snap": {"vol": 0.21, "cd": 0.06},
@@ -17,6 +20,8 @@ const ACCENTS := {
 	"resonance": {"vol": 0.42, "cd": 0.10},
 	"ward_tick": {"vol": 0.22, "cd": 0.095},
 	"crystal_pair": {"vol": 0.235, "cd": 0.14},
+	"glass_break": {"vol": 0.385, "cd": 0.13},
+	"slipstream": {"vol": 0.35, "cd": 0.14},
 }
 const TAU := PI * 2.0
 
@@ -53,45 +58,6 @@ static func render(kind: String, sr: int = 48000) -> AudioStreamWAV:
 	return w
 
 
-## A swept, damped body under a sharp contact, with inharmonic partials
-## on the shield. Envelope time is independent of the game's hit stop.
-static func _accent(k: String, sr: int, rng: Mulberry32) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	out.resize(int(sr * (0.32 if k in ["crystal_pair", "resonance"] else 0.19)))
-	var air := 0.0
-	var ring := 0.0
-	for i in out.size():
-		var t := float(i) / sr
-		var w := TAU * t
-		var noise := 2.0 * rng.next() - 1.0
-		air += (noise - air) * 0.19
-		var edge := (noise - air) * exp(-260.0 * t)
-		var sample := 0.0
-		match k:
-			"wand_lift":
-				var phase := w * (505.0 + t * 1810.0)
-				sample = (sin(phase) + 0.37 * sin(2.01 * phase) + 0.25 * air) * exp(-20.0 * t) * minf(t * 90.0, 1.0)
-			"wand_snap":
-				var phase := w * 224.0 + 12.0 * (1.0 - exp(-125.0 * t))
-				sample = (sin(phase) + 1.12 * air) * exp(-47.0 * t) + 0.33 * sin(w * 1320.0) * exp(-32.0 * t) + 0.36 * edge
-			"wand_empty":
-				var echo := maxf(0.0, t - 0.052)
-				sample = (sin(w * 326.0) + 0.5 * air) * exp(-78.0 * t) + 0.67 * sin(TAU * echo * 220.0) * exp(-69.0 * echo)
-			"strike", "resonance":
-				var heavy := k == "resonance"
-				var phase := w * (74.0 if heavy else 156.0) + 11.0 * (1.0 - exp(-106.0 * t))
-				var body := sin(phase) + 0.35 * sin(2.03 * phase)
-				sample = body * exp((-15.0 if heavy else -39.0) * t) + (air * 1.25 + sin(w * 965.0) * 0.33) * exp(-81.0 * t) + edge * 0.7
-			"ward_tick":
-				sample = (sin(w * 462.0) + 0.53 * sin(w * 1293.0)) * exp(-51.0 * t) + 0.4 * edge
-			"crystal_pair":
-				var echo := maxf(0.0, t - 0.036)
-				ring = (sin(w * 880.0) + 0.38 * sin(w * 2223.0)) * exp(-19.0 * t)
-				sample = ring + 0.7 * sin(TAU * echo * 1320.0) * exp(-14.0 * echo) + edge * 0.3
-		out[i] = sample * minf(1.0, t * 2400.0) * minf(1.0, (out.size() - 1 - i) / (0.012 * sr))
-	return out
-
-
 ## A short canopy pass. The broad swish carries several irregular, much
 ## shorter high-frequency leaf tips. Mono by design: the 3D voice pans it.
 static func _canopy(sr: int, rng: Mulberry32) -> PackedFloat32Array:
@@ -119,11 +85,36 @@ static func _canopy(sr: int, rng: Mulberry32) -> PackedFloat32Array:
 	return out
 
 
+## A pair of dry contact calls. Stagger the three strokes and shake
+## the pitch inside each one. A single 3D source carries the whole phrase.
+static func _martin(sr: int, rng: Mulberry32) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 0.348))
+	for note: Vector4 in [Vector4(0.0, 0.063, 2940.0, 0.67), Vector4(0.061, 0.096, 2580.0, 1.0),
+			Vector4(0.221, 0.114, 2310.0, 0.812)]:
+		var phase := 0.0
+		var rasp := 0.0
+		var start := int(note.x * sr)
+		for j in int(note.y * sr):
+			var t := float(j) / sr
+			var u := t / note.y
+			var env := smoothstep(0.0, 0.121, u) * pow(1.0 - u, 1.17)
+			var flutter := sin(TAU * (t * 58.0 - 7.4 * t * t))
+			rasp = 0.83 * rasp + (rng.next() - 0.5) * 0.17
+			var hz := note.z * (0.87 + 0.26 * sin(u * 3.67) + 0.051 * flutter + rasp * 0.148)
+			phase += TAU * hz / sr
+			var call := sin(phase) + 0.193 * sin(phase * 2.012) + 0.11 * sin(phase * 0.546 + 1.7 * flutter)
+			out[start + j] += note.w * env * (call * (0.86 + 0.17 * flutter) + 0.271 * rasp)
+	return out
+
+
 static func _kind(k: String, sr: int, rng: Mulberry32) -> Array:
+	if k == "martin":
+		return [_martin(sr, rng)]
 	if k == "canopy":
 		return [_canopy(sr, rng)]
 	if ACCENTS.has(k):
-		return [_accent(k, sr, rng)]
+		return Accents.render(k, sr, rng)
 	match k:
 		"tick":   # tiny wooden tick for the dialogue typewriter
 			var n := int(sr * 0.045)

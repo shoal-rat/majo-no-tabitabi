@@ -64,7 +64,7 @@ export function connectTrackpad(canvas, enabled, post) {
 }
 
 // Web platform events enter the same virtual input channel as gamepads and tests.
-export function connectHost(canvas, onReady, warn) {
+export function connectHost(canvas, onReady, warn, worldStep) {
     let send = null;
     let storage = true;
     try { localStorage.getItem('majo'); } catch { storage = false; }
@@ -199,6 +199,7 @@ export function connectHost(canvas, onReady, warn) {
             onReady();
         },
         mode,
+        worldStep,
         read(key) {
             try { return localStorage.getItem(key); }
             catch { warn(t('noRead')); return null; }

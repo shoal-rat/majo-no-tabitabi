@@ -12,6 +12,7 @@ const MvFonts = preload("res://ui/theme/mv_fonts.gd")
 
 signal _done(result: int)
 
+const Leaf := preload("res://ui/widgets/story_leaf.gd")
 const W := 820.0
 const MIN_H := 142.0
 
@@ -29,6 +30,7 @@ var text: Label
 var narr_orn: Control
 var next_mark: Control
 var instruction: HBoxContainer
+var leaf: Leaf
 var choices_box: Control
 var choice_nodes: Array = []
 
@@ -53,6 +55,9 @@ func setup(u) -> void:
 	choices_box = Control.new()
 	choices_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(choices_box)
+	leaf = Leaf.new()
+	leaf.hide()
+	add_child(leaf)
 	box = MvBox.new("paper")
 	box.mouse_filter = Control.MOUSE_FILTER_STOP
 	box.gui_input.connect(_on_box_input)
@@ -157,6 +162,11 @@ func _layout() -> void:
 	var by := size.y - 38.0 - h + (1.0 - _show_k) * 14.0
 	box.position = Vector2((size.x - W) * 0.5, by)
 	box.size = Vector2(W, h)
+	if leaf.visible:
+		var room := by - 52.0
+		var fit := minf(1.08, minf(room / Leaf.PAPER.y, (size.x * 0.49 - 20.0) / Leaf.PAPER.x))
+		leaf.size = Leaf.PAPER * fit
+		leaf.position = Vector2(size.x * 0.746 - leaf.size.x * 0.5, (room - leaf.size.y) * 0.5 + 29.0)
 	var rules: Control = box.get_node("rules")
 	rules.position = Vector2(pl, pt)
 	rules.size = Vector2(tw, th)
@@ -219,6 +229,10 @@ func say(o: Dictionary) -> int:
 	plate_lb.text = nm
 	_set_portrait(portrait, nm)
 	text.text = s
+	leaf.visible = o.has("leaf")
+	if leaf.visible:
+		var note := "story.notes." + str(o.leaf)
+		leaf.write(G.t(note + ".title"), G.t(note + ".text"), G.t("story.ep1.leafKept"))
 	instruction.hide()
 	text.visible_characters = 0
 	box.set_skin("paper")
@@ -233,6 +247,7 @@ func say(o: Dictionary) -> int:
 		G.mode = "talk"
 	var ch = o.get("choices", [])
 	cur = {"text": s, "n": 0, "len": s.length(), "acc": 0.0, "wait": 0.0, "done": false,
+		"end_reading": o.get("end_reading", Callable()),
 		"accent_at": o.get("accent_at", -1), "accent": o.get("accent", Callable()),
 		"choices": ch if ch is Array else [], "sel": 0, "t": ui.real_time}
 	_layout()
@@ -282,6 +297,8 @@ func _set_portrait(p, name: String) -> void:
 func _complete() -> void:
 	if cur == null or cur.done:
 		return
+	if (cur.n < cur.len or cur.choices.size()) and cur.end_reading.is_valid():
+		cur.end_reading.call()
 	cur.n = cur.len
 	cur.done = true
 	text.visible_characters = -1

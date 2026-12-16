@@ -396,7 +396,8 @@ func _pre_draw() -> void:
 	if not is_inside_tree():
 		return
 	var c := get_tree().root.get_camera_3d()
-	if c == null or c.global_position.y <= level + 0.004:
+	if c == null or c.global_position.y <= level + 0.004 or (
+			_host is SubViewport and _host.render_target_update_mode == SubViewport.UPDATE_DISABLED):
 		_rider_off()
 		_off()
 		return
