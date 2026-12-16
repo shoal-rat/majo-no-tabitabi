@@ -57,6 +57,12 @@ class FittedScenes extends EditorExportPlugin:
 		for part: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
 			if part.mesh and part.mesh.resource_path.is_empty():
 				part.mesh.resource_scene_unique_id = "FittedMesh_%d" % i
+				# The cast fitter also creates local copies of the dyed
+				# materials. Give these stable IDs just like the mesh.
+				for surface in part.mesh.get_surface_count():
+					var mat := part.mesh.surface_get_material(surface)
+					if mat and mat.resource_path.is_empty():
+						mat.resource_scene_unique_id = "FittedMaterial_%d_%d" % [i, surface]
 			i += 1
 		var cooked := PackedScene.new()
 		cooked.resource_scene_unique_id = "FittedScene"
