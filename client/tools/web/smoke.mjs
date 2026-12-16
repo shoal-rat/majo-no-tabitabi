@@ -354,7 +354,9 @@ try {
         await shot('map-gesture');
         await page.keyboard.press('6');
         await page.waitForTimeout(500);
-        await page.keyboard.press('PageUp');
+        // Settings remembers the last section. In the combined run we
+        // just used the hand controls, one section before the trackpad.
+        await page.keyboard.press(handcast ? 'PageDown' : 'PageUp');
         await page.waitForTimeout(500);
         await shot('trackpad');
         // Toggle the live bridge from settings. Keyboard labels and input
