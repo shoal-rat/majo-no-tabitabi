@@ -33,9 +33,13 @@ static func sew(sk: Skeleton3D, id: String) -> MeshInstance3D:
 		_patterns[id] = work._cut(id)
 	if not _patterns[id]:
 		return null
+	return _attach(sk, source, _patterns[id])
+
+
+static func _attach(sk: Skeleton3D, source: MeshInstance3D, pattern: ArrayMesh) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.name = "GarmentRelief"
-	part.mesh = _patterns[id]
+	part.mesh = pattern
 	part.skin = source.skin
 	part.skeleton = source.skeleton
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

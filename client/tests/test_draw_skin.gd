@@ -105,5 +105,5 @@ func run(t) -> void:
 	t.ok(not Shapes.read(bytes).is_empty(), "shipped pose data verifies")
 	bytes[0] ^= 1
 	t.ok(Shapes.read(bytes).is_empty() and Shapes.read(bytes.slice(0, 24)).is_empty(), "reject damage or truncation")
-	for tag in ["elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "fran", "innkeeper"]:
+	for tag in ["elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "fran", "innkeeper", "elaina_father", "elaina_mother"]:
 		_outfit(t, tag)

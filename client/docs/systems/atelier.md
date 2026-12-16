@@ -6,7 +6,7 @@ All added geometry is built in the client from the local source meshes. The patc
 
 ## Shipping fitted meshes
 
-The optional editor exporter in `addons/actor_export` runs `actors/rest_fit.gd` on the four outfits, Fran and Saya
+The optional editor exporter in `addons/actor_export` runs `actors/rest_fit.gd` on the four outfits, Fran, Saya and the two parents
 at package time. It replaces each selected GLB with a single compressed PackedScene under the original public
 resource path via Godot's export remap. Material and animation dependencies keep their own paths. The local
 source import is unchanged. The development build, a missing plugin and a failed replacement all retain the
@@ -15,7 +15,7 @@ Stable scene and mesh subresource IDs keep otherwise identical packages reproduc
 updater. When changing the export, compare two Web packs and a Windows pack from the same import cache
 with `shasum -a 256`. All three should match.
 
-Run from client/ with an existing PCK at `.tmp/pack/game.pck`. A clean result prints the same twelve `[rig]`
+Run from client/ with an existing PCK at `.tmp/pack/game.pck`. A clean result prints the same sixteen `[rig]`
 lines in both runs. These cover material identities, mesh arrays, skin, expressions, the assembled rig,
 and compatibility with the [light](look.md) and [hand clearance](player.md) data.
 
@@ -68,6 +68,17 @@ that local derivative. Tangents are reprojected onto the new surface. UVs, indic
 names keep their original order. The source GLBs are unchanged and each source mesh caches its derived mesh.
 The expression tests inspect all vertices of all targets and the neutral head in both outfits and on Fran.
 The modelling work changes proportions within the original topology. It keeps the authored rig and dialogue tracks.
+
+The family supper uses the same camera distance as the main cast. In the father's source, a hard cheek
+offset and a separate eye scale opened the socket under both eyelids. `actors/household_face.gd` reconstructs
+the bind space before adding each of the thirteen original deltas. The new jaw, brow, eye opening and lashes
+deform together and the displacement tapers to zero at the rear neck seam. `test_family_portrait.gd` checks
+each target and rest with 288 frontal rays through skin and sclera. In the original rest pose 32 missed both.
+
+`actors/household_tailor.gd` adjusts the fit of sleeves, waistcoat, hair and apron. Both parents keep this cut
+at all distances and qualities. Each has one extra near batch at medium and above, with waist and shoulder
+weights taken from the actual garments. This is applied after baking the contact and lighting data.
+Rebuild the skin, clearance, ambient light and people caches when the rest meshes change.
 
 `cel_head.gd` reads the final head from `skeleton_updated`. An earlier sample during `_process` saw the unmodified
 animation. This offset the cheek and lip shading when the pose modifier tilted the head. A smaller idle tilt, a

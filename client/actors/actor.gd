@@ -205,7 +205,11 @@ static func create(id: String, path: String) -> Actor:
 		if skirt:
 			a.lap = Lap.new()
 			a.lap.install(a.skeleton, skirt, summer)
-	var trim := preload("res://actors/needlework.gd").sew(a.skeleton, id)
+	var trim: MeshInstance3D
+	if id == "char_elaina_father" or id == "char_elaina_mother":
+		trim = preload("res://actors/household_details.gd").family(a.skeleton, id)
+	else:
+		trim = preload("res://actors/needlework.gd").sew(a.skeleton, id)
 	if trim and trim.mesh.get_blend_shape_count() >= 2 and trim.mesh.get_blend_shape_name(1) == &"wallFold":
 		a._climb_panels.append(trim)
 	if skirt:

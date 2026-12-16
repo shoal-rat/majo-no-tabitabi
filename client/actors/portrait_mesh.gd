@@ -4,15 +4,16 @@ extends RefCounted
 ## cached on its source. Skin, UV seams, surface order and expression indices stay intact.
 const CACHE := &"atelier_portrait"
 const STEP := 0.00035
+const Household := preload("res://actors/household_face.gd")
 
 
 static func fit(root: Node, id: String) -> void:
-	if id not in ["char_elaina", "char_elaina_apprentice", "char_fran"]:
+	if id not in ["char_elaina", "char_elaina_apprentice", "char_fran", "char_elaina_father"]:
 		return
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var face := mi.name == &"akari_face"
-		if not face and mi.name != &"akari_hair":
+		if not face and (mi.name != &"akari_hair" or id == "char_elaina_father"):
 			continue
 		var src := mi.mesh as ArrayMesh
 		if src == null or (src.get_blend_shape_count() > 0 and src.blend_shape_mode != Mesh.BLEND_SHAPE_MODE_NORMALIZED):
@@ -20,7 +21,9 @@ static func fit(root: Node, id: String) -> void:
 		if face and (src.get_blend_shape_count() != 13 or src.get_surface_count() != 6):
 			continue
 		if not src.has_meta(CACHE):
-			src.set_meta(CACHE, _shape(src, face))
+			var household := id == "char_elaina_father"
+			var form := Household.sculpt if household else (_face if face else _fringe)
+			src.set_meta(CACHE, _shape(src, form, household))
 		mi.mesh = src.get_meta(CACHE)
 
 
@@ -82,7 +85,7 @@ static func _fringe(p: Vector3) -> Vector3:
 	return p + Vector3(dx, dy, taper - 0.006 * bang - 0.011 * curl + 0.0015 * tip)
 
 
-static func _shape(src: ArrayMesh, face: bool) -> ArrayMesh:
+static func _shape(src: ArrayMesh, form: Callable, household: bool) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.resource_name = src.resource_name
 	mesh.blend_shape_mode = src.blend_shape_mode
@@ -93,6 +96,9 @@ static func _shape(src: ArrayMesh, face: bool) -> ArrayMesh:
 		var shapes: Array[Array] = []
 		if src.get_blend_shape_count():
 			shapes = src.surface_get_blend_shape_arrays(surface)
+		var mat := src.surface_get_material(surface)
+		if household:
+			Household.align(base, shapes, mat != null and "Eye" in mat.resource_name)
 		# Normalized targets in these GLBs hold absolute positions. Sharing the derivative
 		# across identical points also keeps the two sides of a split UV seam coincident.
 		var samples := {}
@@ -104,32 +110,34 @@ static func _shape(src: ArrayMesh, face: bool) -> ArrayMesh:
 			var data := shapes[k]
 			shared[k] = int(data[Mesh.ARRAY_VERTEX] == base[Mesh.ARRAY_VERTEX] and
 					data[Mesh.ARRAY_NORMAL] == base[Mesh.ARRAY_NORMAL] and data[Mesh.ARRAY_TANGENT] == base[Mesh.ARRAY_TANGENT])
-		_deform(base, face, samples)
+		_deform(base, form, samples)
 		for k in shapes.size():
 			if shared[k]:
 				for field in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT]:
 					shapes[k][field] = base[field]
 			else:
-				_deform(shapes[k], face, samples)
+				_deform(shapes[k], form, samples)
+		if household and mat is StandardMaterial3D and mat.resource_name == "FaceEyelash":
+			mat = Household.brow(base, shapes, mat)
 		mesh.add_surface_from_arrays(src.surface_get_primitive_type(surface), base, shapes)
 		mesh.surface_set_name(surface, src.surface_get_name(surface))
-		mesh.surface_set_material(surface, src.surface_get_material(surface))
+		mesh.surface_set_material(surface, mat)
 	return mesh
 
 
-static func _deform(data: Array, face: bool, samples: Dictionary) -> void:
+static func _deform(data: Array, form: Callable, samples: Dictionary) -> void:
 	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
 	var tangents: PackedFloat32Array = data[Mesh.ARRAY_TANGENT] if data[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
 	for i in vertices.size():
 		var p := vertices[i]
 		if not samples.has(p):
-			var q := _face(p) if face else _fringe(p)
+			var q: Vector3 = form.call(p)
 			var jac := Basis.IDENTITY
 			if p != q:
 				for j in 3:
 					var pt := p + Basis.IDENTITY[j] * STEP
-					jac[j] = ((_face(pt) if face else _fringe(pt)) - q) / STEP
+					jac[j] = (form.call(pt) - q) / STEP
 			samples[p] = Transform3D(jac, q)
 		var xf: Transform3D = samples[p]
 		if xf.origin == p:
