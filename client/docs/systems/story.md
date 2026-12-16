@@ -82,6 +82,10 @@ flag is written before the line opens. Saves already past the window also have t
 the journal echo the same climb. Both reading views reuse the same illustration and line breaks.
 See `tests/test_garden_window.gd`.
 
+| Garden window before the change | Same line with the illustrated page held for confirmation |
+| --- | --- |
+| ![Dialogue facing the garden](../../../docs/images/window-page-before.webp) | ![Landed page and full text](../../../docs/images/window-page-after.webp) |
+
 ### The child's pinwheel
 
 The paper turns independently of the stick. The right hand drives the handle at the end of the skeleton
