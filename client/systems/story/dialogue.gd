@@ -401,8 +401,11 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 	var shot: Dictionary
 	if actor is Node3D and _separate(actor, a, b):
 		others.append(a)
-		var front: Vector3 = actor.get_parent().global_transform.basis.z
-		shot = Lens.compose(cam, b, Vector3.INF, front, true, true, _side, others)
+		var front: Vector3 = actor.get_parent().global_transform.basis.z.normalized()
+		if actor.get("current") in ["sit", "sit_ground"]:
+			shot = Lens.seated(cam, b, front, a, _side, others)
+		if shot.is_empty():
+			shot = Lens.compose(cam, b, Vector3.INF, front, true, true, _side, others)
 	else:
 		shot = Lens.compose(cam, a, b, Vector3(sin(P.yaw), 0, cos(P.yaw)),
 			who == "elaina", ctx.shots == 0, _side, others)

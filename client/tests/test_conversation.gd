@@ -52,6 +52,18 @@ func run(t) -> void:
 	var crowd := Lens.compose(cam, a, Vector3.INF, dir, true, true, 1.0, extra)
 	t.ok(not crowd.is_empty() and not Lens.obscured(crowd.eye, a, extra), "never lose the subject for an impossible background")
 	extra.clear()
+	# At supper one parent faces the other, then turns to address the
+	# child at the near end. Repeat from either end and from behind.
+	for j in 12:
+		var guest := a + Vector3.BACK.rotated(Vector3.UP, (j + 0.3) * TAU / 12.0) * 1.64 + Vector3.UP * 0.21
+		var observers: Array[Vector3] = [guest, a + Vector3(0.89, 0.11, 1.56)]
+		var close := Lens.seated(cam, a, Vector3.BACK, guest, 1.0, observers)
+		t.ok(not close.is_empty() and not Lens.obscured(close.eye, a, observers), "seated reply past both listeners %d" % j)
+		if close.is_empty():
+			continue
+		var axis := Lens.seat_axis(Vector3.BACK, guest - a)
+		var eye: Vector3 = (close.eye - a).normalized()
+		t.ok(axis.dot(eye) > 0.56 and not cam.dialogue_blocked(a, close.eye), "visible on completing turn %d" % j)
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var panel := BoxShape3D.new()
@@ -71,4 +83,9 @@ func run(t) -> void:
 	t.ok(cam._cine != null and cam._cine.cur_pos == safe.eye, "direct cut")
 	cam.release()
 	t.ok(cam._cine == null and cam._release_t == 0.0 and cam.yaw == yaw, "return without crossing a wall")
+	var blocked: Vector3 = Vector3.BACK * first.side
+	var listen := a + blocked * 2.7
+	var people: Array[Vector3] = [listen]
+	var seat := Lens.seated(cam, a, blocked, listen, first.side, people)
+	t.ok(not seat.is_empty() and not cam.dialogue_blocked(a, seat.eye), "a wall shortens the seated reverse")
 	wall.queue_free()

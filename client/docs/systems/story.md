@@ -44,6 +44,10 @@ restore, test the saved capsule against the local planks, including the first fl
 heightless saves. Only an overlap can pick a nearby level position, with full body clearance.
 No new save fields. `test_yard_table.gd` follows the reload, walking, dinner and return home.
 
+At an oblique angle, frame a seated answer against the speaker's expected gaze. Candidate views
+test both listeners, the foreground and the edges of the picture, once per speaker change.
+A wall can shorten the distance or prevent the shot. The conversation never rotates the seat.
+
 ### A sheet beside the line
 
 The two existing interactions after the butterfly trail take place on the objects in the lines. The

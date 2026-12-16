@@ -48,6 +48,72 @@ static func width_factor(aspect: float) -> float:
 	return clampf(1.58 / maxf(aspect, 0.1), 1.0, 3.2)
 
 
+## Sitting fixes the hips, not the gaze. Anticipate the head turn while
+## the speaker is still facing the previous listener. A shot across the
+## wrong shoulder can otherwise end up behind their hair mid-sentence.
+static func seat_axis(front: Vector3, to_listener: Vector3) -> Vector3:
+	front = front.slide(UP).normalized()
+	var d := to_listener.slide(UP)
+	if d.length_squared() < 0.01:
+		return front
+	var yaw := front.signed_angle_to(d.normalized(), UP)
+	return front.rotated(UP, clampf(yaw, -deg_to_rad(40.0), deg_to_rad(40.0)) * 0.79)
+
+
+## Find a clear three-quarter view. Prefer a little room on the side the
+## speaker looks toward, with the listener out of the way of both shoulders.
+static func seated(camera, face: Vector3, front: Vector3, listener: Vector3, side: float,
+		others: Array[Vector3]) -> Dictionary:
+	var axis := seat_axis(front, listener - face)
+	if axis.is_zero_approx():
+		return {}
+	var size: Vector2 = camera.cam.get_viewport().get_visible_rect().size
+	var aspect := size.x / maxf(size.y, 1.0)
+	var widen := clampf(0.91 / maxf(aspect, 0.1), 1.0, 1.63)
+	var reach := 1.86 * widen
+	var best := {}
+	var cost := INF
+	for degrees: float in [-22, 22, -9, 9, -38, 38, -54, 54, 0]:
+		var dir := axis.rotated(UP, deg_to_rad(degrees))
+		var wanted := face + dir * reach + UP * 0.13
+		if obscured(wanted, face, others):
+			continue
+		var eye: Vector3 = camera.dialogue_eye(face, wanted)
+		var span := eye.distance_to(face)
+		if span < 0.99 or obscured(eye, face, others):
+			continue
+		var lateral := dir.cross(UP)
+		var look := axis.dot(lateral)
+		var aim := face - UP * 0.17 + lateral * (look * 0.263 / widen)
+		var cost_here := absf(absf(degrees) - 22.0) * 0.017
+		cost_here += 1.4 * maxf(0, reach - span)
+		cost_here += maxf(0, 0.64 - dir.dot(front)) * 2.1
+		if stacked(eye, face, others):
+			cost_here += 1.8
+		var hand := signf(dir.dot(UP.cross(listener - face)))
+		if hand != side:
+			cost_here += 0.13
+		# A partial face at either edge is more distracting than the
+		# off-camera reply. Check the full horizontal film gate.
+		var fov := clampf(rad_to_deg(2.0 * atan(0.583 * widen / span)), 34.0, 61.0)
+		var slope := tan(deg_to_rad(fov) * 0.5) * aspect
+		var ray := (aim - eye).normalized()
+		var across := ray.cross(UP).normalized()
+		for mark in others:
+			var diff := mark - eye
+			var depth := diff.dot(ray)
+			if depth <= 0.0 or depth > span * 2.1:
+				continue
+			var edge := absf(diff.dot(across)) - depth * slope
+			cost_here += maxf(0.0, 1.0 - absf(edge) / 0.31) * 0.89
+			if edge < 0.0 and depth < span:
+				cost_here += 0.87
+		if cost_here < cost:
+			cost = cost_here
+			best = {eye = eye, aim = aim, fov = fov, side = hand if hand != 0.0 else side, wide = false}
+	return best
+
+
 ## Horizontal axis from her to the other speaker. Use the same side for
 ## shot and reverse shot. A wall may force the establishing angle to swap.
 static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool, first: bool, side: float,
