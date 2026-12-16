@@ -168,6 +168,7 @@ static func clips() -> Dictionary:
 const Clearance := preload("res://actors/clearance.gd")
 const GarmentFit := preload("res://actors/garment_fit.gd")
 const Lap := preload("res://actors/lap_drape.gd")
+const DrawSkin := preload("res://actors/draw_skin.gd")
 
 
 ## The lighting baker needs the exact mesh order and cut of the cloth
@@ -219,6 +220,12 @@ static func create(id: String, path: String) -> Actor:
 	return a
 
 
+## Call once on the finished player / resident before attaching the model.
+func use_pose_palette() -> void:
+	if MvDrawParam.local:
+		DrawSkin.install(skeleton, Look.shader("cel"), Look._cel_double(), Look.shader("outline"))
+
+
 var lap: Lap
 var _seat_panels: Array[MeshInstance3D] = []
 var _seat_keys := PackedInt32Array()
@@ -232,7 +239,7 @@ func seated_fold(weight: float) -> void:
 		return
 	lap.weight = f
 	for j in _seat_panels.size():
-		_seat_panels[j].set_blend_shape_value(_seat_keys[j], f)
+		DrawSkin.morph(_seat_panels[j], _seat_keys[j], f)
 
 
 func has(state: String) -> bool:
@@ -588,7 +595,7 @@ func _gather(dt: float) -> void:
 	_fold = move_toward(_fold, to, dt * 5.8)
 	var w := smoothstep(0.0, 1.0, _fold)
 	for mi in _climb_panels:
-		mi.set_blend_shape_value(1, w)
+		DrawSkin.morph(mi, 1, w)
 
 
 ## What a hand rests on, for ActorPose (hands off the body): the body and clothes round the torso and hips at rest
@@ -1107,7 +1114,7 @@ func end_reading() -> void:
 	_reading = null
 	for key in Reading.MOUTHS:
 		if _face_idx.has(key):
-			_face_mesh.set_blend_shape_value(_face_idx[key], _face_w[key])
+			DrawSkin.morph(_face_mesh, _face_idx[key], _face_w[key])
 
 
 func clear_expressions() -> void:
@@ -1533,4 +1540,4 @@ func _face(dt: float) -> void:
 		if f == "blink":
 			out = maxf(w, blink * (1.0 - _face_w.joy * 0.6))
 		if _face_idx.has(f):
-			_face_mesh.set_blend_shape_value(_face_idx[f], out)
+			DrawSkin.morph(_face_mesh, _face_idx[f], out)

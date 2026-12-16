@@ -20,7 +20,17 @@ uniform float weight = 1.0;          // face 0.45, hair 0.85 (her hair mesh x0.6
 uniform float alpha_scissor = 0.0;
 uniform float ink_k = 0.0;           // round 19: 1 on skin and clothes (the coloured ink), 0 face / hair / fur
 
+#ifdef MV_DRAW_SKIN
+#include "res://render/live_skin.gdshaderinc"
+#endif
+
 void vertex() {
+#ifdef MV_DRAW_SKIN
+#ifdef MV_EXPRESS
+	mv_morph(VERTEX, NORMAL, CUSTOM0.xy);
+#endif
+	mv_draw_skin(VERTEX, NORMAL, ivec4(BONE_INDICES), BONE_WEIGHTS);
+#endif
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 vn = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float vl = length(vn);

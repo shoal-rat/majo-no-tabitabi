@@ -1038,3 +1038,45 @@ and vertex spans guard lookup without GPU readback. A missing or incompatible ro
 path for that actor. That path computes the creases on a supported GPU and otherwise uses the
 material's unoccluded default. `tests/test_actor_light.gd` exercises offsets on the real overrides,
 the Low path, changed meshes and bad spans.
+
+## Draw-time animation in GLES3
+
+On WebGL 2 and Android, Godot's compatibility path runs transform feedback
+separately for every moving mesh and its blend shapes. A conversation in a
+crowded room can spend more CPU time preparing sleeves and lips than drawing
+the whole room. A player, resident or traveller opts in to
+`Actor.use_pose_palette()` after fitting and before entering the tree.
+
+* Bind exactly one SkinReference per distinct skin, including the longer
+  hem skin. Read the renderer's mapped bind matrices once in frame_pre_draw
+  when dirty. Reading the ordinary animation pose after evaluation would
+  lose spring and IK corrections. The first three rows of a private 256 × 4
+  RGBAF texture store these transforms. The fourth row stores independent
+  weights for the mouth, eyes, cloth and raised seams.
+* The cel and inverted-hull passes use the original four bone indices and
+  weights. Panels without morph targets share the original ArrayMesh.
+  Corrective panels have a cached neutral mesh with a range per vertex in
+  CUSTOM0.xy, indexing sparse pairs of half-float position and normal deltas.
+  Sum these before skinning. Retain surface order for the crease atlas, the
+  shader depth pass, head paint, dyes, distance limits and reflection layers.
+  A conservative local box covers the moving limbs and seated poses.
+* Use native skinning on all Forward+ actors, headless runs, ad hoc combat
+  overlays, newly recut bench fabric, or incompatible or missing panel data.
+  The ordinary editor and exported build use the same roles. A new actor
+  with a custom material pass must explicitly opt in after that pass
+  handles the same pose.
+
+The 19 supplied models have 28 fitted panel layouts using 21 shared sheets.
+`data/skin_shapes.bin` contains a SHA-256 protected bank of individually
+compressed sheets. Runtime keys check the ordered targets, mesh and
+material layout, vertex counts and bounds. Rebuild after shape changes,
+including edits that leave topology intact. The second command below
+derives the sparse data again and compares all entries at both quality
+levels. `tests/test_draw_skin.gd` also reconstructs the individual targets,
+checks the position and normal error, preserves UVs, skin and vertex order,
+and exercises independent face and seat weights.
+
+```sh
+tools/godot.sh --headless --path . -s res://tools/look/bake_draw_skin.gd -- --nosave --write
+tools/godot.sh --headless --path . -s res://tools/look/bake_draw_skin.gd -- --nosave --check
+```

@@ -378,6 +378,7 @@ func _spawn(n: Npc) -> void:
 	var a := Actor.create(n.asset, n.path)
 	if a == null:
 		return
+	a.use_pose_palette()
 	n.actor = a
 	n.holder = Node3D.new()
 	n.holder.name = "cast_" + n.id

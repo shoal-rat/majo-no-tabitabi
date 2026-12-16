@@ -98,7 +98,17 @@ vec3 cel_key_dir() {
 	return normalize(mix(s, m, mv_moon_k()));
 }
 
+#ifdef MV_DRAW_SKIN
+#include "res://render/live_skin.gdshaderinc"
+#endif
+
 void vertex() {
+#ifdef MV_DRAW_SKIN
+#ifdef MV_EXPRESS
+	mv_morph(VERTEX, NORMAL, CUSTOM0.xy);
+#endif
+	mv_draw_skin(VERTEX, NORMAL, ivec4(BONE_INDICES), BONE_WEIGHTS);
+#endif
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 pb = VERTEX;
 	if (head_rigid) pb = vec3(dot(head_x.xyz, VERTEX) + head_x.w, dot(head_y.xyz, VERTEX) + head_y.w, dot(head_z.xyz, VERTEX) + head_z.w);
