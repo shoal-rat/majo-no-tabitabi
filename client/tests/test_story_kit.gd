@@ -838,6 +838,9 @@ func _broom_follower() -> void:
 	await R.wait(2.5)   # the 0.9 s bump, then her path played on, 1 s late
 	var fp = cast.pos_of("fran")
 	t.ok(fp is Vector3 and _flat_d(fp, P.pos) < 4.0, "follower broom: then by her side (%.1f m)" % (_flat_d(fp, P.pos) if fp is Vector3 else -1.0))
+	await R.wait(1.0)
+	fp = cast.pos_of("fran")
+	t.ok(fp is Vector3 and absf(_flat_d(fp, P.pos) - 1.4) < 0.2, "hovering preserves the flying companion's side")
 	CO.stop("fran")
 	await R.f(2)
 

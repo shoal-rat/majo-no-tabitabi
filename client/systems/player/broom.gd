@@ -43,6 +43,7 @@ const SETTLE := 0.24
 const APPROACH := 2.8
 var launch := false
 var flight_t := 0.0
+var _turn_until := 0.0
 var look := 0.0
 var braking := false
 var settle := 0.0
@@ -79,6 +80,12 @@ static func wake_drive(sp: float) -> float:
 	return 0.38 * smoothstep(2.0, 15.0, sp) + 0.62 * smoothstep(15.0, 26.0, sp)
 
 
+## A marked street bend offers a short brake on stick release. Forward thrust,
+## banking and the rider's heading stay under player control.
+func offer_tight_turn() -> void:
+	_turn_until = flight_t + 1.25
+
+
 func clear_approach() -> void:
 	braking = false
 	_explicit = false
@@ -112,6 +119,7 @@ func mount(on_land := false) -> bool:
 	look = 0.0
 	launch = on_land
 	flight_t = 0.0
+	_turn_until = 0.0
 	dive_t = 0.0
 	vanishing = false
 	appear = 0.0
@@ -171,7 +179,7 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 		speed = clampf(damp(speed, target, drag, dt) + exchange * dt, -3.5, boost_v * 1.18)
 	else:
 		var target := -3.5 if my < 0.0 else 0.0
-		var decel := 20.0 if my < 0.0 else 5.5
+		var decel := 20.0 if my < 0.0 or flight_t < _turn_until else 5.5
 		speed += clampf(target - speed, -decel * dt, decel * dt)
 	acceleration = damp(acceleration, (speed - prev) / maxf(dt, 0.001), 5.0, dt)
 	var moving := smoothstep(2.0, cruise, absf(speed))

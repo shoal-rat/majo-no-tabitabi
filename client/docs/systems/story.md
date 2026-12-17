@@ -547,6 +547,28 @@ roofWindow, lodge). Her own regen counts daylight only, so at this dusk ten fire
 dry; the chapter's lit lamps and brazier feed her mana as the web's lit lanterns do (`_lamp_mana` in `ep3_town.gd`).
 The ladder ends 1.2 m below the hatch, so she climbs out instead of into the roof (the web clips).
 
+### Saya's three laps (ep2-10)
+
+In `c_e2_lesson` the next unflown hoop is the sole target of the chapter module, HUD and save.
+The first two laps finish 14 m **above** the practice field, the last at ground level. Include
+the final point when rendering, even though it has no successor. The first target lines the rider up
+outside the south arch before entering the street. A diagonal from the practice field
+to the inside would cross the west pier. The city exit clears the gate
+towers before the turn. The return from the bell keep clears the eave before descent.
+On the second lap the climb cue appears at the fourth bend, before the high lane is visible.
+The flight back from the high lane passes between the southwest towers. The third climb and return
+use separate high anchors so the line clears the dome without changing the earlier chase. Two seconds
+of wall contact on a street bend suggest a sidestep toward the centre of the street.
+A miss keeps the current hoop and shows a height or remount hint after nine seconds without
+progress. There is no timeout or automatic credit for returning to the takeoff site.
+The journal bookmark uses the live objective and target while flying. The meeting, the
+briefing and the subsequent five-hoop exercise each have a separate entry.
+
+`quests.mages.vars.sayaFlight` stores zero-based `lap` and `next`, never scene nodes or positions.
+Normal saves capture each change, with explicit writes at lap starts, the high-lane climb and field returns. Continue
+restores this lesson on the first play frame. An older save without counters uses the original
+conversation. The subsequent timed `course` uses a different set of hoops and rules.
+
 ## Episode three — `S.flowers` (`systems/story/flowers_beats.gd`, web `flowers-beats.js`)
 
 Quest `flowers`, 15 steps (woods, canopy, snag, meadow, girl, crown, stopped, contraband, tour, inn, dawnGate, grey,

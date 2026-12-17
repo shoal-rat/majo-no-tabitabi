@@ -46,6 +46,12 @@ static func page() -> Dictionary:
 			if G.has_text(key):
 				leaf.main = G.t(key)
 				break
+		# The meeting is over once the lesson starts. Keep the note and its
+		# map button on the same hoop, including a resumed field turn.
+		if id == "mages" and step == "c_e2_lesson" and story and story.layer:
+			var line: String = story.layer.module_objective(step)
+			if not line.is_empty():
+				leaf.main = G.t(WORDS + "saya", {"line": line})
 		if id == "mages" and step == "wilds" and post in [1, 2]:
 			leaf.main = G.t(WORDS + "east" + str(post))
 		var targets: Array = Q.targets(id)

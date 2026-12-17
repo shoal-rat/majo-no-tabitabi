@@ -483,7 +483,7 @@ func struggle(d: Dictionary = {}) -> void:
 
 ## [fade] Fade the picture to alpha (1 = covered) over dur seconds. Awaitable.
 func fade(alpha: float, dur: float = 0.5, color = null) -> void:
-	if screens.has("stage"):
+	if is_instance_valid(screens.get("stage")):
 		await screens.stage.fade(alpha, dur, color)
 
 

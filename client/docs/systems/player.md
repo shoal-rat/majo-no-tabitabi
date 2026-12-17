@@ -32,6 +32,12 @@ them in the arena:
 | swim / fast swim | 3.3 / 5.0 m/s | 3.30 / 5.0 |
 | broom cruise / boost / ceiling | 15 / 26 m/s / 300 m in the historical JS fixture | 14.6 (still accelerating at 3 s) / 25.9 / 1,250 m |
 
+During Saya's three laps, the approach to the south arch and the four street bends
+each open a 1.25 s window for a tighter turn. Releasing the stick during that window brakes at 20 m/s², the same
+rate used when pushing back. At 15 m/s this yields roughly 5.5 m of travel before
+stopping. Holding forward still drives the broom. The window ends on flight time
+and clears on mounting. Outside the window neutral input coasts at 5.5 m/s².
+
 ## World contract
 
 The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `PlayerArena` (heightmap, steps,

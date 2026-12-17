@@ -80,6 +80,7 @@ func run(runner) -> void:
 	ui.settings.set_value("android60", false)
 	t.eq(adaptive._cap, 30, "the scene responds when the switch is reset")
 	await _lesson_card()
+	_flight_cue()
 	var sky = g.sys("sky")
 	var layout: Vector2 = _at(pad.buttons.attack)
 	var surface: Vector2i = sky.view.size
@@ -276,6 +277,35 @@ func run(runner) -> void:
 	title.set_ready()
 	await t.frames(70)
 	t.eq(r.id, "new", "the queued tap starts one journey after loading")
+
+
+## An unflown ring behind the camera must keep a separate, readable cue even
+## after the objective card's idle delay. Use screen projections, not route data.
+func _flight_cue() -> void:
+	var cam := Camera3D.new()
+	t.root.add_child(cam)
+	var hud = ui.screens.hud
+	var pins = hud.pins
+	var gate := {"id": "test_gate", "pos": Vector3(9, 43, 83), "kind": "quest", "air_gate": true}
+	pins.set_markers([gate], "flight_test")
+	var p: Dictionary = pins.pool.test_gate
+	var bounds := Vector2(1600.0, 720.0)
+	pins.update(cam, bounds, Vector3.ZERO, true, 0.0, Rect2(), false, 1.0, true)
+	var up: String = g.t("story.ep2.lesson.up", {"n": 43})
+	t.ok(p.pin.visible and p.cm.visible and p.ar.visible, "the high lane stays on the HUD when behind the camera")
+	t.eq(p.ds.text, g.t("story.ep2.lesson.right", {"where": up}), "the turn and altitude appear together")
+	t.ok(p.pin.position.y > 70.0 and p.pin.position.y < 145.0 and p.ds.has_theme_stylebox_override("normal"),
+		"the altitude's backdrop is below the compass and above touch actions")
+	gate.pos = Vector3(0, -3, 0)
+	pins.update(cam, bounds, Vector3.ZERO, true, 0.0, Rect2(), false, 1.0)
+	t.eq(p.ds.text, g.t("story.ep2.lesson.down", {"n": 3}), "the last few metres above a landing still request descent")
+	pins.set_markers([{"id": "test_gate", "pos": Vector3(0, 0, -25), "kind": "quest"}], "flight_test")
+	pins.update(cam, bounds, Vector3.ZERO, true, 0.0, Rect2(), false, 1.0)
+	t.ok(not p.ds.has_theme_stylebox_override("normal") and p.ds.text == g.t("ui.hud.dist", {"n": 25}),
+		"the next quest recovers its own pin style and distance")
+	pins.set_markers([], "flight_test")
+	cam.free()
+
 
 ## At the end of the overheard talk there is a long two-line caption.
 ## It must still be legible beside the healing button and the left stick.

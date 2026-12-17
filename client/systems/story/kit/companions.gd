@@ -109,6 +109,7 @@ func follower(npc: String, o: Dictionary = {}) -> void:
 	var c := _new(npc, "follower", bool(o.get("broom", false)))
 	c.delay = float(o.get("delay", 2.5))
 	c.lag = c.delay
+	c.flank = Vector3.RIGHT * SIDE
 	c.gap = float(o.get("gap", 2.5))
 	c.bump_r = float(o.get("bump_r", 1.6))
 	var at := PackedVector3Array()
@@ -326,7 +327,10 @@ func _follow(c: Dictionary, P, dt: float) -> void:
 		var back := _her_at(_clock - float(c.lag) - 0.25)
 		var dir := Vector3(tgt.x - back.x, 0, tgt.z - back.z)
 		if dir.length() > 0.05:
-			tgt += dir.normalized().cross(Vector3.UP) * SIDE
+			c.flank = dir.normalized().cross(Vector3.UP) * SIDE
+		# Keep the last side while hovering to read the next ring. A zero
+		# horizontal velocity used to put both riders on the same broom.
+		tgt += c.flank
 	else:
 		if Vector2(her.x - c.pos.x, her.z - c.pos.z).length() <= float(c.gap):
 			c.moving = false
