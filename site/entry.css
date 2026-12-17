@@ -49,6 +49,13 @@ dialog summary {font-size:13px;color:var(--gold);cursor:pointer}
 dialog:not(.phone) .filename, dialog:not(.phone) summary {display:none}
 dialog:not(.phone) .other-systems {display:contents}
 #transfer a[data-apk]:not([hidden]) {padding:8px 14px;min-height:36px;border-radius:4px;background:var(--gold);color:var(--ink);font-weight:600;text-decoration:none}
+#handoff {min-width:0;border-left:2px solid var(--gold);padding:1px 12px 4px;background:#0c233b91}
+#handoff p {font-weight:500;line-height:1.6;color:#fff1d7}
+#handoff input {width:100%;padding:7px 6px;background:#132941;color:white;border:1px solid #8fabc4;border-radius:3px;font:14px system-ui}
+#handoff div {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+#handoff button {position:static;width:auto;height:auto;min-height:40px;padding:4px 2px;color:var(--gold);font:600 13px system-ui}
+#handoff #copy-page {padding:5px 9px;background:var(--gold);color:var(--ink);border-radius:4px}
+#handoff output {font-size:13px;color:#ffe9b5}
 #transfer output {font-variant-numeric:tabular-nums}
 dialog p {margin:8px 0}
 dialog .updates {color:#ffe9b5;line-height:1.65;margin:16px 0 10px}

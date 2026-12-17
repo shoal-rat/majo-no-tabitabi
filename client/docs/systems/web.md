@@ -201,6 +201,10 @@ On Android the primary download link names the APK. The same dialog opens at `#d
 including when the optional transfer module fails to load or native HTML dialogs are missing.
 Show the package name and where to find it. Requesting a save does not confirm the browser
 wrote the file. The save link reuses the verified object URL until the dialog closes.
+An Android WebView or Bilibili user agent opens instructions before transferring the APK.
+The player can copy the page URL ending in `#download` into a regular browser or choose to
+try the download here. A failed or stalled clipboard request selects the URL for manual copying.
+This keeps the ordinary Android browser on the default verified transfer path.
 Run `node tools/web/entry_smoke.mjs` from `client/` with the Playwright settings above.
 The test intercepts all requests and downloads a few inert bytes in isolated contexts.
 It covers availability, placement, transfer failures and repeat saves. Test installation,

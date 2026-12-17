@@ -30,11 +30,27 @@ async function checked(response, size, hash, report, reset) {
     return blob;
 }
 
+// Download support on embedded browsers varies independently of CacheStorage.
+// A stuck storage service must not leave the button on “preparing” forever.
+let skipCache = false;
+async function cacheStep(work) {
+    if (skipCache) return null;
+    let timeout;
+    try {
+        return await Promise.race([work(), new Promise(resolve => {
+            timeout = setTimeout(() => { skipCache = true; resolve(null); }, 5000);
+        })]);
+    } finally { clearTimeout(timeout); }
+}
+
 async function obtain(url, hash, size, cache, signal, progress) {
     if (cache) {
         try {
-            const response = await cache.match(url);
-            if (response) return {blob:await checked(response, size, hash), hit:true};
+            const blob = await cacheStep(async () => {
+                const response = await cache.match(url);
+                return response ? checked(response, size, hash) : null;
+            });
+            if (blob) return {blob, hit:true};
         } catch { /* Corrupt cached bytes are replaced by a fresh copy. */ }
     }
     for (let attempt = 0; ; attempt++) {
@@ -54,7 +70,7 @@ async function obtain(url, hash, size, cache, signal, progress) {
             clearTimeout(timer);
             signal.throwIfAborted();
             if (cache) {
-                try { await cache.put(url, new Response(blob)); } catch { /* Storage is optional. */ }
+                try { await cacheStep(() => cache.put(url, new Response(blob))); } catch { /* Storage is optional. */ }
             }
             return {blob, hit:false};
         } catch (e) {
@@ -134,7 +150,7 @@ export async function reconstruct(plan, {base, slots, signal, stores, update}) {
 }
 
 async function store(name) {
-    try { return await caches.open(name); } catch { return null; }
+    try { return await cacheStep(() => caches.open(name)); } catch { return null; }
 }
 
 function install() {
@@ -185,6 +201,7 @@ function install() {
         pause.textContent = text.pause;
         progress.value = 0;
         stat.textContent = text.start;
+        panel.scrollIntoView({block:'nearest'});
         const start = performance.now();
         const name = new URL(link.href).pathname.split('/').pop();
         const android = link.classList.contains('android');
@@ -210,7 +227,8 @@ function install() {
             const {blob} = await obtain(url.href, link.dataset.plan, 0, null, signal);
             const plan = JSON.parse(await blob.text());
             if (plan.name !== name || plan.sha256 !== link.dataset.sha) throw Error('Wrong release');
-            const stores = {web:await store(webKey), extra:await store(extraKey)};
+            const [web, extra] = await Promise.all([store(webKey), store(extraKey)]);
+            const stores = {web, extra};
             const slow = navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType);
             const slots = slow ? 3 : matchMedia('(pointer:coarse)').matches ? 5 : 8;
             const file = await reconstruct(plan, {base, slots, signal, stores, update});
@@ -224,6 +242,7 @@ function install() {
             if (android) hint.textContent = guide;
             save.download = name;
             save.href = ready = URL.createObjectURL(file);
+            if (android) panel.scrollIntoView({block:'nearest'});
             save.click();
             if (stores.extra) {
                 caches.keys().then(keys => Promise.all(keys
@@ -249,7 +268,7 @@ function install() {
         }
     }
     for (const link of choices) link.addEventListener('click', event => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         // A missing plan affects only that platform. Its release URL remains usable.
         if (!valid(link.dataset.plan)) {
             clear();
