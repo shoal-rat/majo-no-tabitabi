@@ -101,6 +101,27 @@ func _numbers() -> void:
 
 
 func _rules() -> void:
+	# Compare the same neutral input with and without the short street-turn window.
+	var coast := Broom.new(P)
+	var turn := Broom.new(P)
+	var neutral := {"mx": 0.0, "my": 0.0}
+	coast.speed = Broom.CRUISE
+	turn.speed = Broom.CRUISE
+	turn.offer_tight_turn()
+	var travel := 0.0
+	for tick in 60:
+		turn.flight_t += 1.0 / 60.0
+		for br in [turn, coast]:
+			br._advance(neutral, 0.0, Broom.CRUISE, Broom.BOOST, 1.0 / 60.0)
+		travel += turn.speed / 60.0
+	t.ok(travel > 5.0 and travel < 6.0 and is_zero_approx(turn.speed), "releasing at a lesson turn stops within the ring allowance")
+	t.ok(is_equal_approx(coast.speed, 9.5), "normal coasting is unchanged")
+	turn.speed = Broom.CRUISE
+	turn._advance({"mx": 0.0, "my": 1.0}, 0.0, Broom.CRUISE, Broom.BOOST, 0.1)
+	t.eq(turn.speed, Broom.CRUISE, "holding forward overrides the turn brake")
+	turn.flight_t += 0.5
+	turn._advance(neutral, 0.0, Broom.CRUISE, Broom.BOOST, 0.1)
+	t.ok(is_equal_approx(turn.speed, 14.45), "street turn brake expires on flight time")
 	# wardrobe (web src/data/outfits.js)
 	t.eq(Wardrobe.story_outfit({}), "apprentice", "episode one: apprentice clothes")
 	t.eq(Wardrobe.story_outfit({"majo_named": true}), "elaina", "after the naming: the witch's clothes")

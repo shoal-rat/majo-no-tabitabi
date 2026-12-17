@@ -528,12 +528,17 @@ static func marker(at: Vector3, dir: Vector3, parent: Node3D = null) -> MeshInst
 	m.material_override = mat("glow")
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(parent if parent else root()).add_child(m)
+	aim_marker(m, at, dir)
+	return m
+
+
+static func aim_marker(m: MeshInstance3D, at: Vector3, dir: Vector3) -> void:
 	m.global_position = at
+	m.basis = Basis.IDENTITY
 	var d := Vector3(dir.x, 0, dir.z)
 	if d.length() > 0.01:
 		m.look_at(at + d.normalized(), Vector3.UP)
 	m.rotate_object_local(Vector3.RIGHT, PI / 2.0)
-	return m
 
 
 ## A thinking-board card (K3) now, when the kit has the board (a step's `clue` field gives it when the step is done).

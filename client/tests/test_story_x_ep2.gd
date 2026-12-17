@@ -14,6 +14,7 @@ const Route = preload("res://tests/story/route.gd")
 const RouteEp2 = preload("res://tests/story/route_ep2.gd")
 const KitRoute = preload("res://tests/story/kit_route.gd")
 const Lesson = preload("res://systems/story/client/ep2_lesson.gd")
+const Bookmark = preload("res://ui/screens/menu/bookmark.gd")
 const X = preload("res://systems/story/client/ep2_lib.gd")
 const Layer = preload("res://systems/story/layer.gd")
 const TEST_DIR := "user://test_story_x_ep2/"
@@ -318,7 +319,8 @@ const INDOOR := ["c_e2_bell", "c_e2_table", "c_e2_myTable", "c_e2_tableOld", "c_
 ## the children's hover over the belfry ridge at the race's end
 const AIRBORNE := ["c_e2_kids", "c_e2_belfry", "c_e2_gateIn", "c_e2_bend1", "c_e2_bend2", "c_e2_bend3", "c_e2_bend4", "c_e2_awning1",
 	"c_e2_canyon1", "c_e2_canyon2", "c_e2_canyon3", "c_e2_canyon4", "c_e2_keepTop", "c_e2_roofW", "c_e2_roofSW",
-	"c_e2_roofS", "c_e2_keepClimb", "c_e2_lane1", "c_e2_lane2", "c_e2_lane3",
+	"c_e2_roofS", "c_e2_keepClimb", "c_e2_bellApproach", "c_e2_bellTurn", "c_e2_bellExit",
+	"c_e2_gateOut", "c_e2_southApproach", "c_e2_lane1", "c_e2_lane2", "c_e2_lane3",
 	"c_e2_awning2", "c_e2_kidsLedge", "c_e2_laps", "c_e2_backBalcony", "c_e2_scribe", "c_e2_laundry", "c_e2_terrace",
 	"c_e2_circle"]
 ## where the guests sit (not places she stands)
@@ -1165,6 +1167,18 @@ static func _talk_out(R, max_s := 40.0) -> void:
 	await R.f(4)
 
 
+## The points alone used to be clear while the line connecting them cut the battlements.
+## On the loaded flight corridor, sweep the centre line and both sides of the hoop.
+static func _clear_path(R, a: Vector3, b: Vector3) -> void:
+	var side := Vector3(a.z - b.z, 0, b.x - a.x).normalized()
+	for offset in [-4.0, 0.0, 4.0]:
+		var margin := INF
+		for k in 51:
+			var p := a.lerp(b, k / 50.0) + side * float(offset)
+			margin = minf(margin, p.y - R.P.ground_y_at(p.x, p.z, 190.0))
+		R.ok(margin >= 8.0, "lesson clearance %s to %s, margin %.1f" % [a, b, margin])
+
+
 ## ep2-10: lead Saya round the course three times (the scene's own lap points), the last lap up to the keep's top;
 ## back down on the field.
 static func _lesson(R, id: String) -> void:
@@ -1174,6 +1188,21 @@ static func _lesson(R, id: String) -> void:
 	var gate: Vector3 = S.anchor("c_e2_gateIn")
 	var field: Vector3 = S.anchor("c_e2_lessonEnd")
 	var turn: Vector3 = field + Vector3(0, Lesson.TURN_H, 0)
+	# A clear endpoint alone does not prove the low approach misses the gate pier.
+	var previous := turn
+	for name in Lesson.BENDS:
+		var target: Vector3 = S.anchor(name)
+		var side := Vector3(previous.z - target.z, 0, target.x - previous.x).normalized()
+		for offset in [-1.5, 0.0, 1.5]:
+			var delta := side * float(offset) + Vector3.UP * 0.75
+			R.ok(R.P.ray(previous + delta, target + delta, true).is_empty(), "lesson street into %s clear at %.1f" % [name, offset])
+		previous = target
+	var bend2: Vector3 = S.anchor("c_e2_bend2")
+	var bend3: Vector3 = S.anchor("c_e2_bend3")
+	R.eq(Lesson._street_hint(bend2 + Vector3.RIGHT * 6, bend2, bend3), "lesson.slideLeft", "outside wall back to street")
+	R.eq(Lesson._street_hint(bend2 + Vector3.LEFT * 6, bend2, bend3), "lesson.slideRight", "inside wall back to street")
+	for bad in [null, {}, {"lap": 1, "next": -1}, {"lap": 1, "next": 90}, {"lap": 1.5, "next": 0}, {"lap": 3, "next": 0}]:
+		R.ok(Lesson.checkpoint({"sayaFlight": bad}).is_empty(), "reject invalid flight progress")
 	var pts: Array = [Vector3(gate.x, gate.y, gate.z + 26.0)]
 	for lap in Lesson.LAPS.size():
 		pts.append_array(Lesson._lap(S, lap, turn, field))
@@ -1182,6 +1211,42 @@ static func _lesson(R, id: String) -> void:
 	for p in pts:
 		if R.step() != id or S.dialogue.active:
 			break
+		if p == S.anchor("c_e2_lane1"):
+			# The climb must be legible as soon as bend four is behind the rider.
+			R.eq(R.Q.targets("mages"), [p], "the next high hoop owns the compass before the climb")
+			R.eq(S.layer.module_objective(id), X.text("lesson.climb"), "cue the climb before the high hoop is reached")
+			R.eq(Lesson.checkpoint(S.vars()), {"lap": 1, "next": Lesson.BENDS.size()}, "save the unflown high hoop")
+			R.ok(Bookmark.page().main.contains(X.text("lesson.climb")), "the bookmark tells the rider to climb")
+		if p == S.anchor("c_e2_lane3"):
+			_clear_path(R, S.anchor("c_e2_lane2"), p)
+		if p == S.anchor("c_e2_bellTurn"):
+			var approach: Vector3 = S.anchor("c_e2_bellApproach")
+			var exit: Vector3 = S.anchor("c_e2_bellExit")
+			_clear_path(R, approach, p)
+			_clear_path(R, p, exit)
+			_clear_path(R, exit, approach)
+		if p == turn:
+			var cp := Lesson.checkpoint(S.vars())
+			R.ok(not cp.is_empty(), "the practice field has an unflown checkpoint")
+			if not R.fly and int(cp.get("lap", -1)) == 1:
+				# Pass too high on the second return. Neither the start nor a reload counts as lap three.
+				await _fly(R, [turn + Vector3.UP * 18.0])
+				R.eq(Lesson.checkpoint(S.vars()), cp, "a missed turn stays pending")
+				await R.checkpoint("saya_turn")
+				await R.f(6)
+				R.ok(S.busy and not S.dialogue.active, "resume in flight without repeating the opening conversation")
+			R.eq(R.Q.targets("mages"), [turn], "the compass points to the field hoop instead of Saya")
+			var page := Bookmark.page()
+			R.ok(page.main.contains(S.layer.module_objective(id)) and page.main_at == turn, "the bookmark and locator agree on the missed ring")
+			var hud = R.ui.screens.hud
+			hud.rest.tr = 20.0
+			await R.f(36)
+			R.ok(hud.tr_obj.visible and hud.tr_obj.modulate.a > 0.9, "a missed turn keeps its direction after the idle delay")
+			var visible := false
+			for node in X.root().get_children():
+				if node is MeshInstance3D and node.mesh is TorusMesh and node.is_visible_in_tree() and node.global_position.is_equal_approx(turn):
+					visible = true
+			R.ok(visible, "each returning lap has a visible hoop")
 		await _fly(R, [p], 3.0)
 		await R.f(6)
 	# Saya catches up (her line a few seconds behind)

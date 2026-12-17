@@ -75,7 +75,7 @@ func setup() -> void:
 	_on_resize()
 	G.on("region:enter", _on_region_enter)
 	G.on("save:done", func(_p): if G.mode == "play" and screens.has("stage"): screens.stage.saved())
-	G.on("game:start", func(_p): if screens.has("stage") and screens.stage.fade_alpha > 0.0: fade(0.0, 1.2))
+	G.on("game:start", _journey_ready)
 	G.on("boot:progress", func(p): boot_progress(p))
 	if G.params.has("ui-gallery"):
 		var gal = load("res://ui/gallery/gallery.gd").new()
@@ -406,6 +406,13 @@ func relabel() -> void:
 			m.relabel.call()
 
 
+func _journey_ready(_event) -> void:
+	if screens.has("title"):
+		screens.title.journey_ready()
+	if screens.has("stage") and screens.stage.fade_alpha > 0.0:
+		fade(0.0, 1.2)
+
+
 func _on_region_enter(e) -> void:
 	if not (e is Dictionary) or G.mode != "play":
 		return
@@ -483,7 +490,7 @@ func struggle(d: Dictionary = {}) -> void:
 
 ## [fade] Fade the picture to alpha (1 = covered) over dur seconds. Awaitable.
 func fade(alpha: float, dur: float = 0.5, color = null) -> void:
-	if screens.has("stage"):
+	if is_instance_valid(screens.get("stage")):
 		await screens.stage.fade(alpha, dur, color)
 
 

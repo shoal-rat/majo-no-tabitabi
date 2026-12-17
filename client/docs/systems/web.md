@@ -22,7 +22,9 @@ Use HTTPS or loopback and serve JS modules as JavaScript. The site works under a
 
 The exporter cuts content-defined pieces between 1 and 4 MiB with a shorter last piece. Each block uses gzip only if that saves at least one percent. The loader retries transient failures, bad lengths and digest mismatches. Each piece gets up to four attempts and an 18-second timer that restarts on received data. Permanent HTTP failures surface immediately. The concurrency limit is three on coarse pointers or slow connections, seven over HTTP/2 or HTTP/3, five otherwise. The Cache API holds verified compressed data separately per site path. A reload rechecks and reuses intact pieces. Only a complete load prunes obsolete entries. Storage denial and quota exhaustion degrade to network reads.
 
-The WebAssembly and PCK together require about 478 MiB of first-visit transfer in this build. The compressed cache is optional. All content must be present before entering the game, and browser memory must also accommodate decompression, the virtual file system and graphics. There is no offline launch guarantee. A low-memory phone may close the tab. The shell waits for a tap on touch or data-saving connections. Test the final distribution on target devices.
+The shell reports a missing engine or module immediately on error, or after 45 seconds if the request never settles. It ignores a late response after failure. On touch and data-saving connections the progress timer starts when the player accepts the download. During foreground loading it offers a reload after 120 seconds without new bytes, verification or a changed scene stage. A separate 120-second foreground timer catches a stalled engine init during the parallel pack download. Returning from a hidden tab rearms these timers. Scene progress extends the start wait even if the start promise is still pending. A stuck Cache API operation disables use of that store after five seconds for this page. Reloading preserves saved progress and rechecks existing pieces.
+
+The exact first-visit transfer is shown before the download on touch devices. It is about 493 MiB for WebAssembly and the PCK in the current export. The compressed cache is optional. All content must be present before entering the game, and browser memory must also accommodate decompression, the virtual file system and graphics. There is no offline launch guarantee. A low-memory phone may close the tab. The shell waits for a tap on touch or data-saving connections. Test the final distribution on target devices.
 
 ## Platform adapter
 
@@ -169,6 +171,7 @@ increases the scene past the buffer. Graphics tiers, saves and native desktop an
 
 ```sh
 node --test tools/web/download.test.mjs tools/web/resolution.test.mjs
+node tools/web/startup_smoke.mjs builds/web .tmp/check-retry
 node tools/web/smoke.mjs builds/web .tmp/check-home
 node tools/web/smoke.mjs builds/web .tmp/check-market --city
 node tools/web/smoke.mjs builds/web .tmp/check-touch --touch
@@ -176,7 +179,7 @@ node tools/web/smoke.mjs builds/web .tmp/check-dense --city --dense
 node tools/web/smoke.mjs builds/web .tmp/check-rotation --touch --dense --city
 ```
 
-The smoke test uses an installed Playwright and its Chromium. Set `PW` to the Playwright package directory and `BIN` to an isolated test executable if needed. Each run uses a temporary profile, a nested local URL and a synthetic legacy save. The test interrupts a WASM request and corrupts a PCK response. It checks continue, play, map, movement, save, cache reuse and loading again. Touch emulation covers tap and joystick input. It cannot establish phone performance or real pointer-lock permission.
+The startup check runs the generated shell and modules with tiny payloads, a stub engine and a controlled browser clock. It covers absent and delayed scripts, stalled verification, stalled and advancing world preparation, leaving the tab at multiple stages, and reloading with a saved journey after each failure. The full smoke test uses an installed Playwright and its Chromium. Set `PW` to the Playwright package directory and `BIN` to an isolated test executable if needed. Each run uses a temporary profile, a nested local URL and a synthetic legacy save. The test interrupts a WASM request and corrupts a PCK response. It checks continue, play, map, movement, save, cache reuse and loading again. Touch emulation covers tap and joystick input. It cannot establish phone performance or real pointer-lock permission.
 
 ## Loading screen and Pages
 
@@ -198,6 +201,10 @@ On Android the primary download link names the APK. The same dialog opens at `#d
 including when the optional transfer module fails to load or native HTML dialogs are missing.
 Show the package name and where to find it. Requesting a save does not confirm the browser
 wrote the file. The save link reuses the verified object URL until the dialog closes.
+An Android WebView or Bilibili user agent opens instructions before transferring the APK.
+The player can copy the page URL ending in `#download` into a regular browser or choose to
+try the download here. A failed or stalled clipboard request selects the URL for manual copying.
+This keeps the ordinary Android browser on the default verified transfer path.
 Run `node tools/web/entry_smoke.mjs` from `client/` with the Playwright settings above.
 The test intercepts all requests and downloads a few inert bytes in isolated contexts.
 It covers availability, placement, transfer failures and repeat saves. Test installation,

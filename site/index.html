@@ -51,6 +51,12 @@
  <a class="file" data-sha="{{macosSha}}" data-plan="{{macosPlan}}" href="{{macos}}"><span>macOS<small>{{mac}}</small></span><span>{{macosSize}} <svg><use href="#drop"/></svg></span></a>
  <a class="file android" title="{{android}} {{androidVersion}}" data-sha="{{androidSha}}" data-plan="{{androidPlan}}" href="{{androidUrl}}"><span>{{android}}<small>{{androidSpec}}</small><small class="version">{{androidVersion}}</small></span><span>{{androidSize}} <svg><use href="#drop"/></svg></span></a>
  </div>
+ <section id="handoff" hidden aria-live="polite">
+  <p>{{openBrowser}}</p>
+  <input id="page-link" type="url" readonly aria-label="{{copyPage}}">
+  <div><button id="copy-page" type="button">{{copyPage}}</button><button id="try-here" type="button">{{tryHere}}</button></div>
+  <output data-ok="{{copied}}" data-manual="{{manualCopy}}"></output>
+ </section>
  <section id="transfer" hidden data-pause="{{pause}}" data-resume="{{resume}}" data-paused="{{paused}}" data-start="{{preparing}}" data-cached="{{cached}}" data-check="{{verify}}" data-fail="{{failed}}" data-ok="{{done}}" data-backup="{{backup}}">
   <output id="transfer-info" aria-live="off"></output>
   <progress id="transfer-meter" aria-label="{{progress}}" value="0" max="1"></progress>
@@ -76,6 +82,62 @@ if (phone) {
   dialog.classList.add('phone');
   dialog.querySelector('.other-systems').open = false;
 }
+// A WebView can accept a 500+ MiB transfer but silently discard blob downloads.
+// Keep the handoff available even if this browser cannot load modules.
+const handoff = dialog.querySelector('#handoff');
+const embedded = phone && /BiliApp|BiliBili|mobi_app\/android|;\s*wv\b/i.test(navigator.userAgent);
+if (embedded) {
+  const link = handoff.querySelector('input');
+  const result = handoff.querySelector('output');
+  link.value = new URL('./#download', location.href).href;
+  apk.parentNode.insertBefore(handoff, apk.nextSibling);
+  let local = false, copyTimer, attempt = 0;
+  apk.setAttribute('aria-controls', handoff.id);
+  apk.setAttribute('aria-expanded','false');
+  function hideHelp() {
+    clearTimeout(copyTimer);
+    attempt++;
+    handoff.hidden = true;
+    apk.setAttribute('aria-expanded','false');
+    result.textContent = '';
+  }
+  apk.addEventListener('click', event => {
+    if (local || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    handoff.hidden = false;
+    apk.setAttribute('aria-expanded','true');
+    handoff.scrollIntoView({block:'nearest'});
+  });
+  handoff.querySelector('#copy-page').addEventListener('click', () => {
+    clearTimeout(copyTimer);
+    const token = ++attempt;
+    const select = () => {
+      if (token !== attempt) return;
+      attempt++;
+      clearTimeout(copyTimer);
+      link.focus();
+      link.select();
+      result.textContent = result.dataset.manual;
+    };
+    // Some WebViews expose the clipboard but never resolve the permission prompt.
+    copyTimer = setTimeout(select, 2500);
+    try {
+      navigator.clipboard.writeText(link.value).then(() => {
+        if (token !== attempt) return;
+        clearTimeout(copyTimer);
+        result.textContent = result.dataset.ok;
+      }, select);
+    } catch { select(); }
+  });
+  handoff.querySelector('#try-here').addEventListener('click', () => {
+    local = true;
+    hideHelp();
+    apk.click();
+    local = false;
+  });
+  dialog.addEventListener('close', hideHelp);
+  for (const other of dialog.querySelectorAll('.file:not(.android)')) other.addEventListener('click', hideHelp);
+}
 // Keep the platform list reachable from an in-game link even on older WebViews
 // without showModal or ES module support. Regular anchors are usable throughout.
 const legacy = !dialog.showModal;
@@ -90,7 +152,7 @@ if (legacy) {
     if (!dialog.hasAttribute('open')) return;
     if (event.key === 'Escape') dismiss();
     if (event.key !== 'Tab') return;
-    const elements = Array.from(dialog.querySelectorAll('button, a[href], summary'))
+    const elements = Array.from(dialog.querySelectorAll('button, a[href], summary, input'))
       .filter(el => el.getClientRects().length);
     const first = elements[0], last = elements[elements.length-1];
     if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {

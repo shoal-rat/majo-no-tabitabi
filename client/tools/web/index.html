@@ -22,7 +22,7 @@
         <div class="tag">@@web.subtitle@@</div>
     </section>
     <div class="loader">
-        <div class="line"><span id="phase" role="status" data-local="@@web.needServer@@" data-failure="@@web.noBoot@@">@@web.prepare@@</span><span id="percent">0%</span></div>
+        <div class="line"><span id="phase" role="status" data-local="@@web.needServer@@" data-failure="@@web.noBoot@@" data-help="@@web.startHelp@@">@@web.prepare@@</span><span id="percent">0%</span></div>
         <progress id="track" value="0" max="100" aria-label="@@web.progress@@"></progress>
         <div class="line sub"><span id="detail"></span><span id="bytes"></span></div>
         <div id="reason" role="alert"></div>
@@ -54,16 +54,54 @@
 <button id="notice" role="alert" hidden></button>
 <script id="words" type="application/json">@@WORDS@@</script>
 <script id="build" type="application/json">@@BUILD@@</script>
-<script src="./@@ENGINE@@/index.js"></script>
-<script type="module">
-import('./@@ENGINE@@/launch.mjs').catch(error => {
-    console.error(error);
+<script>
+// This fallback must work even when the engine, a module or a module dependency never arrives.
+const journeyBoot = (() => {
+    let closed = false, timer;
     const phase = document.getElementById('phase');
-    phase.textContent = location.protocol === 'file:' ? phase.dataset.local : phase.dataset.failure;
-    const retry = document.getElementById('retry');
-    retry.hidden = false;
-    retry.onclick = () => location.reload();
-});
+    function watch() {
+        clearTimeout(timer);
+        if (!document.hidden) timer = setTimeout(fail, 45000);
+    }
+    function stopWatching() {
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', watch);
+    }
+    function fail(error) {
+        if (closed) return;
+        closed = true;
+        stopWatching();
+        if (error) console.error(error);
+        document.getElementById('arrival').classList.add('failed');
+        phase.textContent = location.protocol === 'file:' ? phase.dataset.local : phase.dataset.failure;
+        if (location.protocol !== 'file:') document.getElementById('reason').textContent = phase.dataset.help;
+        const retry = document.getElementById('retry');
+        retry.hidden = false;
+        retry.onclick = () => location.reload();
+    }
+    document.addEventListener('visibilitychange', watch);
+    watch();
+    const ready = new Promise(resolve => {
+        const engine = document.createElement('script');
+        engine.onload = () => {
+            if (closed) return;
+            if (typeof window.bindMajoEngine === 'function') resolve();
+            else fail();
+        };
+        engine.onerror = () => fail();
+        engine.src = './@@ENGINE@@/index.js';
+        document.body.appendChild(engine);
+    });
+    return {ready, fail, start({launch}) {
+        if (closed) return;
+        stopWatching();
+        launch();
+        closed = true;
+    }};
+})();
+</script>
+<script type="module">
+journeyBoot.ready.then(() => import('./@@ENGINE@@/launch.mjs')).then(journeyBoot.start).catch(journeyBoot.fail);
 </script>
 </body>
 </html>

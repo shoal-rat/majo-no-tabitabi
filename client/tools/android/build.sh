@@ -31,6 +31,12 @@ ln -s "$HOME/Library/Application Support/Godot/export_templates" "$settings/expo
 printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/shutdown_adb_on_exit = false\n' "$JAVA_HOME" "$ANDROID_HOME" >"$settings/editor_settings-4.7.tres"
 HOME="$profile" ANDROID_USER_HOME="$profile/.android" ADB_SERVER_SOCKET=tcp:localhost:15288 \
   tools/godot.sh --headless --path . --export-release Android "$work/game.apk"
+# Without the Gradle step Godot writes the Vulkan flag and version as
+# strings. Older package readers abort. Newer ones report Vulkan as required.
+python3 tools/android/manifest_features.py "$work/game.apk" "$work/AndroidManifest.xml"
+if [[ -f "$work/AndroidManifest.xml" ]]; then
+  zip -qjX "$work/game.apk" "$work/AndroidManifest.xml"
+fi
 # Godot 4.7 moves themed_icon.xml to icon.xml but leaves both resource
 # entries in resources.arsc. Preserve the alias before alignment and signing.
 tools/godot.sh --headless --path . -s res://tools/ci/notices.gd -- --out="$work/notices.txt"
@@ -39,6 +45,8 @@ from pathlib import Path
 import sys, zipfile
 
 with zipfile.ZipFile(sys.argv[1], "a") as package:
+    if package.namelist().count("AndroidManifest.xml") != 1:
+        sys.exit("Expected a single compiled manifest")
     for path in ("assets/project.binary", "assets/data/locales_client/android.json",
                  "assets/systems/save/handheld.gdc", "assets/ui/screens/touch.gdc"):
         if package.getinfo(path).file_size == 0:
@@ -86,6 +94,10 @@ keys="${MAJO_ANDROID_PREVIEW_KEYS:-$HOME/.local/share/majo-android/preview}"
 "$bt/apksigner" verify --verbose --print-certs "$work/signed.apk"
 "$bt/aapt2" dump badging "$work/signed.apk" >"$work/manifest.txt"
 grep -q "name='io.github.shoalrat.majo.preview'" "$work/manifest.txt"
+if grep -Eq "uses-feature: name='android\.hardware\.vulkan\." "$work/manifest.txt"; then
+  echo 'Vulkan must remain optional for the GLES preview.' >&2; exit 1
+fi
+if [[ -x "$bt/aapt" ]]; then "$bt/aapt" dump badging "$work/signed.apk" >/dev/null; fi
 grep -q "^native-code: 'arm64-v8a'$" "$work/manifest.txt"
 grep -q "^uses-permission: name='android.permission.VIBRATE'" "$work/manifest.txt"
 "$bt/aapt2" dump xmltree --file AndroidManifest.xml "$work/signed.apk" >"$work/tree.txt"

@@ -34,6 +34,12 @@ func run(t) -> void:
 	sv.state.quests.mages.step = ix
 	var last: Dictionary = page.page()
 	t.ok(last.main == g.t("client.book.leaf.teach") and last.main_at is Vector3, "the story's actual meeting point")
+	for name in ["c_e2_lesson", "course"]:
+		ix += 1
+		sv.state.quests.mages.step = ix
+		t.eq(q.step_id("mages"), name, "the two flight lessons follow the meeting")
+		t.eq(page.page().main, g.t("client.book.leaf." + name), "the bookmark moves on from the appointment")
+	sv.state.quests.mages.step = ix - 2
 	E.accept("er_letter")
 	t.ok(page.page().things.contains(g.t("client.book.delivered")), "the outbound letter")
 	E.advance("er_letter")

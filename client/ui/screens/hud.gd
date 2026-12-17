@@ -361,7 +361,9 @@ func set_tracker(d: Dictionary = {}) -> void:
 func _update_tracker(rdt: float, fight: bool, lb: bool) -> void:
 	var on := not tr_data.is_empty()
 	var ok := HK.tw(tr_on_k, 1.0 if on else 0.0, 0.4, rdt)
-	var rk := HK.tw(tr_rest_k, 1.0 if (on and (rest.tr > 14.0 or (fight and rest.tr > 2.5))) else 0.0, 0.5, rdt)
+	# A missed flight gate is exactly when the pilot still needs the written direction.
+	var collapse: bool = on and not tr_data.get("keep_open", false) and (rest.tr > 14.0 or (fight and rest.tr > 2.5))
+	var rk := HK.tw(tr_rest_k, 1.0 if collapse else 0.0, 0.5, rdt)
 	var lk := HK.tw(tr_lb_k, 1.0 if lb else 0.0, 0.4, rdt)
 	if ok != tr_on_k or rk != tr_rest_k or lk != tr_lb_k:
 		tr_on_k = ok

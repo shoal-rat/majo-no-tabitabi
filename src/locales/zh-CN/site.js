@@ -16,6 +16,8 @@ export default {
   androidDownload: '下载 APK', androidSave: '保存 APK',
   androidNotice: '在浏览器的「下载内容」中打开安装包。更新时请保留原应用。',
   androidHelp: '没找到？查看浏览器的「下载内容」。没有记录时，用系统浏览器打开此页再试。',
+  openBrowser: '应用内可能无法保存 APK。点右上角「…」，选择「在浏览器打开」，也可以复制下载页在系统浏览器中打开。',
+  copyPage: '复制下载页', copied: '已复制，请在浏览器中打开', manualCopy: '请长按上方内容复制', tryHere: '仍在此处下载',
   desktopHelp: '桌面版安装与更新',
   updates: '桌面版自动加速更新，旧启动器首次更新需连接 GitHub。0.1.0 或更早版本需手动更新。',
   windowsNotice: 'Windows 版未签名，SmartScreen 可能提示。请完整解压后运行 majo-client.exe。',

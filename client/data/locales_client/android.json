@@ -1,4 +1,11 @@
 {
+  "android.quality": "画质",
+  "android.tier.low": "低 · 流畅",
+  "android.tier.med": "中 · 均衡",
+  "android.tier.high": "高 · 精细",
+  "android.adaptive": "动态分辨率",
+  "android.resolution": "当前 3D 画面 {w} × {h}",
+  "android.restart": "重启应用后切换画质",
   "android.fps": "高帧率（60 帧）",
   "android.title": "安卓客户端 · 预览版",
   "android.map.help": "轻触标记 · 双指缩放 · 拖动平移",

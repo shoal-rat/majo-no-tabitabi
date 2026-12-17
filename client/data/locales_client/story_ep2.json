@@ -1691,6 +1691,28 @@
  "story.prompt.c_e2_lessonGo": "出发",
  "story.ep2.count.bends": "第 {lap} 圈 · 转过的弯 {n}/4",
  "story.ep2.count.lap": "第 {n}/3 圈",
+ "story.ep2.lesson.follow": "第 {lap} 圈 · 过蓝圈后松开前进转弯  {n}/{of}",
+ "story.ep2.lesson.gate": "第 {lap} 圈 · 从南门拱下穿过  {n}/{of}",
+ "story.ep2.lesson.climb": "第 2 圈 · 先升过屋顶，再向西飞，别穿南门",
+ "story.ep2.lesson.climbNow": "四个弯转完了！先往上飞，越过屋顶再转弯。",
+ "story.ep2.lesson.tower": "第 2 圈 · 沿南门外侧的蓝圈飞回草地",
+ "story.ep2.lesson.left": "左转 · {where}",
+ "story.ep2.lesson.right": "右转 · {where}",
+ "story.ep2.lesson.lane": "第 {lap} 圈 · 沿屋顶上方的蓝圈往西飞  {n}/{of}",
+ "story.ep2.lesson.turn": "第 {lap} 圈 · 穿过草地上空的蓝圈折返，先别落地",
+ "story.ep2.lesson.keep": "第 {lap} 圈 · 沿着蓝圈飞到钟楼顶  {n}/{of}",
+ "story.ep2.lesson.back": "第 {lap} 圈 · 飞过塔檐，沿蓝圈返回南门  {n}/{of}",
+ "story.ep2.lesson.land": "第三圈 · 降落在训练草地的蓝圈里",
+ "story.ep2.lesson.slideLeft": "面朝蓝圈，先向左平移到街心，再往前飞。",
+ "story.ep2.lesson.slideRight": "面朝蓝圈，先向右平移到街心，再往前飞。",
+ "story.ep2.lesson.backOff": "先退离屋檐，沿着街心飞。",
+ "story.ep2.lesson.finish": "三圈飞完了，在草地上等沙耶降落",
+ "story.ep2.lesson.return": "还有一个蓝圈没穿过。跟着罗盘飞回去吧。",
+ "story.ep2.lesson.higher": "蓝圈在高处，再往上飞一点。",
+ "story.ep2.lesson.lower": "蓝圈在下面，慢慢降下去吧。",
+ "story.ep2.lesson.up": "上升 {n} 米",
+ "story.ep2.lesson.down": "下降 {n} 米",
+ "story.ep2.lesson.remount": "骑上扫帚，沿罗盘的方向接着飞就好。",
  "story.ep2.lesson.wait": "沙耶落在后面了。放慢一点，等她跟上",
  "story.ep2.lesson.bend": "下一个弯在发光的地方",
  "story.ep2.lesson.hint": "弯道离墙远一点，给后面的人留出余地",
@@ -1736,6 +1758,12 @@
   {
    "who": "saya",
    "text": "是！……刚才那个遮阳棚，回头我一定去跟它道歉！"
+  }
+ ],
+ "story.dlg.client.c_e2_lesson_climb": [
+  {
+   "who": "elaina",
+   "text": "沙耶，别往城门下钻。跟我往上飞，西边的屋顶上还有一条路。"
   }
  ],
  "story.dlg.client.c_e2_lesson_lane": [

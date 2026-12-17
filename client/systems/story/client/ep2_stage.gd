@@ -13,6 +13,7 @@ extends Node
 ## areas are checked twice a second by distance; per-frame work is a few floats.
 
 const X = preload("res://systems/story/client/ep2_lib.gd")
+const Lesson = preload("res://systems/story/client/ep2_lesson.gd")
 const Search = preload("res://systems/story/client/ep2_search.gd")
 const Hearth = preload("res://systems/fx/hearth.gd")
 
@@ -67,8 +68,10 @@ var _lamp: OmniLight3D
 var _pool_water: MeshInstance3D
 var _shots: Node                # the look aid's stills (ep2_shots.gd), only with --ep2-shots
 var _awnings: Array = []        # [{node, at, give}] the street awnings of the lesson's bends (ep2-10)
-var _tgt: Array = [Vector3.ZERO]   # the map target a scene sets (a tray's delivery); one array, reused
+var _tgt: Array = [Vector3.ZERO]   # map target set by a delivery or flight lesson; one array, reused
 var _tgt_on := false
+var _resume_lesson := false
+var _lesson_line := ""
 var _top_said := false          # the children's chase: the bark at the keep's top (ep2-14), once a step
 var _race_said := 0             # the race's shouted tips given so far (c_e2_race_r1..r3)
 var _home_said := false         # ep2-08's flight home: her lines once (c_e2_home_a)
@@ -97,6 +100,9 @@ func _init(story) -> void:
 ## The journey moved to step_id (restore: the game was just loaded there).
 func reset(step_id: String, restore: bool) -> void:
 	step = step_id
+	_tgt_on = false
+	_lesson_line = ""
+	_resume_lesson = restore and step_id == "c_e2_lesson" and not Lesson.checkpoint(S.vars()).is_empty()
 	hold.clear()
 	wind_on = step_id == "c_e2_pool"
 	pushes = 0
@@ -183,6 +189,9 @@ func _day_cut(id: String, restore: bool) -> void:
 
 
 func tick(dt: float) -> void:
+	if _resume_lesson and G.mode == "play" and not S.busy:
+		_resume_lesson = false
+		S.interact()
 	if _shots == null and G.params.has("ep2-shots"):
 		_shots = load("res://systems/story/client/ep2_shots.gd").new(S)
 		add_child(_shots)
@@ -1016,12 +1025,34 @@ func awning_give(at: Vector3) -> void:
 
 ## A scene's map target for the running step (the tray's delivery point); null hands it back to the step.
 func tray_target(v) -> void:
+	_target(v)
+
+
+func _target(v) -> void:
 	_tgt_on = v is Vector3
 	if _tgt_on:
 		_tgt[0] = v
 
 
+## While flying, Saya is behind the player. Use the course, not the talk NPC, for every map and HUD.
+func lesson_target(v, line := "") -> void:
+	_lesson_line = line
+	_target(v)
+	var q = G.sys("quests")
+	if q:
+		q.refresh()
+
+
+func live_objective(id: String) -> String:
+	return _lesson_line if id == "c_e2_lesson" and id == step else ""
+
+
 ## Layer hook (chapter modules): the places the tracker points at for the step, or null for the step's own.
-func targets(_c):
-	return _tgt if _tgt_on else null
+func targets(c):
+	if c.step.id != step:
+		return null
+	if _tgt_on:
+		return _tgt
+	# Leave no marker while Saya catches up after the third landing.
+	return [] if not _lesson_line.is_empty() else null
 

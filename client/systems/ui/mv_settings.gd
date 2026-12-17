@@ -60,7 +60,7 @@ func all() -> Dictionary:
 	for k in Trackpad.DEFAULTS:
 		out[k] = get_value(k, Trackpad.DEFAULTS[k])
 	if preload("res://systems/save/handheld.gd").enabled():
-		for k in ["touchSize", "touchAlpha", "touchSens", "android60"]:
+		for k in ["touchSize", "touchAlpha", "touchSens", "android60", "androidAdaptive"]:
 			out[k] = get_value(k)
 	return out
 

@@ -24,7 +24,7 @@ tools/test.sh --nosave --only=test_smoke
 - `ui/screens/touch.gd` owns each pointer by index. Left-side drags use a floating analog stick with a 9% dead zone. Right-side drags and drags on attack or cast control the camera. A short jump lasts at least 180 ms. Tapping sprint latches it. Flight replaces dodge with descent. New skills appear as they unlock.
 - Tap the spell switch to cycle. Hold for 260 ms for the wheel, then tap a slot, or flick and release. A held skip only works for skippable scenes. The journal lesson counts 180 units of camera movement.
 - Modals get one UI pointer. Pinching the map cancels the pending pin and zooms at the midpoint. Back dismisses the wheel or current panel and opens pause during play. Leaving the app releases held actions and pauses active play. Backgrounding during gameplay or the pause menu invokes the existing save path. Dialogue and cutscenes keep the normal safe checkpoint rules.
-- The compatibility profile caps only the 3D view at 720, 900 or 1080 lines with an aspect-aware width limit. Text and controls use the window resolution. Tier changes apply on the next load. On Android the default is low at a 30 FPS limit. The optional 60 FPS limit changes live. The simulation stays at 60 physics ticks. Full-screen menus reuse the last 3D frame. Phones keep at most twelve high-detail map tiles because the shared BC1 tiles expand on GLES.
+- The compatibility profile caps only the 3D view at 720, 900 or 1080 lines with an aspect-aware width limit. Text and controls use the window resolution. Tier changes apply on the next load. On Android the default is low at a 30 FPS limit. The optional 60 FPS limit changes live. The picture panel reports the active 3D viewport and keeps the restart reminder until the selected tier is live. Dynamic resolution is enabled by default. Turning it off restores the active ceiling immediately. Android preserves measured scale over surface changes, with a minimum of two thirds of the ceiling and at least 480 lines when available. Browser pixel budgets are independent. The simulation stays at 60 physics ticks. Full-screen menus reuse the last 3D frame. Phones keep at most twelve high-detail map tiles because the shared BC1 tiles expand on GLES.
 
 - Low shares one 1024 px, 46 m directional shadow view with touch WebGL. It
   retains the regular high-detail terrain over every 160 m collider tile
@@ -57,6 +57,25 @@ Interactive startup first paints the loading artwork while registering systems.
 It can accept a choice on the title while the world is loading. A second tap
 on that same choice is ignored. The title confirms the selected journey while
 showing the current scene stage. Entering settings cancels a queued choice.
+Android and Web keep the title and a drawing notice visible until the selected
+scene has rendered its first frame. This avoids preparing the exterior view
+before restoring a saved room. If a stage is unchanged for 45 seconds the
+display alternates between the stage and recovery advice while frames still
+advance. A blocked rendering thread cannot animate this notice.
+
+For a report of a package with no signature, verify the downloaded bytes against
+the release checksum and use `apksigner verify --verbose` from Android Build Tools.
+A JAR signature check alone cannot verify APK v2 or v3. Check launch and scene
+entry separately. For graphics reports record the active 3D size in Settings,
+tier, dynamic resolution state and orientation after the title has loaded.
+
+The Godot 4.7 non-Gradle template encodes the optional Vulkan features' boolean
+and version as strings. Older `aapt dump badging` fails on this manifest and
+`aapt2` can list both features as mandatory. Before signing, the build uses
+`manifest_features.py` and the system `zip` command to restore the boolean and
+integer types. It preserves the declared values, OpenGL ES requirement, and
+permissions. The signed output must pass both readers when available.
+This is a package metadata check. Use `apksigner` separately for signatures.
 
 ## Building the preview on macOS
 

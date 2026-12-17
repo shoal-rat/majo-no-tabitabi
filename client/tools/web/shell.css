@@ -23,7 +23,10 @@ progress::-webkit-progress-value{background:linear-gradient(90deg,#c4ae77,#fff0b
 progress::-moz-progress-bar{background:var(--gold)}
 #bytes{white-space:nowrap}
 .sub,footer{font-size:12px;color:#f1f2ebda}
-#reason:not(:empty){margin-top:12px;color:#fff3be}
+#reason:not(:empty){margin-top:12px;color:#fff3be;overflow-wrap:anywhere}
+#arrival.failed .loader{max-height:80%;overflow:auto;touch-action:pan-y}
+#arrival.failed .sub{display:none}
+@media(max-height:620px){#arrival.failed section{display:none}}
 footer{position:absolute;bottom:4%;left:var(--edge);letter-spacing:.075em}
 footer span{color:var(--gold);margin:0 .5em}
 a{color:inherit;text-decoration:none}

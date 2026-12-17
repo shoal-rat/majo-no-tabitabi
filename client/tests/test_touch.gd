@@ -80,6 +80,7 @@ func run(runner) -> void:
 	ui.settings.set_value("android60", false)
 	t.eq(adaptive._cap, 30, "the scene responds when the switch is reset")
 	await _lesson_card()
+	_flight_cue()
 	var sky = g.sys("sky")
 	var layout: Vector2 = _at(pad.buttons.attack)
 	var surface: Vector2i = sky.view.size
@@ -91,6 +92,16 @@ func run(runner) -> void:
 		sky._measure_draw(1.0 / 22.0)
 	t.ok(sky.view.size.x < 1280 and sky.view.size == adaptive.resolution(), "the actual 3D viewport steps down")
 	t.eq(_at(pad.buttons.attack), layout, "the touch control keeps its window coordinates")
+	t.ok(ui.settings.all().get("androidAdaptive", false), "automatic resolution enabled on a fresh install")
+	ui.settings.set_value("androidAdaptive", false)
+	t.eq(sky.view.size, Vector2i(1280, 720), "pinning the tier immediately restores its ceiling")
+	for i in 170:
+		sky._measure_draw(1.0 / 22.0)
+	t.eq(sky.view.size, Vector2i(1280, 720), "a manual resolution choice survives slow frames")
+	ui.settings.set_value("androidAdaptive", true)
+	for i in 107:
+		sky._measure_draw(1.0 / 22.0)
+	t.ok(sky.view.size.x < 1280, "dynamic resolution can be re-enabled without restarting")
 	adaptive.resize(extent, true)
 	adaptive.scale = float(surface.x) / extent.x
 	adaptive.reset()
@@ -222,6 +233,21 @@ func run(runner) -> void:
 	ui.open_menu("settings")
 	await t.frames(20)
 	var page = ui.scr("menu")._settings_view
+	var picture: int = page.index_of("quality")
+	t.ok(picture >= 0 and page.index_of("androidAdaptive") == picture + 1, "resolution control stays beside the tier")
+	if picture >= 0:
+		var quality = page.defs[picture]
+		t.eq(quality.vals, ["low", "med", "high"], "three distinct Android tiers")
+		t.eq(quality.opt_nodes[2].get_node("l").text, g.t("android.tier.high"), "high quality is distinct from vivid colour")
+		var active_size: Vector2i = sky.view.size
+		t.eq(page._note.text, g.t("android.resolution", {"w": active_size.x, "h": active_size.y}), "reports live scene pixels")
+		# Headless window textures can start at the renderer's minimum size.
+		var enlarged := active_size + Vector2i(88, 42)
+		sky.view.size = enlarged
+		await t.frames(2)
+		t.eq(sky.view.size, enlarged, "the test surface really changed size")
+		t.eq(page._note.text, g.t("android.resolution", {"w": enlarged.x, "h": enlarged.y}), "surface changes update the open picture sheet")
+		sky.view.size = active_size
 	var practice: int = page.index_of("_range")
 	t.ok(practice >= 0 and page.index_of("_hand") < 0, "mobile practice has no camera switch")
 	if practice >= 0:
@@ -269,6 +295,10 @@ func run(runner) -> void:
 	t.eq(r.id, "", "early double tap cannot start before the scene is ready")
 	t.ok(title.queued == "new" and title.load_box.visible and title.load_tx.text.contains(g.t("ui.title.new")),
 		"show the queued choice alongside the current loading phase")
+	title._progress_at -= title.STALL_MS
+	ui.boot_progress({"frac": 0.56, "text": g.t("core.boot.structures")})
+	await t.frames(2)
+	t.ok(title.load_tx.text.contains("56%"), "a stalled phase has advice even if unchanged progress is repeated")
 	ui.boot_progress({"frac": 0.91, "text": g.t("core.boot.player")})
 	t.ok(title.load_tx.text.contains(g.t("core.boot.player")) and title.load_tx.text.contains(g.t("ui.title.new")),
 		"next stage keeps the selected trip visible")
@@ -276,6 +306,39 @@ func run(runner) -> void:
 	title.set_ready()
 	await t.frames(70)
 	t.eq(r.id, "new", "the queued tap starts one journey after loading")
+	t.ok(title.visible and title.busy and title.load_box.visible and ui.screens.stage.fade_alpha == 0.0,
+		"keep a visible loading stage instead of a black overlay during the handoff")
+	ui._journey_ready({})
+	t.ok(not title.visible and ui.top_modal() == null, "the first game frame releases the busy title and its input")
+
+
+## An unflown ring behind the camera must keep a separate, readable cue even
+## after the objective card's idle delay. Use screen projections, not route data.
+func _flight_cue() -> void:
+	var cam := Camera3D.new()
+	t.root.add_child(cam)
+	var hud = ui.screens.hud
+	var pins = hud.pins
+	var gate := {"id": "test_gate", "pos": Vector3(9, 43, 83), "kind": "quest", "air_gate": true}
+	pins.set_markers([gate], "flight_test")
+	var p: Dictionary = pins.pool.test_gate
+	var bounds := Vector2(1600.0, 720.0)
+	pins.update(cam, bounds, Vector3.ZERO, true, 0.0, Rect2(), false, 1.0, true)
+	var up: String = g.t("story.ep2.lesson.up", {"n": 43})
+	t.ok(p.pin.visible and p.cm.visible and p.ar.visible, "the high lane stays on the HUD when behind the camera")
+	t.eq(p.ds.text, g.t("story.ep2.lesson.right", {"where": up}), "the turn and altitude appear together")
+	t.ok(p.pin.position.y > 70.0 and p.pin.position.y < 145.0 and p.ds.has_theme_stylebox_override("normal"),
+		"the altitude's backdrop is below the compass and above touch actions")
+	gate.pos = Vector3(0, -3, 0)
+	pins.update(cam, bounds, Vector3.ZERO, true, 0.0, Rect2(), false, 1.0)
+	t.eq(p.ds.text, g.t("story.ep2.lesson.down", {"n": 3}), "the last few metres above a landing still request descent")
+	pins.set_markers([{"id": "test_gate", "pos": Vector3(0, 0, -25), "kind": "quest"}], "flight_test")
+	pins.update(cam, bounds, Vector3.ZERO, true, 0.0, Rect2(), false, 1.0)
+	t.ok(not p.ds.has_theme_stylebox_override("normal") and p.ds.text == g.t("ui.hud.dist", {"n": 25}),
+		"the next quest recovers its own pin style and distance")
+	pins.set_markers([], "flight_test")
+	cam.free()
+
 
 ## At the end of the overheard talk there is a long two-line caption.
 ## It must still be legible beside the healing button and the left stick.
