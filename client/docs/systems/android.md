@@ -63,6 +63,20 @@ before restoring a saved room. If a stage is unchanged for 45 seconds the
 display alternates between the stage and recovery advice while frames still
 advance. A blocked rendering thread cannot animate this notice.
 
+For a report of a package with no signature, verify the downloaded bytes against
+the release checksum and use `apksigner verify --verbose` from Android Build Tools.
+A JAR signature check alone cannot verify APK v2 or v3. Check launch and scene
+entry separately. For graphics reports record the active 3D size in Settings,
+tier, dynamic resolution state and orientation after the title has loaded.
+
+The Godot 4.7 non-Gradle template encodes the optional Vulkan features' boolean
+and version as strings. Older `aapt dump badging` fails on this manifest and
+`aapt2` can list both features as mandatory. Before signing, the build uses
+`manifest_features.py` and the system `zip` command to restore the boolean and
+integer types. It preserves the declared values, OpenGL ES requirement, and
+permissions. The signed output must pass both readers when available.
+This is a package metadata check. Use `apksigner` separately for signatures.
+
 ## Building the preview on macOS
 
 1. Prepare the normal shared client assets, including the map bake, world, imported resources, and generated data. Install the official Godot 4.7.2 Android release template alongside the other export templates. Use JDK 21, Python 3, OpenSSL, Android platform-tools and build-tools 36.0.0.
