@@ -16,8 +16,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
 const optv = (n) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : null; };
 const IDS = (optv('only') || 'apprentice,elaina,swim_a,swim_b').split(',');
@@ -28,7 +29,8 @@ const OUTDIR = path.join(ROOT, 'assets/textures/ui');
 const H = 640, ASPECT = 0.6;              // picture size (px): the card plate shows it with object-fit: contain
 
 if (!args.includes('--no-shoot')) {
-  execFileSync('node', [path.join(ROOT, 'tools/play.mjs'), '--name', 'wardrobe_pics', '--script', path.join(ROOT, 'tools/costume/wardrobe-pics.shot.js'),
+  execFileSync(process.execPath, [path.join(ROOT, 'tools/play.mjs'), '--name', 'wardrobe_pics', '--script', path.join(ROOT, 'tools/costume/wardrobe-pics.shot.js'),
+    ...(IDS.length === 1 && IDS[0] === 'voile' ? ['--systems', 'fx,ui,physics,sky,player'] : []),
     '--size', '1920x1080', '--quality', 'high', '--timeout', '240', '--params', `dynres=0&outfit=${IDS[0]}&ids=${IDS.join(',')}`], { cwd: ROOT, stdio: 'inherit' });
 }
 
@@ -49,6 +51,7 @@ for (const id of IDS) {
     rgba[p * 4 + 3] = Math.round(a * 255);
     if (a > 0.25) { const x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
+  if (x1 <= x0 || y1 <= y0 || y0 === 0 || y1 === h - 1) throw Error('Invalid wardrobe cutout: ' + id);
   cuts.push({ id, rgba, w, h, box: [x0, y0, x1, y1] });
 }
 // one frame for all four (same scale, feet on the same line): the tallest figure fills the height

@@ -116,7 +116,15 @@ export function createSave(G) {
     disabled: false,
     exists() { try { return !!store && !!store.getItem(SAVE_KEY); } catch (e) { return false; } },
     /** Peek at the stored save without loading it (for the title screen). null if none. */
-    peek() { try { return store ? JSON.parse(store.getItem(SAVE_KEY)) : null; } catch (e) { return null; } },
+    peek() {
+      try {
+        const state = store ? JSON.parse(store.getItem(SAVE_KEY)) : null;
+        // Resolve the retired dress before preload and load, including the choice set aside for episode three.
+        if (state?.outfit === 'nightgown') state.outfit = 'voile';
+        if (state?.story?.ownOutfit === 'nightgown') state.story.ownOutfit = 'voile';
+        return state;
+      } catch (e) { return null; }
+    },
     /** Replace G.state with a fresh game. */
     reset() { G.state = defaultState(); G.world?.restoreSpellScars?.([]); G.world?.setTrialLake?.(false); return G.state; },
     /** Load the stored save into G.state. Returns false if there is none / it is corrupt. */

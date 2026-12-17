@@ -1255,8 +1255,11 @@ const GOHEI_IDLE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.812, -0
 function placeGohei(dt) {
   const go = P.gohei; if (!go) return;
   // the clip decides: 'hide' (both hands open / on the broom handle) tucks the wand away, 'hold' grips it as authored
-  // in a conversation the wand is tucked away (both hands act); otherwise the clip decides
-  const mode = G.dialogue?.active && P.state === 'ground' ? 'hide' : S.rig.goheiMode();
+  // The voile idle opens both hands. An explicit grip (casting etc.) always supersedes it.
+  const requested = S.rig.goheiMode();
+  const freeHands = S.rig.info?.voileDrape && !requested && (P.speed || 0) < .4 &&
+    (S.rig.current === 'idle' || S.rig.current === 'move');
+  const mode = (G.dialogue?.active || freeHands) && P.state === 'ground' ? 'hide' : requested;
   const hs = S.goheiS = damp(S.goheiS ?? 1, mode === 'hide' ? 0 : 1, mode === 'hide' ? 22 : 14, dt);
   go.visible = hs > 0.04;
   go.scale.setScalar(Math.max(0.04, hs));

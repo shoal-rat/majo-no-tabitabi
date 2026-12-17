@@ -368,8 +368,8 @@ node tools/costume/wardrobe-build.mjs --rebuild-hair --install
 node tools/costume/wardrobe-pics.mjs
 ```
 
-## Wardrobe (journey) — Elaina's four outfits (2026-11-22)
-Pause scroll → 「衣装」 (tab between 「行囊」 (Pack) and 「设置」 (Settings); touch: tap the tab, tap a card). Four cards, each with her painted picture,
+## Wardrobe (journey) — Elaina's five outfits in the source game
+Pause scroll → 「衣装」 (tab between 「行囊」 (Pack) and 「设置」 (Settings); touch: tap the tab, tap a card). Five cards, each with a picture,
 name and a two-line description; the worn card is sealed 「着」 (Worn).
 
 | id | zh-CN | manifest model | file | built by | picture | the player may pick it |
@@ -378,9 +378,10 @@ name and a two-line description; the worn card is sealed 「着」 (Worn).
 | `elaina` | 魔女服 (witch's robe) | `char_elaina` (preload) | `models/journey/elaina.glb` | `tools/journey/build-cast.mjs --only elaina` | `ui_outfit_elaina` | from `majo_named` |
 | `swim_a` | 潮祭水着 | `char_elaina_swim_a` (preload false) | `models/journey/elaina_swim_a.glb` | `tools/journey/swimwear.mjs` | `ui_outfit_swim_a` | from `majo_finished` |
 | `swim_b` | 暮海水着 | `char_elaina_swim_b` (preload false) | `models/journey/elaina_swim_b.glb` | `tools/journey/swimwear.mjs` | `ui_outfit_swim_b` | from `majo_finished` |
+| `voile` | 睡衣 | `char_elaina_voile` (preload false) | `models/journey/elaina_nightgown_mmd_game.glb` | `tools/costume/voile-dress.mjs --game --install` | `ui_outfit_voile` | from `majo_finished` |
 
 **Who chooses (owner's decisions, keep them).** Elaina is 14–15 in episode one and a grown travelling witch after the
-three-year skip, so the swimsuits open only after both episodes (`majo_finished`, the free travel after the credits).
+three-year skip, so the swimsuits and the voile nightdress unlock after episode two (`majo_finished`).
 `src/data/outfits.js`:
 - `storyOutfit(state)`: `'apprentice'` before her naming, `'elaina'` from `majo_named`, `null` once `majo_finished`;
   `'elaina'` again while episode three (`flowers`, after `majo_finished`) is active (2026-12). A save that finished
@@ -397,7 +398,8 @@ three-year skip, so the swimsuits open only after both episodes (`majo_finished`
   So in episode two the player may switch between 日常服 and 魔女服 while travelling, the story puts her back in the witch's
   clothes for its scenes, and a reload starts in the witch's clothes (the page says so in a note under the cards).
 - Old saves: the field `outfit` exists since the first release (default `'apprentice'`), and the old code always stored
-  `'elaina'` from her naming on, so every existing save loads exactly as before.
+  `'elaina'` from her naming on. When a save is read, `save.peek()` maps the retired `nightgown` to `voile` in both
+  `outfit` and `story.ownOutfit`. The usual story and unlock rules still apply.
 
 **The swimsuits** (`tools/journey/swimwear.mjs [--only a,b] [--no-install]`, ~1 s). Source: the original engine's swim files
 `assets/models/chars/char_akari_swim_{a,b}.glb` (docs/api/heroine-swim-*.md describe their build; the A doc predates the
@@ -416,6 +418,25 @@ row, `secondaryChains` + `springDefaults` from the source row (hair chains ident
 ruffle chains the suit's own), `preload: false` (loaded on demand when picked; the old model stays on screen meanwhile).
 Size: A 75 871 tris / 4.3 MB, B 70 118 tris / 3.9 MB.
 
+**Voile nightdress in the source game.** This high-resolution MMD model is the only nightdress.
+Only the generator needs the project inputs `.tmp/mmd/elaina_mmd_baked.glb` and `.tmp/ref-nightgown.jpg`
+(the supplied three-view sheet). Rebuild the installed GLB and its in-game card from the root.
+
+```sh
+node tools/costume/voile-dress.mjs --game --install
+node tools/costume/wardrobe-pics.mjs --only voile
+```
+
+- `voile-fabric.mjs` samples shading from the drawing's unobstructed cloth panels. The straps, gathered bodice,
+  high sash, bow, opaque slip and two rolled hems belong to the animated mesh. `voile-finish.mjs` supplies highlights.
+- `voile-motion.mjs` fits the 109 embedded actions to the MMD joints. Omit `clipsFrom` for this model. Its relaxed
+  idle puts the wand away. The original grip is available for spell actions.
+- The manifest flag `voileDrape` enables `src/actors/voile-drape.js` after leg IK. Eight controls follow a split
+  stride or a seated pose. The two translucent layers write depth from inside out to keep ground occlusion off
+  the hem. The painted light follows the sky. Mobile releases the unused model when no rig holds it.
+- Use `tools/acceptance/voile.js` for unlock, swap, touch, stride and flight checks. `tools/acceptance/voile-views.js`
+  checks the posed vertices against the 720-line drawing and captures all three views. See each script's header.
+
 **Everywhere.** `HEROINE_ASSETS` (outfits.js) makes every outfit a heroine rig: `rig.js` (landing-knee fit, flight dynamics)
 and `core/assets.js` (`bindFlightCloth`: skirt, beach shirt, cord, neckline / waist ruffles already have flight-cloth rules in
 `actors/flight-cloth.js`). Brooch / hats: `setJourneyAccessories` scales the joint `Journey_Brooch`, which only `elaina.glb`
@@ -427,7 +448,7 @@ dialogue in swim_b (`wardrobe-8`), the page in its three states with click / key
 (`wardrobe-7`), save → reload in a throwaway profile (`wardrobe-save-*` / `wardrobe-load-*`: after `majo_finished` swim_b
 comes back with no swap; in episode two a saved 日常服 loads as 魔女服).
 
-**Pictures** (painted since 2026-11-25). The four cards `ui_outfit_<id>` (384×640 WebP with alpha) are full-figure 2D
+**Pictures** (painted since 2026-11-25). The four original cards `ui_outfit_<id>` (384×640 WebP with alpha) are full-figure 2D
 paintings made with the Codex CLI image tool, keyed off a #00FF00 ground. The style matches the dialogue portraits: the
 `elaina_elaina` portrait is the style anchor, and the recipe is in `docs/api/ui.md` "Dialogue portraits".
 - **Reference**: `node tools/costume/wardrobe-pics.mjs` (default ids `apprentice,elaina,swim_a,swim_b`; ~1 min) renders her
@@ -439,10 +460,9 @@ paintings made with the Codex CLI image tool, keyed off a #00FF00 ground. The st
   right, the wand in her right hand).
 - `ui_outfit_miko.webp` (the old heroine's picture) is no longer referenced.
 
-**The page** (`src/ui/wardrobe.js`, strings `src/locales/zh-CN/ui.wardrobe.js`): 4 columns; a card the player may not pick yet
+**The page** (`src/ui/wardrobe.js`, strings `src/locales/zh-CN/ui.wardrobe.js`): the five cards fit on one row on desktop and scroll horizontally on compact screens. A card the player may not pick yet
 (and is not wearing) shows no picture — the robe-stand pictogram, a lock and when it opens (`ui.wardrobe.lock.<flag>`);
 tapping it shakes the card. On touch the line under the selected card reads 「轻触换上」 (Tap to put on) instead of the Enter key.
 
-**A fifth outfit**: a model on the same skeleton (+ manifest row with chains), a row in `OUTFITS` (with `unlock`), the
-strings in `ui.wardrobe.js`, a pictogram in `icons.js`, a `WASH` colour in `ui/wardrobe.js`, the id in wardrobe-pics' default
-list (for its reference render) and a painted card (see "Pictures"); five cards need `.wd-grid` columns changed.
+**Adding an outfit.** Provide a compatible model and manifest row, an entry in `OUTFITS` with the unlock flag,
+locale strings, an icon, a `WASH` colour and a picture. The desktop row scrolls beyond five entries. Compact screens scroll beyond four.

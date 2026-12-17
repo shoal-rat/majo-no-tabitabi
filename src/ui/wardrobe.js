@@ -1,9 +1,9 @@
-// 衣装 — the wardrobe page of the pause grimoire (src/ui/menu.js). Elaina's four outfits (src/data/outfits.js) as cards: a
+// 衣装 — the wardrobe page of the pause grimoire (src/ui/menu.js). Elaina's outfits (src/data/outfits.js) as cards: a
 // painted picture of her in the outfit (rendered once from the game, cut out: tools/costume/wardrobe-pics.mjs, manifest ids
 // ui_outfit_<id>) on a softly lit plate in an arched brass frame (wine for the worn one), the name, a line or two of
 // description, the worn one sealed. Without its picture a card shows the outfit's pictogram instead.
 // An outfit the player may not pick yet (outfits.js `unlock`: her everyday and witch clothes from her naming, the two
-// swimsuits after both episodes) shows no picture: a folded-away card with its name and when it opens. While episode two is
+// swimsuits and the voile nightdress after both episodes) shows no picture: a folded-away card with its name and when it opens. While episode two is
 // running a note says the story dresses her for its own scenes (story.js syncOutfit).
 // Choosing one changes her at once behind the scroll (G.player.setOutfit; the world is paused, so the change is already
 // done when the scroll closes). Input like the other pages: ← → (stick / d-pad) move, confirm wears, the mouse hovers and
@@ -60,14 +60,14 @@ addCss(`
 .wd-card.worn .wd-go { opacity: 0; }
 .wd-card.busy .wd-go { opacity: 1; color: var(--wine); }
 .wd-note { position: absolute; left: 0; right: 0; bottom: 4u; text-align: center; font: 400 13u/1.4 var(--fb); color: var(--ink3); letter-spacing: .08em; }
-/* more than four outfits: the same tall cards at a fixed width in one row that scrolls sideways (wheel, keys, a finger);
-   the fifth card peeks in at the edge so the row reads as one that goes on */
-.wd-wrap.many .wd-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 20u - 54u) / 4.35); overflow-x: auto; overflow-y: hidden;
+/* Fit the five cards across the desktop page. Compact screens and longer rows scroll sideways. */
+.wd-wrap.many .wd-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 72u) / 5); overflow-x: auto; overflow-y: hidden;
   padding-bottom: 10u; pointer-events: auto; touch-action: pan-x; overscroll-behavior: contain; scroll-snap-type: x proximity; scroll-padding: 0 10u;
   scrollbar-width: thin; scrollbar-color: rgba(122,92,46,.4) transparent; }
 .wd-wrap.many .wd-grid::-webkit-scrollbar { height: 5u; }
 .wd-wrap.many .wd-grid::-webkit-scrollbar-thumb { background: rgba(122,92,46,.38); border-radius: 3u; }
 .wd-wrap.many .wd-card { scroll-snap-align: start; }
+.mv-ui:not(.compact) .wd-wrap.many .wd-desc { font-size: 11.5u; letter-spacing: 0; max-width: calc(100% + 14u); margin-inline: -7u; text-wrap: balance; }
 .mv-ui.compact .wd-wrap.many .wd-grid { grid-auto-columns: calc((100% - 8u - 30u) / 3.4); }
 .mv-ui.compact .wd-grid { gap: 10u; padding: 2u 4u 0; }
 .mv-ui.compact .wd-pic { min-height: 80u; }
@@ -80,6 +80,7 @@ const WASH = {
   elaina: ['rgba(208,192,224,.55)', 'rgba(140,120,168,.6)'],
   swim_a: ['rgba(182,214,228,.55)', 'rgba(128,176,204,.6)'],
   swim_b: ['rgba(190,176,222,.55)', 'rgba(108,94,158,.6)'],
+  voile: ['rgba(209,197,233,.66)', 'rgba(128,114,169,.72)'],
 };
 const picUrl = (o) => { const f = o.pic && G.assets?.info?.(o.pic)?.file; return f ? 'assets/' + f : null; };
 

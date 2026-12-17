@@ -223,7 +223,7 @@ export function createAssets(G) {
   const holds = new Map(), idleSince = new Map();
   const peopleSize = new Map();   // phones: id -> bytes a person's model holds (geometry + cel arrays + decoded images; membudget.js)
   let sweeper = 0;
-  const releasable = (id) => id.startsWith('char_') && !!manifest[id]?.clipsFrom;   // people (the animation files stay)
+  const releasable = (id) => HEROINE_ASSETS.has(id) || (id.startsWith('char_') && !!manifest[id]?.clipsFrom);   // people (the animation files stay)
   function stat(id) {
     let s = st.get(id);
     if (!s) st.set(id, (s = { id, prio: PRIO.now, seq: 0, go: null, got: 0, size: SIZES[id] || 0, tries: NET.tries, retrying: false, fails: 0, failedAt: 0, small: false }));
@@ -436,6 +436,12 @@ export function createAssets(G) {
       if (!o.isMesh) return;
       const conv = (m) => {
         if (!m || m.isMeshBasicMaterial || m.isCelMaterial) return m;
+        // Opt out of the toon conversion for a material that explicitly asks for it.
+        // A translucent voile dress renders near-black under the cel shader (its own
+        // alpha/shade handling), while the plain glTF PBR material reads correctly.
+        // Only materials carrying extras.skipCel take this path — every other asset is
+        // converted exactly as before.
+        if (m.userData?.skipCel) return m;
         if (seen.has(m)) return seen.get(m);
         const n = m.name || '';
         const extra = { headC, sph: character && !m.userData?.authoredFaceNormals ? 0.85 : 0 };
