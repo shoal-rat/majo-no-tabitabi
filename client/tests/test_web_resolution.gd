@@ -50,6 +50,32 @@ func run(t) -> void:
 	t.eq(_feed(phone, 15, 20), 0, "no redundant resizes at the floor")
 	t.eq(phone.resize(Vector2i.ZERO, true), Vector2i.ONE, "minimized canvas never empty")
 	_phone(t)
+	_android_size(t)
+
+
+func _android_size(t) -> void:
+	var phone := preload("res://systems/save/handheld.gd")
+	var screen := Vector2(2780, 1264)
+	for tier in ["low", "med", "high"]:
+		var a = Scale.new()
+		a.set_cap(30)
+		var full: Vector2i = phone.render_size(screen, tier)
+		var portrait: Vector2i = a.resize(phone.render_size(Vector2(screen.y, screen.x), tier), true)
+		var rotated: Vector2i = a.resize(full, true)
+		print("  Android %s portrait %s -> landscape %s / %s" % [tier, portrait, rotated, full])
+		t.eq(rotated, full, "a transient portrait surface must not spend the landscape pixel budget")
+		a.resize(Vector2i(320, 148), true)
+		t.eq(a.resize(full, true), full, "a temporary surface on resume is not a slow-frame measurement")
+		_feed(a, 22, 4.7)
+		var measured: float = a.scale
+		t.ok(measured < 1.0, "the Android tier still reacts to sustained load")
+		a.resize(Vector2i(full.x - 20, full.y), true)
+		t.ok(is_equal_approx(a.scale, measured), "insets keep the measured Android scale")
+		a.resize(full, true)
+		t.ok(roundi(a.minimum * full.y) >= {"low": 480, "med": 600, "high": 720}[tier], "tier-specific minimum height")
+		a.set_cap(60)
+		a.set_cap(30)
+		t.eq(a.resolution(), full, "30 Hz forgets compromises made at the higher cap")
 
 
 func _phone(t) -> void:

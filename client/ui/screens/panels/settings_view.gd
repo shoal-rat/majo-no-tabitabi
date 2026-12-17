@@ -52,7 +52,11 @@ func _init(u) -> void:
 	detail = U.label(self, "", "body", 14, T.INK2, 400, 0.04)
 	detail.position = Vector2(248, 36)
 	landscape = U.drawer(self, Rect2(), _landscape)
-	_boot_quality = str(_val("quality"))
+	_boot_quality = str(G.quality.name) if G.quality.get("mobile", false) else str(_val("quality"))
+	if G.quality.get("mobile", false):
+		var sky = G.sys("sky")
+		if sky and sky.view:
+			sky.view.size_changed.connect(_quality_note)
 	resized.connect(_layout)
 	render()
 
@@ -86,6 +90,10 @@ func _sections() -> Array:
 	if ui.touch != null:
 		secs[1].rows = secs[1].rows.filter(func(row): return row.k != "sens")
 		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync"])
+		if G.quality.get("mobile", false):
+			secs[2].rows[0].label = "android.quality"
+			secs[2].rows[0].opts = _opts(_tiers(), "android.tier.")
+			secs[2].rows.insert(1, tog.call("androidAdaptive", "android.adaptive"))
 		secs[2].rows.append(tog.call("android60", "android.fps"))
 		secs.append({"head": "ui.touch.set.head", "rows": [
 			_slider("touchSize", "ui.touch.set.size", 0.8, 1.15, 0.05, pct),
@@ -521,12 +529,25 @@ func paint() -> void:
 			_:
 				_paint_opts(d)
 		d.bg.queue_redraw()
-	if _note:
-		_note.text = G.t("ui.settings.qualityNote") if str(ui.settings.get_value("quality")) != _boot_quality else ""
+	_quality_note()
 	if _built and size.x > 0:
 		for d in defs:
 			if d.type == "key":
 				_place_row(d, d.node.position, d.node.size.x)
+
+
+func _quality_note() -> void:
+	if not is_instance_valid(_note):
+		return
+	var changed := str(ui.settings.get_value("quality")) != _boot_quality
+	if G.quality.get("mobile", false):
+		var sky = G.sys("sky")
+		if sky and sky.view:
+			var px: Vector2i = sky.view.size
+			_note.add_theme_color_override("font_color", T.WINE if changed else T.INK2)
+			_note.text = G.t("android.resolution", {"w": px.x, "h": px.y}) + ("　" + G.t("android.restart") if changed else "")
+			return
+	_note.text = G.t("ui.settings.qualityNote") if changed else ""
 
 
 func _paint_opts(d: Dictionary) -> void:

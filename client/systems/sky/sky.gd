@@ -331,7 +331,9 @@ func prepare_view() -> void:
 
 func _mobile_cap(settings) -> void:
 	if settings is Dictionary:
-		_frame_size.set_cap(60 if settings.get("android60", false) else 30)
+		_frame_size.set_cap(60 if settings.get("android60", false) else 30, settings.get("androidAdaptive", true))
+		if _frame_size.extent != Vector2i.ONE and view.size != _frame_size.resolution():
+			view.size = _frame_size.resolution()
 
 
 ## The view renders at the root's real pixel size (its render target), not the UI's stretched 1280×720 canvas size.

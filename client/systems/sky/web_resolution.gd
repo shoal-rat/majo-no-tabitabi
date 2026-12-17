@@ -17,6 +17,7 @@ var _trial := 0.0
 var _worst := 0.0
 var _touch := false
 var _cap := 0
+var _adaptive := true
 var _before_cost := 0.0
 var _before_scale := 1.0
 var _flat := 0.0
@@ -24,10 +25,14 @@ var _flat := 0.0
 
 ## Native Android already supplies the tier's ceiling as the extent.
 ## The player can change the frame cap without a restart.
-func set_cap(fps: int) -> void:
-	if fps == _cap:
+func set_cap(fps: int, adaptive := true) -> void:
+	if fps == _cap and adaptive == _adaptive:
 		return
+	# A previous 60 Hz workload says little about available detail at 30.
+	if not adaptive or (_cap == 60 and fps == 30):
+		scale = 1.0
 	_cap = fps
+	_adaptive = adaptive
 	_retry = 0.0
 	reset()
 
@@ -39,12 +44,18 @@ func resize(size: Vector2i, touch: bool) -> Vector2i:
 		var first := extent == Vector2i.ONE
 		var budget := 950000.0 if touch else 2100000.0
 		var area := float(target.x) * target.y
-		var current := (area if _cap > 0 else budget) if first else scale * scale * extent.x * extent.y
+		var current := budget if first else scale * scale * extent.x * extent.y
 		extent = target
-		# Keep at least a 480p equivalent on small screens. Preserve the
-		# measured pixel budget over rotation and live window resizes.
-		minimum = clampf(sqrt((360000.0 if touch else 480000.0) / area), 0.54, 1.0)
-		scale = clampf(sqrt(current / area), minimum, 1.0)
+		if _cap > 0:
+			# Android already supplies a tier-limited viewport. Small launch/resume
+			# surfaces are not measurements of GPU performance. Keep the measured
+			# fraction, not the previous area. Floors at full size are 480/600/720.
+			minimum = clampf(480.0 / target.y, 2.0 / 3.0, 1.0)
+			scale = clampf(scale, minimum, 1.0)
+		else:
+			# Browser rotations preserve measured work, including the initial DPR budget.
+			minimum = clampf(sqrt((360000.0 if touch else 480000.0) / area), 0.54, 1.0)
+			scale = clampf(sqrt(current / area), minimum, 1.0)
 		_retry = 0.0
 		reset()
 	return resolution()
@@ -80,7 +91,7 @@ func _change(next: float) -> bool:
 ## Return true only on an actual step. Do not feed load screens, pause time
 ## or a tab's first frame after suspension into the cost estimator.
 func sample(seconds: float) -> bool:
-	if seconds <= 0.0:
+	if not _adaptive or seconds <= 0.0:
 		return false
 	if seconds > 0.75:
 		reset()

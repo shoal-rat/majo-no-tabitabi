@@ -92,6 +92,16 @@ func run(runner) -> void:
 		sky._measure_draw(1.0 / 22.0)
 	t.ok(sky.view.size.x < 1280 and sky.view.size == adaptive.resolution(), "the actual 3D viewport steps down")
 	t.eq(_at(pad.buttons.attack), layout, "the touch control keeps its window coordinates")
+	t.ok(ui.settings.all().get("androidAdaptive", false), "automatic resolution enabled on a fresh install")
+	ui.settings.set_value("androidAdaptive", false)
+	t.eq(sky.view.size, Vector2i(1280, 720), "pinning the tier immediately restores its ceiling")
+	for i in 170:
+		sky._measure_draw(1.0 / 22.0)
+	t.eq(sky.view.size, Vector2i(1280, 720), "a manual resolution choice survives slow frames")
+	ui.settings.set_value("androidAdaptive", true)
+	for i in 107:
+		sky._measure_draw(1.0 / 22.0)
+	t.ok(sky.view.size.x < 1280, "dynamic resolution can be re-enabled without restarting")
 	adaptive.resize(extent, true)
 	adaptive.scale = float(surface.x) / extent.x
 	adaptive.reset()
@@ -223,6 +233,21 @@ func run(runner) -> void:
 	ui.open_menu("settings")
 	await t.frames(20)
 	var page = ui.scr("menu")._settings_view
+	var picture: int = page.index_of("quality")
+	t.ok(picture >= 0 and page.index_of("androidAdaptive") == picture + 1, "resolution control stays beside the tier")
+	if picture >= 0:
+		var quality = page.defs[picture]
+		t.eq(quality.vals, ["low", "med", "high"], "three distinct Android tiers")
+		t.eq(quality.opt_nodes[2].get_node("l").text, g.t("android.tier.high"), "high quality is distinct from vivid colour")
+		var active_size: Vector2i = sky.view.size
+		t.eq(page._note.text, g.t("android.resolution", {"w": active_size.x, "h": active_size.y}), "reports live scene pixels")
+		# Headless window textures can start at the renderer's minimum size.
+		var enlarged := active_size + Vector2i(88, 42)
+		sky.view.size = enlarged
+		await t.frames(2)
+		t.eq(sky.view.size, enlarged, "the test surface really changed size")
+		t.eq(page._note.text, g.t("android.resolution", {"w": enlarged.x, "h": enlarged.y}), "surface changes update the open picture sheet")
+		sky.view.size = active_size
 	var practice: int = page.index_of("_range")
 	t.ok(practice >= 0 and page.index_of("_hand") < 0, "mobile practice has no camera switch")
 	if practice >= 0:

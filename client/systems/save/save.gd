@@ -112,6 +112,7 @@ static func default_settings() -> Dictionary:
 		"touchSens": 1.0, "keep1080": false}
 	if preload("res://systems/save/handheld.gd").enabled():
 		out["android60"] = false
+		out["androidAdaptive"] = true
 		out["quality"] = "low"
 	out.merge(preload("res://systems/input/trackpad.gd").DEFAULTS)
 	for k in DESKTOP_SETTINGS:
