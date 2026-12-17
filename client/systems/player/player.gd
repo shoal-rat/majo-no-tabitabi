@@ -417,6 +417,9 @@ func rain_at(_p: Vector3) -> float:
 
 ## A physics ray against the world (the player's own capsule excluded). inside = report a start point inside a shape.
 func ray(from: Vector3, to: Vector3, inside: bool = false) -> Dictionary:
+	# Weather can ask about overhead cover during the paced title, before setup has built a body.
+	if not is_instance_valid(body) or not body.is_inside_tree():
+		return {}
 	_rq.from = from
 	_rq.to = to
 	_rq.hit_from_inside = inside

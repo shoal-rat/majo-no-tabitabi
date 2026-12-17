@@ -38,6 +38,10 @@ var load_tx: Label
 var load_fill: Control
 var load_frac := 0.0
 var _stage_text := ""
+var _progress_at := 0
+var _slow_hint := false
+var _entering := false
+const STALL_MS := 45000
 var open := false
 var world_ready := true
 var queued := ""
@@ -304,6 +308,9 @@ func show_title(opts: Dictionary = {}) -> String:
 		return await _w.done
 	open = true
 	busy = false
+	_entering = false
+	_slow_hint = false
+	_progress_at = Time.get_ticks_msec()
 	queued = ""
 	_has_save = bool(opts.get("has_save", false))
 	var info = opts.get("save_info", {})
@@ -366,7 +373,9 @@ func _paint_ready() -> void:
 
 
 func _label_progress() -> void:
-	if queued.is_empty():
+	if _slow_hint:
+		load_tx.text = G.t("client.title.stalled", {"n": roundi(load_frac * 100.0)})
+	elif queued.is_empty():
 		load_tx.text = _stage_text
 	else:
 		load_tx.text = G.t("client.title.queued", {"pick": G.t("ui.title." + queued), "stage": _stage_text})
@@ -379,10 +388,14 @@ func progress(p) -> void:
 	var tx := str(p.get("text", ""))
 	if tx == "" and p.has("got") and p.has("total"):
 		tx = G.t("core.boot.bytes", {"got": "%.1f" % float(p.got), "total": "%.1f" % float(p.total)})
-	if tx != "":
+	var frac := clampf(float(p.get("frac", load_frac)), 0.0, 1.0)
+	if (not tx.is_empty() and tx != _stage_text) or not is_equal_approx(frac, load_frac):
+		_progress_at = Time.get_ticks_msec()
+		_slow_hint = false
+	if not tx.is_empty():
 		_stage_text = tx
-		_label_progress()
-	load_frac = clampf(float(p.get("frac", load_frac)), 0.0, 1.0)
+	load_frac = frac
+	_label_progress()
 	load_fill.queue_redraw()
 
 
@@ -409,6 +422,13 @@ func _refresh_update() -> void:
 
 func _update(rdt: float) -> void:
 	_t += rdt
+	if load_box and load_box.visible:
+		# Alternate with the actual stage. A repeated heartbeat is not progress.
+		var idle := Time.get_ticks_msec() - _progress_at
+		var slow := idle >= STALL_MS and (idle - STALL_MS) % 10000 < 5000
+		if _slow_hint != slow:
+			_slow_hint = slow
+			_label_progress()
 	_update_poll -= rdt
 	if _update_poll <= 0.0:
 		_update_poll = 1.0
@@ -468,24 +488,52 @@ func _pick(id: String, from_queue := false) -> void:
 		return
 	busy = true
 	var sky = G.sys("sky")
-	if sky and G.preparing_title() and sky.view:
+	var handheld_or_web := bool(G.quality.get("mobile", false)) or OS.has_feature("web")
+	if not handheld_or_web and sky and G.preparing_title() and sky.view:
 		load_box.visible = true
 		progress({"frac": 0.97, "text": G.t("core.boot.waking")})
+		# A queued tap can run before _process. Give the meter a draw before synchronous work.
+		await get_tree().process_frame
 		await get_tree().process_frame
 		sky.prepare_view()
 		await get_tree().process_frame
+	# Avoid compiling the entire outdoor title camera before the save has placed
+	# the player and selected the room. Draw the real scene behind the opaque title.
+	if handheld_or_web:
+		_entering = true
+		load_box.visible = true
+		progress({"frac": 0.99, "text": G.t("client.title.entering")})
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_w.done.emit(id)
+		ui.title_chosen.emit(id)
+		return
 	var tw := R.create_tween()
 	tw.tween_property(R, "modulate:a", 0.0, 0.55)
 	ui.pop_modal(_modal)
 	await ui.fade(1.0, 0.55, Color("#07060e"))
+	_dispose()
+	_w.done.emit(id)
+	ui.title_chosen.emit(id)
+
+
+func journey_ready() -> void:
+	if not _entering:
+		return
+	_entering = false
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	ui.pop_modal(_modal)
+	_dispose()
+
+
+func _dispose() -> void:
 	R.queue_free()
 	R = null
 	load_box = null
 	load_tx = null
 	visible = false
 	open = false
-	_w.done.emit(id)
-	ui.title_chosen.emit(id)
 
 
 func _sfx(name: String, vol := 1.0) -> void:

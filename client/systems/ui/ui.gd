@@ -75,7 +75,7 @@ func setup() -> void:
 	_on_resize()
 	G.on("region:enter", _on_region_enter)
 	G.on("save:done", func(_p): if G.mode == "play" and screens.has("stage"): screens.stage.saved())
-	G.on("game:start", func(_p): if screens.has("stage") and screens.stage.fade_alpha > 0.0: fade(0.0, 1.2))
+	G.on("game:start", _journey_ready)
 	G.on("boot:progress", func(p): boot_progress(p))
 	if G.params.has("ui-gallery"):
 		var gal = load("res://ui/gallery/gallery.gd").new()
@@ -404,6 +404,13 @@ func relabel() -> void:
 	for m in modals:
 		if m.has("relabel") and m.relabel.is_valid():
 			m.relabel.call()
+
+
+func _journey_ready(_event) -> void:
+	if screens.has("title"):
+		screens.title.journey_ready()
+	if screens.has("stage") and screens.stage.fade_alpha > 0.0:
+		fade(0.0, 1.2)
 
 
 func _on_region_enter(e) -> void:

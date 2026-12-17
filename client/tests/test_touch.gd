@@ -295,6 +295,10 @@ func run(runner) -> void:
 	t.eq(r.id, "", "early double tap cannot start before the scene is ready")
 	t.ok(title.queued == "new" and title.load_box.visible and title.load_tx.text.contains(g.t("ui.title.new")),
 		"show the queued choice alongside the current loading phase")
+	title._progress_at -= title.STALL_MS
+	ui.boot_progress({"frac": 0.56, "text": g.t("core.boot.structures")})
+	await t.frames(2)
+	t.ok(title.load_tx.text.contains("56%"), "a stalled phase has advice even if unchanged progress is repeated")
 	ui.boot_progress({"frac": 0.91, "text": g.t("core.boot.player")})
 	t.ok(title.load_tx.text.contains(g.t("core.boot.player")) and title.load_tx.text.contains(g.t("ui.title.new")),
 		"next stage keeps the selected trip visible")
@@ -302,6 +306,10 @@ func run(runner) -> void:
 	title.set_ready()
 	await t.frames(70)
 	t.eq(r.id, "new", "the queued tap starts one journey after loading")
+	t.ok(title.visible and title.busy and title.load_box.visible and ui.screens.stage.fade_alpha == 0.0,
+		"keep a visible loading stage instead of a black overlay during the handoff")
+	ui._journey_ready({})
+	t.ok(not title.visible and ui.top_modal() == null, "the first game frame releases the busy title and its input")
 
 
 ## An unflown ring behind the camera must keep a separate, readable cue even

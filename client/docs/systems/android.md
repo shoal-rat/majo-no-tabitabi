@@ -57,6 +57,11 @@ Interactive startup first paints the loading artwork while registering systems.
 It can accept a choice on the title while the world is loading. A second tap
 on that same choice is ignored. The title confirms the selected journey while
 showing the current scene stage. Entering settings cancels a queued choice.
+Android and Web keep the title and a drawing notice visible until the selected
+scene has rendered its first frame. This avoids preparing the exterior view
+before restoring a saved room. If a stage is unchanged for 45 seconds the
+display alternates between the stage and recovery advice while frames still
+advance. A blocked rendering thread cannot animate this notice.
 
 ## Building the preview on macOS
 
