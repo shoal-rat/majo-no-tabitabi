@@ -214,7 +214,7 @@ func run(t) -> void:
 	g.params["broom"] = true
 	var origin: Vector3 = p.use_arena()
 	p.teleport(origin + Vector3(0, 1, 0))
-	for id in ["apprentice", "swim_a", "swim_b", "elaina"]:
+	for id in ["apprentice", "swim_a", "swim_b", "voile", "elaina"]:
 		combat.in_combat = false
 		var change: bool = id == "elaina"
 		var standing := 0.0

@@ -7,7 +7,7 @@ const STEP := 0.00035
 const Household := preload("res://actors/household_face.gd")
 # Width, cheek drop and depth of the original cast edits. See
 # tools/journey/build-cast.mjs. Their body mesh retained the base skull.
-const TRAVELLER := ["char_elaina", "char_elaina_apprentice", "char_elaina_swim_a", "char_elaina_swim_b"]
+const TRAVELLER := ["char_elaina", "char_elaina_apprentice", "char_elaina_swim_a", "char_elaina_swim_b", "char_elaina_voile"]
 const NECK := {
 	"char_fran": Vector3(-0.032, -0.0035, 0), "char_saya": Vector3(0.045, 0, 0),
 	"char_elaina_mother": Vector3(0.025, 0, 0), "char_innkeeper": Vector3(0.084, 0, 0.004),

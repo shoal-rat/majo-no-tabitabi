@@ -79,9 +79,9 @@ func run(t) -> void:
 	var g = t.root.get_node("G")
 	var high: bool = g.quality.get("name") != "low"
 	var n := 0
-	for id in ["elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "fran", "innkeeper"]:
+	for id in ["elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "elaina_voile", "fran", "innkeeper"]:
 		n += _one(t, "char_" + id, "journey/" + id + ".glb", high)
 	n += _one(t, "char_villager_c", "chars/char_villager_c.glb", high)
-	t.eq(n, 156, "representative surfaces across outfits, companions and opponents")
-	t.eq(Sheet._index.size(), 19, "production creases")
+	t.eq(n, 167, "representative surfaces across outfits, companions and opponents")
+	t.eq(Sheet._index.size(), 20, "production creases")
 	t.ok(Sheet._data.size() < 220 * 1024, "one byte per shaded vertex")

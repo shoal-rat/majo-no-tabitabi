@@ -9,7 +9,7 @@ extends RefCounted
 
 const LIB_HIPS := 0.887
 const LIB_FILES := ["res://assets/web/models/chars/anim_ual.glb", "res://assets/web/models/chars/anim_miko.glb"]
-const HEROINE := ["char_elaina_apprentice", "char_elaina", "char_elaina_swim_a", "char_elaina_swim_b"]
+const HEROINE := ["char_elaina_apprentice", "char_elaina", "char_elaina_swim_a", "char_elaina_swim_b", "char_elaina_voile"]
 ## Bones of the upper-body layer (web clips.js UPPER_BONE).
 static var UPPER := RegEx.create_from_string("Spine|Chest|Neck|Head|Shoulder|Arm|Hand|Thumb|Index|Middle|Ring|Little|Hair|Bust|Eye")
 

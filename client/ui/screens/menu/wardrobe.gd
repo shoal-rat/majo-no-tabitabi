@@ -1,7 +1,7 @@
 extends Control
 ## 衣装 — the wardrobe page (web `src/ui/wardrobe.js`): Elaina's outfits as tall cards: the painted picture
 ## (`res://assets/web/textures/ui/ui_outfit_<id>.webp`) on a softly lit plate in an arched brass frame (wine for the
-## worn one), the name, a line or two, the worn one badged 着. An outfit she may not pick yet is a folded-away card
+## worn one), the name, a short caption, the worn one badged 着. An outfit she may not pick yet is a folded-away card
 ## (pale frame, the robe-stand pictogram, a lock, when it opens). While the story dresses her a note says so.
 ## Choosing one calls the player system's set_outfit(id) (behind the paused scroll). ← → move, Enter wears.
 ## Sources: ui.providers.outfits → [{id, name, desc, pic, icon, unlock, unlocked?}] else data/gen/outfits.json + the
@@ -20,6 +20,7 @@ const WASH := {
 	"elaina": [Color(208 / 255.0, 192 / 255.0, 224 / 255.0, 0.55), Color(140 / 255.0, 120 / 255.0, 168 / 255.0, 0.6)],
 	"swim_a": [Color(182 / 255.0, 214 / 255.0, 228 / 255.0, 0.55), Color(128 / 255.0, 176 / 255.0, 204 / 255.0, 0.6)],
 	"swim_b": [Color(190 / 255.0, 176 / 255.0, 222 / 255.0, 0.55), Color(108 / 255.0, 94 / 255.0, 158 / 255.0, 0.6)],
+	"voile": [Color("#d1c5e9a8"), Color("#8072a9b8")],
 }
 
 var ui
@@ -54,6 +55,11 @@ class Card extends Control:
 	var go: HBoxContainer
 	var _lift := 0.0
 	var _shake := -1.0
+	var strip: ScrollContainer
+	var _pressed := false
+	var _dragging := false
+	var _start := Vector2.ZERO
+	var _offset := 0
 
 	func _init(od: Dictionary, is_lock: bool) -> void:
 		o = od
@@ -94,10 +100,10 @@ class Card extends Control:
 		rule = U.drawer(self, Rect2(), func(ci):
 			var c := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.6)
 			D_.hline(ci, 0, ci.size.x, 0, 1.0, c, 0.5))
-		desc = U.label(self, U.t("ui.wardrobe.lock." + str(o.get("unlock", ""))) if lock else U.t(str(o.desc)), "body", 13.5, T.INK3 if lock else T.INK2, 400, 0.03, false, 1.6)
+		desc = U.label(self, U.t("ui.wardrobe.lock." + str(o.get("unlock", ""))) if lock else U.t(str(o.desc)), "body", 12.5, T.INK3 if lock else T.INK2, 400, 0.02, false, 1.38)
 		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		U.wrap(desc, TextServer.AUTOWRAP_WORD_SMART)
-		desc.max_lines_visible = 2
+		desc.max_lines_visible = 3
 		desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		# the worn badge: a night pill, the 着 seal and 穿着
 		badge = MvBox.new("", {"radius": Vector4.ONE * 14, "fill_kind": 1, "fill0": Color(18 / 255.0, 26 / 255.0, 47 / 255.0, 0.9),
@@ -117,10 +123,31 @@ class Card extends Control:
 		add_child(go)
 		mouse_entered.connect(func(): hover = true; queue_redraw(); hovered.emit())
 		mouse_exited.connect(func(): hover = false; queue_redraw())
-		gui_input.connect(func(e):
-			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-				picked.emit())
+		gui_input.connect(_point)
 		resized.connect(_lay)
+
+	# The touch controller sends mouse events to menu cards. A swipe must
+	# never equip the outfit underneath the finger when the gesture starts.
+	func _point(e: InputEvent) -> void:
+		if not (e is InputEventMouse) or not strip:
+			return
+		var point: Vector2 = get_global_transform() * e.position
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_pressed = true
+				_dragging = false
+				_start = point
+				_offset = strip.scroll_horizontal
+			else:
+				var click: bool = _pressed and not _dragging and not e.canceled and point.distance_to(_start) < 10.0
+				_pressed = false
+				if click and Rect2(Vector2.ZERO, size).has_point(e.position):
+					picked.emit()
+		elif _pressed and e is InputEventMouseMotion:
+			if point.distance_to(_start) >= 10.0:
+				_dragging = true
+			if _dragging:
+				strip.scroll_horizontal = _offset + roundi(_start.x - point.x)
 
 	func set_state(is_sel: bool, is_worn: bool, go_key: String, go_caps: Dictionary) -> void:
 		on = is_sel
@@ -185,9 +212,9 @@ class Card extends Control:
 			var k := _shake / 0.32
 			sx = -4.0 * (k / 0.25) if k < 0.25 else (lerpf(-4.0, 3.0, (k - 0.25) / 0.35) if k < 0.6 else lerpf(3.0, 0.0, (k - 0.6) / 0.4))
 		var y0 := _lift
-		# padding 12u 12u 10u: picture (flex), name (margin-top 12u), rule (7u 1u 7u), desc (2 lines, ≥ 3.2em), go (6u + 21u)
+		# padding 12u 12u 10u: picture (flex), name (margin-top 12u), rule (7u 1u 7u), desc (3 lines), go (6u + 21u)
 		var ns := nm.get_minimum_size()
-		var desc_h := maxf(13.5 * 3.2, 0.0)
+		var desc_h := 55.0
 		var tail := 12.0 + ns.y + 15.0 + desc_h + 27.0
 		var ph := maxf(110.0, size.y - 12.0 - 10.0 - tail)
 		pic.position = Vector2(12 + sx, 12 + y0)
@@ -217,7 +244,7 @@ class Card extends Control:
 		var gs := go.get_combined_minimum_size()
 		go.position = Vector2((w - gs.x) * 0.5 + sx, y + (21.0 - gs.y) * 0.5)
 		go.size = gs
-		badge.position = Vector2(w - 20 - badge.size.x + sx, 20 + y0)
+		badge.position = Vector2(w - 12 - badge.size.x + sx, 8 + y0)
 
 	func _draw() -> void:
 		var r := Rect2(Vector2(0, _lift), size)
@@ -267,6 +294,7 @@ func setup(u, m) -> void:
 	var sc := ScrollContainer.new()
 	sc.mouse_filter = Control.MOUSE_FILTER_PASS
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	add_child(sc)
 	_scroll = sc
 	row = Control.new()
@@ -321,12 +349,12 @@ func render() -> void:
 	for o in outfits:
 		var lock: bool = not _open(o) and o.id != w
 		var c := Card.new(o, lock)
+		c.strip = _scroll
 		row.add_child(c)
 		var idx := cards.size()
 		c.hovered.connect(func(): _set_sel(idx, true))
 		c.picked.connect(func(): _set_sel(idx, true); _wear(idx))
 		cards.append(c)
-	_many = cards.size() > 4
 	# episodes one to three: she may change, but the story dresses her for its own scenes (story.story_outfit(): the
 	# witch's clothes again while episode three runs)
 	var f := _flags()
@@ -351,25 +379,31 @@ func render() -> void:
 func _lay() -> void:
 	if _scroll == null:
 		return
-	# .wd-grid: inset 0 0 6u (34u with the note), padding 6u 10u 0, 4 columns, gap 18u
+	# Fit five paintings on desktop. A partial fourth card signals the
+	# horizontal strip on touch screens, with larger tap targets.
 	var bottom := 34.0 if note.text != "" else 6.0
 	_scroll.position = Vector2.ZERO
 	_scroll.size = Vector2(size.x, size.y - bottom)
-	var inner_w := size.x - 20.0
-	var cw := (inner_w - 18.0 * 3.0) / 4.0
-	if _many:
-		cw = (size.x - 20.0 - 54.0) / 4.35
-	var ch := size.y - bottom - 6.0 - (10.0 if _many else 0.0)
+	_many = cards.size() > 5 or (cards.size() > 3 and (ui.touch != null or size.x < 860.0))
+	var gap := 12.0 if cards.size() >= 5 else 18.0
+	var cols := 3.45 if _many else float(maxi(cards.size(), 1))
+	var cw := maxf(156.0, (size.x - 20.0 + gap) / cols - gap)
+	var ch := size.y - bottom - 6.0
 	for i in cards.size():
 		var c: Control = cards[i]
-		c.position = Vector2(10 + i * (cw + 18.0), 6)
+		c.position = Vector2(10 + i * (cw + gap), 6)
 		c.size = Vector2(cw, ch)
-	row.custom_minimum_size = Vector2(20 + cards.size() * (cw + 18.0) - 18.0, size.y - bottom)
+	row.custom_minimum_size = Vector2(20 + cards.size() * (cw + gap) - gap, size.y - bottom)
+	if _many and sel < cards.size():
+		U.reveal.call_deferred(_scroll, cards[sel])
+	elif not _many:
+		_scroll.scroll_horizontal = 0
 	note.position = Vector2(0, size.y - 4 - 18)
 	note.size = Vector2(size.x, 18)
 
 
 func input_changed() -> void:
+	_lay()
 	_paint()
 
 

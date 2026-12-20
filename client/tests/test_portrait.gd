@@ -6,7 +6,7 @@ const Portrait := preload("res://actors/portrait_mesh.gd")
 func run(t) -> void:
 	await t.boot()
 	var neutral := {}
-	for id in ["elaina_apprentice", "elaina", "elaina_swim_a", "elaina_swim_b", "fran"]:
+	for id in ["elaina_apprentice", "elaina", "elaina_swim_a", "elaina_swim_b", "elaina_voile", "fran"]:
 		var path := "res://assets/web/models/journey/%s.glb" % id
 		var root := (load(path) as PackedScene).instantiate()
 		var mi := root.find_child("akari_face", true, false) as MeshInstance3D

@@ -7,7 +7,7 @@ const CELLS := ActorPose.ENV_NB * ActorPose.ENV_NS
 func run(t) -> void:
 	await t.boot()
 	for path: String in ["journey/elaina", "journey/elaina_apprentice", "journey/elaina_swim_a",
-			"journey/elaina_swim_b", "journey/fran", "journey/saya", "journey/innkeeper", "chars/char_villager_c"]:
+			"journey/elaina_swim_b", "journey/elaina_voile", "journey/fran", "journey/saya", "journey/innkeeper", "chars/char_villager_c"]:
 		var id := path.get_file()
 		if not id.begins_with("char_"):
 			id = "char_" + id
@@ -41,7 +41,7 @@ func run(t) -> void:
 		t.ok(row.reach == a.pose.body_env and row.rest == a.pose.body_rest, id + " all hand distances")
 		t.ok(row.arm == a.pose.arm_r and is_equal_approx(row.cuff, a.pose.cuff_r), id + " sleeves and cuff")
 		a.free()
-	t.eq(Cache._patterns.size(), 19, "all rigs covered")
+	t.eq(Cache._patterns.size(), 20, "all rigs covered")
 	t.eq(Cache._patterns.get("char_elaina_apprentice", {}).size(), 2, "separate Low sleeve cut")
 
 func _boot_lining(t, m: Node) -> void:

@@ -333,7 +333,15 @@ func set_actor(a: Node3D) -> void:
 			_seat_drape.name = "seat_drape"
 			_seat_drape.post = true
 			_seat_drape.lap_drape = a.lap
-			a.skeleton.add_child(_seat_drape)                           # last: after the springs
+			a.skeleton.add_child(_seat_drape)                           # after the springs
+		if a.asset_id == "char_elaina_voile" and a.skeleton:
+			var dress := preload("res://actors/voile_drape.gd").new()
+			dress.name = "voile_drape"
+			if dress.bind(a, _seat_lift):
+				a.skeleton.add_child(dress)
+			else:
+				dress.free()
+				push_error("Missing nightdress cutting pattern or joints")
 
 
 # Sample wall contacts after movement. Reach targets belong to the story and stay intact.

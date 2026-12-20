@@ -21,7 +21,7 @@ var _fabric_cache := {}
 
 static func sew(sk: Skeleton3D, id: String) -> MeshInstance3D:
 	if not sk or G.quality.get("name") == "low" or id not in ["char_elaina",
-			"char_elaina_apprentice", "char_elaina_swim_a", "char_elaina_swim_b"]:
+			"char_elaina_apprentice", "char_elaina_swim_a", "char_elaina_swim_b", "char_elaina_voile"]:
 		return null
 	var source := sk.get_node_or_null("akari_hair") as MeshInstance3D
 	if not source or not source.skin:
@@ -73,6 +73,8 @@ func _cut(id: String) -> ArrayMesh:
 				_binding("apprentice_blouse", 0, 0.6667, 0.004, PLUM, GOLD, 0, side)
 			_pin(PLUM, PETAL, ENAMEL, 0.74)
 			_day_dress()
+	elif id == "char_elaina_voile":
+		_nightdress()
 	elif id == "char_elaina_swim_a":
 		_pin(Color("c33650"), Color("ffabb0"), TIDE, 1.04)
 		_binding("akari_skirt", 0, 0.675, 0.005, PETAL, PLUM, 12)
@@ -476,6 +478,21 @@ func _motif(i: int, radius: float, rays: int, color: Color, center: Color, heigh
 		_leaf(i, c, n, d * radius * (1.0 if k % 2 == 0 else 0.70), radius * 0.18, color)
 	var tip := c + n * radius * 0.15
 	_leaf(i, tip - up * radius * 0.29, n, up * radius * 0.58, radius * 0.23, center)
+
+
+func _nightdress() -> void:
+	# Two raised hems on the bias beside the printed welts. Exclude the
+	# collar and bow which share materials but have separate UV islands.
+	var lilac := Color("bd91bd")
+	if _fabric("voile_pleats", 0):
+		var shell: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
+		var skirt := func(i): return shell[i].y < 0.30
+		_sew(_row(1.0 / 21.0).filter(skirt), 0.0025, PEARL, lilac, 28)
+		_sew(_row(3.0 / 21.0).filter(skirt), 0.0016, PEARL, GOLD, 0)
+	if _fabric("voile_ribbon", 0):
+		var silk: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
+		var upper := func(i): return absf(silk[i].y - 1.091) < 0.0035 and silk[i].z < 0.103
+		_sew(_row(0.75).filter(upper), 0.0016, PEARL, IRIS, 16)
 
 
 func _day_dress() -> void:

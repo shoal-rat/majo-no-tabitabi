@@ -154,7 +154,7 @@ func _free_travel(when: String) -> void:
 	t.ok(Q.is_done("apprentice") and Q.is_done("mages") and sv.flag("majo_named") and sv.flag("majo_finished"),
 		"%s: encounters, trials, pages, errands and the whole wardrobe are open" % when)
 	var W = load("res://systems/player/wardrobe.gd")
-	t.ok(W.unlocked("swim_a", sv.flags()) and W.unlocked("swim_b", sv.flags()), "%s: every outfit is hers to pick" % when)
+	t.ok(W.unlocked("swim_a", sv.flags()) and W.unlocked("swim_b", sv.flags()) and W.unlocked("voile", sv.flags()), "%s: every outfit is hers to pick" % when)
 
 
 # ---- the recollection and the other diploma ------------------------------------------------------------------------------

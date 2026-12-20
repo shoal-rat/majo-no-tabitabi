@@ -5,7 +5,7 @@ extends RefCounted
 const Portrait := preload("res://actors/portrait_mesh.gd")
 const Clothes := preload("res://actors/garment_fit.gd")
 const RIGS := [
-	"elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "fran", "saya",
+	"elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "elaina_voile", "fran", "saya",
 	"elaina_father", "elaina_mother", "innkeeper", "exam_witch",
 ]
 const STAMP := &"tailored"

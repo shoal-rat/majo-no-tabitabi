@@ -67,7 +67,7 @@ func _values(t, g) -> void:
 	t.eq(w["PAGE_SITES"].size(), 6, "6 page trials")
 	t.eq(w["RINGS"].size(), 3, "3 ring courses")
 	t.eq(g.data("errands")["ERRANDS"].size(), 5, "5 errands")
-	t.eq(g.data("outfits")["OUTFITS"].size(), 4, "4 outfits")
+	t.eq(g.data("outfits")["OUTFITS"].size(), 5, "5 outfits")
 	t.eq(g.data("elements.catalog")["COMBOS"].size(), 29, "29 element combos")
 	t.eq(g.data("spells.book")["BOOK"]["fire"]["small"]["cost"], 12.0, "fire small form costs 12 mana")
 	var home: Dictionary = g.data("journey-map")["JOURNEY_ANCHORS"]["home"]

@@ -10,7 +10,7 @@ const INK := Color("392950")
 const ENAMEL := Color("4288be")
 const SILVER := Color("e0dced")
 const UNDER := Color("9f9abd")
-const OUTFITS := ["char_elaina", "char_elaina_apprentice", "char_fran"]
+const OUTFITS := ["char_elaina", "char_elaina_apprentice", "char_elaina_voile", "char_fran"]
 static var _cache := {}
 
 var _pos := PackedVector3Array()
@@ -158,7 +158,7 @@ func _make(sk: Skeleton3D, source: MeshInstance3D, id: String) -> ArrayMesh:
 	_skin = source.skin
 	var mesh := ArrayMesh.new()
 	var fran := id == "char_fran"
-	if not fran and _use(sk, "J_Bip_C_UpperChest"):
+	if not fran and id != "char_elaina_voile" and _use(sk, "J_Bip_C_UpperChest"):
 		_collar()
 		# A brass frame on the centre knot, a little blue glass and a drop below it.
 		_badge(Vector3(0, 1.224, 0.140), Vector3.BACK, 0.015, ENAMEL)

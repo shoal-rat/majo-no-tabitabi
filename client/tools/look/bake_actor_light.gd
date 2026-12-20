@@ -3,7 +3,7 @@ extends SceneTree
 ## Author on a compute-capable desktop. The same verification works headless.
 const Sheet := preload("res://systems/look/actor_light.gd")
 const CAST := ["elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b",
-	"elaina_mother", "elaina_father", "exam_witch", "innkeeper", "fran", "saya"]
+	"elaina_mother", "elaina_father", "exam_witch", "innkeeper", "fran", "saya", "elaina_voile"]
 const OTHERS := ["char_town_a", "char_villager_a", "char_villager_b", "char_villager_c",
 	"char_himawari", "char_kokonoe", "char_naru", "char_oboroyo", "char_rikka"]
 var _buffer := PackedByteArray()
