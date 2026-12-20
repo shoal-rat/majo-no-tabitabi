@@ -67,12 +67,26 @@ func attach(qid: String, st: Dictionary) -> void:
 		return [s.target(c.step)] if s else []
 	match "%s.%s" % [qid, st.get("id", "")]:
 		"apprentice.storm":
+			# Keep the location on approach. Once the attacks begin
+			# the vertical quest beam would cover the descending feather.
+			st["target"] = func(_c):
+				var s = S()
+				if not s or (_at("franTrial",16.0) and not _on_broom()):
+					return []
+				return [s.anchor("franTrial")]
 			st["progress"] = func(c): return [int(c.vars.get("evaded", 0)), 2]
 			st["check"] = func(c): return int(c.vars.get("evaded", 0)) >= 2 or int(c.vars.get("stormHits", 0)) >= 3
 		"apprentice.practice":
 			st["progress"] = func(c): return [int(c.vars.get("stars", 0)), 3]
 			st["check"] = func(c): return int(c.vars.get("stars", 0)) >= 3
 		"apprentice.duel":
+			# The ring is a travel goal. Inside it, follow the opponent,
+			# not a second arrow pointing back at the centre.
+			st["target"] = func(_c):
+				var s = S()
+				if not s or s.spar.active or s.finale.active:
+					return []
+				return [s.anchor("franTrial")]
 			st["check"] = func(c):
 				var s = S()
 				return str(c.vars.get("franResult", "")) != "" and _flag("majo_trial_lake") and s != null and not s.finale.active

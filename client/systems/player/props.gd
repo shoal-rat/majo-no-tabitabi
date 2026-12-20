@@ -39,21 +39,12 @@ static func broom() -> Node3D:
 	return root
 
 
-## The wand (a slim rod, tip light at +Y 0.267).
-static func wand() -> Node3D:
-	var root := Node3D.new()
-	root.name = "wand"
-	var rod := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.006
-	cm.bottom_radius = 0.011
-	cm.height = 0.29
-	cm.radial_segments = 8
-	rod.mesh = cm
-	rod.position.y = 0.12
-	rod.material_override = _mat(Color("5b3a2a"))
-	root.add_child(rod)
-	return root
+## All the travelling rigs use the same wrist and thumb rest lengths.
+## Align the handle with the palm and oppose the thumb across it.
+static func equip_wand(actor) -> Node3D:
+	var wood := travel_wand()
+	actor.attach(wood, "handR", Vector3(-0.0565, -0.0155, -0.012), Vector3(PI / 2, 0, 0))
+	return wood
 
 
 ## A single, shared light mesh. Two strips and nine small faceted stars,

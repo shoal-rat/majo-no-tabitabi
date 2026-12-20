@@ -467,8 +467,7 @@ func _wind_small(c: Dictionary) -> Dictionary:
 		S.burst("leaves", at, {"dir": f, "scale": 0.57})
 		S.sfx("leaves", at, 1.1)
 		G.emit("spell:rustle", {"pos": at, "source": c.caster, "radius": 14.0})
-	S.sfx("cast_wind", o, 0.9)
-	S.sfx("whoosh", o, 0.6)
+	S.sfx("cast_wind", o, 0.83)
 	S.shake(0.08, o)
 	return {}
 

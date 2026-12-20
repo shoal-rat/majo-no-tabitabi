@@ -24,8 +24,9 @@ const DEFENSE := ["heal", "earthwall", "conduct", "empty"]
 var _danger_t := 0.0
 var _compact := false
 var beats: Array = []
-var s := {"has_flown": false, "play_t": 0.0, "walk_t": 0.0, "broom_t": 0.0, "broom_total": 0.0, "road_t": 0.0, "respawned": false,
+const START := {"has_flown": false, "play_t": 0.0, "walk_t": 0.0, "broom_t": 0.0, "broom_total": 0.0, "road_t": 0.0, "respawned": false,
 	"look_acc": 0.0, "gap_t": 8.0, "cur": null, "cur_t": 0.0, "skip": null, "scan_t": 0.0, "at": 0.0}
+var s := START.duplicate()
 var evs: Dictionary = {}
 
 
@@ -37,14 +38,22 @@ func setup() -> void:
 			s.gap_t = 3.0
 		s.has_flown = true
 	)
-	G.on("game:start", func(_e):
-		_danger_t = 0.0
-		_compact = false
-		s.has_flown = false
-		s.broom_total = 0.0
-		s.broom_t = 0.0
-	)
+	G.on("game:start", _start)
 	G.on("player:respawn", func(_e): s.respawned = true)
+
+
+## Completion lives in the save. Live key presses, the active coach and
+## unfinished actions belong only to the journey that observed them.
+func _start(_event) -> void:
+	var ui = G.sys("ui")
+	if ui:
+		ui.coach({}, &"onboarding")
+	var handle = s.skip
+	s = START.duplicate()
+	s.skip = handle
+	_danger_t = 0.0
+	_compact = false
+	evs.clear()
 
 
 ## Count drags before the camera consumes them, in the same units as the
@@ -272,12 +281,12 @@ func _close(how: String) -> void:
 	var ui = G.sys("ui")
 	if how == "done":
 		if ui:
-			ui.coach({"done": true, "hold": 1.6})
+			ui.coach({"done": true, "hold": 1.6}, &"onboarding")
 		var A = G.sys("audio")
 		if A:
 			A.sfx("ui_confirm", {"vol": 0.45})
 	elif ui:
-		ui.coach({})
+		ui.coach({}, &"onboarding")
 	s.cur = null
 	s.gap_t = 2.0 if b.id == "broom_call" else float(G.params.get("tipGap", GAP))
 
@@ -307,6 +316,10 @@ func _busy() -> bool:
 	var S = G.sys("story")
 	if S and (S.busy or S.dialogue.active or (S.spar and S.spar.lessons and S.spar.lessons.active)):
 		return true
+	if S:
+		var step = S.current()
+		if step is Dictionary and step.get("walk_together", false):
+			return true
 	var ui = G.sys("ui")
 	if ui and (ui.talking or ui.is_open):
 		return true
@@ -357,7 +370,7 @@ func _process(dt: float) -> void:
 		if _busy() or _flight_paused(cur.id) or (_danger_t > 0.0 and not _compact):
 			var ui = G.sys("ui")
 			if ui:
-				ui.coach({})
+				ui.coach({}, &"onboarding")
 			s.cur = null
 			s.gap_t = 0.6 if _danger_t > 0.0 else 4.0   # ask again after the interruption
 			return
@@ -392,9 +405,9 @@ func _process(dt: float) -> void:
 			var task := G.t(k + ".task")
 			var words = story.fill(task) if story else task
 			if _compact:
-				ui.coach({"task": words, "compact": true})
+				ui.coach({"task": words, "compact": true}, &"onboarding")
 			else:
-				ui.coach({"who": G.t("gameplay.tips.who"), "line": G.t(k + ".line"), "task": words})
+				ui.coach({"who": G.t("gameplay.tips.who"), "line": G.t(k + ".line"), "task": words}, &"onboarding")
 		if s.skip == null:
 			var I = G.sys("interact")
 			if I:

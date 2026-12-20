@@ -15,12 +15,14 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 			if ok.call():
 				await B.year.fran_mount()
 		"c_e1_nightSky":
-			await B.say("c_e1_nightSky")
+			var frame = B.night.framing
+			frame.begin(B)
+			await B.say("c_e1_nightSky",frame.pair(B))
 			if not ok.call() or not await B.night.sky_task(ok, ["watch", "head"]) or not ok.call():
 				return
-			await B.say("c_e1_skyName")
+			await B.say("c_e1_skyName",frame.pair(B,true))
 			if not ok.call() or not await B.night.sky_task(ok, ["lamp"]) or not ok.call():
 				return
-			await B.say("c_e1_nightEnd")
+			await B.say("c_e1_nightEnd",frame.pair(B))
 			if ok.call():
-				await B.fade_cut(0.8, "morning")
+				await B.fade_cut(0.8, "morning", B.dawn)

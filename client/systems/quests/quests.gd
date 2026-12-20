@@ -121,7 +121,9 @@ func objective(id: String, step) -> String:
 			var goal: String = bells.story_goal(step.id)
 			if not goal.is_empty():
 				return goal
-	if story and story.busy and story.layer and step.get("layer", false) and step.id == step_id(id):
+	if story and id == "apprentice" and step.id == "storm" and step_id(id) == step.id and story.near(story.anchor("franTrial"),16.0):
+		return story.fill(G.t("story.ep1.storm.guard"))
+	if story and (story.busy or step.id in ["c_e1_room", "c_e1_trunk"]) and story.layer and step.get("layer", false) and step.id == step_id(id):
 		var live: String = story.layer.module_objective(step.id)
 		if not live.is_empty():
 			return live
@@ -311,6 +313,8 @@ func tracker() -> Dictionary:
 		return {}
 	var c := ctx_of(id)
 	var out := {"title": title(id), "objective": objective(id, c.step)}
+	if c.step is Dictionary and c.step.id == "c_e1_trunk":
+		out["keep_open"] = true
 	if c.step is Dictionary and c.step.get("progress") is Callable:
 		var p = c.step.progress.call(c)
 		if p is Array and p.size() >= 2:
@@ -568,12 +572,31 @@ func _sync_ui(dt: float) -> void:
 		var main: bool = defs[id].get("main", false)
 		if not main and id != tracked:
 			continue
+		var step = ctx_of(id).step
+		# The approach marker would hang in the empty sky during free aim.
+		# Keep the world map and the quest target intact if she looks away.
+		if step is Dictionary and step.get("hide_pin_during_scene",false) and id == tracked and story and story.busy:
+			continue
 		var tg := targets(id)
+		var precise: bool = step is Dictionary and (step.get("kind") == "cast_at" or
+			(step.get("aim_pin",false) and id == tracked and story and story.busy))
 		for i in mini(4, tg.size()):
 			var p: Vector3 = tg[i]
 			var y: float = p.y if p.y == p.y else ((w.height_at(p.x, p.z) if w else 0.0) + 2.0)
 			list.append({"id": "q_%s_%d" % [id, i], "pos": Vector3(p.x, y, p.z), "icon": "main" if main else "side",
 				"kind": "quest", "label": title(id), "color": "#ffd77c" if main else "#ffe2a0"})
+			if precise:
+				var point: Dictionary = list.back()
+				point.aim_pin = true
+				point.lift = 0.0
+			if step is Dictionary and step.get("flight_lesson",false):
+				var wing: Dictionary = list.back()
+				wing.air_gate = true
+				wing.guide = true
+				wing.lift = 0.65
+				wing.label = ""
+			elif step is Dictionary and step.get("kind") == "talk" and step.has("npc") and not precise:
+				list.back()["above_speaker"] = true
 			if id == "mages" and not lesson.is_empty():
 				var gate: Dictionary = list.back()
 				gate.air_gate = true
@@ -590,7 +613,9 @@ func _sync_ui(dt: float) -> void:
 			ui.set_tracker(tr)
 	var mk := ""
 	for m in list:
-		mk += "%s:%d,%d,%d,%d;" % [m.id, roundi(m.pos.x), roundi(m.pos.y), roundi(m.pos.z), int(m.get("focus", false))]
+		mk += "%s:%d,%d,%d,%d,%d,%d,%d,%d;" % [m.id,roundi(m.pos.x),roundi(m.pos.y),roundi(m.pos.z),
+			int(m.get("focus",false)),int(m.get("aim_pin",false)),int(m.get("air_gate",false)),
+			int(m.get("guide",false)),int(m.get("above_speaker",false))]
 	markers_dirty = false
 	if mk != _marker_key:
 		_marker_key = mk

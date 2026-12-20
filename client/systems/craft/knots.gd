@@ -9,12 +9,37 @@ var count := 0
 var _buf := PackedFloat32Array()
 
 
+## Three camera-facing strips in one mesh. VERTEX.z encodes the winding
+## direction, VERTEX.y is the axial position in the unit-length local frame.
+static func strands() -> ArrayMesh:
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	var points := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for winding in [0, -1, 1]:
+		for i in 49:
+			var t := i / 48.0
+			var start := points.size()
+			for side in 2:
+				points.append(Vector3(0.20 * (2 * side - 1), t - 0.5, 0.20 * winding))
+				uv.append(Vector2(side, t))
+			if i < 48:
+				indices.append_array(PackedInt32Array([start, start + 1, start + 2, start + 1, start + 3, start + 2]))
+	data[Mesh.ARRAY_VERTEX] = points
+	data[Mesh.ARRAY_TEX_UV] = uv
+	data[Mesh.ARRAY_INDEX] = indices
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	return out
+
+
 func _init(n: int = 100) -> void:
 	max_n = n
 	name = "craft_knots"
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
+	mm.use_custom_data = true
 	var q := QuadMesh.new()
 	q.size = Vector2(0.42, 0.42)
 	mm.mesh = q
@@ -34,7 +59,7 @@ func begin() -> void:
 
 
 ## One glint at p, brightness k (0..1.6).
-func add(p: Vector3, k: float) -> void:
+func add(p: Vector3, k: float, contact := false, age := 1.0) -> void:
 	if count >= max_n:
 		return
 	var i := count * 16
@@ -51,8 +76,8 @@ func add(p: Vector3, k: float) -> void:
 	_buf[i + 10] = 1.0
 	_buf[i + 11] = p.z
 	_buf[i + 12] = k
-	_buf[i + 13] = k * 0.86
-	_buf[i + 14] = k * 0.58
+	_buf[i + 13] = 1.0 if contact else 0.0
+	_buf[i + 14] = clampf(age, 0.0, 1.0)
 	_buf[i + 15] = 1.0
 	count += 1
 

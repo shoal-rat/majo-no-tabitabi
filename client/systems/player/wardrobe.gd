@@ -89,7 +89,7 @@ func set_outfit(id: String, quiet: bool = false) -> bool:
 	var old: Node3D = P.actor
 	if old and is_instance_valid(old):
 		a.adopt(old)
-	a.attach(PlayerProps.travel_wand(), "handR", Vector3(-0.0565, -0.0155, -0.012), Vector3(PI / 2, 0, 0))
+	PlayerProps.equip_wand(a)
 	P.set_actor(a)
 	if a.pose and a.pose.motion:
 		a.pose.motion.focus.bind(a.pose)

@@ -105,7 +105,9 @@ var _face_w: Dictionary = {}
 var _face_t: Dictionary = {}
 var _face_k: Dictionary = {}
 var _blink_t := 2.0
-var _blink_ph := -1.0
+var _blink_ph := -1.0   # seconds since closing began
+var _blink_queue := false
+const BLINK_END := 0.237
 const Reading := preload("res://actors/line_reading.gd")
 var _reading: Reading
 var _slot := "a"             # the full-layer slot that played last
@@ -284,6 +286,9 @@ func _build(m: Node3D) -> void:
 		_face_w[f] = 0.0
 		_face_t[f] = 0.0
 		_face_k[f] = 8.0
+	# Cast members often appear on the same frame. Give each part a
+	# stable starting phase without advancing the world's random stream.
+	_blink_t = 1.22 + 2.91 * float(absi(asset_id.hash()) % 251) / 251.0
 	var cut := Clearance.find(asset_id, skeleton, meshes, ActorPose.ENV_NB * ActorPose.ENV_NS)
 	_drape_long_cloth(cut)
 	for mi in _cloth_mis:
@@ -1136,6 +1141,11 @@ func adopt(old: Actor) -> void:
 		play(old.current, {"fade": 0.0})
 	if pose and pose.motion and old.pose and old.pose.motion:
 		pose.motion.inherit_timing(old.pose.motion)
+		# A wardrobe change is continuous, even on the first frame.
+		# Preserve the clearance weight and gait, but let the new
+		# garment solve against its own envelope and contact history.
+		pose.stand = old.pose.stand
+		pose.w = old.pose.w.duplicate()
 		pose._stance = old.pose._stance
 		pose._stance_to = old.pose._stance_to
 		pose._stance_t = old.pose._stance_t
@@ -1154,7 +1164,11 @@ func adopt(old: Actor) -> void:
 			slot.timeline_length = maxf(0.05, (old._uone.dur - old._uone.t) * opt.speed)
 			_uone = old._uone.duplicate()
 			_u = old._u
+	_blink_t = old._blink_t
+	_blink_ph = old._blink_ph
+	_blink_queue = old._blink_queue
 	for f in FACE:
+		_face_k[f] = old._face_k[f]
 		_face_w[f] = old._face_w[f]
 		_face_t[f] = old._face_t[f]
 
@@ -1173,6 +1187,18 @@ func attach(node: Node3D, bone_key: String, pos: Vector3 = Vector3.ZERO, rot: Ve
 	if bn.ends_with("_Hand"):
 		_prop_collider(bn, node)
 		_prop_line(bn, node)
+
+
+## Stage actors share a measured right hand with the travelling wardrobe.
+## The skeleton owns the clip clock even when the combat scene temporarily
+## borrows the same actor from the story.
+func stage_prop() -> Node3D:
+	if pose != null:
+		pose.stage_wand = preload("res://actors/wand_motion.gd").new()
+	var prop := PlayerProps.equip_wand(self)
+	if pose and prop.get_parent():
+		pose.stage_wand.bind(pose)
+	return prop
 
 
 ## A prop in a hand (the wand) is kept out of the body, the clothes and the other hand by the pose: its long axis as a
@@ -1233,6 +1259,8 @@ func _prop_collider(bone: String, node: Node3D) -> void:
 		node.visibility_changed.connect(_wand_visibility.bind(node, cap, c))
 		if pose and pose.motion:
 			pose.motion.focus.capsule = cap
+		elif pose and pose.stage_wand:
+			pose.stage_wand.capsule = cap
 	for i in _spring_kind.size():
 		if _spring_kind[i] != 2:
 			var n := springs.get_exclude_collision_count(i)
@@ -1343,11 +1371,19 @@ func _step_springs(dt: float) -> void:
 			if m and m.active:
 				m.active = false
 				post |= 1 << (i - after)
+		# The broom is a sibling, outside the interpolated skeleton.
+		# Sample the seat at the same instant as the rider. Otherwise
+		# both hands reach for next frame's branch during a turn.
+		var saddle = (pose.motion.ride if pose.motion else pose.passenger) if pose else null
+		if saddle and saddle.brace > 0.001 and is_instance_valid(saddle.holder):
+			saddle.step_frame = to.affine_inverse() * saddle.holder.global_transform.orthonormalized()
 		for k in range(1, n):
 			skeleton.global_transform = _spring_from.interpolate_with(to, float(k) / n)
 			skeleton.advance(dt / n)
 			skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 		skeleton.transform = home
+		if saddle:
+			saddle.step_frame = null
 		for i in range(after, mini(skeleton.get_child_count(), after + 30)):
 			if post & (1 << (i - after)):
 				(skeleton.get_child(i) as SkeletonModifier3D).active = true
@@ -1407,6 +1443,13 @@ func _process(dt: float) -> void:
 	_u = move_toward(_u, _u_target, dt / _u_fade)
 	tree.set("parameters/mix/blend_amount", _u)
 	if pose:
+		if upper_state != "" or _u <= 0.0:
+			pose.greeting = upper_state == "wave"
+		if pose.stage_wand:
+			pose.stage_wand.perform(self,dt)
+		# Match the current spine mask, including its first and last frame.
+		if pose.passenger:
+			pose.passenger.advance(self,dt)
 		pose.stand = move_toward(pose.stand, _stand_to(), dt * 4.0)
 		var gs: String = upper_state if upper_state != "" else current
 		var quiet := current == "idle" or (current == "move" and _move_v * _ground_k < 0.1 and not busy)
@@ -1466,6 +1509,7 @@ func _demeanor(dt: float) -> void:
 func _fidget(dt: float) -> void:
 	var still := (current == "idle" or (current == "move" and _move_v < 0.05)) and _u < 0.01 and not busy
 	if not still or G.mode == "talk" or (pose and pose.attention.is_finite()) \
+			or (pose and pose.stage_wand and pose.stage_wand.duelling) \
 			or (pose and pose.motion and pose.motion.focus.amount > 0.0):
 		_idle_t = 0.0
 		return
@@ -1491,6 +1535,32 @@ func _natural(v: float) -> float:
 	return _gait_v.get(A[A.size() - 1][1], 1.0)
 
 
+## Close quickly, stay shut through one frame even at 20 Hz, then
+## reopen in a slower sweep. The eyelid is independent of frame rate.
+static func eyelid(age: float) -> float:
+	return smoothstep(0.0, 0.063, age) * (1.0 - smoothstep(0.114, BLINK_END, age))
+
+
+func _auto_blink(dt: float) -> float:
+	if blink_enabled:
+		_blink_t -= dt * blink_rate
+		if _blink_t <= 0.0 and _blink_ph < 0.0:
+			_blink_ph = 0.0
+			# A double has a proper open interval. Do not start a
+			# third blink or push through an authored wink or smile.
+			_blink_queue = not _blink_queue and randf() < 0.13
+			_blink_t = 0.347 if _blink_queue else randf_range(1.95, 5.45)
+	if _blink_ph < 0.0:
+		return 0.0
+	_blink_ph += dt
+	if _blink_ph >= BLINK_END:
+		_blink_ph = -1.0
+		return 0.0
+	var reserve := maxf(_face_w.blink_l, _face_w.blink_r)
+	reserve = maxf(reserve, _face_w.joy + _face_w.fun * 0.36 + _face_w.sorrow * 0.37 + _face_w.angry * 0.22)
+	return eyelid(_blink_ph) * maxf(0.0, 1.0 - reserve)
+
+
 func _face(dt: float) -> void:
 	if _face_mesh == null:
 		return
@@ -1500,7 +1570,7 @@ func _face(dt: float) -> void:
 			_reading = null
 		else:
 			if _reading.breath:
-				if blink_enabled and _blink_ph < 0.0 and _blink_t < 1.35:
+				if blink_enabled and _blink_ph < 0.0 and not _blink_queue and _blink_t < 1.35:
 					_blink_t = 0.0
 				if pose:
 					pose.thought()
@@ -1509,18 +1579,8 @@ func _face(dt: float) -> void:
 			var vowel: float = _face_w.a + _face_w.i + _face_w.u + _face_w.e + _face_w.o
 			var emotion: float = _face_w.joy * 0.58 + _face_w.surprised * 0.41 + _face_w.sorrow * 0.32
 			voice = maxf(0.0, 1.0 - emotion) * (1.0 - smoothstep(0.0, 0.18, vowel))
-	# automatic blinks every 1.8–5.4 s, sometimes double
-	if blink_enabled:
-		_blink_t -= dt * blink_rate
-		if _blink_t <= 0.0:
-			_blink_ph = 0.0
-			_blink_t = randf_range(1.8, 5.4) if randf() > 0.15 else 0.32
-	var blink := 0.0
-	if _blink_ph >= 0.0:
-		_blink_ph += dt / 0.16
-		blink = sin(minf(1.0, _blink_ph) * PI)
-		if _blink_ph >= 1.0:
-			_blink_ph = -1.0
+	var blink := _auto_blink(dt)
+	var playing: bool = pose and pose.motion and G.mode == "play" and _face_w.sorrow < 0.01 and _face_w.surprised < 0.01
 	for f in FACE:
 		var w: float = _face_w[f]
 		var t: float = _face_t[f]
@@ -1534,7 +1594,7 @@ func _face(dt: float) -> void:
 				out = maxf(w, _reading.weights[id] * voice)
 		# Gameplay effort is a small additive read. Story and hurt morphs
 		# keep their targets and never inherit the expression after a cut.
-		if pose and pose.motion and G.mode == "play" and _face_w.sorrow < 0.01 and _face_w.surprised < 0.01:
+		if playing:
 			if f == "angry":
 				out = maxf(out, pose.motion.concentration * 0.28)
 			elif f == "i" and _face_w.a + _face_w.u + _face_w.e + _face_w.o < 0.01:
@@ -1542,6 +1602,8 @@ func _face(dt: float) -> void:
 			elif f == "fun" and _face_w.angry < 0.01:
 				out = maxf(out, pose.motion.glance * pose.motion.relaxed * 0.135)
 		if f == "blink":
-			out = maxf(w, blink * (1.0 - _face_w.joy * 0.6))
+			out = maxf(w, blink)
+			if pose:
+				out = maxf(out, smoothstep(0.0,0.72,pose.doze))
 		if _face_idx.has(f):
 			DrawSkin.morph(_face_mesh, _face_idx[f], out)

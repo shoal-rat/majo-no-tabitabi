@@ -644,6 +644,42 @@ func _hsnap() -> void:
 		_hgp[b] = _hsk.get_bone_global_pose(b)
 
 
+## The clasp touches a moving joint. Sample the way out and back as
+## well as full reach, using the final body and coat skin at each stop.
+func _fasten(a: Actor) -> void:
+	var motion := preload("res://systems/story/client/star_clasp.gd").new()
+	var joint := _hsk.find_bone("Journey_Brooch")
+	if joint < 0:
+		t.fail("missing brooch on the travel coat")
+		return
+	await _place(O, -1.32)
+	var before := _hsk.get_bone_pose_scale(joint)
+	_hsk.set_bone_pose_scale(joint, Vector3.ONE)
+	if not motion.prepare(a):
+		_hsk.set_bone_pose_scale(joint, before)
+		t.fail("cannot reach the brooch")
+		return
+	_hst = "fastening"
+	var crossings := 0
+	var nearest := 1.0
+	for frame in 112:
+		motion.gesture(1.0 / 60.0)
+		await t.process_frame
+		if frame % 4 != 2:
+			continue
+		_hskin()
+		crossings += _finger_hits()
+		if frame >= 44 and frame < 60:
+			var tip: Vector3 = _finger_lines("R")[5][1]
+			var bezel: Vector3 = _hgp[joint] * motion._socket
+			nearest = minf(nearest, tip.distance_to(bezel))
+	motion.clear()
+	_hsk.set_bone_pose_scale(joint, before)
+	t.eq(crossings, 0, "fingers clear of coat and bag on both arcs")
+	t.ok(nearest < 0.026, "index reaches the brooch during contact (%.1f mm)" % (1000.0 * nearest))
+	t.ok(a.pose.lapel.is_empty() and a.pose.partner_lean == Vector3.ZERO, "clasp releases arm and spine")
+
+
 ## Standing in each state (her hands crossed in front holding the wand, Huff's hands on the hips, folded arms (the
 ## cast's), listening, shy, thinking, talking; hers as the game plays them on her): no finger bone line (joints to the
 ## tip) passes through a triangle of the body, the clothes or the other hand, the two hands' bones stay a finger's
@@ -685,6 +721,8 @@ func _hands_on(a, who: String, hero: bool) -> void:
 			var o := PackedVector3Array()
 			o.resize(V.size())
 			_hm.append({"name": str(mi.name), "V": V, "idx": idx, "B": B, "W": W, "per": per, "bb": bb, "bp": bp, "tag": tag, "out": o})
+	if hero and a.asset_id == "char_elaina":
+		await _fasten(a)
 	var worst := 0
 	var at := ""
 	var gap := 9.0

@@ -32,9 +32,15 @@ var w := {"idle": 0.0, "walk": 0.0, "run": 0.0, "air": 0.0, "land": 0.0}
 var style := ""                 # "" none, "girl" the heroine's demeanor
 var strength := 1.0            # the heroine's: GIRL_STRENGTH (or -- --demeanor=k while tuning)
 ## { "R": {w, target: Vector3 (world)} | null, "L": …, "FR": …, "FL": … }
+var greeting := false
+var passenger    # A companion shares the player grip, without the input layer.
+var stage_wand   # Draw and recall on a live actor, independent of player inputs.
 var motion   # Player-only layered motion and grip, advanced by Actor.
 var climbing   # player-only wall and ledge solver, sampled on the physics tick
 var reach := {"R": null, "L": null, "FR": null, "FL": null}
+## A light touch on her own lapel starts from the collision-corrected
+## idle pose. Keep both travel hands active underneath the gesture.
+var lapel: Dictionary = {}
 ## Fallback clasp for unlayered rigs. Its weight follows w.idle and fades out while an
 ## upper-body gesture plays (the Actor)
 var clasp := 0.0
@@ -77,6 +83,7 @@ const CLASP_ARM := 0.99    # the wrists at most this share of the arm's length f
 const CLASP_KEEP := 0.06   # m: while the right wrist stays this near where the layout put it, each hand may lie in
                            # the other's sleeve opening (the wand in front of it); pushed further, the sleeves count
 var _clasp_on := 0.0       # the hands-together's weight this frame
+var doze := 0.0              # a seated sleeper, shared with the eyelids
 var _rest_blend := 0.0
 var _rw := 0.0             # how much the hands rest on body_rest this frame (hands together) instead of body_env
 const CURL_GAP := 0.008                   # m: and the hands kept this much further apart (see _lines)
@@ -337,11 +344,13 @@ var _eye_r := -1
 
 ## Eye bones are optional. Apply small absolute offsets independent of the
 ## wardrobe's demeanor strength and of the current facial expression.
-func eye_offset(sk: Skeleton3D, degrees: Vector2) -> void:
-	var q := Quaternion.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), 0.0))
+func eye_offset(sk: Skeleton3D, degrees: Vector2, near := 0.0) -> void:
+	var q := Quaternion.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y - near), 0.0))
 	if _eye_l >= 0:
 		sk.set_bone_pose_rotation(_eye_l, sk.get_bone_rest(_eye_l).basis.get_rotation_quaternion() * q)
 	if _eye_r >= 0:
+		if near > 0.0001:
+			q = Quaternion.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y + near), 0.0))
 		sk.set_bone_pose_rotation(_eye_r, sk.get_bone_rest(_eye_r).basis.get_rotation_quaternion() * q)
 
 
@@ -396,12 +405,42 @@ func _process_modification_with_delta(dt: float) -> void:
 			motion.body(self, sk)
 		if cast_idle > 0.001 and not _holding(0) and not _holding(1):
 			_dialogue_stance(sk, cast_idle * stand)
+		_listening_spine(sk)
 		_ground_pose(sk)
 		if motion:
 			motion.hands(self, sk)
 	elif cast_idle > 0.001 and not _holding(0) and not _holding(1):
 		_dialogue_stance(sk, cast_idle * stand)
-	_look_at_speaker(sk, dt)
+	if stage_wand and stage_wand.duelling and absf(stage_wand.cross_step) > 0.001:
+		# A brief cross-step turns the lower body into the step without
+		# twisting the guard or changing the world direction of a shot.
+		var turn: float = stage_wand.cross_step
+		_rot_global(sk, _b.hips, Quaternion(Vector3.UP, turn))
+		_rot_global(sk, _b.spine, Quaternion(Vector3.UP, -turn * 0.65))
+		_rot_global(sk, _b.chest, Quaternion(Vector3.UP, -turn * 0.35))
+	if passenger and passenger.brace > 0.001:
+		passenger.posture(self,sk)
+		passenger.apply(self,sk)
+	if not motion and _holding(0) and _held[0].name == &"wand" and reach.R == null:
+		if stage_wand and stage_wand.raise_time >= 0.0:
+			stage_wand.raise_pose(self, sk)
+		elif stage_wand and stage_wand.duelling:
+			stage_wand.duel_pose(self, sk)
+		grasp_right(sk,stage_wand.grip if stage_wand else 1.0)
+	if partner_lean != Vector3.ZERO:
+		_partner_lean(sk)
+	if doze > 0.0:
+		var nod := doze*(0.95+0.05*sin(_t*1.72))
+		_rot(sk, _b.chest, 6.0*nod,0.0,-2.5*nod)
+		_rot(sk, _b.neck, 5.0*nod,0.0,-4.0*nod)
+		_rot(sk, _b.head, 7.0*nod,4.0*nod,-7.0*nod)
+	else:
+		_look_at_speaker(sk, dt)
+	if kneel_close:
+		# The kneeling clip looks down at a repair on the ground.
+		# Raise the brim when addressing a seated companion.
+		_rot(sk,_b.neck,-14.0,5.0,0)
+		_rot(sk,_b.head,-19.0,5.0,5.0)
 	if hands:
 		_rw = clampf(maxf(_clasp_on, clasped), 0.0, 1.0) if body_rest.size() == body_env.size() else 0.0
 		# Relax the swing allowance at a standstill. Do not lose the
@@ -434,9 +473,12 @@ func _process_modification_with_delta(dt: float) -> void:
 			moved = _settle(sk, false, stand) or moved
 			if moved and (_clasp_on > 0.5 or clasped > 0.5 or (motion and clasped > 0.001)):     # together: kept apart once more (the right hand
 				_apart(sk, stand)                                # out from her, so off the body still)
-	if style == "girl":
-		if hat.x > 0.0 and _b.head >= 0:
+	if hat.x > 0.0 and _b.head >= 0:
+		if greeting and reach.R == null and not _holding(0):
+			_wave_past_hat(sk)
+		elif style == "girl":
 			_hand_off_brim(sk, _b.armR, _b.foreR, _b.handR)
+		if style == "girl":
 			_hand_off_brim(sk, _b.armL, _b.foreL, _b.handL)
 	if seated_grass > 0.001:
 		# One leg is drawn up, the other rests on the back of the heel.
@@ -446,10 +488,21 @@ func _process_modification_with_delta(dt: float) -> void:
 		_on_lap(sk, true)
 		_on_lap(sk, false)
 	var inv := sk.global_transform.affine_inverse()
+	if not lapel.is_empty() and lapel.w > 0.001 and reach.R == null and not _holding(0):
+		# The idle hip shift and listening spine have now moved
+		# the pin. Use this same frame of skinning for both sides
+		# of the contact, regardless of stance or story tick order.
+		var at: Vector3 = sk.get_bone_global_pose(lapel.joint) * (lapel.socket as Vector3)
+		lapel.centre = sk.global_transform * at
+		lapel.target = sk.global_transform * (at + (lapel.offset as Vector3))
+		_service(sk, true, lapel, inv)
 	for side in ["R", "L"]:
 		var r = reach[side]
 		if r != null and r.w > 0.01:
 			var hand: int = _b["hand" + side]
+			if r.has("palm"):
+				_service(sk, side == "R", r, inv)
+				continue
 			if r.has("crossbar"):
 				_crossbar(sk, side == "R", inv * (r.target as Vector3), r.w)
 				continue
@@ -478,6 +531,47 @@ func _process_modification_with_delta(dt: float) -> void:
 				_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3.BACK)
 
 
+## A light prop on a table. Roll the wrist before touching down and
+## flex the fingers around a handle only on contact. Reach coordinates
+## are supplied in world space so the same gesture fits both benches.
+func _service(sk: Skeleton3D, right: bool, action: Dictionary, inv: Transform3D) -> void:
+	var arm: int = _b.armR if right else _b.armL
+	var fore: int = _b.foreR if right else _b.foreL
+	var hand: int = _b.handR if right else _b.handL
+	if mini(arm, mini(fore, hand)) < 0:
+		return
+	var side := -1.0 if right else 1.0
+	var w: float = action.w
+	var target: Basis = action.palm
+	var wrist: Vector3 = inv * (action.target as Vector3) - target * (action.grip as Vector3)
+	# arm_toward blends the wrist by w. Together these terms give
+	# 4w(1-w), an arc round the satchel with zero error at both ends.
+	if action.has("arc"):
+		wrist += (action.arc as Vector3) * (4.0 * (1.0 - w))
+	var pole: Vector3 = action.get("pole", Vector3(0.65 * side, -1.0, -0.75))
+	arm_toward(sk, arm, fore, hand, wrist, pole, w)
+	var pose := sk.get_bone_global_pose(hand)
+	pose.basis = pose.basis.orthonormalized().slerp(target, w)
+	sk.set_bone_global_pose(hand, pose)
+	var grip: float = action.curl
+	relax_hand(sk, right, w, 0.74, grip)
+	if grip > 0.0:
+		# The forefinger hooks the ceramic ear, with a shallower
+		# curl in the other fingers supporting it from below.
+		if _fingers.is_empty():
+			_fit_grip(sk)
+		var joints := _hbR if right else _hbL
+		for i in 15:
+			var joint := int(joints[i + 4])
+			if joint < 0:
+				continue
+			var q: Quaternion = _fingers[i]
+			if not right:
+				q = Quaternion(q.x, -q.y, -q.z, q.w)
+			var k := w * grip * (1.0 if i < 6 else 0.82)
+			sk.set_bone_pose_rotation(joint, sk.get_bone_pose_rotation(joint).slerp(q, k))
+
+
 ## Both hands over a low horizontal handle. Inside elbows and a level
 ## knuckle line keep the wrists from rolling with the underlying idle.
 func _crossbar(sk: Skeleton3D, right: bool, wrist: Vector3, weight: float) -> void:
@@ -503,6 +597,32 @@ func _near(sk: Skeleton3D) -> bool:
 
 
 # ---- demeanor -------------------------------------------------------------------------------------------------------
+
+## Procedural upper-body support for a scene partner. Radians of
+## forward weight, shoulder roll and nod. Zero outside the interaction.
+var partner_lean := Vector3.ZERO
+
+
+func _partner_lean(sk: Skeleton3D) -> void:
+	if partner_lean.x > 0.22 and _b.hips >= 0 and mini(_b.footL, _b.footR) >= 0:
+		var hip := sk.get_bone_global_pose(_b.hips)
+		var step := Vector3(0, -0.011, 0.075) * smoothstep(0.22, 0.42, partner_lean.x)
+		var l := sk.get_bone_global_pose(_b.footL)
+		var r := sk.get_bone_global_pose(_b.footR)
+		hip.origin += step
+		sk.set_bone_global_pose(_b.hips, hip)
+		_dialogue_foot(sk, _b.thighL, _b.kneeL, _b.footL, l, Vector3.ZERO, 1.0)
+		_dialogue_foot(sk, _b.thighR, _b.kneeR, _b.footR, r, Vector3.ZERO, 1.0)
+	for id in [_b.spine, _b.chest, _b.neck]:
+		if id < 0:
+			continue
+		var m := sk.get_bone_global_pose(id)
+		var k := 0.39 if id == _b.spine else 0.61
+		var f := partner_lean.z if id == _b.neck else partner_lean.x * k
+		var r := 0.0 if id == _b.neck else partner_lean.y * k
+		m.basis = Basis(Vector3.RIGHT, f) * Basis(Vector3.BACK, r) * m.basis
+		sk.set_bone_global_pose(id, m)
+
 
 func _rot(sk: Skeleton3D, b: int, x: float, y: float, z: float) -> void:
 	if b < 0 or (absf(x) + absf(y) + absf(z)) < 0.01:
@@ -618,9 +738,11 @@ var cast_idle := 0.0
 ## Listening, shy, speaking A and B. Keeping the four weights together lets a
 ## speaker change hands without passing through the source clip's two raised fists.
 var attention := Vector3.INF
+var eyes_only := false
 var _gaze := Vector2.ZERO
 var _conversation := Vector4.ZERO
 var _eyes := Vector2.ZERO
+var _convergence := 0.0
 var _fingers: Array[Quaternion] = []
 var _loose: Array[Quaternion] = []
 # Thumb pad lies beside the index, with a shallower arch than a wand grip.
@@ -641,7 +763,8 @@ func thought() -> void:
 		_thought_age = 0.0
 
 
-func attend(target: Vector3, speaker: bool) -> void:
+func attend(target: Vector3, speaker: bool, glance := false) -> void:
+	eyes_only = glance
 	_thought_age = 1.0
 	var change := not attention.is_finite() or not target.is_finite() or attention.distance_squared_to(target) > 0.12
 	if change:
@@ -658,6 +781,7 @@ func attend(target: Vector3, speaker: bool) -> void:
 
 
 func end_line() -> void:
+	eyes_only = false
 	attention = Vector3.INF
 	_thought_age = 1.0
 	_line = false
@@ -677,21 +801,41 @@ func accent() -> void:
 ## Let the eyes acquire the speaker, then the head. Only after that
 ## should a standing listener follow with the shoulders and feet.
 func follow_yaw(yaw: float, desired: float, dt: float) -> float:
+	# A target carried in the actor's own hand turns with the body.
+	# Following it with the feet as well would create a feedback loop.
+	if eyes_only:
+		return yaw
 	var rate := smoothstep(0.125, 0.24, _turn_age)
 	var delta := angle_difference(yaw, desired)
 	return yaw + clampf(delta * (1.0 - exp(-7.3 * dt)), -4.7 * dt, 4.7 * dt) * rate
 
 
+## Once the speaker has been found, glance between their two eyes and
+## briefly at their mouth. Each fixation has a hold, never a looping
+## pendulum, and both the eye separation and distance are in metres.
+static func fixation(age: float, distance: float, listening: bool) -> Vector2:
+	var span := minf(1.24, rad_to_deg(atan2(0.031, maxf(0.25, distance))))
+	var first := smoothstep(0.55, 0.605, age) * (1.0 - smoothstep(1.19, 1.245, age))
+	var reply := smoothstep(1.69, 1.76, age) * (1.0 - smoothstep(2.08, 2.154, age))
+	if listening:
+		return Vector2(reply * 1.8, first - reply * 0.23) * span
+	return Vector2(0.0, -first * 0.66 + reply * 0.47) * span
+
+
 func _look_at_speaker(sk: Skeleton3D, dt: float) -> void:
-	if not attention.is_finite() and _gaze.length_squared() + _eyes.length_squared() < 0.0001:
+	if not attention.is_finite() and _gaze.length_squared() + _eyes.length_squared() < 0.0001 and _convergence < 0.001:
 		return
 	var aim := Vector2.ZERO
+	var distance := INF
+	var near := 0.0
 	if attention.is_finite() and _b.head >= 0:
 		var centre := sk.get_bone_global_pose(_b.head).origin
 		if _eye_l >= 0 and _eye_r >= 0:
 			centre = (sk.get_bone_global_pose(_eye_l).origin + sk.get_bone_global_pose(_eye_r).origin) * 0.5
 		var eye := sk.global_transform * centre
 		var d := sk.global_basis.orthonormalized().transposed() * (attention - eye)
+		distance = d.length()
+		near = minf(1.1, rad_to_deg(atan2(0.0195, distance))) * smoothstep(0.0, 0.1, _turn_age)
 		aim.x = clampf(-rad_to_deg(atan2(d.y, maxf(0.1, Vector2(d.x, d.z).length()))), -14.0, 13.0)
 		aim.y = clampf(rad_to_deg(atan2(d.x, d.z)), -40.0, 40.0)
 	var lead := smoothstep(0.031, 0.098, _turn_age)
@@ -701,12 +845,15 @@ func _look_at_speaker(sk: Skeleton3D, dt: float) -> void:
 	var rate := 12.4 if attention.is_finite() else 16.0
 	_gaze = _gaze.lerp(head, (1.0 - exp(-rate * dt)) * lead)
 	var residual := aim - _gaze if attention.is_finite() else Vector2.ZERO
+	if distance < 8.0 and _thought_age >= 0.4:
+		residual += fixation(_turn_age if speaking else _listen_age, distance, not speaking)
 	if _thought_age < 0.4:
 		# A brief glance down during a clause break. Keep the head still.
 		var glance := smoothstep(0.0, 0.075, _thought_age) * (1.0 - smoothstep(0.18, 0.4, _thought_age))
 		residual += Vector2(2.4, -signf(aim.y) * 1.1) * glance
 	_eyes = _eyes.lerp(residual.clamp(Vector2(-4, -10), Vector2(4, 10)), 1.0 - exp(-39.0 * dt))
-	eye_offset(sk, _eyes)
+	_convergence = lerpf(_convergence, near, 1.0 - exp(-27.0 * dt))
+	eye_offset(sk, _eyes, _convergence)
 	# A brief listening nod only on a handover. Preserve explicit head clips.
 	var nod := 2.3 * smoothstep(0.25, 0.46, _listen_age) * (1.0 - smoothstep(0.46, 0.74, _listen_age))
 	var pitch := (_gaze.x + nod - emphasis * 1.45) / maxf(strength, 0.01)
@@ -825,6 +972,35 @@ func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb :
 		sk.set_bone_pose_rotation(bone, sk.get_bone_pose_rotation(bone).slerp(q, k))
 
 
+## Listening clips inherited a backward lean that looks like a recoil
+## when the feet settle. Align the base of the neck above the pelvis,
+## sharing the correction across the ribs. Preserve the authored gaze,
+## head tilt and planted legs. Bows and seated scenes keep their arcs.
+func _listening_spine(sk: Skeleton3D) -> void:
+	var weight := minf(1.0, _conversation.dot(Vector4.ONE)) * stand * (1.0 - seated_lap)
+	if weight < 0.001 or _b.chest < 0 or _b.neck < 0 or _b.spine < 0:
+		return
+	var hip := _gpos(sk, _b.hips)
+	var neck := sk.get_bone_global_pose(_b.neck)
+	var offset := neck.origin - hip
+	if offset.y < 0.29:
+		return
+	# A speaking accent moves the head a little closer, then releases.
+	var aim := 0.010 + 0.006 * _conversation.x + emphasis * 0.006 + 0.0025 * sin(1.72 * _t)
+	var turn := clampf((aim - offset.z) / (offset.y - 0.113), 0.0, 0.24) * weight
+	if turn < 0.0001:
+		return
+	var spine := sk.get_bone_global_pose(_b.spine)
+	spine.basis = Basis(Vector3.RIGHT, turn * 0.37) * spine.basis
+	sk.set_bone_global_pose(_b.spine, spine)
+	var rib := sk.get_bone_global_pose(_b.chest)
+	rib.basis = Basis(Vector3.RIGHT, turn * 0.63) * rib.basis
+	sk.set_bone_global_pose(_b.chest, rib)
+	neck.origin = _gpos(sk, _b.neck)
+	neck.basis = Basis(Vector3.RIGHT, turn * 0.095) * neck.basis
+	sk.set_bone_global_pose(_b.neck, neck)
+
+
 ## The shared idle puts one foot far forward, as if bracing for a hit.
 ## Bring the feet in only on a level, planted stance. Keep the ankle
 ## orientations and solve terrain contacts after this adjustment.
@@ -859,6 +1035,8 @@ func _dialogue_foot(sk: Skeleton3D, thigh: int, knee: int, foot: int, ankle: Tra
 ## A slope-aligned sitting pose. Lift each sole out of the turf without
 ## rotating the boot or raising the pelvis and both supporting hands.
 var seated_grass := 0.0
+var extended_heel := false
+var kneel_close := false
 
 
 func _meadow_foot(sk: Skeleton3D, thigh: int, knee: int, foot: int, height: float) -> void:
@@ -866,7 +1044,13 @@ func _meadow_foot(sk: Skeleton3D, thigh: int, knee: int, foot: int, height: floa
 		return
 	var ankle := sk.get_bone_global_pose(foot)
 	var unit := sk.global_transform.basis.y.length()
-	_two_bone(sk, thigh, knee, foot, ankle.origin + Vector3.UP * (height * seated_grass / maxf(unit, 0.001)))
+	var shift := Vector3.UP * height
+	if extended_heel:
+		# Let the heels slide outward over the stones. The right
+		# knee stays above the left without compressing her lap.
+		shift.z = 0.234 if thigh == _b.thighR else 0.067
+		shift.y += 0.004
+	_two_bone(sk, thigh, knee, foot, ankle.origin + shift * (seated_grass / maxf(unit, 0.001)))
 	var planted := sk.get_bone_global_pose(foot)
 	planted.basis = ankle.basis
 	sk.set_bone_global_pose(foot, planted)
@@ -920,7 +1104,7 @@ func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: flo
 	var side := clampf(cuff_r * 0.8, 0.04, 0.105)
 	var rest := Vector3(s * (0.154 + side), -0.029 - 0.007 * s, 0.063 + 0.012 * s + 0.008 * breath)
 	if motion:
-		rest = motion.resting_wrist(a - hip, right, breath) / scale_arm
+		rest = motion.resting_wrist(a - hip, right, breath, true) / scale_arm
 	var folded := Vector3(0.064 * s, 0.065 - 0.019 * s, 0.205 - 0.024 * s + 0.005 * breath)
 	var accent := Vector3(s * (0.164 + 0.04 * beat), 0.084 + 0.117 * beat, 0.201 + 0.058 * beat)
 	var offset := rest + (folded - rest) * shy + (accent - rest) * speak
@@ -1235,7 +1419,8 @@ func _settle(sk: Skeleton3D, R: bool, k: float, by_other := false) -> bool:
 
 ## Let the arm move a carried wand off the coat without rotating the wrist.
 func _keep_grip(R: bool) -> bool:
-	return R and motion != null and motion.carry + motion.stride >= 0.5 and _holding(0)
+	return R and ((motion != null and motion.carry + motion.stride >= 0.5) \
+		or (stage_wand and stage_wand.duelling)) and _holding(0)
 
 
 ## Move the wrist with the arm, preserving the angle of a carried wand.
@@ -1530,6 +1715,38 @@ func _seg_seg(a0: Vector3, a1: Vector3, b0: Vector3, b1: Vector3) -> float:
 	_c0 = a0 + d1 * s
 	_c1 = b0 + d2 * t
 	return _c0.distance_to(_c1)
+
+
+## In a side-saddle wave the elbow can be outside the face while
+## the inward sweep of the fingers still goes through the brim.
+## Fan out in the head frame before crossing it. Preserve the clip's
+## leading wrist, including the side-to-side swing on each beat.
+func _wave_past_hat(sk: Skeleton3D) -> void:
+	var hand: int = _b.handR
+	var fore: int = _b.foreR
+	var arm: int = _b.armR
+	if mini(arm,mini(hand,fore)) < 0:
+		return
+	var head := sk.get_bone_global_pose(_b.head).orthonormalized()
+	var wrist := sk.get_bone_global_pose(hand)
+	var local := head.affine_inverse() * wrist.origin
+	var k := smoothstep(hat.y - 0.31,hat.y - 0.126,local.y)
+	if k < 0.001:
+		return
+	var root := head.affine_inverse() * _gpos(sk,arm)
+	var span := root.distance_to(head.affine_inverse()*_gpos(sk,fore)) + wrist.origin.distance_to(_gpos(sk,fore)) - 0.008
+	var away := Vector3(-0.74,0,0.67).normalized()
+	var bent := clampf((local.x+0.155)*1.46, -0.29,0.18)
+	away = away.rotated(Vector3.UP,bent)
+	var target := away*(hat.x+0.079)
+	var flat := Vector2(target.x-root.x,target.z-root.z).length_squared()
+	var lift := sqrt(maxf(0.0,span*span-flat))
+	target.y = minf(local.y,root.y+maxf(lift,0.14))
+	var pole := head.basis*Vector3(-0.8,-1,-0.23)
+	arm_toward(sk,arm,fore,hand,head*target,pole,k)
+	var after := sk.get_bone_global_pose(hand)
+	after.basis = after.basis.orthonormalized().slerp(wrist.basis.orthonormalized(),k)
+	sk.set_bone_global_pose(hand,after)
 
 
 ## A hand in the brim's band and inside its radius is moved straight out (in the brim's plane) past the rim.

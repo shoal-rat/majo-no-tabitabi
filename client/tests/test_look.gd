@@ -143,6 +143,16 @@ func run(t) -> void:
 	var ss = stone_m.get_shader_parameter("surf")
 	t.ok(ss is Vector4 and is_equal_approx(ss.x, 3.0) and is_equal_approx(ss.y, 0.85) and is_equal_approx(ss.w, 2.2)
 		and stone_m.get_shader_parameter("surf_tex") is TextureLayered, "a baked stone row carries the stone layer (got %s)" % str(ss))
+	var family := {"name": "+svc", "type": "MeshToonMaterial", "vertexColors": true,
+		"userData": {"surface": "stone", "look": {"rim": 0.22, "wrap": 0.3, "detail": 0.35}}}
+	var outcrop = Look.world_material(family)
+	t.eq(outcrop.get_shader_parameter("field_layer"), 1, "field stones keep their natural joints")
+	t.eq(outcrop.get_shader_parameter("surf").x, 4.0, "a boulder has no masonry courses")
+	t.eq(family.userData.look.detail, 0.35, "look setup leaves the shared bake intact")
+	family.userData = {"surface": "none", "look": {"rim": 0.3, "wrap": 0.5}}
+	t.eq(Look.world_material(family).get_shader_parameter("field_layer"), 2, "cushions carry moss")
+	family.userData = {"surface": "stone", "look": {"rim": 0.2, "wrap": 0.3}}
+	t.eq(Look.world_material(family).get_shader_parameter("surf").x, 3.0, "cut stone stays cut stone")
 	var none_m = Look.world_material({"id": 5, "type": "MeshToonMaterial", "color": "#ffffff", "userData": {"surface": "none"}})
 	var ns = none_m.get_shader_parameter("surf")
 	t.ok(ns is Vector4 and ns.x < 0.0 and is_equal_approx(ns.y, 0.6), "a \"none\" row keeps the colour drift alone (got %s)" % str(ns))
@@ -223,6 +233,14 @@ func run(t) -> void:
 		"the flowers stay on the collar through a compressed lens and reflection")
 	t.ok(pin != null and pin.mesh.get_surface_count() == 1 and pin.mesh.get_aabb().size.z >= 0.02,
 		"one sculpted corsage draw including the bells and leaf")
+	# Upper chest in bind space. The projecting edge of the braid is
+	# 96-101 mm in front of this plane. The knot belongs on the blouse.
+	var mount: Transform3D = ep.CORSAGE_XF
+	var knot := mount * Vector3(0, 0.012, -0.003)
+	t.ok(knot.x > 0.055 and knot.x < 0.083 and knot.z >= 0.084 and knot.z <= 0.095
+		and mount.basis.z.x > 0.28, "the knot rests beside the braid on the sloping seam")
+	var cluster: AABB = mount * pin.mesh.get_aabb()
+	t.ok(cluster.end.y < 0.03 and cluster.position.y > -0.075, "the flowers clear her chin and the waist bow")
 	ep.free()
 	var rig_path := "res://assets/web/models/journey/elaina_apprentice.glb"
 	if ResourceLoader.exists(rig_path):
@@ -249,7 +267,7 @@ func run(t) -> void:
 		var hair: ShaderMaterial = mat_of.call("akari_hair")
 		t.ok(hair != null and (hair.get_shader_parameter("cel_q") as Vector4).w > 0.99, "silver hair takes the painted silver look")
 		t.ok(hair != null and absf((hair.get_shader_parameter("hair_b") as Vector4).x - 0.074) < 1e-3, "hair band from the model's extras")
-		t.ok(hair != null and absf(float(hair.next_pass.get_shader_parameter("weight")) - 0.85 * 0.65) < 1e-3, "her hair ink is thin (0.85 x 0.65)")
+		t.ok(hair != null and hair.next_pass == null, "overlapping silver locks use surface ink without an intersecting hull")
 		var hat: ShaderMaterial = mat_of.call("akari_witch_hat")
 		t.ok(hat != null and absf(float(hat.next_pass.get_shader_parameter("weight")) - 0.12) < 1e-3, "the hat keeps a hairline of ink (x0.12)")
 		var face: ShaderMaterial = null

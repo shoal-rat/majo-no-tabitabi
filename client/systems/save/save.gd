@@ -384,7 +384,10 @@ func restore_player() -> void:
 	var y := maxf(float(sp.y), gy) if _num(sp.get("y")) else gy
 	if w and w.has_method("settle"):
 		w.settle(Vector3(x, y, z))
-	P.teleport(Vector3(x, y, z), not _num(sp.get("y")))
+	var at := Vector3(x, y, z)
+	if w and w.has_method("clear_room_spawn"):
+		at = w.clear_room_spawn(P, at)
+	P.teleport(at, not _num(sp.get("y")))
 	P.yaw = float(sp.yaw) if _num(sp.get("yaw")) else 0.0
 	var cam = G.sys("camera")
 	if cam:

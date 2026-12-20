@@ -155,6 +155,10 @@ func _init(type_: String, def_: Dictionary, p: Vector3, o: Dictionary) -> void:
 
 # ---- read ------------------------------------------------------------------------------------------------------------
 
+## A constellation sent by the instructor. Arena echoes and wild wolves
+## share the rig, but never this insignia or its training behaviour.
+var stardust_wolf: bool:
+	get: return type == "wolf" and camp is Dictionary and camp.get("id") == "spar_lesson"
 var frozen: bool:
 	get: return float(status.get("frozen", 0.0)) > 0.0
 var burning: bool:
@@ -233,6 +237,9 @@ func own(fn: Callable) -> void:
 
 
 func dispose() -> void:
+	# An owned closure capturing this foe creates a strong cycle and
+	# holds its emitter across shutdown if the game quits mid-lunge.
+	FoeBody.aura_off(self)
 	for f in extras:
 		if f is Callable and f.is_valid():
 			f.call()

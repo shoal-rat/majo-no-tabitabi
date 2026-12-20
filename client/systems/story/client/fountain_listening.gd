@@ -23,6 +23,39 @@ var _stress := -1.0
 var _centre := Vector3.ZERO
 
 
+## The bakery hides the listeners from the side of the clock. The
+## turning point is guidance only. It never advances the quest or
+## gates interaction from another street, including on an old save.
+func approach(here: Vector3, pool: Vector3, spot: Vector3) -> Vector3:
+	var d := here - pool
+	if d.x > 6.13 and d.z < -1.5 and d.z > -29.0:
+		return pool + Vector3(4.32, 0, -6.03)
+	return spot
+
+
+## Cut out of the last line with enough space for the next broom
+## summon. A player can listen from anywhere around the pool, including
+## directly against the flat side of the shop. Test alternative bearings
+## once on the cut. Never steer or move the player after control returns.
+func departure(cam, feet: Vector3, clearing: Vector3) -> Vector3:
+	var rear := (feet - clearing).slide(Vector3.UP).normalized()
+	if cam == null or rear.is_zero_approx():
+		return clearing
+	var chest := feet + Vector3.UP * 1.16
+	var best := clearing
+	var room := 0.0
+	for offset: float in [0.0, -0.23, 0.23, -0.46, 0.46, -0.68, 0.68, -0.91, 0.91, -1.14, 1.14]:
+		var dir := rear.rotated(Vector3.UP, offset)
+		var eye := chest + dir * 4.7 + Vector3.UP.cross(dir) * 0.28 + Vector3.UP * 0.46
+		var arm: float = cam.dialogue_eye(chest, eye).distance_to(chest)
+		if arm >= 2.45:
+			return feet - dir * 14.0
+		if arm > room:
+			room = arm
+			best = feet - dir * 14.0
+	return best
+
+
 func begin(b) -> void:
 	lines.clear()
 	var raw = G.raw("story.ep1.gossip")

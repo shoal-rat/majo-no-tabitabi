@@ -120,6 +120,12 @@ keeps playing if the next stem is still loading. Fades follow sin(level × π/2)
 pieces resume within 150 s, wrapping at the score loop point. Each deck computes its own gain while fading.
 `set_intensity` overrides the layer gain for tests. See [score.md](score.md) for the musical decisions and clocks.
 
+**Music under a short scene.** `phrase(stream)` plays one non-looping
+line on Music while existing decks continue to advance at 7.5% gain.
+They recover over a short fade. Menus hold the line. Music overrides,
+a restart and an explicit `end_phrase(stream)` release it. The glade
+calls the latter on an aborted takeoff. There is no timer gating play.
+
 **Ambience.** The director samples context about four times a second. The same snapshot drives the score
 and beds. Mountain and settlement weights subtract from the ground beds as they rise. At altitude birds and
 insects fade over 12–64 m. Two rings at 16 and 38 m sample

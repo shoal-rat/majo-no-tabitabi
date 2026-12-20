@@ -390,7 +390,7 @@ class Nav extends RefCounted:
 			rows[j].set_sel(j == k)
 		if not mouse and scroller:
 			# after layout settles (rows built this frame have no size yet)
-			scroller.ensure_control_visible.call_deferred(rows[k])
+			U.reveal.call_deferred(scroller, rows[k])
 		if on_sel.is_valid():
 			on_sel.call(k)
 

@@ -24,11 +24,24 @@ func run(t) -> void:
 	t.ok(Lens.eyes(head, a).y > a.y + 1.4, "unloaded skeleton has a local fallback")
 	t.ok(Lens.width_factor(0.6) > 2.4 and Lens.width_factor(1.7) == 1.0, "room for two hats in portrait")
 	t.ok(not Lens.masks_face(a, b, b + dir), "a person behind the speaker is clear")
+	# A listener behind the rider must not draw the camera behind her.
+	for k in 12:
+		var forward := dir.rotated(Vector3.UP,k*PI/6.0)
+		var rider := Lens.seated(cam, a, forward, b, 1.0, [b])
+		t.ok(not rider.is_empty() and (rider.eye - a).normalized().dot(forward) > 0.33, "rider stays visible on bearing %d" % k)
 	var first := Lens.compose(cam, a, b, dir, true, true, 1.0, extra)
 	t.ok(first.get("wide", false), "establish the pair")
 	if first.is_empty():
 		return
+	var reader := b - Vector3.UP * 1.18
+	var ground := Lens.compose(cam, a, reader, dir, false, true, 1.0, extra, true)
+	t.ok(ground.get("wide", false) and absf(ground.eye.y - reader.y) < 0.35,
+		"open under the seated reader's brim, with both actors in frame")
 	var mid := a.lerp(b, 0.5)
+	var teacher := Lens.compose(cam, a, b, dir, false, true, 1.0, extra, false, true)
+	t.ok(teacher.get("wide", false) and dir.dot(teacher.eye - mid) < 0.0, "from the pupil's end when her teacher speaks")
+	var hat := Lens.compose(cam, a, b, dir, false, false, 1.0, extra, false, true)
+	t.ok(hat and hat.aim.y > b.y - 0.15 and hat.eye.y <= b.y + 0.06, "room above the crown, eyes below the brim")
 	extra.append(mid.lerp(first.eye, 0.63))
 	var second := Lens.compose(cam, a, b, dir, false, true, 1.0, extra)
 	t.ok(not second.is_empty() and not Lens.obscured(second.eye, mid, extra), "avoid a foreground board")

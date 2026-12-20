@@ -189,17 +189,22 @@ static func node_aabb(node: Node3D) -> AABB:
 
 
 ## Multiply the toon albedo of every mesh under node (web item tint).
-static func tint(node: Node, col: Color) -> void:
-	for c in node.find_children("*", "MeshInstance3D", true, false):
+static func tint(node: Node, col: Color, variants: Dictionary) -> void:
+	var meshes := node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		meshes.append(node)
+	for c in meshes:
 		var mi := c as MeshInstance3D
 		for s in mi.get_surface_override_material_count():
 			var m := mi.get_active_material(s)
-			if m is ShaderMaterial:
+			if m is ShaderMaterial and not variants.has(m):
 				var mm := (m as ShaderMaterial).duplicate() as ShaderMaterial
 				var a = mm.get_shader_parameter("albedo")
 				if a is Color:
 					mm.set_shader_parameter("albedo", (a as Color) * col)
-				mi.set_surface_override_material(s, mm)
+				variants[m] = mm
+			if variants.has(m):
+				mi.set_surface_override_material(s, variants[m])
 
 
 ## web pickups.js proceduralFood: a small built look for foods without a model.

@@ -17,8 +17,13 @@ varying vec3 w_nrm;
 
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 
+#include "res://render/lake_front.gdshaderinc"
+
 void vertex() {
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float bank = mv_lake_bank(w_pos.xz, UV2);
+	VERTEX.y += bank;
+	w_pos.y += bank;
 	w_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 

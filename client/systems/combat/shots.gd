@@ -25,6 +25,9 @@ var _heads := preload("res://systems/combat/spellhead.gd").new()
 var _rock_mesh: Mesh
 var _rock_mat: Material
 var _rock_pool: Array = []
+var _seals: Array[Dictionary] = []
+var _evade := Vector3.INF
+var _evade_t := 0.0
 
 
 func _init(c) -> void:
@@ -75,12 +78,68 @@ func release(p: Dictionary, why := "") -> void:
 
 
 func clear() -> void:
+	end_evade()
+	for rune in _seals:
+		_retire(rune)
+	_seals.clear()
 	for p in list.duplicate():
 		release(p)
 	list.clear()
 
 
+## Follow the actual path across the space she vacated. Only the first
+## crossing per dash earns a beat, even in a fan. No extra physics casts.
+func evade_from(at: Vector3) -> void:
+	_evade = at
+	_evade_t = C.time
+
+
+func end_evade() -> void:
+	_evade = Vector3.INF
+
+
+## Use one defence per dash, even when a lunge and a fan arrive together.
+## Longer forgiveness for the teacher's lesson never grants a combat bonus.
+func dodge_origin() -> Vector3:
+	var P = C.player
+	if not _evade.is_finite() or not P or P.guarding or P.dead or P.iframes <= 0.0:
+		return Vector3.INF
+	if C.time - _evade_t > PlayerSystem.DODGE_IFRAMES or P.pos.distance_squared_to(_evade) > 130.0:
+		return Vector3.INF
+	return _evade
+
+
+func _crossing(p: Dictionary, travel: Vector3, limit: float, impact: bool) -> void:
+	var age: float = C.time - _evade_t
+	var perfect := dodge_origin().is_finite()
+	var lesson: bool = p.data.has("fran_spar") and C.spar.active and C.spar.d.id == p.data.fran_spar
+	if not perfect and (not lesson or impact or age - float(p.age) > 0.40):
+		return
+	var P = C.player
+	var to := _evade + Vector3.UP * 0.87 - (p.pos as Vector3)
+	if not P or P.guarding or P.dead or P.pos.distance_squared_to(_evade) > 130.0 or travel.dot(to) <= 0.0:
+		return
+	var radius: float = p.radius + (0.25 if lesson else 0.05)
+	if _seg_capsule(p.pos, travel, _evade, HER_R, HER_H, radius) > limit:
+		return
+	if not perfect and (impact or P.pos.distance_squared_to(_evade) < 1.0):
+		return
+	var mark := _evade + Vector3.UP * 0.90
+	end_evade()
+	if perfect:
+		C.fx.accents.hit(mark, p.vel, 1.18, Color("7fdcff"), 0.43)
+		C.feedback.defense("dodge")
+		if not G.params.has("nohitstop"):
+			C.guardians.dodge_beat()
+	if lesson:
+		G.emit("spar:evaded", {"perfect": perfect})
+
+
 func update(dt: float) -> void:
+	if not _seals.is_empty():
+		_tick_seals(dt)
+	if _evade.is_finite() and C.time - _evade_t > 1.68:
+		end_evade()
 	if list.is_empty():
 		return
 	var mg = G.sys("magic")
@@ -154,6 +213,8 @@ func _step(p: Dictionary, dt: float) -> void:
 	if b.y < sl and p.pos.y >= sl:
 		tw = minf(tw, clampf((p.pos.y - sl) / maxf(1e-4, p.pos.y - b.y), 0.0, 1.0))
 	var t := minf(hit_t, tw)
+	if _evade.is_finite() and p.team == "enemy" and p.damage > 0.0 and p.power > 0.0:
+		_crossing(p, a, minf(t, 1.0), hit_t <= minf(tw, 1.0))
 	if t > 1.0:
 		p.pos = b
 		return
@@ -548,31 +609,66 @@ func seal(c: Dictionary, at: Vector3, o: Dictionary = {}) -> Dictionary:
 	var mark := CombatAttacks.warn_at(C, pos, r, delay, col)
 	var inner: Dictionary = C.fx.warn(pos, r * 0.7, delay, col)
 	var answers: Array = o.get("answer", []) if o.get("answer") is Array else [o.get("answer")]
-	var off := {"fn": Callable()}
-	off.fn = func(ev):
-		if h.dead or not (ev is Dictionary) or ev.get("team") != "player" or not answers.has(ev.get("element")) or not (ev.get("pos") is Vector3):
-			return
-		if Vector2(ev.pos.x - pos.x, ev.pos.z - pos.z).length() > r + float(ev.get("radius", 1.0)) + 0.5:
-			return
-		h.dead = true
-		G.off("element:applied", off.fn)
-		C.fx.kill(mark)
-		C.fx.kill(inner)
+	h["seal"] = pos
+	_seals.append({"handle": h, "caster": c, "answer": answers, "on_dispel": o.get("on_dispel"),
+		"el": el, "r": r, "strike": float(o.get("damage", 14.0)), "left": delay, "mark": mark, "inner": inner})
+	return h
+
+
+## A seal used to subscribe a closure holding its own unsubscribe function.
+## The combat system already receives element hits. Its clock and teardown
+## now own the marks, including a dead caster, interrupted drill or reload.
+func _retire(rune: Dictionary) -> void:
+	rune.handle.dead = true
+	C.fx.kill(rune.mark)
+	C.fx.kill(rune.inner)
+
+
+func _valid(rune: Dictionary) -> bool:
+	var check = rune.caster.get("alive")
+	return not rune.handle.dead and (not (check is Callable) or (check.is_valid() and check.call()))
+
+
+func dispel(ev) -> void:
+	if _seals.is_empty() or not (ev is Dictionary) or ev.get("team") != "player" or not (ev.get("pos") is Vector3):
+		return
+	for i in range(_seals.size() - 1, -1, -1):
+		if i >= _seals.size():
+			continue
+		var rune := _seals[i]
+		var pos: Vector3 = rune.handle.seal
+		if not rune.answer.has(ev.get("element")) or not _valid(rune):
+			continue
+		var offset: Vector3 = ev.pos - pos
+		var reach: float = rune.r + float(ev.get("radius", 1.0)) + 0.5
+		if Vector2(offset.x, offset.z).length_squared() > reach * reach or absf(offset.y) > reach:
+			continue
+		_seals.remove_at(i)
+		_retire(rune)
 		C.fx.burst("clash", pos + Vector3(0, 0.4, 0), {"color": EL_COL.get(ev.element, Color.WHITE), "scale": 0.9})
 		C.sfx("steam_sizzle", {"pos": pos, "vol": 0.6})
-		var cb = o.get("on_dispel")
+		var cb = rune.on_dispel
 		if cb is Callable and cb.is_valid():
 			cb.call()
-	G.on("element:applied", off.fn)
-	_later(h, c, delay, func():
-		G.off("element:applied", off.fn)
-		C.fx.burst("hit_" + el, pos + Vector3(0, 0.5, 0), {"scale": 1.3})
-		C.fx.ring(pos, r + 0.4, 0.35, col)
-		C.sfx("explosion_small", {"pos": pos, "vol": 0.6})
-		strike_player(c, pos, r + 0.1, float(o.get("damage", 14.0)), el))
-	C.after(delay + 0.05, func(): G.off("element:applied", off.fn))
-	h["seal"] = pos
-	return h
+
+
+func _tick_seals(dt: float) -> void:
+	for i in range(_seals.size() - 1, -1, -1):
+		if i >= _seals.size():
+			continue
+		var rune := _seals[i]
+		var live := _valid(rune)
+		rune.left -= dt
+		if live and rune.left > 0.0:
+			continue
+		_seals.remove_at(i)
+		_retire(rune)
+		if live:
+			var pos: Vector3 = rune.handle.seal
+			C.fx.burst("hit_" + str(rune.el), pos + Vector3(0, 0.5, 0), {"scale": 1.3})
+			C.fx.ring(pos, rune.r + 0.4, 0.35, EL_COL.get(rune.el, Color.WHITE))
+			C.sfx("explosion_small", {"pos": pos, "vol": 0.6})
+			strike_player(rune.caster, pos, rune.r + 0.1, rune.strike, rune.el)
 
 
 ## Answer an incoming spell of hers with the countering element so the two meet mid-air. Returns the bolt or {}.

@@ -5,25 +5,23 @@ extends Node3D
 ## skips after 0.55 s (the impact still happens). A cutscene: G.mode "cutscene", her control off.
 ##   active · time · tick(dt) · reset()
 
+const DESCENT := preload("res://assets/story/ep1/falling_star.ogg")
+const WATER := preload("res://assets/story/ep1/first_water.ogg")
+const THROW_T := 1.54
+const WIDE_T := 1.85
 const IMPACT_T := 4.8
 const END_T := 9.1
 const TRIAL_LAKE := Vector2(1725, -48)
 
 var S
-var shot = null        # {time, point, wide, impact, settle, returning}
+var source: AudioStreamPlayer
+var shot = null
 var fx: Node3D
 var focus: Node3D
-var sparks: Array = []
 var fall: Node3D
-var coal: MeshInstance3D
 var target: Node3D
-var incoming: MeshInstance3D
 var wave: Node3D
-var flash: MeshInstance3D
-var outer: MeshInstance3D
-var foam: MeshInstance3D
-var shards: MultiMeshInstance3D
-var dust: MultiMeshInstance3D
+var art := preload("res://systems/story/client/trial_comet.gd").new()
 var _lake := TRIAL_LAKE
 
 
@@ -39,49 +37,14 @@ var time: float:
 
 
 func _ready() -> void:
+	# Catch the held tip after the actor's final hand and cloth pass.
+	process_priority = 150
+	set_process(false)
 	var raw = null
 	if FileAccess.file_exists("res://assets/world/water.json"):
 		raw = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/water.json"))
 	if raw is Dictionary and raw.get("trialLake") is Dictionary:
 		_lake = Vector2(float(raw.trialLake.x), float(raw.trialLake.z))
-
-
-static func _flat(c: Color, alpha := false) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = c
-	if alpha:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	return m
-
-
-static func _mi(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
-	var o := MeshInstance3D.new()
-	o.mesh = mesh
-	o.material_override = mat
-	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(o)
-	return o
-
-
-static func _sphere(r: float, seg := 6) -> SphereMesh:
-	var m := SphereMesh.new()
-	m.radius = r
-	m.height = r * 2.0
-	m.radial_segments = seg
-	m.rings = maxi(2, seg / 2)
-	return m
-
-
-static func _ring(r: float) -> TorusMesh:
-	var m := TorusMesh.new()
-	m.inner_radius = r * 0.966
-	m.outer_radius = r
-	m.rings = 80
-	m.ring_segments = 3
-	return m
 
 
 func _build() -> void:
@@ -94,72 +57,25 @@ func _build() -> void:
 	target = Node3D.new()
 	for n in [focus, fall, wave, target]:
 		fx.add_child(n)
-	var ember := _flat(Color("ffbe62"))
-	var white := _flat(Color("ffefd0"))
-	for i in 15:
-		sparks.append(_mi(focus, _sphere(0.045 + (i % 3) * 0.012, 4), white if i % 3 else ember))
-	var lit := StandardMaterial3D.new()
-	lit.albedo_color = Color("6b453e")
-	lit.roughness = 1.0
-	coal = _mi(fall, _sphere(6.9, 8), lit)
-	coal.scale = Vector3(1, 0.81, 0.85)
-	var axis := Vector3(0.54, 1, -0.49).normalized()
-	for i in 8:
-		var a := i * 2.39996
-		var off := 2.6 * sqrt(i / 8.0)
-		var w := 2.1 + (i % 3) * 0.81
-		var l := 19.0 + (i % 4) * 7.0
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = w
-		cone.height = l
-		cone.radial_segments = 5
-		var flame := _mi(fall, cone, ember if i % 3 else white)
-		flame.quaternion = Quaternion(Vector3.UP, axis)
-		flame.position = axis * (l * 0.43 + 3.5) + Vector3(cos(a) * off, 0, sin(a) * off)
-		var hot := _mi(fall, _sphere(1.4, 4), ember)
-		hot.position = Vector3(sin(a) * 5.7, cos(a) * 4.4, cos(2 * a) * 3.3)
-	var flint := _flat(Color("ffd892"))
-	for i in 12:
-		var k := i / 11.0
-		var a := i * 2.39996
-		var rad := 2.8 + 4.7 * k
-		var fleck := _mi(fall, _sphere(0.38 + 0.67 * (1.0 - k), 4), flint)
-		fleck.position = axis * (5.0 + k * 46.0) + Vector3(sin(a) * rad, 0, cos(a) * rad)
-		fleck.scale.y = 1.65
-	flash = _mi(wave, _sphere(1.0, 12), _flat(Color(1.0, 0.906, 0.686, 0.0), true))
-	incoming = _mi(target, _ring(34.0), _flat(Color(1.0, 0.804, 0.514, 0.65), true))
-	outer = _mi(wave, _ring(1.0), _flat(Color(1.0, 0.898, 0.686, 1.0), true))
-	foam = _mi(wave, _ring(1.0), _flat(Color(0.831, 0.961, 0.937, 1.0), true))
-	shards = _cloud(_sphere(1.0, 5), _lit(Color("8d725b")), 34)
-	dust = _cloud(_sphere(1.0, 6), _flat(Color(0.8, 0.698, 0.549, 0.4), true), 26)
+	art.build(focus, fall, target, wave)
 	fx.visible = false
+	source = AudioStreamPlayer.new()
+	source.bus = &"Sfx"
+	add_child(source)
 
 
-static func _lit(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 1.0
-	return m
+## Start the water on contact, independent of the duration of a slow
+## frame. A skip discards the fall, even if the device has no mixer.
+func _sound(track: AudioStream) -> void:
+	source.stream = track
+	source.volume_db = -2.0
+	source.play()
 
 
-func _cloud(mesh: Mesh, mat: Material, count: int) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = count
-	var o := MultiMeshInstance3D.new()
-	o.multimesh = mm
-	o.material_override = mat
-	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	wave.add_child(o)
-	return o
-
-
-func _cam(pos: Vector3, look: Vector3, dur: float) -> void:
+func _cam(pos: Vector3, look: Vector3, dur: float, ease_type := "inOut") -> void:
 	var cam = G.sys("camera")
 	if cam and cam.has_method("cinematic"):
-		cam.cinematic(pos, look, dur)
+		cam.cinematic(pos, look, dur, ease_type)
 
 
 func _fran_pos() -> Vector3:
@@ -168,29 +84,108 @@ func _fran_pos() -> Vector3:
 	return n.pos if n else S.anchor("franTrial")
 
 
+func _process(_dt: float) -> void:
+	if not shot or shot.wide:
+		return
+	var n = shot.teacher
+	if n and is_instance_valid(n.wand) and n.wand.is_inside_tree() and n.wand.visible:
+		focus.global_position = n.wand.to_global(Vector3(0.009, 0.275, -0.003))
+	else:
+		focus.global_position = _fran_pos() + Vector3.UP * 1.48
+
+
+## The last dive can end on either side of the pupil, behind the tall
+## stones, even still on the broom. Choose a clear reverse on that spot.
+func _raise(n, point: Vector3) -> void:
+	var at := _fran_pos()
+	var mark := at + Vector3.UP * 1.26
+	var face := Vector3(point.x - at.x, 0.0, point.z - at.z).normalized()
+	var az := atan2(face.x, face.z)
+	if n:
+		# Release the last landing loop, or the actor returns to the
+		# airborne fall cycle after its one-shot landing finishes.
+		n.yaw = az
+		n.walking = true
+		n.flight = null   # coast level when the final answer came from the air
+		if not n.air:
+			n.posed = "idle"
+			if n.actor:
+				n.actor.play("idle", {"fade": 0.19})
+		if n.actor:
+			if n.actor.pose and n.actor.pose.stage_wand:
+				n.actor.pose.stage_wand.raise_time = 0.0
+			n.actor.play("cast_raise", {"layer": "upper", "speed": 0.34, "restart": true})
+	var camera = G.sys("camera")
+	if not camera:
+		return
+	var pupil = G.sys("player")
+	var best := mark + face * 2.8
+	var score := -INF
+	for angle in [0.31, 0.48, 0.69, -0.12, -0.38, -0.61, 0.93, -0.98, 1.27, -1.32]:
+		var dir := face.rotated(Vector3.UP, angle)
+		var eye: Vector3 = camera.dialogue_eye(mark, mark + dir * 2.51 - Vector3.UP * 0.44)
+		var weight := mark.distance_to(eye) - absf(angle - 0.27) * 1.88
+		for edge in [-1.29, -0.65, 0.65, 1.29]:
+			var side: Vector3 = dir.cross(Vector3.UP) * edge
+			if camera.dialogue_blocked(mark + side, eye) or camera.dialogue_blocked(mark + side - Vector3.UP * 0.51, eye):
+				weight -= 0.27
+		if pupil:
+			var chest: Vector3 = pupil.pos + Vector3.UP * 1.29
+			if chest.distance_squared_to(Geometry3D.get_closest_point_to_segment(chest, eye, mark)) < 0.72:
+				weight -= 3.2
+		if weight > score:
+			score = weight
+			best = eye
+	camera.conversation({"eye": best, "aim": mark, "fov": 43.0, "pan": mark + Vector3.UP * 0.26, "pan_time": 1.13})
+
+
+func _put_back() -> void:
+	if shot.get("returned", false):
+		return
+	shot["returned"] = true
+	var n = shot.teacher
+	if not n:
+		return
+	var cast = G.sys("cast")
+	n.walking = false
+	if n.actor and n.actor.pose and n.actor.pose.stage_wand:
+		n.actor.pose.stage_wand.raise_time = -1.0
+	if n.actor and n.actor.upper_state in ["cast_end", "cast_raise"]:
+		n.actor.stop("upper", 0.12)
+	if cast and n.anchor == "franTrial":
+		cast.air_pose("fran", cast.stand_point("fran", "franTrial"), 0.0, false)
+
+
 func _start() -> void:
 	if fx == null:
 		_build()
 	var w = G.sys("world")
 	var point := Vector3(_lake.x, w.height_at(_lake.x, _lake.y) if w and w.has_method("height_at") else 0.0, _lake.y)
-	shot = {"time": 0.0, "point": point, "wide": false, "impact": false, "settle": false, "returning": false}
+	shot = {"time": 0.0, "point": point, "wide": false, "impact": false, "settle": false, "following": false}
 	fx.visible = true
 	focus.visible = true
 	fall.visible = false
 	target.visible = false
 	wave.visible = false
-	target.global_position = point + Vector3(0, 1.2, 0)
+	target.global_position = point + Vector3(0, 1.42, 0)
+	art.gather(0.0, THROW_T)
 	G.mode = "cutscene"
 	var P = G.sys("player")
 	if P:
 		P.set_control(false)
 	var C = G.sys("cast")
-	if C:
-		C.gesture("fran", "cast_raise")
+	shot["teacher"] = C.get_npc("fran") if C else null
+	shot["thrown"] = false
 	var teacher := _fran_pos()
-	_cam(teacher + Vector3(-2.65, 1.6, 3.5), teacher + Vector3(0, 1.38, 0), 0.36)
+	var combat = G.sys("combat")
+	if combat and combat.ctext:
+		combat.ctext.clear()
+	_raise(shot.teacher, point)
+	_process(0.0)
+	set_process(true)
 	var ui = G.sys("ui")
 	if ui:
+		ui.letterbox(true)
 		var inp = G.sys("input")
 		var touch: bool = inp != null and inp.get("touch") == true
 		ui.toast(G.t("story.spar.valley", {"skip": G.t("story.spar.skipTouch" if touch else "story.spar.skipKey")}), {"dur": 3.3, "icon": "earth"})
@@ -213,24 +208,40 @@ func _hit() -> void:
 		S.save()
 	fall.visible = false
 	target.visible = false
-	wave.global_position = Vector3(shot.point.x, 0.62, shot.point.z)
+	wave.global_position = Vector3(shot.point.x, 0.29, shot.point.z)
 	wave.visible = true
 	S.scenes.shake(0.38, 0.72)
 	var A = G.sys("audio")
 	if A:
-		A.sfx("shatter_rock", {"vol": 0.85})
-		A.sfx("quake", {"vol": 0.92})
+		A.sfx("shatter_rock", {"vol": 0.69})
+		A.sfx("quake", {"vol": 0.54})
+	if shot.time >= IMPACT_T:
+		_sound(WATER)
+
+
+func _front(radius: float) -> void:
+	var world = G.sys("world")
+	if world and world.has_method("lake_front"):
+		world.lake_front(_lake, radius)
 
 
 func _release() -> void:
 	if shot == null:
 		return
+	_put_back()
+	set_process(false)
+	source.stop()
+	if shot.impact:
+		_front(-1.0)
 	shot = null
+	var ui = G.sys("ui")
+	if ui:
+		ui.letterbox(false)
 	if fx:
 		fx.visible = false
 	var cam = G.sys("camera")
 	if cam and cam.has_method("release"):
-		cam.release()
+		cam.release(true)
 	if G.mode == "cutscene":
 		G.mode = "play"
 		var P = G.sys("player")
@@ -254,6 +265,9 @@ func tick(dt: float) -> void:
 	var v = S.vars()
 	if shot == null and G.mode == "play" and S.current_id() == "duel" and v is Dictionary and str(v.get("franResult", "")) != "" \
 			and sv and not sv.flag("majo_trial_lake") and S.near(S.anchor("franTrial"), 38.0):
+		var cast = G.sys("cast")
+		if cast and cast.preparing("fran"):
+			return
 		_start()
 	if shot == null:
 		return
@@ -264,64 +278,47 @@ func tick(dt: float) -> void:
 		_hit()
 		_release()
 		return
+	var music = G.sys("audio")
+	if music and music.settings.sfx > 0.001:
+		var room := smoothstep(THROW_T-0.1, WIDE_T+0.37, d.time)
+		room *= 1.0-smoothstep(IMPACT_T+2.03, END_T-0.13, d.time)
+		# The camera is well above the valley now. Leave the nearby
+		# birds and the wind in the leaves on the trial ground.
+		music.give_room(0.61*room, 0.94*room)
 	if not d.wide:
-		focus.global_position = _fran_pos() + Vector3(0.28, 1.4, 0)
-		for i in sparks.size():
-			var pr := fmod(d.time * 0.75 + i / 15.0, 1.0)
-			var r := (1.0 - pr) * 0.92 + 0.03
-			var a: float = d.time * 4.0 + i * 2.4
-			sparks[i].position = Vector3(cos(a) * r, (1.0 - pr) * 0.45 + 0.15 * sin(a * 1.5), sin(a) * r)
-			sparks[i].scale = Vector3.ONE * (0.5 + pr)
-		if d.time >= 1.85:
+		if d.time >= THROW_T and not d.thrown:
+			d.thrown = true
+			if d.teacher and d.teacher.actor:
+				d.teacher.actor.play("cast_end", {"layer": "upper", "restart": true})
+		if d.teacher and d.teacher.actor and d.teacher.actor.pose and d.teacher.actor.pose.stage_wand:
+			d.teacher.actor.pose.stage_wand.raise_time = d.time
+		art.gather(d.time, THROW_T)
+		if d.time >= WIDE_T:
 			d.wide = true
+			_sound(DESCENT)
 			focus.visible = false
+			set_process(false)
 			target.visible = true
-			var C = G.sys("cast")
-			if C:
-				C.gesture("fran", "cast_throw")
-			_cam(p + Vector3(112, 84, 117), p + Vector3(-2, 30, -4), 0.033)
+			_cam(p + Vector3(111, 77, 117), p + Vector3(33, 85, -24), 0.0)
+			_put_back()
+	elif not d.following:
+		d.following = true
+		_cam(p + Vector3(66, 43, 79), p + Vector3(3, 11, -1), IMPACT_T - WIDE_T, "in")
 	if d.wide and not d.impact:
-		var u := clampf((d.time - 2.05) / (IMPACT_T - 2.05), 0.0, 1.0)
-		var h := 1.0 - (u * 0.46 + u * u * 0.54)
-		fall.visible = d.time > 2.05
-		fall.global_position = p + Vector3(62 * h, 114 * h + 1, -56 * h)
-		coal.rotation = Vector3(u * 0.8, u * 2.6, u)
-		incoming.scale = Vector3.ONE * (0.58 + 0.45 * u)
-		(incoming.material_override as StandardMaterial3D).albedo_color.a = 0.5 + 0.42 * sin(PI * u)
+		fall.visible = true
+		var u := clampf((d.time - WIDE_T) / (IMPACT_T - WIDE_T), 0.0, 1.0)
+		art.descend(fall, p, u)
 		if d.time >= IMPACT_T:
 			_hit()
 	if d.impact:
 		var age := maxf(0.0, d.time - IMPACT_T)
-		var fade := clampf(1.0 - age / 3.0, 0.0, 1.0)
-		flash.visible = age < 0.55
-		flash.scale = Vector3(5 + age * 55, 3 + age * 37, 5 + age * 55)
-		(flash.material_override as StandardMaterial3D).albedo_color.a = 0.75 * clampf(1.0 - age / 0.55, 0.0, 1.0)
-		outer.scale = Vector3.ONE * (5 + age * 39)
-		(outer.material_override as StandardMaterial3D).albedo_color.a = fade * 0.82
-		foam.scale = Vector3.ONE * (1 + maxf(0.0, age - 0.15) * 23)
-		(foam.material_override as StandardMaterial3D).albedo_color.a = fade * 0.85
-		for i in shards.multimesh.instance_count:
-			var a := i * 2.39996
-			var r := 3.0 + (10 + ((i * 17) % 21)) * age
-			var vy := 15.0 + ((i * 13) % 20)
-			var s := (1.02 + (i % 3) * 0.45) * clampf(3.3 - age, 0.0, 1.0)
-			var b := Basis.from_euler(Vector3(i + age * (0.4 + (i % 4)), age * 1.5, i)).scaled(Vector3(s, s * 0.73, s * 0.88) + Vector3.ONE * 1e-4)
-			shards.multimesh.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * r, maxf(-8.0, 3 + vy * age - 11.9 * age * age), sin(a) * r)))
-		for i in dust.multimesh.instance_count:
-			var a := i * 2.39996
-			var r := 5.0 + age * (5 + ((i * 7) % 8))
-			var y := 1.0 + age * (3 + ((i * 5) % 6))
-			var s := (1.1 + age * 2.6) * (1 + (i % 3) * 0.21)
-			var b := Basis.from_euler(Vector3(i, i + age * 0.14, 0)).scaled(Vector3(s * 1.8, s * 0.68, s * 1.25))
-			dust.multimesh.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * r, y, sin(a) * r)))
-		(dust.material_override as StandardMaterial3D).albedo_color.a = 0.51 * clampf((2.95 - age) / 1.7, 0.0, 1.0)
-		if age > 1.15 and not d.settle:
+		if not d.get("filled", false):
+			d["filled"] = age > 2.2
+			_front(-1.0 if d.filled else 3.0+146.0*age)
+		art.collapse(fall, p, age)
+		art.break_water(age, p.y-wave.global_position.y)
+		if not d.settle:
 			d.settle = true
-			_cam(p + Vector3(100, 86, 110), p, 1.05)
-	if d.time > 8.65 and not d.returning:
-		d.returning = true
-		var P = G.sys("player")
-		var face := _fran_pos().lerp(P.pos if P else _fran_pos(), 0.42)
-		_cam(face + Vector3(-4.5, 2.25, 4.4), face + Vector3(0, 1.1, 0), 0.04)
+			_cam(p + Vector3(113, 101, 135), p - Vector3.UP*2.7, 3.64, "out")
 	if d.time >= END_T:
 		_release()

@@ -7,8 +7,8 @@ const STEP := 0.00035
 const Household := preload("res://actors/household_face.gd")
 # Width, cheek drop and depth of the original cast edits. See
 # tools/journey/build-cast.mjs. Their body mesh retained the base skull.
+const TRAVELLER := ["char_elaina", "char_elaina_apprentice", "char_elaina_swim_a", "char_elaina_swim_b"]
 const NECK := {
-	"char_elaina": Vector3.ZERO, "char_elaina_apprentice": Vector3.ZERO,
 	"char_fran": Vector3(-0.032, -0.0035, 0), "char_saya": Vector3(0.045, 0, 0),
 	"char_elaina_mother": Vector3(0.025, 0, 0), "char_innkeeper": Vector3(0.084, 0, 0.004),
 	"char_exam_witch": Vector3(-0.004, 0, 0)
@@ -16,20 +16,23 @@ const NECK := {
 
 
 static func fit(root: Node, id: String) -> void:
-	if NECK.has(id):
+	var traveller := id in TRAVELLER
+	if traveller or NECK.has(id):
 		var body := root.find_child("akari_body", true, false) as MeshInstance3D
 		if body and body.mesh is ArrayMesh and not body.mesh.get_blend_shape_count():
 			var source := body.mesh as ArrayMesh
 			if not source.has_meta(CACHE):
-				var rounded := id in ["char_elaina", "char_elaina_apprentice", "char_fran"]
-				source.set_meta(CACHE, _shape(source, _neck.bind(NECK[id], rounded), false))
+				var rounded := traveller or id == "char_fran"
+				var profile: Vector3 = Vector3.ZERO if traveller else NECK[id]
+				source.set_meta(CACHE, _shape(source, _neck.bind(profile, rounded), false))
 			body.mesh = source.get_meta(CACHE)
-	if id not in ["char_elaina", "char_elaina_apprentice", "char_fran", "char_elaina_father"]:
+	if not traveller and id not in ["char_fran", "char_elaina_father"]:
 		return
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var face := mi.name == &"akari_face"
-		if not face and (mi.name != &"akari_hair" or id == "char_elaina_father"):
+		var temple := id == "char_fran" and mi.name in [&"fran_hair", &"fran_hairShade", &"fran_hairGlint"]
+		if not face and not temple and (mi.name != &"akari_hair" or id == "char_elaina_father"):
 			continue
 		var src := mi.mesh as ArrayMesh
 		if src == null or (src.get_blend_shape_count() > 0 and src.blend_shape_mode != Mesh.BLEND_SHAPE_MODE_NORMALIZED):
@@ -39,6 +42,8 @@ static func fit(root: Node, id: String) -> void:
 		if not src.has_meta(CACHE):
 			var household := id == "char_elaina_father"
 			var form := Household.sculpt if household else (_face if face else _fringe)
+			if temple:
+				form = _temple
 			src.set_meta(CACHE, _shape(src, form, household))
 		mi.mesh = src.get_meta(CACHE)
 
@@ -59,6 +64,17 @@ static func _neck(p: Vector3, shape: Vector3, rounded: bool) -> Vector3:
 	return p.lerp(q, smoothstep(1.278, 1.328, p.y) * smoothstep(-0.086, -0.036, p.z))
 
 
+## Sweep the two temple pieces away from the lash line without moving the
+## part, the long curls or their shared highlights. Larger on the side
+## where the original forelock ends right over the near iris.
+static func _temple(p: Vector3) -> Vector3:
+	var band := 1.0 - smoothstep(0.005, 0.066, absf(p.y - 1.395))
+	var front := smoothstep(0.043, 0.080, p.z)
+	var taper := 1.0 - smoothstep(0.043, 0.112, absf(p.x))
+	var turn := lerpf(-0.122, 0.215, smoothstep(-0.024, 0.020, p.x))
+	return p.rotated(Vector3.UP, turn * band * front * taper)
+
+
 static func _face(p: Vector3) -> Vector3:
 	var x := absf(p.x)
 	var y := p.y
@@ -74,17 +90,23 @@ static func _face(p: Vector3) -> Vector3:
 	# Widen each eye around its own centre, lower the inner lid a fraction, lift the
 	# outer corner. The sclera, moving lid, lash, iris and highlights get the same field.
 	var core := 1.0 - smoothstep(0.010, 0.025, absf(x - 0.033))
-	var dx := eye * ((x - 0.033) * (0.033 + 0.16 * core) - 0.0005)
-	var dy := eye * ((y - 1.396) * -0.052 + (x - 0.033) * 0.028 - 0.0027)
-	dx += x * (-0.04 * cheek + 0.024 * jaw + 0.20 * lips)
-	dy += 0.0045 * jaw + lips * (0.002 + smoothstep(0.004, 0.015, x) * 0.0009)
+	var dx := eye * ((x - 0.033) * (0.043 + 0.124 * core) - 0.00072)
+	var dy := eye * ((y - 1.396) * -0.092 + (x - 0.033) * 0.044 - 0.0025)
+	# Ease the cheek into the chin. A small roll under the lip keeps a
+	# readable side plane during open vowels and the closed smile.
+	var roll := jaw * (1.0 - smoothstep(1.321, 1.353, y)) * smoothstep(0.003, 0.025, x)
+	dx += x * (-0.028 * cheek + 0.024 * jaw + 0.229 * lips)
+	dy += 0.0045 * jaw - 0.0019 * roll + lips * (0.0018 + smoothstep(0.003, 0.014, x) * 0.00128)
+	var outer := smoothstep(0.036, 0.055, x) * (1.0 - smoothstep(0.055, 0.074, x))
+	dy -= 0.00072 * eye * (1.0 - outer) * smoothstep(1.395, 1.405, y)
 	# Carry the lash corner up and slightly outward. The endpoint stays
 	# attached to the closing lid in every expression, including a wink.
 	var flick := smoothstep(0.046, 0.059, x) * (1.0 - smoothstep(0.059, 0.071, x))
 	flick *= 1.0 - smoothstep(0.001, 0.013, absf(y - 1.395))
 	dx += flick * 0.0015
 	dy += flick * 0.0021
-	var dz := 0.0017 * cheek + 0.0017 * lips - 0.0016 * nose - 0.001 * jaw
+	var dz := 0.0022 * cheek + 0.00135 * lips - 0.00062 * nose - 0.00155 * jaw
+	dz -= eye * outer * 0.0016
 	return p + front * Vector3(signf(p.x) * dx, dy, dz)
 
 
@@ -98,22 +120,24 @@ static func _fringe(p: Vector3) -> Vector3:
 	bang *= (1.0 - smoothstep(1.393, 1.456, p.y)) * smoothstep(1.366, 1.39, p.y)
 	var curl := smoothstep(0.036, 0.067, p.z) * smoothstep(0.033, 0.055, x)
 	curl *= smoothstep(1.32, 1.355, p.y) * (1.0 - smoothstep(1.366, 1.425, p.y))
-	var dx := -(0.006 + p.x * 0.18) * bang + 0.009 * signf(p.x) * curl
-	var dy := (0.009 + 0.26 * absf(p.x - 0.01)) * bang + 0.004 * curl
+	var dx := -(0.006 + p.x * 0.14) * bang + 0.011 * signf(p.x) * curl
+	var dy := (0.007 + 0.14 * absf(p.x - 0.01)) * bang - 0.0017 * curl
 	# Pull the ends of three broad, flat-tipped ribbons into unequal
 	# points. Side walls and backs use the same field across split UVs.
 	var tip := smoothstep(0.073, 0.091, p.z) * (1.0 - smoothstep(1.397, 1.425, p.y))
 	tip *= smoothstep(1.377, 1.393, p.y)
 	var middle := 1.0 - smoothstep(0.012, 0.027, absf(p.x - 0.012))
 	var side := smoothstep(0.033, 0.048, x) * (1.0 - smoothstep(0.064, 0.081, x))
-	dx += tip * (middle * (-0.002 + 0.17 * (0.012 - p.x)) + side * 0.0025 * signf(p.x))
-	dy -= tip * (middle * 0.008 + side * (0.0045 if p.x < 0.0 else 0.006))
+	dx += tip * (middle * (-0.002 + 0.095 * (0.012 - p.x)) + side * 0.0025 * signf(p.x))
+	dy -= tip * (middle * 0.008 + side * (0.0035 if p.x < 0.0 else 0.0072))
 	# Taper the thick end cap in depth as well. A flat cap is visible
 	# even from the front because the head rests slightly turned.
 	var end := (1.0 - smoothstep(1.397, 1.410, p.y)) * middle * smoothstep(0.080, 0.089, p.z)
-	var taper := (0.094 - p.z) * end * 0.59
-	dx += end * (0.011 - p.x) * 0.47
-	dy -= end * 0.0017
+	var taper := (0.094 - p.z) * end * 0.43
+	# The two outer wall vertices are above the tip. A broad falloff
+	# keeps their winding on both sides of the lock as it narrows.
+	dx += end * (0.011 - p.x) * 0.18
+	dy -= end * 0.0012
 	return p + Vector3(dx, dy, taper - 0.006 * bang - 0.011 * curl + 0.0015 * tip)
 
 

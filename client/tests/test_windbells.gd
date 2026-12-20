@@ -30,6 +30,7 @@ func run(tt) -> void:
 	sv.disabled = true
 	sv.started = true
 	sv.state = sv.default_state()
+	g.sys("onboarding")._start(null)
 	sv.state.abilities.broom = true
 	sv.state.abilities.wings = false
 	sv.state.flags["majo_brooch"] = true

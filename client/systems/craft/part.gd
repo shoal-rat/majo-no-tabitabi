@@ -44,6 +44,9 @@ var held := false:
 		held = v
 		_apply_layers()
 ## thread drive (set by the craft system while caught)
+## An optional partner for carry tasks. Give a low sweep a little
+## clearance over this exact part. A free gift should remain movable.
+var mate: CraftPart
 var drive := false
 var drive_pos := Vector3.ZERO
 var drive_basis := Basis.IDENTITY
@@ -65,7 +68,7 @@ static var _next_id := 1
 static var _hl_mat: ShaderMaterial
 
 
-func setup_part(t: String) -> void:
+func setup_part(t: String, pattern := "") -> void:
 	type = t
 	id = _next_id
 	_next_id += 1
@@ -74,7 +77,7 @@ func setup_part(t: String) -> void:
 	var pr = CraftData.PARTS.get(t)
 	is_part = CraftData.PARTS.has(t)
 	part = pr if pr is Dictionary else {}
-	spec = CraftModels.spec(t)
+	spec = CraftModels.fitted(t, pattern)
 	sail_area = float(part.get("sail", 0.0))
 	for sh in spec.shapes:
 		var cs := CollisionShape3D.new()

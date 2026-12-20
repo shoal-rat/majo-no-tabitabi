@@ -13,6 +13,10 @@ var _seed := PackedVector4Array()
 var _spread := 0.86
 var _lift := 0.0
 var _away := 0.0
+var _drift := Vector3.ZERO
+var _last := Vector3.INF
+var _land := 0.0
+var alighting := false
 
 
 func _init() -> void:
@@ -65,8 +69,34 @@ func _fan(a: Loom, side: int, points: Array, height: float) -> void:
 				a.face(c + r, c + d, c - r, c - d, PEARL, 3)
 
 
+func reset_flight() -> void:
+	alighting = false
+	_last = Vector3.INF
+	_drift = Vector3.ZERO
+	_land = 0.0
+	_lift = 0.0
+	_away = 0.0
+	_spread = 0.86
+
+
+## A vertex on the stiff, single-joint rolled brim in the supplied hat.
+## Work in bind space so a tilt, nod or glance carries the landing with it.
+static func brim(rig: Skeleton3D) -> Vector3:
+	var h := rig.find_bone("J_Bip_C_Head")
+	if h < 0:
+		return Vector3.INF
+	var local := rig.get_bone_global_rest(h).affine_inverse() * Vector3(0.219, 1.522, 0.180)
+	return rig.global_transform * (rig.get_bone_global_pose(h) * local)
+
+
 func fly(center: Vector3, moving: bool, scatter: float, clock: float, dt: float, distance: float) -> void:
 	position = center
+	var step := Vector3.ZERO
+	if _last.is_finite() and moving and dt > 0.00001:
+		step = ((center - _last) / dt).limit_length(7.5)
+	_last = center
+	_drift = _drift.lerp(step, 1.0 - exp(-dt * 6.5))
+	var course := _drift.slide(Vector3.UP)
 	_away = lerpf(_away, smoothstep(2.7, 7.5, distance), 1.0 - exp(-dt * 3.8))
 	_spread = lerpf(_spread, 1.8 if moving else 0.89 + 0.37 * _away, 1.0 - exp(-dt * 6.0))
 	_lift = lerpf(_lift, 0.81 if moving else 0.18 + 0.55 * _away, 1.0 - exp(-dt * 5.0))
@@ -74,6 +104,17 @@ func fly(center: Vector3, moving: bool, scatter: float, clock: float, dt: float,
 	var eye := Vector3.ZERO
 	var student := Vector3.ZERO
 	var teacher := Vector3.ZERO
+	var hat := Vector3.INF
+	var tip := Vector3.INF
+	if alighting:
+		var cast = G.sys("cast")
+		var n = cast.actor("fran") if cast else null
+		if n and n.is_visible_in_tree() and n.skeleton:
+			hat = brim(n.skeleton) - center
+			var finger = n.bone_pos("J_Bip_R_Index2")
+			if finger is Vector3:
+				tip = finger + Vector3.UP * 0.011 - center
+	_land = move_toward(_land, 1.0 if hat.is_finite() else 0.0, dt * 0.59)
 	if talking:
 		var player = G.sys("player")
 		var cast = G.sys("cast")
@@ -86,14 +127,31 @@ func fly(center: Vector3, moving: bool, scatter: float, clock: float, dt: float,
 		var a := s.x + clock * s.y
 		var r := s.z * (_spread + 3.0 * scatter)
 		var p := Vector3(cos(a) * r, _lift + s.w + 0.28 * sin(a * 1.7), sin(a) * r)
-		var turn := Basis(Vector3.UP, PI - a) * Basis(Vector3.BACK, sin(1.3 * a) * 0.5)
+		# Individuals fall behind by different amounts. Bank into their
+		# own path on departure and wheel around the next resting place.
+		var arc := Vector3(-sin(a), 0.0, cos(a)) * r * s.y
+		var forward := course + arc
+		p -= _drift * (0.32 - s.w * 0.41)
+		var heading := atan2(-forward.x, -forward.z)
+		var bank := sin(1.3 * a) * 0.5 + 0.15 * sin(3.2 * a)
+		var pitch := clampf((_drift.y + 0.47 * cos(a * 1.7)) * 0.14, -0.5, 0.5)
+		var turn := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, bank)
 		var flap := 0.5 + 0.5 * sin(clock * (13.0 + s.y * 6.0) + s.x)
 		var shine := pow(0.5 + 0.5 * sin(a * 2.4), 5.0)
 		# Keep the flutter around the shoulders, never across a speaking face.
 		var size := 0.63 + 0.34 * s.z
+		if i < 2 and _land > 0.0:
+			var perch := hat if i == 0 else tip
+			if perch.is_finite():
+				var settle := smoothstep(i * 0.31, 0.78 + i * 0.22, _land)
+				p = p.lerp(perch, settle) + Vector3.UP * (0.64 * sin(PI * settle))
+				var rest := Basis(Vector3.UP, 1.8 if i == 0 else -2.52)
+				turn = turn.slerp(rest, settle)
+				size = lerpf(size, 0.46 if i == 0 else 0.29, settle)
+				flap = lerpf(flap, 0.86 + 0.12 * sin(clock * 2.8 + s.x), settle)
 		if talking:
 			var gap := minf(p.distance_squared_to(Geometry3D.get_closest_point_to_segment(p, eye, student)),
 				p.distance_squared_to(Geometry3D.get_closest_point_to_segment(p, eye, teacher)))
-			size *= smoothstep(0.055, 0.155, gap)
+			size *= smoothstep(0.020, 0.051, gap) if alighting and i < 2 else smoothstep(0.055, 0.155, gap)
 		multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * maxf(0.002, size)), p))
 		multimesh.set_instance_custom_data(i, Color(flap, (i % 3) * 0.5, shine, 1.0))

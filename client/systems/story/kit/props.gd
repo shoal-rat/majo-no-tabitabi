@@ -75,9 +75,34 @@ func stage(qid: String, sid: String, st) -> void:
 			_build(str(id), r)
 		elif not want and up.has(id):
 			_remove(str(id))
+	_pair_parts()
 	for id in named:
 		if not rs.has(id):
 			push_warning("[kit] step %s names prop %s, which is in no props.json" % [sid, id])
+
+
+func _pair_parts() -> void:
+	for id in up:
+		var mate := str(up[id].row.get("mate", ""))
+		if not mate.is_empty():
+			var p = node(id)
+			if p is CraftPart:
+				p.set_meta("recall_pair", true)
+				p.mate = node(mate)
+
+
+## Return both pieces of lost luggage. Do not disturb other player builds.
+func return_pair(id: String) -> bool:
+	var a := row(id)
+	var mate := str(a.get("mate", ""))
+	if mate.is_empty() or not (up.has(id) and up.has(mate)) or row(mate).get("mate") != id:
+		return false
+	_remove(id)
+	_remove(mate)
+	_build(id, a)
+	_build(mate, row(mate))
+	_pair_parts()
+	return node(id) != null and node(mate) != null
 
 
 static func _during(r: Dictionary, qid: String, sid: String) -> bool:
@@ -190,7 +215,9 @@ func _build(id: String, r: Dictionary) -> void:
 	if ptype != "":
 		if C == null:
 			return
-		var p = C.spawn(ptype, base + Vector3(0, 0.05, 0), {"yaw": yaw, "persistent": true})
+		var lift := float(r.get("lift", 0.05))
+		var p = C.spawn(ptype, base + Vector3.UP * lift, {"yaw": yaw, "persistent": true,
+			"pattern": r.get("pattern", "")})
 		p.set_meta("story_prop", id)
 		u.part = p
 		up[id] = u
@@ -224,7 +251,11 @@ func _build(id: String, r: Dictionary) -> void:
 			_collider(body, "box", aabb.size if aabb.size.length() > 0.01 else Vector3(0.4, 0.4, 0.4), aabb.position.y + aabb.size.y * 0.5)
 	else:
 		var size := _size(r, shape)
-		_mesh(body, shape, size, Color(str(r.get("tint", "#d8cfb8"))), u.mats)
+		var tint := Color(str(r.get("tint", "#d8cfb8")))
+		if shape == "bottle" and r.has("sash"):
+			preload("res://systems/story/kit/glasswork.gd").new().mount(body, size, tint, str(r.sash))
+		elif not r.get("sensor", false):
+			_mesh(body, shape, size, tint, u.mats)
 		if body is StaticBody3D:
 			_collider(body, shape, size, size.y * 0.5)
 	u.holder = holder
@@ -348,7 +379,7 @@ func rebind(at: Vector3) -> void:
 		return
 	for id in up:
 		var u: Dictionary = up[id]
-		if str(u.row.get("part", "")) == "" or (u.part != null and is_instance_valid(u.part) and u.part.alive):
+		if u.row.has("mate") or str(u.row.get("part", "")) == "" or (u.part != null and is_instance_valid(u.part) and u.part.alive):
 			continue
 		if Vector2(at.x - u.base.x, at.z - u.base.z).length() > 3.0:
 			continue

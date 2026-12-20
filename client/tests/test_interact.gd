@@ -48,12 +48,43 @@ func run(tt) -> void:
 	g.mode = "talk"
 	await _ticks(2)
 	t.ok(I.current == null, "nothing offered outside play")
+	# End a line in the idle frame, with its confirm still held when play
+	# resumes. Do not feed that same edge to the next physics tick.
+	await t.process_frame
+	_button("KeyE", true)
 	g.mode = "play"
+	await _ticks(3)
+	t.eq(fired.near, 1, "confirming the last line does not start the same conversation again")
+	t.ok(not inp.held("interact"), "the confirm key is down but owned by the conversation")
+	_button("KeyE", false)
+	await t.process_frame
+	_button("KeyE", true)
+	await _ticks(2)
+	t.eq(fired.near, 2, "a fresh press can reread immediately")
+	_button("KeyE", false)
+	for key in ["Mouse0", "Space", "Digit1"]:
+		var action: String = {"Mouse0": "attack", "Space": "jump", "Digit1": "el1"}[key]
+		g.mode = "talk"
+		_button(key, true)
+		g.mode = "play"
+		t.ok(not inp.held(action) and not inp.pressed(action), "dialogue button stays in dialogue: " + key)
+		_button(key, false)
+		t.ok(not inp.released(action), "dialogue release stays in dialogue: " + key)
+		await _ticks(2)
 	for h in [near, far, off, up]:
 		h.remove()
 	await _ticks(2)
 	t.ok(I.current == null or not (I.current in [near.o, far.o, off.o, up.o]), "all removed")
 	g.mode = old_mode
+
+
+func _button(code: String, down: bool) -> void:
+	var ev: InputEvent = inp.code_event(code)
+	if ev is InputEventKey:
+		ev.keycode = ev.physical_keycode
+	ev.pressed = down
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
 
 
 ## physics ticks: the registry picks in _physics_process (headless, process frames outrun the 60 Hz tick)

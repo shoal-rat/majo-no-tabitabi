@@ -198,6 +198,11 @@ func _sounds() -> void:
 			var id := m.get_string(1)
 			if not A.has(id):
 				unknown[id] = f
+	# The winter lesson uses the whole element palette, including wrong attempts.
+	for element in preload("res://systems/spells/book.gd").ELEMENT_ORDER:
+		var id := "cast_" + str(element)
+		if not A.has(id):
+			unknown[id] = "winter_lesson"
 	t.ok(seen > 0, "story code names sounds (%d)" % seen)
 	t.ok(unknown.is_empty(), "every story sound is in the bank %s" % [unknown])
 

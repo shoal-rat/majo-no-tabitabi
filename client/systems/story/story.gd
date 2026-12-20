@@ -192,6 +192,8 @@ func staged() -> bool:
 func target(step: Dictionary) -> Vector3:
 	var v = vars()
 	var sid := str(step.get("id", ""))
+	if step.get("meet_at_end", false):
+		return anchor(str(step.anchor))
 	if sid == "practice":
 		return scenes.star_pos(int(v.get("stars", 0)) if v is Dictionary else 0)
 	if sid == "course":
@@ -426,7 +428,14 @@ func interact() -> void:
 		if sid == "honest":
 			state()["selectedSpell"] = "wind"
 		if sid == "invest" and ui:
-			ui.banner(G.t("story.ui.title"), G.t("story.ui.badge"))
+			var chapter = layer.module("ep1")
+			if chapter and chapter.key == "invest":
+				# The change of costume and light share one cut. The
+				# upcoming walk's clock then finds it is afternoon.
+				beats.hour("afternoon")
+				chapter.clasp.begin(chapter)
+			else:
+				ui.banner(G.t("story.ui.title"), G.t("story.ui.badge"))
 		if sid == "hat" and ui:
 			ui.toast(G.t("story.ui.gift"), {"icon": "item"})
 			_later(1.6, func(): ui.toast(G.t("story.ui.brooch"), {"icon": "item", "dur": 3.0}))
@@ -503,18 +512,30 @@ func _replay_enabled() -> bool:
 
 func _replay() -> void:
 	spar.start(false)
-	var C = G.sys("cast")
-	if C:
-		C.stage(true)
 
 
 func _step_pos(_o):
 	var s = current()
-	return target(s) if s is Dictionary and str(s.get("action", "")) != "" else null
+	if not (s is Dictionary) or str(s.get("action", "")) == "":
+		return null
+	# These interactions face the back garden. The shelf, window panes and
+	# plaster are within the same distance sphere on the room side.
+	if s.get("anchor") in ["c_e1_window", "c_e1_teaMother"]:
+		var player = G.sys("player")
+		if player and player.pos.z > anchor("c_e1_window").z + 0.05:
+			return null
+	elif s.get("anchor") == "c_e1_packShelf":
+		var player = G.sys("player")
+		if player and player.pos.z < target(s).z:
+			return null
+	return target(s)
 
 
 func _step_enabled() -> bool:
 	var s = current()
+	if s is Dictionary and s.get("meet_at_end", false) and layer.kit and layer.kit.companions:
+		if layer.kit.companions.arriving(str(s.npc)):
+			return false
 	return not busy and not dialogue.active and s is Dictionary and str(s.get("action", "")) != ""
 
 
@@ -550,6 +571,9 @@ func _quest_done(id: String) -> bool:
 
 func start(loaded: bool = false) -> void:
 	session += 1
+	var lens = G.sys("camera")
+	if lens and lens.has_method("reset_journey"):
+		lens.reset_journey()
 	busy = false
 	dialogue.reset()
 	spar.reset()
@@ -686,12 +710,39 @@ func _map_markers() -> Array:
 	return out
 
 
+## The apprentice chapter owns the wording. Rebuild the note from its
+## points, even for an older journey with no saved caption cursor.
+func _homeward_lines() -> Array:
+	var q = G.sys("quests")
+	var out := []
+	if not q:
+		return out
+	var route: Array = q.defs.get("apprentice", {}).get("steps", [])
+	for index in route.size():
+		var walk: Dictionary = route[index]
+		if walk.id != "c_e1_walkBack":
+			continue
+		var reached: bool = index < int(q.step_index("apprentice")) or q.is_done("apprentice")
+		var progress = state().get("quests", {}).get("apprentice", {}).get("vars")
+		var heard := 0
+		if progress is Dictionary and index == int(q.step_index("apprentice")):
+			heard = int(progress.get("heard", 0))
+		var points: Array = walk.points
+		for i in range(points.size() if reached else clampi(heard, 0, points.size())):
+			if points[i].get("line", "") != "":
+				out.append([G.t("story.name." + str(points[i].who)), G.t("story.ep1.lead." + str(points[i].line))])
+		break
+	return out
+
+
 func _lore() -> Array:
 	var out: Array = []
 	var fl := flags()
 	for id in JOURNAL_NOTES:
 		if fl.get(id, false):
 			out.append({"id": id, "title": G.t("story.notes.%s.title" % id), "text": G.t("story.notes.%s.text" % id)})
+			if id == "majo_named":
+				out.back()["exchange"] = _homeward_lines()
 	out.append_array(layer.notes())
 	for provider in ["travel_notes", "windbells"]:
 		var tn = G.sys(provider)

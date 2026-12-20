@@ -311,7 +311,12 @@ extend the portal test for it before drawing that opening.
 
 ## Interior detail and contact
 
-The exported shell and furniture define the collision footprint. `hearths.gd` adds a local
+The exported shell includes partitions and the inn counter. The home and cottage also
+use one local body each for desks, chairs, beds, bookshelves and fireplaces. `room_contacts.gd`
+follows the room builder dimensions. The camera, spells and player share those solids.
+On restore, a capsule embedded in new furniture moves to the nearest tested clear spot
+on its own floor. This check leaves players standing on furniture in place.
+`hearths.gd` adds a local
 `room_dress.gd` mesh, a `room_light.gd` mesh and an `illuminated_page.gd` spread per room.
 The inns reuse all three resources. Window light responds to cloud, night and eclipse.
 The book inscription and result name use the game's locale and embedded fonts.

@@ -573,7 +573,7 @@ func set_sel(i: int, quiet := false, reveal := true) -> void:
 		_layout()
 		scroll.scroll_vertical = 0
 	if reveal:
-		scroll.ensure_control_visible.call_deferred(defs[sel].node)
+		U.reveal.call_deferred(scroll, defs[sel].node)
 	if old == sel:
 		return
 	for j in [old, sel]:

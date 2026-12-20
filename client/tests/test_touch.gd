@@ -50,6 +50,7 @@ func run(runner) -> void:
 		t.ok(pad == null and not inp.touch, "desktop keeps its original controls")
 		return
 	t.ok(inp.touch and pad != null, "Android input attached")
+	t.eq(inp.element_hint(4), G.t("ui.touch.key.wheel"), "spell lessons use the touchscreen switch")
 	t.ok(g.quality.mobile and g.quality.name == "low" and not g.quality.fsr, "first boot uses phone budgets")
 	var sun = g.sys("sky").sun
 	var w = g.sys("world")

@@ -1,5 +1,8 @@
 {
   "note": "The story's weather by step id: [cue name in data/gen/world.journey-weather.json | {cover, rain, warmth, wind}, centre x, centre z, radius m]. Asked before weather.gd's own table (web journey-weather.js prepare, 079f11a).",
+  "c_e1_night": ["moonlit", 2034, -15, 408],
+  "c_e1_nightFly": ["moonlit", 2034, -15, 408],
+  "c_e1_nightSky": ["moonlit", 2034, -15, 408],
   "hat": ["moonlit", -2160, -510, 290],
   "search": ["moonlit", -2160, -510, 290],
   "searchEnd": ["moonlit", -2160, -510, 290],

@@ -2,6 +2,7 @@ extends Node
 ## collect — pickups, growth levels and eating (web src/gameplay/pickups.js + gameplay.js applyUpgrade / useItem;
 ## data: data/gen/items.json ITEMS / PICKUPS / UPGRADES). docs/systems/wilds.md "Collect".
 ##
+##   grant_reward(kind, pos, n, quiet) -> bool   bank a one-off find now, animate the receipt separately
 ##   spawn_pickup(kind, pos, n := 1) -> int    星屑 stardust (n = amount, split into up to 8 pieces), heart, mana /
 ##       mana_orb, and every food / ingredient item id (n = pieces). They hop out, settle with a bob, magnet to her
 ##       and go into state.inventory (save.add_item). Returns the pieces spawned. Emits `item:collected` {id, kind, pos}.
@@ -25,6 +26,9 @@ var _mm: Dictionary = {}          # look -> MultiMeshInstance3D
 var _free: Dictionary = {"star": [], "heart": [], "orb": []}
 var _hi: Dictionary = {"star": 0, "heart": 0, "orb": 0}
 var _food_proto: Dictionary = {}  # item -> PackedScene | Mesh
+# Cooked variants share one set of overrides per item. Keep them alive
+# across deferred deletion of pickups and the renderer's dependency update.
+var _food_tints: Dictionary = {}
 var _food_n := 0
 var _root: Node3D
 var _time := 0.0
@@ -119,7 +123,9 @@ func _food_node(item: String) -> Node3D:
 			inst.scale = Vector3.ONE * k
 			inst.position = -bb.get_center() * k
 			if def.has("tint"):
-				WP.tint(inst, Color.hex((int(def.tint) << 8) | 0xff))
+				if not _food_tints.has(item):
+					_food_tints[item] = {}
+				WP.tint(inst, Color.hex((int(def.tint) << 8) | 0xff), _food_tints[item])
 			n = w
 	if n == null:
 		n = WP.procedural_food(item)
@@ -172,6 +178,28 @@ func _release(p: Dictionary) -> void:
 
 ## ★ spawn_pickup(kind, pos, n): stardust n = amount (up to 8 pieces); every other kind n = pieces (≤ 24).
 func spawn_pickup(kind: String, pos: Vector3, n := 1) -> int:
+	return _spawn(kind, pos, n, false)
+
+
+## A reward marked as found in the save must outlive a fast flyby, a scene cut or a full pool.
+## Credit once. The short flight of the visible pieces is cosmetic and never crowds out enemy drops.
+func grant_reward(kind: String, pos: Vector3, n: int, quiet := false) -> bool:
+	var def: Dictionary = PICKUPS.get(kind, {})
+	var item := str(def.get("item", ""))
+	var sv = G.sys("save")
+	if n <= 0 or item.is_empty() or sv == null:
+		return false
+	sv.add_item(item, n)
+	if not quiet:
+		var P = _player()
+		var at: Vector3 = P.pos + Vector3.UP * 0.94 if P else pos
+		_receipt(kind, at, n, str(def.look), 0.39)
+		if P and at.distance_squared_to(pos) < 36.0:
+			_spawn(kind, pos, mini(3 if kind == "stardust" else 1, n), true)
+	return true
+
+
+func _spawn(kind: String, pos: Vector3, n: int, paid: bool) -> int:
 	var def: Dictionary = PICKUPS.get(kind, {})
 	if def.is_empty():
 		push_warning("[collect] unknown pickup kind " + kind)
@@ -186,6 +214,8 @@ func spawn_pickup(kind: String, pos: Vector3, n := 1) -> int:
 	var look := str(def.get("look", "food"))
 	var made := 0
 	for i in pieces:
+		if paid and (_food_n >= FOOD_CAP if look == "food" else (_free[look] as Array).is_empty()):
+			break
 		var slot = _alloc(look)
 		if slot == null:
 			break
@@ -198,6 +228,10 @@ func spawn_pickup(kind: String, pos: Vector3, n := 1) -> int:
 			"pos": Vector3(pos.x, pos.y + 0.3, pos.z), "vel": Vector3(cos(a) * sp, 4.8 + randf() * 2.2, sin(a) * sp),
 			"t": 0.0, "life": 150.0 if look == "food" else 60.0, "value": v, "settled": false, "spin": randf() * 6.0,
 			"magnet": false, "item": str(def.get("item", "")), "fx": pos.x, "fz": pos.z, "fy": _floor(pos + Vector3(0, 0.6, 0))}
+		if paid:
+			p.reward_from = pos
+			p.pos = pos
+			p.life = 0.52 + 0.048 * i
 		if look == "food":
 			p.node = _food_node(p.item)
 			_root.add_child(p.node)
@@ -217,12 +251,18 @@ func _on_drop(e) -> void:
 
 # ---- update -----------------------------------------------------------------------------------------------------------
 
-func _place(p: Dictionary) -> void:
+func _place(p: Dictionary, eye := Vector3.INF) -> void:
 	var bob := 0.25 + sin(_time * 2.6 + p.spin) * 0.08 if p.settled else 0.0
-	var blink := (1.0 if sin(p.t * 18.0) > 0.0 else 0.0001) if p.life - p.t < 5.0 else 1.0
+	var blink := (1.0 if sin(p.t * 18.0) > 0.0 else 0.0001) if not p.has("reward_from") and p.life - p.t < 5.0 else 1.0
 	var pop := minf(1.0, maxf(0.0001, p.t * 6.0))
 	var at: Vector3 = p.pos + Vector3(0, bob, 0)
 	var s := pop * blink * (1.1 if p.look == "star" else 1.0)
+	if p.has("reward_from"):
+		s *= (0.32 if p.look == "star" else 0.83) * smoothstep(0.0, 0.18, p.life - p.t)
+	# Geometry between a tight follow camera and its subject must never fill the frame.
+	var d2 := at.distance_squared_to(eye)
+	if d2 < 9.0:
+		s *= maxf(0.0001, smoothstep(0.36, 3.0, sqrt(d2)))
 	_x.basis = Basis(Vector3.UP, _time * 2.2 + p.spin).scaled(Vector3(s, s, s))
 	_x.origin = at
 	if p.look == "food":
@@ -248,24 +288,28 @@ func _wants(p: Dictionary) -> bool:
 	return true
 
 
+func _receipt(kind: String, at: Vector3, value: int, look: String, scale: float) -> void:
+	var fx = G.sys("fx")
+	if look == "food" and fx and fx.has_method("text"):
+		var item := str(PICKUPS[kind].get("item", kind))
+		fx.text(at + Vector3(0, 0.8, 0), G.t("gameplay.item.%s.name" % item), {"color": Color("#fff1c9"), "size": 0.8, "dur": 0.9})
+	_burst("pickup", at, {"scale": scale})
+	collected += 1
+	G.emit("item:collected", {"id": kind, "kind": kind, "pos": at, "value": value})
+
+
 func _collect(p: Dictionary) -> void:
 	var d: Dictionary = p.def
 	var P = _player()
 	if p.item != "":
 		var sv = G.sys("save")
-		if sv and sv.has_method("add_item"):
+		if sv:
 			sv.add_item(p.item, int(p.value))
-		if p.look == "food":
-			var fx = G.sys("fx")
-			if fx and fx.has_method("text"):
-				fx.text(p.pos + Vector3(0, 0.8, 0), G.t("gameplay.item.%s.name" % p.item), {"color": Color("#fff1c9"), "size": 0.8, "dur": 0.9})
 	if P and d.has("heal"):
 		P.heal(float(d.heal))
 	if P and d.has("mana"):
 		P.add_mana(float(d.mana))
-	_burst("pickup", p.pos, {"scale": 0.6 if p.look == "star" else 0.9})
-	collected += 1
-	G.emit("item:collected", {"id": p.kind, "kind": p.kind, "pos": p.pos})
+	_receipt(p.kind, p.pos, int(p.value), p.look, 0.6 if p.look == "star" else 0.9)
 	_release(p)
 
 
@@ -275,6 +319,8 @@ func _process(dt: float) -> void:
 		return
 	var P = _player()
 	var chest: Vector3 = (P.pos + Vector3(0, 0.9, 0)) if P else Vector3.INF
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var eye := camera.global_position if camera else Vector3.INF
 	var i := live.size() - 1
 	while i >= 0:
 		if i >= live.size():
@@ -285,6 +331,15 @@ func _process(dt: float) -> void:
 		p.t += dt
 		if p.t > p.life:
 			_release(p)
+			continue
+		if p.has("reward_from"):
+			if not P or p.reward_from.distance_squared_to(chest) > 1024.0:
+				_release(p)
+				continue
+			var u: float = p.t / p.life
+			var bow := 4.0 * u * (1.0 - u)
+			p.pos = (p.reward_from as Vector3).lerp(chest, 1.0 - (1.0 - u) * (1.0 - u)) + p.vel * (bow * 0.094)
+			_place(p, eye)
 			continue
 		var d2: float = p.pos.distance_squared_to(chest) if P else INF
 		if not p.magnet and p.t > 0.45 and d2 < (30.0 if p.kind == "stardust" else 16.0) and _wants(p):
@@ -318,12 +373,12 @@ func _process(dt: float) -> void:
 				else:
 					p.vel = Vector3.ZERO
 					p.settled = true
-		_place(p)
+		_place(p, eye)
 	_sparkle_t -= dt
 	if _sparkle_t <= 0.0 and not live.is_empty() and P:
 		_sparkle_t = 0.35
 		var q: Dictionary = live[randi() % live.size()]
-		if q.look != "food" and q.pos.distance_squared_to(P.pos) < 900.0:
+		if not q.has("reward_from") and q.look != "food" and q.pos.distance_squared_to(P.pos) < 900.0:
 			_burst("spark", q.pos + Vector3(0, 0.3, 0), {"scale": 0.25, "count": 0.3})
 
 
@@ -416,7 +471,7 @@ func flush() -> int:
 	var n := 0
 	while not live.is_empty():
 		var p: Dictionary = live[live.size() - 1]
-		if p.item != "":
+		if not p.has("reward_from") and p.item != "":
 			var sv = G.sys("save")
 			if sv and sv.has_method("add_item"):
 				sv.add_item(p.item, int(p.value))

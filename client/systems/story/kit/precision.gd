@@ -38,6 +38,7 @@ var mode := "tilt"
 var wide := false
 var state := "still"          # still | tilting | down
 var _h := 0.2                 # height of the centre above the base
+var _balance := 0.2           # mass centre of a heavy-footed or unevenly filled prop
 var _w := 0.1                 # the narrowest half base: the default topple angle
 var _pw := 0.1                # half base toward the current tilt: the pivot edge
 var _phi := 0.0               # tilt, rad
@@ -52,6 +53,7 @@ var _axis := Vector3(1, 0, 0)
 var _down_t := 0.0
 var _pend: Array = []         # window: events to send on the next tick [[name, payload]]
 var _log: Array = []
+var strikes := 0  # Monotonic even within one timer tick or past the rolling log.
 var _layer := 1
 var _wind_pow := 1.0
 var _wind_ms := -1000
@@ -66,6 +68,7 @@ func _init(pid: String, h: Node3D, b: Node3D, sz: Vector3, shp: String, c) -> vo
 	cfg = c if c is Dictionary else {}
 	mode = str(cfg.get("mode", "tilt"))
 	_h = maxf(0.02, size.y * 0.5)
+	_balance = clampf(float(cfg.get("balance_height", _h)), 0.02, maxf(0.02, size.y))
 	_w = maxf(0.01, minf(size.x, size.z) * 0.5)
 	_pw = _w
 	name = "precision"
@@ -83,7 +86,7 @@ func rattle_deg() -> float:
 
 
 func topple_deg() -> float:
-	var t := float(cfg.get("topple", rad_to_deg(atan2(_w, _h))))
+	var t := float(cfg.get("topple", rad_to_deg(atan2(_w, _balance))))
 	return maxf(t, minf(t * 1.5, 40.0)) if wide else t
 
 
@@ -166,6 +169,7 @@ func push(s: float, dir: Vector3, element := "wind", dist := 0.0) -> String:
 	if state == "down" or s <= 0.0:
 		return ""
 	var v := verdict(s)
+	strikes += 1
 	_log.append({"t": Time.get_ticks_msec() / 1000.0, "element": element, "strength": snappedf(s, 0.01),
 		"dist": snappedf(dist, 0.01), "verdict": v})
 	while _log.size() > LOG_N:
@@ -203,7 +207,7 @@ func push(s: float, dir: Vector3, element := "wind", dist := 0.0) -> String:
 # ---- the model ------------------------------------------------------------------------------------------------------
 
 func _len(tc: float) -> float:
-	return _h / cos(tc)
+	return _balance / cos(tc)
 
 
 ## g × the centre's height over the pivot edge at tilt phi (per kg).
@@ -260,16 +264,29 @@ func _step(dt: float) -> void:
 		if _phi >= PI * 0.5:
 			_phi = PI * 0.5
 			_om = 0.0
+			_touch(0.82, 0.78)
 			_lie()
 			break
 		if _phi <= 0.0 and _om < 0.0:
 			_phi = 0.0
+			if -_om > 0.32:
+				_touch(clampf(-_om*0.19, 0.14, 0.83), 1.0)
 			_om = -_om * BOUNCE
 			_peak = tc - acos(clampf(_energy(_om, 0.0, tc) / (G_ACC * _len(tc)), -1.0, 1.0))
 			if _om < SETTLE:
 				_settle()
 				break
 	_pose()
+
+
+## A returning foot taps the wood. Each bounce inherits the lost
+## angular speed. The side makes a lower sound when it falls flat.
+func _touch(volume: float, rate: float) -> void:
+	if not cfg.has("tap_pitch"):
+		return
+	var audio = G.sys("audio")
+	if audio:
+		audio.sfx("bottle_tap", {"pos": center(), "vol": volume, "pitch": float(cfg.tap_pitch) * rate})
 
 
 func _settle() -> void:

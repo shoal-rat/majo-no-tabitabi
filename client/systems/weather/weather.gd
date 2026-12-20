@@ -98,7 +98,10 @@ func set_enabled(on: bool) -> void:
 ## Next frame: the sky clock jumps to the save's time and the weather snaps (a load, a new game).
 func _resync() -> void:
 	_offset_applied = null
+	# Reload both clock and local cue in the same frame. Even a quarter second of
+	# the previous scene here can seed a fresh sky with the previous storm.
 	_stage = "~"
+	_stage_t = 0.0
 
 
 # ---- queries ------------------------------------------------------------------------------------------------------

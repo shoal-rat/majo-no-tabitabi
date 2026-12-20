@@ -17,6 +17,17 @@ original mesh parts attach to the falling pivot. The cast gate and source
 lookups use retained prototype IDs even when Godot renames sibling nodes.
 `test_tree_blocks.gd` covers the mapping, vertex data and real streamed forest.
 
+For eligible trees the daylight shadow uses the original detailed source
+up close and an opaque depth-only version of the distant mesh out to the
+existing shadow limit. Both shaders choose the same switch distance per
+tree (28–46 m in plan view). Only one writes depth. Block bounds cut
+unnecessary shadow passes for groups wholly outside either range. A
+guard band covers camera motion between block updates. Winter thins the
+deciduous lobe footprint. The proxy shares the transform buffer, so it
+disappears on the same slot as a cut tree. The moving trunk and crown
+then use independent full-detail materials. Disabling the shadow gate
+restores the original source everywhere.
+
 ## World
 
 See [Close foliage and meadow contact](botany.md) for the near plants, branch geometry and foot response.

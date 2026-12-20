@@ -24,6 +24,7 @@ var cc := Color("#ecd9a4")
 var lock_hp := -1.0
 var lock_on := false
 var lock_blocked := false
+var lock_duel := false
 var _t := 0.0
 var _cross_dirty := true
 var _hp_sb := StyleBoxFlat.new()
@@ -105,12 +106,16 @@ func _draw_cross(ci: Control) -> void:
 
 
 ## lock-on at a screen point; sc = the web's depth scale (0.7–2.6); hp = 0..1 or < 0 for none
-func update_lock(on: bool, at: Vector2, sc: float, hp: float, rdt: float, blocked := false) -> void:
+func update_lock(on: bool, at: Vector2, sc: float, hp: float, rdt: float, blocked := false, duel := false) -> void:
 	if on != lock_on:
 		lock_on = on
 		lock.visible = on
 	if not on:
 		return
+	if lock_duel != duel:
+		lock_duel = duel
+		lock_sq.visible = not duel
+		lock_draw.queue_redraw()
 	if lock_blocked != blocked:
 		lock_blocked = blocked
 		lock_sq.modulate.a = 0.32 if blocked else 1.0
@@ -155,6 +160,14 @@ func _draw_lock(ci: Control) -> void:
 		ci.draw_arc(c, 12, 0, TAU, 32, col, 2.6, true)
 		ci.draw_line(c - d, c + d, Color("#151933"), 5.0, true)
 		ci.draw_line(c - d, c + d, col, 2.6, true)
+		return
+	if lock_duel:
+		# The teacher has a real boss bar. A second, full health bar on
+		# her lock proxy hid the wind-up and never tracked a hit.
+		var anchor := c + Vector2(0, -33)
+		_bracket(ci, PackedVector2Array([anchor + Vector2(-11, -3), anchor + Vector2(0, 4), anchor + Vector2(11, -3)]))
+		U.star(ci, anchor + Vector2(0, -6), 13, Color("#221937"))
+		U.star(ci, anchor + Vector2(0, -6), 10, Color("#ffb4a8"))
 		return
 	U.star(ci, c + Vector2(0, -37 + 1), 12, Color(0, 0, 0, 0.6))
 	U.star(ci, c + Vector2(0, -37), 10, Color("#ffb4a8"))

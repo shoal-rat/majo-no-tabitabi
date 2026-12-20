@@ -25,6 +25,7 @@ func run(runner) -> void:
 	await check_ambience()
 	await check_settings_and_duck()
 	await check_events()
+	await check_phrase()
 
 
 func wait(s: float) -> void:
@@ -353,6 +354,37 @@ func check_settings_and_duck() -> void:
 	await until(func(): return sv != null and sv["launched"] and A.duck["music"] < 0.6, 4.0)
 	t.ok(sv != null and sv["launched"], "the stinger plays (preloaded at start; late drops %d)" % A.stats["late"])
 	t.ok(A.stinger_until > A._now() and A.duck["music"] < 0.6, "a stinger ducks the music (%.2f)" % A.duck["music"])
+
+
+func check_phrase() -> void:
+	var mode0: String = g.mode
+	g.mode = "talk"
+	var air := preload("res://assets/story/ep1/over_the_hill.ogg")
+	A.phrase(air)
+	t.ok(await until(func():return A._backing < 0.1,1.3),"a short phrase takes the foreground")
+	var solo: AudioStreamPlayer = A._phrase
+	t.ok(solo and solo.bus == &"Music" and solo.playing,"the cue uses the music setting")
+	if solo == null:
+		g.mode = mode0
+		return
+	A.set_volumes({"music":0.0})
+	await t.frames(3)
+	t.ok(AudioServer.get_bus_volume_db(A._bus["Music"]) < -74.0, "music off mutes the foreground and region together")
+	A.set_volumes()
+	g.mode = "menu"
+	await t.frames(4)
+	var pos := solo.get_playback_position()
+	await wait(0.25)
+	t.ok(solo.stream_paused and absf(solo.get_playback_position()-pos)<0.05, "menu waits for the picture")
+	g.mode = "talk"
+	t.ok(await until(func():return solo.get_playback_position() > pos + 0.06,2.0),"the phrase resumes")
+	A.end_phrase(air)
+	t.ok(await until(func():return A._backing>0.97,3.0),"the region returns without a seek")
+	A.phrase(air)
+	g.mode = "title"
+	await t.frames(3)
+	t.ok(solo.stream==null and not solo.playing, "returning to title closes the cue")
+	g.mode = mode0
 
 
 func check_events() -> void:

@@ -328,7 +328,7 @@ func _draw_plate(ci: Control, pl: Dictionary) -> void:
 
 func _name_of(e) -> String:
 	var ty := str(P(e, ["type"], ""))
-	var n := G.t("combat.enemy." + ty)
+	var n := G.t("story.spar.lesson.wolf") if P(e, ["stardust_wolf"], false) else G.t("combat.enemy." + ty)
 	var el = P(P(e, ["data"]), ["el"])
 	if (ty == "caster" or ty == "raider") and el:
 		n = G.t("combat.plate.mage", {"name": n, "el": G.t("core.element." + str(el))})

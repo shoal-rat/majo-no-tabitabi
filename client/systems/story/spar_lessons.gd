@@ -7,8 +7,8 @@ extends Node
 ## Fran holds the next movement until the lessons of the current one are done or timed out. {interact} skips them all
 ## (a hotspot that follows her). Once done or skipped: flags.spar_lessons. The recollection never teaches.
 ## Events "spar:lesson" {id, how: done | timeout | skip | all}.
-## TODO(combat): "lock" needs combat.lock_extras / lock_target (until then the lock action itself ticks it), the wolf
-## beats need combat.spawn("wolf") and its enemy:stagger / enemy:read / enemy:killed events (skipped until then).
+## The bout log also remembers which card to resume. A practice wolf is
+## always conjured afresh, never kept in a save or a returning lock.
 
 const BEATS := [
 	{"id": "lock", "phase": 0, "max": 10.0, "hold": true},
@@ -35,6 +35,7 @@ func _init(story) -> void:
 
 func _ready() -> void:
 	G.on("player:dodge", _on_dodge)
+	G.on("spar:evaded", func(_e): _saw("dodge"))
 	G.on("spell:clash", _on_clash)
 	G.on("spar:broken", func(_e): _saw("answer"))
 	G.on("spar:tumble", func(_e): _saw("air"))
@@ -63,7 +64,14 @@ func wanted(story: bool) -> bool:
 
 func begin(d: Dictionary) -> void:
 	seen.clear()
-	L = {"d": d, "i": -1, "t": 0.0, "shown": false, "phantom": null, "proxy": null, "skip": null, "vars": {}}
+	L = {"d": d, "i": -1, "t": 0.0, "shown": false, "conjured": false, "phantom": null, "proxy": null, "skip": null, "vars": {}}
+	# Old saves only have the fight counters. Avoid teaching a ground
+	# movement against an opponent who is already circling overhead.
+	var card := str(d.log.get("lesson", ""))
+	for i in BEATS.size():
+		if BEATS[i].id == card or (int(BEATS[i].phase) >= int(d.phase) and card.is_empty()):
+			L.i = i - 1
+			break
 	var C = G.sys("combat")
 	if C and C.get("lock_extras") is Array:
 		var n = G.sys("cast").get_npc("fran") if G.sys("cast") else null
@@ -90,7 +98,7 @@ func _end() -> void:
 	if C and L.proxy != null and C.get("lock_extras") is Array:
 		L.proxy.dead = true
 		C.lock_extras.erase(L.proxy)
-		if C.get("lock_target") == L.proxy:
+		if is_same(C.get("lock_target"), L.proxy):
 			C.lock_target = null
 	if L.skip:
 		L.skip.remove()
@@ -132,6 +140,46 @@ func _beat():
 	return BEATS[L.i] if L != null and L.i >= 0 and L.i < BEATS.size() else null
 
 
+## Preview the next spell through recovery. During the window prefer
+## any valid counter the player has already selected, including earth
+## for falling stars and thunder for water.
+func teaching_answer() -> bool:
+	var b = _beat()
+	return b != null and b.id == "answer"
+
+
+func _answer() -> bool:
+	var d: Dictionary = L.d
+	var pat: String = d.get("lesson_spell", "")
+	if not pat in ["fan", "rain", "bubbles", "frost"]:
+		return false
+	var ui = G.sys("ui")
+	var sp = G.sys("spells")
+	var inp = G.sys("input")
+	if ui == null or sp == null or inp == null:
+		return false
+	var candidates: Array = CombatSpar.ANSWERS[pat]
+	var ready := candidates.has(sp.selected)
+	var choice: String = sp.selected if ready else candidates[0]
+	var live: bool = d.stage == "windup"
+	var key := "story.spar.lesson.reply."
+	var mode := ("now" if live else "wait") if ready else ("switch" if live else "prepare")
+	var slot := preload("res://systems/spells/book.gd").ELEMENT_ORDER.find(choice) + 1
+	var switch: String = inp.element_hint(slot)
+	var cast: String = inp.key_label("cast")
+	if L.get("card") == pat and L.mode == mode and L.choice == choice and L.switch == switch and L.cast == cast:
+		return true
+	L.card = pat
+	L["mode"] = mode
+	L["choice"] = choice
+	L["switch"] = switch
+	L["cast"] = cast
+	var vars := {"element": G.t("core.element." + choice), "switch": switch, "cast": cast}
+	ui.coach({"who": G.t("story.spar.lesson.who"), "line": G.t(key + pat),
+		"task": S.fill(G.t(key + mode), vars), "n": L.i + 1, "of": BEATS.size()})
+	return true
+
+
 func _show(b: Dictionary) -> void:
 	var ui = G.sys("ui")
 	if ui:
@@ -142,10 +190,16 @@ func _show(b: Dictionary) -> void:
 
 func _next() -> void:
 	L.i += 1
+	L["card"] = ""
 	L.t = 0.0
 	L.shown = false
+	L["bridge"] = 0.0
+	L["bridge_shown"] = false
+	L["bridge_focus"] = false
 	if _beat() == null:
 		_finish("done")
+	else:
+		L.d.log["lesson"] = _beat().id
 
 
 func complete(id, how := "done") -> void:
@@ -157,9 +211,10 @@ func complete(id, how := "done") -> void:
 		var ui = G.sys("ui")
 		if ui:
 			ui.coach({"done": true})
-		var A = G.sys("audio")
-		if A:
-			A.sfx("ui_confirm", {"vol": 0.55})
+		# The lock already has its clasp. Let the other answers follow
+		# the impact. A second card in the same gesture joins the first.
+		if id != "lock":
+			L["reply"] = 0.145
 	if b.get("phantom", false) and (id == "rally" or how != "done") and L.phantom != null:
 		_dispel()
 	_next()
@@ -167,24 +222,70 @@ func complete(id, how := "done") -> void:
 
 # ---- the stardust wolf of the second movement (combat's) -------------------------------------------------------------------
 
+## Place her partner in a clear lane beside the teacher. On Continue the
+## camera may still be facing away from the sparring circle. Frame the
+## newcomer once, yielding to any movement or look as in the first beat.
+func _entrance(C, P, teacher: Vector3) -> Vector3:
+	var floor_at: Vector3 = P.pos
+	floor_at.y = C.ground_at(floor_at.x, floor_at.z, floor_at.y + 0.9)
+	var centre: Vector3 = S.anchor("franTrial")
+	var forward := teacher - floor_at
+	forward.y = 0.0
+	forward = forward.normalized() if forward.length_squared() > 0.04 else Vector3(sin(P.yaw), 0.0, cos(P.yaw))
+	var lens: Camera3D = G.camera
+	var eye: Vector3 = lens.global_position if lens else P.pos + Vector3.UP
+	var aim: Vector3 = -lens.global_basis.z if lens else forward
+	var best := Vector3.INF
+	var cost := INF
+	var across := forward.cross(Vector3.UP)
+	for angle in [0.45, -0.45, 0.83, -0.83, 1.34, -1.34, 1.98, -1.98, 2.64, -2.64]:
+		var dir: Vector3 = forward * cos(angle) + across * sin(angle)
+		var point := floor_at + dir * 6.35
+		point.y = C.ground_at(point.x, point.z, floor_at.y + 1.5)
+		if absf(point.y - floor_at.y) > 0.82 or C.is_water(point.x, point.z):
+			continue
+		var lane := point + Vector3.UP * 0.67
+		if not C.clear_segment(floor_at + Vector3.UP * 0.67, lane):
+			continue
+		var score := 2.6 * (1.0 - aim.dot((lane - eye).normalized())) + 0.54 * absf(angle)
+		score += 0.42 * maxf(0.0, point.distance_to(centre) - 9.0)
+		if not C.clear_segment(eye, lane):
+			score += 6.0
+		if score >= cost:
+			continue
+		var edge := dir.cross(Vector3.UP) * 0.63
+		if not C.clear_segment(lane - edge, lane + edge) or not C.clear_segment(lane + edge, lane - edge):
+			continue
+		cost = score
+		best = point
+	return best if best.is_finite() else centre + across * 4.5
+
+
 func _conjure() -> void:
 	var C = G.sys("combat")
 	var P = G.sys("player")
 	var n = G.sys("cast").get_npc("fran") if G.sys("cast") else null
 	if C == null or not C.has_method("spawn") or P == null or n == null or L.phantom != null:
 		return
-	var v := Vector3(P.pos.x - n.pos.x, 0, P.pos.z - n.pos.z).normalized()
-	var pos := Vector3(P.pos.x + v.z * 6.0 - v.x * 2.0, P.pos.y, P.pos.z - v.x * 6.0 - v.z * 2.0)
+	var pos := _entrance(C, P, n.pos)
 	var camp := {"id": "spar_lesson", "x": pos.x, "z": pos.z, "r": 30.0}
-	var e = C.spawn("wolf", pos, {"camp": camp, "aggro": true, "persistent": true, "hp_mul": 0.75, "dmg_mul": 0.35})
+	var e = C.spawn("wolf", pos, {"camp": camp, "aggro": true, "persistent": true,
+		"yaw": atan2(P.pos.x - pos.x, P.pos.z - pos.z), "hp_mul": 0.75, "dmg_mul": 0.35})
 	if e == null:
 		return
-	if "phantom" in e:
-		e.phantom = true
+	# The clearing silences wild animals during a story scene. The
+	# conjured wolf alone must be able to tell, lunge and be parried.
+	e.phantom = true
+	e.ignore_calm = true
+	e.no_drop = true
 	if "poise_max" in e:
 		e.poise_max = 55.0   # a lesson: its stance breaks after a few woven hits, well before it falls
 		e.poise = 55.0
 	L.phantom = e
+	L.conjured = true
+	var lens = G.sys("camera")
+	if lens and C.get("lock_target") == null:
+		lens.face_opponent(pos)
 	var Cast = G.sys("cast")
 	if Cast:
 		Cast.gesture("fran", "cast_raise")
@@ -210,19 +311,15 @@ func _saw(id: String) -> void:
 
 
 func _on_dodge(_e) -> void:
-	if L == null:
+	if L == null or S.stubs.shots.is_empty():
 		return
 	var P = G.sys("player")
 	for s in S.stubs.shots:
-		if s.alive and s.team == "enemy" and s.get("data", {}).has("fran_spar") and P and s.pos.distance_to(P.pos) < 7.0:
+		if s.alive and s.team == "enemy" and s.get("data", {}).has("fran_spar") and P \
+				and CombatShots._seg_capsule(s.pos, s.vel * 0.7, P.pos, 0.45, 1.6, s.radius) <= 1.0 \
+				and (s.vel as Vector3).dot(P.pos + Vector3.UP - s.pos) > 0.0:
 			_saw("dodge")
 			return
-	var C = G.sys("combat")
-	if C and C.get("shots") is Array:
-		for s in C.shots:
-			if s.get("alive", false) and P and (s.pos as Vector3).distance_to(P.pos) < 7.0:
-				_saw("dodge")
-				return
 
 
 func _on_clash(e) -> void:
@@ -233,12 +330,12 @@ func _on_clash(e) -> void:
 
 
 func _phantom_event(e, id: String) -> void:
-	if L != null and e is Dictionary and L.phantom != null and e.get("enemy") == L.phantom:
+	if L != null and e is Dictionary and L.phantom != null and is_same(e.get("enemy"), L.phantom):
 		_saw(id)
 
 
 func _on_killed(e) -> void:
-	if L == null or not (e is Dictionary) or L.phantom == null or e.get("enemy") != L.phantom:
+	if L == null or not (e is Dictionary) or L.phantom == null or not is_same(e.get("enemy"), L.phantom):
 		return
 	L.phantom = null
 	for k in ["rally", "weave", "read"]:
@@ -280,30 +377,69 @@ var holds: bool:
 		return L != null and b != null and b.get("hold", false) and L.shown and int(b.phase) <= int(L.d.phase)
 
 
+## A new drill starts at a rest, after enough exchanges. The
+## completed card otherwise disappears while the teacher keeps attacking.
+func _bridge(dt: float, phase: int) -> void:
+	L.bridge += dt
+	if L.bridge < 1.35:
+		return
+	var ui = G.sys("ui")
+	if not ui:
+		return
+	var key := "story.spar.lesson." + ("again" if phase == 0 else "return")
+	var C = G.sys("combat")
+	var focused: bool = C != null and L.proxy != null and is_same(C.get("lock_target"), L.proxy)
+	if L.bridge_shown and (phase == 0 or L.bridge_focus == focused):
+		return
+	L.bridge_focus = focused
+	var task := "story.spar.lesson.focus" if phase > 0 and focused else key + ".task"
+	ui.coach({"who": G.t("story.spar.lesson.who"), "line": G.t(key + ".line"),
+		"task": S.fill(G.t(task)), "compact": true})
+	L.bridge_shown = true
+
+
 func tick(dt: float) -> void:
 	if L == null:
 		return
+	# Keep this in the current bout. Leaving, skipping or loading
+	# discards the reply along with L. It never advances a card.
+	if L.has("reply"):
+		L.reply -= dt
+		if L.reply <= 0.0:
+			L.erase("reply")
+			var A = G.sys("audio")
+			if A and G.mode == "play":
+				A.sfx("lesson_reply")
 	var d: Dictionary = L.d
 	var b = _beat()
-	if b == null or int(b.phase) > int(d.phase):
-		return   # its movement has not come yet
+	if b == null:
+		return
+	if int(b.phase) > int(d.phase):
+		_bridge(dt, int(d.phase))
+		return
+	# Damage/cast counters may have reached the next threshold before
+	# the player learned this movement. Resume with the right teacher.
+	L.d.log["lesson_phase"] = int(d.phase)
 	var C = G.sys("combat")
 	if not L.shown:
 		# already done earlier in the bout: tick it off quietly
-		if seen.has(b.id) and not b.get("phantom", false):
+		if seen.has(b.id) and (not b.get("phantom", false) or L.phantom != null):
 			L.shown = true
 			complete(b.id)
 			return
-		if b.get("phantom", false) and L.phantom == null and b.id == "weave":
+		if b.get("phantom", false) and L.phantom == null and not L.conjured:
 			_conjure()
 		if b.get("phantom", false) and L.phantom == null:
 			_next()   # no wolf (combat absent, or it is gone already)
 			return
 		L.shown = true
-		_show(b)
+		if b.id != "answer" or not _answer():
+			_show(b)
+	elif b.id == "answer":
+		_answer()
 	L.t += dt
 	if b.id == "lock":
-		var locked: bool = C != null and L.proxy != null and C.get("lock_target") == L.proxy
+		var locked: bool = C != null and L.proxy != null and is_same(C.get("lock_target"), L.proxy)
 		var inp = G.sys("input")
 		if not locked and (C == null or not (C.get("lock_extras") is Array)) and inp and inp.pressed("lock"):
 			locked = true   # TODO(combat): the stand-in has no lock-on; pressing the lock key counts

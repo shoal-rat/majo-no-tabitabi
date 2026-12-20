@@ -10,8 +10,12 @@ func run(runner) -> void:
 	t = runner
 	await t.boot()
 	g = t.root.get_node("G")
+	var mode = g.mode
 	g.mode = "play"
 	C = g.sys("combat")
+	var camps = C.camps_enabled
+	var calm = C.story_calm
+	var god: bool = g.params.has("god")
 	P = g.sys("player")
 	g.params["god"] = true
 	C.camps_enabled = false
@@ -20,12 +24,18 @@ func run(runner) -> void:
 	C.clear()
 	await _wall()
 	_crowd()
+	_seals()
 	_approach()
 	_windows()
 	await _debris()
 	await _paths()
 	await _clock()
 	C.clear()
+	C.camps_enabled = camps
+	C.story_calm = calm
+	if not god:
+		g.params.erase("god")
+	g.mode = mode
 
 
 func _ticks(n: int) -> void:
@@ -76,6 +86,7 @@ func _wall() -> void:
 	w.pos = spot + Vector3(2.85, 0, 0)
 	w.yaw = -PI / 2.0
 	t.ok(not CombatAttacks.in_arc(C, w, 4.0, 1.0), "a wall stops a bite as well as the body")
+	t.ok(not CombatAttacks.in_arc_at(C, w, spot, 4.0, 1.0), "the vacated position cannot be hit through a wall")
 	w.pos = spot
 	w.vel = Vector3(22.0, 0, 0)
 	w.move = Vector3.ZERO
@@ -132,8 +143,49 @@ func _crowd() -> void:
 	C.clear()
 
 
+func _seals() -> void:
+	var shots = C._shots
+	var spot: Vector3 = P.pos + Vector3.RIGHT * 3.0
+	var count: int = g._listeners["element:applied"].size()
+	var calls := [0]
+	var o := {"el": "ice", "answer": ["fire"], "delay": 1.0, "on_dispel": func(): calls[0] += 1}
+	var h: Dictionary = shots.seal({}, spot, o)
+	var other: Dictionary = shots.seal({}, spot + Vector3.BACK * 12.0, o)
+	var hit := {"team": "player", "element": "fire", "pos": h.seal + Vector3.UP * 8.0}
+	shots.dispel(hit)
+	hit.pos = h.seal
+	hit.team = "enemy"
+	shots.dispel(hit)
+	t.eq(calls[0], 0, "remote or hostile fire cannot dispel her seal")
+	hit.team = "player"
+	g.emit("element:applied", hit)
+	shots.dispel(hit)
+	t.ok(h.dead and not other.dead and calls[0] == 1, "one local answer, one dispel")
+	CombatShots.cancel(other)
+	shots._tick_seals(0.01)
+	t.eq(shots._seals.size(), 0, "interrupt removes a rune on the next step")
+	h = shots.seal({"alive": func(): return false}, spot, o)
+	shots._tick_seals(0.01)
+	t.ok(h.dead, "a departed caster cannot leave an armed seal")
+	var old: float = P.hp
+	h = shots.seal({}, P.pos, o)
+	shots._tick_seals(0.95)
+	t.ok(not h.dead, "no early strike")
+	shots._tick_seals(0.06)
+	t.ok(h.dead and shots._seals.is_empty() and calls[0] == 1 and P.hp == old, "expiry completes without a false dispel")
+	for i in 12:
+		h = shots.seal({}, spot, o)
+		shots.clear()
+	t.ok(h.dead and shots._seals.is_empty(), "clearing combat also clears pending seals")
+	t.eq(g._listeners["element:applied"].size(), count, "repeated ice circles never accumulate subscriptions")
+	C.clear()
+
+
 func _approach() -> void:
-	var start: Vector3 = P.pos
+	# The spawn street has a solid obstruction at 8.6 metres. Use
+	# the flat rehearsal ring for the full edge-of-reach approach.
+	var original: Vector3 = P.pos
+	var start := Vector3(2093.0, 25.0, -89.0)
 	var facing: float = P.yaw
 	var guard: bool = C._guard_on
 	var guard_t: float = C._guard_t
@@ -144,7 +196,8 @@ func _approach() -> void:
 	var mana: float = P.mana
 	var dt := 1.0 / 60.0
 	g.params.erase("god")
-	for test in ["wolf", "sidestep", "parry", "moth", "froststag"]:
+	var sidesteps := ["sidestep", "dash", "long_dash", "early", "miss", "high", "spent", "cancel"]
+	for test in ["wolf", "long", "parry", "moth", "froststag"] + sidesteps:
 		C.clear()
 		P.body.global_position = start
 		P.yaw = PI * 0.5
@@ -157,7 +210,8 @@ func _approach() -> void:
 		C._guard_on = P.guarding
 		C._guard_t = C.time
 		var kind: String = test if test in ["moth", "froststag"] else "wolf"
-		var pos := start + Vector3.RIGHT * 5.6
+		var far: bool = test.begins_with("long")
+		var pos := start + Vector3.RIGHT * (10.95 if far else 5.6)
 		if kind == "moth":
 			pos.y += 3.4
 		var e: Foe = C.spawn(kind, pos, {"aggro": true, "persistent": true})
@@ -175,7 +229,23 @@ func _approach() -> void:
 			if e.stun_t <= 0.0:
 				e.def.think.call(e, dt)
 			C.contacts.clear_player(e, P.pos)
-			if i == 30 and test == "sidestep":
+			if i == (69 if far else 44) and test in sidesteps:
+				C.fx.accents.tells.step()
+				t.eq(C.fx.accents.tells._live.size(), 1, "the route stays visible during the lunge")
+				if test != "sidestep":
+					P.iframes = 0.26
+					var old: Vector3 = start
+					if test == "miss":
+						old += Vector3.BACK * 2.5
+					if test == "high":
+						old += Vector3.UP * 4.0
+					C._shots.evade_from(old)
+					if test == "early":
+						C._shots._evade_t -= 0.42
+					elif test == "spent":
+						C._shots.end_evade()
+					elif test == "cancel":
+						e.stop_attack()
 				P.body.global_position = start + Vector3.BACK * 2.5
 			var offset: Vector3 = e.pos - P.pos
 			var d := Vector2(offset.x, offset.z).length()
@@ -183,12 +253,19 @@ func _approach() -> void:
 			if d < 0.9:
 				height = minf(height, offset.y)
 			passed = passed or offset.x < -0.5
-		t.eq(P.hp < P.max_hp, test not in ["parry", "sidestep"], "%s has a live contact, avoidable on a read" % test)
+		t.eq(P.hp < P.max_hp, test != "parry" and test not in sidesteps, "%s has a live contact, avoidable on a read" % test)
 		t.ok(P.hp >= P.max_hp - 19, "%s cannot strike twice" % test)
 		if test == "parry":
 			t.ok(e.exposed_t > 0 and e.atk == null, "guard interrupts the bite but keeps the landing clearance")
-		if test == "sidestep":
-			t.ok(passed and nearest >= 2.48, "a sidestep leaves the wolf committed to its original target")
+		if test in sidesteps:
+			if test not in ["cancel", "long_dash"]:
+				t.ok(passed and nearest >= 2.48, "a sidestep leaves the wolf committed to its original target")
+			t.eq(e._read_t == C.time, test in ["dash", "long_dash"], "%s only counts at the vacated, reachable capsule" % test)
+			if test in ["dash", "long_dash"]:
+				t.ok(e.exposed_t > 0.0 and not C._shots.dodge_origin().is_finite(), "one read spends exactly one dodge")
+			C._shots.end_evade()
+			C.fx.accents.tells.step()
+			t.eq(C.fx.accents.tells._live.size(), 0, "contact or interruption clears the lane")
 		elif test == "moth":
 			t.ok(passed and height > 1.98, "the dive clears the player's head (%.2f)" % height)
 			t.ok(P.mana < P.max_mana, "a connected dive can still drain mana")
@@ -196,7 +273,7 @@ func _approach() -> void:
 			t.ok(nearest >= (1.94 if kind == "froststag" else 1.67) and nearest <= 2.06,
 				"%s reaches but clears a standing traveller (%.2f)" % [test, nearest])
 	C.clear()
-	P.body.global_position = start
+	P.body.global_position = original
 	P.yaw = facing
 	P.guarding = false
 	P.vel = velocity

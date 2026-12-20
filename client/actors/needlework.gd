@@ -58,6 +58,8 @@ func _cut(id: String) -> ArrayMesh:
 		_binding("traveller_blouse", 0, 0.2397, 0.0045, GOLD, DARK, 12)
 		if id == "char_elaina":
 			_night_coat()
+			for side in [-1, 1]:
+				_inner_cuff(side)
 			_binding("traveller_satchel", 5, 0.4246, 0.0026, GOLD, PLUM, 8)
 			_binding("traveller_satchel", 5, 0.5133, 0.0021, LIGHT, DARK, 0)
 			for sleeve in [1, 5]:
@@ -502,6 +504,43 @@ func _day_dress() -> void:
 			var row := _row(v)
 			if not row.is_empty():
 				_motif(row[0], 0.012, 4, GOLD, INDIGO)
+
+
+## The bell is open down to the elbow. A gathered inner sleeve,
+## a turned welt and a narrow binding continue out to the actual wrist.
+## Both wrists share the existing relief draw and skin palette.
+func _inner_cuff(side: int) -> void:
+	var hand := "J_Bip_L_Hand" if side > 0 else "J_Bip_R_Hand"
+	var lower := "J_Bip_L_LowerArm" if side > 0 else "J_Bip_R_LowerArm"
+	if _sk.find_bone(hand) < 0 or not _use(_sk, lower):
+		return
+	var end := _sk.get_bone_global_rest(_sk.find_bone(hand)).origin
+	var fore := _sk.get_bone_global_rest(_sk.find_bone(lower)).origin
+	var axis := (end - fore).normalized()
+	var up := Vector3.UP.slide(axis).normalized()
+	var forward := Vector3.BACK.slide(axis).normalized()
+	const N := 22
+	const RINGS := [
+		[-0.135, 0.042, 0.002, INDIGO], [-0.078, 0.049, 0.0045, IRIS],
+		[-0.046, 0.044, 0.004, PEARL], [-0.031, 0.034, 0.0015, SILVER],
+		[-0.028, 0.035, 0.0007, GOLD], [-0.025, 0.035, 0.0007, LIGHT],
+		[-0.008, 0.033, 0.0004, PEARL], [-0.006, 0.026, 0.0004, PLUM]]
+	for i in RINGS.size():
+		var cut: Array = RINGS[i]
+		var start := _pos.size()
+		for j in N:
+			var a := TAU  *  j / N
+			var radial := up * cos(a) + forward * sin(a)
+			var pleat := sin(7.0 * a + 0.22 * i)
+			var radius := float(cut[1]) + float(cut[2]) * pleat
+			var n := radial + axis  *  (0.75 if i >= 6 else 0.12)
+			var tint: Color = cut[3]
+			if i in [1, 2, 3]:
+				tint = tint.lerp(UNDER, 0.18 * (1.0 - pleat))
+			var at := end + axis * float(cut[0]) + radial * radius
+			_point(at, n.normalized(), tint)
+		if i:
+			_bridge(start - N, N)
 
 
 func _night_coat() -> void:

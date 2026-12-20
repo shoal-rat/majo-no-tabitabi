@@ -126,8 +126,18 @@ func step() -> void:
 	for i in range(_live.size() - 1, -1, -1):
 		var h := _live[i]
 		var e: Foe = h.ref.get_ref()
-		if e == null or e.dead or e.dormant or e.attack_id != h.seq or e.atk == null or e.atk.fired:
+		if e == null or e.dead or e.dormant or e.attack_id != h.seq or e.atk == null:
 			_release(i)
+			continue
+		if e.atk.fired:
+			# As the paws pass, erase the lane behind them. The faint
+			# remainder vanishes immediately on contact or interruption.
+			if h.has("path") and float(e.data.get("bite", 0.0)) > 0.0:
+				var along: float = (e.pos - h.mi.global_position).dot(h.flow)
+				var span: float = e.data.run_span
+				MvDrawParam.put(h.mi, "progress", 1.001 + clampf(along / maxf(span, 0.15), 0.0, 1.0))
+			else:
+				_release(i)
 			continue
 		var t := clampf(e.atk.t / maxf(0.001, e.atk.windup), 0.0, 1.0)
 		MvDrawParam.put(h.mi, "progress", t)

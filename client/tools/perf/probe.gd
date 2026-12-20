@@ -155,6 +155,11 @@ func _run() -> void:
 	g = root.get_node("G")
 	if not g.booted_ok:
 		await g.booted
+	# The save flow also listens for booted. Its deferred reset used to
+	# move the player back home after the first camera had been staged.
+	var save = g.sys("save")
+	if save and not save.started:
+		await save.flow.journey_started
 	out_path = ProjectSettings.globalize_path(str(args.get("perf-out", "res://.tmp/perf/probe.jsonl")))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
@@ -204,6 +209,9 @@ func _run() -> void:
 func _record(v: String, off: String, frames: int) -> void:
 	var r := await _measure(frames)
 	r["view"] = v
+	var player = g.sys("player")
+	if player:
+		r["player_position"] = [player.pos.x, player.pos.y, player.pos.z]
 	r["tier"] = str(g.quality.get("name", "?"))
 	r["off"] = off
 	r["settle_s"] = settle_s

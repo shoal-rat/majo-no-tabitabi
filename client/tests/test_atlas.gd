@@ -24,6 +24,33 @@ func _valid(m: Mesh) -> bool:
 	return true
 
 
+func _garden(t) -> void:
+	for kit in [Shop.LATTICE, Shop.BOWER, Shop.SHUTTER, Shop.BASKET, Shop.WISTERIA]:
+		var builder := Shop.new()
+		var mesh := builder.make(kit)
+		var count := mesh.surface_get_array_index_len(0)
+		var v: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var valid := builder._mid.size() < count and builder._far.size() < builder._mid.size()
+		for tier: PackedInt32Array in [builder._mid, builder._far]:
+			var petals := 0
+			var wood := 0
+			valid = valid and tier.size() % 3 == 0
+			for i in tier:
+				if i < 0 or i >= v.size():
+					valid = false
+					break
+				# The hanging basket also carries its lens tag in the high bits.
+				var finish := roundi(uv[i].x) % 32
+				if finish == builder.BLOOM:
+					petals += 1
+				elif finish == builder.BASE:
+					wood += 1
+			valid = valid and petals > 0 and wood > 0
+		print("  [garden] ", kit, " indices ", count, " / ", builder._mid.size(), " / ", builder._far.size())
+		t.ok(valid, "street flowers keep wood, stems and coloured cups at both reduced levels %d" % kit)
+
+
 func _sites(t, world, low: bool) -> void:
 	var count := 0
 	var triangles := 0
@@ -181,7 +208,16 @@ func run(t) -> void:
 	for k in 6:
 		t.ok(_valid(FieldPlants.new().make(k)), "field specimen %d" % k)
 	for k in 10:
-		t.ok(_valid(Shop.new().make(k)), "street kit %d" % k)
+		var mesh := Shop.new().make(k)
+		t.ok(_valid(mesh), "street kit %d" % k)
+		var fits := [Shop.SIGN, Shop.SIGN_RED, Shop.PORCH, Shop.ROOF, Shop.BASKET]
+		var tag := 2 if k == Shop.PORCH else (3 if k == Shop.ROOF else (4 if k in fits else 0))
+		var tagged := true
+		for attr: Vector2 in mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
+			if floori(roundf(attr.x) / 32.0) != tag:
+				tagged = false
+				break
+		t.ok(tagged, "only hanging fixtures fade as a unit, including their brackets (%d)" % k)
 	var corolla := preload("res://systems/look/flower_sea.gd").head_mesh()
 	t.eq(corolla.surface_get_array_index_len(0), 360, "both flower states share 120 triangles")
 	var uv: PackedVector2Array = corolla.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
@@ -190,6 +226,7 @@ func run(t) -> void:
 		if cos(uv[i].angle() * 5.0) > 0.999:
 			petals += 1
 	t.eq(petals, 5, "five alternating valleys and tips")
+	_garden(t)
 	_gorge(t)
 	_sites(t, world, low)
 	_plants(t, world, low)

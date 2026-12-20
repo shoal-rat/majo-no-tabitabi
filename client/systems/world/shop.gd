@@ -1,4 +1,4 @@
-extends "res://systems/world/atelier_mesh.gd"
+extends "res://systems/world/street_garden.gd"
 ## Local +Z is out of the wall. Repeat the ironwork, vary the living plants
 ## and shop colours. Only the two solid, ground-level planters bear weight.
 const CORAL := Color("f0686b")
@@ -20,6 +20,7 @@ const ROOF := 6
 const PORCH := 7
 const WISTERIA := 8
 const GARLAND := 9
+const TRELLIS := 24
 const PLANTER_CENTRE := Vector3(0, 0.24, 0.34)
 const PLANTER_SIZE := Vector3(2.21, 0.48, 0.706)
 const POT_SCALE := 1.27
@@ -37,6 +38,12 @@ func make(which: int) -> ArrayMesh:
 		PORCH: _porch()
 		WISTERIA: _grapes()
 		GARLAND: _fete()
+	# Fittings that project into the camera arm. Keep the existing
+	# finish and tag the whole piece, including brackets and glass.
+	if which == PORCH or which == ROOF or which in [SIGN, SIGN_RED, BASKET]:
+		var tag := 64.0 if which == PORCH else (96.0 if which == ROOF else 128.0)
+		for index in _uvs.size():
+			_uvs[index].x += tag
 	return build()
 
 
@@ -78,6 +85,7 @@ func _shop(red: bool) -> void:
 
 
 func _climbing_rose() -> void:
+	var frame := _uvs.size()
 	for i in 3:
 		block(Vector3((i - 1) * 0.32, 1.95, 0.12), Vector3(0.038, 3.94, 0.042), OAK)
 	for i in 9:
@@ -91,12 +99,16 @@ func _climbing_rose() -> void:
 			leaf(p, d, 0.133, LAUREL if (j + i) % 4 else LIME)
 			leaf(p, Vector3(d.x * -0.89, 0.132, 0.072), 0.102, LEAF)
 			if (i + j * 3) % 5 == 3:
-				var center := p + d * 0.46 + F * 0.087
-				for k in 6:
-					var side := Z_FACE * radial(k * TAU / 6.0)
-					leaf(center, side * 0.119 + F * 0.069, 0.071, CORAL if j != 0 else CREAM)
-				bead(center + F * 0.049, 0.047, 0.046, GILT)
+				var center := p + d * 0.53 + F * 0.111
+				var axis := (F + Vector3(sin(i * 2.71) * 0.61, 0.24 + cos(j + i * 0.7) * 0.31, 0.0)).normalized()
+				beam(p, center, 0.012, MOSS)
+				rosette(center, axis, 0.126 + 0.017 * sin(i * 4.6), CORAL if j != 0 else CREAM, i + j * 7, true)
 		cord(pts, 0.021, MOSS, BASE, 4)
+	# Hardware in front of the house is as thin as its vines. Only
+	# mark the lattice. The load-bearing flower pot stays solid.
+	for i in range(frame, _uvs.size()):
+		if _uvs[i].x == BASE:
+			_uvs[i].x = TRELLIS
 	pot(POT_CENTRE, POT_SCALE, 2, CORAL)
 
 
@@ -178,9 +190,25 @@ func _grapes() -> void:
 	for j in 5:
 		var head := Vector3((j - 2) * 0.289, 0.0, 0.18)
 		ivy(head, 0.71 + 0.34 * sin(j * 2.3), j)
-		for i in 5:
-			var p := head + Vector3(0.087 * sin(i * 2.4), -0.079 * i, 0.12)
-			bead(p, 0.108 - 0.012 * i, 0.105, LILAC if i < 3 else Color("907bc9"), GREEN, 0.12 * i)
+		# A raceme hangs from the rail. The largest flowers open along
+		# the shoulder, the youngest buds sit at the trailing end.
+		var path := PackedVector3Array()
+		var length := 0.45 + 0.17 * sin(j * 2.52)
+		for i in 13:
+			var t := i / 12.0
+			var p := head + Vector3(0.061 * sin(j + t * 3.2), -length * t, 0.10 + 0.052 * t)
+			path.append(p)
+			var dir := radial(2.4 * i + j * 1.48)
+			var axis := (dir - U * (0.25 + 0.56 * t)).normalized()
+			var ray := (U - axis * axis.y).normalized()
+			var r := 0.105 * (1.0 - 0.64 * t)
+			var tint := LILAC.lerp(Color("9061cb"), t)
+			var side := axis.cross(ray)
+			var w := t * 0.16
+			petal(p, axis, ray, r, 0.81, 0.45, tint, i, w)
+			for k in [-1, 1]:
+				petal(p, axis, (side * k - ray * 0.76).normalized(), r * 0.71, 0.73, 1.12, tint.lerp(CREAM, 0.19), k + j, w)
+		cord(path, 0.009, MOSS, BASE, 4)
 
 
 # A slack lane span. Local X in metres, 14 m nominal length. All knots

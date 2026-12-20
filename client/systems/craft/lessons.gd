@@ -20,6 +20,7 @@ var _broken := {}
 var _told := {}
 var _local := {"sites": {}}       # craft state when no story state exists (tests, free runs)
 var _stones: Array = []
+var _block: StaticBody3D
 
 
 func _init(c) -> void:
@@ -138,6 +139,15 @@ func _update_sites(dt: float) -> void:
 		var id := str(s.id)
 		var d := Vector2(P.pos.x - float(s.x), P.pos.z - float(s.z)).length()
 		if s.kind == "woodpile":
+			# The chopping block belongs to the meadow, even before the
+			# thread lesson. The loose pieces below remain fully dynamic.
+			if d < 84.0 and not is_instance_valid(_block):
+				var world = G.sys("world")
+				if world:
+					_block = preload("res://systems/craft/splitting_block.gd").new().stand(C.root, _spot(s), world)
+			elif d > 132.0 and is_instance_valid(_block):
+				_block.queue_free()
+				_block = null
 			# the parts appear while she is near and the thread is hers (nothing is saved: logs are physics)
 			if d < 70.0 and C.knows("thread") and not _spawned.has(id):
 				_spawned[id] = true

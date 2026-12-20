@@ -6,6 +6,8 @@ extends RefCounted
 const Fit := preload("res://actors/garment_fit.gd")
 const COUNT := 16
 var weight := 0.0
+var on_bench := false
+var on_ground := false
 var frame_time := 0.0
 var air := Vector3.ZERO
 var _wind := Vector3.ZERO
@@ -134,6 +136,32 @@ func _cut(a: Array, shape: Array, y: float, count: int, festival: bool) -> void:
 	Fit._refresh_frame(shape, rows)
 
 
+## The short hem folds over two different knee heights. Fit all three
+## piped edges with the same joints, with a little room below the belt
+## at the back for the cloth to settle on the floor.
+func _floor_fold(sk: Skeleton3D) -> void:
+	var hip := sk.get_bone_global_pose(_hip)
+	var f := hip.affine_inverse()
+	var r := f*sk.get_bone_global_pose(_knee_r).origin
+	var l := f*sk.get_bone_global_pose(_knee_l).origin
+	for j in COUNT:
+		var d := _directions[j]
+		var side := smoothstep(-0.49,0.54,d.x)
+		var knee := r.lerp(l,side)
+		var front := smoothstep(-0.06,0.52,d.y)
+		var back := 1.0-front
+		var pivot := Vector3(d.x*0.132,0.042,0.113*d.y)
+		var phi := clampf(atan2(knee.y-0.02,knee.z-0.025),0.23,0.68)
+		var rot := (1.02+phi)*front
+		var grow := 1.0 if not _festival else 1.19
+		var size := Vector3(1.0+0.18*back,lerpf(0.55+minf(d.y,0.0)*0.13,grow*1.17,front),lerpf(0.90,grow,front))
+		var drape := Basis(Vector3.RIGHT,-rot)*Basis.from_scale(size)
+		var tuck := pivot - drape*pivot
+		tuck.y += front*(0.132-0.017*side) + 0.013*back
+		tuck.x += d.x*0.024*front
+		sk.set_bone_pose(_bones[j],Transform3D(drape,tuck))
+
+
 func reset() -> void:
 	_fold.fill(0.0)
 	air = Vector3.ZERO
@@ -147,6 +175,9 @@ func drape(sk: Skeleton3D) -> void:
 		return
 	if weight >= 0.99999:
 		_fold.fill(0.0)
+		return
+	if on_ground:
+		_floor_fold(sk)
 		return
 	var inv := sk.get_bone_global_pose(_hip).basis.inverse()
 	var l := (inv * (sk.get_bone_global_pose(_knee_l).origin - sk.get_bone_global_pose(_left).origin)).normalized()
@@ -179,4 +210,16 @@ func drape(sk: Skeleton3D) -> void:
 		lateral += billow*d.x
 		var hinge := Vector3(0, 0.052, side * (0.046 if _festival else 0.053))
 		var basis := Basis(Vector3.BACK, lateral*(1.0-weight)) * Basis(Vector3.RIGHT, -side*angle*(1.0-weight))
-		sk.set_bone_pose(_bones[j], Transform3D(basis, hinge - basis*hinge))
+		var draped := Transform3D(basis, hinge - basis*hinge)
+		if on_bench:
+			# The cloth fans out at the sides. Press the lower pleats
+			# toward the seat in hip space, preserving both the waistband
+			# pivot and the knee lift on the front two supports.
+			var flatten := 1.0 - smoothstep(0.27, 0.73, d.y)
+			var spread := 0.088 * flatten
+			var pinch := Basis.from_scale(Vector3(1.0 + spread, 1.0 - flatten * 0.453, 1.0))
+			# At the front edge the pleats can hang past the board.
+			pinch.z.y = -0.34 * smoothstep(0.02, 0.5, d.y) * flatten
+			var belt := Vector3(0, 0.036, 0.153)
+			draped = Transform3D(pinch, belt - pinch * belt) * draped
+		sk.set_bone_pose(_bones[j], draped)

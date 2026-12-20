@@ -18,6 +18,8 @@ uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 // world surfaces (Look.world_material) take the story's winter snow on what faces the sky, not under a roof
 // (systems/look/seasons.gd); hand-built props keep their own (the story stages its own snow)
 #include "res://render/country_rock.gdshaderinc"
+#include "res://render/field_stone.gdshaderinc"
+uniform int field_layer = 0;
 uniform float season_snow = 0.0;
 uniform float season_bark = 0.0;   // a tree's trunk (the instanced site trees): its summer green cast goes grey in winter
 // the countryside's painted crop fields (web flora/fields.js; Look.world_material on the bake's "flora-fields" mesh): the
@@ -198,7 +200,9 @@ void fragment() {
 		vec3 gorge_clay = mix(vec3(0.74, 0.62, 0.74), vec3(1.1, 1.0, 0.84), smoothstep(-0.29, 0.46, gorge_n.y));
 		c.rgb = mix(mix(c.rgb, gorge_rock, 0.54) * gorge_clay, vec3(0.78, 0.51, 0.311), 0.31 * gorge_ash);
 	}
-	if (surf.x == 4.0 && season_snow > 0.5 && !field_paint) {
+	if (field_layer > 0) {
+		c.rgb = field_stone(v_wp, normalize(mat3(INV_VIEW_MATRIX) * glass_n), length(VERTEX), c.rgb, field_layer == 2);
+	} else if (surf.x == 4.0 && season_snow > 0.5 && !field_paint) {
 		c.rgb = country_rock(v_wp, normalize(mat3(INV_VIEW_MATRIX) * glass_n), length(VERTEX), c.rgb);
 	}
 	if (v_glass > 0.0) {   // a pane: no brush strokes, a flat face, a dark room behind it

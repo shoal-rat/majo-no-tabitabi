@@ -49,7 +49,7 @@ float face_key_mask(vec3 obj, vec3 key_head) {
 	float side_light = smoothstep(0.15, 0.79, abs(key.x));
 	float width = mix(0.045, 0.122, side_light);
 	float along = x / width;
-	float tip = -0.397 - 0.036 * along;
+	float tip = -0.377 - 0.040 * along;
 	float upper = tip + 0.017 * (1.0 - clamp(along, 0.0, 1.0));
 	float lower = tip - 0.034 * (1.0 - clamp(along, 0.0, 1.0));
 	float nose = face_feather(min(min(along + 0.11, 1.0 - along) * width, min(upper - p.y, p.y - lower)), 0.007)
@@ -64,6 +64,33 @@ float face_edge_light(vec3 n, vec3 view_dir, vec3 obj, vec3 key_head) {
 	float silhouette = 1.0 - smoothstep(0.065, 0.32, abs(dot(n, view_dir)));
 	float toward = smoothstep(-0.20, 0.28, p.x * key_head.x);
 	return silhouette * outside * toward * (1.0 - smoothstep(-0.77, -0.20, key_head.z));
+}
+
+// Silk on the actual lock, never an extruded black shell. UV.x crosses
+// the ribbon once. Stagger two fine, tapering strokes along the broad
+// plane and integrate them out before a whole lock shrinks to a pixel.
+vec3 lock_colour(vec2 uv, vec3 p, float nv, float key, float crown) {
+	float light = smoothstep(-0.15, 0.63, key);
+	float foot = min(fwidth(uv.x), 0.18);
+	float tip = 1.0 - smoothstep(0.019, 0.093, foot);
+	float flank = abs(uv.x - 0.50);
+	float edge = smoothstep(0.20 - foot, 0.325 + foot, flank);
+	float deep = smoothstep(0.175, 0.485, uv.y);
+	float crease = max(edge * (0.34 + 0.66 * deep), 1.0 - smoothstep(0.08, 0.30, nv));
+	// One cool, narrow side and a warm, reflected edge towards the sun.
+	float mark = (1.0 - crown) * (1.0 - 0.52 * light) * (0.48 + 0.52 * tip) * crease;
+	vec3 ink = mix(vec3(1.0), vec3(0.44, 0.46, 0.69), mark);
+	float phase = p.y * 19.0 + p.x * 12.0 + p.z * 9.0;
+	float bend = sin(phase);
+	float fine = abs(uv.x - 0.314 - 0.035 * bend);
+	float second = abs(uv.x - 0.623 + 0.027 * bend);
+	float aa = max(0.0015, foot * 0.60);
+	float stripe = 1.0 - smoothstep(0.008 - aa, 0.019 + aa, fine);
+	float thread = 1.0 - smoothstep(0.002 - aa, 0.012 + aa, second);
+	float stroke = tip * (1.0 - crown) * (1.0 - deep) * (0.61 + 0.39 * bend);
+	ink *= mix(vec3(1.0), vec3(0.74, 0.73, 0.89), stroke * stripe);
+	ink += vec3(0.31, 0.294, 0.25) * (thread + 0.44 * edge) * stroke * (0.32 + 0.68 * light);
+	return ink;
 }
 
 // Silver hair (web hairShading silverHairPaint): the painted planes of each lock (u across the lock, v its painted

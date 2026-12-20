@@ -26,6 +26,7 @@ const R := 0.4
 
 ## probe result (shared; the next probe overwrites it)
 static var wall := {"ok": false, "kind": "", "dist": 0.0, "nx": 0.0, "nz": 0.0, "col": null, "eave": false}
+static var floor_hit := KinematicCollision3D.new()
 static var ledge := Vector3.ZERO
 static var lip := Vector3.ZERO
 
@@ -85,7 +86,7 @@ static func probe(P, p: Vector3, dx: float, dz: float, reach: float = REACH, dy:
 ## Where she would stand past a ledge: fills `ledge`, true when there is a floor within reach of her hands.
 static func find_ledge(P, p: Vector3, nx: float, nz: float, dist: float, hands_y: float) -> bool:
 	for k in 4:
-		var s := dist + 0.3 + k * 0.25
+		var s := dist + 0.45 + k * 0.25
 		var x := p.x - nx * s
 		var z := p.z - nz * s
 		var hit: Dictionary = P.ray(Vector3(x, hands_y + 0.5, z), Vector3(x, p.y + 0.3, z), true)
@@ -96,10 +97,19 @@ static func find_ledge(P, p: Vector3, nx: float, nz: float, dist: float, hands_y
 			continue
 		if (hit.normal as Vector3).y < cos(WALK):
 			continue
-		# room to stand: nothing solid at her chest there
-		if not P.ray(Vector3(x, g + 0.3, z), Vector3(x, g + 1.5, z), true).is_empty():
+		# Test the whole capsule at the actual landing, including its
+		# rounded feet. A thin bevel can look walkable to a single ray
+		# even as the next face cuts into both knees.
+		var t: Transform3D = P.body.global_transform
+		t.origin = Vector3(x, g + 0.38, z)
+		if P.body.test_move(t, Vector3.ZERO, null, 0.001, true):
 			continue
-		ledge = Vector3(x - nx * 0.15, g, z - nz * 0.15)
+		if not P.body.test_move(t, Vector3.DOWN * 0.46, floor_hit):
+			continue
+		var stand := t.origin + floor_hit.get_travel()
+		if floor_hit.get_normal().y < cos(WALK) or stand.y > hands_y + 0.45:
+			continue
+		ledge = stand
 		lip = Vector3(p.x - nx * dist, g, p.z - nz * dist)
 		return true
 	return false
@@ -110,7 +120,7 @@ static func start_climb(P, w: Dictionary, how: String) -> bool:
 	C.nx = w.nx; C.nz = w.nz; C.kind = w.kind; C.col = w.col; C.eave = w.eave
 	C.jump_t = 0.0; C.eave_told = false; C.t = 0.0
 	var p: Vector3 = P.pos
-	P.set_pos(Vector3(p.x + w.nx * (GAP - w.dist), p.y, p.z + w.nz * (GAP - w.dist)))
+	P.move_to(Vector3(p.x + w.nx * (GAP - w.dist), p.y, p.z + w.nz * (GAP - w.dist)))
 	P.vel = Vector3.ZERO
 	P.yaw = atan2(-w.nx, -w.nz)
 	P.set_state("climb")
@@ -141,6 +151,28 @@ static func start_mantle(P, from: String) -> void:
 	P.act("climb", {"restart": true, "fade": 0.08})
 	P.sfx("jump", 0.5, 0.85)
 	G.emit("player:mantle", {"from": from, "rise": snappedf(ledge.y - p.y, 0.01)})
+
+
+## A lower course of masonry or the convex base of a boulder can
+## meet her shins before her chest. A straight collision would lose
+## the upward part of every tick. Finish along the contacted plane,
+## stopping at a ceiling or when the correction would reverse input.
+static func _hug(P, goal: Vector3, vertical: float) -> void:
+	var motion: Vector3 = goal - P.pos
+	for i in 3:
+		if motion.length_squared() <= 1e-10:
+			return
+		var hit: KinematicCollision3D = P.body.move_and_collide(motion)
+		if not hit or absf(vertical) < 0.01:
+			return
+		var normal := hit.get_normal()
+		if absf(normal.y) > 0.86:
+			return
+		var tangent := hit.get_remainder().slide(normal)
+		if tangent.y * vertical <= 0.0:
+			return
+		# Do not convert an inward snap into a boost on a slanted face.
+		motion = tangent.limit_length(absf(hit.get_remainder().y) * 1.15)
 
 
 ## One tick on a wall (or in a mantle).
@@ -252,7 +284,7 @@ static func step(dt: float, P, I: Dictionary) -> void:
 		else:
 			stop_climb(P, "lost")
 			return
-	P.move_to(p)
+	_hug(P, p, vu)
 	p = P.pos
 	C.t += dt
 	var g: float = P.ground_below(p.x, p.z, p.y + 0.3)
@@ -322,7 +354,14 @@ static func try_grab(P, I: Dictionary, dt: float, from: String) -> bool:
 		start_mantle(P, from)
 		return true
 	if low:
-		return false
+		# A face sloping away from her feet looks like a short step at
+		# first. After sustained pressure and a failed vault, let the
+		# hands reach a little farther over the lip. A railing with clear
+		# air above it must still never become a hanging surface.
+		var knee := Vector2(w.nx, w.nz)
+		w = probe(P, fp, dx, dz, REACH)
+		if not w.ok or knee.dot(Vector2(w.nx, w.nz)) < 0.86:
+			return false
 	if not P.stam.can() and w.kind != "ladder":
 		if from == "ground" and not P.wind_told:
 			P.wind_told = true

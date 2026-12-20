@@ -318,7 +318,9 @@ func _shots() -> void:
 	t.eq(res[0], "reflect", "a fresh guard reflects the bolt")
 	t.ok(sh.team == "player" or not sh.alive, "the reflected bolt is hers")
 	await _ticks(40)
-	P.guarding = false
+	# A reflection plays guard_hit -> guard. Release the upper layer too.
+	P.play_action("guard_end")
+	t.ok(not P.guarding and not P.actor.upper_state.begins_with("guard"), "release the reflected guard")
 	g.off("spell:clash", cb)
 	C.clear()
 	P.hp = P.max_hp

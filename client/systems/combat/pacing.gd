@@ -8,7 +8,6 @@ const RALLY_AT_ELITE := 0.5
 const RALLY_AT_NAMED := 0.33
 const PHASE2_AT := 0.66
 const PERFECT_GUARD := 0.25
-const READ_WINDOW := 0.45
 
 
 static func is_charm(C, info: Dictionary) -> bool:
@@ -175,8 +174,9 @@ static func close(C, e: Foe) -> bool:
 
 ## A dodge through a blow that would have landed: the attacker is open.
 static func perfect_dodge(C, e: Foe) -> bool:
-	if e == null or e.dead or C.time - C.last_dodge_t > READ_WINDOW or C.time - e._read_t < 1.5 or not close(C, e):
+	if e == null or e.dead or C.time - e._read_t < 1.5 or not close(C, e) or not C._shots.dodge_origin().is_finite():
 		return false
+	C._shots.end_evade()
 	e._read_t = C.time
 	e.exposed_t = maxf(e.exposed_t, 1.8)
 	C.ctext.text(Vector3(e.pos.x, e.pos.y + e.height + 0.55, e.pos.z), G.t("combat.read"),
@@ -198,6 +198,7 @@ static func parry(C, e: Foe) -> bool:
 		v = v.normalized()
 		if v.x * sin(P.yaw) + v.z * cos(P.yaw) < -0.1:
 			return false
+	C._shots.end_evade()
 	e.exposed_t = maxf(e.exposed_t, 2.2)
 	e.stun(0.6)
 	var gc := Vector3(P.pos.x + sin(P.yaw) * 0.6, P.pos.y + 1.1, P.pos.z + cos(P.yaw) * 0.6)

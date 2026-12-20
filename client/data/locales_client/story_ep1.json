@@ -1,4 +1,24 @@
 {
+ "story.ep1.lesson.approach": "{n} 米 · {height}",
+ "story.spar.lesson.reply.fan": "看这五颗星。能在它们飞出去前把它们吹散吗？",
+ "story.spar.lesson.reply.rain": "这回，星星要往下落了。别等它们落地哦。",
+ "story.spar.lesson.reply.bubbles": "数数看，三个水泡。还记得它们怕什么吗？",
+ "story.spar.lesson.reply.frost": "连空气都要冻住了。借我一点暖意吧。",
+ "story.spar.lesson.reply.switch": "用 {switch} 选{element}，趁法阵还在，朝芙兰轻按 {cast}。",
+ "story.spar.lesson.reply.prepare": "用 {switch} 选{element}，等芙兰画阵时轻按 {cast}。",
+ "story.spar.lesson.reply.wait": "已选{element}。等芙兰画阵时，朝她轻按 {cast}。",
+ "story.spar.lesson.reply.now": "趁法阵还在，轻按 {cast} 用{element}打断芙兰。",
+ "story.spar.lesson.again.line": "刚才那一下不错。再试试，能让我退几步？",
+ "story.spar.lesson.again.task": "等芙兰收杖，用 {attack} 连续回击，直到她骑上扫帚。",
+ "story.spar.lesson.focus": "留意芙兰的杖尖。等她收杖，再用 {attack} 回击。",
+ "story.spar.lesson.return.line": "小家伙该回天上去了。现在，轮到我了。",
+ "story.spar.lesson.return.task": "看向芙兰，用 {lock} 锁定她。趁她收杖时用 {attack} 回击。",
+ "story.spar.lesson.wolf": "星尘狼",
+ "story.spar.lesson.weave.line": "这只星尘狼就交给你了。留心它脚下的光。",
+ "story.spar.lesson.weave.task": "用 {lock} 把视线转向狼。交替用两种元素击中它，打满金线就能让它失衡。",
+ "story.spar.lesson.read.line": "看它颈边的星星。亮起来的时候，它就要扑过来了。",
+ "story.spar.lesson.read.task": "等它扑到身前，用 {dodge} 闪身或用 {guard} 招架。错过了就等下一扑。",
+ "player.lowRoof": "屋梁下得贴地飞，出了门再升高吧。",
  "story.name.c_e1_child": "拿风车的孩子",
  "story.name.c_e1_baker": "面包店的老板娘",
  "story.name.c_e1_gardener": "浇花的老爷爷",
@@ -75,7 +95,7 @@
  "story.quests.apprentice.steps.c_e1_walkHome": "回家",
  "story.quests.apprentice.steps.c_e1_pinwheel": "帮拿风车的孩子让风车转起来",
  "story.quests.apprentice.steps.c_e1_dinner": "回家吃晚饭",
- "story.quests.apprentice.steps.c_e1_room": "看看窗台",
+ "story.quests.apprentice.steps.c_e1_room": "看看后院的窗台",
  "story.quests.apprentice.steps.c_e1_tea": "和母亲说说话",
  "story.quests.apprentice.steps.c_e1_herbs": "去药草铺拜访魔女",
  "story.quests.apprentice.steps.c_e1_vane": "去钟楼小屋拜访最后一位魔女",
@@ -115,6 +135,26 @@
  "story.prompt.c_e1_plant": "看看这株",
  "story.prompt.c_e1_bench": "去长椅边",
  "story.prompt.c_e1_trunk": "开始练习",
+ "story.prompt.c_e1_luggage": "请芙兰唤回行李",
+ "ui.hint.threadGrab": "牵起",
+ "ui.hint.threadPlace": "放下",
+ "ui.hint.threadTie": "系上星结",
+ "ui.hint.threadRotate": "按住旋转",
+ "ui.hint.threadCut": "解开星结",
+ "ui.hint.threadOff": "收线",
+ "ui.hint.rewindTarget": "溯光",
+ "ui.hint.rewindOff": "收起溯光",
+ "story.ep1.luggage.start": "按 {thread} 牵出星线，把皮箱系到扫帚上。",
+ "story.ep1.luggage.aim": "瞄准皮箱，按 {attack} 牵起它。",
+ "story.ep1.luggage.grabBroom": "按 {attack} 牵起扫帚，移到皮箱旁。",
+ "story.ep1.luggage.case": "转动视角，把皮箱移向帚尾，等星结亮起。",
+ "story.ep1.luggage.broom": "带着扫帚靠近皮箱，等星结亮起。",
+ "story.ep1.luggage.tie": "星结亮了。按 {attack} 系紧行李。",
+ "story.ep1.luggage.snip": "线缠住了。按 {cast} 解开星结。",
+ "story.ep1.luggage.leave": "按 {attack} 放下它，再牵起皮箱或扫帚。",
+ "story.ep1.luggage.recall": "行李跑远了。回芙兰身边，按 {interact} 请她帮忙。",
+ "story.ep1.luggage.done": "星结系紧了。看看芙兰试飞吧。",
+ "story.ep1.luggage.found": "行李回到了屋前。试试先牵起皮箱吧。",
  "story.prompt.c_e1_bath": "去浴室看看",
  "story.prompt.c_e1_jar": "把罐子请下来",
  "story.prompt.c_e1_vane": "敲敲门",
@@ -128,6 +168,7 @@
  "story.ep1.task.pageFar": "靠近散页，从两三步外朝窗台送一阵风。",
  "story.ep1.task.pageTurn": "转向窗台，让散页挡住灯光，再用风魔法。",
  "story.ep1.task.pageNear": "朝金光里的散页轻轻送风。",
+ "story.ep1.task.garden": "沿屋旁的小路绕到后院，找那扇还亮着灯的窗。",
  "story.ep1.task.window": "翻翻窗台正中的书。两扇窗板上还留着旧事。",
  "story.ep1.leafKept": "已收进手记  ·  见闻",
  "story.ep1.task.jar": "请顶层的蓝罐落到柜台的红托盘上。",
@@ -138,8 +179,10 @@
  "story.ep1.task.jarAim": "抬头瞄准最上层那只蓝罐。",
  "story.ep1.task.jarReady": "对准蓝罐，送一阵轻风。",
  "story.ep1.task.vane": "让风向鸡朝北，听钟楼的魔女数数。",
- "story.ep1.task.vaneSide": "站到钟楼北面，从那里向屋顶吹。",
- "story.ep1.task.vaneBack": "面朝钟楼，往街上退几步，看清屋顶。",
+ "story.ep1.task.vaneSide": "街上的铜星在钟楼正北，站到那一带试试。",
+ "story.ep1.task.vaneBack": "檐下看不清。走到街上那颗铜星旁吧。",
+ "story.ep1.task.vaneLane": "去钟楼北面的铜星附近，那里看得见屋顶。",
+ "story.ep1.task.vaneTurn": "回头看钟面，风向鸡就在它上方。",
  "story.ep1.task.vaneNear": "风吹不到那么远，再靠近钟楼一点。",
  "story.ep1.task.vaneWind": "换成风魔法，朝屋顶的风向鸡吹。",
  "story.ep1.task.vaneAim": "抬头瞄准屋顶的风向鸡。",
@@ -193,10 +236,25 @@
  "story.ep1.jar.plank2": "从早餐桌往柴堆走，留意草里单独的长木板。用 {thread} 引出星线，瞄准金色绳结按 {attack}，把木板挪开。",
  "story.ep1.jar.grass1": "藏身的小屋飞走了。它只好蹲在露天的草地上。",
  "story.ep1.jar.grass2": "沿着早餐桌到柴堆的路，找一小片压平的草。移开木板后，它就留在那里等着了。",
- "story.ep1.task.spider": "从门口用风把蜘蛛送出窗户",
+ "story.ep1.task.spider": "从门口往浴桶边看，试着把蜘蛛吹出窗",
+ "story.ep1.task.spiderWind": "换成风魔法，留意桶沿的蛛丝",
+ "story.ep1.task.spiderDoor": "绕到敞开的那一面，让风从门口吹进去",
+ "story.ep1.task.spiderAim": "浴桶边有根挂着水珠的蛛丝，瞄准它下端",
+ "story.ep1.task.spiderLeft": "往左一点，蛛丝挂在桶沿上",
+ "story.ep1.task.spiderRight": "往右一点，看桶沿上那根蛛丝",
+ "story.ep1.task.spiderUp": "再抬高一点，吹动挂着水珠的蛛丝",
+ "story.ep1.task.spiderDown": "低一点，蜘蛛还站在桶沿上",
+ "story.ep1.task.spiderBack": "靠得太近了，退回门外轻轻吹",
+ "story.ep1.task.spiderNear": "靠近门口，让风朝小窗吹",
+ "story.ep1.task.spiderReady": "风正对着蛛丝。轻轻一吹就好。",
  "story.ep1.task.greens": "照着写生本，采三种能吃的野菜",
- "story.ep1.task.back": "按 {interact} 给芙兰捶背",
- "story.ep1.task.drill": "用风切下做了记号的树枝",
+ "story.ep1.task.back": "给芙兰捶背",
+ "story.ep1.task.hum": "听她哼歌，跟着轻敲八下",
+ "story.ep1.task.drill": "用风切下画了黑叉的树枝",
+ "story.ep1.drill.green": "这根还长着新叶呢，留着它吧。",
+ "story.ep1.drill.aim": "削白的树皮上，有我画的黑叉。",
+ "story.ep1.drill.weak": "风还没到就散了。再靠近几步吧。",
+ "story.ep1.drill.strong": "木头都劈裂了……下次站远一点。",
  "story.ep1.weak": "风不够……",
  "story.ep1.strong": "太猛了！",
  "story.ep1.vaneFive": "四、五",
@@ -1178,10 +1236,32 @@
    "text": "能吃的三种，我都画在这里了。旁边那几种长得很像、吃了会肚子疼的，也画了。……大概画了。"
   }
  ],
+ "story.ep1.herbs.title": "芙兰老师的写生本",
+ "story.ep1.herbs.titleSmall": "第十五天　·　林间空地",
+ "story.ep1.herbs.ties": "看看系红绳的六处草丛",
+ "story.ep1.herbs.garlic": "熊葱",
+ "story.ep1.herbs.sorrel": "酸模",
+ "story.ep1.herbs.chick": "繁缕",
+ "story.ep1.herbs.garlic.find": "找一簇朝天开的白色小花",
+ "story.ep1.herbs.sorrel.find": "找一片末端有两支倒钩的叶子",
+ "story.ep1.herbs.chick.find": "找一丛贴地的小白星",
+ "story.ep1.herbs.garlic.note": "白花向四周散开，像把小伞。铃兰的花垂着，倒像老师帽檐下的小铃。",
+ "story.ep1.herbs.sorrel.note": "叶柄旁有两个朝后的尖角。隔壁那株叶子又圆又阔，我差一点也画了进去。",
+ "story.ep1.herbs.chick.note": "五瓣都开了小岔，看上去像十瓣。老师特意在红花旁边画了个叉。",
+ "story.ep1.herbs.page": "这页已经夹好　{n} / 3",
+ "story.ep1.herbs.pin": "替「{name}」夹枚书签",
+ "story.ep1.herbs.unpin": "取下路标",
+ "story.dlg.client.c_e1_herbarium": [
+  {
+   "who": "narrator",
+   "text": "左页画着小白伞、箭头叶和白星花。右页的三株，老师各打了一个叉。红绳就在草里。我把这页夹进手记吧。"
+  }
+ ],
+ "story.ep1.herbs.passed": "再看这株相似的草",
  "story.dlg.client.c_e1_plant_garlic": [
   {
    "who": "narrator",
-   "text": "熊葱：叶子宽，揉一揉有大蒜味。没有味道的那种，是铃兰，别吃。",
+   "text": "纸上，熊葱的白花朝外撑成一把小伞。铃兰的花一朵朵朝下挂着，像串小铃。",
    "choices": [
     {
      "text": "采下来"
@@ -1201,7 +1281,7 @@
  "story.dlg.client.c_e1_plant_lily": [
   {
    "who": "narrator",
-   "text": "熊葱：叶子宽，揉一揉有大蒜味。没有味道的那种，是铃兰，别吃。",
+   "text": "纸上，熊葱的白花朝外撑成一把小伞。铃兰的花一朵朵朝下挂着，像串小铃。",
    "choices": [
     {
      "text": "采下来"
@@ -1221,7 +1301,7 @@
  "story.dlg.client.c_e1_plant_sorrel": [
   {
    "who": "narrator",
-   "text": "酸模：叶子底下像一支箭头，嚼一下很酸。叶子宽、没有箭头、摸着发凉的，是海芋的小苗。",
+   "text": "酸模的叶柄旁有两个朝后的尖角，像箭头。右页的海芋小苗画着圆圆的肩。",
    "choices": [
     {
      "text": "采下来"
@@ -1235,13 +1315,13 @@
  "story.dlg.client.c_e1_pick_sorrel": [
   {
    "who": "elaina",
-   "text": "叶子底下，有箭头。嚼一下……好酸。就是它。"
+   "text": "两枚尖角，和纸上那支箭一模一样。夹进书里吧。"
   }
  ],
  "story.dlg.client.c_e1_plant_arum": [
   {
    "who": "narrator",
-   "text": "酸模：叶子底下像一支箭头，嚼一下很酸。叶子宽、没有箭头、摸着发凉的，是海芋的小苗。",
+   "text": "酸模的叶柄旁有两个朝后的尖角，像箭头。右页的海芋小苗画着圆圆的肩。",
    "choices": [
     {
      "text": "采下来"
@@ -1261,7 +1341,7 @@
  "story.dlg.client.c_e1_plant_chick": [
   {
    "who": "narrator",
-   "text": "繁缕：茎上只有一侧长着一行细毛，开白色的小星星。开红花的不是它。",
+   "text": "繁缕开白色的小星星，每片花瓣都有个小缺口。老师在红花旁画了个叉。",
    "choices": [
     {
      "text": "采下来"
@@ -1281,7 +1361,7 @@
  "story.dlg.client.c_e1_plant_pimp": [
   {
    "who": "narrator",
-   "text": "繁缕：茎上只有一侧长着一行细毛，开白色的小星星。开红花的不是它。",
+   "text": "繁缕开白色的小星星，每片花瓣都有个小缺口。老师在红花旁画了个叉。",
    "choices": [
     {
      "text": "采下来"
@@ -1411,6 +1491,8 @@
  "story.quests.apprentice.steps.c_e1_summer": "去晾衣绳那边找芙兰",
  "story.quests.apprentice.steps.c_e1_autumn": "去林子里的石圈找芙兰",
  "story.quests.apprentice.steps.c_e1_winter": "去门廊上理论课",
+ "story.kit.cast.aim": "魔法选对了。把准星移到空心标记里，再轻轻试一次。",
+ "story.kit.cast.blocked": "杖尖和目标之间有东西挡着。往旁边挪一步。",
  "story.quests.apprentice.steps.c_e1_theory1": "第一题：火缺了哪一样？",
  "story.quests.apprentice.steps.c_e1_theory2": "第二题：让茶凉下来",
  "story.quests.apprentice.steps.c_e1_theory3": "第三题：管住木板上的火星",
@@ -1420,11 +1502,11 @@
  "story.quests.apprentice.steps.c_e1_chase": "去林子边找芙兰",
  "story.quests.apprentice.steps.c_e1_chaseRun": "骑扫帚追上芙兰",
  "story.quests.apprentice.steps.c_e1_packing": "回小屋看看芙兰",
- "story.quests.apprentice.steps.c_e1_trunk": "用星线把箱子绑到老师的扫帚上",
+ "story.quests.apprentice.steps.c_e1_trunk": "用 {thread} 牵出星线，把皮箱系到扫帚上",
  "story.quests.apprentice.steps.c_e1_turn": "看芙兰试飞",
  "story.quests.apprentice.steps.c_e1_glade": "陪芙兰走到初次见面的地方",
  "story.quests.apprentice.steps.c_e1_home": "回家吃早餐",
- "story.quests.apprentice.steps.c_e1_pack": "回窗边收拾行李",
+ "story.quests.apprentice.steps.c_e1_pack": "回屋里，从壁炉旁的书架上挑一本书带走。",
  "story.quests.apprentice.steps.c_e1_mirror": "去门口找母亲",
  "story.quests.apprentice.steps.c_e1_door": "和父亲道别",
  "story.quests.apprentice.steps.invitation": "问芙兰「差不多了」是什么意思",
@@ -1443,13 +1525,22 @@
  "story.ep1.task.weeds": "摘苦草",
  "story.ep1.task.ice": "冰蝴蝶在身边飞（想接住的话：{interact}）",
  "story.ep1.task.crown": "不想戴的话，就躲开它",
- "story.ep1.task.bottle": "用风让瓶子晃一晃，但别吹倒",
- "story.ep1.task.bottlePass": "骑着扫帚飞过去，顺手让芙兰的瓶子晃一晃",
+ "story.ep1.task.bottle": "用风轻轻摇动红绸瓶，让它自己站稳",
+ "story.ep1.task.bottlePass": "骑帚飞过蓝绸瓶，用风让它摇一摇",
+ "story.ep1.aimRed": "吹到老师的瓶子啦。试试系红绸带的圆瓶。",
+ "story.ep1.aimBlue": "轮到老师的蓝绸瓶了。骑着扫帚从旁边掠过吧。",
  "story.ep1.task.rain": "别让床单淋湿",
+ "story.ep1.rainLook": "看天上的小雨云，别让它飘到床单上",
+ "story.ep1.rainIce": "雨变成冰雹了，等这朵云下完吧",
+ "story.ep1.rainWet": "床单打湿了，快推开雨云或冻住雨滴",
  "story.ep1.task.leaves": "点着落叶，别让火跑出石圈",
  "story.ep1.task.rake": "用风把落叶吹进石圈",
- "story.ep1.task.lift": "用很轻的风，把蝴蝶送到老师身边",
- "story.ep1.task.wave": "挥手（{interact}）",
+ "story.ep1.rakeAim": "站到叶堆后面，隔两三步，朝石圈吹。",
+ "story.ep1.watch": "留意飞出石圈的火星",
+ "story.ep1.out": "趁火小用风吹灭，蔓延了就用水",
+ "story.ep1.wetAsh": "火星熄了。",
+ "story.ep1.task.lift": "朝花丛轻吹一阵风，把蝴蝶送上老师的帽檐",
+ "story.ep1.glade.nearer": "风还没到花丛。往前走几步再试试。",
  "story.ep1.task.mirror": "在镜子前转一圈",
  "story.ep1.task.sheets": "床单",
  "story.ep1.season.spring": "春",
@@ -1460,6 +1551,8 @@
  "story.ep1.scatter": "太近了，叶子吹散了",
  "story.ep1.passFoot": "要骑在扫帚上出手",
  "story.ep1.passSlow": "要飞着经过它，别停下",
+ "story.ep1.storm.guard": "光环合拢前走出圈，或用 {dodge} 闪避、按住 {guard} 格挡",
+ "story.ep1.storm.fall": "等内圈追上外圈，再按 {dodge} 闪开。",
  "story.ep1.taunt.1": "怎么了？只会往旁边躲吗？",
  "story.ep1.taunt.2": "最年轻的合格者，原来就这点本事呀。",
  "story.ep1.taunt.3": "你不是最会忍了吗？再忍一个看看。",
@@ -1878,7 +1971,7 @@
  "story.dlg.client.c_e1_spring": [
   {
    "who": "fran",
-   "text": "第一课。看见那两只瓶子了吗？左边那只归你。"
+   "text": "第一课。看见那两只瓶子了吗？系红绸带的圆瓶归你。"
   },
   {
    "who": "fran",
@@ -1908,11 +2001,13 @@
  "story.dlg.client.c_e1_bottleDemo": [
   {
    "who": "fran",
-   "text": "倒了。见习生都是这样。看好了——"
+   "act": "cast_wind",
+   "text": "倒了。见习生都是这样。看好我的蓝绸瓶——"
   },
   {
    "who": "fran",
-   "text": "……就像这样。不是推它，是跟它打个招呼。"
+   "act": "show_bottle",
+   "text": "……就像这样。轻轻和它打个招呼就好。"
   },
   {
    "who": "elaina",
@@ -1920,7 +2015,7 @@
   },
   {
    "who": "fran",
-   "text": "对谁都一样。推，是你想让它怎样；打招呼，是先看看它自己想怎样。它脚底下那块石头不平，本来就往右歪一点。"
+   "text": "对谁都一样。推，是你想让它怎样；打招呼，是先看看它自己想怎样。你瞧，树桩上有一道凸起的年轮，瓶底本来就往右歪一点。"
   },
   {
    "who": "elaina",
@@ -1962,7 +2057,7 @@
   },
   {
    "who": "fran",
-   "text": "骑上扫帚，从瓶子旁边飞过去，顺手让我那只也晃一下。别停下来。"
+   "text": "骑上扫帚，从我的蓝绸瓶旁边飞过去，顺手让它也晃一下。别停下来。"
   },
   {
    "who": "elaina",
@@ -2271,7 +2366,8 @@
   },
   {
    "who": "elaina",
-   "text": "（剥开一颗）……烫烫烫！",
+   "text": "……烫烫烫！",
+   "act": "hot_nut",
    "expr": "surprised"
   },
   {
@@ -2429,7 +2525,15 @@
   },
   {
    "who": "fran",
-   "text": "全对。好，今天的课上完了。坐吧。"
+   "text": "全对。好，今天的课上完了。坐吧。",
+   "do": "winter_seat",
+   "if": "var:ep1_theory=0"
+  },
+  {
+   "who": "fran",
+   "text": "多试了几次，最后还是答出来了。坐吧。",
+   "do": "winter_seat",
+   "if": "var:ep1_theory>0"
   },
   {
    "who": "elaina",
@@ -2441,7 +2545,8 @@
   },
   {
    "who": "elaina",
-   "text": "……老师，您是不是困了。"
+   "text": "……老师，您是不是困了。",
+   "do": "winter_drowse"
   },
   {
    "who": "fran",
@@ -3519,7 +3624,7 @@
  "story.dlg.client.c_e1_skyWatchHint": [
   {
    "who": "fran",
-   "text": "看你家小屋那边的天。往上，再往上，差不多三个拳头那么高。不找最大的，找最亮的。"
+   "text": "背对着小屋，找罗盘上的北。往上，差不多三个拳头那么高。那颗星有一点金色。"
   }
  ],
  "story.dlg.client.c_e1_skyHeadAsk": [
@@ -3649,7 +3754,7 @@
  "story.dlg.client.c_e1_skyLampAsk": [
   {
    "who": "fran",
-   "text": "最后一题。现在你能看见的光里，有一盏不是星星。"
+   "text": "最后一题。回过头去，山坡那边有一盏光，不是星星。"
   },
   {
    "who": "elaina",
@@ -3685,7 +3790,7 @@
  "story.dlg.client.c_e1_skyLampHint": [
   {
    "who": "fran",
-   "text": "星星都在天上，它不在。往低处找，往我们的小屋那边找。"
+   "text": "往南看，低一点。还记得我们从哪里起飞的吗？"
   }
  ],
  "story.dlg.client.c_e1_nightEnd": [
@@ -3718,6 +3823,7 @@
  "story.ep1.task.eave": "用风把柴棚顶上的雪吹下来，别碰掉冰柱（{cast}）",
  "story.ep1.eaveDrop": "冰柱掉了……",
  "story.ep1.eaveWeak": "雪没动",
+ "story.ep1.eaveAim": "风从檐边溜过去了。试着把杖尖抬到积雪上沿。",
  "story.dlg.client.c_e1_eave": [
   {
    "who": "narrator",
@@ -3795,11 +3901,23 @@
  "story.dlg.client.c_e1_eaveEnd": [
   {
    "who": "narrator",
-   "text": "最后一段雪滑下棚顶。三根冰柱在风里轻轻晃了晃，一根也没有掉。"
+   "text": "最后一段雪滑下棚顶。三根冰柱在风里轻轻晃了晃，一根也没有掉。",
+   "if": "var:ep1_eave=0"
+  },
+  {
+   "who": "narrator",
+   "text": "最后一段雪滑下棚顶。芙兰补的冰柱比原先的短了一截。",
+   "if": "var:ep1_eave>0"
   },
   {
    "who": "fran",
-   "text": "好。柴是干的，日历也还挂着。"
+   "text": "好。柴是干的，日历也还挂着。",
+   "if": "var:ep1_eave=0"
+  },
+  {
+   "who": "fran",
+   "text": "柴是干的。至于春天嘛……今年就让它早来两天吧。",
+   "if": "var:ep1_eave>0"
   },
   {
    "who": "elaina",

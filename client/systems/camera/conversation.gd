@@ -117,7 +117,7 @@ static func seated(camera, face: Vector3, front: Vector3, listener: Vector3, sid
 ## Horizontal axis from her to the other speaker. Use the same side for
 ## shot and reverse shot. A wall may force the establishing angle to swap.
 static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool, first: bool, side: float,
-		others: Array[Vector3]) -> Dictionary:
+		others: Array[Vector3], on_ground := false, brim := false) -> Dictionary:
 	var view_size: Vector2 = camera.cam.get_viewport().get_visible_rect().size
 	var widen := width_factor(view_size.x / maxf(view_size.y, 1.0))
 	var pair := b.is_finite()
@@ -132,12 +132,26 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 		side = 1.0 if cross.dot(camera.cam.global_position - a) > 0.0 else -1.0
 	if first and pair and gap < 5.4 and absf(a.y - b.y) < 1.35:
 		var centre := a.lerp(b, 0.5)
-		var aim := centre - UP * 0.32
+		var aim := centre - UP * (0.244 if brim else 0.32)
 		var distance := maxf(2.42, 0.98 * gap + 0.80) * widen
+		# Looking from the listener's end gives the first line a face,
+		# even when the speaker is taller and wears a broad brim.
+		var bias := 1.0 if hero else -1.0
 		for hand in [side, -side]:
-			for skew: float in [0.16, -0.33, 0.55]:
-				var axis := (cross * float(hand) + d * skew).normalized()
-				var eye := centre + axis * distance + UP * (0.18 + absf(a.y - b.y) * 0.38)
+			for skew: float in [0.62, 0.28, -0.16, -0.44]:
+				var axis := (cross * float(hand) + d * (skew * bias)).normalized()
+				var eye := centre + axis * distance + UP * ((0.016 if brim else 0.18) + absf(a.y - b.y) * 0.38)
+				# Lower the opening shot under the reader's brim. If the
+				# hillside rises behind the camera, raise the lens on the
+				# same side of the line before considering a reverse.
+				if on_ground:
+					for lift in [0.32, 0.59, 0.87]:
+						var low := Vector3(eye.x, minf(eye.y, b.y + float(lift)), eye.z)
+						if not camera.dialogue_blocked(a, low) and not camera.dialogue_blocked(b, low):
+							eye = low
+							break
+				if masks_face(eye, a, b) or masks_face(eye, b, a):
+					continue
 				if camera.dialogue_blocked(a, eye) or camera.dialogue_blocked(b, eye):
 					continue
 				if obscured(eye, a, others) or obscured(eye, b, others) or obscured(eye, centre, others):
@@ -151,16 +165,25 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 	var partner := b if hero else a
 	var forward := -d if pair and not hero else d
 	var radius := (2.18 if pair else 1.96) * clampf(widen * 0.55, 1.0, 1.42)
-	var target := speaking - UP * 0.19
+	var target := speaking - UP * (0.107 if brim else 0.19)
 	var best := Vector3.INF
 	var best_room := 0.0
 	var best_side := side
 	var fallback := Vector3.INF
 	var fallback_side := side
-	for hand in [side, -side]:
-		for offset: float in [0.52, 0.87, 0.23, 1.48]:
+	# A last-resort profile can hide every feature behind a curl or
+	# the edge of a bonnet. Look across the line before accepting it.
+	var angles := [0.52,0.79,0.31]
+	if pair and brim and gap >= 1.99 and radius < 2.26:
+		# A brim over the far eye can make even a three-quarter view
+		# unreadable. Fit the lens between the two hats when possible.
+		angles = [0.226,0.38,0.56,0.79]
+		radius = minf(radius,gap-0.64)
+	for i in 4:
+		var hand := side if i % 2 == 0 else -side
+		for offset: float in (angles if i < 2 else [1.08,1.48]):
 			var axis := (forward * cos(offset) + cross * float(hand) * sin(offset)).normalized()
-			var eye := speaking + axis * radius + UP * 0.12
+			var eye := speaking + axis * radius + UP * (0.012 if brim else 0.12)
 			if (pair and masks_face(eye, speaking, partner)) or obscured(eye, speaking, others):
 				continue
 			var safe: Vector3 = camera.dialogue_eye(speaking, eye)
@@ -171,7 +194,8 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 						fallback = eye
 						fallback_side = float(hand)
 					continue
-				return {eye = eye, aim = target, fov = 37.0, side = hand, wide = false}
+				var angle := maxf(37.0, rad_to_deg(2.0*atan(0.658/radius)))
+				return {eye = eye, aim = target, fov = angle, side = hand, wide = false}
 			if space > best_room and not (pair and masks_face(safe, speaking, partner)) and not obscured(safe, speaking, others):
 				best_side = float(hand)
 				best = safe

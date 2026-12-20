@@ -228,13 +228,19 @@ static func wolf_think(e: Foe, dt: float) -> void:
 	# which time a wolf may already have passed through the attack arc.
 	if float(D.get("bite", 0.0)) > 0.0:
 		D.bite = maxf(0.0, D.bite - dt)
-		if e.atk != null and e.atk.fired and G.mode == "play" \
-				and in_route(e, C.player.pos) and CombatAttacks.in_arc(C, e, 1.46, 0.81):
-			D.bite = 0.0
-			C.fx.accents.claw(e, Color("#ff8c49"), 1.78)
-			var dealt := CombatAttacks.hurt_player(C, e, 13.0, {"knock": 6.0})
-			if dealt > 0.0:
-				C.fx.burst("hit_earth", C.player.pos + Vector3.UP, {"scale": 0.9})
+		if e.atk != null and e.atk.fired and G.mode == "play" and C.player_alive():
+			if in_route(e, C.player.pos) and CombatAttacks.in_arc(C, e, 1.46, 0.81):
+				D.bite = 0.0
+				C.fx.accents.claw(e, Color("#ff8c49"), 1.78)
+				var dealt := CombatAttacks.hurt_player(C, e, 13.0, {"knock": 6.0})
+				if dealt > 0.0:
+					C.fx.burst("hit_earth", C.player.pos + Vector3.UP, {"scale": 0.9})
+			else:
+				var old: Vector3 = C._shots.dodge_origin()
+				if old.is_finite() and in_route(e, old) and CombatAttacks.in_arc_at(C, e, old, 1.46, 0.81) \
+						and CombatPacing.perfect_dodge(C, e):
+					D.bite = 0.0
+					C.fx.accents.claw(e, Color("#7fdcff"), 1.78)
 	D["fire_t"] = float(D.get("fire_t", randf())) - dt
 	if D.fire_t <= 0.0:
 		D.fire_t = 0.5
@@ -274,18 +280,21 @@ static func wolf_think(e: Foe, dt: float) -> void:
 		e.cd = 2.8 + randf() * 1.4
 		var tg := {"p": P.pos, "stride": false}
 		var quick := not is_bait
-		e.attack("lunge", 0.5 if quick else 0.7, 0.7, func(en, _a):
+		# At the edge of the lane a flight takes 0.70 s. Keep the
+		# recovery alive through touchdown, including one physics tick.
+		var recover := maxf(0.70, _flight_time(e.pos, P.pos) + 0.16)
+		e.attack("lunge", 0.5 if quick else 0.7, recover, func(en, _a):
 			var dir := CombatAttacks.flat_dir(en.pos, tg.p)
 			# Meet the marked height with the forepaws. A fixed upward kick
 			# previously put the body above a downhill target at contact.
 			var flight := _flight_time(en.pos, tg.p)
 			var rise: float = clampf((tg.p.y - en.pos.y) * 0.75, -1.35, 1.35)
-			var launch := clampf(Foe.GRAV * 0.5 * flight + (rise + 0.18) / flight, 1.85, 6.85)
+			var launch := clampf(Foe.GRAV * 0.5 * flight + (rise + 0.18) / flight, 1.85, 8.25)
 			en.vel = Vector3(dir.x * 16.0, launch, dir.z * 16.0)
 			en.reach_hold = 0.95
 			en.yaw = atan2(dir.x, dir.z)
 			C.fx.accents.wake(en, Color("#ff9246"), 1.08)
-			en.data["bite"] = minf(13.0, en.pos.distance_to(tg.p) + 2.0) / 16.0 + 0.1
+			en.data["bite"] = flight + 0.14
 			C.sfx("growl", {"pos": en.pos, "pitch": 1.2}), {
 			"tell": func(en):
 				tg.p = P.pos

@@ -15,32 +15,28 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 	var Y = B.year
 	match str(step.get("id", "")):
 		"c_e1_spring":
-			await B.say("c_e1_spring")
-			if not ok.call() or not await Y.bottle_task(ok) or not ok.call():
-				return
-			await B.say("c_e1_bottleEnd")
-			if not ok.call():
-				return
-			await B.say("c_e1_bottlePass")
+			# The ledger is written on the first successful return to vertical.
+			# Loading during the fly-by must not repeat the ground exercise.
+			if int(B.lget("ep1_bottle")) <= 0:
+				await B.say("c_e1_spring", {"insert": Y.bottle_view(0)})
+				if not ok.call() or not await Y.bottle_task(ok) or not ok.call():
+					return
+				await B.say("c_e1_bottleEnd", {"insert": Y.bottle_view(0)})
+				if not ok.call():
+					return
+			await B.say("c_e1_bottlePass", {"insert": Y.bottle_view(1), "insert_line": 1})
 			if ok.call() and await Y.pass_task(ok) and ok.call():
 				await B.say("c_e1_bottlePassEnd")
 		"c_e1_summer":
-			await B.say("c_e1_summer")
+			await B.say("c_e1_summer", {"insert": Y.linen_view()})
 			if ok.call() and await Y.rain_task(ok) and ok.call():
 				await B.say("c_e1_rainEnd")
 		"c_e1_autumn":
-			await B.say("c_e1_autumn")
-			if not ok.call() or not await Y.rake_task(ok):
-				return
-			await B.say("c_e1_rakeDone")
-			if ok.call() and await Y.leaves_task(ok) and ok.call():
-				await B.say("c_e1_leavesEnd")
+			await Y.autumn.play(ok)
 		"c_e1_winter":
-			await B.say("c_e1_winter")
+			await B.say("c_e1_winter", {"narration":Y.winter_set.exhale})
 		"c_e1_eave":
-			await B.say("c_e1_eave")
-			if ok.call() and await Y.eave_task(ok) and ok.call():
-				await B.say("c_e1_eaveEnd")
+			await Y.roof.play(ok)
 		"c_e1_chase":
 			await B.say("c_e1_chase")
 			if ok.call():

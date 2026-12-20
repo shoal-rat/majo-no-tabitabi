@@ -26,9 +26,11 @@ func run(t_) -> void:
 	if C == null or P == null or W == null:
 		return
 	_numbers()
+	var was_flooded: bool = W.flooded
 	await _find_lake()
 	t.ok(lake != Vector3.INF, "found open water in the trial lake")
 	if lake == Vector3.INF:
+		W.set_flooded(was_flooded)
 		return
 	await _float()
 	await _raft_gust()
@@ -36,6 +38,7 @@ func run(t_) -> void:
 	await _knots()
 	await _trees_and_rewind()
 	await _site()
+	W.set_flooded(was_flooded)
 
 
 func _ticks(n: int) -> void:
@@ -50,6 +53,23 @@ func _numbers() -> void:
 	t.eq(float(CraftData.REWIND.DUR), 1.8, "REWIND.DUR (web)")
 	var s: Dictionary = CraftModels.spec("log")
 	t.ok(absf(float(s.mass) - 23.0) < 4.0, "log mass ≈ web hull (0.55 × 0.42 m³ × 100): %.1f" % float(s.mass))
+	for part in ["log", "log_short", "plank"]:
+		var timber := CraftModels.spec(part)
+		var a := timber.build.call() as MeshInstance3D
+		var b := timber.build.call() as MeshInstance3D
+		t.ok(a != null and b != null and a.mesh == b.mesh, part + " shares one cut, not per-spawn geometry")
+		if not a or not b:
+			continue
+		var span := a.mesh.get_aabb().size
+		var error: Vector3 = (span * 0.5 - timber.half).abs()
+		t.ok(error[error.max_axis_index()] < 0.006, part + " both tips and the cross section fit the collider")
+		var normals: PackedVector3Array = a.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+		var valid := true
+		for n in normals:
+			valid = valid and n.is_normalized()
+		t.ok(valid, part + " all cut faces have unit normals")
+		a.free()
+		b.free()
 	var sl: Dictionary = CraftModels.spec("sail")
 	t.ok(absf(float(sl.mass) - 22.0) < 1.0, "sail mass = web (0.07 × shrunk box × 100): %.1f" % float(sl.mass))
 
@@ -218,9 +238,27 @@ func _knots() -> void:
 		await t.physics_frame
 		seen = maxi(seen, int(C.stats_row().preview))
 	t.ok(seen > 0, "knots show where the held log would tie (magnet within %.2f m)" % float(CraftData.KNOT.REACH))
+	var drift := Vector2(a.drive_pos.x - want.x, a.drive_pos.z - want.z)
+	t.ok(drift.length() < 0.01, "a steady reticle holds the same spot through the wrist raise and turn (%.3f m)" % drift.length())
 	var mana0: float = P.mana
 	t.ok(C.ready_to_tie, "the prompt agrees with a magnet release")
+	C._draw(0.10)
+	t.ok(C._latched and C._filament > 0.9 and C.knots.count > 0, "live knot, visible clasp and thread agree")
+	var last := float(C._last_chime)
+	C._draw(0.10)
+	t.eq(C._last_chime, last, "no repeated chime while hovering")
+	if C._preview_n > 0:
+		# Stay within the same simulation frame to test the release window
+		# without a second physics query replacing the contact.
+		C._kept_n = C._preview_n
+		for i in C._preview_n:
+			C._copy_pv(C._preview[i], C._kept[i])
+		C._preview_n = 0
+		C._keep_t = 0.12
+		C._draw(0.01)
+		t.ok(C.ready_to_tie and C.knots.count >= C._kept_n, "last contact remains visible throughout grace")
 	var made: int = C.release(true)
+	t.ok(not C._latched and C._filament == 0.0, "put away the clasp on release")
 	if P.actor:
 		t.ok(P.actor.upper_state != "cast_channel", "the knot does not leave a spell loop playing")
 	t.ok(made >= 1, "letting go ties the logs (%d knot)" % made)
@@ -231,6 +269,7 @@ func _knots() -> void:
 	C.set_aim(a.global_position, a)
 	C.grab(a)
 	t.eq(C._hold.set.size(), 2, "catching one carries the whole assembly")
+	t.ok(a._highlight and b._highlight, "both branches glow while carried")
 	C.set_aim(C.hand() + Vector3(0, 2.0, 0) + (a.global_position - C.hand()))
 	await _ticks(60)
 	t.ok(absf(a.global_position.distance_to(b.global_position) - gap0) < 0.08, "the knot holds while carried")
@@ -242,6 +281,7 @@ func _knots() -> void:
 	C.drop()
 	C.clear_aim()
 	await _ticks(30)
+	t.ok(not a._highlight and not b._highlight, "dropping a split bundle clears both materials")
 	C.remove_part(a)
 	C.remove_part(b)
 

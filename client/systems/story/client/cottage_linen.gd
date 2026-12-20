@@ -89,6 +89,8 @@ func build(parent, root: Node3D) -> void:
 
 
 func scene(id: String, local: bool) -> void:
+	# The washing is folded before the farewell. The line and pegs stay.
+	curtains.visible = id not in ["c_e1_packing","c_e1_trunk","c_e1_turn","c_e1_glade","c_e1_home"]
 	_carry = id == "chores"
 	_pick = false
 	_put = false

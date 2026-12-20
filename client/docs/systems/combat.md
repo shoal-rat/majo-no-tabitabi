@@ -25,7 +25,7 @@ Numbers, brains and events are the web's; the three.js structure is not.
 | `systems/combat/spar.gd` | Fran's spar bouts, story and recall (`fran-spar.js` + the duel engine parts it uses) |
 | `systems/combat/guardians.gd` | page guardians: wake, banner, beam and volleys (`wilds-pages.js` spawnGuardian, `page-lessons.js` moves) |
 | `systems/combat/ctext.gd` | floating combat text, web #47 look (`fx/text.js` kinds dmg / word / call) |
-| `systems/combat/cfx.gd` | combat's effects: bursts, shake and ground warnings go to the fx system's recipes, trauma shake and rune sigils; its own glow quads are the fallback (no fx) and keep the rings, starbursts, shells and flashes |
+| `systems/combat/cfx.gd` | combat effects, fall dials, pulses, glow quads, starbursts, shells and flashes. Burst and shake recipes come from the fx system |
 | `systems/combat/falls.gd` | how a defeated foe goes down: beasts as Jolt bodies, the golem into stones, paper into pages, mud into clods, rogues slide and fade |
 | `systems/combat/wildlife.gd` | the world's animals: spots, wander / graze / rest, shying, scares (`wildlife.js`); never targets |
 | `systems/combat/stage.gd` | staged off-screen captures (`--combat-stage`), never loaded in play |
@@ -225,8 +225,7 @@ hp, poise, timings and outcomes are the web's, and the tests above still hold.
   The camera's jolts run on it too, so they play through a stop.
 - Her own hits: 3+ damage (not a burn tick) gives a 35-70 ms stop, a shake and a camera jolt along the blow.
 - Effects: combat bursts go to the fx system's recipes of the same name (sparks, dust rings, Jolt chunks near the
-  camera, motes), the shake to its trauma noise (same peak), and every ground warning also draws its spinning rune
-  sigil. Rogue casters show a rune circle in front of the wand (facing her) and a sigil under a walker while they cast;
+  camera, motes). The shake uses its trauma noise (same peak). Rogue casters show a rune circle in front of the wand (facing her) and a sigil under a walker while they cast;
   rallied foes, elites and rogue mages carry a slow drift of motes in their colour while they fight.
 - Body language (`foe_body.gd` posture): a damped spring leans each foe at its feet and squashes its body over the
   clips: crouch and rear through the wind-up, stretch and lunge on the release, recoil away from each blow with a
@@ -331,6 +330,12 @@ All from the web (main 2.1.0); the test files check the ones marked ✓.
   the spar driven by the cast system's Fran.
 
 ## Creature movement, timing and effects
+
+A circular fall uses one pooled dial (`fall_dial.gd`). At onset it samples the eight
+compass points once and rejects extreme height differences between floors. The rim
+stays at the hit radius through the whole windup. A moving front measures time,
+and twelve short vanes protrude above vegetation. See `test_fall_dial.gd` for
+shape, lifecycle and the lesson's manually driven countdown.
 
 A windup owns its warning through `Foe.attack_id`. The reusable warning slots in `tells.gd` sample terrain
 when the attack starts. The 24 slots are independent of cosmetic hits. Release follows firing, interruption,

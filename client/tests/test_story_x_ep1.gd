@@ -735,7 +735,7 @@ static func _bottle(R, B) -> void:
 ## freezes it back), then from the deep end along the eave, which takes the rest and leaves every icicle.
 static func _eave(R, B) -> void:
 	var id := "c_e1_eave"
-	var Y = B.year
+	var Y = B.year.roof
 	var live0: bool = await _start(R, id, _task_on(R, "wind"))
 	if not live0:
 		return
@@ -747,21 +747,21 @@ static func _eave(R, B) -> void:
 	var mid: Vector3 = KP.center(Y.EAVE[1])
 	var ice_x: float = KP.center(Y.EAVE_ICE[1]).x
 	await _gust(R, Vector3(ice_x + 5.9, mid.y, mid.z), mid, 0.25)
-	await R.until(func(): return str(Y.eave_ice[0].state) != "hang", 1.0)
-	R.ok(str(Y.eave_ice[0].state) != "hang" and str(Y.eave_ice[1].state) == "hang",
-		"eave: straight at the middle, the thin icicle beside it drops (%s, %s)" % [Y.eave_ice[0].state, Y.eave_ice[1].state])
-	R.ok(not bool(Y.eave_runs[1].on), "eave: and the middle run is off")
+	await R.until(func(): return str(Y.teeth[0].state) != "hang", 1.0)
+	R.ok(str(Y.teeth[0].state) != "hang" and str(Y.teeth[1].state) == "hang",
+		"eave: straight at the middle, the thin icicle beside it drops (%s, %s)" % [Y.teeth[0].state, Y.teeth[1].state])
+	R.ok(not bool(Y.runs[1].on), "eave: and the middle run is off")
 	await R.read(func(): return not R.S.dialogue.active)
-	await R.until(func(): return str(Y.eave_ice[0].state) == "hang", 5.0)
-	R.ok(str(Y.eave_ice[0].state) == "hang", "eave: Fran froze it back")
+	await R.until(func(): return str(Y.teeth[0].state) == "hang", 5.0)
+	R.ok(str(Y.teeth[0].state) == "hang", "eave: Fran froze it back")
 	# from the deep end, along the eave
 	var deep: Vector3 = KP.center(Y.EAVE[2])
 	for k in 3:
-		if Y._eave_left() == 0 or R.step() != id:
+		if Y.left() == 0 or R.step() != id:
 			break
 		await _settle_eave(R, id)
-		var t: Vector3 = deep if bool(Y.eave_runs[2].on) else KP.center(Y.EAVE[0])
-		var at: Vector3 = deep + Vector3(4.3, 0, -2.7) if bool(Y.eave_runs[2].on) else t + Vector3(8.0, 0, 0)
+		var t: Vector3 = deep if bool(Y.runs[2].on) else KP.center(Y.EAVE[0])
+		var at: Vector3 = deep + Vector3(4.3, 0, -2.7) if bool(Y.runs[2].on) else t + Vector3(8.0, 0, 0)
 		await _gust(R, at, t, 0.25)
 		await R.f(10)
 	await R.read(func(): return R.step() != id)
@@ -806,7 +806,7 @@ static func _rain(R, B) -> void:
 
 static func _leaves(R, B) -> void:
 	var id := "c_e1_autumn"
-	var Y = B.year
+	var Y = B.year.autumn
 	var live0: bool = await _start(R, id, func(): return not R.S.dialogue.active and bool(Y._rake.on))
 	if not live0:
 		return
@@ -886,12 +886,12 @@ static func _theory(R, B, id: String) -> void:
 	await _cast(R, stand, mark, a[1])
 	var Y = B.year
 	if id == "c_e1_theory5":
-		var top := float(Y._icicle.y0)
-		await R.until(func(): return Y.icicle.position.y < top - 1.0, 3.0)
-		R.ok(Y.icicle.position.y < top - 1.0, "theory5: the warmed icicle dropped into the drift")
+		var top: float = mark.y
+		await R.until(func(): return Y.winter_set.icicle.position.y < top - 1.0, 3.0)
+		R.ok(Y.winter_set.icicle.position.y < top - 1.0, "theory5: the warmed icicle dropped into the drift")
 	elif id == "c_e1_theory6":
-		await R.until(func(): return not Y.seat_snow.visible, 3.0)
-		R.ok(not Y.seat_snow.visible, "theory6: the gust blew the snow off the bench")
+		await R.until(func(): return not Y.winter_set.seat_snow.visible, 3.0)
+		R.ok(not Y.winter_set.seat_snow.visible, "theory6: the gust blew the snow off the bench")
 	await R.read(func(): return R.step() != id)
 	R.ok(R.step() != id, "%s: %s at the mark answers it" % [id, a[1]])
 
@@ -901,8 +901,16 @@ static func _walk_back(R, B) -> void:
 	var C = R.g.sys("cast")
 	var start = C.pos_of("fran")
 	var t0: float = R.game_time()
+	R.eq(R.S._homeward_lines().size(), 0, "walk back: the last words are not printed early")
 	await _led(R, B, "c_e1_walkBack", 12, "walk back")
+	var lines: Array = R.S._homeward_lines()
+	R.eq(lines.size(), 11, "walk back: all eleven lines can be read again under the brooch")
+	if lines.size() == 11:
+		R.eq(lines[1][0], G.t("story.name.elaina"), "walk back: the reply has her name")
+		R.eq(lines[10][1], G.t("story.ep1.lead.walk11"), "walk back: the final goodbye is kept")
 	var f = C.pos_of("fran")
+	if f is Vector3:
+		R.ok(f.distance_to(B.place("c_e1_packFran")) < 0.35, "walk back: teacher has reached the trunk before the handover")
 	var moved: float = Vector2(f.x - start.x, f.z - start.z).length() if f is Vector3 and start is Vector3 else 0.0
 	R.ok(moved > 40.0, "walk back: Fran walked her home (%.0f m in %.0f game s)" % [moved, R.game_time() - t0])
 
@@ -955,6 +963,10 @@ static func _led(R, B, id: String, n: int, what: String) -> void:
 	await R.f(4)
 	var K = R.S.layer.kit.companions
 	R.eq(str(K.state("fran").mode), "leader", "%s: Fran leads (the kit's K4 leader)" % what)
+	if id == "c_e1_nightFly" and int(K.state("fran").at) == 0:
+		var hover: Vector3 = B.place("c_e1_nightLaunch")+Vector3.UP*1.2
+		var cast = R.g.sys("cast")
+		R.ok(cast.pos_of("fran").distance_to(hover)<0.20, "night flight: teacher hovers in the clearing")
 	await KitRoute.step(R, id)
 	R.ok(R.step() != id, "%s: behind Fran to the end (%s)" % [what, R.step()])
 	R.eq(int(B.year.cap_shown), want, "%s: her captions on the way" % what)
@@ -971,6 +983,21 @@ static func _night_sky(R, B) -> void:
 	if not live0:
 		return
 	R.ok(N.dome.visible and N.lamp.visible, "night sky: the stars and the porch lamp are up")
+	var Q = R.g.sys("quests")
+	Q.markers_dirty = true
+	Q._sync_ui(0.0)
+	R.ok(not str(Q._marker_key).contains("q_apprentice_") and not Q.targets("apprentice").is_empty(), "night sky: no pin on the lens, map intact")
+	R.ok(N.framing.seated and R.P._on_grass and R.P.actor.current == "sit_ground", "night sky: a seat out of the rocks")
+	R.ok(N.post_body.process_mode != Node.PROCESS_MODE_DISABLED, "night sky: the lantern is solid")
+	# Project against the HUD basis, independently of the stage's own answer checker.
+	var north: Vector3 = N.target("watch") - N.dome.global_position
+	var west: Vector3 = N.target("head") - N.dome.global_position
+	R.ok(north.z < 0 and absf(atan2(north.x, -north.z)) < deg_to_rad(15), "night sky: watch is in the north on the HUD")
+	R.ok(west.z < 0 and west.x < north.x and west.y < north.y, "night sky: the broom is left of and below the watch")
+	R.ok(R.S.layer.kit.time.season == "spring", "night sky: snow has thawed for the meadow")
+	for step_id in N.STEPS:
+		var cue: Array = R.S.layer.weather_cue(step_id)
+		R.ok(cue.size() == 4 and cue[0].rain == 0 and cue[0].cover < 0.2, "night sky: clear evening at " + step_id)
 	await _point(R, N.target("head"))
 	await R.read(func(): return asking.call("watch") or R.step() != id)
 	R.ok(asking.call("watch") and R.step() == id, "night sky: the broom's head for the watch star is a miss")
@@ -979,10 +1006,13 @@ static func _night_sky(R, B) -> void:
 		if R.step() != id:
 			break
 		await _point(R, N.target(what))
+		if what != "lamp":
+			R.ok(N.framing._age >= 0.0 and R.P.actor.reach.R != null, "night sky: the wand aims at " + what)
 		await R.until(func(): return not asking.call(what), 2.0)
 		R.ok(not asking.call(what), "night sky: %s pointed out" % what)
 	await R.read(func(): return R.step() != id)
 	R.ok(R.step() != id, "night sky: done, morning (%s)" % R.step())
+	R.ok(not N.framing.seated and not R.P._on_grass and R.P.actor.reach.R == null, "night sky: free hands and feet at dawn")
 
 
 static func _point(R, target: Vector3) -> void:

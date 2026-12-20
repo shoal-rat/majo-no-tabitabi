@@ -445,6 +445,11 @@ func _tree_node(t: Dictionary, charred: bool) -> Node3D:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = src.material_override
+		# A fallen crown has left its upright shadow partner. Give the
+		# rotating pivot its own caster all the way to the ground.
+		if mi.material_override is ShaderMaterial and mi.material_override.get_shader_parameter("mv_paired_caster"):
+			mi.material_override = mi.material_override.duplicate()
+			mi.material_override.set_shader_parameter("mv_paired_caster", false)
 		mi.extra_cull_margin = float(t.h)
 		mi.set_meta("cu", [it[3], it[4]])
 		pivot.add_child(mi)

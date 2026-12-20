@@ -249,7 +249,7 @@ def render(cue, layer):
     buf = np.zeros((end + SR * 8, 2), "f")
     cycle = {}
     # Keep the existing recordings reproducible outside this set of arrangements.
-    shaped = cue.id in ("tide", "flight", "battle", "home")
+    shaped = cue.id in ("tide", "flight", "battle", "home", "duel")
     marks = phrases(cue) if shaped else {}
     for idx, (at, dur, inst, note, strength, stem) in sorted(enumerate(cue.events), key=lambda row: row[1]):
         if stem != layer:

@@ -178,7 +178,7 @@ func _set_sel(i: int, mouse := false, quiet := false) -> void:
 	for j in cells.size():
 		cells[j].set_sel(j == i)
 	if not mouse:
-		scroller.ensure_control_visible.call_deferred(cells[i])
+		U.reveal.call_deferred(scroller, cells[i])
 	_detail(i)
 
 

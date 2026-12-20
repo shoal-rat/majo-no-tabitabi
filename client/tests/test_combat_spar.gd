@@ -43,6 +43,7 @@ func run(t_) -> void:
 	var before: int = C.enemies.size()
 	await _story_casts()
 	await _story_hp_break()
+	await _wind_windows()
 	await _yield()
 	await _hold()
 	await _recall_beam()
@@ -204,22 +205,41 @@ func _story_hp_break() -> void:
 	var ok := await _until(func(): return _st("stage") == "windup" and ANSWERS.has(str(_st("pattern"))), 8.0)
 	t.ok(ok, "she gathers a spell")
 	var pat := str(_st("pattern"))
+	var dial = C.spar._circle
+	t.ok(dial and dial.visible and dial.mesh.get_surface_count() == 1, "one open surface telegraphs the cast")
+	if dial:
+		var first = dial.mesh
+		var pages := {}
+		for key in dial.TINT:
+			dial.open(key)
+			pages[dial.mesh] = key
+			t.eq(dial.mesh.get_surface_count(), 1, "one draw for " + key)
+		t.eq(pages.size(), 9, "each spell has its own outline")
+		dial.open(pat)
+		t.ok(dial.mesh == first, "repeated spells reuse their geometry")
 	C.hit(fr, {"amount": 22.0, "element": ANSWERS[pat], "source": P})
 	var be = _last("spar:broken")
 	t.ok(be is Dictionary and be.pattern == pat, "the answer scatters the wind-up (spar:broken)")
+	t.ok(dial and not dial.visible, "an interrupt removes the tell immediately")
 	t.eq(_st("stage"), "opening", "a long opening")
 	t.eq(_st("remaining"), 16.0, "the opening is worth budget 14 + bonus 5")
 	t.eq(_st("phase"), 1, "a new movement waits for the rest")
 	t.eq(fr.hp, 16.0, "the foe's hp follows hers")
 	await _ticks(2)
-	t.eq(_last("combat:cue").get("kind") if _last("combat:cue") else "", "weak", "a paid opening confirms once after the filter")
+	t.eq(_last("combat:cue").get("kind") if _last("combat:cue") else "", "break", "a paid interrupt confirms as a break after the filter")
 	ok = await _until(func(): return _st("phase") == 2, 6.0)
 	t.ok(ok, "movement 2 at hp ≤ 30")
 	t.ok(_st("stage") == "rest", "it begins at a rest")
+	var end = C.spar.d
+	var bolt = C._shots.bolt(C.spar._caster(), fr.pos + Vector3.UP, Vector3.UP, {"damage": 12.0, "life": 4.0})
 	C.hit(fr, {"amount": 22.0, "element": "wind", "source": P})
 	t.eq(_count("spar:tumble"), 1, "a gust throws her off the broom")
+	t.ok(bolt.damage == 0.0 and bolt.life <= bolt.age, "the last gust retires outgoing fire")
+	await _ticks(3)
+	t.ok(h.r == null and C.spar.active, "the last gust keeps the camera while she falls")
 	ok = await _until(func(): return h.r != null, 2.0)
 	t.eq(h.r, "break", "her hp to 0: break")
+	t.ok(end.get("settled", false) and end.recover <= 0.12, "settle before the story cut")
 	t.eq(float(log.hits), 105.0, "log.hits holds every point")
 	var defeated := false
 	for x in ev:
@@ -228,6 +248,57 @@ func _story_hp_break() -> void:
 	t.ok(not defeated, "ending a lesson never shows a kill")
 	t.ok(C.spar.last is Dictionary and C.spar.last.result == "break", "last bout recorded")
 	await _leaks("break")
+
+
+func _wind_windows() -> void:
+	for windup in [true, false]:
+		await _home()
+		var log := _log({"hits": 30, "fired": 12})
+		var h := _bout({"mode": "story", "pos": base, "log": log})
+		await _ticks(4)
+		var d = C.spar.d
+		var under: Vector3 = d.cur
+		if windup:
+			# Directly under the falling rider. She must find her own
+			# footing, not push the pupil out of a successful interrupt.
+			under.y = C.spar._standing(under.x, under.z)
+			P.teleport(under)
+			under = P.pos
+		var stage := "windup" if windup else "opening"
+		d.stage = stage
+		d.pattern = "dive"
+		d.wait = 0.6
+		var n := _count("spar:tumble")
+		var breaks := _count("spar:broken")
+		C.hit(_fran(), {"amount": 4.0, "element": "sun", "source": P})
+		var paid := float(log.hits)
+		var gust := {"amount": 13.0, "element": "wind", "source": P}
+		C.hit(_fran(), gust)
+		C.hit(_fran(), gust)
+		t.eq(_count("spar:tumble"), n + 1, "one gust grounds a rider in " + stage)
+		t.eq(_count("spar:broken"), breaks + int(windup), "interrupt a windup once")
+		t.eq(log.fired, 12 + int(windup), "an interrupted dive counts only once")
+		t.eq(float(log.hits), paid, "a gust inside hit lock reacts without double payment")
+		t.ok(d.tumble and d.wait > 2.5 and d.dive == null, "one recovery after a gust")
+		t.ok(await _until(func(): return d.get("settled", false), 1.3), "land within the opening")
+		t.ok(absf(d.cur.y - C.spar._standing(d.cur.x, d.cur.z)) < 0.01, "measured touchdown")
+		if windup:
+			var gap := Vector2(d.cur.x - P.pos.x, d.cur.z - P.pos.z).length()
+			t.ok(gap > 1.0, "skirts separate at touchdown %.3f" % gap)
+			t.ok(Vector2(under.x - P.pos.x, under.z - P.pos.z).length() < 0.04, "no displacement of the pupil")
+			t.ok(C.spar.fran.pos.distance_to(d.cur) < 0.001, "the hittable body follows the landing")
+			P.vel = d.cur.direction_to(P.pos) * -19.0
+			var motion: Vector3 = P.vel
+			var dir := motion.normalized()
+			var near: Vector3 = P.pos + dir * 0.48
+			var free: Vector3 = C.spar._give_way(near, near, 1.0 / 60.0)
+			t.ok(free.distance_to(P.pos) >= 1.0, "a direct dash has space for both coats")
+			t.ok(P.vel.is_equal_approx(motion), "separation never consumes the dash")
+			P.vel = Vector3.ZERO
+		C.stop_spar()
+		await _ticks(2)
+		t.eq(h.r, "", "stop after a bank")
+		await _leaks("wind " + stage)
 
 
 # ---- story: the heroine worn down to her floor ------------------------------------------------------------------------
@@ -300,6 +371,7 @@ func _recall_beam() -> void:
 		await _leaks("recall")
 		return
 	t.eq(_st("pattern"), "beam", "the beam is her pattern")
+	t.ok(C.spar._circle and not C.spar._circle.visible, "released beams retire the tell")
 	t.eq(_st("stage"), "rest", "no opening while the beam runs")
 	var face := func():
 		P.yaw = atan2(fr.pos.x - P.pos.x, fr.pos.z - P.pos.z)

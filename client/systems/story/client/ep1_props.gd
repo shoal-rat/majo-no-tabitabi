@@ -10,8 +10,10 @@ extends Node3D
 
 const BONE_CHEST := "J_Bip_C_UpperChest"
 const BONE_CHEST2 := "J_Bip_C_Chest"
-## the corsage on her left breast (the upper chest's frame: +y up, +z forward)
-static var CORSAGE_XF := Transform3D(Basis.from_euler(Vector3(-0.2, 0.0, 0.25)), Vector3(0.07, 0.03, 0.115))
+## Pin the knot through the blouse beside the braid. The cloth at the
+## outer seam falls away towards the sleeve. Follow that tangent, leaving
+## the projecting bells clear even when she bows her chin.
+static var CORSAGE_XF := Transform3D(Basis.from_euler(Vector3(0.05, 0.39, 0.11)), Vector3(0.072, -0.019, 0.093))
 
 const STEPS_TOWN := ["book", "c_e1_results", "c_e1_walkHome", "c_e1_pinwheel", "c_e1_dinner", "c_e1_room", "c_e1_tea",
 	"refusal", "c_e1_herbs", "c_e1_vane", "c_e1_gossip"]
@@ -32,6 +34,7 @@ var easel: Node3D
 var _pin := preload("res://systems/story/client/pinwheel.gd").new()
 const Yard := preload("res://systems/story/client/yard_table.gd")
 var yard: Node3D
+var supper := Yard.new()
 const Sash := preload("res://systems/story/client/garden_window.gd")
 var window: Node3D
 var page: Node3D
@@ -45,6 +48,7 @@ var _mint: Node3D
 var _shards: Node3D
 const Clock := preload("res://systems/story/client/clock_house.gd")
 var vane: Node3D
+var meridian: MeshInstance3D
 var chimes: Array[MeshInstance3D] = []
 var vane_arrow: Node3D
 const Spring := preload("res://systems/story/client/fountain.gd")
@@ -60,20 +64,25 @@ var _cloud := {"pos": Vector3.ZERO, "moving": false, "burst": 0.0}
 const Breakfast := preload("res://systems/story/client/cottage_table.gd")
 var breakfast: Breakfast
 var fran_yard: Node3D
+const Bath := preload("res://systems/story/client/cottage_bath.gd")
 var shed: Node3D
+const Store := preload("res://systems/story/client/wood_store.gd")
+var shelter: Node3D
 var spider: Node3D
-var _spider := {"mode": "rim", "t": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO}
+var guest := preload("res://systems/story/client/cottage_guest.gd").new()
 const HidingPlaces := preload("res://systems/story/client/gecko_garden.gd")
 var garden := HidingPlaces.new()
 var geckos: Array:
 	get: return garden.animals
 var plank: CraftPart:
 	get: return garden.plank
+const Folio := preload("res://systems/story/client/cottage_folio.gd")
+var folio: Node3D
 var plants := {}                # id -> {node, pos, there}
 var trunk: Node3D
-var branches: Array = []        # [{node, pos: Vector3, marked, cut, shake}]
-var _last_cast := {"pos": Vector3.ZERO, "dir": Vector3.FORWARD}
-var _aimed := -1
+var windfall := preload("res://systems/story/client/cottage_windfall.gd").new()
+var branches: Array:
+	get: return windfall.branches
 
 
 func _init(beats) -> void:
@@ -128,7 +137,6 @@ func mat(id: String) -> Material:
 		"white": m = Look.toon(Color("f7f4ee"), {"surface": "petal"})
 		"pink": m = Look.toon(Color("d9614f"), {"surface": "petal"})
 		"yellow": m = Look.toon(Color("f1df8a"), {"surface": "petal"})
-		"spider": m = Look.toon(Color("5a4330"), {"surface": "skin"})
 		"water": m = Look.toon(Color("7fb3c4"), {"surface": "water"})
 		"char": m = Look.toon(Color("2b2622"), {"surface": "stone"})
 		"book1": m = Look.toon(Color("8a3b34"), {"surface": "cloth"})
@@ -145,12 +153,6 @@ func mat(id: String) -> Material:
 				s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 			m = s
-		"thread":
-			var t := StandardMaterial3D.new()
-			t.albedo_color = Color(0.95, 0.95, 0.95, 0.5)
-			t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m = t
 		_:
 			m = Look.toon(Color("999999"), {})
 	_mats[id] = m
@@ -225,9 +227,14 @@ func _root_at(id: String, extra_yaw := 0.0) -> Node3D:
 # ---- per step -----------------------------------------------------------------------------------------------------------
 
 func show_for(id: String) -> void:
+	if _key == "c_e1_dinner":
+		supper.clear()
 	_key = id
 	var Q = G.sys("quests")
 	var in_ep1: bool = Q != null and Q.tracked_id() == "apprentice"
+	if not shelter and _place("c_e1_leanTo") != Vector3.ZERO:
+		shelter = _root_at("c_e1_leanTo")
+		Store.new().furnish(shelter)
 	if not in_ep1 and _built.is_empty():
 		return
 	var town: bool = in_ep1 and STEPS_TOWN.has(id)
@@ -263,20 +270,22 @@ func show_for(id: String) -> void:
 	if cloud:
 		cloud.visible = id in ["c_e1_forest", "c_e1_butterflies"]
 		if cloud.visible:
+			cloud.reset_flight()
 			_cloud["burst"] = 0.0
 			var rest: Array = trail()
 			if rest.size():
 				set_cloud(rest[0], false)
 	if spider:
-		spider.visible = id == "c_e1_spider"
-		_spider.mode = "rim"
-		_spider_home()
+		guest.reset(id == "c_e1_spider")
 	if id != "c_e1_geckos":
 		garden.stop()
+	if folio:
+		folio.visible = id in ["c_e1_day15", "c_e1_greens"]
 	for k in plants:
 		plants[k].node.visible = id in ["c_e1_day15", "c_e1_greens"] and plants[k].there
 	if trunk:
-		trunk.visible = id in ["c_e1_day29", "c_e1_drill"] or (Q != null and Q.passed("apprentice", "c_e1_day29"))
+		var active := id in ["c_e1_day29", "c_e1_drill"]
+		windfall.show(active, Q != null and Q.passed("apprentice", "c_e1_day29"), _S().vars() if active else null)
 	if forest_light:
 		forest_light.visible = false
 
@@ -299,14 +308,19 @@ func tick(dt: float) -> void:
 		garden.tick(dt, _t)
 	if linen:
 		linen.tick(dt, B.P())
-	if breakfast and breakfast.clock >= 0.0:
-		breakfast.tick(dt)
+	if _key == "c_e1_dinner":
+		supper.tick(dt)
+	if breakfast:
+		if breakfast.clock >= 0.0:
+			breakfast.tick(dt)
+		if breakfast.plate.time >= 0.0:
+			breakfast.plate.tick(dt)
 	if cloud and cloud.visible:
 		_cloud_tick(dt)
 	if spider and spider.visible:
-		_spider_tick(dt)
+		guest.tick(dt, _t)
 	if trunk and trunk.visible:
-		_branch_tick(dt)
+		windfall.tick(dt)
 
 
 func at(what: String):
@@ -330,15 +344,10 @@ func at(what: String):
 		"window":
 			return window.to_global(Vector3(0, 1.3, 0)) if window else null
 		"shedWindow":
-			return shed.to_global(Vector3(-1.62, 1.65, 0.0)) if shed else null
+			return shed.to_global(Bath.SILL) if shed else null
 		"sill":
 			return window.to_global(Sash.SILL) if window else null
 	return null
-
-
-func on_cast(p: Dictionary) -> void:
-	_last_cast.pos = p.get("pos", Vector3.ZERO)
-	_last_cast.dir = (p.get("dir", Vector3.FORWARD) as Vector3).normalized()
 
 
 # ---- hometown -----------------------------------------------------------------------------------------------------------
@@ -480,7 +489,7 @@ func pin_fix() -> void:
 
 func _build_yard() -> void:
 	yard = _root_at("c_e1_yard")
-	Yard.new().furnish(yard)
+	supper.furnish(yard)
 
 
 func _build_window() -> void:
@@ -712,6 +721,9 @@ func _build_vane() -> void:
 	vane.position = Vector3(h.x, 29.34, 69.64)
 	add_child(vane)
 	Clock.new().dial(self, Vector3(h.x, 25.3, 69.82))
+	var lane := Vector3(h.x, 0.0, vane.position.z - 9.6)
+	lane.y = _terrain(lane.x, lane.z) + 0.025
+	meridian = Clock.new().pavement(self, lane)
 	Clock.new().mast(vane)
 	vane_arrow = Clock.new().rooster(vane)
 	var jewels := Clock.new().light()
@@ -838,6 +850,7 @@ func _cloud_tick(dt: float) -> void:
 ## The cloud comes down on Fran at the end of the trail (her hat and fingers).
 func cloud_on(p: Vector3) -> void:
 	set_cloud(p, false)
+	cloud.alighting = true
 
 
 func _build_fran_yard() -> void:
@@ -848,92 +861,16 @@ func _build_fran_yard() -> void:
 
 func _build_shed() -> void:
 	shed = _root_at("c_e1_bath")
-	# a timber lean-to: floor, back (north) and front (south) walls, the west wall with a small high window, a sloping
-	# roof; open to the east (the doorway she blows from)
-	box(shed, Vector3(3.2, 0.1, 2.6), "dark", Vector3(0, 0.05, 0))
-	box(shed, Vector3(3.2, 2.3, 0.08), "wood", Vector3(0, 1.15, -1.3))
-	box(shed, Vector3(3.2, 2.0, 0.08), "wood", Vector3(0, 1.0, 1.3))
-	box(shed, Vector3(0.08, 1.4, 2.6), "wood", Vector3(-1.6, 0.7, 0))
-	box(shed, Vector3(0.08, 0.5, 2.6), "wood", Vector3(-1.6, 2.15, 0))
-	for z in [-0.75, 0.75]:
-		box(shed, Vector3(0.08, 0.5, 1.1), "wood", Vector3(-1.6, 1.65, z))
-	box(shed, Vector3(3.5, 0.08, 3.0), "dark", Vector3(0, 2.38, 0), Vector3(0.12, 0, 0))
-	box(shed, Vector3(0.12, 2.3, 0.12), "dark", Vector3(1.58, 1.15, -1.25))
-	box(shed, Vector3(0.12, 2.3, 0.12), "dark", Vector3(1.58, 1.15, 1.25))
-	cyl(shed, 0.62, 0.55, 0.56, "wood", Vector3(-0.5, 0.38, 0), Vector3.ZERO, 14)
-	cyl(shed, 0.55, 0.55, 0.04, "water", Vector3(-0.5, 0.6, 0), Vector3.ZERO, 14)
-	box(shed, Vector3(0.36, 0.4, 0.36), "pale", Vector3(0.7, 0.2, -0.8))
-	spider = Node3D.new()
-	add_child(spider)
-	ball(spider, 0.055, "spider", Vector3.ZERO, Vector3(1.0, 0.8, 1.25))
-	ball(spider, 0.035, "spider", Vector3(0, 0.01, 0.07))
-	for s in [-1.0, 1.0]:
-		for i in 4:
-			box(spider, Vector3(0.11, 0.008, 0.008), "spider", Vector3(s * 0.06, -0.01, -0.04 + i * 0.03), Vector3(0, s * (0.5 - i * 0.3), s * 0.5))
-	var thread := box(spider, Vector3(0.004, 1.0, 0.004), "thread", Vector3(0, 0.5, 0))
-	thread.name = "thread"
-	_spider_home()
-	spider.visible = false
+	Bath.new().furnish(shed)
+	spider = guest.perch(shed)
 
 
-func _spider_home() -> void:
-	if spider and shed:
-		spider.global_position = shed.to_global(Vector3(-0.5, 0.7, 0.58))
-		spider.rotation = Vector3.ZERO
-
-
-## "ok": out through the window on its thread like a seed; "strong": flat against the planks, then back; "weak": swings.
 func spider_gust(kind: String, dir: Vector3) -> void:
-	_spider.t = 0.0
-	_spider.from = spider.global_position
-	match kind:
-		"ok":
-			_spider.mode = "out"
-			_spider.to = at("shedWindow") + shed.global_basis.x * -3.0 + Vector3(0, -0.6, 0)
-		"strong":
-			_spider.mode = "slam"
-			var d := Vector3(dir.x, 0, dir.z).normalized()
-			_spider.to = spider.global_position + d * 1.0 + Vector3(0, 0.4, 0)
-		_:
-			_spider.mode = "swing"
-
-
-func _spider_tick(dt: float) -> void:
-	_spider.t = float(_spider.t) + dt
-	var k: float = _spider.t
-	match str(_spider.mode):
-		"rim":
-			spider.rotation.y = sin(_t * 0.7) * 0.3
-		"swing":
-			spider.rotation.z = sin(k * 6.0) * 0.5 * maxf(0.0, 1.0 - k / 1.5)
-			if k > 1.5:
-				_spider.mode = "rim"
-		"slam":
-			var u := minf(1.0, k / 0.25)
-			if k < 1.6:
-				spider.global_position = (_spider.from as Vector3).lerp(_spider.to, u)
-			else:
-				var u2 := minf(1.0, (k - 1.6) / 1.4)
-				spider.global_position = (_spider.to as Vector3).lerp(_spider.from, u2)
-				if u2 >= 1.0:
-					_spider.mode = "rim"
-		"out":
-			var u3 := minf(1.0, k / 2.6)
-			var w: Vector3 = at("shedWindow")
-			var p: Vector3
-			if u3 < 0.5:
-				p = (_spider.from as Vector3).lerp(w, smoothstep(0.0, 1.0, u3 * 2.0))
-			else:
-				p = w.lerp(_spider.to, smoothstep(0.0, 1.0, (u3 - 0.5) * 2.0)) + Vector3(0, sin((u3 - 0.5) * PI * 2.0) * 0.4, 0)
-			spider.global_position = p
-			spider.rotation.z = sin(k * 5.0) * 0.4
-			if u3 >= 1.0:
-				_spider.mode = "gone"
-				spider.visible = false
+	guest.gust(kind, dir)
 
 
 func spider_busy() -> bool:
-	return str(_spider.mode) in ["swing", "slam", "out"]
+	return guest.busy()
 
 
 func geckos_reset(record := {}) -> void:
@@ -970,7 +907,9 @@ func gecko_catch(i: int) -> void:
 
 
 func _build_plants() -> void:
-	var c := _place("c_e1_greens")
+	folio = _root_at("c_e1_greens")
+	Folio.new().book(folio)
+	var c := folio.position
 	for k in PLANTS:
 		var row: Array = PLANTS[k]
 		var p := Vector3(c.x + row[1].x, 0.0, c.z + row[1].y)
@@ -978,35 +917,20 @@ func _build_plants() -> void:
 		var n := Node3D.new()
 		n.position = p
 		add_child(n)
-		match k:
-			"garlic", "lily":
-				for i in 5:
-					var a := i * TAU / 5.0
-					box(n, Vector3(0.07, 0.26, 0.01), "green" if k == "garlic" else "leafdark", Vector3(cos(a) * 0.05, 0.13, sin(a) * 0.05), Vector3(0.25 * sin(a), a, 0.25 * cos(a)))
-				if k == "garlic":
-					ball(n, 0.04, "white", Vector3(0, 0.3, 0), Vector3(1.0, 0.6, 1.0))
-				else:
-					for i in 4:
-						ball(n, 0.014, "white", Vector3(0.03, 0.2 - i * 0.03, 0.02))
-			"sorrel", "arum":
-				for i in 6:
-					var a := i * TAU / 6.0
-					box(n, Vector3(0.05 if k == "sorrel" else 0.09, 0.2, 0.01), "green2" if k == "sorrel" else "leafdark", Vector3(cos(a) * 0.04, 0.1, sin(a) * 0.04), Vector3(0.35 * sin(a), a, 0.35 * cos(a)))
-			"chick", "pimp":
-				for i in 7:
-					var a := i * TAU / 7.0
-					box(n, Vector3(0.02, 0.02, 0.14), "green2", Vector3(cos(a) * 0.07, 0.04, sin(a) * 0.07), Vector3(0, a, 0))
-					if i % 2 == 0:
-						ball(n, 0.014, "white" if k == "chick" else "pink", Vector3(cos(a) * 0.12, 0.06, sin(a) * 0.12))
+		Folio.new().specimen(k, n)
 		n.visible = false
 		plants[k] = {"node": n, "pos": p + Vector3(0, 0.2, 0), "there": true, "edible": bool(row[0])}
 
 
-func greens_reset() -> void:
+func greens_reset(gathered := {}) -> void:
 	_build_forest()
 	for k in plants:
-		plants[k].there = true
-		plants[k].node.visible = true
+		plants[k].there = not (plants[k].edible and gathered.has(k))
+		plants[k].node.visible = plants[k].there
+
+
+func botanical_view(id := "") -> Dictionary:
+	return Folio.detail(plants[id].node if plants.has(id) else folio, id)
 
 
 func plant_ids() -> Array:
@@ -1040,96 +964,4 @@ func _build_trunk() -> void:
 	var h1 := _terrain(e1.x, e1.z)
 	trunk.position.y = minf(trunk.position.y, (h0 + h1) * 0.5)
 	trunk.rotation.z = atan2(h1 - h0, 6.4)
-	cyl(trunk, 0.4, 0.48, 6.4, "wood", Vector3(0, 0.42, 0), Vector3(0, 0, PI / 2.0), 12)
-	cyl(trunk, 0.5, 0.5, 0.06, "pale", Vector3(-3.2, 0.42, 0), Vector3(0, 0, PI / 2.0), 12)
-	# seven branches; four marked with a charcoal cross
-	var rows := [[-2.4, 0.5, true], [-1.5, -0.4, false], [-0.6, 0.7, true], [0.3, -0.6, true], [1.1, 0.3, false], [1.9, -0.5, false], [2.6, 0.6, true]]
-	for r in rows:
-		var bn := Node3D.new()
-		bn.position = Vector3(r[0], 0.75, 0.0)
-		bn.rotation = Vector3(float(r[1]), 0, 0.15)
-		trunk.add_child(bn)
-		cyl(bn, 0.05, 0.08, 1.4, "wood", Vector3(0, 0.7, 0), Vector3.ZERO, 7)
-		for s in [-1.0, 1.0]:
-			cyl(bn, 0.02, 0.035, 0.55, "wood", Vector3(s * 0.15, 1.05, 0), Vector3(0, 0, s * -0.7), 5)
-		if r[2]:
-			box(bn, Vector3(0.012, 0.2, 0.012), "char", Vector3(0, 0.55, 0.085), Vector3(0, 0, 0.7))
-			box(bn, Vector3(0.012, 0.2, 0.012), "char", Vector3(0, 0.55, 0.085), Vector3(0, 0, -0.7))
-		branches.append({"node": bn, "marked": r[2], "cut": false, "shake": 0.0, "fall": -1.0, "rest": bn.rotation})
-	trunk.visible = false
-
-
-func trunk_reset() -> void:
-	_build_forest()
-	trunk.visible = true
-	for b in branches:
-		b.cut = false
-		b.fall = -1.0
-		b.shake = 0.0
-		b.node.rotation = b.rest
-		b.node.position.y = 0.75
-
-
-## The uncut branch nearest the last gust's line (its middle), or null.
-func branch_aimed():
-	_aimed = -1
-	var best := 1.6
-	for i in branches.size():
-		var b: Dictionary = branches[i]
-		if b.cut:
-			continue
-		var p: Vector3 = (b.node as Node3D).to_global(Vector3(0, 0.6, 0))
-		var c: Vector3 = p - (_last_cast.pos as Vector3)
-		var along := c.dot(_last_cast.dir)
-		if along < 0.0:
-			continue
-		var miss := (c - (_last_cast.dir as Vector3) * along).length()
-		if miss < best:
-			best = miss
-			_aimed = i
-	return (branches[_aimed].node as Node3D).to_global(Vector3(0, 0.6, 0)) if _aimed >= 0 else null
-
-
-## The branch the last gust hit: its index when marked; -2 when it was an unmarked one (it shakes); -1 none.
-func branch_hit() -> int:
-	if _aimed < 0:
-		return -1
-	if not branches[_aimed].marked:
-		branch_shake(_aimed)
-		return -2
-	return _aimed
-
-
-func branch_shake(i: int) -> void:
-	if i >= 0:
-		branches[i].shake = 1.0
-
-
-func branch_cut(i: int, rough: bool) -> void:
-	var b: Dictionary = branches[i]
-	b.cut = true
-	b.fall = 0.0
-	B.burst((b.node as Node3D).to_global(Vector3(0, 0.2, 0)), Color("e8d8b0") if not rough else Color("b09070"), 0.3)
-
-
-func _branch_tick(dt: float) -> void:
-	for b in branches:
-		var n: Node3D = b.node
-		if float(b.fall) >= 0.0:
-			b.fall = float(b.fall) + dt
-			var k := minf(1.0, float(b.fall) / 0.7)
-			n.rotation.x = lerpf((b.rest as Vector3).x, PI / 2.0 * signf((b.rest as Vector3).x + 0.01), k)
-			n.position.y = lerpf(0.75, 0.15, k)
-			n.position.z = lerpf(0.0, 0.9 * signf((b.rest as Vector3).x + 0.01), k)
-			if k >= 1.0:
-				b.fall = -2.0
-		elif float(b.shake) > 0.0:
-			b.shake = maxf(0.0, float(b.shake) - dt * 1.6)
-			n.rotation.z = 0.15 + sin(_t * 30.0) * 0.12 * float(b.shake)
-
-
-# ---- small set moves for the scenes ---------------------------------------------------------------------------------------
-
-func thump() -> void:
-	var at_p := _place("c_e1_porch") + Vector3(0, 0.6, 0)
-	B.burst(at_p, Color("f3e2b8"), 0.12)
+	windfall.build(trunk)

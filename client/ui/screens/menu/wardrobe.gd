@@ -399,7 +399,7 @@ func _set_sel(i: int, mouse := false, quiet := false) -> void:
 	sel = i
 	_paint()
 	if not mouse and _many:
-		_scroll.ensure_control_visible.call_deferred(cards[i])
+		U.reveal.call_deferred(_scroll, cards[i])
 
 
 func _wear(i: int) -> void:

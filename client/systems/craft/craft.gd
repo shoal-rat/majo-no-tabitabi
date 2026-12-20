@@ -36,13 +36,16 @@ var reel := {}
 var pulling := {}
 var time := 0.0
 
-var _hold: Dictionary = {}        # {body, set: Array, dist, rel: Quaternion, t}; held only while it has a body
+var _hold: Dictionary = {}        # {body, set: Array, dist, anchor, rel: Quaternion, t}; held only while it has a body
 var _ties_of: Dictionary = {}     # part -> Array of ties
 var _preview: Array = []          # [{a, b, p, gap}]
 var _preview_n := 0
 var _kept: Array = []
 var _kept_n := 0
 var _keep_t := 0.0
+var _latched := false
+var _last_chime := -10.0
+var _filament := 0.0
 var _beam: MeshInstance3D
 var _beam_mat: ShaderMaterial
 var _hand: Node3D
@@ -74,13 +77,7 @@ func setup() -> void:
 		_kept.append({"a": null, "b": null, "p": Vector3.ZERO, "gap": Vector3.ZERO})
 	_beam = MeshInstance3D.new()
 	_beam.name = "thread"
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.022
-	cm.bottom_radius = 0.022
-	cm.height = 1.0
-	cm.radial_segments = 6
-	cm.rings = 1
-	_beam.mesh = cm
+	_beam.mesh = CraftKnots.strands()
 	_beam_mat = ShaderMaterial.new()
 	_beam_mat.shader = load("res://systems/craft/beam.gdshader")
 	_beam.material_override = _beam_mat
@@ -147,6 +144,19 @@ var ready_to_tie: bool:
 	get: return mode == "hold" and (_preview_n > 0 or (_keep_t > 0.0 and _kept_n > 0))
 
 
+## Is this specific pair in the preview the next release will use?
+func offers(a: CraftPart, b: CraftPart) -> bool:
+	if not ready_to_tie or not is_instance_valid(a) or not is_instance_valid(b):
+		return false
+	var live := _preview_n > 0
+	var rows := _preview if live else _kept
+	for i in (_preview_n if live else _kept_n):
+		var slot: Dictionary = rows[i]
+		if (slot.a == a and slot.b == b) or (slot.b == a and slot.a == b):
+			return true
+	return false
+
+
 func caps() -> Dictionary:
 	return CraftData.caps(G.quality)
 
@@ -158,7 +168,7 @@ func caps() -> Dictionary:
 ## Spawn a part of a prop type at pos (its body centre). opts: yaw (float), basis (Basis), persistent, sleep, burning.
 func spawn(type: String, pos: Vector3, opts: Dictionary = {}) -> CraftPart:
 	var p := CraftPart.new()
-	p.setup_part(type)
+	p.setup_part(type, str(opts.get("pattern", "")))
 	var b: Basis = opts.get("basis", Basis(UP, float(opts.get("yaw", 0.0))))
 	p.transform = Transform3D(b, pos)
 	p.persistent = bool(opts.get("persistent", false))
@@ -200,6 +210,10 @@ func on_part_broken(p: CraftPart, info: Dictionary = {}) -> void:
 	if not p.alive:
 		return
 	var e := {"type": p.type, "pos": p.global_position, "quat": p.global_basis.get_rotation_quaternion(), "by": str(info.get("by", ""))}
+	# Some handmade props are reclaimed in pairs by the owner. Never
+	# leave a second, generic copy of one in the rewind history.
+	if p.has_meta("recall_pair"):
+		e["recall_pair"] = true
 	_burst_debris(p)
 	_sfx(str(p.def.get("sfx", "wood_break")), p.global_position, 0.8)
 	remove_part(p)
@@ -442,14 +456,20 @@ func grab(b: CraftPart) -> bool:
 		return false
 	for x in set:
 		x.held = true
+		x.highlight(true)
 	var h := hand()
 	var d := clampf(h.distance_to(b.global_position), float(CraftData.THREAD.DIST_MIN), float(CraftData.THREAD.DIST_MAX))
-	var rel := _cam_yaw().inverse() * b.global_basis.get_rotation_quaternion()
-	_hold = {"body": b, "set": set, "dist": d, "rel": rel, "t": 0.0}
+	# Resolve reach in the moving camera-yaw frame at pickup. The visible thread
+	# still leaves the animated hand, but lifting the wrist, breathing or turning
+	# to the reticle must not drag a resting knot out of reach.
+	var P = G.sys("player")
+	var inv := _cam_yaw().inverse()
+	var anchor: Vector3 = inv * (h - P.pos) if P else Vector3.ZERO
+	var rel := inv * b.global_basis.get_rotation_quaternion()
+	_hold = {"body": b, "set": set, "dist": d, "anchor": anchor, "rel": rel, "t": 0.0}
 	b.drive = true
 	b.drive_pos = b.global_position
 	b.drive_basis = b.global_basis
-	b.highlight(true)
 	mode = "hold"
 	stats.grabs += 1
 	_beam.visible = true
@@ -477,11 +497,13 @@ func release(do_tie := true) -> int:
 	for x in H.set:
 		if is_instance_valid(x) and x.alive:
 			x.held = false
+			x.highlight(false)
 	if b.alive:
 		b.linear_velocity = Vector3(0, -0.5, 0)
 		b.angular_velocity = Vector3.ZERO
-		b.highlight(false)
 	_hold = {}
+	_latched = false
+	_filament = 0.0
 	_keep_t = 0.0
 	_kept_n = 0
 	_preview_n = 0
@@ -515,7 +537,7 @@ func _tie_all(H: Dictionary) -> int:
 	var P = G.sys("player")
 	for i in _preview_n:
 		var pv: Dictionary = _preview[i]
-		if not is_instance_valid(pv.b) or not pv.b.alive:
+		if not is_instance_valid(pv.b) or not pv.b.alive or not is_instance_valid(pv.a) or not pv.a.alive:
 			continue
 		var asm := assembly_of(H.body)
 		if asm.has(pv.b):
@@ -621,19 +643,39 @@ func _update_hold(dt: float) -> void:
 		rel = Quaternion(RIGHT, _turn_look.y * float(T.TURN)) * rel
 		_turn_look = Vector2.ZERO
 	H.rel = rel.normalized()
-	# where it goes: along her aim from the hand, never into the ground or below the water surface
-	var h := hand()
-	var v: Vector3 = h + aim.dir * H.dist
+	var orbit := _cam_yaw()
+	var h: Vector3 = P.pos + orbit * H.anchor if P else hand()
+	var ray: Vector3 = aim.point - h
+	var v: Vector3 = h + (ray.normalized() if ray.length_squared() > 0.000001 else aim.dir) * H.dist
 	var gy := _ground_y(v.x, v.z, v.y + 1.0) + minf(1.2, b.part_radius * 0.6)
 	v.y = maxf(v.y, gy)
 	var wl := b.water_level()
 	if is_finite(wl) and v.y < wl + 0.2:
 		v.y = wl + 0.2
+	b.drive_basis = Basis(orbit * H.rel)
+	if is_instance_valid(b.mate) and b.mate.alive and not b.mate.held:
+		v.y = _above_partner(b, v)
 	b.drive_pos = v
-	b.drive_basis = Basis(_cam_yaw() * H.rel)
 	_scan_contacts(H)
 	if b.global_position.distance_to(h) > float(T.RANGE) + 6.0:
 		release(false)
+
+
+## At minimum reach a downward aim used to ram a light partner out
+## of the way before the knot preview could be read. Lift over its
+## actual span on approach. The rigid bodies, sweep and knot reach
+## remain authoritative, including when she picks up the other end.
+static func _above_partner(body: CraftPart, goal: Vector3) -> float:
+	var other := body.mate
+	var p := other.global_position
+	if absf(p.y - goal.y) > 1.5:
+		return goal.y
+	var h := body.half
+	var m := other.half
+	var top := p.y + other.global_basis.transposed().y.abs().dot(m)
+	var floor_y := top + body.drive_basis.transposed().y.abs().dot(h) + 0.085
+	var toward := Vector2(goal.x - p.x, goal.z - p.z).length() - body.part_radius - other.part_radius
+	return lerpf(maxf(floor_y, goal.y), goal.y, smoothstep(0.1, 0.74, toward))
 
 
 func _ground_y(x: float, z: float, top: float) -> float:
@@ -894,6 +936,7 @@ func _process(dt: float) -> void:
 				for x in _hold.set.duplicate():
 					if not asm.has(x):
 						x.held = false
+						x.highlight(false)
 						_hold.set.erase(x)
 		elif inp and inp.pressed("attack"):
 			inp.consume("attack")
@@ -951,7 +994,20 @@ func _freeze_far() -> void:
 			remove_part(p)
 
 
-func _draw(_dt: float) -> void:
+## A preview at the exact contact can disappear inside both surfaces.
+## Read the top of each oriented physical box, not the loose mesh origin.
+## The marker is transient: its height never enters the joint or the grab.
+static func _clasp(p: Vector3, a: CraftPart, b: CraftPart) -> Vector3:
+	var h := p.y
+	for part: CraftPart in [a, b]:
+		var up := part.global_basis.transposed().y.abs()
+		h = maxf(h, part.global_position.y + up.dot(part.half))
+	return p + UP * clampf(h - p.y + 0.12, 0.13, 0.78)
+
+
+func _draw(dt: float) -> void:
+	var contact := ready_to_tie
+	_filament = move_toward(_filament, 1.0 if contact else 0.0, dt * 10.0)
 	# the thread
 	var target = null
 	if mode == "hold" and _hold.has("body") and _hold.body.alive:
@@ -970,6 +1026,8 @@ func _draw(_dt: float) -> void:
 			var z := x.cross(y)
 			_beam.global_transform = Transform3D(Basis(x, y * l, z), (a + b) * 0.5)
 			_beam_mat.set_shader_parameter("len", l)
+			_beam_mat.set_shader_parameter("phase", fmod(time, 50.0))
+			_beam_mat.set_shader_parameter("latch", _filament)
 			_beam.visible = true
 	# knots: the tied ones near her glow softly, the would-be ones pulse
 	knots.begin()
@@ -983,14 +1041,30 @@ func _draw(_dt: float) -> void:
 		if knots.count >= int(CraftData.KNOT.MAX_SHOWN):
 			break
 		var ti: Dictionary = ties[i]
-		if not is_instance_valid(ti.a):
+		if not is_instance_valid(ti.a) or not is_instance_valid(ti.b):
 			continue
 		var kp := knot_point(ti)
 		if kp.distance_squared_to(pp) > 90.0 * 90.0:
 			continue
-		knots.add(kp, 0.55 + 0.18 * sin(time * 2.1 + i * 1.7))
-	for i in _preview_n:
-		knots.add(_preview[i].p, 1.15 + 0.4 * sin(time * 9.0))
+		var age := time - float(ti.t)
+		var fresh := 1.0 - smoothstep(0.13, 0.62, age)
+		if fresh > 0.0:
+			kp = kp.lerp(_clasp(kp, ti.a, ti.b), fresh)
+		knots.add(kp, 0.55 + 0.18 * sin(time * 2.1 + i * 1.7) + fresh, false, age)
+	if contact:
+		# Use the same quarter-second allowance as the actual magnet.
+		var live := _preview_n > 0
+		for i in (_preview_n if live else _kept_n):
+			var pv: Dictionary = _preview[i] if live else _kept[i]
+			if not is_instance_valid(pv.a) or not is_instance_valid(pv.b):
+				continue
+			var point := _clasp(pv.p, pv.a, pv.b)
+			var glow := 1.15 + 0.4 * sin(time * 9.0)
+			knots.add(point, glow if live else glow * 0.81, true)
+			if not _latched and time - _last_chime > 0.58:
+				_last_chime = time
+				_sfx("bell_small", point, 0.32, 1.12)
+	_latched = contact
 	knots.finish()
 
 

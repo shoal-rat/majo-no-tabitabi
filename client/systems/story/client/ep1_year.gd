@@ -16,8 +16,14 @@ extends Node3D
 ## per frame.
 ##
 ##   var Y = B.year · Y.reset(id, restore) · Y.tick(dt) · Y.on_cast(p) · await Y.crown_task(ok) → "dodged" | "worn"
-##   await Y.bottle_task(ok) · Y.pass_task(ok) · Y.rain_task(ok) · Y.leaves_task(ok) · Y.lift_task(ok) · Y.wave_task(ok) · Y.mirror_task(ok)
+##   await Y.bottle_task(ok) · Y.pass_task(ok) · Y.rain_task(ok) · Y.autumn.play(ok) · Y.goodbye.lift(ok) · Y.goodbye.wave(ok) · Y.mirror_task(ok)
 
+const Goodbye := preload("res://systems/story/client/glade_goodbye.gd")
+const Luggage := preload("res://systems/story/client/luggage.gd")
+const Kitchen := preload("res://systems/story/client/hearth_craft.gd")
+const Vapor := preload("res://systems/story/client/hearth_vapor.gdshader")
+const Craft := preload("res://systems/story/client/clearing_craft.gd")
+const Tricks := preload("res://systems/story/client/clearing_magic.gd")
 const Hearth := preload("res://systems/fx/hearth.gd")   # the story fires (fx flame cards, smoke, embers, light)
 const STEPS := ["storm", "c_e1_clap", "c_e1_breakdown", "honest", "c_e1_hearth", "c_e1_cook", "c_e1_kettle", "c_e1_stove",
 	"c_e1_weeds", "c_e1_spring", "c_e1_summer",
@@ -34,7 +40,7 @@ const HOME := ["c_e1_home", "c_e1_pack", "c_e1_mirror", "c_e1_door"]
 const COOK := ["c_e1_cook", "c_e1_kettle", "c_e1_stove", "c_e1_weeds"]
 const ROAD := ["c_e1_roadBread", "c_e1_roadCool", "c_e1_roadGarden", "c_e1_roadWater", "c_e1_roadPin", "promise"]
 const BED_N := 7                  # flowers in the gardener's bed by the road
-const WEEDS := [Vector2(0.0, 0.0), Vector2(1.3, 0.7), Vector2(-0.9, 1.2)]   # the bitter clumps round c_e1_weedPatch
+const WEEDS := [Vector2(0.44, 0.95), Vector2(1.3, 0.98), Vector2(-0.94, 1.63)]   # the bitter clumps round c_e1_weedPatch
 const ICE_CATCH := 7.0            # s the ice butterfly circles her before it melts on its own
 const TAUNT_EVERY := 4.0          # s between Fran's taunts in the storm
 const CROWN_FLIGHT := 2.6         # s the crown of weeds is in the air
@@ -53,43 +59,12 @@ const CLOUD_GONE := 16.0       # m off the line: pushed away (the clouds come in
 const CLOUD_WET := 0.22
 const CLOUD_HAIL := 6.0
 const CLOUD_FROM := [Vector2(-13.0, 3.0), Vector2(9.0, 10.0), Vector2(4.0, -13.0)]   # offsets from the line (x, z)
-## leaf fire: the ring's radius, where a spark lands, how far the grass may burn before Fran sweeps it, the pile's burn
-const RING_R := 1.4
-const SPARK_R := 2.9
-const FIRE_LIMIT := 6.0
-const FIRE_WATCH := 12.0
-const PILE_BURN := 9.0
-## raking: three drifts of leaves round the ring, gusted in with wind before the fire
-const RAKE_FROM := [Vector2(4.8, 1.5), Vector2(-3.0, 4.2), Vector2(-1.5, -4.8)]   # offsets from the ring (x, z)
-const RAKE_A := 1.5               # m: a gust from closer than this scatters the drift
-const RAKE_B := 7.0               # m: from farther it barely stirs it
-const RAKE_WIDE := [1.0, 10.0]    # the band after five misses
-const RAKE_PUSH := 2.6            # m a good gust carries a drift (3.4 m after five misses, bent toward the ring)
-const RAKE_MAX := 9.0             # m from the ring a drift can be blown at most
-## lift: the clover under the butterflies is a K2 window prop (props.json c_e1_liftFlowers: soft 6.5, hard 16.3 m/s on
-## the wind cone) → a gust from about 2 … 9.2 m lifts them, closer scatters them
-const LIFT := "c_e1_liftFlowers"
 const MIRROR_R := 2.0
 const MIRROR_TURN := deg_to_rad(330.0)
 ## Fran leading (chase, night flight, walk back) is the kit's K4 leader; the stage only shows the points' captions
 const LEADS := ["c_e1_chaseRun", "c_e1_nightFly", "c_e1_walkBack"]
 const CAP_DT := 0.15              # s between looks at where the leader is
-# ep1-06 winter: the woodpile lean-to on the cottage's east wall. Snow on its roof in three runs (thin, middle, deep),
-# an icicle under each run's edge (thin, middle, thick): all six the kit's K2 window props, so one gust is weighed at
-# each by its own distance. A run clears at its snow's soft, an icicle drops past its hard (props.json).
-const EAVE := ["c_e1_eaveA", "c_e1_eaveB", "c_e1_eaveC"]
-const EAVE_ICE := ["c_e1_eaveIceA", "c_e1_eaveIceB", "c_e1_eaveIceC"]
-const EAVE_Z := [2.2, 0.0, -2.2]        # m along the wall (+z: toward the porch) from c_e1_leanTo
-const EAVE_SNOW := [0.08, 0.16, 0.27]   # m of snow on each run
-const EAVE_ICE_LEN := [0.36, 0.55, 0.8]
-const EAVE_ICE_R := [0.028, 0.05, 0.08]
-const EAVE_WALL := 3.05                 # m: the roof's top at the wall, its edge 1.8 m out at 2.35 m
-const EAVE_EDGE := 2.35
-const EAVE_OUT := 1.8
-const EAVE_REGROW := 2.4                # s until Fran freezes a fallen icicle back
-
-signal crowned(result: String)
-signal eave_gust(r: Dictionary)          # {cleared: [run], dropped: [icicle], weak: bool} after each wind cast at the lean-to
+const Roof := preload("res://systems/story/client/eave_lesson.gd")
 
 var B          # the stage
 var PR         # the stage's props (meshes, materials)
@@ -107,49 +82,47 @@ var crown: Node3D
 var _crown := {"on": false, "t": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "worn": false, "head": false}
 var fireballs: Array = []
 var _fire_t := -1.0
+var tricks := Tricks.new()
+var pair := preload("res://systems/story/client/clearing_pair.gd").new()
 var bowl: Node3D
 var bowl_fire: Hearth               # the fire in the bowl (systems/fx/hearth.gd), heat = _bowl_lit
 var _bowl_lit := 0.0               # 0 out, 0.35 embers, 1 lit
 # ep1-06
 var spring_set: Node3D
-var rain: Node3D
-var cloud_balls: Array = []
-var drops: MultiMeshInstance3D
-var _drop_n := 0
+const Shower := preload("res://systems/story/client/passing_shower.gd")
+const RAIN_SAVE := "summer_clouds"
+var rain: Shower
 var _rain := {"on": false, "i": 0, "pos": Vector3.ZERO, "home": Vector3.ZERO, "wet": 0.0, "hail": 0.0, "push": Vector3.ZERO,
 	"gone": false, "how": ""}
-var ring_set: Node3D
-var pile: Node3D
-var pile_fire: Hearth               # the leaf fire (hearth), heat follows the burn
-var drifts: Array = []            # [{node: Node3D, pos: Vector3, from: Vector3, to: Vector3, t: float, in: bool}]
-var _rake := {"on": false, "n": 0, "misses": 0}
-var _leaves := {"on": false, "lit": false, "burn": 0.0, "sparks": 0, "spark_t": 0.0, "check_t": 0.0, "clear_t": 0.0,
-	"swept": false, "wide": false}
-var winter_set: Node3D
-var cup_steam: Array = []
-var ember: Node3D
-var smoke: Array = []
-var _smoke_up := false
-var icicle: Node3D                 # the long icicle over the door (c_e1_theory5: warm its root and it drops)
-var _icicle := {"fall": false, "v": 0.0, "y0": 0.0, "floor": 0.0}
-const ICICLE_LEN := 0.85
-var seat_snow: Node3D              # snow on the free end of the porch bench (c_e1_theory6: blow it off)
-var lean_set: Node3D               # the woodpile lean-to (all winter); its snow runs and icicles below
-var eave_runs: Array = []          # [{node, on, t, p0: Vector3, v, landed: Node3D}]
-var eave_ice: Array = []           # [{node, state: "hang" | "fall" | "gone" | "grow", t, v, y0}]
-var _eave := {"on": false, "t": {}, "hat": false, "hat_said": false, "drops": 0}
+const Autumn := preload("res://systems/story/client/autumn_lesson.gd")
+var autumn: Autumn
+const Porch := preload("res://systems/story/client/winter_lesson.gd")
+var winter_set: Porch
+var roof: Roof
 var _cap := {"on": false, "n": -1, "t": 0.0}   # the leader's captions: points passed so far (-1: not looked yet)
 var _caps: Array = []              # per point [bark, line, who]
 var cap_shown := 0                 # captions shown in the last leader step (the route test reads it)
 # ep1-07
-var trunk_ride: Node3D
-var _fly := {"on": false, "t": 0.0, "from": Vector3.ZERO, "dir": Vector3.ZERO, "mode": ""}
-# ep1-08
+var luggage: Luggage
+var goodbye: Goodbye
+# The morning after the test.
 var kettle: Node3D
-var kettle_steam: Array = []
+var lid: MeshInstance3D
+var steam: MeshInstance3D
+var water: MeshInstance3D
+var salad: MeshInstance3D
+var _close_lid := 0.0
+var _sleepy: ActorPose
+var _stream := -1.0
+var _stream_start := Vector3.ZERO
+var _stream_end := Vector3.ZERO
+var _stream_tint := Color.WHITE
+var _pouring := false
+var _ribbon
 var weed_clumps: Array = []
 var _cook := {"on": false, "n": 0, "bread": false}
-var _ice := {"on": false, "fly": false, "caught": false, "t": 0.0, "c": Vector3.ZERO, "from": Vector3.ZERO}
+var _ice := {"on": false, "fly": false, "caught": false, "t": 0.0, "from": Vector3.ZERO}
+# ep1-08
 var mirror: Node3D
 var paper: Node3D
 var spare_hat: Node3D
@@ -173,7 +146,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		# These props are unparented between appearances. The actor frees
 		# anything it still carries, the stage owns the rest.
-		for prop in [trunk_ride, paper, spare_hat]:
+		for prop in [paper, spare_hat]:
 			if is_instance_valid(prop) and prop.get_parent() == null:
 				prop.free()
 
@@ -185,7 +158,7 @@ func mat(id: String) -> Material:
 		return _mats[id]
 	var m: Material
 	match id:
-		"flame", "flame2", "ice", "steam", "smoke", "rain", "hail", "mirror", "cloud":
+		"flame", "flame2", "ice", "steam", "smoke", "mirror":
 			var s := StandardMaterial3D.new()
 			s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -204,30 +177,18 @@ func mat(id: String) -> Material:
 					s.albedo_color = Color(1, 1, 1, 0.35)
 				"smoke":
 					s.albedo_color = Color(0.45, 0.43, 0.42, 0.45)
-				"rain":
-					s.albedo_color = Color(0.75, 0.85, 1.0, 0.55)
-				"hail":
-					s.albedo_color = Color(0.95, 0.98, 1.0, 0.95)
 				"mirror":
 					s.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 					s.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 					s.albedo_color = Color(0.78, 0.84, 0.9)
 					s.metallic = 0.9
 					s.roughness = 0.06
-				"cloud":
-					s.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-					s.albedo_color = Color(0.86, 0.88, 0.92, 0.92)
-					s.roughness = 1.0
 			m = s
-		"leaves": m = Look.toon(Color("a8662e"), {"surface": "leaf"})
-		"leaves2": m = Look.toon(Color("c9923a"), {"surface": "leaf"})
 		"ash": m = Look.toon(Color("4b4542"), {"surface": "stone"})
 		"snow": m = Look.toon(Color("f3f6fa"), {"surface": "plaster"})
 		"hat": m = Look.toon(Color("2f2b3d"), {"surface": "cloth"})
 		"purse": m = Look.toon(Color("8d5a3a"), {"surface": "cloth"})
 		"blossom": m = Look.toon(Color("f2c4d0"), {"surface": "petal"})
-		"crown": m = Look.toon(Color("6f9a46"), {"surface": "leaf"})
-		"trunkbox": m = Look.toon(Color("6e3b2c"), {"surface": "wood"})
 		"bread": m = Look.toon(Color("d39a55"), {"surface": "cloth"})
 		"soil": m = Look.toon(Color("4b3526"), {"surface": "stone"})
 		_:
@@ -327,54 +288,60 @@ func reset(id: String, _restore := false) -> void:
 		bowl.visible = HEARTH.has(id) or COOK.has(id)
 		_bowl_lit = 1.0 if id in ["c_e1_hearth", "c_e1_weeds", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4",
 				"c_e1_theory5", "c_e1_theory6"] \
-			else (0.35 if WINTER.has(id) else 0.0)
+			else (0.35 if id == "c_e1_eave" else 0.0)
 	if kettle:
+		_end_stream()
+		var spells = G.sys("spells")
+		if spells:
+			if id in ["c_e1_kettle","c_e1_stove"] or id.begins_with("c_e1_theory"):
+				spells.prop_cast = _direct
+			elif spells.prop_cast == _direct:
+				spells.prop_cast = Callable()
 		kettle.visible = COOK.has(id)
-		for st in kettle_steam:
-			(st.node as Node3D).visible = id == "c_e1_weeds"
+		steam.visible = id == "c_e1_weeds"
+		water.visible = id in ["c_e1_stove", "c_e1_weeds"]
+		_close_lid = 0.0
+		_cover(1.0 if id in ["c_e1_cook","c_e1_kettle"] else 0.0)
+		if salad:
+			salad.hide()
+		if id in ["c_e1_kettle", "c_e1_stove", "c_e1_weeds"]:
+			_serve(B.lget("ep1_breakfast") == "weeds")
+		if not COOK.has(id) or _restore:
+			end_nap()
 	for w in weed_clumps:
 		(w as Node3D).visible = id == "c_e1_cook"
 	_cook.on = false
+	tricks.stop()
+	pair.clear()
 	_ice.on = false
 	_ice.fly = false
+	if not winter_set and WINTER.has(id):
+		_build_winter()
 	if winter_set:
-		winter_set.visible = WINTER.has(id)
-		ember.visible = id == "c_e1_theory3"
-		_smoke_up = false
-		for s in smoke:
-			(s.node as Node3D).visible = id == "c_e1_theory4"
-		for st in cup_steam:
-			(st.node as Node3D).visible = id in ["c_e1_theory3", "c_e1_theory4", "c_e1_theory5", "c_e1_theory6"]
-		_icicle.fall = false
-		var down := id in ["c_e1_theory6", "c_e1_eave"]
-		icicle.position.y = (_icicle.floor + ICICLE_LEN - 0.3) if down else float(_icicle.y0)
-		icicle.rotation = Vector3(0, 0, 0.18) if down else Vector3.ZERO
-		seat_snow.visible = id != "c_e1_eave"
-		_eave_reset()
+		winter_set.stage(id,WINTER.has(id))
+		roof.reset(id == Roof.STEP)
 	if spring_set:
 		spring_set.visible = id == "c_e1_spring"
-	if rain:
-		rain.visible = false
-		_rain.on = false
-		_set_wet(0.0)
-	if ring_set:
-		ring_set.visible = id == "c_e1_autumn"
-		_leaves.on = false
-		_pile_reset()
-	_rake.on = false
-	for d in drifts:
-		(d.node as Node3D).visible = false
+		for stump in spring_set.get_children():
+			stump.collision_layer = 1 if spring_set.visible else 0
+	dry_out()
+	if autumn:
+		autumn.reset(id == Autumn.STEP)
 	if ice_fly:
 		ice_fly.visible = false
 	if crown:
 		crown.visible = false
 		_crown.on = false
 		_crown.head = false
-	for f in fireballs:
-		(f as Node3D).visible = false
-	_fire_t = -1.0
-	_ride(id in ["c_e1_turn", "c_e1_glade"])
-	_fly.on = false
+	fire_stop()
+	if luggage:
+		luggage.reset(id, _restore)
+	if goodbye:
+		goodbye.reset(id == "c_e1_glade")
+	if _cap.on and (id != "c_e1_packing" or _restore):
+		var ui = G.sys("ui")
+		if ui:
+			ui.coach({}, &"walk")
 	_cap.on = id in LEADS
 	_cap.n = -1
 	_cap.t = 0.0
@@ -390,11 +357,8 @@ func reset(id: String, _restore := false) -> void:
 	_turn.on = false
 	_theory_shown = false
 	_road_set(id)
+	_taunt_i = 0
 	_taunt_t = 1.5
-	# the butterflies of ep1-03 come back for the parting
-	if id == "c_e1_glade" and PR.cloud:
-		PR.cloud.visible = true
-		PR.set_cloud(_at("c_e1_liftFlowers", 0.7), false)   # over the clover patch (the K2 prop)
 
 
 func _build() -> void:
@@ -404,10 +368,10 @@ func _build() -> void:
 	_build_storm_bits()
 	_build_bowl()
 	_build_spring()
-	_build_rain()
-	_build_ring()
-	_build_winter()
-	_build_ride()
+	autumn = Autumn.new(B)
+	add_child(autumn)
+	luggage = Luggage.new(self)
+	goodbye = Goodbye.new(B)
 	_build_home()
 	_build_cook()
 	_build_road()
@@ -416,29 +380,10 @@ func _build() -> void:
 # ---- ep1-05: the ice butterfly, the crown of weeds, the fireballs; the fire bowl -------------------------------------------
 
 func _build_storm_bits() -> void:
-	ice_fly = Node3D.new()
-	add_child(ice_fly)
-	for s in [-1.0, 1.0]:
-		var w := Node3D.new()
-		ice_fly.add_child(w)
-		var q: MeshInstance3D = PR.quad(w, Vector2(0.16, 0.12), "wing2", Vector3(s * 0.08, 0, 0), Vector3(-PI / 2.0, 0, 0))
-		q.material_override = mat("ice")
-	_mi(ice_fly, _sphere(0.015), "ice", Vector3.ZERO, Vector3(1, 1, 4))
-	ice_fly.visible = false
-	crown = Node3D.new()
-	add_child(crown)
-	for i in 12:
-		var a := i * TAU / 12.0
-		_mi(crown, _sphere(0.035), "crown", Vector3(cos(a) * 0.13, 0.0, sin(a) * 0.13), Vector3(1.4, 0.8, 1.0))
-	for i in 3:
-		var a := 0.4 + i * 2.1
-		_mi(crown, _sphere(0.02), "yellow", Vector3(cos(a) * 0.13, 0.03, sin(a) * 0.13))
-	crown.visible = false
+	ice_fly = Craft.new().butterfly(self)
+	crown = Craft.new().wreath(self)
 	for i in 2:
-		var f := _mi(self, _sphere(0.08), "flame", Vector3.ZERO)
-		_mi(f, _sphere(0.05), "flame2", Vector3.ZERO)
-		f.visible = false
-		fireballs.append(f)
+		fireballs.append(Craft.new().ember(self))
 
 
 func _build_bowl() -> void:
@@ -446,13 +391,9 @@ func _build_bowl() -> void:
 	add_child(bowl)
 	var at := _at("c_e1_markBowl")
 	bowl.position = at
-	# a shallow stone bowl on three stones, logs in it
-	for i in 3:
-		var a := i * TAU / 3.0
-		_box(bowl, Vector3(0.16, 0.14, 0.16), "stone", Vector3(cos(a) * 0.22, 0.07, sin(a) * 0.22))
-	_cyl(bowl, 0.34, 0.22, 0.14, "stone", Vector3(0, 0.2, 0), 12)
-	for i in 3:
-		_box(bowl, Vector3(0.36, 0.06, 0.06), "dark", Vector3(0, 0.3, 0), Vector3(0, i * 1.05, 0.2))
+	var ring := Kitchen.new()
+	ring.hearth()
+	ring.put(bowl,"AshPit")
 	# the fire on the logs: ~.42 m tongues, a thin smoke, embers, its light (the porch's dusk and winter evenings)
 	bowl_fire = Hearth.new({"size": 0.42, "light": 0.45, "range": 8.0, "ground": 0.33, "embers": 3, "smoke": 0.8})
 	bowl_fire.position = Vector3(0, 0.33, 0)
@@ -491,41 +432,46 @@ func ice_task(ok: Callable) -> bool:
 		return false
 	var from = C.pos_of("fran") if C else null
 	_ice.t = 0.0
-	_ice.c = p.pos + Vector3(0, 1.3, 0)
-	_ice.from = (from as Vector3) + Vector3(0, 1.3, 0) if from is Vector3 else _ice.c
+	tricks.start(p)
+	_ice.from = (from as Vector3) + Vector3(0, 1.3, 0) if from is Vector3 else p.pos+Vector3.UP
 	_ice.fly = true
 	_ice.caught = false
 	ice_fly.visible = true
-	await B.say("c_e1_iceFly", {"keep_cam": true})
+	_ice_tick(0.0)
+	var view := Tricks.pupil(p,true)
+	await B.say("c_e1_iceFly",Tricks.frame(view))
 	if not ok.call():
 		_ice.fly = false
 		ice_fly.visible = false
 		return false
-	if p.has_method("set_control"):
-		p.set_control(true)
-	p.lock_t = 0.0          # her hands free: she may reach for it
+	var camera = G.sys("camera")
+	if camera and not view.is_empty():
+		camera.glance(view,view.aim,ICE_CATCH+0.29)
+	p.set_control(true)
 	_ice.on = true
 	var catch_it := func(): _ice.caught = true
 	var h = B.hot(func(): return ice_fly.global_position if _ice.on else null, "story.prompt.c_e1_catch", catch_it, 2.4)
 	B.task_card("story.ep1.task.ice")
 	var t := 0.0
-	while t < ICE_CATCH and not bool(_ice.caught) and is_inside_tree():
-		if not ok.call():
+	while t < ICE_CATCH and not bool(_ice.caught) and ok.call():
+		var dt: float = await B.stepped
+		if dt < 0.0:
 			break
-		t += get_process_delta_time()
-		await get_tree().process_frame
+		t += dt
 	_ice.on = false
 	_ice.fly = false
 	if h and h.has_method("remove"):
 		h.remove()
 	B._hot.erase(h)
 	B.coach({})
-	if bool(_ice.caught):
-		p.play_action("cast_raise")
-		var yaw: float = float(p.get("yaw")) if p.get("yaw") != null else 0.0
-		ice_fly.position = p.pos + Vector3(0, 1.15, 0.25).rotated(Vector3.UP, yaw)
-		await B.wait(0.5)
-	B.burst(ice_fly.position, Color("cfefff"), 0.35)
+	if ok.call() and _ice.caught:
+		await tricks.catch_in_hand(B,ice_fly,p,ok)
+	if ok.call():
+		var combat = G.sys("combat")
+		if combat:
+			combat.fx.starburst(ice_fly.global_position,{"color":Color("ace8ff"),"radius":0.21,"dur":0.26})
+		if camera:
+			camera.end_glance()
 	ice_fly.visible = false
 	return bool(_ice.caught)
 
@@ -534,51 +480,69 @@ func _ice_tick(dt: float) -> void:
 	if not bool(_ice.fly) or ice_fly == null:
 		return
 	_ice.t = float(_ice.t) + dt
-	var t: float = _ice.t
-	var a := t * 2.6
-	var to: Vector3 = (_ice.c as Vector3) + Vector3(cos(a) * 0.9, sin(t * 2.2) * 0.2, sin(a) * 0.9)
-	if t < 0.6:
-		to = (_ice.from as Vector3).lerp(to, t / 0.6)
-	ice_fly.position = to
-	ice_fly.rotation.y = -a
-	var flap := sin(t * 16.0)
-	(ice_fly.get_child(0) as Node3D).rotation.z = flap
-	(ice_fly.get_child(1) as Node3D).rotation.z = -flap
+	tricks.flutter(_ice.from,_ice.t,ice_fly)
 
 
 # ---- ep1-05 the next morning: breakfast her way, the kettle on the fire bowl -------------------------------------------------
 
 func _build_cook() -> void:
 	kettle = Node3D.new()
-	add_child(kettle)
-	kettle.position = B.place("c_e1_markKettle")
-	_cyl(kettle, 0.1, 0.13, 0.16, "iron", Vector3(0, 0.08, 0), 12)
-	_cyl(kettle, 0.05, 0.1, 0.04, "iron", Vector3(0, 0.18, 0), 12)
-	_box(kettle, Vector3(0.03, 0.03, 0.14), "iron", Vector3(0, 0.12, 0.15), Vector3(-0.6, 0, 0))
-	_box(kettle, Vector3(0.18, 0.02, 0.02), "dark", Vector3(0, 0.27, 0))
-	for i in 3:
-		var st := _mi(kettle, _sphere(0.045), "steam", Vector3(0, 0.2, 0.22))
-		kettle_steam.append({"node": st, "ph": i / 3.0})
-	kettle.visible = false
-	# three clumps of the bitter weed Fran served on her first morning, by the meadow edge
+	kettle.name = "MorningKettle"
+	bowl.add_child(kettle)
+	var stand := Kitchen.new()
+	stand.trivet()
+	stand.put(kettle, "IronFeet")
+	var body := Kitchen.new()
+	body.pot_body()
+	var pot := body.put(kettle, "BlackenedCopper")
+	pot.position = Vector3.UP*Kitchen.STAND
+	pot.rotation.y = 0.9
+	var cap := Kitchen.new()
+	cap.cap()
+	lid = cap.put(pot, "Cap")
+	var surface := Kitchen.new()
+	surface.lathe(Vector3.ZERO,[Vector2(0.074,0.0), Vector2(0.0002,0.0)], Color("78d0ed"),24,Kitchen.BRASS)
+	water = surface.put(pot,"Water")
+	water.position.y = 0.18
+	var curls := Kitchen.new()
+	curls.curls()
+	var vapor := ShaderMaterial.new()
+	vapor.shader = Vapor
+	steam = curls.put(pot, "Steam", vapor)
+	steam.position = Kitchen.LIP
+	steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	steam.extra_cull_margin = 0.15
+	kettle.hide()
 	var c := _at("c_e1_weedPatch")
-	for o in WEEDS:
-		var w := Node3D.new()
-		var x: float = c.x + o.x
-		var z: float = c.z + o.y
+	for i in WEEDS.size():
+		var plants := Kitchen.new()
+		plants.greens(i)
+		var w := plants.put(self, "BitterGreen%d" % i)
+		var x: float = c.x + WEEDS[i].x
+		var z: float = c.z + WEEDS[i].y
 		w.position = Vector3(x, _ground(x, z), z)
-		add_child(w)
-		# tall enough to stand out of the meadow grass: a rosette of blades and three pale flower heads on stalks
-		for k in 7:
-			var a: float = k * TAU / 7.0 + float(o.x)
-			var hk := 0.55 + (k % 3) * 0.07
-			var blade := _mi(w, _cone(0.06, hk), "green2" if k % 2 else "leafdark", Vector3(cos(a) * 0.09, hk * 0.5, sin(a) * 0.09))
-			blade.rotation = Vector3(sin(a) * 0.3, 0, cos(a) * 0.3)
-		for k in 3:
-			var a: float = k * TAU / 3.0 + 0.4
-			_mi(w, _sphere(0.055), "white", Vector3(cos(a) * 0.08, 0.74 + k * 0.04, sin(a) * 0.08))
-		w.visible = false
+		w.hide()
 		weed_clumps.append(w)
+
+
+func _serve(gathered: bool) -> void:
+	var table = PR.breakfast
+	if not table:
+		return
+	if not salad:
+		var plate := Kitchen.new()
+		plate.plate()
+		salad = plate.put(table.root, "DewSalad")
+	salad.visible = gathered
+	table.dishes.visible = not gathered
+
+
+func _cover(amount: float) -> void:
+	# Pivot the back lip around the hinge. The inside of the pot is
+	# visible while aiming water and the cover settles before boiling.
+	var turn := -amount * 1.16
+	lid.rotation.x = turn
+	lid.position = Vector3(0,0.189,-0.081) + Vector3.BACK.rotated(Vector3.RIGHT,turn)*0.081
 
 
 func weed_pos(i: int) -> Vector3:
@@ -624,19 +588,110 @@ func cook_task(ok: Callable) -> bool:
 	if not ok.call():
 		return false
 	B.lset("ep1_breakfast", "bread" if bool(_cook.bread) else "weeds")
+	_serve(not bool(_cook.bread))
 	return true
 
 
-func _cook_tick() -> void:
+## Household magic uses the same range, angular tolerance and widening
+## as the quest. Give just the matching, unobstructed cast a local effect.
+## No elemental field or secondary reaction should cover a nearby face.
+func _direct(c: Dictionary) -> Dictionary:
+	if key.begins_with("c_e1_theory") and S.current_id() == key and winter_set:
+		return winter_set.direct(c)
+	if not kettle or not kettle.is_visible_in_tree() or c.form != "small" \
+			or key not in ["c_e1_kettle","c_e1_stove"] or S.current_id() != key:
+		return {}
+	var kit = S.layer.kit
+	if not kit or not kit.aims_at_mark(c.id, c.origin, c.dir, c.get("reticle", false)):
+		return {}
+	var filling := key == "c_e1_kettle"
+	var center := bowl.global_position
+	var focus := center + Vector3.UP*(Kitchen.STAND + 0.178 if filling else 0.316)
+	var player = _P()
+	if not player or not player.ray(c.origin,focus,true).is_empty():
+		return {}
+	var sp = c.S
+	sp.sfx("cast_water" if filling else "cast_fire", c.origin, 0.67)
+	_stream_start = c.origin
+	_stream_end = focus
+	_stream = 0.0
+	_pouring = filling
+	_stream_tint = Color("57cfed") if filling else Color("ff9840")
+	var fx = G.sys("fx")
+	if fx:
+		if _ribbon:
+			_ribbon.stop()
+		_ribbon = fx.trail({"pos":c.origin, "color":_stream_tint, "width":0.067 if filling else 0.041,
+			"life":0.166,"intensity":1.1})
+	var eye := center + (Vector3(0.82,1.254,-0.87) if filling else Vector3(0.98,0.708,-1.16))
+	var shot := {"eye":eye,"aim":center + Vector3.UP*(0.62 if filling else 0.49),
+		"fov":31.0 if filling else 38.0,"object_only":true}
+	return {"prop_shot":shot}
+
+
+func _stream_tick(dt: float) -> void:
+	if _stream < 0.0:
+		return
+	var last := _stream
+	_stream = minf(1.0, _stream + dt / (0.25 if _pouring else 0.188))
+	if _ribbon:
+		# Sample at fixed spatial intervals even with a long mobile frame.
+		var n := maxi(1, ceili((_stream-last)*24.0))
+		for i in n:
+			var u := lerpf(last, _stream, (i+1.0)/n)
+			_ribbon.push(_stream_start.lerp(_stream_end,u) + Vector3.UP*(u*(1.0-u)*0.78))
+	if _stream >= 1.0:
+		var sp = G.sys("spells")
+		if sp:
+			sp.burst("hit_water" if _pouring else "embers", _stream_end, {"scale":0.21 if _pouring else 0.26,
+				"normal":Vector3.UP,"dir":Vector3.UP,"grounded":false})
+			sp.flash(_stream_end,_stream_tint,2.1,0.21,1.26)
+			sp.sfx("splash" if _pouring else "cast_fire_2", _stream_end,0.37,1.24)
+		if _pouring:
+			water.show()
+		else:
+			_bowl_lit = 1.0
+			steam.show()
+		_end_stream()
+
+
+func _end_stream() -> void:
+	if _ribbon:
+		_ribbon.stop()
+		_ribbon = null
+	_stream = -1.0
+
+
+func _cook_tick(dt: float) -> void:
 	if kettle == null or not kettle.visible:
 		return
-	for st in kettle_steam:
-		var n: Node3D = st.node
-		if not n.visible:
-			continue
-		var ph := fmod(_t * 0.6 + float(st.ph), 1.0)
-		n.position = Vector3(sin(ph * 5.0) * 0.03, 0.22 + ph * 0.4, 0.22 + ph * 0.08)
-		n.scale = Vector3.ONE * (0.6 + ph * 1.1)
+	_stream_tick(dt)
+	if _close_lid > 0.0:
+		_close_lid = maxf(_close_lid-dt,0.0)
+		_cover(smoothstep(0.0,0.45,_close_lid))
+	if steam.visible:
+		steam.material_override.set_shader_parameter("elapsed", _t)
+
+
+func end_nap() -> void:
+	if is_instance_valid(_sleepy):
+		_sleepy.doze = 0.0
+	_sleepy = null
+
+
+func _resting(dt: float) -> void:
+	var resting := key in ["c_e1_cook", "c_e1_kettle", "c_e1_stove"] or (winter_set != null and winter_set.dozing)
+	if not resting and not is_instance_valid(_sleepy):
+		return
+	var teacher = _C().actor("fran")
+	var pose = teacher.pose if teacher else null
+	if pose != _sleepy:
+		end_nap()
+		_sleepy = pose
+	if _sleepy:
+		_sleepy.doze = move_toward(_sleepy.doze, 1.0 if resting else 0.0, dt*2.9)
+		if not resting and _sleepy.doze <= 0.0:
+			_sleepy = null
 
 
 ## The crown of weeds: Fran sends it on a breeze to where she stands now; she may step away (dodged) or not (worn).
@@ -652,6 +707,7 @@ func crown_task(ok: Callable) -> String:
 	var from = C.pos_of("fran") if C else null
 	_crown.from = (from as Vector3 if from is Vector3 else p.pos + Vector3(2, 0, 0)) + Vector3(0, 1.4, 0)
 	_crown.to = p.pos + Vector3(0, 1.62, 0)
+	_crown.floor = Vector3(p.pos.x,_ground(p.pos.x,p.pos.z)+0.04,p.pos.z)
 	_crown.t = 0.0
 	_crown.on = true
 	_crown.head = false
@@ -659,11 +715,11 @@ func crown_task(ok: Callable) -> String:
 	B.task_card("story.ep1.task.crown")
 	if C:
 		C.gesture("fran", "cast_raise")
-	var res: String = await crowned
+	while _crown.on and ok.call():
+		if await B.stepped < 0:
+			break
 	B.coach({})
-	if not ok.call():
-		return res
-	return res
+	return "worn" if _crown.head else "dodged"
 
 
 func _crown_tick(dt: float) -> void:
@@ -676,6 +732,16 @@ func _crown_tick(dt: float) -> void:
 	var k: float = clampf(float(_crown.t) / CROWN_FLIGHT, 0.0, 1.0)
 	var pos: Vector3 = (_crown.from as Vector3).lerp(_crown.to, k)
 	pos.y += sin(k * PI) * 1.4
+	# Ease toward a moving head without changing the original dodge test.
+	if k > 0.78 and k < 1.0:
+		var player = _P()
+		if player and player.actor is Actor:
+			var gap: Vector3 = (player.pos - _crown.to).slide(Vector3.UP)
+			var follow := 1.0-smoothstep(CROWN_DODGE-0.42,CROWN_DODGE,gap.length())
+			var arc := Vector3.UP*(pos.y-float(_crown.to.y))
+			var head: Vector3 = player.actor.bone_pos("head") + Vector3.UP*0.163
+			var ground: Vector3 = _crown.floor
+			pos = pos.lerp(ground.lerp(head,follow)+arc,smoothstep(0.78,1.0,k))
 	crown.position = pos
 	crown.rotation.y = _crown.t * 2.5
 	if k < 1.0:
@@ -685,12 +751,11 @@ func _crown_tick(dt: float) -> void:
 	var d := Vector2(p.pos.x - _crown.to.x, p.pos.z - _crown.to.z).length() if p else 9.0
 	if d < CROWN_DODGE:
 		_crown.head = true
+		_crown_on_head()
 		B.lset("ep1_crown", "worn")
-		crowned.emit("worn")
 	else:
-		crown.position = Vector3(_crown.to.x, _ground(_crown.to.x, _crown.to.z) + 0.04, _crown.to.z)
+		crown.position = _crown.floor
 		B.lset("ep1_crown", "dodged")
-		crowned.emit("dodged")
 
 
 func _crown_on_head() -> void:
@@ -703,8 +768,7 @@ func _crown_on_head() -> void:
 	if b < 0:
 		return
 	var xf: Transform3D = sk.global_transform * sk.get_bone_global_pose(b)
-	crown.global_position = xf.origin + Vector3(0, 0.2, 0)
-	crown.rotation = Vector3(0, xf.basis.get_euler().y, 0)
+	crown.global_transform = Transform3D(xf.basis.orthonormalized() * Basis(Vector3.RIGHT,0.088),xf * Vector3(0,0.163,-0.009))
 
 
 ## She takes the crown off and lays it on the grass.
@@ -717,24 +781,62 @@ func crown_off() -> void:
 
 
 ## Fran juggles two little fireballs, and one pops over her head.
-func fireball_show(sec := 2.0) -> void:
+func fireball_show() -> Dictionary:
 	var C = _C()
-	var at = C.pos_of("fran") if C else null
-	if not (at is Vector3):
+	var performer = C.actor("fran") if C else null
+	if not performer is Actor:
+		return {}
+	_fire_t = 0.0
+	_fire_tick(0.0)
+	return Tricks.shot(performer,Vector3(0,1.261,0.212),Vector3(-0.707,0.083,1.936),40.0)
+
+
+func _fire_tick(dt: float) -> void:
+	if _fire_t < 0.0:
 		return
-	var base: Vector3 = at + Vector3(0, 1.45, 0)
+	var C = _C()
+	var performer = C.actor("fran") if C else null
+	_fire_t += dt
+	if _fire_t >= 2.43 or not performer is Actor or not performer.skeleton:
+		fire_stop()
+		return
+	var sk: Skeleton3D = performer.skeleton
+	for i in 2:
+		var age := _fire_t - 0.248 - 0.36*i
+		var cycle := maxf(age,0.0)/0.745
+		var u := fposmod(cycle,1.0)
+		var ph := TAU*cycle
+		var retreat := smoothstep(1.71,1.89,_fire_t) * (1.0-smoothstep(1.94,2.18,_fire_t))
+		var weight := smoothstep(0.0,0.235,_fire_t-0.14*i)*(1.0-smoothstep(1.975,2.41,_fire_t))
+		var p := tricks.toss(performer,Tricks.SIDES[i],ph,sin(ph),retreat if i == 0 else 0.0,weight)
+		var f: Node3D = fireballs[i]
+		var finish := 2.16 if i == 0 else 2.08
+		if age < -0.07 or _fire_t >= finish:
+			if f.visible and i == 0:
+				B.sfx("hit_fire")
+				var combat = G.sys("combat")
+				if combat:
+					combat.fx.starburst(f.global_position,{"color":Color("ffbb55"),"radius":0.48,"dur":0.24})
+			f.visible = false
+			continue
+		p.y += 0.095 + 1.88*u*(1.0-u)
+		p.z += 0.051*sin(PI*u)
+		if i == 0:
+			p += Vector3(-0.15,0.26,0.025)*smoothstep(1.74,2.13,_fire_t)
+		f.global_position = sk.to_global(p)
+		f.visible = true
+		f.rotation.y = 2.31*ph
+		var size := smoothstep(-0.07,0.08,age)
+		if i == 1:
+			size *= 1.0-smoothstep(1.84,finish,_fire_t)
+		f.scale = Vector3(1.0,1.11+0.18*sin(ph*3.1),1.0)*maxf(size,0.016)
+
+
+func fire_stop() -> void:
+	tricks.end_toss()
+	_fire_t = -1.0
 	for f in fireballs:
-		(f as Node3D).visible = true
-	var t := 0.0
-	while t < sec and is_inside_tree():
-		t += get_process_delta_time()
-		for i in fireballs.size():
-			var ph := t * 6.0 + i * PI
-			(fireballs[i] as Node3D).position = base + Vector3(cos(ph) * 0.22, absf(sin(ph)) * 0.55, 0.15)
-		await get_tree().process_frame
-	B.burst(base + Vector3(0, 0.6, 0), Color("ff9a3c"), 0.45)
-	for f in fireballs:
-		(f as Node3D).visible = false
+		f.visible = false
 
 
 # ---- ep1-06 spring: two stumps (the bottles on them are the kit's K2 props) --------------------------------------------------------------------------
@@ -742,16 +844,9 @@ func fireball_show(sec := 2.0) -> void:
 func _build_spring() -> void:
 	spring_set = Node3D.new()
 	add_child(spring_set)
-	for id in ["c_e1_stumpA", "c_e1_stumpB"]:
-		var at := _at(id)
-		var stump := Node3D.new()
-		stump.position = at
-		spring_set.add_child(stump)
-		_cyl(stump, 0.3, 0.36, 0.5, "wood", Vector3(0, 0.25, 0), 12)
-		_cyl(stump, 0.29, 0.29, 0.02, "pale", Vector3(0, 0.505, 0), 12)
-		for i in 5:
-			var a := i * 1.3
-			_mi(stump, _sphere(0.035), "blossom", Vector3(cos(a) * 0.36, 0.03, sin(a) * 0.4), Vector3(1, 0.4, 1))
+	for i in 2:
+		var at := _at("c_e1_stumpA" if i == 0 else "c_e1_stumpB")
+		preload("res://systems/story/client/lesson_birch.gd").new().place(spring_set, at, _ground, i)
 	spring_set.visible = false
 
 
@@ -759,12 +854,26 @@ func _build_spring() -> void:
 func bottle_top(i: int) -> Vector3:
 	var KP = B.kit_props()
 	var c: Vector3 = KP.center(BOTTLES[i]) if KP else Vector3.INF
-	return c if c != Vector3.INF else _at("c_e1_stumpA" if i == 0 else "c_e1_stumpB", 0.66)
+	return c if c != Vector3.INF else _at("c_e1_stumpA" if i == 0 else "c_e1_stumpB", 0.94)
 
 
 func _bottle(i: int):
 	var KP = B.kit_props()
 	return KP.precise(BOTTLES[i]) if KP else null
+
+
+func other_bottle(id: String):
+	return _bottle(1-BOTTLES.find(id)) if BOTTLES.has(id) else null
+
+
+## Put the second stump over the shoulder of the selected bottle.
+## Start the camera sweep clear of the glass, above the rim of the wood.
+func bottle_view(i: int) -> Dictionary:
+	var at := bottle_top(i)
+	var back := (at - bottle_top(1-i)).normalized()
+	var eye := at + back * 1.04 + Vector3(0, 0.29, -0.462)
+	var aim := at - Vector3.UP*0.055
+	return {"eye": eye, "aim": aim.move_toward(eye, 0.43), "fov": 32.0, "object_only": true}
 
 
 ## Spring: make her bottle rattle and stand (the kit's K2 verdict on each gust of her wind). The first fall brings
@@ -774,7 +883,6 @@ func bottle_task(ok: Callable) -> bool:
 	var on := func(kind: String, misses: int) -> bool:
 		st.gusts += 1
 		if kind == "strong":
-			B.sfx("ui_back")
 			st.fell += 1
 			if st.fell == 1:
 				await B.wait(0.6)
@@ -787,6 +895,7 @@ func bottle_task(ok: Callable) -> bool:
 				await B.say("c_e1_bottleWeak")
 			return false
 		B.lset("ep1_bottle", int(st.gusts))
+		S.save()
 		await B.wait(0.4)
 		return true
 	return await B.precise_task(ok, {"prop": BOTTLES[0], "task": "story.ep1.task.bottle", "hint": "c_e1_bottleHint",
@@ -795,18 +904,17 @@ func bottle_task(ok: Callable) -> bool:
 
 ## Fran's bottle, by Fran: a greeting, not a push (a good gust from where she stands).
 func _bottle_demo(ok: Callable) -> void:
-	var C = _C()
-	if C:
-		C.gesture("fran", "cast_wind")
-	await B.say("c_e1_bottleDemo", {"keep_cam": true})
-	if not ok.call():
-		return
-	var fr = C.pos_of("fran") if C else null
-	var pr = _bottle(1)
-	if pr:
-		pr.push(10.0, (bottle_top(1) - (fr as Vector3)) if fr is Vector3 else Vector3.FORWARD, "wind", 3.5)
-	B.burst(bottle_top(1), Color("d8f5e4"), 0.25)
-	await B.wait(1.4)
+	var perform := func(_who, act, _actor) -> bool:
+		if act != "show_bottle" or not ok.call():
+			return false
+		var C = _C()
+		var fr = C.pos_of("fran") if C else null
+		var pr = _bottle(1)
+		if pr:
+			pr.push(10.0, (bottle_top(1) - (fr as Vector3)) if fr is Vector3 else Vector3.FORWARD, "wind", 3.5)
+		B.burst(bottle_top(1), Color("d8f5e4"), 0.18)
+		return true
+	await B.say("c_e1_bottleDemo", {"insert": bottle_view(1), "insert_line": 1, "perform": perform})
 
 
 ## Spring, then from the broom: fly past and make Fran's bottle rattle as she goes (a pass: on the broom and moving at
@@ -830,7 +938,6 @@ func pass_task(ok: Callable) -> bool:
 				await B.say("c_e1_bottleWeak")
 			return false
 		if kind == "strong":
-			B.sfx("ui_back")
 			st.fell += 1
 			if st.fell == 1:
 				await B.say("c_e1_bottlePassFell")
@@ -852,27 +959,37 @@ func pass_task(ok: Callable) -> bool:
 
 # ---- ep1-06 summer: the rain cloud over the sheets ---------------------------------------------------------------------------
 
-func _build_rain() -> void:
-	rain = Node3D.new()
-	add_child(rain)
-	for i in 6:
-		var a := i * TAU / 6.0
-		var b := _mi(rain, _sphere(0.9 - (i % 3) * 0.15), "cloud", Vector3(cos(a) * 0.9, (i % 2) * 0.35, sin(a) * 0.7))
-		cloud_balls.append(b)
-	cloud_balls.append(_mi(rain, _sphere(1.0), "cloud", Vector3(0, 0.45, 0)))
-	_drop_n = int(36 * _density())
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.02, 0.38, 0.02)
-	mm.mesh = bm
-	mm.instance_count = _drop_n
-	drops = MultiMeshInstance3D.new()
-	drops.multimesh = mm
-	drops.material_override = mat("rain")
-	drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	rain.add_child(drops)
-	rain.visible = false
+## The shower exists only for this one lesson. The renderer never
+## changes the size of the precipitation field with the actor it follows.
+func dry_out() -> void:
+	if rain:
+		rain.clear()
+		_set_wet(0.0)
+	_rain.on = false
+	_line_t = -99.0
+
+
+func linen_view() -> Dictionary:
+	if not PR.line_set:
+		return {}
+	var line: Node3D = PR.line_set
+	return {"eye": line.to_global(Vector3(0.90, 2.10, 5.34)),
+		"aim": line.to_global(Vector3(0, 1.26, 0.0)), "fov": 43.0, "object_only": true}
+
+
+func rain_goal() -> String:
+	if _rain.hail > 0.0:
+		return G.t("story.ep1.rainIce")
+	if _rain.wet > 0.0:
+		return G.t("story.ep1.rainWet")
+	return G.t("story.ep1.rainLook")
+
+
+func _rain_progress(i: int) -> void:
+	var q = S.vars()
+	if q is Dictionary:
+		q[RAIN_SAVE] = i
+		S.save()
 
 
 func _set_wet(k: float) -> void:
@@ -889,9 +1006,14 @@ func rain_task(ok: Callable) -> bool:
 	var line := _line_center()
 	var misses := 0
 	var hinted := false
-	var first := true
-	var i := 0
-	B.task_card("story.ep1.task.rain", 0, 3)
+	if not rain:
+		rain = Shower.new()
+		add_child(rain)
+		rain.setup(clampi(int(57*_density()), 29, 85))
+	var record = S.vars()
+	var count = record.get(RAIN_SAVE, 0) if record is Dictionary else 0
+	var i := clampi(int(count),0,3) if count is int or count is float else 0
+	B.task_card("story.ep1.task.rain", i, 3)
 	while i < 3:
 		var off: Vector2 = CLOUD_FROM[i]
 		var home := line + Vector3(off.x, 3.2, off.y)
@@ -904,9 +1026,7 @@ func rain_task(ok: Callable) -> bool:
 		_rain.how = ""
 		_rain.i = i
 		_set_wet(0.0)
-		rain.visible = true
-		rain.scale = Vector3.ONE
-		rain.position = home
+		rain.enter(home, PR.line_set)
 		_rain.on = true
 		var C = _C()
 		if C:
@@ -914,21 +1034,26 @@ func rain_task(ok: Callable) -> bool:
 		while _rain.on:
 			await get_tree().process_frame
 			if not ok.call():
-				_rain.on = false
-				rain.visible = false
 				return false
-		rain.visible = false
+		if not ok.call():
+			return false
+		rain.finish()
 		if _rain.gone:
-			if first:
-				first = false
+			if i == 0:
 				B.lset("ep1_sheets", "hail" if _rain.how == "hail" else "pushed")
-				await B.say("c_e1_rainHail" if _rain.how == "hail" else "c_e1_rainWind")
 			i += 1
+			_rain_progress(i)
 			B.task_card("story.ep1.task.rain", i, 3)
+			if i == 1:
+				await B.say("c_e1_rainHail" if _rain.how == "hail" else "c_e1_rainWind")
+				if not ok.call():
+					return false
 			continue
 		# soaked: Fran laughs, dries them, the same cloud again
 		misses += 1
-		await B.say("c_e1_rainSoaked")
+		await B.say("c_e1_rainSoaked", {"insert": linen_view()})
+		if not ok.call():
+			return false
 		_set_wet(0.0)
 		if misses >= 3 and not hinted:
 			hinted = true
@@ -956,7 +1081,6 @@ func _rain_tick(dt: float) -> void:
 		pos += step
 		_rain.push = push - step
 	_rain.pos = pos
-	rain.position = pos
 	var flat := Vector2(pos.x - line.x, pos.z - line.z).length()
 	if flat > CLOUD_GONE:
 		_rain.gone = true
@@ -966,13 +1090,10 @@ func _rain_tick(dt: float) -> void:
 		return
 	if _rain.hail > 0.0:
 		_rain.hail -= dt
-		var k: float = clampf(float(_rain.hail) / CLOUD_HAIL, 0.0, 1.0)
-		rain.scale = Vector3.ONE * (0.45 + 0.55 * k)
 		if _rain.hail <= 0.0:
 			_rain.gone = true
 			_rain.how = "hail"
 			_rain.on = false
-			rain.scale = Vector3.ONE
 			B.burst(pos, Color("eef6ff"), 0.4)
 			return
 	# over the sheets: wet them (hail bounces off)
@@ -982,7 +1103,6 @@ func _rain_tick(dt: float) -> void:
 		_set_wet(_rain.wet)
 		if _rain.wet >= 1.0:
 			_rain.on = false
-	_drops_tick(over)
 
 
 func _over_line(pos: Vector3) -> bool:
@@ -990,27 +1110,6 @@ func _over_line(pos: Vector3) -> bool:
 		return false
 	var l: Vector3 = PR.line_set.to_local(Vector3(pos.x, PR.line_set.global_position.y, pos.z))
 	return absf(l.x) < 3.4 and absf(l.z) < 1.6
-
-
-func _drops_tick(_over: bool) -> void:
-	if drops == null:
-		return
-	var mm := drops.multimesh
-	var hail: bool = _rain.hail > 0.0
-	drops.material_override = mat("hail" if hail else "rain")
-	var fall := 3.6
-	for i in _drop_n:
-		var ph := fmod(_t * (2.4 if hail else 3.2) + i * 0.618, 1.0)
-		var a := i * 2.399
-		var r := 0.25 + fmod(i * 0.37, 1.0) * 1.3
-		var y := -0.4 - ph * fall
-		var x := cos(a) * r
-		var z := sin(a) * r
-		if hail and ph > 0.8:
-			y = -0.4 - 0.8 * fall + sin((ph - 0.8) * 15.0) * 0.25
-			x += (ph - 0.8) * 1.5
-		var bs := Basis.IDENTITY.scaled(Vector3(2.5, 0.25, 2.5)) if hail else Basis.IDENTITY
-		mm.set_instance_transform(i, Transform3D(bs, Vector3(x, y, z)))
 
 
 ## A cast of hers into the cloud: wind pushes it along the gust, ice turns its rain to hail, fire and water get a line.
@@ -1029,6 +1128,7 @@ func _rain_cast(p: Dictionary) -> void:
 			if d.length() < 0.05:
 				d = Vector3(c.x - from.x, 0, c.z - from.z)
 			_rain.push = (_rain.push as Vector3) + d.normalized() * CLOUD_PUSH
+			rain.gust(d.normalized())
 			B.burst(c, Color("d8f5e4"), 0.3)
 		"ice":
 			if _rain.hail <= 0.0:
@@ -1037,7 +1137,7 @@ func _rain_cast(p: Dictionary) -> void:
 		"fire":
 			_line_once("c_e1_rainFog")
 		"water":
-			rain.scale = Vector3.ONE * 1.25
+			rain.swell()
 			_line_once("c_e1_rainMore")
 
 
@@ -1049,688 +1149,30 @@ func _line_once(id: String) -> void:
 	_line_t = _t
 	B.say(id)
 
-
-# ---- ep1-06 autumn: the leaf fire in its stone ring ---------------------------------------------------------------------------
-
-func _build_ring() -> void:
-	ring_set = Node3D.new()
-	add_child(ring_set)
-	var at := _at("c_e1_ring")
-	ring_set.position = at
-	# granite field stones big enough to stand out of the meadow grass (a campsite fire ring), on bare trodden soil
-	for i in 12:
-		var a := i * TAU / 12.0 + (0.12 if i % 2 else 0.0)
-		_ball(ring_set, 0.25 + (i % 3) * 0.03, "stone", Vector3(cos(a) * RING_R, 0.16, sin(a) * RING_R), Vector3(1.3, 1.15, 1.0))
-	_cyl(ring_set, RING_R - 0.05, RING_R + 0.1, 0.1, "dark", Vector3(0, 0.05, 0), 16)
-	pile = Node3D.new()
-	ring_set.add_child(pile)
-	for i in 8:
-		var a := i * 0.8
-		_mi(pile, _sphere(0.4), "leaves" if i % 2 else "leaves2", Vector3(cos(a) * 0.34, 0.26 + (i % 3) * 0.1, sin(a) * 0.34),
-			Vector3(1.2, 0.7, 1.0))
-	# the leaf fire: ~1.1 m tongues off the heap, a heavier smoke (damp leaves), embers, its light
-	pile_fire = Hearth.new({"size": 1.1, "light": 0.8, "range": 14.0, "ground": 0.6, "smoke": 1.6, "spread": 0.3})
-	pile_fire.position = Vector3(0, 0.6, 0)
-	pile_fire.visible = false
-	ring_set.add_child(pile_fire)
-	ring_set.visible = false
-	for k in RAKE_FROM.size():
-		var d := Node3D.new()
-		add_child(d)
-		for i in 5:
-			var a := i * 1.3 + k
-			_mi(d, _sphere(0.3), "leaves" if (i + k) % 2 else "leaves2", Vector3(cos(a) * 0.28, 0.16 + (i % 2) * 0.08,
-				sin(a) * 0.28), Vector3(1.3, 0.75, 1.1))
-		d.visible = false
-		drifts.append({"node": d, "pos": Vector3.ZERO, "from": Vector3.ZERO, "to": Vector3.ZERO, "t": -1.0, "in": false})
-
-
-func _pile_reset() -> void:
-	if pile == null:
-		return
-	pile.visible = true
-	pile.scale = Vector3.ONE
-	_leaves.lit = false
-	_leaves.burn = 0.0
-	_leaves.sparks = 0
-	_leaves.spark_t = 0.0
-	_leaves.clear_t = 0.0
-	if pile_fire:
-		pile_fire.visible = false
-
-
-func ring_pos() -> Vector3:
-	return ring_set.global_position if ring_set else _at("c_e1_ring")
-
-
-## Gust the three drifts of leaves into the ring (the heap grows with each). A gust from RAKE_A … RAKE_B m carries the
-## drifts it reaches RAKE_PUSH m along the wind, and the ring's stones catch a drift blown across it; closer scatters it,
-## farther barely stirs it (misses; hint after three, a wider band bent toward the ring after five). → true when done.
-func rake_task(ok: Callable) -> bool:
-	var c := ring_pos()
-	for k in drifts.size():
-		var d: Dictionary = drifts[k]
-		var o: Vector2 = RAKE_FROM[k]
-		var q := Vector3(c.x + o.x, 0.0, c.z + o.y)
-		q.y = _ground(q.x, q.z)
-		d.pos = q
-		d.t = -1.0
-		d["in"] = false
-		(d.node as Node3D).global_position = q
-		(d.node as Node3D).visible = true
-	pile.visible = false
-	_rake.on = true
-	_rake.n = 0
-	_rake.misses = 0
-	var hinted := false
-	B.task_card("story.ep1.task.rake", 0, drifts.size())
-	while true:
-		await get_tree().process_frame
-		if not ok.call():
-			_rake.on = false
-			return false
-		if int(_rake.n) >= drifts.size():
-			break
-		if int(_rake.misses) >= 3 and not hinted:
-			hinted = true
-			await B.say("c_e1_rakeHint")
-			if ok.call():
-				B.task_card("story.ep1.task.rake", int(_rake.n), drifts.size())
-	_rake.on = false
-	await get_tree().create_timer(0.6, false).timeout
-	B.coach({})
-	return ok.call()
-
-
-func drift_pos(k: int):
-	var d: Dictionary = drifts[k]
-	return null if bool(d["in"]) or not (d.node as Node3D).visible else (d.node as Node3D).global_position
-
-
-func _rake_cast(p: Dictionary) -> void:
-	if not _rake.on or str(p.get("spell", "")) != "wind":
-		return
-	var from: Vector3 = p.get("pos", Vector3.ZERO)
-	var dir: Vector3 = p.get("dir", Vector3.FORWARD)
-	dir.y = 0.0
-	if dir.length() < 0.01:
-		return
-	dir = dir.normalized()
-	var c := ring_pos()
-	var wide: bool = int(_rake.misses) >= 5
-	var a: float = float(RAKE_WIDE[0]) if wide else RAKE_A
-	var b: float = float(RAKE_WIDE[1]) if wide else RAKE_B
-	var hit := ""
-	for d in drifts:
-		if bool(d["in"]) or float(d.t) >= 0.0:
-			continue
-		var v: Vector3 = (d.pos as Vector3) - from
-		v.y = 0.0
-		var along := v.dot(dir)
-		if along < 0.0 or along > 12.0 or (v - dir * along).length() > 1.0 + along * 0.15:
-			continue
-		var push := dir
-		if along < a:
-			# too close: the drift bursts and lands off to one side
-			push = (dir + Vector3(-dir.z, 0, dir.x) * (1.0 if fmod(_t, 2.0) < 1.0 else -1.0)).normalized()
-			hit = "strong" if hit != "ok" else hit
-			_drift_go(d, (d.pos as Vector3) + push * 1.6, c)
-			B.burst((d.pos as Vector3) + Vector3(0, 0.3, 0), Color("c9923a"), 0.25)
-			continue
-		if along > b:
-			hit = "weak" if hit == "" else hit
-			continue
-		if wide:
-			var to_ring := c - (d.pos as Vector3)
-			to_ring.y = 0.0
-			push = (dir + to_ring.normalized() * 0.8).normalized()
-		hit = "ok"
-		_drift_go(d, (d.pos as Vector3) + push * (3.4 if wide else RAKE_PUSH), c)
-	match hit:
-		"strong":
-			_rake.misses = int(_rake.misses) + 1
-			B.toast(G.t("story.ep1.scatter"))
-		"weak":
-			_rake.misses = int(_rake.misses) + 1
-			B.toast(G.t("story.ep1.weak"))
-
-
-## Send a drift along a gust: the ring's stones catch it if its path crosses the ring; never farther than RAKE_MAX out.
-func _drift_go(d: Dictionary, to: Vector3, c: Vector3) -> void:
-	var from: Vector3 = d.pos
-	var seg := to - from
-	seg.y = 0.0
-	var L := seg.length()
-	if L > 0.01:
-		var k := clampf((c - from).dot(seg) / (L * L), 0.0, 1.0)
-		var near := from + seg * k
-		if Vector2(near.x - c.x, near.z - c.z).length() < RING_R - 0.3:
-			to = near
-	var off := Vector2(to.x - c.x, to.z - c.z)
-	if off.length() > RAKE_MAX:
-		off = off.normalized() * RAKE_MAX
-		to = Vector3(c.x + off.x, 0.0, c.z + off.y)
-	to.y = _ground(to.x, to.z)
-	d.from = from
-	d.to = to
-	d.t = 0.0
-
-
-func _rake_tick(dt: float) -> void:
-	if not _rake.on:
-		return
-	var c := ring_pos()
-	for d in drifts:
-		if float(d.t) < 0.0:
-			continue
-		d.t = float(d.t) + dt / 0.6
-		var k := minf(1.0, float(d.t))
-		var q: Vector3 = (d.from as Vector3).lerp(d.to, k)
-		q.y = _ground(q.x, q.z) + sin(k * PI) * 0.35
-		(d.node as Node3D).global_position = q
-		(d.node as Node3D).rotation.y += dt * 4.0
-		if k < 1.0:
-			continue
-		d.t = -1.0
-		d.pos = d.to
-		if Vector2((d.pos as Vector3).x - c.x, (d.pos as Vector3).z - c.z).length() <= RING_R - 0.15:
-			d["in"] = true
-			(d.node as Node3D).visible = false
-			_rake.n = int(_rake.n) + 1
-			pile.visible = true
-			pile.scale = Vector3.ONE * (0.45 + 0.55 * float(_rake.n) / float(drifts.size()))
-			B.burst(c + Vector3(0, 0.4, 0), Color("c9923a"), 0.3)
-			B.task_card("story.ep1.task.rake", int(_rake.n), drifts.size())
-
-
-## Light the pile; it spits three sparks into the grass outside the ring (the world's grass fire); water or wind on them.
-## Grass burning past 6 m: Fran sweeps it out (a miss) and piles new leaves. Done: the pile burned down, nothing burning.
-func leaves_task(ok: Callable) -> bool:
-	var E = G.sys("elements")
-	var c := ring_pos()
-	if E and E.fire:
-		E.fire.wet(c.x, c.z, RING_R + 0.6, 900.0)   # bare ground in the ring and round its stones (a bolt at the pile splashes)
-	var misses := 0
-	var hinted := false
-	_leaves.on = true
-	_leaves.swept = false
-	_leaves.wide = false
-	_pile_reset()
-	B.task_card("story.ep1.task.leaves")
-	while true:
-		await get_tree().process_frame
-		if not ok.call():
-			_leaves.on = false
-			return false
-		if _leaves.swept:
-			_leaves.swept = false
-			misses += 1
-			_leaves.on = false
-			await B.say("c_e1_leavesFran")
-			if E and E.fire:
-				E.fire.extinguish(c.x, c.z, FIRE_WATCH + 4.0)
-			if misses >= 3 and not hinted:
-				hinted = true
-				await B.say("c_e1_leavesHint")
-			if misses >= 5:
-				_leaves.wide = true
-			if not ok.call():
-				return false
-			_pile_reset()
-			_leaves.on = true
-			B.task_card("story.ep1.task.leaves")
-			continue
-		if _leaves.lit and float(_leaves.burn) >= PILE_BURN and float(_leaves.clear_t) >= 2.0:
-			break
-	_leaves.on = false
-	B.coach({})
-	return true
-
-
-func _leaves_tick(dt: float) -> void:
-	if not _leaves.on:
-		return
-	var E = G.sys("elements")
-	var c := ring_pos()
-	if _leaves.lit:
-		_leaves.burn += dt
-		var k: float = clampf(1.0 - float(_leaves.burn) / PILE_BURN, 0.0, 1.0)
-		pile.scale = Vector3(1.0, 0.25 + 0.75 * k, 1.0)
-		pile_fire.visible = k > 0.02
-		pile_fire.heat = 0.25 + 0.85 * k
-		pile_fire.position.y = 0.2 + 0.4 * pile.scale.y   # on the heap as it sinks (its firelight stays on the ground)
-		pile_fire.ground = pile_fire.position.y
-		if k <= 0.0:
-			pile.visible = false
-		# sparks: three (one after five misses), at 1.5 s, 4 s, 6.5 s
-		var due := [1.5, 4.0, 6.5]
-		var n_max := 1 if _leaves.wide else 3
-		if int(_leaves.sparks) < n_max and float(_leaves.burn) >= float(due[int(_leaves.sparks)]) and E and E.fire:
-			var a := 0.7 + int(_leaves.sparks) * 2.2
-			var at := c + Vector3(cos(a), 0, sin(a)) * SPARK_R
-			E.fire.ignite(at.x, at.z, 0.6, 0.55)
-			B.burst(at + Vector3(0, 0.3, 0), Color("ffb060"), 0.25)
-			if int(_leaves.sparks) == 0:
-				_line_once("c_e1_leavesSpark")
-			_leaves.sparks += 1
-	_leaves.check_t -= dt
-	if _leaves.check_t > 0.0 or E == null or E.fire == null:
-		return
-	_leaves.check_t = 0.4
-	var far := 0.0
-	var any := false
-	for cell in E.fire.cells.values():
-		var d := Vector2(float(cell.x) - c.x, float(cell.z) - c.z).length()
-		if d < RING_R + 0.3 or d > FIRE_WATCH:
-			continue
-		any = true
-		far = maxf(far, d)
-	if far > FIRE_LIMIT:
-		_leaves.swept = true
-		return
-	_leaves.clear_t = 0.0 if any else float(_leaves.clear_t) + 0.4
-
-
-func _leaves_cast(p: Dictionary) -> void:
-	if not _leaves.on or _leaves.lit or str(p.get("spell", "")) != "fire":
-		return
-	var c := ring_pos() + Vector3(0, 0.3, 0)
-	var from: Vector3 = p.get("pos", Vector3.ZERO)
-	var dir: Vector3 = (p.get("dir", Vector3.FORWARD) as Vector3).normalized()
-	var along := (c - from).dot(dir)
-	if along >= 0.0 and along <= 30.0 and ((c - from) - dir * along).length() <= RING_R:
-		_light_pile()
-
-
-func _leaves_applied(p: Dictionary) -> void:
-	if not _leaves.on or _leaves.lit or str(p.get("element", "")) != "fire":
-		return
-	var at = p.get("pos")
-	if at is Vector3 and Vector2(at.x - ring_pos().x, at.z - ring_pos().z).length() <= RING_R + float(p.get("radius", 0.0)):
-		_light_pile()
-
-
-func _light_pile() -> void:
-	_leaves.lit = true
-	_leaves.burn = 0.0
-	B.burst(ring_pos() + Vector3(0, 0.4, 0), Color("ff9a3c"), 0.4)
-
-
 # ---- ep1-06 winter: snow on the porch, the teacup, the ember, the smoke ---------------------------------------------------------
 
 func _build_winter() -> void:
-	winter_set = Node3D.new()
+	winter_set = Porch.new(B)
 	add_child(winter_set)
-	var porch := _at("c_e1_porch")
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1201
-	var n := int(10 * _density())
-	for i in n:
-		var a := rng.randf() * TAU
-		var r := 1.6 + rng.randf() * 4.0
-		var x := porch.x + cos(a) * r
-		var z := porch.z + sin(a) * r
-		var s := 0.5 + rng.randf() * 0.9
-		_cyl(winter_set, s, s * 1.1, 0.03, "snow", Vector3(x, _ground(x, z) + 0.012, z), 10)
-	_box(winter_set, Vector3(1.6, 0.03, 0.06), "snow", porch + Vector3(0, 0.96, -0.2))
-	# a stool by the bench end with Fran's cup
-	var cup := _at("c_e1_markCup")
-	_cyl(winter_set, 0.17, 0.17, 0.04, "wood", Vector3(cup.x, cup.y + 0.43, cup.z), 10)
-	for i in 3:
-		var a := i * TAU / 3.0
-		_box(winter_set, Vector3(0.04, 0.43, 0.04), "dark", Vector3(cup.x + cos(a) * 0.11, cup.y + 0.21, cup.z + sin(a) * 0.11))
-	var cy: float = B.place("c_e1_markCup").y
-	_cyl(winter_set, 0.045, 0.04, 0.08, "white", Vector3(cup.x, cy - 0.04, cup.z), 10)
-	for i in 3:
-		var s := _mi(winter_set, _sphere(0.05), "steam", Vector3(cup.x, cy, cup.z))
-		cup_steam.append({"node": s, "ph": i / 3.0, "base": Vector3(cup.x, cy, cup.z)})
-	var e: Vector3 = B.place("c_e1_markEmber")
-	ember = Node3D.new()
-	ember.position = e
-	winter_set.add_child(ember)
-	_mi(ember, _sphere(0.05), "flame", Vector3.ZERO)
-	_mi(ember, _sphere(0.03), "flame2", Vector3(0.06, 0, 0.02))
-	var sm: Vector3 = B.place("c_e1_markSmoke")
-	for i in 5:
-		var s := _mi(winter_set, _sphere(0.28), "smoke", sm)
-		smoke.append({"node": s, "ph": i / 5.0})
-	# icicles along the door lintel; the long one over the step is the fifth question
-	var ic: Vector3 = B.place("c_e1_markIcicle")
-	for k in [[-2.2, 0.26], [-1.6, 0.42], [-1.05, 0.2], [-0.5, 0.34], [0.55, 0.3], [0.9, 0.18]]:
-		var ln: float = k[1]
-		_cyl(winter_set, 0.032, 0.0, ln, "ice", Vector3(ic.x + float(k[0]), ic.y - ln * 0.5, ic.z))
-	icicle = Node3D.new()
-	icicle.position = ic
-	winter_set.add_child(icicle)
-	_cyl(icicle, 0.075, 0.0, ICICLE_LEN, "ice", Vector3(0, -ICICLE_LEN * 0.5, 0))
-	_icicle.y0 = ic.y
-	_icicle.floor = _ground(ic.x, ic.z) + 0.1
-	# the drift on the doorstep that catches it
-	_cyl(winter_set, 0.5, 0.62, 0.14, "snow", Vector3(ic.x, _ground(ic.x, ic.z) + 0.06, ic.z + 0.25))
-	# snow on the free end of the bench (Fran sits at the other end): the last question
-	seat_snow = Node3D.new()
-	seat_snow.position = B.place("c_e1_markSeat") + Vector3(0, -0.04, 0)
-	winter_set.add_child(seat_snow)
-	_box(seat_snow, Vector3(0.6, 0.06, 0.38), "snow", Vector3.ZERO)
-	_ball(seat_snow, 0.14, "snow", Vector3(0.06, 0.03, 0.02), Vector3(1.7, 0.45, 1.2))
-	_build_lean_to()
-	winter_set.visible = false
+	winter_set.build()
+	roof = Roof.new(B)
+	winter_set.add_child(roof)
+	roof.build()
 
-
-func _winter_tick(dt: float) -> void:
-	if winter_set == null or not winter_set.visible:
-		return
-	for st in cup_steam:
-		var n: Node3D = st.node
-		if not n.visible:
-			continue
-		var ph := fmod(_t * 0.5 + float(st.ph), 1.0)
-		n.position = (st.base as Vector3) + Vector3(sin(ph * 6.0) * 0.03, 0.05 + ph * 0.35, 0)
-		n.scale = Vector3.ONE * (0.6 + ph)
-	var bowl_at: Vector3 = B.place("c_e1_markBowl")
-	var bench: Vector3 = _at("c_e1_porch", 1.0)
-	for st in smoke:
-		var n: Node3D = st.node
-		if not n.visible:
-			continue
-		var ph := fmod(_t * 0.3 + float(st.ph), 1.0)
-		var to: Vector3 = (bowl_at + Vector3(0, 3.2, 0)) if _smoke_up else bench
-		n.position = (bowl_at + Vector3(0, 0.5, 0)).lerp(to, ph)
-		n.scale = Vector3.ONE * (0.6 + ph * 1.2)
-	if ember and ember.visible:
-		ember.scale = Vector3.ONE * (0.9 + 0.2 * sin(_t * 7.0))
-	if _icicle.fall:
-		_icicle.v = float(_icicle.v) + 9.8 * dt
-		icicle.position.y -= float(_icicle.v) * dt
-		var rest: float = float(_icicle.floor) + ICICLE_LEN - 0.3
-		if icicle.position.y <= rest:
-			icicle.position.y = rest
-			icicle.rotation = Vector3(0, 0, 0.18)
-			_icicle.fall = false
-			B.burst(icicle.global_position - Vector3(0, ICICLE_LEN - 0.2, 0), Color("ffffff"), 0.3)
-
-
-# ---- ep1-06 winter: the snow on the woodpile lean-to, the icicles under it (c_e1_eave) ------------------------------------
-
-## An Alpine woodpile under a lean-to roof on the east wall: posts, an edge beam, a board roof falling east, the logs'
-## ends stacked against the wall; three runs of snow on the roof and an icicle under each.
-func _build_lean_to() -> void:
-	var c := _at("c_e1_leanTo")
-	lean_set = Node3D.new()
-	lean_set.position = c
-	winter_set.add_child(lean_set)
-	var wall_x := -EAVE_OUT * 0.5
-	var edge_x := EAVE_OUT * 0.5
-	var slope := atan2(EAVE_WALL - EAVE_EDGE, EAVE_OUT)
-	var run := EAVE_OUT / cos(slope) + 0.2
-	_box(lean_set, Vector3(run, 0.06, 6.8), "wood", Vector3(0.1, (EAVE_WALL + EAVE_EDGE) * 0.5, 0), Vector3(0, 0, -slope))
-	_box(lean_set, Vector3(0.12, 0.12, 6.7), "dark", Vector3(edge_x, EAVE_EDGE - 0.06, 0))
-	for z in [-3.25, -1.1, 1.1, 3.25]:
-		_box(lean_set, Vector3(0.1, EAVE_EDGE - 0.1, 0.1), "dark", Vector3(edge_x - 0.05, (EAVE_EDGE - 0.1) * 0.5, z))
-	# the woodpile: a block of split logs against the wall, their ends to the east
-	_box(lean_set, Vector3(0.9, 1.5, 6.0), "trunkbox", Vector3(wall_x + 0.5, 0.75, 0))
-	var cols := int(clampf(12.0 * _density(), 6.0, 18.0))
-	for r in 4:
-		for k in cols:
-			var z := -2.85 + (k + 0.5 * (r % 2)) * 5.7 / float(cols)
-			var o: MeshInstance3D = PR.cyl(lean_set, 0.085, 0.085, 0.06, "wood", Vector3(wall_x + 0.96, 0.2 + r * 0.36, z),
-				Vector3(0, 0, PI / 2.0), 7)
-			o.material_override = mat("wood")
-	# old snow lying in the yard by the shed, so what slides off lands among its own kind
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1207
-	for i in int(6 * _density()):
-		var x := edge_x + 0.9 + rng.randf() * 3.2
-		var z := rng.randf_range(-3.6, 3.6)
-		var s := 0.45 + rng.randf() * 0.8
-		_cyl(lean_set, s, s * 1.1, 0.03, "snow", Vector3(x, _ground(c.x + x, c.z + z) - c.y + 0.012, z), 10)
-	for i in 3:
-		var sn := Node3D.new()
-		lean_set.add_child(sn)
-		var t: float = EAVE_SNOW[i]
-		var y := lerpf(EAVE_WALL, EAVE_EDGE, 0.5) + 0.03 + t * 0.5
-		sn.position = Vector3(0.0, y, float(EAVE_Z[i]))
-		sn.rotation = Vector3(0, 0, -slope)
-		_box(sn, Vector3(EAVE_OUT / cos(slope) - 0.1, t, 1.95), "snow", Vector3.ZERO)
-		_ball(sn, 1.0, "snow", Vector3(-0.05, t * 0.45, 0), Vector3(0.78, t * 0.9, 0.9))   # a pillowed top
-		var lip := t * 0.9 + 0.04
-		_ball(sn, lip, "snow", Vector3(EAVE_OUT * 0.5 / cos(slope) - 0.02, -t * 0.1, 0), Vector3(1.0, 1.0, 0.95 / lip))
-		var landed := Node3D.new()
-		lean_set.add_child(landed)
-		landed.position = Vector3(edge_x + 0.35, 0.0, float(EAVE_Z[i]))
-		_ball(landed, 0.3 + t, "snow", Vector3(0, 0.05, 0), Vector3(1.4, 0.6, 2.4))
-		landed.visible = false
-		eave_runs.append({"node": sn, "on": true, "t": 0.0, "p0": sn.position, "v": 0.0, "landed": landed})
-		var ic := Node3D.new()
-		lean_set.add_child(ic)
-		ic.position = Vector3(edge_x, EAVE_EDGE - 0.12, float(EAVE_Z[i]))
-		var ln: float = EAVE_ICE_LEN[i]
-		_cyl(ic, float(EAVE_ICE_R[i]), 0.0, ln, "ice", Vector3(0, -ln * 0.5, 0))
-		eave_ice.append({"node": ic, "state": "hang", "t": 0.0, "v": 0.0, "y0": ic.position.y})
-
-
-func _eave_reset() -> void:
-	_eave.on = false
-	_eave.hat = false
-	_eave.hat_said = false
-	_eave.drops = 0
-	for r in eave_runs:
-		var n: Node3D = r.node
-		n.position = r.p0
-		n.rotation = Vector3(0, 0, -atan2(EAVE_WALL - EAVE_EDGE, EAVE_OUT))
-		n.scale = Vector3.ONE
-		n.visible = true
-		r.on = true
-		r.t = 0.0
-		r.v = 0.0
-		(r.landed as Node3D).visible = false
-	for e in eave_ice:
-		var n: Node3D = e.node
-		n.position.y = float(e.y0)
-		n.scale = Vector3.ONE
-		n.visible = true
-		e.state = "hang"
-
-
-func _eave_left() -> int:
-	var n := 0
-	for r in eave_runs:
-		n += int(bool(r.on))
-	return n
-
-
-func _eave_mark(KP) -> void:
-	for id in EAVE + EAVE_ICE:
-		var rows: Array = KP.gusts(id)
-		_eave.t[id] = float(rows[-1].t) if rows.size() else -1.0
-
-
-## After a wind cast (deferred: the kit has weighed it at all six by then): which runs it cleared, which icicles it
-## dropped, or that it reached the roof and did nothing.
-func _eave_check() -> void:
-	var KP = B.kit_props()
-	if not _eave.on or KP == null:
-		return
-	var r := {"cleared": [], "dropped": [], "weak": false}
-	var touched := false
-	for i in 3:
-		var rows: Array = KP.gusts(EAVE[i])
-		if rows.size() and float(rows[-1].t) > float(_eave.t.get(EAVE[i], -1.0)):
-			touched = true
-			if bool(eave_runs[i].on) and str(rows[-1].verdict) != "soft":
-				r.cleared.append(i)
-		var ri: Array = KP.gusts(EAVE_ICE[i])
-		if ri.size() and float(ri[-1].t) > float(_eave.t.get(EAVE_ICE[i], -1.0)):
-			touched = true
-			if str(eave_ice[i].state) == "hang" and str(ri[-1].verdict) == "hard":
-				r.dropped.append(i)
-	_eave_mark(KP)
-	if not touched:
-		return
-	var P = _P()
-	for i in r.cleared:
-		var e: Dictionary = eave_runs[i]
-		e.on = false
-		e.t = 0.0
-		e.v = 0.0
-		var drip: Vector3 = lean_set.to_global(Vector3(EAVE_OUT * 0.5 + 0.35, 0, float(EAVE_Z[i])))
-		if P and Vector2(P.pos.x - drip.x, P.pos.z - drip.z).length() < 1.3:
-			_eave.hat = true
-	for i in r.dropped:
-		var e: Dictionary = eave_ice[i]
-		e.state = "fall"
-		e.v = 0.0
-		e.t = 0.0
-		_eave.drops = int(_eave.drops) + 1
-	r.weak = r.cleared.is_empty() and r.dropped.is_empty()
-	eave_gust.emit(r)
-
-
-## The lesson: clear the three runs; an icicle that drops is a miss (Fran freezes it back), a gust that moves nothing too.
-## Hint after three misses, the kit's widened bands after five.
-func eave_task(ok: Callable) -> bool:
-	var KP = B.kit_props()
-	if KP == null or KP.precise(EAVE[0]) == null:
-		push_warning("[ep1] the lean-to's props are not up")
-		return ok.call()
-	B.task = "wind"
-	B.ready_wind()
-	_eave_mark(KP)
-	_eave.on = true
-	B.task_card("story.ep1.task.eave")
-	var misses := 0
-	var hinted := false
-	var wide := false
-	var weak := 0
-	var dropped := 0
-	while _eave_left() > 0:
-		var r: Dictionary = await eave_gust
-		if not ok.call():
-			break
-		if r.dropped.size():
-			misses += 1
-			dropped += 1
-			B.sfx("ui_back")
-			if dropped == 1:
-				await B.say("c_e1_eaveDrop")
-			else:
-				B.toast(G.t("story.ep1.eaveDrop"))
-		elif bool(r.weak):
-			misses += 1
-			weak += 1
-			if weak == 1:
-				await B.say("c_e1_eaveWeak")
-			else:
-				B.toast(G.t("story.ep1.eaveWeak"))
-		if bool(_eave.hat) and not bool(_eave.hat_said) and ok.call():
-			_eave.hat_said = true
-			await B.say("c_e1_eaveHat")
-		if not ok.call():
-			break
-		if misses >= 3 and not hinted:
-			hinted = true
-			await B.say("c_e1_eaveHint")
-		if misses >= 5 and not wide:
-			wide = true
-			for id in EAVE + EAVE_ICE:
-				KP.widen(id, true)
-		if ok.call() and _eave_left() > 0:
-			B.task_card("story.ep1.task.eave")
-	_eave.on = false
-	for id in EAVE + EAVE_ICE:
-		KP.widen(id, false)
-	B.task = ""
-	B.coach({})
-	if not ok.call():
-		return false
-	B.lset("ep1_eave", dropped)
-	await B.wait(0.6)
-	return true
-
-
-func _eave_tick(dt: float) -> void:
-	if lean_set == null or not lean_set.is_visible_in_tree():
-		return
-	var slope := atan2(EAVE_WALL - EAVE_EDGE, EAVE_OUT)
-	var down := Vector3(cos(slope), -sin(slope), 0)
-	for e in eave_runs:
-		if bool(e.on) or not (e.node as Node3D).visible:
-			continue
-		var n: Node3D = e.node
-		e.t = float(e.t) + dt
-		var t: float = e.t
-		if t < 0.55:
-			n.position = (e.p0 as Vector3) + down * (3.2 * t * t)
-		else:
-			e.v = float(e.v) + 9.8 * dt
-			n.position += Vector3(1.4 * dt, -float(e.v) * dt, 0)
-			n.rotation.z -= 0.5 * dt
-			n.scale = n.scale.lerp(Vector3(0.6, 1.4, 0.75), minf(1.0, dt * 4.0))   # it slumps as it drops
-			if n.position.y < 0.25:
-				n.visible = false
-				(e.landed as Node3D).visible = true
-				var at := n.global_position
-				B.burst(at, Color("ffffff"), 0.35)
-				if bool(_eave.hat):
-					var P = _P()
-					if P:
-						B.burst(P.pos + Vector3(0, 1.7, 0), Color("ffffff"), 0.25)
-	for i in eave_ice.size():
-		var e: Dictionary = eave_ice[i]
-		var n: Node3D = e.node
-		match str(e.state):
-			"fall":
-				e.v = float(e.v) + 9.8 * dt
-				n.position.y -= float(e.v) * dt
-				if n.position.y < float(EAVE_ICE_LEN[i]) * 0.9:
-					n.visible = false
-					e.state = "gone"
-					e.t = 0.0
-					B.burst(n.global_position - Vector3(0, 0.5, 0), Color("dff3ff"), 0.3)
-			"gone":
-				e.t = float(e.t) + dt
-				if float(e.t) >= EAVE_REGROW:
-					n.position.y = float(e.y0)
-					n.scale = Vector3(1, 0.05, 1)
-					n.visible = true
-					e.state = "grow"
-					e.t = 0.0
-					B.burst(n.global_position, Color("cfefff"), 0.2)
-			"grow":
-				e.t = float(e.t) + dt
-				var k := minf(1.0, float(e.t) / 0.7)
-				n.scale = Vector3(1, maxf(0.05, k), 1)
-				if k >= 1.0:
-					e.state = "hang"
-
-
+## React to a successful cast only once per step.
 ## A theory answer landed: its mark shows it (the kit judges the cast; this is only the look).
 func theory_done(step_id: String) -> void:
 	match step_id:
 		"c_e1_kettle":
-			B.burst(B.place("c_e1_markKettle") + Vector3(0, 0.2, 0), Color("d8ecff"), 0.3)
+			_close_lid = 0.87
+			if _stream < 0.0:
+				water.show()
 		"c_e1_stove":
-			_bowl_lit = 1.0
-			for st in kettle_steam:
-				(st.node as Node3D).visible = true
-			B.burst(B.place("c_e1_markBowl") + Vector3(0, 0.4, 0), Color("ff9a3c"), 0.35)
-		"c_e1_theory1":
-			_bowl_lit = 1.0
-			B.burst(B.place("c_e1_markBowl") + Vector3(0, 0.4, 0), Color("ff9a3c"), 0.4)
-		"c_e1_theory2":
-			B.burst(B.place("c_e1_markCup"), Color("cfefff"), 0.3)
-		"c_e1_theory3":
-			ember.visible = false
-			B.burst(B.place("c_e1_markEmber") + Vector3(0, 0.2, 0), Color("e8f2ff"), 0.35)
-		"c_e1_theory4":
-			_smoke_up = true
-		"c_e1_theory5":
-			_icicle.fall = true
-			_icicle.v = 0.0
-			B.burst(icicle.global_position, Color("ffcf8a"), 0.18)
-		"c_e1_theory6":
-			seat_snow.visible = false
-			B.burst(seat_snow.global_position + Vector3(0.3, 0.15, 0), Color("ffffff"), 0.4)
+			if _stream < 0.0:
+				_bowl_lit = 1.0
+				steam.show()
+		"c_e1_theory1","c_e1_theory2","c_e1_theory3","c_e1_theory4","c_e1_theory5","c_e1_theory6":
+			winter_set.accepted()
 		"c_e1_roadCool":
 			for st in bread_steam:
 				(st.node as Node3D).visible = false
@@ -1779,6 +1221,9 @@ func _cap_tick(dt: float) -> void:
 	if _caps.is_empty():
 		_caps = _cap_points()
 	var passed: int = int(s.at) + (1 if bool(s.done) else 0)
+	if key == "c_e1_walkBack":
+		_homeward(passed)
+		return
 	if int(_cap.n) < 0:
 		_cap.n = passed
 		cap_shown = 0
@@ -1797,156 +1242,100 @@ func _cap_tick(dt: float) -> void:
 	_cap.n = maxi(int(_cap.n), passed)
 
 
+## On foot the two voices keep their place even when a bend is cut.
+## Let each thought finish. A sprint never has to wait for the words
+## at the door: the whole exchange stays with the pin in the journal.
+func _homeward(passed: int) -> void:
+	var v = S.vars()
+	if not (v is Dictionary):
+		return
+	if int(_cap.n) < 0:
+		_cap.n = clampi(int(v.get("heard", passed)), 0, _caps.size())
+		v["heard"] = _cap.n
+		cap_shown = 0
+	var at := int(_cap.n)
+	# When she catches up on the last bend, the teacher calls back
+	# before turning for the door. Do not speak over the prior reply.
+	if at + 2 == _caps.size() and int(v.get("next", 0)) > at and passed >= at:
+		passed = maxi(passed, at + 1)
+	if at >= mini(passed, _caps.size()):
+		return
+	var c: Array = _caps[at]
+	_cap.n = at + 1
+	v["heard"] = _cap.n
+	if str(c[1]).is_empty():
+		return
+	var line: String = G.t("story.ep1.lead." + str(c[1]))
+	var dur := clampf(1.05 + 0.102 * line.length(), 1.85, 3.8)
+	var ui = G.sys("ui")
+	if ui:
+		ui.coach({"who": str(c[2]), "line": line, "dur": dur + 0.45, "subtitle": true}, &"walk")
+	_cap.t = dur
+	cap_shown += 1
+
+
 # ---- ep1-07: the trunk on Fran's broom, the turn, the butterflies, her flight away -----------------------------------------
 
-func _build_ride() -> void:
-	trunk_ride = Node3D.new()
-	_box(trunk_ride, Vector3(0.62, 0.38, 0.4), "trunkbox", Vector3.ZERO)
-	_box(trunk_ride, Vector3(0.64, 0.05, 0.42), "iron", Vector3(0, 0.12, 0))
-	_box(trunk_ride, Vector3(0.64, 0.05, 0.42), "iron", Vector3(0, -0.12, 0))
-	for x in [-0.18, 0.18]:
-		_box(trunk_ride, Vector3(0.02, 0.42, 0.44), "thread", Vector3(x, 0, 0))
-
-
-## The trunk rides on Fran's broom (fixed after the knot test: nothing can fall in flight).
-func _ride(on: bool) -> void:
-	if trunk_ride == null:
-		return
-	var C = _C()
-	var n = C.get_npc("fran") if C else null
-	var holder: Node3D = n.holder if n and n.get("holder") is Node3D else null
-	if not on or holder == null:
-		if trunk_ride.get_parent():
-			trunk_ride.get_parent().remove_child(trunk_ride)
-		return
-	if trunk_ride.get_parent() != holder:
-		if trunk_ride.get_parent():
-			trunk_ride.get_parent().remove_child(trunk_ride)
-		holder.add_child(trunk_ride)
-	# on the twig bundle, clear of her: 0.72 m back it sat against her back, her hair and robe streaming in the wind
-	# (the bundle's top there is ~0.15 m over the shaft at Broom.SEAT.y; the box is 0.4 m along the broom)
-	trunk_ride.position = Vector3(0, 0.74, -0.95)
-	trunk_ride.visible = true
-
-
-## Fran mounts and swings one tight circle over the yard (sec), then lands where she stood.
 func fran_turn(sec := 4.5) -> void:
-	var C = _C()
-	var home = C.pos_of("fran") if C else null
-	if not (home is Vector3):
-		return
-	_ride(true)
-	var c: Vector3 = home
-	var t := 0.0
-	while t < sec and is_inside_tree():
-		t += get_process_delta_time()
-		var k := t / sec
-		var a := k * TAU
-		var h := sin(k * PI) * 3.0
-		var pos := c + Vector3(sin(a) * 3.2, h + 0.3, (1.0 - cos(a)) * 3.2)
-		C.air_pose("fran", pos, a + PI / 2.0, true)
-		await get_tree().process_frame
-	C.air_pose("fran", c, 0.0, false)
+	await luggage.turn(sec)
 
 
-## Fran gets on her broom and hovers, ready to lead (the chase).
+## Leave the conversation looking along the route. Release the camera
+## immediately and never correct the player's subsequent steering.
 func fran_mount() -> void:
 	var C = _C()
 	var home = C.pos_of("fran") if C else null
-	if not (home is Vector3):
+	var p = _P()
+	if not (home is Vector3) or not p:
 		return
-	var p = _P()
-	var yaw := atan2(p.pos.x - home.x, p.pos.z - home.z) if p else 0.0
-	var t := 0.0
-	while t < 0.8 and is_inside_tree():
-		t += get_process_delta_time()
-		C.air_pose("fran", (home as Vector3) + Vector3(0, 1.2 * t / 0.8, 0), yaw, true)
-		await get_tree().process_frame
-
-
-## Fran rises over the glade and hovers (the butterflies go up round her next).
-func fran_rise(h := 2.6, sec := 2.0) -> void:
-	var C = _C()
-	var home = C.pos_of("fran") if C else null
-	if not (home is Vector3):
-		return
-	_ride(true)
-	var t := 0.0
-	var p = _P()
-	while t < sec and is_inside_tree():
-		t += get_process_delta_time()
-		var yaw := atan2(p.pos.x - home.x, p.pos.z - home.z) if p else 0.0
-		C.air_pose("fran", (home as Vector3) + Vector3(0, h * t / sec, 0), yaw, true)
-		await get_tree().process_frame
-	_fly.from = (home as Vector3) + Vector3(0, h, 0)
-
-
-func fran_head() -> Vector3:
-	return (_fly.from as Vector3) + Vector3(0, 1.5, 0)
-
-
-## Lift: a gentle gust into the butterflies on the clover sends them up round her; a hard one scatters them (they
-## gather again). The clover is a K2 window prop: the kit judges the gust.
-func lift_task(ok: Callable) -> bool:
-	var cloud_at: Vector3 = PR._cloud.pos
-	var on := func(kind: String, _m: int) -> bool:
-		if kind == "strong":
-			PR.scatter_fx(cloud_at)
-			if B.lget("ep1_lift") != "scattered" and int(_m) == 0:
-				B.lset("ep1_lift", "scattered")
-			await B.say("c_e1_liftScatter")
-			await B.wait(1.0)
-			return false
-		if kind == "weak":
-			return false
-		PR.set_cloud(fran_head(), true)
-		await B.wait(1.6)
-		PR.set_cloud(fran_head(), false)
-		return true
-	return await B.precise_task(ok, {"prop": LIFT, "task": "story.ep1.task.lift", "hint": "c_e1_liftHint", "on": on})
-
-
-## She waves (each {interact}) while Fran flies off west over the trees; done when Fran is gone (about 9 s).
-func wave_task(ok: Callable) -> void:
-	var C = _C()
-	var p = _P()
-	var from: Vector3 = _fly.from
-	var dir := Vector3(-1, 0, -0.35).normalized()
-	var waved := {"n": 0}
-	var fire := func():
-		waved.n += 1
-		if _P():
-			_P().play_action("wave")
-	var h = B.hot(func(): return _P().pos if _P() else null, "story.prompt.c_e1_wave", fire, 3.0)
-	B.task_card("story.ep1.task.wave")
+	var night := key == "c_e1_night"
+	var dest: Vector3 = B.place("c_e1_night1" if night else "c_e1_chase1")
+	var apron: Vector3 = B.place("c_e1_nightLaunch") if night else home
+	var heading := atan2(dest.x-apron.x,dest.z-apron.z)
+	var duration := 1.26 if night else 0.8
+	var from := atan2(p.pos.x-home.x,p.pos.z-home.z)
 	var cam = G.sys("camera")
+	var launch := atan2(dest.x-p.pos.x,dest.z-p.pos.z)
+	var pupil: float = p.yaw
+	var follow: bool = cam and not cam.free_fly and cam.track == null and cam.rig == null
+	if follow:
+		cam.set_behind(launch)
+		cam.snap()
+	var start := key
 	var t := 0.0
-	var answered := false
-	var called := false
-	while t < 9.5 and is_inside_tree():
-		t += get_process_delta_time()
-		if not ok.call():
-			break
-		var k := t / 9.5
-		var pos := from + dir * (k * k * 120.0) + Vector3(0, k * 18.0, 0)
-		C.air_pose("fran", pos, atan2(dir.x, dir.z), true)
-		PR.set_cloud(pos + Vector3(0, 1.4, 0), true)
-		if cam and cam.has_method("cinematic") and p and t < 9.0:
-			cam.cinematic(p.pos + Vector3(0, 1.9, 0) - dir * 2.4, pos, 0.4)
-		if waved.n > 0 and not answered:
-			answered = true
-			C.gesture("fran", "wave")
-		if t > 1.2 and not called:
-			called = true
-			B.say("c_e1_waveFran", {"cam": false})
-		await get_tree().process_frame
-	if h and h.has_method("remove"):
-		h.remove()
-	B._hot.erase(h)
-	if cam and cam.has_method("release"):
-		cam.release()
-	PR.cloud.visible = false
-	B.coach({})
+	if follow and night:
+		var head: Vector3 = home+Vector3.UP*0.94
+		var first := head.lerp(p.pos+Vector3.UP*1.03,0.29)
+		var end := apron.lerp(p.pos,0.34) + Vector3.UP*1.42
+		# Start outside the scalloped canopy. Look input or a mount
+		# immediately gives the lens back to the usual follow camera.
+		cam.glance({"eye":home+Vector3(5.89,2.52,7.36),"aim":first,"fov":43.0,"pair":true},end,duration)
+	while t < duration and is_inside_tree() and key == start:
+		var dt: float = await B.stepped
+		if dt < 0.0 or key != start:
+			return
+		t += dt
+		# Grounded take-off inherits the rider's last heading. Turn out of
+		# conversation with her teacher, then leave all steering to the rider.
+		if follow:
+			var inp = G.sys("input")
+			if p.on_broom or p.speed > 0.3 or absf(angle_difference(launch,cam.yaw+PI)) > 0.09 \
+					or (p.control and inp and absf(inp.move_x)+absf(inp.move_y)>0.01):
+				follow = false
+			else:
+				p.yaw = lerp_angle(pupil,launch,smoothstep(0.10,0.72,t))
+		var yaw := lerp_angle(from,heading,smoothstep(0.13,0.69,t))
+		var h := smoothstep(0.08,0.74,t)
+		var at: Vector3 = home
+		if night:
+			# Rise clear of the bench before the tail turns under the sail.
+			# Follow the open side of the pupil rather than cutting through her.
+			var slide := smoothstep(0.103,1.25,t)
+			var bend: Vector3 = home + Vector3(-0.15,0.0,3.54)
+			at = (home as Vector3).lerp(bend,slide).lerp(bend.lerp(apron,slide),slide)
+			h = smoothstep(0.123,1.15,t)
+			yaw = lerp_angle(0.0,heading,smoothstep(0.26,1.17,t))
+		C.air_pose("fran",at+Vector3.UP*(h*1.2 + sin(h*PI)*0.169),yaw,true)
 
 
 # ---- ep1-08: the newspaper, the mirror, the purse, the spare hat ---------------------------------------------------------------
@@ -2121,21 +1510,29 @@ func tick(dt: float) -> void:
 	if key == "storm":
 		_storm_tick(dt)
 	_crown_tick(dt)
+	_fire_tick(dt)
+	pair.tick(dt)
+	luggage.tick(dt)
+	goodbye.hover(dt)
 	_ice_tick(dt)
 	_bowl_tick()
 	_rain_tick(dt)
-	_leaves_tick(dt)
-	_rake_tick(dt)
-	_winter_tick(dt)
-	_eave_tick(dt)
+	if rain and rain.visible:
+		rain.tick(_rain.pos, dt, maxf(0.0, _rain.hail/CLOUD_HAIL))
+	autumn.tick(dt)
+	if winter_set:
+		winter_set.tick(dt)
+	if roof:
+		roof.tick(dt)
 	_cap_tick(dt)
 	_turn_tick()
-	_cook_tick()
+	_resting(dt)
+	_cook_tick(dt)
 	_road_tick(dt)
 	if (key.begins_with("c_e1_theory") or key in ["c_e1_kettle", "c_e1_stove", "c_e1_roadCool", "c_e1_roadWater"]) \
 			and not _theory_shown:
 		var v = S.vars()
-		if v is Dictionary and int(v.get("hits", 0)) > 0:
+		if v is Dictionary and v.get("kit_step") == key and int(v.get("hits", 0)) > 0:
 			_theory_shown = true
 			theory_done(key)
 
@@ -2147,14 +1544,13 @@ func on_cast(p: Dictionary) -> void:
 		var P = _P()
 		_cast_state.fly = P != null and bool(P.on_broom)
 		_cast_state.v = Vector2(P.vel.x, P.vel.z).length() if P else 0.0
-		if _eave.on:
-			_eave_check.call_deferred()
+		if roof:
+			roof.wind()
 	_rain_cast(p)
-	_rake_cast(p)
-	_leaves_cast(p)
+	autumn._rake_cast(p)
 
 
 func on_applied(p: Dictionary) -> void:
 	if _built.is_empty():
 		return
-	_leaves_applied(p)
+	autumn.applied(p)

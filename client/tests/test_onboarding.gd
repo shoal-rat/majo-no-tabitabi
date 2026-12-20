@@ -39,8 +39,14 @@ func run(tt) -> void:
 	var home: Vector3 = P.pos
 	sv.dir = TEST_DIR
 	sv.erase()
+	O.evs["earthwall"] = true
+	O.s.look_acc = 256.0
+	O.s.walk_t = 8.0
+	O.s.respawned = true
 	await sv.flow.start_journey("new")
 	await t.frames(10)
+	t.ok(not O.evs.has("earthwall") and O.s.look_acc == 0.0 and O.s.walk_t < 1.0 and not O.s.respawned,
+		"an earlier guard, look, fall and walk cannot complete lessons in a new journey")
 	t.ok(O.beats.size() >= 15, "the web's beats are queued (%d)" % O.beats.size())
 	# the web's own beats out of the way: this run is about the machinery
 	for b in O.beats:

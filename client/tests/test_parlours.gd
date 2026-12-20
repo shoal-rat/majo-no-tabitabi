@@ -48,6 +48,7 @@ func run(t) -> void:
 	g.mode = "play"
 	w.settle(player.pos)
 	await t.frames(3)
+	_check_rooms(t, w, player)
 	feet.update(player.visual_pos + Vector3.UP * 4, player, g.sys("cast"), 0, Hearths.ROOMS)
 	t.ok(feet.batch.visible_instance_count >= 1, "at least one supported actor")
 	g.mode = "menu"
@@ -55,3 +56,34 @@ func run(t) -> void:
 	t.eq(feet.batch.visible_instance_count, 0, "nothing on a covered screen")
 	g.mode = original
 	feet.node.queue_free()
+
+
+func _check_rooms(t, w, player) -> void:
+	for i in 2:
+		var body: StaticBody3D = w.root.get_node("RoomSolids%d" % i)
+		t.ok(not body.get_meta("climb") and body.get_child_count() >= 7, "the room has furniture, no automatic climbing")
+		var at := body.global_position
+		var exit := at + Vector3.BACK*(Portal.HALF[i] as Vector3).z
+		t.eq(w.room_exit(at), exit, "flight under the roof uses the correct sill")
+		t.eq(w.room_exit(exit + Vector3.BACK*1.35), exit, "the tail is under the doorway")
+		t.eq(w.room_exit(exit + Vector3.BACK*2.0), Vector3.INF, "clear of the beam")
+		t.eq(w.room_exit(at+Vector3.UP*(Portal.HALF[i] as Vector3).y), Vector3.INF, "open air above the roof")
+		var beam := exit + Vector3.UP*3.67
+		t.eq(player.ray(beam+Vector3.FORWARD,beam+Vector3.BACK).get("collider"), body, "the oak beam stops the broom and camera")
+		var open := exit + Vector3.UP*3.50
+		t.ok(player.ray(open+Vector3.FORWARD,open+Vector3.BACK).is_empty(), "the doorway below it is open")
+		var desk: Vector3 = at + [Vector3(0.2,0.02,-3.4), Vector3(0,0.02,0.6)][i]
+		var out: Vector3 = w.clear_room_spawn(player, desk)
+		t.ok(out.distance_to(desk) > 0.9 and absf(out.y - at.y) < 0.1, "an old save in the desk comes out on its own floor")
+		t.eq(w.clear_room_spawn(player, out), out, "the new place is stable on the next load")
+		t.eq(w.clear_room_spawn(player, desk + Vector3.UP), desk + Vector3.UP, "clear saves on the tabletop are untouched")
+		var door := at + Vector3(0,0.02,6.8)
+		t.eq(w.clear_room_spawn(player, door), door, "walking through the entrance never displaces a save")
+		if i == 1:
+			continue
+		var shelf := at + Vector3(-4.75,1.1,-7.39)
+		var hit: Dictionary = player.ray(shelf + Vector3.BACK * 1.5, shelf, true)
+		t.ok(hit.get("collider") == body, "the player and lens hit the front of the shelves")
+		var corner := shelf + Vector3(0.95,-1.06,0.31)
+		var clear: Vector3 = w.clear_room_spawn(player, corner)
+		t.ok(clear.z > shelf.z + 0.93 or absf(clear.x - shelf.x) > 1.72, "a save from inside the books stays inside the room")

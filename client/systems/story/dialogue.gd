@@ -179,7 +179,7 @@ func _actor_of(who: String):
 func _pos_of(who: String):
 	if who == "elaina":
 		var P = G.sys("player")
-		return P.pos if P else null
+		return P.talk_mark() if P is PlayerSystem else (P.pos if P else null)
 	var C = G.sys("cast")
 	return C.pos_of(who) if C else null
 
@@ -211,9 +211,16 @@ func _gesture(who: String, act, ctx: Dictionary, text: String) -> void:
 	if who == "narrator":
 		return
 	var a = _actor_of(who)
+	var perform = ctx.get("opts", {}).get("perform")
+	if perform is Callable and perform.is_valid() and perform.call(who, act, a):
+		return
 	var automatic := act == null or str(act) == ""
 	var at := accent_at(text)
 	if automatic:
+		# The resting arms bear weight on the ground. Keep the
+		# eyeline and expression instead of driving a hand through a knee.
+		if a and a.current == "sit_ground":
+			return
 		if a == null or at < 0 or a.upper_state not in ["", "listen"] or a.busy:
 			return
 		ctx.talk_n += 1
@@ -273,10 +280,10 @@ func _turn(ctx: Dictionary, who: String) -> void:
 		var speaking: bool = id == who
 		var listener := str(ctx.partner) if id == "elaina" else "elaina"
 		var focused := listener if speaking or who == "narrator" else who
-		_address(actor, id, focused, speaking)
+		_address(actor, id, focused, speaking, ctx.get("opts", {}).get("quiet_hands", false))
 
 
-func _address(actor, id: String, focused: String, speaking: bool) -> void:
+func _address(actor, id: String, focused: String, speaking: bool, quiet := false) -> void:
 	var target = _pos_of(focused)
 	var at = _pos_of(id)
 	if actor.get("pose"):
@@ -286,7 +293,7 @@ func _address(actor, id: String, focused: String, speaking: bool) -> void:
 		actor.pose.attend(look, speaking)
 	if actor.upper_state in SPEECH and (speaking or actor.upper_state != "listen"):
 		actor.stop("upper", 0.15)
-	if not speaking and actor.upper_state == "" and actor.has("listen"):
+	if not speaking and not quiet and actor.upper_state == "" and actor.has("listen") and actor.current != "sit_ground":
 		actor.play("listen", {"layer": "upper", "fade": 0.18})
 
 
@@ -348,13 +355,23 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 	if aside:
 		inset = narration.call()
 	var detail: bool = line_index == int(ctx.opts.insert_line) if ctx.opts.has("insert_line") else ctx.shots == 0
+	var inserts: Dictionary = ctx.opts.get("inserts", {})
+	if not aside and inserts.has(line_index):
+		detail = true
+		inset = inserts[line_index]
 	if (detail or aside) and not inset.is_empty():
 		var view: Vector3 = inset.eye
 		var focus: Vector3 = inset.aim
-		var head := Lens.eyes(P.actor, P.pos)
+		var head := Lens.eyes(P.actor, _pos_of("elaina"))
 		var beam := Geometry3D.get_closest_point_to_segment(head, view, focus)
-		var prop_only := aside and bool(inset.get("object_only", false))
-		if (prop_only or head.distance_squared_to(beam) > 0.36) and not cam.dialogue_blocked(focus, view):
+		var prop_only := bool(inset.get("object_only", false))
+		# A portrait deliberately keeps the speaker's face behind her
+		# hand. An object insert removes her from the shot entirely.
+		var portrait := bool(inset.get("portrait", false)) and who == "elaina"
+		# A deliberately composed rear view may include the pupil
+		# along the lens axis on a narrow phone. Check both sightlines.
+		var shoulder: bool = aside and bool(inset.get("shoulder",false)) and not cam.dialogue_blocked(head,view)
+		if (prop_only or portrait or shoulder or head.distance_squared_to(beam) > 0.36) and not cam.dialogue_blocked(focus, view):
 			cam.conversation(inset)
 			ctx.framed = ""
 			ctx.shots += 1
@@ -369,7 +386,7 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 				cam.conversation({eye = eye, aim = book + Vector3(0, 0, 0.09), fov = 39.0})
 				ctx.shots += 1
 		return
-	var a := Lens.eyes(P.actor, P.pos)
+	var a := Lens.eyes(P.actor, _pos_of("elaina"))
 	var b := Vector3.INF
 	var partner = _pos_of(ctx.partner) if ctx.partner != "" else null
 	if partner is Vector3:
@@ -399,16 +416,28 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 	# seated facing away from the visitor. Only cut to a live actor.
 	var actor = _actor_of(who) if who != "elaina" and b.is_finite() else null
 	var shot: Dictionary
-	if actor is Node3D and _separate(actor, a, b):
+	var in_grass: bool = actor is Node3D and actor.get("current") == "sit_ground"
+	var speaker = P.actor if who == "elaina" else actor
+	var brim: bool = speaker and speaker.pose and speaker.pose.hat.x > 0.26
+	# A rider cannot turn her seat and broom to face the listener.
+	# Compose the reverse from the actual heading instead of filming
+	# the back of her head when she has just flown past the speaker.
+	if who == "elaina" and P.on_broom and b.is_finite():
+		others.append(b)
+		var heading := Vector3(sin(P.yaw),0,cos(P.yaw))
+		shot = Lens.seated(cam, a, heading, b, _side, others)
+		if shot.is_empty():
+			shot = Lens.compose(cam,a,Vector3.INF,heading,true,true,_side,others,false,brim)
+	elif actor is Node3D and (_separate(actor, a, b) or (in_grass and ctx.shots > 0 and actor.is_visible_in_tree())):
 		others.append(a)
 		var front: Vector3 = actor.get_parent().global_transform.basis.z.normalized()
 		if actor.get("current") in ["sit", "sit_ground"]:
 			shot = Lens.seated(cam, b, front, a, _side, others)
 		if shot.is_empty():
-			shot = Lens.compose(cam, b, Vector3.INF, front, true, true, _side, others)
+			shot = Lens.compose(cam, b, Vector3.INF, front, true, true, _side, others, false, brim)
 	else:
 		shot = Lens.compose(cam, a, b, Vector3(sin(P.yaw), 0, cos(P.yaw)),
-			who == "elaina", ctx.shots == 0, _side, others)
+			who == "elaina", ctx.shots == 0, _side, others, in_grass, brim)
 	cam.conversation(shot)
 	if shot.is_empty():
 		return

@@ -10,6 +10,11 @@ var cam
 var motion
 var stair := false
 var lowest := INF
+var seat_checks := false
+var grip_frames := 0
+var worst_hold := 0.0
+var worst_turn := 0.0
+var raised := 0
 var worst_gap := INF
 var samples := 0
 var bad := false
@@ -37,6 +42,15 @@ func _sample() -> void:
 	var pose: ActorPose = p.actor.pose
 	var sk := pose.get_skeleton()
 	var b := pose._b
+	if seat_checks and p.actor._u >= 0.94 and p.actor.upper_state in ["talk_b","wave","listen"]:
+		var left := sk.get_bone_global_pose(b.handL).origin
+		var head := sk.get_bone_global_pose(b.head)
+		worst_hold = maxf(worst_hold, left.distance_to(motion.ride.targets[1]))
+		worst_turn = maxf(worst_turn, absf(atan2(head.basis.z.x,head.basis.z.z)))
+		var wrist := sk.get_bone_global_pose(b.handR).origin
+		if wrist.y > head.origin.y:
+			raised += 1
+		grip_frames += 1
 	var l := sk.get_bone_global_pose(b.kneeL).origin
 	var r := sk.get_bone_global_pose(b.kneeR).origin
 	bad = bad or not l.is_finite() or not r.is_finite()
@@ -150,6 +164,21 @@ func _ride() -> void:
 	t.ok(p.on_broom and p.pos.y - o.y < 2.045 and motion.ride.loading > 0.85, "load before lift")
 	await _ticks(51)
 	t.ok(p.pos.y > o.y + 2.55 and p.on_broom, "leave the ground from the seated transfer")
+	# Talk disables the travel loop. The seated arms must still follow
+	# the broom when a standing upper clip replaces the riding twist.
+	seat_checks = true
+	g.mode = "talk"
+	for action in ["wave","listen","talk_b"]:
+		p.actor.play(action,{"layer":"upper","restart":true})
+		await _ticks(51)
+	p.actor.stop("upper")
+	await _ticks(18)
+	seat_checks = false
+	g.mode = "play"
+	print("[cues] greeting frames %d, raised %d, brace %.4f, yaw %.2f" % [grip_frames,raised,worst_hold,rad_to_deg(worst_turn)])
+	t.ok(grip_frames > 60 and raised >= 9,"a side-saddle greeting leaves the forehand free")
+	t.ok(worst_hold < 0.018,"the rear hand stays on the shaft during a reading pause")
+	t.ok(worst_turn < 0.62,"the seated speaker faces ahead through the handover")
 	p.teleport(o + Vector3(-45, 0.68, 11), false)
 	p.broom.speed = 18.0
 	p.broom.heading = PI
@@ -342,6 +371,10 @@ func _spell() -> void:
 	inp.sim_tap("attack")
 	await _ticks(16)
 	t.ok(p.actor.upper_state.begins_with("charm_") or s.cooldown("charm") > 0.0, "a tap during dodge reaches the next attack")
+	# Let the buffered attack finish in its own arena. An outfit
+	# change deliberately carries the wand timing to the next rig.
+	await _ticks(76)
+	t.ok(motion.focus.amount == 0.0 and p.actor.upper_state == "", "buffered attack returns to empty hands too")
 	data.spells = old
 	data.abilities = old_a
 	data.selectedSpell = sel

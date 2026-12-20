@@ -80,6 +80,7 @@ func run(t) -> void:
 		await r.f(5)
 	r.ok(_samples > 1200 and _seat_low < 0.49, "skirt supported at %.3f m" % _seat_low)
 	r.eq(_cuts, 0, "no seated cloth through the bench or the front rail")
+	await _toast(r, father.actor, mother.actor)
 	cast.gesture("father", "nod")
 	await r.f(7)
 	r.eq(father.actor.current, "sit", "a nod does not stand him up")
@@ -91,6 +92,14 @@ func run(t) -> void:
 		r.Q.debug_skip_to("apprentice", id)
 		await r.f(49)
 		r.ok(father.actor and father.actor.current == "sit" and father.anchor == "c_e1_yardFather", "still seated at " + id)
+		if id == "c_e1_pack":
+			var shelf: Vector3 = r.S.target(r.S.current())
+			r.ok(shelf.z - r.S.anchor("c_e1_window").z > 1.4, "packing uses the indoor books")
+			r.ok(r.Q.targets("apprentice")[0].z > shelf.z + 10, "from outside, the first pin is on the doorway")
+			await r.place(r.S.anchor("c_e1_window") + Vector3.FORWARD)
+			r.ok(r.S._step_pos(null) == null, "the travel volume cannot be taken through the wall")
+			await r.place(shelf + Vector3.BACK * 1.75)
+			r.ok(r.S._step_pos(null) == shelf and r.Q.targets("apprentice")[0] == shelf, "inside, aim and pickup use the same shelf")
 		if id == "c_e1_mirror":
 			r.ok(mother.actor and mother.actor.current != "sit" and mother.actor.pose.seated_lap < 0.01, "unfold on rising")
 	r.inp.sim_release_all()
@@ -99,6 +108,43 @@ func run(t) -> void:
 	sv.dir = folder
 	sv.disabled = disabled
 	sv.started = false
+
+
+func _toast(r, father, mother) -> void:
+	var service = Stage.of(r.S).props.supper
+	var cups: Dictionary = service.cups
+	r.ok(service.seat(r.P), "sit at the third place setting")
+	await r.f(6)
+	r.ok(not service.serve("mother", null, mother), "there is no toast on the first reply")
+	r.ok(service.serve("father", "cheer", father), "the scripted toast owns a real cup")
+	await r.f(61)
+	var mug = cups.father
+	r.ok(father.current == "sit" and mug._carrying, "an upper-body toast")
+	r.ok(mug.piece.position.y - mug.rest.origin.y > 0.22, "the tea leaves the table")
+	father.skeleton.skeleton_updated.connect(_handle.bind(mug), CONNECT_ONE_SHOT)
+	await r.f(3)
+	r.ok(_handle_error < 0.002, "the rim follows the final wrist, not just its target")
+	r.ok(service.serve("mother", null, mother), "she answers with her own cup")
+	await r.f(61)
+	r.ok(cups.mother._carrying and cups.mother.piece.position.y > 0.94, "a lower answering toast (%.3f m)" % cups.mother.piece.position.y)
+	r.ok(service.serve("elaina", null, r.P.actor), "a sip with the free hand")
+	await r.f(68)
+	r.ok(cups.elaina._carrying and cups.elaina.piece.rotation.x > 0.15, "tip the rim to drink")
+	r.ok(mug.time < 0.0 and mug.piece.transform.is_equal_approx(mug.rest) and father.reach.R == null,
+		"put the cup back in its own saucer")
+	service.clear()
+	for cup in cups.values():
+		r.ok(cup.time < 0.0 and cup.piece.transform.is_equal_approx(cup.rest), "skip resets an in-flight cup")
+	r.ok(mother.reach.R == null and r.P.actor.reach.L == null, "skip frees both hands")
+	r.P.stage_seat()
+
+
+var _handle_error := INF
+
+
+func _handle(mug) -> void:
+	var wrist: Transform3D = mug._sk.global_transform * mug._sk.get_bone_global_pose(mug._wrist)
+	_handle_error = (wrist * (mug._hold.grip as Vector3)).distance_to(mug.piece.to_global(mug._offset))
 
 
 func _lap(n) -> void:

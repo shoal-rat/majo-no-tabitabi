@@ -20,21 +20,35 @@ func mint_pot(parent: Node3D) -> MeshInstance3D:
 	# underside: this is the vessel seen from below and then carried past.
 	lathe(p, [Vector2(0.001, 0.005), Vector2(0.104, 0), Vector2(0.116, 0.012),
 		Vector2(0.112, 0.031), Vector2(0.135, 0.061), Vector2(0.161, 0.125)], PORCELAIN, 24)
-	lathe(p, [Vector2(0.161, 0.125), Vector2(0.172, 0.212), Vector2(0.168, 0.254),
-		Vector2(0.149, 0.303), Vector2(0.124, 0.332), Vector2(0.086, 0.351)], LAPIS, 24, BRASS)
+	_glaze(p, [Vector2(0.161, 0.125), Vector2(0.17, 0.177), Vector2(0.172, 0.212), Vector2(0.168, 0.254),
+		Vector2(0.149, 0.303), Vector2(0.124, 0.332), Vector2(0.086, 0.351)], LAPIS, 36)
 	lathe(p, [Vector2(0.086, 0.351), Vector2(0.085, 0.38), Vector2(0.105, 0.386),
 		Vector2(0.104, 0.412), Vector2(0.071, 0.415)], NAVY, 20, BRASS)
 	lathe(p, [Vector2(0.072, 0.4), Vector2(0.083, 0.445), Vector2(0.082, 0.451),
 		Vector2(0.002, 0.451)], LIGHT, 16)
+	for i in 12:
+		var d := radial(i * TAU / 12)
+		var side := d.cross(U)
+		var peak := d * 0.155 + U * 0.297
+		var bud := d * 0.143 + U * 0.316
+		face(bud, peak - 0.014 * side, peak - U * 0.014 + d * 0.006, peak + 0.014 * side, PALE, BRASS)
 	lathe(p, [Vector2(0.157, 0.113), Vector2(0.164, 0.131)], Color("70dbfa"), 24)
 	lathe(p, [Vector2(0.143, 0.314), Vector2(0.128, 0.331)], LINEN, 24)
 	for row in [[0.021, 0.114], [0.075, 0.14], [0.305, 0.148], [0.399, 0.105]]:
 		hoop(U * row[0], row[1], 0.005, GILT, Basis.IDENTITY, 24)
 	for sign_z: float in [-1, 1]:
 		var f := F * sign_z
-		cord([f * 0.104 + U * 0.321, f * 0.175 + U * 0.37, f * 0.219 + U * 0.332,
-			f * 0.215 + U * 0.283, f * 0.161 + U * 0.215], 0.017, PORCELAIN, BRASS, 8)
-		bead(f * 0.207 + U * 0.343, 0.016, 0.017, GILT, BRASS)
+		var path := PackedVector3Array()
+		var fillet := PackedVector3Array()
+		for j in 17:
+			var u := float(j) / 16.0
+			var at := (f * 0.104 + U * 0.321).bezier_interpolate(f * 0.235 + U * 0.435,
+				f * 0.245 + U * 0.287, f * 0.159 + U * 0.208, u)
+			path.append(at)
+			fillet.append(at + R * 0.016)
+		cord(path, 0.017, PORCELAIN, BRASS, 10)
+		cord(fillet, 0.0026, PALE, BRASS)
+		bead(path[7] + R * 0.011, 0.012, 0.014, GILT, BRASS)
 	for i in 12:
 		var d := radial(i * TAU / 12)
 		var q := d * 0.146 + U * 0.084
@@ -78,17 +92,164 @@ func _inlay(p: Vector3, d: Vector3, width: float, col: Color) -> void:
 		face(p + 0.52 * d + ridge, b, p + d, p + 0.83 * d + ridge * 0.6, tone)
 
 
+## Close camera through the stall, then medium and street views. Reuse
+## the exact profile rings at every distance. The stamped ornaments,
+## stopper cord and individual florets are smaller than a pixel first.
+var _middle := PackedInt32Array()
+var _street := PackedInt32Array()
+var _copied := 0
+
+
+func _through(stop: int) -> void:
+	if stop > _copied:
+		var common := _tri.slice(_copied, stop)
+		_middle.append_array(common)
+		_street.append_array(common)
+		_copied = stop
+
+
+func _detail(from: int, mid: bool) -> void:
+	_through(from)
+	if mid:
+		_middle.append_array(_tri.slice(from))
+	_copied = _tri.size()
+
+
+func build() -> ArrayMesh:
+	if _copied == 0:
+		return super.build()
+	_through(_tri.size())
+	return _surface({0.024: _middle, 0.065: _street})
+
+
+## The lower bellies carry a cool reflected stripe, the upper shoulders
+## catch a warm patch of sky. Stop below the cork and the paper.
+func _glaze(p: Vector3, profile: PackedVector2Array, tint: Color, sides: int) -> void:
+	var begin := _p.size()
+	lathe(p, profile, tint, sides, BRASS)
+	var tall := profile[-1].y
+	var deep := tint.lerp(Color("24344f"), 0.51)
+	var bright := tint.lerp(Color("fff3cd"), 0.27)
+	for i in range(begin, _p.size()):
+		var pos := _p[i] - p
+		var h := pos.y / tall
+		var tone := deep.lerp(tint, smoothstep(0.0, 0.44, h))
+		tone = tone.lerp(bright, smoothstep(0.54, 0.87, h))
+		var gloss := maxf(0.0, _n[i].dot(Vector3(0.82, 0.42, 0.39)))
+		tone = tone.lightened(0.37 * pow(gloss, 16.0))
+		_colors[i] = tone.srgb_to_linear()
+
+
+## Four vessels from the same shelf. Unglazed foot, rolled lip, cork
+## or waxed paper, copper rim. Each type keeps a distinct silhouette.
 func _bottle(p: Vector3, k: int, tint: Color) -> void:
-	var h := 0.188 + (k % 3) * 0.058
-	var r := 0.091 + (k % 2) * 0.026
-	var neck := 0.044 if k % 3 == 2 else 0.065
-	lathe(p, [Vector2(r * 0.76, 0), Vector2(r * 0.95, 0.031), Vector2(r, h * 0.72),
-		Vector2(0.83 * r, h * 0.92), Vector2(neck * 0.86, h), Vector2(neck, h+0.023)], tint, 11)
-	lathe(p, [Vector2(neck+0.012, h+0.022), Vector2(neck+0.011, h+0.057),
-		Vector2(0.002, h+0.064)], LIGHT if k % 2 else OAK, 10)
-	lathe(p, [Vector2(r + 0.001, h * 0.31), Vector2(r + 0.003, h * 0.62)], CREAM, 11)
-	block(p + R * (r + 0.002) + U * (h * 0.47), Vector3(0.012, 0.038, 0.038),
-		EMBER if k % 2 else SAGE, Basis(R, PI * 0.25))
+	var type := (k * 7 + floori(k / 5.0)) % 4
+	var h: float = [0.34, 0.231, 0.282, 0.313][type] + 0.021 * sin(k * 3.7)
+	var r: float = [0.079, 0.123, 0.099, 0.088][type]
+	var neck: float = [0.028, 0.094, 0.058, 0.044][type]
+	var throat: float = [0.69, 0.88, 0.81, 0.766][type]
+	var base := p + U * 0.012
+	var sides := 16 if type != 3 else 8
+	lathe(p, [Vector2(r * 0.67, 0), Vector2(r * 0.75, 0.018)], SAGE if k % 2 else OAK, sides)
+	_glaze(base, [Vector2(r * 0.70, 0.0), Vector2(r * 0.96, 0.09 * h),
+		Vector2(r, h * 0.22), Vector2(r, h * (throat - 0.22)),
+		Vector2(0.915 * r, h * (throat - 0.088)), Vector2(neck * 1.12, h * throat),
+		Vector2(neck, h * (throat + 0.035)), Vector2(neck, h)], tint, sides)
+	var mouth := base + U * h
+	lathe(mouth, [Vector2(neck, -0.024), Vector2(neck + 0.007, -0.016),
+		Vector2(neck + 0.007, 0.002), Vector2(neck * 0.73, 0.005)], tint.darkened(0.18), sides)
+	var cover: Color = LIGHT if type == 0 else (EMBER if type == 2 else OAK)
+	var cap := neck * 0.88 if type == 0 else neck + 0.012
+	var height := 0.044 if type == 0 else 0.029
+	lathe(mouth, [Vector2(neck * 0.69, -0.006), Vector2(cap, 0.012),
+		Vector2(cap * 1.06, height - 0.004), Vector2(cap * 0.86, height), Vector2(0.001, height + 0.002)], cover, sides)
+	var band: float = 0.047 if type == 0 else 0.069
+	var mid := base + U * (h * 0.347)
+	var berry := k % 3 == 2
+	var ink := Color("a13c43") if berry else Color("286356")
+	if k % 4 != 0:
+		lathe(mid, [Vector2(r + 0.002, -band * 0.5), Vector2(r + 0.002, band * 0.5)],
+			Color("fff2d6") if berry else Color("f5d399"), sides)
+	var detail := _tri.size()
+	if type == 1:
+		bead(mouth + U * height, 0.021, 0.019, GILT, BRASS)
+	else:
+		lathe(mouth, [Vector2(neck + 0.003, -0.035), Vector2(neck + 0.003, -0.026)], PALE, sides, BRASS)
+	var face_at := mid + R * (r + 0.004)
+	if k % 4 == 0:
+		lathe(face_at, [Vector2(0.038,-0.019), Vector2(0.044,-0.002),
+			Vector2(0.038,0.004), Vector2(0.001,0.004)], CREAM, 10, BASE, MEDAL)
+		face_at += R * 0.005
+	else:
+		for side: int in [-1, 1]:
+			var edge := mid + U * (side * band * 0.45)
+			lathe(edge, [Vector2(r + 0.003, -0.002), Vector2(r + 0.003, 0.002)], ink, sides)
+	_detail(detail, true)
+	detail = _tri.size()
+	if berry:
+		for i in 3:
+			var at := face_at + (F * cos(TAU * i / 3.0) + U * sin(TAU * i / 3.0)) * 0.0105
+			bead(at + R * 0.001, 0.009, 0.009, ink)
+		_inlay(face_at + U * 0.010, F * 0.021 + U * 0.008, 0.006, SAGE)
+	else:
+		_inlay(face_at - U * 0.018, U * 0.038 + F * 0.016, 0.011, ink)
+		_inlay(face_at - U * 0.012, U * 0.018 - F * 0.026, 0.009, ink)
+	if type == 2 or type == 0:
+		var a := mouth + R * neck - U * 0.027
+		for s: float in [-1, 1]:
+			cord([a, a + U * 0.018 + F * 0.036 * s, a - U * 0.004 + F * 0.043 * s, a,
+				a - U * 0.047 + F * 0.022 * s + R * 0.009], 0.003, PALE, BASE, 4)
+	_detail(detail, false)
+
+
+## A small whorl of hanging lavender. Reuse the two halo rings at
+## medium distance, then reduce the bundle to a tapered silhouette.
+func _spike(tip: Vector3, direction: Vector3, hue: Color, phase: float) -> void:
+	var axis := direction.normalized()
+	var frame := axis_basis(axis)
+	lathe(tip, [Vector2(0.005, -0.084), Vector2(0.019, -0.024), Vector2(0.013, 0.028),
+		Vector2(0.003, 0.072)], hue.darkened(0.24), 6, GREEN, frame, 0.0)
+	for ring in 4:
+		var detail := _tri.size()
+		for j in 5:
+			var radial_axis := frame * radial(j * TAU / 5.0 + ring * 0.49 + phase)
+			var side := axis.cross(radial_axis)
+			var stem := tip + axis * (-0.069 + 0.03 * ring) + radial_axis * 0.006
+			var apex := stem + radial_axis * (0.036 - 0.004 * ring) + axis * (0.045 - 0.004 * ring)
+			var fold := apex - radial_axis * 0.005 - axis * 0.021
+			var rim := hue.lightened(0.19 + 0.09 * sin(j + phase))
+			for sign_s: int in [-1, 1]:
+				var w := side * sign_s * (0.015 - 0.002 * ring)
+				gradient(stem, fold - radial_axis * 0.011 + w, apex + w * 0.42, fold, hue.darkened(0.37), rim, GREEN)
+		_detail(detail, ring == 0 or ring == 2)
+
+
+## Fold around a central vein. Both hems bend out individually rather
+## than projecting the leaf onto a camera-facing plane.
+func _mint_leaf(p: Vector3, d: Vector3, width: float, col: Color, normal: Vector3) -> void:
+	var side := d.cross(normal)
+	if side.length_squared() < 0.00001:
+		side = d.cross(U)
+	side = side.normalized() * width
+	var ridge := side.cross(d).normalized() * width
+	for s: float in [-1, 1]:
+		var old := p
+		var edge := p + side * s * 0.027
+		for i in 4:
+			var t := float(i + 1) * 0.25
+			var lift := sin(PI * t)
+			var centre := p + d * t + ridge * (0.47 * lift - 0.21 * t * t)
+			var hem := centre + side * s * (0.018 + lift * (1.13 - 0.36 * t)) - ridge * lift * (0.49 + 0.18 * s)
+			var tint := col.lightened(0.087 * (1.0 + s))
+			gradient(old, edge, hem, centre, tint.darkened(0.28 - 0.09 * i), tint.lightened(0.1 * t), GREEN)
+			old = centre
+			edge = hem
+	var extras := _tri.size()
+	var crown := p + d * 0.5 + ridge * 0.43
+	gradient(p, p + side * 0.041, crown + side * 0.049, crown - side * 0.05, MOSS, MINT, GREEN)
+	gradient(crown - side * 0.05, crown + side * 0.049, p + d * 0.89 + ridge * 0.02,
+		p + d * 0.89 + ridge * 0.02 - side * 0.025, MINT, col, GREEN)
+	_detail(extras, false)
 
 
 func _bundle(p: Vector3, k: int) -> void:
@@ -97,17 +258,17 @@ func _bundle(p: Vector3, k: int) -> void:
 	var twist := sin(13.71 * k)
 	var stem := p - U * 0.17 + R * (0.057 * twist)
 	cord([p + U * 0.051, p + R * 0.063, stem], 0.009, ROPE)
-	for i in 6:
+	for i in 5:
 		var dir := radial(2.4 * i + k)
 		var d := dir * (0.082 + (i % 3) * 0.020) - U * (span - 0.021 * i)
 		beam(stem, stem + d, 0.012, MOSS)
 		for j in 3:
 			var at := stem + d * (0.07 + 0.2 * j)
 			var off := radial(i * 2.4 + k + (0.77 if j % 2 else -0.77))
-			leaf(at, off * 0.083 - U * 0.156, 0.031, LEAF if (i+j) % 2 else LIME, R)
+			_mint_leaf(at, off * 0.087 - U * 0.142, 0.026 + 0.009 * sin(i * 3.2 + k), LEAF if (i+j) % 2 else LIME, R)
 		if violet:
 			var colour := Color("966ec2") if i % 2 else Color("cda4e2")
-			lathe(stem + d, [Vector2(0.003, -0.082), Vector2(0.039, 0.0), Vector2(0, 0.112)], colour, 5)
+			_spike(stem + d, d, colour, float(k + i))
 	hoop(stem - U * 0.031, 0.026, 0.012, LIGHT, Basis.IDENTITY, 7)
 
 
@@ -140,15 +301,15 @@ func stall(parent: Node3D) -> void:
 			block(p, Vector3(0.047, 0.264, 0.433), pine.lightened(0.071 * ((k + j) % 2)))
 			block(p + R * 0.027, Vector3(0.014, 0.08, 0.128), UMBER)
 			bead(p + R * 0.051, 0.032, 0.028, GILT, BRASS)
-	var glazes := [Color("875637"), Color("c76444"), Color("61907b"), Color("ebbd79"), Color("59825c")]
+	var glazes := [Color("945133"), Color("b74730"), Color("337e70"), Color("e6ad58"), Color("789347")]
 	for row in 3:
 		var y := 0.716 + row * 0.554
 		slat(Vector3(-0.076, y - 0.03, -0.62), Vector3(2.51, 0.06, 0.54), pine, ALONG)
 		slat(Vector3(0.196, y - 0.05, -0.62), Vector3(2.51, 0.016, 0.042), LIGHT, ALONG)
 		for j in 6:
 			var z := -1.537 + j * 0.36
-			var n := row * 3 + j
-			_bottle(Vector3(-0.007, y, z + sin(n * 2.1) * 0.039), n, glazes[n % 5])
+			var n := row * 6 + j
+			_bottle(Vector3(-0.007, y, z + sin(n * 2.1) * 0.039), n, glazes[(n + row * 3) % 5])
 	var top := Vector3(-0.024, CADDY.y - 0.038, -0.14)
 	var board := Vector3(3.47, 0.076, 0.644)
 	slat(top, board, pine, ALONG)
@@ -270,7 +431,7 @@ func breeze(parent: Node3D) -> MeshInstance3D:
 				gradient(old - U * prev, old + U * prev, p + U * w, p - U * w, SAGE, MINT, LAMP)
 			if i in [3, 10, 16]:
 				var f := dir.cross(U)
-				leaf(p + dir * 0.078, f * 0.111 + U * 0.048, 0.036, LIME if k else MINT, dir)
+				_mint_leaf(p + dir * 0.046, f * 0.087 + U * 0.042, 0.024, LIME if k else MINT, dir)
 			old = p
 			prev = w
 	return put(parent, "LooseLeaves")

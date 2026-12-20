@@ -177,6 +177,9 @@ func advance(a, dt: float) -> void:
 	_starting = 0.0
 	_active = (G.mode == "play" or (G.mode == "cutscene" and grip > 0.0)) and not a.pose.climbing
 	if not _active:
+		# Conversation suspends travel controls, not support on a live
+		# broom. Follow the actual blend even during a long reply.
+		ride.advance(a, dt)
 		reset_contacts()
 		_sample = -1
 		_handoff = 0.0
@@ -271,6 +274,9 @@ func advance(a, dt: float) -> void:
 ## follow and the hips take the stride. Preserve the underlying clip accents.
 func body(m, sk: Skeleton3D) -> void:
 	if not _active or _weight < 0.001:
+		if ride.brace > 0.001:
+			ride.posture(m,sk)
+			ride.apply(m,sk)
 		return
 	var b: Dictionary = m._b
 	ride.posture(m, sk)
@@ -427,7 +433,7 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 ## whereas the summer shirt opens at the front. Let the hand settle
 ## diagonally in front of those hems instead of straight out to the side.
 ## Keep a soft elbow by deriving height from the remaining reach.
-func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
+func resting_wrist(shoulder: Vector3, right: bool, inhale: float, listening := false) -> Vector3:
 	var h: Vector3
 	if _wardrobe == "char_elaina":
 		h = Vector3(-0.205, 0.0, 0.157) if right else Vector3(0.225, 0.0, 0.149)
@@ -437,6 +443,10 @@ func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
 		h = Vector3(-0.206, 0.0, 0.114) if right else Vector3(0.204, 0.0, 0.110)
 	else:
 		h = Vector3(-0.185, 0.0, 0.086) if right else Vector3(0.183, 0.0, 0.062)
+	# Lower the school cuffs beside the pleats. The gown and the
+	# satchel need their full clearance even when listening.
+	if listening and _apprentice:
+		h.z = 0.102 if right else 0.106
 	h.z += 0.006 * inhale
 	var reach_xz := Vector2(h.x - shoulder.x, h.z - shoulder.z)
 	# Arm length is 408 mm in each of the supplied player rigs. Leave

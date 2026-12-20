@@ -1,7 +1,7 @@
 extends RefCounted
 ## The five hiding places have different supporting planes. Measure those
-## on rendered tiles, stone and bark (the climb hulls are deliberately
-## broader). A run ends on that same facet, never inside the next one.
+## on rendered tiles, stone and bark. The rock uses the same faces for
+## climbing. A run ends on that same facet, never inside the next one.
 const Model := preload("res://systems/story/client/day_gecko.gd")
 const WALL := "wall"
 const TREE := "tree"

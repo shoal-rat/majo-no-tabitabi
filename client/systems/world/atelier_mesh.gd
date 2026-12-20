@@ -35,6 +35,10 @@ var _tri := PackedInt32Array()
 
 
 func build() -> ArrayMesh:
+	return _surface({})
+
+
+func _surface(levels: Dictionary) -> ArrayMesh:
 	if _p.is_empty():
 		return null
 	var a := []
@@ -45,7 +49,7 @@ func build() -> ArrayMesh:
 	a[Mesh.ARRAY_TEX_UV] = _uvs
 	a[Mesh.ARRAY_INDEX] = _tri
 	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], levels)
 	return out
 
 

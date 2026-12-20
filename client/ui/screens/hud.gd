@@ -32,6 +32,7 @@ const P_TARGET := ["target"]
 const P_POS := ["pos"]
 const P_DUEL := ["duel"]
 const P_LOCK := ["lock_target", "lockTarget"]
+const P_KIND := ["type"]
 const P_COVER := ["lock_obscured"]
 const P_DEAD := ["dead"]
 const P_HEIGHT := ["height"]
@@ -503,6 +504,15 @@ func _build_hint_rows(v: Dictionary, known: int) -> void:
 	var k := -1 if not on else (-2 if v.on_broom else (-3 if v.gliding else known * 4 + (2 if g else 0) + (1 if b else 0)))
 	if on and v.wind_landing:
 		k = -4
+	elif k >= 0:
+		var craft = G.sys("craft")
+		if craft:
+			if craft.mode == "aim":
+				k = -5
+			elif craft.mode == "hold":
+				k = -7 if craft.ready_to_tie else -6
+			elif craft.rewind and craft.rewind.mode != "off":
+				k = -8
 	if k == hint_key:
 		return
 	hint_key = k
@@ -511,7 +521,16 @@ func _build_hint_rows(v: Dictionary, known: int) -> void:
 		hint_rows.remove_child(c)
 		c.queue_free()
 	if on and not v.wind_landing:
-		if v.on_broom:
+		if k in [-5, -6, -7]:
+			_hint_row("attack", "threadGrab" if k == -5 else ("threadTie" if k == -7 else "threadPlace"))
+			if k != -5:
+				_hint_row("guard", "threadRotate")
+				_hint_row("cast", "threadCut")
+			_hint_row("thread", "threadOff")
+		elif k == -8:
+			_hint_row("attack", "rewindTarget")
+			_hint_row("rewind", "rewindOff")
+		elif v.on_broom:
 			_hint_row("jump", "ascend")
 			_hint_row("descend", "descend")
 			_hint_row("sprint", "boost")
@@ -576,12 +595,15 @@ func update(rdt: float) -> void:
 	hand_indicator.refresh(inp.hand if play and inp else null, size, tr_rect.end.y)
 	finger_cursor.refresh(inp.hand if play and inp else null)
 	var show := play or mode == "talk" or mode == "cutscene"
-	var sa := HK.tw(show_a, 1.0 if show else 0.0, 0.35, rdt)
+	var lens = G.sys("camera") if play else null
+	var inset: bool = lens != null and lens.get("showing_detail") == true
+	var pair: bool = lens != null and lens.get("showing_pair") == true
+	var sa := 0.0 if inset else HK.tw(show_a, 1.0 if show else 0.0, 0.35, rdt)
 	if sa != show_a:
 		show_a = sa
 		modulate.a = sa
 		visible = sa > 0.0
-	cg_a = HK.tw(cg_a, 1.0 if play else 0.0, 0.3, rdt)
+	cg_a = HK.tw(cg_a, 1.0 if play and not pair else 0.0, 0.3, rdt)
 	cg.modulate.a = cg_a
 	var wh = ui.scr("wheel")
 	var wheel_on: bool = wh != null and wh.get("open") == true
@@ -589,7 +611,7 @@ func update(rdt: float) -> void:
 	aim.cross.modulate.a = wh_a
 	pins.modulate.a = wh_a
 	var st = ui.scr("stage")
-	var lb: bool = mode == "talk" or (st != null and st.get("letterboxed") == true)
+	var lb: bool = pair or mode == "talk" or (st != null and st.get("letterboxed") == true)
 	# marker names yield to the place-name card (web --mv-yield)
 	var card_on: bool = st != null and st.get("ban_t") is float and st.get("ban_t") >= 0.0
 	yield_a = HK.tw(yield_a, 0.0 if card_on else 1.0, 0.4, rdt)
@@ -697,7 +719,8 @@ func _update_lock(cam: Camera3D, rdt: float) -> void:
 	var mx := float(ui.model.prop(tg, P_MAXHP, 0.0))
 	var f := clampf(float(hp) / mx, 0.0, 1.0) if (hp != null and mx > 0.0) else 1.0
 	aim.update_lock(true, Vector2((nx * 0.5 + 0.5) * size.x, (-ny * 0.5 + 0.5) * size.y), sc, f, rdt,
-		gallery_lock == null and bool(ui.model.prop(ui.model.sys("combat"), P_COVER, false)))
+		gallery_lock == null and bool(ui.model.prop(ui.model.sys("combat"), P_COVER, false)),
+		(tg is Dictionary and tg.get("fran", false)) or ui.model.prop(tg, P_KIND) == "fran_spar")
 
 
 # ---------------------------------------------------------------------------------------------------------------

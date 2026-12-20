@@ -350,7 +350,7 @@ func build() -> void:
 		add_child(actor)
 		actor.rotation.y = PI
 		actor.play("idle")
-		actor.attach(PlayerProps.travel_wand(), "handR", Vector3(-0.0565,-0.0155,-0.012), Vector3(PI/2,0,0))
+		PlayerProps.equip_wand(actor)
 	for k in 4:
 		var shot := Node3D.new()
 		add_child(shot)

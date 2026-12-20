@@ -116,7 +116,7 @@ void vertex() {
 	int vertex_address = VERTEX_ID + ao_first;
 	v_ao = has_ao ? texelFetch(ao_tex, ivec2(vertex_address % 512, vertex_address / 512), 0).r : 1.0;
 	v_face_key = vec3(0.0, 0.0, 1.0);
-	if (kind == 2) {
+	if (kind == 2 || (kind == 4 && head_rigid)) {
 		mat3 mm = mat3(MODEL_MATRIX);
 		vec3 k = cel_key_dir();
 		v_face_key = vec3(dot(normalize(mm * head_x.xyz), k), dot(normalize(mm * head_y.xyz), k), dot(normalize(mm * head_z.xyz), k));
@@ -125,7 +125,7 @@ void vertex() {
 	if (kind == 3) {
 		// strands leave the whorl (a little behind the crown) and fall: bind direction -> posed -> view
 		vec3 d = v_obj - vec3(0.0, 0.115, -0.035);
-		d.y -= 0.06 * smoothstep(0.0, -0.2, v_obj.y);   // below the head the run turns straight down
+		d.y -= 0.06 * smoothstep(0.0, 0.2, -v_obj.y);   // below the head the run turns straight down
 		vec3 b = normalize(d + vec3(0.0, -1e-3, 0.0));
 		vec3 posed = head_rigid ? head_x.xyz * b.x + head_y.xyz * b.y + head_z.xyz * b.z : b;
 		v_strand = (MODELVIEW_MATRIX * vec4(posed, 0.0)).xyz;
@@ -188,7 +188,7 @@ void fragment() {
 	// Frontal bounce and a narrow cheek colour in the head frame. Preserve the supplied
 	// expression mesh and eye line. Lash shade stays over the top of the iris as it moves.
 	if (kind == 2 && cel_q.w > 0.5) {
-		vec2 q = (vec2(abs(v_obj.x), v_obj.y) - vec2(0.043, -0.044)) / vec2(0.028, 0.015);
+		vec2 q = (vec2(abs(v_obj.x), v_obj.y) - vec2(0.046, -0.042)) / vec2(0.026, 0.014);
 		float front = smoothstep(0.011, 0.034, v_obj.z);
 		float cheek = (1.0 - smoothstep(0.04, 1.22, dot(q, q))) * front;
 		// Five tapered strokes per cheek. Integrate their footprint down to
@@ -198,9 +198,9 @@ void fragment() {
 		float edge = abs(fract(hatch + 0.5) - 0.5);
 		float line = (1.0 - smoothstep(0.07 - aa, 0.12 + aa, edge))
 				* (1.0 - smoothstep(0.03, 0.30, dot(q, q * vec2(0.9, 2.25)))) * (1.0 - 2.0 * aa);
-		vec2 lip = (v_obj.xy - vec2(0.001, -0.069)) / vec2(0.009, 0.003);
+		vec2 lip = (v_obj.xy - vec2(0.001, -0.061)) / vec2(0.011, 0.0037);
 		float rose = (1.0 - smoothstep(0.05, 1.16, dot(lip, lip))) * front;
-		c.rgb *= mix(vec3(1.0), vec3(1.14, 0.765, 0.85), cheek * (0.76 + 1.38 * line));
+		c.rgb *= mix(vec3(1.0), vec3(1.14, 0.765, 0.85), cheek * (0.60 + 1.11 * line));
 		c.rgb *= mix(vec3(1.0), vec3(1.03, 0.88, 0.90), rose);
 		c.rgb *= mix(vec3(1.0), vec3(1.09, 1.12, 1.155), front);
 		// In head space the reflected warmth stays below the eyes as she
@@ -208,11 +208,25 @@ void fragment() {
 		float fold = abs(v_obj.x - 0.007 * v_face_key.x);
 		float part = 0.011 * smoothstep(0.003, 0.022, fold) * (1.0 - smoothstep(0.032, 0.057, fold));
 		float fringe = smoothstep(-0.025 + part, 0.002 + part, v_obj.y);
-		vec2 bridge = (v_obj.xy - vec2(-0.0018 * v_face_key.x, -0.040)) / vec2(0.0033, 0.00145);
-		float nose = (1.0 - smoothstep(0.05, 1.04, dot(bridge, bridge))) * front * 0.72;
-		c.rgb *= mix(vec3(1.0), vec3(1.02, 0.63, 0.69), nose);
+		// The tip sits 34 mm below the head centre. Keep the warm plane
+		// below it, with a much smaller day glint on the lit edge. Both
+		// disappear with distance before the nose becomes a coloured dot.
+		float close = 1.0 - smoothstep(0.001, 0.003, fwidth(v_obj.y));
+		vec2 tip = v_obj.xy - vec2(0.0, -0.0345);
+		vec2 underside = (tip + vec2(0.0024 * v_face_key.x, 0.0037)) / vec2(0.0058, 0.0024);
+		underside.y -= 0.39 * abs(underside.x);
+		float warmth = 1.0 - smoothstep(0.05, 1.13, dot(underside, underside));
+		c.rgb *= mix(vec3(1.0), vec3(0.98, 0.785, 0.78), warmth * front * close);
+		vec2 pick = (tip - vec2(0.0016 * v_face_key.x, 0.0007)) / vec2(0.00165, 0.00112);
+		float point_light = (1.0 - smoothstep(0.02, 1.58, dot(pick, pick))) * max(0.0, v_face_key.y);
+		c.rgb += vec3(0.254, 0.182, 0.156) * point_light * front * close;
+		// Light reflected off the lower lid. A warmer hollow at the
+		// outer corner makes the eye sit within the cheek.
+		vec2 socket = (vec2(abs(v_obj.x), v_obj.y) - vec2(0.034, -0.020)) / vec2(0.026, 0.017);
+		float orbit = front * (1.0 - smoothstep(0.60, 1.43, dot(socket, socket)));
+		c.rgb *= mix(vec3(1.0), vec3(1.015, 0.825, 0.866), orbit * 0.71);
 		float chin = 1.0 - smoothstep(-0.102, -0.067, v_obj.y);
-		c.rgb *= mix(vec3(1.0), vec3(0.86, 0.716, 0.82), front * fringe);
+		c.rgb *= mix(vec3(1.0), vec3(0.795, 0.606, 0.716), front * fringe);
 		c.rgb *= mix(vec3(1.0), vec3(1.018, 0.926, 0.877), front * chin);
 	} else if (kind == 5 && head_rigid && v_obj.z > 0.026 && v_obj.y < -0.051) {
 		// Mouth line follows the dialogue shape keys.
@@ -227,9 +241,11 @@ void fragment() {
 	if (kind == 4 && cel_q.w > 0.16 && cel_q.w < 0.3) {
 		float lid = 1.0 - smoothstep(0.1, 0.46, UV.y);
 		vec2 lens = (UV - vec2(0.5, 0.48)) * vec2(1.04, 0.94);
-		float band = 1.0 - smoothstep(0.39, 0.49, length(lens));
-		c.rgb *= mix(vec3(0.56, 0.45, 0.76), vec3(1.06, 1.02, 1.08), band);
-		c.rgb *= mix(vec3(1.0), vec3(0.55, 0.48, 0.76), lid);
+		float band = 1.0 - smoothstep(0.354, 0.49, length(lens));
+		c.rgb *= mix(vec3(0.35, 0.28, 0.60), vec3(1.055, 1.03, 1.12), band);
+		c.rgb *= mix(vec3(1.0), vec3(0.38, 0.34, 0.57), lid);
+		float pool = smoothstep(0.42, 0.85, UV.y) * band;
+		c.rgb = mix(c.rgb, c.rgb * vec3(0.64, 1.105, 1.16), pool);
 	} else if (kind == 4 && head_rigid && cel_q.w <= 0.16) {
 		float hood = 1.0 - smoothstep(0.08, 0.52, UV.y);
 		c.rgb *= mix(vec3(1.06, 1.10, 1.12), vec3(0.68, 0.65, 0.82), hood);
@@ -253,6 +269,7 @@ void fragment() {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
 		float whorl;
 		v_lift = silver_hair_lift(UV, v_obj, dot(NORMAL, kv), 1.0 - smoothstep(0.12, 0.55, mv_sky.x), c.rgb, whorl);
+		v_lift *= lock_colour(UV, v_obj, nv, dot(NORMAL, kv), whorl);
 	}
 	vec3 e = mv_linear_input(emission_col) * emission_k;
 	if (kind == 4) {
@@ -261,14 +278,29 @@ void fragment() {
 		if (cel_q.w > 0.16 && cel_q.w < 0.3) {
 			// A broken arc of reflected sky beneath the pupil and a soft second catchlight.
 			vec2 iris = UV - vec2(0.5, 0.48);
-			float arc = 1.0 - smoothstep(0.025, 0.095, abs(length(iris) - 0.35));
+			// The two iris charts are mirrored. Reflect the same sky in
+			// both eyes. Follow the key a little when turning the head.
+			iris.x *= v_obj.x < 0.0 ? 1.0 : -1.0;
+			float radius = length(iris);
+			float arc = 1.0 - smoothstep(0.014, 0.081, abs(radius - 0.367));
 			float aa = min(0.085, max(0.009, fwidth(iris.x)));
-			float glint = 1.0 - smoothstep(0.054 - aa, 0.054 + aa, length(iris - vec2(-0.23, 0.16)));
+			vec2 offset = vec2(-0.087 * v_face_key.x, -0.041 * v_face_key.y);
+			float glint = 1.0 - smoothstep(0.047 - aa, 0.047 + aa, length(iris - vec2(-0.202, 0.205) - offset));
 			float detail = 1.0 - smoothstep(2.6, 6.5, length(VERTEX));
 			float caustic = smoothstep(0.11, 0.35, iris.y) * arc;
 			float fleck = 1.0 - smoothstep(0.014 - 0.5 * aa, 0.026 + aa, length(iris - vec2(0.17, 0.27)));
 			float lower = 1.0 - smoothstep(0.23, 0.31, abs(iris.x));
-			e += (mix(vec3(0.17, 0.19, 0.54), vec3(0.014, 0.439, 0.524), lower) * caustic
+			// Broken radial planes just inside the limbal ring. Fade out
+			// the facets before the iris shrinks to a handful of pixels.
+			float azimuth = atan(iris.x, iris.y + 0.00001);
+			float spoke = cos(azimuth * 19.0 + 1.25 * sin(7.0 * azimuth));
+			float shard = smoothstep(-0.20, 0.70, spoke) * (1.0 - smoothstep(0.024, 0.055, aa));
+			shard *= smoothstep(0.205, 0.348, radius) * (1.0 - smoothstep(0.36, 0.44, radius));
+			float sky = (1.0 - smoothstep(0.045, 0.10, abs(iris.y - offset.y + 0.103 - iris.x * iris.x * 0.63)))
+					* smoothstep(0.16, 0.23, radius) * (1.0 - smoothstep(0.31, 0.43, radius));
+			e += (mix(vec3(0.30, 0.22, 0.64), vec3(0.018, 0.475, 0.63), lower) * caustic
+				+ vec3(0.052, 0.16, 0.25) * shard * smoothstep(-0.1, 0.31, iris.y)
+				+ vec3(0.08, 0.095, 0.235) * sky
 				+ vec3(1.15, 1.29, 1.41) * glint + vec3(0.31, 0.52, 0.68) * fleck)
 				* detail * (1.0 - 0.62 * mv_sky.x);
 		}
@@ -471,7 +503,8 @@ void light() {
 			// shadow edge under the brim without switching the face to an unlit material.
 			float front = smoothstep(0.008, 0.057, v_obj.z);
 			ind *= mix(vec3(1.02, 0.90, 1.00), vec3(1.17, 1.19, 1.22), v_paint);
-			ind += a * front * vec3(0.22, 0.207, 0.209) * (1.0 - 0.77 * key) * (0.32 + 0.68 * day_k);
+			vec3 bounce = mix(vec3(0.119, 0.129, 0.172), vec3(0.22, 0.207, 0.209), day_k);
+			ind += a * front * bounce * (1.0 - 0.77 * key);
 		}
 		if (kind == 0 && cloth) {
 			// Wardrobe silk takes a broad turning plane. The bright hem stays distinct

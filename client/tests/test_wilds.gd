@@ -115,7 +115,8 @@ func _stars() -> void:
 	t.eq(Wl.star_count(), 1, "touching a star on foot collects it")
 	t.ok(w.stars.has("st_well_mouth"), "the star is in the save state")
 	t.ok(_toasted("1/48"), "toast shows n/48")
-	t.ok(C.live_count() > 0, "3 stardust hop out as pickups")
+	t.ok(C.live_count() > 0, "the star still arcs into the purse")
+	t.eq(sv.item_count("stardust") - dust0, 3, "the star is banked before its arc, safe across a reload")
 	_step(3.0)
 	t.eq(C.live_count(), 0, "the stardust flies to her")
 	t.eq(sv.item_count("stardust") - dust0, 3, "+3 stardust per star (STAR_DUST)")
@@ -170,8 +171,21 @@ func _landmarks() -> void:
 	t.ok(Wl.is_found("moor_circle"), "walking into a landmark discovers it")
 	t.ok(_toasted(Wl.lm_name("moor_circle")), "a small landmark: the found toast with its name")
 	# a large landmark gets the banner (ui stage); it is found once
+	var dust: int = sv.item_count("stardust")
+	var before: int = C.collected
+	if not P.on_broom:
+		P.mount_broom()
 	t.ok(Wl.discover("ancient_tree"), "discover by id")
+	t.eq(sv.item_count("stardust") - dust, 5, "a discovery pays during the same tick, before the next flight frame")
+	for n in 14:
+		P.set_pos(at + Vector3(n * 1.35, 18, 0))
+		C._process(0.05)
+	C.flush()
+	t.eq(C.collected - before, 1, "one collection event, independent of the number of visible pieces")
+	if P.on_broom:
+		P.dismount_broom("test")
 	t.ok(not Wl.discover("ancient_tree"), "found once")
+	t.eq(sv.item_count("stardust") - dust, 5, "flight, flush and duplicate discovery never change the amount")
 	var mk: Array = Wl.markers()
 	var pins := mk.filter(func(m): return m.icon == "pin")
 	t.eq(pins.size(), w.lm.size(), "a map pin per found landmark")
@@ -248,6 +262,16 @@ func _pickups() -> void:
 	var l: Dictionary = Wl.LM["farm_well"]
 	var at := Vector3(float(l.x) + 8.0, W.height_at(float(l.x) + 8.0, float(l.z)), float(l.z))
 	P.set_pos(at + Vector3(0, 0.05, 0))
+	var dust0: int = sv.item_count("stardust")
+	for i in 20:
+		C.spawn_pickup("stardust", at, 8)
+	t.ok(C.grant_reward("stardust", at, 5), "a full pool still grants a discovery")
+	t.eq(sv.item_count("stardust") - dust0, 5, "full pool credits exactly five")
+	C.flush()
+	t.eq(sv.item_count("stardust") - dust0, 165, "no physical drop evicted by a cosmetic receipt")
+	C.grant_reward("stardust", at, 3)
+	C.clear()
+	t.eq(sv.item_count("stardust") - dust0, 168, "unloading the scene cannot lose a star")
 	var d0: int = sv.item_count("stardust")
 	t.eq(C.spawn_pickup("stardust", at + Vector3(2, 0, 0), 50), 8, "50 stardust hop out as 8 pieces")
 	_step(4.0)
@@ -277,6 +301,13 @@ func _pickups() -> void:
 		if sv.item_count(id) != b + 1:
 			miss.append(id)
 	t.eq(miss, [], "every food / ingredient item can be obtained as a pickup")
+	# Cooked models reuse the raw GLBs. Consecutive pickups should share
+	# one tinted variant without mutating their uncooked counterparts.
+	for couple in [["apple", "roasted_apple"], ["fish", "grilled_fish"]]:
+		var raw := _food_look(couple[0])
+		var cooked := _food_look(couple[1])
+		t.ok(not cooked.is_empty() and _food_look(couple[1]) == cooked, "cooked materials are reused: " + couple[1])
+		t.ok(raw == _food_look(couple[0]) and raw != cooked, "the raw item retains its own colour: " + couple[0])
 	# eating
 	P.hp = P.max_hp - 20.0
 	var r0: int = sv.item_count("rice")
@@ -295,6 +326,18 @@ func _pickups() -> void:
 	t.eq(C.apply_upgrade("hp"), 0, "a capped level returns 0")
 
 
+func _food_look(id: String) -> Array:
+	var food: Node3D = C._food_node(id)
+	var mats := []
+	for mesh: MeshInstance3D in food.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.get_surface_override_material_count():
+			var m = mesh.get_active_material(i)
+			if m is ShaderMaterial:
+				mats.append([m, m.get_shader_parameter("albedo")])
+	food.free()
+	return mats
+
+
 ## The whole exploration of the web's income table: every star, landmark, cairn and chest → about 2400 stardust in all
 ## (with the ring courses) and the 6 free growth levels (2 beacon chests + 4 star steps). Bookkeeping, not walking:
 ## the touch, discovery, interact and spell paths are proven above and in test_wilds_puzzles.
@@ -309,7 +352,7 @@ func _economy() -> void:
 	var d0: int = sv.item_count("stardust")
 	for s in Wl.stars():
 		Wl.collect_star(s.id, {"silent": true})
-		C.flush()   # she picks each up as she goes (the 160-piece pool is not a bank)
+		C.flush()   # clearing a receipt must not pay it twice
 	var stars_dust: int = sv.item_count("stardust") - d0
 	for e in Wl.lms:
 		Wl.discover(e.l.id)

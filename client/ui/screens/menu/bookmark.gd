@@ -27,12 +27,16 @@ static func page() -> Dictionary:
 	var id = Q.tracked_id() if Q else null
 	if id != null:
 		var step := str(Q.step_id(id))
-		if step == "c_e1_geckos" and story and story.layer:
+		if step in ["c_e1_geckos", "c_e1_greens"] and story and story.layer:
 			var stage = story.layer.module("ep1")
 			var jar: Dictionary = stage.field_note() if stage else {}
 			if not jar.is_empty():
 				leaf["clue"] = jar.label
 				leaf["caught"] = jar.count
+				if step == "c_e1_greens":
+					leaf.merge(jar)
+					leaf.sketch = "foliage"
+					return leaf
 				leaf.main = jar.clue
 				leaf.aside = jar.page
 				leaf.things = jar.seal
@@ -110,20 +114,23 @@ static func locate(menu, at) -> void:
 
 static func detail(flow: Control, q: Dictionary, menu, ask := Callable()) -> void:
 	var v := K.det_flow(flow)
-	var top := K.hbox(v, 12)
-	var title := K.vbox(top)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	K.kick(title, [G.t(WORDS + "heading")], 9)
-	K.big(title, G.t(WORDS + "title"))
-	var art := U.drawer(top, Rect2(), _ink.bind(str(q.sketch), int(q.get("caught", 0))))
-	art.custom_minimum_size = Vector2(158, 92)
-	K.ink_rule(v)
-	if q.aside != "":
-		K.para(v, q.aside, "display", 18.0, T.INK, 600, 0.04, 1.65)
-	K.txt(v, q.main, 10.0 if q.aside != "" else 0.0)
-	if q.things != "":
-		K.gap(v, 14)
-		K.para(v, q.things, "body", 15.0, T.WINE, 500, 0.03, 1.5)
+	if q.sketch == "foliage":
+		preload("res://ui/screens/menu/herbarium.gd").draw_page(v, q)
+	else:
+		var top := K.hbox(v, 12)
+		var title := K.vbox(top)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		K.kick(title, [G.t(WORDS + "heading")], 9)
+		K.big(title, G.t(WORDS + "title"))
+		var art := U.drawer(top, Rect2(), _ink.bind(str(q.sketch), int(q.get("caught", 0))))
+		art.custom_minimum_size = Vector2(158, 92)
+		K.ink_rule(v)
+		if q.aside != "":
+			K.para(v, q.aside, "display", 18.0, T.INK, 600, 0.04, 1.65)
+		K.txt(v, q.main, 10.0 if q.aside != "" else 0.0)
+		if q.things != "":
+			K.gap(v, 14)
+			K.para(v, q.things, "body", 15.0, T.WINE, 500, 0.03, 1.5)
 	K.gap(v, 20)
 	var h := HFlowContainer.new()
 	h.add_theme_constant_override("h_separation", 14)

@@ -12,6 +12,22 @@ const VERMILION := Color("a13d34")
 const INK := Color("42354a")
 
 
+## A window on the rear facade. Its books are on the garden side.
+## Track a visible corner while the house hides the target. No checkpoint,
+## progress bit or detour is required when coming from the garden itself.
+static func approach(p: Vector3, sill: Vector3) -> Vector3:
+	var center := sill + Vector3(4.0, 0.0, 8.25)
+	var d := p - center
+	if d.z < -8.46 or d.y > 4.0 or absf(d.x) > 34.0 or d.z > 34.0:
+		return Vector3.INF
+	if absf(d.x) < 7.98 and d.z < 8.1:
+		return center + Vector3(0, 0, 10.85)
+	var side := 1.0 if d.x > 0 else -1.0
+	if d.z >= 8.1 and absf(d.x) < 8.91:
+		return center + Vector3(side * 11.6, 0, 10.66)
+	return center + Vector3(side * 10.6, 0, -11.0)
+
+
 static func _stand(parent: Node3D, art: Art, title: String) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	mesh.name = title

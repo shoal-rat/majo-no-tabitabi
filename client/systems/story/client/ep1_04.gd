@@ -36,17 +36,25 @@ static func _breakfast(B, id: String, ok: Callable) -> void:
 	await B.day(int(row[0]))
 	if not ok.call():
 		return
+	var meal = B.props.breakfast
+	var seated: bool = meal.share(B.P())
+	if seated:
+		meal.serve(id)
 	var r: Dictionary = await B.say(id)
 	if not ok.call():
 		return
 	var protest: bool = r.get("choice") != null and int(r.choice) == 1
 	B.ladd("ep1_protests" if protest else "ep1_endured")
+	if id == "c_e1_day9" and seated and not protest:
+		meal.plate.start(B.P().actor, "slide")
 	if protest and row[2]:
 		await B.say(id + "p")
 	elif not protest and row[1]:
 		await B.say(id + "e")
 	if ok.call():
 		await B.say(id + "End")
+	if seated and ok.call():
+		B.P().stage_seat()
 
 
 static func _logs(B, ok: Callable) -> void:
@@ -59,9 +67,12 @@ static func _geckos(B, ok: Callable) -> void:
 	var done: bool = await B.gecko_task(ok)
 	if done and ok.call():
 		var table = B.props.breakfast
+		var seated: bool = table.share(B.P())
 		table.bring_back(B.props.geckos)
 		await B.say("c_e1_geckosEnd", {"narration": table.release})
 		if ok.call():
+			if seated:
+				B.P().stage_seat()
 			B.S.vars().erase(B.Jar.JAR)
 			B.frame_exit(B.place("c_e1_table"), -0.13)
 
@@ -73,6 +84,7 @@ static func _spider(B, ok: Callable) -> void:
 	var on := func(kind: String, _misses: int) -> bool:
 		match kind:
 			"ok":
+				B.coach({})
 				P.spider_gust("ok", B.last_dir())
 				await B.wait(2.8)
 				return true
@@ -95,7 +107,7 @@ static func _spider(B, ok: Callable) -> void:
 					B.toast(G.t("story.ep1.weak"))
 				return false
 	var done: bool = await B.wind_task(ok, {"get": func(): return null if P.spider_busy() else P.at("spider"),
-		"a": 1.6, "b": 5.0, "r": 0.8, "wide": [1.0, 7.5], "dir_to": P.at("shedWindow"), "dot": 0.5,
+		"a": 1.6, "b": 5.0, "wide": [1.0, 7.5],
 		"task": "story.ep1.task.spider", "hint": "c_e1_spiderHint", "on": on})
 	if done and ok.call():
 		await B.say("c_e1_spiderEnd")
@@ -105,6 +117,8 @@ static func _greens(B, ok: Callable) -> void:
 	var done: bool = await B.greens_task(ok)
 	if done and ok.call():
 		await B.say("c_e1_greensEnd")
+		if ok.call():
+			B.S.vars().erase(B.Forage.PAGE)
 
 
 ## The evening on the porch: Fran hums, she taps out eight beats on Fran's back (any rhythm passes; on the beat is
@@ -113,6 +127,7 @@ static func _back(B, ok: Callable) -> void:
 	await B.day(22)
 	if not ok.call():
 		return
+	Stage.Song.by_the_seat(B)
 	await B.say("c_e1_day22")
 	if not ok.call():
 		return
@@ -127,21 +142,29 @@ static func _back(B, ok: Callable) -> void:
 ## The drill: four marked branches cut with wind. After the second, Fran watches from the trees; after the third she
 ## is gone; after the fourth she is behind her.
 static func _drill(B, ok: Callable) -> void:
-	await B.day(29)
-	if not ok.call():
-		return
-	await B.say("c_e1_day29")
-	if not ok.call():
-		return
+	if B.props.windfall.count() == 0:
+		await B.day(29)
+		if not ok.call():
+			return
+		await B.say("c_e1_day29")
+		if not ok.call():
+			return
 	var C = G.sys("cast")
 	var on_cut := func(n: int) -> void:
+		if n >= 3:
+			B.props.windfall.stop()
 		if C == null:
 			return
 		if n == 2:
 			var at: Vector3 = B.place("c_e1_drillFran")
-			C.air_pose("fran", at, B.face_to(at, B.P().pos), false)
-			await B.look_at(at + Vector3(0, 1.2, 0), 1.6)
+			# The edge of the clearing is beyond the idle turn radius.
+			# Keep her facing the pupil even from the far side of the tree.
+			C.walk_pose("fran", at, B.face_to(at, B.P().pos))
+			B.props.windfall.watch(at)
 		elif n == 3:
+			var watcher = C.get_npc("fran")
+			if watcher:
+				watcher.walking = false
 			C.air_pose("fran", B.place("franDoor"), 0.0, false)
 		elif n == 4:
 			var p = B.P()

@@ -230,6 +230,19 @@ func _climb() -> void:
 	I.sim_move(0, 1)
 	await _ticks(5)
 	t.ok(P.state == "climb", "push towards the wall still catches it")
+	I.sim_move(0, 0)
+	for direction in [-1, 1]:
+		for i in 12:
+			I.sim_look(direction * 124.0, 0.0)
+			await _ticks(1)
+		await _ticks(4)
+		var chest: Vector3 = P.pos + Vector3.UP * 1.16
+		var view: Vector3 = g.camera.to_local(chest)
+		t.ok(P.state == "climb" and view.z < -2.0 and absf(view.x) < 0.75, "both shoulder orbits keep the climber in frame")
+		var before: float = cam.yaw
+		I.sim_look(-direction * 36.0, 0.0)
+		await _ticks(3)
+		t.ok(angle_difference(before, cam.yaw) * direction > 0.01, "orbit responds immediately on reversal")
 	await _place(23.2, 0, PI / 2)
 	I.sim_move(0, 1)
 	var grabbed := false

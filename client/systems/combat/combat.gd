@@ -81,7 +81,6 @@ var rdt := 0.0
 var _scale_seen := 1.0
 var _guard_on := false
 var _guard_t := -9.0
-var last_dodge_t := -9.0
 const Feedback := preload("res://systems/combat/feedback.gd")
 var feedback: Feedback
 var contacts := preload("res://systems/combat/contacts.gd").new()
@@ -118,9 +117,14 @@ func setup() -> void:
 	falls = CombatFalls.new(self)
 	if ResourceLoader.exists("res://systems/combat/wildlife.gd"):
 		wildlife = load("res://systems/combat/wildlife.gd").new(self)
-	G.on("player:dodge", func(_e): last_dodge_t = time)
-	G.on("player:damaged", func(ev): CombatPacing.her_hit(self, ev))
+	G.on("player:dodge", func(_e):
+		if player:
+			_shots.evade_from(player.pos))
+	G.on("player:damaged", func(ev):
+		_shots.end_evade()
+		CombatPacing.her_hit(self, ev))
 	G.on("player:respawn", func(_e):
+		_shots.end_evade()
 		for e in enemies:
 			if not e.persistent:
 				e.aggro = false)
@@ -130,6 +134,8 @@ func setup() -> void:
 	process_physics_priority = 10    # after the player moved this tick
 	if G.has_signal("mode_changed"):
 		G.mode_changed.connect(func(m):
+			if m != "play":
+				_shots.end_evade()
 			if m == "title":
 				clear()
 				if wildlife:
@@ -457,8 +463,10 @@ func kill(e: Foe, by := "hit", o: Dictionary = {}) -> void:
 	e.dead = true
 	e.hp = 0.0
 	enemies.erase(e)
-	if lock_target == e:
-		lock_target = null
+	var back = _return_to_teacher(e) if not o.get("silent", false) else null
+	_forget_target(e)
+	if back != null:
+		lock_target = back
 	var pos := e.center()
 	e.stop_attack()
 	cancel_timers(e)
@@ -502,13 +510,21 @@ func kill(e: Foe, by := "hit", o: Dictionary = {}) -> void:
 	dying.append(e)
 
 
+## A lesson or a minigame can be locked via a dictionary proxy.
+## Object == Dictionary raises and used to abort the entire disposal.
+func _forget_target(e: Foe) -> void:
+	if is_same(lock_target, e):
+		lock_target = null
+	else:
+		_lock_history.erase(e)
+
+
 ## Remove without dying (streaming out, a guardian receding).
 func despawn(e: Foe) -> void:
 	if e == null:
 		return
 	enemies.erase(e)
-	if lock_target == e:
-		lock_target = null
+	_forget_target(e)
 	e.dead = true
 	e.stop_attack()
 	cancel_timers(e)
@@ -682,6 +698,21 @@ func make_elite(e: Foe, list: Array) -> void:
 
 # ---- lock-on -------------------------------------------------------------------------------------------------------
 
+## A two-part exercise: return only to a teacher the player had
+## selected. Never acquire a new lock for a free-aiming traveller,
+## turn the camera through a wall, or carry a target into another scene.
+func _return_to_teacher(e: Foe):
+	if not e.stardust_wolf or not is_same(lock_target, e) or not player or not G.camera:
+		return null
+	for target in _lock_history:
+		if target is Dictionary and target.get("fran", false) and _lockable(target):
+			var centre := _lock_point(target)
+			var eye: Vector3 = G.camera.global_position
+			if (centre - eye).dot(-G.camera.global_basis.z) > 0.0 and clear_segment(_hand(), centre) and clear_segment(eye, centre):
+				return target
+	return null
+
+
 func _lockable(e) -> bool:
 	if e == null or e.dead or (e is Foe and (e.dormant or (e.def.get("disguise", false) and not e.aggro))):
 		return false
@@ -773,7 +804,7 @@ func finger_lock(target) -> bool:
 			return false
 		_lock_history.clear()
 	lock_target = null if is_same(lock_target, target) else target
-	sfx("ui_select" if lock_target else "ui_cancel_soft", {"vol": 0.5})
+	sfx("focus_catch" if lock_target else "focus_release")
 	return lock_target != null
 
 
@@ -801,6 +832,8 @@ func cycle_lock():
 				continue
 			var d: float = (e.pos as Vector3).distance_to(player.pos)
 			var cost := (1.0 - dot) * 30.0 + d * 0.15
+			if e is Foe and e.stardust_wolf and dot > 0.84:
+				cost -= 6.0   # prefer the new partner when both are in frame
 			if cost >= score:
 				continue
 			if not clear_segment(eye, centre) or not clear_segment(hand, centre):
@@ -813,7 +846,7 @@ func cycle_lock():
 			feedback.cover()
 		return null
 	lock_target = best
-	sfx("ui_select" if lock_target else "ui_cancel_soft", {"vol": 0.5})
+	sfx("focus_catch" if lock_target else "focus_release")
 	return lock_target
 
 
@@ -888,6 +921,7 @@ func volatile_blast(at: Vector3) -> void:
 
 
 func _on_element_applied(ev) -> void:
+	_shots.dispel(ev)
 	# bright sun magic scatters shades
 	if not (ev is Dictionary) or ev.get("element") != "sun" or ev.get("team") != "player" or not (ev.get("pos") is Vector3) or float(ev.get("radius", 0.0)) < 3.0:
 		return
@@ -926,6 +960,8 @@ func clear() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
+		if spar:
+			spar.shutdown()
 		# A quit in the field can bypass despawn_group. Group records and
 		# their members hold one another until the last roster is released.
 		for foe in enemies:

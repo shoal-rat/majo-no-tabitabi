@@ -76,8 +76,9 @@ static func _vane(_S, B, ok: Callable) -> void:
 			# From the clock house a straight line to the fountain goes
 			# through the corner shop. Look along the open side of the lane.
 			var pool: Vector3 = B.props.fountain.global_position
-			var approach := Vector3(3.8, 0, -4.75) if B.P() and B.P().pos.x > pool.x + 14.0 else Vector3.ZERO
-			B.frame_exit(pool + approach, -0.084)
+			var spot: Vector3 = B.place("c_e1_gossipSpot")
+			var approach: Vector3 = B._listen.approach(B.P().pos, pool, spot) if B.P() else spot
+			B.frame_exit(approach, -0.084)
 
 
 ## The fountain: their talk heard through once without interrupting them.
@@ -89,4 +90,7 @@ static func _gossip(_S, B, ok: Callable) -> void:
 			# The edge itself is behind the corner house. Look through
 			# the opening by the water. Keep the actual forest on the compass.
 			var green: Vector3 = B.props.fountain.global_position + Vector3(-15.0, 0, -7.3)
-			B.frame_exit(green, -0.031)
+			if B.P():
+				var forest: Vector3 = B.place("c_e1_forestEdge")
+				green = B._listen.departure(G.sys("camera"), B.P().pos, forest)
+			B.frame_exit(green, -0.11)

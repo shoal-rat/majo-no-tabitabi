@@ -67,7 +67,14 @@ func run(tt) -> void:
 		await _baseline()
 	else:
 		await _leg()
+		await sv.flow.start_journey("new")
+		await t.frames(10)
+		Q.debug_skip_to("apprentice", "invest")
+		await t.frames(5)
+		await _turn_in_study()
 	g.sys("input").sim_release_all()
+	if P.on_broom:
+		P.dismount_broom("ground")
 	var cam = g.sys("camera")
 	if cam:
 		cam.release()
@@ -99,6 +106,44 @@ func _leg() -> void:
 	t.eq(R.teleports, 0, "without a teleport %s" % [R.log_lines])
 	var dist := Vector2(a.x - from.x, a.z - from.z).length()
 	t.ok(sw.total >= dist / 15.0 * 0.95, "no faster than cruise: %.0f m in %.1f s (cruise 15 m/s)" % [dist, sw.total])
+
+
+## Reproduce the hand-flown exit as well as the long autopilot leg.
+## No alignment writes to the broom. Face the fire, pause on the table,
+## look around, then hold forward and up all the way through the door.
+func _turn_in_study() -> void:
+	var start: Vector3 = P.pos
+	var w = g.sys("world")
+	var door: Vector3 = w.room_exit(start)
+	t.ok(door.is_finite(), "the journey starts in the furnished home")
+	if not door.is_finite():
+		return
+	var cam = g.sys("camera")
+	var keys = g.sys("input")
+	cam.yaw = 0.0
+	cam.pitch = -0.17
+	keys.sim_tap("broom")
+	await R.game_until(func():return P.on_broom and P.broom.flight_t > 0.52,1.2)
+	t.ok(P.on_broom and P.broom.indoors, "mount in the study")
+	keys.sim_down("jump")
+	keys.sim_down("sprint")
+	keys.sim_move(0.0,1.0)
+	await R.game_until(func():return P.pos.z < start.z - 5.2,1.45)
+	t.ok(P.pos.z < start.z - 4.9 and not P.broom.boosting, "hold sprint and rise over the desk without boosting")
+	keys.sim_up("jump")
+	keys.sim_up("sprint")
+	keys.sim_move(0.0,0.0)
+	var wait_at: float = R.game_time()
+	await R.game_until(func():return R.game_time() > wait_at + 0.61,1.0)
+	t.ok(P.on_broom and P.pos.y > door.y + 1.24 and P.pos.y < door.y + 1.75, "hover over furniture without stepping off")
+	cam.yaw = PI
+	keys.sim_move(0,1)
+	keys.sim_down("jump")
+	await R.game_until(func():return P.pos.z > door.z,4.2)
+	t.ok(P.pos.z > door.z and P.on_broom and P.broom.indoors and P.pos.y < door.y + 1.78, "turn and sweep the shaft under the beam")
+	await R.game_until(func():return P.pos.y > door.y + 5.0,1.8)
+	t.ok(P.on_broom and not P.broom.indoors and P.pos.y > door.y + 5.0, "holding climb lifts her once the tail is out")
+	keys.sim_release_all()
 
 
 ## All three chapters in route mode (run by hand; see the header).

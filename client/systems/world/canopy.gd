@@ -8,6 +8,7 @@ const SIDES := 7
 var meshes := {}
 var compact := false
 var _material: ShaderMaterial
+var _shade: ShaderMaterial
 var _verts := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _uv := PackedVector2Array()
@@ -86,6 +87,70 @@ func _build(row: Dictionary) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return mesh
+
+
+## The material gate makes the final per-tree decision. Entire batches
+## beyond the largest hand-off need no leaf-card shadow submissions.
+## Never use a height or camera-facing test here. The sun can be low.
+class Casters:
+	var volume: MultiMeshInstance3D
+	var detail: Array[MultiMeshInstance3D] = []
+	var minimum: Vector2
+	var maximum: Vector2
+	var detailed := true
+	var distant := true
+
+	func _init(block: MultiMeshInstance3D, buffer: PackedFloat32Array) -> void:
+		volume = block
+		# Compare the same origins the shader receives. AABB readback can
+		# be empty during import and includes large, leaning crowns.
+		minimum = Vector2.INF
+		maximum = -Vector2.INF
+		for i in buffer.size() / 20:
+			var spot := Vector2(buffer[i * 20 + 3], buffer[i * 20 + 11])
+			minimum = minimum.min(spot)
+			maximum = maximum.max(spot)
+
+	func follow(p: Vector2, reach: float, reset: bool) -> void:
+		var near2 := p.distance_squared_to(p.clamp(minimum, maximum))
+		# A 2 m margin covers the world's 1 m update stride. The shader
+		# tests a 32 m cell for the shadow limit, hence the extra diagonal.
+		var close := near2 <= 48.0 * 48.0
+		var extent := (p - minimum).abs().max((p - maximum).abs())
+		var far := extent.length_squared() >= 26.0 * 26.0 and near2 <= (reach + 48.0) * (reach + 48.0)
+		if reset or detailed != close:
+			detailed = close
+			var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if close else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for source in detail:
+				source.cast_shadow = mode
+		if reset or distant != far:
+			distant = far
+			volume.visible = far
+
+
+## Use the same MultiMesh, down to the hidden slots of felled trees.
+## This sibling has no camera pass and no separate copy of the transforms.
+func shade(holder: Node3D, far: MultiMeshInstance3D, buffer: PackedFloat32Array) -> Casters:
+	if not _shade:
+		_shade = ShaderMaterial.new()
+		_shade.shader = preload("res://render/grove_shadow.gdshader")
+		_shade.set_shader_parameter("mv_cast_kind", 1.0)
+	var node := MultiMeshInstance3D.new()
+	node.name = "Shade_" + str(far.name)
+	node.layers = far.layers
+	node.material_override = _shade
+	node.multimesh = far.multimesh
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	node.set_meta("grove_shadow", true)
+	# Visibility range is in 3D while the gate is horizontal. Let the
+	# chunk's own shadow culling handle high flight and low sunlight.
+	holder.add_child(node)
+	var pair := Casters.new(node, buffer)
+	if not holder.has_meta("grove_casters"):
+		holder.set_meta("grove_casters", [])
+	var list: Array = holder.get_meta("grove_casters")
+	list.append(pair)
+	return pair
 
 
 func add(holder: Node3D, row: Dictionary, buf: PackedFloat32Array, count: int, reach: float, shadow: float) -> MultiMeshInstance3D:

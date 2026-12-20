@@ -33,6 +33,8 @@ var rise_rate := 0.0
 var acceleration := 0.0
 var skim := 0.0
 var boosting := false
+var indoors := false
+var _low_tip := false
 var exhausted := false
 var appear := 0.0
 var vanishing := false
@@ -109,7 +111,7 @@ func request_landing() -> bool:
 	return true
 
 
-func mount(on_land := false) -> bool:
+func mount(on_land := false, returning := false) -> bool:
 	if active:
 		return false
 	active = true
@@ -131,11 +133,16 @@ func mount(on_land := false) -> bool:
 	vy = 0.0 if launch else maxf(P.vel.y, 0.0) + 1.5
 	strafe = 0.0; bank = 0.0; pitch = 0.0
 	glow = 0.0
-	P.fx("broom_call", P.pos + Vector3(0, 0.32, 0), {"color": Color("ffd27a"), "scale": 0.9})
-	P.sfx("broom_summon")
-	var cam = G.sys("camera")
-	if cam:
-		cam.fov_kick(0.3)
+	if returning:
+		flight_t = 0.7
+		appear = 1.0
+		vy = 0.0
+	else:
+		P.fx("broom_call", P.pos + Vector3(0, 0.32, 0), {"color": Color("ffd27a"), "scale": 0.9})
+		P.sfx("broom_summon")
+		var cam = G.sys("camera")
+		if cam:
+			cam.fov_kick(0.3)
 	G.emit("player:mount", {})
 	return true
 
@@ -144,6 +151,8 @@ func dismount(reason: String = "manual") -> bool:
 	if not active:
 		return false
 	active = false
+	indoors = false
+	_low_tip = false
 	clear_approach()
 	launch = false
 	vanishing = true
@@ -199,6 +208,29 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 		strafe = move_toward(strafe, mx * 2.25, 23.0 * dt)
 	else:
 		strafe = damp(strafe, mx * (6.5 - 4.2 * fast), 5.0, dt)
+
+
+## Under a roof she pivots over the saddle before accelerating. Countersteer
+## brakes the old line while the rider looks into the new one. No banked
+## outdoor turn radius, wind-up or mana cost in a furnished room.
+func _turn_in_place(inp: Dictionary, cam_yaw: float, dt: float) -> void:
+	var my: float = inp.my
+	var mx: float = inp.mx
+	var delta := angle_difference(heading, cam_yaw)
+	var moving := absf(my) + absf(mx) > 0.01
+	var desired := clampf(delta * 12.0, -6.9, 6.9) if moving else 0.0
+	yaw_rate = damp(yaw_rate, desired, 19.0, dt)
+	heading += yaw_rate * dt
+	course = damp_angle(course, heading, 23.0, dt)
+	look = damp(look, desired * 0.068, 14.0, dt)
+	bank = damp(bank, -look * 0.31 + 0.13 * mx, 8.0, dt)
+	gust = damp(gust, 0.0, 9.0, dt)
+	var along := 6.8 if my > 0.0 and not braking else 3.2
+	var facing := smoothstep(-0.15, 0.90, cos(angle_difference(course, cam_yaw)))
+	var prev := speed
+	speed = move_toward(speed, my * along * facing, dt * (32.0 if absf(speed) > 6.8 or not moving else 18.0))
+	strafe = move_toward(strafe, mx * 3.4 * facing, dt * 17.0)
+	acceleration = damp(acceleration, (speed - prev) / maxf(dt, 0.001), 5.0, dt)
 
 
 ## Keep only tangential horizontal momentum at a wall. Project in world space before returning
@@ -262,15 +294,22 @@ func fly(dt: float, inp: Dictionary) -> String:
 	elif P.mana > 15.0:
 		exhausted = false
 	flight_t += dt
+	var door: Vector3 = P._world.room_exit(P.pos) if P._world and P._world.has_method("room_exit") else Vector3.INF
+	indoors = door.is_finite()
+	if not indoors:
+		_low_tip = false
+	elif (inp.up or inp.boost) and not _low_tip and flight_t > 0.36:
+		_low_tip = true
+		P.toast("player.lowRoof")
 	# Descend while driving the broom into a low pass. Only release the
 	# boost to brake, or explicitly ask to land. A deep dive stays a dive.
-	var pass_low: bool = inp.boost and inp.my > 0.0 and not exhausted and not _explicit
+	var pass_low: bool = not indoors and inp.boost and inp.my > 0.0 and not exhausted and not _explicit
 	if inp.up or pass_low:
 		clear_approach()
 	# Once the feet are committed a brief key release is fine. Up always aborts.
 	elif not inp.down and not _explicit and settle == 0.0:
 		clear_approach()
-	boosting = inp.boost and inp.my > 0.0 and not exhausted and not braking
+	boosting = not indoors and inp.boost and inp.my > 0.0 and not exhausted and not braking
 	if boosting:
 		P.mana = maxf(0.0, P.mana - BOOST_MANA * dt)
 		if not _was_boost:
@@ -283,7 +322,7 @@ func fly(dt: float, inp: Dictionary) -> String:
 	elif _was_boost:
 		G.emit("player:boost", {"on": false})
 	_was_boost = boosting
-	if inp.boost and inp.my > 0.0 and exhausted and not _told_empty:
+	if not indoors and inp.boost and inp.my > 0.0 and exhausted and not _told_empty:
 		_told_empty = true
 		P.toast("player.noMana")
 	if not exhausted:
@@ -291,7 +330,10 @@ func fly(dt: float, inp: Dictionary) -> String:
 
 	var cam = G.sys("camera")
 	var cam_yaw: float = cam.yaw + PI if cam else heading
-	_advance(inp, cam_yaw, cruise, boost_v, dt)
+	if indoors:
+		_turn_in_place(inp, cam_yaw, dt)
+	else:
+		_advance(inp, cam_yaw, cruise, boost_v, dt)
 
 	# vertical: keys, plus diving / climbing by looking down / up while moving forward
 	var vy_t: float = CLIMB * k * ((1.0 if inp.up else 0.0) - (1.0 if inp.down else 0.0))
@@ -319,7 +361,12 @@ func fly(dt: float, inp: Dictionary) -> String:
 	if launch and flight_t <= 0.45:
 		var push := smoothstep(0.10, 0.22, flight_t) * (1.0 - smoothstep(0.24, 0.45, flight_t))
 		vy_t = maxf(0.0, vy_t) * smoothstep(0.06, 0.22, flight_t) + push * 4.45
-	vy = damp(vy, vy_t, 4.5, dt)
+	if indoors:
+		var headroom := door.y + 1.53 - pos.y
+		vy_t = minf(maxf(vy_t, -3.2), clampf(headroom * 4.5, -5.8, 3.35))
+		vy = damp(vy, vy_t, 10.0, dt)
+	else:
+		vy = damp(vy, vy_t, 4.5, dt)
 	if absf(speed) < 1.0 and not inp.up and not inp.down:
 		hover_t += dt
 		vy += sin(hover_t * 2.2) * 0.25 * dt   # hover bob
@@ -362,7 +409,9 @@ func fly(dt: float, inp: Dictionary) -> String:
 	var gap := pos.y - gy
 	var limit := cos(P.body.floor_max_angle)
 	var landable: bool = not over_water and P.ground_normal.y >= limit and gap < APPROACH and gap >= -0.07
-	if not landable or inp.up or pass_low:
+	# Pause over a desk without automatically stepping off on it. Descend,
+	# a dismount request and exhaustion still commit the feet to landing.
+	if not landable or inp.up or pass_low or (indoors and not exhausted and not inp.down and not braking):
 		clear_approach()
 	elif flight_t > 0.38:
 		_descent = _descent + dt if inp.down else 0.0

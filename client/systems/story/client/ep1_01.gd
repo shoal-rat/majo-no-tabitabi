@@ -72,7 +72,9 @@ static func _pinwheel(_S, B, ok: Callable) -> void:
 
 ## The yard table under the lamp: the boast (her choice is which flavour of pride), the look her parents exchange.
 static func _dinner(_S, B, ok: Callable) -> void:
-	var r: Dictionary = await B.say("c_e1_dinner")
+	var supper = B.props.supper
+	var seated: bool = supper.seat(B.P())
+	var r: Dictionary = await B.say("c_e1_dinner", {"perform": supper.serve})
 	if not ok.call():
 		return
 	var c: int = clampi(int(r.get("choice", 2) if r.get("choice") != null else 2), 0, 2)
@@ -84,6 +86,10 @@ static func _dinner(_S, B, ok: Callable) -> void:
 	if not ok.call():
 		return
 	await B.fade_cut(0.6)
+	if ok.call():
+		supper.clear()
+		if seated:
+			B.P().stage_seat()
 
 
 ## The window at night: the five volumes (any one is enough), then the loose page out over the garden, blown back onto

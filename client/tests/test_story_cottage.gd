@@ -38,6 +38,14 @@ func run(t) -> void:
 	r.ok(r._story_offered() and scene.sheet.visible, "available after a load")
 	r.eq(r.S._step_prompt(), r.g.t("story.prompt.c_e1_pickLinen"), "the hand prompt names the sheet")
 	var cam = r.g.sys("camera")
+	# Actual saved camera at the start of the night flight. The lens
+	# could sit just under the sail with a bare strut across both faces.
+	var aim := dry + Vector3(3.43,1.37,2.01)
+	var rear := dry + Vector3(0.148,2.20,-0.779)
+	r.ok(cam.dialogue_blocked(aim,rear), "the lens stops in front of the valance")
+	for side: float in [-1,1]:
+		var brace := dry + Vector3(side*0.707,2.215,-0.106)
+		r.ok(cam.dialogue_blocked(brace+Vector3.RIGHT,brace-Vector3.RIGHT), "both canopy braces meet the lens")
 	var mid: Vector3 = scene.load_pos + Vector3.UP*0.39
 	r.ok(cam.dialogue_blocked(mid+Vector3.LEFT*1.65, mid), "protect Fran's low reverse shot over the towels")
 	var eye := cloth+Vector3(3.2, 1.3, 0)
@@ -78,6 +86,7 @@ func run(t) -> void:
 	r.ok(is_equal_approx(scene._cloth.get_shader_parameter("soak"), 0.61), "summer rain reaches the moving hems")
 	scene.scene("c_e1_day1", true)
 	r.eq(scene.wet, 0.0, "no wet tint after leaving")
+	await _bath(r, b)
 	r.inp.sim_release_all()
 	await r.sv.flow.start_journey("new")
 	await r.f(12)
@@ -87,3 +96,41 @@ func run(t) -> void:
 	r.sv.dir = folder
 	r.sv.disabled = disabled
 	r.sv.started = false
+
+func _bath(r, stage) -> void:
+	r.Q.debug_skip_to(CHAPTER, "c_e1_spider")
+	await r.f(12)
+	var props = stage.props
+	var room: Node3D = props.shed
+	var p = r.P
+	var bath = props.Bath
+	await r.place(room.to_global(Vector3(2.7, 0.0, 0.0)))
+	var tub: Vector3 = room.to_global(bath.TUB)
+	var at: Vector3 = props.at("spider")
+	var hole: Vector3 = props.at("shedWindow")
+	r.ok(at.distance_to(room.to_global(bath.RIM)) < 0.002, "the guest sits on the rim")
+	r.ok(room.has_meta("grass_hold") and room.get_node("CedarBath").mesh.get_surface_count() == 1, "one opaque shelter and a cropped floor")
+	r.ok(not p.ray(tub + Vector3.UP, tub).is_empty(), "the tub supports a foot")
+	r.ok(not p.ray(tub + Vector3.UP, tub + Vector3.UP * 4).is_empty(), "shingles support a landing")
+	r.ok(not p.ray(tub + Vector3.UP, tub + Vector3.UP + Vector3.BACK * 2).is_empty(), "the old walk through the side is closed")
+	r.ok(p.ray(at, at + (hole - at) * 1.7).is_empty(), "thread can actually leave by the window")
+	var origin: Vector3 = room.to_global(Vector3(2.7, 1.15, 0))
+	var path: Vector3 = at - origin
+	var guest = props.guest
+	r.eq(guest.judge(origin, path.normalized(), 1.6, 5), "ok", "wind from the open door")
+	r.eq(guest.judge(room.to_global(Vector3(1,1,1.71)), path.normalized(), 1.6, 5), "door", "no casts through the side")
+	r.eq(guest.judge(origin, (path - Vector3.BACK * 1.68).normalized(), 1.6, 5), "left", "tell a near miss which way to turn")
+	r.eq(guest.judge(at - path * 0.37, path.normalized(), 1.6, 5), "strong", "too close to the tub")
+	r.eq(guest.judge(at - path * 1.87, path.normalized(), 1.6, 5), "weak", "not enough reach")
+	guest.gust("weak", path.normalized())
+	guest.tick(0.22, 0.0)
+	r.ok(props.spider_busy() and props.at("spider").distance_to(at) > 0.2, "the spider swings on the rafter")
+	guest.tick(1.43, 0.0)
+	r.ok(not props.spider_busy() and props.at("spider").distance_to(at) < 0.001, "ready again")
+	p.teleport(tub, false)
+	bath.recover(room,p)
+	r.ok(room.to_local(p.pos).x > 1.9, "an older save inside the barrel resumes at the door")
+	await r.f(8)
+	var clear: Vector3 = p.pos
+	bath.recover(room,p)
+	r.eq(p.pos, clear, "a second load makes no change")

@@ -12,28 +12,29 @@ static func camp_k(e) -> float:
 	return CAMP_K if e is Foe and e.camp != null and not e.boss else 1.0
 
 
-## Ground telegraph: a spinning sigil that fills for `dur` seconds where something will land.
+## The fixed rim and advancing time cue share one cancellable handle.
 static func warn_at(C, pos: Vector3, radius: float, dur: float, color = WARN) -> Dictionary:
 	var y: float = C.ground_at(pos.x, pos.z, pos.y + 2.0)
-	var h: Dictionary = C.fx.warn(Vector3(pos.x, y, pos.z), radius, dur, color)
-	C.fx.ring(Vector3(pos.x, y, pos.z), radius, dur * 0.95, color, 0.04)
-	return h
+	return C.fx.warn(Vector3(pos.x, y, pos.z), radius, dur, color)
 
 
 ## Is she inside a frontal arc of e (range m, half-angle rad)?
 static func in_arc(C, e: Foe, range: float, half: float) -> bool:
-	if not C.player_alive():
-		return false
-	var P = C.player
-	var dx: float = P.pos.x - e.pos.x
-	var dz: float = P.pos.z - e.pos.z
-	var dy: float = P.pos.y - e.pos.y
+	return in_arc_at(C, e, C.player.pos, range, half) if C.player_alive() else false
+
+
+## A sidestep leaves a short-lived target only where she actually stood.
+## Use exactly the live reach, angle, elevation and obstruction tests.
+static func in_arc_at(C, e: Foe, at: Vector3, range: float, half: float) -> bool:
+	var dx: float = at.x - e.pos.x
+	var dz: float = at.z - e.pos.z
+	var dy: float = at.y - e.pos.y
 	var d := sqrt(dx * dx + dz * dz)
 	if d > range + 0.4 or absf(dy) > maxf(2.2, e.height):
 		return false
 	# A melee reach must not extend through the wall that stopped the body.
 	var hand := e.pos + Vector3.UP * clampf(e.height * 0.54, 0.45, 1.26)
-	if d > 0.15 and C.wall_hit(hand, P.pos + Vector3.UP - hand) != Vector3.ZERO:
+	if d > 0.15 and C.wall_hit(hand, at + Vector3.UP - hand) != Vector3.ZERO:
 		return false
 	if d < 0.6:
 		return true

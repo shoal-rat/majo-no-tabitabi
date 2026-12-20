@@ -422,6 +422,15 @@ func _sfx(name: String, vol := 1.0) -> void:
 
 func update(rdt: float) -> void:
 	# show / hide (.2 s fade, the card rises 14u)
+	# A hard cut to a detail shot after a line has no room for a
+	# translucent portrait. Preserve the normal input and mode handoff.
+	if cur == null and visible_on and G.mode == "play":
+		var lens = G.sys("camera")
+		if lens and lens.get("showing_detail") == true:
+			visible_on = false
+			_show_k = 0.0
+			modulate.a = 0.0
+			hide()
 	var want := 1.0 if visible_on else 0.0
 	if _show_k != want:
 		_show_k = move_toward(_show_k, want, rdt / 0.25)
