@@ -37,6 +37,26 @@ footer,.file,.links {justify-content:space-between}
 footer {font-size:12px;letter-spacing:.12em;color:#fff9ea}
 dialog {border:1px solid #f8dca6af;color:#fff8ea;padding:28px clamp(20px,4vw,36px);width:min(460px,92vw);background:linear-gradient(150deg,#203f60,#112641);box-shadow:0 15px 100px #06142666;border-radius:8px}
 .builds {display:grid;gap:10px}
+dialog:not([open]) {display:none}
+dialog.legacy[open] {display:block;position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;max-height:92vh;overflow:auto;box-shadow:0 0 0 100vmax #07152cca}
+body.selecting {overflow:hidden}
+body.selecting > :not(dialog) {pointer-events:none}
+.filename {display:block;font:600 13px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+.phone .android {border-color:var(--gold);background:linear-gradient(112deg,#53769465,#5d7a8827)}
+.android .version {display:none}
+.phone .version {display:block;font-variant-numeric:tabular-nums}
+dialog summary {font-size:13px;color:var(--gold);cursor:pointer}
+dialog:not(.phone) .filename, dialog:not(.phone) summary {display:none}
+dialog:not(.phone) .other-systems {display:contents}
+#transfer a[data-apk]:not([hidden]) {padding:8px 14px;min-height:36px;border-radius:4px;background:var(--gold);color:var(--ink);font-weight:600;text-decoration:none}
+#handoff {min-width:0;border-left:2px solid var(--gold);padding:1px 12px 4px;background:#0c233b91}
+#handoff p {font-weight:500;line-height:1.6;color:#fff1d7}
+#handoff input {width:100%;padding:7px 6px;background:#132941;color:white;border:1px solid #8fabc4;border-radius:3px;font:14px system-ui}
+#handoff div {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+#handoff button {position:static;width:auto;height:auto;min-height:40px;padding:4px 2px;color:var(--gold);font:600 13px system-ui}
+#handoff #copy-page {padding:5px 9px;background:var(--gold);color:var(--ink);border-radius:4px}
+#handoff output {font-size:13px;color:#ffe9b5}
+#transfer output {font-variant-numeric:tabular-nums}
 dialog p {margin:8px 0}
 dialog .updates {color:#ffe9b5;line-height:1.65;margin:16px 0 10px}
 .file[aria-current] {background:#f4dba113;border-color:var(--gold)}
@@ -71,7 +91,7 @@ small,dialog p {font-size:13px;color:#d5e3f9;font-weight:400}
  .file {padding:7px 10px}
  dialog p,dialog .updates,.links {margin:8px 0 0;line-height:1.45}
 }
-@media (orientation:landscape) and (max-height:540px) and (min-width:520px) {
+@media (orientation:landscape) and (max-height:780px) and (min-width:520px) {
  dialog {width:min(780px,96vw);padding:14px 18px;max-height:94svh;overflow:auto}
  dialog h2 {font-size:20px;margin-bottom:9px}
  dialog button {right:8px;top:7px}
@@ -80,6 +100,11 @@ small,dialog p {font-size:13px;color:#d5e3f9;font-weight:400}
  .file>span:last-child {width:100%;justify-content:space-between}
  dialog p,dialog .updates,.links {margin:6px 0 0;line-height:1.4}
  dialog p,dialog .links {font-size:12px}
+ .filename {display:inline;margin-right:.65em}
+ #transfer {position:relative;padding-right:98px}
+ #transfer div {position:absolute;right:0;top:50%;transform:translateY(-50%)}
+ #transfer button {font-size:14px;min-height:40px;padding:0 6px}
+ .phone .version {display:none}
 }
 @media (orientation:landscape) and (max-height:340px) and (min-width:520px) {
  dialog {padding:9px 13px}

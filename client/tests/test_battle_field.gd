@@ -20,6 +20,7 @@ func run(runner) -> void:
 	C.clear()
 	await _wall()
 	_crowd()
+	_approach()
 	_windows()
 	await _debris()
 	await _paths()
@@ -85,6 +86,18 @@ func _wall() -> void:
 	CombatBeasts.stag_charge(jammed)
 	t.eq(C.fx.accents.tells._live.size(), 1, "a charge against the back of a wall still announces its start")
 	C.clear()
+	var flier: Foe = C.spawn("moth", spot + Vector3(3.55, 1.65, 0), {"aggro": true})
+	flier.yaw = -PI * 0.5
+	flier.cd = 0.0
+	flier.ignore_calm = true
+	CombatBeasts.moth_think(flier, 0.016)
+	flier.step_attack(0.7)
+	for i in 12:
+		flier.step(1.0 / 60.0, C)
+		CombatBeasts.moth_think(flier, 1.0 / 60.0)
+	t.ok(flier.pos.x > spot.x + 2.45 and not flier.data.bit and flier.data.dive <= 0.0,
+		"a dive interrupted by a wall cannot take mana through it")
+	C.clear()
 	wall.queue_free()
 	await _ticks(3)
 
@@ -119,6 +132,83 @@ func _crowd() -> void:
 	C.clear()
 
 
+func _approach() -> void:
+	var start: Vector3 = P.pos
+	var facing: float = P.yaw
+	var guard: bool = C._guard_on
+	var guard_t: float = C._guard_t
+	var grace: float = P.invuln
+	var iframe: float = P.iframes
+	var velocity: Vector3 = P.vel
+	var hp: float = P.hp
+	var mana: float = P.mana
+	var dt := 1.0 / 60.0
+	g.params.erase("god")
+	for test in ["wolf", "sidestep", "parry", "moth", "froststag"]:
+		C.clear()
+		P.body.global_position = start
+		P.yaw = PI * 0.5
+		P.hp = P.max_hp
+		P.mana = P.max_mana
+		P.iframes = 0.0
+		P.invuln = 0.0
+		P.vel = Vector3.ZERO
+		P.guarding = test == "parry"
+		C._guard_on = P.guarding
+		C._guard_t = C.time
+		var kind: String = test if test in ["moth", "froststag"] else "wolf"
+		var pos := start + Vector3.RIGHT * 5.6
+		if kind == "moth":
+			pos.y += 3.4
+		var e: Foe = C.spawn(kind, pos, {"aggro": true, "persistent": true})
+		e.ignore_calm = true
+		e.yaw = -PI * 0.5
+		e.cd = 0.0
+		e.data["ready"] = 2.0
+		if kind == "froststag":
+			CombatBeasts.stag_charge(e)
+		var nearest := INF
+		var height := INF
+		var passed := false
+		for i in 99:
+			e.step(dt, C)
+			if e.stun_t <= 0.0:
+				e.def.think.call(e, dt)
+			C.contacts.clear_player(e, P.pos)
+			if i == 30 and test == "sidestep":
+				P.body.global_position = start + Vector3.BACK * 2.5
+			var offset: Vector3 = e.pos - P.pos
+			var d := Vector2(offset.x, offset.z).length()
+			nearest = minf(nearest, d)
+			if d < 0.9:
+				height = minf(height, offset.y)
+			passed = passed or offset.x < -0.5
+		t.eq(P.hp < P.max_hp, test not in ["parry", "sidestep"], "%s has a live contact, avoidable on a read" % test)
+		t.ok(P.hp >= P.max_hp - 19, "%s cannot strike twice" % test)
+		if test == "parry":
+			t.ok(e.exposed_t > 0 and e.atk == null, "guard interrupts the bite but keeps the landing clearance")
+		if test == "sidestep":
+			t.ok(passed and nearest >= 2.48, "a sidestep leaves the wolf committed to its original target")
+		elif test == "moth":
+			t.ok(passed and height > 1.98, "the dive clears the player's head (%.2f)" % height)
+			t.ok(P.mana < P.max_mana, "a connected dive can still drain mana")
+		else:
+			t.ok(nearest >= (1.94 if kind == "froststag" else 1.67) and nearest <= 2.06,
+				"%s reaches but clears a standing traveller (%.2f)" % [test, nearest])
+	C.clear()
+	P.body.global_position = start
+	P.yaw = facing
+	P.guarding = false
+	P.vel = velocity
+	P.invuln = grace
+	P.iframes = iframe
+	P.hp = hp
+	P.mana = mana
+	C._guard_on = guard
+	C._guard_t = guard_t
+	g.params["god"] = true
+
+
 func _windows() -> void:
 	var fx = C.fx.accents
 	var e: Foe = C.spawn("golem", P.pos + Vector3.RIGHT * 4.2)
@@ -145,6 +235,16 @@ func _windows() -> void:
 	var stag: Foe = C.spawn("froststag", P.pos + Vector3.RIGHT * 4.2)
 	CombatBeasts.stag_charge(stag)
 	t.eq(fx.tells._live.size(), 1, "one continuous charge path")
+	t.ok(CombatBeasts.in_route(stag, P.pos), "the projected charge contains the committed point")
+	t.ok(not CombatBeasts.in_route(stag, P.pos + Vector3.BACK * 1.65), "step over either side to avoid the charge")
+	t.ok(not CombatBeasts.in_route(stag, P.pos + Vector3.LEFT * 5.2), "the charge cannot strike beyond its tip")
+	t.ok(not CombatBeasts.in_route(stag, stag.pos + Vector3.BACK), "the rounded rear leaves both corners safe")
+	stag.atk.t = 0.65
+	fx.step(0.0)
+	var slice: int = fx.tells._live[0].next
+	fx.step(0.0)
+	t.ok(slice > 0 and fx.tells._live[0].next == slice, "a stopped attack cannot spread the grass twice")
+	stag.atk.t = 0.0
 	stag.step_attack(0.86)
 	fx.step(0.0)
 	t.eq(fx.tells._live.size(), 0, "charge launch retires the path")

@@ -36,14 +36,17 @@ const TWIGS := [[-0.46, 0.0, 0.03, 0.03], [-0.567, 0.0, 0.05, 0.05], [-0.697, 0.
 const SHAFT_Z := Vector2(-0.64, 0.73)
 const SHAFT_R := 0.023
 const SAMPLES := 5
+const LapDrape := preload("res://actors/lap_drape.gd")
 enum { FREE, LAP, SIDE, UNDER }
 
 var shaft := Transform3D.IDENTITY
 var w := 0.0
 var post := false
+var lap_drape: LapDrape
 var fixes := 0            # segments turned this frame, for tests and the perf probe
 var _chains: Array[PackedInt32Array] = []
 var _role := PackedInt32Array()
+var _rear_ease := PackedFloat32Array()
 var _tail_dir: PackedVector3Array = []   # last bone's own reach direction (bone space), per chain
 var _hang: Array[Basis] = []             # root's rest rotation relative to the hips (UNDER: hang from the waist)
 var _hips := -1
@@ -56,6 +59,7 @@ func _resolve() -> void:
 		return
 	_chains = Actor.cloth_chains(sk)
 	_role.clear()
+	_rear_ease.clear()
 	_tail_dir.clear()
 	_hang.clear()
 	_hips = sk.find_bone("J_Bip_C_Hips")
@@ -68,6 +72,10 @@ func _resolve() -> void:
 		if sk.get_bone_name(r).find("SashTail") < 0:
 			role = LAP if v.z > 0.04 else (UNDER if v.z < -0.04 else SIDE)
 		_role.append(role)
+		# Ease the panel next to the bracing wrist toward the waist.
+		# The shoulder can slide along the shaft as the rider accelerates.
+		var rest := sk.get_bone_global_rest(r).origin
+		_rear_ease.append(smoothstep(0.034, 0.145, rest.x) if role != FREE else 0.0)
 		var last := ids[ids.size() - 1]
 		var d := sk.get_bone_rest(last).origin
 		_tail_dir.append(d.normalized() if d.length_squared() > 1e-8 else Vector3.DOWN)
@@ -78,6 +86,8 @@ func _resolve() -> void:
 func _process_modification_with_delta(_dt: float) -> void:
 	fixes = 0
 	if w <= 0.001:
+		if post and lap_drape:
+			lap_drape.drape(get_skeleton())
 		return
 	if not _ok:
 		_resolve()
@@ -91,6 +101,17 @@ func _process_modification_with_delta(_dt: float) -> void:
 		lap = 1.0
 	if post:
 		_drape(sk, inv, lap)
+		if lap_drape:
+			# Push away from the lap as well as lifting. On a bank the
+			# outside wrist otherwise runs into the folded edge.
+			var ease := (shaft.basis.y * 0.030 - shaft.basis.x * (0.040 * lap)) * lap_drape.weight
+			for c in _chains.size():
+				if _rear_ease[c] > 0.0:
+					var root := _chains[c][0]
+					var g := sk.get_bone_global_pose(root)
+					g.origin += ease * _rear_ease[c]
+					sk.set_bone_global_pose(root, g)
+			lap_drape.drape(sk)
 	else:
 		_seat(sk, inv, lap)
 

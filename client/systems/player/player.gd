@@ -124,9 +124,10 @@ var land_lock := 0.0
 var face_aim_t := 0.0
 var face_yaw = null
 var fall_max_vy := 0.0
+var wind_bank := Vector3.INF
 var wind_landing := false   # The return bell catches a flying traveller, even before wings unlock.
 var air_t := 0.0
-var step_acc := 0.0
+var footsteps := preload("res://actors/ground_stride.gd").new()
 var safe := Vector3.ZERO
 var safe_t := 0.0
 var swim_t := 0.0
@@ -147,6 +148,12 @@ var wings_lift := 0.0
 var squash := 0.0
 var squash_v := 0.0
 var step_vis := 0.0
+var _step_height := 0.0
+var _step_time := 0.0
+var _step_span := 0.0
+var tread := Vector4.ZERO    # XZ points downhill. Y is the high surface, W the edge plane.
+var tread_base := 0.0
+var _tread_time := 0.0
 var bank := 0.0
 var pitch := 0.0
 var prev_speed := 0.0
@@ -166,6 +173,7 @@ var _kc := KinematicCollision3D.new()
 var _visual: Node3D          # top_level: yaw
 var _tilt: Node3D            # bank / pitch / squash
 var _broom_holder: Node3D
+var _broom_guard: CollisionShape3D             # swept world contact on both ends, only while riding
 var _broom_col: SpringBoneCollisionCapsule3D   # the shaft for her cloth / hair springs while she rides (else parked)
 var _twigs_col: SpringBoneCollisionCapsule3D   # the twig bundle behind her, likewise
 var _seat_lift: SeatLift                      # lifts the coat's roots over the shaft while she rides
@@ -248,6 +256,14 @@ func _build_body() -> void:
 	cs.shape = cap
 	cs.position.y = HEIGHT * 0.5
 	body.add_child(cs)
+	_broom_guard = CollisionShape3D.new()
+	_broom_guard.name = "BroomContact"
+	var shaft := CapsuleShape3D.new()
+	shaft.radius = 0.12
+	shaft.height = 1.94
+	_broom_guard.shape = shaft
+	_broom_guard.disabled = true
+	body.add_child(_broom_guard)
 	G.world_root.add_child(body)
 	_visual = Node3D.new()
 	_visual.name = "player_visual"
@@ -315,6 +331,7 @@ func set_actor(a: Node3D) -> void:
 			_seat_drape = SeatLift.new()
 			_seat_drape.name = "seat_drape"
 			_seat_drape.post = true
+			_seat_drape.lap_drape = a.lap
 			a.skeleton.add_child(_seat_drape)                           # last: after the springs
 
 
@@ -400,6 +417,9 @@ func rain_at(_p: Vector3) -> float:
 
 ## A physics ray against the world (the player's own capsule excluded). inside = report a start point inside a shape.
 func ray(from: Vector3, to: Vector3, inside: bool = false) -> Dictionary:
+	# Weather can ask about overhead cover during the paced title, before setup has built a body.
+	if not is_instance_valid(body) or not body.is_inside_tree():
+		return {}
 	_rq.from = from
 	_rq.to = to
 	_rq.hit_from_inside = inside
@@ -408,7 +428,7 @@ func ray(from: Vector3, to: Vector3, inside: bool = false) -> Dictionary:
 
 ## Height of the first surface below (x, y_top, z), or the land height when nothing is hit. Sets ground_normal.
 func ground_y_at(x: float, z: float, y_top: float) -> float:
-	var hit := ray(Vector3(x, y_top, z), Vector3(x, y_top - 400.0, z))
+	var hit := ray(Vector3(x, y_top, z), Vector3(x, minf(y_top - 400.0, -60.0), z))
 	if hit.is_empty():
 		ground_normal = Vector3.UP
 		return _world.height_at(x, z) if _world else -1e9
@@ -432,9 +452,23 @@ func move_to(p: Vector3) -> void:
 		body.move_and_collide(d)
 
 
+## The support solves just after walking. Put the result in this tick's
+## sample too, or the actor and camera lag a complete lift step behind.
+func ride_surface(rise: float) -> void:
+	move_to(pos + Vector3.UP * rise)
+	_cur_pos.y = pos.y
+	if grounded:
+		ground_y = pos.y
+	if actor is Actor:
+		var dt := maxf(get_physics_process_delta_time(), 0.001)
+		actor.air_velocity.y = clampf((_cur_pos.y - _prev_pos.y) / dt, -24.0, 24.0)
+
+
 ## move_and_slide with the web velocity; returns true when the head hit a ceiling. Near the world's edge the outward
 ## part of v fades (EDGE).
 func move_body(v: Vector3, snap: float) -> bool:
+	if on_broom:
+		_ride_contact(broom.heading, pitch)
 	if _world != _arena:
 		var p := body.global_position
 		if v.x * p.x > 0.0:
@@ -445,6 +479,14 @@ func move_body(v: Vector3, snap: float) -> bool:
 	body.floor_snap_length = snap
 	body.move_and_slide()
 	return body.is_on_ceiling()
+
+
+## Match the shaft and twigs in props.gd (-1.17 to +0.73 along local Z).
+## One sweep with the rider preserves sliding, even when backing into a roof.
+func _ride_contact(heading: float, tilt: float) -> void:
+	var pose := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, tilt)
+	_broom_guard.transform = Transform3D(pose * Basis(Vector3.RIGHT, PI / 2),
+		pose * (Broom.SEAT + Vector3.FORWARD * 0.22))
 
 
 func upgrade(name: String) -> int:
@@ -603,7 +645,16 @@ func teleport(p: Vector3, snap: bool = true) -> void:
 	_prev_pos = body.global_position
 	_cur_pos = _prev_pos
 	visual_pos = _prev_pos
+	footsteps.reset()
+	tread = Vector4.ZERO
+	_tread_time = 0.0
+	slide_t = 0.0
+	on_slide = false
+	slide_on = false
+	_step_span = 0.0
 	step_vis = 0.0
+	if broom:
+		broom.clear_approach()
 	ground_normal = Vector3.UP
 	if actor is Actor:
 		actor.reset_air()
@@ -638,7 +689,23 @@ func set_control(on: bool) -> void:
 
 
 func toggle_broom() -> bool:
-	return dismount_broom() if on_broom else mount_broom()
+	if not on_broom:
+		return mount_broom()
+	return broom.request_landing() or dismount_broom()
+
+
+func touch_broom_floor() -> bool:
+	var down := Vector3.DOWN * 0.135
+	if not body.test_move(body.global_transform, down, _kc) or _kc.get_local_shape() == _broom_guard:
+		return false
+	var travel := _kc.get_travel()
+	var normal := _walkable_contact(_kc.get_normal(), pos + travel)
+	if normal.y < cos(body.floor_max_angle):
+		return false
+	body.move_and_collide(travel)
+	ground_normal = normal
+	ground_y = pos.y
+	return true
 
 
 func mount_broom() -> bool:
@@ -652,9 +719,7 @@ func mount_broom() -> bool:
 		return false
 	var from_ground := grounded
 	set_state("broom")
-	broom.mount()
-	if from_ground or state == "swim":
-		body.global_position.y += 0.35
+	broom.mount(from_ground)
 	if from_ground:
 		act("broom_mount", {"restart": true})
 	else:
@@ -663,15 +728,18 @@ func mount_broom() -> bool:
 	return true
 
 
-func land_on_wind() -> void:
+func land_on_wind(bank_target := Vector3.INF) -> void:
 	if not on_broom:
 		return
 	broom.dismount("wind")
 	set_state("glide")
 	wind_landing = true
+	wind_bank = bank_target
+	if wind_bank.is_finite():
+		vel = Vector3.ZERO
 	fall_max_vy = 0.0
 	vel = vel.limit_length(6.0)
-	vel.y = -2.0
+	vel.y = 0.0 if wind_bank.is_finite() else -2.0
 	fx("feathers", pos + Vector3.UP, {"scale": 1.1, "color": Color("ffe9a8")})
 	sfx("chime")
 
@@ -791,8 +859,13 @@ func set_state(s: String) -> void:
 		climb_pose.release()
 	state = s
 	wind_landing = false
+	wind_bank = Vector3.INF
 	grounded = s == "ground"
 	on_broom = s == "broom"
+	if _broom_guard and (prev == "broom" or on_broom):
+		if on_broom:
+			_ride_contact(yaw, 0.0)
+		_broom_guard.disabled = not on_broom
 	var gl := s == "glide"
 	if gl != gliding:
 		gliding = gl
@@ -882,11 +955,28 @@ func _physics_process(dt: float) -> void:
 	_prev_pos = _cur_pos
 	_tick(dt)
 	_cur_pos = body.global_position
+	# Resolve sound on the same contact phase as the boots, using actual
+	# travel after the physics sweep. A held key at a wall is silent.
+	var metres := Vector2(_cur_pos.x - _prev_pos.x, _cur_pos.z - _prev_pos.z).length()
+	var step := footsteps.advance(metres, dt,
+		state == "ground" and not on_slide and not holding and not dead and dodge_t <= 0.0,
+		actor is Actor and actor._move_back)
+	if step >= 0:
+		G.emit("player:step", {"surface": "water" if wade else _surface(), "speed": speed, "left": step == 1})
 	if actor is Actor and actor.pose:
 		if state == "climb" and not dead:
 			climb_pose.sample(self, actor.pose, dt)
 		elif actor.pose.climbing:
 			climb_pose.release()
+		if actor.pose.motion:
+			var ride = actor.pose.motion.ride
+			ride.intent = broom.look if on_broom else 0.0
+			ride.loading = (1.0 - smoothstep(0.18, 0.43, broom.flight_t)) if on_broom and broom.launch else 0.0
+			ride.landing = broom.settle if on_broom else 0.0
+			# The skeleton restores clip transforms between modifier passes.
+			# Sample the incoming ankle curve for Jolt, not that stale clip.
+			footsteps.sample(1.0, actor.asset_id)
+			actor.pose.motion.steps = footsteps
 		actor.pose.sample_feet(self, dt)
 		# Airflow is visual only. Read actual travel so the cloth relaxes against a wall.
 		var motion := (_cur_pos - _prev_pos) / maxf(dt, 0.001)
@@ -895,6 +985,9 @@ func _physics_process(dt: float) -> void:
 
 func _tick(dt: float) -> void:
 	holding = false
+	_tread_time -= dt
+	if _tread_time <= 0.0:
+		tread = Vector4.ZERO
 	invuln = maxf(0.0, invuln - dt)
 	iframes = maxf(0.0, iframes - dt)
 	lock_t = maxf(0.0, lock_t - dt)
@@ -927,7 +1020,7 @@ func _tick(dt: float) -> void:
 	var pace := _stride_factor()
 	# Suppress steering and mount requests before dispatching by movement mode.
 	var I := _read_input(pace > 0.0)
-	if I.jump_p:
+	if I.jump_p and not on_broom:
 		buffer = BUFFER
 	jump_held_t = jump_held_t + dt if I.jump_h else 0.0
 	var bells = G.sys("windbells") if on_broom or I.broom else null
@@ -956,10 +1049,16 @@ func _tick(dt: float) -> void:
 					set_state("swim")
 					_splash(0.6)
 				else:
-					body.global_position.y = ground_below(p.x, p.z, p.y + 0.3)
 					set_state("ground")
-					vel = Vector3.ZERO
-					act("broom_dismount", {"fade": 0.1, "restart": true, "next": "move"})
+					air_jumps = 1
+					air_dodge = true
+					fall_max_vy = 0.0
+					squash_v -= 0.46
+					# The approach has already moved this tick. Consume the
+					# current input without doing a second physics integration.
+					if I.dodge:
+						_start_dodge(I)
+					_step_ground(dt, I, pace)
 			if bells and on_broom:
 				bells.catch_broom(self)
 			boosting = broom.boosting
@@ -1111,7 +1210,13 @@ func _step_ground(dt: float, I: Dictionary, pace: float = 1.0) -> void:
 	if face_t == null and I.wish > 0.0:
 		face_t = atan2(I.wx, I.wz)
 	if face_t != null and dodge_t <= 0.0:
-		yaw = Broom.damp_angle(yaw, face_t, 19.0 if casting else (AIR_TURN if air else TURN), dt)
+		var facing := Broom.damp_angle(yaw, face_t, 19.0 if casting else (AIR_TURN if air else TURN), dt)
+		# Limit rotation across a planted foot. Velocity, aim and dodge
+		# remain responsive even during a complete reversal.
+		if not casting and not air:
+			var step := lerpf(9.2, 14.0, smoothstep(0.0, 5.0, speed)) * dt
+			facing = yaw + clampf(facing - yaw, -step, step)
+		yaw = facing
 
 
 func _integrate(dt: float, I: Dictionary) -> void:
@@ -1195,7 +1300,7 @@ func _integrate(dt: float, I: Dictionary) -> void:
 			# in height when the floor snap descends to a lower tread.
 			var drop := (before - p).dot(ground_normal) / maxf(ground_normal.y, 0.45)
 			if not on_slide and drop > 0.055 and drop <= 0.63:
-				step_vis = minf(0.31, step_vis + drop * 0.78)
+				_step_weight(minf(0.31, step_vis + drop * 0.78))
 				squash_v -= minf(0.66, drop * 1.55)
 			vel.y = 0.0
 		elif not _hold_ground(p, true, dt):
@@ -1214,7 +1319,30 @@ func _integrate(dt: float, I: Dictionary) -> void:
 	p = pos
 	ground_y = ground_below(p.x, p.z, p.y) if not body.is_on_floor() else p.y
 	if body.is_on_floor():
-		ground_normal = body.get_floor_normal()
+		ground_normal = _walkable_contact(body.get_floor_normal())
+
+
+## A round capsule rolling over a square edge produces an apparent ramp,
+## sometimes steep enough to trigger a slide. Only classify the edge as
+## a step when two independent vertical rays find level treads.
+func _walkable_contact(normal: Vector3, feet: Vector3 = pos) -> Vector3:
+	if normal.y > 0.996 or normal.y < 0.30:
+		return normal
+	var across := Vector3(normal.x, 0.0, normal.z).normalized()
+	var edge := feet - across * (RADIUS * sqrt(1.0 - normal.y * normal.y))
+	var high := ray(edge - across * 0.10 + Vector3.UP * 0.51, edge - across * 0.10 - Vector3.UP * 0.12)
+	if high.is_empty() or high.normal.y < 0.985:
+		return normal
+	var low := ray(edge + across * 0.10 + Vector3.UP * 0.12, edge + across * 0.10 - Vector3.UP * 0.61)
+	if low.is_empty() or low.normal.y < 0.985:
+		return normal
+	var rise: float = high.position.y - low.position.y
+	if rise < 0.045 or rise > STEP + 0.02 or absf(high.position.y - feet.y - RADIUS * (1.0 - normal.y)) > 0.055:
+		return normal
+	tread = Vector4(across.x, high.position.y, across.z, edge.dot(across))
+	tread_base = low.position.y
+	_tread_time = 0.15
+	return Vector3.UP
 
 
 ## Loading guard: the physics ground under her (the terrain tile's heightfield, the chunk's colliders; world.ground_ready)
@@ -1264,16 +1392,34 @@ func _step_up(before: Vector3, dt: float) -> bool:
 	t.origin += fwd
 	if not body.test_move(t, Vector3(0, -STEP - 0.05, 0), _kc):
 		return false
+	# Bench seats support a deliberate jump, but walking up to a seated
+	# speaker should not put a foot on their lap.
+	var surface := _kc.get_collider()
+	if surface is StaticBody3D and surface.has_meta(&"no_step"):
+		return false
 	if _kc.get_normal().y < cos(SLIDE_SLOPE):
 		return false
 	var ny := t.origin.y + _kc.get_travel().y
 	var rise := ny - before.y
-	if rise < 0.02 or rise > STEP + 0.02:
+	# A round foot can already be on the corner while its bottom is
+	# still well below it. Check the height at the contact, but move
+	# only by the swept distance so ordinary stairs keep their weight.
+	var lip := rise + RADIUS * (1.0 - _kc.get_normal().y)
+	if rise < 0.02 or lip > STEP + 0.02:
 		return false
 	body.global_position = Vector3(t.origin.x, ny, t.origin.z)
-	step_vis = maxf(step_vis, 0.0) - minf(rise, 0.6)   # visual ease for the step-up
+	_step_weight(maxf(step_vis, 0.0) - minf(rise * 0.84, 0.39))
 	ground_normal = _kc.get_normal()
 	return true
+
+
+## Load the bent knee, push from the tread, then settle. A new
+## tread can interrupt the transfer without delaying movement.
+func _step_weight(height: float) -> void:
+	step_vis = height
+	_step_height = height
+	_step_time = 0.0
+	_step_span = lerpf(0.17, 0.081, smoothstep(1.0, SPRINT, speed))
 
 
 func _try_jump() -> bool:
@@ -1403,7 +1549,19 @@ func _step_glide(dt: float, I: Dictionary) -> void:
 		vel.z += w.z * 0.6 * dt
 	wings_lift = Broom.damp(wings_lift, clampf(lift / 8.0, 0.0, 1.0), 3.0, dt)
 	var sink := -(GLIDE_SINK * (1.6 if I.sprint else 1.0) * (3.2 if I.down else 1.0))
-	if wind_landing:
+	if wind_landing and wind_bank.is_finite():
+		# Ease onto the nearest shelf in one continuous glide. Slow down before
+		# touching down, so holding forward cannot carry her back into the sea.
+		var gap := (wind_bank - pos) * Vector3(1, 0, 1)
+		var drift := (gap * 2.8).limit_length(13.0)
+		yaw = lerp_angle(yaw, atan2(gap.x, gap.z), minf(1.0, dt * 5.0))
+		vel.x = Broom.damp(vel.x, drift.x, 11.0, dt)
+		vel.z = Broom.damp(vel.z, drift.z, 11.0, dt)
+		var shelf := maxf(wind_bank.y, height_at(pos.x + drift.x * 0.35, pos.z + drift.z * 0.35))
+		sink = clampf((shelf + 3.2 - pos.y) * 2.0, -16.0, 9.0)
+		if gap.length_squared() < 0.7:
+			wind_bank = Vector3.INF
+	elif wind_landing:
 		var elevation := pos.y - maxf(height_at(pos.x, pos.z), sea_level())
 		sink = -clampf(3.0 + elevation * 0.45, 3.0, 18.0)
 	var vy_t := sink + lift * 1.1
@@ -1512,15 +1670,6 @@ func _after_move(dt: float) -> void:
 		if env and "weather" in env:
 			light = clampf(float(env.weather.get("sunlight", 1.0)) * (1.0 - float(env.weather.get("night", 0.0))), 0.0, 1.0)
 		mana = minf(max_mana, mana + maxf(1.6, 6.0 * light) * dt)
-	# footsteps by distance travelled
-	if state == "ground" and speed > 0.8 and dodge_t <= 0.0:
-		step_acc += speed * dt
-		var stride := 1.55 if speed > 7.0 else (1.15 if speed > 3.5 else 0.72)
-		if step_acc >= stride:
-			step_acc = 0.0
-			G.emit("player:step", {"surface": "water" if wade else _surface(), "speed": speed})
-	else:
-		step_acc = 0.5
 	# stamina refills on firm ground and on the broom
 	stam.tick(dt, state == "ground" or state == "broom")
 
@@ -1552,7 +1701,9 @@ func _animate(dt: float, _I: Dictionary) -> void:
 	_anim_yaw = yaw
 	match state:
 		"broom":
-			if not (a.busy and a.current == "broom_mount"):
+			if broom.settle > 0.0:
+				pass
+			elif not (a.busy and a.current == "broom_mount"):
 				want = "broom_boost" if broom.boosting else "sit_broom"
 		"swim":
 			want = "swim" if speed > 0.6 else "swim_idle"
@@ -1574,6 +1725,9 @@ func _animate(dt: float, _I: Dictionary) -> void:
 		_:
 			if dodge_t > 0.0:
 				want = null
+			elif a.current == "broom_dismount" and _I.wish > 0.0 and lock_t <= 0.0:
+				want = "move"
+				v = speed
 			elif a.busy and (lock_t > 0.0 or speed < 0.6):
 				want = null
 			elif a.busy and (str(a.current).begins_with("land") or a.current == "broom_dismount") and speed < 1.5:
@@ -1584,10 +1738,10 @@ func _animate(dt: float, _I: Dictionary) -> void:
 				want = "move"
 				v = speed
 				if v > 0.5:
-					var rel := angle_difference(atan2(vel.x, vel.z), yaw)
+					var rel := angle_difference(yaw, atan2(vel.x, vel.z))
 					if absf(rel) > 1.95:
 						back = true
-						leg_yaw = clampf(angle_difference(rel, PI), -0.95, 0.95)
+						leg_yaw = clampf(angle_difference(PI, rel), -0.95, 0.95)
 					else:
 						leg_yaw = clampf(rel, -1.05, 1.05)
 					if back:
@@ -1619,6 +1773,12 @@ func _process(dt: float) -> void:
 	var f := Engine.get_physics_interpolation_fraction()
 	visual_pos = _prev_pos.lerp(_cur_pos, f)
 	_visual.global_position = visual_pos
+	if actor is Actor and actor.pose and actor.pose.motion:
+		footsteps.sample(f, actor.asset_id)
+	if G.mode == "talk" and grounded and actor is Actor and actor.pose and actor.pose.attention.is_finite():
+		var to: Vector3 = actor.pose.attention - visual_pos
+		if to.x * to.x + to.z * to.z > 0.01:
+			yaw = actor.pose.follow_yaw(yaw, atan2(to.x, to.z), dt)
 	_visual.rotation = Vector3(0, yaw, 0)
 	var yaw_rate := angle_difference(_prev_yaw, yaw) / dt if dt > 0.0 else 0.0
 	_prev_yaw = yaw
@@ -1652,7 +1812,15 @@ func _process(dt: float) -> void:
 	squash = clampf(response.x, -0.28, 0.25)
 	squash_v = response.y
 	_tilt.scale = Vector3(1.0 - squash * 0.5, 1.0 + squash, 1.0 - squash * 0.5)
-	step_vis = Broom.damp(step_vis, 0.0, 14.0, dt)
+	if _step_span > 0.0:
+		_step_time += dt
+		var stage := minf(1.0, _step_time / _step_span)
+		var rise := _step_height < 0.0
+		var load_k := sin(PI * stage) * minf(absf(_step_height) * 0.13, 0.035)
+		step_vis = _step_height * (1.0 - smoothstep(0.0, 0.90 if rise else 0.75, stage)) - load_k
+		if stage >= 1.0 or state != "ground":
+			_step_span = 0.0
+			step_vis = 0.0
 	_tilt.position = Vector3(0, step_vis, 0)
 	_tilt.rotation = Vector3(pitch, 0, bank)
 	broom.visuals(dt, _broom_holder)
@@ -1667,6 +1835,7 @@ func _process(dt: float) -> void:
 			_twigs_col.position = BROOM_COL_PARK
 		_seat_lift.w = Broom.damp(_seat_lift.w, 1.0 if riding else 0.0, 10.0, dt)
 		_seat_drape.w = 1.0 if riding else 0.0
+		(actor as Actor).seated_fold(_seat_lift.w)
 		if _seat_lift.w > 0.001:
 			_seat_lift.shaft = (actor as Actor).skeleton.global_transform.affine_inverse() * hx
 			_seat_drape.shaft = _seat_lift.shaft

@@ -15,11 +15,9 @@ const LAYER = 7;
 const TH = G.THREE;
 for (const id of IDS) {
   const ok = await P.setOutfit(id, { quiet: true }); await sleep(1500);
-  if (!ok || P.rig.placeholder || P.outfit !== id) throw Error('Missing wardrobe model: ' + id);
   // she turns to the sun, a little to her right, so the three-quarter view sees her lit side
   { let sun = null; G.scene.traverse((o) => { if (!sun && o.isDirectionalLight && o.intensity > 0) sun = o; });
     if (sun) { const d = sun.position.clone().sub(sun.target.position); P.yaw = Math.atan2(d.x, d.z) - 0.35; } }
-  if (id === 'voile') P.rig.blinkEnabled = false;
   P.rig.fidgets = false; P.rig.play?.('idle', { restart: true }); await sleep(2000);
   OUT.shots.push({ id, ok, asset: P.rig.assetId });
   // hold the pose and hide the world (lights stay)
@@ -27,7 +25,6 @@ for (const id of IDS) {
   // Keep meshes reserved for the shadow map out of the portrait.
   const visible = [];
   P.rig.group.traverse((o) => { if (o.layers.test(G.camera.layers)) { visible.push(o); o.layers.enable(LAYER); } });
-  if (id === 'voile') P.gohei?.traverse(o => o.layers.disable(LAYER));
   const lights = []; G.scene.traverse((o) => { if (o.isLight && !o.layers.isEnabled(LAYER)) { o.layers.enable(LAYER); lights.push(o); } });
   const camMask = G.camera.layers.mask; G.camera.layers.set(LAYER); hideDom(); vigOff(true);
   // no light shafts (they streak the flat grounds radially from the sun and break the matting)
@@ -37,7 +34,7 @@ for (const id of IDS) {
   // no cast shadow of the (hidden) world on her: a tree's shadow made her grey
   const rs = []; P.rig.group.traverse((o) => { if (o.isMesh && o.receiveShadow) { o.receiveShadow = false; rs.push(o); } });
   const fw = P.rig.group.getWorldDirection(new TH.Vector3());   // where she faces now (the model's +z)
-  const p = P.pos, a = Math.atan2(fw.x, fw.z) + (id === 'voile' ? -.34 : .62);           // her front, turned to her left by ~35 deg (three-quarter)
+  const p = P.pos, a = Math.atan2(fw.x, fw.z) + 0.62;           // her front, turned to her left by ~35 deg (three-quarter)
   const cam = () => T.viewCam(p.x + Math.sin(a) * 2.5, p.y + 0.98, p.z + Math.cos(a) * 2.5, p.x, p.y + 0.84, p.z);
   for (const [nm, c] of [['dark', 0x262626], ['light', 0xb4b4b4]]) {
     G.scene.background = new TH.Color(c);

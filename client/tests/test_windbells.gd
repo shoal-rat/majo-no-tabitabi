@@ -19,7 +19,7 @@ func run(tt) -> void:
 	sv = g.sys("save")
 	story = g.sys("story")
 	inp = g.sys("input")
-	t.ok(B != null and B.routes.size() == 5, "five postal routes")
+	t.ok(B != null and B.routes.size() == 5, "five separate ascents")
 	if not B:
 		return
 	var before: Dictionary = sv.state.duplicate(true)
@@ -38,9 +38,16 @@ func run(tt) -> void:
 	g.mode = "play"
 	g.on("dialogue:start", _heard)
 	t.eq(B.journal().size(), 0, "an older save does not invent letters")
-	t.eq(B.markers().size(), B.routes.size(), "one map destination per pass")
+	t.eq(B.markers().size(), 0, "uncharted wards hidden until approached")
+	t.ok(not B.story_goal("lake").is_empty(), "opening gives only a bearing")
+	t.ok(B.story_targets("lake").is_empty(), "no moving distance pin on a bearing")
+	t.ok(B.story_targets("wilds").size() == 1, "the only required letter has a destination")
 	_terrain()
+	await _sights()
+	_belfries()
+	_stairs()
 	await _flight()
+	await _bank()
 	for i in [3, 0, 4, 2, 1]:
 		await _walk(i)
 	t.ok(B.complete() and B.journal().size() == 6, "five accounts and the letter home")
@@ -49,6 +56,7 @@ func run(tt) -> void:
 	t.ok(B.guidance().is_empty(), "quest HUD returned after the last ascent")
 	_reload()
 	t.ok(B.complete(), "all five permissions survive a save round-trip")
+	t.ok(B.scenery.mill_open and not B.scenery.veil.visible, "waking the coast and the mills survives reloading")
 	sv.state = sv.default_state()
 	B._start(null)
 	t.ok(B.stage(0) == 0 and not B.complete() and B.journal().is_empty(), "a new game starts without postal stamps")
@@ -110,10 +118,103 @@ func _ticks(n: int) -> void:
 		await t.physics_frame
 
 
+func _sights() -> void:
+	var w = g.sys("world")
+	var art = B.scenery
+	var flooded: bool = w.flooded
+	var frame: MeshInstance3D = art.lake_root.get_child(0)
+	var rock: StaticBody3D = frame.get_child(0)
+	w.set_flooded(false)
+	art.restore(false, false)
+	t.ok(not art.lake_root.visible and rock.collision_layer == 0, "no arch collision before the meteor lake")
+	w.set_flooded(true)
+	P.teleport(B.ARCH + Vector3(149, 20, 0), false)
+	await _ticks(3)
+	t.ok(art.lake_root.visible and rock.collision_layer != 0, "visible arch and matching solid after flood")
+	t.ok(not sv.flag("wind_arch_seen") and B.markers().is_empty(), "a distant landmark stays unnamed")
+	P.teleport(B.ARCH + Vector3(78, 20, 0), false)
+	await _ticks(3)
+	t.ok(sv.flag("wind_arch_seen") and B.markers().size() == 1 and B.story_goal("lake") == "", "first approach charts the arch")
+	w.set_flooded(flooded)
+	t.ok(art.veil.visible and w.height_at(B.ISLE.x, B.ISLE.z) > 10, "skerry has real land even in fog")
+	var blade: Node3D = art.mill_blades[0]
+	var angle := blade.rotation.z
+	art.tick(1.0, art.shepherd, B.SOUTH)
+	t.ok(art.pointing and art.flag.visible and art.lowered > 0.0, "shepherd takes in the flag")
+	art.tick(1.1, art.shepherd, B.SOUTH)
+	t.ok(not art.flag.visible and blade.rotation.z == angle, "stowed banner, sails still")
+	art.awaken("south")
+	art.awaken("sea")
+	art.reveal(1.4, B.routes[B.SOUTH].points[2])
+	t.ok(art.veil.visible and art.clearing > 0.0 and art.clearing < 1.0, "fog parts over time")
+	art.reveal(2.4, B.routes[B.SOUTH].points[2])
+	t.ok(blade.rotation.z != angle and not art.veil.visible, "sails turn and fog clears during the reveal")
+	var pass_road: Dictionary = B.routes[B.PASS]
+	var eye: Vector3 = pass_road.points[0] + Vector3.UP * 1.55
+	var bell: Vector3 = B._art._bells[B.PASS].global_position
+	var visible := true
+	for j in range(1, 100):
+		var q := eye.lerp(bell, j * 0.01)
+		visible = visible and w.height_at(q.x, q.z) < q.y
+	t.ok(visible and pass_road.inner[-1] == pass_road.path[-1], "the same bell is visible over the ridge from the fork")
+	sv.set_flag("wind_snow_passed")
+	_reload()
+	t.ok(B.stage(B.SNOW) == 2 and B.discovered(B.SNOW), "an old snow stamp carries through, without a new letter")
+	t.ok(art.veil.visible and not art.mill_open and not art.pointing, "reload before ringing resets both reveals")
+
+
+func _belfries() -> void:
+	var space: PhysicsDirectSpaceState3D = P.body.get_world_3d().direct_space_state
+	for i in B.routes.size():
+		var porch: Node3D = B._art._bells[i].get_parent()
+		var shell = porch.get_node_or_null("Belfry")
+		if not shell:
+			t.fail("missing belfry support")
+			continue
+		var cross := PhysicsRayQueryParameters3D.create(porch.global_transform * Vector3(1.0, 1.65, 0), porch.global_transform * Vector3(2.6, 1.65, 0))
+		t.ok(space.intersect_ray(cross).get("collider") == shell, "a solid post in " + B.routes[i].id)
+		var walk := PhysicsRayQueryParameters3D.create(porch.global_transform * Vector3(0, 1.56, 1.8), porch.global_transform * Vector3(0, 1.56, -1.8))
+		t.ok(space.intersect_ray(walk).is_empty(), "walk through the opening in " + B.routes[i].id)
+		var roof := PhysicsRayQueryParameters3D.create(porch.global_transform * Vector3(0.75, 7.5, 0), porch.global_transform * Vector3(0.75, 4.77, 0))
+		t.ok(space.intersect_ray(roof).get("collider") == shell, "a solid cap in " + B.routes[i].id)
+
+
+func _stairs() -> void:
+	var w = g.sys("world")
+	var runs := 0
+	var tops := 0
+	for kit in B.scenery.root.get_children():
+		var body := kit.get_node_or_null("StoneTreads") as StaticBody3D
+		if not body:
+			continue
+		var mesh: ConcavePolygonShape3D = body.get_child(0).shape
+		var faces := mesh.get_faces()
+		var swept := true
+		var exposed := true
+		runs += 1
+		for i in range(0, faces.size(), 3):
+			var a := faces[i]
+			var b := faces[i + 1]
+			var c := faces[i + 2]
+			var n := (c - a).cross(b - a).normalized()
+			if absf(n.y) < 0.0001:
+				continue # Upright riser or exposed side.
+			swept = swept and n.y > cos(P.SLIDE_SLOPE)
+			tops += 1
+			var p := (a + b + c) / 3.0
+			exposed = exposed and p.y - w.terrain_top_at(p.x, p.z) > 0.005
+		t.ok(swept and exposed, "no cliff or ground through " + kit.name)
+	t.ok(runs == 11 and tops > 500, "both stone roads have a continuous walking surface")
+
+
 func _flight() -> void:
 	var p: Vector3 = B.routes[0].points[0]
 	P.teleport(Vector3(1230, 76, -130), false)
 	t.ok(P.mount_broom(), "free flight outside the boundary")
+	await _ticks(3)
+	t.ok(B.approaching() == B.POST and not B.discovered(B.POST) and P.on_broom, "advance warning without revealing the stops")
+	t.ok(not g.sys("onboarding")._flight_paused("land") and g.sys("onboarding")._flight_paused("boost"),
+		"first flight leaves landing available and holds back the boost lesson")
 	var hp: float = P.hp
 	var notes = g.sys("onboarding")
 	for beat in notes.beats:
@@ -151,11 +252,35 @@ func _flight() -> void:
 	P.dismount_broom()
 
 
+func _bank() -> void:
+	P.teleport(Vector3(-224, 29, 658), false)
+	t.ok(P.mount_broom(), "approach from open water")
+	P.teleport(Vector3(-171, 29, 663), false)
+	await _ticks(3)
+	var w = g.sys("world")
+	t.ok(P.wind_landing and P.wind_bank.is_finite(), "wind aims at a dry shore over the inlet")
+	var snap := {}
+	sv._collect_player(snap)
+	t.ok(w.height_at(snap.player.x, snap.player.z) > 1.4, "continue on the bank, not the seabed")
+	for k in 540:
+		if P.grounded:
+			break
+		await _ticks(1)
+	t.ok(P.grounded and P.pos.y > 1.0 and B.locked_at(P.pos) == B.SEA, "glides to dry land without controls")
+
+
 func _interact(id: String) -> void:
 	var D = story.dialogue
 	inp.sim_tap("interact")
 	await _ticks(3)
 	t.ok(seen.has(id), "interaction plays " + id)
+	if id == "wind_sea_bell":
+		var eye: Camera3D = g.camera
+		var point: Vector3 = B.ISLE + Vector3.UP * 16.0
+		var axis := -eye.global_basis.z
+		t.ok(eye.fov <= 35.0 and eye.fov >= 17.0, "use the long lens for a small skerry")
+		t.ok(not eye.is_position_behind(point) and axis.angle_to(point - eye.global_position) < deg_to_rad(9.0),
+			"the lantern is in the open part of the frame on the first line")
 	for n in 6:
 		if not D.active:
 			break
@@ -167,35 +292,86 @@ func _interact(id: String) -> void:
 
 func _walk(i: int) -> void:
 	var r: Dictionary = B.routes[i]
-	t.eq(B.stage(i), 0, r.id + " independent and still asleep")
-	P.teleport(r.points[2])
-	await _ticks(4)
-	t.ok(not B._enabled(i, 2) and not P.mount_broom(), "cannot start at the summit")
+	var old_stamp: bool = sv.flag(r.tags[1])
+	t.eq(B.stage(i), 0 if i == 0 else 2, r.id + " independent and still asleep")
 	P.teleport(r.points[0])
 	await _ticks(12)
-	t.ok(B._enabled(i, 0), "postal box is reachable on foot at " + r.id)
-	await _interact("wind_" + r.id + "_foot")
-	t.eq(B.stage(i), 1, r.id + " collected")
-	t.ok(sv.flag("wind_law"), "a traveller who missed the camp knows the law")
-	_reload()
-	t.ok(B.stage(i) == 1 and not B._enabled(i, 0), "reloading preserves a unique letter")
+	t.ok(not P.mount_broom() and B.discovered(i), r.id + " found and locked")
+	if i == 0:
+		t.ok(B._enabled(i, 0), "postal box is reachable on foot")
+		await _interact("wind_post_foot")
+		t.eq(B.stage(i), 1, "east letter collected")
+		t.ok(sv.flag("wind_law"), "a traveller who missed the camp knows the law")
+		_reload()
+		t.ok(B.stage(i) == 1 and not B._enabled(i, 0), "reloading preserves a unique letter")
+	else:
+		t.ok(not B._enabled(i, 0) and not sv.flag(r.tags[0]), "no repeat postal stop")
 	if "--walk_bells" in OS.get_cmdline_user_args():
+		if r.has("inner"):
+			await _follow({"id": "inside", "path": r.inner})
+			t.ok(B._enabled(i, 2), "inner path reaches the pull cord")
+			P.teleport(r.points[0])
+			await _ticks(8)
 		await _follow(r)
 	else:
+		if i == 0:
+			P.teleport(r.points[2])
+			await _ticks(4)
+			t.ok(not B._enabled(i, 2), "can't skip the hillside")
+			P.teleport(r.points[1])
+			await _ticks(12)
 		P.teleport(r.points[2])
-		await _ticks(3)
-		t.ok(not B._enabled(i, 2), "can't skip the hillside")
-		P.teleport(r.points[1])
 		await _ticks(12)
-		P.teleport(r.points[2])
-		await _ticks(12)
-	t.eq(B.stage(i), 2, r.id + " stamped by walking past")
+	t.eq(sv.flag(r.tags[1]), i == 0 or old_stamp, "only the post stamps a letter, earlier flags stay intact")
 	t.ok(B._enabled(i, 2), r.id + " ready to ring")
 	await _interact("wind_" + r.id + "_bell")
 	t.ok(B.stage(i) == 3 and not B._enabled(i, 2), "the bell grants passage once")
 	t.ok(not g.sys("ui").model.vitals().broom_locked, "mount hint returns in the open region")
+	if i == B.SEA:
+		var camera = g.sys("camera")
+		var aim: Vector3 = B.ISLE - P.pos
+		t.ok(not camera.cinematic_active, "skipping frees the lookout immediately")
+		t.ok(absf(angle_difference(camera.yaw, atan2(-aim.x, -aim.z))) < 0.05, "forward heads out to the light")
+		var next_yaw: float = camera.yaw + 0.38
+		camera.yaw = next_yaw
+		await _ticks(4)
+		t.ok(absf(angle_difference(camera.yaw, next_yaw)) < 0.001, "steering belongs to the player")
 	t.ok(P.mount_broom(), r.id + " can fly immediately")
 	P.dismount_broom()
+	if "--walk_bells" in OS.get_cmdline_user_args() and (i == B.SEA or i == B.PASS):
+		await _downhill(r)
+
+
+func _downhill(r: Dictionary) -> void:
+	var steps: PackedVector3Array = r.path.duplicate()
+	steps.reverse()
+	P.teleport(steps[0])
+	await _ticks(14)
+	await _follow({"id": r.id + " descent", "path": steps, "stairs": true})
+	t.ok(P.grounded and P.pos.distance_to(steps[-1]) < 3.6, "descend and stop by " + r.id)
+	# Step off on the open side of the stones, then rejoin from the hillside.
+	await _across(r, 1, 0.5)
+	if r.id == "pass":
+		await _across(r, 2, 0.19)
+		await _across(r, 2, 0.817)
+		await _across(r, 4, 0.91)
+	if "--sweep_bells" in OS.get_cmdline_user_args():
+		for i in r.path.size() - 1:
+			for u: float in [0.19, 0.38, 0.56, 0.817, 0.91]:
+				await _across(r, i, u)
+
+
+func _across(r: Dictionary, i: int, u: float) -> void:
+	var steps: PackedVector3Array = r.path
+	var mid := steps[i].lerp(steps[i + 1], u)
+	var side := (steps[i + 1] - steps[i]).cross(Vector3.UP).normalized()
+	var position := mid - side * 0.14
+	position.y = g.sys("world").height_at(position.x, position.z) + 0.75
+	P.teleport(position)
+	await _ticks(14)
+	var across := PackedVector3Array([position, mid - side * 3.8, mid + side * 0.48])
+	await _follow({"id": "%s across %d at %.3f" % [r.id, i, u], "path": across, "stairs": true, "cross": true})
+	t.ok(P.grounded and Vector2(P.pos.x - mid.x, P.pos.z - mid.z).length() < 1.9, "return to " + r.id)
 
 
 ## Optional slow pass (--walk_bells). Steer with the same camera and input axes
@@ -203,7 +379,10 @@ func _walk(i: int) -> void:
 func _follow(r: Dictionary) -> void:
 	var cam = g.sys("camera")
 	inp.sim_down("forward")
-	inp.sim_down("sprint")
+	if not r.get("cross", false):
+		inp.sim_down("sprint")
+	var steps: bool = r.get("stairs", false) or r.id in ["sea", "pass"]
+	var radius := 0.54 if r.get("cross", false) else 1.8
 	for j in range(1, r.path.size()):
 		var target: Vector3 = r.path[j]
 		var best := INF
@@ -211,13 +390,13 @@ func _follow(r: Dictionary) -> void:
 		for k in 1200:
 			var d: Vector3 = target - P.pos
 			var distance := Vector2(d.x, d.z).length()
-			if distance < 1.8:
+			if distance < radius:
 				break
 			if distance < best - 0.1:
 				best = distance
 				stalled = 0
 			stalled += 1
-			if stalled == 40:
+			if stalled == 40 and not steps:
 				inp.sim_tap("jump")
 			if stalled > 150 or k == 1199:
 				t.fail("stalled on %s at %s heading for %s (%s)" % [r.id, P.pos, target, P.state])

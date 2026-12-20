@@ -1,6 +1,6 @@
 extends "res://systems/world/atelier_mesh.gd"
 ## Local +Z is out of the wall. Repeat the ironwork, vary the living plants
-## and shop colours. These mounts have no collision or interaction volumes.
+## and shop colours. Only the two solid, ground-level planters bear weight.
 const CORAL := Color("f0686b")
 const BLUE := Color("357098")
 const LAUREL := Color("297e69")
@@ -20,6 +20,10 @@ const ROOF := 6
 const PORCH := 7
 const WISTERIA := 8
 const GARLAND := 9
+const PLANTER_CENTRE := Vector3(0, 0.24, 0.34)
+const PLANTER_SIZE := Vector3(2.21, 0.48, 0.706)
+const POT_SCALE := 1.27
+const POT_CENTRE := Vector3(0, 0, 0.32)
 
 
 func make(which: int) -> ArrayMesh:
@@ -93,7 +97,7 @@ func _climbing_rose() -> void:
 					leaf(center, side * 0.119 + F * 0.069, 0.071, CORAL if j != 0 else CREAM)
 				bead(center + F * 0.049, 0.047, 0.046, GILT)
 		cord(pts, 0.021, MOSS, BASE, 4)
-	pot(Vector3(0, 0, 0.32), 1.27, 2, CORAL)
+	pot(POT_CENTRE, POT_SCALE, 2, CORAL)
 
 
 func _bower() -> void:
@@ -102,7 +106,7 @@ func _bower() -> void:
 		var x := (k - 5) * 0.195
 		block(Vector3(x, 0.24, 0.64), Vector3(0.182, 0.46, 0.054), LAUREL if k % 3 else Color("296363"))
 	for h in [0.11, 0.43]:
-		block(Vector3(0, h, 0.34), Vector3(2.21, 0.057, 0.706), STONE)
+		block(Vector3(0, h, 0.34), Vector3(PLANTER_SIZE.x, 0.057, PLANTER_SIZE.z), STONE)
 	for k in 5:
 		flowers(Vector3((k - 2) * 0.409, 0.445, 0.36), 1.15 - k * 0.047, k, CORAL if k % 2 else CREAM)
 	for k in 3:

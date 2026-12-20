@@ -1,7 +1,8 @@
 extends RefCounted
 ## Dress the existing pane faces. Shared geometry in window-local metres,
-## one MultiMesh per static batch. No blockers on the climbing layer.
+## one MultiMesh per static batch. Above-ground fittings stay clear of the climbing layer.
 const INDEX := "res://data/window_trim.json"
+var shops := preload("res://systems/world/shopfront.gd").new()
 var street := preload("res://systems/world/street.gd").new()
 # Outer gardens behind the nine buildings. The existing tree and hedge
 # buffers provide the same foliage tint, wind, seasons and distant models.
@@ -10,15 +11,17 @@ const GARDEN := {
 		[2201,74,0.85], [2216,82,1.02], [2245,78,0.92]],
 	"flora_broad3": [[2247,11,1.09], [2257,34,0.91], [2195,75,0.99], [2204,12,0.81]],
 	"flora_bushBerry": [[2226,25,1.78], [2227.2,25.1,1.18], [2228.4,25.7,1.42],
-		[2209,20,1.28], [2210.2,19,1.24], [2244,33.9,1.51], [2246,34.3,1.57], [2203,72,1.6]],
+		[2209,20,1.28], [2210.2,19,1.24], [2244,33.9,1.51], [2246,34.3,1.57], [2195.5,72.7,1.27]],
 	"flora_bush3": [[2226,23,1.52], [2226,21.5,1.95], [2226,20,1.81], [2226,18.6,1.7],
-		[2248,33.5,1.24], [2249,32.6,1.51], [2197,72.3,1.6], [2198.5,72.2,1.83],
-		[2200,72,1.58], [2217.3,80.7,1.46], [2207.6,18.2,1.4]]
+		[2248,33.5,1.24], [2249,32.6,1.51], [2197,72.3,1.35], [2198.4,73.85,1.47],
+		[2199.8,74.55,1.18], [2217.3,80.7,1.46], [2207.6,18.2,1.4]]
 }
 var _rows: Dictionary = {}
 var _patterns := {}
 var _mesh: ArrayMesh
 var _material: Material
+var _cart: ArrayMesh
+var _doors: Array[ArrayMesh] = []
 var _box := BoxMesh.new()
 var _verts: PackedVector3Array
 var _normals: PackedVector3Array
@@ -97,6 +100,15 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 	var local := n.get_node_or_null("chunk_" + str(chunk.key)) as Node3D
 	if not local:
 		return
+	if row.has("shop_fronts"):
+		shops.attach(local, row.shop_fronts, relief)
+	if row.has("doors") and relief:
+		var entry := Node3D.new()
+		entry.name = "DoorLeaves"
+		local.add_child(entry)
+		preload("res://systems/world/door_leaf.gd").new().attach(entry, row.doors, relief, _doors)
+	if row.panes.is_empty():
+		return
 	if _mesh == null:
 		_mesh = _build()
 		_material = factory.call({"type": "MeshToonMaterial", "name": "window_joinery", "vertexColors": true,
@@ -121,11 +133,46 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 	inst.visibility_range_end_margin = 18.0
 	inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	local.add_child(inst)
+	if row.has("book_carts") and relief:
+		_books(local, row.book_carts, relief)
 
 	if G.quality.get("name") != "low":
 		_gardens(local, row.panes, chunk.key)
 		if relief:
 			street.attach(local, chunk.key, row.panes, relief)
+
+
+## The painted blocks in the bake are 90 mm wide. Add hard covers
+## around them, mount the wheels and keep the footpath in front open.
+func _books(local: Node3D, rows: Array, relief: Material) -> void:
+	if not _cart:
+		_cart = preload("res://systems/world/book_cart.gd").new().parked()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _cart
+	mm.instance_count = rows.size()
+	var body := StaticBody3D.new()
+	body.name = "ParkedCarts"
+	body.collision_mask = 0
+	body.set_meta("climb", false)
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.998, 0.823, 0.584)
+	for i in rows.size():
+		var at: Array = rows[i]
+		var xf := Transform3D(Basis(Vector3.UP, at[3]), Vector3(at[0], at[1], at[2]))
+		mm.set_instance_transform(i, xf)
+		var hit := CollisionShape3D.new()
+		hit.shape = box
+		hit.transform = xf.translated_local(Vector3(0, 0.411, 0.035))
+		body.add_child(hit)
+	var m := MultiMeshInstance3D.new()
+	m.name = "Bindings"
+	m.multimesh = mm
+	m.material_override = relief
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visibility_range_end = 40.0 + 0.5 * mm.get_aabb().size.length()
+	m.add_child(body)
+	local.add_child(m)
 
 
 func _gardens(local: Node3D, panes: Array, key: String) -> void:

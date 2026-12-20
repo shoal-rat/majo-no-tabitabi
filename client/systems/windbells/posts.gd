@@ -1,17 +1,23 @@
 extends RefCounted
-## The postal trail shares meshes across all five mountains. A swinging bell is a
+## Only the teaching route uses postal stakes. A swinging bell is a
 ## separate piece, pivoted at its hanger. Gold light marks the next stop.
+const Belfry := preload("res://systems/windbells/belfry.gd")
 const Geo = preload("res://systems/life/ambient_geo.gd")
 const BRASS := 0xe7ad50
 const WOOD := 0x693c32
 const BLUE := 0x217177
 const STONE := 0xacaaa1
+const TOWER := 21.5
+# Face the opening between the head of the wide steps and the inner ridge.
+const TOWER_YAW := -31.0 * PI / 180.0
 const WAX := 0xc54330
 const PAPER := 0xffe6ad
 var _meshes: Dictionary = {}
 var _lit: Array = []
 var _bells: Array = []
 var _awake: Material
+var _shell: Shape3D
+var _deck: Shape3D
 
 
 func _prepare() -> void:
@@ -19,13 +25,20 @@ func _prepare() -> void:
 	var mat := Look.toon(Color.WHITE, {"vertex_color": true, "surface": "wood"})
 	var bronze := Look.toon(Color.WHITE, {"vertex_color": true, "surface": "metal"})
 	_awake = Look.toon(Color.WHITE, {"vertex_color": true, "surface": "metal",
-		"emission": Color("ffd271"), "emission_k": 0.23})
+		"emission": Color("ffd271"), "emission_k": 0.091})
 	for key in ["way", "foot"]:
 		_meshes[key] = _sign(key)
-	_meshes["frame"] = _frame()
-	_meshes["bell"] = _bell()
+	_meshes["frame"] = Belfry.new().porch()
+	_meshes["tower"] = Belfry.new().porch(true)
+	_meshes["bell"] = Belfry.new().bell()
+	_shell = Belfry.new().support()
+	_deck = Belfry.new().support(true)
 	for key in _meshes:
 		_meshes[key].surface_set_material(0, bronze if key == "bell" else mat)
+	var world = G.sys("world")
+	if world and world.details:
+		for key in ["frame", "tower"]:
+			_meshes[key].surface_set_material(0, world.details.material())
 	var flame := StandardMaterial3D.new()
 	flame.albedo_color = Color("fff3b1")
 	flame.emission_enabled = true
@@ -58,9 +71,27 @@ func build(root: Node3D, r: Dictionary) -> void:
 		var d := path[maxi(j - 1, 0)] - path[mini(j + 1, path.size() - 1)]
 		var yaw := atan2(d.x, d.z)
 		if j == path.size() - 1:
-			var frame := _place(root, p, yaw, "frame", 370.0)
-			_bells.append(_place(frame, Vector3.UP * 3.34, 0, "bell", 370.0))
-			lights.append(_place(frame, Vector3.UP * 4.65, 0, "light", 370.0))
+			var tower: bool = r.id == "pass"
+			var frame := _place(root, p + Vector3.UP * (TOWER if tower else 0.0), yaw,
+				"tower" if tower else "frame", 540.0)
+			if tower:
+				frame.rotation.y = TOWER_YAW
+				frame.scale = Vector3.ONE * Belfry.SCALE
+			elif r.id == "sea":
+				# Approach diagonally on the steps. Leave the opposite opening
+				# clear around the bearing to the light.
+				frame.rotation.y = deg_to_rad(112.0)
+			var body := StaticBody3D.new()
+			body.name = "Belfry"
+			body.collision_mask = 0
+			var shell := CollisionShape3D.new()
+			shell.shape = _deck if tower else _shell
+			body.add_child(shell)
+			frame.add_child(body)
+			_bells.append(_place(frame, Vector3.UP * Belfry.BEARING, 0, "bell", 540.0))
+			lights.append(_place(frame, Vector3.UP * 7.24, 0, "light", 540.0))
+		elif r.id != "post":
+			continue
 		elif j == 0 or j == r.rest:
 			var stake := _place(root, p, yaw, "foot", 235.0)
 			lights.append(_place(stake, Vector3.UP * 3.40, 0, "light", 235.0))
@@ -70,9 +101,21 @@ func build(root: Node3D, r: Dictionary) -> void:
 
 
 func light(i: int, step: int) -> void:
-	for j in 3:
-		_lit[i][j].visible = j == step
+	for j in _lit[i].size():
+		_lit[i][j].scale = Vector3.ONE
+		_lit[i][j].visible = j == step if i == 0 else step < 3
+	_bells[i].rotation.z = 0.0
 	_bells[i].material_override = _awake if step == 3 else null
+
+
+## Seen across 350 m of water. Briefly catch the light on the
+## existing finial in time with a damped swing of the casting.
+func answer(i: int, t: float) -> void:
+	var star: MeshInstance3D = _lit[i][0]
+	star.visible = t < 1.0
+	var glow := smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.24, 0.91, t))
+	star.scale = Vector3.ONE + Vector3(6.14, 5.61, 6.14) * glow
+	_bells[i].rotation.z = 0.52 * sin(t * PI * 4.0) * (1.0 - t)
 
 
 func ring(i: int) -> void:
@@ -118,67 +161,4 @@ static func _sign(kind: String) -> ArrayMesh:
 			g.tube([Vector3(-0.35, 1.86, z), Vector3(0, 1.61, z), Vector3(0.35, 1.86, z)], 0.018, 6)
 			g.colour(Geo.hex(WAX))
 			g.box(-0.071, 1.58, z - 0.024, 0.071, 1.72, z + 0.024)
-	return g.mesh()
-
-
-static func _frame() -> ArrayMesh:
-	var g := Geo.new()
-	for side in [-1.0, 1.0]:
-		var x: float = side * 1.17
-		g.colour(Geo.hex(STONE))
-		g.box(x - 0.32, -0.92, -0.33, x + 0.32, 0.34, 0.33)
-		g.colour(Geo.hex(WOOD))
-		g.box(x - 0.14, 0.28, -0.14, x + 0.14, 3.57, 0.14)
-		g.tube([Vector3(x, 2.62, 0), Vector3(x * 0.51, 3.48, 0)], 0.085, 8)
-		g.colour(Geo.hex(BRASS))
-		for y in [0.39, 0.58, 2.64, 3.13]:
-			g.box(x - 0.162, y, -0.162, x + 0.162, y + 0.08, 0.162)
-		g.colour(Geo.hex(WAX))
-		g.box(x - 0.09, 1.42, 0.16, x + 0.09, 2.62, 0.185)
-	g.colour(Geo.hex(WOOD))
-	g.box(-1.72, 3.34, -0.2, 1.72, 3.58, 0.2)
-	g.colour(Geo.hex(BRASS))
-	for side in [-1.0, 1.0]:
-		var x: float = side * 1.17
-		g.tube([Vector3(x, 3.32, 0.17), Vector3(x, 2.98, 0.18), Vector3(x + 0.095, 2.84, 0.18),
-			Vector3(x, 2.7, 0.18), Vector3(x - 0.095, 2.84, 0.18), Vector3(x, 2.98, 0.18)], 0.026, 6)
-		g.tube([Vector3(x, 1.52, 0.2), Vector3(x, 2.48, 0.2)], 0.012, 5)
-		g.tube([Vector3(1.59 * side, 3.54, 0), Vector3(1.59 * side, 2.96, 0)], 0.023, 6)
-		var charm := Geo.new()
-		charm.colour(Geo.hex(BRASS))
-		charm.lathe([[0, -0.2], [0.09, 0], [0, 0.2]], 6)
-		g.append(charm, Transform3D(Basis.IDENTITY, Vector3(1.59 * side, 2.8, 0)))
-	g.colour(Geo.hex(BLUE))
-	g.lathe([[0, 3.58], [1.95, 3.58], [1.96, 3.7], [1.47, 3.74], [0.33, 4.1], [0, 4.22]], 8)
-	g.colour(Geo.hex(BRASS))
-	g.lathe([[1.97, 3.6], [1.97, 3.66]], 8)
-	g.lathe([[0.28, 4.1], [0.16, 4.26], [0, 4.43]], 8)
-	return g.mesh()
-
-
-static func _bell() -> ArrayMesh:
-	var g := Geo.new()
-	g.colour(Geo.hex(0x754533))
-	g.lathe([[0.0, -1.65], [0.135, -1.52], [0.049, -1.41], [0.037, 0.0]], 12)
-	g.lathe([[0.62, -1.35], [0, -1.25]], 32)
-	g.colour(Geo.hex(WAX))
-	g.tube([Vector3(0, -1.55, 0), Vector3(0.02, -1.82, 0), Vector3(-0.02, -2.02, 0)], 0.025, 8)
-	g.lathe([[0.083, -2.2], [0.038, -2.01], [0, -1.98]], 12)
-	g.colour(Geo.hex(0xc98940))
-	g.lathe([[0.71, -1.31], [0.56, -1.16], [0.45, -0.68], [0.4, -0.42], [0.26, -0.29], [0, -0.26]], 32)
-	g.colour(Geo.hex(0xffda73))
-	g.lathe([[0.65, -1.36], [0.75, -1.33], [0.72, -1.27], [0.64, -1.22]], 32)
-	g.lathe([[0.51, -0.91], [0.49, -0.83]], 32)
-	g.lathe([[0.44, -0.55], [0.435, -0.5]], 32)
-	g.lathe([[0.13, -0.3], [0.13, 0]], 16)
-	# Raised lozenges between two turned brass bands.
-	for j in 12:
-		var angle := TAU * j / 12.0
-		var axis := Vector3(sin(angle), 0, cos(angle))
-		var tangent := Vector3(axis.z, 0, -axis.x)
-		var c := axis * 0.576 - Vector3.UP * 1.065
-		var u := axis * 0.53 - Vector3.UP * 0.94
-		var v := axis * 0.62 - Vector3.UP * 1.19
-		g.tri(u, c - tangent * 0.072, v, axis)
-		g.tri(u, v, c + tangent * 0.072, axis)
 	return g.mesh()

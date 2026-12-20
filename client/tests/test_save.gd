@@ -24,6 +24,8 @@ func run(tt) -> void:
 	await _round_trip()
 	_import()
 	await _restart_to_title()
+	# Continuing brings back the crowd with its asynchronous rig loads.
+	await t.settle_crowds()
 	_cleanup()
 
 
@@ -116,6 +118,11 @@ func _restart_to_title() -> void:
 	# the scratch save from the round trip / import is in TEST_DIR; the rebuilt save system reads from there
 	g.params["save-dir"] = TEST_DIR
 	g.params["title"] = "1"
+	# The next flying lesson can start a clock fade just as the player leaves.
+	var beats = g.sys("story").beats
+	var fading: bool = beats.hour("night", true) or beats.hour("morning", true)
+	t.ok(fading, "there is a story transition to interrupt")
+	await t.frames(12)
 	g.restart()
 	await t.frames(2)
 	var end := Time.get_ticks_msec() + 120000
@@ -125,8 +132,9 @@ func _restart_to_title() -> void:
 	sv = g.sys("save")
 	var ui = g.sys("ui")
 	t.ok(sv != null and sv.dir == TEST_DIR and sv.disabled, "a fresh save system, reading the scratch folder, writing nothing")
-	await t.frames(30)
+	await t.frames(60)
 	if ui:
+		t.ok(is_zero_approx(ui.screens.stage.fade_alpha), "an old lesson cannot cover the new title")
 		var tries := 0
 		while g.mode == "title" and tries < 200:
 			tries += 1

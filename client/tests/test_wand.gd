@@ -166,3 +166,4 @@ func run(t) -> void:
 	s._refresh_rows()
 	p.use_world()
 	g.mode = start
+	await t.settle_crowds()

@@ -12,7 +12,8 @@ var I
 var O := Vector3.ZERO
 var _sk: Skeleton3D
 var _cloth: Array = []     # [{mi, verts, idx, bones, weights, bind_bone, bind_pose, out}]
-const CLOTH := ["elaina_overcoat", "elaina_turnback", "elaina_hemWelt", "traveller_coat", "traveller_skirt"]
+const CLOTH := ["elaina_overcoat", "elaina_turnback", "elaina_hemWelt", "traveller_coat", "traveller_skirt",
+		"akari_beach_shirt", "akari_skirt", "akari_swim_neckline", "akari_swim_waist", "GarmentRelief"]
 var verbose := false
 
 
@@ -29,10 +30,10 @@ func run(t_) -> void:
 	g.mode = "play"
 	g.params["broom"] = true
 	O = P.use_arena()
-	for outfit in ["elaina", "apprentice"]:
+	for outfit in ["swim_a", "swim_b", "elaina", "apprentice"]:
 		await P.set_outfit(outfit, true)
 		await _ticks(5)
-		_bind()
+		_bind(outfit == "swim_a")
 		# Measure empty hands as well as a visible shaft. Keep enemies
 		# from moving the actor in the middle of a skin sample.
 		var combat = g.sys("combat")
@@ -46,7 +47,8 @@ func run(t_) -> void:
 		await _stand(outfit + " (combat)", true)
 		combat.in_combat = prior
 		combat.set_physics_process(live)
-		await _cast(outfit)
+		if outfit in ["elaina", "apprentice"]:
+			await _cast(outfit)
 		await _ride(outfit)
 	# After the flight test, bring the player and camera to a standstill.
 	await _place(O, 0.0)
@@ -66,6 +68,7 @@ func run(t_) -> void:
 	await _people()
 	I.sim_release_all()
 	P.use_world()
+	await t.settle_crowds()
 	print("  [clip] spring joints inside a body collider they feel: %d at worst (%s)" % [_joint_worst, _joint_at])
 	t.eq(_joint_worst, 0, "no spring joint sits inside a body collider (standing, walking, turning, a gust, riding)")
 
@@ -76,7 +79,7 @@ func _ticks(n: int) -> void:
 
 
 ## The cloth meshes of the current rig and their skins, read once per outfit.
-func _bind() -> void:
+func _bind(check_shirt: bool) -> void:
 	_cloth.clear()
 	var a = P.actor
 	_sk = a.skeleton
@@ -84,7 +87,7 @@ func _bind() -> void:
 	_sk.skeleton_updated.connect(_snap)
 	_bind_springs(a)
 	for mi in a.model.find_children("*", "MeshInstance3D", true, false):
-		if not (mi.name in CLOTH or mi.name.contains("hat") or (verbose and mi.name == "akari_body")) or mi.skin == null:
+		if not (mi.name in CLOTH or mi.name.contains("hat") or ((verbose or check_shirt) and mi.name == "akari_body")) or mi.skin == null:
 			continue
 		var m: Mesh = mi.mesh
 		for s in m.get_surface_count():
@@ -107,6 +110,10 @@ func _bind() -> void:
 				var nm := sk.get_bind_name(b)
 				bb.append(_sk.find_bone(nm) if nm != "" else sk.get_bind_bone(b))
 				bp.append(sk.get_bind_pose(b))
+			e.surface = s
+			e.tuck = mi.find_blend_shape_by_name(&"seatTuck")
+			if e.tuck >= 0:
+				e.fold = m.surface_get_blend_shape_arrays(s)[e.tuck][Mesh.ARRAY_VERTEX]
 			e.bind_bone = bb
 			e.bind_pose = bp
 			_cloth.append(e)
@@ -134,14 +141,17 @@ func _skin_all() -> void:
 		var per := B.size() / maxi(1, V.size())
 		var bb: PackedInt32Array = e.bind_bone
 		var bp: Array = e.bind_pose
+		# Sample the actual seat key before skinning, including the raised binding.
+		var amount: float = e.mi.get_blend_shape_value(e.tuck) if e.tuck >= 0 else 0.0
 		for i in V.size():
+			var local := V[i].lerp(e.fold[i], amount) if amount > 0 else V[i]
 			var p := Vector3.ZERO
 			for k in per:
 				var w := W[i * per + k]
 				if w <= 0.0:
 					continue
 				var j := B[i * per + k]
-				p += (gp[bb[j]] * (bp[j] as Transform3D) * V[i]) * w
+				p += (gp[bb[j]] * (bp[j] as Transform3D) * local) * w
 			out[i] = p
 		e.out = out
 
@@ -195,6 +205,13 @@ func _ride(outfit: String) -> void:
 	I.sim_tap("broom")
 	await _ticks(40)
 	t.ok(P.on_broom, "%s: mounted" % outfit)
+	var wrists := 0
+	var shirt_clear := true
+	var lap_samples := 0
+	var missed := 0
+	for panel in P.actor._seat_panels:
+		t.ok(panel.get_blend_shape_value(panel.find_blend_shape_by_name(&"seatTuck")) > 0.99,
+				"seat modifier has tucked " + str(panel.name))
 	I.sim_move(0, 1)
 	var worst := {"shaft": 0, "twigs": 0}
 	var at := {"shaft": "", "twigs": ""}
@@ -215,6 +232,22 @@ func _ride(outfit: String) -> void:
 		await t.process_frame
 		_skin_all()
 		_joints_inside("%s %s f%d" % [outfit, phase, f])
+		if outfit == "swim_a" and not _shirt_clear():
+			shirt_clear = false
+			print("  [clip] festival shirt touches the rider at ", phase, " f", f)
+		for side in ["L", "R"]:
+			var wrist := _gp[_sk.find_bone("J_Bip_" + side + "_Hand")].origin
+			var fore := _gp[_sk.find_bone("J_Bip_" + side + "_LowerArm")].origin
+			var hips := _gp[_sk.find_bone("J_Bip_C_Hips")].origin
+			var along := (wrist - fore).normalized()
+			var inward := ((hips - wrist) * Vector3(1, 0, 1)).normalized()
+			for offset: float in [0.0, 0.02]:
+				var p := wrist + inward * offset
+				wrists += _crossings(p - along * 0.04, p + along * 0.08)
+			if outfit != "swim_b":
+				lap_samples += 1
+				if not _over_lap(side, outfit == "swim_a"):
+					missed += 1
 		var c := {"shaft": 0, "twigs": 0}
 		for l in _broom_lines():
 			var nl := _crossings(l[0], l[1])
@@ -234,10 +267,72 @@ func _ride(outfit: String) -> void:
 	I.sim_up("sprint")
 	I.sim_move(0, 0)
 	print("  [clip] %s riding: coat triangles crossed by the shaft %d (%s), by the twigs %d (%s)" % [outfit, worst.shaft, at.shaft, worst.twigs, at.twigs])
+	if outfit == "swim_a":
+		t.ok(shirt_clear, "the riding shirt clears the upper arm and the seat")
+	t.eq(wrists, 0, outfit + " riding: the wrist and the inner edge of the grip clear the panels")
 	t.eq(worst.shaft, 0, "%s riding: the shaft passes through no coat / skirt triangle" % outfit)
 	t.eq(worst.twigs, 0, "%s riding: the twig bundle passes through no coat / skirt triangle" % outfit)
 	P.dismount_broom("test")
 	await _ticks(30)
+	for panel in P.actor._seat_panels:
+		t.ok(panel.get_blend_shape_value(panel.find_blend_shape_by_name(&"seatTuck")) < 0.01,
+				"dismount has released " + str(panel.name))
+	if outfit != "swim_b":
+		print("  [lap] ", outfit, " missed ", missed, " of ", lap_samples)
+		t.ok(lap_samples >= 30 and missed == 0, outfit + " skirt covers both thighs through the turn")
+
+
+## A clear shaft still leaves room for a sleeve to cut into the arm.
+## Test the folded edges against the actual skinned body at this frame.
+func _shirt_clear() -> bool:
+	var body := TriangleMesh.new()
+	var found := false
+	for e in _cloth:
+		if e.mi.name != &"akari_body":
+			continue
+		var faces := PackedVector3Array()
+		for i in e.idx:
+			faces.append(e.out[i])
+		body.create_from_faces(faces)
+		found = not faces.is_empty()
+		break
+	if not found:
+		return false
+	var panels := 0
+	for e in _cloth:
+		if e.mi.name != &"akari_beach_shirt":
+			continue
+		panels += 1
+		var idx: PackedInt32Array = e.idx
+		var v: PackedVector3Array = e.out
+		for j in idx.size():
+			var a := v[idx[j]]
+			var b := v[idx[j - 2 if j % 3 == 2 else j + 1]]
+			var hit = body.intersect_segment(a, b)
+			if hit != null and not hit.is_empty():
+				return false
+	return panels == 6
+
+
+## A skirt can miss every shaft line by collapsing sideways into the rider.
+## Cast upwards from each posed thigh, outside the leg and below the belt.
+## Check the actual pleat surface, excluding the belt, lining and trim.
+func _over_lap(side: String, festival: bool) -> bool:
+	var start := _gp[_sk.find_bone("J_Bip_" + side + "_UpperLeg")].origin
+	var end := _gp[_sk.find_bone("J_Bip_" + side + "_LowerLeg")].origin
+	var up := _gp[_sk.find_bone("J_Bip_C_Hips")].basis.y.normalized()
+	var p := start.lerp(end, 0.40 if festival else 0.62)
+	for e in _cloth:
+		if e.mi.name != ("akari_skirt" if festival else "traveller_skirt") or e.surface != (0 if festival else 1):
+			continue
+		var v: PackedVector3Array = e.out
+		var idx: PackedInt32Array = e.idx
+		var a := p + up * 0.066
+		var b := p + up * 0.165
+		for i in range(0, idx.size(), 3):
+			if Geometry3D.segment_intersects_triangle(a, b, v[idx[i]], v[idx[i + 1]], v[idx[i + 2]]) != null:
+				return true
+	return false
 
 
 ## Spring joints and the body colliders each chain feels (not the broom, not her hands or a held prop: those are
@@ -314,6 +409,12 @@ func _joints_inside(where: String) -> int:
 func _stand(outfit: String, held: bool) -> void:
 	var seen := 0
 	await _place(Vector3(O.x - 90.0, 0.0, O.z - 60.0), 0.6)
+	if held:
+		# Enter combat readiness via the same channel as normal play.
+		P.play_action("cast_channel", {"face_aim": false})
+		await _ticks(16)
+		P.actor.stop("upper", 0.1, "cast_channel")
+		await _ticks(22)
 	var worst := {"hands": 0, "wand": 0}
 	var at := {"hands": "", "wand": ""}
 	var cam = g.sys("camera")
@@ -335,7 +436,10 @@ func _stand(outfit: String, held: bool) -> void:
 			I.sim_move(0, 0)
 			if f == 270 and g.sys("fx"):
 				g.sys("fx").gust(P.pos + Vector3(0.6, 0.2, 0.4), Vector3(-0.6, 0.8, -0.4).normalized(), 12.0, 1.0, 3.5)
-		if f % 15 != 14 or f < 75:
+		# A swinging jacket corner can brush either wrist for only
+		# two frames. Cover the whole turn, including the first stop.
+		var turn := outfit == "elaina (travel)" and f >= 150 and f <= 288
+		if not turn and (f % 15 != 14 or f < 75):
 			continue
 		await t.process_frame
 		_skin_all()

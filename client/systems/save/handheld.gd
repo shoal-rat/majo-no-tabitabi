@@ -22,16 +22,14 @@ static func configure(settings: Dictionary, stored: bool) -> void:
 	q.render_scale = 1.0   # cap the SubViewport only, never downsample text or touch input
 	q.shadow_splits = 2
 	q.shadow_filter = 0
-	q.shadow_distance = 70 if tier == "low" else 125
-	q.shadow_size = 1024 if tier == "low" else 2048
+	q.shadow_distance = 125
+	q.shadow_size = 2048
 	q.cloud_steps = 4
 	q.view_distance = minf(q.view_distance, 1500.0)
 	q.grass_range = minf(q.grass_range, 65.0)
 	q.lod_threshold = maxf(q.lod_threshold, 1.5)
 	if tier == "low":
-		q.flora_density = 0.36
-		q.grass_range = 34
-		q.cloud_shadows = false
+		compact(q)
 		q.life = 0.24
 	settings.quality = tier
 	G.quality = q
@@ -40,6 +38,22 @@ static func configure(settings: Dictionary, stored: bool) -> void:
 		Engine.max_fps = 60 if settings.get("android60", false) else 30
 		Engine.get_main_loop().set_quit_on_go_back(false)
 		G.on("settings:changed", _settings)
+
+
+# Also used by touch browsers on low. Keep the high-resolution terrain at
+# least as far out as the collision radius. The tree skyline, encounters and
+# room streaming distances are the same as on a desktop of this tier.
+static func compact(q: Dictionary) -> void:
+	q.compact_world = true
+	q.shadow_splits = 1
+	q.shadow_distance = 46
+	q.shadow_size = 1024
+	q.shadow_filter = 0
+	q.flora_shadows = [26.0, 62.0]
+	q.grass_range = 34
+	q.flora_density = 0.36
+	q.cloud_shadows = false
+	q.world = {"lod": [168.0, 336.0, 672.0, 1344.0], "plant": 202.0, "rock": 222.0}
 
 
 static func _settings(all) -> void:

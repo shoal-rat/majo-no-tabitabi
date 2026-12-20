@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {gzipSync} from 'node:zlib';
-import {assemble, digest, prune} from './download.mjs';
+import {assemble, cacheFor, digest, prune} from './download.mjs';
 
 const plain = Buffer.from('a meadow before dawn');
 const raw = Buffer.from('a cold breeze across the river '.repeat(200));
@@ -93,6 +93,29 @@ test('denied cache access and quota errors do not prevent play', async t => {
     compare(await assemble(pack, {...options, cache:{match:deny, delete:deny, put:deny}}));
     compare(await assemble(pack, {...options, cache:null}));
     assert.equal(requests.length, 4);
+});
+
+test('an unresponsive browser cache cannot hold a verified transfer hostage', {timeout:3000}, async t => {
+    const pending = () => new Promise(() => {});
+    const {options} = await fixture(t, (key, res) => res.end(key === b[0] ? zipped : plain));
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+    Object.defineProperty(globalThis, 'caches', {configurable:true, value:{open:pending}});
+    t.after(() => original ? Object.defineProperty(globalThis, 'caches', original) : delete globalThis.caches);
+    assert.equal(await cacheFor(options.base, 20), null);
+    for (const stalled of ['match','body','put','delete']) {
+        let waits = 0;
+        const halt = () => { waits++; return pending(); };
+        const cache = {
+            match: stalled === 'match' ? halt : () => {
+                if (stalled === 'body') return {arrayBuffer:halt};
+                if (stalled === 'delete') return new Response('bad bytes');
+            },
+            put: stalled === 'put' ? halt : () => {},
+            delete: stalled === 'delete' ? halt : () => {},
+        };
+        compare(await assemble(pack, {...options, cache, slots:1, cacheTimeout:20}));
+        assert.equal(waits, 1, stalled + ' did not impose a second timeout');
+    }
 });
 
 test('abort stops the pending read and cancels retries', async t => {

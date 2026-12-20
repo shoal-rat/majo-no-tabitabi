@@ -64,6 +64,15 @@ func run(tt) -> void:
 	if card:
 		t.ok(card.vis and card.tk.text != "" and card.tk.text.find("{") < 0, "the card shows a filled task (%s)" % card.tk.text)
 
+	inp.sim_down("attack")
+	await t.frames(4)
+	t.ok(O.state.cur == null and (not card or not card.vis), "casting clears a travel lesson and its dismiss target")
+	t.ok(not sv.flag("tip_probe"), "a combat interruption does not acknowledge the lesson")
+	inp.sim_up("attack")
+	await t.frames(18)
+	t.ok(O.state.cur == null, "travel text waits through the gap between casts")
+	t.ok(await _until(func(): return O.state.cur == "probe", 4.0), "the interrupted lesson is offered again")
+
 	g.mode = "talk"
 	await t.frames(3)
 	t.eq(O.state.cur, null, "a dialogue takes the card away")
@@ -95,6 +104,26 @@ func run(tt) -> void:
 	O.add({"id": "probe_known", "ctx": func(_s): return false, "check": func(_s): return true, "max": 10.0})
 	await _until(func(): return sv.flag("tip_probe_known"), 2.0)
 	t.ok(_had(tips, "probe_known", "known"), "a beat she already did never shows (known)")
+
+	# A contextual defence lesson stays available without stealing the interaction prompt.
+	var target: Dictionary = {}
+	for b in O.beats:
+		if b.id == "earthwall":
+			target = b
+	if not target.is_empty():
+		var ctx = target.ctx
+		target.ctx = func(_s): return true
+		sv.set_flag(O._flag_of(target), false)
+		inp.sim_down("guard")
+		O.s.gap_t = 0.0
+		await t.frames(5)
+		t.ok(O.state.cur == "earthwall" and O._compact, "a timely defensive suggestion is still available")
+		t.ok(not card or (not card.ln.visible and card.tk.visible), "only the action line is shown under pressure")
+		t.ok(not is_same(I.current, O.s.skip.o), "the hint has no dismiss target in combat")
+		inp.sim_up("guard")
+		O._close("skip")
+		target.ctx = ctx
+		O._danger_t = 0.0
 
 	var hints = sv.settings.get("hints", true)
 	sv.settings["hints"] = false

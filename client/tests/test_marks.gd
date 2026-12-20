@@ -131,13 +131,12 @@ func run(t) -> void:
 	mk._process(3.5)
 	t.ok(not mk.stats().blast_live, "the blasts end")
 
-	# the fx kit's ground marks (web kit.mark): an eroding disc on the land's plane, gone after its life; char and
+	# the fx kit's ground marks (web kit.mark): a short-lived print that follows the land, gone after its life; char and
 	# marks that never fade stay fx decals; a blast's recipe mark lands here, not in fx's decals
 	t.ok(mk.stain(x, z, gy + 0.6, 2.2, "scorch", 9.0), "a scorch stain is laid")
 	t.ok(not mk.stain(x, z, gy, 2.0, "char", 9.0) and not mk.stain(x, z, gy, 2.0, "scorch", 0.0), "char / no life: not a stain")
 	t.eq(mk.stats().stains, 1, "one stain lives")
-	var p: Vector4 = mk.stains._bed(x, z, 2.2, gy)
-	t.ok(p.y > 0.5 and absf(p.w - gy) < 1.5, "its plane lies on the land (up %.2f, %.2f m from the ground)" % [p.y, p.w - gy])
+	_check_bed(t, g.sys("world"), mk, x, z)
 	mk._process(9.5)
 	t.eq(mk.stats().stains, 0, "eaten away after its life")
 	var fxs = g.sys("fx")
@@ -150,3 +149,37 @@ func run(t) -> void:
 	mk.clear()
 	await t.frames(2)
 	t.eq(mk.stats().active_tiles, 0, "clear empties the map")
+
+
+func _check_bed(t, world, mk, x: float, z: float) -> void:
+	var st = mk.stains
+	var before: int = st.uploads
+	mk._process(0.01)
+	t.eq(st.uploads, before + 1, "one height upload when the stain lands")
+	var slot: int = (st._slot + st.CAP - 1) % st.CAP
+	var a: Vector3 = st._at[slot]
+	var cx: float = st.centre(a.x)
+	var cz: float = st.centre(a.z)
+	var row: int = slot * st.WIDTH + st.SIDE
+	var worst := 0.0
+	for j in range(-2,3):
+		for i in range(-2,3):
+			var y: float = st._heights.get_pixel(st.SIDE+i,row+j).r + a.y
+			var h: float = world.height_at(cx + i*world.STEP,cz + j*world.STEP)
+			worst = maxf(worst,absf(y-h))
+	t.ok(worst < 0.001, "all 25 samples follow the land within a millimetre")
+	var ix := roundi((cx + world.HALF) / world.STEP)
+	var iz := roundi((cz + world.HALF) / world.STEP)
+	var base: PackedFloat32Array = world.deform_read(ix,iz,1,1)
+	var meta := {"kind":"restore", "x":x, "z":z, "r":1.0, "amount":0.0}
+	var old: float = st._heights.get_pixel(st.SIDE,row).r
+	world.deform_write(ix, iz, 1, 1, PackedFloat32Array([base[0] - 0.93]), meta)
+	mk._process(0.01)
+	t.ok(absf(st._heights.get_pixel(st.SIDE,row).r - old + 0.93) < 0.001, "late crater carries the mark into the bowl")
+	world.deform_write(ix, iz, 1, 1, base, meta)
+	mk._process(0.01)
+	t.ok(absf(st._heights.get_pixel(st.SIDE,row).r - old) < 0.001, "restore lifts the mark back out")
+	st.reshape(x+50.0,z+40.0,x+60.0,z+50.0,mk._now)
+	mk._process(0.01)
+	t.eq(st.uploads, before + 3, "distant edits and animation alone do not upload")
+	t.ok(not mk.stain(x,z,a.y,st.MAX_R+0.1,"crack",1.0), "outsize decals stay with the projector")

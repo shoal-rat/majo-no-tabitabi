@@ -1,4 +1,5 @@
 extends Node3D
+const Projector := preload("res://systems/fx/ground_projector.gd")
 ## Stand-in burns and craters for the rewind while the magic system (branch r2-magic) is not merged. Same lists and
 ## calls as G.sys("magic"): `burns` [{x, z, r, s}], `unburn(x, z, r, level)`, `scars()` [[x, z, r, depth]],
 ## `uncarve(x, z, r, k)`. Visual only: a scorch decal with small flames, a crater's thrown-up rim and dark floor (the
@@ -49,11 +50,12 @@ func _ground(x: float, z: float) -> float:
 ## A scorch of radius r, strength s (0..1), burning for `flame` seconds.
 func burn(pos: Vector3, r: float, s := 1.0, flame := 60.0) -> Dictionary:
 	var y := _ground(pos.x, pos.z)
-	var d := Decal.new()
+	var d: Node3D = Projector.new() if Projector.needed() else Decal.new()
 	d.texture_albedo = _scorch()
 	d.size = Vector3(r * 2.2, 3.0, r * 2.2)
-	d.upper_fade = 0.3
-	d.lower_fade = 0.3
+	if d is Decal:
+		d.upper_fade = 0.3
+		d.lower_fade = 0.3
 	add_child(d)
 	d.global_position = Vector3(pos.x, y, pos.z)
 	var l := OmniLight3D.new()
@@ -93,7 +95,7 @@ func unburn(x: float, z: float, r: float, level: float) -> void:
 		b.s = minf(float(b.s), level)
 		b.flame = 0.0 if level < float(b.s0) else b.flame
 		var k: float = float(b.s) / maxf(0.01, float(b.s0))
-		(b.decal as Decal).modulate = Color(1, 1, 1, k)
+		b.decal.modulate = Color(1, 1, 1, k)
 		(b.light as OmniLight3D).light_energy = 0.0
 		if level <= 0.01:
 			b.decal.queue_free()
@@ -117,7 +119,7 @@ func crater(pos: Vector3, r: float, depth: float) -> Array:
 	rim.scale = Vector3(1, minf(1.0, depth * 0.9), 1)
 	rim.position.y = -0.05
 	n.add_child(rim)
-	var floor_d := Decal.new()
+	var floor_d: Node3D = Projector.new() if Projector.needed() else Decal.new()
 	floor_d.texture_albedo = _scorch()
 	floor_d.size = Vector3(r * 1.7, 3.0, r * 1.7)
 	floor_d.modulate = Color(0.75, 0.62, 0.5, 1.0)
@@ -148,8 +150,8 @@ func uncarve(x: float, z: float, r: float, k: float) -> void:
 			continue
 		n.scale = Vector3(1, maxf(0.05, k), 1)
 		for c in n.get_children():
-			if c is Decal:
-				(c as Decal).modulate.a = k
+			if c is Decal or c is Projector:
+				c.modulate.a = k
 
 
 func _process(dt: float) -> void:

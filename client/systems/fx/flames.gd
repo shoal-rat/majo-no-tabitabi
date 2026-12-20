@@ -18,9 +18,11 @@ class Flames:
 	var _mm: MultiMesh
 	var _mmi: MultiMeshInstance3D
 	var _max := 0
+	var thermal := false # Timed tongues use stable random phases through slot swaps.
 	var grass := false   # Set once before filling a ground-fire handle. Only the GPU tag differs.
 	var _last := PackedVector4Array()   # last pos + size, strength per cell (skip unchanged writes)
 	var _last2 := PackedVector2Array()  # last layer, aspect per cell
+	var _seeds := PackedFloat32Array()  # allocated only for mobile tongues
 	var removed := false
 	var count: int:
 		get: return _mm.visible_instance_count if _mm else 0
@@ -34,18 +36,24 @@ class Flames:
 	## Layer -1 lets the seed choose between back, middle and front.
 	## Height follows strength for zero aspect or size times the absolute
 	## aspect for a fixed tongue. A negative aspect selects a sheltered grate.
-	func set_cell(i: int, pos: Vector3, size: float, strength: float, layer := -1, aspect := 0.0) -> void:
+	func set_cell(i: int, pos: Vector3, size: float, strength: float, layer := -1, aspect := 0.0, phase := 0.0) -> void:
 		if removed or i < 0 or i >= _max:
 			return
 		var key := Vector4(pos.x + size * 1000.0, pos.y, pos.z, strength)
 		var key2 := Vector2(layer, aspect)
-		if _last[i] == key and _last2[i] == key2:
+		if _last[i] == key and _last2[i] == key2 and (not thermal or _seeds[i] == phase):
 			return
 		_last[i] = key
 		_last2[i] = key2
+		var seed := float(i % 97) / 97.0
+		var band := float(layer + (5 if grass and layer >= 0 else 1))
+		if thermal:
+			_seeds[i] = phase
+			seed = phase
+			band = -2.0 - layer
 		var s := maxf(size, 0.01)
 		_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, s, s)), pos))
-		_mm.set_instance_custom_data(i, Color(clampf(strength, 0.0, 1.5), float(i % 97) / 97.0, float(layer + (5 if grass and layer >= 0 else 1)), aspect))
+		_mm.set_instance_custom_data(i, Color(clampf(strength, 0.0, 1.5), seed, band, aspect))
 		if i >= _mm.visible_instance_count:
 			_mm.visible_instance_count = i + 1
 			if is_instance_valid(_mmi):
@@ -103,6 +111,8 @@ var _bd := PackedFloat32Array()        # duration (s)
 var _bp := PackedVector3Array()        # base
 var _bv := PackedVector3Array()        # velocity (m/s, travelled with the web's decelerating curve)
 var _bw := PackedVector3Array()        # width, height, heat
+var _seed_phase := 0.0
+var _phase := PackedFloat32Array()
 var _blay := PackedInt32Array()        # layer 0 back / 1 middle / 2 front
 
 
@@ -268,6 +278,9 @@ func _bloom_ready() -> bool:
 	if root == null:
 		return false
 	_bl = add(PUFF_MAX + BLOOM_MAX)
+	_bl.thermal = true
+	_bl._seeds.resize(_bl._max)
+	_phase.resize(BLOOM_MAX)
 	_bn = 0
 	_sn = 0
 	_st0.resize(PUFF_MAX)
@@ -300,6 +313,8 @@ func _tongue(p: Vector3, v: Vector3, w: float, h: float, dur: float, heat: float
 	_bv[i] = v
 	_bw[i] = Vector3(w, h, heat)
 	_blay[i] = layer
+	_seed_phase = fposmod(_seed_phase + 0.618034,1.0)
+	_phase[i] = _seed_phase
 
 
 ## web emitTimed: a decelerating rise (travel = D (1 - (1 - a)^2) / 2), grows in the first 16 %, shrinks to 28 % and
@@ -322,6 +337,7 @@ func _bloom_step() -> void:
 				_bv[i] = _bv[_bn]
 				_bw[i] = _bw[_bn]
 				_blay[i] = _blay[_bn]
+				_phase[i] = _phase[_bn]
 			_bl.set_cell(PUFF_MAX + _bn, Vector3.ZERO, 0.0, 0.0)
 			continue
 		if age < 0.0:
@@ -333,7 +349,7 @@ func _bloom_step() -> void:
 		var s := smoothstep(0.0, 0.16, a) * (1.0 - 0.72 * smoothstep(0.4, 1.0, a))
 		var w: Vector3 = _bw[i]
 		var heat := w.z * (1.0 - smoothstep(0.5, 1.0, a) * 0.85)
-		_bl.set_cell(PUFF_MAX + i, _bp[i] + _bv[i] * travel, maxf(0.01, w.x * s), maxf(0.02, heat), _blay[i], w.y / maxf(w.x, 1e-3))
+		_bl.set_cell(PUFF_MAX + i, _bp[i] + _bv[i] * travel, maxf(0.01, w.x * s), maxf(0.02, heat), _blay[i], w.y / maxf(w.x, 1e-3), _phase[i])
 		i += 1
 	i = 0
 	while i < _sn:
@@ -368,5 +384,6 @@ func counts() -> int:
 func clear() -> void:
 	_bn = 0
 	_sn = 0
+	_seed_phase = 0.0
 	for h in _live.duplicate():
 		h.remove()

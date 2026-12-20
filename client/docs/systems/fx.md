@@ -16,7 +16,7 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 
 - **`F.burst(name, at, o)`**, o: `scale`, `color`, `color2`, `dir`, `normal`, `power` (0.25–3), `radius`, `count`,
   `grounded`. Names: `explosion explosion_big crater hit_fire hit_water hit_ice hit_wind hit_thunder hit_earth hit_sun
-  hit_moon hit_dark splash crown steam shatter_ice shatter_rock charge_done summon clash clash_big dust dust_ring spark
+  hit_moon hit_dark hit_charm splash wash damp crown steam shatter_ice shatter_rock charge_done summon clash clash_big dust dust_ring spark
   leaves petals feathers purify ignite extinguish embers wood_break magic_circle debris smoke snow land jump dash
   pickup heal levelup sparkle_hang`. An unknown name makes a small puff and warns once.
 - **`F.emitter(name, o)`** → handle `pos`, `rate`, `active`, `stop()` (live particles finish), `remove()`. o: `pos`,
@@ -35,7 +35,9 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   `"fire"` or `"candle"` (two tongues on a wick, a small light), `light` the weight of its light ((8 + 20 x night) cd x
   it, as the ground fire's pickLights; 0 none), `range` (m), `smoke` / `glow` (x, 0 none), `embers` (count), `ground` (m
   from the foot down to the ground the firelight card lies on).
-- **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. **`F.sigil(pos, o)`** → a circle handle (`pos`,
+- **`F.ring(pos, o)`** radius, color, dur 0.5, delay, width. Width up to .09 uses the fine wavelet
+  stamp, wider shocks use the broad stamp. `on_surface` respects a measured hit elevation, including steps.
+  **`F.sigil(pos, o)`** → a circle handle (`pos`,
   `remove()`, `alive`; radius, color or `el`, dur, 0 = held, intensity, spin, delay, y): the web's sigil, the layered
   circle flat on the ground (circleOpts: 13 layers under r 1.2, else 15; draws on in .12-.4 s, fades out over the last
   30 % up to .45 s). Recipes' `sigil` steps draw the same circle (flat when grounded, else facing the burst normal).
@@ -67,7 +69,11 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   reach = min(range, 6 + 3.2 √I); decay 2; energy = budget / π. Recipe `light` steps are in web candela (explosion 160,
   crater 260, clash 90 …). Burst steps may carry flags after `@`: `g` grounded, `t` only for thermal bursts (no colour
   or the fire colour: the web's thermalBlast, no core / glow / star / fireball / dome), `n` only for the others.
-  The thermal explosions are the web's thermalBlast: a `bloom` step (flame cards and their smoke, below; radius 1.42 ×
+  Before each draw, up to four live flashes share a local exposure budget. Compare their strengths at 2.5 m,
+  weight neighbours out to 7 m and smoothly compress the sum above 2.2 energy at portrait distance. Past a
+  half-frame span of 13 m the knee reaches 26. The original source energies still drive slot priority and lifetime.
+  This preserves small sparks, colour, distant accents, held lamps and the rest of the frame through hit stop.
+  The thermal explosions are the web's thermalBlast: a `bloom` step (closed tongues and their smoke, below; radius 1.42 ×
   scale, the big one × 2.1), a `trails` step (8 / 12 ballistic impact trails, below), `ex_embers` / `ex_sparks` (web exEmbers / exSparks, at the caller's scale, not the
   blast's), a dust ring, a 0.28 s shock ring and a scorch. Their ground fire is the caller's (spells: `elements.apply`
   fire r 7 + the 火环 ring of 12, as the web).
@@ -102,10 +108,15 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   Smoke sprites (4) take the web atlas's volume shading: darker down the far side, a dark noise mottle.
   Counts scale with `G.quality` (flora_density, clamped 0.4–1.3) and with distance; bursts past 140 m × reach skip
   their particles, and emitters past that stop emitting.
-- **Ground.** Godot `Decal`s projected straight down, so rings, rune circles, puddles, lava and scorch drape over
+- **Ground.** Forward+ projects Godot `Decal`s straight down, so rings, rune circles, puddles, lava and scorch drape over
   slopes, steps and grass. Textures are generated once per style (FastNoiseLite cells, ridges, fbm) with emission
   premultiplied by coverage, and fall to zero before the square's edge. Decals skip render layer 20 (`FX_LAYER`, every
-  fx mesh is on it): a decal on a premultiplied particle quad would light the whole quad.
+  fx mesh is on it) and the rider's visual layer 15. This keeps ice off her dress and avoids lighting entire quads.
+  Compatibility (web and Android) has no native decals. `ground_projector.gd` gives the same pool a unit box that
+  reconstructs the nearest opaque surface from depth, keeps slope and grassy depth edges, fades near the actor and
+  reads the same ink, emission, alpha and spin. These stamps share the 150–190 m fade and draw before the other
+  transparent effects. Their pigment approximates lighting in the LDR pass. It cannot retint an occluded floor or
+  perfectly exclude a moving creature on the footprint. The craft stand-ins use the same path.
 - **Ribbons.** One MultiMesh of 1536 camera-facing capsule segments (bolts, arcs, trails); the web `bolts.js`
   zig-zag, branches and ground forks. Trails with `style: "comet"` (`color` head, `color2` tail) are the web's style 3
   comet: hot thin core, soft halo with beads running down it, head colour into tail colour, tapering; spell bullets
@@ -115,13 +126,14 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   throws 4 of its colour, as the web's burst(). Beams are their own meshes with instance uniforms.
 - **Shapes.** Additive meshes with a rising billow noise that erodes them over life: domes read as pushed air, the
   `fireball` kind is a painted hot core (gold heart, orange body, red rim) that burns out from the rim.
-- **Flames.** One MultiMesh card per tongue, the web's anime fire: a teardrop eaten by two octaves of rising noise into
-  two or three tips, dark-red edge, orange body, golden heart under the bloom threshold, three depth layers (by seed,
-  or set per tongue), tips leaning downwind. Ground fire (`systems/elements/ground_fire.gd`) draws the web's
-  emitGround tongues: per cell a middle tongue (2.3 × the cell size tall, .56 as wide; 2.6 far or low) and, within 75 m
-  (45 low), a hot front one (1.05 × 1.65), both at jittered spots in the cell; per 6 m heat patch of 1.5+ (3+ low)
-  within 160 m a dim back tongue 2.6–5.2 m tall. Per heat patch of 0.6+ also the web's firelight glow card on the
-  ground (stronger at night), from 1.2+ within 170 m 1–3 looping smoke columns (grey lit like the ground, warm
+- **Flames.** The flame MultiMesh uses one closed, wind-driven tongue flanked by two smaller tongues per
+  cell instance. The other primitives are a solid ember and a card for smoke or reflected light. Unused
+  primitives collapse before rasterization. Open grass and explosion gases curl, stretch and tear with
+  their own heat and phase. A domestic grate retains its sheltered envelope. The `ground_fire.gd` middle
+  flame grows from 0.86 to 2.3 times cell scale between 8 and 32 m. A second foreground tongue grows
+  from 0.52 to 1.6 times scale. Its range is 75 m, fading between 11 and 17 m on low. Each 6 m heat
+  patch of 1.5+ (3+ low) within 160 m adds a dim backdrop, reaching 2.6–5.2 m in the distance. A heat
+  patch of 0.6+ pools firelight on the ground (stronger at night), from 1.2+ within 170 m 1–3 looping smoke columns (grey lit like the ground, warm
   underneath, drifting downwind), and within 110 m 2–5 looping embers; the whole fire is one flames draw, smoke first.
   Four fire lights (web pickLights: 1 m from the 4 strongest heat patches or burning reactors within 90 m, 7 m apart,
   picked every .2 s, flickering, (8 + 20 × night) cd × heat, range 22, decay 2) light the ground round it.
@@ -131,6 +143,10 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   (1 − a)²) / 2, D = .72 big / .52), grows in the first 16 % of its life, shrinks to 28 % and cools 85 % over the second
   half; the longest lasts D × 1.45 (1.04 s big). Then the web's timed smoke cards roll off its top (2, 4 big, 1 low,
   none under R .5; R × 1.3–1.9 wide, from D × .45, 1.8–2.6 s, × 1.2 big), on 12 slots ahead of the tongues.
+  The phase moves with the projectile tongue through slot swaps. A heavy impact sends a broken front
+  across the support first, followed by cupped and forked hot jets, coloured by their own phase. The
+  separate floor ring shares the actual damage radius (3 m for hostiles, 7 m for the player). An
+  airborne hit keeps the pressure at impact height. Dust rolls around the low rim of the new crater.
 
 - **Rune circles** (`circles.gd`, `fx_circle.gdshader`; web circles.js + magic.js onCast). One MultiMesh of quads
   (40 slots, 24 on low particles; held ones never stolen, else the oldest reused), each facing its own normal; the

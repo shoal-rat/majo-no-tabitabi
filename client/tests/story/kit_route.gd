@@ -231,7 +231,7 @@ static func _let_go(R) -> void:
 
 ## The thread holds the part its hold distance out along her aim: stand so `dest` is that far from her hand, aim
 ## there, then step by the error until the part hangs over dest.
-static func _hold_at(R, dest: Vector3) -> void:
+static func _hold_at(R, dest: Vector3, tie_to = null) -> void:
 	var C = R.g.sys("craft")
 	var P = R.P
 	var d: float = float(C._hold.get("dist", 4.0)) if C._hold is Dictionary else 4.0
@@ -242,7 +242,8 @@ static func _hold_at(R, dest: Vector3) -> void:
 	var h := sqrt(maxf(0.25, d * d - dy * dy))
 	await R.place(_ground(R, dest - u * h - Vector3(hoff.x, 0, hoff.z)))
 	C.set_aim(dest)
-	await R.f(40)
+	if await _settle(R, C, tie_to, 40):
+		return
 	for k in 4:
 		var b = C._hold.get("body") if C._hold is Dictionary else null
 		if b == null or not is_instance_valid(b):
@@ -252,7 +253,22 @@ static func _hold_at(R, dest: Vector3) -> void:
 			return
 		await R.place(_ground(R, P.pos + err))
 		C.set_aim(dest)
-		await R.f(30)
+		if await _settle(R, C, tie_to, 30):
+			return
+
+
+## A knot can appear before both loose logs settle. Release on its visible cue:
+## a fixed wait at 30 Hz lets the other log roll away before letting go.
+static func _settle(R, C, tie_to, frames: int) -> bool:
+	if tie_to == null:
+		await R.f(frames)
+		return false
+	for i in frames:
+		await R.f()
+		for j in C._preview_n:
+			if C._preview[j].b == tie_to:
+				return true
+	return false
 
 
 static func _thread_ready(R, id: String) -> bool:
@@ -300,7 +316,7 @@ static func _tie(R, st: Dictionary) -> void:
 		await R.go(_beside(R, a.global_position, 3.0), {"walk": true, "r": 0.8})
 		if not await _grab(R, a):
 			continue
-		await _hold_at(R, b.global_position + Vector3(0, 0.34, 0))
+		await _hold_at(R, b.global_position + Vector3(0, 0.34, 0), b)
 		await _let_go(R)
 		if await R.until(func(): return R.step() != id or _talking(R), 4.0):
 			break

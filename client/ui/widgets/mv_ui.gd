@@ -363,10 +363,11 @@ class Btn extends Control:
 		var h := maxf(ls.y, 15.0) + pad.y + pad.w
 		if custom_minimum_size.y > h:
 			h = custom_minimum_size.y
+		var mid := (h + (pad.y - pad.w if style == "title" else 0.0)) * 0.5
 		if ic:
-			ic.position = Vector2(x, (h - ic.size.y) * 0.5)
+			ic.position = Vector2(x, mid - ic.size.y * 0.5)
 			x += ic.size.x + 8.0
-		lab.position = Vector2(x, (h - ls.y) * 0.5)
+		lab.position = Vector2(x, mid - ls.y * 0.5)
 		lab.size = ls
 		var w := maxf(custom_minimum_size.x, x + ls.x + pad.z)
 		_nat = Vector2(w, h)
@@ -405,15 +406,19 @@ class Btn extends Control:
 
 	func _draw() -> void:
 		var k := _k
-		if k <= 0.001:
-			return
 		if style == "title":
-			# .tt-menu .btn: a brass wash fading to the right, an underline from the left, the star at the left
-			D.hgrad(self, Rect2(Vector2.ZERO, size), Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.2 * k), Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.0))
-			var ux := 34.0
-			var uw := (size.x * 0.7 - ux) * k
-			D.hgrad(self, Rect2(ux, size.y - 5.5, uw, 1.5), T.BRASS2, T.a(T.BRASS2, 0.0))
-			D.star(self, Vector2(12 + 6, size.y * 0.5), 12 * (0.5 + 0.5 * k), T.a(T.BRASS2, k))
+			# Slim night leaves, open at the right so the illustration shows through.
+			var face := Rect2(0, 2, size.x, size.y - 4)
+			D.hgrad(self, face, Color("#0a1934a9").lerp(Color("#1b5058fa"), k), Color("#0c193300"))
+			var mid := Vector2(18, size.y * 0.5)
+			draw_rect(Rect2(0, 2, 2, size.y - 4), T.a(T.BRASS2, 0.24 + 0.76 * k))
+			if k > 0.001:
+				var gleam := T.a(T.BRASS2, k)
+				D.hgrad(self, Rect2(0, 2, size.x * k, 1), gleam, Color.TRANSPARENT)
+				D.hgrad(self, Rect2(0, size.y - 3, size.x * k, 1), gleam, Color.TRANSPARENT)
+				D.star(self, mid, 14 * k, gleam)
+			return
+		if k <= 0.001:
 			return
 		var bg := Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.1) if night else Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.1)
 		draw_rect(Rect2(Vector2.ZERO, size), T.a(bg, bg.a * k))

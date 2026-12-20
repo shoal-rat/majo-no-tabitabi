@@ -26,6 +26,7 @@
 // colliders.json); a chunk whose hash is unchanged and whose file exists is not exported or uploaded again.
 // --force re-exports everything. Output layout: docs/systems/world.md.
 import fs from 'node:fs';
+import { bakeContacts } from './contacts.mjs';
 import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -70,7 +71,7 @@ function prevHashes(indexFile, sub) {
   if (!idx || FORCE) return out;
   for (const c of idx.chunks || []) {
     const f = c.file && path.join(OUT, sub || '', c.file);
-    if (f && fs.existsSync(f)) out[c.key] = { h: c.hash, b: fs.statSync(f).size }; // b: the row's bytes, as a fresh bake writes it
+    if (f && fs.existsSync(f)) out[c.key] = { h: c.hash, b: fs.statSync(f).size, layout: c.layout, verts: c.verts }; // b: the row's bytes, as a fresh bake writes it
   }
   return out;
 }
@@ -111,6 +112,11 @@ const server = http.createServer((rq, rs) => {
   rs.setHeader('Access-Control-Allow-Private-Network', 'true');
   if (rq.method === 'OPTIONS') { rs.writeHead(204); rs.end(); return; }
   const u = new URL(rq.url, 'http://x');
+  if (rq.method === 'GET' && u.pathname === '/blocks.mjs') {
+    rs.setHeader('content-type', 'text/javascript');
+    rs.end(fs.readFileSync(path.join(HERE, 'blocks.mjs')));
+    return;
+  }
   if (rq.method === 'GET' && u.pathname === '/lib.mjs') { rs.writeHead(200, { 'content-type': 'text/javascript' }); rs.end(LIB); return; }
   if (rq.method === 'GET' && (u.pathname === '/ck/canvaskit.js' || u.pathname === '/ck/canvaskit.wasm')) {
     const name = path.basename(u.pathname);
@@ -255,4 +261,8 @@ console.log(`\nbake finished in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${fi
 if (summary) { fs.writeFileSync(path.join(TMP, 'last-summary.json'), summary); console.log('summary: ' + TMP + '/last-summary.json'); }
 else console.log('the page did not report done');
 if (!KEEP) fs.rmSync(wrapper, { force: true });
+if (summary && !problems.length && (!ONLY.length || ONLY.some(k => ['static','colliders','flooded','parts'].includes(k)))) {
+  if (['chunks.json','colliders.json','parts.json','flooded/flooded.json'].every(f => fs.existsSync(path.join(OUT,f))))
+    bakeContacts(OUT);
+}
 process.exit(summary && !problems.length ? 0 : 2);

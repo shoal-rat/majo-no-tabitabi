@@ -23,6 +23,12 @@ var compass
 var layers := {}          # layer -> Array
 var pool := {}            # id -> entry
 var count := 0
+# Reuse occupied bounds across frames. The compass always keeps the original bearing.
+var _slots := PackedVector2Array()
+var _used := 0
+var _bearings := PackedFloat32Array()
+var _bearing_count := 0
+var _ordered := []
 
 
 func setup(u, c) -> void:
@@ -62,12 +68,17 @@ func set_markers(list: Array, layer: String = "main") -> void:
 			if p == null:
 				p = _make()
 				pool[id] = p
+			var gate: bool = m.get("air_gate", false)
+			if gate != p.m.get("air_gate", false):
+				_flight_label(p.ds, gate)
+				p.dist = -1
 			p.m = m
 			p.seen = true
 			var col := color_of(m)
 			var ic := icon_of(m)
 			if p.col != col or p.icn != ic:
 				p.col = col
+				p.dist = -1
 				p.icn = ic
 				Compass.style_mark(p.cm, col, ic)
 				p.box.set_param("out_a_c", col)
@@ -86,6 +97,35 @@ func set_markers(list: Array, layer: String = "main") -> void:
 			p.pin.queue_free()
 			pool.erase(id)
 	count = pool.size()
+	_slots.resize(count)
+	_bearings.resize(count)
+	_ordered.clear()
+	for p in pool.values():
+		if p.m.get("focus", false) or p.m.get("air_gate", false):
+			_ordered.push_front(p)
+		elif p.m.get("track", false) or p.m.get("kind") in ["quest", "boss"]:
+			_ordered.append(p)
+	for p in pool.values():
+		if not (p.m.get("focus", false) or p.m.get("air_gate", false) or p.m.get("track", false) or p.m.get("kind") in ["quest", "boss"]):
+			_ordered.append(p)
+
+
+# The height cue can be the only visible guide against bright clouds.
+# A pooled chapter pin returns to its ordinary style at the next step.
+static func _flight_label(label: Label, gate: bool) -> void:
+	var size := 16.0 if gate else 12.5
+	U.style_label(label, "display", size, Color("#fff3da"), 600, 0.02, not gate, 1.3)
+	if not gate:
+		label.remove_theme_stylebox_override("normal")
+		return
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("142541e6")
+	panel.set_corner_radius_all(6)
+	panel.expand_margin_left = 9.0
+	panel.expand_margin_right = 9.0
+	panel.expand_margin_top = 3.0
+	panel.expand_margin_bottom = 3.0
+	label.add_theme_stylebox_override("normal", panel)
 
 
 func _make() -> Dictionary:
@@ -126,22 +166,43 @@ func _hide(p: Dictionary) -> void:
 		p.pin.visible = false
 
 
+func _reserve_bearing(x: float) -> bool:
+	for i in _bearing_count:
+		if absf(x - _bearings[i]) < 22:
+			return false
+	_bearings[_bearing_count] = x
+	_bearing_count += 1
+	return true
+
+
+func _occupied(x: float, y: float) -> bool:
+	for i in _used:
+		if absf(x - _slots[i].x) < 82 and absf(y - _slots[i].y) < 67:
+			return true
+	return false
+
+
 ## heading: camera bearing (deg); cam may be null (then pins hide; compass coins still follow `fp` when has_fp)
 func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float, tr_rect: Rect2, in_duel: bool, yield_a: float, focused := false) -> void:
 	var frame: int = ui.frame
 	var inv := cam.global_transform.affine_inverse() if cam else Transform3D.IDENTITY
 	var vs := cam.get_viewport().get_visible_rect().size if cam else s
-	for p in pool.values():
+	_used = 0
+	_bearing_count = 0
+	for p in _ordered:
 		var m: Dictionary = p.m
 		var mp: Vector3 = m.pos
 		var dx := mp.x - fp.x
 		var dz := mp.z - fp.z
-		var dist := sqrt(dx * dx + dz * dz)
+		var gate: bool = m.get("air_gate", false)
+		var dy := mp.y - fp.y if gate else 0.0
+		var dist := sqrt(dx * dx + dz * dz + dy * dy)
 		# compass coin
 		if has_fp:
 			var diff := atan2(dx, -dz) * RAD2DEG - heading
 			diff = fposmod(diff + 540.0, 360.0) - 180.0
 			compass.place_mark(p.cm, diff)
+			p.cm.visible = _reserve_bearing(p.cm.position.x)
 		else:
 			p.cm.visible = false
 		if cam == null:
@@ -150,7 +211,8 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 		var kind := str(m.get("kind", ""))
 		var tracked: bool = kind == "quest" or kind == "boss" or m.get("track", false) == true
 		var rng := float(m.get("range", INF if tracked else 70.0))
-		if dist > rng or dist < 2.5 or (in_duel and (kind == "quest" or m.get("id") == "wind_bearing")):
+		var focus: bool = m.get("focus", false)
+		if dist > rng or (dist < 2.5 and (not focus or absf(mp.y - fp.y) < 4.0)) or (in_duel and (kind == "quest" or m.get("id") == "wind_bearing")):
 			_hide(p)
 			continue
 		var wp := Vector3(mp.x, mp.y + float(m.get("lift", 2.4)), mp.z)
@@ -180,32 +242,84 @@ func update(cam: Camera3D, s: Vector2, fp: Vector3, has_fp: bool, heading: float
 			ny /= k
 		var sx := roundf((nx * 0.5 + 0.5) * s.x)
 		var sy := roundf((-ny * 0.5 + 0.5) * s.y)
+		# A steep turn can put the hoop behind the camera, under the thumb or behind the map button.
+		# Move only its cue into the clear strip under the compass. Keep the true bearing.
+		var steer := 0
+		if gate:
+			var touch: bool = ui.touch != null or G.quality.get("web_touch", false)
+			if on and touch and (sx > s.x * 0.68 or (sx < s.x * 0.24 and sy > s.y * 0.51)):
+				on = false
+			if on:
+				sy = maxf(94.0, sy - 54.0)
+			else:
+				if dx * dx + dz * dz > 49.0 and (vv.z >= 0.0 or absf(nx) > 0.45):
+					steer = 1 if vv.x >= 0.0 else -1
+					if vv.z >= 0.0:
+						nx = float(steer)
+						ny = clampf(ny, -0.5, 0.5)
+				sx = roundf(s.x * 0.5 + steer * 85.0)
+				sy = 100.0
 		# a pin over the objective card drops just below it, its name tucked away
 		var tuck := tr_rect.size.x > 0.0 and sx > tr_rect.position.x - 80.0 and sy - 44.0 < tr_rect.end.y and sy > tr_rect.position.y - 40.0
 		if tuck:
 			sy = roundf(tr_rect.end.y + 22.0)
+		# Split coincident arrows along their edge. Never move a world pin off its actual landmark.
+		if not on and _occupied(sx, sy):
+			var side := absf(nx) > 0.895
+			for i in 6:
+				var step := (1.0 if i % 2 == 0 else -1.0) * (1 + floorf(float(i) / 2.0))
+				var x := sx if side else sx + step * 88
+				var y := sy + step * 71 if side else sy
+				if x < 54 or x > s.x - 54 or y < 62 or y > s.y - 78:
+					continue
+				if tr_rect.has_area() and tr_rect.grow(34).has_point(Vector2(x, y)):
+					continue
+				if not _occupied(x, y):
+					sx = x
+					sy = y
+					break
+		if _occupied(sx, sy):
+			_hide(p)
+			continue
+		_slots[_used] = Vector2(sx, sy)
+		_used += 1
 		var st := "on" if on else "edge"
 		if p.st != st:
 			p.st = st
 			p.pin.visible = true
 			p.ar.visible = not on
 		var near := on and absf(sx - s.x * 0.5) < 46.0 and absf(sy - s.y * 0.5) < 46.0
-		var alpha := 0.4 if near else 1.0
-		if focused and on and kind != "race":
+		var alpha := 0.4 if near and not gate else 1.0
+		if focus:
+			alpha = 0.89 + 0.11 * sin(ui.real_time * 4.0)
+		if focused and on and kind != "race" and not gate:
 			# Keep the compass coin and edge arrows. Fade only the world
 			# pin when it crosses the centre of a fight or a charge.
 			var radial := Vector2(nx * s.x / maxf(s.y, 1.0), ny).length()
 			alpha *= smoothstep(0.37, 0.63, radial)
 		p.pin.modulate.a = alpha
 		p.pin.position = Vector2(sx, sy)
-		p.lb.visible = on and not tuck
+		if focus:
+			p.pin.position.y += 3.0 * sin(ui.real_time * 4.0)
+		# A chapter title across the object itself hides a perched insect,
+		# a bottle or a small clue. The chapter stays in the tracker.
+		p.lb.visible = on and not tuck and (kind != "quest" or dist > 21.0 or focus)
 		p.lb.modulate.a = yield_a
 		if not on:
-			p.ar.rotation = atan2(sx - s.x * 0.5, -(sy - s.y * 0.5))
-		if (frame & 7) == 0 or p.dist < 0:
+			p.ar.rotation = atan2(nx * s.x, ny * s.y)
+		if gate or (frame & 7) == 0 or p.dist < 0:
 			var dn := int(roundf(dist)) if dist < 100.0 else int(roundf(dist / 10.0)) * 10
-			if p.dist != dn:
+			var vertical := absf(dy) > 5.0 or (absf(dy) >= 2.5 and dx * dx + dz * dz < 49.0)
+			var altitude := roundi(dy) if vertical else 0
+			if p.dist != dn or p.get("altitude", 0) != altitude or p.get("steer", 0) != steer:
 				p.dist = dn
-				p.ds.text = U.t("ui.hud.dist", {"n": dn})
+				p.altitude = altitude
+				if altitude != 0:
+					p.ds.text = U.t("story.ep2.lesson.up" if altitude > 0 else "story.ep2.lesson.down", {"n": absi(altitude)})
+				else:
+					p.ds.text = U.t("client.search.meters" if focus or gate else "ui.hud.dist", {"n": dn})
+				p.steer = steer
+				if steer:
+					p.ds.text = U.t("story.ep2.lesson.right" if steer > 0 else "story.ep2.lesson.left", {"where": p.ds.text})
 				var w := HK.text_w(p.ds)
-				HK.place(p.ds, -roundf(w * 0.5), 18, 16.25)
+				HK.place(p.ds, -roundf(w * 0.5), 32 if gate else 18, 21.0 if gate else 16.25)

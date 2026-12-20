@@ -157,3 +157,4 @@ func run(t) -> void:
 	t.eq(player.actor._relative_wind, Vector3.ZERO, "warp clears apparent wind")
 	player.use_world()
 	g.mode = old_mode
+	await t.settle_crowds()

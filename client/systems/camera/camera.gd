@@ -32,6 +32,8 @@ const NEAR_CAST := 0.45   # her and the cast (cel): the hat brim or a passer-by 
 const LENS_FLORA := 0.55
 const LENS_SOLID := 0.35
 const LENS_CAST := 0.3
+const PEEK := 1.16
+const PEEK_DEPTH := 2.24
 ## Lock-on never tilts the look more than this above level (rad): a rider high overhead is framed by craning up and
 ## back, not by aiming at the sky.
 const LOCK_TILT := 0.3
@@ -41,6 +43,7 @@ var yaw := 0.0
 var pitch := -0.18
 var dist := 5.2
 var target_dist := 5.2
+var _gesture_distance := 1.0
 var shoulder := 0.0
 var forward := Vector3(0, 0, -1)
 var free_fly := false
@@ -50,6 +53,10 @@ var rig = null                 # trailer takes (tools/trailer/rig.gd): Callable(
 
 var _pivot := Vector3.ZERO
 var _look := Vector3.ZERO
+var _under_lip := 0.0
+var _corner := 0.0
+var _corner_want := 0.0
+var _corner_check := 0.0
 var _snap := true
 var _fov_kick := 0.0
 var _fov := 60.0
@@ -66,9 +73,11 @@ var _angle_hold := -1.0         # an angle() shot holding (s left), -1 = none
 var _idle_look := 0.0
 var _chase_yaw := 0.0
 var _water_frame := 0.0
+var _high_frame := 0.0
 var _chase_roll := 0.0
 var _lock_w := 0.0
 var _lock_lv := Vector3.ZERO   # the lock-on look direction, eased
+var _cut_rider := false
 var _cine = null               # {from_pos, from_look, to_pos, to_look, t, dur, ease, cur_pos, cur_look}
 var _release_t := 0.0
 var _rel_pos := Vector3.ZERO
@@ -202,6 +211,10 @@ func angle(at: Vector3, o := {}) -> void:
 
 
 func snap() -> void:
+	_under_lip = 0.0
+	_corner = 0.0
+	_corner_want = 0.0
+	_corner_check = 0.0
 	_snap = true
 
 
@@ -228,9 +241,83 @@ func cinematic(pos: Vector3, look: Vector3, dur: float = 1.2, ease_kind: String 
 	await arrived
 
 
+## A dialogue is cut on the line. Never interpolate through a face or a
+## solid door between two safe camera positions. The gradual lens change
+## does not move the camera outside the verified space.
+func conversation(shot: Dictionary) -> void:
+	if shot.is_empty():
+		release()
+		return
+	var eye: Vector3 = shot.eye
+	var aim: Vector3 = shot.aim
+	_cine = {"from_pos": eye, "from_look": aim, "to_pos": eye, "to_look": aim, "t": 0.0,
+		"dur": 2.8, "ease": "out", "cur_pos": eye, "cur_look": aim, "done": true, "dialogue_fov": shot.fov,
+		"wide": bool(shot.get("wide", false)), "object_only": bool(shot.get("object_only", false))}
+	_release_t = 0.0
+	_angle_hold = -1.0
+
+
+## A brief look at a moving prop. It never owns controls and has no
+## coroutine to leave behind if the player takes over or the step ends.
+func glance(shot: Dictionary, end: Vector3, span: float) -> void:
+	var p = G.sys("player")
+	if p == null or cam == null or free_fly or rig != null or track != null or cinematic_active \
+			or G.mode != "play" or not p.grounded or p.on_broom or p.speed > 0.44:
+		return
+	var eye: Vector3 = shot.eye
+	var head: Vector3 = p.pos + Vector3.UP * 1.36
+	for at: Vector3 in [shot.aim, end, (shot.aim as Vector3).lerp(end, 0.5)]:
+		if head.distance_squared_to(Geometry3D.get_closest_point_to_segment(head, eye, at)) < 0.64 \
+				or dialogue_blocked(at, eye):
+			return
+	conversation(shot)
+	_cine.to_look = end
+	_cine.dur = maxf(span, 0.016)
+	_cine.ease = "inOut"
+	_cine["glance"] = span + 0.68
+
+
+func end_glance() -> void:
+	if _cine != null and _cine.has("glance"):
+		release()
+
+
+func dialogue_eye(face: Vector3, eye: Vector3) -> Vector3:
+	var safe := _safe_follow(face, eye)
+	var space := safe.distance_to(face)
+	if space < 0.01:
+		return face
+	# Leave an extra handspan for trim protruding from the collision box.
+	var dir := (safe - face) / space
+	var wall := _ray(face, dir, space + 0.43, _ex)
+	return face + dir * clampf(wall - 0.43, 0.0, space)
+
+
+func dialogue_blocked(face: Vector3, eye: Vector3) -> bool:
+	return dialogue_eye(face, eye).distance_squared_to(eye) > 0.0009
+
+
+## A cut to a letter, carved plate or small instrument can be closer
+## than the reader. Exclude only the rider layer from this lens. Keep
+## the actor, cloth, accessories and all physics running on the spot.
+func _object_only(on: bool) -> void:
+	if on and not _cut_rider and (cam.cull_mask & PlayerSystem.RIDER_LAYER):
+		cam.cull_mask &= ~PlayerSystem.RIDER_LAYER
+		_cut_rider = true
+	elif not on and _cut_rider:
+		cam.cull_mask |= PlayerSystem.RIDER_LAYER
+		_cut_rider = false
+
+
 func release() -> void:
+	_object_only(false)
 	_angle_hold = -1.0
 	if _cine == null:
+		return
+	if _cine.has("dialogue_fov"):
+		_cine = null
+		_release_t = 0.0
+		_snap = true
 		return
 	_rel_pos = _cine.cur_pos
 	_rel_look = _cine.cur_look
@@ -271,6 +358,98 @@ func _sweep(from: Vector3, dir: Vector3, maxd: float) -> float:
 	return r[0] * maxd
 
 
+## Shoulder offset, lag on a turn, the ground clamp and impact shake all move
+## the final eye away from the original sweep. Start inside the rider's capsule,
+## even when the damped pivot itself has already gone behind a thin wall.
+func _safe_follow(origin: Vector3, eye: Vector3) -> Vector3:
+	var d := eye - origin
+	var length := d.length()
+	if length < 0.0001:
+		return origin
+	var direction := d / length
+	var bound := _sweep(origin, direction, length)
+	if bound < 0.0:
+		bound = _ray(origin, direction, length + LENS_R, _ex) - LENS_R
+	return origin + direction * clampf(bound, 0.0, length)
+
+
+## In a recessed doorway the normal arm may run straight into a post.
+## Ease sideways along the clear side of the jamb. The lens still has to
+## fit through both legs and see her face and chest at the final position.
+func _visible_across(support: Vector3, eye: Vector3) -> bool:
+	var d := eye - support
+	var l := d.length()
+	return l < 0.001 or _ray(support, d / l, l, _ex) >= l
+
+
+func _clear_corner(origin: Vector3, eye: Vector3, lateral: Vector3) -> bool:
+	var face := origin + Vector3.UP * 0.25
+	return _visible_across(face, eye) and _visible_across(origin - Vector3.UP * 0.13, eye) \
+			and _visible_across(face + lateral * 0.35, eye) and _visible_across(face - lateral * 0.35, eye)
+
+
+func _corner_arm(origin: Vector3, normal: Vector3, dir: Vector3, free: float, want: float, dt: float) -> Vector3:
+	var lateral := Vector3(cos(_chase_yaw), 0, -sin(_chase_yaw))
+	_corner_check -= dt
+	if free >= 2.04:
+		_corner_want = 0.0
+	elif _corner_check <= 0.0 and (free < 1.47 or _corner_want != 0.0):
+		_corner_check = 0.085
+		var choice := 0.0
+		var score := maxf(1.37, free + 0.42)
+		var high := origin + Vector3.UP * 0.26
+		var reach := minf(want, PEEK_DEPTH)
+		for i in 2:
+			var side := PEEK if i == 0 else -PEEK
+			var joint := _safe_follow(origin, high + lateral * side)
+			var eye := _safe_follow(joint, joint + dir * reach)
+			var span := (eye - joint).dot(dir)
+			var value := span + (0.49 if _corner_want == side else 0.0)
+			if span > 1.32 and value > score and _clear_corner(origin, eye, lateral):
+				choice = side
+				score = value
+		_corner_want = choice
+	_corner = _corner_want if _snap else move_toward(_corner, _corner_want, dt * 5.9)
+	if _corner == 0.0:
+		return normal
+	var aim := origin + Vector3.UP * 0.26 + lateral * (PEEK if _corner > 0 else -PEEK)
+	return _safe_follow(origin, normal.lerp(aim, absf(_corner) / PEEK))
+
+
+## The ordinary sweep pulls in along the orbit arm. At an overhang it
+## can collapse to the rider's eyes while a clear shot exists just under
+## the rafters. Swing down only under an actual ceiling and blend back to
+## the requested pitch. Neither steering nor the orbit controls are reset.
+func _under_eave(origin: Vector3, raw: Vector3, pos: Vector3, dt: float) -> Vector3:
+	var cramped := pos.distance_squared_to(origin) < 1.95 * 1.95
+	var blocked := cramped and pitch < -0.07 and _ray(origin, Vector3.UP, 1.46, _ex) < 1.45
+	# A sloping lip can skim the top of the sweep for only a few frames.
+	# Hold the orbit if the hip still has a full, clear line to the lens.
+	if blocked:
+		var hip := origin - Vector3.UP * 0.53
+		if _safe_follow(hip, raw).distance_squared_to(raw) < 0.0025:
+			pos = raw
+			blocked = false
+	if not blocked:
+		_under_lip = maxf(0.0, _under_lip - dt / 0.38)
+		if _under_lip == 0.0:
+			return pos
+	var rear := Vector3(sin(_chase_yaw), 0.0, cos(_chase_yaw))
+	var shoulder := Vector3(rear.z, 0.0, -rear.x) * 0.30
+	var low := _safe_follow(origin, origin + rear * 3.86 + shoulder - Vector3.UP * 0.42)
+	if blocked:
+		if low.distance_squared_to(origin) <= maxf(2.25, pos.distance_squared_to(origin)):
+			_under_lip = 0.0
+			return pos
+		_under_lip = 1.0
+	var w := smoothstep(0.0, 1.0, _under_lip)
+	var aim := origin + shoulder + Vector3.UP * 0.045
+	_look = _look.lerp(aim + (aim - low).normalized() * 3.6, w)
+	if w == 1.0:
+		return low
+	return _safe_follow(origin, pos.lerp(low, w))
+
+
 ## The lowest the lens may sit at (x, z): the topmost solid under it (roofs, the land), else the baked height field.
 func _floor_at(P, x: float, z: float, top: float) -> float:
 	_rq.from = Vector3(x, top, z)
@@ -284,15 +463,17 @@ func _floor_at(P, x: float, z: float, top: float) -> float:
 
 
 ## The world shaders' near fade (mv_near): mode 1 while this follow camera frames her; 2 (the lens only) for rig,
-## cinematic and track shots; 0 off for the free camera.
+## cinematic and track shots; 3 protects the speaking pair; 0 off for the free camera.
 func _near(mode: int) -> void:
 	if mode == _near_on:
 		return
 	_near_on = mode
+	if mode != 1:
+		RenderingServer.global_shader_parameter_set("mv_follow_focus", Vector4.ZERO)
 	var v := Vector4(0.0, NEAR_FLORA, NEAR_SOLID, NEAR_CAST)
 	if mode == 1:
 		v.x = 1.0
-	elif mode == 2:
+	elif mode >= 2:
 		v = Vector4(1.0, LENS_FLORA, LENS_SOLID, LENS_CAST)
 	RenderingServer.global_shader_parameter_set("mv_near", v)
 
@@ -300,6 +481,7 @@ func _near(mode: int) -> void:
 func _process(rdt: float) -> void:
 	if cam == null:
 		return
+	_object_only(track == null and rig == null and not free_fly and _cine != null and _cine.get("object_only", false))
 	var fdt := _real_dt(rdt)
 	_fx_step(fdt)
 	lens_offset = Vector3.ZERO
@@ -322,7 +504,16 @@ func _process(rdt: float) -> void:
 	var P = G.sys("player")
 	if not (P is PlayerSystem) or P.body == null:
 		return
-	_near(1 if track == null and _cine == null else 2)
+	if _cine != null and _cine.has("glance"):
+		_cine.glance -= rdt
+		if _cine.glance <= 0.0 or look.length_squared() > 0.64 or P.speed > 0.44 or P.on_broom \
+				or (inp and (inp.held("forward") or inp.held("back") or inp.held("left") or inp.held("right") \
+				or inp.pressed("cast") or inp.pressed("attack") or inp.pressed("dodge"))):
+			release()
+	if track == null and _cine != null and _cine.has("dialogue_fov"):
+		_near(3)
+	else:
+		_near(1 if track == null and _cine == null else 2)
 	if track is Vector3:
 		var at: Vector3 = P.visual_pos
 		cam.global_position = at + track
@@ -357,6 +548,12 @@ func _process(rdt: float) -> void:
 	var cb = G.sys("combat")
 	var lt = cb.get("lock_target") if cb else null
 	var tpos = lt.get("pos") if lt and not lt.get("dead") else null
+	if inp and inp.hand.live and not inp.hand.training and G.mode == "play":
+		var turn: float = inp.hand.take_turn()
+		if tpos == null and _cine == null and inp.hand.stage in ["ready", "draw", "repeat"]:
+			yaw -= turn
+			_idle_look = 0.0
+			P.face_aim_t = maxf(P.face_aim_t, 0.14)
 	_lock_w = _damp(_lock_w, 1.0 if tpos != null else 0.0, 5.0, rdt)
 	if tpos == null:
 		_lock_lv = Vector3.ZERO
@@ -407,10 +604,25 @@ func _process(rdt: float) -> void:
 		want = 6.6
 	elif swim or P.state == "air":
 		want = 5.6
+	# Pinch only changes the free camera's desired arm. Keep obstacle sweeps,
+	# lock framing and the normal aiming distance in charge.
+	var distance := 1.0
+	if inp and inp.trackpad.enabled and _cine == null and tpos == null:
+		distance = inp.trackpad.zoom
+	_gesture_distance = _damp(_gesture_distance, distance, 13.0, fdt)
+	want *= lerpf(_gesture_distance, 1.0, shoulder)
 	want = lerpf(want, 3.4, shoulder * 0.8)
 	want += _lock_w * (1.4 + clampf(lock_up * 0.3, 0.0, 3.0))
 	if pitch > 0.1:
 		want *= lerpf(1.0, 0.55, clampf((pitch - 0.1) / 0.8, 0.0, 1.0))
+	# A high reticle should look past her shoulder. On the old circular
+	# boom the lens hit the street by 14 degrees and stayed at ankle
+	# height while the spell, roof and most of her face disappeared.
+	var foot_view := 1.0 if not on_broom and not gliding and not swim and tpos == null else 0.0
+	_high_frame = foot_view if _snap else _damp(_high_frame, foot_view, 10.0, rdt)
+	var high := _high_frame * smoothstep(0.10, 0.745, pitch)
+	var high_arm := lerpf(1.43, 0.924, smoothstep(0.58, 1.04, pitch))
+	want = lerpf(want, minf(want, high_arm), high)
 	target_dist = want
 
 	# ---- desired position ----
@@ -420,7 +632,17 @@ func _process(rdt: float) -> void:
 		_chase_yaw = _chase_yaw + angle_difference(_chase_yaw, yaw) * (1.0 - exp(-(10.0 - 5.0 * drive) * rdt))
 	var pp := pitch * (1.0 - 0.22 * skim)
 	var dir := Vector3(sin(_chase_yaw) * cos(pp), -sin(pp), cos(_chase_yaw) * cos(pp))
-	var sh := 0.28 + 0.42 * shoulder
+	var sight := dir
+	if pitch > 0.08 and _high_frame > 0.001:
+		# Rotate the arm and the view independently. Constrain the boom
+		# before sweeping, never lift a swept lens through a ceiling.
+		var drop := lerpf(0.68, 0.587, smoothstep(0.12, 0.665, pitch)) + 0.118 * shoulder * high
+		var low := maxf(-drop / maxf(0.1, want), dir.y)
+		dir.y = lerpf(dir.y, low, _high_frame)
+		var flat := sqrt(maxf(0.0, 1.0 - dir.y * dir.y))
+		dir.x = sin(_chase_yaw) * flat
+		dir.z = cos(_chase_yaw) * flat
+	var sh := lerpf(0.28 + 0.42 * shoulder, 0.615 + 0.09 * shoulder, high)
 	var base := Vector3(_pivot.x + cos(_chase_yaw) * sh, _pivot.y + 0.12 * shoulder - 1.05 * _water_frame, _pivot.z - sin(_chase_yaw) * sh)
 	# collision: the lens sphere swept against the world's colliders and the land (her capsule excluded): from her head
 	# out to the shoulder, then back to the wanted distance; in fast (never more than LENS_LAG behind), out slowly
@@ -435,13 +657,26 @@ func _process(rdt: float) -> void:
 	var free := _sweep(base, dir, want)
 	if free < 0.0:
 		free = _ray(base, dir, want + 0.4, _ex) - 0.35
-	free = maxf(0.9, minf(free, want))
+	free = clampf(free, 0.0, want)
+	var on_foot: bool = foot_view > 0 and P.grounded and _cine == null and _release_t <= 0.0 \
+			and not aiming and shoulder < 0.15 and pitch < 0.25 and pitch > -0.64
+	if on_foot and (free < 1.47 or _corner != 0.0 or _corner_want != 0.0):
+		base = _corner_arm(P.pos + Vector3.UP * 1.16, base, dir, free, want, rdt)
+		if _corner != 0.0:
+			free = _safe_follow(base, base + dir * minf(PEEK_DEPTH, want)).distance_to(base)
+	else:
+		_corner = 0.0
+		_corner_want = 0.0
+		_corner_check = 0.0
 	if _snap:
 		dist = free
 	elif free < dist:
 		dist = minf(_damp(dist, free, 30.0, rdt), free + LENS_LAG)
 	else:
-		dist = _damp(dist, free, 4.0 if on_broom else 2.6, rdt)
+		var gain := 4.0 if on_broom else 2.6
+		if on_foot and dist < 2.24:
+			gain = lerpf(9.4, gain, smoothstep(1.12, 2.24, dist))
+		dist = _damp(dist, free, gain, rdt)
 	var pos := base + dir * dist
 	# never inside the ground (or under the water surface when swimming / flying over water)
 	var gy: float = _floor_at(P, pos.x, pos.z, pos.y + 0.3)
@@ -449,7 +684,7 @@ func _process(rdt: float) -> void:
 	if swim or (on_broom and P.world_is_water(pos.x, pos.z)):
 		floor_y = maxf(gy, P.water_surface_at(pos.x, pos.z))
 	pos.y = maxf(pos.y, floor_y + 0.35 + 0.9 * _lock_w * clampf(lock_up / 3.0, 0.0, 1.0))
-	_look = base - dir * 6.0 + Vector3(0, 0.15, 0)
+	_look = base - dir * 6.0 + (dir - sight) * (dist + 6.0) + Vector3(0, 0.15, 0)
 	if on_broom and _cine == null and tpos == null:
 		var lead := 0.105 * drive
 		_look += Vector3(P.vel.x * lead, -0.45 * skim - 0.39 * _water_frame, P.vel.z * lead)
@@ -482,11 +717,14 @@ func _process(rdt: float) -> void:
 		_fov = maxf(_fov, 60.0 + 8.0 * _lock_w * clampf((lock_up - 2.0) / 4.0, 0.0, 1.0))
 
 	# ---- cinematic blend ----
+	var view_fov := _fov
 	if _cine != null:
 		var c: Dictionary = _cine
 		var cdt := fdt if _angle_hold >= 0.0 else rdt    # an angle() shot flies in on the frame clock (slow beats)
 		c.t = minf(1.0, c.t + (cdt / c.dur if c.dur > 0.0 else 1.0))
 		var e := _ease(c.ease, c.t)
+		if c.has("dialogue_fov"):
+			view_fov = float(c.dialogue_fov) + 1.2 * (1.0 - e)
 		c.cur_pos = (c.from_pos as Vector3).lerp(c.to_pos, e)
 		c.cur_look = (c.from_look as Vector3).lerp(c.to_look, e)
 		pos = c.cur_pos
@@ -504,6 +742,33 @@ func _process(rdt: float) -> void:
 		pos = _rel_pos.lerp(pos, e)
 		_look = _rel_look.lerp(_look, e)
 
+	# Aim rays subtract lens_offset. Keep their unshaken origin outside walls too.
+	var impulse := shake + _kick
+	var displaced := pos + impulse
+	if _cine == null:
+		var origin: Vector3 = P.pos + Vector3.UP * (0.55 if swim else 1.16)
+		var orbit := pos
+		pos = _safe_follow(origin, pos)
+		# A low parapet can catch the final, lower sweep even though
+		# the shoulder cleared it. Check the entire route via the eyes
+		# before accepting that view. No shortening past solid masonry.
+		if P.grounded and pitch < 0.07 and pos.distance_squared_to(origin) < 3.24 \
+				and orbit.distance_squared_to(origin) > 5.29:
+			var eyes := origin + Vector3.UP * 0.29
+			if _safe_follow(origin, eyes).distance_squared_to(eyes) < 0.00001 \
+					and _safe_follow(eyes, orbit).distance_squared_to(orbit) < 0.00001:
+				origin = eyes
+				pos = orbit
+		if _corner != 0.0 and pos.distance_squared_to(orbit) > 0.001 \
+				and _clear_corner(P.pos + Vector3.UP * 1.16, orbit, Vector3(cos(yaw), 0, -sin(yaw))) \
+				and _safe_follow(base, orbit).distance_squared_to(orbit) < 0.00001:
+			origin = base
+			pos = orbit
+		if on_broom and tpos == null and _release_t <= 0.0:
+			pos = _under_eave(origin, orbit, pos, rdt)
+		else:
+			_under_lip = 0.0
+		displaced = pos if impulse.is_zero_approx() else _safe_follow(origin, pos + impulse)
 	cam.global_position = pos
 	if pos.distance_squared_to(_look) > 1e-6:
 		cam.look_at(_look, Vector3.UP)
@@ -511,9 +776,21 @@ func _process(rdt: float) -> void:
 	_chase_roll = _damp(_chase_roll, clampf(-P.broom.bank * 0.19, -0.12, 0.12) if free_flight else 0.0, 6.0, rdt)
 	if free_flight:
 		cam.rotate_object_local(Vector3(0, 0, 1), _chase_roll)
-	lens_offset = shake + _kick
-	cam.global_position += lens_offset
-	cam.fov = _fov + _punch
+	lens_offset = displaced - pos
+	cam.global_position = displaced
+	cam.fov = view_fov + _punch
+	if _near_on == 1:
+		# View space after lens displacement, so the opening follows shoulder
+		# aim and the bank of the horizon without polling any tree instances.
+		var chest := cam.to_local(P.visual_pos + Vector3.UP * (0.53 if swim else 1.0))
+		var width := 1.04 if on_broom or gliding else 0.62
+		RenderingServer.global_shader_parameter_set("mv_follow_focus", Vector4(chest.x, chest.y, chest.z, width))
+	elif _near_on == 3:
+		# A negative radius marks the conversational framing, never an
+		# actor to fade. It ends on the cut, including an interrupted line.
+		var at := cam.to_local(_look)
+		var width := clampf(-at.z * 0.66, 0.78, 3.2) if _cine.wide else 0.64
+		RenderingServer.global_shader_parameter_set("mv_follow_focus", Vector4(at.x, at.y, at.z, -width))
 	forward = -cam.global_transform.basis.z
 	_snap = false
 

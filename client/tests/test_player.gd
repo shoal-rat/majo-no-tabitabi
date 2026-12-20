@@ -92,12 +92,36 @@ func _numbers() -> void:
 		_same(cl.CLIMB, m, "CLIMB")
 	var br = g.data("player.broom")
 	if br is Dictionary and br.has("BROOM"):
-		_same(br.BROOM, Broom.new(P).get_script().get_script_constant_map(), "BROOM", ["SEAT"])
-	t.eq([Broom.CRUISE, Broom.BOOST, Broom.CLIMB, Broom.BOOST_MANA, Broom.MAX_Y], [15.0, 26.0, 9.0, 12.0, 300.0], "broom numbers")
+		# The old JS fixture predates the 1 km summit. Verify both ceilings
+		# separately. The shared Godot web and native exports use the new one.
+		t.ok(Broom.MAX_Y >= float(br.BROOM.MAX_Y), "at least the original flight envelope")
+		_same(br.BROOM, Broom.new(P).get_script().get_script_constant_map(), "BROOM", ["SEAT", "MAX_Y"])
+	t.eq([Broom.CRUISE, Broom.BOOST, Broom.CLIMB, Broom.BOOST_MANA, Broom.MAX_Y], [15.0, 26.0, 9.0, 12.0, 1250.0], "broom numbers")
 	t.ok(absf(Broom.wake_drive(15.0) - 0.38) < 1e-3 and absf(Broom.wake_drive(26.0) - 1.0) < 1e-3, "wake drive 0.38 at cruise, 1 at boost")
 
 
 func _rules() -> void:
+	# Compare the same neutral input with and without the short street-turn window.
+	var coast := Broom.new(P)
+	var turn := Broom.new(P)
+	var neutral := {"mx": 0.0, "my": 0.0}
+	coast.speed = Broom.CRUISE
+	turn.speed = Broom.CRUISE
+	turn.offer_tight_turn()
+	var travel := 0.0
+	for tick in 60:
+		turn.flight_t += 1.0 / 60.0
+		for br in [turn, coast]:
+			br._advance(neutral, 0.0, Broom.CRUISE, Broom.BOOST, 1.0 / 60.0)
+		travel += turn.speed / 60.0
+	t.ok(travel > 5.0 and travel < 6.0 and is_zero_approx(turn.speed), "releasing at a lesson turn stops within the ring allowance")
+	t.ok(is_equal_approx(coast.speed, 9.5), "normal coasting is unchanged")
+	turn.speed = Broom.CRUISE
+	turn._advance({"mx": 0.0, "my": 1.0}, 0.0, Broom.CRUISE, Broom.BOOST, 0.1)
+	t.eq(turn.speed, Broom.CRUISE, "holding forward overrides the turn brake")
+	turn.flight_t += 0.5
+	turn._advance(neutral, 0.0, Broom.CRUISE, Broom.BOOST, 0.1)
+	t.ok(is_equal_approx(turn.speed, 14.45), "street turn brake expires on flight time")
 	# wardrobe (web src/data/outfits.js)
 	t.eq(Wardrobe.story_outfit({}), "apprentice", "episode one: apprentice clothes")
 	t.eq(Wardrobe.story_outfit({"majo_named": true}), "elaina", "after the naming: the witch's clothes")
@@ -195,6 +219,17 @@ func _dodge() -> void:
 
 
 func _climb() -> void:
+	# Facing a wall on a small, hands-off drop should not steal the
+	# landing. Steering into it during the same drop must still catch.
+	await _place(24.28, 0, PI / 2)
+	var mark: Vector3 = P.pos
+	P.teleport(mark + Vector3.UP * 0.91, false)
+	await _ticks(33)
+	t.ok(P.grounded and P.pos.distance_to(mark) < 0.1, "neutral descent lands beside a wall")
+	P.teleport(mark + Vector3.UP * 0.91, false)
+	I.sim_move(0, 1)
+	await _ticks(5)
+	t.ok(P.state == "climb", "push towards the wall still catches it")
 	await _place(23.2, 0, PI / 2)
 	I.sim_move(0, 1)
 	var grabbed := false
@@ -265,10 +300,10 @@ func _flight() -> void:
 	print("  [player] broom boost %.2f m/s" % P.speed)
 	t.ok(P.mana < P.max_mana, "boost spends mana")
 	I.sim_up("sprint")
-	P.set_pos(Vector3(P.pos.x, 299.0, P.pos.z))
+	P.set_pos(Vector3(P.pos.x, Broom.MAX_Y - 1.0, P.pos.z))
 	I.sim_down("jump")
 	await _ticks(60)
-	t.ok(P.pos.y <= 300.05, "never above MAX_Y 300 (got %.2f)" % P.pos.y)
+	t.ok(P.pos.y <= Broom.MAX_Y + 0.05 and P.pos.y > Broom.MAX_Y - 1.0, "approach but never exceed MAX_Y (got %.2f)" % P.pos.y)
 	I.sim_release_all()
 	I.sim_tap("broom")
 	await _ticks(20)

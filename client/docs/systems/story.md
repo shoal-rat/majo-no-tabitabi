@@ -1,5 +1,172 @@
 # Story: quests, dialogue, cast, scenes, spar, onboarding
 
+### The glass jar on day four
+
+Taking the jar starts a continuous scene. The table pin disappears. On the first page of the journal the
+player may ask for an observation, a more precise description and finally one marker, in that order. Ask
+at the table for the same advice. The third hint sticks to the moving animal and can be put away. Walking
+elsewhere or collecting a different animal does not switch the subject. Five dots keep count.
+
+`apprentice.vars.glassJar` stores distinct site names, bounded fright counts, the open plank, the two
+one-off reactions and the current hint. The scene writes on pickup, uncovering, catches and clue requests,
+and resumes in place while the step is still current. No recorded jar means the old table interaction.
+Older versions kept progress on the call stack, so a save they already wrote cannot tell us which animals
+had been caught. Releasing the last animal in dialogue clears the record.
+
+`gecko_garden.gd` holds contact planes measured on visible triangles. Dashes last 235 ms with a 530 ms
+calm interval between frights. The little moth and the animal share one opaque surface. A felled tree
+sends the animal to the base. The movable cover belongs to craft, with its own knotted handle, and an
+uncovered gecko steps off the plank's footprint. `tests/test_gecko_hunt.gd` uses real save and continue
+at two catches, at uncovering, and at four catches. The chapter route also takes the plank last.
+
+The table, stools and porch bench have shaped surfaces and physical tops. At the fourth breakfast an
+empty jar takes the place of the bread. Once lent, it is absent even on reload. Five display copies of
+the caught animals briefly appear when Fran opens the jar. They are never interactive. Leave the line
+as early as desired. A chapter transition clears the performance, including the lid and the copies.
+
+`actors/bench_cloth.gd` derives two corrective shapes from the existing retargeted clips and skin weights.
+Only the coat, lining, dress and their trim on the seated host opt in. Cache the shapes per source mesh.
+Reading from behind a seated speaker does not turn the seat. Resting hands and boots are posed in the
+skeleton modifier. `tests/test_tea_table.gd` samples the deformed cloth against the board, the wrists above
+the lap and both soles on the hillside during `skeleton_updated`, before the engine restores the input pose.
+
+### Supper in the courtyard
+
+`yard_table.gd` shares the cottage's joinery, linen, crockery and loaf. Its two seats at ±0.78 m
+support the family at dinner, packing and homecoming. The lamp turns on with `sky:night`. The father
+uses his seat directly, including when mother gets up to the mirror. Seated loops keep the feet
+and hips still when watching the visitor or gesturing. Mother's apron and skirt use two cached
+bench corrections. Her boot trim stays on the feet. `no_step` on the wood prevents a casual walk
+turning into an automatic step up onto the bench. Landings still use the real table and bench tops.
+
+Before these props were solid, a save could put the visitor in the middle of the table. On
+restore, test the saved capsule against the local planks, including the first floor snap on
+heightless saves. Only an overlap can pick a nearby level position, with full body clearance.
+No new save fields. `test_yard_table.gd` follows the reload, walking, dinner and return home.
+
+At an oblique angle, frame a seated answer against the speaker's expected gaze. Candidate views
+test both listeners, the foreground and the edges of the picture, once per speaker change.
+A wall can shorten the distance or prevent the shot. The conversation never rotates the seat.
+
+### A sheet beside the line
+
+The two existing interactions after the butterfly trail take place on the objects in the lines. The
+first is on the fallen cloth (pick it up or direct wind towards it). The second is under the blue
+awning. The basket points out the route but the shelf never waits for the animation. After loading a
+save by the house it hovers over the shelf. After delivery it stays there for the remaining lessons.
+The summer downpour darkens the same two cloths as they take on water.
+
+To change the blocking of a base `talk` or `object`, `steps.json` accepts a `restage` list. Each row
+has `quest, id, anchor, prompt, scene` and an optional `requires`. The client turns that interaction
+into an object at the new anchor, leaving its slot, id, advancement and grants intact. Only the two
+laundry interactions use this. Test both a new walk through the woods and a save already at the line.
+The former includes the low reverse shot across the basket. `tests/test_story_cottage.gd` covers the
+old slots, pickup, wind, first delivery and re-entry.
+
+### Following the butterflies
+
+The first line cuts back along the first flight if the player is still. Once the cloud leaves, the
+compass and the quest pin follow the group as it moves. No pin is placed at the final clearing.
+Moving slowly, scattering, waiting and the six rests still use the same rules. The wings have a dark
+rim and a scatter of yellow spots. Each pair folds in a shared mesh. There is one draw surface for
+the entire group. `tests/test_butterfly_trail.gd` covers the initial bearing, the mid-flight target
+and cancellation before meeting the teacher.
+
+### The loose leaf
+
+At the back window, face the books from the middle or step to either shutter for an optional memory.
+The page turns broadside over the yard. Its gold trail, objective and directional hint follow the same
+moving point used for the wind test. A successful cast lands a physical sheet under the lamp and opens
+the illustrated text in a screen-space margin. J → 手记 → 见闻 reads the same leaf again. The collection
+flag is written before the line opens. Saves already past the window also have the leaf. The prop and
+the journal echo the same climb. Both reading views reuse the same illustration and line breaks.
+See `tests/test_garden_window.gd`.
+
+| Garden window before the change | Same line with the illustrated page held for confirmation |
+| --- | --- |
+| ![Dialogue facing the garden](../../../docs/images/window-page-before.webp) | ![Landed page and full text](../../../docs/images/window-page-after.webp) |
+
+### The child's pinwheel
+
+The paper turns independently of the stick. The right hand drives the handle at the end of the skeleton
+update. A close gust detaches the folded head, tries clear lanes across the cobbles, then shifts the active
+objective and the pin to the actual landing. Pick it up to refit it. After five seconds on the ground the
+child also offers a recall. Both routes return to the same wind band (2.5–7 m along the spell) and the
+same assistance after repeated attempts. A reload restarts the exchange with an intact toy. There is no
+persistent loose physics object. See `tests/test_pinwheel.gd` and the street pickup in `test_story_x_ep1`.
+
+### The apothecary
+
+The high shelf beside the old door is a sightline and a physical target. The exchange cuts to the
+caddy when the shopkeeper names it. Wind must still pass within one metre of it. Measure the 3–8 m
+strength band (2–12 m with assistance) to a stable point 1.2 m above the caster's feet, both when
+showing advice and when the spell leaves the moving wand. The counter and dresser block movement and
+the camera. A broken jar tumbles clear of the caster, then the next jar appears after the exchange.
+For a good cast follow its arc to the felt dish, releasing the camera on the first look or step.
+The passed quest step puts it back on the dish after a reload. See `tests/test_market_lesson.gd`.
+
+### The clock-house
+
+The painted dial shares the town's minute updates. The rooster's tapering copper neck, raised wings
+and curved tail take their cues from [Olde Hope's weathercock](https://oldehope.com/american-antique-rooster-weathervane/)
+and the [curved vanes and arrow on a bantam spinner](https://www.greatoutdoorgoods.co.uk/products/bantam-rooster-copper-verdigris-farmhouse-weathervane).
+From street level the weights would disappear behind the gable. The boot is on the first ridge tile
+and the north star faces the player. The shaft and brass centre have collision. Only the bird turns.
+
+`weathercock.gd` owns the wind lesson. In a 3 m radius and within 30 m, a gust sets the bearing
+for 1.1 seconds. Then the west breeze takes over. A damped presentation angle preserves the original
+0.42-radian tolerance and the five continuous seconds. The lights, notes and count advance together.
+The third reset offers timing advice. The fifth widens the target to 0.75 radians and lowers the
+requirement to three, without counting the same departing gust again. The examiner says the right
+count in both cases. The lights stay on across later visits. The orbit returns to the street toward
+the fountain unless the player is moving. `tests/test_market_lesson.gd` checks the bearing, count,
+wind resets at the assistance threshold and completion on real spells.
+
+### The neighbours' fountain
+
+The low rose stone basin and plantings draw on [Eguisheim](https://monumentum.fr/monument-historique/pa00085418/eguisheim-fontaine-datee-de-1557-situee-devant-lecole-des-filles).
+The ring courses, metal fittings and compact footprint follow the [Fontaine de la Sinne in Riquewihr](https://monumentum.fr/monument-historique/pa00085602/riquewihr-fontaine-de-la-sinne).
+Our swallows bring back a letter. Four curved jets narrow as they fall, and their highlights,
+foam, expanding rings and spray share the same impact points. The hollow octagon has an interior
+floor just below the water, a collidable lip and a central post. The stone and water each occupy
+one draw before shadows. One spatial ambience fades on the 18 m street and releases its voice
+outside it. Rose bushes flank the scene, without covering the view from the clock-house.
+
+The baker and gardener stay together from the clock-house visit to the forest edge.
+`fountain_listening.gd` runs their conversation in play, including eyelines, handover and
+the occasional speaking accent. Getting too close (under 3 m) or making noise interrupts
+once. A three-second quiet interval can start only beyond 3.12 m and within earshot (7 m).
+Leaving quietly stores the line index, not its half-elapsed timer. Captions, lips and gaze
+are restored together and released on interruption or cancellation. The old 2.93 m loop,
+a second spell and actually proceeding to the forest are in `tests/test_market_lesson.gd`.
+
+## Finding a missed destination
+
+`systems/quests/search_help.gd` runs on the quest tracker's half-second
+clock. It uses movement, held movement input, camera turns and the closest
+3D distance seen for this goal. Progress of 5% (bounded to 2.8–8 m), arrival,
+a different objective or a new search area cancels the visible clue.
+A teleport, respawn or new game starts a fresh search. Idling for six
+seconds clears accumulated effort. Heading off on a detour stays quiet.
+
+A fruitless circuit takes 17 s nearby or 29 s farther away. Searching in
+place takes 28 or 48 s. Nine seconds of sustained movement input against
+an obstacle also counts. The first card lasts 10 s. It uses a contextual
+landmark or the objective and a compass direction. A floor difference of
+at least 5 m is called out immediately. After at least 26 more seconds of
+unsuccessful searching the card gives a measured bearing and highlights
+the relevant coin. Further cues wait 90 s.
+
+Use the current wind route, ferry state, personal bearing and tracked
+errand before looking up the remaining story targets. The opening arch
+keeps its name and precise location hidden. The collection errand only
+suggests uncollected stars within 105 m. A solved mechanism can point to its
+visible, unclaimed chest within 36 m. A player bearing or errand keeps
+its own marker. No clue changes a quest, reveals the map or writes a save.
+The hints setting, lessons switch, dialogue, menus, races, combat and
+tutorial cards take precedence. `tests/test_search_help.gd` exercises
+detection, state transitions and the HUD.
+
 Port of the web journey's three chapters (round 2: episodes one and two at web 2.1.0; round 4: episode two retold
 in 30 steps, episode three 「如花般的少女」 and free travel, web 079f11a: `src/story/*`, `src/core/interact.js`,
 `src/gameplay/onboarding.js`, the eclipse clock of `src/world/journey-weather.js`). Same steps, guards, numbers and
@@ -45,10 +212,29 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   own choice waits in `state.story.ownOutfit` and is worn again on `quest:completed flowers`
   (`restore_own_outfit()`). `--outfit=` wins. After the journey a loaded save wears her own choice.
 - `begin_eclipse()` — the weather system's when it exists (`begin_eclipse()`), else `eclipse.gd`.
-- `dialogue.play(id | lines, {npc, vars, cam, keep_cam, skippable, skip_all})` → awaitable `{id, result, choice,
+- `dialogue.play(id | lines, {npc, vars, cam, keep_cam, insert, narration, skippable, skip_all})` → awaitable `{id, result, choice,
   skipped}`. Scripts are locale arrays `story.dlg.main.<id>` / `story.dlg.side.<id>` of `{who, text, expr?, act?,
   choices?, do?, if?, goto?, label?}`; `dialogue.hook(id, fn(arg, ctx))`, `dialogue.cond(id, fn(arg, ctx) -> bool)`.
-  Mode `talk` while it runs (back to `play` after), the camera frames a two-shot / over-the-shoulder.
+  Mode `talk` while it runs (back to `play` after), the camera tries an establishing two-shot before cutting
+  to a portrait on a change of speaker. A distant reply or a seated actor facing away can go straight
+  to a solo shot. `narration` may supply an insert on the narrator's own line. `camera/conversation.gd` uses each actor's head height, the near-plane
+  sweep, alternate sides and foreground clearance. At each new cut, nearby non-participating actors
+  also contribute their actual eye positions. A head immediately behind a portrait steers composition
+  to a cleaner bearing if one is free. A crowd cannot suppress the last safe angle.
+  A non-solid prop can register a marker at face height in
+  `dialogue_foreground`. Checked shots hold through consecutive lines. Cuts and the return to play do not
+  interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.
+  A first-line `insert` ({eye, aim, fov}) can frame a prop. The normal conversation takes over if the lens
+  would intersect the world or the player's head. For example, both pinwheel scenes cut to the child's hand.
+  A narrator's cut to a stationary object (`object_only`) can exclude the rider layer
+  from that camera, for example when reading the plate above the lighthouse knocker at arm's length.
+  The world sweep stays active. On the next shot, release, cancellation or skip, the original layer
+  returns. A hidden reader cannot pull focus from the object. Physical focus is disabled on Compatibility.
+  `actors/line_reading.gd` articulates the actual filled text on the speaker's five mouth morphs. The optional
+  macOS vocabulary refresh is documented in `tools/look/reading.swift`. The shipped lookup is tiny, offline
+  and approximate for polyphonic words. No speech synthesis, player recording or change to reading speed.
+  Clause pauses, a brief down-glance and each other actor's head height inform the eyes. A tap to reveal,
+  choices, cancellation, narration or a cut all release the contribution. Authored vowel targets take precedence.
   Events `dialogue:start {id}`, `dialogue:end {id, result}`.
 - `scenes.star_pos(i)`, `scenes.hoop_pos(i)`, `scenes.burst(pos, color, scale)`, `scenes.shake(amp, dur)`.
 - `spar.active`, `spar.memory` (the recollection), `spar.stats`, `spar.last`, `spar.lessons` (`.active`, `.state`),
@@ -78,7 +264,7 @@ weather cues and journal notes, as data, with the text in `data/locales_client.j
 |---|---|---|
 | `chapters.json` | `{chapters: [{n, quest}]}` | chapter order; the last one ends in the credits and free travel |
 | `quests.json` | `{<quest>: {main, chapter, prev, next?, steps: [step]}}` | whole client chapters or side quests |
-| `steps.json` | `{inserts: [{quest, after \| before, requires?, steps: [step]}]}` | client steps between web steps |
+| `steps.json` | `inserts` of `{quest, after \| before, requires?, steps: [step]}` or `restage` as above | insert client steps or move a base interaction |
 | `places.json` | `{<id>: {x, z, y?, face?}}` | anchors the bake does not have (`y` absent = the ground) |
 | `cast.json` | `{<id>: {asset, tint?, hair?, set?, flyer?, homes: {"quest.step" \| "quest" \| "*": anchor}}}` | client people |
 | `cues.json` | `{<step id>: [cue name \| {cover, rain, warmth, wind}, x, z, radius]}` | the story's weather by step |
@@ -124,6 +310,19 @@ resumes at the step its insert row named (`after` → the step after it, `before
 Sample (the layer's proof): `c_sampleRest`, an `object` step after episode three's `meadow` — a rest on a stone at
 the flower sea's edge (place `c_sampleStone`, prompt `story.prompt.c_sit`, two lines `story.dlg.client.c_sampleRest`).
 It is off unless `--story_sample` is given; `tests/test_story_layer.gd` switches it on.
+
+
+## Shared street and travel scenes
+
+The return bell on East Post Hill is part of the second chapter's journey from the camp to the wilds. See [Return bells](windbells.md) for the bearing on the lake and the four optional ascents.
+
+`systems/cast/inn_street.gd` keeps the baker, inn host and porter under their own actor IDs. The shepherd uses the same cast and dialogue interfaces. Stage changes leave them in place. A single model request per path feeds all residents using that asset. Headless checks load the same scenes synchronously.
+
+- `systems/cast/bakery.gd` makes the bracket, twisted loaf, awning, shutter lights, willow baskets and supper from local shapes. The projecting trade signs of [Alsace](https://jalladeauj.fr/enseignesalsace/styled/index.html) inform the silhouette from the gate. Sweep simple solids for the counter, moving tray, canopy and seats, with auto-climbing off. `test_inn_lane.gd` walks up from the west and checks both parked baskets, the talking distance and floor contacts.
+- The baker lifts two baskets from the street into the awning when rain exceeds 0.20 and sets them back out below 0.08. The separate thresholds prevent shuffling in drizzle. The baker turns first and takes the crossbar with both hands. Three pairs of side steps and the load share a reversible phase. The motion holds in conversations and releases both wrists and feet on arrival, including a time skip. Independent blouse, skirt, collar and sash colours leave the shoes and buckles intact.
+- Lamps switch on from 17:45 to 05:45. The porter passes through the door in about eight seconds and sits by the supper bowl. The host steps indoors. Arriving after a time skip reconstructs the current arrangement.
+- Conversations pause the street transition. Site dialogue takes lower priority than story interactions. Listeners keep relaxed hands and turn their eyes, neck and standing posture toward the speaker in sequence. Short answers are quiet by default. Eligible longer clauses alternate with quiet lines. The dialogue box delivers at most one accent during normal text reveal, respecting punctuation delays. Completing the line instantly skips that accent. Authored actions take precedence. End and skip release the shared pose controls. See [movement and timing](motion.md#movement-and-timing).
+- Group flight offsets use the authored leg as their lateral axis so the two outside riders cannot circle a waypoint at low frame rates. `test_story_kit.gd` checks both lanes at 20, 30 and 60 Hz. `test_inn_street.gd` checks weather, the clock, resident identity, speech and cleanup.
 
 ## Story kit — `S.layer.kit` (`systems/story/kit/`, EXPANSION §3 K1–K4, K6, K7)
 
@@ -348,6 +547,28 @@ roofWindow, lodge). Her own regen counts daylight only, so at this dusk ten fire
 dry; the chapter's lit lamps and brazier feed her mana as the web's lit lanterns do (`_lamp_mana` in `ep3_town.gd`).
 The ladder ends 1.2 m below the hatch, so she climbs out instead of into the roof (the web clips).
 
+### Saya's three laps (ep2-10)
+
+In `c_e2_lesson` the next unflown hoop is the sole target of the chapter module, HUD and save.
+The first two laps finish 14 m **above** the practice field, the last at ground level. Include
+the final point when rendering, even though it has no successor. The first target lines the rider up
+outside the south arch before entering the street. A diagonal from the practice field
+to the inside would cross the west pier. The city exit clears the gate
+towers before the turn. The return from the bell keep clears the eave before descent.
+On the second lap the climb cue appears at the fourth bend, before the high lane is visible.
+The flight back from the high lane passes between the southwest towers. The third climb and return
+use separate high anchors so the line clears the dome without changing the earlier chase. Two seconds
+of wall contact on a street bend suggest a sidestep toward the centre of the street.
+A miss keeps the current hoop and shows a height or remount hint after nine seconds without
+progress. There is no timeout or automatic credit for returning to the takeoff site.
+The journal bookmark uses the live objective and target while flying. The meeting, the
+briefing and the subsequent five-hoop exercise each have a separate entry.
+
+`quests.mages.vars.sayaFlight` stores zero-based `lap` and `next`, never scene nodes or positions.
+Normal saves capture each change, with explicit writes at lap starts, the high-lane climb and field returns. Continue
+restores this lesson on the first play frame. An older save without counters uses the original
+conversation. The subsequent timed `course` uses a different set of hoops and rules.
+
 ## Episode three — `S.flowers` (`systems/story/flowers_beats.gd`, web `flowers-beats.js`)
 
 Quest `flowers`, 15 steps (woods, canopy, snag, meadow, girl, crown, stopped, contraband, tour, inn, dawnGate, grey,
@@ -464,4 +685,3 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
 
 - Fran's spar visuals beyond the chalk ring and the stand-in bolts (combat's).
 - The accident roof's own repaired mesh (`structures` in the web): the tiles gather, the roof does not change.
-- Lip sync and look-at of the cast while talking (the client Actor has no `say` / `look_at` yet).

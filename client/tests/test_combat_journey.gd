@@ -187,7 +187,9 @@ func _streaming() -> void:
 	c.x = base.x + 60.0
 	await _ticks(40)
 	t.ok(c.spawned, "she came within 88 m: the camp is out")
-	t.eq(c.alive.size(), 3, "with all its kinds (high tier)")
+	var mobile: bool = g.quality.get("mobile", false) or g.quality.get("name") == "low" or OS.has_feature("mobile")
+	t.eq(c.alive.size(), 1 if mobile else 3, "camp roster for this tier")
+	t.ok(c.alive.all(func(e): return e.roadside), "ordinary camp groups use patrol perception")
 	var tagged := true
 	for e in c.alive:
 		tagged = tagged and is_same(e.camp, c) and is_same(e.encounter, c)

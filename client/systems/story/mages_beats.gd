@@ -679,10 +679,14 @@ func _fade_hour(h: Dictionary) -> void:
 	var seq := _hour_seq
 	ui.fade(1.0, 0.45, Color.BLACK)
 	await get_tree().create_timer(0.47, false).timeout
+	# Quitting immediately after the last hoop can replace the stage during either timer.
+	if not is_inside_tree() or not is_instance_valid(ui) or ui != G.sys("ui"):
+		return
 	if ses == S.session and seq == _hour_seq:
 		_apply_hour(h)
 	await get_tree().create_timer(0.26, false).timeout
-	ui.fade(0.0, 0.9, Color.BLACK)
+	if is_inside_tree() and is_instance_valid(ui) and ui == G.sys("ui"):
+		ui.fade(0.0, 0.9, Color.BLACK)
 
 
 func _apply_hour(h: Dictionary) -> void:

@@ -1,5 +1,5 @@
 // Elaina's wardrobe (docs/api/heroine.md "Wardrobe (journey)"): what she can wear and when the player may choose it.
-//   id      saved in G.state.outfit          asset   manifest model (voile has its own compatible rig)
+//   id      saved in G.state.outfit          asset   manifest model (shared face, hair and motion library)
 //   name / desc  locale keys (ui.wardrobe.*) icon    pictogram in src/ui/icons.js (the card's fallback picture)
 //   pic     manifest id of the 衣装 page's picture (tools/costume/wardrobe-pics.mjs)
 //   unlock  the story flag after which the player may pick it on the 衣装 page (the story itself may dress her in any)
@@ -44,7 +44,7 @@ export const OUTFITS = [
     unlock: 'majo_finished',
   },
   {
-    // The high-resolution voile dress has its own fitted rig and embedded actions.
+    // The cotton nightdress uses the shared rig plus post-IK hem guides.
     id: 'voile',
     asset: 'char_elaina_voile',
     name: 'ui.wardrobe.voile.name',

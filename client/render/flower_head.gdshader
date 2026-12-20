@@ -16,6 +16,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, alpha_to_coverage;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform bool use_vertex_color = true;
@@ -250,6 +251,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (mv_follow_focus.w < 0.0 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
 	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;   // the follow camera's near fade (look.gdshaderinc)
 	vec4 c = vec4(1.0);
 	vec2 uv = (v_fl.xy + (clamp(UV, vec2(-1.06), vec2(1.06)) * 0.47 + 0.5) * 0.5) * vec2(0.5, 1.0);

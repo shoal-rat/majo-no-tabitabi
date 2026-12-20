@@ -30,6 +30,10 @@ var stand_in                       # CraftStandIn (burns / craters when no magic
 ## where she aims: origin (hand), dir, point, body (CraftPart or null). Tests and scripted shots may pin it.
 var aim := {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "point": Vector3.ZERO, "body": null, "dist": 0.0}
 var aim_pinned := false
+const NO_REEL := {}
+var reels: Array = []
+var reel := {}
+var pulling := {}
 var time := 0.0
 
 var _hold: Dictionary = {}        # {body, set: Array, dist, rel: Quaternion, t}; held only while it has a body
@@ -136,6 +140,11 @@ var busy: bool:
 
 var holding: CraftPart:
 	get: return _hold.get("body") if _hold.has("body") else null
+
+## A release can still take the last good contact for a quarter second.
+## Keep the lesson and the magnet on exactly the same side of this edge.
+var ready_to_tie: bool:
+	get: return mode == "hold" and (_preview_n > 0 or (_keep_t > 0.0 and _kept_n > 0))
 
 
 func caps() -> Dictionary:
@@ -347,20 +356,60 @@ func _update_aim() -> void:
 	aim.dir = d / aim.dist if aim.dist > 1e-4 else Vector3.FORWARD
 
 
+## Aim along the camera ray, ending at the first blocker. A small object over water
+## rarely has a backstop, so proximity to the final point alone misses it completely.
+func _miss(p: Vector3, radius: float) -> float:
+	var origin: Vector3 = aim.origin if aim_pinned or not G.camera else G.camera.global_position
+	var ray: Vector3 = aim.point - origin
+	var length := ray.length()
+	if length < 0.001:
+		return INF
+	var along := (p - origin).dot(ray) / length
+	if along <= 0.0 or along > length + radius:
+		return INF
+	var off := p.distance_to(origin + ray * (along / length))
+	return maxf(0.0, off - radius) / clampf(along * 0.035, 0.32, 0.85)
+
+
 func _pick() -> CraftPart:
-	var ab = aim.body if is_instance_valid(aim.body) else null   # a fragile part may break while aimed at
-	var b: CraftPart = ab if ab is CraftPart and ab.catchable() else null
-	if b == null:
-		var best := 1.6
-		for p in parts:
-			if p.catchable():
-				var d: float = p.global_position.distance_to(aim.point) - p.part_radius * 0.5
-				if d < best:
-					best = d
-					b = p
-	if b and hand().distance_to(b.global_position) > float(CraftData.THREAD.RANGE):
-		b = null
+	var ab = aim.body if is_instance_valid(aim.body) else null
+	var reach := float(CraftData.THREAD.RANGE)
+	if ab is CraftPart and ab.catchable() and aim.origin.distance_to(ab.global_position) <= reach:
+		return ab
+	var best := 1.0
+	var b: CraftPart
+	for p: CraftPart in parts:
+		if not p.catchable() or aim.origin.distance_squared_to(p.global_position) > reach * reach:
+			continue
+		var cost := _miss(p.global_position, minf(p.part_radius * 0.5, 0.8))
+		if cost < best:
+			best = cost
+			b = p
 	return b
+
+
+## Buoyant or tethered scenery follows its own path when pulled. Use the same
+## button, knot preview and beam as a loose part, without adding a physics body.
+func add_reel(point: Callable, pull: Callable) -> void:
+	reels.append({"point": point, "pull": pull})
+
+
+func _find_reel() -> Dictionary:
+	for hook in reels:
+		var p = hook.point.call()
+		if p is Vector3 and aim.origin.distance_to(p) <= float(CraftData.THREAD.RANGE) and _miss(p, 0.46) < 1.0:
+			return hook
+	return NO_REEL
+
+
+func _pull_reel() -> bool:
+	if reel.is_empty() or not reel.pull.call():
+		return false
+	_act("cast_channel")
+	_sfx("bell_small", hand(), 0.5, 1.6)
+	pulling = reel
+	reel = {}
+	return true
 
 
 func _set_aimed(b: CraftPart) -> void:
@@ -417,7 +466,7 @@ func release(do_tie := true) -> int:
 		return 0
 	var H := _hold
 	var made := 0
-	if do_tie and _preview_n == 0 and _keep_t > 0.0:
+	if do_tie and _preview_n == 0 and ready_to_tie:
 		_preview_n = _kept_n
 		for i in _kept_n:
 			_copy_pv(_kept[i], _preview[i])
@@ -433,9 +482,12 @@ func release(do_tie := true) -> int:
 		b.angular_velocity = Vector3.ZERO
 		b.highlight(false)
 	_hold = {}
+	_keep_t = 0.0
+	_kept_n = 0
 	_preview_n = 0
 	mode = "aim"
 	_beam.visible = false
+	_lower_hand()
 	G.emit("craft:release", {"tied": made})
 	return made
 
@@ -697,7 +749,7 @@ func _on_cast(e) -> void:
 		return
 	var c = e.get("caster")
 	var P = G.sys("player")
-	if not (str(c) == "player" or (P and c == P)):
+	if e.get("failed", false) or not (str(c) == "player" or (P and is_same(c, P))):
 		return
 	var o: Vector3 = e.get("pos", P.pos if P else Vector3.ZERO)
 	var d: Vector3 = e.get("dir", aim.dir)
@@ -745,18 +797,25 @@ func drop() -> void:
 	if _hold.has("body"):
 		release(false)
 	_set_aimed(null)
+	reel = {}
+	_finish_reel()
 	mode = "off"
 	turning = false
 	if rewind and rewind.mode != "off":
 		rewind.toggle(false)
 
 
+func scroll_held(direction: int) -> void:
+	if mode == "hold":
+		_wheel -= direction
+
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if mode == "hold" and ev is InputEventMouseButton and ev.pressed:
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_wheel += 1.0
+			scroll_held(-1)
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_wheel -= 1.0
+			scroll_held(1)
 
 
 func _process(dt: float) -> void:
@@ -806,12 +865,15 @@ func _process(dt: float) -> void:
 			if "move_mul" in P:
 				P.move_mul = 1.0
 	if mode == "aim":
-		_set_aimed(_pick())
+		if not pulling.is_empty() and pulling.point.call() == null:
+			_finish_reel()
+		_set_aimed(_pick() if pulling.is_empty() else null)
+		reel = _find_reel() if not aimed and pulling.is_empty() else NO_REEL
 		if inp and inp.pressed("attack"):
 			inp.consume("attack")
 			if aimed:
 				grab(aimed)
-			else:
+			elif pulling.is_empty() and not _pull_reel():
 				_toast("nothing", {}, 1.6)
 				_fx("pickup", aim.point, {"color": Color("ffe2a0"), "scale": 0.3})
 	elif mode == "hold":
@@ -891,9 +953,15 @@ func _freeze_far() -> void:
 
 func _draw(_dt: float) -> void:
 	# the thread
+	var target = null
 	if mode == "hold" and _hold.has("body") and _hold.body.alive:
+		target = _hold.body.global_position
+	elif not pulling.is_empty():
+		target = pulling.point.call()
+	_beam.visible = false
+	if target is Vector3:
 		var a := hand()
-		var b: Vector3 = _hold.body.global_position
+		var b: Vector3 = target
 		var d := b - a
 		var l := d.length()
 		if l > 0.05:
@@ -903,10 +971,12 @@ func _draw(_dt: float) -> void:
 			_beam.global_transform = Transform3D(Basis(x, y * l, z), (a + b) * 0.5)
 			_beam_mat.set_shader_parameter("len", l)
 			_beam.visible = true
-	else:
-		_beam.visible = false
 	# knots: the tied ones near her glow softly, the would-be ones pulse
 	knots.begin()
+	if not reel.is_empty():
+		var p = reel.point.call()
+		if p is Vector3:
+			knots.add(p, 1.1 + 0.28 * sin(time * 7.0))
 	var P = G.sys("player")
 	var pp: Vector3 = P.pos if P else Vector3.ZERO
 	for i in ties.size():
@@ -966,6 +1036,20 @@ func _fx(kind: String, at: Vector3, opts: Dictionary = {}) -> void:
 		f.burst(kind, at, opts)
 	elif rewind:
 		rewind.sparkle(at, opts.get("color", Color("ffe2a0")), float(opts.get("scale", 0.5)))
+
+
+## Unlike a one-shot gesture, the upper-body channel has no clocked end.
+## Only let go of our own pose. A hit or dodge can already own this arm.
+func _lower_hand() -> void:
+	var p = G.sys("player")
+	if p and p.actor:
+		p.actor.stop("upper", 0.14, "cast_channel")
+
+
+func _finish_reel() -> void:
+	if not pulling.is_empty():
+		pulling = {}
+		_lower_hand()
 
 
 func _act(n: String) -> void:

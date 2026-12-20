@@ -49,12 +49,14 @@ func _mode(m: String) -> void:
 
 func cue(ev: Dictionary) -> void:
 	match ev.kind:
-		"draw", "windup", "ready", "queued", "release", "denied":
+		"draw", "windup", "ready", "queued", "release", "denied", "cover":
 			cast = ev.kind
 			cast_t = 0.0
 			cast_color = ev.color
 			power = ev.strength
 			cast_s = 0.24 if cast == "denied" else (0.125 + power * 0.105)
+			if cast == "cover":
+				cast_s = 0.48
 		"hurt":
 			hurt_t = 0.0
 			incoming = ev.direction
@@ -106,6 +108,13 @@ func _stroke(p: Vector2, q: Vector2, col: Color, width: float, a: float) -> void
 func _cast() -> void:
 	var a := 1.0 - cast_t * cast_t
 	var k := HK.ease_out(cast_t)
+	if cast == "cover":
+		var tint := T.a(cast_color, a)
+		var c := CENTER + Vector2(0, 27 + 4 * k)
+		draw_arc(c, 9.0, 0, TAU, 28, T.a(INK, 0.8 * a), 5.0, true)
+		draw_arc(c, 9.0, 0, TAU, 28, tint, 2.4, true)
+		_stroke(c + Vector2(-6, 6), c + Vector2(6, -6), cast_color, 2.4, a)
+		return
 	if cast == "denied":
 		# A closed bar across the lower rim. Never a diagonal hit flash.
 		var c := CENTER + Vector2(3.5 * sin(cast_t * 4.0 * PI) * a, 19.0)

@@ -363,6 +363,15 @@ water.mirror_stats()                         # {on, scale, size, draws, objects,
 Materials expose `land` (vec3) on water and grass: the place's sun / dusk / night weights (the web's Veil zones). In
 2.1.0 the Veil sits far off the map, so the default (1, 0, 0) is right everywhere.
 
+## Foliage between the camera and the player
+
+The chase camera sends the final view-space centre of the traveller in `mv_follow_focus` after
+shoulder aim, bank and recoil. `sightline.gdshaderinc` feathers only foreground leaves and fine
+sprays inside the resulting tapered ellipse. The solid trunk, its collision and the view beyond
+her remain. It uses ordered coverage in the existing draw. The water reflection, free camera,
+composed shots and cutscenes keep their foreground. For a useful test, face south at the low
+fork around (1166.15, −229.57), then sidestep and aim through the branches in both renderers.
+
 ## Grass
 
 The web blades as MultiMesh patches. Each instance is an S × S m cell of B curved blades. Each blade's vertices sit at
@@ -797,17 +806,13 @@ with the cel shader, and every NPC's), never the face, hair, eye or line branche
   (`CLOTH_RAMP` mixed 35 % with the cloth's own shade hue), skin warm peach-pink (`SKIN_RAMP`). Under a cast shadow
   that share drops to `CAST_K` 0.6 of it: a figure in a building's shade stays readable, and her own hat or arm
   shades her like a painted shadow, not a hole.
-- **Crease shade** (`systems/look/char_ao.gd`): one occlusion value per vertex, baked once per model from its rest
-  pose on the GPU (a local RenderingDevice, two compute passes): every triangle of the model marks the 1 cm cells it
-  crosses in a bit grid, then every skin and cloth vertex sends 40 cosine-weighted rays over its normal's hemisphere,
-  20 cm at most (a near hit counts more). Stored as an R8 texture per surface, 512 texels a row, and read in
-  `vertex()` by `VERTEX_ID`, so the mesh is not rebuilt (its LODs and blend shapes stay). Below `CREASE` 0.62 the key
-  turns off with an anti-aliased edge (a painted shadow shape: under the collar, the bow and the belt, the chin onto
-  the neck, the hair over the shoulders, inside the skirt); the fill is lowered up to 26 % in the deepest creases, so
-  the shapes show in the shade too. Like a lightmap's shadow weight it is fixed to the model, not a light.
-  33–61 ms per model at load, once (the meshes are shared by every clone of a scene; `Look._ao_mats` keeps one
-  material per baked surface for all of them). None on the low tier, headless or without a RenderingDevice
-  (`has_ao` stays false).
+- **Crease shade**. `systems/look/char_ao.gd` voxelises the fitted rest mesh in a 1 cm grid on a
+  local RenderingDevice. Each opaque cloth and skin vertex sends 40 cosine-weighted rays through
+  the grid to a distance of 20 cm. A close hit darkens the sample more than a distant one.
+  `render/cel.gdshader` uses a softened threshold at 0.62 to mask the key under the collar,
+  belt and chin. The deepest folds also lose up to 26% of their fill.
+  The fitted models now share the same [portable lighting data](#portable-character-lighting)
+  across renderers. Existing mesh LODs, expressions and skin weights remain intact.
 - **Height gradient**: the figure is lit from above, `0.84` at the feet to `1.03` at the head (bind-space height from
   the head centre), on both the key and the fill; it replaces the web's garment hem gradient on clothes.
 - **White cloth**: the lit value of light cloth is held down by up to 13 % (lightness 0.5–0.85), so a white blouse
@@ -1003,3 +1008,75 @@ secondary lighting, foliage culling, six-view measurements and repeatable camera
 shared head and its normalized blend targets before material conversion. The original vertex indices, UVs and rig
 are preserved. `cel_head.gd` updates the head frame from the skeleton's final pose, including animation modifiers.
 The expression reel and the four views in `tools/look/atelier_face.json` check both the surface and the paint.
+
+## Portable character lighting
+
+`systems/look/actor_light.gd` unpacks one 512-wide R8 texture per figure. On Medium and above,
+each opaque skin or cloth surface addresses that texture with `VERTEX_ID + ao_first`. The offset
+is zero for a runtime bake. On Low, the same small record supplies the head centre and fabric
+scale without a texture upload or occlusion lookup. A lighter cut (currently the apprentice sleeves)
+gets its own measured layout without adding any occlusion samples. A model switch does not require a new local
+RenderingDevice. Instances of a figure reuse its texture.
+
+The checked-in `data/actor_light.bin` has a 32-byte SHA-256 checksum, a four-byte little-endian
+header size, a UTF-8 JSON directory and one byte per shaded vertex, without inter-surface padding.
+It covers all four outfits, the travelling cast and nine adversary bodies. Keep the fitted geometry
+in `Actor.fit_rest_mesh` shared between the export and the game. After changing a source model,
+its fitted geometry, material classification or AO algorithm, regenerate on a desktop with compute
+support. Run these from `client/` with the project assets imported.
+
+```sh
+tools/godot.sh --path . --resolution 1x1 --position -30000,-30000 --disable-render-loop \
+  -s res://tools/look/bake_actor_light.gd -- --nosave --offscreen --size=640x360 --write-light
+tools/godot.sh --headless --path . -s res://tools/look/bake_actor_light.gd -- --nosave --check-light
+```
+
+The headless check verifies ordered vertex, normal, UV and index bytes, including changes that
+leave the bounds and vertex count unchanged. It also checks material eligibility, the fabric scale
+and the head centre. At runtime, a checksum plus the ordered layout, names, bounds, surface counts
+and vertex spans guard lookup without GPU readback. A missing or incompatible row takes the previous
+path for that actor. That path computes the creases on a supported GPU and otherwise uses the
+material's unoccluded default. `tests/test_actor_light.gd` exercises offsets on the real overrides,
+the Low path, changed meshes and bad spans.
+
+## Draw-time animation in GLES3
+
+On WebGL 2 and Android, Godot's compatibility path runs transform feedback
+separately for every moving mesh and its blend shapes. A conversation in a
+crowded room can spend more CPU time preparing sleeves and lips than drawing
+the whole room. A player, resident or traveller opts in to
+`Actor.use_pose_palette()` after fitting and before entering the tree.
+
+* Bind exactly one SkinReference per distinct skin, including the longer
+  hem skin. Read the renderer's mapped bind matrices once in frame_pre_draw
+  when dirty. Reading the ordinary animation pose after evaluation would
+  lose spring and IK corrections. The first three rows of a private 256 × 4
+  RGBAF texture store these transforms. The fourth row stores independent
+  weights for the mouth, eyes, cloth and raised seams.
+* The cel and inverted-hull passes use the original four bone indices and
+  weights. Panels without morph targets share the original ArrayMesh.
+  Corrective panels have a cached neutral mesh with a range per vertex in
+  CUSTOM0.xy, indexing sparse pairs of half-float position and normal deltas.
+  Sum these before skinning. Retain surface order for the crease atlas, the
+  shader depth pass, head paint, dyes, distance limits and reflection layers.
+  A conservative local box covers the moving limbs and seated poses.
+* Use native skinning on all Forward+ actors, headless runs, ad hoc combat
+  overlays, newly recut bench fabric, or incompatible or missing panel data.
+  The ordinary editor and exported build use the same roles. A new actor
+  with a custom material pass must explicitly opt in after that pass
+  handles the same pose.
+
+The 19 supplied models have 28 fitted panel layouts using 21 shared sheets.
+`data/skin_shapes.bin` contains a SHA-256 protected bank of individually
+compressed sheets. Runtime keys check the ordered targets, mesh and
+material layout, vertex counts and bounds. Rebuild after shape changes,
+including edits that leave topology intact. The second command below
+derives the sparse data again and compares all entries at both quality
+levels. `tests/test_draw_skin.gd` also reconstructs the individual targets,
+checks the position and normal error, preserves UVs, skin and vertex order,
+and exercises independent face and seat weights.
+
+```sh
+tools/godot.sh --headless --path . -s res://tools/look/bake_draw_skin.gd -- --nosave --write
+tools/godot.sh --headless --path . -s res://tools/look/bake_draw_skin.gd -- --nosave --check
+```

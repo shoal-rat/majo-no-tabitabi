@@ -51,7 +51,9 @@ void vertex() {
 	}
 	NORMAL = normalize(mat3(sk) * NORMAL);
 	VERTEX = p;
-	vec3 c = VAT_COLOR;
+	// Packed identically on all renderers. Non-palette parts store RGB
+	// in the second UV pair and the palette's unused shade channel.
+	vec3 c = vec3(UV2, UV.y);
 	int slot = part < 0.5 ? -1 : part < 1.5 ? 0 : part < 2.5 ? 1 : part < 3.5 ? 2 : part < 5.5 ? 3 : -1;
 	if (slot >= 0) {
 		c = texelFetch(pal_tex, ivec2(slot, int(id)), 0).rgb * UV.y;

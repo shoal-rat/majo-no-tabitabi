@@ -37,6 +37,11 @@ var load_box: Control
 var load_tx: Label
 var load_fill: Control
 var load_frac := 0.0
+var _stage_text := ""
+var _progress_at := 0
+var _slow_hint := false
+var _entering := false
+const STALL_MS := 45000
 var open := false
 var world_ready := true
 var queued := ""
@@ -82,6 +87,21 @@ func _build(save_info: Dictionary) -> void:
 	]:
 		var w = MvBox.make(R, "", Rect2(), o)
 		w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Borrow the map's brass wind rose for the title's upper corner.
+	var wind := U.drawer(R, Rect2(0, 0, 310, 54), func(ci):
+		var mid := Vector2(26, 26)
+		ci.draw_arc(mid, 20, 0, TAU, 60, T.BRASS2, 1, true)
+		for j in 24:
+			var dir := Vector2.UP.rotated(j * TAU / 24)
+			var r := 28 if j % 6 == 0 else (24 if j % 3 == 0 else 22)
+			ci.draw_line(mid + dir * 19, mid + dir * r, T.BRASS2, 1, true)
+		var d := Vector2(9, -17)
+		var side := d.orthogonal().normalized() * 4.5
+		ci.draw_colored_polygon(PackedVector2Array([mid + d, mid + side, mid - d, mid - side]), T.BRASS2)
+		ci.draw_circle(mid, 2, Color("#16253f"))
+		U.hgrad(ci, Rect2(62, 26, 193, 1), T.BRASS2, Color.TRANSPARENT)
+		U.star(ci, Vector2(139, 26), 9, T.BRASS2))
+	wind.name = "windrose"
 	# the name
 	name_box = Control.new()
 	name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,7 +160,7 @@ func _build(save_info: Dictionary) -> void:
 	load_box = Control.new()
 	load_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	R.add_child(load_box)
-	load_tx = U.label(load_box, "", "body", 13, Color(1, 247 / 255.0, 232 / 255.0, 0.8), 400, 0.0, true, 1.6)
+	load_tx = U.label(load_box, "", "body", 18 if ui.touch != null else 16, Color("#fff1c8"), 500, 0.0, true, 1.36)
 	U.drawer(load_box, Rect2(0, 25, 300, 2), func(ci): ci.draw_rect(Rect2(0, 0, 300, 2), Color(1, 247 / 255.0, 232 / 255.0, 0.18)))
 	load_fill = U.drawer(load_box, Rect2(0, 25, 300, 2), func(ci):
 		var w := 300.0 * load_frac
@@ -165,8 +185,8 @@ func _add_item(id: String, ic: String, key: String, info = null) -> void:
 	var b := U.button(menu, G.t(key), ic, true, false, 21)
 	b.style = "title"
 	b.halo = true
-	b.pad = Vector4(36, 9, 18, 9)
-	b.custom_minimum_size = Vector2(330, 48)
+	b.pad = Vector4(36, 10, 18, 34 if info != null else 10)
+	b.custom_minimum_size = Vector2(358, 53)
 	b._restyle()
 	U.bind(b.lab, key)
 	var it := {"id": id, "btn": b, "info": null, "info_args": info}
@@ -211,6 +231,12 @@ func _paint_texts() -> void:
 	_halo_all(foot)
 
 
+func input_changed() -> void:
+	if R:
+		_paint_texts()
+		_layout()
+
+
 func relabel() -> void:
 	if R:
 		_paint_texts()
@@ -231,11 +257,12 @@ func _layout() -> void:
 		still.size = ts * k
 		still.position = Vector2((S.x - ts.x * k) * 0.6, (S.y - ts.y * k) * 0.45)
 	var x := roundf(S.x * LEFT)
+	R.get_node("windrose").position = Vector2(x, roundf(S.y * 0.06))
 	# name block: its bottom (with 26u padding) at 49% from the bottom
 	var nsz := nm.get_minimum_size()
 	var tsz := tag.get_minimum_size()
 	var h := nsz.y + 8 + 22 + 12 + tsz.y + 26
-	name_box.position = Vector2(x, S.y * 0.51 - h)
+	name_box.position = Vector2(x, S.y * 0.49 - h)
 	name_box.size = Vector2(maxf(nsz.x, 430), h)
 	nm.position = Vector2.ZERO
 	nm.size = nsz
@@ -247,8 +274,8 @@ func _layout() -> void:
 	tag_line.position = Vector2(0, nsz.y + 8 + 22 + 12 + tsz.y * 0.5)
 	tag.position = Vector2(44 + 14, nsz.y + 8 + 22 + 12)
 	tag.size = tsz
-	# menu at 53%
-	menu.position = Vector2(x, roundf(S.y * 0.53))
+	# The save caption sits inside the first item, with a larger continuous hit target.
+	menu.position = Vector2(x, roundf(S.y * 0.50))
 	var y := 0.0
 	for it in items:
 		var b: Control = it.btn
@@ -257,10 +284,9 @@ func _layout() -> void:
 		if it.info:
 			var l: Label = it.info
 			var ls := l.get_minimum_size()
-			l.position = Vector2(66, y)
+			l.position = Vector2(62, y - 28)
 			l.size = ls
-			y += ls.y + 8
-	menu.size = Vector2(330, y)
+	menu.size = Vector2(358, y)
 	# foot, version, load line
 	var fs := foot.get_combined_minimum_size()
 	foot.position = Vector2(x, S.y * (1.0 - 0.038) - fs.y)
@@ -268,10 +294,10 @@ func _layout() -> void:
 	var vs := ver.get_minimum_size()
 	ver.position = Vector2(S.x * 0.96 - vs.x, S.y * (1.0 - 0.038) - vs.y)
 	ver.size = vs
-	load_box.position = Vector2(x, S.y * (1.0 - 0.078) - 27)
+	load_box.position = Vector2(x, S.y * (1.0 - 0.082) - 27)
 	load_box.size = Vector2(300, 27)
 	load_tx.position = Vector2.ZERO
-	load_tx.size = Vector2(300, 21)
+	load_tx.size = Vector2(390, 23)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -282,6 +308,9 @@ func show_title(opts: Dictionary = {}) -> String:
 		return await _w.done
 	open = true
 	busy = false
+	_entering = false
+	_slow_hint = false
+	_progress_at = Time.get_ticks_msec()
 	queued = ""
 	_has_save = bool(opts.get("has_save", false))
 	var info = opts.get("save_info", {})
@@ -300,9 +329,12 @@ func show_title(opts: Dictionary = {}) -> String:
 	_paint_ready()
 	sel = 0
 	_mark(true)
-	R.modulate.a = 0.0
-	var tw := R.create_tween()
-	tw.tween_property(R, "modulate:a", 1.0, 0.55)
+	if world_ready:
+		R.modulate.a = 0.0
+		var tw := R.create_tween()
+		tw.tween_property(R, "modulate:a", 1.0, 0.55)
+	else:
+		progress({"frac": 0.02, "text": G.t("core.boot.assets")})
 	_t = 0.0
 	_modal = {"node": R, "update": _update, "relabel": relabel}
 	ui.push_modal(_modal)
@@ -333,10 +365,20 @@ func _paint_ready() -> void:
 	if load_box == null:
 		return
 	load_box.visible = not world_ready
+	_label_progress()
 	for it in items:
 		if it.id == "new" or it.id == "continue":
 			var q: bool = queued == it.id
-			it.btn.modulate.a = 1.0 if world_ready else (0.85 if q else 0.6)
+			it.btn.modulate.a = 1.0 if world_ready else (0.96 if q else 0.85)
+
+
+func _label_progress() -> void:
+	if _slow_hint:
+		load_tx.text = G.t("client.title.stalled", {"n": roundi(load_frac * 100.0)})
+	elif queued.is_empty():
+		load_tx.text = _stage_text
+	else:
+		load_tx.text = G.t("client.title.queued", {"pick": G.t("ui.title." + queued), "stage": _stage_text})
 
 
 ## boot progress: {frac, text, got, total}
@@ -346,9 +388,14 @@ func progress(p) -> void:
 	var tx := str(p.get("text", ""))
 	if tx == "" and p.has("got") and p.has("total"):
 		tx = G.t("core.boot.bytes", {"got": "%.1f" % float(p.got), "total": "%.1f" % float(p.total)})
-	if tx != "":
-		load_tx.text = tx
-	load_frac = clampf(float(p.get("frac", load_frac)), 0.0, 1.0)
+	var frac := clampf(float(p.get("frac", load_frac)), 0.0, 1.0)
+	if (not tx.is_empty() and tx != _stage_text) or not is_equal_approx(frac, load_frac):
+		_progress_at = Time.get_ticks_msec()
+		_slow_hint = false
+	if not tx.is_empty():
+		_stage_text = tx
+	load_frac = frac
+	_label_progress()
 	load_fill.queue_redraw()
 
 
@@ -375,6 +422,13 @@ func _refresh_update() -> void:
 
 func _update(rdt: float) -> void:
 	_t += rdt
+	if load_box and load_box.visible:
+		# Alternate with the actual stage. A repeated heartbeat is not progress.
+		var idle := Time.get_ticks_msec() - _progress_at
+		var slow := idle >= STALL_MS and (idle - STALL_MS) % 10000 < 5000
+		if _slow_hint != slow:
+			_slow_hint = slow
+			_label_progress()
 	_update_poll -= rdt
 	if _update_poll <= 0.0:
 		_update_poll = 1.0
@@ -407,8 +461,13 @@ func _sheen() -> void:
 
 
 func _pick(id: String, from_queue := false) -> void:
-	if busy:
+	if busy or (not from_queue and queued == id):
 		return
+	if not from_queue and not queued.is_empty():
+		# Opening a sheet or selecting another action cancels a queued
+		# choice. Never enter a save from behind a confirmation modal.
+		queued = ""
+		_paint_ready()
 	if not from_queue:
 		_sfx("ui_select")
 	if id == "settings" or id == "controls":
@@ -428,18 +487,53 @@ func _pick(id: String, from_queue := false) -> void:
 		_paint_ready()
 		return
 	busy = true
+	var sky = G.sys("sky")
+	var handheld_or_web := bool(G.quality.get("mobile", false)) or OS.has_feature("web")
+	if not handheld_or_web and sky and G.preparing_title() and sky.view:
+		load_box.visible = true
+		progress({"frac": 0.97, "text": G.t("core.boot.waking")})
+		# A queued tap can run before _process. Give the meter a draw before synchronous work.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		sky.prepare_view()
+		await get_tree().process_frame
+	# Avoid compiling the entire outdoor title camera before the save has placed
+	# the player and selected the room. Draw the real scene behind the opaque title.
+	if handheld_or_web:
+		_entering = true
+		load_box.visible = true
+		progress({"frac": 0.99, "text": G.t("client.title.entering")})
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_w.done.emit(id)
+		ui.title_chosen.emit(id)
+		return
 	var tw := R.create_tween()
 	tw.tween_property(R, "modulate:a", 0.0, 0.55)
 	ui.pop_modal(_modal)
 	await ui.fade(1.0, 0.55, Color("#07060e"))
+	_dispose()
+	_w.done.emit(id)
+	ui.title_chosen.emit(id)
+
+
+func journey_ready() -> void:
+	if not _entering:
+		return
+	_entering = false
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	ui.pop_modal(_modal)
+	_dispose()
+
+
+func _dispose() -> void:
 	R.queue_free()
 	R = null
 	load_box = null
 	load_tx = null
 	visible = false
 	open = false
-	_w.done.emit(id)
-	ui.title_chosen.emit(id)
 
 
 func _sfx(name: String, vol := 1.0) -> void:

@@ -26,6 +26,7 @@ var hooks: Dictionary = {}
 var conds: Dictionary = {}
 var cur = null           # the running ctx, else null
 var _busy := false
+var _closing := false
 var _side := 1.0
 
 
@@ -81,9 +82,17 @@ func skip() -> void:
 func reset() -> void:
 	if cur:
 		cur["aborted"] = true
+		_release(cur)
 		var ui = G.sys("ui")
 		if ui and ui.has_method("cancel_dialogue"):
 			ui.cancel_dialogue()
+
+
+## Unlike a load, a teardown must not start a pending line on the next
+## waiter once the last live choice returns.
+func shutdown() -> void:
+	_closing = true
+	reset()
 
 
 static func _flags() -> Dictionary:
@@ -184,18 +193,41 @@ func _set_expr(who: String, expr, act) -> void:
 		a.set_expression(e, (1.0 if expr != null else 0.7) if e == x else 0.0, 6.0)
 
 
-## Speaker acting: the line's `act`, else (most lines long enough to carry one) an explaining hand, A / B alternating.
+## Pick one accent in an explanatory clause, never an automatic wave for
+## a short answer. Character counts match the dialogue box, pauses included.
+static func accent_at(text: String) -> int:
+	if text.length() < 12:
+		return -1
+	for i in range(3, text.length() - 4):
+		if "，,。；;：:——「“".contains(text[i]):
+			return i + 2
+	if text.ends_with("！") or text.ends_with("？") or text.ends_with("!") or text.ends_with("?"):
+		return floori(text.length() * 0.58)
+	return -1
+
+
 func _gesture(who: String, act, ctx: Dictionary, text: String) -> void:
+	ctx["accent"] = -1
 	if who == "narrator":
 		return
 	var a = _actor_of(who)
-	if act == null or str(act) == "":
-		if a == null or text.length() < 9 or (str(a.get("upper_state")) not in ["", "listen"]) or a.get("busy"):
-			return
-		if randf() < 0.22:
+	var automatic := act == null or str(act) == ""
+	var at := accent_at(text)
+	if automatic:
+		if a == null or at < 0 or a.upper_state not in ["", "listen"] or a.busy:
 			return
 		ctx.talk_n += 1
-		act = "talk_b" if ctx.talk_n & 1 else "talk"
+		if ctx.talk_n % 2 == 0:
+			return
+		act = "talk_b" if ctx.talk_n % 4 == 1 else "talk"
+	if a and str(act) in SPEECH and a.has(str(act)):
+		if act in ["talk", "talk_b"] and a.get("pose"):
+			ctx["accent"] = at if at > 0 else maxi(1, floori(text.length() * 0.35))
+			ctx["hand"] = str(act)
+			if automatic:
+				return
+		a.play(str(act), {"layer": "upper", "restart": true, "fade": 0.16})
+		return
 	if who == "elaina":
 		var P = G.sys("player")
 		if P:
@@ -206,90 +238,209 @@ func _gesture(who: String, act, ctx: Dictionary, text: String) -> void:
 		C.gesture(who, str(act))
 
 
-## The heroine listens while someone else speaks (upper-body listen; her own gestures replace it).
-func _hero_listens(on: bool) -> void:
-	var P = G.sys("player")
-	if P == null or P.actor == null:
+## Called by the active text reveal only. No timer can leak a gesture
+## into the next line, a skipped scene or a replacement actor.
+func _accent(who: String, hand: String) -> void:
+	if not cur or cur.aborted or cur.skipped:
 		return
-	var us := str(P.actor.get("upper_state"))
-	if on:
-		if us == "":
-			P.play_action("listen", {"layer": "upper", "face_aim": false})
-	elif us == "listen":
-		P.play_action("stop")
+	stress(who, hand)
+
+
+## Also used by conversations in earshot. Those never own the camera or
+## input, and keep their own short-lived cue instead of a dialogue timer.
+func stress(who: String, hand: String) -> void:
+	var actor = _actor_of(who)
+	if actor and actor.get("pose") and actor.pose.speaking and actor.upper_state in ["", "listen", "talk", "talk_b"]:
+		if actor.upper_state != hand:
+			actor.play(hand, {"layer": "upper", "restart": true, "fade": 0.12})
+		actor.pose.accent()
+
+
+## Keep the lower-body loop (including a seat or a broom) and hand over the upper
+## body at the start of the next line, even when the previous clip is mid-gesture.
+const SPEECH := ["talk", "talk_b", "listen", "nod", "point", "wave", "shake_head", "shy", "laugh", "surprised"]
+
+
+func _turn(ctx: Dictionary, who: String) -> void:
+	if who != "narrator" and who != "elaina" and _pos_of(who) is Vector3:
+		ctx.partner = who
+	if not ctx.voices.has(who) and who != "narrator":
+		ctx.voices.append(who)
+	for id in ctx.voices:
+		var actor = _actor_of(id)
+		if actor == null:
+			continue
+		var speaking: bool = id == who
+		var listener := str(ctx.partner) if id == "elaina" else "elaina"
+		var focused := listener if speaking or who == "narrator" else who
+		_address(actor, id, focused, speaking)
+
+
+func _address(actor, id: String, focused: String, speaking: bool) -> void:
+	var target = _pos_of(focused)
+	var at = _pos_of(id)
+	if actor.get("pose"):
+		var look := Vector3.INF
+		if target is Vector3 and at is Vector3 and at.distance_squared_to(target) < 225.0:
+			look = Lens.eyes(_actor_of(focused), target)
+		actor.pose.attend(look, speaking)
+	if actor.upper_state in SPEECH and (speaking or actor.upper_state != "listen"):
+		actor.stop("upper", 0.15)
+	if not speaking and actor.upper_state == "" and actor.has("listen"):
+		actor.play("listen", {"layer": "upper", "fade": 0.18})
+
+
+## A local exchange heard in play mode. Both residents are free to
+## turn toward one another rather than toward the player walking by.
+func overhear(speaker: String, other: String, text: String) -> void:
+	var voice = _actor_of(speaker)
+	var listener = _actor_of(other)
+	if listener:
+		_address(listener, other, speaker, false)
+		if listener.has_method("end_reading"):
+			listener.end_reading()
+	if voice:
+		_address(voice, speaker, other, true)
+		if voice.has_method("begin_reading"):
+			voice.begin_reading(text)
+
+
+func leave_pair(a: String, b: String) -> void:
+	for id in [a, b]:
+		if cur and id in cur.get("voices", []):
+			continue
+		_relax(id)
+
+
+func _release(ctx: Dictionary) -> void:
+	for id in ctx.get("voices", []):
+		_relax(id)
+		_set_expr(id, null, null)
+
+
+func _relax(id: String) -> void:
+	var actor = _actor_of(id)
+	if not actor:
+		return
+	if actor.has_method("end_reading"):
+		actor.end_reading()
+	if actor.get("pose"):
+		actor.pose.end_line()
+	if actor.upper_state in SPEECH:
+		actor.stop("upper", 0.18)
 
 
 # ---- camera -------------------------------------------------------------------------------------------------------------
 
-func _frame(ctx: Dictionary, who: String) -> void:
+const Lens := preload("res://systems/camera/conversation.gd")
+
+
+func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 	var cam = G.sys("camera")
 	var P = G.sys("player")
-	if ctx.opts.get("cam", true) == false or cam == null or not cam.has_method("cinematic") or P == null:
+	if not ctx.opts.get("cam", true) or not cam or not P or not cam.cam:
 		return
-	var a: Vector3 = P.pos
-	var b = _pos_of(ctx.partner) if ctx.partner != "" else null
-	if not (b is Vector3):
-		# solo: a gentle close shot of the heroine
-		var yaw: float = P.yaw
-		var c := Vector3(a.x + sin(yaw) * 3.4 + cos(yaw) * 1.2, a.y + 1.7, a.z + cos(yaw) * 3.4 - sin(yaw) * 1.2)
-		cam.cinematic(c, Vector3(a.x, a.y + 1.3, a.z), 0.7 if ctx.shots else 1.0)
-		ctx.shots += 1
+	# The prop belongs on the line referring to it. On a blocked lens use the
+	# normal shot, without changing the player's preferred orbit.
+	var inset: Dictionary = ctx.opts.get("insert", {})
+	var narration = ctx.opts.get("narration")
+	var aside: bool = who == "narrator" and narration is Callable and narration.is_valid()
+	if aside:
+		inset = narration.call()
+	var detail: bool = line_index == int(ctx.opts.insert_line) if ctx.opts.has("insert_line") else ctx.shots == 0
+	if (detail or aside) and not inset.is_empty():
+		var view: Vector3 = inset.eye
+		var focus: Vector3 = inset.aim
+		var head := Lens.eyes(P.actor, P.pos)
+		var beam := Geometry3D.get_closest_point_to_segment(head, view, focus)
+		var prop_only := aside and bool(inset.get("object_only", false))
+		if (prop_only or head.distance_squared_to(beam) > 0.36) and not cam.dialogue_blocked(focus, view):
+			cam.conversation(inset)
+			ctx.framed = ""
+			ctx.shots += 1
+			return
+	if who == "narrator":
+		# The first line describes the open pages. Look from above the
+		# desk, to the right of the candle, before cutting to the reader.
+		if ctx.id == "book" and ctx.shots == 0 and P.pos.distance_squared_to(Vector3(2220, 19, 44.66)) < 16.0:
+			var book := Vector3(2220.1, 20.02, 44.66)
+			var eye := book + Vector3(0.52, 1.06, 0.90)
+			if not cam.dialogue_blocked(book, eye):
+				cam.conversation({eye = eye, aim = book + Vector3(0, 0, 0.09), fov = 39.0})
+				ctx.shots += 1
 		return
-	var d: Vector3 = b - a
-	d.y = 0.0
-	var dist := maxf(0.8, d.length())
-	d /= dist
-	var perp := Vector3(-d.z, 0.0, d.x)
-	if ctx.shots == 0 and G.camera:
-		# keep the side the camera is already on
-		var cp: Vector3 = G.camera.global_position
-		_side = 1.0 if (cp.x - a.x) * perp.x + (cp.z - a.z) * perp.z >= 0.0 else -1.0
-	var c: Vector3
-	var l: Vector3
-	var y_sp: float = a.y if who == "elaina" else b.y
-	if ctx.shots == 0 or who == "" or who == "narrator" or (who != "elaina" and who != ctx.partner):
-		# two-shot from the side, slightly toward the NPC so the heroine reads three-quarter front; aim low so faces sit
-		# above the box
-		var back := maxf(3.4, dist * 1.25 + 1.6)
-		c = Vector3((a.x + b.x) / 2.0 + perp.x * _side * back + d.x * back * 0.32, maxf(a.y, b.y) + 1.6,
-			(a.z + b.z) / 2.0 + perp.z * _side * back + d.z * back * 0.32)
-		l = Vector3((a.x + b.x) / 2.0, (a.y + b.y) / 2.0 + 0.95, (a.z + b.z) / 2.0)
+	var a := Lens.eyes(P.actor, P.pos)
+	var b := Vector3.INF
+	var partner = _pos_of(ctx.partner) if ctx.partner != "" else null
+	if partner is Vector3:
+		b = Lens.eyes(_actor_of(ctx.partner), partner)
+	# Hold the shot for a thought that spans several lines.
+	if ctx.get("framed", "") == who and ctx.get("partner_shot") == ctx.partner and (
+			a.distance_squared_to(ctx.mark_a) < 0.09 and (b == ctx.mark_b or b.distance_squared_to(ctx.mark_b) < 0.09)):
+		return
+	var others: Array[Vector3] = []
+	for id in ctx.voices:
+		if id == "elaina" or id == ctx.partner:
+			continue
+		var at = _pos_of(id)
+		if at is Vector3:
+			others.append(Lens.eyes(_actor_of(id), at))
+	var cast = G.sys("cast")
+	if cast:
+		for n in cast.bystanders(ctx.voices, a, b):
+			others.append(Lens.eyes(n.actor, n.holder.global_position))
+	# Set pieces like the results board must not occupy the lens even
+	# though they intentionally have no physical collider.
+	for prop: Node3D in cam.cam.get_tree().get_nodes_in_group(&"dialogue_foreground"):
+		if prop.is_visible_in_tree() and prop.global_position.distance_squared_to(a) < 225.0:
+			others.append(prop.global_position)
+	# At the far end of an errand there may be no viable two-shot. A
+	# reply then needs its own eyeline, particularly when the speaker is
+	# seated facing away from the visitor. Only cut to a live actor.
+	var actor = _actor_of(who) if who != "elaina" and b.is_finite() else null
+	var shot: Dictionary
+	if actor is Node3D and _separate(actor, a, b):
+		others.append(a)
+		var front: Vector3 = actor.get_parent().global_transform.basis.z.normalized()
+		if actor.get("current") in ["sit", "sit_ground"]:
+			shot = Lens.seated(cam, b, front, a, _side, others)
+		if shot.is_empty():
+			shot = Lens.compose(cam, b, Vector3.INF, front, true, true, _side, others)
 	else:
-		# over the shoulder of the listener, looking at the speaker (1.1 m aside keeps a shorter speaker's face clear)
-		var from_npc := who != "elaina"
-		var L: Vector3 = a if from_npc else b
-		var Sp: Vector3 = b if from_npc else a
-		var sx: float = d.x if from_npc else -d.x
-		var sz: float = d.z if from_npc else -d.z
-		c = Vector3(L.x - sx * 1.7 + perp.x * _side * 1.1, L.y + 1.55, L.z - sz * 1.7 + perp.z * _side * 1.1)
-		l = Vector3(Sp.x, y_sp + 1.05, Sp.z)
-	# never below the ground
-	var w = G.sys("world")
-	if w and w.has_method("height_at"):
-		c.y = maxf(c.y, w.height_at(c.x, c.z) + 0.6)
-	cam.cinematic(c, l, 0.55 if ctx.shots else 0.9)
+		shot = Lens.compose(cam, a, b, Vector3(sin(P.yaw), 0, cos(P.yaw)),
+			who == "elaina", ctx.shots == 0, _side, others)
+	cam.conversation(shot)
+	if shot.is_empty():
+		return
+	_side = shot.side
 	ctx.shots += 1
+	ctx.framed = "" if shot.wide else who
+	ctx.partner_shot = ctx.partner
+	ctx.mark_a = a
+	ctx.mark_b = b
 
 
-func _face_partner(ctx: Dictionary) -> void:
-	var P = G.sys("player")
-	if P == null or ctx.partner == "":
-		return
-	var b = _pos_of(ctx.partner)
-	if not (b is Vector3):
-		return
-	var dx: float = b.x - P.pos.x
-	var dz: float = b.z - P.pos.z
-	if dx * dx + dz * dz > 0.01:
-		P.yaw = atan2(dx, dz)
+static func _separate(actor: Node3D, a: Vector3, b: Vector3) -> bool:
+	if not actor.is_visible_in_tree() or not (actor.get_parent() is Node3D):
+		return false
+	var d := a - b
+	d.y = 0.0
+	if d.length_squared() >= 144.0:
+		return true
+	if actor.get("current") in ["sit", "sit_ground"]:
+		var front: Vector3 = actor.get_parent().global_transform.basis.z.normalized()
+		return d.normalized().dot(front) < 0.68
+	return false
 
 
 # ---- run --------------------------------------------------------------------------------------------------------------
 
 ## ★ Play a script (locale id or inline lines). Calls queue one after another.
 func play(id, opts: Dictionary = {}) -> Dictionary:
-	while _busy:
+	while _busy and not _closing:
 		await _freed
+	if _closing:
+		return {"id": id, "aborted": true, "skipped": false, "choice": null, "result": null}
 	_busy = true
 	var ctx: Dictionary = await _run(id, opts)
 	_busy = false
@@ -314,6 +465,14 @@ func _run(id, opts: Dictionary) -> Dictionary:
 			if w != "" and w != "elaina" and w != "narrator" and C and C.is_present(w):
 				ctx.partner = w
 				break
+	ctx.voices = ["elaina"]
+	if ctx.partner != "" and ctx.partner != "elaina":
+		ctx.voices.append(ctx.partner)
+	for ln in L:
+		if ln is Dictionary:
+			var id_in_line := fill(ln.get("who", ""), ctx.vars)
+			if id_in_line not in ["", "narrator"] and not ctx.voices.has(id_in_line) and C and C.is_present(id_in_line):
+				ctx.voices.append(id_in_line)
 	cur = ctx
 	G.emit("dialogue:start", {"id": sid})
 	var own_mode := G.mode == "play"
@@ -322,7 +481,6 @@ func _run(id, opts: Dictionary) -> Dictionary:
 	var P = G.sys("player")
 	if P:
 		P.set_control(false)
-	_face_partner(ctx)
 	var labels := {}
 	for k in L.size():
 		if L[k] is Dictionary and L[k].has("label"):
@@ -347,13 +505,9 @@ func _run(id, opts: Dictionary) -> Dictionary:
 		var who := fill(ln.get("who", "narrator"), ctx.vars)
 		var text := fill(ln.get("text", ""), ctx.vars)
 		_set_expr(who, ln.get("expr"), ln.get("act"))
-		if who != "elaina":
-			_hero_listens(true)
-		else:
-			_hero_listens(false)
+		_turn(ctx, who)
 		_gesture(who, ln.get("act"), ctx, text)
-		if who != "narrator":
-			_frame(ctx, who)
+		_frame(ctx, who, i)
 		var nm := ""
 		if who != "narrator":
 			var other = C.name_of(who) if C and C.has_method("name_of") else null
@@ -367,18 +521,20 @@ func _run(id, opts: Dictionary) -> Dictionary:
 			"portrait": "" if who == "narrator" else ui.portrait_of(who), "side": "left" if who == "elaina" else "right"}
 		if choices != null:
 			o["choices"] = choices
+		elif ctx.opts.has("leaf"):
+			o["leaf"] = ctx.opts.leaf
+		if ctx.accent > 0:
+			o["accent_at"] = ctx.accent
+			o["accent"] = _accent.bind(who, ctx.hand)
+		var reader = _actor_of(who) if who != "narrator" else null
+		if reader and reader.has_method("begin_reading"):
+			reader.begin_reading(text)
+			o["end_reading"] = reader.end_reading
 		var r: int = await ui.line(o)
+		if is_instance_valid(reader) and reader.has_method("end_reading"):
+			reader.end_reading()
 		if ctx.aborted:
 			break
-		# the listener acknowledges now and then
-		if choices == null and randf() < 0.33:
-			if who == "elaina":
-				if ctx.partner != "" and C:
-					var pa = C.actor(ctx.partner)
-					if pa and str(pa.get("upper_state")) == "":
-						C.gesture(ctx.partner, "nod")
-			elif who != "narrator" and P and P.actor and str(P.actor.get("upper_state")) in ["", "listen"]:
-				P.play_action("nod", {"face_aim": false})
 		if opts.get("skippable", false) and ctx.get("skip_requested", false):
 			ctx.skipped = true
 		_run_do(ln.get("do"), ctx)
@@ -393,11 +549,10 @@ func _run(id, opts: Dictionary) -> Dictionary:
 			break
 		i = labels.get(nxt, i + 1) if nxt != null else i + 1
 	# ---- finally
-	for w in [ctx.partner, "elaina"]:
-		if w != "":
-			_set_expr(w, null, null)
-	if P and P.actor and str(P.actor.get("upper_state")) != "":
-		P.play_action("stop")
+	if _closing:
+		cur = null
+		return ctx
+	_release(ctx)
 	var cam = G.sys("camera")
 	if not opts.get("keep_cam", false) and G.mode != "cutscene" and cam and cam.has_method("release"):
 		cam.release()

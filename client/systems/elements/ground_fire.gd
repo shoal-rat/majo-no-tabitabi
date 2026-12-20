@@ -168,10 +168,7 @@ func _light(ix: int, iz: int, s: float, now: float):
 	c.az = z + (_hash2(ix * 1.7, iz) - 0.5) * 1.3
 	c.bx = x + (_hash2(ix * 2.3, iz + 5) - 0.5) * 1.5
 	c.bz = z + (_hash2(ix + 9, iz * 2.9) - 0.5) * 1.5
-	var W = _world()
-	c.ay = W.height_at(c.ax, c.az) if W else 0.0
-	c.by = W.height_at(c.bx, c.bz) if W else 0.0
-	c.y = (c.ay + c.by) * 0.5
+	_set_floor(c, _world())
 	c.sa = _hash2(ix * 5.1, iz * 3.3)
 	c.sb = _hash2(ix * 1.9, iz * 8.1)
 	c.size = 0.8 + 0.4 * _hash2(ix + 3, iz + 7)
@@ -417,10 +414,38 @@ func update(dt: float) -> bool:
 	return ticked
 
 
-func invalidate(x0: float, x1: float, z0: float, z1: float) -> void:
-	for ix in range(floori(x0 / CELL), floori(x1 / CELL) + 1):
-		for iz in range(floori(z0 / CELL), floori(z1 / CELL) + 1):
-			ok.erase(key(ix, iz))
+func _set_floor(c: Dictionary, world) -> void:
+	c.ay = world.height_at(c.ax, c.az) if world else 0.0
+	c.by = world.height_at(c.bx, c.bz) if world else 0.0
+	c.y = (c.ay + c.by) * 0.5
+
+
+# The event bounds are height samples. Include adjacent bilinear cells
+# and the next sample used by ground_normal(). On restore, walking
+# every two-metre square in a mostly empty 5.12 km world is prohibitive.
+func invalidate(x0: float, x1: float, z0: float, z1: float) -> bool:
+	var a := floori(x0 / CELL) - 2
+	var b := floori(x1 / CELL) + 1
+	var d := floori(z0 / CELL) - 2
+	var e := floori(z1 / CELL) + 1
+	if not ok.is_empty():
+		var area := (b - a + 1) * (e - d + 1)
+		if area > maxi(1024, ok.size()):
+			ok.clear()
+		else:
+			for ix in range(a, b + 1):
+				for iz in range(d, e + 1):
+					ok.erase(key(ix, iz))
+	if cells.is_empty():
+		return false
+	var world = _world()
+	var refreshed := false
+	for k in cells:
+		var c: Dictionary = cells[k]
+		if c.ix >= a and c.ix <= b and c.iz >= d and c.iz <= e:
+			_set_floor(c, world)
+			refreshed = true
+	return refreshed
 
 
 func clear() -> void:

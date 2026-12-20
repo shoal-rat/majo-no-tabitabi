@@ -6,8 +6,9 @@ extends RefCounted
 ## Two passes: every triangle of the model marks the cells it crosses in a bit grid (VOX m cells), then every vertex of
 ## the skin and cloth parts sends RAYS cosine-weighted rays over its normal's hemisphere through the grid, up to REACH m
 ## (a near hit shades more than a far one). Face, hair and eyes take no value (their own painted shading stays).
-## Cached per model (the meshes are shared by every clone of a scene); no RenderingDevice (headless, compatibility) or
-## the low tier: no bake, the shader's has_ao stays false.
+## Authoring path and fallback for new models with no matching bank.
+## Shipping figures share actor_light.gd's R8 atlas across renderers.
+## The fallback never starts a local device on Low or headless.
 
 const VOX := 0.01
 const RAYS := 40

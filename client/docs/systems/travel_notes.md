@@ -18,4 +18,8 @@ var TN = G.sys("travel_notes")
 TN.markers() · TN.journal() · TN.record(id) · TN.points · TN.key(id)
 ```
 
-Tests: `tests/test_travel_notes.gd` (16 checks).
+The [reed ferry](errands.md) is a separate conversation on the same shoreline. The chart adds its place
+pin only once the player finds it. A completed walk, gust or thread places one corresponding recollection
+in the lore journal. It does not consume any of the nine existing waypoints.
+
+Tests include `tests/test_travel_notes.gd` and `tests/test_ferry.gd`.

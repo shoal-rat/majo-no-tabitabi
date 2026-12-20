@@ -128,6 +128,15 @@ func _flags() -> Dictionary:
 	return sv.flags() if sv else {}
 
 
+## A rest in the score at totality. Use the same clock as the light, including on resume.
+func eclipse_hush(x: float, z: float) -> float:
+	if state.eclipse_age == null:
+		return 0.0
+	var t := float(state.eclipse_age) - ECLIPSE_PEAK
+	var distance := Vector2(x, z).distance_to(TRIAL_LAKE)
+	return smoothstep(-5.0, -2.0, t) * (1.0 - smoothstep(3.0, 7.0, t)) * (1.0 - smoothstep(266.0, 330.0, distance))
+
+
 func lake_clearing(x: float, z: float) -> float:
 	var f := _flags()
 	if not f.get("majo_trial_lake", false) or (not f.get("journey_eclipse_running", false) and state.stage != "lake"):

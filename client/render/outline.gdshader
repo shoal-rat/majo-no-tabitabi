@@ -12,6 +12,7 @@ shader_type spatial;
 render_mode cull_front, diffuse_lambert, specular_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -19,7 +20,17 @@ uniform float weight = 1.0;          // face 0.45, hair 0.85 (her hair mesh x0.6
 uniform float alpha_scissor = 0.0;
 uniform float ink_k = 0.0;           // round 19: 1 on skin and clothes (the coloured ink), 0 face / hair / fur
 
+#ifdef MV_DRAW_SKIN
+#include "res://render/live_skin.gdshaderinc"
+#endif
+
 void vertex() {
+#ifdef MV_DRAW_SKIN
+#ifdef MV_EXPRESS
+	mv_morph(VERTEX, NORMAL, CUSTOM0.xy);
+#endif
+	mv_draw_skin(VERTEX, NORMAL, ivec4(BONE_INDICES), BONE_WEIGHTS);
+#endif
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 vn = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float vl = length(vn);
@@ -53,6 +64,7 @@ vec3 hsl2rgb(vec3 h) {
 }
 
 void fragment() {
+	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], false)) discard;
 	// the web samples a 64 px copy of the map per vertex: a coarse mip keeps the ink free of texel noise
 	float lod = max(0.0, log2(float(textureSize(albedo_tex, 0).y) / 64.0));
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(textureLod(albedo_tex, UV, lod));

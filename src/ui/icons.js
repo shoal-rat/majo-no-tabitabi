@@ -96,9 +96,9 @@ const ICONS = {
     + F('M7.4 13h9.2l-.6 5.6h-3.2L12 16.8l-.8 1.8H8z', 'fill="#2e2a44"')
     + F('M6.4 12.6h11.2l-.8 2-1.4-.9-1.7 1-1.7-1-1.7 1-1.7-1-1.4.9z', 'fill="#c2a8dc"')
     + C(9.2, 7.8, .55, 'fill="#e0b85a"') + C(14.8, 7.8, .55, 'fill="#e0b85a"') + C(19.4, 18.6, 1.5, 'fill="none" stroke="#d99bbd" stroke-width="1.1"'),
-  // Voile: a fine ivory hem, lavender sash and a small pearl knot.
-  outfit_voile: F('M8.3 6.7 9 2.6h.9l-.6 4.1zm6.4 0-.6-4.1h.9l.7 4.1z', 'fill="#967aa7"')
-    + F('M8.2 5.8q2-.6 3.8 1.1 1.8-1.7 3.8-1.1L15 10q3 4.1 4.1 10-7.1 2.6-14.2 0Q6 14.1 9 10Z','fill="#fdf6e9" stroke="#a2919e" stroke-width=".65"')
+  // Voile: a cotton collar, two gathered sleeves and a four-point star.
+  outfit_voile: F('M9.8 3Q12 6 14.2 3Q19 3 19 8L16 9L14 7H10L8 9L5 8Q5 3 9.8 3Z', 'fill="#967aa7"')
+    + F('M8.2 4.5Q12 6.8 15.8 4.5L15 10q3 4.1 4.1 10-7.1 2.6-14.2 0Q6 14.1 9 10Z','fill="#fdf6e9" stroke="#a2919e" stroke-width=".65"')
     + F('M5.4 18q6.6 1.8 13.2 0l.5 2q-7.1 2.6-14.2 0z','fill="#d4bedf" fill-opacity=".68"')
     + F('M8.7 9.5h6.6v1.4H8.7zM10 10l-2.6-1.2v2.8l2.6-1 2.2 1V8.8zM10 10.5l-1.7 5 .9.3 1.1-4.2.7 3 .9-.2-1.2-4z','fill="#9974b0"')
     + C(10,10.2,.66,'fill="#e8c179"'),

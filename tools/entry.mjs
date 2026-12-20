@@ -50,6 +50,7 @@ export function entry(pack, dir) {
     loading: t('site.loading', {size:size(bytes)}),
     sums: download + 'SHA256SUMS',
     androidUrl: repo + '/download/' + android.tag + '/' + apk,
+    androidName: apk,
     androidSize: size(android.bytes),
     androidVersion: android.version,
   };

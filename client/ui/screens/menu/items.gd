@@ -22,7 +22,6 @@ var sel := 0
 
 
 class Tile extends Control:
-	signal hovered
 	signal picked
 	var on := false
 	var hover := false
@@ -45,7 +44,7 @@ class Tile extends Control:
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if it.get("count") != null:
 			cnt = U.label(self, U.t("ui.items.count", {"n": it.count}), "display", 12.5, T.INK2, 600, 0.0, false, 1.0)
-		mouse_entered.connect(func(): hover = true; _lay(); hovered.emit())
+		mouse_entered.connect(func(): hover = true; _lay())
 		mouse_exited.connect(func(): hover = false; _lay())
 		gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -60,6 +59,9 @@ class Tile extends Control:
 			"ring_b": Vector2(1.5 if s else 1.0, 2.5 if s else 3.0), "ring_b_c": Color(246 / 255.0, 239 / 255.0, 224 / 255.0, 0.6),
 			"ring_c": Vector2(4, 1), "ring_c_c": Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.3 if s else 0.14)}
 		if s:
+			d.fill0 = Color("#e7f2e7")
+			d.fill1 = Color("#bad5cc")
+			d.ring_a_c = Color("#347475")
 			d["sh_off"] = Vector2(0, 4)
 			d["sh_blur"] = 12.0
 			d["sh_c"] = Color(80 / 255.0, 60 / 255.0, 30 / 255.0, 0.15)
@@ -161,7 +163,6 @@ func render() -> void:
 		var c := Tile.new(data[i])
 		g.add_child(c)
 		var idx := i
-		c.hovered.connect(func(): _set_sel(idx, true))
 		c.picked.connect(func(): _set_sel(idx, true))
 		cells.append(c)
 	_set_sel(mini(sel, cells.size() - 1), false, true)
@@ -207,6 +208,7 @@ func _detail(i: int) -> void:
 		K.gap(v, 14)
 		var row := K.hbox(v)
 		var b := U.button(row, G.t("ui.items.use" if it.get("kind") == "tool" else "ui.items.eat"), str(it.get("icon", it.get("id", ""))), false, false, 15.0)
+		b.set_sel(true)
 		b.picked.connect(func(): _use(i))
 
 
@@ -229,11 +231,11 @@ func keys(inp) -> void:
 		_set_sel(sel + 1)
 	if inp.U and sel >= IT_COLS:
 		_set_sel(sel - IT_COLS)
-	if inp.D and sel + IT_COLS < cells.size():
-		_set_sel(sel + IT_COLS)
+	if inp.D and floori(float(sel) / IT_COLS) < floori(float(cells.size() - 1) / IT_COLS):
+		_set_sel(mini(sel + IT_COLS, cells.size() - 1))
 	if inp.confirm(false):
 		_use(sel)
 
 
 func hints() -> Array:
-	return [["ui.menu.hintMove", {"up": "↑ ↓", "down": "← →"}]]
+	return [["ui.menu.hintMove", {"up": "↑ ↓", "down": "← →"}], ["client.ui.itemHint", {"key": ui.input.code_label("Enter")}]]

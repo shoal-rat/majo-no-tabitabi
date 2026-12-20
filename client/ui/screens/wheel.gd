@@ -22,6 +22,11 @@ const GLOW := [[1.45, 0.12], [1.2, 0.22]]
 
 var ui
 var open := false
+var finger := false
+var practice_id := ""        # nonempty only on the separate range wheel
+var _pointer: Control
+var _offset := Vector2.ZERO
+var _progress := 0.0
 var hold := false                 # stays up without the key (gallery; a touch-style open)
 var hover := -1
 var vx := 0.0
@@ -31,6 +36,7 @@ var disc_k := 0.0
 var whs := 1.0
 var prev_scale := 1.0
 var moved := false
+var _cancel_until_release := false
 var _shown := "~"
 var _last_us := 0
 
@@ -67,6 +73,8 @@ func setup(u) -> void:
 	_build_mid()
 	for i in 8:
 		slots.append(_build_slot(i))
+	_pointer = U.drawer(disc, Rect2(-282,-282,564,564), _draw_finger)
+	_pointer.visible = false
 	hint = HBoxContainer.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hint)
@@ -157,8 +165,18 @@ func _place_hint() -> void:
 	hint.position = Vector2(roundf(size.x * 0.5 - hs.x * 0.5), roundf(size.y * 0.5 + 292.0 * whs))
 
 
+func input_changed() -> void:
+	if open:
+		relabel()
+
+
 func relabel() -> void:
-	U.hint_line(hint, "ui.touch.wheelHint" if ui.touch != null else "ui.wheel.hint", {"key": ui.input.key_label("wheel")}, 14, T.STAR, false, true, 0.1)
+	var msg := "ui.touch.wheelHint" if ui.touch != null else "client.ui.wheel"
+	if ui.input.using_pad:
+		msg = "client.ui.padWheel"
+	if finger:
+		msg = "client.hand.wheelHint"
+	U.hint_line(hint, msg, {"key": ui.input.key_label("wheel"), "cancel": ui.input.code_label("Escape")}, 14, T.STAR, false, true, 0.1)
 	for c in hint.get_children():
 		if c is Label:
 			U.style_label(c, "body", 14, T.STAR, 400, 0.1, true, 1.0)
@@ -173,15 +191,16 @@ func relabel() -> void:
 
 func _fill() -> void:
 	var sl: Array = ui.model.spell_slots()
-	var sel: String = ui.model.selected_id()
+	var sel: String = practice_id if practice_id != "" else ui.model.selected_id()
 	for i in 8:
 		var s: Dictionary = sl[i]
 		var e: Dictionary = slots[i]
 		e.id = s.id
 		e.col = s.color
-		e.locked = s.level <= 0
-		e.cur = s.id == sel and s.level > 0
+		e.locked = s.level <= 0 and practice_id == ""
+		e.cur = s.id == sel and not e.locked
 		e.lk.visible = e.locked
+		e.num.visible = not finger and ui.touch == null and not ui.input.using_pad
 		e.nm.text = s.name if s.level > 0 else U.t("core.element." + s.id)
 		_style_slot(i)
 		e.ic_draw.queue_redraw()
@@ -216,7 +235,7 @@ func _show_mid(i: int) -> void:
 	var sl: Array = ui.model.spell_slots()
 	var idx := i
 	if idx < 0:
-		var sel: String = ui.model.selected_id()
+		var sel: String = practice_id if practice_id != "" else ui.model.selected_id()
 		for j in sl.size():
 			if sl[j].id == sel:
 				idx = j
@@ -237,7 +256,12 @@ func _show_mid(i: int) -> void:
 		m_gl.add_theme_color_override("font_color", T.a(sc, 0.1))
 		var gk: String = "ui.glyph." + s.id
 		m_gl.text = U.t(gk) if U.t(gk) != gk else ""
-		if s.level <= 0:
+		if practice_id != "":
+			m_kick.text = U.t("client.hand.practiceMagic")
+			m_nm.text = U.t("core.element." + s.id)
+			m_wrap.text = U.t("client.hand.practiceNote")
+			m_wrap.visible = true
+		elif s.level <= 0:
 			m_kick.text = U.t("ui.wheel.locked")
 			m_nm.text = U.t("core.element." + s.id)
 			m_wrap.text = U.t("ui.wheel.lockedDesc")
@@ -321,10 +345,15 @@ func _set_hover(i: int) -> void:
 
 # ---------------------------------------------------------------------------------------------------------------
 
-func open_wheel(keep := false) -> void:
+func open_wheel(keep := false, by_finger := false) -> void:
 	if open:
 		return
 	open = true
+	finger = by_finger
+	_offset = Vector2.ZERO
+	_progress = 0.0
+	_pointer.visible = finger
+	_pointer.queue_redraw()
 	hold = keep
 	vx = 0.0
 	vy = 0.0
@@ -334,6 +363,10 @@ func open_wheel(keep := false) -> void:
 	_fill()
 	hover = -2
 	_set_hover(-1)
+	visible = true
+	_sfx("ui_open", 0.6)
+	if practice_id != "":
+		return
 	# the world in slow motion underneath (web G.time.scale = min(scale, .12))
 	var tm = G.sys("time")
 	if tm and "scale" in tm:
@@ -342,8 +375,6 @@ func open_wheel(keep := false) -> void:
 	else:
 		prev_scale = Engine.time_scale
 		Engine.time_scale = minf(prev_scale, 0.12)
-	visible = true
-	_sfx("ui_open", 0.6)
 	G.emit("wheel:open", null)
 
 
@@ -358,6 +389,13 @@ func close_wheel(commit := false) -> void:
 		return
 	open = false
 	hold = false
+	finger = false
+	_pointer.visible = false
+	if practice_id != "":
+		if commit and hover >= 0:
+			practice_id = slots[hover].id
+			_sfx("ui_select", 0.8)
+		return
 	var tm = G.sys("time")
 	if tm and "scale" in tm:
 		if tm.scale <= 0.1201:
@@ -405,8 +443,47 @@ func touch_point(delta: Vector2) -> void:
 	_set_hover(posmod(roundi(atan2(vx, -vy) * 4.0 / PI), 8) if delta.length() >= 34.0 else -1)
 
 
+# The anchor is the first upright fingertip, not the top of the wheel.
+# A small neutral circle and a wider exit sector absorb finger tremor.
+func move_finger(offset: Vector2) -> int:
+	_offset = (offset * 1650.0).limit_length(234.0)
+	var i := -1
+	if offset.length() >= (0.046 if hover >= 0 else 0.066):
+		var a := atan2(offset.x, -offset.y)
+		i = posmod(roundi(a * 4.0 / PI), 8)
+		if hover >= 0 and absf(angle_difference(hover*PI/4, a)) < 0.51:
+			i = hover
+		# Ease the star towards the centre of the chosen icon, leaving
+		# the unsnapped offset in control of sector changes.
+		_offset = _offset.lerp(Vector2.UP.rotated(i*PI/4) * R_SLOT, 0.38)
+	_set_hover(i)
+	_pointer.queue_redraw()
+	return i
+
+
+func set_finger_progress(value: float) -> void:
+	_progress = value
+	_pointer.queue_redraw()
+
+
+func _draw_finger(ci: Control) -> void:
+	var c := ci.size * 0.5
+	if hover >= 0:
+		var at := c + Vector2.UP.rotated(hover*PI/4.0) * R_SLOT
+		ci.draw_arc(at, 52, 0, TAU, 64, Color("#ffe4aa73"), 1.5, true)
+		if _progress > 0:
+			ci.draw_arc(at, 52, -PI/2, -PI/2 + _progress*TAU, 64, Color("#92ffe4"), 4.5, true)
+	var tip := c + _offset
+	ci.draw_circle(tip, 9.0, Color("#11243dd9"), true, -1, true)
+	ci.draw_arc(tip, 9, 0, TAU, 32, T.BRASS2, 1.4, true)
+	U.star(ci, tip, 12, T.STAR)
+
+
 func _input(e: InputEvent) -> void:
 	if not open or not (e is InputEventMouseMotion):
+		return
+	if finger:
+		get_viewport().set_input_as_handled()
 		return
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		vx += e.relative.x
@@ -430,15 +507,27 @@ func update(_rdt: float) -> void:
 	var rdt := clampf((now - _last_us) / 1e6, 0.0, 0.1) if _last_us > 0 else 0.016
 	_last_us = now
 	var inp = ui.input
-	var want: bool = G.mode == "play" and (hold or inp.action_held("wheel")) and ui.modals.is_empty()
+	if practice_id != "":
+		_animate(rdt)
+		return
+	if not inp.action_held("wheel"):
+		_cancel_until_release = false
+	if open and inp.cancel():
+		_cancel_until_release = true
+		close_wheel(false)
+		inp.eat()
+	var want: bool = not _cancel_until_release and G.mode == "play" and (hold or inp.action_held("wheel")) and ui.modals.is_empty()
 	if want and not open:
 		open_wheel()
 	elif not want and open:
-		close_wheel(G.mode == "play")
+		close_wheel(not finger and G.mode == "play")
 	_animate(rdt)
-	if not open:
+	if not open or finger:
 		return
 	var h := hover
+	if inp.using_pad and inp.right_stick.length_squared() > 0.26:
+		vx = inp.right_stick.x * 108.0
+		vy = inp.right_stick.y * 108.0
 	if sqrt(vx * vx + vy * vy) > 34.0:
 		var a := atan2(vx, -vy)
 		h = posmod(int(roundf(a / (PI / 4.0))), 8)

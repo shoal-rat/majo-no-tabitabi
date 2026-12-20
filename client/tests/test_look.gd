@@ -211,6 +211,19 @@ func run(t) -> void:
 			plain_props += 1
 	t.eq(plain_props, 0, "broom parts are cel")
 	broom.free()
+	var wand := PlayerProps.travel_wand()
+	var grip := wand.get_node("InlaidWood") as MeshInstance3D
+	var grip_mat := grip.get_active_material(0) as ShaderMaterial
+	t.ok(grip_mat != null and grip_mat.get_shader_parameter("carried") == true, "the wand shares the rider fade")
+	wand.free()
+	var ep := preload("res://systems/story/client/ep1_props.gd").new(null)
+	ep._build_corsage()
+	var pin := ep.corsage as MeshInstance3D
+	t.ok(pin != null and pin.layers == PlayerSystem.RIDER_LAYER and pin.get_active_material(0).get_shader_parameter("carried") == true,
+		"the flowers stay on the collar through a compressed lens and reflection")
+	t.ok(pin != null and pin.mesh.get_surface_count() == 1 and pin.mesh.get_aabb().size.z >= 0.02,
+		"one sculpted corsage draw including the bells and leaf")
+	ep.free()
 	var rig_path := "res://assets/web/models/journey/elaina_apprentice.glb"
 	if ResourceLoader.exists(rig_path):
 		var a := Actor.create("char_elaina_apprentice", rig_path)
@@ -330,6 +343,8 @@ func run(t) -> void:
 	t.eq(bare.call(-1100.0, 320.0), 0.0, "no grass in the reed tarn's water")
 	t.eq(bare.call(-1093.0, 323.0), 0.0, "no grass near the tarn's rim, under water")
 	t.eq(bare.call(-455.0, 150.0), 1.0, "the open meadow keeps its grass")
+	t.eq(bare.call(-2392.5, -564.5), 0.0, "west wall paving stays clear")
+	t.eq(bare.call(-1917.5, -601.5), 0.0, "east wall paving stays clear")
 	t.eq(bare.call(2055.0, -24.5), 1.0, "grass grows again 1 m outside the cottage's 9 m box")
 	# the web's other clearings (grass.js gGround): settlement plazas, the city's box, the crown ring, the flower sea
 	t.eq(bare.call(2205.0, 62.0), 0.0, "the hometown square is bare (raked gravel)")
@@ -432,6 +447,10 @@ func run(t) -> void:
 		"... the tier's rice levels and the rice's own shrine (web POI.forest)")
 	# in the City of Magic's square the near rings lie wholly in its bare box: hidden (the shader would clear every
 	# blade, but their vertices would still run); back in the meadow every ring shows again
+	for at: Vector3 in [Vector3(-2392.5, 33, -564.5), Vector3(-1917.5, 33, -601.5), Vector3(-2190, 90, -1008)]:
+		Look.grass_follow(grass, at)
+		var count := int(ring.get_shader_parameter("clear_n"))
+		t.ok(count > 0 and count <= Look.GRASS_CLEAR_MAX, "only local paving sent to grass rings")
 	Look.grass_follow(grass, Vector3(-2157.0, 20.0, -609.0))
 	var hid: Array = []
 	for c in grass.get_children():

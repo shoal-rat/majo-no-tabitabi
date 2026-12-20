@@ -113,6 +113,18 @@ contact sheet `.tmp/wilds/sheet.jpg` (web | Godot pairs):
 tools/godot.sh --path . --resolution 1x1 --position -30000,-30000 -- --offscreen --size=960x540 --play --wilds-shots
 ```
 
+## Field stops
+
+After wind-road discovery has had priority, the 0.3 s scan asks
+`life.field_site` for one of nine wildlife lookouts. A grounded pause
+of about two seconds within the horizontal and vertical bounds produces
+a localized observation and reveals any unseen stars within 146–365 m.
+It uses the usual `sight_from` path and shares the chime cooldown.
+Leaving the spot, moving faster than 1.15 m/s, flying, leaving play or
+reloading interrupts the pause. The `field_` key in the save's existing
+`seen` dictionary prevents repeats. All observations are optional. Star
+collection, rewards and quest flags are unchanged.
+
 ## API
 
 ```

@@ -44,7 +44,9 @@
   ],
   "hair": 9063210,
   "homes": {
+   "apprentice.c_e1_vane": "c_e1_fountainA",
    "apprentice.c_e1_gossip": "c_e1_fountainA",
+   "apprentice.c_e1_forest": "c_e1_fountainA",
    "*": "c_e1_baker",
    "apprentice.promise": "c_e1_roadA",
    "apprentice.c_e1_roadBread": "c_e1_roadA",
@@ -72,7 +74,9 @@
   ],
   "hair": 14276303,
   "homes": {
+   "apprentice.c_e1_vane": "c_e1_fountainB",
    "apprentice.c_e1_gossip": "c_e1_fountainB",
+   "apprentice.c_e1_forest": "c_e1_fountainB",
    "*": "c_e1_gardener",
    "apprentice.promise": "c_e1_roadB",
    "apprentice.c_e1_roadBread": "c_e1_roadB",
@@ -156,6 +160,7 @@
    "apprentice.c_e1_greens": "c_e1_tableFran",
    "apprentice.c_e1_butterflies": "c_e1_franLie",
    "apprentice.request": "c_e1_franLie",
+   "apprentice.chores": "c_e1_tableFran",
    "apprentice.c_e1_spider": "c_e1_bathFran",
    "apprentice.c_e1_day22": "c_e1_porch",
    "apprentice.c_e1_clap": "franTrial",

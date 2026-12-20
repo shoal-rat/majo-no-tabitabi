@@ -20,6 +20,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/marks.gdshaderinc"
 #include "res://render/wake.gdshaderinc"
@@ -28,6 +29,7 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform bool has_field = false;
+uniform vec4 map_snow = vec4(0.0,0.0,0.0,1e9);
 uniform vec4 field_rect = vec4(-2560.0, -2560.0, 5120.0, 5120.0);
 // the flooded trial lake (World.set_flooded → Look.grass_flood): the bake's height patch over the field's dry heights,
 // its samples 2 m apart from flood_rect.xy, flood_rect.zw = 2 m x the sample counts; zw 0 while the land is dry
@@ -161,6 +163,8 @@ float g_ground(vec2 p, float dry) {
 	return dry;
 }
 
+#include "res://render/lee_snow.gdshaderinc"
+
 void vertex() {
 	v_fold = 0.0;
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -232,6 +236,15 @@ void vertex() {
 	amt *= (1.0 - smoothstep(0.35, 1.0, bank)) * smoothstep(0.25, 0.5, gh)
 		* (1.0 - (1.0 - smoothstep(sand_l + 0.3, sand_l + 1.5, gh)) * smoothstep(30.0, 60.0, river))
 		* (1.0 - smoothstep(0.17, 0.27, slope + (n2 - 0.5) * 0.12));
+	if (root.x > 108.0 && root.x < 466.0 && root.y < -424.0 && root.y > -766.0) {
+		amt *= 1.0 - lee_snow(root, n2);
+	}
+	// Match the patchy upper limit on the Frostwatch. The last turf
+	// gives way to cushion plants below the wind-scoured rock.
+	if (gh > map_snow.w - 42.0) {
+		float alpine = 1.0 - smoothstep(map_snow.z*0.8,map_snow.z,length(root-map_snow.xy));
+		amt *= 1.0 - alpine * smoothstep(map_snow.w-42.0,map_snow.w-12.0,gh+(n2-0.5)*12.0);
+	}
 	// forest floor under the established crowns (web woodFloor): thinner, shorter, darker blades
 	float wood = 0.0;
 	if (has_wood && has_field)
@@ -376,6 +389,20 @@ void vertex() {
 	// The same springs drive blades and whole flower stems. Magic and broom
 	// marks keep their independent, much longer recovery.
 	vec3 press = meadow_contact(root, gh);
+	// In a low reverse shot, comb a passage in the direction of the
+	// lens. Use the actual root so an entire spray follows its stem,
+	// keeping opaque grass in the early depth pass on small devices.
+	if (mv_follow_focus.w < 0.0 && d < 10.0 && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u) {
+		vec3 low = (VIEW_MATRIX * vec4(root.x, gh, root.y, 1.0)).xyz;
+		float front = -mv_follow_focus.z;
+		float width = mix(0.31, -mv_follow_focus.w, clamp(-low.z / max(front, 0.35), 0.0, 1.0));
+		float comb = (1.0 - smoothstep(width, width + 0.51, abs(low.x)))
+			* smoothstep(-0.49, -0.02, -low.z)
+			* (1.0 - smoothstep(front + 0.06, front + 0.55, -low.z))
+			* (1.0 - smoothstep(1.38, 2.0, -low.y));
+		flat_k = max(flat_k, 0.83 * comb);
+		amt *= 1.0 - (flowers ? 0.88 : 0.41) * comb;
+	}
 	bend += press.xy * (flowers ? 1.24 : 0.97);
 	if (flowers) flat_k = max(flat_k, press.z * 0.68);
 	amt *= mv_marks_keep(mk);
@@ -602,7 +629,9 @@ void vertex() {
 		v_fold = UV.x;
 		float twist = close_blade * t * (0.86 * lean_h - 0.43);
 		vec2 edge = normalize(sidev + fwd * (twist + 0.32 * curl));
-		w *= 1.0 - 0.17 * close_blade * (1.0 - basal);
+		// A collapsed blade still had a full-width fold. Viewed from
+		// above a crater it appeared as a bright floating triangle.
+		w *= smoothstep(.003,.084,len) * (1.0 - 0.17 * close_blade * (1.0 - basal));
 		p.xz += edge * side * w * taper;
 		// The innermost ring has a longitudinal fold. Keep its ridge rooted.
 		p.xz += fwd * close_blade * w * 0.39 * (1.0 - abs(side)) * sin(PI * t);

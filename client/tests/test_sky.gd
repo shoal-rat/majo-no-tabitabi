@@ -12,6 +12,13 @@ func run(t) -> void:
 	var g = t.root.get_node("G")
 	var sky = g.sys("sky")
 	var S = sky.get_script()
+	var previous: String = g.mode
+	for phase in ["title", "play", "menu", "talk", "cutscene"]:
+		g.mode = phase
+		var hidden: bool = phase in ["title", "menu"]
+		t.eq(sky.view.render_target_update_mode, SubViewport.UPDATE_DISABLED if hidden else SubViewport.UPDATE_ALWAYS,
+			"pause only the covered world, resume on the first frame of " + phase)
+	g.mode = previous
 
 	# The settings panel and restored preferences use the same path.
 	var initial_look: String = sky.look_name

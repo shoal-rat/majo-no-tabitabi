@@ -21,6 +21,7 @@ const StoryLayer = preload("res://systems/story/layer.gd")
 var defs: Dictionary = {}     # id -> {main, chapter, next, prev, steps: [step dict + logic Callables]}
 var order: Array = []
 var logic: Defs
+var search := preload("res://systems/quests/search_help.gd").new()
 var entered: Dictionary = {}  # quest id -> step index whose enter() ran this session
 var markers_dirty := true
 var _poll_t := 0.0
@@ -32,6 +33,8 @@ var _subs: Dictionary = {}
 
 func setup() -> void:
 	logic = Defs.new()
+	G.on("game:start", search.reset)
+	G.on("player:respawn", search.reset)
 	_build()
 	_bind()
 
@@ -112,6 +115,16 @@ func objective(id: String, step) -> String:
 	if not (step is Dictionary):
 		return ""
 	var story = G.sys("story")
+	if id == "mages" and step.id == step_id(id):
+		var bells = G.sys("windbells")
+		if bells:
+			var goal: String = bells.story_goal(step.id)
+			if not goal.is_empty():
+				return goal
+	if story and story.busy and story.layer and step.get("layer", false) and step.id == step_id(id):
+		var live: String = story.layer.module_objective(step.id)
+		if not live.is_empty():
+			return live
 	var txt := G.t("story.quests.%s.steps.%s" % [id, step.id])
 	return story.fill(txt) if story else txt
 
@@ -312,6 +325,12 @@ func targets(id: String) -> Array:
 	var c := ctx_of(id)
 	if not (c.step is Dictionary) or not (c.step.get("target") is Callable):
 		return []
+	if id == "mages":
+		var bells = G.sys("windbells")
+		if bells:
+			var approach: Array = bells.story_targets(c.step.id)
+			if not approach.is_empty() or (c.step.id == "lake" and not bells.story_goal("lake").is_empty()):
+				return approach
 	var v = c.step.target.call(c)
 	return v if v is Array else []
 
@@ -464,6 +483,7 @@ func tick(dt: float) -> void:
 			if c.step.check.call(c):
 				advance(id)
 				break
+	search.elapsed += dt
 	_sync_ui(dt)
 
 
@@ -519,22 +539,26 @@ func _sync_ui(dt: float) -> void:
 	if gp == null:
 		gp = G.sys("gameplay")
 	if gp and gp.get("race_running"):
+		search.reset()
 		return   # the race owns the tracker while it runs (trials: "" when none)
 	var bells = G.sys("windbells")
-	var detour: Dictionary = bells.guidance() if bells else {}
+	var story = G.sys("story")
+	var lesson := ""
+	if at("mages", "c_e2_lesson") and story and story.busy and story.layer:
+		lesson = story.layer.module_objective("c_e2_lesson")
+	var detour: Dictionary = bells.guidance() if bells and lesson.is_empty() else {}
+	var errand := ""
 	var tr: Dictionary = detour.get("card", {})
+	if not lesson.is_empty():
+		tr = {"title": title("mages"), "objective": lesson, "keep_open": true}
 	var er = G.sys("errands")
 	if tr.is_empty() and er and er.has_method("tracker"):
 		var e = er.tracker()
 		if e is Dictionary:
 			tr = e
+			errand = str(e.get("source_id", ""))
 	if tr.is_empty():
 		tr = tracker()
-	var key := "%s|%s|%s" % [tr.get("title", ""), tr.get("objective", ""), str(tr.get("progress", ""))] if not tr.is_empty() else ""
-	if key != _tracker_key:
-		_tracker_key = key
-		if ui.has_method("set_tracker"):
-			ui.set_tracker(tr)
 	var list: Array = []
 	if detour.has("pin"):
 		list.append(detour.pin)
@@ -550,9 +574,23 @@ func _sync_ui(dt: float) -> void:
 			var y: float = p.y if p.y == p.y else ((w.height_at(p.x, p.z) if w else 0.0) + 2.0)
 			list.append({"id": "q_%s_%d" % [id, i], "pos": Vector3(p.x, y, p.z), "icon": "main" if main else "side",
 				"kind": "quest", "label": title(id), "color": "#ffd77c" if main else "#ffe2a0"})
+			if id == "mages" and not lesson.is_empty():
+				var gate: Dictionary = list.back()
+				gate.air_gate = true
+				gate.lift = 3.2
+				gate.label = ""
+				gate.color = "#86e4ff"
+	var help: Dictionary = search.suggest(self, detour, errand, list) if lesson.is_empty() else {}
+	if not help.is_empty():
+		tr = help
+	var key := "%s|%s|%s" % [tr.get("title", ""), tr.get("objective", ""), str(tr.get("progress", ""))] if not tr.is_empty() else ""
+	if key != _tracker_key:
+		_tracker_key = key
+		if ui.has_method("set_tracker"):
+			ui.set_tracker(tr)
 	var mk := ""
 	for m in list:
-		mk += "%s:%d,%d;" % [m.id, roundi(m.pos.x), roundi(m.pos.z)]
+		mk += "%s:%d,%d,%d,%d;" % [m.id, roundi(m.pos.x), roundi(m.pos.y), roundi(m.pos.z), int(m.get("focus", false))]
 	markers_dirty = false
 	if mk != _marker_key:
 		_marker_key = mk

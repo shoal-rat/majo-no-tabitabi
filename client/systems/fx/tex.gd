@@ -41,6 +41,13 @@ static func _tex(img: Image) -> ImageTexture:
 
 static func _make(style: String) -> Dictionary:
 	match style:
+		"ring_fine":
+			return _radial(160, func(r: float, a: float, _i: int) -> Color:
+				var k := 0.84 + 0.08 * sin(a * 7.0) + 0.075 * cos(a * 4.0)
+				var d := r - 0.877 + 0.009 * sin(7.0 * a) + 0.007 * cos(11.0 * a)
+				var glint := 0.42 * smoothstep(0.3, 0.9, cos(5.0 * a)) * exp(-pow((d + 0.061) / 0.015, 2.0))
+				var line := 0.82 * exp(-pow(d / 0.019, 2.0)) + 0.13 * exp(-pow(d / 0.047, 2.0))
+				return Color(1, 1, 1, minf(1.0, glint + k * line)), true)
 		"ring":
 			return _radial(128, func(r: float, _a: float, _i: int) -> Color:
 				var d := (r - 0.86) / 0.07

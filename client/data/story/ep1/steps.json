@@ -1,4 +1,20 @@
 {
+ "restage": [
+  {
+   "quest": "apprentice",
+   "id": "request",
+   "anchor": "c_e1_fallen",
+   "prompt": "c_e1_pickLinen",
+   "scene": "ep1_03"
+  },
+  {
+   "quest": "apprentice",
+   "id": "chores",
+   "anchor": "c_e1_dry",
+   "prompt": "c_e1_setLinen",
+   "scene": "ep1_03"
+  }
+ ],
  "inserts": [
   {
    "quest": "apprentice",

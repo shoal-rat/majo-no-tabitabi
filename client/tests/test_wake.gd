@@ -21,10 +21,27 @@ func run(t) -> void:
 	wk._now = 3600.1   # (stored in 32 bits it rounds up: age -0.0001 s)
 	var W = g.sys("world")
 	# a meadow spot (the perf kit's meadow view) and the open sea (the sweep's fly_wake)
-	var a := Vector2(-475.0, 150.0)
-	var b := Vector2(-435.0, 150.0)
+	# Compare the same physical sample, 0.5 m from the centreline. The
+	# coarse grid samples z=150.75 instead of 150.5 on the first row.
+	var line := 150.0 + 0.5 * (float(wk.cell) - 1.0)
+	var a := Vector2(-475.0, line)
+	var b := Vector2(-435.0, line)
 	var mid := Vector2(-455.0, 150.0)
 	t.ok(wk._is_meadow(mid.x, mid.y), "meadow at the test track (h %.1f)" % W.height_at(mid.x, mid.y))
+
+	# A combat pulse shares the window, without creating a broom, petal
+	# or sea trail. Check the same grid at both lattice sizes.
+	var centre := Vector3(mid.x + 0.5, W.height_at(mid.x, mid.y), mid.y + 0.5)
+	wk.gust(centre + Vector3.UP * 8.0, 2.4, 0.86)
+	t.eq(wk.at(centre.x, centre.z).flat, 0.0, "an air fight leaves the meadow alone")
+	wk.gust(centre, 2.4, 0.86, Vector3.RIGHT)
+	var swath: Dictionary = wk.at(centre.x, centre.z)
+	t.ok(swath.flat > 0.64 and swath.x > 0.2, "a charge combs the middle forward")
+	t.eq(swath.strip + swath.foam, 0.0, "a charge neither plucks flowers nor foams")
+	t.eq(wk.at(centre.x + 4.0, centre.z).flat, 0.0, "a short gust stays local")
+	wk._now += 2.6
+	t.eq(wk.at(centre.x, centre.z).flat, 0.0, "blades spring back after a fight")
+	wk.clear()
 
 	# a cruise 1 m up at 15 m/s along +x (web force ~ 0.37: half-width 2.7 m)
 	wk.seed_pass(a, b, 15.0, 1.0, false)
@@ -62,6 +79,8 @@ func run(t) -> void:
 	wk.clear()
 	wk.seed_pass(a, b, 22.0, 0.8, false)
 	var before: Dictionary = wk.at(mid.x + 0.5, mid.y + 0.5)
+	wk.gust(centre, 2.5, 0.95, Vector3.LEFT)
+	t.eq(wk.at(centre.x, centre.z), before, "a second, shorter impulse preserves a long broom trace")
 	wk._place(mid.x + 600.0, mid.y)
 	t.eq(wk.stats().inked, 0, "the track's slots cleared when the window left")
 	wk._place(mid.x, mid.y)
@@ -101,7 +120,7 @@ func run(t) -> void:
 	t.eq(wk.at(fp.x, fp.y).foam, 0.0, "foam gone after 49 s")
 	wk.clear()
 	wk.frozen = false
-	await t.frames(2)
+	await t.settle_crowds()
 
 
 ## The shader's decode (render/wake.gdshaderinc mv_wake_read, nearest on both maps) of the texel at (x, z) against the

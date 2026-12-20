@@ -4,6 +4,7 @@ extends Node
 ## docs/systems/world.md for the file layout, the numbers carried over and what is still missing.
 ##
 ##   height_at(x, z) -> float        ground height (the web's heightAt on its 2 m grid; the flooded state is applied)
+##   terrain_top_at(x, z) -> float  the higher of the LOD 0 face and height_at for stone foundations
 ##   ground_normal(x, z) -> Vector3
 ##   anchor(name) -> Vector3         JOURNEY_ANCHORS + world anchors (y = the topmost surface); Vector3.INF if unknown
 ##   water_level_at(x, z) -> float   sea level where the ground is below it, a rock pool's level inside it, else -INF
@@ -101,6 +102,7 @@ var _data_tex: ImageTexture          # the web terrain data texture (r height, g
 var districts = preload("res://systems/world/districts.gd").new()
 var _mp: RefCounted = null           # round 20's height patch (systems/world/map_patch.gd), null without data/map
 var landforms: RefCounted = null     ## round 20's landforms (systems/world/landforms.gd): towers, falls, mist, trees
+var _contacts := preload("res://systems/world/foot_contacts.gd").new()
 var _hearth = preload("res://systems/world/hearths.gd").new()   # the rooms' shared hearth fire light (web)
 var _lamps = preload("res://systems/world/lamps.gd").new()   # the lanterns' pools of light by night (web light r3)
 var _grass: Node3D                   # the look's grass rings, when the look system exists
@@ -118,9 +120,11 @@ var country := preload("res://systems/world/countryside.gd").new()
 var meadow := preload("res://systems/world/meadow_motion.gd").new()
 var botany := preload("res://systems/world/botany.gd").new()
 var understory := preload("res://systems/world/understory.gd").new()
+var _distance_mesh := preload("res://systems/world/distance_mesh.gd").new()
 var canopy := preload("res://systems/world/canopy.gd").new()
 var _instances: Dictionary = {}  # key -> Node3D
 var _part_nodes: Dictionary = {} # key -> Node3D | "loading"
+var _city_shells: Dictionary = {} # key -> RID, one concave mesh beside the primitive compound
 var _bodies: Dictionary = {}     # key -> RID (static collider body of a chunk)
 var _tiles: Dictionary = {}      # Vector2i -> {lod, node, task, body}
 var _pending: Dictionary = {}    # resource path -> [kind, key, version]
@@ -164,6 +168,7 @@ var _dg_rect := Rect2i()         # cells written while batching
 var _guard: Array = []           # [x, z, r]: discs magic never reshapes (web ground.js STORY_GUARD)
 var _story := PackedVector2Array() # the web JOURNEY_ANCHORS (protectionAt)
 var _fix: Dictionary = {}        # chunk key -> [fix rows] (data/world_fixes.json "instances": drop / move one instance)
+var trunks := preload("res://systems/world/trunk_layout.gd").new()
 var _fix_zones: Array = []       # data/world_fixes.json "grass_clear": paved ground the bake's clearings miss
 var _fit: Dictionary = {}        # proto -> "x" | "z": long props pitched to the ground along that axis (world_fixes "fit")
 var _flora_tag := -1             # colliders.json tag index of the trees' trunk cylinders
@@ -197,8 +202,46 @@ var cast_gate := true:
 # setup
 # =================================================================================================================
 
+func _progress(frac: float, key: String) -> void:
+	G.emit("boot:progress", {"frac": frac, "text": G.t("core.boot." + key)})
+	await get_tree().process_frame
+
+
+func _unpacked() -> int:
+	return maxi(0, _tiles.size() - int(_stats.tile_builds)) + _pending.size() + _queue_inst.size() \
+		+ _queue_col.size() + _col_tasks.size() + _queue_tbody.size() + skyline.queue.size()
+
+
+# Use the actual streaming queues. Bound uploads to a slice, yielding early
+# when the workers are still busy. settle() remains the final barrier.
+func _open_world(at: Vector3) -> void:
+	_scan(at)
+	var count := _unpacked()
+	var total := maxi(count, 1)
+	var last := -1
+	while count > 0 or (landforms and not landforms.ready_ok):
+		var until := Time.get_ticks_usec() + 18000
+		for i in 32:
+			var before := count
+			if landforms:
+				landforms.poll()
+			_pump()
+			count = _unpacked()
+			if count == 0 or count >= before or Time.get_ticks_usec() > until:
+				break
+		# Don't relayout fresh labels when workers have nothing new to show.
+		var step := floori(36.0 * (1.0 - float(count) / total))
+		if step > last:
+			await _progress(0.52 + 0.01 * step, "structures" if count else "landforms")
+			last = step
+		else:
+			await get_tree().process_frame
+
+
 func setup() -> void:
 	var q: Dictionary = G.quality
+	_distance_mesh.compact = q.get("compact_world", false)
+	canopy.compact = _distance_mesh.compact
 	R = (TIERS.get(str(q.get("name", "high")), TIERS["high"]) as Dictionary).duplicate(true)
 	var over = q.get("world")
 	if over is Dictionary:
@@ -217,13 +260,24 @@ func setup() -> void:
 	G.world_root.add_child(root)
 	_space = root.get_world_3d().space
 	_hearth.setup(root, details.material())
+	if not _sync_loads:
+		_contacts.setup(root)
+	var opening: bool = G.preparing_title() and G.has_sys("ui")
+	if opening:
+		# Save's deferred title is constructed before the next scene tick.
+		await get_tree().process_frame
+		await _progress(0.08, "terrain")
 	understory.setup(str(q.get("name", "high")))
-	_load_terrain()
+	await _load_terrain(opening)
+	if opening:
+		await _progress(0.26, "props")
 	_load_tables()
 	country.setup(self)
 	if q.get("name") != "low":
 		preload("res://systems/world/sea_stacks.gd").coast(root, details.material())
 	skyline.setup(float(R.tree), str(q.get("name", "high")))
+	if opening:
+		await _progress(0.34, "flora")
 	_hook_look()
 	meadow.setup(_grass, understory._material)
 	botany.setup(root, _look_cls, str(q.get("name", "high")), meadow, _proto)
@@ -244,13 +298,19 @@ func setup() -> void:
 		_bench_work.resize(_bench_dt.size())
 	if _fly or G.params.has("cam") or _bench > 0.0:
 		_make_camera()
+	if opening:
+		await _progress(0.46, "landforms")
 	for pid in _protos: # instance prototypes are small (81, ~25 MB in all): load them once, up front
 		_proto(pid)
-	ready_ok = true
 	var c := _camera()
 	var at: Vector3 = c.global_position if c else anchor("home")
 	if at == Vector3.INF:
 		at = Vector3.ZERO
+	if opening:
+		await _progress(0.52, "structures")
+		await _open_world(at)
+		await _progress(0.91, "player")
+	ready_ok = true
 	settle(at)
 	print("[world] ready: %d static chunks, %d instance chunks, %d collider chunks, %d protos, %d materials; flooded %s" % [
 		_chunks.size(), _inst.size(), _cols.size(), _protos.size(), _mat_rows.size(), flooded])
@@ -264,7 +324,7 @@ func _json(rel: String, fallback):
 	return fallback if v == null else v
 
 
-func _load_terrain() -> void:
+func _load_terrain(opening: bool) -> void:
 	var t: Dictionary = _meta.get("terrain", {})
 	_n = int(t.get("n", 0))
 	_h = FileAccess.get_file_as_bytes(DIR + str(t.get("file", "terrain/height_f32.bin"))).to_float32_array()
@@ -299,6 +359,8 @@ func _load_terrain() -> void:
 			_mp.apply_heights(_h, _n, [_patch, _pi0, _pj0, _pnx, _pnz])
 			districts.grade(_mp, _h, _n)
 			districts.setup(self)
+	if opening:
+		await _progress(0.18, "structures")
 	_terrain_mat = ShaderMaterial.new()
 	_terrain_mat.shader = load("res://systems/world/terrain_basic.gdshader")
 	_terrain_mat.set_shader_parameter("half_extent", HALF)
@@ -309,6 +371,8 @@ func _load_terrain() -> void:
 		if _mp:
 			_mp.apply_data(db, dn, _h, _n)
 			districts.pave(db, dn)
+		var ground := preload("res://systems/world/yard_ground.gd").new()
+		ground.stamp(db, dn, G.data("landmarks", {}).get("LANDMARKS", []))
 		var img := Image.create_from_data(dn, dn, false, Image.FORMAT_RGBAH, db)
 		understory.index_map(img, false)
 		_data_tex = ImageTexture.create_from_image(img)
@@ -340,13 +404,13 @@ func _load_tables() -> void:
 		_cols[row.key] = row
 		_col_key[Vector2i(int(row.i), int(row.j))] = str(row.key)
 	_flora_tag = (ci.get("tags", []) as Array).find("flora")
-	_load_fixes()
 	for row in _json("parts.json", {}).get("parts", []):
 		if not _parts.has(row.key):
 			_parts[row.key] = []
 		_parts[row.key].append(row)
 	for row in _json("protos.json", {}).get("protos", []):
 		_protos[row.id] = row
+	_load_fixes()
 	var m: Dictionary = _json("materials.json", {})
 	_mat_rows = m.get("materials", [])
 	_tex_rows = m.get("textures", [])
@@ -376,6 +440,27 @@ func height_at(x: float, z: float) -> float:
 	var fu := u - i
 	var fv := v - j
 	return lerpf(lerpf(_hs(i, j), _hs(i + 1, j), fu), lerpf(_hs(i, j + 1), _hs(i + 1, j + 1), fu), fv)
+
+
+## Higher of the walker's bilinear sample and the fine terrain triangles.
+## Use when setting a foundation. The high corner can otherwise poke
+## through the paving at the diagonal even on a closely sampled road.
+func terrain_top_at(x: float, z: float) -> float:
+	if _n == 0:
+		return 0.0
+	var u := clampf((x + HALF) / STEP, 0.0, _n - 1.001)
+	var v := clampf((z + HALF) / STEP, 0.0, _n - 1.001)
+	var i := int(u)
+	var j := int(v)
+	u -= i
+	v -= j
+	var nw := _hs(i, j)
+	var ne := _hs(i + 1, j)
+	var sw := _hs(i, j + 1)
+	var se := _hs(i + 1, j + 1)
+	var bilinear := lerpf(lerpf(nw, ne, u), lerpf(sw, se, u), v)
+	var diagonal := maxf(0.0, ne + sw - nw - se)
+	return bilinear + minf(u * v, (1.0 - u) * (1.0 - v)) * diagonal
 
 
 func ground_normal(x: float, z: float) -> Vector3:
@@ -478,7 +563,7 @@ func _web_clearings() -> Array:
 
 ## data/world_fixes.json: the client's small corrections to the baked world, found by tools/audit/clip_audit.gd (docs/
 ## systems/world.md "Clipping fixes"). instances: {key: [{proto, at: [x, z], drop: true | offset: [dx, dy, dz], why}]}
-## (matched within 0.15 m, so a bake that moves nothing keeps them; a dropped tree takes its trunk collider along);
+## (0.02 m for trunks and their collision centres, 0.15 m for other props);
 ## grass_clear: [{x, z, hx, hz | r, why}] paved ground where the grass stays off (grass_clear_zones kind "paved").
 func _load_fixes() -> void:
 	var f = G.data("world_fixes", {})
@@ -488,7 +573,11 @@ func _load_fixes() -> void:
 	if inst is Dictionary:
 		for k in inst:
 			if inst[k] is Array:
-				_fix[str(k)] = inst[k]
+				for row in inst[k]:
+					if _is_tree(str(row.proto)):
+						trunks.add(str(k), row)
+					else:
+						_fix.get_or_add(str(k), []).append(row)
 	var fit = f.get("fit", {})
 	if fit is Dictionary:
 		for k in fit:
@@ -509,13 +598,40 @@ func _load_fixes() -> void:
 			_fix_zones.append(zn)
 
 
-## The fixes for one prototype's instance block of one chunk (20 floats each, rows of the 3x4 transform; origin at
-## 3 / 7 / 11): drops and moves, then long props pitched to the ground. tools/audit/clip_audit.gd reads instances
-## through this too, so the audit sees what the game draws.
-func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int) -> PackedFloat32Array:
+func _is_tree(pid: String) -> bool:
+	return _protos.get(pid, {}).get("def", {}).get("kind", "") == "tree"
+
+
+## Shared by the renderer, craft index, distant silhouettes and clipping audit.
+## ids is empty for identity. Otherwise it maps each surviving tree back to
+## its original save index, including detail parts and the orchard extension.
+func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int,
+		ids := PackedInt32Array()) -> PackedFloat32Array:
+	var patch: bool = _mp != null and _mp.touches(key)
+	var garden := key == "18_10" and stride == 20 and trim.GARDEN.has(proto) and not _use_flooded(key)
+	if not (patch or garden or trunks.has(key) or _fix.has(key) or _fit.has(proto)):
+		return buf
+	var pid := proto.trim_suffix("_detail")
+	var tree := _is_tree(pid)
+	var count := buf.size() / stride
+	if tree:
+		ids.resize(count)
+		for i in count:
+			ids[i] = i
 	var out := buf
-	if _mp and _mp.touches(key):   # round 20's height patch: set down on the new ground, or dropped
-		out = _mp.ground_block(out, stride, self, proto.begins_with("flora_"))
+	if patch:
+		out = _mp.ground_block(out, stride, self, proto.begins_with("flora_"), ids)
+	if tree and trunks.has(key):
+		trunks.place(self, key, pid, out, stride, ids)
+	if garden:
+		trim.orchard(proto, out, height_at)
+		if tree:
+			for i in trim.GARDEN[proto].size():
+				ids.append(count + i)
+	if tree:
+		if not garden and ids.size() == count:
+			ids.clear()
+		return out
 	if _fit.has(proto):
 		out = _fit_block(proto, out, stride)
 	for f: Dictionary in _fix.get(key, []):
@@ -527,9 +643,10 @@ func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int)
 			if absf(out[o + 3] - float(at[0])) > 0.15 or absf(out[o + 11] - float(at[1])) > 0.15:
 				continue
 			if f.get("offset") is Array:
-				out[o + 3] += float(f.offset[0])
-				out[o + 7] += float(f.offset[1])
-				out[o + 11] += float(f.offset[2])
+				var d := trunks.displacement(self, f)
+				out[o + 3] += d.x
+				out[o + 7] += d.y
+				out[o + 11] += d.z
 			else:
 				var cut := out.slice(0, o)
 				cut.append_array(out.slice(o + stride))
@@ -556,6 +673,27 @@ func on_slope(at: Transform3D, ai: int, half: float) -> Transform3D:
 	return Transform3D(b, org)
 
 
+## A short round log on a bank also rolls across the slope. Pitch alone
+## can leave the downhill side hanging even when both ends touch. Sample
+## the local tangent and check the footprint after the rotation.
+func _bank_log(xf: Transform3D, half_x: float, half_z: float) -> Transform3D:
+	var p := xf.origin
+	var r := 0.65
+	var dx := height_at(p.x - r, p.z) - height_at(p.x + r, p.z)
+	var dz := height_at(p.x, p.z - r) - height_at(p.x, p.z + r)
+	var normal := Vector3(dx, 2.0 * r, dz).normalized()
+	xf.basis = Basis(Quaternion(xf.basis.y.normalized(), normal)) * xf.basis
+	var ground := height_at(p.x, p.z)
+	var gap := p.y - ground
+	for i in [-half_x, half_x]:
+		for j in [-half_z, half_z]:
+			var q: Vector3 = xf * Vector3(i, 0, j)
+			gap = maxf(gap, q.y - height_at(q.x, q.z))
+	# Keep the middle of the trunk visible on convex ground.
+	xf.origin.y = maxf(ground - 0.19, p.y - maxf(gap - 0.13, 0.0))
+	return xf
+
+
 ## "fit": the web lays logs level wherever they fall, so on a hillside one end hangs in the air and the other runs into
 ## the slope. Each is pitched along its long axis to the ground under its two ends (at most 0.6 rad) and set down on
 ## them, keeping the bake's set-down under the middle.
@@ -570,7 +708,11 @@ func _fit_block(proto: String, buf: PackedFloat32Array, stride: int) -> PackedFl
 		var b := Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]),
 			Vector3(buf[o + 2], buf[o + 6], buf[o + 10]))
 		var org := Vector3(buf[o + 3], buf[o + 7], buf[o + 11])
-		var aligned := on_slope(Transform3D(b, org), ai, half)
+		var aligned: Transform3D
+		if proto in ["flora_logMoss", "flora_log1"]:
+			aligned = _bank_log(Transform3D(b, org), float(box.max[0]) * 0.85, float(box.max[2]) * 0.85)
+		else:
+			aligned = on_slope(Transform3D(b, org), ai, half)
 		b = aligned.basis
 		org = aligned.origin
 		buf[o] = b.x.x
@@ -588,16 +730,32 @@ func _fit_block(proto: String, buf: PackedFloat32Array, stride: int) -> PackedFl
 	return buf
 
 
-## A trunk collider whose tree a fix dropped.
-func _fix_drops_cyl(key: String, c: Array) -> bool:
-	if _flora_tag < 0 or c.size() < 6 or int(c[5]) != _flora_tag:
-		return false
-	for f: Dictionary in _fix.get(key, []):
-		if f.get("offset") is Array or not (f.get("at") is Array):
-			continue
-		if Vector2(float(c[0]) - float(f.at[0]), float(c[3]) - float(f.at[1])).length() < maxf(float(c[4]) * 2.0, 0.6):
-			return true
-	return false
+## Identical population for Jolt and the scene audit. An unrelated flower or
+## a tree within the old 2-radius search circle cannot remove a neighbour.
+func placed_cylinders(key: String, raw: Array) -> Array:
+	var patch: bool = _mp != null and _mp.touches(key)
+	var garden := key == "18_10" and not _use_flooded(key)
+	if not (patch or garden or trunks.has(key)):
+		return raw
+	var out := []
+	for c in raw:
+		if _flora_tag >= 0 and c.size() > 5 and int(c[5]) == _flora_tag:
+			if patch:
+				c = _mp.ground_cyl(c, self)
+			if not c.is_empty() and trunks.has(key) and (c.size() < 7 or int(c[6]) == 0):
+				c = trunks.collider(self, key, c)
+			if c.is_empty():
+				continue
+		out.append(c)
+	if garden:
+		for pid in trim.GARDEN:
+			if not _is_tree(pid):
+				continue
+			var pr: Dictionary = _protos[pid]
+			for p in trim.GARDEN[pid]:
+				var y := height_at(p[0], p[1]) - 0.11
+				out.append([p[0], y - 1.0, y + pr.height * p[2], p[1], pr.def.trunkR * p[2], _flora_tag, 0])
+	return out
 
 
 func _grass_clear_refresh(_payload = null) -> void:
@@ -726,6 +884,7 @@ func settle(pos: Vector3) -> void:
 	if landforms:
 		landforms.settle()
 	botany.prepare(true)
+	trim.shops.prepare(true)
 
 
 func stats() -> Dictionary:
@@ -1032,10 +1191,12 @@ func _process(dt: float) -> void:
 		_cost_mark("scan", t0)
 	_pump()
 	botany.prepare()
+	trim.shops.prepare()
 	var pl = G.sys("player")
 	if G.mode == "play" and her.is_finite() and not get_tree().paused:
 		meadow.advance(dt, her, pl.grounded and not pl.on_broom and not pl.holding, pl.vel.y)
 	_hearth.update(pl.pos if pl else p, Time.get_ticks_msec() * 0.001)
+	_contacts.update(p, pl, G.sys("cast"), _hearth.room, _hearth.ROOMS)
 	var sk = G.sys("sky")
 	if sk and districts.active:
 		districts.tick(sk)
@@ -1869,66 +2030,90 @@ func _load_instances(key: String) -> void:
 		var off := int(b.offset)
 		var stride := int(b.stride)
 		var buf := bytes.slice(off, off + count * stride * 4).to_float32_array()
-		if _fix.has(key) or _fit.has(str(b.proto)) or (_mp and _mp.touches(key)):
-			buf = fix_block(key, str(b.proto), buf, stride)
-			count = buf.size() / stride
-			if count == 0:
-				continue
-		if key == "18_10" and not fl and stride == 20 and trim.GARDEN.has(str(b.proto)):
-			trim.orchard(str(b.proto), buf, height_at)
-			count = buf.size() / stride
+		var ids := PackedInt32Array()
+		buf = fix_block(key, str(b.proto), buf, stride, ids)
+		count = buf.size() / stride
+		if count == 0:
+			continue
 		# the places' site trees: their leaf tints, which the bake drops (Look.site_tree_tints → instance custom)
 		if str(b.proto).begins_with("im_siteTree_") and _look_cls and _look_cls.has_method("site_tree_tints"):
 			buf = _look_cls.site_tree_tints(buf, stride)
-		var vis := _range_for(str(b.proto))
-		var far: MultiMeshInstance3D = canopy.add(holder, _protos.get(str(b.proto), {}), buf, count, vis, float(R.cast_tree))
-		for part in _proto(str(b.proto)):
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = true
-			mm.use_custom_data = true
-			mm.mesh = part[0]
-			mm.instance_count = count
-			mm.buffer = buf
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.name = str(b.proto)
-			# Logs, stumps and tiny mushrooms have vertex pigments but
-			# no web material id. The default GLB material loses those.
-			if int(part[1]) >= 0 or (b.get("kind", "") == "flora" and part[4] != ""):
-				var ck := _cast_kind(str(b.proto))
-				mmi.material_override = _inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck)
-				mmi.set_meta("wm", [int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck])
-			if not _src_looks.is_empty():
-				mmi.set_meta("mesh", part[0])
-				_src_look(mmi)
-			_src_material(mmi)
-			mmi.visibility_range_end = vis
-			mmi.visibility_range_end_margin = vis * 0.08
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			holder.add_child(mmi)
-			if far:
-				mmi.visibility_parent = mmi.get_path_to(far)
-				mmi.visibility_range_end = far.visibility_range_begin + 54.0
-				mmi.visibility_range_end_margin = 0.0
-				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-			box = mmi.get_aabb() if box.size == Vector3.ZERO else box.merge(mmi.get_aabb())
-			_cast_block(mmi)
-			if stride == 20:
-				botany.index_block(key, str(b.proto), part, mmi, buf, _protos)
-			if _protos.get(str(b.proto), {}).has("source"):   # set_fade re-reads the baked block (never the GPU's copy)
-				mmi.set_meta("bake", [file, off, int(b.count) * stride * 4, key])
-				if not _fades.is_empty():
-					_fade_mmi(mmi)
+		var groups := []
+		if count >= TreeBlocks.MIN_TREES and stride == 20 and b.get("kind") == "flora" \
+				and _cast_kind(str(b.proto)) == 1 and not _protos.get(str(b.proto), {}).has("source"):
+			groups = TreeBlocks.split(buf, ids)
+		if groups.is_empty():
+			box = _add_block(holder, key, b, buf, stride, file, box, ids)
+		else:
+			for group in groups:
+				box = _add_block(holder, key, b, group[0], stride, file, box, group[1])
 	# _cast_view's test box: every instance's 32 m flora chunk (cast_gate) lies within one chunk + pad of its origin
 	_cast_boxes[key] = box.grow(CAST_CHUNK + CAST_PAD)
 	_cast_at = Vector3.INF
 	_stats.inst_loads += 1
 
 
+const TreeBlocks := preload("res://systems/world/tree_blocks.gd")
+
+
+func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Array, stride: int,
+		file: String, box: AABB, ids := PackedInt32Array()) -> AABB:
+	var count := buf.size() / stride
+	var vis := _range_for(str(b.proto))
+	var far: MultiMeshInstance3D = canopy.add(holder, _protos.get(str(b.proto), {}), buf, count, vis, float(R.cast_tree))
+	if far:
+		far.set_meta("canopy_proto", str(b.proto))
+		TreeBlocks.tag(far, ids, int(b.count))
+	for part in _proto(str(b.proto)):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = part[0]
+		mm.instance_count = count
+		mm.buffer = buf
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.name = str(b.proto)
+		mmi.set_meta("proto", str(b.proto))
+		TreeBlocks.tag(mmi, ids, int(b.count))
+		if str(b.proto).begins_with("flora_") or str(b.proto).begins_with("im_siteTree_"):
+			mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
+		# Logs, stumps and tiny mushrooms have vertex pigments but
+		# no web material id. The default GLB material loses those.
+		if int(part[1]) >= 0 or (b.get("kind", "") == "flora" and part[4] != ""):
+			var ck := _cast_kind(str(b.proto))
+			mmi.material_override = _inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck)
+			mmi.set_meta("wm", [int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck])
+		if not _src_looks.is_empty():
+			mmi.set_meta("mesh", part[0])
+			_src_look(mmi)
+		_src_material(mmi)
+		mmi.visibility_range_end = vis
+		mmi.visibility_range_end_margin = vis * 0.08
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		holder.add_child(mmi)
+		if far:
+			mmi.visibility_parent = mmi.get_path_to(far)
+			mmi.visibility_range_end = far.visibility_range_begin + 54.0
+			mmi.visibility_range_end_margin = 0.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		box = mmi.get_aabb() if box.size == Vector3.ZERO else box.merge(mmi.get_aabb())
+		_cast_block(mmi)
+		if stride == 20:
+			botany.index_block(key, str(b.proto), part, mmi, buf, _protos)
+		if _protos.get(str(b.proto), {}).has("source"):   # set_fade re-reads the baked block (never the GPU's copy)
+			mmi.set_meta("bake", [file, int(b.offset), int(b.count) * stride * 4, key])
+			if not _fades.is_empty():
+				_fade_mmi(mmi)
+	return box
+
+
 func _drop_instances(key: String) -> void:
 	botany.drop(key)
 	var n = _instances.get(key)
+	if n is Node3D:
+		_distance_mesh.drop(n)
 	_instances.erase(key)
 	_cast_boxes.erase(key)
 	_queue_inst.erase(key)
@@ -1950,7 +2135,7 @@ func set_source_material(source: String, m: Material) -> void:
 		var h = _instances[key]
 		if h is Node3D:
 			for c in h.get_children():
-				if c is MultiMeshInstance3D and str(_protos.get(String(c.name), {}).get("source", "")) == source:
+				if c is MultiMeshInstance3D and str(_protos.get(_block_id(c), {}).get("source", "")) == source:
 					if m == null:
 						c.material_override = _own_material(c)
 					else:
@@ -1976,7 +2161,7 @@ func set_source_look(source: String, mesh: Mesh, m: Material = null, shadow := t
 		var h = _instances[key]
 		if h is Node3D:
 			for c in h.get_children():
-				if c is MultiMeshInstance3D and str(_protos.get(String(c.name), {}).get("source", "")) == source:
+				if c is MultiMeshInstance3D and str(_protos.get(_block_id(c), {}).get("source", "")) == source:
 					if not c.has_meta("mesh"):
 						c.set_meta("mesh", c.multimesh.mesh)
 					_src_look(c)
@@ -1987,10 +2172,19 @@ func source_look(source: String) -> Array:
 	return _src_looks.get(source, [])
 
 
+## Multiple parts and sectors share their prototype but not their node
+## names. Godot renames same-name siblings as soon as they enter the tree.
+static func _block_id(mmi: MultiMeshInstance3D) -> String:
+	return str(mmi.get_meta("proto", mmi.name))
+
+
 ## The source's look on one block (or the baked mesh back): mesh, shadow and its own material; _src_material follows.
 func _src_look(mmi: MultiMeshInstance3D) -> void:
-	var lk = _src_looks.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var lk = _src_looks.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	mmi.multimesh.mesh = lk[0] if lk != null else mmi.get_meta("mesh", mmi.multimesh.mesh)
+	if mmi.multimesh.mesh != null and (mmi.multimesh.mesh.has_meta("horizon_mesh")
+			or mmi.multimesh.mesh.has_meta("stalk_limit") or mmi.is_inside_tree()):
+		_distance_mesh.bind(mmi)
 	_cast_block(mmi)
 	if lk != null or mmi.has_meta("wm"):
 		mmi.material_override = _own_material(mmi)
@@ -1999,7 +2193,7 @@ func _src_look(mmi: MultiMeshInstance3D) -> void:
 ## An instance block's own material: the source's look (set_source_look), else its "wm" row's instanced material, or
 ## null when the bake gave it none.
 func _own_material(mmi: MultiMeshInstance3D) -> Material:
-	var lk = _src_looks.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var lk = _src_looks.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	if lk != null and lk[1] != null:
 		return lk[1]
 	if not mmi.has_meta("wm"):
@@ -2033,10 +2227,10 @@ func _cast_kind(proto: String) -> int:
 ## rock block also while _cast_view finds its whole chunk out of reach or out of the view. Inside, the shader gate
 ## (render/cast_gate.gdshaderinc) keeps the instances the web would pack.
 func _cast_block(mmi: MultiMeshInstance3D) -> void:
-	if String(mmi.name).begins_with("canopy_"):
+	if mmi.has_meta("canopy_proto") or String(mmi.name).begins_with("canopy_"):
 		return
-	var lk = _src_looks.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
-	var k := _cast_kind(String(mmi.name))
+	var lk = _src_looks.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
+	var k := _cast_kind(_block_id(mmi))
 	var h := mmi.get_parent()
 	var on := (lk == null or bool(lk[2])) and (not cast_gate or (k >= 0 and (k == 0 or h == null or bool(h.get_meta("cast", true)))))
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2075,6 +2269,7 @@ func _cast_view(c: Camera3D, sz: Vector2) -> void:
 	var pl := Projection(_cast_plane(rt + fwd * th, p), _cast_plane(fwd * th - rt, p), _cast_plane(fwd * tv - up, p),
 		_cast_plane(up + fwd * tv, p))
 	var np := Vector4(fwd.x, fwd.y, fwd.z, -fwd.dot(p) - c.near)
+	_distance_mesh.follow(p)
 	botany.follow(p, pl)
 	RenderingServer.global_shader_parameter_set("mv_cast", Vector4(p.x, p.z, far, near))
 	RenderingServer.global_shader_parameter_set("mv_cast_planes", pl)
@@ -2120,7 +2315,7 @@ static func _cast_box_out(b: AABB, q: Vector4) -> bool:
 func _src_material(mmi: MultiMeshInstance3D) -> void:
 	if _src_mats.is_empty():
 		return
-	var m = _src_mats.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var m = _src_mats.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	if m != null:
 		mmi.material_override = m
 
@@ -2135,7 +2330,7 @@ func set_fade(source: String, k: float, how: Dictionary = {}) -> void:
 		var h = _instances[key]
 		if h is Node3D:
 			for c in h.get_children():
-				if c is MultiMeshInstance3D and str(_protos.get(String(c.name), {}).get("source", "")) == source:
+				if c is MultiMeshInstance3D and str(_protos.get(_block_id(c), {}).get("source", "")) == source:
 					_fade_mmi(c)
 	if k <= 0.0:
 		_fades.erase(source)
@@ -2146,7 +2341,7 @@ func fade_of(source: String) -> float:
 
 
 func _fade_mmi(mmi: MultiMeshInstance3D) -> void:
-	var f = _fades.get(str(_protos.get(String(mmi.name), {}).get("source", "")))
+	var f = _fades.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	var mm := mmi.multimesh
 	var src = mmi.get_meta("bake", null)
 	var k: float = f[0] if f != null else 0.0
@@ -2157,9 +2352,10 @@ func _fade_mmi(mmi: MultiMeshInstance3D) -> void:
 		return
 	fa.seek(int(src[1]))
 	var base := fa.get_buffer(int(src[2])).to_float32_array()
-	if src.size() > 3 and (_fix.has(str(src[3])) or _fit.has(String(mmi.name)) or (_mp and _mp.touches(str(src[3])))):
-		base = fix_block(str(src[3]), String(mmi.name), base, 20)
+	if src.size() > 3 and (_fix.has(str(src[3])) or _fit.has(_block_id(mmi)) or (_mp and _mp.touches(str(src[3])))):
+		base = fix_block(str(src[3]), _block_id(mmi), base, 20)
 	mmi.set_meta("fade_k", k)
+	_distance_mesh.fade(mmi, k > 0.0)
 	if k <= 0.0 or base.size() < mm.instance_count * 20:
 		mm.buffer = base
 		return
@@ -2204,7 +2400,7 @@ func _load_colliders(key: String) -> void:
 		return
 	var path := _col_path(key)
 	if path != "":
-		_build_colliders(key, JSON.parse_string(FileAccess.get_file_as_string(path)))
+		_build_colliders(key, _read_colliders(path))
 
 
 func _col_path(key: String) -> String:
@@ -2215,10 +2411,42 @@ func _col_path(key: String) -> String:
 
 ## Worker thread: read and parse one collider chunk; the body is built on the main thread.
 func _parse_cols_task(key: String, path: String, ver: int) -> void:
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var data = _read_colliders(path)
 	_mutex.lock()
 	_done_cols.append([key, ver, data])
 	_mutex.unlock()
+
+
+## Read with the same flood variant and generation as the coarse collision.
+## The source mesh can extend across chunk boundaries, as can a single roof.
+## The header lists only the indexed support strips replaced by the real roof.
+static func _read_colliders(path: String):
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var file := path.replace("/colliders/", "/contacts/").get_basename() + ".bin"
+	if not (data is Dictionary) or not FileAccess.file_exists(file):
+		return data
+	var f := FileAccess.open(file, FileAccess.READ)
+	if not f or f.get_length() < 4:
+		return data
+	var n := f.get_32()
+	var size: int = f.get_length() - 4 * (n + 1)
+	if n > data.plats.size() or size <= 0 or size % 36:
+		push_error("[world] invalid contact file " + file)
+		return data
+	var ids := f.get_buffer(4 * n).to_int32_array()
+	var faces := f.get_buffer(size).to_vector3_array()
+	if faces.size() * 12 != size or (n > 0 and ids[-1] >= data.plats.size()):
+		return data
+	for j in range(n - 1, -1, -1):
+		data.plats.remove_at(ids[j])
+	# The broad church box reached the nave height over both side aisles.
+	# Keep a solid core. The two lower roofs now catch the player themselves.
+	for box in data.boxes:
+		if box[0] == -2160 and box[3] == -680 and is_equal_approx(box[4], 20.155):
+			box[4] = 10.15
+			box[5] = 18.85
+	data.contacts = faces
+	return data
 
 
 ## One static body per chunk. The shapes go in before the body joins the space (Jolt rebuilds a body's compound
@@ -2242,18 +2470,22 @@ func _build_colliders(key: String, data) -> void:
 			PhysicsServer3D.shape_set_data(shape, Vector3(float(b[4]), (y1 - y0) * 0.5, float(b[5])))
 			xf = Transform3D(Basis(Vector3.UP, float(b[6])), Vector3(float(b[0]), (y0 + y1) * 0.5, float(b[3])))
 		PhysicsServer3D.body_add_shape(body, shape, xf)
-	for c in data.get("cyls", []):
-		if _fix.has(key) and _fix_drops_cyl(key, c):
-			continue
-		if _mp and _mp.touches(key) and c.size() > 5 and int(c[5]) == _flora_tag:
-			c = _mp.ground_cyl(c, self)
-			if c.is_empty():
-				continue
+	for c in placed_cylinders(key, data.get("cyls", [])):
 		var y0 := float(c[1])
 		var y1 := float(c[2])
 		var shape := PhysicsServer3D.cylinder_shape_create()
 		PhysicsServer3D.shape_set_data(shape, {"radius": float(c[4]), "height": y1 - y0})
 		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis(), Vector3(float(c[0]), (y0 + y1) * 0.5, float(c[3]))))
+	if data.has("contacts"):
+		var shell := PhysicsServer3D.concave_polygon_shape_create()
+		PhysicsServer3D.shape_set_data(shell, {"faces": data.contacts, "backface_collision": true})
+		# The mesh and thousands of coarse shapes together exhaust Jolt's
+		# sub-shape index bits on dense tiles. Stream and free both together.
+		var city := PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(city, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_add_shape(city, shell)
+		PhysicsServer3D.body_set_space(city, _space)
+		_city_shells[key] = city
 	PhysicsServer3D.body_set_space(body, _space)
 	_bodies[key] = body
 	_stats.col_loads += 1
@@ -2264,6 +2496,9 @@ func _drop_body(key: String) -> void:
 	if _bodies.has(key):
 		_free_body(_bodies[key])
 		_bodies.erase(key)
+	if _city_shells.has(key):
+		_free_body(_city_shells[key])
+		_city_shells.erase(key)
 
 
 # =================================================================================================================
@@ -2368,6 +2603,8 @@ func _fly_move(dt: float) -> void:
 ## Quitting while chunks stream: finish every threaded load and worker task first (a load still running when the engine
 ## shuts down aborts the process on exit).
 func _exit_tree() -> void:
+	if landforms:
+		landforms.join_build()
 	botany.prepare(true)
 	G.off("water:bodies", _grass_clear_refresh)
 	if RenderingServer.frame_pre_draw.is_connected(_cast_pre_draw):

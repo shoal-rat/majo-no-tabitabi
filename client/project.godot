@@ -12,7 +12,7 @@ config_version=5
 
 config/name="魔女之旅 · 骑帚旅行"
 config/description="Unofficial non-profit fan game client (port of the web edition)."
-config/version="0.3.1"
+config/version="0.5.1"
 config/quit_on_go_back.android=false
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
@@ -35,6 +35,10 @@ window/size/mode=0
 window/stretch/mode="disabled"
 window/vsync/vsync_mode=1
 window/handheld/orientation.android=0
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/actor_export/plugin.cfg")
 
 [input_devices]
 
@@ -188,6 +192,10 @@ mv_season_map={
 mv_near={
 "type": "vec4",
 "value": Quaternion(0, 1.5, 0.6, 0.45)
+}
+mv_follow_focus={
+"type": "vec4",
+"value": Quaternion(0, 0, 0, 0)
 }
 mv_lamp_map={
 "type": "sampler2D",

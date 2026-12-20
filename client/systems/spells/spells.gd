@@ -81,6 +81,8 @@ func setup() -> void:
 	G.on("element:reaction", _on_reaction)
 	G.on("element:combo", _on_combo)
 	G.on("player:died", _on_died)
+	G.on("player:dodge", _break_gesture)
+	G.on("player:damaged", _break_gesture)
 	G.mode_changed.connect(_on_mode)
 	if G.params.has("allspells"):
 		learn_all()
@@ -399,6 +401,42 @@ func _on_combo(e) -> void:
 		add_gauge(0.06 if e.get("big", false) else 0.03)
 
 
+## A dodge or an unguarded hit takes the upper layer immediately. Only
+## reservations still waiting for the release tick are reversible. Never
+## remove a projectile already in flight or restart an unrelated gesture.
+func _break_gesture(event) -> void:
+	if event is Dictionary and (event.get("dot", false) or event.get("guarded", false)):
+		return
+	var p = G.sys("player")
+	if p == null:
+		return
+	_clear_input()
+	var interrupted := charging or _beam != null or not _pending.is_empty() or _guard_h != null
+	if _guard_h != null:
+		arts.stop_guard()
+		_guard_h = null
+	for q in _pending:
+		if q.cost > 0.0:
+			p.add_mana(q.cost)
+		_cd.erase(q.id + ":" + q.form)
+		if q.id == "kinkan":
+			gauge = 1.0
+	_pending.clear()
+	_stop_beam()
+	_stop_charge()
+	if p.get("actor") is Actor:
+		var actor: Actor = p.actor
+		var top := actor.upper_state
+		if top.begins_with("cast_") or top.begins_with("charm_") or top.begins_with("kinkan_"):
+			actor.stop("upper", 0.074)
+			interrupted = true
+		if actor.pose and actor.pose.motion and (interrupted or actor.pose.motion.focus.amount > 0.0):
+			actor.pose.motion.interrupt()
+		if interrupted:
+			p.face_aim_t = 0.0
+			p.face_yaw = null
+
+
 func _on_died(_e) -> void:
 	_clear_input()
 	_pending.clear()
@@ -530,16 +568,24 @@ func _caster_pos(caster) -> Vector3:
 
 
 ## her auto-aim: what the crosshair rests on, else the best hostile in a narrow cone (range 38 m, cos .9)
-func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone := 0.9):
+func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone := 0.9, spare_patrol := false):
+	var cb = G.sys("combat")
+	if team == "player" and cb and cb.lock_obscured:
+		# Keep the shot manual through a short loss of sight. Seeking a
+		# different creature here would turn a miss into an accidental pull.
+		return null
 	var t = aim.target
 	if t != null and (not (t is Object) or is_instance_valid(t)) and t.get("dead") != true:
-		return t
+		var goal = proj.target_point(t)
+		return t if goal is Vector3 and (not cb or cb.clear_segment(origin, goal)) else null
 	var best = null
 	var bs := -1.0
-	var cb = G.sys("combat")
 	if cb and cb.get("enemies") is Array:
 		for e in cb.enemies:
 			if e == null or not is_instance_valid(e) or e.dead or str(e.get("team")) == team:
+				continue
+			# Reticle hits and explicit locks still win. Keep an aimed splash on the ground.
+			if e is Foe and (e.dormant or (spare_patrol and e.can_stray() and not e.aggro)):
 				continue
 			var df = e.get("def")
 			if df is Dictionary and df.get("disguise", false) and not e.get("aggro"):
@@ -555,7 +601,7 @@ func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone 
 			if c < cone:
 				continue
 			var s := c - d / (rng * 4.0)
-			if s > bs:
+			if s > bs and cb.clear_segment(origin, tp):
 				bs = s
 				best = e
 	var E = G.sys("elements")
@@ -571,7 +617,7 @@ func auto_target(origin: Vector3, dir: Vector3, team: String, rng := 38.0, cone 
 			if c < cone:
 				continue
 			var s := c - d / (rng * 4.0)
-			if s > bs:
+			if s > bs and (not cb or cb.clear_segment(origin, origin + w)):
 				bs = s
 				best = r
 	return best
@@ -610,9 +656,12 @@ func cast(id: String, form := "small", o: Dictionary = {}) -> Dictionary:
 		var h = caster.get("height") if caster is Object else null
 		origin = cp + Vector3(0, (float(h) if h != null else 1.6) * 0.75, 0) + dir * 0.6
 	var point = o.get("point") if o.get("point") is Vector3 else (aim.point if is_p else null)
+	# A directed water shot without a destination must not lob toward a stale camera point.
+	if id == "water" and form == "small" and o.has("dir") and not (o.get("point") is Vector3):
+		point = null
 	var target = o.get("target") if o.has("target") else null
 	if not o.has("target") and is_p and (id == "charm" or def.element == "fire" or id == "water" or id == "ice" or id == "thunder"):
-		target = auto_target(origin, dir, team)
+		target = auto_target(origin, dir, team, 38.0, 0.9, id == "water" and form == "small")
 		# A bracketed projectile target has a real centre. The camera ray
 		# may end in the terrain far behind it, especially at close range.
 		if o.get("gesture", false) and target != null and is_same(target, aim.target) and (
@@ -792,6 +841,12 @@ func cancel_charge() -> void:
 		_stop_charge()
 
 
+## Gesture cancellation also ends a sustained sun beam, without treating tracking loss as a release.
+func cancel_hand_cast() -> void:
+	cancel_charge()
+	_stop_beam()
+
+
 func _stop_charge() -> void:
 	if charging:
 		_end_channel_pose()
@@ -932,8 +987,12 @@ func _shot_expire(p) -> void:
 # ---------------------------------------------------------------------------------------------------------------------
 # 天照 the beam: combat's beams (both sides, the 对波 struggle) when combat has them, else a plain local beam
 # ---------------------------------------------------------------------------------------------------------------------
-# A stopped handle stays callable. Its old closure captured the same
-# dictionary, keeping the beam's renderer and caster alive indefinitely.
+# Held by the spell system for exactly one channel, including scripted
+# channels. Callers may drop the handle or keep its stop callback forever.
+var _cast_beams: Array[Dictionary] = []
+var _beam_serial := 0
+
+
 static func _beam_ended() -> void:
 	pass
 
@@ -948,38 +1007,52 @@ func beam_start(c: Dictionary) -> Dictionary:
 			"strength": float(c.get("strength") if c.get("strength") != null else 1.0), "color": Book.color("sun"), "el": "sun", "free": false,
 			"len": BEAM_LEN, "mana": false})
 		var hd: Dictionary = h if h is Dictionary else {}
-		var out := {"combat": hd, "alive": true, "local": false}
-		out.stop = func():
-			out.stop = _beam_ended
-			out.alive = false
-			if cb.has_method("beam_stop"):
-				cb.beam_stop(hd)
-		return out
+		return _track_beam({"combat": hd, "alive": true, "local": false})
 	var fx = _fx()
 	var b := {"alive": true, "local": true, "t": 0.0, "tick": 0.0, "team": c.team, "caster": c.caster, "power": c.power, "dir": c.dir,
 		"origin": c.origin, "to": c.origin + c.dir * BEAM_LEN, "is_p": is_p,
 		"duration": INF if is_p else float(c.get("duration") if c.get("duration") != null else 4.0), "fx": null}
 	if fx and fx.has_method("beam"):
 		b.fx = fx.beam({"from": b.origin, "to": b.to, "color": Book.color("sun"), "el": "sun", "width": 0.8 * sqrt(c.power), "intensity": 1.0})
-	b.stop = func():
-		b.stop = _beam_ended
-		if b.alive:
-			b.alive = false
-			if b.fx != null and b.fx.has_method("remove"):
-				b.fx.remove()
-	_local_beams.append(b)
 	sfx("cast_sun", c.origin)
+	return _track_beam(b)
+
+
+func _track_beam(b: Dictionary) -> Dictionary:
+	_beam_serial += 1
+	b["serial"] = _beam_serial
+	b["stop"] = _retire_beam.bind(_beam_serial)
+	_cast_beams.append(b)
 	return b
 
 
-var _local_beams: Array = []
+func _retire_beam(serial: int) -> void:
+	for i in _cast_beams.size():
+		var b := _cast_beams[i]
+		if b.serial != serial:
+			continue
+		_cast_beams.remove_at(i)
+		b.stop = _beam_ended
+		b.alive = false
+		if b.local:
+			if b.fx != null and b.fx.has_method("remove"):
+				b.fx.remove()
+		elif b.combat.get("alive", false):
+			var cb = G.sys("combat")
+			if cb and cb.has_method("beam_stop"):
+				cb.beam_stop(b.combat)
+		return
 
 
-func _update_local_beams(dt: float) -> void:
-	for i in range(_local_beams.size() - 1, -1, -1):
-		var b: Dictionary = _local_beams[i]
-		if not b.alive:
-			_local_beams.remove_at(i)
+func _update_beams(dt: float) -> void:
+	for i in range(_cast_beams.size() - 1, -1, -1):
+		if i >= _cast_beams.size():
+			continue
+		var b := _cast_beams[i]
+		if not b.alive or (not b.local and not b.combat.get("alive", false)):
+			_retire_beam(b.serial)
+			continue
+		if not b.local:
 			continue
 		b.t += dt
 		if b.t > b.duration:
@@ -1075,17 +1148,21 @@ func _update_aim() -> void:
 				body = null
 				break
 			d += 2.0
+	var hand := hand_pos()
 	var target = null
 	var cb = G.sys("combat")
 	if cb:
 		var lt = cb.get("lock_target")
 		if lt != null and is_instance_valid(lt) and lt.get("dead") != true:
-			target = lt
+			if not cb.lock_obscured:
+				target = lt
 		elif cb.get("enemies") is Array:
 			var bd := INF
 			var lim := from.distance_to(point) + 2.0
 			for e in cb.enemies:
 				if e == null or not is_instance_valid(e) or e.dead:
+					continue
+				if e is Foe and (e.dormant or (e.def.get("disguise", false) and not e.aggro)):
 					continue
 				var tp = proj.target_point(e)
 				if tp == null:
@@ -1096,7 +1173,7 @@ func _update_aim() -> void:
 					continue
 				var perp := (w - dir * along).length()
 				var rr := (float(e.get("radius")) if e.get("radius") != null else 0.6) + 0.6
-				if perp < rr and along < bd:
+				if perp < rr and along < bd and cb.clear_segment(from, tp) and cb.clear_segment(hand, tp):
 					bd = along
 					target = e
 	if target == null and spar_on and from.distance_to(spar_fran) < 30.0:
@@ -1105,7 +1182,6 @@ func _update_aim() -> void:
 		if Vector2(tf.x, tf.z).normalized().dot(Vector2(dir.x, dir.z).normalized()) > cos(deg_to_rad(40.0)):
 			point = spar_fran
 			body = null
-	var hand := hand_pos()
 	var adir := point - hand
 	aim.point = point
 	aim.dir = adir.normalized() if adir.length_squared() > 1.0 else dir
@@ -1150,14 +1226,19 @@ func spar_hit(pos: Vector3, radius: float, el: String, power: float, damage: flo
 	return bool(_spar.try_hit_fran(_fran_q))
 
 
+func scroll_element(direction: int) -> void:
+	if _can_act() and not charging:
+		_wheel += direction
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if G.mode != "play":
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_wheel -= 1
+			scroll_element(-1)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_wheel += 1
+			scroll_element(1)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1189,6 +1270,15 @@ func _physics_process(dt: float) -> void:
 		if P.dead and arts.holds_for("player"):
 			arts.drop()
 		_wheel = 0
+		return
+	# Do not replay a held attack over the first frames of a roll or
+	# stagger. A fresh tap can already queue the next follow-through.
+	if (P.get("dodge_t") != null and P.dodge_t > BUFFER) or (P.get("stun_t") != null and P.stun_t > 0.0):
+		if inp.pressed("attack"):
+			# The repeat timer stops when the button is up. This is a new
+			# press, so only the live spell cooldown limits the next shot.
+			_charm_t = 0.0
+			_tap = true
 		return
 	var cr = G.sys("craft")
 	if cr and cr.get("busy") == true:
@@ -1344,7 +1434,7 @@ func _process(dt: float) -> void:
 			if (tm.fn as Callable).is_valid():
 				tm.fn.call()
 	proj.update(dt)
-	_update_local_beams(dt)
+	_update_beams(dt)
 	arts.update(dt)
 	entities.update(dt)
 	fusions.update(dt)
@@ -1364,9 +1454,8 @@ func clear() -> void:
 	_clear_input()
 	_charm_t = 0.0
 	proj.clear()
-	for b in _local_beams:
-		b.stop.call()
-	_local_beams.clear()
+	while not _cast_beams.is_empty():
+		_retire_beam(_cast_beams.back().serial)
 	arts.clear()
 	fusions.clear()
 	entities.clear()
@@ -1379,6 +1468,6 @@ func clear() -> void:
 
 
 func stats() -> Dictionary:
-	return {"projectiles": proj.count, "beams": _local_beams.size(), "ents": entities.ents.size(), "timers": timers.size(),
+	return {"projectiles": proj.count, "beams": _cast_beams.size(), "ents": entities.ents.size(), "timers": timers.size(),
 		"bubbles": time_bubbles.size(), "holding": arts.holding != null, "cranes": arts.cranes != null,
 		"tornadoes": fusions.tornadoes.size(), "rains": fusions.rains.size()}

@@ -24,6 +24,7 @@ var sun: Control
 var moon: Control
 var star: Control
 var bars: Control
+var wash: Control
 var life_num: Label
 var life_of: Label
 var mana_num: Label
@@ -42,6 +43,9 @@ var _num_w := 0.0
 func build() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(D + 8 + 160, D)
+	wash = U.drawer(self, Rect2(48, 0, 194, 80), func(ci):
+		U.hgrad(ci, Rect2(0, 6, 190, 53), Color("#091832eb"), Color("#0a193700"))
+		U.hgrad(ci, Rect2(35, 58, 127, 1), T.a(T.BRASS2, 0.65), Color.TRANSPARENT))
 	arcs = U.drawer(self, Rect2(0, 0, D, D), _draw_arcs)
 	MvBox.make(self, "orb", Rect2(21, 21, 54, 54))
 	# .hud-orb .in: a 42u window (overflow hidden) with the sun and the moon
@@ -62,13 +66,13 @@ func build() -> void:
 	bars.size = Vector2(160, 65)
 	add_child(bars)
 	life_num = U.label(bars, "", "display", 22, Color("#fff4ef"), 700, 0.01, true, 1.0)
-	life_of = U.label(bars, "", "display", 9, T.a(T.BRASS2, 0.62), 600, 0.06, true, 1.0)
+	life_of = U.label(bars, "", "display", 13, T.BRASS2, 600, 0.06, true, 1.0)
 	U.drawer(bars, Rect2(0, 24 + 3, 7, 7), func(ci): U.star(ci, ci.size * 0.5, 7, T.MANA))
-	mana_num = U.label(bars, "", "display", 13, Color("#cfe3ff"), 600, 0, true, 1.0)
+	mana_num = U.label(bars, "", "display", 16, Color("#cfe3ff"), 600, 0, true, 1.0)
 	status_row = HBoxContainer.new()
 	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status_row.add_theme_constant_override("separation", 6)
-	status_row.position = Vector2(0, 44)
+	status_row.position = Vector2(0, 48)
 	status_row.size = Vector2(160, 21)
 	bars.add_child(status_row)
 	for s in T.STATUS:
@@ -147,12 +151,12 @@ func update(v: Dictionary, veil: float, rest_on: bool, rdt: float) -> void:
 		life_of.text = "/ " + str(mx)
 		_num_w = HK.place(life_num, 0, 0, 22)
 		var bl := HK.line_baseline(life_num, 22)
-		life_of.size = Vector2(HK.text_w(life_of) + 2, 9)
+		life_of.size = Vector2(HK.text_w(life_of) + 2, 13)
 		HK.at_baseline(life_of, _num_w + 5, bl)
 	if mp != _mp:
 		_mp = mp
 		mana_num.text = str(mp)
-		HK.place(mana_num, 14, 24, 13)
+		HK.place(mana_num, 14, 23, 16)
 	# status chips pop in (hud-st-in .25s overshoot)
 	for s in T.STATUS:
 		var c: Dictionary = chips[s]
@@ -176,7 +180,8 @@ func update(v: Dictionary, veil: float, rest_on: bool, rdt: float) -> void:
 	if rk != rest_k:
 		rest_k = rk
 		var e := HK.ease(rk)
-		modulate.a = lerpf(1.0, 0.5, e)
+		modulate.a = lerpf(1.0, 0.72, e)
+		wash.modulate.a = 1.0 - e
 		bars.modulate.a = 1.0 - e
 		bars.position.x = BARS_X - 6.0 * e
 

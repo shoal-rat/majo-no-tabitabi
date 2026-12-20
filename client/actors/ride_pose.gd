@@ -1,13 +1,18 @@
 extends RefCounted
 ## Side-saddle riding. The web edition bakes these grips into four clips.
 ## Here the targets live in the moving holder's frame, like the cloth.
-const BENDS := [Vector3(15, 48, 52), Vector3(16, 56, 51), Vector3(20, 58, 54), Vector3(24, 52, 49)]
-const THUMB := [Vector3(-13, -39, 13), Vector3(2, -25, -8), Vector3(-1, -16, -10)]
-const WRIST := Vector3(-0.004, 0.075, 0.0)
+const BENDS := [Vector3(14, 48, 52), Vector3(16, 56, 51), Vector3(18, 55, 53), Vector3(13, 52, 45)]
+const THUMB := [Vector3(-16, -39, 13), Vector3(0, -25, -8), Vector3(-2, -16, -10)]
+const WRIST := Vector3(-0.0028, 0.075, 0.0)
 var holder: Node3D
 var weight := 0.0
 var brace := 0.0
 var boost := 0.0
+var intent := 0.0
+var loading := 0.0
+var landing := 0.0
+var lead := 0.0
+var shoulder := 0.0
 var targets := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _rows := BroomMesh.shaft_rows()
 var _l: Array[Quaternion] = []
@@ -27,6 +32,10 @@ func _axis(z: float) -> Vector3:
 func advance(a, dt: float) -> void:
 	weight = 0.0
 	brace = 0.0
+	# Steering intent rises before physical bank. Keep the two dampers
+	# separate so the head is already looking into the turn on entry.
+	shoulder = lerpf(shoulder, lead, 1.0 - exp(-6.0 * dt))
+	lead = lerpf(lead, intent, 1.0 - exp(-19.0 * dt))
 	if not is_instance_valid(holder) or not holder.visible:
 		return
 	match a.current:
@@ -45,18 +54,48 @@ func advance(a, dt: float) -> void:
 		brace = weight
 
 
+func posture(m, sk: Skeleton3D) -> void:
+	var b: Dictionary = m._b
+	if loading > 0.0:
+		# Transfer the pelvis across the handle before the upward push.
+		var load_k := loading * smoothstep(0.0, 0.16, m.motion.mount_time)
+		var hip := sk.get_bone_global_pose(b.hips)
+		hip.origin += Vector3(0.021, -0.024, 0.022) * load_k
+		sk.set_bone_global_pose(b.hips, hip)
+		m._rot(sk, b.spine, 3.8 * load_k, -2.0 * load_k, 1.3 * load_k)
+		m._rot(sk, b.neck, -2.25 * load_k, 0.0, 0.0)
+	if landing > 0.0:
+		m._rot(sk, b.chest, 3.4 * sin(PI * landing), 0.0, 0.0)
+		m._rot(sk, b.neck, 3.6 * landing, 0.0, 0.0)
+	if absf(lead) + absf(shoulder) < 0.001:
+		return
+	var k: float = 1.0 - m.motion.concentration * 0.72
+	m._rot(sk, b.chest, 0.0, 2.3 * shoulder * k, -1.9 * shoulder)
+	m._rot(sk, b.neck, 0.0, 4.7 * lead * k, 2.3 * shoulder)
+	m._rot(sk, b.head, 0.7 * absf(lead), 6.1 * lead * k, 3.6 * shoulder)
+	m.eye_offset(sk, Vector2(0.0, (intent * 7.5 - lead * 4.8) * k))
+
+
 func apply(m, sk: Skeleton3D) -> void:
+	if brace < 0.001:
+		return
+	var xf := sk.global_transform.affine_inverse() * holder.global_transform.orthonormalized()
+	fit(m, sk, xf)
+
+
+## Runtime rider and offline crowd use the same saddle, reach sphere and
+## finger curls. The greeting releases just the forward hand.
+func fit(m, sk: Skeleton3D, xf: Transform3D, front := 1.0) -> void:
 	var b: Dictionary = m._b
 	if brace < 0.001 or b.upperChest < 0 or b.neck < 0:
 		return
-	var xf := sk.global_transform.affine_inverse() * holder.global_transform.orthonormalized()
 	var torso := Quaternion(Vector3.UP, lerpf(0.68, 0.59, boost) * weight)
 	m._rot_global(sk, b.upperChest, torso)
 	m._rot_global(sk, b.neck, torso.inverse())
-	if weight > 0.001 and m.reach.R == null:
-		_side(m, sk, xf, false, b.shoulderR, b.armR, b.foreR, b.handR, m._hbR)
+	if weight * front > 0.001 and m.reach.R == null:
+		_side(m, sk, xf, false, b.shoulderR, b.armR, b.foreR, b.handR, m._hbR, weight * front)
 	if m.reach.L == null:
-		_side(m, sk, xf, true, b.shoulderL, b.armL, b.foreL, b.handL, m._hbL)
+		_side(m, sk, xf, true, b.shoulderL, b.armL, b.foreL, b.handL, m._hbL, brace)
 	if m.reach.FL == null and m.reach.FR == null:
 		_trail(m, sk, b.kneeL, b.footL)
 		_trail(m, sk, b.kneeR, b.footR)
@@ -71,10 +110,9 @@ func _trail(m, sk: Skeleton3D, knee: int, foot: int) -> void:
 	m._rot_global(sk, foot, q.inverse())
 
 
-func _side(m, sk: Skeleton3D, xf: Transform3D, left: bool, shoulder: int, arm: int, fore: int, hand: int, bones: PackedInt32Array) -> void:
+func _side(m, sk: Skeleton3D, xf: Transform3D, left: bool, shoulder: int, arm: int, fore: int, hand: int, bones: PackedInt32Array, k: float) -> void:
 	if mini(mini(shoulder, arm), mini(fore, hand)) < 0:
 		return
-	var k := brace if left else weight
 	var sign_x := 1.0 if left else -1.0
 	var z := lerpf(-0.254, -0.242, boost) if left else lerpf(0.266, 0.265, boost)
 	var origin := sk.get_bone_global_pose(arm).origin

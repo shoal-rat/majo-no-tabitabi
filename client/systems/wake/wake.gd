@@ -407,6 +407,48 @@ func sweep(fx: float, fz: float, s: Dictionary) -> void:
 			_write(ix, iz, o, false)
 
 
+## A brief local pressure wave from a cast or a stamped-out step. Reuse
+## the ground field in all tiers. Never erase a long comb from the broom,
+## pluck flowers, generate sea foam or link into the next flight section.
+func gust(at: Vector3, radius: float, power: float, flow := Vector3.ZERO) -> void:
+	if not shown or radius < 0.3 or power <= 0.0 or _b1.is_empty():
+		return
+	var r := minf(6.4, radius)
+	var centre := Vector2(at.x, at.z)
+	var along := Vector2(flow.x, flow.z).normalized()
+	var active := false
+	var reach := r + cell * 0.53
+	for iz in range(floori((at.z - reach) / cell), ceili((at.z + reach) / cell)):
+		var z := (iz + 0.5) * cell
+		for ix in range(floori((at.x - reach) / cell), ceili((at.x + reach) / cell)):
+			var x := (ix + 0.5) * cell
+			var out := Vector2(x, z) - centre
+			var d2 := out.length_squared()
+			if d2 >= reach * reach:
+				continue
+			var pressure := minf(power, 0.95) * (1.0 - smoothstep(0.17 * r * r, reach * reach, d2))
+			if pressure < 0.035:
+				continue
+			var h := _height(x, z)
+			if absf(at.y - h) > 2.45 or h < 0.55 or h < _level(x, z):
+				continue
+			if not active:
+				active = true
+				_place(at.x, at.z)
+			var o := _texel(ix, iz, _now)
+			var age := maxf(0.0, _now - _d[o + 3])
+			if _d[o + 4] - age > 2.5 or _d[o + 2] * laid_left(age, _d[o + 4]) > pressure:
+				continue
+			var axis := (out.normalized() + along * 1.38).normalized() * pressure
+			_d[o] = axis.x
+			_d[o + 1] = axis.y
+			_d[o + 2] = pressure
+			_d[o + 3] = _now
+			_d[o + 4] = 2.5
+			_land_until = maxf(_land_until, _now + 2.5)
+			_write(ix, iz, o, false)
+
+
 ## Decayed state at a world point (tools and tests; web MeadowWakeField.at).
 func at(x: float, z: float) -> Dictionary:
 	var ix := floori(x / cell)

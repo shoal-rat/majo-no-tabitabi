@@ -164,3 +164,4 @@ func run(t) -> void:
 	await _p.set_outfit("apprentice", true)
 	_p.use_world()
 	g.mode = mode
+	await t.settle_crowds()

@@ -97,7 +97,10 @@ func _new_batch(id: String, species: String, part: Array, crown: Dictionary, sit
 		if trunk > 0.0:
 			for p in _prototype.call("flora_" + species):
 				if p[4] == "trunk" and int(p[3]) != 5:
-					branches = p[0].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+					var timber: Array = p[0].surface_get_arrays(0)
+					branches = timber[Mesh.ARRAY_VERTEX]
+					if timber[Mesh.ARRAY_COLOR] is PackedColorArray:
+						job.shape.bark = timber[Mesh.ARRAY_COLOR]
 					break
 		job.shape.detail = _tier
 		job.shape.trunk = trunk

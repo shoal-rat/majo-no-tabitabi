@@ -18,6 +18,7 @@ var _base: Vector3
 var _city: String
 var _blocks: Dictionary = {}
 var _meshes: Dictionary = {}
+var _crowns: Dictionary = {}
 var _batch: Kit
 var _low := false
 var _seed := 0
@@ -57,6 +58,7 @@ func setup(w) -> void:
 	w._lamps.register_districts(_root)
 	chart.build()
 	_meshes.clear()
+	_crowns.clear()
 	_body = null
 	_batch = null
 	print("[districts] ", counts, ", ", routes.size(), " routes in ", Time.get_ticks_msec() - start, " ms")
@@ -75,6 +77,8 @@ func _begin(label: String, centre: Vector2, y: float) -> void:
 
 func _finish() -> void:
 	var solid := MeshInstance3D.new()
+	var contacts := _batch.contact
+	_batch.contact = PackedVector3Array()
 	solid.mesh = _batch.build()
 	solid.material_override = _mat
 	solid.visibility_range_end = 1800
@@ -87,11 +91,22 @@ func _finish() -> void:
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.mesh = _meshes[key]
 		multi.instance_count = pieces.size()
+		var local: PackedVector3Array = multi.mesh.get_meta("contact", PackedVector3Array())
 		for i in pieces.size():
 			multi.set_instance_transform(i, pieces[i])
+			if _crowns.has(key):
+				_leaves(_crowns[key], pieces[i])
+			if not local.is_empty():
+				var xf: Transform3D = pieces[i]
+				contacts.append_array(xf * local)
 		var node := MultiMeshInstance3D.new()
+		node.layers = preload("res://systems/world/room_portal.gd").GARDEN
 		node.name = key
 		node.multimesh = multi
+		# The headless renderer discards MultiMesh transforms. Retain them only
+		# there so the same contact probes can run without a graphics context.
+		if DisplayServer.get_name() == "headless":
+			node.set_meta("placements", pieces)
 		node.material_override = _mat
 		if key == "lantern" or key.begins_with("joinery"):
 			var lamps := PackedVector3Array()
@@ -105,6 +120,17 @@ func _finish() -> void:
 		else:
 			node.visibility_range_end = 1800
 		_body.add_child(node)
+	# One BVH for the district, separate from the primitive compound. Keep
+	# doorways and arch openings hollow and accept underside approaches.
+	if not contacts.is_empty():
+		var detail := StaticBody3D.new()
+		detail.name = "ArchitecturalContacts"
+		detail.set_meta("surface", "stone")
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(contacts)
+		detail.shape_owner_add_shape(detail.create_shape_owner(detail), shape)
+		_body.add_child(detail)
 	_add_smoke()
 	_blocks.clear()
 	# Build the compound before it enters Jolt's space.
@@ -170,8 +196,6 @@ func _house(p: Vector3, yaw: float, style: int, sx: float, sz: float, sy: float)
 	var slope := ConvexPolygonShape3D.new()
 	slope.points = verts
 	_solid(p + U * h, b, slope)
-	if style % 3 == 0:
-		_box(xf * Vector3(0, 3.62, 5.28), Vector3(4.7 * sx, 0.26 * sy, 1.64 * sz), b)
 	skyline(p + _base, Vector2(7.8 * sx, 7.8 * sz), h + tall + 1.53)
 	landings.append(p + _base + U * (h + tall))
 
@@ -209,17 +233,8 @@ func _spire(x: float, z: float, k: int, sy := 1.0, sx := 1.0) -> void:
 	paving(_base + p, Basis.IDENTITY, sx * 4.4, sx * 4.4)
 	_cylinder(p - U * 4, 4.14 * sx, 16 * sy + 4)
 	_cylinder(p + U * 15.4 * sy, 4.69 * sx, 0.6 * sy)
-	_cylinder(p + U * 16 * sy, 2.2 * sx, 5 * sy)
-	var cap := ConvexPolygonShape3D.new()
-	var verts := PackedVector3Array()
-	for i in 12:
-		var v := _batch.radial(i * TAU / 12)
-		verts.append(v * (3.63 * sx))
-		if k == 1:
-			verts.append(v * 2.86 * sx + U * 3.5 * sy)
-	verts.append(U * (6.6 if k == 1 else 8.1) * sy)
-	cap.points = verts
-	_solid(p + U * 20.81 * sy, Basis.IDENTITY, cap)
+	_cylinder(p + U * 16 * sy, 1.98 * sx, 4.83 * sy)
+	_cylinder(p + U * 20.62 * sy, 3.67 * sx, 0.21 * sy)
 	skyline(p + _base, Vector2(4.9, 4.9) * sx, 32 * sy)
 
 
@@ -291,6 +306,7 @@ func _wall(path: Array, h: float, towers := true, k := 0) -> void:
 		var centre := c + U * (h - 7) * 0.5
 		_batch.block(centre, size, Kit.STONE if k == 0 else Kit.RUBBLE, frame, Kit.ASHLAR)
 		_box(centre, size, frame)
+		var parapet := _batch.mark()
 		_batch.block(c + U * (h - 1.34), Vector3(span, 0.55, 4.73), Kit.BASEMENT, frame)
 		_batch.block(c + U * (h - 0.28), Vector3(span, 0.52, 4.72), Kit.CREAM, frame)
 		var n := ceili(span / 3)
@@ -302,11 +318,12 @@ func _wall(path: Array, h: float, towers := true, k := 0) -> void:
 		for j in range(1, ceili(span / 12.0)):
 			var p := a.lerp(b, float(j) / ceili(span / 12.0))
 			_batch.block(p + U * (h - 10) * 0.5, Vector3(1.48, h + 8, 5.38), Kit.STONE, frame, Kit.ASHLAR)
+		_batch.keep(parapet)
 
 
 ## The vault springs above a clear pedestrian path. Parapet and deck
 ## share the exact frame and endpoints of the two adjoining towers.
-func _link(a: Vector3, b: Vector3, h: float, w: float, arch := true) -> void:
+func _link(a: Vector3, b: Vector3, h: float, w: float, cut_a := 0.0, cut_b := 0.0) -> void:
 	var basis := _along(a, b)
 	var c := (a + b) * 0.5 + U * h
 	var length := a.distance_to(b)
@@ -314,20 +331,23 @@ func _link(a: Vector3, b: Vector3, h: float, w: float, arch := true) -> void:
 	var deck := Vector3(length + 0.32, 1.13, w)
 	_batch.block(c - U * 0.565, deck, Kit.STONE, basis, Kit.ASHLAR)
 	_box(c - U * 0.565, deck, basis)
+	var vault := _batch.mark()
 	for side: int in [-1, 1]:
 		var p := c + basis.z * side * (w * 0.5 - 0.15)
-		_batch.block(p + U * 0.39, Vector3(length, 0.78, 0.35), Kit.STONE, basis, Kit.ASHLAR)
-		_batch.block(p + U * 0.82, Vector3(length, 0.15, 0.44), Kit.CREAM, basis)
+		var rail := p + basis.x * (cut_a - cut_b) * 0.5
+		var span := length - cut_a - cut_b
+		_batch.block(rail + U * 0.39, Vector3(span, 0.78, 0.35), Kit.STONE, basis, Kit.ASHLAR)
+		_batch.block(rail + U * 0.82, Vector3(span, 0.15, 0.44), Kit.CREAM, basis)
 		_batch.block(p - U * 0.93, Vector3(length, 0.29, 0.53), Kit.BASEMENT, basis)
-		if arch:
-			for i in 20:
-				var a0 := i * PI / 20
-				var a1 := (i + 1) * PI / 20
-				var q := p + basis.z * side * 0.21 - U * 5.2
-				var s := q + basis.x * (length * 0.5 * cos(a0)) + U * 3.94 * sin(a0)
-				var t := q + basis.x * (length * 0.5 * cos(a1)) + U * 3.94 * sin(a1)
-				_batch.beam(s, t, 0.49, Kit.CREAM)
-				_batch.face(s, t, t + U * (-1.02 - t.y + c.y), s + U * (-1.02 - s.y + c.y), Kit.STONE, Kit.ASHLAR)
+		for i in 20:
+			var a0 := i * PI / 20
+			var a1 := (i + 1) * PI / 20
+			var q := p + basis.z * side * 0.21 - U * 5.2
+			var s := q + basis.x * (length * 0.5 * cos(a0)) + U * 3.94 * sin(a0)
+			var t := q + basis.x * (length * 0.5 * cos(a1)) + U * 3.94 * sin(a1)
+			_batch.beam(s, t, 0.49, Kit.CREAM)
+			_batch.face(s, t, t + U * (-1.02 - t.y + c.y), s + U * (-1.02 - s.y + c.y), Kit.STONE, Kit.ASHLAR)
+	_batch.keep(vault)
 
 
 func _court(x: float, z: float, radius: float, fountain: bool) -> void:
@@ -348,12 +368,14 @@ func _court(x: float, z: float, radius: float, fountain: bool) -> void:
 		return
 	_cylinder(p, 2.21, 0.64)
 	_cylinder(p, 0.56, 3.05)
+	var basin := _batch.mark()
 	_batch.lathe(p, PackedVector2Array([Vector2(2.28, 0), Vector2(2.07, 0.47), Vector2(2.33, 0.64),
 		Vector2(2.27, 0.79), Vector2(2, 0.79), Vector2(1.91, 0.56)]), Kit.CREAM, 16)
 	_batch.lathe(p, PackedVector2Array([Vector2(2, 0.61), Vector2(0, 0.61)]), Kit.WATER, 16, Kit.SPRAY)
 	_batch.lathe(p, PackedVector2Array([Vector2(0.62, 0.61), Vector2(0.28, 1.37), Vector2(1.12, 1.82),
 		Vector2(1.24, 2.06), Vector2(0.19, 2.06), Vector2(0.15, 3)]), Kit.STONE)
 	_batch.bead(p + U * 3.17, 0.36, 0.47, Kit.JADE, Kit.LAMP)
+	_batch.keep(basin)
 	for j in 3:
 		_batch.hoop(p + U * 3.2, 0.79 + 0.1 * j, 0.034, Kit.GILT, Basis(U, j * 1.03) * Basis(R, PI * 0.29), 24)
 	_batch.hoop(p + U * 0.7, 2.3, 0.063, Kit.GILT, Basis.IDENTITY, 16)
@@ -371,12 +393,31 @@ func _court(x: float, z: float, radius: float, fountain: bool) -> void:
 				p + d * (1.19 + b * 0.57) + U * (2.09 - 1.5 * b * b), 0.087, Kit.WATER, Kit.SPRAY)
 
 
+# Keep each planter's small detail independent of the district's much larger
+# AABB. Share the base transform, material and exterior visibility mask.
+func _leaves(parts: Array, xf: Transform3D) -> void:
+	var scale := xf.basis.x.length()
+	for layer in [1, 2]:
+		var node := MeshInstance3D.new()
+		node.name = "Spray" if layer == 1 else "Blossom"
+		node.layers = preload("res://systems/world/room_portal.gd").GARDEN
+		node.mesh = parts[layer]
+		node.material_override = _mat
+		node.transform = xf
+		var distance := (88.0 if _low else 144.0) if layer == 1 else (35.0 if _low else 64.0)
+		node.visibility_range_end = distance * scale
+		node.visibility_range_end_margin = distance * 0.09
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_body.add_child(node)
+
+
 func _garden(x: float, z: float, s: float, k: int) -> void:
 	var p := Vector3(x, 0, z)
 	chart.disc(_base + p, 2.74 * s, chart.GREEN)
 	var key := "tree%d" % k
 	if not _meshes.has(key):
-		_meshes[key] = Kit.new().tree(k)
+		_crowns[key] = preload("res://systems/world/planter_tree.gd").new().grow(k)
+		_meshes[key] = _crowns[key][0]
 	_instance(key, Transform3D(Basis(U, sin(x * z) * 3).scaled(Vector3.ONE * s), p))
 	_cylinder(p, 1.38 * s, 0.53 * s)
 	_cylinder(p, 0.35 * s, 4 * s)
@@ -493,12 +534,16 @@ func _approach() -> void:
 		for j in spans:
 			var s := a.lerp(b, float(j) / spans)
 			var t := a.lerp(b, float(j + 1) / spans)
-			_link(s, t, 0.04, 7.8)
+			# Stop the coping where the two road edges meet the 6 m circular landing.
+			# A full rail across either bend blocks the footpath through the other.
+			var cut_a := 4.7 if j == 0 and i > 1 else 0.0
+			var cut_b := 4.7 if j == spans - 1 and i < APPROACH.size() - 1 else 0.0
+			_link(s, t, 0.04, 7.8, cut_a, cut_b)
 			_batch.block(t - U * 8, Vector3(2.4, 15.95, 7.84), Kit.STONE, _along(a, b), Kit.ASHLAR)
 			_box(t - U * 8, Vector3(2.4, 15.95, 7.84), _along(a, b))
 			if j % 2 == 0:
 				for sign_: int in [-1, 1]:
-					var p := t + _along(a, b).z * sign_ * 3.64
+					var p := t + _along(a, b).z * sign_ * 3.64 - _along(a, b).x * cut_b
 					_lamp(p.x, p.z)
 		if i < APPROACH.size() - 1:
 			_batch.lathe(b, PackedVector2Array([Vector2(6, -15), Vector2(6, 0.06), Vector2(0, 0.06)]), Kit.STONE, 12, Kit.ASHLAR)
@@ -552,9 +597,11 @@ func _ramp(a: Vector3, b: Vector3, w: float) -> void:
 	var size := Vector3(length + 0.22, 0.6, w)
 	_batch.block(p, size, Kit.STONE, basis, Kit.PAVE)
 	_box(p, size, basis)
+	var edge := _batch.mark()
 	for s: int in [-1, 1]:
 		_batch.block(p + side * s * (w * 0.5 - 0.17) + U * 0.65, Vector3(length, 0.94, 0.34), Kit.STONE, basis, Kit.ASHLAR)
 		_batch.block(p + side * s * (w * 0.5 - 0.17) + U * 1.16, Vector3(length, 0.12, 0.42), Kit.BASEMENT, basis)
+	_batch.keep(edge)
 
 
 func _west() -> void:

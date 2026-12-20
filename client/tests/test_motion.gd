@@ -125,6 +125,9 @@ func _check_gestures(t) -> void:
 			_a.play(state, {"restart": true, "layer": "upper"})
 			var closest := INF
 			var samples := 0
+			var span := 0.0
+			var soft := Vector2.ZERO
+			var thumb := true
 			var relaxed := true
 			var speakers := true
 			var bend := 0.0
@@ -138,11 +141,19 @@ func _check_gestures(t) -> void:
 				var gp: Array = probe._hgp
 				var m := _a.pose
 				var hip: Vector3 = gp[m._b.hips].origin
+				if state == "listen":
+					span += absf(gp[m._b.handL].origin.x - gp[m._b.handR].origin.x)
 				for right in [true, false]:
 					var hb := m._hbR if right else m._hbL
 					var h: Vector3 = gp[hb[0]].origin
 					var e: Vector3 = gp[m._b.foreR if right else m._b.foreL].origin
 					var f: Vector3 = gp[hb[10]].origin
+					if state == "listen":
+						var shoulder: Vector3 = gp[m._b.armR if right else m._b.armL].origin
+						soft[0 if right else 1] += rad_to_deg((e - shoulder).angle_to(h - e))
+						var web := Geometry3D.get_closest_points_between_segments(gp[hb[5]].origin,
+							gp[hb[6]].origin.lerp(gp[hb[5]].origin, -0.8), gp[hb[7]].origin, gp[hb[8]].origin)
+						thumb = thumb and web[0].distance_to(web[1]) > 0.017 and web[0].distance_to(web[1]) < 0.034
 					bend = maxf(bend, rad_to_deg((h - e).angle_to(f - h)))
 					if state == "shy":
 						continue
@@ -155,6 +166,13 @@ func _check_gestures(t) -> void:
 						relaxed = relaxed and f.y < h.y - 0.02 and (gp[hb[12]].origin - h).length() > 0.085
 			var tag: String = "%s %s %s" % [_a.asset_id, mode, state]
 			print("[motion] ", tag, " gap (m) ", closest, " max wrist bend (deg) ", bend, " frames ", samples)
+			if state == "listen" and samples > 0:
+				soft /= samples
+				span /= samples
+				print("[motion] ", tag, " wrist span (m) ", span, ", elbow flexion (deg) ", soft)
+				t.ok(span < 0.521 and soft.x > 18 and soft.y > 18 and soft.x < 60 and soft.y < 60,
+					tag + " hands hang close with two soft elbows")
+				t.ok(thumb, tag + " thumb rests beside the index without gripping")
 			t.ok(closest >= 0.012, tag + " keeps fingers apart throughout the gesture")
 			t.ok(samples > 8 and bend < 40.0, tag + " keeps the palm in line with the forearm")
 			if state == "shy":
@@ -163,6 +181,14 @@ func _check_gestures(t) -> void:
 				t.ok(relaxed and speakers, tag + " lowers open hands beside the hips except the speaking hand")
 	g.mode = prior
 	_a.skeleton.skeleton_updated.disconnect(probe._hsnap)
+	_a.stop("upper", 0.1)
+
+
+## A combat flag alone no longer draws the wand. Raise it through the
+## real one-hand channel and return to the ready stance before measuring.
+func _ready_hand(t, p) -> void:
+	p.play_action("cast_channel", {"face_aim": false})
+	await _ticks(t, 16)
 	_a.stop("upper", 0.1)
 
 
@@ -193,6 +219,9 @@ func run(t) -> void:
 		t.ok(not _a.pose._holding(0) and _a.pose.motion.grip == 0.0 and _a.pose.motion.relaxed > 0.9,
 			id + " stands with empty, relaxed hands outside combat")
 		combat.in_combat = true
+		await _ticks(t, 18)
+		t.ok(not _a.pose._holding(0), id + " proximity alone keeps both hands free")
+		await _ready_hand(t, p)
 		await _ticks(t, 24)
 		_clear = INF
 		_outside = INF
@@ -207,9 +236,11 @@ func run(t) -> void:
 		t.ok(_outside > 0.16 and _clear > 0.34 and _clear < INF, id + " carries one-handed outside the silhouette")
 		if id != "elaina":
 			m.modification_processed.disconnect(_sample)
-		if id == "apprentice":
 			await _check_gestures(t)
 			await _ticks(t, 14)
+	# Centre a complete, naturally timed weight transfer in the five
+	# second sample regardless of how long the preceding cast test ran.
+	_a.pose._stance_t = 1.5
 	_still = true
 	_down = 1.0
 	await _ticks(t, 300)
@@ -264,11 +295,15 @@ func run(t) -> void:
 	t.ok(_peak > 0.34 and actor_motion.concentration < 0.03 and not _bad, "effort peaks, then recovers")
 	await _check_gestures(t)
 	combat.in_combat = true
+	await _ready_hand(t, p)
 	await _ticks(t, 24)
 	p.play_action("wave")
 	await _ticks(t, 14)
 	t.ok(not wand.visible and actor_motion.grip == 0.0, "a greeting frees the hand")
 	_a.stop("upper", 0.1)
+	await _ticks(t, 18)
+	t.ok(not wand.visible, "a greeting does not rearm on its own")
+	await _ready_hand(t, p)
 	await _ticks(t, 18)
 	t.ok(wand.visible and actor_motion.grip > 0.96, "the hand closes around the returning wand")
 	wand.hide()
@@ -281,7 +316,9 @@ func run(t) -> void:
 	t.ok(not wand.visible and actor_motion.carry == 0.0, "conversation has both hands free")
 	g.mode = "play"
 	await _ticks(t, 14)
-	t.ok(wand.visible, "return to an active fight restores the prop")
+	t.ok(not wand.visible, "a conversation never silently rearms the player")
+	await _ready_hand(t, p)
+	t.ok(wand.visible, "the next deliberate spell restores the prop")
 	await _ticks(t, 26)
 	_tip = Vector3.INF
 	_walking = true
@@ -337,3 +374,4 @@ func run(t) -> void:
 	p.use_world()
 	await p.set_outfit(outfit, true)
 	g.mode = mode
+	await t.settle_crowds()

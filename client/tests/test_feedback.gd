@@ -404,5 +404,35 @@ func _sound() -> void:
 	var audio = g.sys("audio")
 	for name in audio.Synth.ACCENTS:
 		var pcm = audio._synth_stream(name)
-		t.ok(pcm is AudioStreamWAV and pcm.get_length() < 0.34 and pcm.data.size() > 1000, "short baked voice " + name)
+		if name == "martin":
+			t.ok(pcm is AudioStreamWAV and not pcm.stereo and absf(pcm.get_length() - 0.348) < 0.001,
+				"the two-part bird call comes from one spot on the street")
+			if pcm is AudioStreamWAV:
+				var samples: PackedByteArray = pcm.data
+				t.ok(samples.decode_s16(0) == 0 and samples.decode_s16(samples.size() - 2) == 0, "quiet boundaries on a call")
+				for at in [0.014, 0.093, 0.244]:
+					var first := int(at * pcm.mix_rate) * 2
+					t.ok(samples.slice(first, first + 300).count(0) < 100, "all three strokes in the chirrup")
+		elif name == "canopy":
+			# A spatial pass has to last long enough to cross the stereo field.
+			t.ok(pcm is AudioStreamWAV and not pcm.stereo and absf(pcm.get_length() - 0.48) < 0.001
+				and pcm.data.size() == roundi(0.48 * pcm.mix_rate) * 2, "full mono canopy pass at the device rate")
+		else:
+			t.ok(pcm is AudioStreamWAV and pcm.get_length() < 0.34 and pcm.data.size() > 1000, "short baked voice " + name)
+			if not pcm is AudioStreamWAV:
+				continue
+			t.ok(pcm.stereo, "local reflections are ready for " + name)
+			var data: PackedByteArray = pcm.data
+			var mono := 0.0
+			var side := 0.0
+			var peak := 0.0
+			for i in range(0, data.size(), 4):
+				var l := float(data.decode_s16(i))
+				var r := float(data.decode_s16(i + 2))
+				mono += (l + r) * (l + r)
+				side += (l - r) * (l - r)
+				peak = maxf(peak, maxf(absf(l), absf(r)))
+			t.ok(side > 0.0 and mono > 4.0 * side, "distinct stereo field survives a mono phone " + name)
+			t.ok(peak >= 26000 and peak < 26300, "consistent rendered headroom " + name)
+			t.ok(data.decode_u32(0) == 0 and data.decode_u32(data.size() - 4) == 0, "no edge discontinuity " + name)
 	await ticks(2)

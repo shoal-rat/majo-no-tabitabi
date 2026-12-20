@@ -188,6 +188,38 @@ static func _her_facing() -> float:
 	return atan2(f.x, f.z)
 
 
+## The attack and its projected ink share a rounded corridor. Outside
+## the ink, a late slide or a ricochet cannot manufacture an extra hit.
+static func _route(e: Foe, goal: Vector3, reach: float, width: float, hue: Color) -> void:
+	var axis := CombatAttacks.flat_dir(e.pos, goal)
+	var span: float = C.fx.accents.tells.route(C, e, axis, reach, width, hue)
+	e.data["run_start"] = e.pos
+	e.data["run_axis"] = axis
+	e.data["run_span"] = span
+	e.data["run_width"] = width
+
+
+static func in_route(e: Foe, point: Vector3) -> bool:
+	var v: Vector3 = point - e.data.run_start
+	v.y = 0.0
+	var axis: Vector3 = e.data.run_axis
+	var span: float = e.data.run_span
+	var width: float = e.data.run_width
+	var d := v.dot(axis)
+	if d < 0.0 or d > span:
+		return false
+	var cap := minf(span * 0.5, width)
+	v -= axis * clampf(d, cap, span - cap)
+	return v.length_squared() <= width * width
+
+
+## Horizontal exponential drag while airborne (Foe.step). Stop at the
+## leading paws rather than aiming for the player's centre of mass.
+static func _flight_time(origin: Vector3, target: Vector3) -> float:
+	var along := maxf(0.4, Vector2(target.x - origin.x, target.z - origin.z).length() - 1.69)
+	return clampf(-log(maxf(0.5, 1.0 - 0.6 * along / 16.0)) / 0.6, 0.16, 0.70)
+
+
 static func wolf_think(e: Foe, dt: float) -> void:
 	var D := e.data
 	if e.burning and not (e.fear_t > 0.0):
@@ -196,7 +228,8 @@ static func wolf_think(e: Foe, dt: float) -> void:
 	# which time a wolf may already have passed through the attack arc.
 	if float(D.get("bite", 0.0)) > 0.0:
 		D.bite = maxf(0.0, D.bite - dt)
-		if e.atk != null and e.atk.fired and G.mode == "play" and CombatAttacks.in_arc(C, e, 1.8, 1.0):
+		if e.atk != null and e.atk.fired and G.mode == "play" \
+				and in_route(e, C.player.pos) and CombatAttacks.in_arc(C, e, 1.46, 0.81):
 			D.bite = 0.0
 			C.fx.accents.claw(e, Color("#ff8c49"), 1.78)
 			var dealt := CombatAttacks.hurt_player(C, e, 13.0, {"knock": 6.0})
@@ -239,25 +272,36 @@ static func wolf_think(e: Foe, dt: float) -> void:
 		D["ready"] = 0.0
 	if e.cd <= 0.0 and lunging == 0 and d > 2.5 and d < 11.0 and ((facing < 0.55 or D.ready > 1.2) if is_bait else facing < 0.2):
 		e.cd = 2.8 + randf() * 1.4
-		var tg := {"p": P.pos}
+		var tg := {"p": P.pos, "stride": false}
 		var quick := not is_bait
 		e.attack("lunge", 0.5 if quick else 0.7, 0.7, func(en, _a):
 			var dir := CombatAttacks.flat_dir(en.pos, tg.p)
-			en.vel = Vector3(dir.x * 16.0, 5.5, dir.z * 16.0)
+			# Meet the marked height with the forepaws. A fixed upward kick
+			# previously put the body above a downhill target at contact.
+			var flight := _flight_time(en.pos, tg.p)
+			var rise: float = clampf((tg.p.y - en.pos.y) * 0.75, -1.35, 1.35)
+			var launch := clampf(Foe.GRAV * 0.5 * flight + (rise + 0.18) / flight, 1.85, 6.85)
+			en.vel = Vector3(dir.x * 16.0, launch, dir.z * 16.0)
+			en.reach_hold = 0.95
 			en.yaw = atan2(dir.x, dir.z)
-			en.play("leap", {"once": true, "speed": 1.3, "next": "run"})
 			C.fx.accents.wake(en, Color("#ff9246"), 1.08)
 			en.data["bite"] = minf(13.0, en.pos.distance_to(tg.p) + 2.0) / 16.0 + 0.1
 			C.sfx("growl", {"pos": en.pos, "pitch": 1.2}), {
 			"tell": func(en):
 				tg.p = P.pos
-				C.fx.accents.tells.route(C, en, CombatAttacks.flat_dir(en.pos, tg.p),
-					minf(11.0, en.pos.distance_to(tg.p) + 1.1), 1.82, Color("#ff582d"))
+				_route(en, tg.p, minf(11.0, en.pos.distance_to(tg.p) + 1.42), 1.36, Color("#ff582d"))
 				C.fx.burst("charge_done", en.head_pos(0.75), {"color": Color("#ffb070"), "scale": 0.5})
 				C.sfx("growl", {"pos": en.pos}),
 			"during": func(en, a, ddt):
 				if not a.fired:
-					en.face(tg.p.x, tg.p.z, ddt, 12.0)})
+					en.face(tg.p.x, tg.p.z, ddt, 12.0)
+					if not tg.stride:
+						# Start the crouch in the tell. The Gallop_Jump clip
+						# leaves the ground at .40 and lands at .89 seconds.
+						var rate := clampf(0.49 / _flight_time(en.pos, tg.p), 0.94, 2.08)
+						if a.windup - a.t <= 0.40 / rate:
+							tg.stride = true
+							en.play("leap", {"once": true, "speed": rate, "fade": 0.08, "next": "idle"})})
 		return
 	if D.get("pack_leader", false) and not D.get("howled", false):
 		D["howled"] = true
@@ -319,10 +363,28 @@ static func moth_think(e: Foe, dt: float) -> void:
 		if D.wing_t <= 0.0:
 			D.wing_t = 0.084
 			C.fx.accents.wake(e, Color("#a67aff"), 1.24)
-		D["dy"] = (D.dive_y - gy) - e.hover
-		e.pos.y += (D.dive_y - e.pos.y) * minf(1.0, dt * 8.0)
+		# Commit to the point from the tell. Skim just in front of it,
+		# then climb over the traveller instead of bisecting the torso.
+		var remaining: float = (D.dive_target - e.pos).dot(D.dive_v) / 22.0
+		var approach := smoothstep(0.0, 1.0, 1.0 - (remaining - 2.7) / maxf(0.6, D.dive_run - 2.7))
+		var pull_up := smoothstep(0.0, 1.0, (2.13 - remaining) / 2.25)
+		var dip := lerpf(D.dive_start, D.dive_y, approach) + 1.99 * pull_up
+		# A player can run across the flight path early. Only allow
+		# an extra upward fold, never home the attack toward them.
+		var gap := Vector2(P.pos.x - e.pos.x, P.pos.z - e.pos.z).length()
+		if gap < 1.85 and absf(P.pos.y + 1.2 - dip) < 1.5:
+			dip = maxf(dip, P.pos.y + 0.55 + 1.94 * smoothstep(0.0, 1.18, 1.85 - gap))
+		var height := maxf(gy + 0.30, dip)
+		var aim := Vector3(e.pos.x, height + e.height * 0.55, e.pos.z)
+		if not C.clear_segment(e.center(), aim + e.move * (dt + 0.026)):
+			# A tree or a wall cuts a dive short, including the pull-up.
+			e.stop_attack()
+			e.cd = 1.85
+			return
+		e.pos.y = height
+		D["dy"] = e.pos.y - gy - e.hover
 		var her: Vector3 = P.pos + Vector3(0, 1, 0)
-		if not D.get("bit", false) and e.center().distance_to(her) < 1.9:
+		if not D.get("bit", false) and e.center().distance_to(her) < 1.9 and C.clear_segment(e.center(), her):
 			D["bit"] = true
 			C.fx.accents.claw(e, Color("#c496ff"), 1.43)
 			var dealt := CombatAttacks.hurt_player(C, e, 6.0, {"knock": 0.0})
@@ -335,7 +397,7 @@ static func moth_think(e: Foe, dt: float) -> void:
 		return
 	var want_y: float = P.pos.y + 1.2 + sin(C.time * 1.3 + e.id) * 1.5 if on_broom else P.pos.y + 3.2
 	D["dy"] = clampf(want_y - gy - e.hover, -e.hover + 0.5, 60.0)
-	if e.cd <= 0.0 and d < (16.0 if on_broom else 11.0):
+	if e.cd <= 0.0 and d > 3.2 and d < (16.0 if on_broom else 11.0):
 		var target := Vector3(P.pos.x + P.vel.x * 0.35, P.pos.y + 1.0, P.pos.z + P.vel.z * 0.35)
 		e.attack("dive", 0.5, 0.15, func(en, _a):
 			var dd: Vector3 = target - en.pos
@@ -343,6 +405,9 @@ static func moth_think(e: Foe, dt: float) -> void:
 			var L := maxf(0.1, dd.length())
 			en.data["wing_t"] = 0.0
 			en.data["dive_v"] = Vector3(dd.x / L * 22.0, 0, dd.z / L * 22.0)
+			en.data["dive_target"] = target
+			en.data["dive_run"] = L
+			en.data["dive_start"] = en.pos.y
 			en.data["dive_y"] = target.y - 0.4
 			en.data["dive"] = minf(0.8, (L + 4.0) / 22.0)
 			en.data["bit"] = false
@@ -478,12 +543,13 @@ static func stag_charge(e: Foe) -> void:
 		en.data["wake"] = 0.0
 		en.data["charge"] = minf(1.3, (en.pos.distance_to(tg.p) + 5.0) / 17.0)
 		en.data["hit"] = false
+		en.reach_hold = float(en.data.charge) + 0.16
+		en.busy = false
+		en.play("run", {"fade": 0.10, "speed": 1.42, "restart": true})
 		en.yaw = atan2(dir.x, dir.z)
 		C.sfx("hit_earth", {"pos": en.pos}), {
 		"tell": func(en):
-			var dir := CombatAttacks.flat_dir(en.pos, tg.p)
-			C.fx.accents.tells.route(C, en, dir, minf(22.1, en.pos.distance_to(tg.p) + 5.0),
-				1.84, Color("#46caff"))
+			_route(en, tg.p, minf(22.1, en.pos.distance_to(tg.p) + 5.0), 1.53, Color("#46caff"))
 			en.play("kick", {"once": true, "speed": 0.8})
 			C.sfx("growl", {"pos": en.pos, "pitch": 0.8}),
 		"during": func(en, a, ddt):
@@ -502,15 +568,19 @@ static func stag_think(e: Foe, dt: float) -> void:
 		if D.wake <= 0.0:
 			D.wake = 0.105
 			C.fx.accents.wake(e, Color("#47ccff"), 1.53)
-		if not D.get("hit", false) and CombatAttacks.in_arc(C, e, 2.0, 0.9):
+		if not D.get("hit", false) and in_route(e, P.pos) and CombatAttacks.in_arc(C, e, 1.65, 0.83):
 			D["hit"] = true
 			C.fx.accents.claw(e, Color("#64dcff"), 2.12)
 			if CombatAttacks.hurt_player(C, e, 18.0, {"knock": 9.0}) > 0.0:
 				C.fx.burst("hit_ice", P.pos + Vector3.UP, {"scale": 1.1})
+			# Recover off the antlers. Running in place made the next
+			# cycle of the gallop pass through a stationary defender.
+			D.charge = 0.0
+			e.vel -= D.charge_v * 0.12
 		if D.charge <= 0.0:
 			e.move = Vector3.ZERO
 			e.cd = 1.6
-		CombatTypes.anim(e, true, true)
+		CombatTypes.anim(e, D.charge > 0.0, true)
 		return
 	if CombatTypes.front(e, dt) != "fight":
 		return

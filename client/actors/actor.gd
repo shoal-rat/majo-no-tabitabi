@@ -106,6 +106,8 @@ var _face_t: Dictionary = {}
 var _face_k: Dictionary = {}
 var _blink_t := 2.0
 var _blink_ph := -1.0
+const Reading := preload("res://actors/line_reading.gd")
+var _reading: Reading
 var _slot := "a"             # the full-layer slot that played last
 var _uslot := "ua"
 var _full_in := "loco"       # the active input of the full Transition
@@ -143,13 +145,14 @@ var _spring_from_ok := false
 ## web spring.js: the air a chain feels (air x wk) against its own weight (grav x 9.8 m/s²), carried over to the
 ## client's spring gravity: m/s of wind -> gravity units here. Skirt: the wind's lift x .25 (airV).
 const GUST_AIR := [0.0251, 0.0138, 0.0079, 0.0574]
-var _skel_path := ""
 
 
 func reset_air() -> void:
 	air_velocity = Vector3.ZERO
 	_relative_wind = Vector3.ZERO
 	_spring_from_ok = false
+	if lap:
+		lap.reset()
 	if springs:
 		springs.reset()
 
@@ -162,6 +165,19 @@ static func clips() -> Dictionary:
 	return CLIPS
 
 
+const Clearance := preload("res://actors/clearance.gd")
+const GarmentFit := preload("res://actors/garment_fit.gd")
+const Lap := preload("res://actors/lap_drape.gd")
+const DrawSkin := preload("res://actors/draw_skin.gd")
+
+
+## The lighting baker needs the exact mesh order and cut of the cloth
+## that will be handed to Look before dressing the moving skeleton.
+static func fit_rest_mesh(m: Node3D, id: String) -> void:
+	preload("res://actors/rest_fit.gd").apply(m, id)
+	preload("res://actors/costume_detail.gd").tailor(m, id)
+
+
 static func create(id: String, path: String) -> Actor:
 	if not ResourceLoader.exists(path):
 		return null
@@ -172,8 +188,7 @@ static func create(id: String, path: String) -> Actor:
 	# the look's cel + ink outline: the imported materials take no ambient (the environment's own is black, the look
 	# carries the web ambient in its shaders), so an unconverted rig went black against the sun. Look.apply skips
 	# materials that are already cel, so callers that apply it again (foe_body) change nothing.
-	preload("res://actors/portrait_mesh.gd").fit(m, id)
-	preload("res://actors/costume_detail.gd").tailor(m, id)
+	fit_rest_mesh(m, id)
 	Look.apply(m, id, {"character": true})
 	# the manifest's per-model scale (web core/assets.js: gltf.scene.scale.setScalar(info.scale)): Fran 1.095, the
 	# exam witch 1.057, Elaina's father 1.148 and mother 1.064, the innkeeper 1.045, Saya 0.978
@@ -183,10 +198,52 @@ static func create(id: String, path: String) -> Actor:
 		m.scale = Vector3.ONE * s
 	a._build(m)
 	preload("res://actors/costume_detail.gd").dress(a.skeleton, id)
-	var trim := preload("res://actors/needlework.gd").sew(a.skeleton, id)
-	if trim and trim.mesh.get_blend_shape_count() == 2 and trim.mesh.get_blend_shape_name(1) == &"wallFold":
+	var skirt: MeshInstance3D
+	if id in ["char_elaina", "char_elaina_apprentice", "char_elaina_swim_a"]:
+		var summer := id == "char_elaina_swim_a"
+		skirt = a.skeleton.get_node_or_null("akari_skirt" if summer else "traveller_skirt")
+		if skirt:
+			a.lap = Lap.new()
+			a.lap.install(a.skeleton, skirt, summer)
+	var trim: MeshInstance3D
+	if id in ["char_elaina_father", "char_elaina_mother", "char_innkeeper"]:
+		trim = preload("res://actors/household_details.gd").family(a.skeleton, id)
+	else:
+		trim = preload("res://actors/needlework.gd").sew(a.skeleton, id)
+	if trim and trim.mesh.get_blend_shape_count() >= 2 and trim.mesh.get_blend_shape_name(1) == &"wallFold":
 		a._climb_panels.append(trim)
+	if skirt:
+		if trim:
+			trim.skin = skirt.skin
+		for part in [skirt, a.skeleton.get_node_or_null("akari_beach_shirt"), trim]:
+			if part is MeshInstance3D:
+				var slot: int = part.find_blend_shape_by_name(GarmentFit.TUCK)
+				if slot >= 0:
+					a._seat_panels.append(part)
+					a._seat_keys.append(slot)
 	return a
+
+
+## Call once on the finished player / resident before attaching the model.
+func use_pose_palette() -> void:
+	if MvDrawParam.local:
+		DrawSkin.install(skeleton, Look.shader("cel"), Look._cel_double(), Look.shader("outline"))
+
+
+var lap: Lap
+var _seat_panels: Array[MeshInstance3D] = []
+var _seat_keys := PackedInt32Array()
+
+
+func seated_fold(weight: float) -> void:
+	if _seat_panels.is_empty():
+		return
+	var f := smoothstep(0.01, 0.78, weight) * (1.0 - smoothstep(0.0, 1.0, _fold))
+	if is_equal_approx(lap.weight, f):
+		return
+	lap.weight = f
+	for j in _seat_panels.size():
+		DrawSkin.morph(_seat_panels[j], _seat_keys[j], f)
 
 
 func has(state: String) -> bool:
@@ -214,9 +271,9 @@ func _build(m: Node3D) -> void:
 	skeleton = m.find_child("Skeleton3D", true, false)
 	if skeleton == null:
 		return
-	_skel_path = str(m.get_path_to(skeleton))
 	_hips_k = ClipLib.hips_height(asset_id) / ClipLib.LIB_HIPS
-	for mi in m.find_children("*", "MeshInstance3D", true, false):
+	var meshes := m.find_children("*", "MeshInstance3D", true, false)
+	for mi in meshes:
 		var mm := mi as MeshInstance3D
 		if mm.mesh and mm.mesh.get_blend_shape_count() >= 5 and _face_mesh == null:
 			_face_mesh = mm
@@ -227,23 +284,28 @@ func _build(m: Node3D) -> void:
 		_face_w[f] = 0.0
 		_face_t[f] = 0.0
 		_face_k[f] = 8.0
-	_drape_long_cloth()
+	var cut := Clearance.find(asset_id, skeleton, meshes, ActorPose.ENV_NB * ActorPose.ENV_NS)
+	_drape_long_cloth(cut)
 	for mi in _cloth_mis:
 		if mi.mesh.get_blend_shape_count() == 2 and mi.mesh.get_blend_shape_name(1) == &"wallFold":
 			_climb_panels.append(mi)
-	var lib := ClipLib.library_for(asset_id, skeleton, _skel_path, clips())
 	tree = AnimationTree.new()
 	tree.name = "AnimationTree"
 	m.add_child(tree)
-	tree.root_node = NodePath("..")
-	tree.add_animation_library("", lib)
+	ClipLib.attach(asset_id, skeleton, tree, clips())
 	tree.tree_root = _graph()
 	tree.active = true
 	pose = ActorPose.new()
 	pose.name = "pose"
-	pose.hat = _hat_brim()
+	pose.hat = cut.hat if cut else _hat_brim()
 	skeleton.add_child(pose)
-	_hand_envelope()
+	if cut:
+		pose.body_env = cut.reach
+		pose.body_rest = cut.rest
+		pose.arm_r = cut.arm
+		pose.cuff_r = cut.cuff
+	else:
+		_hand_envelope()
 	_springs()
 	for g in GAITS:
 		_gait_v[g] = float(clips().get(g, {}).get("v", 0.0)) * _hips_k
@@ -307,7 +369,7 @@ func _graph() -> AnimationNodeBlendTree:
 	for i in skeleton.get_bone_count():
 		var bn := skeleton.get_bone_name(i)
 		if ClipLib.UPPER.search(bn) != null:
-			mix.set_filter_path(NodePath(_skel_path + ":" + bn), true)
+			mix.set_filter_path(NodePath(".:" + bn), true)
 	bt.add_node("mix", mix)
 	bt.connect_node("mix", 0, "full")
 	bt.connect_node("mix", 1, "upper")
@@ -365,7 +427,9 @@ static func cloth_chains(sk: Skeleton3D, tails := true) -> Array[PackedInt32Arra
 const CLOTH_SKIN := &"cloth_skin"   # meta on the source mesh: its re-skinned ArrayMesh, or false (leave it)
 var _cloth_mis: Array[MeshInstance3D] = []   # her skirt / coat meshes (re-skinned onto the cloth chains)
 
-func _drape_long_cloth() -> void:
+func _drape_long_cloth(cut: Dictionary = {}) -> void:
+	if cut and cut.panels.is_empty():
+		return
 	var hips := skeleton.find_bone("J_Bip_C_Hips")
 	if hips < 0:
 		return
@@ -392,6 +456,8 @@ func _drape_long_cloth() -> void:
 		var mm := mi as MeshInstance3D
 		if mm.skin == null or mm.mesh == null or not (mm.mesh is ArrayMesh) or mm == _face_mesh:
 			continue
+		if cut and not cut.panels.has(str(mm.name)):
+			continue
 		if mm.mesh.has_meta(CLOTH_SKIN):
 			if mm.mesh.get_meta(CLOTH_SKIN) is ArrayMesh:
 				mm.mesh = mm.mesh.get_meta(CLOTH_SKIN)
@@ -406,7 +472,7 @@ func _drape_long_cloth() -> void:
 			bone_of.append(b)
 		var long := chains.size() >= 6 and mm.mesh.get_aabb().position.y < hp.y - 0.35 and _hips_only(mm, hips)
 		var out: ArrayMesh = null
-		if long or _on_chains(mm, of, bone_of):
+		if cut or long or _on_chains(mm, of, bone_of):
 			out = ArrayMesh.new()
 			for k in mm.mesh.get_blend_shape_count():
 				out.add_blend_shape(mm.mesh.get_blend_shape_name(k))
@@ -418,6 +484,8 @@ func _drape_long_cloth() -> void:
 			for s in mm.mesh.get_surface_count():
 				var arr := mm.mesh.surface_get_arrays(s)
 				var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				if panel and mm.name == &"elaina_turnback":
+					V = GarmentFit.coat_reference(skeleton, arr)
 				var SB: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 				var SW: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 				var per := SB.size() / maxi(1, V.size())
@@ -473,7 +541,11 @@ func _drape_long_cloth() -> void:
 						W[i * 4 + j] = acc[keys[j]] / tot if ok and tot > 0.0 else 0.0
 				arr[Mesh.ARRAY_BONES] = B
 				arr[Mesh.ARRAY_WEIGHTS] = W
-				var morphs := mm.mesh.surface_get_blend_shape_arrays(s)
+				if mm.name == &"traveller_skirt" and s == 2:
+					GarmentFit.underskirt(out.surface_get_arrays(1), arr)
+				var morphs: Array[Array] = []
+				if mm.mesh.get_blend_shape_count():
+					morphs = mm.mesh.surface_get_blend_shape_arrays(s)
 				if panel:
 					morphs.append(_climb_fold(arr))
 				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, morphs)
@@ -527,7 +599,7 @@ func _gather(dt: float) -> void:
 	_fold = move_toward(_fold, to, dt * 5.8)
 	var w := smoothstep(0.0, 1.0, _fold)
 	for mi in _climb_panels:
-		mi.set_blend_shape_value(1, w)
+		DrawSkin.morph(mi, 1, w)
 
 
 ## What a hand rests on, for ActorPose (hands off the body): the body and clothes round the torso and hips at rest
@@ -674,6 +746,10 @@ func _hand_env_of(mm: MeshInstance3D, hp: Vector3) -> void:
 			var c := ActorPose.env_index(v - hp)
 			if c >= 0:
 				var rr := Vector2(v.x - hp.x, v.z - hp.z).length()
+				# Reserve the depth of the folded jacket edge during a turn.
+				# Leave the opening for clasped hands and the other rigs alone.
+				if mm.name == &"traveller_coat":
+					rr += 0.013 * smoothstep(0.09, 0.17, absf(v.x)) * (1.0 - smoothstep(0.87, 0.99, v.y))
 				e[c] = maxf(e[c], rr + sway)
 				e0[c] = maxf(e0[c], rr + sway * HAND_SWAY_HELD)
 	mm.mesh.set_meta(&"hand_env", e)
@@ -908,6 +984,11 @@ func play(state: String, o: Dictionary = {}) -> bool:
 	if (o.get("from") is float or o.get("from") is int) and not o.get("loop", d.get("loop", false)):
 		d = d.duplicate()
 		d["from"] = clampf(float(o.from), 0.0, float(d.get("to", d.get("release", INF))))
+	# The charm stream fires three times per second. Leave part of each
+	# beat free for recovery and never modify the shared library clip.
+	if state.begins_with("charm_"):
+		d = d.duplicate()
+		d.to = float(d.get("from", 0.0)) + 0.205
 	var layer: String = o.get("layer", d.get("layer", "full"))
 	var loop: bool = o.get("loop", d.get("loop", false))
 	var fade: float = o.get("fade", d.get("fade", 0.2))
@@ -944,7 +1025,7 @@ func play(state: String, o: Dictionary = {}) -> bool:
 	_setup_slot(_uslot, an, d, loop, sp)
 	tree.set("parameters/upper/transition_request", _uslot)
 	upper_state = state
-	_u_target = 1.0
+	_u_target = 0.56 if state.begins_with("charm_") else 1.0
 	_u_fade = maxf(0.02, fade)
 	_uone.t = 0.0
 	_uone.dur = 1e9 if loop else _dur(an, d) / maxf(0.01, sp)
@@ -1022,6 +1103,22 @@ func set_expression(name: String, w: float = 1.0, spd: float = 8.0) -> void:
 	if _face_t.has(name):
 		_face_t[name] = clampf(w, 0.0, 1.0)
 		_face_k[name] = spd
+
+
+## A line owns a transient contribution, never an expression target.
+func begin_reading(text: String) -> void:
+	end_reading()
+	if _face_mesh and _face_idx.has("a") and not text.is_empty():
+		_reading = Reading.new(text)
+
+
+func end_reading() -> void:
+	if not _reading:
+		return
+	_reading = null
+	for key in Reading.MOUTHS:
+		if _face_idx.has(key):
+			DrawSkin.morph(_face_mesh, _face_idx[key], _face_w[key])
 
 
 func clear_expressions() -> void:
@@ -1195,6 +1292,8 @@ func _gust_springs(dt: float) -> void:
 		var goal := (air * 0.48 - travel).limit_length(6.0)
 		_relative_wind = _relative_wind.lerp(goal, 1.0 - exp(-8.0 * dt))
 		w += _relative_wind
+	if lap:
+		lap.air = w.limit_length(14.0)
 	if w.length_squared() < 0.01:
 		if _gusting:
 			_gusting = false
@@ -1252,7 +1351,13 @@ func _step_springs(dt: float) -> void:
 		for i in range(after, mini(skeleton.get_child_count(), after + 30)):
 			if post & (1 << (i - after)):
 				(skeleton.get_child(i) as SkeletonModifier3D).active = true
+	if lap:
+		lap.frame_time = dt
 	skeleton.advance(dt / n)
+	# advance() queues the modifier update. Finish it here, before a
+	# late-process draw can submit the last intermediate spring step
+	# with the seat, the pleats and any other post modifiers disabled.
+	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	_spring_from = to
 	_spring_from_ok = true
 
@@ -1298,18 +1403,22 @@ func _process(dt: float) -> void:
 			if nx != "":
 				play(nx, {"layer": "upper"})
 			else:
-				stop("upper", 0.2)
+				stop("upper", 0.095 if upper_state.begins_with("charm_") else 0.2)
 	_u = move_toward(_u, _u_target, dt / _u_fade)
 	tree.set("parameters/mix/blend_amount", _u)
 	if pose:
 		pose.stand = move_toward(pose.stand, _stand_to(), dt * 4.0)
 		var gs: String = upper_state if upper_state != "" else current
 		var quiet := current == "idle" or (current == "move" and _move_v * _ground_k < 0.1 and not busy)
-		if quiet and (upper_state == "" or upper_state == "nod") and (G.mode == "talk" or G.mode == "cutscene"):
+		# Turning in place drives the walk blend for the feet. Preserve
+		# the conversation on the upper layer through those little steps.
+		var conversing: bool = pose.attention.is_finite() and (G.mode == "talk" or pose.style == "")
+		var acting := quiet or (conversing and current == "move" and not busy)
+		if acting and (upper_state == "" or upper_state == "nod") and (conversing or G.mode == "talk" or G.mode == "cutscene"):
 			gs = "listen"
-		pose.conversation(gs if quiet or current == "listen" else "", dt)
-		if pose.style == "":
-			pose.cast_idle = move_toward(pose.cast_idle, 1.0 if current == "idle" and not busy else 0.0, dt * 5.0)
+		pose.conversation(gs if acting or current == "listen" else "", dt)
+		var settle := (current == "idle" if pose.style == "" else conversing and quiet) and not busy
+		pose.cast_idle = move_toward(pose.cast_idle, 1.0 if settle else 0.0, dt * 5.0)
 	if fidgets:
 		_fidget(dt)
 	if pose and pose.style != "":
@@ -1356,7 +1465,8 @@ func _demeanor(dt: float) -> void:
 
 func _fidget(dt: float) -> void:
 	var still := (current == "idle" or (current == "move" and _move_v < 0.05)) and _u < 0.01 and not busy
-	if not still or (pose and pose.motion and pose.motion.focus.amount > 0.0):
+	if not still or G.mode == "talk" or (pose and pose.attention.is_finite()) \
+			or (pose and pose.motion and pose.motion.focus.amount > 0.0):
 		_idle_t = 0.0
 		return
 	_idle_t += dt
@@ -1384,6 +1494,21 @@ func _natural(v: float) -> float:
 func _face(dt: float) -> void:
 	if _face_mesh == null:
 		return
+	var voice := 0.0
+	if _reading:
+		if not _reading.advance(dt):
+			_reading = null
+		else:
+			if _reading.breath:
+				if blink_enabled and _blink_ph < 0.0 and _blink_t < 1.35:
+					_blink_t = 0.0
+				if pose:
+					pose.thought()
+			# Preserve authored vowels and reserve space for expressions
+			# which already deform the mouth corners or lower the jaw.
+			var vowel: float = _face_w.a + _face_w.i + _face_w.u + _face_w.e + _face_w.o
+			var emotion: float = _face_w.joy * 0.58 + _face_w.surprised * 0.41 + _face_w.sorrow * 0.32
+			voice = maxf(0.0, 1.0 - emotion) * (1.0 - smoothstep(0.0, 0.18, vowel))
 	# automatic blinks every 1.8–5.4 s, sometimes double
 	if blink_enabled:
 		_blink_t -= dt * blink_rate
@@ -1403,6 +1528,10 @@ func _face(dt: float) -> void:
 			w = lerpf(w, t, 1.0 - exp(-float(_face_k[f]) * dt))
 			_face_w[f] = w
 		var out := w
+		if voice > 0.0:
+			var id := Reading.MOUTHS.find(f)
+			if id >= 0:
+				out = maxf(w, _reading.weights[id] * voice)
 		# Gameplay effort is a small additive read. Story and hurt morphs
 		# keep their targets and never inherit the expression after a cut.
 		if pose and pose.motion and G.mode == "play" and _face_w.sorrow < 0.01 and _face_w.surprised < 0.01:
@@ -1415,4 +1544,4 @@ func _face(dt: float) -> void:
 		if f == "blink":
 			out = maxf(w, blink * (1.0 - _face_w.joy * 0.6))
 		if _face_idx.has(f):
-			_face_mesh.set_blend_shape_value(_face_idx[f], out)
+			DrawSkin.morph(_face_mesh, _face_idx[f], out)

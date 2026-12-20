@@ -4,6 +4,15 @@
 # - Headless runs (tests, --import, scripts) use an ad-hoc-signed copy outside any bundle: no window, no dialog.
 # - Rendering runs (tools/shot.sh) use the same binary inside a tiny agent bundle (LSUIElement): no Dock icon, it never
 #   takes focus, and with `-- --offscreen` the window is 1x1 px off-screen while the game renders at full size.
+# Build the optional on-device hand tracker only for Mac packages. Tests and captures never launch it.
+prev=
+for arg in "$@"; do
+  if [[ "$prev" == --export-* && "$arg" == macOS ]]; then
+    bash "$(dirname "$0")/handcast/build.sh" || exit 1
+    break
+  fi
+  prev="$arg"
+done
 SRC=/Applications/Godot.app/Contents/MacOS/Godot
 DIR="$HOME/.local/share/majo-godot"
 CLI="$DIR/godot"

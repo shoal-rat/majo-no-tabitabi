@@ -48,7 +48,7 @@ Choose **踏上旅途** to start. Walk up to the desk in your room and press <kb
 
 When the wind sets you down at the foot of a mountain, look for a mailbox with a red flag. Carry its letter to the summit and ring the bell to unlock flight in that region.
 
-[Controls and tips](docs/guide/README.en.md) · [Choose an edition](https://weikezhang.cn/majo-no-tabitabi/) · [Release notes and checksums](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.3.1-atelier.2)
+[Controls and tips](docs/guide/README.en.md) · [Choose an edition](https://weikezhang.cn/majo-no-tabitabi/) · [Release notes and checksums](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.5.1-atelier.1)
 
 The browser and desktop editions share the same story and mechanics. **Each keeps its own local save.** The footage above comes from the desktop game. The browser starts on low settings with some differences in shadows and post-processing.
 
@@ -56,8 +56,8 @@ The browser and desktop editions share the same story and mechanics. **Each keep
 <summary>Loading, installation and existing saves</summary>
 
 - **Download the game** from the [game site](https://weikezhang.cn/majo-no-tabitabi/#download). Select your platform to start an accelerated download. The browser verifies the file before saving. Use the same browser as the web game to reuse cached data. If a download stops, select Resume.
-- **Browser** play requires WebGL 2. The first visit transfers about 479 MiB. Use Wi-Fi if possible. The loader can reuse verified files after a disconnection. Return with the same browser and site address to keep your save. On a touchscreen, turn the device sideways.
-- **Android preview** (about 529 MiB) requires ARM64, Android 7.0 or later and OpenGL ES 3. Play in landscape. Install each update over the previous preview. Uninstalling or clearing app data deletes local saves. [APK SHA-256](https://github.com/shoal-rat/majo-no-tabitabi/releases/download/client-v0.3.1-atelier.1/majo-android-arm64.apk.sha256)
+- **Browser** play requires WebGL 2. The first visit transfers about 493 MiB. Use Wi-Fi if possible. The loader can reuse verified files after a disconnection. Return with the same browser and site address to keep your save. On a touchscreen, turn the device sideways.
+- **Android preview** (about 527 MiB) requires ARM64, Android 7.0 or later and OpenGL ES 3. Play in landscape. Install each update over the previous preview. Uninstalling or clearing app data deletes local saves. [APK SHA-256](https://github.com/shoal-rat/majo-no-tabitabi/releases/download/client-v0.5.1-atelier.1/majo-android-arm64.apk.sha256)
 - **Windows** users should extract the whole archive and run the top-level `majo-client.exe`. The program is unsigned.
 - **macOS** users can open `Majo.app` on Apple silicon or Intel. The app has a local signature and hasn’t been notarised. If your system blocks the desktop game, you can play in your browser.
 

@@ -1,5 +1,5 @@
 // 衣装 — the wardrobe page of the pause grimoire (src/ui/menu.js). Elaina's outfits (src/data/outfits.js) as cards: a
-// painted picture of her in the outfit (rendered once from the game, cut out: tools/costume/wardrobe-pics.mjs, manifest ids
+// painted picture of her in the outfit (transparent, manifest ids
 // ui_outfit_<id>) on a softly lit plate in an arched brass frame (wine for the worn one), the name, a line or two of
 // description, the worn one sealed. Without its picture a card shows the outfit's pictogram instead.
 // An outfit the player may not pick yet (outfits.js `unlock`: her everyday and witch clothes from her naming, the two
@@ -144,7 +144,7 @@ export function createWardrobe(parent) {
       c.addEventListener('click', () => { setSel(i, true); wear(i); });
       return c;
     });
-    R.classList.toggle('many', cards.length > 4);   // up to four: four tall cards across the page, as always
+    R.classList.toggle('many', cards.length > 4);   // five across on desktop, swipe on compact screens
     // episode two: she may change, but the story dresses her for its own scenes
     const story = storyOutfit(G.state), free = OUTFITS.some((o) => open(o));
     note.textContent = story && free ? t('ui.wardrobe.storyNote') : '';

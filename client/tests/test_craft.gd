@@ -158,6 +158,8 @@ func _thread() -> void:
 	t.ok(C.grab(lg), "the thread catches a log")
 	t.eq(C.mode, "hold", "thread mode hold")
 	t.ok(lg.held, "the log is held")
+	if P.actor and P.actor.has("cast_channel"):
+		t.eq(P.actor.upper_state, "cast_channel", "lifting uses the focus loop")
 	var h: Vector3 = C.hand()
 	# lift: aim up in front of her
 	C.set_aim(h + Vector3(2.0, 3.0, 1.0) * 3.0)
@@ -177,10 +179,18 @@ func _thread() -> void:
 	t.ok(d >= float(CraftData.THREAD.DIST_MIN) - 0.5 and d <= float(CraftData.THREAD.DIST_MAX) + 0.5, "carried at a thread distance (%.2f m)" % d)
 	C.release(false)
 	t.ok(not lg.held and C.mode == "aim", "let go")
+	t.ok(not C.ready_to_tie, "the knot grace window ends on release")
+	if P.actor:
+		t.ok(P.actor.upper_state != "cast_channel", "releasing frees both hands before a conversation")
 	await _ticks(2)
 	t.ok(float(P.move_mul) == 1.0, "full stride once the part is let go")
 	await _ticks(90)
 	t.ok(lg.global_position.y < W.height_at(lg.global_position.x, lg.global_position.z) + 1.5, "the log falls back to the ground")
+	if P.actor and P.actor.has("hit"):
+		C.grab(lg)
+		P.play_action("hit")
+		C.drop()
+		t.eq(P.actor.upper_state, "hit", "putting the thread away never cancels a newer action")
 	C.drop()
 	C.clear_aim()
 	C.remove_part(lg)
@@ -209,7 +219,10 @@ func _knots() -> void:
 		seen = maxi(seen, int(C.stats_row().preview))
 	t.ok(seen > 0, "knots show where the held log would tie (magnet within %.2f m)" % float(CraftData.KNOT.REACH))
 	var mana0: float = P.mana
+	t.ok(C.ready_to_tie, "the prompt agrees with a magnet release")
 	var made: int = C.release(true)
+	if P.actor:
+		t.ok(P.actor.upper_state != "cast_channel", "the knot does not leave a spell loop playing")
 	t.ok(made >= 1, "letting go ties the logs (%d knot)" % made)
 	t.ok(P.mana <= mana0 - float(CraftData.KNOT.MANA) + 0.5, "a knot costs KNOT.MANA")
 	t.eq(C.assembly_of(a).size(), 2, "the two logs are one assembly")

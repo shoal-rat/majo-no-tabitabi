@@ -2,6 +2,7 @@ extends SceneTree
 ## Clipping audit (穿模): what pokes through what in the baked world and the story's places. Headless, read-only.
 ##
 ##   tools/godot.sh --headless --path . -s res://tools/audit/clip_audit.gd -- [--out=<dir>] [--keys=8_7,9_7] [--top=40]
+##     [--baked-field]       use the source path mask instead of the client's stamped streets
 ##     [--map=x0,z0,x1,z1]   also a character map of the floor cells there (map_<x0>_<z0>.txt)
 ##     [--probe=x,y,z;...]   only print what stands round each point (0.25 m cells) and the surfaces under it, then stop
 ##
@@ -60,9 +61,9 @@ var parts_by_key: Dictionary = {}
 var col_tags: Array = []
 var field: Image
 var zones: Array = []
-var fixes: Dictionary = {}
 
 var spots: Array = []         # {id, pos, air, who, kinds, src}
+var walks := {}  # key -> sampled on-foot leader segments, including the spaces between story markers
 var spot_pts: PackedVector2Array = PackedVector2Array()
 var settles: Array = []       # [Vector2 centre, r]
 var items: Array = []
@@ -147,6 +148,7 @@ func _run() -> void:
 	for key in keys:
 		await _window(key)
 		_check_spots(key)
+		_check_walks(key)
 		_check_pieces(key)
 		_check_instances(key)
 		_raster_floors(key)
@@ -216,14 +218,27 @@ func _tables() -> void:
 	var d: Dictionary = t.get("data", {})
 	if not d.is_empty():
 		var dn := int(d.n)
-		field = Image.create_from_data(dn, dn, false, Image.FORMAT_RGBAH, FileAccess.get_file_as_bytes(DIR + str(d.file)))
+		# Use the exact CPU tiles of the texture sent to grass and terrain, including
+		# district paving. The headless renderer cannot read the GPU texture back.
+		var size: int = W.understory.COUNT
+		var tiles: Array = W.understory._fields
+		var side := floori(float(dn) / size)
+		if not OS.get_cmdline_user_args().has("--baked-field") and tiles.size() == side * side and size * side == dn:
+			field = Image.create(dn, dn, false, Image.FORMAT_RGBAH)
+			for j in side:
+				for i in side:
+					var pixels: PackedByteArray = tiles[j * side + i].decompress(size * size * 8, FileAccess.COMPRESSION_FASTLZ)
+					var tile := Image.create_from_data(size, size, false, Image.FORMAT_RGBAH, pixels)
+					field.blit_rect(tile, Rect2i(0, 0, size, size), Vector2i(i, j) * size)
+			print("[audit] using live terrain and paving")
+		else:
+			field = Image.create_from_data(dn, dn, false, Image.FORMAT_RGBAH, FileAccess.get_file_as_bytes(DIR + str(d.file)))
 	zones = W.grass_clear_zones()
 	var poi: Dictionary = _json(DIR + "anchors.json", {}).get("poi", {})
 	for k in poi:
 		var p = poi[k]
 		if p is Dictionary and p.has("r") and float(p.r) < 300.0 and k != "wilds" and k != "trialLake":
 			settles.append([Vector2(float(p.x), float(p.z)), float(p.r)])
-	fixes = _json("res://data/world_fixes.json", {})
 	for a in 12:
 		for b in range(1, 6):
 			var th := a * TAU / 12.0
@@ -316,6 +331,8 @@ func _walk(o, u: Dictionary, src: String, step := {}) -> void:
 					kind = "air"
 				_use(u, v, kind, {"src": src, "who": st.get("npc", "")} if st.get("npc") is String else {"src": src})
 			elif k == "points" and v is Array:
+				if st.get("kind") == "follow_trail" and st.has("npc") and not st.get("broom", false):
+					_record_walk(st.id, v)
 				for p in v:
 					if p is String:
 						_use(u, p, "air" if bool(st.get("broom", false)) else "route", {"src": src})
@@ -577,7 +594,7 @@ func _build(k: String) -> void:
 				if not fl:
 					var r := maxf(float(b[4]), absf(float(b[5])))
 					_mark_box(float(b[0]), float(b[3]), r)
-			for cyd in data.get("cyls", []):
+			for cyd in W.placed_cylinders(k, data.get("cyls", [])):
 				var y0 := float(cyd[1])
 				var y1 := float(cyd[2])
 				var cs := CollisionShape3D.new()
@@ -588,9 +605,6 @@ func _build(k: String) -> void:
 				cs.position = Vector3(float(cyd[0]), (y0 + y1) * 0.5, float(cyd[3]))
 				var tag := _tag(cyd[5]) if cyd.size() > 5 else "?"
 				var fl := tag == "flora"
-				if fl and _dropped_near(k, float(cyd[0]), float(cyd[3]), maxf(float(cyd[4]) * 2.0, 0.6)):
-					cs.free()
-					continue
 				(bf if fl else bc).add_child(cs)
 				(names_f if fl else names_c).append(tag)
 				if not fl:
@@ -602,14 +616,6 @@ func _build(k: String) -> void:
 			nodes.append(bc)
 			nodes.append(bf)
 	_win[k] = nodes
-
-
-## A dropped instance (data/world_fixes.json) within r m of (x, z): its trunk collider goes with it (systems/world).
-func _dropped_near(k: String, x: float, z: float, r: float) -> bool:
-	for f in fixes.get("instances", {}).get(k, []):
-		if not (f.get("offset") is Array) and f.get("at") is Array and Vector2(x - float(f.at[0]), z - float(f.at[1])).length() < r:
-			return true
-	return false
 
 
 func _tag(t) -> String:
@@ -756,10 +762,11 @@ func _inst_of(k: String) -> Array:
 			kind = "shelf"
 		var buf := bytes.slice(int(b.offset), int(b.offset) + int(b.count) * int(b.stride) * 4).to_float32_array()
 		var st := int(b.stride)
-		if W.has_method("fix_block"):
-			buf = W.fix_block(k, pid, buf, st)   # data/world_fixes.json, as the game draws it
-		for i in buf.size() / st:
-			var o := i * st
+		var ids := PackedInt32Array()
+		buf = W.fix_block(k, pid, buf, st, ids)
+		for slot in buf.size() / st:
+			var i := slot if ids.is_empty() else ids[slot]
+			var o := slot * st
 			var xf := Transform3D(Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]),
 				Vector3(buf[o + 2], buf[o + 6], buf[o + 10])), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
 			var rec := {"key": k, "proto": pid, "i": i, "kind": kind, "xf": xf, "s": xf.basis.get_scale().y, "def": df,
@@ -861,6 +868,41 @@ func spot_role(sp: Dictionary) -> String:
 	if k.has("prop"):
 		return "prop"
 	return "set"
+
+
+## A leader walks the whole segment. A waypoint at either side of a
+## waist-high wall can be perfectly clear even while the walk clips it.
+func _record_walk(id: String, points: Array) -> void:
+	var prev := Vector3.INF
+	for i in points.size():
+		var a = points[i]
+		var name := str(a.get("at", "")) if a is Dictionary else str(a)
+		if name.is_empty():
+			prev = Vector3.INF
+			continue
+		var p: Vector3 = S.anchor(name)
+		if prev.is_finite() and p.is_finite():
+			var span := Vector2(p.x - prev.x, p.z - prev.z).length()
+			var steps := ceili(span / 0.15)
+			for j in steps:
+				var at := prev.lerp(p, float(j) / steps)
+				at.y = W.height_at(at.x, at.z)
+				walks.get_or_add(_key_of(at.x, at.z), []).append([at, id, i])
+		prev = p
+
+
+func _check_walks(key: String) -> void:
+	var reported := {}
+	for sample in walks.get(key, []):
+		var leg := "%s/%d" % [sample[1], sample[2]]
+		if reported.has(leg):
+			continue
+		var pos: Vector3 = sample[0]
+		var xf := Transform3D(Basis(), pos + Vector3.UP * 0.95)
+		var hits := _hits(_cap03, xf, L_MESH | L_COL | L_FLORA)
+		if not hits.is_empty():
+			_item("a", "walk_blocked", pos, 3, "walking %s: through %s" % [leg, _names(hits)], {"route": leg})
+			reported[leg] = true
 
 
 func _check_spots(key: String) -> void:

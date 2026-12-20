@@ -14,6 +14,13 @@
 
 Look only: nothing in gameplay reads it.
 
+## Short impulses
+
+`gust(at, radius, power, flow)` writes local pressure in this same field. The wolf's warning and
+the stag's charge comb a strip in the direction of their committed runs. A ground slam bends it
+outward. These short impulses rise again over 2.5 seconds, never lift petals or foam and never
+overwrite the longer wake of a real flight. They skip water and distant ground below an air fight.
+
 ## The air trail and the stamp
 
 Every physics tick of a pass under 6 m, `systems/player/broom.gd` emits `broom:wake`; the wake system reads her

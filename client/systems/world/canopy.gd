@@ -6,6 +6,7 @@ extends RefCounted
 const SHADER := preload("res://render/canopy.gdshader")
 const SIDES := 7
 var meshes := {}
+var compact := false
 var _material: ShaderMaterial
 var _verts := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -105,6 +106,7 @@ func add(holder: Node3D, row: Dictionary, buf: PackedFloat32Array, count: int, r
 	mm.instance_count = count
 	mm.buffer = buf
 	var block := MultiMeshInstance3D.new()
+	block.layers = preload("res://systems/world/room_portal.gd").GARDEN
 	block.name = "canopy_" + str(row.id)
 	block.multimesh = mm
 	block.material_override = _material
@@ -113,8 +115,9 @@ func add(holder: Node3D, row: Dictionary, buf: PackedFloat32Array, count: int, r
 	# of the batch to keep even its nearest tree inside the shadow budget.
 	var s := block.get_aabb().size
 	var radius := 0.5 * Vector2(s.x, s.z).length()
-	block.visibility_range_begin = maxf(shadow + 42.0, 186.0) + radius
-	block.visibility_range_begin_margin = 26.0
+	var first := maxf(shadow + 31.0, 104.0) if compact else maxf(shadow + 42.0, 186.0)
+	block.visibility_range_begin = first + radius
+	block.visibility_range_begin_margin = 16.0 if compact else 26.0
 	block.visibility_range_end = reach
 	block.visibility_range_end_margin = reach * 0.08
 	block.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DEPENDENCIES

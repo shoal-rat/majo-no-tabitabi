@@ -117,6 +117,13 @@ answers whether it is raining at a point.
 captures and tests) · `follow_save` · `set_enabled(on)` · `stats()` · `shots()` (rain, city_clouds, night, eclipse for
 `--life-shots`).
 
+### The rest at totality
+
+`eclipse_hush(x, z)` follows the existing eclipse age, including after a reload. Over the lake it eases in from
+five to two seconds before peak, holds through three seconds after peak and releases over four seconds.
+The influence fades from 266 to 330 m from the lake centre. The [audio director](audio.md) applies it to
+music and land ambience. There is no separate timer to restart on re-entry.
+
 ## Cost
 
 `_process` costs about 0.05 ms and allocates nothing per frame (the stage and cue lookups run 4× a second). It draws

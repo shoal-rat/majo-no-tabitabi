@@ -4,7 +4,7 @@ extends RefCounted
 ## merge and cap, stats count, colours parse, shake drives the camera hook and decays.
 
 const Specs := preload("res://systems/fx/specs.gd")
-const BURSTS := ["explosion", "explosion_big", "hit_fire", "hit_water", "hit_ice", "hit_wind", "hit_thunder", "hit_earth",
+const BURSTS := ["damp", "wash", "hit_charm", "explosion", "explosion_big", "hit_fire", "hit_water", "hit_ice", "hit_wind", "hit_thunder", "hit_earth",
 	"hit_sun", "hit_moon", "hit_dark", "splash", "crown", "steam", "shatter_ice", "shatter_rock", "charge_done", "summon", "broom_call",
 	"clash", "clash_big", "dust", "spark", "leaves", "purify", "ignite", "embers", "crater", "wood_break", "magic_circle",
 	"feathers", "debris", "smoke", "snow", "sparkle_hang"]
@@ -176,7 +176,31 @@ func run(t) -> void:
 	t.ok(d0._it.node.modulate.is_equal_approx(Color(0.5, 0.8, 1.0)), "decal colour sets modulate")
 	var fx_layer := 1 << 19
 	var pnode: GPUParticles3D = fx.parts._pools.values()[0][0].node
-	t.ok((d0._it.node.cull_mask & fx_layer) == 0 and (pnode.layers & fx_layer) != 0, "decals skip the fx layer (no tinted particle quads)")
+	var surface: Node3D = d0._it.node
+	var separate: bool = (surface.cull_mask & fx_layer) == 0 if surface is Decal else (surface.layers & fx_layer) != 0
+	t.ok(separate and (pnode.layers & fx_layer) != 0, "decals skip the fx layer (no tinted particle quads)")
+	if surface is Decal:
+		t.ok((surface.cull_mask & PlayerSystem.RIDER_LAYER) == 0, "ice and lava never project onto her dress")
+	# Exercise the GL surface even on a headless desktop run. Uniforms
+	# must be private to the pooled node, while all share one mesh.
+	var projector := preload("res://systems/fx/ground_projector.gd")
+	var a = projector.new()
+	var b = projector.new()
+	a.texture_albedo = surface.texture_albedo
+	a.texture_emission = surface.texture_emission
+	a.size = Vector3(8.0, 3.0, 8.0)
+	a.modulate = Color.AQUA
+	a.albedo_mix = 0.56
+	a.emission_energy = 1.8
+	t.ok(a.mesh == b.mesh and a.material_override != b.material_override, "one volume with independent inks")
+	t.eq(a.scale, a.size, "the projector covers the field diameter")
+	t.eq(a.material_override.get_shader_parameter("paint"), surface.texture_albedo, "compatibility uses the original artwork")
+	t.eq(a.material_override.get_shader_parameter("dye"), Color.AQUA, "field colour reaches the shader")
+	t.ok(is_equal_approx(a.material_override.get_shader_parameter("opacity"), 0.56), "field alpha propagates")
+	a.texture_emission = null
+	t.eq(a.material_override.get_shader_parameter("light_map"), null, "pooling removes the earlier glow texture")
+	a.free()
+	b.free()
 	for i in 10:
 		fx.step(0.05)
 	t.ok(absf(d0._it.node.albedo_mix - 0.5) < 0.05, "decal alpha reaches its target (%.2f)" % d0._it.node.albedo_mix)
@@ -221,6 +245,12 @@ func run(t) -> void:
 	sg.pos = at + Vector3(0, 0, 1)
 	fx.ring(at, {"radius": 5.0, "color": 0xffa040, "dur": 0.5})
 	t.ok(fx.stats().rings > 0, "ring live")
+	var wide_ink: Texture2D = fx.ground._all.back().node.texture_albedo
+	var stair := at + Vector3.UP * 4.0
+	fx.ring(stair, {"radius": 4.0, "width": 0.075, "on_surface": true})
+	var crest = fx.ground._all.back().node
+	t.ok(crest.global_position.is_equal_approx(stair), "a ripple can sit on a raised landing")
+	t.ok(crest.texture_albedo != wide_ink, "fine ripples do not reuse the broad shock stamp")
 	var sh = fx.shape({"kind": "dome", "pos": at, "radius": 3.0, "color": "sun", "alpha": 0.8, "life": 0.0})
 	t.ok(sh != null and sh.node is Node3D, "shape handle with a node")
 	sh.radius = 4.0
@@ -263,7 +293,27 @@ func run(t) -> void:
 	for i in 5:
 		fx.flash_cd(at, Color.WHITE, 30.0, 0.5, 12.0)
 	t.eq(fx.lights.counts(), 4, "four flashes at most; a new one takes the dimmest")
+	var eye := at + Vector3.BACK * 5.0
+	fx.lights.expose(eye, 0.6)
+	var pile := 0.0
+	for f in fx.lights._flash:
+		pile += f.node.light_energy
+	t.ok(pile > 6.0 and pile < 7.31, "stacked lights retain a hot centre without bleaching the floor (%.2f)" % pile)
+	var initial: float = fn.light_energy
+	fx.lights.expose(eye, 0.6)
+	t.ok(is_equal_approx(initial, fn.light_energy), "extra mirror draw does not re-compress the previous result")
+	fx.lights.expose(at + Vector3.BACK * 40.0, 0.6)
+	t.ok(fn.light_energy > initial * 4.0, "far strikes remain distinct")
 	fx.lights.clear()
+	fx.flash(at, Color.AQUA, 0.8, 0.5, 6.0)
+	fx.flash_cd(at + Vector3.RIGHT * 18.0, Color.WHITE, 500.0, 0.4, 33.0)
+	fx.lights.expose(eye, 0.6)
+	t.ok(is_equal_approx(fx.lights._flash[0].node.light_energy, 0.8), "a distant blast cannot dim a small local spark")
+	fx.lights.update(fx.lights.now + 0.25)
+	fx.lights.expose(eye, 0.6)
+	t.ok(is_equal_approx(fx.lights._flash[0].node.light_energy, 0.2), "isolated glints keep their natural decay")
+	fx.lights.clear()
+	fx.lights.update(fx.now)
 	# a fire-coloured big blast is thermal: no fireball / dome shapes (web thermalBlast); another colour keeps them
 	var sh0: int = fx.stats().shapes
 	var sg0: int = fx.ribbons.counts().segments
@@ -272,11 +322,28 @@ func run(t) -> void:
 	var shk = fx.shapes._live[fx.shapes._live.size() - 1]
 	t.ok(shk.node.basis.y.normalized().is_equal_approx(Vector3.UP) and absf(shk.radius - 5.0) < 0.01, "the shock faces the blast normal, 2.4 x 2.1 scale")
 	t.ok(fx.ribbons.counts().segments - sg0 >= 12, "it throws 12 ballistic impact trails (web fireVolumes impactTrails)")
-	# its bloom is flame cards (web flames.js burst): 3 fat tongues + 8 licking ones, gone after ~1.1 s
+	# timed, closed tongues (web flames.js burst): 3 fat tongues + 8 licking ones, gone after ~1.1 s
 	var bl0: int = fx.flames_mod.bloom_count()
 	t.ok(bl0 >= 11, "thermal explosion_big blooms flame tongues (%d)" % bl0)
 	fx.step(0.3)
 	t.ok(fx.flames_mod.bloom_count() == bl0, "bloom tongues still up at .3 s")
+	var flames = fx.flames_mod
+	var active = flames._bl
+	var idx: int = flames.PUFF_MAX
+	t.ok(active.thermal and not active.grass and active._seeds.size() == active._max,
+		"blast and domestic hearths use independent flame treatments")
+	# The dummy renderer keeps no MultiMesh data. Read the actual GPU tags
+	# in both offscreen renderers and check slot ownership in all drivers.
+	if DisplayServer.get_name() != "headless":
+		t.ok(active._mm.get_instance_custom_data(idx).b < -0.5, "burst tagged for the thermal shader")
+	var peak: float = flames._phase[flames._bn - 1]
+	var last_life: float = flames._bd[flames._bn - 1]
+	var before_swap: int = flames._bn
+	flames._bd[0] = 0.02
+	fx.step(0.001)
+	t.eq(flames._bn, before_swap - 1, "only the expired tongue leaves the pool")
+	t.ok(is_equal_approx(flames._bd[0],last_life) and is_equal_approx(flames._phase[0],peak)
+		and is_equal_approx(active._seeds[idx],peak), "a swapped tongue keeps its bend and heating phase")
 	t.eq(fx.flames_mod.puff_count(), 4, "a big bloom rolls 4 smoke cards off its top (web burst: timed smoke)")
 	fx.step(1.0)
 	t.eq(fx.flames_mod.bloom_count(), 0, "bloom tongues gone by 1.3 s")

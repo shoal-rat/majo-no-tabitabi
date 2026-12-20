@@ -3,13 +3,14 @@ extends RefCounted
 const DIR := "res://assets/score/"
 const REPEAT := 7.5
 const EXPLORE: Array[String] = ["home", "forest", "sun", "dawn", "dusk", "night", "rain",
-	"wood", "flowers", "ash", "lake", "ridge", "town", "crown", "flight", "pages"]
+	"wood", "flowers", "ash", "lake", "ridge", "town", "crown", "flight", "pages", "tide"]
 const DRAMA := ["title", "ending", "eclipse", "battle", "duel", "boss", "final"]
 const LAYERS := {
 	"bgm_battle": "bgm_battle_hot", "bgm_duel": "bgm_duel_hot",
 	"bgm_boss": "bgm_boss_hot", "bgm_final": "bgm_final_hot",
 	"bgm_flight": "bgm_flight_sail", "bgm_sun": "bgm_sun_steps",
 	"bgm_forest": "bgm_forest_birds", "bgm_town": "bgm_town_square",
+	"bgm_home": "bgm_home_lane", "bgm_tide": "bgm_tide_reply",
 }
 const CHIMES := ["sfx_koto_stinger_1", "sfx_koto_stinger_2", "sfx_learn_fanfare",
 	"sfx_jingle_festival", "sfx_levelup", "sfx_levelup_chime"]
@@ -67,6 +68,8 @@ func altitude(x: float, z: float, ground: float, place: String) -> float:
 
 static func travel(e: Dictionary, current, flying: bool, page: bool) -> String:
 	var place: String = e.region
+	if not e.racing and not page and e.get("coast", 0) > 0 and e.alt < (97.0 if current == "tide" else 71.0):
+		return "tide"
 	# Keep the district audible under the eaves. High passes and ring races take the sky theme.
 	if e.racing or (flying and (e.alt > 16.0 or not CITY.has(place) and place != "deepwood" and place != "crown")):
 		return "flight"
@@ -106,6 +109,12 @@ static func layer(id: String, e: Dictionary, fight: float) -> float:
 	if e.is_empty():
 		return 0.0
 	match id:
+		"bgm_tide":
+			return 1.0 if e.get("coast", 0) == 2 else 0.0
+		"bgm_home":
+			if e.get("room", -1) >= 0:
+				return 0.0
+			return (1.0 - smoothstep(0.18, 0.76, e.veil)) * (1.0 - 0.82 * e.shower)
 		"bgm_sun":
 			return smoothstep(0.65, 5.5, e.pace) * (1.0 - 0.7 * e.shower)
 		"bgm_town":

@@ -17,6 +17,8 @@ void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = mv_wind.w;
 	float kind = round(UV.x);
+	bool display = kind >= 32.0;
+	if (display) kind -= 32.0;
 	pigment = COLOR.rgb;
 	world_pos = p;
 	stone = step(6.5, kind) * (1.0 - step(7.5, kind));
@@ -41,6 +43,15 @@ void vertex() {
 		float winter = mv_season_at(p.xz).x * mv_season.x;
 		pigment = mix(pigment, MV_SNOW, winter * 0.85);
 		VERTEX.xz += mv_wind.xy * UV.y * 0.07 * sin(t * 2.2 + p.x + 2.0 * p.y) * mv_wind.z;
+	} else if (kind == 18.0) {
+		// Only the enamel carries the house colour. Brass, timber and
+		// the semi-circular light remain independent of the paint.
+		float upper = clamp((VERTEX.y - 0.27) * 0.51, 0.0, 1.0);
+		pigment *= INSTANCE_CUSTOM.rgb * (0.82 + 0.51 * upper);
+		lit_glass = 0.026 + 0.064 * upper;
+		steel = 0.21;
+	} else if (kind == 17.0) {
+		stone = 6.0;
 	} else if (kind == 16.0) {
 		float open = smoothstep(6.25, 6.45, local_hour) * (1.0 - smoothstep(20.25, 20.45, local_hour));
 		VERTEX.y = mix(VERTEX.y, 2.51 + 0.022 * VERTEX.y, open);
@@ -75,11 +86,62 @@ void vertex() {
 		float turn = max(0.0, cos(UV.y - t * 1.23));
 		lit_glass = (0.08 + 4.0 * pow(turn, 7.0)) * (0.2 + mv_sky.y + mv_sky.x);
 	}
+	if (display) {
+		// Warmth comes from the shelf above. Every bay belongs to one
+		// interior, even when another house has gone to bed.
+		float dark = smoothstep(0.12, 0.86, mv_sky.x + 0.33 * mv_sky.y + 0.17 * mv_sky.z);
+		float shift = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(0.86, 4.53))) * 156.24);
+		float closed = (1.0 - smoothstep(5.0, 6.4, local_hour) + smoothstep(21.0, 23.7, local_hour))
+			* smoothstep(0.07, 0.36, shift);
+		float warm = dark * (1.0 - closed * 0.94);
+		vec3 sunset = vec3(1.0, 0.71, 0.45);
+		if (kind == 22.0) {
+			float height = smoothstep(1.20, 2.34, VERTEX.y);
+			pigment *= 0.32 + height * 0.71;
+			float gold = 0.5 + 0.32 * height;
+			pigment = mix(pigment, vec3(0.87, 0.394, 0.14) * gold, warm * 0.92);
+			lit_glass = 0.032 + warm * 0.43;
+			steel = 0.95;
+		} else {
+			vec3 n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+			float rim = smoothstep(-0.5, 0.68, n.y);
+			pigment = mix(pigment, pigment * sunset, warm * 0.67);
+			lit_glass += (0.028 + 0.29 * warm + 0.018 * dark) * (0.33 + rim * 0.89);
+		}
+	}
+}
+
+// Salt staining, worn quartz stringers and tool marks on dressed
+// stone. Geometry carries the joint. Fade the marks before they alias.
+vec3 rubbed_stone(vec3 p, vec3 n, float distance_m, vec3 tint) {
+	vec2 x = vec2(p.x + p.z * 0.26, p.z - p.x * 0.26) + p.y * vec2(0.92, 0.53);
+	vec2 z = x * vec2(2.94, 4.77);
+	float warp = sin(z.x * 2.71 + z.y * 0.09) + 0.37 * cos(z.y * 2.1 + z.x * 1.65);
+	float run = sin(z.y + z.x * 0.53 + 0.67 * warp);
+	float crystal = (1.0 - smoothstep(0.012, 0.095, abs(run - 0.28)))
+		* smoothstep(0.03, 1.09, warp + 0.49 * sin(z.x - 3.93 * run));
+	vec2 grain = (x + vec2(run, warp) * 0.019) * vec2(22.0, 29.0);
+	vec2 uv = fract(grain) - 0.5;
+	float seed = fract(52.9829 * fract(dot(floor(grain), vec2(0.0671, 0.00583))));
+	float nick = (1.0 - smoothstep(0.011, 0.115, dot(uv, uv * vec2(0.791, 1.97)))) * step(0.62, seed);
+	float close = 1.0 - smoothstep(4.0, 12.0, distance_m);
+	float shape = 1.0 - smoothstep(11.0, 41.0, distance_m);
+	vec3 clay = mix(vec3(0.91, 0.936, 0.99), vec3(1.02, 1.0, 0.949), 0.54 + run * 0.42);
+	float wet = smoothstep(0.31, 1.0, mv_weather.y) * smoothstep(0.55, 0.98, n.y);
+	float rough = close * nick * (seed > 0.944 ? 0.26 : -0.237);
+	rough += shape * (crystal * 0.16 + 0.04 * warp + 0.035 * run);
+	return tint * clay * (1.0 + rough - 0.11 * wet);
 }
 
 void fragment() {
+	// Even a swept camera can pass into an uncollided basket or garland.
+	// Keep shadow and reflection views intact.
+	if (PROJECTION_MATRIX[3][3] < 0.5 && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u
+			&& mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
 	ALBEDO = pigment;
-	if (stone > 2.5) {
+	if (stone > 5.5) {
+		ALBEDO = rubbed_stone(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
+	} else if (stone > 2.5) {
 		// Staggered limestone courses, pavers and pantiles. Filter joints
 		// by their screen footprint before they collapse to sub-pixel lines.
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
@@ -102,6 +164,29 @@ void fragment() {
 		ALBEDO *= mix(1.0, 0.63 + 0.21 * sin(0.37 * groove) - 0.26 * split, 1.0 - smoothstep(10.0, 32.0, length(VERTEX)));
 	} else if (stone > 0.5) {
 		ALBEDO = country_rock(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
+	}
+	// The arch and gallery put their metalwork in permanent shadow.
+	// Keep a broad band of sky on the convex edges, a dark reflected
+	// floor underneath and a narrow highlight along the rubbed lip.
+	// Fade the narrow bands before they are smaller than a pixel.
+	if (steel > 0.57 && steel < 0.63) {
+		vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
+		float eye = 1.0 - smoothstep(5.5, 23.0, length(VERTEX));
+		float sky = smoothstep(-0.15, 0.53, r.y);
+		float edge = 1.0 - smoothstep(0.055, 0.175, abs(r.y - 0.58 - 0.19 * r.x));
+		float rim = 1.0 - smoothstep(0.02, 0.15, abs(r.y + 0.62));
+		ALBEDO *= mix(1.0, 0.51 + 0.84 * sky + 0.46 * rim, eye);
+		ALBEDO += vec3(0.78, 0.63, 0.38) * edge * eye;
+	}
+	if (steel > 0.90) {
+		// The moving reflection is confined to the glass behind the goods.
+		vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
+		float sky = smoothstep(-0.31, 0.65, r.y);
+		float d = abs(r.y - 0.19 + 0.62 * r.x + 0.37 * r.z);
+		float drift = 1.0 - smoothstep(0.04, 0.29, d);
+		float feather = 1.0 - smoothstep(0.01, 0.037, abs(d - 0.144));
+		float light = (1.0 - 0.85 * mv_sky.x) * (1.0 - smoothstep(9.0, 39.0, length(VERTEX)));
+		ALBEDO += vec3(0.516, 0.755, 0.883) * light * (0.13 * sky + 0.052 * drift + 0.062 * feather);
 	}
 	EMISSION = pigment * lit_glass;
 	ROUGHNESS = 0.83;

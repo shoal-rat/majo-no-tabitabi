@@ -13,7 +13,7 @@ const CRUISE := 15.0
 const BOOST := 26.0
 const CLIMB := 9.0
 const BOOST_MANA := 12.0
-const MAX_Y := 300.0
+const MAX_Y := 1250.0  # 162 m clear of the highest crown
 const SEAT := Vector3(0.022, 0.380, 0.020)   # the shaft axis below her two seated contact points (broom-contact.js), less the 12 mm of skirt she sits on
 const CLEAR := 0.42                         # lowest origin height above ground / water while riding
 const RADIUS := 0.5
@@ -37,6 +37,23 @@ var exhausted := false
 var appear := 0.0
 var vanishing := false
 var glow := 0.0
+# The controls, lift and arrival clocks run on physics time, independently
+# of the render rate and of the mount and dismount clips.
+const SETTLE := 0.24
+const APPROACH := 2.8
+var launch := false
+var flight_t := 0.0
+var _turn_until := 0.0
+var look := 0.0
+var braking := false
+var settle := 0.0
+var _explicit := false
+var _descent := 0.0
+# A short, swept move away from a wall can clear the lip of an eave.
+# Never give the broom a horizontal shove under an uninterrupted ceiling.
+var _out := Vector3.ZERO
+var _lip := 0.0
+var _probe := 0.0
 var dive_t := 0.0
 var hover_t := 0.0
 var _was_boost := false
@@ -63,10 +80,47 @@ static func wake_drive(sp: float) -> float:
 	return 0.38 * smoothstep(2.0, 15.0, sp) + 0.62 * smoothstep(15.0, 26.0, sp)
 
 
-func mount() -> bool:
+## A marked street bend offers a short brake on stick release. Forward thrust,
+## banking and the rider's heading stay under player control.
+func offer_tight_turn() -> void:
+	_turn_until = flight_t + 1.25
+
+
+func clear_approach() -> void:
+	braking = false
+	_explicit = false
+	_descent = 0.0
+	settle = 0.0
+
+
+## A deliberate low dismount uses the same approach as holding descend.
+## The usual high-altitude jump off, dives and forced exits stay immediate.
+func request_landing() -> bool:
+	if not active or flight_t < 0.38:
+		return false
+	var at: Vector3 = P.pos
+	var hit: Dictionary = P.ray(at + Vector3.UP * 0.12, at - Vector3.UP * APPROACH)
+	if hit.is_empty() or hit.normal.y < cos(P.body.floor_max_angle):
+		return false
+	if P.world_is_water(at.x, at.z) and hit.position.y < P.water_surface_at(at.x, at.z):
+		return false
+	_explicit = true
+	braking = true
+	return true
+
+
+func mount(on_land := false) -> bool:
 	if active:
 		return false
 	active = true
+	_lip = 0.0
+	_probe = 0.0
+	clear_approach()
+	look = 0.0
+	launch = on_land
+	flight_t = 0.0
+	_turn_until = 0.0
+	dive_t = 0.0
 	vanishing = false
 	appear = 0.0
 	course = P.yaw
@@ -74,7 +128,7 @@ func mount() -> bool:
 	gust = 0.0; rise_rate = 0.0; acceleration = 0.0; skim = 0.0; yaw_rate = 0.0
 	_was_boost = false
 	speed = Vector2(P.vel.x, P.vel.z).length() * 0.8
-	vy = maxf(P.vel.y, 0.0) + (3.5 if P.grounded else 1.5)
+	vy = 0.0 if launch else maxf(P.vel.y, 0.0) + 1.5
 	strafe = 0.0; bank = 0.0; pitch = 0.0
 	glow = 0.0
 	P.fx("broom_call", P.pos + Vector3(0, 0.32, 0), {"color": Color("ffd27a"), "scale": 0.9})
@@ -90,11 +144,16 @@ func dismount(reason: String = "manual") -> bool:
 	if not active:
 		return false
 	active = false
+	clear_approach()
+	launch = false
 	vanishing = true
 	P.fx("broom_call", P.pos + Vector3(0, 0.36, 0), {"color": Color("ffe2a8"), "scale": 0.55})
 	P.sfx("broom_dismiss")
-	# carry some momentum into the jump off
-	P.vel = Vector3(P.vel.x * 0.55, maxf(vy, 2.5) if reason == "manual" else 0.0, P.vel.z * 0.55)
+	# A grounded exit hands horizontal momentum straight to the next stride.
+	if reason == "ground":
+		P.vel.y = 0.0
+	else:
+		P.vel = Vector3(P.vel.x * 0.55, maxf(vy, 2.5) if reason == "manual" else 0.0, P.vel.z * 0.55)
 	speed = 0.0
 	if boosting:
 		G.emit("player:boost", {"on": false})
@@ -109,7 +168,10 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 	gust = damp(gust, 1.0 if boosting else 0.0, 4.2 if boosting else 2.4, dt)
 	var prev := speed
 	var my: float = inp.my
-	if my > 0.0:
+	if braking:
+		# Ease toward a running step with forward held, or a full stop.
+		speed = move_toward(speed, 3.35 * my, (43.0 if absf(speed) > 8.0 else 27.0) * dt)
+	elif my > 0.0:
 		var target := cruise + (boost_v - cruise) * gust
 		# a dive feeds kinetic energy into the glide (actual altitude change, so descend against a lake gains nothing)
 		var exchange := -7.5 * rise_rate / maxf(8.0, absf(speed))
@@ -117,7 +179,7 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 		speed = clampf(damp(speed, target, drag, dt) + exchange * dt, -3.5, boost_v * 1.18)
 	else:
 		var target := -3.5 if my < 0.0 else 0.0
-		var decel := 20.0 if my < 0.0 else 5.5
+		var decel := 20.0 if my < 0.0 or flight_t < _turn_until else 5.5
 		speed += clampf(target - speed, -decel * dt, decel * dt)
 	acceleration = damp(acceleration, (speed - prev) / maxf(dt, 0.001), 5.0, dt)
 	var moving := smoothstep(2.0, cruise, absf(speed))
@@ -125,6 +187,7 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 	var steering := clampf(angle_difference(heading, cam_yaw) * 3.8, -2.25, 2.25)
 	var mx: float = inp.mx
 	var want_bank := moving * clampf(-steering * (0.44 + 0.23 * fast) + 0.32 * mx, -0.93, 0.93)
+	look = damp(look, -want_bank, 22.0, dt)
 	bank = damp(bank, want_bank, 5.6, dt)
 	var turn_rate := -tan(bank) * 21.0 / maxf(cruise * 0.78, absf(speed))
 	# at low speed the broom can pivot; at speed its curvature comes from the bank
@@ -132,7 +195,10 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 	yaw_rate = damp(yaw_rate, y if absf(speed) > 1.5 or my != 0.0 else 0.0, 8.0, dt)
 	heading += yaw_rate * dt
 	course = damp_angle(course, heading, 10.0 - 6.5 * fast, dt)
-	strafe = damp(strafe, mx * (6.5 - 4.2 * fast), 5.0, dt)
+	if braking:
+		strafe = move_toward(strafe, mx * 2.25, 23.0 * dt)
+	else:
+		strafe = damp(strafe, mx * (6.5 - 4.2 * fast), 5.0, dt)
 
 
 ## Keep only tangential horizontal momentum at a wall. Project in world space before returning
@@ -151,6 +217,40 @@ static func can_land(height: float, along: float, across: float, surface_y: floa
 	return height >= -0.10 and height < 0.12 and along * along + across * across < 25.0 and surface_y >= floor_limit
 
 
+## Only after a real ceiling contact, look for a wall and a short path
+## around the lip. Require both the exit and the headroom outside to be
+## open. Movement itself still sweeps the rider and the long shaft.
+func _find_edge() -> void:
+	var chest: Vector3 = P.pos + Vector3.UP * 0.92
+	for angle in [0.0, 1.18, -1.18, PI]:
+		var aim := heading + float(angle)
+		var hit: Dictionary = P.ray(chest, chest + Vector3(sin(aim), 0, cos(aim)) * 1.62)
+		if hit.is_empty() or absf(hit.normal.y) > 0.28:
+			continue
+		var outward := Vector3(hit.normal.x, 0.0, hit.normal.z).normalized()
+		var outside := chest + 1.35 * outward
+		if not P.ray(chest, outside, true).is_empty():
+			continue
+		if not P.ray(outside, outside + Vector3.UP * 3.1, true).is_empty():
+			continue
+		# A deeper cornice may clear her head but still catch the nose
+		# or bristles about a metre below. Leave space for both.
+		var near := chest + 0.50 * outward
+		var deep: bool = not P.ray(near, near + Vector3.UP * 1.70, true).is_empty()
+		if deep and not P.ray(outside, outside + 0.94 * outward, true).is_empty():
+			continue
+		_out = outward
+		_lip = 0.58 if deep else 0.34
+		return
+
+
+func _clear_lip(dt: float, velocity: Vector3) -> Vector3:
+	_lip = maxf(0.0, _lip - dt)
+	var along := velocity.dot(_out)
+	var away := 4.35 * smoothstep(0.0, 0.095, _lip)
+	return velocity + _out * maxf(0.0, away - along)
+
+
 ## One flight tick. inp = { mx, my, up, down, boost }. Returns "fly", "landed" or "dive".
 func fly(dt: float, inp: Dictionary) -> String:
 	var k: float = 1.0 + 0.08 * P.upgrade("broom")
@@ -161,7 +261,16 @@ func fly(dt: float, inp: Dictionary) -> String:
 		exhausted = true
 	elif P.mana > 15.0:
 		exhausted = false
-	boosting = inp.boost and inp.my > 0.0 and not exhausted
+	flight_t += dt
+	# Descend while driving the broom into a low pass. Only release the
+	# boost to brake, or explicitly ask to land. A deep dive stays a dive.
+	var pass_low: bool = inp.boost and inp.my > 0.0 and not exhausted and not _explicit
+	if inp.up or pass_low:
+		clear_approach()
+	# Once the feet are committed a brief key release is fine. Up always aborts.
+	elif not inp.down and not _explicit and settle == 0.0:
+		clear_approach()
+	boosting = inp.boost and inp.my > 0.0 and not exhausted and not braking
 	if boosting:
 		P.mana = maxf(0.0, P.mana - BOOST_MANA * dt)
 		if not _was_boost:
@@ -203,6 +312,13 @@ func fly(dt: float, inp: Dictionary) -> String:
 		vy_t = minf(vy_t, -2.2)
 	if pos.y > MAX_Y - 4.0:
 		vy_t = minf(vy_t, (MAX_Y - pos.y) * 1.5)
+	if braking and not inp.up:
+		vy_t = minf(vy_t, -3.2)
+	# Plant, load the shaft, then push. Steering and a climb request
+	# remain live during the transfer. No teleport above low ceilings.
+	if launch and flight_t <= 0.45:
+		var push := smoothstep(0.10, 0.22, flight_t) * (1.0 - smoothstep(0.24, 0.45, flight_t))
+		vy_t = maxf(0.0, vy_t) * smoothstep(0.06, 0.22, flight_t) + push * 4.45
 	vy = damp(vy, vy_t, 4.5, dt)
 	if absf(speed) < 1.0 and not inp.up and not inp.down:
 		hover_t += dt
@@ -214,6 +330,12 @@ func fly(dt: float, inp: Dictionary) -> String:
 	var rx := -fz
 	var rz := fx
 	P.vel = Vector3(fx * speed + rx * strafe, vy, fz * speed + rz * strafe)
+	_probe = maxf(0.0, _probe - dt)
+	var climbing: bool = inp.up and not inp.down and not exhausted and vy_t > 0.0
+	if not climbing:
+		_lip = 0.0
+	elif _lip > 0.0:
+		P.vel = _clear_lip(dt, P.vel)
 	var before: Vector3 = pos
 	var hit_ceiling: bool = P.move_body(P.vel, 0.0)
 	if P.body.is_on_wall():
@@ -224,6 +346,9 @@ func fly(dt: float, inp: Dictionary) -> String:
 		speed = resolved.x * fx + resolved.z * fz
 		strafe = resolved.x * rx + resolved.z * rz
 	pos = P.pos
+	if hit_ceiling and climbing and _lip <= 0.0 and _probe <= 0.0:
+		_probe = 0.21
+		_find_edge()
 	if hit_ceiling or pos.y > MAX_Y:
 		if pos.y > MAX_Y:
 			P.set_pos(Vector3(pos.x, MAX_Y, pos.z))
@@ -234,11 +359,35 @@ func fly(dt: float, inp: Dictionary) -> String:
 	var level: float = P.water_surface_at(pos.x, pos.z)
 	var over_water: bool = gy < level and P.world_is_water(pos.x, pos.z)
 	var floor_y: float = (level if over_water else gy) + CLEAR
-	if pos.y < floor_y:
+	var gap := pos.y - gy
+	var limit := cos(P.body.floor_max_angle)
+	var landable: bool = not over_water and P.ground_normal.y >= limit and gap < APPROACH and gap >= -0.07
+	if not landable or inp.up or pass_low:
+		clear_approach()
+	elif flight_t > 0.38:
+		_descent = _descent + dt if inp.down else 0.0
+		if _descent >= 0.083:
+			braking = true
+		var slow := speed * speed + strafe * strafe < 25.0
+		if settle > 0.0 and (not slow or gap > 0.84):
+			clear_approach()
+		elif slow and gap < CLEAR + 0.12 and (braking or vy < 0.5) and (flight_t >= 0.66 or not launch):
+			if settle == 0.0:
+				P.act("broom_dismount", {"fade": 0.07, "restart": true, "next": "move"})
+			settle = minf(1.0, settle + dt / SETTLE)
+			braking = true
+	# Only reduce hover clearance after braking. A missing tread, a
+	# wall or the water immediately restores the normal flight envelope.
+	var clearance := CLEAR * (1.0 - smoothstep(0.0, 0.91, settle))
+	if launch:
+		clearance *= smoothstep(0.125, 0.40, flight_t)
+	var hover: float = floor_y - CLEAR + clearance
+	if pos.y < hover:
 		# rising land lifts the broom smoothly instead of a hard snap
-		var ny: float = minf(floor_y, before.y + maxf(0.0, floor_y - before.y) * minf(1.0, dt * 14.0) + 0.02)
-		ny = maxf(ny, floor_y - 0.6)
-		P.set_pos(Vector3(pos.x, ny, pos.z))
+		var ny: float = minf(hover, before.y + maxf(0.0, hover - before.y) * minf(1.0, dt * 14.0) + 0.02)
+		ny = maxf(ny, hover - 0.6)
+		# Sweep the hover correction as well, especially below low shop roofs.
+		P.body.move_and_collide(Vector3.UP * (ny - pos.y))
 		vy = maxf(vy, 0.0)
 		pos = P.pos
 	var hgt: float = pos.y - floor_y
@@ -255,10 +404,19 @@ func fly(dt: float, inp: Dictionary) -> String:
 		dive_t = 0.0
 	# auto dismount: settled onto ground / water at low speed
 	var descending: bool = inp.down or (not inp.up and vy < 0.5)
-	var support_y: float = 1.0 if over_water else P.ground_normal.y
-	if descending and appear >= 1.0 and can_land(hgt, speed, strafe, support_y, cos(P.body.floor_max_angle)):
-		dismount("water" if over_water else "ground")
+	if over_water and descending and flight_t >= 0.38 and can_land(hgt, speed, strafe, 1.0, limit):
+		dismount("water")
 		return "landed"
+	if settle >= 1.0:
+		# Slow and over land (checked above). The centre ray can read a
+		# lower tread even with the boot planted against the next lip.
+		# Use the actual swept contact, never a fallback terrain height.
+		if P.touch_broom_floor():
+			P.yaw = heading
+			dismount("ground")
+			return "landed"
+		if pos.y - gy < 0.12:
+			clear_approach()
 	var drive := wake_drive(absf(speed))
 	pitch = damp(pitch, clampf(-rise_rate * 0.035 + 0.1 * drive + acceleration * 0.009, -0.42, 0.45), 5.0, dt)
 	P.yaw = heading

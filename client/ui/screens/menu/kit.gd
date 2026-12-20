@@ -279,7 +279,7 @@ class Row extends Control:
 	var hover := false
 	var done := false          # the title struck through in wine
 	var title: Label
-	var pad := Vector4(16, 9, 12, 9)
+	var pad := Vector4(22, 11, 12, 11)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
@@ -312,18 +312,12 @@ class Row extends Control:
 		var r := Rect2(Vector2.ZERO, size)
 		# the hairline: 14u from each side, 1u at the bottom
 		draw_rect(Rect2(14, size.y - 1.0, size.x - 28.0, 1.0), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.18))
-		var bg := 0.13 if sel else (0.06 if hover else 0.0)
-		if bg > 0.0:
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, bg)
-			sb.set_corner_radius_all(4)
-			sb.anti_aliasing = true
-			if sel:
-				sb.set_border_width_all(1)
-				sb.border_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.35)
-			draw_style_box(sb, r)
 		if sel:
-			D_.star(self, Vector2(3 + 4.5, size.y * 0.5), 9.0, T.BRASS3)
+			D_.hgrad(self, r, Color("#b1cfc7"), Color("#dfdfc780"))
+			draw_rect(Rect2(0, 0, 3, size.y), Color("#215859"))
+			D_.star(self, Vector2(12, size.y * 0.5), 10, Color("#215859"))
+		elif hover:
+			draw_rect(r, Color("#be96412b"))
 		if done and title and is_instance_valid(title):
 			var f: Font = title.get_theme_font("font")
 			var fs := title.get_theme_font_size("font_size")
@@ -342,7 +336,7 @@ static func row(parent: Node) -> Row:
 
 
 static func row_title(r: Row, text: String, dim := false) -> Label:
-	var l := U.label(r.box, text, "display", 15.0, T.INK3 if dim else T.INK, 600, 0.04, false, 1.35)
+	var l := U.label(r.box, text, "display", 16.0, T.INK3 if dim else T.INK, 600, 0.04, false, 1.35)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.clip_text = true
@@ -353,7 +347,7 @@ static func row_title(r: Row, text: String, dim := false) -> Label:
 
 ## `.chip`: 400 12u body ink3 .06em (act = wine)
 static func row_chip(r: Row, text: String, act := false) -> Label:
-	var l := U.label(r.box, text, "body", 12.0, T.WINE if act else T.INK3, 400, 0.06, false, 1.0)
+	var l := U.label(r.box, text, "body", 13.0, T.WINE if act else T.INK2, 400, 0.06, false, 1.0)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return l
 

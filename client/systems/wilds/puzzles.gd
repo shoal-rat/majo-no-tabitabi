@@ -125,6 +125,26 @@ func get_p(id: String):
 	return by_id.get(id)
 
 
+## A solved mechanism and the actual chest can stand on different rocks.
+## Only offer rewards that the player has already revealed.
+func nearby_reward(at: Vector3) -> Vector3:
+	var found := Vector3.INF
+	var best := 36.0 * 36.0
+	var states: Dictionary = W.wstate().puzzles
+	for id in states:
+		if states[id] != "solved":
+			continue
+		var p = by_id.get(id)
+		if not p or not p.get("chest") or not p.chest.group.visible:
+			continue
+		var pos: Vector3 = p.chest.group.global_position
+		var d := at.distance_squared_to(pos)
+		if d < best:
+			found = pos
+			best = d
+	return found
+
+
 func counts() -> Dictionary:
 	var n := 0
 	for p in list:

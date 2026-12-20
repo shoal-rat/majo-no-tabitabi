@@ -111,7 +111,7 @@
 - `sky_traveller_cloudbank`
 - `char_fran`、`char_saya`、`char_elaina_mother`、`char_innkeeper`、`char_exam_witch`、`char_elaina`、`char_elaina_father`、`char_elaina_apprentice`、`char_elaina_swim_a`、`char_elaina_swim_b` [制作工具](tools/journey/build-cast.mjs)
 
-- 睡衣（`char_elaina_voile`）为试验性衣装，底模未获再分发许可，不能用于发行。裙装按项目提供的三视图制作，褶纹明暗取自图中的面料。衣装卡（`ui_outfit_voile`）用游戏内模型渲染生成。[裙装制作工具](tools/costume/voile-dress.mjs) · [衣装卡工具](tools/costume/wardrobe-pics.mjs)
+- 睡衣和衣装菜单改编自 [Mortis77 的提案与实现](https://github.com/shoal-rat/majo-no-tabitabi/pull/95)。[新裙装](tools/costume/voile-dress.mjs)使用项目已有的旅人骨架、头发和表情，重新缝制棉裙、腰带、星扣和软鞋。衣装卡与对话头像以本项目的日常服立绘为参考，由 OpenAI Image Gen 生成。
 
 ## 程序库
 

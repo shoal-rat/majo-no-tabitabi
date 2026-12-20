@@ -1,15 +1,36 @@
 extends RefCounted
 ## ep1-03 · 蝴蝶与晾衣绳 (docs/story/scripts/ep1-03.md): the butterflies lead her in through the wood to the washing line,
-## where Fran lies in the grass; the first meeting and its choice (going home is asked as often as she likes; each time
-## counts in ep1_goHome). The forest edge before it is a plain reach step; the trial's request follows.
+## where Fran sits in the grass; the first meeting and its choice (going home is asked as often as she likes; each time
+## counts in ep1_goHome). The trial's next two interactions stay here in the yard.
 
 const Stage := preload("res://systems/story/client/ep1_stage.gd")
 
 
 static func play(S, step: Dictionary, ok: Callable) -> void:
 	var B = Stage.of(S)
-	if str(step.get("id", "")) == "c_e1_butterflies":
-		await _butterflies(S, B, ok)
+	match str(step.get("id", "")):
+		"c_e1_butterflies":
+			await _butterflies(S, B, ok)
+			if ok.call() and B.P().pos.distance_squared_to(B.place("c_e1_fallen")) > 2.25:
+				B.frame_exit(B.place("c_e1_fallen"), -0.41)
+		"request", "chores":
+			await _linen(B, step, ok)
+
+
+static func _linen(B, step: Dictionary, ok: Callable) -> void:
+	var pick: bool = step.id == "request"
+	var opts := {"npc": "fran" if pick else ""}
+	var place: Vector3 = B.place(step.anchor)
+	var bundle = B.props.linen
+	if bundle:
+		opts["insert"] = bundle.take() if pick else bundle.lower()
+		B.sfx("pickup" if pick else "ui_confirm")
+	var player = B.P()
+	if player and player.grounded and not player.on_broom:
+		player.play_action("interact", {"face": place})
+	await B.say(step.id, opts)
+	if ok.call():
+		B.frame_exit(B.place("c_e1_dry" if pick else "c_e1_tableFran"), -0.21)
 
 
 static func _butterflies(_S, B, ok: Callable) -> void:

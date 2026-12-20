@@ -152,6 +152,7 @@ func _build() -> void:
 	flames_mod.setup(root)
 	lights = Lights.new()
 	lights.setup(root)
+	RenderingServer.frame_pre_draw.connect(_expose_flashes)
 	circles = Circles.new()
 	circles.setup(root, q)
 	bodies = Bodies.new()
@@ -624,7 +625,8 @@ func ring(pos: Vector3, o := {}) -> void:
 	var r := float(o.get("radius", 4.0))
 	var cam := _cam()
 	var rk := clampf(cam.global_position.distance_to(pos) / maxf(1.0, r * 1.3), 0.3, 1.0) if cam else 1.0
-	ground.ring(pos, r, _col(o.get("color"), Color.WHITE), float(o.get("dur", 0.5)), float(o.get("delay", 0.0)), float(o.get("width", 0.16)), float(o.get("intensity", 1.0)) * 2.6 * rk)
+	ground.ring(pos, r, _col(o.get("color"), Color.WHITE), float(o.get("dur", 0.5)), float(o.get("delay", 0.0)),
+		float(o.get("width", 0.16)), float(o.get("intensity", 1.0)) * 2.6 * rk, bool(o.get("on_surface", false)))
 
 
 ## web fx.sigil: the layered rune circle flat on the ground under pos (o.y: at that height), drawing itself on, turning
@@ -761,11 +763,13 @@ func _on_cast(e) -> void:
 	var col := Color.hex((int(Circles.COL[el]) << 8) | 0xff)
 	var D: Vector3 = e.dir if e.get("dir") is Vector3 and (e.dir as Vector3).length_squared() > 1e-8 else UP
 	D = D.normalized()
-	if MOTIF.has(el):
-		_motif(el, P + D * (0.33 if big else 0.18), D, 1.26 if big else 0.77, 0.79 if big else 0.52, 1.0)
+	# The hand already has a glyph and a cast stroke. Keep the third,
+	# element-specific silhouette on heavy releases and combinations.
+	if big and MOTIF.has(el):
+		_motif(el, P + D * 0.37, D, 1.14, 0.69, 1.0)
 	# the release (web K.shock(P, big ? 1.1 : .6, col, {up: D, dur: big ? .35 : .22, width: .3, I: 2}), fx.flash)
-	shapes.add({"kind": "ring", "pos": P, "up": D, "radius": 1.1 if big else 0.6, "life": 0.35 if big else 0.22,
-		"width": 0.3, "grow0": 0.25, "grow": 1.0, "alpha": 0.72}, col)
+	shapes.add({"kind": "ring", "pos": P, "up": D, "radius": 1.1 if big else 0.5, "life": 0.35 if big else 0.16,
+		"width": 0.3 if big else 0.14, "grow0": 0.25, "grow": 1.0, "alpha": 0.72 if big else 0.44}, col)
 	lights.flash_cd(P, col, 23.0 if big else 10.0, 0.23 if big else 0.15, 7.0 if big else 4.0)
 	match el:
 		"fire":   # web combustion.bloom at the hand (flame cards: elements/flames.js burst)
@@ -812,7 +816,19 @@ func _on_combo(e) -> void:
 	_motif(els[1], at + UP * 0.27, UP, r * 0.72, 0.63, -1.0)
 
 
+# Spells and secondary impacts can post flashes after our _process.
+# Resolve them together, just before the first frame that sees them.
+func _expose_flashes() -> void:
+	if lights._flash.is_empty():
+		return
+	var c := _cam()
+	if c:
+		lights.expose(c.global_position, tan(deg_to_rad(c.fov * 0.5)))
+
+
 func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_expose_flashes):
+		RenderingServer.frame_pre_draw.disconnect(_expose_flashes)
 	if flames_mod:
 		flames_mod.clear()
 	G.off("spell:clash", _on_clash)

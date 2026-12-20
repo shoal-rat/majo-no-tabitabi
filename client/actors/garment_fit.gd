@@ -1,0 +1,307 @@
+@tool
+extends RefCounted
+## Cut in bind space. Imported vertex numbers can change on reimport, so match
+## the pieces by their actual UV charts. No work on the per-frame skinning path.
+const TUCK := &"seatTuck"
+
+
+static func fit(root: Node, id: String) -> void:
+	if id in ["char_elaina", "char_elaina_apprentice"]:
+		_fit_panel(root, "elaina_ankle")
+		if id == "char_elaina":
+			_fit_panel(root, "traveller_coat")
+	elif id == "char_saya":
+		_fit_panel(root, "akari_body")
+	elif id == "char_elaina_swim_a":
+		_fit_panel(root, "akari_beach_shirt")
+	elif id == "char_elaina_swim_b":
+		_fit_panel(root, "akari_swim_neckline")
+		_fit_panel(root, "akari_swim_waist")
+
+
+static func _fit_panel(root: Node, label: String) -> void:
+	var shirt := label == "akari_beach_shirt"
+	var mi := root.find_child(label, true, false) as MeshInstance3D
+	if not mi or not mi.mesh is ArrayMesh:
+		return
+	var src := mi.mesh as ArrayMesh
+	if src.has_meta(&"fitted_panel"):
+		mi.mesh = src.get_meta(&"fitted_panel")
+		return
+	var count := 6 if shirt else (1 if label == "elaina_ankle" else 2)
+	if src.get_surface_count() < count or src.get_blend_shape_count() != (1 if shirt else 0):
+		return
+	if label == "akari_body" and (not src.surface_get_material(1) or src.surface_get_material(1).resource_name != "cloth_saya_stockings"):
+		return
+	var out := ArrayMesh.new()
+	if shirt:
+		if src.blend_shape_mode != Mesh.BLEND_SHAPE_MODE_NORMALIZED:
+			return
+		out.blend_shape_mode = src.blend_shape_mode
+		out.add_blend_shape(src.get_blend_shape_name(0))
+		out.add_blend_shape(TUCK)
+	var inner: Array
+	for s in src.get_surface_count():
+		var a := src.surface_get_arrays(s)
+		var morphs: Array[Array] = []
+		if shirt:
+			morphs = src.surface_get_blend_shape_arrays(s)
+			morphs.append(_tuck(a, s >= 4))
+		elif label == "akari_body":
+			_saya_lining(a, s)
+		elif label == "traveller_coat":
+			_jacket(a)
+		elif label == "elaina_ankle":
+			_boot(a)
+		elif s == 0:
+			inner = a
+		elif s == 1:
+			_separate(inner, a, label == "akari_swim_waist")
+		out.add_surface_from_arrays(src.surface_get_primitive_type(s), a, morphs)
+		out.surface_set_name(s, src.surface_get_name(s))
+		out.surface_set_material(s, src.surface_get_material(s))
+	src.set_meta(&"fitted_panel", out)
+	mi.mesh = out
+
+
+## The apprentice's dark knit runs all the way to the toes, under a
+## separate pale boot. The overlap at the other end is only 1 mm.
+## Recess the hidden layers into the boot and below the top welt.
+## Keep the two visible edges, bindings, morphs and UVs untouched.
+static func _saya_lining(a: Array, panel: int) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		var p := v[i]
+		if panel == 0 and p.y < 0.715:
+			var axis := Vector3(0.065 * signf(p.x), p.y, 0.0)
+			v[i] = p.lerp(axis, 0.24 * (1.0 - smoothstep(0.679, 0.715, p.y)))
+		elif panel == 1 and p.y < 0.255:
+			var axis := Vector3(0.052 * signf(p.x), 0.105, -0.010)
+			var ease := 0.72 * (1.0 - smoothstep(0.190, 0.255, p.y))
+			v[i] = p.lerp(axis, ease)
+			v[i].y = lerpf(v[i].y, p.y, smoothstep(0.074, 0.159, p.y))
+
+
+## Below the belt the short jacket is worn over the travelling cloak.
+## Roll out the rear and take in the two front corners under the swing
+## of the wrists. Apply the same cut to the facing and piping.
+static func _jacket(a: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		var p := v[i]
+		var rear := smoothstep(0.005, 0.115, -p.z)
+		var lower := 1.0 - smoothstep(0.956, 1.065, p.y)
+		v[i] += Vector3(p.x, 0, p.z).normalized() * (rear * lower * 0.029)
+		var flap := smoothstep(0.012, 0.103, p.z) * smoothstep(0.085, 0.161, absf(p.x))
+		v[i].x -= signf(p.x) * flap * (1.0 - smoothstep(0.905, 0.985, p.y)) * 0.027
+
+
+## The boot went directly from 100% foot to 100% shin at the ankle.
+## Blend through the bend and roll the heel out just above the sole.
+static func _boot(a: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var shin := {}
+	var foot := {}
+	for i in v.size():
+		if v[i].y > 0.16:
+			shin[signf(v[i].x)] = b[4 * i]
+		elif v[i].y < 0.05 and absf(v[i].x) > 0.02:
+			foot[signf(v[i].x)] = b[4 * i]
+	for i in v.size():
+		var p := v[i]
+		var side := signf(p.x)
+		if p.y < 0.06 or not shin.has(side) or not foot.has(side):
+			continue
+		var bend := smoothstep(0.062, 0.167, p.y)
+		var back := smoothstep(0.01, 0.065, -p.z) * smoothstep(0.055, 0.11, p.y)
+		v[i].z -= 0.006 * back
+		b[4 * i] = foot[side]
+		b[4 * i + 1] = shin[side]
+		w[4 * i] = 1.0 - bend
+		w[4 * i + 1] = bend
+
+
+## Give the reaching arm room at the top of the right sleeve. The rear
+## corner flares over the seat while the leading one clears the shaft.
+## The two corners taper out before the attached shoulder and centre seam.
+static func _seated(p: Vector3, panel: bool) -> Vector3:
+	if not panel:
+		if p.x < 0.0:
+			p.x -= 0.018 * (1.0 - smoothstep(0.18, 0.235, -p.x))
+	elif p.x > 0.0:
+		var outer := smoothstep(0.09, 0.15, p.x) * (1.0 - smoothstep(0.88, 0.96, p.y))
+		p.x += 0.036 * outer * (1.0 - smoothstep(-0.05, 0.03, p.z))
+	else:
+		var front := smoothstep(0.075, 0.17, -p.x) * (1.0 - smoothstep(0.915, 1.12, p.y))
+		p += Vector3(-0.012, 0.045, -0.044) * front * smoothstep(-0.18, -0.02, p.z)
+	return p
+
+
+## Construct once per outfit. Differentiate the cut for the normal and
+## tangent so a trim strand stays on the same side of each rolled edge.
+static func _tuck(a: Array, panel: bool) -> Array:
+	var shape := []
+	shape.resize(Mesh.ARRAY_MAX)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL].duplicate()
+	var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT].duplicate()
+	const STEP := 0.0001
+	for i in v.size():
+		var p := v[i]
+		v[i] = _seated(p, panel)
+		if v[i] == p:
+			continue
+		var jac := Basis((_seated(p + Vector3.RIGHT * STEP, panel) - v[i]) / STEP,
+				(_seated(p + Vector3.UP * STEP, panel) - v[i]) / STEP,
+				(_seated(p + Vector3.BACK * STEP, panel) - v[i]) / STEP)
+		n[i] = (jac.inverse().transposed() * n[i]).normalized()
+		var tangent := jac * Vector3(t[4 * i], t[4 * i + 1], t[4 * i + 2])
+		tangent = tangent.slide(n[i]).normalized()
+		for k in 3:
+			t[4 * i + k] = tangent[k]
+	shape[Mesh.ARRAY_VERTEX] = v
+	shape[Mesh.ARRAY_NORMAL] = n
+	shape[Mesh.ARRAY_TANGENT] = t
+	return shape
+
+
+static func _chart(a: Array, rows: int) -> Array:
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var grouped := {}
+	for i in uv.size():
+		var key := roundi(uv[i].y * 1000.0)
+		if not grouped.has(key):
+			grouped[key] = []
+		grouped[key].append(i)
+	if grouped.size() != rows:
+		return []
+	var keys := grouped.keys()
+	keys.sort()
+	var result := []
+	for key in keys:
+		var row: Array = grouped[key]
+		if row.size() * rows != uv.size():
+			return []
+		row.sort_custom(func(i, j): return uv[i].x < uv[j].x)
+		result.append(row)
+	return result
+
+
+## Two flounces, with a common seam under the rolled top. Make the top rows
+## move as one and allow the two free edges to keep their different waves.
+static func _separate(inner: Array, outer: Array, waist: bool) -> void:
+	var a := _chart(inner, 6)
+	var b := _chart(outer, 6)
+	if a.is_empty() or b.is_empty() or a[0].size() != b[0].size():
+		return
+	var v: PackedVector3Array = outer[Mesh.ARRAY_VERTEX]
+	for r in 6:
+		for j in b[r].size():
+			var i: int = b[r][j]
+			var ref: int = a[r][j]
+			var p: Vector3 = inner[Mesh.ARRAY_VERTEX][ref]
+			var radial := Vector3(p.x, 0, p.z).normalized()
+			var gap := (v[i] - p).dot(radial + Vector3.UP * 0.38)
+			v[i] += radial * clampf(0.0035 + 0.0007 * r - gap, 0.0, 0.007)
+			# The lower flounce rolls out toward the free edge. A longer
+			# return separates the silhouette from the short outer frill.
+			if waist:
+				var fall := smoothstep(0.0, 5.0, float(r))
+				var angle := atan2(p.x, p.z)
+				v[i] += (radial * 0.007 - Vector3.UP * (0.006 + 0.003 * cos(14.0 * angle))) * fall
+			if r < 2:
+				for field in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+					for k in 4:
+						outer[field][4 * i + k] = inner[field][4 * ref + k]
+	_refresh_frame(outer, b)
+
+
+## Both pieces must swing about the same chains. Even the 3 mm offset of
+## the facing is enough to select different bones across a chain boundary.
+static func coat_reference(sk: Skeleton3D, a: Array) -> PackedVector3Array:
+	var coat := sk.get_node_or_null("elaina_overcoat") as MeshInstance3D
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	if not coat or not coat.mesh or coat.mesh.get_surface_count() != 1:
+		return v
+	var shell := coat.mesh.surface_get_arrays(0)
+	var outside := _chart(shell, 8)
+	var inside := _chart(a, 8)
+	if inside.is_empty() or outside.is_empty() or inside[0].size() != outside[0].size():
+		return v
+	var refs := v.duplicate()
+	for r in inside.size():
+		for j in inside[r].size():
+			var p: Vector3 = shell[Mesh.ARRAY_VERTEX][outside[r][j]]
+			if p.distance_squared_to(v[inside[r][j]]) > 0.0001:
+				return v
+			refs[inside[r][j]] = p
+	return refs
+
+
+## Resample the swinging pleat between its actual columns. The finer lace
+## has 192 intervals around 128 pleats and a different UV atlas rectangle.
+## Share the two hinges at the anchor, leave the scalloped lower edge free.
+static func underskirt(outer: Array, lace: Array) -> void:
+	var rows := _chart(outer, 8)
+	var frill := _chart(lace, 4)
+	if rows.is_empty() or frill.is_empty() or rows[0].size() < 3 or frill[0].size() < 3:
+		return
+	var v: PackedVector3Array = lace[Mesh.ARRAY_VERTEX]
+	var shell: PackedVector3Array = outer[Mesh.ARRAY_VERTEX]
+	var hem: Array = rows[-1]
+	for j in frill[0].size():
+		var at: float = j * float(hem.size() - 1) / (frill[0].size() - 1)
+		var col := mini(int(at), hem.size() - 2)
+		var f := at - col
+		var left: int = hem[col]
+		var right: int = hem[col + 1]
+		var foot := shell[left].lerp(shell[right], f)
+		var knee := shell[rows[-2][col]].lerp(shell[rows[-2][col + 1]], f)
+		var weights := {}
+		for k in 8:
+			var ix := 4 * (left if k < 4 else right) + k % 4
+			var w: float = outer[Mesh.ARRAY_WEIGHTS][ix] * (1.0 - f if k < 4 else f)
+			if w > 0.00001:
+				var bone: int = outer[Mesh.ARRAY_BONES][ix]
+				weights[bone] = weights.get(bone, 0.0) + w
+		var bones := weights.keys()
+		bones.sort_custom(func(x, y): return weights[x] > weights[y])
+		var total := 0.0
+		for k in mini(4, bones.size()):
+			total += weights[bones[k]]
+		if total <= 0.0:
+			continue
+		for r in frill.size():
+			var i: int = frill[r][j]
+			var ref := foot.lerp(knee, clampf((v[i].y - foot.y) / maxf(knee.y - foot.y, 0.001), 0.0, 1.0))
+			var radial := Vector3(ref.x, 0, ref.z).normalized()
+			var gap := (ref - v[i]).dot(radial)
+			var inset := 0.006 if r < 2 else 0.002
+			v[i] -= radial * maxf(0.0, inset - gap)
+			for k in 4:
+				lace[Mesh.ARRAY_BONES][4 * i + k] = bones[k] if k < bones.size() else 0
+				lace[Mesh.ARRAY_WEIGHTS][4 * i + k] = weights[bones[k]] / total if k < bones.size() else 0.0
+	_refresh_frame(lace, frill)
+
+
+static func _refresh_frame(a: Array, rows: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT] if a[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+	var last: int = rows[0].size() - 1
+	for r in rows.size():
+		var row: Array = rows[r]
+		for j in row.size():
+			var i: int = row[j]
+			var along := v[row[(j + 1) % last]] - v[row[posmod(j - 1, last)]]
+			var down := v[rows[mini(r + 1, rows.size() - 1)][j]] - v[rows[maxi(r - 1, 0)][j]]
+			var normal := along.cross(down).normalized()
+			if normal.is_zero_approx():
+				continue
+			n[i] = normal if normal.dot(n[i]) > 0 else -normal
+			if not t.is_empty():
+				var tangent := Vector3(t[4 * i], t[4 * i + 1], t[4 * i + 2]).slide(n[i]).normalized()
+				for k in 3:
+					t[4 * i + k] = tangent[k]

@@ -51,6 +51,7 @@ var flowers: FlowersBeats
 var layer: Layer
 var clock: PlayClock
 var _hot: Array = []
+var _leaving := false
 
 
 func setup() -> void:
@@ -77,6 +78,24 @@ func setup() -> void:
 	G.on("player:outfit", func(_e): accessories())
 	G.on("quest:completed", func(e): if e is Dictionary and e.get("id") == "flowers": restore_own_outfit())
 	_hotspots()
+	G.on("game:restart", _on_leaving)
+	if G.ui_root:
+		G.ui_root.tree_exiting.connect(_on_leaving, CONNECT_ONE_SHOT)
+
+
+## The scene owns the dialogue controls. G owns the coroutines awaiting
+## them. Invalidate the chapter before waking a pending choice, while both
+## sides still exist. Nothing may advance, grant a reward or reopen a box.
+func _on_leaving(_why = null) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	session += 1
+	busy = false
+	dialogue.shutdown()
+	for m in layer.modules.values():
+		if m.has_method("abort"):
+			m.abort()
 
 
 # ---- the S helpers -------------------------------------------------------------------------------------------------

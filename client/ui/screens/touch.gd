@@ -45,6 +45,9 @@ var ui
 var inp
 var fingers := {}
 var buttons := {}           # visible id -> centre
+# Left and right limits for the bottom caption, updated only when
+# thumb controls change. Both are in the same canvas units as the HUD.
+var caption_band := Vector2.ZERO
 var owners := {}            # id -> pointer index
 var captions := {}
 var _stick_origin := Vector2.ZERO
@@ -248,12 +251,17 @@ func update(dt: float) -> void:
 	_layout_dirty = false
 	_mask = mask
 	buttons.clear()
+	caption_band = Vector2(156.0 + STICK * _scale + 24.0, size.x - 26.0)
 	bit = 1
 	for id in KEYS:
 		if mask & bit:
 			var site: Array = KEYS[id]
 			var k := _scale if site[1] > 0 else 1.0
-			buttons[id] = Vector2(size.x - site[0] * k, size.y - site[1] * k if site[1] > 0 else -site[1])
+			var p := Vector2(size.x - site[0] * k, size.y - site[1] * k if site[1] > 0 else -site[1])
+			buttons[id] = p
+			var radius := _radius(id)
+			if p.y + radius >= size.y - 176.0:
+				caption_band.y = minf(caption_band.y, p.x - radius - 18.0)
 		elif owners.has(id):
 			_finish(owners[id], true)
 		bit <<= 1
@@ -284,6 +292,9 @@ func feed(e: InputEvent) -> void:
 			_menu_event(e)
 			return
 		var id := "wheel" if ui.wheel_open else _hit(at)
+		# A tap on the objective opens the journal. Keep drags available for the camera.
+		if id == "" and G.mode == "play" and ui.screens.hud.tr_rect.has_point(at):
+			id = "journal"
 		if id == "wheel" and at.distance_to(size * 0.5) > 254.0:
 			ui.screens.wheel.close_wheel(false)
 			return
@@ -299,7 +310,7 @@ func feed(e: InputEvent) -> void:
 			id = "move" if at.x < size.x * 0.5 else "look"
 		if owners.has(id) or fingers.has(index):
 			return
-		fingers[index] = {"id": id, "start": at, "pos": at, "time": _clock}
+		fingers[index] = {"id": id, "index": index, "start": at, "pos": at, "time": _clock}
 		owners[id] = index
 		_begin(id, at)
 	elif fingers.has(index):
@@ -329,7 +340,7 @@ func _begin(id: String, at: Vector2) -> void:
 				inp.sim_down("sprint")
 			else:
 				inp.sim_up("sprint")
-		"look", "swap", "skip": pass
+		"look", "swap", "skip", "journal": pass
 		"wheel": ui.screens.wheel.touch_point(at - size * 0.5)
 		_:
 			if id == "jump":
@@ -339,6 +350,14 @@ func _begin(id: String, at: Vector2) -> void:
 
 func _drag(f: Dictionary, displacement: Vector2, delta: Vector2) -> void:
 	var id: String = f.id
+	if id == "journal" and displacement.length() > 14.0:
+		owners.erase("journal")
+		if not owners.has("look"):
+			id = "look"
+			f.id = id
+			owners.look = f.index
+		else:
+			f.id = "ignore"
 	if id == "wheel":
 		ui.screens.wheel.touch_point(f.pos - size * 0.5)
 	elif id == "swap" and (ui.wheel_open or displacement.length() >= 44.0):
@@ -372,7 +391,11 @@ func _finish(index: int, cancelled: bool) -> void:
 		"move":
 			_stick_value = Vector2.ZERO
 			inp.sim_move(0.0, 0.0)
-		"look", "sprint": pass
+		"look", "sprint", "ignore": pass
+		"journal":
+			if not cancelled and _clock - f.time < 0.5 and f.start.distance_to(f.pos) <= 14.0 and ui.screens.hud.tr_rect.has_point(f.pos):
+				release_all()
+				ui.open_menu("journal")
 		"skip": _skip = 0.0
 		"wheel":
 			ui.screens.wheel.touch_point(f.pos - size * 0.5)
@@ -482,12 +505,19 @@ func _disc(id: String, center: Vector2) -> void:
 	var alpha := 1.0 if active else _opacity
 	var ring := Color(accent, alpha)
 	var big := id in ["cast", "attack"]
-	var fill := INK.lerp(accent, 0.48 if active else (0.22 if big else 0.035))
+	var fill := INK.lerp(accent, 0.38 if active else (0.16 if big else 0.025))
+	if active:
+		draw_circle(center, r + 8.0, Color(accent, 0.18), true, -1.0, true)
+		r *= 0.94
 	draw_circle(center + Vector2(0, 3), r + 1.5, Color(INK, 0.28 * alpha), true, -1.0, true)
-	draw_circle(center, r, Color(fill, 0.83 * alpha), true, -1.0, true)
+	draw_circle(center, r, Color(fill, 0.94 * alpha), true, -1.0, true)
 	draw_arc(center, r, 0, TAU, 60, ring, 2.2 if big else 1.5, true)
 	if big or active:
 		draw_arc(center, r - 5.0, 0, TAU, 60, Color(accent, 0.5 * alpha), 1.0, true)
+	# Separate ready/cooling and held states without moving the hit regions.
+	if big:
+		var top := center + Vector2.UP * (r - 5)
+		draw_colored_polygon(PackedVector2Array([top + Vector2.UP * 5, top + Vector2.RIGHT * 4, top + Vector2.DOWN * 5, top + Vector2.LEFT * 4]), ring)
 	if id == "cast" and _cool > 0.0:
 		draw_arc(center, r * 0.5, -PI * 0.5, TAU * _cool - PI * 0.5, 44, Color(INK, 0.8), r - 4.0, true)
 	var arc := _charge if id == "cast" else (_gauge if id == "ultimate" else (_skip if id == "skip" else 0.0))

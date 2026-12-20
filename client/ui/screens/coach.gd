@@ -24,6 +24,9 @@ var vis := false
 var done := false
 var fade_t := 0.0
 var _k := 0.0
+var _compact := false
+var _subtitle := false
+var _band := Vector2.ZERO
 var _who := ""
 var _line := ""
 
@@ -48,7 +51,7 @@ func setup(u) -> void:
 	tk_mark = U.label(card, "✦", "display", 12, T.BRASS2, 700, 0.0, false, 1.0)
 	tk = U.label(card, "", "display", 15, T.INK, 700, 0.04, false, 1.4)
 	U.wrap(tk, TextServer.AUTOWRAP_ARBITRARY)
-	nn = U.label(card, "", "display", 10, Color(90 / 255.0, 66 / 255.0, 30 / 255.0, 0.65), 600, 0.12, false, 1.0)
+	nn = U.label(card, "", "display", 13, T.WINE, 700, 0.047, false, 1.0)
 	card.visible = false
 	resized.connect(_layout)
 
@@ -56,7 +59,8 @@ func setup(u) -> void:
 func _fill_line() -> void:
 	ln.clear()
 	if _who != "":
-		ln.push_font(MvFonts.display(700, 0.12, 12), 12)
+		var pts := (18 if ui.touch else 16) if _subtitle else 12
+		ln.push_font(MvFonts.display(700, 0.12, pts), pts)
 		ln.push_color(T.WINE)
 		ln.add_text(_who)
 		ln.pop()
@@ -64,7 +68,8 @@ func _fill_line() -> void:
 		ln.push_font(MvFonts.body(0.0, 6), 6)
 		ln.add_text("  ")     # margin-right 6u
 		ln.pop()
-	ln.push_font(MvFonts.body(0.03, 13.5), 13.5)
+	var pt := (21.0 if ui.touch else 18.0) if _subtitle else 13.5
+	ln.push_font(MvFonts.body(0.03, pt), pt)
 	ln.add_text(_line)
 	ln.pop()
 
@@ -81,6 +86,8 @@ func set_card(o) -> void:
 		_paint_done()
 		return
 	done = false
+	_compact = o.get("compact", false)
+	_subtitle = o.get("subtitle", false)
 	_who = str(o.get("who", ""))
 	if _who != "" and G.has_text("story.name." + _who):
 		_who = G.t("story.name." + _who)
@@ -104,39 +111,58 @@ func _paint_done() -> void:
 	U.style_label(tk_mark, "display", 14 if done else 12, DONE_C if done else T.BRASS2, 700, 0.0, false, 1.0)
 
 
+func _bottom() -> float:
+	if ui and ui.touch:
+		return 25.0
+	return 14.0 if _compact else 66.0
+
+
 func _layout() -> void:
-	var inner := MAX_W - PAD.x - PAD.z
+	var full := minf(MAX_W, maxf(240.0, size.x * 0.46)) if _compact else MAX_W
+	if _subtitle:
+		full = clampf(size.x * 0.47, 272.0, 598.0)
+	_band = ui.touch.caption_band if ui and ui.touch else Vector2.ZERO
+	if _band.y > _band.x:
+		full = minf(full, maxf(174.0, _band.y - _band.x))
+	var inner := full - PAD.x - PAD.z
 	var w := 0.0
 	var y := PAD.y
 	var ns := nn.get_minimum_size()
+	# A task alone is also the first row. Keep the counter in a column
+	# of its own even while narrow layouts wrap the task below it.
+	var gutter := ns.x + 14.0 if nn.text != "" else 0.0
 	if ln.visible:
 		# the line keeps clear of the n / of mark in the corner
-		ln.size = Vector2(inner - (ns.x + 6.0 if nn.text != "" else 0.0), 0)
+		ln.size = Vector2(inner - gutter, 0)
 		ln.position = Vector2(PAD.x, y)
 		var cw := ln.get_content_width()
-		w = maxf(w, cw + (ns.x + 6.0 if nn.text != "" else 0.0))
+		w = maxf(w, cw + gutter)
 		ln.size = Vector2(cw + 2.0, ln.get_content_height())
 		y += ln.get_content_height()
 	if tk.visible:
 		y += 3.0
 		var ms := tk_mark.get_minimum_size()
 		var font: Font = tk.get_theme_font("font")
-		var tw := minf(font.get_string_size(tk.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0, inner - ms.x - 7.0)
+		var reserved := gutter if not ln.visible else 0.0
+		var tw := minf(font.get_string_size(tk.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0, inner - reserved - ms.x - 7.0)
 		tk.size = Vector2(tw, 10)
 		tk.size.y = tk.get_minimum_size().y
 		tk_mark.position = Vector2(PAD.x, y + (21.0 - ms.y) * 0.5 - 1.0)
 		tk_mark.size = ms
 		tk.position = Vector2(PAD.x + ms.x + 7.0, y)
-		w = maxf(w, ms.x + 7.0 + tw)
+		w = maxf(w, ms.x + 7.0 + tw + reserved)
 		y += tk.size.y
 	y += PAD.w
 	if nn.text != "":
 		w = maxf(w, nn.get_minimum_size().x + 30.0)
-	var W := minf(MAX_W, w + PAD.x + PAD.z)
+	var W := minf(full, w + PAD.x + PAD.z)
 	card.size = Vector2(W, y)
-	nn.position = Vector2(W - 10.0 - ns.x, 6)
+	nn.position = Vector2(W - PAD.z - ns.x, PAD.y + (0.0 if ln.visible else 4.0))
 	nn.size = ns
-	card.position = Vector2((size.x - W) * 0.5, size.y - 66.0 - y + (1.0 - _k) * 6.0)
+	var left := (size.x - W) * 0.5
+	if _band.y > _band.x:
+		left = clampf(left, _band.x, maxf(_band.x, _band.y - W))
+	card.position = Vector2(left, size.y - _bottom() - y + (1.0 - _k) * 6.0)
 
 
 func update(rdt: float) -> void:
@@ -144,12 +170,14 @@ func update(rdt: float) -> void:
 		fade_t -= rdt
 		if fade_t <= 0.0:
 			vis = false
+	if vis and ui.touch and ui.touch.caption_band != _band:
+		_layout()
 	var want := 1.0 if (vis and G.mode == "play") else 0.0
 	if _k != want:
 		_k = move_toward(_k, want, rdt / 0.35)
 		card.visible = _k > 0.0
 		card.modulate.a = _k
-		card.position.y = size.y - 66.0 - card.size.y + (1.0 - _k) * 6.0
+		card.position.y = size.y - _bottom() - card.size.y + (1.0 - _k) * 6.0
 
 
 func gallery(scene: String) -> bool:

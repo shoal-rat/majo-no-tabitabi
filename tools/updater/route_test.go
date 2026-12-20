@@ -196,3 +196,29 @@ func TestMigrationIsolation(t *testing.T) {
 		t.Fatal("accepted missing v1 game")
 	}
 }
+
+// The accelerated path cannot infer executable bits from a ZIP. Do not mark
+// the resources next to the signed hand adapter as executable.
+func TestMacHelperMode(t *testing.T) {
+	if os.PathSeparator != '/' {
+		t.Skip("Unix executable bits")
+	}
+	dir := filepath.Join(t.TempDir(), "Journey.app", "Contents")
+	for _, tc := range []struct {
+		name string
+		exec bool
+	}{
+		{"MacOS/Game", true},
+		{"Helpers/MajoHand", true},
+		{"Helpers/Other", false},
+		{"Resources/MajoHand", false},
+	} {
+		dest := filepath.Join(dir, tc.name)
+		must(t, (launcher{}).fill(context.Background(), dest, "", nil, func(int) {}))
+		stat, err := os.Stat(dest)
+		must(t, err)
+		if (stat.Mode().Perm()&0100 != 0) != tc.exec {
+			t.Errorf("%s unexpected mode %v", tc.name, stat.Mode())
+		}
+	}
+}

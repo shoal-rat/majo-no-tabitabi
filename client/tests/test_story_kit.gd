@@ -678,6 +678,22 @@ func _race_api() -> void:
 	t.ok(await R.until(func(): return CO.state("fran").done, 4.0), "leader race: reaches the last point (13 m/s)")
 	CO.stop("fran")
 	t.eq(CO.state("fran").mode, "", "leader: stop() lets her go")
+	# The two outside children used to circle the first turn at 30 Hz.
+	for hz in [20, 30, 60]:
+		for side in [-1.4, 1.4]:
+			var child: Dictionary = CO._new("fran", "leader", true)
+			child.pts = PackedVector3Array([a, a + Vector3(-44, 12, -14), a + Vector3(-39, 8, 24)])
+			child.pos = a
+			child.stops = [0.0, 0.0, 0.0]
+			child.speeds = [0.0, 0.0, 0.0]
+			child.speed = CO.RACE_SPEED
+			child.race = true
+			child.side = side
+			for i in 10 * hz:
+				CO._lead(child, P, 1.0 / hz)
+				if child.done:
+					break
+			t.ok(child.done, "outside rider reaches the belfry at %d Hz, lane %s" % [hz, side])
 
 
 # ---- K3 thinking board (deduce) ----------------------------------------------------------------------------------------
@@ -822,6 +838,9 @@ func _broom_follower() -> void:
 	await R.wait(2.5)   # the 0.9 s bump, then her path played on, 1 s late
 	var fp = cast.pos_of("fran")
 	t.ok(fp is Vector3 and _flat_d(fp, P.pos) < 4.0, "follower broom: then by her side (%.1f m)" % (_flat_d(fp, P.pos) if fp is Vector3 else -1.0))
+	await R.wait(1.0)
+	fp = cast.pos_of("fran")
+	t.ok(fp is Vector3 and absf(_flat_d(fp, P.pos) - 1.4) < 0.2, "hovering preserves the flying companion's side")
 	CO.stop("fran")
 	await R.f(2)
 

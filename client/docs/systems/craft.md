@@ -49,7 +49,9 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
 - **Thread**: a camera ray picks the aimed part (gold rim highlight); {attack} catches it; the part (and every part
   tied to it) is driven toward her aim at the held distance (wheel / craftNear / craftFar), turned with {guard} +
   mouse (the camera holds still) or craftTurn / craftTilt by π/4. Mana drains 1.5/s; she walks at 0.6
-  (`player.move_mul`). {attack} lets go and ties, {cast} snips.
+  (`player.move_mul`). {attack} lets go and ties, {cast} snips. The contact preview and
+  apprentice lesson share `ready_to_tie`, including the short grace window. Releasing a part, dropping a reel or
+  finishing a pull fades the looping upper-body channel without cancelling a new action.
 - **Knots**: on release every held part looks for loose parts within REACH (shape query, then a test motion toward
   each: the travel is the gap, the contact point is the knot). Each knot costs KNOT.MANA and respects the tier caps.
   A tie is a Generic6DOFJoint3D (all axes locked = fixed joint) with collisions between the pair off.
@@ -97,6 +99,18 @@ Events: `craft:mode {mode}`, `craft:grab`, `craft:release`, `craft:tie`, `craft:
 `craft:learned {id}`, `craft:rewind {kind, sub, pos}`, `craft:restored {kind, sub, rec, pos}`, `craft:site {id,
 unpaid}`, `flora:chop {id, k}`, `flora:fell {id, pos, dir}`, `prop:broken {type, pos, quat, by}`. Listens:
 `spell:cast` (her wind on sails), `prop:broken` (remembered for the rewind).
+
+### Threading a light object
+
+The reticle first honours a direct hit on a movable part. Otherwise it scores candidates within hand range by
+distance to the camera ray, bounded by the first hit. The tolerance grows with distance from 0.32 to 0.85 m.
+This also works with open sky or water behind the object. Tests can pin a ray from the hand with `set_aim`.
+
+`add_reel(point, pull)` registers a point provider and a one-shot pull for an object with its own path.
+Return null from the point provider when unavailable or finished. The thread draws the knot and moving beam
+and consumes the usual attack input. The [ferry](errands.md) owns the path and save state. The original
+part grab, rotation, mass, mana and joining rules still apply to loose parts. See `test_craft.gd` and
+`test_ferry.gd`.
 
 ## Contracts
 

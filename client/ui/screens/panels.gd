@@ -41,7 +41,10 @@ func relabel() -> void:
 
 ## Build the settings form filling `host` (on parchment). Returns it.
 func embed_settings(host: Control) -> Control:
-	if _embedded and is_instance_valid(_embedded):
+	if is_instance_valid(_embedded):
+		if _embedded.get_parent() == host and _embedded.capturing == null:
+			_embedded.paint()
+			return _embedded
 		_embedded.queue_free()
 	var v = SettingsView.new(ui)
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -59,6 +62,12 @@ func settings_input() -> String:
 	var was: bool = _embedded.capturing != null
 	_embedded.keys()
 	return "capture" if was or _embedded.capturing != null else ""
+
+
+func input_changed() -> void:
+	for m in ui.modals:
+		if m.has("device"):
+			m.device.call()
 
 
 func _track(v) -> void:
@@ -196,11 +205,15 @@ func open_sheet(kind: String) -> void:
 		_close_shell(sh)
 		w.done.emit(null)
 	modal["node"] = sh.m
+	modal["device"] = func():
+		if kind == "controls":
+			view.render()
+		paint_hint.call()
 	modal["update"] = func(_rdt):
 		var cap: bool = view.get("capturing") != null if kind == "settings" else false
 		if view.has_method("keys"):
 			view.keys()
-		if not cap and ui.input.cancel():
+		if not cap and (ui.input.cancel() or (kind == "controls" and ui.input.code_pressed("F1"))):
 			done.call()
 		ui.input.eat()
 	modal["relabel"] = func():

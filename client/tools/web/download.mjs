@@ -60,14 +60,27 @@ function wait(ms, signal) {
     });
 }
 
-export async function cacheFor(base) {
+// Some WebViews leave CacheStorage promises pending without rejecting. Disable a
+// stalled store for this page, not once per piece. Leave verified bytes on disk.
+const stalled = new WeakSet();
+async function optional(storage, work, ms) {
+    if (!storage || stalled.has(storage)) return null;
+    let timer;
     try {
-        return await caches.open('majo-journey-1-' + new URL('.', base).href);
+        return await Promise.race([work(), new Promise(resolve => {
+            timer = setTimeout(() => { stalled.add(storage); resolve(null); }, ms);
+        })]);
+    } finally { clearTimeout(timer); }
+}
+
+export async function cacheFor(base, ms = 5000) {
+    try {
+        return await optional(caches, () => caches.open('majo-journey-1-' + new URL('.', base).href), ms);
     } catch { return null; }
 }
 
 export async function assemble(spec, {base, cache, signal, report = () => {}, slots = 4,
-    tries = 4, stall = 18000, backoff = 1000}) {
+    tries = 4, stall = 18000, backoff = 1000, cacheTimeout = 5000}) {
     const target = new Uint8Array(spec.bytes);
     let next = 0, cursor = 0;
     const stop = new AbortController();
@@ -85,10 +98,12 @@ export async function assemble(spec, {base, cache, signal, report = () => {}, sl
             let data;
             if (cache) {
                 try {
-                    const found = await cache.match(url);
-                    if (found) data = await checked(new Uint8Array(await found.arrayBuffer()), key, size);
+                    data = await optional(cache, async () => {
+                        const found = await cache.match(url);
+                        if (found) return checked(new Uint8Array(await found.arrayBuffer()), key, size);
+                    }, cacheTimeout);
                 } catch {
-                    try { await cache.delete(url); } catch { /* ignore unavailable storage */ }
+                    try { await optional(cache, () => cache.delete(url), cacheTimeout); } catch { /* private mode */ }
                 }
             }
             const hit = !!data;
@@ -111,7 +126,7 @@ export async function assemble(spec, {base, cache, signal, report = () => {}, sl
                 target.set(new Uint8Array(bytes), offset);
             }
             if (!hit && writable) {
-                try { await cache.put(url, new Response(data)); }
+                try { await optional(cache, () => cache.put(url, new Response(data)), cacheTimeout); }
                 catch { writable = false; }
             }
             report(id, size, hit ? 'cache' : 'verified');
@@ -132,7 +147,7 @@ export async function assemble(spec, {base, cache, signal, report = () => {}, sl
 
 // Only prune this site's obsolete pieces after a complete, verified load.
 export async function prune(cache, base, specs) {
-    if (!cache) return;
+    if (!cache || stalled.has(cache)) return;
     const keep = new Set(specs.flatMap(s => s.parts.map(([key]) => new URL('pieces/' + key + '.bin', base).href)));
     for (const request of await cache.keys()) {
         if (!keep.has(request.url)) await cache.delete(request);

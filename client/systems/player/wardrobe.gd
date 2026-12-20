@@ -83,6 +83,7 @@ func set_outfit(id: String, quiet: bool = false) -> bool:
 	if a == null:
 		push_warning("[wardrobe] outfit model missing: " + o.file)
 		return false
+	a.use_pose_palette()
 	if a.pose:
 		a.pose.motion = preload("res://actors/travel_motion.gd").new()
 	var old: Node3D = P.actor

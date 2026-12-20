@@ -8,7 +8,7 @@
 # loop points from data/gen, so it runs after the converter), tools/bake/bake.mjs
 # (the web game in headless Chrome, its canvases mirrored on CanvasKit from tools/bake's npm packages; Chrome via
 # CHROME_BIN or the usual paths). All three are re-runnable: what an
-# earlier run (or the CI cache) left in place is reused when its source is unchanged. --skip-bake keeps assets/world.
+# earlier run (or the CI cache) left in place is reused when its source is unchanged. --skip-bake reuses the meshes, refreshing their city contacts.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 WEB="${MAJO_WEB:-../majo-no-tabitabi-public}"
@@ -26,5 +26,7 @@ step "sync web assets" tools/sync-web-assets.sh
 if [ "${1:-}" != "--skip-bake" ]; then
   [ -d tools/bake/node_modules/canvaskit-wasm ] || step "bake npm ci" npm ci --prefix tools/bake --no-audit --no-fund
   step "bake world" node tools/bake/bake.mjs --web "$WEB"
+else
+  step "refresh city contacts" node tools/bake/contacts.mjs
 fi
 echo "[prepare] web $want → assets/web $(du -sh assets/web | cut -f1), data/gen $(du -sh data/gen | cut -f1), assets/world $(du -sh assets/world | cut -f1)"

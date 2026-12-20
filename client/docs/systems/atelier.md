@@ -1,8 +1,32 @@
 # Character, landscape and motion review
 
 This pass was developed on `codex/atelier-flight` from `cffcdbb` in a separate worktree.
-The branch uses the existing offline models, expression clips, map and input bindings. It fits the face and clothes at load time.
+The branch uses the existing offline models, expression clips, map and input bindings. It uses the existing rest-mesh fitting recipe at export or on first use.
 All added geometry is built in the client from the local source meshes. The patch contains no captured artwork.
+
+## Shipping fitted meshes
+
+The optional editor exporter in `addons/actor_export` runs `actors/rest_fit.gd` on the four outfits,
+Fran, Saya, the two parents, the examiner and the innkeeper at package time. It replaces each selected GLB with a single compressed PackedScene under the original public
+resource path via Godot's export remap. Material and animation dependencies keep their own paths. The local
+source import is unchanged. The development build, a missing plugin and a failed replacement all retain the
+same live recipe. Sleeve complexity stays tied to runtime quality. The city crowd uses this recipe too.
+Stable scene and mesh subresource IDs keep otherwise identical packages reproducible for the desktop
+updater. When changing the export, compare two Web packs and a Windows pack from the same import cache
+with `shasum -a 256`. All three should match.
+
+Run from client/ with an existing PCK at `.tmp/pack/game.pck`. A clean result prints the same twenty `[rig]`
+lines in both runs. These cover material identities, mesh arrays, skin, expressions, the assembled rig,
+and compatibility with the [light](look.md) and [hand clearance](player.md) data.
+
+```sh
+tools/godot.sh --headless --path . -s res://tools/ci/actor_pack.gd -- --nosave
+tools/godot.sh --headless --path .tmp/pack --main-pack "$PWD/.tmp/pack/game.pck" -s "$PWD/tools/ci/actor_pack.gd" -- --nosave --packed
+```
+
+The apprentice’s knit and boot are complete overlapping meshes. The live and crowd fits tuck the inner
+toe and ankle inside the boot and ease the upper overlap below the welt. This preserves the source coverage,
+UVs and weights over the whole leg, including when the knee bends on the broom.
 
 ## What to compare
 
@@ -34,8 +58,10 @@ link the eye, cheek, mouth and chin contours through proportional edits. The thr
 surfaces with separate UVs. A common deformation field in `actors/portrait_mesh.gd` moves all six surfaces
 and the 13 absolute expression targets together. It rounds the centre of each iris, tapers the outer cheek,
 softens the nose, lifts the jaw tip by up to 4.5 mm and widens the smile. For the two silver-haired outfits it
-also sweeps the original fringe off the pupil and draws the cheek curls back. Four tapered secondary locks break
-the large central section. Low uses the fitted base meshes without the added detail.
+also sweeps the original fringe off the pupil and draws the cheek curls back. The end caps taper in depth as well as across the forehead. Fine side strands and a larger bevel
+on the central lock use six-point sections with the closest source skin weights. This leaves space for a second
+long curl on the trailing silhouette within the existing triangle and draw budget. Low uses the fitted base meshes
+without the extra layers.
 
 The transform is evaluated at the bind point and its three axis offsets. Normals use the inverse transpose of
 that local derivative. Tangents are reprojected onto the new surface. UVs, indices, binding weights and blend
@@ -43,10 +69,27 @@ names keep their original order. The source GLBs are unchanged and each source m
 The expression tests inspect all vertices of all targets and the neutral head in both outfits and on Fran.
 The modelling work changes proportions within the original topology. It keeps the authored rig and dialogue tracks.
 
+The family supper uses the same camera distance as the main cast. In the father's source, a hard cheek
+offset and a separate eye scale opened the socket under both eyelids. `actors/household_face.gd` reconstructs
+the bind space before adding each of the thirteen original deltas. The new jaw, brow, eye opening and lashes
+deform together and the displacement tapers to zero at the rear neck seam. `test_family_portrait.gd` checks
+each target and rest with 288 frontal rays through skin and sclera. In the original rest pose 32 missed both.
+
+`actors/household_tailor.gd` adjusts the fit of sleeves, waistcoat, hair and apron. Both parents and the innkeeper
+keep this cut at all distances and qualities. Each has one extra near batch at medium and above, with waist and shoulder
+weights taken from the actual garments. This is applied after baking the contact and lighting data.
+The fitted sailor collars and piping follow the shoulder weights. The apprentice's blouse continues up to
+the neck, and roots and ribbons are fitted to the actual crowns. `tests/test_cast_seams.gd` checks skin
+weights, the open neck and scalp edges through every expression, the shirt front, hat and collar trim.
+Rebuild the skin, clearance, ambient light and people caches when the rest meshes change.
+
 `cel_head.gd` reads the final head from `skeleton_updated`. An earlier sample during `_process` saw the unmodified
 animation. This offset the cheek and lip shading when the pose modifier tilted the head. A smaller idle tilt, a
 cooler lower iris arc, sclera bounce, cheek hatching and a softer shadow cut under the hat help the eyes read
-across rotations. The expression reel cycles the full set at 0.4 seconds per key, with a neutral frame at each end.
+across rotations. A small lift of the outer lash is shared with the closing lid. The iris holds a navy perimeter,
+a broken cold reflection and a lower fleck. A warm nose plane, angled cheek strokes and the separation between
+teeth and tongue use the moving head frame or the original moving mouth. The hair has a second tapered stroke
+which fades at small scales. The expression reel cycles the full set at 0.4 seconds per key, with a neutral frame at each end.
 
 ## Wall and ledge pass
 

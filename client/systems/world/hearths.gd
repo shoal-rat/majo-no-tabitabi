@@ -59,7 +59,66 @@ func _grate(i: int) -> void:
 	_fire.count = 17
 
 
+const Dressing := preload("res://systems/world/room_dress.gd")
+const Pools := preload("res://systems/world/room_light.gd")
+const Page := preload("res://systems/world/illuminated_page.gd")
+const BOOKS := [Vector3(0.1, 0.96, -3.34), Vector3(0, 0.8, 0.6), Vector3(4.5, 1.39, 4.25)]
+
+
+static func _add(parent: Node3D, title: String, mesh: Mesh, m: Material, p: Vector3, reach: float) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.name = title
+	instance.mesh = mesh
+	instance.material_override = m
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.visibility_range_end = reach
+	instance.position = p
+	parent.add_child(instance)
+	return instance
+
+
+static func _entry(folio: Node3D) -> void:
+	var note := Label3D.new()
+	note.name = "Bridge"
+	note.font = preload("res://ui/theme/mv_fonts.gd").body(0.025, 52)
+	note.font_size = 52
+	note.text = G.t("story.ep1.atlas")
+	note.line_spacing = 20
+	note.modulate = Color("442e48")
+	note.outline_size = 0
+	note.pixel_size = 0.000595
+	note.position = Vector3(0.232, 0.121, 0.016)
+	note.rotation = Vector3(-PI / 2, 0, -0.04)
+	note.double_sided = false
+	note.visibility_range_end = 10.0
+	folio.add_child(note)
+
+
+static func _furnish(parent: Node3D, m: Material) -> void:
+	var atlas := Page.new().spread(true)
+	var ledger := Page.new().spread(false)
+	var light_mat := ShaderMaterial.new()
+	light_mat.shader = Pools.MATERIAL
+	light_mat.render_priority = -4
+	# Both inns use the same furniture plan and share their three meshes.
+	var furniture: Array[Mesh] = []
+	var pools: Array[Mesh] = []
+	for k in 3:
+		furniture.append(Dressing.new().furnish(k))
+		pools.append(Pools.new().paint(k))
+	for i in ROOMS.size():
+		var r: Array = ROOMS[i]
+		var at := Vector3(r[0], r[2], r[1])
+		var plan := mini(i, 2)
+		_add(parent, "Interior%d" % i, furniture[plan], m, at, 36)
+		_add(parent, "Daylight%d" % i, pools[plan], light_mat, at, 29)
+		var book := _add(parent, "Folio%d" % i, atlas if i < 2 else ledger, m, at + BOOKS[plan], 25)
+		if i < 2:
+			_entry(book)
+
+
 func setup(parent: Node3D, material: Material = null) -> void:
+	_furnish(parent, material)
 	light = OmniLight3D.new()
 	light.name = "HearthFire"
 	light.light_color = COLOR

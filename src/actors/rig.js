@@ -19,7 +19,7 @@ import { heroineRotationTrack, fitLandingKnee } from './heroine-motion.js';
 import { toon, glow, hookMaterial } from '../core/mats.js';
 import { createSprings } from './spring.js';
 import { createFlightDynamics } from './flight-dynamics.js';
-import { createVoileDrape } from './voile-drape.js';
+import { createVoileDrape, createVoileStance } from './voile-drape.js';
 import { createTravellerCloth } from './travellerCloth.js';
 import { updateCelGlobals, CEL_U, SHADOW_PROXY_LAYER, SEE_LINES } from './celmat.js';
 import { splitCelPart, restoreCelParts } from './celmerge.js';
@@ -257,7 +257,8 @@ export function createActor(assetId, opts = {}) {
   const L = model.userData.placeholder ? { k: 1, full: new Map(), upper: new Map(), lower: new Map(), names: new Set() } : lib(assetId, model);
   const mixer = new THREE.AnimationMixer(model);
   const travellerCloth = createTravellerCloth(model, bones);
-  const drape = info.voileDrape ? createVoileDrape(bones, model) : null;
+  const drape = info.voileDrape ? createVoileDrape(bones) : null;
+  const stance = drape ? createVoileStance(bones, group, legTwoBone) : null;
   const ride = OUTFITS.some(o => o.asset === assetId) ? createFlightDynamics(model,bones,twoBoneTo) : null;
   // secondary motion + life (hair / skirt springs, eye darts, breathing)
   const springs = model.userData.placeholder || G.params?.celoff ? null : createSprings(model, { scale: (info.hipsHeight || LIB_HIPS) / LIB_HIPS, chains: info.secondaryChains, defaults: info.springDefaults, legacyMotion: !!G.params?.springv1 });
@@ -632,6 +633,7 @@ export function createActor(assetId, opts = {}) {
       if (bones.head) this._lookUpdate(dt);
       if (ride && G.player?.rig === this) ride.update(sdt,G.player,this.travellerSeat,G.elements?.visualWindAt || G.elements?.windAt);
       // feet
+      stance?.(dt, this.current === 'idle' || (this.current === 'move' && this._moveV < .12));
       if (this.footGround && bones.footL && bones.thighL) this._feet(dt);
       else if (this._pelvis !== 0) { this._pelvis = damp(this._pelvis, 0, 10, dt); model.position.y = this._pelvis; }
       // hand IK (a hand that must stay on something: the broom handle, a drum, a pole)
@@ -661,7 +663,7 @@ export function createActor(assetId, opts = {}) {
       travellerCloth?.reset();
       if (!G.params?.celoff) { this._eyes(dt); this._secondary(dt); this._contact(); }
       travellerCloth?.update(dt, this.travellerSeat);
-      drape?.(G.journeyWeather?.state?.sunlight);
+      drape?.();
       if (ridingHems.length) {
         const target = this.travellerSeat ? 1 : 0;
         hemFold = target + (hemFold - target) * Math.exp(-18 * dt);

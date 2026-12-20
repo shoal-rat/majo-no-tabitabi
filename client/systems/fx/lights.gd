@@ -55,7 +55,7 @@ class Light:
 
 var root: Node3D
 var now := 0.0
-var _flash: Array = []        # [{node, birth, dur, e0}]
+var _flash: Array = []        # [{node, birth, dur, e0, live, spread, at}]
 var _held: Array = []
 var _self_ref: WeakRef  # a light left burning must not retain its pool
 var _free: Array = []
@@ -97,12 +97,12 @@ func _flash_at(pos: Vector3, col: Color, energy: float, dur: float, rng: float, 
 	if _flash.size() >= FLASH_CAP:
 		f = _flash[0]
 		for x in _flash:
-			if x.node.light_energy < f.node.light_energy:
+			if x.live < f.live:
 				f = x
-		if f.node.light_energy > energy:
+		if f.live > energy:
 			return
 	else:
-		f = {"node": _node(), "birth": 0.0, "dur": 0.0, "e0": 0.0}
+		f = {"node": _node(), "birth": 0.0, "dur": 0.0, "e0": 0.0, "live": 0.0, "spread": 1.0, "at": pos}
 		_flash.append(f)
 	var n: OmniLight3D = f.node
 	n.global_position = pos
@@ -113,6 +113,10 @@ func _flash_at(pos: Vector3, col: Color, energy: float, dur: float, rng: float, 
 	f.birth = now
 	f.dur = maxf(0.03, dur)
 	f.e0 = energy
+	f.at = pos
+	f.live = energy
+	# Match intensity at about 2.5 m for the two falloff curves.
+	f.spread = 1.0 if decay == FLASH_DECAY else 2.08
 
 
 func light(pos: Vector3, col: Color, energy: float, rng: float, decay := HELD_DECAY) -> Light:
@@ -152,8 +156,32 @@ func update(t: float) -> void:
 			_flash[i] = _flash[_flash.size() - 1]
 			_flash.pop_back()
 		else:
-			n.light_energy = f.e0 * (1.0 - k) * (1.0 - k)
+			f.live = f.e0 * (1.0 - k) * (1.0 - k)
+			n.light_energy = f.live
 		i -= 1
+
+
+## At most sixteen pairs. A chain can light the same patch with four
+## flashes during hit stop. Measure overlap in the world and compress
+## only that neighbourhood. No exposure change to the whole meadow.
+## Always recompute from unfaded input, including a second draw of the
+## same tick (water probes, screenshots, paused frame).
+func expose(eye: Vector3, half_cone: float) -> void:
+	for f in _flash:
+		var at: Vector3 = f.at
+		var extent := at.distance_to(eye) * half_cone
+		var distant := smoothstep(3.9, 13.0, extent)
+		var knee := lerpf(2.2, 26.0, distant)
+		var total := 0.0
+		for other in _flash:
+			var d2 := at.distance_squared_to(other.at)
+			total += other.live * other.spread * (1.0 - smoothstep(1.0, 49.0, d2))
+		var scale := 1.0
+		if total > knee:
+			var room := lerpf(5.1, 21.0, distant)
+			var excess := total - knee
+			scale = (knee + excess * room / (excess + room)) / total
+		f.node.light_energy = f.live * scale
 
 
 func counts() -> int:

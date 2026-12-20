@@ -30,6 +30,7 @@ func run(t) -> void:
 		ink.update(0.1, 0.1, null)
 		t.ok(ink._live[0].node.transform.is_finite(), k + " tolerates a zero normal")
 		ink.clear()
+	_check_impacts(t, g, fx, p)
 	var forms := 0
 	for id in s.LIST_IDS:
 		for f in ["small","big"]:
@@ -85,3 +86,57 @@ func run(t) -> void:
 	fx.clear()
 	t.eq(ink.count(), 0, "clear drops all effects")
 	t.eq(ink._pool.size(), ink.cap, "all the nodes can be reused")
+
+func _check_impacts(t, g, fx, p: Vector3) -> void:
+	var ink = fx.work
+	var forms = g.sys("spells").forms
+	var cam: Camera3D = g.camera
+	ink.play("quill", cam.global_position - cam.global_basis.z * 1.2, Vector3.RIGHT, 1.3, 0.3)
+	t.ok(ink._live[0].size < 0.62, "point blank quill cannot cover the target")
+	ink.clear()
+	ink.play("quill", cam.global_position - cam.global_basis.z * 42.0, Vector3.RIGHT, 1.3, 0.3)
+	t.ok(is_equal_approx(ink._live[0].size, 1.3), "distant quill retains its reach")
+	ink.clear()
+	ink.play("inferno", p, Vector3.UP, 6.65, 1.0)
+	var pressure = ink._live[0]
+	ink.update(0.18,0.18,null)
+	var low: Basis = pressure.node.basis
+	ink.update(0.56,0.38,null)
+	var high: Basis = pressure.node.basis
+	t.ok(low.x.length() > 2.0 * low.y.length(), "the initial explosion runs across the floor")
+	t.ok(high.y.length() > low.y.length() * 2.0, "thermal plume rolls up after impact")
+	t.ok(pressure.node.position.y-p.y < 0.65, "no floating high halo")
+	var jet := false
+	var arrays: Array = ink.meshes.inferno.surface_get_arrays(0)
+	for v in arrays[Mesh.ARRAY_COLOR]:
+		jet = jet or (v.g > 0.18 and v.g < 0.32)
+	t.ok(jet and arrays[Mesh.ARRAY_INDEX].size() < 6000, "folded tongues, one draw within the flame budget")
+	ink.clear()
+	var plane := Vector3(0.26, 0.93, -0.07).normalized()
+	forms._water_lip(p, plane, {"water":false, "ground":true})
+	t.eq(ink.count(), 1, "one crown at the contact")
+	if ink.count():
+		var top = ink._live[0]
+		t.ok(top.frame.y.is_equal_approx(plane), "bank normal sets the splash plane")
+		ink.update(0.23,0.23,null)
+		var rise: Basis = top.node.basis
+		ink.update(0.55,0.32,null)
+		var fall: Basis = top.node.basis
+		t.ok(fall.x.length() > rise.x.length() and fall.y.length() < rise.y.length() * 0.6,
+			"the rim moves outward as the crest falls")
+	fx.clear()
+	var sky := p + Vector3.UP * 43.0
+	forms._water_lip(sky, Vector3.LEFT, {"water":false,"ground":false})
+	t.eq(ink.count(), 0, "an airborne hit cannot grow a vertical ring")
+	var e = g.sys("elements")
+	var caster = e.register({"pos":sky, "team":"player", "material":"flesh", "kind":"creature"})
+	var victim = e.register({"pos":sky+Vector3.RIGHT*2.0, "team":"enemy", "material":"flesh", "kind":"creature"})
+	var event := {"team":"player", "spell":"water", "no_ground":true}
+	e.apply("water",sky,3.8,1.0,event)
+	t.ok(e.st(caster,"wet") > 0.0 and e.st(victim,"wet") > 0.0, "both stay wet for later reactions")
+	t.eq(fx.stats().bursts, 1, "only the newly drenched bystander gets a secondary spray")
+	e.apply("water",sky,3.8,1.0,event)
+	t.eq(fx.stats().bursts, 1, "refreshing an existing status adds no new splash")
+	e.unregister(caster)
+	e.unregister(victim)
+	fx.clear()

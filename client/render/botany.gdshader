@@ -4,6 +4,8 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
+#include "res://render/bark.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/botanical_lod.gdshaderinc"
 
@@ -29,6 +31,15 @@ void vertex() {
 	leaf_uv = CUSTOM1.xy;
 	volume_n = MODELVIEW_NORMAL_MATRIX * NORMAL;
 	vec3 org = MODEL_MATRIX[3].xyz;
+	if (leaf_uv.x < -0.5 && leaf_uv.y > 0.0) {
+		// At human scale the thin outer roots sit below a boot, even on
+		// unusually large trees. Keep the centre at its imported radius.
+		float metre = max(0.001, length(MODEL_MATRIX[1].xyz));
+		float outside = (length(VERTEX.xz) - 1.13 * leaf_uv.y) * metre;
+		float root_flat = smoothstep(0.045, 0.36, outside);
+		VERTEX.y = mix(VERTEX.y, min(VERTEX.y, 0.083 / metre), root_flat);
+		volume_n = MODELVIEW_NORMAL_MATRIX * normalize(NORMAL + vec3(0.0, 0.28 * root_flat, 0.0));
+	}
 	float cam_dist = length(CAMERA_POSITION_WORLD - org);
 	float d = botanical_distance(CAMERA_POSITION_WORLD - org, MODEL_MATRIX[1].xyz, season_kind);
 	float keep = 1.0 - smoothstep(0.71, 1.0, d / reach);
@@ -110,9 +121,13 @@ void vertex() {
 }
 
 void fragment() {
+	if (leaf_uv.x >= -0.5 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
 	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
 	NORMAL = normalize(volume_n);
 	ALBEDO = pigment;
+	if (leaf_uv.x < -0.5 && length(VERTEX) < 43.0) {
+		ALBEDO = mv_bark(look_noise, wp, MODEL_MATRIX[3].y, length(VERTEX), ALBEDO);
+	}
 	// A fine midrib and staggered secondary veins, softened at pixel scale.
 	if (leaf_uv.x > 0.0 && -VERTEX.z < 15.0) {
 		float x = leaf_uv.x;

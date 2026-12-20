@@ -4,7 +4,14 @@ extends RefCounted
 const TOES := Vector3(0, -0.084, 0.122)
 const RELEASE_WINDOW := 0.153
 const CHANNELS := ["cast_channel", "guard", "kinkan_charge"]
+var mount_time := 0.0
 var ride := preload("res://actors/ride_pose.gd").new()
+const Cycle := preload("res://actors/ground_stride.gd")
+var steps: Cycle
+var gait_weight := 0.0
+var _path := Basis.IDENTITY
+var _pump := 0.0
+var _starting := 0.0
 var rest := 0.0
 var carry := 0.0
 var stride := 0.0
@@ -32,6 +39,9 @@ var focus := preload("res://actors/wand_motion.gd").new()
 var relaxed := 0.0
 var _cast: Dictionary = {}
 var _quick := false
+var _basic := false
+var charge := 0.0
+var recoil := 0.0
 var _free := 0.0
 var _move := 0.0
 var _arc := 0.0
@@ -45,6 +55,15 @@ var _palm := Transform3D.IDENTITY
 var _palm_frame := -1
 var _frame := 0
 var _last_contact := -1
+var brake := 0.0
+var _brake_age := 1.0
+var _brace_side := 0
+var _last_speed := 0.0
+var _turn_step := 0.0
+var _pivot := -1
+var _plant_height := Vector2.ZERO
+var _arrive := 0.0
+var _settling := false
 var _support := PackedByteArray([0, 0])
 var _pin := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _prev_toe := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
@@ -52,7 +71,7 @@ var _age := Vector2.ZERO
 var _step := 0.0
 var _active := false
 var _apprentice := false
-var _fingers: Array[Quaternion] = []
+var _wardrobe := ""
 var _body: Dictionary = {}
 
 
@@ -69,10 +88,12 @@ func inherit_timing(old) -> void:
 	_here = old._here
 	rest = old.rest
 	_move = old._move
+	_pump = old._pump
 	_settled = old._settled
 	turn = old.turn
 	travel = old.travel
 	glance = old.glance
+	charge = old.charge
 	channel = old.channel
 	concentration = old.concentration
 	focus.inherit_timing(old.focus)
@@ -86,6 +107,12 @@ func reset_contacts() -> void:
 	_prev_toe.fill(Vector3.ZERO)
 	_age = Vector2.ZERO
 	_has_heading = false
+	_last_speed = 0.0
+	_pump = 0.0
+	_brake_age = 1.0
+	brake = 0.0
+	_turn_step = 0.0
+	_pivot = -1
 
 
 ## A new upper clip can replace an old one without changing the through-pose
@@ -96,13 +123,23 @@ func cue(d: Dictionary, rate: float) -> void:
 	_cast = _body.get(name, {}) if d.has("release") else {}
 	_high = 1.0 if name in ["Cast_Sun", "Cast_Moon", "Cast_Thunder"] else 0.0
 	release_time = maxf(0.0, float(d.get("release", 0.0)) - clip_start) / maxf(0.01, rate)
+	_basic = name.begins_with("Charm_")
 	_quick = release_time < 0.16
+	recoil = 0.0
 	windup = 0.0
 	strike = 0.0
 	trail = 0.0
 
 
+func interrupt() -> void:
+	focus.interrupt()
+	charge = 0.0
+	channel = 0.0
+	_spell(0.0, 0.0)
+
+
 func _spell(t: float, blend: float) -> void:
+	recoil = 0.0
 	_arc = 0.0
 	_push = 0.0
 	windup = 0.0
@@ -112,8 +149,12 @@ func _spell(t: float, blend: float) -> void:
 		return
 	var d := t - release_time
 	var snap := minf(RELEASE_WINDOW, release_time * 0.68)
-	var span := 0.26 if _quick else 0.36
-	var k := blend * (0.75 if _quick else 1.0)
+	var span := 0.15 if _basic else (0.26 if _quick else 0.36)
+	var k := blend * (0.49 if _basic else (0.75 if _quick else 1.0))
+	# Wrist yields after the actual release. The slower shoulder response
+	# below uses the recovery envelope, never a second gameplay cue.
+	if not _basic and not _quick:
+		recoil = blend * smoothstep(0.012, 0.078, d) * (1.0 - smoothstep(0.078, 0.231, d))
 	_arc = blend * (1.0 - smoothstep(0.13, span + 0.14, d))
 	_push = smoothstep(-snap, -0.024 if not _quick else -0.011, d) * (1.0 - smoothstep(0.04, span, d))
 	windup = k * smoothstep(0.0, maxf(0.01, release_time - snap), t) * (1.0 - smoothstep(-snap, 0.012, d))
@@ -130,6 +171,10 @@ func advance(a, dt: float) -> void:
 	if grip > 0.0 or a.current == "broom_dismount":
 		_handoff = 0.38
 	relaxed = 0.0
+	_wardrobe = a.asset_id
+	_apprentice = _wardrobe == "char_elaina_apprentice"
+	gait_weight = 0.0
+	_starting = 0.0
 	_active = (G.mode == "play" or (G.mode == "cutscene" and grip > 0.0)) and not a.pose.climbing
 	if not _active:
 		reset_contacts()
@@ -144,13 +189,17 @@ func advance(a, dt: float) -> void:
 		_settled = 0.0
 		stride = 0.0
 		concentration = 0.0
+		charge = 0.0
+		recoil = 0.0
 		windup = 0.0
 		strike = 0.0
 		trail = 0.0
 		return
+	mount_time = mount_time + dt if a.current == "broom_mount" else 0.0
 	ride.advance(a, dt)
-	_apprentice = a.asset_id == "char_elaina_apprentice"
 	var moving: bool = a.current == "move" and not a.busy
+	_settling = a.current == "broom_dismount" and ride.landing == 0.0 and a.pose.support > 0.0
+	_arrive = 1.0 if _settling else smoothstep(0.48, 0.94, ride.landing)
 	var on_feet: bool = moving or a.current == "idle"
 	speed = float(a._move_v * a._ground_k) if moving else 0.0
 	var top: String = a.upper_state
@@ -171,15 +220,41 @@ func advance(a, dt: float) -> void:
 	_heading = yaw
 	var steer := clampf(delta / maxf(dt, 0.001) * 0.27, -1.0, 1.0) if moving and absf(delta) < 0.7 else 0.0
 	turn = lerpf(turn, steer, 1.0 - exp(-9.0 * dt))
+	# Keep the already loaded foot under the body. The trailing foot
+	# takes a small recovery step when the runner stops or cuts across.
+	if _last_speed >= 3.4 and _last_speed - speed > 19.0 * dt and _brake_age > 0.31 and moving:
+		_brake_age = 0.0
+		_brace_side = 0 if _plant_height.x < _plant_height.y else 1
+	_brake_age += dt
+	_last_speed = speed
+	brake = smoothstep(0.0, 0.112, _brake_age) * (1.0 - smoothstep(0.12, 0.335, _brake_age)) if on_feet else 0.0
+	var pivoting := absf(steer) > 0.58 and speed < 3.4
+	if pivoting and _pivot < 0:
+		_pivot = 0 if _plant_height.x < _plant_height.y else 1
+	_turn_step = lerpf(_turn_step, 1.0 if pivoting else 0.0, 1.0 - exp(-24.0 * dt))
+	if _turn_step < 0.015:
+		_pivot = -1
 	travel = lerpf(travel, float(a.leg_yaw) if moving else 0.0, k)
 	_move = lerpf(_move, smoothstep(0.05, 0.86, speed), k)
 	_weight = clampf(float(a.pose.strength) / 1.6, 0.0, 1.2)
+	if moving and steps and a.pose.reach.FR == null and a.pose.reach.FL == null:
+		gait_weight = minf(_weight, 1.0) * steps.weight * smoothstep(0.06, 0.51, a.pose.support)
+		_path = Basis(Vector3.UP, travel * 0.9)
+		# During acceleration the imported run and the new stride need
+		# not be on the same foot. Start from the planted stance. Let
+		# the forearms keep some momentum across a quick change of pace.
+		_starting = smoothstep(0.35, 0.73, a.pose.support) * (1.0 - _turn_step) * minf(_weight, 1.0)
+		var pump := steps.jog if gait_weight > 0.0 else 0.0
+		_pump = lerpf(_pump, pump, 1.0 - exp(-17.0 * dt))
 	var stance := (1.0 - smoothstep(0.06, 0.72, speed)) if on_feet else 0.0
 	rest = lerpf(rest, stance, 1.0 - exp(-(9.0 if quiet else 24.0) * dt))
 	var casting := top.begins_with("cast_") or top.begins_with("kinkan_") or top.begins_with("charm_")
 	_spell(a._uone.t, blend if casting else 0.0)
 	_air = float(a.pose.w.air) * (1.0 - blend)
 	channel = lerpf(channel, 1.0 if top in CHANNELS else 0.0, k)
+	var spells = G.sys("spells") if top == "cast_channel" else null
+	var energy: float = spells.charge if spells and spells.get("charging") == true else 0.0
+	charge = lerpf(charge, smoothstep(0.12, 0.98, energy), 1.0 - exp(-13.0 * dt))
 	concentration = lerpf(concentration, maxf(channel * 0.68, maxf(windup, strike)), k)
 	_gesture = blend
 	var allowed := grip * (1.0 - smoothstep(0.0, 0.86, blend))
@@ -198,6 +273,7 @@ func body(m, sk: Skeleton3D) -> void:
 	if not _active or _weight < 0.001:
 		return
 	var b: Dictionary = m._b
+	ride.posture(m, sk)
 	var quiet := minf(1.0, rest) * (1.0 - _gesture)
 	var look := quiet * glance
 	var ease := 1.0 - _gesture * 0.83
@@ -213,6 +289,9 @@ func body(m, sk: Skeleton3D) -> void:
 		bank = float(_cast.roll) * (strike - windup * 0.72)
 		arm = float(_cast.arm) * (0.32 * windup + 0.59 * strike + 0.22 * trail)
 		dip = float(_cast.drop) * (0.38 * windup + 0.68 * strike + 0.14 * trail)
+	curl -= 0.146 * charge
+	pitch -= 0.073 * charge
+	dip += charge * 0.052
 	var hip := sk.get_bone_global_pose(b.hips)
 	var hips_twist := travel * _move * 0.76 + curl * 0.27
 	var bias: float = m._stance * 0.019 * rest
@@ -221,13 +300,27 @@ func body(m, sk: Skeleton3D) -> void:
 	# height. Leave knee travel for the weight transfer and spell recoil.
 	if m.support > 0.001 and m.reach.FL == null and m.reach.FR == null:
 		var tall := sk.get_bone_global_rest(b.hips).origin.y - 0.015
+		if steps:
+			tall -= maxf(0.0, 0.129 - steps.boot)
 		hip.origin.y = lerpf(hip.origin.y, tall + 0.002 * breath - dip * 0.72, minf(rest * _weight, 1.0))
+	if gait_weight > 0.0:
+		hip.origin = hip.origin.lerp(steps.pelvis(sk, _path), gait_weight)
+		var lean := 0.044 + 0.073 * steps.jog + 0.046 * steps.race
+		var sway := -steps.side * (0.047 - steps.jog * 0.018)
+		var twist := -steps.counter * (0.094 - steps.jog * 0.024)
+		hip.basis = hip.basis.orthonormalized().slerp(Basis.from_euler(Vector3(lean, twist, sway)), gait_weight)
+	if brake > 0.0:
+		hip.origin += Vector3(0.013 if _brace_side == 0 else -0.013, -0.043, -0.035) * brake
 	hip.basis = Basis(Vector3.UP, hips_twist * _weight) * hip.basis
 	sk.set_bone_global_pose(b.hips, hip)
 	var counter := -travel * _move * 0.70
+	if gait_weight > 0.0:
+		# The shoulder opposite the forward foot leads. An upper
+		# action hands back the arm gradually, independently of speed.
+		counter += steps.counter * (0.13 + 0.075 * steps.jog) * gait_weight * (1.0 - _gesture)
 	var spine := counter + curl * 0.73 + turn * 0.09 * ease - look * 0.075
 	var rise := quiet * breath * 0.014
-	var fold := pitch + channel * 0.045 - rise
+	var fold := pitch + channel * 0.045 - rise + brake * 0.106
 	_tilt(sk, b.spine, Vector3(fold * 0.51, spine * 0.61, bank * 0.4 - turn * 0.028))
 	_tilt(sk, b.chest, Vector3(fold * 0.49 - 0.021 * quiet, spine * 0.39, bank * 0.6 - quiet * 0.018))
 	var gaze := turn * ease * 0.18 - curl * 0.78 - look * 0.38 + quiet * 0.033 * sin(_phase * 0.55)
@@ -235,13 +328,14 @@ func body(m, sk: Skeleton3D) -> void:
 	var tilt := -0.06 * look - bank * 0.56 + 0.024 * turn
 	_tilt(sk, b.neck, Vector3(nod * 0.42, gaze * 0.43, tilt * 0.45))
 	_tilt(sk, b.head, Vector3(nod * 0.58, gaze * 0.57, tilt * 0.55))
-	_tilt(sk, b.shoulderR, Vector3(0, 0.042 * quiet + 0.075 * strike, -rise - 0.054 * look))
+	var after := maxf(recoil * 0.52, trail * 0.86) if not _quick else 0.0
+	_tilt(sk, b.shoulderR, Vector3(-0.063 * after, 0.042 * quiet + 0.075 * strike - 0.084 * after - 0.067 * charge, -rise - 0.054 * look + after * 0.047))
 	_tilt(sk, b.shoulderL, Vector3(0, -0.027 * quiet - 0.063 * strike, rise * 0.7))
 	if arm > 0.0 and m.reach.L == null:
 		_tilt(sk, b.armL, Vector3(-arm * 0.33, arm * 0.29, arm))
 		_tilt(sk, b.foreL, Vector3(0, 0, -arm * 0.53))
-	if m.support > 0.001 and m.reach.FL == null and m.reach.FR == null:
-		var feet := minf(1.0, rest * _weight)
+	if (m.support > 0.001 or _arrive > 0.0) and m.reach.FL == null and m.reach.FR == null:
+		var feet := maxf(_arrive, minf(1.0, rest * _weight))
 		var tick := _last_contact != _frame and _step > 0.0
 		_contact(m, sk, 0, b.thighL, b.kneeL, b.footL, feet, tick)
 		_contact(m, sk, 1, b.thighR, b.kneeR, b.footR, feet, tick)
@@ -262,15 +356,38 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 	var sign_x := 1.0 if left else -1.0
 	var ankle := sk.get_bone_global_pose(foot)
 	var base := sk.get_bone_global_rest(foot)
-	var h := clampf(base.origin.y, 0.108, 0.139)
+	var h := steps.boot if steps else clampf(base.origin.y, 0.108, 0.139)
 	var target := Vector3(sign_x * (0.068 if _apprentice else 0.076), h, 0.065 if left else -0.078)
-	var new_pos := ankle.origin.lerp(target, still)
+	if _arrive > 0.0 and not _settling and not left:
+		still = smoothstep(0.32, 1.0, _arrive)
+	var anchor := maxf(still, _starting)
+	var new_pos := ankle.origin.lerp(target, anchor)
+	var path := Basis(Vector3.UP, travel * _move * 0.76)
+	var track := path.transposed() * new_pos
+	var gait := _move * (1.0 - still) * minf(1.0, _weight)
+	# Keep the ankle under the hip. The shin folds in the plane of travel.
+	track.x = lerpf(track.x, sign_x * clampf(sign_x * track.x, 0.054, 0.094), gait)
+	new_pos = path * track
+	var pivot := side == _pivot
+	if (brake > 0.0 and side != _brace_side) or (_turn_step > 0.0 and not pivot):
+		new_pos.y += maxf(0.042 * brake, 0.049 * _turn_step)
+		new_pos.z += 0.064 * brake * (1.0 - _turn_step)
 	var yaw := sign_x * (0.049 if _apprentice else 0.091)
-	var angle := ankle.basis.orthonormalized().slerp(Basis(Vector3.UP, yaw) * base.basis.orthonormalized(), still)
-	var stance := sk.global_transform * (ankle * TOES)
+	var angle := ankle.basis.orthonormalized().slerp(Basis(Vector3.UP, yaw) * base.basis.orthonormalized(), anchor)
+	if gait_weight > 0.0:
+		var step := steps.left if left else steps.right
+		var shoe := steps.shoe(step, sign_x, _path, sk)
+		new_pos = new_pos.lerp(shoe, gait_weight)
+		var forward := _path * Basis(Vector3.UP, yaw * 0.72)
+		var flat := Basis(Vector3.UP, atan2(sk.global_basis.z.x, sk.global_basis.z.z))
+		var roll := sk.global_basis.orthonormalized().transposed() * flat * forward * Basis(Vector3.RIGHT, step.z)
+		angle = angle.slerp(roll, gait_weight)
+	var stance := sk.global_transform * (new_pos + angle * TOES)
 	var offset := _pin[side] - stance
 	offset.y = 0.0
-	var lift := ankle.origin.y - h
+	var lift := new_pos.y - h
+	var pivot_k := _turn_step if pivot else 0.0
+	_plant_height[side] = lift
 	if tick:
 		# In a run the ankle can already be low while the toe is still
 		# swinging forward. Wait for it to slow down before acquiring a pin.
@@ -278,11 +395,11 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 		_prev_toe[side] = stance
 		step.y = 0.0
 		var grounded := speed < 2.8 or step.length() < maxf(2.2, speed * 0.45) * _step
-		var eligible: bool = speed > 0.31 and m.support > 0.23 and absf(turn) < 0.94
+		var eligible: bool = m.support > 0.23 and ((speed > 0.31 and absf(turn) < 0.94) or pivot_k > 0.05)
 		if not eligible or lift > 0.092 or offset.length_squared() > 0.0784:
 			_support[side] = 0
 			_age[side] = 0.0
-		if eligible and grounded and _support[side] == 0 and lift < 0.043:
+		if eligible and (grounded or pivot) and _support[side] == 0 and lift < 0.043 + gait * 0.023:
 			_pin[side] = stance
 			offset = Vector3.ZERO
 			_support[side] = 1
@@ -291,14 +408,72 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 	if _support[side]:
 		var hold := (1.0 - smoothstep(0.034, 0.092, lift)) * smoothstep(0.0, 0.038, _age[side])
 		hold *= (1.0 - smoothstep(0.14, 0.28, offset.length())) * (1.0 - still)
-		hold *= 1.0 - 0.49 * smoothstep(3.2, 8.5, speed)
-		new_pos += sk.global_basis.inverse() * offset * (hold * _weight)
-	if new_pos.distance_squared_to(ankle.origin) < 0.00000001 and still < 0.001:
+		hold *= 1.0 - 0.28 * smoothstep(3.2, 8.5, speed)
+		hold *= 1.0 - gait_weight * (1.0 - 0.64 * absf(turn))
+		hold = maxf(hold, pivot_k * (1.0 - smoothstep(0.10, 0.20, offset.length())))
+		var pinned := path.transposed() * (new_pos + sk.global_basis.inverse() * offset * (hold * _weight))
+		pinned.x = sign_x * maxf(0.033, sign_x * pinned.x)
+		new_pos = path * pinned
+	if new_pos.distance_squared_to(ankle.origin) < 0.00000001 and still < 0.001 and gait < 0.001:
 		return
-	m._leg_two_bone(sk, thigh, knee, foot, new_pos, Basis(Vector3.UP, travel) * Vector3.BACK, still)
+	var line := path * Vector3(sign_x * 0.047, 0.0, 1.0)
+	m._leg_two_bone(sk, thigh, knee, foot, new_pos, line, maxf(gait_weight, maxf(still, gait * 0.88)), 0.17)
 	var placed := sk.get_bone_global_pose(foot)
 	placed.basis = angle
 	sk.set_bone_global_pose(foot, placed)
+
+
+## A long travelling coat has a purse projecting out to the right,
+## whereas the summer shirt opens at the front. Let the hand settle
+## diagonally in front of those hems instead of straight out to the side.
+## Keep a soft elbow by deriving height from the remaining reach.
+func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
+	var h: Vector3
+	if _wardrobe == "char_elaina":
+		h = Vector3(-0.205, 0.0, 0.157) if right else Vector3(0.225, 0.0, 0.149)
+	elif _wardrobe == "char_elaina_swim_a":
+		h = Vector3(-0.173, 0.0, 0.158) if right else Vector3(0.176, 0.0, 0.162)
+	elif _apprentice:
+		h = Vector3(-0.206, 0.0, 0.114) if right else Vector3(0.204, 0.0, 0.110)
+	else:
+		h = Vector3(-0.185, 0.0, 0.086) if right else Vector3(0.183, 0.0, 0.062)
+	h.z += 0.006 * inhale
+	var reach_xz := Vector2(h.x - shoulder.x, h.z - shoulder.z)
+	# Arm length is 408 mm in each of the supplied player rigs. Leave
+	# room for the wrist to yield to the left sleeve and flared skirt.
+	var length := (0.378 if right else 0.369) - 0.0025 * inhale
+	if _wardrobe == "char_elaina":
+		length = (0.371 if right else 0.362) - 0.0025 * inhale
+	h.y = clampf(shoulder.y - sqrt(maxf(0.0, length * length - reach_xz.length_squared())), -0.035, 0.045)
+	return h
+
+
+## Let the forearm follow the opposite knee. The elbow, not the
+## fingers, leads on the return past the purse.
+func _swing(m, sk: Skeleton3D, upper: int, fore: int, hand: int, s: float, k: float) -> void:
+	var fast := _pump
+	var swing := -s * steps.counter
+	var ahead := smoothstep(-0.38, 0.96, swing)
+	var outside := 0.19 if _apprentice else 0.211
+	if s < 0 and _wardrobe == "char_elaina":
+		outside = 0.265
+	var width := lerpf(outside + 0.014 * fast, 0.157 - 0.036 * steps.race, ahead)
+	var height := lerpf(-0.021 + 0.023 * swing * swing, 0.067 + 0.119 * ahead, fast)
+	var depth := lerpf(0.039 + 0.134 * swing, 0.121 + 0.187 * swing, fast)
+	var waist := sk.get_bone_global_pose(m._b.hips).origin
+	var shoulder := sk.get_bone_global_pose(upper).origin
+	var target := waist + Vector3(width * s, height, depth)
+	target = shoulder + (target - shoulder).limit_length(0.393 - 0.01 * fast)
+	var pole := Vector3((0.23 + 0.14 * fast) * s, -0.39 - 0.57 * fast, -1.0)
+	m.arm_toward(sk, upper, fore, hand, target, pole, k)
+	var wrist := sk.get_bone_global_pose(hand)
+	var along := (wrist.origin - sk.get_bone_global_pose(fore).origin).normalized()
+	var forward := Vector3(-0.16 * s, -0.21 + 0.27 * ahead, 1)
+	var line := Vector3(-0.025 * s, -1, 0.16 + swing * 0.16).lerp(forward, fast).normalized()
+	var x := along.slerp(line, 0.53).normalized() * s
+	var y := Vector3(s, -0.18 * fast, 0).slide(x).normalized()
+	wrist.basis = wrist.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), k)
+	sk.set_bone_global_pose(hand, wrist)
 
 
 func hands(m, sk: Skeleton3D) -> void:
@@ -311,14 +486,21 @@ func hands(m, sk: Skeleton3D) -> void:
 	var free: bool = m.reach.L == null and not m._holding(1) and ride.brace < 0.001
 	var lift: float = focus.lift * carry
 	var gait := stride * (1.0 - carry)
+	var pump := gait_weight * (1.0 - smoothstep(0.0, 0.94, _gesture))
+	if pump > 0.001:
+		if m.reach.R == null and not right and not m._holding(0):
+			_swing(m, sk, b.armR, b.foreR, b.handR, -1.0, pump)
+		if free:
+			_swing(m, sk, b.armL, b.foreL, b.handL, 1.0, pump)
 	if relaxed > 0.001 and m.reach.R == null:
 		# A small asymmetry around the satchel. Lower the wrist and let
 		# the fingers hang along the seam when there is nothing to hold.
 		var waist := sk.get_bone_global_pose(b.hips).origin
-		var side := 0.207 if _apprentice else 0.249
-		var target := waist + Vector3(-side - 0.005 * glance, 0.018 + 0.003 * breath, 0.097 + 0.014 * glance)
-		m.arm_toward(sk, b.armR, b.foreR, b.handR, target, Vector3(-0.33, -1.0, -0.86), relaxed)
-		_hand(sk, b.handR, Vector3(0.16, 0.11, 1.0), Vector3(0.047, -1.0, 0.15), relaxed)
+		var shoulder := sk.get_bone_global_pose(b.armR).origin - waist
+		var target: Vector3 = waist + resting_wrist(shoulder, true, breath)
+		target += Vector3(-0.004, 0.01, 0.011) * glance
+		m.arm_toward(sk, b.armR, b.foreR, b.handR, target, Vector3(-0.14, -0.32, -1.0), relaxed)
+		m.align_grip(sk, b.handR, Vector3(0.16, 0.11, 1.0), Vector3(0.047, -1.0, 0.15), relaxed)
 	if right:
 		var arm_swing := sk.get_bone_global_pose(b.handR).origin - sk.get_bone_global_pose(b.hips).origin
 		if carry > 0.001:
@@ -332,12 +514,12 @@ func hands(m, sk: Skeleton3D) -> void:
 				0.097 + 0.123 * lift + 0.004 * breath, 0.199 + 0.046 * lift + 0.023 * arc)
 			m.arm_toward(sk, b.armR, b.foreR, b.handR, at, Vector3(-0.31, -1.0, -0.83), carry)
 			var axis := Vector3(-0.42 - 0.12 * arc + 0.135 * turn_up, -0.225 + 0.93 * turn_up + 0.022 * breath, 0.91 - 0.25 * turn_up)
-			_hand(sk, b.handR, axis, Vector3(0.06 + 0.21 * lift, -1.0 + 0.52 * lift, 0.18 + 0.69 * lift), carry)
+			m.align_grip(sk, b.handR, axis, Vector3(0.06 + 0.21 * lift, -1.0 + 0.52 * lift, 0.18 + 0.69 * lift), carry)
 		if gait > 0.001:
-			# Read the swing from the unmodified clip, so the wrist still
-			# opposes the advancing leg. Move in front of the travelling bag
-			# at the high point. Swing back outside its edge at the low point.
+			# Preserve the grip through the swing past the travelling bag.
 			var swing := smoothstep(-0.15, 0.31, arm_swing.z)
+			if gait_weight > 0.0:
+				swing = lerpf(swing, 0.5 + 0.5 * steps.counter, gait_weight)
 			var jog := smoothstep(1.4, 5.2, speed)
 			var side := 0.274 if _apprentice else 0.32
 			var offset := Vector3(-side + 0.09 * swing, 0.026 + (0.051 + jog * 0.088) * swing, 0.017 + swing * 0.248)
@@ -345,9 +527,9 @@ func hands(m, sk: Skeleton3D) -> void:
 			m.arm_toward(sk, b.armR, b.foreR, b.handR, target, Vector3(-0.4,-1.0,-0.82), gait * 0.69)
 			var reach := sk.get_bone_global_pose(b.handR).origin - sk.get_bone_global_pose(b.foreR).origin
 			var axis := Vector3(-0.44 + 0.22 * swing, -0.22 + 0.68 * swing + jog * 0.32, 0.94 - jog * 0.21)
-			_hand(sk, b.handR, axis, reach + Vector3(0.035,-0.07,0.08), gait)
+			m.align_grip(sk, b.handR, axis, reach + Vector3(0.035,-0.07,0.08), gait)
 		if _air > 0.001:
-			_hand(sk, b.handR, Vector3(-0.49, 0.56, 0.79), Vector3(-0.05, -0.65, 0.88), _air * 0.84)
+			m.align_grip(sk, b.handR, Vector3(-0.49, 0.56, 0.79), Vector3(-0.05, -0.65, 0.88), _air * 0.84)
 		if focus.summon > 0.0:
 			_call_broom(m, sk)
 		elif _arc > 0.001 or channel > 0.001:
@@ -369,7 +551,11 @@ func hands(m, sk: Skeleton3D) -> void:
 		# The opposite cuff settles back as the right hand lifts. Its fingers
 		# remain loose and never come up to meet the handle.
 		var p := waist + Vector3(0.19 if _apprentice else 0.214, 0.022 + 0.004 * breath, 0.045 - 0.032 * lift)
-		m.arm_toward(sk, b.armL, b.foreL, b.handL, p, Vector3(0.28, -1.0, -0.84), loose)
+		var shoulder := sk.get_bone_global_pose(b.armL).origin - waist
+		var ease := relaxed / maxf(relaxed + carry, 0.001)
+		p = p.lerp(waist + resting_wrist(shoulder, false, breath), ease)
+		var pole := Vector3(0.28, -1.0, -0.84).lerp(Vector3(0.14, -0.32, -1.0), ease)
+		m.arm_toward(sk, b.armL, b.foreL, b.handL, p, pole, loose)
 		var hand := sk.get_bone_global_pose(b.handL)
 		var x := Vector3(-0.055, -0.99, 0.2 - 0.067 * lift).normalized()
 		var z := Vector3(-0.15, 0.1, 1.0).slide(x).normalized()
@@ -394,7 +580,7 @@ func hands(m, sk: Skeleton3D) -> void:
 		if m.reach.R == null and grip < 1.0 and ride.weight < 0.001:
 			_relax(m, sk, _free * (1.0 - grip), true)
 		if right:
-			_grasp(m, sk)
+			m.grasp_right(sk, grip, -0.12 * focus.lift * carry + 0.067 * strike)
 		if free:
 			_relax(m, sk, maxf(_free, maxf(0.86 * strike, channel)))
 
@@ -435,7 +621,7 @@ func _call_broom(m, sk: Skeleton3D) -> void:
 	var wrist := Vector3(-0.29 - 0.039 * arc, 0.21 - 0.096 * u + 0.013 * arc, 0.156 + 0.12 * u)
 	m.arm_toward(sk, b.armR, b.foreR, b.handR, hip + wrist, Vector3(-0.53, -1.0, -0.7), focus.summon)
 	var axis := Vector3(-0.53 + 0.35 * u, 0.72 - 1.07 * u, 0.63 + 0.3 * u)
-	_hand(sk, b.handR, axis, Vector3(0.08, -0.64, 0.85), focus.summon)
+	m.align_grip(sk, b.handR, axis, Vector3(0.08, -0.64, 0.85), focus.summon)
 
 
 ## Draw back, extend and decelerate along a continuous arc in model space.
@@ -451,11 +637,19 @@ func _present(m, sk: Skeleton3D) -> void:
 	var z := Vector3(-0.57 * radius, 0.77 + _high * 0.5, 0.43 - _high * 0.25)
 	z = z.lerp(Vector3(-0.065, 0.23 + 0.09 * _high, 1.0), _push)
 	var amt := maxf(_arc, channel * 0.83)
+	if _basic:
+		var accent := signf(float(_cast.tw))
+		pos = Vector3(-0.231 + accent * (_push - 0.5) * 0.062, 0.164 + 0.052 * _push, 0.252 + 0.089 * _push)
+		z = Vector3(-0.13 + accent * (_push - 0.5) * 0.22, 0.48 - 0.35 * _push, 1.0)
+		amt = maxf(amt, smoothstep(0.0, 0.48, _arc))
+	pos += Vector3(-0.013, 0.021, -0.037) * recoil
+	z += Vector3(-0.042, 0.163, 0.0) * recoil
 	if channel > 0.001:
-		pos = pos.lerp(Vector3(-0.165, 0.221 + 0.011 * breath, 0.31), channel)
-		z = z.lerp(Vector3(-0.12, 0.84, 0.8), channel)
+		var hold := channel * (1.0 - _push)
+		pos = pos.lerp(Vector3(-0.165, 0.221 + 0.011 * breath, 0.31) + Vector3(-0.071, 0.065, -0.103) * charge, hold)
+		z = z.lerp(Vector3(-0.12 - 0.2 * charge, 0.84 + 0.22 * charge, 0.8), hold)
 	m.arm_toward(sk, b.armR, b.foreR, b.handR, hip + pos, Vector3(-0.58, -1.0, -0.34), amt)
-	_hand(sk, b.handR, z, Vector3(0.28, -0.29, 1.0), amt)
+	m.align_grip(sk, b.handR, z, Vector3(0.28, -0.29, 1.0), amt)
 
 
 ## Filter a wrist target before cloth separation, never after. The solver
@@ -482,59 +676,6 @@ func _flow(m, sk: Skeleton3D, weight := 1.0) -> void:
 	sk.set_bone_global_pose(b.handR, pose)
 
 
-## The shaft follows local +Z, the knuckles point along -X. Solving both
-## directions prevents a roll about the wand as the forearm changes pitch.
-func _hand(sk: Skeleton3D, bone: int, axis: Vector3, knuckles: Vector3, amount: float) -> void:
-	var pose := sk.get_bone_global_pose(bone)
-	var z := axis.normalized()
-	var x := -knuckles.slide(z)
-	if x.length_squared() < 0.00001:
-		return
-	x = x.normalized()
-	pose.basis = pose.basis.orthonormalized().slerp(Basis(x, z.cross(x), z), amount)
-	sk.set_bone_global_pose(bone, pose)
-
-
-## Fitted to the four supplied right hands. The shaft passes between palm
-## and middle phalanges. Index and thumb oppose, the little finger sits lower.
-const CLOSURE := [Vector3(50, 82, 42), Vector3(59, 84, 47), Vector3(56, 84, 49), Vector3(49, 85, 51)]
-
-
-func _fit(m, sk: Skeleton3D) -> void:
-	_fingers.resize(15)
-	for i in 15:
-		_fingers[i] = Quaternion.IDENTITY
-	for f in 4:
-		for j in 3:
-			var i := 3 + f * 3 + j
-			_fingers[i] = Quaternion(Vector3.BACK, deg_to_rad(CLOSURE[f][j]))
-	# The thumb starts on the inside of the wrist. Fit its three links
-	# in the rest hand frame, then store local rotations for reuse.
-	var parent := Basis.IDENTITY
-	for j in 3:
-		var bone: int = m._hbR[4 + j]
-		var next: int = m._hbR[5 + j] if j < 2 else bone
-		var prev: int = bone if j < 2 else m._hbR[5]
-		if mini(bone, mini(next, prev)) < 0:
-			break
-		var ray := sk.get_bone_global_rest(next).origin - sk.get_bone_global_rest(prev).origin
-		var aim: Vector3 = [Vector3(-35, -20, 19), Vector3(-14, -10, -20), Vector3(-12, 3, -13)][j]
-		_fingers[j] = m._from_to(ray, parent.inverse() * aim)
-		parent *= Basis(_fingers[j])
-
-
-func _grasp(m, sk: Skeleton3D) -> void:
-	if _fingers.is_empty():
-		_fit(m, sk)
-	for i in 15:
-		var bone: int = m._hbR[i + 4]
-		if bone < 0:
-			continue
-		var q := _fingers[i]
-		if i == 5:
-			q *= Quaternion(Vector3.BACK, -0.12 * focus.lift * carry + 0.067 * strike)
-		sk.set_bone_pose_rotation(bone, sk.get_bone_pose_rotation(bone).slerp(q, grip))
-
-
 func _relax(m, sk: Skeleton3D, k: float, right := false) -> void:
-	m.relax_hand(sk, right, k, 1.0 - 0.58 * strike + 0.08 * breath)
+	var tuck := gait_weight * steps.jog * (1.0 - _gesture) if gait_weight > 0.0 else 0.0
+	m.relax_hand(sk, right, k, 1.0 + 0.11 * relaxed - 0.58 * strike + 0.08 * breath + 0.87 * tuck, maxf(relaxed, tuck))

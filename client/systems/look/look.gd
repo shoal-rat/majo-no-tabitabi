@@ -113,6 +113,7 @@ const TINY := "Eye|FaceEyeline|FaceEyelash|FaceBrow|FaceMouth|FaceLines|HairBack
 
 const SEASONS := preload("res://systems/look/seasons.gd")
 const CEL_HEAD := preload("res://systems/look/cel_head.gd")
+const FittedLight := preload("res://systems/look/actor_light.gd")
 const CHAR_AO := preload("res://systems/look/char_ao.gd")
 static var _ao_mats := {}
 static var _head_c_cache := {}
@@ -144,6 +145,8 @@ var seasons: Node
 
 
 func _exit_tree() -> void:
+	_ao_mats.clear()
+	FittedLight.clear()
 	CHAR_AO.release()
 
 
@@ -578,8 +581,21 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 	var meshes: Array = root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:
 		meshes.append(root)
-	var head_c := _head_centre(meshes) if character else Vector3(0, 1.45, 0)
-	var ao := _char_ao(meshes) if character else {}
+	var head_c := Vector3(0, 1.45, 0)
+	var panels := {}
+	var atlas: ImageTexture
+	var ao := {}
+	if character:
+		var shade := G == null or str(G.quality.get("name", "high")) != "low"
+		var sheet := FittedLight.find(asset_id, meshes, shade)
+		if sheet:
+			head_c = sheet.head
+			panels = sheet.panel
+			atlas = sheet.atlas
+		else:
+			head_c = _head_centre(meshes)
+			if shade:
+				ao = _char_ao(meshes)
 	for mi: MeshInstance3D in meshes:
 		if mi.mesh == null:
 			continue
@@ -588,6 +604,8 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 			var src: Material = mi.get_active_material(i)
 			if src is ShaderMaterial and (src as ShaderMaterial).shader in [shader("toon"), shader("cel"), _cel_ds]:
 				continue
+			var ak := "%d:%d" % [mi.mesh.get_instance_id(), i] if character else ""
+			var baked = panels.get(ak) if character else null
 			var key: Resource = src if src else mi.mesh
 			var m: Material
 			if _converted.has(key):
@@ -603,7 +621,7 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 				if kind == "hair":
 					ex2["hair_top"] = mi.mesh.get_aabb().end.y - head_c.y
 				if kind == "cloth":
-					ex2["uv_m"] = _uv_metres(mi.mesh, i)
+					ex2["uv_m"] = baked[0] if baked != null else _uv_metres(mi.mesh, i)
 				var cm := cel(src, kind, ex2)
 				var d := _base(src)
 				# web buildOutlines: no ink on blended / alpha-tested parts, the eyes, the face lines or the back hair
@@ -618,8 +636,9 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 			# three's GLTFLoader turns vertex colours on whenever the primitive has COLOR_0; Godot's importer doesn't always
 			if m is ShaderMaterial and mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
 				(m as ShaderMaterial).set_shader_parameter("use_vertex_color", true)
-			var ak := "%d:%d" % [mi.mesh.get_instance_id(), i]
-			if ao.has(ak):
+			if atlas and baked != null and baked[1] >= 0:
+				m = _ao_material(m, ak, atlas, baked[1])
+			elif ao.has(ak):
 				m = _ao_material(m, ak, ao[ak])
 			mi.set_surface_override_material(i, m)
 			if character and src and _re_tiny.search(src.resource_name):
@@ -632,8 +651,8 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 	return root
 
 
-## The crease shade of a character (systems/look/char_ao.gd): its skin and cloth surfaces -> {"mesh:surface": texture};
-## nothing on the low tier.
+## Offline authoring, or a new/incompatible model on a compute-capable
+## renderer. Keep the live path available for modelling and custom assets.
 static func _char_ao(meshes: Array) -> Dictionary:
 	if G != null and str(G.quality.get("name", "high")) == "low":
 		return {}
@@ -654,13 +673,14 @@ static func _char_ao(meshes: Array) -> Dictionary:
 
 ## One material per surface where the crease shade is baked (the converted material is shared by its source material,
 ## which a model may use on many surfaces); clones of the model share it.
-static func _ao_material(m: Material, key: String, tex: Texture2D) -> Material:
+static func _ao_material(m: Material, key: String, tex: Texture2D, first := 0) -> Material:
 	if not (m is ShaderMaterial):
 		return m
 	if _ao_mats.has(key):
 		return _ao_mats[key]
 	var d := (m as ShaderMaterial).duplicate() as ShaderMaterial
 	d.set_shader_parameter("ao_tex", tex)
+	d.set_shader_parameter("ao_first", first)
 	d.set_shader_parameter("has_ao", true)
 	_ao_mats[key] = d
 	return d
@@ -903,7 +923,7 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		var r_in: float = r[2]
 		# the sprays reach past the grass (207 m on high): their own clear zones are picked out to here
 		node.set_meta("reach_flowers", maxf(float(node.get_meta("reach_flowers", 0.0)), r_out + 1.5 * cell + 3.0))
-		var mesh := flower_patch(i > 0)
+		var mesh := flower_patch(i > 0, q.get("compact_world", false))
 		mesh.custom_aabb = AABB(Vector3(-2.0, -200.0, -2.0), Vector3(cell + 4.0, 800.0, cell + 4.0))
 		var m := ShaderMaterial.new()
 		m.shader = shader("grass")
@@ -946,13 +966,18 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 ## (-1..1 across the petal; the centre: 0 apex, 1 rim); CUSTOM2 = the head's centre (spray space), r (0..1 out along the
 ## petal; the centre's rim index). VERTEX = the form (stems, leaves) or the head's centre (petals, centres).
 const FLOWER_RAYS := [8, 5]       # petals per head in the mesh (near, far): a head of fewer petals folds the rest away
-static func flower_patch(distant: bool) -> ArrayMesh:
+static func flower_patch(distant: bool, compact := false) -> ArrayMesh:
 	var stems: Array = [[0.24, 0.4], [0.53, 0.57], [0.75, 0.32]] if distant else [[0.16, 0.4], [0.4, 0.31], [0.63, 0.58], [0.77, 0.71]]
 	var rays: int = FLOWER_RAYS[1 if distant else 0]
 	# Paired shoulders and a scalloped lip. Even the far spray has a
 	# shaped tip. The folds share the shader's species and contact data.
 	var outline: Array = [[0.1, 0.0], [0.72, -0.88], [1.0, 0.0], [0.72, 0.88]] if distant else \
 		[[0.09, 0.0], [0.46, -0.91], [0.81, -0.92], [1.0, -0.36], [1.0, 0.36], [0.81, 0.92], [0.46, 0.91]]
+	# The mobile strip keeps the near spray's species, petal count, hit
+	# response and seeds. Triangulate the cup from the heart instead of
+	# adding a centre rib and a separate edge for every side of each petal.
+	if compact and not distant:
+		outline = [[0.08, 0.0], [0.61, -0.94], [0.97, -0.47], [0.97, 0.47], [0.61, 0.94]]
 	var rim_n := 4 if distant else 7
 	var g := {"pos": [], "c0": [], "c1": [], "c2": [], "idx": []}
 	for j in stems.size():
@@ -979,6 +1004,8 @@ static func flower_patch(distant: bool) -> ArrayMesh:
 					_fp_add(g, bl, ctr, [2.0, float(k2), rank, float(o[1])], ctr, float(o[0]))
 				if distant:
 					g.idx.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+				elif compact:
+					g.idx.append_array([first, first+1, first+2, first, first+2, first+3, first, first+3, first+4])
 				else:
 					var rib := _fp_add(g, bl, ctr, [2.0, float(k2), rank, 0.0], ctr, 0.55)
 					for e in outline.size():
@@ -1167,10 +1194,9 @@ static func _hold_mesh_box(h: Node3D) -> AABB:
 ## reach + GRASS_CLEAR_STEP of the camera: grass_follow picks again each time the camera has gone GRASS_CLEAR_STEP m.
 static func grass_clear(node: Node3D, zones: Array) -> void:
 	node.set_meta("clear_zones", zones.duplicate())
-	if node.has_meta("follow_at"):
-		_grass_clear_near(node, node.get_meta("follow_at"))
-	else:
-		_grass_clear_set(node, zones)
+	# At boot a ring may not have followed the camera yet. Never send the
+	# whole map to a fixed-size local uniform buffer, even for one frame.
+	_grass_clear_near(node, node.get_meta("follow_at", Vector2.ZERO))
 
 
 ## How far (m) a point lies outside what a zone can touch (<= 0: inside).
@@ -1889,7 +1915,7 @@ static func _set_wood(m: ShaderMaterial) -> void:
 static func terrain_ground(m: ShaderMaterial, zones: Array, ground_noise: Texture2D = null) -> void:
 	if m == null:
 		return
-	var pk := _clear_pack(zones)
+	var pk := _clear_pack(zones.filter(func(z: Dictionary) -> bool: return z.get("kind") in ["settle", "farm"]))
 	m.set_shader_parameter("settle", pk.settle)
 	m.set_shader_parameter("settle_n", (pk.settle as PackedVector4Array).size())
 	m.set_shader_parameter("farm", pk.farm)

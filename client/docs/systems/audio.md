@@ -113,18 +113,32 @@ rumble, sparkle, chime and thud. They are rendered once on a worker thread into 
 loop. They voice the names that have no file (snow and sand steps, the dialogue tick, the beam hum, quake) and stand in
 when a file fails to load.
 
-**Music decks.** Each mood uses an AudioStreamPlayer on Music. Eight scores use AudioStreamSynchronized
+**Music decks.** Each mood uses an AudioStreamPlayer on Music. Ten scores use AudioStreamSynchronized
 with two streams sharing a start time and repeat point. A mismatch of 20 ms or more disables the extra part.
-Crossfades follow sin(level × π/2). A fading deck can return without restarting. The 16 exploration
+The two sides of a crossfade start together once the requested streams are ready. The current deck
+keeps playing if the next stem is still loading. Fades follow sin(level × π/2). A fading deck can return without restarting. The 17 exploration
 pieces resume within 150 s, wrapping at the score loop point. Each deck computes its own gain while fading.
 `set_intensity` overrides the layer gain for tests. See [score.md](score.md) for the musical decisions and clocks.
 
 **Ambience.** The director samples context about four times a second. The same snapshot drives the score
 and beds. Mountain and settlement weights subtract from the ground beds as they rise. At altitude birds and
-insects fade over 18–90 m. Wind rises over 20–150 m and with broom speed. Two rings at 16 and 38 m sample
+insects fade over 12–64 m. Two rings at 16 and 38 m sample
 water against ground height. The flow map adds river detail. Spells can add immediate rain independently
 of the weather track. Fire follows nearby burning cells and props. A bed eases in about 1.1 s and is released
-after 12 s of silence. The title reduces the ground beds by 20%.
+after 12 s of silence. The title reduces the ground beds by 20%. The two parlours share the same room test as the fire light.
+They soften outdoor beds and bring up a quiet fire. The inn rooms soften the street without an extra fire. Rain quiets the field chorus. During a fight
+field birds and insects fall to 29%, while rain, the wider city and the mountains keep 68% of their level.
+
+**Flying by ear.** The broom mix uses separate distances to ground and water. At 1.4–10 m above the local water
+level the wash fades out, even along a high cliff. Birds recede earlier on a fast pass at 2–28 m, leaving
+space for nearby leaves. From 35 to 105 m above the surface the score, broom and ground
+beds fall away to a thin wind at 0.16. During ordinary flight the wind still follows airspeed. Every 95 ms the
+director sweeps the path through nearby standing crowns from the craft index. A pass plays one short, synthesized
+mono rustle in 3D on the ambience bus, offset from the listener on the passing side. Teleports reset the sweep.
+
+At the trial lake [weather](weather.md) also drives a rest spanning totality. Both music decks keep their playback
+positions moving. Manual overrides and urgent combat cues take priority. Neither rule alters saved volumes, UI or
+combat effects. Check `test_flight_sound.gd` and run `test_audio.gd` on a real-time clock.
 
 **Capture.** `tools/godot.sh --headless --path . -- --audio-record=<name> [--audio-record-s=20]` records the master output
 (after the compressor) to `.tmp/audio/<name>.wav`, prints `debug()` and quits. The headless dummy driver mixes in real
@@ -145,11 +159,25 @@ client has no browser unlock step. Web ambience and effects must still be synced
 
 ## Wand and contact sounds
 
-The client adds seven short procedural sounds in `Synth.ACCENTS`. They use the existing Sfx
+The client adds nine short combat sounds in `Synth.ACCENTS`. They use the existing Sfx
 bus, synth cache and voice budget with up to two voices per name. `wand_lift` follows charge,
 `wand_snap` follows the actual release and `wand_empty` answers a refusal. The pitch follows
 the element and cycles with the three charm gestures. Combat uses `strike` for light contact,
 `resonance` for heavy contact, `ward_tick` for shield contact and `crystal_pair` for openings,
-breaks, finishes and perfect defense. Each has a short cooldown. The local sound joins the
+finishes and parries. A break scatters glass harmonics. A perfect dodge sweeps air into two light notes.
+`accents.gd` bakes these cues once on the synthesis worker. The first transient and low modes are
+centred for mono playback. Short staggered returns widen the higher modes. The separate 480 ms
+`canopy` pass remains mono so its world position can move across the listener. Each has a short cooldown. The local sound joins the
 positional sound at the target. Run `test_audio` on the real audio clock and `test_feedback`
 for the rendered samples.
+
+## The book lane
+
+The 348 ms mono `martin` call is a positional ambience cue. The first two
+strokes are separated by 61 ms and the third follows at 221 ms. A little
+breath noise rides a descending, fluttering chirrup. The [Naturalis species
+account](https://bris.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/taxon.php?id=112460)
+describes the dry contact sound. No field recording is bundled.
+The source is the ledge above the book lane. It calls once when approaching
+with the timber and answers quietly on landing or on a deliberate visit.
+The 19 m falloff keeps it inside the block.

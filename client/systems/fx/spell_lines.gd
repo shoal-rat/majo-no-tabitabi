@@ -111,47 +111,157 @@ func _finish() -> ArrayMesh:
 	return mesh
 
 
+# A scalloped film rises between faster jets. Each break has its own
+# silhouette, rather than a radial row of equally spaced spokes. Green
+# marks the membrane and blue its breakup time. Foam follows the exact
+# crest, so the white line never slips off the lip in a low-angle view.
+func _crest(angle: float, t: float) -> Vector3:
+	var curve := 0.48 + 0.19 * sin(7.0 * angle) + 0.11 * sin(11.0 * angle + 1.4) + 0.17 * cos(4.0 * angle + 0.8)
+	var jet := pow(maxf(0.0, sin(13.0 * angle + 2.8 * cos(5.0 * angle))), 4.0)
+	var h := 0.12 + 0.37 * curve + 0.16 * jet
+	var r := 0.46 + 0.067 * sin(5.0 * angle) - 0.042 * cos(8.0 * angle + 1.2)
+	var bend := 0.086 * sin(3.0 * angle) + 0.032 * cos(7.0 * angle)
+	var lean := -0.10 * sin(PI * t) + t * t * (0.18 + 0.22 * curve)
+	return _rad(angle + bend * t) * (r + lean) + Y * (0.02 + h * t)
+
+
+func _water() -> void:
+	const N := 168
+	const ROWS := 6
+	for i in N + 1:
+		var theta := TAU * i / N
+		var strength := 0.54 + 0.25 * sin(5.0 * theta) - 0.2 * cos(9.0 * theta)
+		for j in ROWS:
+			var t := float(j) / (ROWS - 1)
+			var k := points.size()
+			points.push_back(_crest(theta, t))
+			uv.push_back(Vector2(float(i) / N, t))
+			tints.push_back(Color(0.09 + t * 0.76, 1.0, strength, 0.19 + t * 0.48))
+			if i > 0 and j > 0:
+				index.append_array(PackedInt32Array([k-ROWS-1,k-ROWS,k,k-ROWS-1,k,k-1]))
+	for i in 12:
+		var theta := i * TAU / 12.0 + 0.038 * sin(17.0 * i)
+		var arc := 0.39 + 0.084 * cos(4.61 * i)
+		var foam := PackedVector3Array()
+		for j in 17:
+			foam.push_back(_crest(theta + arc * (j / 16.0), 1.0))
+		_stroke(foam, 0.014 + 0.006 * cos(3.6 * i), 1.0, _rad(theta), 0.92)
+		if i % 2 == 0:
+			_arc(0.68, 0.028, theta, 0.66, 0.021, 0.61, 0.012, 0.29, 0.01, 0.62)
+	for i in 15:
+		var a := i * 2.39996
+		var d := _rad(a)
+		var high := 0.095 + 0.11 * (1.0 + cos(7.0 * i))
+		var p := _crest(a, 0.92)
+		var jet := PackedVector3Array()
+		for j in 9:
+			var t := j / 8.0
+			jet.push_back(p + d * (0.14 * t + 0.036 * t * t) + Y * high * t * (1.64 - 0.73 * t))
+		_stroke(jet, 0.011 + 0.006 * cos(a), 0.68, _rad(a + 1.2), 0.86)
+
+
+# A long, curved downstroke with a shorter return, leaving an open
+# centre for the target. The pressure ridge narrows into detached nibs.
+func _flick(rev: float, finish: bool) -> void:
+	var turn := 0.41 if rev > 0.0 else -0.32
+	for i in 3 if finish else 2:
+		var path := PackedVector3Array()
+		var second := i > 0
+		var start := turn + (TAU * i / 3.0 if finish else 2.76 * i)
+		var span := 2.15 if finish else (1.87 if second else 3.22)
+		for j in 25:
+			var t := j / 24.0
+			var r := (0.24 + 0.63 * t + 0.12 * sin(PI * t)) * (0.83 if second and not finish else 1.0)
+			path.push_back(_rad(start + rev * span * t) * r + Y * (t * 0.68 - 0.16 + 0.14 * sin(4.82 * t + i)))
+		_stroke(path, 0.045 if second else 0.076, 0.87 if second else 0.0)
+		var tip := path[24]
+		var tangent := (tip - path[22]).normalized()
+		_gem(tip - tangent * 0.018, tip + tangent * 0.24, 0.035, 1 if second else 0)
+		if not second or finish:
+			_arc(0.41, 0.08, start + rev * 0.32, rev * (span - 0.28), 0.018, 0.06, 0.29, 0.62, 0.11, 0.75)
+	if finish:
+		_star(4, 0.35, 0.037, 0.1, 0.52)
+
+
+func _quill() -> void:
+	# Two bevels crossing only at contact. Accents travel in the
+	# incident plane while debris is cast back towards the wand.
+	for i in 4:
+		var a := 0.64 + i * PI * 0.5
+		var d := _rad(a)
+		var l := (1.12 if i % 2 == 0 else 0.59) + 0.08 * sin(i * 5.7)
+		var along := PackedVector3Array()
+		for j in 10:
+			var t := j / 9.0
+			along.push_back(_rad(a + t * 0.076) * (0.06 + l * t) + Y * (0.09 + 0.14 * t - 0.11 * sin(PI * t)))
+		_stroke(along, 0.053 if i % 2 == 0 else 0.037, i % 2)
+		if i % 2 == 0:
+			_arc(l * 0.54, 0.09, a + 0.14, 1.32, 0.027, 1, 0.19, 0.39, 0.07, 0.86)
+		_gem(d * (l + 0.085), d * (l + 0.25) + Y * (0.18 + 0.16 * (i % 3)), 0.023, i % 2)
+	for i in 7:
+		var d := _rad(2.4 * i + 0.28)
+		var p := d * (0.22 + 0.46 * absf(cos(4.4 * i))) + Y * (0.04 * i)
+		_gem(p, p + 0.24 * d + Y * 0.39, 0.024, float(i % 3) * 0.44, 0.67)
+
+
+# A lick thrown out from the impact, cupped by the hot air. Each section
+# bends twice. The raised faces catch light even from above. Green = .25
+# reserves the combustion shader, blue carries its individual phase.
+func _lick(a: float, length: float, h: float, width: float, seed: float, fork: bool) -> void:
+	var rows := 10 if fork else 16
+	var turn := 0.37 + 0.33 * seed
+	for row in rows + 1:
+		var s := float(row) / rows
+		var u := 0.36 + 0.64 * s if fork else s
+		var angle := a + u * turn - 0.12 * sin(u * TAU + seed * 5.3) + (0.25 * s if fork else 0.0)
+		var d := _rad(angle)
+		var cross := Vector3(-d.z,0,d.x)
+		var r := 0.11 + length * (1.0 - pow(1.0 - u, 2.4)) + (0.13 * s * s if fork else 0.0)
+		var lift := (0.034 + h * pow(u,1.52)) * (1.0 - 0.39 * s if fork else 1.0)
+		var p := d * r + Y * lift
+		var scale := (0.39 if fork else 1.0) * (1.0 - s * 0.73) * (1.0 + 0.21 * sin(seed * 19.0 + s * 15.0))
+		var w := maxf(0.0007,width * scale * pow(maxf(0.0, sin(s * PI)),0.61))
+		var normal := (Y * (1.1 - u) - d * u).normalized()
+		var base := points.size()
+		for col in 5:
+			var side := (col - 2) * 0.5
+			points.append(p + cross * w * side + normal * w * (0.54 * side * side + side * (0.41 - seed)))
+			uv.append(Vector2(s, side))
+			tints.append(Color(0.27 if fork else 0.0, 0.25, seed, 0.91 if fork else 1.0))
+			if row and col:
+				var k := base + col
+				index.append_array(PackedInt32Array([k-6,k-5,k, k-6,k,k-1]))
+
+
+func _eruption(big: bool) -> void:
+	var n := 9 if big else 5
+	for i in n:
+		var seed := 0.5 + 0.48 * sin(i * 19.3 + i * i * 0.11)
+		var a := i * TAU / n + 0.07 * sin(7.7 * i)
+		var reach := 0.47 + 0.23 * seed + 0.073 * cos(4.53*i)
+		var high := 0.23 + 0.65 * (1.0 - seed) + 0.13 * sin(8.51 * i)
+		var width := 0.138 + 0.047 * cos(2.84 * i)
+		_lick(a,reach,high,width,seed,false)
+		if i % 3 != 1:
+			_lick(a,reach,high,width,seed,true)
+		var d := _rad(a + 0.24)
+		_gem(d * (reach+0.12) + Y * 0.073, d * (reach+0.26) + Y * high * 0.52,0.013 + 0.009*seed,1,0.94)
+		# A broken, short shock front. The full damaging area retains
+		# its own ground ring, independent of this curling envelope.
+		if i % 2 == 0:
+			_arc(reach,0.036,a,0.51+seed*0.49,0.016,1,0.14,0.19,0.042,0.87)
+
+
 func bake(kind: String) -> ArrayMesh:
 	match kind:
 		"flick", "return", "seal":
-			# Alternating handwriting. A third beat closes on the four winds.
-			var rev := -1.0 if kind == "return" else 1.0
-			var n := 4 if kind == "seal" else 2
-			for i in n:
-				var a := TAU * i / n - 1.35 * rev
-				_arc(0.21, -0.11, a, rev * (1.9 if n == 4 else 3.26), 0.082, i % 2, 0.51, 0.72, 0.14)
-				_arc(0.33, 0.0, a, rev * 2.22, 0.014, 0, 0.29, 0.66, 0.1)
-			_star(8 if n == 4 else 4, 0.51, 0.041, 0.1, 0.36 * rev)
+			_flick(-1.0 if kind == "return" else 1.0, kind == "seal")
 		"quill":
-			_star(8, 1.06, 0.063, 0.075, 0.32)
-			for i in 8:
-				var d := _rad(i * TAU / 8.0)
-				_gem(d * 0.48, d * (0.97 + 0.24 * sin(i * 16.0)) + Y * (0.11 + 0.37 * (i % 3)), 0.025, i % 2)
-			_arc(0.57, 0.04, 0.2, 4.82, 0.036, 1, 0.17, 0.16)
+			_quill()
 		"fire", "inferno":
-			var n := 9 if kind == "inferno" else 5
-			for i in n:
-				var path := PackedVector3Array()
-				var a := i * TAU / n
-				var high := 0.87 + 0.35 * sin(i * 14.6)
-				for j in 21:
-					var s := j / 20.0
-					var reach := 0.13 + sin(PI * pow(s, 0.84)) * 0.61 + 0.13 * sin(s * 7.1 + i)
-					path.push_back(_rad(a + s * 1.92) * reach + Y * (0.02 + s * high))
-				_stroke(path, 0.108, i % 2, _rad(a + 1.1))
-				_gem(_rad(a) * 0.74 + Y * 0.28, _rad(a+0.23) * 0.95 + Y * high * 0.91, 0.041, 1)
-			_arc(0.93, 0.07, 0, 5.65, 0.043, 0, 0.19, -0.35)
+			_eruption(kind == "inferno")
 		"water":
-			for i in 9:
-				var a := TAU * i / 9
-				var h := 0.51 + 0.24 * cos(i * 13.7)
-				var path := PackedVector3Array()
-				for j in 19:
-					var s := j / 18.0
-					path.push_back(_rad(a + s * 0.68) * (0.07 + 0.96 * s) + Y * (0.07 + sin(s * PI * 0.89) * h))
-				_stroke(path, 0.058, i % 2, _rad(a + 1.92))
-				_gem(path[11] + Y * 0.1, path[11] + Y * 0.24, 0.047, 1)
-			_arc(0.86, 0.045, 0.0, TAU, 0.029, 1)
+			_water()
 		"rain":
 			for i in 47:
 				var d := _rad(i * 2.4) * sqrt((i + 1) / 48.0)

@@ -54,9 +54,10 @@ style.textContent = '.mv-ui,.mv-ui *{visibility:hidden!important}';
 document.head.appendChild(style);
 P.rig.fidgets = false;
 const clips = G.assets.clips(P.rig.assetId);
-check(clips.every(c => c.tracks.every(tr => tr.name.startsWith('J_Bip_'))), 'Unexpected helper tracks');
+check(clips.length && clips.every(c => c.tracks.every(tr => !tr.name.includes('VoileRow_'))), 'A clip overrides the skirt controls');
+check(G.assets.info(P.rig.assetId).clipsFrom.join() === 'anim_ual,anim_miko', 'Missing shared motion library');
 const rings = P.rig.bones.hips.children.filter(n => n.userData.voileRing);
-check(rings.length > 2, 'Missing skirt controls');
+check(rings.length === 13, 'Missing skirt controls');
 const shot = async (name, angle, d=2.08) => {
   T.orbitCam(angle, d, 1.04, .86); await T.shot(name); T.cam();
 };

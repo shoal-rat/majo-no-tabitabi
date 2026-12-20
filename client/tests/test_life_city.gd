@@ -49,27 +49,38 @@ func _city(t, g, L, C) -> void:
 	t.ok(plan.sky_at(-2160.0, -600.0) > plan.ground + 5.0, "plan: the sky grid clears the houses in the core")
 	# bodies: three LODs each (web ~16k / ~3.6k / ~1k)
 	var nb := 0
+	var motion: Texture2D
 	for b in C.bodies:
 		if not (b is Dictionary) or b.is_empty():
 			continue
 		nb += 1
+		if motion == null:
+			motion = b.tex
+		t.ok(b.has("atlas") and b.tex == motion and b.n_bones < 80 and b.tex.get_width() == b.n_bones * 3 and b.tex.get_height() == b.rows,
+			"%s shares its complete packed animation" % b.id)
+		if b.index == 0:
+			_last(t, b)
+		for lod in 3:
+			_silhouette(t, b, lod)
 		var tr: PackedInt32Array = b.tris
+		t.ok(tr[0] > tr[1] and tr[1] > tr[2], "%s has distinct near, street and skyline bodies" % b.id)
 		t.ok(tr[0] > 6000 and tr[0] <= 17000 and tr[1] > 1500 and tr[1] < 5500 and tr[2] > 400 and tr[2] < 2200,
 			"%s LOD tris %s (web ~16k / ~3.6k / ~1k)" % [b.id, tr])
 	t.eq(nb, 5, "five bodies baked (load %d ms, per body %s ms)" % [load_ms, Bodies.bake_ms])
 	# counts per tier (web: high ~115 flyers, ~80 townsfolk; density x 0.7 more on low)
 	var per := {}
-	for tier in [0.3, 0.65, 1.0, 1.3]:
+	for tier in [0.24, 0.3, 0.65, 1.0, 1.3]:
 		var d: float = tier * (0.7 if tier < 0.5 else 1.0)
 		var n := 3
 		for k in Flyers.role_counts(d).values():
 			n += int(k)
 		var fc := Crowds.folk_counts(d)
 		per[tier] = [n, int(fc.balcony + fc.walk + fc.shop), Crowds.resident_count(tier)]
+	t.eq(per[0.24], [24, 13, 7], "Android Low: 24 flyers, 13 town slots, 7 residents")
 	t.eq(per[1.0], [116, 80, 10], "high: 116 flyers, 80 townsfolk, 10 residents")
 	t.ok(per[0.3][0] < per[0.65][0] and per[0.65][0] < per[1.0][0] and per[1.0][0] < per[1.3][0], "flyer counts scale with the tier %s" % per)
 	var fl: Flyers = C.flyers
-	var want: Array = per.get(L.tier, per[1.0])
+	var want: Array = per[L.tier]
 	t.eq(fl.flyers.size(), want[0], "flyers spawned for this tier (%.2f)" % L.tier)
 	t.eq(C.crowds.folk.size() <= want[1] and C.crowds.folk.size() >= want[1] - 3, true, "townsfolk spawned for this tier (%d of %d)" % [C.crowds.folk.size(), want[1]])
 	# keep-out by story step
@@ -122,6 +133,82 @@ func _city(t, g, L, C) -> void:
 	await _give_way(t, fl)
 	await _wave(t, fl)
 	t.ok(C.err == "", "no city errors")
+
+
+## In bind pose, arms are extended. Triangle counts alone let the optimizer
+## keep the coat and a floating hat while pruning the head or the hands.
+func _silhouette(t, b: Dictionary, lod: int) -> void:
+	var mesh: ArrayMesh = b.meshes[lod]
+	var a := mesh.surface_get_arrays(0)
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var bones: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+	var weights: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+	var needed := {"left hand": 0, "right hand": 0, "left boot": 0, "right boot": 0, "face": 0, "hair": 0, "clothes": 0}
+	if b.index < 3:
+		needed["hat"] = 0
+		needed["tail"] = 0
+		needed["handle"] = 0
+		needed["pouch"] = 0
+	var valid := true
+	for v in p.size():
+		var part := roundi(uv[v].x)
+		var at := p[v]
+		var side := "left " if at.x > 0.0 else "right "
+		if part == Bodies.P_KEEP:
+			if absf(at.x) > 0.55:
+				needed[side + "hand"] += 1
+			if at.y < 0.09:
+				needed[side + "boot"] += 1
+			if at.y > 1.34 and at.z > 0.04:
+				needed.face += 1
+		elif part == Bodies.P_BROOM or part == Bodies.P_PARCEL:
+			var local := at - Broom.SEAT
+			if b.index >= 3:
+				valid = false
+			elif part == Bodies.P_PARCEL:
+				if local.z < -0.4 and local.y > 0.1:
+					needed.pouch += 1
+			elif local.z > 0.60:
+				needed.handle += 1
+			elif local.z < -0.86 and Vector2(local.x, local.y).length() > 0.082:
+				needed.tail += 1
+		elif part == Bodies.P_HAIR and at.y > 1.34:
+			needed.hair += 1
+		elif part == Bodies.P_HAT and at.y > 1.6:
+			needed.hat += 1
+		elif part == Bodies.P_ROBE and at.y > 0.55:
+			needed.clothes += 1
+		var total := 0.0
+		for j in 4:
+			var k := v * 4 + j
+			total += weights[k]
+			valid = valid and bones[k] >= 0 and bones[k] < b.n_bones
+		valid = valid and absf(total - 1.0) < 0.0002
+	t.ok(valid and needed.values().min() >= 3, "%s LOD%d weighted silhouette %s" % [b.id, lod, needed])
+
+
+func _last(t, b: Dictionary) -> void:
+	var bucket := Bodies.Bucket.new()
+	bucket.row0 = b.row0
+	bucket.frames = b.frames
+	bucket.fps = b.fps
+	bucket.buf.resize(16)
+	var a := Bodies.Agent.new()
+	for c in [Bodies.MOUNT, Bodies.DISMOUNT, Bodies.RWAVE, Bodies.WAVE]:
+		bucket.n = 0
+		a.clip = c
+		a.clip_t = b.dur[c] - 0.004
+		bucket.write(a)
+		var last: int = b.row0[c] + b.frames[c] - 1
+		var held := bucket.buf[12] == last and bucket.buf[13] == last
+		bucket.n = 0
+		a.set_clip(Bodies.IDLE)
+		a.prev_t += 0.05
+		bucket.write(a)
+		t.ok(held and bucket.buf[12] == last, Bodies.STATES[c][0] + " does not loop as it fades")
+		a.prev = -1
+		a.fade = 1.0
 
 
 func _zone(list: Array, id: String, r := -1.0):

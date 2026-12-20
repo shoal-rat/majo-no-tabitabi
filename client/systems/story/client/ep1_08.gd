@@ -51,15 +51,11 @@ static func _pin(B, ok: Callable) -> void:
 		match kind:
 			"ok":
 				P.pin_spin(22.0)
-				await B.wait(0.8)
-				return true
+				return await B.hold(0.8, ok)
 			"strong":
 				first.clean = false
-				P.pin_snap(B.last_dir())
-				await B.wait(1.0)
-				var got: bool = await B.wait_interact(func(): return P.at("pinhead"), "story.prompt.c_e1_pickHead", ok, 2.2)
-				if got:
-					P.pin_fix()
+				if not await B.recover_pin(ok):
+					return false
 				B.toast(G.t("story.ep1.strong"))
 				return false
 			_:
@@ -71,4 +67,4 @@ static func _pin(B, ok: Callable) -> void:
 		"wide": [1.2, 12.0], "task": "story.ep1.task.roadPin", "hint": "c_e1_roadPinHint", "on": on})
 	if done and ok.call():
 		B.lset("ep1_pin", "first" if first.clean else "again")
-		await B.say("c_e1_roadPinBest" if first.clean else "c_e1_roadPinEnd")
+		await B.say("c_e1_roadPinBest" if first.clean else "c_e1_roadPinEnd", {"insert": P._pin.detail()})

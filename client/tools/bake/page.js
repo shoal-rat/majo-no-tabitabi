@@ -5,6 +5,7 @@ const CFG = __BAKE_CFG__;
 const R = CFG.url;
 const want = (k) => !CFG.only.length || CFG.only.includes(k);
 const { THREE, GLTFExporter } = await import(R + '/lib.mjs');
+const { LAYOUT, blocks: streetMeshes, streetBatch } = await import(R + '/blocks.mjs');
 const W = G.world, S = G.structures;
 const log = (s) => fetch(R + '/log', { method: 'POST', body: String(s) }).catch(() => {});
 async function put(p, data) {
@@ -396,7 +397,7 @@ SUM.included = included;
 SUM.hiddenSkipped = Object.fromEntries(Object.entries(hidden).sort((a, b) => b[1] - a[1]));
 
 // =====================================================================================================================
-// static chunks: chunks/<i>_<j>.glb, one mesh per web material, positions relative to the chunk centre
+// static chunks: chunks/<i>_<j>.glb, draws grouped by web material, positions relative to the chunk centre
 // =====================================================================================================================
 /** Buckets: chunk key -> material id -> [{ o, g, M, tris }] */
 function bucketStatics(filter) {
@@ -472,13 +473,23 @@ async function exportStatics(prefix, filter, prev) {
     }
     if (!nt) continue;
     const file = 'chunks/' + key + '.glb';
+    // Layout changes do not invalidate content-derived attachments (window trim).
+    const layout = accs.some(([mid, a]) => streetBatch(matRows[mid], a.ni)) ? LAYOUT : undefined;
     let size = 0;
-    if (prev[key]?.h === hs) { skipped++; size = prev[key].b; }
-    else {
+    if (prev[key]?.h === hs && prev[key].layout === layout) {
+      skipped++; size = prev[key].b; nv = prev[key].verts ?? nv;
+    } else {
+      nv = 0;
       for (const [mid, acc] of accs) {
-        const mesh = new THREE.Mesh(acc.build(), glbMat(mid, acc.color));
-        mesh.name = 'wm' + mid;
-        grp.add(mesh);
+        const full = acc.build();
+        const pieces = streetBatch(matRows[mid], acc.ni) ? streetMeshes(THREE, full) : [full];
+        for (const [n, geometry] of pieces.entries()) {
+          const mesh = new THREE.Mesh(geometry, glbMat(mid, acc.color));
+          mesh.name = 'wm' + mid + (pieces.length > 1 ? '_' + n : '');
+          nv += geometry.attributes.position.count;
+          grp.add(mesh);
+        }
+        if (pieces[0] !== full) full.dispose();
       }
       const glb = await toGLB(grp);
       size = await put(prefix + file, glb);
@@ -486,7 +497,7 @@ async function exportStatics(prefix, filter, prev) {
       for (const m of grp.children) m.geometry.dispose();
     }
     tris += nt;
-    rows.push({ key, i, j, file, hash: hs, tris: nt, verts: nv, mats, centre: [ox, oz], aabb: [lo.map(r3), hi.map(r3)], bytes: size || null });
+    rows.push({ key, i, j, file, hash: hs, layout, tris: nt, verts: nv, mats, centre: [ox, oz], aabb: [lo.map(r3), hi.map(r3)], bytes: size || null });
     if (rows.length % 10 === 0) log(`${prefix}static: ${rows.length} chunks (${up} written, ${skipped} cached)`);
   }
   SUM.ms[prefix + 'static'] = Math.round(tick() - t0);
@@ -523,9 +534,14 @@ async function writeProto(id, parts, extra) {
 }
 /** per chunk key: list of { proto, kind, stride, data: Float32Array[] } */
 const instChunks = new Map();
-function instPush(key, proto, kind, stride, rec) {
+function instPush(key, proto, kind, stride, rec, source = '') {
   let c = instChunks.get(key); if (!c) instChunks.set(key, (c = new Map()));
-  let b = c.get(proto); if (!b) c.set(proto, (b = { proto, kind, stride, list: [] }));
+  // The field's heads and stems used to fill the whole tile in one batch.
+  // Bake smaller, contiguous beds so the loader and story fade can still read
+  // one byte interval per draw. Preserve every row in the other sources.
+  const bed = source === 'flowerSea:heads' || source === 'flowerSea:stems';
+  const slot = bed ? proto + ':' + Math.floor(Math.fround(rec[3]) / 24) + ':' + Math.floor(Math.fround(rec[11]) / 24) : proto;
+  let b = c.get(slot); if (!b) c.set(slot, (b = { proto, kind, stride, list: [] }));
   b.list.push(rec);
 }
 const _M = new THREE.Matrix4(), _P = new THREE.Vector3(), _Q = new THREE.Quaternion(), _S = new THREE.Vector3(), _E = new THREE.Euler();
@@ -599,7 +615,7 @@ async function collectInstancers(filter) {
       const rec = rows12(e);
       if (o.instanceColor) { o.getColorAt(i, c); rec.push(c.r, c.g, c.b, 1); } else rec.push(1, 1, 1, 1);
       rec.push(0, 0, 0, 0);
-      instPush(cKey(ci, cj), id, 'inst', 20, rec);
+      instPush(cKey(ci, cj), id, 'inst', 20, rec, o.name);
       n++;
     }
   }
@@ -612,7 +628,7 @@ async function exportInstances(prefix, prev) {
   for (const [key, blocks] of [...instChunks].sort()) {
     const [i, j] = key.split('_').map(Number);
     let floats = 0;
-    const list = [...blocks.values()].sort((a, b) => (a.proto < b.proto ? -1 : 1));
+    const list = [...blocks.values()].sort((a, b) => (a.proto < b.proto ? -1 : a.proto > b.proto ? 1 : 0));
     for (const b of list) floats += b.list.length * b.stride;
     const buf = new Float32Array(floats);
     let o = 0;
@@ -865,7 +881,7 @@ const index = { version: FORMAT, web: { version: G.version, commit: CFG.webCommi
 if (want('terrain')) { index.terrain = await exportTerrain(); log(`terrain: ${NT}² heights, grid error p95 ${SUM.terrain.accuracy.p95} m, max ${SUM.terrain.accuracy.max} m`); }
 if (want('static')) {
   const r = await exportStatics('', null, CFG.prev.static);
-  await putJSON('chunks.json', { note: 'static world chunks (GLB, one mesh per web material named wm<id>; positions relative to the chunk centre, the root node carries the centre)', chunks: r.rows });
+  await putJSON('chunks.json', { note: 'static world chunks (GLB, materials named wm<id>, dense buildings split into street blocks; positions relative to the chunk centre, the root node carries the centre)', chunks: r.rows });
   SUM.static = { chunks: r.rows.length, written: r.up, cached: r.skipped, mb: +(r.bytes / 1048576).toFixed(1), tris: r.tris, meshes: statics.length };
   log(`static: ${r.rows.length} chunks, ${r.tris} tris, ${r.up} written (${SUM.static.mb} MB), ${r.skipped} cached`);
   const rp = await exportParts('', null);

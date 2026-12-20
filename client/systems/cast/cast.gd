@@ -47,13 +47,16 @@ const FACE_R := 7.0
 const SEP_R := 0.58
 const SEP_HERO := 0.8      # m: from the heroine, whose long coat flares out to ~0.4 m round her
 const SEP_H := 1.2         # m: only people standing at about the same height
+const BenchCloth := preload("res://actors/bench_cloth.gd")
 const BROOM_IN := 0.2      # s: a flyer's broom shows this long after the seated pose starts fading in (0.25 s)
 const ENROLLED := ["invitation", "storm", "honest", "practice", "duel", "invest"]
 
+var street := preload("res://systems/cast/inn_street.gd").new()
 var list: Array = []
 var by_id: Dictionary = {}
 var _last_tag := ""
 var _faces: Dictionary = {}
+var _pending := {}
 var _hold: Dictionary = {}     # path -> PackedScene (keeps finished threaded loads in the cache)
 var _root: Node3D
 var tint: Dictionary = {}      # id -> [[regex, hex]] multiplied (web CAST_TINT)
@@ -82,8 +85,9 @@ class Npc:
 	var age := 0.0
 	var actor: Actor = null
 	var holder: Node3D = null  # the node in the world: the actor and her broom
+	var wand: Node3D = null
+	var folds: BenchCloth
 	var broom: Node3D = null
-	var loading := false
 	var cur_yaw := 0.0
 	var mounted := false       # on the broom (the pose); the broom itself shows once the seated pose is mostly in
 	var broom_in := 0.0
@@ -146,6 +150,7 @@ func setup() -> void:
 			var r = places[k]
 			if r is Dictionary and r.get("face") != null and not _faces.has(k):
 				_faces[k] = float(r.face)
+	street.setup(self)
 
 
 func _add(id: String, asset: String) -> void:
@@ -234,7 +239,7 @@ func stand_point(id: String, anchor_name: String) -> Vector3:
 	var S = _S()
 	var a: Vector3 = S.anchor(anchor_name) if S else Vector3.ZERO
 	var out := a
-	if id == "father":
+	if id == "father" and anchor_name != "c_e1_yardFather":
 		out.x += 2.3 if anchor_name == "home" else 1.75
 		out.z -= 0.65
 	if id == "mother" and anchor_name == "home":
@@ -281,6 +286,8 @@ func stage(force := false) -> void:
 		_last_tag = tag
 		var spots := homes(step)
 		for n in list:
+			if street.people.has(n.id):
+				continue
 			var poses: Dictionary = POSES.get(n.id, {})
 			n.pose = poses.get(step, POSE_ALL.get(n.id) if POSE_ALL.has(n.id) and spots.get(n.id) != null else null)
 			_locate(n, spots.get(n.id))
@@ -351,15 +358,19 @@ func _world_root() -> Node3D:
 func _spawn(n: Npc) -> void:
 	if n.actor or not ResourceLoader.exists(n.path):
 		return
+	# Multiple residents can share a model. Join the same request by path and
+	# collect it once. The dummy renderer has no thread-safe mesh storage.
+	if not _hold.has(n.path) and DisplayServer.get_name() == "headless":
+		_hold[n.path] = load(n.path)
 	if not _hold.has(n.path):
-		if not n.loading:
-			n.loading = true
+		if not _pending.has(n.path):
+			_pending[n.path] = true
 			ResourceLoader.load_threaded_request(n.path)
 			return
 		var st := ResourceLoader.load_threaded_get_status(n.path)
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
-		n.loading = false
+		_pending.erase(n.path)
 		if st != ResourceLoader.THREAD_LOAD_LOADED:
 			push_warning("[cast] could not load " + n.path)
 			return
@@ -367,6 +378,7 @@ func _spawn(n: Npc) -> void:
 	var a := Actor.create(n.asset, n.path)
 	if a == null:
 		return
+	a.use_pose_palette()
 	n.actor = a
 	n.holder = Node3D.new()
 	n.holder.name = "cast_" + n.id
@@ -379,7 +391,8 @@ func _spawn(n: Npc) -> void:
 	n.age = 0.0
 	a.play(str(n.pose) if n.pose != null else "idle")
 	if n.id == "fran":
-		a.attach(PlayerProps.wand(), "handR", Vector3(-0.075, -0.025, 0), Vector3(PI / 2, 0, -0.25))
+		n.wand = PlayerProps.wand()
+		a.attach(n.wand, "handR", Vector3(-0.075, -0.025, 0), Vector3(PI / 2, 0, -0.25))
 	if flyers.has(n.id):
 		n.broom = PlayerProps.broom()
 		n.broom.position = Broom.SEAT
@@ -409,6 +422,8 @@ func _erase(n: Npc) -> void:
 	n.holder = null
 	n.actor = null
 	n.broom = null
+	n.wand = null
+	n.folds = null
 	n.mounted = false
 	n.sep = Vector3.ZERO
 
@@ -420,6 +435,7 @@ func tick(dt: float) -> void:
 	if P == null:
 		return
 	var p: Vector3 = P.pos
+	street.tick(dt, p)
 	for n in list:
 		var distance := Vector2(n.pos.x - p.x, n.pos.z - p.z).length()
 		if n.anchor == null or distance > ERASE_R:
@@ -432,6 +448,10 @@ func tick(dt: float) -> void:
 			continue
 		var airborne: bool = n.air
 		var loop: String = str(n.pose) if n.pose != null else "idle"
+		# The baker side-steps a fixed counter. A forward walking cycle
+		# underneath the hand and foot contacts would drive her away from it.
+		if n.id == "loaves" and n.walking:
+			loop = "idle"
 		# the seated pose fades in over 0.25 s: the broom shows only once she is mostly seated (it used to show at once,
 		# its shaft through the hips of someone still standing), and goes at once when she gets off
 		if n.broom and n.mounted != airborne:
@@ -450,13 +470,18 @@ func tick(dt: float) -> void:
 			n.posed = loop
 			a.play(loop)
 		# on the bed's edge she faces the room; to kneel or bow she gets down onto the floor in front of the bed
-		var seated: bool = n.pose == "sit" and n.anchor == "innRoom"
-		var off_bed: bool = seated and (a.current == "kneel" or a.current == "bow")
+		# An anchored seat does not swivel as the player walks past.
+		# Listening still turns the neck and eyes independently.
+		var yard_seat: bool = n.anchor == "c_e1_yardMother" or n.anchor == "c_e1_yardFather"
+		var bench: bool = n.pose == "sit" and (yard_seat or n.anchor == "c_e1_tableFran" or n.anchor == "c_e1_porch")
+		var meadow: bool = n.pose == "sit_ground" and n.anchor == "c_e1_franLie"
+		var seated: bool = n.pose == "sit" and (bench or n.anchor == "innRoom" or n.id == "porter")
+		var off_bed: bool = seated and n.anchor == "innRoom" and (a.current == "kneel" or a.current == "bow")
 		var at: Vector3 = n.pos
 		if off_bed:
 			at.x -= 0.72   # the floor in front of the bed (she sits facing -x)
 			at.y -= 0.36
-		if not airborne and not seated:
+		if not airborne and not seated and not meadow:
 			var push := _apart(n, p, not P.on_broom)
 			if push.length_squared() > 1e-8:
 				n.sep += push * minf(1.0, dt * 6.0)
@@ -464,21 +489,39 @@ func tick(dt: float) -> void:
 				n.sep = n.sep.move_toward(Vector3.ZERO, dt * 0.25)   # back to the anchor, slowly, once clear
 		else:
 			n.sep = Vector3.ZERO
+		var resting: bool = not airborne and (a.current == "sit" or a.current == "sit_ground")
+		if n.wand and n.wand.visible == resting:
+			n.wand.visible = not resting
+		if resting and (n.wand or yard_seat) and not n.folds:
+			n.folds = BenchCloth.new()
+			n.folds.install(a)
+		if n.folds:
+			at.y += n.folds.tick(a, dt)
 		at += n.sep
 		n.holder.global_position = at
 		var yaw: float
 		if airborne or n.walking:
 			yaw = n.yaw
-		elif n.still:
+		elif n.still or bench or meadow:
 			yaw = float(_faces.get(n.anchor, 0.0))
 		elif seated and not off_bed:
-			yaw = -PI / 2
+			yaw = n.yaw if n.id == "porter" else -PI / 2
+		elif a.pose and a.pose.attention.is_finite():
+			yaw = atan2(a.pose.attention.x - at.x, a.pose.attention.z - at.z)
 		elif distance < FACE_R:
 			yaw = atan2(p.x - n.pos.x, p.z - n.pos.z)
 		else:
 			yaw = float(_faces.get(n.anchor, 0.0))
-		n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
-		n.holder.rotation = Vector3(0, n.cur_yaw, 0)
+		if bench:
+			n.cur_yaw = yaw
+		elif a.pose and a.pose.attention.is_finite() and not airborne and not n.walking and not n.still and not seated and n.pose != "sit_ground":
+			n.cur_yaw = a.pose.follow_yaw(n.cur_yaw, yaw, dt)
+		else:
+			n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
+		if meadow and n.folds:
+			n.holder.basis = n.folds.on_hill(G.sys("world"), n.pos, n.cur_yaw)
+		else:
+			n.holder.rotation = Vector3(0, n.cur_yaw, 0)
 
 
 ## How much further to draw n aside this frame, from where she is drawn now: all of her overlap with the heroine at
@@ -515,6 +558,19 @@ func _talking() -> bool:
 
 func get_npc(id: String):
 	return by_id.get(id)
+
+
+## Sample the nearby cast only for a new camera cut, using the drawn
+## positions after spacing and steps. No scene-tree scan or per-frame list.
+func bystanders(voices: Array, a: Vector3, b: Vector3) -> Array:
+	var visible_people: Array = []
+	for n: Npc in list:
+		if not n.actor or n.id in voices or not n.actor.is_visible_in_tree():
+			continue
+		var point := n.holder.global_position
+		if point.distance_squared_to(a) < 64.0 or (b.is_finite() and point.distance_squared_to(b) < 64.0):
+			visible_people.append(n)
+	return visible_people
 
 
 func actor(id: String):
@@ -555,10 +611,10 @@ func name_of(id: String):
 func gesture(id: String, state: String) -> void:
 	var a = actor(id)
 	if a and a.has_method("has") and a.has(state):
-		# on a broom only the upper body gestures: a full-body nod or point stood them up in the air, the shaft through
-		# their hips
+		# A full-body nod dismounts a rider or drives a seated actor's legs through the boards.
 		var n: Npc = by_id.get(id)
-		a.play(state, {"restart": true, "layer": "upper"} if n != null and n.mounted else {"restart": true})
+		var supported: bool = n != null and (n.mounted or n.pose == "sit" or n.pose == "sit_ground")
+		a.play(state, {"restart": true, "layer": "upper"} if supported else {"restart": true})
 
 
 # ---- accessories (joints of the models) -----------------------------------------------------------------------------------

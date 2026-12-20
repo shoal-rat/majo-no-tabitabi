@@ -248,7 +248,28 @@ func check_music() -> void:
 	var rate: float = (l0 - (dk.l_level if dk else l0)) / maxf(0.001, (Time.get_ticks_msec() - t0) / 1000.0)
 	t.ok(dk != null and dk.l_level < 0.95 and rate < 0.2, "the layer ebbs at ≤ 1/6 per second (%.3f/s)" % rate)
 	A.set_intensity(null)
+	# Hold the incoming stem over an entire crossfade, without blocking
+	# the audio driver or relying on a slow machine. No loader tick runs
+	# until the real cache entries are restored.
+	var saved := {}
+	for id in ["bgm_sun", "bgm_sun_steps"]:
+		saved[id] = A._cache.get(id)
+		A._cache[id] = {"state": "loading"}
 	A.music("sun", {"fade": 0.2})
+	for i in 4:
+		A._update_music(0.1)
+	var incoming = _deck("bgm_sun")
+	t.ok(dk != null and not dk.dead and dk.level > 0.99, "a cold stream cannot fade out the live deck")
+	t.ok(incoming != null and incoming.level == 0.0, "fade starts on audio readiness")
+	A._cache["bgm_sun"] = {"state": "ok", "stream": load(A.path_of("bgm_sun"))}
+	A._update_music(0.1)
+	t.ok(incoming != null and incoming.waiting and incoming.level == 0.0, "wait for the partner stem as well")
+	for id in saved:
+		if saved[id] == null:
+			A._cache.erase(id)
+		else:
+			A._cache[id] = saved[id]
+		A._ensure(id)
 	await until(func(): return _deck("bgm_battle") == null and _deck("bgm_sun") != null and _deck("bgm_sun").level > 0.99, 4.0)
 	t.ok(_deck("bgm_sun") != null and _deck("bgm_sun").level > 0.99, "crossfade brings sun in")
 	t.eq(_deck("bgm_battle"), null, "the old track is gone once faded")
@@ -286,7 +307,7 @@ func _bed(name: String) -> Dictionary:
 func check_ambience() -> void:
 	await until(func(): return absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, 3.0)
 	t.ok(absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, "title: the meadow bed at 0.8 (web)")
-	var sky := fake("var night := 1.0\nvar weather := {'night': 1.0, 'eclipse': 0.0}\nvar time := 0.0\nfunc hour(): return 0.0")
+	var sky := fake("var night := 1.0\nvar weather := {'night': 1.0, 'eclipse': 0.0, 'rain': 0.0}\nvar time := 0.0\nfunc hour(): return 0.0")
 	# the weather system drives the real sky every frame; it pauses while the fake one stands in
 	var wx = g._systems.get("weather")
 	if wx != null:

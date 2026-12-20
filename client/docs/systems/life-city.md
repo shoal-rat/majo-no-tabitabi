@@ -11,7 +11,11 @@ gameplay events, no player-visible text. `--nocity` skips the city module (A/B);
 |---|---|
 | `systems/life/city.gd` | the module: lifecycle (wait / loading / live / off), camera + frustum, the draw loop, stats, shots |
 | `systems/life/city_plan.gd` | the exported layout (`data/life_city.json`): grids, perches, lanes, streets, shops, keep-out zones |
+| `systems/life/town_pose.gd` | shoulder, resting hand, boarding arc and one-handed greeting in the offline bake |
+| `systems/life/post_broom.gd` | two scales of birch twigs, shaft and satchel in each flying body |
 | `systems/life/city_bodies.gd` | the five baked bodies (parts, broom bone, LODs) and the draw pool (one MultiMesh per body x LOD) |
+| `systems/life/people_pack.gd`, `data/life/people` | checked local meshes, one shared animation atlas |
+| `tools/life/bake_people.gd`, `tools/life/people_lod.mjs` | offline sampler and pose-aware surface reduction |
 | `systems/life/city_body.gdshader` | skinning (vat.gdshaderinc) + costume palette + hatless / parcel flags + robe / hair flutter, toon light |
 | `systems/life/city_flyers.gd` | flyers (roles, legs, paths, the heroine) and the shared state (plan, keep-out, focus, her) |
 | `systems/life/city_crowds.gd` | townsfolk (balconies, walkers, shop fronts) and the ten gate / market residents |
@@ -30,16 +34,44 @@ the practice field and the always-on keep-out zones. `sky_at / raw_top / blocked
 plan helpers over these grids.
 
 **Bodies.** `char_saya`, `char_exam_witch`, `char_fran` (witches: apprentice, travelling witch, older witch),
-`char_innkeeper`, `char_elaina_father` (townswoman, townsman) are baked once with `Vat.bake` through the shared clip
+`char_innkeeper`, `char_elaina_father` (townswoman, townsman) are baked offline with `Vat.bake` through the shared clip
 libraries (ClipLib), with 15 states in the same rows for every body: ride, boost, rwave (ride + Wave on the right arm,
 neck and head), mount, dismount, idle, walk, jog, talk, listen (fold arms), rail, call, lookup (neck + head pitched
 back 0.62 rad), wave, carry. On top of Vat: every surface is sorted into a costume part by material name (web
 `partOf`: robe, hat, hair, trim, hat trim recoloured per instance from a 4-colour palette row; skin, eyes, leather
 kept), with the texture's own light / dark detail kept as a shade (luminance over the surface mean, 0.35..1.7); a
-broom (shaft, brush, band) and a parcel hang on an extra bone that is identity in the broom states and collapsed on
-foot. LODs: the welded mesh (same position and part) is simplified with `ImporterMesh.generate_lods` (meshoptimizer)
-and the chain entry nearest the web targets is kept (~16k with the face details / ~3.6k / ~1k without), each compacted
-to the vertices it uses. Bodies are cached (`Bodies.cache`), so the hometown folk reuse the city's town bodies.
+broom and satchel use a visibility track that collapses on foot. Only the three flying roles carry these meshes.
+Grip placement uses the player's curved shaft and two-arm solver during the offline bake. A greeting frees the
+forward hand while the back hand stays braced. The ground poses start with clean joints, including translations
+that have no animation tracks. Mounts, dismounts and waves hold their last row while fading into the next state.
+The geometry uses the same rest recipe as portraits and shipping actors. `courier_fold.gd` then gathers
+the skirts over the seat before the broom unfolds from under the rider. The pleats use the ordinary four
+weights and the original pelvis and thigh transforms on foot. The short hem is faced after reduction.
+Keep wrist width along the flank, preserving the original forward swing. While boarding, carry the wrist
+around the gathering skirt before taking hold. Keep the high wave and relax the other hand. All five bodies
+share this correction. At a distance pin both sides of the waist in the two long coats, since collapsing a
+triangle from the shoulder to the hem can pass through the fingertips even when the pose itself is clear.
+`test_couriers.gd` intersects actual finger and skirt faces in five ground clips on all five bodies. It measures the reduced grip and checks the shaft against the cloth at all three detail levels.
+The build-time simplifier in the existing Three package runs on each material separately. It measures normals and
+the actual skinned positions in a riding pose, a stride and a wave as well as the bind pose. This protects the
+hands, boots, face and hat that whole-object pruning sometimes dropped even when the triangle budget was met.
+All three levels use the same skin, with fine features at the closest level and no small decorative strips at
+the farthest. The shader reads untinted RGB from UV2 and the unused shade component on both rendering paths.
+
+Rebuild after edits to a source rig, fitting, animation, attachment or surface. Run from the client directory
+with the repository's JS dependencies and imported assets available. The optimizer runs only in the tool.
+The second command repeats the entire bake and compares every table and the atlas byte for byte on the same host.
+
+```sh
+tools/godot.sh --headless --path . -s res://tools/life/bake_people.gd -- --nosave --write-people
+tools/godot.sh --headless --path . -s res://tools/life/bake_people.gd -- --nosave --check-people
+```
+
+Only weighted joints survive. A joint can share its column with any other whose complete animation track
+matches including the inverse bind. The five current figures address 71 tracks over 396 rows, stored losslessly
+as one 213 by 396 RGBA32F texture. The city and hometown share the uploaded bodies. A schema, clip list,
+size bound, file hashes and the atlas digest protect lookup. Absent or incompatible data retains the original
+live bake with regular Godot mesh reduction, actual normals and a guard against undersized levels.
 
 **Drawing.** One `MultiMeshInstance3D` per (body, LOD), 15 at most, plus one for the trails. Per instance: the model
 transform (pitch / yaw / bank, scale x fade x far boost) and `INSTANCE_CUSTOM` = (row A, row B, mix, palette row +
@@ -102,14 +134,17 @@ Counts per tier (L.tier = quality `life`: low 0.3, med 0.65, high 1.0, ultra 1.3
 
 | tier | flyers (incl. trio 3) | balcony / walkers / shops | residents | hometown |
 |---|---|---|---|---|
+| Android low (0.24) | 24 | 8 / 3 / 2 | 7 | 5 |
 | low | 28 | 11 / 3 / 3 | 7 | 5 |
 | med | 76 | 33 / 10 / 9 | 8 | 8 |
 | high | 116 | 50 / 16 / 14 | 10 | 12 |
 | ultra | 150 | 65 / 21 / 18 | 10 | 12 |
 
-Triangles per body (LOD0 / LOD1 / LOD2): saya 15102 / 2770 / 1142, exam witch 13071 / 2320 / 854, Fran 13089 /
-3179 / 685, innkeeper 10518 / 2544 / 1301, Elaina's father 13797 / 3323 / 1465. Bake 260-350 ms per body
-(headless, M-series Mac), once per run.
+Triangles per body (LOD0 / LOD1 / LOD2) are 16923 / 4414 / 1385 for Saya, 16058 / 3815 / 1245 for
+the exam witch, 16174 / 3818 / 1247 for Fran, 13976 / 3129 / 932 for the innkeeper and 12970 / 3412 /
+1094 for Elaina's father. The compact files total about 2.39 MiB. The single atlas occupies 1,026,432 bytes, down from 16,746,048 before sharing. The Mac GL probe
+measured the five cold body preparations together in about 14 ms, down from 1.12 s for the former live bake.
+This isolates loading and the upload calls. Frame times on a phone need a device run.
 
 From `tools/test.sh --only=life_city` (high tier, her at the gate square, 120 + 240 frames headless) and the shots:
 
@@ -141,4 +176,4 @@ From `tools/test.sh --only=life_city` (high tier, her at the gate square, 120 + 
 - Residents' strollers do not resolve collisions (their stretches lie on the street lines).
 - No ink outline on the instanced bodies; faces beyond vertex colour only at LOD0 (as the web).
 - Flyers do not avoid each other (as the web). No sound.
-- Bake cost is paid on the main thread when she nears the city (one body per frame or so).
+- New bodies are still uploaded on the main thread, one per frame when their neighbourhood loads.

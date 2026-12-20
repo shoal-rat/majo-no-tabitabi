@@ -20,6 +20,7 @@ var hp := 50.0
 var max_hp := 50.0
 var radius := 0.5
 var height := 1.2
+var reach_hold := 0.0       # stretched forequarters persist through the landing even on a parry
 var material := "shade"
 var fly := false
 var hover := 0.0
@@ -32,6 +33,14 @@ var attack_id := 0
 var atk = null                 # Dictionary {name, t, windup, recover, fire, fired, cancel, during, lock} or null
 var cd := 1.0
 var aggro := false
+var roadside := false
+var notice := 0.0
+var lost_t := 0.0
+var sight_after := -1.0
+var screened := false
+var rustle := Vector3.ZERO
+var listen_t := 0.0
+var listen_after := -1.0
 var camp = null                # Dictionary {id, x, z, r, …} or null
 var wave = null
 var encounter = null
@@ -132,6 +141,7 @@ func _init(type_: String, def_: Dictionary, p: Vector3, o: Dictionary) -> void:
 	boss = bool(def.get("boss", false))
 	cd = 1.0 + randf()
 	aggro = bool(o.get("aggro", false))
+	roadside = bool(o.get("roadside", false))
 	camp = o.get("camp")
 	wave = o.get("wave")
 	persistent = bool(o.get("persistent", false))
@@ -151,6 +161,11 @@ var burning: bool:
 	get: return float(status.get("burning", 0.0)) > 0.0
 var position: Vector3:
 	get: return pos
+
+
+func can_stray() -> bool:
+	return roadside and not (persistent or boss or elite or named != null or wave != null or ignore_calm \
+		or def.get("disguise", false) or def.get("anchored", false))
 
 
 func center() -> Vector3:
@@ -244,6 +259,7 @@ func step(dt: float, C) -> float:
 	_statuses(dt, C)
 	var fr := frozen
 	var kd := dt * k
+	reach_hold = maxf(0.0, reach_hold - kd)
 	if held:
 		vel = Vector3.ZERO
 		move = Vector3.ZERO

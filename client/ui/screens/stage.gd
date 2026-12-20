@@ -52,6 +52,14 @@ var f_rule_bot: Control
 var toasts: VBoxContainer
 var live: Array = []
 var queue: Array = []
+# Lesson and discovery text waits for a pause in the action. Its clock
+# also stops if a fight interrupts an already visible paragraph.
+var reading: Array = []
+var _quiet := 0.0
+const REST := 0.68
+const STAMP_OPACITY := [[0.0, 0.0], [0.6, 1.0], [1.0, 0.92]]
+const STAMP_SCALE := [[0.0, 1.8], [0.6, 0.92], [1.0, 1.0]]
+const STAMP_TURN := [[0.0, -4.0], [0.6, -13.0], [1.0, -10.0]]
 # saved
 var saved_node: HBoxContainer
 var saved_t := -1.0
@@ -103,6 +111,10 @@ func setup(u) -> void:
 	fade_rect.visible = false
 	ui.layers.fade.add_child(fade_rect)
 	resized.connect(_layout)
+	G.mode_changed.connect(func(m):
+		if m == "title":
+			_clear_toasts())
+	G.on("game:start", _clear_toasts)
 	_layout()
 
 
@@ -400,13 +412,45 @@ func _toast_limit() -> int:
 	return 2 if G.mode == "play" and combat and combat.get("in_combat") else MAX_TOASTS
 
 
-## A slip of paper on the left edge. opts {icon, color, dur, urgent}
+func _clear_toasts(_e = null) -> void:
+	for notice in live:
+		notice.node.queue_free()
+	live.clear()
+	queue.clear()
+	reading.clear()
+	_quiet = 0.0
+
+
+## A slip of paper on the left edge. opts {icon, color, dur, urgent, reading}
 func toast(text: String, opts: Dictionary = {}) -> void:
 	if text == "":
 		return
-	if live.size() >= (MAX_TOASTS if opts.get("urgent", false) else _toast_limit()):
+	var priority := bool(opts.get("urgent",false))
+	if opts.get("reading",false) and not priority:
+		for entry in reading:
+			if entry[0] == text:
+				return
+		for notice in live:
+			if notice.reading and notice.text == text:
+				return
+		if reading.size() < 32:
+			reading.append([text,opts])
+		return
+	if priority:
+		# Never replay a stale cast refusal. Holding the key only
+		# refreshes the existing slip, even when both lanes are full.
+		for i in range(live.size()-1,-1,-1):
+			var old: Dictionary = live[i]
+			if not old.urgent:
+				continue
+			if old.text == text and not old.out:
+				old.left = maxf(old.left,float(opts.get("dur",3.0)))
+				return
+			old.node.queue_free()
+			live.remove_at(i)
+	elif live.size() >= _toast_limit():
 		if queue.size() < 12:
-			queue.append([text, opts])
+			queue.append([text,opts])
 		return
 	_push_toast(text, opts)
 
@@ -447,14 +491,35 @@ func _push_toast(text: String, opts: Dictionary) -> void:
 	row.position = Vector2(8 + 3, (h - rs.y) * 0.5)
 	row.size = rs
 	slip.modulate.a = 0.0
-	live.append({"node": slip, "stamp": stamp, "t": 0.0, "left": maxf(0.8, float(opts.get("dur", 3.0))), "out": false})
+	live.append({"node": slip, "stamp": stamp, "t": 0.0, "left": maxf(0.8, float(opts.get("dur", 3.0))), "out": false,
+		"text":text, "reading":opts.get("reading",false) and not opts.get("urgent",false), "urgent":opts.get("urgent",false)})
 
 
 func _update_toasts(rdt: float) -> void:
+	var limit := _toast_limit()
+	var calm := limit == MAX_TOASTS and G.mode == "play" and fade_alpha <= 0.01 and not foe.visible
+	_quiet = minf(REST, _quiet + rdt) if calm else 0.0
+	var is_reading := false
+	var room := limit
+	for notice in live:
+		if notice.urgent:
+			room -= 1
+			break
 	for i in range(live.size() - 1, -1, -1):
 		var tt: Dictionary = live[i]
-		tt.t += rdt
 		var n: Control = tt.node
+		if tt.reading:
+			is_reading = true
+			if _quiet < REST:
+				n.visible = false
+				continue
+		if not tt.urgent:
+			if room <= 0:
+				n.visible = false
+				continue
+			room -= 1
+		n.visible = true
+		tt.t += rdt
 		if not tt.out:
 			var k := clampf(tt.t / 0.38, 0.0, 1.0)
 			var e := 1.0 - pow(1.0 - k, 3.0)
@@ -463,9 +528,9 @@ func _update_toasts(rdt: float) -> void:
 			if tt.stamp:
 				var sk := clampf((tt.t - 0.14) / 0.5, 0.0, 1.0)
 				var st: Control = tt.stamp
-				st.modulate.a = _kf(sk, [[0.0, 0.0], [0.6, 1.0], [1.0, 0.92]])
-				st.scale = Vector2.ONE * _kf(sk, [[0.0, 1.8], [0.6, 0.92], [1.0, 1.0]])
-				st.rotation = deg_to_rad(_kf(sk, [[0.0, -4.0], [0.6, -13.0], [1.0, -10.0]]))
+				st.modulate.a = _kf(sk, STAMP_OPACITY)
+				st.scale = Vector2.ONE * _kf(sk, STAMP_SCALE)
+				st.rotation = deg_to_rad(_kf(sk, STAMP_TURN))
 			tt.left -= rdt
 			if tt.left <= 0.0:
 				tt.out = true
@@ -478,9 +543,12 @@ func _update_toasts(rdt: float) -> void:
 			if tt.left <= 0.0:
 				n.queue_free()
 				live.remove_at(i)
-	if queue.size() and live.size() < _toast_limit():
+	if queue.size() and room > 0:
 		var q = queue.pop_front()
 		_push_toast(q[0], q[1])
+	elif reading.size() and not is_reading and _quiet >= REST and live.size() < 2:
+		var entry = reading.pop_front()
+		_push_toast(entry[0],entry[1])
 	toasts.visible = G.mode != "title" and G.mode != "boot"
 
 
