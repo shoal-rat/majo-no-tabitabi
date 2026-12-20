@@ -25246,5 +25246,480 @@
   ],
   "source": "Generated 2D portrait of the roadside bookseller of the epilogue (episode three), an original minor character of this fan game drawn in the style of the anime; image model output (Codex CLI image tool) on a #00FF00 ground, chroma-keyed with edge unmixing. Design references were renders of this game's own 3D model (tools/costume/portraits.mjs shots) plus the Elaina anchor portrait for style; no official art was used as input. Framed to one face scale for every speaker (eye-to-chin 15% of the frame, eyes at 44%). Mirrored to face left.",
   "notes": "dialogue portrait (src/ui/dialogue.js, the arched cameo); transparent around the figure, no text; the page draws the frame. Painted art: re-running tools/costume/portraits.mjs would replace it with a model render."
+ },
+ "char_elaina_voile": {
+  "file": "models/journey/elaina_voile.glb",
+  "type": "model",
+  "license": "Original mesh and garment construction inspired by the anime character design. Humanoid skeleton based on pixiv VRoid HairSample_Female (CC0).",
+  "author": "Journey character team, with the wardrobe and drape contribution by Mortis77",
+  "source": "tools/costume/voile-dress.mjs on the project traveller rig (models/journey/elaina_swim_b.glb).",
+  "bytes": 4128340,
+  "tris": 70880,
+  "size": [
+   1.305,
+   1.566,
+   0.502
+  ],
+  "meshes": [
+   "akari_face",
+   "akari_body",
+   "akari_hair",
+   "akari_ribbon",
+   "apprentice_hair",
+   "apprentice_hairGlint",
+   "voile_pleats",
+   "voile_piping",
+   "voile_ruffle",
+   "voile_linen",
+   "voile_sheen",
+   "voile_ribbon",
+   "voile_satin",
+   "voile_star",
+   "voile_sole"
+  ],
+  "materials": [
+   "FaceMouth",
+   "EyeWhite",
+   "FaceEyelash",
+   "EyeIris",
+   "EyeHighlight",
+   "Face",
+   "Body",
+   "Hair",
+   "Ribbon",
+   "Hair_apprentice_hair",
+   "Hair_apprentice_hairGlint",
+   "cloth_voile_pleats",
+   "cloth_voile_piping",
+   "cloth_voile_ruffle",
+   "cloth_voile_linen",
+   "cloth_voile_sheen",
+   "cloth_voile_ribbon",
+   "cloth_voile_satin",
+   "cloth_voile_star",
+   "cloth_voile_sole"
+  ],
+  "scale": 1,
+  "clipsFrom": [
+   "anim_ual",
+   "anim_miko"
+  ],
+  "bones": {
+   "head": "J_Bip_C_Head",
+   "chest": "J_Bip_C_Chest",
+   "upperChest": "J_Bip_C_UpperChest",
+   "spine": "J_Bip_C_Spine",
+   "hips": "J_Bip_C_Hips",
+   "handR": "J_Bip_R_Hand",
+   "handL": "J_Bip_L_Hand",
+   "neck": "J_Bip_C_Neck",
+   "footR": "J_Bip_R_Foot",
+   "footL": "J_Bip_L_Foot"
+  },
+  "hipsHeight": 0.887,
+  "morphs": [
+   "blink",
+   "blink_l",
+   "blink_r",
+   "joy",
+   "fun",
+   "angry",
+   "sorrow",
+   "surprised",
+   "a",
+   "i",
+   "u",
+   "e",
+   "o"
+  ],
+  "morphMesh": "akari_face",
+  "preload": false,
+  "secondaryChains": [
+   {
+    "root": "J_Sec_Hakama_1_01",
+    "joints": [
+     "J_Sec_Hakama_1_01",
+     "J_Sec_Hakama_1_02",
+     "J_Sec_Hakama_1_03"
+    ],
+    "tail": "J_Sec_Hakama_1_end",
+    "parent": "J_Bip_L_UpperLeg",
+    "kind": "skirt",
+    "theta": 0.297
+   },
+   {
+    "root": "J_Sec_Hakama_2_01",
+    "joints": [
+     "J_Sec_Hakama_2_01",
+     "J_Sec_Hakama_2_02",
+     "J_Sec_Hakama_2_03"
+    ],
+    "tail": "J_Sec_Hakama_2_end",
+    "parent": "J_Bip_L_UpperLeg",
+    "kind": "skirt",
+    "theta": 0.912
+   },
+   {
+    "root": "J_Sec_Hakama_3_01",
+    "joints": [
+     "J_Sec_Hakama_3_01",
+     "J_Sec_Hakama_3_02",
+     "J_Sec_Hakama_3_03"
+    ],
+    "tail": "J_Sec_Hakama_3_end",
+    "parent": "J_Bip_L_UpperLeg",
+    "kind": "skirt",
+    "theta": 1.535
+   },
+   {
+    "root": "J_Sec_Hakama_4_01",
+    "joints": [
+     "J_Sec_Hakama_4_01",
+     "J_Sec_Hakama_4_02",
+     "J_Sec_Hakama_4_03"
+    ],
+    "tail": "J_Sec_Hakama_4_end",
+    "parent": "J_Bip_L_UpperLeg",
+    "kind": "skirt",
+    "theta": 2.166
+   },
+   {
+    "root": "J_Sec_Hakama_6_01",
+    "joints": [
+     "J_Sec_Hakama_6_01",
+     "J_Sec_Hakama_6_02",
+     "J_Sec_Hakama_6_03"
+    ],
+    "tail": "J_Sec_Hakama_6_end",
+    "parent": "J_Bip_R_UpperLeg",
+    "kind": "skirt",
+    "theta": 3.472
+   },
+   {
+    "root": "J_Sec_Hakama_8_01",
+    "joints": [
+     "J_Sec_Hakama_8_01",
+     "J_Sec_Hakama_8_02",
+     "J_Sec_Hakama_8_03"
+    ],
+    "tail": "J_Sec_Hakama_8_end",
+    "parent": "J_Bip_R_UpperLeg",
+    "kind": "skirt",
+    "theta": 4.748
+   },
+   {
+    "root": "J_Sec_Hakama_10_01",
+    "joints": [
+     "J_Sec_Hakama_10_01",
+     "J_Sec_Hakama_10_02",
+     "J_Sec_Hakama_10_03"
+    ],
+    "tail": "J_Sec_Hakama_10_end",
+    "parent": "J_Bip_R_UpperLeg",
+    "kind": "skirt",
+    "theta": 5.986
+   },
+   {
+    "root": "J_Sec_Charm_1_01",
+    "joints": [
+     "J_Sec_Charm_1_01",
+     "J_Sec_Charm_1_02"
+    ],
+    "tail": "J_Sec_Charm_1_end",
+    "parent": "J_Bip_C_Hips",
+    "kind": "tail"
+   },
+   {
+    "root": "J_Sec_RibbonL_1_01",
+    "joints": [
+     "J_Sec_RibbonL_1_01",
+     "J_Sec_RibbonL_1_02",
+     "J_Sec_RibbonL_1_03"
+    ],
+    "tail": "J_Sec_RibbonL_1_end",
+    "parent": "J_Bip_C_Head",
+    "kind": "tail"
+   },
+   {
+    "root": "J_Sec_RibbonR_1_01",
+    "joints": [
+     "J_Sec_RibbonR_1_01",
+     "J_Sec_RibbonR_1_02",
+     "J_Sec_RibbonR_1_03"
+    ],
+    "tail": "J_Sec_RibbonR_1_end",
+    "parent": "J_Bip_C_Head",
+    "kind": "tail"
+   },
+   {
+    "root": "J_Sec_HairBack_1_01",
+    "joints": [
+     "J_Sec_HairBack_1_01",
+     "J_Sec_HairBack_1_02",
+     "J_Sec_HairBack_1_03",
+     "J_Sec_HairBack_1_04"
+    ],
+    "tail": "J_Sec_HairBack_1_end",
+    "parent": "J_Bip_C_Head",
+    "kind": "cape"
+   },
+   {
+    "root": "J_Sec_HairBack_2_01",
+    "joints": [
+     "J_Sec_HairBack_2_01",
+     "J_Sec_HairBack_2_02",
+     "J_Sec_HairBack_2_03",
+     "J_Sec_HairBack_2_04"
+    ],
+    "tail": "J_Sec_HairBack_2_end",
+    "parent": "J_Bip_C_Head",
+    "kind": "cape"
+   },
+   {
+    "root": "J_Sec_HairBack_3_01",
+    "joints": [
+     "J_Sec_HairBack_3_01",
+     "J_Sec_HairBack_3_02",
+     "J_Sec_HairBack_3_03",
+     "J_Sec_HairBack_3_04"
+    ],
+    "tail": "J_Sec_HairBack_3_end",
+    "parent": "J_Bip_C_Head",
+    "kind": "cape"
+   },
+   {
+    "root": "J_Sec_HairBack_4_01",
+    "joints": [
+     "J_Sec_HairBack_4_01",
+     "J_Sec_HairBack_4_02",
+     "J_Sec_HairBack_4_03",
+     "J_Sec_HairBack_4_04"
+    ],
+    "tail": "J_Sec_HairBack_4_end",
+    "parent": "J_Bip_C_Head",
+    "kind": "cape"
+   },
+   {
+    "root": "J_Sec_HairBack_5_01",
+    "joints": [
+     "J_Sec_HairBack_5_01",
+     "J_Sec_HairBack_5_02",
+     "J_Sec_HairBack_5_03",
+     "J_Sec_HairBack_5_04"
+    ],
+    "tail": "J_Sec_HairBack_5_end",
+    "parent": "J_Bip_C_Head",
+    "kind": "cape"
+   },
+   {
+    "root": "J_Sec_HairSideL_1_01",
+    "joints": [
+     "J_Sec_HairSideL_1_01",
+     "J_Sec_HairSideL_1_02",
+     "J_Sec_HairSideL_1_03"
+    ],
+    "tail": "J_Sec_HairSideL_1_end",
+    "parent": "J_Bip_C_Head",
+    "kind": "hair"
+   },
+   {
+    "root": "J_Sec_HairSideR_1_01",
+    "joints": [
+     "J_Sec_HairSideR_1_01",
+     "J_Sec_HairSideR_1_02",
+     "J_Sec_HairSideR_1_03"
+    ],
+    "tail": "J_Sec_HairSideR_1_end",
+    "parent": "J_Bip_C_Head",
+    "kind": "hair"
+   }
+  ],
+  "springDefaults": {
+   "skirt": {
+    "stiffness": 0.6,
+    "gravityPower": 0.5,
+    "dragForce": 0.5,
+    "hitRadius": 0.05,
+    "colliders": [
+     "thighs",
+     "shins"
+    ]
+   },
+   "sleeve": {
+    "stiffness": 0.35,
+    "gravityPower": 1,
+    "dragForce": 0.45,
+    "hitRadius": 0.035,
+    "colliders": [
+     "hips",
+     "thighs",
+     "chest"
+    ]
+   },
+   "tail": {
+    "stiffness": 0.4,
+    "gravityPower": 0.4,
+    "dragForce": 0.4,
+    "hitRadius": 0.025,
+    "colliders": [
+     "hips",
+     "thighs"
+    ]
+   },
+   "charm": {
+    "stiffness": 0.2,
+    "gravityPower": 1,
+    "dragForce": 0.3,
+    "hitRadius": 0.015,
+    "colliders": [
+     "hips",
+     "thighs"
+    ]
+   },
+   "hair": {
+    "stiffness": 0.55,
+    "drag": 0.45,
+    "gravity": 0.45,
+    "hit": 0.014
+   },
+   "cape": {
+    "stiffness": 0.25,
+    "drag": 0.6,
+    "gravity": 1,
+    "hit": 0.065
+   }
+  },
+  "notes": "Ankle-length cotton nightdress. Shared motions and face with dedicated post-IK skirt guides. No external prototype assets.",
+  "voileDrape": true,
+  "voileSections": [
+   {
+    "rx": 0.167,
+    "rz": 0.133,
+    "thigh": 0.0000010443769842948368,
+    "shin": 0,
+    "offset": -0.006199621924442357,
+    "ease": 0.0919999665799365
+   },
+   {
+    "rx": 0.176,
+    "rz": 0.144,
+    "thigh": 0.13547554257087333,
+    "shin": 0,
+    "offset": -0.005394104555406646,
+    "ease": 0.08766478263773206
+   },
+   {
+    "rx": 0.19,
+    "rz": 0.155,
+    "thigh": 0.3016092638788758,
+    "shin": 0,
+    "offset": -0.0034062906134453485,
+    "ease": 0.08234850355587597
+   },
+   {
+    "rx": 0.201,
+    "rz": 0.165,
+    "thigh": 0.4707635983015693,
+    "shin": 0,
+    "offset": -0.0014005164179938458,
+    "ease": 0.07693556485434978
+   },
+   {
+    "rx": 0.214,
+    "rz": 0.174,
+    "thigh": 0.6610622245270991,
+    "shin": 0,
+    "offset": -0.00026902044811090734,
+    "ease": 0.07084600881513282
+   },
+   {
+    "rx": 0.225,
+    "rz": 0.185,
+    "thigh": 0.8453196245232473,
+    "shin": 0,
+    "offset": 0.001826555014791622,
+    "ease": 0.06494977201525609
+   },
+   {
+    "rx": 0.235,
+    "rz": 0.193,
+    "thigh": 1,
+    "shin": 0.000004435573039583947,
+    "offset": 0.002746356829721779,
+    "ease": 0.060000017742292154
+   },
+   {
+    "rx": 0.247,
+    "rz": 0.201,
+    "thigh": 1,
+    "shin": 0.15083901098343275,
+    "offset": 0.004748509592910812,
+    "ease": 0.06060335604393373
+   },
+   {
+    "rx": 0.26,
+    "rz": 0.212,
+    "thigh": 1,
+    "shin": 0.3176062741519234,
+    "offset": 0.0050677803805836705,
+    "ease": 0.06127042509660769
+   },
+   {
+    "rx": 0.272,
+    "rz": 0.22,
+    "thigh": 1,
+    "shin": 0.4818078871178218,
+    "offset": 0.0053359854638307894,
+    "ease": 0.06192723154847128
+   },
+   {
+    "rx": 0.283,
+    "rz": 0.229,
+    "thigh": 1,
+    "shin": 0.6331812490707595,
+    "offset": 0.004348862024949232,
+    "ease": 0.06253272499628304
+   },
+   {
+    "rx": 0.292,
+    "rz": 0.236,
+    "thigh": 1,
+    "shin": 0.7717263600107364,
+    "offset": 0.004106410063938994,
+    "ease": 0.06308690544004295
+   },
+   {
+    "rx": 0.299,
+    "rz": 0.24,
+    "thigh": 1,
+    "shin": 0.9077058207481209,
+    "offset": 0.0038128923985030136,
+    "ease": 0.06363082328299248
+   }
+  ]
+ },
+ "ui_outfit_voile": {
+  "file": "textures/ui/ui_outfit_voile.webp",
+  "type": "texture",
+  "size_px": [
+   384,
+   640
+  ],
+  "preload": false,
+  "license": "Original generated 2D wardrobe illustration for this game.",
+  "author": "Journey character team with OpenAI Image Gen",
+  "source": "Generated on transparent using this project’s ui_outfit_apprentice as the reference. No 3D render."
+ },
+ "ui_portrait_elaina_voile": {
+  "file": "textures/ui/ui_portrait_elaina_voile.webp",
+  "type": "texture",
+  "size_px": [
+   320,
+   400
+  ],
+  "preload": false,
+  "license": "Original generated 2D dialogue portrait for this game.",
+  "author": "Journey character team with OpenAI Image Gen",
+  "source": "Head-and-shoulders framing of the ui_outfit_voile artwork."
  }
 }

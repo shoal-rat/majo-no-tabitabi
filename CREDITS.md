@@ -111,6 +111,8 @@
 - `sky_traveller_cloudbank`
 - `char_fran`、`char_saya`、`char_elaina_mother`、`char_innkeeper`、`char_exam_witch`、`char_elaina`、`char_elaina_father`、`char_elaina_apprentice`、`char_elaina_swim_a`、`char_elaina_swim_b` [制作工具](tools/journey/build-cast.mjs)
 
+- 睡衣和衣装菜单改编自 [Mortis77 的提案与实现](https://github.com/shoal-rat/majo-no-tabitabi/pull/95)。[新裙装](tools/costume/voile-dress.mjs)使用项目已有的旅人骨架、头发和表情，重新缝制棉裙、腰带、星扣和软鞋。衣装卡与对话头像以本项目的日常服立绘为参考，由 OpenAI Image Gen 生成。
+
 ## 程序库
 
 - three.js（MIT）与 Rapier（Apache-2.0）提供渲染和物理功能。[three.js](https://github.com/mrdoob/three.js/blob/dev/LICENSE) · [Rapier](https://github.com/dimforge/rapier/blob/master/LICENSE)

@@ -73,7 +73,7 @@ const ICONS = {
   resume: F('M7 4.4 19 12 7 19.6z'),
   quit: S('M14 4.5H6v15h8M10.5 12H20M16.5 8.5 20 12l-3.5 3.5', 1.9),
   brush: S('M4 20c2.4-.3 3.8-1.3 4.6-3.3', 1.8) + F('M8.4 16.8 18.8 4.2a1.9 1.9 0 0 1 2.9 2.5L11.2 19.2c-1.3.3-2.5-.8-2.8-2.4z'),
-  // ---- wardrobe (src/data/outfits.js): a robe on its stand, and her four outfits as garments (in their own colours) ----
+  // ---- wardrobe (src/data/outfits.js): a robe on its stand, and her outfits as garments (in their own colours) ----
   wardrobe: S('M2.5 5.2h19M12 2.6v2.6', 1.6) + F('M5 6.6 9.4 5.6h5.2L19 6.6l1.4 5.6-3.2.8V21H6.8v-8L3.6 12.2z')
     + S('M9.4 5.8 12 10l2.6-4.2', 1.2, 'stroke="#000" stroke-opacity=".45"'),
   // 日常服: white blouse with the yellow bow over the dark pleated skirt
@@ -96,6 +96,12 @@ const ICONS = {
     + F('M7.4 13h9.2l-.6 5.6h-3.2L12 16.8l-.8 1.8H8z', 'fill="#2e2a44"')
     + F('M6.4 12.6h11.2l-.8 2-1.4-.9-1.7 1-1.7-1-1.7 1-1.7-1-1.4.9z', 'fill="#c2a8dc"')
     + C(9.2, 7.8, .55, 'fill="#e0b85a"') + C(14.8, 7.8, .55, 'fill="#e0b85a"') + C(19.4, 18.6, 1.5, 'fill="none" stroke="#d99bbd" stroke-width="1.1"'),
+  // Voile: a cotton collar, two gathered sleeves and a four-point star.
+  outfit_voile: F('M9.8 3Q12 6 14.2 3Q19 3 19 8L16 9L14 7H10L8 9L5 8Q5 3 9.8 3Z', 'fill="#967aa7"')
+    + F('M8.2 4.5Q12 6.8 15.8 4.5L15 10q3 4.1 4.1 10-7.1 2.6-14.2 0Q6 14.1 9 10Z','fill="#fdf6e9" stroke="#a2919e" stroke-width=".65"')
+    + F('M5.4 18q6.6 1.8 13.2 0l.5 2q-7.1 2.6-14.2 0z','fill="#d4bedf" fill-opacity=".68"')
+    + F('M8.7 9.5h6.6v1.4H8.7zM10 10l-2.6-1.2v2.8l2.6-1 2.2 1V8.8zM10 10.5l-1.7 5 .9.3 1.1-4.2.7 3 .9-.2-1.2-4z','fill="#9974b0"')
+    + C(10,10.2,.66,'fill="#e8c179"'),
 };
 const ALIAS = {
   burning: 'fire', wet: 'water', frozen: 'ice', shocked: 'thunder', mana: 'spirit', life: 'heart', hp: 'heart',

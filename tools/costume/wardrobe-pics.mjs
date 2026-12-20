@@ -21,6 +21,8 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../.
 const args = process.argv.slice(2);
 const optv = (n) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : null; };
 const IDS = (optv('only') || 'apprentice,elaina,swim_a,swim_b').split(',');
+if (IDS.includes('voile') && !args.includes('--no-install'))
+  throw Error('Use --no-install to inspect the nightdress. Its painted wardrobe card is a separate asset.');
 const tmpRoot = process.env.MV_TMP ? path.resolve(process.env.MV_TMP) : path.join(ROOT, '.tmp');
 const WORK = path.join(tmpRoot, 'wardrobe-pics'); fs.mkdirSync(WORK, { recursive: true });
 const SHOTS = path.join(tmpRoot, 'play/wardrobe_pics');

@@ -1,7 +1,7 @@
 // Elaina's wardrobe (docs/api/heroine.md "Wardrobe (journey)"): what she can wear and when the player may choose it.
-//   id      saved in G.state.outfit          asset   manifest model (same skeleton, face and hair rig for all four)
+//   id      saved in G.state.outfit          asset   manifest model (shared face, hair and motion library)
 //   name / desc  locale keys (ui.wardrobe.*) icon    pictogram in src/ui/icons.js (the card's fallback picture)
-//   pic     manifest id of the 衣装 page's painted picture (tools/costume/wardrobe-pics.mjs)
+//   pic     manifest id of the 衣装 page's picture (tools/costume/wardrobe-pics.mjs)
 //   unlock  the story flag after which the player may pick it on the 衣装 page (the story itself may dress her in any)
 // Until episode two is done the story chooses: her everyday clothes in episode one, the witch's travelling clothes from
 // her naming on (storyOutfit). After it (majo_finished) her own choice is kept, on load too, except while episode three
@@ -41,6 +41,16 @@ export const OUTFITS = [
     desc: 'ui.wardrobe.swim_b.desc',
     icon: 'outfit_swim_b',
     pic: 'ui_outfit_swim_b',
+    unlock: 'majo_finished',
+  },
+  {
+    // The cotton nightdress uses the shared rig plus post-IK hem guides.
+    id: 'voile',
+    asset: 'char_elaina_voile',
+    name: 'ui.wardrobe.voile.name',
+    desc: 'ui.wardrobe.voile.desc',
+    icon: 'outfit_voile',
+    pic: 'ui_outfit_voile',
     unlock: 'majo_finished',
   },
 ];
