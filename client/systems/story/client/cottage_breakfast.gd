@@ -78,10 +78,13 @@ func boards(trestle := 0.535, rail := 0.069) -> void:
 			prev = b
 
 
-func setting() -> void:
+func pair() -> void:
 	for s: float in [-1, 1]:
 		var at := Vector3(s * 0.438, TOP + 0.003, -s * 0.189)
 		cup(at, s)
+
+
+func setting() -> void:
 	var p := Vector3(0.005, TOP + 0.006, -0.01)
 	lathe(p, [Vector2(0.115, 0), Vector2(0.188, 0.021), Vector2(0.183, 0.03), Vector2(0.124, 0.013),
 		Vector2(0.001, 0.013)], CROCKERY, 24)
@@ -93,10 +96,17 @@ func setting() -> void:
 
 
 func cup(p: Vector3, side: float) -> void:
+	saucer(p)
+	tea(p + U * 0.007, side)
+
+
+func saucer(p: Vector3) -> void:
 	lathe(p, [Vector2(0.041, 0), Vector2(0.093, 0.012), Vector2(0.09, 0.016),
 		Vector2(0.047, 0.007), Vector2(0.001, 0.007)], CROCKERY, 16)
 	hoop(p + U * 0.014, 0.088, 0.0028, INDIGO, Basis.IDENTITY, 16, BASE)
-	var at := p + U * 0.007
+
+
+func tea(at: Vector3, side: float) -> void:
 	lathe(at, [Vector2(0.028, 0), Vector2(0.029, 0.009), Vector2(0.042, 0.021),
 		Vector2(0.055, 0.077), Vector2(0.051, 0.077), Vector2(0.046, 0.05)], CROCKERY, 16)
 	hoop(at + U * 0.065, 0.053, 0.003, INDIGO, Basis.IDENTITY, 16, BASE)

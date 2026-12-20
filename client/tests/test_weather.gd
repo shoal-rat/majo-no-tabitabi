@@ -64,8 +64,12 @@ func run(t) -> void:
 	# ---- the sky clock is the save's play time; the same time gives the same weather
 	sv.state["playTime"] = 9000.0
 	sv.flags()["journey_sun_offset"] = 120.0
+	# Exercise a load immediately after the previous story weather was applied.
+	W._stage_t = 0.25
+	sky.set_cue({"cover": 0.92, "rain": 0.95}, P.pos.x, P.pos.z, 900.0)
 	W._resync()
 	await t.frames(3)
+	t.ok(W._stage != "~" and float(sky.weather.cover) < 0.91, "reload replaces a stale cue before the first sky snap")
 	t.ok(absf(float(sky.time) - 9000.0) < 1.0, "sky clock follows playTime (%.1f)" % sky.time)
 	t.ok(absf(float(sky.clock_offset) - 120.0) < 0.001, "clock offset from flags.journey_sun_offset")
 	var p0: Vector3 = P.pos

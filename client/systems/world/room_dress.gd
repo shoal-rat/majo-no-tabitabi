@@ -203,10 +203,49 @@ func _margin(x: float, d: float, h: float) -> void:
 				bead(tie - R * s * 0.132 - U * 0.26, 0.034, 0.082, GILT)
 
 
+## Binding ribs on the baked bookshelf. Row heights, the lean of book
+## seven and the inset shelf edges follow the four rows in journey-rooms.
+func _shelves(x: float, z: float) -> void:
+	for side: int in [-1, 1]:
+		var post := Vector3(x + side * 1.37, 1.42, z + 0.19)
+		block(post, Vector3(0.097, 2.77, 0.676), LEATHER)
+		block(post + F * 0.352, Vector3(0.024, 2.68, 0.035), TRIM)
+		for y in [0.147, 2.707]:
+			block(Vector3(post.x, y, z + 0.207), Vector3(0.176, 0.103, 0.74), LACQUER)
+	block(Vector3(x, 2.818, z + 0.187), Vector3(2.94, 0.131, 0.768), LEATHER)
+	block(Vector3(x, 2.797, z + 0.581), Vector3(2.92, 0.025, 0.031), TRIM, Basis.IDENTITY, BRASS)
+	var spines := [DAMASK, CARMINE, LEATHER, Color("b97632"), Color("664373")]
+	for row in 4:
+		var y := 0.22 + row * 0.66
+		block(Vector3(x, y, z + 0.559), Vector3(2.68, 0.029, 0.029), LEATHER)
+		for col in 8:
+			var h := 0.37 + ((col * 3 + row) % 5) * 0.032
+			var w := 0.15 + 0.024 * (col % 3)
+			var frame := Basis(F, 0.14 if col == 6 else 0.0)
+			var center := Vector3(x - 1.1 + col * 0.29, y + 0.09 + h * 0.5, z + 0.405)
+			var cloth: Color = spines[(row * 3 + col) % 5]
+			# The offset strips round the spine without covering the page edges.
+			block(center, Vector3(w, h, 0.025), cloth, frame)
+			for side: int in [-1, 1]:
+				var lid := center + frame * Vector3(w * 0.41 * side, 0, 0.013)
+				block(lid, Vector3(0.011, h - 0.01, 0.011), cloth.darkened(0.25), frame)
+				var rib := center + frame * Vector3(0, (0.5 * h - 0.065) * side, 0.018)
+				block(rib, Vector3(w * 0.74, 0.013, 0.013), TRIM, frame, BRASS)
+			if (col + row) % 3:
+				var gold := center + frame * Vector3(0, h * 0.092, 0.022)
+				block(gold, Vector3(0.045, 0.045, 0.013), LINEN, frame * Basis(F, PI * 0.25), BRASS)
+			else:
+				var tag := center + frame * Vector3(0, 0.018, 0.021)
+				block(tag, Vector3(w * 0.55, h * 0.264, 0.015), LINEN, frame)
+				for k in 3:
+					block(tag + frame * Vector3(0, (k - 1) * 0.019, 0.013), Vector3(0.051, 0.007, 0.012), DARK, frame)
+
+
 func furnish(i: int) -> ArrayMesh:
 	_carpet(i > 1, i != 0)
 	match i:
 		0:
+			_shelves(-4.75, -7.39)
 			_margin(7.75, 8.0, 5.45)
 			_table(Vector3(0.2, 0, -3.4), 1.24, 0.585, 0.91)
 			_chair(Vector3(-1.45, 0, -2.65), 0.63, 1.0)

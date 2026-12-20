@@ -22,6 +22,7 @@ func run(t) -> void:
 	await r.f(9)
 	r.Q.debug_skip_to(CHAPTER, Hunt.STEP)
 	await r.f(9)
+	await _faces(t, r)
 	var e = Stage.of(r.S)
 	var start: Vector3 = r.S.target(r.S.current())
 	await r.place(start + Vector3.RIGHT)
@@ -39,6 +40,38 @@ func run(t) -> void:
 	r.sv.dir = folder
 	r.sv.disabled = disabled
 	r.sv.started = false
+
+
+## Cover the three different approaches to the clustering stone on
+## day four. Drive the feet all the way from the clearing to a landing.
+func _faces(t, r) -> void:
+	var p = r.P
+	var world = r.g.sys("world")
+	var perch := Vector3(2095.05, 28.175, -66.42)
+	t.ok(absf(p.ground_y_at(perch.x, perch.z, 30.0) - perch.y) < 0.02, "the gecko and boots use the same stone")
+	var front: Dictionary = p.ray(Vector3(2092.895, 26.41, -71), Vector3(2092.895, 26.41, -67))
+	t.ok(not front.is_empty() and absf(front.position.z + 68.64) < 0.03, "the overhanging face catches her before her torso enters the rock")
+	var old := Vector3(2093.88, 27.79, -67.0)
+	var clear: Vector3 = world.clear_room_spawn(p, old)
+	t.ok(clear.y > 28.0 and clear.distance_to(old) < 1.0, "old cap over a cleft resumes on the closest stable shelf")
+	t.eq(world.clear_room_spawn(p, clear), clear, "a second load leaves the perch alone")
+	t.eq(world.clear_room_spawn(p, old + Vector3.UP * 4.0), old + Vector3.UP * 4.0, "flying over the old cap")
+	for track in [Vector3(2087.884, 2.744047, -62.23206), Vector3(2092.395, 0.0, -72.65596), Vector3(2094.99, 0.0, -71.05)]:
+		p.climb_cd = 0.0
+		p.yaw = track.y
+		r.cam.set_behind(track.y)
+		await r.place(Vector3(track.x, 25, track.z))
+		r.inp.sim_move(0, 1)
+		var caught := false
+		for i in 235:
+			await t.physics_frame
+			if p.state == "climb":
+				caught = true
+			elif caught and p.grounded:
+				break
+		r.inp.sim_move(0, 0)
+		await r.f(22)
+		t.ok(caught and p.grounded and p.pos.y > 27.45, "up the bevel and onto solid feet from %s" % track)
 
 
 func _records(r) -> void:

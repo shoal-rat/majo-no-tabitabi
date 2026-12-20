@@ -146,10 +146,15 @@ static func wear(e: Foe, look_id: String, look: Dictionary) -> Array:
 	e.parts["costume"] = reg
 	if not reg.has(look_id):
 		reg[look_id] = _dress(a, look)
+		# One attachment and one set of grip / capsule bones per rig.
+		if look.get("wand", true) != false:
+			if not is_instance_valid(e.parts.get("rogue_wand")):
+				e.parts["rogue_wand"] = PlayerProps.equip_wand(a)
+			reg[look_id].append(e.parts.rogue_wand)
 	for k in reg:
 		for n in reg[k]:
 			if is_instance_valid(n):
-				n.visible = k == look_id
+				n.visible = n in reg[look_id]
 	return reg[look_id]
 
 
@@ -199,10 +204,6 @@ static func _dress(a: Actor, look: Dictionary) -> Array:
 		var s := _piece("scarf", _mat(int(look.scarf)), Vector3.ZERO)
 		a.attach(s, "head", Vector3(0, 0.035, 0.005))
 		parts.append(s)
-	if look.get("wand", true) != false:
-		var w := PlayerProps.wand()
-		a.attach(w, "handR", Vector3(-0.075, -0.025, 0), Vector3(PI / 2, 0, -0.25))
-		parts.append(w)
 	return parts
 
 

@@ -94,6 +94,11 @@ func _bindings() -> void:
 	t.eq(ui.input.bindings("cast"), ["Mouse2","KeyV"], "right click remains available")
 	t.eq(inp.key_label("cast"), "V", "HUD surfaces the keyboard casting shortcut")
 	t.eq(inp.key_label("lock"), "T", "lock-on without the middle mouse button")
+	t.eq(inp.element_hint(4), "4", "a desktop selection hint uses the actual wind slot")
+	var labels: Dictionary = inp._pad_hints
+	inp.set_pad_hints({"wheel": "←", "cast": "LT"})
+	t.eq(inp.element_hint(4), "←", "a controller opens the wheel, never a keyboard digit")
+	inp.set_pad_hints(labels)
 	t.ok(InputMap.action_has_event("attack", inp.code_event("KeyK")), "hold K to repeat")
 	ui.input.rebind("jump", "KeyV")
 	t.ok(not inp.bindings.cast.has("KeyV") and inp.bindings.jump[0] == "KeyV", "a custom primary key takes priority")

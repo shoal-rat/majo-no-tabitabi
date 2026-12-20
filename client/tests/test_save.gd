@@ -84,6 +84,10 @@ func _round_trip() -> void:
 	t.ok(sv.load_save(), "load")
 	t.ok(sv.flag("majo_named") and int(sv.state.quests.apprentice.step) == 4 and int(sv.state.quests.apprentice.vars.stars) == 2,
 		"the journey comes back as written")
+	var draft := {"outfit": "nightgown", "story": {"ownOutfit": "nightgown"}}
+	t.ok(sv._write_text(sv.save_path(), JSON.stringify(draft)), "save a draft choice in the isolated slot")
+	t.eq(sv.peek().outfit, "voile", "the preview recognises the former outfit id")
+	t.ok(sv.load_save() and sv.state.story.ownOutfit == "voile", "story restores the new key")
 	sv.dir = old_dir
 	sv.disabled = old_dis
 	await t.frames(1)
@@ -96,6 +100,8 @@ func _import() -> void:
 	sv.disabled = false
 	var web_state := {"flags": {"majo_named": true, "majo_trial_lake": true}, "quests": {"apprentice": {"state": "done", "step": 11, "vars": {}},
 		"mages": {"state": "active", "step": 6, "vars": {}}}, "spells": {"wind": 1, "earth": 1}, "playTime": 900}
+	web_state.outfit = "nightgown"
+	web_state.story = {"ownOutfit": "nightgown"}
 	var dump := {SaveSys.SAVE_KEY: JSON.stringify(web_state)}
 	var path := TEST_DIR + "web-dump.json"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEST_DIR))
@@ -103,6 +109,7 @@ func _import() -> void:
 	f.store_string(JSON.stringify(dump))
 	f.close()
 	t.ok(sv.import_web(path), "a web localStorage dump imports")
+	t.eq(sv.state.story.ownOutfit, "voile", "a web import also migrates the chosen outfit")
 	t.ok(sv.flag("majo_trial_lake") and int(sv.state.quests.mages.step) == 6 and float(sv.state.playTime) == 900.0, "with its flags, quests and play time")
 	var w = g.sys("world")
 	if w:

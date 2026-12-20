@@ -181,7 +181,7 @@ func _src():
 # ---- remembering ----------------------------------------------------------------------------------------------------
 
 func on_broken(e) -> void:
-	if not (e is Dictionary) or not e.get("pos") is Vector3 or str(e.get("type", "")) == "" or str(e.get("by", "")) == "craft":
+	if not (e is Dictionary) or e.get("recall_pair", false) or not e.get("pos") is Vector3 or str(e.get("type", "")) == "" or str(e.get("by", "")) == "craft":
 		return
 	while broken.size() >= _keep():
 		broken.pop_front()

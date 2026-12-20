@@ -8,9 +8,36 @@ const Shop := preload("res://systems/story/client/apothecary.gd")
 const CHAPTER := "apprentice"
 
 
+## Stopper cords and florets should go before the vessel silhouettes.
+## Re-inspecting a built shelf for a second viewport must not duplicate
+## the rail and canvas in the distance buffers.
+func _stock(r) -> void:
+	var shelf := Shop.new()
+	for i in 4:
+		shelf._bottle(Vector3(0, 0, i * 0.4), i, Shop.SAGE)
+	shelf._bundle(Vector3.UP, 2)
+	shelf.slat(Vector3(0, -0.02, 0), Vector3(1.7, 0.04, 0.5), Shop.LIGHT, Shop.ALONG)
+	var mesh := shelf.build()
+	var near_count := mesh.surface_get_array_index_len(0)
+	var middle := shelf._middle.size()
+	var street := shelf._street.size()
+	r.ok(mesh.get_surface_count() == 1 and near_count > middle and middle > street and street > 0,
+		"one batch drops the cord and flowers before the shelf and bottles")
+	var valid := true
+	for level: PackedInt32Array in [shelf._street, shelf._middle]:
+		valid = valid and level.size() % 3 == 0 and level.slice(-36) == shelf._tri.slice(-36)
+		for index in level:
+			if index < 0 or index >= shelf._p.size():
+				valid = false
+	r.ok(valid, "each tier indexes the same vertices and keeps the final shelf")
+	shelf.build()
+	r.ok(shelf._middle.size() == middle and shelf._street.size() == street, "rebuilding the same shelf is stable")
+
+
 func run(t) -> void:
 	await t.boot()
 	var r = Route.new(t)
+	_stock(r)
 	await r.sv.flow.start_journey("new")
 	await r.f(9)
 	r.Q.debug_skip_to(CHAPTER, "c_e1_herbs")
@@ -88,8 +115,22 @@ static func _clock(r, b) -> void:
 	r.ok(ground_y >= 28.9 and ground_y < bar.y, "attached to the sloping roof")
 	r.ok(r.cam.dialogue_blocked(bar - Vector3(1.0, 0.37, 0), bar + Vector3(1.0, -0.37, 0)),
 		"camera and flight stop at the copper pole")
-	await r.place(Vector3(bar.x, 19.0, bar.z - 8.0))
 	var exam = b._vane
+	await r.place(Vector3(bar.x - 1.05, 19.0, bar.z - 1.38))
+	exam.begin(b)
+	var guide: Vector3 = exam.target(b)
+	r.ok(guide.is_equal_approx(scene.meridian.global_position) and guide.z < bar.z - 7.0,
+		"the way out of the doorway leads to the street, away from the awning")
+	r.ok(guide.y >= 19.0 and guide.y < 19.08, "the star is set into the street")
+	r.ok(exam.last_tip == "vaneBack", "a person under the canopy gets walking directions")
+	await r.place(Vector3(bar.x + 1.1, 19.0, bar.z - 8.0))
+	r.ok(exam.target(b).is_equal_approx(bar), "an off-centre sightline works without standing on the emblem")
+	# Inspect the actual line of sight to the arrow. A swept camera
+	# cannot occupy its endpoint because the solid mast stands there.
+	var sight: Dictionary = r.P.ray(guide + Vector3.UP * 1.45, bar)
+	r.ok(sight.get("collider") == scene.vane.get_node("GablePost") and sight.shape == 0,
+		"the lane looks straight up to the arrow, unobstructed until the mast: %s" % str(sight.get("position")))
+	await r.place(Vector3(bar.x, 19.0, bar.z - 8.0))
 	exam.begin(b)
 	var origin := bar - Vector3(0, 10.0, 8.0)
 	var dir := (bar - origin).normalized()
@@ -149,6 +190,20 @@ static func _spring(r, b) -> void:
 
 static func _bystander(r, b) -> void:
 	var centre: Vector3 = b.props.fountain.global_position
+	# From the previous lesson the direct line intersects the bakery.
+	await r.place(centre + Vector3(23.37, 0, -12.69))
+	await r.f(10)
+	var via: Vector3 = r.Q.targets(CHAPTER)[0]
+	var aim: Vector3 = b.place("c_e1_gossipSpot")
+	var high := Vector3.UP * 1.13
+	r.ok(via.z < centre.z - 5.0 and not r.cam.dialogue_blocked(r.P.pos + high, via + high),
+		"from the tower lead along the open shopfront")
+	await r.place(via)
+	await r.f(9)
+	r.ok(r.Q.targets(CHAPTER)[0].distance_to(aim) < 0.1 and not r.cam.dialogue_blocked(via + high, aim + high),
+		"after the bend the listening spot is in sight")
+	r.ok(aim.distance_to(centre) > 3.13 and aim.distance_to(centre) < 7.0,
+		"the suggested place is in earshot without disturbing the conversation")
 	await r.place(centre + Vector3(4.4, 0, 0))
 	await r.f(11)
 	r.inp.sim_tap("interact")
@@ -157,6 +212,7 @@ static func _bystander(r, b) -> void:
 	r.ok(heard, "the story hotspot still reaches the pool from the street")
 	if not heard:
 		return
+	r.ok(r.Q.targets(CHAPTER).is_empty(), "the pin steps aside during the exchange")
 	var c = G.sys("cast")
 	var baker = c.actor(l.BAKER)
 	var gardener = c.actor(l.GARDENER)
@@ -187,11 +243,17 @@ static func _bystander(r, b) -> void:
 	r.inp.sim_tap("cast")
 	r.ok(await r.until(func(): return l.stops == 2 and r.S.dialogue.active, 2.0), "a new disturbance during the opening line")
 	await r.read(func(): return not r.S.dialogue.active)
+	# The old marker was at the very edge of earshot next to the wall.
+	# It remains a valid place to finish the dialogue and take off.
+	await r.place(centre + Vector3(5.745, 0, 0.474))
 	r.ok(await r.until(func(): return not l.on, 44.0), "ambient lines eventually finish")
 	await r.read(func(): return r.step() != "c_e1_gossip")
 	Engine.time_scale = 1.0
 	await r.f(10)
 	r.eq(r.step(), "c_e1_forest", "return to play toward the forest")
+	var face := (r.P.pos as Vector3) + Vector3.UP * 1.32
+	r.ok(r.cam.cam.global_position.distance_to(face) > 2.28 and not r.cam.dialogue_blocked(face, r.cam.cam.global_position),
+		"the exit camera has room for a broom even next to the wall")
 	r.ok(not l.on and not l.greeting and not card.vis, "no caption or deferred greeting")
 	r.ok(baker and gardener and not baker.pose.speaking and not gardener.pose.speaking, "actors at rest")
 	r.ok(c.pos_of(l.GARDENER).distance_to(centre) < 2.6, "no disappearance during the exit shot")

@@ -81,6 +81,14 @@ to their shells. Lamp positions travel with their batch, so the existing
 night collector discovers them only once and drops stale sources. No light
 nodes or additional per-frame scene scans are required.
 
+The street kits in `street_garden.gd` build ruffled cups, cupped ivy,
+layered climbing roses and hanging racemes. A separate finish (19)
+lights the underside of the petals in sunshine. The timber, lights and
+ground contacts are unchanged. Godot selects two smaller index lists
+on the same mesh at distance. Each list references the same stalks and
+the same coloured vertices as the close view. `test_atlas.gd` checks
+the reductions and the surviving stems in all five planted kits.
+
 The camera used to enter a flower box across from the apothecary on an
 upward look. Ground planters and rose pots now carry one shared box or
 cylinder shape per batch. Only the base is solid, 48 or 50.8 cm high, below
@@ -174,8 +182,8 @@ Another run of the same 2160 m flight recorded 1509 frames. The median was
 frames took over 33 ms. The main thread spent 0.05 ms streaming at the median,
 3.66 ms at p95 and 27.7 ms at the maximum. These are short samples. At exit
 Godot reported six ObjectDB instances, down from 194 on the first flight.
-The second log had no retained resources or renderer RID errors. The headless
-puzzle suite still logs three null materials in Godot's dummy renderer.
+The second log had no retained resources or renderer RID errors. The three null materials once reported in the headless puzzle suite were
+traced to disposal of short-lived cooked food overrides. Each cooked item now keeps one set of tints.
 
 ## Limits
 

@@ -11,20 +11,25 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 	var B = Stage.of(S)
 	var Y = B.year
 	match str(step.get("id", "")):
+		"c_e1_packing":
+			await B.say("c_e1_packing", {"npc":"fran","inserts":Y.luggage.pack_shots()})
 		"c_e1_turn":
 			await Y.fran_turn()
 			if ok.call():
 				await B.say("c_e1_turn")
+				if ok.call() and S.vars() is Dictionary:
+					# The quest autosaves before its next draw. Keep this
+					# first frame distinct from legacy saves at the clover.
+					S.vars()[Y.luggage.PATH_KEY] = {"leg":1,"u":0.0}
 		"c_e1_glade":
 			await B.say("c_e1_glade")
 			if not ok.call():
 				return
-			await Y.fran_rise()
-			if not ok.call() or not await Y.lift_task(ok):
+			await Y.goodbye.rise(ok)
+			if not ok.call() or not await Y.goodbye.lift(ok):
 				return
-			await B.say("c_e1_liftOk")
+			await B.say("c_e1_liftOk", Y.goodbye.butterflies())
 			if not ok.call():
 				return
-			await Y.wave_task(ok)
-			if ok.call():
-				await B.say("c_e1_waveEnd")
+			if await Y.goodbye.wave(ok) and ok.call():
+				await Y.goodbye.home(ok)

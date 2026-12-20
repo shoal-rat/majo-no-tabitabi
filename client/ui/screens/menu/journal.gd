@@ -321,6 +321,11 @@ func _detail(i: int) -> void:
 		K.kick(v, [G.t("ui.journal.lore")])
 		K.big(v, str(q.get("title", "")))
 		K.txt(v, str(q.get("text", "")))
+		if not q.get("exchange", []).is_empty():
+			K.ink_rule(v)
+			for line in q.exchange:
+				K.kick(v, [line[0]], 10)
+				K.txt(v, line[1], 3)
 
 
 ## `.ob`: a 16u ring (wine + a tick once done) and the line (400 15u/1.6 body), margin 6u 0
@@ -349,7 +354,7 @@ func _objective(v: Control, text: String, done: bool) -> void:
 
 func _ask_clue() -> void:
 	var story = G.sys("story")
-	if not story or story.current_id() != "c_e1_geckos" or not story.layer:
+	if not story or story.current_id() not in ["c_e1_geckos", "c_e1_greens"] or not story.layer:
 		return
 	var stage = story.layer.module("ep1")
 	if stage:

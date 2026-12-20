@@ -179,7 +179,7 @@ func _process(_dt: float) -> void:
 
 
 func _read(ev: Dictionary) -> void:
-	_defense("parry" if ev.get("parry", false) else "dodge")
+	defense("parry" if ev.get("parry", false) else "dodge")
 
 
 func _clash(ev: Dictionary) -> void:
@@ -191,16 +191,16 @@ func _clash(ev: Dictionary) -> void:
 				_queue("ward", 1, 0.0, Vector3.ZERO, "guard", false)
 			return
 		if ev.get("result") == "reflect":
-			_defense("parry")
+			defense("parry")
 		elif ev.get("result") == "block":
-			_defense("block")
+			defense("block")
 
 
 func _beam_guard(_ev) -> void:
-	_defense("block")
+	defense("block")
 
 
-func _defense(kind: String) -> void:
+func defense(kind: String) -> void:
 	if G.mode != "play" or (kind == "block" and C.rt < _defense_at):
 		return
 	_defense_at = C.rt + 0.12
@@ -219,7 +219,7 @@ func _hurt(ev) -> void:
 	if G.mode != "play" or not (ev is Dictionary) or ev.get("dot", false):
 		return
 	if ev.get("guarded", false):
-		_defense("block")
+		defense("block")
 		return
 	var amount := float(ev.get("amount", 0.0))
 	if amount < 3.0:

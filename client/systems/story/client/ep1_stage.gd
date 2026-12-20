@@ -17,6 +17,7 @@ extends Node
 
 const Props := preload("res://systems/story/client/ep1_props.gd")
 const Year := preload("res://systems/story/client/ep1_year.gd")
+const Song := preload("res://systems/story/client/cottage_song.gd")
 const Night := preload("res://systems/story/client/ep1_night.gd")
 
 const NAME := "ep1_stage"
@@ -30,7 +31,7 @@ const SCENES := {"ep1_01": ["c_e1_results", "c_e1_pinwheel", "c_e1_dinner", "c_e
 		"c_e1_greens", "c_e1_day22", "c_e1_day29"],
 	"ep1_05": ["c_e1_clap", "c_e1_breakdown", "c_e1_hearth", "c_e1_cook"],
 	"ep1_06": ["c_e1_spring", "c_e1_summer", "c_e1_autumn", "c_e1_winter", "c_e1_chase"],
-	"ep1_07": ["c_e1_turn", "c_e1_glade"],
+	"ep1_07": ["c_e1_packing", "c_e1_turn", "c_e1_glade"],
 	"ep1_08": ["c_e1_home", "c_e1_mirror", "c_e1_door", "c_e1_roadPin"],
 	"ep1_09": ["c_e1_night", "c_e1_nightSky"]}
 const HOT_R := 3.0
@@ -52,7 +53,7 @@ const POSES := {"c_e1_dinner": [["mother", "sit"], ["father", "sit"]], "c_e1_tea
 ## the child is a child: her model (a recolour) at this size
 const CHILD_SCALE := 0.8
 
-signal gusted(kind: String)       # "ok" | "strong" | "weak" | "abort"
+signal gusted(kind: String)       # "ok" | "strong" | "weak" | "aim" | "green" | "abort"
 signal tapped                     # the rhythm's {interact}
 signal stepped(dt: float)         # a prop update, or -1 on cancellation
 
@@ -65,11 +66,14 @@ var key := ""                     # the step the beats are set for
 var session := -1
 const Jar := preload("res://systems/story/client/gecko_hunt.gd")
 var hunt: Jar
+const Forage := preload("res://systems/story/client/cottage_forage.gd")
+var forage: Forage
 var _leaf_hint := ""
 var task := ""                    # the running task ("" = none)
 var tasks_done := 0
 
-var _prec := {"on": false, "id": "", "t": 0.0}   # a K2 precision prop task (precise_task)
+var _prec := {"on": false, "id": "", "strikes": 0, "other": 0}   # a K2 precision prop task (precise_task)
+var _last_wind := Vector3.FORWARD
 var _wind := {"on": false, "pos": Vector3.ZERO, "get": Callable(), "a": 3.0, "b": 8.0, "r": 1.4, "dir_to": null, "dot": 0.0}
 var _hot: Array = []              # interact handles of the current step
 var _bark_t := 0.0
@@ -78,10 +82,11 @@ var _vane := preload("res://systems/story/client/weathercock.gd").new()
 var _listen := preload("res://systems/story/client/fountain_listening.gd").new()
 var _rests: Array = []
 var _trail := {"on": false, "i": 0, "t": 0.0, "scatter": 0, "regather": 0.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "cast_t": -9.0}
-var _rhythm := {"on": false, "t": 0.0, "n": 0, "good": 0, "period": 0.72}
+var _rhythm: Song
 var _clock := 0.0
 var _want_poses: Array = []
 var _pose_t := 0.0
+var clasp := preload("res://systems/story/client/star_clasp.gd").new()
 
 
 ## The one stage: the layer's own (once it loads chapter stage scripts), else made here as the layer's child.
@@ -190,18 +195,32 @@ func reset(id: String, restore := false) -> void:
 	if S and session != S.session:
 		session = S.session
 		abort()
+	if id != key or restore:
+		if _rhythm:
+			_quiet()
+			tapped.emit()
+			coach({})
+		if P() is PlayerSystem:
+			P().stage_seat()
 	var began := id != key and not restore
 	key = id
 	_leaf_hint = ""
 	if key == "c_e1_pinwheel":
 		coach({})
 	props.show_for(id)
-	if restore and props.yard and not G.params.has("at"):
+	if restore and not G.params.has("at"):
 		var save = G.sys("save")
 		if save and save.loaded and P():
-			props.Yard.recover(props.yard, P(), save.state.get("player"))
+			props.Store.recover(props.shelter, P())
+			if props.yard:
+				props.Yard.recover(props.yard, P(), save.state.get("player"))
+			props.Bath.recover(props.shed, P())
+			if props.trunk:
+				props.windfall.recover(P())
 	year.reset(id, restore)
 	night.reset(id, restore)
+	if restore and id == "practice":
+		dawn()
 	_hotspots(id)
 	if began:
 		_card(id)
@@ -211,10 +230,42 @@ func reset(id: String, restore := false) -> void:
 
 
 func abort() -> void:
+	clasp.clear()
+	if night:
+		night.framing.clear()
+	if year:
+		year.pair.clear()
+		if year.luggage:
+			year.luggage.clear()
+		if year.goodbye:
+			year.goodbye.reset(false)
+		year.end_nap()
+		year.dry_out()
+		if year.autumn:
+			year.autumn.stop()
+		if year.roof:
+			year.roof.stop()
+		if year.winter_set:
+			year.winter_set.clear()
+		year.tricks.stop()
+		year.fire_stop()
+	if props:
+		props.supper.clear()
+		if task == "drill":
+			var spells = G.sys("spells")
+			if spells:
+				spells.wind_focus = Callable()
+			props.windfall.stop()
+		if props.breakfast:
+			props.breakfast.plate.clear()
+	var player = P()
+	if is_instance_valid(player) and player is PlayerSystem:
+		player.stage_seat()
 	var cam = G.sys("camera")
 	if is_instance_valid(cam):
 		cam.end_glance()
 	task = ""
+	forage = null
 	if hunt:
 		props.garden.stop()
 		hunt = null
@@ -223,7 +274,7 @@ func abort() -> void:
 	_vane.on = false
 	_listen.finish(self)
 	_trail.on = false
-	_rhythm.on = false
+	_quiet()
 	stepped.emit(-1.0)
 	gusted.emit("abort")
 	tapped.emit()
@@ -231,14 +282,33 @@ func abort() -> void:
 
 
 func live_objective(id: String) -> String:
+	if key == id and id == "c_e1_trunk" and year.luggage:
+		return year.luggage.objective()
+	if key == id and id == "c_e1_autumn" and year.autumn:
+		return year.autumn.objective()
+	if key == id and id == "c_e1_summer" and year._rain.on:
+		return year.rain_goal()
+	if key == id and id == "c_e1_spring" and task == "wind":
+		return G.t("story.ep1.task.bottle" if _prec.id == year.BOTTLES[0] else "story.ep1.task.bottlePass")
+	if key == id and id == "c_e1_breakdown" and year:
+		if year._ice.on:
+			return S.fill(G.t("story.ep1.task.ice"))
+		if year._crown.on:
+			return G.t("story.ep1.task.crown")
 	if key == id and id == "c_e1_gossip" and _listen.on:
 		return G.t("story.ep1.task.listen")
 	if key == id and id == "c_e1_vane" and task == "vane":
+		if _vane.needs_lane(P(), props.at("vane")):
+			return G.t("story.ep1.task.vaneLane")
 		return G.t("story.ep1.task.vane")
 	if key == id and id == "c_e1_herbs" and task == "wind":
 		return G.t("story.ep1.task.jar")
 	if key == id and id == "c_e1_room":
-		return G.t("story.ep1.task.page" if task == "wind" else "story.ep1.task.window")
+		if task == "wind":
+			return G.t("story.ep1.task.page")
+		var here: Vector3 = P().pos
+		var via: Vector3 = Props.Sash.approach(here, place("c_e1_window"))
+		return G.t("story.ep1.task.garden" if via.is_finite() else "story.ep1.task.window")
 	if key == id and id in ["c_e1_pinwheel", "c_e1_roadPin"]:
 		if props._pin.loose:
 			return G.t("story.ep1.task.pinRecall" if props._pin.floor_time >= props._pin.RECALL else "story.ep1.task.pinLost")
@@ -248,20 +318,55 @@ func live_objective(id: String) -> String:
 
 
 func targets(c):
+	if c.step.id == key and key == "c_e1_eave" and year.roof and year.roof.active:
+		return year.roof.targets()
+	if c.step.id == key and key == "c_e1_autumn" and year.autumn:
+		var focus = year.autumn.target()
+		if focus != null:
+			return focus
+	if c.step.id == key and key == "c_e1_summer" and year._rain.on:
+		return [year._rain.pos]
+	if c.step.id == key and key == "c_e1_spring" and task == "wind":
+		return [year.bottle_top(year.BOTTLES.find(_prec.id))]
+	if c.step.id == key and key == "c_e1_breakdown" and S.busy:
+		return []
+	if forage and task == "greens" and key == Forage.STEP and c.step.id == key:
+		return forage.targets()
 	# A shopkeeper's pin through the jar or the dial covers the lesson.
 	# Keep the location on the compass but track the actual prop.
 	if c.step.id == key and key == "c_e1_herbs" and task == "wind" and props.jar:
 		return [props.at("jar")]
 	if c.step.id == key and key == "c_e1_vane" and task == "vane" and props.vane:
-		return [props.at("vane")]
+		return [_vane.target(self)]
+	if c.step.id == key and task == "drill" and P() and P().pos.distance_squared_to(props.trunk.global_position) < 225.0:
+		return []
+	if c.step.id == key and key == "c_e1_gossip" and props.fountain and P():
+		if _listen.on and _listen._showing:
+			return []
+		var spot := place("c_e1_gossipSpot")
+		return [_listen.approach(P().pos, props.fountain.global_position, spot)]
 	if hunt and not hunt.book.is_empty() and key == Jar.STEP and c.step.id == key:
 		return hunt.targets()
 	# A return trip to the first clearing is especially misleading once
 	# the cloud has long since left it. Track the insects, never the finish.
-	if _trail.on and c.step.id == "c_e1_butterflies" and key == c.step.id:
-		return [props._cloud.pos]
-	if c.step.id == "c_e1_room" and c.step.id == key and props.page_floating():
-		return [props.page.global_position]
+	if c.step.id == "c_e1_butterflies" and key == c.step.id:
+		if _trail.on:
+			return [props._cloud.pos]
+		# The approach and the last lines are still part of the same
+		# story step. Do not send her back when the last flight ends.
+		if S.busy:
+			return []
+	if c.step.id == key and key == "c_e1_pack":
+		var shelf := place("c_e1_packShelf")
+		var here: Vector3 = P().pos
+		if here.z > shelf.z + 14.6 or absf(here.x - shelf.x - 4.75) > 7.72 or here.z < shelf.z - 1.3:
+			return [shelf + Vector3(4.75, 0, 12.35)]
+	if c.step.id == key and key in ["c_e1_room", "c_e1_tea"]:
+		var via: Vector3 = Props.Sash.approach(P().pos, place("c_e1_window"))
+		if via.is_finite():
+			return [via]
+		if key == "c_e1_room" and props.page_floating():
+			return [props.page.global_position]
 	if props._pin.loose and c.step.id == key:
 		return [props._pin.landing]
 	return null
@@ -285,15 +390,27 @@ func tick(dt: float) -> void:
 		reset(S.current_id(), true)
 	elif not S.busy and S.current_id() != key:
 		reset(S.current_id(), false)
+	clasp.tick(self, dt)
 	props.tick(dt)
-	if key == Jar.STEP and not S.busy and G.mode == "play" and S.current_id() == key:
+	if _rhythm:
+		_rhythm.tick(dt)
+	if key in [Jar.STEP, Forage.STEP] and not S.busy and G.mode == "play" and S.current_id() == key:
 		var record = S.vars()
-		if record is Dictionary and record.get(Jar.JAR) is Dictionary:
-			S.interact() # load back into the hunt, even far away from the table
+		var resume := Jar.JAR if key == Jar.STEP else Forage.PAGE
+		if record is Dictionary and record.get(resume) is Dictionary:
+			S.interact() # resume even far away from the table or sketchbook
+	if key == "c_e1_eave" and year.roof and year.roof.resumed and not S.busy and G.mode == "play" and S.current_id() == key:
+		S.interact()
+	if key == "c_e1_autumn" and year.autumn and year.autumn.mask and not S.busy and G.mode == "play" and S.current_id() == key:
+		S.interact()
+	if key == "c_e1_day29" and not S.busy and G.mode == "play" and S.current_id() == key and props.windfall.mask:
+		S.interact() # preserve the casting distance after a mid-lesson save
 	if key == "c_e1_room" and _wind.on and props.page_floating():
 		_leaf_prompt()
 	if key == "c_e1_herbs" and _wind.on and G.mode == "play" and not props.jar_busy():
 		_jar_prompt()
+	if key == "c_e1_spider" and _wind.on and G.mode == "play" and not props.spider_busy():
+		_spider_prompt()
 	stepped.emit(dt)
 	year.tick(dt)
 	night.tick(dt)
@@ -348,7 +465,7 @@ func coach(o: Dictionary) -> void:
 
 
 func task_card(task_key: String, n := -1, of := -1, line := "") -> void:
-	var o := {"task": G.t(task_key)}
+	var o := {"task": S.fill(G.t(task_key))}
 	if n >= 0:
 		o["n"] = n
 		o["of"] = of
@@ -413,7 +530,8 @@ func _on_applied(p) -> void:
 ## The theory answers (kit cast_at steps): a wrong element counts in ep1_theory.
 func _on_kit_miss(e) -> void:
 	if e is Dictionary and str(e.get("step", "")).begins_with("c_e1_theory"):
-		ladd("ep1_theory")
+		if e.get("why", "") not in ["blocked","aim"]:
+			ladd("ep1_theory")
 
 
 ## Fran's calendar (K7 stand-in until kit.time.card): the day's card over a short black cut (the hour is the step's).
@@ -436,17 +554,27 @@ func day(n: int) -> void:
 
 
 ## A short black cut (dishes cleared, the night passes); with an hour, the sky changes under it.
-func fade_cut(dur := 0.6, hour_name := "") -> void:
+func fade_cut(dur := 0.6, hour_name := "", under_black := Callable()) -> void:
+	var started := session
 	var ui = G.sys("ui")
 	if ui and ui.has_method("fade"):
 		ui.fade(1.0, 0.45, Color.BLACK)
 	await wait(0.5)
+	if session != started:
+		return
+	if under_black.is_valid():
+		under_black.call()
 	if hour_name != "" and S.beats and S.beats.has_method("hour"):
 		S.beats.hour(hour_name, false)
 	await wait(dur)
+	if session != started:
+		return
 	if ui and ui.has_method("fade"):
 		ui.fade(0.0, 0.8, Color.BLACK)
-	await wait(0.5)
+	# The incoming tableau is owned by the next step. Advance now
+	# while black still hides the change of set and the teacher.
+	if not under_black.is_valid():
+		await wait(0.5)
 
 
 ## A held shot toward a point (the camera eases there from behind her, holds, and lets go).
@@ -479,7 +607,7 @@ func face_to(from: Vector3, to: Vector3) -> float:
 
 ## Cut from conversation to the next subject. Do not pan or bind input
 ## after control returns, and leave moving players' bearings untouched.
-func frame_exit(point: Vector3, angle: float) -> void:
+func frame_exit(point: Vector3, angle: float, turn := false) -> void:
 	var p = P()
 	var cam = G.sys("camera")
 	var inp = G.sys("input")
@@ -487,9 +615,30 @@ func frame_exit(point: Vector3, angle: float) -> void:
 		return
 	if inp and (inp.held("forward") or inp.held("back") or inp.held("left") or inp.held("right")):
 		return
+	if turn:
+		p.yaw = face_to(p.pos, point)
+		p.stage_seat()
 	cam.set_behind(face_to(p.pos, point))
 	cam.pitch = angle
 	cam.snap()
+
+
+## At dawn she is still facing her teacher's seat from the night
+## before. Compose the three roses once, on foot at that bank. Older
+## saves made under the cut also use it. Never correct a free camera
+## later in the lesson, in transit or after the first success.
+func dawn() -> void:
+	var p = P()
+	if not p or p.on_broom or p.dead or G.params.has("at") or G.params.has("cam-yaw") or G.params.has("cam-pitch"):
+		return
+	var v = S.vars()
+	if not v is Dictionary or int(v.get("stars",0)) > 0 or p.pos.distance_squared_to(place("c_e1_nightFran")) > 36.0:
+		return
+	var star: Vector3 = S.scenes.star_pos(0)
+	var other: Vector3 = S.scenes.star_pos(1)
+	# Slight lead on the side of the second, so the first does not
+	# disappear behind her head. Leave the actual cast to the player.
+	frame_exit(star.lerp(other,0.24),-0.045,true)
 
 
 ## A wind task: the small wind in her hand (she knows it from the book on; nothing selected yet → wind).
@@ -514,6 +663,8 @@ func _hotspots(id: String) -> void:
 		if h and h.has_method("remove"):
 			h.remove()
 	_hot.clear()
+	if id == "c_e1_trunk" and year.luggage:
+		year.luggage.offer_return()
 	if id == "c_e1_room":
 		hot(func(): return props.at("scorch"), "story.prompt.c_e1_scorch",
 			func(): _look("c_e1_scorch", "ep1_scorch", "scorch"), HOT_R, _shutter.bind(1.0))
@@ -524,7 +675,8 @@ func _hotspots(id: String) -> void:
 ## Depth is not intent. The projecting shutters used to win even directly
 ## in front of the shelf, and the optional lines remained live mid-cast.
 func _shutter(side: float) -> bool:
-	return not S.busy and props.window.to_local(P().pos).x * side > 0.608
+	var at: Vector3 = props.window.to_local(P().pos)
+	return not S.busy and at.z > 0.0 and at.x * side > 0.608
 
 
 ## Leave a good player's aim alone. If the conversation ends facing
@@ -575,6 +727,22 @@ func _jar_prompt() -> void:
 		task_card("story.ep1.task." + tip)
 
 
+func _spider_prompt() -> void:
+	var sp = G.sys("spells")
+	if not sp or not props.spider:
+		return
+	var guide := "spider"
+	if sp.selected != "wind":
+		guide = "spiderWind"
+	else:
+		var result: String = props.guest.judge(sp.hand_pos(), sp.aim.dir, _wind.a, _wind.b)
+		if props.guest.missed or result in ["ok", "door"]:
+			guide = props.guest.hint(result)
+	if _leaf_hint != guide:
+		_leaf_hint = guide
+		task_card("story.ep1.task." + guide)
+
+
 func _leaf_prompt() -> void:
 	var v: Vector3 = P().pos - props.page.global_position
 	v.y = 0.0
@@ -595,13 +763,14 @@ func _leaf_prompt() -> void:
 
 
 ## An interact hotspot (play mode only): pos_fn() → Vector3 | null, prompt key, fire().
-func hot(pos_fn: Callable, prompt_key: String, fire: Callable, r := HOT_R, enabled := Callable()) -> Variant:
+func hot(pos_fn: Callable, prompt_key, fire: Callable, r := HOT_R, enabled := Callable()) -> Variant:
 	var I = G.sys("interact")
 	if I == null:
 		return null
+	var verb: Callable = prompt_key if prompt_key is Callable else func(): return S.fill(G.t(prompt_key))
 	var h = I.add({"get_pos": func(_o): return pos_fn.call(), "radius": r, "priority": 8,
 		"enabled": func(): return (not enabled.is_valid() or enabled.call()) and pos_fn.call() != null,
-		"prompt": func(): return G.t(prompt_key), "on_interact": fire})
+		"prompt": verb, "on_interact": fire})
 	_hot.append(h)
 	return h
 
@@ -669,9 +838,9 @@ func recover_pin(ok: Callable) -> bool:
 	return true
 
 
-## The direction of her last spell (flat), for the props a gust throws.
+## Preserve the wind direction for props thrown by a gust.
 func last_dir() -> Vector3:
-	return props._last_cast.dir
+	return _last_wind
 
 
 func _look(dlg: String, ledger_key: String, subject: String) -> void:
@@ -791,9 +960,10 @@ func precise_task(ok: Callable, o: Dictionary) -> bool:
 	var misses := 0
 	var hinted := false
 	var wide := false
-	var rows: Array = KP.gusts(id)
-	_prec.t = float(rows[-1].t) if rows.size() else -1.0
 	_prec.id = id
+	_prec.strikes = KP.precise(id).strikes
+	var other = year.other_bottle(id)
+	_prec.other = other.strikes if other else 0
 	_prec.on = true
 	task_card(str(o.get("task", "story.ep1.task.wind")))
 	while true:
@@ -820,6 +990,8 @@ func precise_task(ok: Callable, o: Dictionary) -> bool:
 		if misses >= 5 and not wide:
 			wide = true
 			KP.widen(id, true)
+		_prec.strikes = KP.precise(id).strikes
+		_prec.other = other.strikes if is_instance_valid(other) else 0
 		_prec.on = true
 		task_card(str(o.get("task", "story.ep1.task.wind")))
 	_prec.on = false
@@ -839,11 +1011,20 @@ func _prec_soft() -> void:
 	var KP = kit_props()
 	if not _prec.on or KP == null:
 		return
-	var rows: Array = KP.gusts(str(_prec.id))
-	if rows.is_empty() or float(rows[-1].t) <= float(_prec.t):
+	var prop = KP.precise(_prec.id)
+	if not prop:
 		return
-	_prec.t = float(rows[-1].t)
-	if str(rows[-1].verdict) == "soft":
+	# The teacher uses the other carafe in her demonstration. Only
+	# compare casts made since the player resumed control.
+	var other = year.other_bottle(_prec.id)
+	if other and other.strikes > _prec.other:
+		_prec.other = other.strikes
+		if prop.strikes == _prec.strikes:
+			toast(G.t("story.ep1.aimRed" if _prec.id == year.BOTTLES[0] else "story.ep1.aimBlue"))
+	if prop.strikes == _prec.strikes:
+		return
+	_prec.strikes = prop.strikes
+	if prop.log_rows()[-1].verdict == "soft":
 		gusted.emit("weak")
 
 
@@ -857,22 +1038,32 @@ func _on_spell(p) -> void:
 	_listen.cast_t = _clock
 	_trail.cast_t = _clock
 	_trail["cast_at"] = at
-	props.on_cast(p)
 	year.on_cast(p)
 	if str(p.get("spell", "")) != "wind":
 		return
 	if _prec.on:
 		_prec_soft.call_deferred()
 	var dir: Vector3 = (p.get("dir", Vector3.FORWARD) as Vector3).normalized()
+	_last_wind = dir
 	if props.linen:
 		props.linen.wind(at, dir)
 	if key == "request" and not S.busy and props.linen and props.linen.catches(at, dir, P()):
 		_lift_linen.call_deferred(session)
 	if _vane.on:
 		_vane.gust(self, at, dir)
+	if _wind.on and task == "drill":
+		gusted.emit(props.windfall.judge(at,dir,_wind.r > 1.0))
+		return
 	if _wind.on and _wind.get is Callable and _wind.get.is_valid():
 		var t = _wind.get.call()
 		if not (t is Vector3):
+			return
+		if key == "c_e1_spider":
+			var result: String = props.guest.judge(at, dir, _wind.a, _wind.b)
+			if result in ["ok", "strong", "weak"]:
+				gusted.emit(result)
+			else:
+				props.guest.missed = true
 			return
 		var c: Vector3 = t - at
 		var along := c.dot(dir)
@@ -1041,10 +1232,14 @@ func gecko_task(ok: Callable) -> bool:
 
 
 func field_note() -> Dictionary:
+	if forage and task == "greens":
+		return forage.note()
 	return hunt.note() if hunt and task == "geckos" else {}
 
 
 func request_clue() -> void:
+	if forage and task == "greens":
+		forage.ask()
 	if hunt and task == "geckos":
 		hunt.ask()
 
@@ -1053,81 +1248,57 @@ func request_clue() -> void:
 
 func greens_task(ok: Callable) -> bool:
 	task = "greens"
-	var got := 0
-	var pick := {"k": ""}
-	props.greens_reset()
-	for k in props.plant_ids():
-		var id: String = k
-		hot(func(): return props.plant_pos(id) if props.plant_there(id) else null, "story.prompt.c_e1_plant",
-			func(): pick.k = id, 1.6)
-	task_card("story.ep1.task.greens", 0, 3)
-	while got < 3:
-		await get_tree().process_frame
-		if not ok.call():
-			return false
-		if str(pick.k) == "":
-			continue
-		var id: String = pick.k
-		pick.k = ""
-		var r: Dictionary = await say("c_e1_plant_" + id)
-		if not ok.call():
-			return false
-		if int(r.get("choice", 1)) != 0:
-			continue
-		await say("c_e1_pick_" + id)
-		if not ok.call():
-			return false
-		if props.plant_edible(id):
-			props.plant_pick(id)
-			got += 1
-			task_card("story.ep1.task.greens", got, 3)
-	_hotspots("")
-	task = ""
-	coach({})
-	return true
+	forage = Forage.new(self)
+	var walk := forage
+	var done: bool = await walk.play(ok)
+	if forage == walk:
+		forage = null
+		_hotspots("")
+		task = ""
+		coach({})
+	return done
 
 
 # ---- ep1-04: the back-pounding rhythm (any rhythm is accepted) ------------------------------------------------------------
 
 func rhythm_task(ok: Callable) -> bool:
 	task = "rhythm"
-	_rhythm.t = 0.0
-	_rhythm.n = 0
-	_rhythm.good = 0
-	_rhythm.on = true
-	hot(func(): return place("c_e1_porch"), "story.ep1.task.back", func(): _tap(), 3.2)
-	task_card("story.ep1.task.back", 0, 8)
-	while int(_rhythm.n) < 8:
+	var song := Song.new()
+	_rhythm = song
+	song.start(self)
+	hot(func(): return place("c_e1_porch"), "story.ep1.task.back", _tap, 3.2)
+	while song.n < song.COUNT:
 		await tapped
-		if not ok.call() or not _rhythm.on:
-			_rhythm.on = false
+		if not ok.call() or not song.playing:
 			return false
-	_rhythm.on = false
 	_hotspots("")
-	lset("ep1_back", "good" if int(_rhythm.good) >= 6 else "odd")
+	if not await hold(0.30, ok) or not song.playing:
+		return false
+	_quiet()
+	lset("ep1_back", "good" if song.good >= 6 else "odd")
 	task = ""
 	coach({})
 	return true
 
 
+func _exit_tree() -> void:
+	_quiet()
+
+
+func _quiet() -> void:
+	if _rhythm:
+		_rhythm.stop()
+		_rhythm = null
+
+
 func _tap() -> void:
-	if not _rhythm.on:
-		return
-	var per: float = _rhythm.period
-	var phase := fposmod(_clock, per)
-	if minf(phase, per - phase) < 0.16:
-		_rhythm.good = int(_rhythm.good) + 1
-	_rhythm.n = int(_rhythm.n) + 1
-	props.thump()
-	task_card("story.ep1.task.back", int(_rhythm.n), 8)
-	tapped.emit()
+	if _rhythm:
+		_rhythm.tap()
+		tapped.emit()
 
 
-## 0..1 pulse of Fran's humming (the coach card and the bench read it)
 func hum_pulse() -> float:
-	var per: float = _rhythm.period
-	var phase := fposmod(_clock, per) / per
-	return maxf(0.0, 1.0 - minf(phase, 1.0 - phase) * 5.0)
+	return _rhythm.pulse() if _rhythm else 0.0
 
 
 # ---- ep1-04: the drill (wind at four marked branches) ---------------------------------------------------------------------
@@ -1135,43 +1306,46 @@ func hum_pulse() -> float:
 func drill_task(ok: Callable, on_cut: Callable) -> bool:
 	task = "drill"
 	ready_wind()
-	props.trunk_reset()
-	var cut := 0
+	var tree = props.windfall
+	var v: Dictionary = S.vars()
+	var cut: int = tree.count()
 	var misses := 0
 	var hinted := false
-	task_card("story.ep1.task.drill", 0, 4)
+	var spells = G.sys("spells")
+	if spells:
+		spells.wind_focus = tree.focus
+	if cut == 2:
+		on_cut.call(cut)
+	task_card("story.ep1.task.drill", cut, 4)
 	while cut < 4:
-		_wind.get = func(): return props.branch_aimed()
-		_wind.a = 2.5
-		_wind.b = 10.0 if misses < 5 else 15.0
-		_wind.r = 0.9 if misses < 5 else 1.3
-		_wind.dir_to = null
 		_wind.on = true
+		_wind.r = 0.9 if misses < 5 else 1.3
 		var kind: String = await gusted
 		_wind.on = false
 		if kind == "abort" or not ok.call():
 			return false
-		var b: int = props.branch_hit()
-		if b < 0 or kind == "weak":
-			misses += 1
-			if b >= 0:
-				props.branch_shake(b)
-		else:
-			props.branch_cut(b, kind == "strong")
-			if kind == "strong":
-				misses += 1
-			else:
-				misses = 0
-			cut += 1
-			task_card("story.ep1.task.drill", cut, 4)
-			await on_cut.call(cut)
-			if not ok.call():
-				return false
-		if misses >= 3 and not hinted:
+		if kind in ["ok","strong"]:
+			tree.cut(kind == "strong")
+			cut = tree.count()
+			v[tree.PAGE] = tree.mask
+			S.save()
+			if cut < 4:
+				on_cut.call(cut)
+		misses = 0 if kind == "ok" else misses + 1
+		var line := "" if kind == "ok" else G.t("story.ep1.drill." + kind)
+		task_card("story.ep1.task.drill", cut, 4, line)
+		if misses >= 3 and not hinted and cut < 4:
 			hinted = true
+			tree.stop()
 			await say("c_e1_drillHint")
 			if not ok.call():
 				return false
+	if spells:
+		spells.wind_focus = Callable()
+	tree.stop()
+	if not await hold(0.61, ok):
+		return false
+	on_cut.call(4)
 	task = ""
 	coach({})
 	return true
@@ -1196,6 +1370,12 @@ func logs_task(ok: Callable) -> bool:
 				if count > 1:
 					best = maxi(best, count)
 			if best >= 3:
+				# Let the final clasp resolve in view before the reverse
+				# angle at breakfast. No movement or reading input lock.
+				task_card("story.ep1.task.logs", 3, 3)
+				coach({"done": true, "hold": 0.76})
+				if not await hold(0.73, ok):
+					return false
 				break
 		var label := "woodBegin"
 		if C.mode == "aim":

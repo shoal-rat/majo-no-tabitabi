@@ -431,7 +431,9 @@ class Marker extends Control:
 			priority = 0
 		elif kind == "windbell":
 			priority = 1
-			accent = Color(m.color)
+			# The arch and the offshore island have no route stage or stage colour.
+			if m.has("color"):
+				accent = Color(m.color)
 		elif site != "":
 			match m.scale:
 				"large":

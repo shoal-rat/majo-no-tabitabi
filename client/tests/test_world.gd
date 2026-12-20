@@ -14,6 +14,10 @@ func run(t) -> void:
 		t.fail("world not ready: no bake in assets/world? (node tools/bake/bake.mjs)")
 		return
 
+	# The chapter route can finish on the other side of the flood.
+	# Always compare the same dry bake and restore the incoming season.
+	var prior: bool = w.flooded
+	w.set_flooded(false)
 	# heights at 300 random land points of the web build (web G.world.heightAt), and at its anchors
 	var s = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/terrain/samples.json"))
 	# (round 20's height patch is the client's own, docs/systems/map-design.md: compared without it; tests/test_map.gd)
@@ -51,6 +55,7 @@ func run(t) -> void:
 	t.ok(w.is_loaded("static", hk), "static chunk at home loaded")
 	t.ok(w.is_loaded("instances", hk), "instances at home loaded")
 	t.ok(w.is_loaded("colliders", hk), "colliders at home loaded")
+	_moss(t, w, str(g.quality.get("name", "high")))
 	var st: Dictionary = w.stats()
 	t.ok(st.tiles == 400, "all 400 terrain tiles built (%d)" % st.tiles)
 	t.ok(st.tile_lods[0] > 0 and st.tile_lods[4] > 0, "terrain LODs near and far %s" % str(st.tile_lods))
@@ -75,7 +80,23 @@ func run(t) -> void:
 	# the flooded trial lake (episode two)
 	var lc: Vector3 = Vector3(1712, 0, -42)
 	var dry: float = w.height_at(lc.x, lc.z)
+	# A crossing while the city is loading used to lose that very
+	# chunk and resubmit all 400 tiles before displaying the lake.
+	w.settle(gate)
+	var distant: Mesh = w._tiles[Vector2i(1, 10)].node.mesh
+	var builds: int = w.stats().tile_builds
+	w._drop_static(gk)
+	var sync: bool = w._sync_loads
+	w._sync_loads = false
+	w._request("static", gk, w.DIR + str(w._chunks[gk].file))
+	w._sync_loads = sync
+	t.ok(w._static[gk] is String, "city gate is still in flight")
 	w.set_flooded(true)
+	w.settle(gate)
+	t.ok(w.is_loaded("static", gk), "a city request survives a distant change of shoreline")
+	t.ok(w._tiles[Vector2i(1, 10)].node.mesh == distant, "unchanged distant terrain stays resident")
+	var rebuilt: int = w.stats().tile_builds - builds
+	t.ok(rebuilt > 0 and rebuilt <= 12, "only the lake and shared edges rebuild (%d tiles)" % rebuilt)
 	var wet: float = w.height_at(lc.x, lc.z)
 	t.ok(wet < 0.0 and dry > 0.0, "trial lake floods (dry %.2f m, flooded %.2f m)" % [dry, wet])
 	t.eq(w.water_level_at(lc.x, lc.z), 0.0, "flooded lake is water at sea level")
@@ -83,7 +104,44 @@ func run(t) -> void:
 	var fc: Dictionary = fl.chunks[0]
 	w.settle(Vector3(float(fc.centre[0]), 30, float(fc.centre[1])))
 	t.ok(w.is_loaded("static", str(fc.key)), "flooded chunk %s loads" % fc.key)
+	# Return with a wet mesh in flight. None of its geometry should
+	# be attached to a dry lake (or wait 90 frames for another scan).
+	var cell := Vector2i(16, 9)
+	var tile: Dictionary = w._tiles[cell]
+	var late: Array = w._build_tile(cell.x, cell.y, tile.lod, w._version)
+	var banks: PackedVector2Array = late[4][Mesh.ARRAY_TEX_UV2]
+	var grid: PackedVector3Array = late[4][Mesh.ARRAY_VERTEX]
+	var span: int = (w.TILE_Q >> int(tile.lod)) + 1
+	var probe: int = roundi((lc.z + w.HALF - cell.y*w.CHUNK)/(w.STEP*(1<<tile.lod)))*span \
+			+ roundi((lc.x + w.HALF - cell.x*w.CHUNK)/(w.STEP*(1<<tile.lod)))
+	var site: Vector3 = tile.node.position + grid[probe]
+	w.lake_front(Vector2(lc.x,lc.z), 35.0)
+	t.ok(banks.size() == grid.size() and banks[probe].y == 2.0, "wet surface includes shared dry offsets")
+	t.ok(grid[probe].y < 0.0 and absf(w.height_at(site.x, site.z) - site.y) < 0.01, "collision uses wet heights during the reveal")
+	var field_y: float = site.y + banks[probe].x
+	var grove := "16_9"
+	var old_grove = w._instances.get(grove)
 	w.set_flooded(false)
+	if old_grove:
+		t.ok(old_grove == w._instances[grove] and w._queue_inst.has(grove), "keep the old treeline until handover")
+	t.ok(absf(w.height_at(site.x, site.z) - field_y) < 0.01, "the wave starts on the actual dry field")
+	t.ok(w._terrain_mat.get_shader_parameter("lake_front").z < 0, "loading another season releases the front")
+	w._attach_tile(late)
+	t.eq(tile.lod, -1, "late wet surface rejected")
+	w.settle(lc)
+	t.ok(tile.lod == 0 and tile.ver == w._version, "the current shore is ready at settle")
+	t.ok(w._changing_groves.is_empty() and w._instances.get(grove) != old_grove, "the local grove changed")
+	var field: Array = w._build_tile(cell.x, cell.y, late[2], w._version)
+	var before: Vector2 = field[4][Mesh.ARRAY_TEX_UV2][probe]
+	t.eq(before, Vector2(banks[probe].x, 3.0), "resident and incoming meshes know the same water depth")
+	for dry_fraction in [0.0,0.38,1.0]:
+		var y: float = field[4][Mesh.ARRAY_VERTEX][probe].y + before.x*(dry_fraction-1.0)
+		t.ok(absf(y-(site.y+banks[probe].x*dry_fraction)) < 0.001, "same front on a deferred dry tile")
+	var current = w._instances.get(grove)
+	w.set_flooded(true)
+	w.set_flooded(false)
+	w.settle(lc)
+	t.ok(w._changing_groves.is_empty() and w._instances.get(grove) == current, "rapid reversal cancels the queued grove swap")
 	t.ok(absf(w.height_at(lc.x, lc.z) - dry) < 0.001, "dry again")
 	t.eq(w.water_level_at(-1100, 320), 35.894, "reed tarn pool level")
 	# the rooms' hearth fire (web journey-rooms.js): lit in the room she stands in, at its hearth, 17.5 cd / PI
@@ -146,6 +204,32 @@ func run(t) -> void:
 	t.ok(w.ground_ready(9000.0, 9000.0), "ground_ready: off the baked square there is nothing to wait for")
 	_casters(t, w)
 	await _source_material(t, g, w)
+	w.set_flooded(prior)
+
+
+func _moss(t, w, tier: String) -> void:
+	var field = w._static.get(w.chunk_key(2100.0, -84.0))
+	t.ok(field is Node3D, "the ring above the house streams with it")
+	if not field is Node3D:
+		return
+	var plants: Array = field.find_children("MossTips", "MultiMeshInstance3D", true, false)
+	t.eq(plants.size(), 0 if tier == "low" else 1, "one close moss batch above low")
+	if plants.is_empty():
+		return
+	var clump: MultiMeshInstance3D = plants[0]
+	var batch := clump.multimesh
+	t.ok(batch.instance_count > 50 and batch.instance_count <= w._moss.LIMIT, "clumps on the whole ring with a hard upper bound")
+	t.ok(clump.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and clump.visibility_range_end <= 54.0,
+		"no distant or shadow pass for moss tips")
+	w._apply_materials(field)
+	t.eq(field.find_children("MossTips", "MultiMeshInstance3D", true, false).size(), 1, "a look refresh keeps the same clumps")
+	t.ok(clump.multimesh == batch, "no replant on a material refresh")
+	if DisplayServer.get_name() != "headless":
+		var ok := true
+		for i in batch.instance_count:
+			var xf := batch.get_instance_transform(i)
+			ok = ok and xf.is_finite() and xf.basis.y.normalized().y > 0.0 and xf.basis.determinant() > 0.0
+		t.ok(ok, "every tuft grows out of the upper side of its own triangle")
 
 
 ## Sun-shadow casters (render/cast_gate.gdshaderinc, web flora.js): trees and rocks carry the shader gate's kind, plants

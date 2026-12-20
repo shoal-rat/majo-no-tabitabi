@@ -1,9 +1,11 @@
 extends Node3D
-## trail — the marks of a `follow_trail` step without an npc (K1): footprints on the ground on foot, star glints on the
-## broom, along the path from the last point she reached through the next three. One MultiMesh; rebuilt only when the
-## next point changes (never per frame). The count scales with the quality tier.
+## The marks of a follow_trail step. Footprints follow the slope,
+## folded glints point down the next three legs. A single MultiMesh
+## rebuilds only on a change of checkpoint.
 ##   trail.show_path(points: PackedVector3Array, from: Vector3, kind: "steps" | "glints") · trail.clear() · trail.count
 
+const Fold := preload("res://systems/story/kit/trail_fold.gd")
+const LIGHT := preload("res://systems/story/kit/trail_light.gdshader")
 const STEP_GAP := 1.1
 const GLINT_GAP := 4.0
 const MAX_MARKS := 40
@@ -28,27 +30,14 @@ func _ensure(kind: String) -> void:
 	_kind = kind
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if kind == "glints":
-		var m := SphereMesh.new()
-		m.radius = 0.16
-		m.height = 0.32
-		m.radial_segments = 8
-		m.rings = 4
-		mat.albedo_color = Color(1.0, 0.9, 0.6, 0.85)
-		m.material = mat
-		_mm.mesh = m
-	else:
-		var q := QuadMesh.new()
-		q.size = Vector2(0.13, 0.26)
-		q.orientation = PlaneMesh.FACE_Y
-		mat.albedo_color = Color(0.33, 0.27, 0.2, 0.55)
-		q.material = mat
-		_mm.mesh = q
+	_mm.use_custom_data = true
+	_mm.mesh = Fold.wing() if kind == "glints" else Fold.print_mesh()
+	var mat := ShaderMaterial.new()
+	mat.shader = LIGHT
+	_mm.mesh.surface_set_material(0,mat)
 	_mi = MultiMeshInstance3D.new()
 	_mi.multimesh = _mm
+	_mi.extra_cull_margin = 1.2
 	_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mi)
 
@@ -62,39 +51,82 @@ func _cap() -> int:
 
 func show_path(points: PackedVector3Array, from: Vector3, kind: String) -> void:
 	_ensure("glints" if kind == "glints" else "steps")
-	var cap := _cap()
+	var path := layout(points,from,_kind == "glints",_cap())
+	var xf: Array[Transform3D] = path.frames
+	_mm.instance_count = xf.size()
+	for i in xf.size():
+		_mm.set_instance_transform(i,xf[i])
+		_mm.set_instance_custom_data(i,path.tags[i])
+	count = xf.size()
+	visible = count > 0
+
+
+## Kept separate from upload so headless tests exercise the real transforms
+## even when the rendering driver does not implement MultiMesh readback.
+func layout(points: PackedVector3Array, from: Vector3, air: bool, cap: int) -> Dictionary:
 	var xf: Array[Transform3D] = []
-	var gap := GLINT_GAP if _kind == "glints" else STEP_GAP
+	var custom := PackedColorArray()
 	var prev := from
-	var side := 1.0
-	for p in points:
+	var foot := 1.0
+	var player = G.sys("player") if not air and S else null
+	var normal: Vector3 = player.ground_normal if player else Vector3.UP
+	var length_left := 0.0
+	if air:
+		for p in points:
+			length_left += p.distance_to(prev)
+			prev = p
+		prev = from
+	for j in points.size():
+		var p := points[j]
 		var seg := p - prev
-		var flat := Vector3(seg.x, 0, seg.z)
-		var ln := flat.length() if _kind == "steps" else seg.length()
+		var flat := Vector3(seg.x,0,seg.z)
+		var ln := seg.length() if air else flat.length()
 		if ln < 0.01:
 			prev = p
 			continue
-		var dir := flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
-		var yaw := atan2(dir.x, dir.z)
-		var n := int(ln / gap)
-		for i in range(1, n + 1):
+		var dir := seg.normalized() if air else flat.normalized()
+		var right := Vector3.UP.cross(dir).normalized() if flat.length() > 0.01 else Vector3.RIGHT
+		var n := floori(ln/STEP_GAP)
+		# Reserve a mark at every bend even on a phone. An exact multiple
+		# of the spacing never draws a second glint at the same point.
+		if air:
+			var budget := maxi(0,cap-xf.size()-(points.size()-j))
+			var share := roundi(budget * ln / maxf(ln,length_left))
+			n = 1 + mini(maxi(0,roundi(ln/GLINT_GAP)-1),share)
+			length_left -= ln
+		var waves := maxi(1,roundi(ln/18.0))
+		for i in range(1,n+1):
 			if xf.size() >= cap:
 				break
-			var at := prev + seg * (float(i) * gap / ln)
-			if _kind == "steps":
-				var right := Vector3(dir.z, 0, -dir.x)
-				at += right * (0.12 * side)
-				side = -side
-				at.y = (S.ground(at.x, at.z, at.y + 2.0) if S else at.y) + 0.03
-			xf.append(Transform3D(Basis(Vector3.UP, yaw), at))
-		if _kind == "glints" and xf.size() < cap:
-			xf.append(Transform3D(Basis().scaled(Vector3.ONE * 1.6), p))
+			var u := float(i)/n if air else float(i)*STEP_GAP/ln
+			var at := prev + seg*u
+			var frame: Basis
+			var bend := air and i == n
+			if air:
+				var aim := dir
+				if bend and j+1 < points.size():
+					var next := points[j+1]-p
+					if next.length_squared() > 0.001:
+						aim = next.normalized()
+				var across := Vector3.UP.cross(aim).normalized() if absf(aim.y) < 0.999 else right
+				across = across.slide(aim).normalized()
+				frame = Basis(across,aim.cross(across),aim)
+				if bend:
+					frame = frame.scaled(Vector3.ONE*(1.72 if j == 0 else 1.26))
+			else:
+				at += right*(0.112*foot)
+				at.y = S.ground(at.x,at.z,at.y+2.0) if S else at.y
+				var up: Vector3 = player.ground_normal if player and player.ground_normal.y > 0.4 else Vector3.UP
+				at += up*0.022
+				var toe := dir.slide(up).normalized().rotated(up,foot*0.066)
+				frame = Basis(up.cross(toe),up,toe)
+			xf.append(Transform3D(frame,at))
+			custom.append(Color(fposmod(u*waves,1.0),maxf(0.0,1.0-j*0.42),float(bend),0.5+foot*0.5))
+			foot = -foot
 		prev = p
-	_mm.instance_count = xf.size()
-	for i in xf.size():
-		_mm.set_instance_transform(i, xf[i])
-	count = xf.size()
-	visible = count > 0
+	if player:
+		player.ground_normal = normal
+	return {"frames":xf,"tags":custom}
 
 
 func clear() -> void:

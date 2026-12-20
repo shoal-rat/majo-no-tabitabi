@@ -825,7 +825,7 @@ with the cel shader, and every NPC's), never the face, hair, eye or line branche
 - **Ink** (`render/outline.gdshader` `ink_k`): skin and clothes take a coloured ink, a darker and more saturated
   version of their own colour (HSL `s·1.35 + 0.15`, `l·0.3 + 0.03` ≤ 0.24; the web's `s·1.15 + 0.08`, ≤ 0.2 read as
   grey-black on every part): cream cloth draws a deep warm brown, navy a deep navy, red a dark crimson. 1.18 × wider
-  (`Look.BODY_INK`; the hat keeps its hairline). Face and hair ink unchanged.
+  (`Look.BODY_INK`; the hat keeps its hairline). The face keeps its fine line. Silver locks use the surface contour below.
 - **Strong colours in the shade**: the ramp's hue shift fades on saturated cloth (a yellow ribbon went brown under the
   lavender), and the shade side's share of the key takes the albedo pushed to saturation 1.25.
 - **Measured** (sweep rows `tools/look/char_setups.json`, 1280×720, round 18 → 19, her pose held the same in both):
@@ -1066,7 +1066,7 @@ the whole room. A player, resident or traveller opts in to
   with a custom material pass must explicitly opt in after that pass
   handles the same pose.
 
-The 19 supplied models have 28 fitted panel layouts using 21 shared sheets.
+The 19 supplied models have 28 fitted panel layouts using 22 shared sheets.
 `data/skin_shapes.bin` contains a SHA-256 protected bank of individually
 compressed sheets. Runtime keys check the ordered targets, mesh and
 material layout, vertex counts and bounds. Rebuild after shape changes,
@@ -1080,3 +1080,36 @@ and exercises independent face and seat weights.
 tools/godot.sh --headless --path . -s res://tools/look/bake_draw_skin.gd -- --nosave --write
 tools/godot.sh --headless --path . -s res://tools/look/bake_draw_skin.gd -- --nosave --check
 ```
+
+## Close portraits
+
+All four travel outfits now use the same fitting field at the neck, jaw, eyelids and fringe.
+The face and lashes retain their six source surfaces and thirteen facial targets. A wardrobe
+change keeps the same eyes in rest pose. The hairstyle can still change around a hat. In the
+silver locks the contour follows the original ribbon UV and the view angle. The old extruded
+pass could overlap the neighbouring sheet as the hair bent. Other hair materials keep their
+own contour pass. A warm secondary stroke and narrow cool undercut fade by pixel footprint.
+
+Both eyes reflect a single environment. Reverse one iris chart for the moving catchlight and
+keep the small reflected facets inside the iris. The nose plane and lower lip are measured
+from the fitted face centre. Under a brim the sky bounce turns cooler at night. Inspect with
+`tools/look/atelier_face.json`, including a reverse profile with the wind lifting the locks.
+`tests/test_portrait.gd` covers the winding of the forelocks, the wardrobe change and every
+target's indices, seams, skin and normals.
+
+## Meadow vertex work
+
+Each blade and every stem in a spray has a common root, hash and density decision. The vertex
+shader checks the distance band before sampling the field. For a centred perspective the side
+planes can then reject a sphere around that root. The radius is 3 m for a flower and 5 m for
+grass, with 8 m on farm tiles where rice gathers into offset rows. The surface and crop equations
+still run before the last rejection. Nothing after that point can restore a fully cleared blade.
+The flower growth threshold comes from the lower end of the coverage ramp. A rejected primitive
+shares one output point. Its width, tips and centre ribs all vanish together.
+
+For a pixel check, hold an imported field, season, camera, clock and transforms constant. Draw
+four times with zero time advance, read the fourth image, then repeat with the previous shader
+in the same scene. At 1280 × 720 high on Metal, meadow, wood, flowers, close, water and city had
+identical RGBA8 colour channels in this check. On the Mac OpenGL compatibility renderer, low
+at 960 × 540, meadow, wood, close and water also matched. These checks cover one frozen moment
+per view. Verify visibility in motion and on mobile hardware separately.

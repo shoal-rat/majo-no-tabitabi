@@ -8,7 +8,47 @@ const HEIGHT := 0.476
 const MEAL := preload("res://systems/story/client/cottage_breakfast.gd")
 
 
+const Action := preload("res://systems/story/client/table_action.gd")
+var cups := {}
+var _raised := false
+var _root: Node3D
+
+
+func seat(p) -> bool:
+	_raised = false
+	if not p is PlayerSystem or not is_instance_valid(_root):
+		return false
+	return p.stage_seat(_root.to_global(Vector3(-0.42, 0.064 + HEIGHT - SEAT, 0.78)), PI)
+
+
+## Use the scripted toast as the cue. A skipped line never starts a
+## performance. No translated text, line index or voice duration is used.
+func serve(who: String, act, actor) -> bool:
+	if who == "father" and act == "cheer":
+		_raised = true
+		return cups.father.start(actor, "raise")
+	if _raised and who == "mother":
+		return cups.mother.start(actor, "raise", -1.0)
+	if _raised and who == "elaina":
+		_raised = false
+		return cups.elaina.start(actor, "sip", -1.0)
+	return false
+
+
+func tick(dt: float) -> void:
+	for id in cups:
+		if cups[id].time >= 0.0:
+			cups[id].tick(dt)
+
+
+func clear() -> void:
+	_raised = false
+	for id in cups:
+		cups[id].clear()
+
+
 func furnish(root: Node3D) -> void:
+	_root = root
 	var solid := timber(root, "YardTimber")
 	solid.set_meta(&"no_step", true)
 	var table := MEAL.new()
@@ -37,7 +77,7 @@ func furnish(root: Node3D) -> void:
 	G.on("sky:night", light.set_visible)
 	light.tree_exiting.connect(G.off.bind("sky:night", light.set_visible))
 	var plates = get_script().new()
-	plates._service()
+	plates._service(root, cups)
 	plates.put(root, "Supper").visibility_range_end = 30.0
 
 
@@ -62,12 +102,20 @@ func _street_lamp() -> void:
 	hoop(BULB - U * 0.115, 0.078, 0.008, GILT, Basis.IDENTITY, 6)
 
 
-func _service() -> void:
+func _service(root: Node3D, serving: Dictionary) -> void:
 	# Three settings, one still empty. The blue rim matches the runner.
 	for seat: Vector2 in [Vector2(-0.40, -0.26), Vector2(-0.42, 0.26), Vector2(0.49, 0.26)]:
 		var at := Vector3(seat.x, TOP + 0.002, seat.y)
 		var side := signf(seat.x)
-		cup(at + R * side * 0.298, side)
+		var place := at + R * side * 0.298
+		saucer(place)
+		var who := "father" if side > 0 else ("mother" if seat.y < 0 else "elaina")
+		var hand := Action.new()
+		var china := MEAL.new()
+		china.tea(Vector3.ZERO, side)
+		hand.place(china.put(root, "Teacup_" + who), place + U * 0.007)
+		hand.piece.visibility_range_end = 24.0
+		serving[who] = hand
 		lathe(at, [Vector2(0.076, 0), Vector2(0.105, 0.016), Vector2(0.133, 0.043),
 			Vector2(0.13, 0.051), Vector2(0.117, 0.039), Vector2(0.096, 0.025)], CROCKERY, 20)
 		hoop(at + U * 0.049, 0.13, 0.003, BLUE, Basis.IDENTITY, 20, BASE)

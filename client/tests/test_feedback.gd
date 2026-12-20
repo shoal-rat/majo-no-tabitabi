@@ -418,7 +418,16 @@ func _sound() -> void:
 			t.ok(pcm is AudioStreamWAV and not pcm.stereo and absf(pcm.get_length() - 0.48) < 0.001
 				and pcm.data.size() == roundi(0.48 * pcm.mix_rate) * 2, "full mono canopy pass at the device rate")
 		else:
-			t.ok(pcm is AudioStreamWAV and pcm.get_length() < 0.34 and pcm.data.size() > 1000, "short baked voice " + name)
+			if name == "star_clasp":
+				t.ok(pcm is AudioStreamWAV and absf(pcm.get_length() - 0.504) < 0.001
+					and pcm.data.size() == int(0.504 * pcm.mix_rate) * 4, "glass hangs over the click of the pin")
+			elif name == "rose_chime":
+				# A sustained note, not a short impact. Preserve the decay of
+				# both reeds at the native rate, including on phone speakers.
+				t.ok(pcm is AudioStreamWAV and absf(pcm.get_length() - 0.825) < 0.001
+					and pcm.data.size() == int(0.825 * pcm.mix_rate) * 4, "full stereo wind rose chime")
+			else:
+				t.ok(pcm is AudioStreamWAV and pcm.get_length() < 0.34 and pcm.data.size() > 1000, "short baked voice " + name)
 			if not pcm is AudioStreamWAV:
 				continue
 			t.ok(pcm.stereo, "local reflections are ready for " + name)
@@ -426,12 +435,17 @@ func _sound() -> void:
 			var mono := 0.0
 			var side := 0.0
 			var peak := 0.0
+			var tail := 0.0
 			for i in range(0, data.size(), 4):
 				var l := float(data.decode_s16(i))
 				var r := float(data.decode_s16(i + 2))
+				if i > data.size() * 0.7:
+					tail = maxf(tail, absf(l + r))
 				mono += (l + r) * (l + r)
 				side += (l - r) * (l - r)
 				peak = maxf(peak, maxf(absf(l), absf(r)))
+			if name in ["rose_chime", "star_clasp"]:
+				t.ok(tail > 100.0 and tail < peak * 0.22, "a quiet, audible release after the strike")
 			t.ok(side > 0.0 and mono > 4.0 * side, "distinct stereo field survives a mono phone " + name)
 			t.ok(peak >= 26000 and peak < 26300, "consistent rendered headroom " + name)
 			t.ok(data.decode_u32(0) == 0 and data.decode_u32(data.size() - 4) == 0, "no edge discontinuity " + name)

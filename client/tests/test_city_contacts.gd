@@ -147,6 +147,7 @@ func _baked(t, w) -> void:
 	# Each old roof strip contributes an independent vertical landing probe.
 	var checked := 0
 	var missed := []
+	_rocks.clear()
 	var tested := {}
 	for point: Vector3 in [Vector3(-2230, 85, -610), Vector3(-1970, 76, -583),
 			Vector3(-1250, 72, 434), Vector3(2210, 40, 45)]:
@@ -166,8 +167,22 @@ func _baked(t, w) -> void:
 				tested[key] = true
 				checked += _check_strips(w._col_path(key), missed)
 	print("[contacts] old strip probes: ", checked, " misses: ", missed.size(), " ", missed.slice(0, 6))
+	t.eq(_rocks.size(), 11, "rock cylinders share the tile and are counted separately")
 	t.eq(checked, 2239, "loaded all town clusters including four cutaway roofs")
 	t.eq(missed.size(), 0, "landings above former strips")
+	# Inspect the actual restored save point. A ray at the centre of
+	# a deleted cylinder can fall between two halves of a split rock.
+	w.settle(Vector3(2103,26,-85))
+	await t.frames(3)
+	var rider = t.root.get_node("G").sys("player")
+	for cap in _rocks:
+		var safe: Vector3 = w.clear_room_spawn(rider,cap)
+		var surface := _hit(safe+U*0.12,safe-U*0.19)
+		var stance: Transform3D = rider.body.global_transform
+		stance.origin = safe
+		t.ok(not surface.is_empty() and surface.normal.y >= 0.79 and not rider.body.test_move(stance,Vector3.ZERO,null,0.001,true),
+			"a stable foothold under a former cap at %s (got %s)" % [cap,safe])
+		t.ok(safe.distance_to(cap)<2.3 and w.clear_room_spawn(rider,safe).distance_to(safe)<0.026,"nearby save remains stable")
 	var east := "18_10"
 	for flooded in [true, false]:
 		var previous: RID = w._city_shells.get(east, RID())
@@ -188,13 +203,25 @@ func _stack(t, x: float, z: float, width: float, depth: float, height: float) ->
 		t.ok(absf(y - height) < 0.08, "chimney at (%.1f, %.1f) reaches %.2f, got %.2f" % [x, z, height, y])
 
 
+var _rocks: Array[Vector3] = []
+
+
 func _check_strips(path: String, missed: Array) -> int:
-	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(path)).plats
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var rows: Array = data.plats
 	var file := FileAccess.open(path.replace("/colliders/", "/contacts/").get_basename() + ".bin", FileAccess.READ)
 	var n := file.get_32()
-	for j in n:
-		var v: Array = rows[file.get_32()]
+	var strips := 0
+	# Signed complement indices replace cylinders, independently of
+	# the platform strips that a roof replaces in the same file.
+	for index in file.get_buffer(4*n).to_int32_array():
+		if index < 0:
+			var rock: Array = data.cyls[~index]
+			_rocks.append(Vector3(rock[0],rock[2],rock[3]))
+			continue
+		strips += 1
+		var v: Array = rows[index]
 		var at := Vector3(v[0], v[2], v[3])
 		if _hit(at + U * 2.5, at - U * 0.55).is_empty():
 			missed.append(at)
-	return n
+	return strips

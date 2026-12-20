@@ -104,6 +104,123 @@ static func _magic(state: String) -> bool:
 		or state.begins_with("kinkan") or state == "broom_summon" or state == "kagura"
 
 
+## A stage actor has no input state. Follow the actual spell clip
+## and the spar window. A spoken line can still contain a scripted cast.
+var duelling := false
+var cross_step := 0.0
+var raise_time := -1.0
+
+
+## A staged, single-handed lift. Maintain the length and roll through
+## the arc. ActorPose separates the fingers and the held shaft from
+## the sleeves after the solve, just as on a regular combat cast.
+func raise_pose(m, sk: Skeleton3D) -> void:
+	var t := raise_time
+	var b: Dictionary = m._b
+	var shoulders := (sk.get_bone_global_pose(b.armR).origin + sk.get_bone_global_pose(b.armL).origin)*0.5
+	var lift := smoothstep(0.06, 0.83, t)
+	var turn := smoothstep(1.48, 1.80, t)
+	var breath := sin(PI*smoothstep(0.65, 1.58, t))
+	var weight := smoothstep(0.0, 0.27, t)
+	# Follow the star with the eyes under the brim, without
+	# throwing the head all the way back into the hair.
+	var gaze := weight*lift*(1.0-turn*0.68)
+	m._rot(sk, b.neck, gaze*8.0, gaze*6.0, 0.0)
+	m._rot(sk, b.head, gaze*10.0, gaze*9.5, 0.0)
+	var wrist := Vector3(-0.25, -0.12, 0.29)
+	wrist = wrist.lerp(Vector3(-0.32, 0.239+0.026*breath, 0.25), lift)
+	wrist = wrist.lerp(Vector3(-0.23, 0.086, 0.402), turn)
+	var axis := Vector3(-0.12 - 0.19*lift, 0.63+0.35*lift, 0.65-0.42*lift)
+	axis = axis.lerp(Vector3(-0.15, 0.46, 1.0), turn)
+	m.arm_toward(sk, b.armR, b.foreR, b.handR, shoulders+wrist, Vector3(-0.58,-1.0,-0.41), weight)
+	m.align_grip(sk, b.handR, axis, Vector3(0.21,-0.32,1.0), weight)
+	# Relax the other arm low and out of the follow-through.
+	var support := Vector3(0.289+0.104*lift, -0.352+0.11*lift, 0.148-turn*0.111)
+	m.arm_toward(sk, b.armL, b.foreL, b.handL, shoulders+support, Vector3(0.36,-1,-0.77), weight*0.91)
+
+
+## The spell clock owns the release. A one-shot arm clip often finished
+## while the circle was still charging, putting the shaft under the saddle.
+var _draw := 0.0
+var _lift := 0.0
+var _lift_from := 0.0
+var _extension := 0.0
+var _since := 10.0
+var _arc := 0.0
+
+
+func duel_frame(progress: float, shot: bool, toss: bool, dt: float) -> void:
+	if not duelling:
+		return
+	if shot:
+		_since = 0.0
+		_lift_from = _lift
+	if progress >= 0.0:
+		var t := minf(1.0, progress)
+		_lift = smoothstep(0.0, 0.62, t)
+		_extension = smoothstep(0.70, 1.0, t)
+		_arc = lerpf(_arc, 1.0 if toss else 0.0, 1.0 - exp(-12.0 * dt))
+		_since = 10.0
+	elif _since < 0.54:
+		# A brief wrist kick precedes the shoulder's return to guard.
+		_lift = _lift_from * (1.0 - smoothstep(0.02, 0.41, _since))
+		_extension = 1.0 - smoothstep(0.075, 0.52, _since)
+		_since += dt
+	else:
+		# Interrupted casts retreat without the recoil of a release.
+		_lift = move_toward(_lift, 0.0, dt * 5.2)
+		_extension = move_toward(_extension, 0.0, dt * 6.3)
+
+
+func duel_pose(m, sk: Skeleton3D) -> void:
+	var b: Dictionary = m._b
+	if _draw <= 0.0 or not duelling:
+		return
+	var root := sk.get_bone_global_pose(b.armR).origin
+	var chest := sk.get_bone_global_pose(b.armL).origin.lerp(root, 0.5)
+	var mounted: bool = m.passenger != null and m.passenger.brace > 0.01
+	var lift := _lift
+	var out := _extension
+	var kick := sin(PI * minf(1.0, _since / 0.206))
+	# Keep the entire stroke in front of the shoulder and outside
+	# the brim. A falling star is lifted with an open, upward arc.
+	var wrist := Vector3(-0.298, -0.212, 0.249)
+	wrist = wrist.lerp(Vector3(-0.402, 0.045 + _arc * 0.084, 0.268), lift)
+	wrist = wrist.lerp(Vector3(-0.243 - 0.078 * _arc, -0.047 + 0.157 * _arc, 0.438), out)
+	wrist += Vector3(-0.033, 0.052, -0.068) * kick
+	var axis := Vector3(-0.21, 0.43, 0.91)
+	axis = axis.lerp(Vector3(-0.41, 0.54 + 0.23 * _arc, 0.84), lift)
+	axis = axis.lerp(Vector3(0.07 - 0.19 * _arc, (-0.19 if mounted else 0.045) + 0.64 * _arc, 1.0), out)
+	axis.y += kick * 0.37
+	var target := chest + wrist
+	m.arm_toward(sk, b.armR, b.foreR, b.handR, target, Vector3(-0.77,-1.0,-0.47), _draw)
+	m.align_grip(sk, b.handR, axis, Vector3(-0.17,-0.82,0.44), _draw)
+	if not mounted and m.reach.L == null:
+		var rest := Vector3(0.301 + 0.072 * lift, -0.382 + 0.087 * lift, 0.109 - 0.137 * out)
+		m.arm_toward(sk, b.armL, b.foreL, b.handL, chest + rest, Vector3(0.61,-1.0,-0.76), _draw * 0.84)
+		m.relax_hand(sk, false, _draw, 0.81, 0.15)
+
+
+func perform(a, dt: float) -> void:
+	if not is_instance_valid(_wand):
+		return
+	var seated: bool = a.current in ["sit", "sit_ground"]
+	var free: bool = a.pose.reach.R == null and not seated and not a.pose.kneel_close
+	if not duelling:
+		_lift = 0.0
+		_extension = 0.0
+		_since = 10.0
+		_arc = 0.0
+	_draw = move_toward(_draw, 1.0 if duelling and free else 0.0, dt * 5.65)
+	var action: String = a.upper_state if not a.upper_state.is_empty() else a.current
+	if not free:
+		stow()
+	elif duelling or _magic(action):
+		_apply(move_toward(amount,1.0,dt/0.145))
+	elif amount > 0.0:
+		_apply(move_toward(amount,0.0,dt/(0.096 if G.mode == "talk" else RETURN)))
+
+
 func advance(a, dt: float, release: float) -> void:
 	if not is_instance_valid(_wand):
 		grip = 0.0
@@ -119,6 +236,11 @@ func advance(a, dt: float, release: float) -> void:
 	var base: String = a.current
 	var top: String = a.upper_state
 	var reach = a.pose.reach.R
+	# Pointing out a star is a silent spell. The seated actor owns the
+	# reach and the release, even across a cut to the listener.
+	if reach is Dictionary and reach.get("sighting", false) and base == "sit_ground" and G.mode in ["play","talk"]:
+		_apply(smoothstep(0.06,0.68,reach.w))
+		return
 	var playing := G.mode == "play"
 	if (not playing and G.mode != "cutscene") or a.pose.climbing or (base in BUSY and not (base == "broom_dismount" and _magic(top))) or (reach != null and reach.w > 0.01):
 		stow()

@@ -624,8 +624,12 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 					ex2["uv_m"] = baked[0] if baked != null else _uv_metres(mi.mesh, i)
 				var cm := cel(src, kind, ex2)
 				var d := _base(src)
-				# web buildOutlines: no ink on blended / alpha-tested parts, the eyes, the face lines or the back hair
-				if outline and not d["blend"] and float(d["alpha"]) <= 0.01 and kind != "eye" and kind != "line" and n.findn("HairBack") < 0:
+				# The thin silver locks overlap as they bend. An extruded
+				# backface draws ink through the neighbouring sheet on turns.
+				# Their edge colour lives on the lit strand itself.
+				var silver := kind == "hair" and (cm.get_shader_parameter("cel_q") as Vector4).w > 0.0
+				if outline and not silver and not d["blend"] and float(d["alpha"]) <= 0.01 \
+						and kind != "eye" and kind != "line" and n.findn("HairBack") < 0:
 					cm.next_pass = outline_for(cm, kind, 0.12 if mi.name == "akari_witch_hat" else 0.65 if mi.name == "akari_hair" else 1.0)
 				m = cm
 				_converted[key] = m
@@ -1447,6 +1451,17 @@ static func world_material(row: Dictionary) -> Material:
 	var see_through := bool(row.get("transparent", false))
 	var nm := str(row.get("name", ""))
 	var tag := str(ud.get("surface", "")) if ud.get("surface") != null else ""
+	# siteRockMats in rock-family.js shares its bake tags with masonry
+	# and unpainted props. Match the two distinct sculpt families, never
+	# a numeric material ID (the flooded and dry bakes can renumber them).
+	if nm == "+svc" and not textured and not see_through:
+		if tag == "stone" and is_equal_approx(float(lk.get("rim", 0)), 0.22) and is_equal_approx(float(lk.get("wrap", 0)), 0.3):
+			tag = "rock"
+			m.set_shader_parameter("field_layer", 1)
+			lk = lk.merged({"scale": 2.45, "detail": 0.69, "bump": 0.56}, true)
+		elif tag == "none" and is_equal_approx(float(lk.get("rim", 0)), 0.3) and is_equal_approx(float(lk.get("wrap", 0)), 0.5):
+			m.set_shader_parameter("field_layer", 2)
+			m.set_meta(&"moss_cap", true)
 	set_knobs(m, surface_of(tag, textured, see_through, nm), lk, nm)
 	set_world_surface(m, tag, textured, see_through, nm, lk)
 	m.set_shader_parameter("season_snow", 1.0)   # the story's winter lies on the baked world (systems/look/seasons.gd)

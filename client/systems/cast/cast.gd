@@ -90,7 +90,9 @@ class Npc:
 	var broom: Node3D = null
 	var cur_yaw := 0.0
 	var mounted := false       # on the broom (the pose); the broom itself shows once the seated pose is mostly in
+	var flight
 	var broom_in := 0.0
+	var paired := false        # finite shoulder marks during an authored embrace
 	var sep := Vector3.ZERO    # drawn offset that keeps her out of the heroine and the others (eased; pos untouched)
 
 
@@ -266,8 +268,10 @@ func stand_point(id: String, anchor_name: String) -> Vector3:
 
 
 func _locate(n: Npc, anchor_name) -> void:
+	n.paired = false
 	n.anchor = anchor_name
 	n.air = false
+	n.flight = null
 	n.walking = false
 	if anchor_name == null:
 		return
@@ -285,21 +289,32 @@ func stage(force := false) -> void:
 	if force or tag != _last_tag:
 		_last_tag = tag
 		var spots := homes(step)
+		var st = S.current() if S else null
+		var lesson: bool = st is Dictionary and st.get("flight_lesson",false)
 		for n in list:
 			if street.people.has(n.id):
 				continue
 			var poses: Dictionary = POSES.get(n.id, {})
 			n.pose = poses.get(step, POSE_ALL.get(n.id) if POSE_ALL.has(n.id) and spots.get(n.id) != null else null)
+			# The cast updates before the path. On the handover frame the
+			# new home must not interrupt a mounted loop, restart the fade
+			# or put the instructor on the ground until the path runs.
+			var carry: bool = lesson and st.get("npc") == n.id and n.air and n.mounted
+			var hover: Vector3 = n.pos
 			_locate(n, spots.get(n.id))
+			if carry and n.anchor != null and hover.distance_squared_to(n.pos) < 6.25:
+				n.air = true
+				n.pos = hover
 
 
-func air_pose(id: String, place: Vector3, yaw: float, airborne: bool) -> void:
+func air_pose(id: String, place: Vector3, yaw: float, airborne: bool, flight = null) -> void:
 	var n: Npc = by_id.get(id)
 	if n == null or n.anchor == null:
 		return
 	n.pos = place
 	n.yaw = yaw
 	n.air = airborne
+	n.flight = flight
 
 
 ## A walking member of the cast (episode three's walker, the young guard leaving): the story moves them, the actor keeps
@@ -355,6 +370,17 @@ func _world_root() -> Node3D:
 	return _root
 
 
+## A returning pupil can reach the trial before the threaded request
+## finishes. Share that request with combat instead of creating a second
+## body. A missing resource may still use the combat fallback.
+func preparing(id: String) -> bool:
+	var n: Npc = by_id.get(id)
+	if not n or n.actor or n.anchor == null:
+		return false
+	_spawn(n)
+	return n.actor == null and _pending.has(n.path)
+
+
 func _spawn(n: Npc) -> void:
 	if n.actor or not ResourceLoader.exists(n.path):
 		return
@@ -391,13 +417,15 @@ func _spawn(n: Npc) -> void:
 	n.age = 0.0
 	a.play(str(n.pose) if n.pose != null else "idle")
 	if n.id == "fran":
-		n.wand = PlayerProps.wand()
-		a.attach(n.wand, "handR", Vector3(-0.075, -0.025, 0), Vector3(PI / 2, 0, -0.25))
+		n.wand = a.stage_prop()
 	if flyers.has(n.id):
 		n.broom = PlayerProps.broom()
 		n.broom.position = Broom.SEAT
 		n.broom.visible = false
 		n.holder.add_child(n.broom)
+		if a.pose and n.id == "fran":
+			a.pose.passenger = preload("res://actors/ride_pose.gd").new()
+			a.pose.passenger.holder = n.broom
 	if tint.has(n.id):
 		var own := {}
 		for m in Travellers.paint(a, tint[n.id]):
@@ -448,6 +476,9 @@ func tick(dt: float) -> void:
 			continue
 		var airborne: bool = n.air
 		var loop: String = str(n.pose) if n.pose != null else "idle"
+		var training: bool = n.flight is Dictionary and n.flight.has("pace")
+		if training and not airborne:
+			loop = n.flight.footing
 		# The baker side-steps a fixed counter. A forward walking cycle
 		# underneath the hand and foot contacts would drive her away from it.
 		if n.id == "loaves" and n.walking:
@@ -469,19 +500,25 @@ func tick(dt: float) -> void:
 		if not airborne and n.posed != loop and not _talking():
 			n.posed = loop
 			a.play(loop)
+		if training and not airborne and loop == "move" and not a.busy:
+			a.move(n.flight.pace, n.flight.back)
+		if a.pose and a.pose.stage_wand:
+			a.pose.stage_wand.cross_step = n.flight.cross if training and not airborne else 0.0
 		# on the bed's edge she faces the room; to kneel or bow she gets down onto the floor in front of the bed
 		# An anchored seat does not swivel as the player walks past.
 		# Listening still turns the neck and eyes independently.
 		var yard_seat: bool = n.anchor == "c_e1_yardMother" or n.anchor == "c_e1_yardFather"
 		var bench: bool = n.pose == "sit" and (yard_seat or n.anchor == "c_e1_tableFran" or n.anchor == "c_e1_porch")
-		var meadow: bool = n.pose == "sit_ground" and n.anchor == "c_e1_franLie"
+		var meadow: bool = n.pose == "sit_ground" and n.anchor in ["c_e1_franLie", "c_e1_nightFran"]
 		var seated: bool = n.pose == "sit" and (bench or n.anchor == "innRoom" or n.id == "porter")
 		var off_bed: bool = seated and n.anchor == "innRoom" and (a.current == "kneel" or a.current == "bow")
 		var at: Vector3 = n.pos
 		if off_bed:
 			at.x -= 0.72   # the floor in front of the bed (she sits facing -x)
 			at.y -= 0.36
-		if not airborne and not seated and not meadow:
+		# The sparring partner's measured position is already clear. A
+		# second visual-only offset would leave her hit volume behind.
+		if not airborne and not training and not seated and not meadow and not n.paired:
 			var push := _apart(n, p, not P.on_broom)
 			if push.length_squared() > 1e-8:
 				n.sep += push * minf(1.0, dt * 6.0)
@@ -490,8 +527,6 @@ func tick(dt: float) -> void:
 		else:
 			n.sep = Vector3.ZERO
 		var resting: bool = not airborne and (a.current == "sit" or a.current == "sit_ground")
-		if n.wand and n.wand.visible == resting:
-			n.wand.visible = not resting
 		if resting and (n.wand or yard_seat) and not n.folds:
 			n.folds = BenchCloth.new()
 			n.folds.install(a)
@@ -500,7 +535,7 @@ func tick(dt: float) -> void:
 		at += n.sep
 		n.holder.global_position = at
 		var yaw: float
-		if airborne or n.walking:
+		if airborne or n.walking or training:
 			yaw = n.yaw
 		elif n.still or bench or meadow:
 			yaw = float(_faces.get(n.anchor, 0.0))
@@ -518,7 +553,19 @@ func tick(dt: float) -> void:
 			n.cur_yaw = a.pose.follow_yaw(n.cur_yaw, yaw, dt)
 		else:
 			n.cur_yaw += wrapf(yaw - n.cur_yaw, -PI, PI) * minf(1.0, dt * 8.0)
-		if meadow and n.folds:
+		if a.pose and a.pose.passenger:
+			var ride = a.pose.passenger
+			ride.intent = n.flight.gaze if n.flight else 0.0
+			ride.dip = n.flight.dip if n.flight else 0.0
+			ride.brake = n.flight.stop if n.flight else 0.0
+			a.air_velocity = n.flight.air if n.flight else Vector3.ZERO
+		if airborne and n.flight:
+			var pivot := Broom.SEAT
+			var tilt := Basis(Vector3.RIGHT,n.flight.pitch)*Basis(Vector3.BACK,n.flight.bank)
+			var facing := Basis(Vector3.UP,n.cur_yaw)
+			n.holder.basis = facing*tilt
+			n.holder.global_position += facing*(pivot-tilt*pivot)
+		elif meadow and n.folds:
 			n.holder.basis = n.folds.on_hill(G.sys("world"), n.pos, n.cur_yaw)
 		else:
 			n.holder.rotation = Vector3(0, n.cur_yaw, 0)

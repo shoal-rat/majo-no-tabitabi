@@ -248,9 +248,20 @@ func exists() -> bool:
 	return peek() != null
 
 
+## The draft used a different wardrobe key. Read either field without unlocking a story outfit.
+static func _migrate_outfit(v: Dictionary) -> void:
+	if v.get("outfit") == "nightgown":
+		v["outfit"] = "voile"
+	var story = v.get("story")
+	if story is Dictionary and story.get("ownOutfit") == "nightgown":
+		story["ownOutfit"] = "voile"
+
+
 ## The stored save without loading it (the title screen). null if none / unreadable.
 func peek():
 	var v = _read_json(save_path())
+	if v is Dictionary:
+		_migrate_outfit(v)
 	return v if v is Dictionary else null
 
 
@@ -315,6 +326,7 @@ func import_web(path: String) -> bool:
 	if not (v is Dictionary) or not v.has("quests") and not v.has("flags") and not v.has("player"):
 		push_warning("[save] %s holds no web journey" % path)
 		return false
+	_migrate_outfit(v)
 	state = sanitize_merge(default_state(), v)
 	_world_trial_lake(bool(flags().get("majo_trial_lake", false)))
 	if not disabled:
@@ -384,7 +396,10 @@ func restore_player() -> void:
 	var y := maxf(float(sp.y), gy) if _num(sp.get("y")) else gy
 	if w and w.has_method("settle"):
 		w.settle(Vector3(x, y, z))
-	P.teleport(Vector3(x, y, z), not _num(sp.get("y")))
+	var at := Vector3(x, y, z)
+	if w and w.has_method("clear_room_spawn"):
+		at = w.clear_room_spawn(P, at)
+	P.teleport(at, not _num(sp.get("y")))
 	P.yaw = float(sp.yaw) if _num(sp.get("yaw")) else 0.0
 	var cam = G.sys("camera")
 	if cam:

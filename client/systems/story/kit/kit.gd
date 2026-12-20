@@ -15,6 +15,7 @@ const Kinds = preload("res://systems/story/kit/kinds.gd")
 const Ledger = preload("res://systems/story/kit/ledger.gd")
 const Props = preload("res://systems/story/kit/props.gd")
 const Trail = preload("res://systems/story/kit/trail.gd")
+const Flight = preload("res://systems/story/kit/flight_return.gd")
 const STORY_TIME := "res://systems/story/kit/story_time.gd"
 const BOARD := "res://systems/story/kit/board.gd"
 const COMPANIONS := "res://systems/story/kit/companions.gd"
@@ -41,6 +42,7 @@ var _v = null            # its quest vars
 var _kind := ""
 var _ses := -1
 var _cast_t := -1.0      # clock of a cast waiting to hit (cast_at)
+var _cast_reason := "missed"
 var _offer = null            # a rewind step's own target (craft rewind.offer), withdrawn when the step ends
 var _held = null         # the part on her thread (craft:grab)
 var _line_t := -100.0
@@ -49,6 +51,7 @@ var _lost := false
 var _pts := PackedVector3Array()   # follow_trail / lead: the points, resolved
 var _ls: Dictionary = {}           # listen: {lines, i, t, dur, hold, on, ctx}
 var _trail_next := -1
+var _checkpoint_at := -100.0
 
 
 func _init(story) -> void:
@@ -101,6 +104,21 @@ func _wire() -> void:
 	G.on("prop:toppled", func(p): _on_prop("toppled", p))
 	G.on("player:dismount", func(_p): _listen_interrupt("land"))
 	G.on("kit:bump", _on_bump)
+	G.on("save:collect", _save_flight)
+	G.on("game:start", _load_flight)
+
+
+func _save_flight(_state) -> void:
+	var st = S.current()
+	if st is Dictionary and st.get("flight_lesson",false):
+		Flight.capture(G.sys("player"),S.vars(),st)
+
+
+func _load_flight(data) -> void:
+	var st = S.current()
+	if data is Dictionary and data.get("loaded",false) and st is Dictionary and st.get("flight_lesson",false) \
+			and not G.params.has("at"):
+		Flight.restore(G.sys("player"),S.vars(),st,_points(st))
 
 
 ## A journey (re)starts: nothing of the last one stays up.
@@ -139,7 +157,7 @@ func tick(dt: float) -> void:
 		"cast_at":
 			if _cast_t >= 0.0 and clock - _cast_t > (PROP_WINDOW if _precise_step() else CAST_WINDOW):
 				_cast_t = -1.0
-				_miss("soft" if _precise_step() and last_gust_verdict() == "soft" else "missed")
+				_miss("soft" if _precise_step() and last_gust_verdict() == "soft" else _cast_reason)
 		"follow_trail":
 			_trail_tick()
 		"lead":
@@ -200,6 +218,7 @@ func _end_runtime() -> void:
 	if trail:
 		trail.clear()
 	_trail_next = -1
+	_checkpoint_at = -100.0
 	if not _ls.is_empty():
 		_coach({})
 		_ls = {}
@@ -213,7 +232,7 @@ func _end_runtime() -> void:
 
 ## The quest's vars are shared by all its steps: a kit step's counters belong to the step named in vars.kit_step and
 ## start from nothing when another step takes them over (idempotent: a load or a rebuild keeps them).
-const COUNTERS := ["ok", "hits", "miss", "hinted", "wide", "next", "heard", "bumps", "result"]
+const COUNTERS := ["flight_return", "ok", "hits", "miss", "hinted", "wide", "next", "heard", "bumps", "result"]
 
 
 static func own(st: Dictionary, v) -> void:
@@ -292,6 +311,8 @@ func progress(st: Dictionary, c: Dictionary):
 			var n := int(st.get("times", 1))
 			return [int(v.get("hits", 0)), n] if n > 1 else null
 		"follow_trail", "lead":
+			if st.get("walk_together", false):
+				return null
 			var pts = st.get("points")
 			var n2: int = pts.size() if pts is Array else 0
 			var at := int(v.get("next", 0))
@@ -318,6 +339,8 @@ func targets(st: Dictionary, c: Dictionary) -> Array:
 			var at := int(v.get("next", 0))
 			if at < pts.size():
 				out = [pts[at]]
+			elif st.has("meet_at"):
+				out = [S.anchor(str(st.meet_at))]
 			elif str(st.get("anchor", "")) != "":
 				out = [S.anchor(str(st.anchor))]
 		"listen":
@@ -359,7 +382,9 @@ func _miss(why: String) -> void:
 		if trail and _kind == "follow_trail":
 			_trail_next = -1
 		G.emit("kit:widen", {"step": str(st.id)})
-	if not hinted and _kind != "listen":
+	if st.get("sight",false) and why in ["blocked","aim"]:
+		_coach({"line":G.t("story.kit.cast." + why),"dur":3.4})
+	elif not hinted and _kind != "listen":
 		_line(st, why if _line_id(st, why) != "" else "miss")
 	var Q = G.sys("quests")
 	if Q:
@@ -397,14 +422,14 @@ func _line(st, ev: String) -> void:
 
 
 ## The step succeeded: its `done` line (if any) plays first, then the quest engine's check passes.
-func _succeed(st: Dictionary, v: Dictionary) -> void:
+func _succeed(st: Dictionary, v: Dictionary, shot: Dictionary = {}) -> void:
 	if v.get("ok") or is_same(_finishing, st):
 		return
 	var id := _line_id(st, "done")
 	if id != "" and S.dialogue:
 		_finishing = st
 		var ses: int = S.session
-		await say(id)
+		await say(id, {"insert":shot} if shot else {})
 		if ses != S.session:
 			return
 		_finishing = null
@@ -489,6 +514,48 @@ func _elements(st) -> Array:
 	return e if e is Array else []
 
 
+## A stage can use the same test before releasing a spell to decide
+## whether to animate a small interaction in place of a combat effect.
+func aims_at_mark(element: String, from: Vector3, direction: Vector3, reticle := false) -> bool:
+	return aimed_at_prop(from,direction,reticle) and _right_element(element)
+
+
+## A wand and an over-shoulder camera see a near object along different
+## lines. Only accept the screen ray for a player gesture with no explicit
+## direction, and never reach through a wall or behind the caster.
+func aimed_at_prop(from: Vector3, direction: Vector3, reticle := false) -> bool:
+	if _kind != "cast_at" or _v == null or _v.get("ok") or _precise_step() or not is_same(S.current(), _st):
+		return false
+	var mark := _target_pos(_st)
+	var delta := mark - from
+	if not delta.is_finite() or delta.length() > float(_st.get("range",40.0)) or direction.is_zero_approx():
+		return false
+	if _within_mark(delta,direction.normalized()):
+		return true
+	var cam: Camera3D = G.camera
+	if not reticle or not cam or not _st.get("sight",false):
+		return false
+	var aim := -cam.global_basis.z
+	if delta.dot(aim) < -0.02:
+		return false
+	var eye := cam.global_position
+	var rig = G.sys("camera")
+	if rig and rig.get("lens_offset") is Vector3:
+		eye -= rig.lens_offset
+	var p = G.sys("player")
+	return p != null and _within_mark(mark-eye,aim) and p.ray(eye,mark,true).is_empty()
+
+
+func _right_element(element: String) -> bool:
+	var els := _elements(_st)
+	return els.is_empty() or els.has(element)
+
+
+func _within_mark(delta: Vector3, direction: Vector3) -> bool:
+	var along := delta.dot(direction)
+	return along >= 0.0 and (delta - direction*along).length() <= float(_st.get("r",1.5))*tol(_st,_v)
+
+
 func _on_spell(p) -> void:
 	if not (p is Dictionary) or not _is_her(p.get("caster")):
 		return
@@ -498,7 +565,7 @@ func _on_spell(p) -> void:
 	if _kind == "listen":
 		_listen_interrupt("cast", p.get("pos"))
 		return
-	if _kind != "cast_at" or _v.get("ok"):
+	if _kind != "cast_at" or _v.get("ok") or p.get("failed",false):
 		return
 	var tgt := _target_pos(_st)
 	if tgt == Vector3.INF or not (p.get("pos") is Vector3) or not (p.get("dir") is Vector3):
@@ -508,15 +575,33 @@ func _on_spell(p) -> void:
 	var c := tgt - from
 	if c.length() > float(_st.get("range", 40.0)):
 		return
+	_cast_reason = "missed"
 	if _precise_step():
 		_cast_t = clock   # the prop decides (prop:rattled / prop:toppled)
 		return
-	var els := _elements(_st)
-	if els.is_empty() or els.has(str(p.get("spell", ""))):
-		var along := c.dot(dir)
-		if along >= 0.0 and (c - dir * along).length() <= float(_st.get("r", 1.5)) * tol(_st, _v):
-			_hit()
+	var correct := _right_element(str(p.get("spell","")))
+	if _st.get("sight",false):
+		if p.get("prop_miss",false):
+			_cast_t = -1.0
+			_miss("wrong")
 			return
+		if correct:
+			_cast_reason = "aim"
+	if _st.get("sight", false) and not p.has("prop_shot"):
+		var player = G.sys("player")
+		if player and not player.ray(from, tgt, true).is_empty():
+			_cast_t = -1.0
+			_miss("blocked")
+			return
+		# A homing projectile aimed at another actor has to actually land here.
+		if p.get("tracking", false):
+			_cast_t = clock
+			return
+	# A staged shot was already tested against the uncut gameplay
+	# camera in prop_cast. A targeting bracket never takes this path.
+	if correct and (_within_mark(c,dir) or (_st.get("sight",false) and p.has("prop_shot"))):
+		_hit(p.get("prop_shot", {}))
+		return
 	_cast_t = clock   # a bolt may still land near it (element:applied)
 
 
@@ -557,7 +642,9 @@ func _on_prop(ev: String, p) -> void:
 		_miss(ev)
 
 
-func _hit() -> void:
+func _hit(shot: Dictionary = {}) -> void:
+	if is_same(_finishing,_st):
+		return
 	_cast_t = -1.0
 	var v: Dictionary = _v
 	v["hits"] = int(v.get("hits", 0)) + 1
@@ -565,7 +652,7 @@ func _hit() -> void:
 	if Q:
 		Q.refresh()
 	if int(v.hits) >= int(_st.get("times", 1)):
-		_succeed(_st, v)
+		_succeed(_st, v, shot)
 
 
 # ---- carry_to / tie / rewind (the star thread, knots, 溯光) -------------------------------------------------------------
@@ -716,24 +803,47 @@ func _trail_tick() -> void:
 	var at := int(_v.get("next", 0))
 	var pp: Vector3 = P.pos
 	var reached := at
-	for j in range(at, _pts.size()):
+	var lesson := bool(st.get("flight_lesson",false))
+	var mounted: bool = not lesson or P.on_broom
+	for j in range(at, _pts.size() if mounted else at):
 		var q: Vector3 = _pts[j]
 		var d := pp.distance_to(q) if air else _flat(pp, q)
 		if d <= r and (air or absf(pp.y - q.y) < 3.5):
 			reached = j + 1
 	if reached != at:
+		var prior := at
 		at = reached
 		_v["next"] = at
+		# Durable turns of the lesson or hill path. A shortcut may skip a marker.
+		var milestone: bool = lesson and (at == 1 or at % 4 == 0)
+		if st.get("walk_together", false):
+			milestone = (prior < 4 and at >= 4) or (prior < 8 and at >= 8)
+		if milestone and at < _pts.size() and clock-_checkpoint_at > 3.0:
+			_checkpoint_at = clock
+			S.save()
 		var Q = G.sys("quests")
 		if Q:
 			Q.refresh()
 	if at >= _pts.size():
+		if st.has("meet_at") and companions and companions.arriving(str(st.npc)):
+			return
 		if trail:
 			trail.clear()
 		if st.get("race", false) and _has_npc(st):
 			_race_result(st, _v)
 		_succeed(st, _v)
 		return
+	if lesson and mounted and pp.distance_squared_to(_pts[at]) < 16.0*16.0:
+		# A release here is a deliberate brake. Keeping forward held
+		# still permits a fast pass or a shortcut to a later glint.
+		var turn := at+1 == _pts.size()
+		if not turn and at > 0:
+			var into := (_pts[at]-_pts[at-1]).normalized()
+			var away := (_pts[at+1]-_pts[at]).normalized()
+			turn = into.dot(away) < 0.9
+		var point = st.points[at]
+		if turn or (point is Dictionary and float(point.get("stop",0.0)) > 0.0):
+			P.broom.offer_tight_turn()
 	# lost: too far from the stretch she is on (counted once per excursion)
 	if at > 0:
 		var a: Vector3 = _pts[at - 1]

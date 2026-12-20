@@ -678,6 +678,31 @@ func _race_api() -> void:
 	t.ok(await R.until(func(): return CO.state("fran").done, 4.0), "leader race: reaches the last point (13 m/s)")
 	CO.stop("fran")
 	t.eq(CO.state("fran").mode, "", "leader: stop() lets her go")
+	# At a right-angle bend the distance to the teacher need not
+	# mean the pupil is behind. Walking away on another path still does.
+	var walk: Dictionary = CO._new("fran", "leader", false)
+	walk.pts = PackedVector3Array([Vector3(3,0,0), Vector3(3,0,14)])
+	walk.pos = Vector3.ZERO
+	walk.stops = [0.0, 0.0]
+	walk.speeds = [0.0, 0.0]
+	walk.speed = 1.5
+	walk.pace = 1.5
+	walk.wait = 8.0
+	var pupil := {"pos": Vector3(-11,0,0)}
+	CO._lead(walk, pupil, 0.05)
+	t.ok(walk.waiting and not walk.moving, "a pupil left behind can catch up")
+	pupil.pos = Vector3(17,0,4)
+	CO._lead(walk, pupil, 0.05)
+	t.ok(walk.waiting, "a detour off the path does not summon her through the woods")
+	pupil.pos = Vector3(3,0,11)
+	for j in 35:
+		var prev: Vector3 = walk.pos
+		CO._lead(walk, pupil, 0.05)
+		t.ok(prev.distance_to(walk.pos) <= 0.3, "the last half metre of a turn is walked, too")
+	t.ok(not walk.waiting and walk.i == 1 and walk.running, "around the bend she runs after the pupil")
+	pupil.pos = Vector3(3,0,-12)
+	CO._lead(walk, pupil, 0.05)
+	t.ok(walk.waiting and not walk.moving, "doubling back makes her wait again")
 	# The two outside children used to circle the first turn at 30 Hz.
 	for hz in [20, 30, 60]:
 		for side in [-1.4, 1.4]:
@@ -802,6 +827,14 @@ func _lead() -> void:
 	var d := _flat_d(fp, P.pos) if fp is Vector3 else 99.0
 	t.ok(d > 1.5 and d < 5.0, "follower: on foot fran keeps ~2.5 m behind (%.1f m)" % d)
 	t.ok(cast.get_npc("fran") != null and not cast.get_npc("fran").air, "follower: on foot")
+	# At the final stop a normal gap may leave the follower beyond the radius.
+	var stop: Vector3 = S.anchor("c_kitStone")
+	var sample := {"st": {"anchor": "c_kitStone", "points": ["c_kitL1"], "r": 6.0}, "v": {"next": 1}, "gap": 2.5}
+	var gap: float = CO._foot_gap(sample, stop + Vector3(0, 0, 4))
+	t.ok(gap > 1.2 and gap + 4.0 < 6.0, "last few strides close ranks without overlapping")
+	t.eq(CO._foot_gap(sample, stop + Vector3(0, 0, 8)), 2.5, "walk at the normal distance on approach")
+	sample.v.next = 0
+	t.eq(CO._foot_gap(sample, stop + Vector3(0, 0, 4)), 2.5, "passing the end before the last waypoint keeps the gap")
 	# she walks (small steps) under the awning and on to the stone: fran, on her line, bumps into it. The walk passes
 	# the awning itself from wherever she stands, so her line crosses it whatever moved her since her point.
 	var a: Vector3 = P.pos

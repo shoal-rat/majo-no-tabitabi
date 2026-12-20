@@ -4,12 +4,15 @@ extends RefCounted
 const Breakfast := preload("res://systems/story/client/cottage_breakfast.gd")
 const Glass := preload("res://systems/story/client/cottage_glass.gdshader")
 const U := Vector3.UP
+const PUPIL := Vector3(0, 0, 0.762)
 const CAP := Vector3(0, 0.271, 0)
 const RUN := 1.76
 const FAN := [-2.15, 1.95, -0.61, 0.75, 0.065]
 
 var root: Node3D
 var dishes: MeshInstance3D
+var cups: MeshInstance3D
+var plate := preload("res://systems/story/client/table_action.gd").new()
 var jar: MeshInstance3D
 var lid: MeshInstance3D
 var setting: MeshInstance3D
@@ -23,12 +26,12 @@ func build(table: Node3D, porch: Node3D) -> void:
 	var boards := Breakfast.new()
 	boards.boards()
 	boards.bench(Vector3(0, 0, -0.84), 0.692, false)
-	boards.bench(Vector3(0, 0, 0.762), 1.118, false)
+	boards.bench(PUPIL, 1.118, false)
 	setting = boards.put(table, "Trestles")
 	var body := Breakfast.timber(table, "DiningTable")
 	Breakfast.shape(body, Vector3(0, 0.395, 0), Vector3(1.456, 0.798, 0.818))
 	Breakfast.shape(body, Vector3(0, 0.23, -0.84), Vector3(0.662, 0.465, 0.324))
-	Breakfast.shape(body, Vector3(0, 0.23, 0.762), Vector3(1.11, 0.465, 0.324))
+	Breakfast.shape(body, PUPIL + U * 0.23, Vector3(1.11, 0.465, 0.324))
 	Look.grass_hold(table, Vector3(0.807, 0.032, 1.061))
 	var seat := Breakfast.new()
 	seat.bench(Vector3.ZERO, 1.6, true)
@@ -37,9 +40,21 @@ func build(table: Node3D, porch: Node3D) -> void:
 	Breakfast.shape(bench, Vector3(0, 0.23, 0), Vector3(1.577, 0.465, 0.375))
 	Breakfast.shape(bench, Vector3(0, 0.706, -0.204), Vector3(1.576, 0.486, 0.062))
 	Look.grass_hold(porch, Vector3(0.841, 0.04, 0.309))
+	var pair := Breakfast.new()
+	pair.pair()
+	cups = pair.put(table, "TeaForTwo")
 	var china := Breakfast.new()
 	china.setting()
 	dishes = china.put(table, "YesterdaysBread")
+	plate.place(dishes, Vector3.ZERO)
+
+
+func share(player) -> bool:
+	if not player is PlayerSystem or not is_instance_valid(root):
+		return false
+	var seat := root.to_global(PUPIL + U * 0.064)
+	var gaze := root.global_position - seat
+	return player.stage_seat(seat, atan2(gaze.x, gaze.z))
 
 
 func _make_jar() -> void:
@@ -61,17 +76,29 @@ func _make_jar() -> void:
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func serve(day: String) -> void:
+	if day == "c_e1_day4" and jar:
+		jar.position = Vector3(-0.41, Breakfast.TOP + 0.003, -0.108)
+		dishes.show()
+		cups.show()
+	elif day == "c_e1_day9":
+		dishes.position = plate.SLIDE
+
+
 func stage(id: String) -> void:
+	plate.clear()
 	clock = -1.0
 	var present := id == "c_e1_day4" or id == "c_e1_geckos"
 	if present:
 		_make_jar()
 	if jar:
+		jar.position = U * (Breakfast.TOP + 0.003)
 		jar.visible = present
 		lid.transform = Transform3D(Basis.IDENTITY, CAP)
 	for n in exits:
 		n.visible = false
 	dishes.visible = not present
+	cups.visible = dishes.visible
 
 
 func take() -> void:

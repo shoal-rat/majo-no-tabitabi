@@ -189,6 +189,9 @@ func shelter(root: Node3D) -> void:
 		beam(here+U*1.52, here+U*2.68, 0.085, OAK)
 		beam(here+U*2.08, here+Vector3(0, 2.35, 1.192), 0.057, PINE)
 		beam(here+U*2.68, here+Vector3(0, 2.28, 1.452), 0.078, OAK)
+		# The follow lens can pass below the canvas and catch the diagonal.
+		shape(support, here+U*2.10, Vector3(0.09,1.16,0.09))
+		shape(support, here+Vector3(0,2.215,0.596), Vector3(0.064,0.064,1.223), Vector3(-0.223,0,0))
 	slat(U * 0.162, Vector3(0.94, 0.051, 0.645), PINE)
 	slat(U * 0.622, Vector3(0.996, 0.074, 0.68), OAK)
 	slat(U * 0.694, Vector3(1.094, 0.08, 0.814), LIGHT)
@@ -214,4 +217,5 @@ func shelter(root: Node3D) -> void:
 			a = b
 	slat(Vector3(0, 2.247, 0.791), Vector3(1.798, 0.065, 0.058), UMBER)
 	shape(support, Vector3(0, 0.36, 0), Vector3(1.06, 0.735, 0.799))
+	shape(support, Vector3(0, 2.153, 0.796), Vector3(1.776, 0.227, 0.056))
 	shape(support, Vector3(0, 2.502, 0.016), Vector3(1.771, 0.108, 1.691), Vector3(0.294, 0, 0))

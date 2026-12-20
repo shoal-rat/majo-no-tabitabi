@@ -97,4 +97,8 @@ void fragment() {
 	vec3 edge = mix(dye, shine, clamp(.81 * needle + .57 * rim + .21 * beat,0.,1.));
 	ALBEDO = mix(paper, edge * (1.56 + .75 * beat), line) + vec3(.34,.26,.12) * rim * beat;
 	ALPHA = min(.99, pigment + line) * smoothstep(0., .051, t) * (1.0 - smoothstep(.989,1.016,r));
+	if (progress > 1.0) {
+		float ahead = (UV.y + 1.0 - progress) * lane;
+		ALPHA *= .68 * smoothstep(-.24, .38, ahead);
+	}
 }

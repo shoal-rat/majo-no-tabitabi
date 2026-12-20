@@ -45,6 +45,31 @@ func _ticks(t, n: int) -> void:
 		await t.physics_frame
 
 
+func _stage(t, origin: Vector3) -> void:
+	var a := Actor.create("char_fran", "res://assets/web/models/journey/fran.glb")
+	t.root.add_child(a)
+	a.position = origin + Vector3.RIGHT * 3.0
+	var prop := a.stage_prop()
+	var motion = a.pose.stage_wand
+	await _ticks(t, 3)
+	t.ok(not prop.visible and motion.grip == 0.0, "an idle teacher keeps her hands open")
+	a.play("cast_wind", {"layer": "upper", "restart": true})
+	await _ticks(t, 12)
+	t.ok(prop.visible and motion.grip > 0.98 and a.pose._holding(0), "the spell clip draws the teacher's wand in her right palm")
+	t.ok(not a.pose._fingers.is_empty() and not a.pose._holding(1), "only her casting hand closes")
+	a.stop("upper", 0.05)
+	await _ticks(t, 26)
+	t.ok(not prop.visible and motion.grip == 0.0, "the teacher can speak with free hands again")
+	motion.duelling = true
+	await _ticks(t, 12)
+	t.ok(prop.visible and motion.grip > 0.98, "the trainer keeps her grip while waiting for the counter")
+	a.play("sit")
+	await _ticks(t, 2)
+	t.ok(not prop.visible and motion.grip == 0.0, "sitting always releases the prop")
+	a.queue_free()
+	await _ticks(t, 2)
+
+
 func run(t) -> void:
 	await t.boot()
 	var g = t.root.get_node("G")
@@ -158,6 +183,7 @@ func run(t) -> void:
 	t.ok(_samples > 100 and _lit > 32 and not _bad, "the light, grip, held line and cloth capsule follow the changing length")
 	t.ok(_clear > 0.07 and _clear < INF, "left finger joints stay away from the wand throughout the sequence")
 	_pose.modification_processed.disconnect(_sample)
+	await _stage(t, origin)
 	input.sim_release_all()
 	s.clear()
 	state.spells = old_spells

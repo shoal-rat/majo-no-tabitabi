@@ -5,6 +5,8 @@ const Route := preload("res://tests/story/route.gd")
 const Stage := preload("res://systems/story/client/ep1_stage.gd")
 const Chapter := "apprentice"
 var _pending := false
+var _seat_samples := 0
+var _seat_bottom := INF
 var _tests := 0
 var _cuts := 0
 var _wrist := 0.0
@@ -42,6 +44,7 @@ func run(t) -> void:
 	r.ok(_wrist > 0.656, "a resting wrist clears the pleats (%.3f m)" % _wrist)
 	r.ok(_tests > 1000 and not _pending, "sample the visible lap and the underside")
 	r.eq(_cuts, 0, "no sample cuts the wood or the ground")
+	await _pupil(r, e, meal, table)
 	await r.place(seat + Vector3(-0.74, 0, -0.48))
 	await r.f(31)
 	r.ok(absf(n.cur_yaw) < 0.05 and n.sep.is_zero_approx(), "still seated from her left")
@@ -57,11 +60,76 @@ func run(t) -> void:
 	await r.f(42)
 	r.ok(meal.dishes.visible and not meal.jar.visible, "the jar yields to breakfast")
 	r.ok(n.actor.pose.seated_lap > 0.98 and n.folds._pieces.size() == 5, "keys are reused")
+	r.ok(meal.share(r.P), "seated for the ninth morning")
+	meal.serve("c_e1_day9")
+	r.ok(meal.dishes.position.z > 0.15 and meal.plate.start(r.P.actor, "slide"), "reach for the plate")
+	await r.f(31)
+	r.ok(meal.dishes.position.z < 0.15 and meal.plate.time > 0.0, "the plate travels along the linen")
+	r.ok(meal.cups.position == Vector3.ZERO, "the cups stay with their owners")
+	await r.f(55)
+	r.ok(meal.dishes.position.z < -0.15 and r.P.actor.reach.R == null, "release the bread across the table")
+	r.P.stage_seat()
 	r.Q.debug_skip_to(Chapter, "c_e1_drill")
 	await r.f(55)
 	r.ok(n.actor == null or n.folds == null or n.folds._amount.is_zero_approx(), "original skin after rising")
 	_coach = null
 	r.inp.sim_release_all()
+
+
+## Walk in behind the teacher, as one does when returning from the
+## woodpile. Neither the dialogue camera nor attention may use that
+## off-stage approach once the calendar cuts to breakfast.
+func _pupil(r, e, meal, table: Vector3) -> void:
+	var p = r.P
+	var approach: Vector3 = p.pos
+	var heading: float = p.yaw
+	r.ok(meal.share(p), "the apprentice uses her live sitting clip")
+	await r.f(13)
+	var mark := table + Vector3(0, 0, 0.762)
+	r.ok(p.talk_mark().slide(Vector3.UP).distance_to(mark.slide(Vector3.UP)) < 0.01, "on the opposite bench")
+	r.ok(p.visual_pos == p.talk_mark() and p._visual.basis.z.dot(Vector3.FORWARD) > 0.99, "looks across the table")
+	r.ok(p.actor.current == "sit" and p.actor.pose.seated_lap > 0.99, "lower body and hands agree")
+	r.ok(p.pos.distance_to(approach) < 0.005 and is_equal_approx(p.yaw, heading), "the save stays on the path")
+	p.actor.skeleton.skeleton_updated.connect(_sample_folds.bind(p, mark), CONNECT_ONE_SHOT)
+	await r.f(2)
+	r.ok(_seat_samples > 320, "both pleated layers and embroidered binding are sampled")
+	r.ok(_seat_bottom >= 0.466 and _seat_bottom < 0.49, "on top of the planks (%.4f m)" % _seat_bottom)
+	r.ok(p.actor.bone_pos("head").y - table.y < 1.18, "seated head height")
+	p.stage_seat()
+	r.ok(p.actor.current != "sit" and p.actor.pose.seated_lap == 0.0, "standing hands on exit")
+	r.ok(p.talk_mark() == p.pos and p.visual_pos == p.pos, "return to the approach")
+	r.ok(meal.share(p), "a new conversation can sit again")
+	e.abort()
+	r.ok(p.talk_mark() == p.pos and p.actor.pose.seated_lap == 0.0, "interrupting the scene frees the rig")
+	p.stage_seat()
+	r.ok(meal.share(p), "ready after re-entry")
+	p.teleport(approach)
+	r.ok(p.talk_mark() == p.pos and p.actor.current != "sit", "no stale seat after a load")
+
+
+func _sample_folds(p, seat: Vector3) -> void:
+	var sk: Skeleton3D = p.actor.skeleton
+	var local := Transform3D(Basis.IDENTITY, -seat) * sk.global_transform
+	for node: MeshInstance3D in p.actor._seat_panels:
+		var jobs: Array[Transform3D] = []
+		var skin := node.skin
+		for i in skin.get_bind_count():
+			var name := skin.get_bind_name(i)
+			var bone := sk.find_bone(name) if name != "" else skin.get_bind_bone(i)
+			jobs.append(local * sk.get_bone_global_pose(bone) * skin.get_bind_pose(i) if bone >= 0 else Transform3D.IDENTITY)
+		for s in node.mesh.get_surface_count():
+			var a := node.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var stride := b.size() / v.size()
+			for i in v.size():
+				var point := Vector3.ZERO
+				for j in range(i * stride, (i + 1) * stride):
+					point += (jobs[b[j]] * v[i]) * w[j]
+				if absf(point.z) < 0.17 and point.y < 0.56:
+					_seat_samples += 1
+					_seat_bottom = minf(_seat_bottom, point.y)
 
 
 func _sample() -> void:

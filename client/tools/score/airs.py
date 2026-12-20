@@ -525,30 +525,99 @@ def battle():
 
 
 def duel():
-    # Teacher and apprentice trade two-bar questions. The lesson from the cabin returns in diminution.
-    s = Piece("duel", 132, 6, 0.2, 1.92, -18.7, "duel_hot", 4)
-    v = "Em G/D C9 B7 Am Em/B C9 B7"
-    s.movement(v + " G9 D/F# Em G/D C9 Am B7 Em Am D7 G Em F9 C/E Bs B7 " + v + " Am D7 Bm Em C9 B7 Em Bs")
-    s.figure(0, 40, "bass", "0..1.2 0.1..2 0..1.2 0..121", 0.73, 1.45)
-    s.figure(0, 40, "pizz", ".34.32 ..4.23 .24.3. .43.24", 0.49, 1.0)
-    s.rhythm(0, 40, "leaf", "7.253. 7.3524", 0.35)
-    s.line(0, "reed", "B, E G B2 A|G2 D B,3||.3 F# G A|A G E C2 D|E2 B, G,3", 0.88)
-    s.line(2, "piano", "C E G c2 B|F#2 D# B,3|||A, C E G A c|B D# F# B,2", 0.94)
-    s.line(8, "whistle", "D G A B d B|A2 F# D2 E|G2 F# E B,2|D3 . G A|c3 B A G|E C A, C E G|F#2 D# A F# D#|E3", 0.76)
-    s.line(16, "flute", "A3 c B G|F#2 A d2 c|B2 d G2 B|e3 d B G|A2 G F E D|C3 E G c|B A G F#2 E|D#3", 0.82)
-    s.bow(16, 8, 0.34, upper=False)
-    s.line(24, "piano", "E G B e2 d|B2 G D3|.3 E F# G|A2 F# D#2 B,|C E A c2 B|G2 B E3|.3 E G A|B2 A F# D# B,", 0.91)
-    s.line(26, "reed", "G E D C2 B,|D#2 F# B,3|||C2 D E G A|F#3", 0.75)
-    s.line(32, "vln", "A3 G E C|D3 A2 F#|B3 F# D2|E4 . B,|C2 D E G A|F#3 D# F# A|G3 E3|B,4", 0.94)
-    s.figure(0, 40, "bow", "23243. 23.432 342.32 2.3423", 0.51, 0.81, 1)
-    s.rhythm(0, 40, "drum", "9..6.. 9....4 9..6.. 9.46.4", 0.67, 1)
-    s.rhythm(0, 40, "tamb", "...7.. .3.6.3", 0.44, 1)
-    s.figure(0, 40, "piano", "0.12.3 01.2.3", 0.54, 1.9, 1)
-    s.bow(8, 8, 0.43, 1)
-    s.line(16, "oboe", "E3 C3|D3 F#3|G3 B3|B4|F4|G3 E3|F#4|B,3", 0.6, layer=1)
-    s.bow(24, 16, 0.4, 1)
-    for i in [8, 16, 24, 32]:
-        s.lift(i, 0.38, 1)
+    # A lesson remembered at speed. The first sixteen pitches are the
+    # porch song, contracted into four bars of six. Let the student
+    # finish her own phrase before the teacher starts another.
+    s = Piece("duel", 132, 6, 0.235, 2.24, -18.7, "duel_hot", 4.7)
+    lesson = "Em D/F# Em/B C6 Am G/B C9 B7"
+    answer = "G9 D/F# Em G/D C9 G/B Am D7"
+    s.movement(lesson)
+    s.movement(answer)
+    s.movement("G D/F# Em C9 Am Em/B Bs B7", beats=(6, 6, 5, 7))
+    s.movement("C9 G/B Am Em/B F9 C/E Bs B7")
+    s.movement(lesson)
+    s.movement(answer)
+    s.movement("C9 D7 G9 Em Am B7 Em Bs")
+
+    porch = "B, E G2 F# E|D2 B, F#,2 .|G, B, E2 D .|C2 B, A, G,2"
+    leap = "G2 d e2 d|c A F# D2 E|G2 B d e B|A2 G D3"
+    # Light feet on the first beat and a turning figure on the fourth.
+    # On a low-volume phone the melody still carries the metre alone.
+    for i in [0, 32]:
+        s.figure(i, 8, "bass", "0..1.. 0...1. 0..1.2 0.....", 0.57, 1.56)
+        s.figure(i, 8, "pizz", "..2.3. .34.2. ..4.32 .43...", 0.45, 0.89)
+        s.rhythm(i, 6, "leaf", "5..2.. ...4.. 5..24. ......", 0.225)
+        s.roll(i + 6, 1, "harp", 0.48, pattern=(1, 3, 4, 5))
+    s.line(0, "reed", porch, 0.99)
+    s.line(1, "piano", ".3 A D F#|B2~|||.3 G B d|e2 d B2 G|E2 D C2 B,|D#2 F# A2 B", 0.85)
+    s.line(4, "flute", "A2 c B2 A|G3 .2 B,|C E G A G E|F#3", 0.91)
+    s.line(7, "vc", ".3 B, D# F#", 0.66)
+
+    # Across the clearing. An opening fifth, two turns and a short answer
+    # from the other side. The two appearances trade solo and descant.
+    for i in [8, 40]:
+        s.figure(i, 8, "bass", "0..1.2 0..1.. 0..1.. 0...1.", 0.61, 1.63)
+        s.figure(i, 8, "harp", "1.234. ..2.43 1..234 ..3..4", 0.52, 1.96)
+        s.line(i, "flute" if i == 8 else "vln", leap, 1.01)
+        s.line(i + 4, "reed" if i == 8 else "flute",
+               "E G c2 B A|G2 D B, G, B,|C2 E A2 G|F#3 . D E", 0.97)
+        s.line(i + 3, "vibe", ".3 B~ d~ G~|E3~", 0.46, 1)
+        s.line(i + 6, "bow", ".2 E C A,2|D2 . F#~ A~ .", 0.43)
+    s.line(9, "vc", "D3 . D F#|G2 B E3|D4|.3 C E G|D2 B, G,3|A,4|D3", 0.54, -1)
+
+    # One short step, one long: 5+7 eighths in place of two sixes.
+    # The woodwind leaves off just before the piano can catch it.
+    s.figure(16, 8, "pizz", "0..2.3 1..4.. 0..13 0.3.4..", 0.54, 1.14)
+    s.line(16, "whistle", "G3 B d B|A2 F# D3|E G B2 A|G3 .4|.3 E G A|B2 G E3|F#2 E B,2", 0.85)
+    s.line(17, "piano", ".3 D E F#|G2 .2 B|c2 G E2 D C|E3 A2 G|.3 B, D E|F#2 A E2|D#3 . B, D# F#", 0.96)
+    s.line(18, "vc", "E,3 G,2|C,4 . G,2|A,3 C E2|B,4|B,,3 F#,2|B,,4", 0.71)
+    s.roll(22, 1, "harp", 0.53, pattern=(1, 4, 5))
+
+    # A breath where the little knocks used to fall. A low solo over a
+    # suspended dominant, high keys answering across the stereo field.
+    s.bow(24, 4, 0.39, upper=False)
+    s.line(24, "vln", "G3 e2 d|B2 d G3|A3 c B G|B4|A2 G F E2|G3 E2 D|B,2 E F#2 E|D#3 .2 B,", 0.97)
+    s.line(25, "key", ".4 B, D|E2 G A2 .|.3 G B e|c4 . A|G2~|.3 E A B|F#3 D#2 B,", 0.74, 1)
+    s.figure(24, 8, "harp", "0..13. 0..234 0..1.. 0..2.3", 0.53, 2.75)
+    s.line(28, "vc", "F,2 C F2 E|E3 G,2 C|B,5|B,,3", 0.64)
+
+    s.line(32, "piano", porch, 0.98, 1)
+    s.line(32, "reed", ".3 B, E G|F#3 D2 B,|E3 G2 E|.3 C2 D|E2 A c2 B|G2 D B,3|C E G B2 A|F#3 . D# F#", 0.79)
+    s.line(36, "vln", "A2 G E3|D3 .2 D|E3 G2 E|D#2 F# B3", 0.89)
+    s.line(40, "reed", "B,3 D2 G|F#2 D A,2 D|E3 B,2 G,|B,4|C3 E2 G|D3 B,3|A,3 C2 E|D3", 0.64)
+    s.line(48, "flute", "c3 B A G|F#2 A d2 c|B2 G d3|e3 . B G|A2 c B A G|F#3 D# F# A|G3", 0.97)
+    s.line(49, "piano", ".4 D F#|G2 B d B G|.3 E G B|c3 A2 G|F#2 D# B,2 D#|E G B e2 d|B3", 0.81)
+    s.line(54, "reed", ".3 B, E G|F#2 E B,2 .", 0.83)
+    s.figure(48, 7, "bass", "0..1.. 0..12. 0.1.2. 0..1..", 0.56, 1.5)
+    s.figure(48, 8, "pizz", ".4.3.2 .4.3.2 .43.2. .4....", 0.47, 1.08)
+    s.roll(55, 1, "harp", 0.4, pattern=(0, 2, 4), after=0.16)
+
+    # Broom and wolf. The second player enters at any beat of the first,
+    # so the lines stay independent, with no doubled tutti attacks.
+    for i in [0, 32]:
+        s.figure(i, 8, "bow", "..3.4. .2.4.3 ..324. 2.4.32", 0.48, 0.825, 1)
+        s.rhythm(i, 8, "drum", "7..4.. 8..... 7..5.. .3.6.4", 0.59, 1)
+        s.line(i, "vc", "E,3 B, G, E,|F#,2 A, D3|B,2 E G2 E|C2 A, E,3|A,2 C E3|D2 B, G,3|C2 E G3|F#2 . B,3", 0.66, layer=1)
+        s.line(i + 4, "vln", "C3 E2 A|D3 G3|E2 G2 A2|B3", 0.62, layer=1)
+    for i in [8, 40]:
+        s.lift(i, 0.36 if i == 8 else 0.49, 1)
+        s.figure(i, 8, "low", "01..2. 0..1.2 0..1.2 0..2..", 0.65, 0.92, 1)
+        s.rhythm(i, 8, "drum", "9..6.. 8.3..4 9..7.. 8..4.5", 0.61, 1)
+        s.rhythm(i, 7, "tamb", "...6.. ..3... ...5.2 ......", 0.34, 1)
+        s.line(i, "horn", "D3 B,3|D3 A,3|B,4|D3|C3 E3|G3 D3|C2 E F#2 G|A3", 0.59, layer=1)
+        s.line(i + 2, "bow", ". E G B G E|. D G B G D|. E G c G E|. D G B G D|C2 E G2 E|F#2 A d2", 0.52, layer=1)
+    s.rhythm(16, 8, "skin", "9..42. 7..6.3 7..4. 8..5.23", 0.74, 1)
+    s.figure(16, 8, "bow", "2..34. ..2.32 .234. .23.432", 0.53, 0.96, 1)
+    s.line(16, "horn", "D3 G2 D|A,2 D F#3|E3 B,2|C4|A,3 C2 A,|B,3 G,2 .|B,3 E2|F#3 D#2 .", 0.59, layer=1)
+    s.line(24, "oboe", ".3 G E G|D4|.2 E C2 E|D4|C3 A,2 C|E3 G,3|F#5|B,2", 0.53, layer=1)
+    s.bow(24, 8, 0.44, 1)
+    s.rhythm(30, 2, "skin", "...453 9.3457", 0.63, 1)
+    s.lift(32, 0.34, 1)
+    s.bow(40, 15, 0.45, 1)
+    s.lift(48, 0.46, 1)
+    s.rhythm(48, 7, "drum", "9.6.7. 7.6.5. 8..6.. 9....3", 0.69, 1)
+    s.figure(48, 6, "bow", ".23.4. .24.32 .324.3 2..43.", 0.62, 0.84, 1)
+    s.line(48, "horn", "E3 G2 A|A3 F#2 D|G4|B3|E3 C2 E|F#2 B,3|E4 . .", 0.68, layer=1)
     return s
 
 

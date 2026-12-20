@@ -33,6 +33,10 @@ var time := 0.0
 var time_bubbles: Array = []
 var timers: Array = []
 ## where she aims: {point, dir, target (a foe / reactor under the crosshair or locked), body} — mirrored to player.aim
+## Optional precision prop for a live wind exercise. One query on release.
+var wind_focus := Callable()
+## An active stage can handle an aimed release at a specific prop.
+var prop_cast := Callable()
 var aim := {"point": Vector3.ZERO, "dir": Vector3(0, 0, 1), "target": null, "body": null}
 ## the spell rows the ui reads: {id, element, art, name, desc, small, big, small_desc, big_desc, level, cost {small, big,
 ## per_sec}, cd {small, big}, damage {small, big}, color, icon}
@@ -324,7 +328,7 @@ func _smear_start(ev) -> void:
 	if not (ev is Dictionary) or ev.get("team", "") != "player":
 		return
 	var c = ev.get("caster")
-	if not (c is String and c == "player") and c != G.sys("player"):
+	if not (c is String and c == "player") and not is_same(c,G.sys("player")):
 		return
 	var id := str(ev.get("spell", ""))
 	if id in SMEAR_SKIP and str(ev.get("form", "")) != "big":
@@ -643,6 +647,11 @@ func cast(id: String, form := "small", o: Dictionary = {}) -> Dictionary:
 		dir = caster.dir
 	elif caster is Object and caster.get("yaw") != null:
 		dir = Vector3(sin(float(caster.yaw)), 0, cos(float(caster.yaw)))
+	# Unavailable aim points can be represented by an infinite vector.
+	# Reject those before normalization or dispatch to combat, FX and story.
+	if not dir.is_finite() or (o.get("origin") is Vector3 and not o.origin.is_finite()) or (
+			o.get("point") is Vector3 and not o.point.is_finite()):
+		return {"failed":true, "spell":id, "form":form, "caster":caster, "team":team, "stop":func(): pass}
 	if dir.length_squared() < 1e-6:
 		dir = Vector3(0, 0, 1)
 	dir = dir.normalized()
@@ -682,7 +691,12 @@ func cast(id: String, form := "small", o: Dictionary = {}) -> Dictionary:
 	var c := {"S": self, "id": id, "form": form, "caster": caster, "team": team, "origin": origin, "dir": dir, "point": point,
 		"target": target, "power": float(o.get("power", 1.0)), "caster_pos": cp, "duration": o.get("duration"), "strength": o.get("strength"),
 		"exclude_body": excl}
-	var res: Dictionary = forms.cast(c)
+	var res: Dictionary = {}
+	if is_p and team == "player" and target == null and prop_cast.is_valid():
+		c["reticle"] = o.get("gesture",false) and not o.has("dir") and not o.has("origin")
+		res = prop_cast.call(c)
+	if res.is_empty():
+		res = forms.cast(c)
 	var pj = res.get("projectile") if is_p else null
 	var P2 = G.sys("player")
 	if pj != null and pj.alive and P2 and P2.on_broom and (pj.gravity == 0.0 or pj.target != null):
@@ -697,7 +711,14 @@ func cast(id: String, form := "small", o: Dictionary = {}) -> Dictionary:
 		res.stop = func(): pass
 	if is_p and o.get("gesture", false) and not res.get("failed", false):
 		_cue("release", id, form, dir)
-	G.emit("spell:cast", {"caster": caster, "spell": id, "form": form, "pos": origin, "dir": dir, "team": team, "failed": res.get("failed", false)})
+	var event := {"caster": caster, "spell": id, "form": form, "pos": origin, "dir": dir, "team": team, "failed": res.get("failed", false)}
+	if res.has("prop_shot"):
+		event.prop_shot = res.prop_shot
+	elif res.get("prop_miss",false):
+		event.prop_miss = true
+	elif target != null:
+		event.tracking = true
+	G.emit("spell:cast", event)
 	return res
 
 
@@ -816,7 +837,14 @@ func try_cast(id: String, form := "small", silent := false):
 
 
 func _fire(id: String, form: String, cost: float) -> Dictionary:
-	var h := cast(id, form, {"caster": "player", "team": "player", "gesture": true})
+	var opts := {"caster": "player", "team": "player", "gesture": true}
+	if id == "wind" and form == "small" and wind_focus.is_valid() and aim.target == null:
+		var hand := hand_pos()
+		var dir: Vector3 = wind_focus.call(hand, aim.dir)
+		if dir.length_squared() > 0.99:
+			opts.origin = hand
+			opts.dir = dir
+	var h := cast(id, form, opts)
 	if h.get("failed", false):
 		_cue("denied", id, form)
 		var P = G.sys("player")
@@ -1451,6 +1479,8 @@ func _exit_tree() -> void:
 
 ## every live spell effect gone (projectiles, beams, pillars, bubbles, cranes, guards)
 func clear() -> void:
+	wind_focus = Callable()
+	prop_cast = Callable()
 	_clear_input()
 	_charm_t = 0.0
 	proj.clear()

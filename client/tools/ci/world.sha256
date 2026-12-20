@@ -1,4 +1,4 @@
-# assets/world baked from web 079f11a9510aed86a27959d6aa3ec56e05c89452 by tools/bake at this commit: 594 files, aggregate df82a71e88bf985f97c1e5618fc393a06a0d634e6cce32cf9eae7188b495332f.
+# assets/world baked from web 079f11a9510aed86a27959d6aa3ec56e05c89452 by tools/bake at this commit: 594 files, aggregate 778cbef0ced5d4bf2231199da475859689882bdb28bb9c4b6e8c9dcf8b2af8a3.
 # Written by tools/ci/world-check.sh --record; CI compares every fresh bake with it (docs/systems/ci.md).
 web=079f11a9510aed86a27959d6aa3ec56e05c89452
 effe7fc5ac3920e75b3216d5766793abec8b3083b135203bd3c8ad69ce3557fd  ./anchors.json
@@ -234,7 +234,7 @@ fc943e87f17488ebb541117c7166b2a530220fa721d6911d3c647dd043e04c97  ./colliders/9_
 821633acbe31512ea4c998d9aae516151be3a957f0c054239f76d71911ee7f56  ./contacts/0_7.bin
 0629be3bc1f9fed3efc75660968c28fdb984010c6786c71beacffe4e65ea0ea4  ./contacts/0_8.bin
 3b6ff8dbacd104782323a2bb81fadb002fdebbd87a00bc5aefc326645e7c44d7  ./contacts/18_10.bin
-882efb1b85202351ad37f8a1b33365097be73b4772cb5e77183dd0693ed4e821  ./contacts/18_9.bin
+0dec638f91fae5c1c7c6119f297d70bc7c7a08b029bd0a6f0839f74c6b8a631a  ./contacts/18_9.bin
 8a84b4be4ee3d4828fed162e6c155b8b55dc9e2d9005d1a2c89ef256e3bb4fc2  ./contacts/1_7.bin
 566ccfd42005c4eb8d45e0c1702ed1089e7a08448fa68e46de6ff30630027696  ./contacts/1_8.bin
 04d30ea257d61d86c0d1329674ea81667273b2dadc75147484f9b5fc939ce9ca  ./contacts/2_7.bin
@@ -262,7 +262,7 @@ f2d037fccb58416fe4456b79224f8e46439cbe5061ee69deb3fac6abdb306bae  ./flooded/coll
 82be2e4e2577ef19c4a05ca2379efcb6933c513730ec9ab00f16fe4c75e6c1cd  ./flooded/colliders/18_8.json
 597946da10c32127008de484ef0f466f49f106111b96941f72f7a64e4196f1b4  ./flooded/colliders/18_9.json
 3b6ff8dbacd104782323a2bb81fadb002fdebbd87a00bc5aefc326645e7c44d7  ./flooded/contacts/18_10.bin
-882efb1b85202351ad37f8a1b33365097be73b4772cb5e77183dd0693ed4e821  ./flooded/contacts/18_9.bin
+0dec638f91fae5c1c7c6119f297d70bc7c7a08b029bd0a6f0839f74c6b8a631a  ./flooded/contacts/18_9.bin
 4d9d51c85621ef247877a2d66381a037592da7fc8e022fe2089dc68b3bbd1c39  ./flooded/flooded.json
 391a850435aba5cd955c78ab2787a7e2bfe5ec15ce7cfb23d74e77527b374ab5  ./flooded/height_patch_f32.bin
 077b17917082aec7968a1d3c0c8af8e9fa15773f328ca59cf5d240992135ea3b  ./flooded/instances/15_10.bin

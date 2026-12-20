@@ -139,6 +139,46 @@ func _mantle(t, tag: String, edge: Array, collar: Array) -> void:
 	t.ok(matching == 260, tag + " two fitted bands " + str(matching))
 
 
+## A seated speaker keeps her body side-on (up to 60 degrees at
+## the upper chest). Skin the front curls in the frame of the face
+## and ray-test the two irises, nose and lips after that turn.
+func _listen(t, part: MeshInstance3D, a: Array) -> void:
+	var sk := part.get_parent() as Skeleton3D
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var socket := sk.get_bone_global_rest(sk.find_bone("J_Bip_C_Head")).origin
+	var probes := [Vector3(-0.032,1.394,0.075),Vector3(0.032,1.394,0.075),
+		Vector3(0,1.344,0.072),Vector3(0,1.373,0.092)]
+	var contacts := 0
+	for yaw: float in [-0.71,0.0,0.73,1.04]:
+		var points := v.duplicate()
+		var joints: Array[Transform3D] = []
+		for i in part.skin.get_bind_count():
+			var joint := part.skin.get_bind_name(i)
+			if joint == &"":
+				joint = sk.get_bone_name(part.skin.get_bind_bone(i))
+			var angle := yaw if joint == &"J_Bip_C_UpperChest" else (0.33*yaw if joint == &"J_Bip_C_Neck" else 0.0)
+			var turn := Basis(Vector3.UP,angle)
+			joints.append(Transform3D(turn,socket - turn * socket))
+		for i in v.size():
+			var q := Vector3.ZERO
+			for c in range(i*4,i*4+4):
+				q += (joints[b[c]] * v[i]) * w[c]
+			points[i] = q
+		for i in range(0,ix.size(),3):
+			var x := points[ix[i]]
+			var y := points[ix[i+1]]
+			var z := points[ix[i+2]]
+			if maxf(x.y,maxf(y.y,z.y)) < 1.31 or maxf(x.z,maxf(y.z,z.z)) < 0.065:
+				continue
+			for p: Vector3 in probes:
+				if Geometry3D.segment_intersects_triangle(p,p + Vector3.BACK*0.3,x,y,z)!=null:
+					contacts += 1
+	t.eq(contacts,0,str(part.name) + " leaves her eyes and mouth visible as she turns")
+
+
 func _fitting(t, tag: String, root: Node3D) -> void:
 	var pieces := {}
 	var role := "exam" if tag == "exam_witch" else tag
@@ -148,6 +188,8 @@ func _fitting(t, tag: String, root: Node3D) -> void:
 		t.ok(_skin_ok(node, a), tag + " normalized finite " + part)
 		pieces[part] = a
 		if part.begins_with("hair"):
+			if tag == "fran":
+				_listen(t, node, a)
 			var r := 0.0
 			for q: Vector3 in a[Mesh.ARRAY_VERTEX]:
 				if q.y >= 1.508:

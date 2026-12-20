@@ -1,5 +1,65 @@
 # Story: quests, dialogue, cast, scenes, spar, onboarding
 
+### The final gust
+
+The lift target has a clover bed at the original sensor. The swarm spirals
+to the animated brim. The teacher holds her height until the answer ends,
+even if the reader pauses on the first line. Within 3.6 seconds of the
+prompt a wave gets a reply 0.34 seconds later. Otherwise the teacher calls
+on her own. Both paths lead to the same turn and 5.86 second departure.
+The camera yields to movement. Dialogue clicks belong to the reader.
+
+`glade_goodbye.gd` uses the real pupil and NPC throughout. It reuses the
+clasp reach for a look down at the pin without granting another one.
+A cancelled flight returns false to the scene and releases the player's
+gaze. The beat adds no save fields. `test_glade_farewell.gd` covers late
+input, reading, a missed wave, camera takeover and starting over in flight.
+
+### The trial in the clearing
+
+The sound and spark come from the common palm target of `trial_clap.gd`. The
+brief glance can yield to movement. Its pose never owns the input lock.
+`scenes.gd` drives both the quill in `trial_gust.gd` and the ground dial from
+the same time remaining. Leaving the arena clears the pair and restores the
+objective marker. Returning starts a fresh windup with the previous tally.
+
+The 1.72 m rim is inclusive. A pupil beyond it is clear. Inside, a raised
+barrier or an active dodge also earns one success (test even a dodge too late
+to leave the disc). Stationary hits still advance the story's fallback.
+Use the normal combat feedback for a guard, parry or dodge, without spawning
+an enemy or incrementing a kill count.
+
+The clearing scene uses the existing seven second window to catch the ice
+butterfly. Movement stands the pupil up immediately. The ice may also melt
+untouched. The grass crown follows the original 2.6 s throw and 1.6 m dodge
+rule. Only the original crown result is persisted. Each interaction replaces
+the destination pin with its current instruction. The ice lands on a live
+palm. Two separate scooping arcs animate the teacher's demonstration and
+end when the player advances. Mesh wings hinge at the thorax. Blades and
+flowers are woven through the wreath. Neither prop needs a sprite atlas.
+
+`clearing_pair.gd` measures a kneel beside the pupil, allowing the two
+actors inside the usual separation distance only until the response. A
+steep drop or a missing actor falls back to ordinary dialogue. The physical
+player stays on her own mark. The ground skirt uses two live knee angles,
+with a separate ankle correction from the breakfast pose. `test_clearing.gd`
+checks the final cloth above both knees, the quiet route, a cancelled reach
+and the return to ordinary animation. The full route catches and dodges.
+
+### Charcoal on the fallen birch
+
+The four marks face both sides of the timber. A small wind released within 48 cm of
+a visible branch solves the ray from the casting hand to that point. Both the lens
+and the hand must have a clear path. Bare green branches use the same test. The
+ordinary reach (2.5–10 m), splintering at close range and aid after repeated
+misses are unchanged. The sideways glance at the treeline yields to input.
+
+`apprentice.vars.charcoalBoughs` is a four-bit mask in left-to-right branch order
+(local +X). Only the four marked twigs can be saved. Continuing mid-lesson
+reconstructs the fallen transforms from the two terrain samples under each
+twig, then arms the lesson at the last casting position. In older saves an
+unstarted lesson is empty and a finished one has all four marks down.
+
 ### The glass jar on day four
 
 Taking the jar starts a continuous scene. The table pin disappears. On the first page of the journal the
@@ -73,6 +133,10 @@ the entire group. `tests/test_butterfly_trail.gd` covers the initial bearing, th
 and cancellation before meeting the teacher.
 
 ### The loose leaf
+
+After supper the compass leads around either end of the house. The garden scene and
+its optional memories need an approach from outside. Packing later uses the indoor
+bookshelf, so the two interactions cannot pull the player through the same wall.
 
 At the back window, face the books from the middle or step to either shutter for an optional memory.
 The page turns broadside over the yard. Its gold trail, objective and directional hint follow the same

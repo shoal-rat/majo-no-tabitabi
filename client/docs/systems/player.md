@@ -18,6 +18,16 @@ Same numbers as the web; Godot's AnimationTree does the blending.
 Helpers (no system row): `systems/player/{stamina,climb,broom,wardrobe,props,arena,strip}.gd`,
 `actors/{actor,actor_pose,clip_lib}.gd`.
 
+### Cotton nightdress
+
+The shared `voile` choice opens with `majo_finished`. The wardrobe uses five paintings across the desktop and a
+horizontal strip on touch. A tap equips on release. Dragging leaves the selected outfit in place.
+`systems/save/save.gd` reads the draft `nightgown` key in both save fields without changing the story flags.
+`actors/voile_drape.gd` runs after seat and foot placement on this rig only. The upper rows fold over the two thighs,
+then the free rows settle around the shins. High and medium tiers add stitched trim using those same skin weights.
+Rebuild the mesh per [the pattern notes](../../../docs/api/heroine.md#nightdress), sync its manifest, then bake actor
+light, clearance and draw skin. Run `test_clip`, `test_motion`, `test_filigree`, `test_player` and `test_save`.
+
 ## Numbers (web `MOVE`, `STAMINA`, `CLIMB`, `BROOM`)
 
 Constants live in the scripts (`PlayerSystem.WALK`, `Stamina.SPRINT`, `Climb.UP`, `Broom.CRUISE` …).

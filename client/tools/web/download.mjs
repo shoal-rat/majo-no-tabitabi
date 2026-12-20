@@ -79,10 +79,49 @@ export async function cacheFor(base, ms = 5000) {
     } catch { return null; }
 }
 
+// A web-only revision can reuse ranges of the signed preview's pieces.
+// Prove exact coverage before any requests. The browser only allocates the
+// final output and a few in-flight pieces, even for an upgrade from cache.
+export function layout(spec) {
+    const fail = () => { throw Error(t('manifest')); };
+    if (!Array.isArray(spec.parts) || !Number.isSafeInteger(spec.bytes) ||
+        spec.bytes <= 0 || spec.bytes > 1 << 30 || spec.parts.length === 0) fail();
+    const mapped = spec.parts[0]?.length === 4;
+    let cursor = 0;
+    const runs = spec.parts.map(row => {
+        if (!Array.isArray(row) || row.length !== (mapped ? 4 : 3)) fail();
+        const [key, size, raw, copies] = row;
+        if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key) ||
+            !Number.isSafeInteger(raw) || !Number.isSafeInteger(size) ||
+            raw > 4194304 || size <= 0 || raw < size) fail();
+        const ranges = mapped ? copies : [[0, cursor, raw]];
+        if (!Array.isArray(ranges) || ranges.length === 0) fail();
+        for (const range of ranges) {
+            if (!Array.isArray(range) || range.length !== 3 || !range.every(Number.isSafeInteger)) fail();
+            const [from, to, n] = range;
+            if (from < 0 || to < 0 || n <= 0 || from + n > raw || to + n > spec.bytes) fail();
+        }
+        cursor += raw;
+        return ranges;
+    });
+    let written = 0;
+    for (const [, to, n] of runs.flat().sort((a, b) => a[1] - b[1])) {
+        if (written !== to) fail();
+        written += n;
+    }
+    if (written !== spec.bytes) fail();
+    return runs;
+}
+
+export function copyRanges(target, source, runs) {
+    for (const [from, to, n] of runs) target.set(source.subarray(from, from + n), to);
+}
+
 export async function assemble(spec, {base, cache, signal, report = () => {}, slots = 4,
     tries = 4, stall = 18000, backoff = 1000, cacheTimeout = 5000}) {
+    const runs = layout(spec);
     const target = new Uint8Array(spec.bytes);
-    let next = 0, cursor = 0;
+    let next = 0;
     const stop = new AbortController();
     const cancel = () => stop.abort(signal.reason);
     if (signal?.aborted) throw signal.reason;
@@ -92,8 +131,6 @@ export async function assemble(spec, {base, cache, signal, report = () => {}, sl
         while (next < spec.parts.length && !stop.signal.aborted) {
             const id = next++;
             const [key, size, raw] = spec.parts[id];
-            const offset = cursor;
-            cursor += raw;
             const url = new URL('pieces/' + key + '.bin', base).href;
             let data;
             if (cache) {
@@ -118,13 +155,13 @@ export async function assemble(spec, {base, cache, signal, report = () => {}, sl
                 }
             }
             stop.signal.throwIfAborted();
-            if (size === raw) target.set(data, offset);
-            else {
+            let bytes = data;
+            if (size !== raw) {
                 const stream = new Response(data).body.pipeThrough(new DecompressionStream('gzip'));
-                const bytes = await new Response(stream).arrayBuffer();
+                bytes = new Uint8Array(await new Response(stream).arrayBuffer());
                 if (bytes.byteLength !== raw) throw Error(t('length'));
-                target.set(new Uint8Array(bytes), offset);
             }
+            copyRanges(target, bytes, runs[id]);
             if (!hit && writable) {
                 try { await optional(cache, () => cache.put(url, new Response(data)), cacheTimeout); }
                 catch { writable = false; }
@@ -135,7 +172,6 @@ export async function assemble(spec, {base, cache, signal, report = () => {}, sl
     try {
         await Promise.all(Array.from({length: Math.min(slots, spec.parts.length)}, one));
         stop.signal.throwIfAborted();
-        if (cursor !== spec.bytes) throw Error(t('manifest'));
         return target;
     } catch (error) {
         stop.abort(error);

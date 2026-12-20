@@ -27,10 +27,25 @@ func run(t) -> void:
 	r.Q.debug_skip_to("apprentice", ID)
 	var e = Stage.of(r.S)
 	var base: Vector3 = r.S.target(r.S.current())
+	var center := base + Vector3(4.0, 0, 8.25)
+	await r.place(base + Vector3.BACK * 2.2)
+	await r.f(9)
+	r.eq(r.Q.objective("apprentice", r.S.current()), r.g.t("story.ep1.task.garden"), "the HUD names the rear garden before interaction")
+	r.ok(r.S._step_pos(null) == null, "books in the garden cannot be opened through the wall")
+	r.ok(not e._shutter(1.0) and not e._shutter(-1.0), "optional shutter marks also belong outside")
+	r.ok(r.Q.targets("apprentice")[0].z > center.z + 8.0, "from the study, guide her to the open door")
+	for side: int in [-1, 1]:
+		await r.place(center + Vector3(3.0 * side, 0, 11.0))
+		var turn: Vector3 = r.Q.targets("apprentice")[0]
+		r.ok((turn.x - center.x) * side > 9.0 and turn.z > center.z + 8.0, "first corner on her own side of the house")
+		await r.place(center + Vector3(10.0 * side, 0, 1.0))
+		turn = r.Q.targets("apprentice")[0]
+		r.ok((turn.x - center.x) * side > 9.0 and turn.z < base.z, "far corner opens the garden")
 	var eye: Vector3 = base + Vector3.FORWARD * 2.10
 	await _prompt(r, eye + Vector3.RIGHT, "c_e1_notice")
 	await _prompt(r, eye + Vector3.LEFT, "c_e1_scorch")
 	await _prompt(r, eye, "c_e1_shelf")
+	r.ok(r.Q.targets("apprentice")[0].distance_to(base) < 0.01, "no corner checks for arrivals from the garden")
 	r.eq(_notes(r).size(), 0, "no spoiler on a new journey")
 	for item in ["page", "shelf", "scorch", "notice", "volumes"]:
 		var shot: Dictionary = e.props.close_up(item)

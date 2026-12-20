@@ -13,6 +13,7 @@ extends Node
 ## Her path is a fixed ring of samples (PATH_N × PATH_DT s); nothing is allocated per frame. Idle (no companion) the
 ## tick returns at once.
 
+const Flight := preload("res://systems/story/kit/air_lead.gd")
 const BROOM_SPEED := 14.0
 const FOOT_SPEED := 4.2
 const RUN_SPEED := 6.5        # a follower on foot more than gap + HURRY m behind runs to her
@@ -104,6 +105,36 @@ func leader(npc: String, points: Array, o: Dictionary = {}) -> void:
 	_c[npc] = c
 
 
+## A short walk inside a talk step. Its meeting point stays put, even
+## for a rider who has already overtaken the speaker on the way there.
+func stroll(npc: String, points: Array, leg: int, from: Vector3, yaw: float, pace: float, gap: float) -> void:
+	leader(npc, points, {"speed":pace,"wait":gap})
+	var c: Dictionary = _c[npc]
+	c["pace"] = 0.0
+	c["stroll"] = true
+	c.pos = from
+	c.yaw = yaw
+	c.i = leg
+	_place(c)
+	# Cast stages a new home before the story ticks. Reconcile this
+	# frame as well, or the actor flashes at the far end of the walk.
+	var cast = G.sys("cast")
+	var n = cast.get_npc(npc) if cast else null
+	if n and n.holder:
+		n.holder.global_position = c.pos + n.sep
+
+
+func stroll_state(npc: String) -> Dictionary:
+	var c = _c.get(npc)
+	if not c is Dictionary or not c.get("stroll", false):
+		return {}
+	var at: int = c.i
+	var start := Vector2(c.pts[at-1].x, c.pts[at-1].z)
+	var end := Vector2(c.pts[at].x, c.pts[at].z)
+	var t := start.distance_to(Vector2(c.pos.x,c.pos.z)) / maxf(0.01,start.distance_to(end))
+	return {"leg":at,"u":clampf(t,0.0,1.0),"last":at == c.pts.size()-1,"done":c.done,"pos":c.pos}
+
+
 ## A follower: npc trails her (on foot gap m behind; on the broom her path delay s later, to the side).
 func follower(npc: String, o: Dictionary = {}) -> void:
 	var c := _new(npc, "follower", bool(o.get("broom", false)))
@@ -168,8 +199,41 @@ func begin_leader(st: Dictionary, v: Dictionary, _pts: PackedVector3Array) -> vo
 		# several leaders go the same points; a side offset keeps them apart
 		leader(ids[k], raw, {"broom": st.get("broom", false), "wait": st.get("wait", 22.0), "race": st.get("race", false),
 			"speed": float(st.get("speed", RACE_SPEED if st.get("race", false) else 0.0)), "st": st, "v": v})
-		_c[ids[k]]["side"] = (float(k) - (ids.size() - 1) * 0.5) * SIDE
+		var walker: Dictionary = _c[ids[k]]
+		walker["side"] = (float(k) - (ids.size() - 1) * 0.5) * SIDE
+		if st.get("walk_together", false):
+			walker["side"] = -0.84
+			walker["pace"] = float(walker.speed)
+			if st.has("meet_at"):
+				# Continue round the outside of the table to the trunk.
+				# The player only has to come as far as the courtyard.
+				var door := _resolve(st.meet_at)
+				if door.is_finite():
+					var route: PackedVector3Array = walker.pts
+					route.append(door)
+					walker.pts = route
+					walker.speeds.append(4.6)
+					walker.stops.append(0.0)
+					walker["door"] = walker.pts.size() - 1
 	_resume(st, v)
+	if st.get("flight_lesson",false) and not _pts.is_empty():
+		for id in ids:
+			var c: Dictionary = _c[id]
+			var lift := Flight.new()
+			c["flight"] = lift
+			var from: Vector3 = c.pos
+			if c.i == 0:
+				# Cast staging and the quest can arrive in either order on load.
+				# Use the end of the launch, never the bench or an extra lift.
+				if st.has("launch_from"):
+					from = _resolve(st.launch_from)
+				from.y += 1.2
+			else:
+				var p = G.sys("player")
+				if p:
+					var here: Vector3 = Geometry3D.get_closest_point_to_segment(p.pos,from,c.pts[c.i])
+					from = here.move_toward(c.pts[c.i],minf(6.7,here.distance_to(c.pts[c.i])*0.6))
+			lift.mount(c,from,Flight.bearing(c.pts[c.i]-from,0.0))
 
 
 func begin_follower(st: Dictionary, v: Dictionary) -> void:
@@ -188,6 +252,15 @@ func _resume(_st: Dictionary, v: Dictionary) -> void:
 		if c.mode == "leader" and c.pts.size():
 			c.i = mini(at, c.pts.size() - 1)
 			c.pos = c.pts[maxi(0, c.i - 1)]
+			if c.has("pace"):
+				c.pos += _side(c, c.pts[c.i])
+
+
+## Crossing the threshold sends the walker on even if the player
+## turns away. The next dialogue then starts at this same position.
+func arriving(npc: String) -> bool:
+	var walker = _c.get(npc)
+	return walker is Dictionary and (walker.has("door") or walker.has("stroll")) and not walker.done
 
 
 func end_step() -> void:
@@ -211,7 +284,9 @@ func tick(dt: float) -> void:
 	_record(P.pos, dt)
 	for id in _c:
 		var c: Dictionary = _c[id]
-		if c.mode == "leader":
+		if c.has("flight"):
+			c.flight.fly(c,P,dt,_clock)
+		elif c.mode == "leader":
 			_lead(c, P, dt)
 		else:
 			_follow(c, P, dt)
@@ -261,6 +336,30 @@ func _her_back(d: float) -> Vector3:
 	return _path[j]
 
 
+## A walker can take the lead on a bend. A past checkpoint alone says
+## nothing about where she is now (she might have doubled back).
+static func _ahead(c: Dictionary, her: Vector3) -> float:
+	var p := Vector2(her.x, her.z)
+	var start := Vector2(c.pos.x, c.pos.z)
+	var along := 0.0
+	var closest := 5.2
+	var lead := 0.0
+	for j in range(c.i, c.pts.size()):
+		var end := Vector2(c.pts[j].x, c.pts[j].z)
+		var d := end - start
+		var span := d.length()
+		if span < 0.001:
+			continue
+		var a := clampf((p-start).dot(d)/span, 0.0, span)
+		var off := p.distance_to(start + d*(a/span))
+		if off < closest and absf(her.y - float(c.pts[j].y)) < 3.5:
+			lead = along + a
+			closest = off
+		along += span
+		start = end
+	return lead
+
+
 func _lead(c: Dictionary, P, dt: float) -> void:
 	if c.done or c.pts.is_empty():
 		_face(c, P.pos, dt)
@@ -268,13 +367,20 @@ func _lead(c: Dictionary, P, dt: float) -> void:
 		return
 	var her: Vector3 = P.pos
 	var d_her: float = Vector2(her.x - c.pos.x, her.z - c.pos.z).length()
+	var together := c.has("pace")
+	var ahead := _ahead(c, her) if together else 0.0
+	var home: bool = c.has("door") and int(c.v.get("next", 0)) >= c.door
 	if not c.race:
-		if d_her > float(c.wait):
+		if home or ahead > 0.25:
+			c.waiting = false
+		elif d_her > float(c.wait):
 			c.waiting = true
 		elif d_her < float(c.wait) * 0.6:
 			c.waiting = false
+	if (c.waiting or c.stop_t > 0.0) and together:
+		c.pace = 0.0
 	if c.stop_t > 0.0:
-		c.stop_t = float(c.stop_t) - dt
+		c.stop_t = 0.0 if home else float(c.stop_t) - dt
 		c.moving = false
 		_face(c, her, dt)
 		return
@@ -285,11 +391,16 @@ func _lead(c: Dictionary, P, dt: float) -> void:
 	var tgt: Vector3 = c.pts[c.i] + _side(c, c.pts[c.i])
 	var sp := float(c.speeds[c.i]) if float(c.speeds[c.i]) > 0.0 else (float(c.speed) if float(c.speed) > 0.0 else
 		(BROOM_SPEED if c.broom else FOOT_SPEED))
+	if together:
+		var hurry := 5.9 if home else lerpf(sp, 5.9, smoothstep(1.0, 9.0, ahead))
+		c.pace = move_toward(float(c.pace), hurry, dt * (5.0 if hurry > c.pace else 7.2))
+		sp = c.pace
+		c.running = sp > (2.65 if c.running else 3.25)
 	var to: Vector3 = tgt - c.pos
 	if not c.broom:
 		to.y = 0.0
 	var dist := to.length()
-	var arrive := ARRIVE_AIR if c.broom else ARRIVE_FOOT
+	var arrive := ARRIVE_AIR if c.broom else (0.01 if together else ARRIVE_FOOT)
 	if dist <= maxf(arrive, sp * dt):
 		c.pos = Vector3(tgt.x, tgt.y if c.broom else c.pos.y, tgt.z)
 		c.stop_t = float(c.stops[c.i])
@@ -303,6 +414,20 @@ func _lead(c: Dictionary, P, dt: float) -> void:
 	c.pos = c.pos + step
 	c.moving = true
 	_aim(c, step, dt)
+
+
+## At the last stop both walkers must be inside the same radius. Leaving
+## the normal trail gap can strand the follower just outside indefinitely.
+## Close up along the recorded path, keeping room for the two bodies.
+func _foot_gap(c: Dictionary, her: Vector3) -> float:
+	var st = c.st
+	if not (st is Dictionary) or not (c.v is Dictionary) or int(c.v.get("next", 0)) < st.get("points", []).size():
+		return c.gap
+	var end := _resolve(st.get("anchor", ""))
+	if not end.is_finite():
+		return c.gap
+	var spare := float(st.get("r", 6.0)) - Vector2(her.x - end.x, her.z - end.z).length()
+	return minf(c.gap, maxf(1.25, spare - 0.18)) if spare >= 0.0 else float(c.gap)
 
 
 func _follow(c: Dictionary, P, dt: float) -> void:
@@ -332,12 +457,13 @@ func _follow(c: Dictionary, P, dt: float) -> void:
 		# horizontal velocity used to put both riders on the same broom.
 		tgt += c.flank
 	else:
-		if Vector2(her.x - c.pos.x, her.z - c.pos.z).length() <= float(c.gap):
+		var gap := _foot_gap(c, her)
+		if Vector2(her.x - c.pos.x, her.z - c.pos.z).length() <= gap:
 			c.moving = false
 			c.running = false
 			_face(c, her, dt)
 			return
-		tgt = _her_back(float(c.gap))
+		tgt = _her_back(gap)
 		if tgt == Vector3.INF:
 			return
 		line = tgt
@@ -378,6 +504,8 @@ func _bumps(c: Dictionary, line: Vector3) -> void:
 
 
 func _side(c: Dictionary, q: Vector3) -> Vector3:
+	if c.i == c.get("door", -1):
+		return Vector3.ZERO
 	var s := float(c.get("side", 0.0))
 	if absf(s) < 0.01:
 		return Vector3.ZERO
@@ -411,11 +539,13 @@ func _place(c: Dictionary) -> void:
 	if C == null:
 		return
 	if c.broom:
-		C.air_pose(str(c.npc), c.pos, float(c.yaw), true)
+		C.air_pose(str(c.npc), c.pos, float(c.yaw), true, c.get("flight"))
 		return
 	var p: Vector3 = c.pos
 	if S and S.has_method("ground"):
-		p.y = S.ground(p.x, p.z, p.y + 2.0)
+		# On an ordinary footpath follow the same step height as a
+		# walker. A tall ray can land on the roof over a doorstep.
+		p.y = S.ground(p.x, p.z, p.y + (PlayerSystem.STEP if c.has("pace") else 2.0))
 		c.pos = p
 	C.walk_pose(str(c.npc), p, float(c.yaw))
 	var want := ("run" if c.running else "walk") if c.moving else "idle"

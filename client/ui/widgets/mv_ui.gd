@@ -549,6 +549,13 @@ static func backdrop_blur(parent: Control, sigma_u := 3.0) -> Control:
 	return r
 
 
+## Defer until containers finish sizing. A tab switch, new page or
+## key rebind can replace the selected row while layout is pending.
+static func reveal(scroll, row) -> void:
+	if is_instance_valid(scroll) and is_instance_valid(row) and scroll.is_ancestor_of(row) and scroll.is_inside_tree():
+		scroll.ensure_control_visible(row)
+
+
 ## Turn wrapping on for a label that already holds its text. Label keeps its cached one-line minimum width when only
 ## autowrap_mode changes, so a later `size = …` would be clamped back to the unwrapped width: refresh it here.
 static func wrap(l: Control, mode := TextServer.AUTOWRAP_ARBITRARY) -> void:   # Label | RichTextLabel

@@ -52,13 +52,22 @@ function city(root, tags, chunks) {
             }
         }
     }
-    const selected = new Map();
+    const selected = new Map(), rocks = new Map();
     for (const row of chunks) {
         if (!row.plats && !row.boxes && !row.cyls) continue;
         const skip = [], data = read(path.join(root,'colliders',row.file));
         for (const kind of ['boxes','plats','cyls']) {
             data[kind].forEach((b,index) => {
                 const tag = tags[b.at(-2)];
+                // The climbing field has a branching silhouette. Its cylinders
+                // cover air on one side and stop inside the stone on the other.
+                if (kind === 'cyls' && tag === 'trialRocks') {
+                    if (!rocks.has(row.key)) rocks.set(row.key,[]);
+                    rocks.get(row.key).push({x:b[0],z:b[3],radius:b[4],faces:0});
+                    selected.set(row.key,skip);
+                    skip.push(~index); // negative indices encode cylinders
+                    return;
+                }
                 const room = rooms.has(tag);
                 if (!places.has(tag) && !(room && kind === 'plats' && Math.abs(b[2]-b[1]-.20) < .002)) return;
                 selected.set(row.key,skip);
@@ -112,7 +121,7 @@ function city(root, tags, chunks) {
         ++roofs;
     }
     console.log('city roofs',roofs,'in',selected.size,'chunks');
-    return {selected,cells, ridges:strips.filter(s=>s.span)};
+    return {selected,cells,rocks, ridges:strips.filter(s=>s.span)};
 }
 
 function contains(b,p,margin) {
@@ -229,7 +238,7 @@ function roomRoof(root, parts, s, emit) {
     }
 }
 
-function extract(file, cells, materials, roofs, root, parts) {
+function extract(file, cells, materials, roofs, root, parts, rocks = []) {
     const faces=[], seen=new Set();
     function emit(a,b,c) {
         // Godot expects clockwise winding. Use a common 1/128 m grid at seams.
@@ -248,6 +257,20 @@ function extract(file, cells, materials, roofs, root, parts) {
         if (m.transparent || m.alphaTest || m.name.startsWith('flora') || !m.userData?.surface) return;
         const x=(a[0]+b[0]+c[0])/3, y=(a[1]+b[1]+c[1])/3, z=(a[2]+b[2]+c[2])/3;
         const local = cells.get(gridKey(x,z));
+        // Keep even the narrow bevels where a hand passes over the rim.
+        // Include the mossy caps: they stand high enough to support a boot.
+        if (rocks.length && m.name === '+svc' && ['stone','none'].includes(m.userData.surface)) {
+            let site, distance=2.65**2;
+            for (const o of rocks) {
+                const d=((x-o.x)**2+(z-o.z)**2)/(o.radius**2);
+                if (d<distance) { site=o; distance=d; }
+            }
+            if (site) {
+                if (m.userData.surface==='stone') ++site.faces;
+                emit(a,b,c);
+                return;
+            }
+        }
         // A room-only cell also holds decorative furniture in the static GLB.
         // Its contact sources are the kit's existing walls and the shell above.
         if (!local || local.every(o => o.half === 4)) return;
@@ -260,6 +283,7 @@ function extract(file, cells, materials, roofs, root, parts) {
         if (roof && local.some(o => o.roof && isTile(o.roof,x,y,z))) return;
         emit(a,b,c);
     });
+    if (rocks.some(o=>!o.faces)) throw Error('Missing climbing surface in '+file);
     return new Float32Array(faces);
 }
 export function bakeContacts(base) {
@@ -270,7 +294,7 @@ export function bakeContacts(base) {
         const flood=dir ? read(path.join(root,'flooded.json')) : null;
         const rows=flood ? flood.colliders : index.chunks;
         const parts=flood ? flood.parts : read(path.join(root,'parts.json')).parts;
-        const {selected,cells,ridges}=city(root,index.tags,rows);
+        const {selected,cells,ridges,rocks}=city(root,index.tags,rows);
         const source = k => path.join(root,'chunks',k+'.glb');
         for (const k of selected.keys()) findHips(source(k),cells,materials);
         for (const s of ridges) profile(s);
@@ -279,11 +303,11 @@ export function bakeContacts(base) {
         for (const [key,skip] of selected) {
             const mesh=source(key);
             if (!fs.existsSync(mesh)) throw Error('Missing city mesh '+mesh);
-            const faces = extract(mesh,cells,materials,ridges.filter(s=>s.key===key),root,parts);
+            const faces = extract(mesh,cells,materials,ridges.filter(s=>s.key===key),root,parts,rocks.get(key));
             if (!faces.length && !skip.length) continue;
             const header=new Int32Array([skip.length,...skip.sort((a,b)=>a-b)]);
             fs.writeFileSync(path.join(target,key+'.bin'),Buffer.concat([Buffer.from(header.buffer),Buffer.from(faces.buffer)]));
-            console.log(dir || 'dry',key,faces.length/9,'tris',skip.length,'strips');
+            console.log(dir || 'dry',key,faces.length/9,'tris',skip.length,'replaced shapes');
         }
     }
 }

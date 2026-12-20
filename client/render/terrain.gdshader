@@ -263,8 +263,13 @@ vec3 tr_joints(float u, float y, float sy, float aa) {
 	return vec3(max(m, c * 0.75), lit, tr_h21(vec2(cm, 0.3)));
 }
 
+#include "res://render/lake_front.gdshaderinc"
+
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float bank = mv_lake_bank(v_wp.xz, UV2);
+	VERTEX.y += bank;
+	v_wp.y += bank;
 	v_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_col = COLOR;
 }

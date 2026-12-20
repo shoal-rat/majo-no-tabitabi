@@ -271,7 +271,9 @@ static func front(e: Foe, dt: float) -> String:
 
 ## Fear of fire for beasts: a fire hit or a blaze at their paws sends them running for a moment.
 static func scare(e: Foe, sec := 2.2) -> void:
-	if e.fear_t > 0.5 or e.elite or C.time < e._brave_t:
+	# The preceding drill invites her to ignite the field. The tutor's
+	# conjuration still takes fire damage, but won't run out of class.
+	if e.fear_t > 0.5 or e.elite or C.time < e._brave_t or e.stardust_wolf:
 		return
 	e.fear_t = sec
 	e._brave_t = C.time + sec + 6.0

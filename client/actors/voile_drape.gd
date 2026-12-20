@@ -1,0 +1,171 @@
+extends SkeletonModifier3D
+## Drape all panels, embroidery and underskirt together, after feet and seat.
+## Joint extras are mirrored in the manifest by tools/costume/voile-dress.mjs.
+## Solve in the hip frame so leaning, stepping up and side-saddle share a fit.
+
+const LookSheet := preload("res://systems/look/look.gd")
+# Cross-sections in the hip frame of the side-saddle pose. The two knees
+# sit on one side of the shaft. Turn the upper pleats onto the lap first,
+# then open out around the shins, leaving room for both hands at the seat.
+# [centre height, centre forward, inclination, half-width, half-depth]
+const SADDLE := [
+	[-0.012, -0.003, 0.24, 0.155, 0.127],
+	[-0.030, 0.039, 0.52, 0.154, 0.106],
+	[-0.031, 0.092, 0.85, 0.151, 0.092],
+	[-0.032, 0.146, 1.17, 0.152, 0.080],
+	[-0.034, 0.212, 1.35, 0.157, 0.087],
+	[-0.049, 0.268, 1.33, 0.162, 0.102],
+	[-0.078, 0.313, 1.04, 0.172, 0.126],
+	[-0.131, 0.321, 0.72, 0.179, 0.138],
+	[-0.193, 0.312, 0.46, 0.186, 0.153],
+	[-0.259, 0.300, 0.23, 0.198, 0.158],
+	[-0.318, 0.286, 0.13, 0.211, 0.163],
+	[-0.374, 0.268, 0.08, 0.226, 0.173],
+	[-0.424, 0.257, 0.04, 0.236, 0.181],
+]
+var _seat: SeatLift
+var _hip := -1
+var _ul := -1
+var _ur := -1
+var _kl := -1
+var _kr := -1
+var _fl := -1
+var _fr := -1
+var _rows := PackedInt32Array()
+var _cut: Array = []
+var _actor: Actor
+var _wind := Vector3.ZERO
+var _clock := 0.0
+
+
+func bind(a: Actor, seat: SeatLift) -> bool:
+	_seat = seat
+	_actor = a
+	var sk := a.skeleton
+	_hip = sk.find_bone("J_Bip_C_Hips")
+	_ul = sk.find_bone("J_Bip_L_UpperLeg")
+	_ur = sk.find_bone("J_Bip_R_UpperLeg")
+	_kl = sk.find_bone("J_Bip_L_LowerLeg")
+	_kr = sk.find_bone("J_Bip_R_LowerLeg")
+	_fl = sk.find_bone("J_Bip_L_Foot")
+	_fr = sk.find_bone("J_Bip_R_Foot")
+	if -1 in [_hip, _ul, _ur, _kl, _kr, _fl, _fr]:
+		return false
+	_cut = LookSheet.manifest().get(a.asset_id, {}).get("voileSections", [])
+	for i in _cut.size():
+		var ring := sk.find_bone("VoileRow_%d" % i)
+		if ring < 0 or sk.get_bone_parent(ring) != _hip:
+			return false
+		_rows.append(ring)
+	return _rows.size() == SADDLE.size()
+
+
+func _process_modification_with_delta(dt: float) -> void:
+	var sk := get_skeleton()
+	var hips := sk.get_bone_global_pose(_hip)
+	var inv := hips.affine_inverse()
+	var u := inv * sk.get_bone_global_pose(_ul).origin
+	var v := inv * sk.get_bone_global_pose(_ur).origin
+	var k := inv * sk.get_bone_global_pose(_kl).origin
+	var l := inv * sk.get_bone_global_pose(_kr).origin
+	var a := inv * sk.get_bone_global_pose(_fl).origin
+	var b := inv * sk.get_bone_global_pose(_fr).origin
+	var upper := k + l - u - v
+	var lower := a + b - k - l
+	if upper.length_squared() < 0.0001 or lower.length_squared() < 0.0001:
+		return
+	var wide := maxf(0.0, 1.0 - upper.length() / 0.663)
+	var thigh := Quaternion(Vector3.DOWN, upper.normalized())
+	var shin := Quaternion(Vector3.DOWN, lower.normalized())
+	var bend := 1.0 - absf(thigh.dot(shin))
+	var split := clampf((absf(k.z - l.z) - 0.10) / 0.30, 0.0, 1.0)
+	var seated := maxf(0.0, (upper.normalized().z - 0.54) / 0.46) * (1.0 - split)
+	var fold := bend * (1.0 - split)
+	var extension := 0.062 * fold + 0.036 * seated - 0.027 * split
+	var drop := 0.013 + 0.23 * bend + 0.072 * split
+	var ease := 0.20 * wide + 0.10 * split + 0.180 * bend
+	# Keep the yoke still. Only the free hem lags behind a change of heading.
+	_clock = fmod(_clock + dt, TAU * 10.0)
+	var breeze := inv.basis * (sk.global_basis.inverse() * -_actor.air_velocity)
+	breeze.y = 0.0
+	_wind = _wind.lerp((breeze * 0.005).limit_length(0.056), 1.0 - exp(-6.0 * dt))
+	var sway := _wind + Vector3(0.005 * sin(_clock * 2.2), 0.0, 0.003 * sin(_clock * 2.9))
+	var stride := 0.0
+	if _actor.pose and _actor.pose.motion:
+		stride = smoothstep(0.65, 3.9, _actor.pose.motion.speed)
+	var top_l := hips.basis * u
+	var top_r := hips.basis * v
+	var knee_l := hips.basis * k
+	var knee_r := hips.basis * l
+	var heel_l := hips.basis * a
+	var heel_r := hips.basis * b
+	for i in _rows.size():
+		var row: Dictionary = _cut[i]
+		var t: float = row.thigh
+		var h: float = row.shin
+		var left := k.lerp(a, h) if h > 0.0 else u.lerp(k, t)
+		var right := l.lerp(b, h) if h > 0.0 else v.lerp(l, t)
+		var span := left - right
+		var tilt := thigh.slerp(shin, 0.30 * t * (1.0 - split) + (0.59 - 0.40 * split) * h)
+		# Tilt the opening through the moving calves. The rear heel comes out
+		# below the hem even when the trailing leg folds up into a sprint.
+		if split > 0.0:
+			var n := tilt * Vector3.DOWN
+			n -= span * (split * n.dot(span) / maxf(0.000001, span.length_squared()))
+			if n.length_squared() > 0.0001:
+				tilt = Quaternion(Vector3.DOWN, n.normalized())
+		var q := Quaternion.IDENTITY.slerp(tilt, minf(1.0, t * (1.24 + split * 1.40) + 0.204 * seated * (1.0 - t)))
+		span = q.inverse() * span
+		var dx := absf(span.x) * 0.5
+		var dz := absf(span.z) * 0.5
+		var gather := sin(PI * (0.77 * t + 0.42 * h))
+		var sx := maxf(1.0, (dx + row.ease + split * 0.020) / row.rx) + gather * (0.30 * wide + 0.048 * split + 0.68 * fold)
+		var unit := minf(0.81, dx / (row.rx * sx))
+		var depth: float = (dz + row.ease + split * 0.022 + gather * (0.076 * wide + 0.043 * split)) / sqrt(1.0 - unit * unit)
+		var sweep := 0.115 * fold * t * t
+		var sz: float = (maxf(row.rz, depth) + sweep) / row.rz
+		var centre := 0.5 * (left + right) + sway * (h * h)
+		centre.z += row.offset * (1.0 - split * 0.8) + extension * t - gather * 0.034 * split - sweep * 0.52
+		centre.y -= 0.030 * seated * sin(PI * t) + h * drop + maxf(0.0, t - 0.56) * ease
+		if stride > 0.001:
+			# In a run one shin may be almost horizontal. Support each row
+			# against both full leg segments, even above a lifted heel. Taking
+			# both points at equal bone parameters cuts diagonally through it.
+			var level := -0.035 - 0.30 * t - 0.326 * h
+			var reach := smoothstep(0.03, 0.12, -level)
+			var near_z: float = -row.rz
+			var far_z: float = row.rz
+			var extra := 0.103 + 0.014 * h
+			for side in 2:
+				var top := top_l if side == 0 else top_r
+				var knee := knee_l if side == 0 else knee_r
+				var foot := heel_l if side == 0 else heel_r
+				var f := clampf((top.y - level) / maxf(top.y - knee.y, 0.03), 0.0, 1.0)
+				var high := lerpf(top.z, knee.z, f)
+				# Sloping pleats need room just above a knee and around
+				# the free foot. Continue the silhouette below either heel.
+				var rise := smoothstep(knee.y + 0.105, knee.y - 0.005, level)
+				high = lerpf(high, knee.z, rise)
+				var take := smoothstep(knee.y + 0.15, minf(knee.y + 0.048, foot.y + 0.13), level)
+				var low := lerpf(high, foot.z, take)
+				near_z = minf(near_z, minf(high, low) - extra)
+				far_z = maxf(far_z, maxf(high, low) + extra)
+			near_z -= 0.033 * h
+			var mid := 0.5 * (far_z + near_z)
+			var depth_run: float = (far_z - near_z) * 0.5 * (1.0 + 0.22 * reach)
+			var run := Vector3((top_l.x + top_r.x) * 0.5, level, mid * reach)
+			run += sway * (0.25 * h)
+			centre = centre.lerp(inv.basis * run, stride)
+			q = q.slerp(inv.basis.orthonormalized().get_rotation_quaternion(), stride)
+			sx = lerpf(sx, 1.0 + 0.205 * reach, stride)
+			sz = lerpf(sz, lerpf(1.0, depth_run / row.rz, reach), stride)
+		if _seat != null and _seat.w > 0.001:
+			var weight := smoothstep(0.06, 0.92, _seat.w)
+			var cut: Array = SADDLE[i]
+			var rest := Vector3((left.x + right.x) * 0.5, cut[0], cut[1])
+			rest += (0.5 * (a + b) - Vector3(0.053, -0.454, 0.247)) * h + sway * (h * h)
+			centre = centre.lerp(rest, weight)
+			q = q.slerp(Quaternion(Vector3.RIGHT, -cut[2]), weight)
+			sx = lerpf(sx, cut[3] / row.rx, weight)
+			sz = lerpf(sz, cut[4] / row.rz, weight)
+		sk.set_bone_pose(_rows[i], Transform3D(Basis(q).scaled_local(Vector3(sx, 1.0, sz)), centre))

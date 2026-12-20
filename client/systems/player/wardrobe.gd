@@ -1,6 +1,6 @@
 class_name Wardrobe
 extends RefCounted
-## Her four outfits (web src/data/outfits.js + src/player/wardrobe.js). Until both episodes are done the story chooses:
+## Her five outfits (web src/data/outfits.js + src/player/wardrobe.js). Until both episodes are done the story chooses:
 ## everyday clothes in episode one, the witch's travelling clothes from her naming (flag majo_named) on. After the
 ## credits (majo_finished) her own choice is kept. The swimsuits unlock only after majo_finished.
 ##
@@ -15,6 +15,7 @@ const OUTFITS := [
 	{"id": "elaina", "asset": "char_elaina", "file": "journey/elaina.glb", "unlock": "majo_named"},
 	{"id": "swim_a", "asset": "char_elaina_swim_a", "file": "journey/elaina_swim_a.glb", "unlock": "majo_finished"},
 	{"id": "swim_b", "asset": "char_elaina_swim_b", "file": "journey/elaina_swim_b.glb", "unlock": "majo_finished"},
+	{"id": "voile", "asset": "char_elaina_voile", "file": "journey/elaina_voile.glb", "unlock": "majo_finished"},
 ]
 
 var outfit := ""
@@ -89,7 +90,7 @@ func set_outfit(id: String, quiet: bool = false) -> bool:
 	var old: Node3D = P.actor
 	if old and is_instance_valid(old):
 		a.adopt(old)
-	a.attach(PlayerProps.travel_wand(), "handR", Vector3(-0.0565, -0.0155, -0.012), Vector3(PI / 2, 0, 0))
+	PlayerProps.equip_wand(a)
 	P.set_actor(a)
 	if a.pose and a.pose.motion:
 		a.pose.motion.focus.bind(a.pose)

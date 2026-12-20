@@ -165,30 +165,43 @@ float g_ground(vec2 p, float dry) {
 
 #include "res://render/lee_snow.gdshaderinc"
 
-void vertex() {
-	v_fold = 0.0;
-	vec3 origin = MODEL_MATRIX[3].xyz;
+// A blade (or the entire flowering stem) shares one root and density
+// sample. Collapse absent plants before reading the rest of the terrain,
+// pressure, weather and light maps. Dropping individual vertices instead
+// would draw triangles all the way back to the cell origin.
+struct MeadowVertex {
+	vec3 wp;
+	vec3 n;
+	vec3 col;
+	vec3 glow;
+	float t;
+	float tk;
+	float fold;
+};
+
+MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4 role_data, vec4 centre,
+		vec3 origin, vec3 cam, mat4 view_from_world, uint layers, vec2 lens) {
+	MeadowVertex sampled = MeadowVertex(origin, vec3(0., 1., 0.), vec3(0.), vec3(0.), 0., 0., 0.);
 	// one patch mesh, eight layouts: the cell's hash turns it by quarter turns and mirrors it (no visible rows)
 	float ch = fract(sin(dot(floor(origin.xz / cell + 0.5), vec2(12.9898, 78.233))) * 43758.5453);
 	float turn = floor(ch * 4.0), flip = step(0.5, fract(ch * 7.13));
-	vec2 lr = VERTEX.xz - cell * 0.5;
+	vec2 lr = model.xz - cell * 0.5;
 	lr.x = mix(lr.x, -lr.x, flip);
 	lr = turn < 0.5 ? lr : turn < 1.5 ? vec2(-lr.y, lr.x) : turn < 2.5 ? -lr : vec2(lr.y, -lr.x);
 	vec2 root = origin.xz + lr + cell * 0.5;
-	float t = UV.y, side = sign(UV.x);
-	float yaw = COLOR.r * TAU;
+	float t = uv.y, side = sign(uv.x);
+	float yaw = blade.r * TAU;
 	yaw = mix(yaw, PI - yaw, flip) + turn * PI * 0.5;
-	float lean_h = COLOR.g, keep_h = fract(COLOR.b + ch * 0.618), width_h = COLOR.a;
-	float height_h = fract(UV2.x + ch * 0.37), clump_h = fract(UV2.y + ch * 0.53);
+	float lean_h = blade.g, keep_h = fract(blade.b + ch * 0.618), width_h = blade.a;
+	float height_h = fract(seed_uv.x + ch * 0.37), clump_h = fract(seed_uv.y + ch * 0.53);
 	// web aBlade3: cR (out from the clump centre), the loose flag; the basal leaves are loose blades with a hash > .72
-	float c_r = max(VERTEX.y, 0.0), loose = step(VERTEX.y, -0.5), basal = step(VERTEX.y, -1.5);
-	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	float c_r = max(model.y, 0.0), loose = step(model.y, -0.5), basal = step(model.y, -1.5);
 	if (flowers) {
 		// the spray's stem on its cell (web flowerVertex): jittered, mirrored and swapped by the cell's hashes
 		vec2 jit = vec2(fl_hash(origin.xz * 0.58 + 0.14), fl_hash(origin.xz * 0.79 + 9.0));
 		keep_h = fl_hash(origin.xz * 0.42 + 11.5);
-		height_h = CUSTOM0.w;
-		vec2 local = CUSTOM0.xy - 0.5;
+		height_h = spot.w;
+		vec2 local = spot.xy - 0.5;
 		local.x = keep_h > 0.5 ? -local.x : local.x;
 		local = jit.x > 0.5 ? local.yx : local;
 		root = origin.xz + cell * (vec2(0.5) + local * 0.65 + (jit - 0.5) * 0.53);
@@ -198,11 +211,18 @@ void vertex() {
 	if (flowers)
 		keep = (flower_ring.x < 0.5 ? 1.0 : smoothstep(flower_ring.x, flower_ring.x + flower_ring.z, d))
 			* (1.0 - smoothstep(flower_ring.y - flower_ring.w, flower_ring.y, d));
+	if (keep <= 0.0) return sampled;
 	float gh = ground_y, path = 99.0, river = 99.0;
 	if (has_field) {
 		vec4 f = textureLod(field, (root - field_rect.xy) / field_rect.zw, 0.0);
 		gh = g_ground(root, f.r); path = f.g; river = f.b;
 	}
+	// Plane/sphere separation in the actual view (including camera roll).
+	// Keep room for bent tips, seed spikes and wind. Rice can collect
+	// at a neighbouring hill, up to a row group's spacing from its seed.
+	vec3 eye = (view_from_world * vec4(root.x, gh, root.y, 1.0)).xyz;
+	float margin = flowers ? 3.0 : (farm.w > 0.0 ? 8.0 : 5.0);
+	if (lens.x > 0.0 && any(greaterThan(abs(eye.xy) * lens + eye.z, margin * sqrt(lens * lens + 1.0)))) return sampled;
 	// settlements (web gGround): plazas bare (dirt yards keep grass islands toward the rim), paths 0.7 m wider inside,
 	// grass a little thinner and shorter, trimmed low for 7 m round a plaza
 	float in_set = 0.0, plaza = 0.0, set_kind = 0.0, set_d = 1e5, set_r = 1.0;
@@ -337,6 +357,9 @@ void vertex() {
 		float e = c.w < 0.0 ? length(q) - c.z : max(q.x - c.z, q.y - c.w);
 		amt *= mix(1.0, mix(a.w, 1.0, smoothstep(a.y, a.z, e)), step(gh, a.x));
 	}
+	// Fields can restore density on a paddy, so wait until after that
+	// decision. All subsequent local pressures can only reduce it.
+	if (amt <= 0.0 || (flowers && amt <= 0.19)) return sampled;
 	// logs, crates, chests lying on the ground (not up on a roof or a table): none under them, short at their edge
 	for (int i = 0; i < press_n; i++) {
 		vec4 a = press_a[i], b = press_b[i];
@@ -392,8 +415,8 @@ void vertex() {
 	// In a low reverse shot, comb a passage in the direction of the
 	// lens. Use the actual root so an entire spray follows its stem,
 	// keeping opaque grass in the early depth pass on small devices.
-	if (mv_follow_focus.w < 0.0 && d < 10.0 && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u) {
-		vec3 low = (VIEW_MATRIX * vec4(root.x, gh, root.y, 1.0)).xyz;
+	if (mv_follow_focus.w < 0.0 && d < 10.0 && (layers & MV_MIRROR_LAYERS) != 0u) {
+		vec3 low = eye;
 		float front = -mv_follow_focus.z;
 		float width = mix(0.31, -mv_follow_focus.w, clamp(-low.z / max(front, 0.35), 0.0, 1.0));
 		float comb = (1.0 - smoothstep(width, width + 0.51, abs(low.x)))
@@ -402,6 +425,22 @@ void vertex() {
 			* (1.0 - smoothstep(1.38, 2.0, -low.y));
 		flat_k = max(flat_k, 0.83 * comb);
 		amt *= 1.0 - (flowers ? 0.88 : 0.41) * comb;
+	} else if (mv_follow_focus.w > 0.0 && mv_follow_focus.w < 0.9 && d < 8.0 && (layers & MV_MIRROR_LAYERS) != 0u) {
+		// Looking uphill on foot, a few near stems can hide the entire
+		// silhouette. Ease their reach only in the cone to the chest.
+		// Keep the contact field at her feet and the skyline behind her.
+		float depth = -eye.z;
+		float front = -mv_follow_focus.z;
+		float frac = clamp(depth / max(front, 0.35), 0.0, 1.0);
+		vec2 offset = eye.xy - mv_follow_focus.xy * frac;
+		float radius = mix(0.20, mv_follow_focus.w * 0.87, frac);
+		float opening = smoothstep(-0.41, 0.06, depth)
+			* (1.0 - smoothstep(front - 1.08, front - 0.18, depth))
+			* (1.0 - smoothstep(radius, radius + 0.48, abs(offset.x)))
+			* (1.0 - smoothstep(0.9, 1.67, -offset.y))
+			* (1.0 - smoothstep(0.28, 0.64, offset.y));
+		flat_k = max(flat_k, opening * 0.78);
+		amt *= 1.0 - (flowers ? 0.9 : 0.26) * opening;
 	}
 	bend += press.xy * (flowers ? 1.24 : 0.97);
 	if (flowers) flat_k = max(flat_k, press.z * 0.68);
@@ -434,15 +473,15 @@ void vertex() {
 		vec3 p = vec3(origin.x, -1e4, origin.z);
 		vec3 fc = vec3(0.0), glow = vec3(0.0);
 		float tk = 0.0;
-		vec2 rc = vec2(cos(CUSTOM0.z + tile * TAU), sin(CUSTOM0.z + tile * TAU));   // the spray's turn (rot column 0)
+		vec2 rc = vec2(cos(spot.z + tile * TAU), sin(spot.z + tile * TAU));   // the spray's turn (rot column 0)
 		vec3 nrm = vec3(0.0, 1.0, 0.0);
 		if (grow > 0.015) {
-			float role = CUSTOM1.x;
+			float role = role_data.x;
 			// the petal colour: in a drift its own flower on all but a few stems; between drifts the place's colours
 			// (regional colours) with a share of white daisies; dusk reds and moon blues over both
 			float mixc = smoothstep(0.38, 0.62, textureLod(ground_noise, root / 52.0 + 0.12, 0.0).r);
 			vec3 petal = meadow_petal(mixc, forest, fwet, root);
-			float st_h = fract(CUSTOM0.w * 7.31 + tile * 3.7 + var_h * 1.9);   // this stem's own hash
+			float st_h = fract(spot.w * 7.31 + tile * 3.7 + var_h * 1.9);   // this stem's own hash
 			vec3 pale = mix(vec3(0.9, 0.91, 0.86), fract(st_h * 5.7) < 0.55 ? vec3(0.9, 0.91, 0.86) : vec3(0.95, 0.82, 0.25), calm);
 			petal = mix(petal, pale, step(st_h, mix(0.22, 0.84, calm)));
 			petal = mix(petal, mix(vec3(mv_lum(petal)), petal, 0.75) + 0.05, 0.6 * calm);
@@ -464,7 +503,7 @@ void vertex() {
 			vec2 lean = vec2(0.09, 0.02);
 			vec2 lean_r = vec2(rc.x * lean.x - rc.y * lean.y, rc.y * lean.x + rc.x * lean.y);
 			// a point of the spray (stem space: y up the stem) in the world: turned, leaning, bent by the wind
-			vec3 form = role < 1.5 ? VERTEX : CUSTOM2.xyz;
+			vec3 form = role < 1.5 ? model : centre.xyz;
 			vec2 fxz = form.xz * xz_k;
 			p = vec3(root.x, gh - 0.032, root.y);
 			p.xz += vec2(rc.x * fxz.x - rc.y * fxz.y, rc.y * fxz.x + rc.x * fxz.y) + len * form.y * form.y * (bend * 0.54 + lean_r);
@@ -478,9 +517,9 @@ void vertex() {
 			} else {
 				// a head: its own hash, size, facing (tilted off the stem toward its own side, the bells nodding, the
 				// wind pushing it), then the petal or the centre on it
-				vec3 hk = CUSTOM2.xyz * vec3(17.1, 5.3, 23.7);
+				vec3 hk = centre.xyz * vec3(17.1, 5.3, 23.7);
 				float hh = fract(sin(dot(hk + vec3(origin.x, 0.0, origin.z) * 0.37 + st_h * 11.0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-				float main_ = step(0.95, CUSTOM2.y);
+				float main_ = step(0.95, centre.y);
 				float bud = step(hh, mix(0.12, 0.05, dk)) * (1.0 - main_);   // a few side heads are still buds
 				float r_near = sa.w * (0.82 + 0.36 * fract(hh * 5.7)) * mix(0.8, 1.0, main_);
 				float r_far = head_r * mix(1.0, 0.7, calm) * mix(0.79, 1.0, main_) * xz_k * ray_k;
@@ -488,7 +527,7 @@ void vertex() {
 				// a drift's heads grow a little more with distance, so at 20-60 m it reads as a patch of its colour
 				float R = mix(r_near, r_far, far_k) * mix(1.0, 0.72, spike) * mix(1.0, 0.4, bud)
 					* mix(1.0, mix(1.7, 1.25, calm), dk * smoothstep(18.0, 45.0, d));
-				float az = hh * TAU * 3.0 + CUSTOM0.z;
+				float az = hh * TAU * 3.0 + spot.z;
 				float tilt = sb.w * (0.55 + 0.9 * fract(hh * 3.3)) + 0.9 * spike;
 				vec3 fn = normalize(vec3(cos(az) * sin(tilt) + bend.x * 0.5, cos(tilt), sin(az) * sin(tilt) + bend.y * 0.5));
 				vec3 ft = normalize(cross(fn, abs(fn.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
@@ -498,25 +537,25 @@ void vertex() {
 				float th0 = hh * TAU;
 				// each petal shrinks into the head at its own threshold where her broom passed (the wake), the same stable
 				// order bringing them back as the spray regrows
-				float wake_k = smoothstep(-0.035, 0.035, 0.045 + 0.91 * fract(CUSTOM1.z + tile * 0.97) - wk.w);
+				float wake_k = smoothstep(-0.035, 0.035, 0.045 + 0.91 * fract(role_data.z + tile * 0.97) - wk.w);
 				if (role < 2.5) {
-					float k = CUSTOM1.y, r = CUSTOM2.w;
-					float l = CUSTOM1.w * mix(1.0, sb.x, smoothstep(0.5, 0.92, r));
+					float k = role_data.y, r = centre.w;
+					float l = role_data.w * mix(1.0, sb.x, smoothstep(0.5, 0.92, r));
 					float th = th0 + TAU * (k + 0.5 * l * sa.y) / nn + 0.3 * (fract(hh * 7.0 + k * 0.618) - 0.5) / nn;
 					float rr = r * R * wake_k * step(k, nn - 0.5) * (0.88 + 0.24 * fract(hh * 13.0 + k * 0.37));
 					vec3 rd = ft * cos(th) + fb * sin(th);
-					float fold = (1.0 - 0.67 * far_k) * CUSTOM1.w * CUSTOM1.w * 0.19;
+					float fold = (1.0 - 0.67 * far_k) * role_data.w * role_data.w * 0.19;
 					fold += 0.086 * sin(k * 2.39 + hh * 6.28) * r * r;
 					float lift = cup * r * r + 0.2 * fract(hh * 3.1 + k * 0.41) * r + fold;
 					p += rd * rr + fn * lift * R * wake_k * step(k, nn - 0.5);
-					nrm = normalize(fn - rd * 2.0 * cup * r - cross(fn, rd) * CUSTOM1.w * 0.46);
+					nrm = normalize(fn - rd * 2.0 * cup * r - cross(fn, rd) * role_data.w * 0.46);
 					// a petal deepens toward its base and lightens toward its tip; daisies are greenish-gold at the heart
 					float vary = 0.86 + 0.24 * fract(hh * 9.1);
 					fc = petal * vary * mix(0.62, 1.06, smoothstep(0.08, 0.85, r));
 					fc = mix(fc, fc * vec3(0.85, 0.92, 0.55), (sp == 0 ? 1.0 : 0.0) * (1.0 - smoothstep(0.1, 0.4, r)));
 					tk = 0.9;
 				} else {
-					float rim = CUSTOM1.w, e = CUSTOM2.w;
+					float rim = role_data.w, e = centre.w;
 					float th = th0 + TAU * e / (mesh_rays > 6.5 ? 7.0 : 4.0);
 					vec3 rd = ft * cos(th) + fb * sin(th);
 					float rc_ = sb.y * R * rim;
@@ -530,13 +569,12 @@ void vertex() {
 			}
 			fc *= 0.91 + 0.12 * var_h + 0.09 * detail;
 		}
-		VERTEX = p - origin;
-		v_wp = p;
-		v_t = 0.0;
-		v_tk = tk;
-		v_col = fc;
-		v_glow = glow;
-		NORMAL = nrm;
+		sampled.wp = p;
+		sampled.t = 0.0;
+		sampled.tk = tk;
+		sampled.col = fc;
+		sampled.glow = glow;
+		sampled.n = nrm;
 	} else {
 		// meadow ribbons of longer leaves over low turf, taller sedges near water (web reach / lane / bh): the long
 		// leaves grow between the flower ribbons (web meadowRibbon), the turf in them stays low
@@ -618,7 +656,7 @@ void vertex() {
 		// blade width along it: tapering; a rice stem stays round to its peak, then its panicle swells; a rice leaf is
 		// widest halfway (web ricePlant.js blade: base, the arc at 48 %, the tip)
 		float taper = stem > 0.5 ? (1.0 - 0.45 * t) * (1.0 + 1.1 * smoothstep(0.62, 0.8, t) * (1.0 - 0.6 * t))
-			: rice > 0.5 ? 0.45 + 2.2 * t * (1.0 - t) : abs(UV.x);   // grass: the web's level widths
+			: rice > 0.5 ? 0.45 + 2.2 * t * (1.0 - t) : abs(uv.x);   // grass: the web's level widths
 		float close_blade = (1.0 - smoothstep(3.7, 15.0, d)) * (1.0 - rice);
 		// Distinct curved tips and a slight twist keep adjacent blades
 		// from folding into parallel planes. Anchor the roots and retain
@@ -626,7 +664,7 @@ void vertex() {
 		float curl = (0.35 + lean_h) * t * t * (1.0 - flat_k) * close_blade;
 		dsp += sidev * (width_h - 0.5) * curl * len * 0.23;
 		dsp += fwd * curl * len * t * 0.092;
-		v_fold = UV.x;
+		sampled.fold = uv.x;
 		float twist = close_blade * t * (0.86 * lean_h - 0.43);
 		vec2 edge = normalize(sidev + fwd * (twist + 0.32 * curl));
 		// A collapsed blade still had a full-width fold. Viewed from
@@ -662,17 +700,16 @@ void vertex() {
 			// a ripe plant's leaves grow from its stems, 0.4 m up (web: from the stem's shoulder)
 			p.y += 0.4 * rice * ripe * step(0.001, len);
 		}
-		VERTEX = p - origin;
-		v_wp = p;
-		v_t = t;
-		v_glow = vec3(rice, 0.0, 0.0);   // grass: x = rice (its own light in light(); no emission on blades)
+		sampled.wp = p;
+		sampled.t = t;
+		sampled.glow = vec3(rice, 0.0, 0.0);   // grass: x = rice (its own light in light(); no emission on blades)
 		// web: past 5 m the blade turns into a stroke of the ground colour, all of it by 42 m
 		float far = smoothstep(5.0, 42.0, d);
 		// web gNrm: the ground's normal, rounded over the clump toward the tips, tilted with the bend (a hillside's
 		// blades take its light, as the terrain beyond them does)
 		// (web dome: (dir0 + fwd x .2 loose) x .6 t; a clumped blade faces about its way out, dir0 = that x cR)
 		// (r19: the dome turns a third as far out in a sunny place, so the near field takes one soft light, not a light per blade)
-		NORMAL = normalize(tn + vec3(fwd.x, 0.0, fwd.y) * mix(0.6, 0.22, land.x) * (c_r + 0.2 * loose) * t * (1.0 - far)
+		sampled.n = normalize(tn + vec3(fwd.x, 0.0, fwd.y) * mix(0.6, 0.22, land.x) * (c_r + 0.2 * loose) * t * (1.0 - far)
 			+ vec3(bend.x, 0.0, bend.y) * 0.19 * t
 			+ vec3(edge.x, 0.0, edge.y) * side * close_blade * 0.32);
 		if (rice > 0.5) {
@@ -680,7 +717,7 @@ void vertex() {
 			// a stem, folded across a leaf, so a plant seen against the sun stands dark with lit edges
 			vec3 nf = normalize(vec3(-tg.y * fwd.x, tg.x, -tg.y * fwd.y));
 			nf *= dot(nf, cam - p) < 0.0 ? -1.0 : 1.0;
-			NORMAL = normalize(nf + vec3(sidev.x, 0.0, sidev.y) * side * (stem > 0.5 ? 0.75 : 0.5));
+			sampled.n = normalize(nf + vec3(sidev.x, 0.0, sidev.y) * side * (stem > 0.5 ? 0.75 : 0.5));
 		}
 		// colours (web vGCol): the terrain's own grass colour at the root point, cool dark roots, light warm tips
 		float n1 = mv_fbm4(look_noise, root / 23.0), nb = mv_fbm4(look_noise, root / 97.0 + 0.71);
@@ -732,34 +769,52 @@ void vertex() {
 		c = mix(c, c * 1.2 + vec3(0.022, 0.026, 0.016), sheen * t * 0.7 * (1.0 - 0.65 * near_g) * (1.0 - rice));
 		// a drift's flower stalk: green below, its spike in the flower's colour (not the far grass's stroke colour)
 		c = mix(c, mix(c * vec3(0.8, 0.95, 0.8), fl_c, smoothstep(0.44, 0.54, t)), fl_b);
-		v_col = mix(c, col * GRASS_TOP * mix(0.98, 1.12, t) * (1.0 + 0.12 * sheen), far * 0.9 * (1.0 - crop) * (1.0 - fl_b));
+		sampled.col = mix(c, col * GRASS_TOP * mix(0.98, 1.12, t) * (1.0 + 0.12 * sheen), far * 0.9 * (1.0 - crop) * (1.0 - fl_b));
 		// Peach-gold tips over cool bases. Large interlocking colour masses use
 		// the same world noise as the clumps instead of sparkling per blade.
 		float fresh = (1.0 - crop) * (1.0 - fl_b) * (1.0 - far) * (1.0 - w_dusk) * (1.0 - mv_sky.x);
 		float tier = smoothstep(0.36, 0.74, n1 * 0.72 + nb * 0.28);
 		float tips = smoothstep(0.44, 0.95, t) * (0.3 + tier * 0.7);
 		vec3 canopy = mix(vec3(0.87, 0.94, 1.12), vec3(1.275, 1.11, 0.85), tips);
-		v_col = mix(v_col, v_col * canopy + vec3(0.008, 0.017, 0.018) * (1.0 - tips), fresh);
+		sampled.col = mix(sampled.col, sampled.col * canopy + vec3(0.008, 0.017, 0.018) * (1.0 - tips), fresh);
 		// the laid swath reads like a mown stripe (web laidTone)
-		v_col = mix(v_col, mv_wake_laid_tone(v_col, wk.xy, root - cam.xz), smoothstep(0.04, 0.6, wk.z));
+		sampled.col = mix(sampled.col, mv_wake_laid_tone(sampled.col, wk.xy, root - cam.xz), smoothstep(0.04, 0.6, wk.z));
 		// back-lit translucency (web vGTrans): less far off, on the plots and near the eye; the rice's leaves and grain
 		// let the low sun through too (gold against it)
-		v_tk = 0.35 * (0.35 + 0.65 * t) * t * (w_sun + w_dusk * 0.8) * (1.0 - crop * 0.5) * (1.0 - far * 0.7) * (1.0 - 0.32 * near_g)
+		sampled.tk = 0.35 * (0.35 + 0.65 * t) * t * (w_sun + w_dusk * 0.8) * (1.0 - crop * 0.5) * (1.0 - far * 0.7) * (1.0 - 0.32 * near_g)
 			* (1.0 - 0.3 * rice);
 		// seasons: dry straw standing out of the snow (frost-pale tips); a golder autumn meadow, fallen-leaf browns on the
 		// tips of the blades left under the crowns
 		if (s_w > 0.0)
-			v_col = mix(v_col, mix(vec3(0.24, 0.17, 0.07), vec3(0.6, 0.52, 0.34), smoothstep(0.0, 1.0, t)), min(1.0, s_w * 1.5) * 0.92);
+			sampled.col = mix(sampled.col, mix(vec3(0.24, 0.17, 0.07), vec3(0.6, 0.52, 0.34), smoothstep(0.0, 1.0, t)), min(1.0, s_w * 1.5) * 0.92);
 		if (s_a > 0.0) {
 			float dry = s_a * (0.68 + 0.32 * smoothstep(0.35, 0.7, nb + (n1 - 0.5) * 0.6));
-			v_col = mix(v_col, v_col * vec3(1.4, 0.86, 0.36), dry);
-			v_col = mix(v_col, vec3(mv_lum(v_col)), 0.2 * dry);
+			sampled.col = mix(sampled.col, sampled.col * vec3(1.4, 0.86, 0.36), dry);
+			sampled.col = mix(sampled.col, vec3(mv_lum(sampled.col)), 0.2 * dry);
 			float lp = fract(keep_h * 19.3 + clump_h * 5.1);
 			vec3 lc = lp < 0.4 ? vec3(0.62, 0.22, 0.04) : lp < 0.7 ? vec3(0.72, 0.46, 0.08) : vec3(0.36, 0.2, 0.08);
-			v_col = mix(v_col, lc, step(fract(lp * 7.7), s_lit * 0.9) * smoothstep(0.1, 0.6, t));
+			sampled.col = mix(sampled.col, lc, step(fract(lp * 7.7), s_lit * 0.9) * smoothstep(0.1, 0.6, t));
 		}
-		v_col = mv_marks_frost(v_col, mk, t, fract(keep_h * 5.7 + height_h * 2.3), d);
+		sampled.col = mv_marks_frost(sampled.col, mk, t, fract(keep_h * 5.7 + height_h * 2.3), d);
 	}
+	return sampled;
+}
+
+void vertex() {
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	// The screen gate is only valid for a centred perspective.
+	vec2 lens = PROJECTION_MATRIX[3].w == 0.0 && length(PROJECTION_MATRIX[2].xy) < 0.00001
+		? abs(vec2(PROJECTION_MATRIX[0].x, PROJECTION_MATRIX[1].y)) : vec2(0.0);
+	MeadowVertex sprout = grow(VERTEX, UV, UV2, COLOR, CUSTOM0, CUSTOM1, CUSTOM2,
+		origin, INV_VIEW_MATRIX[3].xyz, VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, lens);
+	VERTEX = sprout.wp - origin;
+	NORMAL = sprout.n;
+	v_wp = sprout.wp;
+	v_t = sprout.t;
+	v_fold = sprout.fold;
+	v_tk = sprout.tk;
+	v_col = sprout.col;
+	v_glow = sprout.glow;
 }
 
 void fragment() {

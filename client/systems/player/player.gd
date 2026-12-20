@@ -291,6 +291,7 @@ static func _tag_rider(root: Node3D) -> void:
 
 ## The actor (rig) that draws her; the wardrobe calls this when an outfit's model is in.
 func set_actor(a: Node3D) -> void:
+	stage_seat()
 	if actor and is_instance_valid(actor) and actor != a:
 		actor.queue_free()
 	actor = a
@@ -332,7 +333,15 @@ func set_actor(a: Node3D) -> void:
 			_seat_drape.name = "seat_drape"
 			_seat_drape.post = true
 			_seat_drape.lap_drape = a.lap
-			a.skeleton.add_child(_seat_drape)                           # last: after the springs
+			a.skeleton.add_child(_seat_drape)                           # after the springs
+		if a.asset_id == "char_elaina_voile" and a.skeleton:
+			var dress := preload("res://actors/voile_drape.gd").new()
+			dress.name = "voile_drape"
+			if dress.bind(a, _seat_lift):
+				a.skeleton.add_child(dress)
+			else:
+				dress.free()
+				push_error("Missing nightdress cutting pattern or joints")
 
 
 # Sample wall contacts after movement. Reach targets belong to the story and stay intact.
@@ -483,10 +492,49 @@ func move_body(v: Vector3, snap: float) -> bool:
 
 ## Match the shaft and twigs in props.gd (-1.17 to +0.73 along local Z).
 ## One sweep with the rider preserves sliding, even when backing into a roof.
-func _ride_contact(heading: float, tilt: float) -> void:
+static func _shaft_pose(heading: float, tilt: float) -> Transform3D:
 	var pose := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, tilt)
-	_broom_guard.transform = Transform3D(pose * Basis(Vector3.RIGHT, PI / 2),
+	return Transform3D(pose * Basis(Vector3.RIGHT, PI / 2),
 		pose * (Broom.SEAT + Vector3.FORWARD * 0.22))
+
+
+func _ride_contact(heading: float, tilt: float) -> void:
+	_broom_guard.transform = _shaft_pose(heading,tilt)
+
+
+## Resume only at an unoccupied hover. Do not enable the second body
+## shape just to probe it, and keep the regular ground respawn intact.
+func resume_hover(y: float, heading: float) -> bool:
+	if not is_finite(y) or not is_finite(heading) or on_broom or broom.active or dead \
+			or y < pos.y+Broom.CLEAR or y > Broom.MAX_Y or not ability("broom"):
+		return false
+	var at := Vector3(pos.x,y,pos.z)
+	var bells = G.sys("windbells")
+	if bells and bells.locked_at(at) >= 0:
+		return false
+	var place := Transform3D(Basis.IDENTITY,at)
+	if body.test_move(place,Vector3.ZERO,null,0.018,true):
+		return false
+	var sweep := PhysicsShapeQueryParameters3D.new()
+	sweep.shape = _broom_guard.shape
+	sweep.transform = place * _shaft_pose(heading,0.0)
+	sweep.collision_mask = WORLD_MASK
+	sweep.margin = 0.05
+	if not body.get_world_3d().direct_space_state.intersect_shape(sweep,1).is_empty():
+		return false
+	var dry := safe
+	teleport(at,false)
+	safe = dry
+	yaw = heading
+	set_state("broom")
+	broom.mount(false,true)
+	act("sit_broom",{"fade":0.0})
+	air_jumps = 1
+	var lens = G.sys("camera")
+	if lens:
+		lens.set_behind(heading)
+		lens.snap()
+	return true
 
 
 func upgrade(name: String) -> int:
@@ -631,10 +679,49 @@ func invulnerable(sec: float = 1.0) -> void:
 	invuln = maxf(invuln, sec)
 
 
+## A seated exchange owns the drawing rig only. The physical feet,
+## streamed chunk, return camera and save coordinates stay on the path.
+var _bench := Vector3.INF
+var _on_grass := false
+
+
+func talk_mark() -> Vector3:
+	return _bench if _bench.is_finite() else pos
+
+
+func stage_seat(mark := Vector3.INF, heading := 0.0, grass := false) -> bool:
+	var sitting := mark.is_finite()
+	if not sitting and not _bench.is_finite():
+		return false
+	var clip := "sit_ground" if grass else "sit"
+	if sitting and (not actor is Actor or not grounded or on_broom or dead or not actor.play(clip, {"fade": 0.0})):
+		return false
+	_on_grass = grass and sitting
+	_bench = mark
+	visual_pos = talk_mark()
+	if is_instance_valid(_visual):
+		_visual.global_transform = Transform3D(Basis(Vector3.UP, heading if sitting else yaw), visual_pos)
+		_tilt.transform = Transform3D.IDENTITY
+	if actor is Actor:
+		actor.reset_air()
+		if actor.pose:
+			actor.pose.release_feet()
+			actor.pose.seated_lap = 1.0 if sitting and not grass else 0.0
+			actor.pose.seated_grass = 1.0 if _on_grass else 0.0
+			actor.pose.extended_heel = _on_grass
+		if actor.lap:
+			actor.lap.on_bench = sitting and not grass
+			actor.lap.on_ground = _on_grass
+		if not sitting and actor.current in ["sit", "sit_ground"]:
+			actor.play("idle", {"fade": 0.0})
+	return true
+
+
 ## Move instantly. Feet on the ground below when snap (on the broom over water: on the surface, never down on the bed);
 ## picks the state (swim / ground / air) and snaps the camera. Only a spot on dry ground becomes the safe spot: a
 ## teleport over the water keeps the last one, so the out-of-world recovery and drowning never put her on the sea bed.
 func teleport(p: Vector3, snap: bool = true) -> void:
+	stage_seat()
 	var gy := ground_y_at(p.x, p.z, p.y + 0.15 if not snap else p.y + 2.0)
 	var wet := world_is_water(p.x, p.z)
 	var level := water_surface_at(p.x, p.z) if wet else sea_level()
@@ -977,7 +1064,8 @@ func _physics_process(dt: float) -> void:
 			# Sample the incoming ankle curve for Jolt, not that stale clip.
 			footsteps.sample(1.0, actor.asset_id)
 			actor.pose.motion.steps = footsteps
-		actor.pose.sample_feet(self, dt)
+		if not _bench.is_finite():
+			actor.pose.sample_feet(self, dt)
 		# Airflow is visual only. Read actual travel so the cloth relaxes against a wall.
 		var motion := (_cur_pos - _prev_pos) / maxf(dt, 0.001)
 		actor.air_velocity = motion.limit_length(32.0) if motion.length_squared() < 2500.0 and state != "swim" else Vector3.ZERO
@@ -1020,6 +1108,10 @@ func _tick(dt: float) -> void:
 	var pace := _stride_factor()
 	# Suppress steering and mount requests before dispatching by movement mode.
 	var I := _read_input(pace > 0.0)
+	# In the clearing she may choose to leave the butterfly. Keep
+	# the first movement and free the visual root in the same tick.
+	if _on_grass and (I.wish > 0.01 or I.dodge or I.jump_p or I.broom or not grounded or actor.current != "sit_ground"):
+		stage_seat()
 	if I.jump_p and not on_broom:
 		buffer = BUFFER
 	jump_held_t = jump_held_t + dt if I.jump_h else 0.0
@@ -1688,7 +1780,7 @@ func _surface() -> String:
 
 ## Pick the full-body state from movement (web animate()).
 func _animate(dt: float, _I: Dictionary) -> void:
-	if actor == null or dead:
+	if actor == null or dead or _bench.is_finite():
 		return
 	var a = actor
 	var want = null
@@ -1769,6 +1861,8 @@ static func landing_response(x: float, v: float, dt: float) -> Vector2:
 
 func _process(dt: float) -> void:
 	if body == null:
+		return
+	if _bench.is_finite():
 		return
 	var f := Engine.get_physics_interpolation_fraction()
 	visual_pos = _prev_pos.lerp(_cur_pos, f)

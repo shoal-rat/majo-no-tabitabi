@@ -45,6 +45,24 @@ func run(t) -> void:
 	if not garden.is_empty():
 		w.settle(garden.xf.origin)
 		t.ok(not trees._mmis(garden).is_empty(), "the orchard is addressable in the streamed meshes")
+		var prior: bool = w.flooded
+		var house = w._static["18_10"]
+		var orchard = w._instances["18_10"]
+		var shells = w._part_nodes["18_10"]
+		for wet in [not prior, prior]:
+			w.set_flooded(wet)
+			w.settle(garden.xf.origin)
+			var fruit: Dictionary = trees.find(Vector3(2209, 0, 18), 0.03)
+			t.eq(fruit.get("id"), garden.id, "same harvest address after a distant flood")
+			t.ok(house == w._static["18_10"] and orchard == w._instances["18_10"]
+				and shells == w._part_nodes["18_10"], "no blank frame in the village")
+			t.ok(shells.has_node("shell_4") and not trees._mmis(garden).is_empty(),
+				"the original window fittings and fruit trees remain addressable")
+			var solid := false
+			for c in w.placed_cylinders("18_10", _cylinders(w, "18_10")):
+				if absf(c[0]-2209.0)<0.02 and absf(c[3]-18.0)<0.02:
+					solid = true
+			t.ok(solid, "the orchard trunk keeps its collider")
 	# Frostwatch's last turn had two complete crowns reaching across
 	# the stamp. The two trees keep their harvest/save IDs, not only
 	# their rendered trunks. Allow for the width of the sprays.

@@ -21,7 +21,7 @@ var _fabric_cache := {}
 
 static func sew(sk: Skeleton3D, id: String) -> MeshInstance3D:
 	if not sk or G.quality.get("name") == "low" or id not in ["char_elaina",
-			"char_elaina_apprentice", "char_elaina_swim_a", "char_elaina_swim_b"]:
+			"char_elaina_apprentice", "char_elaina_swim_a", "char_elaina_swim_b", "char_elaina_voile"]:
 		return null
 	var source := sk.get_node_or_null("akari_hair") as MeshInstance3D
 	if not source or not source.skin:
@@ -58,6 +58,8 @@ func _cut(id: String) -> ArrayMesh:
 		_binding("traveller_blouse", 0, 0.2397, 0.0045, GOLD, DARK, 12)
 		if id == "char_elaina":
 			_night_coat()
+			for side in [-1, 1]:
+				_inner_cuff(side)
 			_binding("traveller_satchel", 5, 0.4246, 0.0026, GOLD, PLUM, 8)
 			_binding("traveller_satchel", 5, 0.5133, 0.0021, LIGHT, DARK, 0)
 			for sleeve in [1, 5]:
@@ -71,6 +73,8 @@ func _cut(id: String) -> ArrayMesh:
 				_binding("apprentice_blouse", 0, 0.6667, 0.004, PLUM, GOLD, 0, side)
 			_pin(PLUM, PETAL, ENAMEL, 0.74)
 			_day_dress()
+	elif id == "char_elaina_voile":
+		_nightdress()
 	elif id == "char_elaina_swim_a":
 		_pin(Color("c33650"), Color("ffabb0"), TIDE, 1.04)
 		_binding("akari_skirt", 0, 0.675, 0.005, PETAL, PLUM, 12)
@@ -476,6 +480,21 @@ func _motif(i: int, radius: float, rays: int, color: Color, center: Color, heigh
 	_leaf(i, tip - up * radius * 0.29, n, up * radius * 0.58, radius * 0.23, center)
 
 
+func _nightdress() -> void:
+	# Two raised hems on the bias beside the printed welts. Exclude the
+	# collar and bow which share materials but have separate UV islands.
+	var lilac := Color("bd91bd")
+	if _fabric("voile_pleats", 0):
+		var shell: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
+		var skirt := func(i): return shell[i].y < 0.30
+		_sew(_row(1.0 / 21.0).filter(skirt), 0.0025, PEARL, lilac, 28)
+		_sew(_row(3.0 / 21.0).filter(skirt), 0.0016, PEARL, GOLD, 0)
+	if _fabric("voile_ribbon", 0):
+		var silk: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
+		var upper := func(i): return absf(silk[i].y - 1.091) < 0.0035 and silk[i].z < 0.103
+		_sew(_row(0.75).filter(upper), 0.0016, PEARL, IRIS, 16)
+
+
 func _day_dress() -> void:
 	if _fabric("traveller_skirt", 1):
 		var row := _row(0.640)
@@ -502,6 +521,43 @@ func _day_dress() -> void:
 			var row := _row(v)
 			if not row.is_empty():
 				_motif(row[0], 0.012, 4, GOLD, INDIGO)
+
+
+## The bell is open down to the elbow. A gathered inner sleeve,
+## a turned welt and a narrow binding continue out to the actual wrist.
+## Both wrists share the existing relief draw and skin palette.
+func _inner_cuff(side: int) -> void:
+	var hand := "J_Bip_L_Hand" if side > 0 else "J_Bip_R_Hand"
+	var lower := "J_Bip_L_LowerArm" if side > 0 else "J_Bip_R_LowerArm"
+	if _sk.find_bone(hand) < 0 or not _use(_sk, lower):
+		return
+	var end := _sk.get_bone_global_rest(_sk.find_bone(hand)).origin
+	var fore := _sk.get_bone_global_rest(_sk.find_bone(lower)).origin
+	var axis := (end - fore).normalized()
+	var up := Vector3.UP.slide(axis).normalized()
+	var forward := Vector3.BACK.slide(axis).normalized()
+	const N := 22
+	const RINGS := [
+		[-0.135, 0.042, 0.002, INDIGO], [-0.078, 0.049, 0.0045, IRIS],
+		[-0.046, 0.044, 0.004, PEARL], [-0.031, 0.034, 0.0015, SILVER],
+		[-0.028, 0.035, 0.0007, GOLD], [-0.025, 0.035, 0.0007, LIGHT],
+		[-0.008, 0.033, 0.0004, PEARL], [-0.006, 0.026, 0.0004, PLUM]]
+	for i in RINGS.size():
+		var cut: Array = RINGS[i]
+		var start := _pos.size()
+		for j in N:
+			var a := TAU  *  j / N
+			var radial := up * cos(a) + forward * sin(a)
+			var pleat := sin(7.0 * a + 0.22 * i)
+			var radius := float(cut[1]) + float(cut[2]) * pleat
+			var n := radial + axis  *  (0.75 if i >= 6 else 0.12)
+			var tint: Color = cut[3]
+			if i in [1, 2, 3]:
+				tint = tint.lerp(UNDER, 0.18 * (1.0 - pleat))
+			var at := end + axis * float(cut[0]) + radial * radius
+			_point(at, n.normalized(), tint)
+		if i:
+			_bridge(start - N, N)
 
 
 func _night_coat() -> void:

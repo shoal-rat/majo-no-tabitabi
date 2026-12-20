@@ -72,6 +72,7 @@
    "steps": [
     {
      "id": "c_e1_herbs",
+     "aim_pin": true,
      "kind": "talk",
      "npc": "c_e1_herbalist",
      "anchor": "c_e1_herbShop",
@@ -79,6 +80,7 @@
     },
     {
      "id": "c_e1_vane",
+     "aim_pin": true,
      "kind": "talk",
      "npc": "c_e1_clockWitch",
      "anchor": "c_e1_clockWitch",
@@ -250,6 +252,7 @@
     {
      "id": "c_e1_kettle",
      "kind": "cast_at",
+     "sight": true,
      "anchor": "c_e1_markKettle",
      "element": "water",
      "r": 0.7,
@@ -262,6 +265,7 @@
     {
      "id": "c_e1_stove",
      "kind": "cast_at",
+     "sight": true,
      "anchor": "c_e1_markBowl",
      "element": "fire",
      "r": 0.9,
@@ -279,6 +283,7 @@
     },
     {
      "id": "c_e1_spring",
+     "aim_pin": true,
      "kind": "talk",
      "npc": "fran",
      "anchor": "c_e1_springFran",
@@ -294,6 +299,7 @@
     },
     {
      "id": "c_e1_summer",
+     "aim_pin": true,
      "kind": "talk",
      "npc": "fran",
      "anchor": "c_e1_summerFran",
@@ -309,6 +315,7 @@
     },
     {
      "id": "c_e1_autumn",
+     "aim_pin": true,
      "kind": "talk",
      "npc": "fran",
      "anchor": "c_e1_autumnFran",
@@ -340,6 +347,7 @@
     {
      "id": "c_e1_theory1",
      "kind": "cast_at",
+     "sight": true,
      "anchor": "c_e1_markBowl",
      "element": "fire",
      "r": 0.9,
@@ -352,6 +360,7 @@
     {
      "id": "c_e1_theory2",
      "kind": "cast_at",
+     "sight": true,
      "anchor": "c_e1_markCup",
      "element": "ice",
      "r": 0.9,
@@ -364,6 +373,7 @@
     {
      "id": "c_e1_theory3",
      "kind": "cast_at",
+     "sight": true,
      "anchor": "c_e1_markEmber",
      "element": "water",
      "r": 0.9,
@@ -376,6 +386,7 @@
     {
      "id": "c_e1_theory4",
      "kind": "cast_at",
+     "sight": true,
      "anchor": "c_e1_markSmoke",
      "element": "wind",
      "r": 0.9,
@@ -388,6 +399,7 @@
     {
      "id": "c_e1_theory5",
      "kind": "cast_at",
+     "sight": true,
      "anchor": "c_e1_markIcicle",
      "element": "fire",
      "r": 0.9,
@@ -400,6 +412,7 @@
     {
      "id": "c_e1_theory6",
      "kind": "cast_at",
+     "sight": true,
      "anchor": "c_e1_markSeat",
      "element": "wind",
      "r": 0.9,
@@ -411,6 +424,7 @@
     },
     {
      "id": "c_e1_eave",
+     "aim_pin": true,
      "kind": "talk",
      "npc": "fran",
      "anchor": "c_e1_porch",
@@ -431,6 +445,7 @@
      "kind": "follow_trail",
      "npc": "fran",
      "broom": true,
+     "flight_lesson": true,
      "points": [
       {
        "at": "c_e1_chase1",
@@ -606,6 +621,7 @@
     },
     {
      "id": "c_e1_night",
+     "season": "spring",
      "kind": "talk",
      "npc": "fran",
      "anchor": "c_e1_porch",
@@ -619,9 +635,12 @@
     },
     {
      "id": "c_e1_nightFly",
+     "launch_from": "c_e1_nightLaunch",
+     "season": "spring",
      "kind": "follow_trail",
      "npc": "fran",
      "broom": true,
+     "flight_lesson": true,
      "points": [
       {
        "at": "c_e1_night1",
@@ -723,6 +742,8 @@
     },
     {
      "id": "c_e1_nightSky",
+     "hide_pin_during_scene": true,
+     "season": "spring",
      "kind": "talk",
      "npc": "fran",
      "anchor": "c_e1_nightFran",
@@ -737,6 +758,8 @@
    "steps": [
     {
      "id": "c_e1_walkBack",
+     "walk_together": true,
+     "meet_at": "c_e1_packFran",
      "kind": "follow_trail",
      "npc": "fran",
      "broom": false,
@@ -837,6 +860,7 @@
      "kind": "talk",
      "npc": "fran",
      "anchor": "c_e1_gladeFran",
+     "meet_at_end": true,
      "scene": "ep1_07",
      "hour": "dusk"
     }
@@ -857,7 +881,7 @@
     {
      "id": "c_e1_pack",
      "kind": "choose",
-     "anchor": "c_e1_window",
+     "anchor": "c_e1_packShelf",
      "prompt": "c_e1_pack",
      "dlg": "c_e1_pack",
      "var": "ep1_volume",

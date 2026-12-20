@@ -73,12 +73,8 @@ var _reactor = null
 var _guard = null             # her shield (fx shell handle) or null
 var _test_win = null
 var _aim := Vector3.ZERO
-var _circle: Node3D
-var _halo: Node3D
-var _inner: Node3D
-var _diamond: Node3D
-var _ticks: Node3D
-var _chalk: StandardMaterial3D
+const Astrolabe = preload("res://systems/combat/astrolabe.gd")
+var _circle: Astrolabe
 
 
 func _init(c) -> void:
@@ -121,6 +117,8 @@ func start(o: Dictionary = {}) -> String:
 	while d.phase < int(M.last) and (d.hp <= float(M.phaseAt[d.phase + 1]) or float(log.fired) >= float(M.castAt[d.phase + 1])):
 		d.phase += 1
 	_lessons = o.get("lessons")
+	if _lessons != null and log.has("lesson_phase"):
+		d.phase = clampi(int(log.lesson_phase), 0, int(d.phase))
 	_hold = o.hold if o.get("hold") is Callable else Callable()
 	_mirror = o.duel if o.get("duel") is Dictionary else null
 	if _mirror == null:   # the story's running bout (systems/story/spar.gd duel) when it called start_spar itself
@@ -132,6 +130,11 @@ func start(o: Dictionary = {}) -> String:
 		_mirror = _lessons.L.d   # the lessons gate on the story's bout phase
 	_test_win = o.get("test_win")
 	_spawn_fran(o.get("fran"))
+	if _cast:
+		d["motion"] = {"pitch": 0.0, "bank": 0.0, "dip": 0.0, "stop": 0.0, "gaze": 0.0,
+			"air": Vector3.ZERO, "footing": "move", "pace": 0.0, "back": false, "cross": 0.0}
+		if story:
+			_face_off()
 	_proxy = null
 	for x in C.lock_extras:
 		if x is Dictionary and x.get("fran", false):
@@ -165,6 +168,22 @@ func abort() -> void:
 
 func clear() -> void:
 	abort()
+
+
+## Quitting the application can bypass _end. By predelete the UI,
+## player and spell systems may be gone. Break only the strong cycles
+## through the foe filter, reactor callbacks and active shot context.
+func shutdown() -> void:
+	d = null
+	fran = null
+	_reactor = null
+	_guard = null
+	_floor_cb = null
+	_mirror = null
+	_hold = Callable()
+	_lessons = null
+	_proxy = null
+	active = false
 
 
 func _spawn_fran(node) -> void:
@@ -205,11 +224,12 @@ func _spawn_fran(node) -> void:
 	if _actor:
 		_wand = _actor.find_child("wand", true, false)
 		if _wand == null and not ext:
-			_wand = PlayerProps.wand()
-			_actor.attach(_wand, "handR", Vector3(-0.075, -0.025, 0), Vector3(PI / 2, 0, -0.25))
+			_wand = _actor.stage_prop()
 			if _wand.get_parent() == null:   # no skeleton: no wand
 				_wand.free()
 				_wand = null
+		if _actor.pose and _actor.pose.stage_wand:
+			_actor.pose.stage_wand.duelling = true
 	else:
 		_wand = null
 	_air = false
@@ -233,11 +253,7 @@ func _end(result: String, report := true) -> void:
 	if _reactor != null and el and el.has_method("unregister"):
 		el.unregister(_reactor)
 	_reactor = null
-	for p in dd.shots:
-		if p.alive and p.data.get("fran_spar", -1) == dd.id:
-			p.damage = 0.0
-			p.life = p.age
-	dd.shots.clear()
+	_retire_shots(dd)
 	var P = C.player
 	if P and _floor_set:
 		P.damage_floor = _floor_before
@@ -247,8 +263,11 @@ func _end(result: String, report := true) -> void:
 	_floor_cb = null
 	if _broom and is_instance_valid(_broom):
 		_broom.visible = false
-	if _air and _actor and is_instance_valid(_actor):
-		_actor.play("idle")
+	if is_instance_valid(_actor):
+		if _actor.pose and _actor.pose.stage_wand:
+			_actor.pose.stage_wand.duelling = false
+		if _air:
+			_actor.play("idle")
 	_air = false
 	if fran:
 		C.despawn(fran)
@@ -267,6 +286,14 @@ func _end(result: String, report := true) -> void:
 		last = dd.log.duplicate()
 		last.merge({"result": result, "campaign": dd.story, "phase": dd.phase, "remaining": dd.hp}, true)
 	_results[dd.id] = result
+
+
+func _retire_shots(dd: Dictionary) -> void:
+	for p in dd.shots:
+		if p.alive and p.data.get("fran_spar", -1) == dd.id:
+			p.damage = 0.0
+			p.life = p.age
+	dd.shots.clear()
 
 
 func _exhaust(my: int) -> void:
@@ -352,7 +379,7 @@ func _on_struggle(e) -> void:
 
 ## FRAN_DEF.on_damage_filter: every hit that reaches her (C.hit / C.damage). Always 0 for combat's own pipeline.
 func _on_hit(e, n: float, info: Dictionary) -> float:
-	if d == null or e != fran or not C.mine(info.get("source")) or d.hit_lock > 0.0:
+	if d == null or e != fran or not C.mine(info.get("source")):
 		return 0.0
 	if _guard != null and _blocks(info):
 		return 0.0
@@ -362,13 +389,23 @@ func _on_hit(e, n: float, info: Dictionary) -> float:
 
 
 func _reactor_hit(my: int, el, power, h) -> void:
-	if d == null or d.id != my or not (h is Dictionary) or h.get("team") != "player" or h.get("source") == null or d.hit_lock > 0.0:
+	if d == null or d.id != my or not (h is Dictionary) or h.get("team") != "player" or h.get("source") == null:
+		return
+	if _guard != null and _blocks(h):
 		return
 	var dmg = h.get("damage")
 	_hit(str(el) if el != null else "", float(dmg) if dmg != null else float(power) * 7.0, h)
 
 
 func _hit(el: String, raw: float, info: Dictionary) -> void:
+	if d.hp <= 0.0:
+		return
+	# A quick bolt and the follow-up gust can arrive in the same frame.
+	# Let the rider react once, but never pay the damage budget twice.
+	var gust: bool = d.phase >= 2 and el == "wind" and not d.tumble
+	var locked: bool = d.hit_lock > 0.0
+	if locked and not gust:
+		return
 	var M: Dictionary = d.M
 	var reflected: bool = C.time - float(d.reflect_t) < 1.6
 	if info.get("fusion", false) and M.fusion and d.stage != "opening" and not d.tumble:
@@ -376,12 +413,18 @@ func _hit(el: String, raw: float, info: Dictionary) -> void:
 	var open: bool = d.stage == "opening" or reflected
 	if _lessons is Object and _lessons.has_method("on_hit"):
 		_lessons.on_hit(open)
-	# the answer to the spell she is gathering scatters it: a long opening
-	if d.stage == "windup" and d.pattern != null and (ANSWERS.get(d.pattern, []).has(el) or reflected):
-		_break_cast("reflected" if reflected else "broken")
-	# a gust while she is up on the broom throws her off it
-	elif d.phase >= 2 and el == "wind" and not d.tumble and d.stage != "opening":
+	var answer: bool = d.stage == "windup" and d.pattern != null and (ANSWERS.get(d.pattern, []).has(el) or reflected)
+	if gust:
+		# A dive is already an opening while it is in flight. One gust
+		# can both interrupt a windup and knock her down, with one cue.
+		if answer:
+			d.log.fired = int(d.log.fired) + 1
+			G.emit("spar:broken", {"pattern": d.pattern})
 		_tumble()
+		if locked:
+			return
+	elif answer:
+		_break_cast("reflected" if reflected else "broken")
 	raw = clampf(raw, 1.0, 22.0)
 	# an opening is worth so much and no more; outside one she bats spells aside: a graze (more for real elements)
 	var graze := 0.1 if el == "sun" or el == "" else 0.2
@@ -402,15 +445,43 @@ func _hit(el: String, raw: float, info: Dictionary) -> void:
 		floor_hp = float(_lessons.min_hp(d))
 	var before: float = d.hp
 	d.hp = maxf(minf(d.hp, floor_hp), d.hp - amount) if floor_hp > 0.0 else maxf(0.0, d.hp - amount)
-	d.log.hits = float(d.log.hits) + amount
+	# The saved fight must reconstruct the actual shield, even after
+	# repeated attacks against a protected tutorial phase.
+	d.log.hits = float(d.log.hits) + (before - float(d.hp))
 	d.hit_lock = 0.22
 	fran.hp = d.hp
+	if d.hp <= 0.0:
+		_retire_shots(d)
 	# Sparring owns its health budget. Confirm only the amount actually
 	# taken after the lesson floor, without awarding a combo or a kill.
 	if d.hp < before:
-		C.feedback.contact(fran, before - float(d.hp), info, opened, false)
-	C.fx.burst("hit_wind" if open else "summon", fran.pos + Vector3(0, 1.15, 0), {"scale": 0.6, "color": Color("ebd2ab")})
-	_gesture("hit" if open else "guard")
+		C.feedback.contact(fran, before - float(d.hp), info, opened, answer and not gust)
+	elif answer and not gust:
+		# The lesson protected her last point. The cast still broke,
+		# but the hit filter must not claim damage or a shield block.
+		C.sfx("glass_break", {"pos": fran.pos})
+		return
+	if not gust:
+		_contact(el, opened, d.hp < before)
+
+
+## Keep the opponent, the tell and the target brackets visible between
+## impacts. A low spark deflects off the facing side of her barrier.
+func _contact(el: String, opened: bool, paid: bool) -> void:
+	var front: Vector3 = (C.player_pos() - fran.pos).normalized()
+	var at: Vector3 = fran.pos + Vector3.UP * 1.04 + front * 0.38
+	if not paid:
+		C.fx.accents.shield(at, front, Color("a3c6ff"))
+		C.sfx("ward_tick", {"pos": at, "vol": 0.29, "pitch": 0.74})
+		return
+	if opened:
+		var tint: Color = CombatShots.EL_COL.get(el, Color("fff4bf"))
+		C.fx.accents.hit(at, -front, 1.28, tint.lightened(0.18), 0.33)
+		_gesture("hit")
+	else:
+		C.fx.accents.shield(at, front, Color("ffdb88"))
+		if d.stage != "windup" and _actor and _actor.has("guard_hit"):
+			_actor.play("guard_hit", {"restart": true, "next": ""})
 
 
 ## Her raised shield: hits from the front are turned aside.
@@ -428,7 +499,7 @@ func _blocks(info: Dictionary) -> bool:
 	if w.length_squared() > 1e-4 and w.normalized().dot(fwd) < -0.1:
 		return false
 	var at: Vector3 = fran.pos + Vector3(0, 1.2, 0) + fwd * 0.7
-	C.fx.burst("clash", at, {"color": Color("ffe9b0"), "scale": 0.9})
+	C.fx.accents.shield(at, fwd, Color("ffe9b0"))
 	C.sfx("hit_heavy", {"pos": at, "vol": 0.5})
 	G.emit("spell:clash", {"pos": at, "a": "guard", "b": info.get("element", ""), "result": "block", "defender": fran})
 	return true
@@ -456,7 +527,6 @@ func _break_cast(key: String) -> void:
 	_say(key)
 	var at: Vector3 = fran.pos + Vector3(0, 1.3, 0)
 	C.fx.burst("clash_big", at, {"color": Color("ffe7a4"), "scale": 0.7})
-	C.sfx("shatter_crystal", {"pos": fran.pos, "vol": 0.7})
 	C.hitstop(0.08)
 	G.emit("spar:broken", {"pattern": d.pattern})
 	d.pattern = null
@@ -486,7 +556,16 @@ func _fused() -> void:
 func _tumble() -> void:
 	d.tumble = true
 	d.dive = null
+	d.landed = null
+	d.next = null
+	d.pattern = null
+	d["fall_speed"] = -0.75
+	d["settled"] = false
+	d["recover"] = 0.0
 	_cancel(d)
+	d.handle = null
+	_guard_off()
+	_gesture("hit")
 	_circle_off()
 	d.stage = "opening"
 	d.wait = 2.8
@@ -522,6 +601,7 @@ func update(dt: float) -> void:
 	var M: Dictionary = d.M
 	d.t += dt
 	d.wait -= dt
+	_duel_pose(dt)
 	d.hit_lock = maxf(0.0, d.hit_lock - dt)
 	# a new movement begins at a rest, never in the middle of an opening or a chain (nor before its lessons are done)
 	if d.stage == "rest" and d.chain.is_empty() and d.phase < int(M.last) and (d.hp <= float(M.phaseAt[d.phase + 1])
@@ -554,11 +634,17 @@ func update(dt: float) -> void:
 			d.wait = float(OPEN.dive)
 	_pose(dt)
 	_answers(dt)
-	if d.hp <= 0.0 or d.exhausted or (float(d.log.fired) >= float(M.hold) and int(d.log.attempts) + int(d.log.dodged) + int(d.log.blocked) > 0):
-		_end("break" if d.hp <= 0.0 else ("yield" if d.exhausted else "hold"))
+	if d.hp <= 0.0:
+		# Let the final gust read through the landing before the story
+		# takes the camera. No more attacks or damage during this beat.
+		if not d.tumble or (d.settled and d.recover <= 0.12):
+			_end("break")
+			return
+	elif d.exhausted or (float(d.log.fired) >= float(M.hold) and int(d.log.attempts) + int(d.log.dodged) + int(d.log.blocked) > 0):
+		_end("yield" if d.exhausted else "hold")
 		return
 	if d.stage == "windup":
-		_circle_follow(dt)
+		_circle_follow()
 	if d.stage == "rest" and _holds():
 		d.wait = maxf(d.wait, 0.2)   # a lesson has the stage: she waits
 	if d.wait <= 0.0 and d.dive == null:
@@ -566,6 +652,11 @@ func update(dt: float) -> void:
 			d.pattern = _next_pattern()
 			d.stage = "windup"
 			d.wait = _timing(WINDUP, d.pattern) * float(M.windup) * (0.8 if d.phase == 3 else 1.0)
+			# Only the first live counter lesson needs time to read, switch
+			# and send a spell across the clearing. Recall keeps its tempo.
+			if d.phase == 1 and d.story and _lessons is Object and _lessons.has_method("teaching_answer") and _lessons.teaching_answer():
+				d.wait += 0.79
+			d["draw_time"] = d.wait
 			d.tumble = false
 			_tell(d.pattern)
 			if d.pattern != "bolt":
@@ -573,6 +664,8 @@ func update(dt: float) -> void:
 		elif d.stage == "windup":
 			_circle_off()
 			_fire(d.pattern)
+			if d.pattern != "dive":
+				_duel_pose(0.0, true)
 			d.log.fired = int(d.log.fired) + 1
 			_gesture("cast_throw")
 			if d.pattern == "beam":
@@ -629,6 +722,9 @@ func _mirror_out() -> void:
 		_mirror["hp"] = d.hp
 		_mirror["stage"] = d.stage
 		_mirror["pattern"] = d.pattern
+		if d.story and d.phase == 1:
+			var row: Array = CYCLE[1]
+			_mirror["lesson_spell"] = d.pattern if d.stage == "windup" else row[d.step % row.size()]
 
 
 func _timing(tab: Dictionary, pat: String) -> float:
@@ -659,6 +755,35 @@ func _standing(x: float, z: float) -> float:
 	return C.ground_at(x, z, C.land_at(x, z) + 1.2)
 
 
+## Pick the far side of the teaching circle from the pupil's actual entry,
+## including a Continue from behind it. The original north-south approach
+## put the teacher between the player and lens after the third star.
+func _face_off() -> void:
+	var p: Vector3 = C.player_pos()
+	var out := base - p
+	out.y = 0.0
+	var radius := out.length()
+	if radius < 0.5:
+		out = Vector3(sin(C.player.yaw), 0.0, cos(C.player.yaw))
+	else:
+		out /= radius
+	var at := base + out * clampf(8.7 - radius, -5.0, 5.2)
+	d["stance"] = at
+	d["across"] = out.cross(Vector3.UP)
+	# If standing on the original entrance, start a little farther out
+	# along the line of sight. Do not cut through either character.
+	var start: Vector3 = d.cur
+	var span := Vector2(start.x - p.x, start.z - p.z)
+	if span.length() < 1.8 or span.dot(Vector2(out.x, out.z)) < -0.4:
+		start = p.lerp(at, 0.73)
+		start.y = _standing(start.x, start.z)
+		d.cur = start
+		fran.pos = start
+	var lens = G.sys("camera")
+	if lens and _lessons and d.phase == 0:
+		lens.face_opponent(at)
+
+
 ## Where she wants to be this frame (eased toward in _pose).
 func _place() -> Vector3:
 	var t: float = d.t
@@ -667,7 +792,12 @@ func _place() -> Vector3:
 		if d.tumble:
 			var c: Vector3 = d.cur
 			return Vector3(c.x, _standing(c.x, c.z), c.z)
-		out = base + Vector3(sin(t * 0.44) * 4.7, 0, -4.4 - cos(t * 0.37) * 2.2)
+		if d.has("stance"):
+			var step := sin(t * 0.44) * 4.25 * smoothstep(0.35, 2.1, t)
+			var side: Vector3 = d.across
+			out = d.stance + side * step + Vector3.UP.cross(side) * sin(t * 0.51) * 1.2
+		else:
+			out = base + Vector3(sin(t * 0.44) * 4.7, 0, -4.4 - cos(t * 0.37) * 2.2)
 		out.y = _standing(out.x, out.z) + (2.1 + 0.36 * sin(t * 1.7) if d.phase == 1 else 0.0)
 		return out
 	if d.dive != null:
@@ -685,10 +815,102 @@ func _place() -> Vector3:
 	return out
 
 
+## Both the lock and the cuffs follow the same sidestep. Predict where
+## the pupil's path cuts the coat, before their centres actually meet.
+## This does not move the player or turn a dash into a collision stop.
+func _give_way(prev: Vector3, cur: Vector3, dt: float) -> Vector3:
+	var pp: Vector3 = C.player_pos()
+	var delta := cur - pp
+	if dt <= 0.0 or delta.y < -HEIGHT or (delta.y > PlayerSystem.HEIGHT + 0.21 and not d.tumble):
+		return cur
+	delta.y = 0.0
+	if delta.length_squared() > 16.0:
+		return cur
+	var v: Vector3 = C.player.vel
+	v.y = 0.0
+	var axis := delta.normalized()
+	if axis == Vector3.ZERO:
+		axis = -Vector3(sin(d.yaw), 0.0, cos(d.yaw))
+	var away := axis
+	var pace := v.length()
+	var limit := RADIUS + PlayerSystem.RADIUS + 0.065
+	var separation := delta.length()
+	var near := separation
+	var moving := smoothstep(0.55, 6.0, pace)
+	var room := limit + (0.32 if d.tumble else 0.17) + moving * 0.46
+	if pace > 0.4 and delta.dot(v) > 0.0:
+		var along := v / pace
+		var forward := delta.dot(along)
+		var side := along.cross(Vector3.UP)
+		var slip := side.dot(delta)
+		var margin := minf(0.275 * pace, 2.8)
+		near = (delta - along * minf(forward, margin)).length()
+		if near < room:
+			if absf(slip) < 0.03:
+				slip = (base - cur).dot(side)
+			if slip < 0.0:
+				side = -side
+			away = (side + axis * 0.38).normalized()
+			room += 0.24
+	# Retreat before a loose sleeve has to be pulled clear at a sprint.
+	var strain := 1.0 if d.tumble else 1.0 - smoothstep(1.0, 1.81, cur.y - pp.y)
+	var stride := strain * minf(maxf(0.0, room - near), dt * lerpf(3.2, 6.3, moving))
+	var move := away * stride
+	# Don't pull the sidestep back toward the scripted patrol mid-stride.
+	var resisted := (cur - prev).dot(away)
+	if resisted < 0.0 and stride > 0.0:
+		move += away * minf(stride, -resisted)
+	var clearance := delta + move
+	var height := 1.0 - smoothstep(0.82, 1.84, cur.y - pp.y)
+	if clearance.length() < limit * height:
+		var normal := clearance.normalized() if clearance.length() > 0.01 else axis
+		move = normal * limit * height - delta
+	if move.length_squared() <= 1e-8:
+		return cur
+	# Sweep at the waist of the landing, even when the previous sample
+	# was still several metres overhead. Try a tangent at a blocked edge.
+	var floor_y := _standing(prev.x, prev.z)
+	var origin := Vector3(prev.x, floor_y, prev.z)
+	var desired := Vector3(cur.x - prev.x, 0, cur.z - prev.z) + move
+	var step: Vector3 = desired * C.contacts.sweep(fran, origin, desired)
+	if step.length_squared() < desired.length_squared() * 0.5:
+		var alt := axis.cross(Vector3.UP) * desired.length()
+		if alt.dot(away) < 0.0:
+			alt = -alt
+		alt *= C.contacts.sweep(fran, origin, alt)
+		if alt.length_squared() > step.length_squared():
+			step = alt
+	var shifted := origin + step
+	var ground := _standing(shifted.x, shifted.z)
+	if absf(ground - floor_y) > 0.38 or C.is_water(shifted.x, shifted.z):
+		return Vector3(prev.x, cur.y, prev.z)
+	shifted.y = cur.y + ground - _standing(cur.x, cur.z)
+	return shifted
+
+
 func _pose(dt: float) -> void:
 	var want := _place()
 	var k := 40.0 if d.dive != null else (3.2 if d.phase >= 2 else 6.0)
-	var cur: Vector3 = (d.cur as Vector3).lerp(want, minf(1.0, dt * k))
+	var prev: Vector3 = d.cur
+	var cur := prev.lerp(want, minf(1.0, dt * k))
+	if d.has("stance") and d.phase == 0:
+		cur = prev.move_toward(cur, dt * 4.8)
+	cur = _give_way(prev, cur, dt)
+	if d.tumble:
+		want.y = _standing(cur.x, cur.z)
+		# Feet land once at the measured ground, without the long tail
+		# of an exponential descent or an idle clip hanging in midair.
+		d.fall_speed = minf(13.0, d.fall_speed + dt * 25.0)
+		cur.y = maxf(want.y, prev.y - d.fall_speed * dt)
+		if cur.y <= want.y + 0.001:
+			if not d.settled:
+				d.settled = true
+				d.recover = 0.32
+				if not _cast and _actor and _actor.has("land"):
+					_actor.play("land")
+				C.fx.accents.hit(cur + Vector3.UP * 0.12, Vector3.UP, 0.78, Color("ffe2aa"), 0.29)
+				C.sfx("land", {"pos": cur, "vol": 0.57})
+			d.recover = maxf(0.0, d.recover - dt)
 	d.cur = cur
 	var pp: Vector3 = C.player_pos()
 	var yaw: float
@@ -704,7 +926,9 @@ func _pose(dt: float) -> void:
 	fran.yaw = yaw
 	var air: bool = d.phase >= 1 and not d.tumble
 	if _cast:
-		_cast.air_pose("fran", cur, yaw, air)   # the cast moves her holder, shows her broom and seats her
+		d.motion["footing"] = ("fall" if not d.settled else ("land" if d.recover > 0.0 else "move")) if d.tumble else "move"
+		_stride(d.motion, (cur - prev) / maxf(dt, 0.001), yaw, air, dt)
+		_cast.air_pose("fran", cur, yaw, air, d.motion)
 		return
 	if fran.node and fran.node.is_inside_tree():
 		fran.node.global_position = cur
@@ -714,10 +938,39 @@ func _pose(dt: float) -> void:
 		if _broom and is_instance_valid(_broom):
 			_broom.visible = air
 		if _actor:
-			_actor.play("sit_broom" if air else "idle")
+			_actor.play("sit_broom" if air else ("fall" if d.tumble and not d.settled and _actor.has("fall") else "idle"))
 	if _air and _broom and is_instance_valid(_broom):
 		var b := Basis(Vector3.UP, yaw)
 		_broom.global_transform = Transform3D(b, cur + b * Broom.SEAT)
+
+
+## Feet follow the path while the shield, eyes and spell stay on the
+## pupil. Flight uses the cast's existing saddle, lean and hair response.
+func _stride(m: Dictionary, velocity: Vector3, yaw: float, air: bool, dt: float) -> void:
+	var pace := Vector2(velocity.x, velocity.z).length()
+	var axis := Basis(Vector3.UP, -yaw) * velocity
+	var walk: bool = not air and not d.tumble and pace > 0.14
+	if walk:
+		# Hysteresis stops a sideways shuffle alternating between cycles.
+		if absf(axis.z) > pace * 0.24:
+			m.back = axis.z < 0.0
+		var cross := atan2(axis.x, axis.z)
+		if m.back:
+			cross = angle_difference(PI, cross)
+		m.cross = move_toward(m.cross, clampf(cross, -1.12, 1.12), dt * 6.4)
+	else:
+		m.cross = move_toward(m.cross, 0.0, dt * 6.4)
+	m.pace = lerpf(m.pace, minf(4.8, pace) if walk else 0.0, 1.0 - exp(-dt * 19.0))
+	var s := 1.0 - exp(-dt * 7.8)
+	var speed := smoothstep(0.6, 8.0, pace) if air else 0.0
+	var lift := clampf(-velocity.y * 0.040, -0.33, 0.35) if air else 0.0
+	var arc := 0.35 if d.phase >= 2 and d.stage == "rest" and not d.tumble else 0.0
+	m.bank = lerpf(m.bank, clampf(arc - axis.x * 0.042, -0.43, 0.43) * speed, s)
+	m.pitch = lerpf(m.pitch, lift, s)
+	m.gaze = lerpf(m.gaze, -arc * 1.3, s)
+	m.dip = lerpf(m.dip, speed * 0.85 if d.dive != null else speed * 0.28, s)
+	m.stop = lerpf(m.stop, 0.46 if air and d.stage == "windup" else 0.0, s)
+	m.air = velocity.limit_length(26.0) if air else Vector3.ZERO
 
 
 func _wand_tip() -> Vector3:
@@ -731,15 +984,26 @@ func _wand_tip() -> Vector3:
 	return fran.pos + Vector3(sin(y) * 0.6, 1.35, cos(y) * 0.6)
 
 
+func _duel_pose(dt: float, shot := false) -> void:
+	if not _actor or not is_instance_valid(_actor) or not _actor.pose or not _actor.pose.stage_wand:
+		return
+	var t := -1.0
+	if not shot and d.stage == "windup" and d.pattern != "dive":
+		t = 1.0 - float(d.wait) / maxf(0.001, float(d.get("draw_time", 1.0)))
+	_actor.pose.stage_wand.duel_frame(t, shot, d.pattern == "rain", dt)
+
+
 func _gesture(state: String) -> void:
 	if _actor and is_instance_valid(_actor) and _actor.has(state):
+		if state.begins_with("cast_") and _actor.pose and _actor.pose.stage_wand:
+			return
 		_actor.play(state, {"restart": true})
 
 
 func _caster() -> Dictionary:
 	if d.ctx == null:
 		var my: int = d.id
-		d.ctx = {"owner": fran, "team": "enemy", "alive": func(): return d != null and d.id == my, "hand": func(): return _wand_tip(),
+		d.ctx = {"owner": fran, "team": "enemy", "alive": func(): return d != null and d.id == my and d.hp > 0.0, "hand": func(): return _wand_tip(),
 			"data": {"fran_spar": my}, "power": 0.7, "dmg_k": float(d.M.dmg), "on_shot": func(p): _track(my, p)}
 	return d.ctx
 
@@ -814,26 +1078,16 @@ func _guard_off() -> void:
 	if _guard != null:
 		C.fx.release(_guard)
 		_guard = null
+		if is_instance_valid(_actor):
+			_actor.stop("upper", 0.12, "guard")
 
 
 # ---- the patterns: _tell at the start of the wind-up, _fire when it completes ----------------------------------------
 
 func _tell(pat: String) -> void:
+	if pat != "dive":
+		_aim_at_player(BOLT_EL[int(d.log.fired) % 3] if pat == "bolt" else pat)
 	match pat:
-		"bolt":
-			_aim_at_player()
-		"fan":
-			_aim_at_player(COLORS[0])
-			_sigil(COLORS[0], 0.95)
-		"rain":
-			_gesture("cast_raise")
-			_sigil(Color("ffe9b0"), 1.0)
-			C.fx.burst("charge_done", _wand_tip(), {"color": Color("ffe9b0"), "scale": 1.1})
-		"bubbles":
-			_aim_at_player(COLORS[2])
-			_sigil(CombatShots.EL_COL["water"], 0.9)
-		"frost":
-			_aim_at_player(Color("bfefff"))
 		"dive":
 			# the line she will rake, marked on the ground
 			var pp: Vector3 = C.player_pos()
@@ -854,11 +1108,8 @@ func _tell(pat: String) -> void:
 			_gesture("cast_raise")
 			C.sfx("broom_boost", {"pos": fran.pos, "vol": 0.7})
 		"beam":
-			_aim_at_player(Color("ffe9b0"))
 			C.fx.burst("charge_done", _wand_tip(), {"color": Color("ffe9b0"), "scale": 1.5})
 			C.sfx("charge", {"pos": fran.pos, "vol": 0.9})
-		"volley":
-			_aim_at_player(COLORS[1])
 
 
 func _fire(pat: String) -> void:
@@ -871,7 +1122,7 @@ func _fire(pat: String) -> void:
 				_launch(-0.23)
 				_launch(0.23)
 		"fan":
-			d.handle = S.volley(_caster(), P, {"n": 5, "fan": 0.62, "gap": 0.07, "el": "sun", "color": COLORS[d.step % 3], "speed": 11.5,
+			d.handle = S.volley(_caster(), P, {"n": 5, "fan": 0.62, "gap": 0.07, "el": "sun", "color": Astrolabe.TINT.fan, "speed": 11.5,
 				"size": 0.34, "damage": 9.0, "power": 0.7, "turn": 0.25, "life": 3.0})
 		"rain":
 			d.handle = S.star_rain(_caster(), C.player_pos(), {"n": 7, "radius": 4.2, "delay": 1.0, "gap": 0.12, "damage": 10.0,
@@ -910,98 +1161,27 @@ func _launch(offset: float) -> void:
 	C.sfx("cast_" + el, {"pos": from, "vol": 0.45})
 
 
-## A ground sigil under her while she gathers (not up in the air).
-func _sigil(color: Color, dur: float) -> void:
-	if d.phase >= 2:
-		return
-	var at: Vector3 = fran.pos
-	C.fx.warn(Vector3(at.x, _standing(at.x, at.z), at.z), 1.6, dur, color)
-
-
-# ---- the chalk circle at her wand ------------------------------------------------------------------------------------------
-
-func _aim_at_player(color = null) -> void:
+## The aim for the introductory bolt is fixed at the start of the cast.
+func _aim_at_player(key: String) -> void:
 	_aim = C.player_pos() + Vector3(0, 0.95, 0)
-	_make_circle()
-	_chalk.albedo_color = color if color is Color else COLORS[int(d.log.fired) % 3]
-	_circle.visible = true
-	_circle_follow(0.0)
+	if not is_instance_valid(_circle):
+		_circle = Astrolabe.new()
+		C.world.add_child(_circle)
+	_circle.open(key)
+	_circle_follow()
 	_gesture("cast_raise" if d.phase else "cast_throw")
 
 
-func _circle_follow(dt: float) -> void:
-	if _circle == null or not _circle.visible:
-		return
-	var at := _wand_tip()
-	var w := _aim - at
-	if w.length_squared() > 1e-4:
-		var up := Vector3.UP if absf(w.normalized().y) < 0.99 else Vector3.FORWARD
-		_circle.global_transform = Transform3D(Basis.looking_at(w, up), at)
-	else:
-		_circle.global_position = at
-	_halo.scale = Vector3.ONE * (1.0 + maxf(0.0, d.wait) * 0.45)
-	_inner.rotation.z -= dt * 3.0
-	_ticks.rotation.z += dt * 2.0
-	_diamond.rotation.y += dt * 5.0
+func _circle_follow() -> void:
+	if is_instance_valid(_circle) and _circle.visible:
+		var t := 1.0 - clampf(d.wait / maxf(0.001, float(d.get("draw_time", 1.0))), 0.0, 1.0)
+		var head = _actor.bone_pos("head") if is_instance_valid(_actor) else null
+		if not head is Vector3:
+			head = fran.pos + Vector3.UP * 1.48
+		var side := Vector3.LEFT.rotated(Vector3.UP, fran.yaw)
+		_circle.follow(_wand_tip(), _aim, head, side, t)
 
 
 func _circle_off() -> void:
-	if _circle:
+	if is_instance_valid(_circle):
 		_circle.visible = false
-
-
-func _make_circle() -> void:
-	if _circle != null and is_instance_valid(_circle):
-		return
-	_chalk = StandardMaterial3D.new()
-	_chalk.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_chalk.albedo_color = Color("dfbc79")
-	var white := StandardMaterial3D.new()
-	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	white.albedo_color = Color("ffecd0")
-	_circle = Node3D.new()
-	_circle.name = "fran_aim"
-	_halo = _ring(0.84, 0.035)
-	_inner = _ring(0.52, 0.022)
-	_circle.add_child(_halo)
-	_circle.add_child(_inner)
-	_diamond = MeshInstance3D.new()
-	var dm := SphereMesh.new()
-	dm.radius = 0.23
-	dm.height = 0.46
-	dm.radial_segments = 4
-	dm.rings = 1
-	(_diamond as MeshInstance3D).mesh = dm
-	(_diamond as MeshInstance3D).material_override = white
-	_diamond.scale = Vector3(1, 1.7, 1)
-	_circle.add_child(_diamond)
-	_ticks = Node3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.05, 0.16, 0.02)
-	for i in 8:
-		var a := float(i) / 8.0 * TAU
-		var k := MeshInstance3D.new()
-		k.mesh = bm
-		k.material_override = _chalk
-		k.position = Vector3(cos(a) * 0.98, sin(a) * 0.98, 0)
-		k.rotation.z = a + PI / 2.0
-		_ticks.add_child(k)
-	_circle.add_child(_ticks)
-	_circle.visible = false
-	C.world.add_child(_circle)
-
-
-## A chalk ring facing the aim (its plane holds X and Y, like the web's torus).
-func _ring(r: float, tube: float) -> Node3D:
-	var pivot := Node3D.new()
-	var mi := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = r - tube
-	tm.outer_radius = r + tube
-	tm.rings = 42
-	tm.ring_segments = 6
-	mi.mesh = tm
-	mi.material_override = _chalk
-	mi.rotation.x = PI / 2.0
-	pivot.add_child(mi)
-	return pivot

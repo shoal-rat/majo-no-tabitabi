@@ -38,6 +38,12 @@ func begin(b) -> void:
 	var cam = G.sys("camera")
 	var player = b.P()
 	if player and cam and cam.cam:
+		# The lamp and deep canopy completely hide the rooftop from
+		# the door. Show the compass in the street before looking up.
+		if needs_lane(player, bar):
+			b.frame_exit(b.props.meridian.global_position, -0.152)
+			_hint(b)
+			return
 		# A player already looking at the bar keeps that aim. Otherwise
 		# the reverse cut at the door should include the ridge.
 		var gap: Vector3 = bar - player.pos
@@ -46,6 +52,20 @@ func begin(b) -> void:
 		if absf(angle_difference(cam.yaw, turn)) > 0.23 or absf(elev - cam.pitch) > 0.27:
 			b.frame_exit(bar, clampf(elev - 0.107, -0.5, 0.866))
 	_hint(b)
+
+
+## A suggestion, never a trigger volume. A valid gust from anywhere
+## still counts. Keep the actual bird marked once the hand finds north.
+func needs_lane(player, bar: Vector3) -> bool:
+	if not player or player.on_broom or north or count >= need:
+		return false
+	var d: Vector3 = bar - player.pos
+	return d.z < 5.3 or absf(d.x) > maxf(0.77, d.z * tan(tol))
+
+
+func target(b) -> Vector3:
+	var bar: Vector3 = b.props.at("vane")
+	return b.props.meridian.global_position if needs_lane(b.P(), bar) else bar
 
 
 static func reaches(delta: Vector3, dir: Vector3) -> bool:
@@ -75,13 +95,15 @@ func _advice(b) -> String:
 		return "vaneAgain" if hold < 0.4 else "vaneHold"
 	var bar: Vector3 = b.props.at("vane")
 	var path: Vector3 = bar - p.pos
+	if needs_lane(p, bar):
+		return "vaneBack" if path.z >= 1.1 and path.z < 5.3 else "vaneSide"
 	if path.z < 1.1 or absf(path.x) > maxf(0.77, path.z * tan(tol)):
 		return "vaneSide"
-	if not p.on_broom and path.z < 5.3:
-		return "vaneBack"
 	if path.length_squared() > 900.0:
 		return "vaneNear"
 	var direction: Vector3 = sp.aim.dir
+	if direction.z < -0.02 and not p.on_broom:
+		return "vaneTurn"
 	if not reaches(bar - sp.hand_pos(), direction) or direction.z < 0.02 or absf(atan2(direction.x, direction.z)) >= tol:
 		return "vaneAim"
 	return "vaneLost" if resets > 0 else "vaneReady"

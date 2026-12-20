@@ -1,14 +1,16 @@
 class_name CombatFx
 extends Node3D
-## Combat's own effects (the parts of web src/fx/* that fights need to be readable): ground warnings (sigil + ring
-## that fill until the blow lands), ring pulses, glow bursts, starbursts, beams, lightning, point flashes and camera
-## shake. Pooled MeshInstance3Ds with one shader (cfx.gdshader) and per-instance uniforms: no per-effect materials,
+## Combat's own effects (the parts of web src/fx/* that fights need to be readable): ground warnings (a fixed rim
+## and an expanding front), ring pulses, glow bursts, starbursts, beams, lightning, point flashes and camera
+## shake. Pooled MeshInstance3Ds with per-instance uniforms and a fixed mesh per shape,
 ## no allocation per frame once the pool is warm.
 ## With the fx system present (G.sys("fx"), docs/systems/fx.md), bursts go to its recipes of the same name (sparks,
-## dust rings, Jolt chunks near the camera, motes), the shake to its trauma noise, and ground warnings also draw its
-## spinning rune sigil; the glow quads here stay the fallback without it (tests, a failed fx boot) and keep the
+## dust rings, Jolt chunks near the camera, motes), the shake to its trauma noise.
+## The glow quads here stay the fallback without it (tests, a failed fx boot) and keep the
 ## starbursts, rings, shells, orbs and beams that fx has no twin for.
 
+const Dial := preload("res://systems/combat/fall_dial.gd")
+const DIAL_SHADER := preload("res://systems/combat/fall_dial.gdshader")
 const SHADER := preload("res://systems/combat/cfx.gdshader")
 const FxRecipes := preload("res://systems/fx/recipes.gd")
 const COLORS := {
@@ -31,6 +33,7 @@ const BURSTS := {
 var accents := preload("res://systems/combat/impact.gd").new()
 var _pool: Array = []          # free MeshInstance3D
 var _live: Array = []          # {mi, t, dur, kind, grow: Vector2, base: float, fol: Callable?, rot}
+var _dial: ArrayMesh
 var _quad: QuadMesh
 var _cyl: CylinderMesh
 var _sphere: SphereMesh
@@ -46,6 +49,7 @@ var routed := 0                 # bursts handed to the fx system (stats)
 func _ready() -> void:
 	name = "combat_fx"
 	add_child(accents)
+	_dial = Dial.mesh()
 	_quad = QuadMesh.new()
 	_quad.size = Vector2(2, 2)
 	_cyl = CylinderMesh.new()
@@ -95,7 +99,7 @@ func _take(mesh: Mesh) -> MeshInstance3D:
 		mi = MeshInstance3D.new()
 		mi.mesh = mesh
 		var m := ShaderMaterial.new()
-		m.shader = SHADER
+		m.shader = DIAL_SHADER if mesh == _dial else SHADER
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -107,12 +111,15 @@ func _take(mesh: Mesh) -> MeshInstance3D:
 
 
 func _add(mi: MeshInstance3D, kind: float, dur: float, col: Color, extra := {}) -> Dictionary:
-	MvDrawParam.put(mi, "kind", kind)
-	MvDrawParam.put(mi, "col", col)
 	MvDrawParam.put(mi, "life", 0.0)
-	MvDrawParam.put(mi, "alpha", float(extra.get("alpha", 1.0)))
-	MvDrawParam.put(mi, "spin", float(extra.get("spin", 1.2)))
-	MvDrawParam.put(mi, "thick", float(extra.get("thick", 0.06)))
+	if mi.mesh == _dial:
+		MvDrawParam.put(mi, "pigment", col.srgb_to_linear())
+	else:
+		MvDrawParam.put(mi, "kind", kind)
+		MvDrawParam.put(mi, "col", col)
+		MvDrawParam.put(mi, "alpha", float(extra.get("alpha", 1.0)))
+		MvDrawParam.put(mi, "spin", float(extra.get("spin", 1.2)))
+		MvDrawParam.put(mi, "thick", float(extra.get("thick", 0.06)))
 	var h := {"mi": mi, "t": 0.0, "dur": maxf(0.01, dur), "kind": kind, "grow": extra.get("grow", Vector2.ONE),
 		"base": mi.scale.x, "follow": extra.get("follow"), "alive": true, "keep": extra.get("keep", false)}
 	_live.append(h)
@@ -127,18 +134,28 @@ func kill(h) -> void:
 
 # ---- effects ---------------------------------------------------------------------------------------------------------
 
-## Ground telegraph: a spinning sigil and rim that fill for `dur` seconds where something will land (web warnAt).
+## The outer edge always marks the damage radius. A second edge advances
+## to it as the cast winds up. Sample the floor once per cast, including
+## on platforms where the terrain height alone would be misleading.
 func warn(pos: Vector3, radius: float, dur: float, color = "warn", ground_y = null) -> Dictionary:
-	var mi := _take(_quad)
-	var y: float = pos.y if ground_y == null else float(ground_y)
-	var F = _fx()
-	if F:
-		F.sigil(Vector3(pos.x, y, pos.z), {"color": color_of(color), "radius": radius, "dur": dur, "intensity": 1.4, "spin": 1.2,
-			"y": y + 0.07})
-	mi.global_position = Vector3(pos.x, y + 0.06, pos.z)
-	mi.rotation.x = -PI * 0.5
-	mi.scale = Vector3.ONE * radius
-	return _add(mi, 0.0, dur, color_of(color), {"spin": 1.2})
+	var mi := _take(_dial)
+	var at := Vector3(pos.x, pos.y if ground_y == null else float(ground_y), pos.z)
+	var r := maxf(radius, 0.01)
+	mi.global_position = at + Vector3.UP * 0.092
+	mi.scale = Vector3.ONE * r
+	mi.extra_cull_margin = r + 0.12
+	var combat = G.sys("combat")
+	MvDrawParam.put(mi, "cardinal", Dial.slope(combat, at, r, 0.0))
+	MvDrawParam.put(mi, "diagonal", Dial.slope(combat, at, r, PI / 4))
+	return _add(mi, 0.0, dur, color_of(color))
+
+
+## A lesson can own its countdown, including a pause to read dialogue.
+## Its owner must release the handle on cancellation as well as impact.
+func drive_mark(h: Dictionary, fraction: float) -> void:
+	if h.get("alive", false) and h.kind == 0.0:
+		h["driven"] = true
+		MvDrawParam.put(h.mi, "life", clampf(fraction, 0.0, 1.0))
 
 
 ## An expanding ring on the ground (shockwaves, landings): radius grows from 0.3 → 1 of `radius`.
@@ -307,6 +324,8 @@ func step(dt: float) -> void:
 	accents.step(dt)
 	for i in range(_live.size() - 1, -1, -1):
 		var h: Dictionary = _live[i]
+		if h.get("driven", false) and h.t < h.dur:
+			continue
 		h.t += dt
 		var k: float = clampf(h.t / h.dur, 0.0, 1.0)
 		var mi: MeshInstance3D = h.mi

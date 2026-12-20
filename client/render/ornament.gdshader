@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 #include "res://render/look.gdshaderinc"
+#include "res://render/sightline.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 
 #include "res://render/country_rock.gdshaderinc"
@@ -17,6 +18,10 @@ void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = mv_wind.w;
 	float kind = round(UV.x);
+	// High bits mark fitted street hardware. Measure a single camera
+	// distance per fitting so that the glass never loses its frame.
+	float fixture = floor(kind / 32.0);
+	if (fixture >= 2.0) kind -= fixture * 32.0;
 	bool display = kind >= 32.0;
 	if (display) kind -= 32.0;
 	pigment = COLOR.rgb;
@@ -39,10 +44,41 @@ void vertex() {
 		steel = 0.72;
 	} else if (kind == 4.0) {
 		steel = 0.6;
-	} else if (kind == 5.0) {
+	} else if (kind == 25.0) {
+		// Enamel, with the same moving sky reflection as the shop glass.
+		steel = 0.98;
+		lit_glass = 0.076;
+	} else if (kind == 26.0) {
+		float wave = sin(4.6*t + p.y*7.0 + p.x*5.1) + 0.42*sin(6.7*t + p.z*4.25);
+		VERTEX.z += UV.y * (0.32 + mv_wind.z*0.32) * wave;
+		VERTEX.x += UV.y * 0.32 * sin(2.7*t + p.y*3.1);
+		// Cloth falls onto the stump when the bottle tips onto its side.
+		vec3 up = vec3(MODEL_MATRIX[0].y, MODEL_MATRIX[1].y, MODEL_MATRIX[2].y);
+		float pivot = length(up.xz)*0.086;
+		VERTEX += up * max(0.0, 0.006 - pivot - dot(up, VERTEX));
+		pigment *= 0.95 + 0.11*wave;
+	} else if (kind == 27.0) {
+		// Capsule stalks grow straight out of a tilted cushion. Scale in
+		// local space around their planted root, out of sight at 28 m.
+		stone = -1.0;
+		float dist = length(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
+		float winter = mv_season_at(p.xz).x * mv_season.x;
+		float growth = (1.0 - smoothstep(13.0, 27.0, dist)) * (1.0 - smoothstep(0.39, 0.86, winter));
+		VERTEX.xz += mv_wind.xy * UV.y * UV.y * 0.013 * sin(t * 3.2 + p.x + 2.0 * p.z) * mv_wind.z;
+		VERTEX *= growth;
+		pigment = mix(pigment, MV_SNOW, winter * 0.79);
+	} else if (kind == 24.0) {
+		stone = -1.0; // the free-standing rose lattice, never a solid wall
+	} else if (kind == 5.0 || kind == 19.0) {
+		stone = -1.0;
 		float winter = mv_season_at(p.xz).x * mv_season.x;
 		pigment = mix(pigment, MV_SNOW, winter * 0.85);
 		VERTEX.xz += mv_wind.xy * UV.y * 0.07 * sin(t * 2.2 + p.x + 2.0 * p.y) * mv_wind.z;
+		if (kind == 19.0) {
+			// A little transmitted light through the cup, gone after sunset.
+			float backlit = max(0.0, -dot(normalize(mat3(MODEL_MATRIX) * NORMAL), mv_sun_dir));
+			lit_glass = (0.026 + 0.078 * backlit) * (1.0 - mv_sky.x) * (1.0 - winter);
+		}
 	} else if (kind == 18.0) {
 		// Only the enamel carries the house colour. Brass, timber and
 		// the semi-circular light remain independent of the paint.
@@ -109,6 +145,18 @@ void vertex() {
 			lit_glass += (0.028 + 0.29 * warm + 0.018 * dark) * (0.33 + rim * 0.89);
 		}
 	}
+	if (fixture >= 2.0) {
+		vec3 centre = vec3(0.0, -0.55, 0.64);
+		vec3 extent = vec3(0.24, 0.45, 0.36);
+		if (fixture == 3.0) {
+			extent = vec3(1.40, 0.51, 0.67);
+		} else if (fixture > 3.0) {
+			extent = vec3(0.36, 0.75, 0.68);
+		}
+		vec3 lens = -MODELVIEW_MATRIX[3].xyz * mat3(MODELVIEW_MATRIX);
+		float gap = length(max(abs(lens - centre) - extent, vec3(0.0)));
+		stone = -2.0 - (1.0 - smoothstep(0.73, 1.18, gap));
+	}
 }
 
 // Salt staining, worn quartz stringers and tool marks on dressed
@@ -136,8 +184,17 @@ vec3 rubbed_stone(vec3 p, vec3 n, float distance_m, vec3 tint) {
 void fragment() {
 	// Even a swept camera can pass into an uncollided basket or garland.
 	// Keep shadow and reflection views intact.
-	if (PROJECTION_MATRIX[3][3] < 0.5 && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u
-			&& mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
+	if (PROJECTION_MATRIX[3][3] < 0.5 && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u) {
+		// Treat herbs, flowers and the thin trellis as foliage in the
+		// main view. The camera can sit right inside a climbing rose.
+		if (stone < -1.5 && mv_follow_focus.w != 0.0) {
+			float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+			if (-stone - 2.0 > ign || mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
+		} else if (stone < -0.5 && mv_follow_focus.w != 0.0) {
+			if (mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)
+					|| mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
+		} else if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
+	}
 	ALBEDO = pigment;
 	if (stone > 5.5) {
 		ALBEDO = rubbed_stone(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
@@ -183,6 +240,12 @@ void fragment() {
 		vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
 		float sky = smoothstep(-0.31, 0.65, r.y);
 		float d = abs(r.y - 0.19 + 0.62 * r.x + 0.37 * r.z);
+		if (steel > 0.97) {
+			float rim = pow(1.0 - abs(dot(VIEW, normalize(NORMAL))), 2.4);
+			float glint = 1.0 - smoothstep(0.012, 0.084, abs(r.y - 0.22 - 0.38*r.z));
+			ALBEDO *= 0.73 + 0.46*sky;
+			ALBEDO += vec3(0.62, 0.87, 0.97) * (0.48*rim + 0.5*glint);
+		}
 		float drift = 1.0 - smoothstep(0.04, 0.29, d);
 		float feather = 1.0 - smoothstep(0.01, 0.037, abs(d - 0.144));
 		float light = (1.0 - 0.85 * mv_sky.x) * (1.0 - smoothstep(9.0, 39.0, length(VERTEX)));

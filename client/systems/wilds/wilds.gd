@@ -313,7 +313,7 @@ func _collect_star(s: Dictionary, o := {}) -> bool:
 		_toast(tt("toast.star", {"n": n, "of": of}), {"icon": "star", "dur": 2.4})
 	var dust := int(D.get("STAR_DUST", 3))
 	if dust > 0:
-		_pickup("stardust", s.pos, dust)
+		_award("stardust", s.pos, dust, quiet)
 	G.emit("wilds:star", {"id": s.id, "n": n, "of": of})
 	# every STAR_STEP: the stars recognise each other
 	var step := int(D.get("STAR_STEP", 6))
@@ -330,18 +330,19 @@ func _collect_star(s: Dictionary, o := {}) -> bool:
 	return true
 
 
-## Pay a loot record {dust, items: {id: n}, upgrade} at pos: pickups hop out and fly to her; a level is applied (its
+## Bank a loot record {dust, items: {id: n}, upgrade} at pos. A level is applied (its
 ## worth in stardust, 60, when it is already at the top).
 func grant(loot: Dictionary, pos: Vector3, o := {}) -> void:
 	if loot.is_empty():
 		return
 	var at := pos + Vector3(0, 0.6, 0)
+	var quiet: bool = o.get("silent", false)
 	if int(loot.get("dust", 0)) > 0:
-		_pickup("stardust", at, int(loot.dust))
+		_award("stardust", at, int(loot.dust), quiet)
 	var items = loot.get("items", {})
 	if items is Dictionary:
 		for id in items:
-			_pickup(str(id), at, int(items[id]))
+			_award(str(id), at, int(items[id]), quiet)
 	var up := str(loot.get("upgrade", ""))
 	if up != "" and up != "<null>":
 		var C = G.sys("collect")
@@ -351,7 +352,7 @@ func grant(loot: Dictionary, pos: Vector3, o := {}) -> void:
 				var icon := "heart" if up == "hp" else ("spirit" if up == "mana" else up)
 				_later(1.6, func(): _toast(tt("toast.upgrade." + up, {"lv": lv}), {"icon": icon, "dur": 4.5}))
 		else:
-			_pickup("stardust", at, 60)
+			_award("stardust", at, 60, quiet)
 
 
 # ---- landmarks ---------------------------------------------------------------------------------------------------
@@ -389,8 +390,9 @@ func _discover(e: Dictionary, o := {}) -> bool:
 		_sfx("ui_page", {"vol": 0.5})
 		var P = G.sys("player")
 		var fd := int(D.get("FIND_DUST", 5))
-		if fd > 0 and P and "pos" in P:
-			_pickup("stardust", P.pos + Vector3(0, 1.4, 0), fd)
+		if fd > 0:
+			var at: Vector3 = P.pos + Vector3(0, 0.47, 0) if P else Vector3.ZERO
+			_award("stardust", at, fd)
 	G.emit("wilds:found", {"id": id, "region": e.region})
 	markers_dirty = true
 	return true
@@ -448,9 +450,9 @@ func cairn_stone(id: String, o := {}) -> bool:
 	_sfx("rock_fall", {"vol": 0.35})
 	var W = G.sys("world")
 	var cd := int(D.get("CAIRN_DUST", 10))
-	if cd > 0 and W:
-		_pickup("stardust", Vector3(float(l.x), W.height_at(float(l.x), float(l.z)) + 2.6, float(l.z)), cd)
 	var quiet: bool = o.get("silent", false)
+	if cd > 0 and W:
+		_award("stardust", Vector3(float(l.x), W.height_at(float(l.x), float(l.z)) + 2.6, float(l.z)), cd, quiet)
 	if not quiet:
 		_toast(tt("toast.cairn"), {"icon": "eye", "dur": 2.6})
 	var at := Vector3(float(l.x), 0, float(l.z))
@@ -661,12 +663,12 @@ func _observe(pos: Vector3, w: Dictionary, speed: float, flying: bool) -> void:
 
 # ---- helpers ------------------------------------------------------------------------------------------------------
 
-func _pickup(kind: String, pos: Vector3, n: int) -> void:
+func _award(kind: String, pos: Vector3, n: int, quiet := false) -> void:
 	var C = G.sys("collect")
-	if C and C.has_method("spawn_pickup"):
-		C.spawn_pickup(kind, pos, n)
-	else:
-		G.emit("combat:drop", {"kind": kind, "pos": pos, "n": n})
+	if C and C.grant_reward(kind, pos, n, quiet):
+		return
+	# Non-inventory drops such as health keep their physical pickup rules.
+	G.emit("combat:drop", {"kind": kind, "pos": pos, "n": n})
 
 
 func _toast(text: String, o: Dictionary) -> void:

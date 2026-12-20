@@ -512,11 +512,16 @@ void fragment() {
 		float mk = clamp((min(m.r, m.b) - m.g) / MIRROR_MARK, 0.0, 1.0);
 		m = max((m - vec3(MIRROR_MARK, 0.0, MIRROR_MARK) * mk) / max(1.0 - mk, 0.02), vec3(0.0));
 		cover *= 1.0 - mk;
+		// From above, read through the water. A near-horizontal view
+		// still picks up the entire bank. Do not dim the rider tile.
+		float overhead = smoothstep(14.0, 76.0, cam.y - v_wp.y) * smoothstep(0.09, 0.49, -view.y);
+		cover *= 1.0 - 0.82 * overhead;
 		cover *= 1.0 - fetch * chop_k * (0.32 + 0.44 * smoothstep(0.02,0.22,abs(shimmer)));
 		refl = mix(sky, m, cover);
 		open = 1.0 - cover;
 		// a broad directional fill keeps the shore and the rider whole across the waves (web: wF up to 0.38)
-		F = mix(F, max(F, 0.52 + 0.10 * cm - 0.20 * bay), cover * (1.0 - foam_a));
+		float floor_f = (0.52 + 0.10 * cm - 0.20 * bay) * (1.0 - 0.77 * overhead);
+		F = mix(F, max(F, floor_f), cover * (1.0 - foam_a));
 	}
 #endif
 	refl *= 1.0 + 0.34 * facet + bank_face;

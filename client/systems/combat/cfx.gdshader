@@ -1,6 +1,5 @@
 shader_type spatial;
 // Combat's own small effects (systems/combat/cfx.gd): one shader, per-instance uniforms, pooled quads / cylinders.
-//   kind 0 warn sigil  — a ground circle that fills over its life, rim + rotating ticks (web attacks.js warnAt)
 //   kind 1 ring pulse  — an expanding, fading ring (web fx.ring, shockwaves)
 //   kind 2 glow ball   — a soft camera-facing glow (bursts, charge_done, hits)
 //   kind 3 starburst   — a four-point star flash (web fx.starburst)
@@ -37,17 +36,7 @@ void fragment() {
 	float r = length(c);
 	float a = 0.0;
 	vec3 rgb = col.rgb;
-	if (kind < 0.5) {
-		float rim = smoothstep(0.9, 0.93, r) * (1.0 - smoothstep(0.97, 1.0, r));
-		float ang = atan(c.y, c.x) + TIME * spin;
-		float ticks = step(0.55, fract(ang * 12.0 / 6.2831853)) * smoothstep(0.72, 0.74, r) * (1.0 - smoothstep(0.8, 0.82, r));
-		float inner = smoothstep(0.5, 0.52, r) * (1.0 - smoothstep(0.54, 0.56, r));
-		float f = life * 0.93;
-		float disc = (1.0 - smoothstep(f - 0.02, f, r)) * 0.28;
-		float edge = smoothstep(f - 0.05, f, r) * (1.0 - smoothstep(f, f + 0.01, r)) * 0.8;
-		a = rim * 0.95 + ticks * 0.6 + inner * 0.45 + disc + edge;
-		a *= smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.97, 1.0, life));
-	} else if (kind < 1.5) {
+	if (kind < 1.5) {
 		float w = thick;
 		a = smoothstep(1.0 - w * 2.0, 1.0 - w, r) * (1.0 - smoothstep(1.0 - w * 0.3, 1.0, r));
 		a *= 1.0 - life;

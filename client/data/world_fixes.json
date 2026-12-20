@@ -687,6 +687,7 @@
   ]
  },
  "grass_clear": [
+  {"x": 2088, "z": -58, "r": 2.85, "band": [0.0, 1.65], "inside": 0.045, "why": "worn clearing under the loose timber and the chopping block, with a soft meadow edge"},
   {"x": -2395.5, "z": -587.5, "hx": 5, "hz": 34, "why": "west curtain wall foot"},
   {"x": -1919, "z": -600, "hx": 4.5, "hz": 24.5, "why": "east curtain wall foot"},
   {"x": -2194.5, "z": -448.5, "hx": 1, "hz": 1, "why": "outlying paving"},

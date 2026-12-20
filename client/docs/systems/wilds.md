@@ -32,7 +32,7 @@ not saved, as on the web: they are physical and happen again.
 | star pick-up | touch 2.6 m from her chest (on foot or broom); +3 stardust (`STAR_DUST`); toast n/48 | same |
 | star drawing | gem (3 layers) spinning within 220 m; far glint 12–21 px, fades in 14–40 m, out 420–900 m | same; one MultiMesh for gems, one for glints |
 | star rewards | every 6 (`STAR_STEP`): 8 rows, 380 stardust, broom / charm / mana / hp levels at 12 / 24 / 36 / 48, a line of 「漏星魔女的手记」 | same |
-| discovery | first visit (inside landmark radius + 18 m, \|dy\| < 140, checked every 0.3 s): toast or banner (large landmarks, not during a boss), map pin, +5 stardust (`FIND_DUST`) | same |
+| discovery | first visit (inside landmark radius + 18 m, \|dy\| < 140, checked every 0.3 s): toast or banner (large landmarks, not during a boss), map pin, +5 stardust (`FIND_DUST`) | banked at the moment of discovery, including at flight speed |
 | cairns | 5, 「添一块石头」 (interact 2.8 m), +10 stardust (`CAIRN_DUST`), marks the stars within 700 m (`CAIRN_REACH`) 1.4 s later | same |
 | perches | 4 high points (`PERCHES`: tower, lighthouse, keep 950 m; aqueduct 700 m) mark the stars in reach | same, checked every 0.5 s |
 | Travel Sights | 6 regions (coast moor heart crags vale west): places found, stars, chests per region | same, `journal()` feeds the ui's menu |
@@ -125,6 +125,10 @@ reloading interrupts the pause. The `field_` key in the save's existing
 `seen` dictionary prevents repeats. All observations are optional. Star
 collection, rewards and quest flags are unchanged.
 
+One-off exploration rewards enter the inventory in the same tick as the map, puzzle or journal entry.
+The short arc to the purse is cosmetic. Fast flight, a full pickup pool, a scene change or a save mid-arc
+cannot reduce or double the payout. Enemy drops, loose food, hearts and mana still use physical pickup rules.
+
 ## API
 
 ```
@@ -132,7 +136,7 @@ wilds:   wstate() · stars() · star_count() · star_total() · collect_star(id,
          cairn_stone(id, o) · sight_from(pos, reach, o) · grant(loot, pos, o) · markers() · journal()
          resolve_at(lm, rec) · add_marker_source(fn) · ring_journal / page_places (Callables other systems set)
 puzzles: state(id) · get_p(id) · counts() · open_chest(id, o) · debug_open(id) · markers(out)
-collect: spawn_pickup(kind, pos, n) · apply_upgrade(k, n) · level(k) · use_item(id) · flush() · clear() · stats()
+collect: spawn_pickup(kind, pos, n) · grant_reward(kind, pos, n, quiet) · apply_upgrade(k, n) · level(k) · use_item(id) · flush() · clear() · stats()
 events:  wilds:star {id, n, of} · wilds:found {id, region} · wilds:solved {id, kind, lm} · wilds:chest {id, lm}
          item:collected {id, kind, pos} · upgrade {id, level}
 ```

@@ -130,6 +130,13 @@ func _rules() -> void:
 	t.ok(Wardrobe.unlocked("swim_b", {"majo_finished": true}), "swimsuits unlocked by majo_finished")
 	t.eq(Wardrobe.journey_outfit({"majo_named": true, "majo_finished": true}, "swim_a"), "swim_a", "saved swimsuit kept once unlocked")
 	t.eq(Wardrobe.journey_outfit({"majo_named": true, "majo_finished": true}, "nope"), "elaina", "unknown save: the witch's clothes")
+	t.ok(not Wardrobe.unlocked("voile", {"majo_named": true}), "the dress respects story progress")
+	t.eq(Wardrobe.journey_outfit({}, "voile"), "apprentice", "early saves cannot override the opening outfit")
+	t.eq(Wardrobe.journey_outfit({"majo_finished": true}, "voile"), "voile", "the dress can be saved after credits")
+	var cards: Array = G.data("outfits", {}).get("OUTFITS", [])
+	t.eq(cards.size(), Wardrobe.OUTFITS.size(), "every player rig has a wardrobe card")
+	for card in cards:
+		t.eq(Wardrobe.by_id(card.id).get("asset", ""), card.asset, "same outfit asset in menu and field")
 	# rebinding swaps on conflict (web panels.js)
 	t.eq(I.rebind("jump", "KeyE"), "interact", "rebinding jump to E takes it from interact")
 	t.eq([I.keys.get("jump"), I.keys.get("interact")], ["KeyE", "Space"], "…and interact gets Space")
@@ -230,6 +237,19 @@ func _climb() -> void:
 	I.sim_move(0, 1)
 	await _ticks(5)
 	t.ok(P.state == "climb", "push towards the wall still catches it")
+	I.sim_move(0, 0)
+	for direction in [-1, 1]:
+		for i in 12:
+			I.sim_look(direction * 124.0, 0.0)
+			await _ticks(1)
+		await _ticks(4)
+		var chest: Vector3 = P.pos + Vector3.UP * 1.16
+		var view: Vector3 = g.camera.to_local(chest)
+		t.ok(P.state == "climb" and view.z < -2.0 and absf(view.x) < 0.75, "both shoulder orbits keep the climber in frame")
+		var before: float = cam.yaw
+		I.sim_look(-direction * 36.0, 0.0)
+		await _ticks(3)
+		t.ok(angle_difference(before, cam.yaw) * direction > 0.01, "orbit responds immediately on reversal")
 	await _place(23.2, 0, PI / 2)
 	I.sim_move(0, 1)
 	var grabbed := false

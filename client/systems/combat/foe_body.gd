@@ -7,6 +7,7 @@ extends RefCounted
 ##   - humanoids: an Actor (the heroine's rig and clip set) in a rogue's hat and cloak colours.
 ## Pooled per kind (4 each). FoeBody.build(e) / release(e) / play(e, state, o) / update(e, dt) / flash(e) / dissolve(e).
 
+const WindroseWolf := preload("res://systems/combat/windrose_wolf.gd")
 const Regalia := preload("res://systems/combat/regalia.gd")
 const MODELS := "res://assets/web/models/"
 ## asset id -> GLB (the web swaps the pack bodies for the sculpt kit: creature.js KIT_BODY / KIT_OWN, golem-body.js)
@@ -25,6 +26,8 @@ static var _page_mesh: ArrayMesh
 
 
 static func key_of(e: Foe) -> String:
+	if e.stardust_wolf:
+		return "glb:windrose_wolf"
 	if e.def.get("humanoid", false):
 		return "actor:" + str(e.def.get("asset", ""))
 	if e.def.get("body", "") != "":
@@ -145,7 +148,8 @@ static func _make(e: Foe, key: String) -> Node3D:
 		if ps:
 			body = ps.instantiate()
 			Look.apply(body, str(e.def.get("asset", "")), {"creature": true})
-			Regalia.fit(body, str(e.def.get("asset", "")), parts)
+			if not e.stardust_wolf or not WindroseWolf.new().fit(body, parts):
+				Regalia.fit(body, str(e.def.get("asset", "")), parts)
 			var ap: AnimationPlayer = body.find_child("AnimationPlayer", true, false)
 			if ap:
 				root.set_meta("anim", ap)
@@ -564,6 +568,8 @@ static func _aura(e: Foe) -> void:
 	if not e.dead and e.aggro and not e.dormant:
 		if e.data.get("rally_aura", false):
 			col = AURA_RALLY
+		elif e.stardust_wolf:
+			col = Color("99efff")
 		elif e.elite:
 			col = e.data.get("elite_col", Color("#ffe08a"))
 		elif e.def.get("humanoid", false) and e.data.get("el") is String and (e.type == "caster" or e.type == "raider"):
@@ -581,10 +587,7 @@ static func _aura(e: Foe) -> void:
 		au = F.emitter("motes", {"pos": e.center(), "color": col, "radius": maxf(0.5, e.radius * 1.3), "rate": 0.9})
 		e.data["_aura"] = au
 		e.data["_aura_col"] = col
-		if not e.data.get("_aura_owned", false):
-			e.data["_aura_owned"] = true
-			e.own(func(): aura_off(e))
-	au.pos = Vector3(e.pos.x, e.pos.y + e.height * 0.35, e.pos.z)
+	au.pos = Vector3(e.pos.x, e.pos.y + e.height * (0.82 if e.stardust_wolf else 0.35), e.pos.z)
 
 
 static func aura_off(e: Foe) -> void:

@@ -13,7 +13,8 @@ var O := Vector3.ZERO
 var _sk: Skeleton3D
 var _cloth: Array = []     # [{mi, verts, idx, bones, weights, bind_bone, bind_pose, out}]
 const CLOTH := ["elaina_overcoat", "elaina_turnback", "elaina_hemWelt", "traveller_coat", "traveller_skirt",
-		"akari_beach_shirt", "akari_skirt", "akari_swim_neckline", "akari_swim_waist", "GarmentRelief"]
+		"akari_beach_shirt", "akari_skirt", "akari_swim_neckline", "akari_swim_waist", "GarmentRelief",
+		"voile_pleats", "voile_linen", "voile_ruffle", "voile_ribbon", "voile_piping", "voile_sheen"]
 var verbose := false
 
 
@@ -30,7 +31,7 @@ func run(t_) -> void:
 	g.mode = "play"
 	g.params["broom"] = true
 	O = P.use_arena()
-	for outfit in ["swim_a", "swim_b", "elaina", "apprentice"]:
+	for outfit in ["swim_a", "swim_b", "elaina", "apprentice", "voile"]:
 		await P.set_outfit(outfit, true)
 		await _ticks(5)
 		_bind(outfit == "swim_a")
@@ -47,9 +48,11 @@ func run(t_) -> void:
 		await _stand(outfit + " (combat)", true)
 		combat.in_combat = prior
 		combat.set_physics_process(live)
-		if outfit in ["elaina", "apprentice"]:
+		if outfit in ["elaina", "apprentice", "voile"]:
 			await _cast(outfit)
 		await _ride(outfit)
+		if outfit == "voile":
+			await _running_hem()
 	# After the flight test, bring the player and camera to a standstill.
 	await _place(O, 0.0)
 	for id in ["fran", "elaina_mother", "elaina_father", "saya"]:
@@ -323,7 +326,7 @@ func _over_lap(side: String, festival: bool) -> bool:
 	var up := _gp[_sk.find_bone("J_Bip_C_Hips")].basis.y.normalized()
 	var p := start.lerp(end, 0.40 if festival else 0.62)
 	for e in _cloth:
-		if e.mi.name != ("akari_skirt" if festival else "traveller_skirt") or e.surface != (0 if festival else 1):
+		if e.mi.name != "voile_pleats" and (e.mi.name != ("akari_skirt" if festival else "traveller_skirt") or e.surface != (0 if festival else 1)):
 			continue
 		var v: PackedVector3Array = e.out
 		var idx: PackedInt32Array = e.idx
@@ -475,6 +478,40 @@ func _stand(outfit: String, held: bool) -> void:
 	t.ok(seen >= 12 if held else seen == 0, outfit + " samples the intended hand state")
 	if held:
 		t.eq(worst.wand, 0, "%s standing / walking: the wand passes through no coat / skirt triangle" % outfit)
+
+
+## Catch a bent trailing calf cutting through the back panel between
+## strides. Sample the centre line and the four sides of each visible shin.
+func _running_hem() -> void:
+	await _place(O, 0.0)
+	var dress := _sk.get_node_or_null("voile_drape")
+	t.ok(dress != null and dress._rows.size() == 13, "all nightdress supports bound")
+	I.sim_move(0, 1)
+	I.sim_down("sprint")
+	await _ticks(54)
+	var count := 0
+	var hits := 0
+	var lift := 0.0
+	for frame in 60:
+		await t.physics_frame
+		await t.process_frame
+		_skin_all()
+		var heel_y := 0.0
+		for side in ["L", "R"]:
+			var knee := _gp[_sk.find_bone("J_Bip_" + side + "_LowerLeg")].origin
+			var foot := _gp[_sk.find_bone("J_Bip_" + side + "_Foot")].origin
+			heel_y += foot.y if side == "L" else -foot.y
+			var axis := (foot - knee).normalized()
+			for d in [Vector3.ZERO, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+				var offset: Vector3 = d.slide(axis).normalized() * 0.039
+				hits += _crossings(knee + offset, knee.lerp(foot, 0.87) + offset)
+				count += 1
+		lift = maxf(lift, absf(heel_y))
+	I.sim_release_all()
+	await _ticks(5)
+	print("  [hem] %d rays, %d intersections, peak heel difference %.3f m" % [count, hits, lift])
+	t.ok(count == 600 and lift > 0.2, "sample an actual sprint with a lifted heel")
+	t.eq(hits, 0, "shins clear both skirts and the embroidery through the sprint")
 
 
 ## Spells with the wand up (raise, channel, summon, sun, moon, throw): the wand and her hands pass through no triangle
@@ -644,6 +681,42 @@ func _hsnap() -> void:
 		_hgp[b] = _hsk.get_bone_global_pose(b)
 
 
+## The clasp touches a moving joint. Sample the way out and back as
+## well as full reach, using the final body and coat skin at each stop.
+func _fasten(a: Actor) -> void:
+	var motion := preload("res://systems/story/client/star_clasp.gd").new()
+	var joint := _hsk.find_bone("Journey_Brooch")
+	if joint < 0:
+		t.fail("missing brooch on the travel coat")
+		return
+	await _place(O, -1.32)
+	var before := _hsk.get_bone_pose_scale(joint)
+	_hsk.set_bone_pose_scale(joint, Vector3.ONE)
+	if not motion.prepare(a):
+		_hsk.set_bone_pose_scale(joint, before)
+		t.fail("cannot reach the brooch")
+		return
+	_hst = "fastening"
+	var crossings := 0
+	var nearest := 1.0
+	for frame in 112:
+		motion.gesture(1.0 / 60.0)
+		await t.process_frame
+		if frame % 4 != 2:
+			continue
+		_hskin()
+		crossings += _finger_hits()
+		if frame >= 44 and frame < 60:
+			var tip: Vector3 = _finger_lines("R")[5][1]
+			var bezel: Vector3 = _hgp[joint] * motion._socket
+			nearest = minf(nearest, tip.distance_to(bezel))
+	motion.clear()
+	_hsk.set_bone_pose_scale(joint, before)
+	t.eq(crossings, 0, "fingers clear of coat and bag on both arcs")
+	t.ok(nearest < 0.026, "index reaches the brooch during contact (%.1f mm)" % (1000.0 * nearest))
+	t.ok(a.pose.lapel.is_empty() and a.pose.partner_lean == Vector3.ZERO, "clasp releases arm and spine")
+
+
 ## Standing in each state (her hands crossed in front holding the wand, Huff's hands on the hips, folded arms (the
 ## cast's), listening, shy, thinking, talking; hers as the game plays them on her): no finger bone line (joints to the
 ## tip) passes through a triangle of the body, the clothes or the other hand, the two hands' bones stay a finger's
@@ -685,6 +758,8 @@ func _hands_on(a, who: String, hero: bool) -> void:
 			var o := PackedVector3Array()
 			o.resize(V.size())
 			_hm.append({"name": str(mi.name), "V": V, "idx": idx, "B": B, "W": W, "per": per, "bb": bb, "bp": bp, "tag": tag, "out": o})
+	if hero and a.asset_id == "char_elaina":
+		await _fasten(a)
 	var worst := 0
 	var at := ""
 	var gap := 9.0

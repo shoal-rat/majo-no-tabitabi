@@ -129,6 +129,7 @@ func _check_gestures(t) -> void:
 			var soft := Vector2.ZERO
 			var thumb := true
 			var relaxed := true
+			var balance := Vector2(INF, -INF)
 			var speakers := true
 			var bend := 0.0
 			for i in 70:
@@ -142,6 +143,9 @@ func _check_gestures(t) -> void:
 				var m := _a.pose
 				var hip: Vector3 = gp[m._b.hips].origin
 				if state == "listen":
+					var shift: float = gp[m._b.neck].origin.z - hip.z
+					balance.x = minf(balance.x, shift)
+					balance.y = maxf(balance.y, shift)
 					span += absf(gp[m._b.handL].origin.x - gp[m._b.handR].origin.x)
 				for right in [true, false]:
 					var hb := m._hbR if right else m._hbL
@@ -172,6 +176,7 @@ func _check_gestures(t) -> void:
 				print("[motion] ", tag, " wrist span (m) ", span, ", elbow flexion (deg) ", soft)
 				t.ok(span < 0.521 and soft.x > 18 and soft.y > 18 and soft.x < 60 and soft.y < 60,
 					tag + " hands hang close with two soft elbows")
+				t.ok(balance.x > -0.01 and balance.y < 0.045, tag + " listener balances above the hips")
 				t.ok(thumb, tag + " thumb rests beside the index without gripping")
 			t.ok(closest >= 0.012, tag + " keeps fingers apart throughout the gesture")
 			t.ok(samples > 8 and bend < 40.0, tag + " keeps the palm in line with the forearm")
@@ -209,10 +214,20 @@ func run(t) -> void:
 	g.params["broom"] = true
 	var origin: Vector3 = p.use_arena()
 	p.teleport(origin + Vector3(0, 1, 0))
-	for id in ["apprentice", "swim_a", "swim_b", "elaina"]:
+	for id in ["apprentice", "swim_a", "swim_b", "voile", "elaina"]:
 		combat.in_combat = false
+		var change: bool = id == "elaina"
+		var standing := 0.0
+		var planted := {}
+		if change:
+			await _ticks(t, 26)
+			standing = _a.pose.stand
+			planted = _a.pose.w.duplicate()
 		await p.set_outfit(id, true)
 		_a = p.actor
+		if change:
+			t.ok(standing > 0.9 and is_equal_approx(_a.pose.stand, standing) and _a.pose.w == planted,
+				"changing clothes keeps the first frame clear and the same weight over the feet")
 		_a.fidgets = false
 		_a.pose.modification_processed.connect(_sample)
 		await _ticks(t, 38)
@@ -349,8 +364,16 @@ func run(t) -> void:
 	print("[motion] largest fitted wrist error on the broom (m) ", _seat_error)
 	t.ok(_riding == 3 and _seat_error < 0.008, "both hands follow the curved handle in cruise and boost")
 	g.sys("input").sim_tap("broom")
+	# Braking from a boost can outlast the first 28 frames. Keep the
+	# original grip check and verify actual touchdown before changing
+	# clothes or returning this player to a test that needs both feet.
 	await _ticks(t, 28)
 	t.ok(not wand.visible and actor_motion.grip == 0.0, "dismount stays empty-handed")
+	for i in 66:
+		if not p.on_broom:
+			break
+		await _ticks(t, 1)
+	t.ok(not p.on_broom and not wand.visible and actor_motion.grip == 0.0, "land empty-handed after braking")
 	pose.modification_processed.disconnect(_sample)
 	combat.in_combat = prior
 	combat.set_physics_process(live)
@@ -361,8 +384,12 @@ func run(t) -> void:
 	await _ticks(t, 7)
 	var elapsed: float = _a._uone.t
 	var reveal: float = actor_motion.focus.amount
+	var clearance: float = _a.pose.stand
+	var gait: Dictionary = _a.pose.w.duplicate()
 	await p.set_outfit("apprentice", true)
 	_a = p.actor
+	t.ok(is_equal_approx(_a.pose.stand, clearance) and _a.pose.w == gait,
+		"a spell on dismount carries the current landing blend across a wardrobe change")
 	t.ok(reveal > 0.0 and reveal < 1.0 and _a.pose._holding(0) and is_equal_approx(_a.pose.motion.focus.amount, reveal),
 		"outfit change continues a partially materialised wand without restarting it")
 	var resumed: AnimationNodeAnimation = _a.tree.tree_root.get_node(_a._uslot)

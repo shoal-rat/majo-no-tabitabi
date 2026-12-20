@@ -117,12 +117,29 @@ func start(story: bool) -> void:
 	# a resumed save starts in the movement it had reached
 	while d.phase < M.last and (d.hp <= M.phaseAt[d.phase + 1] or float(log.fired) >= M.castAt[d.phase + 1]):
 		d.phase += 1
+	if lessons.wanted(story) and log.has("lesson_phase"):
+		d.phase = clampi(int(log.lesson_phase), 0, int(d.phase))
+	var cast = G.sys("cast")
+	if cast and not story:
+		cast.stage(true)   # move her from the cottage before asking for the actor
+	d["waiting"] = true
+	_ready_teacher(d)
+
+
+func _ready_teacher(d: Dictionary) -> void:
+	var cast = G.sys("cast")
+	var n = _fran()
+	if not n or (cast and cast.preparing("fran")):
+		return
+	d.waiting = false
+	d.cur = n.pos
+	var P = G.sys("player")
 	P.damage_floor = maxf(1.0, minf(10.0, P.hp))
-	if not story:
+	if not d.story:
 		var ui = G.sys("ui")
 		if ui:
 			ui.banner(G.t("story.spar.memory"), G.t("story.spar.memorySub"), {"foe": true})
-	if lessons.wanted(story):
+	if lessons.wanted(d.story):
 		lessons.begin(d)
 	var C = G.sys("combat")
 	if C and C.has_method("start_spar"):
@@ -134,8 +151,8 @@ func _run_combat(C, d: Dictionary, n) -> void:
 	_combat_bout = true
 	var result = await C.start_spar({"mode": "story" if d.story else "recall", "fran": n.actor, "pos": base, "log": d.log,
 		"lessons": lessons if lessons.active else null, "hold": func(): return lessons.holds})
-	_combat_bout = false
-	if duel == d:
+	if is_same(duel, d):
+		_combat_bout = false
 		stop(str(result))
 
 
@@ -151,13 +168,15 @@ func stop(result: String, report := true) -> void:
 	var C = G.sys("combat")
 	if _combat_bout and C and C.has_method("stop_spar"):
 		C.stop_spar()
+	_combat_bout = false
 	var P = G.sys("player")
 	if P:
 		P.damage_floor = d.floor
 	var Cast = G.sys("cast")
-	if Cast:
-		var a: Vector3 = S.anchor("franTrial") + Vector3(3, 0, -1)
-		Cast.air_pose("fran", a, 0.0, false)
+	# The next shot starts on the actual teacher. Return to the trial
+	# mark only while the camera is away over the lake.
+	if Cast and not (d.story and report and result != "" and not S.flags().get("majo_trial_lake", false)):
+		Cast.air_pose("fran", Cast.stand_point("fran", "franTrial"), 0.0, false)
 	var ui = G.sys("ui")
 	if ui:
 		ui.boss_bar({})
@@ -202,7 +221,7 @@ func try_hit_fran(s: Dictionary) -> bool:
 	var c: Vector3 = n.pos
 	if Vector2(p.x - c.x, p.z - c.z).length() > 0.63 + s.radius or p.y < c.y - 0.2 or p.y > c.y + 1.85 + s.radius:
 		return false
-	if duel.hit_lock > 0.0:
+	if duel.hit_lock > 0.0 and not (duel.phase >= 2 and s.el == "wind" and not duel.tumble):
 		return true
 	_hit(duel, s.el, s.power, s.damage, bool(s.get("data", {}).get("reflected", false)))
 	return true
@@ -215,8 +234,10 @@ func _hit(d: Dictionary, el: String, power: float, damage: float, reflected_shot
 	# the answer to the spell she is gathering scatters it: a long opening
 	if d.stage == "windup" and d.pattern != null and (ANSWERS.get(d.pattern, []).has(el) or reflected):
 		_break_cast(d, "reflected" if reflected else "broken")
-	elif d.phase >= 2 and el == "wind" and not d.tumble and d.stage != "opening":
+	if d.phase >= 2 and el == "wind" and not d.tumble:
 		_tumble(d)
+		if d.hit_lock > 0.0:
+			return
 	var raw := clampf(damage if damage > 0.0 else power * 7.0, 1.0, 22.0)
 	# outside an opening she bats spells aside: a graze; an opening is worth so much and no more
 	var graze := 0.1 if el == "sun" or el == "" else 0.2
@@ -231,9 +252,10 @@ func _hit(d: Dictionary, el: String, power: float, damage: float, reflected_shot
 			amount = minf(amount, d.budget)
 			d.budget -= amount
 	amount = minf(d.hp, maxf(1.0, amount))
+	var before: float = d.hp
 	var floor_hp := lessons.min_hp(d)   # a lesson still open in this movement: she does not fall past it yet
 	d.hp = maxf(minf(d.hp, floor_hp), d.hp - amount) if floor_hp > 0.0 else maxf(0.0, d.hp - amount)
-	d.log.hits = float(d.log.hits) + amount
+	d.log.hits = float(d.log.hits) + (before - float(d.hp))
 	d.hit_lock = 0.22
 	var n = _fran()
 	if n:
@@ -509,9 +531,13 @@ func tick(dt: float) -> void:
 		if Cast:
 			Cast.stage(true)
 		return
+	if d.waiting:
+		_ready_teacher(d)
+		return
 	d.t += dt
 	d.hit_lock = maxf(0.0, d.hit_lock - dt)
-	lessons.tick(dt)
+	if d.hp > 0.0:
+		lessons.tick(dt)
 	if _combat_bout:
 		return   # combat runs the fight; the story only keeps the lessons and the outcome
 	d.wait -= dt

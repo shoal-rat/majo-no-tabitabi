@@ -3,7 +3,7 @@ export default {
   series: 'WANDERING WITCH', action: '网页版试玩', download: '下载客户端',
   intro: '骑上扫帚，从故乡飞向云海那一边。',
   loading: '首次试玩约需 {size}，建议连接 Wi-Fi',
-  edition: '非官方 · 非营利同人游戏', version: '试玩版',
+  edition: '非官方 · 非营利同人游戏', version: '试玩版', webEdition: '网页版',
   playFilm: '开启背景动画', pauseFilm: '暂停背景动画',
   choose: '选择客户端', close: '关闭',
   preparing: '正在检查可复用的文件…', cached: '已复用', verify: '正在校验文件',

@@ -17,6 +17,9 @@ const SENS := 0.0024
 ## The lens: a sphere round the camera, wider than the near plane's corners (0.08 m near, half-diagonal ~0.1 m at the
 ## broom's widest FOV), swept from her head to the wanted distance, so the near plane never cuts a wall or a roof.
 const LENS_R := 0.24
+## Leave room between the shoulder sweep and the handholds even at the
+## widest side view. Mouse, stick and touch then reverse without a dead arc.
+const CLIMB_ARC := 1.275
 ## The camera may lag a pull-in by this much (inside the lens margin): smooth, yet the lens never crosses a surface.
 const LENS_LAG := 0.12
 ## What the lens stops at: layer 1 = the world's static colliders (buildings, roofs, rocks, props: world.gd bodies,
@@ -210,6 +213,42 @@ func angle(at: Vector3, o := {}) -> void:
 	_angle_hold = hold
 
 
+# A brief suggestion for the very first lock. Stay in the normal
+# collision-aware chase rig, including when a player takes over.
+var _face_at := Vector3.INF
+var _face_left := 0.0
+
+
+func face_opponent(at: Vector3) -> void:
+	if not free_fly and rig == null and track == null and not cinematic_active and G.mode == "play":
+		_face_at = at
+		_face_left = 0.68
+
+
+## A journey switch invalidates the old shot's owner. Blending from
+## its last position can expose the whole map during a distant reload.
+## The story session has advanced before this is called, so waiters on
+## a pan can safely notice cancellation without waiting for another pan.
+func reset_journey() -> void:
+	var pending: bool = _cine != null and not _cine.done
+	release()
+	_release_t = 0.0
+	_punch = 0.0
+	_punch_t = 9.0
+	_kick = Vector3.ZERO
+	_kick_v = Vector3.ZERO
+	_fov = 60.0
+	_fov_kick = 0.0
+	_chase_roll = 0.0
+	_face_left = 0.0
+	_water_frame = 0.0
+	_high_frame = 0.0
+	_lock_w = 0.0
+	snap()
+	if pending:
+		arrived.emit()
+
+
 func snap() -> void:
 	_under_lip = 0.0
 	_corner = 0.0
@@ -221,6 +260,16 @@ func snap() -> void:
 func set_behind(player_yaw: float) -> void:
 	yaw = player_yaw + PI
 	pitch = -0.18
+
+
+## A brief object close-up owns only the image. Controls and touch
+## input remain active, and a movement cancels the glance immediately.
+var showing_detail: bool:
+	get: return _cine != null and _cine.has("glance") and _cine.get("object_only", false)
+
+
+var showing_pair: bool:
+	get: return _cine != null and _cine.has("glance") and _cine.get("pair", false)
 
 
 var cinematic_active: bool:
@@ -253,6 +302,14 @@ func conversation(shot: Dictionary) -> void:
 	_cine = {"from_pos": eye, "from_look": aim, "to_pos": eye, "to_look": aim, "t": 0.0,
 		"dur": 2.8, "ease": "out", "cur_pos": eye, "cur_look": aim, "done": true, "dialogue_fov": shot.fov,
 		"wide": bool(shot.get("wide", false)), "object_only": bool(shot.get("object_only", false))}
+	# Follow a falling object from its contact down to its landing.
+	# Hold the camera itself fixed, with both sight lines unobstructed.
+	var end = shot.get("pan")
+	if end is Vector3 and end.distance_squared_to(eye) > 0.25 and not dialogue_blocked(end,eye) \
+			and not dialogue_blocked(aim.lerp(end,0.5),eye):
+		_cine.to_look = end
+		_cine.dur = maxf(0.1,float(shot.get("pan_time",1.0)))
+		_cine.ease = "in"
 	_release_t = 0.0
 	_angle_hold = -1.0
 
@@ -266,8 +323,13 @@ func glance(shot: Dictionary, end: Vector3, span: float) -> void:
 		return
 	var eye: Vector3 = shot.eye
 	var head: Vector3 = p.pos + Vector3.UP * 1.36
+	# In a two-shot the pupil is one of the subjects. Check her sight
+	# line as well as the centre instead of excluding her from the frame.
+	var pair := bool(shot.get("pair", false))
+	if pair and dialogue_blocked(head, eye):
+		return
 	for at: Vector3 in [shot.aim, end, (shot.aim as Vector3).lerp(end, 0.5)]:
-		if head.distance_squared_to(Geometry3D.get_closest_point_to_segment(head, eye, at)) < 0.64 \
+		if (not pair and head.distance_squared_to(Geometry3D.get_closest_point_to_segment(head, eye, at)) < 0.64) \
 				or dialogue_blocked(at, eye):
 			return
 	conversation(shot)
@@ -275,6 +337,17 @@ func glance(shot: Dictionary, end: Vector3, span: float) -> void:
 	_cine.dur = maxf(span, 0.016)
 	_cine.ease = "inOut"
 	_cine["glance"] = span + 0.68
+	_cine["pair"] = pair
+
+
+## Follow a short action from a vetted, stationary two-shot. Returning
+## false retires the pan permanently when the player takes the camera.
+func pan_glance(aim: Vector3) -> bool:
+	if not showing_pair:
+		return false
+	_cine.from_look = aim
+	_cine.to_look = aim
+	return true
 
 
 func end_glance() -> void:
@@ -309,12 +382,12 @@ func _object_only(on: bool) -> void:
 		_cut_rider = false
 
 
-func release() -> void:
+func release(cut := false) -> void:
 	_object_only(false)
 	_angle_hold = -1.0
 	if _cine == null:
 		return
-	if _cine.has("dialogue_fov"):
+	if cut or _cine.has("dialogue_fov"):
 		_cine = null
 		_release_t = 0.0
 		_snap = true
@@ -504,7 +577,9 @@ func _process(rdt: float) -> void:
 	var P = G.sys("player")
 	if not (P is PlayerSystem) or P.body == null:
 		return
-	if _cine != null and _cine.has("glance"):
+	# Clicks, sticks and taps in dialogue belong to the reader. A shared
+	# frame survives those inputs and can be taken over again in play.
+	if _cine != null and _cine.has("glance") and G.mode != "talk":
 		_cine.glance -= rdt
 		if _cine.glance <= 0.0 or look.length_squared() > 0.64 or P.speed > 0.44 or P.on_broom \
 				or (inp and (inp.held("forward") or inp.held("back") or inp.held("left") or inp.held("right") \
@@ -541,13 +616,25 @@ func _process(rdt: float) -> void:
 		_pivot.y = pt.y - signf(dy) * 3.0 if absf(dy) > 3.0 else _damp(_pivot.y, pt.y, 10.0 if on_broom or gliding else 7.0, rdt)
 
 	# ---- auto-follow on the broom / gliding when the mouse is idle ----
-	if (on_broom or gliding) and _idle_look > 0.8 and P.speed > 4.0 and _cine == null:
+	if ((on_broom and not P.broom.indoors) or gliding) and _idle_look > 0.8 and P.speed > 4.0 and _cine == null:
 		yaw = yaw + angle_difference(yaw, P.yaw + PI) * (1.0 - exp(-(1.6 if on_broom else 1.1) * rdt))
 
 	# ---- lock-on framing ----
 	var cb = G.sys("combat")
 	var lt = cb.get("lock_target") if cb else null
 	var tpos = lt.get("pos") if lt and not lt.get("dead") else null
+	if _face_left > 0.0:
+		if look.length_squared() > 0.25 or P.speed > 0.55 or P.on_broom or G.mode != "play" or cinematic_active \
+				or tpos != null or (inp and (inp.pressed("cast") or inp.pressed("attack") or inp.pressed("dodge"))):
+			_face_left = 0.0
+		else:
+			var toward: Vector3 = _face_at - P.pos
+			var weight := smoothstep(0.0, 0.21, 0.68 - _face_left) * smoothstep(0.0, 0.18, _face_left)
+			var blend := 1.0 - exp(-10.0 * rdt * weight)
+			var steer := angle_difference(yaw, atan2(toward.x, toward.z) + PI + 0.16)
+			yaw += clampf(steer * blend, -4.2 * rdt, 4.2 * rdt)
+			pitch = lerpf(pitch, -0.14, blend)
+			_face_left -= rdt
 	if inp and inp.hand.live and not inp.hand.training and G.mode == "play":
 		var turn: float = inp.hand.take_turn()
 		if tpos == null and _cine == null and inp.hand.stage in ["ready", "draw", "repeat"]:
@@ -625,6 +712,13 @@ func _process(rdt: float) -> void:
 	want = lerpf(want, minf(want, high_arm), high)
 	target_dist = want
 
+	# Orbit about the actual surface normal, including curved towers. The
+	# normal follows the hands around edges. Clamping the input accumulator
+	# avoids a 180-degree discontinuity when circling the back of a wall.
+	if P.state == "climb" and _cine == null and tpos == null:
+		var wall := atan2(P.climb.nx, P.climb.nz)
+		var arc := angle_difference(wall, yaw)
+		yaw += clampf(arc, -CLIMB_ARC, CLIMB_ARC) - arc
 	# ---- desired position ----
 	if not on_broom or _snap or _cine != null or tpos != null:
 		_chase_yaw = yaw

@@ -5,6 +5,7 @@ const BENDS := [Vector3(14, 48, 52), Vector3(16, 56, 51), Vector3(18, 55, 53), V
 const THUMB := [Vector3(-16, -39, 13), Vector3(0, -25, -8), Vector3(-2, -16, -10)]
 const WRIST := Vector3(-0.0028, 0.075, 0.0)
 var holder: Node3D
+var step_frame  # Transform3D for the intermediate cloth and hair steps only.
 var weight := 0.0
 var brace := 0.0
 var boost := 0.0
@@ -13,7 +14,15 @@ var loading := 0.0
 var landing := 0.0
 var lead := 0.0
 var shoulder := 0.0
+var dip := 0.0
+var brake := 0.0
 var targets := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+# A standing gesture assumes a forward-facing pelvis. A side-saddle
+# clip supplies its own twist from the spine up, lost under the mask.
+const SPOKEN := ["wave","nod","laugh","point","shake_head","talk","talk_b","listen","shy","surprised"]
+var _seated_turn := 0.0
+var _spoken := false
+var _free_hand := false
 var _rows := BroomMesh.shaft_rows()
 var _l: Array[Quaternion] = []
 var _r: Array[Quaternion] = []
@@ -32,6 +41,7 @@ func _axis(z: float) -> Vector3:
 func advance(a, dt: float) -> void:
 	weight = 0.0
 	brace = 0.0
+	_seated_turn = 0.0
 	# Steering intent rises before physical bank. Keep the two dampers
 	# separate so the head is already looking into the turn on entry.
 	shoulder = lerpf(shoulder, lead, 1.0 - exp(-6.0 * dt))
@@ -46,16 +56,36 @@ func advance(a, dt: float) -> void:
 		"broom_dismount":
 			weight = 1.0 - smoothstep(0.0, 0.39, a.progress)
 	boost = lerpf(boost, 1.0 if a.current == "broom_boost" else 0.0, 1.0 - exp(-10.0 * dt))
-	# The front hand can cast while the rear hand keeps the rider
-	# seated. A non-magical upper-body action can release both.
+	# Retain the gesture through its fade, including the final ticks
+	# after stop() clears upper_state. A spell has its own grip.
 	brace = weight
+	if a.pose.stage_wand and a.pose.stage_wand.duelling:
+		weight = 0.0
+		return
+	if a.upper_state != "" or a._u <= 0.0:
+		_spoken = a.upper_state in SPOKEN
+		_free_hand = a.upper_state not in ["listen","nod","shake_head"]
+	if _spoken and weight > 0.0:
+		_seated_turn = a._u * weight
+		if _free_hand:
+			weight *= 1.0 - a._u
+		return
 	weight *= 1.0 - a._u
-	if a.pose.motion.focus.amount <= 0.0:
+	if not a.pose.motion or a.pose.motion.focus.amount <= 0.0:
 		brace = weight
 
 
 func posture(m, sk: Skeleton3D) -> void:
 	var b: Dictionary = m._b
+	if _seated_turn > 0.001:
+		# Keep the hips fixed. The shoulders remain diagonal over
+		# the shaft; the neck and eyes can turn back to the listener.
+		var twist := _seated_turn
+		m._rot_global(sk, b.spine, Quaternion(Vector3.UP, -0.24*twist))
+		m._rot_global(sk, b.chest, Quaternion(Vector3.UP, -0.22*twist))
+		m._rot_global(sk, b.upperChest, Quaternion(Vector3.UP, -0.09*twist))
+		m._rot_global(sk, b.neck, Quaternion(Vector3.UP, -0.33*twist))
+		m._rot_global(sk, b.head, Quaternion(Vector3.UP, -0.34*twist))
 	if loading > 0.0:
 		# Transfer the pelvis across the handle before the upward push.
 		var load_k := loading * smoothstep(0.0, 0.16, m.motion.mount_time)
@@ -67,9 +97,13 @@ func posture(m, sk: Skeleton3D) -> void:
 	if landing > 0.0:
 		m._rot(sk, b.chest, 3.4 * sin(PI * landing), 0.0, 0.0)
 		m._rot(sk, b.neck, 3.6 * landing, 0.0, 0.0)
+	if dip+brake > 0.001:
+		m._rot(sk,b.spine,5.6*dip-8.8*brake,0,0)
+		m._rot(sk,b.chest,7.5*dip-5.8*brake,0,-3.3*dip)
+		m._rot(sk,b.neck,-5.3*dip+4.5*brake,0,1.2*dip)
 	if absf(lead) + absf(shoulder) < 0.001:
 		return
-	var k: float = 1.0 - m.motion.concentration * 0.72
+	var k: float = 1.0 - m.motion.concentration * 0.72 if m.motion else 1.0
 	m._rot(sk, b.chest, 0.0, 2.3 * shoulder * k, -1.9 * shoulder)
 	m._rot(sk, b.neck, 0.0, 4.7 * lead * k, 2.3 * shoulder)
 	m._rot(sk, b.head, 0.7 * absf(lead), 6.1 * lead * k, 3.6 * shoulder)
@@ -79,8 +113,32 @@ func posture(m, sk: Skeleton3D) -> void:
 func apply(m, sk: Skeleton3D) -> void:
 	if brace < 0.001:
 		return
-	var xf := sk.global_transform.affine_inverse() * holder.global_transform.orthonormalized()
+	var xf: Transform3D = step_frame if step_frame != null else sk.global_transform.affine_inverse() * holder.global_transform.orthonormalized()
 	fit(m, sk, xf)
+	if _seated_turn > 0.001 and _free_hand and m.reach.R == null and not m.greeting:
+		_around_belt(m,sk)
+
+
+## A standing clip can fold the elbow through the belt on a turned
+## pelvis. Bring the sleeve round the outside of the coat before
+## lifting the hand. Retain the wrist roll and the speaking rhythm.
+func _around_belt(m, sk: Skeleton3D) -> void:
+	var b: Dictionary = m._b
+	if mini(b.handR,mini(b.armR,b.foreR)) < 0:
+		return
+	var hip := sk.get_bone_global_pose(b.hips).orthonormalized()
+	var hand := sk.get_bone_global_pose(b.handR)
+	var point := hip.affine_inverse() * hand.origin
+	var k := smoothstep(0.06,0.82,_seated_turn)
+	var near := smoothstep(-0.15,0.12,point.y)*(1.0-smoothstep(0.20,0.36,point.y))
+	var high := smoothstep(0.17,0.39,point.y)
+	var x := lerpf(point.x,minf(point.x,-0.239),near)
+	var z := maxf(point.z,0.027+0.086*near+0.154*high)
+	var target := Vector3(x,point.y - 0.044*high,z)
+	m.arm_toward(sk,b.armR,b.foreR,b.handR,hip*target,hip.basis*Vector3(-1.0,-0.65,-0.35),k)
+	var moved := sk.get_bone_global_pose(b.handR)
+	moved.basis = moved.basis.orthonormalized().slerp(hand.basis.orthonormalized(),k)
+	sk.set_bone_global_pose(b.handR,moved)
 
 
 ## Runtime rider and offline crowd use the same saddle, reach sphere and
@@ -89,7 +147,7 @@ func fit(m, sk: Skeleton3D, xf: Transform3D, front := 1.0) -> void:
 	var b: Dictionary = m._b
 	if brace < 0.001 or b.upperChest < 0 or b.neck < 0:
 		return
-	var torso := Quaternion(Vector3.UP, lerpf(0.68, 0.59, boost) * weight)
+	var torso := Quaternion(Vector3.UP, lerpf(0.68, 0.59, boost) * minf(weight, maxf(0.0, brace - _seated_turn)))
 	m._rot_global(sk, b.upperChest, torso)
 	m._rot_global(sk, b.neck, torso.inverse())
 	if weight * front > 0.001 and m.reach.R == null:
@@ -125,7 +183,8 @@ func _side(m, sk: Skeleton3D, xf: Transform3D, left: bool, shoulder: int, arm: i
 	# sphere and rotate the collarbone only as much as the arm needs.
 	var local := xf.affine_inverse() * root
 	var rel := _axis(z) + WRIST - local
-	var radius := span + clav.length() - 0.004
+	# Rig scales vary. Express the span in the same frame as the branch.
+	var radius := (span + clav.length() - 0.004) / xf.basis.z.length()
 	var along := sqrt(maxf(0.0, radius * radius - rel.x * rel.x - rel.y * rel.y))
 	z = clampf(z, local.z - along, local.z + along)
 	var target := xf * (_axis(z) + WRIST)

@@ -181,7 +181,7 @@
    "apprentice.c_e1_chase": "c_e1_chaseFran",
    "apprentice.c_e1_chaseRun": "c_e1_chaseFran",
    "apprentice.c_e1_night": "c_e1_porch",
-   "apprentice.c_e1_nightFly": "c_e1_porch",
+   "apprentice.c_e1_nightFly": "c_e1_nightLaunch",
    "apprentice.c_e1_nightSky": "c_e1_nightFran",
    "apprentice.c_e1_packing": "c_e1_packFran",
    "apprentice.c_e1_trunk": "c_e1_packFran",

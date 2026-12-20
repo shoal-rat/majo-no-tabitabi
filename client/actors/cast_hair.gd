@@ -13,18 +13,23 @@ static func fit(part: MeshInstance3D, a: Array) -> bool:
 		return false
 	var head := -1
 	var chest := -1
+	var neck := -1
 	for i in skin.get_bind_count():
 		var label := skin.get_bind_name(i)
 		if label == &"" and skin.get_bind_bone(i) >= 0:
 			label = sk.get_bone_name(skin.get_bind_bone(i))
 		if label == &"J_Bip_C_Head":
 			head = i
+		elif label == &"J_Bip_C_Neck":
+			neck = i
 		elif label == &"J_Bip_C_UpperChest":
 			chest = i
 	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
 	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
 	if mini(head, chest) < 0 or b.size() != p.size() * 4 or w.size() != b.size():
+		return false
+	if neck < 0:
 		return false
 	var short := part.name.begins_with("saya_")
 	var pinned := part.name.begins_with("exam_")
@@ -46,6 +51,7 @@ static func fit(part: MeshInstance3D, a: Array) -> bool:
 		var carry := 1.0 - smoothstep(1.300, 1.416, q.y)
 		var lower := 1.0 - smoothstep(1.140, 1.284, q.y)
 		var weight := 0.95 * carry * (1.0 - 0.105 * lower)
+		var guide := 0.0
 		if pinned:
 			var tip := (1.0 - smoothstep(-0.078, -0.033, q.z)) * (1.0 - smoothstep(1.320, 1.43, q.y))
 			q.y += 0.017 * tip
@@ -71,7 +77,10 @@ static func fit(part: MeshInstance3D, a: Array) -> bool:
 			var tip := 1.0 - smoothstep(1.282, 1.417, q.y)
 			q.y += 0.045 * tip
 			q.z += 0.012 * tip
-			weight = 0.95 * 0.55 * tip
+			# Follow the brow, including the dark sweep between the
+			# glints. Let it part above the outer edge of the iris.
+			q.x += 0.0105 * (1.0 - smoothstep(1.382,1.455,q.y)) * (1.0 - smoothstep(0.041,0.101,q.x))
+			weight = 0.03 * tip
 		elif cuts[i] == Lock.SIDE or cuts[i] == Lock.OUTER:
 			var turn := 1.0 - smoothstep(1.229, 1.436, q.y)
 			var lift := 0.066 if cuts[i] == Lock.SIDE else 0.079
@@ -83,12 +92,24 @@ static func fit(part: MeshInstance3D, a: Array) -> bool:
 			q.z += turn * (0.040 + 0.016 * sin((q.y - 1.083) * 10.0))
 			q.x *= 1.0 - 0.25 * turn
 			q.y += 0.082 * (1.0 - smoothstep(1.11, 1.384, q.y))
+		if not cuts.is_empty() and cuts[i] in [Lock.CURL, Lock.SIDE, Lock.OUTER]:
+			# Keep the strand beside the cheek as she turns her head
+			# toward a listener from a side saddle. Bend around the jaw
+			# before handing its lower end to the collar.
+			var slide := smoothstep(1.154,1.317,q.y)
+			var curl := 1.0 - smoothstep(1.202,1.344,q.y)
+			var side := signf(q.x)
+			q.x += side * (0.017 + 0.009 * curl) * (1.0 - smoothstep(1.348,1.445,q.y))
+			q.z += 0.014*curl
+			weight = 0.91 * (1.0-slide)
+			guide = 0.79 * slide * (1.0 - slide)
 		p[i] = q
 		b[4 * i] = head
 		b[4 * i + 1] = chest
-		w[4 * i] = 1.0 - weight
+		b[4 * i + 2] = neck
+		w[4 * i] = 1.0 - weight - guide
 		w[4 * i + 1] = weight
-		w[4 * i + 2] = 0.0
+		w[4 * i + 2] = guide
 		w[4 * i + 3] = 0.0
 	a[Mesh.ARRAY_VERTEX] = p
 	a[Mesh.ARRAY_BONES] = b

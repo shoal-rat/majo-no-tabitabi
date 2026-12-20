@@ -29,6 +29,8 @@ var _subtitle := false
 var _band := Vector2.ZERO
 var _who := ""
 var _line := ""
+var _channel := &""
+var _beat: Control
 
 
 func setup(u) -> void:
@@ -75,8 +77,16 @@ func _fill_line() -> void:
 
 
 ## {who, line, task, n, of, dur} | {done: true, hold} | {} hides
-func set_card(o) -> void:
-	if not (o is Dictionary) or o.is_empty():
+func set_card(o, channel: StringName = &"") -> void:
+	# A journal hint can still be active the frame a lesson starts.
+	# Its delayed dismiss/complete belongs to the old card only.
+	var clear: bool = not (o is Dictionary) or o.is_empty()
+	if (clear or o.get("done", false)) and channel != &"" and channel != _channel:
+		return
+	if _beat:
+		_beat.phrase = null
+		_beat.hide()
+	if clear:
 		vis = false
 		fade_t = 0.0
 		return
@@ -85,6 +95,13 @@ func set_card(o) -> void:
 		fade_t = float(o.get("hold", 2.2))
 		_paint_done()
 		return
+	if o.has("rhythm"):
+		if not _beat:
+			_beat = preload("res://ui/screens/coach_beat.gd").new()
+			card.add_child(_beat)
+		_beat.phrase = o.rhythm
+		_beat.show()
+	_channel = channel
 	done = false
 	_compact = o.get("compact", false)
 	_subtitle = o.get("subtitle", false)
@@ -152,6 +169,11 @@ func _layout() -> void:
 		tk.position = Vector2(PAD.x + ms.x + 7.0, y)
 		w = maxf(w, ms.x + 7.0 + tw + reserved)
 		y += tk.size.y
+	if _beat and _beat.visible:
+		w = maxf(w, minf(inner, 224.0))
+		_beat.position = Vector2(PAD.x, y + 1.0)
+		_beat.size = Vector2(w, 24.0)
+		y += 25.0
 	y += PAD.w
 	if nn.text != "":
 		w = maxf(w, nn.get_minimum_size().x + 30.0)
@@ -170,6 +192,8 @@ func update(rdt: float) -> void:
 		fade_t -= rdt
 		if fade_t <= 0.0:
 			vis = false
+	if vis and _beat and _beat.visible and G.mode == "play":
+		_beat.queue_redraw()
 	if vis and ui.touch and ui.touch.caption_band != _band:
 		_layout()
 	var want := 1.0 if (vis and G.mode == "play") else 0.0

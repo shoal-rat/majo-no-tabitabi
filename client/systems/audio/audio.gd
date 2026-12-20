@@ -76,6 +76,10 @@ var music_target = null              # mood last asked for (director or manual)
 var override_set := false            # a manual music() call holds the music (web: A.override !== undefined)
 var override_mood = null
 var stinger_until := 0.0
+var _near_until := 0.0
+var _near_gain := 1.0
+var _near_bed := 1.0
+var _bed_gain := 1.0
 var duck := {"music": 1.0, "world": 1.0, "lp": 20000.0}
 var stats := {"calls": 0, "played": 0, "cooled": 0, "culled": 0, "stolen": 0, "dropped": 0, "unknown": 0, "late": 0,
 	"deduped": 0, "max_voices": 0, "max_per_name": {}}
@@ -95,6 +99,8 @@ var _poly := {}                      # name -> live voices
 var _last := {}                      # cooldown key -> last start (s)
 var _last_pick := {}                 # name -> last id index
 var _loops: Array = []               # AudioLoop handles (ambience beds included)
+var _phrase: AudioStreamPlayer
+var _backing := 1.0
 var _decks: Array = []               # music decks
 var _resume := {}                    # track id -> {offset, at}
 var _unknown := {}
@@ -296,7 +302,7 @@ func _apply_bus_volumes() -> void:
 	_set_bus("Stinger", s["music"] * 0.6 + s["sfx"] * 0.4)
 	_set_bus("World", duck["world"])
 	_set_bus("Sfx", s["sfx"])
-	_set_bus("Ambience", s["sfx"] * 0.85)
+	_set_bus("Ambience", s["sfx"] * 0.85 * _bed_gain)
 	_set_bus("Voice", s["sfx"])
 	_set_bus("UI", s["sfx"] * 0.9)
 
@@ -643,6 +649,7 @@ func _stop_voice(v: Dictionary) -> void:
 
 ## Stop every one-shot (e.g. on a hard cut).
 func stop_all() -> void:
+	end_phrase()
 	for v in _voices.duplicate():
 		_stop_voice(v)
 
@@ -995,7 +1002,46 @@ func _attach_deck(d: Deck) -> void:
 	d.sent = 0.0
 
 
+## Short, picture-led music plays once over the region. Leave the two
+## decks running in time and soften only their output. Both the line and
+## the backing still obey the player's Music control and dialogue mix.
+func phrase(stream: AudioStream) -> void:
+	if override_set or not stream:
+		return
+	if not _phrase:
+		_phrase = AudioStreamPlayer.new()
+		_phrase.bus = &"Music"
+		add_child(_phrase)
+	_phrase.stream = stream
+	_phrase.stream_paused = false
+	_phrase.play()
+
+
+func end_phrase(stream: AudioStream = null) -> void:
+	if _phrase and (not stream or _phrase.stream == stream):
+		_phrase.stop()
+		_phrase.stream_paused = false
+		_phrase.stream = null
+
+
+func _mix_phrase(dt: float) -> void:
+	if _phrase and _phrase.stream:
+		if override_set or G.mode == "boot" or G.mode == "title" or (not _phrase.playing and not _phrase.stream_paused):
+			end_phrase()
+		else:
+			var hold := G.mode != "play" and G.mode != "talk" and G.mode != "cutscene"
+			if hold != _phrase.stream_paused:
+				_phrase.stream_paused = hold
+	var target := 0.075 if _phrase and _phrase.stream and not _phrase.stream_paused else 1.0
+	if _backing != target:
+		var rate := 15.0 if _backing > target else 2.45
+		_backing = lerpf(_backing, target, 1.0 - exp(-dt * rate))
+		if absf(_backing - target) < 0.001:
+			_backing = target
+
+
 func _update_music(rdt: float) -> void:
+	_mix_phrase(rdt)
 	# Loading can outlast the fade, particularly on a cold Web export.
 	# Start the two gain ramps together on the first playable frame.
 	# A cancelled request has zero level and can still be removed here.
@@ -1028,7 +1074,7 @@ func _update_music(rdt: float) -> void:
 			var held := G.mode != "play" and G.mode != "talk" and G.mode != "cutscene"
 			if held != d.player.stream_paused:
 				d.player.stream_paused = held
-		var gv := sin(d.level * PI / 2.0) * d.trim
+		var gv := sin(d.level * PI / 2.0) * d.trim * _backing
 		if director and not override_set:
 			gv *= director.music_gain
 		if absf(gv - d.sent) > 0.002:
@@ -1058,9 +1104,19 @@ func set_intensity(x) -> void:
 
 
 # ------------------------------------------------------------------ ducking
+## A voice or instrument in the world needs a little space in the mix.
+## Refresh while audible. The lease lapses even if its owner unloads.
+func give_room(strength: float, ambience := 0.0) -> void:
+	_near_bed = 1.0-0.91*clampf(ambience, 0.0, 1.0)
+	_near_until = _now() + 0.16
+	_near_gain = lerpf(1.0, 0.18, clampf(strength, 0.0, 1.0))
+
+
 func _update_duck(rdt: float) -> void:
 	var m := G.mode
 	var mus := 0.45 if m == "menu" else 0.72 if m == "talk" else 1.0
+	if _now() < _near_until:
+		mus *= _near_gain
 	if _now() < stinger_until:
 		mus *= 0.3
 	var world := 0.45 if m == "menu" else 0.85 if m == "talk" else 1.0
@@ -1074,6 +1130,8 @@ func _update_duck(rdt: float) -> void:
 			lp = minf(lp, 550.0)
 			world *= 0.8
 	var k := 1.0 - exp(-5.0 * rdt)
+	var bed := _near_bed if _now() < _near_until else 1.0
+	_bed_gain = lerpf(_bed_gain, bed, k)
 	duck["music"] += (mus - duck["music"]) * k
 	duck["world"] += (world - duck["world"]) * k
 	duck["lp"] = exp(log(duck["lp"]) + (log(lp) - log(duck["lp"])) * k)
@@ -1097,6 +1155,7 @@ static func _pget(o, key: String, def = null):
 # ------------------------------------------------------------------ world event hooks
 func _hook_events() -> void:
 	G.on("settings:changed", func(_p): set_volumes())
+	G.on("game:start", func(_p): end_phrase())
 	G.on("player:step", func(p):
 		var P = G.sys("player")
 		var pos = vec(_pget(P, "pos", _pget(P, "global_position")))

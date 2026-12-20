@@ -3,6 +3,7 @@ extends RefCounted
 ## A close transient stays centred for small speakers. Narrow early
 ## returns carry the higher modes, never the sub or the positional hit.
 const LENGTH := {
+	"focus_catch": 0.198, "focus_release": 0.161, "lesson_reply": 0.327, "star_clasp": 0.504,
 	"wand_lift": 0.298, "wand_snap": 0.205, "wand_empty": 0.174,
 	"strike": 0.219, "resonance": 0.325, "ward_tick": 0.263,
 	"crystal_pair": 0.332, "glass_break": 0.329, "slipstream": 0.312
@@ -13,6 +14,26 @@ const LENGTH := {
 ## Bend integrates a short fall in pitch. Long bell modes stay tuned.
 static func _modes(voice: String) -> Array:
 	match voice:
+		"star_clasp":
+			# Needle, catch, then three small glass pendants a little
+			# apart. The glass holds the final G of the teacher's reply.
+			return [[0, 382, 0.47, 98, 1.8], [0.001, 1572, 0.26, 107, -0.58],
+				[0.035, 292, 0.50, 42, 0.95], [0.035, 885, 0.19, 62, 0.5],
+				[0.048, 784.0, 0.42, 10.1, 0], [0.049, 2143, 0.19, 23, 0],
+				[0.077, 1174.66, 0.23, 14.0, 0], [0.109, 1568.0, 0.18, 12.2, 0]]
+		# The two focus gestures close upwards and release downwards.
+		"focus_catch":
+			return [[0, 184, 0.50, 60, 2.7], [0.002, 494, 0.42, 48, -0.5],
+				[0.004, 1517, 0.12, 72, -0.9], [0.022, 329.63, 0.55, 24, 0.28],
+				[0.024, 659.25, 0.37, 27, 0], [0.025, 1982, 0.13, 30, 0.06]]
+		"focus_release":
+			return [[0, 328, 0.56, 49, 0.82], [0.002, 663, 0.20, 52, 1.15],
+				[0.034, 245.9, 0.55, 40, 0.36], [0.035, 485, 0.27, 41, 0.4]]
+		"lesson_reply":
+			return [[0, 493.88, 0.55, 23, 0], [0.002, 1473, 0.14, 33, 0],
+				[0.047, 659.25, 0.51, 19, 0], [0.047, 1323, 0.16, 23, 0],
+				[0.121, 783.99, 0.47, 15, 0], [0.123, 2360, 0.11, 25, 0],
+				[0.124, 392, 0.31, 16, 0]]
 		"wand_snap":
 			return [[0, 192, 0.55, 53, 5.2], [0.002, 773, 0.21, 86, 1.8],
 				[0.009, 880, 0.212, 24, 0], [0.014, 1767, 0.145, 26, 0],
@@ -63,6 +84,8 @@ static func render(voice: String, sr: int, random) -> Array:
 	dust.resize(n)
 	var lift := voice == "wand_lift"
 	var crack := voice == "glass_break"
+	var reply := voice == "lesson_reply"
+	var clasp := voice.begins_with("focus_") or voice == "star_clasp"
 	var dash := voice == "slipstream"
 	var snap := voice == "wand_snap"
 	var heavy := voice == "resonance"
@@ -103,7 +126,12 @@ static func render(voice: String, sr: int, random) -> Array:
 		var steel := air - wood
 		var grain := wood - rumble
 		var edge := (0.36 * (noise - air) + steel) * exp(-t * 212.0)
-		if dash or lift:
+		if reply:
+			dust[i] = (grain + 0.32 * steel) * exp(-t * 74.0) * 0.225
+		elif clasp:
+			var close := exp(-absf(t - (0.022 if voice == "focus_catch" else 0.034)) * 320.0)
+			dust[i] = edge * 0.22 + (grain * 1.08 + steel * 0.33) * (exp(-t * 100.0) + close * 0.48)
+		elif dash or lift:
 			var sweep := smoothstep(0.0, 0.056 if dash else 0.14, t) * (1.0 - smoothstep(0.09 if dash else 0.16, 0.29, t))
 			dust[i] = (2.6 * rumble + 1.36 * grain + steel * (0.15 + hiss * 0.19)) * sweep * (0.66 if dash else 0.35)
 		elif snap:

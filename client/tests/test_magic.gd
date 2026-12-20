@@ -230,6 +230,12 @@ func _fields(t, at: Vector3) -> void:
 
 func _casts(t, at: Vector3) -> void:
 	S.learn_all()
+	var prior := events.size()
+	for key in ["origin","dir","point"]:
+		var o := {}
+		o[key] = Vector3.INF
+		t.ok(S.cast("wind","small",o).get("failed",false),"reject stale "+key)
+	t.eq(events.size(),prior,"bad aim reaches no world or spell listeners")
 	t.eq(S.level("fire"), 2, "learn_all: fire at level 2")
 	t.ok(S.knows("kinkan") and S.knows("guard") and S.knows("shikigami"), "learn_all: every art")
 	_stand(at + Vector3(0, 0, -12))

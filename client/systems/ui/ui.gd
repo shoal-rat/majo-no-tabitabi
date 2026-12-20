@@ -511,9 +511,9 @@ func saved() -> void:
 
 
 ## [coach] {who, line, task, n, of, dur} | {done: true} | {} to hide.
-func coach(o: Dictionary = {}) -> void:
+func coach(o: Dictionary = {}, channel: StringName = &"") -> void:
 	if screens.has("coach"):
-		screens.coach.set_card(o)
+		screens.coach.set_card(o, channel)
 
 
 ## [say] One line in the dialogue box. Awaitable: returns the chosen index, or -1 for a plain line.

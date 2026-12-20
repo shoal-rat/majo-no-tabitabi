@@ -26,7 +26,7 @@ func setup(R) -> void:
 	await R.story("apprentice", "c_e1_eave")
 	R.weather({"cover": 0.86, "rain": 0.5, "wind": 0.15})
 	var B = preload("res://systems/story/client/ep1_stage.gd").of(R.story_sys)
-	Y = B.year
+	Y = B.year.roof
 	await lib.start(R, func(): return not lib.talking(R) and str(B.task) == "wind")
 	KP = B.kit_props()
 	deep = KP.center(Y.EAVE[2])
@@ -34,7 +34,7 @@ func setup(R) -> void:
 	her = deep + Vector3(4.3, 0.0, -2.7)
 	await R.place(Vector3(her.x, 0.0, her.z), atan2(deep.x - her.x, deep.z - her.z))
 	await R.frames(30)
-	R.note("eave deep %s mid %s, she at %s, runs left %d" % [deep, mid, R.P.pos, Y._eave_left()])
+	R.note("eave deep %s mid %s, she at %s, runs left %d" % [deep, mid, R.P.pos, Y.left()])
 
 
 func drive(R, t: float) -> void:
@@ -42,7 +42,7 @@ func drive(R, t: float) -> void:
 	if absf(t - CAST_T) < 0.5 / 60.0:
 		lib.cast(R, "wind", deep)
 	if absf(t - 2.0) < 0.5 / 60.0:
-		R.note("runs left %d, drops %d" % [Y._eave_left(), int(Y._eave.drops)])
+		R.note("runs left %d, drops %d" % [Y.left(), int(Y.drops)])
 
 
 func camera(R, t: float):

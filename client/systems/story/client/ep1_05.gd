@@ -6,6 +6,7 @@ extends RefCounted
 ## Fran dozes at the table (c_e1_cook: yesterday's bread or the bitter weeds, ep1_breakfast), fills the kettle and lights
 ## the fire bowl (two kit cast_at steps) and serves it (c_e1_weeds, a talk). The trial's honest is data and text only.
 
+const Tricks := preload("res://systems/story/client/clearing_magic.gd")
 const Stage := preload("res://systems/story/client/ep1_stage.gd")
 
 
@@ -28,14 +29,8 @@ static func _clap(B, ok: Callable) -> void:
 	await B.say("c_e1_clap")
 	if not ok.call():
 		return
-	var C = G.sys("cast")
-	var at = C.pos_of("fran") if C else null
-	if C:
-		C.gesture("fran", "cast_raise")
-	B.sfx("hit_body")
-	if at is Vector3:
-		B.burst(at + Vector3(0, 1.4, 0.3), Color("fff3d6"), 0.3)
-	await B.wait(0.5)
+	var clap := preload("res://systems/story/client/trial_clap.gd").new()
+	await clap.play(B,ok)
 
 
 static func _breakdown(B, ok: Callable) -> void:
@@ -43,8 +38,9 @@ static func _breakdown(B, ok: Callable) -> void:
 	var C = G.sys("cast")
 	var Y = B.year
 	if P:
-		P.play_action("sit_ground", {"lock": 60.0})
-	await B.say("c_e1_breakdown")
+		var to = C.pos_of("fran") if C else null
+		P.stage_seat(P.pos, B.face_to(P.pos, to) if to is Vector3 else P.yaw, true)
+	await B.say("c_e1_breakdown", {"narration":func(): return Tricks.pupil(P)})
 	if not ok.call():
 		return
 	# one try after another: the ice butterfly circles her; she may catch it
@@ -52,40 +48,40 @@ static func _breakdown(B, ok: Callable) -> void:
 	if not ok.call():
 		return
 	await B.say("c_e1_iceCaught" if caught else "c_e1_iceMelt")
-	if P:
-		P.play_action("sit_ground", {"lock": 60.0})
 	if not ok.call():
 		return
 	await B.say("c_e1_crown")
 	if not ok.call():
 		return
+	if P:
+		P.stage_seat()
 	var how: String = await Y.crown_task(ok)
 	if not ok.call():
 		return
-	await B.say("c_e1_crownWorn" if how == "worn" else "c_e1_crownDodged")
+	# The pupil turns to Fran on this line. Frame the end of that turn
+	# even when she was looking away during the toss.
+	var crown_view := {}
+	if how == "worn" and P:
+		var toward = C.pos_of("fran") if C else null
+		crown_view = Tricks.shot(P.actor,Vector3(0,1.288,0),Vector3(-0.67,0.35,1.65),32.0,
+			toward if toward is Vector3 else Vector3.INF)
+	await B.say("c_e1_crownWorn" if how == "worn" else "c_e1_crownDodged", Tricks.frame(crown_view))
 	if how == "worn":
 		Y.crown_off()
 	if not ok.call():
 		return
-	Y.fireball_show()
-	await B.say("c_e1_fireball")
+	var view: Dictionary = Y.fireball_show()
+	await B.say("c_e1_fireball",Tricks.frame(view))
+	Y.fire_stop()
 	if not ok.call():
 		return
-	await B.say("c_e1_face")
+	var teacher = C.actor("fran") if C else null
+	var face := Tricks.shot(teacher,Vector3(0,1.287,0),Vector3(-0.46,-0.079,1.56),29.0)
+	await B.say("c_e1_face",{"insert":face.merged({"object_only":true}) if face else {}})
 	if not ok.call():
 		return
-	# the hug: Fran kneels beside her
-	if C and P:
-		var at = C.pos_of("fran")
-		var to: Vector3 = P.pos
-		var side := (at as Vector3 - to) if at is Vector3 else Vector3(1, 0, 0)
-		side.y = 0.0
-		var spot: Vector3 = to + (side.normalized() if side.length() > 0.1 else Vector3.RIGHT) * 0.6
-		C.walk_pose("fran", spot, B.face_to(spot, to))
-		C.set_pose("fran", "kneel")
-	await B.say("c_e1_hug")
-	if C:
-		C.set_pose("fran", "")
-	if P:
-		P.lock_t = 0.0
-		P.play_action("idle")
+	var options: Dictionary = Y.pair.begin(B,C,P)
+	await B.say("c_e1_hug",options)
+	Y.pair.clear()
+	if P and ok.call():
+		P.stage_seat()

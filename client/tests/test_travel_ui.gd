@@ -54,6 +54,7 @@ func run(runner) -> void:
 	await t.frames(5)
 	if ui.touch != null:
 		await _touch()
+		p.use_world()
 		# Let the same asynchronous scene loads finish as on the longer desktop path.
 		await t.settle_crowds()
 		return
@@ -69,6 +70,8 @@ func run(runner) -> void:
 	await _key("Digit6")
 	t.eq(menu.cur, "settings", "a fresh press during the opening animation must not be discarded")
 	var view = menu._settings_view
+	# Another test may have closed the menu on the key bindings page.
+	view.set_sel(0, true)
 	await _key("F1")
 	t.eq(ui.modals.size(), 2, "controls open on top of current page")
 	await _tap(JOY_BUTTON_LEFT_STICK)
@@ -132,6 +135,10 @@ func run(runner) -> void:
 	await _wheel(spells)
 	await _conversation()
 	await _markers()
+	await _key("ShiftLeft")
+	t.ok(not ui.input.using_pad, "keyboard prompts return after a gamepad conversation")
+	p.use_world()
+	await t.settle_crowds()
 
 
 func _wheel(spells) -> void:
@@ -191,9 +198,17 @@ func _conversation() -> void:
 
 
 func _markers() -> void:
-	var pins = ui.scr("hud").pins
+	# Use the live compass, with a fresh projection pool. Other chapters
+	# can have a coin on the same clamped end of the compass.
+	var pins := preload("res://ui/screens/hud/pins.gd").new()
+	ui.add_child(pins)
+	pins.setup(ui, ui.scr("hud").pins.compass)
+	var arch := preload("res://ui/screens/menu/map.gd").Marker.new({"kind":"windbell", "label":"Arch", "icon":"journal"})
+	t.ok(arch.tx != null and arch.priority == 1, "an unstaged wind landmark keeps its name and map priority")
+	arch.free()
 	var cam := Camera3D.new()
 	ui.add_child(cam)
+	pins.set_markers([{"id":"earlier", "kind":"quest", "pos":Vector3(100,0,-10), "lift":0}], "other_story")
 	var marks := [{"id":"a", "kind":"quest", "pos":Vector3(-100,0,-10)}, {"id":"b","kind":"boss","pos":Vector3(-100,0,-10)}]
 	pins.set_markers(marks, "probe")
 	pins.update(cam, Vector2(1280,720), Vector3.ZERO, true, 0, Rect2(), false, 1.0)
@@ -201,7 +216,53 @@ func _markers() -> void:
 	var b: Control = pins.pool.b.pin
 	t.ok(a.visible and b.visible and a.position.distance_to(b.position) >= 67, "coincident edge distances stay legible")
 	t.ok(pins.pool.a.cm.visible != pins.pool.b.cm.visible, "only one compass coin at the same bearing")
+	var size := cam.get_viewport().get_visible_rect().size
+	for side in [0.055, 0.945, 0.50]:
+		var aim := cam.project_position(size * Vector2(side, 0.5), 52.0)
+		pins.set_markers([{"id":"a", "kind":"quest", "pos":aim, "lift":0, "label":"A journey from the station to the old house"}], "probe")
+		for width in [320, 640, 1280]:
+			pins.update(cam, Vector2(width,720), Vector3.ZERO, true, 0, Rect2(), false, 1.0)
+			var p: Dictionary = pins.pool.a
+			t.ok(p.pin.visible and p.lb.visible and absf(p.pin.position.x - width * side) < 1.1, "the coin stays on the objective")
+			if side > 0.9:
+				var arrow: Control = pins.pool.earlier.pin
+				t.ok(arrow.visible and absf(arrow.position.y - p.pin.position.y) >= 67, "an older arrow moves around the visible quest even on a narrow phone")
+			var left: float = p.pin.position.x + p.lb.position.x
+			t.ok(left >= 11.9 and left + p.lb.size.x <= width - 11.9, "marker name fits either edge")
+			if width == 1280:
+				t.ok(p.lb.size.x == p.name_w, "the full title returns when space allows")
+	for z: float in [1.65, 5.95, 14.0]:
+		var aim := cam.project_position(size*Vector2(0.5,0.417),z)
+		pins.set_markers([{"id":"a","kind":"quest","pos":aim,"lift":0,"aim_pin":true}],"probe")
+		pins.update(cam, Vector2(1280,720), Vector3.ZERO, true, 0, Rect2(), false, 1.0)
+		var close: Dictionary = pins.pool.a
+		t.ok(close.pin.visible and close.sight.visible and not close.ds.visible and not close.box.visible,
+			"small spells keep a hollow sight even inside the usual 2.5 m pin radius")
+		t.ok(close.pin.position.distance_to(Vector2(640,720*0.417)) < 1.0,"the sight stays on the real mark")
+	var high := {"id":"a","kind":"quest","pos":Vector3(0,34,-1.0),"air_gate":true,"guide":true,"lift":0.65}
+	pins.set_markers([high],"probe")
+	pins.update(cam,Vector2(640,360),Vector3.ZERO,true,0,Rect2(),false,1.0)
+	var gate: Dictionary = pins.pool.a
+	t.ok(gate.pin.visible and gate.ds.visible and gate.altitude == 34 and gate.pin.position.y <= 100,
+		"an almost vertical climb remains readable above the rider")
+	high.pos = Vector3(0,-12,32)
+	pins.set_markers([high],"probe")
+	pins.update(cam,Vector2(640,360),Vector3.ZERO,true,0,Rect2(),false,1.0)
+	t.ok(gate.pin.visible and gate.altitude == -12 and absi(gate.steer) == 1,
+		"give the turn and descent from behind")
+	var talk := {"id":"a","kind":"quest","pos":Vector3(0,-1.75,-19),"above_speaker":true}
+	pins.set_markers([talk],"probe")
+	pins.update(cam,Vector2(1280,720),Vector3.ZERO,true,0,Rect2(),false,1.0)
+	t.ok(gate.pin.visible and gate.pin.position.y + gate.ds.position.y + gate.ds.size.y <
+			cam.unproject_position(talk.pos + Vector3.UP*2.08).y / size.y * 720,
+		"the distance clears the top of the speaker's hat")
+	pins.set_markers([{"id":"a","kind":"quest","pos":Vector3(0,0,-12)}],"probe")
+	pins.update(cam, Vector2(1280,720), Vector3.ZERO, true, 0, Rect2(), false, 1.0)
+	t.ok(pins.pool.a.ds.visible and pins.pool.a.box.visible and not pins.pool.a.sight.visible,
+		"return the pooled pin and distance to their normal style")
 	pins.set_markers([], "probe")
+	pins.set_markers([], "other_story")
+	pins.queue_free()
 	cam.queue_free()
 
 

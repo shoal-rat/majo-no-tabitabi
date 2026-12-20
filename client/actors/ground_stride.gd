@@ -105,8 +105,8 @@ static func _support(v: float, span: float) -> float:
 func sample(f: float, outfit: String) -> void:
 	# Sole heights from the two pairs of boots and two summer rigs,
 	# including a small allowance for the toe seam at full extension.
-	boot = 0.13 if outfit.begins_with("char_elaina_swim") else 0.115
-	front = 0.17 if outfit == "char_elaina_swim_a" else 0.153
+	boot = 0.13 if outfit.begins_with("char_elaina_swim") or outfit == "char_elaina_voile" else 0.115
+	front = 0.17 if outfit in ["char_elaina_swim_a", "char_elaina_voile"] else 0.153
 	weight = lerpf(_before, _blend, f)
 	if weight <= 0.0:
 		return

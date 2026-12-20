@@ -142,7 +142,14 @@ static func _hash2(a: float, b: float) -> float:
 	return s - floorf(s)
 
 
-func _light(ix: int, iz: int, s: float, now: float):
+## Test transient coverage at ignition and at the fire tick, never in the
+## static terrain cache. Dry fuel outside the snow line stays available.
+static func _under_snow(x: float, z: float) -> bool:
+	var look = G.sys("look")
+	return look and look.seasons and look.seasons.winter > 0.5 and look.seasons.snow_at(x,z) > 0.5
+
+
+func _light(ix: int, iz: int, s: float, now: float, source := 0, catch := C.FIRE_CATCH):
 	if cells.size() + _born.size() >= C.FIRE_CAP:
 		return null
 	var k := key(ix, iz)
@@ -151,7 +158,7 @@ func _light(ix: int, iz: int, s: float, now: float):
 			return null
 	var x := (ix + 0.5) * CELL
 	var z := (iz + 0.5) * CELL
-	if E.weather.is_raining_at(x, z):
+	if E.weather.is_raining_at(x, z) or _under_snow(x,z):
 		return null
 	var c: Dictionary = _pool.pop_back() if not _pool.is_empty() else {}
 	c.k = k
@@ -160,12 +167,18 @@ func _light(ix: int, iz: int, s: float, now: float):
 	c.x = x
 	c.z = z
 	c.age = 0.0
+	c.source = source
+	c.catch_time = catch
 	c.s = s
 	c.t0 = now
 	c.life = C.FIRE_LIFE[0] + (C.FIRE_LIFE[1] - C.FIRE_LIFE[0]) * _hash2(ix * 3.1, iz * 7.7)
 	# two flame tongues at jittered spots inside the cell (web fire.js light)
 	c.ax = x + (_hash2(ix, iz * 1.3) - 0.5) * 1.3
 	c.az = z + (_hash2(ix * 1.7, iz) - 0.5) * 1.3
+	if catch > C.FIRE_CATCH:
+		# The first tuft touches the visible end of the spark's flight.
+		c.ax = x
+		c.az = z
 	c.bx = x + (_hash2(ix * 2.3, iz + 5) - 0.5) * 1.5
 	c.bz = z + (_hash2(ix + 9, iz * 2.9) - 0.5) * 1.5
 	_set_floor(c, _world())
@@ -244,14 +257,14 @@ func _tick(now: float) -> void:
 	for c in cells.values():
 		c.age += C.FIRE_TICK
 		var w = wet_cells.get(c.k)
-		if (w != null and float(w) > now) or E.weather.is_raining_at(c.x, c.z):
+		if (w != null and float(w) > now) or E.weather.is_raining_at(c.x, c.z) or _under_snow(c.x,c.z):
 			if c.s > -1.0:
 				c.s = -1.0
 				c.life = minf(c.life, c.age + 0.7)
 		if c.age >= c.life:
 			_dead.append(c)
 			continue
-		if c.s <= 0.0 or c.age < C.FIRE_CATCH or c.age > c.life * 0.86 or cap_k <= 0.0:
+		if c.s <= 0.0 or c.age < c.catch_time or c.age > c.life * 0.86 or cap_k <= 0.0:
 			continue
 		var bw: Vector3 = E.weather.breeze_at(Vector3(c.x, c.y + 1.0, c.z))
 		var ws := Vector2(bw.x, bw.z).length()
@@ -273,7 +286,7 @@ func _tick(now: float) -> void:
 				var s: float = c.s - C.FIRE_DECAY * (1.0 - 0.75 * maxf(0.0, align) * minf(1.0, ws / 6.0)) - randf() * 0.025
 				if s <= 0.0:
 					continue
-				_light(c.ix + dx, c.iz + dz, s, now)
+				_light(c.ix + dx, c.iz + dz, s, now, c.source)
 	for c in _dead:
 		_kill(c, now, true)
 	_dead.clear()
@@ -322,14 +335,29 @@ func ignite(x: float, z: float, r := 1.0, power := 1.0) -> int:
 	return n
 
 
-func extinguish(x: float, z: float, r := 1.0) -> int:
+## A single wind-borne coal lands in the cell directly underneath.
+## Give the player time to blow it out before it takes. Descendants
+## keep its origin for a targeted rescue, but spread at normal speed.
+func ember(x: float, z: float, source: int, catch_time: float) -> bool:
+	var ix := floori(x/CELL)
+	var iz := floori(z/CELL)
+	var now := _now()
+	if not _can_burn(ix, iz, now):
+		return false
+	if _light(ix, iz, 0.64, now, source, maxf(C.FIRE_CATCH, catch_time)) == null:
+		return false
+	_commit_born()
+	return true
+
+
+func extinguish(x: float, z: float, r := 1.0, source := 0) -> int:
 	var now := _now()
 	var n := 0
 	var r2 := (r + 1.0) * (r + 1.0)
 	for c in cells.values():
 		var dx: float = c.x - x
 		var dz: float = c.z - z
-		if dx * dx + dz * dz <= r2:
+		if dx * dx + dz * dz <= r2 and (source == 0 or source == c.source):
 			_dead.append(c)
 			n += 1
 	for c in _dead:
@@ -374,7 +402,7 @@ func fan(x: float, z: float, r: float, dx: float, dz: float, power := 1.0) -> Di
 		var ez: float = c.z - z
 		if ex * ex + ez * ez > r * r:
 			continue
-		if c.s < 0.22 * power or c.age > c.life * 0.8:
+		if c.s < 0.22 * power or c.age > c.life * 0.8 or (power > 0.0 and c.catch_time > C.FIRE_CATCH and c.age < c.catch_time):
 			_dead.append(c)
 			out += 1
 			continue
@@ -387,7 +415,7 @@ func fan(x: float, z: float, r: float, dx: float, dz: float, power := 1.0) -> Di
 			var ix := floori((c.x + dx * CELL * h) / CELL)
 			var iz := floori((c.z + dz * CELL * h) / CELL)
 			if _can_burn(ix, iz, now):
-				_light(ix, iz, c.s - C.FIRE_DECAY * h * 0.5, now)
+				_light(ix, iz, c.s - C.FIRE_DECAY * h * 0.5, now, c.source)
 	for c in _dead:
 		_kill(c, now, c.age > 1.0)
 	_dead.clear()
@@ -541,6 +569,11 @@ func _style() -> void:
 		var distance_k := smoothstep(8.0, 32.0, sqrt(dx * dx + dz * dz)) if has_cam else 1.0
 		var mh: float = lerpf(0.86, 2.3, distance_k) * sz * (0.63 + 0.68 * c.sa)
 		var fh: float = lerpf(0.52, 1.6, distance_k) * sz * (0.68 + 0.56 * c.sb)
+		if c.source != 0 and c.s > 0.0:
+			# One young flame has to be legible above the shoulder-high
+			# seasonal grass even before a heat cluster has formed.
+			mh = maxf(mh,(1.24 + 0.42*g)*end)
+			fh = maxf(fh,0.82*end)
 		_flames.set_cell(MID + i, Vector3(c.ax, c.ay - 0.15, c.az), maxf(0.01, mh * 0.52), heat_k, 1, 1.0 / 0.52)
 		if near:
 			# The low tier already owns these slots. Ease the foreground

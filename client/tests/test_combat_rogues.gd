@@ -118,6 +118,14 @@ func _caster_fight() -> void:
 	var parts: Array = e.parts.get("costume", {}).get("caster", [])
 	t.ok(CombatRogues.rig(e) == null or (parts.size() == 4 and parts.all(func(p): return p.visible)),
 		"cloak, hat, scarf and wand on the mage (%d parts)" % parts.size())
+	if CombatRogues.rig(e) and parts.size() == 4:
+		var w = parts.back()
+		var other := CombatRogues.wear(e, "raider", CombatRogues.LOOKS.raider)
+		t.ok(other.back() == w and w.visible, "a pooled body keeps one attachment across costumes")
+		CombatRogues.strip(e)
+		t.ok(not w.visible, "stripping a disguise hides its wand too")
+		CombatRogues.wear(e, "caster", CombatRogues.LOOKS.caster)
+		t.ok(w.visible and CombatRogues.rig(e).pose._held[0] == w, "the visible wand still owns the right grip")
 	var auto: Foe = C.spawn("caster", _at(30, 10), {})
 	t.ok(auto != null and CombatRogues.MAGE_ELS[(auto.id * 5) % 6] == auto.data.get("el"), "an unnamed mage takes MAGE_ELS[id·5 mod 6]")
 	if auto:

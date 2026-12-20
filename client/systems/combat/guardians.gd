@@ -556,6 +556,13 @@ func _impact(col: Color, k: float) -> void:
 	sky.flash(Color(c.r * f, c.g * f, c.b * f), 0.12)
 
 
+## A near miss shares the existing cinematic clock and accessibility
+## preference. Never stretch an entrance, menu or elemental wheel.
+func dodge_beat() -> void:
+	if _sl.phase == 0 and not C._stopped and absf(Engine.time_scale - 1.0) < 0.001:
+		_slowmo(0.52, 0.064, 0.155)
+
+
 ## A slow beat: time eases to `scale` in 50 ms, holds `hold` s, eases back over `out` (Engine.time_scale, the way
 ## combat.hitstop uses it; seconds of combat's frame clock `rt`, so a take at a fixed step shows it whole). It lets go when something else (the wheel) takes time_scale, and never runs off play.
 func _slowmo(scale: float, hold: float, out: float) -> bool:

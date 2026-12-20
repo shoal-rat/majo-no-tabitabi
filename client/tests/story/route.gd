@@ -162,6 +162,9 @@ func _autopilot(p: Vector3, air: bool, r: float, timeout: float, done := Callabl
 	var dist := Vector2(p.x - P.pos.x, p.z - P.pos.z).length()
 	if dist > 18.0 or air:
 		await mount()
+	# Start a long leg via the real opening. Aiming straight at a distant
+	# pin from inside a room just presses the rider against the back wall.
+	var door: Vector3 = W.room_exit(P.pos) if dist > 18.0 and W and W.has_method("room_exit") else Vector3.INF
 	var best := dist
 	var since_best := 0.0
 	var stalled := 0.0       # game s without gaining 0.5 m on the goal
@@ -212,6 +215,15 @@ func _autopilot(p: Vector3, air: bool, r: float, timeout: float, done := Callabl
 				detour = side * 1.1
 				detour_t = 2.5
 				side = -side
+		if door.is_finite():
+			if P.pos.z > door.z + 8.5:
+				door = Vector3.INF
+				since_best = 0.0
+				stalled = 0.0
+			else:
+				var clear := -1.65 if absf(P.pos.x - door.x) > 0.95 else 9.0
+				d = Vector2(door.x - P.pos.x,door.z + clear - P.pos.z)
+				since_best = 0.0
 		var yaw := atan2(d.x, d.y)
 		if detour_t > 0.0:
 			detour_t -= ticker.dt

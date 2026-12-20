@@ -89,6 +89,17 @@ test('verify the client artifact before replacing the public site', t => {
   stageRelease(root);
   assert.equal(fs.readFileSync(path.join(play,'index.html'),'utf8'), styled);
   const home = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const prior = JSON.stringify(pack);
+  pack.version = '8.7.6';
+  write('site/play/index.html', styled.replace(prior, JSON.stringify(pack)));
+  stageRelease(root);
+  const updated = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.match(updated, /v8\.7\.6/);
+  const downloadLinks = html => html.match(/<a class="file\b[^>]+>/g);
+  assert.deepEqual(downloadLinks(updated), downloadLinks(home));
+  delete pack.version;
+  write('site/play/index.html', styled);
+  stageRelease(root);
   assert.match(home, /href="\.\/play\/"/);
   assert.equal((home.match(/<a class="file\b/g) || []).length, 3);
   assert.doesNotMatch(home, /type="radio"|id="(?:routes|direct-file)"/);
@@ -127,6 +138,20 @@ test('verify the client artifact before replacing the public site', t => {
   assert.throws(() => verifySite(root), /Stale/);
   verifySite(root, true);
   verifySite(root);
+  // Coverage is necessary but not sufficient. A valid permutation with the
+  // wrong content must fail against the export's independent whole-PCK hash.
+  const plain = pack.pck;
+  pack.pck = {bytes:6, sha256:sha(Buffer.concat([b.subarray(1,5), a.subarray(2,4)])),
+    parts:[[...first, [[2,4,2]]], [...second, [[1,0,4]]]]};
+  index();
+  verify(dir);
+  pack.pck.parts[0][3][0][1] = 3;
+  index();
+  assert.throws(() => verify(dir), /Invalid part layout/);
+  pack.pck.parts[0][3][0] = [1,4,2];
+  index();
+  assert.throws(() => verify(dir), /Invalid pck/);
+  pack.pck = plain;
   pack.pck.parts.reverse();
   index();
   assert.throws(() => verify(dir), /Invalid pck/);

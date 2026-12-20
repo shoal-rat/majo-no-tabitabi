@@ -37,6 +37,26 @@ func run(t) -> void:
 	t.eq(found, 1, "one sector per saved tree index")
 	t.ok(valid, "transforms and both colour streams follow their stable tree IDs")
 
+	const Canopy := preload("res://systems/world/canopy.gd")
+	var near := MultiMeshInstance3D.new()
+	var shell := MultiMeshInstance3D.new()
+	var batch := Canopy.Casters.new(shell, raw.slice(0, 20))
+	batch.detail.append(near)
+	var foot := Vector2(raw[3], raw[11])
+	t.eq(batch.maximum, foot, "shadow handoff uses the tree foot in the original stream")
+	batch.follow(foot, 170.0, true)
+	t.ok(not shell.visible and near.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "near tree keeps leaf shadows")
+	batch.follow(foot + Vector2(32, 0), 170.0, false)
+	t.ok(shell.visible and near.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "mixed batch lets each tree choose")
+	batch.follow(foot + Vector2(50, 0), 170.0, false)
+	t.ok(shell.visible and near.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "late cascade uses the crown only")
+	batch.follow(foot + Vector2(220, 0), 170.0, false)
+	t.ok(not shell.visible, "beyond the padded shadow reach, no caster")
+	batch.follow(foot, 170.0, false)
+	t.ok(not shell.visible and near.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "approach restores leaf shadows")
+	near.free()
+	shell.free()
+
 	await t.boot()
 	var g = t.root.get_node("G")
 	var w = g.sys("world")
@@ -46,11 +66,23 @@ func run(t) -> void:
 	var shadows := 0
 	var inside := 0
 	var far := 0
+	var matched := 0
+	var paired := true
 	var child: MultiMeshInstance3D
 	for key in w._instances:
 		var holder = w._instances[key]
 		if not holder is Node3D:
 			continue
+		var proxies := {}
+		for c in holder.get_children():
+			if c.has_meta("canopy_proto"):
+				proxies[c.multimesh] = true
+		for pair in holder.get_meta("grove_casters", []):
+			matched += 1
+			paired = paired and proxies.has(pair.volume.multimesh) and not pair.detail.is_empty() \
+				and pair.volume.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			for source in pair.detail:
+				paired = paired and source.material_override.get_shader_parameter("mv_paired_caster") == true
 		for c in holder.get_children():
 			if not c is MultiMeshInstance3D:
 				continue
@@ -65,6 +97,7 @@ func run(t) -> void:
 				culled += 1
 				if w._cast_kind(w._block_id(c)) == 1 and not child:
 					child = c
+	t.ok(matched > 10 and paired, "single shared transform stream for standing, felled and restored crowns (%d)" % matched)
 	t.ok(inside > 3 and culled > 4, "real forest contains split blocks and renamed siblings")
 	t.ok(shadows == 0, "including renamed distant crowns, no proxy casts a second shadow")
 	if child:

@@ -59,6 +59,7 @@ func _grate(i: int) -> void:
 	_fire.count = 17
 
 
+const Contacts := preload("res://systems/world/room_contacts.gd")
 const Dressing := preload("res://systems/world/room_dress.gd")
 const Pools := preload("res://systems/world/room_light.gd")
 const Page := preload("res://systems/world/illuminated_page.gd")
@@ -110,6 +111,8 @@ static func _furnish(parent: Node3D, m: Material) -> void:
 		var r: Array = ROOMS[i]
 		var at := Vector3(r[0], r[2], r[1])
 		var plan := mini(i, 2)
+		if i < 2:
+			Contacts.place(parent, at, i)
 		_add(parent, "Interior%d" % i, furniture[plan], m, at, 36)
 		_add(parent, "Daylight%d" % i, pools[plan], light_mat, at, 29)
 		var book := _add(parent, "Folio%d" % i, atlas if i < 2 else ledger, m, at + BOOKS[plan], 25)

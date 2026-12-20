@@ -73,6 +73,41 @@ static func model_path(asset_id: String) -> String:
 	return ""
 
 
+## Only the luggage pair opts in. Keep their wood, magic and mass
+## rules, with a large brush and a slender handle instead of a board.
+const Travel := preload("res://systems/craft/travel_kit.gd")
+
+
+static func fitted(type: String, pattern: String) -> Dictionary:
+	if pattern == "travelling_case" and type == "crate_small":
+		if not _specs.has(pattern):
+			var suit := _shaped(type, {"mass": 9.0, "shrink": 1.0}, Travel.CASE)
+			suit.size = Travel.CASE
+			suit.build = Travel.loose_case
+			_specs[pattern] = suit
+		return _specs[pattern]
+	if pattern == "birch_broom" and type == "plank":
+		if not _specs.has(pattern):
+			var stick := {"mass": 4.0, "surface": "wood", "size": Travel.BESOM, "shapes": [], "cells": _cells(),
+				"half": Travel.BESOM * 0.5, "radius": Travel.BESOM.length() * 0.5, "volume": 0.0, "com": Vector3.ZERO,
+				"build": Travel.loose_broom}
+			_box_part(stick, Vector3(0, 0.015, -0.67), Vector3(0.281, 0.181, 0.579))
+			_box_part(stick, Vector3(0, -0.003, -0.317), Vector3(0.112, 0.109, 0.129))
+			_box_part(stick, Vector3(0, -0.032, 0.347), Vector3(0.054, 0.054, 1.21), 0.043)
+			_specs[pattern] = stick
+		return _specs[pattern]
+	return spec(type)
+
+
+static func _box_part(o: Dictionary, centre: Vector3, size: Vector3, pitch := 0.0) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	o.shapes.append([box, Transform3D(Basis(Vector3.RIGHT, pitch), centre)])
+	var v := size.x * size.y * size.z
+	_box_cells(o.cells, centre, size * 0.5, v)
+	o.volume += v
+
+
 ## The spec of a part type: {shapes: [[Shape3D, Transform3D]], cells: {c, h, ax, r, v}, volume, mass, com, radius,
 ## half, size, build: Callable -> Node3D (a new visual), surface}. Shared by all parts of the type.
 static func spec(type: String) -> Dictionary:
@@ -109,6 +144,19 @@ static func _modelled(type: String, def: Dictionary) -> Dictionary:
 	var centre := box.get_center()
 	var spec := _shaped(type, def, size)
 	spec.size = size
+	if type in ["log", "log_short", "plank"] and ps:
+		# Reuse one cut per part type, sized from the actual physical shape.
+		# The mesh and material are shared, only the instance can be highlighted.
+		var profile: Array = spec.shapes[0]
+		var cut := preload("res://systems/craft/hewn_wood.gd").new().cut(profile[0], profile[1].basis)
+		var finish := ShaderMaterial.new()
+		finish.shader = preload("res://render/ornament.gdshader")
+		spec.build = func() -> Node3D:
+			var view := MeshInstance3D.new()
+			view.mesh = cut
+			view.material_override = finish
+			return view
+		return spec
 	spec.build = func() -> Node3D:
 		var holder := Node3D.new()
 		if ps:

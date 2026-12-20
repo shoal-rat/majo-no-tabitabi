@@ -28,9 +28,10 @@ var last_p = null             # her position last frame on the course (a segment
 var demo: Array = []          # Saya's follow line: [{position, time, yaw}]
 
 var stars: Node3D
-var star: MeshInstance3D
+var practice := preload("res://systems/story/client/wind_practice.gd").new()
 var signal_grp: Node3D
-var warning: MeshInstance3D
+const Gust := preload("res://systems/story/client/trial_gust.gd")
+var _mark := {}
 var point: MeshInstance3D
 var course: Node3D
 var hoops: Array = []         # [{frame, torus}]
@@ -55,16 +56,11 @@ func _ready() -> void:
 		add_child(holder)
 	stars = Node3D.new()
 	holder.add_child(stars)
-	star = _mesh(stars, _octa(0.43), _flat(Color8(0xff, 0xdf, 0x8a)))
-	var orbit := _mesh(stars, _torus(0.75, 0.027), _flat(Color8(0xf4, 0xc6, 0x78)))
-	orbit.rotation.x = 0.84
-	var ring2 := _mesh(stars, _torus(0.62, 0.016), _flat(Color8(0xff, 0xf2, 0xc0)))
-	ring2.rotation.y = 0.8
+	stars.name = "PracticeStars"
+	stars.visible = false
 	signal_grp = Node3D.new()
 	holder.add_child(signal_grp)
-	warning = _mesh(signal_grp, _torus(1.75, 0.065), _flat(Color8(0xf1, 0x95, 0x7e)))
-	point = _mesh(signal_grp, _octa(0.29), _flat(Color8(0xff, 0xd9, 0xbc)))
-	point.scale = Vector3(0.6, 2.5, 0.6)
+	point = Gust.new().make(signal_grp)
 	course = Node3D.new()
 	holder.add_child(course)
 	flight.clear()
@@ -92,6 +88,7 @@ func _ready() -> void:
 		tiles.append({"piece": piece, "origin": Vector3.ZERO, "dest": Vector3.ZERO, "yaw": float(SCATTERED[i][2])})
 	reset("")
 	G.on("spell:cast", _on_spell)
+	G.on("save:collect", _save_star)
 
 
 # ---- little mesh helpers ------------------------------------------------------------------------------------------------
@@ -198,6 +195,7 @@ func hoop_pos(i: int) -> Vector3:
 
 
 func reset(id: String) -> void:
+	practice.stop(id == "duel" and key == "practice")
 	key = id
 	clock = 0.0
 	phase = 0
@@ -208,8 +206,7 @@ func reset(id: String) -> void:
 	if broken == null:
 		return
 	broken.visible = id == "repair"
-	stars.visible = id == "practice"
-	signal_grp.visible = false
+	_remove_mark()
 	course.visible = id == "course"
 	if broken.visible:
 		broken.global_position = S.anchor("repair")
@@ -243,81 +240,122 @@ func _progress(name: String, value: int) -> void:
 
 # ---- the practice: wind at the stars -------------------------------------------------------------------------------------
 
-func _practice(v: Dictionary) -> void:
-	stars.global_position = star_pos(int(v.get("stars", 0))) + Vector3(0, 0.11 * sin(clock * 2.0), 0)
-	stars.rotation.y = clock * 0.9
-	star.rotation.z = clock * 0.5
+func _practice(v: Dictionary, dt: float) -> void:
+	var count := clampi(int(v.get("stars", 0)),0,3)
+	if practice.active != count:
+		practice.begin(stars,[star_pos(0),star_pos(1),star_pos(2)],count)
+	var spells = G.sys("spells")
+	if spells and not spells.wind_focus.is_valid():
+		spells.wind_focus = practice.focus
+	if practice.advance(dt):
+		var earned := practice.take(v)
+		if earned > 0:
+			_progress("stars",earned)
+	practice.pose()
 
 
-## spell:cast {caster, spell, pos, dir}: her wind along a line through the current star lights it.
-func _on_spell(p) -> void:
-	if key != "practice" or G.mode != "play" or not (p is Dictionary):
-		return
-	var who = p.get("caster")
-	if not (str(who) == "player" or who == G.sys("player")) or str(p.get("spell", "")) != "wind":
+## A valid wind has already been paid for. A save between release and
+## contact settles that shot once, without re-entering the save writer.
+func _save_star(_state) -> void:
+	if key != "practice" or practice.pending.is_empty() or S.current_id() != key:
 		return
 	var v = S.vars()
-	if not (v is Dictionary) or int(v.get("stars", 0)) >= 3:
+	if v is Dictionary:
+		var earned := practice.take(v)
+		if earned > 0:
+			v.stars = float(earned)
+			G.sys("quests").refresh()
+
+
+func _on_spell(p) -> void:
+	if key != "practice" or G.mode != "play" or not (p is Dictionary) or S.current_id() != key:
 		return
-	var dest := star_pos(int(v.get("stars", 0)))
-	var from: Vector3 = p.get("pos", Vector3.ZERO)
-	var dir: Vector3 = (p.get("dir", Vector3.FORWARD) as Vector3).normalized()
-	var diff := dest - from
-	var along := diff.dot(dir)
-	if along < 0.0 or along > 35.0 or (diff - dir * along).length() > 1.65:
+	var who = p.get("caster")
+	if not (str(who) == "player" or is_same(who,G.sys("player"))) or p.get("spell") != "wind":
 		return
-	burst(dest, Color8(0xff, 0xd0, 0x82))
-	_sfx("ui_confirm")   # web plays "ui_ok", a name its sound bank does not have (silent there)
-	_progress("stars", int(v.get("stars", 0)) + 1)
+	if p.get("failed", false) or p.get("team","player") != "player" or p.get("prop_miss",false):
+		return
+	var v = S.vars()
+	if v is Dictionary and p.get("pos") is Vector3 and p.get("dir") is Vector3:
+		practice.launch(p.pos,p.dir,v)
 
 
 # ---- the storm: Fran's falling marks at the trial ground -----------------------------------------------------------------
 
+func _remove_mark() -> void:
+	signal_grp.visible = false
+	if _mark.is_empty():
+		return
+	var combat = G.sys("combat")
+	if combat and is_instance_valid(combat.fx):
+		combat.fx.release(_mark)
+	_mark = {}
+
+
+## The flight goes through the pupil's former position. Moving away,
+## dodging through the hit and intercepting with a ward are all valid.
+## Invulnerability from loading or a previous hit is not a timed dodge.
+static func response(distance: float, guarded: bool, guard_age: float, iframe: float) -> String:
+	if distance > Gust.RADIUS:
+		return "clear"
+	if guarded:
+		return "parry" if guard_age < CombatPacing.PERFECT_GUARD else "block"
+	return "dodge" if iframe > 0.0 else "hit"
+
+
 func _storm(dt: float, v: Dictionary) -> void:
 	var P = G.sys("player")
-	if P == null:
-		return
-	if not S.near(S.anchor("franTrial"), 16.0) or P.on_broom:
+	if P == null or not S.near(S.anchor("franTrial"),16.0) or P.on_broom:
 		phase = 0
 		interval = 0.35
-		signal_grp.visible = false
+		_remove_mark()
 		return
 	interval -= dt
 	var C = G.sys("cast")
+	var combat = G.sys("combat")
 	if phase == 0 and interval <= 0.0:
 		phase = 1
-		interval = 1.42
+		interval = Gust.SPAN
 		target_point = P.pos
-		target_point.y = S.ground(P.pos.x, P.pos.z) + 0.08
+		target_point.y = S.ground(P.pos.x,P.pos.z)
 		signal_grp.global_position = target_point
 		signal_grp.visible = true
+		if combat:
+			_mark = combat.fx.warn(target_point,Gust.RADIUS,Gust.SPAN,Gust.ROSE)
+		_sfx("wand_lift",{"pitch":0.83,"vol":1.20})
 		if C:
-			C.gesture("fran", "cast_raise")
+			C.gesture("fran","cast_raise")
 	if phase == 0:
 		return
-	var amount := clampf(interval / 1.42, 0.0, 1.0)
-	warning.scale = Vector3.ONE * (1.0 + 0.15 * sin(clock * 11.0))
-	point.position.y = 0.1 + amount * amount * 6.5
+	var t := clampf(1.0 - interval / Gust.SPAN,0.0,1.0)
+	var distance := Vector2(P.pos.x-target_point.x,P.pos.z-target_point.z).length()
+	Gust.draw(point,t,P.guarding and distance <= Gust.RADIUS)
+	if not _mark.is_empty() and combat:
+		combat.fx.drive_mark(_mark,t)
+	if interval <= 0.29 and interval+dt > 0.29:
+		_sfx("slipstream",{"pos":target_point,"pitch":0.81,"vol":0.89})
+		if C:
+			C.gesture("fran","cast_wind")
 	if interval > 0.0:
 		return
-	burst(target_point, Color8(0xf3, 0xbc, 0x8f))
-	var avoided := Vector2(P.pos.x - target_point.x, P.pos.z - target_point.z).length() > 1.72
-	var guarded: bool = P.guarding
-	if avoided or guarded:
-		if guarded:
-			burst(P.pos + Vector3(0, 1, 0), Color8(0xbc, 0xe4, 0xee), 0.52)
-		_progress("evaded", int(v.get("evaded", 0)) + 1)
-	else:
-		var hurt := maxf(0.0, minf(8.0, P.hp - 1.0))
-		var fran = C.get_npc("fran") if C else null
-		P.take_damage(hurt, {"element": "wind", "source": fran, "from": fran.pos if fran else null})
-		_progress("stormHits", int(v.get("stormHits", 0)) + 1)
-		var ui = G.sys("ui")
-		if ui:
-			ui.toast(G.t("story.ui.hit"), {"dur": 1.6})
+	var result := response(distance,P.guarding,combat.guard_age() if combat else 99.0,P.iframes)
 	phase = 0
-	signal_grp.visible = false
 	interval = 0.72
+	_remove_mark()
+	Gust.impact(target_point,result,P)
+	if result != "hit":
+		_progress("evaded",int(v.get("evaded",0))+1)
+		return
+	var hurt := maxf(0.0,minf(8.0,P.hp-1.0))
+	var fran = C.get_npc("fran") if C else null
+	var damage: float = P.take_damage(hurt,{"element":"wind","source":fran,"from":fran.pos if fran else null})
+	# At the non-lethal floor a third contact must still end the scene.
+	if damage == 0.0 and hurt > 0.0 and not G.params.has("god"):
+		return
+	_progress("stormHits",int(v.get("stormHits",0))+1)
+	var ui = G.sys("ui")
+	if ui:
+		ui.toast(S.fill(G.t("story.ep1.storm.fall")), {"dur": 1.8})
 
 
 # ---- the hoop course of episode two ------------------------------------------------------------------------------------------
@@ -465,7 +503,10 @@ func tick(dt: float) -> void:
 	if not (v is Dictionary):
 		v = {}
 	if id == "practice":
-		_practice(v)
+		_practice(v,dt)
+	elif stars.visible:
+		practice.advance(dt)
+		practice.pose()
 	if id == "storm" and G.mode == "play":
 		_storm(dt, v)
 	# Saya rides a length behind her through all three broom lessons

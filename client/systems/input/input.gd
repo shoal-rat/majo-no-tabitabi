@@ -82,6 +82,7 @@ var _vframe_down: Dictionary = {}
 var _vframe_upend: Dictionary = {}
 var _vframe_up: Dictionary = {}
 var _consumed: Dictionary = {}
+var _talk_down: Dictionary = {}
 var _vmx := 0.0
 var _vmy := 0.0
 var _look := Vector2.ZERO
@@ -198,19 +199,26 @@ func _ok(action: String) -> bool:
 	return _always.has(action) or G.mode == "play"
 
 
+## Confirm and choice keys also interact, jump, attack or change spells. Godot
+## keeps a physical edge for both the idle and physics clocks. A line can end
+## between them, so quarantine that button until up, not a time window.
+func _physical(action: String) -> bool:
+	return not _talk_down.has(action) and InputMap.has_action(action)
+
+
 func held(action: String) -> bool:
 	if not _ok(action):
 		return false
 	if _vheld.has(action):
 		return true
-	return InputMap.has_action(action) and Input.is_action_pressed(action)
+	return _physical(action) and Input.is_action_pressed(action)
 
 
 func pressed(action: String) -> bool:
 	# B cancels the spell wheel. Its gameplay edge must not also start a dodge.
 	if not _ok(action) or _consumed.has(action):
 		return false
-	var edge: bool = (_vpressed if Engine.is_in_physics_frame() else _vframe_down).has(action) or (InputMap.has_action(action) and Input.is_action_just_pressed(action))
+	var edge: bool = (_vpressed if Engine.is_in_physics_frame() else _vframe_down).has(action) or (_physical(action) and Input.is_action_just_pressed(action))
 	if edge and (action == "dodge" or action.begins_with("el")):
 		var ui = G.sys("ui")
 		if ui and ui.get("wheel_open") == true:
@@ -223,7 +231,7 @@ func released(action: String) -> bool:
 		return false
 	if (_vreleased if Engine.is_in_physics_frame() else _vframe_up).has(action):
 		return true
-	return InputMap.has_action(action) and Input.is_action_just_released(action)
+	return _physical(action) and Input.is_action_just_released(action)
 
 
 ## Forget a press so no later system reacts to it this tick.
@@ -237,6 +245,13 @@ func take_look() -> Vector2:
 	var v := _look
 	_look = Vector2.ZERO
 	return v
+
+
+func element_hint(slot: int) -> String:
+	if touch or not _pad_hints.is_empty():
+		return key_label("wheel")
+	var direct := key_label("el%d" % slot)
+	return key_label("wheel") if direct.is_empty() else direct
 
 
 # The interaction and quest systems ask gameplay for their labels, even when the UI owns the active hints.
@@ -283,6 +298,10 @@ func _physics_process(_dt: float) -> void:
 	_vpend_down = {}
 	_vpend_up = {}
 	_consumed.clear()
+	if not _talk_down.is_empty():
+		for a in _talk_down.keys():
+			if not Input.is_action_pressed(a) and not Input.is_action_just_released(a) and not Input.is_action_just_pressed(a):
+				_talk_down.erase(a)
 	_vframe_pend.merge(_vpressed)
 	_vframe_upend.merge(_vreleased)
 	var play := G.mode == "play"
@@ -332,6 +351,16 @@ func _stick(ax: int, ay: int) -> Vector2:
 ## Only the controller actually in use may answer a blow. No motor is left
 ## running on the previous device when switching to keyboard or pausing.
 func _input(event: InputEvent) -> void:
+	if (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
+		if G.mode == "talk":
+			for a in bindings:
+				if not _always.has(a) and a not in ["forward", "back", "left", "right", "sprint"] and event.is_action_pressed(a):
+					_talk_down[a] = true
+		elif not _talk_down.is_empty():
+			# A fresh press after returning control always wins, even inside one tick.
+			for a in _talk_down.keys():
+				if event.is_action_pressed(a):
+					_talk_down.erase(a)
 	if event is InputEventMouseButton and not event.pressed and event.button_index == _grab_button:
 		_grab_button = MOUSE_BUTTON_NONE
 	if _headless or G.mode != "play":

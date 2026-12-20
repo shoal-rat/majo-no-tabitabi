@@ -11,7 +11,7 @@ func run(t) -> void:
 		"only the upper body follows the casting layer")
 	var clips := Actor.clips()
 	var common: AnimationLibrary
-	for path: String in ["journey/elaina_apprentice", "journey/elaina_swim_b", "journey/innkeeper",
+	for path: String in ["journey/elaina_apprentice", "journey/elaina_swim_b", "journey/elaina_voile", "journey/innkeeper",
 			"chars/char_town_a", "chars/char_naru", "chars/char_villager_b"]:
 		var id := path.get_file()
 		if not id.begins_with("char_"):

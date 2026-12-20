@@ -17,6 +17,39 @@ const HOUR := 15
 const BAR := 1.45
 
 
+## Street inlay on the same meridian as the fixed star on the mast.
+## A slightly domed brass edge keeps the brass legible at grazing angles.
+func pavement(parent: Node3D, centre: Vector3) -> MeshInstance3D:
+	lathe(Vector3.ZERO, [Vector2(0.94, -0.02), Vector2(0.92, 0.006),
+		Vector2(0.90, 0.014), Vector2(0.002, 0.014)], DEEP, 48)
+	for r: float in [0.815, 0.898]:
+		lathe(Vector3.ZERO, [Vector2(r + 0.013, 0.014), Vector2(r, 0.020),
+			Vector2(r - 0.013, 0.014)], GOLD, 48, BRASS)
+	var hub := Vector3.UP * 0.026
+	for i in 16:
+		var axis := radial(i * PI / 8.0)
+		var crosswise := axis.cross(U)
+		var edge := axis * 0.852 + U * 0.018
+		var mark := 0.032 if i % 4 == 0 else 0.015
+		face(edge - axis * mark, edge + crosswise * mark, edge + axis * mark, edge - crosswise * mark, SHINE)
+		if i % 2:
+			continue
+		var tip := axis * (0.76 if i % 4 == 0 else 0.53) + U * 0.022
+		var root := hub + axis * 0.234
+		var ridge := root + U * 0.012
+		var half := crosswise * 0.114
+		var foot := hub + axis * 0.090
+		var brass := i % 4 == 0
+		face(foot, root - half, tip, ridge, OLD if brass else OXIDE, BRASS)
+		face(foot, ridge, tip, root + half, SHINE if brass else PATINA, BRASS)
+	lathe(Vector3.ZERO, [Vector2(0.153, 0.018), Vector2(0.135, 0.034),
+		Vector2(0.001, 0.04)], GOLD, 24, BRASS)
+	var point := put(parent, "ClockMeridian")
+	point.position = centre
+	point.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return point
+
+
 func dial(parent: Node3D, centre: Vector3) -> void:
 	# The polished edges project far enough to read in raking light.
 	lathe(Vector3.ZERO, [Vector2(0.65, -0.07), Vector2(0.671, -0.01),

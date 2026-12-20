@@ -6,11 +6,20 @@ extends RefCounted
 const Accents := preload("res://systems/audio/accents.gd")
 
 const KINDS: Array[String] = ["tick", "snow", "sand", "hum", "wind", "rumble", "sparkle", "chime", "thud",
-	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream", "martin"]
+	"focus_catch", "focus_release", "lesson_reply", "star_clasp",
+	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream", "martin", "lesson_clap", "bottle_tap", "sleet", "rose_chime"]
 
 ## Local feedback. Keep the onset audible underneath a positional spell
 ## even at the far end of its range. The audio worker renders each once.
 const ACCENTS := {
+	"focus_catch": {"vol": 0.246, "cd": 0.065, "bus": "ui"},
+	"focus_release": {"vol": 0.19, "cd": 0.065, "bus": "ui"},
+	"lesson_reply": {"vol": 0.267, "cd": 0.16, "bus": "ui"},
+	"star_clasp": {"vol": 0.265, "cd": 0.4, "bus": "ui"},
+	"rose_chime": {"vol": 0.55, "cd": 0.16, "range": 59.0},
+	"sleet": {"vol": 0.33, "cd": 0.08, "range": 15.0},
+	"bottle_tap": {"vol": 0.54, "cd": 0.045, "range": 18.0},
+	"lesson_clap": {"vol": 0.49, "cd": 0.25, "range": 15.0},
 	"martin": {"vol": 0.16, "cd": 0.24, "pitch": 0.039, "range": 19.0, "bus": "amb", "pri": 1},
 	"canopy": {"vol": 0.36, "cd": 0.11, "pitch": 0.085, "range": 15.0, "bus": "amb", "pri": 1},
 	"wand_lift": {"vol": 0.12, "cd": 0.12},
@@ -108,7 +117,100 @@ static func _martin(sr: int, rng: Mulberry32) -> PackedFloat32Array:
 	return out
 
 
+## Palm slap, two smaller staggered finger contacts and the short
+## cupped-air resonance of the hands. Short early reflections off the
+## clearing stones flank a dry, centred onset. Keep the low body mono.
+static func _clap(sr: int, rng: Mulberry32) -> Array:
+	var out := PackedFloat32Array()
+	out.resize(roundi(0.214 * sr))
+	var slap := PackedFloat32Array()
+	slap.resize(out.size())
+	var right := PackedFloat32Array()
+	right.resize(out.size())
+	var left_t := roundi(sr * 0.0113)
+	var right_t := roundi(sr * 0.0167)
+	var lp := 0.0
+	var hp := 0.0
+	var a := 1.0-exp(-TAU*6200.0/sr)
+	var b := 1.0-exp(-TAU*650.0/sr)
+	for i in out.size():
+		var t := float(i)/sr
+		var noise := rng.next()*2.0-1.0
+		lp += a*(noise-lp)
+		hp += b*(lp-hp)
+		var env := exp(-117.0*t)
+		if t > 0.005:
+			env += 0.60*exp(-154.0*(t-0.005))
+		if t > 0.013:
+			env += 0.49*exp(-92.0*(t-0.013))
+		var body := (sin(TAU*t*927.0) + 0.43*sin(TAU*t*2014.0))*exp(-169.0*t)
+		slap[i] = (lp-hp)*(env+0.17*exp(-28.0*t))
+		var centre := slap[i]+0.22*body+0.49*hp*exp(-87.0*t)
+		var gain := minf(1.0,t*4600.0) * (1.0-smoothstep(0.19,0.213,t))
+		out[i] = gain * (centre + (slap[i-left_t]*0.242 if i >= left_t else 0.0))
+		right[i] = gain * (centre + (slap[i-right_t]*0.202 if i >= right_t else 0.0))
+	return [out,right]
+
+
+## The first contact is mono for localisation. A pair of quiet, damped
+## returns carry the room or the stone underfoot without moving the hit.
+static func _returns(tap: PackedFloat32Array, sr: int, delay: float, gain: float) -> Array:
+	var left := PackedFloat32Array()
+	var right := PackedFloat32Array()
+	left.resize(tap.size())
+	right.resize(tap.size())
+	var l := maxi(1, roundi(sr * delay))
+	var r := maxi(1, roundi(sr * delay * 1.59))
+	var wall := 0.0
+	for i in tap.size():
+		var exit := smoothstep(0.0, sr * 0.022, tap.size() - 1 - i)
+		wall += 0.61 * (tap[i] - wall)
+		var dry := tap[i]
+		tap[i] = wall
+		left[i] = (dry + (tap[i-l] * gain if i >= l else 0.0)) * exit
+		right[i] = (dry + (tap[i-r] * gain * 0.83 if i >= r else 0.0)) * exit
+	return [left, right]
+
+
 static func _kind(k: String, sr: int, rng: Mulberry32) -> Array:
+	if k == "sleet":
+		var tap := PackedFloat32Array()
+		tap.resize(int(0.092 * sr))
+		for i in tap.size():
+			var t := float(i) / sr
+			var ice := (0.34*sin(TAU*2675.0*t)+0.26*sin(TAU*3280.0*t))*exp(-119.0*t)
+			var ground := (rng.next()-0.5+0.37*sin(TAU*(495.0-3440.0*t)*t))*exp(-87.0*t)
+			tap[i] = (ice + ground)*smoothstep(0.0, 0.00072, t)
+		return _returns(tap, sr, 0.0037, 0.15)
+	if k == "rose_chime":
+		# A stroke of brass and two close reeds. Transpose the whole
+		# sound by five then eight semitones for the porch figure.
+		var bell := PackedFloat32Array()
+		bell.resize(int(sr*0.825))
+		for i in bell.size():
+			var t := float(i)/sr
+			var x := TAU*493.8833*t
+			var reed := sin(x)*0.43 + sin(1.005*x)*0.32 + sin(0.5*x)*0.073
+			var brass := 0.41*sin(x*2.013) + 0.22*sin(x*3.93) + 0.17*sin(x*5.42)
+			var tap := (rng.next()-0.5)*exp(-125*t)
+			var env := smoothstep(0.0,0.002,t)*smoothstep(0.0,0.11,0.819-t)
+			bell[i] = env*(0.39*tap + reed*exp(-4.2*t) + brass*exp(-14.6*t))
+		return _returns(bell,sr,0.011,0.29)
+	if k == "bottle_tap":
+		# The birch attack dies immediately. Two slightly split
+		# resonances ring longer than the inharmonic glass partials.
+		var tap := PackedFloat32Array()
+		tap.resize(int(0.326 * sr))
+		for i in tap.size():
+			var t := float(i) / sr
+			var x := TAU*t
+			var wood := (0.32*sin(x*296.0) + 0.14*(rng.next()*2.0-1.0))*exp(-145.0*t)
+			var ring := (0.51*sin(x*1046.5)+0.29*sin(x*1052.4))*exp(-13.0*t)
+			var chink := 0.31*sin(x*2835.4)*exp(-25.0*t) + 0.09*sin(x*4960.2)*exp(-48.0*t)
+			tap[i] = (wood + ring + chink)*smoothstep(0.0, 0.0012, t)*smoothstep(0.0, 0.063, 0.318-t)
+		return _returns(tap, sr, 0.0058, 0.11)
+	if k == "lesson_clap":
+		return _clap(sr,rng)
 	if k == "martin":
 		return [_martin(sr, rng)]
 	if k == "canopy":
