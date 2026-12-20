@@ -214,7 +214,7 @@ class Card extends Control:
 		var y0 := _lift
 		# padding 12u 12u 10u: picture (flex), name (margin-top 12u), rule (7u 1u 7u), desc (3 lines), go (6u + 21u)
 		var ns := nm.get_minimum_size()
-		var desc_h := 55.0
+		var desc_h := 57.0
 		var tail := 12.0 + ns.y + 15.0 + desc_h + 27.0
 		var ph := maxf(110.0, size.y - 12.0 - 10.0 - tail)
 		pic.position = Vector2(12 + sx, 12 + y0)
@@ -384,7 +384,7 @@ func _lay() -> void:
 	var bottom := 34.0 if note.text != "" else 6.0
 	_scroll.position = Vector2.ZERO
 	_scroll.size = Vector2(size.x, size.y - bottom)
-	_many = cards.size() > 5 or (cards.size() > 3 and (ui.touch != null or size.x < 860.0))
+	_many = cards.size() > 5 or (cards.size() > 3 and (_touch_layout() or size.x < 860.0))
 	var gap := 12.0 if cards.size() >= 5 else 18.0
 	var cols := 3.45 if _many else float(maxi(cards.size(), 1))
 	var cw := maxf(156.0, (size.x - 20.0 + gap) / cols - gap)
@@ -407,9 +407,14 @@ func input_changed() -> void:
 	_paint()
 
 
+func _touch_layout() -> bool:
+	# A touch browser uses the page's controller instead of the native overlay.
+	return ui.touch != null or G.quality.get("web_touch", false)
+
+
 func _paint() -> void:
 	var w := _worn()
-	var touch := ui.touch != null
+	var touch := _touch_layout()
 	for i in cards.size():
 		var c = cards[i]
 		var key := ""
