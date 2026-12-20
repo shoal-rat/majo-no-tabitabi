@@ -26,6 +26,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node tools/acceptance/mod-logic.mjs
       - run: node --test tools/client-web.test.mjs
+      - run: python3 tools/test_web_revision.py
       - name: Verify the signed channel and test offline recovery
         run: |
           node tools/update-feed.mjs verify
@@ -53,6 +54,9 @@ jobs:
           gh release download "$android" --repo "$GITHUB_REPOSITORY" -p majo-android-arm64.apk -D "$RUNNER_TEMP"
           python3 tools/download-pieces.py dist "$RUNNER_TEMP"
           python3 tools/updater/parts.py "$RUNNER_TEMP" --site dist
+          # Derive desktop updates and all download links from the signed
+          # preview above. Only now change the browser entry and add pieces.
+          python3 tools/web-revision.py stage dist
           node tools/client-web.mjs stage
           npm run verify:web
       - name: Upload playable site

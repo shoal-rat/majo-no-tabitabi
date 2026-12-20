@@ -47,7 +47,7 @@ def spans(source, index, target):
         cursor = right
 
 
-def shared(pieces, offsets, matches):
+def shared(pieces, offsets, matches, *, min_fraction=.92):
     # Split the runs at piece boundaries. Avoid fetching an entire cold piece
     # to recover only a few bytes, especially on Android mobile data.
     groups = [[] for _ in pieces]
@@ -60,7 +60,7 @@ def shared(pieces, offsets, matches):
             dst += take
             size -= take
     for part, copies in zip(pieces, groups):
-        if sum(n for _, _, n in copies) >= part[1] * .92:
+        if sum(n for _, _, n in copies) >= part[1] * min_fraction:
             yield [*part, copies]
 
 

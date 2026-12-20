@@ -106,7 +106,10 @@ def publish(raw, out, web):
     # fetch adapter for its verified WASM. Never patch window.fetch or require a worker.
     (folder / "index.js").write_text("window.bindMajoEngine = function(fetch) {\n" +
                                     runtime[0].read_text() + "\nreturn Engine;\n};\n")
-    pack = {"runtime": folder.name}
+    version = json.loads((web / "package.json").read_text())["version"]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Invalid browser version")
+    pack = {"runtime": folder.name, "version": version}
     for ext in ("wasm", "pck"):
         pack[ext] = split(raw / ("index." + ext), out / "pieces")
         assert config["fileSizes"]["index." + ext] == pack[ext]["bytes"]

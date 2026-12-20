@@ -195,6 +195,28 @@ The Pages job verifies the release selected by `site/release.json` before unpack
 
 For a visual check, compare the loading screen at 1600 × 900, 852 × 393 and 390 × 844. In landscape the title and progress stay on the left. In portrait the crop centres on the rider, with the title above the hat and the meter below. Check the initial touch prompt as well as the download state.
 
+## Browser-only revisions
+
+The website uses the source package version on the landing page and in the browser title screen.
+The signed preview selects native downloads and owns the immutable Web pieces used by the desktop updater.
+A browser-only revision can use those bytes, adding a small number of new pieces under their own hashes.
+
+1. Unpack a verified `majo-web.zip` from the signed preview into an empty base directory.
+   Export the reviewed source commit into a separate fresh Web directory.
+2. Run `python3 tools/web-revision.py build BASE WEB OUT` at the repository root.
+   The command writes a small archive and a pin with the source commit, base, version, byte count and digests.
+   A changed engine or oversized revision needs a different release. Keep the signed distribution intact.
+3. Rehearse Pages using a copy of the base in `STAGE/play`. Generate the unchanged download and update plans first.
+   Run `python3 tools/web-revision.py stage STAGE --pin OUT/web.json --archive OUT/majo-web-revision.zip`,
+   then run the ordinary client-web staging and verification on this tree. Play through the new browser build.
+4. After verification, publish just that archive as a non-latest Web prerelease at the source commit and tag
+   in the pin. Commit the pin as `site/web.json` through the PR. Pages checks the release identity and archive,
+   installs the Web revision, reconstructs the complete PCK and verifies it against the original export hash.
+   The build rejects unfilled or overlapping ranges, invalid paths and any replacement of an existing piece.
+
+A newer signed preview serial supersedes the pin. Remove the pin in a reviewed change to return to the
+signed Web build. The revision stays separate from every client tag, feed, update table and installer.
+
 ## Installer downloads on the game site
 
 On Android the primary download link names the APK. The same dialog opens at `#download`,

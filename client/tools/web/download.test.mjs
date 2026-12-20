@@ -37,6 +37,30 @@ async function fixture(t, handler) {
     return {options, db, requests, states};
 }
 
+test('a web revision reads verified plain and gzip slices once, even on a warm upgrade', async t => {
+    const {options, requests, states} = await fixture(t, (key, res) => res.end(key === b[0] ? zipped : plain));
+    compare(await assemble(small, options), plain);
+    const revised = {bytes:14, parts:[
+        [...b, [[2, 0, 5], [2, 9, 5]]],
+        [...a, [[3, 5, 4]]],
+    ]};
+    const expected = Buffer.concat([raw.subarray(2, 7), plain.subarray(3, 7), raw.subarray(2, 7)]);
+    compare(await assemble(revised, options), expected);
+    compare(await assemble(revised, options), expected);
+    assert.deepEqual(requests, [a[0], b[0]]);
+    assert.equal(states.filter(s => s === 'cache').length, 3);
+});
+
+test('reject holes, overlaps, mixed layouts and out-of-bounds copies before fetching', async t => {
+    const {options, requests} = await fixture(t, (_, res) => res.end(plain));
+    for (const ranges of [[], null, [[0, 0, 3]], [[0, 0, 2], [1, 1, 2]], [[0, 1, 4]],
+        [[plain.length - 1, 0, 4]], [[-1, 0, 4]], [[0.5, 0, 4]], [[0, 0, 4], [0, 4, 0]], [[0, 0]]]) {
+        await assert.rejects(assemble({bytes:4, parts:[[...a, ranges]]}, options), /manifest/);
+    }
+    await assert.rejects(assemble({...pack, parts:[a,[...b, [[0, plain.length, raw.length]]]]}, options), /manifest/);
+    assert.equal(requests.length, 0);
+});
+
 test('parallel completion keeps pack order, including gzip and raw chunks', async t => {
     const {options, requests, db, states} = await fixture(t, (key, res) => {
         if (key === b[0]) res.end(zipped);

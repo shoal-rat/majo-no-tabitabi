@@ -177,7 +177,9 @@ async function begin() {
     pck = null;
     // World progress may start before start() resolves. Its idle watchdog
     // already covers this wait and resets on each real preparation step.
-    await engine.start({args:['--main-pack', 'journey.pck']});
+    const args = ['--main-pack', 'journey.pck'];
+    if (build.version) args.push('--', '--web-version=' + build.version);
+    await engine.start({args});
     heartbeat();
 }
 

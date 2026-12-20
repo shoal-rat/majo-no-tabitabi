@@ -1,5 +1,6 @@
 // The browser release consumes the client build. Keep the JS world-bake entry in build.mjs.
 import fs from 'node:fs';
+import {copyRanges, layout} from '../client/tools/web/download.mjs';
 import {stage as stageEntry, checkEntry} from './entry.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -31,20 +32,22 @@ export function verify(dir) {
   }
   for (const name of ['pck','wasm']) {
     const spec = pack[name], hash = createHash('sha256');
-    let total = 0;
-    for (const [key, size, raw] of spec.parts) {
-      if (!/^[a-f0-9]{64}$/.test(key) || !Number.isSafeInteger(raw) || raw <= 0 || raw > 4194304 ||
-          !Number.isSafeInteger(size) || size <= 0 || size > raw) throw Error('Invalid part ' + key);
+    let runs;
+    try { runs = layout(spec); }
+    catch (cause) { throw Error('Invalid part layout for ' + name, {cause}); }
+    const mapped = spec.parts[0].length === 4 ? Buffer.alloc(spec.bytes) : null;
+    for (const [i, [key, size, raw]] of spec.parts.entries()) {
       const data = fs.readFileSync(path.join(dir, 'pieces', key + '.bin'));
       if (size !== data.length || createHash('sha256').update(data).digest('hex') !== key)
         throw Error('Corrupt ' + key);
       const bytes = size === raw ? data : gunzipSync(data, {maxOutputLength:raw});
       if (bytes.length !== raw) throw Error('Invalid length ' + key);
-      hash.update(bytes);
-      total += raw;
+      if (mapped) copyRanges(mapped, bytes, runs[i]);
+      else hash.update(bytes);
     }
-    if (hash.digest('hex') !== spec.sha256 || total !== spec.bytes) throw Error('Invalid ' + name);
-    console.log('Verified', name, total, 'bytes');
+    if (mapped) hash.update(mapped);
+    if (hash.digest('hex') !== spec.sha256) throw Error('Invalid ' + name);
+    console.log('Verified', name, spec.bytes, 'bytes');
   }
   return pack;
 }

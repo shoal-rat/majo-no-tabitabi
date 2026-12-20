@@ -215,9 +215,11 @@ func _place_of(info: Dictionary) -> String:
 func _paint_texts() -> void:
 	nm.text = G.t("core.title")
 	nm_shadow.text = nm.text
-	var v := G.t("ui.title.version", {"v": G.version})
-	var edition := "web.edition" if OS.has_feature("web") else "client.title.edition"
-	if ui.touch != null:
+	var web := OS.has_feature("web")
+	var number := str(G.params.get("web-version", G.version)) if web else G.version
+	var v := G.t("ui.title.version", {"v": number})
+	var edition := "web.edition" if web else "client.title.edition"
+	if ui.touch != null and not web:
 		edition = "android.title"
 	if G.has_text(edition):
 		v += "　" + G.t(edition)
