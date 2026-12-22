@@ -1337,6 +1337,9 @@ func _attach() -> void:
 		var count := buf.size() / 20
 		ninst += count
 		var proto: String = "flora_broad3" if pid == WAYTREE else pid
+		if W.grove.takes(proto) and pid != WAYTREE:
+			W.grove.add("landforms", proto, buf, PackedInt32Array(), 1.4)
+			continue
 		for part in W._proto(proto):
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D

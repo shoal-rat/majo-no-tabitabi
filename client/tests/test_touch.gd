@@ -56,7 +56,7 @@ func run(runner) -> void:
 	var w = g.sys("world")
 	t.ok(g.quality.compact_world and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
 		and sun.directional_shadow_max_distance == 46.0, "one close shadow pass on the phone preset")
-	t.ok(w.R.lod[0] >= w.R.collider and w.R.tree == 450 and w.canopy.compact and w._distance_mesh.compact,
+	t.ok(w.R.lod[0] >= w.R.collider and w.R.tree == 450 and w.grove.count().near == 0 and w._distance_mesh.compact,
 		"compact foliage with the same collision surface and tree horizon")
 	var patch = w._grass.get_node("Flowers0_0").multimesh.mesh
 	var full := preload("res://systems/look/look.gd").flower_patch(false)

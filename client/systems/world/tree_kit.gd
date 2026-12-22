@@ -1,0 +1,224 @@
+extends RefCounted
+## The trees and shrubs of the streamed world: meshes from data/flora/trees.bin (tools/look/gen-trees.mjs), leaves from
+## render/tex/canopy_atlas.png (tools/look/gen-canopy.mjs), bark from render/tex/bark.png (tools/look/gen-bark.mjs),
+## light in render/crown.gdshader and render/wood.gdshader. The bake keeps the say on where a tree stands, how big it is
+## and which tint it has; this kit gives it a body and systems/world/grove.gd draws it. See docs/systems/grove.md.
+
+const HEAD := "res://data/flora/trees.json"
+const BIN := "res://data/flora/trees.bin"
+const ATLAS := "res://render/tex/canopy_atlas.png"
+const BARK := "res://render/tex/bark.png"
+const BLOSSOM := ["hawthorn", "cherry", "heather"]
+## where the common crown starts to thin and where only its far cards are left (m), by quality
+const THIN := {"low": Vector2(30, 85), "med": Vector2(45, 125), "high": Vector2(62, 180), "ultra": Vector2(85, 240)}
+const FRUIT := {"apple": "c8321f", "bushBerry": "b3202c", "gorse": "f2c11d"}
+## bark layer, and how readily moss takes to it
+const SKIN := {"birch": [1, 0.15], "pine1": [2, 0.7], "pine2": [2, 0.7], "pine3": [2, 0.12], "stonepine": [2, 0.2],
+	"beech": [3, 1.0], "cherry": [3, 0.5], "maple1": [3, 0.8], "maple2": [3, 0.8], "maple3": [3, 0.8], "poplar": [3, 0.5]}
+## A species' own leaf colour (linear). The bake drew a tint at random for every tree, which reads as confetti from afar;
+## leaf() keeps a fifth of that and lets the land move the rest.
+const LEAF := {"broad1": Vector3(0.165, 0.385, 0.060), "broad2": Vector3(0.125, 0.345, 0.068), "broad3": Vector3(0.195, 0.400, 0.058),
+	"broad4": Vector3(0.148, 0.355, 0.058), "broad5": Vector3(0.225, 0.430, 0.066), "beech": Vector3(0.180, 0.410, 0.064),
+	"oak": Vector3(0.135, 0.310, 0.050), "apple": Vector3(0.180, 0.385, 0.070), "birch": Vector3(0.265, 0.455, 0.085),
+	"willow1": Vector3(0.260, 0.440, 0.110), "willow2": Vector3(0.260, 0.440, 0.110), "poplar": Vector3(0.235, 0.420, 0.100),
+	"pine1": Vector3(0.078, 0.205, 0.092), "pine2": Vector3(0.066, 0.182, 0.104), "pine3": Vector3(0.118, 0.262, 0.088), "stonepine": Vector3(0.105, 0.265, 0.090),
+	"ginkgo1": Vector3(0.640, 0.430, 0.012), "ginkgo2": Vector3(0.640, 0.430, 0.012),
+	"bush1": Vector3(0.118, 0.300, 0.056), "bush3": Vector3(0.145, 0.335, 0.060), "bushBerry": Vector3(0.112, 0.285, 0.062), "hedge": Vector3(0.108, 0.285, 0.050), "gorse": Vector3(0.150, 0.270, 0.050), "cherry": Vector3(0.860, 0.470, 0.560), "hawthorn": Vector3(0.800, 0.720, 0.700)}
+const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a tint of its own
+
+static var _species := {}
+static var _meshes := {}
+static var _atlas: ImageTexture
+static var _bark: Texture2DArray
+static var _file: FileAccess
+static var _drift: FastNoiseLite
+
+
+static func _rows() -> Dictionary:
+	if _species.is_empty():
+		var v = JSON.parse_string(FileAccess.get_file_as_string(HEAD)) if FileAccess.file_exists(HEAD) else null
+		_species = v.get("species", {}) if v is Dictionary else {}
+		_species[""] = {}
+	return _species
+
+
+## The kit's species of a prototype id ("flora_oak", "im_siteTree_birch_8"), "" when the kit has none.
+static func species_of(id: String) -> String:
+	if id.ends_with("_detail"):
+		return ""
+	var s := id.get_slice("_", 2) if id.begins_with("im_siteTree_") else id.trim_prefix("flora_")
+	return s if s != "" and _rows().has(s) else ""
+
+
+static func has(species: String) -> bool:
+	return species != "" and _rows().has(species)
+
+
+static func row(species: String) -> Dictionary:
+	return _rows().get(species, {})
+
+
+static func has_tier(species: String, tier: String) -> bool:
+	return (row(species).get("mesh", {}) as Dictionary).has(tier)
+
+
+static func _format() -> int:
+	return (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+
+
+static func _arrays(species: String, tier: String) -> Array:
+	var at = (row(species).get("mesh", {}) as Dictionary).get(tier)
+	if not at is Array:
+		return []
+	if _file == null:
+		_file = FileAccess.open(BIN, FileAccess.READ)
+		if _file == null:
+			return []
+	_file.seek(int(at[0]))
+	var nv := int(at[1])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = _file.get_buffer(nv * 12).to_vector3_array()
+	a[Mesh.ARRAY_NORMAL] = _file.get_buffer(nv * 12).to_vector3_array()
+	a[Mesh.ARRAY_TEX_UV] = _file.get_buffer(nv * 8).to_vector2_array()
+	a[Mesh.ARRAY_TEX_UV2] = _file.get_buffer(nv * 8).to_vector2_array()
+	a[Mesh.ARRAY_CUSTOM0] = _file.get_buffer(nv * 4)
+	a[Mesh.ARRAY_CUSTOM1] = _file.get_buffer(nv * 16).to_float32_array()
+	a[Mesh.ARRAY_INDEX] = _file.get_buffer(int(at[2]) * 4).to_int32_array()
+	return a
+
+
+## One tier's mesh, built once from the raw arrays. The cards' real extent is the shader's: owners set their own boxes.
+static func mesh(species: String, tier: String) -> ArrayMesh:
+	var key := species + "/" + tier
+	if not _meshes.has(key):
+		var a := _arrays(species, tier)
+		var m: ArrayMesh = null
+		if not a.is_empty():
+			m = ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, _format())
+			m.custom_aabb = m.get_aabb().grow(1.4 if float(row(species).get("height", 5.0)) > 2.0 else 0.35)
+		_meshes[key] = m
+	return _meshes[key]
+
+
+## Take the meshes and the pictures from disk again, in place (tools/look/studio.gd).
+static func reload() -> void:
+	_species = {}
+	_file = null
+	for key: String in _meshes:
+		var m: ArrayMesh = _meshes[key]
+		var a := _arrays(key.get_slice("/", 0), key.get_slice("/", 1))
+		if m and not a.is_empty():
+			m.clear_surfaces()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, _format())
+	if _atlas:
+		_atlas.set_image(_levels(Image.load_from_file(ProjectSettings.globalize_path(ATLAS))))
+	if _bark:
+		_bark.create_from_images(_layers(Image.load_from_file(ProjectSettings.globalize_path(BARK))))
+
+
+## The leaf atlas with its coverage-keeping mips (the strip holds every level, one under the other).
+static func atlas() -> Texture2D:
+	if _atlas == null and ResourceLoader.exists(ATLAS):
+		_atlas = ImageTexture.create_from_image(_levels((load(ATLAS) as Texture2D).get_image()))
+	return _atlas
+
+
+static func _levels(strip: Image) -> Image:
+	strip.convert(Image.FORMAT_RGBA8)
+	var w := strip.get_width()
+	var data := PackedByteArray()
+	var y := 0
+	var n := w
+	while n >= 1:
+		data.append_array(strip.get_region(Rect2i(0, y, n, n)).get_data())
+		y += n
+		n >>= 1
+	return Image.create_from_data(w, w, true, Image.FORMAT_RGBA8, data)
+
+
+## The leaf tint of a tree at (x, z): its species' green, warmer and cooler from hill to hill (0.4 km), lighter and darker
+## from grove to grove (90 m). Maples and ginkgos turn grove by grove.
+static func leaf(species: String, x: float, z: float, baked: Vector3) -> Vector3:
+	if _drift == null:
+		_drift = FastNoiseLite.new()
+		_drift.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		_drift.fractal_type = FastNoiseLite.FRACTAL_NONE
+		_drift.frequency = 1.0
+	var near := _drift.get_noise_2d(x / 90.0 + 71.0, z / 90.0 - 13.0)
+	if species.begins_with("maple"):
+		var t := clampf(0.5 + near * 0.62 + (_drift.get_noise_2d(x / 17.0, z / 17.0)) * 0.12, 0.0, 1.0)
+		var c := Vector3(0.40, 0.33, 0.055).lerp(Vector3(0.60, 0.235, 0.045), smoothstep(0.0, 0.4, t)).lerp(Vector3(0.52, 0.095, 0.050), smoothstep(0.4, 0.75, t))
+		return c.lerp(Vector3(0.36, 0.055, 0.085), smoothstep(0.75, 1.0, t)).lerp(baked, 0.15)
+	var own = LEAF.get(species)
+	if own == null:
+		return baked
+	var warm := _drift.get_noise_2d(x / 420.0, z / 420.0)
+	var c2: Vector3 = own * Vector3(1.0 + 0.22 * warm, 1.0 + 0.05 * warm, 1.0 - 0.24 * warm) * (1.0 + 0.17 * near)
+	return c2.lerp(baked, 0.20)
+
+
+static func bark() -> Texture2DArray:
+	if _bark == null and ResourceLoader.exists(BARK):
+		_bark = Texture2DArray.new()
+		_bark.create_from_images(_layers((load(BARK) as Texture2D).get_image()))
+	return _bark
+
+
+static func _layers(strip: Image) -> Array[Image]:
+	strip.convert(Image.FORMAT_RGBA8)
+	var w := strip.get_width()
+	var out: Array[Image] = []
+	for i in strip.get_height() / w:
+		var img := strip.get_region(Rect2i(0, i * w, w, w))
+		img.generate_mipmaps()
+		out.append(img)
+	return out
+
+
+static func _lin(hex: String) -> Vector3:
+	var c := Color.html(hex).srgb_to_linear()
+	return Vector3(c.r, c.g, c.b)
+
+
+## A crown material: tier 0 mid, 1 near, 2 far, 3 speck. Season kind and hue as in World._season_of.
+static func crown(species: String, tier: int, look: Script, season: int, hue: float, quality := "high") -> ShaderMaterial:
+	var r := row(species)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/crown.gdshader")
+	var c: Array = r.C
+	var e: Array = r.R
+	m.set_shader_parameter("atlas", atlas())
+	m.set_shader_parameter("look_noise", look.noise())
+	m.set_shader_parameter("crown_c", Vector3(c[0], c[1], c[2]))
+	m.set_shader_parameter("crown_ir", Vector3(1.0 / maxf(e[0], 0.05), 1.0 / maxf(e[1], 0.05), 1.0 / maxf(e[2], 0.05)))
+	m.set_shader_parameter("tier", tier)
+	if quality == "low":   # no MSAA there
+		m.set_shader_parameter("cut", Vector2(0.42, 0.0))
+	m.set_shader_parameter("thin", THIN.get(quality, THIN.high))
+	m.set_shader_parameter("bark_col", _lin(str(r.get("bark", "#7a5f4b"))))
+	m.set_shader_parameter("blossom", 1.0 if BLOSSOM.has(species) else 0.0)
+	if BLOSSOM.has(species):
+		m.set_shader_parameter("twig_col", Vector3(0.17, 0.26, 0.09))
+	if FRUIT.has(species):
+		m.set_shader_parameter("fruit_col", _lin(FRUIT[species]))
+	m.set_shader_parameter("season_kind", season)
+	m.set_shader_parameter("season_hue", hue)
+	m.resource_name = "crown %s %d" % [species, tier]
+	return m
+
+
+## The bole and limbs: close = the detailed body.
+static func wood(species: String, look: Script, close: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/wood.gdshader")
+	var skin: Array = SKIN.get(species, [0, 1.0])
+	m.set_shader_parameter("bark", bark())
+	m.set_shader_parameter("look_noise", look.noise())
+	m.set_shader_parameter("layer", float(skin[0]))
+	m.set_shader_parameter("moss", float(skin[1]))
+	m.set_shader_parameter("bark_col", _lin(str(row(species).get("bark", "#7a5f4b"))))
+	m.set_shader_parameter("close", close)
+	m.resource_name = "wood " + species
+	return m

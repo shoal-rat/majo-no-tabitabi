@@ -23,19 +23,6 @@ func _world(t, w) -> void:
 		t.ok(frame.origin.distance_to(Vector3(2197.69, 23.964, 32.672)) < 0.02, "window faces use chunk coordinates")
 		t.ok(trim.multimesh.instance_count >= 160, "one batch for the village")
 		t.ok(frame.basis.determinant() > 0.0, "window trim faces out")
-	var linked := 0
-	var valid := true
-	for holder in w._instances.values():
-		for m in holder.get_children():
-			if m is MultiMeshInstance3D and not m.visibility_parent.is_empty():
-				var far = m.get_node(m.visibility_parent)
-				linked += 1
-				valid = valid and far.multimesh.instance_count == m.multimesh.instance_count
-				valid = valid and far.visibility_range_begin_margin > 0.0 and far.visibility_range_begin < m.visibility_range_end
-				valid = valid and far.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				valid = valid and far.multimesh.mesh.surface_get_array_index_len(0) <= 64 * 3
-	t.ok(linked > 20 and valid, "far meshes share tree transforms, keep shadows near and stay within 64 triangles (%d links)" % linked)
-	t.ok(w.canopy.meshes.size() <= 20, "shared far mesh cache bounded by species")
 
 
 func _contacts(t) -> void:

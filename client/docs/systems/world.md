@@ -296,8 +296,8 @@ touching trunks in woods and settlements and 11 crowns brushing city facades (dr
 
 ## Distant trees and architectural relief
 
-See the [forest and street review](canopy.md) for the species mesh cache, visibility dependencies, pane bake,
-lighting and measurement procedure. Rebuild `data/window_trim.json` with `python3 tools/look/window_trim.py`
+See [Trees and shrubs](grove.md) for the tree bodies and the way they are drawn, and the
+[street review](canopy.md) for the pane bake and its lighting. Rebuild `data/window_trim.json` with `python3 tools/look/window_trim.py`
 after changing chunk geometry.
 
 ## Sightlines from rooms

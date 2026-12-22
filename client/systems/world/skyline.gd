@@ -2,7 +2,8 @@ extends RefCounted
 ## The outer ring of forest is one MultiMesh per 256 m cell. Read only the
 ## tree blocks, applying the same tree fixes as the near pass. No grass,
 ## colliders or near scene instances are pulled into memory at this distance.
-const SHADER := preload("res://render/canopy.gdshader")
+const SHADER := preload("res://render/skyline.gdshader")
+const TreeKit := preload("res://systems/world/tree_kit.gd")
 const SIDES := 6
 const STRIDE := 20
 var cells := {}
@@ -101,11 +102,12 @@ func next(world) -> void:
 		buf = world.fix_block(key, str(batch.proto), buf, STRIDE)
 		var c: Dictionary = proto.crown
 		var cy: float = -c.cy if def.far == "cone" else c.cy
+		var species := TreeKit.species_of(proto.id)
 		for i in range(0, buf.size(), STRIDE):
-			if buf[i + 19] < -0.5:
-				buf[i + 12] = 0.045
-				buf[i + 13] = 0.028
-				buf[i + 14] = 0.021
+			var tint := TreeKit.leaf(species, buf[i + 3], buf[i + 11], Vector3(buf[i + 12], buf[i + 13], buf[i + 14]))
+			buf[i + 12] = tint.x
+			buf[i + 13] = tint.y
+			buf[i + 14] = tint.z
 			buf[i + 16] = c.rx
 			buf[i + 17] = c.ry
 			buf[i + 18] = c.rz

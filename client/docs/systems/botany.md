@@ -2,7 +2,7 @@
 
 These are components of [World](world.md) and [Look](look.md). The island bake
 still determines species, placements, story states and the palette. The far
-silhouettes are described in [Canopy](canopy.md). This pass uses original
+silhouettes are described in [Trees and shrubs](grove.md). This pass uses original
 indexed geometry generated from the existing prototype data.
 
 ## Prototype coverage
@@ -39,7 +39,7 @@ owner each, independent of GLB node order.
   The chapter-three flower sea keeps its scripted five-point spent state.
 - The independent paths include the six ground-cover meshes, town and
   window vegetation, rural flowers, cliff pines and distant forest hulls.
-  See [Atlas](atlas.md) and [Canopy](canopy.md).
+  See [Atlas](atlas.md), [Trees and shrubs](grove.md) and [Canopy](canopy.md).
 
 ## Streaming and rendering
 

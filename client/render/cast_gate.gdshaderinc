@@ -11,18 +11,6 @@ global uniform mat4 mv_cast_planes;
 global uniform vec4 mv_cast_near;
 uniform float mv_cast_kind = 0.0;   // World (a material per kind): 0 casts as before, 1 tree, 2 rock
 
-// The same transform drives the close caster and the streamed, opaque
-// crown. Stagger the hand-off by tree so an entire grove never switches
-// in one frame. XZ is intentional: a rider looking down still needs the
-// foliage underneath, including on the approach to a landing.
-uniform bool mv_paired_caster = false;
-bool mv_crown_cast(vec2 origin) {
-	float n = fract(dot(floor(origin * 4.0), vec2(0.1031, 0.0913)));
-	float r = 28.0 + n * 18.0;
-	vec2 d = origin - mv_cast.xy;
-	return dot(d, d) > r * r;
-}
-
 #define MV_CAST_CHUNK 32.0
 #define MV_CAST_ORG 2560.0   // the web's chunk grid starts at -ATLAS_HALF
 #define MV_CAST_PAD 6.0      // the web's crown pad (4 m and up to the widest crown in the chunk)
@@ -31,7 +19,6 @@ bool mv_crown_cast(vec2 origin) {
 bool mv_cast_skip(mat4 model, mat4 proj) {
 	if (mv_cast_kind < 0.5 || proj[3][3] < 0.5 || mv_cast.z < 0.0) return false;
 	vec3 o = model[3].xyz;
-	if (mv_paired_caster && mv_crown_cast(o.xz)) return true;
 	vec2 c0 = floor((o.xz + MV_CAST_ORG) / MV_CAST_CHUNK) * MV_CAST_CHUNK - MV_CAST_ORG;
 	vec2 c1 = c0 + MV_CAST_CHUNK;
 	vec2 dd = max(max(c0 - mv_cast.xy, mv_cast.xy - c1), vec2(0.0));

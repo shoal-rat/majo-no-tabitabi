@@ -1,27 +1,11 @@
 extends RefCounted
 
-const TreeBlocks := preload("res://systems/world/tree_blocks.gd")
-
 
 func run(t) -> void:
 	await t.boot()
 	var g = t.root.get_node("G")
 	var w = g.sys("world")
 	var trees = g.sys("craft").trees
-	var sample := PackedFloat32Array()
-	var ids := PackedInt32Array()
-	for i in 321:
-		var x := 20.0 * (i % 12)
-		var z := 8.0 * (i / 12)
-		ids.append(i * 2 + 5)
-		sample.append_array([1, 0, 0, x, 0, 1, 0, i, 0, 0, 1, z, 0, 0, 0, 0, 0, 0, 0, 0])
-	var n := 0
-	var ok := true
-	for group in TreeBlocks.split(sample, ids):
-		for j in group[1].size():
-			n += 1
-			ok = ok and ids[int(group[0][j * 20 + 7])] == group[1][j]
-	t.ok(ok and n == 321, "spatial subdivision preserves the sparse indices after road and building cuts")
 	# The original correction removed birch 13 and the neighbouring broadleaf
 	# collision, but retained both as harvestable and made birch 14 unaddressable.
 	var survivors := {}
@@ -44,7 +28,7 @@ func run(t) -> void:
 	t.ok(garden.get("id") == "18_10:flora_broad2:25", "the orchard appends after the original stream")
 	if not garden.is_empty():
 		w.settle(garden.xf.origin)
-		t.ok(not trees._mmis(garden).is_empty(), "the orchard is addressable in the streamed meshes")
+		t.ok(garden.xf.is_equal_approx(trees.drawn(garden).get("xf", Transform3D())), "the orchard is addressable where it is drawn")
 		var prior: bool = w.flooded
 		var house = w._static["18_10"]
 		var orchard = w._instances["18_10"]
@@ -56,7 +40,7 @@ func run(t) -> void:
 			t.eq(fruit.get("id"), garden.id, "same harvest address after a distant flood")
 			t.ok(house == w._static["18_10"] and orchard == w._instances["18_10"]
 				and shells == w._part_nodes["18_10"], "no blank frame in the village")
-			t.ok(shells.has_node("shell_4") and not trees._mmis(garden).is_empty(),
+			t.ok(shells.has_node("shell_4") and garden.xf.is_equal_approx(trees.drawn(garden).get("xf", Transform3D())),
 				"the original window fittings and fruit trees remain addressable")
 			var solid := false
 			for c in w.placed_cylinders("18_10", _cylinders(w, "18_10")):

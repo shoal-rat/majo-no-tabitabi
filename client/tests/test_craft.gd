@@ -297,10 +297,6 @@ func _solid_at(p: Vector3) -> bool:
 	return false
 
 
-func _inst_scale(it: Array) -> float:
-	return (it[0].multimesh as MultiMesh).get_instance_transform(int(it[1])).basis.get_scale().x
-
-
 ## A burn ({x, z, r, s}, s ≥ 0.08) or a crater ([x, z, r, depth], |depth| ≥ 0.3) within r of p: what the rewind scans.
 func _ground_near(list: Array, p: Vector3, r: float) -> bool:
 	for e in list:
@@ -340,17 +336,14 @@ func _trees_and_rewind() -> void:
 		if W.is_loaded("instances", td.key) and W.is_loaded("colliders", td.key):
 			break
 		await t.physics_frame
-	var parts: Array = C.trees._mmis(td)
-	t.ok(parts.size() >= 1, "its instance is found in the world's MultiMeshes (%d parts)" % parts.size())
+	var own: Dictionary = C.trees.drawn(td)
+	t.ok(not own.is_empty() and own.xf.is_equal_approx(td.xf), "the tree she stands at is the one the world draws")
 	t.ok(_solid_at(tp + Vector3(0, 1.2, 0)), "the trunk has its collider")
 	t.ok(C.fell_tree(tp, Vector3(0, 0, 1)), "the tree is felled")
 	var rec = C.trees.wrecks.get(td.id)
 	t.ok(rec != null, "a wreck record keeps it for the rewind")
 	t.ok(not _solid_at(tp + Vector3(0, 1.2, 0)), "the felled trunk's collider is off")
-	# the headless dummy renderer keeps no MultiMesh data: the instance checks run with a renderer (and the captures)
-	var drawn := DisplayServer.get_name() != "headless"
-	if drawn and not parts.is_empty():
-		t.ok(_inst_scale(parts[0]) < 0.01, "the standing instance is hidden")
+	t.ok(C.trees.drawn(td).xf.basis.y.length() < 0.01, "the standing tree is hidden")
 	# it falls as a Jolt body hinged at the stump (systems/physics notes): tilting under gravity mid-fall
 	var body = rec.get("body")
 	t.ok(body is RigidBody3D, "the trunk falls as a rigid body")
@@ -386,8 +379,7 @@ func _trees_and_rewind() -> void:
 	t.ok(not C.trees.wrecks.has(td.id), "the tree stands again")
 	t.ok(restored.has("flora:rise"), "craft:restored (flora, rise)")
 	t.ok(_solid_at(tp + Vector3(0, 1.2, 0)), "its trunk collider is back")
-	if drawn and not parts.is_empty():
-		t.ok(_inst_scale(parts[0]) > 0.5, "the world's instance is back")
+	t.ok(C.trees.drawn(td).get("xf", Transform3D()).is_equal_approx(own.xf), "the world's tree is back")
 	var gone := true
 	for p in logs:
 		if is_instance_valid(p) and p.alive:
@@ -396,13 +388,13 @@ func _trees_and_rewind() -> void:
 	t.ok(rec.stump == null, "the stump went with it")
 	# a burnt-out tree gets its colours back
 	t.ok(C.char_tree(tp), "fire chars a standing tree")
+	t.ok(C.trees.drawn(td).tint.g < own.tint.g * 0.6, "and it shows")
 	P.mana = P.max_mana
 	t.ok(C.rewind.restore_at(tp + Vector3(0.6, 0, 0)), "the rewind takes the charred tree")
 	await _ticks(int(float(CraftData.REWIND.DUR) * 60.0) + 30)
 	t.ok(restored.has("flora:unchar") and not C.trees.wrecks.has(td.id), "the charred tree is whole again")
-	if drawn and not parts.is_empty():
-		var mm: MultiMesh = parts[0][0].multimesh
-		t.ok(mm.get_instance_color(int(parts[0][1])).is_equal_approx(td.col), "its own colours are back")
+	var hale: Dictionary = C.trees.drawn(td)
+	t.ok(hale.tint.is_equal_approx(own.tint) and hale.land.is_equal_approx(own.land), "its own colours are back")
 	# a scorch and a crater: magic's burns / scars when magic is there, else craft's stand-in
 	var S = C.rewind._src()
 	var D = G.sys("elements").destruction if S != C.stand_in and G.sys("elements") else null

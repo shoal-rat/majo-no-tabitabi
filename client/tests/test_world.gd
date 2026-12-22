@@ -243,26 +243,34 @@ func _casters(t, w) -> void:
 	t.ok(w._cast_box_out(bx, Vector4(-1, 0, 0, 90)) and not w._cast_box_out(bx, Vector4(1, 0, 0, -110)),
 		"cast box: wholly outside a plane / straddling it")
 	var plant: MultiMeshInstance3D = null
-	var tree: MultiMeshInstance3D = null
+	var rock: MultiMeshInstance3D = null
 	for key in w._instances:
 		for m in w._instances[key].get_children():
 			if m is MultiMeshInstance3D:
 				if plant == null and w._cast_kind(String(m.name)) == -1:
 					plant = m
-				if tree == null and w._cast_kind(String(m.name)) == 1:
-					tree = m
+				if rock == null and w._cast_kind(w._block_id(m)) == 2:
+					rock = m
 	t.ok(plant != null and plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "plant blocks cast no shadow")
-	var tm = tree.material_override if tree else null
-	t.ok(tree != null and int((tree.get_meta("wm", []) as Array + [0, 0, 0, 0, 0, 0])[5]) == 1 and (not (tm is ShaderMaterial) or float(tm.get_shader_parameter("mv_cast_kind")) == 1.0),
-		"tree blocks carry the gate's kind (in their material)")
-	if plant == null or tree == null:
+	var tm = rock.material_override if rock else null
+	t.ok(rock != null and int((rock.get_meta("wm", []) as Array + [0, 0, 0, 0, 0, 0])[5]) == 2 and (not (tm is ShaderMaterial) or float(tm.get_shader_parameter("mv_cast_kind")) == 2.0),
+		"rock blocks carry the gate's kind (in their material)")
+	# the trees' shadows come from the grove's own list (tests/test_grove.gd)
+	var shade := 0
+	for k in w.grove._kinds.values():
+		for i in k.tiers.size():
+			var v = k.tiers[i].view
+			if v and (v.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) != (i == w.grove.SHADE):
+				shade += 1
+	t.eq(shade, 0, "of a tree's bodies only the shade tier casts")
+	if plant == null or rock == null:
 		return
-	var h: Node = tree.get_parent()
+	var h: Node = rock.get_parent()
 	h.set_meta("cast", false)
-	w._cast_block(tree)
-	t.ok(tree.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a tree block whose chunk is out of view casts nothing")
+	w._cast_block(rock)
+	t.ok(rock.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a rock block whose chunk is out of view casts nothing")
 	w.cast_gate = false
-	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and tree.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and rock.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
 		"cast_gate off: every block casts again")
 	w.cast_gate = true
 	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "cast_gate back on: plants off again")

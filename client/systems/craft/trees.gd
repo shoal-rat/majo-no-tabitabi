@@ -23,6 +23,7 @@ const HINGE_Y := 0.6              # m: the hinge (the stump's top) above the foo
 const FALL_TO := 1.42             # rad: the angle the web's scripted fall ended at (the crown on the ground)
 const SETTLE := 0.4               # s the trunk bounces and settles after its crown strikes, before it is logs
 const LAYER_PART := 16
+const TreeKit := preload("res://systems/world/tree_kit.gd")
 
 var C
 var W
@@ -130,6 +131,7 @@ func _chunk(key: String) -> Array:
 		if not _protos.has(pid):
 			continue
 		var pr: Dictionary = _protos[pid]
+		var species := TreeKit.species_of(pid)
 		var f := bytes.slice(int(b.offset), int(b.offset) + int(b.count) * int(b.stride) * 4).to_float32_array()
 		var stride := int(b.stride)
 		var ids := PackedInt32Array()
@@ -140,13 +142,17 @@ func _chunk(key: String) -> Array:
 			var bas := Basis(Vector3(f[o], f[o + 4], f[o + 8]), Vector3(f[o + 1], f[o + 5], f[o + 9]), Vector3(f[o + 2], f[o + 6], f[o + 10]))
 			var org := Vector3(f[o + 3], f[o + 7], f[o + 11])
 			var s := bas.y.length()
+			var col := Color(f[o + 12], f[o + 13], f[o + 14], f[o + 15])
+			if species != "":   # the tint the grove gives it, so a fallen or rewound tree keeps its colour
+				var leaf := TreeKit.leaf(species, org.x, org.z, Vector3(col.r, col.g, col.b))
+				col = Color(leaf.x, leaf.y, leaf.z, col.a)
 			var det = null
 			if pr.detail != "" and details.has(pr.detail):
 				det = details[pr.detail].get("%d_%d" % [roundi(org.x * 10.0), roundi(org.z * 10.0)])
 			out.append({"id": "%s:%s:%d" % [key, pid, i], "key": key, "proto": pid, "block": bi, "i": i, "count": int(b.count),
 				"xf": Transform3D(bas, org), "x": org.x, "y": org.y, "z": org.z, "s": s, "h": pr.h * s,
 				"trunk_r": pr.trunk_r * s, "detail": det,
-				"col": Color(f[o + 12], f[o + 13], f[o + 14], f[o + 15]), "cus": Color(f[o + 16], f[o + 17], f[o + 18], f[o + 19])})
+				"col": col, "cus": Color(f[o + 16], f[o + 17], f[o + 18], f[o + 19])})
 	return out
 
 
@@ -292,14 +298,10 @@ func _holder(key: String) -> Node:
 	return W.root.get_node_or_null("inst_" + key) if W and "root" in W and W.root else null
 
 
-const TreeBlocks := preload("res://systems/world/tree_blocks.gd")
-
-
 ## Every MultiMeshInstance of the chunk that draws tree t (its proto parts and the close-up detail parts):
 ## [[mmi, index, original transform, colour, custom], ...]. Matched by the world's own proto meshes and the block's
-## original stream index. A canopy proxy is hidden and retinted with its
-## trunk but never attached to the falling pivot as a second tree.
-func _mmis(t: Dictionary, include_canopy := false) -> Array:
+## stream index. Only the ancient tree and the dead ones have blocks of their own; the rest stand in the grove.
+func _mmis(t: Dictionary) -> Array:
 	var out := []
 	var h := _holder(t.key)
 	if h == null:
@@ -313,15 +315,21 @@ func _mmis(t: Dictionary, include_canopy := false) -> Array:
 		var mm: MultiMesh = (c as MultiMeshInstance3D).multimesh
 		if mm == null:
 			continue
-		if main.has(mm.mesh) or (include_canopy and c.get_meta("canopy_proto", "") == t.proto):
-			var i := TreeBlocks.slot(c, int(t.count), int(t.i))
-			if i >= 0:
-				out.append([c, i, t.xf, t.col, t.cus])
-		elif det != null and dm.has(mm.mesh):
-			var i := TreeBlocks.slot(c, int(det[2]), int(det[1]))
-			if i >= 0:
-				out.append([c, i, det[3], det[4], det[5]])
+		if main.has(mm.mesh) and mm.instance_count == int(t.count):
+			out.append([c, int(t.i), t.xf, t.col, t.cus])
+		elif det != null and dm.has(mm.mesh) and mm.instance_count == int(det[2]):
+			out.append([c, int(det[1]), det[3], det[4], det[5]])
 	return out
+
+
+## The tree as the world draws it now: {xf, tint, land}, or {} while its chunk is not here.
+func drawn(t: Dictionary) -> Dictionary:
+	if _in_grove(t):
+		return W.grove.tree(t.key, t.proto, int(t.i))
+	for it in _mmis(t):
+		var mm: MultiMesh = it[0].multimesh
+		return {"xf": mm.get_instance_transform(it[1]), "tint": mm.get_instance_color(it[1]), "land": mm.get_instance_custom_data(it[1])}
+	return {}
 
 
 func _meshes(pid: String) -> Array:
@@ -332,10 +340,19 @@ func _meshes(pid: String) -> Array:
 	return out
 
 
+## The tree kit's species are drawn by world/grove.gd, all others by their own blocks.
+func _in_grove(t: Dictionary) -> bool:
+	return W != null and "grove" in W and W.grove.takes(str(t.proto))
+
+
 func _hide(t: Dictionary, on: bool) -> void:
+	if _in_grove(t):
+		var at: Transform3D = t.xf
+		W.grove.change(t.key, t.proto, int(t.i), Transform3D(Basis().scaled(Vector3.ONE * 1e-4), at.origin) if on else at)
+		return
 	if W and "botany" in W:
 		W.botany.invalidate()
-	for it in _mmis(t, true):
+	for it in _mmis(t):
 		var mm: MultiMesh = it[0].multimesh
 		var xf: Transform3D = it[2]
 		mm.set_instance_transform(it[1], Transform3D(Basis().scaled(Vector3.ONE * 1e-4), xf.origin) if on else xf)
@@ -343,9 +360,13 @@ func _hide(t: Dictionary, on: bool) -> void:
 
 ## Colours toward charred: k 0 = charred, 1 = the instance's own.
 func _tint_k(t: Dictionary, k: float) -> void:
+	if _in_grove(t):
+		var c := _char_k(t.col, t.cus, k)
+		W.grove.change(t.key, t.proto, int(t.i), t.xf, c[0], c[1])
+		return
 	if W and "botany" in W:
 		W.botany.invalidate()
-	for it in _mmis(t, true):
+	for it in _mmis(t):
 		var mm: MultiMesh = it[0].multimesh
 		var cu := _char_k(it[3], it[4], k)
 		if mm.use_colors:
@@ -431,7 +452,22 @@ func _tree_node(t: Dictionary, charred: bool) -> Node3D:
 	C.root.add_child(pivot)
 	var foot := Vector3(t.x, t.y, t.z)
 	pivot.global_position = foot
-	for it in _mmis(t):
+	if _in_grove(t):
+		for part in W.grove.body(str(t.proto)):
+			var one := MultiMesh.new()
+			one.transform_format = MultiMesh.TRANSFORM_3D
+			one.use_colors = true
+			one.use_custom_data = true
+			one.mesh = part[0]
+			one.instance_count = 1
+			one.set_instance_transform(0, Transform3D((t.xf as Transform3D).basis, (t.xf as Transform3D).origin - foot))
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = one
+			node.material_override = part[1]
+			node.extra_cull_margin = float(t.h)
+			node.set_meta("cu", [t.col, t.cus])
+			pivot.add_child(node)
+	for it in [] if _in_grove(t) else _mmis(t):
 		var src: MultiMeshInstance3D = it[0]
 		var sm: MultiMesh = src.multimesh
 		var xf: Transform3D = it[2]
@@ -445,11 +481,6 @@ func _tree_node(t: Dictionary, charred: bool) -> Node3D:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = src.material_override
-		# A fallen crown has left its upright shadow partner. Give the
-		# rotating pivot its own caster all the way to the ground.
-		if mi.material_override is ShaderMaterial and mi.material_override.get_shader_parameter("mv_paired_caster"):
-			mi.material_override = mi.material_override.duplicate()
-			mi.material_override.set_shader_parameter("mv_paired_caster", false)
 		mi.extra_cull_margin = float(t.h)
 		mi.set_meta("cu", [it[3], it[4]])
 		pivot.add_child(mi)

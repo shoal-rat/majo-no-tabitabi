@@ -122,10 +122,9 @@ var country := preload("res://systems/world/countryside.gd").new()
 var _moss := preload("res://systems/world/moss.gd").new()
 var meadow := preload("res://systems/world/meadow_motion.gd").new()
 var botany := preload("res://systems/world/botany.gd").new()
+var grove := preload("res://systems/world/grove.gd").new()
 var understory := preload("res://systems/world/understory.gd").new()
 var _distance_mesh := preload("res://systems/world/distance_mesh.gd").new()
-const Canopy := preload("res://systems/world/canopy.gd")
-var canopy := Canopy.new()
 var _instances: Dictionary = {}  # key -> Node3D
 var _part_nodes: Dictionary = {} # key -> Node3D | "loading"
 var _old_caps: Dictionary = {} # key -> retired rock supports, only on the active tile
@@ -246,7 +245,6 @@ func _open_world(at: Vector3) -> void:
 func setup() -> void:
 	var q: Dictionary = G.quality
 	_distance_mesh.compact = q.get("compact_world", false)
-	canopy.compact = _distance_mesh.compact
 	R = (TIERS.get(str(q.get("name", "high")), TIERS["high"]) as Dictionary).duplicate(true)
 	var over = q.get("world")
 	if over is Dictionary:
@@ -284,6 +282,11 @@ func setup() -> void:
 	if opening:
 		await _progress(0.34, "flora")
 	_hook_look()
+	grove.setup(root, _look_cls, str(q.get("name", "high")), {"tree": R.tree, "plant": R.plant, "shade": R.cast_tree})
+	for id: String in _protos:   # readers of a crown's box see the body that is drawn; height and stem radius are the bake's
+		if grove.takes(id) and id.begins_with("flora_"):
+			var body := TreeKit.row(TreeKit.species_of(id))
+			_protos[id]["crown"] = {"cx": body.C[0], "cy": body.C[1], "cz": body.C[2], "rx": body.R[0], "ry": body.R[1], "rz": body.R[2]}
 	meadow.setup(_grass, understory._material)
 	botany.setup(root, _look_cls, str(q.get("name", "high")), meadow, _proto)
 	if _mp:
@@ -306,7 +309,8 @@ func setup() -> void:
 	if opening:
 		await _progress(0.46, "landforms")
 	for pid in _protos: # instance prototypes are small (81, ~25 MB in all): load them once, up front
-		_proto(pid)
+		if not grove.takes(pid):
+			_proto(pid)
 	var c := _camera()
 	var at: Vector3 = c.global_position if c else anchor("home")
 	if at == Vector3.INF:
@@ -2048,9 +2052,9 @@ func _season_of(proto_id: String, part: Dictionary) -> Array:
 ## cast: the block's shadow-gate kind (_cast_kind; render/cast_gate.gdshaderinc mv_cast_kind), a uniform of the
 ## material so that no block takes a slot of the engine's instance-uniform buffer (4096 instances by default, which
 ## the broom's view of the whole island used to exceed)
-func _inst_material(id: int, card: bool, map: int, season := "", hue := 0.0, cast := 0, paired := false) -> Material:
+func _inst_material(id: int, card: bool, map: int, season := "", hue := 0.0, cast := 0) -> Material:
 	cast = maxi(cast, 0)
-	var key := "i%d_%s_%d_%s_%d_%s" % [id, card, map, season, cast, paired]
+	var key := "i%d_%s_%d_%s_%d" % [id, card, map, season, cast]
 	if _mats.has(key):
 		return _mats[key]
 	var row: Dictionary = (_mat_rows[id] as Dictionary).duplicate() if id >= 0 and id < _mat_rows.size() else {}
@@ -2089,8 +2093,6 @@ func _inst_material(id: int, card: bool, map: int, season := "", hue := 0.0, cas
 			(m as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	if cast > 0 and m is ShaderMaterial and _has_uniform(m as ShaderMaterial, "mv_cast_kind"):
 		(m as ShaderMaterial).set_shader_parameter("mv_cast_kind", float(cast))
-		if paired:
-			(m as ShaderMaterial).set_shader_parameter("mv_paired_caster", true)
 	_mats[key] = m
 	return m
 
@@ -2136,36 +2138,25 @@ func _load_instances(key: String) -> void:
 		# the places' site trees: their leaf tints, which the bake drops (Look.site_tree_tints → instance custom)
 		if str(b.proto).begins_with("im_siteTree_") and _look_cls and _look_cls.has_method("site_tree_tints"):
 			buf = _look_cls.site_tree_tints(buf, stride)
-		var groups := []
-		if count >= TreeBlocks.MIN_TREES and stride == 20 and b.get("kind") == "flora" \
-				and _cast_kind(str(b.proto)) == 1 and not _protos.get(str(b.proto), {}).has("source"):
-			groups = TreeBlocks.split(buf, ids)
-		if groups.is_empty():
-			box = _add_block(holder, key, b, buf, stride, file, box, ids)
-		else:
-			for group in groups:
-				box = _add_block(holder, key, b, group[0], stride, file, box, group[1])
+		if stride == 20 and grove.takes(str(b.proto)):
+			if not grove.mute(_protos.get(str(b.proto), {})):
+				var b2: AABB = grove.add(key, str(b.proto), buf, ids)
+				box = b2 if box.size == Vector3.ZERO else box.merge(b2)
+			continue
+		box = _add_block(holder, key, b, buf, stride, file, box)
 	# _cast_view's test box: every instance's 32 m flora chunk (cast_gate) lies within one chunk + pad of its origin
 	_cast_boxes[key] = box.grow(CAST_CHUNK + CAST_PAD)
 	_cast_at = Vector3.INF
 	_stats.inst_loads += 1
 
 
-const TreeBlocks := preload("res://systems/world/tree_blocks.gd")
+const TreeKit := preload("res://systems/world/tree_kit.gd")
 
 
 func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Array, stride: int,
-		file: String, box: AABB, ids := PackedInt32Array()) -> AABB:
+		file: String, box: AABB) -> AABB:
 	var count := buf.size() / stride
 	var vis := _range_for(str(b.proto))
-	var far: MultiMeshInstance3D = canopy.add(holder, _protos.get(str(b.proto), {}), buf, count, vis, float(R.cast_tree))
-	var casters: Canopy.Casters
-	if far:
-		far.set_meta("canopy_proto", str(b.proto))
-		TreeBlocks.tag(far, ids, int(b.count))
-		if material_factory.is_valid() and float(R.cast_tree) > 46.0:
-			casters = canopy.shade(holder, far, buf)
-			_cast_block(casters.volume)
 	for part in _proto(str(b.proto)):
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -2177,18 +2168,15 @@ func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Ar
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.name = str(b.proto)
-		if casters:
-			casters.detail.append(mmi)
 		mmi.set_meta("proto", str(b.proto))
-		TreeBlocks.tag(mmi, ids, int(b.count))
 		if str(b.proto).begins_with("flora_") or str(b.proto).begins_with("im_siteTree_"):
 			mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
 		# Logs, stumps and tiny mushrooms have vertex pigments but
 		# no web material id. The default GLB material loses those.
 		if int(part[1]) >= 0 or (b.get("kind", "") == "flora" and part[4] != ""):
 			var ck := _cast_kind(str(b.proto))
-			mmi.material_override = _inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck, casters != null)
-			mmi.set_meta("wm", [int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck, casters != null])
+			mmi.material_override = _inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck)
+			mmi.set_meta("wm", [int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck])
 		if not _src_looks.is_empty():
 			mmi.set_meta("mesh", part[0])
 			_src_look(mmi)
@@ -2197,11 +2185,6 @@ func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Ar
 		mmi.visibility_range_end_margin = vis * 0.08
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		holder.add_child(mmi)
-		if far:
-			mmi.visibility_parent = mmi.get_path_to(far)
-			mmi.visibility_range_end = far.visibility_range_begin + 54.0
-			mmi.visibility_range_end_margin = 0.0
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		box = mmi.get_aabb() if box.size == Vector3.ZERO else box.merge(mmi.get_aabb())
 		_cast_block(mmi)
 		if stride == 20:
@@ -2216,6 +2199,7 @@ func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Ar
 func _drop_instances(key: String) -> void:
 	_changing_groves.erase(key)
 	botany.drop(key)
+	grove.drop(key)
 	var n = _instances.get(key)
 	if n is Node3D:
 		_distance_mesh.drop(n)
@@ -2305,7 +2289,7 @@ func _own_material(mmi: MultiMeshInstance3D) -> Material:
 		return null
 	var w: Array = mmi.get_meta("wm")
 	var mat := _inst_material(int(w[0]), bool(w[1]), int(w[2]), str(w[3]), float(w[4]),
-		int(w[5]) if w.size() > 5 else 0, w.size() > 6 and w[6])
+		int(w[5]) if w.size() > 5 else 0)
 	return botany.undercoat(mat, float(mmi.get_meta("botanical_reach", 0.0)))
 
 
@@ -2333,11 +2317,6 @@ func _cast_kind(proto: String) -> int:
 ## rock block also while _cast_view finds its whole chunk out of reach or out of the view. Inside, the shader gate
 ## (render/cast_gate.gdshaderinc) keeps the instances the web would pack.
 func _cast_block(mmi: MultiMeshInstance3D) -> void:
-	if mmi.has_meta("grove_shadow"):
-		mmi.visible = cast_gate and bool(mmi.get_parent().get_meta("cast", true))
-		return
-	if mmi.has_meta("canopy_proto") or String(mmi.name).begins_with("canopy_"):
-		return
 	var lk = _src_looks.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	var k := _cast_kind(_block_id(mmi))
 	var h := mmi.get_parent()
@@ -2380,13 +2359,13 @@ func _cast_view(c: Camera3D, sz: Vector2) -> void:
 	var np := Vector4(fwd.x, fwd.y, fwd.z, -fwd.dot(p) - c.near)
 	_distance_mesh.follow(p)
 	botany.follow(p, pl)
+	var sk = G.sys("sky")
+	grove.follow(p, pl, sk.sun_dir if sk and "sun_dir" in sk and sk.sun_dir is Vector3 else Vector3.UP)
 	RenderingServer.global_shader_parameter_set("mv_cast", Vector4(p.x, p.z, far, near))
 	RenderingServer.global_shader_parameter_set("mv_cast_planes", pl)
 	RenderingServer.global_shader_parameter_set("mv_cast_near", np)
 	if p.distance_squared_to(_cast_at) < 1.0 and fwd.dot(_cast_fwd) > 0.9994:
 		return
-	var refresh := not _cast_at.is_finite()
-	var ground := Vector2(p.x, p.z)
 	_cast_at = p
 	_cast_fwd = fwd
 	for key in _cast_boxes:
@@ -2396,15 +2375,11 @@ func _cast_view(c: Camera3D, sz: Vector2) -> void:
 		var bx: AABB = _cast_boxes[key]
 		var on := far < 0.0 or (_cast_box_dist(bx, p) < far and not (_cast_box_out(bx, pl.x) or _cast_box_out(bx, pl.y)
 			or _cast_box_out(bx, pl.z) or _cast_box_out(bx, pl.w) or _cast_box_out(bx, np)))
-		var changed := on != bool(h.get_meta("cast", true))
-		if changed:
+		if on != bool(h.get_meta("cast", true)):
 			h.set_meta("cast", on)
 			for m in h.get_children():
 				if m is MultiMeshInstance3D:
 					_cast_block(m)
-		if on and far > 0.0 and h.has_meta("grove_casters"):
-			for group in h.get_meta("grove_casters"):
-				group.follow(ground, far, changed or refresh)
 
 
 static func _cast_plane(n: Vector3, p: Vector3) -> Vector4:
