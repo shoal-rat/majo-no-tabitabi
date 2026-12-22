@@ -139,9 +139,6 @@ func setup() -> void:
 	shown = str(G.params.get("wake", "on")) != "off"   # --wake=off: nothing is read (A/B captures)
 	_send_rect()
 	G.on("broom:wake", _on_broom_wake)
-	var w = G.sys("water")
-	if w and "trail_by_wake" in w:
-		w.trail_by_wake = true   # the broom's trail foam comes from here (web: the wake map's alpha), not her points
 
 
 func _exit_tree() -> void:

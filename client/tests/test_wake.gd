@@ -14,7 +14,6 @@ func run(t) -> void:
 		return
 	var low: bool = str(g.quality.get("name", "high")) == "low"
 	t.eq(wk.n, 128 if low else 256, "window texels by tier")
-	t.ok(g.sys("water") == null or g.sys("water").trail_by_wake, "the water leaves the broom's trail to the wake map")
 	wk.clear()
 	wk.frozen = true
 	# an hour into play (the full suite's case): a stamp must read back fresh, not as a slightly negative age
