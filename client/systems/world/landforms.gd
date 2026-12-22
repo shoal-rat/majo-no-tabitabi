@@ -1364,6 +1364,8 @@ func _attach() -> void:
 	var fs: Shader = load("res://render/falls.gdshader")
 	var noise = W._look_cls.noise() if W._look_cls and W._look_cls.has_method("noise") else null
 	for w in _water:
+		if int(w[0]) == 4 and _q != "low":
+			continue   # the sea lays its own foam round whatever stands in it (render/water.gdshader w_contact)
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, w[1])
 		var sm := ShaderMaterial.new()
