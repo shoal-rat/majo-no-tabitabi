@@ -1,12 +1,14 @@
 extends Control
 ## 行囊 — the items page (web `src/ui/menu.js` createItems): framed parchment tiles, 4 a row (the list scrolls when the
-## bag is full), the item's big coin, name, count and description on the right; food can be eaten (Enter or the
-## button) through the gameplay system's use_item(id). Sources: ui.providers.items (web shape {id, name, desc, count,
-## icon, usable, kind}), else the save inventory over data/gen/items.json (as the web gameplay itemsProvider).
+## bag is full), the item's big coin, name, count, what a bite of it gives and its description on the right; food can
+## be eaten (Enter or the button) through the collect system's use_item(id), and the one the eat key would take next
+## says so. Sources: ui.providers.items (web shape {id, name, desc, count, icon, usable, kind}), else the save inventory
+## over data/gen/items.json (as the web gameplay itemsProvider).
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
+const MvArt = preload("res://ui/theme/mv_art.gd")
 const K = preload("res://ui/screens/menu/kit.gd")
 
 const IT_COLS := 4
@@ -133,7 +135,8 @@ func _gather() -> Array:
 			nk = "ui.item." + id + ".name"
 			dk = "ui.item." + id + ".desc"
 		out.append({"id": id, "name": G.t(nk), "desc": G.t(dk) if G.has_text(dk) else "", "count": int(inv[id]),
-			"icon": str(row.get("icon", id)), "usable": row.get("kind", "") == "food", "kind": str(row.get("kind", ""))})
+			"icon": id if MvArt.has_icon(id) else str(row.get("icon", id)), "usable": row.get("kind", "") == "food",
+			"kind": str(row.get("kind", "")), "heal": float(row.get("heal", 0.0)), "mana": float(row.get("mana", 0.0))})
 	return out
 
 
@@ -202,9 +205,9 @@ func _detail(i: int) -> void:
 	K.big(v, str(it.get("name", "")))
 	if it.get("count") != null:
 		K.kick(v, [G.t("ui.items.held", {"n": it.count})])
+	_gives(v, it)
 	K.txt(v, str(it.get("desc", "")))
-	var gp = G.sys("gameplay")
-	if it.get("usable", false) and gp and gp.has_method("use_item"):
+	if it.get("usable", false) and G.sys("collect"):
 		K.gap(v, 14)
 		var row := K.hbox(v)
 		var b := U.button(row, G.t("ui.items.use" if it.get("kind") == "tool" else "ui.items.eat"), str(it.get("icon", it.get("id", ""))), false, false, 15.0)
@@ -212,14 +215,31 @@ func _detail(i: int) -> void:
 		b.picked.connect(func(): _use(i))
 
 
+## What a bite of it gives: ♥ +40, the magic drop +10; the eat key's next bite adds its key.
+func _gives(v: Node, it: Dictionary) -> void:
+	if float(it.get("heal", 0.0)) <= 0.0 and float(it.get("mana", 0.0)) <= 0.0:
+		return
+	K.gap(v, 8)
+	var h := K.hbox(v, 6)
+	for r in [["heart", "heal", T.LIFE2], ["spirit", "mana", T.MANA2]]:
+		var n := float(it.get(r[1], 0.0))
+		if n > 0.0:
+			U.icon(h, r[0], 15.0, r[2]).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			U.label(h, "+%d" % int(n), "display", 15.0, r[2], 700, 0.02, false, 1.3)
+			K.gap(h, 0, 8)
+	if ui.model.food().id == str(it.id):
+		U.label(h, G.t("client.shop.nextBite", {"key": ui.input.key_label("heal")}), "display", 12.0, T.BRASS3, 600, 0.06, false, 1.4) \
+				.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
 func _use(i: int) -> void:
 	if i < 0 or i >= data.size():
 		return
 	var it: Dictionary = data[i]
-	var gp = G.sys("gameplay")
-	if not it.get("usable", false) or gp == null or not gp.has_method("use_item"):
+	var bag = G.sys("collect")
+	if not it.get("usable", false) or bag == null:
 		return
-	var ok := bool(gp.use_item(it.id))
+	var ok := bool(bag.use_item(it.id))
 	K.sfx("ui_confirm" if ok else "ui_cancel_soft", 0.5)
 	render()
 

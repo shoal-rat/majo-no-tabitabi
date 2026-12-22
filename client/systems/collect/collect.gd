@@ -8,6 +8,10 @@ extends Node
 ##       and go into state.inventory (save.add_item). Returns the pieces spawned. Emits `item:collected` {id, kind, pos}.
 ##   apply_upgrade(k, n := 1) -> int           hp mana broom charm stamina (UPGRADES max): the new level, 0 if capped
 ##   use_item(id) -> bool                       eat a food from the items menu (heal / mana)
+##   eat() -> bool                              the eat key: use_item(next_food())
+##   next_food() -> String                      what the eat key would take now ("" = no food)
+##   food {id, n, icon}                         the same for the HUD, kept fresh four times a second
+##   icon_of(id) -> String                      the item's own pictogram
 ##   flush()                                    every live pickup straight into the purse (tests, scripted runs)
 ##   live_count() / stats()
 ## Foe drops: combat.spawn_pickup falls back to the `combat:drop` event {kind, pos, n}, which lands here.
@@ -17,6 +21,8 @@ const GRAV := 15.0
 const CAP := {"star": 160, "heart": 40, "orb": 40}
 const FOOD_CAP := 40
 const STAR_COLOR := Color("#ffc83d")
+const Art := preload("res://ui/theme/mv_art.gd")
+const PECKISH := 25.0            # the bite the HUD offers while nothing is missing: right for a light wound
 
 var ITEMS: Dictionary = {}
 var PICKUPS: Dictionary = {}
@@ -36,6 +42,9 @@ var _sparkle_t := 0.0
 var _x := Transform3D()
 var collected := 0               # pieces collected this session (stats)
 var _rq := PhysicsRayQueryParameters3D.new()
+var food := {"id": "", "n": 0, "icon": "dango"}
+var _foods: Array[String] = []
+var _food_t := 0.0
 
 
 func setup() -> void:
@@ -49,6 +58,8 @@ func setup() -> void:
 		var k := str(ITEMS[id].get("kind", ""))
 		if (k == "food" or k == "ingredient") and not PICKUPS.has(id):
 			PICKUPS[id] = {"look": "food", "item": id}
+		if k == "food":
+			_foods.append(str(id))
 	if not PICKUPS.has("mana_orb") and PICKUPS.has("mana"):
 		PICKUPS["mana_orb"] = PICKUPS.mana
 	_root = Node3D.new()
@@ -315,6 +326,10 @@ func _collect(p: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	_time += dt
+	_food_t -= dt
+	if _food_t <= 0.0:
+		_food_t = 0.25
+		_offer()
 	if live.is_empty():
 		return
 	var P = _player()
@@ -434,6 +449,77 @@ func level(k: String) -> int:
 	return int(st.get("upgrades", {}).get(k, 0)) if st.get("upgrades") is Dictionary else 0
 
 
+## What the eat key takes from her bag: with health missing the smallest food that covers it, else the one that gives the
+## most; with health whole and magic missing, the same by magic. A bite of `idle` size while she needs nothing.
+func next_food(idle := 0.0) -> String:
+	var inv = _state().get("inventory")
+	var P = _player()
+	if not (inv is Dictionary) or P == null:
+		return ""
+	var hp_gap: float = P.max_hp - P.hp
+	var mp_gap: float = P.max_mana - P.mana
+	var key := "heal"
+	var gap := hp_gap
+	if hp_gap < 1.0:
+		gap = mp_gap
+		key = "mana"
+		if mp_gap < 1.0 or not _gives(inv, "mana"):
+			if idle <= 0.0:
+				return ""
+			gap = idle
+			key = "heal"
+	var best := ""
+	var least := INF
+	for id in _foods:
+		if int(inv.get(id, 0)) <= 0:
+			continue
+		var def: Dictionary = ITEMS[id]
+		var give := float(def.get(key, 0.0))
+		if give <= 0.0:
+			continue
+		# short of the gap: any food that covers it is better; what a bite restores for nothing counts half
+		var cost := give - gap if give >= gap else 1000.0 + gap - give
+		var other := float(def.get("mana" if key == "heal" else "heal", 0.0))
+		cost += 0.5 * maxf(0.0, other - (mp_gap if key == "heal" else hp_gap))
+		if cost < least:
+			least = cost
+			best = id
+	return best
+
+
+func _gives(inv: Dictionary, key: String) -> bool:
+	for id in _foods:
+		if int(inv.get(id, 0)) > 0 and ITEMS[id].has(key):
+			return true
+	return false
+
+
+func _offer() -> void:
+	var id := next_food(PECKISH)
+	food.id = id
+	food.n = int(_state().inventory.get(id, 0)) if id != "" else 0
+	food.icon = icon_of(id) if id != "" else "dango"
+
+
+func icon_of(id: String) -> String:
+	return id if Art.has_icon(id) else str(ITEMS.get(id, {}).get("icon", "items"))
+
+
+## The eat key. False when nothing was eaten (the reason is on a toast).
+func eat() -> bool:
+	var id := next_food()
+	if id != "":
+		return use_item(id)
+	var ui = G.sys("ui")
+	if ui:
+		var inv = _state().get("inventory", {})
+		var some := false
+		for f in _foods:
+			some = some or int(inv.get(f, 0)) > 0
+		ui.toast(G.t("gameplay.toast.full" if some else "gameplay.toast.noFood"), {"dur": 1.8})
+	return false
+
+
 ## Eat / use an inventory item (web useItem): food only; needs the hp or mana it restores.
 func use_item(id: String) -> bool:
 	var def: Dictionary = ITEMS.get(id, {})
@@ -460,7 +546,11 @@ func use_item(id: String) -> bool:
 	if P.has_method("play_action"):
 		P.play_action("consume", {"once": true})
 	if ui:
-		ui.toast(G.t("gameplay.toast.ate", {"name": G.t("gameplay.item.%s.name" % id)}), {"icon": str(def.get("icon", "")), "dur": 1.8})
+		ui.toast(G.t("gameplay.toast.ate", {"name": G.t("gameplay.item.%s.name" % id)}), {"icon": icon_of(id), "dur": 1.8})
+	_burst("heal", P.pos + Vector3(0, 1.1, 0), {"scale": 0.5})
+	_sfx("cloth_rustle", {"vol": 0.5})
+	_offer()
+	G.emit("item:used", {"id": id})
 	return true
 
 

@@ -104,6 +104,12 @@ static func roofed() -> bool:
 	return not (p.ray(from, from + Vector3(0, 9, 0)) as Dictionary).is_empty()
 
 
+## how many of the food the eat key would take now
+static func _food() -> int:
+	var c = G.sys("collect")
+	return int(c.food.n) if c else 0
+
+
 static func water_near(r: float) -> bool:
 	var p = P()
 	if p == null:
@@ -180,7 +186,7 @@ func _defaults() -> Array:
 		{"id": "land", "ctx": func(st): return P().on_broom and st.broom_t > 3.0, "check": func(_st): return not P().on_broom,
 			"shown_only": true, "max": 14.0, "after": ["broom_call"]},
 		# survival
-		{"id": "heal", "ctx": func(_st): return not P().on_broom and P().hp < P().max_hp * 0.55 and _inv("dango") > 0, "ev": "player:healed", "max": 14.0},
+		{"id": "heal", "ctx": func(_st): return not P().on_broom and P().hp < P().max_hp * 0.55 and _food() > 0, "ev": "player:healed", "max": 14.0},
 		{"id": "respawn", "ctx": func(st): return st.respawned, "max": 10.0},
 		# the spell kit outside fights
 		{"id": "wheel", "ctx": func(_st): return ["wind", "water", "fire", "ice", "earth", "thunder"].filter(knows).size() >= 3, "ev": "spell:select", "max": 16.0},

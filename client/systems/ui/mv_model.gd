@@ -171,6 +171,19 @@ func inv(id: String) -> int:
 	return int(state().get("inventory", {}).get(id, 0))
 
 
+## The food the eat key would take next, {id, n, icon} (the collect system keeps it fresh; n 0 = none left).
+var _no_food := {"id": "", "n": 0, "icon": "dango"}
+
+func food() -> Dictionary:
+	if sample.has("food"):
+		return sample.food
+	if sample.has("inventory"):
+		_no_food.n = inv("dango")
+		return _no_food
+	var c = sys("collect")
+	return c.food if c and "food" in c else _no_food
+
+
 func ability(id: String) -> bool:
 	if sample.has("abilities"):
 		return bool(sample.abilities.get(id, false))

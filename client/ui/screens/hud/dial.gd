@@ -3,7 +3,7 @@ extends Control
 ## medallion (84u) with the brass gauge ring (「契」) and the astrolabe round it, the cooldown sweep, the 「蓄能」 badge
 ## top-right (gold when the 金环 gauge is full, with the ultimate key bobbing above); every magic as a glyph pip on an
 ## arc above-left (unknown: a faint dot; the selected pip larger with its element's glow); the name and mana cost under
-## it; the bread (dango) chip with the heal key to the left. Anchored by its bottom-right corner (right 30u, bottom 24u).
+## it; the chip of the food she would eat next, with the heal key, to the left. Anchored by its bottom-right corner (right 30u, bottom 24u).
 ## It rests (.62) after 9 s without a swap, a charge or a fight.
 
 const T = preload("res://ui/theme/mv_tok.gd")
@@ -35,12 +35,12 @@ var cap_cost_ic: Control
 var cap_cost: Label
 var pips: Array = []
 var pips_root: Control
-var dango: Control
-var dango_box: Control
-var dango_ic: Control
-var dango_num: Label
-var dango_key
-var dango_w := 0.0
+var food: Control
+var food_box: Control
+var food_ic: Control
+var food_num: Label
+var food_key
+var food_w := 0.0
 
 var sc := LOCKED
 var sel_icon := "lock"
@@ -60,6 +60,8 @@ var _cost := -1.0
 var _known := 0
 var _last_sel := "~"
 var _dg := -1
+var _food_ic := ""
+var _food_hop := 1.0
 var _slot_frame := -100
 var slots: Array = []
 
@@ -67,14 +69,15 @@ var slots: Array = []
 func build(u) -> void:
 	ui = u
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# ---- dango chip ----
-	dango = Control.new()
-	dango.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dango)
-	dango_box = MvBox.make(dango, "glass_chip", Rect2(), {"radius": Vector4.ONE * 15.0})
-	dango_ic = U.icon(dango, "dango", 20, T.STAR)
-	dango_num = U.label(dango, "0", "display", 14, T.STAR, 700, 0, true, 1.0)
-	dango_key = U.keycap(dango, "", true)
+	# ---- the next bite ----
+	food = Control.new()
+	food.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(food)
+	food_box = MvBox.make(food, "glass_chip", Rect2(), {"radius": Vector4.ONE * 15.0})
+	food_ic = U.icon(food, "dango", 22, T.STAR)
+	food_ic.pivot_offset = Vector2(11, 11)
+	food_num = U.label(food, "0", "display", 14, T.STAR, 700, 0, true, 1.0)
+	food_key = U.keycap(food, "", true)
 	# ---- trio ----
 	trio = Control.new()
 	trio.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -133,7 +136,7 @@ func build(u) -> void:
 
 
 func relabel() -> void:
-	dango_key.set_text(ui.input.key_label("heal"))
+	food_key.set_text(ui.input.key_label("heal"))
 	ult_key.set_text(ui.input.key_label("ultimate"))
 	HK.place(kei_lb, roundf((26 - HK.text_w(kei_lb)) * 0.5), 0, 26)
 	var lw := HK.text_w(ult_lb)
@@ -145,19 +148,19 @@ func relabel() -> void:
 	HK.place(ult_lb, kw + 6, 0, 22)
 	_dg = -1
 	_sel_idx = -2
-	_layout_dango()
+	_layout_food()
 
 
-func _layout_dango() -> void:
-	var nw := HK.place(dango_num, 7 + 20 + 6, 0, 30)
+func _layout_food() -> void:
+	var nw := HK.place(food_num, 7 + 20 + 6, 0, 30)
 	var kx := 7 + 20 + 6 + nw + 6
-	dango_key.position = Vector2(kx, 6)
-	dango_w = kx + dango_key.size.x + 6
-	dango_ic.position = Vector2(7, 5)
-	dango.size = Vector2(dango_w, 30)
-	dango_box.size = dango.size
-	# .hud-dango: margin-bottom 30u, then the 62u gap to the trio
-	dango.position = Vector2(TRIO.x - 62 - dango_w, -30 - 30)
+	food_key.position = Vector2(kx, 6)
+	food_w = kx + food_key.size.x + 6
+	food_ic.position = Vector2(6, 4)
+	food.size = Vector2(food_w, 30)
+	food_box.size = food.size
+	# margin-bottom 30u, then the 62u gap to the trio
+	food.position = Vector2(TRIO.x - 62 - food_w, -30 - 30)
 
 
 ## once per frame; returns the selected slot (or {}) for the crosshair's colour, and the known count via `known`
@@ -231,13 +234,22 @@ func update(rdt: float, v: Dictionary) -> Dictionary:
 		if pp.k != pp.kt:
 			pp.k = move_toward(pp.k, pp.kt, rdt / 0.25 * 1.2)
 			pp.p.scale = Vector2.ONE * pp.k
-	# dango
-	var dg: int = model.inv("dango")
-	if dg != _dg:
+	# the next bite: another food takes the chip with a small hop
+	var fd: Dictionary = model.food()
+	var dg: int = fd.n
+	if dg != _dg or fd.icon != _food_ic:
+		if fd.icon != _food_ic:
+			if _food_ic != "":
+				_food_hop = 0.0
+			_food_ic = fd.icon
+			food_ic.set_icon(fd.icon, T.STAR)
 		_dg = dg
-		dango_num.text = str(dg)
-		_layout_dango()
-		dango.modulate.a = 0.5 if dg <= 0 else 1.0
+		food_num.text = str(dg)
+		_layout_food()
+		food.modulate.a = 0.5 if dg <= 0 else 1.0
+	if _food_hop < 1.0:
+		_food_hop = minf(1.0, _food_hop + rdt / 0.32)
+		food_ic.scale = Vector2.ONE * lerpf(0.6, 1.0, HK.ease_back(_food_hop, 2.4))
 	return s
 
 

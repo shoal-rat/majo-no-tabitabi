@@ -36,6 +36,7 @@ const SWIM_DEPTH := 1.05
 const GLIDE_SPEED := 9.5
 const GLIDE_SINK := 2.3
 const GLIDE_TURN := 2.1
+const BITE := 1.2             # s between two bites of the eat key
 const RADIUS := 0.4
 const HEIGHT := 1.6
 ## terrain rising more than 2.2 × the horizontal step is a wall (web integrate): atan(2.2)
@@ -158,6 +159,7 @@ var bank := 0.0
 var pitch := 0.0
 var prev_speed := 0.0
 var _way := 0.0               # metres since the last note in the save's tally
+var _bite_t := 0.0            # until the next bite
 var acc_f := 0.0
 var sprint_on := false
 var auto_fwd := false
@@ -1134,6 +1136,11 @@ func _tick(dt: float) -> void:
 		bells.catch_broom(self)
 	if I.broom:
 		toggle_broom()
+	_bite_t = maxf(0.0, _bite_t - dt)
+	if I.heal and _bite_t <= 0.0 and (state == "ground" or state == "air"):
+		var bag = G.sys("collect")
+		if bag and bag.eat():
+			_bite_t = BITE
 	match state:
 		"broom":
 			_BIN.mx = I.mx; _BIN.my = I.my; _BIN.up = I.jump_h; _BIN.down = I.down; _BIN.boost = I.sprint

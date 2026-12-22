@@ -63,6 +63,7 @@ var _cool := 0.0
 var _charge := 0.0
 var _gauge := 0.0
 var _bread := 0
+var _food := "dango"        # the picture of the next bite
 var _element := ""
 var _tint := IVORY
 var _verb := ""
@@ -229,14 +230,16 @@ func update(dt: float) -> void:
 					_tint = slot.color
 		var charge: float = ui.model.charge()
 		var gauge: float = ui.model.gauge()
-		var bread: int = ui.model.inv("dango")
+		var bite: Dictionary = ui.model.food()
+		var bread: int = bite.n
 		var verb: String = hud.pr_tx.text if hud.pr_on else ""
-		if selected != _element or cd != _cool or charge != _charge or gauge != _gauge or bread != _bread or verb != _verb:
+		if selected != _element or cd != _cool or charge != _charge or gauge != _gauge or bread != _bread or bite.icon != _food or verb != _verb:
 			_element = selected
 			_cool = cd
 			_charge = charge
 			_gauge = gauge
 			_bread = bread
+			_food = bite.icon
 			_verb = verb
 			queue_redraw()
 	var mask := 0
@@ -526,6 +529,8 @@ func _disc(id: String, center: Vector2) -> void:
 	var glyph: String = KEYS[id][3]
 	if id == "cast" and _element != "":
 		glyph = _element
+	elif id == "heal":
+		glyph = _food
 	var caption := id
 	if _riding:
 		match id:
@@ -554,7 +559,7 @@ func _disc(id: String, center: Vector2) -> void:
 			draw_line(p + Vector2(w * 0.31, w * 0.11 * dir), p + Vector2(0, -w * 0.2 * dir), col, 3.6, true)
 			p.y -= 9.0
 	else:
-		draw_texture_rect(Art.icon(glyph, w, Color.WHITE), Rect2(c - Vector2.ONE * w * 0.5, Vector2.ONE * w), false, ring)
+		draw_texture_rect(Art.icon(glyph, w, Color.WHITE), Rect2(c - Vector2.ONE * w * 0.5, Vector2.ONE * w), false, Color(1, 1, 1, ring.a) if Art.painted(glyph) else ring)
 	if tagged:
 		var f := Fonts.display(600)
 		var fs := roundi(clampf(r * 0.41, 15, 19))
