@@ -24,9 +24,11 @@ var _low := false
 var _seed := 0
 var _chimneys := PackedVector3Array()
 var _smoke: ShaderMaterial
+var _fronts: RefCounted      # the City of Magic's house fronts (facades.gd): their windows keep the same clock
 
 
 func setup(w) -> void:
+	Look.wall_brush(preload("res://render/ornament.gdshader"))
 	if not active:
 		return
 	var start := Time.get_ticks_msec()
@@ -36,6 +38,7 @@ func setup(w) -> void:
 	_root.name = "Districts"
 	w.root.add_child(_root)
 	_mat = w.details.material()
+	_fronts = w.trim.fronts
 	_low = G.quality.get("name") == "low"
 	_begin("East", CAPITAL, 30)
 	_east()
@@ -792,6 +795,7 @@ func tick(sky) -> void:
 	_smoke.set_shader_parameter("u_light", clampf(float(sky.weather.get("sunlight", 1.0)), 0.02, 1.0))
 	if minute != _minute:
 		_mat.set_shader_parameter("local_hour", hour)
+		_fronts.set_hour(hour)
 		_minute = minute
 
 

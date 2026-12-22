@@ -4,6 +4,7 @@ extends RefCounted
 const INDEX := "res://data/window_trim.json"
 var shops := preload("res://systems/world/shopfront.gd").new()
 var street := preload("res://systems/world/street.gd").new()
+var fronts := preload("res://systems/world/facades.gd").new()
 # Outer gardens behind the nine buildings. The existing tree and hedge
 # buffers provide the same foliage tint, wind, seasons and distant models.
 const GARDEN := {
@@ -94,11 +95,12 @@ static func frame(a: Array) -> Transform3D:
 
 
 func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = null) -> void:
-	var row: Dictionary = _rows.get(chunk.get("key", ""), {})
-	if row.is_empty() or row.hash != chunk.get("hash") or not factory.is_valid():
+	var local := n.get_node_or_null("chunk_" + str(chunk.get("key", ""))) as Node3D
+	if not local or not factory.is_valid():
 		return
-	var local := n.get_node_or_null("chunk_" + str(chunk.key)) as Node3D
-	if not local:
+	fronts.attach(local, chunk)
+	var row: Dictionary = _rows.get(chunk.get("key", ""), {})
+	if row.is_empty() or row.hash != chunk.get("hash"):
 		return
 	if row.has("shop_fronts"):
 		shops.attach(local, row.shop_fronts, relief)
