@@ -247,15 +247,14 @@ function puffsOf(sp, R) {
       else ring(3, y, 0.42 * w, m * mix(0.62, 0.52, f / n) * (f % 2 ? 0.92 : 1.06), {});
     }
     put(0, -0.1, 0, m * 0.45, 1.6, { core: true });
-  } else if (h === 'spire') {   // ginkgo: branches that climb steeply off one leader, tongue by tongue, sky between them
-    const n = sp.floors ?? 11;
-    for (let i = 0; i < n; i++) {
-      const u = (i + 0.4) / n, y = mix(-0.86, 0.66, u), w = Math.pow(Math.sin(Math.PI * Math.pow(mix(0.16, 0.93, u), 0.78)), 0.8), a = ph + i * GOLD + j(0.5), r = m * mix(0.47, 0.34, u) * (1 + j(0.24));
-      put(Math.cos(a) * 0.44 * w, y, Math.sin(a) * 0.44 * w, r, 1.0 + j(0.2));
-      put(Math.cos(a) * 0.80 * w, y + 0.13 + j(0.06), Math.sin(a) * 0.80 * w, r * (0.60 + 0.16 * R()), 1.25 + j(0.3), { limb: false });
+  } else if (h === 'tiers') {   // ginkgo: broad clouds of fans on rising limbs, tier over tier, sky and limbs between them
+    const n = sp.floors ?? 4;
+    for (let f = 0; f < n; f++) {
+      const u = f / (n - 1), w = Math.pow(Math.sin(Math.PI * mix(0.26, 0.84, u)), 0.8);
+      ring(f === 0 ? 3 : f === n - 1 ? 3 : 4, mix(-0.66, 0.52, u), mix(0.62, 0.40, u) * w, m * mix(0.47, 0.40, u) * mix(0.86, 1.06, w));
     }
-    put(j(0.1), 0.80, j(0.1), m * 0.30, 1.7);
-    put(0, -0.1, 0, m * 0.36, 2.2, { core: true });
+    put(j(0.12), 0.84, j(0.12), m * 0.36, 1.0);
+    put(0, -0.05, 0, m * 0.36, 2.0, { core: true });
   } else if (h === 'weep') {    // birch: airy masses that hang and run into each other
     put(j(0.3), 0.70, j(0.3), m * 0.46, 1.25); ring(2, 0.34, 0.34, m * 0.54, { sq: 1.0 }); ring(3, -0.04, 0.46, m * 0.52); ring(4, -0.46, 0.54, m * 0.44);
     put(0, 0.05, 0, m * 0.44, 1.9, { core: true });
@@ -371,12 +370,12 @@ function bough(M, a, out, length, width, droop, tile, c0, grow, segs) {
 }
 function conifer(sp, R) {
   const mid = new Mesh(), near = new Mesh(), far = new Mesh(), H = sp.H, base = sp.base, rad = sp.R[0];
-  const width = (t) => rad * (Math.pow(1 - t, sp.taper ?? 0.86) * (1 - 0.22 * Math.exp(-t * 14)) + 0.03);
+  const width = (t) => rad * (Math.pow(1 - t, sp.taper ?? 0.86) * (1 - 0.22 * Math.exp(-t * 14)) + 0.03 + 0.05 * t);
   const wood = Array.from({ length: 6 }, (_, i) => { const t = i / 6; return { c: [0, mix(base, H, t + 0.06), 0], r: [width(t) * 0.8, (H - base) * 0.16, width(t) * 0.8] }; });
   const F = sp.floors, A = sp.arms, droop = sp.droop ?? 0.5, tile = (i) => TILE(sp.tiles[i % sp.tiles.length], R() < 0.5);
   for (const [M, floors, arms, segs, wide] of [[mid, F, A, 2, sp.wide ?? 0.62], [near, Math.round(F * 1.3), A + 3, 3, (sp.wide ?? 0.62) * 0.82], [far, Math.max(6, Math.round(F * 0.6)), 5, 1, 1.2]]) {
     for (let f = 0; f < floors; f++) {
-      const t = Math.pow((f + 0.12) / floors, 0.94), y = mix(base, H * 0.95, t), L = width(t), n = Math.max(4, Math.round(arms * mix(1, 0.5, t))), turn = f * 2.4 + R(), step = (H - base) / floors;
+      const t = Math.pow((f + 0.12) / floors, 0.94), y = mix(base, H * 0.975, t), L = width(t), n = Math.max(4, Math.round(arms * mix(1, 0.5, t))), turn = f * 2.4 + R(), step = (H - base) / floors;
       for (let i = 0; i < n; i++) {
         const a = turn + (i + (R() - 0.5) * 0.5) / n * TAU, out = [Math.cos(a), 0, Math.sin(a)], l = L * (0.80 + 0.36 * R());
         const root = [out[0] * 0.05, y + (R() - 0.5) * 0.6 * step, out[2] * 0.05], tip = add(root, mul(out, l * 0.8)), s = clamp((sky(tip, wood, 0.75) - 0.12) / 0.6);
@@ -388,9 +387,9 @@ function conifer(sp, R) {
         bough(M, [0, y + step * 0.55, 0], norm(add(out, [0, -0.62, 0])), L * 0.70 + 0.12, L * 1.10 + 0.12, 0.3, tile(i), [0.26 + 0.24 * t, (y - base) / (H - base), R(), M === mid ? 0.4 + 0.5 * R() : 1], 1, 1);
       }
     }
-    for (let k = 0; k < 5; k++) {   // the leader
-      const a = k * TAU / 4, out = k < 4 ? [Math.cos(a) * 0.42, 1, Math.sin(a) * 0.42] : [0, 1, 0], h = H * (k < 4 ? 0.055 : 0.085);
-      bough(M, [0, H * (k < 4 ? 0.925 : 0.93), 0], norm(out), h, h * 0.42, 0, tile(k), [1, 1, 0.3 + 0.1 * k, 1], 1, 1);
+    for (let k = 0; k < 7; k++) {   // the leader: two last whorls and a thin spike
+      const a = k * 2.4 + 0.4, top = k > 5, up = k > 2 ? 1.1 : 0.62, out = top ? [0, 1, 0] : [Math.cos(a), up, Math.sin(a)], h = H * (top ? 0.062 : k > 2 ? 0.036 : 0.046);
+      bough(M, [0, H * (top ? 0.930 : k > 2 ? 0.925 : 0.885), 0], norm(out), h, h * (top ? 0.40 : 0.62), 0, tile(k), [1, 1, 0.3 + 0.08 * k, 1], 1, 1);
     }
   }
   return { mid, near, far, wood };
@@ -466,8 +465,8 @@ export const SPECIES = {
   hawthorn: { seed: 47, habit: 'vase', C: [0, 3.7, 0], R: [2.9, 1.75, 2.75], card: 1.05, tiles: [14], bark: '#6a4f43', trunk: { r: 0.20, limbs: 9, fork: 0.2, bend: 0.4 } },
   apple: { seed: 53, habit: 'round', C: [0, 2.95, 0], R: [2.35, 1.45, 2.2], card: 1.0, tiles: OVAL, bark: '#76604c', fruit: { n: 26, r: 0.075 }, trunk: { r: 0.18, limbs: 7, fork: 0.22, bend: 0.35 } },
   birch: { seed: 59, habit: 'weep', C: [0, 6.3, 0], R: [2.35, 3.8, 2.25], card: 1.12, tiles: ROUND, low: SPRAY, cover: 1.45, bark: '#efe9dc', trunk: { r: 0.165, limbs: 8, flare: 0.45, rise: 1.6, bend: 0.3, limbSides: 4, stems: 2, roots: 4 } },
-  ginkgo1: { seed: 63, habit: 'spire', floors: 10, C: [0, 7.0, 0], R: [2.7, 4.1, 2.6], card: 1.3, tiles: FAN, bark: '#8b7a64', trunk: { r: 0.25, limbs: 11, rise: 1.8, bend: 0.12 } },
-  ginkgo2: { seed: 71, habit: 'spire', floors: 12, C: [0, 8.1, 0], R: [2.9, 5.0, 2.8], card: 1.35, tiles: FAN, bark: '#8b7a64', trunk: { r: 0.27, limbs: 12, rise: 1.8, bend: 0.1 } },
+  ginkgo1: { seed: 63, habit: 'tiers', floors: 4, C: [0, 7.0, 0], R: [2.7, 4.1, 2.6], card: 1.3, tiles: FAN, squash: 0.68, bark: '#8b7a64', trunk: { r: 0.25, limbs: 11, rise: 1.8, bend: 0.12 } },
+  ginkgo2: { seed: 71, habit: 'tiers', floors: 5, C: [0, 8.1, 0], R: [2.9, 5.0, 2.8], card: 1.35, tiles: FAN, squash: 0.72, bark: '#8b7a64', trunk: { r: 0.27, limbs: 12, rise: 1.8, bend: 0.1 } },
   maple1: { seed: 77, habit: 'spread', C: [0, 5.7, 0], R: [5.0, 2.8, 5.2], card: 1.6, tiles: LOBED, squash: 0.6, bark: '#7b6455', trunk: { r: 0.38, limbs: 11, fork: 0.26, bend: 0.5 } },
   maple2: { seed: 83, habit: 'round', C: [0, 5.05, 0], R: [3.0, 2.9, 2.95], card: 1.45, tiles: LOBED, bark: '#7b6455', trunk: { r: 0.29, limbs: 7 } },
   maple3: { seed: 89, habit: 'vase', C: [0, 4.65, 0], R: [3.2, 2.55, 3.2], card: 1.4, tiles: LOBED, squash: 0.7, bark: '#7b6455', trunk: { r: 0.28, limbs: 9, fork: 0.25, bend: 0.35 } },
@@ -516,7 +515,7 @@ function grow(sp) {
   let puffs, set;
   if (sp.conifer) {
     set = conifer(sp, R); puffs = set.wood;
-    sp.trunk = { top: sp.H * 0.90, tip: 0.10, segs: 5, limbs: 0, bend: 0.05, roots: 5, ...sp.trunk };
+    sp.trunk = { top: sp.H * 0.945, tip: 0.05, segs: 5, limbs: 0, bend: 0.05, roots: 5, ...sp.trunk };
   } else {
     puffs = puffsOf(sp, R); set = crown(sp, puffs, R);
     if (sp.weeping) strands(sp, puffs, set, R);

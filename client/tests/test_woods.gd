@@ -66,9 +66,11 @@ func _ground(t, w, plan) -> void:
 				var k := (int((p.z + 2560.0) / 2.0) * 2560 + int((p.x + 2560.0) / 2.0)) * 8
 				if field.decode_half(k + 2) < 3.6:
 					ways.append(at)
-				if w.height_at(p.x, p.z) < 0.5 or (w.ground_normal(p.x, p.z) as Vector3).y < 0.62:
+				# firs and pines hold on to the mountains' flanks, broad crowns want a gentler slope
+				var firm := 0.52 if TreeKit.row(TreeKit.species_of(proto)).get("evergreen", false) else 0.66
+				if w.height_at(p.x, p.z) < 0.5 or (w.ground_normal(p.x, p.z) as Vector3).y < firm:
 					falls.append(at)
-	t.ok(n > 20000 and n < 60000 and ways.is_empty(), "%d plants keep off the roads (%s)" % [n, ways.slice(0, 3)])
+	t.ok(n > 20000 and n < 75000 and ways.is_empty(), "%d plants keep off the roads (%s)" % [n, ways.slice(0, 3)])
 	t.ok(falls.size() < n / 400, "and off cliffs and water (%d: %s)" % [falls.size(), falls.slice(0, 3)])
 	var cells := {}
 	for p in stems:

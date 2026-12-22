@@ -85,23 +85,23 @@ function landOf(x, z) { const k = clamp(Math.floor((z + HALF) / (2 * HALF) * LN)
 
 // What grows in each land. stands: [weight, main, second, third]; edge: metres the baked woods give up (+) or gain (-);
 // groves per km2, their size in trees; one: species of single old trees and the distance between them; rows: windbreak
-// lines per km2 and their species; rim: small trees at the edge of a wood.
+// lines per km2 and their species; rim: small trees at the edge of a wood; flank: the tree line (m) where steep ground is forest.
 const RIM = ['hawthorn', 'birch', 'apple', 'broad5'];
 const LANDS = {
 	home: { stands: [[3, 'oak', 'broad1', 'birch'], [3, 'broad3', 'broad2', 'cherry'], [2, 'beech', 'broad4', 'broad1']], edge: 4, groves: 26, size: [9, 30], one: ['oak', 'broad3'], gap: 105, rows: 4, row: ['poplar'], rim: ['hawthorn', 'cherry', 'apple', 'birch'] },
-	heather: { stands: [[3, 'birch', 'birch', 'pine3'], [1, 'pine3', 'birch', 'hawthorn']], edge: 26, groves: 9, size: [5, 13], one: ['hawthorn', 'stonepine'], gap: 120, rows: 0, rim: ['hawthorn', 'birch'] },
+	heather: { flank: 110, stands: [[3, 'birch', 'birch', 'pine3'], [1, 'pine3', 'birch', 'hawthorn']], edge: 26, groves: 9, size: [5, 13], one: ['hawthorn', 'stonepine'], gap: 120, rows: 0, rim: ['hawthorn', 'birch'] },
 	hay: { stands: [[3, 'oak', 'broad3', 'broad1'], [1, 'poplar', 'broad5', 'broad2']], edge: 16, groves: 11, size: [6, 18], one: ['oak', 'broad3', 'poplar'], gap: 120, rows: 15, row: ['poplar', 'poplar', 'broad5'], rim: ['hawthorn', 'apple', 'broad5'] },
 	steppe: { stands: [[2, 'broad5', 'birch', 'poplar'], [2, 'birch', 'broad5', 'pine3']], edge: 40, groves: 7, size: [5, 15], one: ['broad5', 'poplar', 'hawthorn'], gap: 165, rows: 5, row: ['poplar'], rim: ['hawthorn', 'birch'] },
-	birch: { stands: [[5, 'birch', 'birch', 'pine3'], [1, 'pine3', 'birch', 'broad5']], edge: -6, groves: 34, size: [14, 48], one: ['birch', 'pine3'], gap: 90, rows: 0, rim: ['birch', 'birch', 'hawthorn'] },
-	pass: { stands: [[3, 'pine3', 'pine1', 'birch'], [1, 'birch', 'pine3', 'maple2']], edge: 10, groves: 15, size: [4, 13], one: ['pine3', 'stonepine'], gap: 80, rows: 0, rim: ['birch', 'hawthorn'], small: 0.78 },
+	birch: { flank: 120, stands: [[5, 'birch', 'birch', 'pine3'], [1, 'pine3', 'birch', 'broad5']], edge: -6, groves: 34, size: [14, 48], one: ['birch', 'pine3'], gap: 90, rows: 0, rim: ['birch', 'birch', 'hawthorn'] },
+	pass: { flank: 150, stands: [[3, 'pine3', 'pine1', 'birch'], [1, 'birch', 'pine3', 'maple2']], edge: 10, groves: 15, size: [4, 13], one: ['pine3', 'stonepine'], gap: 80, rows: 0, rim: ['birch', 'hawthorn'], small: 0.78 },
 	avenue: { stands: [[3, 'ginkgo2', 'ginkgo1', 'maple3'], [2, 'maple1', 'maple3', 'ginkgo1'], [1, 'maple2', 'maple1', 'oak']], edge: 4, groves: 24, size: [8, 30], one: ['ginkgo2', 'maple1'], gap: 100, rows: 5, row: ['ginkgo2', 'maple1'], rim: ['maple2', 'maple3', 'hawthorn'], avenue: ['ginkgo2', 'maple1'] },
-	alpine: { stands: [[5, 'pine2', 'pine1', 'pine2'], [1, 'pine1', 'birch', 'pine2']], edge: -8, groves: 32, size: [8, 38], one: ['pine2', 'pine1'], gap: 75, rows: 0, rim: ['pine1', 'birch'] },
+	alpine: { flank: 168, stands: [[5, 'pine2', 'pine1', 'pine2'], [1, 'pine1', 'birch', 'pine2']], edge: -8, groves: 32, size: [8, 38], one: ['pine2', 'pine1'], gap: 75, rows: 0, rim: ['pine1', 'birch'] },
 	lakeside: { stands: [[3, 'broad4', 'broad2', 'willow1'], [2, 'birch', 'willow2', 'broad4']], edge: 0, groves: 18, size: [6, 22], one: ['willow2', 'broad4', 'oak'], gap: 110, rows: 0, rim: ['willow1', 'birch', 'hawthorn'] },
 	vale: { stands: [[3, 'cherry', 'cherry', 'apple'], [1, 'broad2', 'cherry', 'maple3']], edge: 8, groves: 26, size: [7, 26], one: ['cherry', 'cherry', 'oak'], gap: 85, rows: 0, rim: ['cherry', 'hawthorn', 'apple'], orchards: 9 },
-	deepwood: { stands: [[3, 'beech', 'oak', 'beech'], [1, 'oak', 'beech', 'broad2']], edge: -10, groves: 26, size: [10, 40], one: ['oak', 'beech'], gap: 95, rows: 0, rim: ['hawthorn', 'broad2'], keep: true },
-	cinder_crown: { stands: [[1, 'pine3', 'pine1', 'birch']], edge: 30, groves: 5, size: [4, 10], one: ['pine3'], gap: 150, rows: 0, rim: ['birch'], small: 0.7 },
-	hollow_cedars: { stands: [[1, 'pine2', 'pine2', 'pine1']], edge: -20, groves: 40, size: [8, 30], one: ['pine2'], gap: 70, rows: 0, rim: ['pine1', 'birch'], small: 1.35 },
-	calf_water: { stands: [[1, 'pine2', 'pine1', 'pine2']], edge: 20, groves: 6, size: [4, 11], one: ['pine2'], gap: 130, rows: 0, rim: ['pine1'], small: 0.7 },
+	deepwood: { flank: 150, stands: [[3, 'beech', 'oak', 'beech'], [1, 'oak', 'beech', 'broad2']], edge: -10, groves: 26, size: [10, 40], one: ['oak', 'beech'], gap: 95, rows: 0, rim: ['hawthorn', 'broad2'], keep: true },
+	cinder_crown: { flank: 120, stands: [[1, 'pine3', 'pine1', 'birch']], edge: 30, groves: 5, size: [4, 10], one: ['pine3'], gap: 150, rows: 0, rim: ['birch'], small: 0.7 },
+	hollow_cedars: { flank: 999, stands: [[1, 'pine2', 'pine2', 'pine1']], edge: -20, groves: 40, size: [8, 30], one: ['pine2'], gap: 70, rows: 0, rim: ['pine1', 'birch'], small: 1.35 },
+	calf_water: { flank: 140, stands: [[1, 'pine2', 'pine1', 'pine2']], edge: 20, groves: 6, size: [4, 11], one: ['pine2'], gap: 130, rows: 0, rim: ['pine1'], small: 0.7 },
 	organ_shore: { stands: [[1, 'stonepine', 'pine3', 'stonepine']], edge: 20, groves: 9, size: [4, 11], one: ['stonepine'], gap: 100, rows: 0, rim: ['hawthorn'] },
 	painted_downs: { stands: [[1, 'stonepine', 'stonepine', 'hawthorn']], edge: 40, groves: 3, size: [3, 7], one: ['stonepine'], gap: 190, rows: 0, rim: ['hawthorn'], small: 0.85 },
 	white_combs: { stands: [[1, 'stonepine', 'stonepine', 'pine3']], edge: 40, groves: 6, size: [4, 12], one: ['stonepine'], gap: 150, rows: 0, rim: ['hawthorn'] },
@@ -174,6 +174,28 @@ const sd = new Float32Array(N * N);
 	const soft = blur(give, 8);
 	for (let k = 0; k < N * N; k++) { const x = at(k % N), z = at(Math.floor(k / N)), n = 44 * noise(x, z, 210, 5) + 20 * noise(x, z, 95, 6) + 8 * noise(x, z, 38, 7); sd[k] = sd0[k] + (n + soft[k] + 34 * ss(-1, 2.5, -hollow[k]) - 17) * Math.exp(-((sd0[k] / 120) ** 2)); }
 }
+// Steep ground was never mown: the flanks of the mountains carry forest up to a ragged tree line. It keeps to the ribs;
+// the gullies between them stay open, where snow slides every winter.
+{
+	const steep = blur(slope, 3), rib = blur(hollow, 1.5);
+	for (let k = 0; k < N * N; k++) {
+		if (Hc[k] < 16 || steep[k] < 0.26) continue;
+		const x = at(k % N), z = at(Math.floor(k / N)), line = LANDS[landOf(x, z)].flank; if (!line) continue;
+		const y = Hc[k] + 11 * noise(x, z, 70, 61), full = ss(0.26, 0.46, steep[k]) * ss(16, 34, y) * (1 - ss(line - 30, line + 6, y));
+		sd[k] = Math.min(sd[k], 24 - 58 * (full - 0.62 * ss(0.15, 1.3, rib[k]) + 0.13 * noise(x, z, 64, 62)));
+	}
+}
+// Summits are bald: grass where the wind keeps the trees down, and a view for whoever comes up.
+const balds = [];
+{
+	const top = blur(Hc, 2), far = Math.round(60 / G);
+	for (let j = far; j < N - far; j++) for (let i = far; i < N - far; i++) {
+		const k = j * N + i; if (sd[k] > 0 || Hc[k] < 24) continue; let peak = true;
+		for (let v = -far; v <= far && peak; v += 3) for (let u = -far; u <= far; u += 3) if (top[k + v * N + u] > top[k] + 0.02) { peak = false; break; }
+		if (peak && balds.every((q) => Math.hypot(q[0] - at(i), q[1] - at(j)) > 70)) balds.push([at(i), at(j), range(20, 30)]);
+	}
+	for (const [x, z, r] of balds) for (let j = ci(z - 60); j <= ci(z + 60); j++) for (let i = ci(x - 60); i <= ci(x + 60); i++) { const k = j * N + i; sd[k] = Math.max(sd[k], r - Math.hypot(at(i) - x, at(j) - z) + 6 * noise(at(i), at(j), 22, 63)); }
+}
 // glades: round clearings deep in the woods, one in three around a single old tree
 const glades = [];
 for (const k of shuffled([...sd.keys()].filter((q) => sd[q] < -26 && !clr[q]))) { const x = at(k % N), z = at(Math.floor(k / N)); if (glades.every((g) => Math.hypot(g[0] - x, g[1] - z) > 92)) glades.push([x, z, range(9, 17)]); if (glades.length >= 90) break; }
@@ -187,7 +209,7 @@ function room(x, z, r, close) { const a = Math.floor(x / 10) + 2048, b = Math.fl
 const cellOK = (k, steep, near) => !(near ? tight[k] || Hc[k] < 1.0 : site(k)) && slope[k] < steep && Hc[k] < 176;
 /** Plants one tree of height h (m) unless something is in the way. close: how far crowns keep apart, 1 = they just touch. */
 function plant(x, z, sp, h, close, why, near = false) {
-	const k = cell(x, z), s = h / tall(sp), r = crown(sp) * s; if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 8 || !cellOK(k, KIT[sp].conifer ? 0.95 : 0.74, near) || (!near && roadside(k)) || tileOf(x, z) === HOME || !room(x, z, r, close)) return false;
+	const k = cell(x, z), s = h / tall(sp), r = crown(sp) * s; if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 8 || !cellOK(k, KIT[sp].evergreen ? 1.35 : 0.8, near) || (!near && roadside(k)) || tileOf(x, z) === HOME || !room(x, z, r, close)) return false;
 	stand(x, z, r); add.push({ x, z, sp, s, why }); return true;
 }
 for (const q of trees) if (stays(q)) stand(q.x, q.z, crown(q.id.slice(6)in KIT ? q.id.slice(6) : 'broad1') * q.s);
@@ -244,7 +266,9 @@ for (const q of trees) if (!stays(q) && bare(cell(q.x, q.z))) stand(q.x, q.z, cr
 for (const [round, chance, close, lo, hi] of [[0, 0.10, 0.86, 0.95, 1.2], [1, 1, 0.66, 0.25, 0.85], [2, 1, 0.66, -0.1, 0.5]]) for (const k of order) {
 	if (rnd() > chance || (round === 0 && sd[k] > -14)) continue;
 	const x = at(k % N) + range(-2, 2), z = at(Math.floor(k / N)) + range(-2, 2), L = LANDS[landOf(x, z)]; let sp = species(x, z, L); if (cliff(k) && !KIT[sp].conifer && rnd() < 0.7) sp = 'stonepine'; if (Hc[k] > 105 && !KIT[sp].conifer && sp !== 'birch') sp = 'pine2';
-	const deep = ss(0, 34, -sd[k]), up = 1 - 0.4 * ss(110, 172, Hc[k]); plant(x, z, sp, grown(sp, lo + (hi - lo) * rnd(), L) * lerp(0.72, 1, deep) * up, close, 'wood');
+	if (slope[k] > 0.62 && !KIT[sp].evergreen && !(sp === 'birch' && slope[k] < 0.8)) sp = Hc[k] > 60 ? 'pine2' : 'pine3';
+	if (slope[k] > 0.95 && rnd() < 0.4) continue;
+	const deep = ss(0, 34, -sd[k]), up = (1 - 0.4 * ss(110, 172, Hc[k])) * (1 - 0.22 * ss(0.7, 1.3, slope[k])); plant(x, z, sp, grown(sp, lo + (hi - lo) * rnd(), L) * lerp(0.72, 1, deep) * up, close, 'wood');
 }
 for (const k of order) if (rnd() < 0.30 && noise(at(k % N), at(Math.floor(k / N)), 40, 23) > 0.1) { const x = at(k % N) + range(-2, 2), z = at(Math.floor(k / N)) + range(-2, 2), L = LANDS[landOf(x, z)], sp = L.rim[Math.floor(rnd() * L.rim.length)]; plant(x, z, sp, grown(sp, 0, L) * range(0.42, 0.62), 0.55, 'sapling'); }
 
@@ -306,7 +330,7 @@ const tally = (l, f) => { const m = {}; for (const q of l) m[f(q)] = (m[f(q)] ||
 console.log(`trees ${trees.length} -> ${all.length} (kept ${left.length}, planted ${add.length}); shrubs ${baked.length - trees.length} -> ${baked.filter((q) => !q.tree && !goes(goBush, q)).length + shrubs.length}`);
 console.log('by reason:', tally(add, (q) => q.why)); console.log('species now:', tally(all, (q) => q.sp));
 const area = (f) => { let c = 0; for (let k = 0; k < N * N; k++) if (land(k) && f(k)) c++; return (c * G * G / 1e4).toFixed(0); };
-console.log(`woods ${area(isWood)} -> ${area((k) => sd[k] < 0)} ha; glades ${glades.length}, groves ${groves.length} (${groves.map((g) => g[2]).sort((a, b) => a - b)[groves.length >> 1]} trees in the middle one), single trees ${lone.length}, lines ${lines.length}, orchards ${orchards.length}; rocks among trees ${rocks.length}`);
+console.log(`woods ${area(isWood)} -> ${area((k) => sd[k] < 0)} ha; glades ${glades.length}, groves ${groves.length} (${groves.map((g) => g[2]).sort((a, b) => a - b)[groves.length >> 1]} trees in the middle one), balds ${balds.length}, single trees ${lone.length}, lines ${lines.length}, orchards ${orchards.length}; rocks among trees ${rocks.length}`);
 console.log(`woods.bin ${(fs.statSync(OUT + 'woods.bin').size / 1024).toFixed(0)} kB, woods.json ${(fs.statSync(OUT + 'woods.json').size / 1024).toFixed(0)} kB`);
 if (arg('preview')) {
 	const S = 2, M = 2 * HALF / S, im = Buffer.alloc(M * M * 3), col = { pine: [22, 66, 62], birch: [170, 196, 84], ginkgo: [236, 176, 32], maple: [206, 84, 30], cherry: [244, 170, 190], hawthorn: [230, 220, 214], apple: [150, 190, 80], willow: [150, 176, 92], poplar: [96, 140, 58], stonepine: [44, 96, 62], beech: [66, 120, 44], oak: [44, 88, 34], broad: [70, 128, 48] };

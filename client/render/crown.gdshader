@@ -31,6 +31,7 @@ uniform vec3 twig_col = vec3(0.10, 0.075, 0.05);   // where the atlas' tint mask
 uniform vec3 bark_col = vec3(0.12, 0.08, 0.05);
 uniform vec3 fruit_col = vec3(0.55, 0.03, 0.02);
 uniform float blossom = 0.0;              // 1: petals (paler, brighter, less hue shift)
+uniform float leafy = 0.0;                // the share of a blossoming crown's cards that are young leaves
 uniform float shut = 1.25;                // how fast the sun dies inside the crown (per mean radius)
 uniform vec2 cut = vec2(0.10, 0.32);      // alpha scissor and edge: their sum is the atlas' cut-off; the first below it lets
                                           // MSAA soften a leaf's edge, (0.42, 0) without MSAA
@@ -136,7 +137,7 @@ void vertex() {
 		v_data = vec3(CUSTOM0.xy, number);
 
 		wp += botanical_sway(org, at.y, sc);
-		vec3 tint = COLOR.rgb;
+		vec3 tint = number < leafy ? vec3(0.235, 0.420, 0.090) : COLOR.rgb;
 		// neighbours differ by a breath: the big drift comes with the instance's tint (tree_kit.leaf)
 		float th = hash2(org.xz + 3.7);
 		float turn = (th - 0.5) * 0.10 + (number - 0.5) * 0.10, ct = cos(turn), st = sin(turn);
@@ -161,10 +162,11 @@ void fragment() {
 	} else {
 		// one ramp for the whole crown: cool and deep where little sky reaches, yellow-green where it is open
 		float p = clamp(sky * 0.62 + h * 0.36 + (tx.r - 0.58) * 0.42, 0.0, 1.0);
-		float turned = clamp((v_tint.r - v_tint.g * 0.85) / max(v_tint.r, 0.02) * 2.2, 0.0, 1.0) * (1.0 - blossom);   // gold and red leaves
+		float petal = blossom * step(leafy, v_data.z);
+		float turned = clamp((v_tint.r - v_tint.g * 0.85) / max(v_tint.r, 0.02) * 2.2, 0.0, 1.0) * (1.0 - petal);   // gold and red leaves
 		float gold = smoothstep(0.42, 0.62, v_tint.g / max(v_tint.r, 0.02));   // a yellow crown deepens to amber, a red one to wine
-		vec3 cool = mix(mix(season_kind == 1 ? vec3(0.50, 0.86, 1.10) : vec3(0.44, 0.84, 1.90), mix(vec3(0.86, 0.58, 0.90), vec3(0.80, 0.64, 0.80), gold), turned), vec3(0.84, 0.80, 1.06), blossom);
-		vec3 warm = mix(mix(vec3(1.14, 1.08, 0.78), mix(vec3(1.14, 1.20, 0.86), vec3(1.08, 1.16, 0.80), gold), turned), vec3(1.05, 1.03, 0.98), blossom);
+		vec3 cool = mix(mix(season_kind == 1 ? vec3(0.50, 0.86, 1.10) : vec3(0.44, 0.84, 1.90), mix(vec3(0.86, 0.58, 0.90), vec3(0.86, 0.73, 0.76), gold), turned), vec3(0.90, 0.83, 0.98), petal);
+		vec3 warm = mix(mix(vec3(1.14, 1.08, 0.78), mix(vec3(1.14, 1.20, 0.86), vec3(1.08, 1.16, 0.80), gold), turned), vec3(1.06, 1.04, 0.97), petal);
 		c = mix(twig_col, v_tint, tx.g) * mix(cool, warm, smoothstep(0.16, 0.92, p));
 		c *= (0.52 + 0.80 * tx.r) * (0.93 + 0.14 * tx.b);
 	}

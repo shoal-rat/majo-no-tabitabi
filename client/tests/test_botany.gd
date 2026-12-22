@@ -136,6 +136,9 @@ func _catalogue(t, w) -> void:
 		var kind := str(row.def.kind) if row.get("def") is Dictionary else ""
 		if not site and not overlay and not kind in ["tree", "plant"] and not id in ["flora_stump", "flora_log1", "flora_logMoss", "flora_fallen1"]:
 			continue
+		if row.parts.is_empty():   # a species the bake never had: only the grove draws it (world/woods.gd)
+			t.ok(load("res://systems/world/tree_kit.gd").has(id.trim_prefix("flora_")), id + " has a body in the tree kit")
+			continue
 		var name := "site_" + id.get_slice("_", 2) if site else id.trim_prefix("flora_").trim_suffix("_detail")
 		var owner_count := 0
 		var required := 0 if overlay or (site and not row.parts[0].card) else 1

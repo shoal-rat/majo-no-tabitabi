@@ -22,8 +22,8 @@ const LEAF := {"broad1": Vector3(0.165, 0.385, 0.060), "broad2": Vector3(0.125, 
 	"oak": Vector3(0.135, 0.310, 0.050), "apple": Vector3(0.180, 0.385, 0.070), "birch": Vector3(0.265, 0.455, 0.085),
 	"willow1": Vector3(0.260, 0.440, 0.110), "willow2": Vector3(0.260, 0.440, 0.110), "poplar": Vector3(0.235, 0.420, 0.100),
 	"pine1": Vector3(0.078, 0.205, 0.092), "pine2": Vector3(0.066, 0.182, 0.104), "pine3": Vector3(0.118, 0.262, 0.088), "stonepine": Vector3(0.105, 0.265, 0.090),
-	"ginkgo1": Vector3(0.640, 0.430, 0.012), "ginkgo2": Vector3(0.640, 0.430, 0.012),
-	"bush1": Vector3(0.118, 0.300, 0.056), "bush3": Vector3(0.145, 0.335, 0.060), "bushBerry": Vector3(0.112, 0.285, 0.062), "hedge": Vector3(0.108, 0.285, 0.050), "gorse": Vector3(0.150, 0.270, 0.050), "cherry": Vector3(0.860, 0.470, 0.560), "hawthorn": Vector3(0.800, 0.720, 0.700)}
+	"ginkgo1": Vector3(0.700, 0.490, 0.014), "ginkgo2": Vector3(0.700, 0.490, 0.014),
+	"bush1": Vector3(0.118, 0.300, 0.056), "bush3": Vector3(0.145, 0.335, 0.060), "bushBerry": Vector3(0.112, 0.285, 0.062), "hedge": Vector3(0.108, 0.285, 0.050), "gorse": Vector3(0.150, 0.270, 0.050), "cherry": Vector3(0.860, 0.470, 0.560), "hawthorn": Vector3(1.180, 1.090, 0.940)}
 const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a tint of its own
 
 static var _species := {}
@@ -201,6 +201,7 @@ static func crown(species: String, tier: int, look: Script, season: int, hue: fl
 	m.set_shader_parameter("blossom", 1.0 if BLOSSOM.has(species) else 0.0)
 	if BLOSSOM.has(species):
 		m.set_shader_parameter("twig_col", Vector3(0.17, 0.26, 0.09))
+		m.set_shader_parameter("leafy", 0.30 if species == "hawthorn" else 0.0)
 	if FRUIT.has(species):
 		m.set_shader_parameter("fruit_col", _lin(FRUIT[species]))
 	m.set_shader_parameter("season_kind", season)

@@ -101,8 +101,11 @@ func next(world) -> void:
 		var buf := data.get_buffer(int(batch.count) * STRIDE * 4).to_float32_array()
 		buf = world.fix_block(key, str(batch.proto), buf, STRIDE)
 		var c: Dictionary = proto.crown
-		var cy: float = -c.cy if def.far == "cone" else c.cy
 		var species := TreeKit.species_of(proto.id)
+		if TreeKit.has(species):   # the crown the near passes draw
+			var body := TreeKit.row(species)
+			c = {"rx": body.R[0], "ry": body.R[1], "rz": body.R[2], "cy": body.C[1]}
+		var cy: float = -c.cy if def.far == "cone" else c.cy
 		for i in range(0, buf.size(), STRIDE):
 			var tint := TreeKit.leaf(species, buf[i + 3], buf[i + 11], Vector3(buf[i + 12], buf[i + 13], buf[i + 14]))
 			buf[i + 12] = tint.x

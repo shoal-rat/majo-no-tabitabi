@@ -118,7 +118,7 @@ func grow(W, key: String, proto: String, buf: PackedFloat32Array, ids: PackedInt
 	var rows := _rows(W, key, proto)
 	var base := _plants_at + int(_chunks[key][proto][0]) * 8
 	var tree := not BUSH.has(proto)
-	var sink := 0.11 if tree else 0.04
+	var trunk := float(W._protos[proto].def.trunkR) if tree else 0.0
 	for i in rows.size():
 		var p := rows[i]
 		if is_nan(p.z):
@@ -130,10 +130,16 @@ func grow(W, key: String, proto: String, buf: PackedFloat32Array, ids: PackedInt
 		# a stem leans by a degree or two, never enough to leave its collider
 		var lx := (fposmod(hue * 7.0, 1.0) - 0.5) * 0.05 * p.y if tree else 0.0
 		var lz := (fposmod(hue * 13.0, 1.0) - 0.5) * 0.05 * p.y if tree else 0.0
-		buf.append_array(PackedFloat32Array([c, lx, s, p.x, 0.0, p.y, 0.0, W.height_at(p.x, p.z) - sink, -s, lz, c, p.z,
+		buf.append_array(PackedFloat32Array([c, lx, s, p.x, 0.0, p.y, 0.0, _foot(W, p, trunk) if tree else W.height_at(p.x, p.z) - 0.04, -s, lz, c, p.z,
 			0.14 + 0.16 * hue, 0.34 + 0.12 * hue, 0.10, 0.0, 1.0, 1.0, 1.0, 0.0]))
 		if tree:
 			ids.append(OWN + i)
+
+
+## Where a stem starts: the ground at its middle less what the slope falls away under its lower side.
+static func _foot(W, p: Vector3, trunk: float) -> float:
+	var n: Vector3 = W.ground_normal(p.x, p.z)
+	return W.height_at(p.x, p.z) - 0.11 - clampf(sqrt(maxf(0.0, 1.0 - n.y * n.y)) / maxf(n.y, 0.4) - 0.25, 0.0, 1.4) * trunk * p.y * 1.3
 
 
 func cylinders(W, key: String, out: Array) -> void:
@@ -143,14 +149,15 @@ func cylinders(W, key: String, out: Array) -> void:
 		var pr: Dictionary = W._protos[proto]
 		for p in _rows(W, key, proto):
 			if not is_nan(p.z):
-				var y: float = W.height_at(p.x, p.z) - 0.11
+				var y := _foot(W, p, float(pr.def.trunkR))
 				out.append([p.x, y - 1.0, y + float(pr.height) * p.y, p.z, float(pr.def.trunkR) * p.y, W._flora_tag, 0])
 
 
 static func proto_row(species: String) -> Dictionary:
 	var body := TreeKit.row(species)
 	return {"id": "flora_" + species, "parts": [], "kind": "flora", "key": species, "height": body.height,
-		"def": {"kind": "tree", "far": "blob", "flex": 0.04, "dist": 150, "trunkR": body.trunkR}, "crown": {},
+		"def": {"kind": "tree", "far": "blob", "flex": 0.04, "dist": 150, "trunkR": body.trunkR},
+		"crown": {"rx": body.R[0], "ry": body.R[1], "rz": body.R[2], "cy": body.C[1]},
 		"box": {"min": [body.C[0] - body.R[0], 0.0, body.C[2] - body.R[2]], "max": [body.C[0] + body.R[0], body.height, body.C[2] + body.R[2]]}}
 
 

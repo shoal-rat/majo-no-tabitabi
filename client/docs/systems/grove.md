@@ -1,5 +1,7 @@
 # Trees and shrubs (the grove)
 
+Where each tree stands is the plan of [woods.md](woods.md); this page is about its body, its light and its cost.
+
 Every tree and shrub of the streamed world has one body per species and is drawn by one place. The bake still decides
 where a tree stands, how tall it is and which way it leans. The kit gives it a trunk, limbs and a crown, and the grove
 puts the trees in view on screen. Nothing here comes from outside: meshes, leaves and bark are written by three
@@ -30,8 +32,9 @@ shadow map is read where the sun ray leaves the crown: a wall, a hill or another
 speckle it. Leaves drift in hue leaf by leaf (atlas blue), tree by tree and over the land (`TreeKit.leaf`), a fifth of
 the bake's random tint is kept.
 
-The habits are in `gen-trees.mjs`: `round`, `flat`, `ancient`, `spire` (ginkgo), `weep` (birch), `column`, `tiers`
-(spruce, fir), `clouds` (Scots and stone pine), `curtain` (willow) and the shrubs. Sizes are metres before the
+The habits are in `gen-trees.mjs`: `round` (linden), `vase` (elm), `spread` (oak, plane, cherry), `layers` (beech),
+`column` (hornbeam, poplar), `tiers` (ginkgo), `weep` (birch), `clouds` (Scots pine), `umbrella` (stone pine),
+`fountain` (willow), boughs in whorls (spruce, fir) and the shrubs' `dome` and `cushion`. Sizes are metres before the
 instance's scale. A kit mesh is as tall as the bake's was, because felling and the colliders use that height.
 
 ## Level of detail
