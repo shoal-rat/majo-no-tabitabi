@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless test runner: `tools/test.sh [--only=name] [--file-timeout=seconds]`. Runs every res://tests/test_*.gd. A test
+## Headless test runner: `tools/test.sh [--only=name] [--shard=i/n] [--file-timeout=seconds]`. Runs every res://tests/test_*.gd. A test
 ## file extends RefCounted and has `func run(t) -> void` (sync or async); `t` is this runner (t.ok / t.eq / t.fail /
 ## t.frames). Tests that need the game call `await t.boot()` first, which loads the main scene and waits for G.booted.
 ## A file that does not load (parse error) counts as a failure; a file still running after --file-timeout (default
@@ -17,9 +17,15 @@ func _initialize() -> void:
 func _run() -> void:
 	var only := ""
 	var limit := 900.0
+	var shard := 0
+	var shards := 1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.substr(7)
+		elif a.begins_with("--shard="):   # i/n: this process takes every n-th file (tools/test_shards.sh runs n at once)
+			var part := a.substr(8).split("/")
+			shard = int(part[0])
+			shards = maxi(1, int(part[1])) if part.size() > 1 else 1
 		elif a.begins_with("--file-timeout="):
 			limit = float(a.substr(15))
 	var files: Array[String] = []
@@ -28,6 +34,12 @@ func _run() -> void:
 		if f.begins_with("test_") and f.ends_with(".gd") and (only == "" or f.find(only) >= 0):
 			files.append(f)
 	files.sort()
+	if shards > 1:
+		var mine: Array[String] = []
+		for i in files.size():
+			if i % shards == shard:
+				mine.append(files[i])
+		files = mine
 	for f in files:
 		_current = f
 		var before := failures
