@@ -7,9 +7,9 @@ extends "res://tools/audit/sweep/probe.gd"
 ##   "parade": {"at": [x, z], "species": ["oak", …] (default: all), "gap": 11, "row": 5, "back": 20, "hour": 10}  the kit's trees in rows,
 ##   "globals": {global shader uniform: value}, "expr": "GDScript expression, inputs G and R", "fast": true (short waits), "quit": true}
 ## Rows are those of tools/audit/sweep/probe.gd (cam, look, rel, hour, weather, fov, her, npc …); frames go to
-## .tmp/sweep/img/<prefix><name>.png. It leaves by itself after 7 idle minutes.
+## .tmp/sweep/img/<prefix><name>.png. It leaves by itself after 3 idle minutes.
 
-const IDLE_S := 420.0
+const IDLE_S := 180.0
 var _dir := ""
 
 

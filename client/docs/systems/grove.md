@@ -71,7 +71,7 @@ their leaves with the season map, down to the bare twigs in the atlas.
 ## Seeing a change
 
 ```sh
-# start (about 40 s the first time), then every order takes seconds; it leaves after 7 idle minutes
+# start (about 40 s the first time), then every order takes seconds; it leaves after 3 idle minutes
 tools/look/studio.sh t do '{"kit":true,"parade":{"at":[1246,-600],"species":["oak","birch"],"gap":9,"row":6,"back":21,"hour":10},"prefix":"p_","fast":true}' 150
 # the streamed world from given eyes (rows as in tools/audit/sweep/probe.gd)
 tools/look/studio.sh t do '{"reload":["res://render/crown.gdshader"],"rows":"res://<file>.json","views":["woods"],"prefix":"g_","fast":true}' 150
