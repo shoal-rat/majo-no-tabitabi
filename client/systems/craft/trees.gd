@@ -24,6 +24,7 @@ const FALL_TO := 1.42             # rad: the angle the web's scripted fall ended
 const SETTLE := 0.4               # s the trunk bounces and settles after its crown strikes, before it is logs
 const LAYER_PART := 16
 const TreeKit := preload("res://systems/world/tree_kit.gd")
+const Woods := preload("res://systems/world/woods.gd")
 
 var C
 var W
@@ -49,6 +50,8 @@ func _init(c) -> void:
 		var ids := {}
 		for row in pj.get("protos", []):
 			ids[str(row.id)] = row
+		for species: String in Woods.NEW:
+			ids["flora_" + species] = Woods.proto_row(species)
 		for id in ids:
 			var row: Dictionary = ids[id]
 			var d = row.get("def")

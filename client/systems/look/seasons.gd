@@ -223,16 +223,15 @@ func _zone_from_places() -> Dictionary:
 	return {"x": c.x, "z": c.y, "r": far + float(ZONE.margin), "fade": float(ZONE.fade), "ragged": float(ZONE.ragged)}
 
 
-## Fallen leaves (g): every broadleaf tree in the map (instances.json blocks of flora trees drawn as blobs far off, and
-## the instanced site trees' crowns) drops them round its crown.
+## Fallen leaves (g): every broadleaf tree in the map (the world's instance blocks of flora trees drawn as blobs far
+## off, and the instanced site trees' crowns) drops them round its crown.
 func _splat_litter() -> void:
-	var protos = _json("res://assets/world/protos.json")
-	var inst = _json("res://assets/world/instances.json")
-	if not (protos is Dictionary) or not (inst is Dictionary):
+	var W = G.sys("world")
+	if W == null or not W.has_method("fix_block"):
 		return
 	var crown_r := {}   # proto id -> crown radius (m, unscaled)
-	for row in protos.get("protos", []):
-		var id := str(row.get("id", ""))
+	for id: String in W._protos:
+		var row: Dictionary = W._protos[id]
 		var def = row.get("def")
 		if str(row.get("kind", "")) == "flora" and def is Dictionary and str(def.get("kind", "")) == "tree" \
 				and str(def.get("far", "")) == "blob":
@@ -244,7 +243,7 @@ func _splat_litter() -> void:
 			crown_r[id] = 1.8
 	var x1 := _x0 + _n * TEXEL
 	var z1 := _z0 + _n * TEXEL
-	for c in inst.get("chunks", []):
+	for c: Dictionary in W._inst.values():
 		var cx0 := -2560.0 + int(c.i) * 256.0
 		var cz0 := -2560.0 + int(c.j) * 256.0
 		if cx0 > x1 or cx0 + 256.0 < _x0 or cz0 > z1 or cz0 + 256.0 < _z0:
@@ -258,9 +257,9 @@ func _splat_litter() -> void:
 				continue
 			var stride := int(b.stride)
 			var f := bytes.slice(int(b.offset), int(b.offset) + int(b.count) * stride * 4).to_float32_array()
-			for k in int(b.count):
-				var o := k * stride
-				var s := Vector3(f[o], f[o + 4], f[o + 8]).length()
+			f = W.fix_block(str(c.key), pid, f, stride)
+			for o in range(0, f.size(), stride):
+				var s := Vector3(f[o + 1], f[o + 5], f[o + 9]).length()
 				_litter_disc(f[o + 3], f[o + 11], float(crown_r[pid]) * s * 1.5 + 1.0)
 
 

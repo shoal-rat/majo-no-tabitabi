@@ -208,10 +208,10 @@ func run(t) -> void:
 		var l0 := im.duplicate()
 		l0.clear_mipmaps()
 		t.ok(l0.get_data() == a0.get_data(), "its level 0 is the bake's atlas (regenerate: node tools/look/gen-flora-mips.mjs)")
-	# the forest floor under the crowns (bake woodland mask, web scorch alpha): the terrain and the grass read it
+	# the forest floor under the crowns (world/woods.gd: it follows the trees, at the plan's 4 m): the terrain and the grass read it
 	if FileAccess.file_exists("res://assets/world/world.json"):
 		var wt := Look.woodland()
-		t.ok(wt != null and wt.get_width() == 2560, "the bake's woodland mask loads (2560²)")
+		t.ok(wt != null and wt.get_width() == 1280, "the plan's forest floor loads (1280²)")
 		var tm := Look.terrain_material(null, Vector4(-2560, -2560, 5120, 5120))
 		t.ok(bool(tm.get_shader_parameter("has_wood")) and tm.get_shader_parameter("wood_tex") == wt, "the terrain lays the forest floor")
 	var broom := PlayerProps.broom()

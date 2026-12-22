@@ -1900,8 +1900,8 @@ static func terrain_material(field: Texture2D, rect: Vector4) -> ShaderMaterial:
 	return m
 
 
-## The forest floor under established crowns (bake terrain/woodland_r8.bin, the web's scorch alpha; same grid as the
-## data texture): the terrain lays humus there, the grass grows thin and dark. Loaded once; null without the bake.
+## The forest floor under the crowns (world/woods.gd; the bake's terrain/woodland_r8.bin without a plan): the terrain
+## lays humus there, the grass grows thin and dark. Loaded once; null without the bake.
 static var _wood: Texture2D
 static var _wood_tried := false
 
@@ -1909,6 +1909,10 @@ static var _wood_tried := false
 static func woodland() -> Texture2D:
 	if not _wood_tried:
 		_wood_tried = true
+		var plan: Image = null if G.params.has("no-map") else preload("res://systems/world/woods.gd").floor_image()
+		if plan:
+			_wood = ImageTexture.create_from_image(plan)
+			return _wood
 		var w = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/world.json")) if FileAccess.file_exists("res://assets/world/world.json") else null
 		var wd: Dictionary = w.get("terrain", {}).get("woodland", {}) if w is Dictionary else {}
 		var path := "res://assets/world/" + str(wd.get("file", ""))

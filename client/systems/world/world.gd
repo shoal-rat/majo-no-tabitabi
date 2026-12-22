@@ -173,6 +173,8 @@ var _guard: Array = []           # [x, z, r]: discs magic never reshapes (web gr
 var _story := PackedVector2Array() # the web JOURNEY_ANCHORS (protectionAt)
 var _fix: Dictionary = {}        # chunk key -> [fix rows] (data/world_fixes.json "instances": drop / move one instance)
 var trunks := preload("res://systems/world/trunk_layout.gd").new()
+const Woods := preload("res://systems/world/woods.gd")
+var woods := Woods.new()
 var _fix_zones: Array = []       # data/world_fixes.json "grass_clear": paved ground the bake's clearings miss
 var _fit: Dictionary = {}        # proto -> "x" | "z": long props pitched to the ground along that axis (world_fixes "fit")
 var _flora_tag := -1             # colliders.json tag index of the trees' trunk cylinders
@@ -368,6 +370,7 @@ func _load_terrain(opening: bool) -> void:
 			_mp.apply_heights(_h, _n, [_patch, _pi0, _pj0, _pnx, _pnz])
 			districts.grade(_mp, _h, _n)
 			districts.setup(self)
+		woods.load_data()
 	if opening:
 		await _progress(0.18, "structures")
 	_terrain_mat = ShaderMaterial.new()
@@ -394,9 +397,13 @@ func _load_terrain(opening: bool) -> void:
 		_terrain_mat.set_shader_parameter("noise_tex", _ground_noise)
 	var wd: Dictionary = t.get("woodland", {})
 	if not wd.is_empty() and FileAccess.file_exists(DIR + str(wd.file)):
-		var img := Image.create_from_data(int(wd.n), int(wd.n), false, Image.FORMAT_R8, FileAccess.get_file_as_bytes(DIR + str(wd.file)))
-		understory.index_map(img, true)
+		var img := Woods.floor_image() if woods.ok else null
+		if img == null:
+			img = Image.create_from_data(int(wd.n), int(wd.n), false, Image.FORMAT_R8, FileAccess.get_file_as_bytes(DIR + str(wd.file)))
 		_terrain_mat.set_shader_parameter("wood_tex", ImageTexture.create_from_image(img))
+		if img.get_width() != int(wd.n):
+			img.resize(int(wd.n), int(wd.n), Image.INTERPOLATE_BILINEAR)
+		understory.index_map(img, true)
 		_terrain_mat.set_shader_parameter("has_wood", true)
 	var mt: Dictionary = _json("anchors.json", {}).get("mountain", {})
 	if not mt.is_empty():
@@ -456,6 +463,8 @@ func _load_tables() -> void:
 	_lake_variants()
 	for row in _json("protos.json", {}).get("protos", []):
 		_protos[row.id] = row
+	if woods.ok:
+		woods.enlist(_protos, [_inst, _fl_inst])
 	_load_fixes()
 	var m: Dictionary = _json("materials.json", {})
 	_mat_rows = m.get("materials", [])
@@ -655,16 +664,19 @@ func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int,
 		ids := PackedInt32Array()) -> PackedFloat32Array:
 	var patch: bool = _mp != null and _mp.touches(key)
 	var garden := key == "18_10" and stride == 20 and trim.GARDEN.has(proto)
-	if not (patch or garden or trunks.has(key) or _fix.has(key) or _fit.has(proto)):
-		return buf
 	var pid := proto.trim_suffix("_detail")
 	var tree := _is_tree(pid)
+	var planned := woods.ok and (tree or Woods.BUSH.has(pid))
+	if not (patch or garden or planned or trunks.has(key) or _fix.has(key) or _fit.has(proto)):
+		return buf
 	var count := buf.size() / stride
 	if tree:
 		ids.resize(count)
 		for i in count:
 			ids[i] = i
 	var out := buf
+	if planned:
+		out = woods.thin(pid, out, stride, ids)
 	if patch:
 		out = _mp.ground_block(out, stride, self, proto.begins_with("flora_"), ids)
 	if tree and trunks.has(key):
@@ -674,9 +686,11 @@ func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int,
 		if tree:
 			for i in trim.GARDEN[proto].size():
 				ids.append(count + i)
+	if planned and stride == 20 and woods.has(key, proto):
+		woods.grow(self, key, proto, out, ids)
 	if tree:
-		if not garden and ids.size() == count:
-			ids.clear()
+		if ids.size() == count and (count == 0 or ids[-1] == count - 1):
+			ids.clear()   # nothing went, nothing came: a row is its own index
 		return out
 	if _fit.has(proto):
 		out = _fit_block(proto, out, stride)
@@ -781,11 +795,13 @@ func _fit_block(proto: String, buf: PackedFloat32Array, stride: int) -> PackedFl
 func placed_cylinders(key: String, raw: Array) -> Array:
 	var patch: bool = _mp != null and _mp.touches(key)
 	var garden := key == "18_10"
-	if not (patch or garden or trunks.has(key)):
+	if not (patch or garden or woods.ok or trunks.has(key)):
 		return raw
 	var out := []
 	for c in raw:
 		if _flora_tag >= 0 and c.size() > 5 and int(c[5]) == _flora_tag:
+			if woods.ok and (c.size() < 7 or int(c[6]) == 0) and woods.goes(c[0], c[3]):
+				continue
 			if patch:
 				c = _mp.ground_cyl(c, self)
 			if not c.is_empty() and trunks.has(key) and (c.size() < 7 or int(c[6]) == 0):
@@ -801,6 +817,8 @@ func placed_cylinders(key: String, raw: Array) -> Array:
 			for p in trim.GARDEN[pid]:
 				var y := height_at(p[0], p[1]) - 0.11
 				out.append([p[0], y - 1.0, y + pr.height * p[2], p[1], pr.def.trunkR * p[2], _flora_tag, 0])
+	if woods.ok:
+		woods.cylinders(self, key, out)
 	return out
 
 
