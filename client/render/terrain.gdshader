@@ -268,6 +268,7 @@ void fragment() {
 	vec4 f = vec4(v_wp.y, 99.0, 99.0, 0.0);
 	if (has_field) f = texture(field, (xz - field_rect.xy) / field_rect.zw);
 	float h = v_wp.y - sea_level;
+	float on_ground = has_field ? 1.0 - smoothstep(1.5, 4.0, abs(f.r - v_wp.y)) : 1.0;   // 0: a landform's mesh
 	float slope = 1.0 - v_wn.y;
 	// r21: a landform's talus (map_tint.w, the Frostwatch): pale scree from ~28 deg, in tongues the grass runs up between
 	float scr = 0.0;
@@ -557,11 +558,12 @@ void fragment() {
 		bool top = aw.y > 0.5, side = wxz > 0.5;
 		vec2 q = top ? v_wp.xz : side ? v_wp.zy : v_wp.xy;
 		vec2 qx = top ? wdx.xz : side ? wdx.zy : wdx.xy, qy = top ? wdy.xz : side ? wdy.zy : wdy.xy;
-		// its noises: zones (45 m), patches (9 m along, 7 m up), streaks (9 m across, 70 m down)
+		// its noises: zones (45 m), patches (9 m along, 7 m up), streaks (26 m across, 170 m down)
 		vec4 zA = textureGrad(ground_noise, q / 45.0, qx / 45.0, qy / 45.0);
-		vec2 sB = 1.0 / vec2(9.0, 7.0), sS = 1.0 / vec2(9.0, 70.0);
+		vec2 sB = 1.0 / vec2(9.0, 7.0), sS = 1.0 / vec2(26.0, 170.0);
 		vec4 zB = textureGrad(look_noise, q * sB, qx * sB, qy * sB);
 		vec4 zS = textureGrad(ground_noise, q * sS, qx * sS, qy * sS);
+		float zf = dot(zB, vec4(0.42, 0.28, 0.18, 0.12));   // the patches with ragged edges
 		// (bent a little by the zones, its edges chipped by the patches)
 		MvRock fr = mv_rock(q + (zA.gb - 0.5) * vec2(1.1, 0.8) + (zB.rg - 0.5) * 0.5, qx, qy, aa, big);
 		fr.tilt *= rough;
@@ -573,7 +575,7 @@ void fragment() {
 		float bh = tr_h21(vec2(bid, 3.1) * 13.7), bh0 = tr_h21(vec2(bid - 1.0, 3.1) * 13.7), bh1 = tr_h21(vec2(bid + 1.0, 3.1) * 13.7);
 		float bed = mix(bh, bh1, smoothstep(0.93, 1.0, fs));
 		float runs = smoothstep(0.42, 0.6, zA.g) * steep * (1.0 - talus) * (1.0 - smoothstep(0.5, 1.6, aa / big));
-		float led = smoothstep(0.86, 0.95, fs) * (1.0 - smoothstep(0.98, 1.0, fs)) * smoothstep(0.55, 0.75, bh) * runs;
+		float led = smoothstep(0.8, 0.88, fs) * (1.0 - smoothstep(0.98, 1.0, fs)) * smoothstep(0.55, 0.75, bh) * runs;
 		float foot = (1.0 - smoothstep(0.0, 0.16, fs)) * smoothstep(0.55, 0.75, bh0) * runs;
 		// colour: light hard beds over darker soft ones, warm and cool zones, each facet a tone of its own
 		float value = 0.2 + 0.8 * smoothstep(0.2, 0.8, 0.4 * zA.r + 0.6 * mix(bed, 0.5, 1.0 - steep));
@@ -582,7 +584,7 @@ void fragment() {
 		vec3 stone_c = mix(lr.rgb * lr.rgb, mv_linear_input(rock_col), own);
 		vec3 rc = mix(stone_c * vec3(0.44, 0.48, 0.52), stone_c, value) * vec3(1.3, 1.27, 1.18);
 		rc *= mix(vec3(1.05, 1.0, 0.92), vec3(0.96, 0.995, 1.04), smoothstep(0.36, 0.64, zA.b));
-		float streak = smoothstep(0.55, 0.78, zS.r) * steep * (0.18 + 0.3 * sty.x);
+		float streak = smoothstep(0.6, 0.74, zS.r) * smoothstep(0.42, 0.62, zA.a) * steep * (0.16 + 0.26 * sty.x);
 		rc *= tint * (1.0 + fr.tone) * (1.0 - streak) * (1.0 + 0.14 * led) * (1.0 - 0.34 * foot) * (1.0 - fr.joint * (0.5 + 0.5 * sty.z));
 		// weathered tops: what faces the sky and the landforms' crowns (v_col.g) bleach a little
 		float wtop = clamp(smoothstep(0.1, 0.42, v_wn.y) * 0.55 + (1.0 - v_col.g) * 0.8, 0.0, 1.0);
@@ -599,9 +601,9 @@ void fragment() {
 		}
 		// grass and moss on the ledges and on what lies flat, little above the tree line
 		float high = smoothstep(175.0, 235.0, v_wp.y + (zA.r - 0.5) * 50.0);
-		float green = max(led * smoothstep(0.4, 0.56, zA.b + 0.12 * sty.w), smoothstep(0.42, 0.62, v_wn.y + 0.35 * fr.tilt.y));
+		float green = max(led * smoothstep(0.4, 0.56, zA.b + 0.12 * sty.w), smoothstep(0.55, 0.7, v_wn.y + 0.35 * fr.tilt.y + 1.2 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));
 		green *= (1.0 - high) * (1.0 - outcrop * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus);
-		rc = mix(rc, mix(ROCK_MOSS * vec3(0.8, 0.7, 0.95) * (0.65 + 0.5 * zB.r), grass_c * 0.8, 0.5), green * 0.8);
+		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * v_wn.y) * (0.7 + 0.6 * zB.r), green * (0.55 + 0.3 * smoothstep(0.44, 0.56, zf)));
 		// the sea: dark wet rock up to an uneven tide line, weed below the water line
 		float wetb = (1.0 - smoothstep(1.4, 4.4, h - 1.6 * zB.b)) * smoothstep(-1.4, -0.3, h);
 		rc *= mix(vec3(1.0), vec3(0.42, 0.47, 0.5), wetb);
@@ -615,9 +617,9 @@ void fragment() {
 			wedge = max(wedge, smoothstep(map_wet[i].z * 0.6, map_wet[i].z, dw) * (1.0 - smoothstep(map_wet[i].z, map_wet[i].z * 1.5, dw)) * below);
 		}
 		rc = mix(rc, rc * vec3(0.4, 0.43, 0.42), wetf * 0.85);
-		rc = mix(rc, ROCK_MOSS * 0.9, wedge * smoothstep(0.4, 0.6, zB.g) * 0.6);
+		rc = mix(rc, ROCK_MOSS * vec3(0.8, 0.62, 0.55) * (0.7 + 0.7 * zB.r), wedge * smoothstep(0.47, 0.56, zf + 0.25 * fr.tone) * 0.75);
 		// hanging roots and vines under the floating isles (v_col.r)
-		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.35, 0.65, zB.g)), 1.0 - v_col.r);
+		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.42, 0.58, zf)), 1.0 - v_col.r);
 		rc *= mix(1.0, 0.62 + 0.47 * v_col.a, outcrop);
 		rock_ao = (1.0 - 0.45 * fr.joint) * (1.0 - 0.35 * foot) * (1.0 - 0.3 * smoothstep(0.0, -0.5, rn.y));
 		rock_n = (rn - v_wn) * rock;
@@ -629,7 +631,6 @@ void fragment() {
 	if (map_snow.w < 1e8) {
 		float zr = 1.0 - smoothstep(map_snow.z * 0.8, map_snow.z, length(xz - map_snow.xy));
 		if (zr > 0.0) {
-			float on_ground = 1.0 - smoothstep(1.5, 4.0, abs(f.r - v_wp.y));
 			float mask = map_snow_rect.w > 0.5 ? texture(map_snow_tex, (xz - map_snow_rect.xy) * map_snow_rect.z).r : 0.0;
 			float lie = mask * on_ground * smoothstep(0.08, 0.26, v_wn.y) * zr;
 			float line = map_snow.w + (g2 - 0.5) * 42.0 + (n1 - 0.5) * 18.0;
@@ -707,7 +708,7 @@ void fragment() {
 		c *= 1.0 + 0.2 * grassy * mv_wind_wave(ground_noise, xz) * smoothstep(12.0, 50.0, dist) * (1.0 - smoothstep(500.0, 1100.0, dist));
 		vec4 fa = texture(mv_land, vec3(lu, 6.0));
 		vec2 drift = mv_drift(ground_noise, xz, fa.a, g1);
-		drift.x *= smoothstep(2.6, 5.0, f.g) * smoothstep(6.0, 11.0, f.b) * (1.0 - 0.7 * wood) * grassy;
+		drift.x *= on_ground * smoothstep(2.6, 5.0, f.g) * smoothstep(6.0, 11.0, f.b) * (1.0 - 0.7 * wood) * grassy;
 		if (drift.x > 0.01) {
 			vec3 petal = drift.y > 0.5 ? texture(mv_land, vec3(lu, 7.0)).rgb : fa.rgb;
 			float speck = mix(flecks * 0.6, 0.55 * (0.45 + 0.55 * smoothstep(0.35, 0.7, n3)), smoothstep(14.0, 70.0, dist));

@@ -217,8 +217,8 @@ func _group(x: float, z: float) -> Dictionary:
 
 ## Quads between consecutive rings of one strip (all rings the same size), normals smooth inside the strip.
 ## closed: the rings wrap round. paint(vertex) -> Color: the terrain shader's v_col (r 0 = hanging roots, g 1 - weathered
-## top); white without it.
-func _strip(acc: Array, rings: Array, closed: bool, fg: Dictionary = {}, paint := Callable()) -> void:
+## top); white without it. up: how far the normals lean to the sky (turf that lies over its edge).
+func _strip(acc: Array, rings: Array, closed: bool, fg: Dictionary = {}, paint := Callable(), up := 0.0) -> void:
 	if rings.size() < 2:
 		return
 	var v: PackedVector3Array = acc[0]
@@ -261,17 +261,88 @@ func _strip(acc: Array, rings: Array, closed: bool, fg: Dictionary = {}, paint :
 					fc.append(p1)
 					fc.append(p2)
 	for k in nn.size():
-		n.append(nn[k].normalized() if nn[k].length_squared() > 1e-12 else Vector3.UP)
+		n.append((nn[k].normalized() + Vector3.UP * up).normalized() if nn[k].length_squared() > 1e-12 else Vector3.UP)
 
 
-## A tower / stack / knob, lofted as one surface from the water to the cap (no stacked drums): a jointed plan of a few
-## straight faces kept the whole height (a prism, not a cylinder), deep vertical joints that wander a little, beds of
-## varied thickness (the soft ones weathered back: strong in the sea stacks, faint in the karst), shelves where a slab
-## has fallen from one side (the face steps back above: ledges for clinging trees) and undercuts under an overhanging
-## lip; taper, lean, a wave notch at the waterline, a grassed cap. Round 21 breaks the silhouette (Wulingyuan, Ha
-## Long): a profile per tower (column with shoulders, cone, bottle with a waist, needle), fluted faces, a crown split
-## by a cleft, buttresses leaning on one side up to a ledge, an overhanging crown lip over an undercut, and smaller
-## columns fused to the bigger towers in pairs and triples.
+## The rock's own strip between consecutive closed rings: every quad is one flat face with edges round it, and a bent
+## quad breaks into two along the diagonal that stands out. Same winding and paint as _strip.
+func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable()) -> void:
+	var v: PackedVector3Array = acc[0]
+	var n: PackedVector3Array = acc[1]
+	var idx: PackedInt32Array = acc[2]
+	var cl: PackedColorArray = acc[3]
+	var fc: PackedVector3Array = fg.get("faces", PackedVector3Array())
+	for b in rings.size() - 1:
+		var lo: PackedVector3Array = rings[b]
+		var hi: PackedVector3Array = rings[b + 1]
+		for a in lo.size():
+			var a1 := (a + 1) % lo.size()
+			var q := PackedVector3Array([lo[a], lo[a1], hi[a], hi[a1]])
+			var n0 := (q[2] - q[0]).cross(q[1] - q[0])
+			var t := PackedInt32Array([0, 1, 2, 1, 3, 2]) if (q[3] - q[0]).dot(n0) <= 0.0 else PackedInt32Array([0, 1, 3, 0, 3, 2])
+			var na := (q[t[2]] - q[t[0]]).cross(q[t[1]] - q[t[0]])
+			var nb := (q[t[5]] - q[t[3]]).cross(q[t[4]] - q[t[3]])
+			var a0 := na.length()
+			var b0 := nb.length()
+			var o := v.size()
+			if a0 < 1e-3 or b0 < 1e-3:   # a triangle, or nothing
+				if maxf(a0, b0) < 1e-3:
+					continue
+				t = t.slice(0, 3) if a0 > b0 else t.slice(3, 6)
+				for k in t:
+					v.append(q[k])
+					n.append((na if a0 > b0 else nb).normalized())
+					cl.append(paint.call(q[k]) if paint.is_valid() else Color.WHITE)
+				idx.append_array([o, o + 1, o + 2])
+			elif na.dot(nb) > 0.955 * a0 * b0:
+				na = (na + nb).normalized()
+				for k in 4:
+					v.append(q[k])
+					n.append(na)
+					cl.append(paint.call(q[k]) if paint.is_valid() else Color.WHITE)
+				for k in t:
+					idx.append(o + k)
+			else:
+				for k in 6:
+					v.append(q[t[k]])
+					n.append((na if k < 3 else nb).normalized())
+					cl.append(paint.call(q[t[k]]) if paint.is_valid() else Color.WHITE)
+					idx.append(o + k)
+			if not fg.is_empty():
+				for k in t:
+					fc.append(q[k])
+
+
+## n points along a ring, on its straight sides: what grows on a hewn wall is placed by these.
+static func _even(ring: PackedVector3Array, n: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(n)
+	for i in n:
+		var u := float(i) * ring.size() / n
+		out[i] = ring[int(u)].lerp(ring[(int(u) + 1) % ring.size()], u - int(u))
+	return out
+
+
+## How far the ring's side stands from c along the angle a.
+static func _edge(ring: PackedVector3Array, c: Vector3, a: float) -> float:
+	var d := Vector2.from_angle(a)
+	var at := Vector2(c.x, c.z)
+	for i in ring.size():
+		var p := Vector2(ring[i].x, ring[i].z) - at
+		var q := Vector2(ring[(i + 1) % ring.size()].x, ring[(i + 1) % ring.size()].z) - at
+		if d.cross(p) <= 0.0 and d.cross(q) > 0.0:
+			return p.cross(q) / maxf(d.cross(q - p), 1e-4)
+	return 0.0
+
+
+## A tower / stack / knob, lofted as one surface from the water to the cap (no stacked drums): a plan of a few straight
+## sides with their corners, a break on the long ones and deep V joints that wander a little, kept the whole height; beds
+## of varied thickness, each one a block with its own setback and its own turn of every corner, so no two faces lie in
+## one plane; shelves where a slab has fallen from one side (the face steps back above: ledges for clinging trees) and
+## undercuts under an overhanging lip; taper, lean, a wave notch at the waterline, a turf cap hanging over the rim.
+## The silhouettes (Wulingyuan, Ha Long): a profile per tower (column with shoulders, cone, bottle with a waist, needle),
+## a crown split by a cleft, buttresses leaning on one side up to a ledge, an overhanging crown lip over an undercut, and
+## smaller columns fused to the bigger towers in pairs and triples.
 func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(t.seed)
@@ -311,7 +382,7 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 		beds.append([yb, yb + th, rng.randf()])
 		yb += th
 	var spec := {"poly": poly, "joints": joints, "shelves": shelves, "beds": beds, "rot": rng.randf() * TAU,
-		"bed_k": 0.1 if kind == "stack" else (0.012 if kind == "karst" else 0.02)}
+		"bed_k": 0.11 if kind == "stack" else 0.055, "id": float(int(t.seed) % 977)}
 	# r21: the silhouette, from a second stream (the r20 draws above and the trees below keep theirs)
 	var r2 := RandomNumberGenerator.new()
 	r2.seed = int(t.seed) * 31 + 7
@@ -322,8 +393,12 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 		spec["shape"] = (0 if u < 0.34 else (1 if u < 0.62 else (2 if u < 0.84 else 3))) if tall else ((1 if u < 0.5 else 3) if t.has("spire") else (0 if u < 0.5 else 2))
 		spec["base"] = base
 		spec["waist"] = r2.randf_range(0.08, 0.2)
-		if tall and r2.randf() < 0.5:   # fluted faces: narrow grooves all the way down
-			spec["flutes"] = [r2.randi_range(7, 15), r2.randf_range(0.04, 0.09), r2.randf() * TAU]
+		if tall and r2.randf() < 0.5:   # a face broken by more joints
+			var more := r2.randi_range(7, 15) / 4
+			var deep := r2.randf_range(0.06, 0.13)
+			var at := r2.randf() * TAU
+			for i in more:
+				joints.append([at + TAU * i / more, 0.08, deep, 23.0 + i * 9.0])
 		if (tall or kind == "stack") and hgt > 40.0 and r > 4.5 and r2.randf() < 0.38:   # a crown split by a cleft
 			spec["split"] = [r2.randf() * TAU, top - hgt * r2.randf_range(0.14, 0.34), r2.randf_range(0.72, 0.88), r2.randf_range(0.17, 0.27)]
 		if tall and r2.randf() < 0.3:   # an overhanging crown lip over an undercut (Ha Long)
@@ -338,49 +413,48 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 	# the weathered crown: the top fifth of the wall bleaches paler (terrain shader v_col.g)
 	var paint := func(p: Vector3) -> Color:
 		return Color(1.0, 1.0 - 0.85 * smoothstep(top - maxf(hgt * 0.2, 6.0), top + 1.0, p.y), 1.0, 1.0)
-	var seg_n := clampi(int(r * 1.4) + 12, 14, 44)
-	if _q == "low":
-		seg_n = maxi(12, int(seg_n * 0.7))
+	var turns := _turns(spec, 0.55 if r > 6.0 and _q != "low" else 0.8)
+	var rings: Array = []
+	for yy: float in _levels(spec, base, top, kind):
+		rings.append(_ring(x, z, yy, base, hgt, r, taper, lean, kind, spec, turns, nz))
+	_hewn(g.near, rings, g, paint)
+	# from afar the same block without its joints and half its beds
+	var keep := PackedInt32Array()
+	for k in turns.size():
+		if turns[k].y == 0.0:
+			keep.append(k)
+	var afar: Array = []
+	for i in rings.size():
+		if i % 2 == 0 or i == rings.size() - 1:
+			var row := PackedVector3Array()
+			for k in keep:
+				row.append(rings[i][k])
+			afar.append(row)
+	_hewn(g.far, afar, {}, paint)
+	# the cap: turf over the rim and a low uneven dome of grass
+	var last: PackedVector3Array = rings[rings.size() - 1]
+	var c := _centre(x, z, top, base, hgt, lean)
+	var capH := clampf(r * 0.12, 0.8, 4.0) if kind != "knob" else clampf(r * 0.08, 0.6, 2.5)
+	var brow := clampf(r * 0.05, 0.12, 0.5)
 	for lod in 2:
-		var near := lod == 0
-		var segs := seg_n if near else maxi(7, seg_n / 3)
-		var ystep := clampf(hgt / 40.0, 2.4, 5.0) * (1.0 if near else 2.5)   # the faces change slowly up the tower: rings every few metres
-		# ring heights: even steps, plus a tight band at every shelf so the step reads sharp
-		var ys: Array = []
-		var n := maxi(2, ceili(hgt / ystep))
-		for s in n + 1:
-			ys.append(lerpf(base, top, float(s) / n))
-		if near:
-			if spec.has("flare"):   # the crown lip and its undercut want rings of their own
-				for f: float in [1.6, 1.35, 1.1, 0.85, 0.6, 0.35]:
-					ys.append(top - float(spec.flare[1]) * hgt * f)
-			for sh: Dictionary in shelves:
-				for dy: float in [-1.4, -0.4, 0.5, 1.5]:
-					if float(sh.y) + dy > base + 0.5 and float(sh.y) + dy < top - 0.5:
-						ys.append(float(sh.y) + dy)
-			ys.sort()
-		var rings: Array = []
-		for yy: float in ys:
-			rings.append(_ring(x, z, yy, base, hgt, r, taper, lean, kind, spec, segs, nz))
-		_strip(g.near if near else g.far, rings, true, {} if near else g, paint)
-		# the cap: a low uneven dome of grass over the last ring
-		var last: PackedVector3Array = rings[rings.size() - 1]
-		var cap: Array = [last]
-		var c := _centre(x, z, top, base, hgt, lean)
-		var capH := clampf(r * 0.12, 0.8, 4.0) if kind != "knob" else clampf(r * 0.08, 0.6, 2.5)
-		for f: Array in [[0.35, 0.72], [0.7, 0.4], [1.0, 0.0]]:
+		var cap: Array = []
+		for f: Array in [[-0.5, 1.0], [0.12, 1.0], [0.42, 0.7], [0.75, 0.38], [1.0, 0.0]]:
 			var ring := PackedVector3Array()
-			for p: Vector3 in last:
-				var q := Vector3(c.x, top, c.z) + (p - Vector3(c.x, top, c.z)) * float(f[1])
-				q.y = top + capH * float(f[0]) + (nz.get_noise_2d(q.x * 0.3, q.z * 0.3) * 0.6 if f[1] > 0.0 else 0.0)
+			for p: Vector3 in (last if lod == 0 else afar[afar.size() - 1]):
+				var out := (p - c) * Vector3(1, 0, 1)
+				var q := c + out * float(f[1]) + out.normalized() * (brow if f[0] < 0.0 else (brow * 0.6 if f[1] == 1.0 else 0.0))
+				q.y = top + (capH * float(f[0]) if f[0] > 0.0 else -brow * 1.3) + (nz.get_noise_2d(q.x * 0.3, q.z * 0.3) * 0.6 if f[1] > 0.0 else 0.0)
 				ring.append(q)
 			cap.append(ring)
-		_strip(g.near if near else g.far, cap, true, {} if near else g)
-		if near and _wonders:
-			_wonders.tower(t, rings, cap)
+		_strip(g.near if lod == 0 else g.far, cap, true, g if lod == 0 else {}, Callable(), 1.4)
+		if lod == 0 and _wonders:
+			var rows: Array = []
+			for i in rings.size():
+				if i % maxi(1, rings.size() / 9) == 0 or absf(rings[i][0].y) < 1.5:
+					rows.append(_even(rings[i], clampi(int(r * 1.4) + 12, 14, 44)))
+			_wonders.tower(t, rows, [_even(cap[1], 40), _even(cap[2], 40)])
 	# trees: on the cap, and clinging to the shelves
 	var rt := r * _prof(top, base, hgt, taper, kind, spec)
-	var c := _centre(x, z, top, base, hgt, lean)
 	var nt := int(t.get("trees", 1))
 	if kind == "karst" and rt > 3.0:
 		nt = maxi(nt, 2) + mini(int(rt * rt / 24.0), 16)   # the tops are crowded with pines (Zhangjiajie)
@@ -389,8 +463,7 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 		var d := sqrt(rng.randf()) * rt * 0.72
 		var pid := _pick(rng, (bool(t.get("autumn", false)) and i == 0) or rng.randf() < 0.12)
 		var sc := rng.randf_range(0.6, 1.35) * clampf(rt / 6.0, 0.6, 1.3)
-		if spec.has("split") or spec.has("flutes"):   # off the cleft and the flutes' lips: within the crown's own plan
-			d = minf(d, rt * 0.82 * _rad(a, top - 0.5, x, z, rt, kind, spec, nz))
+		d = minf(d, _edge(last, c, a) * 0.82)   # within the crown's own plan, off the cleft
 		_tree(pid, Vector3(c.x + cos(a) * d, top + 0.3, c.z + sin(a) * d), sc, rng, 0.08, Color())
 	# a broken crown: a few small spires stand on the bigger tops
 	if kind == "karst" and rt > 4.5 and not t.has("spire"):
@@ -407,10 +480,12 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 		var ysh := float(sh.y)
 		var cl := _centre(x, z, ysh, base, hgt, lean)
 		var R := r * _prof(ysh, base, hgt, taper, kind, spec)
+		var under := _ring(x, z, ysh - 0.15, base, hgt, r, taper, lean, kind, spec, turns, nz)
+		var above := _ring(x, z, ysh + 0.15, base, hgt, r, taper, lean, kind, spec, turns, nz)
 		for i in rng.randi_range(1, 3 if R * float(sh.d) < 3.0 else 5):
 			var a := float(sh.a) + rng.randf_range(-0.45, 0.45) * float(sh.w)
-			var outer := R * _rad(a, ysh - 0.6, x, z, R, kind, spec, nz)
-			var inner := R * _rad(a, ysh + 1.6, x, z, R, kind, spec, nz)
+			var outer := _edge(under, cl, a)
+			var inner := _edge(above, cl, a)
 			if outer - inner < 1.0:
 				continue
 			var d := lerpf(inner, outer, rng.randf_range(0.3, 0.6))
@@ -418,15 +493,16 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 				rng, 0.22, Color(), Vector2(cos(a), sin(a)))
 	# r21: the surf round the foot (the waves break on every tower standing in the sea)
 	if base < -0.5 and top > 1.5:
-		_foot_foam(_ring(x, z, 0.4, base, hgt, r, taper, lean, kind, spec, clampi(int(r * 1.2) + 14, 16, 48), nz), Vector2(x, z), 3.0 + r * 0.12)
+		_foot_foam(_even(_ring(x, z, 0.4, base, hgt, r, taper, lean, kind, spec, turns, nz), clampi(int(r * 1.2) + 14, 16, 48)), Vector2(x, z), 3.0 + r * 0.12)
 	# r21: trees on the buttresses' ledges
 	for b: Array in spec.get("butt", []):
 		var yy := float(b[3]) - (float(b[3]) - base) * 0.1
 		var cl := _centre(x, z, yy, base, hgt, lean)
 		var R := r * _prof(yy, base, hgt, taper, kind, spec)
+		var row := _ring(x, z, yy, base, hgt, r, taper, lean, kind, spec, turns, nz)
 		for i in r2.randi_range(1, 2):
 			var a := float(b[0]) + r2.randf_range(-0.5, 0.5) * float(b[1])
-			var d := R * _rad(a, yy, x, z, R, kind, spec, nz) * r2.randf_range(0.82, 0.92)
+			var d := _edge(row, cl, a) * r2.randf_range(0.82, 0.92)
 			_tree(_pick(r2, r2.randf() < 0.3), Vector3(cl.x + cos(a) * d, yy - 0.4, cl.z + sin(a) * d), r2.randf_range(0.55, 1.0) * clampf(R / 12.0, 0.7, 1.3),
 				r2, 0.18, Color(), Vector2(cos(a), sin(a)))
 	# r21: smaller columns fused to the bigger towers in pairs and triples (not where a bridge or an isle needs the air)
@@ -500,7 +576,7 @@ func _centre(x: float, z: float, y: float, base: float, hgt: float, lean: Vector
 	return Vector3(x + off.x, y, z + off.y)
 
 
-## The tower's radius multiplier at angle th and height y: plan, joints, shelves and undercuts, flutes and bulges.
+## The tower's radius multiplier at angle th and height y: plan, joints, shelves and undercuts, cleft, buttresses, bulges.
 func _rad(th: float, y: float, x: float, z: float, R: float, kind: String, spec: Dictionary, nz: FastNoiseLite) -> float:
 	var poly: Array = spec.poly
 	var la := fposmod(th - float(spec.rot), TAU)
@@ -533,10 +609,7 @@ func _rad(th: float, y: float, x: float, z: float, R: float, kind: String, spec:
 		if bool(sh.over):   # an undercut under an overhanging lip
 			rr *= 1.0 - float(sh.d) * sect * smoothstep(ysh - 18.0, ysh - 8.0, y) * (1.0 - smoothstep(ysh - 1.2, ysh, y))
 		else:   # the face steps back above the shelf
-			rr *= 1.0 - float(sh.d) * sect * smoothstep(ysh - 0.4, ysh + 1.0, y)
-	if spec.has("flutes"):   # narrow grooves running down the faces
-		var fu: Array = spec.flutes
-		rr *= 1.0 - float(fu[1]) * pow(0.5 + 0.5 * cos(float(fu[0]) * (th - float(fu[2])) + 0.3 * sin(y / 23.0)), 8.0)
+			rr *= 1.0 - float(sh.d) * sect * smoothstep(ysh - 0.1, ysh + 0.1, y)
 	if spec.has("split"):   # a cleft through the crown from both sides
 		var sp: Array = spec.split
 		var d := absf(angle_difference(th, float(sp[0]) + 0.04 * sin(y / 9.0)))
@@ -571,23 +644,97 @@ func _norm(spec: Dictionary) -> void:
 	spec["norm"] = maxf(acc / 64.0, 0.5)
 
 
+## The plan's turning points round the tower, x = angle, y = the length (m) in which a joint's point wanders (0: a corner
+## or a break of a face, which the far mesh keeps too). No gap wider than `wide` rad.
+func _turns(spec: Dictionary, wide: float) -> PackedVector2Array:
+	var at: Array = []
+	for j: Array in spec.joints:
+		for e: float in [-1.7, 0.0, 1.7]:
+			at.append(Vector2(fposmod(float(j[0]) + e * float(j[1]), TAU), float(j[3])))
+	var plain: Array = []
+	for p: Array in spec.poly:
+		plain.append(float(p[0]) + float(spec.rot))
+	for sh: Dictionary in spec.shelves:
+		plain.append_array([float(sh.a) - float(sh.w) * 0.8, float(sh.a) + float(sh.w) * 0.8])
+	for b: Array in spec.get("butt", []):
+		plain.append_array([float(b[0]) - float(b[1]) * 1.5, float(b[0]), float(b[0]) + float(b[1]) * 1.5])
+	if spec.has("split"):
+		for e: float in [-1.8, 0.0, 1.8]:
+			for half: float in [0.0, PI]:
+				plain.append(float(spec.split[0]) + half + e * float(spec.split[3]))
+	for a: float in plain:
+		var free := true
+		for q: Vector2 in at:
+			free = free and absf(angle_difference(a, q.x)) > 0.14
+		if free:
+			at.append(Vector2(fposmod(a, TAU), 0.0))
+	at.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var out := PackedVector2Array()
+	for i in at.size():
+		var a: Vector2 = at[i]
+		var gap := fposmod(at[(i + 1) % at.size()].x - a.x, TAU)
+		out.append(a)
+		var n := ceili(gap / wide)
+		for k in range(1, n):   # uneven parts
+			out.append(Vector2(a.x + gap * (k + 0.24 * sin(a.x * 9.0 + k)) / n, 0.0))
+	return out
+
+
+## The heights of its rings: the beds' ends in pairs, the shelves' and undercuts' edges, the buttresses' tops, the crown
+## lip, the wave notch; no plain wall longer than a seventh of the height or 14 m.
+func _levels(spec: Dictionary, base: float, top: float, kind: String) -> Array:
+	var ys: Array = [base, top]
+	var gap := 0.14 if kind == "stack" else 0.3
+	for b: Array in spec.beds:
+		ys.append_array([float(b[0]) - gap, float(b[0]) + gap])
+	for sh: Dictionary in spec.shelves:
+		var y := float(sh.y)
+		ys.append_array([y - 16.0, y - 8.0, y - 1.2, y] if bool(sh.over) else [y - 0.11, y + 0.11])
+	for b: Array in spec.get("butt", []):
+		ys.append_array([float(b[3]) - (float(b[3]) - base) * 0.3, float(b[3])])
+	if spec.has("split"):
+		ys.append_array([float(spec.split[1]), float(spec.split[1]) + 7.0])
+	if spec.has("flare"):
+		for f: float in [1.8, 1.35, 1.05, 0.55]:
+			ys.append(top - float(spec.flare[1]) * (top - base) * f)
+	if base < -0.5:
+		ys.append_array([-1.2, 0.5, 1.5, 3.2])
+	ys = ys.filter(func(y: float) -> bool: return y >= base and y <= top)
+	ys.sort()
+	var out: Array = [ys[0]]
+	var span := clampf((top - base) / 7.0, 2.0, 14.0)
+	for i in range(1, ys.size()):
+		var y0: float = out[out.size() - 1]
+		var y1: float = ys[i]
+		if y1 - y0 < 0.2 and y1 < top:
+			continue
+		var n := ceili((y1 - y0) / span)
+		for k in range(1, n):
+			out.append(lerpf(y0, y1, float(k) / n))
+		out.append(y1)
+	return out
+
+
 func _ring(x: float, z: float, y: float, base: float, hgt: float, r: float, taper: float, lean: Vector2, kind: String,
-		spec: Dictionary, segs: int, nz: FastNoiseLite) -> PackedVector3Array:
+		spec: Dictionary, turns: PackedVector2Array, nz: FastNoiseLite) -> PackedVector3Array:
 	var c := _centre(x, z, y, base, hgt, lean)
 	var R: float = r * _prof(y, base, hgt, taper, kind, spec)
 	# the wave notch: the sea has cut a groove just above the waterline (Ha Long's knobs, the stacks)
 	R *= 1.0 - 0.17 * (1.0 - smoothstep(0.4, 2.2, absf(y - 1.0)))
-	# a soft bed weathers back between two harder ones
-	for b: Array in spec.beds:
+	# the bed: a soft one stands back between two harder ones, and each turns its corners its own way
+	var bed := 0.0
+	for i in spec.beds.size():
+		var b: Array = spec.beds[i]
 		if y >= float(b[0]) and y < float(b[1]):
-			var f := (y - float(b[0])) / (float(b[1]) - float(b[0]))
-			R *= 1.0 - float(spec.bed_k) * smoothstep(0.45, 1.0, float(b[2])) * pow(sin(PI * f), 0.4 if kind == "stack" else 1.0)
+			R *= 1.0 - float(spec.bed_k) * smoothstep(0.4, 1.0, float(b[2]))
+			bed = i * 5.7 + 1.3 * (y - float(b[0])) / (float(b[1]) - float(b[0]))
 			break
+	var turn := 0.1 if kind == "stack" else 0.075
 	var ring := PackedVector3Array()
-	ring.resize(segs)
-	for k in segs:
-		var th := TAU * k / segs
-		var rr := _rad(th, y, x, z, R, kind, spec, nz)
+	ring.resize(turns.size())
+	for k in turns.size():
+		var th := turns[k].x + (0.07 * sin(y / turns[k].y) if turns[k].y > 0.0 else 0.0)
+		var rr := _rad(th, y, x, z, R, kind, spec, nz) * (1.0 + turn * nz.get_noise_2d(float(spec.id) + k * 3.7, bed))
 		ring[k] = Vector3(c.x + cos(th) * R * rr, y, c.z + sin(th) * R * rr)
 	return ring
 
@@ -634,8 +781,8 @@ func _push(pid: String, b: Basis, at: Vector3, col: Color, cust: Color) -> void:
 		col.r, col.g, col.b, col.a, cust.r, cust.g, cust.b, cust.a])
 
 
-## A sweep: rings of a rounded section along a path. sec(s) -> [lateral half width, y bottom, y top] around path(s).
-func _sweep(acc: Array, faces: Dictionary, path: Callable, sec: Callable, steps: int, around: int, nz: FastNoiseLite, cap_end: bool) -> void:
+## The rings of a sweep: a rounded section along a path. sec(s) -> [lateral half width, y bottom, y top] around path(s).
+func _sweep(path: Callable, sec: Callable, steps: int, around: int, nz: FastNoiseLite) -> Array:
 	var rings: Array = []
 	for i in steps + 1:
 		var s := float(i) / steps
@@ -647,36 +794,19 @@ func _sweep(acc: Array, faces: Dictionary, path: Callable, sec: Callable, steps:
 		fwd = fwd.normalized()
 		var side := Vector3(-fwd.z, 0.0, fwd.x)
 		var q: Array = sec.call(s)
-		var hw: float = q[0]
-		var y0: float = q[1]
-		var y1: float = q[2]
 		var ring := PackedVector3Array()
 		for k in around:
 			# round the rectangle (hw x [y0, y1]) counter-clockwise seen along the path
 			var th := TAU * k / around
 			var cx := cos(th)
 			var cy := sin(th)
-			var sq := Vector2(signf(cx) * pow(absf(cx), 0.45), signf(cy) * pow(absf(cy), 0.45))
-			var lat := sq.x * hw
-			var yy := lerpf(y0, y1, sq.y * 0.5 + 0.5)
+			var lat := signf(cx) * pow(absf(cx), 0.45) * float(q[0])
+			var yy := lerpf(q[1], q[2], signf(cy) * pow(absf(cy), 0.45) * 0.5 + 0.5)
 			var w := p + side * lat + Vector3(0, yy - p.y, 0)
 			var nv := 1.0 + 0.12 * nz.get_noise_3d(w.x * 0.12, w.y * 0.12, w.z * 0.12)
 			ring.append(p + side * lat * nv + Vector3(0, yy - p.y + 0.8 * nz.get_noise_3d(w.x * 0.3, w.y * 0.3, w.z * 0.3), 0))
 		rings.append(ring)
-	if cap_end and faces.is_empty() and _wonders:
-		_wonders.arch(rings)
-		_arch_surf(rings)
-	_strip(acc, rings, true, faces)
-	if cap_end:
-		var last: PackedVector3Array = rings[rings.size() - 1]
-		var ctr := Vector3.ZERO
-		for p: Vector3 in last:
-			ctr += p
-		ctr /= last.size()
-		var inner := PackedVector3Array()
-		for p: Vector3 in last:
-			inner.append(ctr + (p - ctr) * 0.02)
-		_strip(acc, [last, inner], true, faces)
+	return rings
 
 
 func _bridge(b: Dictionary, nz: FastNoiseLite) -> void:
@@ -692,11 +822,13 @@ func _bridge(b: Dictionary, nz: FastNoiseLite) -> void:
 		var mid := sin(PI * s)
 		return [hw * (1.25 - 0.3 * mid), p.y - th * (1.4 - 0.55 * mid) - sag * mid, p.y + 0.6 - sag * mid]
 	var g := _group((a.x + e.x) * 0.5, (a.z + e.z) * 0.5)
-	_sweep(g.near, {}, path, sec, 28, 18, nz, false)
-	_sweep(g.far, g, path, sec, 10, 9, nz, false)
+	var rings := _sweep(path, sec, 12, 11, nz)
+	_hewn(g.near, rings, g)
+	_hewn(g.far, rings.filter(func(r: PackedVector3Array) -> bool: return rings.find(r) % 2 == 0))
 
 
-## The arch: one buttress swept from the cliff out to its sea pier, an elliptical opening cut under it.
+## The arch: one buttress swept from the cliff out to its sea pier, an elliptical opening cut under it. Its walls are
+## beds: each stands forward or back of the next (ledges the whole length) and is broken into blocks along it.
 func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 	var p0 := Vector3(float(a.a[0]), 0.0, float(a.a[2]))
 	var p1 := Vector3(float(a.b[0]), 0.0, float(a.b[2]))
@@ -716,11 +848,57 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 		var y1 := top - 7.0 * s - 2.5 * sin(s * 9.0)
 		var w := hw * (1.0 + 0.35 * (1.0 - smoothstep(0.0, 12.0, maxf(bot, 0.0))) * (1.0 if absf(d) >= 1.0 else 0.0))
 		return [w * (0.85 + 0.15 * (1.0 - s)), bot, y1]
+	var fwd := (p1 - p0).normalized()
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	# the beds up the wall: top, how far back they stand, the length of their blocks
+	var beds: Array = [[2.4, 0.9, 9.0], [7.6, 0.1, 13.0], [11.0, 1.0, 6.0], [18.5, 0.25, 11.0], [21.0, 1.3, 5.0], [28.5, 0.0, 14.0], [31.5, 1.1, 7.0], [99.0, 0.3, 9.0]]
+	var rings: Array = []
+	var steps := 46
+	for i in steps + 1:
+		var s := float(i) / steps
+		var q: Array = sec.call(s)
+		var bot: float = q[1]
+		var y1: float = q[2]
+		var walls: Array = []
+		for w in 2:
+			var wall := PackedVector3Array()
+			var ys := PackedFloat32Array([bot, bot + 1.0])
+			for b: Array in beds:
+				ys.append_array([clampf(float(b[0]) - 0.12, bot + 1.0, y1 - 0.9), clampf(float(b[0]) + 0.12, bot + 1.0, y1 - 0.9)])
+			ys.append_array([y1 - 0.9, y1])
+			for k in ys.size():
+				var j := 0
+				while float(beds[j][0]) < ys[k]:
+					j += 1
+				var block := floorf(s * span / float(beds[j][2]) + j * 0.37 + w * 0.5)
+				var back := float(beds[j][1]) + 1.5 * nz.get_noise_2d(block * 3.1 + w * 40.0, j * 5.3 + 90.0) + 0.05 * hw * nz.get_noise_2d(s * 9.0, ys[k] * 0.2 + w * 9.0)
+				var lat := float(q[0]) * 1.06 - back - (1.0 if k == 0 or k == ys.size() - 1 else 0.0)
+				var at: Vector3 = path.call(s) + side * lat * (1.0 if w == 0 else -1.0)
+				if i == steps:   # the pier's own end: its beds step back too
+					at -= fwd * back
+				at.y = ys[k] + (0.5 * nz.get_noise_2d(at.x * 0.3, at.z * 0.3) if k == ys.size() - 1 else 0.0)
+				wall.append(at)
+			walls.append(wall)
+		var ring: PackedVector3Array = walls[0]
+		ring.append(path.call(s) + Vector3.UP * (y1 + 0.45))
+		walls[1].reverse()
+		ring.append_array(walls[1])
+		rings.append(ring)
+	var ends: PackedVector3Array = rings[steps]
+	var ctr := Vector3.ZERO
+	for p: Vector3 in ends:
+		ctr += p / ends.size()
+	var hub := PackedVector3Array()
+	hub.resize(ends.size())
+	hub.fill(ctr)
+	rings.append(hub)
 	var g := _group(p1.x, p1.z)
-	_sweep(g.near, {}, path, sec, 46, 20, nz, true)
-	# The far surface also supplies the collision triangles. A coarse
-	# ring at either foot narrowed the passage compared with the visible rock.
-	_sweep(g.far, g, path, sec, 46, 20, nz, true)
+	_hewn(g.near, rings, g)
+	_hewn(g.far, rings)
+	var smooth := _sweep(path, sec, 46, 20, nz)
+	if _wonders:
+		_wonders.arch(smooth)
+	_arch_surf(smooth)
 
 
 ## Trace the actual two sea contacts of the arch, including the
@@ -751,10 +929,10 @@ func _arch_surf(rows: Array) -> void:
 			back.clear()
 
 
-## A floating isle: a grassed top over the broken rock it was torn from. Round 21 (it read as a dark cone): a rounded
-## bowl of stepped strata under the rim (ledges every ~4.5 m), two to four short spurs below it, roots and vines
-## hanging from the rim and the ledges (terrain shader v_col.r = 0), the spring in a hollow of the grass and its
-## trickle running to the lip where the fall leaves.
+## A floating isle: a grassed top over the broken rock it was torn from: tiers of hewn blocks under the rim, each one
+## smaller than the one above it (ledges seen from below), two to four short spurs below, roots and vines hanging from
+## the rim and the ledges (terrain shader v_col.r = 0), turf hanging over the edge, the spring in a hollow of the grass
+## and its trickle running to the lip where the fall leaves.
 func _isle(i: Dictionary, nz: FastNoiseLite) -> void:
 	var x := float(i.x)
 	var z := float(i.z)
@@ -793,53 +971,74 @@ func _isle(i: Dictionary, nz: FastNoiseLite) -> void:
 	var source := Vector2(x,z)
 	var brink := (lip-source).dot(flow)
 	var reach := spring.distance_to(lip)
-	var tier_ph := r2.randf() * 4.5
-	var rim_ring := PackedVector3Array()
+	r2.randf()
+	# a point of the rock: angle, how far down its own depth (0 the rim .. 1 the lowest point), radius factor, how far
+	# behind the fall's brink it must stay. Clip along the radius: moving along the flow instead folds the adjacent
+	# sectors over one another on wide lobes.
+	var rock := func(th: float, down: float, k: float, back: float) -> Vector3:
+		var plan := 1.0
+		for lb: Array in lobes:
+			plan += float(lb[2]) * exp(-pow(angle_difference(th, float(lb[0])) / float(lb[1]), 2.0))
+		var hang := 0.0
+		for sp: Array in spurs:
+			var w := exp(-pow(angle_difference(th, float(sp[0])) / float(sp[1]), 2.0))
+			hang = maxf(hang, (float(sp[2]) - 0.45) / 0.55 * w)
+		# a round bowl to under half the depth, the spurs below it (0.78 of the depth at most)
+		var yn := 1.0 - pow(down, 1.0 / 1.05)
+		var yy := y - depth * (0.45 + 0.33 * hang) * down
+		var rad := r * plan * pow(sin(PI * 0.5 * yn), 0.75 + 0.9 * hang) * k
+		var px := x + cos(th) * rad
+		var pz := z + sin(th) * rad
+		rad *= 1.0 + 0.14 * nz.get_noise_3d(px * 0.07, yy * 0.05, pz * 0.07) + 0.05 * nz.get_noise_3d(px * 0.35, yy * 0.15, pz * 0.35)
+		yy += 1.2 * nz.get_noise_3d(px * 0.2, 3.0, pz * 0.2) * down
+		var spoke := Vector2.from_angle(th) * rad
+		var pos := source + spoke
+		var station := spoke.dot(flow)
+		var limit := brink - back
+		if station > limit:
+			var shoulder := absf((source + spoke * (brink / station) - lip).dot(cross_flow))
+			pos -= spoke * ((station - limit) / station) * (1.0 - smoothstep(width + 0.38, width + 10.2, shoulder))
+		return Vector3(pos.x, yy, pos.y)
+	var under := func(p: Vector3) -> Color:   # the underside a touch paler (the bay's light thrown back up)
+		return Color(1.0, 1.0 - 0.3 * smoothstep(y - 4.0, y - depth * 0.6, p.y), 1.0, 1.0)
+	var sides := 20 + int(r * 0.2)
+	var turns := PackedFloat32Array()
+	for k in sides:
+		turns.append(flow.angle() + TAU * (k + 0.3 * sin(k * 5.1 + float(i.get("seed", 1)))) / sides)
+	var tiers := [0.02, 0.1, 0.22, 0.31, 0.45, 0.56, 0.7, 0.84, 0.97]
 	var ledge_rings: Array = []
+	var blocks: Array = []
+	for t in tiers.size() - 1:
+		var mid := lerpf(tiers[t], tiers[t + 1], 0.45)
+		for e in 2:
+			var ring := PackedVector3Array()
+			for k in sides:
+				var turn := 1.0 + 0.16 * nz.get_noise_2d(k * 3.7 + e * 0.4, t * 5.7)
+				var p: Vector3 = rock.call(turns[k], mid, (1.02 if e == 0 else 0.93) * turn, 1.2 + 0.5 * t)
+				p.y = y - (y - p.y) * tiers[t + e] / mid
+				ring.append(p)
+			blocks.append(ring)
+			if e == 1 and t in [1, 3, 4]:
+				ledge_rings.append(_even(ring, 120))
+	var foot := PackedVector3Array()
+	foot.resize(sides)
+	foot.fill(Vector3(x, y - depth * 0.5, z))
+	blocks.append(foot)
+	blocks.reverse()   # strips run upward
+	_hewn(g.near, blocks, g, under)
+	_hewn(g.far, blocks.filter(func(row: PackedVector3Array) -> bool: return blocks.find(row) % 2 == 0), {}, under)
+	var rim_ring := PackedVector3Array()
 	for lod in 2:
 		var segs := 120 if lod == 0 else 60
-		var nring := 26 if lod == 0 else 7
-		var rings: Array = []
-		for b in nring + 1:
-			var yn := float(b) / nring   # 0 the lowest points .. 1 the rim
-			var ring := PackedVector3Array()
-			for k in segs:
-				var th := TAU * k / segs
-				var plan := 1.0
-				for lb: Array in lobes:
-					plan += float(lb[2]) * exp(-pow(angle_difference(th, float(lb[0])) / float(lb[1]), 2.0))
-				var hang := 0.0
-				for sp: Array in spurs:
-					var w := exp(-pow(angle_difference(th, float(sp[0])) / float(sp[1]), 2.0))
-					hang = maxf(hang, (float(sp[2]) - 0.45) / 0.55 * w)
-				# a round bowl to under half the depth, the spurs below it (0.78 of the depth at most)
-				var low := 0.45 + 0.33 * hang
-				var yy := y - depth * low * pow(1.0 - yn, 1.05)
-				var rad := r * plan * pow(sin(PI * 0.5 * yn), 0.75 + 0.9 * hang)
-				rad *= 1.0 if yn < 0.93 else lerpf(1.0, 1.05, (yn - 0.93) / 0.07)
-				# strata: each tier steps in under the one above (a ledge every ~4.5 m)
-				var tier := fposmod((y - yy) / 4.5 + tier_ph + 0.15 * sin(th * 2.0 + float(i.get("seed", 1))), 1.0)
-				rad *= 1.0 - 0.09 * smoothstep(0.0, 0.3, tier) * smoothstep(0.02, 0.2, 1.0 - yn) * smoothstep(0.0, 0.25, yn)
-				var px := x + cos(th) * rad
-				var pz := z + sin(th) * rad
-				var q := 1.0 + 0.14 * nz.get_noise_3d(px * 0.07, yy * 0.05, pz * 0.07) + 0.05 * nz.get_noise_3d(px * 0.35, yy * 0.15, pz * 0.35)
-				yy += 1.2 * nz.get_noise_3d(px * 0.2, 3.0, pz * 0.2) * (1.0 - yn)
-				var spoke := Vector2.from_angle(th) * rad * q
-				var pos := source + spoke
-				# Clip along the radius. Moving along the flow instead
-				# folds the adjacent sectors over one another on wide lobes.
-				var station := spoke.dot(flow)
-				var limit := brink - lerpf(1.63,0.42,smoothstep(0.82,1.0,yn))
-				if station > limit:
-					var projected := source + spoke * (brink/station)
-					var shoulder := absf((projected-lip).dot(cross_flow))
-					var cut := 1.0-smoothstep(width+0.38,width+10.2,shoulder)
-					pos -= spoke * ((station-limit)/station) * cut
-				ring.append(Vector3(pos.x,yy,pos.y))
-			rings.append(ring)
-			if lod == 0 and yn > 0.3 and yn < 0.9 and b % 3 == 0:
-				ledge_rings.append(ring)
-		var top: PackedVector3Array = rings[nring]
+		var skirt: Array = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+		for k in segs:
+			var th := TAU * k / segs
+			var lips := 0.8 + 0.7 * nz.get_noise_2d(th * 9.0, r)
+			for e in 3:
+				var p: Vector3 = rock.call(th, 0.0, [0.9, 1.055, 1.05][e], [1.7, 0.5, 0.42][e])
+				p.y -= [lips + 0.7, lips, 0.0][e]
+				skirt[e].append(p)
+		var top: PackedVector3Array = skirt[2]
 		if lod == 0:
 			rim_ring = top
 		# the grassed top: a low dome, a hollow where the spring rises and a shallow runnel to the fall's lip
@@ -860,11 +1059,9 @@ func _isle(i: Dictionary, nz: FastNoiseLite) -> void:
 					q.y = minf(q.y,lerpf(y+0.04,q.y,smoothstep(-0.31,0.84,across)))
 				ring.append(q)
 			cap.append(ring)
-		var under := func(p: Vector3) -> Color:   # the underside a touch paler (the bay's light thrown back up)
-			return Color(1.0, 1.0 - 0.3 * smoothstep(y - 4.0, y - depth * 0.6, p.y), 1.0, 1.0)
 		# Both sides of the brink use the close mesh for collision. A
 		# coarse cap would bridge the narrow bed and leave feet in the air.
-		_strip(g.near if lod == 0 else g.far, rings, true, g if lod == 0 else {}, under)
+		_strip(g.near if lod == 0 else g.far, skirt, true, g if lod == 0 else {}, Callable(), 0.8)
 		_strip(g.near if lod == 0 else g.far, cap, true, g if lod == 0 else {})
 		if lod == 0 and _wonders:
 			_wonders.island(i, cap, ledge_rings, spring, lip, width)

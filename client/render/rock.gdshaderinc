@@ -35,13 +35,13 @@ MvRock mv_rock(vec2 q, vec2 dx, vec2 dy, float aa, float big) {
 	vec4 a = rock_cut(q, dx, dy, vec2(15.0, 24.0) * big, 0.16, 0.0);
 	vec4 b = rock_cut(q, dx, dy, vec2(4.9, 7.6) * big, -0.22, 0.37);
 	vec4 c = rock_cut(q, dx, dy, (far ? vec2(52.0, 86.0) : vec2(1.5, 2.1)) * big, far ? -0.12 : 0.25, 0.71);
-	float kb = 1.0 - smoothstep(0.45, 1.1, s), kc = far ? smoothstep(0.22, 0.5, s) : 1.0 - smoothstep(0.1, 0.22, s);
+	float kb = 1.0 - 0.6 * smoothstep(0.06, 0.22, s) - 0.4 * smoothstep(0.45, 1.1, s), kc = far ? smoothstep(0.22, 0.5, s) : 1.0 - smoothstep(0.1, 0.22, s);
 	MvRock r;
 	const vec2 REST = vec2(0.5, 0.46);
-	r.tilt = (a.rg - REST) * vec2(1.05, 0.56) + (b.rg - REST) * vec2(0.62, 0.44) * kb
+	r.tilt = (a.rg - REST) * vec2(1.05, 0.56) + (b.rg - REST) * vec2(0.46, 0.36) * kb
 		+ (c.rg - REST) * (far ? vec2(1.3, 0.5) : vec2(0.38, 0.34)) * kc;
-	r.tone = (a.b - 0.5) * 0.44 + (b.b - 0.5) * 0.32 * kb + (c.b - 0.5) * (far ? 0.44 : 0.22) * kc;
-	r.joint = max(rock_joint(a.a, 15.0 * big, 0.14, aa) * 0.66, rock_joint(b.a, 4.9 * big, 0.05, aa) * 0.4 * kb);
+	r.tone = (a.b - 0.5) * 0.46 + (b.b - 0.5) * 0.2 * kb + (c.b - 0.5) * (far ? 0.44 : 0.22) * kc;
+	r.joint = max(rock_joint(a.a, 15.0 * big, 0.09, aa) * 0.62, rock_joint(b.a, 4.9 * big, 0.035, aa) * 0.42 * kb);
 	if (!far) r.joint = max(r.joint, rock_joint(c.a, 1.5 * big, 0.02, aa) * 0.3 * kc);
 	r.face = a.r;
 	return r;
