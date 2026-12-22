@@ -1,22 +1,23 @@
 extends "res://systems/byways/objective.gd"
-## build — lay a way across a gap: {a: place, b: place (the two edges), pile: {place, face}, width = 0.5}. The timber lies ready;
-## she lifts it with the star thread and ties it as she likes. Whatever covers the whole line from edge to edge, close to
-## its height, and lies still for 1.5 s is a bridge. The parts belong to the run and stay for the next node.
+## build — lay a way across a gap: {a: place, b: place (the two edges), pile: {place, face}, firm? (only a broad one will do),
+## var}. The timber lies ready; she lifts it with the star thread and ties it as she likes. Whatever lies all the way from
+## edge to edge, near their height, and keeps still for 1.5 s is a bridge; var = 1 when it is broad enough for a barrow (two
+## beams, or boards across), 0 for a single beam. The parts belong to the run and stay for the next node.
 
 const Timber := preload("res://systems/byways/timber.gd")
-const STEP := 0.4
+const BROAD := 1.9             # rays (0.3 m apart) that must find timber at each step, on the average
 var _t := 0.0
 var _look := 0.0
 var _have := 0.0
-var _gap := 1.0
-var _best := 0.0
+var _gap := 9.0
+var _wide := 0.0
+var _laid := false
 
 
 func enter(restore: bool) -> void:
-	var p := place("pile")
-	if run.things.is_empty() or restore:
+	if run.things.is_empty() or (restore and not d.get("firm", false)):
 		run.clear_things()
-		Timber.pile(run, p, Places.yaw(d.pile, float(d.pile.get("face", 0.0))))
+		Timber.pile(run, place("pile"), Places.yaw(d.pile, float(d.pile.get("face", 0.0))))
 
 
 func tick(dt: float, near: bool) -> int:
@@ -25,35 +26,45 @@ func tick(dt: float, near: bool) -> int:
 	_look -= dt
 	if _look > 0.0:
 		return 0
-	_look = 0.25
+	_look = 0.5
+	_fish_out()
 	var a := place("a")
 	var b := place("b")
 	_gap = Places.flat(a, b)
-	var side := (b - a).cross(Vector3.UP).normalized() * num("width", 0.5) * 0.5
-	var n := int(_gap / STEP)
+	if minf(flat_to(a), flat_to(b)) > 40.0:
+		return 0
+	var line := Timber.way(a, b)
 	var got := 0
-	for i in range(1, n):
-		var p := a.lerp(b, float(i) / n)
-		var ok := 0
-		for s in [-1.0, 1.0]:
-			var hit := Timber.top(p.x + side.x * s, p.z + side.z * s, p.y)
-			ok += int(not hit.is_empty() and hit.body is CraftPart and hit.body.linear_velocity.length() < 0.35)
-		got += int(ok > 0)
-	_have = _gap * got / maxf(1.0, n - 1.0)
+	var sum := 0.0
+	for r in line:
+		got += int(r.n > 0)
+		sum += r.n
+	_have = _gap * got / line.size()
+	_wide = sum / line.size()
 	var C = G.sys("craft")
-	var busy: bool = C != null and C.mode == "hold"
-	_t = _t + 0.25 if got >= n - 1 and not busy else 0.0
-	if _have > _best + 0.8:
-		_best = _have
-		B.dirty()
-	# a beam that rolled into the river comes back to the pile, she need not dive for it
+	var whole: bool = got == line.size() and (_wide >= BROAD or not d.get("firm", false))
+	if whole and not _laid:
+		B.sfx("chime", {"pos": a.lerp(b, 0.5), "vol": 0.8})
+	_laid = whole
+	_t = _t + 0.5 if whole and (C == null or C.mode != "hold") else 0.0
+	B.dirty()
+	if _t >= 1.5:
+		give(1.0 if _wide >= BROAD else 0.0)
+		return 1
+	return 0
+
+
+## A beam that rolled into the river comes back to the pile: she need not dive for it.
+func _fish_out() -> void:
+	var p := place("pile")
 	for q in run.things:
-		if is_instance_valid(q) and q.global_position.y < a.y - 3.2 and q.linear_velocity.length() < 3.0 and not q.held:
-			q.global_position = place("pile") + Vector3(randf_range(-0.4, 0.4), 1.0, 0)
+		if is_instance_valid(q) and not q.held and (q.global_position.y < p.y - 2.6 or Places.flat(q.global_position, p) > 45.0):
+			q.global_position = p + Vector3(randf_range(-0.4, 0.4), 1.2, 0)
+			q.global_basis = Basis(Vector3.UP, Places.yaw(d.pile, float(d.pile.get("face", 0.0))))
 			q.linear_velocity = Vector3.ZERO
 			q.angular_velocity = Vector3.ZERO
+			B.sfx("splash", {"pos": q.global_position, "vol": 0.6})
 			miss()
-	return 1 if _t >= 1.5 else 0
 
 
 func targets() -> Array:
@@ -61,8 +72,10 @@ func targets() -> Array:
 
 
 func progress() -> String:
-	if _have >= _gap - 0.05:
+	if _laid:
 		return B.tt("ui.spanOk")
+	if _have >= _gap - 0.05:
+		return B.tt("ui.spanThin")
 	return B.tt("ui.span", {"n": "%.1f" % _have, "m": "%.1f" % maxf(0.0, _gap - _have)})
 
 

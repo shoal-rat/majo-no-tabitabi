@@ -4,18 +4,20 @@ extends RefCounted
 ## (how many, since when, which variant); the pieces (marks/<k>.gd) are built when she comes within 160 m and let go
 ## beyond 190. put(id, n, v) · drop(id) · piece(id, k) → the live piece, null while far away.
 ## A row with `when` is dressing instead: a giver's table, a stage of their story, there as long as the condition holds
-## (it neither comes nor goes before her eyes). `more`: metres added to the 160 (mist over a whole wood).
+## (it neither comes nor goes before her eyes). `grass`: [[place, r], …] kept short round it. `more`: metres added to the 160 (mist over a whole wood).
 
 const Places := preload("res://systems/byways/places.gd")
 const Cond := preload("res://systems/byways/cond.gd")
 const DIR := "res://systems/byways/marks/"
 const KINDS := ["prop", "lamps", "mills", "cloud", "stones", "stall", "letterbox", "garden", "footbridge", "flock", "mist"]
+const CAP := {"mobile": 40, "low": 40, "med": 80, "high": 160}
 const NEAR := 160.0
 const FAR := 190.0
 
 var B
 var defs: Dictionary = {}
 var live: Dictionary = {}      # id → [pieces]
+var held := false              # nothing new is built until the screen is dark (byways.rest)
 var _root: Node3D
 var _t := 0.0
 var _last := Vector3.INF       # where she was at the last look round: a jump (a loaded journey, a waking) builds at once
@@ -41,6 +43,12 @@ func put(id: String, n = 1, v := "") -> void:
 	_clear(id)
 	_t = 0.0
 	G.emit("byway:mark", {"id": id})
+
+
+## The screen is dark: what waited for it is built now.
+func wake() -> void:
+	held = false
+	_t = 0.0
 
 
 func drop(id: String) -> void:
@@ -80,7 +88,7 @@ func update(dt: float) -> void:
 			if live.has(id):
 				if d > FAR or (not on and (d > 60.0 or not B.people._watched(at))):
 					_clear(id)
-			elif on and d < NEAR and (rec(id) != null or d > 45.0 or jumped or not B.people._watched(at)):
+			elif on and not held and d < NEAR and (rec(id) != null or d > 45.0 or jumped or not B.people._watched(at)):
 				_build(id)
 	for id in live:
 		for p in live[id]:
@@ -94,6 +102,12 @@ func _on(id: String) -> bool:
 
 func _build(id: String) -> void:
 	var out: Array = []
+	var n := 0
+	for k in live:
+		n += live[k].size()
+	if n + defs[id].get("pieces", []).size() > int(CAP.get(str(G.quality.get("name", "high")), 80)):
+		return
+	_mow(id, true)
 	var r = rec(id)
 	if r == null:
 		r = {"n": 1, "v": ""}
@@ -108,9 +122,22 @@ func _build(id: String) -> void:
 
 
 func _clear(id: String) -> void:
+	if live.has(id):
+		_mow(id, false)
 	for p in live.get(id, []):
 		p.free_all()
 	live.erase(id)
+
+
+func _mow(id: String, on: bool) -> void:
+	var W = G.sys("world")
+	if W == null or not W.has_method("set_grass_zone"):
+		return
+	var i := 0
+	for g in defs[id].get("grass", []):
+		var at := Places.at(g[0]) if on else Vector3.INF
+		W.set_grass_zone("byways_%s_%d" % [id, i], {"kind": "paved", "x": at.x, "z": at.z, "r": float(g[1]), "band": [-0.8, 1.4], "inside": 0.25} if on else null)
+		i += 1
 
 
 func dispose() -> void:

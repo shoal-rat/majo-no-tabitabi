@@ -1,6 +1,7 @@
 extends "res://systems/byways/objective.gd"
 ## herd — a flock into its fold before the rain: {mark: "fold_flock" (marks/flock.gd owns the animals), before = 330 (s; a
-## front of the sky's own that comes sooner decides), cloud? (one of them is a little cloud: its variable), var}.
+## front of the sky's own that comes sooner decides), cloud? (one of them is a little cloud: its variable), var, out? (the
+## variable for how many are not)}.
 ## They go away from her: slowly from a slow step, all together from a gust, not at all when she stands. Close to the gate
 ## they find the way in by themselves. All in, or the first drops: done; var = how many are in.
 
@@ -74,7 +75,9 @@ func tick(dt: float, near: bool) -> int:
 
 
 func _end(f) -> int:
-	give(float(f.count() if f else (run.vars.get("in", []) as Array).size()))
+	var n: int = f.count() if f else (run.vars.get("in", []) as Array).size()
+	give(float(n))
+	give(num("n", 9.0) - n, "out")
 	if d.has("cloud"):
 		run.vars[str(d.cloud)] = 1.0 if _cin else 0.0
 	return 1

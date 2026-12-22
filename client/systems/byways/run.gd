@@ -53,6 +53,7 @@ func enter(to: String, restore := false) -> void:
 	if not restore:
 		rec["o"] = {}
 		rec["nt"] = 0.0
+		rec["nc"] = B.clock()
 		var log: Array = rec.get("log", [])
 		if not log.has(to):
 			log.append(to)
@@ -62,6 +63,8 @@ func enter(to: String, restore := false) -> void:
 	if waiting == "":
 		_begin(restore)
 	B.dirty()
+	if not restore:
+		G.emit("byway:node", {"id": id, "node": to})
 
 
 func _begin(restore: bool) -> void:
@@ -69,6 +72,8 @@ func _begin(restore: bool) -> void:
 	for i in rows.size():
 		if not (rec.o.get(str(i)) is Dictionary):
 			rec.o[str(i)] = {}
+			if rows[i].has("if") and not Cond.compare(str(rows[i]["if"]), vars):
+				rec.o[str(i)] = {"done": true}   # nothing to do here this time
 		objs.append(_make(rows[i]["else"] if rec.o[str(i)].get("else", false) else rows[i], i, restore))
 
 
@@ -185,6 +190,18 @@ func on_event(name: String, e: Dictionary) -> void:
 			o.on_event(name, e)
 
 
+## Game hours until what this node waits for (an hour of the day, some hours to pass) has come.
+func hours_to_go() -> float:
+	var w = def.get("when", {})
+	if not (w is Dictionary) or not w.has("since") and not w.has("hour"):
+		for row in Loader.objectives(def):
+			if row.get("when") is Dictionary and row.when.has("hour"):
+				w = row.when
+	if w.has("since"):
+		return maxf(0.0, Cond.hours_left(float(w.since), self)) + 0.02
+	return fposmod(float(w.hour[0]) + 0.1 - B.hour(), 24.0) if w.has("hour") else 0.0
+
+
 func hint(_why := "") -> void:
 	var key := "byways.%s.hint.%s" % [id, node]
 	if G.has_text(key):
@@ -193,6 +210,8 @@ func hint(_why := "") -> void:
 
 ## The talk objective this person is waited for, if any.
 func talk_for(who: String):
+	if waiting != "":
+		return null
 	for o in objs:
 		if not o.over and str(o.d.get("k")) == "talk" and str(o.d.get("npc", "")) == who:
 			return o
@@ -224,7 +243,7 @@ func objective_text() -> String:
 	if waiting != "":
 		for key in ["byways.%s.wait.%s" % [id, node], "byways.wait." + waiting]:
 			if G.has_text(key):
-				return B.fill(G.t(key), vars)
+				return B.fill(G.t(key), {"left": ceili(hours_to_go())})
 	var o = current()
 	if o and o.d.has("as"):
 		var key := "byways.%s.o.%s.%s" % [id, node, str(o.d["as"])]

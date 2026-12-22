@@ -2,7 +2,7 @@ extends RefCounted
 ## effects — what a byway does to the world when a node begins, ends or fails, and at its end: a list of rows, each with
 ## one or more of these fields (carried out in this order).
 ##   grant {dust, items: {id: n}, upgrade} · flag / unflag "name" · var {name: value | "+1" | "-1"} · seen "key"
-##   world "mark" | {id, n? (number | variable), v? (variant | "$variable")} (a lasting change, marks.gd) · unworld "mark"
+##   world "mark" | {id, n? (number | variable), v? (variant | "bed_$color": the variable's value goes in)} (a lasting change, marks.gd) · unworld "mark"
 ##   npc {id, at?, face?} (moved while she is not looking) · rest h (game hours pass behind a dark screen)
 ##   rain {place, r, s} (a shower of its own) · cue {cover?, wind?, warmth?, s} (the sky for a while, never in a scene)
 ##   spawn {t, n, r, place, aggro?} · stock {shop, row} · rumour {place, r, id} (a circle on the map) · unrumour id
@@ -44,7 +44,9 @@ static func _row(e: Dictionary, run) -> void:
 		var m: Dictionary = e.world if e.world is Dictionary else {"id": e.world}
 		var n = m.get("n", 1)
 		var v := str(m.get("v", ""))
-		B.marks.put(str(m.id), run.vars.get(n, 1) if n is String and run else n, str(run.vars.get(v.substr(1), "")) if v.begins_with("$") and run else v)
+		if v.contains("$") and run:
+			v = v.get_slice("$", 0) + str(run.vars.get(v.get_slice("$", 1), ""))
+		B.marks.put(str(m.id), run.vars.get(n, 1) if n is String and run else n, v)
 	if e.has("unworld"):
 		B.marks.drop(str(e.unworld))
 	if e.has("npc"):

@@ -23,6 +23,28 @@
  "gameplay.item.honey_loaf.desc": "蜂蜜放得比说好的多一勺。回复 30 生命与 25 魔力。",
  "gameplay.item.plain_loaf.name": "什么也没放的面包",
  "gameplay.item.plain_loaf.desc": "每个人都说少了点什么，然后把它吃完。回复 40 生命。",
+ "byways.wait.since": "还要再等一等",
+ "byways.wait.cover": "等云多一些",
+ "byways.wait.wind": "等起风",
+ "byways.ui.spin.slow": "慢了",
+ "byways.ui.spin.right": "正好，别动",
+ "byways.ui.spin.fast": "快了",
+ "byways.ui.follow": "在地图上跟着它",
+ "byways.ui.following": "正跟着它",
+ "byways.ui.unfollow": "先不跟了",
+ "byways.ui.aside": "先放一放",
+ "byways.ui.takeUp": "接着做",
+ "byways.ui.leave": "不管了",
+ "byways.ui.leaveTitle": "不管了？",
+ "byways.ui.leaveText": "「{title}」做过的会忘掉。过一天去问问，也许还等着人帮忙。",
+ "byways.ui.leaveOk": "不管了",
+ "byways.ui.leaveNo": "再想想",
+ "byways.ui.section": "路边的事",
+ "byways.ui.count": "正在做 {n} / {of}",
+ "byways.ui.giver": "{name} · {place}",
+ "byways.ui.isAside": "放在一边",
+ "byways.ui.ended": "后来",
+ "byways.ui.told": "路上听说",
  "byways.name.bw_lucie": "露西",
  "byways.loose_pages.title": "飞走的三页",
  "byways.loose_pages.place": "海边的长椅",
@@ -291,6 +313,34 @@
    "who": "bw_lucie",
    "text": "今天的卖完了。",
    "expr": "joy"
+  }
+ ],
+ "byways.dlg.loose_pages_aside": [
+  {
+   "who": "bw_lucie",
+   "text": "「揉」又换了个地方飞。它大概在等你。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "接着找"
+    },
+    {
+     "goto": "no",
+     "text": "再等等"
+    }
+   ]
+  },
+  {
+   "who": "bw_lucie",
+   "text": "你往风里找。它们都爱凑热闹。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "没事。奶奶说过，催出来的面不好吃。",
+   "label": "no"
   }
  ],
  "byways.name.bw_quint": "昆特",
@@ -565,6 +615,2553 @@
   {
    "who": "bw_quint",
    "text": "我说，对。"
+  }
+ ],
+ "byways.dlg.lantern_load_aside": [
+  {
+   "who": "bw_quint",
+   "text": "灯还在架子上。膝盖说你会回来。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "接着送"
+    },
+    {
+     "goto": "no",
+     "text": "再等等"
+    }
+   ]
+  },
+  {
+   "who": "bw_quint",
+   "text": "那我把它们再点上。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_quint",
+   "text": "它也不是每回都说得准。",
+   "label": "no"
+  }
+ ],
+ "byways.name.bw_nora": "诺拉",
+ "byways.mill_song.title": "找不到调子的磨坊",
+ "byways.mill_song.place": "风车坡",
+ "byways.mill_song.desc": "坡上三座风车都拉着刹车。放开了，它们就吵架。会劝架的那位，春天以后听不见了。",
+ "byways.mill_song.said": "先听，再推。推过了头，帆布会撕。",
+ "byways.mill_song.rumour": "风很大，三座风车一动不动",
+ "byways.mill_song.n.listen": "站到每座风车底下，听出它的调子",
+ "byways.mill_song.o.listen.big": "去听最大的那座风车。站着别动",
+ "byways.mill_song.o.listen.mid": "去听中间那座风车。站着别动",
+ "byways.mill_song.o.listen.small": "去听最小的那座风车。站着别动",
+ "byways.mill_song.got.big": "大的那座，喘得像刚搬完家的人。慢，沉。",
+ "byways.mill_song.got.mid": "中间那座，像有人在楼上走路。不快不慢。",
+ "byways.mill_song.got.small": "小的那座，急着在面包凉掉之前把话说完。",
+ "byways.mill_song.n.tune": "用风推叶片，让三座风车各自走到自己的速度",
+ "byways.mill_song.o.tune.big": "最大的风车要慢。推一下，等一等",
+ "byways.mill_song.o.tune.mid": "中间的风车不快不慢",
+ "byways.mill_song.o.tune.small": "最小的风车性子急，多推几下",
+ "byways.mill_song.hint.tune": "看叶片中间那个圈。蓝的是慢了，红的是快了，金色正好。到了金色就收手。",
+ "byways.mill_song.n.cloth": "帆布撕下来一条，追上它",
+ "byways.mill_song.o.cloth.tired": "帆布挂在坡下的草上了，去捡回来",
+ "byways.mill_song.n.mend": "把撕下来的帆布拿给诺拉",
+ "byways.mill_song.n.again": "补过的帆结实多了。再推一次",
+ "byways.mill_song.o.again.big": "最大的风车要慢。推一下，等一等",
+ "byways.mill_song.o.again.mid": "中间的风车不快不慢",
+ "byways.mill_song.o.again.small": "最小的风车性子急，多推几下",
+ "byways.mill_song.hint.again": "看叶片中间那个圈。到了金色就收手，剩下的交给风。",
+ "byways.mill_song.n.song": "三座风车都找到调子了，去告诉诺拉",
+ "byways.mill_song.end.day": "三座风车白天唱歌。诺拉的爷爷站在门口用鞋跟打拍子，一次也没打错。",
+ "byways.mill_song.end.night": "三座风车夜里唱歌。诺拉说，爷爷现在打呼噜都在调子上。",
+ "byways.mill_song.keep.day": "白天，风车坡顶会有一股往上走的风，托得住一把扫帚。",
+ "byways.mill_song.keep.night": "夜里，风车坡顶会有一股往上走的风，托得住一把扫帚。",
+ "byways.dlg.mill_song_offer": [
+  {
+   "who": "narrator",
+   "text": "坡上风很大，草都趴着。三座风车一动不动。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "别站那底下。有时候会掉木头。"
+  },
+  {
+   "who": "elaina",
+   "text": "这么大的风，它们怎么不转？"
+  },
+  {
+   "who": "bw_nora",
+   "text": "我把刹车拉上了。一放开就吵架，一座快，一座慢，还有一座转两圈叹一口气。磨出来的面，粗的粗，细的细。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "以前是爷爷调。他不识字，识风。搬把椅子在门口坐一会儿，就知道哪片帆该收一点。"
+  },
+  {
+   "who": "elaina",
+   "text": "那现在呢？"
+  },
+  {
+   "who": "bw_nora",
+   "text": "春天以后，他听不见了。打雷也听不见。"
+  },
+  {
+   "who": "narrator",
+   "text": "她说这话的时候，看了一眼坡下的屋子。门口有把椅子，空的。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "我有两只好耳朵，加起来也不如他一只。你们魔女，会听吗？",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我去听听看」"
+    },
+    {
+     "goto": "no",
+     "text": "「我只会听自己的」"
+    }
+   ]
+  },
+  {
+   "who": "bw_nora",
+   "text": "站到底下，别说话，一座一座听。它们各有各的调子，就是没人起头。",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_nora",
+   "text": "听清楚了，再用风去推。轻一点。推过了头，帆布会撕。",
+   "goto": "end"
+  },
+  {
+   "who": "bw_nora",
+   "text": "够用了。大多数人连自己的都听不准。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.mill_song_on_listen": [
+  {
+   "who": "bw_nora",
+   "text": "站着听。一走动，你听见的就是自己的鞋。"
+  }
+ ],
+ "byways.dlg.mill_song_on_cloth": [
+  {
+   "who": "bw_nora",
+   "text": "往坡下去了！那条最爱往坡下跑。"
+  }
+ ],
+ "byways.dlg.mill_song_on": [
+  {
+   "who": "bw_nora",
+   "text": "我不说话。我一说话它们就跟我一个调。"
+  }
+ ],
+ "byways.dlg.mill_song_later": [
+  {
+   "who": "bw_nora",
+   "text": "没关系。面粗一点，嚼得久一点，也饱得久一点。"
+  }
+ ],
+ "byways.dlg.mill_song_mend": [
+  {
+   "who": "bw_nora",
+   "text": "抓住了？给我看看。"
+  },
+  {
+   "who": "narrator",
+   "text": "那条帆布上原本就有一道旧补丁，针脚一长一短，一长一短。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "爷爷缝的。他打着瞌睡缝，长的那针是醒着，短的那针是睡着。"
+  },
+  {
+   "who": "elaina",
+   "text": "哪一针比较牢？"
+  },
+  {
+   "who": "bw_nora",
+   "text": "睡着的那针。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "好了。比原来结实，也比原来难看。这回它撕不动了。"
+  }
+ ],
+ "byways.dlg.mill_song_song": [
+  {
+   "who": "narrator",
+   "text": "刹车全放开了。三座风车慢慢转着，三个声音叠在一起，谁也没压过谁。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "……是这个。就是这个。"
+  },
+  {
+   "who": "narrator",
+   "text": "坡下的屋里，有人放下了杯子。一个老人走到门口，扶着门框。他没有看风车，低头看着自己的脚。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "爷爷？"
+  },
+  {
+   "who": "narrator",
+   "text": "他用鞋跟在门槛上敲了三下。慢的，不快不慢的，快的。"
+  },
+  {
+   "who": "elaina",
+   "text": "他听见了？",
+   "expr": "surprised"
+  },
+  {
+   "who": "bw_nora",
+   "text": "是地板告诉他的。磨盘一对上，整个坡都知道。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "就是有个麻烦。它们要是唱一整天，他就一整天不肯坐下。刹车得拉半天。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "你替我定吧。白天唱，还是夜里唱？",
+   "choices": [
+    {
+     "goto": "day",
+     "do": "bw:song=day",
+     "text": "白天，让他陪着干活"
+    },
+    {
+     "goto": "night",
+     "do": "bw:song=night",
+     "text": "夜里，让他踩着调子睡着"
+    }
+   ]
+  },
+  {
+   "who": "bw_nora",
+   "text": "那他从早到晚都要站在门口指挥了。……也好。他本来就闲不住。",
+   "goto": "go",
+   "label": "day"
+  },
+  {
+   "who": "bw_nora",
+   "text": "他从前就是这样睡着的。后来夜里太静，他反倒一坐坐到天亮。",
+   "goto": "go",
+   "label": "night"
+  },
+  {
+   "who": "bw_nora",
+   "text": "对了，磨盘转起来的时候，坡顶的风是往上走的。你的扫帚要是累了，来借一程。",
+   "label": "go"
+  },
+  {
+   "who": "elaina",
+   "text": "扫帚不会累。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "那你呢？"
+  },
+  {
+   "who": "elaina",
+   "text": "……我来借一程。"
+  }
+ ],
+ "byways.dlg.mill_song_after_day": [
+  {
+   "who": "bw_nora",
+   "text": "爷爷今天说要收学费。"
+  },
+  {
+   "who": "elaina",
+   "text": "跟谁收？"
+  },
+  {
+   "who": "bw_nora",
+   "text": "跟风。风没带钱，他先记在账上了。"
+  }
+ ],
+ "byways.dlg.mill_song_after_night": [
+  {
+   "who": "bw_nora",
+   "text": "昨晚有只猫头鹰跟着唱，唱劈了。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "爷爷在梦里皱了一下眉头。"
+  }
+ ],
+ "byways.name.bw_grandpa": "诺拉的爷爷",
+ "byways.dlg.mill_song_aside": [
+  {
+   "who": "bw_nora",
+   "text": "刹车我又拉上了。你的耳朵歇好了？",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "歇好了"
+    },
+    {
+     "goto": "no",
+     "text": "还有点响"
+    }
+   ]
+  },
+  {
+   "who": "bw_nora",
+   "text": "那我放开了。离远点，头一下总要掉灰。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_nora",
+   "text": "再歇歇。风又不会走。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.mill_song_grandpa": [
+  {
+   "who": "narrator",
+   "text": "老人没有抬头。他用鞋跟在门槛上敲了三下：慢的，不快不慢的，快的。"
+  },
+  {
+   "who": "elaina",
+   "text": "（一下都没错。）"
+  },
+  {
+   "who": "narrator",
+   "text": "他又补了一下，像是在说，那当然。"
+  }
+ ],
+ "byways.name.bw_bruno": "布鲁诺",
+ "byways.more_sheep.title": "羊比云多",
+ "byways.more_sheep.place": "路边的石头羊圈",
+ "byways.more_sheep.desc": "雨要来了，九只羊还在坡上。布鲁诺每次数到八就会睡着。",
+ "byways.more_sheep.said": "别追。你走过去，它们就走开；你走得急，它们跑得急。",
+ "byways.more_sheep.said.lost": "它们怕打雷。一打雷就往树底下钻，挤成一团，也不叫。",
+ "byways.more_sheep.rumour": "有人在羊圈边上数羊，数着数着没声了",
+ "byways.more_sheep.n.herd": "赶在下雨之前，把九只羊赶进石圈",
+ "byways.more_sheep.hint.herd": "站到羊的背后去，慢慢走。它们会往离你远的那边挪。快到圈门的时候，别挡着门。",
+ "byways.more_sheep.soon": "远处打了一声闷雷。",
+ "byways.more_sheep.cloud": "「特别白的那只」飘进了石圈。它底下没有脚。",
+ "byways.more_sheep.n.lost": "还有几只没回来。去坡上的树底下找找",
+ "byways.more_sheep.hint.lost": "羊脖子上有铃。站住听一听。",
+ "byways.more_sheep.found": "湿透的羊比看上去重得多。它把下巴搁在她肩膀上，就不动了。",
+ "byways.more_sheep.n.count": "和布鲁诺一起数羊",
+ "byways.more_sheep.n.wet": "去看看布鲁诺和他的羊",
+ "byways.more_sheep.end.keep": "圈里有九只羊和一朵云。布鲁诺说，现在数到八睡着也没关系，剩下两只它们自己会数。",
+ "byways.more_sheep.end.free": "那朵云回天上去了。它想羊的时候，会回来下一场小的。",
+ "byways.more_sheep.end.wet": "羊都回来了，湿得像九张沙发。布鲁诺在圈里睡了一夜，说从没这么暖和过。",
+ "byways.more_sheep.keep.keep": "布鲁诺教了她看雨的办法。从此地图上会画出雨要去的地方。",
+ "byways.more_sheep.keep.free": "布鲁诺教了她看雨的办法。从此地图上会画出雨要去的地方。",
+ "byways.more_sheep.keep.wet": "布鲁诺教了她看雨的办法。从此地图上会画出雨要去的地方。",
+ "byways.map.rain": "雨往这边来",
+ "byways.ui.herd": "{n} / {of} · 雨还有 {t}",
+ "byways.dlg.more_sheep_offer": [
+  {
+   "who": "narrator",
+   "text": "石头围的羊圈空着。看羊的人靠在墙上，帽子盖着脸。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "……六，七，八……八……八……"
+  },
+  {
+   "who": "elaina",
+   "text": "第八只数了三遍了。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "啊。又睡着了。我数到八就睡着，每回都是。所以到底有几只，我一直说不准。",
+   "expr": "surprised"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜看了看坡上。"
+  },
+  {
+   "who": "elaina",
+   "text": "九只。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "数得这么快？你不困？"
+  },
+  {
+   "who": "elaina",
+   "text": "（正常人是躺下来才数的。）"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "雨要来了。羊一淋湿，重得像沙发，推都推不动。你帮我赶进圈里？"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "别追。你走过去，它们就走开；你走得急，它们跑得急。圈门朝着路这边。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "帮他赶羊"
+    },
+    {
+     "goto": "no",
+     "text": "「您先醒一醒吧」"
+    }
+   ]
+  },
+  {
+   "who": "bw_bruno",
+   "text": "里头好像有一只特别白。我没细看，你看见了告诉我一声。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "我醒着呢。……我刚才说到几了？",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.more_sheep_on_herd": [
+  {
+   "who": "bw_bruno",
+   "text": "我也想帮忙。可我一数它们，就……"
+  },
+  {
+   "who": "narrator",
+   "text": "他睡着了。"
+  }
+ ],
+ "byways.dlg.more_sheep_on_lost": [
+  {
+   "who": "bw_bruno",
+   "text": "圈里这几只我看着，这回真的看着。"
+  }
+ ],
+ "byways.dlg.more_sheep_on": [
+  {
+   "who": "bw_bruno",
+   "text": "铃响就是羊在。铃不响，就是羊在，但是睡着了。"
+  }
+ ],
+ "byways.dlg.more_sheep_later": [
+  {
+   "who": "bw_bruno",
+   "text": "七，八……"
+  },
+  {
+   "who": "narrator",
+   "text": "帽子又滑下来了。"
+  }
+ ],
+ "byways.dlg.more_sheep_count": [
+  {
+   "who": "narrator",
+   "text": "剩下的那几只看里头热闹，自己跟了进来。",
+   "if": "!bw:sheep>=9"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "我来数。一，二，三，四，五，六，七，八……"
+  },
+  {
+   "who": "narrator",
+   "text": "他打了个哈欠。伊蕾娜清了清嗓子。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "……九。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "十？"
+  },
+  {
+   "who": "elaina",
+   "text": "您有几只羊？"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "九只。刚才你说的。"
+  },
+  {
+   "who": "narrator",
+   "text": "第十只飘在墙头，雪白的，底下没有脚。"
+  },
+  {
+   "who": "elaina",
+   "text": "那是一朵云。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "哦。……怪不得上个月剪它的毛，怎么剪都是湿的。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "它跟着羊群有些日子了。吃得少，也不闹。就是抱起来，袖子会下小雨。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "你懂这些。它该留在这儿，还是该回天上去？",
+   "choices": [
+    {
+     "goto": "keep",
+     "do": "bw:cloud=keep",
+     "text": "留下吧，它在这儿有伴"
+    },
+    {
+     "goto": "free",
+     "do": "bw:cloud=free",
+     "text": "让它回去吧，天上也缺一朵"
+    }
+   ]
+  },
+  {
+   "who": "bw_bruno",
+   "text": "那就是十只。",
+   "label": "keep"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "这下好了。数到八睡着也没关系，剩下两只，它们自己会数。",
+   "goto": "go",
+   "expr": "joy"
+  },
+  {
+   "who": "narrator",
+   "text": "布鲁诺把它举过墙头，松开手。它绕着他的帽子转了一圈，慢慢往上去了。",
+   "label": "free"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "真轻啊。……走了，手上还是轻的。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "它想羊的时候，会回来下一场小的。我把帽子留在外面。",
+   "goto": "go"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "雨要往哪儿去，羊比人先知道。下雨前半天，它们全朝那边躺着。我画给你看。",
+   "label": "go"
+  },
+  {
+   "who": "narrator",
+   "text": "他在她的地图上画了几个圈，画到第八个，笔停住了。"
+  }
+ ],
+ "byways.dlg.more_sheep_wet": [
+  {
+   "who": "narrator",
+   "text": "雨小了。九只羊挤在圈里，冒着热气。布鲁诺坐在正中间，也冒着热气。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "数过了。九只。九张湿沙发。"
+  },
+  {
+   "who": "elaina",
+   "text": "数到九了？"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "太冷，没睡着。"
+  },
+  {
+   "who": "elaina",
+   "text": "那只特别白的呢？"
+  },
+  {
+   "who": "narrator",
+   "text": "两个人一起抬头。羊圈上面有一小块雨，下得很认真，比刚才瘦了一圈。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "原来是它。……怪不得剪它的毛，怎么剪都是湿的。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "让它下吧。下完了就轻了，轻了就能回去了。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "对了，雨要往哪儿去，羊比人先知道。下雨前半天，它们全朝那边躺着。我画给你看。"
+  }
+ ],
+ "byways.dlg.more_sheep_after_keep": [
+  {
+   "who": "bw_bruno",
+   "text": "昨晚试着数了一下。九，十。从后面数，就不困。"
+  }
+ ],
+ "byways.dlg.more_sheep_after_free": [
+  {
+   "who": "bw_bruno",
+   "text": "今早帽子里有半杯水。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "我说，你也早。"
+  }
+ ],
+ "byways.dlg.more_sheep_after_wet": [
+  {
+   "who": "bw_bruno",
+   "text": "它又回来了一趟，下了一小会儿，正好够浇那边的花。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "羊都朝它躺着。"
+  }
+ ],
+ "byways.dlg.more_sheep_aside": [
+  {
+   "who": "bw_bruno",
+   "text": "你走了以后，我又数了一遍。数到八。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "接着赶羊"
+    },
+    {
+     "goto": "no",
+     "text": "让他再数一遍"
+    }
+   ]
+  },
+  {
+   "who": "bw_bruno",
+   "text": "这回我数你的步子。步子不催眠。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "narrator",
+   "text": "「六，七……」帽子又滑下来了。",
+   "label": "no"
+  }
+ ],
+ "byways.name.bw_mona": "莫娜",
+ "byways.name.bw_bart": "巴特",
+ "byways.two_bakers.title": "断桥与两家面包",
+ "byways.two_bakers.place": "断了一半的石桥",
+ "byways.two_bakers.desc": "桥断以后，莫娜和巴特隔着河互相扔面包。两边各搭了一个台子，中间差九米，谁也不肯先动手。",
+ "byways.two_bakers.said": "木头在我这儿。搭完了拿车压一压，面包可不会游泳。",
+ "byways.two_bakers.said.first": "先过去的那车，面包会一路香到对岸。",
+ "byways.two_bakers.said.fish": "我的都沉了。你去捞他的吧，他的漂着。",
+ "byways.two_bakers.rumour": "桥断了，有人隔着河扔面包",
+ "byways.two_bakers.n.hear": "到对岸去，听听巴特怎么说",
+ "byways.two_bakers.n.span": "用木头把莫娜的台子和巴特的台子接起来",
+ "byways.two_bakers.n.brace": "桥太窄了，再并一根梁，或者横着绑上几块板子",
+ "byways.two_bakers.hint.brace": "两根梁并排绑牢，或者在梁上横着绑板子。宽过车轮子就行。",
+ "byways.two_bakers.hint.span": "梁比九米长一点，正好够着两头。一根会晃，两根并排绑牢，再横着铺板子，就稳了。",
+ "byways.two_bakers.n.first": "桥搭好了，问问谁的车先过",
+ "byways.two_bakers.n.cross": "看着推车过桥",
+ "byways.two_bakers.n.fish": "面包掉进河里了，去捞漂着的",
+ "byways.two_bakers.hint.fish": "水面上够不着的，用风赶到岸边，或者骑着扫帚低低地过去。",
+ "byways.two_bakers.found": "捞起来一个。它比刚才重了三倍，也谦虚了三倍。",
+ "byways.two_bakers.n.pudding": "把捞上来的面包交给他们",
+ "byways.two_bakers.end.mona": "莫娜的酸面包先过了桥。对岸的人说，原来沉甸甸的东西也能过河。",
+ "byways.two_bakers.end.bart": "巴特的奶油卷先过了桥。莫娜尝了一个，说全是空气，又拿了一个。",
+ "byways.two_bakers.end.both": "两家的面包坐同一辆车过了桥。到了桥中间，谁也分不清是哪家的香味。",
+ "byways.two_bakers.end.pudding": "桥塌了，面包全湿了。两家人第一次用同一口锅，做出来的东西叫桥上布丁。",
+ "byways.two_bakers.keep.mona": "断桥旁边从此有了一座木头便桥，桥头每天有莫娜的酸面包。",
+ "byways.two_bakers.keep.bart": "断桥旁边从此有了一座木头便桥，桥头每天有巴特的奶油卷。",
+ "byways.two_bakers.keep.both": "断桥旁边从此有了一座木头便桥，桥头每天有两家合放的面包篮。",
+ "byways.two_bakers.keep.pudding": "断桥旁边从此有了一座木头便桥，桥头每天有一份桥上布丁。",
+ "byways.prompt.push": "让车过桥",
+ "byways.prompt.taste": "拿一份",
+ "byways.ui.span": "{n} 米，还差 {m} 米",
+ "byways.ui.spanOk": "两头都搭住了，手松开，让它站稳",
+ "byways.ui.spanThin": "搭住了，就是太窄，轮子站不稳",
+ "byways.ui.load": "车在桥上 {n}%",
+ "gameplay.item.sour_loaf.name": "莫娜的酸面包",
+ "gameplay.item.sour_loaf.desc": "发了三天，实心的。扔进河里会沉。回复 60 生命。",
+ "gameplay.item.sweet_roll.name": "巴特的奶油卷",
+ "gameplay.item.sweet_roll.desc": "轻得要用纸压住。回复 25 生命与 40 魔力。",
+ "gameplay.item.bread_basket.name": "两家的面包篮",
+ "gameplay.item.bread_basket.desc": "一半沉，一半轻，提起来刚好。回复 55 生命与 25 魔力。",
+ "gameplay.item.bridge_pudding.name": "桥上布丁",
+ "gameplay.item.bridge_pudding.desc": "原料是一场事故。回复 50 生命与 50 魔力。",
+ "byways.dlg.two_bakers_offer": [
+  {
+   "who": "narrator",
+   "text": "石桥断在河中间。桥边搭着半截木台，台上站着一个端面包的人，正在瞄准对岸。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "让一让。"
+  },
+  {
+   "who": "narrator",
+   "text": "面包飞出去，在河心沉了下去，连个泡都没冒。"
+  },
+  {
+   "who": "elaina",
+   "text": "……那是面包？"
+  },
+  {
+   "who": "bw_mona",
+   "text": "酸面包，发了三天，实心的。沉是应该的。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "对岸那个巴特，他扔过来的，漂着。漂着！里头全是空气，还敢论个卖。",
+   "expr": "angry"
+  },
+  {
+   "who": "elaina",
+   "text": "你们为什么要对着扔？"
+  },
+  {
+   "who": "bw_mona",
+   "text": "桥断了。爱吃我的都住他那边，爱吃他的都住我这边。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "他在那头搭了个台子，我在这头也搭了一个。就差中间九米。"
+  },
+  {
+   "who": "elaina",
+   "text": "为什么不搭完？"
+  },
+  {
+   "who": "bw_mona",
+   "text": "谁先搭，就算谁先低头。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我来搭中间」"
+    },
+    {
+     "goto": "no",
+     "text": "「那就再扔一会儿吧」"
+    }
+   ]
+  },
+  {
+   "who": "bw_mona",
+   "text": "你不是我们俩哪一边的，你搭就不算。木头在我这儿，绳子你自己想办法。",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_mona",
+   "text": "先去跟他说一声。省得他说我请了帮手。",
+   "goto": "end"
+  },
+  {
+   "who": "bw_mona",
+   "text": "我臂力好得很。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.two_bakers_on_span": [
+  {
+   "who": "bw_mona",
+   "text": "我不帮忙。我一伸手就算我搭的。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "左边那根歪了。……我没说话。"
+  }
+ ],
+ "byways.dlg.two_bakers_on_fish": [
+  {
+   "who": "bw_mona",
+   "text": "我的全沉了。你去捞他的吧，他的漂着。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "别跟他说这是优点。"
+  }
+ ],
+ "byways.dlg.two_bakers_on": [
+  {
+   "who": "bw_mona",
+   "text": "我在这头等着。对岸也有人在等，别让他等得太得意。"
+  }
+ ],
+ "byways.dlg.two_bakers_later": [
+  {
+   "who": "bw_mona",
+   "text": "今天扔了四个。有一个砸着鱼了。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "鱼没吃。"
+  }
+ ],
+ "byways.dlg.two_bakers_hear": [
+  {
+   "who": "bw_bart",
+   "text": "你从那头来的？她跟你说我的面包是空气，对吧？"
+  },
+  {
+   "who": "elaina",
+   "text": "差不多是原话。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "空气怎么了。云也是空气，没人嫌云不实在。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "你看我这台子，比她的高两寸。"
+  },
+  {
+   "who": "elaina",
+   "text": "那桥就是斜的。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "……斜的好。往她那边走，不费力。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "你搭吧，搭好了喊一声。头一车过桥的得是我的奶油卷，话我先放在这儿了。",
+   "expr": "joy"
+  }
+ ],
+ "byways.dlg.two_bakers_first": [
+  {
+   "who": "narrator",
+   "text": "最后一个结系紧了。两头都有人在用脚尖试桥面，装作只是路过。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "就这么细一条？我的车轮子比它还宽。",
+   "if": "!bw:firm>=1",
+   "choices": [
+    {
+     "goto": "brace",
+     "text": "再加固一下"
+    },
+    {
+     "goto": "go",
+     "text": "就这样过"
+    }
+   ]
+  },
+  {
+   "who": "bw_mona",
+   "text": "搭好了？那谁的车先过？",
+   "label": "go"
+  },
+  {
+   "who": "bw_bart",
+   "text": "我的！"
+  },
+  {
+   "who": "narrator",
+   "text": "声音是从对岸传过来的。他耳朵倒是很好。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "先过去的那车，面包会一路香到对岸。后过去的，人家已经吃饱了。"
+  },
+  {
+   "who": "elaina",
+   "text": "（原来是这么要紧的事。）",
+   "choices": [
+    {
+     "goto": "mona",
+     "do": "bw:first=mona",
+     "text": "莫娜的酸面包先过"
+    },
+    {
+     "goto": "bart",
+     "do": "bw:first=bart",
+     "text": "巴特的奶油卷先过"
+    },
+    {
+     "goto": "both",
+     "do": "bw:first=both",
+     "text": "两家装一车，一起过"
+    }
+   ]
+  },
+  {
+   "who": "bw_mona",
+   "text": "那是。沉的先过，桥才知道自己几斤几两。",
+   "goto": "end",
+   "label": "mona"
+  },
+  {
+   "who": "bw_bart",
+   "text": "听见没有！她选了空气！",
+   "label": "bart"
+  },
+  {
+   "who": "bw_mona",
+   "text": "……我这车就在旁边看着。塌了我可不笑。",
+   "goto": "end"
+  },
+  {
+   "who": "bw_mona",
+   "text": "一车？那得多重。",
+   "label": "both"
+  },
+  {
+   "who": "bw_bart",
+   "text": "一车？那得多香！"
+  },
+  {
+   "who": "elaina",
+   "text": "你们俩终于一起说了一句话。",
+   "goto": "end"
+  },
+  {
+   "who": "bw_mona",
+   "text": "木头还有。我什么也没说。",
+   "do": "result:brace",
+   "label": "brace"
+  }
+ ],
+ "byways.dlg.two_bakers_fell": [
+  {
+   "who": "narrator",
+   "text": "桥面先响了一声，然后整个弯了下去。车没事，车上的都下水了。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "……"
+  },
+  {
+   "who": "bw_bart",
+   "text": "……"
+  },
+  {
+   "who": "narrator",
+   "text": "两个人隔着河，一起看着面包往下游走。莫娜的那些已经看不见了。"
+  }
+ ],
+ "byways.dlg.two_bakers_pudding": [
+  {
+   "who": "narrator",
+   "text": "捞上来的面包吸饱了河水，软得立不住。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "这还能干什么。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "牛奶。鸡蛋。进炉子。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "……我奶奶管这个叫布丁。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "我奶奶也是。"
+  },
+  {
+   "who": "narrator",
+   "text": "谁也没再说话。过了一会儿，莫娜去拿鸡蛋，巴特去生火，用的是同一口锅。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "尝尝。",
+   "expr": "joy"
+  },
+  {
+   "who": "elaina",
+   "text": "（有一点河的味道。……不难吃，倒是有点奇怪。）",
+   "expr": "joy"
+  },
+  {
+   "who": "bw_bart",
+   "text": "中间那段，我们自己来搭。我从这头，她从那头。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "塌了也是一起塌。"
+  },
+  {
+   "who": "narrator",
+   "text": "天黑之前，两把锤子在河中间碰了头。"
+  }
+ ],
+ "byways.dlg.two_bakers_after_mona": [
+  {
+   "who": "bw_mona",
+   "text": "对岸来订了二十个。还问能不能做轻一点。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "我说能。我把篮子做轻一点。"
+  }
+ ],
+ "byways.dlg.two_bakers_after_bart": [
+  {
+   "who": "bw_mona",
+   "text": "他的奶油卷，我就是尝尝。"
+  },
+  {
+   "who": "elaina",
+   "text": "这是第几个了？"
+  },
+  {
+   "who": "bw_mona",
+   "text": "尝东西不数数。"
+  }
+ ],
+ "byways.dlg.two_bakers_after_both": [
+  {
+   "who": "bw_mona",
+   "text": "今天有人问，哪个是我做的。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "我说，拎一下。"
+  }
+ ],
+ "byways.dlg.two_bakers_after_pudding": [
+  {
+   "who": "bw_mona",
+   "text": "布丁卖完了。明天得先让面包掉一回河里。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "他负责扔，我负责心疼。"
+  }
+ ],
+ "byways.dlg.two_bakers_bart_mona": [
+  {
+   "who": "bw_bart",
+   "text": "她那个面包，我拿来垫桌脚。……垫之前吃了一半。"
+  }
+ ],
+ "byways.dlg.two_bakers_bart": [
+  {
+   "who": "bw_bart",
+   "text": "桥是我们两个修的。她修得沉一点，我修得高一点。"
+  }
+ ],
+ "byways.dlg.two_bakers_aside": [
+  {
+   "who": "bw_mona",
+   "text": "木头还堆着。巴特在对岸，装作没看见。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "接着搭"
+    },
+    {
+     "goto": "no",
+     "text": "再放一放"
+    }
+   ]
+  },
+  {
+   "who": "bw_mona",
+   "text": "我也装作没看见你。搭吧。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_mona",
+   "text": "行。河又不会变宽。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.two_bakers_bart_before": [
+  {
+   "who": "bw_bart",
+   "text": "站低一点。她正瞄准呢。"
+  }
+ ],
+ "byways.dlg.two_bakers_bart_on": [
+  {
+   "who": "bw_bart",
+   "text": "你忙你的，我就站在这儿。高两寸。"
+  }
+ ],
+ "byways.name.bw_pepin": "佩平",
+ "byways.name.bw_ottilie": "奥蒂莉",
+ "byways.fog_post.title": "雾里的邮差",
+ "byways.fog_post.place": "西路的石龛，到山上的小屋",
+ "byways.fog_post.desc": "邮差佩平只在有雾的时候走得动路。包里有六封信，全是给山上奥蒂莉太太的。",
+ "byways.fog_post.said": "有雾的时候，世界只有十步大。十步，我走得动。",
+ "byways.fog_post.said.quarry": "包给你。沉的那封放底下，它怕压着别人。",
+ "byways.fog_post.said.letters": "一共六封。掂一掂就知道是不是。",
+ "byways.fog_post.rumour": "清晨有雾的时候，石龛那边有人在问路",
+ "byways.fog_post.n.wood": "陪佩平绕过林子，走到山上的小屋",
+ "byways.fog_post.hint.wood": "别离他太远，十步以外他就站住了。有东西靠近的时候，先把它引开。",
+ "byways.fog_post.n.hill": "陪佩平走完最后一段上坡路",
+ "byways.fog_post.hint.hill": "别离他太远，十步以外他就站住了。",
+ "byways.fog_post.n.guard": "佩平歇脚的时候，别让纸怪碰他的邮包",
+ "byways.fog_post.hint.guard": "它们只认得信。打它们一下，它们就只认得你了。",
+ "byways.fog_post.n.quarry": "背着邮包，悄悄穿过采石场",
+ "byways.fog_post.hint.quarry": "有墙就贴着墙走，慢一点。他们看得见人，看不见影子。",
+ "byways.fog_post.n.letters": "信散了一地，把六封都找回来",
+ "byways.fog_post.hint.letters": "信是干的，草是湿的。草叶上发亮的地方，多看一眼。",
+ "byways.fog_post.found": "一封。上面的字让露水泡开了，像一小片蓝色的树林。",
+ "byways.fog_post.n.sort": "地址都花了，想想这六封信是谁写的",
+ "byways.fog_post.o.sort.think": "地址都花了，想想这六封信是谁写的",
+ "byways.fog_post.o.sort.rewind": "用溯光看看信封上原来的字",
+ "byways.fog_post.hint.sort": "看看纸，看看墨，再看看邮票。",
+ "byways.fog_post.n.door": "把信交给奥蒂莉太太",
+ "byways.fog_post.n.wrong": "把信交给奥蒂莉太太",
+ "byways.fog_post.wait.wood": "雾散了，佩平走不动了。等下一场雾",
+ "byways.fog_post.cry": "佩平：对不起，请问那边那位，是您的狗吗？",
+ "byways.fog_post.step1": "佩平：左边那棵树我认识。上回我跟它聊过。",
+ "byways.fog_post.step2": "佩平：再走十步。十步我走得动。",
+ "byways.fog_post.end.quiet": "伊蕾娜什么也没说。奥蒂莉太太把六封信放进抽屉，抽屉里已经有很多了。",
+ "byways.fog_post.end.told": "奥蒂莉太太早就知道是谁写的。这一回，她写了回信。",
+ "byways.fog_post.end.mixed": "奥蒂莉太太多了一个儿子。她说，天气写得这么好，认下也不亏。",
+ "byways.fog_post.keep.quiet": "石龛旁边立起了一只红色的信箱。帮过忙的人，会往里面寄信。",
+ "byways.fog_post.keep.told": "石龛旁边立起了一只红色的信箱。帮过忙的人，会往里面寄信。",
+ "byways.fog_post.keep.mixed": "石龛旁边立起了一只红色的信箱。帮过忙的人，会往里面寄信。",
+ "byways.prompt.letters": "打开信箱",
+ "byways.prompt.think": "想一想",
+ "byways.prompt.bag": "放下邮包",
+ "byways.ui.alarm": "警觉 {n}%",
+ "byways.ui.fear": "害怕 {n}%",
+ "byways.ui.stop.far": "他站住了，等你",
+ "byways.ui.stop.foe": "他不敢走了",
+ "byways.ui.stop.when": "雾散了，他走不动了",
+ "byways.wait.fog": "等雾起来",
+ "story.board.bw_post.title": "六封没有地址的信",
+ "story.board.bw_post.paper": "信纸是哪儿来的？",
+ "story.board.bw_post.paper.hint": "摸起来糙，边上还有一截麻绳印",
+ "story.board.bw_post.stamp": "邮票有什么不对？",
+ "story.board.bw_post.stamp.hint": "真寄过的信，邮票上总要挨一下",
+ "story.board.bw_post.who": "那么，是谁写的？",
+ "story.board.bw_post.who.hint": "想清楚就写下来。写错了，也是一种答案",
+ "story.board.bw_post.end": "她把六封信按沉的在下、轻的在上，重新系好了。",
+ "story.clue.bw_wrap.title": "包裹纸",
+ "story.clue.bw_wrap.text": "邮局用来包东西的纸，裁得整整齐齐，一边还留着绳印。",
+ "story.clue.bw_unstamped.title": "没盖过戳的邮票",
+ "story.clue.bw_unstamped.text": "六张都是新的。这些信从来没有离开过邮局。",
+ "story.clue.bw_weather.title": "每封都写天气",
+ "story.clue.bw_weather.text": "「今天有雾，十步。」「今天有雾，十步，遇见一头牛。」",
+ "story.clue.bw_pepin.title": "佩平写的",
+ "story.clue.bw_pepin.text": "山上没有人写信来。没有信，他就没有理由上去。",
+ "story.clue.bw_son.title": "她儿子写的",
+ "story.clue.bw_son.text": "一个在远处的儿子，不好意思写自己的名字。",
+ "story.clue.bw_self.title": "她自己写的",
+ "story.clue.bw_self.text": "一个人住久了，也会想收到点什么。",
+ "byways.dlg.fog_post_offer": [
+  {
+   "who": "narrator",
+   "text": "雾里有人在咳嗽。咳完一声，还说一句对不起。"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "对不起，请问前面是路，还是别的什么？"
+  },
+  {
+   "who": "elaina",
+   "text": "是路。"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "太好了。上回我问的是一头牛，它让我想清楚再走。"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "我是送信的。山上那位奥蒂莉太太，六封。"
+  },
+  {
+   "who": "elaina",
+   "text": "雾这么大，不等散了再走？"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "散了我就走不了了。天一晴，前头那么多路，每条都看得见。我站在这儿挑，能挑到天黑。"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "有雾的时候，世界只有十步大。十步，我走得动。"
+  },
+  {
+   "who": "elaina",
+   "text": "（听上去居然有点道理。）"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "去她家有两条路。绕林子的远，有些不爱讲话的动物。穿采石场的近，有几位收过路费的，不收钱，收信。",
+   "choices": [
+    {
+     "goto": "wood",
+     "do": "result:wood",
+     "text": "「我陪你绕林子走」"
+    },
+    {
+     "goto": "quarry",
+     "do": "result:quarry",
+     "text": "「邮包给我，我穿采石场」"
+    },
+    {
+     "goto": "no",
+     "text": "「我还有别的路要走」"
+    }
+   ]
+  },
+  {
+   "who": "bw_pepin",
+   "text": "那麻烦您走在我十步以内。您要是走远了，对我来说，您就是没来过。",
+   "goto": "end",
+   "label": "wood"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "沉的那封放底下，它怕压着别人。我绕过去，在她家门口等您。",
+   "goto": "end",
+   "label": "quarry"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "您真好，您有很多条路，还能走。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.fog_post_soon": [
+  {
+   "who": "bw_pepin",
+   "text": "对不起，我现在不能走。您看，太清楚了。"
+  },
+  {
+   "who": "narrator",
+   "text": "他站在路口，面前有四条路。他把每一条都看了一遍，又看了一遍。"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "天亮前后会起雾。您要是不嫌石头凉，可以坐着等。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到起雾"
+    },
+    {
+     "goto": "end",
+     "text": "起雾的时候再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "天一点一点黑下去，又一点一点白回来。先是山没有了，后来是路。",
+   "do": "result:rest",
+   "label": "sit"
+  }
+ ],
+ "byways.dlg.fog_post_on_wood": [
+  {
+   "who": "bw_pepin",
+   "text": "十步。您在十步里头，我就走得动。"
+  }
+ ],
+ "byways.dlg.fog_post_on_quarry": [
+  {
+   "who": "bw_pepin",
+   "text": "沉的那封放底下。它不说，可我知道它在意。"
+  }
+ ],
+ "byways.dlg.fog_post_on_letters": [
+  {
+   "who": "bw_pepin",
+   "text": "对不起，都怪我。我一害怕，手就松了。它们也是。"
+  }
+ ],
+ "byways.dlg.fog_post_on": [
+  {
+   "who": "bw_pepin",
+   "text": "您先去。我在这儿听着。"
+  }
+ ],
+ "byways.dlg.fog_post_later": [
+  {
+   "who": "bw_pepin",
+   "text": "对不起，请问您决定走哪条了吗？我可以参考一下。"
+  }
+ ],
+ "byways.dlg.fog_post_rest": [
+  {
+   "who": "narrator",
+   "text": "佩平把邮包搁在石头上，坐下来喘气。"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "对不起，歇一小会儿。这儿以前是个好地方。"
+  },
+  {
+   "who": "elaina",
+   "text": "以前？"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "后来有些纸片会飞过来。它们没有收信人，看见有收信人的，就想挤进来。"
+  },
+  {
+   "who": "narrator",
+   "text": "雾里有什么东西沙沙地响。"
+  }
+ ],
+ "byways.dlg.fog_post_scatter": [
+  {
+   "who": "narrator",
+   "text": "邮包敞着口，六封信飞进了雾里。白的飞进白的，一下子就看不见了。"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "对不起。……我是在跟它们说。"
+  }
+ ],
+ "byways.dlg.fog_post_wetink": [
+  {
+   "who": "narrator",
+   "text": "六封信都找回来了。地址让露水泡开了，一个字也认不出。信纸倒是半张着口。"
+  },
+  {
+   "who": "elaina",
+   "text": "（看别人的信不太好。……不过总得知道该交给谁。）"
+  }
+ ],
+ "byways.dlg.fog_post_door": [
+  {
+   "who": "narrator",
+   "text": "门口坐着一位老太太，正在给一只空花盆浇水。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "六封。这个月下雾下得勤。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "我眼睛不行了。你念一封给我听，随便哪封。"
+  },
+  {
+   "who": "narrator",
+   "text": "伊蕾娜拆开最上面那封。纸有点糙，像是包过东西的。"
+  },
+  {
+   "who": "elaina",
+   "text": "「今天有雾，十步。左边那棵树又胖了。希望您那边也有雾，这样我们看见的就是一样的。」"
+  },
+  {
+   "who": "elaina",
+   "text": "……没有署名。"
+  },
+  {
+   "who": "narrator",
+   "text": "栅栏外面，邮差正在很用心地数一根木桩。"
+  },
+  {
+   "who": "elaina",
+   "text": "（邮票没盖过戳。……原来是这样。）"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "写得真好。你说，会是谁写的呢？",
+   "choices": [
+    {
+     "goto": "quiet",
+     "do": "bw:tell=quiet",
+     "text": "（什么也不说）"
+    },
+    {
+     "goto": "told",
+     "do": "bw:tell=told",
+     "text": "「写信的人，就在栅栏外面」"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "大概是个很会看天气的人。",
+   "label": "quiet"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "嗯。大概是的。"
+  },
+  {
+   "who": "narrator",
+   "text": "她把信收进抽屉。抽屉里已经有很多了，码得整整齐齐，一看就知道，每一封都量过厚度。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "下回来，早一点。雾没散的时候，我烤了饼也看不见焦没焦，得有个人帮我闻。",
+   "goto": "end"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "我知道啊。",
+   "label": "told"
+  },
+  {
+   "who": "elaina",
+   "text": "您知道？",
+   "expr": "surprised"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "邮票是去年他在我这儿歇脚，我卖给他的。整整一版，他说要慢慢用。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "他不说，我也不好说。说破了，他就没有借口来了。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "不过你都念出来了。……等着，我写几个字。"
+  },
+  {
+   "who": "narrator",
+   "text": "她写得很慢。信封上端端正正，写着收信人的名字。佩平接过去，掂了掂，没有拆。"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "这封很沉。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "当心，别放在底下。"
+  }
+ ],
+ "byways.dlg.fog_post_wrong_son": [
+  {
+   "who": "narrator",
+   "text": "门口坐着一位老太太，正在给一只空花盆浇水。"
+  },
+  {
+   "who": "elaina",
+   "text": "六封。是您儿子写来的。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "我没有儿子。"
+  },
+  {
+   "who": "narrator",
+   "text": "风把雾吹薄了一点。栅栏外面，邮差把帽子拿了下来，又戴上去。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "念来听听。"
+  },
+  {
+   "who": "elaina",
+   "text": "「今天有雾，十步。左边那棵树又胖了。」"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "……写得真好。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "行，那就算我儿子吧。这么大岁数了，白捡一个。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "你跟他说，下回来，把鞋底擦干净。"
+  }
+ ],
+ "byways.dlg.fog_post_wrong_self": [
+  {
+   "who": "narrator",
+   "text": "门口坐着一位老太太，正在给一只空花盆浇水。"
+  },
+  {
+   "who": "elaina",
+   "text": "六封。……是您自己写的吧。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "我？我写给自己做什么。我说的话，我都听过了。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "念来听听。"
+  },
+  {
+   "who": "elaina",
+   "text": "「今天有雾，十步。左边那棵树又胖了。」"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "这哪是我。我从来不夸树。"
+  },
+  {
+   "who": "narrator",
+   "text": "栅栏外面，邮差把帽子拿了下来，又戴上去。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "那就先算是个没见过面的儿子吧。会看天气，不会写名字。像是我家的。"
+  }
+ ],
+ "byways.dlg.fog_post_after_quiet": [
+  {
+   "who": "bw_pepin",
+   "text": "昨天没有雾。我站了一上午，后来看见烟囱冒烟，就朝着烟走。"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "路只有一条的时候，晴天也行。"
+  }
+ ],
+ "byways.dlg.fog_post_after_told": [
+  {
+   "who": "bw_pepin",
+   "text": "她回信了。我还没拆。"
+  },
+  {
+   "who": "elaina",
+   "text": "为什么？"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "拆开就只有一封了。没拆的时候，它想写多少就有多少。"
+  }
+ ],
+ "byways.dlg.fog_post_after_mixed": [
+  {
+   "who": "bw_pepin",
+   "text": "请问，您知道当儿子的，一般几天写一封信？"
+  },
+  {
+   "who": "elaina",
+   "text": "三天？"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "那太少了。"
+  }
+ ],
+ "byways.dlg.fog_post_ottilie": [
+  {
+   "who": "bw_ottilie",
+   "text": "站着干什么，进来坐。花盆挪一挪。"
+  },
+  {
+   "who": "elaina",
+   "text": "盆里种了什么？"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "还没想好。先浇着。"
+  }
+ ],
+ "byways.dlg.fog_post_aside": [
+  {
+   "who": "bw_pepin",
+   "text": "对不起，您走了以后我又往前走了两步。然后退回来了。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "接着送信"
+    },
+    {
+     "goto": "no",
+     "text": "再等等"
+    }
+   ]
+  },
+  {
+   "who": "bw_pepin",
+   "text": "太好了。请您走在前头。……不，请您走在旁边。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "没关系。信不急，急的是我。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.fog_post_ottilie_before": [
+  {
+   "who": "bw_ottilie",
+   "text": "有信吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "没有。"
+  },
+  {
+   "who": "bw_ottilie",
+   "text": "那就是还没起雾。"
+  }
+ ],
+ "byways.name.bw_vera": "薇拉",
+ "byways.walking_stones.title": "夜里会走路的石头",
+ "byways.walking_stones.place": "大路旁的立石",
+ "byways.walking_stones.desc": "薇拉替地图局画立石，三年画了三张，没有一张对得上。局里说，石头不会走，是她的手会抖。",
+ "byways.walking_stones.said": "三面小旗，三个方向。石头要是歪的，就画歪一点。",
+ "byways.walking_stones.said.night": "别点灯，别念咒，也别来回走。换了我，有人举着灯盯着我，我也不动。",
+ "byways.walking_stones.said.warm": "慢慢烤。石头跟人一样，一下子热起来会裂。",
+ "byways.walking_stones.said.pegs": "五根桩子，顺着脚印插。",
+ "byways.walking_stones.rumour": "有人跟石头对视了一整天",
+ "byways.walking_stones.n.draw": "站到三面小旗那里，把立石画下来",
+ "byways.walking_stones.o.draw.east": "东边的小旗：站定，把立石放在正中间",
+ "byways.walking_stones.o.draw.south": "南边的小旗：站定，把立石放在正中间",
+ "byways.walking_stones.o.draw.west": "西边的小旗：站定，把立石放在正中间",
+ "byways.walking_stones.wait.draw": "天黑了，石头也看不清。等天亮再画",
+ "byways.walking_stones.hint.draw": "站在小旗旁边别动，让石头待在画面中央，等铅笔画完。",
+ "byways.walking_stones.cap.east": "东边。站得很齐，像在等人点名。",
+ "byways.walking_stones.cap.south": "南边。最矮的那块，背上有一层干了的泥。",
+ "byways.walking_stones.cap.west": "西边。别处的草都压白了，这几块底下的草还是绿的。",
+ "byways.walking_stones.n.show": "把三张图拿给薇拉",
+ "byways.walking_stones.n.night": "夜里十点到三点，躲在低洼处看着立石。别点灯，别施法，别走动",
+ "byways.walking_stones.hint.night": "站着别动就行。石头比人有耐心，人得装得有耐心。",
+ "byways.walking_stones.got.night": "四块石头先后抖了一下。底下伸出了脚，很短，沾着泥。",
+ "byways.walking_stones.n.follow": "跟着泥脚印走，看它们去哪儿",
+ "byways.walking_stones.hint.follow": "脚印是湿的，会反光。往坡下找。",
+ "byways.walking_stones.got.follow": "坡脚下有什么在吐泡。泡很小，一个接一个，像有人在梦里数数。",
+ "byways.walking_stones.n.think": "理一理：石头为什么要在夜里走路",
+ "byways.walking_stones.hint.think": "再看看那三张画。画上都有。",
+ "byways.walking_stones.n.tell": "把结论告诉薇拉",
+ "byways.walking_stones.n.tell_wrong": "把结论告诉薇拉",
+ "byways.walking_stones.n.warm": "把坡脚的圆石头烤热",
+ "byways.walking_stones.o.warm.fire": "用火把坡脚的圆石头烤热，不要停太久",
+ "byways.walking_stones.o.warm.coals": "圆石头旁有炭坑，也可以用薇拉的炭来垫",
+ "byways.walking_stones.hint.warm": "圆石头要连着烤三回，中间凉下来就不算了。",
+ "byways.walking_stones.n.warmed": "告诉薇拉，石头热了",
+ "byways.walking_stones.n.pegs": "顺着脚印，插下五根白桩子",
+ "byways.walking_stones.n.pegged": "告诉薇拉，桩子插好了",
+ "byways.walking_stones.end.hearth": "坡脚有了一块整夜都热的石头。四块立石围着它睡，天亮前自己站回去。",
+ "byways.walking_stones.end.pegs": "五根白桩子连成一条路。薇拉在地图上写：此处有石，夜间通行。",
+ "byways.walking_stones.end.myth": "薇拉照着写进了地图。后来每天早上，石头都站在不一样的地方，像是怕人失望。",
+ "byways.walking_stones.keep.hearth": "入夜以后，它们总朝着同一个方向坐。那边有一颗还没被找到的星星。",
+ "byways.walking_stones.keep.pegs": "最后一根桩子上系着布条，总朝着同一个方向飘。那边有一颗还没被找到的星星。",
+ "byways.walking_stones.keep.myth": "每天早上，路边的立石都会换个样子。",
+ "byways.prompt.lay": "垫一块热炭",
+ "byways.prompt.peg": "插下桩子",
+ "story.board.bw_stones.title": "石头为什么要走路",
+ "story.board.bw_stones.feet": "是什么在搬石头？",
+ "story.board.bw_stones.feet.hint": "总得有脚",
+ "story.board.bw_stones.why": "石头身上有什么值得搬？",
+ "story.board.bw_stones.why.hint": "白天有，夜里别处没有",
+ "story.board.bw_stones.goal": "所以，它们夜里出门是为了……",
+ "story.board.bw_stones.goal.hint": "想清楚就写下来。薇拉会照着写进地图",
+ "story.board.bw_stones.end": "她把三张画并排摆好，在底下写了一句话。",
+ "story.clue.bw_mud.title": "背上的干泥",
+ "story.clue.bw_mud.text": "最矮的那块，背上有一层泥，干了又裂开。泥底下好像有个肩膀的形状。",
+ "story.clue.bw_warm.title": "晒了一天的石头",
+ "story.clue.bw_warm.text": "半夜摸上去，还留着一点下午。",
+ "story.clue.bw_grass.title": "底下的草是绿的",
+ "story.clue.bw_grass.text": "压得久的草会变白。这几块底下的没有。",
+ "story.clue.bw_brood.title": "给小的取暖",
+ "story.clue.bw_brood.text": "坡脚那团东西一直在吐泡。泡很小，出泡的也很小。",
+ "story.clue.bw_stars.title": "去看星星",
+ "story.clue.bw_stars.text": "坡下没有树，天很大。",
+ "story.clue.bw_bored.title": "站久了，换个地方",
+ "story.clue.bw_bored.text": "换了谁站几百年，都会想换条腿。",
+ "byways.dlg.walking_stones_offer": [
+  {
+   "who": "narrator",
+   "text": "一张野外用的小桌子，一把尺，一盏没点的灯。桌子后面的人正在跟一块石头对视。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "别动。……没说你，说它。"
+  },
+  {
+   "who": "elaina",
+   "text": "它看起来不打算动。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "去年它也是这么看着我的。"
+  },
+  {
+   "who": "narrator",
+   "text": "她摊开三张图。同一片石头，三年，三个样子。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "我替地图局画图。三年画了三张，没有一张对得上。局里说石头不会走，是我的手会抖。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "我端汤都不抖。"
+  },
+  {
+   "who": "elaina",
+   "text": "也许有人夜里来搬过？"
+  },
+  {
+   "who": "bw_vera",
+   "text": "一块比两头牛还重。谁这么闲？"
+  },
+  {
+   "who": "bw_vera",
+   "text": "你替我画三张，三个方向。你的手跟我没关系，他们总该信了。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我来画」"
+    },
+    {
+     "goto": "no",
+     "text": "「我的手也会抖」"
+    }
+   ]
+  },
+  {
+   "who": "bw_vera",
+   "text": "地上插了三面小旗，站在旗子那儿画。石头要是歪的，就画歪一点。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_vera",
+   "text": "那算了。局里已经有一个手抖的了。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.walking_stones_on_draw": [
+  {
+   "who": "bw_vera",
+   "text": "别画得太好看。局里一看见好看的，就说是想出来的。"
+  }
+ ],
+ "byways.dlg.walking_stones_on_night": [
+  {
+   "who": "bw_vera",
+   "text": "我把灯收起来了。你也是，别点灯。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "要坐着等天黑也行，我这儿有第二条毯子。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到夜里"
+    },
+    {
+     "goto": "end",
+     "text": "自己走走，到时候再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "太阳下去得很慢。薇拉一直在削同一支铅笔。等到什么都看不清的时候，那支铅笔已经很短了。",
+   "do": "result:rest",
+   "label": "sit"
+  }
+ ],
+ "byways.dlg.walking_stones_on_follow": [
+  {
+   "who": "bw_vera",
+   "text": "它们往坡下去了？……你先别告诉我，让我再相信它们一会儿。"
+  }
+ ],
+ "byways.dlg.walking_stones_on_think": [
+  {
+   "who": "bw_vera",
+   "text": "写原因的时候，写成一句话。局里的格子就那么大。"
+  }
+ ],
+ "byways.dlg.walking_stones_on": [
+  {
+   "who": "bw_vera",
+   "text": "我在这儿看着桌子。桌子到现在为止还没走过。"
+  }
+ ],
+ "byways.dlg.walking_stones_later": [
+  {
+   "who": "bw_vera",
+   "text": "我自己再画一张。……你看，这回又不一样。"
+  }
+ ],
+ "byways.dlg.walking_stones_show": [
+  {
+   "who": "narrator",
+   "text": "伊蕾娜的三张图，薇拉的三张图，摆成两排。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "第四块。我昨天画的，在树的左边。"
+  },
+  {
+   "who": "elaina",
+   "text": "我刚才画的，在树的右边。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "你的手抖吗？"
+  },
+  {
+   "who": "elaina",
+   "text": "不抖。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "太好了。那就是石头的事了。",
+   "expr": "joy"
+  },
+  {
+   "who": "bw_vera",
+   "text": "夜里十点到三点，我守过一次。点着灯守的。它们一动不动，站得比白天还直。"
+  },
+  {
+   "who": "elaina",
+   "text": "因为您点着灯。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "……对。换了我，有人举着灯盯着我，我也不动。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "那边有块低洼的地方，能藏人。别点灯，别念咒，也别来回走。看见什么都记下来。"
+  }
+ ],
+ "byways.dlg.walking_stones_tell": [
+  {
+   "who": "bw_vera",
+   "text": "看见了？写成一句话。"
+  },
+  {
+   "who": "elaina",
+   "text": "石头底下有脚，泥做的。它们白天让石头晒太阳，夜里搬回去，给小的取暖。"
+  },
+  {
+   "who": "narrator",
+   "text": "薇拉看着自己的三张图，看了很久。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "所以这三年，我画的是一家子的暖炉。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "照实写的话，局里会派人来，把石头用灰浆砌死。他们最怕地图上有东西会动。"
+  },
+  {
+   "who": "elaina",
+   "text": "那就让它不用动，或者让它动得有规矩。",
+   "choices": [
+    {
+     "goto": "warm",
+     "do": "bw:way=warm",
+     "text": "在坡脚留一块热石头，它们就不用搬了"
+    },
+    {
+     "goto": "pegs",
+     "do": "bw:way=pegs",
+     "text": "把它们走的路标出来，画进地图里"
+    }
+   ]
+  },
+  {
+   "who": "bw_vera",
+   "text": "一块热石头，换四块老实石头。……划算。",
+   "label": "warm"
+  },
+  {
+   "who": "bw_vera",
+   "text": "坡脚有块圆的，够厚。慢慢烤。石头跟人一样，一下子热起来会裂。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "你要是不带火，我炭盆里有炭。",
+   "goto": "end"
+  },
+  {
+   "who": "bw_vera",
+   "text": "画一条会走的虚线？",
+   "label": "pegs"
+  },
+  {
+   "who": "elaina",
+   "text": "河也会走，你们照样画。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "……这句我要写进报告里。桩子给你，五根，顺着脚印插。"
+  }
+ ],
+ "byways.dlg.walking_stones_wrong": [
+  {
+   "who": "bw_vera",
+   "text": "看见了？写成一句话。"
+  },
+  {
+   "who": "elaina",
+   "text": "它们去看星星。坡下没有树，天很大。",
+   "if": "bw:why==bw_stars"
+  },
+  {
+   "who": "bw_vera",
+   "text": "石头。去看星星。",
+   "if": "bw:why==bw_stars"
+  },
+  {
+   "who": "elaina",
+   "text": "夜里，排着队去。",
+   "if": "bw:why==bw_stars"
+  },
+  {
+   "who": "elaina",
+   "text": "站久了，换个地方站站。",
+   "if": "bw:why==bw_bored"
+  },
+  {
+   "who": "bw_vera",
+   "text": "……我在局里，也常常这么想。",
+   "if": "bw:why==bw_bored"
+  },
+  {
+   "who": "narrator",
+   "text": "薇拉提起笔，放下，又提起来。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "局里要的是原因。这个，怎么说也是一个原因。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "而且比手抖好听。",
+   "expr": "joy"
+  },
+  {
+   "who": "narrator",
+   "text": "她写得很端正。坡脚那边，有什么东西吐了个泡，又咽了回去。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……总觉得漏看了什么。）"
+  }
+ ],
+ "byways.dlg.walking_stones_warmed": [
+  {
+   "who": "narrator",
+   "text": "圆石头热得能煎蛋。泥团们先是散开，过了一会儿，一个一个挪了回来。最小的那个爬上去，吐了个很大的泡。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "它们不搬了？"
+  },
+  {
+   "who": "elaina",
+   "text": "看样子，先不搬了。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "那我明天画的图，后天还是对的。"
+  },
+  {
+   "who": "narrator",
+   "text": "她把三张旧图叠好，收进了夹子里。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "留着。万一哪天石头凉了，总得有人记得它们走过。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "还有一件事。它们夜里坐着，脸全朝一个方向。我顺着看过去，那边好像有光。"
+  }
+ ],
+ "byways.dlg.walking_stones_pegged": [
+  {
+   "who": "narrator",
+   "text": "五根白桩子，从立石一路排到坡脚。最后一根上系着一条布。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "「此处有石，夜间通行。」"
+  },
+  {
+   "who": "elaina",
+   "text": "局里会信吗？"
+  },
+  {
+   "who": "bw_vera",
+   "text": "局里信印出来的东西。"
+  },
+  {
+   "who": "bw_vera",
+   "text": "布条是我系的，系的时候没有风。可它老朝一个方向飘。你顺着去看看，那边好像有光。"
+  }
+ ],
+ "byways.dlg.walking_stones_after_hearth": [
+  {
+   "who": "bw_vera",
+   "text": "昨晚在那块石头上煎了个蛋。"
+  },
+  {
+   "who": "elaina",
+   "text": "好吃吗？"
+  },
+  {
+   "who": "bw_vera",
+   "text": "分了一半给它们。它们把蛋也围起来了。"
+  }
+ ],
+ "byways.dlg.walking_stones_after_pegs": [
+  {
+   "who": "bw_vera",
+   "text": "今早有两个人拿着我的地图，问我几点发车。"
+  }
+ ],
+ "byways.dlg.walking_stones_after_myth": [
+  {
+   "who": "bw_vera",
+   "text": "今天来了一车人，带着毯子，说要陪石头看星星。"
+  },
+  {
+   "who": "elaina",
+   "text": "石头呢？"
+  },
+  {
+   "who": "bw_vera",
+   "text": "嫌吵，往后挪了一点。"
+  }
+ ],
+ "byways.dlg.bw_stones_doubt": [
+  {
+   "who": "elaina",
+   "text": "（不对。……再看看那三张画。）"
+  }
+ ],
+ "byways.dlg.walking_stones_aside": [
+  {
+   "who": "bw_vera",
+   "text": "你的图我压在尺子底下，没动。石头动没动，我不敢保证。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "接着查"
+    },
+    {
+     "goto": "no",
+     "text": "再等等"
+    }
+   ]
+  },
+  {
+   "who": "bw_vera",
+   "text": "铅笔给你削好了。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_vera",
+   "text": "那我继续盯着。它先眨眼就算我赢。",
+   "label": "no"
+  }
+ ],
+ "byways.name.bw_cecile": "塞西尔",
+ "byways.borrowed_rain.title": "借来的雨",
+ "byways.borrowed_rain.place": "花谷",
+ "byways.borrowed_rain.desc": "花谷四十一天没下雨。塞西尔从南边的村子借来一场，装在罐子里，账记得清清楚楚。",
+ "byways.borrowed_rain.said": "六畦，每一畦都要喝一点。多了烂根，少了白搭。",
+ "byways.borrowed_rain.said.pay": "怎么来的，怎么回去。水要变轻，往上走。",
+ "byways.borrowed_rain.rumour": "花谷有人抱着罐子，罐子里在打雷",
+ "byways.borrowed_rain.n.water": "用风推着云，把六畦地都浇到",
+ "byways.borrowed_rain.hint.water": "云走得慢，停得也慢。推一下，等它过去，再从对面推一下，它就停住了。",
+ "byways.borrowed_rain.n.book": "去看看塞西尔的账本",
+ "byways.borrowed_rain.wait.pay": "雨债六个钟头后到期，还有 {left} 个钟头",
+ "byways.borrowed_rain.n.pay": "到谷底的洼地，让水变成白气，把雨还回去",
+ "byways.borrowed_rain.hint.pay": "先有水，再有火。两样碰在一起，水就轻了。",
+ "byways.borrowed_rain.got.pay": "白气从洼地里升起来，在半空攒成一小团，想了想，往南边去了。",
+ "byways.borrowed_rain.n.grow": "去找塞西尔销账",
+ "byways.borrowed_rain.n.pool": "去找塞西尔销账",
+ "byways.borrowed_rain.n.thyme": "去找塞西尔销账",
+ "byways.borrowed_rain.end.bed": "六畦花开了。塞西尔的账本上，四月十一日那场雨后面，写着「还清」。",
+ "byways.borrowed_rain.end.pool": "花没有开，洼地成了一片莲塘。等了六十年的莲子，等到了一个手重的人。",
+ "byways.borrowed_rain.end.thyme": "花嫌水少，没有开。百里香开了一地，它最烦别人给它浇水。",
+ "byways.borrowed_rain.keep.bed": "花谷从此有了六畦开着的花。",
+ "byways.borrowed_rain.keep.pool": "花谷的洼地从此有了一片莲塘。",
+ "byways.borrowed_rain.keep.thyme": "花谷从此有了六畦百里香，蜜蜂很满意。",
+ "byways.ui.water": "{n} / {of} · 云里还有 {w}%",
+ "byways.dlg.borrowed_rain_offer": [
+  {
+   "who": "narrator",
+   "text": "六畦地裂得像旧盘子。田埂上坐着一位戴草帽的女人，膝上摊着账本，脚边放着一只盖得很紧的罐子。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "四十一天没下雨。昨天夜里，我去借了一场。"
+  },
+  {
+   "who": "elaina",
+   "text": "雨还能借？"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "能借，要还。"
+  },
+  {
+   "who": "narrator",
+   "text": "她把罐子转过来。标签上写着：四月十一日，下午。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "南边村子的。那天下午他们下了两场，用不完。"
+  },
+  {
+   "who": "elaina",
+   "text": "（字写得很端正，不像在开玩笑。）"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "你是从布鲁诺那边过来的吧，身上有羊味。他那朵云，是这朵的表姐。",
+   "if": "bwdone:more_sheep"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "这朵不大，也不听我的。我一扇扇子，它就往沟里跑。你是管风的吧？"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "六畦，每一畦都要喝一点。多了烂根，少了白搭。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我来赶云」"
+    },
+    {
+     "goto": "no",
+     "text": "「我怕赶不好」"
+    }
+   ]
+  },
+  {
+   "who": "bw_cecile",
+   "text": "那我开盖了。它不急，等你的风。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "赶不好也是一种赶法。想好了再来，雨又不会馊。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.borrowed_rain_on_water": [
+  {
+   "who": "bw_cecile",
+   "text": "它要停下来，得有人从对面拦一下。人也一样。"
+  }
+ ],
+ "byways.dlg.borrowed_rain_on_pay": [
+  {
+   "who": "bw_cecile",
+   "text": "还早。提前还的不算诚意，算赶人。",
+   "if": "!bw:due>=1"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "要坐这儿等也行。田埂给你一半。",
+   "if": "!bw:due>=1",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到账到期"
+    },
+    {
+     "goto": "end",
+     "text": "去别处走走"
+    }
+   ]
+  },
+  {
+   "who": "bw_cecile",
+   "text": "到时候了。谷底那片洼地，雨最后都流到那儿。水要变轻，要往上走。",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "塞西尔记账，伊蕾娜看书。中间有只蚂蚱从账本跳到书上，又跳了回去。",
+   "do": "result:rest",
+   "label": "sit"
+  }
+ ],
+ "byways.dlg.borrowed_rain_on": [
+  {
+   "who": "bw_cecile",
+   "text": "我在记账。你说你的。"
+  }
+ ],
+ "byways.dlg.borrowed_rain_later": [
+  {
+   "who": "bw_cecile",
+   "text": "罐子我盖着呢。它在里头打雷，声音像有人在隔壁搬椅子。"
+  }
+ ],
+ "byways.dlg.borrowed_rain_book": [
+  {
+   "who": "narrator",
+   "text": "云瘦成了一小条，绕着塞西尔的草帽转了一圈，散了。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "我来记。「六畦，良。」",
+   "if": "bw:right>=4"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "我来记。「六畦，溢。」……底下那片洼地，都能养鱼了。",
+   "if": "bw:flood>=3"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "我来记。「六畦，薄。」剩下的归太阳。",
+   "if": "!bw:right>=4 & !bw:flood>=3"
+  },
+  {
+   "who": "elaina",
+   "text": "「溢」也要记？",
+   "if": "bw:flood>=3"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "借多少写多少。糊涂账，雨也不认。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "雨债六个钟头到期，到时候要还。"
+  },
+  {
+   "who": "elaina",
+   "text": "怎么还？"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "怎么来的，怎么回去。水要变轻，往上走。扇子、梯子我都试过，还劝过。"
+  },
+  {
+   "who": "elaina",
+   "text": "（让水变轻。……先有水，再有火。）"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "谷底有片洼地，雨最后都流到那儿。六个钟头以后，在那儿还。"
+  }
+ ],
+ "byways.dlg.borrowed_rain_grow": [
+  {
+   "who": "narrator",
+   "text": "塞西尔抬头看了一会儿天，低头在账本上画了一道线。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "「四月十一日，下午。还清。」"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "花快开了。种子是混着撒的，开什么颜色，得有人先说一声。"
+  },
+  {
+   "who": "elaina",
+   "text": "说一声就行？"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "花很好商量，就怕没人跟它商量。",
+   "choices": [
+    {
+     "goto": "white",
+     "do": "bw:color=white",
+     "text": "白的"
+    },
+    {
+     "goto": "red",
+     "do": "bw:color=red",
+     "text": "红的"
+    },
+    {
+     "goto": "blue",
+     "do": "bw:color=blue",
+     "text": "蓝的"
+    }
+   ]
+  },
+  {
+   "who": "bw_cecile",
+   "text": "白的好。夜里看得见路。",
+   "goto": "end",
+   "label": "white"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "红的好。迷路的人都朝红的走。",
+   "goto": "end",
+   "label": "red"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "蓝的……种子袋上没写蓝的。",
+   "label": "blue"
+  },
+  {
+   "who": "narrator",
+   "text": "土里窸窸窣窣地商量了一阵。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "它们说可以。"
+  }
+ ],
+ "byways.dlg.borrowed_rain_pool": [
+  {
+   "who": "narrator",
+   "text": "塞西尔抬头看了一会儿天，低头在账本上画了一道线。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "「四月十一日，下午。还清。」花是不行了，根泡久了。"
+  },
+  {
+   "who": "elaina",
+   "text": "……对不起。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "先别对不起。你看洼地。"
+  },
+  {
+   "who": "narrator",
+   "text": "白气走了，洼地里还留着浅浅一层水，天在里面。水面上有一片圆叶子，刚好够一只青蛙坐。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "莲子。我奶奶那辈撒的。等了六十年，等一个手重的人。"
+  }
+ ],
+ "byways.dlg.borrowed_rain_thyme": [
+  {
+   "who": "narrator",
+   "text": "塞西尔抬头看了一会儿天，低头在账本上画了一道线。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "「四月十一日，下午。还清。」花嫌水少，不肯开。"
+  },
+  {
+   "who": "elaina",
+   "text": "那这一地的是什么？"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "百里香。它最烦别人给它浇水。你浇得正合它的意。"
+  }
+ ],
+ "byways.dlg.borrowed_rain_after_bed": [
+  {
+   "who": "bw_cecile",
+   "text": "南边村子回信了，说那场雨回去的时候胖了一点。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "他们问，要不要再借一场。"
+  }
+ ],
+ "byways.dlg.borrowed_rain_after_pool": [
+  {
+   "who": "bw_cecile",
+   "text": "昨晚青蛙开会，开到半夜。"
+  },
+  {
+   "who": "elaina",
+   "text": "在商量什么？"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "好像在商量你下回什么时候手重。"
+  }
+ ],
+ "byways.dlg.borrowed_rain_after_thyme": [
+  {
+   "who": "bw_cecile",
+   "text": "蜜蜂来过了，说从前嫌这儿太湿。"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "我把它也记上了。「蜂，满意。」"
+  }
+ ],
+ "byways.dlg.borrowed_rain_aside": [
+  {
+   "who": "bw_cecile",
+   "text": "罐子我又盖上了。账本上空着一行，是留给你的。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "接着来"
+    },
+    {
+     "goto": "no",
+     "text": "再等等"
+    }
+   ]
+  },
+  {
+   "who": "bw_cecile",
+   "text": "那我把笔蘸上。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_cecile",
+   "text": "空着也是一种记法。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.mail_pepin": [
+  {
+   "who": "narrator",
+   "text": "信箱是红的，漆刷得很厚，小旗子竖着。里面只有一封信，掂上去很轻。"
+  },
+  {
+   "who": "narrator",
+   "text": "「这是第一封。写第一封的人，不知道写什么好。今天有雾，十步。佩平。」"
+  },
+  {
+   "who": "elaina",
+   "text": "（……写得很好啊。）"
+  }
+ ],
+ "byways.dlg.mail_lucie": [
+  {
+   "who": "narrator",
+   "text": "信封上沾着面粉。「奶奶的食谱现在用线缝着，不会再出门了。缝的时候「揉」又打了我一拳。这回我还手了。露西。」",
+   "if": "bwdone:loose_pages.whole"
+  },
+  {
+   "who": "narrator",
+   "text": "信封上沾着面粉。「有位客人说，这个味道他小时候吃过。姐姐说不可能，这是上个月才错出来的。露西。」",
+   "if": "bwdone:loose_pages.torn"
+  },
+  {
+   "who": "elaina",
+   "text": "（里面还夹着一个压扁的面包。……心意是立体的。）"
+  }
+ ],
+ "byways.dlg.mail_quint": [
+  {
+   "who": "narrator",
+   "text": "「灯都好。海鸥学会了等灯亮再去偷鱼。膝盖问你好。昆特。」",
+   "if": "bwdone:lantern_load.bright"
+  },
+  {
+   "who": "narrator",
+   "text": "「三盏灯，我又数了一遍，还是三盏。这样很好，不会数错。昆特。」",
+   "if": "bwdone:lantern_load.few"
+  },
+  {
+   "who": "elaina",
+   "text": "膝盖的字，写得比他本人还好。",
+   "if": "bwdone:lantern_load.bright"
+  },
+  {
+   "who": "elaina",
+   "text": "（要是有六盏，他大概要写六封信。）",
+   "if": "bwdone:lantern_load.few"
+  }
+ ],
+ "byways.dlg.mail_nora": [
+  {
+   "who": "narrator",
+   "text": "「爷爷说你走路带一点拍子，以后可以来学。学费用风付。诺拉。」"
+  },
+  {
+   "who": "narrator",
+   "text": "信纸背面有三个鞋跟印。慢的，不快不慢的，快的。"
+  },
+  {
+   "who": "elaina",
+   "text": "（这是乐谱吧。）",
+   "expr": "joy"
+  }
+ ],
+ "byways.dlg.mail_bruno": [
+  {
+   "who": "narrator",
+   "text": "「羊九只。」后面是一条长长的墨迹，一直拖到纸边。"
+  },
+  {
+   "who": "elaina",
+   "text": "……睡着了。"
+  },
+  {
+   "who": "narrator",
+   "text": "最底下有人补了一行，字很圆，纸有点潮。「云一朵。」",
+   "if": "bwdone:more_sheep.keep"
+  },
+  {
+   "who": "narrator",
+   "text": "最底下补了一行。「帽子里又有水了。」",
+   "if": "!bwdone:more_sheep.keep"
+  }
+ ],
+ "byways.dlg.mail_bakers": [
+  {
+   "who": "narrator",
+   "text": "一个信封，两种字迹。"
+  },
+  {
+   "who": "narrator",
+   "text": "左边写着：「桥很稳。莫娜。」右边写着：「桥很稳是因为他那头高。巴特。」左边又写：「是因为我这头沉。」"
+  },
+  {
+   "who": "narrator",
+   "text": "后面还有两页。"
+  },
+  {
+   "who": "elaina",
+   "text": "（看得出来，和好了。）"
+  }
+ ],
+ "byways.dlg.mail_vera": [
+  {
+   "who": "narrator",
+   "text": "一张折得很小的地图。角上印着：「测绘：薇拉。参考：伊蕾娜。」立石那一处，画了四只很小的脚。"
+  },
+  {
+   "who": "elaina",
+   "text": "局里真的印了。"
+  },
+  {
+   "who": "narrator",
+   "text": "图边上有一行铅笔字：「他们以为是污渍。」"
+  }
+ ],
+ "byways.dlg.mail_cecile": [
+  {
+   "who": "narrator",
+   "text": "一张账单。「借：雨一场。还：雨一场。利息：一只蚂蚱，自己跳进来的。」"
+  },
+  {
+   "who": "narrator",
+   "text": "最下面写着：「欠：零。常来。」"
+  },
+  {
+   "who": "elaina",
+   "text": "（第一次收到这么干净的账单。）",
+   "expr": "joy"
+  }
+ ],
+ "byways.dlg.mail_ottilie": [
+  {
+   "who": "narrator",
+   "text": "「花盆里长出东西来了，不认得。你要是路过，来认一认。奥蒂莉。」"
+  },
+  {
+   "who": "elaina",
+   "text": "（原来真的种了东西。）"
   }
  ]
 }

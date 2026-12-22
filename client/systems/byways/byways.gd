@@ -29,8 +29,8 @@ const STORY_CLEAR := 70.0      # no new offer this close to where the main story
 const GIVER_PIN := 55.0        # an offer's pin and paper sign show from here
 const DAY := 1440.0            # s of the clock in one game day
 const COLOR := "#cfe6a8"
-const COLOR_AREA := "#cfe6a8"
-const EVENTS := ["spell:cast", "element:combo", "craft:restored", "craft:tied", "enemy:killed", "enemy:aggro", "player:damaged",
+const COLOR_RAIN := "#8fc4ee"
+const EVENTS := ["spell:cast", "element:combo", "craft:restored", "enemy:killed", "enemy:aggro", "player:damaged",
 	"wilds:found", "wilds:solved", "clue:earned", "board:solved", "combat:campCleared", "wind:awake", "player:respawn", "byway:mark"]
 
 var quests: Dictionary = {}
@@ -57,6 +57,8 @@ var _cue
 var _cue_t := 0.0
 var _talk_run                  # the run whose words are being spoken (dialogue conditions read its variables)
 var _none: Dictionary = {}
+var _cast: Array = []          # forecast() of the last half minute
+var _cast_t := -1e9
 
 
 func setup() -> void:
@@ -105,6 +107,7 @@ func start(_loaded = null) -> void:
 		S.dialogue.cond("bw", func(arg, _c): return _talk_run != null and Cond.compare(str(arg), _talk_run.vars))
 		S.dialogue.cond("bwdone", func(arg, _c): return is_done(str(arg).get_slice(".", 0), str(arg).get_slice(".", 1) if str(arg).contains(".") else ""))
 		S.dialogue.cond("bwis", func(arg, _c): return Cond.test({str(arg): true}))   # "bwis:rain", "bwis:night"
+		S.dialogue.cond("bwhour", func(arg, _c): return Cond.test({"hour": [float(str(arg).get_slice("-", 0)), float(str(arg).get_slice("-", 1))]}))
 		S.dialogue.hook("bw", _set_var)
 	marks.reset()
 	people.reset()
@@ -254,7 +257,8 @@ func _survey_offers() -> void:
 		dirty()
 
 
-func accept(id: String) -> bool:
+## `how`: what she answered, when the offer has more than one way to begin (offer.starts {answer: node}).
+func accept(id: String, how := "yes") -> bool:
 	if not quests.has(id) or runs.has(id):
 		return false
 	var st := bstate()
@@ -264,11 +268,13 @@ func accept(id: String) -> bool:
 	st.list[id] = r
 	st.rumours.erase(id)
 	_open.erase(id)
+	if how != "yes":
+		r.vars["way"] = how
 	runs[id] = Run.new(self, quests[id], r)
 	st.pinned = id
 	toast_text(tt("toast.accepted", {"title": title(id)}), {"icon": "side", "dur": 3.2})
 	sfx("ui_page", {"vol": 0.6})
-	runs[id].enter(str(quests[id].offer.start))
+	runs[id].enter(str(quests[id].offer.get("starts", {}).get(how, quests[id].offer.start)))
 	G.emit("byway:accepted", {"id": id})
 	save_quiet()
 	return true
@@ -323,6 +329,7 @@ func close(run, end: String) -> void:
 	r["end"] = end
 	r["t"] = clock()
 	r["o"] = {}
+	marks.held = e.has("rest")       # what is built overnight is built in the dark
 	Effects.do(e.get("effects"), run)
 	runs.erase(id)
 	run.dispose("done")
@@ -332,15 +339,16 @@ func close(run, end: String) -> void:
 	if w and P and e.get("reward") is Dictionary:
 		w.grant(e.reward, P.pos + Vector3(0, 0.4, 0))
 	for next in e.get("unlock", []):
-		var at := Places.at({"npc": str(quests[next].giver)}) if quests.has(next) else Vector3.INF
-		if at != Vector3.INF and rec(next).is_empty():
-			rumour(next, at, float(quests[next].get("rumour_r", 90.0)))
+		if quests.has(next) and rec(next).is_empty():
+			rumour(next, people.home_of(str(quests[next].giver)), float(quests[next].get("rumour_r", 90.0)))
 	sfx("stinger_quest", {"vol": 0.55})
 	toast_text(tt("toast.done", {"title": title(id)}), {"icon": "side", "dur": 3.6})
 	if G.has_text("byways.%s.keep.%s" % [id, end]):
 		get_tree().create_timer(2.2, false).timeout.connect(func(): toast_text(G.t("byways.%s.keep.%s" % [id, end]), {"icon": "journal", "dur": 5.5}))
 	G.emit("byway:done", {"id": id, "end": end})
 	save_quiet()
+	if e.has("rest"):
+		rest(float(e.rest))
 
 
 # ---- following -------------------------------------------------------------------------------------------------------
@@ -435,14 +443,15 @@ func _talk(who: String) -> void:
 				var run = runs.get(id)
 				var node := "%s_on_%s" % [id, run.node if run else ""]
 				if has_script(node) or has_script(id + "_on"):
-					await say(node if has_script(node) else id + "_on", who, run)
+					var res := await say(node if has_script(node) else id + "_on", who, run)
+					if str(res.get("result", "")) == "rest" and run and not run.closed:
+						await rest(run.hours_to_go())
 					return
 			"aside":
-				if has_script(id + "_aside"):
-					var res := await say(id + "_aside", who)
-					if str(res.get("result", "")) == "yes" and await _make_room():
-						take_up(id)
-					return
+				var res := await say(id + "_aside", who)
+				if str(res.get("result", "")) == "yes" and await _make_room():
+					take_up(id)
+				return
 			"later":
 				if has_script(id + "_later"):
 					await say(id + "_later", who)
@@ -455,8 +464,9 @@ func _talk(who: String) -> void:
 
 func _offer(id: String, who: String) -> void:
 	var res := await say(str(quests[id].offer.get("dlg", id + "_offer")), who)
-	if str(res.get("result", "")) == "yes" and offer_state(id) == "open" and await _make_room():
-		accept(id)
+	var how := str(res.get("result", ""))
+	if (how == "yes" or quests[id].offer.get("starts", {}).has(how)) and offer_state(id) == "open" and await _make_room():
+		accept(id, how)
 
 
 ## Three at a time. A fourth asks which to set aside.
@@ -496,6 +506,7 @@ func rest(hours: float) -> void:
 	var ui = G.sys("ui")
 	if ui and ui.has_method("fade") and DisplayServer.get_name() != "headless":
 		await ui.fade(1.0, 0.7)
+	marks.wake()
 	sv.flags()["journey_sun_offset"] = float(sv.flags().get("journey_sun_offset", 0.0)) + hours * 60.0
 	bstate().slept = float(bstate().slept) + hours * 60.0
 	people.reset_spots()
@@ -515,6 +526,33 @@ func rest_until(hour: float) -> void:
 func hour() -> float:
 	var sky = G.sys("sky")
 	return sky.hour() if sky else 12.0
+
+
+## Where the shepherd says it will rain within the next two game hours: [Vector3(x, z, radius)], at most four places.
+func forecast() -> Array:
+	var W = G.sys("weather")
+	if W == null:
+		return []
+	var now: float = W._clock()
+	if absf(now - _cast_t) < 30.0:
+		return _cast
+	_cast_t = now
+	_cast = []
+	var cells: Array = []
+	for gz in range(-4, 4):
+		for gx in range(-9, 10):
+			var x := gx * 260.0
+			var z := gz * 260.0
+			var k := 0.0
+			for m in [40.0, 80.0, 120.0]:
+				k = maxf(k, W.natural_rain(x, z, now + m))
+			if k > 0.4:
+				cells.append([k, x, z])
+	cells.sort_custom(func(a, b): return a[0] > b[0])
+	for c in cells:
+		if _cast.size() < 4 and not _cast.any(func(o): return Vector2(o.x - c[1], o.y - c[2]).length() < 700.0):
+			_cast.append(Vector3(c[1], c[2], 190.0 + 120.0 * c[0]))
+	return _cast
 
 
 # ---- update ----------------------------------------------------------------------------------------------------------
@@ -630,7 +668,7 @@ func markers() -> Array:
 		for t in r.targets():
 			out.append({"x": t.x, "z": t.z, "icon": "side", "label": label, "kind": "quest", "color": COLOR})
 		for a in r.areas():
-			out.append({"x": a.p.x, "z": a.p.z, "icon": "side", "label": label, "kind": "quest", "color": COLOR_AREA, "area": float(a.r)})
+			out.append({"x": a.p.x, "z": a.p.z, "icon": "side", "label": label, "kind": "quest", "color": COLOR, "area": float(a.r)})
 	for id in _open:
 		var who := str(quests[id].giver)
 		var at = people.pos_of(who)
@@ -641,6 +679,9 @@ func markers() -> Array:
 		if not quests.has(id) or not bstate().seen.has(str(quests[id].giver)):
 			out.append({"x": float(rm[id][0]), "z": float(rm[id][1]), "icon": "side", "kind": "quest", "color": "#e8dcc0",
 				"label": G.t("byways.%s.rumour" % id) if G.has_text("byways.%s.rumour" % id) else "", "area": float(rm[id][2])})
+	if bstate().seen.has("forecast"):
+		for c in forecast():
+			out.append({"x": c.x, "z": c.y, "icon": "", "label": tt("map.rain"), "kind": "quest", "color": COLOR_RAIN, "area": c.z, "quiet": true})
 	return out
 
 

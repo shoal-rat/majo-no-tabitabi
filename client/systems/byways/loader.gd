@@ -62,13 +62,17 @@ static func check(q) -> Array:
 	var offer: Dictionary = q.get("offer", {})
 	if str(q.get("giver", "")) == "":
 		bad.append("no giver")
-	if not nodes.has(str(offer.get("start", ""))):
-		bad.append("the offer starts at an unknown node")
+	var starts: Array = [str(offer.get("start", ""))] + offer.get("starts", {}).values()
+	for s in starts:
+		if not nodes.has(str(s)):
+			bad.append("the offer starts at an unknown node %s" % s)
 	for id in nodes:
 		var nd: Dictionary = nodes[id]
 		var objs := objectives(nd)
 		if objs.is_empty():
 			bad.append("node %s has nothing to do" % id)
+		if nd.has("all") and objs.all(func(o): return o.has("if")):
+			bad.append("node %s: every row has an if, it may have nothing to do" % id)
 		for o in objs:
 			var k := str(o.get("k", ""))
 			if script(k) == null:
@@ -91,7 +95,9 @@ static func check(q) -> Array:
 				bad.append("node %s: %s leads to unknown %s" % [id, l[1], to])
 	if not bad.is_empty():
 		return bad
-	var seen := _reach(nodes, str(offer.start))
+	var seen := {}
+	for s in starts:
+		seen.merge(_reach(nodes, str(s)))
 	for id in nodes:
 		if not seen.has(id):
 			bad.append("node %s cannot be reached" % id)

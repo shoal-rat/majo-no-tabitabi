@@ -1,5 +1,5 @@
 extends "res://systems/byways/props.gd"
-## props_road — the byways' things of the road: the two landings and the footbridge at the broken bridge, bread that swims,
+## props_road — the byways' things of the road: the two half bridges and the footbridge at the broken one, bread that swims,
 ## a postman's bag and box, the stones that walk, pegs and a stone that keeps warm. (props.gd: how.)
 
 const RIVER_BLUE := Color("4f7f9b")
@@ -9,21 +9,39 @@ const MUD := Color("7a5a48")
 
 # ---- 5: the bridge ---------------------------------------------------------------------------------------------------
 
-## A landing of timber: 2.6 m wide, 2.4 deep, its deck at the origin, legs down into the river (3.6 m).
-static func landing(cloth = null) -> Node3D:
-	var col: Color = cloth if cloth is Color else RIVER_BLUE
-	return node("landing_" + col.to_html(false), func(k):
-		for i in 7:
-			k.block(Vector3(-1.02 + i * 0.34, -0.045, 0), Vector3(0.31, 0.09, 2.6), k.OAK.lightened(0.05 * (i % 3)), Basis(U, 0.012 * sin(i * 3.0)), WOOD)
-		for z in [-1.08, 1.08]:
-			k.beam(Vector3(-1.2, -0.17, z), Vector3(1.2, -0.17, z), 0.15, k.OAK.darkened(0.15), WOOD)
-			for x in [-0.95, 0.95]:
-				k.beam(Vector3(x * 1.08, -7.2, z * 1.16), Vector3(x, -0.12, z), 0.17, k.OAK.darkened(0.22), WOOD)
-				k.beam(Vector3(x, -0.05, z * 1.09), Vector3(x, 0.92, z * 1.09), 0.075, k.OAK, WOOD)
-			k.beam(Vector3(-0.98, -3.4, z * 1.09), Vector3(0.98, -0.5, z * 1.05), 0.085, k.OAK.darkened(0.2), WOOD)
-			k.cord(PackedVector3Array([Vector3(-0.95, 0.80, z * 1.09), Vector3(-0.3, 0.68, z * 1.09), Vector3(0.35, 0.68, z * 1.09), Vector3(0.95, 0.80, z * 1.09)]), 0.018, k.ROPE)
-		# a strip of the bakery's own cloth on one post
-		k.face(Vector3(0.95, 0.95, 1.18), Vector3(1.38, 0.88, 1.18), Vector3(1.34, 0.60, 1.18), Vector3(0.95, 0.66, 1.18), col, k.SILK, 0.05, 0.10), 200.0)
+## Half a bridge: a deck of planks on trestles, 3 m wide, from the end over the river (the origin) `len` metres back to the
+## bank (local -z). No rail near the end, for whoever has long timber to carry; `cloth` is the bakery's flag.
+static func quay(o = {}) -> Node3D:
+	var L := float(o.get("len", 12.5))
+	var col := Color(str(o.get("cloth", "#4f7f9b")))
+	return node("quay_%d_%s" % [int(L * 10.0), col.to_html(false)], func(k):
+		var m := int(L / 0.30)
+		for i in m:
+			k.block(Vector3(0.02 * sin(i * 4.1), -0.04, -(i + 0.5) * L / m), Vector3(3.0 + 0.10 * sin(i * 2.7), 0.075, L / m - 0.025), k.OAK.lightened(0.05 * (i % 4)), Basis(F, 0.006 * sin(i * 3.3)), WOOD)
+		for x in [-1.15, 0.0, 1.15]:
+			k.beam(Vector3(x, -0.17, 0.02), Vector3(x, -0.17, -L), 0.16, k.OAK.darkened(0.18), WOOD, 0.20)
+		var n := int(L / 3.2)
+		for i in n:
+			var z := -0.35 - i * 3.2
+			k.beam(Vector3(-1.62, -0.33, z), Vector3(1.62, -0.33, z), 0.17, k.OAK.darkened(0.12), WOOD)
+			for x in [-1.0, 1.0]:
+				k.beam(Vector3(x * 1.75, -6.4, z), Vector3(x * 1.2, -0.3, z), 0.20, k.OAK.darkened(0.25), WOOD)
+				k.beam(Vector3(x * 1.45, -2.9, z), Vector3(-x * 1.24, -0.6, z), 0.085, k.OAK.darkened(0.15), WOOD)
+				k.hoop(Vector3(x * 1.245, -0.72, z), 0.135, 0.028, k.ROPE, Basis.IDENTITY, 10)
+		for x in [-1.0, 1.0]:
+			var tops := PackedVector3Array()
+			for i in range(1, n):
+				var z := -0.35 - i * 3.2
+				k.beam(Vector3(x * 1.42, -0.3, z), Vector3(x * 1.42, 0.98, z), 0.09, k.OAK, WOOD)
+				k.bead(Vector3(x * 1.42, 1.01, z), 0.07, 0.045, k.OAK.lightened(0.15))
+				tops.append(Vector3(x * 1.42, 0.88, z))
+			for i in tops.size() - 1:
+				var mid := (tops[i] + tops[i + 1]) * 0.5 - U * 0.16
+				k.cord(PackedVector3Array([tops[i], tops[i].lerp(mid, 0.55) - U * 0.03, mid, tops[i + 1].lerp(mid, 0.55) - U * 0.03, tops[i + 1]]), 0.024, k.ROPE)
+		k.beam(Vector3(-1.42, -0.3, -0.35), Vector3(-1.42, 2.35, -0.35), 0.085, k.OAK, WOOD)
+		k.face(Vector3(-1.40, 2.30, -0.35), Vector3(-0.62, 2.18, -0.35), Vector3(-0.70, 1.78, -0.35), Vector3(-1.40, 1.80, -0.35), col, k.SILK, 0.0, 0.22)
+		k.face(Vector3(-0.62, 2.18, -0.35), Vector3(-1.40, 2.30, -0.35), Vector3(-1.40, 1.80, -0.35), Vector3(-0.70, 1.78, -0.35), col.darkened(0.08), k.SILK, 0.22, 0.0)
+		k.bead(Vector3(-1.42, 2.38, -0.35), 0.06, 0.05, k.GILT, k.BRASS), 260.0)
 
 
 ## The bridge that stayed: `span` metres along local z from the origin, 1.7 wide, a rope rail and lantern posts (nodes
@@ -88,7 +106,7 @@ static func bread_barrow() -> Node3D:
 			k.block(Vector3(x * 0.32, 0.58, 0.02), Vector3(0.035, 0.27, 0.95), k.OAK.lightened(0.06), Basis(F, -x * 0.24) * Basis(R, 0.17), WOOD)
 		k.block(Vector3(0, 0.52, 0.49), Vector3(0.66, 0.28, 0.035), k.OAK.lightened(0.04), Basis(R, 0.30), WOOD)
 		for i in 7:
-			_loaf(k, Vector3(((i % 3) - 1) * 0.17, 0.52 + 0.11 * int(i / 3.0) - 0.04 * (int(i / 3.0) == 2 as int), -0.22 + 0.21 * (i % 4) * 0.8), 1.0, i * 0.9, CRUST.lightened(0.06 * (i % 3)))
+			_loaf(k, Vector3(((i % 3) - 1) * 0.17, 0.52 + 0.11 * int(i / 3.0) - 0.04 * int(int(i / 3.0) == 2), -0.22 + 0.21 * (i % 4) * 0.8), 1.0, i * 0.9, CRUST.lightened(0.06 * (i % 3)))
 		k.face(Vector3(-0.33, 0.70, -0.36), Vector3(0.33, 0.70, -0.36), Vector3(0.35, 0.56, -0.44), Vector3(-0.35, 0.56, -0.44), LINEN, k.SILK, 0.0, 0.04), 110.0)
 
 

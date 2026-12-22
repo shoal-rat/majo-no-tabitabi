@@ -2,10 +2,10 @@ extends RefCounted
 ## timber — the long squared beams and broad planks of the broken bridge, parts for her star thread like the craft's own
 ## (systems/craft): their specs are put beside the craft's catalog, their bodies are plain CraftParts. pile() lays the
 ## baker's timber out, bridge() lays a sound one across (a journey loaded after the bridge was built stands on that),
-## top() is where a wheel would run.
+## way() is where a wheel would run from edge to edge, top() the board under one point.
 
 const Props := preload("res://systems/byways/props.gd")
-const SIZES := {"bw_beam": Vector3(0.36, 0.28, 7.9), "bw_deck": Vector3(1.7, 0.09, 0.62)}
+const SIZES := {"bw_beam": Vector3(0.36, 0.28, 10.4), "bw_deck": Vector3(1.7, 0.09, 0.62)}
 const LAYER := 16
 
 static var _rq := PhysicsRayQueryParameters3D.new()
@@ -55,11 +55,11 @@ static func pile(run, at: Vector3, yaw: float) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	for i in 2:
 		part(run, "bw_beam", at + b * Vector3(-0.55 + i * 0.6, 0.18, 0), b)
-	for i in 5:
+	for i in 6:
 		part(run, "bw_deck", at + b * Vector3(1.15, 0.08 + i * 0.105, -1.2), b * Basis(Vector3.UP, 0.05 * sin(i * 2.0)))
 
 
-## Two beams side by side and five planks across, tied: what a good bridge looks like.
+## Two beams side by side and six planks across, tied: what a good bridge looks like.
 static func bridge(run, a: Vector3, z: Vector3) -> void:
 	var C = G.sys("craft")
 	var way := z - a
@@ -71,8 +71,8 @@ static func bridge(run, a: Vector3, z: Vector3) -> void:
 		beams.append(part(run, "bw_beam", mid + b * Vector3(s * 0.45, 0.15, 0), b))
 	if beams[0] == null:
 		return
-	for i in 5:
-		var at := mid + b * Vector3(0, 0.345, (i - 2) * 1.35)
+	for i in 6:
+		var at := mid + b * Vector3(0, 0.345, (i - 2.5) * 1.45)
 		var p := part(run, "bw_deck", at, b)
 		for k in 2:
 			C.tie(beams[k], p, at + b * Vector3((k * 2 - 1) * 0.45, -0.05, 0))
@@ -88,3 +88,39 @@ static func top(x: float, z: float, y: float, hi := 1.3, lo := 1.3) -> Dictionar
 	_rq.collision_mask = LAYER | 1
 	var hit: Dictionary = W.root.get_world_3d().direct_space_state.intersect_ray(_rq)
 	return {"y": float(hit.position.y), "body": hit.collider} if hit else {}
+
+
+## The line from a to b in steps of 0.45 m: [{o (metres to the side where the timber is), w (its width there), y}], one
+## row per step; o is INF where there is nothing. Beside each other lying beams count together in `n` (rays that hit).
+static func way(a: Vector3, b: Vector3, spacing := 0.3) -> Array:
+	var out: Array = []
+	var n := maxi(2, int(a.distance_to(b) / 0.45))
+	var side := (b - a).cross(Vector3.UP).normalized()
+	var m := int(0.6 / spacing + 0.01)
+	var last := 0.0
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		var runs: Array = []     # [first, last, y sum, n]
+		var hits := 0
+		for j in range(-m, m + 1):
+			var o := j * spacing
+			var hit := top(p.x + side.x * o, p.z + side.z * o, p.y, 0.9, 1.05)
+			if hit.is_empty() or (hit.body is CraftPart and hit.body.linear_velocity.length() > 0.35):
+				continue
+			hits += 1
+			if runs.size() and absf(runs.back()[1] - (o - spacing)) < 0.01 and absf(runs.back()[2] / runs.back()[3] - hit.y) < 0.25:
+				runs.back()[1] = o
+				runs.back()[2] += hit.y
+				runs.back()[3] += 1
+			else:
+				runs.append([o, o, float(hit.y), 1])
+		var best: Array = []
+		for r in runs:
+			if best.is_empty() or absf((r[0] + r[1]) * 0.5 - last) < absf((best[0] + best[1]) * 0.5 - last):
+				best = r
+		if best.is_empty():
+			out.append({"o": INF, "w": 0.0, "y": p.y, "n": 0})
+		else:
+			last = (best[0] + best[1]) * 0.5
+			out.append({"o": last, "w": best[1] - best[0] + spacing, "y": best[2] / best[3], "n": hits})
+	return out

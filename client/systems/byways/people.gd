@@ -160,6 +160,15 @@ func pos_of(id: String):
 	return n.pos if n and out.get(id, false) and n.homed else null
 
 
+## Where their story has them first, whether they are about yet or not.
+func home_of(id: String) -> Vector3:
+	var at = pos_of(id)
+	if at is Vector3:
+		return at
+	var l: Array = defs.get(id, {}).get("spots", [])
+	return Places.at(l.back().at) if l.size() else Vector3.INF
+
+
 func voice(id: String):
 	if not defs.has(id):
 		return null

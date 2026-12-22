@@ -3,7 +3,7 @@ extends RefCounted
 ##   passed "quest.step" · done "quest" · flag / not_flag · byway {id, end?, after_h?} or "id" · run {id, n: [nodes]}
 ##   offer {id, s: [states of byways.offer_state]} · var "lit>=4" (also ["a>1", "b<2"]) · hour [from, to] (wraps midnight) · night · rain · dry · cover [lo, hi] · wind lo
 ##   front_h h (a rain front is due over the place within h game hours) · region · near {place, r, dy?} · item {id, n}
-##   knows "thread" · ability "moon" · mark id · any [..] · not {..}
+##   knows "thread" · ability "moon" · mark id · since h (game hours since the run came to this node) · any [..] · not {..}
 ## test(c, run) → bool; first_unmet(c, run) → the field that fails, "" when all hold (the tracker names it).
 
 const Places := preload("res://systems/byways/places.gd")
@@ -107,6 +107,8 @@ static func _one(k: String, v, run) -> bool:
 		"mark":
 			var B = G.sys("byways")
 			return B != null and B.mark(str(v)) != null
+		"since":
+			return run != null and hours_left(float(v), run) <= 0.0
 		"any":
 			for one in v:
 				if test(one, run):
@@ -116,6 +118,11 @@ static func _one(k: String, v, run) -> bool:
 			return not test(v, run)
 	push_warning("[byways] unknown condition " + k)
 	return false
+
+
+## Game hours still to go until `h` of them have passed at the run's node.
+static func hours_left(h: float, run) -> float:
+	return h - (run.B.clock() - float(run.rec.get("nc", 0.0))) / 60.0
 
 
 ## "lit>=4", "way==quarry": a comparison with a run's variable (missing = 0 or "").

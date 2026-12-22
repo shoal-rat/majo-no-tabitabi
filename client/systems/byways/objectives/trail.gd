@@ -1,12 +1,13 @@
 extends "res://systems/byways/objective.gd"
 ## trail — follow what something left on the ground: {path: [place, …], marks = "steps" | "glints", r = 4, lost = 26 (m
-## from the next point before the hint comes), end? (a prompt at the last one)}. Reaching a later point counts the ones
-## before it; only the next few marks are to be seen.
+## from the next point before the hint comes), go? [mark, piece] (whoever left them is still on the way: that piece's
+## go())}. Reaching a later point counts the ones before it; only the next few marks are to be seen.
 
 const Trail := preload("res://systems/story/kit/trail.gd")
 var _trail
 var _pts: Array = []
 var _off := false
+var _gone := false
 
 
 func enter(_restore: bool) -> void:
@@ -21,6 +22,14 @@ func enter(_restore: bool) -> void:
 	_show()
 
 
+## The stones set out when she is there to see it.
+func _set_out() -> void:
+	var q = B.marks.piece(str(d.go[0]), str(d.go[1]))
+	if q:
+		q.go()
+		_gone = true
+
+
 func _show() -> void:
 	var i := int(st.i)
 	var next := PackedVector3Array()
@@ -33,6 +42,8 @@ func _show() -> void:
 func tick(_dt: float, near: bool) -> int:
 	if not near:
 		return 0
+	if d.has("go") and not _gone:
+		_set_out()
 	var P = pl()
 	var r := num("r", 4.0) * slack()
 	for j in range(_pts.size() - 1, int(st.i) - 1, -1):
