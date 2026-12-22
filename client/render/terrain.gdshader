@@ -307,7 +307,7 @@ void fragment() {
 		land_t = mix(land_t, texture(mv_land, vec3(MV_HOME, 4.0)), home);
 	}
 	vec3 c = mv_meadow(land_a, land_b, swell, g1, g2, n3, n4);
-	float bald = mv_bald(land_b.a, n3, n4);
+	float bald = mv_bald(land_b.a, g2, n3, n4);
 	// forest floor under the established crowns (web woodFloor): humus, off the footpaths
 	float wood = 0.0;
 	if (has_wood && has_field)
@@ -425,7 +425,7 @@ void fragment() {
 	float at_path = f.g - verge * (1.0 - pave);
 	float path = smoothstep(0.3, 0.7, 1.0 - smoothstep(pw_t * 0.7, pw_t * 1.2, at_path) + (0.5 - tuft) * 0.7 * (1.0 - pave));
 	float worn = (1.0 - smoothstep(pw_t, pw_t + 1.7, at_path)) * (1.0 - in_set);
-	c = mix(c, c * vec3(1.02, 0.88, 0.72) + vec3(0.02, 0.012, 0.0), worn * 0.7);
+	c = mix(c, mix(c * vec3(1.02, 0.88, 0.72), vec3(0.3, 0.22, 0.095) * (0.75 + 0.5 * n3), 0.55), worn * 0.7);
 	bald *= (1.0 - path) * (1.0 - farm_k) * (1.0 - in_set);
 	vec3 dirt = mv_linear_input(dirt_col) * (0.9 + 0.2 * n2);
 	if (max(path, bald) > 0.001 && det_k > 0.0 && pave < 0.999) {
@@ -729,9 +729,10 @@ void fragment() {
 		drift.x *= on_ground * smoothstep(2.6, 5.0, f.g) * smoothstep(6.0, 11.0, f.b) * (1.0 - 0.7 * wood) * grassy;
 		if (drift.x > 0.01) {
 			vec3 petal = drift.y > 0.5 ? texture(mv_land, vec3(lu, 7.0)).rgb : fa.rgb;
-			// (heads in clumps of 0.5-2 m, blurred to their mean where a clump is smaller than a pixel)
-			vec4 heads = textureLod(look_noise, xz / 7.0, max(0.0, log2(px * 36.0)));
-			float speck = mix(flecks * 0.5, 0.85, smoothstep(10.0, 45.0, dist)) * smoothstep(0.47, 0.57, heads.b * 0.55 + heads.g * 0.45);
+			// (heads in clumps of 0.5-2 m; past 90 m, where the tile would show, dabs of 5-10 m)
+			vec4 heads = texture(look_noise, xz / 7.0);
+			float wash = smoothstep(90.0, 220.0, dist);
+			float speck = mix(flecks * 0.5, 0.85, smoothstep(10.0, 45.0, dist)) * mix(smoothstep(0.47, 0.57, heads.b * 0.55 + heads.g * 0.45), 0.12 + 0.68 * smoothstep(0.4, 0.54, n4 * 0.6 + n3 * 0.4), wash);
 			petal *= petal;
 			c = mix(c, petal, drift.x * speck * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.45 * mv_lum(petal)));
 		}

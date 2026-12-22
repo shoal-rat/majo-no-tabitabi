@@ -1272,9 +1272,9 @@ func _process(dt: float) -> void:
 	if sk and districts.active:
 		districts.tick(sk)
 	_lamps.update(p, maxf(float(sk.weather.night), float(sk.weather.eclipse) * 0.8) if sk else 0.0, dt, self)
-	if _grass and (absf(p.x - _grass_at.x) > 0.5 or absf(p.z - _grass_at.z) > 0.5):
+	if _grass and (absf(p.x - _grass_at.x) > 0.5 or absf(p.z - _grass_at.z) > 0.5 or absf(p.y - _grass_at.y) > 1.0):
 		_grass_at = p
-		_look_cls.grass_follow(_grass, p)
+		_look_cls.grass_follow(_grass, p, p.y - height_at(p.x, p.z))
 	if water_node and (absf(p.x - water_node.position.x) > 64.0 or absf(p.z - water_node.position.z) > 64.0):
 		water_node.position = Vector3(snappedf(p.x, 64.0), SEA, snappedf(p.z, 64.0))
 	if _bench > 0.0 and _bench_n < _bench_dt.size():

@@ -213,9 +213,9 @@ vec3 mv_meadow(vec4 a, vec4 b, float swell, float g1, float g2, float n3, float 
 	c *= mix(vec3(0.5, 0.7, 0.84), vec3(1.2, 1.1, 0.86), v) * (0.93 + 0.09 * n3 + 0.06 * n4);
 	return c * mix(vec3(1.0), vec3(0.84, 0.926, 1.16), mv_sky.z);
 }
-// Bare earth showing through, in patches of a few metres: level = layer 2 a.
-float mv_bald(float level, float n3, float n4) {
-	return smoothstep(level - 0.03, level + 0.06, 0.55 * n3 + 0.45 * n4);
+// Bare earth showing through, in patches of 3-12 m with a ragged rim: level = layer 2 a.
+float mv_bald(float level, float g2, float n3, float n4) {
+	return smoothstep(level - 0.03, level + 0.05, 0.38 * g2 + 0.34 * n4 + 0.28 * n3);
 }
 // How high the sea's sand reaches (m), in tongues between the turf's.
 float mv_sand(float g2, float n3, float n4) {

@@ -76,6 +76,9 @@ const GRASS_RINGS := {
 	"med": [[0.9, 0.0, 4.5, 70, 3, 1.1], [0.9, 3.5, 13.0, 54, 2, 1.1], [1.5, 9.0, 30.0, 46, 2, 2.1],
 		[2.8, 24.0, 60.0, 36, 1, 3.0], [4.2, 48.0, 100.0, 16, 1, 4.6]],
 }
+## A ring is hidden from the broom once the ground is farther below (m) than 1.6 x its radius, within these bounds: its
+## blades are under a pixel wide there and the terrain has their colour. The near rings are a third of the triangles.
+const RING_TOP := [22.0, 120.0]
 ## Wild flower rings per tier: cell m (one spray each), outer m, inner m, fade band m (the next ring grows in over this
 ## ring's fade band). Beyond them a drift is the coloured tips of the grass blades, then paint on the ground.
 const FLOWER_RINGS := {"high": [[2.2, 21.0, 0.0, 8.0], [3.4, 74.0, 13.0, 28.0]],
@@ -832,7 +835,7 @@ static func grass_patch(cell: float, blades: int, segs: int, seed := 7, ridged :
 
 ## Keep shared materials, meshes and deterministic cell origins. Outer grass receives the same
 ## sector culling as flowers, while the two inner rings retain a single draw each.
-static func _batches(node: Node3D, wedges: Array, patch: Mesh, m: ShaderMaterial, cell: float, label: String) -> void:
+static func _batches(node: Node3D, wedges: Array, patch: Mesh, m: ShaderMaterial, cell: float, label: String, top: float) -> void:
 	for w in wedges.size():
 		var cells: Array = wedges[w]
 		if cells.is_empty():
@@ -850,6 +853,7 @@ static func _batches(node: Node3D, wedges: Array, patch: Mesh, m: ShaderMaterial
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.layers = 1 << 17   # render layer 18: left out of the water mirror like the grass (web reflect.js skips flora)
 		mi.set_meta("cell", cell)
+		mi.set_meta("top", top)
 		mi.material_override = m
 		node.add_child(mi)
 
@@ -918,7 +922,7 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 			m.set_shader_parameter("has_field", true)
 			m.set_shader_parameter("field_rect", field_rect)
 		_set_wood(m)
-		_batches(node, wedges, patch, m, cell, "Ring%d" % i)
+		_batches(node, wedges, patch, m, cell, "Ring%d" % i, clampf(1.6 * hi, RING_TOP[0], RING_TOP[1]))
 	# the wild flower sprays (web grass.js flowerRings): one spray per cell, rings that hand over by growing / shrinking
 	var fr: Array = FLOWER_RINGS.get(str(q.get("name", "high")), FLOWER_RINGS.high)
 	for i in fr.size():
@@ -958,7 +962,7 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 				if dist >= r_in - 1.5 * cell and dist <= r_out + 1.5 * cell + 3.0:
 					var w := int(floor((atan2(j + 0.5, k + 0.5) + PI) / TAU * FLOWER_SECTORS)) % FLOWER_SECTORS
 					wedges[w].append(Vector3(k * cell, 0.0, j * cell))
-		_batches(node, wedges, mesh, m, cell, "Flowers%d" % i)
+		_batches(node, wedges, mesh, m, cell, "Flowers%d" % i, clampf(1.6 * r_out, RING_TOP[0], RING_TOP[1]))
 	return node
 
 
@@ -1067,10 +1071,12 @@ static func _fp_ribbon(g: Dictionary, bl: Array, a: Vector3, b: Vector3, w: floa
 	g.idx.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
 
 
-## Re-centre grass rings on a point (the camera): each ring snaps to its own cell grid, so blades never swim.
-static func grass_follow(node: Node3D, pos: Vector3) -> void:
+## Re-centre grass rings on a point (the camera): each ring snaps to its own cell grid, so blades never swim. above = its
+## height over the ground: the rings too small to see from there are hidden (RING_TOP).
+static func grass_follow(node: Node3D, pos: Vector3, above := 0.0) -> void:
 	for i in node.get_child_count():
 		var ring := node.get_child(i) as Node3D
+		ring.visible = above < float(ring.get_meta("top", INF)) * (1.05 if ring.visible else 0.95)
 		var cell: float = ring.get_meta("cell", 1.0)
 		var next := Vector3(floorf(pos.x / cell) * cell, 0.0, floorf(pos.z / cell) * cell)
 		if ring.global_position != next:
