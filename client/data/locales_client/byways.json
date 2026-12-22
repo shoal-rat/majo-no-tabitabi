@@ -1,0 +1,570 @@
+{
+ "byways.prompt.talk": "与{name}说话",
+ "byways.prompt.look": "看一看",
+ "byways.prompt.pick": "捡起来",
+ "byways.prompt.wait": "坐下来等",
+ "byways.prompt.bread": "拿一个面包",
+ "byways.toast.accepted": "记下了：{title}",
+ "byways.toast.done": "{title}，有了结果",
+ "byways.toast.left": "放下了：{title}",
+ "byways.ui.fullTitle": "手里的事够多了",
+ "byways.ui.full": "已经答应了三件事。先把「{title}」放一放？做过的都还算数。",
+ "byways.ui.fullOk": "先放一放",
+ "byways.ui.fullNext": "换一件",
+ "byways.wait.hour": "还没到时候",
+ "byways.wait.night": "等天黑",
+ "byways.wait.rain": "等下雨",
+ "byways.wait.dry": "等雨停",
+ "gameplay.item.gran_loaf.name": "奶奶的面包",
+ "gameplay.item.gran_loaf.desc": "皮厚，心软，切开有热气。回复 45 生命。",
+ "gameplay.item.salt_loaf.name": "海盐面包",
+ "gameplay.item.salt_loaf.desc": "咸得刚好让人想起海。回复 35 生命与 10 魔力。",
+ "gameplay.item.honey_loaf.name": "蜂蜜面包",
+ "gameplay.item.honey_loaf.desc": "蜂蜜放得比说好的多一勺。回复 30 生命与 25 魔力。",
+ "gameplay.item.plain_loaf.name": "什么也没放的面包",
+ "gameplay.item.plain_loaf.desc": "每个人都说少了点什么，然后把它吃完。回复 40 生命。",
+ "byways.name.bw_lucie": "露西",
+ "byways.loose_pages.title": "飞走的三页",
+ "byways.loose_pages.place": "海边的长椅",
+ "byways.loose_pages.desc": "露西守着一本食谱的封皮。书里的三页今早出门了，各有各的脾气。",
+ "byways.loose_pages.said": "别用太大的风，纸老了，会破。打归打，别打疼了。",
+ "byways.loose_pages.rumour": "海边长椅，有人在看一本空书",
+ "byways.loose_pages.n.pages": "追回飞走的三页食谱",
+ "byways.loose_pages.o.pages.knead": "「揉」在坡下的草地上，它会先动手",
+ "byways.loose_pages.o.pages.wait": "「等」在树下打转。站着别动，让它自己过来",
+ "byways.loose_pages.o.pages.bake": "「烤」在野餐炉之间窜来窜去。追上它，或者放轻脚步靠近",
+ "byways.loose_pages.o.pages.tired": "「烤」跑累了，趴在炉子边上",
+ "byways.loose_pages.n.bring": "把三页食谱拿给露西",
+ "byways.loose_pages.n.missing": "把三页食谱拿给露西",
+ "byways.loose_pages.hint.pages": "风一吹就能抓住，只是会撕破。慢慢来的话，一个角都不会少。",
+ "byways.loose_pages.word.knead": "揉",
+ "byways.loose_pages.word.wait": "等",
+ "byways.loose_pages.word.bake": "烤",
+ "byways.loose_pages.got.knead": "「揉。揉到它不再跟你较劲。」",
+ "byways.loose_pages.got.wait": "「等。去做别的事，它知道你在等。」",
+ "byways.loose_pages.got.bake": "「烤。闻到香味以后，再数三十下。」",
+ "byways.loose_pages.end.whole": "三页一个角都没少。露西念到「等」的时候，真的停下来等了一会儿。",
+ "byways.loose_pages.end.torn": "缺掉的那一行，是伊蕾娜补上的。奶奶的面包从此有一点不像奶奶的。",
+ "byways.loose_pages.keep.whole": "海边长椅旁的小桌上，每天会有一个刚凉下来的面包。",
+ "byways.loose_pages.keep.torn": "海边长椅旁的小桌上，每天会有一个味道有点陌生的面包。",
+ "byways.dlg.loose_pages_offer": [
+  {
+   "who": "narrator",
+   "text": "长椅边支着一张小桌。桌上摊着一本书，准确地说，是一本书的封皮。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "你来晚了一步。里面的刚走。"
+  },
+  {
+   "who": "elaina",
+   "text": "……谁刚走？"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "第三页、第七页，还有第十一页。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "这是奶奶的食谱。她给什么都起名字，连水壶都有姓。字又写得重，一笔下去，纸都记住了。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "今早风一吹，写着「揉」的那页先给了我一拳。",
+   "expr": "angry"
+  },
+  {
+   "who": "elaina",
+   "text": "食谱打人？",
+   "expr": "surprised"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "揉面本来就是力气活。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "「等」在树底下转，我一追，它就走。「烤」最好找，哪儿暖和它往哪儿钻。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "姐姐明天开店要用。……她还不知道。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "帮她追回来"
+    },
+    {
+     "goto": "no",
+     "text": "书页想出门，就让它出门吧"
+    }
+   ]
+  },
+  {
+   "who": "bw_lucie",
+   "text": "别用太大的风，纸老了，会破。打归打，别打疼了。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes",
+   "expr": "joy"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "那我再坐会儿。封皮也得有人看着。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.loose_pages_on": [
+  {
+   "who": "bw_lucie",
+   "text": "「等」那页最难。你一追，它就走。你不理它，它又过来看你为什么不理它。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……我认识这种人。）"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "站着别动就行。我站不住，姐姐说我是发过头的面。"
+  }
+ ],
+ "byways.dlg.loose_pages_later": [
+  {
+   "who": "bw_lucie",
+   "text": "没事。它们飞累了会回来的。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "……会的吧。"
+  }
+ ],
+ "byways.dlg.loose_pages_whole": [
+  {
+   "who": "bw_lucie",
+   "text": "一、二、三。……连折角都还在。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "「揉到它不再跟你较劲。」「闻到香味以后，再数三十下。」中间这页是「等。去做别的事，它知道你在等。」"
+  },
+  {
+   "who": "narrator",
+   "text": "她念到这里，真的停下来等了一会儿。海在崖下响了三遍。"
+  },
+  {
+   "who": "elaina",
+   "text": "要等多久？"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "奶奶没写。她说，写了就不算等了。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "从明天起，这张桌子上会有面包。从店里走到海边，正好凉到能入口。你路过就拿。",
+   "expr": "joy"
+  },
+  {
+   "who": "elaina",
+   "text": "多少钱？"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "别放钱。放在这儿，也是给风拿走。"
+  },
+  {
+   "who": "elaina",
+   "text": "（那我就常常路过一下。）",
+   "expr": "joy"
+  }
+ ],
+ "byways.dlg.loose_pages_torn": [
+  {
+   "who": "bw_lucie",
+   "text": "都回来了！……",
+   "expr": "joy"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "这一页少了一角。正好是最后那一行。"
+  },
+  {
+   "who": "elaina",
+   "text": "写的是什么？"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "「出炉以后，放一点」。放一点什么，没了。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……是我的风撕的。）"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "姐姐尝得出来。奶奶又没法问了。你是魔女，你说，放一点什么？",
+   "choices": [
+    {
+     "goto": "salt",
+     "do": "bw:bread=salt",
+     "text": "海盐"
+    },
+    {
+     "goto": "honey",
+     "do": "bw:bread=honey",
+     "text": "蜂蜜"
+    },
+    {
+     "goto": "plain",
+     "do": "bw:bread=plain",
+     "text": "什么也不放"
+    }
+   ]
+  },
+  {
+   "who": "bw_lucie",
+   "text": "海盐。……对，她手上总有股海的味道。就当是这个。",
+   "goto": "go",
+   "label": "salt"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "蜂蜜啊。奶奶听见会说太费钱，然后偷偷多放一勺。",
+   "goto": "go",
+   "label": "honey"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "放一点「什么也没有」？",
+   "label": "plain"
+  },
+  {
+   "who": "elaina",
+   "text": "留着空，让人惦记。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "……姐姐会骂我的。我想试试。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "从明天起，这张桌子上会有面包。头几天的可能有点怪，你路过就帮我尝尝。",
+   "label": "go"
+  },
+  {
+   "who": "elaina",
+   "text": "（头几天的话，我可以晚几天再路过。）"
+  }
+ ],
+ "byways.dlg.loose_pages_after_whole": [
+  {
+   "who": "bw_lucie",
+   "text": "今天的在桌上。昨天那个让海鸥叼走了。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "它今天又来了，还带了一位。"
+  },
+  {
+   "who": "elaina",
+   "text": "说明烤得不错。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "它也这么说。"
+  }
+ ],
+ "byways.dlg.loose_pages_after_torn": [
+  {
+   "who": "bw_lucie",
+   "text": "姐姐吃了一口，放下，又拿起来了。"
+  },
+  {
+   "who": "elaina",
+   "text": "然后呢？"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "然后她把招牌上的「老味道」擦了，写成「差不多」。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "今天的卖完了。",
+   "expr": "joy"
+  }
+ ],
+ "byways.name.bw_quint": "昆特",
+ "byways.lantern_load.title": "漏光的灯笼",
+ "byways.lantern_load.place": "井边，到海边的码头",
+ "byways.lantern_load.desc": "昆特要把六盏点着的纸灯笼送到码头。他的膝盖不同意。",
+ "byways.lantern_load.said": "慢慢走。风来的时候站住，让它先过去。",
+ "byways.lantern_load.said.where": "挂哪儿，你来定。我在这儿看着，不下去。",
+ "byways.lantern_load.rumour": "有人在井边等天黑",
+ "byways.lantern_load.n.carry": "天黑前，把六盏点着的灯笼带到海边的码头",
+ "byways.lantern_load.n.search": "飘走的灯笼停在码头外的海面上，去找回来",
+ "byways.lantern_load.n.where": "问问昆特，灯该挂在哪儿",
+ "byways.lantern_load.n.hang": "把灯笼挂起来",
+ "byways.lantern_load.n.last": "和昆特一起看一会儿",
+ "byways.lantern_load.hint.carry": "灯笼怕快。走慢一点，或者举起护盾，让风从外面过去。",
+ "byways.lantern_load.found": "找到一只。它转了半圈，好像在等人来接。",
+ "byways.lantern_load.end.bright": "灯一盏一盏挂了起来，海上多了几条晃动的金线。昆特的膝盖那晚没有说话。",
+ "byways.lantern_load.end.few": "只剩三盏。昆特说三盏也是光，然后数了三遍。",
+ "byways.lantern_load.keep.bright": "码头那边的灯，从此每晚都会亮。",
+ "byways.lantern_load.keep.few": "码头那边有三盏灯，从此每晚都会亮。",
+ "byways.prompt.hang": "挂上灯笼",
+ "byways.dlg.lantern_load_offer": [
+  {
+   "who": "narrator",
+   "text": "井边立着一排木钩，挂着六只纸灯笼。一只都没点。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "魔女小姐，你走路快不快？"
+  },
+  {
+   "who": "elaina",
+   "text": "看情况。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "最好是不快。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "这六盏灯，天黑前要送到码头。下坡那段路，我的膝盖认得每一级台阶。它不喜欢它们。"
+  },
+  {
+   "who": "elaina",
+   "text": "拿到码头再点，不就好了？"
+  },
+  {
+   "who": "bw_quint",
+   "text": "码头风大，火柴划到手疼也点不着。得在这儿点好，一路护过去。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "走快了会灭。灭了的灯笼轻，绳子拴不住，自己就飘走了。漏风，漏光，手艺不行。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "我扎的。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「把灯点上吧」"
+    },
+    {
+     "goto": "no",
+     "text": "「今天走得有点急」"
+    }
+   ]
+  },
+  {
+   "who": "bw_quint",
+   "text": "点好了。慢慢走。风来的时候站住，让它先过去。",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "elaina",
+   "text": "我可以举着护盾走。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "那更好。我以前用帽子。",
+   "goto": "end"
+  },
+  {
+   "who": "bw_quint",
+   "text": "急着赶路的人，确实不该提灯。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.lantern_load_soon": [
+  {
+   "who": "bw_quint",
+   "text": "下着雨呢。纸灯笼怕雨，我也怕。",
+   "goto": "end",
+   "if": "bwis:rain"
+  },
+  {
+   "who": "bw_quint",
+   "text": "现在点灯，是点给太阳看的。傍晚再来吧。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "要在这儿坐着等也行。井边凉快。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到傍晚"
+    },
+    {
+     "goto": "end",
+     "text": "傍晚再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "两个人都没怎么说话。井里的水映着天，天一点一点沉了下去。",
+   "do": "result:rest",
+   "label": "sit"
+  }
+ ],
+ "byways.dlg.lantern_load_on_carry": [
+  {
+   "who": "bw_quint",
+   "text": "灯在你后头，不在我这儿。去吧，别往回跑。"
+  }
+ ],
+ "byways.dlg.lantern_load_on_search": [
+  {
+   "who": "bw_quint",
+   "text": "飘走的都往海上去了。它们跟我不一样，喜欢看船。"
+  }
+ ],
+ "byways.dlg.lantern_load_on": [
+  {
+   "who": "bw_quint",
+   "text": "我在这儿看着。台阶我看过了，今天就不走了。"
+  }
+ ],
+ "byways.dlg.lantern_load_later": [
+  {
+   "who": "bw_quint",
+   "text": "不急。昨天也没亮，前天也没亮。"
+  }
+ ],
+ "byways.dlg.lantern_load_where": [
+  {
+   "who": "bw_quint",
+   "text": "{lit}盏。……我自己走的时候，最多剩过两盏。",
+   "if": "bw:lit>=4"
+  },
+  {
+   "who": "bw_quint",
+   "text": "{lit}盏。够了。{lit}盏也是光。",
+   "if": "!bw:lit>=4"
+  },
+  {
+   "who": "bw_quint",
+   "text": "挂哪儿，你来定。我在这儿看着，不下去。",
+   "if": "!bw:lit>=6",
+   "choices": [
+    {
+     "goto": "pier",
+     "do": "bw:where=pier",
+     "text": "挂在码头上，让船看见"
+    },
+    {
+     "goto": "slope",
+     "do": "bw:where=slope",
+     "text": "挂在坡上，让人看见路"
+    }
+   ]
+  },
+  {
+   "who": "bw_quint",
+   "text": "六盏都在，那就能挑了。挂哪儿，你来定。",
+   "if": "bw:lit>=6",
+   "choices": [
+    {
+     "goto": "pier",
+     "do": "bw:where=pier",
+     "text": "挂在码头上，让船看见"
+    },
+    {
+     "goto": "slope",
+     "do": "bw:where=slope",
+     "text": "挂在坡上，让人看见路"
+    },
+    {
+     "goto": "both",
+     "do": "bw:where=both",
+     "text": "两边各挂三盏"
+    }
+   ]
+  },
+  {
+   "who": "bw_quint",
+   "text": "嗯。船看见了，就知道岸在哪儿。",
+   "goto": "end",
+   "label": "pier"
+  },
+  {
+   "who": "bw_quint",
+   "text": "坡上。……那我的膝盖要谢谢你。它不会说，我替它说。",
+   "goto": "end",
+   "label": "slope"
+  },
+  {
+   "who": "bw_quint",
+   "text": "两边都有份。你这是当官的办法。",
+   "label": "both"
+  },
+  {
+   "who": "elaina",
+   "text": "管用就行。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "当官的也这么说。"
+  }
+ ],
+ "byways.dlg.lantern_load_lit": [
+  {
+   "who": "narrator",
+   "text": "灯一盏接一盏亮着。海面上多了几条晃来晃去的金线，谁也数不清有几条。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "以前有条船，夜里回来，没看见码头。"
+  },
+  {
+   "who": "elaina",
+   "text": "船上是谁？"
+  },
+  {
+   "who": "bw_quint",
+   "text": "我。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "摔坏的就是这只膝盖。所以每天天一黑，它就疼一下，提醒我点灯。"
+  },
+  {
+   "who": "elaina",
+   "text": "今晚呢？"
+  },
+  {
+   "who": "narrator",
+   "text": "昆特低头听了听自己的膝盖。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "……没说话。",
+   "expr": "joy"
+  }
+ ],
+ "byways.dlg.lantern_load_after_bright": [
+  {
+   "who": "bw_quint",
+   "text": "昨晚有条船靠过来，问这儿是什么节日。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "我说，星期三。"
+  }
+ ],
+ "byways.dlg.lantern_load_after_few": [
+  {
+   "who": "bw_quint",
+   "text": "昨晚有条船靠过来，问我是不是还没点完。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "我说，对。"
+  }
+ ]
+}

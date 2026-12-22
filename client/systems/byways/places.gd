@@ -1,0 +1,101 @@
+extends RefCounted
+## places — a place written in the byways' data becomes a world position.
+##   {lm, x, z}      metres in a landmark's own frame (the heading it was baked with)
+##   {way, x, z}     metres in a wayside's frame (data/gen/waysides.json: eastFold, standingStones …)
+##   {p: [x, z]}     world metres; {p: [x, y, z]} is taken as it is
+##   {npc}           where that person stands · {var} a position the run keeps · {from: place, x, z} beside another place
+## Height: the ground there + `y` (default 0); `top: true` measures from the highest collider, `abs: true` makes y absolute.
+## A place that cannot be found is Vector3.INF.
+
+static var _ways: Dictionary = {}
+
+
+static func at(ref, run = null) -> Vector3:
+	if ref is Vector3:
+		return ref
+	if ref is Array:
+		return _world(ref, {})
+	if not (ref is Dictionary):
+		return Vector3.INF
+	if ref.has("var"):
+		var v = run.vars.get(str(ref["var"])) if run else null
+		return Vector3(float(v[0]), float(v[1]), float(v[2])) if v is Array and v.size() == 3 else Vector3.INF
+	if ref.has("npc"):
+		var B = G.sys("byways")
+		var p = B.people.pos_of(str(ref.npc)) if B and B.people else null
+		return p if p is Vector3 else Vector3.INF
+	if ref.has("from"):
+		var o := at(ref.from, run)
+		return o if o == Vector3.INF else _world([o.x + float(ref.get("x", 0.0)), o.z + float(ref.get("z", 0.0))], ref)
+	if ref.has("p"):
+		return _world(ref.p, ref)
+	var f := frame(ref)
+	if f.is_empty():
+		return Vector3.INF
+	var c := cos(float(f.rot))
+	var s := sin(float(f.rot))
+	var lx := float(ref.get("x", 0.0))
+	var lz := float(ref.get("z", 0.0))
+	return _world([float(f.x) + lx * c + lz * s, float(f.z) - lx * s + lz * c], ref)
+
+
+## {x, z, rot} of the landmark or wayside a place hangs on, {} for world places.
+static func frame(ref) -> Dictionary:
+	if not (ref is Dictionary):
+		return {}
+	if ref.has("from"):
+		return frame(ref.from)
+	if ref.has("lm"):
+		var W = G.sys("wilds")
+		var id := str(ref.lm)
+		var l = W.LM.get(id) if W else null
+		if not (l is Dictionary):
+			return {}
+		return {"x": float(l.x), "z": float(l.z), "rot": float(W.SITES.get("sites", {}).get(id, l.get("angle", 0.0)))}
+	if ref.has("way"):
+		if _ways.is_empty():
+			for w in G.data("waysides", {}).get("WAYSIDES", []):
+				_ways[str(w.id)] = w
+		var w = _ways.get(str(ref.way))
+		return {"x": float(w.x), "z": float(w.z), "rot": float(w.angle)} if w is Dictionary else {}
+	return {}
+
+
+## World heading of something turned `face` radians in its place's frame.
+static func yaw(ref, face := 0.0) -> float:
+	return float(frame(ref).get("rot", 0.0)) + face
+
+
+static func _world(p: Array, o: Dictionary) -> Vector3:
+	if p.size() >= 3:
+		return Vector3(float(p[0]), float(p[1]), float(p[2]))
+	var W = G.sys("world")
+	var x := float(p[0])
+	var z := float(p[1])
+	var dy := float(o.get("y", 0.0))
+	if o.get("abs", false):
+		return Vector3(x, dy, z)
+	var h: float = W.height_at(x, z) if W else 0.0
+	if o.get("top", false):
+		h = surface(x, z, h)
+	elif o.get("water", false) and W:
+		h = maxf(h, W.water_level_at(x, z))
+	return Vector3(x, h + dy, z)
+
+
+## The highest solid under (x, z), at least the ground.
+static func surface(x: float, z: float, ground: float) -> float:
+	var W = G.sys("world")
+	if W == null or not (W.root is Node3D) or not W.root.is_inside_tree():
+		return ground
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, ground + 40.0, z), Vector3(x, ground - 0.5, z), 1)
+	var hit: Dictionary = W.root.get_world_3d().direct_space_state.intersect_ray(q)
+	return maxf(ground, float(hit.position.y)) if hit else ground
+
+
+static func pack(p: Vector3) -> Array:
+	return [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)]
+
+
+static func flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()

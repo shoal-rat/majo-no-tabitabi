@@ -1,0 +1,6 @@
+{
+  "gran_loaf": { "kind": "food", "heal": 45, "icon": "dango", "model": "prop_dango", "order": 21 },
+  "salt_loaf": { "kind": "food", "heal": 35, "mana": 10, "icon": "dango", "model": "prop_dango", "order": 22 },
+  "honey_loaf": { "kind": "food", "heal": 30, "mana": 25, "icon": "dango", "model": "prop_dango", "order": 23 },
+  "plain_loaf": { "kind": "food", "heal": 40, "icon": "dango", "model": "prop_dango", "order": 24 }
+}

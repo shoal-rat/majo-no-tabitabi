@@ -1,0 +1,335 @@
+extends RefCounted
+## props — the things of the byways, built in code from the same shapes and the same finish as the world's own dressing
+## (systems/world/atelier_mesh.gd, render/ornament.gdshader): loose pages, storm lanterns, a bread table, letters, a
+## little cloud. Each function returns a Node3D whose origin stands on the ground (or hangs, where it says so); meshes
+## are built once and shared.
+
+const Kit := preload("res://systems/world/atelier_mesh.gd")
+const WP := preload("res://systems/wilds/props.gd")
+const Fonts := preload("res://ui/theme/mv_fonts.gd")
+const U := Vector3.UP
+const R := Vector3.RIGHT
+const F := Vector3.BACK
+const PAPER := Color("fbeed0")
+const INK := Color("5b4256")
+const SEPIA := Color("a8714d")
+const CRUST := Color("c9803c")
+const LINEN := Color("f3e6cf")
+const WOOD := 9               # ornament finish: planed timber with a grain
+const ROCK := 7
+
+static var _meshes: Dictionary = {}
+static var _mat: ShaderMaterial
+
+
+## The thing named `fn` in the data (a function of this file, given `arg` when there is one).
+static func make(fn: String, arg = null) -> Node3D:
+	var me: GDScript = load("res://systems/byways/props.gd")
+	return me.call(fn) if arg == null else me.call(fn, arg)
+
+
+static func finish() -> ShaderMaterial:
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = preload("res://render/ornament.gdshader")
+	return _mat
+
+
+## A mesh drawn once by `draw(kit)` and shared under `key`.
+static func mesh(key: String, draw: Callable) -> ArrayMesh:
+	if not _meshes.has(key):
+		var k := Kit.new()
+		draw.call(k)
+		_meshes[key] = k.build()
+	return _meshes[key]
+
+
+static func node(key: String, draw: Callable, reach := 90.0, shadow := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = key.to_pascal_case()
+	mi.mesh = mesh(key, draw)
+	mi.material_override = finish()
+	mi.visibility_range_end = reach
+	mi.visibility_range_end_margin = 4.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## One written word on a thing (a page, a label, a sign).
+static func word(text: String, height: float, color := INK, role := "body", reach := 40.0) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font = Fonts.face(role, 600)
+	l.font_size = 96
+	l.pixel_size = height / 96.0
+	l.modulate = color
+	l.outline_size = 0
+	l.shaded = true
+	l.double_sided = false
+	l.visibility_range_end = reach
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return l
+
+
+static func glow(col: Color, k := 1.0, o := {}) -> ShaderMaterial:
+	return WP.glow(col, k, o)
+
+
+## A small mesh with a glowing face of its own (a flame, a lit window), its material free to be dimmed.
+static func ember(r: float, h: float, col: Color, k: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = h
+	s.radial_segments = 10
+	s.rings = 6
+	mi.mesh = s
+	mi.material_override = glow(col, k)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+# ---- paper -----------------------------------------------------------------------------------------------------------
+
+static func _sheet(k, w: float, h: float, curl: float, sway: float, ruled: int) -> void:
+	var cols := 6
+	var rows := 7
+	var at := func(i: int, j: int) -> Vector3:
+		var u := float(i) / cols - 0.5
+		var v := float(j) / rows - 0.5
+		# an old page never lies flat: rolled along one diagonal, one corner turned up
+		var z := curl * (cos((u + v) * PI) - 0.6) + curl * 0.9 * pow(maxf(0.0, u + v - 0.55), 2.0) * 9.0
+		return Vector3(u * w, v * h, z)
+	for j in rows:
+		for i in cols:
+			var edge := i == 0 or j == 0 or i == cols - 1 or j == rows - 1
+			var col := PAPER.darkened(0.11 if edge else 0.02 * ((i + j) % 2))
+			k.face(at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1), col, k.SILK,
+				sway * absf(float(j) / rows - 0.5), sway * absf(float(j + 1) / rows - 0.5))
+	for n in ruled:
+		var v := 0.36 - n * 0.095
+		var left := -0.38
+		var right := 0.37 - 0.23 * float((n * 7) % 3) / 2.0
+		for side in [1.0, -1.0]:
+			for s in 4:
+				var a := lerpf(left, right, s / 4.0)
+				var b := lerpf(left, right, (s + 1) / 4.0)
+				var za: float = curl * (cos((a + v) * PI) - 0.6) + side * 0.006
+				var zb: float = curl * (cos((b + v) * PI) - 0.6) + side * 0.006
+				var q := [Vector3(a * w, v * h, za), Vector3(b * w, v * h, zb), Vector3(b * w, (v + 0.018) * h, zb), Vector3(a * w, (v + 0.018) * h, za)]
+				if side < 0.0:
+					q.reverse()
+				k.face(q[0], q[1], q[2], q[3], SEPIA, k.SILK, sway * absf(v), sway * absf(v))
+
+
+## A loose leaf of the old recipe book, hanging in the air by its middle, with the word it is about.
+static func page(text := "") -> Node3D:
+	var n := Node3D.new()
+	n.name = "Page"
+	n.add_child(node("page", func(k): _sheet(k, 0.56, 0.74, 0.07, 0.16, 8), 120.0))
+	if text != "":
+		for s in [0.0, PI]:
+			var l := word(text, 0.30, Color("7b2f3a"), "title", 60.0)
+			l.position = Vector3(0.0, 0.0, 0.045 if s == 0.0 else -0.012)
+			l.rotation.y = s
+			n.add_child(l)
+	return n
+
+
+static func letter() -> Node3D:
+	return node("letter", func(k):
+		k.block(Vector3.ZERO, Vector3(0.34, 0.22, 0.012), PAPER)
+		for s in [-1.0, 1.0]:
+			k.beam(Vector3(s * 0.165, 0.105, 0.009), Vector3(0, -0.012, 0.012), 0.007, SEPIA)
+		k.bead(Vector3(0, -0.012, 0.012), 0.032, 0.016, Color("b23a48")), 90.0)
+
+
+## The slip of paper that hangs by somebody with a word for a passing witch: folded once, a thread, a little seal.
+static func slip() -> Node3D:
+	return node("slip", func(k):
+		var fold := 0.045
+		k.face(Vector3(-0.075, 0.11, fold), Vector3(0, 0.12, 0), Vector3(0, -0.12, 0), Vector3(-0.075, -0.13, fold), PAPER, k.SILK, 0.0, 0.10)
+		k.face(Vector3(0, 0.12, 0), Vector3(0.075, 0.11, fold), Vector3(0.075, -0.13, fold), Vector3(0, -0.12, 0), PAPER.darkened(0.08), k.SILK, 0.0, 0.10)
+		for i in 3:
+			k.face(Vector3(0.018, 0.055 - i * 0.045, 0.018), Vector3(0.06, 0.05 - i * 0.045, 0.042), Vector3(0.06, 0.042 - i * 0.045, 0.042), Vector3(0.018, 0.047 - i * 0.045, 0.018), SEPIA, k.SILK, 0.04, 0.04)
+		k.cord(PackedVector3Array([Vector3(0, 0.12, 0), Vector3(0.012, 0.19, 0.0), Vector3(-0.008, 0.27, 0.0)]), 0.0035, Color("c25a5a"))
+		k.bead(Vector3(-0.03, -0.07, 0.034), 0.017, 0.013, Color("c25a5a")), 70.0, false)
+
+
+# ---- 1: the recipe book ----------------------------------------------------------------------------------------------
+
+static func _cloth_table(k, w: float, dep: float, h: float, cloth: Color) -> void:
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			k.beam(Vector3(x * w * 0.42, 0, z * dep * 0.40), Vector3(-x * w * 0.10, h, z * dep * 0.40), 0.045, k.OAK, WOOD)
+	k.block(Vector3(0, h, 0), Vector3(w, 0.035, dep), k.OAK, Basis.IDENTITY, WOOD)
+	k.block(Vector3(0, h + 0.021, 0), Vector3(w * 0.74, 0.008, dep + 0.02), cloth)
+	for s in [-1.0, 1.0]:
+		for i in 6:
+			var x0 := w * 0.74 * (i / 6.0 - 0.5)
+			var x1 := w * 0.74 * ((i + 1) / 6.0 - 0.5)
+			var z: float = s * (dep * 0.5 + 0.012)
+			var y1 := h - 0.20 - (0.045 if i % 2 else 0.0)
+			var q := [Vector3(x0, h + 0.02, z), Vector3(x1, h + 0.02, z), Vector3(x1, y1, z), Vector3(x0, y1, z)]
+			if s > 0.0:
+				q.reverse()
+			k.face(q[0], q[1], q[2], q[3], cloth.darkened(0.07 * (i % 2)), k.SILK, 0.0 if s < 0.0 else 0.05, 0.05 if s < 0.0 else 0.0)
+
+
+static func _loaf(k, p: Vector3, s: float, yaw: float, col := CRUST) -> void:
+	var b := Basis(U, yaw)
+	k.lathe(p, PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.105, 0.0), Vector2(0.125, 0.045), Vector2(0.098, 0.105), Vector2(0.05, 0.128), Vector2(0.002, 0.133)]),
+		col, 10, k.BASE, b.scaled_local(Vector3(s * 1.45, s, s)))
+	for i in 3:
+		var x := (i - 1) * 0.075 * s
+		k.beam(p + b * Vector3(x - 0.02 * s, 0.121 * s, -0.052 * s), p + b * Vector3(x + 0.02 * s, 0.121 * s, 0.052 * s), 0.017 * s, Color("f3cf8f"))
+
+
+## Lucie's folding table: the cover of a book with nothing in it, a stone on it in case that goes too.
+static func cover_table() -> Node3D:
+	return node("cover_table", func(k):
+		_cloth_table(k, 0.98, 0.62, 0.74, Color("e8b7a4"))
+		var y := 0.775
+		k.block(Vector3(-0.17, y, 0), Vector3(0.31, 0.02, 0.40), Color("7c3540"), Basis(F, 0.10))
+		k.block(Vector3(0.17, y, 0), Vector3(0.31, 0.02, 0.40), Color("7c3540"), Basis(F, -0.10))
+		k.block(Vector3(0, y - 0.004, 0), Vector3(0.05, 0.022, 0.41), Color("5e2833"))
+		for s in [-1.0, 1.0]:
+			k.block(Vector3(s * 0.17, y + 0.013, 0), Vector3(0.27, 0.006, 0.35), Color("f0d9ac"), Basis(F, -s * 0.10))
+			for z in [-1.0, 1.0]:
+				k.bead(Vector3(s * 0.30, y + 0.034, z * 0.17), 0.018, 0.014, k.GILT, k.BRASS)
+		k.lathe(Vector3(0.13, y + 0.012, 0.03), PackedVector2Array([Vector2(0.002, 0), Vector2(0.07, 0.004), Vector2(0.078, 0.03), Vector2(0.045, 0.058), Vector2(0.002, 0.064)]), k.STONE.darkened(0.25), 8, ROCK)
+		k.lathe(Vector3(-0.37, y - 0.01, -0.17), PackedVector2Array([Vector2(0.05, 0), Vector2(0.06, 0.09), Vector2(0.045, 0.12), Vector2(0.05, 0.13), Vector2(0.004, 0.128)]), Color("6f93a8"), 10)
+		k.cord(PackedVector3Array([Vector3(-0.37, y + 0.1, -0.17), Vector3(-0.35, y + 0.27, -0.15), Vector3(-0.29, y + 0.33, -0.12)]), 0.006, k.LEAF, k.GREEN)
+		k.bead(Vector3(-0.29, y + 0.34, -0.12), 0.034, 0.026, Color("f7e39a")))
+
+
+## A clay field oven, a night's ash still warm in its mouth.
+static func field_oven() -> Node3D:
+	var n := node("field_oven", func(k):
+		for i in 9:
+			var d: Vector3 = k.radial(TAU * i / 9.0 + 0.2)
+			k.block(d * 0.55 + U * 0.10, Vector3(0.40, 0.30, 0.26), k.STONE.darkened(0.18 + 0.06 * (i % 3)), Basis(U, TAU * i / 9.0 + 0.2), ROCK)
+		k.lathe(U * 0.20, PackedVector2Array([Vector2(0.60, 0.0), Vector2(0.62, 0.14), Vector2(0.52, 0.42), Vector2(0.31, 0.60), Vector2(0.12, 0.655), Vector2(0.002, 0.66)]), Color("cf8a62"), 14)
+		k.lathe(Vector3(0, 0.80, -0.22), PackedVector2Array([Vector2(0.10, 0), Vector2(0.085, 0.26), Vector2(0.115, 0.28), Vector2(0.08, 0.30)]), Color("a9674a"), 9)
+		for i in 7:
+			var a := PI * i / 6.0
+			k.block(Vector3(cos(a) * 0.235, 0.27 + sin(a) * 0.235, 0.585 - 0.07 * sin(a)), Vector3(0.13, 0.10, 0.12), Color("9b5b44"), Basis(F, a + PI * 0.5))
+		k.lathe(Vector3(0, 0.27, 0.535), PackedVector2Array([Vector2(0.002, 0), Vector2(0.19, 0.0)]), Color("2c1c22"), 12, k.BASE, Basis(R, PI * 0.5 - 0.12))
+		k.beam(Vector3(0.62, 0.03, 0.55), Vector3(0.86, 1.15, 0.12), 0.035, k.OAK, WOOD)
+		k.block(Vector3(0.60, 0.07, 0.60), Vector3(0.20, 0.02, 0.26), k.OAK, Basis(U, 0.5), WOOD))
+	var e := ember(0.13, 0.07, Color("#ff8a3a"), 1.5)
+	e.position = Vector3(0, 0.29, 0.50)
+	n.add_child(e)
+	return n
+
+
+## The table on the knoll afterwards: a cloth, a card, today's loaf under a napkin (node "Goods").
+static func bread_table() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(node("bread_table", func(k):
+		_cloth_table(k, 1.12, 0.66, 0.74, Color("9fc1d8"))
+		k.lathe(Vector3(0.0, 0.765, 0.0), PackedVector2Array([Vector2(0.002, 0), Vector2(0.24, 0.0), Vector2(0.27, 0.035), Vector2(0.25, 0.04), Vector2(0.002, 0.012)]), Color("c79a5e"), 14)
+		k.beam(Vector3(0.40, 0.76, -0.1), Vector3(0.40, 1.02, -0.13), 0.018, k.OAK)
+		k.block(Vector3(0.40, 1.02, -0.115), Vector3(0.24, 0.15, 0.012), PAPER, Basis(R, -0.12))
+		k.lathe(Vector3(-0.40, 0.765, -0.14), PackedVector2Array([Vector2(0.05, 0), Vector2(0.06, 0.09), Vector2(0.045, 0.12), Vector2(0.004, 0.118)]), Color("d98d7a"), 10)
+		k.flowers(Vector3(-0.40, 0.86, -0.14), 0.62, 5, Color("f7d774"))))
+	var g := Node3D.new()
+	g.name = "Goods"
+	g.add_child(node("bread_loaf", func(k):
+		_loaf(k, Vector3(0, 0.785, 0), 1.25, 0.35)
+		k.face(Vector3(-0.23, 0.80, 0.14), Vector3(0.21, 0.80, 0.21), Vector3(0.19, 0.80, 0.30), Vector3(-0.24, 0.80, 0.24), Color("f6efe0")), 60.0))
+	n.add_child(g)
+	return n
+
+
+# ---- 2: the lanterns -------------------------------------------------------------------------------------------------
+
+## A lantern of oiled paper on a wooden hoop, hanging from its ring (origin at the ring). set_flame() is its light.
+static func lantern() -> Node3D:
+	var n := Node3D.new()
+	n.name = "Lantern"
+	n.add_child(node("lantern_frame", func(k):
+		k.hoop(Vector3(0, 0.0, 0), 0.035, 0.007, k.IRON, Basis(R, PI * 0.5), 10)
+		k.cord(PackedVector3Array([Vector3(-0.10, -0.12, 0), Vector3(-0.055, -0.045, 0), Vector3(0, -0.03, 0), Vector3(0.055, -0.045, 0), Vector3(0.10, -0.12, 0)]), 0.007, k.IRON)
+		for h in [-0.12, -0.475]:
+			k.lathe(Vector3(0, h, 0), PackedVector2Array([Vector2(0.004, -0.016), Vector2(0.115, -0.016), Vector2(0.122, 0.0), Vector2(0.115, 0.016), Vector2(0.004, 0.016)]), k.OAK, 12, WOOD)
+		for i in 8:
+			var a := TAU * i / 8.0
+			var path := PackedVector3Array()
+			for j in 7:
+				var t := j / 6.0
+				path.append(k.radial(a) * (0.112 + 0.072 * sin(t * PI)) + U * lerpf(-0.465, -0.13, t))
+			k.cord(path, 0.0045, k.DARK, k.BASE, 4)
+		k.bead(Vector3(0, -0.525, 0), 0.02, 0.03, k.GILT, k.BRASS)
+		for i in 3:
+			k.cord(PackedVector3Array([Vector3(0, -0.54, 0), Vector3(0.012 * (i - 1), -0.60, 0.006), Vector3(0.02 * (i - 1), -0.67, 0.0)]), 0.0045, Color("c25a5a"), k.BASE, 4), 110.0))
+	var paper := MeshInstance3D.new()
+	paper.name = "Paper"
+	paper.mesh = mesh("lantern_paper", func(k):
+		var prof := PackedVector2Array()
+		for j in 9:
+			var t := j / 8.0
+			prof.append(Vector2(0.105 + 0.070 * sin(t * PI) - 0.004 * (j % 2), lerpf(-0.465, -0.13, t)))
+		k.lathe(Vector3.ZERO, prof, Color.WHITE, 16))
+	paper.material_override = glow(Color("#ff9d45"), 1.0)
+	paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	paper.visibility_range_end = 260.0
+	n.add_child(paper)
+	return n
+
+
+## 0 = out (grey paper), 1 = burning steadily; `t` is its own clock.
+static func set_flame(n: Node3D, f: float, t: float) -> void:
+	var paper := n.get_node_or_null("Paper") as MeshInstance3D
+	if paper == null:
+		return
+	var m := paper.material_override as ShaderMaterial
+	var flick := 1.0 + (0.05 + 0.30 * (1.0 - f)) * sin(t * 11.0) * sin(t * 7.3 + 1.0)
+	m.set_shader_parameter("col", Color("#8d7a68").lerp(Color("#ff9d45"), smoothstep(0.0, 0.25, f)))
+	m.set_shader_parameter("k", lerpf(0.55, 1.55, f) * flick)
+
+
+## An iron crook with its lantern, for a post or a slope.
+static func crook() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(node("crook", func(k):
+		k.beam(Vector3(0, -0.35, 0), Vector3(0, 1.72, 0), 0.042, k.IRON)
+		var path := PackedVector3Array()
+		for i in 9:
+			var a := PI * i / 8.0
+			path.append(Vector3(0.19 - cos(a) * 0.19, 1.72 + sin(a) * 0.23, 0))
+		k.cord(path, 0.019, k.IRON)
+		k.hoop(Vector3(0.38, 1.695, 0), 0.03, 0.009, k.IRON, Basis(R, PI * 0.5), 8)
+		k.lathe(Vector3(0, -0.02, 0), PackedVector2Array([Vector2(0.10, 0), Vector2(0.085, 0.04), Vector2(0.03, 0.06)]), k.IRON, 8)
+		k.leaf(Vector3(0.01, 1.05, 0), Vector3(0.16, 0.12, 0), 0.045, k.IRON.lightened(0.1))
+		k.leaf(Vector3(-0.01, 0.80, 0), Vector3(-0.14, 0.12, 0), 0.04, k.IRON.lightened(0.1)), 160.0))
+	var l := lantern()
+	l.position = Vector3(0.38, 1.67, 0)
+	n.add_child(l)
+	return n
+
+
+## Quint's stand by the well: a trestle with a row of pegs, where the lanterns wait for dusk.
+static func lantern_stand() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(node("lantern_stand", func(k):
+		for x in [-1.05, 1.05]:
+			for z in [-1.0, 1.0]:
+				k.beam(Vector3(x, 0, z * 0.34), Vector3(x, 1.52, 0), 0.06, k.OAK, WOOD)
+			k.beam(Vector3(x, 0.45, -0.24), Vector3(x, 0.45, 0.24), 0.045, k.OAK, WOOD)
+		k.beam(Vector3(-1.2, 1.52, 0), Vector3(1.2, 1.52, 0), 0.075, k.OAK, WOOD)
+		for i in 6:
+			k.beam(Vector3(-0.88 + i * 0.352, 1.50, 0), Vector3(-0.88 + i * 0.352, 1.47, 0.12), 0.018, k.IRON)
+		k.lathe(Vector3(0.66, 0, 0.55), PackedVector2Array([Vector2(0.004, 0), Vector2(0.16, 0), Vector2(0.18, 0.28), Vector2(0.15, 0.30), Vector2(0.004, 0.27)]), Color("8f5f42"), 10, WOOD)
+		k.block(Vector3(0.66, 0.31, 0.55), Vector3(0.20, 0.03, 0.13), Color("5f7f93"), Basis(U, 0.4))))
+	var row := Node3D.new()
+	row.name = "Row"
+	for i in 6:
+		var l := lantern()
+		l.name = "Lantern%d" % i
+		l.position = Vector3(-0.88 + i * 0.352, 1.46, 0.12)
+		l.scale = Vector3.ONE * 0.9
+		set_flame(l, 0.0, 0.0)
+		row.add_child(l)
+	n.add_child(row)
+	return n

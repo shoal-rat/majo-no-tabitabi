@@ -1,0 +1,70 @@
+{
+  "loose_table": {
+    "at": { "p": [2072.2, 178.0] },
+    "when": { "offer": {"id": "loose_pages", "s": ["open", "active", "aside", "later"]} },
+    "pieces": [{"k": "prop", "fn": "cover_table", "at": {"p": [2072.2, 178.0]}, "face": 0.5, "col": [0.55, 0.8]}]
+  },
+  "loose_ovens": {
+    "at": { "p": [2066, 158] },
+    "when": { "offer": {"id": "loose_pages", "s": ["open", "active", "aside", "later"]} },
+    "pieces": [
+      { "k": "prop", "fn": "field_oven", "at": {"p": [2050, 168]}, "face": 0.8, "col": [0.6, 0.85] },
+      { "k": "prop", "fn": "field_oven", "at": {"p": [2064, 152]}, "face": 0.1, "col": [0.6, 0.85] },
+      { "k": "prop", "fn": "field_oven", "at": {"p": [2088, 158]}, "face": -0.7, "col": [0.6, 0.85] }
+    ]
+  },
+  "bread_knoll": {
+    "at": { "p": [2072.2, 178.0] },
+    "pieces": [
+      {
+        "k": "stall",
+        "fn": "bread_table",
+        "at": { "p": [2072.2, 178.0] },
+        "face": 0.5,
+        "col": [0.6, 0.8],
+        "prompt": "bread",
+        "goods": { "whole": "gran_loaf", "salt": "salt_loaf", "honey": "honey_loaf", "plain": "plain_loaf" }
+      }
+    ]
+  },
+  "lantern_stand": {
+    "at": { "lm": "farm_well", "x": 4.6, "z": 3.6 },
+    "when": { "offer": {"id": "lantern_load", "s": ["open", "soon", "later", "aside", "active"]} },
+    "pieces": [{"k": "prop", "fn": "lantern_stand", "at": {"lm": "farm_well", "x": 4.6, "z": 3.6}, "face": 0.2}]
+  },
+  "pier_lamps": {
+    "at": { "p": [2352, 350] },
+    "pieces": [
+      {
+        "k": "lamps",
+        "prop": "crook",
+        "spots": {
+          "pier": [
+            { "lm": "sea_pier", "x": 1.2, "z": 0.05, "y": 2.05, "abs": true },
+            { "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
+            { "lm": "sea_pier", "x": 1.2, "z": 7.25, "y": 2.05, "abs": true },
+            { "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
+            { "lm": "sea_pier", "x": 1.2, "z": 14.45, "y": 2.05, "abs": true },
+            { "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
+          ],
+          "slope": [
+            { "p": [2312, 338.6] },
+            { "p": [2321.5, 341.8] },
+            { "p": [2330.7, 342.9] },
+            { "p": [2338.6, 344.2] },
+            { "p": [2346.5, 345.6] },
+            { "p": [2354.0, 347.0] }
+          ],
+          "both": [
+            { "p": [2321.5, 341.8] },
+            { "p": [2338.6, 344.2] },
+            { "p": [2354.0, 347.0] },
+            { "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
+            { "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
+            { "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
+          ]
+        }
+      }
+    ]
+  }
+}

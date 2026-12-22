@@ -1,0 +1,24 @@
+{
+  "bw_lucie": {
+    "asset": "char_innkeeper",
+    "tint": [["skirt|sash", "#f2b3a0"], ["blouse|collar", "#fff2e4"], ["Hair", "#d9a06a"]],
+    "scale": 0.95,
+    "when": { "passed": "apprentice.c_e1_herbs" },
+    "spots": [{"at": {"p": [2071.0, 179.2]}, "face": 3.7}]
+  },
+  "bw_quint": {
+    "asset": "char_elaina_father",
+    "tint": [["coat|blouse|shirt", "#5f86ad"], ["skirt|trous|pants", "#6b5a62"], ["Hair", "#cfd3da"]],
+    "scale": 1.0,
+    "wear": [{"file": "hat_felt", "bone": "head", "pos": [0, 0.13, -0.01], "rot": [-0.1, 0, 0], "k": 0.9}],
+    "when": { "byway": "loose_pages" },
+    "spots": [
+      {
+        "when": { "any": [{"run": {"id": "lantern_load", "n": ["search", "where", "hang", "last"]}}, {"byway": "lantern_load"}] },
+        "at": { "p": [2352.5, 351.2] },
+        "face": 1.35
+      },
+      { "at": {"lm": "farm_well", "x": 4.4, "z": 1.6}, "face": 0.2 }
+    ]
+  }
+}

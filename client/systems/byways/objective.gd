@@ -1,0 +1,174 @@
+extends RefCounted
+## objective — the base of every objective kind (objectives/<kind>.gd). A run makes one per row of its node, calls
+## enter(restore) once, tick(dt, near) while it is on, on_event(name, e) for game events, and exit(how) at the end.
+## tick() → 0 going on · 1 done · -1 failed. What it builds goes under `root`, its hotspots through hot(): exit() frees
+## both. `st` is its saved state (plain numbers, strings, arrays), restored before enter(true).
+##
+## Fail forward: miss(why) counts a try that went wrong; from the third the node's hint line is shown, from the fifth
+## `slack()` rises to 1.6 and the kind widens its tolerance by it.
+
+const Places := preload("res://systems/byways/places.gd")
+const Props := preload("res://systems/byways/props.gd")
+const HINT_AT := 3
+const EASE_AT := 5
+const EASE := 1.6
+
+var B                      # the byways system
+var run                    # the run it belongs to
+var d: Dictionary          # its data row
+var st: Dictionary         # its saved state
+var index := 0
+var over := false
+var root: Node3D
+var _hots: Array = []
+
+
+func setup(r, row: Dictionary, state: Dictionary, i: int) -> void:
+	run = r
+	B = r.B
+	d = row
+	st = state
+	index = i
+
+
+# ---- what a kind overrides -------------------------------------------------------------------------------------------
+
+func enter(_restore: bool) -> void:
+	pass
+
+
+func tick(_dt: float, _near: bool) -> int:
+	return 0
+
+
+func on_event(_name: String, _e: Dictionary) -> void:
+	pass
+
+
+func exit(_how: String) -> void:
+	pass
+
+
+## Points worth a pin; empty when the player is meant to look for it.
+func targets() -> Array:
+	return []
+
+
+## {p, r}: the ground to look over, drawn as a circle on the map.
+func area() -> Dictionary:
+	return {}
+
+
+## Short progress for the tracker ("2 / 3", "1:20"), "" for none.
+func progress() -> String:
+	return ""
+
+
+## True while the tracker should follow it closely (a balance, a needle).
+func live() -> bool:
+	return false
+
+
+# ---- helpers ---------------------------------------------------------------------------------------------------------
+
+func free_all(how: String) -> void:
+	exit(how)
+	for h in _hots:
+		h.remove()
+	_hots.clear()
+	if root and is_instance_valid(root):
+		root.queue_free()
+	root = null
+
+
+func holder() -> Node3D:
+	if root == null:
+		root = Node3D.new()
+		root.name = "%s_%d" % [str(d.get("k", "o")), index]
+		run.holder().add_child(root)
+	return root
+
+
+func place(key: String) -> Vector3:
+	return Places.at(d.get(key), run)
+
+
+func num(key: String, def: float) -> float:
+	return float(d.get(key, def))
+
+
+static func pl():
+	return G.sys("player")
+
+
+static func here() -> Vector3:
+	var P = G.sys("player")
+	return P.pos if P else Vector3.INF
+
+
+func flat_to(p: Vector3) -> float:
+	return Places.flat(here(), p)
+
+
+## A hotspot of this objective: prompt = byways.prompt.<key>.
+func hot(at, prompt: String, fn: Callable, o := {}):
+	var I = G.sys("interact")
+	if I == null:
+		return null
+	var row := {"radius": 2.8, "priority": 4, "broom": true, "enabled": func(): return B.can_talk() and not over,
+		"prompt": func(): return B.tt("prompt." + prompt, run.vars), "on_interact": fn}
+	row["get_pos" if at is Callable else "pos"] = at
+	row.merge(o, true)
+	var h = I.add(row)
+	_hots.append(h)
+	return h
+
+
+func unhot(h) -> void:
+	if h:
+		h.remove()
+		_hots.erase(h)
+
+
+func store(key: String, v) -> void:
+	st[key] = v
+	B.dirty()
+
+
+## Write a result into the run's variables (the row's `var`, or the given name).
+func give(v, name := "var") -> void:
+	if d.has(name):
+		run.vars[str(d[name])] = v
+
+
+func miss(why := "") -> void:
+	var n := int(st.get("miss", 0)) + 1
+	store("miss", n)
+	if n == HINT_AT or (n > HINT_AT and n % HINT_AT == 0):
+		run.hint(why)
+
+
+func slack() -> float:
+	return EASE if int(st.get("miss", 0)) >= EASE_AT else 1.0
+
+
+func count_text(a: int, b: int) -> String:
+	return "%d / %d" % [a, b]
+
+
+static func clock_text(sec: float) -> String:
+	var s := maxi(0, ceili(sec))
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+## Did this spell:cast send a gust of hers past p (within `r` m of the ray, `reach` m along it)?
+static func gust_hits(e: Dictionary, p: Vector3, r: float, reach := 26.0) -> bool:
+	if str(e.get("spell", "")) != "wind" or e.get("failed", false) or not (e.get("pos") is Vector3 and e.get("dir") is Vector3):
+		return false
+	var c = e.get("caster")
+	if not (c is String and c == "player") and not (c != null and is_same(c, G.sys("player"))):
+		return false
+	var dir: Vector3 = (e.dir as Vector3).normalized()
+	var v: Vector3 = p - e.pos
+	var along := v.dot(dir)
+	return along > -1.0 and along < reach and (v - dir * maxf(0.0, along)).length() < r + along * 0.12
