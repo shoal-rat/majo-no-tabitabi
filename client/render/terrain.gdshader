@@ -295,7 +295,6 @@ void fragment() {
 	}
 	vec3 c = mv_meadow(land_a, land_b, swell, g1, g2, n3, n4);
 	float bald = mv_bald(land_b.a, n3, n4);
-	c = mix(c, mix(mv_linear_input(dirt_col), c, 0.25) * vec3(0.84, 0.82, 0.86) * (0.8 + 0.4 * n2), bald * 0.85);
 	// forest floor under the established crowns (web woodFloor): humus, off the footpaths
 	float wood = 0.0;
 	if (has_wood && has_field)
@@ -305,6 +304,8 @@ void fragment() {
 	vec3 humus = mix(vec3(0.185, 0.116, 0.063), vec3(0.324, 0.255, 0.103), n4);
 	c = mix(c, humus, wood * gaps * 0.76);
 	float dist = length(v_wp - cam);
+	// (from afar the few bare spots of a rich meadow close; a stony land keeps its earth)
+	bald *= mix(0.85, 0.65 * (1.0 - smoothstep(0.5, 0.62, land_b.a)), smoothstep(12.0, 50.0, dist));
 	float det_k = 1.0 - smoothstep(DET_NEAR, DET_FAR, dist);
 	// ---- settlements (web trSettle): the nearest plaza wins, kind = floor(w), plaza radius = fract(w) * r
 	float in_set = 0.0, plaza = 0.0, set_kind = 0.0, set_d = 1e5, set_r = 1.0;
@@ -324,7 +325,7 @@ void fragment() {
 	// runs high, and the flower heads in it where a drift stands; where the blades are gone (the
 	// crown country, verges, trimmed rims, the farm's edge) this is the grass you see
 	vec4 dn_acc = vec4(0.5, 0.5, 1.0, 0.0);
-	float flecks = 0.0;
+	float flecks = 0.0, tuft = 0.5;
 	if (lawn && has_lawn_tex && det_k > 0.0 && plaza < 0.999 && farm_k < 0.999) {
 		bool near = dist < TR_NEAR;
 		float kq = texture(ground_noise, xz / 31.0 + 0.19).b;
@@ -341,6 +342,7 @@ void fragment() {
 		c *= mix(vec3(1.0), ga.rgb * 2.0, det_k * (1.0 - wood) * LAWN_DETAIL);
 		dn_acc = gn;
 		flecks = gn.a * det_k * (1.0 - wood);
+		tuft = mix(0.5, ga.a, det_k);
 	}
 	// ---- farm plots round the hometown (web paddyFarm + plot grid): flooded rice beds with the sky in them, tilled
 	// furrows, ripe rice stubble (golden tops from afar), vegetable rows, grass dikes between the plots
@@ -402,17 +404,24 @@ void fragment() {
 		fc *= 1.0 - 0.31 * max(0.0, furrow_bank - dike);
 		c = mix(c, fc, farm_k);
 	}
-	// paths: packed earth with a ragged edge; inside a settlement 0.7 m wider and paved (dirt yards stay earth)
+	// paths: packed earth worn to a ragged edge: tufts of the lawn stand into it, its own scuffs run out between them, and
+	// the turf beside it is short and dry; inside a settlement 0.7 m wider and paved (dirt yards stay earth)
 	float pave = max(1.0 - smoothstep(-1.1, 0.1, f.g), in_set * ((set_kind == 3.0 || set_kind == 4.0) ? 0.0 : 1.0));
 	float pw_t = path_width + 0.7 * in_set;
-	float verge = (n3 - 0.5) * 0.47 + (n2 - 0.5) * 0.28;
-	float path = 1.0 - smoothstep(pw_t * 0.64, pw_t + 0.5 * n2, f.g - verge * (1.0 - pave));
+	float verge = (n3 - 0.5) * 0.7 + (n2 - 0.5) * 0.9;
+	float at_path = f.g - verge * (1.0 - pave);
+	float path = smoothstep(0.3, 0.7, 1.0 - smoothstep(pw_t * 0.7, pw_t * 1.2, at_path) + (0.5 - tuft) * 0.7 * (1.0 - pave));
+	float worn = (1.0 - smoothstep(pw_t, pw_t + 1.7, at_path)) * (1.0 - in_set);
+	c = mix(c, c * vec3(1.02, 0.88, 0.72) + vec3(0.02, 0.012, 0.0), worn * 0.7);
+	bald *= (1.0 - path) * (1.0 - farm_k) * (1.0 - in_set);
 	vec3 dirt = mv_linear_input(dirt_col) * (0.9 + 0.2 * n2);
-	if (path > 0.001 && det_k > 0.0 && pave < 0.999) {
+	if (max(path, bald) > 0.001 && det_k > 0.0 && pave < 0.999) {
 		float shade = min(1.0, 0.43 * mv_weather.y + 0.55 * (1.0 - smoothstep(8.0, 24.0, f.b)) + 0.28 * smoothstep(0.42, 0.68, n4));
-		dirt = mix(dirt, tr_trail(xz, f.g, pw_t, px, n3, n2, shade), det_k);
+		dirt = mix(dirt, tr_trail(xz, mix(pw_t * 0.8, f.g, step(0.001, path)), pw_t, px, n3, n2, shade), det_k);
 	}
 	dirt *= mix(vec3(1.06, 1.043, 0.995), vec3(0.905, 0.905, 0.97), wood);
+	// bare earth: the land's own soil, tufts standing into it
+	c = mix(c, mix(dirt * vec3(0.74, 0.74, 0.78), c, 0.35), smoothstep(0.25, 0.75, bald + (0.5 - tuft) * 0.6 * step(0.02, bald)) * step(0.02, bald));
 	vec3 stone = mix(STONE_B, STONE_A, 0.5 + (n3 - 0.5) * 0.6);
 	float moss = 0.0;
 	bool stone_plaza = plaza > 0.002 && set_kind != 1.0 && set_kind != 3.0 && set_kind != 4.0;
@@ -711,8 +720,11 @@ void fragment() {
 		drift.x *= on_ground * smoothstep(2.6, 5.0, f.g) * smoothstep(6.0, 11.0, f.b) * (1.0 - 0.7 * wood) * grassy;
 		if (drift.x > 0.01) {
 			vec3 petal = drift.y > 0.5 ? texture(mv_land, vec3(lu, 7.0)).rgb : fa.rgb;
-			float speck = mix(flecks * 0.6, 0.55 * (0.45 + 0.55 * smoothstep(0.35, 0.7, n3)), smoothstep(14.0, 70.0, dist));
-			c = mix(c, petal * petal, drift.x * speck);
+			// (heads in clumps of 0.5-2 m, blurred to their mean where a clump is smaller than a pixel)
+			vec4 heads = textureLod(look_noise, xz / 7.0, max(0.0, log2(px * 36.0)));
+			float speck = mix(flecks * 0.5, 0.85, smoothstep(10.0, 45.0, dist)) * smoothstep(0.47, 0.57, heads.b * 0.55 + heads.g * 0.45);
+			petal *= petal;
+			c = mix(c, petal, drift.x * speck * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.45 * mv_lum(petal)));
 		}
 	}
 	// ---- story seasons (systems/look/seasons.gd: the zone round a chapter's home ground, mv_season_map)

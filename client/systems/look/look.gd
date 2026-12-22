@@ -76,11 +76,11 @@ const GRASS_RINGS := {
 	"med": [[0.9, 0.0, 4.5, 70, 3, 1.1], [0.9, 3.5, 13.0, 54, 2, 1.1], [1.5, 9.0, 30.0, 46, 2, 2.1],
 		[2.8, 24.0, 60.0, 36, 1, 3.0], [4.2, 48.0, 100.0, 16, 1, 4.6]],
 }
-## Wild flower rings per tier (web grass.js flowerRings): cell m (one spray each), outer m, inner m, fade band m (the
-## next ring grows in over this ring's fade band; the far ring's florets spread x1.72).
-const FLOWER_RINGS := {"high": [[2.2, 29.0, 0.0, 10.0], [3.8, 112.0, 19.0, 32.0], [6.8, 207.0, 80.0, 58.0]],
-	"med": [[2.5, 25.0, 0.0, 9.0], [4.0, 94.0, 16.0, 28.0], [7.0, 169.0, 66.0, 52.0]],
-	"low": [[2.9, 21.0, 0.0, 9.0], [4.6, 75.0, 12.0, 24.0], [7.9, 136.0, 51.0, 46.0]]}
+## Wild flower rings per tier: cell m (one spray each), outer m, inner m, fade band m (the next ring grows in over this
+## ring's fade band). Beyond them a drift is the coloured tips of the grass blades, then paint on the ground.
+const FLOWER_RINGS := {"high": [[2.2, 21.0, 0.0, 8.0], [3.4, 74.0, 13.0, 28.0]],
+	"med": [[2.5, 18.0, 0.0, 7.0], [3.8, 62.0, 11.0, 24.0]],
+	"low": [[2.9, 15.0, 0.0, 6.0], [4.4, 50.0, 9.0, 20.0]]}
 ## Episode three's flower sea grows its own flowers (web data/journey-map.js FLOWER_SEA x, z, r): no wild spray in it.
 const FLOWER_SEA := Vector3(-1330.0, 255.0, 64.0)
 const FLOWER_SECTORS := 8
@@ -926,7 +926,7 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		var cell: float = r[0]
 		var r_out: float = r[1]
 		var r_in: float = r[2]
-		# the sprays reach past the grass (207 m on high): their own clear zones are picked out to here
+		# their own clear zones are picked out to here
 		node.set_meta("reach_flowers", maxf(float(node.get_meta("reach_flowers", 0.0)), r_out + 1.5 * cell + 3.0))
 		var mesh := flower_patch(i > 0, q.get("compact_world", false))
 		mesh.custom_aabb = AABB(Vector3(-2.0, -200.0, -2.0), Vector3(cell + 4.0, 800.0, cell + 4.0))
@@ -934,7 +934,6 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		m.shader = shader("grass")
 		m.set_shader_parameter("flowers", true)
 		m.set_shader_parameter("flower_ring", Vector4(r_in, r_out, float(fr[i - 1][3]) if i > 0 else 0.0, float(r[3])))
-		m.set_shader_parameter("ray_k", 1.72 if i == 2 else 1.0)
 		m.set_shader_parameter("mesh_rays", float(FLOWER_RAYS[1 if i > 0 else 0]))
 		m.set_shader_parameter("head_r", 0.215 if i > 0 else 0.183)
 		m.set_shader_parameter("flower_sea", FLOWER_SEA)
