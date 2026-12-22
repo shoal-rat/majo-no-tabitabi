@@ -1,7 +1,7 @@
 extends RefCounted
 ## Lamp pools by night: port of the web's light r3 (web src/world/sky.js updateLampPools, render/veilhook.js lamp block).
-## The glowing lanterns (web glow materials: MeshBasicMaterial, not tone mapped, warm and bright; materials.json rows)
-## light the ground and walls round them with no light objects: their positions come from the baked chunk geometry
+## The glowing lanterns (web glow materials: MeshBasicMaterial, not tone mapped, bright: warm flames and the City of
+## Magic's pale witch lights; materials.json rows) light the ground and walls round them with no light objects: their positions come from the baked chunk geometry
 ## (each lantern mesh's vertices clustered in 0.5 m cells; every compact cluster is one lamp), and every lamp near the
 ## camera is splatted into a 128 x 128 m camera-centred map (1 m texels, snapped to 8 m) that render/lamps.gdshaderinc
 ## reads (globals mv_lamp_map / mv_lamp_box). Fixed shader cost, no per-lamp loop, no shadow, no popping.
@@ -14,6 +14,7 @@ const SNAP := 8.0
 const CS := 0.5            # clustering cell (m)
 const SCAN_S := 1.5        # look for new lantern meshes every 1.5 s
 const BUDGET_US := 3000    # clustering time per frame
+const CHECK := 6           # frames between looks at the lamp set while the camera stays in its square
 const LUM := Vector3(0.2126, 0.7152, 0.0722)
 
 var lamps: Array = []      # [x, y, z, reach, size, colour (linear Vector3), born, node, node origin]
@@ -38,7 +39,8 @@ var _scan_t := 99.0
 var _ready := false
 
 
-## web isLampMat: a glow material (basic, not tone mapped, not faded out) of a warm, bright colour.
+## web isLampMat: a glow material (basic, not tone mapped, not faded out) of a warm, bright colour; also the pale blue
+## globes on the City of Magic's posts and over its fountain.
 static func is_lamp_row(row: Dictionary) -> bool:
 	if str(row.get("type", "")) != "MeshBasicMaterial" or row.get("toneMapped", true) != false:
 		return false
@@ -48,13 +50,17 @@ static func is_lamp_row(row: Dictionary) -> bool:
 	var c: Array = row.get("colorLinear", [0, 0, 0])
 	if ud.get("glowAtFullStrength") is Array:
 		c = ud["glowAtFullStrength"]   # town lamps register by their full colour (web)
-	return float(c[0]) > 0.9 and float(c[0]) >= float(c[2]) * 1.6 and float(c[0]) + float(c[1]) > 1.3
+	return (float(c[0]) > 0.9 and float(c[0]) >= float(c[2]) * 1.6 and float(c[0]) + float(c[1]) > 1.3
+		or float(c[2]) > 1.2 and float(c[1]) > 1.0 and float(c[2]) > float(c[0]) * 2.0)
 
 
-## web lampColour: the pool colour of a lamp (linear x strength), its hue pushed toward amber.
+## web lampColour: the pool colour of a lamp (linear x strength), its hue pushed toward amber. A witch light is weaker and
+## keeps its own cold green-blue: the street reads as warm doors and windows between cool posts.
 static func lamp_colour(mc: Vector3, size: float) -> Vector3:
 	var m := maxf(maxf(mc.x, mc.y), maxf(mc.z, 1e-3))
 	var k := minf(1.0, m / 2.4) * 5.0 * minf(1.0, maxf(0.3, size / 0.9))
+	if mc.z > mc.x * 2.0:
+		return Vector3(0.26, 0.72, 0.88) * (k * 0.75)
 	return Vector3(k, minf(0.78, maxf(mc.y / m * 0.96, 0.49)) * k, minf(0.39, maxf(mc.z / m * 0.68, 0.19)) * k)
 
 
@@ -203,6 +209,8 @@ func _bake(cam: Vector3) -> void:
 	var size := RES * CELL
 	var ox := roundf((cam.x - size * 0.5) / SNAP) * SNAP
 	var oz := roundf((cam.z - size * 0.5) / SNAP) * SNAP
+	if ox == _ox and oz == _oz and not _ramp and _frame % CHECK != 0:
+		return
 	var sig := lamps.size() * 7.13
 	var ramp := false
 	for i in lamps.size():
@@ -250,7 +258,7 @@ func _bake(cam: Vector3) -> void:
 				var q := (dx * dx + dz * dz) / r2
 				if q >= 1.0:
 					continue
-				var f := (1.0 - q) * (1.0 - q) * (1.0 - q) * fade   # cubic: a defined core, a soft rim
+				var f := (1.0 - q) * (1.0 - q) * fade   # a broad core, a soft rim
 				var o := (j * RES + ii) * 4
 				_acc[o] += lc.x * f
 				_acc[o + 1] += lc.y * f

@@ -26,7 +26,7 @@ vec3 mv_lamp_pool(vec3 wp, vec3 nw, vec3 cam) {
 	}
 	float ly = t.a / l;
 	float dy = wp.y - ly;
-	float lh = clamp(1.0 - dy * dy * 0.018, 0.0, 1.0);   // a lantern on a post pools below it; the strings overhead much less
+	float lh = clamp(1.0 - dy * dy * 0.011, 0.0, 1.0);   // a lantern on a post pools below it; the strings overhead less
 	float gs = mv_lamp_box.z * 0.75;
 	float lx = dot(textureLod(mv_lamp_map, u + vec2(gs, 0.0), 0.0).rgb, MV_LUM);
 	float lz = dot(textureLod(mv_lamp_map, u + vec2(0.0, gs), 0.0).rgb, MV_LUM);
@@ -37,7 +37,7 @@ vec3 mv_lamp_pool(vec3 wp, vec3 nw, vec3 cam) {
 	float far = 1.0 - smoothstep(40.0, 56.0, length(wp.xz - cam.xz));
 	vec3 c = t.rgb * (lh * lh * far * mv_lamp_box.w * (0.25 + 0.75 * ln));
 	// overlapping pools (a string of lanterns) roll off toward the lantern hue instead of adding up to white
-	return c * mv_roll_k(c, 2.4, 4.0);
+	return c * mv_roll_k(c, 3.2, 5.2);
 }
 
 // The surface ambient (web: irradiance += mvAmb x contact x mvCanyonSky + the lamp pools): wp = world position,
