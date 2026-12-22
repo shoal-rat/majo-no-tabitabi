@@ -133,6 +133,14 @@ mv_paint={
 "type": "vec4",
 "value": Quaternion(0, 0.5, 0.75, 0.88)
 }
+mv_zen={
+"type": "vec3",
+"value": Vector3(0.006, 0.16, 0.675)
+}
+mv_hor={
+"type": "vec3",
+"value": Vector3(0.171, 0.685, 1.33)
+}
 mv_cloud={
 "type": "vec4",
 "value": Quaternion(0.52, 112, 0.6, 1)
