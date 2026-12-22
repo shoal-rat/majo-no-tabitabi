@@ -125,7 +125,11 @@ func run(t) -> void:
 	t.ok(not A.mist_on and not A._mist.visible, "mist hidden 3000 m out")
 	t.eq(A.draws(), 0, "no draws far away")
 
-	# warm windows follow the sky's daylight (web k = (0.72 - light) / 0.4)
+	# warm windows follow the sky's daylight (web k = (0.72 - light) / 0.4), where the house fronts do not light their own
+	A.own_panes = true
+	A.apply_view(inside, 0.0, 1.0, 0.0)
+	t.ok(not A._win.visible, "no cards over fronts with rooms of their own")
+	A.own_panes = false
 	A.apply_view(inside, 1.0, 0.0, 0.0)
 	t.ok(A.windows_k == 0.0 and not A._win.visible, "windows off in full daylight")
 	A.apply_view(inside, 0.52, 0.0, 0.0)
