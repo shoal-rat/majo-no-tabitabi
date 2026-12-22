@@ -174,6 +174,7 @@ var _story := PackedVector2Array() # the web JOURNEY_ANCHORS (protectionAt)
 var _fix: Dictionary = {}        # chunk key -> [fix rows] (data/world_fixes.json "instances": drop / move one instance)
 var trunks := preload("res://systems/world/trunk_layout.gd").new()
 var _fix_zones: Array = []       # data/world_fixes.json "grass_clear": paved ground the bake's clearings miss
+var _camps: Dictionary = {}      # set_grass_zone: id -> zone
 var _fit: Dictionary = {}        # proto -> "x" | "z": long props pitched to the ground along that axis (world_fixes "fit")
 var _flora_tag := -1             # colliders.json tag index of the trees' trunk cylinders
 var _anchor_fix: Dictionary = {}  # anchor name -> {x, y, z}: world_fixes "anchors", web places moved clear of a wall / tree
@@ -548,6 +549,7 @@ func grass_clear_zones() -> Array:
 	if _floors.is_empty():
 		_floors = _room_floors() + _web_clearings() + _fix_zones
 	var out: Array = _floors.duplicate()
+	out.append_array(_camps.values())
 	var water = G.sys("water")
 	if water and "bodies" in water:
 		for b: Dictionary in water.bodies:
@@ -802,6 +804,15 @@ func placed_cylinders(key: String, raw: Array) -> Array:
 				var y := height_at(p[0], p[1]) - 0.11
 				out.append([p[0], y - 1.0, y + pr.height * p[2], p[1], pr.def.trunkR * p[2], _flora_tag, 0])
 	return out
+
+
+## A place that comes and goes (the pedlar's wagon) keeps the grass down: a zone as in grass_clear_zones(), null lifts it.
+func set_grass_zone(id: String, zone) -> void:
+	if zone == null:
+		_camps.erase(id)
+	else:
+		_camps[id] = zone
+	_grass_clear_refresh()
 
 
 func _grass_clear_refresh(_payload = null) -> void:
