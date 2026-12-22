@@ -112,6 +112,7 @@ const LAWN_TILES := {"lawn_tex": "res://render/tex/ground_grass.png", "lawn_nrm"
 const TINY := "Eye|FaceEyeline|FaceEyelash|FaceBrow|FaceMouth|FaceLines|HairBack|cloth_trim|cloth_foot"
 
 const SEASONS := preload("res://systems/look/seasons.gd")
+const Lands := preload("res://systems/world/lands.gd")
 const CEL_HEAD := preload("res://systems/look/cel_head.gd")
 const FittedLight := preload("res://systems/look/actor_light.gd")
 const CHAR_AO := preload("res://systems/look/char_ao.gd")
@@ -1888,6 +1889,8 @@ static func terrain_material(field: Texture2D, rect: Vector4) -> ShaderMaterial:
 		m.set_shader_parameter("has_field", true)
 		m.set_shader_parameter("field_rect", rect)
 	m.set_shader_parameter("ground_noise", noise())
+	m.set_shader_parameter("rock_facets", load("res://render/tex/rock_facets.png"))   # tools/look/gen-facets.mjs
+	Lands.publish()
 	_set_wood(m)
 	# the web's lawn detail layers GRASS and CLOVER (terrain/detail.js; tools/look/gen-ground.mjs writes the tiles)
 	var ok := true

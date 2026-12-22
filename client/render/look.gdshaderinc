@@ -190,35 +190,52 @@ vec3 mv_ambient(vec3 nw, float lit, float tint_k) {
 	return amb;
 }
 
-// The sunlit meadow's ground colour at a world point (web terrain/shader.js MEADOW + trGroundTint's sun row, grass.js
-// gSun): five greens in patches of 1300 / 270 / 57 / 23 m over the bake's terrain noise (the web's gNoise), the tone
-// drift of 9 m, then broad swells of lush cool and sun-dried warm green, deeper cool green in hollows, warm knolls.
-// n0..n4 = ground noise at xz / 1300 .r, / 270 + 0.31 .g, / 57 + 0.77 .b, / 9.1 .r, / 23 + 0.45 .g; curv = mean ground
-// height 8 m round the point minus its own (m). The terrain and the blades both use it.
-// Sunlit slopes share a yellow-green base with their blades. Hue moves
-// towards jade in hollows, rather than adding a blue-grey film at the roots.
-const vec3 MV_MEADOW_SUN = vec3(0.292, 0.573, 0.076);
-const vec3 MV_MEADOW_DARK = vec3(0.174, 0.403, 0.089);
-const vec3 MV_MEADOW_LIGHT = vec3(0.49, 0.676, 0.121);
-const vec3 MV_MEADOW_DEEP = vec3(0.108, 0.355, 0.139);
-const vec3 MV_MEADOW_TEAL = vec3(0.117, 0.400, 0.166);
-const vec3 MV_MEADOW_DRY = vec3(0.578, 0.548, 0.148);
-vec3 mv_meadow(float n0, float n1, float n2, float n3, float n4, float curv) {
-	vec3 c = mix(MV_MEADOW_DARK, MV_MEADOW_SUN, smoothstep(0.36, 0.64, n1));
-	c = mix(c, MV_MEADOW_LIGHT, smoothstep(0.58, 0.8, n2) * 0.55);
-	c = mix(c, MV_MEADOW_DEEP, smoothstep(0.55, 0.78, n0) * 0.45);
-	c = mix(c, MV_MEADOW_TEAL, smoothstep(0.55, 0.72, n4) * 0.35);
-	c = mix(c, MV_MEADOW_LIGHT, smoothstep(0.62, 0.75, n4 * 0.5 + n2 * 0.5) * 0.25);
-	c *= 0.9 + 0.12 * n3 + 0.08 * n4;
-	float hollow = smoothstep(0.12, 0.8, curv + (n2 - 0.5) * 0.4);
-	float knoll = smoothstep(0.15, 0.8, -curv + (n2 - 0.5) * 0.4);
-	float dry = smoothstep(0.56, 0.72, n1 * 0.55 + n0 * 0.45 + knoll * 0.22);
-	float lush = smoothstep(0.3, 0.72, n2 * 0.6 + n1 * 0.4);
-	c *= mix(vec3(1.06, 1.04, 0.92), vec3(0.83, 1.01, 1.04), lush);
-	c = mix(c, c * vec3(0.61, 0.84, 1.12), hollow * 0.84);
-	c = mix(c, c * vec3(1.28, 1.13, 0.76), knoll * 0.69);
-	vec3 meadow = mix(c, MV_MEADOW_DRY * (0.88 + 0.24 * n3), dry * 0.36);
-	return meadow * mix(vec3(0.994, 0.987, 0.92), vec3(0.84, 0.926, 1.16), mv_sky.z);
+// ---- the lands (docs/systems/lands.md; data/map/lands.json, systems/world/lands.gd) ----
+// mv_land, one layer per question, blended over ~70 m between lands, colours stored as square roots:
+// 0 land, neighbour, share, swell (0 a hollow .. 1 a crown) · 1 ground, level of its second tone · 2 second tone, level of
+// its bare earth · 3 rock, stones · 4 blade tips, blade height / 2 · 5 density / 2, droop / 2, dry stalks, clover · 6 flower a,
+// level of its drifts · 7 flower b. A level is what the noise below has to reach.
+global uniform sampler2DArray mv_land : filter_linear, repeat_disable;
+
+// where to read it for the ground at p: a little to the side by the terrain noise (g1 = noise at p / 270 + 0.31 .g,
+// g2 = at p / 57 + 0.77 .b), so a border runs in tongues
+vec2 mv_land_uv(vec2 p, float g1, float g2) {
+	return (p + vec2(g1 - 0.42, g2 - 0.5) * vec2(46.0, 26.0) + 2560.0) / 5120.0;
+}
+const vec2 MV_HOME = vec2(0.916, 0.508);   // the home meadow: what a chapter's season (mv_season) is painted over
+// The ground's own colour, shared by the terrain and the roots of its blades: the land's two tones in patches of 30-60 m
+// (the second where the land swells), then value: sun-dried crowns over cooler, deeper hollows. a, b = layers 1, 2;
+// n3 = noise at p / 9.1 .r, n4 = at p / 23 + 0.45 .g.
+vec3 mv_meadow(vec4 a, vec4 b, float swell, float g1, float g2, float n3, float n4) {
+	vec3 c = mix(a.rgb, b.rgb, smoothstep(a.a - 0.06, a.a + 0.08, 0.52 * g1 + 0.24 * g2 + 0.24 * swell + 0.05 * (n4 - 0.42)));
+	c *= c;
+	float v = clamp(0.5 + 1.5 * (swell - 0.5) + 0.32 * (g2 - 0.5) + 0.22 * (g1 - 0.42), 0.0, 1.0);
+	c *= mix(vec3(0.66, 0.79, 0.94), vec3(1.16, 1.09, 0.93), v) * (0.93 + 0.09 * n3 + 0.06 * n4);
+	return c * mix(vec3(1.0), vec3(0.84, 0.926, 1.16), mv_sky.z);
+}
+// Bare earth showing through, in patches of a few metres: level = layer 2 a.
+float mv_bald(float level, float n3, float n4) {
+	return smoothstep(level - 0.03, level + 0.06, 0.55 * n3 + 0.45 * n4);
+}
+// The same field from afar: its blades' tips (tip = layer 4) over the ground colour c, deep in the hollows, pale on the
+// crowns. The terrain turns to it from 8 m on, the blades with it.
+vec3 mv_meadow_far(vec3 c, vec3 tip, float swell, float g2, float n3, float n4) {
+	vec3 t = tip * tip * mix(vec3(0.68, 0.79, 0.93), vec3(1.12, 1.07, 0.95), smoothstep(0.3, 0.72, swell + 0.3 * (g2 - 0.5)));
+	return mix(c, t * mix(1.0, 0.85, mv_sky.z), 0.36 + 0.2 * smoothstep(0.35, 0.65, 0.5 * (n3 + n4)));
+}
+// The flower drifts: patches of 8-40 m where one flower of the land stands thick (systems/world/understory.gd plants the
+// near sprays in the same places). level = layer 6 a. x = how far inside a drift, y = which of the land's two flowers.
+vec2 mv_drift(sampler2D noise, vec2 p, float level, float g1) {
+	vec4 n = textureLod(noise, p / 118.0 + 0.2, 0.0);
+	return vec2(smoothstep(level - 0.01, level + 0.07, 0.6 * n.b + 0.4 * n.r), step(0.42, g1));
+}
+// The wind on the grass: crests ~40 m apart run over the field with the wind, ragged, in gusts that come and go.
+// 0..1; the blades bend and turn their pale side up in it, the far ground takes the same light.
+float mv_wind_wave(sampler2D noise, vec2 p) {
+	float along = dot(p, mv_wind.xy), across = dot(p, vec2(-mv_wind.y, mv_wind.x));
+	vec4 n = textureLod(noise, vec2(along - TIME * 5.0, across * 0.6) / 260.0 + 0.4, 0.0);
+	float w = sin((along - TIME * 9.0) / 40.0 * TAU + 5.0 * (n.r - 0.5) + across * 0.016);
+	return smoothstep(0.1, 0.95, w) * smoothstep(0.24, 0.7, n.g) * clamp(mv_wind.z * 0.55 + 0.3, 0.0, 1.2);
 }
 
 // Same coarse pigment beneath distant blades and close fern clumps. The
@@ -248,27 +265,6 @@ vec3 mv_flora_albedo(int mode, vec4 tx, vec3 col, vec3 col2, bool painted) {
 	if (mode == 2) return col * dot(tx.rgb, vec3(0.3, 0.59, 0.11)) * 2.4;
 	return col * tx.rgb;
 }
-// web flora/meadowPattern.js: the meadow's flower ribbons and the petal colour by region (the terrain's flecks
-// in the lawn, the grass rings' flower sprays)
-float meadow_ribbon(vec2 p, float broad, float detail) {
-	float band = sin(dot(p, vec2(0.78, 0.62)) * 0.175 + 2.5 * sin(dot(p, vec2(-0.61, 0.79)) * 0.069) + 2.6 * broad);
-	return smoothstep(-0.55, 0.64, band + (broad - 0.5) * 1.4 + (detail - 0.5) * 0.8);
-}
-vec3 meadow_petal(float pc, float forest, float wet, vec2 p) {
-	vec3 open = mix(vec3(0.055, 0.28, 0.85), vec3(0.93, 0.96, 0.99), smoothstep(0.16, 0.67, pc));
-	vec3 base = mix(open, mix(vec3(0.18, 0.21, 0.76), vec3(0.48, 0.68, 0.98), pc), max(0.72 * forest, wet));
-	float patchy = 0.5 + 0.5 * sin(p.x * 0.0061 + 1.7 * sin(p.y * 0.0047)) * sin(p.y * 0.0053 - 0.8 + 1.3 * sin(p.x * 0.0029));
-	vec3 yellow = mix(vec3(0.93, 0.72, 0.10), vec3(0.95, 0.93, 0.84), smoothstep(0.3, 0.75, pc));
-	vec3 red = mix(vec3(0.83, 0.16, 0.08), vec3(0.95, 0.93, 0.86), smoothstep(0.45, 0.85, pc));
-	vec3 violet = mix(vec3(0.42, 0.26, 0.78), vec3(0.86, 0.52, 0.70), smoothstep(0.35, 0.7, pc));
-	float east = smoothstep(700.0, 1300.0, p.x), mid = smoothstep(-450.0, 100.0, p.x) * (1.0 - east);
-	float west = 1.0 - smoothstep(-1300.0, -800.0, p.x);
-	vec3 c = mix(base, yellow, east * smoothstep(0.25, 0.65, patchy));
-	c = mix(c, red, mid * smoothstep(0.45, 0.8, patchy) * 0.85);
-	c = mix(c, violet, west * smoothstep(0.3, 0.7, patchy));
-	return mix(c, base, max(0.72 * forest, wet));
-}
-
 // How much of the screen-space ambient occlusion a world surface takes (web post.js: the GTAO darkens the whole lit
 // colour, built things all of it, foliage, the saturated green leaf / grass and pink blossom colours, a third; none past
 // 60-160 m). Write it to AO_LIGHT_AFFECT: the sky sets the environment's own SSAO light affect to 0 and its channel
