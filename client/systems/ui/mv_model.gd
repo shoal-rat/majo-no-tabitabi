@@ -177,11 +177,11 @@ func ability(id: String) -> bool:
 	return bool(state().get("abilities", {}).get(id, false))
 
 
-## The Veil's depth 0..1 (the crest's moon slides over the sun); env system or sample.
+## How far the eclipse has the sun, 0..1 (the crest's moon slides over its sun); the weather or sample.
 func veil() -> float:
 	if sample.has("veil"):
 		return float(sample.veil)
-	return clampf(num(prop(sys("env"), ["veil"]), 0.0), 0.0, 1.0)
+	return clampf(num(prop(prop(sys("weather"), ["state"]), ["eclipse"]), 0.0), 0.0, 1.0)
 
 
 ## {frac 0..1, show, tired, broom} of the stamina ring (web stamina.js); player system or sample.

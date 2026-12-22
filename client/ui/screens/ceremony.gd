@@ -804,6 +804,8 @@ func _build_roll(e: Dictionary) -> void:
 		var opt := func(k: String, n: int):
 			if n > 0:
 				items.append(G.t("ui.ending.stats." + k, {"n": n}))
+		opt.call("way", int(FX.N(s.get("stats", {}), ["distance"], 0.0) / 1000.0))
+		opt.call("falls", int(FX.N(s.get("stats", {}), ["deaths"], 0.0)))
 		opt.call("lanterns", _cnt(s.get("lanterns")))
 		opt.call("great", _cnt(s.get("greatLanterns", s.get("great_lanterns"))))
 		var inv = s.get("inventory", {})

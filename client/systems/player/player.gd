@@ -157,6 +157,7 @@ var _tread_time := 0.0
 var bank := 0.0
 var pitch := 0.0
 var prev_speed := 0.0
+var _way := 0.0               # metres since the last note in the save's tally
 var acc_f := 0.0
 var sprint_on := false
 var auto_fwd := false
@@ -911,11 +912,19 @@ func revive(at = null) -> void:
 
 
 func respawn() -> void:
-	var gp = G.sys("gameplay")
-	if gp and gp.has_method("respawn_player"):
-		gp.respawn_player()
 	if dead:
+		_tally("deaths", 1.0)
 		revive(safe)
+
+
+## The journey's running totals (save.state.stats): metres travelled, falls. The end card reads them.
+func _tally(key: String, n: float) -> void:
+	var sv = G.sys("save")
+	if sv == null or not sv.started:
+		return
+	if not (sv.state.get("stats") is Dictionary):
+		sv.state["stats"] = {}
+	sv.state.stats[key] = float(sv.state.stats.get(key, 0.0)) + n
 
 
 func _die(o: Dictionary = {}) -> void:
@@ -1045,6 +1054,11 @@ func _physics_process(dt: float) -> void:
 	# Resolve sound on the same contact phase as the boots, using actual
 	# travel after the physics sweep. A held key at a wall is silent.
 	var metres := Vector2(_cur_pos.x - _prev_pos.x, _cur_pos.z - _prev_pos.z).length()
+	if metres < 2.0 and G.mode == "play":   # (more in one tick is a script carrying her, not travel)
+		_way += metres
+		if _way > 20.0:
+			_tally("distance", _way)
+			_way = 0.0
 	var step := footsteps.advance(metres, dt,
 		state == "ground" and not on_slide and not holding and not dead and dodge_t <= 0.0,
 		actor is Actor and actor._move_back)
