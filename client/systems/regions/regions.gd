@@ -1,0 +1,204 @@
+extends Node
+## regions — the nine shaped lands (docs/systems/regions.md): what stands in them, what can be done there, the air they
+## have. Their ground is made by tools/map/regions.mjs and listed in data/map/regions.json; each has one script,
+## systems/regions/places/<id>.gd (extends place.gd), which builds its landmark (seen from afar, always there), its small
+## places (built when she comes near, freed when she has left) and its activity.
+##
+##   var R = G.sys("regions")
+##   R.at(x, z) -> String        the region whose ground it is, "" outside
+##   R.share(id) -> float        how much she stands in it, 0..1, eased over about 3 s (air, music)
+##   R.place(id)                 the region's script
+##   R.state(id) -> Dictionary   what is saved for it in state.regions[id]: {seen, done, …}
+## Events: region:arrive {id, first}, region:done {id}.
+
+const MAP := "res://data/map/regions.json"
+const TABLE := "res://data/regions.json"      # {id: {fog, tint, tint_k, warm, motes}} the air of each region
+const PLACES := "res://systems/regions/places/"
+const NEAR := 300.0            # m beyond a region's radius: its small places are built
+const FAR := 460.0             # … and freed again
+const EASE := 0.45             # 1/s: share() follows her
+const AGAIN := 600.0           # s before a region's name is shown again on coming back
+const ARRIVE := 1.2            # s inside before it counts as arriving
+
+var rows: Array = []           # data/map/regions.json regions
+var air: Dictionary = {}
+var places: Dictionary = {}    # id -> place.gd
+var here := ""                 # the region she is in
+var ready_ok := false
+var root: Node3D
+var W
+var _share: Dictionary = {}
+var _tick_t := 0.0
+var _in_t := 0.0
+var _shown: Dictionary = {}    # id -> time its name was last shown
+var _time := 0.0
+var _jobs: Array = []          # [task id, place, near?]
+var _queue: Array = []         # [place, near?]
+var _her := Vector3.INF
+
+
+func setup() -> void:
+	W = G.sys("world")
+	root = Node3D.new()
+	root.name = "regions"
+	(G.world_root if G.world_root else self).add_child(root)
+	var d = JSON.parse_string(FileAccess.get_file_as_string(MAP)) if FileAccess.file_exists(MAP) else null
+	if d is Dictionary:
+		rows = d.get("regions", [])
+	var t = JSON.parse_string(FileAccess.get_file_as_string(TABLE)) if FileAccess.file_exists(TABLE) else null
+	if t is Dictionary:
+		air = t
+	for r: Dictionary in rows:
+		var id := str(r.id)
+		_share[id] = 0.0
+		var path := PLACES + id + ".gd"
+		if not ResourceLoader.exists(path):
+			continue
+		var p = load(path).new()
+		p.adopt(self, r)
+		places[id] = p
+		_queue.append([p, false])
+	ready_ok = true
+
+
+func start(_loaded := false) -> void:
+	here = ""
+	_in_t = 0.0
+	for id in places:
+		places[id].begin()
+
+
+func place(id: String):
+	return places.get(id)
+
+
+func share(id: String) -> float:
+	return float(_share.get(id, 0.0))
+
+
+## state.regions[id] with its keys (old saves have none).
+func state(id: String) -> Dictionary:
+	var sv = G.sys("save")
+	var st: Dictionary = sv.state if sv and sv.state is Dictionary else {}
+	if not (st.get("regions") is Dictionary):
+		st["regions"] = {}
+	if not (st.regions.get(id) is Dictionary):
+		st.regions[id] = {"seen": false, "done": false}
+	return st.regions[id]
+
+
+## The region whose ground (x, z) is: its circle, bent by the land map where there is one.
+func at(x: float, z: float) -> String:
+	var best := ""
+	var most := 1.0
+	for r: Dictionary in rows:
+		var c: Array = r.centre
+		var k := Vector2(x - float(c[0]), z - float(c[1])).length() / float(r.get("reach", float(r.r) * 1.12))
+		if k < most:
+			most = k
+			best = str(r.id)
+	return best
+
+
+func _process(dt: float) -> void:
+	if not ready_ok:
+		return
+	_time += dt
+	_pump()
+	var p = G.sys("player")
+	var pos = p.pos if p and p.get("pos") is Vector3 else null
+	if pos == null:
+		return
+	_her = pos
+	for id in places:
+		var q = places[id]
+		if q.awake:
+			q.tick(dt, _her)
+	_tick_t -= dt
+	if _tick_t > 0.0:
+		return
+	_tick_t = 0.2
+	_look_round(0.2)
+
+
+## Every 0.2 s: which region she is in, which small places are needed.
+func _look_round(dt: float) -> void:
+	var now := at(_her.x, _her.z)
+	for r: Dictionary in rows:
+		var id := str(r.id)
+		_share[id] = move_toward(float(_share[id]), 1.0 if id == now else 0.0, EASE * dt)
+	if now != here:
+		here = now
+		_in_t = 0.0
+	elif here != "" and _in_t >= 0.0:
+		_in_t += dt
+		if _in_t >= ARRIVE and G.mode == "play":
+			_in_t = -1.0
+			_arrive(here)
+	for id in places:
+		var q = places[id]
+		var c: Array = q.row.centre
+		var d := Vector2(_her.x - float(c[0]), _her.z - float(c[1])).length() - float(q.row.r)
+		if d < NEAR and q.near_state == 0:
+			q.near_state = 1
+			_queue.append([q, true])
+		elif d > FAR and q.near_state == 2:
+			q.leave()
+
+
+func _arrive(id: String) -> void:
+	var st := state(id)
+	var first := not bool(st.get("seen", false))
+	st["seen"] = true
+	if first or _time - float(_shown.get(id, -1e9)) > AGAIN:
+		_shown[id] = _time
+		var ui = G.sys("ui")
+		if ui and ui.has_method("banner") and G.has_text("regions.name." + id):
+			ui.banner(G.t("regions.name." + id), G.t("regions.sub." + id), {"kind": "region"})
+	G.emit("region:arrive", {"id": id, "first": first})
+
+
+## Builds run on the worker threads one after another; what they made is attached here, one place a frame.
+func _pump() -> void:
+	for k in range(_jobs.size() - 1, -1, -1):
+		var j: Array = _jobs[k]
+		if not WorkerThreadPool.is_task_completed(j[0]):
+			continue
+		WorkerThreadPool.wait_for_task_completion(j[0])
+		_jobs.remove_at(k)
+		j[1].attach(j[2])
+		return
+	if _jobs.is_empty() and not _queue.is_empty():
+		var q: Array = _queue.pop_front()
+		_jobs.append([WorkerThreadPool.add_task(q[0].build.bind(q[1]), false, "region " + str(q[0].id)), q[0], q[1]])
+
+
+## Tests and captures: everything asked for is built when this returns. at: also what a visitor there would need.
+func settle(at_pos = null) -> void:
+	if at_pos is Vector3:
+		_her = at_pos
+		_look_round(0.0)
+	while not _queue.is_empty() or not _jobs.is_empty():
+		for j in _jobs:
+			WorkerThreadPool.wait_for_task_completion(j[0])
+			j[1].attach(j[2])
+		_jobs.clear()
+		while not _queue.is_empty():
+			var q: Array = _queue.pop_front()
+			_jobs.append([WorkerThreadPool.add_task(q[0].build.bind(q[1]), false, "region"), q[0], q[1]])
+
+
+func stats() -> Dictionary:
+	var out := {"here": here, "awake": 0, "draws": 0, "tris": 0}
+	for id in places:
+		var q = places[id]
+		out.awake += 1 if q.near_state == 2 else 0
+		out.draws += q.draws
+		out.tris += q.tris
+	return out
+
+
+func _exit_tree() -> void:
+	for j in _jobs:
+		WorkerThreadPool.wait_for_task_completion(j[0])
+	_jobs.clear()
