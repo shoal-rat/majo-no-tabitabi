@@ -54,6 +54,7 @@ const ENROLLED := ["invitation", "storm", "honest", "practice", "duel", "invest"
 var street := preload("res://systems/cast/inn_street.gd").new()
 var list: Array = []
 var by_id: Dictionary = {}
+var hosts: Array = []      # systems with people of their own: npc(id) -> {actor, pos_of()} | null, name_of(id) -> String | null
 var _last_tag := ""
 var _faces: Dictionary = {}
 var _pending := {}
@@ -624,11 +625,18 @@ func actor(id: String):
 	var n: Npc = by_id.get(id)
 	if n:
 		return n.actor
+	var x = _guest(id)
+	return x.get("actor") if x else null
+
+
+## Someone another system brought along (the pedlar, the errands' travellers): {actor, pos_of()} or null.
+func _guest(id: String):
+	for h in hosts:
+		var x = h.npc(id)
+		if x:
+			return x
 	var e = G.sys("errands")
-	if e and e.has_method("npc"):
-		var x = e.npc(id)
-		return x.get("actor") if x else null
-	return null
+	return e.npc(id) if e and e.has_method("npc") else null
 
 
 func is_present(id: String) -> bool:
@@ -639,18 +647,18 @@ func pos_of(id: String):
 	var n: Npc = by_id.get(id)
 	if n:
 		return n.pos if n.anchor != null else null
-	var e = G.sys("errands")
-	if e and e.has_method("npc"):
-		var x = e.npc(id)
-		if x and x.has_method("pos_of"):
-			return x.pos_of()
-	return null
+	var x = _guest(id)
+	return x.pos_of() if x and x.has_method("pos_of") else null
 
 
 ## Roadside travellers (errands) name themselves; the story cast's names come from story.name.*.
 func name_of(id: String):
 	if by_id.has(id):
 		return null
+	for h in hosts:
+		var nm = h.name_of(id)
+		if nm:
+			return nm
 	var e = G.sys("errands")
 	return e.name_of(id) if e and e.has_method("name_of") else null
 
