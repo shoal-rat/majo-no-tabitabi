@@ -66,5 +66,267 @@
   "client.shop.city.late": "「厨房快熄火了，要吃的趁早说。」",
   "client.shop.city.day0": "「今天那盘菜是我亲手做的，剩下了不退钱。」",
   "client.shop.city.day1": "「护符跟水晶别放一个口袋，会掉色。」",
-  "client.shop.city.day2": "「楼上有人把扫帚停在窗台上了。不是你吧？」"
+  "client.shop.city.day2": "「楼上有人把扫帚停在窗台上了。不是你吧？」",
+  "client.pedlar.name": "托比亚",
+  "client.pedlar.shop": "托比亚的篷车",
+  "client.pedlar.dir": [
+    "北",
+    "东北",
+    "东",
+    "东南",
+    "南",
+    "西南",
+    "西",
+    "西北"
+  ],
+  "client.pedlar.feed": "喂税官吃{item}",
+  "client.pedlar.fed": "税官又抽走了一份。",
+  "client.pedlar.marked": "地图上多了 {n} 个圈",
+  "client.pedlar.markedPlace": "地图上多了一个地方",
+  "client.pedlar.first": [
+    {
+      "who": "elaina",
+      "text": "（路边停着一辆篷车，锅和铃铛挂了一排，风一吹就叮叮当当。）"
+    },
+    {
+      "who": "tobias",
+      "text": "客人，往左边站一点。右边是税官的地盘。"
+    },
+    {
+      "who": "elaina",
+      "text": "税官？"
+    },
+    {
+      "who": "tobias",
+      "text": "那匹马。我卖什么它都要抽一份，比真的税官还准时。"
+    },
+    {
+      "who": "elaina",
+      "text": "（戴草帽的马正嚼着一根胡萝卜。它看了我一眼，嚼得更快了。）"
+    },
+    {
+      "who": "tobias",
+      "text": "我叫托比亚，沿着这条大路做买卖，一天换一个地方，六天走一圈。"
+    },
+    {
+      "who": "tobias",
+      "text": "明天我在{next}。有急事别在后头追，去前头等。",
+      "choices": [
+        {
+          "text": "「先看看今天卖什么。」"
+        },
+        {
+          "text": "「记住了。再见。」"
+        }
+      ]
+    }
+  ],
+  "client.pedlar.hello.day0": "来了？今天的东西都在台子上。",
+  "client.pedlar.hello.day1": "税官老远就看见你了。别多想，它看的是你的口袋。",
+  "client.pedlar.hello.day2": "又见面了。走得比我快，花得比我少，你这样的客人我最头疼。",
+  "client.pedlar.hello.rain": "快进篷子底下来。看东西不要钱，躲雨也不要钱。",
+  "client.pedlar.hello.night": "这么晚还在路上？灯给你挑亮一点，看清楚了再买。",
+  "client.pedlar.hello.clouds": "要变天了。我赌傍晚下雨，税官赌现在。",
+  "client.pedlar.opt.shop": "「今天卖什么？」",
+  "client.pedlar.opt.talk": "「聊两句。」",
+  "client.pedlar.opt.leave": "「路过而已。」",
+  "client.pedlar.chat.mill": [
+    {
+      "who": "tobias",
+      "text": "这里的磨坊主从来不付钱，他付面粉。"
+    },
+    {
+      "who": "elaina",
+      "text": "那你怎么办？"
+    },
+    {
+      "who": "tobias",
+      "text": "拿面粉去东边换面包，拿面包去林子里换柴，再拿柴回来换面粉。"
+    },
+    {
+      "who": "elaina",
+      "text": "……你赚到什么了？"
+    },
+    {
+      "who": "tobias",
+      "text": "一路上没饿着，也没冻着。"
+    }
+  ],
+  "client.pedlar.chat.eastFold": [
+    {
+      "who": "tobias",
+      "text": "这边的羊认得我的铃。一响，全跑来了。"
+    },
+    {
+      "who": "elaina",
+      "text": "来买东西？"
+    },
+    {
+      "who": "tobias",
+      "text": "来吃东西。税官为这个跟它们翻过脸。现在羊站墙里，它站墙外，谁也不越界。"
+    },
+    {
+      "who": "elaina",
+      "text": "（墙外这半边的草，确实被啃得特别整齐。）"
+    }
+  ],
+  "client.pedlar.chat.woodCart": [
+    {
+      "who": "tobias",
+      "text": "前头那辆旧车是我师傅的，轴就断在那儿。"
+    },
+    {
+      "who": "elaina",
+      "text": "没有修？"
+    },
+    {
+      "who": "tobias",
+      "text": "他下来看了一圈，说，那就卖到这儿为止吧。第二天就在山下开了家面包店。"
+    },
+    {
+      "who": "elaina",
+      "text": "所以你每六天来看它一回。"
+    },
+    {
+      "who": "tobias",
+      "text": "顺路。"
+    },
+    {
+      "who": "elaina",
+      "text": "（那辆车的车板擦得很干净。）"
+    }
+  ],
+  "client.pedlar.chat.westFold": [
+    {
+      "who": "tobias",
+      "text": "那圈石墙背风。走到这儿，我总要先睡半个钟头。"
+    },
+    {
+      "who": "elaina",
+      "text": "客人来了怎么办？"
+    },
+    {
+      "who": "tobias",
+      "text": "税官会踢车轮。踢一下是有人来，踢两下是有人要走。"
+    },
+    {
+      "who": "elaina",
+      "text": "踢三下呢？"
+    },
+    {
+      "who": "tobias",
+      "text": "它饿了。我一般都是被三下叫醒的。"
+    }
+  ],
+  "client.pedlar.chat.pass": [
+    {
+      "who": "tobias",
+      "text": "从这儿已经看得见那座城了。看得见，可不等于快到了。"
+    },
+    {
+      "who": "tobias",
+      "text": "我头一回来，对着它走了一整天，总觉得它在往后退。"
+    },
+    {
+      "who": "elaina",
+      "text": "骑扫帚的话，一会儿就到。"
+    },
+    {
+      "who": "tobias",
+      "text": "所以我车上常备着扫帚穗子。"
+    }
+  ],
+  "client.pedlar.chat.orchardCart": [
+    {
+      "who": "tobias",
+      "text": "城里人买苹果只要红的。不红的我全收，一样甜，便宜一半。"
+    },
+    {
+      "who": "elaina",
+      "text": "那你卖给我的是哪一种？"
+    },
+    {
+      "who": "tobias",
+      "text": "红的。"
+    },
+    {
+      "who": "elaina",
+      "text": "……"
+    },
+    {
+      "who": "tobias",
+      "text": "听你说话的口气，我还以为是城里人。"
+    }
+  ],
+  "client.pedlar.chat.rain": [
+    {
+      "who": "tobias",
+      "text": "下雨天生意最好。没人想买东西，可是人人都想在篷子底下站一会儿。"
+    },
+    {
+      "who": "elaina",
+      "text": "（我往里挪了挪。）"
+    },
+    {
+      "who": "tobias",
+      "text": "茶便宜一点，喝不喝？"
+    },
+    {
+      "who": "elaina",
+      "text": "……原来生意是这么好起来的。"
+    }
+  ],
+  "client.pedlar.chat.night": [
+    {
+      "who": "tobias",
+      "text": "夜里我睡车上，税官站着睡，谁也不碍着谁。"
+    },
+    {
+      "who": "elaina",
+      "text": "不怕有人来偷？"
+    },
+    {
+      "who": "tobias",
+      "text": "偷过一回。小偷牵着税官走了两里地，又给我送回来了。"
+    },
+    {
+      "who": "elaina",
+      "text": "良心发现了？"
+    },
+    {
+      "who": "tobias",
+      "text": "他说养不起。"
+    }
+  ],
+  "client.pedlar.chat.tomorrow": [
+    {
+      "who": "tobias",
+      "text": "明天我在{next}。走得动就来，走不动就在这儿等我六天。"
+    }
+  ],
+  "client.pedlar.ate": [
+    {
+      "who": "elaina",
+      "text": "（税官把{item}叼走了，看也没看我一眼。）"
+    },
+    {
+      "who": "tobias",
+      "text": "它收了你的。今天路上的消息，我就不收你钱了。"
+    },
+    {
+      "who": "elaina",
+      "text": "这算贿赂吧？"
+    },
+    {
+      "who": "tobias",
+      "text": "这叫交税。"
+    }
+  ],
+  "client.pedlar.news.stars": "往{dir}走，{place}那一带，夜里有东西在发亮，我数了数，有 {n} 处。我够不着，给你圈在地图上了。",
+  "client.pedlar.news.star": "往{dir}走，{place}那一带，夜里有个东西在发亮。我够不着，给你圈在地图上了。",
+  "client.pedlar.news.place": "往{dir}走，有个地方叫{place}。路牌倒了，没几个人认得，我给你画在地图上了。",
+  "client.pedlar.say.tomorrow": "「明天在{next}，后天在{after}。」",
+  "client.pedlar.say.rain": "「下雨天，茶便宜。」",
+  "client.pedlar.say.fed": "「税官今天心情不错，托你的福。」",
+  "client.pedlar.say.poor": "「不买也行，陪税官站一会儿。」"
 }

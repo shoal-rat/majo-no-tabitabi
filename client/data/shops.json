@@ -1,56 +1,27 @@
 {
-  "note": "What stardust buys (systems/collect/shop.gd, pedlar.gd; docs/systems/wilds.md Shops). A row: item | up | news, price (upgrades take theirs from items.json UPGRADES), n = portions a day, to = the last level sold here. dish: one of the list, by day.",
-  "city": {
-    "title": "gameplay.shop.city_shop",
-    "anchor": "shop",
-    "radius": 3.0,
-    "flag": "majo_repaired",
-    "hello": "client.shop.city.hello",
-    "stock": [
-      {
-        "item": "dango",
-        "price": 12
-      },
-      {
-        "dish": [
-          "grilled_fish",
-          "roasted_apple",
-          "rice",
-          "moon_mochi",
-          "pumpkin"
-        ],
-        "n": 3
-      },
-      {
-        "item": "sun_tea",
-        "n": 2
-      },
-      {
-        "up": "hp"
-      },
-      {
-        "up": "mana"
-      },
-      {
-        "up": "broom"
-      },
-      {
-        "up": "charm"
-      }
-    ]
-  },
-  "prices": {
-    "dango": 14,
-    "apple": 4,
-    "carrot": 3,
-    "berry": 4,
-    "mushroom": 4,
-    "fish": 6,
-    "rice": 8,
-    "pumpkin": 9,
-    "roasted_apple": 10,
-    "grilled_fish": 12,
-    "sun_tea": 20,
-    "moon_mochi": 25
-  }
+ "note": "What stardust buys (systems/collect/shop.gd, pedlar.gd; docs/systems/wilds.md Shops). A row: item | up | news, price (upgrades take theirs from items.json UPGRADES), n = portions a day, to = the last level sold here. dish: one of the list, by day.",
+ "city": {
+  "title": "gameplay.shop.city_shop", "anchor": "shop", "radius": 3.0, "flag": "majo_repaired", "hello": "client.shop.city.hello",
+  "stock": [
+   {"item": "dango", "price": 12},
+   {"dish": ["grilled_fish", "roasted_apple", "rice", "moon_mochi", "pumpkin"], "n": 3},
+   {"item": "sun_tea", "n": 2},
+   {"up": "hp"}, {"up": "mana"}, {"up": "broom"}, {"up": "charm"}
+  ]
+ },
+ "prices": {"dango": 14, "apple": 4, "carrot": 3, "berry": 4, "mushroom": 4, "fish": 6, "rice": 8, "pumpkin": 9, "roasted_apple": 10,
+  "grilled_fish": 12, "sun_tea": 20, "moon_mochi": 25},
+ "pedlar": {
+  "title": "client.pedlar.shop", "after": ["apprentice", "home"],
+  "fresh": ["carrot", "apple"], "cups": ["sun_tea", "moon_mochi"], "trinkets": ["broom", "hp", "charm", "mana"],
+  "rain": 0.75, "news": 25, "reach": 900,
+  "stops": [
+   {"id": "mill", "x": 1822.9, "z": -81.9, "yaw": 0.0, "meal": "dango"},
+   {"id": "eastFold", "x": 1272.0, "z": -115.0, "yaw": 2.88, "meal": "rice"},
+   {"id": "woodCart", "x": 775.5, "z": -118.5, "yaw": 3.4, "meal": "grilled_fish"},
+   {"id": "westFold", "x": -314.8, "z": -225.5, "yaw": 2.88, "meal": "pumpkin"},
+   {"id": "pass", "x": -1318.5, "z": -327.1, "yaw": 6.02, "meal": "dango"},
+   {"id": "orchardCart", "x": -1892.0, "z": -333.5, "yaw": 3.14, "meal": "roasted_apple"}
+  ]
+ }
 }

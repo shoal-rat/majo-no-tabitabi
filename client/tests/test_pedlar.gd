@@ -1,0 +1,285 @@
+extends RefCounted
+## The travelling pedlar (systems/collect/pedlar.gd): six waysides, one a day, never before her eyes; she meets him, he
+## says where he is tomorrow, sells what the day and the place bring, the horse eats and the news is free, stars appear
+## on her map.
+
+var t
+var g
+var C
+var D
+var P
+var I
+var ui
+var sv
+var sky
+var W
+
+
+func run(t_) -> void:
+	t = t_
+	await t.boot()
+	g = t.root.get_node("G")
+	C = g.sys("collect")
+	D = C.pedlar
+	P = g.sys("player")
+	I = g.sys("input")
+	ui = g.sys("ui")
+	sv = g.sys("save")
+	sky = g.sys("sky")
+	W = g.sys("world")
+	t.ok(D != null, "the pedlar is about")
+	if D == null:
+		return
+	var st0: Dictionary = sv.state.duplicate(true)
+	var started0: bool = sv.started
+	var disabled0: bool = sv.disabled
+	var clock0: float = sky.clock_offset
+	sv.disabled = true
+	sv.started = true
+	g.mode = "play"
+	sv.state["shop"] = {}
+	sv.state["upgrades"] = {}
+	sv.state["inventory"] = {"stardust": 300}
+	sv.state["quests"] = {"apprentice": {"state": "active", "step": 0, "vars": {}}}
+	sv.state["abilities"] = {"broom": true}
+
+	await _ticks(4)
+	t.ok(not D.open and D.scene == null, "nobody on the road before she has read the book at home")
+	sv.state["quests"] = {"apprentice": {"state": "done", "step": 99, "vars": {}}}
+	_round()
+	await _meeting()
+	await _stock()
+	await _horse()
+	await _news()
+	await _moves_on()
+
+	I.sim_release_all()
+	g.sys("weather").force(null)
+	sv.state = st0
+	sv.started = started0
+	sv.disabled = disabled0
+	sky.clock_offset = clock0
+	C.start()
+	P.recalc_stats()
+
+
+## Set the clock to the next day whose wagon stands at stop `i`, at `hour`.
+func _day_at(i: int, hour := 11.0) -> void:
+	sky.set_hour(hour)
+	while posmod(C.shop.day(), 6) != i:
+		sky.clock_offset += 1440.0
+
+
+func _round() -> void:
+	var ids := {}
+	for i in 6:
+		var s: Dictionary = D.stop(i)
+		ids[s.id] = true
+		t.ok(W.water_level_at(s.x, s.z) < W.height_at(s.x, s.z), "%s: dry ground" % s.id)
+		var f := Basis(Vector3.UP, float(s.yaw))
+		var lo := INF
+		var hi := -INF
+		for p in [Vector3(-1.4, 0, 0.8), Vector3(1.4, 0, 0.8), Vector3(-1.4, 0, -0.8), Vector3(1.4, 0, -0.8), D.STAND, D.HORSE_AT]:
+			var q: Vector3 = f * p
+			var h: float = W.height_at(s.x + q.x, s.z + q.z)
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+		t.ok(hi - lo < 0.85, "%s: level enough for the wagon (%.2f m)" % [s.id, hi - lo])
+	t.eq(ids.size(), 6, "six waysides")
+	t.eq(D.stop(6), D.stop(0), "on the seventh day he is back at the first")
+
+
+func _go(to: Vector3) -> void:
+	W.settle(to)
+	P.teleport(to)
+	await _ticks(20)
+
+
+func _meeting() -> void:
+	_day_at(1)
+	var s: Dictionary = D.stop(1)
+	await _go(Vector3(s.x, 0, s.z) + Basis(Vector3.UP, float(s.yaw)) * Vector3(-1.9, 0, 3.0))
+	t.eq(D.here.id, "eastFold", "day 1: he stands at the east fold")
+	t.ok(D.scene != null and D.cart.mesh != null, "with the wagon")
+	var tri: int = D.cart.mesh.surface_get_array_index_len(0) / 3
+	t.ok(tri < 14000, "one mesh of %d triangles" % tri)
+	await _until(func(): return D.travellers.actor("tobias") != null, 600)
+	t.ok(D.travellers.actor("tobias") != null, "and in person")
+	t.eq(g.sys("cast").name_of("tobias"), g.t("client.pedlar.name"), "the dialogue knows his name")
+	var Int = g.sys("interact")
+	await _ticks(20)
+	t.ok(_prompt(Int).contains(g.t("client.pedlar.name")), "the prompt names him (%s)" % _prompt(Int))
+	var out: Array = []
+	D._markers(out)
+	t.eq(out, [], "a stranger is not on the map yet")
+	Int.trigger()
+	var S = g.sys("story")
+	await _until(func(): return S.dialogue.active, 120)
+	t.ok(S.dialogue.active, "he speaks first")
+	var said := await _talk_through(S, 0)
+	t.ok(said.contains(g.t("gameplay.travelNotes.woodCart.title")), "and says where he is tomorrow")
+	await _until(func(): return ui.screens.shop.is_open, 200)
+	t.ok(ui.screens.shop.is_open, "her first answer opens the counter")
+	await _leave()
+	D._markers(out)
+	t.eq(out.size(), 1, "from now on the map shows the wagon")
+	t.eq(C.shop.state().met, true, "and the save remembers him")
+
+
+func _stock() -> void:
+	sv.state["inventory"] = {"stardust": 300}
+	var keys := func(): return D.wares().map(func(r): return C.shop.key_of(r))
+	var today: Array = keys.call()
+	t.ok(today.has("apple") or today.has("carrot"), "something fresh (%s)" % str(today))
+	t.ok(today.has(D.here.meal), "the place's own dish")
+	var up := ""
+	for k in today:
+		if str(k).begins_with("up_"):
+			up = k
+	t.ok(up != "", "one fine thing (%s)" % up)
+	var price: int = C.shop.view("pedlar", _row(up)).price
+	t.ok(C.shop.buy("pedlar", up), "she buys it for %d" % price)
+	t.eq([C.level(up.trim_prefix("up_")), sv.item_count("stardust")], [1, 300 - price], "level 1, paid")
+	t.ok(not C.shop.buy("pedlar", up), "he only has the one")
+	t.ok(keys.call().has(up), "its place on the counter stays empty today")
+	sky.clock_offset += 1440.0 * 6.0
+	t.ok(not keys.call().has(up), "six days later he brings something she does not have")
+	sky.clock_offset -= 1440.0 * 6.0
+	# a wet day makes tea cheap
+	var cup: String = "sun_tea" if today.has("sun_tea") else "moon_mochi"
+	var dry: int = C.shop.view("pedlar", _row(cup)).price
+	g.sys("weather").force({"rain": 0.9, "cover": 0.95})
+	await _ticks(3)
+	t.ok(C.shop.view("pedlar", _row(cup)).price < dry, "in the rain the cup is cheaper")
+	t.eq(D._greeting(), "rain", "and he greets her with the rain")
+	t.eq(D._chat(), "rain", "talks about it")
+	t.eq(D._chat(), "eastFold", "then about the place")
+	t.eq(D._chat(), "tomorrow", "then about tomorrow")
+	g.sys("weather").force(null)
+	sky.set_hour(23.0)
+	await _ticks(90)
+	t.eq(D._greeting(), "night", "at night he turns up the lamp")
+	t.ok(D._lamp.visible and D._lamp.light_energy > 0.8, "the lamp burns")
+	_day_at(1)
+	await _ticks(4)
+
+
+func _row(key: String) -> Dictionary:
+	for r in C.shop.stock("pedlar"):
+		if r.key == key:
+			return r
+	return {}
+
+
+func _horse() -> void:
+	var S = g.sys("story")
+	sv.state["inventory"] = {"stardust": 40, "carrot": 1}
+	C.shop.state().erase("fed")
+	t.ok(D._horse != null, "the horse is there")
+	await _go(D._ground(D.HORSE_AT + Vector3(-0.9, 0, 1.1)))
+	var Int = g.sys("interact")
+	await _until(func(): return _prompt(Int).contains(g.t("gameplay.item.carrot.name")), 60)
+	t.ok(_prompt(Int).contains(g.t("gameplay.item.carrot.name")), "she can offer the carrot (%s)" % _prompt(Int))
+	t.ok(not D.treat(), "the news still costs")
+	Int.trigger()
+	await _until(func(): return S.dialogue.active, 60)
+	await _talk_through(S, 0)
+	t.eq(sv.item_count("carrot"), 0, "the carrot is gone")
+	t.ok(D.treat(), "the horse has been paid")
+	t.eq(C.shop.view("pedlar", {"news": "news", "key": "news", "price": 25}).price, 0, "so today's news is free")
+	sv.state["inventory"]["carrot"] = 1
+	await _ticks(12)
+	t.ok(not _prompt(Int).contains(g.t("gameplay.item.carrot.name")), "once a day is enough for a taxman")
+
+
+func _news() -> void:
+	var L = g.sys("wilds")
+	var w: Dictionary = L.wstate()
+	w.stars = {}
+	w.sighted = {}
+	var dust: int = sv.item_count("stardust")
+	t.ok(C.shop.buy("pedlar", "news"), "she asks for the news")
+	t.eq(sv.item_count("stardust"), dust, "for nothing, the horse saw to that")
+	t.ok(w.sighted.size() >= 1 and w.sighted.size() <= 3, "%d stars marked on her map" % w.sighted.size())
+	t.ok(D.heard != "" and not D.heard.contains("{"), "in his words: " + D.heard)
+	var n := 0
+	for m in L.markers():
+		if m.icon == "star":
+			n += 1
+	t.eq(n, w.sighted.size(), "the map draws them")
+	t.ok(not C.shop.buy("pedlar", "news"), "one story a day")
+	# every star known: he tells of a place instead, and a place found takes the mark away
+	for s in L.star_list:
+		w.sighted[s.id] = 1
+	C.shop.state().sold.erase("pedlar.news")
+	var lm0: Dictionary = w.lm
+	w.lm = {}
+	t.ok(C.shop.buy("pedlar", "news"), "no stars left near here: he tells of a place")
+	var told: Array = C.shop.state().told.keys()
+	t.eq(told.size(), 1, "one mark: " + D.heard)
+	var out: Array = []
+	D._markers(out)
+	t.eq(out.size(), 2, "the wagon and the rumour")
+	w.lm[told[0]] = 1
+	out.clear()
+	D._markers(out)
+	t.eq(out.size(), 1, "once she has been there the rumour goes")
+	w.lm = lm0
+
+
+func _moves_on() -> void:
+	await _go(D._ground(Vector3(0, 0, 3.0)))
+	var from: String = D.here.id
+	sky.clock_offset += 1440.0
+	await _ticks(10)
+	t.eq(D.here.id, from, "a new day, but he does not vanish before her eyes")
+	await _go(D._ground(Vector3(0, 0, D.STAY + 40.0)))
+	t.ok(D.here.id != from, "she turns her back and he is on his way (%s)" % D.here.id)
+	t.eq(D.scene, null, "the old wagon is put away")
+	# no trinket left to sell when she has them all: the road only starts what the city finishes
+	sv.state["upgrades"] = {"hp": 1, "mana": 1, "broom": 1, "charm": 2}
+	C.shop.state().sold.clear()
+	t.eq(D._trinket(C.shop.day()), "", "deeper levels are the city's trade")
+
+
+func _leave() -> void:
+	ui.screens.shop._finish(ui.screens.shop.active, true)
+	await _until(func(): return g.mode == "play" and not ui.screens.shop.is_open and not D._busy, 200)
+	await _ticks(20)
+
+
+## Space through a dialogue, answering choices with `pick`; returns all that was said.
+func _talk_through(S, pick: int) -> String:
+	var said := PackedStringArray()
+	var box = ui.screens.dialogue
+	for i in 260:
+		if not S.dialogue.active:
+			break
+		if box.cur != null:
+			var now := str(box.cur.text)
+			if said.is_empty() or said[-1] != now:
+				said.append(now)
+			if box.choosing:
+				box.cur.sel = pick
+		ui.input.press("Space")
+		await _ticks(3)
+	return "\n".join(said)
+
+
+static func _prompt(Int) -> String:
+	if Int.current == null:
+		return ""
+	var p = Int.current.get("prompt")
+	return str(p.call()) if p is Callable else str(p)
+
+
+func _until(cond: Callable, ticks: int) -> void:
+	for i in ticks:
+		if cond.call():
+			return
+		await _ticks(1)
+
+
+func _ticks(n: int) -> void:
+	for i in n:
+		await t.physics_frame

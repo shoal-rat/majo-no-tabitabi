@@ -12,7 +12,7 @@ extends Node
 ##   next_food() -> String                      what the eat key would take now ("" = no food)
 ##   food {id, n, icon}                         the same for the HUD, kept fresh four times a second
 ##   icon_of(id) -> String                      the item's own pictogram
-##   shop (shop.gd)                             what stardust buys
+##   shop (shop.gd), pedlar (pedlar.gd)         what stardust buys: the counter in the city, the wagon on the road
 ##   open_shop(id) · add_stock(id, row) · drop_stock(id, key)   for other systems (id "city" | "pedlar")
 ##   flush()                                    every live pickup straight into the purse (tests, scripted runs)
 ##   live_count() / stats()
@@ -26,6 +26,7 @@ const STAR_COLOR := Color("#ffc83d")
 const Art := preload("res://ui/theme/mv_art.gd")
 const PECKISH := 25.0            # the bite the HUD offers while nothing is missing: right for a light wound
 const Shop := preload("res://systems/collect/shop.gd")
+const Pedlar := preload("res://systems/collect/pedlar.gd")
 
 var ITEMS: Dictionary = {}
 var PICKUPS: Dictionary = {}
@@ -80,9 +81,11 @@ func setup() -> void:
 	G.booted.connect(_open_shops, CONNECT_ONE_SHOT)
 
 
-## With every system up: the counter needs the story's places.
+## With every system up: the counter needs the story's places, the wagon the cast and the map.
 func _open_shops() -> void:
 	shop.place()
+	if G.sys("world"):
+		pedlar = Pedlar.new(self)
 
 
 func open_shop(id: String) -> void:
@@ -346,6 +349,11 @@ func _collect(p: Dictionary) -> void:
 		P.add_mana(float(d.mana))
 	_receipt(p.kind, p.pos, int(p.value), p.look, 0.6 if p.look == "star" else 0.9)
 	_release(p)
+
+
+func _physics_process(dt: float) -> void:
+	if pedlar:
+		pedlar.update(dt)
 
 
 func _process(dt: float) -> void:
