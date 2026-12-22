@@ -185,6 +185,24 @@ vec3 tr_setts(vec2 xz, vec2 pixel, float dust, float shadow, float n, out vec3 r
 	return mix(vec3(0.83, 0.84, 0.84), mix(block, joint, 0.92 * seam), 1.0 - smoothstep(0.19, 0.49, max(pixel.x, pixel.y)));
 }
 
+// Loose stones lying on c: k cells to the metre, cover = how many of them hold one. A stone keeps to its cell (one look-up,
+// no search): its own size, turn, tone, broken outline; lit toward the key light, dark at its foot on the far side.
+vec3 tr_shingle(vec3 c, vec2 xz, float k, float cover, float amount, float px) {
+	const mat2 R = mat2(vec2(0.86, 0.51), vec2(-0.51, 0.86));
+	vec2 p = R * xz * k, id = floor(p), h = tr_h22(id + 3.1);
+	amount *= (1.0 - smoothstep(0.14, 0.42, px * k)) * step(tr_h21(id * 1.7 + 9.2), cover);
+	if (amount <= 0.0) return c;
+	float r = 0.17 + 0.15 * h.y, a = h.x * 43.0;
+	vec2 o = (p - id - 0.5 - (h - 0.5) * (0.92 - 2.0 * r)) / r;
+	vec2 sun = R * mv_fog.xz;
+	vec2 q = vec2(o.x * cos(a) + o.y * sin(a), (o.y * cos(a) - o.x * sin(a)) * 1.4);
+	float d = max(length(q) * 0.9, max(abs(q.x + 0.3 * q.y), abs(q.y) * 1.06)), aa = px * k / r + 0.04;
+	float top = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d), foot = 1.0 - smoothstep(0.75, 1.5, length(o + sun * 0.45));
+	vec3 stone = mix(vec3(0.5, 0.5, 0.5), mix(vec3(0.68, 0.61, 0.5), vec3(0.46, 0.34, 0.26), step(0.7, fract(a * 3.1))), step(0.35, fract(a * 1.7)));
+	stone *= (0.7 + 0.4 * fract(a * 5.3)) * (1.0 + 0.5 * dot(o, sun) * smoothstep(0.35, 0.95, d));
+	return mix(c * (1.0 - 0.5 * foot * amount), stone, top * amount);
+}
+
 // Compacted sand, intermittent tracks and different sizes of aggregate.
 // Path is the unsigned distance to the nearest road from the bake.
 vec3 tr_trail(vec2 xz, float path, float width, float px, float n, float soil, float moisture) {
@@ -199,14 +217,9 @@ vec3 tr_trail(vec2 xz, float path, float width, float px, float n, float soil, f
 	d *= mix(vec3(1.0), vec3(0.62, 0.73, 0.86), moisture);
 	float clear = 1.0 - smoothstep(0.023, 0.095, px);
 	if (clear > 0.0) {
-		vec3 cell = tr_vor(xz * vec2(3.9, 5.4), 0.86);
-		float gather = 0.34 * dust + 0.19 * grain + 0.26 * shoulder + 0.37 * cell.z;
-		float visible = smoothstep(0.53, 0.71, gather) * clear;
-		float radius = 0.05 + 0.201 * fract(17.8 * cell.z);
-		float top = 1.0 - smoothstep(radius - 0.068, radius + 0.055 + 1.5 * px, cell.x);
-		float foot = 1.0 - smoothstep(radius, radius + 0.2, cell.x);
-		vec3 chip = mix(vec3(0.58, 0.53, 0.47), vec3(0.95, 0.81, 0.61), fract(9.8 * cell.z));
-		d = mix(d * (1.0 - 0.29 * foot * visible), chip, top * visible * 0.79);
+		float gather = smoothstep(0.42, 0.95, 0.5 * dust + 0.25 * grain + 0.45 * shoulder);
+		d = tr_shingle(d, xz + 2.9, 10.5, 0.12 + 0.4 * gather, clear, px);
+		d = tr_shingle(d, xz, 4.3, 0.06 + 0.26 * gather, clear, px);
 	}
 	return d;
 }
@@ -508,33 +521,29 @@ void fragment() {
 	float damp = (1.0 - smoothstep(10.0, 24.0, f.b)) * (1.0 - gbank);
 	c = mix(c, c * vec3(0.8, 0.9, 0.84), damp * 0.7);
 	c = mix(c, mix(GRAVEL_B, GRAVEL_A, n3) * (0.92 + 0.16 * n4), gbank);
-	float sand_l = 0.9 + n2 * 1.8;
-	float sea_bank = (1.0 - smoothstep(sand_l, sand_l + 1.1, h)) * smoothstep(30.0, 60.0, f.b);
-	c = mix(c, mv_linear_input(sand_col) * (0.92 + 0.12 * n2), clamp(sea_bank, 0.0, 1.0));
+	float sand_l = mv_sand(g2, n3, n4);
+	float sea_bank = smoothstep(0.3, 0.7, 1.0 - smoothstep(sand_l - 0.1, sand_l + 0.7, h) + (0.5 - tuft) * 0.7) * smoothstep(30.0, 60.0, f.b);
+	c = mix(c, mv_linear_input(sand_col) * mix(vec3(0.86, 0.84, 0.8), vec3(1.06, 1.03, 0.98), smoothstep(0.3, 0.7, 0.6 * n2 + 0.4 * n3)), sea_bank);
 	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)
 	float wet = (1.0 - smoothstep(0.0, 0.5, h)) + f.a * 0.5 * (1.0 - plaza);
 	c = mix(c, c * vec3(0.66, 0.69, 0.72), clamp(wet, 0.0, 1.0) * 0.85);
-	// Near the bank pick out small groups of smooth shingle. Fade with pixel footprint,
-	// then use the existing broad wet colour at distance and below the surface.
-	float shingle = bank * (1.0 - smoothstep(0.009, 0.028, px)) * smoothstep(-0.45, 0.14, h);
-	if (shingle > 0.01) {
-		vec3 cobble = tr_vor(xz * vec2(7.7, 11.0), 0.77);
-		float bead = (1.0 - smoothstep(0.19, 0.38, cobble.x)) * smoothstep(0.14, 0.57, cobble.y - cobble.x);
-		float group = smoothstep(0.43, 0.69, n3 * 0.42 + n4 * 0.18 + cobble.z * 0.4);
-		c *= mix(vec3(1.0), mix(vec3(0.69, 0.74, 0.81), vec3(1.48, 1.38, 1.24), bead),
-			shingle * group * (0.48 + 0.37 * gbank));
+	// shingle: cobbles and pebbles in bars along the water, thicker on a river's bank
+	float cobbles = bank * (1.0 - smoothstep(0.03, 0.09, px)) * smoothstep(-0.6, 0.0, h);
+	if (cobbles > 0.01) {
+		float bars = max(smoothstep(0.45, 0.62, 0.55 * n3 + 0.45 * n4 + 0.16 * (1.0 - smoothstep(0.2, 1.5, h))), 0.75 * gbank);
+		c = tr_shingle(c, xz + 7.3, 8.7, bars * 0.8, cobbles, px);
+		c = tr_shingle(c, xz, 3.4, bars * 0.5, cobbles, px);
 	}
-	// The high tide leaves contour bands of wet sand, a fine bright
-	// seam of shell and ripples skewed by the prevailing wind.
+	// the tide: wet sand, its uneven upper edge, a wrack line of dark weed with bright shell on it, ripples in the dry sand
 	if (sea_bank > 0.01 && h > -0.65 && det_k > 0.0) {
-		float tide = h + (n3 - 0.5) * 0.28 + (n2 - 0.5) * 0.28;
-		float damp_sand = 1.0 - smoothstep(0.18, 0.89, tide);
-		float shell = 1.0 - smoothstep(0.015, 0.064 + px, abs(tide - 0.56));
-		float ripple = sin(dot(xz, vec2(6.5, 14.8)) + 6.0 * n3 + 3.7 * n2);
-		vec3 beach = c * mix(vec3(1.04, 0.99, 0.9), vec3(0.63, 0.76, 0.89), damp_sand);
-		beach *= 1.0 + (0.09 * ripple * ripple + 0.08 * ripple) * smoothstep(0.37, 0.72, n4) * (1.0 - smoothstep(0.06, 0.18, px));
-		beach += shell * vec3(0.19, 0.17, 0.14) * smoothstep(0.23, 0.6, n4);
+		float tide = h + (n3 - 0.5) * 0.7 + (n2 - 0.5) * 0.5;
+		float wrack = 1.0 - smoothstep(0.03, 0.12 + px, abs(tide - 0.95 - 0.2 * (n4 - 0.42)));
+		float bits = tr_vor(xz * 5.3, 0.9).z;
+		float ripple = sin(dot(xz, vec2(4.1, 9.3)) + 7.0 * n3 + 4.7 * n2);
+		vec3 beach = c * mix(vec3(1.0), vec3(0.62, 0.72, 0.82), 1.0 - smoothstep(0.35, 0.6, tide));
+		beach *= 1.0 + 0.06 * ripple * smoothstep(0.7, 1.1, tide) * smoothstep(0.37, 0.72, n4) * (1.0 - smoothstep(0.06, 0.18, px));
+		beach = mix(beach, bits > 0.82 ? vec3(0.86, 0.82, 0.74) : vec3(0.17, 0.13, 0.07), wrack * step(0.38, bits) * 0.8);
 		c = mix(c, beach, det_k * sea_bank);
 	}
 	// steep ground: painted rock (render/rock.gdshaderinc; docs/systems/map-design.md §6). Broken faces with straight

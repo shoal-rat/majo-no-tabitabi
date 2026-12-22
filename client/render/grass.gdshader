@@ -225,9 +225,9 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 	}
 	float bank = 1.0 - smoothstep(8.0, 11.5 + n2 * 3.0, river);
 	float damp = (1.0 - smoothstep(10.0, 24.0, river)) * (1.0 - bank);
-	float sand_l = 0.9 + n2 * 1.8;
+	float sand_l = mv_sand(n2, n3, n4);
 	amt *= (1.0 - smoothstep(0.35, 1.0, bank)) * smoothstep(0.25, 0.5, gh)
-		* (1.0 - (1.0 - smoothstep(sand_l + 0.3, sand_l + 1.5, gh)) * smoothstep(30.0, 60.0, river))
+		* (1.0 - (1.0 - smoothstep(sand_l - 0.1, sand_l + 0.9, gh + 0.7 * (keep_h - 0.5))) * smoothstep(30.0, 60.0, river))
 		* (1.0 - smoothstep(0.17, 0.27, slope + (n2 - 0.5) * 0.12));
 	if (root.x > 108.0 && root.x < 466.0 && root.y < -424.0 && root.y > -766.0) {
 		amt *= 1.0 - lee_snow(root, n2);
@@ -709,7 +709,8 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		tip = mix(tip, dusk_tip, w_dusk * 0.85 * (1.0 - crop));
 		vec3 root0 = mix(col * mix(vec3(0.4, 0.53, 0.6), mix(vec3(0.5, 0.62, 0.76), vec3(0.38, 0.52, 0.55), w_clear), w_sun), col * vec3(0.66, 0.54, 0.44), w_dusk);
 		// (three tones: shade, the land's green, and the light only on the last third)
-		vec3 c = mix(mix(root0, col * vec3(0.96, 1.0, 0.92), smoothstep(0.0, 0.62, t)), tip, smoothstep(0.38, 1.0, t)) * (1.0 + (width_h - 0.5) * 0.12);
+		vec3 body = mix(col * vec3(0.96, 1.0, 0.92), tip * 0.8, min(1.0, land_k.b * 1.3) * (1.0 - crop));   // dry grass is straw to the root
+		vec3 c = mix(mix(root0, body, smoothstep(0.0, 0.62, t)), tip, smoothstep(0.38, 1.0, t)) * (1.0 + (width_h - 0.5) * 0.12);
 		c *= 1.0 + close_blade * ((1.0 - abs(side)) * 0.098 + side * 0.055 - 0.146 * (1.0 - t) - press.z * 0.14);
 		c = mix(c, mix(vec3(0.61, 0.497, 0.231), vec3(0.485, 0.254, 0.102), w_dusk), seed * smoothstep(0.55, 0.8, t) * 0.85);
 		if (rice > 0.5) {

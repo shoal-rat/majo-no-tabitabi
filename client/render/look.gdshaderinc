@@ -217,6 +217,10 @@ vec3 mv_meadow(vec4 a, vec4 b, float swell, float g1, float g2, float n3, float 
 float mv_bald(float level, float n3, float n4) {
 	return smoothstep(level - 0.03, level + 0.06, 0.55 * n3 + 0.45 * n4);
 }
+// How high the sea's sand reaches (m), in tongues between the turf's.
+float mv_sand(float g2, float n3, float n4) {
+	return clamp(0.5 + 3.0 * g2 + 1.9 * (n3 - 0.5) + 1.2 * (n4 - 0.42), 0.8, 3.6);
+}
 // The same field from afar: its blades' tips (tip = layer 4) over the ground colour c, deep in the hollows, pale on the
 // crowns. The terrain turns to it from 8 m on, the blades with it.
 vec3 mv_meadow_far(vec3 c, vec3 tip, float swell, float g2, float n3, float n4) {
