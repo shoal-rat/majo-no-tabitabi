@@ -1,14 +1,11 @@
-// Sea / lake surface: port of the web water look (web src/world/water/glsl.js): painted wave layers (render/tex/
-// water_wave.png, the web's waveTexture: RG normal, B crest, A caustic web) traded by slow macro masks, calmer in the
-// lake / trial basin / shallows and with distance, swell on the open sea; body colour by depth (shallow / mid / deep,
-// blended sun / dusk / night), optical path alpha, shore lip + swash + fringe foam, whitecaps, broom / swim wake foam
-// (systems/water wake()); the rivers' flow layer and current streaks (web wFlow); the sky along each pixel's own
-// reflected ray (the view's sky where it is on screen, else the analytic dome) with the planar mirror's land, trees
-// and people over it (systems/water/mirror.gd, alpha = cover), bent by the waves; fresnel; the sun's glitter path + crest glints; caustics on the shallow bed; the painted
-// far sea; night motes and glowing ripples; refraction of the bed from the screen (med and up); rain rings in showers
-// and the eclipse ring over the lake (web wRainRings / wRingK); ripples and wake rings (web wRing); the sea's vertices
-// lifted by the open sea's swell and the pressure waves (web VERT_MAIN). Thickness comes from the depth buffer, so any
-// ground works.
+// The water: the open sea, its shores, the rivers, the lakes and the pools (docs/systems/water.md).
+//
+// Order of a pixel: how deep it is here and what lies behind it -> the waves' slope -> the body (bed seen through the
+// water, the water's own colour by depth) -> foam -> reflection by angle (sky, mirror, rider) -> sun and Moon.
+// The waves come from one baked sea (systems/water/sea_tiles.png, tools/water/sea_tiles.py) laid at crossing angles and
+// sizes that never line up, so no tile shows from the air. Depth is the ground's own height under the pixel (data_tex),
+// not the length of the eye's ray, so a shallow is turquoise from every angle; things standing in the water count through
+// the depth buffer. All units are metres and seconds.
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, diffuse_lambert, specular_disabled;
 #include "res://render/depth.gdshaderinc"
@@ -20,32 +17,28 @@ render_mode blend_mix, depth_draw_always, cull_back, diffuse_lambert, specular_d
 #include "res://render/look.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/wake.gdshaderinc"
+#include "res://render/shore.gdshaderinc"
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;   // no mip filter: no blurred mip chain to build
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
-uniform sampler2D wave_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 zen_col = vec3(0.03, 0.25, 0.6);
-uniform vec3 hor_col = vec3(0.25, 0.6, 0.8);
+// layer 0: rg slopes, b height, a caustics; layer 1: r foam lace, g froth, b patches, a threads
+uniform sampler2DArray wave_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool refraction = true;
+uniform int contact_taps = 8;       // depth taps of the foam rings round what stands in the water (0 = none)
 uniform float scene_gain = 1.0;
-uniform vec3 land = vec3(1.0, 0.0, 0.0);   // the place's sun / dusk / night weights (web Veil zones wSun/wDusk/wNight)
-uniform float calm = 0.0;           // 1 = sheltered pool (smaller waves, fewer swash lines)
-// sheltered water on the sea plane (web wCalmAt): the lake (x, z, r), the moat ring (x, z, r0, r1), the flooded trial
-// basin (x, z, rx or 0 when dry, rz)
+uniform float calm = 0.0;           // 1 = sheltered pool
+// sheltered water on the sea plane: the lake (x, z, r), the moat ring (x, z, r0, r1), the flooded trial basin
+// (x, z, rx or 0 when dry, rz)
 uniform vec4 calm_lake = vec4(0.0);
 uniform vec4 calm_moat = vec4(0.0);
 uniform vec4 calm_trial = vec4(0.0);
-// r21 (systems/world/landforms.gd, docs/systems/map-design.md): a sheltered clear bay (the Pillar Bay): x, z, rx, rz
-// (rz 0 = none). Clear turquoise over the sand round the tower feet, deep teal in the drowned channels, the water's
-// own colour over the reflections of the pale towers.
+// a sheltered clear bay (the Pillar Bay, systems/world/landforms.gd): x, z, rx, rz (rz 0 = none)
 uniform vec4 clear_bay = vec4(0.0);
-uniform vec4 wake[32];              // xyz position, w freshness 0..1 (0 = unused)
-// the rivers' current (web maps.js flowTexture, systems/water flow_texture): RG velocity 0.5 + v / 6 (m/s), B river
-// weight, A speed / 3; over the world square flow_rect (x0, z0, 1 / size)
+// systems/water flow_image: rg the rivers' velocity 0.5 + v / 6 (m/s), b river weight, a sqrt(metres off the coast / 250);
+// over the world square flow_rect (x0, z0, 1 / size)
 uniform sampler2D flow_tex : filter_linear, repeat_disable;
 uniform vec3 flow_rect = vec3(0.0);
-uniform int wake_count = 0;
 // planar mirror (systems/water/mirror.gd): the world above the plane drawn from the reflected camera, linear HDR; alpha
 // = where something stands (no sky in it)
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -56,33 +49,43 @@ uniform float mirror_k = 0.0;       // scenery
 uniform sampler2D rider_tex : filter_linear, repeat_disable;
 uniform mat4 rider_ray;             // reflected direction -> tight portrait of the live rig
 uniform float rider_k = 0.0;
-// the sky along the reflected rays (systems/water/sky_probe.gd, web waterEnvironment): the sky alone from the camera,
-// looking along its heading tilted up; linear HDR
+// the sky along the reflected rays (systems/water/sky_probe.gd): the sky alone, looking along the camera's heading
 uniform sampler2D sky_tex : filter_linear, repeat_disable;
 uniform mat4 sky_vp;                // world direction -> the probe's clip space
 uniform float sky_k = 0.0;          // 0 = no probe yet
-// the broom's pressure waves (systems/water/pressure.gd, web pressure-field.js): R height (m), B breaking froth, over
-// the world square press_rect (x0, z0, 1 / (n * cell), half a texel; z = 0 off)
+// the broom's pressure waves (systems/water/pressure.gd): R height (m), B breaking froth, over the world square
+// press_rect (x0, z0, 1 / (n * cell), half a texel; z = 0 off)
 uniform sampler2D press_tex : filter_linear, repeat_disable;
 uniform vec4 press_rect = vec4(0.0);
 uniform float press_cell = 0.64;
-uniform float w_time = 0.0;         // the surface's clock (systems/water _wtime; web wTime)
-// the sea's lift (web glsl.js VERT_MAIN): the open sea's swell (masked by the bed's depth from the terrain's data
-// texture, r = height, over [-data_half, data_half]²) and the pressure waves' height; 0 = flat (pools, dug ponds)
+uniform float w_time = 0.0;         // the surface's clock (systems/water _wtime)
+// the sea's lift: the swell (masked by the bed's depth) and the pressure waves' height; 0 = flat (pools, dug ponds).
+// data_tex: r = the ground's height (m), b = metres to the nearest river, over [-data_half, data_half]²
 uniform float lift = 0.0;
 uniform sampler2D data_tex : filter_linear, repeat_disable;
 uniform float data_half = 0.0;
-// expanding rings (systems/water ripple / wake, web wRipples / wWakes): x, z, birth on the rings' clock, strength
+// expanding rings (systems/water ripple / wake): x, z, birth on the rings' clock, strength
 uniform vec4 ripples[12];
 uniform vec4 wake_rings[24];
 uniform float ring_time = -99.0;    // the rings' clock (systems/water _rclock); -99 = none alive (the loops skip)
-uniform bool ring_wakes = true;     // web: the wake rings on med and up
-uniform int debug_view = 0;         // 1 reflection, 2 analytic sky, 3 (F, open, a0), 4 normal, 5 body (web wDebug), 6 pressure (h, slope, froth)
+uniform bool ring_wakes = true;     // the wake rings on med and up
+uniform int debug_view = 0;         // 1 reflection, 2 foam cover, 3 (fresnel, open, clearness), 4 normal, 5 body, 6 pressure, 7 depth
 
 varying vec3 v_wp;
+varying float v_foam;               // foam cover of the pixel, for light()
 const float MIRROR_MARK = 8.0;      // the mirror's clip fog colour: magenta x 8 (systems/water/mirror.gd MARK)
 
-vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+// the water's own colour by its depth (linear): aqua over sand, turquoise, teal, blue, the deep
+const vec3 C_AQUA = vec3(0.2300, 0.7900, 0.6700);
+const vec3 C_TURQ = vec3(0.0220, 0.5600, 0.5500);
+const vec3 C_TEAL = vec3(0.0060, 0.3200, 0.5400);
+const vec3 C_BLUE = vec3(0.0035, 0.1650, 0.4900);
+const vec3 C_DEEP = vec3(0.0024, 0.0860, 0.3500);
+// fresh water: greener, darker with depth
+const vec3 C_POOL = vec3(0.0600, 0.4300, 0.3300);
+const vec3 C_LAKE = vec3(0.0080, 0.1500, 0.2000);
+// what a metre of water leaves of the light: red goes first
+const vec3 SOAK = vec3(0.400, 0.085, 0.070);
 
 // Reflections and the refracted bed come from views with the same
 // exposure as the main camera. Recover their light before shading again.
@@ -106,61 +109,69 @@ float w_calm_at(vec2 p) {
 	return max(w_basin(p), max(lake, moat));
 }
 
-// Two crossing wave trains. Use the same functions on the mesh and for the
-// normal. A small second harmonic sharpens the crests without folding the grid.
-// k = 0.53, 0.66 / m. Deep water dispersion gives omega = sqrt(9.81 k).
-vec3 w_breaker(vec2 p, float t) {
-	vec2 k1 = vec2(0.512, 0.137), k2 = vec2(0.297, -0.589);
-	vec2 phase = vec2(dot(k1, p), dot(k2, p)) - t * vec2(2.28, 2.544);
-	vec2 s = sin(phase);
-	vec2 a = vec2(0.056, 0.029) * (0.72 + 0.32 * mv_wind.z);
-	vec2 slope = a * cos(phase) * (1.0 + 0.64 * s);
-	return vec3(dot(a, s + 0.32 * (s * s - 0.5)), slope.x * k1 + slope.y * k2);
-}
+// ---- the swell: five trains, the same on the mesh, in the shading and on the CPU (systems/water swell_at)
+const vec2 SW_K1 = vec2(0.1320, 0.0990), SW_K2 = vec2(-0.0786, 0.24995), SW_K3 = vec2(0.39973, -0.1257);
+const vec2 SW_K4 = vec2(0.512, 0.137), SW_K5 = vec2(0.297, -0.589);
 
-// The two nearest foam cells give both a net_k edge and a bubble centre.
-// Coordinates travel with the water. Keep the small pattern off the horizon.
-vec2 w_cells(vec2 p) {
-	vec2 base = floor(p);
-	vec2 f = fract(p);
-	vec2 best = vec2(9.0);
-	for (int j = -1; j <= 1; ++j) {
-		for (int i = -1; i <= 1; ++i) {
-			vec2 cell = vec2(float(i), float(j));
-			vec3 r = fract((base + cell).xyx * vec3(0.1031, 0.1030, 0.0973));
-			r += dot(r, r.yzx + 33.33);
-			vec2 v = cell + 0.16 + 0.68 * fract((r.xx + r.yz) * r.zy) - f;
-			float d = dot(v, v);
-			best = vec2(min(best.x, d), min(best.y, max(d, best.x)));
-		}
-	}
-	vec2 dist = sqrt(best);
-	return vec2(dist.y - dist.x, dist.x);
-}
-
-// long open-sea swell (web wSwell): the height lifts the sea's vertices, the gradient bends the normal
 float w_swell_h(vec2 p, float t) {
-	vec2 d1 = vec2(0.8, 0.6), d2 = vec2(-0.3, 0.954), d3 = vec2(0.954, -0.3);
-	float a1 = 0.165 * dot(d1, p) - 1.27 * t, a2 = 0.262 * dot(d2, p) - 1.60 * t, a3 = 0.419 * dot(d3, p) - 2.03 * t;
-	return 0.18 * sin(a1) + 0.10 * sin(a2) + 0.05 * sin(a3);
+	float h = 0.18 * sin(dot(SW_K1, p) - 1.27 * t) + 0.10 * sin(dot(SW_K2, p) - 1.60 * t) + 0.05 * sin(dot(SW_K3, p) - 2.03 * t);
+	vec2 s = sin(vec2(dot(SW_K4, p), dot(SW_K5, p)) - t * vec2(2.28, 2.544));
+	return h + dot(vec2(0.056, 0.029) * (0.72 + 0.32 * mv_wind.z), s + 0.32 * (s * s - 0.5));
 }
 
-vec2 w_swell(vec2 p, float t) {
-	vec2 d1 = vec2(0.8, 0.6), d2 = vec2(-0.3, 0.954), d3 = vec2(0.954, -0.3);
-	float a1 = 0.165 * dot(d1, p) - 1.27 * t, a2 = 0.262 * dot(d2, p) - 1.60 * t, a3 = 0.419 * dot(d3, p) - 2.03 * t;
-	return d1 * (0.18 * 0.165 * cos(a1)) + d2 * (0.10 * 0.262 * cos(a2)) + d3 * (0.05 * 0.419 * cos(a3));
+// its slope, each train fading where a pixel can no longer hold it; k = how strongly each stretch of sea runs
+vec2 w_swell_g(vec2 p, float t, float px) {
+	vec3 c = cos(vec3(dot(SW_K1, p), dot(SW_K2, p), dot(SW_K3, p)) - t * vec3(1.27, 1.60, 2.03)) * vec3(0.18, 0.10, 0.05);
+	c *= 1.0 - smoothstep(vec3(5.0, 3.2, 2.0), vec3(16.0, 10.0, 6.0), vec3(px));
+	vec2 ph = vec2(dot(SW_K4, p), dot(SW_K5, p)) - t * vec2(2.28, 2.544);
+	vec2 b = vec2(0.056, 0.029) * (0.72 + 0.32 * mv_wind.z) * cos(ph) * (1.0 + 0.64 * sin(ph)) * (1.0 - smoothstep(1.6, 5.0, px));
+	return SW_K1 * c.x + SW_K2 * c.y + SW_K3 * c.z + SW_K4 * b.x + SW_K5 * b.y;
 }
 
-float w_hash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
-
-// smooth value noise (web glsl.js wWakeNoise): the trail foam's lumps, lace and flecks
-float w_noise(vec2 q) {
-	vec2 i = floor(q), f = fract(q);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(w_hash(i), w_hash(i + vec2(1.0, 0.0)), f.x), mix(w_hash(i + vec2(0.0, 1.0)), w_hash(i + 1.0), f.x), f.y);
+// ---- the wind sea: one copy of the baked waves, `m` metres a tile, turned by dir, travelling at v m/s.
+// xy its slope (standard deviations), z its height (-0.5..0.5)
+vec3 w_wave(vec2 p, vec2 dir, float m, float v, vec2 seed) {
+	vec2 side = vec2(-dir.y, dir.x);
+	vec4 s = texture(wave_tex, vec3(vec2(dot(p, dir) - v * w_time, dot(p, side)) / m + seed, 0.0));
+	return vec3(dir * (s.r - 0.5) * 6.0 + side * (s.g - 0.5) * 6.0, s.b - 0.5);
 }
 
-// an expanding ring (web glsl.js wRing): returns the crest's strength, adds its radial slope to g
+float w_hash(vec2 c) {
+	vec3 q = fract(vec3(c.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+vec2 w_hash2(vec2 c) {
+	vec3 q = fract(vec3(c.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.xx + q.yz) * q.zy);
+}
+
+// The sun on the facets too small to draw: short dashes one pixel high that flare and go, and now and then a star.
+// k = the share of facets that mirror the light into this pixel.
+float w_glints(vec2 fc, float k, float t) {
+	fc *= 1080.0 / max(mv_look.z, 400.0);
+	float y = fc.y / 1.7, row = floor(y);
+	float x = fc.x / 4.2 + w_hash(vec2(row, 3.0)) * 9.0, col = floor(x);
+	vec2 h = w_hash2(vec2(col, row));
+	float beat = t * (2.2 + 2.6 * h.x) + h.y * 19.0, b = floor(beat);
+	float r = w_hash(vec2(col, row) + b * 7.7);
+	float dash = step(1.0 - 0.30 * k, r) * sin(3.14159 * (beat - b)) * (1.0 - smoothstep(0.16, 0.5, abs(x - col - 0.5)));
+	float out_v = dash * (1.2 + 3.4 * h.x * h.x);
+	vec2 q = fc / 30.0, c = floor(q);
+	h = w_hash2(c + 51.0);
+	beat = t * (1.1 + 0.9 * h.x) + h.y * 23.0;
+	b = floor(beat);
+	if (w_hash(c + b * 3.31) > 1.0 - 0.42 * k * k) {
+		vec2 d = abs(q - c - 0.3 - 0.4 * w_hash2(c + b * 5.17)) * 30.0;
+		float s = exp(-dot(d, d) * 0.30) * 1.4 + exp(-d.x * 0.42 - d.y * 1.9) + 0.6 * exp(-d.y * 0.55 - d.x * 1.9);
+		out_v += s * pow(sin(3.14159 * (beat - b)), 2.0) * 7.0 * (0.3 + 0.7 * h.x);
+	}
+	return out_v;
+}
+
+// an expanding ring: returns the crest's strength, adds its radial slope to g
 float w_ring(vec2 p, vec4 r, float speed, float life, float w0, inout vec2 g) {
 	float age = ring_time - r.z;
 	if (r.w <= 0.0 || age < 0.0 || age > life) return 0.0;
@@ -175,15 +186,15 @@ float w_ring(vec2 p, vec4 r, float speed, float life, float w0, inout vec2 g) {
 	return e * k;
 }
 
-// rain rings (web water/glsl.js wRainRings): two staggered 0.85 m cells of expanding rings, bending the normal
-float rain_rings(vec2 p, float t, inout vec2 g) {
+// rain: two staggered fields of drops, each its own expanding ring
+float w_rain(vec2 p, float t, inout vec2 g) {
 	float s = 0.0;
-	for (int L = 0; L < 2; L++) {
-		vec2 q = p / 0.85 + float(L) * vec2(0.37, 0.71);
-		vec2 c = floor(q), f = fract(q);
-		float h = fract(sin(dot(c + float(L) * 17.0, vec2(127.1, 311.7))) * 43758.5453), h2 = fract(h * 91.7);
-		vec2 dv = f - (vec2(0.3) + 0.4 * vec2(h, h2));
-		float ph = fract(t * 1.15 + h * 7.0);
+	for (int l = 0; l < 2; l++) {
+		vec2 q = p / 0.85 + float(l) * vec2(0.37, 0.71);
+		vec2 c = floor(q);
+		vec2 h = w_hash2(c + float(l) * 17.0);
+		vec2 dv = q - c - (vec2(0.3) + 0.4 * h);
+		float ph = fract(t * 1.15 + (h.x + h.y) * 7.0);
 		float d = length(dv), x = (d - ph * 0.3) / 0.022;
 		float e = exp(-x * x) * (1.0 - ph);
 		g += (dv / max(d, 1e-3)) * (-x * e) * 0.04;
@@ -192,14 +203,84 @@ float rain_rings(vec2 p, float t, inout vec2 g) {
 	return s;
 }
 
+// The sky's light along a direction: the probe (clouds, the sun's glow), the dome's gradient at its edges.
+vec3 w_sky(vec3 r) {
+	vec3 c = mix(mv_hor, mv_zen, pow(clamp(r.y, 0.0, 1.0), 0.6));
+	if (sky_k > 0.0) {
+		vec4 pc = sky_vp * vec4(r, 0.0);
+		if (pc.w > 1e-4) {
+			vec2 pu = pc.xy / pc.w * vec2(0.5, -0.5) + 0.5;
+			vec2 pe = min(pu, 1.0 - pu);
+			c = mix(c, w_view_light(textureLod(sky_tex, clamp(pu, 0.002, 0.998), 0.0).rgb), sky_k * smoothstep(0.0, 0.05, min(pe.x, pe.y)));
+		}
+	}
+	return c;
+}
+
+vec3 w_body(float d) {
+	vec3 c = mix(C_AQUA, C_TURQ, smoothstep(0.1, 2.6, d));
+	c = mix(c, C_TEAL, smoothstep(2.4, 9.0, d));
+	c = mix(c, C_BLUE, smoothstep(7.0, 21.0, d));
+	return mix(c, C_DEEP, smoothstep(18.0, 44.0, d));
+}
+
+// ---- running water: ripples drawn out along the current and the threads of foam it carries. The river is laid in
+// patches of 5 m that each keep one heading and slide with it, blended over their seams, so nothing shears or pulses.
+// xy slope (standard deviations), z threads 0..1; dx, dy = the pixel's step on the surface
+vec3 w_river(vec2 p, vec2 dx, vec2 dy, float t) {
+	const vec2 A = vec2(4.2, 11.0), B = vec2(5.6, 15.0);
+	vec2 q = p / 5.0 - 0.5, c = floor(q), f = q - c;
+	f = f * f * (3.0 - 2.0 * f);
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 o = vec2(float(i & 1), float(i >> 1));
+		vec2 m = mix(1.0 - f, f, o);
+		vec2 v = (textureLod(flow_tex, ((c + o + 0.5) * 5.0 - flow_rect.xy) * flow_rect.z, 0.0).rg - 0.50196) * 6.0;
+		float sp = length(v);
+		vec2 d = sp > 0.02 ? v / sp : vec2(0.8, 0.6), n = vec2(-d.y, d.x);
+		vec2 seed = w_hash2(c + o + 7.0), r = vec2(dot(p, n), dot(p, d) - sp * t);
+		vec2 gx = vec2(dot(dx, n), dot(dx, d)), gy = vec2(dot(dy, n), dot(dy, d));
+		vec4 a = textureGrad(wave_tex, vec3(r / A + seed, 0.0), gx / A, gy / A);
+		float b = textureGrad(wave_tex, vec3(r / B - seed, 1.0), gx / B, gy / B).a;
+		sum += m.x * m.y * vec3(n * (a.r - 0.5) * 6.0 + d * (a.g - 0.5) * 2.4, b);
+	}
+	return sum;
+}
+
+// How far (m) the scene stands before the water plane at a clip point: > 0 where something covers the plane there.
+// ip = the inverse projection's (z of w, w of z, w of w)
+float w_before(vec4 c, vec3 ip) {
+	vec2 u = c.xy / c.w * 0.5 + 0.5;
+	return c.w + ip.x / (ip.y * mv_clip_depth(textureLod(depth_tex, u, 0.0).r) + ip.z);
+}
+
+// How much of a small ring on the water round this point is taken by something that breaks the surface: rocks, piers,
+// hulls, the foot of a cliff. A thing that flies over the water stands too far before the plane and does not count.
+float w_contact(vec4 c0, vec4 cx, vec4 cz, vec3 ip, float r, float turn) {
+	float n = 0.0;
+	vec2 d = vec2(cos(turn), sin(turn)) * r;
+	for (int i = 0; i < contact_taps; i++) {
+		float b = w_before(c0 + cx * d.x + cz * d.y, ip);
+		n += smoothstep(0.0, 0.05 + r * 0.1, b) * (1.0 - smoothstep(0.4 + r, 0.7 + 1.5 * r, b));
+		d = mat2(vec2(-0.737369, 0.675490), vec2(-0.675490, -0.737369)) * d;   // the golden angle: any count spreads evenly
+	}
+	return n / float(contact_taps);
+}
+
+// foam from its cover: closed at 1, thinning into lace and threads; far = the lace is too fine to draw, its share stays
+float w_lace(float cover, float lace, float far) {
+	float w = mix(0.13, 0.42, far);
+	return smoothstep(1.0 - cover - w, 1.0 - cover + w, lace) * smoothstep(0.03, 0.22, cover);
+}
+
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (lift > 0.0) {
-		// web VERT_MAIN: swell x wsea (deep open water near the camera) + the pressure waves' height
+		// the swell on deep open water near the camera, and the pressure waves' height
 		float dep = data_half > 0.0 ? max(0.0, -textureLod(data_tex, (v_wp.xz + data_half) / (2.0 * data_half), 0.0).r) : 10.0;
 		vec3 cpos = INV_VIEW_MATRIX[3].xyz;
 		float wsea = smoothstep(4.0, 10.0, dep) * (1.0 - w_calm_at(v_wp.xz)) * (1.0 - smoothstep(140.0, 380.0, distance(v_wp.xz, cpos.xz)));
-		float h = wsea > 0.0 ? (w_swell_h(v_wp.xz, w_time) + w_breaker(v_wp.xz, w_time).x) * wsea : 0.0;
+		float h = wsea > 0.0 ? w_swell_h(v_wp.xz, w_time) * wsea : 0.0;
 		if (press_rect.z > 0.0) {
 			vec2 uvP = (v_wp.xz - press_rect.xy) * press_rect.z + press_rect.w;
 			if (all(greaterThanEqual(uvP, vec2(press_rect.w))) && all(lessThanEqual(uvP, vec2(1.0 - press_rect.w))))
@@ -212,89 +293,84 @@ void vertex() {
 
 void fragment() {
 	float t = w_time;
-	vec3 cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	vec3 view = normalize(v_wp - cam);
-	float dist = length(v_wp - cam);
-	// thickness of water along the ray from the depth buffer
-	float zb = texture(depth_tex, SCREEN_UV).r;
-	vec4 vb = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, mv_clip_depth(zb), 1.0);
-	float bed_z = -vb.z / vb.w;
-	float surf_z = -VERTEX.z;
-	float thick = max(bed_z - surf_z, 0.0);
-	float depth = thick * max(0.12, -view.y);   // vertical depth estimate
-	float night = land.z, dusk = land.y, sun_w = land.x;
-	float basin = w_basin(v_wp.xz);
-	float cm = max(calm, w_calm_at(v_wp.xz));
-	float sea_k = smoothstep(4.0, 10.0, depth) * (1.0 - cm);
-	float amp_d = 1.0 / (1.0 + dist / 70.0);
-
-	// ---- waves (web glsl.js): three painted layers, mip-filtered so they calm with distance, traded by macro masks
+	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	vec3 view = v_wp - cam;
+	float dist = length(view);
+	view /= dist;
+	float down = clamp(-view.y, 0.0, 1.0);
 	vec2 p = v_wp.xz;
-	vec4 s1 = texture(wave_tex, p / 41.0 + vec2(t * 0.0105, t * 0.0062));
-	vec4 s2 = texture(wave_tex, mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * p / 14.0 + vec2(-t * 0.0175, t * 0.0118));
-	vec4 s4 = texture(wave_tex, mat2(vec2(0.31, 0.95), vec2(-0.95, 0.31)) * p / 97.0 + vec2(t * 0.0047, -t * 0.0069));
-	// the rivers' current: a fourth layer carried along the flow (two phases cross-faded), taking over from the 14 m
-	// layer on the rivers (web wFlow); a shallow inlet widens into the flooded trial basin and loses its current there
+	float px = dist * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);   // m a pixel covers across the view
+	float pl = px / max(down, 0.03);                                           // ... and along it on the surface
+
+	// ---- depth: the ground under this point, and what the eye meets behind it
+	float zb = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+	vec4 vb = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, mv_clip_depth(zb), 1.0);
+	vec3 hit = (INV_VIEW_MATRIX * vec4(vb.xyz / vb.w, 1.0)).xyz;
+	float thick = max(distance(hit, cam) - dist, 0.0);
+	float below = max(v_wp.y - hit.y, 0.0);
+	float basin = w_basin(p);
+	float cm = max(calm, w_calm_at(p));
+	float depth = below;
+	float bank = 200.0;       // m to the nearest river
+	bool mapped = data_half > 0.0 && basin < 0.001;
+	vec2 du = (p + data_half) / (2.0 * max(data_half, 1.0));
+	if (mapped) {
+		vec4 land = textureLod(data_tex, du, 0.0);
+		bank = land.b;
+		depth = max(v_wp.y - land.r, 0.0);
+	}
+	float path = min(depth / sqrt(1.0 - (1.0 - down * down) / 1.777), thick);   // through the water, along the bent ray
 	vec4 fl = flow_rect.z > 0.0 ? texture(flow_tex, (p - flow_rect.xy) * flow_rect.z) : vec4(0.5, 0.5, 0.0, 0.0);
-	float basin0 = w_basin(p);
-	if (basin0 > 0.0) {
-		float cx = p.x - 1505.0;
-		float axis = -80.0 + cx * 0.39 + 2.2 * sin(cx * 0.10);
-		float inlet = basin0 * smoothstep(2.0, 14.0, cx) * (1.0 - smoothstep(65.0, 105.0, cx)) * (1.0 - smoothstep(1.0, 9.0, abs(p.y - axis)));
-		fl = mix(fl, vec4(0.57, 0.53, 0.57, 0.16), inlet);
+	float off = mapped ? fl.a * fl.a * 250.0 + length(max(abs(p) - data_half, 0.0)) : 0.0;   // m off the coast
+	float river = fl.b * (1.0 - calm);
+	float fresh = max(river, cm);                    // fresh water: greener, sheltered
+	float open_sea = (1.0 - fresh) * smoothstep(3.0, 9.0, depth);
+	float bay = clear_bay.w > 0.0 ? 1.0 - smoothstep(0.82, 1.12, length((p - clear_bay.xy) / clear_bay.zw)) : 0.0;
+	float shoal = smoothstep(0.15, 3.0, depth);      // waves lie down over the shallows
+	float night = mv_sky.x, grey = mv_sky.z, rain = mv_weather.x;
+
+	// ---- the waves' slope
+	vec4 mac = textureLod(look_noise, p / 610.0 + vec2(t * 0.0011, t * 0.0007), 0.0);
+	float gust = smoothstep(0.28, 0.72, mac.r * 0.62 + mac.g * 0.38);     // breezes crossing the water
+	float run = mix(1.0, 0.15, cm) * mix(1.0, 0.22, river) * mix(0.4, 1.0, shoal) * mix(1.0, 0.62, bay)
+		* (0.72 + 0.34 * mv_wind.z) * (0.62 + 0.7 * gust);
+	float near_k = 1.0 - smoothstep(30.0, 110.0, dist), far_k = smoothstep(45.0, 220.0, dist);
+	vec3 wa = w_wave(p, vec2(0.819, 0.574), 31.0, 2.1, vec2(0.0));
+	vec3 wb = w_wave(p, vec2(0.985, -0.174), 23.7, 1.7, vec2(0.37, 0.61));
+	vec2 g = wa.xy * 0.040 + wb.xy * 0.034;
+	float crest = wa.z * 0.6 + wb.z * 0.5;
+	if (near_k > 0.0) {
+		vec3 wc = w_wave(p, vec2(0.500, 0.866), 7.3, 0.95, vec2(0.13, 0.71));
+		vec3 wd = w_wave(p, vec2(0.956, -0.292), 4.9, 0.74, vec2(0.53, 0.29));
+		g += (wc.xy * 0.034 + wd.xy * 0.026) * near_k;
+		crest += wc.z * 0.22 * near_k;
 	}
-	float river = fl.b;
-	float speed = fl.a * 3.0;
-	vec4 s3 = vec4(0.5, 0.5, 0.0, 0.0);
-	if (river > 0.01) {
-		vec2 vel = (fl.rg - 0.5) * 6.0;
-		float ph0 = fract(t * 0.4), ph1 = fract(t * 0.4 + 0.5);
-		vec2 fb = p / 6.5;
-		vec4 fa = texture(wave_tex, fb - vel * ph0 * 2.5 / 6.5);
-		vec4 fc = texture(wave_tex, fb - vel * ph1 * 2.5 / 6.5 + vec2(0.37, 0.61));
-		s3 = mix(fa, fc, abs(ph0 * 2.0 - 1.0));
-		s2 = mix(s2, s3, river * 0.85);
+	if (far_k > 0.0) {
+		vec3 we = w_wave(p, vec2(0.940, 0.342), 127.0, 4.4, vec2(0.21, 0.43));
+		vec3 wf = w_wave(p, vec2(0.643, 0.766), 89.0, 3.7, vec2(0.83, 0.17));
+		g += (we.xy * 0.040 + wf.xy * 0.032) * far_k;
+		crest = mix(crest, we.z * 0.6 + wf.z * 0.5, far_k * 0.6);
 	}
-	vec4 mac = texture(look_noise, p / 430.0 + vec2(t * 0.0011, t * 0.0007));
-	float ma = smoothstep(0.25, 0.75, mac.r), mb = smoothstep(0.3, 0.7, mac.g);
-	float far_k = smoothstep(70.0, 360.0, dist) * (1.0 - cm);
-	vec2 g = ((s1.rg - 0.5) * 0.7 * (0.55 + 0.9 * ma) + (s2.rg - 0.5) * 0.42 * (1.0 - 0.55 * cm) * (1.35 - 0.7 * mb * ma)
-		+ (s4.rg - 0.5) * 0.55 * (0.4 + 0.6 * mb)) * 2.0 * mix(1.0, 0.45, far_k);
-	g *= 1.2 * mix(1.0, 0.25, cm) * mix(0.3, 1.0, smoothstep(0.3, 4.0, depth)) * amp_d * (1.0 - river * 0.4 + sea_k * 0.25);
-	g *= mix(1.0, clamp(0.11 + 0.17 * ma + 0.16 * mv_weather.x, 0.0, 1.0), basin);   // the basin is sheltered
-	// Calm the painted high frequencies, especially around a low camera.
-	vec3 breaker = w_breaker(p, t);
-	float fetch = (1.0 - cm) * (1.0 - river) * smoothstep(0.45, 5.0, depth);
-	float near_sea = 1.0 - smoothstep(72.0, 310.0, dist);
-	g *= 1.0 - fetch * (0.41 + 0.17 * near_sea);
-	g += (w_swell(p, t) * sea_k + breaker.yz * fetch) * near_sea * 1.12;
-	// Short capillaries run across the large ridges and fade before aliasing.
-	vec2 comb = vec2(dot(p, vec2(2.72, 6.21)), dot(p, vec2(4.44, 1.26))) - t * vec2(8.15, 6.72);
-	vec2 ripple = cos(comb + vec2(2.7 * s1.b, 4.1 * s2.b));
-	g += (vec2(0.37, 0.93) * ripple.x + vec2(0.96, 0.27) * ripple.y)
-		* (0.007 + 0.011 * ma) * (1.0 - smoothstep(9.0, 46.0, dist)) * (1.0 - cm * 0.87);
-	// Capillary slope in screen space breaks the far reflection into short
-	// dashes. A filtered wave octave holds up at near-horizontal angles.
-	float offshore = fetch * (1.0 - smoothstep(560.0, 1700.0, dist));
-	vec2 chop = vec2(p.x*0.13 + p.y*0.08, p.y*0.55 - p.x*0.27);
-	float chop_width = max(length(dFdx(chop)), length(dFdy(chop)));
-	float shimmer = (texture(look_noise, chop*0.21 + vec2(t*0.013, -t*0.061)).g - 0.5)
-		* (1.0 - smoothstep(1.0, 6.0, chop_width));
-	// showers: rings on the surface near the camera (mv_weather.x, systems/weather)
-	// In light air the long swells still lift the sea, but the near surface
-	// reflects a continuous band of clouds. Keep rain and the pressure wake sharp.
-	float stillness = (1.0 - smoothstep(0.20, 1.15, mv_wind.z)) * (1.0 - mv_weather.x)
-		* (1.0 - smoothstep(18.0, 130.0, dist)) * (1.0 - river);
-	g *= 1.0 - 0.80 * stillness;
-	float rain_s = 0.0;
-	if (mv_weather.x > 0.01 && dist < 50.0) rain_s = rain_rings(p, t, g) * mv_weather.x * (1.0 - smoothstep(25.0, 50.0, dist));
-	// ripples and wake rings (web wRip: foam on their crests, a glow at night)
-	float rip = rain_s * 0.6;
+	g *= run;
+	g += w_swell_g(p, t, pl) * open_sea * 1.15 * (0.55 + 0.75 * gust);
+	float thread = 0.0;
+	if (river > 0.02 && dist < 260.0) {
+		vec3 rv = w_river(p, dFdx(p), dFdy(p), t);
+		float rk = river * (1.0 - smoothstep(120.0, 260.0, dist));
+		g += rv.xy * 0.034 * rk;
+		thread = rv.z * rk;
+	}
+	// the slope a pixel can no longer hold: it widens the glitter and dulls the mirror
+	float rough = mix(0.035, 0.17, smoothstep(12.0, 700.0, dist)) * mix(1.0, 0.30, fresh) * (0.7 + 0.5 * gust) + 0.05 * rain;
+
+	// rain, ripples and wake rings, the broom's pressure waves
+	float drops = 0.0;
+	if (rain > 0.01 && dist < 60.0) drops = w_rain(p, t, g) * rain * (1.0 - smoothstep(28.0, 60.0, dist));
+	float rings = 0.0;
 	if (ring_time > -90.0 && dist < 160.0) {
-		for (int i = 0; i < 12; i++) rip += w_ring(p, ripples[i], 2.4, 2.6, 0.12, g);
-		if (ring_wakes) for (int i = 0; i < 24; i++) rip += 0.8 * w_ring(p, wake_rings[i], 1.5, 2.6, 0.09, g);
+		for (int i = 0; i < 12; i++) rings += w_ring(p, ripples[i], 2.4, 2.6, 0.12, g);
+		if (ring_wakes) for (int i = 0; i < 24; i++) rings += 0.8 * w_ring(p, wake_rings[i], 1.5, 2.6, 0.09, g);
 	}
-	// the broom's pressure waves: height, slopes and froth follow the free surface, after lift-off too (web glsl.js)
 	vec4 pr = vec4(0.0);   // height, dh/dx, dh/dz, froth
 	if (press_rect.z > 0.0) {
 		vec2 uvP = (p - press_rect.xy) * press_rect.z + press_rect.w;
@@ -303,373 +379,222 @@ void fragment() {
 			vec4 c0 = textureLod(press_tex, uvP, 0.0);
 			float sx = textureLod(press_tex, uvP + tx, 0.0).r - textureLod(press_tex, uvP - tx, 0.0).r;
 			float sz = textureLod(press_tex, uvP + tx.yx, 0.0).r - textureLod(press_tex, uvP - tx.yx, 0.0).r;
-			pr = vec4(c0.r, vec2(sx, sz) / (2.0 * press_cell), c0.b) * smoothstep(0.04, 0.8, depth);   // the web's wet mask
+			pr = vec4(c0.r, vec2(sx, sz) / (2.0 * press_cell), c0.b) * smoothstep(0.04, 0.8, depth);
 		}
 	}
 	g += pr.yz;
-	float pmask = smoothstep(0.016, 0.23, max(abs(pr.x), length(pr.yz) * 0.76));
-	float facet = clamp(dot(pr.yz, normalize(-mv_sun_dir.xz + vec2(0.0001))) * 1.65 + pr.x * 0.52, -0.84, 0.85);
-	// the steep shoulder: a sky-facing lip and a darker opposite face
-	float bank_face = (0.21 * smoothstep(0.025, 0.16, pr.x) - 0.16 * smoothstep(0.035, 0.21, -pr.x)) * smoothstep(0.025, 0.17, length(pr.yz));
-	float flight_foam = 0.0;
-	if (pmask > 0.001) {
-		vec2 fq = p + pr.yz * 0.45;
-		// capillary ripples over the big wave face break up the reflected sky
-		vec2 capil = texture(wave_tex, fq * 0.24 + vec2(0.045 * t, -0.064 * t)).rg - 0.5;
-		float rough_lip = smoothstep(0.015, 0.18, pr.x) * pmask;
-		g += capil * 0.085 * rough_lip;
-		facet += rough_lip * 0.09 * dot(capil, vec2(0.8, -0.6));
-		float islands = w_noise(fq * 1.43 + vec2(0.23 * t, -0.19 * t));
-		float grain = w_noise(fq * 5.4 + vec2(-0.19 * t, 0.16 * t));
-		float filament = 1.0 - smoothstep(0.035, 0.16, abs(grain - 0.52));
-		float plip = smoothstep(0.070, 0.29, pr.x);
-		// thin bubble filaments and specks over part of each breaking crest; the rest keeps its glassy colour
-		flight_foam = plip * smoothstep(0.045, 0.32, pr.w + 0.18 * plip) * smoothstep(0.45, 0.71, islands + 0.09 * grain)
-			* (0.37 * filament + 0.19 * smoothstep(0.70, 0.92, grain));
+
+	// ---- foam cover: the surf, rings round what stands in the water, the threads behind stones, the broom's wake
+	float cover = 0.0;
+	float power = (1.0 - cm) * smoothstep(16.0, 42.0, bank) * mix(1.0, 0.35, bay);   // the open coast's surf
+	if (mapped && power > 0.02 && depth < 9.0 && off < 30.0) {
+		float e = 3.0 / (2.0 * data_half);
+		float hx = textureLod(data_tex, du + vec2(e, 0.0), 0.0).r - textureLod(data_tex, du - vec2(e, 0.0), 0.0).r;
+		float hz = textureLod(data_tex, du + vec2(0.0, e), 0.0).r - textureLod(data_tex, du - vec2(0.0, e), 0.0).r;
+		float beach = clamp(length(vec2(hx, hz)) / 6.0, 0.08, 2.0);
+		vec3 surf = mv_surf(look_noise, p, depth / beach, beach, t, power, px);
+		cover = surf.x;
+		crest += surf.z * 0.25;
 	}
+	if (contact_taps > 0 && dist < 420.0) {
+		mat4 pv = PROJECTION_MATRIX * VIEW_MATRIX;
+		vec4 c0 = pv * vec4(v_wp, 1.0);
+		vec3 ip = vec3(INV_PROJECTION_MATRIX[3][2], INV_PROJECTION_MATRIX[2][3], INV_PROJECTION_MATRIX[3][3]);
+		vec4 n = textureLod(look_noise, p / 7.0 + vec2(t * 0.013, -t * 0.009), 0.0);
+		float r = clamp(dist * 0.011, mix(0.55, 0.16, fresh), 5.0) * (0.45 + 1.1 * n.r) * (0.86 + 0.14 * sin(t * 0.9 + n.b * 9.0));
+		float touch = w_contact(c0, pv[0], pv[2], ip, r, n.g * 6.3) * (1.0 - smoothstep(300.0, 420.0, dist));
+		cover = max(cover, smoothstep(0.05, 0.62, touch) * mix(0.95, 0.44, fresh));
+		if (river > 0.3 && dist < 70.0) {
+			vec2 v = (fl.rg - 0.50196) * 6.0;
+			float sp = length(v), hold = 0.0;
+			vec2 side = vec2(-v.y, v.x) * (n.a - 0.5) * 0.5 / max(sp, 0.1);
+			vec2 up = -v / max(sp, 0.1) + side;
+			for (int i = 1; i <= 5; i++) {
+				float m = float(i) * (0.42 + 0.2 * n.r), b = w_before(c0 + (pv[0] * up.x + pv[2] * up.y) * m, ip);
+				hold = max(hold, smoothstep(0.01, 0.06, b) * (1.0 - smoothstep(0.5, 1.1, b)) * (1.0 - float(i) / 6.5));
+			}
+			cover = max(cover, hold * (0.35 + 0.75 * thread) * smoothstep(0.3, 0.9, sp) * (1.0 - smoothstep(45.0, 70.0, dist)));
+		}
+	}
+	float strand = smoothstep(0.60, 0.92, thread) * smoothstep(0.35, 0.7, mac.g + 0.5 * gust - 0.2) * 0.55;
+	cover = max(cover, max(mv_wake_foam(p), pr.w * 0.85));
+	cover = max(cover, rings * 0.5);
+	float foam = 0.0;
+	if (cover > 0.02) {
+		vec2 fuv = p + vec2(0.11, 0.06) * t + g * 1.5;
+		vec4 l1 = texture(wave_tex, vec3(fuv / 4.6, 1.0));
+		vec4 l2 = texture(wave_tex, vec3(vec2(-fuv.y, fuv.x) / 1.9 + 0.3, 1.0));
+		foam = w_lace(cover, mix(l1.r, l2.g, 0.30 * (1.0 - smoothstep(6.0, 40.0, dist))), smoothstep(30.0, 220.0, dist));
+	}
+	foam = max(foam, strand);
 	vec3 nw = normalize(vec3(-g.x, 1.0, -g.y));
 
-	// ---- body colour by depth and land
-	float bay = clear_bay.w > 0.0 ? 1.0 - smoothstep(0.82, 1.12, length((v_wp.xz - clear_bay.xy) / clear_bay.zw)) : 0.0;
-	vec3 shallow = lin(vec3(0.384, 0.910, 0.831)) * sun_w + lin(vec3(0.957, 0.722, 0.565)) * dusk + lin(vec3(0.086, 0.290, 0.384)) * night;
-	vec3 mid = lin(vec3(0.102, 0.675, 0.800)) * sun_w + lin(vec3(0.737, 0.455, 0.565)) * dusk + lin(vec3(0.047, 0.173, 0.275)) * night;
-	vec3 deep = lin(vec3(0.063, 0.322, 0.557)) * sun_w + lin(vec3(0.333, 0.220, 0.455)) * dusk + lin(vec3(0.016, 0.055, 0.133)) * night;
-	shallow = mix(shallow, lin(vec3(0.298, 0.776, 0.620)), basin * 0.86);
-	mid = mix(mid, lin(vec3(0.075, 0.561, 0.576)), basin * 0.79);
-	deep = mix(deep, lin(vec3(0.071, 0.337, 0.455)), basin * 0.88);
-	shallow = mix(shallow, lin(vec3(0.3, 0.86, 0.76)), bay * sun_w);
-	mid = mix(mid, lin(vec3(0.04, 0.53, 0.56)), bay * sun_w);
-	deep = mix(deep, lin(vec3(0.02, 0.27, 0.33)), bay * sun_w);
-	float wb1 = texture(look_noise, p / 83.0 + vec2(t * 0.003, t * 0.002)).b;
-	// r19: in a sunny place the clear turquoise reaches further out from the shore (the shallows to ~6 m of depth, the
-	// deep blue from ~5 m, full by ~24 m; 3.5 / 3 / 14 m before)
-	float tq = mix(1.0 + 0.7 * sun_w, 0.75, bay);   // the bay: turquoise only over the shelves round the feet
-	vec3 base = mix(shallow, mid, smoothstep(0.3, 3.5 * tq, depth));
-	base = mix(base, deep, smoothstep(3.0 * tq, 14.0 * tq, depth + (wb1 - 0.5) * 3.0));
-	base *= (0.9 + 0.2 * wb1) * (0.94 + 0.12 * ma * sea_k);   // choppy patches a touch lighter
-	base *= 1.0 + 0.36 * facet - 0.20 * smoothstep(0.035, 0.49, -pr.x);
-	base += vec3(0.030, 0.105, 0.12) * smoothstep(0.045, 0.36, pr.x) * (1.0 - 0.78 * night);
-	// Subsurface scattering on the sun-facing lip, jade in the shallows,
-	// broken by broad patches of deeper water on the shelf.
-	float rolls = smoothstep(0.025, 0.092, breaker.x + (s4.b - 0.5) * 0.042) * fetch * near_sea;
-	float blue = smoothstep(0.28, 0.78, wb1 * 0.58 + 0.42 * mb);
-	base = mix(base, mix(vec3(0.019, 0.208, 0.424), vec3(0.021, 0.481, 0.519), blue),
-		fetch * sun_w * (0.36 + 0.36 * (1.0 - sea_k)));
-	base += vec3(0.014, 0.133, 0.128) * rolls * sun_w * mv_light.w;
-	// optical path: see-through shallows, opaque in the deep and at grazing angles
-	float a0 = 1.0 - exp(-thick * mix(0.42, 0.62, night)) * (1.0 - smoothstep(0.0, 1.0, dist / 700.0));
-	a0 = clamp(a0 + 0.06, 0.0, 1.0);
-	// ---- foam: shore lip, swash lines rolling in, fringe, whitecaps, wake trail
-	float wn = texture(look_noise, p / 7.0 + vec2(t * 0.02, -t * 0.013)).g;
-	float wn2 = texture(look_noise, p / 19.0 - vec2(t * 0.008, 0.0)).r;
-	float lip = (1.0 - smoothstep(0.08, 0.24 + wn * 0.3, depth)) * smoothstep(0.0, 0.05, depth);
-	float fringe = (1.0 - smoothstep(0.2, 1.1 + wn2 * 0.6, depth)) * smoothstep(0.45, 0.7, wn * 0.7 + wn2 * 0.5);
-	float swash = fract(depth * mix(0.75, 1.4, cm) - t * mix(0.3, 0.12, cm) + wn2 * 0.7);
-	float line = smoothstep(0.76, 0.86, swash) * (1.0 - smoothstep(0.88, 0.99, swash));
-	line *= (1.0 - smoothstep(0.6, 2.4, depth)) * smoothstep(0.3, 0.55, wn + 0.15) * mix(1.0, 0.5, cm);
-	float streak = smoothstep(0.5, 0.85, s3.b) * river * smoothstep(0.9, 2.2, speed);   // current streaks (web wStreak)
-	// Make the flow readable between the bank and the mirror. Use the same two-phase
-	// advected wave as the current so the light moves with the floating pieces.
-	float stream = river * smoothstep(0.32, 1.9, speed) * (1.0 - smoothstep(42.0, 155.0, dist));
-	float trail_light = smoothstep(0.50, 0.72, s3.b + (wn - 0.5) * 0.18);
-	base = mix(base, base * vec3(0.83, 0.99, 1.12) + vec3(0.032, 0.105, 0.110) * trail_light,
-		stream * sun_w * (1.0 - smoothstep(4.5, 9.0, depth)));
-	// A thin moving rim interrupted by the curl of wavelets, with pockets of clear shallows.
-	float shallows = 1.0 - smoothstep(14.0, 80.0, dist);
-	float breaks = smoothstep(0.36, 0.59, 0.48 * wn + 0.26 * wn2 + 0.26 * s1.b);
-	lip *= mix(1.0, 0.32 + 0.68 * breaks, shallows * smoothstep(0.04, 0.16, depth));
-	line *= mix(1.0, 0.17 + 0.83 * breaks, shallows);
-	fringe *= mix(1.0, 0.27 + 0.51 * breaks, shallows);
-	float cap = smoothstep(0.72, 0.95, s1.b * 0.55 + s2.b * 0.6 + (ma - 0.5) * 0.25) * sea_k * 0.55 * amp_d;
-	// the foam the broom leaves on its track (web glsl.js trail): fresh churn, then lace, then flecks; far off the lace
-	// would shimmer below a pixel, so it settles into its mean cover
-	float fresh = 0.0;
-	for (int i = 0; i < 32; i++) {
-		if (i >= wake_count) break;
-		vec4 w = wake[i];
-		float d = length(p - w.xz);
-		float r = 0.6 + (1.0 - w.w) * 2.2;
-		fresh = max(fresh, w.w * (1.0 - smoothstep(r * 0.4, r, d + (wn - 0.5) * 0.6)));
+	// ---- body: the water's own light by its depth. The bed falls off within 30 m of the beach, so the colour also
+	// goes by how far out it is: a pale shelf along the coast, sand banks reaching further here than there
+	float shelf = depth;
+	if (mapped) {
+		float out_m = off * (0.62 + 0.76 * mac.b);
+		shelf = depth * mix(0.15, 1.0, smoothstep(12.0, 240.0, out_m)) + 28.0 * smoothstep(160.0, 680.0, out_m);
 	}
-	fresh *= 0.55;   // (the broom's own points, without systems/wake)
-	// the broom's trail: the freshness the wake map holds (systems/wake, web wake-field.js sweep: a churned track right
-	// under the brush, the surface torn where the vortices sweep over it, fading as exp(-age / 9 s)), read as the web's
-	// water reads its copy (render/wake.gdshaderinc mv_wake_foam)
-	fresh = max(fresh, mv_wake_foam(p));
-	fresh = max(fresh, pr.w * 0.85);   // + the whitewater just behind the brush
-	float trail = 0.0;
-	if (fresh > 0.012 && dist < 260.0) {
-		vec2 fuv = p * 0.9 + vec2(0.05 * t, -0.04 * t);
-		float lump = w_noise(fuv * 0.55);
-		float lace = 1.0 - smoothstep(0.07, 0.25, abs(w_noise(fuv * 1.25 + 3.1) - 0.5));
-		float churn = smoothstep(0.30, 0.66, fresh + 0.28 * (lump - 0.5));
-		float lace_k = smoothstep(0.06, 0.42, fresh) * (0.85 * lace + 0.4 * smoothstep(0.58, 0.82, lump));
-		float fleck = smoothstep(0.02, 0.12, fresh) * smoothstep(0.78, 0.9, w_noise(fuv * 2.9 - 1.7));
-		trail = clamp(max(churn, max(lace_k, fleck)), 0.0, 1.0);
-		trail = mix(trail, smoothstep(0.04, 0.5, fresh) * 0.8, smoothstep(18.0, 70.0, dist)) * (1.0 - smoothstep(130.0, 260.0, dist));
-	}
-	float foam = clamp(max(max(lip, line), max(max(streak * 0.75, cap), fringe * 0.42)) + rip * 0.55, 0.0, 1.0) * (1.0 - smoothstep(250.0, 900.0, dist) * 0.7);
-	flight_foam = max(flight_foam, trail);
-	// Break the solid chalk contours into a rolling ribbon with receding
-	// foam. The cap and the optical highlight travel with the displaced crest.
-	float white = rolls * smoothstep(0.44, 0.76, 0.62 * wn + 0.38 * s2.b);
-	float net_k = 0.0;
-	if (dist < 53.0 && (depth < 2.65 || flight_foam > 0.03 || white > 0.1)) {
-		vec2 drift = vec2(0.11, 0.06) + (fl.rg - 0.5) * river * 0.08;
-		vec2 curl = p - t * vec2(0.11, 0.06) - (drift - vec2(0.11, 0.06)) * sin(t) * 3.0;
-		curl += s2.rg * 0.26 + vec2(wn2, wn) * 0.45;
-		vec2 cell = w_cells(curl * 3.3);
-		float web = 1.0 - smoothstep(0.018, 0.113, cell.x);
-		float beads = 1.0 - smoothstep(0.022, 0.084, cell.y);
-		float detail = 1.0 - smoothstep(11.0, 51.0, dist);
-		float roll = sin(depth * 5.6 + t * 1.68 + 2.9 * wn + 1.65 * wn2);
-		float runup = smoothstep(0.67, 0.98, roll) * (1.0 - smoothstep(0.44, 2.65, depth))
-			* smoothstep(0.08, 0.29, depth) * (1.0 - cm * 0.84) * breaks;
-		net_k = max(web, beads) * detail;
-		float torn = mix(0.21, 1.0, max(web, beads));
-		foam *= mix(1.0, torn, detail * smoothstep(0.064, 0.31, depth) * 0.82);
-		foam = max(foam, runup * detail * (0.13 + 0.53 * torn));
-		flight_foam *= mix(1.0, 0.55 + 0.45 * web, detail * (1.0 - flight_foam));
-	}
-	foam = max(foam, white * (0.25 + 0.48 * net_k) * near_sea);
-	// A quiet bank has eddies and glimpses of the wet riverbed. Break
-	// the continuous white contour even where the bank rises steeply.
-	float bank = river * (1.0 - smoothstep(0.27, 1.32, depth));
-	float pocket = smoothstep(0.54, 0.74, 0.48 * wn + 0.27 * wn2 + 0.25 * s3.b);
-	foam *= mix(1.0, 0.048 + 0.42 * pocket + 0.21 * net_k, bank);
-	foam = max(foam, bank * rip * 0.55);
-	float core = smoothstep(0.45, 0.7, max(foam, flight_foam));
-	vec3 foam_hi = vec3(1.0) * sun_w + lin(vec3(1.0, 0.902, 0.824)) * dusk + lin(vec3(0.416, 0.604, 0.714)) * night;
-	vec3 foam_lo = lin(vec3(0.749, 0.910, 0.941)) * sun_w + lin(vec3(0.910, 0.722, 0.753)) * dusk + lin(vec3(0.180, 0.353, 0.471)) * night;
-	vec3 foam_c = mix(foam_lo, foam_hi, core);
-	float foam_a = max(smoothstep(0.08, 0.4, foam), flight_foam * 0.92);
-	vec3 body = mix(base, foam_c, foam_a);
-	a0 = max(a0, foam_a);
+	shelf = mix(shelf, depth * 1.2, bay);
+	vec3 body = w_body(shelf + (mac.b - 0.5) * min(shelf, 8.0) * 0.5);
+	body = mix(body, mix(C_POOL, C_LAKE, smoothstep(0.6, 6.0, depth)), fresh);
+	float top = smoothstep(0.05, 0.34, crest) * clamp(run * 1.3, 0.0, 1.0) * (1.0 - 0.6 * far_k);
+	body = mix(body, C_TURQ * 0.55 + body * 0.75, top * 0.42 * (1.0 - fresh));   // light comes through the tops of the waves
+	body *= 0.96 + 0.10 * top;
+	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.80, 0.98, 1.06), 0.62 * grey);
 
-	// ---- reflection: fresnel; the sky along the reflected ray, the mirror's land, trees and people over it
-	float cs = clamp(dot(-view, nw), 0.0, 1.0);
-	float F = 0.02 + 0.98 * pow(1.0 - cs, 5.0);
-	F = clamp(mix(0.14 + 0.11 * cm - 0.07 * bay, 0.96, F), 0.0, 0.96) * (1.0 - foam_a);
-	// At low angles preserve some ocean colour through the overcast sky.
-	F = mix(F, max(F, 0.67 * (1.0 - foam_a) * smoothstep(0.18, 2.4, depth)), stillness);
-	F *= 1.0 - (1.0 - stillness * 0.85) * (0.22 + 0.08 * blue) * fetch * sun_w * (0.57 + 0.43 * near_sea);
+	// ---- reflection by angle: down, the bed; flat, the sky and the banks. A rough sea never closes to a mirror
+	float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(-view, nw), 0.0, 1.0), 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
 	vec3 R = reflect(view, nw);
-	R.y = abs(R.y) + 0.002;
+	R.y = sqrt(R.y * R.y + 0.0064) + rough * 0.55;
 	R = normalize(R);
-	vec3 sky = mix(hor_col, zen_col, pow(clamp(R.y, 0.0, 1.0), 0.6));
-	sky = mix(sky, mv_fog_col, exp(-R.y * 16.0) * 0.45);
-	// the sky probe along R (clouds, the sun's glow), the analytic dome at its edges
-	if (sky_k > 0.0) {
-		vec4 pc = sky_vp * vec4(R, 0.0);
-		if (pc.w > 1e-4) {
-			vec2 pu = pc.xy / pc.w * vec2(0.5, -0.5) + 0.5;
-			vec2 pe = min(pu, 1.0 - pu);
-			sky = mix(sky, w_view_light(textureLod(sky_tex, clamp(pu, 0.002, 0.998), 0.0).rgb), sky_k * smoothstep(0.0, 0.04, min(pe.x, pe.y)));
-		}
+	vec3 refl = w_sky(R);
+	if (fresh < 0.99) {
+		// open water spreads the sky up and down: no picture of a cloud in every hollow
+		vec3 wide = refl * 0.34 + w_sky(normalize(R + vec3(0.0, 0.10, 0.0))) * 0.33 + w_sky(normalize(R + vec3(0.0, 0.24, 0.0))) * 0.33;
+		refl = mix(wide * vec3(0.84, 0.99, 1.04), refl, fresh);
 	}
-	// the view's own sky along R where it is on screen (clouds, the sun's glow; web wSkyLow): the sky pixel there, or
-	// land further than 200 m; off screen or behind nearer things, the analytic dome
-	vec4 cl = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(R, 0.0));
-	if (cl.w > 1e-4) {
-		vec2 su = clamp(cl.xy / cl.w * 0.5 + 0.5, vec2(0.003), vec2(0.997));
-		vec4 hp = INV_PROJECTION_MATRIX * vec4(su * 2.0 - 1.0, 0.5, 1.0);
-		vec3 sdir = normalize((INV_VIEW_MATRIX * vec4(hp.xyz / hp.w, 0.0)).xyz);
-		float e = smoothstep(0.82, 0.97, dot(sdir, R)) * smoothstep(0.0, 0.06, sdir.y);
-		if (e > 0.001) {
-			float zs = texture(depth_tex, su).r;
-			vec4 sp = INV_PROJECTION_MATRIX * vec4(su * 2.0 - 1.0, mv_clip_depth(zs), 1.0);
-			e *= zs <= 0.0 ? 1.0 : smoothstep(200.0, 320.0, -sp.z / sp.w);
-			// web: x 0.82, fading out as the camera climbs 12-55 m (from high up the probe's sky does the job)
-			sky = mix(sky, w_view_light(textureLod(screen_tex, su, 0.0).rgb), e * 0.82 * (1.0 - smoothstep(12.0, 55.0, abs(cam.y))));
-		}
+	if (fresh > 0.05) {
+		// still water: the view's own sky where the reflected ray meets it on screen, sharp clouds and all
+		vec4 cl = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(R, 0.0));
+		vec2 su = cl.xy / max(cl.w, 1e-3) * 0.5 + 0.5, se = min(su, 1.0 - su);
+		float e = step(1e-3, cl.w) * smoothstep(0.0, 0.06, min(se.x, se.y)) * fresh * (1.0 - smoothstep(12.0, 55.0, cam.y - v_wp.y));
+		if (e > 0.01 && textureLod(depth_tex, su, 0.0).r <= 0.0) refl = mix(refl, w_view_light(textureLod(screen_tex, su, 0.0).rgb), e * 0.85);
 	}
-	vec3 refl = sky;
-	float open = 1.0;   // how much of the reflection is sky (glints and the far-sea bands ride on it)
+	float open = 1.0;         // how much of the reflection is sky
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	if (mirror_k > 0.001) {
-		// the plane point projected into the reflected camera's picture, bent by the waves more with distance (calm
-		// and readable at her feet; web water/glsl.js wReflTex)
-		// (web: the plane point at the pressure waves' height, not the swell's: wP.x, vPressure.x, wP.z)
-		vec4 rp = mirror_vp * vec4(v_wp.x, pr.x, v_wp.z, 1.0);
-		vec4 flat_ray = mirror_vp * vec4(view.x, -view.y, view.z, 0.0);
-		rp = mix(rp, flat_ray * dist, stillness);
-		vec2 ru = rp.xy / max(rp.w, 1e-4) * vec2(0.5, -0.5) + 0.5;
-		// the offsets move the sample the web's way on screen: both mirrors' pictures are left-right flipped (a proper
-		// rotation, mirror.gd / web reflect.js), but this one's v runs down where the web's runs up
-		ru += vec2(g.x, -g.y * 0.64) * mix(0.018, 0.008, cm) * (0.4 + 0.6 * amp_d) * mix(0.35, 1.0, smoothstep(3.0, 28.0, dist));
-		// the pressure waves' slopes bend the reflected ray (web bentRay)
-		vec3 bent = (VIEW_MATRIX * vec4(pr.y, 0.0, pr.z, 0.0)).xyz;
-		ru += vec2(bent.x, bent.z) * 0.023;
-		// Resolve the near bank in long, gently broken strokes. Keep the chop offshore.
-		float chop_k = mix(0.18, 0.76, smoothstep(8.0, 105.0, dist)) * (1.0 - 0.74 * stillness);
-		ru += offshore * chop_k * vec2(0.026 * shimmer, 0.113 * shimmer + 0.035 * (s4.r - 0.5));
+	vec4 at = mirror_vp * vec4(p.x, pr.x, p.y, 1.0);
+	if (mirror_k > 0.001 && at.w > 0.001) {
+		// the plane's own point in the mirror's picture, moved as the tilted wave turns the ray. At a flat angle only the
+		// faces tilted toward the eye show, so the ray always turns up: banks draw out into upright strokes, and no strip
+		// of sky opens along a far waterline. Sideways it hardly moves, or trunks and masts turn into zigzags
+		vec2 fwd = view.xz / max(length(view.xz), 1e-3);
+		vec2 tilt = g - vec2(-fwd.y, fwd.x) * dot(g, vec2(-fwd.y, fwd.x)) * 0.72;
+		vec4 r0 = mirror_vp * vec4(view.x, -view.y, view.z, 0.0);
+		vec4 r1 = mirror_vp * vec4(reflect(view, normalize(vec3(-tilt.x, 1.0, -tilt.y))), 0.0);
+		vec2 turn = (r1.xy / max(r1.w, 1e-3) - r0.xy / max(r0.w, 1e-3)) * vec2(0.5, -0.5) * mix(0.30, 0.55, smoothstep(4.0, 40.0, dist));
+		vec2 ru = at.xy / at.w * vec2(0.5, -0.5) + 0.5 + vec2(clamp(turn.x, -0.05, 0.05), min(mix(abs(turn.y), turn.y, 0.3), 0.22));
+		float blur = mix(0.0010, 0.0065, smoothstep(6.0, 140.0, dist)) + rough * 0.09;
+		vec4 m4 = textureLod(mirror_tex, clamp(ru, 0.001, 0.999), 0.0) * 0.32;
+		m4 += textureLod(mirror_tex, clamp(ru + vec2(0.0, blur), 0.001, 0.999), 0.0) * 0.27;
+		m4 += textureLod(mirror_tex, clamp(ru + vec2(0.0, blur * 2.1), 0.001, 0.999), 0.0) * 0.20;
+		m4 += textureLod(mirror_tex, clamp(ru + vec2(0.0, blur * 3.4), 0.001, 0.999), 0.0) * 0.13;
+		m4 += textureLod(mirror_tex, clamp(ru + vec2(0.0, blur * 5.0), 0.001, 0.999), 0.0) * 0.08;
 		vec2 edge = min(ru, 1.0 - ru);
-		vec4 m4 = textureLod(mirror_tex, clamp(ru, 0.001, 0.999), 0.0);
 		// alpha: where land, trees or people stand (the mirror clears to 0 and draws no sky)
-		float cover = mirror_k * smoothstep(-0.002, 0.008, min(edge.x, edge.y)) * step(0.001, rp.w) * clamp(m4.a, 0.0, 1.0);
+		float there = mirror_k * smoothstep(-0.002, 0.012, min(edge.x, edge.y)) * clamp(m4.a, 0.0, 1.0);
 		vec3 m = m4.rgb / max(m4.a, 0.008);
 		// the mirror's clip fog (under the plane) carries a marker colour: take it out, show the sky there
 		float mk = clamp((min(m.r, m.b) - m.g) / MIRROR_MARK, 0.0, 1.0);
 		m = max((m - vec3(MIRROR_MARK, 0.0, MIRROR_MARK) * mk) / max(1.0 - mk, 0.02), vec3(0.0));
-		cover *= 1.0 - mk;
-		// From above, read through the water. A near-horizontal view
-		// still picks up the entire bank. Do not dim the rider tile.
-		float overhead = smoothstep(14.0, 76.0, cam.y - v_wp.y) * smoothstep(0.09, 0.49, -view.y);
-		cover *= 1.0 - 0.82 * overhead;
-		cover *= 1.0 - fetch * chop_k * (0.32 + 0.44 * smoothstep(0.02,0.22,abs(shimmer)));
-		refl = mix(sky, m, cover);
-		open = 1.0 - cover;
-		// a broad directional fill keeps the shore and the rider whole across the waves (web: wF up to 0.38)
-		float floor_f = (0.52 + 0.10 * cm - 0.20 * bay) * (1.0 - 0.77 * overhead);
-		F = mix(F, max(F, floor_f), cover * (1.0 - foam_a));
+		there *= (1.0 - mk) * mix(0.55, 1.0, fresh);
+		refl = mix(refl, m, there);
+		open = 1.0 - there;
+		// the banks read a little more than they would by angle alone, on calm water
+		F = mix(F, max(F, mix(0.14, 0.50, smoothstep(0.60, 0.10, down)) * mix(0.5, 1.0, fresh)), there);
 	}
 #endif
-	refl *= 1.0 + 0.34 * facet + bank_face;
-	refl += vec3(0.014, 0.037, 0.040) * max(0.0, bank_face) * (1.0 - 0.8 * night);
-	refl = mix(refl, hor_col, 0.19 * max(0.0, facet));
-	F = mix(F, min(F, 0.68), pmask * open * 0.85);
-	// painted far sea: long soft bands across the view (brighter crests catching the sky, darker troughs)
-	if (far_k > 0.001) {
-		vec2 vd = vec2(0.966, 0.259);   // world locked, never rotates with the camera
-		vec2 bq = vec2(dot(p, vec2(-vd.y, vd.x)) / 340.0, dot(p, vd) / 34.0);
-		float band = texture(look_noise, bq + vec2(t * 0.0009, -t * 0.006)).r * 0.65 + texture(look_noise, bq * vec2(2.3, 2.9) + vec2(0.31, t * 0.011)).g * 0.35;
-		band = smoothstep(0.3, 0.75, band);
-		refl = mix(refl, refl * (0.91 + 0.17 * band) + hor_col * 0.028 * band, far_k * open);
-		F = mix(F, clamp(F * (0.92 + 0.16 * band), 0.0, 0.96), far_k);
-	}
-	// Crests catch the cool sky between the darker, broken reflections
-	// of the headlands. Retain the calm planar mirror in the lakes.
-	refl = mix(refl, mix(refl * vec3(0.72,0.93,1.0), hor_col, 0.18 + 0.31 * abs(shimmer)), fetch * sun_w * (1.0 - 0.76 * stillness));
-	F *= 1.0 - 0.11 * sun_w * fetch * (1.0 - stillness);
+	F *= 1.0 - foam;
 	vec3 X = refl * F;
-	// sun: broad glitter path + crisp glints on the crests
-	vec3 sun_c = mv_sun_col / 3.45;
-	float sun_vis = (1.0 - mv_sky.x) * mv_light.w;
-	float sd = max(dot(R, mv_sun_dir), 0.0);
-	float crest = smoothstep(0.35, 0.85, s2.b + s1.b * 0.5);
-	float glint = pow(sd, 980.0) * 7.0 + pow(sd, 165.0) * 0.95 * crest + pow(sd, 22.0) * 0.12;
-	X += sun_c * glint * sun_vis * open * (1.0 - foam_a) * (0.35 + 0.65 * amp_d + cm * 0.4);
-	// Broken flat highlights complement the tight reflected sun, fading before they alias.
-	float flecks = (1.0 - 0.78 * stillness) * smoothstep(0.70, 0.86, 0.65 * s1.b + 0.35 * s2.b + 0.11 * trail_light);
-	X += sun_c * (0.21 + 0.52 * sd) * flecks * sun_vis * open * shallows * (1.0 - foam_a);
-	float points = smoothstep(0.77, 0.96, ripple.x * ripple.y) * smoothstep(0.12, 0.7, rolls);
-	X += sun_c * (1.4 + 2.4 * sd) * points * open * sun_vis * (1.0 - smoothstep(12.0, 48.0, dist)) * (1.0 - foam_a);
-	X += sun_c * sun_vis * offshore * smoothstep(0.27, 0.39, abs(shimmer))
-		* (0.12 + 0.55 * sd * sd) * (1.0 - foam_a);
-	X += sky * rain_s * 0.25 * (1.0 - foam_a);
-	X += foam_c * trail * 0.62 * (1.0 - 0.8 * night);   // churned white water holds its own against a bright mirror
-	// the night Moon's path on the water (render/sky.gdshader's Moon)
+	X += refl * drops * 0.30 * (1.0 - foam);
+
+	// ---- the sun, and at night the Moon: only where the surface can mirror them
+	float sun_vis = (1.0 - night) * mv_light.w * (1.0 - smoothstep(0.55, 0.95, grey));
+	vec3 L = mv_sun_dir, lamp = mv_sun_col / 3.45 * sun_vis;
 	float moon_k = mv_moon_k();
 	if (moon_k > 0.001) {
-		float mg = max(dot(R, mv_moon.xyz), 0.0);
-		X += vec3(0.74, 0.82, 1.0) * (pow(mg, 900.0) * 7.0 + pow(mg, 90.0) * 0.35) * moon_k * open * (1.0 - foam_a) * mv_light.w;
+		L = mv_moon.xyz;
+		lamp = vec3(0.74, 0.82, 1.0) * moon_k * mv_light.w * 0.5;
 	}
-	// the eclipse: the golden ring mirrored off a calmer copy of the surface, the lunar disc dimming the sky behind it
-	// (web water/glsl.js wRingK; ring radius = the sun's angular radius x 1.02)
+	vec3 H = L - view;
+	vec2 miss = -H.xz / max(H.y, 1e-3) - g;           // the slope a facet still needs
+	float sg = rough + 0.05;
+	float glit = exp(-dot(miss, miss) / (2.0 * sg * sg));
+	if (glit > 0.004) {
+		// the sheen between the glints is cool: warm light on blue turns mauve
+		vec3 sheen = glit * glit * 0.20 * vec3(0.66, 0.96, 1.10);
+		X += lamp * (sheen + w_glints(FRAGCOORD.xy, glit, t)) * (0.35 + 0.65 * F) * (1.0 - foam) * open;
+	}
+	// the eclipse: the golden ring in a calmer copy of the surface, the dark Moon in it
 	float ring_k = smoothstep(0.86, 0.995, mv_moon.w);
 	if (ring_k > 0.001) {
 		const float RING_R = 0.0255;
-		vec3 nc = normalize(mix(vec3(0.0, 1.0, 0.0), nw, mix(0.22, 0.09, cm)));
-		vec3 rc = reflect(view, nc);
+		vec3 rc = reflect(view, normalize(mix(vec3(0.0, 1.0, 0.0), nw, mix(0.22, 0.09, cm))));
 		float ang = acos(clamp(dot(rc, mv_sun_dir), -1.0, 1.0));
-		float rw = max(0.0035 + dist * 0.000019, fwidth(ang) * 0.85);
-		float rx = (ang - RING_R) / rw;
-		float ring = exp(-rx * rx) * 3.2 + exp(-max(ang - RING_R, 0.0) / 0.05) * smoothstep(RING_R * 0.6, RING_R, ang) * 0.12;
-		float path = pow(max(dot(R, mv_sun_dir), 0.0), 70.0);
-		float spark = smoothstep(0.55, 0.9, s2.b) * (0.6 + 0.4 * sin(t * 3.0 + s1.b * 20.0));
-		float halo = exp(-ang / 0.16) * 0.07;
-		float lunar = (1.0 - smoothstep(RING_R - rw, RING_R + rw, ang)) * ring_k * open;
-		X *= 1.0 - 0.87 * lunar;
-		X += vec3(1.0, 0.527, 0.122) * (ring + path * (0.16 + spark * mix(2.2, 0.6, max(calm, basin))) * (1.0 - lunar) + halo) * ring_k * open * (1.0 - foam_a * 0.8);
+		float rw = max(0.0035 + dist * 0.000019, fwidth(ang) * 0.85), rx = (ang - RING_R) / rw;
+		float moon = (1.0 - smoothstep(RING_R - rw, RING_R + rw, ang)) * ring_k * open;
+		float gold = exp(-rx * rx) * 3.2 + exp(-max(ang - RING_R, 0.0) / 0.05) * smoothstep(RING_R * 0.6, RING_R, ang) * 0.12
+			+ glit * (0.10 + 0.8 * w_glints(FRAGCOORD.xy, glit, t)) * (1.0 - moon) + exp(-ang / 0.16) * 0.07;
+		X = X * (1.0 - 0.87 * moon) + vec3(1.0, 0.527, 0.122) * gold * ring_k * open * (1.0 - foam * 0.8);
 	}
-	// caustics on the shallow bed (seen through the water), day and dusk
-	float ck = (1.0 - smoothstep(0.3, 4.5, depth)) * smoothstep(0.02, 0.2, depth) * (1.0 - night) * (1.0 - foam_a) * sun_vis;
-	if (refraction && ck > 0.001 && dist < 120.0) {
-		// Reconstruct the receiver. Sliding the camera no longer drags the
-		// caustics over a fixed riverbed or a submerged pier support.
-		vec3 bed_wp = (INV_VIEW_MATRIX * vec4(vb.xyz / vb.w, 1.0)).xyz;
-		vec2 cu = bed_wp.xz + mv_sun_dir.xz * (depth * 0.52) + g * depth * 0.48;
-		float c1 = texture(wave_tex, cu / 6.3 + vec2(t * 0.021, t * 0.013)).a;
-		float c2 = texture(wave_tex, mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6)) * cu / 4.9 - vec2(t * 0.016, -t * 0.011)).a;
-		float c = pow(clamp(c1 * c2 * 1.6 + max(c1, c2) * 0.25, 0.0, 2.0), 1.3);
-		if (dist < 39.0) {
-			vec2 q = cu * 1.61 + 0.25 * sin(cu.yx * 3.22 + vec2(0.92, -0.76) * t);
-			float ray = 1.0 - smoothstep(0.0, 0.079, w_cells(q + 0.18 * cos(q.yx - t)).x);
-			c = mix(c, ray * (0.43 + 0.85 * c2) + 0.22 * c, 0.87 * (1.0 - smoothstep(13.0, 39.0, dist)));
-		}
-		X += sun_c * c * ck * 0.87 * (1.0 - a0) * (1.0 - F) * (1.0 - smoothstep(60.0, 120.0, dist));
-	}
-	// night: glowing motes drifting at two depths (parallax), faint glowing ripple lines, lit foam
-	if (night > 0.01) {
-		float mo = 0.0;
-		for (int L = 0; L < 2; L++) {
-			float dl = 0.5 + float(L) * 1.1;
-			if (depth > dl) {
-				vec2 q = (p + view.xz / max(-view.y, 0.2) * dl + vec2(t * 0.06, t * 0.04) * (1.0 + float(L))) / 1.7;
-				vec2 c = floor(q), f = fract(q) - 0.5;
-				float h = w_hash(c + float(L) * 31.0);
-				vec2 off = vec2(fract(h * 13.7), fract(h * 29.3)) - 0.5;
-				float d = length(f - off * 0.6);
-				mo += step(0.78, h) * exp(-d * d / 0.0035) * (0.55 + 0.45 * sin(t * (1.5 + h * 3.0) + h * 40.0)) / (1.0 + float(L));
-			}
-		}
-		float gl = smoothstep(0.62, 0.92, s2.b) * smoothstep(0.4, 0.7, wn2) * 0.10;
-		float shore_glow = 1.0 - smoothstep(0.5, 6.0, depth);
-		X += (lin(vec3(0.435, 0.953, 1.0)) * (gl * (0.5 + shore_glow) + mo * 0.9 * (1.0 - F)) + lin(vec3(1.0, 0.851, 0.541)) * mo * 0.25) * night * (1.0 - smoothstep(60.0, 500.0, dist));
-		X += lin(vec3(0.561, 0.965, 1.0)) * rip * night * 1.2;   // web 0x8ff6ff
-		X += foam_c * foam_a * night * 0.14;
-	}
-	// refraction: the bed from the screen, bent by the waves in proportion to the thickness, tinted by the shallows
+
+	// ---- the bed, bent by the waves, with the net of light they gather on it
+	float clear = exp(-path * mix(0.24, 0.42, fresh));                 // how much of the bed still shows
 	vec3 bed = vec3(0.0);
 	float bed_k = 0.0;
 	if (refraction) {
-		vec2 off = (VIEW_MATRIX * vec4(nw, 0.0)).xz * 0.05 / (1.0 + surf_z * 0.03) * smoothstep(0.0, 1.2, thick) * mix(1.0, 0.45, cm);
-		vec2 su = clamp(SCREEN_UV + off, vec2(0.001), vec2(0.999));
-		// Reject bent rays that crossed a foreground silhouette, e.g. a
-		// boot above the wake. Avoid sampling that object as the seabed.
-		if (a0 < 0.994) {
+		if (clear > 0.02) {
+			vec2 bend = (VIEW_MATRIX * vec4(nw, 0.0)).xz * 0.055 / (1.0 + dist * 0.03) * smoothstep(0.0, 1.2, path);
+			vec2 su = clamp(SCREEN_UV + bend, vec2(0.001), vec2(0.999));
+			// a bent ray that crossed something standing in front of the water keeps the straight one
 			vec4 test = INV_PROJECTION_MATRIX * vec4(su * 2.0 - 1.0, mv_clip_depth(textureLod(depth_tex, su, 0.0).r), 1.0);
-			su = mix(SCREEN_UV, su, smoothstep(0.015, 0.17, -test.z / test.w - surf_z));
+			su = mix(SCREEN_UV, su, smoothstep(0.015, 0.17, -test.z / test.w + VERTEX.z));
+			bed = w_view_light(textureLod(screen_tex, su, 0.0).rgb) * exp(-SOAK * (path + depth * 0.7));
+			bed *= 1.0 + 1.1 * smoothstep(0.0, 0.35, below) * (1.0 - smoothstep(3.0, 9.0, below)) * (1.0 - 0.6 * fresh);
+			float ck = smoothstep(0.02, 0.35, below) * (1.0 - smoothstep(1.6, 5.0, below)) * (1.0 - smoothstep(60.0, 130.0, dist)) * sun_vis;
+			if (ck > 0.01) {
+				vec2 cu = hit.xz + mv_sun_dir.xz * below * 0.6;
+				float c1 = texture(wave_tex, vec3(cu / 3.9 + vec2(t * 0.031, t * 0.019), 0.0)).a;
+				float c2 = texture(wave_tex, vec3(mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6)) * cu / 4.7 - vec2(t * 0.027, -t * 0.021), 0.0)).a;
+				bed *= max(vec3(1.0) + (min(c1, c2) * 2.4 + c1 * c2 * 1.6 - 0.62) * ck * vec3(0.95, 1.05, 0.95), vec3(0.15));
+			}
 		}
-		bed = w_view_light(textureLod(screen_tex, su, 0.0).rgb);
-		float tm = max(max(shallow.r, shallow.g), max(shallow.b, 1e-3));
-		bed *= mix(vec3(1.0), shallow / tm, 0.4 * smoothstep(0.0, 1.5, thick));
 		bed_k = 1.0;
 	}
-	// A plane mirror reflects the viewing ray, even when the sea mesh is lifted by
-	// the swell. A few millimetres of moving ripple keep the image in the water.
+	float a0 = max(1.0 - clear * smoothstep(0.02, 0.05, clear), foam);
+	body = mix(body, vec3(0.92, 0.97, 1.0), foam);
+	v_foam = foam;
+
+	// the rider: her own small picture, a plane mirror of the eye's ray, so she reads on moving water
 	if (rider_k > 0.001 && view.y < -0.0001) {
 		vec4 ray = rider_ray * vec4(view.x, -view.y, view.z, 0.0);
 		vec2 uv = ray.xy / max(ray.w, 0.0001) * vec2(0.5, -0.5) + 0.5;
 		if (ray.w > 0.0 && all(lessThan(abs(uv - 0.5), vec2(0.5)))) {
-			vec2 wobble = vec2(g.x, -g.y) * 0.009 + vec2(0.002, 0.007) * shimmer * offshore;
-			uv += wobble * (1.0 - 0.58 * cm + 0.65 * mv_weather.x);
-			vec4 rider = textureLod(rider_tex, uv, 0.0);
+			uv += vec2(g.x * 0.25, -g.y) * 0.05 * (1.0 + 0.65 * rain);
+			vec4 rider = textureLod(rider_tex, uv, 0.0);   // premultiplied
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-			// Undo premultiplication before decoding the translucent edge.
 			rider.rgb = w_view_light(rider.rgb / max(rider.a, 0.00392)) * rider.a;
 #endif
-			// The tile is premultiplied. Keep the white wake, bright spray and rain on top.
-			float gloss = rider_k * (0.94 - 0.10 * mv_weather.x) * (1.0 - 0.52 * foam_a - 0.18 * pmask);
-			float mask = gloss * rider.a;
-			F = mix(F, 1.0, mask);
-			X = X * (1.0 - mask) + gloss * rider.rgb * vec3(0.87, 0.94, 1.0);
+			float gloss = rider_k * (0.92 - 0.10 * rain) * (1.0 - 0.55 * foam);
+			F = mix(F, 1.0, gloss * rider.a);
+			X = X * (1.0 - gloss * rider.a) + gloss * rider.rgb * vec3(0.87, 0.94, 1.0);
 		}
 	}
-	X = min(X, vec3(60.0));
-	ALBEDO = body * (1.0 - F) * mix(1.0, a0, bed_k);   // web: (1 - F) * (a * body + (1 - a) * bed) + X
-	EMISSION = X + bed * (1.0 - a0) * (1.0 - F) * bed_k;
-	ALPHA = mix(max(1.0 - (1.0 - a0) * (1.0 - F), 0.004), 1.0, bed_k) * smoothstep(0.0, 0.1, depth);
+
+	// far water takes the light of the air above it, so the sea ends in the sky's own colour
+	float haze = max(smoothstep(500.0, 3400.0, dist), 0.72 * smoothstep(0.018, 0.0, down)) * (1.0 - fresh);
+	if (haze > 0.0) {
+		X = mix(X, w_sky(normalize(vec3(view.x, 0.012, view.z))), haze);
+		F = mix(F, 1.0, haze);
+	}
+
+	ALBEDO = body * (1.0 - F) * mix(1.0, a0, bed_k);
+	EMISSION = min(X, vec3(60.0)) + bed * (1.0 - a0) * (1.0 - F) * bed_k;
+	ALPHA = mix(max(1.0 - (1.0 - a0) * (1.0 - F), 0.004), 1.0, bed_k) * smoothstep(0.0, 0.06, below)
+		* (1.0 - smoothstep(3000.0, 4400.0, length(p - cam.xz)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 	if (debug_view > 0) {
-		vec3 dv = debug_view == 6 ? vec3(pr.x * 2.0 + 0.5, length(pr.yz) * 2.0, pr.w) : debug_view == 1 ? refl : debug_view == 2 ? sky : debug_view == 3 ? vec3(F, open, a0) : debug_view == 4 ? nw * 0.5 + 0.5 : body;
 		ALBEDO = vec3(0.0);
-		EMISSION = dv;
+		EMISSION = debug_view == 1 ? refl : debug_view == 2 ? vec3(cover, foam, thread) : debug_view == 3 ? vec3(F, open, clear)
+			: debug_view == 4 ? nw * 0.5 + 0.5 : debug_view == 5 ? body : debug_view == 6 ? vec3(pr.x * 2.0 + 0.5, length(pr.yz) * 2.0, pr.w)
+			: vec3(depth / 10.0, off / 250.0, fresh);
 		ALPHA = 1.0;
 	}
 	ALBEDO = mv_surface_out(ALBEDO);
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
+	FOG.a *= 1.0 - haze;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	mv_key_layer = mv_key_terms(FOG, EMISSION);
 	FOG = vec4(0.0);
@@ -681,7 +606,9 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float sh = ATTENUATION;
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		DIFFUSE_LIGHT += (LIGHT_COLOR * clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * (0.35 + 0.65 * sh) * 0.6 + mv_ambient(nw, sh, 1.0)) / PI;
+		float front = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+		front = mix(front * 0.6, 0.42 + 0.68 * front, v_foam);   // foam is a heap of bubbles: a low sun still lights it through
+		DIFFUSE_LIGHT += (LIGHT_COLOR * front * (0.35 + 0.65 * sh) + mv_ambient(nw, sh, 1.0) * (1.0 + 0.25 * v_foam)) / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 #endif

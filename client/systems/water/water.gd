@@ -46,6 +46,7 @@ const PRESSURE_TIER := {"low": 0, "med": 1, "high": 2, "ultra": 2}
 const FLOW_HALF := 2560.0        # the flow map's half extent (web DATA_HALF = ATLAS_HALF)
 const FLOW_N := 640              # texels per side: 8 m (web maps.js flowTexture N = DATA_HALF / 4)
 const FLOW_REACH := 36.0         # m from a river's line where its current ends
+const SHELF := "res://systems/water/shelf.png"   # the flow map before the rivers: the metres off the coast (tools/water/shelf.py)
 
 var sea_level := 0.0
 var sea: MeshInstance3D
@@ -222,7 +223,7 @@ func make_material(calm: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://render/water.gdshader")
 	m.set_shader_parameter("look_noise", load("res://render/tex/noise4.png"))
-	m.set_shader_parameter("wave_tex", load("res://render/tex/water_wave.png"))
+	m.set_shader_parameter("wave_tex", load("res://systems/water/sea_tiles.png"))
 	m.set_shader_parameter("calm", calm)
 	m.set_shader_parameter("calm_lake", _calm_lake)
 	m.set_shader_parameter("calm_moat", _calm_moat)
@@ -329,13 +330,12 @@ func remove_body(node: MeshInstance3D) -> void:
 			return
 
 
-## The rivers' current over the world square (web world/water/maps.js flowTexture): FLOW_N² texels, RG = flow velocity
-## 0.5 + v / 6 (m/s) along the nearest river line, B = river weight (1 within 12 m of the line, 0 at 34 m, faded inside
-## the lake's shore), A = speed / 3 (4 / (depth + 1.2) m/s, 0.7-2.8, depth under the line). Only texels near a river
-## line are visited.
+## The water's map over the world square, FLOW_N² texels: RG = the rivers' velocity 0.5 + v / 6 (m/s) along the nearest
+## river line (4 / (depth + 1.2) m/s, 0.7-2.8, depth under the line), B = river weight (1 within 12 m of the line, 0 at
+## 34 m, faded inside the lake's shore), A = how far the sea lies off the coast, sqrt(m / 250) (SHELF, baked by
+## tools/water/shelf.py). Only texels near a river line are visited.
 static func flow_image(sea := 0.0) -> Image:
-	var img := Image.create_empty(FLOW_N, FLOW_N, false, Image.FORMAT_RGBA8)
-	img.fill(Color8(128, 128, 0, 0))
+	var img: Image = load(SHELF).duplicate()
 	var wd = G.data("world", {}) if G else {}
 	var rivers: Array = wd.get("RIVERS", []) if wd is Dictionary else []
 	if rivers.is_empty():
@@ -383,7 +383,7 @@ static func flow_image(sea := 0.0) -> Image:
 			continue
 		var sp := clampf(4.0 / (depth + 1.2), 0.7, 2.8) * w
 		img.set_pixel(ii, j, Color8(roundi(clampf(0.5 + float(row[1]) * sp / 6.0, 0.0, 1.0) * 255.0),
-			roundi(clampf(0.5 + float(row[2]) * sp / 6.0, 0.0, 1.0) * 255.0), roundi(w * 255.0), roundi(minf(1.0, sp / 3.0) * 255.0)))
+			roundi(clampf(0.5 + float(row[2]) * sp / 6.0, 0.0, 1.0) * 255.0), roundi(w * 255.0), img.get_pixel(ii, j).a8))
 	return img
 
 
