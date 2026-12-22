@@ -853,7 +853,8 @@ var _npc_objs: Dictionary = {}
 
 func npc(id: String):
 	if not npcs.has(id) or travellers == null:
-		return null
+		var B = G.sys("byways")
+		return B.npc(id) if B else null   # the byways' people are asked for by the same door
 	if not _npc_objs.has(id):
 		var x := Npc.new()
 		x.id = id
@@ -863,7 +864,8 @@ func npc(id: String):
 
 
 func name_of(id: String):
-	return tt("name." + id) if npcs.has(id) else null
+	var B = G.sys("byways")
+	return tt("name." + id) if npcs.has(id) else (B.name_of(id) if B else null)
 
 
 func seen(id: String) -> bool:

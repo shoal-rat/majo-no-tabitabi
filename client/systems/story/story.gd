@@ -108,12 +108,13 @@ func anchor(id: String) -> Vector3:
 	return a if a != Vector3.INF else Vector3.ZERO
 
 
-func near(p: Vector3, r: float) -> bool:
+## Within r of p on the map, and no farther above or below than dy (a step reached on foot is not passed by flying over it).
+func near(p: Vector3, r: float, dy := INF) -> bool:
 	var P = G.sys("player")
 	if P == null:
 		return false
 	var q: Vector3 = P.pos
-	return Vector2(q.x - p.x, q.z - p.z).length() < r
+	return Vector2(q.x - p.x, q.z - p.z).length() < r and absf(q.y - p.y) < dy
 
 
 ## Where she stands at (x, z): the colliders under a point above the terrain (web G.world.groundAt).
@@ -690,7 +691,8 @@ func _providers() -> void:
 	ui.providers["journal"] = func():
 		var Q = G.sys("quests")
 		var out: Array = Q.journal() if Q else []
-		return layer.journal_extra() + out
+		var B = G.sys("byways")
+		return layer.journal_extra() + out + (B.journal() if B else [])
 	ui.providers["map_markers"] = func(): return _map_markers()
 	ui.providers["lore"] = func(): return _lore()
 
@@ -703,7 +705,7 @@ func _map_markers() -> Array:
 			for p in Q.targets(id):
 				if p is Vector3:
 					out.append({"x": p.x, "z": p.z, "icon": "main", "kind": "quest", "label": G.t("story.quests.%s.title" % id)})
-	for name in ["travel_notes", "wilds", "trials", "errands", "windbells"]:
+	for name in ["travel_notes", "wilds", "trials", "errands", "byways", "windbells"]:
 		var s = G.sys(name)
 		if s and s.has_method("markers"):
 			out.append_array(s.markers())
