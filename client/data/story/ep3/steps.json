@@ -9,7 +9,8 @@
           "id": "c_e3_fork",
           "kind": "reach",
           "anchor": "c_e3_forkEnd",
-          "r": 6
+          "r": 6,
+          "dy": 12
         },
         {
           "id": "c_e3_moss",

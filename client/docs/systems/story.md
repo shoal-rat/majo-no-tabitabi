@@ -336,7 +336,7 @@ weather cues and journal notes, as data, with the text in `data/locales_client.j
 
 A step: `{id, kind, anchor?, npc?, prompt?, dlg?, scene?, r?, broom?, points?, flag?, hour?, travel?, grant?}`.
 Kinds: `talk` (interact by `npc` at `anchor` → dialogue `story.dlg.client.<dlg | id>` or `scene`), `object` (interact
-at `anchor`, prompt `story.prompt.<prompt>`), `reach` (within `r` m, default 12; `broom: true` = on the broom), `visit`
+at `anchor`, prompt `story.prompt.<prompt>`), `reach` (within `r` m, default 12, and with `dy` no more than that far above or below: an arrival on foot; `broom: true` = on the broom), `visit`
 (within `r` m of each of `points`, counted), `flag` (a save flag set elsewhere); the story kit adds nine more
 (`cast_at`, `carry_to`, `tie`, `rewind`, `choose`, `lead`, `follow_trail`, `listen`, `deduce`: "Story kit" below).
 `scene`: `res://…gd` or a name under `res://systems/story/client/`, a script with `static func play(S, step, ok) -> void`. `requires`: `param:<name>`

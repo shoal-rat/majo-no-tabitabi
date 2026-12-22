@@ -229,7 +229,7 @@ static func attach_step(qid: String, st: Dictionary) -> Dictionary:
 					return false
 				if c.step.get("broom", false) and not P.on_broom:
 					return false
-				return s.near(s.anchor(str(c.step.get("anchor", ""))), float(c.step.get("r", 12.0)))
+				return s.near(s.anchor(str(c.step.get("anchor", ""))), float(c.step.get("r", 12.0)), float(c.step.get("dy", INF)))
 		"visit":
 			var pts: Array = st.get("points", [])
 			st["progress"] = func(c): return [(c.vars.get("visited", {}) as Dictionary).size() if c.vars.get("visited") is Dictionary else 0, pts.size()]
@@ -240,7 +240,7 @@ static func attach_step(qid: String, st: Dictionary) -> Dictionary:
 				if not (c.vars.get("visited") is Dictionary):
 					c.vars["visited"] = {}
 				for a in pts:
-					if not c.vars.visited.has(str(a)) and s.near(s.anchor(str(a)), float(c.step.get("r", 8.0))):
+					if not c.vars.visited.has(str(a)) and s.near(s.anchor(str(a)), float(c.step.get("r", 8.0)), float(c.step.get("dy", INF))):
 						c.vars.visited[str(a)] = 1
 						var Q = G.sys("quests")
 						if Q:

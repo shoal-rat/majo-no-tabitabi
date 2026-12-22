@@ -32,7 +32,8 @@
      "id": "c_e1_walkHome",
      "kind": "reach",
      "anchor": "c_e1_corner",
-     "r": 7
+     "r": 7,
+     "dy": 12
     },
     {
      "id": "c_e1_pinwheel",
@@ -103,7 +104,8 @@
      "id": "c_e1_forest",
      "kind": "reach",
      "anchor": "c_e1_forestEdge",
-     "r": 12
+     "r": 12,
+     "dy": 12
     },
     {
      "id": "c_e1_butterflies",
