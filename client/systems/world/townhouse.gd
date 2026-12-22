@@ -5,6 +5,7 @@ const PANE := 10
 const PAVE := 11
 const TILE := 12
 const ASHLAR := 13
+const LIMEWASH := 20               # house plaster; its phase is the eave's height
 const PLASTER := [Color("f3deb0"), Color("ffe6bc"), Color("f0be8e"), Color("f4e6cd"), Color("f3cba0"), Color("eece98")]
 const ROOFS := [Color("a94236"), Color("bc593b"), Color("ce783d"), Color("536381"), Color("8e3f4c"), Color("b04532")]
 const TRIM := [Color("196775"), Color("9e3d4a"), Color("395983"), Color("23797a"), Color("7d3445"), Color("47754d")]
@@ -67,7 +68,7 @@ func shell(style: int) -> ArrayMesh:
 	var y := rise(style)
 	var w := 5.54 - hip(style)
 	var roof: Color = ROOFS[k]
-	block(U * (h * 0.5 - 0.35), Vector3(10, h + 0.7, 9), PLASTER[k])
+	block(U * (h * 0.5 - 0.35), Vector3(10, h + 0.7, 9), PLASTER[k], Basis.IDENTITY, LIMEWASH, h)
 	block(U * 0.37, Vector3(10.16, 0.84, 9.16), BASEMENT, Basis.IDENTITY, ASHLAR)
 	block(U * (h - 0.28), Vector3(10.97, 0.38, 9.84), DARK)
 	block(U * (h - 0.06), Vector3(11.12, 0.2, 10.08), roof)
@@ -75,9 +76,10 @@ func shell(style: int) -> ArrayMesh:
 		var r := R * side
 		var f := F * side
 		var v := U * h
-		face(v + f * 5.05 - r * 5.56, v + f * 5.05 + r * 5.56, v + r * w + U * y, v - r * w + U * y, roof, TILE)
+		face(v + f * 5.05 - r * 5.56, v + f * 5.05 + r * 5.56, v + r * w + U * y, v - r * w + U * y, roof, TILE, h, h)
 		face(v + r * 5.56 + f * 5.05, v + r * 5.56 - f * 5.05, v + r * w + U * y,
-			v + r * w + U * y, PLASTER[k] if hip(style) == 0 else roof, BASE if hip(style) == 0 else TILE)
+			v + r * w + U * y, PLASTER[k] if hip(style) == 0 else roof, LIMEWASH if hip(style) == 0 else TILE,
+			h + y if hip(style) == 0 else h, h + y if hip(style) == 0 else h)
 		if hip(style) == 0:
 			_panel(v + r * 5.575 + U * 0.32, -f, 0.44, 1.14, DUSK)
 		for level in floori(h / 3):
@@ -256,7 +258,7 @@ func spire(k: int) -> ArrayMesh:
 	var roof: Color = [Color("c98133"), TEAL, Color("3c5174"), Color("984245")][k]
 	var wall := STONE if k != 3 else Color("ccac91")
 	lathe(Vector3.ZERO, PackedVector2Array([Vector2(4.78, -5), Vector2(4.7, 1.18), Vector2(4.12, 1.95),
-		Vector2(4.12, 14.46), Vector2(4.79, 15.62), Vector2(4.79, 16), Vector2(0, 16)]), wall, oct, ASHLAR)
+		Vector2(4.12, 14.46), Vector2(4.79, 15.62), Vector2(4.79, 16), Vector2(0, 16)]), wall, oct, ASHLAR, Basis.IDENTITY, -1.0)
 	for y: float in [2.36, 11.81, 15.1, 16.49]:
 		var r := 4.55 if y > 15 else 4.17
 		lathe(U * y, PackedVector2Array([Vector2(r, -0.19), Vector2(r + 0.18, -0.07),
@@ -291,7 +293,7 @@ func spire(k: int) -> ArrayMesh:
 	else:
 		line.append_array(PackedVector2Array([Vector2(2.46, 1.58), Vector2(0.45, 7.38), Vector2(0, 8.1)]))
 	var bell := mark()
-	lathe(cap, line, roof, oct, TILE)
+	lathe(cap, line, roof, oct, TILE, Basis.IDENTITY, -cap.y)
 	keep(bell)
 	for i in range(0, oct, 2):
 		var v := radial(TAU * i / oct)

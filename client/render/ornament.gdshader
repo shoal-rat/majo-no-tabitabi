@@ -7,12 +7,16 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 #include "res://render/key_light.gdshaderinc"
 
 #include "res://render/country_rock.gdshaderinc"
+#include "res://render/wall.gdshaderinc"
 uniform float local_hour = 12.0;
 varying vec3 pigment;
 varying vec3 world_pos;
 varying float stone;
 varying float lit_glass;
 varying float steel;
+varying vec3 wall_at;        // metres from the building's own foot
+varying flat vec2 wall_up;   // its eave over that foot (< 0: a round tower), its own number 0..1
+varying vec2 wall_light;     // share of the sky and of the sun, for light()
 
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -105,8 +109,10 @@ void vertex() {
 		pigment = mix(pigment, vec3(1.0, 0.54 + shift * 0.18, 0.19), light_on);
 		lit_glass = light_on * (0.57 + shift * 0.58);
 		steel = 0.72;
-	} else if (kind >= 11.0 && kind <= 13.0) {
-		stone = kind - 8.0;
+	} else if ((kind >= 11.0 && kind <= 13.0) || kind == 20.0) {
+		stone = kind == 20.0 ? 7.0 : kind - 8.0;
+		wall_at = p - MODEL_MATRIX[3].xyz;
+		wall_up = vec2(UV.y * length(MODEL_MATRIX[1].xyz), mv_hash2(floor(MODEL_MATRIX[3].xz * 0.5)));
 	} else if (kind == 9.0) {
 		stone = 2.0;
 	} else if (kind == 8.0) {
@@ -196,23 +202,33 @@ void fragment() {
 		} else if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
 	}
 	ALBEDO = pigment;
-	if (stone > 5.5) {
-		ALBEDO = rubbed_stone(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
-	} else if (stone > 2.5) {
-		// Staggered limestone courses, pavers and pantiles. Filter joints
-		// by their screen footprint before they collapse to sub-pixel lines.
+	wall_light = vec2(1.0);
+	if (stone > 6.5 || (stone > 2.5 && stone < 5.5)) {
+		// plaster, dressed stone, paving and tiles by the hand that paints every wall (render/wall.gdshaderinc)
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
-		vec2 plane = abs(n.x) > abs(n.z) ? world_pos.zy : world_pos.xy;
-		vec2 q = stone < 3.5 ? world_pos.xz * vec2(1.14, 2.0) : plane * vec2(0.82, 1.93);
-		bool roof = stone > 3.5 && stone < 4.5;
-		if (roof) q *= vec2(3.6, 1.61);
-		vec2 aa = max(vec2(0.004), fwidth(q));
-		q.x += mod(floor(q.y), 2.0) * (roof ? 0.0 : 0.5);
-		vec2 ed = abs(fract(q) - 0.5);
-		vec2 seam = smoothstep(vec2(0.474) - aa * 0.5, vec2(0.494) + aa * 0.5, ed);
-		float tint = fract(52.982 * fract(dot(floor(q), vec2(0.06711, 0.00584))));
-		float relief = roof ? 0.065 * cos(6.283 * q.x) - 0.28 * seam.y : -0.23 * max(seam.x, seam.y);
-		ALBEDO *= 1.0 + (relief + 0.14 * (tint - 0.5)) * (1.0 - smoothstep(0.22, 0.82, max(aa.x, aa.y)));
+		vec2 run = normalize(vec2(n.z, -n.x) + vec2(1e-5));
+		float px = 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		bool round_ = wall_up.x < -0.5;
+		float along = (round_ ? atan(wall_at.x, wall_at.z) * 4.2 : dot(wall_at.xz, run)) + wall_up.y * 41.0;
+		if (stone > 6.5) {
+			float bare = 0.0, age = fract(wall_up.y * 7.3);
+			ALBEDO = mv_plaster(pigment * mv_wash(int(wall_up.y * 7.99)) * 0.86, vec2(along, wall_at.y), wall_at.y, wall_up.x - wall_at.y, 6.5, mix(0.25, 1.1, age * age), px, bare);
+			wall_light = mv_wall_light(wall_at.y, wall_up.x - wall_at.y);
+		} else if (stone > 4.5) {
+			if (n.y > 0.9) {
+				ALBEDO = mv_paving(pigment, world_pos.xz, 3.0, px);
+			} else {
+				ALBEDO = mv_ashlar(pigment, vec2(along, wall_at.y), wall_at.y, texture(wall_tex, vec2(along, wall_at.y) / 5.3 + 0.41), px);
+				wall_light = mv_wall_light(wall_at.y, 99.0);
+			}
+		} else if (stone > 3.5) {
+			float high = wall_at.y - abs(wall_up.x), rise = round_ ? 7.0 : 3.7;
+			ALBEDO = mv_tiles(pigment, vec2(round_ ? along : dot(wall_at.xz, run), high / max(length(n.xz), 0.25)), clamp(high / rise, 0.0, 1.0), 9.0, wall_up.y, 1.0, smoothstep(0.62, 0.40, n.y), px);
+		} else {
+			ALBEDO = mv_paving(pigment, world_pos.xz, 3.0, px);
+		}
+	} else if (stone > 5.5) {
+		ALBEDO = rubbed_stone(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
 	} else if (stone > 1.5) {
 		float run = world_pos.x - world_pos.z;
 		float bark = 1.4 * world_pos.y + 0.71 * (world_pos.x + world_pos.z);
@@ -268,7 +284,7 @@ void light() {
 		float key = smoothstep(-0.15, 0.18, front);
 		float band = 0.09 + 0.42 * key + 0.49 * smoothstep(0.36, 0.95, front);
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
-		DIFFUSE_LIGHT += (mv_ambient_at(n, key * ATTENUATION, 0.95, world_pos, INV_VIEW_MATRIX[3].xyz) + LIGHT_COLOR * band * ATTENUATION) / PI;
+		DIFFUSE_LIGHT += (mv_ambient_at(n, key * ATTENUATION, 0.95, world_pos, INV_VIEW_MATRIX[3].xyz) * wall_light.x + LIGHT_COLOR * band * ATTENUATION * wall_light.y) / PI;
 		float hl = smoothstep(0.925, 0.993, max(0.0, dot(NORMAL, normalize(VIEW + LIGHT))));
 		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * steel * hl / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY

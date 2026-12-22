@@ -25,7 +25,7 @@ const SURFACE_RIM := {"stone": 0.045, "rock": 0.055, "plaster": 0.035, "wood": 0
 	"paper": 0.09, "cloth": 0.07, "earth": 0.035, "tile": 0.08, "paint": 0.09, "metal": 0.20}
 const LOOK_DEFAULTS := {"rim": 0.3, "spec": 0.0, "specPower": 24.0, "wrap": 0.4, "shadowTint": 1.0, "trans": 0.0, "band": 0.0}
 ## web surfaces.js SURFACES: kind -> [layer of the surface library (surfaces()), metres per tile, albedo amp, bump, fine amp]
-const SURFACES := {"paint": [0, 4.0, 0.5, 0.3, 0.0], "wood": [1, 1.6, 0.85, 0.6, 0.1], "plaster": [2, 3.2, 0.6, 0.35, 0.0],
+const SURFACES := {"paint": [0, 4.0, 0.5, 0.3, 0.0], "wood": [1, 1.6, 0.85, 0.6, 0.1], "plaster": [2, 5.3, 0.22, 0.10, 0.0],
 	"stone": [3, 2.2, 0.85, 0.7, 0.08], "rock": [4, 6.0, 0.85, 0.85, 0.1], "thatch": [5, 1.5, 0.95, 0.7, 0.08],
 	"tile": [6, 1.8, 0.8, 0.9, 0.05], "cloth": [7, 0.6, 0.35, 0.25, 0.04], "paper": [8, 1.2, 0.35, 0.15, 0.04],
 	"metal": [9, 1.4, 0.6, 0.3, 0.05], "earth": [10, 2.8, 0.7, 0.6, 0.1], "bark": [11, 1.3, 0.85, 0.85, 0.12]}
@@ -132,7 +132,7 @@ static var _manifest = null
 ## Weathering of the world's built surfaces (r17, render/toon.gdshader weather_k / ground_field): the share each surface
 ## kind takes (wall-foot grime and lost sky light, rain streaks), and the ground under them, the bake's terrain data
 ## texture, kept from terrain_material and handed to every weathered world material (also those made before it).
-const WEATHER := {"plaster": 1.0, "stone": 1.0, "paint": 0.8, "wood": 0.7, "earth": 0.6, "rock": 0.6}
+const WEATHER := {"plaster": 1.0, "stone": 1.0, "tile": 1.0, "thatch": 1.0, "paint": 0.8, "wood": 0.7, "earth": 0.6, "rock": 0.6}
 static var _ground: Texture2D
 static var _ground_rect := Vector4()
 static var _weathered: Array = []   # weakrefs of the weathered world materials, for a ground that comes later
@@ -201,7 +201,20 @@ func set_look(name: String) -> void:
 static func shader(name: String) -> Shader:
 	if not _shaders.has(name):
 		_shaders[name] = load("res://render/%s.gdshader" % name)
+		if name == "toon":
+			_wall_maps(_shaders[name])
 	return _shaders[name]
+
+
+## The brush work every painted wall shares and the settlements' eaves (render/wall.gdshaderinc, tools/look/gen-wall.py,
+## tools/world/wall_frames.py): the shader's own defaults, so no material has to carry them.
+static func _wall_maps(s: Shader) -> void:
+	wall_brush(s)
+	s.set_default_texture_parameter("frame_map", load("res://render/tex/wall_frames.png"))
+
+
+static func wall_brush(s: Shader) -> void:
+	s.set_default_texture_parameter("wall_tex", load("res://render/tex/wall.png"))
 
 
 static func noise() -> Texture2D:
@@ -1412,8 +1425,8 @@ static var _toon_double: Shader
 ## The toon look for a baked world material (systems/world material_factory; row = assets/world/materials.json row,
 ## instance parts add "instanced", "card", "map"). Toon / Lambert rows become render/toon.gdshader with the row's
 ## colour, vertex (or MultiMesh instance) colours, alpha test, emissive, map and userData.look knobs. Instanced
-## flora (foliage cards and the untyped web flora parts) get the flora look (_world_flora). Unlit (MeshBasic) and
-## custom web shaders return null: the world keeps its own for those.
+## flora (foliage cards and the untyped web flora parts) get the flora look (_world_flora). The shared glow rows are lamp
+## glass (render/glow.gdshader); other unlit rows and custom web shaders return null: the world keeps its own for those.
 static func world_material(row: Dictionary) -> Material:
 	var ty := str(row.get("type", ""))
 	var untyped := row.get("type") == null or ty == ""   # the web's custom flora materials carry no three type
@@ -1421,6 +1434,14 @@ static func world_material(row: Dictionary) -> Material:
 	# the birch bark's data map read as a colour and its trunk went yellow-green
 	if bool(row.get("instanced", false)) and (bool(row.get("card", false)) or untyped or str(row.get("name", "")) == "flora"):
 		return _world_flora(row)
+	var tags = row.get("userData")
+	if ty == "MeshBasicMaterial" and row.get("toneMapped") == false and tags is Dictionary and tags.get("shared", false) and row.get("map") == null:
+		var c: Array = row.get("colorLinear", [1.0, 1.0, 1.0])       # lamp glass; rows a story beat dims keep the world's own
+		var lamp := ShaderMaterial.new()
+		lamp.shader = shader("glow")
+		lamp.set_shader_parameter("glow", Vector3(c[0], c[1], c[2]))
+		lamp.resource_name = "look wm%d glass" % int(row.get("id", -1))
+		return lamp
 	if (ty != "MeshToonMaterial" and ty != "MeshLambertMaterial") or bool(row.get("card", false)):
 		return null
 	var m := ShaderMaterial.new()
@@ -1805,6 +1826,7 @@ static func _double_sided_toon() -> Shader:
 	if _toon_double == null:
 		_toon_double = Shader.new()
 		_toon_double.code = shader("toon").code.replace("render_mode diffuse_lambert,", "render_mode cull_disabled, diffuse_lambert,")
+		_wall_maps(_toon_double)
 	return _toon_double
 
 
