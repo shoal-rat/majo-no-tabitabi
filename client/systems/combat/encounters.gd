@@ -106,7 +106,7 @@ func calm() -> bool:
 			return true
 	if C.spar != null and C.spar.active:
 		return true
-	var dl = G.sys("dialogue")
+	var dl = S.get("dialogue") if S != null else null
 	if dl != null and dl.get("active") == true:
 		return true
 	# the eclipse crossing: the lake step of episode two, anywhere near the lake

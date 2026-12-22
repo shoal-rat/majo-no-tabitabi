@@ -110,8 +110,11 @@ func _numbers() -> void:
 	var r = CombatEncounters.Rng.new(2207)
 	var got := "%.9f %.9f %.9f" % [r.next(), r.next(), r.next()]
 	t.eq(got, "0.402506802 0.161431329 0.462854309", "mulberry32(2207) = the web's")
-	t.eq(CombatTrials.fmt_time(30.0), g.t("ui.time.zero"), "fmtTime under a minute")
-	t.eq(CombatTrials.fmt_time(185.0), g.t("ui.time.m", {"m": 3}), "fmtTime minutes")
+	# (the web wrote whole minutes: a record of 1:03 read "1 minute" and could never be told from 1:58)
+	t.eq(CombatTrials.fmt_time(30.04), "0:30.0", "a trial's time reads like a stopwatch")
+	t.eq(CombatTrials.fmt_time(185.46), "3:05.5", "with tenths")
+	t.eq(CombatTrials.fmt_time(185.96, false), "3:05", "the running clock drops them and never runs ahead")
+	t.eq(CombatTrials.fmt_time(59.97), "1:00.0", "a carry goes into the minute")
 
 
 # ---- placement -------------------------------------------------------------------------------------------------------

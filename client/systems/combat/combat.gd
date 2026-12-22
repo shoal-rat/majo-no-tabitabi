@@ -483,9 +483,6 @@ func kill(e: Foe, by := "hit", o: Dictionary = {}) -> void:
 			fx.burst("hit_sun", pos, {"scale": 1.2})
 		G.emit("enemy:killed", {"enemy": e, "type": e.type, "pos": pos, "by": by})
 		stats_kills += 1
-		var sv = G.sys("save")
-		if sv and sv.has_method("bump_stat"):
-			sv.bump_stat("kills", 1)
 		if not o.get("no_drop", false):
 			_drop(e, pos)
 		_combat_t = time
