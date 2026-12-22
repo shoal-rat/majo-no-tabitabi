@@ -7,9 +7,9 @@ extends RefCounted
 
 const DIR := "res://systems/byways/objectives/"
 const KINDS := ["talk", "search", "put", "carry", "escort", "chase", "tend", "build", "restore", "sneak", "defend", "listen",
-	"herd", "meet", "sketch", "deduce", "visit", "combo", "spin", "trail", "settle", "fight", "gust"]
+	"herd", "meet", "sketch", "deduce", "visit", "combo", "spin", "trail", "settle", "fight", "load", "cast"]
 ## Kinds that can end in failure: they need an `else` (another thing to do in their place) or their node a `fail`.
-const CAN_FAIL := ["carry", "escort", "chase", "sneak", "defend", "spin"]
+const CAN_FAIL := ["carry", "escort", "chase", "sneak", "defend", "spin", "load"]
 
 static var _scripts: Dictionary = {}
 

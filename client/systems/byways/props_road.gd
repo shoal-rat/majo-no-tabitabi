@@ -1,0 +1,225 @@
+extends "res://systems/byways/props.gd"
+## props_road — the byways' things of the road: the two landings and the footbridge at the broken bridge, bread that swims,
+## a postman's bag and box, the stones that walk, pegs and a stone that keeps warm. (props.gd: how.)
+
+const RIVER_BLUE := Color("4f7f9b")
+const POST_RED := Color("b8433e")
+const MUD := Color("7a5a48")
+
+
+# ---- 5: the bridge ---------------------------------------------------------------------------------------------------
+
+## A landing of timber: 2.6 m wide, 2.4 deep, its deck at the origin, legs down into the river (3.6 m).
+static func landing(cloth = null) -> Node3D:
+	var col: Color = cloth if cloth is Color else RIVER_BLUE
+	return node("landing_" + col.to_html(false), func(k):
+		for i in 7:
+			k.block(Vector3(-1.02 + i * 0.34, -0.045, 0), Vector3(0.31, 0.09, 2.6), k.OAK.lightened(0.05 * (i % 3)), Basis(U, 0.012 * sin(i * 3.0)), WOOD)
+		for z in [-1.08, 1.08]:
+			k.beam(Vector3(-1.2, -0.17, z), Vector3(1.2, -0.17, z), 0.15, k.OAK.darkened(0.15), WOOD)
+			for x in [-0.95, 0.95]:
+				k.beam(Vector3(x * 1.08, -7.2, z * 1.16), Vector3(x, -0.12, z), 0.17, k.OAK.darkened(0.22), WOOD)
+				k.beam(Vector3(x, -0.05, z * 1.09), Vector3(x, 0.92, z * 1.09), 0.075, k.OAK, WOOD)
+			k.beam(Vector3(-0.98, -3.4, z * 1.09), Vector3(0.98, -0.5, z * 1.05), 0.085, k.OAK.darkened(0.2), WOOD)
+			k.cord(PackedVector3Array([Vector3(-0.95, 0.80, z * 1.09), Vector3(-0.3, 0.68, z * 1.09), Vector3(0.35, 0.68, z * 1.09), Vector3(0.95, 0.80, z * 1.09)]), 0.018, k.ROPE)
+		# a strip of the bakery's own cloth on one post
+		k.face(Vector3(0.95, 0.95, 1.18), Vector3(1.38, 0.88, 1.18), Vector3(1.34, 0.60, 1.18), Vector3(0.95, 0.66, 1.18), col, k.SILK, 0.05, 0.10), 200.0)
+
+
+## The bridge that stayed: `span` metres along local z from the origin, 1.7 wide, a rope rail and lantern posts (nodes
+## "Lantern0…"). Slightly arched, as things are that two people built from both ends.
+static func footbridge(span = 9.3) -> Node3D:
+	var L := float(span)
+	var n := Node3D.new()
+	var rise := func(t: float) -> float: return 0.34 * sin(t * PI)
+	n.add_child(node("footbridge_%d" % int(L * 10.0), func(k):
+		var m := int(L / 0.29)
+		for i in m:
+			var t := (i + 0.5) / m
+			k.block(Vector3(0.012 * sin(i * 5.0), float(rise.call(t)) - 0.03, t * L), Vector3(1.72 + 0.06 * sin(i * 2.7), 0.06, 0.255), k.OAK.lightened(0.045 * (i % 4)), Basis(R, -0.34 * PI / L * cos(t * PI)), WOOD)
+		for x in [-0.66, 0.66]:
+			for i in 8:
+				var a := i / 8.0
+				var b := (i + 1) / 8.0
+				k.beam(Vector3(x, float(rise.call(a)) - 0.16, a * L), Vector3(x, float(rise.call(b)) - 0.16, b * L), 0.17, k.OAK.darkened(0.18), WOOD, 0.19)
+		for x in [-0.90, 0.90]:
+			var tops := PackedVector3Array()
+			for i in 6:
+				var t := i / 5.0
+				var y: float = rise.call(t)
+				k.beam(Vector3(x, y - 0.22, t * L), Vector3(x, y + 1.0, t * L), 0.08, k.OAK, WOOD)
+				k.bead(Vector3(x, y + 1.03, t * L), 0.065, 0.05, k.GILT, k.BRASS)
+				tops.append(Vector3(x, y + 0.93, t * L))
+			for i in 5:
+				var mid := (tops[i] + tops[i + 1]) * 0.5 - U * 0.13
+				k.cord(PackedVector3Array([tops[i], tops[i].lerp(mid, 0.55) - U * 0.02, mid, tops[i + 1].lerp(mid, 0.55) - U * 0.02, tops[i + 1]]), 0.022, k.ROPE)
+			for i in 5:
+				var c := (tops[i] + tops[i + 1]) * 0.5
+				if (i + int(x > 0.0)) % 2 == 0:
+					k.face(c + Vector3(0, -0.12, -0.20), c + Vector3(0, -0.12, 0.20), c + Vector3(0, -0.42, 0.17), c + Vector3(0, -0.40, -0.17), RIVER_BLUE if x < 0.0 else Color("d9805c"), k.SILK, 0.0, 0.10), 240.0))
+	for i in 2:
+		var l := lantern()
+		l.name = "Lantern%d" % i
+		l.position = Vector3(-0.98 if i == 0 else 0.98, float(rise.call(0.2 + 0.6 * i)) + 0.98, L * (0.2 + 0.6 * i))
+		l.scale = Vector3.ONE * 0.85
+		n.add_child(l)
+	return n
+
+
+## Bread that fell in: a loaf on the water, a little proud of itself.
+static func wet_loaf() -> Node3D:
+	return node("wet_loaf", func(k):
+		_loaf(k, Vector3(0, -0.05, 0), 1.5, 0.0, Color("b98350"))
+		k.hoop(Vector3(0, 0.0, 0), 0.34, 0.012, Color("e8f4fb"), Basis.IDENTITY, 14, k.BASE), 90.0)
+
+
+## A barrow of bread for the first crossing (origin at the wheel's foot, handles towards -z).
+static func bread_barrow() -> Node3D:
+	return node("bread_barrow", func(k):
+		k.hoop(Vector3(0, 0.27, 0.62), 0.25, 0.035, k.OAK.darkened(0.2), Basis(F, PI * 0.5), 16, WOOD)
+		for i in 6:
+			k.beam(Vector3(0, 0.27, 0.62), Vector3(0, 0.27, 0.62) + Basis(R, TAU * i / 6.0) * (U * 0.24), 0.03, k.OAK, WOOD)
+		k.beam(Vector3(-0.12, 0.27, 0.62), Vector3(0.12, 0.27, 0.62), 0.04, k.IRON)
+		for x in [-1.0, 1.0]:
+			k.beam(Vector3(x * 0.13, 0.28, 0.66), Vector3(x * 0.30, 0.60, -0.95), 0.05, k.OAK, WOOD)
+			k.beam(Vector3(x * 0.24, 0.42, -0.28), Vector3(x * 0.26, 0.0, -0.34), 0.045, k.OAK, WOOD)
+		k.block(Vector3(0, 0.45, 0.02), Vector3(0.58, 0.04, 0.92), k.OAK, Basis(R, 0.17), WOOD)
+		for x in [-1.0, 1.0]:
+			k.block(Vector3(x * 0.32, 0.58, 0.02), Vector3(0.035, 0.27, 0.95), k.OAK.lightened(0.06), Basis(F, -x * 0.24) * Basis(R, 0.17), WOOD)
+		k.block(Vector3(0, 0.52, 0.49), Vector3(0.66, 0.28, 0.035), k.OAK.lightened(0.04), Basis(R, 0.30), WOOD)
+		for i in 7:
+			_loaf(k, Vector3(((i % 3) - 1) * 0.17, 0.52 + 0.11 * int(i / 3.0) - 0.04 * (int(i / 3.0) == 2 as int), -0.22 + 0.21 * (i % 4) * 0.8), 1.0, i * 0.9, CRUST.lightened(0.06 * (i % 3)))
+		k.face(Vector3(-0.33, 0.70, -0.36), Vector3(0.33, 0.70, -0.36), Vector3(0.35, 0.56, -0.44), Vector3(-0.35, 0.56, -0.44), LINEN, k.SILK, 0.0, 0.04), 110.0)
+
+
+# ---- 6: the postman --------------------------------------------------------------------------------------------------
+
+## The bag set down: leather, a flap, a brass horn on it, letters looking out.
+static func mailbag() -> Node3D:
+	return node("mailbag", func(k):
+		k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.004, 0), Vector2(0.27, 0.0), Vector2(0.33, 0.12), Vector2(0.30, 0.34), Vector2(0.24, 0.42), Vector2(0.20, 0.40), Vector2(0.004, 0.36)]), Color("9a5b3c"), 14, k.BASE, Basis.IDENTITY.scaled(Vector3(1.1, 1.0, 0.72)))
+		k.face(Vector3(-0.26, 0.40, 0.17), Vector3(0.26, 0.40, 0.17), Vector3(0.22, 0.16, 0.26), Vector3(-0.22, 0.16, 0.26), Color("7f4630"))
+		k.bead(Vector3(0, 0.19, 0.265), 0.035, 0.03, k.GILT, k.BRASS)
+		k.cord(PackedVector3Array([Vector3(-0.28, 0.33, 0), Vector3(-0.44, 0.10, 0.10), Vector3(-0.30, 0.02, 0.30), Vector3(0.10, 0.015, 0.42), Vector3(0.36, 0.05, 0.22), Vector3(0.29, 0.32, 0)]), 0.022, Color("7f4630"))
+		for i in 4:
+			k.block(Vector3(-0.13 + i * 0.09, 0.45 + 0.02 * (i % 2), -0.02 + 0.02 * i), Vector3(0.17, 0.12, 0.012), PAPER.darkened(0.05 * (i % 2)), Basis(F, 0.25 * (i - 1.5)))
+		k.cord(PackedVector3Array([Vector3(0.20, 0.36, 0.18), Vector3(0.28, 0.30, 0.25), Vector3(0.24, 0.20, 0.29), Vector3(0.14, 0.22, 0.28)]), 0.022, k.GILT, k.BRASS, 6), 90.0)
+
+
+## The box by the west road: a red house for letters on a post, a flag that stands up while something waits ("Flag").
+static func letterbox() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(node("letterbox", func(k):
+		k.beam(Vector3(0, -0.4, 0), Vector3(0, 1.02, 0), 0.13, k.OAK, WOOD)
+		k.block(Vector3(0, 0.03, 0), Vector3(0.44, 0.16, 0.44), k.STONE.darkened(0.2), Basis(U, 0.3), ROCK)
+		k.beam(Vector3(0, 0.66, 0.05), Vector3(0, 0.98, 0.20), 0.06, k.OAK, WOOD)
+		k.block(Vector3(0, 1.26, 0), Vector3(0.52, 0.46, 0.40), POST_RED)
+		for s in [-1.0, 1.0]:
+			k.block(Vector3(0, 1.575, s * 0.125), Vector3(0.62, 0.035, 0.31), Color("3f4a5e"), Basis(R, s * 0.52), WOOD)
+			k.block(Vector3(s * 0.262, 1.26, 0), Vector3(0.012, 0.36, 0.30), POST_RED.darkened(0.16))
+		k.block(Vector3(0, 1.65, 0), Vector3(0.64, 0.04, 0.06), Color("323b4c"))
+		k.block(Vector3(0, 1.36, 0.203), Vector3(0.30, 0.045, 0.014), Color("38242b"))
+		k.block(Vector3(0, 1.395, 0.215), Vector3(0.34, 0.02, 0.03), k.GILT, Basis.IDENTITY, k.BRASS)
+		k.block(Vector3(0, 1.19, 0.204), Vector3(0.24, 0.13, 0.010), PAPER)
+		for i in 2:
+			k.block(Vector3(0, 1.215 - i * 0.045, 0.211), Vector3(0.17, 0.010, 0.003), INK)
+		k.hoop(Vector3(-0.13, 1.09, 0.215), 0.035, 0.009, k.GILT, Basis(R, PI * 0.5), 12)
+		k.ivy(Vector3(-0.05, 0.92, 0.075), 0.7, 5), 130.0))
+	var flag := node("letterbox_flag", func(k):
+		k.beam(Vector3.ZERO, Vector3(0, 0.34, 0), 0.022, k.GILT, k.BRASS)
+		k.block(Vector3(0, 0.29, 0.07), Vector3(0.014, 0.11, 0.15), Color("f2c64e")), 130.0)
+	flag.name = "Flag"
+	flag.position = Vector3(0.285, 1.22, -0.05)
+	n.add_child(flag)
+	return n
+
+
+# ---- 7: the stones ---------------------------------------------------------------------------------------------------
+
+## A slab like the others in the line. This one has feet ("Feet": mud, two eyes; hidden while anyone looks).
+static func walker() -> Node3D:
+	var n := Node3D.new()
+	var slab := node("walker_slab", func(k):
+		k.lathe(Vector3(0, 0.30, 0), PackedVector2Array([Vector2(0.004, -0.30), Vector2(0.40, -0.28), Vector2(0.46, 0.0), Vector2(0.40, 0.62), Vector2(0.27, 0.98), Vector2(0.12, 1.10), Vector2(0.004, 1.12)]), Color("8f8b96"), 9, ROCK, Basis(U, 0.4).scaled(Vector3(1.0, 1.0, 0.52)))
+		for i in 9:
+			var a := 2.4 * i
+			k.bead(Vector3(sin(a) * 0.24, 1.14 + 0.10 * cos(a * 1.7), cos(a) * 0.11), 0.10, 0.06, k.MOSS.lightened(0.08 * (i % 3)), k.GREEN, 0.03), 150.0)
+	slab.name = "Slab"
+	n.add_child(slab)
+	var feet := node("walker_feet", func(k):
+		k.lathe(Vector3(0, 0.02, 0.03), PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.50, 0.0), Vector2(0.55, 0.12), Vector2(0.47, 0.30), Vector2(0.30, 0.40), Vector2(0.004, 0.43)]), MUD, 14, k.BASE, Basis.IDENTITY.scaled(Vector3(1.0, 1.0, 0.78)))
+		for s in [-1.0, 1.0]:
+			k.bead(Vector3(s * 0.23, 0.0, 0.32), 0.17, 0.12, MUD.darkened(0.12))
+			k.bead(Vector3(s * 0.15, 0.25, 0.43), 0.055, 0.055, Color("fff2cf"), k.LAMP)
+			k.bead(Vector3(s * 0.15, 0.245, 0.475), 0.024, 0.03, Color("3a2a30")), 90.0)
+	feet.name = "Feet"
+	n.add_child(feet)
+	return n
+
+
+## The little ones under the bank: five drops of mud with eyes, round a hollow of warm moss.
+static func brood() -> Node3D:
+	return node("brood", func(k):
+		k.lathe(Vector3(0, -0.02, 0), PackedVector2Array([Vector2(0.78, 0.0), Vector2(0.70, 0.12), Vector2(0.50, 0.13), Vector2(0.38, 0.05), Vector2(0.004, 0.03)]), k.MOSS, 16, k.GREEN)
+		for i in 5:
+			var a := TAU * i / 5.0 + 0.3
+			var p := Vector3(sin(a) * 0.30, 0.05, cos(a) * 0.30)
+			var s := 0.75 + 0.22 * sin(i * 2.3)
+			k.lathe(p, PackedVector2Array([Vector2(0.004, 0), Vector2(0.115, 0.0), Vector2(0.135, 0.07), Vector2(0.09, 0.17), Vector2(0.03, 0.235), Vector2(0.004, 0.245)]), MUD.lightened(0.07 * (i % 3)), 10, k.BASE, Basis.IDENTITY.scaled(Vector3.ONE * s))
+			for e in [-1.0, 1.0]:
+				var d := Vector3(sin(a + e * 0.34), 0.0, cos(a + e * 0.34))
+				k.bead(p + d * 0.115 * s + U * 0.10 * s, 0.022, 0.024, Color("fff2cf"), k.LAMP), 60.0)
+
+
+## A white peg with a red cord, the kind surveyors believe in.
+static func peg() -> Node3D:
+	return node("peg", func(k):
+		k.beam(Vector3(0, -0.3, 0), Vector3(0, 0.78, 0), 0.055, Color("f4efe2"), WOOD)
+		k.lathe(Vector3(0, 0.78, 0), PackedVector2Array([Vector2(0.04, 0), Vector2(0.03, 0.05), Vector2(0.002, 0.075)]), POST_RED, 6)
+		k.hoop(Vector3(0, 0.62, 0), 0.036, 0.011, POST_RED, Basis.IDENTITY, 8, k.BASE)
+		k.cord(PackedVector3Array([Vector3(0.03, 0.62, 0), Vector3(0.10, 0.52, 0.02), Vector3(0.11, 0.38, 0.03)]), 0.008, POST_RED), 110.0)
+
+
+## A flat stone somebody keeps warm: a ring of small ones round it, a glow in the cracks (node "Glow").
+static func warm_stone() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(node("warm_stone", func(k):
+		k.lathe(Vector3(0, -0.05, 0), PackedVector2Array([Vector2(0.62, 0.0), Vector2(0.66, 0.16), Vector2(0.55, 0.30), Vector2(0.30, 0.36), Vector2(0.004, 0.37)]), Color("7f7480"), 10, ROCK, Basis(U, 0.3).scaled(Vector3(1.1, 1.0, 0.85)))
+		for i in 9:
+			var a := TAU * i / 9.0
+			k.block(Vector3(sin(a) * 0.95, 0.03, cos(a) * 0.80), Vector3(0.24, 0.17, 0.19), k.STONE.darkened(0.16 + 0.07 * (i % 3)), Basis(U, a * 1.7), ROCK), 110.0))
+	var g := MeshInstance3D.new()
+	g.name = "Glow"
+	g.mesh = mesh("warm_cracks", func(k):
+		for i in 5:
+			var a := TAU * i / 5.0 + 0.5
+			var pts := PackedVector3Array()
+			for j in 5:
+				var t := j / 4.0
+				var r := 0.06 + 0.52 * t
+				pts.append(Vector3(sin(a + 0.35 * sin(t * 5.0 + i)) * r * 1.08, 0.335 - 0.12 * t * t * t - 0.02 * t, cos(a + 0.35 * sin(t * 5.0 + i)) * r * 0.84))
+			k.cord(pts, 0.012, Color.WHITE, k.BASE, 4))
+	g.material_override = glow(Color("#ff8a3a"), 1.2)
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.visibility_range_end = 70.0
+	n.add_child(g)
+	return n
+
+
+## Vera's field desk: a board on three legs, the map with a weight on it, a brass eye on a stand.
+static func field_desk() -> Node3D:
+	return node("field_desk", func(k):
+		for i in 3:
+			var a := TAU * i / 3.0
+			k.beam(Vector3(sin(a) * 0.46, 0, cos(a) * 0.40), Vector3(sin(a) * 0.10, 0.86, cos(a) * 0.10), 0.04, k.OAK, WOOD)
+		k.block(Vector3(0, 0.88, 0), Vector3(0.94, 0.03, 0.66), k.OAK, Basis(R, 0.10), WOOD)
+		k.block(Vector3(0.02, 0.902, 0.0), Vector3(0.74, 0.006, 0.50), PAPER, Basis(R, 0.10) * Basis(U, 0.05))
+		for i in 7:
+			k.block(Vector3(-0.22 + 0.075 * i, 0.911 - 0.002 * i, -0.03 + 0.06 * sin(i * 2.0)), Vector3(0.035, 0.004, 0.022), Color("8d8593"), Basis(R, 0.10) * Basis(U, i * 0.6))
+		k.cord(PackedVector3Array([Vector3(-0.30, 0.925, 0.14), Vector3(-0.10, 0.918, 0.09), Vector3(0.12, 0.917, 0.12), Vector3(0.31, 0.92, 0.06)]), 0.006, POST_RED)
+		k.bead(Vector3(-0.32, 0.95, -0.17), 0.045, 0.04, k.GILT, k.BRASS)
+		k.beam(Vector3(0.95, 0, 0.15), Vector3(0.95, 1.18, 0.15), 0.035, k.OAK, WOOD)
+		for i in 3:
+			var a := TAU * i / 3.0
+			k.beam(Vector3(0.95 + sin(a) * 0.34, 0, 0.15 + cos(a) * 0.34), Vector3(0.95, 0.86, 0.15), 0.028, k.OAK, WOOD)
+		k.lathe(Vector3(0.95, 1.24, -0.10), PackedVector2Array([Vector2(0.004, 0), Vector2(0.05, 0.0), Vector2(0.05, 0.30), Vector2(0.065, 0.31), Vector2(0.065, 0.42), Vector2(0.004, 0.42)]), k.GILT, 12, k.BRASS, Basis(R, PI * 0.5 - 0.15)), 90.0)

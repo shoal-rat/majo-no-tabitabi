@@ -18,13 +18,24 @@ const LINEN := Color("f3e6cf")
 const WOOD := 9               # ornament finish: planed timber with a grain
 const ROCK := 7
 
+const FILES := ["props", "props_farm", "props_road"]
+
+static var _where: Dictionary = {}
 static var _meshes: Dictionary = {}
 static var _mat: ShaderMaterial
 
 
-## The thing named `fn` in the data (a function of this file, given `arg` when there is one).
+## The thing named `fn` in the data (a function of this file or of one that builds on it), given `arg` when there is one.
 static func make(fn: String, arg = null) -> Node3D:
-	var me: GDScript = load("res://systems/byways/props.gd")
+	if _where.is_empty():
+		for f in FILES:
+			var g: GDScript = load("res://systems/byways/%s.gd" % f)
+			for m in g.get_script_method_list():
+				_where[m.name] = g
+	var me: GDScript = _where.get(fn)
+	if me == null:
+		push_warning("[byways] no such thing: " + fn)
+		return Node3D.new()
 	return me.call(fn) if arg == null else me.call(fn, arg)
 
 

@@ -18,6 +18,7 @@ var def: Dictionary = {}
 var objs: Array = []
 var waiting := ""          # the condition the node still waits for
 var closed := false
+var things: Array = []     # craft parts that outlive a node (the timber of a bridge)
 var far := 0.0             # metres to the nearest of its places, looked up a few times a second
 var far_t := 0.0
 var _root: Node3D
@@ -270,6 +271,14 @@ func distance(p: Vector3) -> float:
 	return best
 
 
+func clear_things() -> void:
+	var C = G.sys("craft")
+	for p in things:
+		if C and is_instance_valid(p):
+			C.remove_part(p)
+	things.clear()
+
+
 func _drop(how: String) -> void:
 	for o in objs:
 		o.free_all(how)
@@ -280,6 +289,7 @@ func _drop(how: String) -> void:
 func dispose(how := "left") -> void:
 	closed = true
 	_drop(how)
+	clear_things()
 	if _root and is_instance_valid(_root):
 		_root.queue_free()
 	_root = null

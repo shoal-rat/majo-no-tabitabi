@@ -1,0 +1,63 @@
+extends "res://systems/byways/objective.gd"
+## trail — follow what something left on the ground: {path: [place, …], marks = "steps" | "glints", r = 4, lost = 26 (m
+## from the next point before the hint comes), end? (a prompt at the last one)}. Reaching a later point counts the ones
+## before it; only the next few marks are to be seen.
+
+const Trail := preload("res://systems/story/kit/trail.gd")
+var _trail
+var _pts: Array = []
+var _off := false
+
+
+func enter(_restore: bool) -> void:
+	for p in d.path:
+		var q := Places.at(p, run)
+		if q != Vector3.INF:
+			_pts.append(q)
+	if not st.has("i"):
+		st["i"] = 0
+	_trail = Trail.new(G.sys("story"))
+	holder().add_child(_trail)
+	_show()
+
+
+func _show() -> void:
+	var i := int(st.i)
+	var next := PackedVector3Array()
+	for j in range(i, mini(i + 3, _pts.size())):
+		next.append(_pts[j])
+	if next.size():
+		_trail.show_path(next, _pts[i - 1] if i > 0 else _pts[0] - (_pts[mini(1, _pts.size() - 1)] - _pts[0]).normalized() * 2.0, str(d.get("marks", "steps")))
+
+
+func tick(_dt: float, near: bool) -> int:
+	if not near:
+		return 0
+	var P = pl()
+	var r := num("r", 4.0) * slack()
+	for j in range(_pts.size() - 1, int(st.i) - 1, -1):
+		if flat_to(_pts[j]) < r and absf(P.pos.y - _pts[j].y) < 7.0:
+			B.sfx("sparkle", {"pos": _pts[j], "vol": 0.35, "pitch": 0.8 + 0.06 * j})
+			if j == _pts.size() - 1:
+				return 1
+			store("i", j + 1)
+			_show()
+			break
+	var away := flat_to(_pts[int(st.i)]) > num("lost", 26.0) and (int(st.i) == 0 or flat_to(_pts[int(st.i) - 1]) > num("lost", 26.0))
+	if away and not _off and int(st.i) > 0:
+		miss()
+	_off = away
+	return 0
+
+
+func targets() -> Array:
+	return [_pts[int(st.get("i", 0))]] if _pts.size() and int(st.get("i", 0)) == 0 else []
+
+
+func area() -> Dictionary:
+	var i := int(st.get("i", 0))
+	return {"p": _pts[i], "r": 30.0} if _pts.size() and i > 0 else {}
+
+
+func progress() -> String:
+	return count_text(int(st.get("i", 0)), _pts.size())

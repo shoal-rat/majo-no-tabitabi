@@ -4,12 +4,12 @@ extends RefCounted
 ## (how many, since when, which variant); the pieces (marks/<k>.gd) are built when she comes within 160 m and let go
 ## beyond 190. put(id, n, v) · drop(id) · piece(id, k) → the live piece, null while far away.
 ## A row with `when` is dressing instead: a giver's table, a stage of their story, there as long as the condition holds
-## (it neither comes nor goes before her eyes).
+## (it neither comes nor goes before her eyes). `more`: metres added to the 160 (mist over a whole wood).
 
 const Places := preload("res://systems/byways/places.gd")
 const Cond := preload("res://systems/byways/cond.gd")
 const DIR := "res://systems/byways/marks/"
-const KINDS := ["prop", "lamps", "mills", "cloud", "stones", "stall", "letterbox", "garden", "footbridge"]
+const KINDS := ["prop", "lamps", "mills", "cloud", "stones", "stall", "letterbox", "garden", "footbridge", "flock", "mist"]
 const NEAR := 160.0
 const FAR := 190.0
 
@@ -75,7 +75,7 @@ func update(dt: float) -> void:
 			var at := Places.at(defs[id].at)
 			if at == Vector3.INF:
 				continue
-			var d := Places.flat(at, P.pos)
+			var d := Places.flat(at, P.pos) - float(defs[id].get("more", 0.0))
 			var on := _on(id)
 			if live.has(id):
 				if d > FAR or (not on and (d > 60.0 or not B.people._watched(at))):

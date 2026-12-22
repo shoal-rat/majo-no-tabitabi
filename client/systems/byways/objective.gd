@@ -152,6 +152,13 @@ func slack() -> float:
 	return EASE if int(st.get("miss", 0)) >= EASE_AT else 1.0
 
 
+## A foe of the byways with no eyes on her walks to p (its patrol is moved there).
+static func send(e, p: Vector3) -> void:
+	e.home = p
+	e.data["wp"] = {"x": p.x, "z": p.z, "rest": false}
+	e.data["wt"] = 6.0
+
+
 func count_text(a: int, b: int) -> String:
 	return "%d / %d" % [a, b]
 
