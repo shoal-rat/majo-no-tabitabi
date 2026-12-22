@@ -20,6 +20,8 @@ global uniform vec3 mv_fog_col;      // the camera's air colour (fog / haze)
 global uniform vec4 mv_fog;          // xyz direction to the key (sun / Moon), w the air's density (1/m): systems/sky env fog
 global uniform float mv_fog_clip;    // the water mirror's clip fog height (m): systems/water/mirror.gd level - CLIP_FOG_DEPTH
 global uniform vec4 mv_paint;        // r19 clear painted air: x strength 0..1, yzw the sky's horizon colour (linear): systems/sky
+global uniform vec3 mv_zen;          // the dome's colour overhead and at the skyline (linear), what the far air fades to
+global uniform vec3 mv_hor;
 global uniform vec4 mv_cloud;        // x cover threshold, y cloud base (m), z shadow strength, w cloud shadows on (0/1)
 global uniform vec4 mv_cloud_flow;   // lower deck xz offset, upper deck xz offset (m)
 global uniform vec4 mv_cloud_pocket; // the City of Magic's dry pocket: centre xz, moisture loss, width scale (web)
@@ -60,7 +62,7 @@ bool mv_near_cut(vec3 view_pos, vec2 frag, float reach) {
 }
 
 #define MV_FILL_LIT 0.045
-#define MV_FILL_SHADE 0.155
+#define MV_FILL_SHADE 0.11
 
 float mv_lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
@@ -292,11 +294,18 @@ float mv_ao_affect(vec3 c, float dist) {
 // MIRROR_MARK). Materials that leave FOG alone keep the environment fog. mv_fog: xyz direction to the key, w fog_d.
 #define MV_FOG_SCATTER 0.08
 #define MV_AIR_THIN 260.0
-#define MV_PAINT_NEAR 600.0
-#define MV_PAINT_L 1000.0
+#define MV_PAINT_NEAR 700.0
+#define MV_PAINT_L 1700.0
 #define MV_PAINT_THIN 0.7
 const vec3 MV_FOG_DAY = vec3(0.239, 0.439, 0.663);
 #define MV_MIRROR_LAYERS 917504u
+// The colour of the far air along a view direction (its height, sin): the dome's own colour there (render/sky.gdshader
+// sky_base), a little deeper. A far ridge melts into the sky that stands behind it, never into one flat tint.
+vec3 mv_far_air(float el) {
+	float e = clamp(el, 0.0, 1.0), clr = (1.0 - mv_sky.z) * (1.0 - mv_sky.x) * (1.0 - mv_sky.y);
+	vec3 c = mix(mv_zen, mv_hor, pow(1.0 - e, mix(3.2, 4.2, clr)));
+	return c * mix(vec3(1.0), vec3(0.43, 0.88, 1.14), clr * smoothstep(0.025, 0.38, e)) * vec3(0.86, 0.90, 0.96);
+}
 vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec3 rd = mat3(inv_view) * view_pos;   // camera -> fragment, world
 	float d = length(view_pos);
@@ -307,10 +316,13 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	float fd = mv_fog.w * air_thin;
 	float base = (1.0 - exp(-fd * d)) * smoothstep(15.0, 60.0, d);
 	float aerial = (1.0 - exp(-1.2 * (1.0 - ov) * mv_fog.w * air_thin * d)) * smoothstep(50.0, 150.0, d);
-	vec3 c = mix(mv_fog_col, MV_FOG_DAY, 0.75 * ov) + mv_sun_col * pow(max(dot(rd / max(d, 1e-3), mv_fog.xyz), 0.0), 8.0) * MV_FOG_SCATTER;
-	// r19: on a clear day (mv_paint.x) the near and mid air is 0.3 as thick and takes the horizon's blue, not a grey:
-	// the valley keeps its colour and its shade stays dark; the painted distance below carries the depth
-	c = mix(c, mv_paint.yzw, 0.7 * mv_paint.x);
+	vec3 dir = rd / max(d, 1e-3);
+	vec3 scatter = mv_sun_col * pow(max(dot(dir, mv_fog.xyz), 0.0), 8.0) * MV_FOG_SCATTER;
+	vec3 far_air = mv_far_air(dir.y) + scatter;
+	vec3 c = mix(mv_fog_col, MV_FOG_DAY, 0.75 * ov) + scatter;
+	// on a clear day (mv_paint.x) the near and mid air is 0.3 as thick and takes the far air's blue, not a grey: the
+	// valley keeps its colour and its shade stays dark; the painted distance below carries the depth
+	c = mix(c, far_air, 0.7 * mv_paint.x);
 	float paint_thin = 1.0 - MV_PAINT_THIN * mv_paint.x;   // (not "thin": render/flower_head.gdshader has a uniform of that name)
 	vec4 air = vec4(c, (base + (1.0 - base) * aerial) * paint_thin);
 	bool mirror = (layers & MV_MIRROR_LAYERS) == 0u;
@@ -320,21 +332,19 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	// stands in for the web's light shafts, which never reach its mirror (round 14: the island in the sea, the far
 	// river banks were a teal haze)
 	if (mirror) air.a = (base + (1.0 - base) * aerial * 0.48) * paint_thin;
-	// r19 clear painted air: with distance the land melts into the horizon's own colour (a pale cyan by day, the dusk's
-	// lavender gold): none before 600 m, an eighth at 1 km, half at 1.5 km, 0.8 at 2 km, 0.9 by 2.5 km, from a hilltop
-	// as from the valley floor (no height thinning): the valley below stays clear and saturated, the far ridges go the
-	// horizon's pale blue, the horizon one with the sky. Over the fog: alpha 1 - (1 - a)(1 - p).
-	float paint = mv_paint.x * (1.0 - exp(-pow(max(d - MV_PAINT_NEAR, 0.0) / MV_PAINT_L, 2.2))) * (mirror ? 0.6 : 1.0);
-	// The foreground remains clear. Pale blue between the second and third planes
-	// separates forest silhouettes long before the distant painted horizon takes over.
-	float valley = 0.052 * smoothstep(16.0, 92.0, d) + 0.195 * smoothstep(85.0, 490.0, d);
+	// painted distance: the land melts into the far air, none before 700 m, a fifth at 1.5 km, 0.6 at 2.5 km, 0.9 by
+	// 4 km, from a hilltop as from the valley floor (no height thinning): the valley below stays clear and saturated, the
+	// horizon is one with the sky. Over the fog: alpha 1 - (1 - a)(1 - p).
+	float paint = 0.92 * mv_paint.x * (1.0 - exp(-pow(max(d - MV_PAINT_NEAR, 0.0) / MV_PAINT_L, 2.0))) * (mirror ? 0.6 : 1.0);
+	// Between the planes a breath of air parts the silhouettes: hardly any by day, a lavender mist in the low sun.
+	float valley = mix(0.06 * smoothstep(250.0, 900.0, d), 0.05 * smoothstep(20.0, 100.0, d) + 0.17 * smoothstep(90.0, 520.0, d), mv_sky.y);
 	valley *= mv_paint.x * (1.0 - ov) * mix(0.55, 1.0, air_thin) * (mirror ? 0.43 : 1.0);
-	vec3 mist = mix(vec3(0.098, 0.346, 0.801), vec3(0.472, 0.294, 0.65), mv_sky.y);
+	vec3 mist = mix(far_air, vec3(0.472, 0.294, 0.65), mv_sky.y);
 	float veiled = air.a + valley * (1.0 - air.a);
 	air.rgb = (air.rgb * air.a + mist * valley * (1.0 - air.a)) / max(veiled, 0.0001);
 	air.a = veiled;
 	float pa = 1.0 - (1.0 - air.a) * (1.0 - paint);
-	air = vec4((air.rgb * air.a * (1.0 - paint) + mv_paint.yzw * paint) / max(pa, 1e-4), pa);
+	air = vec4((air.rgb * air.a * (1.0 - paint) + far_air * paint) / max(pa, 1e-4), pa);
 	if (mirror)
 		return mix(air, vec4(8.0, 0.0, 8.0, 1.0), 1.0 - exp(min(0.0, (inv_view[3].y + rd.y - mv_fog_clip) * 400.0)));
 	return air;

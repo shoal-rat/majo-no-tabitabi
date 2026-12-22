@@ -609,7 +609,7 @@ func run(t) -> void:
 	t.eq(wall_m.get_shader_parameter("season_snow"), 1.0, "the baked world's toon surfaces take the winter's snow")
 	t.ok(not Look.toon(Color.WHITE).get_shader_parameter("season_snow"), "hand-built props keep their own")
 	# the air (round 10): the world's look shaders write the web's near-faded fog, the characters take the street canyon
-	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel", "flower_head", "flower_stem", "flower_petal"]:
+	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel", "flower_head", "flower_stem", "flower_petal", "crown", "wood", "water", "outline", "falls", "mist"]:
 		var code := FileAccess.get_file_as_string("res://render/%s.gdshader" % sn)
 		t.ok(code.contains("FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS)"), "%s writes the air with the near fade (mv_air)" % sn)
 	# round 13: under an overcast day sky the air is the web's hooked fog (veilhook mvFc: 75 % its day fog row, no

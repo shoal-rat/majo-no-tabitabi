@@ -176,10 +176,10 @@ vec4 atmosphere(vec3 cam, vec3 d) {
 		vec2 cirrus = vec2(ray.x + 0.55 * ray.y, ray.y - ray.x * 0.55) * vec2(0.126, 0.376);
 		cirrus += mv_cloud_flow.zw * 0.00013;
 		vec3 body = textureLod(noise4, cirrus * 0.7, 0.0).rgb;
-		float thread = textureLod(noise4, cirrus * vec2(1.1, 2.8) + body.rg * 0.085, 0.0).g;
+		float thread = textureLod(noise4, cirrus * vec2(1.3, 1.7) + body.rg * 0.25, 0.0).g;
 		float wisp = smoothstep(0.54, 0.79, body.r * 0.42 + body.g * 0.29 + thread * 0.29);
-		float air = smoothstep(0.03, 0.23, el) * (1.0 - mv_sky.z) * (1.0 - mv_sky.x);
-		col = mix(col, cloud_lit * vec3(0.94, 0.96, 1.0), wisp * air * 0.174);
+		float air = smoothstep(0.03, 0.23, el) * (1.0 - mv_sky.z) * (1.0 - mv_sky.x) * smoothstep(0.45, 0.65, body.b);
+		col = mix(col, cloud_lit * vec3(0.94, 0.96, 1.0), wisp * air * mix(0.07, 0.16, mv_sky.y));
 	}
 	float aS = ang_to(d, mv_sun_dir);
 	// the sun wheel's wide pale halo with a faint prism edge

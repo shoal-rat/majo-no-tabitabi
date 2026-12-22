@@ -163,8 +163,8 @@ void fragment() {
 		float p = clamp(sky * 0.62 + h * 0.36 + (tx.r - 0.58) * 0.42, 0.0, 1.0);
 		float turned = clamp((v_tint.r - v_tint.g * 0.85) / max(v_tint.r, 0.02) * 2.2, 0.0, 1.0) * (1.0 - blossom);   // gold and red leaves
 		float gold = smoothstep(0.42, 0.62, v_tint.g / max(v_tint.r, 0.02));   // a yellow crown deepens to amber, a red one to wine
-		vec3 cool = mix(mix(season_kind == 1 ? vec3(0.50, 0.86, 1.02) : vec3(0.46, 0.86, 1.22), mix(vec3(0.86, 0.58, 0.90), vec3(0.80, 0.64, 0.80), gold), turned), vec3(0.84, 0.80, 1.06), blossom);
-		vec3 warm = mix(mix(vec3(1.16, 1.09, 0.60), mix(vec3(1.14, 1.20, 0.86), vec3(1.08, 1.16, 0.80), gold), turned), vec3(1.05, 1.03, 0.98), blossom);
+		vec3 cool = mix(mix(season_kind == 1 ? vec3(0.50, 0.86, 1.10) : vec3(0.44, 0.84, 1.90), mix(vec3(0.86, 0.58, 0.90), vec3(0.80, 0.64, 0.80), gold), turned), vec3(0.84, 0.80, 1.06), blossom);
+		vec3 warm = mix(mix(vec3(1.14, 1.08, 0.78), mix(vec3(1.14, 1.20, 0.86), vec3(1.08, 1.16, 0.80), gold), turned), vec3(1.05, 1.03, 0.98), blossom);
 		c = mix(twig_col, v_tint, tx.g) * mix(cool, warm, smoothstep(0.16, 0.92, p));
 		c *= (0.52 + 0.80 * tx.r) * (0.93 + 0.14 * tx.b);
 	}

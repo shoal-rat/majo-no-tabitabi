@@ -242,7 +242,8 @@ void fragment() {
 				energy += windows * fog * step_len * sun_edge(uv);
 			}
 		}
-		float phase = 0.14 + 0.86 * pow(max(dot(dir, mv_sun_dir), 0.0), 2.4);
+		// toward the sun, and against the land only: over open sky a beam is a streak, but for the low sun's fans
+		float phase = (0.03 + 0.97 * pow(max(dot(dir, mv_sun_dir), 0.0), 5.0)) * (open_sky ? 0.5 * mv_sky.y : 1.0);
 		beams = shaft_col * shaft_k * min(0.85, energy * 0.014 * phase) * smoothstep(1.0, 10.0, min(st, 820.0));
 	}
 	float transmittance = 1.0 - cloud.a;

@@ -24,7 +24,8 @@ extends Node
 const SUN_INTENSITY := 3.45
 const SUN_LAYER := 1 << 16            # render layer 17: the sun (light layers follow the camera's cull mask)
 const MIRROR_LIGHT_LAYER := 1 << 15   # render layer 16: lights only the water mirror sees (never the 3D view)
-const CLEAR_CLOUD_BASE := 112.0
+const CLEAR_CLOUD_BASE := 320.0       # m: over every hill and tower; a grey day's deck comes down to GREY_CLOUD_BASE
+const GREY_CLOUD_BASE := 78.0
 ## cloud cover = .13 + .6 · span^COVER_POW over the front field. The web's 1.5 gave 30 % clear / 40 % fair cumulus /
 ## 20 % cloudy / 10 % showers; 2.1 (owner, 2026-12: about 80 % sunny or partly sunny) gives 47 / 33.5 / 12 / 7.7 %.
 ## Rain is untouched (natural_rain), so showers keep their share.
@@ -83,23 +84,23 @@ const MOON_TINT := Color8(0x8a, 0xb0, 0xff)   # cool moonlight (sRGB)
 # (walls blue-white, trees glowing). The Moon lights its clouds only; the hand-over below stays for a moonlit land.
 const MOON_INTENSITY := 0.0
 # the shade's sky fill (r17: luminous and cool by day); by night the round 15 tint, so lamp-lit rooms stay warm
-const SHADOW_TINT := Vector3(1.02, 1.16, 1.41)
+const SHADOW_TINT := Vector3(0.90, 1.04, 1.34)
 const SHADOW_TINT_NIGHT := Vector3(0.80, 0.98, 1.16)
 const BOUNCE := Vector3(0.42, 0.335, 0.27)
 
 ## web post.js GRADES (soft_* = default look) and LOOKS
 const GRADES := {
 	"neutral": {"lift": [0, 0, 0], "gain": [1, 1, 1], "sh": [1, 1, 1], "sat": 1.0, "vib": 0.0, "knee": 0.0, "contrast": 1.0, "midLift": 0.0, "vig": 0.0, "vigCol": [1, 1, 1], "hiRoll": 0.0, "pow": 1.0},
-	"sun": {"lift": [0.003, 0.006, 0.015], "gain": [1.012, 1.004, 1.0], "sh": [0.96, 0.99, 1.06], "sat": 1.295, "vib": 0.475, "knee": 0.31, "contrast": 1.065, "midLift": 0.065, "vig": 0.08, "vigCol": [0.87, 0.92, 1.0], "hiRoll": 0.19, "pow": 1.025},
+	"sun": {"lift": [0.0, 0.001, 0.005], "gain": [1.008, 1.0, 0.996], "sh": [0.95, 0.98, 1.07], "sat": 1.22, "vib": 0.42, "knee": 0.31, "contrast": 1.08, "midLift": 0.0, "vig": 0.08, "vigCol": [0.87, 0.92, 1.0], "hiRoll": 0.05, "pow": 1.17},
 	"dusk": {"lift": [0.014, 0.006, 0.028], "gain": [1.03, 0.99, 0.97], "sh": [0.99, 0.97, 1.08], "sat": 1.255, "vib": 0.47, "knee": 0.29, "contrast": 1.075, "midLift": 0.065, "vig": 0.115, "vigCol": [0.84, 0.74, 0.96], "hiRoll": 0.24, "pow": 1.02},
 	"night": {"lift": [0.0, 0.006, 0.02], "gain": [1.01, 1.0, 0.99], "sh": [0.95, 0.98, 1.08], "sat": 1.09, "vib": 0.13, "knee": 0.16, "contrast": 1.06, "midLift": 0.0, "vig": 0.22, "vigCol": [0.62, 0.68, 0.9], "hiRoll": 0.0, "pow": 1.0},
-	"soft_sun": {"lift": [0.006, 0.011, 0.021], "gain": [1.008, 1.006, 1.002], "sh": [0.96, 1.0, 1.08], "sat": 1.235, "vib": 0.45, "knee": 0.30, "contrast": 1.046, "midLift": 0.038, "vig": 0.055, "vigCol": [0.89, 0.93, 1.0], "hiRoll": 0.19, "pow": 1.057},
+	"soft_sun": {"lift": [0.0, 0.002, 0.006], "gain": [1.004, 1.0, 0.998], "sh": [0.95, 0.99, 1.08], "sat": 1.16, "vib": 0.38, "knee": 0.30, "contrast": 1.06, "midLift": 0.0, "vig": 0.055, "vigCol": [0.89, 0.93, 1.0], "hiRoll": 0.05, "pow": 1.18},
 	"soft_dusk": {"lift": [0.016, 0.009, 0.031], "gain": [1.023, 0.995, 0.979], "sh": [0.99, 0.97, 1.12], "sat": 1.217, "vib": 0.44, "knee": 0.30, "contrast": 1.048, "midLift": 0.041, "vig": 0.095, "vigCol": [0.84, 0.78, 0.95], "hiRoll": 0.27, "pow": 1.048},
 	"soft_night": {"lift": [0.015, 0.022, 0.045], "gain": [1.01, 1.006, 1.02], "sh": [0.96, 0.99, 1.09], "sat": 1.105, "vib": 0.22, "knee": 0.23, "contrast": 1.025, "midLift": 0.05, "vig": 0.15, "vigCol": [0.68, 0.76, 0.96], "hiRoll": 0.24, "pow": 1.02},
 }
 const LOOKS := {
-	"soft": {"sun": "soft_sun", "dusk": "soft_dusk", "night": "soft_night", "exp": 1.125, "ct": 1.079, "sat": 1.114, "fog": 0.56, "haze": 0.0, "blue": 0.5, "bloom": 0.9, "key": 1.13, "fill": 1.16, "shafts": 0.4, "sky": 1.0, "paint": PAINT_K},
-	"vivid": {"sun": "sun", "dusk": "dusk", "night": "night", "exp": 1.145, "ct": 1.09, "sat": 1.125, "fog": 0.49, "haze": 0.0, "blue": 0.65, "bloom": 1.0, "key": 1.16, "fill": 1.19, "shafts": 0.52, "sky": 1.0, "paint": PAINT_K},
+	"soft": {"sun": "soft_sun", "dusk": "soft_dusk", "night": "soft_night", "exp": 1.20, "ct": 1.10, "sat": 1.12, "fog": 0.56, "haze": 0.0, "blue": 0.5, "bloom": 0.9, "key": 1.13, "fill": 1.16, "shafts": 0.14, "sky": 1.0, "paint": PAINT_K},
+	"vivid": {"sun": "sun", "dusk": "dusk", "night": "night", "exp": 1.22, "ct": 1.11, "sat": 1.13, "fog": 0.49, "haze": 0.0, "blue": 0.65, "bloom": 1.0, "key": 1.16, "fill": 1.19, "shafts": 0.20, "sky": 1.0, "paint": PAINT_K},
 }
 # story weather presets (web journey-weather.js)
 const CUES := {
@@ -417,11 +418,10 @@ func apply_quality(q: Dictionary) -> void:
 	sky_mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)))
 	env.ssao_enabled = bool(q.get("ssao", false))
 	env.ssao_radius = 2.2
-	# round 13: the web's GTAO (post.js: pow 1.5) darkens the recesses of a shaded street front to about half (crown_street
-	# wall 68 -> 50 with / without it). Intensity 2 takes a third of that gap; more (power 2.5: the whole of it) turns
-	# the grey forest's trunks near black, where the web's GTAO leaves them grey
-	env.ssao_intensity = 1.45
-	env.ssao_power = 1.26
+	# the shade that gathers under eaves, in corners and at a wall's foot; more (power 2.5) turns the grey forest's trunks
+	# near black
+	env.ssao_intensity = 2.0
+	env.ssao_power = 1.5
 	# the world's look shaders say how much of the AO they take (AO_LIGHT_AFFECT, web post.js: built things all, foliage a
 	# third); Godot only reads a material's own share when the channel affect is on, and adds the light affect below to it
 	env.ssao_light_affect = 0.0
@@ -698,6 +698,18 @@ func scene_gain() -> float:
 	return 1.0 / maxf(env.tonemap_exposure, 0.001) if env else 1.0
 
 
+## The eye opens a little down in the City of Magic's streets, where hardly any sky is seen: they stay dim canyons, but
+## one can read them. 1 on the roofs and outside the walls.
+static func canyon_eye(at: Vector3) -> float:
+	var off := Vector2((at.x - CITY.x) / 235.0, (at.z - CITY.y) / 158.0).length()
+	return 1.0 + 0.24 * (1.0 - smoothstep(0.82, 1.12, off)) * (1.0 - smoothstep(46.0, 64.0, at.y))
+
+
+## How high the cloud deck hangs (m) under a sky this overcast.
+static func cloud_deck(overcast: float) -> float:
+	return lerpf(CLEAR_CLOUD_BASE, GREY_CLOUD_BASE, overcast)
+
+
 func _update(dt: float) -> void:
 	if not env:
 		return
@@ -712,7 +724,7 @@ func _update(dt: float) -> void:
 	var overcast := maxf(_rain, smoothstep(0.40, 0.90, weather["cover"]))
 	var dark := maxf(night, ecl * 0.88)
 	var shape := _cloud_field(time, weather["cover"], _rain)
-	var cloud_base := CLEAR_CLOUD_BASE - 34.0 * overcast
+	var cloud_base := cloud_deck(overcast)
 	RenderingServer.global_shader_parameter_set("mv_cloud", Vector4(shape.x, cloud_base, lerpf(0.734, 0.785, overcast) * (1.0 - ecl), 1.0 if _q.get("cloud_shadows", true) else 0.0))
 	sky_mat.set_shader_parameter("cloud_shape", shape)
 	# sun / key light
@@ -749,14 +761,16 @@ func _update(dt: float) -> void:
 	# ambient (hemisphere intensity as web sky.js)
 	# Clouds soften the direct key but open up the sky fill. Retain a warm
 	# bounce at eye level even in a north-facing street.
-	var fill := 0.812 + 0.475 * overcast
+	var fill := 0.755 + 0.532 * overcast
 	var hemi := (fill + (1.0 - fill) * dark) * (1.0 - 0.67 * dark) * (1.0 + (float(look["fill"]) - 1.0) * (1.0 - dark) * (1.0 - overcast))
 	RenderingServer.global_shader_parameter_set("mv_hemi_sky", _lin(HEMI_SKY, hemi))
 	RenderingServer.global_shader_parameter_set("mv_hemi_gnd", _lin(HEMI_GND, hemi))
 	RenderingServer.global_shader_parameter_set("mv_shadow_tint", SHADOW_TINT.lerp(Vector3(0.946, 1.111, 1.415), overcast).lerp(SHADOW_TINT_NIGHT, dark))
 	RenderingServer.global_shader_parameter_set("mv_bounce", BOUNCE)
 	RenderingServer.global_shader_parameter_set("mv_light", Vector4(hemi, 1.0, 1.0, 1.0 - overcast * 0.6))
-	var dusk := smoothstep(0.0, 0.6, warmth) * (1.0 - night)
+	# the low sun's colours: by the sun's height, not by `warmth` (a clear noon is warm too), or by a story cue that asks
+	# for evening light
+	var dusk := maxf(1.0 - smoothstep(0.10, 0.34, sun_dir.y), smoothstep(0.62, 0.90, warmth)) * (1.0 - night)
 	RenderingServer.global_shader_parameter_set("mv_sky", Vector4(night, dusk, overcast, ecl))
 	RenderingServer.global_shader_parameter_set("mv_moon", Vector4(moon_dir.x, moon_dir.y, moon_dir.z, ecl))
 	RenderingServer.global_shader_parameter_set("mv_wind", Vector4(0.86, 0.5, float(weather["wind"]), time))
@@ -795,12 +809,14 @@ func _update(dt: float) -> void:
 	zen = zen.lerp(CLEAR_ZEN, clear_k * (1.0 - high_air * 0.5))
 	var hor := _lin(SKY_HOR, 1.15).lerp(CLEAR_HOR, clear_k)
 	hor = hor.lerp(Vector3(0.425, 0.59, 0.78), overcast * 0.83 * (1.0 - high_air * 0.92))
-	hor = hor.lerp(Vector3(1.38, 0.71, 0.49), warmth * smoothstep(0.02, 0.54, 0.57 - sun_dir.y) * (1.0 - 0.74 * overcast) * 0.72)
+	hor = hor.lerp(Vector3(1.38, 0.71, 0.49), dusk * smoothstep(0.02, 0.54, 0.57 - sun_dir.y) * (1.0 - 0.74 * overcast) * 0.72)
 	var dark_sky := maxf(night, ecl * 0.96)
 	zen = zen.lerp(Vector3(0.018, 0.036, 0.068), dark_sky * 0.97)
 	hor = hor.lerp(Vector3(0.095, 0.125, 0.179).lerp(Vector3(0.31, 0.21, 0.15), ecl), dark_sky * 0.88)
 	sky_mat.set_shader_parameter("zen_col", zen)
 	sky_mat.set_shader_parameter("hor_col", hor)
+	RenderingServer.global_shader_parameter_set("mv_zen", zen)
+	RenderingServer.global_shader_parameter_set("mv_hor", hor)
 	# r19 clear painted air (render/look.gdshaderinc mv_air): the land melts into this horizon with distance, on a clear
 	# day and at dusk; a grey day keeps its own fog, the night none
 	# the haze a little more saturated and a touch darker than the dome's horizon (PAINT_SAT, PAINT_V): a clear blue
@@ -825,11 +841,11 @@ func _update(dt: float) -> void:
 	sky_mat.set_shader_parameter("flash", Vector3(_flash_col.r, _flash_col.g, _flash_col.b) * fk * 0.8)
 	post_mat.set_shader_parameter("flash", Vector3(_flash_col.r, _flash_col.g, _flash_col.b) * fk * 0.45)
 	# exposure (eye adaptation), tone curve, bloom
-	var target := (1.0 - 0.04 * sunlight * (1.0 - 0.4 * overcast)) * (1.0 + 0.09 * dark) * exposure * (1.0 - _rain * 0.035)
+	var target := (1.0 - 0.04 * sunlight * (1.0 - 0.4 * overcast)) * (1.0 + 0.09 * dark) * exposure * (1.0 - _rain * 0.035) * canyon_eye(cam.global_position if cam else Vector3.INF)
 	_exp = target if _exp < 0.0 or dt <= 0.0 else lerpf(_exp, target, 1.0 - exp(-1.8 * dt))
 	post_mat.set_shader_parameter("tone_exp", _exp * float(look["exp"]) * scene_gain())
 	post_mat.set_shader_parameter("tone_ct", float(look["ct"]))
-	env.glow_hdr_threshold = lerpf(2.05, 1.0, dark)
+	env.glow_hdr_threshold = lerpf(4.5, 1.0, dark)   # by day only the sun, glints and lamps bloom, never a cloud
 	env.glow_intensity = lerpf(0.22, 0.49, dark) * float(look["bloom"])
 	env.glow_bloom = 0.0
 	env.volumetric_fog_albedo = Color(fog.x, fog.y, fog.z).lightened(0.5)
@@ -877,6 +893,7 @@ func _update(dt: float) -> void:
 		G.emit("sky:night", is_night)
 	info["hour"] = hour()
 	info["night"] = night
+	info["dusk"] = dusk
 	info["eclipse"] = ecl
 	info["overcast"] = overcast
 	info["sunlight"] = sunlight

@@ -40,6 +40,9 @@ void fragment() {
 	dens *= clamp((VERTEX.z - vp.z) / 10.0, 0.0, 1.0);
 	ALBEDO = mix(vec3(0.53, 0.79, 0.94), vec3(0.9, 0.95, 0.99), n2);   // r21: a cool grey-blue, never paper white
 	ALPHA = clamp(dens, 0.0, 0.38);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
+#endif
 	ALBEDO = mv_surface_out(ALBEDO);
 }
 

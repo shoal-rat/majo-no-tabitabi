@@ -145,6 +145,18 @@ func run(t) -> void:
 		var grey_t: float = sky._cloud_field(sky.time, 0.8, 0.0).x
 		t.ok(clear_t > 0.75 - 0.55 * 0.25 and grey_t < 0.75 - 0.55 * 0.75, "clear days open the sky, grey ones keep their cover (%.3f / %.3f)" % [clear_t, grey_t])
 	t.ok(float(sky.LOOKS["soft"]["fog"]) < sky.GREY_FOG, "the clear day's air is thinner than the grey day's")
+	# the low sun's palette follows the sun's height: a clear noon is warm weather, never an evening
+	if float(sky.info.get("eclipse", 0.0)) < 0.01:
+		t.ok(float(sky.info.dusk) < 0.02, "clear noon: no dusk colours (%.2f)" % sky.info.dusk)
+		sky.set_hour(17.5)
+		await t.frames(3)
+		t.ok(float(sky.info.dusk) > 0.75, "half past five: the dusk palette is in (%.2f)" % sky.info.dusk)
+		sky.set_hour(12.0)
+		await t.frames(3)
+	# the deck hangs over every tower by day and comes down with the grey weather; the eye opens in the city's streets only
+	t.ok(sky.cloud_deck(0.0) > 250.0 and sky.cloud_deck(1.0) < 100.0, "the clear day's clouds ride high, a grey day's hang low")
+	t.eq(sky.canyon_eye(Vector3(0, 5, 0)), 1.0, "open country: the exposure is the sky's own")
+	t.ok(sky.canyon_eye(Vector3(sky.CITY.x, 31, sky.CITY.y)) > 1.15 and sky.canyon_eye(Vector3(sky.CITY.x, 80, sky.CITY.y)) == 1.0, "the eye opens in the city's streets, not over its roofs")
 	var wt = g.sys("water") if g.has_sys("water") else null
 	if wt and wt.get("mirror"):
 		var clip: float = sky.air_clip

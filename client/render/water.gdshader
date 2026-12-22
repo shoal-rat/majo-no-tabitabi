@@ -669,8 +669,9 @@ void fragment() {
 		ALPHA = 1.0;
 	}
 	ALBEDO = mv_surface_out(ALBEDO);
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	mv_key_layer = mv_key_terms(mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS), EMISSION);
+	mv_key_layer = mv_key_terms(FOG, EMISSION);
 	FOG = vec4(0.0);
 	EMISSION = vec3(0.0);
 #endif

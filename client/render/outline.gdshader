@@ -81,6 +81,9 @@ void fragment() {
 	}
 	ALBEDO = pow(hsl2rgb(hsl), vec3(2.2));
 	ROUGHNESS = 1.0;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
+#endif
 	ALBEDO = mv_surface_out(ALBEDO);
 }
 
