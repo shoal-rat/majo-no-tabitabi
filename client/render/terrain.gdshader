@@ -291,10 +291,12 @@ void fragment() {
 	float rock = smoothstep(0.16 - 0.05 * scr * tongue, 0.27 - 0.13 * scr * tongue, slope + (n2 - 0.5) * 0.08);
 	// A broken piece of the face is still stone on its upper surface.
 	float outcrop = 1.0 - step(0.5, v_col.b);
+	float shelf = (1.0 - outcrop) * step(v_col.b, 0.85);   // a landform's narrow ledge: turf in clumps
 	rock = max(rock, outcrop);
 	// the land's own ground (mv_meadow, shared with the blades' roots); round a chapter's season it stays the home meadow
 	float g1 = texture(ground_noise, xz / 270.0 + 0.31).g, g2 = texture(ground_noise, xz / 57.0 + 0.77).b;
 	float n3 = texture(ground_noise, xz / 9.1).r, n4 = texture(ground_noise, xz / 23.0 + 0.45).g;
+	rock = max(rock, shelf * (1.0 - smoothstep(0.55, 0.63, 0.7 * n3 + 0.3 * n4)));
 	vec2 lu = mv_land_uv(xz, g1, g2);
 	float swell = texture(mv_land, vec3(lu, 0.0)).a;
 	vec4 land_a = texture(mv_land, vec3(lu, 1.0)), land_b = texture(mv_land, vec3(lu, 2.0)), land_t = texture(mv_land, vec3(lu, 4.0));
@@ -581,7 +583,10 @@ void fragment() {
 		vec2 sB = 1.0 / vec2(9.0, 7.0), sS = 1.0 / vec2(26.0, 170.0);
 		vec4 zB = textureGrad(look_noise, q * sB, qx * sB, qy * sB);
 		vec4 zS = textureGrad(ground_noise, q * sS, qx * sS, qy * sS);
-		float zf = dot(zB, vec4(0.42, 0.28, 0.18, 0.12));   // the patches with ragged edges
+		// (where the tile of the patches would show, the zones stand in for them; from a kilometre only big shapes are left)
+		zB = mix(zB, zA, smoothstep(0.1, 0.4, aa));
+		float zf = dot(zB, vec4(0.42, 0.28, 0.18, 0.12)), afar = smoothstep(0.7, 2.2, aa);   // the patches with ragged edges
+		zA = mix(zA, vec4(0.42, 0.42, 0.5, 0.5), 0.5 * afar);
 		// (bent a little by the zones, its edges chipped by the patches)
 		MvRock fr = mv_rock(q + (zA.gb - 0.5) * vec2(1.1, 0.8) + (zB.rg - 0.5) * 0.5, qx, qy, aa, big);
 		fr.tilt *= rough;
@@ -596,13 +601,13 @@ void fragment() {
 		float led = smoothstep(0.8, 0.88, fs) * (1.0 - smoothstep(0.98, 1.0, fs)) * smoothstep(0.55, 0.75, bh) * runs;
 		float foot = (1.0 - smoothstep(0.0, 0.16, fs)) * smoothstep(0.55, 0.75, bh0) * runs;
 		// colour: light hard beds over darker soft ones, warm and cool zones, each facet a tone of its own
-		float value = 0.2 + 0.8 * smoothstep(0.2, 0.8, 0.4 * zA.r + 0.6 * mix(bed, 0.5, 1.0 - steep));
+		float value = 0.2 + 0.8 * smoothstep(0.2, 0.8, 0.4 * zA.r + 0.6 * mix(bed, 0.5, max(1.0 - steep, 0.55 * afar)));
 		// (outside the landforms in the land's own stone: layer 3)
 		vec4 lr = texture(mv_land, vec3(lu, 3.0));
 		vec3 stone_c = mix(lr.rgb * lr.rgb, mv_linear_input(rock_col), own);
-		vec3 rc = mix(stone_c * vec3(0.44, 0.48, 0.52), stone_c, value) * vec3(1.3, 1.27, 1.18);
+		vec3 rc = mix(stone_c * vec3(0.44, 0.48, 0.52), stone_c, value) * vec3(1.2, 1.13, 1.01);
 		rc *= mix(vec3(1.05, 1.0, 0.92), vec3(0.96, 0.995, 1.04), smoothstep(0.36, 0.64, zA.b));
-		float streak = smoothstep(0.6, 0.74, zS.r) * smoothstep(0.42, 0.62, zA.a) * steep * (0.16 + 0.26 * sty.x);
+		float streak = smoothstep(0.6, 0.74, zS.r) * smoothstep(0.42, 0.62, zA.a) * steep * (0.16 + 0.26 * sty.x) * (1.0 - afar);
 		rc *= tint * (1.0 + fr.tone) * (1.0 - streak) * (1.0 + 0.14 * led) * (1.0 - 0.34 * foot) * (1.0 - fr.joint * (0.5 + 0.5 * sty.z));
 		// weathered tops: what faces the sky and the landforms' crowns (v_col.g) bleach a little
 		float wtop = clamp(smoothstep(0.1, 0.42, v_wn.y) * 0.55 + (1.0 - v_col.g) * 0.8, 0.0, 1.0);
@@ -620,7 +625,7 @@ void fragment() {
 		// grass and moss on the ledges and on what lies flat, little above the tree line
 		float high = smoothstep(175.0, 235.0, v_wp.y + (zA.r - 0.5) * 50.0);
 		float green = max(led * smoothstep(0.4, 0.56, zA.b + 0.12 * sty.w), smoothstep(0.55, 0.7, v_wn.y + 0.35 * fr.tilt.y + 1.2 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));
-		green *= (1.0 - high) * (1.0 - outcrop * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus);
+		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus);
 		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * v_wn.y) * (0.7 + 0.6 * zB.r), green * (0.55 + 0.3 * smoothstep(0.44, 0.56, zf)));
 		// the sea: dark wet rock up to an uneven tide line, weed below the water line
 		float wetb = (1.0 - smoothstep(1.4, 4.4, h - 1.6 * zB.b)) * smoothstep(-1.4, -0.3, h);
@@ -656,6 +661,8 @@ void fragment() {
 			// Wind scour exposes the ribs. Snow stays in vertical gullies and
 			// runs much lower on shelves than on the steep, sun-facing fins.
 			vec4 flake = tr_face(look_noise, v_wp, wxz, aw.y, vec2(0.103, 0.026));
+			if (face_px > 0.5)   // (from afar the same at five times the size, or its tile shows)
+				flake = mix(flake, tr_face(look_noise, v_wp, wxz, aw.y, vec2(0.019, 0.0049)), smoothstep(0.5, 1.4, face_px));
 			float gust = dot(v_wn.xz, vec2(0.094,-0.084));
 			float chute = (flake.r - 0.5) * 0.49 + (g1 - 0.5) * 0.23 + (n2 - 0.5) * 0.09;
 			float crest = smoothstep(line - 4.0, line + 85.0, h);
@@ -664,7 +671,7 @@ void fragment() {
 			// Dark fractured ribs between wind-packed cornices. The highest
 			// point still carries snow on top, not down every exposed face.
 			float shelf = smoothstep(0.18,0.52,v_wn.y + chute + gust);
-			float cuts = sin(dot(xz,vec2(0.65,-0.49)) + h*0.38 + flake.r*5.2);
+			float cuts = sin(dot(xz,vec2(0.65,-0.49)) + h*0.38 + flake.r*5.2) * (1.0 - smoothstep(0.5, 1.6, face_px));   // (7 m apart: a net from afar)
 			float scour = smoothstep(-0.72,0.22,cuts+0.58*gust) * (1.0-shelf);
 			glacial *= 1.0 - 0.94*scour;
 			lie *= 1.0 - 0.72*scour;

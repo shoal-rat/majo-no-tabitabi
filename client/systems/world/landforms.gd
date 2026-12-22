@@ -264,6 +264,9 @@ func _strip(acc: Array, rings: Array, closed: bool, fg: Dictionary = {}, paint :
 		n.append((nn[k].normalized() + Vector3.UP * up).normalized() if nn[k].length_squared() > 1e-12 else Vector3.UP)
 
 
+const SHELF := Color(1.0, 1.0, 0.7, 1.0)   # v_col.b: a ledge narrower than 3 m, which holds turf only in clumps
+
+
 ## The rock's own strip between consecutive closed rings: every quad is one flat face with edges round it, and a bent
 ## quad breaks into two along the diagonal that stands out. Same winding and paint as _strip.
 func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable()) -> void:
@@ -285,6 +288,7 @@ func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable()) -
 			var a0 := na.length()
 			var b0 := nb.length()
 			var o := v.size()
+			var tone := SHELF if (na + nb).y > 0.6 * (a0 + b0) and Vector2(hi[a].x - lo[a].x, hi[a].z - lo[a].z).length() < 3.0 else Color.WHITE
 			if a0 < 1e-3 or b0 < 1e-3:   # a triangle, or nothing
 				if maxf(a0, b0) < 1e-3:
 					continue
@@ -292,21 +296,21 @@ func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable()) -
 				for k in t:
 					v.append(q[k])
 					n.append((na if a0 > b0 else nb).normalized())
-					cl.append(paint.call(q[k]) if paint.is_valid() else Color.WHITE)
+					cl.append((paint.call(q[k]) as Color) * tone if paint.is_valid() else tone)
 				idx.append_array([o, o + 1, o + 2])
 			elif na.dot(nb) > 0.955 * a0 * b0:
 				na = (na + nb).normalized()
 				for k in 4:
 					v.append(q[k])
 					n.append(na)
-					cl.append(paint.call(q[k]) if paint.is_valid() else Color.WHITE)
+					cl.append((paint.call(q[k]) as Color) * tone if paint.is_valid() else tone)
 				for k in t:
 					idx.append(o + k)
 			else:
 				for k in 6:
 					v.append(q[t[k]])
 					n.append((na if k < 3 else nb).normalized())
-					cl.append(paint.call(q[t[k]]) if paint.is_valid() else Color.WHITE)
+					cl.append((paint.call(q[t[k]]) as Color) * tone if paint.is_valid() else tone)
 					idx.append(o + k)
 			if not fg.is_empty():
 				for k in t:

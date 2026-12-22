@@ -32,7 +32,7 @@
 			"tip": "#bcb058",
 			"rock": "#787070",
 			"share": 0.34,
-			"grass": { "height": 0.55, "density": 0.9, "droop": 0.5, "dry": 0.15, "clover": 0.0, "bare": 0.08, "stones": 0.14 },
+			"grass": { "height": 0.55, "density": 0.9, "droop": 0.5, "dry": 0.15, "clover": 0.0, "bare": 0.05, "stones": 0.14 },
 			"flowers": { "a": "#a63cae", "b": "#d468b4", "cover": 0.5 },
 			"plants": { "heath": 0.55, "bracken": 0.15, "gorse": 0.1, "herbs": 0.2 },
 			"at": [
