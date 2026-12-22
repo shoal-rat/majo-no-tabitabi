@@ -29,5 +29,42 @@
   "ui.touch.guide.heal": "干粮：吃一份，恢复体力或魔力。按钮上画的就是下一份。",
   "client.shop.nextBite": "{key} 下一份就是它",
   "ui.ending.stats.way": "行程 {n} 公里",
-  "ui.ending.stats.falls": "倒下过 {n} 回"
+  "ui.ending.stats.falls": "倒下过 {n} 回",
+  "client.shop.left": "今天还剩 {n} 份",
+  "client.shop.none": "今天卖完了",
+  "client.shop.free": "不收钱",
+  "client.shop.short": "还差 {n} 颗星屑。",
+  "client.shop.betterInCity": "再好的，去城里找",
+  "client.shop.next.hp": "最大体力　{from} → {to}",
+  "client.shop.next.mana": "最大魔力　{from} → {to}",
+  "client.shop.next.broom": "扫帚快　{from}% → {to}%",
+  "client.shop.next.charm": "魔力弹更有劲　{from}% → {to}%",
+  "client.shop.news.name": "路上的消息",
+  "client.shop.news.desc": "他一天换一个地方，看见的比谁都多。付了钱，他就在你的地图上画几个圈。",
+  "client.shop.news.free": "税官吃过你的东西，这回不收钱",
+  "client.shop.city.hello": [
+    {
+      "who": "innkeeper",
+      "text": "住店，还是买东西？"
+    },
+    {
+      "who": "elaina",
+      "text": "先看看。"
+    },
+    {
+      "who": "innkeeper",
+      "text": "看不要钱，摸了就要。上面那排是给魔法使的，贵，可是好用。"
+    },
+    {
+      "who": "elaina",
+      "text": "（我把手背到了身后。）"
+    }
+  ],
+  "client.shop.city.poor": "「没钱也行，柜台边上暖和，站一会儿再走。」",
+  "client.shop.city.rain": "「外头下雨？鞋在门口蹭干净。」",
+  "client.shop.city.morning": "「面包刚出炉。晚来一步，就只剩面包边了。」",
+  "client.shop.city.late": "「厨房快熄火了，要吃的趁早说。」",
+  "client.shop.city.day0": "「今天那盘菜是我亲手做的，剩下了不退钱。」",
+  "client.shop.city.day1": "「护符跟水晶别放一个口袋，会掉色。」",
+  "client.shop.city.day2": "「楼上有人把扫帚停在窗台上了。不是你吧？」"
 }

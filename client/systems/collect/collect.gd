@@ -12,6 +12,8 @@ extends Node
 ##   next_food() -> String                      what the eat key would take now ("" = no food)
 ##   food {id, n, icon}                         the same for the HUD, kept fresh four times a second
 ##   icon_of(id) -> String                      the item's own pictogram
+##   shop (shop.gd)                             what stardust buys
+##   open_shop(id) · add_stock(id, row) · drop_stock(id, key)   for other systems (id "city" | "pedlar")
 ##   flush()                                    every live pickup straight into the purse (tests, scripted runs)
 ##   live_count() / stats()
 ## Foe drops: combat.spawn_pickup falls back to the `combat:drop` event {kind, pos, n}, which lands here.
@@ -23,6 +25,7 @@ const FOOD_CAP := 40
 const STAR_COLOR := Color("#ffc83d")
 const Art := preload("res://ui/theme/mv_art.gd")
 const PECKISH := 25.0            # the bite the HUD offers while nothing is missing: right for a light wound
+const Shop := preload("res://systems/collect/shop.gd")
 
 var ITEMS: Dictionary = {}
 var PICKUPS: Dictionary = {}
@@ -45,6 +48,8 @@ var _rq := PhysicsRayQueryParameters3D.new()
 var food := {"id": "", "n": 0, "icon": "dango"}
 var _foods: Array[String] = []
 var _food_t := 0.0
+var shop
+var pedlar
 
 
 func setup() -> void:
@@ -71,6 +76,25 @@ func setup() -> void:
 	_rq.collision_mask = 1
 	_build_pools()
 	G.on("combat:drop", _on_drop)
+	shop = Shop.new(self)
+	G.booted.connect(_open_shops, CONNECT_ONE_SHOT)
+
+
+## With every system up: the counter needs the story's places.
+func _open_shops() -> void:
+	shop.place()
+
+
+func open_shop(id: String) -> void:
+	await shop.open(id)
+
+
+func add_stock(id: String, row: Dictionary) -> String:
+	return shop.add_stock(id, row)
+
+
+func drop_stock(id: String, key: String) -> void:
+	shop.drop_stock(id, key)
 
 
 func start(_loaded := false) -> void:
