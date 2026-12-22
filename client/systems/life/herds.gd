@@ -8,6 +8,9 @@ extends RefCounted
 ## broom pass, from her landing and from every life threat near them. The whole herd takes the alarm; rabbits
 ## zig-zag; sheep bunch and trot. Shadows only while one of a species is within 75 m.
 ##
+## A flock somebody leads (the byways' fold): lead(kind, pts) -> group: these animals take no alarm and wander nowhere
+## by themselves; the leader sets each one's aim and pace every frame. let_go(group) fades them out.
+##
 ## API (G.sys("life").modules.herds): spawn_at(kind, x, z) -> group (deer | fox | rabbit | sheep), clear(), stats(),
 ## kinds {name: Kind}, groups [Group], sites {kind: [Site]}, cap_for(kind, tier), want_for(kind, tier).
 
@@ -107,6 +110,8 @@ class Agent:
 	var zig := 0.0
 	var zo := 0.0
 	var gt := 0.0                  # s until the ground under a resting animal is sampled again
+	var want := 0.0                # led: the pace its leader asks for (m/s, 0 = it grazes)
+	var away := false              # led: not here at the moment (it fades out, and in again)
 
 
 class Group:
@@ -116,6 +121,7 @@ class Group:
 	var z := 0.0
 	var agents: Array = []
 	var leaving := false
+	var led := false               # led by somebody: no alarm, no wandering, no recycling
 	var alarm := 0.0
 	var sx := 0.0
 	var sz := 0.0
@@ -256,13 +262,14 @@ func update(dt: float) -> void:
 	var threats: Array = L.threats
 	for gi in range(groups.size() - 1, -1, -1):
 		var g: Group = groups[gi]
-		_alarm(g, px, pz, threats, dt)
+		if not g.led:
+			_alarm(g, px, pz, threats, dt)
 		var cx := 0.0
 		var cz := 0.0
 		var alive := 0
-		var target := 0.0 if g.leaving else 1.0   # fade in / out by scale
 		for a: Agent in g.agents:
 			_think(a, g, dt)
+			var target := 0.0 if g.leaving or a.away else 1.0   # fade in / out by scale
 			a.s += signf(target - a.s) * minf(absf(target - a.s), dt * FADE)
 			if a.s > 0.001:
 				alive += 1
@@ -335,10 +342,25 @@ func _veer(a: Agent, g: Group, step: float) -> bool:
 	return false
 
 
+## One of a led flock: towards its aim at the pace asked for, else head down in the grass.
+func _heed(a: Agent, dt: float) -> void:
+	if a.want > 0.05:
+		a.mode = FLEE if a.want > 1.7 else WALK
+		if a.detour <= 0.0:
+			a.yaw += angle_difference(a.yaw, atan2(a.gx - a.x, a.gz - a.z)) * minf(1.0, dt * 5.0)
+	elif a.mode == FLEE or a.mode == WALK or a.t <= 0.0:
+		a.mode = EAT if rng.randf() < 0.65 else IDLE
+		a.t = rng.randf_range(3.0, 9.0)
+	a.detour -= dt
+	a.speed += (a.want - a.speed) * minf(1.0, dt * 3.5)
+
+
 func _think(a: Agent, g: Group, dt: float) -> void:
 	var K := a.kind
 	a.t -= dt
-	if g.alarm > 0.0:
+	if g.led:
+		_heed(a, dt)
+	elif g.alarm > 0.0:
 		if a.mode != FLEE:
 			a.mode = FLEE
 			a.zig = 0.0
@@ -487,7 +509,7 @@ func _manage(px: float, pz: float) -> void:
 	for g: Group in groups:
 		var dx := g.x - px
 		var dz := g.z - pz
-		if dx * dx + dz * dz > RECYCLE * RECYCLE:
+		if not g.led and dx * dx + dz * dz > RECYCLE * RECYCLE:
 			g.leaving = true
 	for k in SITE_KINDS:
 		var K: Kind = kinds.get(k)
@@ -527,6 +549,7 @@ func _spawn(k: String, site: Site) -> Group:
 	g.x = site.x
 	g.z = site.z
 	g.leaving = false
+	g.led = false
 	g.alarm = 0.0
 	for i in n:
 		_add(g, K)
@@ -567,6 +590,8 @@ func _add(g: Group, K: Kind) -> void:
 	a.zig = 0.0
 	a.zo = 0.0
 	a.gt = 0.0
+	a.want = 0.0
+	a.away = false
 	g.agents.append(a)
 
 
@@ -592,6 +617,38 @@ func spawn_at(k: String, x: float, z: float) -> Group:
 	s.z = z
 	s.k = k
 	return _spawn(k, s)
+
+
+## A flock to be led, one animal at each point, drawn before the wild ones. Null for an unknown kind.
+func lead(k: String, pts: PackedVector2Array) -> Group:
+	var K: Kind = kinds.get(k)
+	if K == null or pts.is_empty():
+		return null
+	var g: Group = _free_groups.pop_back() if _free_groups.size() > 0 else Group.new()
+	g.k = k
+	g.site = Site.new()
+	g.site.x = pts[0].x
+	g.site.z = pts[0].y
+	g.x = pts[0].x
+	g.z = pts[0].y
+	g.leaving = false
+	g.led = true
+	g.alarm = 0.0
+	for p in pts:
+		_add(g, K)
+		var a: Agent = g.agents.back()
+		a.x = p.x
+		a.z = p.y
+		a.gx = p.x
+		a.gz = p.y
+		a.y = W.height_at(p.x, p.y) if W else 0.0
+	groups.push_front(g)
+	return g
+
+
+func let_go(g: Group) -> void:
+	if g and groups.has(g):
+		g.leaving = true
 
 
 ## Every herd fades out and frees its site.
