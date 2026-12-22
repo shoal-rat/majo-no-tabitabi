@@ -1,0 +1,109 @@
+# The ground of the island: lands, regions, water, coast
+
+The baked island (assets/world, from the web build) had one kind of ground from shore to shore: bumps two metres high every
+hundred metres, two brooks as straight ditches 26 m wide, and the same thirty-degree ramp all round the coast. This is the
+relief that replaces it. It is data, made by a generator; nothing in `assets/world` changes.
+
+    node tools/map/gen-map.mjs [--preview=<dir>] [--no-relief]     landforms, relief, regions -> data/map/patch.bin,
+                                                                   landforms.json, regions.json, snow.bin  (about 25 s)
+    node tools/map/gen-lands.mjs                                   what each land is painted and planted with
+    node tools/map/gen-woods.mjs                                   where the trees stand (docs/systems/woods.md)
+    tools/map/bake.sh                                              the pause map's picture
+
+Run them in that order after any change; each reads what the one before wrote. All are deterministic.
+
+| file | what it does |
+|---|---|
+| `tools/map/gen-map.mjs` | the kept places, the round-20 landforms (map-design.md), then `relief()` and `shape()`, the outputs |
+| `tools/map/relief.mjs` | the broad relief: the ground of each land, the Long Edge, ponds, brooks, the Mirror Lake, the coast |
+| `tools/map/regions.mjs` | nine regions with a landform of their own, and the trails that climb them |
+| `systems/world/map_patch.gd` | lays the patch on the height grid and the data texture at load |
+
+## What stays where it is
+
+Every anchor, place, story point, errand, camp, chest, cairn, puzzle, wind bell, wind post, road (10 m either side) and
+every collider of a structure keeps its ground to the centimetre. Round it the ground may only change as fast as a bank
+stands: at most 0.24 d + 0.0065 d² metres at d metres from it. The distance is made uneven and blurred, or each kept
+place would stand on a round plinth. Three things do not hold the ground: flight rings (they hang in the air; `rings` in
+the generator lists them, the ground may sink under one but must not rise into it), the hilltop stars (`pk_*`, they take the
+ground's height when they are built) and the anchor `lake_lantern`, which nothing uses and which now lies in the lake.
+
+## The lands
+
+`data/map/lands.json` says whose ground a place is (twenty lands with uneven borders). `FORM` in `relief.mjs` says how each
+is built: how much of the old bumps it keeps, its long swells, how hard running water works on it, and one habit of its own.
+
+| land | ground | learned from |
+|---|---|---|
+| home | quiet meadow, low swells | |
+| heather | moor with five broad domes, each to carry a tor | Dartmoor |
+| hay | swells of 11 m, 430 m long, almost no small bumps | Biei, Furano, Val d'Orcia |
+| steppe | waves 11 m high, 250 m apart, three times as long as wide | the Palouse, Mongolia |
+| lakeside | old shorelines one above the other, a lake in the middle | |
+| alpine | the bake's own relief, steeper, with ribs and cut valleys | |
+| birch | drumlins 13 m high, all pointing one way, kettle ponds between them | Clew Bay |
+| pass | ribs of rock 11 m high | |
+| avenue | a river terrace with a 7 m step | |
+| deepwood | steep small valleys | |
+| vale | dry combes cut into chalk downs | the South Downs |
+
+Valleys are cut by a small erosion model (stream power with a threshold of drained area, creep on the ridges) on an 8 m
+grid and laid back on the 2 m grid with a cubic B-spline, so smooth ground stays smooth.
+
+- **The Long Edge**: a cuesta across the middle of the island, x about 505 to 640, z -650 to 260: a green slope 340 m long
+  that ends in a wall 36 to 60 m high over the steppe, with buttresses, gullies and a ledge; the main road goes through a
+  gap in it.
+- **Ponds**: eighteen, each in the nearest hollow with room: kettles in the birch land, tarns on the moor, a salt pan on the
+  steppe, farm ponds, dew ponds on the downs. Rows of `landforms.json` `pools` with `pond: true`, so they are water bodies.
+
+## Water
+
+- **East brook**: rises in a blue spring under a rock at (1420, 530), wanders over a flood plain up to 120 m wide with gravel
+  inside its bends, cut banks outside and wet old arms, rests in the Mirror Lake and leaves through a green valley to the
+  south coast. The plain narrows where a bridge, a ford or a house stands by the water.
+- **镜湖, the Mirror Lake** (160, 402): 470 m long, 200 m wide, to 9.5 m deep, right under the Frostwatch: from the south shore
+  the peak stands in it upside down. Meadow and gravel on the north side, a steep wooded shore on the south, a headland with
+  the old cairn, one isle at (214, 392). It lies in the sea's plane, so it needs no water body of its own and the planar
+  mirror works on it. (Lake Kawaguchi, Lake Matheson, Bled.)
+- **West brook**: from (-455, -532) through the Hollow Cedars' gorge to the sea at Cedar Cove.
+
+`regions.json` `rivers` holds the new courses as [x, z, half width].
+
+## The coast
+
+A new shoreline, 11 km long, in stretches of 200 to 500 m: cliffs with fallen boulders at their feet, beaches with a dune
+line and a shelf 95 m wide, wave-cut rock platforms with pools, green slopes. Eight coves (home, lighthouse, west, cedar,
+silver, blossom, amber, downs) and four green heads; skerries off the cliffs. Within 96 m of the map's edge the sea is deep,
+so no shelf ends in a line.
+
+## The nine regions
+
+`regions.json` `regions` lists for each its centre, radius, water levels, trails, and named spots with their height: the
+places for landmarks, small scenes and activities.
+
+| region | centre | landform | learned from |
+|---|---|---|---|
+| 烬冠 cinder_crown | (-1680, -1292) | a volcano broken open to the sea, 302 m, three wells of coloured water in benched craters, radial gullies | Kelimutu, Okama, Stromboli |
+| 空杉谷 hollow_cedars | (-820, -960) | a gorge of throats and fern rooms, two drops with a ledge, walls 40 to 75 m, a fallen cedar over the narrowest place | Yakushima, Takachiho, the Hoh |
+| 碎星冰湖 calf_water | (6, -1330) | a glacier's snout, a lagoon, a black bar torn open by the tide | Jokulsarlon, Diamond Beach |
+| 低音岸 organ_shore | (1900, -860) | basalt columns of 7 m, a stepped causeway, a round hall, a fan of columns 104 m high | Staffa, Giant's Causeway, Studlagil |
+| 染丘 painted_downs | (1640, 815) | three banded ridges with rills, a slot canyon, a hill wound like a spool | Zhangye, Painted Hills, Bryce |
+| 白梳滩 white_combs | (520, 830) | crescent dunes 15 to 28 m high with rain lagoons, seven fins in the surf | Lençóis Maranhenses |
+| 镜滩 glass_flats | (-2020, 330) | a tidal plain with creeks behind a low scarp, islets | Panjin, Uyuni, the Wadden Sea |
+| 灯芯泽 lampwick_fen | (-380, 70) | pools at 13.2 m in rows between strings of peat | string bogs of Lapland |
+| 天水阶 sky_stair | (-868, 78) | a hill of water terraces, 3.2 m a step, 76 m high | Honghe, Shiroyone Senmaida |
+
+## The patch file
+
+`data/map/patch.bin` is the difference from the baked grid (2561², 2 m) in tiles of 64 x 64 cells, zlib-compressed. First a
+head of four bytes for every tile (column, row, unit in cm, 0), then for every tile 64 x 64 little-endian int16, row = z, in
+units, each stored as its difference from left + up - up-left. `landforms.json` `patch` holds the number of tiles and bytes.
+`map_patch.gd` decodes the tiles on the worker threads (about 0.13 s for 750 tiles with the data texture) and keeps the
+deltas, so `delta_at(x, z)` is one lookup; later edits of the ground (town terraces, brooks, stone roads) go through
+`register_region` into the same tiles. Tools read the finished ground with `patchedHeights()` from `relief.mjs`.
+
+## Tests
+
+`tests/test_relief.gd` (the lake, the gorge, the Edge, the brooks, the coves, the regions, the roads), `tests/test_landforms.gd`
+(every fixed place keeps its ground), `tests/test_woods.gd` (no plant stands in water or on a cliff), `tests/test_map.gd` (the
+map's picture belongs to this patch).

@@ -1,14 +1,17 @@
 extends RefCounted
-## Round 20's height patch (docs/systems/map-design.md): the regions of data/map/patch.bin (signed 16/32-bit cm deltas, zlib) that
-## tools/map/gen-map.mjs writes from the bake, laid on the world's height grid and its data texture at load, before any
-## terrain tile, heightfield or grass reads them. Everything that stands on the baked ground keeps it (the generator
-## fades the patch to zero round every gameplay point and structure); flora inside a region is set down on the new
-## ground, or dropped where it is now rock face, under water or above the tree line.
+## The height patch (docs/systems/map-design.md, docs/systems/regions.md): data/map/patch.bin, the whole island's new
+## ground as signed deltas on the baked height grid, in tiles of 64 x 64 cells (tools/map/gen-map.mjs). It is laid on the
+## world's heights and its data texture at load, before any terrain tile, heightfield or grass reads them, on worker
+## threads. Everything that stands on the baked ground keeps it (the generator leaves the ground alone round every
+## gameplay point and structure); flora and stones are set down on the new ground, or dropped where it is now rock face,
+## under water or above the tree line.
 ##
 ##   load_data() -> bool                 reads landforms.json + patch.bin (false: no patch, the bake as it is)
 ##   apply_heights(h, n, fl)             adds the deltas to the height grid (and to the flooded patch where it overlaps)
-##   apply_data(bytes, dn)               rewrites the data texture's height channel (RGBAH texel centres) in the regions
-##   touches(key) -> bool                a 256 m chunk overlaps a region
+##   apply_data(bytes, dn, h, n)         rewrites the data texture's height channel (RGBAH texel centres) where it moved
+##   register_region(name, i0, j0, nx, nz, d, fine, keep)   a later edit of the ground (town terraces, brooks, stone roads)
+##   delta_at(x, z) -> float             how far the ground moved there (m)
+##   touches(key) -> bool                a 256 m chunk overlaps the patch
 ##   ground_block(buf, stride, W)        one instance block set down on the new ground (drops removed)
 ##   ground_cyl(c, W) -> Array           a flora trunk collider moved with its tree ([] = dropped)
 ##   lod_tiles                           Vector2i -> true: terrain tiles kept at LOD 2 or finer at any distance
@@ -21,8 +24,13 @@ const TREE_LINE := 178.0   # no tree above this on the new ground (the Frostwatc
 
 var streams := preload("res://systems/world/catchments.gd").new()
 var L: Dictionary = {}
-var regions: Array = []        # [{name, i0, j0, nx, nz, d: PackedFloat32Array (m)}]
-var _all: Array = []          # baked regions plus runtime town grading
+var regions: Array = []        # [{name, i0, j0, nx, nz, kept}] the shaped places, as the generator lists them
+const CELLS := 64              # cells of a patch tile's side (128 m)
+const TILES := 40              # tiles of the map's side
+var _slot := PackedInt32Array()   # tile -> its place in _d, or -1
+var _tile := PackedInt32Array()   # place in _d -> tile
+var _d: Array[PackedFloat32Array] = []   # the deltas (m), CELLS x CELLS, row = z
+var _raw := PackedByteArray()
 var lod_tiles: Dictionary = {}
 var snow: Image                # the Frostwatch's snow mask (R8, L.snow_mask's rect), or null
 var _keys: Dictionary = {}
@@ -39,24 +47,18 @@ func load_data() -> bool:
 		return false
 	L = v
 	var want := int(L.patch.bytes)
-	var raw := FileAccess.get_file_as_bytes(DATA + str(L.patch.file)).decompress(want, FileAccess.COMPRESSION_DEFLATE)
-	if raw.size() != want:
-		push_error("[map] patch.bin: %d bytes after inflate, want %d" % [raw.size(), want])
+	_raw = FileAccess.get_file_as_bytes(DATA + str(L.patch.file)).decompress(want, FileAccess.COMPRESSION_DEFLATE)
+	var count := int(L.patch.get("tiles", 0))
+	if _raw.size() != want or int(L.patch.get("cells", 0)) != CELLS or count * (4 + CELLS * CELLS * 2) != want:
+		push_error("[map] patch.bin: %d bytes after inflate, want %d in %d tiles" % [_raw.size(), want, count])
 		return false
-	for r: Dictionary in L.get("regions", []):
-		var nx := int(r.nx)
-		var nz := int(r.nz)
-		var off := int(r.offset)
-		var stride := int(r.get("stride", 2))
-		if stride not in [2, 4] or nx <= 0 or nz <= 0 or off < 0 or off + nx * nz * stride > raw.size():
-			push_error("[map] invalid height patch region: %s" % str(r.name))
-			return false
-		var d := PackedFloat32Array()
-		d.resize(nx * nz)
-		for k in nx * nz:
-			var cm := raw.decode_s32(off + 4 * k) if stride == 4 else raw.decode_s16(off + 2 * k)
-			d[k] = cm * 0.01
-		register_region(str(r.name), int(r.i0), int(r.j0), nx, nz, d)
+	regions = L.get("regions", [])
+	_slot.resize(TILES * TILES)
+	_slot.fill(-1)
+	for t in count:
+		_new_tile(_raw[t * 4], _raw[t * 4 + 1])
+	_each_tile(_decode)
+	_raw = PackedByteArray()
 	var sm: Dictionary = L.get("snow_mask", {})
 	if not sm.is_empty() and FileAccess.file_exists(DATA + str(sm.file)):
 		var sb := FileAccess.get_file_as_bytes(DATA + str(sm.file)).decompress(int(sm.bytes), FileAccess.COMPRESSION_DEFLATE)
@@ -67,12 +69,63 @@ func load_data() -> bool:
 	return true
 
 
-func register_region(label: String, i0: int, j0: int, nx: int, nz: int, d: PackedFloat32Array, fine := false,
+## Runs job(place in _d) for every tile, on the worker threads.
+func _each_tile(job: Callable) -> void:
+	if _d.is_empty():
+		return
+	var id := WorkerThreadPool.add_group_task(job, _d.size(), -1, true, "map patch")
+	WorkerThreadPool.wait_for_group_task_completion(id)
+
+
+func _new_tile(ti: int, tj: int) -> int:
+	var d := PackedFloat32Array()
+	d.resize(CELLS * CELLS)
+	_slot[tj * TILES + ti] = _d.size()
+	_tile.append(tj * TILES + ti)
+	_d.append(d)
+	mark_tile(ti >> 1, tj >> 1)
+	return _d.size() - 1
+
+
+func _decode(t: int) -> void:
+	var unit := _raw[t * 4 + 2] * 0.01
+	var o := _tile_count_bytes() + t * CELLS * CELLS * 2
+	var d := _d[t]
+	var up := PackedInt32Array()
+	up.resize(CELLS)
+	var k := 0
+	for b in CELLS:
+		var left := 0
+		var corner := 0
+		for a in CELLS:
+			var above := up[a]
+			left += _raw.decode_s16(o) + above - corner
+			corner = above
+			up[a] = left
+			d[k] = left * unit
+			k += 1
+			o += 2
+
+
+func _tile_count_bytes() -> int:
+	return int(L.patch.tiles) * 4
+
+
+## A later edit of the ground, already made in the height grid: d (m) over nx x nz cells from (i0, j0). fine: its tiles
+## keep their silhouettes from afar (keep_silhouette).
+func register_region(_label: String, i0: int, j0: int, nx: int, nz: int, d: PackedFloat32Array, fine := false,
 		keep_silhouette := true) -> void:
-	var row := {"name": label, "i0": i0, "j0": j0, "nx": nx, "nz": nz, "d": d}
-	_all.append(row)
-	if not fine:
-		regions.append(row)
+	for b in nz:
+		for a in nx:
+			var v := d[b * nx + a]
+			if v == 0.0:
+				continue
+			var i := i0 + a
+			var j := j0 + b
+			var s := _slot[(j >> 6) * TILES + (i >> 6)]
+			if s < 0:
+				s = _new_tile(i >> 6, j >> 6)
+			_d[s][((j & 63) << 6) | (i & 63)] += v
 	for cj in range(floori(j0 / 128.0), floori((j0 + nz - 1) / 128.0) + 1):
 		for ci in range(floori(i0 / 128.0), floori((i0 + nx - 1) / 128.0) + 1):
 			mark_tile(ci, cj)
@@ -87,31 +140,22 @@ func mark_tile(ci: int, cj: int) -> void:
 ## h: the world's height grid (n x n); fl: [patch, i0, j0, nx, nz] of the flooded lake (its heights replace the grid's
 ## in the flooded state, so the deltas go on them too).
 func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
+	_each_tile(func(t: int) -> void:
+		var d := _d[t]
+		var at := (_tile[t] / TILES) * CELLS * n + (_tile[t] % TILES) * CELLS
+		var k := 0
+		for b in CELLS:
+			for a in CELLS:
+				h[at + a] += d[k]
+				k += 1
+			at += n)
 	var fp: PackedFloat32Array = fl[0]
-	for r in regions:
-		var d: PackedFloat32Array = r.d
-		var nx: int = r.nx
-		for b in int(r.nz):
-			var row := (int(r.j0) + b) * n + int(r.i0)
-			var o := b * nx
-			for a in nx:
-				var v := d[o + a]
-				if v != 0.0:
-					h[row + a] += v
-		if fp.is_empty():
-			continue
-		var fi0: int = fl[1]
-		var fj0: int = fl[2]
-		var fnx: int = fl[3]
-		var fnz: int = fl[4]
-		for b in int(r.nz):
-			var j := int(r.j0) + b - fj0
-			if j < 0 or j >= fnz:
-				continue
-			for a in nx:
-				var i := int(r.i0) + a - fi0
-				if i >= 0 and i < fnx:
-					fp[j * fnx + i] += d[b * nx + a]
+	if not fp.is_empty():
+		var k := 0
+		for j in range(int(fl[2]), int(fl[2]) + int(fl[4])):
+			for i in range(int(fl[1]), int(fl[1]) + int(fl[3])):
+				fp[k] += _cell(i, j)
+				k += 1
 	_summit(h,n)
 	streams.build(self, h, n)
 	_skerry(h, n)
@@ -119,15 +163,17 @@ func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
 
 
 ## The data texture's height channel (r of RGBAH, texel centres at -HALF + (i + 0.5) * 2: the mean of the four grid
-## samples round it) over each region; h is the patched grid.
+## samples round it) over every tile that moved; h is the finished grid.
 func apply_data(bytes: PackedByteArray, dn: int, h: PackedFloat32Array, n: int) -> void:
 	streams.paint(bytes, dn)
 	roads.stamp(self, bytes, dn)
-	for r in _all:
-		for j in range(maxi(int(r.j0) - 1, 0), mini(int(r.j0) + int(r.nz), dn)):
-			for i in range(maxi(int(r.i0) - 1, 0), mini(int(r.i0) + int(r.nx), dn)):
+	_each_tile(func(t: int) -> void:
+		var i0 := (_tile[t] % TILES) * CELLS
+		var j0 := (_tile[t] / TILES) * CELLS
+		for j in range(maxi(j0 - 1, 0), mini(j0 + CELLS, dn)):
+			for i in range(maxi(i0 - 1, 0), mini(i0 + CELLS, dn)):
 				var k := j * n + i
-				bytes.encode_half((j * dn + i) * 8, (h[k] + h[k + 1] + h[k + n] + h[k + n + 1]) * 0.25)
+				bytes.encode_half((j * dn + i) * 8, (h[k] + h[k + 1] + h[k + n] + h[k + n + 1]) * 0.25))
 
 
 ## A lee beach, a flat landing under the beacon and a wave-cut rim. Bake this
@@ -201,25 +247,31 @@ func touches(key: String) -> bool:
 	return _keys.has(key)
 
 
-## The patch's height change at (x, z) (bilinear; 0 outside the regions; overlapping regions each hold part of it).
+func _cell(i: int, j: int) -> float:
+	if i < 0 or j < 0 or i >= TILES * CELLS or j >= TILES * CELLS:
+		return 0.0
+	var s := _slot[(j >> 6) * TILES + (i >> 6)]
+	return 0.0 if s < 0 else _d[s][((j & 63) << 6) | (i & 63)]
+
+
+## How far the patch and the later edits moved the ground at (x, z) (bilinear; 0 where nothing did).
 func delta_at(x: float, z: float) -> float:
 	var u := (x + HALF) / STEP
 	var v := (z + HALF) / STEP
-	var sum := 0.0
-	for r in _all:
-		var a := u - float(r.i0)
-		var b := v - float(r.j0)
-		if a < 0.0 or b < 0.0 or a >= float(r.nx) - 1.001 or b >= float(r.nz) - 1.001:
-			continue
-		var d: PackedFloat32Array = r.d
-		var nx: int = r.nx
-		var ia := int(a)
-		var ib := int(b)
-		var fa := a - ia
-		var fb := b - ib
-		var k := ib * nx + ia
-		sum += lerpf(lerpf(d[k], d[k + 1], fa), lerpf(d[k + nx], d[k + nx + 1], fa), fb)
-	return sum
+	var i := floori(u)
+	var j := floori(v)
+	var fa := u - i
+	var fb := v - j
+	var a := i & 63
+	var b := j & 63
+	if a < 63 and b < 63 and i >= 0 and j >= 0 and i < TILES * CELLS and j < TILES * CELLS:
+		var s := _slot[(j >> 6) * TILES + (i >> 6)]
+		if s < 0:
+			return 0.0
+		var d := _d[s]
+		var k := (b << 6) | a
+		return lerpf(lerpf(d[k], d[k + 1], fa), lerpf(d[k + 64], d[k + 65], fa), fb)
+	return lerpf(lerpf(_cell(i, j), _cell(i + 1, j), fa), lerpf(_cell(i, j + 1), _cell(i + 1, j + 1), fa), fb)
 
 
 ## Whether a plant or rock at (x, z) goes: the patch moved its ground (more than half a metre) and the new ground is

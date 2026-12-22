@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Where the trees and shrubs of the streamed world stand (docs/systems/woods.md).
-//   node tools/map/gen-woods.mjs [--lands=<json>] [--preview=<file.ppm>]
+//   node tools/map/gen-woods.mjs [--preview=<file.ppm>]
 // The bake packs the trees into sixteen ellipses and sprinkles the rest evenly over the open land, with every species
 // everywhere. This replants them land by land: woods with bays, tongues, glades and stands of one or two species,
 // groves on knolls and in hollows, single old trees, hedgerow and windbreak lines, avenues, willows by the water, pines
@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { landField, patchedHeights } from './relief.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..') + '/';
 const W = ROOT + 'assets/world/';
@@ -58,11 +59,7 @@ function distance(on) {
 }
 
 // ---- the ground ----------------------------------------------------------------------------------------------------
-const H = floats(W + rd(W + 'world.json').terrain.file), HN = 2561;
-{
-	const L = rd(ROOT + 'data/map/landforms.json'), raw = zlib.inflateSync(fs.readFileSync(ROOT + 'data/map/' + L.patch.file));
-	for (const r of L.regions) for (let b = 0; b < r.nz; b++) for (let a = 0; a < r.nx; a++) { const q = r.offset + (b * r.nx + a) * r.stride; H[(r.j0 + b) * HN + r.i0 + a] += (r.stride === 4 ? raw.readInt32LE(q) : raw.readInt16LE(q)) * 0.01; }
-}
+const H = patchedHeights((p) => fs.readFileSync(ROOT + p), zlib.inflateSync), HN = 2561;
 const at = (i) => (i + 0.5) * G - HALF, ci = (x) => clamp(Math.floor((x + HALF) / G), 0, N - 1), cell = (x, z) => ci(z) * N + ci(x);
 const tileOf = (x, z) => `${Math.floor((x + HALF) / TILE)}_${Math.floor((z + HALF) / TILE)}`;
 const Hc = new Float32Array(N * N), slope = new Float32Array(N * N), dirX = new Float32Array(N * N), dirZ = new Float32Array(N * N), way = new Float32Array(N * N), stream = new Float32Array(N * N);
@@ -75,13 +72,26 @@ const Hc = new Float32Array(N * N), slope = new Float32Array(N * N), dirX = new 
 	}
 	for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, a = (Hc[k + (i < N - 1)] - Hc[k - (i > 0)]) / (2 * G), b = (Hc[k + (j < N - 1 ? N : 0)] - Hc[k - (j > 0 ? N : 0)]) / (2 * G); slope[k] = Math.hypot(a, b); dirX[k] = a; dirZ[k] = b; }
 }
-const wide = blur(Hc, 5), hollow = wide.map((v, k) => v - Hc[k]), sea = distance((k) => Hc[k] < 0.3);   // to any water at sea level: the sea, the lake, the rivers
-const land = (k) => Hc[k] > 0.6;
+// water: everything below the sea's level (the sea, the lake, the brooks), the ponds, the regions' own lakes
+const wet = new Uint8Array(N * N), REG = rd(ROOT + 'data/map/regions.json');
+for (let k = 0; k < N * N; k++) wet[k] = Hc[k] < 0.3 ? 1 : 0;
+{
+	const pools = [...rd(ROOT + 'data/map/landforms.json').pools.filter((p) => !p.isle), ...REG.regions.flatMap((r) => [...(r.lakes || []).map((l) => ({ x: l.x, z: l.z, r: l.r + 4, level: l.y })), ...(r.level > 0 ? [{ x: r.centre[0], z: r.centre[1], r: r.r * 1.15, level: r.level }] : [])])];
+	for (const p of pools) for (let j = ci(p.z - p.r); j <= ci(p.z + p.r); j++) for (let i = ci(p.x - p.r); i <= ci(p.x + p.r); i++) if (Math.hypot(at(i) - p.x, at(j) - p.z) <= p.r && Hc[j * N + i] < p.level + 0.15) wet[j * N + i] = 1;
+}
+const mere = distance((k) => wet[k] && Hc[k] > 2);   // m to a pond
+const wide = blur(Hc, 5), hollow = wide.map((v, k) => v - Hc[k]), sea = distance((k) => wet[k]);   // m to any water
+const land = (k) => Hc[k] > 0.6 && !wet[k];
 
 // ---- the lands -----------------------------------------------------------------------------------------------------
-const LM = rd(arg('lands') || ROOT + 'data/map/lands.json'), LB = fs.readFileSync((arg('lands') || ROOT + 'data/map/lands.json').replace(/json$/, 'bin')), LN = LM.n;
+const FIELD = landField(rd(ROOT + 'data/map/lands.json')), SHARE = new Array(N * N / 4);
+const PAL = Object.fromEntries(rd(ROOT + 'data/map/lands.json').lands.map((l) => [l.id, [1, 3, 5].map((q) => parseInt(l.ground.slice(q, q + 2), 16))]));
 /** The land that owns a point; near a border either neighbour, by its share. */
-function landOf(x, z) { const k = clamp(Math.floor((z + HALF) / (2 * HALF) * LN), 0, LN - 1) * LN + clamp(Math.floor((x + HALF) / (2 * HALF) * LN), 0, LN - 1); return LM.names[rnd() * 255 < LB[2 * LN * LN + k] ? LB[k] : LB[LN * LN + k]]; }
+function landOf(x, z) {
+	const k = (ci(z) >> 1) * (N / 2) + (ci(x) >> 1), q = (SHARE[k] ??= FIELD.shares(x, z, 70)); let t = rnd();
+	for (const [id, w] of q) { t -= w; if (t <= 0) return FIELD.names[id]; }
+	return FIELD.names[q.at(-1)[0]];
+}
 
 // What grows in each land. stands: [weight, main, second, third]; edge: metres the baked woods give up (+) or gain (-);
 // groves per km2, their size in trees; one: species of single old trees and the distance between them; rows: windbreak
@@ -107,7 +117,7 @@ const LANDS = {
 	white_combs: { stands: [[1, 'stonepine', 'stonepine', 'pine3']], edge: 40, groves: 6, size: [4, 12], one: ['stonepine'], gap: 150, rows: 0, rim: ['hawthorn'] },
 	glass_flats: { stands: [[1, 'willow1', 'birch', 'birch']], edge: 40, groves: 2, size: [3, 6], one: ['willow1'], gap: 200, rows: 0, rim: ['willow1'] },
 	lampwick_fen: { stands: [[2, 'willow1', 'willow2', 'birch'], [1, 'birch', 'willow2', 'broad5']], edge: 12, groves: 16, size: [4, 14], one: ['willow2'], gap: 90, rows: 0, rim: ['willow1', 'birch'] },
-	sky_stair: { stands: [[1, 'ginkgo1', 'cherry', 'apple']], edge: 30, groves: 8, size: [4, 12], one: ['ginkgo2', 'cherry'], gap: 110, rows: 0, rim: ['apple', 'cherry'] },
+	sky_stair: { stands: [[1, 'ginkgo1', 'cherry', 'apple']], edge: 400, groves: 4, size: [3, 7], one: ['ginkgo2', 'cherry'], gap: 120, rows: 0, rim: ['apple', 'cherry'] },   // the terraces lie open
 };
 // height in metres: low and high of a grown tree among others, and of one that stands alone
 const TALL = {
@@ -206,10 +216,17 @@ const grid = new Map(), add = [];   // every standing tree by 10 m cell: [x, z, 
 const key = (a, b) => a * 4096 + b;
 function stand(x, z, r) { const k = key(Math.floor(x / 10) + 2048, Math.floor(z / 10) + 2048); (grid.get(k) ?? grid.set(k, []).get(k)).push([x, z, r]); }
 function room(x, z, r, close) { const a = Math.floor(x / 10) + 2048, b = Math.floor(z / 10) + 2048; for (let i = a - 2; i <= a + 2; i++) for (let j = b - 2; j <= b + 2; j++) for (const [u, v, q] of grid.get(key(i, j)) ?? []) if ((u - x) ** 2 + (v - z) ** 2 < Math.max(2.4, close * (r + q)) ** 2) return false; return true; }
+/** Room for a root: dry ground, and not steeper than such a plant holds on to (tests/test_woods.gd asks the same). */
+function holds(x, z, evergreen) {
+	const h = (a, b) => { const u = (a + HALF) / 2, v = (b + HALF) / 2, i = Math.min(Math.floor(u), HN - 2), j = Math.min(Math.floor(v), HN - 2), f = u - i, g = v - j, k = j * HN + i; return lerp(lerp(H[k], H[k + 1], f), lerp(H[k + HN], H[k + HN + 1], f), g); };
+	if (h(x, z) < 0.7) return false;
+	for (const e of [1, 2.5]) if (1 / Math.hypot(1, (h(x + e, z) - h(x - e, z)) / (2 * e), (h(x, z + e) - h(x, z - e)) / (2 * e)) < (evergreen ? 0.55 : 0.68)) return false;
+	return true;
+}
 const cellOK = (k, steep, near) => !(near ? tight[k] || Hc[k] < 1.0 : site(k)) && slope[k] < steep && Hc[k] < 176;
 /** Plants one tree of height h (m) unless something is in the way. close: how far crowns keep apart, 1 = they just touch. */
 function plant(x, z, sp, h, close, why, near = false) {
-	const k = cell(x, z), s = h / tall(sp), r = crown(sp) * s; if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 8 || !cellOK(k, KIT[sp].evergreen ? 1.35 : 0.8, near) || (!near && roadside(k)) || tileOf(x, z) === HOME || !room(x, z, r, close)) return false;
+	const k = cell(x, z), s = h / tall(sp), r = crown(sp) * s; if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 8 || !cellOK(k, KIT[sp].evergreen ? 1.35 : 0.8, near) || (!near && roadside(k)) || tileOf(x, z) === HOME || !holds(x, z, KIT[sp].evergreen) || !room(x, z, r, close)) return false;
 	stand(x, z, r); add.push({ x, z, sp, s, why }); return true;
 }
 for (const q of trees) if (stays(q)) stand(q.x, q.z, crown(q.id.slice(6)in KIT ? q.id.slice(6) : 'broad1') * q.s);
@@ -253,7 +270,7 @@ for (const k of shuffled([...sd.keys()].filter((q) => sd[q] > 60 && land(q) && s
 	for (let i = 0; i < n; i++) { const d = (i - n / 2) * gap; if (rnd() < 0.94 && plant(x + Math.cos(grain) * d + range(-0.4, 0.4), z + Math.sin(grain) * d + range(-0.4, 0.4), sp, grown(sp, 0.55 + 0.25 * bell() * 0.5, L), 0.8, 'row')) c++; }
 	if (c > 4) lines.push([x, z, c]);
 }
-for (const k of shuffled([...sd.keys()].filter((q) => Hc[q] > 1.0 && Hc[q] < 5.5 && sea[q] < 17 && slope[q] < 0.72 && (stream[q] < 40 || Math.hypot(at(q % N) - 120, at(Math.floor(q / N)) - 400) < 260)))) {
+for (const k of shuffled([...sd.keys()].filter((q) => land(q) && slope[q] < 0.72 && (mere[q] < 13 || (Hc[q] > 1.0 && Hc[q] < 5.5 && sea[q] < 17 && (stream[q] < 40 || Math.hypot(at(q % N) - 120, at(Math.floor(q / N)) - 400) < 260)))))) {
 	const x = at(k % N) + range(-2, 2), z = at(Math.floor(k / N)) + range(-2, 2); if (noise(x, z, 62, 44) < 0.15) continue; const L = LANDS[landOf(x, z)], cold = L === LANDS.alpine || L === LANDS.pass, sp = cold ? (rnd() < 0.6 ? 'birch' : 'pine1') : rnd() < 0.72 ? (rnd() < 0.5 ? 'willow1' : 'willow2') : 'birch';
 	plant(x, z, sp, grown(sp, range(0, 1), L), 0.78, 'water');
 }
@@ -299,7 +316,7 @@ for (const k of shuffled([...sd.keys()].filter((q) => sd[q] > 22 && land(q) && s
 const shrubs = [];
 {
 	const near = new Map(), sk = (x, z) => key(Math.floor(x / 4) + 1024, Math.floor(z / 4) + 1024), free = (x, z, r) => { for (const u of [-4, 0, 4]) for (const v of [-4, 0, 4]) for (const q of near.get(sk(x + u, z + v)) ?? []) if (Math.hypot(q[0] - x, q[1] - z) < r) return false; return true; };
-	const bush = (x, z, s) => { const k = cell(x, z); if (shrubs.length >= 9800 || !cellOK(k, 0.7) || roadside(k) || tileOf(x, z) === HOME || !free(x, z, 1.5) || !room(x, z, 0.4, 0)) return; const c = sk(x, z); (near.get(c) ?? near.set(c, []).get(c)).push([x, z]); shrubs.push({ x, z, sp: BUSH[noise(x, z, 60, 51) > 0.5 ? 2 : noise(x, z, 34, 52) > 0 ? 0 : 1].slice(6), s }); };
+	const bush = (x, z, s) => { const k = cell(x, z); if (shrubs.length >= 9800 || !cellOK(k, 0.7) || roadside(k) || tileOf(x, z) === HOME || !holds(x, z, false) || !free(x, z, 1.5) || !room(x, z, 0.4, 0)) return; const c = sk(x, z); (near.get(c) ?? near.set(c, []).get(c)).push([x, z]); shrubs.push({ x, z, sp: BUSH[noise(x, z, 60, 51) > 0.5 ? 2 : noise(x, z, 34, 52) > 0 ? 0 : 1].slice(6), s }); };
 	for (const q of baked) if (!q.tree && stays(q)) { const c = sk(q.x, q.z); (near.get(c) ?? near.set(c, []).get(c)).push([q.x, q.z]); }
 	for (const g of groves) for (let i = 0, n = Math.round(range(1, 6)), t = rnd() * 6.3; i < n; i++) { const r = Math.sqrt(g[2]) * range(2.2, 3.6); bush(g[0] + Math.cos(t + i * 0.35) * r, g[1] + Math.sin(t + i * 0.35) * r, range(1.1, 2.0)); }
 	for (const q of lone) if (rnd() < 0.6) for (let i = 0, n = Math.round(range(2, 5)), t = rnd() * 6.3; i < n; i++) bush(q[0] + Math.cos(t + i * 0.5) * range(2.5, 6), q[1] + Math.sin(t + i * 0.5) * range(2.5, 6), range(1, 1.7));
@@ -334,7 +351,7 @@ console.log(`woods ${area(isWood)} -> ${area((k) => sd[k] < 0)} ha; glades ${gla
 console.log(`woods.bin ${(fs.statSync(OUT + 'woods.bin').size / 1024).toFixed(0)} kB, woods.json ${(fs.statSync(OUT + 'woods.json').size / 1024).toFixed(0)} kB`);
 if (arg('preview')) {
 	const S = 2, M = 2 * HALF / S, im = Buffer.alloc(M * M * 3), col = { pine: [22, 66, 62], birch: [170, 196, 84], ginkgo: [236, 176, 32], maple: [206, 84, 30], cherry: [244, 170, 190], hawthorn: [230, 220, 214], apple: [150, 190, 80], willow: [150, 176, 92], poplar: [96, 140, 58], stonepine: [44, 96, 62], beech: [66, 120, 44], oak: [44, 88, 34], broad: [70, 128, 48] };
-	for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const k = (j >> 1) * N + (i >> 1), lk = clamp(Math.floor(j / M * LN), 0, LN - 1) * LN + clamp(Math.floor(i / M * LN), 0, LN - 1), p = LM.pal?.[LM.names[LB[lk]]]?.[0] ?? [150, 180, 100], sh = clamp(0.86 - (dirX[k] + dirZ[k]) * 0.5, 0.4, 1.2) * (1 - 0.35 * floor[k] / 255), c = Hc[k] > 0.3 ? p.map((v) => v * sh) : [104, 150, 188]; if (way[k] < 2.4 && Hc[k] > 0.3) { c[0] = 222; c[1] = 190; c[2] = 140; } for (let q = 0; q < 3; q++) im[(j * M + i) * 3 + q] = clamp(c[q], 0, 255); }
+	for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const k = (j >> 1) * N + (i >> 1), p = PAL[landOf(at(i >> 1), at(j >> 1))], sh = clamp(0.86 - (dirX[k] + dirZ[k]) * 0.5, 0.4, 1.2) * (1 - 0.35 * floor[k] / 255), c = Hc[k] > 0.3 ? p.map((v) => v * sh) : [104, 150, 188]; if (way[k] < 2.4 && Hc[k] > 0.3) { c[0] = 222; c[1] = 190; c[2] = 140; } for (let q = 0; q < 3; q++) im[(j * M + i) * 3 + q] = clamp(c[q], 0, 255); }
 	const dot = (x, z, r, c) => { const a = (x + HALF) / S, b = (z + HALF) / S, R = Math.max(r / S * 0.8, 0.8); for (let j = Math.floor(b - R); j <= b + R; j++) for (let i = Math.floor(a - R); i <= a + R; i++) if ((i + 0.5 - a) ** 2 + (j + 0.5 - b) ** 2 <= R * R && i >= 0 && j >= 0 && i < M && j < M) { const l = 1 - 0.35 * ((i - a) + (j - b)) / (2 * R + 1); for (let q = 0; q < 3; q++) im[(j * M + i) * 3 + q] = clamp(c[q] * l, 0, 255); } };
 	for (const [x, z] of hedges) dot(x, z, 1, [70, 110, 40]); for (const q of shrubs) dot(q.x, q.z, 1.2, [96, 130, 50]);
 	for (const q of all) dot(q.x, q.z, q.r, col[Object.keys(col).find((c) => q.sp.startsWith(c))] ?? col.broad);

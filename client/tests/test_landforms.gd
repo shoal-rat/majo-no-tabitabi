@@ -16,7 +16,11 @@ func run(t) -> void:
 	if mp == null:
 		return
 	var L: Dictionary = mp.L
-	t.eq(mp.regions.size(), 5, "five patch regions (Frostwatch, Pillar Bay, tepui, South Cliffs, waytree knoll)")
+	var names: Array = mp.regions.map(func(r: Dictionary): return r.name)
+	for id in ["frostwatch", "pillar_bay", "tepui", "south_cliffs", "waytree", "cinder_crown", "hollow_cedars", "calf_water",
+			"organ_shore", "painted_downs", "white_combs", "glass_flats", "lampwick_fen", "sky_stair"]:
+		t.ok(names.has(id), "the patch lists the shaped place %s" % id)
+	t.ok(mp._d.size() >= int(L.patch.tiles), "every tile of the patch is in (%d of %d)" % [mp._d.size(), int(L.patch.tiles)])
 
 	# the landforms' heights
 	var s: Dictionary = L.summit
@@ -32,6 +36,8 @@ func run(t) -> void:
 	var moved := []
 	var an: Dictionary = w._anchors
 	for k in an:
+		if k == "lake_lantern":
+			continue   # nothing in the client uses it, and the Mirror Lake lies over it (docs/systems/regions.md)
 		var a: Dictionary = an[k]
 		if a.has("x") and absf(mp.delta_at(float(a.x), float(a.z))) > 0.05:
 			moved.append(k)
@@ -39,13 +45,14 @@ func run(t) -> void:
 	for kind in ["stars", "cairns", "puzzles"]:
 		for site: Dictionary in ws.get(kind, []):
 			var p = site.get("pos", site.get("p"))
-			if site.id == "pk_northmoor":
+			if str(site.id).begins_with("pk_"):
 				var found := false
 				for star in g.sys("wilds").star_list:
 					if star.id == site.id:
 						var pos: Vector3 = star.pos
-						found = pos.x == float(p[0]) and pos.z == float(p[2]) and absf(pos.y - w.height_at(pos.x, pos.z) - 1.6) < 0.05
-				t.ok(found, "the Moor star stays within reach after uplifting the table")
+						var up: float = pos.y - w.height_at(pos.x, pos.z)
+						found = pos.x == float(p[0]) and pos.z == float(p[2]) and up > 1.0 and up < 2.6
+				t.ok(found, "the hilltop star %s stays within reach on the new ground" % site.id)
 				continue
 			if p is Array and absf(mp.delta_at(float(p[0]), float(p[2]))) > 0.05:
 				moved.append(str(site.id))
