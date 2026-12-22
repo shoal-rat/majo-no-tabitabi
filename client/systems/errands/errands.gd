@@ -31,6 +31,7 @@ var giver_of: Dictionary = {}         # npc id -> errand row
 var root: Node3D
 const Ferry := preload("res://systems/errands/ferry.gd")
 const Guild := preload("res://systems/errands/guild.gd")
+const SearchHelp := preload("res://systems/quests/search_help.gd")
 var ferry
 var guild
 var travellers: ErrandTravellers
@@ -758,11 +759,18 @@ func _tracked() -> Dictionary:
 		if r == null or str(r.get("s", "")) != "active":
 			continue
 		var p = target(str(e.id))
-		var d := Vector2(p.x - P.pos.x, p.z - P.pos.z).length() if p is Vector3 else 0.0
-		if d < bd:
+		# an errand without one place (the stray stars) never outranks one she can walk to
+		var d := Vector2(p.x - P.pos.x, p.z - P.pos.z).length() if p is Vector3 else INF
+		if best == null or d < bd:
 			bd = d
 			best = e
 	return {"e": best, "d": bd} if best != null else {}
+
+
+## An uncollected star within the search card's reach: the only time "find the stars" speaks over the main quest.
+func _star_near() -> bool:
+	var w = G.sys("wilds")
+	return w != null and not SearchHelp.nearest_star(w.star_list, G.sys("player").pos).is_empty()
 
 
 func objective(id: String) -> String:
@@ -780,7 +788,8 @@ func tracker() -> Dictionary:
 	var Q = G.sys("quests")
 	var free: bool = Q == null or (Q.active() as Array).is_empty()
 	var id := str(tr.e.id)
-	if not free and float(tr.d) > float(D.get("TRACK_NEAR", 700)) and not (id == "er_hat" and hat.state == "fly"):
+	if not free and float(tr.d) > float(D.get("TRACK_NEAR", 700)) and not (id == "er_hat" and hat.state == "fly") \
+			and not (id == "er_stars" and step_of(id) == "stars" and _star_near()):
 		return {}
 	return {"source_id": id, "title": tt("title." + id), "objective": objective(id)}
 
