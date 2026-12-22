@@ -209,8 +209,8 @@ const vec2 MV_HOME = vec2(0.916, 0.508);   // the home meadow: what a chapter's 
 vec3 mv_meadow(vec4 a, vec4 b, float swell, float g1, float g2, float n3, float n4) {
 	vec3 c = mix(a.rgb, b.rgb, smoothstep(a.a - 0.06, a.a + 0.08, 0.52 * g1 + 0.24 * g2 + 0.24 * swell + 0.05 * (n4 - 0.42)));
 	c *= c;
-	float v = clamp(0.5 + 1.5 * (swell - 0.5) + 0.62 * (g2 - 0.5) + 0.42 * (g1 - 0.42) + 0.2 * (n4 - 0.42), 0.0, 1.0);
-	c *= mix(vec3(0.66, 0.79, 0.92), vec3(1.18, 1.1, 0.9), v) * (0.93 + 0.09 * n3 + 0.06 * n4);
+	float v = clamp(0.46 + 1.1 * (swell - 0.5) + 0.8 * (g2 - 0.5) + 0.42 * (g1 - 0.42) + 0.5 * (n4 - 0.42), 0.0, 1.0);
+	c *= mix(vec3(0.5, 0.7, 0.84), vec3(1.2, 1.1, 0.86), v) * (0.93 + 0.09 * n3 + 0.06 * n4);
 	return c * mix(vec3(1.0), vec3(0.84, 0.926, 1.16), mv_sky.z);
 }
 // Bare earth showing through, in patches of a few metres: level = layer 2 a.
@@ -224,8 +224,9 @@ float mv_sand(float g2, float n3, float n4) {
 // The same field from afar: its blades' tips (tip = layer 4) over the ground colour c, deep in the hollows, pale on the
 // crowns. The terrain turns to it from 8 m on, the blades with it.
 vec3 mv_meadow_far(vec3 c, vec3 tip, float swell, float g2, float n3, float n4) {
-	vec3 t = tip * tip * mix(vec3(0.66, 0.78, 0.91), vec3(1.1, 1.05, 0.93), smoothstep(0.28, 0.74, swell + 0.42 * (g2 - 0.5) + 0.2 * (n4 - 0.42)));
-	return mix(c, t * mix(1.0, 0.85, mv_sky.z), 0.36 + 0.2 * smoothstep(0.35, 0.65, 0.5 * (n3 + n4)));
+	float k = smoothstep(0.26, 0.76, swell + 0.42 * (g2 - 0.5) + 0.3 * (n4 - 0.42));
+	vec3 t = tip * tip * mix(vec3(0.52, 0.7, 0.84), vec3(1.12, 1.06, 0.88), k);
+	return mix(c, t * mix(1.0, 0.85, mv_sky.z), 0.26 + 0.22 * k + 0.14 * smoothstep(0.35, 0.65, 0.5 * (n3 + n4)));
 }
 // The flower drifts: patches of 8-40 m where one flower of the land stands thick (systems/world/understory.gd plants the
 // near sprays in the same places). level = layer 6 a. x = how far inside a drift, y = which of the land's two flowers.

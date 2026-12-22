@@ -699,7 +699,8 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		float w_clear = w_sun * (1.0 - mv_sky.z);   // a clear sunny day's; a grey or wet one is flatter
 		vec3 tip = land_t.rgb * land_t.rgb * mix(vec3(0.7, 0.8, 0.93), vec3(1.12, 1.07, 0.95), smoothstep(0.25, 0.75, swell + 0.35 * (n2 - 0.5)));
 		tip = mix(mix(col, tip, 0.78), crop_col * 1.12, crop);
-		tip *= mix(vec3(0.76, 0.87, 0.95), vec3(1.12, 1.05, 0.9), clump_n * 0.55 + clump_h * 0.45);
+		vec3 tuft_k = mix(vec3(0.66, 0.8, 0.9), vec3(1.1, 1.05, 0.9), smoothstep(0.12, 0.88, clump_n * 0.5 + clump_h * 0.5));   // deep tufts among light ones
+		tip *= tuft_k;
 		tip *= mix(vec3(1.0), vec3(0.8, 0.98, 0.92), basal);
 		tip = mix(tip, vec3(0.7, 0.56, 0.27), step(fract(keep_h * 41.3), land_k.b * 0.5) * 0.6 * (1.0 - crop));
 		float cam_dy = cam.y - gh;
@@ -707,10 +708,11 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		float dry = fract(keep_h * 13.7);
 		vec3 dusk_tip = dry < 0.45 ? vec3(0.745, 0.456, 0.080) : dry < 0.75 ? vec3(0.631, 0.188, 0.069) : vec3(0.807, 0.631, 0.254);
 		tip = mix(tip, dusk_tip, w_dusk * 0.85 * (1.0 - crop));
-		vec3 root0 = mix(col * mix(vec3(0.4, 0.53, 0.6), mix(vec3(0.5, 0.62, 0.76), vec3(0.38, 0.52, 0.55), w_clear), w_sun), col * vec3(0.66, 0.54, 0.44), w_dusk);
+		vec3 root0 = mix(col * mix(vec3(0.4, 0.53, 0.6), mix(vec3(0.5, 0.62, 0.76), vec3(0.3, 0.46, 0.46), w_clear), w_sun), col * vec3(0.66, 0.54, 0.44), w_dusk);
 		// (three tones: shade, the land's green, and the light only on the last third)
 		vec3 body = mix(col * vec3(0.96, 1.0, 0.92), tip * 0.8, min(1.0, land_k.b * 1.3) * (1.0 - crop));   // dry grass is straw to the root
-		vec3 c = mix(mix(root0, body, smoothstep(0.0, 0.62, t)), tip, smoothstep(0.38, 1.0, t)) * (1.0 + (width_h - 0.5) * 0.12);
+		body *= mix(vec3(1.0), tuft_k, 0.7 * (1.0 - crop));
+		vec3 c = mix(mix(root0, body, smoothstep(0.02, 0.66, t)), tip, smoothstep(0.46, 1.0, t)) * (1.0 + (width_h - 0.5) * 0.12);
 		c *= 1.0 + close_blade * ((1.0 - abs(side)) * 0.098 + side * 0.055 - 0.146 * (1.0 - t) - press.z * 0.14);
 		c = mix(c, mix(vec3(0.61, 0.497, 0.231), vec3(0.485, 0.254, 0.102), w_dusk), seed * smoothstep(0.55, 0.8, t) * 0.85);
 		if (rice > 0.5) {

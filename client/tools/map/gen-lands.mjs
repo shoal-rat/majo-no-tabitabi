@@ -93,7 +93,8 @@ export function lands() {
 			if (w > 0) { sum += w; for (let c = 0; c < 28; c++) acc[c] += w * row[k][c]; }
 		});
 		const y = h(x0, z0), ring = (r) => (h(x0 + r, z0) + h(x0 - r, z0) + h(x0, z0 + r) + h(x0, z0 - r)) / 4 - y;
-		const swell = clamp(0.5 - 0.16 * ring(16) - 0.05 * ring(52), 0, 1);
+		let swell = clamp(0.5 - 0.16 * ring(16) - 0.05 * ring(52), 0, 1);
+		for (const [cx, cz, r, v] of T.shade) swell = lerp(v, swell, ss(r * 0.75, r * 1.2, Math.hypot(x0 - cx, z0 - cz)));
 		const o = (j * M + i) * 4;
 		out[o] = a; out[o + 1] = b; out[o + 2] = Math.round(255 * (0.5 + 0.5 * ss(0, T.blend, d[b] - d[a]))); out[o + 3] = Math.round(255 * swell);
 		for (let c = 0; c < 28; c++) out[((c >> 2) + 1) * M * M * 4 + o + (c & 3)] = Math.round(255 * clamp(acc[c] / sum, 0, 1));
