@@ -1,5 +1,5 @@
 extends RefCounted
-## sky: the cloud palette through the day (day unchanged, dusk warm, night blue-grey under / over the night zenith), and
+## sky: the day's colours (white crowns over blue shade at noon, gold against violet at sunset, silver-blue by night), and
 ## the night Moon (its path, the moonlight key, none by day or in the eclipse).
 
 
@@ -41,20 +41,24 @@ func run(t) -> void:
 	g.emit("settings:changed", g.sys("save").settings)
 	sky.set_look(initial_look)
 
-	t.eq(S.cloud_v(0.8), 0.0, "cloud palette: noon sun is the sunlit key")
-	t.ok(absf(S.cloud_v(S.CLOUD_V_SUN[1]) - 0.38) < 0.001, "cloud palette: golden hour is the early dusk key")
-	t.eq(S.cloud_v(0.21), 0.0, "cloud palette: the afternoon sun (17 h) still lights white clouds (r19)")
-	t.ok(absf(S.cloud_v(0.0) - 0.72) < 0.001, "cloud palette: the sun on the horizon is the deep dusk key")
-	t.eq(S.cloud_v(-0.6), 0.72, "cloud palette: below the horizon the dusk key holds (night blends by `night`)")
-	var prev := -1.0
-	var mono := true
-	for i in 101:
-		var v: float = S.cloud_v(0.5 - i * 0.01)
-		mono = mono and v >= prev
-		prev = v
-	t.ok(mono, "cloud palette: v rises as the sun sinks")
+	# the day's colours (day_keys.gd): every row has a colour for every key, and turns from one to the next without a jump
+	var K = S.DayKeys
+	for row: String in K.ROWS:
+		t.eq(K.ROWS[row].size(), K.Y.size(), "day colours: a key for every height of the sun in " + row)
+		var top := 0.0
+		for c: Vector3 in K.ROWS[row]:
+			top = maxf(top, c.length())
+		var jump := 0.0
+		for i in 220:
+			jump = maxf(jump, K.at(row, 0.36 - i * 0.003).distance_to(K.at(row, 0.357 - i * 0.003)))
+		t.ok(jump < top * 0.05, "day colours: %s changes smoothly (%.3f of %.2f)" % [row, jump, top])
+	t.ok(K.evening(0.5) == 0.0 and K.evening(0.06) == 1.0, "day colours: none of the evening at noon, all of it at sunset")
+	var gold: Vector3 = K.at("low_sun", 0.06)
+	var far_side: Vector3 = K.at("low_away", 0.06)
+	t.ok(gold.x > gold.y * 1.5 and gold.y > gold.z * 4.0, "sunset: the skyline under the sun burns gold (%s)" % gold)
+	t.ok(far_side.z > far_side.y * 1.3 and _lum(gold) > _lum(far_side), "sunset: across from it the sky is violet (%s)" % far_side)
 
-	# by day the clouds are the web's sunlit key, exactly as before
+	# by day the clouds are white crowns over a blue shade
 	sky.set_hour(12.0)
 	await t.frames(3)
 	# Exercise the LDR path on a headless runner too. Preserve art exposure
@@ -68,27 +72,30 @@ func run(t) -> void:
 	sky._update(0.0)
 	var lit: Vector3 = sky.sky_mat.get_shader_parameter("cloud_lit")
 	var sh: Vector3 = sky.sky_mat.get_shader_parameter("cloud_sh")
-	t.ok(lit.is_equal_approx(Vector3(1.25, 1.25, 1.25)), "noon: cloud_lit is the sunlit white (%s)" % lit)
-	t.ok(sh.is_equal_approx(S._lin(Color8(0x8f, 0xae, 0xd1))), "noon: cloud_sh is the sunlit shade (%s)" % sh)
+	var foot: Vector3 = sky.sky_mat.get_shader_parameter("cloud_belly")
+	var edge: Vector3 = sky.sky_mat.get_shader_parameter("cloud_rim")
+	if float(sky.info.overcast) < 0.05:
+		t.ok(_lum(lit) > 3.0 and lit.x > lit.z, "noon: the crowns are sunlit, a warm white (%s)" % lit)
+		t.ok(sh.z > sh.x * 2.0 and _lum(lit) > _lum(sh) * 5.0 and _lum(sh) > _lum(foot) * 1.5, "noon: a clear blue shade, the foot deeper (%s, %s)" % [sh, foot])
+	t.ok(maxf(lit[lit.max_axis_index()], edge[edge.max_axis_index()]) < sky.env.glow_hdr_threshold, "noon: the sun, glints and lamps bloom, a cloud does not")
 
 	# sunset: a warm cast
 	sky.set_hour(18.0)
 	await t.frames(3)
 	lit = sky.sky_mat.get_shader_parameter("cloud_lit")
-	t.ok(lit.x > lit.z * 1.15, "sunset: lit crowns are warm (%s)" % lit)
+	sh = sky.sky_mat.get_shader_parameter("cloud_sh")
+	t.ok(lit.x > lit.z * 1.15 and sh.z > sh.y, "sunset: lit crowns are warm, their shade violet (%s, %s)" % [lit, sh])
 
-	# night: blue-grey at the web's night-cloud luminance (its sunlit column x NIGHT_DIM), the shader's night dim applied
+	# night: silver-blue crowns, their shade still over the night zenith
 	sky.set_hour(1.0)
 	for i in 10:
 		await t.frames(1)
 	t.ok(float(sky.weather.get("night", 0.0)) > 0.99, "1 h is deep night")
-	lit = Vector3(sky.sky_mat.get_shader_parameter("cloud_lit")) * S.NIGHT_DIM
-	sh = Vector3(sky.sky_mat.get_shader_parameter("cloud_sh")) * S.NIGHT_DIM
+	lit = sky.sky_mat.get_shader_parameter("cloud_lit")
+	sh = sky.sky_mat.get_shader_parameter("cloud_sh")
 	var zen: Vector3 = sky.sky_mat.get_shader_parameter("zen_col")
-	var old_lit: Vector3 = Vector3(1.25, 1.25, 1.25) * S.NIGHT_DIM
-	t.ok(absf(_lum(lit) - _lum(old_lit)) < _lum(old_lit) * 0.03, "night: crowns as bright as the web's night clouds (%.3f vs %.3f)" % [_lum(lit), _lum(old_lit)])
 	t.ok(lit.z > lit.x and lit.z < lit.x * 3.0, "night: crowns are blue-grey, not indigo (%s)" % lit)
-	t.ok(_lum(lit) > _lum(sh) * 2.0 and _lum(sh) > _lum(zen), "night: moonlit crowns over the bellies, both over the night zenith as on the web (%.3f / %.3f / %.3f)" % [_lum(lit), _lum(sh), _lum(zen)])
+	t.ok(_lum(lit) > _lum(sh) * 2.0 and _lum(sh) > _lum(zen), "night: moonlit crowns over the bellies, both over the night zenith (%.3f / %.3f / %.3f)" % [_lum(lit), _lum(sh), _lum(zen)])
 
 	# the night Moon: out at 1 h, lighting its clouds; the land has no night key, as on the web (moonKey 0 at Veil 0)
 	t.ok(sky.moon_k > 0.9 and sky.moon_dir.y > 0.2, "1 h: the Moon is up (k %.2f, dir %s)" % [sky.moon_k, sky.moon_dir])
@@ -109,7 +116,7 @@ func run(t) -> void:
 	await t.frames(3)
 	t.eq(sky.moon_k, 0.0, "noon: no Moon")
 	key = sky.sun.transform.basis.z
-	var sun_key := Vector3(sky.sun_dir.x, maxf(sky.sun_dir.y, 0.06), sky.sun_dir.z).normalized()
+	var sun_key := Vector3(sky.sun_dir.x, maxf(sky.sun_dir.y, S.KEY_LOW), sky.sun_dir.z).normalized()
 	t.ok(key.dot(sun_key) > 0.9999, "noon: the key light is the sun")
 	# the eclipse keeps its own Moon by the sun, and the night Moon stays out of it
 	sky.set_eclipse(14.0)
@@ -143,7 +150,7 @@ func run(t) -> void:
 			t.ok(hc.distance_to(sky.CLEAR_HOR) < 0.08, "clear noon: the horizon is the clear cyan-blue (%s)" % hc)
 		var clear_t: float = sky._cloud_field(sky.time, 0.2, 0.0).x
 		var grey_t: float = sky._cloud_field(sky.time, 0.8, 0.0).x
-		t.ok(clear_t > 0.75 - 0.55 * 0.25 and grey_t < 0.75 - 0.55 * 0.75, "clear days open the sky, grey ones keep their cover (%.3f / %.3f)" % [clear_t, grey_t])
+		t.ok(clear_t > 0.62 and grey_t < 0.32, "clear days open the sky, grey ones keep their cover (%.3f / %.3f)" % [clear_t, grey_t])
 	t.ok(float(sky.LOOKS["soft"]["fog"]) < sky.GREY_FOG, "the clear day's air is thinner than the grey day's")
 	# the low sun's palette follows the sun's height: a clear noon is warm weather, never an evening
 	if float(sky.info.get("eclipse", 0.0)) < 0.01:
@@ -155,6 +162,11 @@ func run(t) -> void:
 		await t.frames(3)
 	# the deck hangs over every tower by day and comes down with the grey weather; the eye opens in the city's streets only
 	t.ok(sky.cloud_deck(0.0) > 250.0 and sky.cloud_deck(1.0) < 100.0, "the clear day's clouds ride high, a grey day's hang low")
+	t.ok(sky.cloud_depth(0.0) > 350.0 and sky.cloud_depth(1.0) < 90.0, "the clear day's clouds are towers, a grey day's a shallow deck")
+	t.ok(sky.cloud_deck(0.0) + sky.cloud_depth(0.0) < 800.0, "a broom at 800 m looks down on every crown")
+	var billow: ImageTexture3D = sky.sky_mat.get_shader_parameter("cloud_billow")
+	t.ok(billow != null and billow.get_width() == 96 and billow.get_depth() == 96 and billow.has_mipmaps(), "the clouds' lobes are there with their far steps")
+	t.ok(sky.sky_mat.get_shader_parameter("cloud_plan") != null, "the clouds' plan is there")
 	t.eq(sky.canyon_eye(Vector3(0, 5, 0)), 1.0, "open country: the exposure is the sky's own")
 	t.ok(sky.canyon_eye(Vector3(sky.CITY.x, 31, sky.CITY.y)) > 1.15 and sky.canyon_eye(Vector3(sky.CITY.x, 80, sky.CITY.y)) == 1.0, "the eye opens in the city's streets, not over its roofs")
 	var wt = g.sys("water") if g.has_sys("water") else null

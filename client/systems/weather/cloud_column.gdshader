@@ -1,9 +1,9 @@
-// The sun-column survey under the cloud deck (web render/cloud-shafts.js COLUMN_FRAG): for each texel of a square
-// around the camera's sun foot, the direct sun's transmittance through the deck, marched along the sun through the
-// 66 m slab of the same density the sky draws. r = the broad survey (span), g = the camera's neighbourhood at four
-// times the linear resolution (the centre quarter), b / a = the rim of a clear opening in each: where the measured
-// transmittance changes fast across the ground (per metre), the vapour bordering a gap scatters most. Drawn into a
-// SubViewport by systems/weather/weather.gd only when the clouds, the sun or the camera's cell move on.
+// The survey of the clouds' shadows (web render/cloud-shafts.js COLUMN_FRAG): for each texel of a square around the
+// camera's sun foot, how much of the sun comes through the clouds, marched along the light (the Moon's by night) through
+// the same solid the sky draws. r = the broad survey (span), g = the camera's neighbourhood at four times the linear
+// resolution (the centre quarter), b / a = the rim of a clear opening in each: where the transmittance changes fast
+// across the ground (per metre), the vapour bordering a gap scatters most. Drawn into a SubViewport by
+// systems/weather/weather.gd only when the clouds, the light or the camera's cell move on.
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
 
@@ -16,15 +16,15 @@ uniform vec2 cell_m = vec2(13.3, 3.33);           // metres per texel: broad, ne
 uniform int steps = 9;
 
 float survey_column(vec2 xz) {
-	vec3 sun = mv_sun_dir;
+	vec3 sun = mv_sun_dir.y >= 0.025 ? mv_sun_dir : mv_moon.xyz;   // by night the Moon's shadows
 	vec3 p = vec3(xz.x, mv_cloud.y, xz.y);
-	float segment = CLOUD_DEPTH / (max(0.055, sun.y) * float(steps));
+	float segment = mv_cloud_depth / (max(0.055, sun.y) * float(steps));
 	float depth = 0.0;
-	for (int i = 0; i < 12; i++) {
+	for (int i = 0; i < 16; i++) {
 		if (i >= steps) break;
 		depth += cloud_density(p + sun * ((float(i) + 0.5) * segment)) * segment;
 	}
-	return exp(-min(12.0, depth * 0.079));
+	return exp(-min(12.0, depth * 0.016));
 }
 
 void fragment() {
