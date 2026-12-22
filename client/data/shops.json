@@ -16,7 +16,7 @@
   "fresh": ["carrot", "apple"], "cups": ["sun_tea", "moon_mochi"], "trinkets": ["broom", "hp", "charm", "mana"],
   "rain": 0.75, "news": 25, "reach": 900,
   "stops": [
-   {"id": "mill", "x": 1822.9, "z": -81.9, "yaw": 0.0, "meal": "dango"},
+   {"id": "mill", "x": 1827.5, "z": -82.5, "yaw": 0.0, "meal": "dango"},
    {"id": "eastFold", "x": 1272.0, "z": -115.0, "yaw": 2.88, "meal": "rice"},
    {"id": "woodCart", "x": 775.5, "z": -118.5, "yaw": 3.4, "meal": "grilled_fish"},
    {"id": "westFold", "x": -314.8, "z": -225.5, "yaw": 2.88, "meal": "pumpkin"},

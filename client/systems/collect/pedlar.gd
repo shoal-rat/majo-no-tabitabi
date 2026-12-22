@@ -16,7 +16,8 @@ const BUILD := 230.0          # the wagon is built this far out …
 const DROP := 280.0           # … and let go beyond this
 const HORSE := "res://assets/web/models/creatures/ani_horse.glb"
 const STAND := Vector3(-1.95, 0, 1.10)     # his place, on the wagon's ground plan
-const HORSE_AT := Vector3(3.35, 0, 0.15)
+const HORSE_AT := Vector3(3.6, 0, 0.3)
+const HAT_SEAT := Transform3D(Vector3(1.28, 0, 0), Vector3(0, 1.21, 0.42), Vector3(0, -0.42, 1.21), Vector3(-0.01, 1.985, 0.83))
 const HAY := Vector3(2.30, 0, 1.25)
 const MAN := {"asset": "char_elaina_father", "tint": [["coat", 0xb5683f], ["blouse|collar", 0xf3e2bd], ["skirt", 0x5b6b52],
 	["Hair", 0x9a5b34], ["leather", 0x7a4a2c]]}
@@ -269,8 +270,11 @@ func _stable() -> void:
 		sk.add_child(on)
 		var hat := TrialSculpt.make("folk_hat_straw", {"cast": false})
 		if hat:
+			# the skeleton is 42 times her size: take its scale out, then seat the hat behind the brow, tipped forward
+			var rest := h.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_rest(sk.find_bone("Head"))
 			on.add_child(hat)
 			hat.name = "HorseHat"
+			hat.transform = rest.affine_inverse() * HAT_SEAT
 	var body := StaticBody3D.new()
 	body.name = "HorseBody"
 	body.set_meta("climb", false)
