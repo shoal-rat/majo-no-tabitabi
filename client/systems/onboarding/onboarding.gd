@@ -326,8 +326,9 @@ func _busy() -> bool:
 	var C = G.sys("combat")
 	if C and (C.get("duel") or C.get("boss")):
 		return true
-	var w = G.sys("wilds")
-	return w != null and w.get("page_lessons_active") == true
+	# a page of the old stones being taught (trials/page_lessons.gd) uses the same card
+	var T = G.sys("trials")
+	return T != null and T.lessons != null and T.lessons.L != null
 
 
 func _pressure(dt: float) -> void:

@@ -7,7 +7,7 @@ extends RefCounted
 ## save state at its defaults and her where she stood (test_player follows and expects no flags).
 
 const TEST_DIR := "user://test_onboarding/"
-const OURS := ["probe", "probe_after", "probe_known", "probe_off"]
+const OURS := ["probe", "probe_after", "probe_known", "probe_off", "probe_page"]
 
 var t
 var g
@@ -130,6 +130,19 @@ func run(tt) -> void:
 		O._close("skip")
 		target.ctx = ctx
 		O._danger_t = 0.0
+
+	# an old page being taught uses the same card: the journal's notes wait for it
+	var T = g.sys("trials")
+	if T and T.lessons:
+		O.add({"id": "probe_page", "ctx": func(_s): return true, "max": 30.0, "key": "gameplay.tips.sprint"})
+		T.lessons.begin("page", "wind", null)
+		O.s.gap_t = 0.0
+		await t.frames(30)
+		t.eq(O.state.cur, null, "no note while a page's lesson has the card")
+		T.lessons.end()
+		O.s.gap_t = 0.0
+		t.ok(await _until(func(): return O.state.cur == "probe_page", 3.0), "and it comes once the lesson is over")
+		O._close("skip")
 
 	var hints = sv.settings.get("hints", true)
 	sv.settings["hints"] = false
