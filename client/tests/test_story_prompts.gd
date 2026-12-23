@@ -105,7 +105,7 @@ func _sight() -> void:
 			await t.frames(30)
 			if str(S.current_id()) != str(s.id):
 				continue
-			var at: Vector3 = S.target(S.step())
+			var at: Vector3 = S.target(S.current())
 			var free: Array = []
 			var blind: Array = []
 			for a in 12:
