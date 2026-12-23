@@ -90,22 +90,27 @@ teeth and tongue use the moving head frame or the original moving mouth. The exp
 ## Combed hair
 
 The models carry their hair as smooth shells with sawn-off ends. On medium and above `actors/groom.gd` puts combed hair
-in their place: some hundred ribbon locks per head, cut from a sheet of strands, so that every lock is made of fine
-strands with thin lines between them and ends in several thin points.
+in their place: some sixty to a hundred ribbon locks per head, cut from a sheet of painted locks. As in the portraits a
+lock is one soft mass that ends in a few pointed tips of different length, with dark grooves running into the gaps
+between them. Neighbouring locks differ in value, the strands inside one hardly do: many equal thin stripes read as
+combed nylon from a dialogue's distance.
 
 - `tools/look/gen-hair.mjs` writes everything, always the same for the same input: `render/tex/hair_strands.png` (eight
-  tiles: broad, slim and long locks, a wisp, one single hair; r a strand's tone, g the lines between strands, b how it
-  takes the gloss, a the lock's outline with its points) and `data/hair/<style>.bin` (points, normals, UVs, colours, bone
+  tiles: broad, slim and long locks, a wisp, one strand; r a strand's tone, 1 = a single light hair, g the grooves and the
+  shaded flanks, b how it takes the gloss, a the lock's outline with its points) and `data/hair/<style>.bin` (points, normals, UVs, colours, bone
   names, weights). A style is a page of code: from the whorl or the parting a lock's spine runs over the fitted skull at
   a height given in millimetres, leaves it and falls. What would run into the head, the hat, the collar or the shoulder
-  is pushed out of it. `tuft()` lays several locks along one flow that part toward their points: the fringes.
+  is pushed out of it, and `tuck()` draws back under a hat what would come through it. `tuft()` lays several locks along
+  one flow that part toward their points: the fringes. `mirror()` changes the side of the parting.
 - The generator reads the fitted figures from `.tmp/hair_forms`. **When a head, a hat or a collar changes its shape**
   (`actors/rest_fit.gd` and what it calls) run `tools/godot.sh --headless --path . -s res://tools/look/hair_forms.gd -- --nosave`
   and then `node tools/look/gen-hair.mjs`, or the hair keeps the old distance.
-- Styles: `her` (apprentice, gown), `her_hat` (travelling, low under the crown), `fran`, `saya` (with the plait and its
-  band; the flower girl wears it too), `bob` (the mother, the innkeeper and the residents on her model), `bob_hat` (the
-  examiner), `short` (the father, the brother, the guards); `points` (the clerk) and `bun` (the old witch) are worn by
-  one person on a shared model. `Groom.WORN` says which model wears which, `Groom.OWN` who has a cut of their own.
+- Styles follow the portraits. `Groom.WORN` says what a model wears: `her` (apprentice, gown), `her_hat` (travelling, low
+  under the crown), `fran`, `saya` (with the plait and its band; the flower girl wears it too), `bob` (the mother, the
+  innkeeper), `bob_hat` (the examiner), `short` (the father: parted on his right, swept up and over to the left).
+  `Groom.OWN` gives a person on a shared model a cut of his own, by cast id: `points` (the clerk), `bun` (the old witch),
+  `knot` (a low knot with a swept fringe: one resident, the bookseller), and for the men `short_left`, `crop` (a thick
+  fringe down to the brow), `spikes` (short, rough, grey) and `back` (combed back from a peaked hairline).
 - The parts keep the models' own nodes and material names: the locks on `*_hair`, what lies under them on
   `*_hairShade`, the single hairs on `*_hairGlint` (near only), so `data/cast_colours.json` dyes them as before. Her
   single hairs are a surface of the near detail batch.
