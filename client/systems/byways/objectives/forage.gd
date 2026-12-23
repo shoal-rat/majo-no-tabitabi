@@ -87,6 +87,8 @@ func tick(dt: float, near: bool) -> int:
 			var p: Vector3 = _n[close].global_position + Vector3(0, 0.3, 0)
 			B.sfx(v[0], {"pos": p, "vol": 0.45, "pitch": v[1]})
 			B.burst("sparkle_hang", p, {"scale": 0.4, "color": Color("#fff0b8")})
+			if str(d.beds[close].by) == "fire":
+				damp(p, 9.0)
 	return 0
 
 

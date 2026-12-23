@@ -14,7 +14,7 @@ It reads `state.story` and `state.quests` and never writes them. The main quest 
 | `run.gd` | one quest under way: its node, its variables, its objectives, what they built |
 | `objective.gd`, `objectives/<kind>.gd` | the kinds of things to do |
 | `cond.gd`, `effects.gd`, `places.gd` | conditions, effects and places as they are written in the data (the header of each lists every field) |
-| `people.gd` | the people: the journey's bodies with a hat, a colour and a place that follows their story; `pose: "sit"` seats one on a chair |
+| `people.gd` | the people: the journey's bodies with a hat, a colour and a place that follows their story; `pose: "sit"` seats one on a chair; where somebody stands the grass is trodden down |
 | `marks.gd`, `marks/<kind>.gd` | what stays: lamps, mills, a cloud, a footbridge, a garden, a boat, a choir … |
 | `jobs.gd` | the day work on the two boards: which slip is up, what it pays |
 | `mail.gd` | letters that come back later, and the byways' own food |

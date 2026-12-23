@@ -107,6 +107,13 @@ func mow(p: Vector3, r: float) -> void:
 		_mown += 1
 
 
+## The ground for r metres round p is damp for a while: a fire of hers stays where she lit it (ask again now and then).
+func damp(p: Vector3, r: float) -> void:
+	var el = G.sys("elements")
+	if el:
+		el.wet_ground(p, r)
+
+
 ## A place of the row (its field `key`); one that stays put is worked out once.
 func place(key: String) -> Vector3:
 	var p = _at.get(key)

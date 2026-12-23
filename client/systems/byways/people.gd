@@ -8,7 +8,7 @@ extends RefCounted
 ##         errands.talk() asks speaks_for() first.
 ## Nobody comes, goes or changes place in view: that waits until she is far off or looks elsewhere (at most PATIENCE
 ## seconds; near at hand they walk over). An objective may lead someone by the hand: take(id) stops the spots, give(id)
-## returns them.
+## returns them. Where they stand the grass is trodden down (TROD m round them).
 
 const Places := preload("res://systems/byways/places.gd")
 const Cond := preload("res://systems/byways/cond.gd")
@@ -16,6 +16,7 @@ const Props := preload("res://systems/byways/props.gd")
 const NEAR := {"low": 95.0, "med": 120.0, "high": 140.0}
 const PATIENCE := 24.0         # s of being watched after which a change is made all the same
 const STROLL := 16.0           # m: a new place this near is walked to
+const TROD := 1.0
 
 var B
 var npcs: ErrandTravellers
@@ -27,6 +28,7 @@ var spot: Dictionary = {}       # id → index of the spot they hold (-1 moved b
 var out: Dictionary = {}        # id → is this person about at all?
 var at_work := ""              # who has both hands full just now and is not to be spoken to
 var _held: Dictionary = {}      # id → s a change has waited for her to look away
+var _trod: Dictionary = {}      # id → where the grass lies down for them
 var _guess: Dictionary = {}     # id → where their height was asked before there was a floor: put again once there is
 var _objs: Dictionary = {}
 var _t := 0.0
@@ -85,6 +87,7 @@ func reset() -> void:
 	_held.clear()
 	_t = 0.0
 	_settle()
+	_tread()
 
 
 func update(dt: float) -> void:
@@ -92,7 +95,24 @@ func update(dt: float) -> void:
 	if _t <= 0.0:
 		_t = 0.5
 		_settle()
+		_tread()
 	npcs.update(dt)
+
+
+func _tread() -> void:
+	var W = G.sys("world")
+	if W == null or not W.has_method("set_grass_zone"):
+		return
+	for id in spot.keys() + guests.keys():
+		var n := traveller(id)
+		if n == null:
+			continue
+		var here: bool = n.actor != null and n.walk == null
+		if here and _trod.get(n.id, Vector3.INF).distance_squared_to(n.pos) > 0.25:
+			_trod[n.id] = n.pos
+			W.set_grass_zone("byways_who_" + n.id, {"kind": "paved", "x": n.pos.x, "z": n.pos.z, "r": TROD, "band": [-0.6, 1.2], "inside": 0.25})
+		elif n.actor == null and _trod.erase(n.id):
+			W.set_grass_zone("byways_who_" + n.id, null)
 
 
 func _settle() -> void:
@@ -281,3 +301,7 @@ func _dress(rig: Actor, id: String) -> void:
 
 func dispose() -> void:
 	npcs.dispose()
+	var W = G.sys("world")
+	for id in _trod if W else {}:
+		W.set_grass_zone("byways_who_" + id, null)
+	_trod.clear()
