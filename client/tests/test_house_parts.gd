@@ -22,6 +22,7 @@ func run(t) -> void:
 	await t.frames(6)
 	var parts = w.trim.fronts.parts
 	_fronts(t, w.trim.fronts)
+	_steps(t, w)
 	t.eq(parts._rows.size(), 17 + FARMS.size(), "house parts for six chunks of the City, three villages, four farms and the eight outer walls of the two inns")
 	var inns := {}
 	for rows: Array in w._parts.values():
@@ -109,6 +110,22 @@ func run(t) -> void:
 	t.eq(stuck.size(), 0, "nothing stands in another thing %s" % str(stuck.slice(0, 6)))
 	await _budget(t, w, p, "the longest street", STREET, DOWN)
 	await _budget(t, w, p, "the eastern avenue", AVENUE, SOUTH)
+
+
+## A house chunk is fitted out over many frames, and one that was dropped meanwhile gets nothing more.
+func _steps(t, w) -> void:
+	w.trim.prepare(true)
+	var up := Node3D.new()
+	var local := Node3D.new()
+	local.name = "chunk_1_7"
+	up.add_child(local)
+	w.trim.attach(up, w._chunks["1_7"], w.material_factory, w.details.material())
+	var waits: int = w.trim.pending()
+	w.trim.prepare()
+	t.ok(waits >= 8 and w.trim.pending() >= waits - 1 and local.get_child_count() <= 2, "one thing a frame of %d" % waits)
+	up.free()
+	w.trim.prepare(true)
+	t.eq(w.trim.pending(), 0, "nothing waits for a chunk that is gone")
 
 
 ## Every house of the City has a front of its own, the same one each time, and no window onto a neighbour's wall.

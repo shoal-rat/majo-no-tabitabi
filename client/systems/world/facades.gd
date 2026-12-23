@@ -60,6 +60,7 @@ const RECIPES := {
 	"mews": [ASHLAR, PLASTER, SEGMENT, TALL, SMALL, 0.90, 0.75, 0.12, [1, 1, 0], [NICHE, SUNDIAL, MEDAL], [3, 0, 1]]}
 const MIX := ["burgher", "palazzo", "brick", "burgher", "painted", "tower", "slate", "palazzo", "brick", "lodge", "burgher", "painted"]
 const FRAMED := ["frame_plaster", "frame_brick", "frame_plaster", "frame_stone"]
+const SPELL := 2500         # microseconds of a frame for the houses of a chunk
 const CELL := 192.0         # metres to a side of the squares the outer districts' fronts are drawn in
 
 var houses: Array = []
@@ -72,6 +73,9 @@ var _tex: ImageTexture
 var _quad: ArrayMesh
 var _hour := 12.0
 var _fit: Array = []                 # what stands off the walls of the chunk in hand: house_parts.gd rows
+var _buf := PackedFloat32Array()     # and its painted walls
+var _busy := 0                       # its node's instance id
+var _done := 0                       # how many of its houses are ready
 var _face: Transform3D               # the wall in hand: the middle of its foot, +Z out
 
 
@@ -145,32 +149,44 @@ func set_hour(h: float) -> void:
 		material.set_shader_parameter("hour", h)
 
 
-## Dress one city chunk: its node, chunks.json row, the material of modelled fittings. The bake's painted walls stay in the
-## tree, hidden. An inn's upper storeys come the same way, as a row {key, centre, hash} made up by window_trim.gd.
-func attach(local: Node3D, chunk: Dictionary, relief: Material) -> void:
+## Dress one city chunk: its node, chunks.json row, the material of modelled fittings; false while houses are left for the
+## next frame (all: none). The bake's painted walls stay in the tree, hidden. An inn's upper storeys come the same way, as a
+## row {key, centre, hash} made up by window_trim.gd.
+func attach(all: bool, local: Node3D, chunk: Dictionary, relief: Material) -> bool:
 	var key := str(chunk.get("key", ""))
 	if not _by_chunk.has(key) or _hash.get(key) != chunk.get("hash"):
 		parts.attach(local, chunk, [], relief)      # the villages
-		return
+		return true
 	if material == null:
 		_setup()
+	if _busy != local.get_instance_id():
+		_busy = local.get_instance_id()
+		_done = 0
+		_fit = []
+		_buf = PackedFloat32Array()
 	var origin := Vector3(chunk.centre[0], 0.0, chunk.centre[1])
-	var buf := PackedFloat32Array()
-	_fit = []
-	for i in _by_chunk[key]:
-		buf.append_array(_house(i, origin))
+	var rows: Array = _by_chunk[key]
+	var late := Time.get_ticks_usec() + SPELL
+	while _done < rows.size():
+		_buf.append_array(_house(rows[_done], origin))
+		_done += 1
+		if not all and Time.get_ticks_usec() > late:
+			return false
+	_busy = 0
 	_tex.update(plan)
 	parts.attach(local, chunk, _fit, relief)
-	_quads(local, buf)
+	_quads(local, _buf)
 	for c in local.get_children():
 		if c is MeshInstance3D and str(c.name).get_slice("_", 0) in BAKED:
 			c.visible = false
+	return true
 
 
 ## The houses of the outer districts (districts.gd): rows like those of data/city_houses.json with the shop floor as storey
 ## -1 in "a" and the storeys above in "b"; low, tall: where those begin and how high each is, as the kit built the house.
 func dress(root: Node3D, rows: Array, relief: Material) -> void:
 	var cells := {}
+	_busy = 0
 	for i in rows.size():
 		var c := Vector2i((Vector2(rows[i].p[0], rows[i].p[1]) / CELL).floor())
 		if not cells.has(c):

@@ -979,6 +979,7 @@ func stats() -> Dictionary:
 	s["tile_lods"] = lods
 	s["pending"] = _pending.size() + _queue_inst.size() + skyline.queue.size() + _queue_col.size()
 	s["deform_tiles"] = _dg_tiles.size()
+	s["pending"] += trim.pending()
 	return s
 
 
