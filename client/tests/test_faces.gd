@@ -33,7 +33,7 @@ func run(t) -> void:
 	t.ok(strangers.is_empty(), "everybody in the cast has a face (%s)" % [strangers])
 	t.ok(twins.is_empty() and seen.size() >= 45, "no two of them the same (%d faces, twins %s)" % [seen.size(), twins])
 
-	# the shape fades out before the open edge of the head (render/face_shape.gdshaderinc: front = smoothstep(0.021, ..))
+	# the shape fades out before the open edge of the head (render/face_shape.gdshaderinc)
 	var code := FileAccess.get_file_as_string("res://render/face_shape.gdshaderinc")
 	t.ok(code.contains("front = smoothstep(0.024, 0.056, p.z)") and code.contains("return p + front * vec3("), "the shape is nothing at z 24 mm and behind")
 	for rig in ["elaina", "fran", "saya", "elaina_mother", "elaina_father", "innkeeper", "exam_witch"]:
@@ -44,6 +44,7 @@ func run(t) -> void:
 		root.free()
 
 	# worn: six parts, the hull with the same shape, one set of materials per person, none of them on the source
+	var held: PackedScene = load(DIR + "elaina_father.glb")   # as the cast holds it, or every copy fits its mesh anew
 	var a := _made("char_elaina_father", "elaina_father")
 	var b := _made("char_elaina_father", "elaina_father")
 	var c := _made("char_elaina_father", "elaina_father")
@@ -69,6 +70,7 @@ func run(t) -> void:
 	t.ok(other, "the rig's own person keeps his face")
 	for x in [a, b, c]:
 		x.free()
+	held = null
 
 	# passers-by: the same name the same face, and one that lies between two
 	var who := Faces.passer("char_elaina_father", "a farmer")
