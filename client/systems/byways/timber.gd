@@ -2,7 +2,7 @@ extends RefCounted
 ## timber — the long squared beams and broad planks of the broken bridge, parts for her star thread like the craft's own
 ## (systems/craft): their specs are put beside the craft's catalog, their bodies are plain CraftParts. pile() lays the
 ## baker's timber out, bridge() lays a sound one across (a journey loaded after the bridge was built stands on that),
-## way() is where a wheel would run from edge to edge, top() the board under one point.
+## peg() hammers down what lies across, way() is where a wheel would run from edge to edge, top() the board under one point.
 
 const Props := preload("res://systems/byways/props.gd")
 const SIZES := {"bw_beam": Vector3(0.36, 0.28, 10.4), "bw_deck": Vector3(1.7, 0.09, 0.62)}
@@ -76,6 +76,45 @@ static func bridge(run, a: Vector3, z: Vector3) -> void:
 		var p := part(run, "bw_deck", at, b)
 		for k in 2:
 			C.tie(beams[k], p, at + b * Vector3((k * 2 - 1) * 0.45, -0.05, 0))
+
+
+## Hammered down: whatever lies across from a to b stays where it lies when she walks over it.
+static func peg(run, a: Vector3, z: Vector3) -> void:
+	var way := Vector3(z.x - a.x, 0, z.z - a.z)
+	var u := way.normalized()
+	var n := 0
+	for p in run.things:
+		if not is_instance_valid(p) or p.held or p.has_node("Pegs"):
+			continue
+		var v: Vector3 = p.global_position - a
+		var along := v.dot(u)
+		if along < 0.2 or along > way.length() - 0.2 or absf(v.dot(u.cross(Vector3.UP))) > 1.8 or absf(v.y) > 1.5:
+			continue
+		var size: Vector3 = SIZES.get(p.type, Vector3.ONE)
+		var long := Vector3(0, 0, size.z) if size.z > size.x else Vector3(size.x, 0, 0)
+		var pegs := Node3D.new()
+		pegs.name = "Pegs"
+		p.add_child(pegs)
+		for s in [-0.47, 0.47]:
+			var j := PinJoint3D.new()
+			j.position = long * s
+			pegs.add_child(j)
+			j.node_a = j.get_path_to(p)
+		if p.type == "bw_beam":
+			pegs.add_child(Props.node("bw_stakes", func(k):
+				for x in [-1.0, 1.0]:
+					for e in [-1.0, 1.0]:
+						k.beam(Vector3(x * (size.x * 0.5 + 0.035), -0.42, e * (size.z * 0.5 - 0.22)), Vector3(x * (size.x * 0.5 + 0.025), size.y * 0.5 + 0.10, e * (size.z * 0.5 - 0.22)), 0.055, k.OAK.lightened(0.28), Props.WOOD), 60.0))
+		n += 1
+	for i in mini(3, n):
+		run.B.sfx("hit_wood", {"pos": a if i % 2 else z, "vol": 0.7, "pitch": 0.9 + 0.1 * i, "delay": 0.18 * i})
+
+
+static func unpeg(p: Node3D) -> void:
+	var pegs := p.get_node_or_null("Pegs")
+	if pegs:
+		p.remove_child(pegs)
+		pegs.free()
 
 
 ## The top of what lies over (x, z) between y-lo and y+hi: {y, body} or {}.

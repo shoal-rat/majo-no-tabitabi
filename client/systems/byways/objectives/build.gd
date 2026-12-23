@@ -2,7 +2,8 @@ extends "res://systems/byways/objective.gd"
 ## build — lay a way across a gap: {a: place, b: place (the two edges), pile: {place, face}, firm? (only a broad one will do),
 ## var}. The timber lies ready; she lifts it with the star thread and ties it as she likes. Whatever lies all the way from
 ## edge to edge, near their height, and keeps still for 1.5 s is a bridge; var = 1 when it is broad enough for a barrow (two
-## beams, or boards across), 0 for a single beam. The parts belong to the run and stay for the next node.
+## beams, or boards across), 0 for a single beam. Then it is pegged down. The parts belong to the run and stay for the next
+## node.
 
 const Timber := preload("res://systems/byways/timber.gd")
 const BROAD := 1.9             # rays (0.3 m apart) that must find timber at each step, on the average
@@ -27,6 +28,9 @@ func tick(dt: float, near: bool) -> int:
 	if _look > 0.0:
 		return 0
 	_look = 0.5
+	for q in run.things:
+		if is_instance_valid(q) and q.held:
+			Timber.unpeg(q)
 	_fish_out()
 	var a := place("a")
 	var b := place("b")
@@ -50,6 +54,7 @@ func tick(dt: float, near: bool) -> int:
 	B.dirty()
 	if _t >= 1.5:
 		give(1.0 if _wide >= BROAD else 0.0)
+		Timber.peg(run, a, b)
 		return 1
 	return 0
 

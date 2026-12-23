@@ -1041,7 +1041,7 @@ func _k_tend(r, o, how: String) -> void:
 		var best = null
 		var least := INF
 		for i in G2.beds.size():
-			var want: bool = G2.state(i) == 0 if how != "one" else i == 0
+			var want: bool = i == 0 if how == "one" else (i < 3 and G2.state(i) != 2) if how == "flood" else G2.state(i) == 0
 			var gap := Places.flat(G2.beds[i].at, o._p)
 			if want and gap < least:
 				least = gap

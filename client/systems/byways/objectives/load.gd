@@ -18,6 +18,7 @@ var _creak := 0.0
 var _feel := 0.0
 var _on := 0.0                 # the height of what the wheel stands on, and its part
 var _under: CraftPart
+var _air := 0.0                # s without anything under it
 var _go := false
 var _back := false
 
@@ -41,6 +42,7 @@ func enter(restore: bool) -> void:
 	if restore or run.things.is_empty():
 		run.clear_things()
 		Timber.bridge(run, place("a"), place("b"))
+		Timber.peg(run, place("a"), place("b"))
 		if d.has("firm"):
 			run.vars[str(d.firm)] = 1.0
 	_node = Props.make(str(d.prop))
@@ -114,7 +116,8 @@ func tick(dt: float, near: bool) -> int:
 	_feel -= dt
 	if _feel <= 0.0:
 		_feel = 0.06
-		if not _wheel(line, 0.32 if firm else 0.0):
+		_air = 0.0 if _wheel(line, 0.38 if firm else 0.0) else _air + 0.06
+		if _air > (0.30 if firm else 0.10):
 			_drop()
 			return 0
 	_y = lerpf(_y, _on, 1.0 - exp(-dt * 14.0))
