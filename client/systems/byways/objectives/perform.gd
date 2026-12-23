@@ -23,6 +23,7 @@ var _strip
 func enter(_restore: bool) -> void:
 	B.marks.need(str(d.mark))
 	hot(place("stand") + Vector3(0, 0.9, 0), str(d.get("prompt", "baton")), _sit, {"radius": 2.8, "priority": 6, "enabled": func(): return not _on and B.can_talk() and not over})
+	own_key("batonOn", func(): return _on)
 
 
 func _choir():

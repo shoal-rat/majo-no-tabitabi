@@ -23,6 +23,7 @@ const Mail := preload("res://systems/byways/mail.gd")
 const Sign := preload("res://systems/byways/sign.gd")
 const Jobs := preload("res://systems/byways/jobs.gd")
 const Places := preload("res://systems/byways/places.gd")
+const Lens := preload("res://systems/byways/lens.gd")
 
 const MAX_ACTIVE := 3
 const REACH := 220.0           # a run whose places are nearer than this is ticked every frame
@@ -443,13 +444,13 @@ func followed():
 
 # ---- talking ---------------------------------------------------------------------------------------------------------
 
-## Her hands are free: nobody talks, and nobody is about to.
+## Her hands are free: nobody talks, nobody is about to, and she is not bent over something that needs the same key.
 func can_talk() -> bool:
 	return _queue.is_empty() and _quiet()
 
 
 func _quiet() -> bool:
-	if talking or not has_journey():
+	if talking or Lens.open() or not has_journey():
 		return false
 	var E = G.sys("errands")
 	return E.can_talk() if E else G.mode == "play"

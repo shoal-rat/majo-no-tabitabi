@@ -24,6 +24,7 @@ func enter(_restore: bool) -> void:
 	B.marks.need(str(d.mark))
 	B.marks.need(str(d.far))
 	hot(place("stand") + Vector3(0, 0.9, 0), "lamp", _sit, {"radius": 2.8, "priority": 6, "enabled": func(): return _phase == "" and B.can_talk() and not over})
+	own_key("lampOn", func(): return _phase == "send")
 
 
 func _lamp(key: String):

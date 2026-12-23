@@ -162,6 +162,11 @@ func hot(at, prompt: String, fn: Callable, o := {}):
 	return h
 
 
+## While she is bent over something the key is its own, whoever stands beside her, and the prompt says what it does there.
+func own_key(prompt: String, on: Callable) -> void:
+	hot(func(_o): return pl().pos, prompt, func(): pass, {"radius": 9.0, "priority": 9, "enabled": on})
+
+
 func unhot(h) -> void:
 	if h:
 		h.remove()
