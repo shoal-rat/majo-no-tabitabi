@@ -35,7 +35,7 @@ func run(t_) -> void:
 
 	_rows()
 	_buying()
-	_days()
+	await _days()
 	_guests()
 	await _counter()
 	await _screen()
@@ -108,6 +108,15 @@ func _days() -> void:
 	t.ok(not C.shop.buy("city", dish) and C.shop.why == "out", "then the pot is empty")
 	t.eq([_row("city", dish).left, _row("city", dish).out], [0, true], "and the row reads so")
 	var d0: int = C.shop.day()
+	# an hour set by the story can put the sun back past this morning's dawn, a load finds the sky of the game before it
+	sky.clock_offset -= 1440.0
+	t.ok(not C.shop.buy("city", dish) and int(C.shop.state().sold["city." + dish]) == 3, "the sun set back a day: the pot does not fill again")
+	sky.clock_offset += 1440.0 * 9.0
+	C.start(true)
+	t.eq(int(C.shop.state().sold.get("city." + dish, 0)), 3, "loaded under another game's sky: still empty")
+	sky.clock_offset -= 1440.0 * 8.0
+	await t.frames(3)
+	t.eq([C.shop.day(), int(C.shop.state().sold.get("city." + dish, 0))], [d0, 3], "and when the sky has the hour of this one")
 	sky.clock_offset += 1440.0
 	t.eq(C.shop.day(), d0 + 1, "one round of the sun is one day")
 	var next := ""

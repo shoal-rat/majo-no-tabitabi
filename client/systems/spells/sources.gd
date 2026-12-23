@@ -31,6 +31,7 @@ var moments
 var spots: Array = []                # tryouts/*.gd
 var _calm_t := 0.0
 var _told := {}
+var _game := 0                       # counts start(): a scene cut short by a load belongs to the save before it
 
 
 func _init(spells) -> void:
@@ -158,6 +159,9 @@ func hint(id: String) -> String:
 # ---- earning one ----------------------------------------------------------------------------------------------------------
 
 func start(_loaded := false) -> void:
+	_game += 1
+	busy = false
+	moments.finish()
 	due.clear()
 	fresh.clear()
 	_told.clear()
@@ -244,8 +248,11 @@ func update(dt: float) -> void:
 func _learn(q: Dictionary) -> void:
 	busy = true
 	var id: String = q.id
+	var game := _game
 	await moments.play(id, q.at)
-	_give(id)                            # also when the scene was cut short
+	if not _still(game):
+		return
+	_give(id)                            # also when the scene was skipped
 	state()[id] = {"at": q.at}
 	fresh[id] = true
 	_store()
@@ -255,12 +262,21 @@ func _learn(q: Dictionary) -> void:
 		await ui.learn_spell({"id": id, "element": id if own else ("wind" if id == "wings" else ""), "icon": id,
 			"name": G.t("spells.book." + id + ".name") if own else G.t("ui.spells.art." + id + ".name") if id != "wings" else G.t("client.arts.wings.name"),
 			"desc": words(G.t("client.arts." + id + ".desc"))})
+	if not _still(game):
+		return
 	moments.finish()
 	busy = false
+	_calm_t = 0.0                        # the next one, if there is one, takes a breath first
 	var O = G.sys("onboarding")
 	if O:
 		O.s.gap_t = minf(O.s.gap_t, 1.2)
 	G.emit("arts:learned", {"id": id, "at": q.at})
+
+
+## The game this scene began in goes on: nobody has loaded another or gone back to the title. What was due then is in the
+## save as a deed done, and hers on the next load.
+func _still(game: int) -> bool:
+	return game == _game and is_instance_valid(S) and S.is_inside_tree()
 
 
 func _give(id: String) -> void:

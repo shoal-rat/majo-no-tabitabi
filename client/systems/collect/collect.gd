@@ -105,6 +105,9 @@ func drop_stock(id: String, key: String) -> void:
 
 func start(_loaded := false) -> void:
 	clear()
+	shop.settled = false
+	if pedlar:
+		pedlar.start()
 
 
 func _state() -> Dictionary:
@@ -395,6 +398,9 @@ func _physics_process(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if not shop.settled:           # weather ran before this and has put the sky at this game's hour
+		var sv = G.sys("save")
+		shop.settled = sv == null or sv.started
 	_time += dt
 	_food_t -= dt
 	if _food_t <= 0.0:

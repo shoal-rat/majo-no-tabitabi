@@ -48,6 +48,7 @@ func run(t_) -> void:
 	await _byway()
 	await _pages()
 	await _not_now()
+	await _cut_short()
 	_round_trip()
 	await _page()
 
@@ -183,6 +184,8 @@ func _scene(id: String) -> Dictionary:
 		await t.frames(1)
 	if card.L != null:
 		seen.card = str(card.L.get("name", card.L.get("title", "card")))
+		var low: float = card.L.tx.position.y + card.L.desc.position.y + card.L.desc.size.y
+		t.ok(low < card.L.go.position.y - 8.0, "%s: the text of the card ends above its key (%.0f, %.0f)" % [id, low, card.L.go.position.y])
 		card._finish_reveal(card.L)
 	for n in 60:
 		if not A.busy:
@@ -291,6 +294,28 @@ func _not_now() -> void:
 	A.start(true)                 # the game was closed here
 	t.ok(A.knows("wings") and A.due.is_empty() and heard.is_empty(), "closed before it came: hers on the next load")
 	stage._clear_toasts()
+
+
+## Esc opens the scroll in a talk, and from there another save can be loaded in the middle of a scene.
+func _cut_short() -> void:
+	_blank()
+	await _place()
+	heard.clear()
+	sv.state.flags["wind_sea_awake"] = true
+	g.emit("wind:awake", {"id": "sea"})
+	for n in 200:
+		if story.dialogue.active:
+			break
+		await t.physics_frame
+	t.ok(story.dialogue.active and A.busy, "the wings are about to open")
+	_blank()                      # the other save: it has woken no bell
+	story.dialogue.reset()
+	await t.frames(30)
+	t.ok(not A.knows("wings") and heard.is_empty(), "a save loaded in the middle has not learned them")
+	t.ok(not A.busy and not P._wings.lent and ui.screens.ceremony.L == null, "and nothing of the scene is left")
+	g.mode = "play"
+	P.set_control(true)
+	await _ticks(20)
 
 
 ## state.arts goes through the file as it is.

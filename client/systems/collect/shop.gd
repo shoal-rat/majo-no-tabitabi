@@ -20,6 +20,7 @@ const UP_ICON := {"hp": "amulet", "mana": "crystal", "broom": "straw", "charm": 
 var C                          # the collect system
 var D: Dictionary = {}
 var why := ""
+var settled := true            # false until a game that begins has its own hour in the sky
 var _handle
 
 
@@ -67,7 +68,9 @@ func state() -> Dictionary:
 		st["shop"] = {}
 	var s: Dictionary = st.shop
 	var d := day()
-	if int(s.get("day", -1)) != d:
+	var was := int(s.get("day", -1))
+	# a new day fills the shelves. An hour set by the story can put the sun back past this morning's dawn: same day here
+	if settled and d != was and d != was - 1:
 		s["day"] = d
 		s["sold"] = {}
 	if not (s.get("sold") is Dictionary):
