@@ -49,6 +49,7 @@ func run(t) -> void:
 	w.settle(player.pos)
 	await t.frames(3)
 	_check_rooms(t, w, player)
+	_check_furniture(t, w, player)
 	feet.update(player.visual_pos + Vector3.UP * 4, player, g.sys("cast"), 0, Hearths.ROOMS)
 	t.ok(feet.batch.visible_instance_count >= 1, "at least one supported actor")
 	g.mode = "menu"
@@ -87,3 +88,21 @@ func _check_rooms(t, w, player) -> void:
 		var corner := shelf + Vector3(0.95,-1.06,0.31)
 		var clear: Vector3 = w.clear_room_spawn(player, corner)
 		t.ok(clear.z > shelf.z + 0.93 or absf(clear.x - shelf.x) > 1.72, "a save from inside the books stays inside the room")
+
+
+## What stands in the four rooms stops her: a level look from the free side meets it (from, to, how far away it is).
+func _check_furniture(t, w, player) -> void:
+	var inn := [["plant", Vector3(-5.0, 0.9, 7.3), Vector3(-6.7, 0.9, 7.3), 1.3], ["laid table", Vector3(-4.5, 0.5, 5.6), Vector3(-4.5, 0.5, 2.7), 2.2],
+		["bed", Vector3(4.4, 0.3, -3.2), Vector3(4.4, 0.3, -7.0), 2.36]]
+	var things := [
+		[["plant", Vector3(4.9, 0.9, -5.9), Vector3(6.65, 0.9, -5.9), 1.35], ["other plant", Vector3(-4.9, 0.9, -5.9), Vector3(-6.65, 0.9, -5.9), 1.35],
+			["stack of books", Vector3(2.95, 0.3, -4.0), Vector3(2.95, 0.3, -5.6), 1.4]],
+		[["potted tree", Vector3(6.3, 1.5, -4.0), Vector3(6.3, 1.5, -5.8), 1.38], ["standing lamp", Vector3(2.0, 1.5, -2.2), Vector3(2.0, 1.5, -3.4), 1.02]],
+		inn, inn]
+	for i in 4:
+		var r: Array = Hearths.ROOMS[i]
+		var at := Vector3(r[0], r[2], r[1])
+		w.settle(at)
+		for q: Array in things[i]:
+			var hit: Dictionary = player.ray(at + q[1], at + q[2])
+			t.ok(not hit.is_empty() and absf((at + q[1]).distance_to(hit.position) - q[3]) < 0.16, "the %s of room %d is solid" % [q[0], i])

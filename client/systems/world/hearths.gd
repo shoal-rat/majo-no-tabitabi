@@ -111,8 +111,7 @@ static func _furnish(parent: Node3D, m: Material) -> void:
 		var r: Array = ROOMS[i]
 		var at := Vector3(r[0], r[2], r[1])
 		var plan := mini(i, 2)
-		if i < 2:
-			Contacts.place(parent, at, i)
+		Contacts.place(parent, at, i)
 		_add(parent, "Interior%d" % i, furniture[plan], m, at, 36)
 		_add(parent, "Daylight%d" % i, pools[plan], light_mat, at, 29)
 		var book := _add(parent, "Folio%d" % i, atlas if i < 2 else ledger, m, at + BOOKS[plan], 25)

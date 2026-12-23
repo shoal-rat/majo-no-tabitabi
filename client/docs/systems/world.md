@@ -339,8 +339,9 @@ extend the portal test for it before drawing that opening.
 
 ## Interior detail and contact
 
-The exported shell includes partitions and the inn counter. The home and cottage also
-use one local body each for desks, chairs, beds, bookshelves and fireplaces. `room_contacts.gd`
+The exported shell includes partitions and the inn counter. Each of the four rooms (home, cottage, the two inns) also
+has one local body for its furniture: desks, tables, chairs, beds, bookshelves, fireplaces, potted plants, the
+standing lamp, the stacked books. `room_contacts.gd`
 follows the room builder dimensions. The camera, spells and player share those solids.
 On restore, a capsule embedded in new furniture moves to the nearest tested clear spot
 on its own floor. This check leaves players standing on furniture in place.
