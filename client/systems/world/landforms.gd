@@ -840,8 +840,9 @@ func _bridge(b: Dictionary, nz: FastNoiseLite) -> void:
 	_hewn(g.far, rings.filter(func(r: PackedVector3Array) -> bool: return rings.find(r) % 2 == 0))
 
 
-## The arch: one buttress swept from the cliff out to its sea pier, an elliptical opening cut under it. Its walls are
-## beds: each stands forward or back of the next (ledges the whole length) and is broken into blocks along it.
+## The arch: one buttress swept from the cliff out to its sea pier, an elliptical opening cut under it. Its walls are big
+## planes that turn a few degrees at every joint and run through all the beds; the beds dip seaward and swell, and three
+## of them end in a real ledge.
 func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 	var p0 := Vector3(float(a.a[0]), 0.0, float(a.a[2]))
 	var p1 := Vector3(float(a.b[0]), 0.0, float(a.b[2]))
@@ -864,32 +865,57 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 		return [w * (0.85 + 0.15 * (1.0 - s)), bot, y1]
 	var fwd := (p1 - p0).normalized()
 	var side := Vector3(-fwd.z, 0.0, fwd.x)
-	# the beds up the wall: top, how far back they stand, the length of their blocks
-	var beds: Array = [[2.4, 0.9, 9.0], [7.6, 0.1, 13.0], [11.0, 1.0, 6.0], [18.5, 0.25, 11.0], [21.0, 1.3, 5.0], [28.5, 0.0, 14.0], [31.5, 1.1, 7.0], [99.0, 0.3, 9.0]]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(a.seed)
+	# the joints of either wall: metres along it, how far the rock stands back there
+	var joints: Array = []
+	for w in 2:
+		var line := PackedVector2Array([Vector2(-1.0, 0.8)])
+		while line[-1].x < span:
+			line.append(Vector2(line[-1].x + rng.randf_range(4.5, 11.0), 0.4 + (1.9 if line.size() % 2 else 0.0) * rng.randf_range(0.4, 1.0)))
+		joints.append(line)
+	# the beds: top at mid span, how far they stand back
+	var beds: Array = [[4.2, 0.0], [12.5, 0.9], [14.6, 0.25], [24.0, 0.5], [32.5, 1.5], [99.0, 0.6]]
+	var bed := func(j: int, s: float) -> float:
+		return float(beds[j][0]) + (0.0 if j == beds.size() - 1 else 3.4 * (0.5 - s) + 0.9 * sin(s * 7.0 + j * 2.1))
+	# (where the rings stand: at the joints, close together round the opening)
+	var at_s := PackedFloat32Array([0.0, 1.0])
+	for k in 19:
+		at_s.append(0.53 - 0.998 * hs * cos(PI * k / 18.0))
+	for line: PackedVector2Array in joints:
+		for q in line:
+			if q.x > 0.8 and q.x < span - 0.8:
+				at_s.append(q.x / span)
+	at_s.sort()
 	var rings: Array = []
-	var steps := 46
-	for i in steps + 1:
-		var s := float(i) / steps
+	for i in at_s.size():
+		var s := at_s[i]
+		if i > 0 and i < at_s.size() - 1 and (s - at_s[i - 1]) * span < 0.25:
+			continue
 		var q: Array = sec.call(s)
 		var bot: float = q[1]
 		var y1: float = q[2]
 		var walls: Array = []
 		for w in 2:
+			var line: PackedVector2Array = joints[w]
+			var u := 0
+			while line[u + 1].x < s * span:
+				u += 1
+			var plan := lerpf(line[u].y, line[u + 1].y, (s * span - line[u].x) / (line[u + 1].x - line[u].x))
 			var wall := PackedVector3Array()
 			var ys := PackedFloat32Array([bot, bot + 1.0])
-			for b: Array in beds:
-				ys.append_array([clampf(float(b[0]) - 0.12, bot + 1.0, y1 - 0.9), clampf(float(b[0]) + 0.12, bot + 1.0, y1 - 0.9)])
+			for j in beds.size():
+				ys.append_array([clampf(bed.call(j, s) - 0.15, bot + 1.0, y1 - 0.9), clampf(bed.call(j, s) + 0.15, bot + 1.0, y1 - 0.9)])
 			ys.append_array([y1 - 0.9, y1])
 			for k in ys.size():
 				var j := 0
-				while float(beds[j][0]) < ys[k]:
+				while bed.call(j, s) < ys[k]:
 					j += 1
-				var block := floorf(s * span / float(beds[j][2]) + j * 0.37 + w * 0.5)
-				var back := float(beds[j][1]) + 1.5 * nz.get_noise_2d(block * 3.1 + w * 40.0, j * 5.3 + 90.0) + 0.05 * hw * nz.get_noise_2d(s * 9.0, ys[k] * 0.2 + w * 9.0)
-				var lat := float(q[0]) * 1.06 - back - (1.0 if k == 0 or k == ys.size() - 1 else 0.0)
+				var back := plan + float(beds[j][1])
+				var lat := float(q[0]) * 1.06 - back - (0.8 if k == 0 or k == ys.size() - 1 else 0.0)
 				var at: Vector3 = path.call(s) + side * lat * (1.0 if w == 0 else -1.0)
-				if i == steps:   # the pier's own end: its beds step back too
-					at -= fwd * back
+				if i == at_s.size() - 1:   # the pier's own end: its beds step back too
+					at -= fwd * float(beds[j][1])
 				at.y = ys[k] + (0.5 * nz.get_noise_2d(at.x * 0.3, at.z * 0.3) if k == ys.size() - 1 else 0.0)
 				wall.append(at)
 			walls.append(wall)
@@ -898,16 +924,13 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 		walls[1].reverse()
 		ring.append_array(walls[1])
 		rings.append(ring)
-	# the pier's end: the same beds, each broken once across and standing out there
-	var last: PackedVector3Array = rings[steps]
+	# the pier's end: the same beds, one joint down all of them
+	var last: PackedVector3Array = rings[-1]
 	var top_k := (last.size() - 1) / 2
 	var prow: Array = []
 	for k in top_k:
 		var l := last[last.size() - 1 - k]
-		var j := 0
-		while float(beds[j][0]) < last[k].y:
-			j += 1
-		prow.append(PackedVector3Array([l, l.lerp(last[k], 0.5 + 0.6 * nz.get_noise_2d(j * 7.7, 31.0)) + fwd * 1.2, last[k]]))
+		prow.append(PackedVector3Array([l, l.lerp(last[k], 0.62) + fwd * 1.6, last[k]]))
 	prow.append(PackedVector3Array([last[top_k], last[top_k], last[top_k]]))
 	var g := _group(p1.x, p1.z)
 	for lod in 2:
