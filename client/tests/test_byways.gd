@@ -171,7 +171,7 @@ func _sites() -> void:
 		await _on_land(id, list, B.people.home_of(str(q.giver)), seen, id == "fog_post" or JSON.stringify(q.offer).contains("wind_ok"))
 		for n in q.nodes:
 			for o in q.nodes[n].get("all", []) + q.nodes[n].get("any", []):
-				if o.get("path") is Array and o.k == "trail":
+				if o.get("path") is Array and o.k == "trail" and not o.path.any(func(x): return x is Dictionary and x.get("top", false)):
 					await _clear_way(o.path.map(func(x): return Places.at(x)), "%s %s" % [id, n])
 	for m in rest:
 		var list: Array = []
@@ -200,12 +200,14 @@ func _on_land(id: String, list: Array, home: Vector3, seen: Dictionary, windy: b
 			W.settle(at)
 			await t.physics_frame
 			await t.physics_frame
-		var free: bool = row[0].get("abs", false) or row[0].get("water", false) or float(row[0].get("y", 0.0)) > 1.0
+		var free: bool = row[0].get("abs", false) or row[0].get("top", false) or row[0].get("water", false) or float(row[0].get("y", 0.0)) > 1.0
 		var h: float = W.height_at(at.x, at.z)
 		if not free:
 			t.ok(W.water_level_at(at.x, at.z) < h + 0.15, "%s: %s is on dry land (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
 		if bells and not windy:
 			t.ok(bells.locked_at(at) < 0, "%s: %s lies in no closed pass of the wind (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
+		if row[0].get("top", false):
+			t.ok(at.y > h + 3.0, "%s: %s is on a roof (%s, %.1f m up)" % [id, row[1], at.snapped(Vector3.ONE), at.y - h])
 		if row[2]:
 			_room_for_her(at, "%s: %s has room at %s" % [id, row[1], at.snapped(Vector3.ONE)])
 		elif not free:

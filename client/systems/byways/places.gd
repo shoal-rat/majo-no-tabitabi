@@ -6,6 +6,7 @@ extends RefCounted
 ##   {npc}           where that person stands · {var} a position the run keeps · {from: place, x, z} beside another place
 ## Height: the ground there + `y` (default 0); `top: true` measures from the highest collider, `abs: true` makes y absolute.
 ##   {by: "way", wood: place, quarry: place}  one of several, by a variable of the run
+##   {shore: [x, z], to: [x, z], back = 1.5}  the last dry step on the way from a spot on land to one in the water
 ## A place that cannot be found is Vector3.INF.
 
 const INF_AT := Vector3.INF
@@ -33,6 +34,8 @@ static func at(ref, run = null) -> Vector3:
 		return o if o == Vector3.INF else _world([o.x + float(ref.get("x", 0.0)), o.z + float(ref.get("z", 0.0))], ref)
 	if ref.has("p"):
 		return _world(ref.p, ref)
+	if ref.has("shore"):
+		return _shore(ref)
 	var f := frame(ref)
 	if f.is_empty():
 		return Vector3.INF
@@ -85,6 +88,18 @@ static func _world(p: Array, o: Dictionary) -> Vector3:
 	elif o.get("water", false) and W:
 		h = maxf(h, W.water_level_at(x, z))
 	return Vector3(x, h + dy, z)
+
+
+static func _shore(o: Dictionary) -> Vector3:
+	var W = G.sys("world")
+	var a := Vector2(float(o.shore[0]), float(o.shore[1]))
+	var b := Vector2(float(o.to[0]), float(o.to[1]))
+	var u := (b - a).normalized()
+	var s := 0.0
+	while W and s < a.distance_to(b) and W.height_at(a.x + u.x * s, a.y + u.y * s) > W.water_level_at(a.x + u.x * s, a.y + u.y * s) + 0.05:
+		s += 0.5
+	var p := a + u * (s - float(o.get("back", 1.5)))
+	return _world([p.x, p.y], o)
 
 
 ## The highest solid under (x, z), at least the ground.

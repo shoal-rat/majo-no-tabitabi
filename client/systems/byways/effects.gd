@@ -3,6 +3,7 @@ extends RefCounted
 ## one or more of these fields (carried out in this order).
 ##   grant {dust, items: {id: n}, upgrade} · flag / unflag "name" · var {name: value | "+1" | "-1"} · seen "key"
 ##   world "mark" | {id, n? (number | variable), v? (variant | "bed_$color": the variable's value goes in)} (a lasting change, marks.gd) · unworld "mark"
+##   stand "mark" (dressing whose condition has just come true is there at once, whoever looks)
 ##   npc {id, at?, face?} (moved while she is not looking) · rest h (game hours pass behind a dark screen)
 ##   rain {place, r, s} (a shower of its own) · cue {cover?, wind?, warmth?, s} (the sky for a while, never in a scene)
 ##   spawn {t, n, r, place, aggro?} · stock {shop, row} · rumour {place, r, id} (a circle on the map) · unrumour id
@@ -51,6 +52,8 @@ static func _row(e: Dictionary, run) -> void:
 		B.marks.put(str(m.id), run.vars.get(n, 1) if n is String and run else n, v)
 	if e.has("unworld"):
 		B.marks.drop(str(e.unworld))
+	if e.has("stand"):
+		B.marks.need(str(e.stand))
 	if e.has("npc"):
 		B.people.move(str(e.npc.id), Places.at(e.npc.at, run) if e.npc.has("at") else Vector3.INF, float(e.npc.get("face", 0.0)))
 	if e.has("rest"):

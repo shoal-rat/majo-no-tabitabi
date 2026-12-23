@@ -160,5 +160,43 @@
 			{ "when": { "byway": { "id": "blue_tail", "end": "swapped" } }, "dlg": "blue_tail_after_swapped" },
 			{ "when": { "byway": { "id": "blue_tail", "end": "guests" } }, "dlg": "blue_tail_after_guests" }
 		]
+	},
+	"otto": {
+		"guest": true,
+		"chat": [
+			{ "when": { "byway": { "id": "three_sketches", "end": "figure", "after_h": 24 } }, "dlg": "three_sketches_after_figure2" },
+			{ "when": { "byway": { "id": "three_sketches", "end": "figure" } }, "dlg": "three_sketches_after_figure" },
+			{ "when": { "byway": { "id": "three_sketches", "end": "plain", "after_h": 24 } }, "dlg": "three_sketches_after_plain2" },
+			{ "when": { "byway": { "id": "three_sketches", "end": "plain" } }, "dlg": "three_sketches_after_plain" }
+		]
+	},
+	"bw_simon": {
+		"asset": "char_elaina_father",
+		"tint": [["coat", "#4a6f86"], ["blouse|collar", "#f3e9d2"], ["Hair", "#8d8073"], ["trouser|pants", "#59606b"]],
+		"wear": [{ "file": "hat_felt", "bone": "head", "pos": [0, 0.155, 0.01], "rot": [0, 0.5, 0], "k": 0.92 }],
+		"when": { "byway": "lantern_load" },
+		"spots": [{ "at": { "p": [-1207.6, 589.8] }, "face": 0.25 }],
+		"chat": [
+			{ "when": { "byway": { "id": "shy_boat", "end": "loose", "after_h": 20 } }, "dlg": "shy_boat_simon_loose2" },
+			{ "when": { "byway": { "id": "shy_boat", "end": "loose" } }, "dlg": "shy_boat_simon_loose" },
+			{ "when": { "byway": { "id": "shy_boat", "end": "own", "after_h": 20 } }, "dlg": "shy_boat_simon_own2" },
+			{ "when": { "byway": { "id": "shy_boat", "end": "own" } }, "dlg": "shy_boat_simon_own" }
+		]
+	},
+	"bw_adele": {
+		"asset": "char_elaina_mother",
+		"tint": [["dress|skirt", "#c4694f"], ["apron|blouse|collar", "#f7ecd6"], ["Hair", "#a8978a"]],
+		"scale": 0.97,
+		"when": { "byway": "lantern_load" },
+		"spots": [
+			{ "when": { "byway": "shy_boat" }, "at": { "p": [-1213.4, 589.6] }, "face": 0.5 },
+			{ "when": { "run": { "id": "shy_boat", "n": ["shore", "wait", "moor"] } }, "at": { "p": [-1211, 590.6] }, "face": 0.8 },
+			{ "at": { "p": [-1236, 606], "water": true, "y": 0.56 }, "face": 1.4 }
+		],
+		"chat": [
+			{ "when": { "byway": { "id": "shy_boat", "end": "loose" } }, "dlg": "shy_boat_adele_loose" },
+			{ "when": { "byway": { "id": "shy_boat", "end": "own" } }, "dlg": "shy_boat_adele_own" },
+			{ "dlg": "shy_boat_rock" }
+		]
 	}
 }

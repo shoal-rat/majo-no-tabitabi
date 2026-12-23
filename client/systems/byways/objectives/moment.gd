@@ -16,7 +16,7 @@ var _pen
 
 
 func enter(_restore: bool) -> void:
-	_pen = hot(func(_o): return here() + Vector3(0, 0.9, 0) if _ready_now() else Vector3.INF, "draw", _press,
+	_pen = hot(func(_o): return here() + Vector3(0, 0.9, 0) if _ready_now() else null, "draw", _press,
 		{"radius": 4.0, "priority": 6, "enabled": func(): return _ready_now() and B.can_talk()})
 	if d.get("when", {}).has("hour"):
 		hot(place("from") + Vector3(0, 0.8, 0), "wait", _sit, {"radius": num_of("from", 7.0), "priority": 5,

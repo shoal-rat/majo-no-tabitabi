@@ -1,6 +1,6 @@
 extends "res://systems/byways/props_town.gd"
 ## props_sky — what happens for one instant and is worth a drawing (objective `moment`): the birds of the old tree going
-## up at once, a rainbow standing in the spray, a koi made of stars over the night lake. act_<name>() builds it,
+## up at once, a rainbow standing in the spray, a koi over the night lake. act_<name>() builds it,
 ## set_act(n, name, k, t) plays it: k < 0 nothing yet, 0-1 the instant itself.
 
 const BIRDS := """shader_type spatial;
@@ -159,3 +159,57 @@ static func set_act(n: Node3D, name: String, k: float, t: float) -> void:
 			fish.position = Vector3(-3.4 + 6.8 * x, 13.0 * x * (1.0 - x) - 0.6, 0.0)
 			fish.rotation = Vector3(0, 0, 0)
 			fish.basis = Basis.looking_at(-Vector3(6.8, 13.0 * (1.0 - 2.0 * x), 0.0).normalized(), U) * Basis(Vector3.BACK, 0.4 * sin(t * 9.0))
+
+
+# ---- the pictures made of them ---------------------------------------------------------------------------------------
+
+static var _canvas: Dictionary = {}
+
+
+## A picture of data/byways/pictures.json as a texture; `corner`: "plain" (bare paper) | "figure" (somebody waits there).
+static func picture(name: String, corner: String) -> Texture2D:
+	var key := name + corner
+	if not _canvas.has(key):
+		var all: Dictionary = G.data("byways/pictures")
+		var im := Image.new()
+		im.load_svg_from_string(str(all[name]).replace("{corner}", str(all.corner[name][corner])), 1.6)
+		im.generate_mipmaps()
+		_canvas[key] = ImageTexture.create_from_image(im)
+	return _canvas[key]
+
+
+## An easel on three legs with one of the pictures in a frame: o = {n: "birds" | "arc" | "leap", c: "plain" | "figure"}.
+static func hung_picture(o: Dictionary) -> Node3D:
+	var n := Node3D.new()
+	var lean := Basis(R, -0.17)
+	n.add_child(node("picture_easel", func(k):
+		for s in [-1.0, 1.0]:
+			k.beam(Vector3(0.50 * s, 0, 0.16), Vector3(0.13 * s, 2.02, -0.17), 0.042, BEAM, WOOD)
+			k.bead(Vector3(0.50 * s, 0.015, 0.16), 0.035, 0.018, BEAM.darkened(0.3))
+		k.beam(Vector3(0, 0, -0.78), Vector3(0, 1.90, -0.19), 0.038, BEAM.darkened(0.12), WOOD)
+		k.beam(Vector3(-0.60, 0.80, 0.075), Vector3(0.60, 0.80, 0.075), 0.055, BEAM.darkened(0.06), WOOD)
+		k.beam(Vector3(-0.20, 1.72, -0.115), Vector3(0.20, 1.72, -0.115), 0.040, BEAM.darkened(0.1), WOOD)
+		var c := Vector3(0, 1.225, 0.035)
+		for s in [-1.0, 1.0]:
+			k.beam(c + lean * Vector3(0.525 * s, -0.42, 0), c + lean * Vector3(0.525 * s, 0.42, 0), 0.052, Color("7d5a3c"), WOOD)
+			k.beam(c + lean * Vector3(-0.55, 0.40 * s, 0), c + lean * Vector3(0.55, 0.40 * s, 0), 0.052, Color("7d5a3c"), WOOD)
+			k.beam(c + lean * Vector3(0.497 * s, -0.372, 0.022), c + lean * Vector3(0.497 * s, 0.372, 0.022), 0.012, k.GILT, k.BRASS)
+			k.beam(c + lean * Vector3(-0.497, 0.372 * s, 0.022), c + lean * Vector3(0.497, 0.372 * s, 0.022), 0.012, k.GILT, k.BRASS)
+			for v in [-1.0, 1.0]:
+				k.block(c + lean * Vector3(0.525 * s, 0.40 * v, 0.004), Vector3(0.085, 0.085, 0.06), Color("8f6a48"), lean, WOOD)
+		k.block(c + lean * Vector3(0, 0, -0.02), Vector3(1.0, 0.75, 0.016), Color("cbb894"), lean)
+		k.cord(PackedVector3Array([c + lean * Vector3(-0.3, 0.42, -0.01), Vector3(0, 1.93, -0.12), c + lean * Vector3(0.3, 0.42, -0.01)]), 0.007, k.ROPE), 130.0))
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.99, 0.742)
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = picture(str(o.n), str(o.get("c", "plain")))
+	m.roughness = 0.85
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mi.material_override = m
+	mi.transform = Transform3D(lean, Vector3(0, 1.225, 0.035) + lean * Vector3(0, 0, 0.008))
+	mi.visibility_range_end = 130.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+	return n

@@ -74,16 +74,8 @@
 			"taste": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_taste" }], "next": [{ "if": "torn>=1", "to": "end:torn" }, { "to": "end:whole" }] }
 		},
 		"ends": {
-			"whole": {
-				"reward": { "dust": 45, "items": { "sun_tea": 1 } },
-				"effects": [{ "world": { "id": "bread_knoll", "v": "whole" } }],
-				"unlock": ["lantern_load", "mill_song"]
-			},
-			"torn": {
-				"reward": { "dust": 35, "items": { "dango": 1 } },
-				"effects": [{ "world": { "id": "bread_knoll", "v": "$bread" } }],
-				"unlock": ["lantern_load", "mill_song"]
-			}
+			"whole": { "reward": { "dust": 45, "items": { "sun_tea": 1 } }, "effects": [{ "world": { "id": "bread_knoll", "v": "whole" } }], "unlock": ["lantern_load", "mill_song"] },
+			"torn": { "reward": { "dust": 35, "items": { "dango": 1 } }, "effects": [{ "world": { "id": "bread_knoll", "v": "$bread" } }], "unlock": ["lantern_load", "mill_song"] }
 		}
 	},
 	{
@@ -204,7 +196,10 @@
 			},
 			"last": { "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_lit" }], "next": [{ "if": "lit>=5", "to": "end:bright" }, { "to": "end:few" }] }
 		},
-		"ends": { "bright": { "reward": { "dust": 60, "items": { "sun_tea": 1 } }, "unlock": ["more_sheep"] }, "few": { "reward": { "dust": 40, "items": { "dango": 1 } }, "unlock": ["more_sheep"] } }
+		"ends": {
+			"bright": { "reward": { "dust": 60, "items": { "sun_tea": 1 } }, "unlock": ["more_sheep", "shy_boat"] },
+			"few": { "reward": { "dust": 40, "items": { "dango": 1 } }, "unlock": ["more_sheep", "shy_boat"] }
+		}
 	},
 	{
 		"id": "mill_song",
@@ -329,6 +324,58 @@
 		"ends": {
 			"day": { "reward": { "dust": 55, "items": { "dango": 2 } }, "effects": [{ "world": { "id": "mill_song", "v": "day" } }], "unlock": ["more_sheep"] },
 			"night": { "reward": { "dust": 55, "items": { "dango": 2 } }, "effects": [{ "world": { "id": "mill_song", "v": "night" } }], "unlock": ["more_sheep"] }
+		}
+	},
+	{
+		"id": "shy_boat",
+		"giver": "bw_simon",
+		"rumour_r": 80,
+		"offer": { "when": { "byway": "lantern_load", "hour": [6, 20] }, "start": "over" },
+		"nodes": {
+			"over": {
+				"all": [
+					{
+						"k": "ferry",
+						"npc": "bw_adele",
+						"from": { "p": [-1236, 606], "water": true, "y": 0.56 },
+						"to": { "p": [-1211, 590.6], "r": 5 },
+						"scream": 7.0,
+						"var": "way",
+						"timber": [{ "p": [-1229, 612], "water": true }, { "p": [-1243, 600], "water": true }],
+						"cry": "byways.shy_boat.cry",
+						"wet": "byways.shy_boat.wet",
+						"dlg": "shy_boat_rock"
+					}
+				],
+				"next": [{ "to": "shore" }]
+			},
+			"shore": { "all": [{ "k": "talk", "npc": "bw_adele", "dlg": "shy_boat_shore" }], "next": [{ "to": "wait" }] },
+			"wait": {
+				"enter": [{ "unworld": "shy_sulk" }],
+				"all": [
+					{
+						"k": "shy",
+						"prop": "eye_boat",
+						"from": { "p": [-1196, 622], "water": true },
+						"to": { "p": [-1189.4, 595.4], "water": true },
+						"stand": { "p": [-1190, 591.4], "r": 5 },
+						"v": 1.9,
+						"back": 9,
+						"says": [[0.12, "byways.shy_boat.w1"], [0.42, "byways.shy_boat.w2"], [0.74, "byways.shy_boat.w3"]],
+						"nudged": "byways.shy_boat.nudged"
+					}
+				],
+				"next": [{ "to": "moor" }]
+			},
+			"moor": {
+				"enter": [{ "stand": "shy_in" }],
+				"all": [{ "k": "talk", "npc": "bw_simon", "dlg": "shy_boat_moor", "var": "rope" }],
+				"next": [{ "if": "rope==own", "to": "end:own" }, { "to": "end:loose" }]
+			}
+		},
+		"ends": {
+			"loose": { "reward": { "dust": 45, "items": { "salt_mussels": 2 } }, "effects": [{ "unworld": "shy_in" }, { "world": { "id": "shy_boat", "v": "loose" } }] },
+			"own": { "reward": { "dust": 45, "items": { "salt_mussels": 2 } }, "effects": [{ "unworld": "shy_in" }, { "world": { "id": "shy_boat", "v": "own" } }] }
 		}
 	}
 ]

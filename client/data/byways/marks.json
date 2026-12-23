@@ -243,5 +243,142 @@
 				}
 			}
 		]
+	},
+	"oak_gallery": {
+		"at": { "p": [892.4, -51.0] },
+		"grass": [[{ "p": [890.6, -51.4] }, 3.0], [{ "p": [894.8, -50.0] }, 3.0]],
+		"pieces": [
+			{
+				"v": "plain",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "birds", "c": "plain" },
+				"at": { "p": [888.6, -53.0] },
+				"face": 0.42,
+				"look": "three_sketches_look_birds",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "plain",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "arc", "c": "plain" },
+				"at": { "p": [892.4, -51.0] },
+				"face": 0.2,
+				"look": "three_sketches_look_arc",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "plain",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "leap", "c": "plain" },
+				"at": { "p": [896.4, -50.4] },
+				"face": -0.06,
+				"look": "three_sketches_look_leap",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "figure",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "birds", "c": "figure" },
+				"at": { "p": [888.6, -53.0] },
+				"face": 0.42,
+				"look": "three_sketches_look_birds",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "figure",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "arc", "c": "figure" },
+				"at": { "p": [892.4, -51.0] },
+				"face": 0.2,
+				"look": "three_sketches_look_arc",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "figure",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "leap", "c": "figure" },
+				"at": { "p": [896.4, -50.4] },
+				"face": -0.06,
+				"look": "three_sketches_look_leap",
+				"col": [0.45, 1.8]
+			}
+		]
+	},
+	"shy_rock": {
+		"at": { "p": [-1236, 606], "water": true },
+		"when": { "byway": "lantern_load" },
+		"pieces": [{ "k": "prop", "fn": "tide_rock", "at": { "p": [-1236, 606], "water": true }, "col": [1.35, 0.56] }]
+	},
+	"shy_basket": {
+		"at": { "p": [-1236, 606], "water": true },
+		"when": { "byway": "lantern_load", "not": { "any": [{ "byway": "shy_boat" }, { "run": { "id": "shy_boat", "n": ["shore", "wait", "moor"] } }] } },
+		"pieces": [{ "k": "prop", "fn": "mussel_basket", "at": { "p": [-1235.2, 605.3], "water": true, "y": 0.55 } }]
+	},
+	"shy_sulk": {
+		"at": { "p": [-1196, 622], "water": true },
+		"when": { "byway": "lantern_load", "not": { "any": [{ "byway": "shy_boat" }, { "run": { "id": "shy_boat", "n": ["wait", "moor"] } }] } },
+		"pieces": [{ "k": "prop", "fn": "eye_boat", "at": { "p": [-1196, 622], "water": true }, "face": 2.2, "afloat": true, "draft": 0.18 }]
+	},
+	"shy_in": {
+		"at": { "p": [-1189.4, 595.4], "water": true },
+		"when": { "run": { "id": "shy_boat", "n": ["moor"] } },
+		"pieces": [{ "k": "prop", "fn": "eye_boat", "at": { "p": [-1189.4, 595.4], "water": true }, "face": 2.9, "afloat": true, "draft": 0.18 }]
+	},
+	"shy_boat": {
+		"at": { "p": [-1010, 620] },
+		"more": 60,
+		"pieces": [
+			{
+				"v": 5.4,
+				"k": "boat",
+				"prop": "eye_boat",
+				"at": { "p": [-1189.4, 595.4], "water": true },
+				"ashore": [{ "p": [-1190, 591.4] }, { "shore": [-817, 625], "to": [-836, 638], "back": 1.6 }],
+				"way": [
+					{ "p": [-1180, 613], "water": true },
+					{ "p": [-1142, 628], "water": true },
+					{ "p": [-1104, 633], "water": true },
+					{ "p": [-1066, 621], "water": true },
+					{ "p": [-1012, 621], "water": true },
+					{ "p": [-968, 640], "water": true },
+					{ "p": [-932, 650], "water": true },
+					{ "p": [-896, 652], "water": true },
+					{ "p": [-862, 637], "water": true },
+					{ "p": [-834, 635], "water": true }
+				],
+				"says": [[0.1, "byways.shy_boat.r1"], [0.4, "byways.shy_boat.r2"], [0.7, "byways.shy_boat.r3"], [0.93, "byways.shy_boat.r4"]],
+				"back": [[0.15, "byways.shy_boat.b1"], [0.78, "byways.shy_boat.b2"]]
+			},
+			{
+				"v": 5.4,
+				"shy": 24,
+				"k": "boat",
+				"prop": "eye_boat",
+				"at": { "p": [-1189.4, 595.4], "water": true },
+				"ashore": [{ "p": [-1190, 591.4] }, { "shore": [-817, 625], "to": [-836, 638], "back": 1.6 }],
+				"way": [
+					{ "p": [-1180, 613], "water": true },
+					{ "p": [-1142, 628], "water": true },
+					{ "p": [-1104, 633], "water": true },
+					{ "p": [-1066, 621], "water": true },
+					{ "p": [-1012, 621], "water": true },
+					{ "p": [-968, 640], "water": true },
+					{ "p": [-932, 650], "water": true },
+					{ "p": [-896, 652], "water": true },
+					{ "p": [-862, 637], "water": true },
+					{ "p": [-834, 635], "water": true }
+				],
+				"says": [[0.1, "byways.shy_boat.r1"], [0.4, "byways.shy_boat.r2"], [0.7, "byways.shy_boat.r3"], [0.93, "byways.shy_boat.r4"]],
+				"back": [[0.15, "byways.shy_boat.b1"], [0.78, "byways.shy_boat.b2"]]
+			},
+			{ "v": "loose", "k": "prop", "fn": "mooring", "arg": 1, "at": { "p": [-1186.4, 592.6] }, "face": 3.0, "col": [0.16, 1.0] },
+			{ "v": "own", "k": "prop", "fn": "mooring", "arg": 0, "at": { "p": [-1186.4, 592.6] }, "face": 3.0, "col": [0.16, 1.0] }
+		]
 	}
 }

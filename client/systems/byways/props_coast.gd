@@ -111,22 +111,22 @@ static func set_eyes(n: Node3D, away: float) -> void:
 		p.position = home + Vector3(0, 0.040 * away, -0.052 * away + 0.028 * (1.0 - away))
 
 
-## A rock the tide has not covered yet, 7 m of it under water: standing room for one and a basket.
+## A rock the tide has not covered yet, 10 m of it under water: standing room for one and a basket.
 static func tide_rock() -> Node3D:
 	return node("tide_rock", func(k):
-		loft(k, _stack(12, 3.2, 1.35, Color("9d9486"), Color("5f5d5c")), 18, ROCK, func(col: Color, j: int, w: float) -> Color: return col.darkened(0.10 + 0.10 * sin(w * 3.0 + j * 1.9)) if j < 13 else col)
+		loft(k, _stack(13, 3.9, 1.40, Color("9d9486"), Color("5f5d5c")), 18, ROCK, func(col: Color, j: int, w: float) -> Color: return col.darkened(0.10 + 0.10 * sin(w * 3.0 + j * 1.9)) if j < 14 else col)
 		for i in 9:      # mussels and weed along the water line
 			var a := i * 0.7 + 0.2
 			k.bead(Vector3(sin(a) * 1.42, 0.02 + 0.05 * sin(i * 2.0), cos(a) * 1.26), 0.10, 0.05, Color("39405a"))
 			k.cord(PackedVector3Array([Vector3(sin(a + 0.3) * 1.38, 0.10, cos(a + 0.3) * 1.22), Vector3(sin(a + 0.32) * 1.52, -0.10, cos(a + 0.32) * 1.36), Vector3(sin(a + 0.36) * 1.66, -0.45, cos(a + 0.36) * 1.5)]), 0.035, Color("5f7a3f"), k.BASE, 4), 220.0)
 
 
-## Rings of a sea-worn stack from 7 m down to 0.55 m over the water, wide at the foot, a level place on top.
+## Rings of a sea-worn stack from 10 m down to 0.55 m over the water, wide at the foot, a level place on top.
 static func _stack(n: int, foot: float, top: float, above: Color, below: Color) -> Array:
 	var out: Array = []
 	for i in n:
 		var t := float(i) / (n - 1)
-		var y := lerpf(-7.0, 0.42, 1.0 - pow(1.0 - t, 1.7))
+		var y := lerpf(-10.0, 0.42, 1.0 - pow(1.0 - t, 1.7))
 		var r := lerpf(foot, top, pow(t, 0.7)) * (1.0 + 0.05 * sin(i * 2.3))
 		var c := above.lerp(below, smoothstep(0.30, -0.15, y))
 		out.append([Vector3(sin(i * 0.9), 0, cos(i * 1.1)) * 0.10 * (1.0 - t) + U * y, r, r * 0.88, c, c])

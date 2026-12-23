@@ -1,7 +1,7 @@
 extends "res://systems/byways/objective.gd"
 ## shy — something that comes only while nobody looks: {prop, from: place, to: place (behind her, where she waits), stand:
-## {place, r = 6} (she has to be there), v = 2.4, back = 8 (m it backs off when somebody goes at it), sfx = "creak", nudged? (a
-## line when it touches her)}. Looked at, it stops and studies the horizon. With its nose at her back it is done.
+## {place, r = 6} (she has to be there), v = 2.4, back = 8 (m it backs off when somebody goes at it), sfx = "creak", says?
+## [[share of its way, line], …] (what the others whisper), nudged? (a line when it touches her)}. Looked at, it stops and studies the horizon. With its nose at her back it is done.
 
 const Coast := preload("res://systems/byways/props_coast.gd")
 const LOOK := 42.0             # degrees off the middle of her view that count as looking
@@ -77,6 +77,10 @@ func tick(dt: float, near: bool) -> int:
 			var water = G.sys("water")
 			if water:
 				water.wake(_node.global_position, 0.5)
+	var n := int(st.get("said", 0))
+	if n < d.get("says", []).size() and _s / _all > float(d.says[n][0]):
+		store("said", n + 1)
+		B.toast(str(d.says[n][1]), run)
 	if int(_s) != int(st.get("s", 0)):
 		st["s"] = snappedf(_s, 0.1)
 	if _s >= _all - 0.05 and there:

@@ -16,6 +16,7 @@ extends RefCounted
 const Route := preload("res://tests/story/route.gd")
 const KitRoute := preload("res://tests/story/kit_route.gd")
 const Places := preload("res://systems/byways/places.gd")
+const Cond := preload("res://systems/byways/cond.gd")
 
 const WALK := 5.5
 const FLY := 15.0
@@ -122,6 +123,15 @@ func finish() -> void:
 	P.teleport(_kept.pos)
 	g.mode = "play"
 	await R.f(3)
+
+
+## These errands are done, no other.
+func errands(done: Array) -> void:
+	var E = g.sys("errands")
+	for id in E.by_id:
+		E.estate().list.erase(id)
+	for id in done:
+		E.estate().list[id] = {"s": "done"}
 
 
 ## The hour of the day, without the byways' clock noticing.
@@ -1219,3 +1229,98 @@ func _k_sneak(r, o, how: String) -> void:
 			await walk(p, {"r": 1.2, "sec": 40.0, "each": func(): return not r.objs.has(o) or o.over})
 	await walk(o.place("to"), {"r": 3.0, "sec": 60.0, "each": func(): return not r.objs.has(o) or o.over})
 	await still(4.0, func(): return o.over or not r.objs.has(o))
+
+
+# ---- patience --------------------------------------------------------------------------------------------------------
+
+## She stands where it is drawn from, sits out the hours, calls the rain, and puts it on paper when the line has run
+## round the frame. how "early": once too soon.
+func _k_moment(r, o, how: String) -> void:
+	var when: Dictionary = o.d.get("when", {})
+	await go(o.place("from"), {"r": 1.5})
+	if when.has("hour") and not Cond.test({"hour": when.hour}, r):
+		await use("a place to wait")
+		await read(func(): return Cond.test({"hour": when.hour}, r) and not B.talking, 30.0)
+	var at: Vector3 = o.place("target")
+	var early := how == "early"
+	var t0: float = R.game_time()
+	while not o.over and not r.closed and r.objs.has(o) and R.game_time() - t0 < LIMIT:
+		if o.d.has("call") and not Cond.test(when, r):
+			await cast(str(o.d.call), at)
+			await R.wait(1.0)
+			continue
+		await R.aim_at(at + Vector3(0, float(o.d.get("up", 0.0)), 0))
+		if o._ready_now() and o._age > o.num("every", 13.0) - (2.0 if early else 0.0):
+			inp.sim_tap("interact")
+			early = false
+			await R.f(4)
+	look_free()
+
+
+## The one who waits comes over the water: "" on the broom, slowly · "fast": first too fast · "ice": a path of ice · "raft":
+## on a log that hangs on her thread.
+func _k_ferry(r, o, how: String) -> void:
+	var a: Vector3 = o.place("from")
+	var b: Vector3 = o.place("to")
+	if how == "ice":
+		var side: Vector3 = o._u.cross(Vector3.UP)
+		var n := ceili(a.distance_to(b) / 2.6)
+		await go(ground(b), {"r": 1.0})
+		for k in 3:
+			for i in range(1, n):
+				var p: Vector3 = a + o._u * (2.6 * i)
+				if o.over or W.height_at(p.x, p.z) > 0.0:
+					break
+				if not o._solid(p):
+					await cast("ice", Vector3(p.x, W.water_level_at(p.x, p.z), p.z))
+					await R.f(6)
+			look_free()
+			await still(4.0, func(): return o.over)
+		await still(30.0, func(): return o.over)
+		return
+	if how == "raft":
+		var logs: Array = r.things.filter(func(x): return is_instance_valid(x) and x.type == "log")
+		await go(ground(b), {"r": 1.0})
+		for k in 3:
+			var part = logs[0]
+			if not await KitRoute._grab(R, part):
+				await go(part.global_position + Vector3(0, 2.0, 0), {"air": true, "r": 2.0})
+				continue
+			await _hold(func(): return a + o._u * 2.2 + Vector3(0, 0.2, 0), 6.0, part)
+			C.release(false)
+			await still(2.0, func(): return o._how == "raft")
+			if o._how != "raft":
+				continue
+			await KitRoute._grab(R, part)
+			await _hold(func(): return part.global_position + o._u * 1.6 + Vector3(0, 0.1, 0), 40.0)
+			break
+		return
+	await go(a + Vector3(0, 1.0, 0) - o._u * 1.6, {"air": true, "r": 1.6})
+	await still(2.0, func(): return P.broom.speed < 3.0)
+	if not await use("take them on"):
+		return
+	var t0: float = R.game_time()
+	var top: float = o.num("scream", 9.0) * (1.6 if how == "fast" else 0.8)
+	while not o.over and not r.closed and R.game_time() - t0 < 60.0:
+		if o.st.get("miss", 0) > 0:
+			top = o.num("scream", 9.0) * 0.8
+		await steer(b + Vector3(0, 1.4, 0), 1.0 if P.broom.speed < minf(top, flat(b) * 0.9 + 1.0) else 0.0)
+	inp.sim_release_all()
+
+
+## Her back to the water until something touches it. how "peek": she looks round twice.
+func _k_shy(r, o, how: String) -> void:
+	var stand: Vector3 = o.place("stand")
+	await go(stand, {"r": 1.2})
+	var off: Vector3 = stand + (stand - o._node.global_position).normalized() * 20.0
+	var t0: float = R.game_time()
+	var peeks := 2 if how == "peek" else 0
+	while not o.over and not r.closed and r.objs.has(o) and R.game_time() - t0 < LIMIT:
+		if peeks > 0 and o._s > o._all * (0.7 - 0.3 * peeks):
+			peeks -= 1
+			turn(o._node.global_position)
+			var s0: float = o._s
+			await R.wait(2.0)
+			R.ok(o._s - s0 < 1.4, "shy: looked at, it stands still (%.1f m in 2 s)" % (o._s - s0))
+		turn(off)
+		await R.f(2)

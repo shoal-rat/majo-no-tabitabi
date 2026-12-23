@@ -532,6 +532,10 @@ func say(script: String, npc: String, vars = null) -> Dictionary:
 func talk(npc: String) -> void:
 	if not can_talk():
 		return
+	var B = G.sys("byways")
+	if B and B.speaks_for(npc):          # one of ours who has a byway as well
+		await B.talk(npc)
+		return
 	talking = true
 	if npc == Ferry.NPC and ferry:
 		await ferry.talk()

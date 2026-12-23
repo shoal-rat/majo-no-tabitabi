@@ -35,7 +35,7 @@ func update(dt: float, t: float) -> void:
 		_look = 0.25
 		_survey()
 	for who in _slips:
-		var n = B.people.npcs.get_npc(who)
+		var n = B.people.traveller(who)
 		var y: float = n.cur_yaw
 		var at: Vector3 = n.pos + Vector3(cos(y) * 0.42, 1.62 + 0.03 * sin(t * 1.3), -sin(y) * 0.42)
 		_slips[who].global_position = at
@@ -43,10 +43,10 @@ func update(dt: float, t: float) -> void:
 
 
 func _wanted(who: String) -> bool:
-	if not B.people.npcs.is_present(who) or B.talking:
+	if not B.people.is_present(who) or B.talking:
 		return false
 	for id in B._open:
 		if str(B.quests[id].giver) == who and B._open[id] == "open":
 			var P = G.sys("player")
-			return P != null and P.pos.distance_to(B.people.npcs.get_npc(who).pos) < REACH
+			return P != null and P.pos.distance_to(B.people.traveller(who).pos) < REACH
 	return false

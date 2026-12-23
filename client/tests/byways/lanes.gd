@@ -4,7 +4,7 @@ extends RefCounted
 ## `-- --byways=all` plays every row of the lane, `-- --byways=<quest>` those of one quest.
 ##
 ##   lane · id · hour of the day · before {quest: end} it needs behind it · story [quest, step] where the main story stands
-##   (default: the second episode's first step) · plan (see play.gd) · end it must come to
+##   (default: the second episode's first step) · errands [those that are done] · plan (see play.gd) · end it must come to
 
 const Play := preload("res://tests/byways/play.gd")
 const LOAVES := {"loose_pages": "whole"}
@@ -37,10 +37,16 @@ const ROWS := [
 	{"lane": "c", "id": "borrowed_rain", "hour": 9.0, "before": {"loose_pages": "whole", "walking_stones": "hearth"}, "plan": {"how": {"water": "well"}, "pick": {"borrowed_rain_grow": "blue"}}, "end": "bed", "suite": true},
 	{"lane": "c", "id": "borrowed_rain", "hour": 9.0, "before": {"loose_pages": "whole", "walking_stones": "hearth"}, "plan": {"how": {"water": "one"}}, "end": "thyme"},
 	{"lane": "c", "id": "borrowed_rain", "hour": 9.0, "before": {"loose_pages": "whole", "walking_stones": "hearth"}, "plan": {"how": {"water": "flood"}}, "end": "pool"},
-	{"lane": "d", "id": "blue_tail", "story": ["mages", "streetTile"], "hour": 9.0, "plan": {"pick": {"blue_tail_nest": "trade"}}, "end": "swapped", "suite": true},
-	{"lane": "d", "id": "blue_tail", "story": ["mages", "streetTile"], "hour": 9.0, "plan": {"how": {"chase": "lose", "race": "slow"}, "pick": {"blue_tail_nest": "trade"}}, "end": "swapped"},
-	{"lane": "d", "id": "blue_tail", "story": ["mages", "streetTile"], "hour": 9.0, "plan": {"pick": {"blue_tail_nest": "take"}}, "end": "taken"},
-	{"lane": "d", "id": "blue_tail", "story": ["mages", "streetTile"], "hour": 9.0, "plan": {"how": {"chase": "lose"}, "pick": {"blue_tail_nest": "leave"}}, "end": "guests"},
+	{"lane": "d", "id": "blue_tail", "story": ["mages", "c_e2_streetTile"], "hour": 9.0, "plan": {"pick": {"blue_tail_nest": "trade"}}, "end": "swapped", "suite": true},
+	{"lane": "d", "id": "blue_tail", "story": ["mages", "c_e2_streetTile"], "hour": 9.0, "plan": {"how": {"chase": "lose", "race": "slow"}, "pick": {"blue_tail_nest": "trade"}}, "end": "swapped"},
+	{"lane": "d", "id": "blue_tail", "story": ["mages", "c_e2_streetTile"], "hour": 9.0, "plan": {"pick": {"blue_tail_nest": "take"}}, "end": "taken"},
+	{"lane": "d", "id": "blue_tail", "story": ["mages", "c_e2_streetTile"], "hour": 9.0, "plan": {"how": {"chase": "lose"}, "pick": {"blue_tail_nest": "leave"}}, "end": "guests"},
+	{"lane": "d", "id": "three_sketches", "errands": ["er_hat"], "hour": 9.0, "plan": {"pick": {"three_sketches_home": "figure"}}, "end": "figure", "suite": true},
+	{"lane": "d", "id": "three_sketches", "errands": ["er_hat"], "hour": 21.0, "plan": {"how": {"birds": "early", "leap": "early"}, "pick": {"three_sketches_home": "plain"}}, "end": "plain"},
+	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"pick": {"shy_boat_moor": "loose"}}, "end": "loose", "suite": true},
+	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"how": {"over": "ice", "wait": "peek"}, "pick": {"shy_boat_moor": "own"}}, "end": "own"},
+	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"how": {"over": "raft"}, "pick": {"shy_boat_moor": "own"}}, "end": "own"},
+	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"how": {"over": "fast"}, "pick": {"shy_boat_moor": "loose"}}, "end": "loose"},
 ]
 
 
@@ -61,11 +67,13 @@ static func run(t, lane: String) -> void:
 		if row.get("story", []) != tale:
 			tale = row.get("story", [])
 			H.R.Q.debug_skip_to(tale[0], tale[1])
-			await H.R.f(5)
+			await H.R.wait(2.0)          # the step sets its own hour first
+			t.eq(H.R.Q.step_id(tale[0]), tale[1], "the main story stands at %s" % [tale])
 		var before := {}
 		for id in row.get("before", {}):
 			before[id] = {"s": "done", "end": row.before[id], "n": "", "t": 0.0, "runs": 1, "vars": {}, "log": []}
 		g.sys("save").state["byways"] = {"list": before}
+		H.errands(row.get("errands", []))
 		B.start()
 		await H.set_hour(row.hour)
 		var got: Dictionary = await H.play(row.id, row.plan)

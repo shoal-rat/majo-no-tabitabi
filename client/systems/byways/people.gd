@@ -3,6 +3,8 @@ extends RefCounted
 ## with a cut of colour, a hat or a tool of their own and a place that follows their story.
 ##   id → {asset, tint: [[material regex, "#colour"]], scale, wear: [{file | fn, bone, pos, rot, k}], when: cond,
 ##         spots: [{when?, at, face?, pose?}] (the first that fits is where they are), chat: [{when?, dlg}]}
+##   id → {guest: true, chat}: somebody of the errands who has a byway as well. They stay the errands' (body, place, name);
+##         errands.talk() asks speaks_for() first.
 ## Nobody comes, goes or changes place in view: that waits until she is far off or looks elsewhere (at most PATIENCE
 ## seconds; near at hand they walk over). An objective may lead someone by the hand: take(id) stops the spots, give(id)
 ## returns them.
@@ -17,6 +19,7 @@ const STROLL := 16.0           # m: a new place this near is walked to
 var B
 var npcs: ErrandTravellers
 var defs: Dictionary = {}
+var guests: Dictionary = {}
 var spot: Dictionary = {}       # id → index of the spot they hold (-1 moved by an effect or led by an objective, -2 to be
                                 # put there at once: a journey begins, the screen is dark, -3 nowhere: unseen, or on foot)
 var out: Dictionary = {}        # id → is this person about at all?
@@ -47,6 +50,9 @@ func _init(byways, root: Node3D) -> void:
 	B = byways
 	for id in G.data("byways/people", {}):
 		var d: Dictionary = G.data("byways/people")[id].duplicate(true)
+		if d.get("guest", false):
+			guests[str(id)] = d
+			continue
 		var tint: Array = []
 		for r in d.get("tint", []):
 			tint.append([r[0], int(Color(str(r[1])).to_rgba32() >> 8), true])
@@ -197,7 +203,27 @@ func known(id: String) -> bool:
 	return defs.has(id)
 
 
+## Whose travellers they are among: ours or the errands'.
+func _house(id: String) -> ErrandTravellers:
+	var E = G.sys("errands") if guests.has(id) else null
+	return E.travellers if E and E.travellers else npcs
+
+
+func traveller(id: String) -> ErrandTravellers.Traveller:
+	return _house(id).get_npc(id)
+
+
+func is_present(id: String) -> bool:
+	return _house(id).is_present(id)
+
+
+func chat_of(id: String) -> Array:
+	return defs.get(id, guests.get(id, {})).get("chat", [])
+
+
 func pos_of(id: String):
+	if guests.has(id):
+		return _house(id).pos_of(id)
 	var n := npcs.get_npc(id)
 	return n.pos if n and out.get(id, false) and n.homed else null
 
@@ -207,6 +233,8 @@ func home_of(id: String) -> Vector3:
 	var at = pos_of(id)
 	if at is Vector3:
 		return at
+	if guests.has(id):
+		return traveller(id).home if _house(id).home(id) else Vector3.INF
 	var l: Array = defs.get(id, {}).get("spots", [])
 	return Places.at(l.back().at) if l.size() else Vector3.INF
 

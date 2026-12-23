@@ -4205,5 +4205,685 @@
    "who": "narrator",
    "text": "「另外：你外套左边第二颗扣子松了，我看见了没说。饼里夹着一根线，自己缝。」"
   }
+ ],
+ "byways.three_sketches.title": "三张速写",
+ "byways.three_sketches.place": "荒原 · 秋千橡树",
+ "byways.three_sketches.desc": "有人向奥托订了三张画，题目叫「不等人的东西」。它们一次也没有等过他。",
+ "byways.three_sketches.said": "画得好的人我认识十几个。赶得上的，一个也没有。",
+ "byways.three_sketches.rumour": "荒原上有个画家，对着三张白纸坐了一个星期",
+ "byways.three_sketches.o.draw.birds": "天刚亮的时候，画下古树上一起飞走的鸟",
+ "byways.three_sketches.o.draw.arc": "下雨的时候，画下瀑布前的虹（天不肯下，就自己动手）",
+ "byways.three_sketches.o.draw.leap": "夜里，在镜湖边画下那条会跳的鱼",
+ "byways.three_sketches.hint.draw": "画框上那条线走满一圈的时候再落笔。早了是空的，晚了是个尾巴。",
+ "byways.three_sketches.cap.birds": "不等人的东西 · 一",
+ "byways.three_sketches.cap.arc": "不等人的东西 · 二",
+ "byways.three_sketches.cap.leap": "不等人的东西 · 三",
+ "byways.three_sketches.n.home": "把三张速写带回去给奥托",
+ "byways.three_sketches.end.figure": "三张画的右下角，都多了一个戴尖帽子的人。奥托说那是颜料。",
+ "byways.three_sketches.end.plain": "三张画的右下角，都空着一块。奥托说，那是给看画的人站的。",
+ "byways.three_sketches.keep.figure": "秋千橡树下摆着三张画。每张的角落里，都有个小人在等。",
+ "byways.three_sketches.keep.plain": "秋千橡树下摆着三张画。每张都空着一个角，刚好够站一个人。",
+ "byways.prompt.draw": "就是现在",
+ "byways.ui.tooSoon": "太早了。纸上只有一根等着的线。",
+ "byways.ui.inTime": "正好。",
+ "byways.ui.justAfter": "晚了一点。画下来的是个尾巴。",
+ "gameplay.item.paint_nuts.name": "颜料盒坚果",
+ "gameplay.item.paint_nuts.desc": "装在旧颜料盒里，一格一种。蓝的那格最好别问是什么。",
+ "byways.dlg.three_sketches_offer": [
+  {
+   "who": "narrator",
+   "text": "画架上夹着三张纸。三张都是白的。"
+  },
+  {
+   "who": "otto",
+   "text": "你来得正好。有人订了三张画，题目是「不等人的东西」。"
+  },
+  {
+   "who": "elaina",
+   "text": "听起来挺好画的。"
+  },
+  {
+   "who": "otto",
+   "text": "我也这么想。我等了它们一个星期。它们一次也没等我。"
+  },
+  {
+   "who": "otto",
+   "text": "古树上的鸟，天一亮就一起飞，一眨眼，没了。瀑布前头的虹，下雨才有。镜湖里有条鱼，夜里跳一回。我听见过三次，看见过零次。"
+  },
+  {
+   "who": "elaina",
+   "text": "（画家的腿，追不上画家的眼睛。）"
+  },
+  {
+   "who": "otto",
+   "text": "你有扫帚。替我画三张速写，颜色我来上。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我画得可不好」"
+    },
+    {
+     "goto": "no",
+     "text": "「我也不怎么等人」"
+    }
+   ]
+  },
+  {
+   "who": "otto",
+   "text": "画得好的人我认识十几个。赶得上的，一个也没有。",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "narrator",
+   "text": "他把三张白纸卷起来递给你，又把帽绳紧了紧。"
+  },
+  {
+   "who": "otto",
+   "text": "先后随你。它们反正也不排队。",
+   "goto": "end"
+  },
+  {
+   "who": "otto",
+   "text": "那你们会合得来的。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.three_sketches_on": [
+  {
+   "who": "otto",
+   "text": "我在练习等。等得越来越好了，就是什么也没等着。"
+  }
+ ],
+ "byways.dlg.three_sketches_aside": [
+  {
+   "who": "otto",
+   "text": "那三张纸还在你包里吧？白纸不怕放，就怕折。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我接着画」"
+    },
+    {
+     "goto": "no",
+     "text": "「再放放」"
+    }
+   ]
+  },
+  {
+   "who": "otto",
+   "text": "好。天亮、下雨、夜里，总有一样赶得上。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "otto",
+   "text": "不急。急的都是它们。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.three_sketches_later": [
+  {
+   "who": "otto",
+   "text": "风还在，画也还没画完。我跟风谈过，它说它也没画完。"
+  }
+ ],
+ "byways.dlg.three_sketches_home": [
+  {
+   "who": "narrator",
+   "text": "奥托把三张速写并排夹在画架上，退后三步，眯起一只眼。"
+  },
+  {
+   "who": "otto",
+   "text": "鸟是飞着的。虹是湿的。这条鱼……它怎么这么得意？",
+   "if": "bw:hits>=6"
+  },
+  {
+   "who": "elaina",
+   "text": "它跳得确实很好。",
+   "if": "bw:hits>=6"
+  },
+  {
+   "who": "otto",
+   "text": "有一张晚了一点点。我喜欢这一张，像刚有人从画里走出去。",
+   "if": "bw:hits==5"
+  },
+  {
+   "who": "otto",
+   "text": "晚了一点，是不是？没关系。尾巴也是它们身上的东西。",
+   "if": "!bw:hits>=5"
+  },
+  {
+   "who": "narrator",
+   "text": "他挤出颜料，画得比风还快。蓝，金，一点点红。最后，他的笔停住了。"
+  },
+  {
+   "who": "otto",
+   "text": "这儿空着。三张都是右下角，都空着一块。"
+  },
+  {
+   "who": "elaina",
+   "text": "……"
+  },
+  {
+   "who": "otto",
+   "text": "你画的时候，那里有什么？",
+   "choices": [
+    {
+     "goto": "plain",
+     "text": "「什么也没有」"
+    },
+    {
+     "goto": "figure",
+     "text": "「有个人在等」"
+    }
+   ]
+  },
+  {
+   "who": "otto",
+   "text": "那就空着。看画的人总得有个地方站。",
+   "do": "result:plain",
+   "label": "plain"
+  },
+  {
+   "who": "narrator",
+   "text": "他把三张画搬到树底下，又往后退了三步，刚好退到那个角落该在的位置。",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "奥托没有问是谁。他换了最细的一支笔，点了三下。",
+   "do": "result:figure",
+   "label": "figure"
+  },
+  {
+   "who": "narrator",
+   "text": "每张画的角落里，都多了一顶小小的尖帽子。"
+  },
+  {
+   "who": "elaina",
+   "text": "我可没说她戴帽子。"
+  },
+  {
+   "who": "otto",
+   "text": "风大，戴着好。"
+  }
+ ],
+ "byways.dlg.three_sketches_after_figure": [
+  {
+   "who": "otto",
+   "text": "订画的人来过了。他看了半天，问我这个戴帽子的是谁。"
+  },
+  {
+   "who": "elaina",
+   "text": "您怎么说？"
+  },
+  {
+   "who": "otto",
+   "text": "我说是颜料。他把定金留下，画没拿走。他说，等的人在这儿，画就该在这儿。"
+  }
+ ],
+ "byways.dlg.three_sketches_after_figure2": [
+  {
+   "who": "otto",
+   "text": "今天又有人来问，第三张里那个小人，是不是比昨天站得靠前了一点。"
+  },
+  {
+   "who": "elaina",
+   "text": "……是吗？"
+  },
+  {
+   "who": "otto",
+   "text": "风大。"
+  }
+ ],
+ "byways.dlg.three_sketches_after_plain": [
+  {
+   "who": "otto",
+   "text": "订画的人来过了。他站到右下角那块空地方，站了一下午，说这画他搬不走。"
+  },
+  {
+   "who": "elaina",
+   "text": "为什么？"
+  },
+  {
+   "who": "otto",
+   "text": "他说，搬走了，就没地方站了。"
+  }
+ ],
+ "byways.dlg.three_sketches_after_plain2": [
+  {
+   "who": "otto",
+   "text": "现在过路的人都来站一站。昨天来了一家五口，角不够大，他们轮流站的。"
+  }
+ ],
+ "byways.dlg.three_sketches_look_birds": [
+  {
+   "who": "narrator",
+   "text": "古树，天刚亮。鸟飞起来的那一下，树好像轻了一点。"
+  },
+  {
+   "who": "elaina",
+   "text": "（它们为什么要一起飞？……大概是谁先说了一声「走」。）"
+  }
+ ],
+ "byways.dlg.three_sketches_look_arc": [
+  {
+   "who": "narrator",
+   "text": "瀑布前的虹。颜料还没干透，摸上去是凉的。"
+  },
+  {
+   "who": "elaina",
+   "text": "（雨是我下的。虹可不是。）"
+  }
+ ],
+ "byways.dlg.three_sketches_look_leap": [
+  {
+   "who": "narrator",
+   "text": "一条跳得很得意的鱼。"
+  },
+  {
+   "who": "elaina",
+   "text": "（它要是知道自己被挂在树底下，一定会再跳高一点。）"
+  }
+ ],
+ "byways.dlg.mail_otto": [
+  {
+   "who": "narrator",
+   "text": "奥托的信，写在一张速写的背面。"
+  },
+  {
+   "who": "narrator",
+   "text": "「昨天帽子又跑了。我没追，坐着画它。画完抬头，它自己回来了。」"
+  },
+  {
+   "who": "narrator",
+   "text": "「你说得对，等也是有用的。（你没说过？那是鸟说的。）」"
+  },
+  {
+   "who": "narrator",
+   "text": "「随信寄上坚果。蓝的那格是颜料，别吃。」"
+  }
+ ],
+ "byways.name.bw_simon": "西蒙",
+ "byways.name.bw_adele": "阿德尔",
+ "byways.shy_boat.title": "不肯靠岸的船",
+ "byways.shy_boat.place": "南湾",
+ "byways.shy_boat.desc": "西蒙往前走一步，船就退一步。他太太还坐在礁石上，潮水正在涨。",
+ "byways.shy_boat.said": "船叫阿德尔。我太太也叫阿德尔。两个都不听我的。",
+ "byways.shy_boat.said.wait": "你看着它，它就不来。",
+ "byways.shy_boat.rumour": "南湾有条船，跟自己的主人闹别扭，好几天没靠过岸",
+ "byways.shy_boat.n.over": "把阿德尔从礁石上接回岸边（她怕高，也怕快；冰也行，木头也行）",
+ "byways.shy_boat.hint.over": "扫帚慢慢飞就好。或者把水冻成一条路，她自己会走；漂过来一根木头，她也会站。",
+ "byways.shy_boat.n.shore": "听听阿德尔怎么说",
+ "byways.shy_boat.n.wait": "站在岸边，背对着海。别回头",
+ "byways.shy_boat.hint.wait": "它知道你在看。看山，看草，看西蒙的帽子，就是别看它。",
+ "byways.shy_boat.n.moor": "跟西蒙商量那根绳子",
+ "byways.shy_boat.cry": "「慢！慢！」阿德尔抱紧了扫帚柄。",
+ "byways.shy_boat.wet": "阿德尔自己游回了礁石上，拧了拧袖子：「再来一次。」",
+ "byways.shy_boat.w1": "「别回头。」阿德尔小声说。",
+ "byways.shy_boat.w2": "身后有水声。一下，停一停，又一下。",
+ "byways.shy_boat.w3": "西蒙用帽子捂住了自己的眼睛。",
+ "byways.shy_boat.nudged": "有什么东西轻轻顶了顶你的后腰。木头的，湿的。",
+ "byways.shy_boat.board": "它自己会来 别盯着看",
+ "byways.shy_boat.r1": "船自己划出了一道弯。没有人碰过桨。",
+ "byways.shy_boat.r2": "它绕着海里的石柱走，每一根都绕，像在点名。",
+ "byways.shy_boat.r3": "水浅了一点，能看见底下很亮的沙。船慢下来，好让你看。",
+ "byways.shy_boat.r4": "石门到了。船在门底下低了低头。",
+ "byways.shy_boat.b1": "回去的路，它走得比来的时候快一点。",
+ "byways.shy_boat.b2": "岸上有人把手搭在额头上往这边看，看清楚了，又低头装作在补网。",
+ "byways.shy_boat.end.loose": "西蒙学会了打松扣。船每天都在，因为它每天都走得了。",
+ "byways.shy_boat.end.own": "缆绳归船自己拿着了。它想靠岸的时候会靠过来，别盯着看就行。",
+ "byways.shy_boat.keep.loose": "南湾的桩子上系着一条画了眼睛的小船，绳扣松松的。坐上去，它慢慢地带你去看崖下的石门。",
+ "byways.shy_boat.keep.own": "南湾外漂着一条画了眼睛的船。站在岸边，看山，别看它，它就会来接你。",
+ "byways.prompt.ride": "「上来吧」",
+ "byways.prompt.talkWait": "说说话",
+ "byways.prompt.board": "坐上去",
+ "byways.prompt.flyOff": "骑上扫帚离开",
+ "byways.ui.scared": "她在尖叫",
+ "gameplay.item.salt_mussels.name": "盐烤贻贝",
+ "gameplay.item.salt_mussels.desc": "阿德尔在礁石上等船的时候攒下的。她说，等人的时候手里总得有点事做。",
+ "byways.dlg.shy_boat_offer": [
+  {
+   "who": "narrator",
+   "text": "一个男人站在浅滩上，手里握着一根绳子。绳子的另一头，什么也没有。"
+  },
+  {
+   "who": "bw_simon",
+   "text": "别过来！……不是说你。我说船。"
+  },
+  {
+   "who": "narrator",
+   "text": "三十步外漂着一条蓝色的小船，船头两边画着眼睛。那双眼睛看着别处。"
+  },
+  {
+   "who": "elaina",
+   "text": "它在躲您？"
+  },
+  {
+   "who": "bw_simon",
+   "text": "躲了四天了。我往前走一步，它退一步。我退一步，它看风景。"
+  },
+  {
+   "who": "elaina",
+   "text": "四天前出了什么事？"
+  },
+  {
+   "who": "bw_simon",
+   "text": "什么事也没有。我给它换了根新缆绳。双股的。"
+  },
+  {
+   "who": "narrator",
+   "text": "你看了看那根绳子。拴一头牛，也是够的。"
+  },
+  {
+   "who": "bw_simon",
+   "text": "今天早上它倒是肯送我太太去赶海，送到就走了。你看，那块礁石上。"
+  },
+  {
+   "who": "narrator",
+   "text": "礁石上坐着一位太太，旁边放着一篮贻贝。她朝这边挥挥手，不太着急。水已经到她鞋边了。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我先把人接回来」"
+    },
+    {
+     "goto": "no",
+     "text": "「听上去是你们家的事」"
+    }
+   ]
+  },
+  {
+   "who": "bw_simon",
+   "text": "她怕高，也怕快。除了这两样，她什么都不怕。你看着办。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_simon",
+   "text": "是我们家的事。船叫阿德尔，她也叫阿德尔。两个都不听我的。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.shy_boat_soon": [
+  {
+   "who": "bw_simon",
+   "text": "天黑了，它看不见我，我也看不见它。天亮再吵。"
+  }
+ ],
+ "byways.dlg.shy_boat_on_over": [
+  {
+   "who": "bw_simon",
+   "text": "我喊她别急。她喊我别急。我们俩喊了一上午了。"
+  }
+ ],
+ "byways.dlg.shy_boat_on": [
+  {
+   "who": "bw_simon",
+   "text": "我在看山。我真的在看山。它来了没有？"
+  }
+ ],
+ "byways.dlg.shy_boat_aside": [
+  {
+   "who": "bw_simon",
+   "text": "她还在礁石上呢。说是贻贝还没挑完。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我这就去接」"
+    },
+    {
+     "goto": "no",
+     "text": "「再等等」"
+    }
+   ]
+  },
+  {
+   "who": "bw_simon",
+   "text": "慢着点飞。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_simon",
+   "text": "我也是这么跟船说的。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.shy_boat_later": [
+  {
+   "who": "bw_simon",
+   "text": "退潮了，她自己走回来的。船还在那儿。船可没有脚，我不着急。"
+  }
+ ],
+ "byways.dlg.shy_boat_rock": [
+  {
+   "who": "bw_adele",
+   "text": "你好呀。水还有半个钟头才到这儿。坐？"
+  },
+  {
+   "who": "elaina",
+   "text": "您不着急吗？"
+  },
+  {
+   "who": "bw_adele",
+   "text": "急也是这么高的潮。西蒙在岸上替我急着呢。"
+  },
+  {
+   "who": "bw_adele",
+   "text": "扫帚也行，慢一点。你要是能让水站住，我自己走过去。漂过来一根木头，我也会站：没嫁人的时候，我是放木排的。"
+  }
+ ],
+ "byways.dlg.shy_boat_shore": [
+  {
+   "who": "bw_adele",
+   "text": "三十步路，我数了两百下心跳。扫帚这东西，看别人骑就好。",
+   "if": "bw:way==broom"
+  },
+  {
+   "who": "bw_adele",
+   "text": "在海上走路，这辈子头一回。底下有条鱼，跟着我走了一半。",
+   "if": "bw:way==ice"
+  },
+  {
+   "who": "bw_adele",
+   "text": "跟四十年前一个样。就是木头变矮了。",
+   "if": "bw:way==raft"
+  },
+  {
+   "who": "bw_simon",
+   "text": "人回来了就好。……那船呢？"
+  },
+  {
+   "who": "bw_adele",
+   "text": "你别看它。"
+  },
+  {
+   "who": "bw_simon",
+   "text": "我不看它，怎么知道它来不来？"
+  },
+  {
+   "who": "bw_adele",
+   "text": "你一看它，它就不来。跟你当年一个样。"
+  },
+  {
+   "who": "narrator",
+   "text": "西蒙张了张嘴，决定研究一下自己的帽子。"
+  },
+  {
+   "who": "bw_adele",
+   "text": "魔女小姐，你站到那边水边去，背对着海，看山。别回头。"
+  },
+  {
+   "who": "elaina",
+   "text": "看多久？"
+  },
+  {
+   "who": "bw_adele",
+   "text": "看到有东西碰你为止。"
+  }
+ ],
+ "byways.dlg.shy_boat_moor": [
+  {
+   "who": "narrator",
+   "text": "船头搁在沙子上。两只画出来的眼睛看看你，又看看西蒙手里那根新缆绳。"
+  },
+  {
+   "who": "bw_simon",
+   "text": "十一年了，我天天给它系得好好的。一个死扣，再加一个死扣。"
+  },
+  {
+   "who": "bw_adele",
+   "text": "它不怕水，也不怕岸。"
+  },
+  {
+   "who": "narrator",
+   "text": "西蒙低头看着手里的绳子，好像头一回看清它有多粗。"
+  },
+  {
+   "who": "bw_simon",
+   "text": "……那怎么办？不系着，它要是走了呢？",
+   "choices": [
+    {
+     "goto": "loose",
+     "text": "「系松一点，松到它自己解得开」"
+    },
+    {
+     "goto": "own",
+     "text": "「绳子放进船里，让它自己拿着」"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "西蒙打了一个松松的扣，退后一步，又退一步。船没有动。",
+   "do": "result:loose",
+   "label": "loose"
+  },
+  {
+   "who": "bw_simon",
+   "text": "它没走。"
+  },
+  {
+   "who": "bw_adele",
+   "text": "它从来也没说要走。"
+  },
+  {
+   "who": "narrator",
+   "text": "船靠着桩子晃了晃，看上去有点困。",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "西蒙把绳子盘好，放进船底。船歪了歪，像在掂它的分量。",
+   "do": "result:own",
+   "label": "own"
+  },
+  {
+   "who": "narrator",
+   "text": "然后它掉过头，慢慢地，划出去二十来步，停下了。"
+  },
+  {
+   "who": "bw_simon",
+   "text": "……它走了。"
+  },
+  {
+   "who": "bw_adele",
+   "text": "它停了。你别看。"
+  }
+ ],
+ "byways.dlg.shy_boat_simon_loose": [
+  {
+   "who": "bw_simon",
+   "text": "今天我系完绳子，往回走，一次头也没回。"
+  },
+  {
+   "who": "bw_adele",
+   "text": "走了二十步。第二十一步回的。"
+  }
+ ],
+ "byways.dlg.shy_boat_simon_loose2": [
+  {
+   "who": "bw_simon",
+   "text": "它昨天夜里自己出去了一趟，早上又回来了。绳子还是那个扣。"
+  },
+  {
+   "who": "elaina",
+   "text": "那您怎么知道它出去过？"
+  },
+  {
+   "who": "bw_simon",
+   "text": "船底下多了一条鱼。留给我的。……大概是留给我的。"
+  }
+ ],
+ "byways.dlg.shy_boat_simon_own": [
+  {
+   "who": "bw_simon",
+   "text": "我在看山。"
+  },
+  {
+   "who": "elaina",
+   "text": "山怎么样？"
+  },
+  {
+   "who": "bw_simon",
+   "text": "很好。来了没有？"
+  }
+ ],
+ "byways.dlg.shy_boat_simon_own2": [
+  {
+   "who": "bw_simon",
+   "text": "今天早上，它自己把绳子套在桩子上了。"
+  },
+  {
+   "who": "elaina",
+   "text": "套得怎么样？"
+  },
+  {
+   "who": "bw_simon",
+   "text": "比我松。也没掉。"
+  }
+ ],
+ "byways.dlg.shy_boat_adele_loose": [
+  {
+   "who": "bw_adele",
+   "text": "你坐过它没有？它喜欢带人去看那道石门。慢是慢一点。慢才看得见。"
+  }
+ ],
+ "byways.dlg.shy_boat_adele_own": [
+  {
+   "who": "bw_adele",
+   "text": "想坐船，就站到水边去看山。心里也别催它，它听得见。"
+  },
+  {
+   "who": "elaina",
+   "text": "真的听得见？"
+  },
+  {
+   "who": "bw_adele",
+   "text": "西蒙心里一催，它就后退。我试过的。"
+  }
+ ],
+ "byways.dlg.mail_simon": [
+  {
+   "who": "narrator",
+   "text": "西蒙的信，字很大，很用力。"
+  },
+  {
+   "who": "narrator",
+   "text": "「船最近胖了。阿德尔说是我每天给它上油上的。我说的是船，不是她。」"
+  },
+  {
+   "who": "narrator",
+   "text": "「她让我补一句：另一个阿德尔也很好。」"
+  },
+  {
+   "who": "narrator",
+   "text": "「贻贝趁热吃。」"
+  }
  ]
 }

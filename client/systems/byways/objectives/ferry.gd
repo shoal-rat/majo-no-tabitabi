@@ -1,6 +1,6 @@
 extends "res://systems/byways/objective.gd"
 ## ferry — bring somebody over the water, whatever way she thinks of: {npc, from: place (where they stand), to: {place, r =
-## 5}, scream = 9 (m/s they put up with behind her on the broom), var? ("broom" | "ice" | "raft"), cry? (a line when it
+## 5}, scream = 9 (m/s they put up with behind her on the broom), timber? [places] (driftwood that lies about), var? ("broom" | "ice" | "raft"), cry? (a line when it
 ## goes too fast), wet? (a line when they have had to swim back)}.
 ## Broom: hover beside them and take them on; too fast and they take hold of the handle. Ice: they walk as far as it holds.
 ## A raft: they step on whatever log comes near and off it at the other side. Whoever gets wet is back at the start.
@@ -19,6 +19,9 @@ func enter(_restore: bool) -> void:
 	var b := place("to")
 	_u = Vector3(b.x - a.x, 0, b.z - a.z).normalized()
 	_stand()
+	var C = G.sys("craft")
+	for p in (d.get("timber", []) if C and run.things.is_empty() else []):
+		run.things.append(C.spawn("log", Places.at(p) + Vector3(0, 0.4, 0), {"basis": Basis(Vector3.UP, 0.7 * p.p[0]), "persistent": true}))
 	hot(func(_o): return _n.pos + Vector3(0, 0.9, 0), "ride", _ride, {"radius": 5.0, "priority": 6, "broom": true,
 		"enabled": func(): return _how == "" and pl().on_broom and pl().speed < 4.0 and B.can_talk()})
 	hot(func(_o): return _n.pos + Vector3(0, 0.9, 0), "talkWait", func(): B.say_soon(str(d.dlg), str(d.npc), run), {"radius": 2.8, "priority": 3,

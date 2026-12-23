@@ -72,11 +72,7 @@
 				"effects": [{ "world": { "id": "fold_cloud", "v": "free" }, "seen": "forecast" }],
 				"unlock": ["two_bakers"]
 			},
-			"wet": {
-				"reward": { "dust": 45, "items": { "sun_tea": 1 } },
-				"effects": [{ "world": { "id": "fold_cloud", "v": "wet" }, "seen": "forecast" }],
-				"unlock": ["two_bakers"]
-			}
+			"wet": { "reward": { "dust": 45, "items": { "sun_tea": 1 } }, "effects": [{ "world": { "id": "fold_cloud", "v": "wet" }, "seen": "forecast" }], "unlock": ["two_bakers"] }
 		}
 	},
 	{
@@ -138,10 +134,7 @@
 				],
 				"next": [{ "to": "first" }]
 			},
-			"first": {
-				"all": [{ "k": "talk", "npc": "bw_mona", "dlg": "two_bakers_first", "var": "said" }],
-				"next": [{ "if": "said==brace", "to": "brace" }, { "to": "cross" }]
-			},
+			"first": { "all": [{ "k": "talk", "npc": "bw_mona", "dlg": "two_bakers_first", "var": "said" }], "next": [{ "if": "said==brace", "to": "brace" }, { "to": "cross" }] },
 			"brace": {
 				"all": [
 					{
@@ -370,11 +363,67 @@
 				"effects": [{ "world": { "id": "standing_walkers", "v": "pegs" } }, { "world": "stone_pegs" }],
 				"unlock": ["borrowed_rain"]
 			},
-			"myth": {
-				"reward": { "dust": 45, "items": { "roasted_apple": 1 } },
-				"effects": [{ "world": { "id": "standing_walkers", "v": "myth" } }],
-				"unlock": ["borrowed_rain"]
+			"myth": { "reward": { "dust": 45, "items": { "roasted_apple": 1 } }, "effects": [{ "world": { "id": "standing_walkers", "v": "myth" } }], "unlock": ["borrowed_rain"] }
+		}
+	},
+	{
+		"id": "three_sketches",
+		"giver": "otto",
+		"rumour_r": 70,
+		"offer": { "when": { "errand": "er_hat" }, "start": "draw" },
+		"nodes": {
+			"draw": {
+				"all": [
+					{
+						"as": "birds",
+						"k": "moment",
+						"act": "birds",
+						"from": { "lm": "ancient_tree", "x": -12, "z": 52, "r": 9 },
+						"target": { "lm": "ancient_tree", "y": 27 },
+						"when": { "hour": [4.8, 7.4] },
+						"every": 11,
+						"open": 1.8,
+						"var": "hits",
+						"caption": "byways.three_sketches.cap.birds"
+					},
+					{
+						"as": "arc",
+						"k": "moment",
+						"act": "arc",
+						"from": { "p": [-287, -734], "r": 8 },
+						"target": { "p": [-299.4, -751.5], "y": 0.3 },
+						"up": 7,
+						"when": { "rain": true },
+						"call": "water",
+						"every": 12,
+						"open": 1.8,
+						"var": "hits",
+						"caption": "byways.three_sketches.cap.arc"
+					},
+					{
+						"as": "leap",
+						"k": "moment",
+						"act": "leap",
+						"from": { "shore": [205, 350], "to": [185, 402], "back": 2.0, "r": 8 },
+						"target": { "p": [186, 400], "water": true },
+						"up": 2,
+						"when": { "hour": [20.5, 4.0] },
+						"every": 12,
+						"open": 1.7,
+						"var": "hits",
+						"caption": "byways.three_sketches.cap.leap"
+					}
+				],
+				"next": [{ "to": "home" }]
+			},
+			"home": {
+				"all": [{ "k": "talk", "npc": "otto", "dlg": "three_sketches_home", "var": "corner" }],
+				"next": [{ "if": "corner==figure", "to": "end:figure" }, { "to": "end:plain" }]
 			}
+		},
+		"ends": {
+			"figure": { "reward": { "dust": 55, "items": { "paint_nuts": 2 } }, "effects": [{ "world": { "id": "oak_gallery", "v": "figure" } }] },
+			"plain": { "reward": { "dust": 55, "items": { "paint_nuts": 2 } }, "effects": [{ "world": { "id": "oak_gallery", "v": "plain" } }] }
 		}
 	}
 ]

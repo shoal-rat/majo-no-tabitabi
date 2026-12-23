@@ -484,6 +484,19 @@ func talk(who: String) -> void:
 	dirty()
 
 
+## Has somebody who lives with the errands a word about a byway for her just now? (errands.talk asks before it speaks)
+func speaks_for(who: String) -> bool:
+	if people == null or not people.guests.has(who):
+		return false
+	for r in _live:
+		if r.talk_for(who):
+			return true
+	for id in order:
+		if str(quests[id].giver) == who and offer_state(id) in ["open", "soon", "active", "aside"]:
+			return true
+	return people.chat_of(who).any(func(row): return Cond.test(row.get("when", {})))
+
+
 func _talk(who: String) -> void:
 	for r in _live:
 		var o = r.talk_for(who)
@@ -522,7 +535,7 @@ func _talk(who: String) -> void:
 				if has_script(id + "_later"):
 					await say(id + "_later", who)
 					return
-	for row in people.defs[who].get("chat", []):
+	for row in people.chat_of(who):
 		if Cond.test(row.get("when", {})):
 			# what became of it may be in the words: they read the finished byway's variables
 			var past = row.get("when", {}).get("byway")
@@ -869,6 +882,8 @@ func npc(id: String):
 
 
 func name_of(id: String):
+	if people and people.guests.has(id):
+		return G.sys("errands").name_of(id)
 	return G.t("byways.name." + id) if people and people.known(id) else null
 
 

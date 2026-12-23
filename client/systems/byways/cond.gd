@@ -1,6 +1,6 @@
 extends RefCounted
 ## cond — one condition of the byways: every field of the Dictionary must hold.
-##   passed "quest.step" · done "quest" · flag / not_flag · byway {id, end?, after_h?} or "id" · run {id, n: [nodes], var?: "way==wood"}
+##   passed "quest.step" · done "quest" · errand "er_hat" (done) · flag / not_flag · byway {id, end?, after_h?} or "id" · run {id, n: [nodes], var?: "way==wood"}
 ##   offer {id, s: [states of byways.offer_state]} · var "lit>=4" (also ["a>1", "b<2"]) · hour [from, to] (wraps midnight) · night · rain · dry · cover [lo, hi] · wind lo
 ##   front_h h (a rain front is due over the place within h game hours) · region · near {place, r, dy?} · item {id, n}
 ##   knows "thread" · ability "moon" · level {k: an element or an upgrade, n} · mark id · since h (game hours since the run came to this node) · any [..] · not {..}
@@ -33,6 +33,9 @@ static func _one(k: String, v, run) -> bool:
 		"done":
 			var Q = G.sys("quests")
 			return Q != null and Q.is_done(str(v))
+		"errand":
+			var E = G.sys("errands")
+			return E != null and E.is_done(str(v))
 		"flag", "not_flag":
 			var sv = G.sys("save")
 			return sv != null and bool(sv.flags().get(str(v), false)) == (k == "flag")
