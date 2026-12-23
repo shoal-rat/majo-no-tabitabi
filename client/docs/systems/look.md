@@ -507,8 +507,9 @@ the web's per-parcel field attribute, so they drew white. The toon shader paints
 slope ± .06 noise)`, the slope from two field reads 2 m out), on the river's gravel bank (`1 − smoothstep(8, 11.5 + 3
 n2, river m)`), on the beach (`mv_sand`: sand in tongues up to 0.8–3.6 m over the sea, away from rivers) and below 0.25–0.5 m; the damp
 strip beside the bank tints the blades `× .8, .9, .84`. The terrain paints the same bank with the web's river gravel
-(`0xc9bda0` / `0xa39a86`, damp before it) with cobbles in bars, the sea's sand with a wet band, a wrack line of weed
-and shell and ripples, and its steep ground as rock (below). Cost: the blades +2 field reads.
+(`0xc9bda0` / `0xa39a86`, damp before it) with cobbles in bars, the sea's sand with a wet band, ripples and a
+thread of weed and shell along the last high water, both in the land's own stone ([lands.md](lands.md)), and its steep
+ground as rock (below). Cost: the blades +2 field reads.
 While the trial lake is flooded (`World.set_flooded`) the rings read the bake's height patch (`Look.grass_flood`, a
 327 × 227 RF texture) inside its rect: on the dry field the blades hung 12 m over the water.
 
@@ -605,40 +606,44 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   cliff in flutes, and whatever is read from a flute stripes the wall like a bar code: its normal, its shadow, even the
   screen's derivatives. So a wall takes `wall_n` for its light and its planes, how fine a detail may be comes from the
   distance, and its shadow is looked up 3 m in front of it. The landforms' own meshes keep the planes they are cut in.
-- **Beds** of 4–20 m dip and undulate over hundreds of metres, and every 50 m or so a fault throws them up or down by a few
-  metres: without it they run round a mountain like courses of masonry. A hard bed ends in a lit ledge with a torn lip over a
-  shaded, recessed foot; the hardest ledges run the whole wall, the others come and go along it. A tier is paler at its head
-  than at its foot.
-- **Blocks.** Every tier between two hard beds is broken on its own and leans its own way, so blocks end at the bedding plane,
-  and a thick tier breaks into bigger ones: 15 × 44 m and up, 1.6 times that on the chalk coast, twice on the Frostwatch and
-  the tepui (`ROCK_BIG`). `tools/look/gen-facets.mjs` cuts
-  a slow relief into straight-edged blocks: every block takes the slope the relief has there, rounded to the few
-  directions in which such rock breaks, so neighbours often lie in one plane and an edge is either proud (a worn light
-  line) or an inner corner (shade). `rock_tiles.png` holds the blocks and, in its second layer, what has broken off them: turn,
-  tip, tone, distance to the nearest open joint, all with mip-maps, so a far block fades and never glitters. Chips of
-  5 × 15 m come in within ~150 m, a finer break of 2 × 3 m within ~70 m; from afar the wall's buttresses (54 × 110 m) take
-  over and run through all its tiers.
-- **One brush at every distance.** Every face carries a slow wash of its own and strokes laid the way it leans, many on one
-  face, hardly any on the next, more along its edges. As on the fields the distance picks among the octaves of one noise, so
-  from 50 m to a kilometre off a stroke is about as big on the canvas; nearer by it keeps its size, about a metre. The same
-  strokes tear the lip of a ledge, the rim of the moss, the turf's edge and the tide line, so none of them is airbrushed.
-  Near by the open joints thin out, because a net of cracks reads as plaster.
-- **Light and shade as a painter lays them.** Whatever the hour, a plane turned to the sun's side of its wall is pale and
-  warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade. A plane the
-  sun grazes stands in half light instead of flickering between the two, and shaded rock takes a clear, cool sky light.
+- **One relief runs through the whole wall.** Its buttresses (62 × 150 m) turn it to the light and away from it, blocks of
+  20 × 30 m break them, chips of 7 × 10 m come in within ~150 m and a finer break of 2 × 3 m within ~70 m; blocks and
+  buttresses are twice as big on the Frostwatch and the tepui, 1.6 times on the chalk coast (`ROCK_BIG`). Nothing starts
+  anew at a bed: planes that end at every bed read as courses of masonry. `tools/look/gen-facets.mjs` cuts a slow relief
+  into straight-edged blocks: every block takes the slope the relief has there, rounded to the few directions in which such
+  rock breaks, so neighbours often lie in one plane and an edge is either proud (a worn light line) or an inner corner
+  (shade). `rock_tiles.png` holds the blocks and, in its second layer, what has broken off them: turn, tip, tone, distance to
+  the nearest open joint, all with mip-maps, so a far block fades and never glitters. A wall turns in steps of 40°, every
+  buttress on its own side of them, so a mountain a kilometre off shows a few big planes instead of a mosaic.
+- **Ledges** stand 30 m or so apart (times `ROCK_BIG`) at uneven heights, each on its own stretch of 40–120 m, thin at both
+  ends (`tr_ledge`; one in five runs on and on), and every buttress carries its own a little higher or lower than the
+  next, so no line runs round a mountain. Turf or a lit lip on top, below it an undercut that runs out into the wall.
+  Between them the stone is bedded, 3–8 m a bed, each a shade paler or deeper than the next, and gone here and there.
+- **One brush at every distance.** Every face carries a slow wash of its own and a few strokes laid the way it leans, more on
+  one face, hardly any on the next. As on the fields the distance picks among the octaves of one noise, so from 50 m to a
+  kilometre off a stroke is about as big on the canvas; nearer by it keeps its size, about a metre, and grows fainter. The
+  same strokes tear the lip of a ledge, the rim of the moss, the turf's edge and the tide line, so none of them is
+  airbrushed. Near by the open joints thin out, because a net of cracks reads as plaster, and the planes part more
+  clearly instead.
+- **Light and shade as a painter lays them.** Whatever the hour, a plane turned to the sun's side of its wall is pale
+  and warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade;
+  where shade, foot and stain meet the stone keeps two fifths of its value, so no wall has black holes, and a dark
+  stone takes a little sky light of its own there. A plane the sun grazes stands in half light instead of flickering
+  between the two, and shaded rock takes a clear, cool sky light.
 - **Colour** is the land's own stone (`mv_land` layer 3), or the landform's `map_tint`; warm and cool zones of 45 m, a
-  rusty cast on some tiers. The region's style (`data/map/landforms.json` `tint[].style`, `map_tint_style`): x dark stains
-  below the hard beds where water seeps out, y a bed of dark flint at a chalk tier's head, z how deep the joints are, w how
-  green the ledges.
-- **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, loose stones where the rock lies no steeper
-  than they do (about 40°), a dark wet foot with weed at the sea, wet rock where a fall runs, the Frostwatch's snow. On a beach
-  and on a brook's bank only a real step (from about 45°) is rock: sand and gravel run up to its foot.
-- **Shapes.** The landforms are hewn too (`_hewn` in `systems/world/landforms.gd`: every face flat, its edges split), with
-  real ledges and an uneven plan, and solid exactly where they are drawn ([map-design.md](map-design.md) §6); the turf on a
-  tower is torn along its rim and hangs over it. The cliffs of
-  the ground itself have their ledges painted, not built.
+  rusty cast on a buttress here and there. The region's style (`data/map/landforms.json` `tint[].style`,
+  `map_tint_style`): x dark stains below the ledges where water seeps out, y a bed of dark flint just under a chalk
+  ledge's height, z how deep the joints are, w how green the ledges.
+- **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, here and there a garden hanging a
+  few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (about
+  40°), a dark wet foot with weed at the sea, wet rock where a fall runs, the Frostwatch's snow. On a beach and on a
+  brook's bank only a real step (from about 45°) is rock: sand and gravel run up to its foot.
+- **Shapes.** The landforms are hewn too (`_hewn` in `systems/world/landforms.gd`: every face flat, its edges split),
+  with real ledges and an uneven plan, and solid exactly where they are drawn ([map-design.md](map-design.md) §6); the
+  turf on a tower is torn along its rim and hangs over it. The cliffs of the ground itself have their ledges painted,
+  not built.
 
-A rock pixel takes 9 to 12 reads for all of this: the wall's facing, four or five noises, two or three tiles, the land's
+A rock pixel takes 8 to 12 reads for all of this: the wall's facing, four or five noises, two to four tiles, the land's
 stone, the stains and the loose stones where they show. `wxz` and `aw` (which way a face looks) serve the snow block after it.
 
 ## The flower sea

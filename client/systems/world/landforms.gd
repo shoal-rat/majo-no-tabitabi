@@ -271,8 +271,9 @@ const SHELF := Color(1.0, 1.0, 0.25, 1.0)
 
 
 ## The rock's own strip between consecutive rings: every quad is one flat face with edges round it, and a bent
-## quad breaks into two along the diagonal that stands out. Same winding and paint as _strip.
-func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable(), closed := true) -> void:
+## quad breaks into two along the diagonal that stands out. Same winding and paint as _strip. along: the rings follow each
+## other along a path, not up a wall, and a ledge is as wide as the step within its ring.
+func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable(), closed := true, along := false) -> void:
 	var v: PackedVector3Array = acc[0]
 	var n: PackedVector3Array = acc[1]
 	var idx: PackedInt32Array = acc[2]
@@ -291,7 +292,8 @@ func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable(), c
 			var a0 := na.length()
 			var b0 := nb.length()
 			var o := v.size()
-			var tone := SHELF if (na + nb).y > 0.6 * (a0 + b0) and Vector2(hi[a].x - lo[a].x, hi[a].z - lo[a].z).length() < 3.0 else STONE
+			var deep := (lo[a1] if along else hi[a]) - lo[a]
+			var tone := SHELF if (na + nb).y > 0.6 * (a0 + b0) and Vector2(deep.x, deep.z).length() < 3.0 else STONE
 			if a0 < 1e-3 or b0 < 1e-3:   # a triangle, or nothing
 				if maxf(a0, b0) < 1e-3:
 					continue
@@ -545,8 +547,6 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 			_rock(Vector3(px, maxf(W.height_at(px, pz), -0.8), pz), rng.randf_range(0.8, 2.6) * clampf(r / 8.0, 0.6, 1.5), rng)
 
 
-## The radius profile up the tower (0 = foot .. 1 = top): shape 0 a column with rounded shoulders, 1 a cone, 2 a
-## bottle (a waist, the crown wider again), 3 a needle; a flared crown lip over an undercut on top of any.
 ## A ring of surf on the sea round a foot: from just inside the rock (u = 1 in the shader) out w metres (u = 0).
 func _foot_foam(ring: PackedVector3Array, c: Vector2, w: float) -> void:
 	var o := _foam_v.size()
@@ -567,6 +567,8 @@ func _foot_foam(ring: PackedVector3Array, c: Vector2, w: float) -> void:
 		_foam_i.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
 
 
+## The radius profile up the tower (0 = foot .. 1 = top): shape 0 a column with rounded shoulders, 1 a cone, 2 a
+## bottle (a waist, the crown wider again), 3 a needle; a flared crown lip over an undercut on top of any.
 func _prof(y: float, base: float, hgt: float, taper: float, kind: String, spec := {}) -> float:
 	var yn := clampf((y - base) / hgt, 0.0, 1.0)
 	if kind == "knob":
@@ -840,8 +842,9 @@ func _bridge(b: Dictionary, nz: FastNoiseLite) -> void:
 	_hewn(g.far, rings.filter(func(r: PackedVector3Array) -> bool: return rings.find(r) % 2 == 0))
 
 
-## The arch: one buttress swept from the cliff out to its sea pier, an elliptical opening cut under it. Its walls are
-## beds: each stands forward or back of the next (ledges the whole length) and is broken into blocks along it.
+## The arch: one buttress swept from the cliff out to its sea pier, an elliptical opening cut under it. Its walls are big
+## planes that turn a few degrees at every joint and run through all the beds; the beds dip seaward and swell, and three
+## of them end in a real ledge.
 func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 	var p0 := Vector3(float(a.a[0]), 0.0, float(a.a[2]))
 	var p1 := Vector3(float(a.b[0]), 0.0, float(a.b[2]))
@@ -864,32 +867,59 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 		return [w * (0.85 + 0.15 * (1.0 - s)), bot, y1]
 	var fwd := (p1 - p0).normalized()
 	var side := Vector3(-fwd.z, 0.0, fwd.x)
-	# the beds up the wall: top, how far back they stand, the length of their blocks
-	var beds: Array = [[2.4, 0.9, 9.0], [7.6, 0.1, 13.0], [11.0, 1.0, 6.0], [18.5, 0.25, 11.0], [21.0, 1.3, 5.0], [28.5, 0.0, 14.0], [31.5, 1.1, 7.0], [99.0, 0.3, 9.0]]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(a.seed)
+	# the joints of either wall: metres along it, how far the rock stands back there
+	var joints: Array = []
+	for w in 2:
+		var line := PackedVector2Array([Vector2(-1.0, 0.8)])
+		while line[-1].x < span:
+			line.append(Vector2(line[-1].x + rng.randf_range(4.5, 11.0), 0.4 + (1.9 if line.size() % 2 else 0.0) * rng.randf_range(0.4, 1.0)))
+		joints.append(line)
+	# the beds: top at mid span, how far they stand back
+	var beds: Array = [[4.2, 0.0], [12.5, 0.9], [14.6, 0.25], [24.0, 0.5], [32.5, 1.5], [99.0, 0.6]]
+	var bed := func(j: int, s: float) -> float:
+		return float(beds[j][0]) + (0.0 if j == beds.size() - 1 else 3.4 * (0.5 - s) + 0.9 * sin(s * 7.0 + j * 2.1))
+	# (where the rings stand: at the joints, close together round the opening)
+	var at_s := PackedFloat32Array([0.0, 1.0])
+	for k in 19:
+		at_s.append(0.53 - 0.998 * hs * cos(PI * k / 18.0))
+	for line: PackedVector2Array in joints:
+		for q in line:
+			if q.x > 0.8 and q.x < span - 0.8:
+				at_s.append(q.x / span)
+	at_s.sort()
 	var rings: Array = []
-	var steps := 46
-	for i in steps + 1:
-		var s := float(i) / steps
+	var run := PackedFloat32Array()
+	for i in at_s.size():
+		var s := at_s[i]
+		if i > 0 and i < at_s.size() - 1 and (s - at_s[i - 1]) * span < 0.25:
+			continue
+		run.append(s)
 		var q: Array = sec.call(s)
 		var bot: float = q[1]
 		var y1: float = q[2]
 		var walls: Array = []
 		for w in 2:
+			var line: PackedVector2Array = joints[w]
+			var u := 0
+			while line[u + 1].x < s * span:
+				u += 1
+			var plan := lerpf(line[u].y, line[u + 1].y, (s * span - line[u].x) / (line[u + 1].x - line[u].x))
 			var wall := PackedVector3Array()
 			var ys := PackedFloat32Array([bot, bot + 1.0])
-			for b: Array in beds:
-				ys.append_array([clampf(float(b[0]) - 0.12, bot + 1.0, y1 - 0.9), clampf(float(b[0]) + 0.12, bot + 1.0, y1 - 0.9)])
+			for j in beds.size():
+				ys.append_array([clampf(bed.call(j, s) - 0.15, bot + 1.0, y1 - 0.9), clampf(bed.call(j, s) + 0.15, bot + 1.0, y1 - 0.9)])
 			ys.append_array([y1 - 0.9, y1])
 			for k in ys.size():
 				var j := 0
-				while float(beds[j][0]) < ys[k]:
+				while bed.call(j, s) < ys[k]:
 					j += 1
-				var block := floorf(s * span / float(beds[j][2]) + j * 0.37 + w * 0.5)
-				var back := float(beds[j][1]) + 1.5 * nz.get_noise_2d(block * 3.1 + w * 40.0, j * 5.3 + 90.0) + 0.05 * hw * nz.get_noise_2d(s * 9.0, ys[k] * 0.2 + w * 9.0)
-				var lat := float(q[0]) * 1.06 - back - (1.0 if k == 0 or k == ys.size() - 1 else 0.0)
+				var back := plan + float(beds[j][1])
+				var lat := float(q[0]) * 1.06 - back - (0.8 if k == 0 or k == ys.size() - 1 else 0.0)
 				var at: Vector3 = path.call(s) + side * lat * (1.0 if w == 0 else -1.0)
-				if i == steps:   # the pier's own end: its beds step back too
-					at -= fwd * back
+				if i == at_s.size() - 1:   # the pier's own end: its beds step back too
+					at -= fwd * float(beds[j][1])
 				at.y = ys[k] + (0.5 * nz.get_noise_2d(at.x * 0.3, at.z * 0.3) if k == ys.size() - 1 else 0.0)
 				wall.append(at)
 			walls.append(wall)
@@ -898,25 +928,47 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 		walls[1].reverse()
 		ring.append_array(walls[1])
 		rings.append(ring)
-	# the pier's end: the same beds, each broken once across and standing out there
-	var last: PackedVector3Array = rings[steps]
+	# the pier's end: the same beds, one joint down all of them
+	var last: PackedVector3Array = rings[-1]
 	var top_k := (last.size() - 1) / 2
 	var prow: Array = []
 	for k in top_k:
 		var l := last[last.size() - 1 - k]
-		var j := 0
-		while float(beds[j][0]) < last[k].y:
-			j += 1
-		prow.append(PackedVector3Array([l, l.lerp(last[k], 0.5 + 0.6 * nz.get_noise_2d(j * 7.7, 31.0)) + fwd * 1.2, last[k]]))
+		prow.append(PackedVector3Array([l, l.lerp(last[k], 0.62) + fwd * 1.6, last[k]]))
 	prow.append(PackedVector3Array([last[top_k], last[top_k], last[top_k]]))
 	var g := _group(p1.x, p1.z)
 	for lod in 2:
-		_hewn(g.near if lod == 0 else g.far, rings, g if lod == 0 else {})
+		_hewn(g.near if lod == 0 else g.far, rings, g if lod == 0 else {}, Callable(), true, true)
 		_hewn(g.near if lod == 0 else g.far, prow, g if lod == 0 else {}, Callable(), false)
-	var smooth := _sweep(path, sec, 46, 20, nz)
+	# what grows on it and the foam round its feet keep to the same rock
+	var rows: Array = []
+	var r := 0
+	for i in 47:
+		while run[r + 1] < i / 46.0 - 1e-4:
+			r += 1
+		var row := PackedVector3Array()
+		for k in 20:
+			row.append(_on_arch(rings[r], k).lerp(_on_arch(rings[r + 1], k), (i / 46.0 - run[r]) / (run[r + 1] - run[r])))
+		rows.append(row)
 	if _wonders:
-		_wonders.arch(smooth)
-	_arch_surf(smooth)
+		_wonders.arch(rows)
+	_arch_surf(rows)
+
+
+## Point k of 20 round a ring of the arch: from half way up one wall over the crest (5), down the other and back under it.
+static func _on_arch(ring: PackedVector3Array, k: int) -> Vector3:
+	var m := (ring.size() - 1) / 2   # the points of a wall
+	if k == 5 or k == 15:
+		return ring[m] if k == 5 else ring[0].lerp(ring[-1], 0.5)
+	var high := 0.5 + k / 8.0 if k < 5 else 1.75 - k / 8.0 if k < 15 else k / 8.0 - 2.0
+	var wall := ring.slice(m + 1) if k > 5 and k < 15 else ring.slice(0, m)
+	if k > 5 and k < 15:
+		wall.reverse()
+	var y := lerpf(wall[0].y, wall[-1].y, high)
+	var j := 0
+	while j < m - 2 and wall[j + 1].y < y:
+		j += 1
+	return wall[j].lerp(wall[j + 1], clampf((y - wall[j].y) / maxf(wall[j + 1].y - wall[j].y, 1e-3), 0.0, 1.0))
 
 
 ## Trace the actual two sea contacts of the arch, including the

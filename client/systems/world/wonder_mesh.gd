@@ -19,7 +19,6 @@ var bed := preload("res://systems/world/atelier_mesh.gd").new()
 var simple := false
 var scatter := RandomNumberGenerator.new()
 var footings := PackedVector3Array()
-var ribs := PackedVector3Array()
 
 
 ## Passable, flat fractured caps. Contact faces come directly from

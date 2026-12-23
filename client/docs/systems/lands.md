@@ -77,20 +77,27 @@ turns into mould instead of brush strokes.
   72 m round a spot). The far field keeps this as its light and shade, so a slope seen from the broom has form.
 - **The far field is its tips.** From 8 m on the ground turns into the land's tip colour, which the blades take too
   (`mv_meadow_far`). From 0.12 m a pixel on, the noises of 9 and 23 m sink into their mean: only the big shapes are left.
-- **One brush at every distance.** Strokes lie along the wind over the whole field, in its tone and through every edge in
-  it. The four channels of one noise are an octave apart and the distance picks among them, so a stroke is 0.6 m wide 30 m
-  off and 5 m wide 240 m off: about as wide on the canvas, like a painter's brush. Near by they are the tussocks between
-  the blades, from high up they make the island a painted map.
+- **One brush at every distance.** Broad dabs, about twice as long as wide, lie along the wind over the whole field, in its
+  tone and through every edge in it. The four channels of one noise are an octave apart and the distance picks among them,
+  so a dab is 3 m wide 30 m off and 20 m wide 240 m off: about as wide on the canvas, like a painter's brush. A dab has
+  an edge, soft but there, and where the two tones meet the dabs tear the border. Near by they are the tussocks between the
+  blades, from high up they make the island a painted map. (Long thin strokes read as combed sand or as motion blur, dabs
+  of full contrast as camouflage.)
 - **Bare earth** shows in ragged patches of 1–5 m, in the land's own soil: much of it is the stone it weathered from, so
   chalk shows white and ash red. Stones of the land's share lie in it. From afar the few spots of a rich meadow close, and
-  those of a stony land run into strokes like the rest of the field.
+  those of a stony land run into dabs like the rest of the field.
 - **A short turf is a lawn.** Under about 0.8 m of the table's `height` (the home meadow has 1.0) the ground wears a sward of
   its own, the TURF tile (`tools/look/gen-ground.mjs`), its blades are slender and keep close to the ground's colour: chalk
   downs, moors and alpine turf read as one lawn, not as a scatter of tufts over paint.
+- **Rivers** lie in gravel, and a ragged strip of it 1–6 m wide stands above the water (`mv_gravel`, by height: all water is
+  at y 0 and begins some 13 m from a river's line); the blades end where the gravel does.
 - **Wind crests** some 40 m apart run over the field in gusts (`mv_wind_wave`); the blades lie over in them and turn
   their pale sides up, the far ground takes the same light.
 - **Paths** are worn into the turf with a soft, ragged edge; the grass is trodden short at the rim, stands uncut just
-  beyond it and hangs over. **Shores** have sand in tongues, a wet band, a wrack line and bars of pebbles.
+  beyond it and hangs over. **Shores** have sand in tongues, a wet band, bars of pebbles and one thread of weed and
+  shell where the last high water stood (`off`: metres along the ground, so it is as thin on a flat beach as on a steep
+  one). Sand, gravel and pebbles are the land's own stone ground down (`tr_grains`: three parts of layer 3, two of the
+  plain sand): grey under the heather, ochre by the painted downs, white under the chalk.
 
 ## Flower drifts
 
@@ -100,8 +107,8 @@ ground, the coloured tips among the blades, the sprays near the eye (`Look.FLOWE
 which `Lands.gather` thins out between the drifts and tints in the land's colours. The rows and their saved numbers
 stay. A drift is of one of the land's two flowers, with a stem in ten of the other in it; where the two kinds of drift
 meet they mingle. Heads stand in clumps of 2–7 m with green between them, so a drift is a cluster of dabs and not a
-stain; where the heads pass under a pixel the field's own brush strokes carry the colour, close in the heart of the drift
-and scattered at its rim.
+stain; where the heads pass under a pixel each clump is one dab with an edge, a little greyer than its flowers, close in the
+heart of the drift and scattered at its rim.
 
 ## Small plants
 

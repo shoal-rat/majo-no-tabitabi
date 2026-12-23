@@ -28,10 +28,10 @@ vec4 mv_lie(sampler2D noise, vec2 p) {
 // where the land swells), then value: sun-dried crowns over cooler, deeper hollows. a, b = layers 1, 2; lie = mv_lie;
 // n3 = noise at p / 9.1 .r, n4 = at p / 23 + 0.45 .g.
 vec3 mv_meadow(vec4 a, vec4 b, float swell, vec4 lie, float g1, float n3, float n4) {
-	vec3 c = mix(a.rgb, b.rgb, smoothstep(a.a - 0.02, a.a + 0.05, 0.36 * g1 + 0.4 * lie.r + 0.24 * swell + 0.04 * (n4 - 0.42)));
+	vec3 c = mix(a.rgb, b.rgb, smoothstep(a.a - 0.02, a.a + 0.05, 0.36 * g1 + 0.4 * lie.r + 0.24 * swell + 0.11 * (n4 - 0.42)));
 	c *= c;
 	float v = clamp(0.47 + 1.3 * (swell - 0.5) + 0.26 * (lie.b - 0.5) + 0.34 * (g1 - 0.42) + 0.16 * (n4 - 0.42), 0.0, 1.0);
-	c *= mix(vec3(0.46, 0.66, 0.84), vec3(1.2, 1.1, 0.88), v) * (0.94 + 0.08 * n3 + 0.05 * n4);
+	c *= mix(vec3(0.46, 0.66, 0.84), vec3(1.16, 1.12, 0.92), v) * (0.94 + 0.08 * n3 + 0.05 * n4);
 	return c * mix(vec3(1.0), vec3(0.84, 0.926, 1.16), mv_sky.z);
 }
 // Bare earth showing through, in patches of 1-5 m with a ragged rim: level = layer 2 a.
@@ -43,6 +43,12 @@ float mv_bald(float level, float g2, float n3, float n4) {
 float mv_flats(vec2 p, float wob) {
 	return p.x < -1650.0 && p.y > -30.0 && p.y < 690.0 ? 1.0 - smoothstep(296.0, 326.0, length(p - vec2(-2020.0, 330.0)) + 34.0 * (wob - 0.5)) : 0.0;
 }
+// A river's gravel: its bed and a strip 1-6 m wide above the water, in tongues between the turf's. 0..1 at height h over the
+// water, river m from its line.
+float mv_gravel(float h, float river, float g2, float n3, float n4) {
+	float top = 0.35 + 0.9 * g2 + 1.5 * (n4 - 0.42) + 0.9 * (n3 - 0.5);
+	return max(1.0 - smoothstep(8.0, 11.5 + g2 * 3.0, river), (1.0 - smoothstep(20.0, 34.0, river)) * (1.0 - smoothstep(top - 0.1, top + 0.2, h)));
+}
 // How high the sea's sand reaches (m), in tongues between the turf's.
 float mv_sand(float g2, float n3, float n4) {
 	return clamp(0.5 + 3.0 * g2 + 1.9 * (n3 - 0.5) + 1.2 * (n4 - 0.42), 0.8, 3.6);
@@ -51,13 +57,13 @@ float mv_sand(float g2, float n3, float n4) {
 // crowns. The terrain turns to it from 8 m on, the blades with it.
 vec3 mv_meadow_far(vec3 c, vec3 tip, float swell, vec4 lie, float n4) {
 	float k = smoothstep(0.24, 0.76, swell + 0.28 * (lie.b - 0.5) + 0.12 * (n4 - 0.42));
-	vec3 t = tip * tip * mix(vec3(0.5, 0.68, 0.84), vec3(1.12, 1.06, 0.9), k);
+	vec3 t = tip * tip * mix(vec3(0.5, 0.68, 0.84), vec3(1.09, 1.07, 0.92), k);
 	return mix(c, t * mix(1.0, 0.85, mv_sky.z), 0.22 + 0.26 * k + 0.1 * smoothstep(0.55, 0.8, lie.a));
 }
 // Petals seen over green, k of them: a plain blend of two opposite hues would turn brown between them.
 vec3 mv_petals(vec3 c, vec3 petal, float k) {
 	vec3 m = mix(c, petal, k);
-	return max(mix(vec3(mv_lum(m)), m, 1.0 + 1.6 * k * (1.0 - k)), vec3(0.0));
+	return max(mix(vec3(mv_lum(m)), m, 1.0 + 0.6 * k * (1.0 - k)), vec3(0.0));
 }
 // The tussocks of a sward, 0.5-2 m across, deep ones among light ones: the dabs one sees from the path and the broom.
 vec3 mv_tussock(float k) {

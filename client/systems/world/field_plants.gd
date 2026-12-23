@@ -9,6 +9,9 @@ const JADE := Color("2d8165")
 const SEDGE := Color("7baf4b")
 const SHADE := Color("205258")
 const TIP := Color("b2cb5c")
+const FROND := Color("1f6b48")
+const FROND_TIP := Color("5f9a3e")
+const FROND_SUN := Color("8fb046")
 const ROSE := Color("ff7c9f")
 const STRAW := Color("d9c58c")
 const SILVER := Color("f4ead4")
@@ -237,26 +240,26 @@ func umbel() -> void:
 
 
 func fern() -> void:
-	# Opposite pinnae taper down the bowed rachis.
-	for i in 9:
+	# A shuttlecock of bowed fronds, feathered by narrow opposite pinnae: longest at a third of the way, none at the tip.
+	for i in 7:
 		var d := radial(i * 2.4)
 		var side := U.cross(d)
 		var scale := 0.83 + 0.21 * sin(i * 4.5)
 		var old := -U * 0.09
-		for j in range(1, 9):
-			var t := float(j) / 8.0
+		for j in range(1, 11):
+			var t := float(j) / 10.0
 			var p := (d * (0.85 * t) + U * (1.49 * t - 1.04 * t * t)) * scale
-			var c := JADE.lerp(TIP if i % 3 == 0 else SEDGE, t)
+			var c := FROND.lerp(FROND_SUN if i % 3 == 0 else FROND_TIP, t)
 			face(old - side * 0.014, old + side * 0.014, p + side * 0.013, p - side * 0.013, c)
 			if j >= 2:
-				var w := (0.065 + sin(t * PI) * 0.116) * scale
+				var w := (0.018 + 0.2 * sin(PI * pow(t, 0.62))) * scale
 				for sign_x in [-1, 1]:
-					var mid: Vector3 = (p + old) * 0.5 + side * sign_x * w * 0.72 + d * 0.056
-					var tip: Vector3 = p + side * sign_x * w + d * 0.078 + U * w * 0.31
-					var ridge := (tip + old) * 0.5 + U * 0.031
-					face(old, mid, tip, ridge, c)
+					var mid: Vector3 = (p + old) * 0.5 + side * sign_x * w * 0.6 + d * 0.03
+					var tip: Vector3 = p + side * sign_x * w + d * (0.03 + 0.42 * w) - U * w * 0.12
+					var ridge := (tip + old) * 0.5 + U * 0.028
+					face(old, mid, tip, ridge, c.darkened(0.1))
 					var since := _tri.size()
-					face(old, ridge, tip, p, c.lightened(0.13))
+					face(old, ridge, tip, p, c.lightened(0.07))
 					fine(since)
 			old = p
 
@@ -327,16 +330,14 @@ func spikes() -> void:
 			bell(peak * (0.52 + j * 0.063), axis, 0.053 - j * 0.0041, 0.05 * (j % 3))
 
 
-# A low tuft of heather: a crowd of upright sprays, in flower from a third of the way up, over its own dark twigs.
+# A cushion of heather: a low dome that is one mass of dusky blossom, with fine upright sprigs crowded over it, pale where
+# they catch the sky.
 func heath() -> void:
-	mound(-U * 0.05, 0.20, 0.10, Color("2f3a1e"), Color("4b5a2a"), 6)
-	for i in 84:
-		var q := strewn(i)
-		var far := sqrt(q.x)       # 0 in the middle of the tuft .. 1 at its rim
-		var out := radial(q.y * TAU)
-		var n := (out * far * 0.85 + U * (1.05 - 0.6 * far)).normalized()
-		var d := (U + out * far * 0.42 + radial(i * 1.7) * 0.16).normalized() * (0.25 - 0.09 * far + 0.03 * sin(i * 4.1))
-		spray(out * far * 0.23 + U * (0.02 - 0.06 * far), d, 0.019 + 0.003 * sin(i * 2.3), n, Color("46592c"), Color.WHITE.darkened(0.12 + 0.16 * far + 0.10 * sin(i * 3.3)), BLOOM)
+	mound(-U * 0.05, 0.28, 0.21, Color("333a22"), Color.WHITE.darkened(0.45), 8, BLOOM)
+	for i in 110:
+		var n := outward(i, 0.08, 0.98)
+		var d := (U * 1.1 + n * 0.5 + radial(i * 1.7) * 0.22).normalized() * (0.10 + 0.028 * sin(i * 4.1))
+		spray(Vector3(n.x * 0.275, n.y * 0.185 - 0.03, n.z * 0.275), d, 0.0125 + 0.003 * sin(i * 2.3), n, Color("5a6034"), Color.WHITE.darkened(0.30 - 0.24 * n.y + 0.1 * sin(i * 3.3)), BLOOM)
 
 
 # A bush of two heads: short shoots overlapping like feathers over dark hollows, its crown a mass of golden spikes.
