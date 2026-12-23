@@ -202,8 +202,8 @@ class Body {
     this.skull = new Polar((th, ph) => { const r = ray(C, dirOf(th, ph), skull, true); return ph > 135 ? 0.066 : clamp(r || 0.094, 0.066, 0.104); });
     for (let k = 0; k < 2; k++) this.even(this.skull);
     // hat: the locks are laid under it; lid: it only comes and goes, and nothing may stand through it when it is on
-    const under = (name) => { const h = soup(parts.filter((p) => p.mesh.startsWith(name))); return new Polar((th, ph) => Math.min(ray(C, dirOf(th, ph), h, false), 0.6)); };
-    this.lid = lid ? under(lid) : null;
+    this.felt = lid ? soup(parts.filter((p) => p.mesh.startsWith(lid))) : null;
+    this.lid = lid ? new Polar((th, ph) => Math.min(ray(C, dirOf(th, ph), this.felt, false), 0.6)) : null;
     this.hat = hat ? this.lid : null;
     // cloth: the farthest surface from the spine per height (1 cm) and direction (10 degrees)
     this.cloth = new Map();
@@ -443,7 +443,8 @@ class Style {
     const near = [-4, 0, 4], over = (th, ph) => Math.min(...near.flatMap((a) => near.map((b) => this.body.lid.at(th + a, Math.max(ph + b, 0)))));
     if (this.body.lid) for (const B of [this.locks, this.under, this.fine]) {
       for (let i = 0; i < B.p.length; i += 3) {
-        const p = B.p.slice(i, i + 3), ph = phOf(p), r = len(sub(p, C)), room = ph < 70 ? over(thOf(p), ph) - 0.0065 : 1;
+        const p = B.p.slice(i, i + 3), ph = phOf(p), r = len(sub(p, C));
+        const room = ph < 75 ? Math.min(ph < 70 ? over(thOf(p), ph) - 0.0065 : 1, ray(C, norm(sub(p, C)), this.body.felt, false) - 0.004) : 1;
         if (r > room) { const q = add(C, mul(sub(p, C), room / r)); for (let k = 0; k < 3; k++) B.p[i + k] = q[k]; }
       }
     }
