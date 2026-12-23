@@ -28,6 +28,7 @@ vec3 face_ink_shape(vec3 p, vec2 uv, vec2 ink, vec4 f_lash, vec4 f_brow) {
 		float up = s > 0.93 || s < 0.06 ? 1.0 : clamp((p.y - lid.y) / (lid.x - lid.y), 0.0, 1.0);
 		th *= (1.0 - smoothstep(1.0, 1.115, s)) * (f_lash.x < 1.0 ? up : 1.0);
 		f_lash.y *= mix(0.30, 1.0, up);
+		z = 0.0014 * (1.0 - up);   // and lies on the lid, not in it
 		if (ink.x > 0.5) {
 			o.y += th * (f_lash.x - 1.0);
 			o += f_lash.y * (vec2(0.0031, 0.0021) * face_spike(k, 24.0) + vec2(0.0024, 0.0027) * face_spike(k, 21.0) + vec2(0.0010, 0.0013) * face_spike(k, 18.0)
@@ -143,7 +144,7 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	float hatch = (p.x - 0.0445 + 0.45 * (p.y - 1.3685)) / 0.0052;
 	float stroke = 1.0 - smoothstep(0.10, 0.19, abs(fract(hatch + 0.5) - 0.5));
 	stroke *= (1.0 - smoothstep(0.55, 0.95, length((p - vec2(0.0445, 1.3690)) / vec2(0.0140, 0.0062)))) * (1.0 - smoothstep(0.35, 0.9, fwidth(hatch)));
-	c *= mix(vec3(1.0), vec3(0.93, 0.58, 0.60), stroke * 0.75 * mood.x);
+	c *= mix(vec3(1.0), vec3(0.93, 0.58, 0.60), stroke * 0.75 * mood.x * smoothstep(0.3, 0.7, f_skin.x));
 	// a breath of colour round the eye, on the ears' side of the cheek and on the chin
 	vec2 e = (p - vec2(0.0350, 1.4010)) / vec2(0.0270, 0.0210);
 	c *= mix(vec3(1.0), vec3(1.0, 0.905, 0.895), 0.55 * exp(-1.6 * dot(e, e)));
