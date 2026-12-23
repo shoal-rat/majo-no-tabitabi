@@ -132,11 +132,13 @@ Frame frame_find(vec2 xz) {
 	f.at = ivec4(b.r << 4 | b.g >> 4, (b.g & 15) << 8 | b.b, c.r << 4 | c.g >> 4, (c.g & 15) << 8 | c.b);
 	return f;
 }
-// The nearest house's own number, 0 none.
-float frame_house(Frame f, vec2 xz) {
+// The nearest house's own number (0 none; from CITY on one of the City of Magic's, for its beams; LANDMARK: painted as the
+// bake has it), + 128 indoors and in arcades.
+const int CITY = 64, LANDMARK = 127;
+int frame_house(Frame f, vec2 xz) {
 	ivec2 t = ivec2((xz - f.corner) * 2.0);
-	if (f.at.z == 0 || min(t.x, t.y) < 0 || t.x >= f.at.z || t.y >= f.at.w) return 0.0;
-	return floor(texelFetch(frame_map, f.at.xy + t, 0).a * 255.0 + 0.5);
+	if (f.at.z == 0 || min(t.x, t.y) < 0 || t.x >= f.at.z || t.y >= f.at.w) return 0;
+	return int(texelFetch(frame_map, f.at.xy + t, 0).a * 255.0 + 0.5);
 }
 // Metres to the next house wall, 4 none near.
 float frame_wall(Frame f, vec2 xz) {
@@ -144,20 +146,22 @@ float frame_wall(Frame f, vec2 xz) {
 	if (f.at.z == 0 || min(t.x, t.y) < 0.5 || t.x > float(f.at.z) - 0.5 || t.y > float(f.at.w) - 0.5) return 4.0;
 	return textureLod(frame_map, (vec2(f.at.xy) + t) / vec2(textureSize(frame_map, 0)), 0.0).b * 4.0;
 }
-// What hangs over a point `above` metres up: x its shade (mv_eave), y metres to it, z the lowest cover over the ground
-// itself. Four cells weighed one by one: their heights must not blend, an awning is not a slope up to the open sky.
-vec3 frame_over(Frame f, vec2 xz, float above) {
+// What hangs over a point `above` metres up: x its shade (mv_eave), y metres to it. Four cells weighed one by one: their
+// heights must not blend, an awning is not a slope up to the open sky.
+vec2 frame_over(Frame f, vec2 xz, float above) {
 	vec2 t = (xz - f.corner) * 2.0 - 0.5;
 	ivec2 i = ivec2(floor(t));
-	if (f.at.z == 0 || min(i.x, i.y) < 0 || i.x + 1 >= f.at.z || i.y + 1 >= f.at.w) return vec3(0.0, 99.0, 99.0);
+	if (f.at.z == 0 || min(i.x, i.y) < 0 || i.x + 1 >= f.at.z || i.y + 1 >= f.at.w) return vec2(0.0, 99.0);
 	vec2 k = t - vec2(i), a = texelFetch(frame_map, f.at.xy + i, 0).rg, b = texelFetch(frame_map, f.at.xy + i + ivec2(1, 0), 0).rg,
 		c = texelFetch(frame_map, f.at.xy + i + ivec2(0, 1), 0).rg, d = texelFetch(frame_map, f.at.xy + i + ivec2(1, 1), 0).rg;
 	vec4 low = vec4(a.x, b.x, c.x, d.x) * 25.5, roof = vec4(a.y, b.y, c.y, d.y) * 25.5;
 	low += 99.0 * step(25.45, low);
 	roof += 99.0 * step(25.45, roof);
-	vec4 below = mix(mix(vec4(99.0), max(roof - above, vec4(0.0)), step(vec4(above - 1.4), roof)), max(low - above, vec4(0.0)), step(vec4(above - 0.12), low));
+	low -= above;
+	roof -= above;
 	vec4 w = vec4((1.0 - k.x) * (1.0 - k.y), k.x * (1.0 - k.y), (1.0 - k.x) * k.y, k.x * k.y);
-	return vec3(dot(mv_eave4(below), w), dot(min(below, vec4(9.0)), w), min(min(low.x, low.y), min(low.z, low.w)));
+	vec4 next = min(mix(vec4(9.0), low, step(vec4(-0.4), low)), mix(vec4(9.0), roof, step(vec4(-0.4), roof)));
+	return vec2(dot(max(mv_eave4(low), mv_eave4(roof)), w), dot(clamp(next, vec4(0.0), vec4(9.0)), w));
 }
 // Along the wall at a point, for its pattern: the way baked for its house, as the wall's own normals waver from triangle
 // to triangle (n = the face's normal).
@@ -255,9 +259,9 @@ void fragment() {
 		if (side > 0.0 && above > -0.8) {
 			Frame fr = frame_find(v_wp.xz);
 			vec2 out_ = facing;
-			vec3 over = frame_over(fr, v_wp.xz + out_ * 0.35, above);
-			// a second reading further out: a low ceiling there too is a room or an arcade, where no rain falls
-			float dry = 1.0 - smoothstep(4.0, 5.5, frame_over(fr, v_wp.xz + out_ * 1.4, above).z), below = over.y;
+			vec2 over = frame_over(fr, v_wp.xz + out_ * 0.35, above);
+			int own = frame_house(fr, v_wp.xz + out_ * 0.6);
+			float dry = float(own >> 7), below = over.y;           // no rain falls in a room
 			v_wall = mix(vec2(1.0), mv_shade(above, over.x), side * weather_k);
 			vec2 run = frame_run(fr, v_wp.xz, face_n);
 			vec2 wall_p = vec2(dot(v_wp.xz, run), v_wp.y);
@@ -265,13 +269,25 @@ void fragment() {
 			float px = max(dot(floor_fw, abs(run)), rise_fw);
 			if (surf.x == 2.0) {
 				hand = true;
-				float bare = 0.0, own = frame_house(fr, v_wp.xz) * (1.0 - step(0.5, dry)), age = fract(own * 0.618034 + 0.31);
-				c.rgb *= own > 0.5 ? mv_wash(int(own) * 5) : vec3(1.12);      // outside the City of Magic every house was given its own
-				c.rgb = mv_plaster(c.rgb, wall_p + vec2(own * 1.7, 0.0), mix(above, 4.0, dry), below, 6.5, mix(0.25, 1.1, age * age) * (1.0 - dry), px, bare);
+				float bare = 0.0, age = fract(float(own) * 0.618034 + 0.31);
+				c.rgb = own > 0 && own < CITY ? mv_wash(c.rgb, own) : c.rgb * 1.12;
+				c.rgb = mv_plaster(c.rgb, wall_p + vec2(float(own & 127) * 1.7, 0.0), mix(above, 4.0, dry), below, 6.5, mix(0.25, 1.1, age * age) * (1.0 - dry), px, bare);
 			} else if (surf.x == 3.0) {
 				hand = true;
-				c.rgb = mv_ashlar(c.rgb, wall_p, mix(above, 6.0, dry), texture(wall_tex, wall_p / 5.3 + 0.41), px);
+				vec3 bed = c.rgb;
+				c.rgb = mv_ashlar(bed, wall_p, mix(above, 6.0, dry), texture(wall_tex, wall_p / 5.3 + 0.41), px);
+				float kerb = (1.0 - smoothstep(0.10, 0.19, above)) * step(-0.05, above);
+				if (kerb > 0.0) {                                  // the side of a kerb or a sill in the street belongs to the paving
+					float edge = frame_wall(fr, v_wp.xz);
+					c.rgb = mix(c.rgb, 0.88 * mv_paving(bed, v_wp.xz, edge, px), kerb);
+					v_wall = mix(v_wall, vec2(0.52 + 0.40 * smoothstep(0.0, 1.3, edge), 1.0), kerb);
+				}
 			} else {
+				if (surf.x == 1.0) {
+					int no = frame_house(fr, v_wp.xz - out_ * 0.3);
+					if ((no & 127) < CITY && no < 128) c.rgb = mv_boards(c.rgb, wall_p, above, below, px);
+					else if (above > 3.3 && (no & 127) < LANDMARK) c.rgb = mv_beam(c.rgb, no & 127);
+				}
 				vec4 nz = texture(look_noise, vec2(wall_p.x * 0.21, v_wp.y * 0.013 + 0.31));
 				float grime = (1.0 - smoothstep(0.1, 0.55 + 0.75 * (nz.g * 0.6 + nz.b * 0.4), above)) * side * weather_k * (1.0 - 0.7 * dry);
 				c.rgb *= mix(vec3(1.0), vec3(0.66, 0.62, 0.56), grime * 0.8 * (1.0 - v_glass));
@@ -283,16 +299,26 @@ void fragment() {
 			c.rgb = mv_paving(c.rgb, v_wp.xz, edge, max(floor_fw.x, floor_fw.y));
 			v_wall = vec2(0.52 + 0.48 * smoothstep(0.0, 1.3, edge), 1.0);
 		}
-		if (surf.x == 6.0 && above > 1.5) {
-			vec4 rf = frame_roof(frame_find(v_wp.xz), v_wp.xz);
+		if ((surf.x == 6.0 || surf.x == 5.0) && above > 1.5) {
+			Frame fr = frame_find(v_wp.xz);
+			vec2 under = v_wp.xz - facing * (face_n.y < 0.45 ? 0.6 : 0.0);      // a tile's end hangs over the next roof below
+			vec4 rf = frame_roof(fr, under);
+			if (rf.y == 0.0) {                                    // the lips hang out over the eave
+				under -= facing * 0.6;
+				rf = frame_roof(fr, under);
+			}
 			if (rf.y > 0.0) {
 				// the pans lie in the roof's plane, the round tiles over them lean to both sides along the eave
 				vec3 run = vec3(cos(rf.z), 0.0, sin(rf.z)), plane = normalize(face_n - run * dot(face_n, run) + vec3(1e-5));
 				float high = v_wp.y - rf.x, id = mv_hash2(vec2(floor(rf.x * 5.0 + 0.5), rf.y * 4.0) + 3.0);
+				int own = frame_house(fr, under) & 127;
+				if (own != LANDMARK) c.rgb = mv_kiln(c.rgb, id, own == 0 || own >= CITY);
 				if (plane.y > 0.12 && high > -0.8) {
 					hand = true;
 					vec2 rp = vec2(dot(v_wp.xz, run.xz), high / max(length(plane.xz), 0.25));
-					c.rgb = mv_tiles(c.rgb, rp, high / rf.y, rf.w, id, 0.0, smoothstep(0.62, 0.40, plane.y), max(fwidth(rp.x), fwidth(rp.y)));
+					float px = max(fwidth(rp.x), fwidth(rp.y));
+					c.rgb = surf.x == 5.0 ? mv_thatch(c.rgb, rp, high / rf.y, rf.w, px)
+						: mv_tiles(c.rgb, rp, high / rf.y, rf.w, id, 0.0, smoothstep(0.62, 0.40, plane.y), px);
 					v_wall = vec2(1.0 - 0.35 * exp(-rf.w / 0.7), 1.0);
 				}
 			}

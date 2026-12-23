@@ -7,10 +7,13 @@ render/toon.gdshader.
 Writes render/tex/wall_frames.png and data/wall_frames.json (chunk key -> the hash it was made from). The picture is one
 atlas; its first 20 rows are the index, three texels a 256 m chunk: corner in the chunk (half metres, from 4 m outside
 it), corner in the atlas, size, each two numbers of 12 bits. Channels, all relative to the ground at that spot:
-  r  underside of the lowest thing overhead (balcony, awning, jetty, eave), 0.1 m, 255 = open sky
+  r  underside of the lowest thing overhead (balcony, awning, jetty, eave), 0.1 m, 255 = open sky. Only what stands out
+     like a roof: a window's hood or a string course would draw a line across the wall beside it
   g  underside of the roof there, 0.1 m, 255 = none within 25.4 m
   b  distance to the nearest house wall, 0 .. 4 m
-  a  number of the nearest house, 1 .. 254 (its own lime wash); 0 in the City of Magic, whose houses have their recipes
+  a  number of the nearest house, 1 .. 63: its own lime wash and kiln; in the City of Magic, whose walls have their
+     recipes, 64 + colour of its shutters + 8 x how its beams are painted, 0 between the houses and 127 for the roofs
+     that are no house's (cathedral, castle, gate); + 128 indoors or under an arcade
 A wall reads r and g a hand outside its own face: metres below the eave = value - its own height.
 The lower half of the picture holds the roofs, same corners: 11 bits eave height (0.2 m from -50 m), 6 bits rise to the
 ridge (0.25 m), 7 bits the way the eave runs, or the wall where there is no roof (180 degrees: a hand-built wall's own
@@ -29,6 +32,15 @@ ROOT = Path(__file__).resolve().parents[2]
 CELL = 0.5
 FAR = 4.0
 HEAD = 1.9            # lower things are furniture, not cover
+BAND = 0.5            # covers are sorted by height: this deep, up to 25.4 m
+BANDS = 47
+DEEP = 4              # quarter metres a cover has to reach both ways
+LANDMARK = 127
+TROD = 2.6            # metres from a wall to where the grass begins
+# lime washes of render/wall.gdshaderinc WASH (cream, shell, straw, white, peach, sky, apricot, sage), how often each comes
+OFTEN = [4, 3, 2, 3, 2, 2, 1, 2]
+# round the home square blue, white and shell side by side; her home, the forest cottage and the inn cream
+GIVEN = {(2218, 22): 5, (2235, 28): 3, (2200, 28): 1, (2200, 23): 1, (2220, 48): 0, (2055, -35): 0, (-2119, -514): 0}
 WIDE = 1024
 HALF = 2560.0
 RIM = 24              # metres read round a chunk, so a house on its edge gets the same number from both sides
@@ -62,13 +74,76 @@ def scatter(t, step):
             yield np.einsum("pw,twc->ptc", w, part).reshape(-1, 3), np.tile(name, len(w))
 
 
+def covers(seen):
+    """Height over the ground of the lowest deep cover per half metre. seen = [band, quarter metre, quarter metre]: height
+    inside the band, 0 .. 254, 255 nothing there."""
+    keep = np.zeros(seen.shape, bool)
+    square = np.ones((DEEP, DEEP), bool)
+    for b in range(BANDS):
+        two = seen[b:b + 2] < 255                               # a slope, or a slab that straddles two bands
+        flat = two.any(0)
+        if flat.any():
+            deep = ndimage.binary_opening(ndimage.binary_closing(np.pad(flat, 4), np.ones((3, 3), bool)), square)[4:-4, 4:-4]
+            keep[b:b + 2] |= two & deep
+    low = np.full(seen.shape[1:], 99.0)
+    first = keep.argmax(0)
+    v, u = np.nonzero(keep.any(0))
+    low[v, u] = HEAD + BAND * first[v, u] + seen[first[v, u], v, u] / 254.0 * BAND
+    n = low.shape[0] // 2
+    return low.reshape(n, 2, n, 2).min((1, 3))
+
+
+def home_at(homes, x, z):
+    """The place of the house in the list; a house on a chunk's edge is met twice."""
+    for k, at in enumerate(homes):
+        if math.dist(at, (x, z)) < 4:
+            return k
+    homes.append((x, z))
+    return len(homes) - 1
+
+
+def numbers(centres):
+    """Every house's number: its wash in the low three bits, unlike its neighbours', the rest for its age and pattern."""
+    out = []
+    for k, (x, z) in enumerate(centres):
+        near = {out[i] & 7 for i in range(k) if math.dist(centres[i], (x, z)) < 24}
+        given = [w for at, w in GIVEN.items() if math.dist(at, (x, z)) < 6]
+        rng = np.random.default_rng([round(x) + 5000, round(z) + 5000])
+        lot = given or [int(w) for w in rng.permutation(np.repeat(np.arange(8), OFTEN)) if w not in near] or [int(rng.integers(8))]
+        out.append(lot[0] + 8 * int(rng.integers(1, 8)))
+    return out
+
+
+def rnd(a, b, c, d):
+    """facades.gd rnd()"""
+    h = ((a * 73856093) ^ (b * 19349663) ^ (c * 83492791) ^ (d * 50331653)) & 0xffffffff
+    h = (h ^ (h >> 13)) * 1274126177 & 0xffffffff
+    return ((h ^ (h >> 16)) & 0xffff) / 65535.0
+
+
+def painted(town, x0, z0, n):
+    """Which of the City of Magic's houses the beams, brackets and balconies of a cell belong to: 64 + the shutters' leaf
+    colour + 8 x (0 oak, 1 .. 3 the shutters' paint, 4 lime, 5 grey weathered boards, 6 dark oak)."""
+    out = np.zeros((n, n), int)
+    zz, xx = np.meshgrid(z0 + (np.arange(n) + 0.5) * CELL, x0 + (np.arange(n) + 0.5) * CELL, indexing="ij")
+    for grow, front in ((0.8, 2.0), (0.1, 0.1)):                 # balconies in front, then every house's own ground
+        for i, r in enumerate(town):
+            dx, dz, c, s = xx - r["p"][0], zz - r["p"][1], math.cos(r["yaw"]), math.sin(r["yaw"])
+            if abs(dx).min() > 1 or abs(dz).min() > 1:
+                continue
+            x, z = dx * c - dz * s, dx * s + dz * c
+            how = 0 if r["tim"] else int(rnd(i, 14, 0, 0) * 6.99)
+            out[(abs(x) < r["a"][0] / 2 + grow) & (z < r["a"][1] / 2 + front) & (z > -r["a"][1] / 2 - grow)] = 64 + int(rnd(i, 10, 0, 0) * 7.99) + 8 * how
+    return out
+
+
 def roofs_of(top, way, x0, z0, town):
     """Label the roofs of a height map (top surfaces, -999 none): eave, ridge, way of the eave, metres to a rising
-    neighbour."""
+    neighbour, whether it is one of the town's houses."""
     n = top.shape[0]
     on = top > -900
     if not on.any():
-        return np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n)), np.full((n, n), 99.0)
+        return np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n)), np.full((n, n), 99.0), np.ones((n, n), bool)
     own = np.full((n, n), -1)
     zz, xx = np.meshgrid(z0 + (np.arange(n) + 0.5) * CELL, x0 + (np.arange(n) + 0.5) * CELL, indexing="ij")
     for k, r in enumerate(town):                       # the City of Magic's houses touch: cut them by their own plans
@@ -106,7 +181,39 @@ def roofs_of(top, way, x0, z0, town):
     far = ndimage.distance_transform_edt(~on) * CELL > 1.6
     eave, ridge, way = eave[out], ridge[out], way[near[0], near[1]]
     eave[far], ridge[far], way[far], damp[far] = 0, 0, 0, 99
-    return eave, ridge, way, damp
+    return eave, ridge, way, damp, far | (own[near[0], near[1]] >= 0)
+
+
+def feet(atlas, index):
+    """What is trodden bare round the houses outside the city, for systems/world/yard_ground.gd: chunk key -> [i, j, tenths
+    of a metre to the wall] in a row, i and j cells of the terrain's data field."""
+    tall = atlas.shape[0] // 2
+    out = {}
+    for key, row in sorted(index.items()):
+        if row["ij"][0] < CITY:
+            continue
+        (u, v), (w, hh), (c, a), (ci, cj) = row["tex"], row["size"], row["at"], row["ij"]
+        part = atlas[:tall][v:v + hh, u:u + w].astype(float)
+        x = ci * 256 - 4 + (c + np.arange(w) + 0.5) * CELL
+        z = cj * 256 - 4 + (a + np.arange(hh) + 0.5) * CELL
+        i, j = np.meshgrid((x / 2).astype(int), (z / 2).astype(int))
+        house = (part[..., 3].astype(int) & 127) != LANDMARK
+        cells = {}
+        for p, q, d, ok in zip(i.ravel(), j.ravel(), part[..., 2].ravel() / 255 * FAR, house.ravel()):
+            if ok:
+                cells.setdefault((p, q), []).append(d)
+        flat = [n for (p, q), d in sorted(cells.items()) if len(d) > 7 and np.mean(d) < TROD
+                for n in (int(p), int(q), int(round(np.mean(d) * 10)))]
+        if flat:
+            out[key] = flat
+    return out
+
+
+def write(atlas, index):
+    """The picture's companion: which bake it was made from, and the trodden ground."""
+    lines = ",\n".join('  "%s": %s' % (k, json.dumps(v, separators=(",", ":"))) for k, v in feet(atlas, index).items())
+    hashes = json.dumps({k: v["hash"] for k, v in sorted(index.items())})
+    (ROOT / "data/wall_frames.json").write_text('{"note": "written by tools/world/wall_frames.py",\n"chunks": %s,\n"feet": {\n%s}}\n' % (hashes, lines))
 
 
 def main():
@@ -117,7 +224,7 @@ def main():
     walls_of = glb.kinds("plaster", "stone")
     roofs, cover = glb.kinds("tile", "thatch"), glb.kinds("tile", "thatch", "wood", "paint", "cloth", "plaster", "stone")
     cover -= {r["id"] for r in glb.rows("materials.json")["materials"] if (r.get("userData") or {}).get("surface") == "bark"}
-    plates, index = [], {}
+    plates, index, homes = [], {}, []                  # homes: the middle of every house that takes a number
     rooms = glb.shells()
     lived = {(int((x + HALF) // 256), int((z + HALF) // 256)) for r in rooms for x, z in (r["box"][0][::2], r["box"][1][::2])}
     for key, row in chunks.items():
@@ -126,7 +233,8 @@ def main():
         x0, z0 = row["centre"][0] - 128 - RIM, row["centre"][1] - 128 - RIM
         span = 256 + 2 * RIM
         n = int(span / CELL)
-        low, roof, top = np.full((n, n), 99.0), np.full((n, n), 99.0), np.full((n, n), -999.0)
+        roof, top = np.full((n, n), 99.0), np.full((n, n), -999.0)
+        seen = np.full((BANDS + 1, 2 * n, 2 * n), 255, "u1")
         way, best = np.zeros((n, n)), np.zeros((n, n))
         course, widest = np.zeros((n, n)), np.zeros((n, n))      # the same for walls
         wall = np.zeros((n, n), bool)
@@ -145,12 +253,17 @@ def main():
                 flat = (up > 0.15) & (size > 0.004)
                 run = np.arctan2(nrm[flat, 0], -nrm[flat, 2]) % math.pi         # along the eave: across the way down
                 big = size[flat]
-                for p, of in scatter(t[flat], 0.24):
+                for p, of in scatter(t[flat], 0.24 if s["mat"] in roofs else 0.18):
                     g = ground(h, p[:, 0], p[:, 2])
                     i, j = ((p[:, 0] - x0) / CELL).astype(int), ((p[:, 2] - z0) / CELL).astype(int)
                     m = (i >= 0) & (j >= 0) & (i < n) & (j < n) & (p[:, 1] - g > HEAD)
-                    np.minimum.at(low, (j[m], i[m]), (p[:, 1] - g)[m])
-                    if s["mat"] in roofs:
+                    if s["mat"] not in roofs:
+                        up_ = (p[m, 1] - g[m] - HEAD) / BAND
+                        b = up_.astype(int)
+                        ok = b < BANDS
+                        v, u = ((p[m, 2] - z0) / CELL * 2)[ok].astype(int), ((p[m, 0] - x0) / CELL * 2)[ok].astype(int)
+                        np.minimum.at(seen, (b[ok], v, u), ((up_ - b)[ok] * 254).astype("u1"))
+                    else:
                         np.minimum.at(roof, (j[m], i[m]), (p[:, 1] - g)[m])
                         np.maximum.at(top, (j[m], i[m]), p[m, 1])
                         order = np.argsort(big[of[m]], kind="stable")          # the largest plate of a cell says how it runs
@@ -175,26 +288,37 @@ def main():
                         i, j = ((p[m, 0] - x0) / CELL).astype(int), ((p[m, 2] - z0) / CELL).astype(int)
                         ok = (i >= 0) & (j >= 0) & (i < n) & (j < n)
                         wall[j[ok], i[ok]] = True
-        number = np.zeros((n, n), "u1")
+        lodger, beams = np.zeros((n, n), int), np.zeros((n, n), int)      # 1 + the place in homes; painted()
         if row["i"] >= CITY and (roof < 90).any():
             each, count = ndimage.label(ndimage.binary_opening(roof < 90, iterations=1), np.ones((3, 3)))
-            mid = ndimage.center_of_mass(each > 0, each, np.arange(1, count + 1))
             own = np.zeros(count + 1, int)
-            for k, (v, u) in enumerate(mid):
-                own[k + 1] = 1 + (round((x0 + u * CELL) / 3) * 73 + round((z0 + v * CELL) / 3) * 151) % 254
+            for k, (v, u) in enumerate(ndimage.center_of_mass(each > 0, each, np.arange(1, count + 1))):
+                own[k + 1] = 1 + home_at(homes, x0 + u * CELL, z0 + v * CELL)
             at = ndimage.distance_transform_edt(each == 0, return_distances=False, return_indices=True)
-            number = own[each[at[0], at[1]]].astype("u1")
+            lodger = own[each[at[0], at[1]]]
+        low = np.minimum(covers(seen), roof)
+        # a ceiling at least 2.5 m wide both ways: a room or an arcade
+        dry = ndimage.binary_opening(low < 5.0, np.ones((5, 5), bool))
         # an eave reaches the cell its wall reads even where the grid cuts it: spread by one cell
         spread = lambda v: np.minimum(v, ndimage.minimum_filter(np.where(v < 90, v, 99.0), 3))
         low, roof = spread(low), spread(roof)
         far = ndimage.distance_transform_edt(~wall) * CELL
         near = ndimage.distance_transform_edt(widest == 0, return_indices=True) if widest.any() else None
         cut = int((RIM - 4) / CELL)
-        eave, ridge, way, damp = roofs_of(top, way, x0, z0, town if row["i"] < CITY else [])
+        eave, ridge, way, damp, house = roofs_of(top, way, x0, z0, town if row["i"] < CITY else [])
+        if row["i"] < CITY:
+            lodger[~house] = -1
+            for r in rooms:                            # but for the inn, whose walls are the bake's own
+                (a, _, c), (b, _, d) = r["box"]
+                a, b, c, d = (max(int(v), 0) for v in ((a - x0) / CELL - 1, (b - x0) / CELL + 2, (c - z0) / CELL - 1, (d - z0) / CELL + 2))
+                if (lodger[c:d, a:b] == 0).any() or (lodger[c:d, a:b] == -1).any():
+                    mid = next(at for at in GIVEN if math.dist(at, ((r["box"][0][0] + r["box"][1][0]) / 2, (r["box"][0][2] + r["box"][1][2]) / 2)) < 15)
+                    lodger[c:d, a:b] = 1 + home_at(homes, *mid)
+            beams = painted(town, x0, z0, n)
         if near is not None:                        # beside a wall without a roof, the wall's way
             bare = (eave == 0) & (near[0] * CELL < 1.6)
             way[bare] = course[near[1][0], near[1][1]][bare]
-        low, roof, far, number, eave, ridge, way, damp = (v[cut:-cut, cut:-cut] for v in (low, roof, far, number, eave, ridge, way, damp))
+        low, roof, far, lodger, beams, dry, eave, ridge, way, damp = (v[cut:-cut, cut:-cut] for v in (low, roof, far, lodger, beams, dry, eave, ridge, way, damp))
         n = low.shape[0]
         inner = np.zeros((n, n), bool)
         inner[8:n - 8, 8:n - 8] = True
@@ -203,18 +327,23 @@ def main():
             continue
         jj, ii = np.where(use)
         a, b, c, d = max(jj.min() - 1, 0), min(jj.max() + 2, n), max(ii.min() - 1, 0), min(ii.max() + 2, n)
-        rgb = np.stack([np.clip(low * 10, 0, 255), np.clip(roof * 10, 0, 255), np.clip(far / FAR, 0, 1) * 255, number], -1)[a:b, c:d]
+        rgb = np.stack([np.clip(low * 10, 0, 255), np.clip(roof * 10, 0, 255), np.clip(far / FAR, 0, 1) * 255, dry * 128], -1)[a:b, c:d]
         rgb[..., :2][np.stack([low, roof], -1)[a:b, c:d] > 25.4] = 255
         e, u = np.clip(np.round((eave + 50) * 5), 0, 2047).astype(int), np.clip(np.round((ridge - eave) * 4), 1, 63).astype(int)
         w = np.round(way / math.pi * 128).astype(int) % 128
         tiles = np.stack([e >> 3, (e & 7) << 5 | u >> 1, (u & 1) << 7 | w, np.round(np.clip(damp / 4, 0, 1) * 255).astype(int)], -1)[a:b, c:d]
-        plates.append((key, np.round(rgb).astype("u1"), tiles.astype("u1")))
+        plates.append((key, np.round(rgb).astype("u1"), tiles.astype("u1"), lodger[a:b, c:d], beams[a:b, c:d]))
         index[key] = {"hash": row["hash"], "at": [int(c), int(a)], "ij": [row["i"], row["j"]]}
         print(key, rgb.shape[:2], round(float((low < 90).mean()), 3))
+    number = np.array([0, *numbers(homes), LANDMARK], "u1")      # -1 = the last
+    for _, rgb, _, lodger, beams in plates:
+        rgb[..., 3] |= np.where((lodger == 0) & (beams > 0), beams, number[lodger]).astype("u1")
+    for (x, z), k in sorted(zip(homes, number[1:].tolist())):
+        print("house %.0f %.0f wash %d number %d" % (x, z, k & 7, k))
     # shelves, tallest first
     plates.sort(key=lambda p: -p[1].shape[0])
     x, y, shelf = 0, 20, 0
-    for key, im, _ in plates:
+    for key, im, *_ in plates:
         hh, ww = im.shape[:2]
         if x + ww > WIDE:
             x, y, shelf = 0, y + shelf, 0
@@ -223,7 +352,7 @@ def main():
         shelf = max(shelf, hh)
     tall = y + shelf
     atlas = np.full((2 * tall, WIDE, 4), 255, "u1")
-    for key, im, tiles in plates:
+    for key, im, tiles, *_ in plates:
         (u, v), (w, hh) = index[key]["tex"], index[key]["size"]
         atlas[v:v + hh, u:u + w] = im
         atlas[tall + v:tall + v + hh, u:u + w] = tiles
@@ -231,8 +360,7 @@ def main():
         for k, (p, q) in enumerate((index[key]["at"], index[key]["tex"], index[key]["size"])):
             atlas[j, i * 3 + k] = p >> 4, (p & 15) << 4 | q >> 8, q & 255, 255
     Image.fromarray(atlas).save(ROOT / "render/tex/wall_frames.png", optimize=True)
-    (ROOT / "data/wall_frames.json").write_text(json.dumps({"note": "written by tools/world/wall_frames.py",
-                                                            "chunks": {k: v["hash"] for k, v in sorted(index.items())}}, indent=1) + "\n")
+    write(atlas, index)
     print(atlas.shape, (ROOT / "render/tex/wall_frames.png").stat().st_size // 1024, "KB")
 
 
