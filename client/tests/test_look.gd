@@ -525,7 +525,7 @@ func run(t) -> void:
 		t.ok(tm.get_shader_parameter("has_lawn_tex") == true and lawn is Texture2DArray and lawn.get_layers() == 6
 			and lawn.has_mipmaps(), "... and the lawn's detail tiles (the web's GRASS and CLOVER, the short lands' TURF, each with its normals)")
 		var cut = tm.get_shader_parameter("rock_tiles")
-		t.ok(cut is Texture2DArray and cut.get_layers() == 2 and cut.get_width() >= 1024 and cut.has_mipmaps(),
+		t.ok(cut is TextureLayered and cut.get_layers() == 2 and cut.get_width() >= 1024 and cut.has_mipmaps(),
 			"... and the hewn rock's two tiles with their mips (node tools/look/gen-facets.mjs, then import)")
 	for kind in ["terrain", "grass"]:
 		var units := _samplers("res://render/%s.gdshader" % kind, {})
