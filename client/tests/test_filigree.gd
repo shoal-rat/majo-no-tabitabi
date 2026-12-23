@@ -40,8 +40,9 @@ func _places(t, g) -> void:
 		holder.position = Vector3(row.centre[0], 0, row.centre[1])
 		parent.add_child(holder)
 		world.details.attach(parent, row, world.height_at)
-		t.eq(holder.get_child_count(), 0 if low else world.details.LAYOUT[key].size(), key + " batches")
-		for mi in holder.get_children():
+		var drawn := holder.get_children().filter(func(n): return not (n is StaticBody3D))   # pots and poles stop a walker too
+		t.eq(drawn.size(), 0 if low else world.details.LAYOUT[key].size(), key + " batches")
+		for mi in drawn:
 			var array: Array = mi.mesh.surface_get_arrays(0)
 			var pos: PackedVector3Array = array[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = array[Mesh.ARRAY_NORMAL]
