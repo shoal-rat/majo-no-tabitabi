@@ -1,29 +1,36 @@
 extends RefCounted
-## 术 arts (web src/spells/arts.js): 月 moon grab / hold / hurl (4 mana/s while held; a hurled thing hits for
-## clamp(10 + mass × .7, 14, 70) × clamp(speed / 25, .6, 1.4)), 式神 two paper cranes (30 s; each darts at the nearest foe
-## within 18 m every 1.4 s: sun r 1.3, 10 dmg), 金冠 kinkan (the gauge ultimate: a 14 m pillar of light after .9 s, sun
-## 3p 140 dmg, then three 30 dmg pulses .5 s apart), and the guard (she raises it through player.play_action; combat
-## blocks / reflects foe bolts and beams — here only spell projectiles of another team: reflect within .25 s, else block).
+## 术 arts (web src/spells/arts.js). 月 moon: grab / hold / hurl within REACH (4 mana/s while held; a hurled thing hits for
+## clamp(10 + mass × .7, 14, 70) × clamp(speed / 25, .6, 1.4)); it lifts what lies loose: craft parts that are not tied to
+## anything, bodies with the meta "moon" even while they are frozen, a small foe under the crosshair. 纸鸟: the paper
+## birds (paper_birds.gd). 聚光 kinkan: the gauge ultimate, a pillar of light 14 m round after .9 s (sun 3p 140 dmg, then
+## three 30 dmg pulses .5 s apart). Guard: she raises it through player.play_action; combat blocks / reflects foe bolts
+## and beams, here only spell projectiles of another team (reflect within .25 s, else block).
 
 const Book := preload("res://systems/spells/book.gd")
 const PERFECT := 0.25
 const HURL_SPEED := 34.0
+const REACH := 15.0                  # m from her hand: how far off the moon still finds a thing
+const COLUMN := preload("res://systems/spells/light_column.gdshader")
+const COLUMN_H := 64.0
 
 var S
 var guard = null                     # {t, alive} while she guards
 var hold = null                      # {body | foe, t, tether, em}
 var thrown: Array = []
-var cranes = null                    # {list, t, life, power, team}
+var birds                            # paper_birds.gd
+var cranes:                          # null, or the birds that are out: {list, t, life, power, team}
+	get: return birds.flock
 var kinkans: Array = []
-var _crane_mesh: ArrayMesh
-var _crane_mat: StandardMaterial3D
+var _column: CylinderMesh
 var _sphere := SphereShape3D.new()
 var _sq := PhysicsShapeQueryParameters3D.new()
 var _q: Array = []
+var _glint_t := 0.0
 
 
 func _init(spells) -> void:
 	S = spells
+	birds = preload("res://systems/spells/paper_birds.gd").new(spells)
 
 
 func _P():
@@ -165,8 +172,42 @@ var holding:
 
 
 func _grabbable(b) -> bool:
-	return b is RigidBody3D and is_instance_valid(b) and not b.freeze and b.mass < 450.0 and (b.collision_layer & 4) == 0 \
-		and not b.has_meta("held")
+	if not is_instance_valid(b) or not (b is RigidBody3D) or b.mass >= 450.0 or (b.collision_layer & 4) != 0 or b.has_meta("held"):
+		return false
+	if b is CraftPart:               # a knot stays a knot: the thread unties it, the moon does not tear it off
+		var cr = G.sys("craft")
+		return b.alive and b.group == "prop" and not b.held and not b.freeze and (cr == null or cr.assembly_of(b).size() < 2)
+	return not b.freeze or b.has_meta("moon")
+
+
+## Small enough to be carried off its feet, and no friend of whoever casts.
+func _liftable(f, team: String) -> bool:
+	if not is_instance_valid(f) or f is RigidBody3D or not (f.get("pos") is Vector3) or f.get("dead"):
+		return false
+	var def = f.get("def")
+	return (float(f.get("radius")) if f.get("radius") != null else 1.0) < 0.75 and f.get("boss") != true and str(f.get("team")) != team \
+		and not (def is Dictionary and def.get("anchored", false))
+
+
+## What her moon would lift now: the thing or the small foe under the crosshair, else the first loose thing near the line
+## she looks along; null with nothing in REACH. The search widens with the distance, like the circle of a lamp.
+func moon_target():
+	var from: Vector3 = S.hand_pos()
+	var b = S.aim.body
+	if _grabbable(b) and b.global_position.distance_to(from) < REACH + 1.0:
+		return b
+	if _liftable(S.aim.target, "player") and S.aim.target.pos.distance_to(from) < REACH:
+		return S.aim.target
+	var to: Vector3 = S.aim.point if S.aim.point is Vector3 else from + S.aim.dir * REACH
+	var far := minf(REACH, from.distance_to(to))
+	var dir: Vector3 = (to - from).normalized() if far > 0.5 else S.aim.dir
+	var d := 2.0
+	while d < far + 2.4:
+		b = _nearest_body(from + dir * minf(d, far), 0.7 + 0.12 * d)
+		if b != null and b.global_position.distance_to(from) < REACH + 1.0:
+			return b
+		d += 2.4
+	return null
 
 
 func _nearest_body(at: Vector3, r: float):
@@ -198,16 +239,14 @@ func grab(c: Dictionary) -> Dictionary:
 	var body = null
 	var foe = null
 	var t = c.get("target")
-	if t is RigidBody3D and _grabbable(t):
+	if _grabbable(t):
 		body = t
-	if body == null and t is Object and is_instance_valid(t) and t.get("pos") is Vector3 and not (t is RigidBody3D):
-		var fr := float(t.get("radius")) if t.get("radius") != null else 1.0
-		var boss = t.get("boss")
-		if fr < 0.75 and not (boss == true) and str(t.get("team")) != c.team and not t.get("dead"):
-			foe = t
+	elif _liftable(t, c.team):
+		foe = t
 	if body == null and foe == null:
 		var at: Vector3 = c.point if c.get("point") is Vector3 else c.origin + c.dir * 6.0
-		body = _nearest_body(at, 2.6)
+		if at.distance_to(c.origin) < REACH + 2.6:
+			body = _nearest_body(at, 2.6)
 	if body == null and foe == null:
 		S.burst("hit_moon", c.point if c.get("point") is Vector3 else c.origin, {"scale": 0.6})
 		return {"failed": true}
@@ -216,8 +255,15 @@ func grab(c: Dictionary) -> Dictionary:
 		"rad": _body_radius(body) if body else 0.5}
 	if body:
 		body.set_meta("held", true)
-		body.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
-		body.freeze = true
+		body.sleeping = false
+		if body is CraftPart:        # it is steered like a part on the thread: it bumps into walls and never passes them
+			body.held = true
+			body.drive_pos = thing_pos
+			body.drive_basis = body.global_basis.orthonormalized()
+			body.drive = true
+		else:
+			body.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+			body.freeze = true
 	if foe:
 		foe.set("held", true)
 		if foe.has_method("stun"):
@@ -253,7 +299,8 @@ func _update_hold(dt: float) -> void:
 	hold.t += dt
 	var P = _P()
 	var gone: bool = (hold.body != null and not is_instance_valid(hold.body)) or (hold.foe != null and (not is_instance_valid(hold.foe) or hold.foe.get("dead") == true))
-	if gone or P == null or P.dead:
+	var cr = G.sys("craft")
+	if gone or P == null or P.dead or (cr and cr.busy):      # the thread needs the same hand
 		drop()
 		return
 	if not P.spend_mana(float(Book.BOOK.moon.small.per_sec) * dt):
@@ -264,7 +311,13 @@ func _update_hold(dt: float) -> void:
 	var thing_pos: Vector3
 	if hold.body:
 		var b: RigidBody3D = hold.body
-		b.global_position = b.global_position.lerp(tp, clampf(dt * 12.0, 0.0, 1.0))
+		if b is CraftPart:
+			if not b.alive or b.global_position.distance_to(P.pos) > REACH * 2.0:      # broken in the air, or stuck behind a wall
+				drop()
+				return
+			b.drive_pos = b.global_position.lerp(tp, clampf(dt * 30.0, 0.0, 1.0))
+		else:
+			b.global_position = b.global_position.lerp(tp, clampf(dt * 12.0, 0.0, 1.0))
 		thing_pos = b.global_position
 	else:
 		var f = hold.foe
@@ -282,10 +335,26 @@ func _update_hold(dt: float) -> void:
 		hold.em.pos = thing_pos
 
 
+## With the moon chosen, the thing it would lift shimmers now and then.
+func _glint(dt: float) -> void:
+	_glint_t -= dt
+	if _glint_t > 0.0:
+		return
+	_glint_t = 0.6
+	if hold != null or S.selected != "moon" or not S._can_act():
+		return
+	var t = moon_target()
+	if t != null:
+		S.burst("moon_motes", t.global_position if t is RigidBody3D else t.center(), {"scale": 0.45})
+
+
 func _release_hold() -> Dictionary:
 	var h: Dictionary = hold
 	if h.body and is_instance_valid(h.body):
 		h.body.remove_meta("held")
+		if h.body is CraftPart:
+			h.body.drive = false
+			h.body.held = false
 		h.body.freeze = false
 	if h.foe and is_instance_valid(h.foe):
 		h.foe.set("held", false)
@@ -391,183 +460,14 @@ func _update_thrown(dt: float) -> void:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# 式神 paper cranes
+# 纸鸟 paper birds
 # ---------------------------------------------------------------------------------------------------------------------
 func summon(c: Dictionary) -> Dictionary:
-	if cranes != null:
-		dismiss()
-	var list: Array = []
-	var cp := _ppos()
-	var parent: Node = G.world_root if G.world_root else S
-	for i in 2:
-		var root := Node3D.new()
-		root.name = "shikigami_crane"
-		var body := MeshInstance3D.new()
-		body.mesh = _crane()
-		body.material_override = _crane_material()
-		root.add_child(body)
-		var wl := MeshInstance3D.new()
-		wl.mesh = _wing_mesh()
-		wl.material_override = _crane_material()
-		var wr := MeshInstance3D.new()
-		wr.mesh = wl.mesh
-		wr.material_override = _crane_material()
-		wr.scale = Vector3(-1, 1, 1)
-		root.add_child(wl)
-		root.add_child(wr)
-		root.scale = Vector3.ONE * 1.6
-		root.position = cp + Vector3(0, 1.8, 0)
-		parent.add_child(root)
-		var fx = G.sys("fx")
-		var tr = fx.trail({"color": Color("fff6dd"), "color2": Color("ffc860"), "width": 0.12, "life": 0.3, "pos": root.position}) if fx and fx.has_method("trail") else null
-		list.append({"node": root, "wl": wl, "wr": wr, "i": i, "state": "orbit", "t": 0.0, "cd": 0.6 + i * 0.6, "target": null,
-			"from": Vector3.ZERO, "to": Vector3.ZERO, "vel": Vector3.ZERO, "trail": tr})
-		S.burst("summon", root.position, {"color": Color("fff3d6"), "scale": 0.7})
-	cranes = {"list": list, "caster": c.caster, "team": c.team, "t": 0.0, "life": 30.0, "power": c.power}
-	S.flourish("cranes", cp + Vector3.UP * 0.66, Vector3.UP, 1.71, 1.06)
-	S.burst("feathers", cp + Vector3(0, 1.6, 0), {"color": Color.WHITE, "scale": 1.0})
-	S.sfx("paper", cp)
-	S.sfx("wing_flap", cp)
-	return {"cranes": cranes, "stop": dismiss}
+	return birds.summon(c)
 
 
 func dismiss() -> void:
-	if cranes == null:
-		return
-	for k in cranes.list:
-		if is_instance_valid(k.node):
-			S.burst("summon", k.node.position, {"color": Color("fff3d6"), "scale": 0.6})
-			k.node.queue_free()
-		if k.trail != null and k.trail.has_method("stop"):
-			k.trail.stop()
-	cranes = null
-
-
-func _seek(team: String):
-	var cp := _ppos()
-	var cb = G.sys("combat")
-	if cb and cb.has_method("nearest"):
-		var f = cb.nearest(cp, 18.0, func(e): return e != null and not e.dead and str(e.get("team")) != team)
-		if f != null:
-			return f
-	var E = _E()
-	if E:
-		return E.nearest(cp, 18.0, func(r): return S.proj.hostile(r, team) and (r.living or r.kind == "creature"))
-	return null
-
-
-func _update_cranes(dt: float) -> void:
-	if cranes == null:
-		return
-	cranes.t += dt
-	var P = _P()
-	if cranes.t > cranes.life or P == null or P.dead:
-		dismiss()
-		return
-	var cp := _ppos()
-	for k in cranes.list:
-		var g: Node3D = k.node
-		if not is_instance_valid(g):
-			continue
-		k.t += dt
-		var flap := sin(k.t * (26.0 if k.state == "dart" else 12.0) + k.i) * 0.7
-		k.wl.rotation.z = flap
-		k.wr.rotation.z = -flap
-		var v := Vector3.ZERO
-		match k.state:
-			"orbit":
-				var a: float = cranes.t * 1.9 + k.i * PI
-				v = Vector3(cp.x + cos(a) * 1.5, cp.y + 1.9 + sin(cranes.t * 2.6 + k.i) * 0.25, cp.z + sin(a) * 1.5)
-				k.vel = v - g.position
-				g.position = g.position.lerp(v, clampf(dt * 6.0, 0.0, 1.0))
-				k.cd -= dt
-				if k.cd <= 0.0:
-					k.cd = 1.4
-					var tgt = _seek(cranes.team)
-					var tp = S.proj.target_point(tgt)
-					if tp != null:
-						k.target = tgt
-						k.to = tp
-						k.state = "dart"
-						k.t = 0.0
-						k.from = g.position
-						S.sfx("wing_flap", g.position, 0.5)
-			"dart":
-				var tp = S.proj.target_point(k.target)
-				if tp != null:
-					k.to = tp
-				var e := clampf(k.t / 0.32, 0.0, 1.0)
-				v = k.from.lerp(k.to, 1.0 - pow(1.0 - e, 3.0))
-				v.y += sin(e * PI) * 1.2
-				k.vel = v - g.position
-				g.position = v
-				if e >= 1.0:
-					var E = _E()
-					if E:
-						E.apply("sun", k.to, 1.3, 0.6 * cranes.power, {"source": cranes.caster, "team": cranes.team, "damage": 10, "no_ground": true,
-							"spell": "shikigami", "kind": "spell"})
-					S.flourish("quill", k.to, Vector3.UP, 1.28, 0.41)
-					S.burst("hit_sun", k.to, {"scale": 0.8})
-					S.burst("feathers", k.to, {"color": Color.WHITE, "scale": 0.5})
-					S.sfx("paper", k.to, 0.6, 1.3)
-					k.state = "back"
-					k.t = 0.0
-					k.from = g.position
-			_:
-				var e := clampf(k.t / 0.45, 0.0, 1.0)
-				var a: float = cranes.t * 1.9 + k.i * PI
-				v = Vector3(cp.x + cos(a) * 1.5, cp.y + 1.9, cp.z + sin(a) * 1.5)
-				k.vel = v - g.position
-				g.position = k.from.lerp(v, 1.0 - pow(1.0 - e, 3.0))
-				if e >= 1.0:
-					k.state = "orbit"
-		if k.vel.length_squared() > 1e-6:
-			g.rotation.y = atan2(k.vel.x, k.vel.z)
-			g.rotation.x = -clampf(k.vel.y * 2.0, -0.6, 0.6)
-		if k.trail != null and k.trail.has_method("push"):
-			k.trail.push(g.position)
-
-
-func _crane_material() -> StandardMaterial3D:
-	if _crane_mat == null:
-		_crane_mat = StandardMaterial3D.new()
-		_crane_mat.albedo_color = Color("fffaf0")
-		_crane_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_crane_mat.emission_enabled = true
-		_crane_mat.emission = Color("ffe9c0")
-		_crane_mat.emission_energy_multiplier = 0.35
-		_crane_mat.roughness = 0.9
-	return _crane_mat
-
-
-## the folded body: a slim diamond with a raised neck and tail (forward = +z)
-func _crane() -> ArrayMesh:
-	if _crane_mesh != null:
-		return _crane_mesh
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var nose := Vector3(0, 0.12, 0.34)
-	var tail := Vector3(0, 0.1, -0.3)
-	var top := Vector3(0, 0.06, 0.0)
-	var bl := Vector3(-0.05, -0.05, 0.0)
-	var br := Vector3(0.05, -0.05, 0.0)
-	for tri in [[nose, top, bl], [nose, br, top], [nose, bl, br], [tail, bl, top], [tail, top, br], [tail, br, bl]]:
-		for p in tri:
-			st.add_vertex(p)
-	st.generate_normals()
-	_crane_mesh = st.commit()
-	return _crane_mesh
-
-
-func _wing_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	for p in [Vector3(0, 0.04, 0.1), Vector3(0.34, 0.06, -0.02), Vector3(0, 0.04, -0.08)]:
-		st.add_vertex(p)
-	st.generate_normals()
-	return st.commit()
+	birds.dismiss()
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -589,7 +489,7 @@ func kinkan(c: Dictionary) -> Dictionary:
 		P.set_control(false)
 		P.invulnerable(3.2)
 	var k := {"t": 0.0, "center": center, "R": R, "team": c.team, "caster": c.caster, "power": c.power, "is_p": is_p, "hit_n": 0,
-		"node": null, "outer": null, "inner": null, "beam": null, "released": false}
+		"node": null, "outer": null, "inner": null, "released": false}
 	kinkans.append(k)
 	return {"center": center}
 
@@ -601,30 +501,28 @@ func _update_kinkan(dt: float) -> void:
 		var center: Vector3 = k.center
 		var R: float = k.R
 		var E = _E()
-		if k.t > 0.9 and k.node == null:
+		if k.t > 0.3 and k.node == null:
 			_kinkan_open(k)
+		if k.t > 0.9 and k.hit_n == 0:
 			var v := center + Vector3(0, 1, 0)
 			if E:
 				E.apply("sun", v, R, 3.0 * k.power, {"source": k.caster, "team": k.team, "damage": 140, "spell": "kinkan", "kind": "big"})
 				E.push(center, R, 12.0, 0.9, k.team)
 			S.flourish("eclipse", center, Vector3.UP, R, 2.16)
-			S.burst("purify", v, {"scale": 4.0, "power": 3.0})
-			S.burst("explosion_big", v, {"color": Book.color("sun"), "scale": 1.4, "power": 3.0})
-			S.flash(v, Book.color("kinkan"), 500.0, 0.8, 70.0)
-			S.sky_flash(Color("ffe2a0"), 0.4)
+			S.burst("purify", v, {"scale": 2.4, "power": 1.6})
+			S.burst("earth", v, {"scale": 1.5})
+			S.burst("dust_ring", center, {"scale": 2.2})
+			S.flash(v + Vector3(0, 4, 0), Book.color("kinkan"), 120.0, 1.3, 46.0)
+			S.sky_flash(Color("ffe2a0"), 0.06)
 			S.sfx("explosion_large", center)
 			S.sfx("learn_fanfare", center, 0.6)
 			S.shake(1.0, center)
 			S.hitstop(0.12)
 			k.hit_n = 1
 		if k.node != null:
+			_kinkan_light(k)
+		if k.hit_n > 0:
 			var life: float = k.t - 0.9
-			var kk: float = (1.0 - pow(1.0 - clampf(life / 0.35, 0.0, 1.0), 3.0)) * clampf((2.6 - life) / 0.7, 0.0, 1.0)
-			if is_instance_valid(k.outer):
-				k.outer.scale = Vector3(R * (0.4 + 0.6 * kk), 240.0, R * (0.4 + 0.6 * kk))
-				k.inner.scale = Vector3(R * 0.22 * kk + 0.1, 240.0, R * 0.22 * kk + 0.1)
-				(k.outer.material_override as ShaderMaterial).set_shader_parameter("alpha", 0.75 * kk)
-				(k.inner.material_override as ShaderMaterial).set_shader_parameter("alpha", 0.5 * kk)
 			if k.hit_n < 4 and life > k.hit_n * 0.5:
 				k.hit_n += 1
 				if E:
@@ -642,45 +540,59 @@ func _update_kinkan(dt: float) -> void:
 				kinkans.remove_at(i)
 
 
+## The light: a thread comes down to the middle of the circle, opens into the pillar when it strikes, and is drawn up
+## into a thread again. Two columns of one mesh: the pillar, and the lit air over the whole circle.
 func _kinkan_open(k: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = "kinkan_pillar"
 	root.position = k.center
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 1.0
-	mesh.bottom_radius = 1.0
-	mesh.height = 1.0
-	mesh.radial_segments = 40
-	mesh.rings = 1
-	mesh.cap_top = false
-	mesh.cap_bottom = false
-	var outer := MeshInstance3D.new()
-	outer.mesh = mesh
-	outer.position.y = 120.0
-	outer.material_override = S.entities._funnel_mat(Book.color("kinkan"), 0.0, Vector2(0.1, -1.4), Vector2(6, 3))
-	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var inner := MeshInstance3D.new()
-	inner.mesh = mesh
-	inner.position.y = 120.0
-	inner.material_override = S.entities._fresnel_mat(Color("fff1c0"), 0.0, 1.6)
-	inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(outer)
-	root.add_child(inner)
-	var parent: Node = G.world_root if G.world_root else S
-	parent.add_child(root)
+	if _column == null:
+		_column = CylinderMesh.new()
+		_column.top_radius = 1.0
+		_column.bottom_radius = 1.0
+		_column.height = 1.0
+		_column.radial_segments = 40
+		_column.rings = 12
+		_column.cap_top = false
+		_column.cap_bottom = false
+	for part in ["inner", "outer"]:
+		var mat := ShaderMaterial.new()
+		mat.shader = COLUMN
+		if part == "outer":
+			mat.set_shader_parameter("thread", 0.02)
+			mat.set_shader_parameter("foot", 0.0)
+			mat.set_shader_parameter("shape", Vector4(0.0, 0.9, 1.0, 26.0))
+		var n := MeshInstance3D.new()
+		n.mesh = _column
+		n.material_override = mat
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.custom_aabb = AABB(Vector3(-2.2, 0, -2.2), Vector3(4.4, 1.0, 4.4))
+		root.add_child(n)
+		k[part] = n
+	(G.world_root if G.world_root else S).add_child(root)
 	k.node = root
-	k.outer = outer
-	k.inner = inner
-	var fx = G.sys("fx")
-	if fx and fx.has_method("beam"):
-		k.beam = fx.beam({"from": k.center + Vector3(0, 220, 0), "to": k.center, "color": Book.color("kinkan"), "width": 5.0, "intensity": 1.1})
+	_kinkan_light(k)
+
+
+func _kinkan_light(k: Dictionary) -> void:
+	if not is_instance_valid(k.outer):
+		return
+	var down: float = clampf((k.t - 0.3) / 0.3, 0.0, 1.0)
+	var life: float = k.t - 0.9
+	var open: float = (1.0 - pow(1.0 - clampf(life / 0.35, 0.0, 1.0), 3.0)) * smoothstep(0.0, 1.0, clampf((2.6 - life) / 0.8, 0.0, 1.0))
+	var r: float = k.R * lerpf(0.012, 0.24, open)
+	k.inner.scale = Vector3(r, COLUMN_H, r)
+	k.outer.scale = Vector3(k.R * (0.55 + 0.38 * open), 26.0, k.R * (0.55 + 0.38 * open))
+	var mi: ShaderMaterial = k.inner.material_override
+	var mo: ShaderMaterial = k.outer.material_override
+	mi.set_shader_parameter("shape", Vector4(2.6, 0.45, down, COLUMN_H))
+	mi.set_shader_parameter("alpha", clampf((2.6 - life) / 0.25, 0.0, 1.0))
+	mo.set_shader_parameter("alpha", open)
 
 
 func _kinkan_close(k: Dictionary) -> void:
 	if k.node != null and is_instance_valid(k.node):
 		k.node.queue_free()
-	if k.beam != null and k.beam.has_method("remove"):
-		k.beam.remove()
 	if k.is_p and not k.released:
 		var P = _P()
 		if P:
@@ -696,8 +608,9 @@ func update(dt: float) -> void:
 			guard.alive = false
 			guard = null
 	_update_hold(dt)
+	_glint(dt)
 	_update_thrown(dt)
-	_update_cranes(dt)
+	birds.update(dt)
 	_update_kinkan(dt)
 
 

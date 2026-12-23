@@ -32,6 +32,7 @@ var forms
 var entities
 var fusions
 var arts
+var sources                          # sources.gd: where the five extra arts come from
 var time := 0.0
 var time_bubbles: Array = []
 var timers: Array = []
@@ -77,6 +78,7 @@ func setup() -> void:
 	entities = Entities.new(self)
 	fusions = Fusions.new(self)
 	arts = Arts.new(self)
+	sources = preload("res://systems/spells/sources.gd").new(self)
 	var cl = G.data("actors.clips", {})
 	if cl is Dictionary:
 		_clips = cl.get("CLIPS", {})
@@ -100,6 +102,12 @@ func setup() -> void:
 	if sel == null or not knows(str(sel)):
 		_state_set("selectedSpell", _first_known())
 	_gauge_full_shown = gauge >= 1.0
+	_refresh_rows()
+
+
+## A game begins or is loaded.
+func start(loaded := false) -> void:
+	sources.start(loaded)
 	_refresh_rows()
 
 
@@ -850,6 +858,8 @@ func _fire(id: String, form: String, cost: float) -> Dictionary:
 		if dir.length_squared() > 0.99:
 			opts.origin = hand
 			opts.dir = dir
+	if id == "moon" and form == "small" and not arts.holds_for("player"):
+		opts.target = arts.moon_target()
 	var h := cast(id, form, opts)
 	if h.get("failed", false):
 		_cue("denied", id, form)
@@ -1484,6 +1494,7 @@ func _process(dt: float) -> void:
 				tm.fn.call()
 	proj.update(dt)
 	_update_beams(dt)
+	sources.update(dt)
 	arts.update(dt)
 	entities.update(dt)
 	fusions.update(dt)
@@ -1508,6 +1519,7 @@ func clear() -> void:
 	while not _cast_beams.is_empty():
 		_retire_beam(_cast_beams.back().serial)
 	arts.clear()
+	sources.clear()
 	fusions.clear()
 	entities.clear()
 	timers.clear()

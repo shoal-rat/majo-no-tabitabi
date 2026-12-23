@@ -1,0 +1,22 @@
+{
+ "stars": 24,
+ "beacons": ["pz_lighthouse", "pz_beacon_keep"],
+ "pages": 3,
+ "byway": "walking_stones",
+ "tarn": {"x": -1100.0, "z": 320.0, "water": 9.0, "rim": 10.0},
+ "wells": [
+  {"id": "tarn", "x": -1125.9, "z": 309.3, "yaw": 1.2},
+  {"id": "stones", "x": 178.0, "z": -236.0, "yaw": -0.6}
+ ],
+ "dials": [
+  {"id": "cape", "x": 2345.2, "z": -15.9, "yaw": 2.6, "r": 1.5},
+  {"id": "keep", "x": -2186.7, "y": 238.0, "z": -1009.7, "yaw": 0.0, "r": 1.35}
+ ],
+ "glides": {
+  "post": {"from": [854.3, 48.8, -2.5], "dir": 5.585, "first": 1.0, "step": 0.85, "weave": 1.1},
+  "snow": {"from": [364.5, 111.5, -654.3], "dir": 5.061, "first": 1.5, "step": 1.35, "weave": 2.6},
+  "pass": {"from": [-849.0, 128.7, -750.1], "dir": 5.498, "first": 1.5, "step": 1.35, "weave": 2.6},
+  "south": {"from": [1471.2, 109.6, 529.2], "dir": 3.316, "first": 1.5, "step": 1.35, "weave": 2.6},
+  "sea": {"from": [42.1, 95.6, 555.5], "dir": 1.047, "first": 1.5, "step": 1.35, "weave": 2.6}
+ }
+}

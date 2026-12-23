@@ -1,0 +1,164 @@
+extends "res://systems/spells/tryouts/spot.gd"
+## Light wings: five feathers hang in the air along the way down from the bell that lent her the wings, a little to the
+## left, a little to the right, with motes drifting from one to the next. Only a gliding witch can take them; each rings
+## a note higher than the last, and those she has taken stay taken, so a second jump only has to fetch the rest.
+
+const N := 5
+const REACH := 2.5
+const NOTES := [1.0, 1.122, 1.26, 1.498, 1.682]
+const MOTES := 13              # on the way to every feather
+
+static var _mesh: ArrayMesh
+static var _mat: ShaderMaterial
+
+var line: Array[Vector3] = []
+var from := Vector3.ZERO
+var got: Array[bool] = []
+var _nodes: Array[MeshInstance3D] = []
+var _gone: Array[float] = []
+var _way: MeshInstance3D
+var _bell := ""
+
+
+func _setup(_row: Dictionary) -> void:
+	art = "wings"
+	key = "feathers"
+	icon = "wings"
+
+
+func wanted() -> bool:
+	if not A.knows(art) or A.spot_done(key):
+		return false
+	var a = A.state().get(art)
+	var bell := str(a.get("at", "")) if a is Dictionary else ""
+	if bell == "":
+		bell = A._bell()
+	if bell != _bell and A.D.glides.has(bell):
+		_lay_out(bell)
+	return at.is_finite()
+
+
+func marker():
+	return from if wanted() else null
+
+
+## The places a glide from the ledge passes, at her own speed and sink.
+func _lay_out(bell: String) -> void:
+	_bell = bell
+	var r: Dictionary = A.D.glides[bell]
+	from = Vector3(r.from[0], r.from[1], r.from[2])
+	var f := Vector3(sin(float(r.dir)), 0, cos(float(r.dir)))
+	var side := Vector3(f.z, 0, -f.x)
+	line.clear()
+	for i in N:
+		var s := float(r.first) + float(r.step) * i
+		var p := from + f * (9.5 * s) + side * (float(r.weave) * (0.7 + 0.3 * i) * sin(i * 1.9)) + Vector3(0, 2.7 - 2.3 * s, 0)
+		p.y = maxf(p.y, ground(p.x, p.z) + 1.7)
+		line.append(p)
+	at = line[0]
+
+
+func build() -> void:
+	got.resize(N)
+	got.fill(false)
+	_gone.resize(N)
+	_gone.fill(0.0)
+	_nodes.clear()
+	for i in N:
+		var mi := piece(_shape(), _paint(), line[i])
+		_nodes.append(mi)
+	_way = piece(_motes(), _paint())
+
+
+func tick(dt: float, P) -> void:
+	var her: Vector3 = P.pos + Vector3(0, 0.95, 0)
+	var next := got.find(false)
+	var left := 0
+	for i in N:
+		var mi := _nodes[i]
+		if got[i]:
+			_gone[i] = minf(1.0, _gone[i] + dt * 2.4)
+			mi.visible = _gone[i] < 1.0
+		else:
+			left += 1
+			if P.gliding and not P.wind_landing and her.distance_squared_to(line[i]) < REACH * REACH:
+				_take(i, P)
+		if mi.visible:
+			mi.position = line[i] + Vector3(0, 0.14 * sin(time * 1.4 + i * 1.3) + 1.6 * _gone[i], 0)
+			mi.rotation = Vector3(0.10, time * (0.5 + 9.0 * _gone[i]) + i, 0.16)
+			MvDrawParam.put(mi, &"look", Vector4(1.0, i * 1.7, _gone[i], 1.0 if i == next else 0.0))
+	MvDrawParam.put(_way, &"look", Vector4(1.0, float(got.find(false)) if left > 0 else 99.0, 0.0, 0.0))
+	if left == 0 and _gone.min() >= 1.0:
+		clear()
+
+
+func _take(i: int, P) -> void:
+	var n := got.count(true)
+	got[i] = true
+	S.burst("feathers", line[i], {"color": Color("ffe9a8"), "scale": 0.7})
+	S.burst("spark", line[i], {"scale": 0.8, "color": Color("ffd98a")})
+	S.sfx("crystal_chime", line[i], 0.8, NOTES[n])
+	say(n + 1, N, line[i])
+	if n + 1 < N:
+		return
+	# the wind claps her on the back
+	var E = G.sys("elements")
+	if E:
+		E.add_wind({"kind": "gust", "pos": P.pos, "dir": Vector3(sin(P.yaw), 0.25, cos(P.yaw)), "radius": 16.0, "strength": 7.0, "duration": 2.4, "visual": false})
+	S.sfx("gust", P.pos, 0.7)
+	A.finish(self, P.pos + Vector3(0, 1.2, 0))
+
+
+## The motes on their way from the ledge to the first feather, from that to the next, and so on: one mesh.
+func _motes() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	var a := from + Vector3(0, 1.4, 0)
+	var box := AABB(a, Vector3.ZERO)
+	for i in N:
+		var d := line[i] - a
+		box = box.expand(line[i])
+		for m in MOTES:
+			for uv in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				st.set_color(Color(0, 1, 0))
+				st.set_uv(uv)
+				st.set_uv2(Vector2(i, 0))
+				st.set_custom(0, Color(d.x, d.y, d.z, (m + 0.37 * (i % 3)) / MOTES))
+				st.add_vertex(a)
+		a = line[i]
+	var out := st.commit()
+	out.custom_aabb = box.grow(2.0)
+	return out
+
+
+static func _paint() -> ShaderMaterial:
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = preload("res://systems/spells/tryouts/light_feather.gdshader")
+	return _mat
+
+
+static func _shape() -> ArrayMesh:
+	if _mesh != null:
+		return _mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const CUT := [[0.0, 0.10], [0.10, 0.16], [0.18, 0.70], [0.42, 1.0], [0.68, 0.94], [0.86, 0.66], [0.96, 0.32], [1.0, 0.02]]
+	for i in CUT.size() - 1:
+		var a: Array = CUT[i]
+		var b: Array = CUT[i + 1]
+		for k in 2:
+			var u := k - 1.0
+			for v in [[a, u], [a, u + 1.0], [b, u + 1.0], [a, u], [b, u + 1.0], [b, u]]:
+				var w: float = v[0][1] * v[1]
+				st.set_color(Color(0, 0, 0))
+				st.set_uv(Vector2(v[0][0], w))
+				st.add_vertex(Vector3(w * 0.150, (v[0][0] - 0.5) * 1.15, 0.05 * absf(w)))
+	for v in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		st.set_color(Color(1, 0, 0))
+		st.set_uv(v * 0.5 + Vector2(0.5, 0.5))
+		st.add_vertex(Vector3(v.x, v.y, 0))
+	_mesh = st.commit()
+	_mesh.custom_aabb = AABB(Vector3(-5, -5, -5), Vector3(10, 10, 10))
+	return _mesh

@@ -86,6 +86,9 @@ func _open_shops() -> void:
 	shop.place()
 	if G.sys("world"):
 		pedlar = Pedlar.new(self)
+	var sp = G.sys("spells")
+	if sp:
+		sp.arts.birds.keepers.append(self)
 
 
 func open_shop(id: String) -> void:
@@ -197,6 +200,7 @@ func _set_hi(look: String, n: int) -> void:
 
 
 func _release(p: Dictionary) -> void:
+	p["gone"] = true
 	live.erase(p)
 	if p.look == "food":
 		if p.node and is_instance_valid(p.node):
@@ -285,6 +289,40 @@ func _spawn(kind: String, pos: Vector3, n: int, paid: bool) -> int:
 func _on_drop(e) -> void:
 	if e is Dictionary and e.get("pos") is Vector3:
 		spawn_pickup(str(e.get("kind", "stardust")), e.pos, int(e.get("n", 1)))
+
+
+# ---- what the paper birds bring (a keeper of systems/spells/paper_birds.gd) ----------------------------------------------
+
+## The nearest pickup she can use that is out of her own reach; it waits for the bird from now on.
+func bird_seek(from: Vector3, reach: float):
+	var best = null
+	var bd := reach * reach
+	for p in live:
+		if p.magnet or p.t < 0.6 or p.has("bird") or p.has("reward_from") or not _wants(p):
+			continue
+		var d2: float = p.pos.distance_squared_to(from)
+		if d2 < bd:
+			bd = d2
+			best = p
+	if best != null:
+		best["bird"] = true
+		best.life = maxf(best.life, best.t + 6.0)
+	return best
+
+
+func bird_carry(p: Dictionary, pos: Vector3) -> void:
+	p["held"] = true
+	p.pos = pos
+	p.vel = Vector3.ZERO
+	p.settled = false
+
+
+## Let go of: beside her, or on the way there when the bird is called off.
+func bird_give(p: Dictionary) -> void:
+	p.erase("bird")
+	p["held"] = false
+	p.magnet = _wants(p) and _player() != null and p.pos.distance_squared_to(_player().pos) < 100.0
+	p.fx = INF                       # its floor is somewhere else now
 
 
 # ---- update -----------------------------------------------------------------------------------------------------------
@@ -378,6 +416,9 @@ func _process(dt: float) -> void:
 		p.t += dt
 		if p.t > p.life:
 			_release(p)
+			continue
+		if p.get("held", false):          # a paper bird has it
+			_place(p, eye)
 			continue
 		if p.has("reward_from"):
 			if not P or p.reward_from.distance_squared_to(chest) > 1024.0:
