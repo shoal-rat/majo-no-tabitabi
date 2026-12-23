@@ -348,6 +348,7 @@ static func swarm(o = {}) -> Node3D:
 	sh.code = BEES
 	m.shader = sh
 	m.set_shader_parameter("spread", float(o.get("r", 1.0)))
+	m.set_shader_parameter("hurry", float(o.get("hurry", 1.0)))
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3.ONE * -3.0, Vector3.ONE * 6.0)

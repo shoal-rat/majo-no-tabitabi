@@ -50,6 +50,8 @@ const ROWS := [
 	{"lane": "e", "id": "white_crown", "hour": 9.0, "before": {}, "plan": {"how": {"stag": ""}}, "end": "calm", "suite": true},
 	{"lane": "e", "id": "white_crown", "hour": 9.0, "before": {}, "plan": {"how": {"stag": "fell"}}, "end": "felled"},
 	{"lane": "e", "id": "white_crown", "hour": 9.0, "before": {}, "plan": {"how": {"stag": "night"}}, "end": "calm"},
+	{"lane": "e", "id": "hive_ledger", "story": ["flowers", "woods"], "hour": 9.0, "before": {"white_crown": "calm"}, "plan": {"pick": {"hive_ledger_house": "wild"}}, "end": "wild", "suite": true},
+	{"lane": "e", "id": "hive_ledger", "story": ["flowers", "woods"], "hour": 14.5, "before": {"white_crown": "calm"}, "plan": {"how": {"dance": "lost"}, "pick": {"hive_ledger_house": "box"}}, "end": "box"},
 ]
 
 

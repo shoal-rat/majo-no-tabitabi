@@ -1364,3 +1364,78 @@ func _k_shy(r, o, how: String) -> void:
 			R.ok(o._s - s0 < 1.4, "shy: looked at, it stands still (%.1f m in 2 s)" % (o._s - s0))
 		turn(off)
 		await R.f(2)
+
+
+## Read the bee as a player would: from close by, where her run begins and ends and how often she wags; then find the sun,
+## go that far at that angle, and look into the hollow tree that stands nearest.
+func _k_dance(_r, o, how: String) -> void:
+	B.marks.need(str(o.d.mark))
+	var pane = B.marks.piece(str(o.d.mark), "comb")
+	R.ok(pane != null, "dance: the pane stands there")
+	if pane == null:
+		return
+	await go(pane._n.to_global(Vector3(0, 0, 1.3)), {"r": 0.5})
+	if not await use("the pane"):
+		return
+	R.ok(pane.close, "dance: she is close to it")
+	var bee: Node3D = pane._n.get_node("Dancer")
+	var wags := 0
+	var from := Vector3.INF
+	var to := Vector3.INF
+	var t0: float = R.game_time()
+	while R.game_time() - t0 < 30.0 and not (wags > 0 and pane._wag == 0 and from != Vector3.INF):
+		var was: int = pane._wag
+		await R.f(1)
+		if was == 0 and pane._wag == 1:
+			from = bee.position
+			wags = 0
+		if from != Vector3.INF and pane._wag > 0:
+			wags = pane._wag
+			to = bee.position
+	inp.sim_move(0.0, -1.0)
+	await R.f(8)
+	inp.sim_move(0.0, 0.0)
+	R.ok(not pane.close and P.control, "dance: a step takes her back")
+	var sun: Vector3 = g.sys("sky").sun_dir
+	var yaw := atan2(sun.x, sun.z) - atan2(to.x - from.x, to.y - from.y)
+	var goal: Vector3 = pane._n.global_position + Vector3(sin(yaw), 0, cos(yaw)) * 50.0 * wags
+	var best := 0
+	for i in o.d.trees.size():
+		if o.Places.flat(o.Places.at(o.d.trees[i].at), goal) < o.Places.flat(o.Places.at(o.d.trees[best].at), goal):
+			best = i
+	R.ok(best == int(o.d.right), "dance: %d wags at %.0f° of the sun lead to tree %d (%.0f m off)" % [wags, rad_to_deg(yaw), best, o.Places.flat(o.Places.at(o.d.trees[best].at), goal)])
+	var way: Array = [best]
+	if how == "lost":
+		way = range(o.d.trees.size()).filter(func(i): return i != best) + [best]
+	for i in way:
+		var p: Vector3 = o.Places.at(o.d.trees[i].at)
+		await go(p + Vector3(0, 0, 2.2), {"r": 0.8})
+		await use("the hole in the tree")
+		await R.f(20)
+
+
+## Go along with what knows the way, or let it come after her.
+func _k_follow(r, o, _how: String) -> void:
+	if o.d.get("behind", false):
+		await go(ground(o._n.global_position) + Vector3(3.0, 0, 0), {"r": 1.5})
+		await R.until(func(): return o.st.get("on", false), 4.0)
+		var to: Vector3 = o.place("to")
+		if not P.on_broom:
+			P.mount_broom()
+		var t0: float = R.game_time()
+		while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t0 < LIMIT:
+			var gap: float = flat(o._n.global_position)
+			var goal: Vector3 = o._n.global_position if o.st.get("sat", false) else to
+			var high: float = W.height_at(P.pos.x, P.pos.z) + 7.0
+			await steer(Vector3(goal.x, high, goal.z), 0.0 if not o.st.get("sat", false) and (gap > o.num("wait", 24.0) * 0.7 or flat(to) < 3.0) else 1.0)
+		inp.sim_move(0.0, 0.0)
+		inp.sim_up("jump")
+		inp.sim_up("descend")
+		return
+	var t1: float = R.game_time()
+	while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t1 < LIMIT:
+		var p: Vector3 = o._n.global_position
+		if flat(p) > 9.0:
+			await walk(p, {"r": 6.0, "sec": 1.0, "sprint": true})
+		else:
+			await still(0.3, func(): return o.over)

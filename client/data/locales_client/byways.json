@@ -48,6 +48,7 @@
  "byways.ui.told": "路上听说",
  "byways.ui.hintFollow": "{key} 跟着它",
  "byways.ui.hintAside": "{key} 放一放",
+ "byways.ui.behind": "它们在后面 {n} 米",
  "byways.name.bw_lucie": "露西",
  "byways.loose_pages.title": "飞走的三页",
  "byways.loose_pages.place": "海边的长椅",
@@ -5245,6 +5246,376 @@
    "who": "narrator",
    "text": "「随信是最后一包粉的钱。粉我没寄。撒在门口防滑，倒是真的管用。」",
    "if": "bwdone:white_crown.felled"
+  }
+ ],
+ "byways.name.bw_etta": "埃塔",
+ "byways.hive_ledger.title": "蜂箱的账本",
+ "byways.hive_ledger.place": "西边的蜂园",
+ "byways.hive_ledger.desc": "三十一页账，每页一个八字、一个数。埃塔算了一个冬天，没算出是谁欠了谁。",
+ "byways.hive_ledger.said": "三十一页，全是八。我现在看见数字八，手心就出汗。",
+ "byways.hive_ledger.said.dance": "往上，就是朝着太阳。歪多少，就往旁边偏多少。扭一下，五十米。",
+ "byways.hive_ledger.said.box": "慢一点飞。它们翅膀短，又都不肯说自己累。",
+ "byways.hive_ledger.rumour": "西边的蜂园里，有位太太在跟蜜蜂对账",
+ "byways.hive_ledger.n.calm": "让树枝上那团蜜蜂静下来：一团暖暖的雾",
+ "byways.hive_ledger.hint.calm": "先下雨，再点火。水汽是暖的，蜜蜂就不吵了。",
+ "byways.hive_ledger.n.dance": "看懂玻璃上的舞，找到它说的那棵空心树",
+ "byways.hive_ledger.hint.dance": "站到玻璃前面，先看太阳在哪边。她往上跑，就朝太阳走；往下跑，就背着太阳走；往左歪，就往太阳左边偏。扭一下，五十米。",
+ "byways.hive_ledger.wait.dance": "天黑了，跳舞的也睡了",
+ "byways.hive_ledger.n.house": "回去告诉埃塔",
+ "byways.hive_ledger.n.wild": "跟着它们搬家",
+ "byways.hive_ledger.n.page": "回去找埃塔，今年这一页还空着",
+ "byways.hive_ledger.n.box": "带它们去西边农场的蜂箱，慢慢飞",
+ "byways.hive_ledger.hint.box": "你一快，它们就跟不上，会在草上坐下来等。回去接一下就好。",
+ "byways.hive_ledger.n.rub": "把香蜂草插在蜂箱边上（三束）",
+ "byways.hive_ledger.n.jar": "回去找埃塔，今年这一页还空着",
+ "byways.hive_ledger.got.right": "洞里是空的，暖的，有一股蜡味。几只蜜蜂在门口走来走去，像在量尺寸。",
+ "byways.hive_ledger.got.nuts": "满满一洞榛子。树枝上有人看着你，尾巴竖得笔直。不是蜜蜂的家。",
+ "byways.hive_ledger.got.owl": "一只猫头鹰睁开一只眼睛，看了看你，又闭上了。不是蜜蜂的家。",
+ "byways.hive_ledger.go": "树枝一轻，弹了起来。整团蜜蜂都到了天上。",
+ "byways.hive_ledger.goBox": "你把香蜂草揉碎，抹在扫帚上。那团蜜蜂一下子不吵了，转过来闻你。",
+ "byways.hive_ledger.way.a": "最前面几只飞得很直，后面的跟着跳八字。",
+ "byways.hive_ledger.way.b": "前面的已经落在树洞口，正扇着翅膀叫后面的快一点。",
+ "byways.hive_ledger.left": "它们跟丢了，在草上坐了下来。",
+ "byways.hive_ledger.end.wild": "第三十二页：一个歪着的八，三下。那棵老树又有人住了。",
+ "byways.hive_ledger.end.box": "第三十二页：一个很长的八，十下。农场的果树今年有人串门了。",
+ "byways.hive_ledger.keep.wild": "南边那棵空心老橡树里住着蜜蜂，每天给你留一块巢蜜。埃塔的玻璃上，还有人在说它家的地址。",
+ "byways.hive_ledger.keep.box": "西边农场有了一只蓝蜂箱，每天放一罐果花蜜在木桩上。魔法之都的店里也有得卖。",
+ "byways.prompt.comb": "凑近看看",
+ "byways.prompt.peek": "看看树洞里",
+ "byways.prompt.balm": "插一束香蜂草",
+ "byways.prompt.honey": "掰一块巢蜜",
+ "byways.prompt.jar": "拿一罐蜂蜜",
+ "gameplay.item.comb_honey.name": "巢蜜",
+ "gameplay.item.comb_honey.desc": "连蜡带蜜的一小块。嚼到最后剩一颗蜡，可以拿来封信。",
+ "gameplay.item.bloom_honey.name": "果花蜜",
+ "gameplay.item.bloom_honey.desc": "苹果花的味道，苹果还没长出来。标签上画着一个很长的八。",
+ "byways.dlg.hive_ledger_offer": [
+  {
+   "who": "narrator",
+   "text": "空地上立着一块玻璃，玻璃后面是一整面蜂巢。一位太太坐在旁边，膝上摊着账本，正拿蜂巢跟账本对。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "别挥手。越挥它们越来。"
+  },
+  {
+   "who": "narrator",
+   "text": "旁边的树枝上吊着一团蜜蜂，跟一只胖猫差不多大，嗡嗡地响。"
+  },
+  {
+   "who": "elaina",
+   "text": "它们在生气？"
+  },
+  {
+   "who": "bw_etta",
+   "text": "在搬家。新家还没找着，就先挂在那儿吵。跟人搬家一个样。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "我父亲养了三十一年蜂，留给我这本账。三十一页，每页一个八字，再写一个数。我算了一个冬天，也没算出是谁欠了谁。"
+  },
+  {
+   "who": "narrator",
+   "text": "她翻给你看。横着的八，竖着的八，歪着的八。没有一页写着字。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我帮你看看」"
+    },
+    {
+     "goto": "no",
+     "text": "「我不太会算账」"
+    }
+   ]
+  },
+  {
+   "who": "bw_etta",
+   "text": "那先让它们静一静。父亲从前用烟，我怕呛着它们。暖一点的雾，大概也行。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_etta",
+   "text": "我也不会。它们倒是会。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.hive_ledger_soon": [
+  {
+   "who": "bw_etta",
+   "text": "天一黑，它们就不跳了。账也看不清。白天来吧。"
+  }
+ ],
+ "byways.dlg.hive_ledger_on": [
+  {
+   "who": "bw_etta",
+   "text": "三十一页，全是八。我现在看见数字八，手心就出汗。"
+  }
+ ],
+ "byways.dlg.hive_ledger_on_dance": [
+  {
+   "who": "bw_etta",
+   "text": "往上，就是朝着太阳。它往哪边歪，你就往太阳的哪边偏。扭一下，五十米。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "剩下的他没讲完。他说吃了饭再讲。"
+  }
+ ],
+ "byways.dlg.hive_ledger_on_box": [
+  {
+   "who": "bw_etta",
+   "text": "慢一点飞。它们翅膀短，又都不肯说自己累。"
+  }
+ ],
+ "byways.dlg.hive_ledger_aside": [
+  {
+   "who": "bw_etta",
+   "text": "我又对了一遍。还是八。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我再看看」"
+    },
+    {
+     "goto": "no",
+     "text": "「下次吧」"
+    }
+   ]
+  },
+  {
+   "who": "bw_etta",
+   "text": "玻璃我擦过了。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_etta",
+   "text": "它们不急。急的是我。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.hive_ledger_later": [
+  {
+   "who": "bw_etta",
+   "text": "这一团后来自己飞走了，往哪边我没看清。明年春天还会有一团。"
+  }
+ ],
+ "byways.dlg.hive_ledger_dance": [
+  {
+   "who": "narrator",
+   "text": "雾散开，那一团蜜蜂不吵了，静静地挂着，像一只睡着的口袋。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "你看玻璃上。就那只，一边跑一边扭的。"
+  },
+  {
+   "who": "elaina",
+   "text": "它在跳舞？"
+  },
+  {
+   "who": "bw_etta",
+   "text": "父亲管它叫「报账」。往上，就是朝着太阳。它往哪边歪，你就往太阳的哪边偏。扭一下，五十米。"
+  },
+  {
+   "who": "elaina",
+   "text": "后来呢？"
+  },
+  {
+   "who": "bw_etta",
+   "text": "后来他说，剩下的吃了饭再讲。"
+  },
+  {
+   "who": "narrator",
+   "text": "她把账本合上，又打开。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "后来总有别的事。"
+  }
+ ],
+ "byways.dlg.hive_ledger_house": [
+  {
+   "who": "elaina",
+   "text": "找到了。一棵空心的老树，门口已经有蜜蜂在量尺寸。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "多远？"
+  },
+  {
+   "who": "elaina",
+   "text": "扭了三下。一百五十米。"
+  },
+  {
+   "who": "narrator",
+   "text": "埃塔低头看账本。最后一页，一个歪着的八，旁边写着：四。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "……四下，就是二百米。"
+  },
+  {
+   "who": "narrator",
+   "text": "她往回翻。两下。七下。三下。一页一棵树，一年一窝蜂。"
+  },
+  {
+   "who": "elaina",
+   "text": "三十一页，就是三十一窝。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "我还以为是债。"
+  },
+  {
+   "who": "narrator",
+   "text": "林子里很静。仔细听，其实也没有那么静。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "今年这一页是我的。它们看中了那棵树。可是西边农场的果树三年没结好果子，人家托我要一窝，箱子都漆好了。",
+   "choices": [
+    {
+     "goto": "wild",
+     "text": "「它们已经选好了」"
+    },
+    {
+     "goto": "box",
+     "text": "「果树也在等」"
+    }
+   ]
+  },
+  {
+   "who": "bw_etta",
+   "text": "也对。总共就这一件事，是它们自己拿主意的。",
+   "do": "result:wild",
+   "label": "wild"
+  },
+  {
+   "who": "narrator",
+   "text": "她走到树枝底下，仰头说：听见没有，去吧。",
+   "goto": "end"
+  },
+  {
+   "who": "bw_etta",
+   "text": "那得请它们改个主意。这是香蜂草，揉碎了抹在扫帚上，它们会跟着你走。",
+   "do": "result:box",
+   "label": "box"
+  },
+  {
+   "who": "bw_etta",
+   "text": "慢一点。它们翅膀短，又都不肯说自己累。"
+  }
+ ],
+ "byways.dlg.hive_ledger_page": [
+  {
+   "who": "narrator",
+   "text": "埃塔拧开墨水瓶，在新的一页上画了一个八。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "歪一点。再歪一点。……三。",
+   "if": "bw:home==wild"
+  },
+  {
+   "who": "bw_etta",
+   "text": "十下。得画长一点。纸不够了，我画到背面去。",
+   "if": "bw:home==box"
+  },
+  {
+   "who": "elaina",
+   "text": "要不要写几个字？省得以后有人算一个冬天。"
+  },
+  {
+   "who": "narrator",
+   "text": "她想了想，把笔放下了。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "不写。算一个冬天也挺好。我好久没跟他说这么多话了。"
+  },
+  {
+   "who": "narrator",
+   "text": "她起身去擦玻璃。那只蜜蜂还在跳，今年的地址，说了一遍又一遍。"
+  }
+ ],
+ "byways.dlg.hive_ledger_after_wild": [
+  {
+   "who": "bw_etta",
+   "text": "我照着账本走了四棵树。有三棵里头还有人住。"
+  },
+  {
+   "who": "elaina",
+   "text": "第四棵呢？"
+  },
+  {
+   "who": "bw_etta",
+   "text": "倒了，压在上面长了一排蘑菇。也算有人住。"
+  }
+ ],
+ "byways.dlg.hive_ledger_after_wild2": [
+  {
+   "who": "bw_etta",
+   "text": "今天来了个收账的，拿错了门。我把账本给他看，他坐在这儿看了一下午。"
+  },
+  {
+   "who": "elaina",
+   "text": "看懂了吗？"
+  },
+  {
+   "who": "bw_etta",
+   "text": "没有。临走买了一罐蜜，说这账做得干净。"
+  }
+ ],
+ "byways.dlg.hive_ledger_after_box": [
+  {
+   "who": "bw_etta",
+   "text": "农场那边捎话来，说苹果花开得太响，吵得他们睡不着午觉。"
+  },
+  {
+   "who": "bw_etta",
+   "text": "我回话说，那是在干活。"
+  }
+ ],
+ "byways.dlg.hive_ledger_after_box2": [
+  {
+   "who": "bw_etta",
+   "text": "农场送了一筐苹果来，每个上头都有一个小坑。说是蜜蜂踩的。"
+  },
+  {
+   "who": "elaina",
+   "text": "蜜蜂踩得动苹果？"
+  },
+  {
+   "who": "bw_etta",
+   "text": "我也这么问。送苹果的人说，那就是他儿子踩的。"
+  }
+ ],
+ "byways.dlg.hive_ledger_taste": [
+  {
+   "who": "narrator",
+   "text": "你掰下一小块。蜂蜜顺着手指往下淌，得快点吃。"
+  },
+  {
+   "who": "elaina",
+   "text": "（有一点树的味道。还有一点，像是谁家的旧柜子。）"
+  }
+ ],
+ "byways.dlg.mail_etta": [
+  {
+   "who": "narrator",
+   "text": "信纸上只画了一个八，往右边歪着，旁边写着：一。"
+  },
+  {
+   "who": "narrator",
+   "text": "你转过信纸，对了对太阳。五十米，就在这只信箱旁边，树根底下有一罐蜂蜜。"
+  },
+  {
+   "who": "narrator",
+   "text": "罐底写着：「看得懂的人，现在有两个了。」"
   }
  ]
 }

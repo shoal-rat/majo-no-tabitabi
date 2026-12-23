@@ -309,8 +309,8 @@ static func set_dancer(n: Node3D, t: float, turn: float, count: int) -> int:
 	return wag
 
 
-## A bough stuck in the ground to hang a swarm on; "Beard" is the swarm at rest.
-static func swarm_bough() -> Node3D:
+## A young tree with one long bough; "Beard" is the swarm that hangs on it, unless it is "bare".
+static func swarm_bough(kind = "") -> Node3D:
 	var n := Node3D.new()
 	n.add_child(node("swarm_bough", func(k):
 		var bark := Color("6f5c4c")
@@ -318,6 +318,8 @@ static func swarm_bough() -> Node3D:
 		k.beam(Vector3(-0.02, 1.95, 0), Vector3(-0.40, 2.45, 0.08), 0.05, bark, WOOD)
 		for i in 8:
 			k.leaf(Vector3(1.15 - 0.10 * i, 2.76, 0), Vector3(0.3 * sin(i * 2.0), 0.7, 0.5 * cos(i * 2.0)).normalized() * 0.16, 0.06, Color("a9a24f").lightened(0.08 * (i % 3))), 120.0))
+	if str(kind) == "bare":
+		return n
 	var b := node("swarm_beard", func(k):
 		var c := Color("8a5a24")
 		loft(k, [[Vector3(0, 0.02, 0), 0.10, 0.08, c, c], [Vector3(0, -0.10, 0), 0.19, 0.15, c, c], [Vector3(0.01, -0.28, 0), 0.235, 0.19, c, c], [Vector3(0, -0.48, 0), 0.20, 0.165, c, c], [Vector3(-0.01, -0.68, 0), 0.115, 0.10, c, c], [Vector3(0, -0.82, 0), 0.035, 0.03, c, c]], 16, k.SILK, func(col: Color, j: int, w: float) -> Color: return col.lerp(Color("d9962f"), 0.5 + 0.5 * sin(w * 9.0 + j * 2.6)))
@@ -342,3 +344,42 @@ static func balm() -> Node3D:
 			for j in 4:
 				k.leaf(d * (0.12 + 0.065 * j), (d * 0.5 + k.radial(a + j * 1.6)).normalized() * 0.085, 0.05, Color("7fae52").lightened(0.07 * j), k.radial(a + j * 1.6))
 		k.hoop(U * 0.05, 0.030, 0.012, Color("c9503f"), Basis.IDENTITY, 10, k.BASE), 60.0)
+
+
+## A painted hive of two storeys on four legs, door to +z; "Goods" is the jar set out for her.
+static func bee_box() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(node("bee_box", func(k):
+		var blue := Color("7fa9bd")
+		var cream := Color("f0dfba")
+		for x: float in [-0.26, 0.26]:
+			for z: float in [-0.22, 0.22]:
+				k.beam(Vector3(x * 1.15, -0.05, z * 1.15), Vector3(x, 0.40, z), 0.055, BEAM.darkened(0.15), WOOD)
+		k.block(Vector3(0, 0.43, 0.03), Vector3(0.70, 0.05, 0.66), BEAM, Basis.IDENTITY, WOOD)
+		k.block(Vector3(0, 0.63, 0), Vector3(0.60, 0.35, 0.50), blue, Basis.IDENTITY, WOOD)
+		k.block(Vector3(0, 0.97, 0), Vector3(0.56, 0.28, 0.46), cream, Basis.IDENTITY, WOOD)
+		k.block(Vector3(0, 0.815, 0), Vector3(0.64, 0.03, 0.54), BEAM.lightened(0.1), Basis.IDENTITY, WOOD)
+		for s: float in [-1.0, 1.0]:
+			k.block(Vector3(0.17 * s, 1.20, 0), Vector3(0.42, 0.035, 0.62), Color("b8574a"), Basis(F, -0.52 * s), WOOD)
+			for j in 3:
+				k.block(Vector3(0.17 * s, 1.223, -0.22 + 0.22 * j), Vector3(0.42, 0.012, 0.03), Color("9d4840"), Basis(F, -0.52 * s), WOOD)
+		for z: float in [-0.228, 0.228]:
+			k.face(Vector3(-0.28, 1.09, z), Vector3(0.28, 1.09, z), Vector3(0, 1.285, z), Vector3(0, 1.285, z), cream, WOOD)
+			k.face(Vector3(0.28, 1.09, z), Vector3(-0.28, 1.09, z), Vector3(0, 1.285, z), Vector3(0, 1.285, z), cream, WOOD)
+		k.block(Vector3(0, 0.505, 0.252), Vector3(0.30, 0.036, 0.02), Color("2a1c17"))
+		k.block(Vector3(0, 0.475, 0.32), Vector3(0.36, 0.02, 0.15), BEAM.lightened(0.15), Basis(R, 0.18), WOOD)
+		for i in 6:                 # a flower on the upper storey
+			k.bead(Vector3(cos(TAU * i / 6.0) * 0.055, 0.975 + sin(TAU * i / 6.0) * 0.055, 0.236), 0.030, 0.030, Color("f3a9b4"))
+		k.bead(Vector3(0, 0.975, 0.244), 0.026, 0.026, Color("e9b43c"))
+		for i in 7:
+			k.bead(Vector3(-0.12 + 0.04 * i, 0.50 - 0.012 * (i % 3), 0.29 + 0.02 * (i % 2)), 0.013, 0.012, Color("e9a92f") if i % 2 else Color("3a2c26"), k.SILK), 90.0))
+	var jar := node("honey_jar", func(k):
+		k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.062, 0.0), Vector2(0.066, 0.10), Vector2(0.048, 0.125), Vector2(0.048, 0.14), Vector2(0.002, 0.14)]), Color("eba53a"), 12, k.BRASS)
+		k.lathe(U * 0.135, PackedVector2Array([Vector2(0.062, -0.018), Vector2(0.055, 0.012), Vector2(0.002, 0.016)]), Color("c9503f"), 12, k.SILK), 50.0)
+	jar.name = "Goods"
+	jar.position = Vector3(0.62, 0.31, 0.40)
+	n.add_child(jar)
+	var post := node("honey_post", func(k): k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.10, -0.1), Vector2(0.11, 0.30), Vector2(0.002, 0.31)]), Color("a98a68"), 9, WOOD), 60.0)
+	post.position = Vector3(0.62, 0.0, 0.40)
+	n.add_child(post)
+	return n

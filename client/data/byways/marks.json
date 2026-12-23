@@ -427,5 +427,92 @@
 		"at": { "p": [-1400, -220] },
 		"pieces": [{ "k": "stags", "camp": "pass_stags", "herd": [[-1378, -206, 6], [-1418, -230, 5], [-1372, -224, 5]], "gift": { "dust": 6 }, "dlg": "stag_pass_touch" }]
 	},
-	"stag_meadow": { "at": { "p": [-1477, 13] }, "pieces": [{ "k": "stags", "herd": [[-1477, 13, 12]], "gift": { "items": { "moss_drops": 1 } }, "dlg": "stag_meadow_touch" }] }
+	"stag_meadow": { "at": { "p": [-1477, 13] }, "pieces": [{ "k": "stags", "herd": [[-1477, 13, 12]], "gift": { "items": { "moss_drops": 1 } }, "dlg": "stag_meadow_touch" }] },
+	"bee_pane": {
+		"at": { "p": [-1698, -177.5] },
+		"when": { "done": "mages", "not": { "byway": "hive_ledger" } },
+		"grass": [[{ "p": [-1697.4, -176.2] }, 2.8]],
+		"pieces": [{ "k": "comb", "at": { "p": [-1698, -177.5] }, "face": 0.5, "to": { "p": [-1776, -50] } }]
+	},
+	"bee_bough": {
+		"at": { "p": [-1708, -185] },
+		"when": { "done": "mages", "not": { "any": [{ "byway": "hive_ledger" }, { "run": { "id": "hive_ledger", "n": ["wild", "page", "box", "rub", "jar"] } }] } },
+		"grass": [[{ "p": [-1708, -185] }, 1.8]],
+		"pieces": [{ "k": "prop", "fn": "swarm_bough", "at": { "p": [-1708, -185] }, "face": 0.0, "col": [0.14, 2.2] }]
+	},
+	"bee_bare": {
+		"at": { "p": [-1708, -185] },
+		"when": { "done": "mages", "any": [{ "byway": "hive_ledger" }, { "run": { "id": "hive_ledger", "n": ["wild", "page", "box", "rub", "jar"] } }] },
+		"grass": [[{ "p": [-1708, -185] }, 1.8]],
+		"pieces": [{ "k": "prop", "fn": "swarm_bough", "arg": "bare", "at": { "p": [-1708, -185] }, "face": 0.0, "col": [0.14, 2.2] }]
+	},
+	"bee_angry": {
+		"at": { "p": [-1708, -185] },
+		"when": {
+			"done": "mages",
+			"not": { "any": [{ "byway": "hive_ledger" }, { "run": { "id": "hive_ledger", "n": ["dance", "house", "wild", "box", "rub", "page", "jar"] } }] }
+		},
+		"pieces": [{ "k": "prop", "fn": "swarm", "arg": { "n": 150, "r": 1.5, "hurry": 1.5 }, "at": { "p": [-1707.28, -185], "y": 2.35 } }]
+	},
+	"bee_quiet": {
+		"at": { "p": [-1708, -185] },
+		"when": { "run": { "id": "hive_ledger", "n": ["dance", "house"] } },
+		"pieces": [{ "k": "prop", "fn": "swarm", "arg": { "n": 60, "r": 0.8, "hurry": 0.35 }, "at": { "p": [-1707.28, -185], "y": 2.35 } }]
+	},
+	"bee_pane_after": {
+		"at": { "p": [-1698, -177.5] },
+		"grass": [[{ "p": [-1697.4, -176.2] }, 2.8]],
+		"pieces": [
+			{ "k": "comb", "at": { "p": [-1698, -177.5] }, "face": 0.5, "to": { "p": [-1776, -50] }, "v": "wild" },
+			{ "k": "comb", "at": { "p": [-1698, -177.5] }, "face": 0.5, "to": { "p": [-1588, 328] }, "v": "box" }
+		]
+	},
+	"bee_oaks": {
+		"at": { "p": [-1745, -110] },
+		"more": 120,
+		"when": { "done": "mages" },
+		"grass": [[{ "p": [-1690, -28.6] }, 2.4], [{ "p": [-1786, -226.6] }, 2.4]],
+		"pieces": [
+			{ "k": "prop", "fn": "hollow_tree", "at": { "p": [-1690, -30] }, "face": 0.4, "col": [1.15, 5.0] },
+			{ "k": "prop", "fn": "hollow_tree", "arg": "owl", "at": { "p": [-1786, -228] }, "face": 0.9, "col": [1.15, 5.0] }
+		]
+	},
+	"bee_oak": {
+		"at": { "p": [-1776, -50] },
+		"when": { "done": "mages", "not": { "mark": "bee_tree" } },
+		"grass": [[{ "p": [-1776, -48.6] }, 2.4]],
+		"pieces": [{ "k": "prop", "fn": "hollow_tree", "at": { "p": [-1776, -50] }, "face": 0.0, "col": [1.15, 5.0] }]
+	},
+	"bee_tree": {
+		"at": { "p": [-1776, -50] },
+		"grass": [[{ "p": [-1776, -48.6] }, 2.4]],
+		"pieces": [
+			{
+				"k": "stall",
+				"fn": "hollow_tree",
+				"arg": "bees",
+				"at": { "p": [-1776, -50] },
+				"face": 0.0,
+				"goods": "comb_honey",
+				"prompt": "honey",
+				"col": [1.15, 5.0],
+				"dlg": "hive_ledger_taste"
+			},
+			{ "k": "prop", "fn": "swarm", "arg": { "n": 40, "r": 0.8, "hurry": 0.7 }, "at": { "p": [-1775.9, -48.7], "y": 2.2 } }
+		]
+	},
+	"bee_box": {
+		"at": { "p": [-1588, 328] },
+		"when": { "run": { "id": "hive_ledger", "n": ["box", "rub", "page"], "var": "home==box" } },
+		"grass": [[{ "p": [-1588, 329] }, 2.6]],
+		"pieces": [{ "k": "prop", "fn": "bee_box", "at": { "p": [-1588, 328] }, "face": 0.2, "col": [0.42, 1.2] }]
+	},
+	"bee_farm": {
+		"at": { "p": [-1588, 328] },
+		"grass": [[{ "p": [-1588, 329] }, 2.6]],
+		"pieces": [
+			{ "k": "stall", "fn": "bee_box", "at": { "p": [-1588, 328] }, "face": 0.2, "goods": "bloom_honey", "prompt": "jar", "col": [0.42, 1.2] },
+			{ "k": "prop", "fn": "swarm", "arg": { "n": 60, "r": 1.0, "hurry": 0.7 }, "at": { "p": [-1587.7, 329.0], "y": 1.2 } }
+		]
+	}
 }
