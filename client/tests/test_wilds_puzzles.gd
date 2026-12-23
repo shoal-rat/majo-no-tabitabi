@@ -197,6 +197,12 @@ func _beacon(p: Dictionary) -> bool:
 
 func _bramble(p: Dictionary) -> bool:
 	await _settle(p.pos)
+	# the fire may land a step short and creeps the rest of the way: a player does not light it against the wind either
+	for i in 2000:
+		if E.weather.breeze.z < -0.8:
+			break
+		E.time += 4.0
+		E.weather.update(0.0)
 	_cast("fire", "small", p.pos + Vector3(0, 0.8, 0), _side(p))
 	_run(1.5)
 	if p.reactor != null and p.reactor.burning > 0.0:
