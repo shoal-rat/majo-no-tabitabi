@@ -76,14 +76,14 @@ static func _dress(m: ShaderMaterial, who: String, r: Dictionary) -> ShaderMater
 	paint(out, part, r)
 	if out.next_pass is ShaderMaterial:
 		var ink := out.next_pass.duplicate() as ShaderMaterial
-		_set(ink, part, r, SHAPE)
+		_give(ink, part, r, SHAPE)
 		out.next_pass = ink
 	_worn[key] = out
 	return out
 
 
 static func paint(m: ShaderMaterial, part: int, r: Dictionary) -> void:
-	_set(m, part, r, SHAPE)
+	_give(m, part, r, SHAPE)
 	for k in DRAW:
 		m.set_shader_parameter(DRAW[k], _v4(r[k]))
 	for k in TINT:
@@ -103,7 +103,7 @@ static func _lines() -> Texture2D:   # TEMP until the import has run
 	return ImageTexture.create_from_image(img)
 
 
-static func _set(m: ShaderMaterial, part: int, r: Dictionary, names: Dictionary) -> void:
+static func _give(m: ShaderMaterial, part: int, r: Dictionary, names: Dictionary) -> void:
 	m.set_shader_parameter("face_part", part)
 	for k in names:
 		m.set_shader_parameter(names[k], _v4(r[k]))
