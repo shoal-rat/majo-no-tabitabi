@@ -14,6 +14,7 @@ const LEVEL := 0.09        # rad from level: a weight set down now takes the swi
 const REST := 0.12         # and there it stays: the stone is heavier than the weights
 const ENOUGH := 12         # presses, right or wrong, after which it settles
 const PANE_WAIT := 45.0    # s: then the draught of a passing tray does it
+const LONG := 60.0         # s after which the scale and the tiles need her no more
 
 
 ## The stone lies in the left pan. Three weights go into the right one, each at the moment the beam passes level.
@@ -47,7 +48,7 @@ static func weigh(S, ok: Callable) -> void:
 	Lens.on(at + side.normalized() * 1.15 + Vector3(0, 0.22, 0), at + Vector3(0, -0.04, 0), Vector3.INF)
 	X.coach("coach.scale")
 	var h = X.hot(at, "c_e2_weigh", put, {"radius": 3.0})
-	while ok.call() and st.n < 3:
+	while ok.call() and st.n < 3 and st.t < LONG:
 		var dt := G.get_process_delta_time()
 		st.t += dt
 		st.gap = maxf(0.0, st.gap - dt)
@@ -57,6 +58,8 @@ static func weigh(S, ok: Callable) -> void:
 		await G.get_tree().process_frame
 	X.unhot(h)
 	# it comes to rest, the stone a little lower than the weights
+	for w: Node3D in parts.weights:
+		w.visible = ok.call()
 	var from: float = parts.beam.rotation.z
 	var t := 0.0
 	while ok.call() and t < 0.9:
@@ -138,9 +141,13 @@ static func tiles(S, ok: Callable) -> void:
 				X.unhot(o.hot)
 				o.hot = null
 				X.sfx("whoosh", o.at, 0.25, 2.0), {"radius": 2.6})
+	var t := 0.0
 	while ok.call() and st.left > 0:
 		var dt := G.get_process_delta_time()
+		t += dt
 		for o: Dictionary in made:
+			if t > LONG and o.t < 0.0:
+				o.t = 0.0
 			if o.t < 0.0 or o.t >= 1.5:
 				continue
 			o.t += dt

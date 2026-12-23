@@ -26,6 +26,7 @@ func run(t) -> void:
 		r.Q.debug_skip_to("apprentice", STEP)
 		await r.f(12)
 		await _roof(r, b)
+		r.Q.debug_skip_to("apprentice", "c_e1_chase")     # past the ice on the path: spring
 		await r.f(12)
 		r.ok(room == b.props.shelter and room.is_visible_in_tree() and not b.year.roof.is_visible_in_tree(),
 			"the timber stays when the thaw takes the drifts away")
