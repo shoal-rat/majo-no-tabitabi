@@ -797,7 +797,7 @@ function bob(rig, wear, hat) {
   return S;
 }
 
-/** The clerk: parted in the middle, long points before the jaw, short at the nape. */
+/** The clerk: parted a little off the middle, the fringe over the outer brows, long points before the jaw, short at the nape. */
 function points() {
   const body = new Body('elaina_mother', { wear: ['mother_blouse', 'mother_collar'] });
   const S = new Style(body, castWeights, 7006);
@@ -805,11 +805,14 @@ function points() {
   const F = (way, ends, o) => sweep(S, way, ends, o);
   roundCut(S, undefined, (th) => 1.288 + 0.036 * smooth(0.1, 0.9, -Math.cos(th * RAD)));
   for (const s of [-1, 1]) {
-    F([[s * 5, 20, 11], [s * 24, 40, 14], [s * 44, 58, 15], [s * 58, 76, 13]], [[s * 0.076, 1.378, 0.044]], { w: 22, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
-    F([[s * 3, 26, 14], [s * 18, 42, 19], [s * 35, 58, 21], [s * 49, 73, 19]], [[s * 0.066, 1.388, 0.070], [s * 0.073, 1.346, 0.062], [s * 0.072, 1.298, 0.066], [s * 0.066, 1.262, 0.074]], { kind: 'short', w: 14, tile: 0, tone: s > 0 ? 0.8 : 0.66 });
-    F([[s * 4, 18, 15], [s * 28, 38, 21], [s * 50, 58, 24], [s * 62, 76, 22]], [[s * 0.083, 1.376, 0.054], [s * 0.086, 1.330, 0.050], [s * 0.080, 1.286, 0.058], [s * 0.074, 1.252, 0.070]], { kind: 'short', w: 15, tile: 3, tone: s > 0 ? 0.6 : 0.78 });
-    F([[s * 10, 12, 14], [s * 44, 36, 22], [s * 68, 60, 26], [s * 76, 80, 23]], [[s * 0.100, 1.364, 0.030], [s * 0.098, 1.318, 0.030], [s * 0.086, 1.278, 0.044]], { kind: 'short', w: 16, tile: 1, tone: 0.55 });
-    S.hair([body.over(s * 20, 42, 22), body.over(s * 38, 60, 25), [s * 0.064, 1.392, 0.076], [s * 0.066, 1.330, 0.078], [s * 0.054, 1.268, 0.088]], { kind: 'short', free: 0.5 });
+    const o = 7, d = (th) => o + s * th;   // the parting stands a little to her left
+    F([[d(5), 20, 11], [d(20), 40, 14], [d(38), 58, 15], [s * 56, 76, 13]], [[s * 0.076, 1.378, 0.044]], { w: 23, tile: 5, depth: 0.45, tone: 0.4, batch: S.under });
+    // the fringe: from the parting across the outer brow to the cheek, its points beside the eye
+    S.tuft([body.over(d(2), 28, 13), body.over(d(11), 44, 20), body.over(d(23), 60, 23), body.over(d(35), 74, 21), [s * 0.066, 1.392, 0.078], [s * 0.077, 1.354, 0.066]], 2, { kind: 'head', step: 0.0135, gap: 4, free: 0.25, wide: 15, part: 6, taper: [0.68, 1], uneven: 0.12, tiles: [2, 0], tone: s > 0 ? 0.85 : 0.65 });
+    F([[d(4), 22, 14], [d(22), 40, 20], [d(41), 58, 23], [s * 56, 75, 21]], [[s * 0.076, 1.384, 0.062], [s * 0.080, 1.340, 0.056], [s * 0.076, 1.294, 0.062], [s * 0.069, 1.256, 0.073]], { kind: 'short', w: 15, tile: 0, tone: s > 0 ? 0.5 : 0.85 });
+    F([[d(6), 16, 15], [d(30), 38, 21], [s * 56, 58, 24], [s * 66, 77, 22]], [[s * 0.088, 1.372, 0.048], [s * 0.090, 1.326, 0.046], [s * 0.084, 1.282, 0.054], [s * 0.076, 1.250, 0.068]], { kind: 'short', w: 15, tile: 3, tone: s > 0 ? 0.7 : 0.5 });
+    F([[d(10), 12, 14], [s * 46, 36, 22], [s * 69, 60, 26], [s * 77, 80, 23]], [[s * 0.100, 1.364, 0.028], [s * 0.098, 1.318, 0.028], [s * 0.086, 1.278, 0.042]], { kind: 'short', w: 16, tile: 1, tone: 0.62 });
+    S.hair([body.over(d(16), 42, 22), body.over(d(32), 60, 25), [s * 0.064, 1.392, 0.076], [s * 0.066, 1.330, 0.078], [s * 0.054, 1.268, 0.088]], { kind: 'short', free: 0.5 });
   }
   strays(S, undefined, 44);
   return S;
