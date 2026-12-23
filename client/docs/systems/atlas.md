@@ -25,15 +25,10 @@ settlements, including their streets, residents and map layer.
 - [Bryce Canyon](../story/scripts/ep2-02.md) is the existing reference for
   the pass. Inset softer layers below the hard ledges and carry several
   buff bands across the sunlit orange face.
-- In-game views of [paths](https://www.hoyolab.com/article/7836808),
-  [woodland](https://www.hoyolab.com/article/110306),
-  [streets](https://wiki.hoyolab.com/pc/genshin/entry/2539?lang=ru-ru),
-  [night](https://www.hoyolab.com/article/273193),
-  [waterfalls](https://www.hoyolab.com/article/19168546) and
-  [shores](https://www.hoyolab.com/article/153327) in Genshin Impact informed
-  the clear middle of the path, warm light on upper floors, cool shadow planes,
-  sparse foreground accents and the value steps between ridges. All geometry,
-  placement and shading here come from this project. No reference image ships.
+- The reference look asks for a clear middle of the path, warm light on upper
+  floors, cool shadow planes, sparse foreground accents and value steps between
+  ridges. All geometry, placement and shading here come from this project. No
+  reference image ships.
 
 ## Terrain and planting
 
