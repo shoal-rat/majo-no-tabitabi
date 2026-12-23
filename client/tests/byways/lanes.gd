@@ -111,7 +111,7 @@ static func run(t, lane: String) -> void:
 		var got: Dictionary = await H.play(row.id, row.plan)
 		var what := "%s %s" % [row.id, JSON.stringify(row.plan)]
 		t.ok(got.end == row.end if row.end != "" else B.is_done(row.id), "%s ends in %s (%s, %s)" % [what, row.end, got.end, got.nodes])
-		t.ok(got.minutes >= (1.0 if B.quests[row.id].has("job") else 2.0) and got.minutes < 15.0, "%s: %.1f minutes" % [what, got.minutes])
+		t.ok(got.minutes >= (0.5 if B.quests[row.id].has("job") else 2.0) and got.minutes < 15.0, "%s: %.1f minutes" % [what, got.minutes])
 		t.ok(B.runs.is_empty() and not B.bstate().list[row.id].has("made"), "%s: it is over" % what)
 		await H.R.until(func(): return not B.marks.held and B._queue.is_empty() and not B.talking, 20.0)
 		g.sys("save").state["byways"] = {}

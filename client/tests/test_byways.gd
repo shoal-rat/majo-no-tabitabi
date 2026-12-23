@@ -21,6 +21,7 @@ const Effects := preload("res://systems/byways/effects.gd")
 const Places := preload("res://systems/byways/places.gd")
 const Play := preload("res://tests/byways/play.gd")
 const Lens := preload("res://systems/byways/lens.gd")
+const Race := preload("res://systems/byways/objectives/race.gd")
 const Recipes := preload("res://systems/fx/recipes.gd")
 const MvInput := preload("res://systems/ui/mv_input.gd")
 const FILE_TIMEOUT := 1200.0
@@ -100,7 +101,10 @@ func _data() -> void:
 		for e in q.ends:
 			need.call("byways.%s.end.%s" % [id, e])
 			if not q.has("job"):
+				var pay: Dictionary = q.ends[e].get("reward", {})
 				need.call("byways.%s.keep.%s" % [id, e])
+				t.ok(int(pay.get("dust", 0)) in range(35, 71) and pay.get("items", {}).size() == 1, "%s/%s pays 35 to 70 stardust and one kind of thing (%s)" % [id, e, pay])
+				t.ok(JSON.stringify(q).contains('"world"'), "%s leaves something behind" % id)
 			for next in q.ends[e].get("unlock", []):
 				t.ok(got.quests.has(next), "%s/%s unlocks a quest that exists (%s)" % [id, e, next])
 		for n in q.nodes:
@@ -192,6 +196,8 @@ func _sites() -> void:
 			for o in q.nodes[n].get("all", []) + q.nodes[n].get("any", []):
 				if o.get("path") is Array and o.k == "trail" and not o.path.any(func(x): return x is Dictionary and x.get("top", false)):
 					await _clear_way(o.path.map(func(x): return Places.at(x)), "%s %s" % [id, n])
+				if o.k == "race":
+					await _clear_air([o.start] + o.gates, "%s %s" % [id, n])
 	for m in rest:
 		var list: Array = []
 		_refs(B.marks.defs[m].pieces, m, list)
@@ -220,6 +226,7 @@ func _on_land(id: String, list: Array, home: Vector3, seen: Dictionary, open: Ar
 			W.settle(at)
 			await t.physics_frame
 			await t.physics_frame
+			at = Places.at(row[0])      # the roof it lies on is in the world only now
 		var free: bool = row[0].get("abs", false) or row[0].get("top", false) or row[0].get("water", false) or float(row[0].get("y", 0.0)) > 1.0
 		var h: float = W.height_at(at.x, at.z)
 		if not free:
@@ -247,6 +254,38 @@ func _clear_way(way: Array, what: String) -> void:
 			W.settle(p)
 			t.ok(not _tall(p, W.height_at(p.x, p.z)), "%s: the way is free at %s" % [what, p.snapped(Vector3.ONE)])
 	await t.physics_frame
+
+
+## From ring to ring there is no wall, neither on her line (as wide as she is on her broom) nor on the other one's curve.
+func _clear_air(places: Array, what: String) -> void:
+	P.teleport(Places.at(places[0]) + Vector3(0, 6, 0), true)
+	W.settle(P.pos)               # what stands under the start gives it its height
+	await t.physics_frame
+	await t.physics_frame
+	var pts: Array = places.map(func(x): return Places.at(x))
+	var way: Curve3D = Race.course(pts)
+	for j in range(1, pts.size()):
+		var a: Vector3 = pts[j - 1]
+		var b: Vector3 = pts[j]
+		P.teleport(b + Vector3(0, 6, 0), true)
+		W.settle(b)
+		await t.physics_frame
+		await t.physics_frame
+		var side := (b - a).cross(Vector3.UP).normalized() * 0.9
+		var walls: Array = []
+		var s := way.get_closest_offset(a) + (2.0 if j == 1 else 0.0)        # the first metres are the take-off from a roof
+		if j == 1:
+			a += Vector3(0, 1.5, 0)
+		for off in [Vector3.ZERO, side, -side, Vector3(0, 1.4, 0), Vector3(0, -0.6, 0)]:
+			var hit: Dictionary = P.ray(a + off, b + off)
+			if not hit.is_empty():
+				walls.append(hit.position.snapped(Vector3.ONE * 0.1))
+		while s < way.get_closest_offset(b):
+			var hit: Dictionary = P.ray(way.sample_baked(s), way.sample_baked(s + 2.0))
+			if not hit.is_empty():
+				walls.append(hit.position.snapped(Vector3.ONE * 0.1))
+			s += 2.0
+		t.ok(walls.is_empty(), "%s: the air before ring %d is free %s" % [what, j, walls.slice(0, 4)])
 
 
 ## Something higher than a garden wall within half a metre of p.
@@ -289,8 +328,8 @@ func _room_for_her(p: Vector3, what: String) -> void:
 	ask.shape = shape
 	ask.collision_mask = 1
 	ask.transform = Transform3D(Basis(), p + Vector3(0, 1.05, 0))
-	var hits: Array = W.root.get_world_3d().direct_space_state.intersect_shape(ask, 4).filter(func(x): return not str(x.collider.name).contains("errain"))
-	t.ok(hits.is_empty(), "%s %s" % [what, hits.map(func(x): return str(x.collider.name))])
+	var hits: Array = W.root.get_world_3d().direct_space_state.intersect_shape(ask, 4).map(func(x): return str(x.collider.name) if x.collider else "wall")
+	t.ok(hits.all(func(x): return x.contains("errain")), "%s %s" % [what, hits])
 
 
 # ---- what stays ------------------------------------------------------------------------------------------------------

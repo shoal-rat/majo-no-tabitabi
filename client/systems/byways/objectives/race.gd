@@ -17,7 +17,7 @@ const IDLE := 45.0             # s after the other is home until it is over anyw
 
 var _gates: Array = []         # {p, dir, node, k}
 var _node: Node3D
-var _way := Curve3D.new()
+var _way: Curve3D
 var _bp := Vector3.INF
 var _v := 14.0                 # the other's speed
 var _s := 0.0                  # the other's metres along the way
@@ -31,16 +31,21 @@ var _beat := 0
 var _shown := false            # she has seen where the first ring hangs
 
 
+## The other one's way: from the start through all rings, rounded at each.
+static func course(pts: Array) -> Curve3D:
+	var way := Curve3D.new()
+	for j in pts.size():
+		var h: Vector3 = (pts[mini(j + 1, pts.size() - 1)] - pts[maxi(j - 1, 0)]) / 6.0
+		way.add_point(pts[j], -h, h)
+	return way
+
+
 func enter(_restore: bool) -> void:
 	_bp = place("start")
 	var pts: Array = [_bp]
 	for g in d.gates:
 		pts.append(Places.at(g, run))
-	for j in pts.size():
-		var a: Vector3 = pts[maxi(j - 1, 0)]
-		var b: Vector3 = pts[mini(j + 1, pts.size() - 1)]
-		var h := (b - a) / 6.0
-		_way.add_point(pts[j], -h, h)
+	_way = course(pts)
 	for j in range(1, pts.size()):
 		var node: Node3D = Props.make("note_ring")
 		holder().add_child(node)

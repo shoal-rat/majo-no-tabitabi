@@ -179,11 +179,13 @@ has been added or moved, or a willow hangs over the choir.
 
 A prop needs a shader with the game's own light (`render/look.gdshaderinc`): a plain `StandardMaterial3D` has no
 ambient light here and turns black in the shade. `wool.gdshader` (clouds), `still.gdshader` (wet soil, water that
-lies still), `gem.gdshader` (cut stones) and `pale.gdshader` (somebody who is not quite there) are the four of this folder.
+lies still), `gem.gdshader` (cut stones), `picture.gdshader` (the framed drawings) and `pale.gdshader` (somebody who is
+not quite there) are the five of this folder.
 
 ## Tests
 
-`tests/test_byways.gd`: the data, the places against ground, water, colliders and the wind's passes, every lasting change
+`tests/test_byways.gd`: the data, the places against ground, water, colliders and the wind's passes, the air from ring to
+ring of every race (hers as wide as she is, and the other one's curve), every lasting change
 in every variant, every link of every quest by direct events, every node saved, loaded, set aside and left with nothing
 left behind (nodes, hotspots, foes, parts, winds), following, the journal with real keys, offers, the boards and their purse, old
 saves. `tests/test_byways_play_a … j.gd` play one way through each quest and each job with real keys (`tests/byways/play.gd`,
