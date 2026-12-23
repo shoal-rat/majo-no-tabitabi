@@ -208,11 +208,7 @@ static func _tail(chest: int, ribs: int, side: float) -> Grid.Sheet:
 static func _coat(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 	var cloth: Grid.Sheet
 	var out := ArrayMesh.new()
-	var brooch := {}                     # its ten small parts by material: one draw each
 	for s in src.get_surface_count():
-		if s > 5:
-			brooch.get_or_add(src.surface_get_material(s), []).append(s)
-			continue
 		var a := src.surface_get_arrays(s)
 		var finer: int = {0: 2, 1: 2, 5: 3}.get(s, 0)
 		if finer:
@@ -230,9 +226,7 @@ static func _coat(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 			var edge := 0 if (cloth.p[(cloth.rows - 1) * cloth.cols].x > 0.0) == (mean > 0.0) else cloth.cols - 1
 			a = Grid.surface([Grid.cord(cloth, edge, 0.0042, Vector2(0.061, ROSE)), _turned(cloth, edge)])
 		_add(out, a, src, s)
-	for parts: Array in brooch.values():
-		_add(out, Grid.joined(src, parts), src, parts[0])
-	return out
+	return Grid.few(out, [[0], [1], [2, 3, 4, 7, 8], [5], [6, 10, 12, 14], [9, 11, 13, 15]])      # the last ten are the brooch
 
 
 ## One side of the turned collar: it lies on the coat, over the cap of the sleeve and round the front edge.

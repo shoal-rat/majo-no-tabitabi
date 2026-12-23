@@ -225,8 +225,22 @@ static func surface(sheets: Array, a: Array = [], keep: PackedInt32Array = []) -
 	return out
 
 
-## Several surfaces of one mesh and one material as one: one draw.
-static func joined(src: ArrayMesh, parts: Array) -> Array:
+## The mesh with its surfaces drawn in fewer steps: each group (surfaces of one material) becomes one.
+static func few(src: ArrayMesh, groups: Array) -> ArrayMesh:
+	var count := 0
+	for parts: Array in groups:
+		count += parts.size()
+	if src.get_surface_count() != count:
+		return src
+	var out := ArrayMesh.new()
+	for parts: Array in groups:
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _joined(src, parts))
+		out.surface_set_name(out.get_surface_count() - 1, src.surface_get_name(parts[0]))
+		out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(parts[0]))
+	return out
+
+
+static func _joined(src: ArrayMesh, parts: Array) -> Array:
 	var p := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()

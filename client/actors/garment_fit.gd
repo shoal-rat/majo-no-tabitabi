@@ -85,20 +85,10 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out.add_surface_from_arrays(src.surface_get_primitive_type(s), a, morphs)
 		out.surface_set_name(s, src.surface_get_name(s))
 		out.surface_set_material(s, src.surface_get_material(s))
-	if label == "traveller_satchel" and out.get_surface_count() == 14:
-		out = _few(out, [[0, 1, 2, 3, 4, 6, 7, 8, 9, 11], [5], [10, 12, 13]])
+	if label == "traveller_satchel":
+		out = Grid.few(out, [[0, 1, 2, 3, 4, 6, 7, 8, 9, 11], [5], [10, 12, 13]])      # leather, the bag with its stitched lines, brass
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
-
-
-## The satchel comes in 14 surfaces of two materials: straps and flap in one draw, the bag that carries the stitched lines, the brass.
-static func _few(src: ArrayMesh, groups: Array) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	for parts: Array in groups:
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Grid.joined(src, parts))
-		out.surface_set_name(out.get_surface_count() - 1, src.surface_get_name(parts[0]))
-		out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(parts[0]))
-	return out
 
 
 ## How far a point of the jacket goes in to lie under the satchel, which hangs over it at her right hip. The cloak below it,
