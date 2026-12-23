@@ -90,6 +90,7 @@ func _plate(top_only := false) -> Array:
 	var c := PackedColorArray()
 	var tri := PackedInt32Array()
 	var at := {}
+	var open: Array[Vector2i] = []             # its edges towards the water, the plate on their left
 	for j in 46:
 		for i in 68:
 			var x := 146.0 + i * cell
@@ -110,22 +111,38 @@ func _plate(top_only := false) -> Array:
 					c.append(Color(1.0, (0.10 + 0.85 * drift_) * (1.0 - swept), 0.82, 0.37))
 				q.append(at[key])
 			tri.append_array(PackedInt32Array([q[0], q[1], q[2], q[0], q[2], q[3]]))
-			if top_only:
-				continue
 			for e: Array in [[-1, 0, 3, 0], [1, 0, 1, 2], [0, -1, 0, 1], [0, 1, 2, 3]]:
 				var nx: float = x + 1.0 + e[0] * cell
 				var nz: float = z + 1.0 + e[1] * cell
-				if _wet(nx, nz) or ground(nx, nz) > 0.0:
-					continue
-				var a: Vector3 = p[q[e[2]]]
-				var b: Vector3 = p[q[e[3]]]
-				var o := p.size()
-				var out := Vector3(e[0], 0, e[1])
-				for v: Vector3 in [a, b, b - U_ * 1.0, a - U_ * 1.0]:
-					p.append(v)
-					n.append(out)
-					c.append(Color(0.9, 0.0, 0.35, 0.37))
-				tri.append_array(PackedInt32Array([o, o + 1, o + 2, o, o + 2, o + 3]) if (b - a).cross(U_).dot(out) > 0.0 else PackedInt32Array([o, o + 2, o + 1, o, o + 3, o + 2]))
+				if not _wet(nx, nz) and ground(nx, nz) <= 0.0:
+					open.append(Vector2i(q[e[2]], q[e[3]]))
+	# towards the open water its edge runs in curves, not along the cells
+	var sum := PackedVector3Array()
+	sum.resize(p.size())
+	var many := PackedInt32Array()
+	many.resize(p.size())
+	for turn in 14:
+		sum.fill(Vector3.ZERO)
+		many.fill(0)
+		for e in open:
+			sum[e.x] += p[e.y]
+			sum[e.y] += p[e.x]
+			many[e.x] += 1
+			many[e.y] += 1
+		for i in p.size():
+			if many[i] == 2:
+				p[i] = p[i] * 0.5 + sum[i] * 0.25
+	if not top_only:
+		for e in open:
+			var a := p[e.x]
+			var b := p[e.y]
+			var o := p.size()
+			var out := U_.cross(b - a).normalized()
+			for v: Vector3 in [a, b, b - U_ * 1.0, a - U_ * 1.0]:
+				p.append(v)
+				n.append(out)
+				c.append(Color(0.9, 0.0, 0.35, 0.37))
+			tri.append_array(PackedInt32Array([o, o + 2, o + 1, o, o + 3, o + 2]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = p

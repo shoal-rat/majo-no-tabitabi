@@ -11,15 +11,15 @@ vec3 mv_cold(sampler2D noise, vec3 p, vec3 n, float ice, float px, float stroke,
 	c = mix(c, vec3(0.165, 0.175, 0.195), smoothstep(0.70, 0.80, g.b) * near_ * 0.55);
 	c *= 1.0 + 0.5 * stroke;
 	c = mix(c, c * vec3(0.60, 0.68, 0.82), smoothstep(1.15, 0.35, p.y + 0.5 * (e.b - 0.5)));
-	// the snow: the upper beach lies under it, towards the water it thins out into a veil and long feathers down the wind;
-	// near the water the sand is black
-	float up = smoothstep(1.9, 5.2, p.y + 2.6 * (b.r - 0.5)), lie = 0.60 * b.g + 0.24 * a.r + 0.10 * e.r + 0.06 * a.b;
-	lie += 0.27 * up - 0.16 - 0.45 * smoothstep(0.30, 0.55, 1.0 - n.y) - 0.30 * smoothstep(1.9, 0.9, p.y);
-	float full = smoothstep(0.46, 0.56 + 0.2 * px, lie + 0.05 * (e.g - 0.5) * mid_);
-	float veil = smoothstep(0.34, 0.50, lie) * (0.30 + 0.34 * smoothstep(0.42, 0.62, 0.6 * a.g + 0.4 * e.r)) * (0.8 + 0.4 * (g.r - 0.5) * near_);
-	float snow = max(full, veil), deep = smoothstep(0.50, 0.66, lie);
-	vec3 white = mix(vec3(0.64, 0.74, 0.88), vec3(0.83, 0.89, 0.95), deep) * (0.95 + 0.10 * a.g);
-	c = mix(c, white, snow * 0.95);
+	// the snow: one sheet over the upper beach, its lower edge blown out into tongues and feathers; a scoured hollow here
+	// and there; near the water the sand is black
+	float high = p.y + 2.3 * (b.r - 0.5) + 1.3 * (a.r - 0.5) + 0.6 * (e.r - 0.5) * mid_ * smoothstep(5.0, 3.0, p.y);
+	high -= 3.4 * smoothstep(0.30, 0.55, 1.0 - n.y) + 2.0 * smoothstep(0.64, 0.80, b.b);
+	float full = smoothstep(2.3, 2.9 + 1.5 * px, high);
+	float veil = smoothstep(1.3, 2.5, high) * (0.24 + 0.42 * smoothstep(0.42, 0.62, 0.6 * a.g + 0.4 * e.r)) * (0.8 + 0.4 * (g.r - 0.5) * near_);
+	float snow = max(full, veil), deep = smoothstep(2.6, 4.4, high);
+	vec3 white = mix(vec3(0.66, 0.76, 0.89), vec3(0.84, 0.90, 0.95), deep) * (0.95 + 0.10 * a.g);
+	c = mix(c, white, snow * 0.96);
 	bend = vec3(go.x, 0.0, go.y) * (a.g - e.r) * 0.30 * full * mid_;
 	if (ice > 0.0) {
 		// firn, thawed and frozen again: white where it lies level, bare blue ice where it breaks; dust in bows across the flow

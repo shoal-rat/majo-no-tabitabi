@@ -229,8 +229,8 @@ func pipe(path: PackedVector3Array, radii: PackedFloat32Array, out: Vector3, id:
 			var a := PI * (float(s) / SIDES) * 1.16 - 0.08 * PI
 			var m := across * cos(a) + out * sin(a)
 			p.append(path[r] + m * radii[r])
-			n.append(m)
-			c.append(Color(0.92, 0.0, 0.25 + 0.6 * maxf(0.0, sin(a)), id))
+			n.append((m + Vector3.UP * (1.6 if r == 0 else 0.7 if r == 1 else 0.0)).normalized())
+			c.append(Color(0.92 if r > 0 else 1.0, 1.0 if r < 2 else 0.0, maxf(0.0, sin(a)), id))
 			uv.append(mid)
 			if r < path.size() - 1 and s < SIDES:
 				var i := o + r * (SIDES + 1) + s

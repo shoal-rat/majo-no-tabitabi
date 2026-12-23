@@ -310,7 +310,7 @@ void fragment() {
 	float cold = 0.0, ice = 0.0;
 	if (xz.y < -1120.0 && abs(xz.x) < 560.0) {
 		cold = smoothstep(0.25, 0.75, 1.0 - texture(mv_land, vec3((xz + 2560.0) / 5120.0, 7.0)).a + 0.6 * (n1 - 0.5)) * on_ground;
-		ice = cold * smoothstep(1.10, 1.03, length((xz - vec2(20.0, -1168.0)) / vec2(168.0, 104.0)) + 0.14 * (n1 - 0.5)) * smoothstep(7.0, 12.0, h) * smoothstep(74.0, 62.0, h + 14.0 * (n1 - 0.5));
+		ice = cold * smoothstep(1.10, 1.03, length((xz - vec2(20.0, -1168.0)) / vec2(168.0, 104.0)) + 0.14 * (n1 - 0.5)) * smoothstep(0.2, 2.6, h) * smoothstep(74.0, 62.0, h + 14.0 * (n1 - 0.5)) * smoothstep(0.40, 0.66, v_wn.y);
 	}
 	vec3 wdx = dFdx(v_wp), wdy = dFdy(v_wp);
 	vec3 lay = normalize(cross(wdy, wdx) + vec3(0.0, 1e-9, 0.0));
@@ -627,8 +627,10 @@ void fragment() {
 	float cobbles = bank * (1.0 - smoothstep(0.03, 0.09, px)) * smoothstep(-0.6, 0.0, h);
 	if (cobbles > 0.01) {
 		float bars = max(smoothstep(0.45, 0.62, 0.55 * n3 + 0.45 * n4 + 0.16 * (1.0 - smoothstep(0.2, 1.5, h))), 0.75 * gbank);
+		vec3 bare_c = c;
 		c = tr_shingle(c, xz + 7.3, 8.7, bars * 0.8, cobbles, px);
 		c = tr_shingle(c, xz, 3.4, bars * 0.5, cobbles, px);
+		c = mix(c, bare_c * (0.80 + 1.5 * mv_lum(c)), cold);              // (black pebbles on black sand)
 	}
 	// the tide: wet sand, its uneven upper edge, a wrack line of dark weed with bright shell on it, ripples in the dry sand
 	if (sea_bank > 0.01 && h > -0.65 && det_k > 0.0) {
@@ -638,7 +640,7 @@ void fragment() {
 		float ripple = sin(dot(xz, vec2(4.1, 9.3)) + 7.0 * n3 + 4.7 * n2);
 		vec3 beach = c * mix(vec3(1.0), vec3(0.62, 0.72, 0.82), 1.0 - smoothstep(0.35, 0.6, tide));
 		beach *= 1.0 + 0.06 * ripple * smoothstep(0.7, 1.1, tide) * smoothstep(0.37, 0.72, n4) * (1.0 - smoothstep(0.06, 0.18, px));
-		beach = mix(beach, bits > 0.82 ? vec3(0.86, 0.82, 0.74) : vec3(0.17, 0.13, 0.07), wrack * step(0.38, bits) * 0.8);
+		beach = mix(beach, bits > 0.82 ? vec3(0.86, 0.82, 0.74) : vec3(0.17, 0.13, 0.07), wrack * step(0.38, bits) * 0.8 * (1.0 - 0.85 * cold));
 		c = mix(c, beach, det_k * sea_bank);
 	}
 	// steep ground: painted rock (render/rock.gdshaderinc; docs/systems/map-design.md §6). Broken faces with straight

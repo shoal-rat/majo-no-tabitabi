@@ -14,6 +14,7 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disabl
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float girth = 0.8;                         // m across at scale 1
 uniform float inner = 0.0;                         // light it keeps for the night
+uniform float plain = 0.0;                         // 1: a window with something behind it; even skin, the ray hardly bent
 instance uniform float held = 0.0;                 // something in it shines, 0..1
 
 varying vec3 v_p;
@@ -59,13 +60,13 @@ void fragment() {
 	w /= w.x + w.y + w.z;
 	float s = clamp(v_across, 0.25, 2.0);
 	vec4 a = wrap(v_p, w, 2.6 * s, px), b = wrap(v_p, w, 0.75 * s, px);
-	ln = normalize(ln + ((vec3(a.r, a.g, a.b) - 0.5) * 0.55 + (vec3(b.g, b.r, b.b) - 0.5) * 0.26 * mid_) * mid_);
+	ln = normalize(ln + ((vec3(a.r, a.g, a.b) - 0.5) * 0.55 + (vec3(b.g, b.r, b.b) - 0.5) * 0.26 * mid_) * mid_ * (1.0 - 0.80 * plain));
 	vec3 nw = normalize(mat3(MODEL_MATRIX) * ln), v = normalize(CAMERA_POSITION_WORLD - v_wp);
 	float facing = clamp(dot(nw, v), 0.0, 1.0), rim = pow(1.0 - facing, 4.0);
 	// through it
 	float way = v_across * (0.30 + 0.70 * facing) * mix(0.40, 1.0, COLOR.b);
 	vec3 go = refract(-v, nw, 0.763);
-	vec4 cl = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(v_wp + go * way * 1.7, 1.0));
+	vec4 cl = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(v_wp + mix(go, -v, 0.72 * plain) * way * 1.7, 1.0));
 	vec2 su = cl.xy / cl.w * 0.5 + 0.5, bend = su - SCREEN_UV;
 	vec4 g = behind(su, SCREEN_UV, -VERTEX.z, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
 	vec3 back = g.rgb;
@@ -83,7 +84,7 @@ void fragment() {
 	vec3 m = reflect(-v, nw);
 	vec3 sky = mix(mv_hor, mv_zen, pow(clamp(m.y, 0.0, 1.0), 0.6)) * mix(0.35, 1.0, smoothstep(-0.25, 0.10, m.y));
 	float face = fract(dot(floor(nw * 3.7), vec3(0.37, 0.61, 0.23)) + COLOR.a);
-	float wall = smoothstep(0.62, 0.92, face + 0.35 * (a.a - 0.5)) * (0.28 + 0.5 * rim);
+	float wall = smoothstep(0.62, 0.92, face + 0.35 * (a.a - 0.5)) * (0.28 + 0.5 * rim) * (1.0 - 0.7 * plain);
 	vec3 up = mix(mv_hor, vec3(1.0) * mv_lum(mv_hor), 0.35) * 1.15;
 	through = mix(through, up * vec3(0.80, 0.96, 1.0), wall);
 	through = mix(through, sky, clamp(0.03 + 0.85 * rim, 0.0, 1.0));
@@ -97,7 +98,7 @@ void fragment() {
 		white += (1.0 - smoothstep(thin, thin * 3.0, abs(n.r - 0.5))) * smoothstep(0.50, 0.70, n.g) * 0.5;
 		white += smoothstep(0.70, 0.80, wrap(q, one, 0.21 * sqrt(s), px).g) * smoothstep(0.58, 0.70, n.b) * near_ * 0.55;
 	}
-	white = clamp(white * mid_ + 0.10 * (1.0 - COLOR.b), 0.0, 0.75);
+	white = clamp(white * mid_ * (1.0 - 0.65 * plain) + 0.10 * (1.0 - COLOR.b), 0.0, 0.75);
 	float dark = clamp(mv_sky.x, 0.0, 1.0);
 	EMISSION = through * (1.0 - white);
 	EMISSION += vec3(0.060, 0.340, 0.460) * inner * dark * (0.25 + 0.75 * (1.0 - COLOR.b) + 0.5 * white);

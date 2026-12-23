@@ -121,6 +121,8 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 				land = Lands.at(x, z, float((cell * 97) & 255) / 255.0)
 				if land < 0 or chance > 1.7 * _cover[land]:
 					continue
+			elif Lands.bare(x, z):                       # no shore flowers on sand, clay or ice
+				continue
 			# Town squares, rooms, paddy plots and authored flower beds.
 			if (absi(x + 2157) < 238 and absi(z + 609) < 163) or (absi(x + 1250) < 42 and absi(z - 420) < 42):
 				continue

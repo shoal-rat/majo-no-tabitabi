@@ -355,7 +355,7 @@ export function shape(T) {
 	// 7  镜滩 the Glass Flats: red samphire and a tide that lies like a mirror (Panjin, Uyuni in the wet season, Fukutsu)
 	// ==================================================================================================================
 	{
-		const g = open('glass_flats', -2450, -1670, -20, 800), C = [-2020, 330], knolls = [[-1920, 345, 30], [-2076, 214, 17], [-2034, 508, 14]];
+		const g = open('glass_flats', -2450, -1670, -20, 800), C = [-2020, 330], knolls = [[-1920, 345, 27, 6.4], [-2076, 214, 17, 3.2], [-2034, 508, 14, 2.6]];
 		g.apply(g.grid((x, z, old) => {
 			const q = Math.hypot((x - C[0]) / 312, (z - C[1]) / 306) + 0.42 * (fbm(x, z, 1 / 150, 3) - 0.5), a = ss(1.0, 0.90, q);   // a low scarp all round on the land side
 			if (a <= 0) return old;
@@ -363,7 +363,11 @@ export function shape(T) {
 			const nx = x + 60 * (fbm(x, z, 1 / 90, 2) - 0.5), nz = z + 60 * (fbm(x + 300, z, 1 / 90, 2) - 0.5), cr = Math.abs(fbm(nx, nz, 1 / 150, 3) - 0.5);
 			const lawn = ss(0.40, 0.56, fbm(x + 900, z, 1 / 75, 3));   // where the samphire stands above the water
 			let h = lerp(-0.95, lerp(-0.22, 0.42 + 0.35 * fbm(x, z, 1 / 11, 2), lawn), ss(0.008, 0.022, cr));
-			for (const [kx, kz, kr] of knolls) { const d = Math.hypot(x - kx, z - kz); h = Math.max(h, old * ss(kr * 1.55, kr * 0.75, d + 5 * (vnoise(x / 6, z / 6) - 0.5))); }
+			// islets: firm ground a few metres over the flats, a turf edge the tide has cut on the side of the sea
+			for (const [kx, kz, kr, up] of knolls) {
+				const d = Math.hypot(x - kx, z - kz) + 7 * (fbm(x, z, 1 / 17, 2) - 0.5), s = ss(kr * 1.5, kr * 1.05, d); if (s <= 0) continue;
+				h = Math.max(h, lerp(h, 1.1 + (up - 1.1) * ss(kr * 1.15, kr * 0.15, d) + 0.35 * (fbm(x, z, 1 / 5, 2) - 0.5), s));
+			}
 			return old < -3 ? lerp(old, Math.max(old, -0.5 - 0.035 * Math.max(0, q - 0.7) * 318), ss(1.12, 0.98, q)) : lerp(old, h, a);
 		}));
 		say(g, { centre: C, r: 320, calm: [C[0], C[1], 330], tree: spot('tree_below', -2060, 372), spots: [spot('cairn_islet', -1920, 345), spot('stilt_hut', -2180, 200), spot('stranded_boats', -2000, 560)] });
