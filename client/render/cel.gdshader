@@ -299,7 +299,7 @@ void fragment() {
 	// hair: the painterly grain (vertical-stretched noise in the head's frame) doubles as the lock-by-lock shift
 	v_own.y = kind == 3 ? clamp(v_grain * 1.6 + 0.5, 0.0, 1.0) : 0.5;
 	if (combed) {
-		vec4 st = texture(strand_tex, UV);
+		vec4 st = wisps ? vec4(0.75, 0.0, 0.0, 1.0) : texture(strand_tex, UV);   // a single hair has no grooves and no band of light
 		ALPHA = wisps ? v_strand.x : st.a;
 		ALPHA_SCISSOR_THRESHOLD = 0.35;
 #ifdef MV_COVERAGE
