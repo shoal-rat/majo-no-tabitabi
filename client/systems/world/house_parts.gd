@@ -22,7 +22,7 @@ const PIECES := {
 	"bal_witch": [LIFE, 3, 0.0], "awning": [LIFE, 4, 0.0], "wash": [LIFE, 3, 0.5], "flags": [LIFE, 3, 0.5], "sign": [LIFE, 16, 0.0], "board": [LIFE, 16, 0.0],
 	"crates": [LIFE, 6, 0.0], "barrels": [LIFE, 4, 0.0], "tubs": [LIFE, 5, 0.0], "posters": [LIFE, 9, 0.0],
 	"logs": [LIFE, 4, 0.0], "bench": [LIFE, 6, 0.0], "bed": [LIFE, 5, 0.0], "creeper": [LIFE, 4, 0.5], "footing": [LIFE, 3, 0.25], "torch": [LIFE, 1, 0.0],
-	"pennon": [ROOF, 2, 0.5], "crown_gate": [ROOF, 1, 0.0], "front": [ROOF, 2, 0.0], "cradle": [LIFE, 1, 0.0], "border": [LIFE, 2, 0.0]}
+	"pennon": [ROOF, 2, 0.5], "crown_gate": [ROOF, 2, 0.0], "front": [ROOF, 2, 0.0], "inn": [ROOF, 2, 0.0], "cradle": [LIFE, 1, 0.0], "border": [LIFE, 2, 0.0]}
 ## What stops her, in the street and on the roofs: size and middle; the height of a chimney grows with its measure.
 const SOLID := {"crates": [Vector3(1.30, 0.86, 0.56), Vector3(0.02, 0.43, 0.36)], "barrels": [Vector3(1.10, 0.84, 0.60), Vector3(0.0, 0.42, 0.37)],
 	"tubs": [Vector3(1.24, 0.60, 0.56), Vector3(-0.02, 0.30, 0.34)], "logs": [Vector3(1.94, 1.50, 0.62), Vector3(0, 0.75, 0.31)],
@@ -108,12 +108,15 @@ func _init() -> void:
 ## Hang what belongs to a chunk under its node. fittings: rows of TRIM_ROW numbers from facades.gd.
 func attach(local: Node3D, chunk: Dictionary, fittings: Array, material: Material) -> void:
 	var key := str(chunk.get("key", ""))
-	var rows: Dictionary = _rows.get(key, {}) if _hash.get(key) == chunk.get("hash") else {}
+	hang(local, _rows.get(key, {}) if _hash.get(key) == chunk.get("hash") else {}, fittings, Vector3(chunk.centre[0], 0.0, chunk.centre[1]), material)
+
+
+## The same for pieces from elsewhere: rows by piece like those of the data, round an origin the node stands at.
+func hang(local: Node3D, rows: Dictionary, fittings: Array, origin: Vector3, material: Material) -> void:
 	if material == null or rows.is_empty() and fittings.is_empty():
 		return
 	if _reach.is_empty():
 		_reach = REACH.get(str(G.quality.get("name")), REACH.high)
-	var origin := Vector3(chunk.centre[0], 0.0, chunk.centre[1])
 	_solids(local, rows, origin)
 	_jobs.append({"local": local, "rows": rows, "fit": fittings, "origin": origin, "material": material, "task": -1, "out": []})
 
@@ -186,7 +189,7 @@ func _build(job: Dictionary) -> void:
 		var spec: Array = PIECES[piece]
 		if _reach[spec[0]] == 0.0:
 			continue
-		var v: Array = job.rows[piece]
+		var v = job.rows[piece]                         # numbers from a file or packed ones
 		for k in range(0, v.size(), ROW):
 			var at := Vector3(v[k], v[k + 1], v[k + 2]) - (job.origin as Vector3)
 			var m := snappedf(v[k + 4], spec[2]) if float(spec[2]) > 0.0 else 0.0
@@ -200,7 +203,7 @@ func _build(job: Dictionary) -> void:
 	if _reach[TRIM] > 0.0:
 		if _slab.is_empty():
 			_slab = _open_box(kit)
-		var pipes: Array = job.rows.get("pipe", [])
+		var pipes = job.rows.get("pipe", [])
 		for f: Array in job.fit:                        # [transform, pigment] a slab, [transform, null, variant] a flower box
 			var at: Transform3D = f[0]
 			if f[1] == null:
@@ -217,7 +220,7 @@ func _build(job: Dictionary) -> void:
 
 
 ## Where a rain pipe runs down, nobody hangs a box.
-static func _behind_pipe(at: Transform3D, pipes: Array, origin: Vector3) -> bool:
+static func _behind_pipe(at: Transform3D, pipes, origin: Vector3) -> bool:
 	for k in range(0, pipes.size(), ROW):
 		var d := Vector3(pipes[k], 0.0, pipes[k + 2]) - origin - at.origin
 		if absf(d.x) + absf(d.z) < 3.0 and d.y < 0.0 and d.y + float(pipes[k + 1]) + float(pipes[k + 4]) > 0.0:
@@ -263,7 +266,7 @@ func _solids(local: Node3D, rows: Dictionary, origin: Vector3) -> void:
 	for piece: String in SOLID:
 		if _reach[PIECES[piece][0]] == 0.0:
 			continue
-		var v: Array = rows.get(piece, [])
+		var v = rows.get(piece, [])
 		for k in range(0, v.size(), ROW):
 			if body == null:
 				body = StaticBody3D.new()

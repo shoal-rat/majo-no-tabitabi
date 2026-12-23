@@ -14,7 +14,7 @@ import numpy as np
 from scipy import ndimage
 
 import glb
-from city_parts import DATA, Town, rnd
+from city_parts import DATA, Town, inn, rnd
 from hits import Hits
 from wall_frames import ground, heights
 
@@ -193,9 +193,35 @@ def along(t, taken):
                         break
 
 
+def ivy(t, key, x, z, way, floor, high, seed):
+    """A climbing plant on the wall met from x, z in the direction way (turns about the upright), where it is even enough."""
+    d = np.array([math.sin(way), 0.0, math.cos(way)])
+    r = np.array([d[2], 0.0, -d[0]])
+    at = np.array([x, floor, z])
+    a, b = (t.hits.ray(at + r * s * 0.8 + (0, 1.6, 0), d, 30.0) for s in (-1, 1))
+    if a[1] < 0 or b[1] < 0:
+        return
+    along = r * 1.6 + d * (b[0] - a[0])
+    along /= np.linalg.norm(along)
+    n = np.array([along[2], 0.0, -along[0]])
+    n = n if n @ d < 0 else -n
+    q = at + d * (a[0] + b[0]) / 2 + n * 1.5
+    hit = [t.hits.ray(q + along * s + (0, y, 0), -n, 4.0) for y in np.arange(0.6, high, 0.6) for s in (-1.1, 0.0, 1.1)]
+    if any(v[1] < 0 for v in hit) or max(v[0] for v in hit) - min(v[0] for v in hit) > 0.2:
+        print("no ivy at", x, z)
+        return
+    p = q - n * min(v[0] for v in hit)
+    p[1] = t.floor(p + n * 0.3, floor)
+    t.lay(key, "creeper", p, math.atan2(n[0], n[2]), high, seed)
+
+
 def gate(t):
-    """The crown country's front: arms and grille in the gate, cloth and fires on its towers."""
-    t.lay("5_11", "crown_gate", (-1250.0, 50.0, 413.7), math.pi)
+    """The crown country's front: arms, box and grille over the gate, cloth and fires on its towers, ivy up its walls."""
+    t.lay("5_11", "crown_gate", (-1250.0, 50.0, 413.7), math.pi, seed=0)
+    t.lay("5_11", "crown_gate", (-1250.0, 50.0, 416.3), 0.0, seed=1)
+    for x, z, way, high, seed in ((-1244.6, 405, 0.0, 7.0, 0), (-1255.7, 405, 0.0, 5.5, 4), (-1230.4, 404, 0.0, 8.0, 0), (-1227.6, 404, 0.0, 6.0, 0), (-1270.2, 404, 0.0, 6.5, 2),
+                                  (-1273.0, 404, 0.0, 8.5, 0), (-1262.6, 402, 0.0, 7.5, 0), (-1236.9, 402, 0.0, 5.0, 2), (-1280.5, 406, 0.0, 6.0, 0), (-1220.0, 406, 0.0, 7.0, 0)):
+        ivy(t, "5_11", x, z, way, 50.0, high, seed)
     for i, x in enumerate((-9.35, 9.35)):
         turn = math.atan2(x, -41.5)                    # the way the tower looks: out from the middle of the town
         n, r = np.array([math.sin(turn), 0, math.cos(turn)]), np.array([math.cos(turn), 0, -math.sin(turn)])
@@ -255,6 +281,7 @@ def main():
     gate(t)
     along(t, taken)
     fronts(t)
+    inn(t, 16, -1266.0, 50.0, 459.0, lambda p: float(ground(t.h, p[0], p[2])) - 0.02)
     count = collections.Counter({k: 0 for k in KINDS})
     text = []
     for key, kinds in t.out.items():
@@ -262,7 +289,7 @@ def main():
             count[kind] += len(v) // 7
         text.append('"%s": {%s}' % (key, ", ".join('"%s": %s' % (k, json.dumps([int(x) if float(x).is_integer() else x for x in v], separators=(",", ":"))) for k, v in sorted(kinds.items()))))
     (DATA / "village_parts.json").write_text('{"note": "written by tools/world/village_parts.py",\n"chunks": %s,\n"parts": {\n%s\n}}\n' % (
-        json.dumps({k: r["hash"] for k, r in t.rows.items()}), ",\n".join(text)))
+        json.dumps({k: r["hash"] for k, r in t.rows.items()} | {r["id"]: r["tris"] for r in glb.shells() if r["id"] in t.out}), ",\n".join(text)))
     print(dict(count))
     if "--spots" in sys.argv:                    # where to look: piece, place, the way it faces
         for key, kinds in t.out.items():

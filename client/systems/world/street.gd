@@ -96,7 +96,14 @@ func attach(parent: Node3D, key: String, panes: Array, material: Material) -> vo
 
 
 func shell(parent: Node3D, id: String, material: Material) -> void:
-	if G.quality.get("name") == "low" or not id in ["shell_4", "shell_9"]:
+	if G.quality.get("name") == "low":
+		return
+	if id in ["shell_14", "shell_19"]:           # the street fronts of the two inns
+		var front := parent.transform.affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(-2119, 30, -504.26) if id == "shell_14" else Vector3(-1266, 50, 469.74))
+		for side in [-1.0, 1.0]:
+			_add(Shop.PORCH, front, 2.66 * side, 3.66, 0.08)
+		_flush(parent, material)
+	if not id in ["shell_4", "shell_9"]:
 		return
 	var cabin := id == "shell_9"
 	var centre := Vector3(2055, 24, -26.58) if cabin else Vector3(2220, 19, 56.42)

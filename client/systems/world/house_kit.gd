@@ -7,6 +7,7 @@ const PANE := 10
 const BLOOM := 19
 const TILES := 21          # roof tiles in the pigment given, v = the eave's height
 const BRICKS := 23
+const ASHLAR := 13
 const HEWN := 28           # dressed stone and joinery under a brush
 const PRINT := 29          # a cell of render/tex/signs.png: colour = (u, v, cell / 64)
 const SHADE := 0.02          # square metres: smaller triangles throw no shadow
@@ -76,8 +77,9 @@ func make(piece: String, v: int, m := 0.0) -> Array:
 		"footing": _footing(v, m)
 		"torch": _torch()
 		"pennon": _pennon(v, m)
-		"crown_gate": _crown_gate()
+		"crown_gate": _crown_gate(v)
 		"front": _front(v)
+		"inn": _inn(v)
 		"cradle": _cradle()
 		"border": _border(v)
 	return take()
@@ -600,7 +602,7 @@ func _flags(v: int, long: float) -> void:
 			continue
 		var col: Color = [RED, GILT, TEAL, CREAM, Color("7a5aa8")][(i + v) % 5]
 		var tip := p + Vector3(0.0, -0.30, 0.03)
-		face(tip, tip, p + R * 0.14, p - R * 0.14, col, SILK, 0.12, 0.0)
+		face(tip - R * 0.003, tip + R * 0.003, p + R * 0.14, p - R * 0.14, col, SILK, 0.12, 0.0)
 
 
 ## A house sign on its bracket: cell of render/tex/signs.png.
@@ -1242,6 +1244,35 @@ func _front(v: int) -> void:
 			timber(Vector2(x, 4.8), Vector2(x, tie), 0.18, 0.09, old)
 
 
+## The shop floor of an inn, whose walls the bake left as bare plaster between its corner posts: 0 the street front, 16 m wide
+## and open in the middle, 1 a side wall of 21 m. Posts beside every window, a rail under the sills, braces grown crooked.
+func _inn(v: int) -> void:
+	var wood := Color("5b3526")
+	var old := wood.lightened(0.07)
+	var posts: Array = [[2.66, 4.14, 6.10, 7.86], [0.0, 1.92, 3.84, 5.74, 7.70, 10.40]][v]
+	for s: float in [-1.0, 1.0]:
+		timber(Vector2(s * posts[0], 2.34), Vector2(s * posts[-1], 2.34), 0.20, 0.065, wood)
+		for i in posts.size() - 1:
+			var a: float = posts[i]
+			var b: float = posts[i + 1]
+			if a > 0.0 or s > 0.0:
+				timber(Vector2(s * a, 0.5), Vector2(s * a, 5.52), 0.22, 0.08, wood)
+			var l := s * (a + 0.13)
+			var r := s * (b - 0.13)
+			if i == 1 + 2 * v:                             # a cross under the window
+				brace(Vector2(l, 0.72), Vector2(r, 2.24), s * 0.05, 0.16, 0.045, old)
+				brace(Vector2(r, 0.72), Vector2(l, 2.24), s * 0.05, 0.16, 0.055, old)
+			else:
+				var out := (i + v) % 2 == 0
+				brace(Vector2(r if out else l, 0.72), Vector2(l if out else r, 2.24), (s if out else -s) * 0.12, 0.18, 0.05, old)
+				brace(Vector2(l if out else r, 2.46), Vector2(r if out else l, 5.36), (-s if out else s) * 0.22, 0.18, 0.05, old)
+		if v == 0:                                         # knees under the beam of the wide door
+			for k in 4:
+				var g := PI * 0.5 * k / 4.0
+				var h := PI * 0.5 * (k + 1) / 4.0
+				beam(Vector3(s * (1.42 + 1.0 * cos(g)), 2.78 + 1.0 * sin(g), -0.05), Vector3(s * (1.42 + 1.0 * cos(h)), 2.78 + 1.0 * sin(h), -0.05), 0.17, wood, HEWN, 0.20)
+
+
 ## A tiled hood over a door on two braces, its eave high metres up and half its width to each side.
 func _hood(high: float, half: float, wood: Color) -> void:
 	var a := Vector3(half, high, 1.02)
@@ -1332,30 +1363,55 @@ func _pennon(v: int, long: float) -> void:
 	plate([-0.55, -0.52, 0.55, -0.52, 0.55, -0.40, -0.55, -0.40], m, GILT, BRASS)
 
 
-## The gate of the crown country, on the wall over its 4.2 x 5.4 m passage: dressed jambs and arch, the raised grille, the
-## arms, four fires. The origin on the ground in the middle of the outer face.
-func _crown_gate() -> void:
+## One face of the crown country's gate, on the wall over its 4.2 x 5.4 m passage: dressed jambs, brackets that round the
+## head of the opening, a watch box on corbels over it with the arms on its front; outside (v 0) the raised grille too. The
+## origin on the ground in the middle of the face.
+func _crown_gate(v: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		for k in 10:
 			var w := 0.78 if k % 2 else 0.54
 			block(Vector3(s * (2.12 + w * 0.5), 0.26 + 0.51 * k, 0.06), Vector3(w, 0.49, 0.34), STONE.lightened(0.10 * (k % 2)), Basis.IDENTITY, HEWN)
-		block(Vector3(s * 2.55, 5.32, 0.10), Vector3(1.05, 0.24, 0.46), STONE.lightened(0.12), Basis.IDENTITY, HEWN)
-	for k in 11:                                       # the arch over the lintel
-		var a := lerpf(-1.12, 1.12, k / 10.0)
-		var d := Vector3(sin(a), cos(a), 0)
-		block(Vector3(0, 4.42, 0.05) + d * 2.62, Vector3(0.50, 0.66 if k != 5 else 0.92, 0.32 if k != 5 else 0.46), STONE.darkened(0.08 * (k % 2)), Basis(F, -a), HEWN)
-	for i in 11:                                       # the grille
-		var x := (i - 5) * 0.41
-		beam(Vector3(x, 4.52, -1.25), Vector3(x, 5.45, -1.25), 0.065, IRON)
-		turned(Vector3(x, 4.36, -1.25), [0.005, 0.0, 0.05, 0.17], IRON, 4)
-	for y: float in [4.74, 5.16]:
-		block(Vector3(0, y, -1.25), Vector3(4.3, 0.075, 0.09), IRON)
-	var c := Vector3(0, 7.62, 0.10)                    # the arms in a wreath
-	plate([-0.78, 0.72, -0.78, -0.10, -0.52, -0.62, 0.0, -0.98, 0.52, -0.62, 0.78, -0.10, 0.78, 0.72], Transform3D(Basis.IDENTITY, c), GILT, BRASS)
-	plate([-0.68, 0.63, -0.68, -0.07, -0.45, -0.54, 0.0, -0.85, 0.45, -0.54, 0.68, -0.07, 0.68, 0.63], Transform3D(Basis.IDENTITY, c + F * 0.05), Color("a8263a"))
-	plate(CROWN, Transform3D(Basis.from_scale(Vector3(0.92, 0.92, 1.0)), c + F * 0.10), GILT, BRASS)
-	for i in 22:
-		var a := lerpf(0.35, TAU - 0.35, i / 21.0)
-		var p := c + Vector3(sin(a) * 1.12, cos(a) * 1.10 - 0.06, 0.06)
-		face(p - R * 0.10, p + U * -0.09, p + R * 0.12, p + U * 0.12, LEAVES[i % 4], GREEN)
+		block(Vector3(s * 2.62, 5.26, 0.10), Vector3(1.10, 0.24, 0.46), STONE.lightened(0.12), Basis.IDENTITY, HEWN)
+		var corner := Vector3(s * 2.14, 5.42, 0.0)
+		for j in 7:                                    # the brackets
+			var a := PI * 0.5 * j / 7.0
+			var b := PI * 0.5 * (j + 1) / 7.0
+			var p := Vector3(s * (0.42 + 1.72 * cos(a)), 3.86 + 1.56 * sin(a), 0.0)
+			var q := Vector3(s * (0.42 + 1.72 * cos(b)), 3.86 + 1.56 * sin(b), 0.0)
+			var tone := STONE.lightened(0.07 * (j % 2))
+			if s > 0.0:
+				face(p + F * 0.20, corner + F * 0.20, corner + F * 0.20, q + F * 0.20, tone, HEWN)
+				face(p - F * 1.2, p + F * 0.20, q + F * 0.20, q - F * 1.2, tone.darkened(0.22), HEWN)
+			else:
+				face(q + F * 0.20, corner + F * 0.20, corner + F * 0.20, p + F * 0.20, tone, HEWN)
+				face(p + F * 0.20, p - F * 1.2, q - F * 1.2, q + F * 0.20, tone.darkened(0.22), HEWN)
+	for i in 5:                                        # corbels, the box, its battlements
+		var x := (i - 2) * 1.12
+		block(Vector3(x, 5.52, 0.22), Vector3(0.36, 0.28, 0.50), STONE.darkened(0.10), Basis.IDENTITY, HEWN)
+		block(Vector3(x, 5.76, 0.46), Vector3(0.40, 0.24, 0.98), STONE, Basis.IDENTITY, HEWN)
+		block(Vector3(x * 0.94, 7.88, 1.00), Vector3(0.62, 0.64, 0.30), STONE.lightened(0.06 * (i % 2)), Basis.IDENTITY, HEWN)
+	block(Vector3(0, 5.95, 0.55), Vector3(5.20, 0.16, 1.28), STONE.lightened(0.12), Basis.IDENTITY, HEWN)
+	block(Vector3(0, 6.72, 0.52), Vector3(4.90, 1.42, 1.10), STONE, Basis.IDENTITY, ASHLAR)
+	block(Vector3(0, 7.49, 0.56), Vector3(5.24, 0.16, 1.30), STONE.lightened(0.12), Basis.IDENTITY, HEWN)
+	for s: float in [-1.0, 1.0]:
+		block(Vector3(s * 2.36, 7.88, 0.34), Vector3(0.28, 0.64, 0.62), STONE, Basis.IDENTITY, HEWN)
+		block(Vector3(s * 1.72, 6.70, 1.065), Vector3(0.38, 1.02, 0.05), STONE.lightened(0.14), Basis.IDENTITY, HEWN)
+		block(Vector3(s * 1.72, 6.70, 1.085), Vector3(0.11, 0.78, 0.05), Color("141018"))
+	if v == 0:
+		for i in 11:                                   # the grille
+			var x := (i - 5) * 0.41
+			beam(Vector3(x, 4.52, -1.25), Vector3(x, 5.45, -1.25), 0.065, IRON)
+			turned(Vector3(x, 4.36, -1.25), [0.005, 0.0, 0.05, 0.17], IRON, 4)
+		for y: float in [4.74, 5.16]:
+			block(Vector3(0, y, -1.25), Vector3(4.3, 0.075, 0.09), IRON)
+	var c := Vector3(0, 6.76, 1.09)                    # the arms in a wreath
+	var m := Basis.from_scale(Vector3(0.70, 0.70, 1.0))
+	plate([-0.78, 0.72, -0.78, -0.10, -0.52, -0.62, 0.0, -0.98, 0.52, -0.62, 0.78, -0.10, 0.78, 0.72], Transform3D(m, c), GILT, BRASS)
+	plate([-0.68, 0.63, -0.68, -0.07, -0.45, -0.54, 0.0, -0.85, 0.45, -0.54, 0.68, -0.07, 0.68, 0.63], Transform3D(m, c + F * 0.05), Color("a8263a"))
+	plate(CROWN, Transform3D(Basis.from_scale(Vector3(0.66, 0.66, 1.0)), c + F * 0.10), GILT, BRASS)
+	for i in 34:
+		var a := lerpf(0.30, TAU - 0.30, i / 33.0)
+		var out := Vector3(sin(a), cos(a), 0.0)
+		var on := Vector3(-out.y, out.x, 0.0) * (1.0 if a > PI else -1.0)
+		blade(c + out * 0.80 + F * 0.02, on * 0.20 + out * (0.11 if i % 2 else -0.09) + F * 0.06, 0.085, LEAVES[i % 4])
 

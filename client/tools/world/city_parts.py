@@ -375,6 +375,37 @@ def orbs(t):
         t.out[key]["cradle"] += [x, y, z, 0, 0, 0, 0]
 
 
+def inn(t, first, x, y, z, soil=None):
+    """The shop floor of an inn, which the bake left as bare plaster: timber (house_kit.gd _inn), field stones along the foot,
+    a climbing rose at the street corners and what stands under the windows, where there is room for it. first: the shell
+    of its west wall; then come the back, the east wall and the street front. soil(p): the ground where nothing is paved."""
+    for key, yaw, out in ((first + 3, 0.0, 10.74), (first, -math.pi / 2, 8.24), (first + 2, math.pi / 2, 8.24)):
+        n, r = np.array([math.sin(yaw), 0.0, math.cos(yaw)]), np.array([math.cos(yaw), 0.0, -math.sin(yaw)])
+        wall = np.array([x, y, z]) + n * out
+        rows = t.out.setdefault("shell_%d" % key, collections.defaultdict(list))
+
+        def lay(kind, p, measure=0.0, seed=0):
+            rows[kind] += [round(float(v), 2) for v in p] + [round(yaw % math.tau, 3), round(measure, 2), 0, seed]
+
+        lay("inn", wall, seed=int(yaw != 0))
+        street = -1 if yaw > 0 else 1                    # which way along a side wall the street front lies
+        if yaw:
+            lay("creeper", wall + r * street * 9.02 + (0, 0.50, 0), 4.0, 1)          # out of the top of the stones
+        for a, b in ((-10.4, 10.6),) if yaw else ((-7.95, -2.62), (2.62, 7.95)):
+            lay("footing", wall + r * (street if yaw else 1) * (a + b) / 2, b - a, key)
+        for off, kind in ((6.72, "bench"), (4.80, "barrels"), (2.90, "crates"), (-6.72, "tubs")) if yaw else ((-5.12, "bench"), (5.12, "bench"), (3.40, "tubs"), (-3.40, "tubs"), (7.0, "barrels")):
+            p = wall + r * (street if yaw else 1) * off + n * 0.17
+            down = [t.hits.ray(p + r * a + n * b + (0, 1.0, 0), (0, -1, 0), 1.6)[0] for a in (-0.62, 0, 0.62) for b in (0.08, 0.66)]
+            p[1] += 1.0 - min(down)
+            if soil:
+                p[1] = max(p[1], soil(p))
+            lane = min(t.hits.ray(p + r * a + n * 0.8 + (0, h, 0), n, 4.0)[0] for a in (-0.6, 0.6) for h in (0.4, 1.4))
+            if max(down) - min(down) < 0.05 and lane > 2.4 and t.empty(p + n * 0.36 + (0, 0.62, 0), (1.62, 1.10, 0.66), yaw):
+                lay(kind, p, seed=int(rnd(key, round(off * 10), 90) * 255))
+            else:
+                print("no room for", kind, "at shell", key, off, round(lane, 2))
+
+
 def main():
     t = Town()
     boards(t)
@@ -384,6 +415,7 @@ def main():
     lines(t)
     street(t)
     orbs(t)
+    inn(t, 11, -2119.0, STREET, -515.0)
     count = collections.Counter()
     text = []
     for key, kinds in t.out.items():
