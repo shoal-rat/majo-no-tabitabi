@@ -73,8 +73,9 @@ func get_param(param: String) -> Variant:
 
 
 func pictures() -> Array[Texture2D]:
-	var two := _kept if over_time else [_rays, _rays] as Array[SubViewport]
-	return [two[0].get_texture(), two[1].get_texture()]
+	if over_time:
+		return [_kept[0].get_texture(), _kept[1].get_texture()]
+	return [_rays.get_texture(), _rays.get_texture()]
 
 
 func renew() -> void:
