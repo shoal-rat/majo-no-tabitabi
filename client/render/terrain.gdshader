@@ -345,7 +345,7 @@ void fragment() {
 	// (turf ends torn, never airbrushed; a slope that is neither one nor the other all over parts into big ribs of each)
 	rock = mix(smoothstep(0.36, 0.64, rock + 4.0 * rock * (1.0 - rock) * (0.35 * stroke + 0.6 * (g2 - 0.5))), rock, max(outcrop, shelf));
 	vec3 c = mv_meadow(land_a, land_b, swell, lie, g1, mix(n3, 0.52, calm), brush);
-	float bald = mv_bald(land_b.a, g2, n3, n4);
+	float bald = mv_bald(land_b.a, g2, mix(n3, 0.52 + 1.6 * stroke, calm), n4);
 	// forest floor under the established crowns (web woodFloor): humus, off the footpaths
 	float wood = 0.0;
 	if (has_wood && has_field)
@@ -377,7 +377,7 @@ void fragment() {
 	vec4 dn_acc = vec4(0.5, 0.5, 1.0, 0.0);
 	float flecks = 0.0, tuft = 0.5;
 	float stand = det_k > 0.0 ? mix(textureLod(mv_land, vec3(lu, 0.0), 0.0).a, 0.5, home) : 0.5;   // half the grass's height (m)
-	if (lawn && has_lawn_tex && det_k > 0.0 && plaza < 0.999 && farm_k < 0.999) {
+	if (lawn && has_lawn_tex && det_k > 0.0 && plaza < 0.999 && farm_k < 0.999 && rock < 0.995) {
 		bool near = dist < TR_NEAR;
 		float kq = texture(ground_noise, xz / 31.0 + 0.19).b;
 		vec4 ga, gn;
@@ -478,8 +478,10 @@ void fragment() {
 		vec3 own = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
 		own *= own;
 		vec3 soil = mix(dirt * vec3(0.9, 0.87, 0.84), own * (0.45 + 1.3 * mv_lum(dirt)), mix(0.25, 0.95, smoothstep(0.15, 0.6, mv_lum(own))));
-		soil *= mix(vec3(0.66, 0.7, 0.8), mix(vec3(0.96, 0.97, 1.0), vec3(1.2, 1.12, 0.98), smoothstep(0.4, 0.62, n1)), smoothstep(0.3, 0.95, bald + (n2 - 0.5)));
-		c = mix(c, mix(soil, c, 0.18 + 0.5 * smoothstep(0.52, 0.6, n2)), smoothstep(0.4, 0.6, bald + (0.5 - tuft) * 0.9 + (n2 - 0.5) * 1.6));
+		// (its rim is broken by the turf's own tufts near by, by the brush from afar)
+		float grit = mix(n2 - 0.5, 0.8 * stroke, smoothstep(0.05, 0.2, px));
+		soil *= mix(vec3(0.66, 0.7, 0.8), mix(vec3(0.96, 0.97, 1.0), vec3(1.2, 1.12, 0.98), smoothstep(0.4, 0.62, n1)), smoothstep(0.3, 0.95, bald + grit));
+		c = mix(c, mix(soil, c, 0.18 + 0.5 * smoothstep(0.02, 0.1, grit)), smoothstep(0.4, 0.6, bald + (0.5 - tuft) * 0.9 + 1.6 * grit));
 	}
 	vec3 stone = mix(STONE_B, STONE_A, 0.5 + (n3 - 0.5) * 0.6);
 	float moss = 0.0;

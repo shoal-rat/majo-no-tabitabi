@@ -82,7 +82,8 @@ turns into mould instead of brush strokes.
   off and 5 m wide 240 m off: about as wide on the canvas, like a painter's brush. Near by they are the tussocks between
   the blades, from high up they make the island a painted map.
 - **Bare earth** shows in ragged patches of 1–5 m, in the land's own soil: much of it is the stone it weathered from, so
-  chalk shows white and ash red. Stones of the land's share lie in it. From afar the few spots of a rich meadow close.
+  chalk shows white and ash red. Stones of the land's share lie in it. From afar the few spots of a rich meadow close, and
+  those of a stony land run into strokes like the rest of the field.
 - **A short turf is a lawn.** Under about 0.8 m of the table's `height` (the home meadow has 1.0) the ground wears a sward of
   its own, the TURF tile (`tools/look/gen-ground.mjs`), its blades are slender and keep close to the ground's colour: chalk
   downs, moors and alpine turf read as one lawn, not as a scatter of tufts over paint.
