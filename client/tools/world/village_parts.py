@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What stands and grows by the houses outside the City of Magic: wood piles, benches, flower beds, casks, crates, ivy and
-climbing roses, and the dress of the crown country's gate. Every place is tested by rays and boxes against the bake and
+climbing roses, what a farm keeps by its walls, and the dress of the crown country's gate. Every place is tested by rays and boxes against the bake and
 kept clear of doors, of street.gd's planters and of everybody's spot in the story. Writes data/village_parts.json, the
 rows of city_parts.py (whose Town, rays and pigments it uses); systems/world/house_kit.gd holds the shapes.
 
@@ -49,8 +49,9 @@ def places():
 
 
 class Village(Town):
-    def __init__(self):
-        self.rows = {k: r for k, r in glb.chunks().items() if k in VILLAGES}
+    def __init__(self, more=()):
+        """more: chunks round single farms."""
+        self.rows = {k: r for k, r in glb.chunks().items() if k in VILLAGES or k in more}
         tri, mat, tint = [], [], []
         for r in [*self.rows.values(), *(s for s in glb.shells() if any(self.within(s["box"], k) for k in VILLAGES))]:
             for s in glb.surfaces(r):
@@ -62,7 +63,7 @@ class Village(Town):
         self.h = heights()
         self.taken, self.zones, self.keep = [], [], []
         self.spots = places()
-        self.out = {k: collections.defaultdict(list) for k in VILLAGES}
+        self.out = {k: collections.defaultdict(list) for k in self.rows}
 
     def within(self, box, key):
         (x, _, z), (u, _, w) = box
@@ -100,7 +101,7 @@ def busy(t):
     """Doors, shop windows and what street.gd and place_detail.gd stand by the walls: x, z, radius."""
     out = [(x, z, 1.5) for x, z in t.spots]
     trim = json.loads((DATA / "window_trim.json").read_text())
-    for key, r in t.rows.items():
+    for key, r in ((k, t.rows[k]) for k in VILLAGES):
         cx, cz = r["centre"]
         fit = trim.get(key, {})
         out += [(cx + d[0], cz + d[2], 1.35) for d in fit.get("doors", [])]
@@ -109,7 +110,7 @@ def busy(t):
         for p in fit.get("panes", []):
             x, z = np.float32(p[0]), np.float32(p[2])
             if 1.42 < p[1] - floor < 2.5 and 0.31 <= math.sin(float(x) * 8.1 + float(z) * 5.2) * 417.0 % 1.0 < 0.54:
-                out.append((cx + p[0], cz + p[2], 1.0))
+                out.append((cx + p[0], cz + p[2], 1.15))
     for s in (-1, 1):
         out += [(-1250 + 3.37 * s, 425 + 9.34 * i + 2.14 * k, 0.5) for i in (0, 1) for k in (-1, 1)]
     # street.gd _east(): trellis pots and planters round the hometown square
@@ -122,12 +123,12 @@ def busy(t):
             return cx + x + u * math.cos(yaw) + v * math.sin(yaw), cz + z - u * math.sin(yaw) + v * math.cos(yaw)
         out.append((*at((-1 if i % 2 == 0 else 1) * (w / 2 - 0.46), d / 2), 0.55))
         if i in (0, 2, 3, 6, 8):
-            out.append((*at(2.17, d / 2), 1.0))
+            out.append((*at(2.17, d / 2), 1.15))
         for side in (-1, 1):
             if i % 3 == 1 or side > 0:
-                out += [(*at(side * w / 2, -0.14 * side), 1.0), (*at(side * w / 2, side * (d / 2 - 0.69)), 0.55)]
+                out += [(*at(side * w / 2, -0.14 * side), 1.15), (*at(side * w / 2, side * (d / 2 - 0.69)), 0.55)]
     for x, z in ((2220, 56.42), (2055, -26.58)):       # street.gd shell(): her home and the cottage
-        out += [(x + s * 6.83, z, 0.5) for s in (-1, 1)] + ([(x + s * 4.61, z, 1.0) for s in (-1, 1)] if z > 0 else []) + [(x, z, 2.6)]
+        out += [(x + s * 6.83, z, 0.5) for s in (-1, 1)] + ([(x + s * 4.61, z, 1.15) for s in (-1, 1)] if z > 0 else []) + [(x, z, 2.6)]
     return out
 
 
@@ -191,6 +192,41 @@ def along(t, taken):
                             continue
                         t.lay(key, "creeper", p, yaw, high, rnd(i, f, k, 83) * 255)
                         break
+
+
+def farms():
+    """The farmsteads of the open country: x, z, turn. All four share one plan."""
+    return [(r["x"], r["z"], r["angle"]) for r in json.loads((DATA / "gen/landmarks.json").read_text())["LANDMARKS"] if r["kind"] == "farmstead"]
+
+
+def chunks_at(x, z, reach=0.0):
+    return [k for k, c in glb.chunks().items() if abs(c["centre"][0] - x) <= 128 + reach and abs(c["centre"][1] - z) <= 128 + reach]
+
+
+def farmyard(t, x, z, turn, taken):
+    """Wood by the house, casks and crates by the barn and the shed: u along the house, v out of its door, the way they face."""
+    c, s = math.cos(turn), math.sin(turn)
+    for k, (kind, u, v, way) in enumerate((("logs", 6.2, -1.6, 1), ("logs", 6.2, 0.7, 1), ("logs", 1.6, -4.8, 2), ("barrels", -2.0, -4.8, 2), ("tubs", -6.2, 0.6, 3),
+                                           ("crates", 8.4, -2.4, 3), ("barrels", 8.4, -8.6, 3), ("logs", 12.6, 1.9, 0), ("crates", 15.4, 1.9, 0), ("barrels", -10.9, -4.2, 0))):
+        w, deep, tall, *_ = KINDS[kind]
+        yaw = turn + way * math.pi / 2
+        out, r = np.array([math.sin(yaw), 0.0, math.cos(yaw)]), np.array([math.cos(yaw), 0.0, -math.sin(yaw)])
+        for slide in (0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5):
+            q = np.array([x + u * c + v * s, 0.0, z - u * s + v * c]) + r * slide
+            q[1] = t.floor(q, float(ground(t.h, q[0], q[2])))
+            hit = [t.hits.ray(q + r * a + (0, y, 0), -out, 3.0) for a in (-w * 0.46, 0, w * 0.46) for y in (0.75, 1.1, min(tall, 1.45))]
+            m = min(h[0] for h in hit)
+            if any(h[1] < 0 or h[2] < 0.99 for h in hit) or max(h[0] for h in hit) - m > 0.17:
+                continue
+            p = q + out * (0.02 - m)
+            ys = [t.floor(p + r * a + out * b, q[1]) for a in (-w / 2, 0, w / 2) for b in (0.1, deep)]
+            if max(ys) - min(ys) > 0.32 or any(math.hypot(b[0] - p[0], b[1] - p[2]) < b[2] + w / 2 for b in taken):
+                continue
+            p[1] = min(ys)                                 # let into the slope
+            if t.empty(p + out * (0.06 + deep / 2) + (0, 0.40 + tall / 2, 0), (w, tall - 0.1, deep - 0.06), yaw):
+                t.lay(chunks_at(p[0], p[2])[0], kind, p, yaw, seed=rnd(k, x, 90) * 255)
+                taken.append((p[0], p[2], w / 2 + 0.35))
+                break
 
 
 def ivy(t, key, x, z, way, floor, high, seed):
@@ -276,20 +312,24 @@ def main():
         d = self.hits.ray((p[0], about + 1.2, p[2]), (0, -1, 0), 2.4)
         return max(float(ground(self.h, p[0], p[2])), about + 1.2 - d[0] if d[1] >= 0 else -1e9)
     Village.floor = floor
-    t = Village()
+    yards = farms()
+    t = Village({k for x, z, _ in yards for k in chunks_at(x, z, 40.0)})
     taken = busy(t)
+    for spot in yards:
+        farmyard(t, *spot, taken)
     gate(t)
     along(t, taken)
     fronts(t)
     inn(t, 16, -1266.0, 50.0, 459.0, lambda p: float(ground(t.h, p[0], p[2])) - 0.02)
     count = collections.Counter({k: 0 for k in KINDS})
     text = []
+    t.out = {k: v for k, v in t.out.items() if v}
     for key, kinds in t.out.items():
         for kind, v in kinds.items():
             count[kind] += len(v) // 7
         text.append('"%s": {%s}' % (key, ", ".join('"%s": %s' % (k, json.dumps([int(x) if float(x).is_integer() else x for x in v], separators=(",", ":"))) for k, v in sorted(kinds.items()))))
     (DATA / "village_parts.json").write_text('{"note": "written by tools/world/village_parts.py",\n"chunks": %s,\n"parts": {\n%s\n}}\n' % (
-        json.dumps({k: r["hash"] for k, r in t.rows.items()} | {r["id"]: r["tris"] for r in glb.shells() if r["id"] in t.out}), ",\n".join(text)))
+        json.dumps({k: r["hash"] for k, r in t.rows.items() if k in t.out} | {r["id"]: r["tris"] for r in glb.shells() if r["id"] in t.out}), ",\n".join(text)))
     print(dict(count))
     if "--spots" in sys.argv:                    # where to look: piece, place, the way it faces
         for key, kinds in t.out.items():

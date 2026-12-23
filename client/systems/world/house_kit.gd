@@ -996,7 +996,7 @@ func _logs(v: int) -> void:
 		beam(Vector3(s, 0, 0.60), Vector3(s, 1.30, 0.60), 0.085, OAK, HEWN)
 		beam(Vector3(s, 0, 0.07), Vector3(s, 1.56, 0.07), 0.085, OAK, HEWN)
 		beam(Vector3(s, 1.22, 0.64), Vector3(s, 1.50, 0.02), 0.07, OAK, HEWN)
-	block(Vector3(0, 0.54, 0.26), Vector3(1.75, 1.0, 0.42), Color("5b4030"), Basis.IDENTITY, HEWN)
+	block(Vector3(0, 0.52, 0.21), Vector3(1.75, 0.96, 0.36), Color("5b4030"), Basis.IDENTITY, HEWN)
 	var at := _p.size()
 	for j in 6:
 		for i in 9:
@@ -1011,7 +1011,8 @@ func _logs(v: int) -> void:
 		var c := Vector3(-0.72 + 0.36 * i + 0.07 * sin(i * 3.0 + v), 0.20 + 0.70 * absf(sin(i * 1.9 + v * 1.3)), 0.50)
 		var r := 0.062 + 0.012 * sin(i * 2.0 + v)
 		turned(c, [r, 0.0, r, 0.10, r * 0.93, 0.105, 0.001, 0.106], Color("6a4a33"), 8, HEWN, Basis(R, -F, U))
-		turned(c + F * 0.104, [r * 0.84, 0.0, 0.001, 0.004], Color("d9ab6c"), 8, HEWN, Basis(R, -F, U))
+		turned(c + F * 0.104, [r * 0.86, 0.0, r * 0.52, 0.003], Color("cf9d5f"), 8, HEWN, Basis(R, -F, U))
+		turned(c + F * 0.107, [r * 0.52, 0.0, 0.001, 0.003], Color("b0793f"), 8, HEWN, Basis(R, -F, U))
 	for i in 6:                                          # boards against the rain, no two of one length
 		var x := R * ((i - 3) * 0.345)
 		var low := 0.82 + 0.05 * sin(i * 2.3 + v)
@@ -1041,11 +1042,25 @@ func _bench(v: int) -> void:
 
 ## Tall flowers at the foot of a wall inside a ring of field stones, 2 m wide.
 func _bed(v: int) -> void:
-	for i in 9:
-		var a := lerpf(-1.52, 1.52, i / 8.0)
-		var c := Vector3(sin(a) * 0.98, 0.03, 0.05 + cos(a) * 0.52)
-		turned(c, [0.13 + 0.03 * sin(i * 3.1 + v), 0.0, 0.10 + 0.02 * sin(i * 2.0), 0.11, 0.01, 0.15 + 0.02 * sin(i * 1.7)],
-			STONE.darkened(0.18 * absf(sin(i * 1.9 + v))), 5, HEWN)
+	if v % 2:                                          # low palings, no two of one height
+		var paint: Color = [CREAM, Color("8fb3a6")][v / 2]
+		var last := Vector3.ZERO
+		for i in 13:
+			var a := lerpf(-1.55, 1.55, i / 12.0)
+			var c := Vector3(sin(a) * 1.0, 0.0, 0.03 + cos(a) * 0.57)
+			var b := Basis(U, atan2(sin(a) * 0.57, cos(a)))
+			var h := 0.40 + 0.035 * sin(i * 2.7 + v)
+			block(c + U * h * 0.5, Vector3(0.085, h, 0.022), paint, b, HEWN)
+			face(c - b * R * 0.0425 + U * h, c + b * R * 0.0425 + U * h, c + U * (h + 0.07), c + U * (h + 0.07), paint, HEWN)
+			if i:
+				beam(last + U * 0.27, c + U * 0.27, 0.035, paint.darkened(0.12), HEWN)
+			last = c - b * F * 0.022
+	else:
+		for i in 9:
+			var a := lerpf(-1.52, 1.52, i / 8.0)
+			var c := Vector3(sin(a) * 0.98, 0.03, 0.05 + cos(a) * 0.52)
+			turned(c, [0.13 + 0.03 * sin(i * 3.1 + v), 0.0, 0.10 + 0.02 * sin(i * 2.0), 0.11, 0.01, 0.15 + 0.02 * sin(i * 1.7)],
+				STONE.darkened(0.18 * absf(sin(i * 1.9 + v))), 5, HEWN)
 	bank(Vector3(0, 0.04, 0.38), 1.70, 0.42, v, PETALS[(v + 1) % 5])
 	bank(Vector3(0, 0.04, 0.16), 1.55, 0.62, v + 2, PETALS[v % 5])
 	for i in 7:                                        # hollyhocks and foxgloves: a spire of flowers each

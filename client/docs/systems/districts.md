@@ -146,8 +146,9 @@ The hearth of the nearest room she can walk into (`hearths.gd`) burns after dark
 
 ## Villages and farms
 
-`tools/world/village_parts.py` places wood piles, benches, flower beds, casks, crates, tubs, ivy and climbing roses by
-the houses of the home town and the crown country; the fronts of her home and of the teacher's cottage (posts, braces,
+`tools/world/village_parts.py` places wood piles, benches, flower beds behind stones or low palings, casks, crates, tubs,
+ivy and climbing roses by the houses of the home town and the crown country, wood piles and casks by the walls of the four
+farms (let into the slope where the ground falls); the fronts of her home and of the teacher's cottage (posts, braces,
 a round light in the gable, carved barge boards, a tiled hood over the door, field stones at the foot; `house_kit.gd`
 `FRONTS`); and the crown country's gate: arms and a raised grille in the arch, cloth and fires on the towers. Same
 rows and same tests as the City's. Round every house outside the City the grass gives way to trodden earth
