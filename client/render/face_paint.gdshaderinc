@@ -172,13 +172,13 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	}
 	// the lines
 	float ink = line.r;
-	c *= mix(vec3(1.0), vec3(0.93, 0.66, 0.63), line.g * 0.80 * mix(1.0, f_skin.w, step(p.y, 1.36)));
+	c *= mix(vec3(1.0), vec3(0.92, 0.60, 0.58), line.g * 0.95 * mix(1.0, f_skin.w, step(p.y, 1.36)));
 	c *= mix(vec3(1.0), vec3(0.72, 0.46, 0.41), clamp(line.b * f_skin.y + line.a * f_skin.z, 0.0, 1.0) * 0.85);
 	// the turned-in rim of the lids carries on the white in its shade
 	vec2 lid = face_lids((p.x - 0.0145) / 0.039);
 	float inside = smoothstep(-0.00042, -0.00012, min(lid.x - p.y, p.y - lid.y)) * step(0.0145, p.x) * step(p.x, 0.0535);
 	ink *= 1.0 - inside;
-	vec3 inked = p.y < 1.36 ? base * vec3(0.33, 0.15, 0.17) : base * vec3(0.10, 0.055, 0.085);
+	vec3 inked = p.y < 1.36 ? base * vec3(0.18, 0.122, 0.14) : base * vec3(0.10, 0.055, 0.085);
 	vec3 rim = mix(vec3(0.60, 0.50, 0.62), vec3(0.86, 0.76, 0.76), smoothstep(0.001, 0.013, lid.x - p.y));
 	c = mix(c, mix(rim, inked, face_shut(sx, mood)), inside);
 	return mix(c, inked, ink);
