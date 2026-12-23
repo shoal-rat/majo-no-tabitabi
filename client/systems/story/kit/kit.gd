@@ -43,6 +43,7 @@ var _v = null            # its quest vars
 var _kind := ""
 var _ses := -1
 var _cast_t := -1.0      # clock of a cast waiting to hit (cast_at)
+var _lie_at := 0.0       # clock at which what lies on a combo's spot is laid anew
 var _cast_reason := "missed"
 var _offer = null            # a rewind step's own target (craft rewind.offer), withdrawn when the step ends
 var _held = null         # the part on her thread (craft:grab)
@@ -137,6 +138,7 @@ func start(loaded: bool) -> void:
 	clock = 0.0
 	_line_t = -100.0   # the miss-line gap counts on this journey's clock: an old stamp would hold every line
 	_cast_t = -1.0
+	_lie_at = 0.0
 	_lost = false
 	if time:
 		time.start(loaded)
@@ -161,6 +163,8 @@ func tick(dt: float) -> void:
 				_cast_t = -1.0
 				_miss("soft" if _precise_step() and last_gust_verdict() == "soft" else _cast_reason)
 		"combo":
+			if _st.has("lies") and clock >= _lie_at and not _v.get("ok"):
+				_lay()
 			if _cast_t >= 0.0 and clock - _cast_t > COMBO_WINDOW:
 				_cast_t = -1.0
 				_miss("missed")
@@ -192,6 +196,7 @@ func _switch(st) -> void:
 		own(_st, _v)
 	_kind = str(_st.kind) if _st != null else ""
 	_cast_t = -1.0
+	_lie_at = 0.0
 	_lost = false
 	if _st != null:
 		_begin_runtime()
@@ -406,7 +411,7 @@ func _hint(st: Dictionary) -> void:
 	if id != "" and S.dialogue and not S.dialogue.active:
 		say(id)
 		return
-	_coach({"who": "elaina", "line": G.t("story.kit.hint." + str(st.kind)), "dur": 7.0})
+	_coach({"who": "elaina", "line": G.t("story.kit.hint." + str(st.get("hint_card", st.kind))), "dur": 7.0})
 
 
 func _line_id(st, ev: String) -> String:
@@ -666,16 +671,31 @@ func _hit(shot: Dictionary = {}) -> void:
 
 # ---- combo ----------------------------------------------------------------------------------------------------------
 
-## One of the step's two elements, sent toward its spot: the other has COMBO_WINDOW s to meet it there. After five misses
-## it is enough that she sends one of them.
+## One of the step's elements, sent toward its spot: the next has COMBO_WINDOW s to meet it there. After five misses it is
+## enough that she sends one of them.
 func _combo_cast(p: Dictionary) -> void:
-	if _v.get("ok") or p.get("failed", false) or not _right_element(str(p.get("spell", ""))) or not (p.get("pos") is Vector3):
+	if _v.get("ok") or p.get("failed", false) or not (p.get("pos") is Vector3):
 		return
-	if (p.pos as Vector3).distance_to(_target_pos(_st)) > float(_st.get("range", 40.0)):
+	var to := _target_pos(_st) - (p.pos as Vector3)
+	if to.length() > float(_st.get("range", 40.0)):
+		return
+	if not _right_element(str(p.get("spell", ""))):
+		if p.get("dir") is Vector3 and _within_mark(to, (p.dir as Vector3).normalized()):
+			_miss("wrong")
 		return
 	_cast_t = clock
 	if _v.get("wide"):
 		_hit()
+
+
+## One half is there already (lies: [field, r]: the ice winter left behind), as long as nothing has met it.
+func _lay() -> void:
+	_lie_at = clock + 4.0
+	var E = G.sys("elements")
+	var P = G.sys("player")
+	var at := _target_pos(_st)
+	if E and P and at != Vector3.INF and _flat(P.pos, at) < 70.0:
+		E.add_field(str(_st.lies[0]), at, float(_st.lies[1]), {"life": 9.0})
 
 
 ## Two elements have met: is it one of `ids` (the element notes' names), hers, and within `r` m of the spot?

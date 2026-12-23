@@ -3,12 +3,14 @@ extends RefCounted
 ## something in between. A step is done by hand when its kind is (the kit's kinds, or a web step with a check of its own), or
 ## when its scene opens a task: those are named in PLAYED with the script and the call that opens it, and the call has to
 ## be there. The way to a step is neither: it does not count, and it does not break a row.
-## Also: every step that asks two elements of her has its place, its words and a combo those two elements really make.
+## Also: every step that asks for two elements has its place, its words, a combo those elements really make, and she has
+## been taught each of them by then.
 
 const Combos := preload("res://systems/elements/consts.gd")
 const MOST := 3
 const TALK := ["talk", "object", "choose"]
 const WAY := ["reach", "visit"]
+const LIES := {"icesheet": "ice"}      # what a thing that already lies there brings along
 const DIR := "res://systems/story/client/"
 ## step: [script, what opens its task there]
 const PLAYED := {
@@ -45,6 +47,7 @@ func run(tt) -> void:
 		t.fail("the story is missing")
 		return
 	var seen := {}
+	var taught := {}
 	var asked := 0
 	for q in ["apprentice", "mages", "flowers"]:
 		var row: Array = []
@@ -55,7 +58,9 @@ func run(tt) -> void:
 			var kind := str(st.get("kind", st.get("action", "")))
 			if kind == "combo":
 				asked += 1
-				_combo(S, q, st)
+				_combo(S, q, st, taught)
+			if st.get("grant") is Dictionary:
+				taught.merge(st.grant.get("spells", {}))
 			if kind in WAY:
 				continue
 			if PLAYED.has(id) or not (kind in TALK or str(st.get("action", "")) in TALK):
@@ -72,14 +77,17 @@ func run(tt) -> void:
 		t.ok(src.contains(PLAYED[id][1]), "%s: %s.gd opens its task with %s" % [id, PLAYED[id][0], PLAYED[id][1]])
 
 
-func _combo(S, q: String, st: Dictionary) -> void:
+func _combo(S, q: String, st: Dictionary, taught: Dictionary) -> void:
 	var id := str(st.id)
 	var at: Vector3 = S.anchor(str(st.anchor))
 	t.ok(at != Vector3.INF, "%s has a place" % id)
 	t.ok(g.has_text("story.quests.%s.steps.%s" % [q, id]), "%s says what is wanted" % id)
-	t.eq((st.element as Array).size(), 2, "%s asks two elements" % id)
+	var have: Array = st.element + ([LIES.get(str(st.lies[0]), "")] if st.has("lies") else [])
+	t.ok(have.size() >= 2, "%s brings two elements together (%s)" % [id, have])
+	for el in st.element:
+		t.ok(taught.has(el), "%s: she can cast %s by then" % [id, el])
 	for c in st.ids:
-		var def: Dictionary = Combos.COMBOS.get(c, {})
-		t.ok(st.element.all(func(e): return e in def.get("els", [])), "%s: %s is made of %s" % [id, c, st.element])
+		var els: Array = Combos.COMBOS.get(c, {}).get("els", [])
+		t.ok(not els.is_empty() and els.all(func(e): return e in have), "%s: %s is made of %s" % [id, c, have])
 	var W = g.sys("world")
 	t.ok(at.y > W.water_level_at(at.x, at.z), "%s: on dry land" % id)

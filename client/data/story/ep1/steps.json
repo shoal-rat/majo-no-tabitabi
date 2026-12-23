@@ -300,11 +300,13 @@
      }
     },
     {
-     "id": "c_e1_springMud",
+     "id": "c_e1_springThaw",
      "kind": "combo",
-     "anchor": "c_e1_springBed",
-     "element": ["water", "earth"],
-     "ids": ["mud", "mire", "tidal"],
+     "anchor": "c_e1_springIce",
+     "lies": ["icesheet", 2.6],
+     "element": ["fire"],
+     "ids": ["thawground", "melt"],
+     "hint_card": "combo_lies",
      "r": 8,
      "range": 30
     },
@@ -462,11 +464,11 @@
      "season": "winter"
     },
     {
-     "id": "c_e1_winterThaw",
+     "id": "c_e1_winterRime",
      "kind": "combo",
      "anchor": "c_e1_winterPath",
-     "element": ["ice", "fire"],
-     "ids": ["thawground", "melt", "steamblast"],
+     "element": ["water", "fire", "ice"],
+     "ids": ["rime"],
      "r": 8,
      "range": 30
     },

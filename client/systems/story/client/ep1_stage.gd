@@ -46,7 +46,7 @@ const POSES := {"c_e1_dinner": [["mother", "sit"], ["father", "sit"]], "c_e1_tea
 	"c_e1_cook": [["fran", "sit"]], "c_e1_kettle": [["fran", "sit"]], "c_e1_stove": [["fran", "sit"]], "c_e1_winter": [["fran", "sit"]],
 	"c_e1_theory1": [["fran", "sit"]], "c_e1_theory2": [["fran", "sit"]], "c_e1_theory3": [["fran", "sit"]],
 	"c_e1_theory4": [["fran", "sit"]], "c_e1_theory5": [["fran", "sit"]], "c_e1_theory6": [["fran", "sit"]],
-	"c_e1_eave": [["fran", "sit"]], "c_e1_winterThaw": [["fran", "sit"]], "c_e1_night": [["fran", "sit"]], "c_e1_nightSky": [["fran", "sit_ground"]],
+	"c_e1_eave": [["fran", "sit"]], "c_e1_winterRime": [["fran", "sit"]], "c_e1_night": [["fran", "sit"]], "c_e1_nightSky": [["fran", "sit_ground"]],
 	"c_e1_home": [["mother", "sit"], ["father", "sit"]],
 	"c_e1_pack": [["mother", "sit"], ["father", "sit"]],
 	"c_e1_mirror": [["father", "sit"]]}

@@ -1488,7 +1488,7 @@
  "story.quests.apprentice.steps.c_e1_stove": "点着火盆，把水烧开",
  "story.quests.apprentice.steps.c_e1_weeds": "叫醒芙兰，吃早饭",
  "story.quests.apprentice.steps.c_e1_spring": "去草原北边找芙兰",
- "story.quests.apprentice.steps.c_e1_springMud": "瓶子站不稳，得有个坑。用水和土，在两只瓶子中间和一片泥",
+ "story.quests.apprentice.steps.c_e1_springThaw": "冬天在两只瓶子中间落下一块冰，忘了带走。用火把它化开",
  "story.quests.apprentice.steps.c_e1_summer": "去晾衣绳那边找芙兰",
  "story.quests.apprentice.steps.c_e1_summerIce": "芙兰要镇一只瓜。用水和冰，在晾衣绳边铺一片冰",
  "story.quests.apprentice.steps.c_e1_autumn": "去林子里的石圈找芙兰",
@@ -3823,7 +3823,7 @@
   }
  ],
  "story.quests.apprentice.steps.c_e1_eave": "帮芙兰把柴棚顶上的雪吹下来",
- "story.quests.apprentice.steps.c_e1_winterThaw": "门前的雪踩成了滑梯。先用冰把它冻结实，再用火化开一块",
+ "story.quests.apprentice.steps.c_e1_winterRime": "芙兰说冬天的院子缺一朵花。水、火、冰，依次放在门前同一处",
  "story.ep1.task.eave": "用风把柴棚顶上的雪吹下来，别碰掉冰柱（{cast}）",
  "story.ep1.eaveDrop": "冰柱掉了……",
  "story.ep1.eaveWeak": "雪没动",
