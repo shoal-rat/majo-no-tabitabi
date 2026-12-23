@@ -229,7 +229,7 @@ static func create(id: String, path: String) -> Actor:
 ## Call once on the finished player / resident before attaching the model.
 func use_pose_palette() -> void:
 	if MvDrawParam.local:
-		DrawSkin.install(skeleton, Look.shader("cel"), Look._cel_double(), Look.shader("outline"))
+		DrawSkin.install(skeleton, Look.shader("outline"), [Look.shader("cel"), Look._cel_double(), Look._cel_strands()])
 
 
 var lap: Lap
