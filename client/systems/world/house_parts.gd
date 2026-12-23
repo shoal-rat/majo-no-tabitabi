@@ -8,7 +8,7 @@ extends RefCounted
 ## See docs/systems/districts.md "City fronts".
 const DATA := ["res://data/city_parts.json", "res://data/village_parts.json"]
 const Kit := preload("res://systems/world/house_kit.gd")
-const SQUARES := [4, 8, 16, 16, 4]  # to a side of a chunk, by layer
+const SQUARES := [3, 8, 10, 14, 4]  # to a side of a chunk, by layer
 const NAMES := ["Roofline", "Lived", "Trim", "Fine", "Shade"]
 const BITE := 20000                 # triangles hung up in one frame
 const ROW := 7                      # x, y, z, yaw, measure, roof pigment 0xRRGGBB, seed 0 .. 255
@@ -34,8 +34,8 @@ const TOWER := 1.22                  # radius of a stair tower: a round pillar, 
 ## Balcony sets that fill the floor: nobody else stands or lands there.
 const FULL := ["bal_linen", "bal_parlour", "bal_herbs", "bal_witch"]
 ## Metres at which each layer goes, by tier. 0: not built.
-const REACH := {"low": [230.0, 0.0, 0.0, 0.0, 0.0], "med": [330.0, 80.0, 40.0, 22.0, 80.0], "high": [470.0, 100.0, 58.0, 32.0, 130.0],
-	"ultra": [620.0, 150.0, 80.0, 46.0, 180.0]}
+const REACH := {"low": [230.0, 0.0, 0.0, 0.0, 0.0], "med": [330.0, 80.0, 40.0, 22.0, 80.0], "high": [340.0, 84.0, 46.0, 28.0, 130.0],
+	"ultra": [600.0, 150.0, 80.0, 46.0, 180.0]}
 
 var towers: Dictionary = {}         # house of data/city_houses.json -> where a stair tower stands along its back
 var piers: Dictionary = {}          # house -> its faces with a buttress at either end
