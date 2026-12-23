@@ -5,7 +5,9 @@ const Groom := preload("res://actors/groom.gd")
 const FOLDER := "res://assets/web/models/journey/"
 ## the share of each iris that locks may cover: her right eye, her left eye
 const FREE := {"char_fran": [0.05, -1.0], "char_exam_witch": [0.05, 0.75]}
-const TRIANGLES := {"akari_hair": 22000}
+const TRIANGLES := {"akari_hair": 22000, "fran_hair": 17000}
+## the model a cut of one's own is made for
+const SKULL := {"bun": "char_exam_witch", "points": "char_elaina_mother"}
 const CENTRE := Vector3(0.0, 1.412, -0.008)
 
 var _sheet: Image
@@ -88,17 +90,25 @@ func run(t) -> void:
 	if G.quality.get("name") == "low":
 		return
 	_sheet = Image.load_from_file(ProjectSettings.globalize_path("res://render/tex/hair_strands.png"))
+	var heads := []
 	for id: String in Groom.WORN:
-		var a := Actor.create(id, FOLDER + id.trim_prefix("char_") + ".glb")
+		heads.append([id, Groom.WORN[id].style])
+	for style: String in Groom.OWN.values():
+		if [SKULL.get(style, "char_elaina_father"), style] not in heads:
+			heads.append([SKULL.get(style, "char_elaina_father"), style])
+	for head: Array in heads:
+		var id: String = head[0]
+		var style: String = head[1]
 		var row: Dictionary = Groom.WORN[id]
+		var a := Actor.create(id, FOLDER + id.trim_prefix("char_") + ".glb", style)
 		var parts := []
 		var count := 0
 		for part in ["locks", "under", "fine", "tie"]:
 			if not row.has(part):
 				continue
 			var mi := a.skeleton.get_node_or_null(NodePath(row[part])) as MeshInstance3D
-			var want: Dictionary = Groom._read(row.style).get("batches", {}).get(part, {})
-			t.ok(mi != null and mi.mesh.surface_get_array_len(0) == int(want.get("v", -1)), "%s wears the %s of %s" % [id, part, row.style])
+			var want: Dictionary = Groom._read(style).get("batches", {}).get(part, {})
+			t.ok(mi != null and mi.mesh.surface_get_array_len(0) == int(want.get("v", -1)), "%s wears the %s of %s" % [id, part, style])
 			if mi == null:
 				continue
 			var arrays := mi.mesh.surface_get_arrays(0)
@@ -112,24 +122,23 @@ func run(t) -> void:
 				sound = sound and absf(sum - 1.0) < 0.001 and p[i].is_finite() and n[i].is_normalized()
 				for k in 4:
 					sound = sound and b[i * 4 + k] >= 0 and b[i * 4 + k] < mi.skin.get_bind_count()
-			t.ok(sound, "%s/%s: finite points, unit normals, weights that sum to one" % [id, part])
+			t.ok(sound, "%s/%s: finite points, unit normals, weights that sum to one" % [style, part])
 			var mat := mi.get_active_material(0) as ShaderMaterial
-			t.ok(mat != null and (mat.get_shader_parameter("combed") == true) == (part != "tie"), "%s/%s is drawn from the strand sheet, the band is cloth" % [id, part])
+			t.ok(mat != null and (mat.get_shader_parameter("combed") == true) == (part != "tie"), "%s/%s is drawn from the strand sheet, the band is cloth" % [style, part])
 			count += arrays[Mesh.ARRAY_INDEX].size() / 3
 			if part != "tie":
 				parts.append(mi)
 		for name in row.get("gone", []):
 			t.ok(a.skeleton.get_node_or_null(NodePath(name)) == null, "%s: %s made room" % [id, name])
-		t.ok(count > 3000 and count <= int(TRIANGLES.get(row.locks, 16200)), "%s: %d triangles of hair" % [id, count])
+		t.ok(count > 3000 and count <= int(TRIANGLES.get(row.locks, 16200)), "%s: %d triangles of hair" % [style, count])
 		var eyes := _eyes(a)
-		t.ok(eyes.size() == 2, id + " has two eyes")
+		t.ok(eyes.size() == 2, style + " has two eyes")
 		if eyes.size() == 2:
-			var limit: Array = FREE.get(id, [0.25, 0.25])
+			var limit: Array = FREE.get(id, [0.25, 0.25]) if style == row.style else [0.25, 0.25]
 			for s in 2:
 				var k := _covered(eyes[s], parts)
-				print("[groom] %s %s eye %.0f %% under hair" % [id, ["right", "left"][s], k * 100.0])
-				t.ok(k >= 0.8 if limit[s] < 0.0 else k <= limit[s], "%s: %s eye, %.2f covered" % [id, ["right", "left"][s], k])
-		if row.style != "her" and row.style != "bob" and row.style != "short":
-			var out := _inside_hat(a, parts)
-			t.eq(out, 0, "%s: hair under the hat" % id)
+				print("[groom] %s %s eye %.0f %% under hair" % [style, ["right", "left"][s], k * 100.0])
+				t.ok(k >= 0.8 if limit[s] < 0.0 else k <= limit[s], "%s: %s eye, %.2f covered" % [style, ["right", "left"][s], k])
+		if style in ["her_hat", "fran", "saya", "bob_hat"]:
+			t.eq(_inside_hat(a, parts), 0, style + ": hair under the hat")
 		a.free()

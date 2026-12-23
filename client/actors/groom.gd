@@ -19,7 +19,13 @@ const WORN := {
 	"char_elaina_father": {"style": "short", "locks": "father_hair", "under": "father_hairShade"},
 }
 ## people with a cut of their own on a shared model (systems/cast/cast.gd)
-const OWN := {"oldWitch": "bun", "clerk": "points"}
+const OWN := {
+	"oldWitch": "bun", "clerk": "points",
+	"brother": "crop", "youngGuard": "crop", "e2Applicant": "crop", "e2Mender": "crop", "tomas": "crop",
+	"gateGuard": "short_left", "seniorGuard": "short_left", "e2Hatchman": "short_left", "e3Farmer": "short_left", "otto": "short_left",
+	"jeweller": "back", "e2Scribe": "back", "e2OldMage": "back",
+	"resident2": "spikes", "e3OldB": "spikes", "e2Sweeper": "spikes", "c_e1_gardener": "spikes",
+}
 const NEAR := 14.0
 static var _files := {}    # style → its header and arrays
 static var _meshes := {}   # asset/style/part → ArrayMesh
