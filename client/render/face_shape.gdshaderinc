@@ -8,7 +8,7 @@
 //   shape_lid  upper lid lowered, lower lid raised (share of the opening), iris size, eyes further apart (m)
 //   shape_mid  nose up (m), nose forward (m), mouth wider (share), mouth up (m)
 //   shape_jaw  chin down (m), jaw wider, cheeks wider (share), forehead / brow ridge forward (m)
-//   shape_lip  corners of the mouth up (m), the other corner less (share), hollow under the cheekbone (m),
+//   shape_lip  corners of the mouth up (m), the other corner less (share), hollow cheek and the jaw's corner (m),
 //              brows behind the fringe (1) instead of drawn over it (0)
 //   joy        how much this face beams, 0..1
 
@@ -57,6 +57,9 @@ vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw
 	float corner = min(x / 0.0095, 1.25);
 	o += lips * vec2(x * f_mid.z, f_mid.w + f_lip.x * corner * corner * (p.x < 0.0 ? 1.0 - f_lip.y : 1.0));
 	z -= f_lip.z * exp(-pow((x - 0.047) / 0.012, 2.0) - pow((y - 1.350) / 0.016, 2.0));
+	// a hollow cheek comes with a jaw that has a corner
+	float angle = f_lip.z * exp(-pow((x - 0.040) / 0.017, 2.0) - pow((y - 1.333) / 0.013, 2.0));
+	o += angle * vec2(2.6, -1.1);
 	float jaw = 1.0 - smoothstep(1.308, 1.366, y);
 	o.x += x * (f_jaw.y * jaw + f_jaw.z * (1.0 - smoothstep(0.0, 0.046, abs(y - 1.364))));
 	o.y -= f_jaw.x * jaw * mix(0.62, 1.0, 1.0 - smoothstep(0.0, 0.045, x));

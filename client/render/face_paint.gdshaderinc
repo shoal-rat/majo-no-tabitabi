@@ -155,19 +155,19 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	vec2 tip = (n - vec2(0.0008, 1.3752)) / vec2(0.0011, 0.0016);
 	c = mix(c, min(base * 1.18 + 0.06, vec3(1.0)), 0.9 * face_edge(length(tip) - 1.0, 0.35) * close);
 	float wing = min(face_segment(n, vec2(-0.0021, 1.3762), vec2(-0.0033, 1.3727)), face_segment(n, vec2(-0.0033, 1.3727), vec2(-0.0018, 1.3712)));
-	c *= mix(vec3(1.0), vec3(0.88, 0.62, 0.56), 0.62 * (1.0 - bridge) * face_edge(wing - 0.00026, 0.00024) * close);
+	c *= mix(vec3(1.0), vec3(0.82, 0.54, 0.48), 0.70 * (1.0 - bridge) * face_edge(wing - 0.00026, 0.00024) * close);
 	vec2 foot = (n - vec2(-0.0010, 1.3694)) / vec2(0.0040, 0.0017);
 	c *= mix(vec3(1.0), vec3(0.96, 0.80, 0.77), 0.55 * exp(-dot(foot, foot)) * close);
 	if (bridge > 0.0) {
 		// a grown man's nose: the edge of the ridge down to the wing
 		float dn = min(face_segment(n, vec2(-0.0022, 1.3930), vec2(-0.0046, 1.3738)), face_segment(n, vec2(-0.0046, 1.3738), vec2(-0.0014, 1.3702)));
 		float ridge = face_edge(dn - 0.00032, 0.00022) * smoothstep(1.3945, 1.3800, p.y);
-		c *= mix(vec3(1.0), vec3(0.82, 0.60, 0.54), 0.72 * bridge * ridge);
+		c *= mix(vec3(1.0), vec3(0.72, 0.47, 0.42), 0.85 * bridge * ridge);
 	}
 	// the lines
 	float ink = line.r;
 	c *= mix(vec3(1.0), vec3(0.93, 0.66, 0.63), line.g * 0.80 * mix(1.0, f_skin.w, step(p.y, 1.36)));
-	c *= mix(vec3(1.0), vec3(0.80, 0.55, 0.50), clamp(line.b * f_skin.y + line.a * f_skin.z, 0.0, 1.0) * 0.85);
+	c *= mix(vec3(1.0), vec3(0.72, 0.46, 0.41), clamp(line.b * f_skin.y + line.a * f_skin.z, 0.0, 1.0) * 0.85);
 	// the turned-in rim of the lids carries on the white in its shade
 	vec2 lid = face_lids((p.x - 0.0145) / 0.039);
 	float inside = smoothstep(-0.00042, -0.00012, min(lid.x - p.y, p.y - lid.y)) * step(0.0145, p.x) * step(p.x, 0.0535);
