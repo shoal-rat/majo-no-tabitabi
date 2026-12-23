@@ -6,9 +6,8 @@ holds a silhouette from more than one direction, and shading driven by the surfa
 
 ## Visual references
 
-- The pale stone, darker planting and broken blue reflections in the
-  [Fontaine views](https://www.actugaming.net/genshin-impact-la-version-4-0-disponible-578569/) and
-  [developer tour](https://blog.playstation.com/2023/08/04/genshin-impact-version-4-0-launches-august-16-first-details/) informed the contrast between water, masonry and vegetation.
+- Pale stone, darker planting and broken blue reflections of a harbour city informed the contrast between water, masonry and
+  vegetation.
 - The [episode two street and roof views](https://dwa.hatenablog.com/entry/2020/10/10/100000) and the
   [series artwork](https://majotabi.jp/) informed the rhythm of rooflines, tall windows, narrow streets,
   the contrast between the ivory blouse and the dark coat, and the lightness of the hems.

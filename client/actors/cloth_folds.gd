@@ -64,8 +64,8 @@ static func finer(piece: String, a: Array) -> Array:
 	for panel: Array in Islands.panels(a):
 		var span := _span(p, panel)
 		var by := FINER_SLEEVE if span.x > 0.4 else Vector2i(FINER.get(part, Vector2i.ONE))
-		if piece == "saya_collar":
-			by = Vector2i(3, 2)
+		if piece == "saya_collar":            # the two lapels
+			by = Vector2i(3, 2) if panel.size() == 49 else Vector2i.ONE
 		if band:            # only the band along a skirt's hem goes with its finer cloth
 			by = Vector2i(1, 2) if panel.size() == 98 and span.y < 0.5 else Vector2i.ONE
 		var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], panel) if by != Vector2i.ONE and not piece in ["father_coat", "father_skirt"] else []
