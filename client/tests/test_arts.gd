@@ -316,6 +316,9 @@ func _cut_short() -> void:
 	g.mode = "play"
 	P.set_control(true)
 	await _ticks(20)
+	sv.state.flags["wind_sea_awake"] = true
+	A.start(true)
+	t.ok(A.knows("wings") and heard.is_empty(), "the save that woke the bell has them on its next load")
 
 
 ## state.arts goes through the file as it is.

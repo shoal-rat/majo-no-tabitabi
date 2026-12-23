@@ -174,11 +174,14 @@ func run(tt) -> void:
 	await t.frames(3)
 
 
+## At least `sec` of the clock and of the game: on a busy machine the frames come slowly.
 func _until(cond: Callable, sec: float) -> bool:
 	var end := Time.get_ticks_msec() + int(sec * 1000.0)
+	var left := int(sec * 60.0)
 	while not cond.call():
-		if Time.get_ticks_msec() > end:
+		if left <= 0 and Time.get_ticks_msec() > end:
 			return false
+		left -= 1
 		await t.process_frame
 	return true
 
