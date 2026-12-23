@@ -714,12 +714,12 @@ function saya() {
       { kind: 'short', w, taper: [0.55, 1], cloth: 5, free: 0.7, wave: [S.j(0.5, 2.5), S.j(0.6, 1), S.R()], ...o });
   };
   for (let i = 0; i < 12; i++) { const th = mix(66, 294, i / 11); fall(th, 22, 10, S.j(1.300, 1.312), 0.092, { depth: 0.15, tone: S.j(0.25, 0.5), cols: 3, batch: S.under, tile: 4, free: 0.3 }); }
-  for (let i = 0; i < 14; i++) { const th = mix(68, 292, i / 13) + S.j(-3, 3); fall(th, S.j(13, 17), 17, S.j(1.282, 1.304), S.j(0.098, 0.110), { depth: 0.65, tone: S.j(0.35, 0.7), tile: any(S, [0, 1, 5]), turn: S.j(-6, 6) }); }
-  for (let i = 0; i < 15; i++) { const th = mix(74, 286, i / 14) + S.j(-6, 6), out = i % 3 === 1; fall(th, S.j(8, 13), 22, out ? S.j(1.300, 1.340) : S.j(1.276, 1.306), out ? S.j(0.140, 0.158) : S.j(0.104, 0.120), { tone: S.j(0.45, 0.95), tile: any(S, [2, 0, 3, 1]), turn: S.j(-9, 9) }); }
+  for (let i = 0; i < 12; i++) { const th = mix(68, 292, i / 11) + S.j(-3, 3); fall(th, S.j(17, 21), 17, S.j(1.278, 1.304), S.j(0.098, 0.110), { depth: 0.6, tone: i % 2 ? S.j(0.2, 0.4) : S.j(0.45, 0.7), tile: any(S, [0, 1, 3]), turn: S.j(-6, 6) }); }
+  for (let i = 0; i < 12; i++) { const th = mix(74, 286, i / 11) + S.j(-7, 7), out = i % 3 === 1; fall(th, out ? S.j(9, 12) : S.j(14, 19), 22, out ? S.j(1.300, 1.340) : [1.272, 1.300, 1.286][i % 3] + S.j(-0.005, 0.005), out ? S.j(0.140, 0.158) : S.j(0.104, 0.120), { tone: i % 2 ? S.j(0.75, 1) : S.j(0.4, 0.65), tile: [0, 2, 3][i % 3], turn: S.j(-10, 10) }); }
 
   // fringe: pointed tufts swept a little to her left, the longest between the eyes
   for (const [th, x, y, z] of [[-64, -0.063, 1.400, 0.055], [-44, -0.052, 1.416, 0.071], [-23, -0.031, 1.424, 0.085], [-2, -0.002, 1.420, 0.091], [20, 0.027, 1.426, 0.086], [42, 0.051, 1.414, 0.071], [64, 0.064, 1.398, 0.055]]) {
-    L([[th, 9, 10], [th, 34, 9], [th, 56, 13], [th, 72, 12]], [[x, y, z]], { w: 19, tile: 2, depth: 0.5, tone: 0.45, taper: [0.5, 1], batch: S.under });
+    L([[th, 9, 10], [th, 34, 9], [th, 56, 13], [th, 72, 12]], [[x, y, z]], { w: 21, tile: 0, depth: 0.5, tone: 0.4, taper: [0.6, 1], batch: S.under });
   }
   const T = (way, ends, n, o) => S.tuft([...way.map(([th, ph, lift]) => body.over(th, ph, band(th, ph, lift))), ...ends], n, { kind: 'head', gap: 4, step: 0.0125, free: 0.25, taper: [0.45, 1], ...o });
   T([[-16, 9, 12], [-24, 34, 12], [-33, 55, 20], [-36, 70, 19]], [[-0.038, 1.396, 0.087]], 2, { wide: 15, part: 6, tone: 0.62, tiles: [2, 7] });
@@ -753,8 +753,8 @@ function roundCut(S, cut, hem) {
       { cut, kind: 'short', w, taper: [0.55, 1], cloth: 5, free: 0.45, wave: [S.j(0.5, 2), S.j(0.6, 1), S.R()], ...o });
   };
   for (let i = 0; i < 12; i++) { const th = mix(64, 296, i / 11); fall(th, 23, 11, hem(th) + S.j(0.008, 0.016), 0.070, { depth: 0.15, tone: S.j(0.25, 0.5), cols: 3, batch: S.under, tile: 4, free: 0.2 }); }
-  for (let i = 0; i < 14; i++) { const th = mix(66, 294, i / 13) + S.j(-3, 3); fall(th, S.j(14, 17), 17, hem(th) + S.j(-0.006, 0.008), S.j(0.070, 0.078), { depth: 0.65, tone: S.j(0.35, 0.7), tile: any(S, [0, 1, 5]), turn: S.j(-6, 6) }); }
-  for (let i = 0; i < 15; i++) { const th = mix(72, 288, i / 14) + S.j(-6, 6); fall(th, S.j(8, 13), 22, hem(th) + S.j(-0.008, 0.042), S.j(0.074, 0.094), { tone: S.j(0.45, 0.95), tile: any(S, [2, 0, 3, 1]), turn: S.j(-10, 10) }); }
+  for (let i = 0; i < 12; i++) { const th = mix(66, 294, i / 11) + S.j(-3, 3); fall(th, S.j(17, 21), 17, hem(th) + S.j(-0.010, 0.010), S.j(0.070, 0.078), { depth: 0.6, tone: i % 2 ? S.j(0.2, 0.4) : S.j(0.45, 0.7), tile: any(S, [0, 1, 3]), turn: S.j(-6, 6) }); }
+  for (let i = 0; i < 11; i++) { const th = mix(72, 288, i / 10) + S.j(-7, 7); fall(th, i % 3 === 1 ? S.j(9, 12) : S.j(15, 20), 22, hem(th) + [0.004, 0.034, -0.008, 0.018][i % 4] + S.j(-0.005, 0.005), S.j(0.074, 0.094), { tone: i % 2 ? S.j(0.75, 1) : S.j(0.4, 0.65), tile: [0, 2, 3][i % 3], turn: S.j(-11, 11) }); }
 }
 /** loose single hairs round a bob, and over its crown when no hat lies on it; bare: no hair falls this near her nose (degrees) */
 function strays(S, cut, bare = 0) {
@@ -789,7 +789,7 @@ function bob(rig, wear, hat) {
   F([[-42, 20, 15], [-54, 42, 21], [-64, 62, 24], [-70, 82, 21]], [[-0.088, 1.364, 0.046], [-0.084, 1.324, 0.050], [-0.062, 1.286, 0.064]], { kind: 'short', w: 15, tile: 0, tone: 0.62 });
   F([[-50, 16, 14], [-70, 42, 21], [-80, 64, 25], [-84, 86, 22]], [[-0.100, 1.356, 0.024], [-0.094, 1.318, 0.028], [-0.068, 1.288, 0.044]], { kind: 'short', w: 15, tile: 3, tone: 0.52 });
 
-  strays(S, cut);
+  strays(S, cut, 44);
   const H = (way, ends, o) => S.hair([...way.map((w) => body.over(...w)), ...ends], { kind: 'short', cut, ...o });
   H([[-22, 24, 20], [0, 46, 27], [24, 62, 27]], [[0.052, 1.412, 0.088], [0.072, 1.362, 0.066]], { kind: 'head', free: 0.3 });
   H([[-46, 40, 21], [-58, 64, 25]], [[-0.076, 1.374, 0.066], [-0.074, 1.318, 0.076], [-0.056, 1.286, 0.080]], { free: 0.5 });
