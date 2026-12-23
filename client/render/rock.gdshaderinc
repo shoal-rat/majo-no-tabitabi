@@ -34,13 +34,14 @@ struct MvRock {
 };
 
 // Blocks of 15 x 44 m. Within ~150 m the chips broken off them (5 x 15 m) lie over them, within ~70 m a finer break
-// (2 x 3 m); from afar the wall's own buttresses (54 x 88 m) take over and the blocks sink into them. big = the size of
-// the blocks here (1 = 15 m).
-MvRock mv_rock(vec2 q, float aa, float big) {
+// (2 x 3 m); from afar the wall's own buttresses (54 x 110 m) take over and the blocks sink into them. big = the size of
+// the blocks here (1 = 15 m). q: the place in this tier's own break, whole: in the wall's, which the buttresses keep
+// through all its tiers, or a far wall would read as masonry.
+MvRock mv_rock(vec2 q, vec2 whole, float aa, float big) {
 	float s = aa / big;
 	vec2 size = vec2(15.0, 44.0) * big;
 	vec4 a = rock_cut(0.0, q, aa, size, 0.2, 0.0);
-	float ka = 1.0 - 0.62 * smoothstep(0.12, 0.7, s);
+	float ka = 1.0 - 0.7 * smoothstep(0.12, 0.7, s);
 	MvRock r;
 	r.tilt = (a.rg - FACET_REST.xy) * FACET_TILT * ka;
 	r.tone = 2.0 * (a.b - FACET_REST.z) * ka;
@@ -62,7 +63,7 @@ MvRock mv_rock(vec2 q, float aa, float big) {
 		r.joint = max(r.joint, rock_joint(f.a, 2.2, 0.018, aa) * 0.4 * kf * smoothstep(0.6, 0.7, f.b));
 		r.rim = mix(r.rim, 1.0 - smoothstep(0.0, 0.7, f.a), 0.5 * kf);
 	} else if (kb > 0.0) {
-		vec4 b = rock_cut(0.0, q, aa, vec2(54.0, 88.0) * big, -0.12, 0.71);
+		vec4 b = rock_cut(0.0, whole, aa, vec2(54.0, 110.0) * big, -0.12, 0.71);
 		r.tilt += (b.rg - FACET_REST.xy) * FACET_TILT * kb;
 		r.tone += 2.0 * (b.b - FACET_REST.z) * 0.7 * kb;
 	}

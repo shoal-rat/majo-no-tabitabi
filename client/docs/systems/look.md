@@ -291,7 +291,7 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
 | `render/tex/surfaces_rich.png` | the client's surface library (round 17, `node tools/look/gen-surfaces-rich.mjs <web repo>`): the web's layers below with paint, plaster, stone and metal repainted with their material's grain; `Look.surfaces()` takes it when present |
 | `render/tex/surfaces.png` | the web's surface library (render/surfaces.js: paint, wood, plaster, stone, rock, thatch, tile, cloth, paper, metal, earth, bark), 12 layers of 256², imported as a mip-mapped array, `node tools/look/gen-surfaces.mjs <web repo>` |
 | `render/tex/fields.json` | the countryside's crop parcels from the web's own plan (countryside-plan.js `fields`: kind, centre, axis, half size, seed), `node tools/look/gen-fields.mjs <web repo>` (reads them from the running web game through its tools/play.mjs) |
-| `render/tex/ground_grass*.png`, `ground_clover*.png` | the web's lawn detail layers GRASS and CLOVER (terrain/detail.js, baked there at boot), 512² tiles + normal / cavity / flower-head maps, ported to `node tools/look/gen-ground.mjs`; imported lossless with mipmaps, no alpha-border fix (it would overwrite the normals where no flower is); `Look.lawn_tiles()` stacks the four into one array |
+| `render/tex/ground_grass*.png`, `ground_clover*.png`, `ground_turf*.png` | the web's lawn detail layers GRASS and CLOVER (terrain/detail.js, baked there at boot) and the client's TURF for lands with low grass, 512² tiles + normal / cavity / flower-head maps, from `node tools/look/gen-ground.mjs`; imported lossless with mipmaps, no alpha-border fix (it would overwrite the normals where no flower is); `Look.lawn_tiles()` stacks the four into one array |
 | `systems/sky/sky.gd` | the HDR 3D view, day cycle, journey weather fronts, cloud field, sun / fog / environment, LOOKS soft / vivid, grades, cues, eclipse, flash |
 | `render/tex/flower_heads*.png`, `flower_bed*.png`, `flower_petals.png` | the flower sea's painted heads (2048×1024: left 2×2 top-down tiles of 512 px, right the same four flowers as side-view bunches; + a tint / gloss / thinness / flower-id mask), its beds (1024², 2×2 tiles of 512 px: a 1 m patch of heads seen from above; + the same mask) and loose petals (4 tiles of 128 px), `node tools/look/gen-flowers.mjs` |
 | `systems/look/look.gd` | `Look.apply`, material builders, grass rings, world hooks, viewport quality |
@@ -611,18 +611,24 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   cliff in flutes, and whatever is read from a flute stripes the wall like a bar code: its normal, its shadow, even the
   screen's derivatives. So a wall takes `wall_n` for its light and its planes, how fine a detail may be comes from the
   distance, and its shadow is looked up 3 m in front of it. The landforms' own meshes keep the planes they are cut in.
-- **Beds** of 4–20 m dip and undulate over hundreds of metres. A hard one ends in a lit ledge over a shaded, recessed
-  foot; the hardest ledges run the whole wall, the others come and go along it.
-- **Blocks.** Every tier between two hard beds is broken on its own, so blocks end at the bedding plane, and a thick tier
-  breaks into bigger ones: 15 × 44 m and up, twice that on the Frostwatch and the tepui. `tools/look/gen-facets.mjs` cuts
+- **Beds** of 4–20 m dip and undulate over hundreds of metres, and every 50 m or so a fault throws them up or down by a few
+  metres: without it they run round a mountain like courses of masonry. A hard bed ends in a lit ledge with a torn lip over a
+  shaded, recessed foot; the hardest ledges run the whole wall, the others come and go along it. A tier is paler at its head
+  than at its foot.
+- **Blocks.** Every tier between two hard beds is broken on its own and leans its own way, so blocks end at the bedding plane,
+  and a thick tier breaks into bigger ones: 15 × 44 m and up, 1.6 times that on the chalk coast, twice on the Frostwatch and
+  the tepui (`ROCK_BIG`). `tools/look/gen-facets.mjs` cuts
   a slow relief into straight-edged blocks: every block takes the slope the relief has there, rounded to the few
   directions in which such rock breaks, so neighbours often lie in one plane and an edge is either proud (a worn light
   line) or an inner corner (shade). `rock_tiles.png` holds the blocks and, in its second layer, what has broken off them: turn,
   tip, tone, distance to the nearest open joint, all with mip-maps, so a far block fades and never glitters. Chips of
-  5 × 15 m come in within ~150 m, a finer break of 2 × 3 m within ~70 m; from afar the wall's buttresses (54 × 88 m) take
-  over.
-- **Near by, the brush.** Within ~70 m strokes run down the faces and every face darkens a little toward its rim; the open
-  joints thin out, because a net of cracks reads as plaster.
+  5 × 15 m come in within ~150 m, a finer break of 2 × 3 m within ~70 m; from afar the wall's buttresses (54 × 110 m) take
+  over and run through all its tiers.
+- **One brush at every distance.** Every face carries a slow wash of its own and strokes laid the way it leans, many on one
+  face, hardly any on the next, more along its edges. As on the fields the distance picks among the octaves of one noise, so
+  from 50 m to a kilometre off a stroke is about as big on the canvas; nearer by it keeps its size, about a metre. The same
+  strokes tear the lip of a ledge, the rim of the moss, the turf's edge and the tide line, so none of them is airbrushed.
+  Near by the open joints thin out, because a net of cracks reads as plaster.
 - **Light and shade as a painter lays them.** Whatever the hour, a plane turned to the sun's side of its wall is pale and
   warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade. A plane the
   sun grazes stands in half light instead of flickering between the two, and shaded rock takes a clear, cool sky light.
@@ -630,14 +636,16 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   rusty cast on some tiers. The region's style (`data/map/landforms.json` `tint[].style`, `map_tint_style`): x dark stains
   below the hard beds where water seeps out, y a bed of dark flint at a chalk tier's head, z how deep the joints are, w how
   green the ledges.
-- **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, a dark wet foot with weed at the sea, wet
-  rock where a fall runs, the Frostwatch's snow.
+- **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, loose stones where the rock lies no steeper
+  than they do (about 40°), a dark wet foot with weed at the sea, wet rock where a fall runs, the Frostwatch's snow. On a beach
+  and on a brook's bank only a real step (from about 45°) is rock: sand and gravel run up to its foot.
 - **Shapes.** The landforms are hewn too (`_hewn` in `systems/world/landforms.gd`: every face flat, its edges split), with
-  real ledges and an uneven plan, and solid exactly where they are drawn ([map-design.md](map-design.md) §6). The cliffs of
+  real ledges and an uneven plan, and solid exactly where they are drawn ([map-design.md](map-design.md) §6); the turf on a
+  tower is torn along its rim and hangs over it. The cliffs of
   the ground itself have their ledges painted, not built.
 
-A rock pixel takes 7 to 10 reads for all of this: the wall's facing, three noises, two or three tiles, the land's stone,
-the stains and the strokes where they show. `wxz` and `aw` (which way a face looks) serve the snow block after it.
+A rock pixel takes 9 to 12 reads for all of this: the wall's facing, four or five noises, two or three tiles, the land's
+stone, the stains and the loose stones where they show. `wxz` and `aw` (which way a face looks) serve the snow block after it.
 
 ## The flower sea
 

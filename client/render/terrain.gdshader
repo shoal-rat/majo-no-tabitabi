@@ -82,6 +82,7 @@ const vec3 DIKE = vec3(0.159, 0.3231, 0.0612);
 const float DET_NEAR = 80.0;                      // web trDetK on high: detail full to 80 m, gone at TR_FAR 190 m
 const float DET_FAR = 190.0;
 const float TR_NEAR = 40.0;                       // web TR_NEAR on high: two tilings + relief normal within it
+const vec4 ROCK_BIG = vec4(2.0, 1.0, 2.0, 1.6);   // the blocks of each landform (map_tint: Frostwatch, bay, tepui, chalk coast), 1 = 15 m
 const vec3 ROCK_MOSS = vec3(0.1588, 0.3232, 0.0723);   // web lin(0x6f9a4c): moss on the lips and streaks of the rock
 const vec3 GRASS_TOP = vec3(1.07, 1.1, 0.98);     // web terrain/shader.js GRASS_TOP (x 0.6 here: the client's blades)
 // the shade between the blades' roots near the camera: r19 the blades' own root colour (render/grass.gdshader ROOT_SUN),
@@ -308,7 +309,9 @@ void fragment() {
 			tongue = smoothstep(0.42, 0.58, 0.55 * run.r + 0.3 * run.g + 0.15 * n2);
 		}
 	}
-	float rock = smoothstep(0.16 - 0.05 * scr * tongue, 0.27 - 0.13 * scr * tongue, slope + (n2 - 0.5) * 0.08 * (1.0 - 0.6 * scr));
+	// (on a beach and on a brook's bank only a real step is rock: sand and gravel lie as steep as a meadow)
+	float loose_k = 0.14 * on_ground * max(1.0 - smoothstep(1.6, 3.4, h), 1.0 - smoothstep(9.0, 13.0, f.b));
+	float rock = smoothstep(0.16 - 0.05 * scr * tongue, 0.27 - 0.13 * scr * tongue, slope - loose_k + (n2 - 0.5) * 0.08 * (1.0 - 0.6 * scr));
 	float outcrop = 1.0 - step(0.12, v_col.b);   // a broken piece of the face: stone on its upper side too
 	float shelf = (1.0 - outcrop) * (1.0 - step(0.38, v_col.b));   // a landform's narrow ledge: turf in clumps
 	rock = max(rock, outcrop);
@@ -319,7 +322,7 @@ void fragment() {
 	vec4 lie = mv_lie(ground_noise, xz);
 	vec2 lu = mv_land_uv(xz, g1, lie);
 	vec4 land_a = texture(mv_land, vec3(lu, 1.0)), land_b = texture(mv_land, vec3(lu, 2.0)), land_t = texture(mv_land, vec3(lu, 4.0));
-	float swell = land_t.a, home = 0.0;
+	float swell = mix(0.7, land_t.a, on_ground), home = 0.0;   // (a landform's top is a crown, whatever lies below it)
 	vec4 sm = vec4(0.0);
 	if (mv_season.x + mv_season.y > 0.001) {
 		sm = mv_season_at(xz);
@@ -339,6 +342,8 @@ void fragment() {
 	vec4 lay_on = textureLod(look_noise, mv_laid(xz, vec2(120.0, 24.0)) + 0.37, log2(max(8.5 * sqrt(px * max(dist * pix_k, 0.1 * px)), 1.0))) - 0.5;
 	float stroke = dot(lay_on, hairs) / length(hairs);
 	float brush = mix(n4, 0.42, calm) + 2.7 * stroke * smoothstep(10.0, 60.0, dist);
+	// (turf ends torn, never airbrushed; a slope that is neither one nor the other all over parts into big ribs of each)
+	rock = mix(smoothstep(0.36, 0.64, rock + 4.0 * rock * (1.0 - rock) * (0.35 * stroke + 0.6 * (g2 - 0.5))), rock, max(outcrop, shelf));
 	vec3 c = mv_meadow(land_a, land_b, swell, lie, g1, mix(n3, 0.52, calm), brush);
 	float bald = mv_bald(land_b.a, g2, n3, n4);
 	// forest floor under the established crowns (web woodFloor): humus, off the footpaths
@@ -608,8 +613,8 @@ void fragment() {
 			vec3 tc = map_tint_col[i], hue = tc / max(tc.r, max(tc.g, tc.b));
 			tint *= mix(vec3(1.0), tc * hue * hue, tk);
 			sty = mix(sty, map_tint_style[i], tk);
-			if (tk > 0.5) big = i == 0 || i == 2 ? 2.0 : 1.0;
-			own = max(own, tk);
+			if (tk > 0.5) big = ROCK_BIG[i];
+			own = max(own, tk * mix(0.25, 0.9, smoothstep(1.12, 1.24, min(tc.r, min(tc.g, tc.b)))));   // (chalk: far paler than the land's)
 		}
 		// The way the whole wall faces: the heights' normal smoothed over 16 m (forward differences: half a texel off).
 		// The grid's own flutes, 2-4 m wide, would stripe it like a bar code. The landforms' meshes keep their planes.
@@ -631,8 +636,10 @@ void fragment() {
 		vec4 zB = textureGrad(look_noise, q * sB, vec2(aa * sB.x, 0.0), vec2(0.0, aa * sB.y));
 		float zf = dot(zB, vec4(0.42, 0.28, 0.18, 0.12));
 		float talus = scr * (1.0 - smoothstep(0.26, 0.38, slope));   // scree: no beds, no ledges, small tilts
-		// beds: 4-20 m thick, dipping and undulating over hundreds of metres; a hard one ends in a ledge
-		float yb = (v_wp.y + dot(xz, vec2(0.05, -0.034)) + (g1 - 0.5) * 9.0 + (tr_slow(xz, px) - 0.5) * 3.0 + (zA.r - 0.5) * 1.2) / big;
+		// beds: 4-20 m thick, dipping and undulating over hundreds of metres, thrown up or down by a fault every 50 m or so (or
+		// they would run round a mountain like courses of masonry); a hard one ends in a ledge
+		float slab = floor((q.x + 0.3 * q.y) / (52.0 * big) + 0.37);
+		float yb = (v_wp.y + dot(xz, vec2(0.05, -0.034)) + (g1 - 0.5) * 9.0 + (tr_slow(xz, px) - 0.5) * 3.0 + (zA.r - 0.5) * 1.2) / big + 9.0 * tr_h21(vec2(slab, 17.3));
 		float sy = (yb + 3.4 * sin(yb * 0.117 + 0.4) + 1.1 * sin(yb * 0.29 + 1.3) + 0.4 * sin(yb * 0.61 + 2.1)) / 8.5;
 		float bid = floor(sy), fs = fract(sy);
 		float bh = tr_h21(vec2(bid, 3.1) * 13.7), bh0 = tr_h21(vec2(bid - 1.0, 3.1) * 13.7);
@@ -642,26 +649,41 @@ void fragment() {
 			under -= step(tr_h21(vec2(under - 1.0, 3.1) * 13.7), 0.62);
 		}
 		float th = tr_h21(vec2(tier, 8.3) * 5.1);
-		// (every tier between two hard beds is broken anew, a thick one into bigger blocks: they end at the bedding plane)
-		MvRock fr = mv_rock(q + vec2(97.0 * th, 0.0) + (zA.gb - 0.5) * vec2(1.6, 1.2), aa, big * (0.7 + 0.16 * min(tier - under, 4.0)));
+		// (every tier between two hard beds is broken anew, leaning its own way, a thick one into bigger blocks: they end at
+		// the bedding plane)
+		vec2 at = q + (zA.gb - 0.5) * vec2(1.6, 1.2);
+		MvRock fr = mv_rock(vec2(at.x + 0.36 * (floor(th * 3.0) - 1.0) * at.y + 97.0 * th, at.y), at, aa, big * (0.7 + 0.16 * min(tier - under, 4.0)));
+		// Each face is painted: a slow wash of its own, and strokes laid the way it leans, about as big on the canvas from 50 m
+		// to a kilometre off (the noise's channels are an octave apart, two tiles of it make eight steps; two neighbours together
+		// make them gather and thin out), many on one face, hardly any on the next, more along the edges.
+		float step_k = clamp(log2(max(aa, 0.05) / 0.0135), 0.0, 7.0), way = floor(clamp(fr.face, 0.0, 0.99) * 3.0) - 1.0;
+		vec2 run = vec2(q.x + 0.55 * way * q.y, 0.42 * q.y) + 50.0 * th + 23.0 * way;
+		vec4 wash = textureGrad(look_noise, run / 62.0, vec2(aa / 62.0, 0.0), vec2(0.0, 0.42 * aa / 62.0)) - 0.5;
+		vec4 oct = step_k - vec4(7.0, 6.0, 5.0, 4.0);
+		float stroke_k = dot(wash, clamp(1.0 - abs(oct), 0.0, 1.0) + 0.7 * clamp(1.0 - abs(oct + 1.0), 0.0, 1.0));
+		if (step_k < 4.0)
+			stroke_k += dot(textureGrad(look_noise, run / 4.0, vec2(aa / 4.0, 0.0), vec2(0.0, 0.42 * aa / 4.0)) - 0.5, clamp(1.0 - abs(oct + 4.0), 0.0, 1.0) + 0.7 * clamp(1.0 - abs(oct + 5.0), 0.0, 1.0));
+		stroke_k *= 0.82;
+		float dab = stroke_k * (0.5 + 0.8 * fract(fr.face * 5.0) + 0.5 * fr.rim);
+		dab = smoothstep(0.08, 0.17, dab) - smoothstep(0.08, 0.17, -dab);
 		float runs = steep * (1.0 - talus) * (1.0 - smoothstep(0.5, 1.6, aa / big));
 		// (a very hard bed's ledge runs the whole wall, the others come and go along it)
-		float along = zA.g + 0.55 * (g1 - 0.42);
-		float led = smoothstep(0.86, 0.9, fs) * step(0.62, bh) * smoothstep(0.47, 0.5, along + 2.0 * max(bh - 0.8, 0.0)) * runs;
-		float foot = (1.0 - smoothstep(0.0, 0.3, fs)) * step(0.62, bh0) * smoothstep(0.44, 0.52, along + 2.0 * max(bh0 - 0.8, 0.0)) * runs;
+		float along = zA.g + 0.55 * (g1 - 0.42), lip = 0.1 + 0.05 * stroke_k, deep = clamp((tier + 1.0 - sy) / (tier + 1.0 - under), 0.0, 1.0);
+		float led = smoothstep(1.0 - lip, 1.03 - lip, fs) * step(0.62, bh) * mix(0.15, 1.0, smoothstep(0.42, 0.5, along + 2.0 * max(bh - 0.8, 0.0))) * runs;
+		float foot = (1.0 - smoothstep(0.0, 0.3, fs)) * step(0.62, bh0) * mix(0.35, 1.0, smoothstep(0.4, 0.48, along + 2.0 * max(bh0 - 0.8, 0.0))) * runs;
 		vec4 lr = texture(mv_land, vec3(lu, 3.0));
-		vec3 rc = mix(lr.rgb * lr.rgb, mv_linear_input(rock_col), 0.25 * own) * vec3(1.06, 1.03, 0.98) * 0.92;
+		vec3 rc = mix(lr.rgb * lr.rgb, mv_linear_input(rock_col), own) * vec3(1.06, 1.03, 0.98) * 0.92;
 		// (warm and cool zones, and every tier a cast of its own: a rusty one here and there)
 		rc *= mix(vec3(1.05, 1.0, 0.9), vec3(0.95, 1.0, 1.06), smoothstep(0.36, 0.64, 0.6 * zA.b + 0.4 * th));
 		rc *= mix(vec3(1.0), vec3(1.06, 0.93, 0.76), 0.75 * step(0.72, fract(th * 5.3)) * steep);
 		rc *= tint * (1.0 + 0.3 * fr.tone) * (1.0 + 0.1 * led) * (1.0 - 0.18 * foot);
-		// near by, the brush: strokes that run down the face, each face a little darker toward its edge
+		// (a tier is paler at its head than at its foot, a face paler here and deeper there; near by its edge is worn and the
+		// joints are thinner)
 		float near = 1.0 - smoothstep(0.03, 0.09, aa);
-		if (near > 0.0) {
-			vec4 dab = texture(look_noise, vec2(q.x + (1.1 * floor(fr.face * 3.0) - 1.0) * 0.5 * q.y, q.y * 0.34) / 3.1 + fr.face);
-			rc *= 1.0 + near * (0.24 * (dab.r - 0.42) + 0.24 * (dab.g - 0.45) - 0.12 * fr.rim);
-			fr.joint *= 1.0 - near * (0.3 + 0.8 * abs(dab.g - 0.45));
-		}
+		rc *= mix(vec3(1.0), mix(vec3(1.08, 1.06, 1.02), vec3(0.88, 0.91, 0.97), deep), runs);
+		rc *= 1.0 + 0.45 * dot(wash.rg, vec2(0.6, 0.5)) * (1.0 - smoothstep(3.5, 5.5, step_k));
+		rc *= mix(vec3(0.89, 0.91, 0.95), vec3(1.11, 1.085, 1.03), 0.5 + (0.5 - 0.17 * near) * dab) * (1.0 - 0.08 * near * fr.rim);
+		fr.joint *= 1.0 - 0.45 * near;
 		rc *= 1.0 - fr.joint * (0.5 + 0.5 * sty.z);
 		// where water seeps out under a hard bed it leaves a few broad dark stains down the tier below (style x); a chalk
 		// tier has a bed of dark flint at its head (style y)
@@ -688,15 +710,16 @@ void fragment() {
 		// the painter's light: whatever the hour, a facet turned to the sun's side of its wall is pale and warm, one turned
 		// from it deep and cool, so the planes read under a frontal sun and in the wall's own shade
 		float relief = dot(rn - wn, mv_fog.xyz);
-		vec3 lee = mix(vec3(0.92, 0.95, 1.0), vec3(0.58, 0.67, 0.86), smoothstep(-0.05, 0.3, dot(rn, mv_fog.xyz)));
+		vec3 lee = mix(vec3(0.92, 0.95, 1.0), vec3(0.61, 0.69, 0.9), smoothstep(-0.05, 0.3, dot(rn, mv_fog.xyz)));
 		rc *= mix(lee, vec3(1.18, 1.08, 0.95), smoothstep(-0.42, 0.34, relief));
 		// grass and moss on the ledges and on what lies flat, little above the tree line
 		float high = smoothstep(175.0, 235.0, v_wp.y + (zA.r - 0.5) * 50.0);
 		float green = max(led * smoothstep(0.4, 0.56, zA.b + 0.12 * sty.w), smoothstep(0.55, 0.7, lay.y + 0.35 * fr.tilt.y + 0.45 * (zA.g - 0.42) + 0.4 * (zA.a - 0.67) + 0.5 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));
-		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus);
-		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * lay.y) * (0.7 + 0.6 * zB.r), green * (0.55 + 0.3 * smoothstep(0.44, 0.56, zf)));
+		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus) * smoothstep(0.5, 0.66, land_b.a);   // (none on ash)
+		green = smoothstep(0.42, 0.58, green + 0.9 * stroke_k);
+		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * lay.y) * (0.8 + 0.4 * zB.r + 0.6 * stroke_k), green * (0.62 + 0.26 * smoothstep(0.44, 0.56, zf)));
 		// the sea: dark wet rock up to an uneven tide line, weed below the water line
-		float wetb = (1.0 - smoothstep(1.4, 4.4, h - 1.6 * zB.b)) * smoothstep(-1.4, -0.3, h);
+		float wetb = (1.0 - smoothstep(-0.2, 0.2, h - 1.3 - 2.6 * zB.b - 0.9 * stroke_k)) * smoothstep(-1.4, -0.3, h) * smoothstep(20.0, 45.0, f.b);
 		rc *= mix(vec3(1.0), vec3(0.42, 0.47, 0.5), wetb);
 		rc = mix(rc, vec3(0.11, 0.13, 0.08), 0.5 * (1.0 - smoothstep(-0.2, 0.6, h)) * smoothstep(-2.5, -0.5, h));
 		// the rock a fall runs down: dark and wet (so the white sheet reads against it)
@@ -710,6 +733,12 @@ void fragment() {
 		// hanging roots and vines under the floating isles (v_col.r)
 		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.42, 0.58, zf)), 1.0 - v_col.r);
 		rc *= mix(1.0, 0.62 + 0.47 * v_col.a, outcrop);
+		// loose stones where it lies no steeper than they do
+		float loose = on_ground * (1.0 - smoothstep(0.24, 0.34, slope));
+		if (loose > 0.02) {
+			rc = tr_shingle(rc, xz + 3.1, 1.3, 0.45, loose, px);
+			rc = tr_shingle(rc, xz, 0.5, 0.3, loose, px);
+		}
 		rock_ao = (1.0 - 0.45 * fr.joint) * (1.0 - 0.2 * foot) * (1.0 - 0.3 * smoothstep(0.0, -0.5, rn.y));
 		rock_n = (rn - v_wn) * rock;
 		off_wall = wn * (steep * on_ground * rock);
@@ -928,8 +957,8 @@ void light() {
 		// rock out of the sun still turns: the faces on the sun's side take more of the bright air, the ones away less
 		float turn = dot(nw.xz, normalize(mv_sun_dir.xz + 1e-4)) * (1.0 - lit) * v_rock.x;
 		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * (1.0 - shade * (0.12 - (drift - 0.5) * 0.3))
-			* mix(vec3(1.0), vec3(1.62, 1.62, 1.74), (1.0 - lit) * v_rock.x) * (1.0 + 0.45 * turn) * v_rock.y / PI
-			* mix(vec3(1.0), dot(ALBEDO, vec3(0.3, 0.5, 0.2)) * vec3(0.9, 0.97, 1.16) / max(ALBEDO, vec3(0.03)), 0.48 * (1.0 - lit) * v_rock.x);
+			* mix(vec3(1.0), vec3(1.65, 1.62, 1.69), (1.0 - lit) * v_rock.x) * (1.0 + 0.45 * turn) * v_rock.y / PI
+			* mix(vec3(1.0), dot(ALBEDO, vec3(0.3, 0.5, 0.2)) * vec3(0.92, 0.975, 1.12) / max(ALBEDO, vec3(0.03)), 0.4 * (1.0 - lit) * v_rock.x);
 		SPECULAR_LIGHT += mv_hemi_sky * vec3(0.44, 0.81, 0.68) * (0.026 + 0.046 * drift) * shade / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
