@@ -59,6 +59,8 @@ uniform vec4 shore = vec4(0.0);          // the sea at its edge (systems/water):
 uniform vec4 shore_calm = vec4(0.0);     // the flooded basin (x, z, rx, rz): no surf in it
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2DArray foam_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // systems/water/sea_tiles.png
+uniform sampler2D sky_tex : filter_linear, repeat_disable;     // the sky the water mirrors (systems/water/sky_probe.gd)
+uniform mat4 sky_vp = mat4(0.0);
 #endif
 
 varying vec3 v_wp;
@@ -394,7 +396,16 @@ void fragment() {
 		if (r < 0.32) {
 			float flooded = 1.0 - smoothstep(0.008, 0.045, slope);
 			vec3 water = vec3(0.0), damp = mix(vec3(0.1683, 0.1714, 0.0595), vec3(0.2582, 0.2623, 0.0823), g2 * 0.62 + rows * 0.3);
-			vec4 bed = mv_paddy(look_noise, v_wp, normalize(v_wp - cam), v_wn, rows, px, water);
+			vec3 eye = normalize(v_wp - cam), ray = mv_paddy_ray(look_noise, xz, eye, px), sky = mix(mv_hor, mv_zen, pow(ray.y, 0.6));
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+			vec4 at = sky_vp * vec4(ray, 0.0);
+			if (at.w > 1e-4) {
+				vec2 su = at.xy / at.w * vec2(0.5, -0.5) + 0.5, se = min(su, 1.0 - su);
+				sky = mix(sky, textureLod(sky_tex, clamp(su, 0.002, 0.998), 0.0).rgb, smoothstep(0.0, 0.05, min(se.x, se.y)));
+			}
+#endif
+			// close by the plants themselves stand in the water, farther off their rows close to a tint
+			vec4 bed = mv_paddy(look_noise, v_wp, eye, v_wn, mix(rows, 0.5, 0.7) * mix(0.08, 0.62, dmix), px, sky, water);
 			// the other plots thin out into the meadow; water ends at a bund
 			dike = max(dike, max(bed.w * step(0.5, flooded), max(1.0 - smoothstep(0.05, 0.12, abs(farm_k - 0.40)), 1.0 - smoothstep(0.05, 0.14, abs(flooded - 0.5))) * smoothstep(0.3, 0.5, flooded)));
 			flooded = smoothstep(0.45, 0.55, flooded);

@@ -83,6 +83,7 @@ var _clear_bay := Vector4.ZERO   # r21: a sheltered clear bay (render/water.gdsh
 var _calm_trial := Vector4.ZERO
 var _shore_calm := Vector4.ZERO  # what the terrain last got of it
 var _ground: ShaderMaterial      # the terrain's material that has the foam's tile
+var _ground_sky := Projection()  # the sky probe's view the terrain last got
 var _trial_rx := 0.0
 var _flooded := false
 var _world
@@ -751,6 +752,10 @@ func _process(dt: float) -> void:
 		if ground != _ground:
 			_ground = ground
 			ground.set_shader_parameter("foam_tex", mat.get_shader_parameter("wave_tex"))
+			ground.set_shader_parameter("sky_tex", sky_probe.texture())
+		if _ground_sky != sky_probe.view_proj:      # the flooded rice beds hold the same sky
+			_ground_sky = sky_probe.view_proj
+			ground.set_shader_parameter("sky_vp", _ground_sky)
 		if _shore_calm != _calm_trial:
 			_shore_calm = _calm_trial
 			ground.set_shader_parameter("shore_calm", _calm_trial)
