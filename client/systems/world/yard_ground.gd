@@ -87,6 +87,8 @@ func stamp(bytes: PackedByteArray, n: int, landmarks: Array) -> void:
 
 
 func _feet() -> void:
+	if _n != 2560:      # the listed cells are those of the world's own grid
+		return
 	var doc = JSON.parse_string(FileAccess.get_file_as_string(FEET)) if FileAccess.file_exists(FEET) else null
 	if not (doc is Dictionary):
 		return
