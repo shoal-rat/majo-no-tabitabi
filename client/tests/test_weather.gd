@@ -229,7 +229,7 @@ func run(t) -> void:
 		# from under the clouds they can only stand before the summits (boxes round them); from among and above them, before all
 		for row: Array in [[20.0, 0.2, false], [20.0, 0.8, false], [450.0, 0.2, true], [1200.0, 0.2, true]]:
 			W.force({"cover": row[1], "rain": 0.0, "warmth": 0.3, "wind": 1.0})
-			P.teleport(Vector3(keep_cam.x, row[0], keep_cam.z))
+			P.teleport(Vector3(keep_cam.x, row[0], keep_cam.z), false)   # up there, not set down on the ground below
 			W.state.wet = 0.0
 			if g.sys("camera"):
 				g.sys("camera").snap()
