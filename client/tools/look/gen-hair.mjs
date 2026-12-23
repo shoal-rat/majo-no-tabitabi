@@ -923,17 +923,19 @@ function spikes() {
   return S;
 }
 
-/** Combed straight back from a peaked hairline: the front stands up from fine dark roots and rolls over. */
+/** Combed straight back from a peaked hairline: broad locks stand up from the skin and roll over, no gloss at the brow. */
 function back() {
   const { S, L, T } = man(7012);
-  const edge = (th) => 57 - 8 * smooth(6, 26, Math.abs(th)) + 16 * smooth(34, 66, Math.abs(th));
-  for (let i = 0; i < 34; i++) {
-    const th = mix(68, -68, i / 33) + S.j(-1.5, 1.5), e = edge(th) + S.j(-1.2, 1.2);
-    L([[th, e, 0.5], [th * 0.99, e - 5, 6], [th * 0.98, e - 12, 15], [th * 0.96, e - 21, 19]], { w: S.j(4, 6), tile: 7, tone: S.j(0.1, 0.35), depth: 0.2, root: 0.8, v: [0.99, 0.35], dull: true });
+  const edge = (th) => 57 - 9 * smooth(4, 26, Math.abs(th)) + 17 * smooth(34, 66, Math.abs(th));
+  // thin dark roots between the locks
+  for (let i = 0; i < 26; i++) {
+    const th = mix(66, -66, i / 25) + S.j(-2, 2), e = edge(th) + S.j(-2, 0.5);
+    L([[th, e, 0.5], [th * 0.99, e - 6, 9], [th * 0.98, e - 13, 17], [th * 0.96, e - 21, 21]], { w: S.j(5, 8), tile: 7, tone: 0.2, depth: 0.15, root: 0.5, v: [0.8, 0.2], dull: true });
   }
-  for (const [a, w, tone] of [[-70, 14, 0.4], [70, 14, 0.7], [-54, 15, 0.85], [54, 15, 0.45], [-37, 15, 0.5], [37, 15, 0.85], [-19, 15, 0.8], [19, 15, 0.4], [0, 15, 0.65]]) {
-    const e = edge(a), side = smooth(24, 72, Math.abs(a)), up = mix(30, 21, side), far = 180 - a * 0.7;
-    T([[a, e - 3, 2], [a * 0.99, e - 10, up * 0.66], [a * 0.96, e - 22, up], [a * 0.92, Math.max(e - 40, 10), up - 1], [far, 16, up * 0.4 + 12], [far, 40, 20], [far + S.j(-4, 4), 64 + S.j(-5, 5), 13]], 2, { wide: w, part: 6, tone, root: 0.8, taper: [0.7, 1], tiles: [4, 5, 0] });
+  for (const [a, w, tone] of [[-72, 15, 0.35], [72, 15, 0.8], [-52, 16, 0.9], [52, 16, 0.3], [-33, 16, 0.35], [33, 16, 0.95], [-15, 16, 0.95], [15, 16, 0.35], [2, 15, 0.7]]) {
+    const e = edge(a), side = smooth(24, 72, Math.abs(a)), up = mix(33, 22, side), far = 180 - a * 0.7;
+    T([[a * 1.03, e + 5, 0.5], [a, e - 4, up * 0.45], [a * 0.98, e - 15, up * 0.9], [a * 0.95, e - 28, up], [a * 0.92, Math.max(e - 44, 9), up - 2], [far, 16, up * 0.4 + 12], [far, 40, 20], [far + S.j(-4, 4), 64 + S.j(-5, 5), 13]], 2,
+      { wide: w, part: 5, tone, root: 0.9, taper: [0.66, 1], tip: 0.12, tiles: [1, 3], v: [0.97, 0.05], dull: Math.abs(a) < 60, uneven: 0.05 });
   }
   return S;
 }
