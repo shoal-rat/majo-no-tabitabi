@@ -34,8 +34,8 @@ func _family(man: bool, inn: bool) -> ArrayMesh:
 			_waistcoat()
 		else:
 			_linen(inn)
-	if _use(_sk, "J_Bip_C_Head"):
-		_locks(man, inn)
+	if not man and _use(_sk, "J_Bip_C_Head"):
+		_pins(inn)
 	if _tri.is_empty():
 		return null
 	var mesh := ArrayMesh.new()
@@ -202,26 +202,8 @@ func _zip(first: int, count: int) -> void:
 		_triangle(i + 1, i + count + 1, i + count)
 
 
-func _locks(man: bool, inn: bool) -> void:
-	if man:
-		var shade := Color("7b5848")
-		_lock(Vector3(0.038, 1.503, 0.042), Vector3(0.038, 1.499, 0.095),
-			Vector3(0.003, 1.462, 0.100), Vector3(-0.024, 1.428, 0.084), 0.010, F, shade, false)
-		_lock(Vector3(0.029, 1.496, 0.060), Vector3(0.014, 1.478, 0.105),
-			Vector3(-0.020, 1.461, 0.092), Vector3(-0.030, 1.439, 0.085), 0.004, F, shade.lightened(0.12), false)
-		_lock(Vector3(0.008, 1.492, 0.052), Vector3(-0.040, 1.479, 0.097),
-			Vector3(-0.066, 1.456, 0.084), Vector3(-0.068, 1.419, 0.057), 0.0058, F, shade, false)
-		for s: float in [-1, 1]:
-			_lock(Vector3(s * 0.062, 1.492, 0.040), Vector3(s * 0.091, 1.462, 0.035),
-				Vector3(s * 0.080, 1.431, 0.055), Vector3(s * 0.079, 1.405, 0.028),
-				0.006, R * s + F, shade, false)
-	else:
-		var silk := Color("8e5a42") if inn else Color("e2d3d0")
-		var under := Color("794a39") if inn else Color("cbb8bf")
-		_lock(Vector3(-0.025, 1.49, 0.069), Vector3(0.014, 1.458, 0.113),
-			Vector3(0.043, 1.457, 0.098), Vector3(0.064, 1.415, 0.078), 0.0068, F, silk, false)
-		_lock(Vector3(0.0, 1.475, 0.068), Vector3(-0.017, 1.437, 0.102),
-			Vector3(-0.086, 1.439, 0.089), Vector3(-0.066, 1.373, 0.083), 0.004, F, under, false)
-		for s: float in [-1, 1]:
-			var axis := Vector3(s, 0.20, -0.36).normalized()
-			_badge(Vector3(s * 0.063, 1.399, -0.106), axis, 0.014, TEAL if inn else TIDE)
+## Two pins behind the ears hold the bob back.
+func _pins(inn: bool) -> void:
+	for s: float in [-1, 1]:
+		var axis := Vector3(s * 0.52, 0.12, -0.85).normalized()
+		_badge(Vector3(s * 0.064, 1.392, -0.117), axis, 0.014, TEAL if inn else TIDE)

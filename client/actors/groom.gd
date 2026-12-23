@@ -6,11 +6,17 @@ extends RefCounted
 ## Low and the swim outfits keep the models' own hair, and so does the crowd (it bakes actors/rest_fit.gd's figure).
 
 const DIR := "res://data/hair/"
-## asset → its style and the model's parts: the locks, what lies under them, the single hairs, and what goes
+## asset → its style and the model's parts: the locks, what lies under them, the single hairs, a tied band, and what goes
 const WORN := {
 	"char_elaina": {"style": "her_hat", "locks": "akari_hair"},
 	"char_elaina_apprentice": {"style": "her", "locks": "akari_hair", "gone": ["apprentice_hair", "apprentice_hairGlint"]},
 	"char_elaina_voile": {"style": "her", "locks": "akari_hair", "gone": ["apprentice_hair", "apprentice_hairGlint"]},
+	"char_fran": {"style": "fran", "locks": "fran_hair", "under": "fran_hairShade", "fine": "fran_hairGlint"},
+	"char_saya": {"style": "saya", "locks": "saya_hair", "under": "saya_hairShade", "fine": "saya_hairGlint", "tie": "saya_accent"},
+	"char_exam_witch": {"style": "bob_hat", "locks": "exam_hair", "under": "exam_hairShade", "fine": "exam_hairGlint"},
+	"char_elaina_mother": {"style": "bob", "locks": "mother_hair", "under": "mother_hairShade", "fine": "mother_hairGlint"},
+	"char_innkeeper": {"style": "bob", "locks": "innkeeper_hair", "under": "innkeeper_hairShade", "fine": "innkeeper_hairGlint"},
+	"char_elaina_father": {"style": "short", "locks": "father_hair", "under": "father_hairShade"},
 }
 const NEAR := 14.0
 static var _files := {}    # style → its header and arrays
@@ -21,7 +27,7 @@ static func comb(root: Node, id: String) -> void:
 	if not WORN.has(id) or G == null or str(G.quality.get("name", "high")) == "low":
 		return
 	var row: Dictionary = WORN[id]
-	for part in ["locks", "under", "fine"]:
+	for part in ["locks", "under", "fine", "tie"]:
 		var mi := root.find_child(row.get(part, ""), true, false) as MeshInstance3D if row.has(part) else null
 		if mi == null or mi.skin == null or mi.mesh == null:
 			continue
@@ -60,7 +66,8 @@ static func _build(mi: MeshInstance3D, style: String, part: String) -> ArrayMesh
 	var mesh := ArrayMesh.new()
 	mesh.resource_name = mi.mesh.resource_name
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	mesh.surface_set_material(0, dye(mi.mesh.surface_get_material(0)))
+	var old := mi.mesh.surface_get_material(0)
+	mesh.surface_set_material(0, old if part == "tie" else dye(old))   # the band is cloth
 	return mesh
 
 
