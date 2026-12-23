@@ -40,7 +40,7 @@ func _city(t, g, L, C) -> void:
 		return
 	# the exported plan
 	var plan: Plan = C.plan
-	t.eq(plan.perches.size(), 1065, "plan: 1065 perches (balcony / roof / bridge / wall)")
+	t.eq(plan.perches.size(), 593, "plan: 593 perches (balcony / roof / bridge / wall): the web's 1065 but for the 472 balconies whose washing, tea table, herbs or cauldron take the floor")
 	t.eq(plan.lanes.size(), 15, "plan: 15 sky lanes")
 	t.eq(plan.streets.size(), 15, "plan: 15 street lines")
 	t.eq(plan.shops.size(), 147, "plan: 147 shop fronts")

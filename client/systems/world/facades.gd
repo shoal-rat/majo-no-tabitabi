@@ -1,9 +1,10 @@
 extends RefCounted
-## The City of Magic's 539 house fronts. The bake painted one window grid on every wall above the shops; here each house
+## The City of Magic's 540 house fronts and the upper storeys of the two inns. The bake painted one window grid on every wall above the shops; here each house
 ## gets a recipe by its own number (wall materials, windows floor by floor, shutters, bands, blind bays, a mural, ivy),
 ## written into a small plan texture, and one instanced quad per free wall that render/facade.gdshader paints.
 ## data/city_houses.json (tools/world/city_houses.py) says where the houses stand; a chunk whose hash differs keeps the
-## bake's own walls. The parts that stand off the wall near the camera are systems/world/facade_parts.gd.
+## bake's own walls. What stands off the wall (sills, hoods, bands, flower boxes, and all that data/city_parts.json puts
+## on the houses) is systems/world/house_parts.gd.
 ## See docs/systems/districts.md "City fronts".
 
 const DATA := "res://data/city_houses.json"
@@ -23,6 +24,13 @@ const DIGITS := "0123456789abcdefghijklmno"
 enum {PLASTER, TIMBER, BRICK, ASHLAR, PAINTED, SHINGLE, GROUND}
 enum {TALL, ROUND, TWIN, LEADED, FRENCH, LANCET, SEGMENT, OCULUS, SMALL, LOGGIA, BARRED, ARCADE}
 enum {NONE, NICHE, SUNDIAL, TIES, MEDAL, WALLED}
+## Window openings of facade.gdshader: half width, sill, head or spring line, top (0 flat, 1 round, 2 pointed, 3 segment,
+## 4 circle, 5 twin arches).
+const WIN := [[0.43, 0.78, 2.50, 0], [0.42, 0.74, 2.08, 1], [0.52, 0.80, 2.05, 5], [0.42, 1.02, 2.24, 0], [0.47, 0.14, 2.52, 0],
+	[0.33, 0.72, 1.96, 2], [0.46, 0.86, 2.28, 3], [0.44, 1.62, 1.62, 4], [0.33, 1.10, 1.98, 0], [0.42, 0.14, 2.10, 1]]
+const TRIM := [Color(0.72, 0.64, 0.50), Color(0.55, 0.57, 0.62), Color(0.66, 0.46, 0.36), Color(0.82, 0.78, 0.68),
+	Color(0.50, 0.44, 0.36), Color(0.42, 0.50, 0.50), Color(0.74, 0.60, 0.36), Color(0.60, 0.50, 0.58)]
+const OAK := Color(0.142, 0.070, 0.041)
 ## Pigments by quarter, sRGB. Neighbours take different ones; a quarter keeps its family.
 const LIME := [
 	["f1dcab", "e8b768", "efd9b8", "e59f72", "f3e6c4", "dcae7e"],     # sun: butter, ochre, apricot
@@ -51,12 +59,14 @@ const FRAMED := ["frame_plaster", "frame_brick", "frame_plaster", "frame_stone"]
 var houses: Array = []
 var material: ShaderMaterial
 var plan: Image
-var parts: RefCounted = null         ## the near fittings, when the tier has them
+var parts := preload("res://systems/world/house_parts.gd").new()
 var _by_chunk: Dictionary = {}       # chunk key -> [house rows]
 var _hash: Dictionary = {}
 var _tex: ImageTexture
 var _quad: ArrayMesh
 var _hour := 12.0
+var _fit: Array = []                 # what stands off the walls of the chunk in hand: house_parts.gd rows
+var _face: Transform3D               # the wall in hand: the middle of its foot, +Z out
 
 
 func _init() -> void:
@@ -118,18 +128,22 @@ func set_hour(h: float) -> void:
 		material.set_shader_parameter("hour", h)
 
 
-## Dress one city chunk: its node, chunks.json row. The bake's painted walls stay in the tree, hidden.
-func attach(local: Node3D, chunk: Dictionary) -> void:
+## Dress one city chunk: its node, chunks.json row, the material of modelled fittings. The bake's painted walls stay in the
+## tree, hidden. An inn's upper storeys come the same way, as a row {key, centre, hash} made up by window_trim.gd.
+func attach(local: Node3D, chunk: Dictionary, relief: Material) -> void:
 	var key := str(chunk.get("key", ""))
 	if not _by_chunk.has(key) or _hash.get(key) != chunk.get("hash"):
+		parts.attach(local, chunk, [], relief)      # the villages
 		return
 	if material == null:
 		_setup()
 	var origin := Vector3(chunk.centre[0], 0.0, chunk.centre[1])
 	var buf := PackedFloat32Array()
+	_fit = []
 	for i in _by_chunk[key]:
 		buf.append_array(_house(i, origin))
 	_tex.update(plan)
+	parts.attach(local, chunk, _fit, relief)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -229,6 +243,7 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 					pig = pig.lerp(Color(0.52, 0.47, 0.39), 0.22)
 			var bays := _bays(i, h, q, f, b, mat)
 			var centre := foot + fwd * (float(h.j) if bi == 1 else 0.0)
+			_face = Transform3D(Basis(Vector3.UP, fy), centre + n * half)
 			var s0 := -1
 			for s in range(first, first + int(b[2]) + 1):
 				var open: bool = s < first + int(b[2]) and open_at(free, s + 1) > 0.45
@@ -277,7 +292,7 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 
 func _bays(i: int, h: Dictionary, q: Dictionary, f: int, b: Array, mat: int) -> int:
 	if f % 2 == 1:
-		return clampi(roundi(float(b[1]) / 2.35), 2, 6)
+		return clampi(roundi(float(b[1]) / 2.35), 2, 7)
 	if mat == TIMBER or h.tim:
 		return int(b[3])                                  # the modelled posts stand on the bake's bay lines
 	var pitch: float = lerpf(1.55, 2.25, rnd(i, 21, 0, 0))
@@ -356,6 +371,54 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 	var boxes := 1 if front and win != OCULUS and rnd(i, 39, s, 0) < r[6] * (0.4 if top else 1.0) else 0
 	var rail := 1 if win in [FRENCH, LOGGIA] else 0
 	_texel(i, f * 11 + s + 1, row & 255, (row >> 8) & 63 | band << 6, win | leaves << 4 | rail << 6, decor | at << 4 | boxes << 7)
+	_relief(i, q, f, s, bays, wide, mat, win, row, band, boxes, rail)
+
+
+func _slab(x: float, y: float, size: Vector3, pigment: Color, roll := 0.0) -> void:
+	_fit.append([Transform3D(_face.basis * Basis(Vector3.BACK, roll) * Basis.from_scale(size), _face * Vector3(x, y, 0.0)), pigment])
+
+
+## Sills, hoods, pediments, bands and flower boxes of one storey, where the shader paints them.
+func _relief(i: int, q: Dictionary, f: int, s: int, bays: int, wide: float, mat: int, win: int, row: int, band: int, boxes: int, rail: int) -> void:
+	var trim: Color = TRIM[int(q.trim)] * (0.94 + 0.12 * int(q.seed) / 16.0)
+	var floor_y := FLOOR + s * FH
+	var pitch := wide / bays
+	var wooden := mat == TIMBER or win == LEADED
+	var sign_ := plan.get_pixel(HEAD_COL + f, i)
+	var ivy := plan.get_pixel(IVY_COL + f, i)
+	if band in [1, 2] and f % 2 == 0 and not (ivy.r > 0.0 and ivy.b * 25.5 > floor_y):
+		_slab(0.0, floor_y + 0.085, Vector3(wide, 0.17, 0.10), trim * 0.94)
+		if band == 2:
+			_slab(0.0, floor_y + 0.255, Vector3(wide, 0.17, 0.19), trim)
+		else:
+			_slab(0.0, floor_y + 0.185, Vector3(wide, 0.05, 0.14), trim)
+	for b in bays:
+		var kind := row >> (2 * b) & 3
+		if kind == 0 or kind == 3:
+			continue
+		var w: Array = WIN[win]
+		var x := (b + (0.5 if kind == 1 else 1.0)) * pitch - wide * 0.5
+		var half: float = w[0] + (0.0 if kind == 1 else pitch * 0.5)
+		var top: int = 3 if w[3] == 5 and kind == 2 else w[3]
+		if sign_.r > 0.0:                              # the mural has the wall to itself
+			var d := Vector2(x + wide * (0.5 - sign_.g), floor_y + 0.5 * (float(w[1]) + float(w[2])) - sign_.b * 25.5) / (sign_.a * 5.1)
+			if d.length() < 1.45:
+				continue
+		if top != 4 and float(w[1]) > 0.3:
+			_slab(x, floor_y + float(w[1]) - 0.07, Vector3(2.0 * half + 0.42, 0.12, 0.19), OAK if wooden else trim)
+		if f > 0:
+			continue
+		if not wooden and top in [0, 3, 5]:
+			var y: float = floor_y + float(w[2]) + (0.5 * half if top == 5 else 0.0) + 0.17
+			_slab(x, y + 0.04, Vector3(2.0 * half + 0.42, 0.08, 0.13), trim * 0.92)
+			_slab(x, y + 0.10, Vector3(2.0 * half + 0.52, 0.05, 0.19), trim)
+			if win == FRENCH and s == 0:
+				for e in [-1.0, 1.0]:
+					_slab(x + e * (half + 0.17), y - 0.10, Vector3(0.09, 0.20, 0.12), trim * 0.96)
+					_slab(x + e * (half + 0.25) * 0.5, y + 0.255, Vector3(half + 0.32, 0.06, 0.19), trim, -e * atan(0.26 / (half + 0.25)))
+		if boxes == 1:
+			_fit.append([Transform3D(_face.basis * Basis.from_scale(Vector3(2.0 * half + 0.12, 1.0, 1.0)), _face * Vector3(x, floor_y + float(w[1]) + 0.62 * rail, 0.0)),
+				null, (i * 5 + s) % 5])
 
 
 ## The balcony doors, the oriel and the corner turret of the bake stand here: no window behind them.
@@ -446,6 +509,6 @@ func _gables(buf: PackedFloat32Array, i: int, h: Dictionary, q: Dictionary, foot
 		# r: 1 = crow steps, 2 = the bake's own attic light stands here; b: window kind
 		var baked := not side and e == 0 and rise > 2.2
 		_texel(i, GABLE_COL + e, (1 if stepped else 0) + (2 if baked else 0), 0, ROUND if rnd(i, 70, e, 0) < 0.5 else SMALL, int(rnd(i, 71, e, 0) * 3.99))
-		_wall(buf, centre + n * (deep + (GABLE_LIFT if stepped else 0.02)) - right * wide * 0.5, fy, wide,
+		_wall(buf, centre + n * (deep + (GABLE_LIFT if stepped else float(h.get("lift", 0.02)))) - right * wide * 0.5, fy, wide,
 			rise + (1.15 if stepped else 0.0), pig, FLOOR + total * FH, i, 3 + 8 * (4 + e) + 64 * mat,
 			16 * total + 256 * int(q.trim), tail)

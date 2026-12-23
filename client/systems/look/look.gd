@@ -215,6 +215,7 @@ static func _wall_maps(s: Shader) -> void:
 
 static func wall_brush(s: Shader) -> void:
 	s.set_default_texture_parameter("wall_tex", load("res://render/tex/wall.png"))
+	s.set_default_texture_parameter("sign_tex", load("res://render/tex/signs.png"))
 
 
 static func noise() -> Texture2D:

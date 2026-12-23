@@ -36,6 +36,11 @@ OUT = Path(__file__).resolve().parents[2] / "data/city_houses.json"
 EXTRA = [{"c": "1_8", "p": [-2174.0, -483.0], "yaw": 0.0, "y": 30.0, "a": [8.4, 9.5, 1, 4], "b": None, "j": 0.0, "t": [0, 0],
           "roof": ["flat", 0], "s": [560, 575, 590], "tim": 0, "turc": [575, 620, 640], "as": "burgher", "vine": 2,
           "free": ["000000", "oooooo", "000000", "hhhhhh"]}]
+# The upper storeys of the two inns, which are rooms of parts.json: c = the shell they belong to, lift = how far the bake's
+# gable stands before the wall.
+INNS = [{"c": c, "p": p, "yaw": 0.0, "y": y, "a": [16.0, 21.0, 3, 7], "b": None, "j": 0.0, "t": [0, 0], "roof": ["gable", 2.94],
+         "bal": [[-3.6, 7.05, 3.2, 1.5], [3.6, 7.05, 3.2, 1.5]], "tim": 1, "as": "frame_plaster", "lift": 0.27}
+        for c, p, y in (("shell_15", [-2119.0, -515.0], 32.06), ("shell_20", [-1266.0, 459.0], 52.06))]
 
 
 def quads(rows):
@@ -122,6 +127,35 @@ def reach(p, d, box, far):
         if lo > hi:
             return far
     return lo
+
+
+def space(a, b, c, yaw, jet, floor, boxes):
+    """Open metres in front of each face, storey by storey (other solids; its own boxes are behind the ray)."""
+    cx, cz = c
+    close = boxes[np.hypot(boxes[:, 0] - cx, boxes[:, 3] - cz) < 26 + np.hypot(boxes[:, 4], boxes[:, 5])]
+    close = close[(np.hypot(close[:, 0] - cx, close[:, 3] - cz) > 0.7) | (abs(close[:, 4] - a[0] / 2) > 0.4)]
+    free = []
+    for f in range(4):
+        fy = yaw + f * math.pi / 2
+        n = (math.sin(fy), math.cos(fy))
+        along = (n[1], -n[0])
+        col = []
+        for st in range(1 + a[2] + (b[2] if b else 0)):
+            block = b if st > a[2] and b else a
+            lean = jet if block is b else 0.0
+            half = (block[1] if f % 2 == 0 else block[0]) / 2
+            base = (cx + math.sin(yaw) * lean, cz + math.cos(yaw) * lean)
+            y = floor + (1.8 if st == 0 else FLOOR + (st - 0.5) * FH)
+            for t in (-0.36, 0.0, 0.36):
+                best = 12.0
+                w = (block[0] if f % 2 == 0 else block[1]) * t
+                p = (base[0] + n[0] * (half + 0.12) + along[0] * w, base[1] + n[1] * (half + 0.12) + along[1] * w)
+                for bx_ in close:
+                    if bx_[1] < y < bx_[2]:
+                        best = min(best, reach(p, n, bx_, best))
+                col.append("0123456789abcdefghijklmno"[int(best * 2)])
+        free.append("".join(col))
+    return free
 
 
 def main():
@@ -240,35 +274,17 @@ def main():
             on = (abs(on - 1.05) < 0.03) & (paint[:, 1] > top - 3) & (paint[:, 1] < top + 3)
             if on.any():
                 rec["turc"] = [int(v) for v in np.round(np.quantile(hue[on][:, :3], 0.7, axis=0) * 1000)]
-        # open metres in front of each face, storey by storey (other solids; its own boxes are behind the ray)
-        close = boxes[np.hypot(boxes[:, 0] - h.c[0], boxes[:, 3] - h.c[1]) < 26 + np.hypot(boxes[:, 4], boxes[:, 5])]
-        bx, bz = h.local(close[:, 0], close[:, 3])
-        close = close[(np.hypot(bx, bz) > 0.7) | (abs(close[:, 4] - a[0] / 2) > 0.4)]
-        free = []
-        for f in range(4):
-            fy = yaw + f * math.pi / 2
-            n = (math.sin(fy), math.cos(fy))
-            along = (n[1], -n[0])
-            col = []
-            for st in range(1 + a[2] + (b[2] if h.up is not h.low else 0)):
-                block = b if st > a[2] and h.up is not h.low else a
-                lean = h.jet if block is b else 0.0
-                half = (block[1] if f % 2 == 0 else block[0]) / 2
-                base = (h.c[0] + math.sin(yaw) * lean, h.c[1] + math.cos(yaw) * lean)
-                y = h.y + (1.8 if st == 0 else FLOOR + (st - 0.5) * FH)
-                for t in (-0.36, 0.0, 0.36):
-                    best = 12.0
-                    w = (block[0] if f % 2 == 0 else block[1]) * t
-                    p = (base[0] + n[0] * (half + 0.12) + along[0] * w, base[1] + n[1] * (half + 0.12) + along[1] * w)
-                    for bx_ in close:
-                        if bx_[1] < y < bx_[2]:
-                            best = min(best, reach(p, n, bx_, best))
-                    col.append("0123456789abcdefghijklmno"[int(best * 2)])
-            free.append("".join(col))
-        rec["free"] = free
+        rec["free"] = space(a, b if h.up is not h.low else None, h.c, yaw, h.jet, h.y, boxes)
         out.append(rec)
     out += EXTRA
-    doc = {"note": "written by tools/world/city_houses.py", "chunks": {k: r["hash"] for k, r in rows.items()}}
+    chunks = {k: r["hash"] for k, r in rows.items()}
+    more = np.array([b[:7] for k in ("4_11", "5_11", "5_12") if (glb.WORLD / "colliders" / (k + ".json")).exists()
+                     for b in json.loads((glb.WORLD / "colliders" / (k + ".json")).read_text())["boxes"]])
+    for r in INNS:
+        chunks[r["c"]] = next(s["tris"] for s in glb.shells() if s["id"] == r["c"])
+        free = space(r["a"], None, r["p"], 0.0, 0.0, r["y"], np.concatenate([boxes, more]))
+        out.append({**r, "free": ["000" + v[3:] for v in free]})        # the ground floor is the room's own
+    doc = {"note": "written by tools/world/city_houses.py", "chunks": chunks}
     text = json.dumps(doc)[:-1] + ',\n"houses": [\n' + ",\n".join(json.dumps(r, separators=(",", ":")) for r in out) + "\n]}\n"
     OUT.write_text(text)
     count = collections.Counter(r["roof"][0] for r in out)

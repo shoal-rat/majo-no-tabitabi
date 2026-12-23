@@ -90,6 +90,51 @@ the road in front of the gate. Its checkpoint stays on the original route.
    during placement. One coloured mesh draws over the existing tiles and
    under the exploration veil and labels, including on the fallback map.
 
+## City fronts
+
+The bake's 539 houses in the City of Magic shared four painted window grids. `facades.gd` hides those walls and gives
+every house a front of its own, chosen by its number and stable from run to run: ten recipes (burgher, palazzo, brick,
+tower, painted, slate, lodge and three timber frames) of a lower and an upper wall, windows floor by floor (ten kinds, a
+loggia and an arcade), shutters, bands, a blind bay with a niche, a sundial, wall ties or a walled-up window, murals and
+climbing plants on the free sides. Pigments come in four families that drift through the quarters, and neighbours
+differ. A front is one instanced quad per free wall; `render/facade.gdshader` finds reveal, pane and a small room behind
+it along the view ray and lets hoods, sills and shutters throw their shadow along the sun. Rooms light up one by one
+after dusk by the journey clock. The upper storeys of the two inns, which are rooms of `parts.json`, take the same way.
+
+- `data/city_houses.json` (`tools/world/city_houses.py`): the houses read back from the bake, with the open space in
+  front of each storey so that nobody has a window onto a neighbour's wall.
+- `data/city_parts.json` (`tools/world/city_parts.py`): 2,700 places for what hangs, stands and grows on them: balcony
+  sets (garden, linen, parlour, herbs, a witch's corner), awnings, washing and flags across the lanes, trade signs,
+  posters, casks, crates, tubs, rain pipes, and along the roofline chimneys, dormers, vanes, finials, arbours, glass
+  lofts, turrets, masts and a telescope. Every place is tested by rays and boxes against the bake: a wall behind it,
+  floor under it, nothing in it, clear of doors, shop windows and everybody's spot in the stories.
+- `house_kit.gd` holds the shapes, `house_parts.gd` joins them on a worker thread into a few still meshes a chunk:
+  roofline, lived-in things, window trim, fine parts (leaves, slats, handles) and a shadow mesh with a tenth of the
+  triangles. Each layer has its own range by tier (`REACH`); low keeps the roofline only. Crates, casks, tubs, wood
+  piles, benches, chimneys, dormers, lofts and turrets are solid and not climbable.
+- `street.gd`, `shopfront.gd`, `window_trim.gd` and `place_detail.gd` keep the street floor: shops, doors, lamps, carts.
+
+**Shade from further off** (`far_shade.gd`, `data/far_shade.*`, `tools/world/far_shade.py`): a tile or a baluster draws its
+own shadow only within 30 m of the camera at high (14, 20, 48 on low, med, ultra). Beyond that a sub-mesh of the bake
+hands over to its large faces and to one solid per roof, sunk 13 cm so that it never shades its own tiles.
+
+After a new world bake run `city_houses.py`, `wall_frames.py`, `city_parts.py`, `village_parts.py` and `far_shade.py` in
+that order. Each file keeps the hash of the chunk it was made from; a chunk that has changed falls back to the bake.
+
+## Villages and farms
+
+`tools/world/village_parts.py` places wood piles, benches, flower beds, casks, crates, tubs, ivy and climbing roses by the
+houses of the home town and the crown country, the footing of field stones and the dress of the forest cottage, and
+the crown country's gate: arms and a raised grille in the arch, cloth and fires on the towers. Same rows and same tests
+as the City's. Round every house outside the City the grass gives way to trodden earth (`yard_ground.gd`, distances
+from `data/wall_frames.json`).
+
+Real places behind both: Prague's Lesser Town and the lanes of Graz (tall fronts, each its own lime wash, house signs),
+Naples' Spanish Quarter (washing and life on balconies over a dim street), Bologna (arcades under painted beams),
+Kampen and Lübeck (crow-stepped brick), Český Krumlov (painted ashlar and sundials), Rothenburg ob der Tauber
+(timbered inns), Carcassonne (the crown country's gate), Hallstatt and the Bregenzerwald (benches, wood piles under
+the eave, roses up the south wall).
+
 ## Residents
 
 `systems/life/neighbours.gd` reuses the city and hometown animation pools

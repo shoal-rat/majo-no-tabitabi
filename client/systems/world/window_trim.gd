@@ -5,6 +5,7 @@ const INDEX := "res://data/window_trim.json"
 var shops := preload("res://systems/world/shopfront.gd").new()
 var street := preload("res://systems/world/street.gd").new()
 var fronts := preload("res://systems/world/facades.gd").new()
+var shade := preload("res://systems/world/far_shade.gd").new()
 # Outer gardens behind the nine buildings. The existing tree and hedge
 # buffers provide the same foliage tint, wind, seasons and distant models.
 const GARDEN := {
@@ -94,11 +95,28 @@ static func frame(a: Array) -> Transform3D:
 	return Transform3D(rot, Vector3(a[0], a[1], a[2]))
 
 
+## Each frame, and with all on arrival: fit out what the last chunks brought.
+func prepare(all := false) -> void:
+	shops.prepare(all)
+	fronts.parts.prepare(all)
+	if G.camera:
+		shade.follow(G.camera.global_position)
+
+
+## The outside of a room she can walk into (parts.json, category shell).
+func shell(n: Node3D, row: Dictionary, relief: Material) -> void:
+	street.shell(n, str(row.id), relief)
+	for c in n.get_children():
+		if c is Node3D and c.name == row.id:
+			fronts.attach(c, {"key": row.id, "centre": [row.transform[9], row.transform[11]], "hash": row.tris}, relief)
+
+
 func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = null) -> void:
 	var local := n.get_node_or_null("chunk_" + str(chunk.get("key", ""))) as Node3D
 	if not local or not factory.is_valid():
 		return
-	fronts.attach(local, chunk)
+	fronts.attach(local, chunk, relief)
+	shade.attach(local, chunk)
 	var row: Dictionary = _rows.get(chunk.get("key", ""), {})
 	if row.is_empty() or row.hash != chunk.get("hash"):
 		return
