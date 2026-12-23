@@ -19,6 +19,7 @@ const GARDEN := {
 		[2248,33.5,1.24], [2249,32.6,1.51], [2197,72.3,1.35], [2198.4,73.85,1.47],
 		[2199.8,74.55,1.18], [2217.3,80.7,1.46], [2207.6,18.2,1.4]]
 }
+const HAND := 190.0         # metres from the middle of a chunk (128 to its edge) within which its houses are close
 var _rows: Dictionary = {}
 var _patterns := {}
 var _mesh: ArrayMesh
@@ -102,18 +103,31 @@ func set_hour(h: float) -> void:
 	rooms.set_hour(h)
 
 
-## Each frame: the next thing the last chunks still get, and what the workers finished. all: everything now, on arrival.
+## Each frame: the next thing the last chunks still get, and what the workers finished. A chunk that comes up round the
+## camera (after a teleport) gets everything at once, like all of them on arrival: nobody shall see houses being dressed.
 func prepare(all := false) -> void:
-	while not _steps.is_empty():
-		var step: Array = _steps.front()
-		if not is_instance_valid(step[0]) or step[1].call(all):
-			_steps.pop_front()
-		if not all:
-			break
+	if not _steps.is_empty():
+		var left: Array[Array] = []
+		var one := true
+		for step in _steps:
+			if not is_instance_valid(step[0]):
+				continue
+			var now := all or _at_hand(step[0])
+			if not now and not one or not step[1].call(now):
+				left.append(step)
+			one = one and now
+		_steps = left
 	shops.prepare(all)
 	fronts.parts.prepare(all)
 	if G.camera:
 		afar.follow(G.camera.global_position, all)
+
+
+func _at_hand(node: Node3D) -> bool:
+	if not G.camera or not node.is_inside_tree():
+		return false
+	var way: Vector3 = (node.global_position - G.camera.global_position).abs()
+	return maxf(way.x, way.z) < HAND
 
 
 ## How many things the chunks in the world still wait for.

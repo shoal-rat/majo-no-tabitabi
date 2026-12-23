@@ -137,8 +137,8 @@ two inns, which are rooms of `parts.json`, take the same way.
 - **Streaming**: a chunk of houses is fitted out one thing a frame, in the order one notices them. `window_trim.gd` keeps
   the queue (`prepare`): fronts, far body, rooms behind the panes, shop windows, doors, joinery, book carts, gardens, the
   street. The fronts of a City chunk are laid house by house for 2.5 ms a frame (`facades.gd` `SPELL`), the modelled parts
-  are joined on a worker thread. Behind a curtain (`prepare(true)`) everything is done at once; `pending()` counts what is
-  still to come.
+  are joined on a worker thread. Behind a curtain (`prepare(true)`) everything is done at once, and so is a chunk that
+  comes up within 60 m of the camera (after a teleport); `pending()` counts what is still to come.
 
 **A town from further off** (`far_town.gd`, `data/far_town.*`, `tools/world/far_town.py`): a tile or a baluster draws its
 own shadow only within 30 m of the camera at high (14, 20, 48 on low, med, ultra). Beyond that a sub-mesh of the bake
