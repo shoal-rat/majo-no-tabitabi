@@ -56,6 +56,26 @@ const ROWS := [
 	{"lane": "f", "id": "good_night", "story": ["flowers", "woods"], "hour": 21.0, "plan": {"how": {"first": "wrong"}, "pick": {"good_night_read": "oil", "good_night_back": "same"}}, "end": "same"},
 	{"lane": "f", "id": "yesterday_fish", "hour": 8.0, "plan": {"pick": {"yesterday_fish_offer": ["what", "yes"], "yesterday_fish_word": "come"}}, "end": "come", "suite": true},
 	{"lane": "f", "id": "yesterday_fish", "hour": 12.0, "plan": {"how": {"line": "clumsy"}, "pick": {"yesterday_fish_word": "keep"}}, "end": "keep"},
+	{"lane": "g", "id": "crossroad_soup", "hour": 9.0, "plan": {"how": {"forage": "wrong"}, "pick": {"crossroad_soup_offer": ["why", "yes"], "crossroad_soup_fork": "leave"}}, "end": "leave", "suite": true},
+	{"lane": "g", "id": "crossroad_soup", "hour": 14.0, "plan": {"how": {"cook": "boil"}, "pick": {"crossroad_soup_fork": "stay", "last": true}}, "end": "stay"},
+	{"lane": "g", "id": "unseen_dog", "hour": 10.0, "plan": {"pick": {"unseen_dog_offer": ["hurt", "yes"], "unseen_dog_home": "seen"}}, "end": "seen", "suite": true},
+	{"lane": "g", "id": "unseen_dog", "hour": 15.0, "plan": {"pick": {"unseen_dog_home": "bell"}}, "end": "bell"},
+	{"lane": "h", "id": "tide_choir", "hour": 14.0, "story": ["flowers", "woods"], "plan": {"how": {"first": "deaf"}, "pick": {"tide_choir_offer": ["five", "yes"], "tide_choir_told": "first"}}, "end": "first", "suite": true},
+	{"lane": "h", "id": "tide_choir", "hour": 10.0, "story": ["flowers", "woods"], "plan": {"pick": {"tide_choir_told": "near"}}, "end": "near"},
+	{"lane": "h", "id": "borrowed_sun", "hour": 10.0, "story": ["flowers", "woods"], "plan": {"how": {"yard": "bench"}}, "end": "bench", "suite": true},
+	{"lane": "h", "id": "borrowed_sun", "hour": 12.0, "story": ["flowers", "woods"], "plan": {"how": {"yard": "window"}}, "end": "window"},
+	{"lane": "j", "id": "job_trays", "hour": 9.0, "story": ["flowers", "woods"], "plan": {"today": "near"}, "end": "done", "suite": true},
+	{"lane": "j", "id": "job_trays", "hour": 9.0, "story": ["flowers", "woods"], "plan": {"today": "low", "how": {"low": "rough"}}, "end": "done"},
+	{"lane": "j", "id": "job_trays", "hour": 9.0, "story": ["flowers", "woods"], "plan": {"today": "high"}, "end": "done"},
+	{"lane": "j", "id": "job_roofs", "hour": 9.0, "story": ["flowers", "woods"], "plan": {"today": "round"}, "end": "first", "suite": true},
+	{"lane": "j", "id": "job_roofs", "hour": 9.0, "story": ["flowers", "woods"], "plan": {"today": "canyon"}, "end": "first"},
+	{"lane": "j", "id": "job_roofs", "hour": 9.0, "story": ["flowers", "woods"], "plan": {"today": "bell", "how": {"bell": "slow"}}, "end": "second"},
+	{"lane": "j", "id": "job_geckos", "hour": 9.0, "plan": {"today": "noon", "how": {"noon": "rush"}}, "end": "done", "suite": true},
+	{"lane": "j", "id": "job_geckos", "hour": 9.0, "plan": {"today": "wall"}, "end": "done"},
+	{"lane": "j", "id": "job_geckos", "hour": 20.5, "plan": {"today": "dark"}, "end": "done"},
+	{"lane": "j", "id": "job_lunch", "hour": 9.0, "plan": {"today": "caps"}, "end": "done", "suite": true},
+	{"lane": "j", "id": "job_lunch", "hour": 9.0, "plan": {"today": "bells"}, "end": "done"},
+	{"lane": "j", "id": "job_lunch", "hour": 9.0, "plan": {"today": "coals"}, "end": "done"},
 ]
 
 
@@ -88,7 +108,7 @@ static func run(t, lane: String) -> void:
 		var got: Dictionary = await H.play(row.id, row.plan)
 		var what := "%s %s" % [row.id, JSON.stringify(row.plan)]
 		t.ok(got.end == row.end if row.end != "" else B.is_done(row.id), "%s ends in %s (%s, %s)" % [what, row.end, got.end, got.nodes])
-		t.ok(got.minutes >= 2.0 and got.minutes < 15.0, "%s: %.1f minutes" % [what, got.minutes])
+		t.ok(got.minutes >= (1.0 if B.quests[row.id].has("job") else 2.0) and got.minutes < 15.0, "%s: %.1f minutes" % [what, got.minutes])
 		t.ok(B.runs.is_empty() and not B.bstate().list[row.id].has("made"), "%s: it is over" % what)
 		await H.R.until(func(): return not B.marks.held and B._queue.is_empty() and not B.talking, 20.0)
 		g.sys("save").state["byways"] = {}

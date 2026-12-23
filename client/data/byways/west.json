@@ -355,5 +355,102 @@
 				"unlock": []
 			}
 		}
+	},
+	{
+		"id": "unseen_dog",
+		"giver": "bw_ludwig",
+		"rumour_r": 90,
+		"offer": { "when": { "done": "apprentice", "hour": [6, 20] }, "start": "fetch" },
+		"nodes": {
+			"fetch": { "music": "flowers", "all": [{ "k": "fetch", "mark": "wheres_meadow", "n": 3 }], "next": [{ "to": "run" }] },
+			"run": {
+				"enter": [{ "say": { "dlg": "unseen_dog_run", "npc": "bw_ludwig" } }],
+				"music": "wood",
+				"all": [
+					{
+						"k": "follow",
+						"prop": "ghost",
+						"path": [
+							{ "p": [-1530.0, -742.0] },
+							{ "p": [-1538.0, -748.0] },
+							{ "p": [-1543.0, -757.0] },
+							{ "p": [-1537.5, -766.0] },
+							{ "p": [-1545.0, -773.0] },
+							{ "p": [-1553.5, -779.0] },
+							{ "p": [-1558.5, -786.5] }
+						],
+						"v": 5.2,
+						"up": 0.0,
+						"wait": 17,
+						"says": [[0.3, "byways.unseen_dog.way.a"], [0.66, "byways.unseen_dog.way.b"]]
+					}
+				],
+				"next": [{ "to": "wet" }]
+			},
+			"wet": {
+				"all": [
+					{
+						"k": "cast",
+						"spell": ["water", "rain"],
+						"at": { "p": [-1558.5, -786.5] },
+						"r": 3.4,
+						"n": 1,
+						"prop": "dog_puddle",
+						"rain": true,
+						"sfx": "splash",
+						"burst": "splash"
+					}
+				],
+				"next": [{ "to": "seen" }]
+			},
+			"seen": {
+				"all": [
+					{
+						"k": "scene",
+						"at": { "p": [-1558.5, -786.5] },
+						"r": 26,
+						"shots": [
+							{
+								"eye": { "from": { "p": [-1558.5, -786.5] }, "x": 2.3, "z": 2.0, "y": 1.15 },
+								"to": { "from": { "p": [-1558.5, -786.5] }, "x": 1.7, "z": 1.1, "y": 0.85 },
+								"look": { "from": { "p": [-1558.5, -786.5] }, "x": 0, "z": 0, "y": 0.42 },
+								"s": 6.0,
+								"dur": 1.2
+							}
+						],
+						"things": [{ "fn": "ghost", "arg": "wet", "at": { "p": [-1558.5, -786.5] }, "face": 0.75 }, { "fn": "dog_puddle", "at": { "p": [-1558.5, -786.5] } }],
+						"cues": [{ "t": 1.2, "toast": "byways.unseen_dog.got.wet" }, { "t": 1.0, "sfx": "rain_start", "p": { "p": [-1558.5, -786.5] }, "vol": 0.5 }]
+					}
+				],
+				"next": [{ "to": "home" }]
+			},
+			"home": { "all": [{ "k": "talk", "npc": "bw_ludwig", "dlg": "unseen_dog_home", "var": "way" }], "next": [{ "if": "way==bell", "to": "bell" }, { "to": "bath" }] },
+			"bath": {
+				"music": "home",
+				"all": [{ "k": "combo", "ids": ["steam", "steamcloud", "warmfog"], "at": { "p": [-1520.4, -733.6] }, "r": 5.0 }],
+				"next": [{ "to": "end:seen" }]
+			},
+			"bell": {
+				"music": "home",
+				"all": [{ "k": "put", "prop": "dog_bell", "prompt": "bell", "sfx": "bell_small", "lift": 0.5, "r": 2.6, "spots": [{ "p": [-1520.4, -733.6] }] }],
+				"next": [{ "to": "end:bell" }]
+			}
+		},
+		"ends": {
+			"seen": {
+				"reward": { "dust": 50 },
+				"effects": [
+					{ "burst": { "id": "steam", "p": [-1520.4, -733.6] } },
+					{ "world": { "id": "wheres_home", "v": "seen" } },
+					{ "say": { "dlg": "unseen_dog_seen", "npc": "bw_ludwig" } }
+				],
+				"unlock": []
+			},
+			"bell": {
+				"reward": { "dust": 50 },
+				"effects": [{ "world": { "id": "wheres_home", "v": "bell" } }, { "say": { "dlg": "unseen_dog_belled", "npc": "bw_ludwig" } }],
+				"unlock": []
+			}
+		}
 	}
 ]

@@ -425,5 +425,76 @@
 			"figure": { "reward": { "dust": 55, "items": { "paint_nuts": 2 } }, "effects": [{ "world": { "id": "oak_gallery", "v": "figure" } }] },
 			"plain": { "reward": { "dust": 55, "items": { "paint_nuts": 2 } }, "effects": [{ "world": { "id": "oak_gallery", "v": "plain" } }] }
 		}
+	},
+	{
+		"id": "crossroad_soup",
+		"giver": "bw_tobias",
+		"rumour_r": 90,
+		"offer": { "when": { "done": "apprentice", "hour": [6, 20] }, "start": "forage" },
+		"nodes": {
+			"forage": {
+				"music": "flowers",
+				"all": [
+					{
+						"k": "forage",
+						"beds": [
+							{ "at": { "p": [893.4, 687.6] }, "fn": "bed_cap", "by": "water", "got": "byways.crossroad_soup.got.cap", "r": 22 },
+							{ "at": { "p": [942.6, 640.4] }, "fn": "bed_onion", "by": "wind", "got": "byways.crossroad_soup.got.onion", "r": 22 },
+							{ "at": { "p": [905.2, 629.4] }, "fn": "bed_root", "by": "fire", "got": "byways.crossroad_soup.got.root", "r": 22 }
+						]
+					}
+				],
+				"next": [{ "to": "gift" }]
+			},
+			"gift": {
+				"music": "home",
+				"all": [
+					{
+						"k": "trade",
+						"at": { "p": [921.0, 665.0] },
+						"lift": 0.9,
+						"r": 3.2,
+						"prompt": "soup",
+						"dlg": "crossroad_soup_gift",
+						"kinds": ["food"],
+						"var": "gift",
+						"put": "byways.crossroad_soup.put",
+						"pocket": "byways.crossroad_soup.putPocket"
+					}
+				],
+				"next": [{ "to": "cook" }]
+			},
+			"cook": {
+				"all": [
+					{
+						"k": "cook",
+						"mark": "old_pot",
+						"stand": { "p": [921.35, 666.72] },
+						"eye": { "p": [923.55, 667.75], "y": 2.05 },
+						"look": { "p": [920.75, 664.9], "y": 1.0 },
+						"over": "byways.crossroad_soup.over",
+						"steps": [
+							{ "fn": "food_cap", "say": "byways.crossroad_soup.step.cap", "lo": 0.22, "hi": 0.48, "secs": 5.0 },
+							{ "fn": "food_onion", "say": "byways.crossroad_soup.step.onion", "lo": 0.6, "hi": 0.84, "secs": 5.5 },
+							{ "fn": "food_root", "say": "byways.crossroad_soup.step.root", "lo": 0.0, "hi": 0.2, "secs": 4.0 }
+						]
+					}
+				],
+				"next": [{ "to": "fork" }]
+			},
+			"fork": {
+				"music": "home",
+				"all": [{ "k": "talk", "npc": "bw_tobias", "dlg": "crossroad_soup_fork", "var": "way" }],
+				"next": [{ "if": "way==leave", "to": "end:leave" }, { "to": "end:stay" }]
+			}
+		},
+		"ends": {
+			"leave": {
+				"reward": { "dust": 50, "items": { "crossroad_bowl": 2 } },
+				"effects": [{ "world": { "id": "crossroad_fire", "v": "leave" } }, { "say": { "dlg": "crossroad_soup_next", "npc": "bw_hanne" } }],
+				"unlock": []
+			},
+			"stay": { "reward": { "dust": 50, "items": { "crossroad_bowl": 2 } }, "effects": [{ "world": { "id": "crossroad_fire", "v": "stay" } }], "unlock": [] }
+		}
 	}
 ]

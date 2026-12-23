@@ -1,6 +1,6 @@
 extends RefCounted
 ## lens — a close look at something: the camera glides to it while she steps aside and stands there. on() returns false when
-## a talk or a shot already has the camera; asked() is true once she wants to go (a step, a jump, and the key unless it has
+## a talk or a shot already has the camera; along() moves it on; asked() is true once she wants to go (a step, a jump, and the key unless it has
 ## something else to do there).
 
 static var _open := false
@@ -21,6 +21,15 @@ static func on(eye: Vector3, look: Vector3, stand: Vector3, dur := 0.8) -> bool:
 	if cam:
 		cam.cinematic(eye, look, dur)
 	return true
+
+
+## The open lens goes along with something that moves.
+static func along(eye: Vector3, look: Vector3) -> void:
+	var cam = G.sys("camera")
+	var c = cam.get("_cine") if cam and _open else null
+	if c is Dictionary and c.has("to_pos"):
+		c.to_pos = eye
+		c.to_look = look
 
 
 static func asked(dt: float, key := true) -> bool:

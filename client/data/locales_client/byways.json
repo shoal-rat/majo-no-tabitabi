@@ -6384,5 +6384,1557 @@
    "who": "narrator",
    "text": "「你那根发带捞着了，缠在一条鱼上。鱼不肯给。」"
   }
- ]
+ ],
+ "byways.name.bw_tobias": "托比亚斯",
+ "byways.name.bw_hanne": "汉娜",
+ "byways.crossroad_soup.title": "岔路口的汤",
+ "byways.crossroad_soup.place": "南边荒野的旧岔路口",
+ "byways.crossroad_soup.desc": "一锅煮了六十一年的汤，谁路过谁放一样。两个冬天没人路过，汤里只剩萝卜了。",
+ "byways.crossroad_soup.said": "放一样，喝一碗，添根柴。桌上刻着呢。",
+ "byways.crossroad_soup.said.gift": "得是你自己的东西，采来的不算。",
+ "byways.crossroad_soup.rumour": "南边荒野的旧岔路口，有一锅汤，从来没有熄过火",
+ "byways.crossroad_soup.table": "放一样，喝一碗。走之前添一根柴。",
+ "byways.crossroad_soup.table2": "火灭了也不要紧，后来的人再点。",
+ "byways.crossroad_soup.n.forage": "在岔路口四周找三样能下锅的东西",
+ "byways.crossroad_soup.hint.forage": "伞菇浇过水才肯出来，铃葱要风吹了才吭声，炭薯埋在土里，烘热了它自己会拱。",
+ "byways.crossroad_soup.n.gift": "往锅里放一样你自己的东西",
+ "byways.crossroad_soup.n.cook": "照着火候，把汤煮好",
+ "byways.crossroad_soup.hint.cook": "按住是扇火，松开火就小下去。圆点停在两道线中间，锅里的东西才熟。",
+ "byways.crossroad_soup.n.fork": "跟托比亚斯喝一碗",
+ "byways.crossroad_soup.got.cap": "土一湿，地底下顶出一圈小伞来。下雨才撑伞，倒是很讲道理。",
+ "byways.crossroad_soup.got.onion": "风一过，满地的草都弯了腰，只有它叮叮当当地响。",
+ "byways.crossroad_soup.got.root": "地皮裂开一道缝，一只炭薯探出头来，烫的，像刚睡醒。",
+ "byways.crossroad_soup.step.cap": "伞菇先下。小火，它胆子小。",
+ "byways.crossroad_soup.step.onion": "铃葱下锅。火大一点，让它响。",
+ "byways.crossroad_soup.step.root": "炭薯最后。别碰火了，它自己会熟。",
+ "byways.crossroad_soup.over": "汤噗出来了。锅边滋啦一声。",
+ "byways.crossroad_soup.put": "你把{item}放了进去。汤想了想，收下了。",
+ "byways.crossroad_soup.putPocket": "你在口袋底下摸到半块饼干。放进去了。汤没有计较。",
+ "byways.crossroad_soup.end.leave": "他走的时候放了一根萝卜，喝了一碗，添了一根柴。",
+ "byways.crossroad_soup.end.stay": "火可以灭了。它没有灭。",
+ "byways.crossroad_soup.keep.leave": "岔路口的锅边，换了一位「只是路过」的人。每天可以去喝一碗，味道天天不一样。",
+ "byways.crossroad_soup.keep.stay": "托比亚斯还在岔路口。每天可以去喝一碗，味道天天不一样。",
+ "byways.ui.trade": "「放{item}」",
+ "byways.ui.pocket": "「看看口袋里还有什么」",
+ "byways.prompt.forage": "摘下来",
+ "byways.prompt.soup": "往锅里放一样东西",
+ "byways.prompt.cook": "守着锅",
+ "byways.prompt.bowl": "喝一碗，添根柴",
+ "gameplay.item.crossroad_bowl.name": "岔路口的汤",
+ "gameplay.item.crossroad_bowl.desc": "装在借来的罐子里带走的一碗。里头有什么，每天都不一样，有一样你怎么也认不出来。",
+ "byways.dlg.crossroad_soup_offer": [
+  {
+   "who": "narrator",
+   "text": "两条旧路在这里碰了一下头，又各走各的。路口架着一口大铁锅，一张长桌，八只碗，一个人。"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "坐。碗是干净的，洗了两年了。"
+  },
+  {
+   "who": "elaina",
+   "text": "您是店主？"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "我是路过的。"
+  },
+  {
+   "who": "narrator",
+   "text": "桌面上刻着一行字，刀口都磨圆了：放一样，喝一碗。走之前添一根柴。"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "十一年前我路过，放了一根萝卜，喝了一碗，添了柴。然后我想，等下一个人来了，我再走。"
+  },
+  {
+   "who": "elaina",
+   "text": "下一个人呢？"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "来过一些。都说赶路。"
+  },
+  {
+   "who": "narrator",
+   "text": "他给你盛了一碗。汤很热，很清，里面有一块萝卜。你又捞了一勺，还是萝卜。"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "新路修好以后，两个冬天没人来了。锅不能空，我就放萝卜。现在这汤里全是我。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我去找点别的来」"
+    },
+    {
+     "goto": "why",
+     "text": "「您为什么不走？」"
+    },
+    {
+     "goto": "no",
+     "text": "「谢谢，我赶路」"
+    }
+   ]
+  },
+  {
+   "who": "bw_tobias",
+   "text": "我一走，火就灭了。六十一年没灭过，轮到我这儿灭，不像话。",
+   "label": "why",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我去找点别的来」"
+    },
+    {
+     "goto": "no",
+     "text": "「我也赶路」"
+    }
+   ]
+  },
+  {
+   "who": "bw_tobias",
+   "text": "荒地里什么都有，就是都怕生。伞菇浇过水才肯出来，铃葱要风吹了才吭声，炭薯埋在土里，烘热了它自己会拱。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "都这么说。柴在那边。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.crossroad_soup_soon": [
+  {
+   "who": "bw_tobias",
+   "text": "天黑了别去荒地里找东西，找着的多半是坑。坐，喝汤。明天再说。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_on": [
+  {
+   "who": "bw_tobias",
+   "text": "不急。急的人都走新路了。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_on_gift": [
+  {
+   "who": "bw_tobias",
+   "text": "还差你自己的一样。规矩在桌上刻着。"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "有人放过一封信，那天的汤有点苦。喝完了，倒也没有剩。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_on_cook": [
+  {
+   "who": "bw_tobias",
+   "text": "火要小的时候小，大的时候大。最后别管它。我用了十一年才学会最后这一条。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_aside": [
+  {
+   "who": "bw_tobias",
+   "text": "锅还热着。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「接着找」"
+    },
+    {
+     "goto": "no",
+     "text": "「我再歇歇」"
+    }
+   ]
+  },
+  {
+   "who": "bw_tobias",
+   "text": "荒地没走，它们也没走。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "歇着好。我歇了十一年。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.crossroad_soup_later": [
+  {
+   "who": "bw_tobias",
+   "text": "你赶路吧。锅在这儿，我也在这儿。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_gift": [
+  {
+   "who": "narrator",
+   "text": "锅里的汤轻轻地滚着。三样东西在锅边排好了队，都看着你。"
+  },
+  {
+   "who": "elaina",
+   "text": "（还差我自己的一样。）"
+  },
+  {
+   "who": "narrator",
+   "text": "你打开包，翻了翻。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_fork": [
+  {
+   "who": "narrator",
+   "text": "汤换了颜色，稠了。香味顺着两条旧路，往四个方向走。"
+  },
+  {
+   "who": "narrator",
+   "text": "托比亚斯喝了一口，放下碗，过了一会儿，又端起来。"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "没有萝卜味了。"
+  },
+  {
+   "who": "elaina",
+   "text": "有一点。"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "有一点好。"
+  },
+  {
+   "who": "narrator",
+   "text": "新路那头，有个小小的人影停住了，往这边看。"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "……我当年是去喝喜酒的，我妹妹的。走到这儿，闻见汤了。"
+  },
+  {
+   "who": "elaina",
+   "text": "十一年前的喜酒？"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "孩子该会数数了。",
+   "choices": [
+    {
+     "goto": "leave",
+     "text": "「您走吧，我替您等下一个人」"
+    },
+    {
+     "goto": "stay",
+     "text": "「那就把规矩改一改」"
+    }
+   ]
+  },
+  {
+   "who": "bw_tobias",
+   "text": "你是赶路的。",
+   "do": "result:leave",
+   "label": "leave"
+  },
+  {
+   "who": "elaina",
+   "text": "我不赶，我在喝汤。"
+  },
+  {
+   "who": "narrator",
+   "text": "他站起来，又坐下，又站起来。最后他把长勺子交给你，用两只手。",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "他想了很久，在「走之前添一根柴」底下又刻了一行：火灭了也不要紧，后来的人再点。",
+   "do": "result:stay",
+   "label": "stay"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "六十一年，没人想过写这一句。"
+  },
+  {
+   "who": "elaina",
+   "text": "这下您可以走了。"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "可以走了。"
+  },
+  {
+   "who": "narrator",
+   "text": "他看着锅。"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "……再坐一会儿。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_next": [
+  {
+   "who": "narrator",
+   "text": "人影走近了，是个背着大包的女人，鼻子一直在闻。"
+  },
+  {
+   "who": "bw_hanne",
+   "text": "这汤……我路过，就问一句，卖不卖？"
+  },
+  {
+   "who": "elaina",
+   "text": "不卖。放一样，喝一碗，走之前添一根柴。"
+  },
+  {
+   "who": "narrator",
+   "text": "她放了一把盐，喝了一碗，又喝了一碗。然后她把包卸了下来。"
+  },
+  {
+   "who": "bw_hanne",
+   "text": "我就坐一会儿。等下一个人来了，我就走。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_after_leave": [
+  {
+   "who": "bw_hanne",
+   "text": "坐，碗是干净的。我不是店主，我路过。"
+  },
+  {
+   "who": "elaina",
+   "text": "您路过多久了？"
+  },
+  {
+   "who": "bw_hanne",
+   "text": "才几天。等下一个人来了我就走。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_after_leave2": [
+  {
+   "who": "bw_hanne",
+   "text": "昨天来了一个人，放了一块糖，说赶路。"
+  },
+  {
+   "who": "bw_hanne",
+   "text": "我也赶路的。你说怪不怪，坐在这儿，路就不急了。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_after_stay": [
+  {
+   "who": "bw_tobias",
+   "text": "昨晚下雨，火真的灭了。"
+  },
+  {
+   "who": "elaina",
+   "text": "然后呢？"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "早上又着着。我起晚了，没看见是谁点的。"
+  }
+ ],
+ "byways.dlg.crossroad_soup_after_stay2": [
+  {
+   "who": "bw_tobias",
+   "text": "我去了一趟妹妹家，补喝了三天喜酒。"
+  },
+  {
+   "who": "elaina",
+   "text": "又回来了？"
+  },
+  {
+   "who": "bw_tobias",
+   "text": "路过。"
+  }
+ ],
+ "byways.dlg.mail_tobias": [
+  {
+   "who": "narrator",
+   "text": "信封上沾着一点汤。"
+  },
+  {
+   "who": "narrator",
+   "text": "「我到了。喜酒早喝完了，妹妹说给我留了一碗，十一年的，让我别问还能不能喝。」",
+   "if": "bwdone:crossroad_soup.leave"
+  },
+  {
+   "who": "narrator",
+   "text": "「外甥女问我这些年去哪儿了。我说在看一锅汤。她问好喝吗。我说，前面十年一般。」",
+   "if": "bwdone:crossroad_soup.leave"
+  },
+  {
+   "who": "narrator",
+   "text": "「今天桌边坐满了，八个人，八只碗，我只好站着。站着喝，味道一样。」",
+   "if": "bwdone:crossroad_soup.stay"
+  },
+  {
+   "who": "narrator",
+   "text": "「你放的那一样，还有人在问是什么。我没说。」"
+  }
+ ],
+ "byways.name.bw_constance": "康斯坦丝",
+ "byways.name.bw_ferryman": "对岸的人",
+ "byways.tide_choir.title": "慢一拍",
+ "byways.tide_choir.place": "南海岸的河口",
+ "byways.tide_choir.desc": "六只海豹，一位退休的指挥，一个从来不鼓掌的听众。第六只海豹，总是慢一拍。",
+ "byways.tide_choir.said": "看我的手，别看我的脸。",
+ "byways.tide_choir.said.ear": "我的腿下不了水。你替我去听听。",
+ "byways.tide_choir.rumour": "南海岸的河口，有人在教海豹唱歌，每天太阳落山唱一遍",
+ "byways.tide_choir.n.first": "站到岸边的石头上，替她打一遍拍子",
+ "byways.tide_choir.hint.first": "圆点走到那道竖线上再按。稳一点，别抢。",
+ "byways.tide_choir.n.why": "跟康斯坦丝说说第六只",
+ "byways.tide_choir.n.ear": "到最远那块石头旁边，站着听一会儿",
+ "byways.tide_choir.hint.ear": "就在第六只海豹旁边。别动，听前面五只的声音走到这里要多久。",
+ "byways.tide_choir.n.told": "把你听到的告诉康斯坦丝",
+ "byways.tide_choir.n.fish": "从岸上的桶里挑一条鲱鱼",
+ "byways.tide_choir.n.lure": "把鲱鱼放在近处那块空石头上",
+ "byways.tide_choir.n.dusk": "太阳落山，演出开始：站到石头上去",
+ "byways.tide_choir.wait.dusk": "演出在太阳落山的时候。还有{left}个小时",
+ "byways.tide_choir.hint.dusk": "圆点走到竖线上再按。唱不齐也没关系，从头再来一遍。",
+ "byways.tide_choir.n.clap": "别走，再听一会儿",
+ "byways.tide_choir.heard": "从这里听，岸边那五只唱出来，要过一会儿才到。正好一拍。",
+ "byways.tide_choir.again": "她敲了敲谱架：从头再来。",
+ "byways.tide_choir.stayed": "你站着没动。过了一拍，对岸的掌声来了。",
+ "byways.tide_choir.end.first": "最远的那一只起头，别人等它。",
+ "byways.tide_choir.end.near": "六只坐在一起，六声落在一起。",
+ "byways.tide_choir.keep.first": "每天太阳落山，河口有一场合唱，最远的那只先开口。听完再走，对岸会鼓掌。",
+ "byways.tide_choir.keep.near": "每天太阳落山，河口有一场合唱，六只挨在一起唱。听完再走，对岸会鼓掌。",
+ "byways.prompt.baton": "替她打拍子",
+ "byways.prompt.herring": "挑一条大的",
+ "byways.prompt.lure": "放在这块石头上",
+ "byways.prompt.concert": "听到最后",
+ "byways.dlg.tide_choir_offer": [
+  {
+   "who": "narrator",
+   "text": "河口的浅水里露着几块石头，每块石头上趴着一只海豹。岸边站着一位老太太，背挺得很直，手里拿着半根指挥棒。"
+  },
+  {
+   "who": "bw_constance",
+   "text": "三，四——"
+  },
+  {
+   "who": "narrator",
+   "text": "五只海豹一齐仰起头，唱了一声。停了停，第六只也唱了一声。"
+  },
+  {
+   "who": "bw_constance",
+   "text": "停。"
+  },
+  {
+   "who": "narrator",
+   "text": "五只停了。第六只又唱了一声，才停。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……它看起来非常认真。）"
+  },
+  {
+   "who": "bw_constance",
+   "text": "我在首都指挥了三十九年，退休那天把棒子折了。后来发现，折了的更顺手。"
+  },
+  {
+   "who": "bw_constance",
+   "text": "现在我就这六位。天赋都好，就是最后那位，慢一拍。慢了八年。"
+  },
+  {
+   "who": "elaina",
+   "text": "今天有演出？"
+  },
+  {
+   "who": "bw_constance",
+   "text": "每天都有，太阳落山。对岸有一位听众，听了八年，从来不鼓掌。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我能帮什么？」"
+    },
+    {
+     "goto": "five",
+     "text": "「也许换五只唱？」"
+    },
+    {
+     "goto": "no",
+     "text": "「祝演出顺利」"
+    }
+   ]
+  },
+  {
+   "who": "bw_constance",
+   "text": "这是六声部的曲子。你去跟作曲的说。作曲的是我。",
+   "label": "five",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「那我能帮什么？」"
+    },
+    {
+     "goto": "no",
+     "text": "「……祝演出顺利」"
+    }
+   ]
+  },
+  {
+   "who": "bw_constance",
+   "text": "你来打拍子。我要腾出两只耳朵，专门听它。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_constance",
+   "text": "会顺利的。慢一拍地顺利。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.tide_choir_soon": [
+  {
+   "who": "bw_constance",
+   "text": "天黑了，他们睡觉。嗓子是要养的。"
+  }
+ ],
+ "byways.dlg.tide_choir_on": [
+  {
+   "who": "bw_constance",
+   "text": "看我的手，别看我的脸。我的脸对谁都这样。"
+  }
+ ],
+ "byways.dlg.tide_choir_on_ear": [
+  {
+   "who": "bw_constance",
+   "text": "最远的那块。它听见有人来，会假装在看海。"
+  }
+ ],
+ "byways.dlg.tide_choir_on_dusk": [
+  {
+   "who": "narrator",
+   "text": "她拿一块布，把半根指挥棒擦了又擦。",
+   "if": "!bw:due>=1"
+  },
+  {
+   "who": "bw_constance",
+   "text": "太阳落山才开始。早到的听众，不算听众。",
+   "if": "!bw:due>=1",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "「坐下来等」"
+    },
+    {
+     "goto": "walk",
+     "text": "「我去走走」"
+    }
+   ]
+  },
+  {
+   "who": "bw_constance",
+   "text": "坐直。",
+   "goto": "end",
+   "do": "result:rest",
+   "label": "sit"
+  },
+  {
+   "who": "bw_constance",
+   "text": "别走远。它会紧张。",
+   "goto": "end",
+   "label": "walk"
+  },
+  {
+   "who": "bw_constance",
+   "text": "上去吧。他们都看着你呢，除了它，它在看海。"
+  }
+ ],
+ "byways.dlg.tide_choir_aside": [
+  {
+   "who": "bw_constance",
+   "text": "你走的那天，它找了你一晚上。慢一拍地找。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「接着来」"
+    },
+    {
+     "goto": "no",
+     "text": "「下回」"
+    }
+   ]
+  },
+  {
+   "who": "bw_constance",
+   "text": "从头。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_constance",
+   "text": "下回也是这首。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.tide_choir_later": [
+  {
+   "who": "bw_constance",
+   "text": "潮水不等人。海豹倒是等的。"
+  }
+ ],
+ "byways.dlg.tide_choir_why": [
+  {
+   "who": "bw_constance",
+   "text": "听见了？五只都在拍子上。它慢一拍，不多，不少，就一拍。"
+  },
+  {
+   "who": "elaina",
+   "text": "每次都刚好一拍？"
+  },
+  {
+   "who": "bw_constance",
+   "text": "每次。慢的人我见得多了，没见过慢得这么准的。"
+  },
+  {
+   "who": "elaina",
+   "text": "（慢得这么准……就不是慢了吧。）"
+  },
+  {
+   "who": "bw_constance",
+   "text": "你到它旁边去听听。我的腿下不了水。"
+  }
+ ],
+ "byways.dlg.tide_choir_told": [
+  {
+   "who": "elaina",
+   "text": "它没有慢。"
+  },
+  {
+   "who": "bw_constance",
+   "text": "我有耳朵。"
+  },
+  {
+   "who": "elaina",
+   "text": "它那块石头最远。你们的声音走到它那儿，就晚了。它一听见就唱，等唱回来，正好一拍。"
+  },
+  {
+   "who": "narrator",
+   "text": "老太太看着最远的那块石头，看了很久。"
+  },
+  {
+   "who": "bw_constance",
+   "text": "三十九年，我让多少人坐到最后一排去。"
+  },
+  {
+   "who": "bw_constance",
+   "text": "……说他们慢。",
+   "choices": [
+    {
+     "goto": "first",
+     "text": "「让它先唱，别人等它」"
+    },
+    {
+     "goto": "near",
+     "text": "「请它坐近一点」"
+    }
+   ]
+  },
+  {
+   "who": "bw_constance",
+   "text": "让最远的起头。",
+   "do": "result:first",
+   "label": "first"
+  },
+  {
+   "who": "bw_constance",
+   "text": "那得改谱子。……改。铅笔在你脚边。对，那不是树枝。",
+   "goto": "end"
+  },
+  {
+   "who": "bw_constance",
+   "text": "它在那块石头上趴了八年。你去请，看它给不给面子。",
+   "do": "result:near",
+   "label": "near"
+  },
+  {
+   "who": "bw_constance",
+   "text": "岸上的桶里有鲱鱼，挑一条大的。面子就是这么大。"
+  }
+ ],
+ "byways.dlg.tide_choir_fish": [
+  {
+   "who": "narrator",
+   "text": "桶里有鲱鱼。最大的那条好像知道轮到自己了，躺得很端正。"
+  }
+ ],
+ "byways.dlg.tide_choir_end": [
+  {
+   "who": "narrator",
+   "text": "最后一声落进水里。她照老习惯，转身就收谱子。"
+  },
+  {
+   "who": "elaina",
+   "text": "等一下。"
+  },
+  {
+   "who": "narrator",
+   "text": "你们站着没动。过了一拍，对岸传过来一声鼓掌。然后是第二声，第三声，很响，很慢。"
+  },
+  {
+   "who": "bw_constance",
+   "text": "……"
+  },
+  {
+   "who": "bw_constance",
+   "text": "他坐得也远。"
+  },
+  {
+   "who": "elaina",
+   "text": "八年了，您每次唱完就走？"
+  },
+  {
+   "who": "bw_constance",
+   "text": "演完就走，这是规矩。"
+  },
+  {
+   "who": "narrator",
+   "text": "她朝对岸鞠了一躬，弯得很低，过了很久才直起来。"
+  }
+ ],
+ "byways.dlg.tide_choir_after_first": [
+  {
+   "who": "bw_constance",
+   "text": "现在由它起头。它紧张，提前一个钟头就在清嗓子。"
+  }
+ ],
+ "byways.dlg.tide_choir_after_first2": [
+  {
+   "who": "bw_constance",
+   "text": "对岸那位昨天划船过来了，坐在第一排。"
+  },
+  {
+   "who": "elaina",
+   "text": "掌声准了？"
+  },
+  {
+   "who": "bw_constance",
+   "text": "还是慢一拍。……这一位，是真的慢。"
+  }
+ ],
+ "byways.dlg.tide_choir_after_near": [
+  {
+   "who": "bw_constance",
+   "text": "坐近了，唱得一点不差。就是老回头看那块石头。"
+  }
+ ],
+ "byways.dlg.tide_choir_after_near2": [
+  {
+   "who": "bw_constance",
+   "text": "晚上它还是回那块石头上睡。白天来上班。"
+  },
+  {
+   "who": "bw_constance",
+   "text": "谱子上我给它空了一拍。空着，就是给它留的。"
+  }
+ ],
+ "byways.dlg.mail_far_bank": [
+  {
+   "who": "narrator",
+   "text": "信纸上粘着两片鱼鳞。"
+  },
+  {
+   "who": "narrator",
+   "text": "「我住对岸。那位女士八年来唱完就走，我还以为她不爱听掌声。」"
+  },
+  {
+   "who": "narrator",
+   "text": "「现在她等我鼓完。我就鼓得长了一点，手有点疼。」"
+  },
+  {
+   "who": "narrator",
+   "text": "「最远的那只唱得最好。请不要告诉其他五只。」",
+   "if": "bwdone:tide_choir.first"
+  },
+  {
+   "who": "narrator",
+   "text": "「新坐过来的那只唱得最好。请不要告诉其他五只。」",
+   "if": "bwdone:tide_choir.near"
+  }
+ ],
+ "byways.name.bw_ludwig": "路德维希",
+ "byways.unseen_dog.title": "在哪",
+ "byways.unseen_dog.place": "西北边的空草甸",
+ "byways.unseen_dog.desc": "一只喝了隐身药水的狗，六年了。它的主人天天喊它「在哪」，它就叫在哪了。",
+ "byways.unseen_dog.said": "你扔，它捡。它捡了六年，没有一回是空着嘴回来的。",
+ "byways.unseen_dog.said.run": "它听见「洗澡」两个字了。跟着脚印走，别跟丢。",
+ "byways.unseen_dog.rumour": "西北边的草甸上，有一串脚印自己在走路",
+ "byways.unseen_dog.sign": "小心狗。\n看不见的。",
+ "byways.unseen_dog.n.fetch": "扔棍子给在哪，三回",
+ "byways.unseen_dog.hint.fetch": "朝哪边看就往哪边扔。棍子会自己飘回来，等它落到你脚边。",
+ "byways.unseen_dog.n.run": "跟着新踩出来的脚印走",
+ "byways.unseen_dog.hint.run": "脚印一个一个往前冒。停下来的时候，它是在等你。",
+ "byways.unseen_dog.way.a": "左后脚的那个印子，总比别的浅一点。",
+ "byways.unseen_dog.way.b": "脚印绕过一块石头，又绕回来，在同一个地方踩了好几遍。它累了。",
+ "byways.unseen_dog.n.wet": "脚印停在水洼边上：浇一点水，看看它在不在",
+ "byways.unseen_dog.hint.wet": "水或者雨。雨落在它身上，就看得见它了。",
+ "byways.unseen_dog.n.seen": "雨水里坐着一只狗",
+ "byways.unseen_dog.n.home": "把看见的告诉路德维希",
+ "byways.unseen_dog.n.bath": "给它洗个热水澡：先浇水，再点火",
+ "byways.unseen_dog.hint.bath": "先浇一地水，再往水上点火。热气一起来，它就跑不掉了。",
+ "byways.unseen_dog.n.bell": "把铃铛系到它脖子上",
+ "byways.unseen_dog.hint.bell": "它就坐在屋子前面，看脚印停在哪里。",
+ "byways.unseen_dog.got.wet": "雨水顺着一只狗的样子往下淌：两只耳朵，一条尾巴，一条不敢着地的后腿。",
+ "byways.unseen_dog.end.seen": "他六年没有见过它。它天天都看着他。",
+ "byways.unseen_dog.end.bell": "叮。它一直就在旁边。",
+ "byways.unseen_dog.keep.seen": "到了草甸上，在哪会慢慢地跟着你走。每天可以扔一回棍子，它总能捡回点别的来。",
+ "byways.unseen_dog.keep.bell": "到了草甸上，会有一串脚印和一只铃铛跟着你走。每天可以扔一回棍子，它总能捡回点别的来。",
+ "byways.unseen_dog.find.glove": "在哪把棍子放下，又放下一只手套。大概是昨天谁丢的。",
+ "byways.unseen_dog.find.coin": "在哪捡回来的不是棍子，是一枚沾着口水的铜板。",
+ "byways.unseen_dog.find.bone": "在哪把它最好的一根骨头放在你脚边。你收下了，它很高兴，又叼走了。",
+ "byways.unseen_dog.find.berry": "在哪叼回来一枝带果子的树枝，一颗都没有咬。",
+ "byways.prompt.throw_stick": "扔棍子",
+ "byways.prompt.bell": "系上铃铛",
+ "byways.prompt.stick": "跟在哪玩一会儿",
+ "byways.dlg.unseen_dog_offer": [
+  {
+   "who": "bw_ludwig",
+   "text": "在哪！在哪！"
+  },
+  {
+   "who": "elaina",
+   "text": "您找什么？"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "找狗。它叫在哪。"
+  },
+  {
+   "who": "narrator",
+   "text": "……"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "原来叫阿黄。六年前它喝了我一碗隐身药水，我晾在门口的，它以为是汤。后来我天天满地喊「在哪、在哪」，它就只认这个名字了。"
+  },
+  {
+   "who": "narrator",
+   "text": "你脚边的草矮下去一块。一串脚印绕着你转了两圈，停住。有什么凉凉湿湿的东西，碰了碰你的手。"
+  },
+  {
+   "who": "elaina",
+   "text": "……！"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "它喜欢你。也可能是喜欢你口袋里的东西。"
+  },
+  {
+   "who": "elaina",
+   "text": "没有解药？"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "热水一洗就掉，就是六年没捉住过。看不见的狗，你捉一个试试。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "也没什么。它一岁大，皮得很，随它去。就是这几天夜里老听见它在门口转圈，转半天才肯躺下。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我陪它玩玩」"
+    },
+    {
+     "goto": "hurt",
+     "text": "「转圈是哪里疼吧？」"
+    },
+    {
+     "goto": "no",
+     "text": "「我赶路」"
+    }
+   ]
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "我也这么想。可我摸不着它，它一听我叹气就跑。",
+   "label": "hurt",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我陪它玩玩」"
+    },
+    {
+     "goto": "no",
+     "text": "「那您再听听」"
+    }
+   ]
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "棍子在这儿。先混熟，别提「洗澡」。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "路上要是有东西舔你，是它。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.unseen_dog_soon": [
+  {
+   "who": "bw_ludwig",
+   "text": "夜里就别扔棍子了。两个都看不见，不公平。"
+  }
+ ],
+ "byways.dlg.unseen_dog_on": [
+  {
+   "who": "bw_ludwig",
+   "text": "它往哪边去了？……你看，你也开始喊它名字了。"
+  }
+ ],
+ "byways.dlg.unseen_dog_aside": [
+  {
+   "who": "bw_ludwig",
+   "text": "棍子它给你留着，不让我碰。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「来，接着玩」"
+    },
+    {
+     "goto": "no",
+     "text": "「改天」"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "一串脚印从屋后头飞快地跑过来。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "它坐下了。我听见的。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.unseen_dog_later": [
+  {
+   "who": "bw_ludwig",
+   "text": "它送你到路口，坐了好一会儿才回来。"
+  }
+ ],
+ "byways.dlg.unseen_dog_run": [
+  {
+   "who": "narrator",
+   "text": "第三回，棍子落在你脚边，有人喘着气，很高兴。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "好狗。毛都打结了吧，该洗澡——"
+  },
+  {
+   "who": "narrator",
+   "text": "草地上静了一下。"
+  },
+  {
+   "who": "elaina",
+   "text": "……您说出来了。"
+  },
+  {
+   "who": "narrator",
+   "text": "一串脚印头也不回地跑了。"
+  }
+ ],
+ "byways.dlg.unseen_dog_home": [
+  {
+   "who": "elaina",
+   "text": "在水洼那边找到了。它左边那条后腿不敢着地。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "一岁的狗，腿怎么会——"
+  },
+  {
+   "who": "narrator",
+   "text": "他停住了，掰着手指头数了数。数完一只手，又数了一个。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "……七岁了。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "我老觉得它还是一岁。我最后看见它那天，它就是一岁。"
+  },
+  {
+   "who": "narrator",
+   "text": "一串脚印慢慢地走回来，在他脚边转了三圈，趴下了。",
+   "choices": [
+    {
+     "goto": "seen",
+     "text": "「给它洗干净，看看它现在的样子」"
+    },
+    {
+     "goto": "bell",
+     "text": "「系个铃铛吧，腿疼的时候听得见」"
+    }
+   ]
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "你来洗。它信你。……我去拿毛巾。",
+   "goto": "end",
+   "do": "result:seen",
+   "label": "seen"
+  },
+  {
+   "who": "narrator",
+   "text": "他从抽屉里翻出一只小铜铃，擦了擦，擦得很亮。",
+   "do": "result:bell",
+   "label": "bell"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "原来给它做的。做好那天，它就看不见了。"
+  }
+ ],
+ "byways.dlg.unseen_dog_seen": [
+  {
+   "who": "narrator",
+   "text": "热气散了。草地上坐着一只湿淋淋的黄狗，胡子全白了。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "……"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "你老了。"
+  },
+  {
+   "who": "narrator",
+   "text": "它摇了摇尾巴。"
+  },
+  {
+   "who": "elaina",
+   "text": "它好像一点也不吃惊。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "它有什么好吃惊的，它看了我六年。"
+  },
+  {
+   "who": "narrator",
+   "text": "他把毛巾裹在它的左后腿上，包了一层，又包了一层。"
+  }
+ ],
+ "byways.dlg.unseen_dog_belled": [
+  {
+   "who": "narrator",
+   "text": "叮。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "在这儿。"
+  },
+  {
+   "who": "narrator",
+   "text": "他伸出手去，在空气里摸到两只耳朵，摸到背，一直摸到左边那条后腿。他把手焐在那儿，没有动。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "夜里我给你焐着。一岁的狗，也有腿疼的。"
+  },
+  {
+   "who": "narrator",
+   "text": "叮。"
+  }
+ ],
+ "byways.dlg.unseen_dog_after_seen": [
+  {
+   "who": "bw_ludwig",
+   "text": "我以为看见了，就不用喊它了。"
+  },
+  {
+   "who": "narrator",
+   "text": "他清了清嗓子。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "在哪！"
+  },
+  {
+   "who": "narrator",
+   "text": "黄狗就在他脚边，抬起头来。"
+  }
+ ],
+ "byways.dlg.unseen_dog_after_seen2": [
+  {
+   "who": "bw_ludwig",
+   "text": "它现在跑不快了，正好，我也跑不快了。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "药水我倒了。碗留着，它喝水用惯了。"
+  }
+ ],
+ "byways.dlg.unseen_dog_after_bell": [
+  {
+   "who": "bw_ludwig",
+   "text": "夜里不转圈了。叮一声，躺下，叮，睡着了。"
+  },
+  {
+   "who": "elaina",
+   "text": "睡着了还会叮？"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "做梦追兔子。"
+  }
+ ],
+ "byways.dlg.unseen_dog_after_bell2": [
+  {
+   "who": "bw_ludwig",
+   "text": "有人问我，不想看看它长什么样吗。"
+  },
+  {
+   "who": "bw_ludwig",
+   "text": "我知道它什么样。耳朵一只立着，一只趴着。摸出来的。"
+  }
+ ],
+ "byways.dlg.mail_ludwig": [
+  {
+   "who": "narrator",
+   "text": "信封的一角被牙咬过。"
+  },
+  {
+   "who": "narrator",
+   "text": "「在哪的腿好多了，昨天追了一只蝴蝶。蝴蝶吓坏了，它没见过这么老的狗。」",
+   "if": "bwdone:unseen_dog.seen"
+  },
+  {
+   "who": "narrator",
+   "text": "「在哪的腿好多了，昨天追了一只蝴蝶。蝴蝶什么也没看见，只听见叮叮叮叮。」",
+   "if": "bwdone:unseen_dog.bell"
+  },
+  {
+   "who": "narrator",
+   "text": "「信是它送去邮筒的。要是缺了一个角，就是它高兴了。」"
+  }
+ ],
+ "byways.name.bw_greta": "格蕾塔",
+ "byways.name.milo": "米洛",
+ "byways.borrowed_sun.title": "借来的太阳",
+ "byways.borrowed_sun.place": "东边巨岩北脚的小村",
+ "byways.borrowed_sun.desc": "巨岩的北脚住着三户人家，一年里太阳来一次，待一顿饭的工夫。岩顶上有一面装好了、从来没人够得着去转的镜子。",
+ "byways.borrowed_sun.said": "老头子算了一辈子，都算好了。就差一个会飞的。",
+ "byways.borrowed_sun.rumour": "东边巨岩的北脚有个晒不到太阳的小村，衣服三天都晾不干",
+ "byways.borrowed_sun.sign": "太阳：六月二十一日，中午。\n请勿迟到。",
+ "byways.borrowed_sun.n.top": "飞到岩顶上，转动大镜子，把光照到院子里的小镜子上",
+ "byways.borrowed_sun.hint.top": "光点跟着你的方向键走。镜子很沉，会多滑出去一截，提前收手。",
+ "byways.borrowed_sun.wait.top": "太阳要升高一点才够得着镜子。还有{left}个小时",
+ "byways.borrowed_sun.n.yard": "下到院子里，转动小镜子：光该落在哪里？",
+ "byways.borrowed_sun.hint.yard": "一个是院子中间的长椅，一个是米洛的窗户。光停在哪里，就是哪里。",
+ "byways.borrowed_sun.wait.yard": "等太阳回到岩顶上来。还有{left}个小时",
+ "byways.borrowed_sun.n.fell": "回院子里去，看看格蕾塔",
+ "byways.borrowed_sun.n.bench": "晾着的床单亮了，过去看看",
+ "byways.borrowed_sun.n.window": "米洛的窗户亮了，过去看看",
+ "byways.borrowed_sun.up": "光从五百米高的地方掉下来，落在小镜子上，叮地一下。",
+ "byways.borrowed_sun.end.bench": "一块桌子那么大的太阳，三户人家轮着坐。",
+ "byways.borrowed_sun.end.window": "每天中午，一扇窗户里有太阳，也有影子。",
+ "byways.borrowed_sun.keep.bench": "天晴的日子，每天中午院子里有一块太阳，长椅周围开了花。坐一坐，格蕾塔会塞给你一把苹果干。",
+ "byways.borrowed_sun.keep.window": "天晴的日子，每天中午米洛的窗户里有太阳，他在窗帘上演影子戏。格蕾塔会塞给你一把苹果干。",
+ "byways.prompt.mirror": "转动镜子",
+ "byways.prompt.sunny": "拿一把苹果干",
+ "gameplay.item.sun_apple.name": "晒过太阳的苹果干",
+ "gameplay.item.sun_apple.desc": "这块地方晒出来的第一批。格蕾塔说，甜不甜另说，它是干的。",
+ "byways.dlg.borrowed_sun_offer": [
+  {
+   "who": "narrator",
+   "text": "巨岩像一堵没有尽头的墙，把整个南边都挡住了。墙脚下三间矮屋，一条晾衣绳，衣服还在滴水。"
+  },
+  {
+   "who": "bw_greta",
+   "text": "别看了，三天前洗的。"
+  },
+  {
+   "who": "elaina",
+   "text": "这里晒不到太阳？"
+  },
+  {
+   "who": "bw_greta",
+   "text": "晒得到。六月二十一，中午，一顿饭的工夫。去年下雨。"
+  },
+  {
+   "who": "bw_greta",
+   "text": "老头子不服气，算了一辈子，扛了两面镜子回来。小的在院子里，大的吊到岩顶上去了，费了三年。"
+  },
+  {
+   "who": "elaina",
+   "text": "然后呢？"
+  },
+  {
+   "who": "bw_greta",
+   "text": "然后发现没人上得去转它。他说等会飞的人路过。等到前年秋天，他不等了。"
+  },
+  {
+   "who": "narrator",
+   "text": "屋门开着一条缝。有人在里面小声说话。"
+  },
+  {
+   "who": "milo",
+   "text": "奶奶，她脚底下也拴着一个黑的人吗？"
+  },
+  {
+   "who": "bw_greta",
+   "text": "我孙子，米洛，六岁。灯底下的影子他认得，灯一吹就没了。白天拴在脚上、走到哪儿跟到哪儿的，他听过路的人说起，吓得不敢出门。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我会飞」"
+    },
+    {
+     "goto": "no",
+     "text": "「太阳会有的」"
+    }
+   ]
+  },
+  {
+   "who": "bw_greta",
+   "text": "岩顶上，朝我们这边的沿上，有个架子。……你慢点飞，它不差这一天。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_greta",
+   "text": "六月二十一。带伞。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.borrowed_sun_soon": [
+  {
+   "who": "bw_greta",
+   "text": "太阳这会儿够不着岩顶上的镜子。天晴的日子，上午九点到下午三点。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_on": [
+  {
+   "who": "bw_greta",
+   "text": "岩顶，朝北的沿上。老头子给镜子盖了块油布，说别让它等老了。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_on_yard": [
+  {
+   "who": "bw_greta",
+   "text": "就这么大一块光，老头子算过，一张桌子。放哪儿，他没算。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_aside": [
+  {
+   "who": "bw_greta",
+   "text": "镜子还在上头。它比谁都有耐心。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我再去一趟」"
+    },
+    {
+     "goto": "no",
+     "text": "「等个晴天」"
+    }
+   ]
+  },
+  {
+   "who": "bw_greta",
+   "text": "米洛，把门开大一点，看人家飞。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_greta",
+   "text": "我们等惯了。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.borrowed_sun_later": [
+  {
+   "who": "bw_greta",
+   "text": "衣服干了。第五天。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_fell": [
+  {
+   "who": "bw_greta",
+   "text": "……"
+  },
+  {
+   "who": "bw_greta",
+   "text": "他算得还真准。"
+  },
+  {
+   "who": "narrator",
+   "text": "她伸出手，把手指放进那束光里，又缩回来，看了看，像看看有没有烫着。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_bench": [
+  {
+   "who": "narrator",
+   "text": "长椅上有了一块光，一张桌子那么大。灰尘在里面慢慢地走。"
+  },
+  {
+   "who": "narrator",
+   "text": "晾着的床单也亮了。床单后头站着一个小人，黑黑的，头发翘着一撮。"
+  },
+  {
+   "who": "milo",
+   "text": "……他也出来了。"
+  },
+  {
+   "who": "elaina",
+   "text": "那是你。"
+  },
+  {
+   "who": "milo",
+   "text": "过路的人说，影子是躺着的。"
+  },
+  {
+   "who": "elaina",
+   "text": "没有床单的地方，他就躺着。他不挑。"
+  },
+  {
+   "who": "milo",
+   "text": "他拴在我脚上，疼不疼？"
+  },
+  {
+   "who": "elaina",
+   "text": "你跳一下试试。"
+  },
+  {
+   "who": "narrator",
+   "text": "小人离开了地面，又落下来，脚跟脚正好碰在一起。"
+  },
+  {
+   "who": "milo",
+   "text": "……他等我的。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_window": [
+  {
+   "who": "narrator",
+   "text": "光从窗户进去，落在对面的墙上，方方正正的一块。"
+  },
+  {
+   "who": "narrator",
+   "text": "过了一会儿，墙上多了一个小人，头发翘着一撮，一动不动。"
+  },
+  {
+   "who": "milo",
+   "text": "奶奶，他进来了。"
+  },
+  {
+   "who": "elaina",
+   "text": "你抬一下手。"
+  },
+  {
+   "who": "narrator",
+   "text": "小人抬起一只手，又抬起另一只手。"
+  },
+  {
+   "who": "milo",
+   "text": "……他学我。"
+  },
+  {
+   "who": "elaina",
+   "text": "他只会这个。你要是做一只鸟，他也会。"
+  },
+  {
+   "who": "narrator",
+   "text": "两只小手凑到一起，动了动。墙上飞起来一只鸟，翅膀有点歪。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_after_bench": [
+  {
+   "who": "bw_greta",
+   "text": "一家坐一刻钟，排队。米洛排两回，说另一回是替他影子排的。"
+  },
+  {
+   "who": "bw_greta",
+   "text": "你绕到床单后头去看，他就跑到另一头去。人还不敢见，影子先敢了。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_after_bench2": [
+  {
+   "who": "bw_greta",
+   "text": "椅子边上冒出来几朵花。这儿从来没开过花，谁也不认识是什么。"
+  },
+  {
+   "who": "bw_greta",
+   "text": "我说是老头子种的。他从前老往那儿倒洗脚水。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_after_window": [
+  {
+   "who": "bw_greta",
+   "text": "今天中午演的是狗咬兔子。昨天是兔子咬狗。"
+  },
+  {
+   "who": "elaina",
+   "text": "哪一出好看？"
+  },
+  {
+   "who": "bw_greta",
+   "text": "他说兔子那出票卖得好。"
+  }
+ ],
+ "byways.dlg.borrowed_sun_after_window2": [
+  {
+   "who": "bw_greta",
+   "text": "他敢出门了。说外面那个影子大，屋里那个小，两个都得有人陪。"
+  }
+ ],
+ "byways.dlg.mail_greta": [
+  {
+   "who": "narrator",
+   "text": "信纸是干的，干得发脆。"
+  },
+  {
+   "who": "narrator",
+   "text": "「衣服半天就干了。洗得太勤，洗破了两件。」"
+  },
+  {
+   "who": "narrator",
+   "text": "「米洛给影子起了名字，也叫米洛。吃饭要摆两副碗筷，影子那副他替着吃。」"
+  },
+  {
+   "who": "narrator",
+   "text": "「老头子的本子我翻了，最后一页写着：放哪儿，问会飞的那位。」"
+  }
+ ],
+ "byways.name.board_inn": "旅店门口的招贴",
+ "byways.name.board_home": "面包房旁边的招贴",
+ "byways.board_inn.today": "木牌上钉着今天的纸条。撕下哪张，哪张就归你。",
+ "byways.board_inn.none": "牌子空了，只剩几颗图钉。明早天一亮，又会贴上新的。",
+ "byways.board_inn.met": "旅店门口的木牌上贴着招人的纸条，每天清早换一回。",
+ "byways.board_home.today": "木牌一角印着半个面粉手印。今天的纸条还没人撕。",
+ "byways.board_home.none": "纸条都撕走了。手印还在。",
+ "byways.board_home.met": "面包房旁边的木牌上贴着招人的纸条，每天清早换一回。",
+ "byways.board.leave": "「先不撕」",
+ "byways.board.full": "今天的工钱已经领满了，这一趟算帮忙。帮忙有帮忙的好处，至少没人催。",
+ "byways.prompt.papers": "看看今天的纸条",
+ "byways.prompt.tray": "接过茶盘",
+ "byways.prompt.deliver": "把茶递进窗里",
+ "byways.prompt.gecko": "捉起来",
+ "byways.job_trays.title": "送茶",
+ "byways.job_trays.place": "魔法之都，旅店后厨到各家阳台",
+ "byways.job_trays.desc": "九只杯子，三个阳台，一根星线。旅店的茶送得比信还远。",
+ "byways.job_trays.said": "茶要热的。杯子要原来那几只。",
+ "byways.job_trays.paper.near": "「送茶，近处三家。送到一杯，算一杯。」",
+ "byways.job_trays.paper.low": "「送茶，西头三家。那边是风口，杯子要扶稳。」",
+ "byways.job_trays.paper.high": "「送茶，东边三家，有一家住得比塔还高。腿脚好的不用来，扫帚好的来。」",
+ "byways.job_trays.n.near": "从后厨接过茶盘，送到三家阳台上",
+ "byways.job_trays.n.low": "从后厨接过茶盘，送到西头三家阳台上",
+ "byways.job_trays.n.high": "从后厨接过茶盘，送到东边三家阳台上",
+ "byways.job_trays.hint.near": "拐弯慢一点，停的时候也慢一点。杯子记仇。",
+ "byways.job_trays.hint.low": "起风的时候别拐弯。杯子只听一边的话。",
+ "byways.job_trays.hint.high": "往上飞的时候慢一点，停的时候再慢一点。",
+ "byways.job_trays.window.1": "窗里的人接过杯子，闻了闻。「昨天那个，是走着来的。」",
+ "byways.job_trays.window.2": "「放窗台上就行，猫不喝茶。」猫看了你一眼，好像并不同意。",
+ "byways.job_trays.window.3": "一位老先生数了数杯子，又数了一遍，点点头。他没说数出来是几。",
+ "byways.job_trays.window.4": "「糖呢？」「没说要糖。」「那我现在说了。」窗子关上了。",
+ "byways.job_trays.window.5": "屋里三个人在吵架。茶递进去以后，吵得慢了一些。",
+ "byways.job_trays.window.6": "云从这家窗前过。她说茶送到这个高度，刚好不烫嘴。",
+ "byways.job_trays.window.7": "一只小手伸出来接。大人的手从后面绕过来，先接走了。",
+ "byways.job_trays.window.8": "「我订的是昨天的茶。」「这是明天的。」他想了想，收下了。",
+ "byways.job_trays.window.9": "窗台上已经排着六只旅店的杯子。「正要还呢。」她说。每家都这么说。",
+ "byways.job_trays.end.done": "九只杯子，送到了{kept}只。老板照数付钱，没有多说，也没有少说。",
+ "byways.job_trays.keep.done": "工钱{paid}颗星尘。明天的风会再大一点。",
+ "byways.job_roofs.title": "屋顶上的赛跑",
+ "byways.job_roofs.place": "魔法之都的屋顶",
+ "byways.job_roofs.desc": "屋顶上的孩子输了不服，赢了也不服。",
+ "byways.job_roofs.said": "谁先到算谁的。谁先眨眼不算。",
+ "byways.job_roofs.paper.round": "「比一场！绕屋顶一圈！」（字比纸还大，写到背面去了）",
+ "byways.job_roofs.paper.canyon": "「比一场！钻街缝，上钟楼！怕窄的别来！」",
+ "byways.job_roofs.paper.bell": "「比一场！从钟楼跳下来，一直冲到城门外！」",
+ "byways.job_roofs.n.round": "骑上扫帚，跟屋顶上的孩子绕城比一圈",
+ "byways.job_roofs.n.canyon": "骑上扫帚，跟屋顶上的孩子穿过街缝，比到钟楼顶上",
+ "byways.job_roofs.n.bell": "骑上扫帚，跟屋顶上的孩子从钟楼一路冲到城门外",
+ "byways.job_roofs.hint.round": "环要从当中穿过去。错过了就绕回来，不丢人。",
+ "byways.job_roofs.hint.canyon": "街缝里别往两边看，看下一个环。",
+ "byways.job_roofs.hint.bell": "往下冲的时候早一点拐弯。",
+ "byways.job_roofs.end.first": "你先到了。「刚才那阵风是帮你的。」那孩子说，「下回轮到它帮我。」",
+ "byways.job_roofs.end.second": "那孩子先到，坐在屋檐上晃着腿，等你问是怎么飞的。你没问。还是说了。",
+ "byways.job_roofs.keep.first": "工钱{paid}颗星尘，是从一只旧袜子里数出来的。下回那孩子会飞得更快。",
+ "byways.job_roofs.keep.second": "工钱照付，{paid}颗星尘。那孩子说，这叫参加费。",
+ "byways.job_geckos.title": "壁虎搬家",
+ "byways.job_geckos.place": "家乡，面包房四周",
+ "byways.job_geckos.desc": "面包房的墙整天是暖的，壁虎也知道。点火之前，得请它们挪一挪。",
+ "byways.job_geckos.said": "别吓着它们。它们吃苍蝇，我卖面包，我们是邻居。",
+ "byways.job_geckos.paper.noon": "「烤炉大修，请人把墙上的壁虎挪开。四只。手要轻。」",
+ "byways.job_geckos.paper.wall": "「昨天挪走的又回来了，还带来一只。五只。」",
+ "byways.job_geckos.paper.dark": "「剩下的四只白天不露面。夜里照一点光，蛾子来了，它们就来了。」",
+ "byways.job_geckos.n.noon": "慢慢走近，把墙上的壁虎捉起来",
+ "byways.job_geckos.n.wall": "慢慢走近，把墙上的壁虎捉起来",
+ "byways.job_geckos.n.dusk": "往墙上照一点光，把壁虎引出来，捉起来",
+ "byways.job_geckos.wait.dusk": "等天黑",
+ "byways.job_geckos.hint.noon": "别跑。走着去，它们当你是来串门的。",
+ "byways.job_geckos.hint.wall": "别跑。走着去，它们当你是来串门的。",
+ "byways.job_geckos.hint.dusk": "月光、火光都行，往墙上送一点。它出来以后，照样别跑。",
+ "byways.job_geckos.got.1": "第一只。它在你手心里一动不动，觉得自己是一片叶子。",
+ "byways.job_geckos.got.2": "第二只。尾巴还在，双方都松了一口气。",
+ "byways.job_geckos.got.3": "第三只舔了舔自己的眼睛，像在擦眼镜。",
+ "byways.job_geckos.got.4": "第四只早就在看你了。",
+ "byways.job_geckos.got.5": "第五只是自己爬上来的。",
+ "byways.job_geckos.end.done": "壁虎在院子那头的木箱里住了一晚，第二天又都回到了墙上。面包师说正好，明天也有活干了。",
+ "byways.job_geckos.keep.done": "工钱{paid}颗星尘，另加烤炉边上的一小块地方，随时可以来取暖。",
+ "byways.job_lunch.title": "伙计的午饭",
+ "byways.job_lunch.place": "家乡，面包房门口",
+ "byways.job_lunch.desc": "面包师只会做面包。伙计们想喝口汤。",
+ "byways.job_lunch.said": "他们吃了三年我的面包，没说过一句不好。昨天有人问，能不能来点能喝的。",
+ "byways.job_lunch.paper.caps": "「找人煮一锅汤。草地上有伞菇，土里有炭薯，剩下的你看着办。」",
+ "byways.job_lunch.paper.bells": "「找人煮一锅汤。要会响的那种葱，热闹一点。」",
+ "byways.job_lunch.paper.coals": "「找人煮一锅汤。昨天那锅太文静了。」",
+ "byways.job_lunch.n.caps": "在面包房附近找两样能下锅的东西",
+ "byways.job_lunch.n.bells": "在面包房附近找两样能下锅的东西",
+ "byways.job_lunch.n.coals": "在面包房附近找两样能下锅的东西",
+ "byways.job_lunch.n.capsPot": "往锅里放一样不该放的东西",
+ "byways.job_lunch.n.bellsPot": "往锅里放一样不该放的东西",
+ "byways.job_lunch.n.coalsPot": "往锅里放一样不该放的东西",
+ "byways.job_lunch.n.capsFire": "照着火候，把汤煮好",
+ "byways.job_lunch.n.bellsFire": "照着火候，把汤煮好",
+ "byways.job_lunch.n.coalsFire": "照着火候，把汤煮好",
+ "byways.job_lunch.hint.caps": "伞菇要浇水，铃葱要吹风，炭薯要烘热，它们才肯出来。",
+ "byways.job_lunch.hint.bells": "伞菇要浇水，铃葱要吹风，炭薯要烘热，它们才肯出来。",
+ "byways.job_lunch.hint.coals": "伞菇要浇水，铃葱要吹风，炭薯要烘热，它们才肯出来。",
+ "byways.job_lunch.hint.capsFire": "按住是扇火，松开火就小下去。圆点停在两道线中间，锅里的东西才熟。",
+ "byways.job_lunch.hint.bellsFire": "按住是扇火，松开火就小下去。圆点停在两道线中间，锅里的东西才熟。",
+ "byways.job_lunch.hint.coalsFire": "按住是扇火，松开火就小下去。圆点停在两道线中间，锅里的东西才熟。",
+ "byways.job_lunch.got.cap": "土湿了，顶出一圈小伞来。",
+ "byways.job_lunch.got.onion": "风还没到，它先响了。",
+ "byways.job_lunch.got.root": "地皮裂了一道缝，炭薯自己拱了出来。",
+ "byways.job_lunch.step.cap": "伞菇下锅，小火。",
+ "byways.job_lunch.step.onion": "铃葱下锅，大火，让它响。",
+ "byways.job_lunch.step.root": "炭薯下锅。火要旺，别心疼柴。",
+ "byways.job_lunch.step.low": "最后一样放进去，就别碰火了。",
+ "byways.job_lunch.over": "汤噗出来了。隔壁的狗坐了起来。",
+ "byways.job_lunch.put": "你把{item}放了进去。这锅汤从此有了自己的想法。",
+ "byways.job_lunch.putPocket": "口袋里只有一小撮面粉。也算。",
+ "byways.job_lunch.end.done": "伙计们喝完了，没说好喝，也没说不好喝，只问明天还有没有。",
+ "byways.job_lunch.keep.done": "工钱{paid}颗星尘。锅底给你留了一口。",
+ "byways.dlg.job_lunch_odd": [
+  {
+   "who": "narrator",
+   "text": "两样东西都进了锅。汤看上去很规矩，规矩得有点没意思。"
+  },
+  {
+   "who": "elaina",
+   "text": "（再放一样吧。最好是没人想得到的。）"
+  }
+ ],
+ "byways.rings.night": "{name}·逆着夜风",
+ "byways.rings.rival": "{name}·和信使同路",
+ "byways.rings.ask": "问信使要不要一起飞一程",
+ "byways.rings.asked": "信使把信袋的带子紧了一格。「你先过第一个环。信不等人，我等三秒。」",
+ "byways.rings.first": "信使先到了终点，正在看别人的明信片。",
+ "byways.rings.won": "你先到终点，{t} 秒。信使想了想：「今天的信，大概重了一点。」",
+ "byways.rings.lost": "你到终点时，信使已经把信投完了。{t} 秒。「下回替我背一半。」",
+ "byways.rings.more": "起点的环边上，白天多了一位歇脚的信使。天黑以后，终点的环会自己亮起来，可以从那一头飞回来。"
 }

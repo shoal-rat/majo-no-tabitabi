@@ -3,6 +3,7 @@ extends RefCounted
 ## with a cut of colour, a hat or a tool of their own and a place that follows their story.
 ##   id → {asset, tint: [[material regex, "#colour"]], scale, wear: [{file | fn, bone, pos, rot, k}], when: cond,
 ##         spots: [{when?, at, face?, pose?}] (the first that fits is where they are), chat: [{when?, dlg}]}
+##   id → {board: place}: no person at all but the notice board that gives the day's work (jobs.gd, marks/board.gd).
 ##   id → {guest: true, chat}: somebody of the errands who has a byway as well. They stay the errands' (body, place, name);
 ##         errands.talk() asks speaks_for() first.
 ## Nobody comes, goes or changes place in view: that waits until she is far off or looks elsewhere (at most PATIENCE
@@ -20,6 +21,7 @@ var B
 var npcs: ErrandTravellers
 var defs: Dictionary = {}
 var guests: Dictionary = {}
+var boards: Dictionary = {}
 var spot: Dictionary = {}       # id → index of the spot they hold (-1 moved by an effect or led by an objective, -2 to be
                                 # put there at once: a journey begins, the screen is dark, -3 nowhere: unseen, or on foot)
 var out: Dictionary = {}        # id → is this person about at all?
@@ -52,6 +54,9 @@ func _init(byways, root: Node3D) -> void:
 		var d: Dictionary = G.data("byways/people")[id].duplicate(true)
 		if d.get("guest", false):
 			guests[str(id)] = d
+			continue
+		if d.has("board"):
+			boards[str(id)] = d
 			continue
 		var tint: Array = []
 		for r in d.get("tint", []):
@@ -200,7 +205,7 @@ func reset_spots() -> void:
 
 
 func known(id: String) -> bool:
-	return defs.has(id)
+	return defs.has(id) or boards.has(id)
 
 
 ## Whose travellers they are among: ours or the errands'.
@@ -222,6 +227,8 @@ func chat_of(id: String) -> Array:
 
 
 func pos_of(id: String):
+	if boards.has(id):
+		return Places.at(boards[id].board)
 	if guests.has(id):
 		return _house(id).pos_of(id)
 	var n := npcs.get_npc(id)

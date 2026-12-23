@@ -1,0 +1,426 @@
+[
+	{
+		"id": "job_trays",
+		"giver": "board_inn",
+		"job": { "board": "board_inn", "ways": ["near", "low", "high"] },
+		"vars": { "wind": 1, "wins": 0 },
+		"offer": { "when": { "passed": "mages.c_e2_tray3" }, "start": "near", "starts": { "near": "near", "low": "low", "high": "high" } },
+		"nodes": {
+			"near": {
+				"music": "town",
+				"all": [
+					{
+						"k": "tray",
+						"from": { "p": [-2129.6, -512.0], "y": 30.0, "abs": true },
+						"to": [
+							{ "p": [-2076.26, -517.69], "y": 43.63, "abs": true },
+							{ "p": [-2103.52, -574.15], "y": 37.33, "abs": true },
+							{ "p": [-2213.1, -571.27], "y": 53.08, "abs": true }
+						],
+						"said": ["byways.job_trays.window.1", "byways.job_trays.window.3", "byways.job_trays.window.4"],
+						"wind": "wind",
+						"var": "kept"
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			},
+			"low": {
+				"music": "town",
+				"all": [
+					{
+						"k": "tray",
+						"from": { "p": [-2129.6, -512.0], "y": 30.0, "abs": true },
+						"to": [
+							{ "p": [-2196.06, -503.93], "y": 46.78, "abs": true },
+							{ "p": [-2273.7, -577.26], "y": 40.48, "abs": true },
+							{ "p": [-2301.72, -495.48], "y": 46.78, "abs": true }
+						],
+						"said": ["byways.job_trays.window.2", "byways.job_trays.window.7", "byways.job_trays.window.9"],
+						"wind": "wind",
+						"var": "kept"
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			},
+			"high": {
+				"music": "town",
+				"all": [
+					{
+						"k": "tray",
+						"from": { "p": [-2129.6, -512.0], "y": 30.0, "abs": true },
+						"to": [
+							{ "p": [-2017.91, -530.14], "y": 43.63, "abs": true },
+							{ "p": [-2034.19, -637.79], "y": 49.93, "abs": true },
+							{ "p": [-2115.4, -629.02], "y": 65.93, "abs": true }
+						],
+						"said": ["byways.job_trays.window.5", "byways.job_trays.window.8", "byways.job_trays.window.6"],
+						"wind": "wind",
+						"var": "kept"
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			}
+		},
+		"ends": { "done": { "extra": 6, "first": true, "effects": [] } }
+	},
+	{
+		"id": "job_roofs",
+		"giver": "board_inn",
+		"job": { "board": "board_inn", "ways": ["round", "canyon", "bell"], "shift": 1 },
+		"vars": { "wins": 0 },
+		"offer": { "when": { "passed": "mages.c_e2_raceEnd" }, "start": "round", "starts": { "round": "round", "canyon": "canyon", "bell": "bell" } },
+		"nodes": {
+			"round": {
+				"music": "flight",
+				"all": [
+					{
+						"k": "race",
+						"start": { "p": [-2156, -486], "y": 60, "abs": true },
+						"gates": [
+							{ "p": [-2200, -500], "y": 70, "abs": true },
+							{ "p": [-2237, -500], "y": 82, "abs": true },
+							{ "p": [-2310, -510], "y": 84, "abs": true },
+							{ "p": [-2275, -440], "y": 76, "abs": true },
+							{ "p": [-2237, -470], "y": 80, "abs": true },
+							{ "p": [-2200, -540], "y": 72, "abs": true },
+							{ "p": [-2152, -548], "y": 70, "abs": true },
+							{ "p": [-2154, -500], "y": 64, "abs": true }
+						],
+						"r": 5.5,
+						"v": 14.0,
+						"learn": "wins",
+						"rider": {
+							"asset": "char_saya",
+							"file": "journey/saya.glb",
+							"scale": 0.9,
+							"tint": [
+								["Hair", "#6a4428"],
+								["coat|lining|edge", "#b4524c"],
+								["skirt", "#3c4a6a"],
+								["blouse|collar", "#f0e6d2"],
+								["sash|accent|leather", "#6a4a3a"],
+								["stockings", "#2c2a34"]
+							]
+						},
+						"mount": 18,
+						"var": "place",
+						"secs": "secs"
+					}
+				],
+				"next": [{ "if": "place==first", "to": "end:first" }, { "to": "end:second" }]
+			},
+			"canyon": {
+				"music": "flight",
+				"all": [
+					{
+						"k": "race",
+						"start": { "p": [-2156, -486], "y": 60, "abs": true },
+						"gates": [
+							{ "p": [-2152, -520], "y": 66, "abs": true },
+							{ "p": [-2148, -570], "y": 62, "abs": true },
+							{ "p": [-2156, -625], "y": 60, "abs": true },
+							{ "p": [-2160, -645], "y": 75, "abs": true },
+							{ "p": [-2160, -662], "y": 97, "abs": true },
+							{ "p": [-2160, -678.5], "y": 114, "abs": true }
+						],
+						"r": 5.5,
+						"v": 13.0,
+						"learn": "wins",
+						"rider": {
+							"asset": "char_saya",
+							"file": "journey/saya.glb",
+							"scale": 0.9,
+							"tint": [
+								["Hair", "#6a4428"],
+								["coat|lining|edge", "#b4524c"],
+								["skirt", "#3c4a6a"],
+								["blouse|collar", "#f0e6d2"],
+								["sash|accent|leather", "#6a4a3a"],
+								["stockings", "#2c2a34"]
+							]
+						},
+						"mount": 18,
+						"var": "place",
+						"secs": "secs"
+					}
+				],
+				"next": [{ "if": "place==first", "to": "end:first" }, { "to": "end:second" }]
+			},
+			"bell": {
+				"music": "flight",
+				"all": [
+					{
+						"k": "race",
+						"start": { "p": [-2160, -672], "y": 118, "abs": true },
+						"gates": [
+							{ "p": [-2160, -645], "y": 99, "abs": true },
+							{ "p": [-2160, -636], "y": 74, "abs": true },
+							{ "p": [-2156, -610], "y": 60, "abs": true },
+							{ "p": [-2148, -570], "y": 62, "abs": true },
+							{ "p": [-2152, -535], "y": 62, "abs": true },
+							{ "p": [-2187.5, -532], "y": 44, "abs": true },
+							{ "p": [-2187.5, -501], "y": 40, "abs": true },
+							{ "p": [-2160, -500], "y": 40, "abs": true },
+							{ "p": [-2160, -464], "y": 37.5, "abs": true },
+							{ "p": [-2160, -440], "y": 38, "abs": true }
+						],
+						"r": 5.5,
+						"v": 13.5,
+						"learn": "wins",
+						"rider": {
+							"asset": "char_saya",
+							"file": "journey/saya.glb",
+							"scale": 0.9,
+							"tint": [
+								["Hair", "#6a4428"],
+								["coat|lining|edge", "#b4524c"],
+								["skirt", "#3c4a6a"],
+								["blouse|collar", "#f0e6d2"],
+								["sash|accent|leather", "#6a4a3a"],
+								["stockings", "#2c2a34"]
+							]
+						},
+						"mount": 18,
+						"var": "place",
+						"secs": "secs"
+					}
+				],
+				"next": [{ "if": "place==first", "to": "end:first" }, { "to": "end:second" }]
+			}
+		},
+		"ends": { "first": { "first": true, "effects": [] }, "second": { "effects": [] } }
+	},
+	{
+		"id": "job_geckos",
+		"giver": "board_home",
+		"job": { "board": "board_home", "ways": ["noon", "wall", "dark"] },
+		"offer": { "when": { "done": "apprentice" }, "start": "noon", "starts": { "noon": "noon", "wall": "wall", "dark": "dusk" } },
+		"nodes": {
+			"noon": {
+				"music": "home",
+				"all": [
+					{
+						"k": "geckos",
+						"spots": [
+							[{ "p": [2230.2, 28.5] }, 1.571, 1.2],
+							[{ "p": [2239.8, 27.0] }, -1.571, 1.4],
+							[{ "p": [2235.0, 23.0] }, 0.0, 1.1],
+							[{ "p": [2238.7, 45.0] }, 1.571, 1.3],
+							[{ "p": [2244.0, 40.5] }, 0.0, 1.0],
+							[{ "p": [2229.2, 46.5] }, -1.571, 1.5],
+							[{ "p": [2222.0, 38.6] }, 0.0, 1.2],
+							[{ "p": [2229.2, 52.0] }, -1.571, 0.9]
+						],
+						"n": 4,
+						"first": 0,
+						"step": 2,
+						"got": ["byways.job_geckos.got.1", "byways.job_geckos.got.2", "byways.job_geckos.got.3", "byways.job_geckos.got.4", "byways.job_geckos.got.5"]
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			},
+			"wall": {
+				"music": "home",
+				"all": [
+					{
+						"k": "geckos",
+						"spots": [
+							[{ "p": [2230.2, 28.5] }, 1.571, 1.2],
+							[{ "p": [2239.8, 27.0] }, -1.571, 1.4],
+							[{ "p": [2235.0, 23.0] }, 0.0, 1.1],
+							[{ "p": [2238.7, 45.0] }, 1.571, 1.3],
+							[{ "p": [2244.0, 40.5] }, 0.0, 1.0],
+							[{ "p": [2229.2, 46.5] }, -1.571, 1.5],
+							[{ "p": [2222.0, 38.6] }, 0.0, 1.2],
+							[{ "p": [2229.2, 52.0] }, -1.571, 0.9]
+						],
+						"n": 5,
+						"first": 3,
+						"step": 3,
+						"got": ["byways.job_geckos.got.1", "byways.job_geckos.got.2", "byways.job_geckos.got.3", "byways.job_geckos.got.4", "byways.job_geckos.got.5"]
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			},
+			"dusk": {
+				"when": { "night": true },
+				"music": "home",
+				"all": [
+					{
+						"k": "geckos",
+						"spots": [
+							[{ "p": [2230.2, 28.5] }, 1.571, 1.2],
+							[{ "p": [2239.8, 27.0] }, -1.571, 1.4],
+							[{ "p": [2235.0, 23.0] }, 0.0, 1.1],
+							[{ "p": [2238.7, 45.0] }, 1.571, 1.3],
+							[{ "p": [2244.0, 40.5] }, 0.0, 1.0],
+							[{ "p": [2229.2, 46.5] }, -1.571, 1.5],
+							[{ "p": [2222.0, 38.6] }, 0.0, 1.2],
+							[{ "p": [2229.2, 52.0] }, -1.571, 0.9]
+						],
+						"n": 4,
+						"first": 1,
+						"step": 2,
+						"got": ["byways.job_geckos.got.1", "byways.job_geckos.got.2", "byways.job_geckos.got.3", "byways.job_geckos.got.4", "byways.job_geckos.got.5"],
+						"dark": true
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			}
+		},
+		"ends": { "done": { "effects": [] } }
+	},
+	{
+		"id": "job_lunch",
+		"giver": "board_home",
+		"job": { "board": "board_home", "ways": ["caps", "bells", "coals"], "shift": 1 },
+		"offer": { "when": { "done": "apprentice" }, "start": "caps", "starts": { "caps": "caps", "bells": "bells", "coals": "coals" } },
+		"nodes": {
+			"caps": {
+				"music": "home",
+				"all": [
+					{
+						"k": "forage",
+						"beds": [
+							{ "at": { "p": [2262, 22] }, "fn": "bed_cap", "by": "water", "got": "byways.job_lunch.got.cap", "r": 22 },
+							{ "at": { "p": [2250, 8] }, "fn": "bed_root", "by": "fire", "got": "byways.job_lunch.got.root", "r": 22 }
+						]
+					}
+				],
+				"next": [{ "to": "capsPot" }]
+			},
+			"capsPot": {
+				"music": "home",
+				"all": [
+					{
+						"k": "trade",
+						"at": { "p": [2242.6, 29.2] },
+						"lift": 0.9,
+						"r": 3.2,
+						"prompt": "soup",
+						"dlg": "job_lunch_odd",
+						"kinds": ["food"],
+						"var": "odd",
+						"put": "byways.job_lunch.put",
+						"pocket": "byways.job_lunch.putPocket"
+					}
+				],
+				"next": [{ "to": "capsFire" }]
+			},
+			"capsFire": {
+				"all": [
+					{
+						"k": "cook",
+						"mark": "day_pot",
+						"stand": { "p": [2242.95, 30.95] },
+						"eye": { "p": [2245.15, 31.95], "y": 2.05 },
+						"look": { "p": [2242.35, 29.1], "y": 1.0 },
+						"over": "byways.job_lunch.over",
+						"steps": [
+							{ "fn": "food_cap", "say": "byways.job_lunch.step.cap", "lo": 0.22, "hi": 0.46, "secs": 4.5 },
+							{ "fn": "food_root", "say": "byways.job_lunch.step.low", "lo": 0.0, "hi": 0.2, "secs": 4.0 }
+						]
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			},
+			"bells": {
+				"music": "home",
+				"all": [
+					{
+						"k": "forage",
+						"beds": [
+							{ "at": { "p": [2266, 40] }, "fn": "bed_onion", "by": "wind", "got": "byways.job_lunch.got.onion", "r": 22 },
+							{ "at": { "p": [2256, 62] }, "fn": "bed_cap", "by": "water", "got": "byways.job_lunch.got.cap", "r": 22 }
+						]
+					}
+				],
+				"next": [{ "to": "bellsPot" }]
+			},
+			"bellsPot": {
+				"music": "home",
+				"all": [
+					{
+						"k": "trade",
+						"at": { "p": [2242.6, 29.2] },
+						"lift": 0.9,
+						"r": 3.2,
+						"prompt": "soup",
+						"dlg": "job_lunch_odd",
+						"kinds": ["food"],
+						"var": "odd",
+						"put": "byways.job_lunch.put",
+						"pocket": "byways.job_lunch.putPocket"
+					}
+				],
+				"next": [{ "to": "bellsFire" }]
+			},
+			"bellsFire": {
+				"all": [
+					{
+						"k": "cook",
+						"mark": "day_pot",
+						"stand": { "p": [2242.95, 30.95] },
+						"eye": { "p": [2245.15, 31.95], "y": 2.05 },
+						"look": { "p": [2242.35, 29.1], "y": 1.0 },
+						"over": "byways.job_lunch.over",
+						"steps": [
+							{ "fn": "food_onion", "say": "byways.job_lunch.step.onion", "lo": 0.62, "hi": 0.86, "secs": 5.0 },
+							{ "fn": "food_cap", "say": "byways.job_lunch.step.cap", "lo": 0.22, "hi": 0.46, "secs": 4.5 }
+						]
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			},
+			"coals": {
+				"music": "home",
+				"all": [
+					{
+						"k": "forage",
+						"beds": [
+							{ "at": { "p": [2205, 6] }, "fn": "bed_root", "by": "fire", "got": "byways.job_lunch.got.root", "r": 22 },
+							{ "at": { "p": [2188, 12] }, "fn": "bed_onion", "by": "wind", "got": "byways.job_lunch.got.onion", "r": 22 }
+						]
+					}
+				],
+				"next": [{ "to": "coalsPot" }]
+			},
+			"coalsPot": {
+				"music": "home",
+				"all": [
+					{
+						"k": "trade",
+						"at": { "p": [2242.6, 29.2] },
+						"lift": 0.9,
+						"r": 3.2,
+						"prompt": "soup",
+						"dlg": "job_lunch_odd",
+						"kinds": ["food"],
+						"var": "odd",
+						"put": "byways.job_lunch.put",
+						"pocket": "byways.job_lunch.putPocket"
+					}
+				],
+				"next": [{ "to": "coalsFire" }]
+			},
+			"coalsFire": {
+				"all": [
+					{
+						"k": "cook",
+						"mark": "day_pot",
+						"stand": { "p": [2242.95, 30.95] },
+						"eye": { "p": [2245.15, 31.95], "y": 2.05 },
+						"look": { "p": [2242.35, 29.1], "y": 1.0 },
+						"over": "byways.job_lunch.over",
+						"steps": [
+							{ "fn": "food_root", "say": "byways.job_lunch.step.root", "lo": 0.76, "hi": 0.95, "secs": 5.0 },
+							{ "fn": "food_onion", "say": "byways.job_lunch.step.low", "lo": 0.0, "hi": 0.2, "secs": 4.0 }
+						]
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			}
+		},
+		"ends": { "done": { "effects": [] } }
+	}
+]

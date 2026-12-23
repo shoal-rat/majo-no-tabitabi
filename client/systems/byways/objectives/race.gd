@@ -1,10 +1,14 @@
 extends "res://systems/byways/objective.gd"
 ## race — through the rings before somebody else is: {start: place (they wait there), gates: [place, …], r = 5, prop (who
-## she flies against), v = 14 (their speed, m/s), mount = 16 (m from the start: on her broom there the count begins),
+## she flies against) | rider (somebody on a broom, rider.gd), v = 14 (their speed, m/s), learn? (a variable: how often she has come first
+## before; each time makes them 4 % faster, at most 16 %), mount = 16 (m from the start: on her broom there the count begins),
 ## var? ("first" | "second"), secs? (a variable: her time)}. Rings count in their order. Nobody loses: whoever comes in
 ## second hears about it. Far ahead the other one looks back, far behind it stops being polite.
 
 const Beasts := preload("res://systems/byways/props_beasts.gd")
+const Rider := preload("res://systems/byways/rider.gd")
+const LEARN := 0.04
+const LEARN_MAX := 4.0
 const COUNT := 3.0             # s from "ready" to "go"
 const LEAD := 26.0             # m in front of her at which the other one eases off
 const IDLE := 45.0             # s after the other is home until it is over anyway
@@ -13,6 +17,7 @@ var _gates: Array = []         # {p, dir, node, k}
 var _node: Node3D
 var _way := Curve3D.new()
 var _bp := Vector3.INF
+var _v := 14.0                 # the other's speed
 var _s := 0.0                  # the other's metres along the way
 var _marks: PackedFloat32Array = []   # metres along the way at each ring
 var _i := 0                    # her next ring
@@ -43,9 +48,10 @@ func enter(_restore: bool) -> void:
 		Props.set_note(node, 0.0)
 		_gates.append({"p": pts[j], "dir": dir, "node": node, "k": 0.0})
 		_marks.append(_way.get_closest_offset(pts[j]))
-	_node = Props.make(str(d.prop))
+	_node = Rider.make(d.rider) if d.has("rider") else Props.make(str(d.prop))
 	holder().add_child(_node)
 	_node.global_position = _bp
+	_v = num("v", 14.0) * (1.0 + LEARN * minf(LEARN_MAX, float(run.vars.get(str(d.get("learn", "")), 0.0))))
 	_sit(0.0)
 
 
@@ -55,6 +61,9 @@ func _bird() -> bool:
 
 func _sit(dt: float) -> void:
 	var her := here()
+	if d.has("rider"):
+		_node.wait(_bp, her, dt)
+		return
 	_node.rotation = Vector3(0.0, lerp_angle(_node.rotation.y, atan2(her.x - _bp.x, her.z - _bp.z), 1.0 - exp(-dt * 4.0)), 0.0)
 	if _bird():
 		Beasts.set_bird(_node, 0.0, true)
@@ -134,13 +143,15 @@ func _fly(dt: float) -> void:
 		var leg := maxf(1.0, _marks[_i] - a)
 		hers = a + leg * clampf(1.0 - here().distance_to(_gates[_i].p) / leg, 0.0, 1.0)
 	var lead := _s - hers
-	_s += num("v", 14.0) / slack() * dt * (0.78 if lead > LEAD else (1.10 if lead < -LEAD else 1.0))
+	_s += _v / slack() * dt * (0.78 if lead > LEAD else (1.10 if lead < -LEAD else 1.0))
 	var p := _way.sample_baked(minf(_s, all), true)
 	p.y += 0.5 * sin(B.time * 3.1)
 	var v := p - _bp
 	_bp = p
+	if d.has("rider"):
+		_node.fly(p, v / maxf(dt, 1e-4), dt)
 	_node.global_position = p
-	if v.length_squared() > 1e-6:
+	if v.length_squared() > 1e-6 and not d.has("rider"):
 		_node.rotation = Vector3(-atan2(v.y, Vector2(v.x, v.z).length()) * 0.6, atan2(v.x, v.z), 0.35 * sin(B.time * 1.7))
 	if _bird():
 		Beasts.set_bird(_node, 0.15 + 0.75 * sin(B.time * 17.0) * (0.35 if sin(B.time * 0.9) > 0.55 else 1.0))

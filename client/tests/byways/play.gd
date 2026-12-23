@@ -174,12 +174,30 @@ func play(id: String, how := {}) -> Dictionary:
 ## Go to its giver, hear them out and say yes (sit out the hours before it when they offer that).
 func take(id: String) -> void:
 	var who := str(B.quests[id].giver)
+	if B.quests[id].has("job"):
+		await _from_board(id)
+		return
 	for k in 3:
 		await go(beside(B.people.home_of(who)))
 		await R.until(func(): return B._open.get(id, "") != "" and B.people.is_present(who), 6.0)
 		await speak_to(who)
 		if B.runs.has(id):
 			return
+
+
+## Day work: on the day when the board has the paper that is wanted (plan.today) she reads it and tears that one off.
+func _from_board(id: String) -> void:
+	for k in 6:
+		if B.jobs.way(id) == str(plan.today) and B.jobs.open(id):
+			break
+		B.bstate().slept = float(B.bstate().slept) + B.DAY
+	plan["paper"] = g.t("byways.%s.paper.%s" % [id, plan.today])
+	var at: Vector3 = B.people.home_of(str(B.quests[id].giver))
+	await go(at + Vector3(0, 0, 1.5))
+	await R.f(20)
+	if await use("the board"):
+		await read(func(): return B.runs.has(id), 20.0)
+	plan.erase("paper")
 
 
 ## Everything there is to do at the run's node. → false when nothing moved.
@@ -428,6 +446,10 @@ func read(cond: Callable, sec: float) -> void:
 			for c in cur.choices:
 				out.chars += str(c).length()
 		if d and d.choosing:
+			if plan.get("pick", {}).get("last", false) and cur.choices[-1] == B.tt("ui.pocket"):
+				ui.input.press("Digit%d" % cur.choices.size())
+				await R.f(3)
+				continue
 			ui.input.press("Digit%d" % choice(str(R.S.dialogue.cur.id).trim_prefix("byways.dlg."), cur.choices))
 		elif talking():
 			ui.input.press("Space")
@@ -436,6 +458,8 @@ func read(cond: Callable, sec: float) -> void:
 
 ## Which answer: the plan's label for this script, else yes, else sit, else the first.
 func choice(script: String, texts: Array) -> int:
+	if plan.has("paper"):
+		return texts.find(plan.paper) + 1
 	var want = plan.get("pick", {}).get(script, [])
 	var labels: Array = want if want is Array else [want]
 	for ln in R.S.dialogue.lines("byways.dlg." + script):
@@ -660,7 +684,10 @@ func _k_put(_r, o, _how: String) -> void:
 
 func _k_listen(_r, o, how: String) -> void:
 	var p: Vector3 = o.place("source")
-	await go(p + (P.pos - p).normalized() * 3.0 * Vector3(1, 0, 1), {"r": 1.4})
+	if P.world_is_water(p.x, p.z):            # a stone out in the water
+		await go(p, {"snap": true, "r": 0.9})
+	else:
+		await go(p + (P.pos - p).normalized() * 3.0 * Vector3(1, 0, 1), {"r": 1.4})
 	if how == "rash":
 		for k in 3:
 			await still(1.5)
@@ -1511,3 +1538,183 @@ func _k_fish(r, o, how: String) -> void:
 			inp.sim_up("interact")
 		await R.f(1)
 	inp.sim_up("interact")
+
+
+## Coax each thing out with the element it likes and pick it. how "wrong": the wrong element first, on each.
+func _k_forage(_r, o, how: String) -> void:
+	var other := {"water": "fire", "fire": "wind", "wind": "water"}
+	for i in o._n.size():
+		if o._has("got", i):
+			continue
+		var p: Vector3 = o._n[i].global_position
+		var by := str(o.d.beds[i].by)
+		await go(p + Vector3(3.2, 0, 2.0), {"r": 0.8})
+		if how == "wrong":
+			var lost := int(o.st.get("miss", 0))
+			await cast(other[by], p + Vector3(0, 0.3, 0))
+			await R.until(func(): return int(o.st.get("miss", 0)) > lost, 1.5)
+			R.ok(not o._has("up", i) and int(o.st.get("miss", 0)) > lost, "forage: %s does nothing for what wants %s" % [other[by], by])
+		for k in 6:
+			if o._has("up", i):
+				break
+			await cast(by, p + Vector3(0, 0.3, 0))
+			await R.until(func(): return o._has("up", i), 0.9)
+		look_free()
+		R.ok(o._has("up", i), "forage: %s brings it out" % by)
+		await still(1.0)
+		await walk(p, {"r": 1.3, "sec": 5.0})
+		await use("what has come up")
+		await R.f(6)
+
+
+## Something out of her bag (pick "last": the pocket).
+func _k_trade(r, o, _how: String) -> void:
+	await go(o.place("at") + Vector3(1.6, 0, 1.2), {"r": 0.7})
+	var had: Dictionary = sv.state.inventory.duplicate()
+	if await use("the pot"):
+		await read(func(): return o.over and not talking(), 60.0)
+	var got := str(r.vars.get(str(o.d.get("var", "")), ""))
+	R.ok(got == "pocket" and had == sv.state.inventory or sv.item_count(got) == int(had.get(got, 0)) - 1, "trade: %s is hers no more" % got)
+
+
+## Fan the fire and leave it: into the middle of the marks. how "boil": too much of it at first.
+func _k_cook(r, o, how: String) -> void:
+	await go(o.place("stand"), {"r": 0.8})
+	if not await use("the pot"):
+		return
+	await R.f(4)
+	var boils := 2 if how == "boil" else 0
+	var t0: float = R.game_time()
+	while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t0 < LIMIT:
+		if not o._on:
+			await use("the pot again")
+		var s: Dictionary = o.d.steps[o._step()]
+		var lost := int(o.st.get("miss", 0))
+		if lost < boils and o._in == null:
+			inp.sim_down("interact")
+		elif o._heat < (maxf(0.0, float(s.lo)) + float(s.hi)) * 0.5 - 0.03 and float(s.lo) > 0.0:
+			inp.sim_down("interact")
+		else:
+			inp.sim_up("interact")
+		await R.f(1)
+	inp.sim_up("interact")
+	R.ok(int(o.st.get("miss", 0)) >= boils, "cook: it boiled over when it was asked to")
+
+
+## On the beat. how "deaf": the first round goes by with nobody conducting.
+func _k_perform(r, o, how: String) -> void:
+	await go(o.place("stand"), {"r": 0.7})
+	if not await use("the baton"):
+		return
+	await R.f(4)
+	var t0: float = R.game_time()
+	while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t0 < LIMIT:
+		if not (how == "deaf" and int(o.st.get("miss", 0)) == 0):
+			for due in o._due:
+				if due != INF and absf(due - o._t) < 0.03:
+					inp.sim_tap("interact")
+					await R.f(3)
+					break
+		await R.f(1)
+	R.ok(how != "deaf" or int(o.st.get("miss", 0)) > 0, "perform: nobody conducted, so from the top")
+
+
+func _k_scene(r, o, _how: String) -> void:
+	await go(o.place("at") + Vector3(1.0, 0, 0.6), {"r": 1.6})
+	await read(func(): return (o.over or r.closed) and not talking(), 60.0)
+
+
+func _k_fetch(r, o, _how: String) -> void:
+	B.marks.need(str(o.d.mark))
+	var g0 = B.marks.piece(str(o.d.mark), "dog")
+	R.ok(g0 != null, "fetch: the dog is about")
+	if g0 == null:
+		return
+	await go(g0._b.global_position + Vector3(3.0, 0, 3.0), {"r": 1.0})
+	for k in 8:
+		if o.over or r.closed:
+			break
+		await R.until(func(): return g0._state == "heel", 8.0)
+		await walk(P.pos + Vector3(sin(k * 2.0), 0, cos(k * 2.0)) * 2.5, {"r": 0.4, "sec": 1.5})
+		var had: int = g0.brought
+		if await use("the stick"):
+			await R.until(func(): return g0.brought > had or o.over, 14.0)
+	await R.f(4)
+
+
+## Lead the light to a goal and let it rest there. how: which goal (its `as`).
+func _k_beam(r, o, how: String) -> void:
+	await go(o.place("stand"), {"r": 0.8})
+	await R.until(func(): return o._mirror() != null and o._mirror().sunny(), 8.0)
+	if not await use("the mirror"):
+		return
+	var goal: Dictionary = o.d.goals[0]
+	for x in o.d.goals:
+		if str(x.get("as", "")) == how:
+			goal = x
+	var at := Places.at(goal.at, r)
+	var e: Array = o.d.eye
+	var f := -Vector2(float(e[0]), float(e[2])).normalized()
+	var t0: float = R.game_time()
+	while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t0 < LIMIT:
+		var to: Vector2 = Vector2(at.x, at.z) - o._p - o._v * 0.35
+		var push: Vector2 = (to * 0.35).limit_length(1.0)
+		inp.sim_move(push.dot(Vector2(-f.y, f.x)), push.dot(f))
+		await R.f(1)
+	inp.sim_move(0.0, 0.0)
+
+
+## Three rounds of tea under the broom: gently, or (rough) with a jerk now and then, as somebody in a hurry would.
+func _k_tray(r, o, how: String) -> void:
+	for k in 6:
+		if o.over or r.closed:
+			return
+		if o._t.is_empty():
+			await go(o.place("from") + Vector3(1.0, 0.0, 0.6))
+			if not await use("the tray"):
+				return
+			await R.f(4)
+		var to: Vector3 = o.targets()[0]
+		if not P.on_broom:
+			P.mount_broom()
+			await R.f(20)
+		# up out of the lane first, across the roofs, and down to the window
+		for via in [Vector3(P.pos.x, maxf(P.pos.y, 78.0), P.pos.z), Vector3(to.x, maxf(to.y, 78.0), to.z), to]:
+			var was: int = o._i
+			var t0: float = R.game_time()
+			while P.on_broom and P.pos.distance_to(via) > 2.6 and R.game_time() - t0 < 40.0 and not o._t.is_empty() and o._i == was:
+				var gap: float = P.pos.distance_to(via)
+				await steer(via, clampf(gap * 0.03, 0.12, 0.6) if how != "rough" else (1.0 if fmod(R.game_time(), 2.0) < 1.0 else 0.0))
+			if o._i != was or o._t.is_empty():
+				break
+			inp.sim_move(0.0, 0.0)
+			await R.f(10)
+		if not o._t.is_empty():
+			await use("a window")
+	inp.sim_release_all()
+
+
+## On foot, slowly, to each of them; `rush` runs at the first one. In the dark she sends a small light first.
+func _k_geckos(r, o, how: String) -> void:
+	for k in 14:
+		if o.over or r.closed or o._g.is_empty():
+			return
+		var gk: Dictionary = o._g[0]
+		var at: Vector3 = gk.at
+		var up: Vector3 = gk.up
+		var stand := at + Vector3(up.x, 0.0, up.z).normalized() * 1.1 if absf(up.y) < 0.8 else at + Vector3(0.9, 0, 0)
+		stand.y = g.sys("world").height_at(stand.x, stand.z)
+		await go(stand + Vector3(up.x, 0.0, up.z) * 4.0)
+		if o.d.get("dark", false):
+			await cast("fire", at)
+			await R.until(func(): return gk.lit > 0.0, 4.0)
+		if how == "rush" and k == 0:
+			inp.sim_down("sprint")
+			await walk(stand)
+			inp.sim_up("sprint")
+			await R.f(40)
+			continue
+		await walk(stand, {"slow": true})
+		if o._g.has(gk) and gk.at.distance_to(P.pos) < 2.4:
+			await use("a gecko")
+			await R.f(10)

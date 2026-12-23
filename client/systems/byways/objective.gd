@@ -206,6 +206,17 @@ static func clock_text(sec: float) -> String:
 	return "%d:%02d" % [s / 60, s % 60]
 
 
+## Did this spell:cast of hers (one of `els`: "fire", ["steam", …]) go to p: within `r` m of its line, `reach` m along it?
+static func struck(e: Dictionary, els, p: Vector3, r: float, reach := 24.0) -> bool:
+	var s := str(e.get("spell", ""))
+	if e.get("failed", false) or not ((els as Array).has(s) if els is Array else s == str(els)) or not (e.get("pos") is Vector3 and e.get("dir") is Vector3):
+		return false
+	var dir: Vector3 = (e.dir as Vector3).normalized()
+	var v: Vector3 = p - e.pos
+	var along := maxf(0.0, v.dot(dir))
+	return along <= reach and (v - dir * along).length() < r + along * 0.10
+
+
 ## Did this spell:cast send a gust of hers past p (within `r` m of the ray, `reach` m along it)?
 static func gust_hits(e: Dictionary, p: Vector3, r: float, reach := 26.0) -> bool:
 	if str(e.get("spell", "")) != "wind" or e.get("failed", false) or not (e.get("pos") is Vector3 and e.get("dir") is Vector3):

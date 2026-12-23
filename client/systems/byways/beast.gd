@@ -28,21 +28,25 @@ var _look := Vector3.INF
 
 static func make(which: String) -> Node3D:
 	var b = load("res://systems/byways/beast.gd").new()
-	b.kind = which
-	b.name = "Beast_" + which
-	var K: Dictionary = KINDS[which]
-	b.body = (load(DIR + str(K.file)) as PackedScene).instantiate()
-	Look.apply(b.body, str(K.look), {"creature": true})
-	b.body.scale = Vector3.ONE * float(K.k)
-	b.add_child(b.body)
-	b._ap = b.body.find_child("AnimationPlayer", true, false)
-	for st in K.clips:
-		for n in b._ap.get_animation_list():
-			if n == K.clips[st] or n.ends_with("|" + K.clips[st]):
-				b._clips[st] = n
-				break
-	b.play("idle")
+	b._body(which)
 	return b
+
+
+func _body(which: String) -> void:
+	kind = which
+	name = "Beast_" + which
+	var K: Dictionary = KINDS[which]
+	body = (load(DIR + str(K.file)) as PackedScene).instantiate()
+	Look.apply(body, str(K.look), {"creature": true})
+	body.scale = Vector3.ONE * float(K.k)
+	add_child(body)
+	_ap = body.find_child("AnimationPlayer", true, false)
+	for st in K.clips:
+		for n in _ap.get_animation_list():
+			if n == K.clips[st] or n.ends_with("|" + K.clips[st]):
+				_clips[st] = n
+				break
+	play("idle")
 
 
 ## What hangs on a bone (a scarf, a thorn), given in the model's own space at rest.

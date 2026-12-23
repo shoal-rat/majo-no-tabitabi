@@ -14,5 +14,9 @@
 	{ "id": "ruben", "when": { "byway": { "id": "white_crown", "after_h": 28 } }, "gift": { "dust": 15 } },
 	{ "id": "etta", "when": { "byway": { "id": "hive_ledger", "after_h": 30 } }, "gift": { "dust": 15 } },
 	{ "id": "far_keeper", "when": { "byway": { "id": "good_night", "after_h": 26 } }, "gift": { "dust": 20 } },
-	{ "id": "bern", "when": { "byway": { "id": "yesterday_fish", "after_h": 32 } }, "gift": { "dust": 15 } }
+	{ "id": "bern", "when": { "byway": { "id": "yesterday_fish", "after_h": 32 } }, "gift": { "dust": 15 } },
+	{ "id": "tobias", "when": { "byway": { "id": "crossroad_soup", "after_h": 30 } }, "gift": { "items": { "crossroad_bowl": 1 } } },
+	{ "id": "far_bank", "when": { "byway": { "id": "tide_choir", "after_h": 28 } }, "gift": { "dust": 20 } },
+	{ "id": "ludwig", "when": { "byway": { "id": "unseen_dog", "after_h": 26 } }, "gift": { "dust": 15 } },
+	{ "id": "greta", "when": { "byway": { "id": "borrowed_sun", "after_h": 30 } }, "gift": { "items": { "sun_apple": 2 } } }
 ]

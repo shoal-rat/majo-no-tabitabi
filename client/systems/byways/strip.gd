@@ -67,6 +67,11 @@ func beats(marks: PackedFloat32Array, wide: float, word := "") -> void:
 	_word = word
 
 
+## One of them moves on (beats() has set how many there are).
+func beat(i: int, t: float) -> void:
+	_marks[i] = t
+
+
 func shake() -> void:
 	_shake = 1.0
 

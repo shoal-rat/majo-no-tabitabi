@@ -250,5 +250,68 @@
 			{ "when": { "byway": { "id": "yesterday_fish", "end": "keep", "after_h": 20 } }, "dlg": "yesterday_fish_after_keep2" },
 			{ "when": { "byway": { "id": "yesterday_fish", "end": "keep" } }, "dlg": "yesterday_fish_after_keep" }
 		]
-	}
+	},
+	"bw_tobias": {
+		"asset": "char_elaina_father",
+		"tint": [["coat", "#7d5f4a"], ["blouse|collar", "#e9dcc0"], ["Hair", "#8a7466"], ["trouser|pants", "#58604f"]],
+		"scale": 1.0,
+		"when": { "done": "apprentice", "not": { "byway": { "id": "crossroad_soup", "end": "leave" } } },
+		"spots": [{ "at": { "p": [919.25, 666.05] }, "face": 1.35 }],
+		"chat": [
+			{ "when": { "byway": { "id": "crossroad_soup", "end": "stay", "after_h": 20 } }, "dlg": "crossroad_soup_after_stay2" },
+			{ "when": { "byway": { "id": "crossroad_soup", "end": "stay" } }, "dlg": "crossroad_soup_after_stay" }
+		]
+	},
+	"bw_hanne": {
+		"asset": "char_innkeeper",
+		"tint": [["dress|skirt|apron", "#6f7fa8"], ["blouse|collar", "#f3ead8"], ["Hair", "#c08a4a"], ["shoe|boot", "#6a4a3a"]],
+		"scale": 0.99,
+		"when": { "byway": { "id": "crossroad_soup", "end": "leave" } },
+		"spots": [{ "at": { "p": [919.25, 666.05] }, "face": 1.35 }],
+		"chat": [
+			{ "when": { "byway": { "id": "crossroad_soup", "end": "leave", "after_h": 20 } }, "dlg": "crossroad_soup_after_leave2" },
+			{ "when": { "byway": { "id": "crossroad_soup", "end": "leave" } }, "dlg": "crossroad_soup_after_leave" }
+		]
+	},
+	"bw_constance": {
+		"asset": "char_elaina_mother",
+		"tint": [["dress|skirt", "#3d4152"], ["apron|blouse|collar", "#e8e2d8"], ["Hair", "#dcdde2"], ["shoe|boot", "#2e2a30"]],
+		"scale": 0.98,
+		"when": { "done": "mages" },
+		"spots": [{ "at": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 2.1, "z": -2.5 }, "face": 4.05 }],
+		"chat": [
+			{ "when": { "byway": { "id": "tide_choir", "end": "first", "after_h": 20 } }, "dlg": "tide_choir_after_first2" },
+			{ "when": { "byway": { "id": "tide_choir", "end": "first" } }, "dlg": "tide_choir_after_first" },
+			{ "when": { "byway": { "id": "tide_choir", "end": "near", "after_h": 20 } }, "dlg": "tide_choir_after_near2" },
+			{ "when": { "byway": { "id": "tide_choir", "end": "near" } }, "dlg": "tide_choir_after_near" }
+		]
+	},
+	"bw_ludwig": {
+		"asset": "char_elaina_father",
+		"tint": [["coat", "#5d7a66"], ["blouse|collar", "#efe7d0"], ["Hair", "#c9c4ba"], ["trouser|pants", "#6d5f52"]],
+		"scale": 0.99,
+		"when": { "done": "apprentice" },
+		"spots": [{ "at": { "p": [-1523.4, -738.6] }, "face": 0.35 }],
+		"chat": [
+			{ "when": { "byway": { "id": "unseen_dog", "end": "seen", "after_h": 20 } }, "dlg": "unseen_dog_after_seen2" },
+			{ "when": { "byway": { "id": "unseen_dog", "end": "seen" } }, "dlg": "unseen_dog_after_seen" },
+			{ "when": { "byway": { "id": "unseen_dog", "end": "bell", "after_h": 20 } }, "dlg": "unseen_dog_after_bell2" },
+			{ "when": { "byway": { "id": "unseen_dog", "end": "bell" } }, "dlg": "unseen_dog_after_bell" }
+		]
+	},
+	"bw_greta": {
+		"asset": "char_elaina_mother",
+		"tint": [["dress|skirt", "#7a5a78"], ["apron|blouse|collar", "#f3e6cf"], ["Hair", "#cfc8c0"], ["shoe|boot", "#5a463c"]],
+		"scale": 0.96,
+		"when": { "done": "mages" },
+		"spots": [{ "at": { "p": [954.6, -812.6] }, "face": 0.5 }],
+		"chat": [
+			{ "when": { "byway": { "id": "borrowed_sun", "end": "bench", "after_h": 20 } }, "dlg": "borrowed_sun_after_bench2" },
+			{ "when": { "byway": { "id": "borrowed_sun", "end": "bench" } }, "dlg": "borrowed_sun_after_bench" },
+			{ "when": { "byway": { "id": "borrowed_sun", "end": "window", "after_h": 20 } }, "dlg": "borrowed_sun_after_window2" },
+			{ "when": { "byway": { "id": "borrowed_sun", "end": "window" } }, "dlg": "borrowed_sun_after_window" }
+		]
+	},
+	"board_inn": { "board": { "p": [-2125.4, -503.75] } },
+	"board_home": { "board": { "p": [2229.9, 33.4] } }
 }

@@ -21,6 +21,7 @@ const People := preload("res://systems/byways/people.gd")
 const Marks := preload("res://systems/byways/marks.gd")
 const Mail := preload("res://systems/byways/mail.gd")
 const Sign := preload("res://systems/byways/sign.gd")
+const Jobs := preload("res://systems/byways/jobs.gd")
 const Places := preload("res://systems/byways/places.gd")
 
 const MAX_ACTIVE := 3
@@ -44,6 +45,7 @@ var runs: Dictionary = {}      # id → run.gd; change it through _put_run() and
 var people
 var marks
 var mail
+var jobs                       # jobs.gd: the day work on the two boards
 var paper                      # sign.gd: the slip of paper by somebody with an offer
 var root: Node3D
 var talking := false
@@ -82,6 +84,7 @@ func setup() -> void:
 	marks = Marks.new(self, root)
 	mail = Mail.new(self)
 	paper = Sign.new(self, root)
+	jobs = Jobs.new(self)
 	Mail.add_goods()
 	_greet()
 	for ev in EVENTS:
@@ -228,6 +231,8 @@ func dirty() -> void:
 func offer_state(id: String) -> String:
 	var q: Dictionary = quests.get(id, {})
 	var r := rec(id)
+	if q.has("job"):
+		return str(r.s) if str(r.get("s", "")) in ["active", "aside"] else ("open" if jobs.open(id) else "done")
 	match str(r.get("s", "")):
 		"active", "aside":
 			return str(r.s)
@@ -273,6 +278,8 @@ func _survey_offers() -> void:
 	var before := _open.duplicate()
 	_open.clear()
 	for id in order:
+		if quests[id].has("job"):
+			continue      # nobody calls out for it: the papers on the board do
 		var s := offer_state(id)
 		if s != "open" and s != "soon":
 			continue
@@ -309,6 +316,9 @@ func accept(id: String, how := "yes") -> bool:
 	_open.erase(id)
 	if how != "yes":
 		r.vars["way"] = how
+	if quests[id].has("job"):
+		r.vars["wins"] = jobs.wins(id)
+		r.vars["wind"] = 1 + jobs.wins(id) if jobs.wins(id) < 4 else 5
 	_put_run(id, r)
 	_run_day()
 	st.pinned = id
@@ -386,14 +396,20 @@ func close(run, end: String) -> void:
 	_unpin(id)
 	var P = G.sys("player")
 	var w = G.sys("wilds")
-	if w and P and e.get("reward") is Dictionary:
+	if quests[id].has("job"):
+		r["day"] = jobs.day()
+		var extra := int(e.get("extra", 0)) * int(r.get("vars", {}).get("kept", 0))
+		r.vars["paid"] = jobs.pay("%s:%s" % [id, r.get("vars", {}).get("way", "")], extra, e.get("first", false))
+	elif w and P and e.get("reward") is Dictionary:
 		w.grant(e.reward, P.pos + Vector3(0, 0.4, 0))
 	for next in e.get("unlock", []):
 		if quests.has(next) and rec(next).is_empty():
 			rumour(next, people.home_of(str(quests[next].giver)), float(quests[next].get("rumour_r", 90.0)))
 	sfx("stinger_quest", {"vol": 0.55})
 	toast_text(tt("toast.done", {"title": title(id)}), {"icon": "side", "dur": 3.6})
-	if G.has_text("byways.%s.keep.%s" % [id, end]):
+	if quests[id].has("job") and int(r.vars.paid) == 0:
+		toast_text(tt("board.full"), {"icon": "side", "dur": 5.0})
+	elif G.has_text("byways.%s.keep.%s" % [id, end]):
 		get_tree().create_timer(2.2, false).timeout.connect(func(): toast_text(fill(G.t("byways.%s.keep.%s" % [id, end]), r.get("vars", {})), {"icon": "journal", "dur": 5.5}))
 	G.emit("byway:done", {"id": id, "end": end})
 	save_quiet()
@@ -444,7 +460,7 @@ func _talk_enabled(id: String) -> bool:
 
 
 ## Speak a script of the byways ("loose_pages_offer"); run: whose variables the words may ask about.
-func say(script: String, npc := "", run = null, o := {}) -> Dictionary:
+func say(script, npc := "", run = null, o := {}) -> Dictionary:
 	var S = G.sys("story")
 	if S == null or S.get("dialogue") == null:
 		return {"result": "yes", "choice": 0}
@@ -456,7 +472,7 @@ func say(script: String, npc := "", run = null, o := {}) -> Dictionary:
 	_talk_run = run
 	var opts := {"npc": npc, "vars": _words(run)}
 	opts.merge(o, true)
-	var r = await S.dialogue.play("byways.dlg." + script, opts)
+	var r = await S.dialogue.play("byways.dlg." + script if script is String else script, opts)
 	_talk_run = null
 	return r if r is Dictionary else {}
 
@@ -839,6 +855,10 @@ func markers() -> Array:
 		var at = people.pos_of(who)
 		if at is Vector3 and bstate().seen.has(who):
 			out.append({"x": at.x, "z": at.z, "icon": "side", "label": name_of(who), "kind": "quest", "color": COLOR})
+	for b in people.boards:
+		if bstate().seen.has(b) and jobs.on_board(b).any(func(id): return jobs.open(id)):
+			var at := Places.at(people.boards[b].board)
+			out.append({"x": at.x, "z": at.z, "icon": "side", "label": name_of(b), "kind": "quest", "color": COLOR})
 	var rm: Dictionary = bstate().rumours
 	for id in rm:
 		if not quests.has(id) or not bstate().seen.has(str(quests[id].giver)):
@@ -855,7 +875,7 @@ func journal() -> Array:
 	var out: Array = []
 	for id in order:
 		var r := rec(id)
-		if r.is_empty() or str(r.get("s", "")) == "lapsed":
+		if r.is_empty() or str(r.get("s", "")) == "lapsed" or quests[id].has("job") and str(r.s) == "done":
 			continue
 		var s := str(r.s)
 		var run = runs.get(id)

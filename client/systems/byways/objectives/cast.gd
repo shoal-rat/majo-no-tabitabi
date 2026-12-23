@@ -1,18 +1,33 @@
 extends "res://systems/byways/objective.gd"
 ## cast — an element of hers on a thing, again and again: {spell: "fire" | [..], at, r = 2.4, n = 3, burst?, sfx?, warm?
-## (the mark whose piece takes it: heat(k) from 0 to 1)}. What she has done cools off slowly while she waits.
+## (the mark whose piece takes it: heat(k) from 0 to 1), prop? (it lies there), rain? (rain over the place does it too)}. What she has
+## done cools off slowly while she waits.
 
 var _k := 0.0
+var _wet := 1.0
 
 
 func enter(_restore: bool) -> void:
 	_k = float(st.get("k", 0.0))
+	if d.has("prop"):
+		var n: Node3D = Props.make(str(d.prop), d.get("arg"))
+		holder().add_child(n)
+		n.global_position = place("at")
 
 
 func tick(dt: float, near: bool) -> int:
 	if near and _k > 0.0 and _k < num("n", 3.0):
 		_k = maxf(0.0, _k - dt * 0.04)
 	_tell()
+	if near and d.get("rain", false):
+		_wet -= dt
+		if _wet <= 0.0:
+			_wet = 1.0
+			var p := place("at")
+			var W = G.sys("weather")
+			var el = G.sys("elements")
+			if W and float(W.rain_at(p)) > 0.35 or el and el.weather.is_spell_rain_at(p.x, p.z):
+				return 1
 	return 1 if _k >= num("n", 3.0) - 0.05 else 0
 
 
@@ -24,18 +39,12 @@ func _tell() -> void:
 
 
 func on_event(name: String, e: Dictionary) -> void:
-	if name != "spell:cast" or e.get("failed", false) or not (e.get("pos") is Vector3 and e.get("dir") is Vector3):
-		return
-	var s := str(e.get("spell", ""))
-	if not ((d.spell as Array).has(s) if d.spell is Array else s == str(d.spell)):
-		if flat_to(place("at")) < 8.0:
-			miss()
+	if name != "spell:cast":
 		return
 	var p := place("at") + Vector3(0, 0.4, 0)
-	var dir: Vector3 = (e.dir as Vector3).normalized()
-	var v: Vector3 = p - e.pos
-	var along := maxf(0.0, v.dot(dir))
-	if along > 24.0 or (v - dir * along).length() > (num("r", 2.4) + along * 0.10) * slack():
+	if not struck(e, d.spell, p, num("r", 2.4) * slack()):
+		if not ((d.spell as Array).has(str(e.get("spell", ""))) if d.spell is Array else str(e.get("spell", "")) == str(d.spell)) and flat_to(p) < 8.0:
+			miss()
 		return
 	_k += 1.0
 	store("k", _k)

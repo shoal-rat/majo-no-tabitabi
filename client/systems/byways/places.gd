@@ -4,7 +4,8 @@ extends RefCounted
 ##   {way, x, z}     metres in a wayside's frame (data/gen/waysides.json: eastFold, standingStones …)
 ##   {p: [x, z]}     world metres; {p: [x, y, z]} is taken as it is
 ##   {npc}           where that person stands · {var, run?} a position the run (or that quest's) keeps · {from: place, x, z} beside another place
-## Height: the ground there + `y` (default 0); `top: true` measures from the highest collider, `abs: true` makes y absolute.
+## Height: the ground there + `y` (default 0); `top: true` measures from the highest collider, `abs: true` makes y absolute, `on: [x, z]`
+## takes the ground of another spot (a window of a house that stands there).
 ##   {by: "way", wood: place, quarry: place}  one of several, by a variable of the run
 ##   {shore: [x, z], to: [x, z], back = 1.5}  the last dry step on the way from a spot on land to one in the water
 ## A place that cannot be found is Vector3.INF.
@@ -36,7 +37,7 @@ static func at(ref, run = null) -> Vector3:
 		return o if o == Vector3.INF else _world([o.x + float(ref.get("x", 0.0)), o.z + float(ref.get("z", 0.0))], ref)
 	if ref.has("p"):
 		return _world(ref.p, ref)
-	if ref.has("shore"):
+	if ref.get("shore") is Array:
 		return _shore(ref)
 	var f := frame(ref)
 	if f.is_empty():
@@ -84,7 +85,8 @@ static func _world(p: Array, o: Dictionary) -> Vector3:
 	var dy := float(o.get("y", 0.0))
 	if o.get("abs", false):
 		return Vector3(x, dy, z)
-	var h: float = W.height_at(x, z) if W else 0.0
+	var on: Array = o.get("on", p)
+	var h: float = W.height_at(float(on[0]), float(on[1])) if W else 0.0
 	if o.get("top", false):
 		h = surface(x, z, h)
 	elif o.get("water", false) and W:
