@@ -1,5 +1,5 @@
 extends "res://systems/byways/objective.gd"
-## trade — something of her own for it: {at, prompt, dlg (its last line asks), kinds = ["food"], var, put, pocket (lines: what
+## trade — something of her own for it: {at, prompt, dlg (its last line asks: no condition on that one), kinds = ["food"], var, put, pocket (lines: what
 ## becomes of it, and of what lies at the bottom of the pocket when she keeps the rest)}. The answers are what she carries,
 ## three at the most, the fullest stacks first.
 
@@ -32,7 +32,7 @@ func _ask() -> void:
 	lines[-1]["choices"] = ask
 	var res: Dictionary = await B.say(lines, "", run, {"id": id})
 	_busy = false
-	var got := str(res.get("result", ""))
+	var got := str(res.result) if res.get("result") is String else ""
 	if over or run.closed or got == "" or res.get("aborted", false):
 		return
 	give(got)

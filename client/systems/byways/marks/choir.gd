@@ -109,7 +109,7 @@ func _clap() -> void:
 func tick(dt: float) -> void:
 	_t += dt
 	if not _tune.is_empty() and (_hears or _evening()):
-		if _hears and Lens.asked(dt, false):
+		if _hears and (not Lens.open() or Lens.asked(dt, false)):
 			_hears = false
 			Lens.off()
 		_sing_on(dt)

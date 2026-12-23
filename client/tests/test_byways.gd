@@ -11,6 +11,7 @@ extends RefCounted
 ##   rules     the level of an element, a failure that costs hours, a tune that belongs to a node
 ##   offers    three at a time, the hour they wait for, quiet beside the main story, an old journey without the field
 ##   work      the two boards: a slip a day for each job, its ways in turn, forty, ten, and never more than sixty a day
+##   bent      over a pot, a lamp, a mirror, a line: whoever is hit, falls or is carried off has her hands and the camera back
 ##   sun       the story's afternoon before its lake: it stands still, goes on for a byway, and is back by the lake
 ## Saves are disabled; the state is restored at the end.
 
@@ -19,6 +20,7 @@ const Cond := preload("res://systems/byways/cond.gd")
 const Effects := preload("res://systems/byways/effects.gd")
 const Places := preload("res://systems/byways/places.gd")
 const Play := preload("res://tests/byways/play.gd")
+const Lens := preload("res://systems/byways/lens.gd")
 const Recipes := preload("res://systems/fx/recipes.gd")
 const MvInput := preload("res://systems/ui/mv_input.gd")
 const FILE_TIMEOUT := 1200.0
@@ -57,6 +59,7 @@ func run(t_) -> void:
 	await _page()
 	await _rules()
 	await _offers()
+	await _bent()
 	await _work()
 	await _sun()
 	await _roofs()
@@ -452,7 +455,7 @@ func _drive(id: String, way: Array) -> bool:
 			t.ok(B.marks.rec(str(e.world.id if e.world is Dictionary else e.world)) != null, trail + ": its mark is in the world")
 	for next in row.get("unlock", []):
 		t.ok(B.bstate().rumours.has(next) or not B.rec(next).is_empty(), trail + ": word of " + next)
-	t.eq(sv.item_count("stardust") - dust, B.jobs.FIRST if q.has("job") else int(row.get("reward", {}).get("dust", 0)), trail + ": paid")
+	t.eq(sv.item_count("stardust") - dust, (B.jobs.FIRST if row.get("clear", true) else B.jobs.AGAIN) if q.has("job") else int(row.get("reward", {}).get("dust", 0)), trail + ": paid")
 	for i in row.get("reward", {}).get("items", {}):
 		t.ok(sv.item_count(i) > 0, trail + ": " + i + " in her bag")
 	if row.has("rest"):
@@ -734,6 +737,49 @@ func _offers() -> void:
 	t.ok(not B.runs.has("mill_song") or B.quests.mill_song.nodes.has(B.runs.mill_song.node), "a node that is gone starts the quest over")
 
 
+# ---- a close look ----------------------------------------------------------------------------------------------------
+
+func _bent() -> void:
+	g.sys("quests").debug_skip_to("flowers", "woods")
+	await _fresh()
+	H.dry()
+	for row in [["crossroad_soup", "cook", 12.0], ["tide_choir", "first", 12.0], ["borrowed_sun", "yard", 12.0], ["good_night", "first", 22.0], ["yesterday_fish", "line", 12.0]]:
+		var id: String = row[0]
+		await H.set_hour(row[2])
+		B.accept(id)
+		B.runs[id].go(row[1])
+		await H.R.f(3)
+		if B.runs[id].objs.is_empty():
+			t.fail("%s: %s waits for %s at %.1f" % [id, row[1], B.runs[id].waiting, B.hour()])
+			B.leave(id)
+			continue
+		var o = B.runs[id].objs[0]
+		var at: Vector3 = o.targets()[0]
+		for how in ["hit", "carried off", "dead"]:
+			P.teleport(at + Vector3(0, 0.3, 0), true)
+			W.settle(at)
+			var sit: Callable = o._sit if o.has_method("_sit") else func(): if o._piece(): o._piece()._start()
+			await H.R.until(func():
+				B._queue.clear()
+				if B.can_talk() and not Lens.open():
+					sit.call()
+				return Lens.open() and o.live(), 6.0)
+			t.ok(Lens.open() and o.live() and not P.control, "%s: she is bent over it" % id)
+			match how:
+				"hit":
+					g.emit("player:damaged", {"amount": 1.0})
+				"carried off":
+					P.teleport(at + Vector3(420, 90, 0), false)
+				"dead":
+					P.dead = true
+			await H.R.f(40)
+			P.dead = false
+			await H.R.f(10)
+			t.ok(not Lens.open() and P.control and not o.live(), "%s: %s, and she is up again (lens %s, hands %s, at it %s)" % [id, how, Lens.open(), P.control, o.live()])
+		B.leave(id)
+		await H.R.f(3)
+
+
 # ---- day work --------------------------------------------------------------------------------------------------------
 
 func _work() -> void:
@@ -766,6 +812,7 @@ func _work() -> void:
 	t.eq(paid, [60, 60, 60, 20], "forty for each new way, no more than sixty a day, ten for one she knows")
 	t.ok(seen.job_roofs.size() == 3 and seen.job_lunch.size() == 3, "three days, three ways")
 	t.eq(J.wins("job_roofs"), 4, "it knows how often she came first")
+	t.eq([J.pay("a:b", 0, false, false), J.pay("a:b", 0, true), J.pay("a:b")], [10, 40, 10], "a race lost pays ten, and the forty still wait for the first one won")
 	# the papers on the board itself
 	var at: Vector3 = Places.at(B.marks.defs.board_home.at)
 	P.teleport(at + Vector3(2, 0.5, 2), true)
@@ -823,7 +870,7 @@ func _sun() -> void:
 	await H.R.f(3)
 	t.ok(not sky.lake_scene and w.day_runs, "somebody needs the night: the day goes on")
 	_near(B.hour(), B.HELD, 0.05, "… from the hour it stood at")
-	_near(rad_to_deg(seen.angle_to(sky.sun_dir)), 0.0, 1.5, "… and the sun does not jump")
+	_near(rad_to_deg(seen.angle_to(sky.sun_dir)), 0.0, 1.5 + rad_to_deg(0.015), "… and the sun does not jump")    # the held sun sways by that much (sky.gd)
 	await B.rest_until(22.5)
 	await H.R.f(3)
 	_near(B.hour(), 22.5, 0.05, "she waits until half past ten")

@@ -72,13 +72,12 @@ func _rise() -> void:
 
 func tick(dt: float, near: bool) -> int:
 	var pot := _pot() if near else null
+	if _on and (pot == null or not Lens.open() or Lens.asked(dt, false)):
+		_rise()
 	if pot == null:
 		return 0
 	Table.set_pot(pot, (_step() + _way) / d.steps.size(), _heat if _on else 0.3)
 	if not _on:
-		return 0
-	if not Lens.open() or Lens.asked(dt, false):
-		_rise()
 		return 0
 	_t += dt
 	var I = G.sys("input")

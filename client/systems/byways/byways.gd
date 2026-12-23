@@ -400,7 +400,7 @@ func close(run, end: String) -> void:
 	if quests[id].has("job"):
 		r["day"] = jobs.day()
 		var extra := int(e.get("extra", 0)) * int(r.get("vars", {}).get("kept", 0))
-		r.vars["paid"] = jobs.pay("%s:%s" % [id, r.get("vars", {}).get("way", "")], extra, e.get("first", false))
+		r.vars["paid"] = jobs.pay("%s:%s" % [id, r.get("vars", {}).get("way", "")], extra, e.get("first", false), e.get("clear", true))
 	elif w and P and e.get("reward") is Dictionary:
 		w.grant(e.reward, P.pos + Vector3(0, 0.4, 0))
 	for next in e.get("unlock", []):
@@ -735,8 +735,11 @@ func forecast() -> Array:
 
 func _process(dt: float) -> void:
 	var mode := G.mode
+	var P = G.sys("player")
 	if mode == "title" or mode == "ending":
 		_set_mood("")
+	if mode == "title" or P == null or P.dead:
+		Lens.off()
 	if people == null or not has_journey():
 		return
 	time += dt
@@ -745,7 +748,6 @@ func _process(dt: float) -> void:
 	people.update(dt)
 	marks.update(dt)
 	paper.update(dt, time)
-	var P = G.sys("player")
 	if mode != "play" or P == null or P.dead:
 		return
 	dt = minf(dt, 0.1)
@@ -783,6 +785,8 @@ func _process(dt: float) -> void:
 
 
 func _on_event(e, name: String) -> void:
+	if name == "player:damaged":
+		Lens.off()              # whoever is hit looks up from what she was bent over
 	var list := _live
 	for r in list:
 		r.on_event(name, e if e is Dictionary else {})

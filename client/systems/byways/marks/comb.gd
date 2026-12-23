@@ -56,7 +56,7 @@ func tick(dt: float) -> void:
 	if close:
 		if _wag == 0 and was > 0:
 			watched += 1
-		if Lens.asked(dt):
+		if not Lens.open() or Lens.asked(dt):
 			_back()
 
 

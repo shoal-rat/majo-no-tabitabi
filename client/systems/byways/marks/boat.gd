@@ -191,7 +191,9 @@ func tick(_dt: float) -> void:
 		Coast.set_eyes(_n, _shy)
 
 
+## Another journey is loaded in mid-water: it has its own place for her.
 func free_all() -> void:
 	if _riding:
-		_leave(false)
+		_pl().stage_seat()
+		_pl().set_control(true)
 	super()

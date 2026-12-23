@@ -58,18 +58,20 @@ func wins(key: String) -> int:
 	return int(purse().won.get(key, 0))
 
 
-## A piece of day work is done: what it pays, and it is paid. first: she came in first (the next time they fly faster).
-func pay(key: String, extra := 0, first := false) -> int:
+## A piece of day work is done: what it pays, and it is paid. first: she came in first (the next time they fly faster). clear: false
+## when it did not come off (a race lost): that pays AGAIN, and FIRST still waits for her.
+func pay(key: String, extra := 0, first := false, clear := true) -> int:
 	var p := purse()
 	if int(p.get("day", -1)) != day():
 		p["day"] = day()
 		p["dust"] = 0
 	var n := int(p.n.get(key, 0))
-	p.n[key] = n + 1
+	if clear:
+		p.n[key] = n + 1
 	if first:
 		var who := key.get_slice(":", 0)
 		p.won[who] = int(p.won.get(who, 0)) + 1
-	var dust := mini((FIRST if n == 0 else AGAIN) + extra, DAY_MAX - int(p.dust))
+	var dust := mini((FIRST if clear and n == 0 else AGAIN) + extra, DAY_MAX - int(p.dust))
 	if dust > 0:
 		p["dust"] = int(p.dust) + dust
 		var P = G.sys("player")

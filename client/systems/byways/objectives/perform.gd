@@ -65,10 +65,10 @@ func _rise() -> void:
 
 
 func tick(dt: float, near: bool) -> int:
-	if not _on or not near:
+	if not _on:
 		return 0
 	var c = _choir()
-	if c == null or not Lens.open() or Lens.asked(dt, false):
+	if not near or c == null or not Lens.open() or Lens.asked(dt, false):
 		_rise()
 		return 0
 	hear(place("stand"), 60.0)

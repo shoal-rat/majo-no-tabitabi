@@ -188,7 +188,7 @@
 				"next": [{ "if": "place==first", "to": "end:first" }, { "to": "end:second" }]
 			}
 		},
-		"ends": { "first": { "first": true, "effects": [] }, "second": { "effects": [] } }
+		"ends": { "first": { "first": true, "effects": [] }, "second": { "clear": false, "effects": [] } }
 	},
 	{
 		"id": "job_geckos",

@@ -60,8 +60,10 @@ func _rise() -> void:
 
 
 func tick(dt: float, near: bool) -> int:
-	var m = _mirror() if near or _on else null
+	var m = _mirror() if near else null
 	if m == null:
+		if _on:
+			_rise()
 		return 0
 	if not _on:
 		m.aim(_spot())
