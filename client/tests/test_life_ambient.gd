@@ -140,10 +140,12 @@ func run(t) -> void:
 	if sky:
 		sky.set_hour(12.0)
 		await t.frames(3)
+		A.own_panes = false        # update() has asked the house fronts in between
 		A.apply_view(inside, float(sky.weather.sunlight), float(sky.weather.night), 0.0)
 		t.ok(not A._win.visible, "noon: windows off (sunlight %.2f)" % float(sky.weather.sunlight))
 		sky.set_hour(23.0)
 		await t.frames(3)
+		A.own_panes = false
 		A.apply_view(inside, float(sky.weather.sunlight), float(sky.weather.night), 0.0)
 		t.ok(A._win.visible and A.windows_k > 0.9, "23:00: windows on (sunlight %.2f, k %.2f)" % [float(sky.weather.sunlight), A.windows_k])
 		var a_night: float = A._mist_mat.get_shader_parameter("u_alpha")
