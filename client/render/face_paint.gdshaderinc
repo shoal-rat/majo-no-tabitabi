@@ -31,9 +31,10 @@ vec3 face_ink_shape(vec3 p, vec2 uv, vec2 ink, vec4 f_lash, vec4 f_brow) {
 		z = 0.0014 * (1.0 - up);   // and lies on the lid, not in it
 		if (ink.x > 0.5) {
 			o.y += th * (f_lash.x - 1.0);
-			o += f_lash.y * (vec2(0.0031, 0.0021) * face_spike(k, 24.0) + vec2(0.0024, 0.0027) * face_spike(k, 21.0) + vec2(0.0010, 0.0013) * face_spike(k, 18.0)
+			// thin flicks: the point leaves along the curve, the vertex after it falls back into the body of the lash
+			o += f_lash.y * (vec2(0.0036, 0.0016) * face_spike(k, 24.0) + vec2(0.0032, 0.0023) * face_spike(k, 21.0) + vec2(0.0020, 0.0017) * face_spike(k, 18.0)
 				+ vec2(-0.0016, 0.0010) * face_spike(k, 4.0));
-			o.y -= f_lash.y * 0.0007 * (face_spike(k, 25.0) + face_spike(k, 22.0) + face_spike(k, 19.0));
+			o.y -= f_lash.y * (0.0024 * face_spike(k, 25.0) + 0.0019 * face_spike(k, 22.0) + 0.0012 * face_spike(k, 19.0));
 			o += f_lash.z * vec2(0.0022, 0.0016) * face_spike(k, 28.0);
 		} else {
 			o += f_lash.z * vec2(0.0022, 0.0016) * face_spike(k, 28.0);
