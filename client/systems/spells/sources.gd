@@ -226,6 +226,9 @@ func update(dt: float) -> void:
 		s.step(dt, P)
 	if due.is_empty() or busy or G.mode != "play":
 		return
+	if not met(due[0].id):           # another save has taken the place of the one that earned it
+		due.pop_front()
+		return
 	if _calm():
 		_calm_t += dt
 		if _calm_t >= CALM:

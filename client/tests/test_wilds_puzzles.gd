@@ -67,8 +67,10 @@ func run(t_) -> void:
 			await _open(p)
 		C.flush()
 		t.eq(PZ.state(p.id), "open", "%s (%s) at 「%s」: solved with a real spell, chest opened" % [p.id, p.kind, Wl.lm_name(p.lm)])
+		await _listen()
 	C.flush()
 	t.eq(PZ.counts().open, 17, "all 17 chests opened")
+	t.ok(S.knows("sun"), "the second of the two fires brought her the sun magic")
 	var want := 0
 	for p in PZ.list:
 		want += int(p.def.loot.get("dust", 0))
@@ -128,6 +130,23 @@ func _run(sec: float, dt := 0.05) -> void:
 		S._process(dt)
 		Wl._process(dt)
 		C._process(dt)
+
+
+## Both fires lit, she has a moment of her own (systems/spells/sources.gd): it is heard out before she goes on.
+func _listen() -> void:
+	var A = S.sources
+	var story = g.sys("story")
+	var ui = g.sys("ui")
+	for n in 900:
+		if A.due.is_empty() and not A.busy:
+			return
+		if ui.screens.ceremony.L != null:
+			ui.screens.ceremony._finish_reveal(ui.screens.ceremony.L)
+		elif story.dialogue.active:
+			story.dialogue.skip()
+			ui.cancel_dialogue()
+		await t.physics_frame
+	t.fail("a learning scene that does not end")
 
 
 func _settle(at: Vector3) -> void:

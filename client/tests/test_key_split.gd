@@ -23,6 +23,7 @@ func run(t_) -> void:
 	P = g.sys("player")
 	var sv = g.sys("save")
 	var keys: Dictionary = I.keys.duplicate()
+	var st0: Dictionary = sv.state.duplicate(true)
 	g.mode = "play"
 	g.params["god"] = true
 	P.use_arena()
@@ -38,6 +39,9 @@ func run(t_) -> void:
 	I.keys = keys
 	I.apply_bindings()
 	P.use_world()
+	g.params.erase("god")
+	sv.state = st0
+	S._refresh_rows()
 
 
 ## n physics ticks and a whole frame after them: the craft arts read their keys once a frame.
@@ -254,6 +258,7 @@ func _pad() -> void:
 	P.auto_fwd = false
 	await _rest()
 	I._pad = -1
+	g.sys("ui").input.using_pad = false      # the labels go back to the keyboard
 
 
 ## A touch button names the art it means.
