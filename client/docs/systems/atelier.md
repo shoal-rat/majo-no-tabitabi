@@ -30,10 +30,9 @@ UVs and weights over the whole leg, including when the knee bends on the broom.
 
 ## What to compare
 
-The [gliding screenshot](https://www.vpm.org/npr-news/2020-11-26/genshin-impact-is-free-to-play-fun-if-you-can-resist-opening-your-wallet)
-and [dialogue screenshot](https://www.hoyolab.com/article/6166553) from Genshin Impact served as visual targets.
-The useful cues are a legible silhouette at travel distance, distance between foreground greens and blue hills,
-and facial planes readable in shade. The reference was published gameplay imagery. No reference game was run or extracted.
+The game's own paintings (`assets/web/ui`: portraits and outfit plates) are the target for people and clothes.
+The cues to keep are a legible silhouette at travel distance, distance between foreground greens and blue hills,
+and facial planes readable in shade.
 
 For hair construction, the [anime modelling curriculum, lessons 24–29](https://blender-secrets-school.teachable.com/p/anime-character-modeling-in-blender)
 organises locks by volume and secondary splits. The [Blender to Godot character guide](https://codernunk.com/tutorials/complete-3d-character-guide/)
@@ -44,12 +43,39 @@ from the nearest matching height band of the existing hair. The 16 additions fol
 |---|---|---|
 | Shoulders pinched in the hand-held pose. The root seam came through the collar. | Resample both sleeves from 7 to 25 cross sections with quadratic weights. Ease the root into the bodice and bake the existing crease shade against the revised geometry. | Apprentice from front and side, arm lifts and seated poses |
 | Specular bands merged in the silver hair. Thin features and dark eyes disappeared under the hat. | Split secondary locks, break the shine into groups, shade the upper iris and retain catchlights. Warm the cheeks and lift bounced light in shadow. | Grass portrait, dusk back view, night close-up |
-| Hat and bow read as flat sheets. | Sweep a cord along the actual outer UV loop. Add two enamel leaves, a raised pin and a pendant. Reuse skin bindings and cache per costume. | Turn the camera to check brim curl, hair tips and sleeve openings |
+| Hat, collar, sleeves and coat read as flat sheets and hard cones. | Cut them anew after the paintings, see Clothes below. | Turn the camera to check brim curl, hair tips and sleeve openings |
 | Strong yellow greens and high-contrast foliage competed with the actor. | Cool and group grass colours, separate middle distances with a weather-dependent veil, warm cloud lips and lift bark in shade. Soften sharpening on strong edges. | Meadow, wood, city and aerial bay |
 | The waterline appeared as a continuous white strip. | Break the foam with the existing wave field, add a light trace to the moving river, graduate gravel on banks and moderate the town's raked ridges. | River bend, low crossing and town |
 | Landing squash varied with render time. Boots ignored the slope. | Solve the damped spring at the frame interval and feed two physics contacts into the animation modifier. | A long frame during landing and the arena slope |
 | Flying across a high pool used ocean height. A glancing wall contact retained inward speed. | Use the live water plane in flight, swimming, teleport and splash logic. Project wall velocity onto its tangent and preserve vertical momentum. | Temporary lake and flight along a wall |
 | Part immersion was linear at all angles. Floating props ignored the river's motion. | Integrate tilted box and cylinder cells and apply drag to velocity relative to the local flow. Share the dry-ground test with debris. | A tipped crate, a log, a raft and a removed pool |
+
+## Clothes
+
+Clothes are cut when a model loads, in the rig's bind space (arms level), from the supplied meshes, and kept on the mesh, so a
+second person of the same model costs nothing. The painting of each person is the pattern. No draw is added: a new piece stands in
+the surface of an old one (the shawl in the row of beads, the linen collar in the blouse), only the two near batches come on top.
+The two swim outfits take no part in any of this.
+
+| file | what it cuts |
+|---|---|
+| `actors/hat_fit.gd` | the travel hat: a brim 62 cm wide that dips in front and rises at her left with a thin edge, a lining that closes over the hair, two rose bands laid on the crown, a few soft creases. `tools/look/dye.gd` paints the crown's cloth into the lowest quarter of `render/tex/witch_hat.webp` |
+| `actors/garment_fit.gd` | the travel sleeves, slim to the elbow and then a bell of 15-17 cm whose folds open at the hem, with a paler lining that shows and its lower half on the sleeve chains; long folds down the coat's cape and skirt. Shell, facing and hem band and both shape keys take the same step, so the layers never cross |
+| `actors/fine_cut.gd` | every tier but low: the folded linen collar, the silk bow with two loops and two tails, the finer coat and the round cords down its fronts |
+| `actors/cloth_folds.gd` | the cast: bell sleeves for Fran, Saya and the examiner, gathered ones for the mother and the innkeeper, a shirt for the father (`CUTS`, one row per person), long uneven folds down coats, skirts and aprons, the valleys deeper in colour |
+| `actors/neckwear.gd` | the wrapped shawl and the gathered yoke of the mother, the innkeeper and the townswomen on their models, the examiner's jabot. The shawl is laid out on the standing figure and taken back to the bind pose with the weights it will hang from |
+| `actors/household_tailor.gd` | which piece of the cast gets which cut, and its colour. Two weaves are kept on each mesh: the model's own for low and the crowd, a finer one for every other tier |
+| `actors/cloth_grid.gd` | a panel read as rows and columns whatever order the importer gave the vertices, woven finer through its own threads and written back with fresh normals |
+| `actors/costume_detail.gd`, `actors/needlework.gd`, `actors/household_details.gd` | the near batches: the cord round the brim, pipings, seams, linen inner cuffs, the father's ascot, the shawl's rolled hems, the innkeeper's key |
+
+- A fold is a field over the place: a point's step depends on where it is and on nothing else. So a coat, its lining and its trims
+  keep their distances without knowing of each other. A band or a stitched star lies 3 mm out on its cloth, because its coarser
+  thread would cut through the curve.
+- A shallow fold only shows near the edge of the cel light, so the valleys also carry a tint in the vertex colour (`VALLEY`).
+- The cast's coats, skirts and aprons hang from the ten skirt chains with the share their hips and thighs carried
+  (`Actor._drape_long_cloth`, [player.md](player.md)), so they swing in a walk instead of turning with the pelvis.
+- To change a cut, change the tables at the top of these files; `tests/test_atelier`, `test_tailoring`, `test_pleats`,
+  `test_filigree`, `test_cast_seams` and `test_clip` hold the seams, weights and clearances.
 
 ## Face and expression pass
 
@@ -77,7 +103,7 @@ each target and rest with 288 frontal rays through skin and sclera. In the origi
 
 `actors/household_tailor.gd` adjusts the fit of sleeves, waistcoat, hair and apron. Both parents and the innkeeper
 keep this cut at all distances and qualities. Each has one extra near batch at medium and above, with waist and shoulder
-weights taken from the actual garments. This is applied after baking the contact and lighting data.
+weights taken from the actual garments.
 The fitted sailor collars and piping follow the shoulder weights. The apprentice's blouse continues up to
 the neck, and roots and ribbons are fitted to the actual crowns. `tests/test_cast_seams.gd` checks skin
 weights, the open neck and scalp edges through every expression, the shirt front, hat and collar trim.
@@ -93,8 +119,7 @@ which fades at small scales. The expression reel cycles the full set at 0.4 seco
 
 ## Wall and ledge pass
 
-The [published climbing view](https://www.4gamers.co.th/news/detail/3143/genshin-impact-review)
-was a reference for reading a pose from behind. The timings and contacts here are specific to the client's rig.
+The timings and contacts here are specific to the client's rig.
 In the old side capture the wrists at 1.6 s reached only 0.24–0.27 m forward while the wall was 0.47 m away.
 Both arms reached overhead even when stopped. The wall take uses a real 6 m collider in the test arena, drawn with
 a fixed grid for judging slip. It drives the controller through the approach, ascent, pause, traverse and mantle.
@@ -114,6 +139,8 @@ a fixed grid for judging slip. It drives the controller through the approach, as
 - The travelling outfit has an additional normalized fold key on the outer shell, facing and hem. It gathers the
   lower panels by up to 152 mm while climbing and fades during the step up. The authored riding key stays intact.
   A city replay starts at (-2155.202, 30, -540) and uses the street's own wall colliders.
+- The nightdress has no such key. `actors/voile_drape.gd` holds its skirt outside both knees in every row while she climbs, also
+  with the knees far apart (`tests/test_clip._running_hem` samples the climb and a run on the flat).
 - In one high-tier run the worst difference between requested and solved joint positions was 0.5 mm over 750
   planted wrist and ankle samples during ascent, pause, traverse and descent. This measures joint targets on the
   planar fixture. It does not measure fingertip penetration on arbitrary terrain. The test also exercises a ladder

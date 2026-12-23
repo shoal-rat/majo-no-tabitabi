@@ -6,7 +6,7 @@ extends RefCounted
 const KEY := &"household_cut"
 const NEAR := &"household_fine"      # the same cut woven finer, for every tier but low
 const Folds := preload("res://actors/cloth_folds.gd")
-const Shawl := preload("res://actors/shawl_fit.gd")
+const Neckwear := preload("res://actors/neckwear.gd")
 const Mantle := preload("res://actors/mantle_fit.gd")
 const Hair := preload("res://actors/cast_hair.gd")
 const Hat := preload("res://actors/cast_hat.gd")
@@ -64,9 +64,9 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 	mat.albedo_color = PALETTE.get(piece, source.albedo_color)
 	var a := src.surface_get_arrays(0)
 	if piece in [&"mother_collar", &"innkeeper_collar"]:
-		a = Shawl.yoke(a, part.skin, fine)
+		a = Neckwear.yoke(a, part.skin, fine)
 	elif piece in [&"mother_metal", &"innkeeper_metal"]:
-		a = Shawl.arrays(part.skin, fine, -1.0 if piece == &"innkeeper_metal" else 1.0)
+		a = Neckwear.arrays(part.skin, fine, -1.0 if piece == &"innkeeper_metal" else 1.0)
 		if a.is_empty():
 			return src
 		mat.resource_name = "cloth_shawl_wool"
@@ -85,11 +85,18 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 	var cape := piece in [&"exam_collar", &"exam_edge", &"fran_collar", &"fran_edge"]
 	if cape and not Mantle.lay(part, a, piece.ends_with("_edge")):
 		return src
+	if cape and fine:                     # the band on the skirt's hem goes with its finer cloth
+		a = Folds.finer(piece, a)
+		original = a[Mesh.ARRAY_VERTEX].duplicate()
 	var shaped := cape or hair or layers.has(piece)
 	if not shaped:
 		if fine and Folds.takes(piece):
 			a = Folds.finer(piece, a)
-			original = a[Mesh.ARRAY_VERTEX].duplicate()
+			if piece == &"saya_edge":
+				a = Folds.piped(a, part.get_node_or_null("../saya_collar"))
+		if piece == &"exam_blouse":
+			a = Neckwear.jabot(a, part.skin, fine)
+		original = a[Mesh.ARRAY_VERTEX].duplicate()
 		shaped = _shape(piece, a, mat) or piece == &"saya_blouse"
 	if Folds.takes(piece):
 		shaped = true
@@ -157,15 +164,25 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 				p.z += 0.102 * (p.z + 0.006) * belt
 				# The inner tail drapes over the gathered skirt.
 				p.z += 0.006 * (1.0 - smoothstep(0.90, 0.99, p.y))
-		&"saya_blouse":
-			# Tucked into the skirt, and flat under the jacket's fronts.
-			var tuck := smoothstep(1.000, 0.935, p.y)
-			p.x *= 1.0 - 0.13 * tuck
-			p.z *= 1.0 - 0.15 * tuck
+		&"saya_blouse", &"fran_blouse", &"exam_blouse":
+			# Flat under the jacket's fronts, and Saya's tucked into her skirt.
 			if p.z > 0.0:
-				p.z -= 0.008 * smoothstep(0.046, 0.074, x) * smoothstep(1.03, 1.08, p.y) * smoothstep(1.24, 1.20, p.y)
+				p.z -= 0.013 * smoothstep(0.044, 0.074, x) * smoothstep(1.03, 1.08, p.y) * smoothstep(1.25, 1.21, p.y)
+			if piece == &"saya_blouse":
+				var tuck := smoothstep(1.000, 0.935, p.y)
+				p.x *= 1.0 - 0.13 * tuck
+				p.z *= 1.0 - 0.15 * tuck
 		&"saya_skirt":
-			p.y += 0.026 * smoothstep(0.930, 0.985, p.y)      # its band goes up under the belt
+			var band := smoothstep(0.930, 0.985, p.y)         # its band goes up under the belt
+			p.y += 0.026 * band
+			p.x *= 1.0 - 0.10 * band
+			p.z *= 1.0 - 0.10 * band
+		&"fran_accent", &"exam_accent":
+			# The tie's two tails: broader towards their ends, and over the jabot.
+			if x < 0.06:
+				p.x *= 1.10 + 0.32 * smoothstep(1.245, 1.090, p.y)
+				if piece == &"exam_accent":
+					p.z += 0.016 * smoothstep(1.262, 1.215, p.y) + 0.006
 		&"father_coat":
 			# Rows run from hem to neckline. The top now goes over the
 			# shoulder instead of ending in the middle of the shirt.
@@ -240,7 +257,9 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 		&"mother_sash":
 			# The bib and the short belt have independent UV charts.
 			if p.z > 0.02 and p.y > 0.848:
-				p.z += (0.005 + 0.010 * smoothstep(1.096, 1.134, p.y)) * smoothstep(0.848, 0.976, p.y)
+				p.z += 0.005 * smoothstep(0.848, 0.976, p.y)
+				p.y -= 0.72 * maxf(p.y - 1.10, 0.0)        # the bib ends under the shawl
+				p.z -= 0.010 * smoothstep(1.06, 1.12, p.y)
 			if p.y > 1.02 and p.y < 1.06 and absf(p.z) < 0.1 and x > 0.067:
 				p.x *= 1.06
 	return p

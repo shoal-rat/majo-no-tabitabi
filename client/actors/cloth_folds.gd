@@ -56,7 +56,7 @@ static func hangs(piece: String) -> bool:
 static func finer(piece: String, a: Array) -> Array:
 	var part := piece.get_slice("_", 1)
 	var band := part == "edge"
-	if not part in CLOTH and not band:
+	if piece == "saya_sash" or (not part in CLOTH and not band):
 		return a
 	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var sheets := []
@@ -72,6 +72,18 @@ static func finer(piece: String, a: Array) -> Array:
 		else:
 			sheets.append(Grid.weave(a, rows, by.x, by.y))
 	return Grid.surface(sheets, a, keep) if sheets else a
+
+
+## Saya's trims with a thin cord down both front edges of her jacket, where the lapels turn.
+static func piped(a: Array, collar: MeshInstance3D) -> Array:
+	var from := collar.mesh.surface_get_arrays(0) if collar and collar.mesh else []
+	var cords := []
+	for panel: Array in Islands.panels(from) if from else []:
+		var rows := Grid.read(from[Mesh.ARRAY_TEX_UV], panel) if panel.size() == 49 else []
+		if rows.size() == 7:
+			var lapel := Grid.weave(from, rows, 3)
+			cords.append(Grid.cord(lapel, 0 if absf(lapel.p[0].x) < absf(lapel.p[lapel.cols - 1].x) else lapel.cols - 1, 0.0023))
+	return Grid.surface(cords, a, PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))) if cords else a
 
 
 ## A panel's reach: its farthest x, its top, its farthest from the middle axis.
@@ -101,8 +113,10 @@ static func lay(piece: String, a: Array) -> void:
 			continue
 		for i: int in panel:
 			var q := _sleeve(cut, p[i], part) if span.x > 0.4 else _skirt(cut, p[i], piece)
-			if span.x <= 0.4 and span.y < 1.3 and part in ["edge", "hatEdge", "metal"]:
-				var out := Vector2(p[i].x, p[i].z).normalized() * LIFT
+			if span.x <= 0.4 and part in ["edge", "hatEdge", "metal"]:
+				var out := Vector2(p[i].x, p[i].z).normalized() * (LIFT * smoothstep(1.14, 1.08, p[i].y))
+				if piece == "saya_edge" and span.y < 1.06:      # the cords of her belt lie on it already
+					out *= 0.3
 				q += Vector4(out.x, 0.0, out.y, 0.0)
 			p[i] = Vector3(q.x, q.y, q.z)
 			if not tone.is_empty():

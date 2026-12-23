@@ -188,33 +188,7 @@ static func _coat(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 			var mean := 0.0
 			for q: Vector3 in a[Mesh.ARRAY_VERTEX]:
 				mean += q.x
-			a = Grid.surface([_cord(cloth, mean > 0.0)])
+			var edge := 0 if (cloth.p[(cloth.rows - 1) * cloth.cols].x > 0.0) == (mean > 0.0) else cloth.cols - 1
+			a = Grid.surface([Grid.cord(cloth, edge, 0.0036, Vector2(0.061, ROSE))])
 		_add(out, a, src, s)
 	return out
-
-
-## A round cord sewn down the coat's front edge.
-static func _cord(cloth: Grid.Sheet, left: bool) -> Grid.Sheet:
-	const SIDES := 6
-	const R := 0.0036
-	var edge := 0 if (cloth.p[(cloth.rows - 1) * cloth.cols].x > 0.0) == left else cloth.cols - 1
-	var s := Grid.Sheet.plain(cloth.rows, SIDES + 1, 0)
-	for r in s.rows:
-		var i := r * cloth.cols + edge
-		var along := (cloth.p[mini(r + 1, s.rows - 1) * cloth.cols + edge] - cloth.p[maxi(r - 1, 0) * cloth.cols + edge]).normalized()
-		var up := cloth.n[i]
-		var side := along.cross(up).normalized()
-		for j in SIDES + 1:
-			var angle := TAU * j / SIDES
-			var at := r * s.cols + j
-			s.p[at] = cloth.p[i] + up * (cos(angle) * R - 0.0005) + side * (sin(angle) * R)
-			s.uv[at] = Vector2(0.061, ROSE)
-			for k in 4:
-				s.b[4 * at + k] = cloth.b[4 * i + k]
-				s.w[4 * at + k] = cloth.w[4 * i + k]
-	s.dress()
-	# the cord's skin faces out
-	if s.n[0].dot(s.p[0] - cloth.p[edge]) < 0.0:
-		s.turn = true
-		s.dress()
-	return s

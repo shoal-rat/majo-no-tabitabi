@@ -154,6 +154,31 @@ static func _blend(a: Array, s: Sheet, at: int, from: Array, share: Array) -> vo
 		s.w[4 * at + k] = mix[keys[k]] / sum
 
 
+## A round cord sewn along one column of a sheet, `thick` in radius, all of it on one spot of the texture.
+static func cord(cloth: Sheet, edge: int, thick: float, swatch := Vector2.ZERO) -> Sheet:
+	const SIDES := 6
+	var s := Sheet.plain(cloth.rows, SIDES + 1, 0)
+	for r in s.rows:
+		var i := r * cloth.cols + edge
+		var along := (cloth.p[mini(r + 1, s.rows - 1) * cloth.cols + edge] - cloth.p[maxi(r - 1, 0) * cloth.cols + edge]).normalized()
+		var up := cloth.n[i]
+		var side := along.cross(up).normalized()
+		for j in SIDES + 1:
+			var angle := TAU * j / SIDES
+			var at := r * s.cols + j
+			s.p[at] = cloth.p[i] + up * ((cos(angle) - 0.14) * thick) + side * (sin(angle) * thick)
+			s.uv[at] = swatch
+			for k in 4:
+				s.b[4 * at + k] = cloth.b[4 * i + k]
+				s.w[4 * at + k] = cloth.w[4 * i + k]
+	s.dress()
+	# the cord's skin faces out
+	if s.n[0].dot(s.p[0] - cloth.p[edge]) < 0.0:
+		s.turn = true
+		s.dress()
+	return s
+
+
 ## The sheets as one surface's arrays, with whatever panels of the old surface stay as they were (`keep`: vertex numbers).
 static func surface(sheets: Array, a: Array = [], keep: PackedInt32Array = []) -> Array:
 	var out := []

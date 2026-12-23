@@ -1,27 +1,31 @@
 @tool
 extends RefCounted
-## The household women from the shoulders up. A wrapped shawl over the blouse: one strip of soft wool that starts under her right breast, goes round the
-## right shoulder, the back and the left shoulder, crosses the chest and is thrown over its own beginning. It is laid out on the
-## standing figure (arms down) and taken back to the bind pose with the weights it will hang from. Under it the blouse's gathered
-## yoke. They stand where the model has a row of beads and two flat collar flaps.
+## What the cast wears round the neck. The household women have a wrapped shawl: one strip of soft wool that starts under the right
+## breast, goes round the right shoulder, the back and the left shoulder, crosses the chest and is thrown over its own beginning. It
+## is laid out on the standing figure (arms down) and taken back to the bind pose with the weights it will hang from. Under it lies
+## the blouse's gathered yoke; both stand where the model has a row of beads and two flat collar flaps. The examiner has a jabot in
+## two tiers.
 const Grid := preload("res://actors/cloth_grid.gd")
 const Islands := preload("res://actors/cloth_islands.gd")
 ## where the strip goes: at each step the neck edge, two lines over the shoulder, the hem
 const STRIP := [
 	[Vector3(0.035, 1.185, 0.118), Vector3(0.040, 1.150, 0.126), Vector3(0.045, 1.115, 0.126), Vector3(0.050, 1.080, 0.120)],
 	[Vector3(-0.030, 1.240, 0.098), Vector3(-0.055, 1.190, 0.119), Vector3(-0.070, 1.145, 0.127), Vector3(-0.080, 1.095, 0.124)],
-	[Vector3(-0.066, 1.296, 0.046), Vector3(-0.115, 1.255, 0.088), Vector3(-0.155, 1.185, 0.100), Vector3(-0.170, 1.090, 0.104)],
-	[Vector3(-0.074, 1.318, 0.000), Vector3(-0.140, 1.303, 0.012), Vector3(-0.200, 1.215, 0.030), Vector3(-0.228, 1.080, 0.036)],
+	[Vector3(-0.067, 1.302, 0.049), Vector3(-0.115, 1.262, 0.090), Vector3(-0.155, 1.185, 0.100), Vector3(-0.170, 1.090, 0.104)],
+	[Vector3(-0.076, 1.328, 0.000), Vector3(-0.140, 1.312, 0.012), Vector3(-0.200, 1.215, 0.030), Vector3(-0.228, 1.080, 0.036)],
 	[Vector3(-0.056, 1.320, -0.050), Vector3(-0.128, 1.292, -0.052), Vector3(-0.186, 1.190, -0.066), Vector3(-0.205, 1.030, -0.078)],
 	[Vector3(0.000, 1.316, -0.080), Vector3(0.000, 1.262, -0.098), Vector3(0.000, 1.130, -0.112), Vector3(0.000, 0.975, -0.126)],
 	[Vector3(0.056, 1.320, -0.050), Vector3(0.128, 1.292, -0.052), Vector3(0.186, 1.190, -0.066), Vector3(0.205, 1.030, -0.078)],
-	[Vector3(0.074, 1.318, 0.002), Vector3(0.140, 1.303, 0.014), Vector3(0.200, 1.215, 0.034), Vector3(0.226, 1.075, 0.042)],
-	[Vector3(0.064, 1.294, 0.050), Vector3(0.115, 1.255, 0.092), Vector3(0.156, 1.180, 0.108), Vector3(0.170, 1.075, 0.114)],
+	[Vector3(0.076, 1.328, 0.002), Vector3(0.140, 1.312, 0.014), Vector3(0.200, 1.215, 0.034), Vector3(0.226, 1.075, 0.042)],
+	[Vector3(0.067, 1.302, 0.053), Vector3(0.115, 1.262, 0.094), Vector3(0.156, 1.180, 0.108), Vector3(0.170, 1.075, 0.114)],
 	[Vector3(0.030, 1.238, 0.102), Vector3(0.062, 1.186, 0.126), Vector3(0.084, 1.130, 0.138), Vector3(0.098, 1.052, 0.138)],
 	[Vector3(-0.020, 1.196, 0.128), Vector3(-0.002, 1.148, 0.142), Vector3(0.006, 1.098, 0.149), Vector3(0.006, 1.032, 0.148)],
 	[Vector3(-0.072, 1.170, 0.126), Vector3(-0.076, 1.124, 0.140), Vector3(-0.080, 1.076, 0.146), Vector3(-0.086, 1.010, 0.146)],
 	[Vector3(-0.112, 1.158, 0.114), Vector3(-0.128, 1.112, 0.128), Vector3(-0.140, 1.060, 0.134), Vector3(-0.150, 0.992, 0.134)]]
 const FOLD := 0.0105                       # m
+## a tier of the jabot from its gathers down to its hem: height, half width, how far forward; the lower tier first
+const TIERS := [[[1.188, 0.026, 0.119], [1.165, 0.040, 0.124], [1.138, 0.050, 0.127], [1.116, 0.056, 0.128], [1.100, 0.058, 0.127]],
+	[[1.252, 0.018, 0.096], [1.230, 0.032, 0.111], [1.205, 0.043, 0.124], [1.182, 0.050, 0.132], [1.164, 0.053, 0.134]]]
 ## the yoke from its little frill down over the chest: height, half width, how far it reaches forward and back
 const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620], [1.3125, 0.0465, 0.0370, 0.0570], [1.2990, 0.0600, 0.0500, 0.0680], [1.2790, 0.0890, 0.0690, 0.0840],
 	[1.2480, 0.1300, 0.0800, 0.0850], [1.2050, 0.1480, 0.1010, 0.0900]]
@@ -67,10 +71,7 @@ static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 			var i := r * s.cols + j
 			s.p[i] = Vector3(out.x * float(YOKE[r][1]), y, out.z * reach - 0.010) + out * (0.0032 + 0.0026 * open * pleat)
 			s.uv[i] = Vector2(4.0 * j / (s.cols - 1), 1.0 - float(r) / (s.rows - 1))
-			var low := smoothstep(1.235, 1.195, y)
-			s.b[4 * i + 1] = binds[1]
-			s.w[4 * i] = 1.0 - 0.18 * low
-			s.w[4 * i + 1] = 0.18 * low
+			_trunk(s, i, y, binds, 1.0)
 			tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), open * maxf(-pleat, 0.0) * 0.8))
 	s.dress()
 	if s.n[s.cols * 3 + s.cols / 2].z < 0.0:
@@ -79,6 +80,50 @@ static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 	var whole := Grid.surface([s], a, cuffs)
 	whole[Mesh.ARRAY_COLOR] = tone
 	return whole
+
+
+## The examiner's blouse with two tiers of pleated linen down the front.
+static func jabot(a: Array, skin: Skin, fine: bool) -> Array:
+	var binds := _binds(skin)
+	if binds.size() < 5:
+		return a
+	var count: int = a[Mesh.ARRAY_VERTEX].size()
+	var tone := PackedColorArray()
+	tone.resize(count)
+	tone.fill(Color.WHITE)
+	var sheets := []
+	for tier: Array in TIERS:
+		var s := Grid.Sheet.plain(tier.size(), 33 if fine else 13, binds[0])
+		for r in s.rows:
+			var cut: Array = tier[r]
+			var open := float(r) / (s.rows - 1)
+			for j in s.cols:
+				var u := 2.0 * j / (s.cols - 1) - 1.0
+				var pleat := cos(PI * 6.0 * (u + 0.05 * sin(5.0 * u)))
+				var i := r * s.cols + j
+				s.p[i] = Vector3(cut[1] * u, cut[0] + 0.015 * open * u * u - 0.004 * open * pleat, cut[2] - 0.40 * cut[1] * u * u + 0.0058 * open * pleat)
+				s.uv[i] = Vector2(4.0 * j / (s.cols - 1), 1.0 - open)
+				_trunk(s, i, s.p[i].y, binds, 1.0)
+				tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), clampf(0.25 - 0.75 * pleat, 0.0, 1.0) * (0.35 + 0.5 * open)))
+		s.dress()
+		if s.n[s.cols + s.cols / 2].z < 0.0:
+			s.turn = true
+			s.dress()
+		sheets.append(s)
+	var whole := Grid.surface(sheets, a, PackedInt32Array(range(count)))
+	whole[Mesh.ARRAY_COLOR] = tone
+	return whole
+
+
+## Hang a point on the trunk's three bones by its height, with the share `k` of its weight.
+static func _trunk(s: Grid.Sheet, i: int, y: float, binds: PackedInt32Array, k: float) -> void:
+	var row := 0
+	while row < TRUNK.size() - 2 and y > TRUNK[row + 1][0]:
+		row += 1
+	var f := clampf(inverse_lerp(TRUNK[row][0], TRUNK[row + 1][0], y), 0.0, 1.0)
+	for d in 3:
+		s.b[4 * i + d] = binds[d]
+		s.w[4 * i + d] = k * lerpf(TRUNK[row][d + 1], TRUNK[row + 1][d + 1], f)
 
 
 ## The shawl as one surface; `side` -1 wraps it the other way round.
@@ -110,7 +155,7 @@ static func arrays(skin: Skin, fine: bool, side: float) -> Array:
 			# the folds run round with the strip and close up towards the thrown end
 			var wave := cos(TAU * (3.3 * pow(t, 0.9) + 0.55 * sin(2.2 * PI * along + 0.3) * t + 0.10 * sin(9.0 * along + 2.0) + 0.35 * along))
 			var crest := signf(wave) * pow(absf(wave), 0.7 if wave > 0.0 else 1.4)
-			var k := full * (0.55 + 0.45 * pow(sin(3.0 * PI * along + 1.0), 2.0))
+			var k := full * (0.55 + 0.45 * pow(sin(3.0 * PI * along + 1.0), 2.0)) * (1.0 - 0.7 * smoothstep(0.92, 1.0, along))
 			s.p[r * s.cols + j] += s.n[r * s.cols + j] * (FOLD * crest * k)
 			deep[r * s.cols + j] = clampf(-crest * k, 0.0, 1.0)
 	for i in s.p.size():
@@ -145,13 +190,7 @@ static func _hang(s: Grid.Sheet, i: int, binds: PackedInt32Array) -> void:
 	var p := s.p[i]
 	var high := clampf((p.y - 1.15) / 0.14, 0.0, 1.0)
 	var arm := smoothstep(0.115 - 0.055 * high, 0.195 + 0.055 * high, absf(p.x))
-	var k := 0
-	while k < TRUNK.size() - 2 and p.y > TRUNK[k + 1][0]:
-		k += 1
-	var f := clampf(inverse_lerp(TRUNK[k][0], TRUNK[k + 1][0], p.y), 0.0, 1.0)
-	for d in 3:
-		s.b[4 * i + d] = binds[d]
-		s.w[4 * i + d] = (1.0 - arm) * lerpf(TRUNK[k][d + 1], TRUNK[k + 1][d + 1], f)
+	_trunk(s, i, p.y, binds, 1.0 - arm)
 	s.b[4 * i + 3] = binds[3] if p.x > 0.0 else binds[4]
 	s.w[4 * i + 3] = arm
 	var x := absf(p.x) - SHOULDER.x

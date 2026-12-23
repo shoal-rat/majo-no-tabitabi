@@ -171,7 +171,7 @@ static func crease(deg: float, row: float) -> float:
 		if t <= 0.0 or t >= 1.0:
 			continue
 		var s: float = (row - lerpf(f[1], f[3], t)) / f[5]
-		out += f[4] * pow(sin(PI * (t * 0.86 + 0.14)), 0.7) * (0.55 * exp(-pow((s - 1.7) / 1.3, 2.0)) - exp(-s * s))
+		out += f[4] * smoothstep(0.0, 0.10, t) * pow(sin(PI * (t * 0.86 + 0.14)), 0.7) * (0.55 * exp(-pow((s - 1.7) / 1.3, 2.0)) - exp(-s * s))
 	return out
 
 
