@@ -1,6 +1,7 @@
 extends "res://systems/byways/marks/piece.gd"
-## stall — a table somebody keeps for her: {fn, at, face, goods: item id | {variant: item id}, per_day = 1, prompt,
-## dlg? (said the first time)}. What it holds is hers, once a day of the byways' clock.
+## stall — a table somebody keeps for her: {fn, at, face, goods, per_day = 1, prompt, dlg? (said the first time)}. What it
+## holds is hers, once a day of the byways' clock. goods: an item id, {dust: n}, or a list of these (one after another,
+## a new one each day); {variant: goods} when the mark has variants.
 
 var _node: Node3D
 var _full: Node3D
@@ -31,10 +32,14 @@ func _show() -> void:
 
 
 func _take() -> void:
-	var item := str(d.goods.get(str(rec.get("v", "")), d.goods.values()[0]) if d.goods is Dictionary else d.goods)
+	var goods = d.goods
+	if goods is Dictionary and not goods.has("dust"):
+		goods = goods.get(str(rec.get("v", "")), goods.values()[0])
+	if goods is Array:
+		goods = goods[posmod(_day(), goods.size())]
 	var left := _today()
 	B.bstate().seen["stall_" + id] = [_day(), int(d.get("per_day", 1)) - left + 1]
-	G.sys("wilds").grant({"items": {item: 1}}, G.sys("player").pos)
+	G.sys("wilds").grant(goods if goods is Dictionary else {"items": {str(goods): 1}}, G.sys("player").pos)
 	B.sfx("cloth_rustle", {"vol": 0.7})
 	if d.has("dlg") and not B.bstate().seen.has("said_" + id):
 		B.bstate().seen["said_" + id] = 1

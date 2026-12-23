@@ -7,5 +7,6 @@
 	{ "id": "bruno", "when": { "byway": { "id": "more_sheep", "after_h": 24 } }, "gift": { "items": { "apple": 2 } } },
 	{ "id": "bakers", "when": { "byway": { "id": "two_bakers", "after_h": 24 } }, "gift": { "items": { "bread_basket": 1 } } },
 	{ "id": "vera", "when": { "byway": { "id": "walking_stones", "after_h": 24 } }, "gift": { "dust": 25 } },
-	{ "id": "cecile", "when": { "byway": { "id": "borrowed_rain", "after_h": 24 } }, "gift": { "items": { "berry": 3 } } }
+	{ "id": "cecile", "when": { "byway": { "id": "borrowed_rain", "after_h": 24 } }, "gift": { "items": { "berry": 3 } } },
+	{ "id": "lotta", "when": { "byway": { "id": "blue_tail", "after_h": 24 } }, "gift": { "items": { "button_biscuit": 1 } } }
 ]

@@ -20,7 +20,7 @@ const GREYED := Color("d6c8b2")   # timber that has stood in the weather
 const WOOD := 9               # ornament finish: planed timber with a grain
 const ROCK := 7
 
-const FILES := ["props", "props_farm", "props_road"]
+const FILES := ["props", "props_farm", "props_road", "props_beasts", "props_town"]
 
 static var _where: Dictionary = {}
 static var _meshes: Dictionary = {}

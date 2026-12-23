@@ -3795,5 +3795,415 @@
    "who": "elaina",
    "text": "（先浇着，也会长。）"
   }
+ ],
+ "byways.name.bw_lotta": "洛塔",
+ "byways.blue_tail.title": "尾巴蓝色的贼",
+ "byways.blue_tail.place": "魔法之城",
+ "byways.blue_tail.desc": "洛塔丢了十一个顶针。贼每天早上七点来，行个礼，拿一个，走。",
+ "byways.blue_tail.said": "腰弯得比市长还低。我头两回都没好意思喊。",
+ "byways.blue_tail.said.shells": "十一个顶针，五张嘴。核桃壳就行。",
+ "byways.blue_tail.rumour": "广场上有个裁缝，用铜币顶着针缝衣服",
+ "byways.blue_tail.n.chase": "跟上那只蓝尾巴。它落下来的时候会先鞠躬",
+ "byways.blue_tail.lost": "跟丢了。屋檐下落着一根蓝羽毛。",
+ "byways.blue_tail.n.feathers": "顺着蓝羽毛，一片屋顶一片屋顶地找过去",
+ "byways.blue_tail.hint.feathers": "羽毛都落在它歇过脚的地方：屋脊、烟囱，要不就是晾衣杆。",
+ "byways.blue_tail.n.nest": "看看瓦缝里的那个窝",
+ "byways.blue_tail.n.shells": "在广场上找五个核桃壳，换顶针",
+ "byways.blue_tail.n.swap": "把核桃壳送到窝边去",
+ "byways.blue_tail.n.race": "骑上扫帚，跟蓝尾巴比一场",
+ "byways.blue_tail.hint.race": "一个圈接一个圈，按顺序来。漏了的那个会一直亮着等你。",
+ "byways.blue_tail.n.home": "回去见洛塔",
+ "byways.blue_tail.end.taken": "十一个顶针回到了洛塔桌上。窝还在瓦缝里，杯子没有了。",
+ "byways.blue_tail.end.swapped": "十一个顶针换五个核桃壳，外加一场比赛。它一个一个叼过来，一个都没少。",
+ "byways.blue_tail.end.guests": "顶针一个都没有要回来，还多送出去了一个。洛塔说，凑个整。",
+ "byways.blue_tail.keep.taken": "洛塔的桌上，十一个顶针只摆了六个。她没说另外五个去哪儿了。",
+ "byways.blue_tail.keep.swapped": "洛塔在桌边拉了一根绳子，专门挂那只鸟捡回来的东西。每天去看看，兴许有你丢的。",
+ "byways.blue_tail.keep.guests": "蓝尾巴开始交房租了。洛塔的桌边拉了一根绳子，每天早上多一样东西。",
+ "byways.prompt.nest": "看看窝里",
+ "byways.prompt.shell": "捡起核桃壳",
+ "byways.prompt.find": "看看今天捡回来什么",
+ "gameplay.item.button_biscuit.name": "纽扣饼",
+ "gameplay.item.button_biscuit.desc": "四个眼，缝着一道糖霜。洛塔说她一辈子都在缝，吃的也不例外。",
+ "gameplay.item.candy_knot.name": "拧纸糖",
+ "gameplay.item.candy_knot.desc": "糖纸拧得很紧，上面有一道小小的喙印。",
+ "byways.dlg.blue_tail_offer": [
+  {
+   "who": "narrator",
+   "text": "一张小桌，一台缝纫机，一位指头上缠满布条的女人。她正用一枚铜币顶着针。"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "别笑。顶针没了。十一个，一天一个，它很守时。"
+  },
+  {
+   "who": "elaina",
+   "text": "遭贼了？"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "遭了。每天早上七点，站在我这张桌子上，行个礼，拿一个，走。"
+  },
+  {
+   "who": "elaina",
+   "text": "……行礼？"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "腰弯得比市长还低。我头两回都没好意思喊。"
+  },
+  {
+   "who": "narrator",
+   "text": "桌沿有一道浅浅的爪痕，旁边落着一根羽毛，蓝得像刚洗过。"
+  },
+  {
+   "who": "elaina",
+   "text": "（会行礼的贼。比不会行礼的人强一点。）"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "今天它还没走远。你看，对面屋顶上，正看着我们呢。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我去跟它谈谈」"
+    },
+    {
+     "goto": "no",
+     "text": "「再等它一天」"
+    }
+   ]
+  },
+  {
+   "who": "bw_lotta",
+   "text": "谈归谈，别骂它。它要脸。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "那我明天还用铜币缝。缝歪了，能赖给国王。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.blue_tail_soon": [
+  {
+   "who": "bw_lotta",
+   "text": "这会儿它歇了。贼也有作息，比我的客人准。"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "早上六点以后你来，它准在对面屋顶上看着我。"
+  }
+ ],
+ "byways.dlg.blue_tail_on": [
+  {
+   "who": "bw_lotta",
+   "text": "今天缝了四件，扎了九下。没有顶针才知道，针是很诚实的。"
+  }
+ ],
+ "byways.dlg.blue_tail_aside": [
+  {
+   "who": "bw_lotta",
+   "text": "它昨天又来了，发现桌上没东西可拿，站了好一会儿，把礼补上，走了。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我再去看看」"
+    },
+    {
+     "goto": "no",
+     "text": "「过几天」"
+    }
+   ]
+  },
+  {
+   "who": "bw_lotta",
+   "text": "它就在对面。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "行。铜币还没磨穿。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.blue_tail_later": [
+  {
+   "who": "bw_lotta",
+   "text": "它现在改拿纽扣了。我把扣子都缝在自己身上。"
+  }
+ ],
+ "byways.dlg.blue_tail_nest": [
+  {
+   "who": "narrator",
+   "text": "瓦缝里有一个窝。搭窝的是树枝、鞋带、半截软尺，还有一张市政厅的罚单。"
+  },
+  {
+   "who": "narrator",
+   "text": "五只雏鸟，每只面前摆着一个顶针。顶针里盛着雨水。"
+  },
+  {
+   "who": "elaina",
+   "text": "（……杯子。）"
+  },
+  {
+   "who": "narrator",
+   "text": "另外六个倒扣在窝沿上，擦得很亮，像待客用的。"
+  },
+  {
+   "who": "elaina",
+   "text": "（这家比我会过日子。）"
+  },
+  {
+   "who": "narrator",
+   "text": "蓝尾巴落在烟囱上，看看你，又看看孩子，慢慢弯下了腰。",
+   "choices": [
+    {
+     "goto": "take",
+     "text": "把十一个顶针都收走"
+    },
+    {
+     "goto": "trade",
+     "text": "去找五个别的杯子来换"
+    },
+    {
+     "goto": "leave",
+     "text": "一个都不动"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "收第一个的时候，它没有动。收到第十一个，它把头转开了。",
+   "label": "take"
+  },
+  {
+   "who": "elaina",
+   "text": "（贼是它。怎么心虚的是我。）",
+   "goto": "end",
+   "do": "result:take"
+  },
+  {
+   "who": "elaina",
+   "text": "（五张嘴，都这么大。……核桃壳就行。酒馆门口的客人，吃得满地都是。）",
+   "label": "trade"
+  },
+  {
+   "who": "narrator",
+   "text": "蓝尾巴歪着头，像在听一个没听过的价钱。",
+   "goto": "end",
+   "do": "result:trade"
+  },
+  {
+   "who": "elaina",
+   "text": "（十一个顶针，五张嘴，六位客人。这笔账，洛塔自己会算。）",
+   "label": "leave"
+  },
+  {
+   "who": "narrator",
+   "text": "雏鸟们喝完水，把杯子翻过来，朝下扣好。家教不错。",
+   "do": "result:leave"
+  }
+ ],
+ "byways.dlg.blue_tail_swap": [
+  {
+   "who": "narrator",
+   "text": "你把核桃壳一个一个摆过去，舀上水。雏鸟们试了试，没有意见。"
+  },
+  {
+   "who": "narrator",
+   "text": "蓝尾巴叼起一个顶针，放进你手心。再去叼第二个。一共十一趟。"
+  },
+  {
+   "who": "elaina",
+   "text": "（它是真的数过。）"
+  },
+  {
+   "who": "narrator",
+   "text": "放完最后一个，它没有走。它跳上屋脊，看看你的扫帚，又看看远处的钟楼，尾巴翘了两下。"
+  },
+  {
+   "who": "elaina",
+   "text": "你想比一场？"
+  },
+  {
+   "who": "narrator",
+   "text": "它弯下腰。这回弯得很浅，像在忍着笑。"
+  }
+ ],
+ "byways.dlg.blue_tail_home": [
+  {
+   "who": "bw_lotta",
+   "text": "一、二、三……十一。都在。它说什么了？",
+   "if": "bw:how==take"
+  },
+  {
+   "who": "elaina",
+   "text": "它把头转开了。",
+   "if": "bw:how==take"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "……这样啊。",
+   "if": "bw:how==take"
+  },
+  {
+   "who": "narrator",
+   "text": "她把一个顶针套到手指上，缝了三针，又摘下来，放在桌角。",
+   "if": "bw:how==take"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "大小是对的。就是有点硌得慌。",
+   "goto": "end",
+   "if": "bw:how==take"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "一、二、三……十一。还有一颗纽扣。纽扣不是我的。",
+   "if": "bw:how==trade"
+  },
+  {
+   "who": "elaina",
+   "text": "那大概是利息。",
+   "if": "bw:how==trade"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "你们绕着钟楼转的那一圈，全街都看见了。谁赢了？",
+   "if": "bw:how==trade"
+  },
+  {
+   "who": "elaina",
+   "text": "我。它在终点给我鞠了一躬，弯得特别低。",
+   "if": "bw:how==trade & bw:place==first"
+  },
+  {
+   "who": "elaina",
+   "text": "它。它在终点等了我一会儿，这才最气人。",
+   "if": "bw:how==trade & !bw:place==first"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "输给它不丢人，去年它还赢过巡逻队。",
+   "if": "bw:how==trade & !bw:place==first"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "那它今天准要多捡两样东西消气。我得拉根绳子，把它捡的都挂上，谁丢的谁来领。",
+   "goto": "end",
+   "if": "bw:how==trade & bw:place==first"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "它心情一好，就爱捡东西。我得拉根绳子，把它捡的都挂上，谁丢的谁来领。",
+   "goto": "end",
+   "if": "bw:how==trade"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "找着了？"
+  },
+  {
+   "who": "elaina",
+   "text": "找着了。五个小的，拿它们当杯子。"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "剩下六个呢？"
+  },
+  {
+   "who": "elaina",
+   "text": "待客用的。"
+  },
+  {
+   "who": "narrator",
+   "text": "洛塔低头看着自己缠满布条的手，看了一会儿，忽然笑出了声。"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "我在这条街缝了二十年，还没有哪个客人，拿我的东西待客。"
+  },
+  {
+   "who": "narrator",
+   "text": "她从抽屉最里头摸出一个小布包。第十二个顶针，银的，刻着一圈小字。"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "我出嫁那年带来的。你替我送上去，凑个整。"
+  },
+  {
+   "who": "elaina",
+   "text": "那你用什么？"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "铜币啊。缝歪了，还能赖给国王。"
+  }
+ ],
+ "byways.dlg.blue_tail_after_taken": [
+  {
+   "who": "bw_lotta",
+   "text": "今天早上七点，它来了。桌上摆着十一个，它看了看，行了个礼，什么也没拿。"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "……我这一上午都没缝直。"
+  }
+ ],
+ "byways.dlg.blue_tail_after_taken2": [
+  {
+   "who": "bw_lotta",
+   "text": "顶针？六个够用了。人就十根指头。"
+  },
+  {
+   "who": "elaina",
+   "text": "另外五个呢？"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "昨天晚上我爬了一趟屋顶。这岁数了，你别到处说。"
+  }
+ ],
+ "byways.dlg.blue_tail_after_swapped": [
+  {
+   "who": "bw_lotta",
+   "text": "昨天它捡回来一只左脚的鞋。今天，有个人单脚跳着来领。"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "他说谢谢。它鞠了一躬。我缝了二十年衣服，头一回觉得这条街挺有礼貌。"
+  }
+ ],
+ "byways.dlg.blue_tail_after_guests": [
+  {
+   "who": "bw_lotta",
+   "text": "房租交到下个月了。昨天交的是一颗糖，前天是一把别人家的钥匙。"
+  },
+  {
+   "who": "elaina",
+   "text": "钥匙……"
+  },
+  {
+   "who": "bw_lotta",
+   "text": "还了。人家说，难怪那天进不了门，又难怪那天没被偷。"
+  }
+ ],
+ "byways.dlg.mail_lotta": [
+  {
+   "who": "narrator",
+   "text": "洛塔的信，信封是用裤料边角缝的。"
+  },
+  {
+   "who": "narrator",
+   "text": "「雏鸟会飞了。头一回飞就撞在我的招牌上，爬起来，先行礼。」"
+  },
+  {
+   "who": "narrator",
+   "text": "「另外：你外套左边第二颗扣子松了，我看见了没说。饼里夹着一根线，自己缝。」"
+  }
  ]
 }

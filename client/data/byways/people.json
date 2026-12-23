@@ -147,5 +147,18 @@
 			{ "when": { "byway": { "id": "borrowed_rain", "end": "pool" } }, "dlg": "borrowed_rain_after_pool" },
 			{ "when": { "byway": { "id": "borrowed_rain", "end": "thyme" } }, "dlg": "borrowed_rain_after_thyme" }
 		]
+	},
+	"bw_lotta": {
+		"asset": "char_innkeeper",
+		"tint": [["skirt|sash", "#4a5a8c"], ["blouse|collar", "#f6e7ea"], ["Hair", "#4b3a44"]],
+		"scale": 0.98,
+		"when": { "passed": "mages.repair" },
+		"spots": [{ "at": { "p": [-2188.1, -531.9] }, "face": 0.75 }],
+		"chat": [
+			{ "when": { "byway": { "id": "blue_tail", "end": "taken", "after_h": 12 } }, "dlg": "blue_tail_after_taken2" },
+			{ "when": { "byway": { "id": "blue_tail", "end": "taken" } }, "dlg": "blue_tail_after_taken" },
+			{ "when": { "byway": { "id": "blue_tail", "end": "swapped" } }, "dlg": "blue_tail_after_swapped" },
+			{ "when": { "byway": { "id": "blue_tail", "end": "guests" } }, "dlg": "blue_tail_after_guests" }
+		]
 	}
 }

@@ -208,5 +208,40 @@
 		"when": { "passed": "apprentice.honest" },
 		"grass": [[{ "p": [-468.8, 338] }, 1.8]],
 		"pieces": [{ "k": "prop", "fn": "rain_jar", "at": { "p": [-469.4, 337.2] }, "face": 1.4, "col": [0.35, 0.8] }]
+	},
+	"lotta_table": {
+		"at": { "p": [-2187.5, -531] },
+		"when": { "passed": "mages.repair" },
+		"pieces": [{ "k": "prop", "fn": "sewing_table", "at": { "p": [-2187.5, -531] }, "face": 0.75, "col": [0.8, 0.8] }]
+	},
+	"blue_nest": {
+		"at": { "p": [-2174, -482], "top": true },
+		"when": { "run": { "id": "blue_tail", "n": ["chase", "feathers", "nest", "shells", "swap"] } },
+		"pieces": [{ "k": "prop", "fn": "nest", "arg": 5, "at": { "p": [-2174, -482], "top": true }, "face": 0.6 }]
+	},
+	"magpie_nest": {
+		"at": { "p": [-2174, -482], "top": true },
+		"pieces": [
+			{ "v": "none", "k": "nest", "at": { "p": [-2174, -482], "top": true }, "face": 0.6, "cups": 0, "later": 5 },
+			{ "v": "shells", "k": "nest", "at": { "p": [-2174, -482], "top": true }, "face": 0.6, "cups": -5 },
+			{ "v": "cups", "k": "nest", "at": { "p": [-2174, -482], "top": true }, "face": 0.6, "cups": 5 }
+		]
+	},
+	"thimbles": { "at": { "p": [-2187.5, -531] }, "pieces": [{ "k": "prop", "fn": "thimble_row", "arg": 6, "at": { "p": [-2187.2, -530.75], "y": 0.81 }, "face": 0.75 }] },
+	"lost_line": {
+		"at": { "p": [-2184.4, -533.6] },
+		"pieces": [
+			{
+				"k": "stall",
+				"fn": "lost_line",
+				"at": { "p": [-2184.4, -533.6] },
+				"face": 0.75,
+				"prompt": "find",
+				"goods": {
+					"swapped": ["button_biscuit", { "dust": 6 }, "apple", { "dust": 9 }, "berry", { "dust": 4 }, "candy_knot"],
+					"guests": ["candy_knot", { "dust": 9 }, "berry", { "dust": 6 }, "button_biscuit", "apple", { "dust": 12 }]
+				}
+			}
+		]
 	}
 }
