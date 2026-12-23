@@ -895,14 +895,6 @@ func fit(pos: Vector3, radius := 0.4, height := 1.6) -> bool:
 	return PhysicsServer3D.space_get_direct_state(_space).intersect_shape(_fit_query, 1).is_empty()
 
 
-## settle(pos), but only when the place is not here yet: its ground is out, or it lies so far from where the world was last
-## looked round that its houses and trees are out too.
-func reach(pos: Vector3) -> void:
-	var off := Vector2(pos.x - _scan_at.x, pos.z - _scan_at.z).length()
-	if not ground_ready(pos.x, pos.z) or not off < float(R["parts"]) * 0.5:
-		settle(pos)
-
-
 func set_flooded(on: bool) -> void:
 	if on == flooded:
 		return
@@ -1029,6 +1021,14 @@ func settle(pos: Vector3) -> void:
 		landforms.settle()
 	botany.prepare(true)
 	trim.shops.prepare(true)
+
+
+## settle(pos), but only when the place is not here yet: its ground is out, or it lies so far from where the world was last
+## looked round that its houses and trees are out too.
+func reach(pos: Vector3) -> void:
+	var off := Vector2(pos.x - _scan_at.x, pos.z - _scan_at.z).length()
+	if not ground_ready(pos.x, pos.z) or not off < float(R["parts"]) * 0.5:
+		settle(pos)
 
 
 func stats() -> Dictionary:
