@@ -64,6 +64,9 @@ vec3 face_ink(vec2 ink, vec3 lash, vec3 brow) {
 	return mix(lash, lash * 1.6 + vec3(0.012, 0.005, 0.007), smoothstep(0.45, 1.0, ink.x));
 }
 
+// How far the eye on this side is closed, 0 until the lids nearly touch. at: x in bind space
+float face_shut(float at, vec4 mood) { return smoothstep(0.70, 0.96, at < 0.0 ? mood.y : mood.z); }
+
 // soft edge of a shape at distance d (< 0 inside), never thinner than a pixel
 float face_edge(float d, float soft) {
 	float w = max(soft, fwidth(d) * 0.75);
@@ -172,7 +175,8 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	vec2 lid = face_lids((p.x - 0.0145) / 0.039);
 	float inside = smoothstep(-0.00042, -0.00012, min(lid.x - p.y, p.y - lid.y)) * step(0.0145, p.x) * step(p.x, 0.0535);
 	ink *= 1.0 - inside;
-	c = mix(c, mix(vec3(0.60, 0.50, 0.62), vec3(0.86, 0.76, 0.76), smoothstep(0.001, 0.013, lid.x - p.y)), inside);
 	vec3 inked = p.y < 1.36 ? base * vec3(0.42, 0.17, 0.17) : base * vec3(0.10, 0.055, 0.085);
+	vec3 rim = mix(vec3(0.60, 0.50, 0.62), vec3(0.86, 0.76, 0.76), smoothstep(0.001, 0.013, lid.x - p.y));
+	c = mix(c, mix(rim, inked, face_shut(sx, mood)), inside);
 	return mix(c, inked, ink);
 }

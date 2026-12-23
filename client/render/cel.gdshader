@@ -78,7 +78,7 @@ uniform vec3 lash_col : source_color = vec3(0.2, 0.13, 0.17);
 uniform vec3 brow_col : source_color = vec3(0.49, 0.42, 0.53);
 uniform vec3 skin_col : source_color = vec3(0.985, 0.825, 0.765);
 uniform sampler2D face_lines : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
-MV_LOCAL vec4 face_mood = vec4(0.0);   // x joy or shyness: the strokes on the cheeks
+MV_LOCAL vec4 face_mood = vec4(0.0);   // x joy or shyness: the strokes on the cheeks; y, z how far the eye at -x, at +x is closed
 #include "res://render/face_shape.gdshaderinc"
 #include "res://render/face_paint.gdshaderinc"
 
@@ -232,10 +232,16 @@ void fragment() {
 		else if (face_part == 2) c.rgb = face_white(v_obj + head_c);
 		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, far, iris_light);
 		else if (face_part == 5) c.rgb = face_ink(v_ink, mv_linear_input(lash_col), mv_linear_input(brow_col));
+		if (face_part == 2 || face_part == 3) {
+			// between closed lids there is ink, not a thread of white
+			float shut = face_shut(v_obj.x, face_mood);
+			c.rgb = mix(c.rgb, mv_linear_input(lash_col), shut);
+			iris_light *= 1.0 - shut;
+		}
 	} else if (face_part == 6) {
 		// the mouth follows the dialogue shapes: enamel and tongue stay distinct in an open vowel
 		float enamel = smoothstep(0.32, 0.83, min(c.r, min(c.g, c.b)));
-		c.rgb *= mix(vec3(0.78, 0.52, 0.64), vec3(0.98, 0.93, 1.0), enamel);
+		c.rgb = mix(c.rgb * vec3(0.74, 0.44, 0.52), vec3(1.0, 0.965, 0.93), enamel);
 	} else if (kind == 4 && head_rigid && cel_q.w < 0.3) {
 		// a head that brings its own painted eyes (the rogues on the road): the shade of the upper lid
 		c.rgb *= mix(vec3(1.0), cel_q.w > 0.16 ? vec3(0.40, 0.35, 0.58) : vec3(0.70, 0.67, 0.83), 1.0 - smoothstep(0.1, 0.5, UV.y));

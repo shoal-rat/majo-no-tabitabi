@@ -107,6 +107,7 @@ var _face_k: Dictionary = {}
 var _blink_t := 2.0
 var _blink_ph := -1.0   # seconds since closing began
 var _blink_queue := false
+var _shut := 0.0         # how far a blink closes the lids this frame (systems/look/cel_head.gd)
 const BLINK_END := 0.237
 const Reading := preload("res://actors/line_reading.gd")
 var _reading: Reading
@@ -1605,5 +1606,6 @@ func _face(dt: float) -> void:
 			out = maxf(w, blink)
 			if pose:
 				out = maxf(out, smoothstep(0.0,0.72,pose.doze))
+			_shut = out
 		if _face_idx.has(f):
 			DrawSkin.morph(_face_mesh, _face_idx[f], out)
