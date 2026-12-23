@@ -6,12 +6,15 @@ extends RefCounted
 
 const JSON_PATH := "res://data/map/lands.json"
 const BIN_PATH := "res://data/map/lands.bin"
+const NOISE_PATH := "res://assets/world/terrain/noise_rgba8.bin"   # the bake's terrain noise, 256 x 256 RGBA8
 const LAYERS := 8
 const HALF := 2560.0
 
 static var table: Array = []            # the rows of lands.json, by land number
 static var texture: Texture2DArray      # what mv_land holds
 static var _own := PackedByteArray()    # layer 0: land, neighbour, share, swell
+static var _flower := PackedByteArray()   # layers 6 and 7: flower a and the level of its drifts, flower b
+static var _noise := PackedByteArray()
 static var _size := 0
 static var _step := 1.0
 static var _tried := false
@@ -46,6 +49,8 @@ static func _load() -> void:
 	texture.create_from_images(img)
 	table = d.lands
 	_own = raw.slice(0, bytes)
+	_flower = raw.slice(6 * bytes, 8 * bytes)
+	_noise = FileAccess.get_file_as_bytes(NOISE_PATH) if FileAccess.file_exists(NOISE_PATH) else PackedByteArray()
 	_size = n
 	_step = float(d.step)
 
@@ -66,3 +71,57 @@ static func at(x: float, z: float, pick := 0.0) -> int:
 static func id_at(x: float, z: float) -> String:
 	var k := at(x, z)
 	return str(table[k].id) if k >= 0 else ""
+
+
+## One channel of the terrain noise as the shaders' repeating bilinear tap reads it, 0..1.
+static func noise(u: float, v: float, c: int) -> float:
+	if _noise.size() != 262144:
+		return 0.5
+	u = u * 256.0 - 0.5
+	v = v * 256.0 - 0.5
+	var i := floori(u)
+	var j := floori(v)
+	var a := ((j & 255) * 256 + (i & 255)) * 4 + c
+	var b := ((j & 255) * 256 + ((i + 1) & 255)) * 4 + c
+	var d := (((j + 1) & 255) * 256 + (i & 255)) * 4 + c
+	var e := (((j + 1) & 255) * 256 + ((i + 1) & 255)) * 4 + c
+	return lerpf(lerpf(_noise[a], _noise[b], u - i), lerpf(_noise[d], _noise[e], u - i), v - j) / 255.0
+
+
+## How far inside a drift of the land's flowers a place lies, 0..1: mv_drift of render/look.gdshaderinc.
+static func drift(x: float, z: float) -> float:
+	if _size == 0:
+		return 0.0
+	var u := (0.83 * x + 0.56 * z) / 215.0 + 0.2
+	var v := (0.83 * z - 0.56 * x) / 86.0 + 0.2
+	var level := _flower[_cell(x, z) + 3] / 255.0
+	return smoothstep(level - 0.05, level + 0.13, 0.6 * noise(u, v, 2) + 0.4 * noise(u, v, 0))
+
+
+## The colour (linear) of a wild flower that stands at (x, z): the drift's own, or the land's other one for a few of them.
+## r: the plant's own number 0..1.
+static func petal(x: float, z: float, r: float) -> Color:
+	var second := noise(x / 270.0 + 0.31, z / 270.0 + 0.31, 1) >= 0.42
+	var k := _cell(x, z) + (_flower.size() / 2 if second != (r < 0.14) else 0)
+	var c := Color(_flower[k] / 255.0, _flower[k + 1] / 255.0, _flower[k + 2] / 255.0)
+	return Color(c.r * c.r, c.g * c.g, c.b * c.b)
+
+
+## The bake's single wild flowers (rows of `stride` floats, transform then colour) gathered into the lands' drifts: those
+## outside shrink to nothing but for a few strays, the others take the drift's colour.
+static func gather(rows: PackedFloat32Array, stride: int) -> PackedFloat32Array:
+	if _size == 0:
+		return rows
+	for o in range(0, rows.size(), stride):
+		var x := rows[o + 3]
+		var z := rows[o + 11]
+		var r := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
+		if r > 0.05 + 1.2 * drift(x, z):
+			for k: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+				rows[o + k] = 0.0
+			continue
+		var c := petal(x, z, fposmod(r * 91.7, 1.0))
+		rows[o + 12] = c.r
+		rows[o + 13] = c.g
+		rows[o + 14] = c.b
+	return rows

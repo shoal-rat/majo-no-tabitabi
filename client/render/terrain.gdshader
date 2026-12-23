@@ -83,7 +83,7 @@ const vec3 ROCK_MOSS = vec3(0.1588, 0.3232, 0.0723);   // web lin(0x6f9a4c): mos
 const vec3 GRASS_TOP = vec3(1.07, 1.1, 0.98);     // web terrain/shader.js GRASS_TOP (x 0.6 here: the client's blades)
 // the shade between the blades' roots near the camera: r19 the blades' own root colour (render/grass.gdshader ROOT_SUN),
 // so no dark ground shows between the broad ribbons (web 0.6, 0.68, 0.74)
-const vec3 ROOT_SHADE = vec3(0.76, 0.85, 0.88);
+const vec3 ROOT_SHADE = vec3(0.6, 0.73, 0.8);
 const vec3 ROOT_SHADE_GREY = vec3(0.745, 0.826, 0.914);   // the web's: a grey or wet day keeps it (r19)
 // r19: the painted lawn's strokes, flecks and cavity at a little over half the web's strength (big soft shapes, little
 // high-frequency noise in the mid field)
@@ -189,11 +189,14 @@ vec3 tr_setts(vec2 xz, vec2 pixel, float dust, float shadow, float n, out vec3 r
 // no search): its own size, turn, tone, broken outline; lit toward the key light, dark at its foot on the far side.
 vec3 tr_shingle(vec3 c, vec2 xz, float k, float cover, float amount, float px) {
 	const mat2 R = mat2(vec2(0.86, 0.51), vec2(-0.51, 0.86));
-	vec2 p = R * xz * k, id = floor(p), h = tr_h22(id + 3.1);
+	// (the cells bent by a slow noise and every row slid along: stones washed together, never in lines)
+	vec2 p = R * xz * k + (texture(look_noise, xz * k * 0.043).rg - 0.5) * 3.4;
+	p.x += 7.0 * tr_h21(vec2(floor(p.y), 5.3));
+	vec2 id = floor(p), h = tr_h22(id + 3.1);
 	amount *= (1.0 - smoothstep(0.14, 0.42, px * k)) * step(tr_h21(id * 1.7 + 9.2), cover);
 	if (amount <= 0.0) return c;
-	float r = 0.17 + 0.15 * h.y, a = h.x * 43.0;
-	vec2 o = (p - id - 0.5 - (h - 0.5) * (0.92 - 2.0 * r)) / r;
+	float r = 0.12 + 0.2 * h.y * h.y, a = h.x * 43.0;
+	vec2 o = (p - id - 0.5 - (h - 0.5) * (0.98 - 2.0 * r)) / r;
 	vec2 sun = R * mv_fog.xz;
 	vec2 q = vec2(o.x * cos(a) + o.y * sin(a), (o.y * cos(a) - o.x * sin(a)) * 1.4);
 	float d = max(length(q) * 0.9, max(abs(q.x + 0.3 * q.y), abs(q.y) * 1.06)), aa = px * k / r + 0.04;
@@ -308,7 +311,8 @@ void fragment() {
 		land_b = mix(land_b, texture(mv_land, vec3(MV_HOME, 2.0)), home);
 		land_t = mix(land_t, texture(mv_land, vec3(MV_HOME, 4.0)), home);
 	}
-	vec3 c = mv_meadow(land_a, land_b, swell, g1, g2, n3, n4);
+	vec4 lie = mv_lie(ground_noise, xz);
+	vec3 c = mv_meadow(land_a, land_b, swell, lie, g1, n3, n4);
 	float bald = mv_bald(land_b.a, g2, n3, n4);
 	// forest floor under the established crowns (web woodFloor): humus, off the footpaths
 	float wood = 0.0;
@@ -734,7 +738,8 @@ void fragment() {
 	c *= mix(1.0, 0.55 + 0.45 * dn_acc.b, 0.5 * LAWN_DETAIL * det_k * grassy);
 	v_lawn = grassy;
 	v_rock = vec2(rock * (1.0 - map_snow_k), mix(1.0, rock_ao, rock));
-	c *= mix(vec3(1.0), mix(mix(ROOT_SHADE, ROOT_SHADE_GREY, mv_sky.z), vec3(1.0), smoothstep(3.0, 32.0, dist)), grassy);
+	// (deep under tall grass, thin where a land's short tufts leave the ground in the light)
+	c *= mix(vec3(1.0), mix(mix(ROOT_SHADE, ROOT_SHADE_GREY, mv_sky.z), vec3(1.0), smoothstep(3.0, 32.0, dist)), grassy * mix(0.45, 1.0, smoothstep(0.24, 0.44, land_t.a)));
 	// frost on the lawn near the eye lies in the blades' shade (the web's frosted carpet shows dark slate between white
 	// tips there, its blades' shadow map; the client's grass casts none, so a white ground glared between the blades)
 	c *= mix(vec3(1.0), FROST_SHADE, frost * grassy * (1.0 - smoothstep(3.0, 6.0, dist)));
@@ -744,19 +749,28 @@ void fragment() {
 	// The far field is its blades' tips: the land's tip colour comes up over the ground's from 8 m on, the wind runs
 	// through it in crests, and a flower drift lies on it as a patch of its colour (near by, as heads in the lawn).
 	if (grassy > 0.01) {
-		c = mix(c, mv_meadow_far(c, land_t.rgb, swell, g2, n3, n4), grassy * (1.0 - wood) * smoothstep(8.0, 60.0, dist));
+		// (tussocks of 1-2 m: hollows and crowns between the blades, going on as dabs where the last ring of them ends)
+		vec4 tus = texture(look_noise, xz / 11.0 + 0.37);
+		vec3 tus_k = mix(vec3(1.0), mv_tussock(1.2 * (tus.g + tus.b) - 0.7), 0.7 * (1.0 - smoothstep(60.0, 260.0, dist)));
+		vec3 field_c = mv_meadow_far(c, land_t.rgb, swell, lie, n4) * tus_k;
+		c = mix(c * mix(vec3(1.0), tus_k, grassy), field_c, grassy * (1.0 - wood) * smoothstep(8.0, 60.0, dist));
 		c *= 1.0 + 0.2 * grassy * mv_wind_wave(ground_noise, xz) * smoothstep(12.0, 50.0, dist) * (1.0 - smoothstep(500.0, 1100.0, dist));
 		vec4 fa = texture(mv_land, vec3(lu, 6.0));
 		vec2 drift = mv_drift(ground_noise, xz, fa.a, g1);
 		drift.x *= on_ground * smoothstep(2.6, 5.0, f.g) * smoothstep(6.0, 11.0, f.b) * (1.0 - 0.7 * wood) * grassy;
 		if (drift.x > 0.01) {
 			vec3 petal = drift.y > 0.5 ? texture(mv_land, vec3(lu, 7.0)).rgb : fa.rgb;
-			// (heads in clumps of 0.5-2 m; past 90 m, where the tile would show, dabs of 5-10 m)
-			vec4 heads = texture(look_noise, xz / 7.0);
-			float wash = smoothstep(90.0, 220.0, dist);
-			float speck = mix(flecks * 0.5, 0.85, smoothstep(10.0, 45.0, dist)) * mix(smoothstep(0.47, 0.57, heads.b * 0.55 + heads.g * 0.45), 0.12 + 0.68 * smoothstep(0.4, 0.54, n4 * 0.6 + n3 * 0.4), wash);
+			// Heads as dabs of 0.2-0.6 m over a thin wash of their colour, thick in the drift's heart, single specks at its
+			// rim; where they pass under a pixel, strokes of 5-15 m laid with the grass, more green between them.
+			vec4 heads = texture(look_noise, xz / 3.4);
+			float wash = smoothstep(50.0, 200.0, dist);
+			float grain = mix(0.5 * heads.b + 0.3 * heads.a + 0.2 * heads.g + 0.25 * (lie.a - 0.5),
+				0.5 + 0.5 * (lie.a - 0.67) + 0.45 * (n4 - 0.42) + 0.3 * (n3 - 0.52), wash);
+			float thin = 0.7 - 0.3 * drift.x, aa = mix(mix(0.03, 0.2, smoothstep(0.06, 0.5, px)), 0.13, wash);
+			float k = (0.2 * drift.x + 0.65 * smoothstep(thin - aa, thin + aa, grain)) * mix(flecks * 0.5, 1.0, smoothstep(10.0, 45.0, dist));
 			petal *= petal;
-			c = mix(c, petal, drift.x * speck * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.45 * mv_lum(petal)));
+			k *= (1.0 - 0.35 * wash) * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.45 * mv_lum(petal));
+			c = mv_petals(c, petal * mix(0.76, 1.1, heads.g), k * smoothstep(0.0, 0.2, drift.x));
 		}
 	}
 	// ---- story seasons (systems/look/seasons.gd: the zone round a chapter's home ground, mv_season_map)

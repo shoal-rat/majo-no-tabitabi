@@ -1,5 +1,5 @@
 {
-	"note": "The land map (docs/systems/lands.md): palettes and meadow character per land, its places (x, z, radius | x, z, radius x, radius z in m). shade: x, z, radius, swell of a spot that lies in shade (the flower sea's turf under its flowers). tools/map/gen-lands.mjs draws lands.bin from it.",
+	"note": "The land map (docs/systems/lands.md): palettes and meadow character per land, its places (x, z, radius | x, z, radius x, radius z in m). shade: x, z, radius, swell of a spot that lies in shade (the flower sea's turf under its flowers). tools/map/gen-lands.mjs draws lands.bin from it. plants: cover = share of the open 2 m cells that hold a small plant, then the share of each kind (systems/world/understory.gd KINDS).",
 	"size": 256,
 	"step": 20,
 	"blend": 70,
@@ -8,14 +8,14 @@
 		{
 			"id": "home",
 			"note": "the hometown's and the City's fresh meadow: daisies, buttercups, clover",
-			"ground": "#5f9c36",
-			"second": "#96b03c",
-			"tip": "#b2cc52",
+			"ground": "#5c9640",
+			"second": "#8aa84a",
+			"tip": "#aec864",
 			"rock": "#a69c8b",
 			"share": 0.36,
 			"grass": { "height": 1, "density": 1, "droop": 1, "dry": 0.08, "clover": 0.6, "bare": 0.04, "stones": 0.04 },
 			"flowers": { "a": "#f6f3e4", "b": "#f2bd1c", "cover": 0.26 },
-			"plants": { "herbs": 0.5, "bracken": 0.1, "spires": 0.4 },
+			"plants": { "cover": 0.05, "herbs": 0.5, "bracken": 0.05, "spires": 0.45 },
 			"at": [
 				[2130, 40, 260],
 				[1790, 40, 200],
@@ -27,14 +27,14 @@
 		{
 			"id": "heather",
 			"note": "a heather moor: low mauve scrub, ochre bracken, gorse",
-			"ground": "#7c8a3a",
-			"second": "#844e8a",
+			"ground": "#76843c",
+			"second": "#8c7444",
 			"tip": "#bcb058",
 			"rock": "#787070",
 			"share": 0.34,
 			"grass": { "height": 0.55, "density": 0.9, "droop": 0.5, "dry": 0.15, "clover": 0.0, "bare": 0.05, "stones": 0.14 },
-			"flowers": { "a": "#a63cae", "b": "#d468b4", "cover": 0.5 },
-			"plants": { "heath": 0.55, "bracken": 0.15, "gorse": 0.1, "herbs": 0.2 },
+			"flowers": { "a": "#8a46b8", "b": "#c4589e", "cover": 0.5 },
+			"plants": { "cover": 0.3, "heath": 0.68, "gorse": 0.12, "bracken": 0.12, "scree": 0.08 },
 			"at": [
 				[1290, -60, 210],
 				[1300, 260, 170],
@@ -52,7 +52,7 @@
 			"share": 0.36,
 			"grass": { "height": 1.25, "density": 1, "droop": 1.25, "dry": 0.55, "clover": 0, "bare": 0.03, "stones": 0.02 },
 			"flowers": { "a": "#d8301c", "b": "#3558c8", "cover": 0.2 },
-			"plants": { "plume": 0.3, "herbs": 0.5, "bracken": 0.2 },
+			"plants": { "cover": 0.07, "plume": 0.35, "herbs": 0.65 },
 			"at": [
 				[800, 20, 210],
 				[900, 330, 170],
@@ -71,7 +71,7 @@
 			"share": 0.4,
 			"grass": { "height": 1.15, "density": 0.85, "droop": 1.5, "dry": 0.35, "clover": 0, "bare": 0.06, "stones": 0.06 },
 			"flowers": { "a": "#8d76d0", "b": "#f2efe6", "cover": 0.18 },
-			"plants": { "plume": 0.7, "cushion": 0.15, "herbs": 0.15 },
+			"plants": { "cover": 0.2, "plume": 0.72, "cushion": 0.1, "herbs": 0.1, "scree": 0.08 },
 			"at": [
 				[260, -160, 200],
 				[20, -80, 170],
@@ -88,7 +88,7 @@
 			"share": 0.34,
 			"grass": { "height": 1.1, "density": 1.1, "droop": 0.7, "dry": 0.03, "clover": 0.3, "bare": 0.02, "stones": 0.03 },
 			"flowers": { "a": "#e0508f", "b": "#7d5ad6", "cover": 0.3 },
-			"plants": { "rush": 0.6, "herbs": 0.4 },
+			"plants": { "cover": 0.09, "iris": 0.45, "herbs": 0.35, "rush": 0.2 },
 			"at": [
 				[130, 390, 190],
 				[-120, 520, 130],
@@ -106,7 +106,7 @@
 			"share": 0.32,
 			"grass": { "height": 0.55, "density": 1.1, "droop": 0.5, "dry": 0.12, "clover": 0.1, "bare": 0.06, "stones": 0.24 },
 			"flowers": { "a": "#5648d0", "b": "#f6f4ee", "cover": 0.28 },
-			"plants": { "cushion": 0.5, "scree": 0.3, "herbs": 0.2 },
+			"plants": { "cover": 0.2, "cushion": 0.55, "scree": 0.25, "spires": 0.2 },
 			"at": [
 				[60, -760, 460],
 				[-420, -640, 170],
@@ -126,7 +126,7 @@
 			"share": 0.42,
 			"grass": { "height": 0.9, "density": 0.9, "droop": 1, "dry": 0.16, "clover": 0.1, "bare": 0.05, "stones": 0.05 },
 			"flowers": { "a": "#f6f2da", "b": "#f0c42c", "cover": 0.22 },
-			"plants": { "bracken": 0.5, "herbs": 0.4, "cotton": 0.1 },
+			"plants": { "cover": 0.12, "bracken": 0.45, "herbs": 0.3, "toadstool": 0.15, "cotton": 0.1 },
 			"at": [
 				[-1190, -960, 200],
 				[-520, -330, 130],
@@ -141,13 +141,13 @@
 			"id": "pass",
 			"note": "a windy pass: thin ochre turf, bare earth, stones",
 			"ground": "#64993a",
-			"second": "#b4a838",
-			"tip": "#b8c850",
+			"second": "#a3ae44",
+			"tip": "#c2ce5c",
 			"rock": "#969492",
 			"share": 0.34,
-			"grass": { "height": 0.5, "density": 0.65, "droop": 0.6, "dry": 0.2, "clover": 0, "bare": 0.14, "stones": 0.42 },
+			"grass": { "height": 0.6, "density": 0.8, "droop": 0.6, "dry": 0.2, "clover": 0, "bare": 0.14, "stones": 0.42 },
 			"flowers": { "a": "#eeb01c", "b": "#c856a4", "cover": 0.2 },
-			"plants": { "scree": 0.5, "cushion": 0.4, "heath": 0.1 },
+			"plants": { "cover": 0.24, "scree": 0.42, "cushion": 0.38, "heath": 0.12, "gorse": 0.08 },
 			"at": [
 				[-1290, -330, 200],
 				[-1120, -170, 130],
@@ -164,7 +164,7 @@
 			"share": 0.46,
 			"grass": { "height": 0.8, "density": 0.9, "droop": 1, "dry": 0.4, "clover": 0.05, "bare": 0.08, "stones": 0.03 },
 			"flowers": { "a": "#d8402a", "b": "#f29a18", "cover": 0.22 },
-			"plants": { "bracken": 0.5, "herbs": 0.3, "plume": 0.2 },
+			"plants": { "cover": 0.09, "bracken": 0.4, "herbs": 0.35, "plume": 0.25 },
 			"at": [
 				[-1790, -250, 210],
 				[-1700, 40, 170],
@@ -182,7 +182,7 @@
 			"share": 0.35,
 			"grass": { "height": 0.75, "density": 0.8, "droop": 1.1, "dry": 0.05, "clover": 0.1, "bare": 0.08, "stones": 0.08 },
 			"flowers": { "a": "#8fd0e6", "b": "#e8f0f0", "cover": 0.14 },
-			"plants": { "bracken": 0.8, "herbs": 0.2 },
+			"plants": { "cover": 0.18, "bracken": 0.78, "toadstool": 0.1, "herbs": 0.12 },
 			"at": [
 				[-1440, 190, 170]
 			]
@@ -190,14 +190,14 @@
 		{
 			"id": "vale",
 			"note": "blossom valley: fallen petals, lavender in strips",
-			"ground": "#5fa244",
-			"second": "#8eb43e",
-			"tip": "#a4ca58",
+			"ground": "#4f9250",
+			"second": "#7aa650",
+			"tip": "#a0c878",
 			"rock": "#a69684",
 			"share": 0.4,
 			"grass": { "height": 0.8, "density": 1, "droop": 0.8, "dry": 0.04, "clover": 0.4, "bare": 0.02, "stones": 0.03 },
-			"flowers": { "a": "#ee7fb0", "b": "#a97fe0", "cover": 0.42 },
-			"plants": { "spires": 0.6, "herbs": 0.4 },
+			"flowers": { "a": "#e0589c", "b": "#8c68dc", "cover": 0.42 },
+			"plants": { "cover": 0.14, "spires": 0.6, "herbs": 0.4 },
 			"at": [
 				[-440, 420, 190],
 				[-770, 480, 160],
@@ -216,7 +216,7 @@
 			"share": 0.3,
 			"grass": { "height": 0.5, "density": 0.35, "droop": 0.6, "dry": 0.5, "clover": 0, "bare": 0.5, "stones": 0.4 },
 			"flowers": { "a": "#e04a24", "b": "#f0a830", "cover": 0.1 },
-			"plants": { "cushion": 0.6, "scree": 0.4 },
+			"plants": { "cover": 0.14, "cushion": 0.4, "scree": 0.6 },
 			"at": [
 				[-1680, -1292, 480, 380]
 			]
@@ -231,7 +231,7 @@
 			"share": 0.34,
 			"grass": { "height": 0.8, "density": 0.8, "droop": 1.2, "dry": 0.1, "clover": 0.1, "bare": 0.1, "stones": 0.08 },
 			"flowers": { "a": "#f2efe2", "b": "#8ec45a", "cover": 0.1 },
-			"plants": { "bracken": 0.8, "herbs": 0.2 },
+			"plants": { "cover": 0.22, "bracken": 0.8, "toadstool": 0.12, "herbs": 0.08 },
 			"at": [
 				[-805, -940, 290, 330]
 			]
@@ -246,7 +246,7 @@
 			"share": 0.2,
 			"grass": { "height": 0.4, "density": 0.4, "droop": 0.5, "dry": 0.3, "clover": 0, "bare": 0.4, "stones": 0.5 },
 			"flowers": { "a": "#e8eef6", "b": "#8aa8e8", "cover": 0.12 },
-			"plants": { "cushion": 0.7, "scree": 0.3 },
+			"plants": { "cover": 0.2, "cushion": 0.6, "scree": 0.4 },
 			"at": [
 				[0, -1350, 430, 180]
 			]
@@ -261,7 +261,7 @@
 			"share": 0.3,
 			"grass": { "height": 0.6, "density": 0.9, "droop": 0.6, "dry": 0.06, "clover": 0, "bare": 0.06, "stones": 0.14 },
 			"flowers": { "a": "#ea80ac", "b": "#f4dce8", "cover": 0.4 },
-			"plants": { "thrift": 0.8, "herbs": 0.2 },
+			"plants": { "cover": 0.2, "thrift": 0.75, "scree": 0.25 },
 			"at": [
 				[1890, -860, 390, 250]
 			]
@@ -276,7 +276,7 @@
 			"share": 0.44,
 			"grass": { "height": 0.6, "density": 0.6, "droop": 0.8, "dry": 0.6, "clover": 0, "bare": 0.35, "stones": 0.1 },
 			"flowers": { "a": "#f0cc48", "b": "#e85c3a", "cover": 0.1 },
-			"plants": { "cushion": 0.5, "plume": 0.5 },
+			"plants": { "cover": 0.12, "plume": 0.45, "cushion": 0.35, "scree": 0.2 },
 			"at": [
 				[1630, 810, 560, 240]
 			]
@@ -291,7 +291,7 @@
 			"share": 0.4,
 			"grass": { "height": 0.5, "density": 0.6, "droop": 0.6, "dry": 0.3, "clover": 0, "bare": 0.3, "stones": 0.12 },
 			"flowers": { "a": "#ffffff", "b": "#f29ab4", "cover": 0.2 },
-			"plants": { "cushion": 0.6, "thrift": 0.4 },
+			"plants": { "cover": 0.14, "cushion": 0.45, "thrift": 0.35, "scree": 0.2 },
 			"at": [
 				[555, 830, 530, 230]
 			]
@@ -306,7 +306,7 @@
 			"share": 0.26,
 			"grass": { "height": 0.35, "density": 0.8, "droop": 0.4, "dry": 0.1, "clover": 0, "bare": 0.2, "stones": 0.04 },
 			"flowers": { "a": "#e89aa4", "b": "#f0e6e0", "cover": 0.08 },
-			"plants": { "cushion": 1 },
+			"plants": { "cover": 0.08, "cushion": 0.8, "scree": 0.2 },
 			"at": [
 				[-2020, 330, 318, 312]
 			]
@@ -321,7 +321,7 @@
 			"share": 0.46,
 			"grass": { "height": 1.2, "density": 1, "droop": 0.8, "dry": 0.28, "clover": 0, "bare": 0.06, "stones": 0.02 },
 			"flowers": { "a": "#f0ead0", "b": "#f2a41c", "cover": 0.24 },
-			"plants": { "cotton": 0.6, "rush": 0.4 },
+			"plants": { "cover": 0.26, "cotton": 0.6, "rush": 0.4 },
 			"at": [
 				[-380, 70, 300, 168]
 			]
@@ -329,14 +329,14 @@
 		{
 			"id": "sky_stair",
 			"note": "flower terraces: lavender and mustard",
-			"ground": "#7c60ba",
-			"second": "#b4bc4c",
-			"tip": "#ac90da",
+			"ground": "#6b8a58",
+			"second": "#a3a950",
+			"tip": "#b2ba80",
 			"rock": "#8a7a68",
 			"share": 0.42,
 			"grass": { "height": 0.6, "density": 1, "droop": 0.6, "dry": 0.08, "clover": 0.1, "bare": 0.05, "stones": 0.06 },
-			"flowers": { "a": "#9668e0", "b": "#d8cc44", "cover": 0.5 },
-			"plants": { "spires": 0.7, "herbs": 0.3 },
+			"flowers": { "a": "#9668e0", "b": "#d8cc44", "cover": 0.64 },
+			"plants": { "cover": 0.2, "iris": 0.8, "herbs": 0.2 },
 			"at": [
 				[-875, 62, 235, 268]
 			]

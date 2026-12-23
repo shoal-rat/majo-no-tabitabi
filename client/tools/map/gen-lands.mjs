@@ -56,6 +56,8 @@ function noise(u, v, c) {
 	const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, q = (a, b) => NOISE[(((j + b + NS) % NS) * NS + (i + a + NS) % NS) * 4 + c] / 255;
 	return lerp(lerp(q(0, 0), q(1, 0), f), lerp(q(0, 1), q(1, 1), f), g);
 }
+// where the shaders read a noise laid along the prevailing wind (mv_lie, mv_drift)
+const laid = (x, z, along, across, o) => [(0.83 * x + 0.56 * z) / along + o, (0.83 * z - 0.56 * x) / across + o];
 // share of the ground -> level, measured on the same mix of noises the shaders use
 function levels(mix) {
 	const v = [];
@@ -68,8 +70,8 @@ export function lands() {
 	const T = rd('data/map/lands.json'), H = heights(), M = T.size, S = T.step, P = T.lands;
 	const h = (x, z) => H[clamp(Math.round((z + HALF) / 2), 0, N - 1) * N + clamp(Math.round((x + HALF) / 2), 0, N - 1)];
 	const col = (s) => [1, 3, 5].map((k) => { const v = parseInt(s.slice(k, k + 2), 16) / 255; return Math.sqrt(v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); });
-	const tone = levels((t, x, z) => 0.52 * t(x / 270 + 0.31, z / 270 + 0.31, 1) + 0.24 * t(x / 57 + 0.77, z / 57 + 0.77, 2) + 0.24 * 0.5);
-	const drift = levels((t, x, z) => 0.6 * t(x / 118 + 0.2, z / 118 + 0.2, 2) + 0.4 * t(x / 118 + 0.2, z / 118 + 0.2, 0));
+	const tone = levels((t, x, z) => 0.36 * t(x / 270 + 0.31, z / 270 + 0.31, 1) + 0.4 * t(...laid(x, z, 620, 155, 0.13), 0) + 0.24 * 0.5);
+	const drift = levels((t, x, z) => 0.6 * t(...laid(x, z, 215, 86, 0.2), 2) + 0.4 * t(...laid(x, z, 215, 86, 0.2), 0));
 	const bald = levels((t, x, z) => 0.38 * t(x / 57 + 0.77, z / 57 + 0.77, 2) + 0.34 * t(x / 23 + 0.45, z / 23 + 0.45, 1) + 0.28 * t(x / 9.1, z / 9.1, 0));
 	const row = P.map((p) => { const g = p.grass; return [...col(p.ground), tone(p.share), ...col(p.second), bald(g.bare), ...col(p.rock), g.stones, ...col(p.tip), g.height / 2,
 		g.density / 2, g.droop / 2, g.dry, g.clover, ...col(p.flowers.a), drift(p.flowers.cover), ...col(p.flowers.b), 1]; });
@@ -116,7 +118,7 @@ function preview(file, { T, H, out }) {
 		let rgb = [0.05, 0.16, 0.36];
 		if (y > 0.2) {
 			const sw = tap(0, x, z)[3], a = tap(1, x, z), b = tap(2, x, z), k = tap(3, x, z), gx = h(x + 4, z) - h(x - 4, z), gz = h(x, z + 4) - h(x, z - 4), ny = 8 / Math.hypot(gx, 8, gz);
-			const m = ss(a[3] - 0.05, a[3] + 0.07, 0.52 * noise(x / 270 + 0.31, z / 270 + 0.31, 1) + 0.24 * noise(x / 57 + 0.77, z / 57 + 0.77, 2) + 0.24 * sw), steep = ss(0.86, 0.72, ny);
+			const m = ss(a[3] - 0.05, a[3] + 0.09, 0.36 * noise(x / 270 + 0.31, z / 270 + 0.31, 1) + 0.4 * noise(...laid(x, z, 620, 155, 0.13), 0) + 0.24 * sw), steep = ss(0.86, 0.72, ny);
 			const lit = (0.45 + 0.75 * clamp((-gx * 0.5 - gz * 0.3 + 8 * 0.75) / Math.hypot(gx, 8, gz), 0, 1)) * lerp(0.78, 1.12, sw);
 			rgb = [0, 1, 2].map((q) => lerp(lerp(a[q], b[q], m), k[q], steep) ** 2 * lit);
 		}

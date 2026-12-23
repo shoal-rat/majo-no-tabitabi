@@ -373,7 +373,8 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 	}
 	amt *= 1.0 - mv_bald(land_b.a, n2, n3, n4);
 	if (!flowers) amt *= step(fract(keep_h * 23.7 + lean_h * 5.1), land_k.r * 1.8);
-	vec3 col = mv_meadow(land_a, land_b, swell, g1, n2, n3, n4);
+	vec4 lie = mv_lie(ground_noise, root);
+	vec3 col = mv_meadow(land_a, land_b, swell, lie, g1, n3, n4);
 	col = mv_woodland(col, wood);
 	col = mix(col, col * vec3(0.8, 0.9, 0.84), damp * 0.7);
 	vec2 wd = mv_wind.xy;
@@ -442,7 +443,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		vec4 fl_a = textureLod(mv_land, vec3(lu, 6.0), 0.0), fl_b = textureLod(mv_land, vec3(lu, 7.0), 0.0);
 		vec2 drift = mv_drift(ground_noise, origin.xz + cell * 0.5, fl_a.a, g1);
 		float dk = max(0.8 * verge, drift.x * (1.0 - 0.4 * forest));
-		float bloom = max(0.09, dk);
+		float bloom = max(0.04, dk);
 		float grow = keep * smoothstep(0.19, 0.73, amount) * smoothstep(tile * 0.44 + 0.035, tile * 0.44 + 0.25, bloom);
 		vec3 p = vec3(origin.x, -1e4, origin.z);
 		vec3 fc = vec3(0.0), glow = vec3(0.0);
@@ -562,7 +563,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		float fl_b = 0.0;
 		vec3 fl_c = vec3(0.0);
 		float fl_sel = fract(keep_h * 17.31 + width_h * 3.7);
-		float fl_share = mix(0.07, 0.5, smoothstep(5.0, 40.0, d)) * smoothstep(2.0, 5.0, d);
+		float fl_share = mix(0.08, 0.42, smoothstep(6.0, 40.0, d)) * smoothstep(3.0, 9.0, d);
 		if (fl_sel < fl_share && crop < 0.5 && seed < 0.5 && basal < 0.5 && land.z < 0.5) {
 			vec4 fa = textureLod(mv_land, vec3(lu, 6.0), 0.0);
 			vec2 dr = mv_drift(ground_noise, root, fa.a, g1);
@@ -572,6 +573,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 				* smoothstep(flower_sea.z - 8.0, flower_sea.z + 4.0, distance(root, flower_sea.xy));
 			fl_b = step(fl_sel, fl_share * dk);
 			if (fl_b > 0.5) {
+				if (segs < 1.5) t = 1.0 - t;   // the far rings' single triangle stands on its tip: a head on a stalk
 				float g_mixc = step(0.5, textureLod(ground_noise, root / 52.0 + 0.12, 0.0).r);   // one colour, not a mix
 				fl_c = dr.y > 0.5 ? textureLod(mv_land, vec3(lu, 7.0), 0.0).rgb : fa.rgb;
 				fl_c = mix(fl_c * fl_c, vec3(0.74, 0.27, 0.72), step(dr.x, bank) * 0.7);
@@ -600,7 +602,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		float ribbon_w = mix(1.0, mix(RIBBON_NEAR, RIBBON_FAR, smoothstep(3.0, 24.0, d)), (1.0 - crop) * (1.0 - seed) * (1.0 - fl_b));
 		float w = (0.016 + 0.015 * width_h) * ribbon_w * width_k * (1.0 + crop) * (1.0 - 0.1 * land.y * (1.0 - crop))
 			* (seed > 0.5 ? (t > 0.6 ? 1.3 : 0.5) : 1.0) * mix(1.0, 0.56 + 3.0 * smoothstep(0.02, 0.4, t), basal)
-			* (fl_b > 0.5 ? (t > 0.5 || segs < 1.5 ? mix(1.5, 2.8, smoothstep(6.0, 25.0, d)) : 0.45) : 1.0);
+			* (fl_b > 0.5 ? (segs < 1.5 ? 1.5 : t > 0.5 ? mix(1.7, 2.4, smoothstep(6.0, 25.0, d)) : 0.4) : 1.0);
 		float stem = rice * ripe * (1.0 - rice_leaf);
 		if (rice > 0.5) {
 			// web ricePlant.js half-widths: a ripe stem 1.1 cm (mid 2.2, far a stalk card 3.7, here one for the web's
@@ -694,12 +696,12 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		// colours: from the ground's own colour in the shade between the roots up to the land's tip colour, deep in the
 		// hollows and pale on the crowns, each clump a little apart; straw among them as the land is dry
 		col = mix(col, crop_col, crop);
-		vec3 field_c = mv_meadow_far(col, land_t.rgb, swell, n2, n3, n4);
+		vec3 field_c = mv_meadow_far(col, land_t.rgb, swell, lie, n4);
 		float w_sun = land.x, w_dusk = land.y;
 		float w_clear = w_sun * (1.0 - mv_sky.z);   // a clear sunny day's; a grey or wet one is flatter
-		vec3 tip = land_t.rgb * land_t.rgb * mix(vec3(0.7, 0.8, 0.93), vec3(1.12, 1.07, 0.95), smoothstep(0.25, 0.75, swell + 0.35 * (n2 - 0.5)));
+		vec3 tip = land_t.rgb * land_t.rgb * mix(vec3(0.7, 0.8, 0.93), vec3(1.12, 1.07, 0.95), smoothstep(0.25, 0.75, swell + 0.4 * (lie.b - 0.5)));
 		tip = mix(mix(col, tip, 0.78), crop_col * 1.12, crop);
-		vec3 tuft_k = mix(vec3(0.66, 0.8, 0.9), vec3(1.1, 1.05, 0.9), smoothstep(0.12, 0.88, clump_n * 0.5 + clump_h * 0.5));   // deep tufts among light ones
+		vec3 tuft_k = mv_tussock(clump_n * 0.5 + clump_h * 0.5);
 		tip *= tuft_k;
 		tip *= mix(vec3(1.0), vec3(0.8, 0.98, 0.92), basal);
 		tip = mix(tip, vec3(0.7, 0.56, 0.27), step(fract(keep_h * 41.3), land_k.b * 0.5) * 0.6 * (1.0 - crop));
@@ -733,8 +735,8 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		// the wind's crests: the blades lie over in them and turn their pale sides up
 		c = mix(c, c * 1.22 + vec3(0.03, 0.034, 0.022), wave * t * 0.85 * (1.0 - rice));
 		// a drift's flower stalk: green below, its spike in the flower's colour (not the far grass's stroke colour)
-		c = mix(c, mix(c * vec3(0.8, 0.95, 0.8), fl_c, smoothstep(0.44, 0.54, t)), fl_b);
-		sampled.col = mix(c, field_c * mix(0.86, 1.14, t) * (1.0 + 0.2 * wave), far * 0.9 * (1.0 - crop) * (1.0 - fl_b));
+		c = mix(c, mix(c * vec3(0.7, 0.9, 0.75), fl_c * (0.72 + 0.4 * t), smoothstep(0.58, 0.68, t)), fl_b);
+		sampled.col = mix(c, field_c * mix(vec3(1.0), tuft_k, 0.7) * mix(0.74, 1.14, t) * (1.0 + 0.2 * wave), far * 0.9 * (1.0 - crop) * (1.0 - fl_b));
 		// the laid swath reads like a mown stripe (web laidTone)
 		sampled.col = mix(sampled.col, mv_wake_laid_tone(sampled.col, wk.xy, root - cam.xz), smoothstep(0.04, 0.6, wk.z));
 		// back-lit translucency (web vGTrans): less far off, on the plots and near the eye; the rice's leaves and grain

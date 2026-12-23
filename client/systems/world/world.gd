@@ -542,7 +542,7 @@ func water_level_at(x: float, z: float) -> float:
 ##       cabinEdge)
 ##   pool: the water system's bodies (the bake's rock pools, crater ponds), else water.json's pools; y = water level
 ##   settle: the web's settlements (GRASS_SETTLE): bare plazas, yards, wider paths, trimmed rims
-##   city: the city's box · crown: the crown country's ring · flowersea: low turf (0.42) under the flower sea
+##   city: the city's box · crown: the crown country's ring · flowersea: lower turf (0.62) under the flower sea
 ##   farm: the plots round the hometown (web trFarm: hometown r + 6 to 170 m)
 func grass_clear_zones() -> Array:
 	if _floors.is_empty():
@@ -600,7 +600,7 @@ func _web_clearings() -> Array:
 		out.append({"kind": "crown", "x": float(c.x), "z": float(c.z), "r": GRASS_CROWN_R, "band": [-1.5, 1.5]})
 	var f = poi.get("flowersea")
 	if f is Dictionary:
-		out.append({"kind": "flowersea", "x": float(f.x), "z": float(f.z), "r": float(f.r), "band": [-12.0, 6.0], "inside": 0.42})
+		out.append({"kind": "flowersea", "x": float(f.x), "z": float(f.z), "r": float(f.r), "band": [-12.0, 6.0], "inside": 0.62})
 	var h = poi.get("hometown")
 	if h is Dictionary:
 		out.append({"kind": "farm", "x": float(h.x), "z": float(h.z), "r0": float(h.r) + 6.0, "r1": 170.0})
@@ -2138,6 +2138,8 @@ func _load_instances(key: String) -> void:
 		# the places' site trees: their leaf tints, which the bake drops (Look.site_tree_tints → instance custom)
 		if str(b.proto).begins_with("im_siteTree_") and _look_cls and _look_cls.has_method("site_tree_tints"):
 			buf = _look_cls.site_tree_tints(buf, stride)
+		elif str(b.proto).begins_with("flora_flower"):
+			buf = Lands.gather(buf, stride)
 		if stride == 20 and grove.takes(str(b.proto)):
 			if not grove.mute(_protos.get(str(b.proto), {})):
 				var b2: AABB = grove.add(key, str(b.proto), buf, ids)
@@ -2151,6 +2153,7 @@ func _load_instances(key: String) -> void:
 
 
 const TreeKit := preload("res://systems/world/tree_kit.gd")
+const Lands := preload("res://systems/world/lands.gd")
 
 
 func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Array, stride: int,
