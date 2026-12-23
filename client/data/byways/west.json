@@ -438,7 +438,7 @@
 		},
 		"ends": {
 			"seen": {
-				"reward": { "dust": 50 },
+				"reward": { "dust": 50, "items": { "dog_jerky": 2 } },
 				"effects": [
 					{ "burst": { "id": "steam", "p": [-1520.4, -733.6] } },
 					{ "world": { "id": "wheres_home", "v": "seen" } },
@@ -447,7 +447,7 @@
 				"unlock": []
 			},
 			"bell": {
-				"reward": { "dust": 50 },
+				"reward": { "dust": 50, "items": { "dog_jerky": 2 } },
 				"effects": [{ "world": { "id": "wheres_home", "v": "bell" } }, { "say": { "dlg": "unseen_dog_belled", "npc": "bw_ludwig" } }],
 				"unlock": []
 			}

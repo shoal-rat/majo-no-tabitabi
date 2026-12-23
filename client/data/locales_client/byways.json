@@ -7309,6 +7309,8 @@
    "if": "bwdone:tide_choir.near"
   }
  ],
+ "gameplay.item.ginger_drops.name": "糖姜片",
+ "gameplay.item.ginger_drops.desc": "康斯坦斯口袋里常备的。她说指挥自己不唱，可台上每一副嗓子都归她管。",
  "byways.name.bw_ludwig": "路德维希",
  "byways.unseen_dog.title": "在哪",
  "byways.unseen_dog.place": "西北边的空草甸",
@@ -7691,6 +7693,8 @@
    "text": "「信是它送去邮筒的。要是缺了一个角，就是它高兴了。」"
   }
  ],
+ "gameplay.item.dog_jerky.name": "在哪的肉干",
+ "gameplay.item.dog_jerky.desc": "原本是给狗晒的。路德维希说它尝过，没有意见。",
  "byways.name.bw_greta": "格蕾塔",
  "byways.name.milo": "米洛",
  "byways.borrowed_sun.title": "借来的太阳",

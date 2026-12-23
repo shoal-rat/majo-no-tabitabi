@@ -437,7 +437,7 @@
 						"k": "perform",
 						"mark": "tide_seals",
 						"stand": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 },
-						"eye": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 6.4, "z": -4.6, "y": 3.1 },
+						"eye": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 4.7, "z": -7.6, "y": 2.4 },
 						"look": { "p": [-184.0, 0.4, 755.0] },
 						"beat": 0.62,
 						"verse": [[0, [0, 1, 2, 3, 4], 1.0], [2, 1, 1.25], [4, 2, 1.5], [6, 1, 1.25], [8, [0, 1, 2, 3, 4], 1.0], [10, 3, 1.125], [12, 4, 0.75], [14, [0, 1, 2, 3, 4], 1.0]],
@@ -479,7 +479,7 @@
 						"k": "perform",
 						"mark": "tide_seals",
 						"stand": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 },
-						"eye": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 6.4, "z": -4.6, "y": 3.1 },
+						"eye": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 4.7, "z": -7.6, "y": 2.4 },
 						"look": { "p": [-184.0, 0.4, 755.0] },
 						"beat": 0.62,
 						"by": "seat",
@@ -549,8 +549,8 @@
 			}
 		},
 		"ends": {
-			"first": { "reward": { "dust": 55 }, "effects": [{ "world": { "id": "evening_choir", "v": "first" } }], "unlock": [] },
-			"near": { "reward": { "dust": 55 }, "effects": [{ "world": { "id": "evening_choir", "v": "near" } }], "unlock": [] }
+			"first": { "reward": { "dust": 55, "items": { "ginger_drops": 2 } }, "effects": [{ "world": { "id": "evening_choir", "v": "first" } }], "unlock": [] },
+			"near": { "reward": { "dust": 55, "items": { "ginger_drops": 2 } }, "effects": [{ "world": { "id": "evening_choir", "v": "near" } }], "unlock": [] }
 		}
 	},
 	{

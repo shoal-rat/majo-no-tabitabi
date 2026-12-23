@@ -119,7 +119,7 @@
 			}
 		},
 		"ends": {
-			"taken": { "reward": { "dust": 40 }, "effects": [{ "world": "thimbles" }, { "world": { "id": "magpie_nest", "v": "none" } }] },
+			"taken": { "reward": { "dust": 40, "items": { "button_biscuit": 1 } }, "effects": [{ "world": "thimbles" }, { "world": { "id": "magpie_nest", "v": "none" } }] },
 			"swapped": {
 				"reward": { "dust": 45, "items": { "button_biscuit": 2 } },
 				"effects": [{ "world": { "id": "lost_line", "v": "swapped" } }, { "world": { "id": "magpie_nest", "v": "shells" } }]
