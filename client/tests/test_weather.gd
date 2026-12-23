@@ -216,10 +216,16 @@ func run(t) -> void:
 			same = same and W._veil_mat.get_shader_parameter(map) != null and W._veil_mat.get_shader_parameter(map) == sky.sky_mat.get_shader_parameter(map)
 		t.ok(same, "the land and the dome show one picture of the clouds")
 		var keep_cam: Vector3 = P.pos
-		for y: float in [20.0, 450.0, 1200.0]:
-			P.teleport(Vector3(keep_cam.x, y, keep_cam.z))
-			await t.frames(2)
-			t.ok(W._veil_mi.visible, "the clouds stand before the land at %.0f m" % y)
+		# a pass over the whole screen, so no longer than it shows something: not at noon under clouds that hang over all the land
+		t.ok(g.sys("world").height_at(-1762.0, -1180.0) < W.LAND_TOP, "the highest summit stays under LAND_TOP")
+		f["journey_sun_offset"] = (PI * 0.5 - 0.85) * 1440.0 / TAU - float(sv.state.get("playTime", 0.0))
+		for row: Array in [[20.0, 0.2, false], [20.0, 0.8, true], [450.0, 0.2, true], [1200.0, 0.2, true]]:
+			W.force({"cover": row[1], "rain": 0.0, "warmth": 0.3, "wind": 1.0})
+			P.teleport(Vector3(keep_cam.x, row[0], keep_cam.z))
+			W.state.wet = 0.0
+			await t.frames(3)
+			t.ok(W._veil_mi.visible == row[2], "the clouds stand before the land at %.0f m under cover %.1f: %s" % row)
+		W.force(null)
 		P.teleport(keep_cam)
 	t.ok(W._beam_steps() >= 6, "beams on every tier (%d steps)" % W._beam_steps())
 	# the air's own shadow (web nearbyOcclusion): tested where the web's first sun cascade lies, round her
