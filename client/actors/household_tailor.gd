@@ -72,6 +72,7 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 		if a.is_empty():
 			return src
 		mat.resource_name = "cloth_shawl_wool"
+		mat.set_meta(&"extras", {"finish": "wool"})      # the row of beads it stands for was brass
 		mat.vertex_color_use_as_albedo = true
 		return _mesh(src, a, mat)
 	var original: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()

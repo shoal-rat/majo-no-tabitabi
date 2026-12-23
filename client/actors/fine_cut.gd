@@ -9,6 +9,7 @@ const DONE := &"fine_cut"
 const LINEN := 0.406
 const SILK := 0.531
 const ROSE := 0.281
+const OPEN := 0.030                      # m, how much lower the neck of her blouse is in front
 ## the collar's leaf from the front edge round to the nape: degrees at the neck, degrees and height of its lower edge
 const LEAF := [[6.0, 23.0, 1.2305], [11.0, 30.0, 1.2360], [18.0, 40.0, 1.2440], [29.0, 52.0, 1.2510], [43.0, 65.0, 1.2560], [60.0, 79.0, 1.2585],
 	[79.0, 94.0, 1.2600], [99.0, 110.0, 1.2612], [119.0, 127.0, 1.2622], [139.0, 144.0, 1.2630], [160.0, 162.0, 1.2635], [180.0, 180.0, 1.2636]]
@@ -64,57 +65,78 @@ static func _blouse(src: ArrayMesh, skin: Skin) -> ArrayMesh:
 	var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], range(a[Mesh.ARRAY_VERTEX].size()))
 	if src.get_surface_count() != 8 or chest < 0 or ribs < 0 or rows.size() != 12:
 		return src
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for r in 2:                          # her throat is free where the collar opens
+		for i: int in rows[r]:
+			p[i].y -= _open(atan2(p[i].x, p[i].z)) * (1.0 if r == 0 else 0.45)
+	a[Mesh.ARRAY_VERTEX] = p
+	var around := _around(p, rows)
 	var out := ArrayMesh.new()
 	_add(out, a, src, 0)
-	_add(out, Grid.surface([_collar(a, rows, chest, 1.0), _collar(a, rows, chest, -1.0)]), src, 1)
+	_add(out, Grid.surface([_collar(around, chest, 1.0), _collar(around, chest, -1.0)]), src, 1)
 	_add(out, Grid.surface([_loop(chest, 1.0), _loop(chest, -1.0), _knot(chest), _tail(chest, ribs, 1.0), _tail(chest, ribs, -1.0)]), src, 3)
 	return out
 
 
-## How far the blouse stands out from her middle at an angle (0 in front) and height.
-static func _reach(p: PackedVector3Array, rows: Array, angle: float, y: float) -> float:
-	var k := 0
-	while k < 3 and y < p[rows[k + 1][0]].y:
-		k += 1
-	var row := rows[k] as PackedInt32Array
-	var low := rows[k + 1] as PackedInt32Array
-	var f := clampf((p[row[0]].y - y) / (p[row[0]].y - p[low[0]].y), 0.0, 1.0)
-	var hit := PackedFloat32Array([0.0, 0.0])
-	for side in 2:
-		var ring: PackedInt32Array = low if side else row
+## The blouse round her neck: how far its first rows stand out from her middle, and how high, for every degree (0 in front).
+static func _around(p: PackedVector3Array, rows: Array) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for r in 5:
+		var ring: PackedInt32Array = rows[r]
+		var at := PackedVector2Array()
+		at.resize(361)
 		for j in ring.size() - 1:
-			var u := atan2(p[ring[j]].x, p[ring[j]].z)
-			var span := angle_difference(u, atan2(p[ring[j + 1]].x, p[ring[j + 1]].z))
-			var d := angle_difference(u, angle)
-			if span != 0.0 and d / span >= -0.001 and d / span <= 1.001:
-				var q := p[ring[j]].lerp(p[ring[j + 1]], clampf(d / span, 0.0, 1.0))
-				hit[side] = Vector2(q.x, q.z).length()
-				break
-	return lerpf(hit[0], hit[1], f)
+			var a := p[ring[j]]
+			var b := p[ring[j + 1]]
+			var u := rad_to_deg(atan2(a.x, a.z))
+			var span := rad_to_deg(angle_difference(deg_to_rad(u), atan2(b.x, b.z)))
+			for d in range(ceili(minf(u, u + span)), floori(maxf(u, u + span)) + 1):
+				var q := a.lerp(b, (d - u) / span) if span != 0.0 else a
+				at[posmod(d, 360)] = Vector2(Vector2(q.x, q.z).length(), q.y)
+		at[360] = at[0]
+		out.append(at)
+	return out
+
+
+static func _reach(around: Array[PackedVector2Array], angle: float, y: float) -> float:
+	var deg := fposmod(rad_to_deg(angle), 360.0)
+	var d := mini(int(deg), 359)
+	var over := around[0][d].lerp(around[0][d + 1], deg - d)
+	for r in range(1, around.size()):
+		var low := around[r][d].lerp(around[r][d + 1], deg - d)
+		if y >= low.y or r == around.size() - 1:
+			return lerpf(low.x, over.x, clampf((y - low.y) / maxf(over.y - low.y, 0.0001), 0.0, 1.0))
+		over = low
+	return over.x
+
+
+## How far the neck of her blouse is lower than at the nape, at an angle (0 in front).
+static func _open(angle: float) -> float:
+	return OPEN * exp(-pow(angle / 0.62, 2.0))
 
 
 ## One half of a shirt collar: a stand round the neck, folded over at the top, falling to a point in front.
-static func _collar(a: Array, rows: Array, bind: int, side: float) -> Grid.Sheet:
-	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+static func _collar(around: Array[PackedVector2Array], bind: int, side: float) -> Grid.Sheet:
 	var stand := [[1.2770, 1.05, 0.020], [1.3035, 0.955, 0.035], [1.3070, 0.99, 0.070], [1.3060, 1.05, 0.078]]
-	var s := Grid.Sheet.plain(stand.size() + FALL.size() + 1, LEAF.size(), bind, side < 0.0)
+	var s := Grid.Sheet.plain(stand.size() + FALL.size() + 3, LEAF.size(), bind, side < 0.0)
 	for j in LEAF.size():
 		var top := deg_to_rad(LEAF[j][0])
 		var end := deg_to_rad(LEAF[j][1])
+		var drop := _open(top)
 		for r in stand.size():
 			var z := cos(top)
-			s.p[r * s.cols + j] = Vector3(sin(top) * 0.049 * stand[r][1] * side, stand[r][0], z * (0.047 if z > 0.0 else 0.060) * stand[r][1])
+			s.p[r * s.cols + j] = Vector3(sin(top) * 0.049 * stand[r][1] * side, stand[r][0] - drop * (0.6 if r == 0 else 1.0), z * (0.047 if z > 0.0 else 0.060) * stand[r][1])
 			s.uv[r * s.cols + j] = Vector2(stand[r][2], LINEN)
-		for r in FALL.size() + 1:
-			var under := r == FALL.size()
-			var t: float = 1.0 if under else FALL[r][0]
+		for r in FALL.size() + 3:         # the leaf, its edge, and its shade on the blouse
+			var under := r >= FALL.size()
+			var t: float = [1.0, 1.10, 1.16][r - FALL.size()] if under else FALL[r][0]
 			var angle := lerpf(top, end, t)
-			var y: float = 1.3045 + (LEAF[j][2] - 1.3045) * pow(t, 1.1)
-			var reach := _reach(p, rows, angle, y)
-			reach += 0.0014 if under else 0.0040 + 0.0050 * sin(PI * pow(minf(t, 0.97), 0.8)) - 0.0012 * t
+			var y: float = 1.3045 - drop + (LEAF[j][2] - 1.3045 + drop) * pow(t, 1.1)
+			var reach := _reach(around, angle * side, y)
+			reach += [0.0014, 0.0010, 0.0002][r - FALL.size()] if under else 0.0040 + 0.0050 * sin(PI * pow(minf(t, 0.97), 0.8)) - 0.0012 * t
 			var at := (stand.size() + r) * s.cols + j
 			s.p[at] = Vector3(sin(angle) * reach * side, y, cos(angle) * reach)
-			s.uv[at] = Vector2(0.030 if under else FALL[r][1], LINEN)
+			s.uv[at] = Vector2([0.010, 0.006, 0.030][r - FALL.size()] if under else FALL[r][1], LINEN)
 	s.dress()
 	return s
 
