@@ -166,21 +166,28 @@ static func restore(e: Foe) -> void:
 
 static func _prowl(e: Foe) -> bool:
 	var d := CombatTypes.dist_p(e)
-	if d < 4.0 or d > 24.0 or not e.grounded or e.fear_t > 0.0 or C.player.on_broom:
+	if d < 4.0 or d > 24.0 or not e.grounded or e.fear_t > 0.0 or C.player.on_broom or not _cover(e.pos):
 		return false
 	_call_out(e, "prowl")
 	C.fx.burst("leaves", e.pos + Vector3.UP * 0.4, {"scale": 1.3})
 	C.fx.burst("dust", e.pos, {"scale": 0.7})
 	C.sfx("growl", {"pos": e.pos, "pitch": 0.55})
 	C.sfx("leaves", {"pos": e.pos, "vol": 0.9})
-	CombatTricks._begin("prowl", {"by": e, "side": 1.0 if randf() < 0.5 else -1.0, "next": 0.0, "out": -1.0, "eyes": []}, [e])
+	CombatTricks._begin("prowl", {"by": e, "side": 1.0 if randf() < 0.5 else -1.0, "next": 0.0, "out": -1.0, "eyes": [], "low": 1.0}, [e])
 	return true
+
+
+## Grass to lie down in: none on a road, on sand, in water.
+static func _cover(at: Vector3) -> bool:
+	var es = G.sys("elements")
+	return es == null or not es.has_method("can_burn_at") or es.can_burn_at(at)
 
 
 static func _slink(e: Foe, h: Dictionary, dt: float) -> void:
 	var P = C.player
-	e.sink = e.height * 0.94 * smoothstep(0.0, 0.35, h.t)
-	e.hidden = h.t > 0.25
+	h.low = move_toward(h.low, 1.0 if _cover(e.pos) else 0.3, dt * 4.0)       # across a road he has to run upright, for all to see
+	e.sink = e.height * 0.94 * smoothstep(0.0, 0.35, h.t) * h.low
+	e.hidden = h.t > 0.25 and h.low > 0.65
 	if h.out >= 0.0:
 		e.move = Vector3.ZERO
 		e.face(P.pos.x, P.pos.z, dt, 14.0)

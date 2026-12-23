@@ -19,6 +19,7 @@ extends RefCounted
 const Props := preload("res://systems/combat/goal_props.gd")
 const Stock := preload("res://systems/combat/stock.gd")
 const RING := preload("res://systems/combat/rune_ring.gdshader")
+const Fire := preload("res://systems/fx/hearth.gd")
 const MODELS := "res://assets/web/models/"
 const NEAR := 120.0            # an old camp is dressed from here ..
 const FAR := 156.0             # .. and everything goes past this
@@ -230,8 +231,6 @@ func _close(S: Dictionary) -> void:
 	for q in S.props:
 		if es:
 			es.unregister(q.get("reactor"))
-		if q.get("em") != null:
-			q.em.stop()
 	for h in S.keep:
 		if h is Callable and h.is_valid():
 			h.call()
@@ -543,21 +542,22 @@ func _hearth(S: Dictionary) -> void:
 	n.global_position = at
 	n.rotation.y = S.turn
 	_mesh(n, "hearth")
-	S.hearth = {"at": at, "node": n, "em": null, "tea": -INF}
+	S.hearth = {"at": at, "node": n, "fire": null}
+
+
+## A fire (fx/hearth.gd: tongues, smoke, embers, its light) of `size` m on `n`, its foot at height y.
+static func _fire(n: Node3D, y: float, size: float, spread: float, ground: float) -> Node3D:
+	var f := Fire.new({"size": size, "spread": spread, "ground": ground, "range": 9.0, "light": 0.5 if int(G.quality.get("tier", 3)) >= 2 else 0.0})
+	f.position.y = y
+	n.add_child(f)
+	return f
 
 
 func _light(S: Dictionary) -> void:
 	var h: Dictionary = S.hearth
-	if h.em != null:
+	if h.fire != null:
 		return
-	var F = G.sys("fx")
-	h.em = F.emitter("flames", {"pos": h.at + Vector3.UP * 0.22, "radius": 0.24, "height": 0.5, "scale": 0.62}) if F and F.has_method("emitter") else null
-	if h.em != null:
-		S.keep.append(h.em.stop)
-	var es = G.sys("elements")
-	if es:
-		var l = es.add_light({"pos": h.at + Vector3.UP * 0.9, "radius": 9.0, "intensity": 0.8, "color": Color("#ffb070"), "show": true})
-		S.keep.append(func(): es.remove_light(l))
+	h.fire = _fire(h.node, 0.12, 0.66, 0.15, 0.12)
 	C.fx.burst("ignite", h.at + Vector3.UP * 0.3, {"scale": 0.8})
 	C.sfx("ignite", {"pos": h.at, "vol": 0.8})
 	var I = G.sys("interact")
@@ -592,10 +592,12 @@ func _after_step(S: Dictionary, dt: float) -> void:
 		_sweep_quitters()
 	if S.goal == "hold" and S.has("mat"):
 		S.mat.set_shader_parameter("glow", maxf(0.35, 1.0 - S.t * 0.3))
-	if S.goal in ["free", "cub"]:
-		_free_step(S, dt)
-	if S.goal == "topple":
-		_topple_step(S, dt)
+	match S.goal:
+		"free", "cub": _free_step(S, dt)
+		"topple": _topple_step(S, dt)
+		"silence":
+			for q in S.props:            # the last one still has to come down
+				_swing(q, dt)
 	if not S.after and S.t > 3.2:
 		S.after = true
 		_quiet(S)
@@ -624,7 +626,7 @@ func _settle(S: Dictionary) -> void:
 			"steal": _empty(q)
 			"silence": _drop_bell(q)
 			"topple": if q.n == 0: _lie(q, S.turn + 1.0)
-			"calm": _burn_on(S, q)
+			"calm": _burn_on(q)
 	if S.goal == "hold":
 		S.charge = HOLD_SEC
 		_ring_level(S)
@@ -886,8 +888,33 @@ func _empty(q: Dictionary) -> void:
 
 # ---- 守住符圈 -----------------------------------------------------------------------------------------------------------------------
 
+## The ring wants open ground all round: the middle of the camp, or the place nearest to it that has that.
+func _ring_place(S: Dictionary) -> Vector3:
+	for k in 25:                       # the middle, then eight places each at 2.2, 4.4 and 6.6 m
+		var d := 2.2 * ((k + 7) / 8)
+		var a: float = S.turn + k * TAU / 8.0 + d
+		var c := _land(S.x + sin(a) * d, S.z + cos(a) * d)
+		if _open_round(S, c):
+			return c
+	return _land(S.x, S.z)
+
+
+func _open_round(S: Dictionary, c: Vector3) -> bool:
+	for q in S.trees:
+		if Vector2(q.pos.x - c.x, q.pos.z - c.z).length() < RING_R + 1.7:
+			return false
+	var W = G.sys("world")
+	for i in 9:
+		var d := 0.0 if i == 0 else RING_R * (0.55 if i < 5 else 1.17)
+		var a := i * TAU / 4.0 + (0.0 if i < 5 else PI / 4.0)
+		var p := _land(c.x + sin(a) * d, c.z + cos(a) * d)
+		if C.is_water(p.x, p.z) or absf(p.y - c.y) > 0.2 + 0.36 * d or W != null and W.has_method("fit") and not W.fit(p, 0.4, 1.7):
+			return false
+	return true
+
+
 func _stones(S: Dictionary) -> void:
-	var c := _land(S.x, S.z)
+	var c := _ring_place(S)
 	var stone := _once_stone()
 	for i in 5:
 		var a: float = S.turn + TAU * i / 5.0
@@ -1221,7 +1248,7 @@ func _braziers(S: Dictionary) -> void:
 		q["coals"] = _mesh(q.node, "coals")
 		q.coals.visible = false
 		q["frost"] = []
-		q["em"] = null
+		q["fire"] = null
 		for k in 3:
 			var mi := MeshInstance3D.new()
 			mi.mesh = Stock.spike(k)
@@ -1236,26 +1263,19 @@ func _braziers(S: Dictionary) -> void:
 			"extinguish": func(_i): return _brazier_out(S, q)}})
 
 
-func _burn_on(S: Dictionary, q: Dictionary) -> void:
+func _burn_on(q: Dictionary) -> void:
 	q.coals.visible = true
 	for mi in q.frost:
 		mi.visible = false
-	var F = G.sys("fx")
-	if q.em == null and F and F.has_method("emitter"):
-		q.em = F.emitter("flames", {"pos": q.at + Vector3.UP * 0.86, "radius": 0.24, "height": 0.6, "scale": 0.7})
-	if S.won:
-		return
-	var es = G.sys("elements")
-	if es and q.get("lamp") == null:
-		q["lamp"] = es.add_light({"pos": q.at + Vector3.UP * 1.4, "radius": 7.0, "intensity": 0.7, "color": Color("#ffa050"), "show": int(G.quality.get("tier", 3)) >= 2})
-		S.keep.append(func(): es.remove_light(q.lamp))
+	if q.fire == null:
+		q.fire = _fire(q.node, 0.84, 0.58, 0.16, 0.84)
 
 
 func _brazier_lit(S: Dictionary, q: Dictionary) -> bool:
 	if q.done or S.won:
 		return false
 	q.done = true
-	_burn_on(S, q)
+	_burn_on(q)
 	C.fx.burst("steam", q.at + Vector3.UP * 0.5, {"scale": 1.0})
 	C.fx.burst("ignite", q.at + Vector3.UP * 0.9, {"scale": 1.0})
 	C.sfx("greatlantern", {"pos": q.at, "vol": 0.7})
@@ -1270,13 +1290,9 @@ func _brazier_out(S: Dictionary, q: Dictionary) -> bool:
 	q.done = false
 	S.have = maxi(0, S.have - 1)
 	q.coals.visible = false
-	if q.em != null:
-		q.em.stop()
-		q.em = null
-	var es = G.sys("elements")
-	if es and q.get("lamp") != null:
-		es.remove_light(q.lamp)
-		q.lamp = null
+	if q.fire != null:
+		q.fire.queue_free()
+		q.fire = null
 	C.fx.burst("smoke", q.at + Vector3.UP * 0.9, {"scale": 0.9})
 	C.sfx("lantern_out", {"pos": q.at})
 	G.emit("camp:step", {"id": S.id, "have": S.have, "need": S.need})

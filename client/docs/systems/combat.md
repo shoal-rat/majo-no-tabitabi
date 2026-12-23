@@ -256,7 +256,7 @@ written.
 
 | who | hp × | move | answers |
 |---|---|---|---|
-| 灰鬃 greymane | 7.0 (was 12) | 伏草: lies down in the tall grass, goes round her and comes out behind her; two eyes light up first | the grass shows where he goes; wind, fire or any hit finds him |
+| 灰鬃 greymane | 7.0 (was 12) | 伏草: lies down in the tall grass, goes round her and comes out behind her; two eyes light up first | the grass shows where he goes, a road hides nobody; wind, fire or any hit finds him |
 | 鸦羽 crowfeather | 2.2 (3.2) | 夺咒: a feather takes the element she holds and he casts it for 20 s | a perfect guard, one of his bolts turned back, or knocking him off the broom gives it back |
 | 赤喉 redthroat | 2.6 (4.2) | 地火: three rings of heat, one after another (in its second phase also from the outside in) | step into the ring that has just burst; wet feet |
 | 苔背 mossback | 2.8 (4.5) | 苔衣: its moss mends 2.4 % every three seconds | burnt or frozen moss mends nothing for 15 s |

@@ -91,6 +91,7 @@ func _camp(row: Dictionary, kinds: Array, r := 11.0) -> Dictionary:
 	g.params["god"] = true
 	var id := "test_" + str(row.goal)
 	Enc.state.goals.erase(id)
+	Enc.state.cleared.erase(id)
 	for i in range(Enc.camps.size() - 1, -1, -1):
 		if str(Enc.camps[i].id).begins_with("test_"):
 			Enc.camps.remove_at(i)
@@ -330,6 +331,8 @@ func _silence() -> void:
 		_cast("thunder", S.props[k].hang - Vector3(0, 0.45, 0), 30.0)
 		await _ticks(2)
 	t.ok(S.won, "silence: all three down, it is quiet")
+	await _secs(1.6)
+	t.ok(S.props.all(func(q): return q.bell.global_position.y - C.land_at(q.hang.x, q.hang.z) < 0.6), "silence: the last one falls too")
 
 
 func _topple() -> void:
@@ -409,7 +412,7 @@ func _quiet() -> void:
 	await _secs(4.0)
 	t.ok(S.after and Go.resting(S.id), "after: the place is at rest")
 	t.ok(_pin(S.camp).get("icon") == "fire", "after: her map knows the fire")
-	t.ok(S.hearth.em != null or not g.sys("fx").has_method("emitter"), "after: a fire burns")
+	t.ok(S.hearth.fire != null and S.hearth.fire.is_visible_in_tree(), "after: a fire burns")
 	P.teleport(S.hearth.at + Vector3(1.5, 0.2, 0.0))
 	await _ticks(3)
 	var it = _hot("combat.goal.do.tea")
@@ -501,7 +504,7 @@ func _places() -> void:
 			if S.goal == "hold":
 				for k in 7:                    # room to stand all over the ring
 					var a := k * TAU / 6.0
-					var p := Vector3(S.x + sin(a) * 2.6, 0, S.z + cos(a) * 2.6) if k < 6 else Vector3(S.x, 0, S.z)
+					var p: Vector3 = S.mid + Vector3(sin(a), 0, cos(a)) * (2.6 if k < 6 else 0.0)
 					p.y = C.land_at(p.x, p.z)
 					if not W.fit(p, 0.4, 1.7) or C.is_water(p.x, p.z) or Enc.slope_at(p.x, p.z) > 0.5:
 						bad.append("ring %d" % k)
