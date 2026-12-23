@@ -485,7 +485,7 @@ static func bark(ok: Callable, id: String) -> void:
 		return
 	var ctx := {"vars": vars()}
 	for ln in L:
-		if not ok.call():
+		if not is_instance_valid(S) or not ok.call():
 			return
 		if not (ln is Dictionary) or not S.dialogue._eval_if(ln.get("if"), ctx):
 			continue
@@ -494,7 +494,8 @@ static func bark(ok: Callable, id: String) -> void:
 		ui.coach({"who": "" if who == "narrator" else who, "line": t, "dur": 0.0})
 		if not await wait(ok, 2.4 + 0.12 * t.length()):
 			return
-	ui.coach({})
+	if is_instance_valid(ui):
+		ui.coach({})
 
 
 ## A story cut: the picture fades out, she is put at `at` (facing `face`), it fades back. Off the broom first.
