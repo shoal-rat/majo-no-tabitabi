@@ -318,7 +318,7 @@ static func said(key := "") -> Node3D:
 	return n
 
 
-## The old man's shelf: a plank on two stones with what came up and has not been fetched, each with its label; a stool.
+## The old man's shelf: a plank on two stones with what came up and has not been fetched, each with its label.
 static func lost_shelf() -> Node3D:
 	return node("lost_shelf", func(k):
 		for x: float in [-0.72, 0.72]:
@@ -336,11 +336,16 @@ static func lost_shelf() -> Node3D:
 		k.lathe(Vector3(at[5], 0.625, 0), PackedVector2Array([Vector2(0.10, 0.0), Vector2(0.10, 0.012), Vector2(0.06, 0.016), Vector2(0.055, 0.08), Vector2(0.004, 0.10)]), Color("5f6f8a"), 14, k.SILK)                   # a small hat
 		for i in 6:                 # the labels
 			k.cord(PackedVector3Array([Vector3(at[i], 0.62, 0.15), Vector3(at[i] + 0.02, 0.50, 0.19)]), 0.003, INK, k.BASE, 4)
-			k.block(Vector3(at[i] + 0.02, 0.45, 0.19), Vector3(0.085, 0.11, 0.004), PAPER, Basis(F, 0.12 * sin(i * 2.0)))
+			k.block(Vector3(at[i] + 0.02, 0.45, 0.19), Vector3(0.085, 0.11, 0.004), PAPER, Basis(F, 0.12 * sin(i * 2.0))), 80.0)
+
+
+## His stool: three legs, let into the ground a little, for it stands on a slope.
+static func stool() -> Node3D:
+	return node("stool", func(k):
 		for i in 3:
 			var a := TAU * i / 3.0
-			k.beam(Vector3(1.55, 0, 0.35) + k.radial(a) * 0.19, Vector3(1.55, 0.40, 0.35) + k.radial(a) * 0.10, 0.045, BEAM, WOOD)
-		k.lathe(Vector3(1.55, 0.40, 0.35), PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.20, 0.0), Vector2(0.20, 0.045), Vector2(0.004, 0.05)]), BEAM.lightened(0.08), 14, WOOD), 80.0)
+			k.beam(Vector3(0, -0.15, 0) + k.radial(a) * 0.22, Vector3(0, 0.44, 0) + k.radial(a) * 0.11, 0.045, BEAM, WOOD)
+		k.lathe(Vector3(0, 0.44, 0), PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.20, 0.0), Vector2(0.20, 0.045), Vector2(0.004, 0.05)]), BEAM.lightened(0.08), 14, WOOD), 80.0)
 
 
 ## Small things that come up: "paper" | "hat" | "watch" | "spoon" | "tooth"; the origin is where the line holds them.
