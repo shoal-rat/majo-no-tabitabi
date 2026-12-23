@@ -15,6 +15,15 @@ var P
 var spot := Vector3.INF
 
 
+## Counts what the engine complains of.
+class Complaints extends Logger:
+	var n := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _notify: bool, _type: int,
+			_traces: Array[ScriptBacktrace]) -> void:
+		n += 1
+
+
 func run(t_) -> void:
 	t = t_
 	await t.boot()
@@ -91,9 +100,15 @@ func _clear_lane(base: Vector3) -> bool:
 		var h := _ground_hit(base + Vector3.RIGHT * i * 0.5)
 		if h.is_empty() or absf(h.position.y - base.y) > 0.10 or (h.normal as Vector3).y < 0.96:
 			return false
-	var origin := base + Vector3.UP * 0.55
-	var ray := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.RIGHT * 3.2, 1)
-	return g.world_root.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	# the whole width of the wolf that is knocked along it, not a thin line through its middle
+	var wolf := PhysicsShapeQueryParameters3D.new()
+	wolf.shape = SphereShape3D.new()
+	wolf.shape.radius = 0.6
+	wolf.transform.origin = base + Vector3.UP * 0.8
+	wolf.motion = Vector3.RIGHT * 3.2
+	wolf.collision_mask = 1
+	var space: PhysicsDirectSpaceState3D = g.world_root.get_world_3d().direct_space_state
+	return space.cast_motion(wolf)[0] >= 1.0 and space.intersect_shape(wolf, 1).is_empty()
 
 
 func _live() -> int:
@@ -185,6 +200,17 @@ func _water() -> void:
 	t.ok(wood != null and absf(wood.cur.origin.y - level) < 0.25, "wood floats at the surface (%.2f m from it)" % (wood.cur.origin.y - level if wood else 99.0))
 	t.ok(stone != null and stone.cur.origin.y < level - 2.0, "stone sinks (%.2f m under)" % (level - stone.cur.origin.y if stone else -99.0))
 	t.ok(int(D.stats.splashes) > sp0, "they splash going in")
+	# at rest they sink away, out of the simulation: the water must not push a body that is in no space any more
+	var heard := Complaints.new()
+	OS.add_logger(heard)
+	for p in [wood, stone]:
+		p.rest = 99.0
+	await _ticks(20)
+	t.ok(wood.sink > 0.0 and stone.sink > 0.0, "having rested they begin to sink away")
+	await _ticks(50)
+	t.ok(not wood.live and not stone.live, "and are gone")
+	OS.remove_logger(heard)
+	t.eq(heard.n, 0, "engine errors while they sank away in the water")
 	PH._water = PH._water_at
 	PH.clear()
 

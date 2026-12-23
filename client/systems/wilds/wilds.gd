@@ -196,9 +196,10 @@ func _build_stars() -> void:
 		var r = by_id.get(d.id)
 		if r is Dictionary and r.get("p") is Array:
 			pos = Vector3(float(r.p[0]), float(r.p[1]), float(r.p[2]))
-			# The hilltops moved with the height patch: a star keeps its place on the map and its clearance.
+			# The hilltops moved with the height patch: a star keeps its place on the map and its clearance, over the
+			# water where its hill has gone into the sea.
 			if d.lm == "" and W:
-				pos.y = W.height_at(pos.x, pos.z) + float(d.rec.get("dy", 1.6))
+				pos.y = maxf(W.height_at(pos.x, pos.z), 0.0) + float(d.rec.get("dy", 1.6))
 		elif d.lm != "":
 			if not LM.has(d.lm):
 				continue

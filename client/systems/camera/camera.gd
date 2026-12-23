@@ -6,7 +6,7 @@ extends Node
 ##
 ##   cam.yaw / cam.pitch / cam.dist      (yaw: pivot -> camera is (sin yaw·cos p, -sin p, cos yaw·cos p))
 ##   cam.fov_kick(k)  cam.snap()  cam.set_behind(player_yaw)
-##   await cam.cinematic(pos, look, dur, ease)   cam.release()
+##   await cam.cinematic(pos, look, dur, ease)   cam.release()   a story shot; it keeps out of walls, grass and water
 ##   cam.kick(dir, k)   a jolt along a blow (a spring offset, k ~ 0.1-0.3 m)   cam.punch(k)   a short FOV push-in (k 0-1)
 ##   cam.angle(at, {dur, hold})   a low three-quarter shot of her and `at` (a guardian rising), then back to play
 ##   cam.rig_fx       trailer takes: true = the shake, kicks and punches also move a rig-posed camera
@@ -35,6 +35,13 @@ const NEAR_CAST := 0.45   # her and the cast (cel): the hat brim or a passer-by 
 const LENS_FLORA := 0.55
 const LENS_SOLID := 0.35
 const LENS_CAST := 0.3
+## A story shot (cinematic) keeps this far over the land, where the grass stands, and over the water.
+const OVER_LAND := 1.2
+const OVER_WATER := 0.35
+## So far toward what it films the lens must see (m), and from so far round her a better place is looked for.
+const SHOT_REACH := 14.0
+## What the lens may not look through is at least this wide; a trunk or a post belongs in the picture (m).
+const WALL_W := 0.7
 const PEEK := 1.16
 const PEEK_DEPTH := 2.24
 ## Lock-on never tilts the look more than this above level (rad): a rider high overhead is framed by craning up and
@@ -121,6 +128,7 @@ func setup() -> void:
 		yaw = float(G.params["cam-yaw"])
 	if G.params.has("cam-pitch"):
 		pitch = float(G.params["cam-pitch"])
+	snap()   # she has her place already: the world looks round from there first, not from the middle of the island
 
 
 func _settings(all) -> void:
@@ -231,6 +239,8 @@ func face_opponent(at: Vector3) -> void:
 ## a pan can safely notice cancellation without waiting for another pan.
 func reset_journey() -> void:
 	var pending: bool = _cine != null and not _cine.done
+	if pending:
+		_cine.done = true   # its waiter goes on below, when all of this is set
 	release()
 	_release_t = 0.0
 	_punch = 0.0
@@ -255,6 +265,12 @@ func snap() -> void:
 	_corner_want = 0.0
 	_corner_check = 0.0
 	_snap = true
+	# She has been set down far away: the lens goes along at once. The world streams in round it, and its next look round
+	# from the old place would drop the houses that have just been loaded at the new one.
+	var P = G.sys("player")
+	if cam and P is PlayerSystem and P.body and _cine == null and rig == null and track == null and not free_fly \
+			and cam.global_position.distance_squared_to(P.pos) > 1e4:
+		cam.global_position = P.pos + Vector3.UP * 3.0
 
 
 func set_behind(player_yaw: float) -> void:
@@ -276,18 +292,114 @@ var cinematic_active: bool:
 	get: return _cine != null or _release_t > 0.0
 
 
-## Fly to a fixed shot and hold it until release(). Returns when the camera arrives.
-func cinematic(pos: Vector3, look: Vector3, dur: float = 1.2, ease_kind: String = "inOut") -> void:
+## Fly to a fixed shot and hold it until release(). Returns when the camera arrives, or when the shot is dropped on its way.
+## The lens stands where it can see (shot_place) and cuts there when a house is in its path. `exact`: the place is meant as
+## it is, low or tight, and somebody has looked at it.
+func cinematic(pos: Vector3, look: Vector3, dur: float = 1.2, ease_kind: String = "inOut", exact := false) -> void:
 	var from_pos := cam.global_position
 	var from_look := _look
 	if _cine != null:
 		from_pos = _cine.cur_pos
 		from_look = _cine.cur_look
+	if not exact:
+		pos = shot_place(pos, look)
+		if _wall_between(from_pos, pos) < from_pos.distance_to(pos):
+			from_pos = pos
+			from_look = look
+	_drop_shot()
 	_angle_hold = -1.0
 	_cine = {"from_pos": from_pos, "from_look": from_look, "to_pos": pos, "to_look": look, "t": 0.0 if dur > 0.0 else 1.0,
 		"dur": maxf(0.0, dur), "ease": ease_kind, "cur_pos": from_pos, "cur_look": from_look, "done": false}
 	_release_t = 0.0
 	await arrived
+
+
+## Whoever waits for a shot goes on when it is dropped before it arrives.
+func _drop_shot() -> void:
+	var waited: bool = _cine != null and not _cine.done
+	_cine = null
+	if waited:
+		arrived.emit()
+
+
+## Where a shot asked for at `at` can stand: off the grass and out of the water, in the open, with nothing wide before what it
+## films. A place inside a house or behind its corner is drawn in toward her, or goes round her to the side that sees most.
+func shot_place(at: Vector3, look: Vector3) -> Vector3:
+	var P = G.sys("player")
+	if not (P is PlayerSystem) or P.body == null:
+		return at
+	_ex = [P.body.get_rid()]
+	at.y = maxf(at.y, _shot_low(P, at))
+	if _shot_clear(at, look):
+		return at
+	var from: Vector3 = P.visual_pos + Vector3.UP * 1.36
+	var want := from.distance_to(at)
+	if want > SHOT_REACH:
+		# she is not in this one: only out of the roof it would stand in
+		for i in 16:
+			if not _in_solid(at):
+				break
+			at.y += 1.0
+		return at
+	var best := at
+	var most := -1.0
+	for turn: float in [0.0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]:
+		for lift: float in [0.0, 0.8]:
+			var q := from + (at - from).rotated(Vector3.UP, turn) + Vector3.UP * lift
+			q.y = maxf(q.y, _shot_low(P, q))
+			q = dialogue_eye(from, q)
+			var room := minf(q.distance_to(from), want)
+			var clear := _shot_clear(q, look)
+			if clear and room > minf(want * 0.6, 2.4):
+				return q
+			if clear:
+				room += want
+			if room > most:
+				best = q
+				most = room
+	return best
+
+
+## The lens stands in the open there and sees what it films, or at least SHOT_REACH toward it. When that is a thing with walls
+## of its own, these may end the view.
+func _shot_clear(at: Vector3, look: Vector3) -> bool:
+	if _in_solid(at):
+		return false
+	var far := minf(at.distance_to(look) - (2.0 if _in_solid(look) else 0.3), SHOT_REACH)
+	return far <= 0.0 or _wall_between(at, at + at.direction_to(look) * far) >= far - 0.02
+
+
+func _shot_low(P, at: Vector3) -> float:
+	var low: float = P.height_at(at.x, at.z) + OVER_LAND
+	return maxf(low, P.water_surface_at(at.x, at.z) + OVER_WATER) if P.world_is_water(at.x, at.z) else low
+
+
+func _in_solid(at: Vector3) -> bool:
+	_sq.transform = Transform3D(Basis.IDENTITY, at)
+	_sq.motion = Vector3.ZERO
+	_sq.exclude = _ex
+	return not cam.get_world_3d().direct_space_state.intersect_shape(_sq, 1).is_empty()
+
+
+## How far one sees from `a` toward `b` before a wall, a roof or a hill: their distance when nothing wide stands between.
+func _wall_between(a: Vector3, b: Vector3) -> float:
+	var length := a.distance_to(b)
+	if length < 0.01:
+		return length
+	var dir := (b - a) / length
+	var side := dir.cross(Vector3.UP)
+	side = (side.normalized() if side.length_squared() > 0.01 else Vector3.RIGHT) * WALL_W
+	var gone := 0.0
+	for i in 6:
+		var free := _ray(a + dir * gone, dir, length - gone, _ex)
+		if gone + free >= length - 0.01:
+			return length
+		var hit := gone + free
+		var near := a + dir * maxf(0.0, hit - WALL_W)
+		if _ray(near + side, dir, WALL_W * 3.0, _ex) < WALL_W * 3.0 or _ray(near - side, dir, WALL_W * 3.0, _ex) < WALL_W * 3.0:
+			return hit
+		gone = minf(length, hit + WALL_W)
+	return length
 
 
 ## A dialogue is cut on the line. Never interpolate through a face or a
@@ -299,6 +411,7 @@ func conversation(shot: Dictionary) -> void:
 		return
 	var eye: Vector3 = shot.eye
 	var aim: Vector3 = shot.aim
+	_drop_shot()
 	_cine = {"from_pos": eye, "from_look": aim, "to_pos": eye, "to_look": aim, "t": 0.0,
 		"dur": 2.8, "ease": "out", "cur_pos": eye, "cur_look": aim, "done": true, "dialogue_fov": shot.fov,
 		"wide": bool(shot.get("wide", false)), "object_only": bool(shot.get("object_only", false))}
@@ -363,7 +476,9 @@ func dialogue_eye(face: Vector3, eye: Vector3) -> Vector3:
 	# Leave an extra handspan for trim protruding from the collision box.
 	var dir := (safe - face) / space
 	var wall := _ray(face, dir, space + 0.43, _ex)
-	return face + dir * clampf(wall - 0.43, 0.0, space)
+	var at := face + dir * clampf(wall - 0.43, 0.0, space)
+	# With her head against a wall the way was only felt with a thin ray: the lens must have room at its end too.
+	return face if _in_solid(at) else at
 
 
 func dialogue_blocked(face: Vector3, eye: Vector3) -> bool:
@@ -388,14 +503,13 @@ func release(cut := false) -> void:
 	if _cine == null:
 		return
 	if cut or _cine.has("dialogue_fov"):
-		_cine = null
 		_release_t = 0.0
 		_snap = true
-		return
-	_rel_pos = _cine.cur_pos
-	_rel_look = _cine.cur_look
-	_cine = null
-	_release_t = 0.7
+	else:
+		_rel_pos = _cine.cur_pos
+		_rel_look = _cine.cur_look
+		_release_t = 0.7
+	_drop_shot()
 
 
 static func _ease(kind: String, t: float) -> float:
@@ -772,10 +886,10 @@ func _process(rdt: float) -> void:
 			gain = lerpf(9.4, gain, smoothstep(1.12, 2.24, dist))
 		dist = _damp(dist, free, gain, rdt)
 	var pos := base + dir * dist
-	# never inside the ground (or under the water surface when swimming / flying over water)
+	# never inside the ground or under the water
 	var gy: float = _floor_at(P, pos.x, pos.z, pos.y + 0.3)
 	var floor_y := gy
-	if swim or (on_broom and P.world_is_water(pos.x, pos.z)):
+	if P.world_is_water(pos.x, pos.z):
 		floor_y = maxf(gy, P.water_surface_at(pos.x, pos.z))
 	pos.y = maxf(pos.y, floor_y + 0.35 + 0.9 * _lock_w * clampf(lock_up / 3.0, 0.0, 1.0))
 	_look = base - dir * 6.0 + (dir - sight) * (dist + 6.0) + Vector3(0, 0.15, 0)

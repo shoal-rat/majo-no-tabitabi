@@ -64,7 +64,7 @@ static func _deliver(S, id: String, ok: Callable) -> void:
 		var P = X.player()
 		if P:
 			_tick(st, T, P, dt)
-		await G.get_tree().process_frame
+		await G.frame
 	X.unhot(hot)
 	if stg:
 		stg.tray_target(null)

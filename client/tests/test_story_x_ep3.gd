@@ -638,7 +638,7 @@ class Drive:
 	func c_e3_sill() -> void:
 		var sill: Vector3 = X.anchor("c_e3_sill")
 		await stand(sill + Vector3(0, 0, 5.0))
-		await cast_at("ice", Vector3(sill.x, S.ground(sill.x, sill.z, 80.0) + 1.22, sill.z))
+		await cast_at("ice", Vector3(sill.x, S.ground(sill.x, sill.z) + 1.22, sill.z))
 		seen_flag("lump", bool(S.vars().get("e3_sillLump", false)))
 		await use_at(sill + Vector3(0, 0, 1.6), "c_e3_sill")
 		seen_flag("sill", R.step() != "c_e3_sill")

@@ -1161,13 +1161,13 @@ static func _mirror(R, B) -> void:
 	if not live0:
 		return
 	R.ok(R.sv.flag("c_e1_robe"), "mirror: the robe on")
-	# a turn in front of it: the stick sweeps round, a few frames a step
+	# a turn in front of it: the stick sweeps round, 0.08 s a step
 	for k in 36:
 		if not bool(Y._turn.on):
 			break
 		var ang := k * PI / 6.0
 		R.inp.sim_move(cos(ang) * 0.35, sin(ang) * 0.35)
-		await R.f(5)
+		await R.wait(0.08)
 	R.inp.sim_move(0, 0)
 	await R.read(func(): return R.step() != id)
 	R.ok(R.step() != id, "mirror: a turn round in front of it (%.0f deg)" % rad_to_deg(float(Y._turn.sum)))

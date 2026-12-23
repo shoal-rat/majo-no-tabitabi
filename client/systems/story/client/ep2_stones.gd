@@ -118,7 +118,7 @@ static func _test(S, ok: Callable) -> void:
 		if int(st.tested) != last:
 			last = st.tested
 			X.coach("stones.count", {"n": st.tested}, 3.0)
-		await G.get_tree().process_frame
+		await G.frame
 	X.off("spell:cast", on_cast)
 	X.unhot(h)
 	X.unhot(hb)
@@ -189,20 +189,20 @@ static func _dip(st: Dictionary, s: Dictionary, bowl_at: Vector3, fx) -> void:
 		while t < 0.22 and is_instance_valid(n):
 			t += G.get_process_delta_time()
 			n.global_position = from.lerp(q, clampf(t / 0.22, 0.0, 1.0))
-			await G.get_tree().process_frame
+			await G.frame
 		from = q
 	if not is_instance_valid(n):
 		st["dipping"] = false
 		return
 	X.sfx("splash", bowl_at, 0.35, 1.5)
 	_on_hit(st, s, "water", fx)
-	await G.get_tree().create_timer(0.6).timeout
+	await G.get_tree().create_timer(0.6, false).timeout
 	for q: Vector3 in [bowl_at + Vector3(0, 0.16, 0), home + Vector3(0, 0.14, 0), home]:
 		var t := 0.0
 		while t < 0.22 and is_instance_valid(n):
 			t += G.get_process_delta_time()
 			n.global_position = from.lerp(q, clampf(t / 0.22, 0.0, 1.0))
-			await G.get_tree().process_frame
+			await G.frame
 		from = q
 	st["dipping"] = false
 

@@ -1,7 +1,8 @@
 extends RefCounted
-## Local solids for the home and cottage in chapter one. The export only
-## supplies the shell, partitions and inn counter. Keep a single static
-## body per floor so the camera, feet, broom and projectiles agree.
+## Local solids for the furniture of the four rooms: her home, the cottage
+## and the two inns. The export only supplies the shell, partitions and the
+## inns' counter. Keep a single static body per floor so the camera, feet,
+## broom and projectiles agree.
 ## Measurements follow src/world/builders/journey-rooms.js.
 
 const HALF := preload("res://systems/world/room_portal.gd").HALF
@@ -43,6 +44,11 @@ static func _shelf(body: StaticBody3D, x: float, z: float) -> void:
 	_box(body, Vector3(x, 1.38, z + 0.06), Vector3(2.86, 2.76, 0.98))
 
 
+## A pot and what grows in it, as high as the leaves: too low a box is a step into the plant.
+static func _plant(body: StaticBody3D, x: float, z: float, across: float, high: float) -> void:
+	_box(body, Vector3(x, high * 0.5, z), Vector3(across, high, across))
+
+
 ## Both rooms open to the south. Keep the rider low until the
 ## tail of the broom clears the crossbeam. Never slow flight over a roof
 ## or along its outer wall. The two sides of the doorway share a buffer.
@@ -73,7 +79,7 @@ static func place(root: Node3D, at: Vector3, id: int) -> void:
 	# them over it, including the deeper oak beam below the plaster.
 	_box(body, Vector3(0, (span.y + 3.8)*0.5, span.z), Vector3(4.5, span.y - 3.8, 0.51))
 	_box(body, Vector3(0, 3.8, span.z), Vector3(4.9, 0.35, 0.66))
-	match id:
+	match mini(id, 2):   # both inns have the same plan
 		0:
 			_shelf(body, -4.75, -7.39)
 			_bed(body, -6.12, 1.50)
@@ -83,6 +89,9 @@ static func place(root: Node3D, at: Vector3, id: int) -> void:
 			_box(body, Vector3(0, 1.565, -7.32), Vector3(3.76, 3.13, 1.0))
 			_box(body, Vector3(0, 0.10, -6.50), Vector3(4.30, 0.20, 1.10))
 			_box(body, Vector3(0, 0.84, -6.48), Vector3(2.04, 1.30, 0.57))
+			_box(body, Vector3(2.95, 0.31, -5.68), Vector3(1.52, 0.62, 0.55))   # the stacked books
+			for side: int in [-1, 1]:
+				_plant(body, side * 6.65, -5.9, 0.8, 1.5)
 		1:
 			_bed(body, -6.07, 1.50)
 			_box(body, Vector3(0, 0.385, 0.60), Vector3(2.0, 0.77, 1.25))
@@ -92,6 +101,16 @@ static func place(root: Node3D, at: Vector3, id: int) -> void:
 			_box(body, Vector3(0, 0.79, -6.46), Vector3(2.13, 1.58, 0.46))
 			for j in 3:
 				_box(body, Vector3(0, 4.125 + 1.45 * j, -7.43), Vector3(3.57 - 0.53 * j, 1.45, 0.94 - 0.1 * j))
+			_plant(body, 6.3, -5.8, 0.84, 3.6)
+			_plant(body, -6.3, -3.4, 0.84, 2.8)
+			_box(body, Vector3(2.0, 1.15, -3.4), Vector3(0.36, 2.3, 0.36))   # the standing lamp
+		2:
+			_shelf(body, -5.0, -9.83)
+			_bed(body, 4.4, -7.0)
+			_bed(body, -4.6, -7.3)
+			_box(body, Vector3(-4.5, 0.465, 2.7), Vector3(2.1, 0.93, 1.4))
+			_chair(body, -5.1, 3.9, 0.2, 1.0)
+			_plant(body, -6.7, 7.3, 0.8, 1.6)
 	root.add_child(body)
 
 
@@ -115,7 +134,7 @@ static func _inside(body: StaticBody3D, feet: Vector3, radius: float, height: fl
 static func recover(root: Node3D, rooms: Array, player, at: Vector3) -> Vector3:
 	if not player.body:
 		return at
-	for id in mini(rooms.size(), 2):
+	for id in rooms.size():
 		var r: Array = rooms[id]
 		var floor_at := Vector3(r[0], r[2], r[1])
 		var pos := at - floor_at

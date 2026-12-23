@@ -73,14 +73,14 @@ static func _gust(S, ok: Callable, stg, out: String) -> void:
 		var p := from.lerp(end, t)
 		if fx:
 			fx.burst("hit_wind", p, {"scale": 0.35 + 0.25 * t * (0.4 if out == "weak" else 1.0)})
-		await G.get_tree().create_timer(0.09).timeout
+		await G.get_tree().create_timer(0.09, false).timeout
 	if out == "good" and bottle:
 		# the rattle: a fast wobble that settles; it never falls
 		var t := 0.0
 		while t < 1.4 and ok.call():
 			t += G.get_process_delta_time()
 			(bottle as Node3D).rotation.z = sin(t * 26.0) * 0.16 * (1.0 - t / 1.4)
-			await G.get_tree().process_frame
+			await G.frame
 		(bottle as Node3D).rotation.z = 0.0
 		X.sfx("glass", target, 0.5, 1.5)
 	await X.wait(ok, 0.5)

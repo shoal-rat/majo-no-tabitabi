@@ -58,6 +58,11 @@ const PLAYER_LAYER := 2
 const BROOM_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, 0.05))
 const TWIGS_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, -0.82))   # bundle -0.46 … -1.15
 const BROOM_COL_PARK := Vector3(0.0, -1000.0, 0.0)
+const LIE_T := 2.8       # s she lies there after a lost fight before she is carried back
+const SINK_T := 2.3      # s from the last breath in deep water to the same
+const DARK_T := 0.45     # the picture goes dark this long before either (ui dip)
+const LIFT := 60.0       # m over the land: how high put() looks for open ground
+const SET_T := 0.5       # s after put(): if she still falls then, what she stood on is gone
 
 # ---- public state (read by other systems) ---------------------------------------------------------------------------
 var body: CharacterBody3D
@@ -141,6 +146,9 @@ var climb_cd := 0.0
 var wall_push := 0.0
 var wind_told := false
 var sink_t := 0.0
+var _lost_t := 0.0           # s she has been falling under the land with nothing below
+var _set_t := 0.0            # s left to look after her once she has been set down (put)
+var _dark := false           # the picture is dark round being carried back
 var sink_warn := 0.0
 var dive_dip := 0.0
 var bank_t := 0.0
@@ -768,6 +776,102 @@ func teleport(p: Vector3, snap: bool = true) -> void:
 		cam.snap()
 
 
+## The one safe way to set her down where she has not walked to: a journey loaded, back from the water, a lost fight or a fall
+## out of the world, a cut of the story. The ground and the houses there come in first (up to 1.5 s when they lie far off: let
+## the picture be dark), she gets a spot with room for her, and the lens goes along. `p` is where her feet should be;
+## snap: its height is only a guess, take the surface there. A stage or a bridge of the story may come under her a moment
+## later; if nothing has after SET_T (a raft or a pillar of ice that has gone, an old save made in the air) she stands on the
+## ground below.
+func put(p: Vector3, snap: bool = false) -> void:
+	if _guarded:
+		_world.reach(p)
+		var lands = G.sys("regions")
+		if lands:
+			lands.reach(p)
+		p = _spot(p, snap)
+		snap = false
+	teleport(p, snap)
+	_set_t = SET_T
+
+
+## `p` itself if she fits there, out of the land; else a floor beside it; else the nearest ground under the open sky, on her own
+## level if there is any (the street, not the roof of the house she was in), or the nearest roof.
+func _spot(p: Vector3, snap: bool) -> Vector3:
+	var land: float = _world.height_at(p.x, p.z)
+	var at := p
+	if snap:
+		at.y = _rest_y(p.x, p.z, maxf(p.y + 2.0, land + 1.25))
+	elif not on_broom:
+		at.y = maxf(at.y, ground_y_at(p.x, p.z, p.y + 0.5))
+	if at.y < land - 0.5:
+		at.y = land + 0.02
+	if _world.fit(at, RADIUS, HEIGHT):
+		return at
+	var chest := Vector3.UP
+	for r: float in [0.3, 0.6, 1.0, 1.5, 2.1]:
+		for i in 12:
+			var q := at + Vector3(sin(TAU * i / 12.0), 0.0, cos(TAU * i / 12.0)) * r
+			if not on_broom:
+				q.y = _rest_y(q.x, q.z, at.y + 0.6)
+				if absf(q.y - at.y) > 0.6 or ground_normal.y < 0.7:
+					continue
+			if _world.fit(q, RADIUS, HEIGHT) and ray(at + chest, q + chest).is_empty():
+				return q
+	for level: float in [0.8, INF]:
+		for r: float in [0.0, 2.0, 4.0, 7.0, 11.0, 16.0, 24.0]:
+			for i in (8 if r > 0.0 else 1):
+				var q := at + Vector3(sin(TAU * i / 8.0), 0.0, cos(TAU * i / 8.0)) * r
+				q.y = _rest_y(q.x, q.z, maxf(_world.height_at(q.x, q.z), at.y) + LIFT)
+				if absf(q.y - at.y) > level or ground_normal.y < 0.7:
+					continue
+				if on_broom:
+					q.y += 2.2
+				if _world.fit(q, RADIUS, HEIGHT) if on_broom else _firm(q):
+					return q
+	return at
+
+
+## The height she comes to rest at under y_top: feet on the first surface, or afloat over a deep bed.
+func _rest_y(x: float, z: float, y_top: float) -> float:
+	var y := ground_y_at(x, z, y_top) + 0.02
+	if world_is_water(x, z):
+		var level := water_surface_at(x, z)
+		if y < level - SWIM_DEPTH:
+			ground_normal = Vector3.UP
+			return level
+	return y
+
+
+## Where a save should put her back: where she stands or swims; from the air the firm ground under her; after a lost fight,
+## while she sinks or falls out of the world the last firm ground she stood on.
+func rest_place() -> Vector3:
+	if dead or _lost_t > 0.0 or (state == "swim" and sink_t > 0.0):
+		return safe
+	if state == "swim":
+		return Vector3(pos.x, water_surface_at(pos.x, pos.z), pos.z)
+	if grounded:
+		return pos
+	var from := wind_bank + Vector3.UP * 1.5 if wind_landing and wind_bank.is_finite() else pos
+	for r: float in [0.0, 1.5, 3.0, 5.0, 8.0]:
+		for i in (8 if r > 0.0 else 1):
+			var q := from + Vector3(sin(TAU * i / 8.0), 0.0, cos(TAU * i / 8.0)) * r
+			q.y = _rest_y(q.x, q.z, from.y + 0.3)
+			if ground_normal.y > 0.7 and _firm(q):
+				return q
+	return Vector3(from.x, _rest_y(from.x, from.z, from.y), from.z)
+
+
+## Room for her, and ground round her feet: not the top of a trunk or a post she never climbed.
+func _firm(feet: Vector3) -> bool:
+	if _guarded and not _world.fit(feet, RADIUS, HEIGHT):
+		return false
+	var held := 0
+	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		if world_is_water(feet.x, feet.z) or not ray(feet + d * 0.45 + Vector3.UP * 0.6, feet + d * 0.45 + Vector3.DOWN * 0.7).is_empty():
+			held += 1
+	return held >= 3
+
+
 func set_control(on: bool) -> void:
 	control = on
 	if not on:
@@ -895,7 +999,7 @@ func set_outfit(id: String, quiet: bool = false) -> bool:
 
 func revive(at = null) -> void:
 	if at is Vector3:
-		teleport(at)
+		put(at)
 	dead = false
 	hp = max_hp
 	mana = maxf(mana, max_mana * 0.6)
@@ -1101,7 +1205,7 @@ func _tick(dt: float) -> void:
 			if state == "glide":
 				set_state("air")
 			_integrate(dt, _zero_input())
-		if dead_t > 2.8:
+		if dead_t > LIE_T:
 			respawn()
 		_after_move(dt)
 		return
@@ -1691,7 +1795,7 @@ func _step_swim(dt: float, I: Dictionary) -> void:
 			if sink_warn <= 0.0:
 				sink_warn = 0.45
 				fx("splash", Vector3(p.x, sea + 0.05, p.z), {"scale": 0.35, "power": 0.3})
-			if sink_t > 2.3:
+			if sink_t > SINK_T:
 				_drown()
 			return
 	else:
@@ -1737,7 +1841,7 @@ func _step_swim(dt: float, I: Dictionary) -> void:
 
 func _drown() -> void:
 	sink_t = 0.0
-	teleport(safe + Vector3(0, 0.05, 0))
+	put(safe)
 	stam.fill()
 	take_damage(8.0, {"source": "drown", "dot": true})
 	G.emit("player:drowned", {})
@@ -1752,9 +1856,24 @@ func _after_move(dt: float) -> void:
 		safe = p
 		safe_t = 0.5
 	var o: Vector3 = _arena.origin if _arena and _world == _arena else Vector3.ZERO   # (the test arena stands off the island)
-	if not is_finite(p.x + p.y + p.z) or p.y - o.y < -60.0 or absf(p.x - o.x) > OUT_OF_WORLD or absf(p.z - o.z) > OUT_OF_WORLD:
-		teleport(safe + Vector3(0, 0.05, 0))
+	_lost_t = _lost_t + dt if _under_everything(p) else 0.0
+	if _lost_t > DARK_T or not is_finite(p.x + p.y + p.z) or p.y - o.y < -60.0 \
+			or absf(p.x - o.x) > OUT_OF_WORLD or absf(p.z - o.z) > OUT_OF_WORLD:
+		_lost_t = 0.0
+		put(safe)
 		take_damage(8.0, {"source": "fall"})
+	if _set_t > 0.0:
+		_set_t -= dt
+		if state != "air" or dead:
+			_set_t = 0.0
+		elif _set_t <= 0.0:
+			put(rest_place())
+	var dark := _lost_t > 0.0 or (dead and dead_t > LIE_T - DARK_T) or (state == "swim" and sink_t > SINK_T - DARK_T)
+	if dark != _dark:
+		_dark = dark
+		var ui = G.sys("ui")
+		if ui:
+			ui.dip(dark)
 	# mana regen: daylight (a night floor) plus lit lanterns (fix2)
 	if not (on_broom and broom.boosting):
 		var env = G.sys("sky")
@@ -1764,6 +1883,12 @@ func _after_move(dt: float) -> void:
 		mana = minf(max_mana, mana + maxf(1.6, 6.0 * light) * dt)
 	# stamina refills on firm ground and on the broom
 	stam.tick(dt, state == "ground" or state == "broom")
+
+
+## Falling under the land with no floor left below her: she has slipped out of the world.
+func _under_everything(p: Vector3) -> bool:
+	return _guarded and state == "air" and vel.y < -6.0 and p.y < _world.height_at(p.x, p.z) - 3.0 \
+			and ray(p, p + Vector3.DOWN * 120.0).is_empty()
 
 
 func _surface() -> String:

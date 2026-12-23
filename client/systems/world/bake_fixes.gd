@@ -1,0 +1,121 @@
+extends RefCounted
+## The corrections of data/world_fixes.json to what the bake itself draws. A static chunk is generated and nothing in it
+## can be moved, so each tile is corrected as it streams in (called by world.gd):
+##   cuts    {chunk: [{wm, box: [x0, y0, z0, x1, y1, z1], why}]}  the triangles of material wm that lie inside the box
+##           go, from the picture and from the city's collision shell
+##   kits    {name: {boxes: [[x, y0, y1, z, hx, hz]], cyls: [[x, y0, y1, z, r]]}}  the solids of a drawn thing in its own
+##           frame, in the order of the collision bake's rows
+##   solids  {chunk: [{kit, at: [x, y, z], yaw, why}]}  where such a thing stands without anything to stop a walker;
+##           {drop: true, at: [x, y, z], why} takes the bake's own box there away (its thing was cut)
+##   own     [tag]  things the game itself builds, with a solid of their own that goes when they go (a puzzle's heap once it is
+##           broken): the bake's copy of that solid would stay behind as an invisible wall
+
+const SLACK := 0.02
+
+var tags: Array = []   # what the collision bake's cylinders belong to (colliders.json), set before setup()
+var _own := {}      # the tags of `own`, by number
+var _cuts := {}     # chunk -> {wm: [AABB]}
+var _boxes := {}    # chunk -> rows for the chunk's body
+var _cyls := {}
+var _drops := {}    # chunk -> [Vector2]
+
+
+func setup(fixes: Dictionary) -> void:
+	for tag: String in fixes.get("own", []):
+		_own[tags.find(tag)] = true
+	var cuts: Dictionary = fixes.get("cuts", {})
+	for key: String in cuts:
+		var mats: Dictionary = _cuts.get_or_add(key, {})
+		for r: Dictionary in cuts[key]:
+			var b: Array = r.box
+			var at := Vector3(b[0], b[1], b[2])
+			mats.get_or_add(int(r.wm), []).append(AABB(at, Vector3(b[3], b[4], b[5]) - at).grow(SLACK))
+	var kits: Dictionary = fixes.get("kits", {})
+	var solids: Dictionary = fixes.get("solids", {})
+	for key: String in solids:
+		for s: Dictionary in solids[key]:
+			if s.get("drop", false):
+				_drops.get_or_add(key, []).append(Vector2(s.at[0], s.at[2]))
+				continue
+			var kit: Dictionary = kits[s.kit]
+			var yaw := float(s.get("yaw", 0.0))
+			var to := Transform3D(Basis(Vector3.UP, yaw), Vector3(s.at[0], s.at[1], s.at[2]))
+			for b: Array in kit.get("boxes", []):
+				var p := to * Vector3(b[0], b[1], b[3])
+				_boxes.get_or_add(key, []).append([p.x, p.y, p.y + b[2] - b[1], p.z, b[4], b[5], yaw])
+			for c: Array in kit.get("cyls", []):
+				var p := to * Vector3(c[0], c[1], c[3])
+				_cyls.get_or_add(key, []).append([p.x, p.y, p.y + c[2] - c[1], p.z, c[4]])
+
+
+## A static chunk before it is shown. The imported scene is shared by later visits: only this copy changes.
+func cut(key: String, chunk: Node3D) -> void:
+	if _cuts.has(key):
+		_cut(chunk, chunk.transform, _cuts[key])
+
+
+func _cut(n: Node, to: Transform3D, mats: Dictionary) -> void:
+	var mi := n as MeshInstance3D
+	var m := mi.mesh.surface_get_material(0) if mi and mi.mesh else null
+	if m and m.resource_name.begins_with("wm") and mats.has(int(m.resource_name.substr(2))):
+		var boxes: Array = mats[int(m.resource_name.substr(2))]
+		var a := mi.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var left := PackedInt32Array()
+		for i in range(0, ix.size(), 3):
+			if not _inside(boxes, to * v[ix[i]], to * v[ix[i + 1]], to * v[ix[i + 2]]):
+				left.append_array(ix.slice(i, i + 3))
+		var mesh: ArrayMesh = null
+		if not left.is_empty():
+			a[Mesh.ARRAY_INDEX] = left
+			mesh = ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			mesh.surface_set_material(0, m)
+		mi.mesh = mesh
+	for c in n.get_children():
+		if c is Node3D:
+			_cut(c, to * (c as Node3D).transform, mats)
+
+
+static func _inside(boxes: Array, a: Vector3, b: Vector3, c: Vector3) -> bool:
+	for box: AABB in boxes:
+		if box.has_point(a) and box.has_point(b) and box.has_point(c):
+			return true
+	return false
+
+
+## A tile of the collision bake as it was read from disk (on any thread), corrected.
+func collision(key: String, data) -> Variant:
+	if not (data is Dictionary):
+		return data
+	if data.has("cyls"):
+		data.cyls = data.cyls.filter(func(c: Array) -> bool: return c.size() < 6 or not _own.has(int(c[5])))
+	if _drops.has(key):
+		data.boxes = data.boxes.filter(func(b: Array) -> bool:
+			return not _drops[key].any(func(p: Vector2) -> bool: return p.distance_to(Vector2(b[0], b[3])) < 0.02))
+	if _boxes.has(key):
+		data.boxes = data.get("boxes", []) + _boxes[key]
+	if _cyls.has(key):
+		data.cyls = data.get("cyls", []) + _cyls[key]
+	if _cuts.has(key) and data.has("contacts"):
+		data.contacts = _shell(data.contacts, _cuts[key])
+	return data
+
+
+func _shell(faces: PackedVector3Array, mats: Dictionary) -> PackedVector3Array:
+	for boxes: Array in mats.values():
+		var low := INF
+		var high := -INF
+		for box: AABB in boxes:
+			low = minf(low, box.position.y)
+			high = maxf(high, box.end.y)
+		# from the back, so that what is still to be looked at keeps its place
+		for i in range(faces.size() - 3, -1, -3):
+			var y := faces[i].y
+			if y >= low and y <= high and _inside(boxes, faces[i], faces[i + 1], faces[i + 2]):
+				var last := faces.size() - 3   # the order of a shell's triangles means nothing
+				for j in 3:
+					faces[i + j] = faces[last + j]
+				faces.resize(last)
+	return faces

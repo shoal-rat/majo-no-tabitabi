@@ -124,7 +124,7 @@ R2 ui (grimoire / travel-journal look, `ui.md` "Grimoire round").
 | Learn ceremony (new spell / art), stamps | `src/ui/ceremony.js` | R2 | done | gallery `learn` capture (`--ui-gallery=learn`, ui.md; contact sheets in the ui hand-over) |
 | Ending: epilogue lines, credits roll with 「制作」 verbatim and 「同行者」 | `src/ui/ceremony.js`, `ui.credits.*` | R2 | wip | gallery `ending`, `credits`; `tests/test_story.gd` credits roll; gap: borrowed-work section skipped |
 | Element-status pips and reaction call-outs | `src/ui/reactions.js` | R2 | wip | gallery `reactions`; gap: no web capture to compare |
-| Episode registry drives journal chapters, map stamps, country cards (12-episode ready) | `src/data/episodes.js`, `ui.md` "Adding an episode" | R2 | wip | `tests/test_data.gd` episodes; gap: third-episode-as-data test missing |
+| Episode registry drives journal chapters, map stamps, country cards (12-episode ready) | `src/data/episodes.js`, `ui.md` "Adding an episode" | R2 | wip | `tests/test_data.gd` episodes; `tests/test_travel_notes.gd` stamps and country cards; gap: third-episode-as-data test missing |
 | Touch controls, phone layout | `src/ui/touch.js` | Android | preview | `ui/screens/touch.gd` and `tests/test_touch.gd` cover native multi-touch, the wheel, map and lifecycle. Hardware testing remains. |
 
 ## Settings

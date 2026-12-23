@@ -38,4 +38,4 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 		if C:
 			for k in 3:
 				C.air_pose(KIDS[k], top + Vector3(-3.0 + k * 3.0, 0.6 + 2.0 * t - 7.0 * t * t, 3.0 + t * 9.0), 0.0, true)
-		await G.get_tree().process_frame
+		await G.frame

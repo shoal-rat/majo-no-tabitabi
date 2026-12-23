@@ -4,7 +4,8 @@ extends Node
 ## the broom. The npc must be staged for the step (cast homes); the kit moves it through cast.air_pose / walk_pose.
 ##   leader  goes the points ahead (cruise 14 m/s on the broom, 4.2 on foot, or the point's speed), stops `stop` s where a
 ##           point says so, waits (hovers, turns to her) while she is more than `wait` m behind, goes on within
-##           0.6 × wait; `race`: never waits (13 m/s unless the point says).
+##           0.6 × wait; `race`: never waits (13 m/s unless the point says). She is farther than AFAR from the first
+##           point when the step begins (a journey continued elsewhere): waits for her there.
 ##   follower on foot walks `gap` m behind her along her own path (runs to her from farther than gap + 8 m); on the broom flies her path `delay` s later, 1.4 m to
 ##           the side, catching up at up to 1.4 × her pace after a stop. Where her line passed within `bump_r` of a
 ##           `bumps` point the follower bumps: a 0.9 s stop with a wobble, kit:bump {npc, at}.
@@ -29,6 +30,7 @@ const CATCH := 1.4
 const BUMP_T := 0.9
 const TURN := 6.0
 const APPEAR := 60.0          # an npc staged farther than this from her joins beside her instead
+const AFAR := 150.0           # she is farther than this from where the way begins: who leads waits for her there
 
 var S
 var kit
@@ -96,10 +98,13 @@ func leader(npc: String, points: Array, o: Dictionary = {}) -> void:
 	if o.get("stops") is Array:
 		for j in mini(o.stops.size(), c.stops.size()):
 			c.stops[j] = float(o.stops[j])
-	_join(c, c.pts[0] if c.pts.size() else Vector3.INF, 6.0)
 	c.wait = float(o.get("wait", 22.0))
 	c.speed = float(o.get("speed", 0.0))
 	c.race = bool(o.get("race", false))
+	if not c.race and _afar(pts):
+		c.pos = pts[0]
+	else:
+		_join(c, pts[0] if pts.size() else Vector3.INF, 6.0)
 	c.st = o.get("st")
 	c.v = o.get("v")
 	_c[npc] = c
@@ -157,6 +162,13 @@ func follower(npc: String, o: Dictionary = {}) -> void:
 	_c[npc] = c
 
 
+## The way begins in another country (a journey continued far from its step). Beside her a leader would set out across the
+## map at his own pace, be outflown and stand out there for good, while she looks for him where the way begins.
+func _afar(pts: PackedVector3Array) -> bool:
+	var P = G.sys("player")
+	return P != null and pts.size() > 0 and Vector2(P.pos.x - pts[0].x, P.pos.z - pts[0].z).length() > AFAR
+
+
 ## An npc staged far away (or not placed yet) joins her: `ahead` m from her toward `toward` (or behind her when < 0).
 func _join(c: Dictionary, toward: Vector3, ahead: float) -> void:
 	var P = G.sys("player")
@@ -201,6 +213,8 @@ func begin_leader(st: Dictionary, v: Dictionary, _pts: PackedVector3Array) -> vo
 			"speed": float(st.get("speed", RACE_SPEED if st.get("race", false) else 0.0)), "st": st, "v": v})
 		var walker: Dictionary = _c[ids[k]]
 		walker["side"] = (float(k) - (ids.size() - 1) * 0.5) * SIDE
+		if not walker.race and _afar(walker.pts):
+			walker.pos += _side(walker, walker.pts[0])   # side by side while they wait
 		if st.get("walk_together", false):
 			walker["side"] = -0.84
 			walker["pace"] = float(walker.speed)

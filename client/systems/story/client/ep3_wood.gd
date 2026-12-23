@@ -318,7 +318,7 @@ func _turn_back(P, lp: Vector2) -> void:
 	var to: Vector3 = a[0]
 	var d: Vector3 = a[1]
 	var y: float = to.y + (2.2 if P.on_broom else 0.05)
-	P.teleport(Vector3(to.x, y, to.z), not P.on_broom)
+	P.put(Vector3(to.x, y, to.z), not P.on_broom)
 	P.yaw = atan2(d.x, d.z)
 	if P.on_broom and P.broom:
 		P.broom.heading = P.yaw

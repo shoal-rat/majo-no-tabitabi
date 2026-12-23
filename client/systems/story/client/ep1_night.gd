@@ -276,7 +276,7 @@ func sky_task(ok: Callable, asks: Array) -> bool:
 			var hit := {"on": false}
 			var h = B.hot(func(): return P.pos if P else null, "story.prompt.c_e1_point", func(): hit.on = true, 3.0)
 			while not hit.on:
-				await get_tree().process_frame
+				await G.frame
 				if not ok.call():
 					break
 			if h and h.has_method("remove"):

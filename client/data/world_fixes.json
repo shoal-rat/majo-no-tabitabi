@@ -1,9 +1,11 @@
 {
- "note": "The client's small corrections to the baked world (assets/world is generated and read-only), found by tools/audit/clip_audit.gd and applied by systems/world at load. instances: {chunk key: [{proto, at: [x, z], drop: true | offset: [dx, dy, dz], why}]} (trees match at 0.02 m, other props at 0.15 m, ground offsets follow the local elevation). fit: {proto: long axis} long props pitched to the ground under both ends. grass_clear: [{x, z, hx, hz | r, why}] paved ground where the grass stays off. anchors: {web anchor: {x?, y?, z?, why}} a web place moved clear of a wall or a tree (merged over anchors.json). docs/systems/world.md \"Clipping fixes\".",
+ "note": "The client's small corrections to the baked world (assets/world is generated and read-only), found by tools/audit/clip_audit.gd and applied by systems/world at load. instances: {chunk key: [{proto, at: [x, z], drop: true | offset: [dx, dy, dz], why}]} (trees match at 0.02 m, other props at 0.15 m, ground offsets follow the local elevation; a boulder's collider goes with it). cuts: {chunk: [{wm, box, why}]} triangles of one material inside a box go, from the picture and the city's collision shell. kits + solids: {name: boxes, cyls}, {chunk: [{kit, at, yaw, why}]} things the bake draws without anything to stop a walker, or {drop: true, at} for a box of the bake to leave out (systems/world/bake_fixes.gd). own: [tag] cylinders of the collision bake that stand for things the game builds itself, solid and all, and takes away again (a puzzle's heap): left out. fit: {proto: long axis} long props pitched to the ground under both ends (fences and field walls: the bake's own pitch is for the old relief). grass_clear: [{x, z, hx, hz | r, why}] paved ground where the grass stays off. anchors: {web anchor: {x?, y?, z?, why}} a web place moved clear of a wall or a tree (merged over anchors.json). docs/systems/world.md \"Clipping fixes\".",
  "fit": {
   "flora_logMoss": "z",
   "flora_log1": "z",
-  "flora_fallen1": "x"
+  "flora_fallen1": "x",
+  "flora_fence": "x",
+  "flora_drywall": "x"
  },
  "instances": {
   "1_9": [
@@ -544,6 +546,8 @@
    {"proto": "flora_broad5", "at": [1557.297, 140.767], "offset": [0, 0, 0.48], "ground": true, "why": "separate the roots"}
   ],
   "17_8": [
+   {"proto": "flora_boulder4", "at": [1893.31, -475.29], "offset": [1.69, 0, 1.04], "ground": true, "why": "a field stone stuck in the quarry's rubble heap: beside it now"},
+   {"proto": "flora_boulder3", "at": [1893.02, -475.97], "offset": [1.73, 0, -1.03], "ground": true, "why": "a field stone stuck in the rubble heap and in the cut blocks: beside them now"},
    {"proto": "flora_broad3", "at": [2034.396, -296.17], "offset": [0.843, 0, 0.168], "ground": true, "why": "separate the roots"}
   ],
   "18_8": [
@@ -686,6 +690,91 @@
    {"proto": "flora_fern2", "at": [2323.32, -28.03], "offset": [-0.84, 0, 1.53], "why": "keep the terrace edge clear", "ground": true}
   ]
  },
+ "cuts": {
+  "0_7": [
+   {"wm": 46, "box": [-2364.45, 43.34, -580.66, -2361.55, 44.25, -578.92], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2293.1, 43.34, -564.09, -2290.15, 44.25, -562.14], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2324.1, 43.34, -528.4, -2321.38, 44.25, -527.16], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2311.99, 43.34, -592.9, -2310.32, 44.25, -590.02], "why": "an oriel's little roof came up through the floor of the balcony above it"}
+  ],
+  "1_7": [
+   {"wm": 46, "box": [-2077.06, 43.34, -631.45, -2074.76, 44.25, -628.48], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2248.32, 43.34, -612.19, -2246.17, 44.25, -609.23], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2280.57, 43.34, -586.67, -2279.3, 44.25, -583.93], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2259.03, 43.34, -632.21, -2256.54, 44.25, -629.31], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2276.85, 43.34, -646.14, -2274.35, 44.25, -643.21], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2272.65, 43.34, -601.26, -2269.92, 44.25, -599.99], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2190.05, 43.34, -569.86, -2188.8, 44.25, -567.13], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2240.58, 43.34, -547.22, -2237.62, 44.25, -545.18], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2278.97, 43.34, -529.5, -2276.24, 44.25, -528.1], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2217.07, 59.34, -697.62, -2215.86, 60.25, -694.91], "why": "an oriel's little roof came up through the floor of the balcony above it"}
+  ],
+  "1_8": [
+   {"wm": 46, "box": [-2151.62, 43.34, -505.2, -2148.91, 44.25, -504.0], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 15, "box": [-2168.08, 29.98, -515.51, -2167.12, 30.76, -513.15], "why": "a flower trough stood in the basin of the square's fountain"},
+   {"wm": 16, "box": [-2168.0, 30.68, -515.5, -2167.2, 31.12, -513.15], "why": "its flowers"}
+  ],
+  "2_7": [
+   {"wm": 46, "box": [-1965.48, 43.34, -571.66, -1962.53, 44.25, -569.7], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-1947.82, 43.34, -556.96, -1945.92, 44.25, -554.03], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-1940.25, 43.34, -616.47, -1937.47, 44.25, -615.08], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-1987.92, 43.34, -523.16, -1985.01, 44.25, -521.35], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-2032.47, 43.34, -631.82, -2030.01, 44.25, -628.88], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 46, "box": [-1997.18, 43.34, -637.46, -1994.71, 44.25, -634.78], "why": "an oriel's little roof came up through the floor of the balcony above it"}
+  ]
+ },
+ "kits": {
+  "stall": {
+   "why": "what stands on and round the counter (the bake's own box): posts, barrel, sacks, crate, and the awning in five steps down to the customers",
+   "boxes": [[-1.25, 0, 0.38, 0.95, 0.28, 0.2],
+    [0, 2.63, 2.71, -0.594, 1.62, 0.186], [0, 2.54, 2.62, -0.222, 1.62, 0.186], [0, 2.46, 2.54, 0.15, 1.62, 0.186], [0, 2.38, 2.46, 0.522, 1.62, 0.186], [0, 2.3, 2.38, 0.894, 1.62, 0.186]],
+   "cyls": [[-1.3, 0, 2.7, -0.62, 0.075], [1.3, 0, 2.7, -0.62, 0.075], [-1.3, 0, 2.34, 0.62, 0.075], [1.3, 0, 2.34, 0.62, 0.075],
+    [1.75, 0, 0.8, -0.3, 0.32], [-1.85, 0, 0.68, 0.25, 0.24], [-1.9, 0, 0.56, -0.35, 0.24]]
+  },
+  "fountain": {
+   "why": "the pillar and the bowl over the basin (the bake's own disc)",
+   "cyls": [[0, 0.7, 2.5, 0, 0.78], [0, 2.45, 3.06, 0, 1.5]]
+  },
+  "pot": {
+   "why": "a flower pot with its bush, at a door",
+   "cyls": [[0, 0, 0.9, 0, 0.24]]
+  }
+ },
+ "solids": {
+  "0_7": [
+   {"kit": "fountain", "at": [-2308, 30, -564], "why": "the west square's fountain"}
+  ],
+  "1_7": [
+   {"kit": "stall", "at": [-2175.5, 30, -516.5], "yaw": 1.2, "why": "market on the city's square"},
+   {"kit": "fountain", "at": [-2165, 30, -516], "why": "the square's fountain"},
+   {"drop": true, "at": [-2167.6, 30, -514.33], "why": "the trough that stood in the basin"}
+  ],
+  "1_8": [
+   {"kit": "stall", "at": [-2172.5, 30, -506], "yaw": 0.4, "why": "market on the city's square"},
+   {"kit": "stall", "at": [-2156.5, 30, -505], "yaw": -0.5, "why": "market on the city's square"}
+  ],
+  "2_7": [
+   {"kit": "fountain", "at": [-2010, 30, -560], "why": "the east square's fountain"}
+  ],
+  "18_10": [
+   {"kit": "pot", "at": [2189.83, 19, 66.35], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2201.17, 19, 33.1], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2209.83, 19, 68.1], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2216.83, 19, 26.15], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2238.6, 19, 61.83], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2239, 19, 47.17], "why": "flower pot at a house door"}
+  ],
+  "5_11": [
+   {"kit": "pot", "at": [-1253.25, 50, 426.17], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1253.25, 50, 442.33], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1246.75, 50, 423.83], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1246.75, 50, 435.67], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1236.25, 50, 430.83], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1235.25, 50, 476.17], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1230.25, 50, 459.83], "why": "flower pot at a house door"}
+  ]
+ },
+ "own": ["wilds_chest", "wilds_beacon", "wilds_bramble", "wilds_rubble", "wilds_wheel", "wilds_lantern"],
  "grass_clear": [
   {"x": 2088, "z": -58, "r": 2.85, "band": [0.0, 1.65], "inside": 0.045, "why": "worn clearing under the loose timber and the chopping block, with a soft meadow edge"},
   {"x": -2395.5, "z": -587.5, "hx": 5, "hz": 34, "why": "west curtain wall foot"},

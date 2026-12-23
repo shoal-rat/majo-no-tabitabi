@@ -14,6 +14,8 @@ extends Node
 ##                                   PIN_MS after, so the teleport that follows finds them wherever the camera is
 ##   ground_ready(x, z, terrain_only = false) -> bool   the physics ground there is in (terrain heightfield +
 ##                                   chunk colliders, or the heightfield alone): the player's loading guard waits on it
+##   fit(pos, radius = 0.4, height = 1.6) -> bool   room for a body with its feet there (no solid touches it)
+##   reach(pos)                      settle(pos) if the place is not loaded yet (player.gd put)
 ##   chunk_key(x, z) / is_loaded(kind, key) / stats()
 ##   deform_offset_at / base_height_at / deform_read / base_read / deform_write / deform_batch / deform_clear /
 ##   deform_flush                    the hook magic digs craters through (systems/elements/destruction.gd)
@@ -60,6 +62,7 @@ var material_factory: Callable:
 		if ready_ok:
 			_refresh_materials()
 var flooded := false
+var region := ""                ## the journey's place she is in, "" on open land (systems/travel_notes tells it)
 var ready_ok := false
 var root: Node3D
 var camera: Camera3D            ## the debug camera, when this system made one
@@ -157,6 +160,10 @@ var _scan_frames := 0
 ## far off must not take the ground from under her) and a settle() pin for PIN_MS (the teleport after it).
 const PIN_MS := 5000
 var _her := Vector3(INF, INF, INF)   # the player's feet at the last scan
+## The solids of the last firm ground she stood on stay in too, however far she flies: the water, a fall or a lost fight puts
+## her back there (player.gd put), on the roof or the bridge she left and not on the land under it.
+const BACK_R := 8.0
+var _back := Rect2i()                # the chunks within BACK_R of it, at the last scan
 var _pin := Vector3(INF, INF, INF)
 var _pin_until := 0                  # Time.get_ticks_msec() the pin lasts to; 0 = none
 var _space: RID
@@ -179,6 +186,8 @@ var _guard: Array = []           # [x, z, r]: discs magic never reshapes (web gr
 var _story := PackedVector2Array() # the web JOURNEY_ANCHORS (protectionAt)
 var _fix: Dictionary = {}        # chunk key -> [fix rows] (data/world_fixes.json "instances": drop / move one instance)
 var trunks := preload("res://systems/world/trunk_layout.gd").new()
+var stones := preload("res://systems/world/trunk_layout.gd").new()   # the same link for the boulders that were moved
+var bake_fixes := preload("res://systems/world/bake_fixes.gd").new()   # what is cut from the static chunks, and solids they lack
 const Woods := preload("res://systems/world/woods.gd")
 var woods := Woods.new()
 var _fix_zones: Array = []       # data/world_fixes.json "grass_clear": paved ground the bake's clearings miss
@@ -469,7 +478,8 @@ func _load_tables() -> void:
 	for row in ci.get("chunks", []):
 		_cols[row.key] = row
 		_col_key[Vector2i(int(row.i), int(row.j))] = str(row.key)
-	_flora_tag = (ci.get("tags", []) as Array).find("flora")
+	bake_fixes.tags = ci.get("tags", [])
+	_flora_tag = bake_fixes.tags.find("flora")
 	for row in _json("parts.json", {}).get("parts", []):
 		if not _parts.has(row.key):
 			_parts[row.key] = []
@@ -646,8 +656,11 @@ func _load_fixes() -> void:
 				for row in inst[k]:
 					if _is_tree(str(row.proto)):
 						trunks.add(str(k), row)
-					else:
-						_fix.get_or_add(str(k), []).append(row)
+						continue
+					_fix.get_or_add(str(k), []).append(row)
+					if _protos.get(str(row.proto), {}).get("def", {}).get("kind", "") == "rock":
+						stones.add(str(k), row)
+	bake_fixes.setup(f)
 	var fit = f.get("fit", {})
 	if fit is Dictionary:
 		for k in fit:
@@ -812,7 +825,7 @@ func _fit_block(proto: String, buf: PackedFloat32Array, stride: int) -> PackedFl
 func placed_cylinders(key: String, raw: Array) -> Array:
 	var patch: bool = _mp != null and _mp.touches(key)
 	var garden := key == "18_10"
-	if not (patch or garden or woods.ok or trunks.has(key)):
+	if not (patch or garden or woods.ok or trunks.has(key) or stones.has(key)):
 		return raw
 	var out := []
 	for c in raw:
@@ -823,6 +836,8 @@ func placed_cylinders(key: String, raw: Array) -> Array:
 				c = _mp.ground_cyl(c, self)
 			if not c.is_empty() and trunks.has(key) and (c.size() < 7 or int(c[6]) == 0):
 				c = trunks.collider(self, key, c)
+			elif not c.is_empty() and stones.has(key):
+				c = stones.collider(self, key, c)
 			if c.is_empty():
 				continue
 		out.append(c)
@@ -869,6 +884,24 @@ func ground_ready(x: float, z: float, terrain_only := false) -> bool:
 		return false
 	var ck = _col_key.get(k)
 	return terrain_only or ck == null or _bodies.has(ck)
+
+
+var _fit_shape := CapsuleShape3D.new()
+var _fit_query := PhysicsShapeQueryParameters3D.new()
+
+## Is there room for a body at `pos` (its feet)? True when an upright capsule of this radius and height touches nothing
+## solid there: houses, trunks, rocks, furniture, the land. The capsule is a little slimmer and starts a little higher than
+## the body, so a step, a slope up to 40° or the wall at a shoulder does not count. Ask only where the solids are in
+## (ground_ready): beyond their radius every place looks free.
+func fit(pos: Vector3, radius := 0.4, height := 1.6) -> bool:
+	var r := radius * 0.85
+	var foot := radius * 0.275
+	_fit_shape.radius = r
+	_fit_shape.height = maxf(height - foot, r * 2.0)
+	_fit_query.shape = _fit_shape
+	_fit_query.collision_mask = 1
+	_fit_query.transform.origin = pos + Vector3.UP * (foot + _fit_shape.height * 0.5)
+	return PhysicsServer3D.space_get_direct_state(_space).intersect_shape(_fit_query, 1).is_empty()
 
 
 func set_flooded(on: bool) -> void:
@@ -997,6 +1030,14 @@ func settle(pos: Vector3) -> void:
 		landforms.settle()
 	botany.prepare(true)
 	trim.shops.prepare(true)
+
+
+## settle(pos), but only when the place is not here yet: its ground is out, or it lies so far from where the world was last
+## looked round that its houses and trees are out too.
+func reach(pos: Vector3) -> void:
+	var off := Vector2(pos.x - _scan_at.x, pos.z - _scan_at.z).length()
+	if not ground_ready(pos.x, pos.z) or not off < float(R["parts"]) * 0.5:
+		settle(pos)
 
 
 func stats() -> Dictionary:
@@ -1392,8 +1433,11 @@ func _rect_dist(p: Vector3, i: int, j: int) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
-## Distance from the nearest collider centre (the camera at the last scan, her feet, a settle pin) to tile / chunk (i, j).
+## Distance from the nearest collider centre (the camera at the last scan, her feet, a settle pin) to tile / chunk (i, j);
+## 0 where the solids stay in for her way back.
 func _col_dist(i: int, j: int) -> float:
+	if _back.has_point(Vector2i(i, j)):
+		return 0.0
 	var d := _rect_dist(_scan_at, i, j)
 	if _her.is_finite():
 		d = minf(d, _rect_dist(_her, i, j))
@@ -1413,6 +1457,15 @@ func _player_feet() -> Vector3:
 	if pl == null or pl.get("body") == null:
 		return Vector3(INF, INF, INF)
 	return pl.pos
+
+
+func _back_cells() -> Rect2i:
+	var pl = G.sys("player")
+	var at = pl.get("safe") if pl else null
+	if not (at is Vector3) or not (absf(at.x) < HALF and absf(at.z) < HALF):
+		return Rect2i()
+	var a := Vector2i(_ci(at.x - BACK_R), _ci(at.z - BACK_R))
+	return Rect2i(a, Vector2i(_ci(at.x + BACK_R), _ci(at.z + BACK_R)) - a + Vector2i.ONE)
 
 
 func _box_dist(p: Vector3, box: Array) -> float:
@@ -1437,6 +1490,7 @@ func _scan_begin(p: Vector3) -> void:
 	_scan_at = p
 	_scan_frames = 0
 	_her = _player_feet()
+	_back = _back_cells()
 	_scan_part = 0
 
 
@@ -1865,6 +1919,7 @@ func _on_loaded(path: String, res) -> void:
 			return
 		var t0 := Time.get_ticks_usec()
 		var n: Node3D = (res as PackedScene).instantiate()
+		bake_fixes.cut(key, n)
 		_apply_materials(n)
 		var fields: Array = []
 		if _mp and _mp.touches(key):
@@ -2032,8 +2087,22 @@ func material(id: int) -> Material:
 		return _mats[id]
 	var m: Material = material_factory.call(row) if material_factory.is_valid() else null
 	if m == null:
-		m = _placeholder(row)
+		m = _glow_glass(row) if _is_glow(row) else _placeholder(row)
 	_mats[id] = m
+	return m
+
+
+## The web's glow materials that draw solid globes and flames.
+static func _is_glow(row: Dictionary) -> bool:
+	return str(row.get("type", "")) == "MeshBasicMaterial" and row.get("toneMapped", true) == false \
+		and not bool(row.get("transparent", false)) and row.get("map") == null and row.get("colorLinear", [0]).max() > 1.0
+
+
+func _glow_glass(row: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://render/glow_glass.gdshader")
+	m.set_shader_parameter("glow", Vector3(row.colorLinear[0], row.colorLinear[1], row.colorLinear[2]))
+	m.resource_name = "wm%d %s" % [int(row.get("id", -1)), str(row.get("name", ""))]
 	return m
 
 
@@ -2718,7 +2787,7 @@ func _load_colliders(key: String) -> void:
 		return
 	var path := _col_path(key)
 	if path != "":
-		_build_colliders(key, _read_colliders(path))
+		_build_colliders(key, bake_fixes.collision(key, _read_colliders(path)))
 
 
 func _col_path(key: String) -> String:
@@ -2729,7 +2798,7 @@ func _col_path(key: String) -> String:
 
 ## Worker thread: read and parse one collider chunk; the body is built on the main thread.
 func _parse_cols_task(key: String, path: String, ver: int) -> void:
-	var data = _read_colliders(path)
+	var data = bake_fixes.collision(key, _read_colliders(path))
 	if data is Dictionary:
 		data.cyls = placed_cylinders(key, data.get("cyls", []))
 	_mutex.lock()

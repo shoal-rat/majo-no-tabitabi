@@ -3,9 +3,12 @@ extends RefCounted
 ## never an interpolated transform. All three routes work before meeting Nera.
 const Geo := preload("res://systems/life/ambient_geo.gd")
 const Plants := preload("res://systems/world/field_plants.gd")
-const HOME := Vector2(124.0, 386.7)
-const LOST := Vector3(140.0, 0.0, 388.15)
-const BOW := Vector3(124.9, 0.74, 389.1)
+# The gravel shore where the east brook runs into the Mirror Lake, its other bank 32 m across. The map's generator knows
+# nothing of this scene (tools/map/gen-map.mjs keeps the ground of data, not of code): test_ferry.gd looks at the ground.
+const HOME := Vector2(422.0, 356.7)
+const LOST := Vector3(438.0, 0.0, 358.15)
+const BOW := Vector3(422.9, 0.74, 359.1)
+const ACROSS := Vector2(434.0, 390.5)
 const KEY := "journey_ferry"
 const NPC := "nera"
 const ACTOR := {"asset": "char_elaina_father", "face": 1.15,
@@ -204,7 +207,7 @@ func _build() -> void:
 	boat = TrialSculpt.make("rowboat")
 	if boat:
 		scene.add_child(boat)
-		boat.position = Vector3(124.9, -0.25, 391.3)
+		boat.position = Vector3(BOW.x, -0.25, BOW.z + 2.2)
 		boat.rotation.y = PI
 		# A solid bench and two sides leave the inside of the hull accessible.
 		var hull := StaticBody3D.new()
@@ -239,13 +242,13 @@ func _build() -> void:
 	light.position.y = 0.36
 	reply = _lantern(scene)
 	var world = G.sys("world")
-	reply.position = Vector3(136.0, world.height_at(136.0, 414.0), 414.0)
+	reply.position = Vector3(ACROSS.x, world.height_at(ACROSS.x, ACROSS.y), ACROSS.y)
 
 
 func _jetty() -> void:
 	var deck := StaticBody3D.new()
 	scene.add_child(deck)
-	deck.position = Vector3(122.85, 0.53, 389.35)
+	deck.position = Vector3(HOME.x - 1.15, 0.53, HOME.y + 2.65)
 	var g := Geo.new()
 	var oak := Geo.hex(0x865131)
 	for i in 16:
@@ -278,8 +281,8 @@ func _jetty() -> void:
 	clumps.instance_count = 28
 	var world = G.sys("world")
 	for i in clumps.instance_count:
-		var x: float = [120.0, 130.0, 135.3, 142.5][i / 7] + sin(i * 2.31) * 1.15
-		var z := 388.15 - (x - 120.0) * 0.07 + 0.42 * cos(i * 1.95)
+		var x: float = HOME.x + [-4.0, 6.0, 11.3, 18.5][i / 7] + sin(i * 2.31) * 1.15
+		var z := LOST.z - (x - HOME.x + 4.0) * 0.07 + 0.42 * cos(i * 1.95)
 		var p := Vector3(x, world.height_at(x, z), z)
 		var b := Basis(Vector3.UP, i * 2.4).scaled(Vector3.ONE * (0.89 + 0.31 * sin(i * 1.83)))
 		clumps.set_instance_transform(i, Transform3D(b, p))

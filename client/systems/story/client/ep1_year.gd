@@ -574,7 +574,7 @@ func cook_task(ok: Callable) -> bool:
 			"story.prompt.c_e1_weed", pick, 1.8))
 	B.task_card("story.ep1.task.cook")
 	while _cook.on:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			break
 		if bool(_cook.bread) or int(_cook.n) >= weed_clumps.size():
@@ -1032,7 +1032,7 @@ func rain_task(ok: Callable) -> bool:
 		if C:
 			C.gesture("fran", "cast_water")
 		while _rain.on:
-			await get_tree().process_frame
+			await G.frame
 			if not ok.call():
 				return false
 		if not ok.call():
@@ -1397,7 +1397,7 @@ func mirror_task(ok: Callable) -> bool:
 	_turn.on = true
 	B.task_card("story.ep1.task.mirror")
 	while _turn.on:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			_turn.on = false
 			return false

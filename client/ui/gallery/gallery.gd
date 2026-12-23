@@ -223,7 +223,7 @@ func _toasts() -> void:
 
 
 func _place() -> void:
-	ui.banner(G.t("world.place.forest"), G.t("world.sub.forest"), {"seal": G.t("core.major.dusk")})
+	G.emit("country:enter", G.data("episodes", {}).COUNTRIES[1])
 
 
 func _foe_banner() -> void:

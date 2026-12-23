@@ -11,7 +11,7 @@ func run(t) -> void:
 	var inp = G.sys("input")
 	var saved: Dictionary = inp._pad_hints.duplicate()
 	inp.set_pad_hints({"interact":"A8", "cast":"RT9"})
-	for key in ["ice", "wave", "sky_head", "sky_watch", "sky_lamp", "wind", "eave"]:
+	for key in ["ice", "sky_head", "sky_watch", "sky_lamp", "wind", "eave"]:
 		b.task_card("story.ep1.task." + key)
 		var action := "RT9" if key in ["wind", "eave"] else "A8"
 		t.ok(action in card.tk.text and not "{" in card.tk.text, key + " uses its current button")

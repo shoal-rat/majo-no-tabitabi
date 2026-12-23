@@ -53,7 +53,7 @@ static func until(ok: Callable, cond: Callable, max_s := 1.0e9) -> bool:
 	while not cond.call():
 		if not ok.call() or t > max_s:
 			return false
-		await G.get_tree().process_frame
+		await G.frame
 		t += G.get_process_delta_time()
 	return ok.call()
 
@@ -64,7 +64,7 @@ static func wait(ok: Callable, sec: float) -> bool:
 	while t < sec:
 		if not ok.call():
 			return false
-		await G.get_tree().process_frame
+		await G.frame
 		t += G.get_process_delta_time()
 	return ok.call()
 
@@ -485,7 +485,7 @@ static func bark(ok: Callable, id: String) -> void:
 		return
 	var ctx := {"vars": vars()}
 	for ln in L:
-		if not ok.call():
+		if not is_instance_valid(S) or not ok.call():
 			return
 		if not (ln is Dictionary) or not S.dialogue._eval_if(ln.get("if"), ctx):
 			continue
@@ -494,7 +494,8 @@ static func bark(ok: Callable, id: String) -> void:
 		ui.coach({"who": "" if who == "narrator" else who, "line": t, "dur": 0.0})
 		if not await wait(ok, 2.4 + 0.12 * t.length()):
 			return
-	ui.coach({})
+	if is_instance_valid(ui):
+		ui.coach({})
 
 
 ## A story cut: the picture fades out, she is put at `at` (facing `face`), it fades back. Off the broom first.
@@ -506,12 +507,12 @@ static func cut(at: Vector3, face := 0.0, hold := 0.6) -> void:
 	if P:
 		if P.on_broom:
 			P.dismount_broom("ground")
-		P.teleport(at, at.y == 0.0)
+		P.put(at, at.y == 0.0)
 		P.yaw = face
 	var cam = G.sys("camera")
 	if cam and cam.has_method("snap"):
 		cam.snap()
-	await G.get_tree().create_timer(hold).timeout
+	await G.get_tree().create_timer(hold, false).timeout
 	if ui:
 		await ui.fade(0.0, 0.6)
 

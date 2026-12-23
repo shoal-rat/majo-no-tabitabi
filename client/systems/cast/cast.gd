@@ -94,6 +94,7 @@ class Npc:
 	var broom_in := 0.0
 	var paired := false        # finite shoulder marks during an authored embrace
 	var sep := Vector3.ZERO    # drawn offset that keeps her out of the heroine and the others (eased; pos untouched)
+	var bare := Vector3.INF    # set down here while the houses were out: once more when they are in, if she has not moved
 
 
 func setup() -> void:
@@ -275,7 +276,17 @@ func _locate(n: Npc, anchor_name) -> void:
 	n.walking = false
 	if anchor_name == null:
 		return
-	n.pos = stand_point(n.id, str(anchor_name))
+	_set_down(n)
+
+
+func _set_down(n: Npc) -> void:
+	n.pos = stand_point(n.id, str(n.anchor))
+	n.bare = Vector3.INF if _solid_there(n.pos) else n.pos
+
+
+func _solid_there(at: Vector3) -> bool:
+	var W = G.sys("world")
+	return W == null or not W.has_method("ground_ready") or W.ground_ready(at.x, at.z)
 
 
 func stage(force := false) -> void:
@@ -469,6 +480,8 @@ func tick(dt: float) -> void:
 		if n.anchor == null or distance > ERASE_R:
 			_erase(n)
 			continue
+		if n.pos == n.bare and _solid_there(n.pos):
+			_set_down(n)
 		if distance < SPAWN_R and n.actor == null:
 			_spawn(n)
 		var a: Actor = n.actor

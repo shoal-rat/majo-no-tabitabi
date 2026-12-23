@@ -9,6 +9,7 @@ const Updates = preload("res://ui/desktop_update.gd")
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
+const TravelNotes = preload("res://systems/travel_notes/travel_notes.gd")
 const GRAD := preload("res://ui/theme/mv_grad.gdshader")
 const STILL := "res://assets/web/textures/journey/magic-country-title.webp"
 
@@ -204,9 +205,8 @@ func _place_of(info: Dictionary) -> String:
 	if info.has("place") and str(info.place) != "":
 		return str(info.place)
 	var p = info.get("player")
-	var w = G.sys("world")
-	if p is Vector3 and w and w.has_method("region_at"):
-		var id := str(w.region_at(p.x, p.z))
+	if p is Vector3:
+		var id := TravelNotes.place_at(p.x, p.z)
 		if G.has_text("world.place." + id):
 			return G.t("world.place." + id)
 	return G.t("world.name")

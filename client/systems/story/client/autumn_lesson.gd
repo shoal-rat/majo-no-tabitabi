@@ -261,7 +261,7 @@ func rake_task(ok: Callable) -> bool:
 	var hinted := false
 	_request()
 	while true:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			_rake.on = false
 			return false
@@ -479,7 +479,7 @@ func leaves_task(ok: Callable) -> bool:
 	_pile_reset()
 	B.task_card("story.ep1.task.leaves")
 	while true:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			_leaves.on = false
 			return false

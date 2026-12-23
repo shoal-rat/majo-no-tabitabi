@@ -27,9 +27,11 @@ const IRIS := Color("bb92e8")
 const GLAZE := Color("3b9aaa")
 const VERTICAL := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
 var _cache := {}
+var _stops := {}           # like _cache: [feet, radius, height] of what stops a walker
 var _material: ShaderMaterial
 var _site: Transform3D
 var _height: Callable
+var _solids: Array = []
 
 
 func material() -> ShaderMaterial:
@@ -83,7 +85,9 @@ func attach(n: Node3D, chunk: Dictionary, height: Callable, kits := {}) -> void:
 		var xf := _place(row, height)
 		var id := tag + key
 		if not _cache.has(id):
-			_cache[id] = (kits[id] if kits.has(id) else _kit(row, height)).build()
+			var kit = kits[id] if kits.has(id) else _kit(row, height)
+			_cache[id] = kit.build()
+			_stops[id] = kit._solids
 		if not _cache[id]:
 			continue
 		var m := MeshInstance3D.new()
@@ -98,6 +102,30 @@ func attach(n: Node3D, chunk: Dictionary, height: Callable, kits := {}) -> void:
 		m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		m.extra_cull_margin = 0.55
 		holder.add_child(m)
+		if not _stops[id].is_empty():
+			var body := _body(_stops[id], xf)
+			body.transform = holder.transform.affine_inverse()
+			holder.add_child(body)
+
+
+## Posts and pots stop a walker where they are drawn (a scaled site scales them too, not the body).
+static func _body(rows: Array, xf: Transform3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var k := xf.basis.get_scale().x
+	for r: Array in rows:
+		var form := CylinderShape3D.new()
+		form.radius = r[1] * k
+		form.height = r[2] * k
+		var cs := CollisionShape3D.new()
+		cs.shape = form
+		cs.position = xf * (r[0] as Vector3) + U * form.height * 0.5
+		body.add_child(cs)
+	return body
+
+
+func pot(p: Vector3, s: float, seed: int, tint: Color) -> void:
+	super(p, s, seed, tint)
+	_solids.append([p, 0.25 * s, 0.75 * s])
 
 
 func _ground(x: float, z: float) -> Vector3:
@@ -437,6 +465,7 @@ func _fountain() -> void:
 
 func _standard(p: Vector3, yaw: float, color: Color) -> void:
 	var d := radial(yaw + PI * 0.5)
+	_solids.append_array([[p, 0.24, 0.56], [p, 0.1, 5.56]])
 	block(p + U * 0.28, Vector3(0.37, 0.56, 0.37), SLATE)
 	beam(p + U * 0.41, p + U * 5.56, 0.122, IRON)
 	for h in [0.58, 0.82, 3.54, 4.98, 5.52]:

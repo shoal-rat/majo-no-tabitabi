@@ -34,12 +34,15 @@ func wait(s: float) -> void:
 
 ## Wait until cond() holds, at most `limit` real seconds. Other Godot runs may load the machine, so frames can be long
 ## and fixed waits would assume more progress than happened.
+## Gives up after `limit` seconds of the game and of the clock: neither keeps step with the other at a fixed frame rate.
 func until(cond: Callable, limit: float = 4.0) -> bool:
 	var t0 := Time.get_ticks_msec()
+	var spent := 0.0
 	while not cond.call():
-		if Time.get_ticks_msec() - t0 > limit * 1000.0:
+		if spent > limit and Time.get_ticks_msec() - t0 > limit * 1000.0:
 			return false
 		await t.frames(1)
+		spent += t.root.get_process_delta_time()
 	return true
 
 
@@ -248,10 +251,12 @@ func check_music() -> void:
 	await until(func(): return dk != null and dk.l_level > 0.99, 6.0)
 	t.ok(dk != null and dk.l_level > 0.99, "the layer swells in over ~2 s (%.2f)" % (dk.l_level if dk else -1.0))
 	var l0: float = dk.l_level if dk else 0.0
-	var t0 := Time.get_ticks_msec()
 	A.set_intensity(0.0)
-	await until(func(): return dk != null and dk.l_level < 0.95, 4.0)
-	var rate: float = (l0 - (dk.l_level if dk else l0)) / maxf(0.001, (Time.get_ticks_msec() - t0) / 1000.0)
+	var spent := 0.0   # s of the game
+	while dk != null and dk.l_level >= 0.95 and spent < 4.0:
+		await t.frames(1)
+		spent += t.root.get_process_delta_time()
+	var rate: float = (l0 - (dk.l_level if dk else l0)) / maxf(0.001, spent)
 	t.ok(dk != null and dk.l_level < 0.95 and rate < 0.2, "the layer ebbs at ≤ 1/6 per second (%.3f/s)" % rate)
 	A.set_intensity(null)
 	# Hold the incoming stem over an entire crossfade, without blocking
