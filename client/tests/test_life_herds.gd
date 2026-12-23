@@ -40,7 +40,10 @@ func run(t_) -> void:
 	_caps()
 	_draws_and_sites()
 	_stream()
+	var deer: Array = H.sites.deer
+	H.sites.deer = _roomy_first(deer)
 	_bolt_her()
+	H.sites.deer = deer
 	_bolt_broom()
 	_bolt_threat()
 	_shadows()
@@ -227,22 +230,23 @@ func _mean_dist(gr, x: float, z: float) -> float:
 	return s / maxf(1.0, gr.agents.size())
 
 
-## The first place of k with room to run from somebody south of it: 18 m of gentle ground (they go round a steep bank).
-func _open(k: String):
-	for site in H.sites[k]:
-		var room := true
-		for i in 12:
+## These places in their order, but for one with room to run from somebody south of it, which comes first: 18 m of gentle
+## ground (they go round a steep bank).
+func _roomy_first(sites: Array) -> Array:
+	for site in sites:
+		var room := absf(W.height_at(site.x + 4.0, site.z) - W.height_at(site.x - 4.0, site.z)) < 3.0
+		for i in range(-3, 12):
 			for side in [-4.0, 0.0, 4.0]:
 				var ahead: float = W.height_at(site.x + side, site.z - 1.5 * (i + 1))
 				room = room and ahead > 0.8 and absf(ahead - W.height_at(site.x + side, site.z - 1.5 * i)) < 0.7
 		if room:
-			return site
-	return H.sites[k][0]
+			return [site] + sites.filter(func(q): return q != site)
+	return sites
 
 
 func _bolt_her() -> void:
 	_clean()
-	var site = _open("deer")
+	var site = H.sites.deer[0]
 	var sx: float = site.x
 	var sz: float = site.z
 	_her(sx, sz + 22.0)
