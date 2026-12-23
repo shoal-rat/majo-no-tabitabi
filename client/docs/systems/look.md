@@ -826,9 +826,8 @@ the painted face, the outlines) and each surface takes light as what it is.
 ### Round 19: character render
 
 The owner wanted the figures to read like a clean, bright anime game in motion: crisp two-tone cloth with clear shadow
-shapes, coloured ink, a bright edge toward the light. The faces and hair are the owner's own work and stay exactly as
-they were: round 19 changes only skin and clothes (cel kinds 0 and 1: bodies, garments, accessories, the props drawn
-with the cel shader, and every NPC's), never the face, hair, eye or line branches, their meshes, paint or ink.
+shapes, coloured ink, a bright edge toward the light. This part is about skin and clothes (cel kinds 0 and 1: bodies,
+garments, accessories, the props drawn with the cel shader, and every NPC's). Faces: [atelier](atelier.md).
 
 - **Shade ramp**: the key on skin and clothes is crisp (the weave moves the terminator a third as much as in round 17;
   width ≥ 0.05 on wool and felt, ≥ 0.06 on skin). The lit side is nearly flat with a faint turn

@@ -85,7 +85,7 @@ Activities, life and weather moved into round 3. Round 4 is CI and packaging fir
   the candidates with the accepted story.
 - **Time is judged by people.** AI playthroughs prove the route only. The five-hour check is a normal first play
   without idling, timed per chapter with the play clock.
-- **Open for the director** (kept as they are until decided): faces; the serif font (the current fallback stays);
+- **Open for the director** (kept as they are until decided): the serif font (the current fallback stays);
   signing identities (Apple Developer ID + notarization, Windows code signing); who plays the timed first run; merging
   the web CI PR.
 
@@ -106,7 +106,7 @@ the same GPU frame time and memory for a finer picture, or the same picture for 
   (dense flora), Starscar Lake at dusk (water, reflections). Each change gets a before/after table on the same paths.
 - **Spend detail close up**: better models for Elaina first, then the key NPCs (Fran, Saya, the episode-two and
   episode-three cast) and the landmarks seen up close (the City gate and cathedral, Fran's cottage, the hometown). Finer
-  bodies, hair, clothing, props and materials; faces stay as shipped (the standing rule) unless the director lifts it.
+  faces, hair, clothing, props and materials. Bodies stay as they are.
 - **Save it far away**: generated mesh LODs, visibility ranges / HLOD for distant structures, MultiMesh instancing for
   every repeated piece, baked occlusion culling (the City first), VRAM-compressed textures with mipmaps, and MetalFX /
   FSR2 upscaling on tiers that need it.
@@ -127,8 +127,8 @@ Merge branches, run `tools/test.sh` plus a screenshot tour, update PARITY.md, se
 set, and only then start the next round.
 
 ## Round 5: what the web edition could not do (after parity)
-Each item names the web limit it lifts. Faces stay as shipped; Elaina's and the key NPCs' models may be rebuilt finer
-within the budget above (director, 2026-12-06).
+Each item names the web limit it lifts. Elaina's and the key NPCs' models may be rebuilt finer within the budget above
+(director, 2026-12-06); faces and hair too since 2026-12-23.
 - **Shadows and light**: cascaded shadow maps (the web had one ±70 m map; DESIGN asked for cascades), SDFGI/SSIL bounce
   light, true volumetric fog and light shafts (the web's low-res shaft pass showed a checkerboard, PR #53), real volumetric
   clouds and their shadows.
