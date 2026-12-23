@@ -41,7 +41,8 @@ static func install(T: Dictionary) -> void:
 		"speed": 3.6, "sight": 30, "material": "flesh", "ranged": true, "fly": true, "hover": 1.2,
 		"drops": {"stardust": [6, 9], "heart": 0.4}, "poise": 130, "stagger_t": 1.3, "cfg": rc,
 		"on_spawn": func(e): raider_spawn(e), "think": func(e, dt): raider_think(e, dt),
-		"on_damaged": func(e, _n, info): raider_damaged(e, info), "on_death": func(e, _by): _on_death(e)}
+		"on_damaged": func(e, _n, info): raider_damaged(e, info), "on_crash": func(e): knock_off(e),
+		"on_death": func(e, _by): _on_death(e)}
 	T["thief"] = {"humanoid": true, "asset": "char_villager_b", "tint": "rogue_thief", "hp": 64, "radius": 0.42, "height": 1.6,
 		"speed": 4.4, "sight": 0, "material": "flesh", "fly": false, "hover": 1.2, "drops": {"stardust": [2, 3]}, "poise": 22,
 		"no_knock": false, "rally": false,

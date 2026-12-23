@@ -773,6 +773,21 @@ func cooldown(id: String, form := "small") -> float:
 	return maxf(0.0, float(_cd.get(id + ":" + form, 0.0)) - time)
 
 
+## An element that is out of her hands for a while (somebody took it); give_back ends it early.
+func hold_back(id: String, sec: float) -> void:
+	for form: String in ["small", "big"]:
+		_cd[id + ":" + form] = maxf(float(_cd.get(id + ":" + form, 0.0)), time + sec)
+	if _queued == id:
+		_clear_input()
+	if _charge_id == id:
+		cancel_charge()
+
+
+func give_back(id: String) -> void:
+	for form: String in ["small", "big"]:
+		_cd.erase(id + ":" + form)
+
+
 func _can_act() -> bool:
 	var P = G.sys("player")
 	return P != null and not P.dead and G.mode == "play" and P.control and P.state != "climb"

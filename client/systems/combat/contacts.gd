@@ -1,5 +1,5 @@
 extends RefCounted
-## Virtual Jolt sweeps for foes. A short waist cylinder leaves the existing
+## Virtual Jolt sweeps for foes, those on wings and brooms too. A short waist cylinder leaves the existing
 ## foot ray responsible for stairs, water and falling. One probe per radius
 ## is shared across every foe, parked off the map on layer zero.
 const SKIN := 0.015
@@ -20,7 +20,7 @@ func setup(root: Node3D, except: Array[RID]) -> void:
 
 func prepare(e: Foe) -> void:
 	e.inverse_mass = 1.0 / Mass.foe_mass(e.radius, e.height)
-	if e.fly or _probes.has(e.radius):
+	if _probes.has(e.radius):
 		return
 	var probe := CharacterBody3D.new()
 	probe.name = "foe_sweep"
@@ -41,7 +41,7 @@ func prepare(e: Foe) -> void:
 ## the caller. Ignore shallow ground and contacts we're moving away from.
 func sweep(e: Foe, from: Vector3, travel: Vector3) -> float:
 	normal = Vector3.ZERO
-	if e.fly or travel.length_squared() < 1e-10 or not _probes.has(e.radius):
+	if travel.length_squared() < 1e-10 or not _probes.has(e.radius):
 		return 1.0
 	_query.from = Transform3D(Basis.IDENTITY, from + Vector3.UP * clampf(e.height * 0.52, 0.53, 1.26))
 	_query.motion = travel
@@ -61,15 +61,15 @@ func sweep(e: Foe, from: Vector3, travel: Vector3) -> float:
 
 
 ## No impulse on positional correction. A second sweep protects the slide
-## at corners. Only walking foes choose a way around a head-on obstruction.
-func travel(e: Foe, delta: Vector3, walking := false) -> Vector3:
+## at corners. Only a foe on its way (no charge, no attack) chooses a way around a head-on obstruction.
+func travel(e: Foe, delta: Vector3, roaming := false) -> Vector3:
 	var f := sweep(e, e.pos, delta)
 	if normal == Vector3.ZERO:
 		return delta
 	var n := normal
 	var first := delta * f
 	var rest := (delta - first).slide(n)
-	if walking and rest.length_squared() < delta.length_squared() * 0.16:
+	if roaming and rest.length_squared() < delta.length_squared() * 0.16:
 		var side := Vector3(-n.z, 0.0, n.x)
 		if e.skirt_t <= 0.0:
 			e.skirt = signf(side.dot(delta)) if absf(side.dot(delta)) > 0.01 else (1.0 if e.id % 2 else -1.0)

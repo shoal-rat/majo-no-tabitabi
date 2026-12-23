@@ -847,6 +847,24 @@ func ground_ready(x: float, z: float, terrain_only := false) -> bool:
 	return terrain_only or ck == null or _bodies.has(ck)
 
 
+var _fit_shape := CapsuleShape3D.new()
+var _fit_query := PhysicsShapeQueryParameters3D.new()
+
+## Is there room for a body at `pos` (its feet)? True when an upright capsule of this radius and height touches nothing
+## solid there: houses, trunks, rocks, furniture, the land. The capsule is a little slimmer and starts a little higher than
+## the body, so a step, a slope up to 40° or the wall at a shoulder does not count. Ask only where the solids are in
+## (ground_ready): beyond their radius every place looks free.
+func fit(pos: Vector3, radius := 0.4, height := 1.6) -> bool:
+	var r := radius * 0.85
+	var foot := radius * 0.275
+	_fit_shape.radius = r
+	_fit_shape.height = maxf(height - foot, r * 2.0)
+	_fit_query.shape = _fit_shape
+	_fit_query.collision_mask = 1
+	_fit_query.transform.origin = pos + Vector3.UP * (foot + _fit_shape.height * 0.5)
+	return PhysicsServer3D.space_get_direct_state(_space).intersect_shape(_fit_query, 1).is_empty()
+
+
 func set_flooded(on: bool) -> void:
 	if on == flooded:
 		return

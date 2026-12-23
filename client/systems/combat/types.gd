@@ -12,6 +12,7 @@ static func install(c) -> void:
 	CombatRogues.install(T)
 	CombatGuild.install(T)
 	c.TYPES = T
+	CombatTricks.install(c)
 
 
 static func P():
@@ -25,7 +26,7 @@ static func dist_p(e: Foe) -> float:
 
 
 static func haste_dt(e: Foe, dt: float) -> float:
-	return dt * e.haste
+	return dt * e.haste * (1.35 if CombatTricks.quick(e) else 1.0)
 
 
 static func head_pos(e: Foe, up := 0.8) -> Vector3:
@@ -91,7 +92,7 @@ static func anim(e: Foe, moving: bool, run := false) -> void:
 
 
 static func speed_of(e: Foe, fallback := 2.0) -> float:
-	return float(e.def.get("speed", fallback))
+	return float(e.def.get("speed", fallback)) * (1.2 if CombatTricks.quick(e) else 1.0)
 
 
 ## Roadside groups only. A sound pulls a patrol's attention, never a duel,
@@ -129,6 +130,15 @@ static func _follow_sound(e: Foe, dt: float) -> void:
 		e.data["wt"] = 6.0
 
 
+## Is something solid between its eyes and her? One ray, staggered over the foes; the answer stays in e.screened.
+static func _look(e: Foe, pp: Vector3) -> void:
+	if C.time < e.sight_after:
+		return
+	e.sight_after = C.time + 0.13 + (e.id % 5) * 0.012
+	var eye := e.center() + Vector3.UP * e.height * 0.28
+	e.screened = C.solid_fraction(eye, pp + Vector3.UP - eye) < 0.97
+
+
 ## A glimpse first stops the patrol, then turns it towards the noise. Sight
 ## checks are staggered and only needed near a player who could be detected.
 static func _sense(e: Foe, dt: float, d: float, up: float, sight: float, reach: float) -> bool:
@@ -146,10 +156,8 @@ static func _sense(e: Foe, dt: float, d: float, up: float, sight: float, reach: 
 		audible *= 0.45               # wings of light make no sound
 	var range_k := 0.31 if skim else (1.13 if fast else 1.0)
 	var visible := facing > 0.18 and d < sight * range_k and height < reach
-	if (visible or d < audible or e.aggro) and d < 35.0 and C.time >= e.sight_after:
-		e.sight_after = C.time + 0.13 + (e.id % 5) * 0.012
-		var eye := e.center() + Vector3.UP * e.height * 0.28
-		e.screened = C.solid_fraction(eye, pp + Vector3.UP - eye) < 0.97
+	if (visible or d < audible or e.aggro) and d < 35.0:
+		_look(e, pp)
 	if e.aggro or C.time - e.last_hit_t < 0.5:
 		e.listen_t = 0.0
 		e.notice = 0.0
@@ -234,6 +242,9 @@ static func front(e: Foe, dt: float) -> String:
 	var sight := float(e.def.get("sight", 14.0))
 	var reach := 30.0 if e.fly or e.def.get("ranged", false) else 11.0
 	var detected: bool = (d < sight and up < reach) or C.time - e.last_hit_t < 0.5
+	if detected and e.elite and not (e.aggro or e.boss or e.persistent or e.ignore_calm or d < 3.0 or C.time - e.last_hit_t < 0.5):
+		_look(e, Pl.pos)              # an elite notices her at a glance, but not through a wall
+		detected = not e.screened
 	if e.can_stray():
 		detected = _sense(e, dt, d, up, sight, reach)
 		if not detected and (e.notice > 0.0 or e.listen_t > 0.0):
@@ -268,7 +279,7 @@ static func front(e: Foe, dt: float) -> String:
 			wander(e, dt, speed_of(e) * 0.4)
 			anim(e, e.move.length_squared() > 0.05)
 		return "idle"
-	return "fight"
+	return "busy" if CombatTricks.think(e, dt) else "fight"
 
 
 ## Fear of fire for beasts: a fire hit or a blaze at their paws sends them running for a moment.
