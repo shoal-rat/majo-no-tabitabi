@@ -63,6 +63,11 @@ func outward(k: int, low: float, high: float) -> Vector3:
 	return radial(q.y * TAU) * sqrt(1.0 - up * up) + U * up
 
 
+# Up along a round form at normal n, a little off it: the way leaves and shoots overlap on a bush.
+func upward(n: Vector3, k: int, off: float) -> Vector3:
+	return (U - n * n.y + radial(k * 2.4) * 0.38 + n * off).normalized()
+
+
 # A small folded leaf or floret on a round form: it takes the form's normal, so a hundred of them light as one body.
 func scale(p: Vector3, d: Vector3, w: float, n: Vector3, low: Color, high: Color, kind := BASE) -> void:
 	var side := d.cross(n).normalized() * w
@@ -72,6 +77,39 @@ func scale(p: Vector3, d: Vector3, w: float, n: Vector3, low: Color, high: Color
 	point(p + d, n, high, kind, 1.0)
 	point(p + d * 0.5 + side, n, high.darkened(0.06), kind, 1.0)
 	_tri.append_array(PackedInt32Array([i, i + 2, i + 1, i, i + 3, i + 2]))
+
+
+# A blunt spray of florets on a thin foot, in the light of the round form it stands on; plain from afar.
+func spray(p: Vector3, d: Vector3, w: float, n: Vector3, low: Color, high: Color, kind := BASE) -> void:
+	var side := d.cross(n).normalized() * w
+	var i := _p.size()
+	point(p, n, low, BASE, 1.0)
+	point(p + d * 0.36 - side, n, high.darkened(0.30), kind, 1.0)
+	point(p + d * 0.36 + side, n, high.darkened(0.18), kind, 1.0)
+	point(p + d * 0.84 - side * 0.66, n, high.darkened(0.08), kind, 1.0)
+	point(p + d * 0.84 + side * 0.66, n, high, kind, 1.0)
+	point(p + d, n, high, kind, 1.0)
+	_tri.append_array(PackedInt32Array([i, i + 1, i + 2]))
+	var since := _tri.size()
+	_tri.append_array(PackedInt32Array([i + 1, i + 3, i + 2, i + 2, i + 3, i + 4, i + 3, i + 5, i + 4]))
+	fine(since)
+	_plain.append_array(PackedInt32Array([i + 1, i + 5, i + 2]))
+
+
+# An open flower lying on a round form: five blunt petals of the land's own colour round a yellow eye.
+func star(c: Vector3, n: Vector3, r: float, tone: float, turn: float) -> void:
+	var lay := axis_basis(n)
+	var i := _p.size()
+	var since := _tri.size()
+	point(c + n * r * 0.12, n, Color("ffc93a"), BASE, 1.0)
+	for k in 5:
+		var out := lay * radial(k * TAU / 5.0 + turn)
+		var side := n.cross(out) * 0.46
+		point(c + (out - side + n * 0.3) * r, n, Color.WHITE.darkened(tone), BLOOM, 1.0)
+		point(c + (out + side + n * 0.3) * r, n, Color.WHITE.darkened(tone + 0.12), BLOOM, 1.0)
+		_tri.append_array(PackedInt32Array([i, i + 1 + 2 * k, i + 2 + 2 * k]))
+	fine(since)
+	_plain.append_array(PackedInt32Array([i + 1, i + 5, i + 9, i + 1, i + 3, i + 6]))
 
 
 # A rounded tuft, shaded from its foot to its crown.
@@ -228,7 +266,7 @@ func reeds() -> void:
 		var d := radial(i * 2.4)
 		var since := _tri.size()
 		blade(d * 0.082 - U * 0.07, d, 0.78 + 0.41 * sin(i * 2.83), 0.38 + 0.16 * cos(i * 4.83),
-			0.042, JADE if i % 2 else SEDGE)
+			0.036, JADE.lerp(SEDGE, 0.3) if i % 2 else SEDGE)
 		if i > 8:
 			fine(since)
 	for i in 4:
@@ -236,7 +274,7 @@ func reeds() -> void:
 		var end := U * (1.08 + 0.19 * sin(i * 4.8)) + d * 0.28
 		var since := _tri.size()
 		stalk(d * 0.13 - U * 0.07, end + U * 0.21, 0.014, LEAF)
-		lathe(end, PackedVector2Array([Vector2(0.012, -0.03), Vector2(0.041, 0.03), Vector2(0.036, 0.16), Vector2(0.004, 0.19)]), Color("b86132"), 5)
+		lathe(end, PackedVector2Array([Vector2(0.012, -0.03), Vector2(0.041, 0.03), Vector2(0.036, 0.16), Vector2(0.004, 0.19)]), Color("74422a"), 5)
 		if i > 1:
 			fine(since)
 
@@ -289,62 +327,65 @@ func spikes() -> void:
 			bell(peak * (0.52 + j * 0.063), axis, 0.053 - j * 0.0041, 0.05 * (j % 3))
 
 
-# A low mound of heather: a hundred florets on green shoots, leaning out and up.
+# A low tuft of heather: a crowd of upright sprays, in flower from a third of the way up, over its own dark twigs.
 func heath() -> void:
-	var size := Vector3(0.27, 0.23, 0.27)
-	mound(-U * 0.05, 0.25, 0.23, Color("55662f"), Color(0.6, 0.6, 0.6), 6, BLOOM)
-	for i in 96:
-		var n := outward(i, 0.02, 0.99)
-		var foot := n * size * 0.86 - U * 0.05
-		var d := (n + U * 0.9 + radial(i * 1.7) * 0.25).normalized() * (0.13 + 0.035 * sin(i * 4.1))
-		var since := _tri.size()
-		scale(foot, d, 0.021, n, Color("6f8240"), Color.WHITE.darkened(0.14 + 0.14 * sin(i * 3.3)), BLOOM)
-		if i > 47:
-			fine(since)
+	mound(-U * 0.05, 0.20, 0.10, Color("2f3a1e"), Color("4b5a2a"), 6)
+	for i in 84:
+		var q := strewn(i)
+		var far := sqrt(q.x)       # 0 in the middle of the tuft .. 1 at its rim
+		var out := radial(q.y * TAU)
+		var n := (out * far * 0.85 + U * (1.05 - 0.6 * far)).normalized()
+		var d := (U + out * far * 0.42 + radial(i * 1.7) * 0.16).normalized() * (0.25 - 0.09 * far + 0.03 * sin(i * 4.1))
+		spray(out * far * 0.23 + U * (0.02 - 0.06 * far), d, 0.019 + 0.003 * sin(i * 2.3), n, Color("46592c"), Color.WHITE.darkened(0.12 + 0.16 * far + 0.10 * sin(i * 3.3)), BLOOM)
 
 
-# A round, dense bush of two heads: dark hollows, short green shoots, its sunny side strewn with small yellow flowers.
+# A bush of two heads: short shoots overlapping like feathers over dark hollows, its crown a mass of golden spikes.
 func gorse() -> void:
 	for h in 2:
-		var at: Vector3 = [Vector3(0.0, 0.06, 0.0), Vector3(0.24, 0.0, 0.20)][h]
-		var size: Vector3 = [Vector3(0.31, 0.50, 0.31), Vector3(0.23, 0.32, 0.23)][h]
-		mound(at, size.x * 0.9, size.y * 0.9, Color("2c4a2a"), Color("4c7a38"), 6)
-		for i in (58 if h == 0 else 28):
-			var n := outward(i + 7 * h, -0.2, 0.99)
-			var d := (n * 0.8 + U * 0.7 + radial(i * 1.9) * 0.45).normalized() * (0.15 + 0.03 * sin(i * 3.1))
+		var at: Vector3 = [Vector3(0.0, 0.02, 0.0), Vector3(0.26, -0.03, 0.18)][h]
+		var size: Vector3 = [Vector3(0.28, 0.42, 0.28), Vector3(0.20, 0.27, 0.20)][h]
+		mound(at, size.x, size.y, Color("1c3520"), Color("2f5a2a"), 6)
+		for i in (78 if h == 0 else 34):
+			var n := outward(i + 7 * h, -0.32, 0.99)
 			var since := _tri.size()
-			scale(at + n * size * 0.86, d, 0.030, n, Color("3a6430"), Color("6a9c40").lerp(Color("a4c658"), 0.5 + 0.5 * sin(i * 2.3)))
+			scale(at + n * size * 0.93, upward(n, i, 0.45) * (0.19 + 0.04 * sin(i * 3.1)), 0.050, n, Color("28502a"),
+				Color("52893a").lerp(Color("a9cf5a"), clampf(0.2 + 0.6 * n.y + 0.25 * sin(i * 2.3), 0.0, 1.0)))
 			if i % 2:
 				fine(since)
-		for i in (40 if h == 0 else 16):
-			var n := outward(i + 31 * h, 0.12, 0.99)
-			var turn := axis_basis(n) * radial(i * 1.7)
-			scale(at + n * size * 1.12 - turn * 0.03, (turn + n * 0.4) * 0.062, 0.030, n, Color("f2b200"), Color("ffdc3c") if i % 3 else Color("ffc814"))
+		for i in (56 if h == 0 else 24):      # four spikes to a cluster, thick on the crown
+			var n := outward(i / 4 + 31 * h, 0.2, 0.99)
+			spray(at + n * size * 1.0 + radial(i * 2.4) * 0.04, upward(n, i, 0.9) * (0.11 + 0.02 * sin(i * 2.9)), 0.021, n,
+				Color("c08a08"), Color("ffd52e") if i % 3 else Color("ffc312"))
 
 
-# Silver grass: a fountain of thin leaves under tall stalks, every head a brush of hanging strands swept one way.
+# Silver grass: a fountain of thin leaves under tall stalks, every head a full brush nodding one way, silver at the ends.
 func plume() -> void:
 	for i in 10:
 		var since := _tri.size()
-		blade(-U * 0.05, radial(i * 2.4), 0.74 + 0.16 * sin(i * 3.7), 0.52 + 0.13 * cos(i * 2.9), 0.015, SEDGE.lerp(STRAW, 0.45 + 0.4 * sin(i * 1.9)))
+		blade(-U * 0.05, radial(i * 2.4), 0.74 + 0.16 * sin(i * 3.7), 0.52 + 0.13 * cos(i * 2.9), 0.017, SEDGE.lerp(STRAW, 0.35 + 0.4 * sin(i * 1.9)))
 		if i > 4:
 			fine(since)
 	for i in 5:
 		var d := radial(i * 2.4 + 0.6)
-		var neck := d * 0.17 + R * 0.10 + U * (1.02 + 0.17 * sin(i * 4.4))
+		var neck := d * 0.17 + R * 0.10 + U * (0.98 + 0.17 * sin(i * 4.4))
+		var sweep := (R + d * 0.45).normalized()
 		stalk(d * 0.03 - U * 0.05, neck, 0.007, STRAW)
-		for j in 9:
-			var t := j / 8.0      # from the lowest strand to the topmost
-			var out := (R + radial(j * 2.4 + i) * (0.75 - 0.4 * t)).normalized()
-			var foot := neck - U * 0.17 * (1.0 - t)
-			var path := PackedVector3Array()
+		var path := PackedVector3Array()
+		for k in 5:
+			var q := k / 4.0
+			path.append(neck - U * 0.06 + sweep * 0.20 * q * q + U * (0.34 * q - 0.12 * q * q))
+		for side in 2:
+			strand(path, 0.030 - 0.008 * side, STRAW.darkened(0.06), SILVER, (sweep.cross(U) if side else U + sweep * 0.8).normalized())
+		var since := _tri.size()
+		for j in 6:       # loose strands along the brush
+			var out := (sweep * 0.9 + radial(j * 2.4 + i) * 0.7).normalized()
+			var from := path[1].lerp(path[3], j / 5.0)
+			var hair := PackedVector3Array()
 			for k in 4:
 				var q := k / 3.0
-				path.append(foot + out * (0.05 * q + 0.19 * q * q) + U * ((0.15 + 0.10 * t) * q - (0.17 + 0.03 * (j % 3)) * q * q))
-			var since := _tri.size()
-			strand(path, 0.008, STRAW.darkened(0.08), STRAW.lerp(SILVER, 0.4 + 0.6 * t), (U + out * 0.4 + radial(j * 1.3) * 0.3).normalized())
-			if j % 2:
-				fine(since)
+				hair.append(from + out * (0.17 * q) + U * (0.16 * q - 0.17 * q * q))
+			strand(hair, 0.013, STRAW, SILVER.lightened(0.3), (U + out * 0.5).normalized())
+		fine(since)
 
 
 # Cotton grass: white tufts nodding on thin stalks.
@@ -366,24 +407,21 @@ func cotton() -> void:
 				fine(since)
 
 
-# An alpine cushion: tight green domes of tiny leaves, starred with flowers.
+# An alpine cushion: low, tight domes of tiny leaves, half hidden under open flowers.
 func cushion() -> void:
 	for h in 3:
-		var at: Vector3 = [Vector3(0.0, -0.03, 0.0), Vector3(0.25, -0.03, 0.10), Vector3(-0.16, -0.03, -0.22)][h]
-		var r: float = [0.25, 0.15, 0.18][h]
-		var size := Vector3(r, r * 0.74, r)
-		mound(at, r * 0.95, r * 0.70, Color("4d6b34"), Color("88a850"), 7 if h == 0 else 6)
-		for i in (34 if h == 0 else 13):
-			var n := outward(i + 5 * h, 0.05, 0.99)
+		var at: Vector3 = [Vector3(0.0, -0.04, 0.0), Vector3(0.27, -0.04, 0.11), Vector3(-0.17, -0.04, -0.24)][h]
+		var r: float = [0.26, 0.16, 0.19][h]
+		var size := Vector3(r, r * 0.52, r)
+		mound(at, r, size.y, Color("2c4826"), Color("567a38"), 7 if h == 0 else 6)
+		for i in (26 if h == 0 else 10):
+			var n := outward(i + 5 * h, 0.05, 0.97)
 			var since := _tri.size()
-			scale(at + n * size * 0.9, (n + U * 0.5 + radial(i * 1.9) * 0.6).normalized() * 0.055, 0.017, n, Color("5b7c38"), Color("9dbd5c").darkened(0.12 * (i % 3)))
+			scale(at + n * size * 0.98, upward(n, i, 0.35) * 0.085, 0.026, n, Color("3c6030"), Color("8fb556").darkened(0.12 * (i % 3)))
 			fine(since)
-		for i in (22 if h == 0 else 8):
-			var n := outward(i + 17 * h, 0.25, 0.99)
-			var turn := axis_basis(n) * radial(i * 1.7)
-			var c := at + n * size * 1.12
-			for side in 2:
-				scale(c, (turn * (1.0 - 2.0 * side) + n * 0.35) * 0.034, 0.019, n, Color("ffd34a"), Color.WHITE.darkened(0.1 * side), BLOOM)
+		for i in (42 if h == 0 else 17):
+			var n := outward(i + 17 * h, 0.10, 0.99)
+			star(at + n * size * 1.04, n, 0.028 + 0.005 * sin(i * 3.7), 0.05 * (i % 3), i * 1.3)
 
 
 # Sword leaves in a fan, three flowers with hanging falls and upright standards.
