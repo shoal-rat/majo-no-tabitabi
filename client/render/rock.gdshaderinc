@@ -29,6 +29,7 @@ struct MvRock {
 	vec2 tilt;      // the facet's plane against the wall: turn (rad), tip
 	float tone;     // -1..1 about the rock's own
 	float joint;    // 0..1 open joints
+	float lip;      // 0..1 the worn edge below a joint, near by
 	float face;     // one number per block, 0..1
 	float rim;      // 1 at the edge of a face, 0 on its middle
 	float part;     // one number per buttress, 0..1
@@ -47,6 +48,7 @@ MvRock mv_rock(vec2 q, float aa, float big) {
 	r.tilt = ((a.rg - FACET_REST.xy) * ka + b.rg - FACET_REST.xy) * FACET_TILT;
 	r.tone = 2.0 * (a.b - FACET_REST.z) * ka + 1.2 * (b.b - FACET_REST.z);
 	r.joint = rock_joint(a.a, size.x, 0.09, aa) * 0.7;
+	r.lip = 0.0;
 	r.face = a.r;
 	r.rim = 1.0 - smoothstep(0.0, 0.8, a.a);
 	r.part = b.r;
@@ -62,7 +64,11 @@ MvRock mv_rock(vec2 q, float aa, float big) {
 		vec4 f = rock_cut(0.0, q, aa, vec2(2.2, 3.1), 0.25, 0.71);
 		r.tilt += (f.rg - FACET_REST.xy) * FACET_TILT * 0.42 * kf;
 		r.tone += 1.7 * (f.b - FACET_REST.z) * kf;
-		r.joint = max(r.joint, rock_joint(f.a, 2.2, 0.02, aa) * 0.6 * kf);
+		float seam = rock_joint(f.a, 2.2, 0.02, aa);
+		r.joint = max(r.joint, seam * 0.6 * kf);
+		float kl = 1.0 - smoothstep(0.025, 0.05, aa);
+		if (kl > 0.0)
+			r.lip = kl * max(rock_joint(rock_cut(0.0, q + vec2(0.035, 0.08), aa, vec2(2.2, 3.1), 0.25, 0.71).a, 2.2, 0.035, aa) - seam, 0.0);
 		r.rim = mix(r.rim, 1.0 - smoothstep(0.0, 0.7, f.a), 0.5 * kf);
 	}
 	return r;

@@ -622,8 +622,8 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
 - **One brush at every distance.** Every face carries a slow wash of its own and a few strokes laid the way it leans, more on
   one face, hardly any on the next. As on the fields the distance picks among the octaves of one noise, so from 50 m to a
   kilometre off a stroke is about as big on the canvas; nearer by it keeps its size, about a metre, and grows fainter. The
-  same strokes tear the lip of a ledge, the rim of the moss, the turf's edge and the tide line, so none of them is
-  airbrushed. Near by the open joints thin out, because a net of cracks reads as plaster, and the planes part more
+  same strokes tear the lip of a ledge, the rim of the moss and of the snow, the turf's edge and the tide line, so none of
+  them is airbrushed. Near by the open joints thin out, because a net of cracks reads as plaster, and the planes part more
   clearly instead.
 - **Light and shade as a painter lays them.** Whatever the hour, a plane turned to the sun's side of its wall is pale
   and warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade;
@@ -634,8 +634,8 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   rusty cast on a buttress here and there. The region's style (`data/map/landforms.json` `tint[].style`,
   `map_tint_style`): x dark stains below the ledges where water seeps out, y a bed of dark flint just under a chalk
   ledge's height, z how deep the joints are, w how green the ledges.
-- **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, here and there a garden hanging a
-  few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (about
+- **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, within ~50 m with the lawn's own leaves in
+  it, here and there a garden hanging a few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (about
   40°), a dark wet foot with weed at the sea, wet rock where a fall runs, the Frostwatch's snow. On a beach and on a
   brook's bank only a real step (from about 45°) is rock: sand and gravel run up to its foot.
 - **Shapes.** The landforms are hewn too (`_hewn` in `systems/world/landforms.gd`: every face flat, its edges split),
@@ -644,7 +644,7 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   not built.
 
 A rock pixel takes 8 to 12 reads for all of this: the wall's facing, four or five noises, two to four tiles, the land's
-stone, the stains and the loose stones where they show. `wxz` and `aw` (which way a face looks) serve the snow block after it.
+stone, the stains, the loose stones and the moss's leaves where they show. `wxz` and `aw` (which way a face looks) serve the snow block after it.
 
 ## The flower sea
 

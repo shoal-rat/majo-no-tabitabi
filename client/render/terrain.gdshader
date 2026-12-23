@@ -662,7 +662,7 @@ void fragment() {
 	float sand_l = mix(mv_sand(g2, n3, n4), 0.16 + 0.42 * (n3 - 0.5), flats);
 	float sea_bank = smoothstep(0.3, 0.7, 1.0 - smoothstep(sand_l - 0.1, sand_l + mix(0.7, 0.18, flats), h) + (0.5 - tuft) * mix(0.7, 0.3, flats)) * smoothstep(30.0, 60.0, f.b);
 	if (sea_bank > 0.01) {
-		vec3 sand = mix(stone_c * vec3(0.52, 0.55, 0.66), tr_grains(mv_linear_input(sand_col), stone_c), smoothstep(0.08, 0.115, mv_lum(stone_c)));     // black under the fire mountain and the basalt
+		vec3 sand = mix(stone_c * vec3(0.52, 0.55, 0.66), mv_linear_input(sand_col), smoothstep(0.08, 0.115, mv_lum(stone_c)));     // black under the fire mountain and the basalt
 		sand = mix(sand, vec3(0.046, 0.049, 0.058), cold);
 		if (flats > 0.0) {
 			sand = mix(sand, vec3(0.70, 0.60, 0.50), 0.55 * flats);
@@ -674,7 +674,7 @@ void fragment() {
 	}
 	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
 	vec3 plain_sand = mv_linear_input(sand_col);
-	c *= mix(vec3(1.0), tr_grains(plain_sand, stone_c) / plain_sand, sea_bank * smoothstep(0.08, 0.115, mv_lum(stone_c)));
+	c *= mix(vec3(1.0), tr_grains(plain_sand, stone_c) / plain_sand, sea_bank * smoothstep(0.08, 0.115, mv_lum(stone_c)) * (1.0 - max(cold, flats)));
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)
 	float wet = (1.0 - smoothstep(0.0, 0.5, h)) * (1.0 - flats * smoothstep(-0.06, 0.05, h)) + f.a * 0.5 * (1.0 - plaza);
 	det_k *= smoothstep(-0.65, -0.12, h);      // the bed is plain: through clear water no edge of the beach's detail shows
@@ -714,6 +714,7 @@ void fragment() {
 	vec3 aw = pow(abs(v_wn), vec3(4.0));
 	aw /= aw.x + aw.y + aw.z + 1e-5;
 	float wxz = aw.x / max(aw.x + aw.z, 1e-4);   // 1: an x-facing face (its plane z, y), 0: z-facing (x, y)
+	float torn = 0.0;   // the rock's brush: it tears the snow's rim too
 	if (rock > 0.01) {
 		float steep = smoothstep(0.32, 0.6, slope);
 		// the landforms' own rock (map_tint: colour, style), feathered so ordinary ground is unchanged
@@ -766,7 +767,7 @@ void fragment() {
 		// Each face is painted: a slow wash of its own, and a few strokes laid the way it leans, about as big on the canvas from
 		// 50 m to a kilometre off (the noise's channels are an octave apart, two tiles of it make eight steps; two neighbours
 		// together make them gather and thin out), on one face more, on the next hardly any.
-		float step_k = clamp(log2(max(aa, 0.05) / 0.0135), 0.0, 7.0), way = floor(clamp(fr.face, 0.0, 0.99) * 3.0) - 1.0;
+		float step_k = clamp(log2(max(aa, 0.03) / 0.0135), 0.0, 7.0), way = floor(clamp(fr.face, 0.0, 0.99) * 3.0) - 1.0;
 		vec2 run = vec2(q.x + 0.55 * way * q.y, 0.42 * q.y) + 50.0 * th + 23.0 * way;
 		vec4 wash = textureGrad(look_noise, run / 62.0, vec2(aa / 62.0, 0.0), vec2(0.0, 0.42 * aa / 62.0)) - 0.5;
 		vec4 oct = step_k - vec4(7.0, 6.0, 5.0, 4.0);
@@ -774,6 +775,7 @@ void fragment() {
 		if (step_k < 4.0)
 			stroke_k += dot(textureGrad(look_noise, run / 4.0, vec2(aa / 4.0, 0.0), vec2(0.0, 0.42 * aa / 4.0)) - 0.5, clamp(1.0 - abs(oct + 4.0), 0.0, 1.0) + 0.7 * clamp(1.0 - abs(oct + 5.0), 0.0, 1.0));
 		stroke_k *= 0.82;
+		torn = stroke_k;
 		float dab = stroke_k * (0.3 + 0.9 * fract(fr.face * 5.0) + 0.4 * fr.rim);
 		dab = smoothstep(0.08, 0.17, dab) - smoothstep(0.08, 0.17, -dab);
 		float runs = steep * (1.0 - talus) * (1.0 - smoothstep(0.7, 2.2, aa / big)) * (1.0 - 0.85 * clay);
@@ -800,9 +802,10 @@ void fragment() {
 		float near = 1.0 - smoothstep(0.03, 0.09, aa);
 		rc *= 1.0 + 0.24 * (tr_h21(vec2(floor(sy), 7.7)) - 0.5) * runs * smoothstep(0.52, 0.72, zA.a) * (1.0 - smoothstep(0.35, 1.1, aa / big));
 		rc *= 1.0 + 0.4 * dot(wash.rg, vec2(0.6, 0.5)) * (1.0 - smoothstep(3.5, 5.5, step_k));
-		rc *= 1.0 + dab * vec3(0.07, 0.055, 0.025) * (1.0 - 0.45 * near);
+		rc *= 1.0 + dab * vec3(0.07, 0.055, 0.025) * (1.0 - 0.2 * near);
 		fr.joint *= 1.0 - 0.45 * near;
 		rc *= 1.0 - fr.joint * (0.5 + 0.5 * sty.z);
+		rc *= 1.0 + 0.3 * fr.lip * smoothstep(0.38, 0.52, zf);
 		// where water seeps out under a ledge it leaves a few broad dark stains down the wall below (style x); chalk has a bed
 		// of dark flint at every such height (style y)
 		if (steep > 0.3 && !top && sty.x + sty.y > 0.01) {
@@ -839,7 +842,11 @@ void fragment() {
 		green = max(green, 0.7 * wide * smoothstep(0.5, 0.62, zA.b + 0.12 * sty.w) * (1.0 - smoothstep(1.0, 6.5, head + 5.0 * (0.5 - zB.g))));
 		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus) * smoothstep(0.5, 0.66, land_b.a);   // (none on ash)
 		green = smoothstep(0.42, 0.58, green + 0.9 * stroke_k);
-		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * lay.y) * (0.8 + 0.4 * zB.r + 1.4 * stroke_k), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
+		// (near by it is turf with leaves of its own, not a smear)
+		vec3 leaves = vec3(1.0);
+		if (has_lawn_tex && green * near > 0.01)
+			leaves = mix(leaves, textureGrad(lawn_tiles, vec3(q / 2.4, 4.0), vec2(aa / 2.4, 0.0), vec2(0.0, aa / 2.4)).rgb * 2.0, near);
+		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * lay.y) * leaves * (0.8 + 0.4 * zB.r + 1.4 * stroke_k * (1.0 - 0.6 * near)), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
 		// the sea: dark wet rock up to an uneven tide line, weed below the water line
 		float wetb = (1.0 - smoothstep(-0.2, 0.2, h - 1.3 - 2.6 * zB.b - 0.9 * stroke_k)) * smoothstep(-1.4, -0.3, h) * smoothstep(20.0, 45.0, f.b);
 		rc *= mix(vec3(1.0), mix(vec3(0.8, 0.85, 0.95), vec3(0.42, 0.47, 0.5), smoothstep(0.03, 0.2, mv_lum(rc))), wetb);   // (dark stone loses less by it)
@@ -856,7 +863,7 @@ void fragment() {
 		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.42, 0.58, zf)), 1.0 - v_col.r);
 		rc *= mix(1.0, 0.62 + 0.47 * v_col.a, outcrop);
 		// loose stones where it lies no steeper than they do
-		float loose = on_ground * (1.0 - smoothstep(0.24, 0.34, slope));
+		float loose = on_ground * (1.0 - smoothstep(0.24, 0.34, slope)) * (1.0 - 0.9 * green);
 		if (loose > 0.02) {
 			vec4 of = vec4(rc * 1.45, 1.0);
 			rc = tr_shingle(rc, xz + 3.1, 1.3, 0.45, loose, px, of);
@@ -914,7 +921,8 @@ void fragment() {
 			float crown = smoothstep(line + 18.0, line + 438.0, h + 135.0 * (g2 - 0.5)) * zr;
 			float fold = clamp(v_wn.y + 0.41 * (g1 - 0.45) + 0.21 * gust + 0.09 * chute, -0.1, 1.0);
 			float pack = crown * smoothstep(0.04, 0.31, fold + 0.13 * crown);
-			map_snow_k = clamp(max(max(lie, glacial), pack), 0.0, 1.0);
+			map_snow_k = max(max(lie, glacial), pack);
+			map_snow_k = smoothstep(0.28, 0.72, map_snow_k + 1.3 * torn * step(0.02, map_snow_k));
 			vec3 ice = mix(vec3(0.42,0.68,0.9), vec3(0.94,0.98,1.0), smoothstep(0.06,0.52,v_wn.y + 0.22 * crest + chute));
 			ice = mix(ice*vec3(0.57,0.73,0.97), ice, smoothstep(0.08,0.67,v_wn.y+0.23+chute-scour*0.31));
 			c = mix(c, ice * (0.91 + 0.13 * flake.b), map_snow_k);
