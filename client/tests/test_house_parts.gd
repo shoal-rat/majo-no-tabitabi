@@ -147,23 +147,33 @@ func _fronts(t, fronts) -> void:
 	t.eq(many.size(), fronts.RECIPES.size(), "every kind of house stands somewhere %s" % many)
 	t.ok(many.values().max() < n * 0.25, "no kind rules the City")
 	t.ok(close > 200 and twins < close * 0.05, "neighbours differ (%d alike of %d)" % [twins, close])
-	var blind := 0
+	var changed := 0
 	var windows := 0
-	for i: int in fronts._by_chunk["1_7"]:
+	var dark := []
+	for i in n:
+		var h: Dictionary = fronts.houses[i]
+		var q: Dictionary = fronts.recipe(i)
 		fronts._house(i, Vector3.ZERO)
 		var before: PackedByteArray = fronts.plan.get_region(Rect2i(0, i, fronts.COLS, 1)).get_data()
 		fronts._house(i, Vector3.ONE)
-		if before != fronts.plan.get_region(Rect2i(0, i, fronts.COLS, 1)).get_data():
-			blind += 1000
-		for f in [1, 3]:
-			for s in 10:
-				var row: int = fronts.plan.get_pixel(f * 11 + s + 1, i).r8
-				windows += int(row > 0)
-				blind += int(row > 0 and fronts.open_at(fronts.houses[i].free[f], s + 1) < 1.2)
-	t.ok(windows > 200 and blind == 0, "side windows look at the open, house by house the same each time (%d of %d)" % [blind, windows])
+		changed += int(before != fronts.plan.get_region(Rect2i(0, i, fronts.COLS, 1)).get_data())
+		for f in 4:
+			var first := -int(h.has("low"))
+			for b: Array in ([h.a] if h.b == null else [h.a, h.b]):
+				var bays: int = fronts._bays(i, h, q, f, b, fronts.PLASTER)
+				for s in range(maxi(first, 0), first + int(b[2])):
+					var c: Color = fronts.plan.get_pixel(f * 11 + s + 1, i)
+					for k in bays:
+						if ((c.r8 | (c.g8 & 63) << 8) >> (2 * k)) & 3:
+							windows += 1
+							if fronts._room(h, f, s, bays, k) < 1.15:
+								dark.append([h.c, i, f, s, k])
+				first += int(b[2])
+	t.eq(changed, 0, "a house looks the same each time")
+	t.ok(windows > 6000 and dark.is_empty(), "every window of %d looks at the open, none at a neighbour's wall (%d do) %s" % [windows, dark.size(), dark.slice(0, 5)])
 	# stair towers: no window behind them
 	t.ok(fronts.parts.towers.size() >= 15, "%d stair towers" % fronts.parts.towers.size())
-	blind = 0
+	var blind := 0
 	for id: String in fronts.parts.towers:
 		var i := int(id)
 		var h: Dictionary = fronts.houses[i]

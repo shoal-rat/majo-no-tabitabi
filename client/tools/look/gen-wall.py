@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """The walls' brush work, one tile for every painted house wall and roof (render/wall.gdshaderinc).
 
-  uv run --with numpy --with pillow python tools/look/gen-wall.py      writes render/tex/wall.png, 512 x 512 RGBA
+  uv run --with numpy --with scipy --with pillow python tools/look/gen-wall.py      writes render/tex/wall.png, 512 x 512 RGBA
 
 r  tone: a wall laid in with a broad brush, big strokes first, smaller ones over them, dry bristle ends
 g  hue: the same with fewer, wider strokes (warm above, cool below the middle in the shader)
 b  runs: rain water down a wall, tapering strokes of different length and width (0 = clean wall)
-a  breaks: a height field whose islands above a threshold are where plaster came off: angular, with loose crumbs
+a  breaks: a height field whose islands above a threshold are where plaster came off: angular, none smaller than a hand
 Every channel wraps. r and g are centred on 0.5."""
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 N = 512
 rng = np.random.default_rng(20261223)
@@ -111,7 +112,19 @@ for dj in range(-2, 3):
 broad = fbm(3, 71, 3)
 breaks = 0.42 * val + 0.75 * broad + 0.10 * smooth(0.0, 0.3, second - best) + 0.06 * noise(64, 73)
 order = np.argsort(np.argsort(breaks.ravel())).reshape(N, N) / (N * N - 1)      # an even ramp: threshold = covered share
-soft = order.copy()
+
+
+def settle(h, least):
+    """Take every peak of fewer than `least` pixels down to its surroundings, whatever the threshold."""
+    h = h.copy()
+    for level_ in np.arange(0.40, 1.0, 1 / 256):
+        parts, n = ndimage.label(np.tile(h > level_, (2, 2)))      # twice each way: whole across the tile's edge
+        size = np.bincount(parts.ravel())[parts].reshape(2, N, 2, N).max((0, 2))
+        h = np.where((h > level_) & (size < least), level_, h)
+    return h
+
+
+soft = 1 - settle(1 - settle(order, 420), 160)
 for _ in range(2):
     soft = (soft + np.roll(soft, 1, 0) + np.roll(soft, -1, 0) + np.roll(soft, 1, 1) + np.roll(soft, -1, 1)) / 5
 

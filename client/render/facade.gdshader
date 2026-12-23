@@ -310,8 +310,6 @@ void fragment() {
 			float left = m.a * (0.90 - 0.30 * smoothstep(0.50, 0.80, br.g)) * (1.0 - 0.85 * smoothstep(0.80, 0.86, texture(wall_tex, q / 3.7).a));
 			c = mix(c, m.rgb * (0.78 + 0.44 * br.r) * mix(vec3(1.0), c / max(mv_lum(c), 0.05), 0.35), left * (mat == BRICK ? 0.78 : 0.9));
 			bare *= 1.0 - m.a;
-			kind = kind == 1 && length(d) < 1.25 ? 0 : kind;
-			decor = 0;
 		}
 	}
 
@@ -407,10 +405,11 @@ void fragment() {
 			float shade = smoothstep(0.022 + px, 0.008, abs(d.x * way.y - d.y * way.x)) * step(0.0, dot(d, way)) * step(l, 0.46) * step(0.02, S.z);
 			m *= 1.0 - 0.60 * shade * step(0.02, S.y);
 			c = mix(c, m * (0.8 + 0.4 * br.r), disc * 0.94);
-		} else if (decor == 3) {                  // iron wall ties
-			vec2 a = vec2(abs(x) - 0.45, y - 0.9);
-			float iron = smoothstep(0.03 + 0.5 * px, 0.02, abs(abs(a.x) - abs(a.y) * 0.62)) * step(length(a), 0.36);
-			c = mix(c, vec3(0.045, 0.045, 0.055), iron * 0.92);
+		} else if (decor == 3) {                  // the cast stars on the ends of the tie rods that hold the wall to its floor
+			vec2 a = vec2(pitch < 2.5 ? x : x - 0.55 * sign(x), y - 1.05);
+			float soft = 0.6 * px + 0.003, iron = 1.0 - smoothstep(-soft, soft, star(a, 8.0, 0.20, 0.6)), nut = 1.0 - smoothstep(-soft, soft, length(a) - 0.045);
+			c *= 1.0 - 0.55 * (1.0 - smoothstep(-0.015, 0.025 + px, star(a + cast * 0.05, 8.0, 0.20, 0.6)));
+			c = mix(c, vec3(0.062, 0.058, 0.064) * (1.0 + 0.9 * max(nut, smoothstep(-0.2, 0.2, sin(8.0 * atan(a.x, a.y))))), iron);
 		} else {                                  // a medallion: the moon or the city's star in relief
 			float l = length(d), disc = 1.0 - smoothstep(0.50, 0.50 + px, l), rim = smoothstep(0.41, 0.41 + px, l) * disc;
 			float moon = (1.0 - smoothstep(0.27, 0.27 + px, l)) * smoothstep(0.23, 0.23 + px, length(d - vec2(0.13, 0.05)));

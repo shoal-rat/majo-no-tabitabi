@@ -200,7 +200,7 @@ void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (surf.x == 6.0 && weather_k > 0.0) {        // old rafters: no ridge runs quite straight
 		float sag = sin(v_wp.x * 0.83 + 1.7 * sin(v_wp.z * 0.31)) * sin(v_wp.z * 0.71 + 1.3 * sin(v_wp.x * 0.27));
-		VERTEX.y += 0.075 * sag;
+		VERTEX.y += 0.04 + 0.04 * sag;             // never under the boards the tiles lie on
 	}
 	v_low = 0.0;
 	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0) {
@@ -296,8 +296,9 @@ void fragment() {
 				vec3 bed = c.rgb;
 				c.rgb = mv_ashlar(bed, wall_p, mix(above, 6.0, dry), texture(wall_tex, wall_p / 5.3 + 0.41), px);
 				float kerb = (1.0 - smoothstep(0.10, 0.19, above)) * step(-0.05, above);
-				if (kerb > 0.0) {                                  // the side of a kerb or a sill in the street belongs to the paving
+				if (kerb > 0.0) {                                  // the side of a kerb in the street belongs to the paving, a house's foot does not
 					float edge = frame_wall(fr, v_wp.xz);
+					kerb *= smoothstep(0.10, 0.40, edge);
 					c.rgb = mix(c.rgb, 0.88 * mv_paving(bed, v_wp.xz, edge, px), kerb);
 					v_wall = mix(v_wall, vec2(0.62 + 0.30 * smoothstep(0.0, 1.3, edge), 1.0), kerb);
 				}
@@ -344,9 +345,22 @@ void fragment() {
 			Frame fr = frame_find(v_wp.xz);
 			vec2 under = v_wp.xz - facing * (face_n.y < 0.45 ? 0.6 : 0.0);      // a tile's end hangs over the next roof below
 			vec4 rf = frame_roof(fr, under);
-			if (rf.y == 0.0) {                                    // the lips hang out over the eave
-				under -= facing * 0.6;
-				rf = frame_roof(fr, under);
+			if (rf.y < 0.6) {                                     // the lips hang out over the eave, or over a ledge below it
+				vec4 up = frame_roof(fr, under - facing * 0.6);
+				if (up.y > rf.y) {
+					under -= facing * 0.6;
+					rf = up;
+				}
+			}
+			if (abs(v_wp.y - rf.x - 0.5 * rf.y) > 0.5 * rf.y + 0.6) {      // the cell of a neighbour's roof, by its height: the tile's own lies up the slope
+				for (float far = 0.7; far < 1.5; far += 0.6) {
+					vec4 up = frame_roof(fr, under - facing * far);
+					if (up.y >= 0.6 && abs(v_wp.y - up.x - 0.5 * up.y) < 0.5 * up.y + 0.6) {
+						under -= facing * far;
+						rf = up;
+						break;
+					}
+				}
 			}
 			if (rf.y > 0.0) {
 				// the pans lie in the roof's plane, the round tiles over them lean to both sides along the eave

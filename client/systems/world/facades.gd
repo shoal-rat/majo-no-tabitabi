@@ -439,10 +439,12 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 	var tower: float = parts.towers.get(str(i), INF)
 	if front and bays >= 3 and (main or mat == TIMBER) and rnd(i, 26, 0 if mat != TIMBER else s % 2, 0) < (0.75 if mat == TIMBER else 0.55):
 		wide_at = (bays - 1) / 2 if bays % 2 == 0 else int(rnd(i, 27, 0, 0) * (bays - 1))
-		for k in bays - 1:                             # both its bays in the open
-			if minf(_room(h, f, s, bays, wide_at), _room(h, f, s, bays, wide_at + 1)) > 1.2:
-				break
+		var tries := bays - 1
+		while tries and minf(_room(h, f, s, bays, wide_at), _room(h, f, s, bays, wide_at + 1)) <= 1.2:      # both its bays in the open
 			wide_at = (wide_at + 1) % (bays - 1)
+			tries -= 1
+		if tries == 0:
+			wide_at = -1
 	for b in bays:
 		var x := (b + 0.5) * pitch - wide * 0.5
 		var room := _room(h, f, s, bays, b)
@@ -458,16 +460,18 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 			# side walls: a stair window column and a stray one; the rest is wall
 			var stair := int(rnd(i, 32, f, 0) * bays)
 			kind = 1 if room > 1.4 and (b == stair or rnd(i, 33, s * 4 + f, b) < 0.30) else 0
-		if f == 0 and kind == 1 and _taken(h, s, x, 0.40 if win != TWIN else 0.5) or f == 2 and absf(x - tower) < 1.75:
+		if f == 0 and kind == 1 and _taken(h, s, x, 0.40 if win != TWIN else 0.5) or f == 2 and absf(x - tower) < 1.75 \
+				or _signed(i, f, wide, x, WIN[win][0] + 0.25, s, WIN[win][1] - 0.2, WIN[win][2] + 0.7):
 			kind = -1
 		if kind == 0 and decor == NONE and (front or f == 2) and room > 1.5:
 			decor = _pick(r[9], rnd(i, 34, s, b))
 			at = b
 			if (b == blank_col and rnd(i, 35, s, 0) < 0.35) or f == 2 and rnd(i, 35, s, 1) < 0.6:
-				decor = WALLED if mat != TIMBER else NONE
-			if mat == TIMBER and decor in [NICHE, WALLED, TIES]:
+				decor = WALLED
+			if mat in [TIMBER, SHINGLE] and decor in [NICHE, WALLED, TIES]:
 				decor = NONE
-		if kind == 1 and b == wide_at and b + 1 < bays and not (f == 0 and _taken(h, s, x + pitch * 0.5, pitch * 0.5 + 0.4)):
+		if kind == 1 and b == wide_at and b + 1 < bays and not (f == 0 and _taken(h, s, x + pitch * 0.5, pitch * 0.5 + 0.4)) \
+				and not _signed(i, f, wide, x + pitch * 0.5, pitch * 0.5 + 0.7, s, 0.0, FH):
 			row |= 2 << (2 * b) | 3 << (2 * b + 2)
 		elif kind == 1 and not (b == wide_at + 1 and wide_at >= 0 and (row >> (2 * b)) & 3 == 3):
 			row |= 1 << (2 * b)
@@ -476,7 +480,7 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 		band = 0
 	elif not front:
 		band = 1 if band > 0 and rnd(i, 36, 0, 0) < 0.6 else 0
-	elif not main and not top and rnd(i, 37, 0, 0) < 0.3:
+	elif not main and not top and rnd(i, 37, 0, 0) < 0.3 or _signed(i, f, wide, 0.0, wide * 0.5, s, 0.0, 0.35):
 		band = 0
 	var leaves := 0
 	if q.shut and win in [TALL, FRENCH, SEGMENT, LEADED, ROUND] and (front or f == 2) and pitch > 1.5:
@@ -497,7 +501,6 @@ func _relief(i: int, q: Dictionary, f: int, show: bool, s: int, bays: int, wide:
 	var floor_y := FLOOR + s * FH
 	var pitch := wide / bays
 	var wooden := mat == TIMBER or win == LEADED
-	var sign_ := plan.get_pixel(HEAD_COL + f, i)
 	var ivy := plan.get_pixel(IVY_COL + f, i)
 	if s == 0 and mat == TIMBER and houses[i].has("low"):       # the beam the upper floors stand on
 		_slab(0.0, floor_y + 0.02, Vector3(wide + 0.10, 0.30, 0.15), OAK)
@@ -515,10 +518,6 @@ func _relief(i: int, q: Dictionary, f: int, show: bool, s: int, bays: int, wide:
 		var x := (b + (0.5 if kind == 1 else 1.0)) * pitch - wide * 0.5
 		var half: float = w[0] + (0.0 if kind == 1 else pitch * 0.5)
 		var top: int = 3 if w[3] == 5 and kind == 2 else w[3]
-		if sign_.r > 0.0:                              # the mural has the wall to itself
-			var d := Vector2(x + wide * (0.5 - sign_.g), floor_y + 0.5 * (float(w[1]) + float(w[2])) - sign_.b * 25.5) / (sign_.a * 5.1)
-			if d.length() < 1.45:
-				continue
 		if top != 4 and float(w[1]) > 0.3:
 			_slab(x, floor_y + float(w[1]) - 0.07, Vector3(2.0 * half + 0.42, 0.12, 0.19), OAK if wooden else trim)
 		if not show:
@@ -556,6 +555,18 @@ func _shopfront(i: int, h: Dictionary, q: Dictionary, f: int, bays: int, wide: f
 				at = b
 	_texel(i, f * 11, row & 255, (row >> 8) & 63, win, decor | at << 4)
 	_relief(i, q, f, f == 0, -1, bays, wide, mat, win, row, 0, 0, 0)
+
+
+## Whether what stands x from the wall's middle, half as wide to each side and from lo to hi over a storey's floor, would
+## run into the mural of that wall or the scroll under it.
+func _signed(i: int, f: int, wide: float, x: float, half: float, s: int, lo: float, hi: float) -> bool:
+	var m := plan.get_pixel(HEAD_COL + f, i)
+	if m.r == 0.0:
+		return false
+	var r := m.a * 5.1
+	var dx := maxf(absf(x - wide * (m.g - 0.5)) - half, 0.0) / r
+	var up := FLOOR + s * FH - m.b * 25.5
+	return dx < 1.27 and up + hi > -1.60 * r and up + lo < -1.0 * r or Vector2(dx, maxf(maxf(up + lo, -up - hi), 0.0) / r).length() < 1.08
 
 
 ## Whether one of the bake's balcony doors is in this storey.
@@ -625,7 +636,8 @@ func _header(i: int, h: Dictionary, q: Dictionary, f: int, total: int) -> void:
 			open += 1
 	var motif := 0
 	var chance := 0.16 if f == 0 else (0.28 if on_show(h, f) else 0.42)
-	if open >= 3 and f != 0 and int(q.r[0]) != TIMBER and not h.has("low") and rnd(i, 60, f, 0) < chance:
+	if open >= 3 and f != 0 and not h.has("low") and int(q.r[1]) != SHINGLE and (int(q.r[1]) != TIMBER or f % 2 == 1 and not on_show(h, f)) \
+			and rnd(i, 60, f, 0) < chance:
 		motif = 1 + int(rnd(i, 61, f, 0) * 5.99)
 	var low := 0
 	while low < storeys and open_at(free, low, 0) <= 3.0:

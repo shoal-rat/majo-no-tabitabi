@@ -97,10 +97,11 @@ a front of its own, chosen by its number and stable from run to run: twelve reci
 painted, slate, lodge, three timber frames, and cottage and mews for the smaller towns) of a lower and an upper wall,
 windows floor by floor (ten kinds, a loggia and an arcade), shutters, bands, a blind bay with a niche, a sundial, wall
 ties or a walled-up window, murals and climbing plants on the free sides; a side wall over an open place is dressed like
-a front (`on_show`). Pigments come in four families that drift through the quarters, and neighbours differ. A front is
-one instanced quad per free wall; `render/facade.gdshader` finds reveal, pane and room along the view ray and lets
-hoods, sills and shutters throw their shadow along the sun. The upper storeys of the two inns, which are rooms of
-`parts.json`, take the same way.
+a front (`on_show`). A mural stands on a plain wall, never on shingles or between posts, and has it to itself: no window,
+band or blind bay runs into the picture or its scroll (`_signed`). Pigments come in four families that drift through the
+quarters, and neighbours differ. A front is one instanced quad per free wall; `render/facade.gdshader` finds reveal, pane
+and room along the view ray and lets hoods, sills and shutters throw their shadow along the sun. The upper storeys of the
+two inns, which are rooms of `parts.json`, take the same way.
 
 - `data/city_houses.json` (`tools/world/city_houses.py`): the houses read back from the bake, with the open space in
   front of each storey so that nobody has a window onto a neighbour's wall, and no wide one half behind it.
@@ -130,7 +131,14 @@ hoods, sills and shutters throw their shadow along the sun. The upper storeys of
   roofline, lived-in things, window trim, fine parts (leaves, slats, handles) and a shadow mesh with a tenth of the
   triangles. Each layer has its own range by tier (`REACH`); low keeps the roofline only. Crates, casks, tubs, wood
   piles, benches, buttresses, chimneys, dormers, lofts, turrets and stair towers are solid and not climbable.
+- The bake's houses have no backs to their walls, so a camera inside one looks out through them. Sills, bands, hoods and
+  buttresses follow suit (`house_kit.gd` `OUTER`): their hidden side is not drawn.
 - `street.gd`, `shopfront.gd`, `window_trim.gd` and `place_detail.gd` keep the street floor: shops, doors, lamps, carts.
+- **Streaming**: a chunk of houses is fitted out one thing a frame, in the order one notices them. `window_trim.gd` keeps
+  the queue (`prepare`): fronts, far body, rooms behind the panes, shop windows, doors, joinery, book carts, gardens, the
+  street. The fronts of a City chunk are laid house by house for 2.5 ms a frame (`facades.gd` `SPELL`), the modelled parts
+  are joined on a worker thread. Behind a curtain (`prepare(true)`) everything is done at once; `pending()` counts what is
+  still to come.
 
 **A town from further off** (`far_town.gd`, `data/far_town.*`, `tools/world/far_town.py`): a tile or a baluster draws its
 own shadow only within 30 m of the camera at high (14, 20, 48 on low, med, ultra). Beyond that a sub-mesh of the bake

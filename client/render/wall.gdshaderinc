@@ -60,8 +60,12 @@ vec3 mv_brick(vec2 p, vec3 body, float fw) {
 	float near_k = 1.0 - smoothstep(0.02, 0.07, fw);
 	vec3 c = body * (1.0 + near_k * (0.42 * (b.z - 0.5) + 0.16 * b.y));
 	c = mix(c, body * vec3(0.52, 0.50, 0.62), near_k * step(0.90, b.z));
+	c *= 1.0 + 0.30 * (mv_hash2(floor(p / vec2(0.81, 0.264) + vec2(0.5 * floor(p.y / 0.264), 0.0))) - 0.5) * (1.0 - near_k) * (1.0 - smoothstep(0.07, 0.20, fw));      // from across the street: courses by the batch
 	return mix(mix(body, vec3(0.62, 0.56, 0.48), 0.55), c, b.x);
 }
+
+// Where moss may start: the hue strokes too far away to show their edges, eaten into by the field of chips.
+float mv_damp(vec2 uv, float chips) { return textureLod(wall_tex, uv, 4.3).g + 0.42 * (chips - 0.52); }
 
 // Mud thrown up by the rain and the green damp that follows it, at the foot of any wall. n = four brush values.
 vec3 mv_splash(vec3 c, float above, vec4 n) {
@@ -88,7 +92,7 @@ vec3 mv_ashlar(vec3 c, vec2 p, float above, vec4 br, float fw) {
 	float tall = smoothstep(2.5, 11.0, above);
 	s *= mix(vec3(0.86, 0.92, 1.06), vec3(1.17, 1.05, 0.86), smoothstep(0.30, 0.70, wash.g + 0.10 * tall)) * (1.0 + 0.34 * (wash.r - 0.5));
 	s *= mix(vec3(0.60, 0.59, 0.60), vec3(1.0), b.x) * mix(0.86, 1.14, tall) * (1.0 - 0.26 * run.b * tall);
-	return mv_splash(s * (1.0 - 0.20 * br.b), above, br);
+	return mv_splash(s * (1.0 - 0.20 * br.b), above, vec4(br.r, mv_damp(p / 5.3 + 0.41, chip.a), br.ba));
 }
 
 // What an eave, a balcony or an awning takes of the sky, by metres under it (big: none). Just over a slab the wall stands
@@ -122,27 +126,30 @@ vec3 mv_plaster(vec3 c, vec2 p, float above, float below, float tall, float wear
 	// rain runs down from the eave and dries out; splash and green damp at the foot
 	float run = b9.b * (0.30 + 0.70 * exp(-max(below, 0.0) / 1.7));
 	c *= 1.0 - vec3(0.16, 0.18, 0.20) * run;
-	c = mv_splash(c, above, vec4(b9.r, b3.g, b9.ba));
+	c = mv_splash(c, above, vec4(b9.r, mv_damp(p.yx * vec2(0.31, 0.33) + 0.57, b3.a), b9.ba));
 	// within a few steps: the trowel's slanting strokes and, where the wall settled, hairline cracks
 	float hand = 1.0 - smoothstep(0.004, 0.013, fw);
 	if (hand > 0.0) {
 		c *= 1.0 + hand * 0.20 * (texture(wall_tex, vec2(p.x * 0.55 + p.y * 0.50, p.y * 1.25 - p.x * 0.60)).r - 0.5);
-		float split = texture(wall_tex, p.yx / 4.7 + 0.41).a - 0.55, thin = 1.0 - smoothstep(0.0022, 0.0060, fw);
+		// (read from a coarse level: a fine one closes them into little rings)
+		float split = textureLod(wall_tex, p.yx / 14.0 + 0.41, 2.6).a - 0.55, thin = 1.0 - smoothstep(0.0022, 0.0060, fw);
 		c *= 1.0 - 0.30 * thin * smoothstep(1.3, 0.3, abs(split) / max(fwidth(split), 1e-4)) * smoothstep(0.62, 0.70, b3.r + 0.12 * wear);
 	}
 	// plaster off: in a few places, more at the foot and the corners. The finish breaks back further than the sandy coat
 	// under it, and the masonry lies a hand deeper: shadow under each upper edge, light on the lower lip
 	float share = wear * (0.13 * smoothstep(0.60, 0.86, texture(wall_tex, p / 23.0 + 0.7).g) + 0.16 * exp(-max(above, 0.0) / 0.5));
-	float t = 1.0 - share, soft = 0.006 + fw * 0.30;
+	float t = 1.0 - share + 0.06 * (1.0 - smoothstep(0.004, 0.030, share)), soft = 0.006 + fw * 0.30;      // a spot grows from nothing, it is not cut off where the wear ends
 	bare = 0.0;
 	if (share > 0.004 && b9.a > t - 0.16) {
-		// where it breaks the edge is ragged, and small pieces hold on longer than their neighbours
+		// where it breaks the edge is ragged, and small pieces hold on longer than their neighbours; none comes off alone
 		vec2 off = p + vec2(0.012, 0.036);
-		float up = texture(wall_tex, off / 9.0 + 0.13).a + 0.085 * (texture(wall_tex, off / 1.63 + 0.29).a - 0.55);
-		b9.a += 0.085 * (texture(wall_tex, p / 1.63 + 0.29).a - 0.55);
-		float rim = t - 0.010 - 0.030 * smoothstep(0.35, 0.75, b3.g);
+		float rim = t - 0.010 - 0.030 * smoothstep(0.35, 0.75, b3.g), up = texture(wall_tex, off / 9.0 + 0.13).a;
+		vec2 rag = 0.085 * (vec2(texture(wall_tex, p / 1.63 + 0.29).a, texture(wall_tex, off / 1.63 + 0.29).a) - 0.55);
+		rag = min(rag, max(rag, vec2(0.0)) * smoothstep(vec2(rim), vec2(rim + 0.05), vec2(b9.a, up)));
+		b9.a += rag.x;
+		up += rag.y;
 		float coat = smoothstep(rim, rim + soft, b9.a), lip = coat - smoothstep(rim, rim + soft, up);
-		vec3 sand = mix(c, vec3(0.640, 0.500, 0.330) * clamp(mv_lum(c) * 2.2, 0.62, 1.12), 0.72) * (1.0 + 0.18 * small_);
+		vec3 sand = mix(c, vec3(0.600, 0.465, 0.315) * clamp(mv_lum(c) * 1.95, 0.55, 1.0), 0.74) * (1.0 + 0.18 * small_);
 		bare = smoothstep(t, t + soft, b9.a);
 		float over = smoothstep(t, t + soft, up);
 		c = mix(c, sand, coat) * (1.0 - 0.34 * max(lip, 0.0) + 0.16 * max(-lip, 0.0));
@@ -165,7 +172,7 @@ vec3 mv_boards(vec3 c, vec2 p, float above, float below, float fw) {
 	c *= mix(vec3(0.92, 0.96, 1.08), vec3(1.14, 1.0, 0.80), clamp(0.55 + 1.4 * (b.g - 0.5) + 0.6 * r2 * near_k, 0.0, 1.0));
 	float rain = smoothstep(0.4, 2.8, below) * smoothstep(0.2, 1.5, above);
 	c = mix(c, l * vec3(1.85, 1.72, 1.56) * (1.0 + 0.5 * grain * near_k), rain * clamp(0.34 + 1.1 * (b.g - 0.5) + 0.5 * r2 * near_k, 0.0, 0.72));
-	return mv_splash(c * (1.0 - 0.18 * b.b), above, vec4(b.r, b.g, b.b, b.a));
+	return mv_splash(c * (1.0 - 0.18 * b.b), above, vec4(b.r, mv_damp(p / 7.9 + 0.23, b.a), b.ba));
 }
 
 // Street paving in uneven slabs: pale and polished where people walk, dark, damp and mossy along the houses.
