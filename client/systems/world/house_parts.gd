@@ -17,10 +17,11 @@ enum {ROOF, LIFE, TRIM, FINE, SHADE}
 ## Piece in the data -> [layer, variants, step the measure is rounded to]
 const PIECES := {
 	"stack": [ROOF, 3, 0.35], "dormer": [ROOF, 12, 0.1], "finial": [ROOF, 6, 0.0], "vane": [ROOF, 4, 0.0], "mast": [ROOF, 4, 0.0],
-	"arbour": [ROOF, 3, 0.0], "loft": [ROOF, 4, 0.0], "scope": [ROOF, 1, 0.0], "turret": [ROOF, 4, 0.0], "pipe": [ROOF, 3, 0.05],
+	"arbour": [ROOF, 3, 0.0], "loft": [ROOF, 4, 0.0], "scope": [ROOF, 1, 0.0], "turret": [ROOF, 4, 0.0], "stair": [ROOF, 8, 0.25], "pipe": [ROOF, 3, 0.05],
 	"bal_garden": [LIFE, 5, 0.0], "bal_linen": [LIFE, 3, 0.0], "bal_parlour": [LIFE, 3, 0.0], "bal_herbs": [LIFE, 3, 0.0],
 	"bal_witch": [LIFE, 3, 0.0], "awning": [LIFE, 4, 0.0], "wash": [LIFE, 3, 0.5], "flags": [LIFE, 3, 0.5], "sign": [LIFE, 16, 0.0], "board": [LIFE, 16, 0.0],
 	"crates": [LIFE, 6, 0.0], "barrels": [LIFE, 4, 0.0], "tubs": [LIFE, 5, 0.0], "posters": [LIFE, 9, 0.0],
+	"buttress": [LIFE, 3, 0.0],
 	"logs": [LIFE, 4, 0.0], "bench": [LIFE, 6, 0.0], "bed": [LIFE, 5, 0.0], "creeper": [LIFE, 4, 0.5], "footing": [LIFE, 3, 0.25], "torch": [LIFE, 1, 0.0],
 	"pennon": [ROOF, 2, 0.5], "crown_gate": [ROOF, 2, 0.0], "front": [ROOF, 2, 0.0], "inn": [ROOF, 2, 0.0], "cradle": [LIFE, 1, 0.0], "border": [LIFE, 2, 0.0]}
 ## What stops her, in the street and on the roofs: size and middle; the height of a chimney grows with its measure.
@@ -28,13 +29,16 @@ const SOLID := {"crates": [Vector3(1.30, 0.86, 0.56), Vector3(0.02, 0.43, 0.36)]
 	"tubs": [Vector3(1.24, 0.60, 0.56), Vector3(-0.02, 0.30, 0.34)], "logs": [Vector3(1.94, 1.50, 0.62), Vector3(0, 0.75, 0.31)],
 	"bench": [Vector3(1.55, 0.46, 0.38), Vector3(0, 0.23, 0.36)], "stack": [Vector3(0.96, 1.9, 0.64), Vector3(0, 0.5, 0)],
 	"dormer": [Vector3(1.40, 1.9, 0.9), Vector3(0, 0.55, -0.16)], "loft": [Vector3(1.60, 2.3, 1.60), Vector3(0, 1.15, 0)],
-	"turret": [Vector3(1.75, 4.4, 1.75), Vector3(0, 1.0, 0.18)]}
+	"turret": [Vector3(1.75, 4.4, 1.75), Vector3(0, 1.0, 0.18)], "buttress": [Vector3(0.70, 3.4, 0.52), Vector3(0, 1.7, 0.26)]}
+const TOWER := 1.22                  # radius of a stair tower: a round pillar, 3 m higher than its measure
 ## Balcony sets that fill the floor: nobody else stands or lands there.
 const FULL := ["bal_linen", "bal_parlour", "bal_herbs", "bal_witch"]
 ## Metres at which each layer goes, by tier. 0: not built.
 const REACH := {"low": [230.0, 0.0, 0.0, 0.0, 0.0], "med": [330.0, 80.0, 40.0, 22.0, 80.0], "high": [470.0, 100.0, 58.0, 32.0, 130.0],
 	"ultra": [620.0, 150.0, 80.0, 46.0, 180.0]}
 
+var towers: Dictionary = {}         # house of data/city_houses.json -> where a stair tower stands along its back
+var piers: Dictionary = {}          # house -> its faces with a buttress at either end
 var _rows: Dictionary = {}
 var _hash: Dictionary = {}
 var _cache: Dictionary = {}         # piece, variant, measure -> arrays; the worker's own
@@ -103,6 +107,8 @@ func _init() -> void:
 		if doc is Dictionary:
 			_rows.merge(doc.parts)
 			_hash.merge(doc.chunks)
+			towers.merge(doc.get("towers", {}))
+			piers.merge(doc.get("piers", {}))
 
 
 ## Hang what belongs to a chunk under its node. fittings: rows of TRIM_ROW numbers from facades.gd.
@@ -263,7 +269,7 @@ static func _open_box(kit: Kit) -> Array:
 
 func _solids(local: Node3D, rows: Dictionary, origin: Vector3) -> void:
 	var body: StaticBody3D = null
-	for piece: String in SOLID:
+	for piece: String in SOLID.keys() + ["stair"]:
 		if _reach[PIECES[piece][0]] == 0.0:
 			continue
 		var v = rows.get(piece, [])
@@ -274,11 +280,19 @@ func _solids(local: Node3D, rows: Dictionary, origin: Vector3) -> void:
 				body.collision_mask = 0
 				body.set_meta("climb", false)
 				local.add_child(body)
-			var shape := BoxShape3D.new()
-			var lift := Vector3.UP * (float(v[k + 4]) if piece == "stack" else 0.0)
-			shape.size = SOLID[piece][0] + lift
+			var shape: Shape3D
+			var middle := Vector3(0, float(v[k + 4]) * 0.5 + 1.5, 0.2)
+			if piece == "stair":
+				shape = CylinderShape3D.new()
+				shape.radius = TOWER
+				shape.height = middle.y * 2.0
+			else:
+				var lift := Vector3.UP * (float(v[k + 4]) if piece == "stack" else 0.0)
+				shape = BoxShape3D.new()
+				shape.size = SOLID[piece][0] + lift
+				middle = SOLID[piece][1] + lift * 0.5
 			var owner := body.create_shape_owner(body)
-			body.shape_owner_set_transform(owner, Transform3D(Basis(Vector3.UP, v[k + 3]), Vector3(v[k], v[k + 1], v[k + 2]) - origin).translated_local(SOLID[piece][1] + lift * 0.5))
+			body.shape_owner_set_transform(owner, Transform3D(Basis(Vector3.UP, v[k + 3]), Vector3(v[k], v[k + 1], v[k + 2]) - origin).translated_local(middle))
 			body.shape_owner_add_shape(owner, shape)
 
 

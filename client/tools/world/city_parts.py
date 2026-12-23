@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Where the City of Magic's fittings go: balcony sets, washing lines, chimneys, dormers, vanes, roof gardens, corner
-turrets, drainpipes, signs and what is left standing by a street wall, each tested by rays and boxes against the baked
-town so that nothing floats or cuts through anything. Writes data/city_parts.json for systems/world/house_parts.gd;
-systems/world/house_kit.gd holds the shapes.
+"""Where the City of Magic's fittings go: balcony sets, washing lines, chimneys, dormers, vanes, roof gardens, turrets,
+stair towers, drainpipes, signs, buttresses and what is left standing by a street wall, each tested by rays and boxes
+against the baked town so that nothing floats or cuts through anything. Writes data/city_parts.json for
+systems/world/house_parts.gd; systems/world/house_kit.gd holds the shapes.
 
   uv run --with numpy --with pillow python tools/world/city_parts.py        (after city_houses.py and wall_frames.py)
 
 parts: chunk key -> piece -> flat rows of seven: x, y, z (world metres), yaw, its measure (a chimney's lift to the ridge,
-a dormer's slope, a pipe's height, a line's length, in metres), the roof's pigment 0xRRGGBB, seed 0 .. 255."""
+a dormer's slope, a pipe's height, a line's length, a stair tower's height to the eave, in metres), the roof's pigment
+0xRRGGBB, seed 0 .. 255. towers: house -> where along its back wall (x, metres, as seen from there) a stair tower stands,
+piers: house -> its faces with a buttress at either end: facades.gd paints no window behind them."""
 import collections
 import json
 import math
@@ -60,6 +62,8 @@ class Town:
         self.out = {k: collections.defaultdict(list) for k in sorted(keys)}
         self.taken = []                         # what is placed already: middle, reach
         self.signed = set()                     # houses with a board of the bake's
+        self.towers = {}                        # house -> where its stair tower stands along the back wall
+        self.piers = {}                         # house -> its faces with buttresses
 
     def put(self, i, kind, p, yaw, measure=0.0, reach=0.0, pigment=0, seed=None):
         if reach:
@@ -71,6 +75,12 @@ class Town:
 
     def clear(self, p, reach):
         return all(math.dist(p, t[:3]) > reach + t[3] for t in self.taken) and all(math.dist(p, k) > reach + 2.0 for k in self.keep)
+
+    def free(self, i, f, x=0.0, s=0):
+        """Open metres (0 .. 12) before storey s of face f of house i, x of its width to the right of the middle: 0 is a
+        party wall, which rays from the next house's hollow inside would take for a wall on the street."""
+        row = self.houses[i]["free"][f]
+        return "0123456789abcdefghijklmno".index(row[3 * min(s, len(row) // 3 - 1) + min(2, max(0, round(x * 2.8) + 1))]) * 0.5
 
     def staged(self, p, *zones):
         """In a place that belongs to the story: the roof she falls on, the way she flies there."""
@@ -298,6 +308,64 @@ def walls(t):
                     break
 
 
+def stairs(t):
+    """Round stair towers against the backs of tall houses, from the paving to a lantern room over the eaves: where the wall
+    is free from top to bottom, the lane before it stays wide and no broom road runs."""
+    life = json.loads((DATA / "gen/city-life.json").read_text())["CITY_LIFE"]
+    ways = [(np.array(s, float), 2.6) for s in life["streets"]] + [(np.array(s["pts"], float), s["width"] / 2 + 1.5) for s in life["skyLanes"]]
+    trim = json.loads((DATA / "window_trim.json").read_text())
+    busy = [(r["centre"][0] + d[0], r["centre"][1] + d[2]) for key, r in t.rows.items()
+            for kind in ("doors", "shop_fronts", "book_carts") for d in trim.get(key, {}).get(kind, [])]
+    for i, h in enumerate(t.houses):
+        b, floors = h["b"] or h["a"], h["a"][2] + (h["b"][2] if h["b"] else 0)
+        if floors < 3 or h["roof"][0] == "flat" or rnd(i, 70) < 0.25:
+            continue
+        o, eave, yaw = Spot(h), FLOOR + floors * FH, h["yaw"] + math.pi
+        n, r = np.array([math.sin(yaw), 0, math.cos(yaw)]), np.array([math.cos(yaw), 0, -math.sin(yaw)])
+        best = (0.0,)
+        for k in range(-2, 3):
+            off = k * (b[0] / 2 - 1.3) / 2
+            q = o.at(0, 0, 0) + r * off + n * (b[1] / 2 - (h["j"] if h["b"] else 0.0) + 2.4)
+            q[1] = STREET
+            if min(t.free(i, 2, off / b[0], s) for s in range(floors + 1)) < 3.0:
+                continue
+            if any(gap(s, q[::2] - n[::2] * 2.2) < w for s, w in ways) or t.hits.ray(q - n * 1.0 + (0, 1.4, 0), n, 9.0)[0] < 3.4:
+                continue
+            hit = [t.hits.ray(q + r * x + (0, y, 0), -n, 3.6) for x in (-0.95, 0, 0.95) for y in np.arange(0.6, eave - 0.7, 1.45)]
+            m = min(v[0] for v in hit)
+            if any(v[1] < 0 for v in hit) or max(v[0] for v in hit) - m > 0.80 or m < 1.9:
+                continue
+            p = q - n * m
+            c = p + n * 0.2
+            over = t.hits.mat[t.hits.box(p + n * 0.85 + (0, eave + 3.6, 0), (2.9, 5.6, 1.3), yaw)]
+            if not np.isin(over, list(t.roof)).all() or not t.empty(p + n * 0.74 + (0, eave / 2 - 0.2, 0), (2.3, eave - 1.2, 1.24), yaw):
+                continue
+            down = [t.hits.ray(p + r * x + n * z + (0, 1.0, 0), (0, -1, 0), 1.6) for x in (-1.0, 0, 1.0) for z in (0.1, 1.3)]
+            low, high = min(v[0] for v in down), max(v[0] for v in down)
+            if any(v[2] < 0.99 for v in down) or high - low > 0.06:
+                continue
+            lane, air = (min(t.hits.ray(p + r * x + n * 1.36 + (0, y, 0), n, 9.0)[0] for x in (-1.1, 0, 1.1) for y in ys)
+                         for ys in ((0.4, 1.4, 2.4), np.arange(4.0, eave + 5.0, 1.6)))
+            tall = [c + (0, y, 0) for y in np.arange(1.0, eave + 6.0, 1.5)]
+            if lane < 3.4 or air < 1.6 or any(math.hypot(d[0] - c[0], d[1] - c[2]) < 2.4 for d in busy) or not all(t.clear(v, 1.4) for v in tall) \
+                    or any(t.staged(v, "roof", "crash1", "inn", "shop") for v in tall):
+                continue
+            best = max(best, (lane + 0.6 * air + 2.0 * rnd(i, k, 71), off, p + (0, 1.0 - high, 0)), key=lambda s: s[0])
+        if len(best) > 1:
+            _, off, p = best
+            t.towers[i] = round(float(off), 2)
+            t.put(i, "stair", p, yaw, eave - 0.04, pigment=t.pigment(o.at(-off, eave + 3.0, -b[1] / 2 + (h["j"] if h["b"] else 0.0) + 0.9)))
+            t.taken += [(*(p + n * 0.2 + (0, y, 0)), 1.4) for y in np.arange(0.0, eave + 6.0, 1.5)]
+
+
+def gap(line, p):
+    """Metres from a point to a line of points."""
+    a, b = line[:-1], line[1:]
+    d = b - a
+    s = np.clip(((p - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
+    return np.linalg.norm(a + d * s[:, None] - p, axis=1).min()
+
+
 def street(t):
     """Crates, barrels, tubs of flowers and posters along the walls: on level ground, with a lane left free before them,
     beside and not before doors, windows of shops and carts."""
@@ -312,7 +380,7 @@ def street(t):
         for p in fit.get("panes", []):           # street.gd hangs its flower troughs there
             x, z = np.float32(p[0]), np.float32(p[2])
             if 1.42 < p[1] - STREET < 2.5 and 0.31 <= math.sin(float(x) * 8.1 + float(z) * 5.2) * 417.0 % 1.0 < 0.54:
-                busy.append((cx + p[0], cz + p[2], 0.8))
+                busy.append((cx + p[0], cz + p[2], 1.15))
     for i, h in enumerate(t.houses):
         o = Spot(h)
         a = h["a"]
@@ -327,13 +395,16 @@ def street(t):
                 w = 1.9 if paper else 1.34
                 if wide < w + 0.6:
                     continue
-                q = o.at(0, 0, 0) + r * (rnd(i, f, k, 52) - 0.5) * (wide - w - 0.3) + n * (half + 1.6)
+                x = (rnd(i, f, k, 52) - 0.5) * (wide - w - 0.3)
+                if t.free(i, f, x / wide) < 2.0:
+                    continue
+                q = o.at(0, 0, 0) + r * x + n * (half + 1.6)
                 q[1] = STREET
-                hit = [t.hits.ray(q + r * x + (0, y, 0), -n, 2.4) for x in (-w / 2, 0, w / 2) for y in ((0.45, 1.2, 2.3) if paper else (0.12, 0.5, 1.0))]
+                hit = [t.hits.ray(q + r * x + (0, y, 0), -n, 2.4) for x in (-w / 2, 0, w / 2) for y in ((0.75, 1.4, 2.4) if paper else (0.12, 0.5, 1.0))]
                 m = min(v[0] for v in hit)
                 if any(v[1] < 0 or v[2] < 0.995 for v in hit) or max(v[0] for v in hit) - m > (0.02 if paper else 0.16):
                     continue
-                p = q + n * (0.012 - m)
+                p = q + n * ((0.012 if f == 0 or not paper else 0.034) - m)      # facades.gd paints the sides 2.5 cm proud
                 near = [b for b in busy if math.hypot(b[0] - p[0], b[1] - p[2]) < b[2] + w / 2]
                 if near or not t.clear(p, 1.3 if paper else 1.6) or t.staged(p, "inn"):
                     continue
@@ -349,6 +420,40 @@ def street(t):
                 lane = min(t.hits.ray(p + r * x + n * 0.75 + (0, y, 0), n, 4.0)[0] for x in (-0.6, 0.6) for y in (0.4, 1.4))
                 if lane > 2.6 and t.empty(p + n * 0.38 + (0, 0.62, 0), (1.34, 1.10, 0.66), yaw):
                     t.put(i, ("crates", "barrels", "tubs", "tubs")[int(rnd(i, f, k, 53) * 3.99)], p, yaw, reach=1.2)
+
+
+def piers(t):
+    """Buttresses at both ends of a side or a back that looks into a lane: stepped shoulders in the row of plain walls."""
+    doors = [(r["centre"][0] + d[0], r["centre"][1] + d[2]) for key, r in t.rows.items()
+             for d in json.loads((DATA / "window_trim.json").read_text()).get(key, {}).get("doors", [])]
+    for i, h in enumerate(t.houses):
+        o, a = Spot(h), h["a"]
+        for f in (1, 2, 3):
+            half, wide = (a[1] / 2, a[0]) if f == 2 else (a[0] / 2, a[1])
+            lanes = [t.free(i, f, x) for x in (-0.36, 0.0, 0.36)]
+            if h["c"].startswith("shell") or wide < 6.0 or min(lanes) < 3.0 or max(lanes) > 8.0 or rnd(i, f, 61) > 0.62:
+                continue
+            yaw = o.yaw + f * math.pi / 2
+            n, r = np.array([math.sin(yaw), 0, math.cos(yaw)]), np.array([math.cos(yaw), 0, -math.sin(yaw)])
+            spots = []
+            for side in (-1, 1):
+                q = o.at(0, 0, 0) + r * side * (wide / 2 - 0.46) + n * (half + 1.6)
+                q[1] = STREET
+                hit = [t.hits.ray(q + r * x + (0, y, 0), -n, 2.4) for x in (-0.36, 0, 0.36) for y in (0.9, 2.0, 3.3)]
+                m = max(v[0] for v in hit)
+                if any(v[1] < 0 or v[2] < 0.995 for v in hit) or m - min(v[0] for v in hit) > 0.03:
+                    continue
+                p = q - n * m
+                floor, _, up = t.hits.ray(p + n * 0.45 + (0, 1.0, 0), (0, -1, 0), 1.6)
+                p[1] += 1.0 - floor
+                lane = min(t.hits.ray(p + r * x + n * 0.75 + (0, y, 0), n, 4.0)[0] for x in (-0.4, 0.4) for y in (0.4, 1.4))
+                if up > 0.99 and lane > 2.5 and t.empty(p + n * 0.45 + (0, 1.95, 0), (0.88, 3.4, 0.56), yaw) and t.clear(p + (0, 0.6, 0), 0.75) \
+                        and not t.staged(p, "inn") and all(math.hypot(d[0] - p[0], d[1] - p[2]) > 1.4 for d in doors):
+                    spots.append(p)
+            if len(spots) == 2:
+                t.piers.setdefault(i, []).append(f)
+                for p in spots:
+                    t.put(i, "buttress", p, yaw, reach=0.55, seed=int(rnd(i, 63) * 2.99))
 
 
 def boards(t):
@@ -409,11 +514,13 @@ def inn(t, first, x, y, z, soil=None):
 def main():
     t = Town()
     boards(t)
+    stairs(t)
     roofs(t)
     walls(t)
     balconies(t)
     lines(t)
     street(t)
+    piers(t)
     orbs(t)
     inn(t, 11, -2119.0, STREET, -515.0)
     count = collections.Counter()
@@ -422,7 +529,7 @@ def main():
         for kind, v in kinds.items():
             count[kind] += len(v) // 7
         text.append('"%s": {%s}' % (key, ", ".join('"%s": %s' % (k, json.dumps([int(x) if float(x).is_integer() else x for x in v], separators=(",", ":"))) for k, v in sorted(kinds.items()))))
-    doc = '{"note": "written by tools/world/city_parts.py",\n"chunks": %s,\n"parts": {\n%s\n}}\n' % (
+    doc = '{"note": "written by tools/world/city_parts.py",\n"towers": %s,\n"piers": %s,\n"chunks": %s,\n"parts": {\n%s\n}}\n' % (json.dumps(t.towers), json.dumps(t.piers),
         json.dumps({k: r["hash"] for k, r in t.rows.items()} | {r["id"]: r["tris"] for r in glb.shells() if r["id"] in t.out}), ",\n".join(text))
     (DATA / "city_parts.json").write_text(doc)
     if "--spots" in sys.argv:                    # where to look: piece, place, the way it faces

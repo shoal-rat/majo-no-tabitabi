@@ -8,9 +8,14 @@ const BLOOM := 19
 const TILES := 21          # roof tiles in the pigment given, v = the eave's height
 const BRICKS := 23
 const ASHLAR := 13
+const LIMED := 20          # a plastered wall, v = the eave over it
 const HEWN := 28           # dressed stone and joinery under a brush
 const PRINT := 29          # a cell of render/tex/signs.png: colour = (u, v, cell / 64)
 const SHADE := 0.02          # square metres: smaller triangles throw no shadow
+const SHADE_OF := {"posters": INF, "stair": 0.1}      # flat ones none at all, a tower only its large faces
+## Pieces whose back is a wall. What lies in it is dropped.
+const WALLED := ["stair", "buttress", "awning", "sign", "board", "box", "footing", "front", "inn", "logs", "bench",
+	"crates", "barrels", "tubs", "posters"]
 const TERRA := Color("c9683f")
 const LEAD := Color("5f7470")
 const STRAW := Color("cf9a45")
@@ -65,11 +70,13 @@ func make(piece: String, v: int, m := 0.0) -> Array:
 		"loft": _loft(v)
 		"scope": _scope()
 		"turret": _turret(v)
+		"stair": _stair(v, m)
 		"pipe": _pipe(v, m)
 		"crates": _crates(v)
 		"barrels": _barrels(v)
 		"tubs": _tubs(v)
 		"posters": _posters(v)
+		"buttress": _buttress(v)
 		"logs": _logs(v)
 		"bench": _bench(v)
 		"bed": _bed(v)
@@ -82,7 +89,7 @@ func make(piece: String, v: int, m := 0.0) -> Array:
 		"inn": _inn(v)
 		"cradle": _cradle()
 		"border": _border(v)
-	return take()
+	return take(piece in WALLED, m + 0.35 if piece == "stair" else INF, SHADE_OF.get(piece, SHADE))
 
 
 func point(p: Vector3, n: Vector3, color: Color, kind: int, v: float) -> void:
@@ -97,8 +104,18 @@ func point(p: Vector3, n: Vector3, color: Color, kind: int, v: float) -> void:
 
 ## All since the last take in three parts: what is seen across a square, what only from near by, and what throws a shadow
 ## worth drawing (the large triangles of the first). Each: points, normals, colours, finishes, triangles, which points are
-## roof tiles, which are panes. After them the lanterns and how large each is.
-func take() -> Array:
+## roof tiles, which are panes. After them the lanterns and how large each is. walled: leave out what lies in the wall
+## behind, which ends high metres up. least: square metres of the smallest triangle that throws a shadow.
+func take(walled := false, high := INF, least := SHADE) -> Array:
+	if walled:
+		var seen := PackedInt32Array()
+		for t in range(0, _tri.size(), 3):
+			var a := _p[_tri[t]]
+			var b := _p[_tri[t + 1]]
+			var c := _p[_tri[t + 2]]
+			if maxf(a.z, maxf(b.z, c.z)) > 0.004 or maxf(a.y, maxf(b.y, c.y)) > high:
+				seen.append_array([_tri[t], _tri[t + 1], _tri[t + 2]])
+		_tri = seen
 	var out := []
 	for part in 3:
 		var a := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array(),
@@ -110,7 +127,7 @@ func take() -> Array:
 			var i := _tri[t]
 			if (_colors[i].a < 0.5) != (part == 1):
 				continue
-			if part == 2 and (_p[_tri[t + 1]] - _p[i]).cross(_p[_tri[t + 2]] - _p[i]).length() < SHADE * 2.0:
+			if part == 2 and (_p[_tri[t + 1]] - _p[i]).cross(_p[_tri[t + 2]] - _p[i]).length() < least * 2.0:
 				continue
 			for k in 3:
 				i = _tri[t + k]
@@ -165,6 +182,16 @@ func prism(p: Vector3, pairs: Array, col: Color, kind := HEWN, v := 0.0) -> void
 			var b := radial((i + 0.5) * PI * 0.25)
 			face(p + a * pairs[j - 2] + U * pairs[j - 1], p + b * pairs[j - 2] + U * pairs[j - 1],
 				p + b * pairs[j] + U * pairs[j + 1], p + a * pairs[j] + U * pairs[j + 1], col, kind, v, v)
+
+
+## A stave or a frame stone let into its neighbours: only its front (+Z) and its two long sides.
+func stave(p: Vector3, size: Vector3, col: Color, b := Basis.IDENTITY, kind := HEWN) -> void:
+	var x := b.x * size.x * 0.5
+	var y := b.y * size.y * 0.5
+	var z := b.z * size.z * 0.5
+	face(p - x - y + z, p + x - y + z, p + x + y + z, p - x + y + z, col, kind)
+	face(p + x - y + z, p + x - y - z, p + x + y - z, p + x + y + z, col, kind)
+	face(p - x - y - z, p - x - y + z, p - x + y + z, p - x + y - z, col, kind)
 
 
 ## A flat plate from an outline of x, y pairs, standing in the plane of frame's x and y.
@@ -671,10 +698,12 @@ func _pipe(v: int, high: float) -> void:
 	turned(U * (high - 0.34), [0.050, 0.0, 0.070, 0.10, 0.155, 0.13, 0.165, 0.31, 0.13, 0.32, 0.04, 0.25], metal.lightened(0.12), 6, HEWN)
 	beam(U * 0.02, Vector3(0, -0.17, -0.12), 0.088, metal, HEWN)
 	var y := 0.75
+	_fine = true
 	while y < high - 0.7:
 		turned(U * y, [0.050, 0.0, 0.066, 0.015, 0.066, 0.075, 0.050, 0.09], metal.lightened(0.20), 6, HEWN)
 		block(Vector3(0, y + 0.045, -0.09), Vector3(0.05, 0.05, 0.16), metal.darkened(0.35), Basis.IDENTITY, HEWN)
 		y += 1.575
+	_fine = false
 
 
 # ---- on the roofs: the origin lies on the tiles
@@ -903,6 +932,74 @@ func _turret(v: int) -> void:
 			plate(star, Transform3D(b, q), GILT, BRASS)
 	turned(c + U * 5.70, [0.05, 0.0, 0.10, 0.10, 0.03, 0.22, 0.016, 0.75], GILT, 6, BRASS)
 	bead(c + U * 6.48, 0.06, 0.09, GILT, BRASS)
+
+
+## A stair tower against the back of a tall house, m metres from the paving to the house's eave: a stone foot, a limewashed
+## shaft whose slits and string course climb with the steps inside, a lantern room, a steep roof.
+func _stair(v: int, m: float) -> void:
+	var c := F * 0.20
+	var lime: Color = WASHES[v % 4]
+	var stone := STONE.darkened(0.04 * (v % 3))
+	var top := m + 0.30
+	prism(c, [1.26, -0.10, 1.26, 0.70, 1.20, 0.80, 1.20, 1.42], stone, ASHLAR)
+	prism(c, [1.20, 1.42, 1.05, 1.62], stone.lightened(0.08))
+	prism(c, [1.05, 1.62, 1.05, top], lime, LIMED, 900.0)
+	var rise := 0.52                                     # an eighth of a turn
+	var turn := 0
+	while 2.2 + rise * 8.0 * turn < top - 1.0:
+		var foot := 2.2 + rise * 8.0 * turn
+		for i in 7:                                      # what one sees of the band; behind it runs through the house
+			var h := foot + rise * i
+			if h + rise < top:
+				var a := c + radial((i - 3.5) * PI * 0.25) * 1.05 + U * h
+				var b := c + radial((i - 2.5) * PI * 0.25) * 1.05 + U * (h + rise)
+				var out := radial((i - 3.5) * PI * 0.25) * 0.07
+				var out2 := radial((i - 2.5) * PI * 0.25) * 0.07
+				face(a + out, b + out2, b + out2 + U * 0.13, a + out + U * 0.13, stone, HEWN)
+				face(a + out + U * 0.13, b + out2 + U * 0.13, b + U * 0.16, a + U * 0.16, stone.lightened(0.10), HEWN)
+				face(a, b, b + out2, a + out, stone.darkened(0.22), HEWN)
+		for i: int in [2, 4]:
+			var h := foot + rise * (i + 0.5) + 0.42
+			if h + 1.4 < top:
+				_slit(c + U * h, Basis(U, (i - 3) * PI * 0.25), 1.05, 0.17, 0.92, stone)
+		turn += 1
+	prism(c, [1.05, top - 0.12, 1.13, top, 1.30, top + 0.34, 1.30, top + 0.46], stone)
+	prism(c, [1.18, top + 0.46, 1.18, top + 2.34], lime, LIMED, 900.0)
+	for i in 8:
+		var b := Basis(U, i * PI * 0.25)
+		if v < 4:                                        # framed in oak
+			var a := c + b * radial(PI * 0.125) * 1.17
+			beam(a + U * (top + 0.46), a + U * (top + 2.34), 0.15, OAK, HEWN)
+			for y: float in [0.54, 2.24]:
+				stave(c + b * F * 1.11 + U * (top + y), Vector3(0.15, 0.88, 0.10), OAK, b * Basis(F, PI * 0.5))
+		if i % 2 == 0 and i != 4 or v >= 4:
+			_slit(c + U * (top + 0.92), b, 1.18, 0.25, 0.80, OAK if v < 4 else stone)
+	var eave := top + 2.30
+	prism(c, [1.16, eave + 0.04, 1.62, eave - 0.06], OAK.darkened(0.3))
+	prism(c, [1.62, eave - 0.06, 1.10, eave + 0.95, 0.62, eave + 2.50, 0.05, eave + 4.55] if v % 2 == 0 else
+		[1.62, eave - 0.06, 1.24, eave + 0.62, 1.12, eave + 1.30, 0.46, eave + 2.30, 0.20, eave + 3.30, 0.04, eave + 4.40], TERRA, TILES, eave)
+	turned(c + U * (eave + 4.32), [0.05, 0.0, 0.10, 0.10, 0.03, 0.22, 0.016, 0.72], GILT, 6, BRASS)
+	bead(c + U * (eave + 5.08), 0.06, 0.09, GILT, BRASS)
+
+
+## A narrow window in one side of an eight-sided wall, r out from the axis: half wide, tall to where its round head springs.
+func _slit(p: Vector3, b: Basis, r: float, half: float, tall: float, frame: Color) -> void:
+	var q := p + b * F * (r * cos(PI / 8.0) + 0.012)
+	var hole := [-half, 0.0, half, 0.0, half, tall]
+	for i in range(1, 6):
+		hole.append_array([half * cos(PI * i / 6.0), tall + half * sin(PI * i / 6.0)])
+	hole.append_array([-half, tall])
+	plate(hole, Transform3D(b, q), Color("6f93ad"), PANE)
+	for s: float in [-1.0, 1.0]:
+		stave(q + b * R * s * (half + 0.055) + U * tall * 0.5, Vector3(0.11, tall, 0.10), frame, b)
+	for i in 3:
+		var a := PI * (i + 0.5) / 3.0
+		stave(q + b * (Vector3(cos(a), sin(a), 0) * (half + 0.055)) + U * tall, Vector3(0.11, (half + 0.11) * PI / 3.0, 0.10), frame, b * Basis(F, a))
+	block(q - U * 0.05 + b * F * 0.03, Vector3(half * 2.0 + 0.34, 0.10, 0.17), frame.lightened(0.06), b, HEWN)
+	_fine = true
+	block(q + U * tall * 0.55, Vector3(half * 2.0, 0.03, 0.03), IRON, b)
+	block(q + U * (tall + half * 0.4) * 0.5, Vector3(0.03, tall + half, 0.03), IRON, b)
+	_fine = false
 
 
 # ---- by a street wall: 1.3 m wide, 0.75 m deep
@@ -1257,6 +1354,31 @@ func _front(v: int) -> void:
 	else:
 		for x: float in [-1.5, -0.5, 0.5, 1.5]:
 			timber(Vector2(x, 4.8), Vector2(x, tie), 0.18, 0.09, old)
+
+
+## A pier against the foot of a tall wall: a broad foot and two stages, each drawn in under a slope of weathered stone.
+func _buttress(v: int) -> void:
+	var stone: Color = [STONE, STONE.darkened(0.07), Color("b9a684")][v]
+	var half := 0.33
+	for part: Array in [[0.41, [0.68, 0.0, 0.68, 0.46, 0.50, 0.64]], [half, [0.50, 0.46, 0.50, 2.02, 0.27, 2.58, 0.27, 3.16, 0.03, 3.66]]]:
+		var w: float = part[0]
+		var line: Array = part[1]                         # how far it stands out, how high
+		var side := PackedFloat64Array([0.0, line[1]])
+		for i in range(0, line.size(), 2):
+			side.append_array([line[i], line[i + 1]])
+			if i:
+				var a := Vector3(-w, line[i - 1], line[i - 2])
+				var b := Vector3(-w, line[i + 1], line[i])
+				var slope: bool = line[i] < line[i - 2]
+				face(a, a + R * 2.0 * w, b + R * 2.0 * w, b, stone.lightened(0.10) if slope else stone, HEWN if slope else ASHLAR)
+		side.append_array([0.0, line[-1]])
+		var other := []
+		for i in range(side.size() - 2, -1, -2):
+			other.append_array([-side[i], side[i + 1]])
+		plate(other, Transform3D(Basis(-F, U, R), R * w), stone, ASHLAR)
+		plate(Array(side), Transform3D(Basis(F, U, -R), -R * w), stone, ASHLAR)
+	for lip: Vector2 in [Vector2(0.50, 2.02), Vector2(0.27, 3.16)]:
+		block(Vector3(0, lip.y - 0.015, lip.x * 0.5 + 0.02), Vector3(2.0 * half + 0.07, 0.06, lip.x + 0.04), stone.lightened(0.05), Basis.IDENTITY, HEWN)
 
 
 ## The shop floor of an inn, whose walls the bake left as bare plaster between its corner posts: 0 the street front, 16 m wide
