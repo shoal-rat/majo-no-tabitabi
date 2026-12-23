@@ -283,7 +283,7 @@
 						"k": "forage",
 						"beds": [
 							{ "at": { "p": [2262, 22] }, "fn": "bed_cap", "by": "water", "got": "byways.job_lunch.got.cap", "r": 22 },
-							{ "at": { "p": [2250, 8] }, "fn": "bed_root", "by": "fire", "got": "byways.job_lunch.got.root", "r": 22 }
+							{ "at": { "p": [2253.2, 7.7] }, "fn": "bed_root", "by": "fire", "got": "byways.job_lunch.got.root", "r": 22 }
 						]
 					}
 				],
@@ -330,7 +330,7 @@
 					{
 						"k": "forage",
 						"beds": [
-							{ "at": { "p": [2266, 40] }, "fn": "bed_onion", "by": "wind", "got": "byways.job_lunch.got.onion", "r": 22 },
+							{ "at": { "p": [2266.5, 43.1] }, "fn": "bed_onion", "by": "wind", "got": "byways.job_lunch.got.onion", "r": 22 },
 							{ "at": { "p": [2256, 62] }, "fn": "bed_cap", "by": "water", "got": "byways.job_lunch.got.cap", "r": 22 }
 						]
 					}
@@ -378,7 +378,7 @@
 					{
 						"k": "forage",
 						"beds": [
-							{ "at": { "p": [2205, 6] }, "fn": "bed_root", "by": "fire", "got": "byways.job_lunch.got.root", "r": 22 },
+							{ "at": { "p": [2205.3, 0.8] }, "fn": "bed_root", "by": "fire", "got": "byways.job_lunch.got.root", "r": 22 },
 							{ "at": { "p": [2188, 12] }, "fn": "bed_onion", "by": "wind", "got": "byways.job_lunch.got.onion", "r": 22 }
 						]
 					}

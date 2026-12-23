@@ -314,7 +314,7 @@ func _things() -> void:
 			t.ok(pieces.size() > 0, "%s %s: built" % [id, v])
 			await H.R.f(3)
 			for p in pieces:
-				if p.d.k == "prop":
+				if p.d.k == "prop" and not (p.d.get("at") is Dictionary and p.d.at.has("run")):      # (that one lies where a running byway has put it)
 					t.ok(p._node != null and p._node.global_basis.get_scale().length() > 0.3 and _span(p._node) > 0.08, "%s %s: its %s can be seen" % [id, v, p.d.get("fn", p.d.get("file", ""))])
 			var roots: Array = pieces.map(func(p): return p.root)
 			B.marks.drop(id)
@@ -327,6 +327,9 @@ func _span(n: Node3D) -> float:
 	for m in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):
 		if m.mesh:
 			s = maxf(s, (m.global_transform * m.get_aabb()).get_longest_axis_size())
+	for m in ([n] if n is MultiMeshInstance3D else []) + n.find_children("*", "MultiMeshInstance3D", true, false):
+		if m.multimesh and m.multimesh.mesh and m.multimesh.instance_count > 1:
+			s = maxf(s, (m.global_transform * m.custom_aabb).get_longest_axis_size())
 	return s
 
 
