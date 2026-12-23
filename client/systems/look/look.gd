@@ -1894,7 +1894,8 @@ static func terrain_material(field: Texture2D, rect: Vector4) -> ShaderMaterial:
 		m.set_shader_parameter("has_field", true)
 		m.set_shader_parameter("field_rect", rect)
 	m.set_shader_parameter("ground_noise", noise())
-	m.set_shader_parameter("rock_facets", load("res://render/tex/rock_facets.png"))   # tools/look/gen-facets.mjs
+	for tile in ["rock_facets", "rock_chips"]:   # tools/look/gen-facets.mjs
+		m.set_shader_parameter(tile, load("res://render/tex/%s.png" % tile))
 	Lands.publish()
 	_set_wood(m)
 	# the web's lawn detail layers GRASS and CLOVER (terrain/detail.js; tools/look/gen-ground.mjs writes the tiles)
