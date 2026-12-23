@@ -45,6 +45,12 @@ func speak() -> void:
 	run.settle(self)
 
 
+## Words nobody waits for any more are let go.
+func exit(how: String) -> void:
+	if _busy and how != "done":
+		B.hush()
+
+
 func _where() -> Vector3:
 	return Places.at({"npc": d.npc}) if d.has("npc") else place("at")
 

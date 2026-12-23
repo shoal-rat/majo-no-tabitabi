@@ -25,7 +25,7 @@ It reads `state.story` and `state.quests` and never writes them. The main quest 
 | id | who, where | after | what she does | ends |
 |---|---|---|---|---|
 | `loose_pages` | Lucie, bread table on the knoll by the coast road (2071, 179) | the herbs of the apprentice quest | a recipe book has lost three pages: a gust to free one, standing still for one, chasing one; then three ovens at once | `whole`, `torn` (bread by salt, honey or neither) |
-| `lantern_load` | Quint, the farm well (2352, 351) | `loose_pages`; 16:00–19:30, dry | carries six burning lanterns to the pier, hangs them where she chooses, brings a boat home by them after dark | `bright`, `few` |
+| `lantern_load` | Quint, the farm well (2104, 302) | `loose_pages`; 16:00–19:30, dry | carries six burning lanterns to the pier, hangs them where she chooses, brings a boat home by them after dark | `bright`, `few` |
 | `mill_song` | Nora and her grandfather, the three mills (2228, −432) | the weather vane | hears which mill is out of tune, turns the sails to their notes, rides the tune up the wind | `day`, `night` (when the mills will play) |
 | `more_sheep` | Bruno, the east fold (1257, −95) | the weather vane | brings nine sheep in before the rain, counts them, and there are ten | `keep`, `free`, `wet` |
 | `two_bakers` | Mona and Bart, two banks of the brook (546, 344) | the apprentice quest | lays a bridge of timber that has to bear a loaded barrow, and chooses whose bread goes first | `mona`, `bart`, `both`, `pudding` |
@@ -53,6 +53,11 @@ can be under way at once.
 Someone who waits for an hour lets her sit it out: the hours pass behind a dark screen (`rest`), and the clock of the
 byways (`clock()`: play time and hours slept, 60 s to the game hour) goes with them.
 
+Between episode one and its lake the story holds the sun at a quarter past four (`weather.gd`, `sky.lake_scene`). Lanterns,
+stones and fog need an evening, so with a byway under way the day goes on from that hour (`weather.day_runs`,
+`_run_day()`), and within 380 m of the lake the story has its afternoon back: the hours up to it pass in the dark.
+`B.hour()` is the hour the sky shows; conditions read that one.
+
 ## Following
 
 `state.byways.pinned`: `""` lets the game choose as before, `"main"`, an errand's id or a byway's id holds one. What is
@@ -64,9 +69,9 @@ taken back.
 
 ## The save
 
-`state.byways = {v, pinned, slept, list: {id: {s, n, nt, nc, o, vars, end, t, runs, log}}, marks: {id: {n, t, v}}, seen,
-rumours}`. Written at every node and every finished objective, restored there with each objective's own progress (`o`). A
-journey without the field starts with none; a quest or node that is no longer in the data lapses and may be offered again.
+`state.byways = {v, pinned, slept, day?, list: {id: {s, n, nt, nc, o, vars, end, t, runs, log}}, marks: {id: {n, t, v}}, seen,
+rumours}` (`day`: the story's held sun has been let go). Written at every node and every finished objective, restored there
+with each objective's own progress (`o`). A journey without the field starts with none; a quest or node that is no longer in the data lapses and may be offered again.
 
 ## Writing one
 
@@ -75,7 +80,7 @@ A row in a pack of `data/byways/index.json`:
 ```
 { "id", "giver", "offer": {"when": cond, "start": node | "starts": {answer: node}, "dlg"?}, "vars"?,
   "nodes": { id: { "when"?: cond, "enter"?: effects, "all" | "any": [objective rows], "done"?: effects,
-                   "next": [{"if"?: "var>=n" | [..], "to": node | "end:id"}], "fail"?: {"do", "to"}, "timeout"?: {"s", "to"} } },
+                   "next": [{"if"?: "var>=n" | [..], "to": node | "end:id"}], "fail"?: {"do", "to", "after_h"?}, "timeout"?: {"s", "to"} } },
   "ends":  { id: { "reward": {"dust", "items"}, "effects"?, "unlock"?: [ids], "rest"?: game hours } } }
 ```
 

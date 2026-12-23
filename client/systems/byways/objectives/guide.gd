@@ -149,15 +149,10 @@ func _hold_light(P) -> void:
 		_light.pos = at - Vector3(0, 0.3, 0)
 
 
-## The boat stays a breath longer than its objective: the mark that keeps it at the pier is built meanwhile.
-func exit(how: String) -> void:
+func exit(_how: String) -> void:
 	if _light:
 		_light.remove()
 	_light = null
-	if how == "done" and _boat:
-		_boat.reparent(B.root)
-		B.get_tree().create_timer(0.8, false).timeout.connect(_boat.queue_free)
-		_boat = null
 
 
 func targets() -> Array:

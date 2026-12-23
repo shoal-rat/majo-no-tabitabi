@@ -45,7 +45,8 @@ func holder() -> Node3D:
 	return _root
 
 
-func enter(to: String, restore := false) -> void:
+## hold: game hours before there is anything to do here (a failure that costs time).
+func enter(to: String, restore := false, hold := 0.0) -> void:
 	_drop("left")
 	node = to
 	far_t = 0.0
@@ -55,17 +56,30 @@ func enter(to: String, restore := false) -> void:
 		rec["o"] = {}
 		rec["nt"] = 0.0
 		rec["nc"] = B.clock()
+		rec.erase("hold")
+		if hold > 0.0:
+			rec["hold"] = hold
 		var log: Array = rec.get("log", [])
 		if not log.has(to):
 			log.append(to)
 		rec["log"] = log
 		Effects.do(def.get("enter"), self)
-	waiting = Cond.first_unmet(def.get("when"), self)
+	waiting = Cond.first_unmet(_when(), self)
 	if waiting == "":
 		_begin(restore)
 	B.dirty()
 	if not restore:
 		G.emit("byway:node", {"id": id, "node": to})
+
+
+## What the node waits for: its own `when`, and the hours a failure before it has cost (fail.after_h).
+func _when() -> Dictionary:
+	var w: Dictionary = def.get("when", {})
+	if not rec.has("hold"):
+		return w
+	w = w.duplicate()
+	w["since"] = maxf(float(w.get("since", 0.0)), float(rec.hold))
+	return w
 
 
 func _begin(restore: bool) -> void:
@@ -107,7 +121,7 @@ func tick(dt: float, near: bool) -> void:
 		_wait_t -= dt
 		if _wait_t <= 0.0:
 			_wait_t = 0.5
-			var w := Cond.first_unmet(def.get("when"), self)
+			var w := Cond.first_unmet(_when(), self)
 			if w != waiting:
 				waiting = w
 				if w == "":
@@ -168,14 +182,14 @@ func fail() -> void:
 	var f: Dictionary = def.get("fail", def.get("timeout", {}))
 	vars["fails"] = float(vars.get("fails", 0.0)) + 1.0
 	Effects.do(f.get("do"), self)
-	go(str(f.get("to", node)))
+	go(str(f.get("to", node)), float(f.get("after_h", 0.0)))
 
 
-func go(to: String) -> void:
+func go(to: String, hold := 0.0) -> void:
 	if to.begins_with("end:"):
 		finish(to.substr(4))
 	else:
-		enter(to)
+		enter(to, false, hold)
 		B.save_quiet()
 
 
@@ -194,8 +208,8 @@ func on_event(name: String, e: Dictionary) -> void:
 
 ## Game hours until what this node waits for (an hour of the day, some hours to pass) has come.
 func hours_to_go() -> float:
-	var w = def.get("when", {})
-	if not (w is Dictionary) or not w.has("since") and not w.has("hour"):
+	var w := _when()
+	if not w.has("since") and not w.has("hour"):
 		for row in Loader.objectives(def):
 			if row.get("when") is Dictionary and row.when.has("hour"):
 				w = row.when

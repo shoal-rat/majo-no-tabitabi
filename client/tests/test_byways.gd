@@ -1,13 +1,15 @@
 extends RefCounted
 ## byways, the engine and what it reads (docs/systems/byways.md; the plays with real hands: test_byways_play_*.gd):
-##   data      every quest is let in, every text key, person, thing, item and mark it names exists
+##   data      every quest is let in, every text key, person, thing, item, sound, burst and mark it names exists
 ##   sites     its places: on dry ground or a deck, nobody stands in a wall, no pass of the windbells in the way
 ##   things    every piece of every lasting change is built, in every variant, and has a body one can see
 ##   walks     each quest from its offer over every link to every end, by direct events: state, marks, reward, rumours
 ##   nodes     each node saved and loaded: the same objectives with the same progress; set aside and taken up; given up
 ##   leaves    nothing is left of a quest that is over: nodes, hotspots, things on the thread's list, winds
 ##   follow    the tracker, the pins, the map and the journal speak of the followed one; quests.tracked_id() never moves
+##   rules     the level of an element, a failure that costs hours
 ##   offers    three at a time, the hour they wait for, quiet beside the main story, an old journey without the field
+##   sun       the story's afternoon before its lake: it stands still, goes on for a byway, and is back by the lake
 ## Saves are disabled; the state is restored at the end.
 
 const Loader := preload("res://systems/byways/loader.gd")
@@ -15,6 +17,7 @@ const Cond := preload("res://systems/byways/cond.gd")
 const Effects := preload("res://systems/byways/effects.gd")
 const Places := preload("res://systems/byways/places.gd")
 const Play := preload("res://tests/byways/play.gd")
+const Recipes := preload("res://systems/fx/recipes.gd")
 const FILE_TIMEOUT := 1200.0
 
 var t
@@ -24,6 +27,8 @@ var B
 var P
 var W
 var sv
+var _sounds := {}
+var _bursts := {}
 
 
 func run(t_) -> void:
@@ -45,7 +50,9 @@ func run(t_) -> void:
 	await _walks()
 	await _nodes()
 	await _follow()
+	await _rules()
 	await _offers()
+	await _sun()
 	await H.finish()
 
 
@@ -95,10 +102,21 @@ func _data() -> void:
 		need.call("gameplay.item.%s.name" % i)
 		need.call("gameplay.item.%s.desc" % i)
 	t.eq(miss.keys(), [], "every text exists")
+	# what the scripts themselves let be heard and seen
+	var call := RegEx.create_from_string("\\b(sfx|burst)\\(\"(\\w+)\"")
+	for dir in ["", "objectives/", "marks/"]:
+		for f in DirAccess.get_files_at("res://systems/byways/" + dir):
+			if f.ends_with(".gd"):
+				for m in call.search_all(FileAccess.get_file_as_string("res://systems/byways/" + dir + f)):
+					(_sounds if m.get_string(1) == "sfx" else _bursts)[m.get_string(2)] = f
+	t.eq(_sounds.keys().filter(func(k): return not g.sys("audio").has(k)), [], "every sound exists")
+	t.eq(_bursts.keys().filter(func(k): return not Recipes.BURSTS.has(k)), [], "every burst exists")
 
 
-## Every script, prompt, text, person and mark named anywhere under o.
+## Every script, prompt, text, person, sound, burst and mark named anywhere under o.
 func _names(o, need: Callable, folk: Dictionary, marks: Dictionary) -> void:
+	if o is String and o.begins_with("byways."):
+		need.call(o)
 	if o is Array:
 		for v in o:
 			_names(v, need, folk, marks)
@@ -118,13 +136,13 @@ func _names(o, need: Callable, folk: Dictionary, marks: Dictionary) -> void:
 				var id := str(v.get("id", "") if v is Dictionary else v)
 				if id.begins_with("bw_"):
 					t.ok(folk.has(id), "somebody called %s" % id)
+			"sfx", "burst":
+				if not str(v.get("id", "") if v is Dictionary else v).is_empty():
+					(_sounds if str(k) == "sfx" else _bursts)[str(v.id if v is Dictionary else v)] = "data"
 			"world":
 				t.ok(marks.has(str(v.id if v is Dictionary else v)), "a mark called %s" % str(v))
 			_:
-				if v is String and v.begins_with("byways."):
-					need.call(v)
-				else:
-					_names(v, need, folk, marks)
+				_names(v, need, folk, marks)
 
 
 # ---- the places ------------------------------------------------------------------------------------------------------
@@ -185,7 +203,7 @@ func _refs(o, name: String, out: Array) -> void:
 			out.append([o, name, false])
 			return
 		for k in o:
-			if not k in ["near", "rain", "cue", "when", "only", "area", "pen", "cloud_at", "gusts"]:
+			if not k in ["near", "rain", "cue", "when", "only", "area", "pen", "cloud_at", "gusts", "target"]:
 				_refs(o[k], name if str(k).is_valid_int() else str(k), out)
 
 
@@ -228,7 +246,6 @@ func _things() -> void:
 		for v in ways:
 			B.bstate().marks[id] = {"n": 6, "t": 0.0, "v": v}
 			B.marks._clear(id)
-			var before: int = _built()
 			B.marks._build(id)
 			var pieces: Array = B.marks.live.get(id, [])
 			t.ok(pieces.size() > 0, "%s %s: built" % [id, v])
@@ -236,8 +253,9 @@ func _things() -> void:
 			for p in pieces:
 				if p.d.k == "prop":
 					t.ok(p._node != null and p._node.global_basis.get_scale().length() > 0.3 and _span(p._node) > 0.08, "%s %s: its %s can be seen" % [id, v, p.d.get("fn", p.d.get("file", ""))])
+			var roots: Array = pieces.map(func(p): return p.root)
 			B.marks.drop(id)
-			t.ok(_built() <= before, "%s %s: gone again" % [id, v])
+			t.ok(roots.all(func(n): return n.is_queued_for_deletion()) and pieces.all(func(p): return p._hots.is_empty() and p._held.is_empty() and p._winds.is_empty()), "%s %s: gone again" % [id, v])
 
 
 ## The longest side of everything that is drawn under n.
@@ -447,6 +465,7 @@ func _nodes() -> void:
 			t.ok(B.runs.is_empty() and str(B.rec(id).s) == "lapsed" and B.bstate().marks.is_empty(), "%s/%s: given up, its marks taken back" % [id, n])
 			await _fresh()
 			_same(before, _count(), "%s/%s" % [id, n])
+	t.ok(g.mode == "play" and not B.talking, "no words of a quest that is gone are still on the screen (%s)" % g.mode)
 
 
 ## What the byways hold on to while no mark stands: nodes, hotspots, things on the thread's list, winds.
@@ -458,13 +477,15 @@ func _count() -> Dictionary:
 		"winds": el.winds.filter(func(w): return not w.get("dead", false)).size() if el and el.get("winds") is Array else 0}
 
 
-## The nodes under the byways' root without the people (they load while she is near, whoever has asked for what).
+## How many nodes hang under the byways' root.
 func _built() -> int:
-	var k := _all(B.root)
-	for n in B.people.npcs.list:
-		if n.holder and is_instance_valid(n.holder) and not n.holder.is_queued_for_deletion():
-			k -= 1 + _all(n.holder)
-	return k
+	return _hanging().reduce(func(k, n): return k + 1 + _all(n), 0)
+
+
+## What hangs there, without the people and their paper slips (there while she is near, whoever has asked for what).
+func _hanging() -> Array:
+	var folk: Array = B.people.npcs.list.map(func(x): return x.holder) + B.paper._slips.values()
+	return B.root.get_children().filter(func(n): return not n.is_queued_for_deletion() and not folk.has(n))
 
 
 func _all(n: Node) -> int:
@@ -477,7 +498,7 @@ func _all(n: Node) -> int:
 
 func _same(a: Dictionary, b: Dictionary, what: String) -> void:
 	for k in a:
-		t.ok(b[k] <= a[k], "%s: nothing left behind (%s: %d, before %d)" % [what, k, b[k], a[k]])
+		t.ok(b[k] <= a[k], "%s: nothing left behind (%s: %d, before %d; %s)" % [what, k, b[k], a[k], _hanging().map(func(n): return "%s %s" % [n.name, n.get_children().map(func(c): return str(c.name))])])
 
 
 # ---- following -------------------------------------------------------------------------------------------------------
@@ -486,6 +507,7 @@ func _follow() -> void:
 	await _fresh()
 	var Q = g.sys("quests")
 	var ui = g.sys("ui")
+	g.sys("story")._providers()    # as a journey's start hands them over
 	var main = Q.tracked_id()
 	t.eq(B.pinned(), "", "nothing is followed at first")
 	B.accept("mill_song")
@@ -493,7 +515,7 @@ func _follow() -> void:
 	t.eq(Q.tracked_id(), main, "the main quest is still the tracked one")
 	Q._sync_ui(1.0)
 	t.eq(str(B.tracker().title), B.title("mill_song"), "the tracker has its title")
-	t.ok(str(B.tracker().text) != "" and not str(B.tracker().text).begins_with("byways."), "… and what to do")
+	t.ok(str(B.tracker().objective) != "" and not str(B.tracker().objective).begins_with("byways."), "… and what to do")
 	t.ok(B.pins().size() > 0, "pins for the ear's three places")
 	B.accept("more_sheep")
 	var rows: Array = B.journal()
@@ -510,7 +532,8 @@ func _follow() -> void:
 	var marks: Array = B.markers()
 	t.ok(marks.all(func(m): return m.has("x") and m.has("z")), "map marks have a place")
 	t.ok(marks.any(func(m): return m.has("area") or str(m.label) == B.title("more_sheep")), "the flock is on the map")
-	B.bstate().rumours["fog_post"] = [-560.0, -295.0, 90.0]
+	B.rumour("fog_post", Vector3(-560.0, 0.0, -295.0), 90.0)
+	await H.R.f(3)
 	t.ok(B.markers().any(func(m): return float(m.get("area", 0.0)) == 90.0), "a rumour is a circle, not a pin")
 	if ui and ui.has_method("open_menu"):
 		ui.open_menu("journal")
@@ -518,11 +541,40 @@ func _follow() -> void:
 		var page = ui.screens.menu.panes.get("journal")
 		t.ok(page != null and page.data.any(func(q): return str(q.get("byway", "")) == "more_sheep"), "the journal page lists it")
 		ui.open_menu("map")
-		await H.R.f(4)
 		var map = ui.screens.menu.panes.get("map")
-		t.ok(map != null and map.marks.any(func(m): return m.area == 90.0), "the map draws the circle")
+		t.ok(map != null and await H.R.until(func(): return map.marks.any(func(m): return m.area == 90.0), 3.0), "the map draws the circle (%s)" % [map.marks.map(func(m): return [m.title, m.area])])
 		ui.close_menu()
 		await H.R.f(30)
+
+
+# ---- rules of the engine no quest leans on yet -----------------------------------------------------------------------
+
+func _rules() -> void:
+	await _fresh()
+	var kept: Array = [sv.state.spells.duplicate(), sv.state.upgrades.duplicate()]
+	sv.state.spells["wind"] = 2.0
+	sv.state.upgrades["broom"] = 1.0
+	t.ok(Cond.test({"level": {"k": "wind", "n": 2}}) and not Cond.test({"level": {"k": "wind", "n": 3}}), "the level of an element")
+	t.ok(Cond.test({"level": {"k": "broom", "n": 1}}) and not Cond.test({"level": {"k": "broom", "n": 2}}), "the level of an upgrade")
+	sv.state.spells = kept[0]
+	sv.state.upgrades = kept[1]
+	var row := [{"k": "visit", "at": {"p": [0, 0]}}]
+	B.quests["probe"] = {"id": "probe", "giver": "bw_lucie", "offer": {"start": "a"}, "ends": {"x": {}}, "nodes": {
+		"a": {"all": row, "fail": {"to": "b", "after_h": 2}, "next": [{"to": "b"}]}, "b": {"all": row, "next": [{"to": "end:x"}]}}}
+	g._text["byways.probe.title"] = "probe"
+	B.accept("probe")
+	B.runs.probe.fail()
+	t.ok(B.runs.probe.node == "b" and B.runs.probe.waiting == "since" and B.runs.probe.objs.is_empty(), "a failure can cost hours")
+	_near(B.runs.probe.hours_to_go(), 2.0, 0.1, "two of them")
+	sv.state["byways"] = JSON.parse_string(JSON.stringify(sv.state.byways))
+	B.start()
+	t.eq(B.runs.probe.waiting, "since", "… also after a load")
+	await B.rest(2.05)
+	B.runs.probe.tick(1.0, false)
+	t.ok(B.runs.probe.waiting == "" and B.runs.probe.objs.size() == 1, "and then it goes on")
+	B.leave("probe")
+	B.quests.erase("probe")
+	g._text.erase("byways.probe.title")
 
 
 # ---- offers ----------------------------------------------------------------------------------------------------------
@@ -553,3 +605,50 @@ func _offers() -> void:
 	await H.R.f(4)
 	t.ok(not B.runs.has("no_such"), "a quest nobody knows is left alone")
 	t.ok(not B.runs.has("mill_song") or B.quests.mill_song.nodes.has(B.runs.mill_song.node), "a node that is gone starts the quest over")
+
+
+# ---- the story's afternoon -------------------------------------------------------------------------------------------
+
+## Between episode one and the lake the story keeps the sun at a quarter past four.
+func _sun() -> void:
+	var sky = g.sys("sky")
+	var w = g.sys("weather")
+	g.sys("quests").debug_skip_to("mages", "lake")
+	w._stage_t = 0.0
+	await _fresh()
+	P.teleport(Vector3(196.0, 40.0, -220.0), true)
+	await H.R.f(70)
+	t.ok(g.sys("story").current_id() == "lake" and sky.lake_scene, "the story holds its afternoon")
+	_near(B.hour(), B.HELD, 0.01, "… and the byways know that hour")
+	var seen: Vector3 = sky.sun_dir
+	B.accept("walking_stones")
+	await H.R.f(3)
+	t.ok(not sky.lake_scene and w.day_runs, "somebody needs the night: the day goes on")
+	_near(B.hour(), B.HELD, 0.05, "… from the hour it stood at")
+	_near(rad_to_deg(seen.angle_to(sky.sun_dir)), 0.0, 1.5, "… and the sun does not jump")
+	await B.rest_until(22.5)
+	await H.R.f(3)
+	_near(B.hour(), 22.5, 0.05, "she waits until half past ten")
+	t.ok(sky.sun_dir.y < -0.3, "it is night in the sky too (%.2f)" % sky.sun_dir.y)
+	sv.state["byways"] = JSON.parse_string(JSON.stringify(sv.state.byways))
+	B.start()
+	await H.R.f(3)
+	t.ok(not sky.lake_scene, "loaded in the night, it is still night")
+	_near(B.hour(), 22.5, 0.05, "… at the same hour")
+	var slept: float = B.bstate().slept
+	P.teleport(B.LAKE + Vector3(-300.0, 60.0, 0.0), true)
+	await H.R.f(70)
+	t.ok(sky.lake_scene and not w.day_runs, "by the lake the story has its afternoon (%s)" % [[g.mode, P.dead, P.pos, w.day_runs, sky.lake_scene, B._late, B._offer_t, B.runs.size(), B.is_processing()]])
+	_near(B.bstate().slept - slept, fposmod(B.HELD - 22.5, 24.0) * 60.0, 5.0, "… and the hours up to it have passed for everybody")
+	P.teleport(Vector3(196.0, 40.0, -220.0), true)
+	await H.R.f(70)
+	t.ok(not sky.lake_scene, "away from it the day goes on once more")
+	_near(B.hour(), B.HELD, 0.1, "… from there")
+	g.sys("quests").debug_skip_to("mages", "wilds")
+	w._stage_t = 0.0
+	await H.R.f(70)
+	t.ok(not w.day_runs and not B.bstate().has("day") and not sky.lake_scene, "past the lake nothing is held")
+
+
+func _near(a: float, b: float, room: float, what: String) -> void:
+	t.ok(absf(a - b) <= room, "%s (%.2f, %.2f)" % [what, a, b])

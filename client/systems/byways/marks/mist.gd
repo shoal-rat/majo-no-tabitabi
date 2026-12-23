@@ -90,10 +90,9 @@ func _set_thick(k: float) -> void:
 func tick(dt: float) -> void:
 	var P = G.sys("player")
 	var W = G.sys("world")
-	var sky = G.sys("sky")
-	if P == null or W == null or sky == null:
+	if P == null or W == null:
 		return
-	var h: float = sky.hour()
+	var h: float = B.hour()
 	var a := float(d.hour[0])
 	var b := float(d["while"][1]) if d.has("while") and B.runs.has(str(d["while"][0])) else float(d.hour[1])
 	var on := smoothstep(a, a + 0.5, h) * (1.0 - smoothstep(b - 0.4, b, h))

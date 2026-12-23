@@ -111,6 +111,5 @@ static func star_yaw(p: Vector3, other: float) -> float:
 
 
 static func night() -> float:
-	var sky = G.sys("sky")
-	var h: float = sky.hour() if sky else 12.0
+	var h: float = G.sys("byways").hour()
 	return clampf(1.0 - minf(smoothstep(4.8, 6.0, h), 1.0 - smoothstep(18.4, 19.6, h)), 0.0, 1.0)

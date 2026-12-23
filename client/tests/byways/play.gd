@@ -100,8 +100,9 @@ func finish() -> void:
 
 ## The hour of the day, without the byways' clock noticing.
 func set_hour(h: float) -> void:
-	var d := fposmod(h - B.hour(), 24.0) * 60.0
-	sv.flags()["journey_sun_offset"] = float(sv.flags().get("journey_sun_offset", 0.0)) + d
+	B._run_day(true)
+	await R.f(2)
+	B._set_offset(float(sv.flags().get("journey_sun_offset", 0.0)) + fposmod(h - B.hour(), 24.0) * 60.0)
 	await R.f(3)
 
 

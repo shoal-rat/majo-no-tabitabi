@@ -44,6 +44,10 @@ func put(id: String, n = 1, v := "") -> void:
 	B.bstate().marks[id] = {"n": int(n) if n is float or n is int else 1, "t": B.clock(), "v": v}
 	_clear(id)
 	_t = 0.0
+	var P = G.sys("player")
+	var at := Places.at(defs[id].at)
+	if P and not held and at != Vector3.INF and Places.flat(at, P.pos) < NEAR:
+		_build(id)   # in the same frame: what it takes the place of is gone at the end of it
 	G.emit("byway:mark", {"id": id})
 
 

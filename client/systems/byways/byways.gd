@@ -9,7 +9,7 @@ extends Node
 ##   B.runs[id] (run.gd) · B.people (people.gd) · B.marks (marks.gd) · B.mail (mail.gd) · await B.talk(npc)
 ## Events: byway:offer {id}, byway:accepted {id}, byway:node {id, node}, byway:done {id, end}, byway:left {id}, byway:mark {id}.
 ##
-## Saved in state.byways: {v, pinned, slept, list: {id: {s: active | aside | done | lapsed, n, nt, o, vars, end, t, runs,
+## Saved in state.byways: {v, pinned, slept, day?, list: {id: {s: active | aside | done | lapsed, n, nt, o, vars, end, t, runs,
 ## log}}, marks, seen, rumours}. state.story and state.quests are read, never written. At most three are under way; one
 ## (or the main quest, or an errand) is followed: `pinned` "" lets the game choose as it always did.
 
@@ -28,6 +28,9 @@ const REACH := 220.0           # a run whose places are nearer than this is tick
 const STORY_CLEAR := 70.0      # no new offer this close to where the main story wants her
 const GIVER_PIN := 55.0        # an offer's pin and paper sign show from here
 const DAY := 1440.0            # s of the clock in one game day
+const HELD := 16.2752          # the hour the story's own sun stands at until she has flown over its lake (weather.gd)
+const LAKE := Vector3(1725.0, 0.0, -48.0)
+const LAKE_NEAR := 380.0
 const COLOR := "#cfe6a8"
 const COLOR_RAIN := "#8fc4ee"
 const EVENTS := ["spell:cast", "element:combo", "craft:restored", "enemy:killed", "enemy:aggro", "player:damaged",
@@ -60,6 +63,7 @@ var _none: Dictionary = {}
 var _live: Array = []          # the runs as a list (a new one at every change: a loop over the old one stays whole)
 var _cast: Array = []          # forecast() of the last half minute
 var _cast_t := -1e9
+var _late := false             # the hours are passing that the story's afternoon is away
 
 
 func setup() -> void:
@@ -115,6 +119,10 @@ func start(_loaded = null) -> void:
 	marks.reset()
 	people.reset()
 	var st := bstate()
+	var W = G.sys("weather")
+	if W and "day_runs" in W:
+		W.day_runs = false
+	_run_day(st.list.values().any(func(r): return str(r.get("s")) == "active"))
 	for id in st.list:
 		var r: Dictionary = st.list[id]
 		if str(r.get("s")) == "active":
@@ -284,6 +292,7 @@ func accept(id: String, how := "yes") -> bool:
 	if how != "yes":
 		r.vars["way"] = how
 	_put_run(id, r)
+	_run_day()
 	st.pinned = id
 	toast_text(tt("toast.accepted", {"title": title(id)}), {"icon": "side", "dur": 3.2})
 	sfx("ui_page", {"vol": 0.6})
@@ -308,7 +317,9 @@ func take_up(id: String) -> bool:
 	if str(r.get("s", "")) != "aside" or not quests.has(id) or runs.size() >= MAX_ACTIVE:
 		return false
 	r["s"] = "active"
-	_put_run(id, r).enter(str(r.n), true)
+	_put_run(id, r)
+	_run_day()
+	runs[id].enter(str(r.n), true)
 	bstate().pinned = id
 	dirty()
 	save_quiet()
@@ -425,6 +436,13 @@ func say(script: String, npc := "", run = null, o := {}) -> Dictionary:
 	return r if r is Dictionary else {}
 
 
+## The byways' own words, if any are being spoken, stop there.
+func hush() -> void:
+	var S = G.sys("story")
+	if is_instance_valid(S) and S.get("dialogue") and S.dialogue.cur and str(S.dialogue.cur.id).begins_with("byways."):
+		S.dialogue.reset()
+
+
 func has_script(script: String) -> bool:
 	return G.has_text("byways.dlg." + script)
 
@@ -529,36 +547,92 @@ func _clear_away(things: Array) -> void:
 
 
 ## Game hours pass while she waits: the dark screen, the sun's place, the byways' clock. The clouds stay as they were.
-## `meanwhile` is done in the dark.
+## `meanwhile` is done in the dark; she stands (or hovers) and nothing gets at her until it is light again.
 func rest(hours: float, meanwhile := Callable()) -> void:
 	var sv = G.sys("save")
 	if sv == null or hours <= 0.0:
 		return
+	_run_day(true)
 	var ui = G.sys("ui")
-	if ui and ui.has_method("fade") and DisplayServer.get_name() != "headless":
+	var dark: bool = ui != null and ui.has_method("fade") and DisplayServer.get_name() != "headless"
+	var still := dark and G.mode == "play"
+	if still:
+		G.mode = "cutscene"
+	if dark:
 		await ui.fade(1.0, 0.7)
 	if meanwhile.is_valid():
 		meanwhile.call()
 	marks.wake()
-	sv.flags()["journey_sun_offset"] = float(sv.flags().get("journey_sun_offset", 0.0)) + hours * 60.0
+	_set_offset(float(sv.flags().get("journey_sun_offset", 0.0)) + hours * 60.0)
 	bstate().slept = float(bstate().slept) + hours * 60.0
 	people.reset_spots()
 	_offer_t = 0.0
-	if ui and ui.has_method("fade") and DisplayServer.get_name() != "headless":
+	if dark:
 		await get_tree().create_timer(0.5, false).timeout
+		if still and G.mode == "cutscene":
+			G.mode = "play"
 		await ui.fade(0.0, 1.0)
 	dirty()
 	save_quiet()
 
 
-func rest_until(hour: float) -> void:
-	var sky = G.sys("sky")
-	await rest(fposmod(hour - (sky.hour() if sky else 12.0), 24.0))
+func rest_until(h: float) -> void:
+	await rest(fposmod(h - hour(), 24.0))
 
 
+## The hour the sky shows.
 func hour() -> float:
 	var sky = G.sys("sky")
-	return sky.hour() if sky else 12.0
+	if sky == null:
+		return 12.0
+	return HELD if sky.lake_scene else sky.hour()
+
+
+## snap: the sun and the light are there at once (in the dark); else they glide over in a few seconds.
+func _set_offset(off: float, snap := true) -> void:
+	G.sys("save").flags()["journey_sun_offset"] = off
+	var sky = G.sys("sky")
+	if sky:
+		sky.clock_offset = off
+		if snap:
+			sky.set_time(sky.time)
+
+
+## The story keeps the sun in the late afternoon until she has flown over its lake, and nobody could wait for an evening
+## that way. Once a byway is under way (or she sleeps: `now`) the day goes on from that hour; by the lake the story has
+## its afternoon back.
+func _run_day(now := false) -> void:
+	var W = G.sys("weather")
+	var S = G.sys("story")
+	var P = G.sys("player")
+	if W == null or S == null or P == null or not ("day_runs" in W):
+		return
+	var b := bstate()
+	if S.current_id() != "lake":
+		W.day_runs = false
+		b.erase("day")
+		return
+	var far := Places.flat(P.pos, LAKE) > LAKE_NEAR
+	if not W.day_runs and far and (now or b.get("day", false) or not runs.is_empty()):
+		if not b.get("day", false):
+			b["day"] = true
+			_set_offset((HELD - 6.0) * 60.0 - 0.85 * DAY / TAU - float(G.sys("save").state.get("playTime", 0.0)), false)
+		_hold_sun(W, false)
+	elif W.day_runs and not far and not _late:
+		_late = true
+		var still := fposmod(HELD - hour(), 24.0)
+		if still > 0.5 and still < 23.5:
+			await rest(still, _hold_sun.bind(W, true))
+		_hold_sun(W, true)
+		b.erase("day")
+		_late = false
+
+
+func _hold_sun(W, on: bool) -> void:
+	W.day_runs = not on
+	var sky = G.sys("sky")
+	if sky and W.state.eclipse_age == null:
+		sky.lake_scene = on
 
 
 ## Where the shepherd says it will rain within the next two game hours: [Vector3(x, z, radius)], at most four places.
@@ -622,6 +696,7 @@ func _process(dt: float) -> void:
 	_offer_t -= dt
 	if _offer_t <= 0.0:
 		_offer_t = 1.0
+		_run_day()
 		_survey_offers()
 	_pin_t -= dt
 	if _pin_t <= 0.0:

@@ -13,6 +13,8 @@ func build() -> void:
 	_node = Props.make(str(d.fn), d.get("arg")) if d.has("fn") else TrialSculpt.make(str(d.file), {"k": float(d.get("lod", 1.0))})
 	if _node == null:
 		return
+	if d.get("afloat", false):
+		at.y -= float(d.get("draft", 0.2))
 	add(_node, at, star_yaw(at, Places.yaw(d.at, float(d.get("face", 0.0)))) if d.has("toward") else Places.yaw(d.at, float(d.get("face", 0.0))), float(d.get("size", 1.0)))
 	if d.has("col"):
 		Props.WP.collider(root, at, float(d.col[0]), at.y - 0.3, at.y + float(d.col[1]), id)

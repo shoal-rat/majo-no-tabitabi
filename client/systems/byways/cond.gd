@@ -3,7 +3,7 @@ extends RefCounted
 ##   passed "quest.step" · done "quest" · flag / not_flag · byway {id, end?, after_h?} or "id" · run {id, n: [nodes], var?: "way==wood"}
 ##   offer {id, s: [states of byways.offer_state]} · var "lit>=4" (also ["a>1", "b<2"]) · hour [from, to] (wraps midnight) · night · rain · dry · cover [lo, hi] · wind lo
 ##   front_h h (a rain front is due over the place within h game hours) · region · near {place, r, dy?} · item {id, n}
-##   knows "thread" · ability "moon" · mark id · since h (game hours since the run came to this node) · any [..] · not {..}
+##   knows "thread" · ability "moon" · level {k: an element or an upgrade, n} · mark id · since h (game hours since the run came to this node) · any [..] · not {..}
 ## test(c, run) → bool; first_unmet(c, run) → the field that fails, "" when all hold (the tracker names it).
 
 const Places := preload("res://systems/byways/places.gd")
@@ -65,14 +65,14 @@ static func _one(k: String, v, run) -> bool:
 					return false
 			return true
 		"hour":
-			var sky = G.sys("sky")
-			var h: float = sky.hour() if sky else 12.0
+			var B = G.sys("byways")
+			var h: float = B.hour() if B else 12.0
 			var a := float(v[0])
 			var b := float(v[1])
 			return (h >= a and h < b) if a <= b else (h >= a or h < b)
 		"night":
-			var sky = G.sys("sky")
-			var h: float = sky.hour() if sky else 12.0
+			var B = G.sys("byways")
+			var h: float = B.hour() if B else 12.0
 			return (h < 5.5 or h >= 19.5) == bool(v)
 		"rain", "dry":
 			var W = G.sys("weather")
@@ -104,6 +104,12 @@ static func _one(k: String, v, run) -> bool:
 		"ability":
 			var sv = G.sys("save")
 			return sv != null and bool(sv.state.get("abilities", {}).get(str(v), false))
+		"level":
+			var sv = G.sys("save")
+			if sv == null:
+				return false
+			var up: Dictionary = sv.state.get("upgrades", {})
+			return int((up if up.has(str(v.k)) else sv.state.get("spells", {})).get(str(v.k), 0)) >= int(v.get("n", 1))
 		"mark":
 			var B = G.sys("byways")
 			return B != null and B.mark(str(v)) != null
