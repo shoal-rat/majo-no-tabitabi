@@ -146,7 +146,7 @@ and bristles. Releasing climb cancels the assist immediately.
 ## Camera — `G.sys("camera")`
 
 `yaw`, `pitch`, `dist`, `forward`; `fov_kick(k)`, `snap()`, `set_behind(player_yaw)`,
-`await cinematic(pos, look, dur, ease)`, `release()`, `track` (captures: a fixed offset that follows her).
+`await cinematic(pos, look, dur, ease, exact)`, `release()`, `track` (captures: a fixed offset that follows her).
 Mouse sensitivity and invert-Y come from the settings `sens` / `invertY` (read at setup and on `settings:changed`).
 In free broom chase over water the shoulder drops by up to 1.05 m and the boom extends 0.95 m.
 This leaves room for the reflected hat without changing the steering pitch. The adjustment releases
@@ -173,7 +173,19 @@ way up to eye height and the full route from there to the camera. A wall still c
 In a free broom orbit just below a roof, a second sweep from lower in the capsule keeps
 the desired eye if the lip only grazes the head sweep. For a deep overhang a clear shot
 under it can replace the collapsed arm, releasing back to the requested pitch over 0.38 s.
-Spell aiming starts at the safe unshaken position. Scripted shots keep their authored eye.
+Spell aiming starts at the safe unshaken position.
+
+**A story shot** (`cinematic`) is written as a place and a thing to look at, often relative to where she happens to
+stand, so the camera checks the place before it flies there (`shot_place`; a few hundred rays, once per shot):
+- The lens stays 1.2 m over the land, where the grass stands, and 0.35 m over water.
+- The place is kept when the lens stands in the open there and sees what it films, or at least 14 m toward it. What is
+  narrower than 0.7 m (a trunk, a post) belongs in the picture. A thing with walls of its own may end the view.
+- Otherwise a place round her is taken, nearest the asked one first: turned by 0, 0.45, 0.9 or 1.4 rad to either side, at
+  the asked height or 0.8 m higher, drawn in where a wall stands between. A shot from more than 14 m away, where she is not
+  the subject, is only lifted out of the roof it would stand in.
+- A house in the lens' path makes the pan a cut.
+- `exact = true` takes the place as it is written: a low or tight shot somebody has looked at (her pillow at the inn).
+A shot that is dropped on its way (another shot, a line, `release()`, a new journey) still lets whoever waits for it go on.
 The floor under the lens is the camera's own ray (+0.35 m). What has no collider (tree crowns, foliage cards, small
 props, a passer-by) thins out by an ordered dither near the lens: the `mv_near` shader global (x on, reaches 1.5 m
 flora and the flower sea's heads, stems and petals, 0.6 m world toon, 0.45 m cel) while this follow camera frames her.

@@ -933,8 +933,9 @@ func _south_beat() -> void:
 	var cam = G.sys("camera")
 	var lp: Vector3 = lamps[0].pos if not lamps.is_empty() else from + Vector3(0, 9, 0)
 	if cam:
-		var dir := Vector3(from.x - lp.x, 0, from.z - lp.z).normalized()
-		cam.cinematic(lp + Vector3(0, 1.2, 0) - dir * 3.0, from + Vector3(0, 1.0, 0), 1.6)
+		# over the battlements and out along the road he takes: his light grows small there
+		var out := Vector3(lp.x - float(X.FB.CROWN.x), 0, lp.z - float(X.FB.CROWN.z)).normalized()
+		cam.cinematic(lp + Vector3(0, 1.2, 0) + out * 2.2, from + (X.anchor("c_e3_road2") - from).limit_length(20.0), 1.6)
 	await X.wait(1.8)
 	if X.key != "c_e3_south":
 		return

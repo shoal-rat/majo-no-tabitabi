@@ -733,7 +733,7 @@ func _rest() -> void:
 	await _wait(0.45)
 	var cam = _cam()
 	if cam:
-		cam.cinematic(Vector3(b.x, b.y + 0.8, b.z), Vector3(b.x + 0.5, b.y + 6.0, b.z + 1.4), 0.0)
+		cam.cinematic(Vector3(b.x, b.y + 0.8, b.z), Vector3(b.x + 0.5, b.y + 6.0, b.z + 1.4), 0.0, "inOut", true)
 	_fade_ui(0.0, 0.9)
 	await S.dialogue.play("inn", {"cam": false, "keep_cam": true})
 	if S.beats:
@@ -840,8 +840,10 @@ func _pass_walker(n) -> void:
 	var d: Vector3 = _walker.dir
 	var cam = _cam()
 	if cam:
-		await cam.cinematic(Vector3(w.x + d.x * 6.0 - d.z * 3.0, w.y + 1.3, w.z + d.z * 6.0 + d.x * 3.0),
-			Vector3(w.x + d.x * 2.5, w.y + 1.0, w.z + d.z * 2.5), 1.3)
+		# over the tall grass of the slope before him
+		var lens := Vector3(w.x + d.x * 6.0 - d.z * 3.0, w.y + 1.3, w.z + d.z * 6.0 + d.x * 3.0)
+		lens.y = maxf(lens.y, _height(lens.x, lens.z) + 2.0)
+		await cam.cinematic(lens, Vector3(w.x + d.x * 2.5, w.y + 1.0, w.z + d.z * 2.5), 1.3)
 	if ses != S.session:
 		return
 	await S.dialogue.play("walker", {"cam": false, "keep_cam": true})

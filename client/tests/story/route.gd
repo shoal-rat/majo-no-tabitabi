@@ -373,7 +373,7 @@ func aim_at(target: Vector3) -> void:
 	var dir := (target - from).normalized()
 	P.yaw = atan2(dir.x, dir.z)
 	if cam:
-		cam.cinematic(from - dir * 0.8 + Vector3(0, 0.1, 0), target, 0.0)
+		cam.cinematic(from - dir * 0.8 + Vector3(0, 0.1, 0), target, 0.0, "inOut", true)
 	await f(2)
 
 
