@@ -13,7 +13,7 @@ void vertex() { seed = COLOR.r; }
 void fragment() {
 	float run = fract(UV.y * 2.2 + TIME * (1.7 + seed * 0.6) + seed * 7.0);
 	float drop = smoothstep(0.0, 0.08, run) * (1.0 - smoothstep(0.16, 0.42, run));
-	float side = 1.0 - abs(UV.x - 0.5) * 2.0;
+	float side = clamp(1.0 - abs(UV.x - 0.5) * 2.0, 0.0, 1.0);   // seen on edge the uv runs far out
 	float ends = smoothstep(0.0, 0.08, UV.y) * smoothstep(0.0, 0.12, 1.0 - UV.y);
 	ALBEDO = vec3(0.78, 0.88, 1.0);
 	ALPHA = drop * side * ends * 0.62;
@@ -140,7 +140,7 @@ static func raincloud() -> Node3D:
 	return n
 
 
-## A sheep that sat down under a tree when the rain came.
+## A straw hat, worn over the eyes by those who count sheep.
 static func straw_hat() -> Node3D:
 	return node("straw_hat", func(k):
 		var straw := Color("e6c679")
@@ -179,6 +179,7 @@ static func hurdle() -> Node3D:
 				k.beam(Vector3(s * 0.30, 0.0, z), Vector3(-s * 0.12, 0.66, z), 0.065, BEAM, WOOD), 90.0)
 
 
+## A sheep that sat down under a tree when the rain came.
 static func lamb() -> Node3D:
 	var n := Node3D.new()
 	n.add_child(_cloud("lamb_wool", [[0, 0.30, 0, 0.30], [0, 0.31, 0.24, 0.26], [0, 0.29, -0.25, 0.27], [0.14, 0.24, 0.05, 0.24], [-0.14, 0.24, -0.04, 0.24], [0, 0.47, 0.40, 0.14]],

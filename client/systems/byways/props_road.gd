@@ -369,7 +369,6 @@ static func coals() -> Node3D:
 	return n
 
 
-## A flat stone somebody keeps warm: a ring of small ones round it, a glow in the cracks (node "Glow").
 ## A stone out of a brook.
 static func _pebble(k, p: Vector3, r: float, col: Color, turn := 0.0) -> void:
 	k.lathe(p, PackedVector2Array([Vector2(0.72, -0.5) * r, Vector2(1.0, 0.02) * r, Vector2(0.84, 0.40) * r, Vector2(0.48, 0.62) * r, Vector2(0.003, 0.68 * r)]),
@@ -403,6 +402,7 @@ static func _skin(a: float, l: float) -> Vector3:
 	return Vector3(sin(a) * r * 0.80, (lerpf(ROUND[i - 1][2], ROUND[i][2], t) + 0.06 * r * sin(a + 0.6)) * 0.52, cos(a) * r * 0.66)
 
 
+## The round stone somebody keeps warm: worn corners, a vein of quartz, small ones round it, a glow in the cracks ("Glow").
 static func warm_stone() -> Node3D:
 	var n := Node3D.new()
 	n.add_child(node("warm_stone", func(k):
