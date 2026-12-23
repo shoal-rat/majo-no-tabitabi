@@ -1,9 +1,10 @@
 extends Control
 ## HUD spell dial (web hud.js .hud-spell / .hud-trio / .hud-sp.main / .hud-dango): the selected magic as a night
 ## medallion (84u) with the brass gauge ring (「契」) and the astrolabe round it, the cooldown sweep, the 「蓄能」 badge
-## top-right (gold when the 金环 gauge is full, with the ultimate key bobbing above); every magic as a glyph pip on an
+## top-right (gold when the gauge is full and she can gather light, with the ultimate key bobbing above); every magic as a glyph pip on an
 ## arc above-left (unknown: a faint dot; the selected pip larger with its element's glow); the name and mana cost under
-## it; the chip of the food she would eat next, with the heal key, to the left. Anchored by its bottom-right corner (right 30u, bottom 24u).
+## it; to the left the chip of the food she would eat next, with the heal key, and above it the paper birds once she
+## knows them (their ring runs down while they are out, then the pause). Bottom-right corner: right 30u, bottom 24u.
 ## It rests (.62) after 9 s without a swap, a charge or a fight.
 
 const T = preload("res://ui/theme/mv_tok.gd")
@@ -29,6 +30,7 @@ var kei_lb: Label
 var ult: Control
 var ult_key
 var ult_lb: Label
+var ult_hold: Label
 var cap: Control
 var cap_name: Label
 var cap_cost_ic: Control
@@ -41,6 +43,14 @@ var food_ic: Control
 var food_num: Label
 var food_key
 var food_w := 0.0
+var birds: Control
+var birds_box: Control
+var birds_ic: Control
+var birds_ring: Control
+var birds_hold: Label
+var birds_key
+var _birds_out := -1.0
+var _birds_wait := -1.0
 
 var sc := LOCKED
 var sel_icon := "lock"
@@ -78,6 +88,16 @@ func build(u) -> void:
 	food_ic.pivot_offset = Vector2(11, 11)
 	food_num = U.label(food, "0", "display", 14, T.STAR, 700, 0, true, 1.0)
 	food_key = U.keycap(food, "", true)
+	# ---- the paper birds ----
+	birds = Control.new()
+	birds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	birds.visible = false
+	add_child(birds)
+	birds_box = MvBox.make(birds, "glass_chip", Rect2(), {"radius": Vector4.ONE * 15.0})
+	birds_ic = U.icon(birds, "shikigami", 19, T.STAR)
+	birds_ring = U.drawer(birds, Rect2(0, 0, 30, 30), _draw_birds)
+	birds_hold = U.tlabel(birds, "client.arts.hold", {}, "body", 12, T.STAR, 500, 0.02, true, 1.0)
+	birds_key = U.keycap(birds, "", true)
 	# ---- trio ----
 	trio = Control.new()
 	trio.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -123,6 +143,7 @@ func build(u) -> void:
 	ult.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ult.visible = false
 	main.add_child(ult)
+	ult_hold = U.tlabel(ult, "client.arts.hold", {}, "body", 12, T.BRASS2, 500, 0.02, true, 1.0)
 	ult_key = U.keycap(ult, "", true)
 	ult_lb = U.tlabel(ult, "ui.hud.gaugeReady", {}, "display", 12.5, T.BRASS2, 600, 0.12, true, 1.0)
 	# ---- the caption ----
@@ -139,16 +160,27 @@ func relabel() -> void:
 	food_key.set_text(ui.input.key_label("heal"))
 	ult_key.set_text(ui.input.key_label("ultimate"))
 	HK.place(kei_lb, roundf((26 - HK.text_w(kei_lb)) * 0.5), 0, 26)
-	var lw := HK.text_w(ult_lb)
-	var kw: float = ult_key.size.x
-	var w := kw + 6 + lw
+	ult_hold.visible = ui.touch == null and ui.model.by_holding("ultimate")
+	var x := HK.place(ult_hold, 0, 0, 22) + 5 if ult_hold.visible else 0.0
+	ult_key.position = Vector2(x, 2)
+	x += ult_key.size.x + 6
+	var w: float = x + HK.place(ult_lb, x, 0, 22)
 	ult.size = Vector2(w, 22)
 	ult.position = Vector2(roundf(S * 0.5 - w * 0.5), -40)
-	ult_key.position = Vector2(0, 2)
-	HK.place(ult_lb, kw + 6, 0, 22)
 	_dg = -1
 	_sel_idx = -2
 	_layout_food()
+	birds_key.set_text(ui.input.key_label("summon"))
+	birds_hold.visible = ui.touch == null and ui.model.by_holding("summon")
+	x = 33.0
+	if birds_hold.visible:
+		x += HK.place(birds_hold, x, 0, 30) + 5
+	birds_key.visible = ui.touch == null
+	birds_key.position = Vector2(x, 6)
+	birds.size = Vector2(x + birds_key.size.x + 6 if ui.touch == null else 30.0, 30)
+	birds_box.size = birds.size
+	birds_ic.position = Vector2(5.5, 5.5)
+	birds.position = Vector2(TRIO.x - 62 - birds.size.x, -30 - 30 - 37)
 
 
 func _layout_food() -> void:
@@ -247,6 +279,18 @@ func update(rdt: float, v: Dictionary) -> Dictionary:
 		food_num.text = str(dg)
 		_layout_food()
 		food.modulate.a = 0.5 if dg <= 0 else 1.0
+	var bd: Dictionary = model.birds()
+	if bd.known != birds.visible:
+		birds.visible = bd.known
+		relabel()
+	if bd.known:
+		var left := roundf(bd.out * 90.0) / 90.0
+		var pause := roundf(bd.wait * 48.0) / 48.0
+		if left != _birds_out or pause != _birds_wait:
+			_birds_out = left
+			_birds_wait = pause
+			birds_ic.modulate.a = 1.0 if left > 0.0 or pause <= 0.0 else 0.45
+			birds_ring.queue_redraw()
 	if _food_hop < 1.0:
 		_food_hop = minf(1.0, _food_hop + rdt / 0.32)
 		food_ic.scale = Vector2.ONE * lerpf(0.6, 1.0, HK.ease_back(_food_hop, 2.4))
@@ -326,6 +370,15 @@ func _restyle(s: Dictionary, known: int) -> void:
 	if show_cost:
 		cap_cost_ic.position = Vector2(x + nw + 8, 4.5)
 		HK.place(cap_cost, x + nw + 8 + 11.5 + 2, 0, 20)
+
+
+## Their stay as a gold ring that runs down; then the pause before they can be called again, thin and pale.
+func _draw_birds(ci: Control) -> void:
+	var c := Vector2(15, 15)
+	if _birds_out > 0.0:
+		ci.draw_arc(c, 13.0, -PI * 0.5, -PI * 0.5 + TAU * _birds_out, 40, T.BRASS2, 2.2, true)
+	elif _birds_wait > 0.0:
+		ci.draw_arc(c, 13.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - _birds_wait), 40, T.rgba(236, 217, 164, 0.4), 1.4, true)
 
 
 func _draw_icon(ci: Control) -> void:

@@ -184,6 +184,29 @@ func food() -> Dictionary:
 	return c.food if c and "food" in c else _no_food
 
 
+## The paper birds for their chip at the dial: {known, out (0..1 of their stay left), wait (0..1 of the pause left)}.
+var _birds := {"known": false, "out": 0.0, "wait": 0.0}
+
+func birds() -> Dictionary:
+	if sample.has("birds"):
+		return sample.birds
+	var s = sys("spells")
+	_birds.known = s != null and ability("shikigami")
+	if _birds.known:
+		var c = s.arts.cranes
+		_birds.out = clampf(1.0 - float(c.t) / float(c.life), 0.0, 1.0) if c != null else 0.0
+		_birds.wait = clampf(s.cooldown("shikigami") / float(s.Book.BOOK.shikigami.small.cd), 0.0, 1.0)
+	return _birds
+
+
+## The key of `hold` also has an art on a tap ("thread" or "rewind"), so this one is written "hold Z".
+func by_holding(hold: String) -> bool:
+	if sample.has("abilities"):
+		return true
+	var c = sys("craft")
+	return c != null and c.knows("thread" if hold == "summon" else "rewind")
+
+
 func ability(id: String) -> bool:
 	if sample.has("abilities"):
 		return bool(sample.abilities.get(id, false))

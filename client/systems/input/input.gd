@@ -20,13 +20,15 @@ extends Node
 ## the player reads it in its own physics step.
 
 const Trackpad = preload("res://systems/input/trackpad.gd")
+const Split = preload("res://systems/input/split.gd")
 const DEFAULT_BINDINGS := {
 	# gameplay
 	"forward": ["KeyW", "ArrowUp"], "back": ["KeyS", "ArrowDown"], "left": ["KeyA", "ArrowLeft"], "right": ["KeyD", "ArrowRight"],
 	"jump": ["Space"], "descend": ["KeyC", "ControlLeft"], "sprint": ["ShiftLeft", "ShiftRight"], "autoForward": [],
 	"broom": ["KeyF"], "interact": ["KeyE"], "dodge": ["KeyQ"], "attack": ["Mouse0"], "cast": ["Mouse2"], "guard": ["KeyR"],
 	"heal": ["KeyX"], "summon": ["KeyZ"], "ultimate": ["KeyG"], "lock": ["Mouse1", "KeyT"], "wheel": ["Tab"],
-	"thread": ["KeyZ"], "rewind": ["KeyG"], "craftTurn": [], "craftTilt": [], "craftNear": [], "craftFar": [],
+	"thread": ["KeyZ"], "rewind": ["KeyG"],   # always the summon and ultimate keys (split.gd): one row each in the settings
+	"craftTurn": [], "craftTilt": [], "craftNear": [], "craftFar": [],
 	"el1": ["Digit1"], "el2": ["Digit2"], "el3": ["Digit3"], "el4": ["Digit4"], "el5": ["Digit5"], "el6": ["Digit6"],
 	"el7": ["Digit7"], "el8": ["Digit8"],
 	# always available
@@ -41,10 +43,13 @@ const REBIND := ["forward", "back", "left", "right", "jump", "descend", "sprint"
 ## Keys the player may not take (web NO_BIND): menus, the OS and screenshots keep them.
 const NO_BIND := ["Escape", "Enter", "NumpadEnter", "Backspace", "MetaLeft", "MetaRight", "Tab", "F5", "F11", "F12"]
 
-## Gamepad (client addition; not rebindable this round). Buttons by JoyButton, triggers as axes.
+## Gamepad (client addition; not rebindable this round). Buttons by JoyButton, triggers as axes. The left stick's click
+## is the summon key. The right arm of the cross keeps her going straight ahead; once she knows an art of the ultimate
+## key it is that key while she is on foot (_pad_has).
 const PAD_BUTTONS := {
 	"jump": [JOY_BUTTON_A], "dodge": [JOY_BUTTON_B], "interact": [JOY_BUTTON_X], "broom": [JOY_BUTTON_Y],
-	"sprint": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_STICK], "descend": [JOY_BUTTON_RIGHT_SHOULDER],
+	"sprint": [JOY_BUTTON_LEFT_SHOULDER], "thread": [JOY_BUTTON_LEFT_STICK], "summon": [JOY_BUTTON_LEFT_STICK],
+	"rewind": [JOY_BUTTON_DPAD_RIGHT], "ultimate": [JOY_BUTTON_DPAD_RIGHT], "descend": [JOY_BUTTON_RIGHT_SHOULDER],
 	"lock": [JOY_BUTTON_RIGHT_STICK], "guard": [JOY_BUTTON_DPAD_DOWN], "heal": [JOY_BUTTON_DPAD_UP],
 	"wheel": [JOY_BUTTON_DPAD_LEFT], "autoForward": [JOY_BUTTON_DPAD_RIGHT], "map": [JOY_BUTTON_BACK],
 	"pause": [JOY_BUTTON_START], "confirm": [JOY_BUTTON_A], "cancel": [JOY_BUTTON_B],
@@ -90,6 +95,7 @@ var _headless := false
 var _pad := -1
 var _pad_hints := {}
 var trackpad := Trackpad.new()
+var split := Split.new()
 var hand := preload("res://systems/input/hand_cast.gd").new()
 var pointer_denied := false
 var _trackpad_auto := false
@@ -206,6 +212,14 @@ func _physical(action: String) -> bool:
 	return not _talk_down.has(action) and InputMap.has_action(action)
 
 
+func _pad_has(action: String) -> bool:
+	if _pad < 0 or action not in ["autoForward", "rewind", "ultimate"]:
+		return true
+	var p = G.sys("player")
+	var arts: bool = p != null and not p.on_broom and split.known("rewind")
+	return arts != (action == "autoForward")
+
+
 func held(action: String) -> bool:
 	if not _ok(action):
 		return false
@@ -218,7 +232,8 @@ func pressed(action: String) -> bool:
 	# B cancels the spell wheel. Its gameplay edge must not also start a dodge.
 	if not _ok(action) or _consumed.has(action):
 		return false
-	var edge: bool = (_vpressed if Engine.is_in_physics_frame() else _vframe_down).has(action) or (_physical(action) and Input.is_action_just_pressed(action))
+	var edge: bool = (_vpressed if Engine.is_in_physics_frame() else _vframe_down).has(action) or (
+			_physical(action) and Input.is_action_just_pressed(action) and split.passes(action) and _pad_has(action))
 	if edge and (action == "dodge" or action.begins_with("el")):
 		var ui = G.sys("ui")
 		if ui and ui.get("wheel_open") == true:
@@ -289,7 +304,7 @@ func code_label(c: String) -> String:
 
 # ---- per tick ---------------------------------------------------------------------------------------------------------
 
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
 	if hand.enabled:
 		hand.tick(self, Time.get_ticks_msec())
 	# virtual presses become visible for exactly this tick
@@ -298,6 +313,7 @@ func _physics_process(_dt: float) -> void:
 	_vpend_down = {}
 	_vpend_up = {}
 	_consumed.clear()
+	split.tick(dt, G.mode == "play", _talk_down, _vpressed)
 	if not _talk_down.is_empty():
 		for a in _talk_down.keys():
 			if not Input.is_action_pressed(a) and not Input.is_action_just_released(a) and not Input.is_action_just_pressed(a):
@@ -586,6 +602,8 @@ func apply_bindings() -> void:
 			var code: String = Trackpad.SHORTCUTS[action]
 			if want[action] == _default_keys[action] and not want.values().has(code):
 				bindings[action].append(code)
+	for tap in Split.PAIRS:
+		bindings[tap] = (bindings[Split.PAIRS[tap]] as Array).duplicate()
 	_build_input_map()
 	G.emit("input:rebound")
 

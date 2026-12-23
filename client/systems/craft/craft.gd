@@ -135,6 +135,10 @@ func learn(art: String, silent := false) -> bool:
 var busy: bool:
 	get: return mode != "off" or (rewind != null and rewind.busy)
 
+## On her feet and in control: the thread and the back-light can be used at all (the shared keys ask, spells.key_arts).
+var hands_free: bool:
+	get: return _can_use()
+
 var holding: CraftPart:
 	get: return _hold.get("body") if _hold.has("body") else null
 

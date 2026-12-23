@@ -58,6 +58,7 @@ const PAD_LABEL := {
 	"pause": "Start", "map": "Back", "confirm": "A", "cancel": "B", "wheel": "←",
 	"attack": "RT", "cast": "LT", "dodge": "B", "broom": "Y", "guard": "↓", "heal": "↑",
 	"jump": "A", "descend": "RB", "sprint": "LB", "interact": "X", "lock": "RS", "autoForward": "→",
+	"thread": "LS", "summon": "LS", "rewind": "→", "ultimate": "→",
 }
 const PAD_BUTTON := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
