@@ -19,6 +19,7 @@ var over_time := RenderingServer.get_current_rendering_method() != "gl_compatibi
 var size := Vector2i.ZERO        # of the picture
 var _rays := _pass(RAYS)
 var _kept: Array[SubViewport] = [_pass(KEEP), _pass(KEEP)]
+var _all: Array[ShaderMaterial] = [_mat(_rays), _mat(_kept[0]), _mat(_kept[1])]
 var _now := 0                    # the picture drawn last
 var _turn := 0
 var _fresh := true
@@ -63,16 +64,17 @@ static func _resize(vp: SubViewport, s: Vector2i) -> void:
 
 
 func put(param: String, value: Variant) -> void:
-	for vp: SubViewport in [_rays, _kept[0], _kept[1]]:
-		_mat(vp).set_shader_parameter(param, value)
+	for m in _all:
+		m.set_shader_parameter(param, value)
 
 
 func get_param(param: String) -> Variant:
-	return _mat(_rays).get_shader_parameter(param)
+	return _all[0].get_shader_parameter(param)
 
 
 func pictures() -> Array[Texture2D]:
-	return [_kept[0].get_texture(), _kept[1].get_texture()] if over_time else [_rays.get_texture(), _rays.get_texture()]
+	var two := _kept if over_time else [_rays, _rays] as Array[SubViewport]
+	return [two[0].get_texture(), two[1].get_texture()]
 
 
 func renew() -> void:

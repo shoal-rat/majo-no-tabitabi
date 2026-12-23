@@ -52,17 +52,21 @@ vec3 stars(vec3 d, vec2 uv, float px, float n, float share, float size, float ga
 	return tint * light * gain * mag * (0.8 + 0.2 * sin(mv_look.w * (1.0 + 3.0 * k.z) + k.y * 40.0));
 }
 
-// The Milky Way: a faint, clouded band with a dark rift, across the half of the sky the Moon leaves dark. Returns its
-// light (rgb) and how many more faint stars stand in it (a).
+// The Milky Way: a faint band of light and star dust, dark lanes fraying along its middle, across the half of the sky the
+// Moon leaves dark. Returns its light (rgb) and how many more faint stars stand in it (a).
 const vec3 BAND_POLE = vec3(0.350, 0.550, 0.758);
-vec4 milky_way(vec3 d, vec2 uv) {
-	vec4 a = texture(noise4, uv * 0.42 + 0.13), b = texture(noise4, uv * 1.3 + 0.41);
-	float lat = dot(d, BAND_POLE) + (a.r - 0.5) * 0.12 + (b.r - 0.5) * 0.06;
-	float band = exp(-lat * lat * 24.0), heart = exp(-lat * lat * 110.0);
-	float rift = exp(-pow((lat + (b.g - 0.5) * 0.12 - 0.02) * 17.0, 2.0)) * smoothstep(0.42, 0.72, 0.6 * a.b + 0.4 * b.a);
-	float clots = 0.6 + 0.8 * smoothstep(0.30, 0.75, 0.45 * a.g + 0.35 * b.r + 0.2 * b.b);
-	float k = (0.35 * band + 0.65 * heart) * clots * (1.0 - 0.55 * rift);
-	return vec4(mix(vec3(0.44, 0.62, 1.0), vec3(0.94, 0.90, 0.94), heart * clots * 0.7) * k, k);
+vec4 milky_way(vec3 d) {
+	float lat = dot(d, BAND_POLE);
+	if (abs(lat) > 0.46) return vec4(0.0);
+	float along = atan(dot(d, vec3(0.231, -0.835, 0.499)), dot(d, vec3(-0.908, 0.0, 0.419))) / TAU;   // whole tiles go round
+	vec4 a = textureLod(noise4, vec2(along * 4.0, lat * 1.3 + 0.2), 0.0), b = textureLod(noise4, vec2(along * 11.0, lat * 3.2 + 0.6), 0.0);
+	vec4 c = textureLod(noise4, vec2(along * 27.0, lat * 7.0), 0.0);
+	lat += (a.r - 0.5) * 0.14 + (b.r - 0.5) * 0.05;
+	float band = exp(-lat * lat * 26.0), heart = exp(-lat * lat * 130.0);
+	float grain = 0.45 + 1.1 * smoothstep(0.30, 0.74, 0.40 * a.g + 0.35 * b.g + 0.25 * c.r);
+	float dust = 0.44 * a.b + 0.36 * b.a + 0.20 * c.g + 0.12 * exp(-pow((lat - 0.015) * 13.0, 2.0));
+	float k = (0.18 * band + 0.82 * heart) * grain * (1.0 - 0.80 * smoothstep(0.48, 0.70, dust));
+	return vec4(mix(vec3(0.44, 0.62, 1.0), vec3(1.0, 0.90, 0.88), clamp(heart * grain * 0.6, 0.0, 1.0)) * k, k);
 }
 
 // The Moon's face at view direction d (nd = its centre): sphere-shaded gibbous (light MOON_PHASE off full, from the
@@ -135,9 +139,10 @@ void sky() {
 		float night = max(smoothstep(0.03, 0.17, -mv_sun_dir.y), smoothstep(0.65, 1.0, mv_sky.w));
 		if (night > 0.0 && cloud < 1.0 && el > -0.05) {
 			vec2 uv = d.xz / sqrt(1.0 + d.y);
-			vec4 way = milky_way(d, uv);
+			vec4 way = milky_way(d);
 			vec3 s = stars(d, uv, px, 11.0, 0.30, 0.0012, 4.0) + stars(d, uv, px, 38.0, 0.30, 0.0008, 1.6)
-				+ stars(d, uv, px, 120.0, 0.16 + 0.44 * way.a, 0.0006, 1.0) + way.rgb * 0.055 * (1.0 - 0.35 * mk);
+				+ stars(d, uv, px, 120.0, 0.16 + 0.44 * way.a, 0.0006, 1.0) + way.rgb * 0.060 * (1.0 - 0.35 * mk);
+			if (way.a > 0.05) s += stars(d, uv, px, 260.0, 0.75 * min(way.a, 1.0), 0.0005, 0.9);   // star dust
 			col += s * night * smoothstep(-0.04, 0.16, el) * (1.0 - 0.94 * mk * exp(-aM / 0.24));
 		}
 		if (bank.a > 0.0) col = mix(col, cloud_colour(bank.rgb, air), bank.a);

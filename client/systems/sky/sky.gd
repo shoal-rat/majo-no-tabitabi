@@ -722,11 +722,10 @@ func scene_gain() -> float:
 	return 1.0 / maxf(env.tonemap_exposure, 0.001) if env else 1.0
 
 
-## The eye opens a little down in the City of Magic's streets, where hardly any sky is seen: they stay dim canyons, but
-## one can read them. 1 on the roofs and outside the walls.
-static func canyon_eye(at: Vector3) -> float:
+## How deep a point lies in the City of Magic's streets: 0 on the roofs and outside the walls .. 1.
+static func in_streets(at: Vector3) -> float:
 	var off := Vector2((at.x - CITY.x) / 235.0, (at.z - CITY.y) / 158.0).length()
-	return 1.0 + 0.24 * (1.0 - smoothstep(0.82, 1.12, off)) * (1.0 - smoothstep(46.0, 64.0, at.y))
+	return (1.0 - smoothstep(0.82, 1.12, off)) * (1.0 - smoothstep(46.0, 64.0, at.y))
 
 
 ## How high the cloud deck hangs (m) under a sky this overcast.
@@ -891,11 +890,14 @@ func _update(dt: float) -> void:
 	var fk := pow(_flash_t / _flash_dur, 2.0) if _flash_t > 0.0 else 0.0
 	sky_mat.set_shader_parameter("flash", Vector3(_flash_col.r, _flash_col.g, _flash_col.b) * fk * 0.8)
 	post_mat.set_shader_parameter("flash", Vector3(_flash_col.r, _flash_col.g, _flash_col.b) * fk * 0.45)
-	# out in the night dim things lose their hue; in a lamplit room they keep it
+	# down in the City of Magic's streets hardly any sky is seen: they stay dim canyons, but the eye opens a little and one
+	# can read them, by night a little more
+	var street := in_streets(cam.global_position) if cam else 0.0
+	# out in the night dim things lose their hue; in a lamplit room they keep it, and most of it in a lamplit street
 	var out := cam != null and Hearths.room_at(cam.global_position) < 0
-	_night_eye = lerpf(_night_eye, dark * NIGHT_EYE if out else 0.0, 1.0 - exp(-2.5 * dt) if _exp >= 0.0 and dt > 0.0 else 1.0)
+	_night_eye = lerpf(_night_eye, dark * NIGHT_EYE * (1.0 - 0.6 * street) if out else 0.0, 1.0 - exp(-2.5 * dt) if _exp >= 0.0 and dt > 0.0 else 1.0)
 	# exposure (eye adaptation), tone curve, bloom
-	var target := (1.0 - 0.04 * sunlight * (1.0 - 0.4 * overcast)) * (1.0 + 0.09 * dark) * exposure * (1.0 - _rain * 0.035) * canyon_eye(cam.global_position if cam else Vector3.INF)
+	var target := (1.0 - 0.04 * sunlight * (1.0 - 0.4 * overcast)) * (1.0 + 0.09 * dark) * exposure * (1.0 - _rain * 0.035) * (1.0 + (0.24 + 0.30 * dark) * street)
 	_exp = target if _exp < 0.0 or dt <= 0.0 else lerpf(_exp, target, 1.0 - exp(-1.8 * dt))
 	post_mat.set_shader_parameter("tone_exp", _exp * float(look["exp"]) * scene_gain())
 	post_mat.set_shader_parameter("tone_ct", float(look["ct"]))

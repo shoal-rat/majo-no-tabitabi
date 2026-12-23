@@ -108,7 +108,10 @@ func run(t) -> void:
 	if int(sky._q.get("shadow_size", 2048)) > 0:
 		t.ok(sky.sun.shadow_enabled and sky.sun.shadow_opacity > 0.9, "1 h: the Moon casts shadows")
 		t.ok(sky.sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL and sky.sun.directional_shadow_max_distance <= S.MOON_SHADOW_M, "1 h: one shadow map, close round her (%.0f m)" % sky.sun.directional_shadow_max_distance)
-	t.ok(sky._night_eye > 0.3 or sky._exp < 0.0, "1 h: out of doors dim things lose their hue (%.2f)" % sky._night_eye)
+	sky._update(0.0)   # the eye settles at once
+	var eye_cam: Camera3D = sky.get_viewport().get_camera_3d()
+	if eye_cam and S.Hearths.room_at(eye_cam.global_position) < 0:
+		t.ok(sky._night_eye > 0.3, "1 h: out of doors dim things lose their hue (%.2f)" % sky._night_eye)
 	# at episode two's story night (angle 4.2) it stands where the web's moon billboard stood
 	sky.set_hour(4.2 / PI * 12.0 + 6.0)
 	await t.frames(2)
@@ -180,19 +183,20 @@ func run(t) -> void:
 	var white: float = _const_of("res://systems/weather/cloud_look.gdshaderinc", "CLOUD_WHITE")
 	t.ok(white > 3.0 and white < sky.env.glow_hdr_threshold, "no cloud blooms by day, however bright (%.1f < %.1f)" % [white, sky.env.glow_hdr_threshold])
 	# one picture of them for the dome and for what stands in front of the land, at a share of the view's size
-	var cm: ShaderMaterial = sky.clouds.mat
-	var billow: ImageTexture3D = cm.get_shader_parameter("cloud_billow")
+	var clouds = sky.clouds
+	var billow: ImageTexture3D = clouds.get_param("cloud_billow")
 	t.ok(billow != null and billow.get_width() == 96 and billow.get_depth() == 96 and billow.has_mipmaps(), "the clouds' lobes are there with their far steps")
-	t.ok(cm.get_shader_parameter("cloud_plan") != null and cm.get_shader_parameter("cloud_near") != null, "the clouds' plan and its map of empty air are there")
-	t.ok(sky.sky_mat.get_shader_parameter("cloud_view") == sky.clouds.get_texture(), "the dome shows the clouds' picture")
+	t.ok(clouds.get_param("cloud_plan") != null and clouds.get_param("cloud_near") != null, "the clouds' plan and its map of empty air are there")
+	var pics: Array[Texture2D] = clouds.pictures()
+	t.ok(sky.sky_mat.get_shader_parameter("cloud_view") == pics[0] and sky.sky_mat.get_shader_parameter("cloud_view_b") == pics[1], "the dome shows the clouds' picture")
 	t.ok(sky.sky_mat.get_shader_parameter("cloud_banks") == sky.banks.get_texture(), "and the giants on the horizon behind it")
-	t.ok(sky.clouds.size.x >= int(sky.view.size.x * sky.clouds.share) and sky.clouds.size.x <= int(sky.view.size.x * sky.clouds.share) + 2, "the picture is a share of the view (%s of %s)" % [sky.clouds.size, sky.view.size])
+	_picture(t, load("res://systems/weather/cloud_view.gd"))
 	# a grey day: slate clouds, a skyline paler than its deck, no giants; over the deck the sun shines on white ones
 	var grey_sh: Vector3 = S.cloud_col("sh", 0.8, 1.0)
 	t.ok(_lum(grey_sh) < _lum(S.cloud_col("sh", 0.8, 0.0)) * 0.5 and grey_sh.z < grey_sh.x * 2.0, "a grey deck is slate, not blue (%s)" % grey_sh)
 	t.ok(_lum(S.GREY_HOR) > _lum(grey_sh) * 3.0, "under it the skyline is pale")
-	t.eq(sky.canyon_eye(Vector3(0, 5, 0)), 1.0, "open country: the exposure is the sky's own")
-	t.ok(sky.canyon_eye(Vector3(sky.CITY.x, 31, sky.CITY.y)) > 1.15 and sky.canyon_eye(Vector3(sky.CITY.x, 80, sky.CITY.y)) == 1.0, "the eye opens in the city's streets, not over its roofs")
+	t.eq(sky.in_streets(Vector3(0, 5, 0)), 0.0, "open country: the exposure is the sky's own")
+	t.ok(sky.in_streets(Vector3(sky.CITY.x, 31, sky.CITY.y)) > 0.9 and sky.in_streets(Vector3(sky.CITY.x, 80, sky.CITY.y)) == 0.0, "the eye opens in the city's streets, not over its roofs")
 	var wt = g.sys("water") if g.has_sys("water") else null
 	if wt and wt.get("mirror"):
 		var clip: float = sky.air_clip
@@ -202,3 +206,36 @@ func run(t) -> void:
 static func _const_of(path: String, name: String) -> float:
 	var m := RegEx.create_from_string("const float " + name + " = ([0-9.]+)").search(FileAccess.get_file_as_string(path))
 	return float(m.get_string(1)) if m else -1.0
+
+
+## The clouds' picture built up over time: a share of the view, a quarter of its rays a frame, two pictures in turn, all of
+## it afresh after a cut.
+func _picture(t, View) -> void:
+	var v = View.new()
+	v.over_time = true
+	var cam := Camera3D.new()
+	t.root.add_child(cam)
+	cam.position = Vector3(0, 400, 0)
+	var fresh := func(i: int): return v._mat(v._kept[i]).get_shader_parameter("fresh")
+	var a: int = v.follow(cam, Vector2(1920, 1080), Vector2.ZERO)
+	t.eq(v.size, Vector2i(960, 540), "the clouds' picture is half the view's size")
+	t.eq(v._rays.size, Vector2i(480, 270), "a frame draws a quarter of it")
+	t.ok(fresh.call(a), "the first picture is drawn whole")
+	cam.position.z = -1.0
+	var b: int = v.follow(cam, Vector2(1920, 1080), Vector2(3.0, 0.0))
+	t.ok(a != b and v.pictures()[a] != v.pictures()[b], "two pictures in turn, each built on the other")
+	t.ok(not fresh.call(b), "the next one carries the last over")
+	var moved: Vector3 = v._mat(v._kept[b]).get_shader_parameter("moved")
+	t.ok(moved.is_equal_approx(Vector3(3.0, 0.0, -1.0)), "by the way of the camera and of the wind (%s)" % moved)
+	# what stood ahead of the last camera is found where it stood in the last picture: the middle
+	var m: ShaderMaterial = v._mat(v._kept[b])
+	var ahead := Vector3(0.0, 0.0, -500.0)
+	var w := ahead.dot(m.get_shader_parameter("was_w"))
+	t.ok(absf(ahead.dot(m.get_shader_parameter("was_u")) / w - 0.5) < 1e-4 and absf(ahead.dot(m.get_shader_parameter("was_v")) / w - 0.5) < 1e-4, "the last camera's middle is the middle of its picture")
+	cam.position.x = 500.0
+	t.ok(fresh.call(v.follow(cam, Vector2(1920, 1080), Vector2.ZERO)), "after a cut it starts afresh")
+	v.over_time = false
+	v.follow(cam, Vector2(1280, 720), Vector2.ZERO)
+	t.eq(v._rays.size, Vector2i(640, 360), "without the past every ray is drawn every frame")
+	v.free()
+	cam.free()
