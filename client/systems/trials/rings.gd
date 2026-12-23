@@ -226,6 +226,10 @@ func crossed(r: Dictionary, from: Vector3, to: Vector3, radius: float, dir := 1.
 	return from.lerp(to, f).distance_to(rp) < radius * 1.2
 
 
+func _entered(c: Dictionary, r: Dictionary, p: Vector3, dir: float) -> bool:
+	return absf(p.x - r.pos.x) < 30.0 and absf(p.z - r.pos.z) < 30.0 and crossed(r, _prev, p, float(c.def.radius), dir)
+
+
 func begin(c: Dictionary, kind := "") -> void:
 	var seq: Array = c.rings
 	if kind == "night":
@@ -345,7 +349,7 @@ func finish(ok: bool, reason := "far"):
 	var B = G.sys("byways")
 	if R.kind != "":
 		if B:
-			B.jobs.pay("ring_%s_%s" % [id, R.kind])
+			B.jobs.pay("ring_%s_%s" % [id, R.kind], 0, false, tier < 3)
 	elif tier < had:
 		var pay: Dictionary = T.wd().get("RING_PAY", {})
 		var tab := [int(pay.get("gold", 100)), int(pay.get("silver", 60)), int(pay.get("bronze", 35)), 0]
@@ -396,12 +400,10 @@ func update(dt: float, playing: bool) -> void:
 		# the first ring starts the course (on the broom, not right after a finish), at night the last one starts it backwards
 		if P.on_broom and time - _last_end > REARM:
 			for c in courses:
-				for back: bool in ([false, true] if company.lit(c) else [false]):
-					var r: Dictionary = c.rings.back() if back else c.rings[0]
-					if run != null or absf(p.x - r.pos.x) > 30.0 or absf(p.z - r.pos.z) > 30.0:
-						continue
-					if crossed(r, _prev, p, float(c.def.radius), -1.0 if back else 1.0):
-						begin(c, "night" if back else ("rival" if company.asked == str(c.def.id) else ""))
+				if _entered(c, c.rings[0], p, 1.0):
+					begin(c, "rival" if company.asked == str(c.def.id) else "")
+				elif company.lit(c) and _entered(c, c.rings.back(), p, -1.0):
+					begin(c, "night")
 				if run != null:
 					break
 		_prev = p
@@ -450,9 +452,15 @@ func journal() -> Array:
 			"len": roundi(float(c.len)), "medals": c.def.medals})
 		for kind in ["night", "rival"]:
 			var v = rec(id + ":" + kind)
-			if v:
-				out.append({"id": id + ":" + kind, "name": _name(id, kind), "from": T.lm_name(str(c.def.start)), "best": v.get("best"),
-					"medal": MEDALS[int(v.medal)] if int(v.medal) < 3 else null, "len": roundi(float(c.len)), "medals": c.def.medals})
+			if v == null:
+				continue
+			var won := int(v.medal) < 3
+			var row := {"id": id + ":" + kind, "name": _name(id, kind), "from": T.lm_name(str(c.def.start)), "best": v.get("best"),
+				"medal": MEDALS[int(v.medal)] if won else null, "len": roundi(float(c.len)),
+				"medals": c.def.medals.map(func(x): return snappedf(float(x) * company.slack(kind), 0.1))}
+			if kind == "rival":        # a first and a second, no medals
+				row.merge({"medals": [], "word": G.t("byways.rings.row." + ("won" if won else "lost"), {"t": "%.1f" % float(v.best)})}, true)
+			out.append(row)
 	return out
 
 

@@ -140,10 +140,11 @@ static func detail(flow: Control, q: Dictionary) -> void:
 				U.label(v, str(r.get("name", "")), "display", 16.0, T.INK, 600, 0.06, false, 1.4)
 				U.label(v, tt("page.ringFrom", {"from": r.get("from", ""), "len": r.get("len", 0)}), "body", 13.0, T.INK3, 400, 0.0, false, 1.5)
 				var best = r.get("best")
-				U.label(v, tt("page.ringBest", {"t": "%.1f" % float(best), "medal": tt("medal." + str(r.get("medal", "none") if r.get("medal") else "none"))})
+				U.label(v, str(r.word) if r.has("word") else tt("page.ringBest", {"t": "%.1f" % float(best), "medal": tt("medal." + str(r.get("medal", "none") if r.get("medal") else "none"))})
 					if best != null else tt("page.ringNone"), "body", 13.0, T.INK3, 400, 0.0, false, 1.5)
 				var m: Array = r.get("medals", [0, 0, 0])
-				U.label(v, tt("page.ringMedals", {"g": m[0], "s": m[1], "b": m[2]}), "body", 13.0, T.INK3, 400, 0.0, false, 1.5)
+				if m.size() == 3:
+					U.label(v, tt("page.ringMedals", {"g": m[0], "s": m[1], "b": m[2]}), "body", 13.0, T.INK3, 400, 0.0, false, 1.5)
 		_:
 			K.ghost(flow, "map", true)
 			K.kick(v, [tt("page.tab")])

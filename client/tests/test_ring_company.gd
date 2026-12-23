@@ -16,6 +16,7 @@ var P
 var B
 var sv
 var ends: Array = []
+var paid := 0                  # stardust for the last flight
 
 
 func run(t_) -> void:
@@ -94,9 +95,12 @@ func _line_up(r: Dictionary, dir := 1.0) -> void:
 func _fly(rings: Array, dir := 1.0, secs := 0.0) -> Dictionary:
 	var n := ends.size()
 	for i in rings.size():
-		if i == rings.size() - 1 and secs > 0.0:
+		var last: bool = i == rings.size() - 1
+		if last and secs > 0.0:
 			R.run.t = secs
+		var dust: int = sv.item_count("stardust")
 		await _through(rings[i], dir)
+		paid = sv.item_count("stardust") - dust if last else 0
 	return ends.back() if ends.size() > n else {}
 
 
@@ -141,17 +145,21 @@ func _night() -> void:
 	t.ok(not c.rings[1].node.visible, "… the ones between are not")
 	var back: Array = c.rings.duplicate()
 	back.reverse()
-	var dust: int = sv.item_count("stardust")
+	var slow := await _fly(back, -1.0, float(c.def.medals[2]) * 1.12 + 4.0)
+	t.ok(str(slow.get("kind")) == "night" and slow.get("medal") == null, "too slow for a medal by night")
+	t.eq(paid, 10, "… that is ten, the forty wait")
+	await _line_up(last, -1.0)
+	await _hour(22.2)
 	var end := await _fly(back, -1.0, float(c.def.medals[0]) * 1.12 - 1.0)
 	t.eq(str(end.get("kind", "?")), "night", "through it the course goes backwards")
 	t.eq(str(end.get("medal")), "gold", "its times are a little longer")
 	t.ok(sv.state.wilds.rings.has(COURSE + ":night") and int(sv.state.wilds.rings[COURSE].medal) == 0, "it has a record of its own")
-	t.eq(sv.item_count("stardust") - dust, 40, "paid as a piece of day work")
-	dust = sv.item_count("stardust")
+	t.eq(paid, 40, "paid as a piece of day work")
+	B.jobs.purse()["dust"] = 0
 	await _line_up(last, -1.0)
 	await _hour(22.5)
 	await _fly(back, -1.0, 60.0)
-	t.eq(sv.item_count("stardust") - dust, 10, "the second time it is ten")
+	t.eq(paid, 10, "the second time it is ten")
 	await _hour(12.0)
 	t.ok(not last.node.visible, "by day it hangs dark again")
 
@@ -189,7 +197,16 @@ func _rival() -> void:
 	t.ok(str(end3.get("kind")) == "rival" and end3.get("medal") == null, "home after her is second")
 	t.ok(int(sv.state.wilds.rings[COURSE + ":rival"].medal) == 0, "… the first win stays in the book")
 	t.ok(home.is_finite() and int(B.jobs.purse().dust) <= 60, "all of it within the day's sixty")
-	t.eq(R.journal().filter(func(r): return str(r.id).contains(":")).size(), 2, "the journal has a row for each")
+	var rows: Array = R.journal().filter(func(r): return str(r.id).contains(":"))
+	t.eq(rows.size(), 2, "the journal has a row for each")
+	t.eq(rows[0].medals, c.def.medals.map(func(x): return snappedf(x * 1.12, 0.1)), "… by night with its own times")
+	t.ok(rows[1].medals.is_empty() and str(rows[1].word) != "", "… a race has a first and a second, no medals")
+	await _to(c.rings[3].pos)
+	await _ticks(260)
+	var gap: float = K._rival.global_position.distance_to(K._place(c)) if K._rival else -1.0
+	t.ok(gap > 8.0, "she is on her way home …")
+	await _ticks(60)
+	t.ok(K._rival != null and K._rival.global_position.distance_to(K._place(c)) < gap - 10.0, "… by air, not in a blink")
 
 
 ## Nothing of it is left when she goes away.

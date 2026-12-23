@@ -12,6 +12,7 @@ const STEP := 0.5              # s between two points of a trace (doubled as oft
 const SEE := 150.0             # m: the rival is there when she is this near
 const BESIDE := Vector3(3.2, 0.4, 0.0)   # where the rival waits, in the first ring's frame
 const HEAD := 3.0              # s of start she gives
+const HOME := 24.0             # m/s: on her way back to her place, or off for the night
 
 var R                          # rings.gd
 var d: Dictionary
@@ -29,6 +30,7 @@ var _at := 0.0
 var _old: Array = []           # the best run, as it was saved
 var _old_dt := STEP
 var _t := 0.0
+var _off := false              # her day is over
 var _hot
 var _moon: ShaderMaterial
 
@@ -102,7 +104,7 @@ func begin(run: Dictionary) -> void:
 	elif _rival:
 		_part()
 	var old = R.rec(run.key)
-	if run.kind != "rival" and old and old.get("trace") is Array and str(G.quality.get("name", "high")) != "mobile":
+	if run.kind != "rival" and old and old.get("trace") is Array and old.trace.size() >= 6 and str(G.quality.get("name", "high")) != "mobile":
 		_old = old.trace
 		_old_dt = float(old.get("dt", STEP))
 		var P = G.sys("player")
@@ -184,9 +186,7 @@ func update(dt: float, p: Vector3) -> void:
 	if d.is_empty():
 		return
 	if _rival and R.run == null:
-		var c = R.course(_course)
-		var home := _place(c)
-		_rival.wait(_rival.global_position.lerp(home, minf(1.0, dt * 2.0)) if _rival.global_position.distance_to(home) < 60.0 else _rival.global_position, p, dt)
+		_rest(dt, p)
 	_t -= dt
 	if _t > 0.0 or R.run != null:
 		return
@@ -200,8 +200,8 @@ func update(dt: float, p: Vector3) -> void:
 		R.idle()
 	var day := _within(h, d.rival.hour)
 	if _rival:
-		var c = R.course(_course)
-		if not day or (c.rings[0].pos as Vector3).distance_to(p) > SEE * 1.3 or _rival.global_position.distance_to(_place(c)) > 60.0:
+		_off = not day
+		if _rival.global_position.distance_to(p) > SEE and (_off or (R.course(_course).rings[0].pos as Vector3).distance_to(p) > SEE * 1.3):
 			_part()
 		return
 	if not day:
@@ -210,10 +210,33 @@ func update(dt: float, p: Vector3) -> void:
 		if _known(c) and (c.rings[0].pos as Vector3).distance_to(p) < SEE:
 			_course = str(c.def.id)
 			asked = ""
+			_off = false
 			_rival = Rider.make(d.rival.rider)
 			R._root.add_child(_rival)
 			_rival.global_position = _place(c)
 			return
+
+
+## Between two runs: she hovers in her place, flies back to it from where the course ended, or away over the land when her
+## day is over. She is gone once she is too far off to be seen.
+func _rest(dt: float, p: Vector3) -> void:
+	var at: Vector3 = _rival.global_position
+	var home := _place(R.course(_course))
+	if _off:
+		home = at + Vector3(at.x - p.x, 0.0, at.z - p.z).normalized() * 60.0 + Vector3(0, 24, 0)
+	var gap := at.distance_to(home)
+	if gap < 5.0:
+		_rival.wait(at.lerp(home, minf(1.0, dt * 2.0)), p, dt)
+		return
+	if _t > 3.0 and not _off:              # a word with the one who has just come in
+		_rival.wait(at, p, dt)
+		return
+	var v := (home - at) / gap * minf(HOME, gap * 1.2)
+	var to := at + v * dt
+	var W = G.sys("world")
+	if W and gap > 30.0:
+		to.y = maxf(to.y, lerpf(at.y, W.height_at(to.x, to.z) + 14.0, minf(1.0, dt * 2.0)))
+	_rival.fly(to, v, dt)
 
 
 func _place(c: Dictionary) -> Vector3:
