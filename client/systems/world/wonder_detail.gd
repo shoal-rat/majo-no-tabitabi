@@ -318,42 +318,31 @@ func _shingle(g: Batch, rows: Array, c: Vector3) -> void:
 			g.mass(p + out * 0.94, g.jitter(0.35,0.97), 0.43, CHALK, false, out)
 
 
-## Take the actual cross-sections of the arch, including its open throat. Moss
-## follows the crest and a few gardens hang from its sides; the beds and
-## the broken blocks of the rock are its own (landforms.gd, rock.gdshaderinc).
+## Take the actual cross-sections of the arch, 20 points each (landforms.gd
+## _on_arch). Its crest is turf; cushions gather along the rims and hang over
+## them, vines hang from there, and boulders lie round the feet in the sea.
 func arch(rows: Array) -> void:
 	var g := _batch("chalk", rows[0][0])
 	var fine := _batch("chalk", rows[0][0], true)
 	for i in range(1, rows.size()):
 		var ring: PackedVector3Array = rows[i]
-		var n := ring.size()
-		var out := (ring[0] - ring[n/2]).normalized()
-		for k in [n/4 - 1, n/4, n/4 + 1]:
-			var p := ring[k]
-			g.mass(p, g.jitter(1.09,2.51), g.jitter(0.34,0.97), SEAGRASS.darkened(g.jitter(0.0,0.22)), true, out, 1.22)
+		var out := (ring[0] - ring[10]).normalized()
+		for k in [4, 5, 6]:
+			if g.jitter(0.0,1.0) > (0.14 if k == 5 else 0.55):
+				continue
+			var p: Vector3 = ring[k].lerp(rows[i-1][k], g.jitter(0.0,1.0)) + out * g.jitter(-0.5,0.5) - U * 0.12
+			g.mass(p, g.jitter(0.8,2.2), g.jitter(0.34,0.97), SEAGRASS.darkened(g.jitter(0.0,0.22)), true, out, 1.22)
 			if not low and (i + k) % 4 == 0:
 				fine.tuft(p + U * 0.45, fine.jitter(0.48,1.07), Batch.ROSE)
-		for side in 2:
-			var dir := out if not side else -out
-			var start: int = 0 if not side else n/2
-			for j in [-1,0,1,2,3]:
-				if sin(i * 0.49 + j * 7.7 + side) < -0.21:
-					continue
-				var p := ring[posmod(start + (j if not side else -j), n)]
-				if p.y < 2:
-					continue
-				var r := g.jitter(1.08,2.22)
-				if j == 3 and i % 3 == 0:
-					_trail(g, p, dir, g.jitter(1.2,3.8), false)
-				if j == 2 and (i+side) % 5 == 0:
-					g.mass(p + U * 0.41, r * 0.82, r * 0.34, FERN, true, dir)
-					if not low:
-						fine.tuft(p + U * 0.68 + dir * 0.31, 0.8, Batch.ROSE)
-			# Only the feet of the arch reach below sea level.
-			if ring[n*3/4].y < 0 and i % 2:
-				var p := ring[posmod(start + (-2 if not side else 2), n)]
+			if k != 5 and g.jitter(0.0,1.0) < 0.6:
+				var dir := out if k == 4 else -out
+				_trail(g, p + dir * 0.2, dir, g.jitter(1.4,4.6), false)
+		# Only the feet of the arch reach below sea level.
+		if ring[15].y < 0 and i % 2:
+			for side in 2:
+				var p := ring[18 if not side else 12]
 				p.y = -0.21
-				g.mass(p, g.jitter(1.0,2.4), g.jitter(0.5,1.7), FLINT, false, dir)
+				g.mass(p, g.jitter(1.0,2.4), g.jitter(0.5,1.7), FLINT, false, out if not side else -out)
 
 
 func _ground(w, point: Vector3) -> Vector3:

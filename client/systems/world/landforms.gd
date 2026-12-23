@@ -271,8 +271,9 @@ const SHELF := Color(1.0, 1.0, 0.25, 1.0)
 
 
 ## The rock's own strip between consecutive rings: every quad is one flat face with edges round it, and a bent
-## quad breaks into two along the diagonal that stands out. Same winding and paint as _strip.
-func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable(), closed := true) -> void:
+## quad breaks into two along the diagonal that stands out. Same winding and paint as _strip. along: the rings follow each
+## other along a path, not up a wall, and a ledge is as wide as the step within its ring.
+func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable(), closed := true, along := false) -> void:
 	var v: PackedVector3Array = acc[0]
 	var n: PackedVector3Array = acc[1]
 	var idx: PackedInt32Array = acc[2]
@@ -291,7 +292,8 @@ func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable(), c
 			var a0 := na.length()
 			var b0 := nb.length()
 			var o := v.size()
-			var tone := SHELF if (na + nb).y > 0.6 * (a0 + b0) and Vector2(hi[a].x - lo[a].x, hi[a].z - lo[a].z).length() < 3.0 else STONE
+			var deep := (lo[a1] if along else hi[a]) - lo[a]
+			var tone := SHELF if (na + nb).y > 0.6 * (a0 + b0) and Vector2(deep.x, deep.z).length() < 3.0 else STONE
 			if a0 < 1e-3 or b0 < 1e-3:   # a triangle, or nothing
 				if maxf(a0, b0) < 1e-3:
 					continue
@@ -888,10 +890,12 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 				at_s.append(q.x / span)
 	at_s.sort()
 	var rings: Array = []
+	var run := PackedFloat32Array()
 	for i in at_s.size():
 		var s := at_s[i]
 		if i > 0 and i < at_s.size() - 1 and (s - at_s[i - 1]) * span < 0.25:
 			continue
+		run.append(s)
 		var q: Array = sec.call(s)
 		var bot: float = q[1]
 		var y1: float = q[2]
@@ -934,12 +938,37 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 	prow.append(PackedVector3Array([last[top_k], last[top_k], last[top_k]]))
 	var g := _group(p1.x, p1.z)
 	for lod in 2:
-		_hewn(g.near if lod == 0 else g.far, rings, g if lod == 0 else {})
+		_hewn(g.near if lod == 0 else g.far, rings, g if lod == 0 else {}, Callable(), true, true)
 		_hewn(g.near if lod == 0 else g.far, prow, g if lod == 0 else {}, Callable(), false)
-	var smooth := _sweep(path, sec, 46, 20, nz)
+	# what grows on it and the foam round its feet keep to the same rock
+	var rows: Array = []
+	var r := 0
+	for i in 47:
+		while run[r + 1] < i / 46.0 - 1e-4:
+			r += 1
+		var row := PackedVector3Array()
+		for k in 20:
+			row.append(_on_arch(rings[r], k).lerp(_on_arch(rings[r + 1], k), (i / 46.0 - run[r]) / (run[r + 1] - run[r])))
+		rows.append(row)
 	if _wonders:
-		_wonders.arch(smooth)
-	_arch_surf(smooth)
+		_wonders.arch(rows)
+	_arch_surf(rows)
+
+
+## Point k of 20 round a ring of the arch: from half way up one wall over the crest (5), down the other and back under it.
+static func _on_arch(ring: PackedVector3Array, k: int) -> Vector3:
+	var m := (ring.size() - 1) / 2   # the points of a wall
+	if k == 5 or k == 15:
+		return ring[m] if k == 5 else ring[0].lerp(ring[-1], 0.5)
+	var high := 0.5 + k / 8.0 if k < 5 else 1.75 - k / 8.0 if k < 15 else k / 8.0 - 2.0
+	var wall := ring.slice(m + 1) if k > 5 and k < 15 else ring.slice(0, m)
+	if k > 5 and k < 15:
+		wall.reverse()
+	var y := lerpf(wall[0].y, wall[-1].y, high)
+	var j := 0
+	while j < m - 2 and wall[j + 1].y < y:
+		j += 1
+	return wall[j].lerp(wall[j + 1], clampf((y - wall[j].y) / maxf(wall[j + 1].y - wall[j].y, 1e-3), 0.0, 1.0))
 
 
 ## Trace the actual two sea contacts of the arch, including the
