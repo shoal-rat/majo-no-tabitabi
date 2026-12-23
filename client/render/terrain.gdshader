@@ -307,13 +307,17 @@ void fragment() {
 	float h = v_wp.y - sea_level;
 	float on_ground = step(0.75, v_col.b);   // 0: a landform's mesh
 	// a tile's own plane where a cliff drops a whole step of the grid: the corners' normals there still look up, and
-	// would stripe the wall with turf
-	vec3 wdx = dFdx(v_wp), wdy = dFdy(v_wp);
-	vec3 lay = normalize(cross(wdy, wdx) + vec3(0.0, 1e-9, 0.0));
+	// would stripe the wall with turf; and on the last level tile before a drop, where they look over its edge already and
+	// would draw every brink with a dark pen
+	float dist = length(v_wp - cam), pix_k = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	vec3 lay = cross(dFdy(v_wp), dFdx(v_wp));
+	// (the web's renderer has no derivatives in the lone pixels along a triangle's edge. Where the plane is smaller than a
+	// pixel can be, the corners decide, taken steeper than they are: else those edges are dotted with grass)
+	float known = step(0.2 * pow(dist * pix_k, 2.0), length(lay));
+	lay = normalize(lay + vec3(0.0, 1e-9, 0.0));
 	lay *= sign(lay.y + 1e-9);
-	// (and on the last level tile before a drop they look over its edge already: that drew every brink with a dark pen)
-	float brink = on_ground * smoothstep(0.06, 0.26, lay.y - v_wn.y);
-	lay = normalize(mix(v_wn, lay, max(on_ground * smoothstep(0.6, 0.35, lay.y), brink)));
+	float brink = known * on_ground * smoothstep(0.06, 0.26, lay.y - v_wn.y);
+	lay = normalize(mix(v_wn - vec3(0.0, 0.3 * on_ground * (1.0 - known), 0.0), lay, known * max(on_ground * smoothstep(0.6, 0.35, lay.y), brink)));
 	float slope = 1.0 - lay.y;
 	// r21: a landform's talus (map_tint.w, the Frostwatch): pale scree from ~28 deg, in long tongues down the fans (35 round
 	// the mountain's foot, 11 m wide and less) that the grass runs up between
@@ -349,17 +353,17 @@ void fragment() {
 		land_b = mix(land_b, texture(mv_land, vec3(MV_HOME, 2.0)), home);
 		land_t = mix(land_t, texture(mv_land, vec3(MV_HOME, 4.0)), home);
 	}
-	float dist = length(v_wp - cam), pix_k = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	// From above and afar the speckle sinks into its mean and the brush takes over: broad dabs half again to twice as long as
 	// wide, laid with the wind, in the tone of the field and through every edge in it. The noise's channels are an octave apart
 	// (r the broadest) and the distance picks among them, 3 m wide at 30 m, 20 m at 240 m: on the canvas it is one and the same
 	// brush. (Longer and thinner ones read as combed sand, as wood, as motion blur.)
 	float calm = smoothstep(0.12, 0.5, px);
 	vec4 hairs = clamp(1.0 - abs(clamp(log2(dist / 30.0), 0.0, 3.0) - vec4(3.0, 2.0, 1.0, 0.0)), 0.0, 1.0);
-	hairs.gba += 0.7 * hairs.rgb;
+	hairs.gba += 0.9 * hairs.rgb;
 	// (the pixel's mean width picks the mip: by its length the dabs would blur away along a flat field)
 	vec4 lay_on = textureLod(look_noise, mv_laid(xz, vec2(96.0, 52.0)) + 0.37, log2(max(4.0 * sqrt(px * max(dist * pix_k, 0.1 * px)), 1.0))) - 0.5;
 	float stroke = dot(lay_on, hairs) / length(hairs);
+	stroke = 0.5 * stroke + 0.26 * (smoothstep(-0.07, 0.07, stroke) - 0.5);   // (a dab has an edge: without one a field looks airbrushed)
 	float brush = mix(n4, 0.42, calm) + 1.8 * stroke * smoothstep(10.0, 60.0, dist);
 	// (turf ends torn, never airbrushed; a slope that is neither one nor the other all over parts into big ribs of each)
 	rock = mix(smoothstep(0.36, 0.64, rock + 4.0 * rock * (1.0 - rock) * (0.35 * stroke + 0.6 * (g2 - 0.5))), rock, max(outcrop, shelf));
@@ -860,7 +864,7 @@ void fragment() {
 	// The far field is its blades' tips: the land's tip colour comes up over the ground's from 8 m on, the wind runs
 	// through it in crests, and a flower drift lies on it as a patch of its colour (near by, as heads in the lawn).
 	if (grassy > 0.01) {
-		vec3 tus_k = mix(vec3(1.0), mv_tussock(0.5 + 0.85 * stroke), mix(0.5, 0.35, smoothstep(60.0, 260.0, dist)));
+		vec3 tus_k = mix(vec3(1.0), mv_tussock(0.5 + 0.9 * stroke), 0.42);
 		vec3 field_c = mv_meadow_far(c, land_t.rgb, swell, lie, brush) * tus_k;
 		c = mix(c * mix(vec3(1.0), tus_k, grassy), field_c, grassy * (1.0 - wood) * smoothstep(8.0, 60.0, dist));
 		if (dist > 12.0 && dist < 1100.0)
@@ -883,7 +887,7 @@ void fragment() {
 			k = mix(k, 0.55 * smoothstep(thin - aa, thin + aa, clumps) * smoothstep(0.0, 0.12, drift.x), wash);
 			vec3 petal = mix(fa.rgb, texture(mv_land, vec3(lu, 7.0)).rgb, mix(step(heads.r, drift.y), drift.y, max(wash, 0.4)));
 			petal *= petal;
-			petal = mix(vec3(mv_lum(petal)), petal, mix(1.0, 0.72, wash));
+			petal = mix(vec3(mv_lum(petal)), petal, mix(1.0, 0.85, wash));
 			k *= mix(flecks * 0.5, 1.0, smoothstep(10.0, 45.0, dist)) * (1.0 - 0.5 * smoothstep(400.0, 1500.0, dist)) * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.4 * mv_lum(petal));
 			c = mv_petals(c, petal * tus_k * mix(vec3(0.66, 0.72, 0.9), vec3(1.12, 1.06, 1.0), smoothstep(0.2, 0.8, 0.6 * swell + 0.4 * heads.g)), k);
 		}
