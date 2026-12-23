@@ -48,6 +48,7 @@ const SEP_R := 0.58
 const SEP_HERO := 0.8      # m: from the heroine, whose long coat flares out to ~0.4 m round her
 const SEP_H := 1.2         # m: only people standing at about the same height
 const BenchCloth := preload("res://actors/bench_cloth.gd")
+const Groom := preload("res://actors/groom.gd")
 const BROOM_IN := 0.2      # s: a flyer's broom shows this long after the seated pose starts fading in (0.25 s)
 const ENROLLED := ["invitation", "storm", "honest", "practice", "duel", "invest"]
 
@@ -409,7 +410,7 @@ func _spawn(n: Npc) -> void:
 			push_warning("[cast] could not load " + n.path)
 			return
 		_hold[n.path] = ResourceLoader.load_threaded_get(n.path)
-	var a := Actor.create(n.asset, n.path)
+	var a := Actor.create(n.asset, n.path, str(Groom.OWN.get(n.id, "")))
 	if a == null:
 		return
 	a.use_pose_palette()

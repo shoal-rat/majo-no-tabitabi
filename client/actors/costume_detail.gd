@@ -29,8 +29,8 @@ var _hair: Array
 ## Two sleeves in the apprentice asset are tubes with seven bone-weighted sections.
 ## Resample the profile, normals and weights together, easing through shoulder and elbow.
 ## UV layout identifies the controls even when the importer reorders the vertices.
-static func tailor(root: Node, id: String) -> void:
-	Groom.comb(root, id)
+static func tailor(root: Node, id: String, hair := "") -> void:
+	Groom.comb(root, id, hair)
 	if id != "char_elaina_apprentice" or G.quality.get("name") == "low":
 		return
 	var mi := root.find_child("apprentice_blouse", true, false) as MeshInstance3D

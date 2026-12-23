@@ -104,7 +104,8 @@ strands with thin lines between them and ends in several thin points.
   and then `node tools/look/gen-hair.mjs`, or the hair keeps the old distance.
 - Styles: `her` (apprentice, gown), `her_hat` (travelling, low under the crown), `fran`, `saya` (with the plait and its
   band; the flower girl wears it too), `bob` (the mother, the innkeeper and the residents on her model), `bob_hat` (the
-  examiner), `short` (the father, the brother, the guards). `Groom.WORN` says which model wears which.
+  examiner), `short` (the father, the brother, the guards); `points` (the clerk) and `bun` (the old witch) are worn by
+  one person on a shared model. `Groom.WORN` says which model wears which, `Groom.OWN` who has a cut of their own.
 - The parts keep the models' own nodes and material names: the locks on `*_hair`, what lies under them on
   `*_hairShade`, the single hairs on `*_hairGlint` (near only), so `data/cast_colours.json` dyes them as before. Her
   single hairs are a surface of the near detail batch.

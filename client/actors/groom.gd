@@ -18,22 +18,25 @@ const WORN := {
 	"char_innkeeper": {"style": "bob", "locks": "innkeeper_hair", "under": "innkeeper_hairShade", "fine": "innkeeper_hairGlint"},
 	"char_elaina_father": {"style": "short", "locks": "father_hair", "under": "father_hairShade"},
 }
+## people with a cut of their own on a shared model (systems/cast/cast.gd)
+const OWN := {"oldWitch": "bun", "clerk": "points"}
 const NEAR := 14.0
 static var _files := {}    # style → its header and arrays
-static var _meshes := {}   # asset/part → ArrayMesh
+static var _meshes := {}   # asset/style/part → ArrayMesh
 
 
-static func comb(root: Node, id: String) -> void:
+static func comb(root: Node, id: String, own := "") -> void:
 	if not WORN.has(id) or G == null or str(G.quality.get("name", "high")) == "low":
 		return
 	var row: Dictionary = WORN[id]
+	var style: String = own if own else row.style
 	for part in ["locks", "under", "fine", "tie"]:
 		var mi := root.find_child(row.get(part, ""), true, false) as MeshInstance3D if row.has(part) else null
 		if mi == null or mi.skin == null or mi.mesh == null:
 			continue
-		var key := id + "/" + part
+		var key := "%s/%s/%s" % [id, style, part]
 		if not _meshes.has(key):
-			_meshes[key] = _build(mi, row.style, part)
+			_meshes[key] = _build(mi, style, part)
 		if _meshes[key]:
 			mi.mesh = _meshes[key]
 			if part == "fine":
