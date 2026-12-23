@@ -27,9 +27,10 @@ const COLUMN_SHADER := preload("res://systems/weather/cloud_column.gdshader")
 const COLUMN_BLUR_SHADER := preload("res://systems/weather/cloud_column_blur.gdshader")
 const COLUMN_BLUR := 48
 ## The land that rises over the foot of a grey day's clouds, some of it over that of a fair day's: from there to over the
-## trees on its tops. The city's two mountains, the Frostwatch, the tepui, the bay's two tallest pillars.
+## trees on its tops. The crater's rim, the mountain west of the city, the Frostwatch, the tepui, the bay's two tallest
+## pillars. tests/test_weather.gd holds the boxes against the ground.
 const SUMMITS: Array[AABB] = [
-	AABB(Vector3(-1852, 200, -1258), Vector3(182, 135, 150)), AABB(Vector3(-2300, 200, -1080), Vector3(186, 95, 104)),
+	AABB(Vector3(-1880, 200, -1404), Vector3(396, 100, 336)), AABB(Vector3(-2300, 200, -1080), Vector3(186, 95, 104)),
 	AABB(Vector3(-338, 200, -1178), Vector3(788, 890, 478)), AABB(Vector3(884, 200, -752), Vector3(576, 495, 358)),
 	AABB(Vector3(860, 200, -1080), Vector3(90, 175, 90)), AABB(Vector3(757, 200, -1018), Vector3(66, 70, 66))]
 

@@ -436,6 +436,8 @@ func _plots(t, w) -> void:
 ## workers, and what they make is what the main thread would have made.
 func _outfits(t, w) -> void:
 	var key := "18_8"                                          # the three mills
+	# stand by them: from anywhere else the next scan drops the chunk again while it is still being finished
+	await _view(t, t.root.get_node("G"), Vector3(2176, w.height_at(2176, -384), -384))
 	var n = w._static.get(key)
 	if n is Node3D:
 		w._drop_static(key)
