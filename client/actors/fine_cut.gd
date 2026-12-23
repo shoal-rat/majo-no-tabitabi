@@ -73,6 +73,9 @@ static func _blouse(src: ArrayMesh, skin: Skin) -> ArrayMesh:
 	for i: int in rows[0]:               # inside the collar its edge lies closer to her throat
 		var near := smoothstep(1.6, 0.9, absf(atan2(p[i].x, p[i].z)))
 		p[i] = Vector3(p[i].x * (1.0 - 0.22 * near), p[i].y + 0.003 * near, p[i].z * (1.0 - 0.22 * near))
+	for r in range(8, 12):               # tucked in: its foot keeps clear of the waistband at both sides
+		for i: int in rows[r]:
+			p[i].x *= 0.985 if r == 8 else 0.955
 	a[Mesh.ARRAY_VERTEX] = p
 	var out := ArrayMesh.new()
 	_add(out, Grid.surface([_collar(around, chest, 1.0), _collar(around, chest, -1.0)], a, PackedInt32Array(range(p.size()))), src, 0)
@@ -131,14 +134,14 @@ static func _collar(around: Array[PackedVector2Array], bind: int, side: float) -
 			s.uv[r * s.cols + j] = Vector2(stand[r][2], LINEN)
 		for r in FALL.size() + 3:         # the leaf, its edge, and its shade on the blouse
 			var under := r >= FALL.size()
-			var t: float = [1.0, 1.12, 1.22][r - FALL.size()] if under else FALL[r][0]
+			var t: float = [1.0, 1.06, 1.11][r - FALL.size()] if under else FALL[r][0]
 			var angle := lerpf(top, end, t)
 			var y: float = 1.3045 - drop + (LEAF[j][2] - 1.3045 + drop) * pow(t, 1.1)
 			var reach := _reach(around, angle * side, y)
 			reach += [0.0014, 0.0010, 0.0002][r - FALL.size()] if under else 0.0040 + 0.0050 * sin(PI * pow(minf(t, 0.97), 0.8)) - 0.0012 * t
 			var at := (stand.size() + r) * s.cols + j
 			s.p[at] = Vector3(sin(angle) * reach * side, y, cos(angle) * reach)
-			s.uv[at] = Vector2([0.005, 0.005, 0.036][r - FALL.size()] if under else FALL[r][1], LINEN)
+			s.uv[at] = Vector2([0.022, 0.030, 0.050][r - FALL.size()] if under else FALL[r][1], LINEN)
 	s.dress()
 	return s
 

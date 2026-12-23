@@ -67,9 +67,6 @@ func _cut(id: String) -> ArrayMesh:
 				_piping("traveller_sleeves", sleeve, 0.865, 0.0014, ROSE)
 			_piping("elaina_overcoat", 0, 0.0, 0.0039, ROSE)
 		else:
-			for side in [-1, 1]:
-				_piping("apprentice_blouse", 0, 0.3333, 0.0009, LINEN, side)
-				_piping("apprentice_blouse", 0, 0.6667, 0.0009, LINEN, side)
 			_pin(PLUM, PETAL, ENAMEL, 0.74)
 	elif id == "char_elaina_voile":
 		_nightdress()

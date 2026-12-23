@@ -129,7 +129,7 @@ func run(t) -> void:
 						good = good and points[i].distance_to(verts[i]) < 0.64
 				var n := int(a[Mesh.ARRAY_INDEX].size() / 3)
 				print("[needle] ", row.id, " ", count, " seams, ", n, " triangles")
-				t.eq(count, {"elaina": 10, "apprentice": 7, "swim_a": 5, "swim_b": 2, "voile": 3}[row.id], row.id + " worked edges")
+				t.eq(count, {"elaina": 10, "apprentice": 3, "swim_a": 5, "swim_b": 2, "voile": 3}[row.id], row.id + " worked edges")
 				t.ok(good and n > 1500 and n < 10500, row.id + " normalised weights, shape deltas and detail budget")
 				var copy := Actor.create(row.asset, "res://assets/web/models/" + row.file)
 				t.eq(copy.skeleton.get_node("GarmentRelief").mesh, relief.mesh, "wardrobe reuses the fitted mesh")
