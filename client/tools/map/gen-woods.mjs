@@ -172,6 +172,12 @@ for (const [x, z] of [[2074.27, -21.67], [-532.3, 377.8], [-439.18, 144.447], [4
 const HOME = '18_10';   // the orchard of the village is indexed after its baked trees (systems/world/window_trim.gd)
 const site = (k) => clr[k] || Hc[k] < 1.0;
 const roadside = (k) => way[k] < 5.2;
+// what the regions' places ask for (data/regions.json, by hand): ways kept open, trees of their own
+const PLACES = Object.values(rd(ROOT + 'data/regions.json')).filter((r) => r && typeof r === 'object');
+for (const r of PLACES) for (const line of r.ways ?? []) for (let i = 1; i < line.length; i++) {
+	const [a, b] = [line[i - 1], line[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
+	for (let q = 0; q <= n; q++) for (let u = -6; u <= 6; u += 3) for (let v = -6; v <= 6; v += 3) way[cell(lerp(a[0], b[0], q / n) + u, lerp(a[1], b[1], q / n) + v)] = 0;
+}
 const stays = (q) => fix[cell(q.x, q.z)] || tileOf(q.x, q.z) === HOME;
 
 // ---- woods: the baked ones with a new outline ----------------------------------------------------------------------
@@ -216,8 +222,14 @@ const grid = new Map(), add = [];   // every standing tree by 10 m cell: [x, z, 
 const key = (a, b) => a * 4096 + b;
 function stand(x, z, r) { const k = key(Math.floor(x / 10) + 2048, Math.floor(z / 10) + 2048); (grid.get(k) ?? grid.set(k, []).get(k)).push([x, z, r]); }
 function room(x, z, r, close) { const a = Math.floor(x / 10) + 2048, b = Math.floor(z / 10) + 2048; for (let i = a - 2; i <= a + 2; i++) for (let j = b - 2; j <= b + 2; j++) for (const [u, v, q] of grid.get(key(i, j)) ?? []) if ((u - x) ** 2 + (v - z) ** 2 < Math.max(2.4, close * (r + q)) ** 2) return false; return true; }
+/** Hills cut into paddies (data/map/regions.json rows with a cut): nothing is planted into the water. */
+const cuts = fs.existsSync(ROOT + 'data/map/regions.json') ? rd(ROOT + 'data/map/regions.json').regions.filter((r) => r.cut).map((r) => {
+	const b = zlib.inflateSync(fs.readFileSync(ROOT + 'data/map/' + r.cut.file)), c = r.cut;
+	return (x, z) => { const i = Math.round((x - c.x0) / c.cell), j = Math.round((z - c.z0) / c.cell); return i >= 0 && j >= 0 && i < c.nx && j < c.nz && b.readInt16LE((j * c.nx + i) * 4 + 2) > 40; };
+}) : [];
 /** Room for a root: dry ground, and not steeper than such a plant holds on to (tests/test_woods.gd asks the same). */
 function holds(x, z, evergreen) {
+	if (cuts.some((c) => c(x, z))) return false;
 	const h = (a, b) => { const u = (a + HALF) / 2, v = (b + HALF) / 2, i = Math.min(Math.floor(u), HN - 2), j = Math.min(Math.floor(v), HN - 2), f = u - i, g = v - j, k = j * HN + i; return lerp(lerp(H[k], H[k + 1], f), lerp(H[k + HN], H[k + HN + 1], f), g); };
 	if (h(x, z) < 0.7) return false;
 	for (const e of [1, 2.5]) if (1 / Math.hypot(1, (h(x + e, z) - h(x - e, z)) / (2 * e), (h(x, z + e) - h(x, z - e)) / (2 * e)) < (evergreen ? 0.55 : 0.68)) return false;
@@ -234,6 +246,9 @@ const grown = (sp, t, L) => lerp(TALL[sp][0], TALL[sp][1], clamp(t, 0, 1)) * (L.
 /** The stand at a point: neighbouring trees share it, a few strangers come in. */
 function species(x, z, L) { const tot = L.stands.reduce((a, b) => a + b[0], 0); let t = clamp(0.5 + noise(x, z, 150, 21) * 0.24 + noise(x, z, 47, 22) * 0.07, 0, 0.999) * tot; const S = L.stands.find((q) => (t -= q[0]) < 0) ?? L.stands[0], u = rnd(); return u < 0.74 ? S[1] : u < 0.94 ? S[2] : S[3]; }
 const cliff = (k) => sea[k] < 75 && Hc[k] > 9;
+
+// 0 the trees that belong to a region's place
+for (const r of PLACES) for (const [x, z, sp, h] of r.trees ?? []) { const s = h / tall(sp); stand(x, z, crown(sp) * s); add.push({ x, z, sp, s, why: 'place' }); }
 
 // 1 the avenue: pairs along the main road where the land asks for it
 const road = [];

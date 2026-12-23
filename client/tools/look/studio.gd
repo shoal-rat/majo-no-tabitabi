@@ -250,6 +250,9 @@ func _view(R, row: Dictionary, fast: bool) -> void:
 			await R.place(Vector3(pp.x, 0.0, pp.y), atan2(dd.x, dd.y))
 	_cur = {"cam": cam, "look": look, "fov": float(row.get("fov", 50.0))}
 	R.settle(cam)
+	var places = G.sys("regions")
+	if places:
+		places.settle(R.P.pos)
 	await _tick(R, h, 45 if fast else 110)
 	R.settle(cam)
 	await _tick(R, h, 12)

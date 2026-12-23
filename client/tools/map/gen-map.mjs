@@ -899,6 +899,7 @@ for (const m of fs.readFileSync(path.join(ROOT, 'systems/windbells/roads.gd'), '
 	lines.push([[...m[2].matchAll(/Vector2\((-?\d+), (-?\d+)\)/g)].map((a) => [+a[1], +a[2]]), 14, 'bell:' + m[1]]);
 for (const m of fs.readFileSync(path.join(ROOT, 'systems/wilds/wind_roads.gd'), 'utf8').matchAll(/^\s*\[(-?\d+),\s*(-?\d+),\s*"(\w+)"/gm))
 	discs.push([+m[1], +m[2], 6, 'windpost:' + m[3]]);
+discs.push([640, 256, 10, 'stone']);   // a facet stone under the Long Edge
 // the rice terraces west of the hometown (baked into static chunks, a wall and a flat to every paddy): rows of [z, x, x, …]
 for (const [z, ...xs] of [[-120, 2240], [-100, 2220, 2240, 2260, 2280], [-80, 2160, 2220, 2240, 2260, 2280, 2300], [-60, 2160, 2180, 2200, 2220, 2240, 2260, 2280, 2300], [-40, 2160, 2180, 2200, 2220, 2240, 2260, 2280, 2320], [-20, 2160, 2180, 2200, 2220, 2240, 2260, 2280, 2300, 2320], [0, 2160, 2180, 2260, 2280, 2300, 2320], [20, 2140, 2160, 2280, 2300], [40, 2120, 2140, 2300], [60, 2080, 2100, 2120, 2140, 2160], [80, 2080, 2100, 2120, 2140, 2160], [100, 2060, 2080, 2100, 2120, 2140, 2160, 2320], [120, 2100, 2120, 2220, 2240, 2280, 2300, 2320, 2340], [140, 2220, 2240, 2260, 2280, 2300, 2320, 2340], [160, 2240, 2260, 2280, 2300, 2320], [180, 2260, 2280, 2300, 2320], [200, 2280, 2300]]) for (const x of xs) discs.push([x, z, 15, 'rice']);
 // crop parcels follow the ground (map_patch.gd drape()), but those by the home coast and over the Glass Flats would drown

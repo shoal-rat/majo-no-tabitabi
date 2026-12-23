@@ -7,6 +7,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 #include "res://render/key_light.gdshaderinc"
 
 #include "res://render/country_rock.gdshaderinc"
+#include "res://render/thatch.gdshaderinc"
 uniform float local_hour = 12.0;
 varying vec3 pigment;
 varying vec3 world_pos;
@@ -107,6 +108,8 @@ void vertex() {
 		steel = 0.72;
 	} else if (kind >= 11.0 && kind <= 13.0) {
 		stone = kind - 8.0;
+	} else if (kind == 21.0 || kind == 22.0) {
+		stone = kind - 12.0;
 	} else if (kind == 9.0) {
 		stone = 2.0;
 	} else if (kind == 8.0) {
@@ -196,7 +199,13 @@ void fragment() {
 		} else if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
 	}
 	ALBEDO = pigment;
-	if (stone > 5.5) {
+	if (stone > 9.5) {
+		ALBEDO = mv_thatch(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), pigment, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
+	} else if (stone > 8.5) {
+		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+		ALBEDO = mv_drystone(world_pos, n, pigment, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	} else if (stone > 5.5) {
 		ALBEDO = rubbed_stone(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
 	} else if (stone > 2.5) {
 		// Staggered limestone courses, pavers and pantiles. Filter joints

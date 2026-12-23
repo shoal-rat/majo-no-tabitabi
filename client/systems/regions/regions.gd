@@ -12,7 +12,7 @@ extends Node
 ## Events: region:arrive {id, first}, region:done {id}.
 
 const MAP := "res://data/map/regions.json"
-const TABLE := "res://data/regions.json"      # {id: {fog, tint, tint_k, warm, motes}} the air of each region
+const TABLE := "res://data/regions.json"      # by hand: {id: {air: {fog, tint, …}, ways, trees}}
 const PLACES := "res://systems/regions/places/"
 const NEAR := 300.0            # m beyond a region's radius: its small places are built
 const FAR := 460.0             # … and freed again
@@ -47,7 +47,9 @@ func setup() -> void:
 		rows = d.get("regions", [])
 	var t = JSON.parse_string(FileAccess.get_file_as_string(TABLE)) if FileAccess.file_exists(TABLE) else null
 	if t is Dictionary:
-		air = t
+		for id in t:
+			if t[id] is Dictionary and t[id].get("air") is Dictionary:
+				air[id] = t[id].air
 	for r: Dictionary in rows:
 		var id := str(r.id)
 		_share[id] = 0.0
@@ -112,7 +114,10 @@ func _process(dt: float) -> void:
 	_her = pos
 	for id in places:
 		var q = places[id]
+		q.drift(dt)
 		if q.awake:
+			q.settle_shape()
+			q.call_guests(dt, _her)
 			q.tick(dt, _her)
 	_tick_t -= dt
 	if _tick_t > 0.0:
@@ -183,9 +188,19 @@ func settle(at_pos = null) -> void:
 			WorkerThreadPool.wait_for_task_completion(j[0])
 			j[1].attach(j[2])
 		_jobs.clear()
+		var later := []
+		var busy := {}      # a place builds one of its parts at a time
 		while not _queue.is_empty():
 			var q: Array = _queue.pop_front()
+			if busy.has(q[0]):
+				later.append(q)
+				continue
+			busy[q[0]] = true
 			_jobs.append([WorkerThreadPool.add_task(q[0].build.bind(q[1]), false, "region"), q[0], q[1]])
+		_queue = later
+	for id in places:
+		while places[id].settle_shape():
+			pass
 
 
 func stats() -> Dictionary:

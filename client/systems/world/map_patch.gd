@@ -11,6 +11,7 @@ extends RefCounted
 ##   apply_data(bytes, dn, h, n)         rewrites the data texture's height channel (RGBAH texel centres) where it moved
 ##   register_region(name, i0, j0, nx, nz, d, fine, keep)   a later edit of the ground (town terraces, brooks, stone roads)
 ##   delta_at(x, z) -> float             how far the ground moved there (m)
+##   bare(x, z) -> bool                  a brook, a stone road or water terraces are here: no baked plant stands on it
 ##   touches(key) -> bool                a 256 m chunk overlaps the patch
 ##   ground_block(buf, stride, W)        one instance block set down on the new ground (drops removed)
 ##   ground_cyl(c, W) -> Array           a flora trunk collider moved with its tree ([] = dropped)
@@ -38,6 +39,7 @@ var _keys: Dictionary = {}
 
 
 var roads := preload("res://systems/windbells/roads.gd").new()
+var cuts: Array = []           # hills cut into paddies (systems/regions/terraces.gd), from regions.json rows with a cut
 
 
 func load_data() -> bool:
@@ -67,7 +69,52 @@ func load_data() -> bool:
 			snow = Image.create_from_data(int(sm.n), int(sm.n), false, Image.FORMAT_R8, sb)
 	for t in L.get("lod_tiles", []):
 		lod_tiles[Vector2i(int(t[0]), int(t[1]))] = true
+	var rj = JSON.parse_string(FileAccess.get_file_as_string(DATA + "regions.json")) if FileAccess.file_exists(DATA + "regions.json") else null
+	if rj is Dictionary:
+		for row: Dictionary in rj.get("regions", []):
+			if row.has("cut"):
+				var c = preload("res://systems/regions/terraces.gd").new()
+				if c.load_cut(row):
+					cuts.append(c)
 	return true
+
+
+func bare(x: float, z: float) -> bool:
+	if streams.submerged(x, z) or roads.cleared(x, z):
+		return true
+	for c in cuts:
+		if c.w_at(x, z) > 0.08:
+			return true
+	return false
+
+
+## The paddy's floor at (x, z), or -INF where no hill is cut there.
+func deck_at(x: float, z: float) -> float:
+	for c in cuts:
+		if x > c.x0 and z > c.z0 and x < c.x0 + (c.nx - 1) * c.C and z < c.z0 + (c.nz - 1) * c.C:
+			return c.floor_at(x, z)
+	return -INF
+
+
+## The cut of a region's hill (systems/regions/terraces.gd), or null.
+func cut_of(region: String):
+	for c in cuts:
+		if c.id == region:
+			return c
+	return null
+
+
+## Grass and flowers keep off the paddies: the ground under them is a road to the shaders (data texture, g).
+func _stamp_cuts(bytes: PackedByteArray, dn: int) -> void:
+	for c in cuts:
+		var i0 := maxi(0, int((c.x0 + HALF) / STEP))
+		var j0 := maxi(0, int((c.z0 + HALF) / STEP))
+		for j in range(j0, mini(dn, j0 + int(c.nz * c.C / STEP))):
+			for i in range(i0, mini(dn, i0 + int(c.nx * c.C / STEP))):
+				var w: float = c.w_at(-HALF + (i + 0.5) * STEP, -HALF + (j + 0.5) * STEP)
+				if w > 0.01:
+					var o := (j * dn + i) * 8 + 2
+					bytes.encode_half(o, minf(bytes.decode_half(o), lerpf(3.0, -1.6, smoothstep(0.01, 0.10, w))))
 
 
 ## Runs job(place in _d) for every tile, on the worker threads.
@@ -168,6 +215,7 @@ func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
 func apply_data(bytes: PackedByteArray, dn: int, h: PackedFloat32Array, n: int) -> void:
 	streams.paint(bytes, dn)
 	roads.stamp(self, bytes, dn)
+	_stamp_cuts(bytes, dn)
 	_each_tile(func(t: int) -> void:
 		var i0 := (_tile[t] % TILES) * CELLS
 		var j0 := (_tile[t] / TILES) * CELLS
@@ -300,7 +348,7 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false,
 			# thresholds at that same sample even on a ridge boundary.
 			x = snappedf(x, 0.001)
 			z = snappedf(z, 0.001)
-		if flora and (W.districts.cleared(x, z) or streams.submerged(x, z) or roads.cleared(x, z)):
+		if flora and (W.districts.cleared(x, z) or bare(x, z)):
 			continue
 		var dd := delta_at(x, z)
 		if dd != 0.0 and drops_at(x, z, W):
@@ -358,7 +406,7 @@ func drape(mesh: Mesh, xf: Transform3D, W) -> ArrayMesh:
 func ground_cyl(c: Array, W) -> Array:
 	var x := float(c[0])
 	var z := float(c[3])
-	if W.districts.cleared(x, z) or streams.submerged(x, z) or roads.cleared(x, z):
+	if W.districts.cleared(x, z) or bare(x, z):
 		return []
 	var dd := delta_at(x, z)
 	if dd == 0.0:

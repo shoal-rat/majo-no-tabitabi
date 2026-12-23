@@ -5,16 +5,24 @@ extends RefCounted
 ##   near()           worker thread: the small places, props, paths. Kits from part(…).
 ##   wake()           main thread, once near() is in the world: solids, hotspots, water, sounds, life
 ##   tick(dt, her)    each frame while awake: no allocations, no scene walks
+##   drift(dt)        each frame, always: the landmark's own slow motion (a few transforms at most)
 ##   sleep()          main thread, before the near part is freed: undo wake()'s work outside near_root
 ##   begin()          a save was started or loaded: show what state() says
+##
+## guests(kind, spots, from, to), called in wake(): the small life that belongs here (systems/life/small_kinds.gd: cranes,
+## dragonflies, frogs, glowmoths, gulls …) keeps to those spots between the two hours.
 ##
 ## A part is one mesh and one draw; keep a region under 6 draws and 60 k triangles from afar, 20 draws and 150 k near.
 ## part(name, {from, to, finish, shadow}) returns a kit (systems/world/wonder_mesh.gd): fill it in world coordinates.
 ##   from, to: metres at which it is drawn (0 = always; use two parts for two levels of detail)
 ##   finish: "paint" (render/ornament.gdshader, vertex colours, UV.x picks a finish) | "rock" (the terrain's own rock) |
 ##           a ShaderMaterial made in make_materials()
+## surface(name, arrays, {…}) is the same for ready-made surface arrays; sow(name, mesh, rows, {to, cell, finish}) sets
+## out many copies of a small mesh in cells, each cell one draw while it is near. forms.gd has houses, benches, lamps,
+## boats and paths to put into a kit.
 
 const Kit := preload("res://systems/world/wonder_mesh.gd")
+const Forms := preload("res://systems/regions/forms.gd")
 const FABRIC := preload("res://render/ornament.gdshader")
 
 var sys                         # regions.gd
@@ -25,11 +33,16 @@ var low := false                # quality low or med: fewer pieces, no second le
 var root: Node3D                # what is always there
 var near_root: Node3D           # what comes and goes with her
 var near_state := 0             # 0 away, 1 being built, 2 here
+var far_ready := false          # far() has been built and stands in the world
 var awake := false
 var draws := 0
 var tris := 0
-var _parts: Array = []          # [name, kit, options] of the build under way
+var _near_cost := Vector2i.ZERO   # draws, triangles of the near part
+var _parts: Array = []          # [name, kit | surface arrays | [mesh, rows], options] of the build under way
+var _shapes: Array = []         # collision shapes made on the worker thread, set into the world one a frame
 var _hot: Array = []
+var _guests: Array = []         # [kind, spots, from, to, group or null, s to wait]
+var _guest_t := 0.0
 var _water: Array = []
 var _body: StaticBody3D
 static var _paint: ShaderMaterial
@@ -53,6 +66,7 @@ func far() -> void: pass
 func near() -> void: pass
 func wake() -> void: pass
 func tick(_dt: float, _her: Vector3) -> void: pass
+func drift(_dt: float) -> void: pass
 func sleep() -> void: pass
 func begin() -> void: pass
 
@@ -65,6 +79,45 @@ func part(part_name: String, options := {}) -> RefCounted:
 	k.simple = low
 	_parts.append([part_name, k, options])
 	return k
+
+
+func surface(part_name: String, arrays: Array, options := {}) -> void:
+	if not arrays.is_empty():
+		_parts.append([part_name, arrays, options])
+
+
+## rows: twelve numbers a copy, a MultiMesh transform (its basis rows with x, y, z at 3, 7, 11).
+func sow(part_name: String, mesh: Mesh, rows: PackedFloat32Array, options := {}) -> void:
+	var cell := float(options.get("cell", 40.0))
+	var by := {}
+	for i in rows.size() / 12:
+		var key := Vector2i(floori(rows[i * 12 + 3] / cell), floori(rows[i * 12 + 11] / cell))
+		if not by.has(key):
+			by[key] = PackedFloat32Array()
+		by[key].append_array(rows.slice(i * 12, i * 12 + 12))
+	for key: Vector2i in by:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = by[key].size() / 12
+		mm.buffer = by[key]
+		_parts.append(["%s %d %d" % [part_name, key.x, key.y], mm, options])
+
+
+static func row_of(xf: Transform3D) -> PackedFloat32Array:
+	var b := xf.basis
+	var o := xf.origin
+	return PackedFloat32Array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z])
+
+
+## Collision for a large surface, from near() on the worker thread: cut it into pieces of a few thousand triangles.
+func solid_faces(faces: PackedVector3Array) -> void:
+	if faces.is_empty():
+		return
+	var s := ConcavePolygonShape3D.new()
+	s.backface_collision = true
+	s.set_faces(faces)
+	_shapes.append(s)
 
 
 func ground(x: float, z: float) -> float:
@@ -145,6 +198,11 @@ func pool(x: float, z: float, r: float, level: float, calm := 1.0, keep := false
 	return m
 
 
+## Small life that belongs to these places (x, z) while the clock is between the two hours (to < from: over midnight).
+func guests(kind: String, spots: PackedVector2Array, from := 0.0, to := 24.0) -> void:
+	_guests.append([kind, spots, from, to, null, 1.0 + _guests.size() * 0.7])
+
+
 ## Something to press the interact key at. prompt: a locale key.
 func hotspot(pos: Vector3, radius: float, prompt: String, call: Callable, enabled := Callable()) -> void:
 	var I = G.sys("interact")
@@ -164,7 +222,14 @@ func build(is_near: bool) -> void:
 	else:
 		far()
 	for p: Array in _parts:
-		p.append(p[1].build() if p[1]._p.size() > 0 else null)
+		if p[1] is MultiMesh:
+			p.append(p[1])
+		elif p[1] is Array:
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p[1])
+			p.append(m)
+		else:
+			p.append(p[1].build() if p[1]._p.size() > 0 else null)
 
 
 func attach(is_near: bool) -> void:
@@ -175,13 +240,19 @@ func attach(is_near: bool) -> void:
 		root.add_child(near_root)
 		holder = near_root
 	for p: Array in _parts:
-		var mesh: ArrayMesh = p[3]
-		if mesh == null:
+		if p[3] == null:
 			continue
 		var o: Dictionary = p[2]
-		var mi := MeshInstance3D.new()
+		var mi: GeometryInstance3D
+		var mesh: Mesh = p[3].mesh if p[3] is MultiMesh else p[3]
+		var many: int = p[3].instance_count if p[3] is MultiMesh else 1
+		if p[3] is MultiMesh:
+			mi = MultiMeshInstance3D.new()
+			mi.multimesh = p[3]
+		else:
+			mi = MeshInstance3D.new()
+			mi.mesh = mesh
 		mi.name = str(p[0])
-		mi.mesh = mesh
 		mi.material_override = _finish(o.get("finish", "paint"))
 		mi.visibility_range_begin = float(o.get("from", 0.0))
 		mi.visibility_range_end = float(o.get("to", 0.0))
@@ -192,9 +263,13 @@ func attach(is_near: bool) -> void:
 		if not bool(o.get("shadow", true)):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(mi)
-		draws += 1
+		var n := 0
 		for s in mesh.get_surface_count():
-			tris += mesh.surface_get_array_index_len(s) / 3
+			n += many * mesh.surface_get_array_index_len(s) / 3
+		draws += 1
+		tris += n
+		if is_near:
+			_near_cost += Vector2i(1, n)
 	_parts = []
 	if is_near:
 		near_state = 2
@@ -202,11 +277,53 @@ func attach(is_near: bool) -> void:
 		wake()
 		begin()
 	else:
+		far_ready = true
 		begin()
+
+
+## Once every 0.5 s: a group that has left comes again, at the nearest spot that is not under her eyes.
+func call_guests(dt: float, her: Vector3) -> void:
+	_guest_t -= dt
+	if _guest_t > 0.0 or _guests.is_empty():
+		return
+	_guest_t = 0.5
+	var life = G.sys("life")
+	var small = life.modules.get("small") if life and "modules" in life else null
+	var sky = G.sys("sky")
+	if small == null or sky == null:
+		return
+	var hour: float = sky.weather.get("hour", 12.0)
+	for g: Array in _guests:
+		if g[4] != null and small.groups.has(g[4]):
+			continue
+		g[4] = null
+		g[5] -= 0.5
+		var due: bool = (hour >= g[2] and hour < g[3]) if g[2] <= g[3] else (hour >= g[2] or hour < g[3])
+		if g[5] > 0.0 or not due:
+			continue
+		g[5] = 12.0
+		var best := Vector2.INF
+		var least := 110.0
+		for s: Vector2 in g[1]:
+			var d := s.distance_to(Vector2(her.x, her.z))
+			if d > 18.0 and d < least:
+				least = d
+				best = s
+		if best != Vector2.INF:
+			g[4] = life.spawn(g[0], best.x, best.y, true)
+
+
+## The next waiting collision shape goes into the world (regions.gd, once a frame while there are any).
+func settle_shape() -> bool:
+	if _shapes.is_empty() or near_root == null:
+		return false
+	solid(_shapes.pop_front(), Transform3D())
+	return true
 
 
 func leave() -> void:
 	awake = false
+	_shapes.clear()
 	near_state = 0
 	sleep()
 	var I = G.sys("interact")
@@ -214,6 +331,7 @@ func leave() -> void:
 		if I:
 			I.remove(h)
 	_hot.clear()
+	_guests.clear()
 	var ws = G.sys("water")
 	for m in _water:
 		if ws and is_instance_valid(m):
@@ -221,11 +339,9 @@ func leave() -> void:
 	_water.clear()
 	_body = null
 	if near_root:
-		for mi in near_root.get_children():
-			if mi is MeshInstance3D and mi.mesh:
-				draws -= 1
-				for s in mi.mesh.get_surface_count():
-					tris -= mi.mesh.surface_get_array_index_len(s) / 3
+		draws -= _near_cost.x
+		tris -= _near_cost.y
+		_near_cost = Vector2i.ZERO
 		near_root.queue_free()
 		near_root = null
 

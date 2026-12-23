@@ -335,8 +335,13 @@ export function shape(T) {
 			if (a % 2 === 0 && b % 2 === 0) { const o = ((b / 2) * nx + a / 2) * 2; cut[o] = Math.round(t * 100); cut[o + 1] = Math.round(w * 1000); }
 			return t - w * (STEP + 0.35);
 		}));
+		// the crest is level: the paved round there (terraces.gd: cap) looks out over every paddy
+		const u = (-868 - g.x0) / CELL, v = (78 - g.z0) / CELL, i = Math.floor(u), j = Math.floor(v), T = (a, b) => cut[(b * nx + a) * 2] / 100;
+		const crest = Math.floor(lerp(lerp(T(i, j), T(i + 1, j), u - i), lerp(T(i, j + 1), T(i + 1, j + 1), u - i), v - j) / STEP) * STEP - 0.3;
+		for (let o = 0; o < cut.length; o += 2) cut[o] = Math.min(cut[o], Math.round(crest * 100));
+		g.apply(g.grid((x, z, old, a, b) => { const o = (Math.min(Math.round(b / 2), nz - 1) * nx + Math.min(Math.round(a / 2), nx - 1)) * 2; return cut[o + 1] > 900 ? Math.min(old, crest - STEP - 0.35) : old; }));
 		files['stair.bin'] = Buffer.from(cut.buffer);
-		say(g, { centre: [-868, 78], r: 235, step: STEP, cut: { file: 'stair.bin', x0: g.x0, z0: g.z0, cell: CELL, nx, nz }, crest: spot('crest', -868, 78), spots: [spot('sluice_house', -800, -70), spot('tea_bench', -960, -60)] });
+		say(g, { centre: [-868, 78], r: 235, step: STEP, cut: { file: 'stair.bin', x0: g.x0, z0: g.z0, cell: CELL, nx, nz, hole: 11.5 }, crest: spot('crest', -868, 78), spots: [spot('sluice_house', -896, -52), spot('tea_bench', -960, -60)] });
 	}
 
 	return { regs, regions: out, files };

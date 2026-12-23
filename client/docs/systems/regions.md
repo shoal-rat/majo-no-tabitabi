@@ -102,6 +102,45 @@ grid, the row's `cut` says where) gives for every point t, the height the terrac
 k and k + 1 steps, level at k steps), and w, how deep they are cut (0 at the foot, 1000 on the hill). The region's script
 builds paddies, banks and walls from it.
 
+## What stands in them
+
+`systems/regions/regions.gd` (system `regions`) owns what is built on this ground. Each region has one script,
+`systems/regions/places/<id>.gd`, which extends `place.gd` and has two parts: **far** (the landmark, always in the world,
+seen from other lands) and **near** (small places, props, paths; built on a worker thread when she comes within 300 m of
+the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
+
+    var R = G.sys("regions")
+    R.at(x, z)       the region whose ground it is, "" outside        R.share(id)   how much she stands in it, 0..1, eased
+    R.place(id)      its script                                       R.state(id)   what is saved for it: {seen, done, …}
+    events: region:arrive {id, first} · region:done {id}
+
+| in a place script | use |
+|---|---|
+| `part(name, {from, to, finish, shadow})` | a kit (`systems/world/wonder_mesh.gd`): one mesh, one draw, filled in world coordinates |
+| `surface(name, arrays, {…})`, `sow(name, mesh, rows, {to, cell})` | ready-made arrays; many copies of a small mesh in cells |
+| `Forms` (`forms.gd`) | hut, steps, bench, parasol, path_lamp, signpost, punt, stepping stones, and the colours they share |
+| `solid…`, `solid_faces` | collision; large surfaces are cut and prepared on the worker thread, set in one a frame |
+| `pool(x, z, r, level)` | still water at its own height |
+| `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
+| `guests(kind, spots, from, to)` | small life that belongs here: cranes, dragonflies, frogs, glowmoths, gulls … by the clock |
+| `state()`, `done()` | the save's row; done() tells the quest and reward layer once |
+
+Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 21 dry stone (`render/drystone.gdshaderinc`), 22 straw
+thatch (`render/thatch.gdshaderinc`). Budget: at most 6 draws and 60 k triangles from afar, 20 draws and 150 k triangles
+near (the sown plants beside that, each cell one draw within 60 m).
+
+`data/regions.json` is written by hand: for each region `air` (fog, tint), `ways` (lines the woods keep open) and `trees`
+([x, z, species, height]) that belong to its places; `tools/map/gen-woods.mjs` reads the last two. Names and lines of text are
+in `data/locales_client/regions.json` under `regions.name.<id>`, `regions.sub.<id>`, `regions.<id>.*`.
+
+**天水阶, the Sky Stair.** Five wheels, 24 to 36 m across, lift the brook hub to foot to a pool at the top; from there it
+comes down through twenty-six rows of paddies. `terraces.gd` turns `stair.bin` into paddies, banks and walls (far: every other
+cell, near: all of them, in four quarters), `render/paddy.gdshader` paints them: the sky in still water (from the water
+system's sky probe), cat's paws, stars and the evening star at night, rows of rice and irises, red water fern, dry-stone walls
+under hanging turf. `height_at` gives the paddy's floor there, so whoever asks for the ground gets the terrace. On the long
+stair stand five sluices, one to a course of five rows; each turns its own course and its neighbours from empty to full or
+back. When all five are full the whole hill is one mirror, and stays so.
+
 ## Walls
 
 After the regions, `walls()` in `relief.mjs` goes over every steep place that was moved: no wall is steeper than 4.4 : 1
@@ -128,4 +167,5 @@ deltas, so `delta_at(x, z)` is one lookup; later edits of the ground (town terra
 
 `tests/test_relief.gd` (the lake, the gorge, the Edge, the brooks, the coves, the regions, the crop plots, the roads), `tests/test_landforms.gd`
 (every fixed place keeps its ground), `tests/test_woods.gd` (no plant stands in water or on a cliff), `tests/test_map.gd` (the
-map's picture belongs to this patch).
+map's picture belongs to this patch), `tests/test_regions.gd` (every region has its name, its place builds and is freed
+without a trace, the terraces cover their ground, the sluices can be solved).

@@ -1,0 +1,93 @@
+{
+ "note": "By hand (docs/systems/regions.md). air: what it is like there (systems/regions/regions.gd). ways: lines kept free of trees and shrubs, trees: [x, z, species, height in m] planted for the place (tools/map/gen-woods.mjs).",
+ "sky_stair": {
+  "air": {
+   "fog": 0.85,
+   "tint": [
+    0.93,
+    1.0,
+    1.05
+   ]
+  },
+  "ways": [
+   [
+    [
+     -884,
+     -262
+    ],
+    [
+     -887,
+     -214
+    ],
+    [
+     -881,
+     -168
+    ],
+    [
+     -878,
+     -112
+    ]
+   ],
+   [
+    [
+     -745,
+     -262
+    ],
+    [
+     -745,
+     -150
+    ]
+   ]
+  ],
+  "trees": [
+   [
+    -868,
+    87,
+    "cherry",
+    10.5
+   ],
+   [
+    -978,
+    6,
+    "ginkgo2",
+    13
+   ],
+   [
+    -1002,
+    62,
+    "cherry",
+    9
+   ],
+   [
+    -944,
+    118,
+    "stonepine",
+    11
+   ],
+   [
+    -776,
+    74,
+    "ginkgo2",
+    12
+   ],
+   [
+    -742,
+    18,
+    "cherry",
+    9.5
+   ],
+   [
+    -836,
+    176,
+    "ginkgo1",
+    13
+   ],
+   [
+    -790,
+    150,
+    "cherry",
+    9
+   ]
+  ]
+ }
+}

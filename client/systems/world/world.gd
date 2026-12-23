@@ -102,6 +102,7 @@ var _pools: Array = []
 var _terrain_mat: ShaderMaterial
 var _data_tex: ImageTexture          # the web terrain data texture (r height, g path m, b river m, a wall shade)
 var districts = preload("res://systems/world/districts.gd").new()
+var _cut := false                       # a hill is cut into paddies: their floors lie over the height grid
 var _mp: RefCounted = null           # round 20's height patch (systems/world/map_patch.gd), null without data/map
 var landforms: RefCounted = null     ## round 20's landforms (systems/world/landforms.gd): towers, falls, mist, trees
 var _contacts := preload("res://systems/world/foot_contacts.gd").new()
@@ -367,6 +368,7 @@ func _load_terrain(opening: bool) -> void:
 		var mp = preload("res://systems/world/map_patch.gd").new()
 		if mp.load_data():
 			_mp = mp
+			_cut = not mp.cuts.is_empty()
 			_mp.apply_heights(_h, _n, [_patch, _pi0, _pj0, _pnx, _pnz])
 			districts.grade(_mp, _h, _n)
 			districts.setup(self)
@@ -494,7 +496,8 @@ func height_at(x: float, z: float) -> float:
 	var j := int(v)
 	var fu := u - i
 	var fv := v - j
-	return lerpf(lerpf(_hs(i, j), _hs(i + 1, j), fu), lerpf(_hs(i, j + 1), _hs(i + 1, j + 1), fu), fv)
+	var h := lerpf(lerpf(_hs(i, j), _hs(i + 1, j), fu), lerpf(_hs(i, j + 1), _hs(i + 1, j + 1), fu), fv)
+	return maxf(h, _mp.deck_at(x, z)) if _cut else h
 
 
 ## Higher of the walker's bilinear sample and the fine terrain triangles.
