@@ -602,7 +602,9 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		// so the near field closes into one soft mass with no ground between; farther it eases back to the web's
 		// width, where the ring's own width_k already makes it a stroke
 		float ribbon_w = mix(1.0, mix(RIBBON_NEAR, RIBBON_FAR, smoothstep(3.0, 24.0, d)), (1.0 - crop) * (1.0 - seed) * (1.0 - fl_b));
+		// (short turf has slender blades: at a meadow's width they would sit there like aloes)
 		float w = (0.016 + 0.015 * width_h) * ribbon_w * width_k * (1.0 + crop) * (1.0 - 0.1 * land.y * (1.0 - crop))
+			* mix(mix(0.55, 1.0, smoothstep(0.35, 0.95, stand)), 1.0, crop)
 			* (seed > 0.5 ? (t > 0.6 ? 1.3 : 0.5) : 1.0) * mix(1.0, 0.56 + 3.0 * smoothstep(0.02, 0.4, t), basal)
 			* (fl_b > 0.5 ? (segs < 1.5 ? 1.5 : t > 0.5 ? mix(1.7, 2.4, smoothstep(6.0, 25.0, d)) : 0.4) : 1.0);
 		float stem = rice * ripe * (1.0 - rice_leaf);

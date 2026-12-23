@@ -38,8 +38,9 @@ uniform sampler2D ground_noise : filter_linear_mipmap, repeat_enable;   // the b
 uniform sampler2D wood_tex : filter_linear, repeat_disable;   // bake terrain/woodland_r8.bin (web scorch alpha)
 uniform bool has_wood = false;
 uniform bool lawn = true;                         // the painted lawn detail (strokes, clover, flecks, relief)
-// web detail GRASS (0) and CLOVER (2): rgb = colour ratio x 0.5, a = height; the next layer: normal xy, cavity, accent
-// (flower heads). Layers of one array, like the rock's: on the web a material has 13 texture units and this one needs all.
+// web detail GRASS (0) and CLOVER (2), the client's TURF (4): rgb = colour ratio x 0.5, a = height; the next layer: normal xy,
+// cavity, accent (flower heads). Layers of one array, like the rock's: on the web a material has 13 texture units and this
+// one needs all.
 uniform sampler2DArray lawn_tiles : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool has_lawn_tex = false;
 // round 20's landforms (systems/world/landforms.gd, docs/systems/map-design.md): year-round snow on the Frostwatch (x, z,
@@ -370,12 +371,14 @@ void fragment() {
 	// crown country, verges, trimmed rims, the farm's edge) this is the grass you see
 	vec4 dn_acc = vec4(0.5, 0.5, 1.0, 0.0);
 	float flecks = 0.0, tuft = 0.5;
+	float stand = det_k > 0.0 ? mix(textureLod(mv_land, vec3(lu, 0.0), 0.0).a, 0.5, home) : 0.5;   // half the grass's height (m)
 	if (lawn && has_lawn_tex && det_k > 0.0 && plaza < 0.999 && farm_k < 0.999) {
 		bool near = dist < TR_NEAR;
 		float kq = texture(ground_noise, xz / 31.0 + 0.19).b;
 		vec4 ga, gn;
-		tr_samp(0.0, xz, 2.4, kq, near, ga, gn);
-		float clov = smoothstep(0.56, 0.8, n4 + (n3 - 0.5) * 0.2) * 0.75;
+		float low = step(stand + 0.14 * (n4 - 0.42) + 0.1 * (n3 - 0.5), 0.41);   // a land's short turf: a sward of its own
+		tr_samp(4.0 * low, xz, 2.4, kq, near, ga, gn);
+		float clov = smoothstep(0.56, 0.8, n4 + (n3 - 0.5) * 0.2) * 0.75 * (1.0 - low);
 		if (clov > 0.01) {
 			vec4 ca, cn;
 			tr_samp(2.0, xz, 1.5, kq, near, ca, cn);
@@ -383,7 +386,7 @@ void fragment() {
 			ga = mix(ga, ca, clov);
 			gn = mix(gn, cn, clov);
 		}
-		c *= mix(vec3(1.0), ga.rgb * 2.0, det_k * (1.0 - wood) * LAWN_DETAIL);
+		c *= mix(vec3(1.0), ga.rgb * 2.0, det_k * mix((1.0 - wood) * LAWN_DETAIL, 1.0, low));
 		dn_acc = gn;
 		flecks = gn.a * det_k * (1.0 - wood);
 		tuft = mix(0.5, ga.a, det_k);
@@ -784,10 +787,8 @@ void fragment() {
 	v_lawn = grassy;
 	v_rock = vec3(rock * (1.0 - map_snow_k), mix(1.0, rock_ao, rock), length(off_wall));
 	// (deep under tall grass, thin where a land's short tufts leave the ground in the light)
-	if (dist < 32.0) {
-		float stand = mix(textureLod(mv_land, vec3(lu, 0.0), 0.0).a, 0.5, home);
+	if (dist < 32.0)
 		c *= mix(vec3(1.0), mix(mix(ROOT_SHADE, ROOT_SHADE_GREY, mv_sky.z), vec3(1.0), smoothstep(3.0, 32.0, dist)), grassy * mix(0.45, 1.0, smoothstep(0.24, 0.44, stand)));
-	}
 	// frost on the lawn near the eye lies in the blades' shade (the web's frosted carpet shows dark slate between white
 	// tips there, its blades' shadow map; the client's grass casts none, so a white ground glared between the blades)
 	c *= mix(vec3(1.0), FROST_SHADE, frost * grassy * (1.0 - smoothstep(3.0, 6.0, dist)));

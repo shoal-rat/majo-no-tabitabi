@@ -83,8 +83,9 @@ turns into mould instead of brush strokes.
   the blades, from high up they make the island a painted map.
 - **Bare earth** shows in ragged patches of 1–5 m, in the land's own soil: much of it is the stone it weathered from, so
   chalk shows white and ash red. Stones of the land's share lie in it. From afar the few spots of a rich meadow close.
-- **A short turf is a lawn.** Under about 0.9 of the home meadow's height the blades keep closer to the ground's colour,
-  so chalk downs and moors read as one sward, not as a scatter of tufts.
+- **A short turf is a lawn.** Under about 0.8 m of the table's `height` (the home meadow has 1.0) the ground wears a sward of
+  its own, the TURF tile (`tools/look/gen-ground.mjs`), its blades are slender and keep close to the ground's colour: chalk
+  downs, moors and alpine turf read as one lawn, not as a scatter of tufts over paint.
 - **Wind crests** some 40 m apart run over the field in gusts (`mv_wind_wave`); the blades lie over in them and turn
   their pale sides up, the far ground takes the same light.
 - **Paths** are worn into the turf with a soft, ragged edge; the grass is trodden short at the rim, stands uncut just
@@ -134,7 +135,7 @@ saturation: the sun and the grade add to them.
 ## Cost
 
 One texture array for everything. A pixel of open ground takes 16 texture reads, four of them from the land map, and 18
-inside a flower drift; within 190 m the lawn's own tiles add three to five. Rock takes 20 to 23 ([look.md](look.md)
+inside a flower drift; within 190 m the lawn's own tiles add four to six. Rock takes 22 to 25 ([look.md](look.md)
 §Rock). Reads that only matter near by (the blades' shade, the chips and strokes in the rock) stop with distance.
 
 ## Limits

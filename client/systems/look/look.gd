@@ -109,10 +109,11 @@ const PADDY_LODS := {"high": [7.2, 21.0, 60.0, 2.0, 5.0], "med": [6.2, 17.0, 50.
 ## The web plants its rice by paddyLayout.js farmWeight, whose shrine term keeps off Fran's forest glade (POI.forest);
 ## the ground paint and the grass take the hometown as the shrine (web plotGLSL with trSettle[0]).
 const PADDY_SHRINE := Vector2(2055.0, -34.0)
-## The terrain's lawn detail tiles (web terrain/detail.js GRASS and CLOVER, 2.4 m and 1.5 m tiles), each with its normals:
-## the layers of its lawn_tiles.
+## The terrain's lawn detail tiles (web terrain/detail.js GRASS and CLOVER, 2.4 m and 1.5 m tiles, and a short sward for the
+## lands with low grass), each with its normals: the layers of its lawn_tiles.
 const LAWN_TILES := ["res://render/tex/ground_grass.png", "res://render/tex/ground_grass_n.png",
-	"res://render/tex/ground_clover.png", "res://render/tex/ground_clover_n.png"]
+	"res://render/tex/ground_clover.png", "res://render/tex/ground_clover_n.png",
+	"res://render/tex/ground_turf.png", "res://render/tex/ground_turf_n.png"]
 const TINY := "Eye|FaceEyeline|FaceEyelash|FaceBrow|FaceMouth|FaceLines|HairBack|cloth_trim|cloth_foot"
 
 const SEASONS := preload("res://systems/look/seasons.gd")
@@ -1859,6 +1860,23 @@ static func _world_texture(id: int) -> Texture2D:
 	return tex
 
 
+## The lawn's detail tiles (LAWN_TILES; tools/look/gen-ground.mjs) as one array: the web's renderer gives a material 13
+## texture units, and the ground needs them all.
+static var _lawn: Texture2DArray
+
+
+static func lawn_tiles() -> Texture2DArray:
+	if _lawn == null:
+		var layers: Array[Image] = []
+		for path: String in LAWN_TILES:
+			if ResourceLoader.exists(path):
+				layers.append((load(path) as Texture2D).get_image())
+		if layers.size() == LAWN_TILES.size():
+			_lawn = Texture2DArray.new()
+			_lawn.create_from_images(layers)
+	return _lawn
+
+
 ## The terrain look for the baked island: render/terrain.gdshader over the bake's data texture (terrain/
 ## data_rgba16f.bin: height, footpath m, river m, wall shade) covering rect (x0, z0, w, d).
 ## A world toon material weathers by its surface kind (WEATHER; data/quality.json "weathering", off on low: two more
@@ -1902,23 +1920,6 @@ static func terrain_material(field: Texture2D, rect: Vector4) -> ShaderMaterial:
 	m.set_shader_parameter("lawn_tiles", tiles)
 	m.set_shader_parameter("has_lawn_tex", tiles != null)
 	return m
-
-
-## The web's lawn detail layers GRASS and CLOVER (terrain/detail.js; tools/look/gen-ground.mjs writes the tiles) as one
-## array: the web's renderer gives a material 13 texture units, and the ground needs them all.
-static var _lawn: Texture2DArray
-
-
-static func lawn_tiles() -> Texture2DArray:
-	if _lawn == null:
-		var layers: Array[Image] = []
-		for path: String in LAWN_TILES:
-			if ResourceLoader.exists(path):
-				layers.append((load(path) as Texture2D).get_image())
-		if layers.size() == LAWN_TILES.size():
-			_lawn = Texture2DArray.new()
-			_lawn.create_from_images(layers)
-	return _lawn
 
 
 ## The forest floor under established crowns (bake terrain/woodland_r8.bin, the web's scorch alpha; same grid as the
