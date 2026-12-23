@@ -2238,7 +2238,6 @@
  "byways.fog_post.keep.mixed": "石龛旁边立起了一只红色的信箱。帮过忙的人，会往里面寄信。",
  "byways.prompt.letters": "打开信箱",
  "byways.prompt.think": "想一想",
- "byways.prompt.bag": "放下邮包",
  "byways.ui.alarm": "警觉 {n}%",
  "byways.ui.fear": "害怕 {n}%",
  "byways.ui.stop.far": "他站住了，等你",
@@ -6909,7 +6908,6 @@
   }
  ],
  "byways.name.bw_constance": "康斯坦丝",
- "byways.name.bw_ferryman": "对岸的人",
  "byways.tide_choir.title": "慢一拍",
  "byways.tide_choir.place": "南海岸的河口",
  "byways.tide_choir.desc": "六只海豹，一位退休的指挥，一个从来不鼓掌的听众。第六只海豹，总是慢一拍。",
