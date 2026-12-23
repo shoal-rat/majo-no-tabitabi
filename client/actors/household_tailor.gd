@@ -186,7 +186,7 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 				var high := p.y > 1.17
 				p = Vector3(0.0, 1.137, 0.1085) + 1.5 * (p - Vector3(0.0, 1.187, 0.111)) if high else Vector3(0.0, 1.106, 0.0955) + 1.5 * (p - Vector3(0.0, 1.157, 0.111))
 			elif x < 0.12 and p.y > 1.08 and p.z > 0.0:
-				p.z -= _lapel(p.y)
+				p.z -= _lapel(p.y) + 0.014 * smoothstep(1.256, 1.272, p.y)      # at the neck it goes in under the shirt's collar
 		&"saya_collar":
 			if p.z > 0.0 and x < 0.12:
 				# ... and broad enough to reach the jacket's front edge.

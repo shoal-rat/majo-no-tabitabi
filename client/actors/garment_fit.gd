@@ -122,7 +122,7 @@ static func _strap(a: Array) -> void:
 		var slope := 0.4 * smoothstep(0.035, 0.060, absf(z))
 		n[i] = Vector3(slope, 1.0, 2.0 * arch * z).normalized() * out
 		v[i] = Vector3(p.x, 1.3145 - arch * z * z - slope * (p.x - 0.097), z) + n[i] * 0.0011
-		n[i] = (n[i] + Vector3(1.3 * out * signf(p.x - 0.1025 + 1.7 * z * z), 0.0, 0.0)).normalized()      # lit like a rounded strap
+		n[i] = (n[i] + Vector3(out * (0.75 + 0.45 * signf(p.x - 0.1025 + 1.7 * z * z)), 0.0, 0.0)).normalized()      # leans outward like the shoulder, or it shines all over
 
 
 ## From the shoulder the strap crosses the turned collar on the way to the blouse: its first six sections lie on it, not in it. The
