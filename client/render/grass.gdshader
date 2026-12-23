@@ -376,7 +376,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 	}
 	amt *= 1.0 - mv_bald(land_b.a, n2, n3, n4);
 	if (root.x > 980.0 && root.y > 460.0)   // slopes of coloured clay are bare (render/terrain.gdshader `clay`)
-		amt *= 1.0 - smoothstep(0.3, 0.7, 1.0 - textureLod(mv_land, vec3(lu, 7.0), 0.0).a) * smoothstep(0.015, 0.07, slope + 0.06 * (n4 - 0.42));
+		amt *= 1.0 - smoothstep(0.25, 0.75, 1.0 - textureLod(mv_land, vec3((root + 2560.0) / 5120.0, 7.0), 0.0).a) * smoothstep(0.015, 0.07, slope + 0.06 * (n4 - 0.42));
 	if (!flowers) amt *= step(fract(keep_h * 23.7 + lean_h * 5.1), land_k.r * 1.8);
 	vec3 col = mv_meadow(land_a, land_b, swell, lie, g1, n3, n4);
 	col = mv_woodland(col, wood);

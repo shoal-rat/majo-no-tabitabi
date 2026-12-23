@@ -284,6 +284,11 @@ export function shape(T) {
 		const cut = new Float32Array(g.nx * g.nz), from = g.grid((x, z, old) => old);
 		for (let k = 0; k < cut.length; k++) cut[k] = ss(2, 16, clay[k] - from[k]) * (0.6 + 0.8 * hash2(k % g.nx, Math.floor(k / g.nx)));
 		erode(clay, g.nx, g.nz, ST, { cut, K: 0.055, head: 5, creep: 0.03, rounds: 34, most: (y, k) => 3 + 0.30 * Math.max(0, clay[k] - from[k]) });
+		// wet clay slumps: what the water has cut is rounded off, or the grid would show it as folded paper
+		for (let r = 0; r < 2; r++) for (const [dx, n, m] of [[1, g.nz, g.nx], [g.nx, g.nx, g.nz]]) for (let l = 0; l < n; l++) {
+			const o = dx === 1 ? l * g.nx : l; let a = clay[o];
+			for (let k = 1; k < m - 1; k++) { const q = o + k * dx, b = clay[q]; clay[q] = 0.25 * a + 0.5 * b + 0.25 * clay[q + dx]; a = b; }
+		}
 		g.apply(g.grid((x, z, old, a, b) => {
 			const [u, w] = uv(x, z); let t = clay[b * g.nx + a];
 			const slot = Math.abs(w - slotAt(u));   // the Slot, between the second and the third ridge

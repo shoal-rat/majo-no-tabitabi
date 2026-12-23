@@ -294,9 +294,14 @@ void fragment() {
 	float on_ground = step(0.75, v_col.b);   // 0: a landform's mesh
 	// a tile's own plane where a cliff drops a whole step of the grid: the corners' normals there still look up, and
 	// would stripe the wall with turf
+	// coloured clay in level beds (the painted downs, this corner of the island only: render/strata.gdshaderinc). It is
+	// round, whatever the grid makes of it.
+	float clay = 0.0;
+	if (xz.x > 980.0 && xz.y > 460.0)
+		clay = smoothstep(0.25, 0.75, 1.0 - texture(mv_land, vec3((xz + 2560.0) / 5120.0, 7.0)).a + 0.6 * (n1 - 0.5)) * on_ground * smoothstep(1.2, 4.0, h);
 	vec3 wdx = dFdx(v_wp), wdy = dFdy(v_wp);
 	vec3 lay = normalize(cross(wdy, wdx) + vec3(0.0, 1e-9, 0.0));
-	lay = normalize(mix(v_wn, lay * sign(lay.y + 1e-9), on_ground * smoothstep(0.6, 0.35, abs(lay.y))));
+	lay = normalize(mix(v_wn, lay * sign(lay.y + 1e-9), on_ground * (1.0 - clay) * smoothstep(0.6, 0.35, abs(lay.y))));
 	float slope = 1.0 - lay.y;
 	// r21: a landform's talus (map_tint.w, the Frostwatch): pale scree from ~28 deg, in long tongues down the fans (35 round
 	// the mountain's foot, 11 m wide and less) that the grass runs up between
@@ -357,15 +362,10 @@ void fragment() {
 	c = mix(c, humus, wood * gaps * 0.76);
 	// (from afar the few bare spots of a rich meadow close; a stony land keeps its earth)
 	bald *= mix(0.85, 0.65 * (1.0 - smoothstep(0.5, 0.62, land_b.a)), smoothstep(12.0, 50.0, dist));
-	// coloured clay in level beds (the painted downs, this corner of the island only): whatever slopes there lies bare
-	float clay = 0.0;
-	vec3 beds = vec3(0.0);
-	if (xz.x > 980.0 && xz.y > 460.0) {
-		clay = smoothstep(0.3, 0.7, 1.0 - texture(mv_land, vec3(lu, 7.0)).a) * on_ground * smoothstep(1.2, 4.0, h);
-		if (clay > 0.0) {
-			beds = mv_beds(v_wp, rise_px, g1, n3, stroke);
-			bald = max(bald, clay * smoothstep(0.015, 0.07, slope + 0.06 * (n4 - 0.42) + 0.05 * stroke));
-		}
+	vec3 beds = vec3(0.0);                      // whatever slopes on the clay lies bare
+	if (clay > 0.0) {
+		beds = mv_beds(v_wp, rise_px, g1, n3, stroke);
+		bald = max(bald, clay * smoothstep(0.015, 0.07, slope + 0.06 * (n4 - 0.42) + 0.05 * stroke));
 	}
 	float det_k = 1.0 - smoothstep(DET_NEAR, DET_FAR, dist);
 	// ---- settlements (web trSettle): the nearest plaza wins, kind = floor(w), plaza radius = fract(w) * r
@@ -737,6 +737,7 @@ void fragment() {
 			float ny = clamp(wn.y + 2.0 * fr.tilt.y * (1.0 - 0.6 * talus) + 0.6 * led - 0.1 * foot, -0.6, 0.93);
 			rn = vec3(cos(az), 0.0, sin(az)) * sqrt(1.0 - ny * ny) + vec3(0.0, ny, 0.0);
 		}
+		rn = normalize(mix(rn, v_wn, 0.85 * clay));
 		// the painter's light: whatever the hour, a facet turned to the sun's side of its wall is pale and warm, one turned
 		// from it deep and cool, so the planes read under a frontal sun and in the wall's own shade
 		float relief = dot(rn - wn, mv_fog.xyz);
@@ -771,7 +772,7 @@ void fragment() {
 		}
 		rock_ao = (1.0 - 0.45 * fr.joint) * (1.0 - 0.2 * foot) * (1.0 - 0.3 * smoothstep(0.0, -0.5, rn.y));
 		rock_n = (rn - v_wn) * rock;
-		off_wall = wn * (steep * on_ground * rock);
+		off_wall = wn * (steep * on_ground * rock * (1.0 - clay));
 		c = mix(c, rc, rock);
 	}
 	// round 20: the Frostwatch's snow where tools/map/gen-map.mjs lays it (map_snow_tex: ledges and gentle ground above

@@ -35,6 +35,10 @@ void vertex() {
 			vec3 tip = textureLod(mv_land, vec3(lu, 4.0), 0.0).rgb;
 			tip *= tip;
 			pigment *= mix(vec3(1.0), tip / max(0.05, mv_lum(tip)), 0.35);
+		} else {                                // a stone is a piece of the land's own rock
+			vec3 rock = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
+			rock *= rock;
+			pigment = mix(pigment, rock * clamp(mv_lum(pigment) / 0.30, 0.55, 1.25), 0.8);
 		}
 	}
 	pigment *= 0.82 + 0.36 * tone;
@@ -47,7 +51,7 @@ void vertex() {
 			vec3 sway = vec3(dx.x, -0.42 * trail.z, dx.y) * h * min(1.0, h * 2.0);
 			VERTEX += transpose(mat3(MODEL_MATRIX)) * sway / max(0.001, length(MODEL_MATRIX[1].xyz));
 		}
-		pigment *= mix(mix(vec3(0.47, 0.62, 0.84), vec3(1.16, 1.13, 1.03), smoothstep(-0.04, 0.62, h / mix(0.28, 1.0, leaf))),
+		pigment *= mix(mix(mix(vec3(0.72, 0.74, 0.80), vec3(0.47, 0.62, 0.84), leaf), vec3(1.16, 1.13, 1.03), smoothstep(-0.04, 0.62, h / mix(0.16, 1.0, leaf))),
 			vec3(1.08, 1.06, 1.02), form);   // (the round forms carry their own shade)
 		if (mv_season.x + mv_season.y > 0.001) {
 			vec4 season = mv_season_at(anchor.xz);

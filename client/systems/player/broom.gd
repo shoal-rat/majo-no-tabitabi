@@ -61,6 +61,7 @@ var hover_t := 0.0
 var _was_boost := false
 var _told_empty := false
 var P   # the player system
+var reins := Callable()   # what moves her instead of the flight below, until she gets off: (dt, inp) -> what fly() returns (systems/regions/sand_sail.gd)
 
 var wake := {"pos": Vector3.ZERO, "speed": 0.0, "height": 0.0, "surface": "ground", "skim": 0.0, "drive": 0.0, "boosting": false}
 
@@ -151,6 +152,7 @@ func dismount(reason: String = "manual") -> bool:
 	if not active:
 		return false
 	active = false
+	reins = Callable()
 	indoors = false
 	_low_tip = false
 	clear_approach()
@@ -285,6 +287,8 @@ func _clear_lip(dt: float, velocity: Vector3) -> Vector3:
 
 ## One flight tick. inp = { mx, my, up, down, boost }. Returns "fly", "landed" or "dive".
 func fly(dt: float, inp: Dictionary) -> String:
+	if reins.is_valid():
+		return reins.call(dt, inp)
 	var k: float = 1.0 + 0.08 * P.upgrade("broom")
 	var cruise: float = CRUISE * k
 	var boost_v: float = BOOST * k

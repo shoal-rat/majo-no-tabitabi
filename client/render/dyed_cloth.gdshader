@@ -15,7 +15,7 @@ uniform vec3 dye[8];                    // linear
 uniform float have[8];                  // 0 undyed .. 1 dyed through
 uniform vec4 her = vec4(0.0, -999.0, 0.0, 0.0);   // where she walks, w how fast (0..1)
 uniform float gust = 0.0;               // a sudden wind through the whole yard, 0..1
-uniform vec3 raw = vec3(0.760, 0.680, 0.530);
+uniform vec3 raw = vec3(0.840, 0.735, 0.560);
 
 varying vec3 v_wp;
 varying vec4 v_i;
@@ -129,7 +129,11 @@ void fragment() {
 			c = mix(c, raw * 1.08, clamp(mark, 0.0, 1.0) * inked * 0.88 * (1.0 - smoothstep(30.0, 60.0, dist)));
 		}
 		c *= 1.0 + 1.6 * v_fold;                                                              // the hollows of the folds
-		c *= mix(1.0, 0.94 + 0.12 * step(0.5, fract(UV.y * 180.0)), 1.0 - smoothstep(1.5, 4.0, dist));   // the weave
+		float slub = texture(look_noise, vec2(UV.x * 0.9 + v_i.y, UV.y * 38.0)).b;                          // the weave: a thicker thread here and there
+		c *= mix(1.0, 0.95 + 0.10 * slub, 1.0 - smoothstep(2.0, 7.0, dist));
+		// folds: broad soft ones that run down from the pole
+		float pleat = sin(UV.x * 21.0 + v_i.y * 6.28 + 1.2 * sin(UV.y * 2.1 + v_i.y * 9.0)) * 0.5 + sin(UV.x * 9.0 - v_i.y * 4.0) * 0.5;
+		if (way == 0 || way == 4) c *= mix(vec3(0.84, 0.85, 0.91), vec3(1.07, 1.05, 1.0), smoothstep(-0.75, 0.6, pleat));
 		if (way == 4) EMISSION = c * v_i.w * 0.55;
 	}
 	ALBEDO = c;
@@ -151,7 +155,9 @@ void light() {
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 		// light that has come through the cloth is the cloth's own colour, once more
 		vec3 lit = LIGHT_COLOR * sh * (front + through * (0.30 + 0.95 * ALBEDO));
-		DIFFUSE_LIGHT += (lit + mv_ambient_at(n, front, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz)) / PI;
+		// (and what lies in shade still has the bright yard behind it)
+		vec3 glow = mv_ambient_at(n, front, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(vec3(1.0), vec3(1.42, 1.24, 1.02), (1.0 - front) * mv_light.y);
+		DIFFUSE_LIGHT += (lit + glow) / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 #endif

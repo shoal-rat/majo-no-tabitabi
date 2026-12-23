@@ -270,14 +270,14 @@
 			"id": "painted_downs",
 			"note": "banded badlands: ochre and rose clay, dry tufts",
 			"strata": true,
-			"ground": "#c98c44",
-			"second": "#ba6c54",
-			"tip": "#dfb673",
+			"ground": "#d2a562",
+			"second": "#c79072",
+			"tip": "#e8cf90",
 			"rock": "#d69a5c",
 			"share": 0.44,
-			"grass": { "height": 0.6, "density": 0.6, "droop": 0.8, "dry": 0.6, "clover": 0, "bare": 0.3, "stones": 0.1 },
+			"grass": { "height": 0.6, "density": 0.6, "droop": 0.8, "dry": 0.6, "clover": 0, "bare": 0.55, "stones": 0.04 },
 			"flowers": { "a": "#f0cc48", "b": "#e85c3a", "cover": 0.1 },
-			"plants": { "cover": 0.12, "plume": 0.45, "cushion": 0.35, "scree": 0.2 },
+			"plants": { "cover": 0.12, "plume": 0.45, "cushion": 0.45, "scree": 0.1 },
 			"at": [
 				[1630, 810, 560, 240]
 			]
