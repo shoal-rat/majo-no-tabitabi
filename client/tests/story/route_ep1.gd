@@ -5,6 +5,7 @@ extends RefCounted
 ## the small forms of the diploma and the brooch. Saves and continues at three points (R.checkpoint).
 ##   await load("res://tests/story/route_ep1.gd").new().play(R)
 
+const Book := preload("res://systems/spells/book.gd")
 const SAVE_AT := ["request", "storm", "invest"]
 
 var R
@@ -71,6 +72,10 @@ func _storm() -> void:
 
 
 func _practice() -> void:
+	var sp = R.g.sys("spells")
+	if sp and str(sp.get("selected")) != "wind":      # winter left the ice in her hand
+		R.inp.sim_tap("el%d" % (Book.ELEMENT_ORDER.find("wind") + 1))
+		await R.f(3)
 	for k in 9:
 		if R.step() != "practice":
 			break
@@ -80,7 +85,6 @@ func _practice() -> void:
 		await R.aim_at(star)
 		R.inp.sim_tap("cast")
 		await R.f(16)
-		var sp = R.g.sys("spells")
 		if sp:   # the real wind has a gesture and a .45 s cooldown: let it land before the next tap
 			await R.until(func(): return sp.cooldown("wind", "small") <= 0.0, 2.0)
 	if R.cam:
