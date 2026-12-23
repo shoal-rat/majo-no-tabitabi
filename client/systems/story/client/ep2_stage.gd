@@ -437,6 +437,9 @@ func _build_gorge(n: Node3D) -> void:
 		wy = maxf(wy, terrain(pc.x + cos(ang) * 4.2, pc.z + sin(ang) * 4.2))
 	wy = maxf(wy, terrain(pc.x, pc.z)) + 0.1
 	_pool_water = X.cyl(4.6, 4.6, 0.06, 28, "water", Vector3(pc.x, wy, pc.z), n)
+	var water = G.sys("water") if G.has_sys("water") else null
+	if water:
+		water.dress(_pool_water, wy + 0.03)
 	var to_road := gcoord(pc.x, pc.z)
 	var open_ang := atan2(GN.y * -signf(to_road.y), GN.x * -signf(to_road.y))
 	for a in 11:

@@ -14,6 +14,7 @@ extends Node
 ##   spray(pos, amount = 1.0, vel = Vector3.ZERO)   one-shot splash of droplets (dive, landing, spells)
 ##   add_body(x, z, y, w, d, calm = 1.0, round = false) -> MeshInstance3D   a lake / pool surface (round: a disc, w = diameter)
 ##   remove_body(node)                 drop a surface added with add_body
+##   dress(mesh, y)                    the look of still water for scenery at height y: nobody swims in it
 ##   event "water:bodies" (count) after add_body / remove_body (the world re-feeds the grass's bare pools)
 ##   sea_level                        0.0
 ##   set_mirror_scale(s, every = 1, shadows = true)   scenery mirror size (fraction of the view per axis), refresh
@@ -313,6 +314,17 @@ func add_body(x: float, z: float, y: float, w: float, d: float, calm := 1.0, rou
 	return mi
 
 
+func dress(mesh: MeshInstance3D, y: float) -> void:
+	var m := make_material(1.0)
+	m.set_meta("water_y", y)
+	m.set_meta("mirror", false)
+	mesh.material_override = m
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.layers = MIRROR.WATER_LAYER
+	_mats.append(m)
+	mesh.tree_exiting.connect(func() -> void: _mats.erase(m), CONNECT_ONE_SHOT)
+
+
 func remove_body(node: MeshInstance3D) -> void:
 	for i in bodies.size():
 		if bodies[i]["node"] == node:
@@ -392,7 +404,10 @@ func flow_at(x: float, z: float) -> Vector3:
 		flow_img.get_pixel(i, j + 1).lerp(flow_img.get_pixel(i + 1, j + 1), u - i), v - j)
 	if c.b <= 0.0:
 		return Vector3.ZERO
-	return Vector3((c.r - 128.0 / 255.0) * 6.0, (c.g - 128.0 / 255.0) * 6.0, c.b)
+	var cur := Vector2(c.r - 128.0 / 255.0, c.g - 128.0 / 255.0) * 6.0
+	if cur.length() < 0.3 * c.b:   # a water closed in by land: fresh, but no river (they run at 0.7 m/s and up)
+		return Vector3.ZERO
+	return Vector3(cur.x, cur.y, c.b)
 
 
 func level_at(x: float, z: float) -> float:

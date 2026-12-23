@@ -175,6 +175,27 @@ func run(t) -> void:
 	t.ok(Vector2(cur.x, cur.y).length() > 0.6 and Vector2(cur.x, cur.y).length() < 2.9, "the current's speed is in the web's range")
 	t.eq(water.flow_at(-1500.0, 1500.0), Vector3.ZERO, "no current far from the rivers")
 	t.ok(water.flow_at(120.0, 401.0).z < 0.05, "no current in the middle of the lake")
+	# waters closed in by land are fresh to the shader (no surf, no sea colour) and no river to anyone else
+	var closed := Vector2(1464.0, -552.0)
+	var cell := 2.0 * float(water.FLOW_HALF) / float(water.FLOW_N)
+	t.ok(water.flow_img.get_pixel(int((closed.x + water.FLOW_HALF) / cell), int((closed.y + water.FLOW_HALF) / cell)).b > 0.9, "the plunge pool under the tepui's fall counts as fresh water")
+	t.eq(water.flow_at(closed.x, closed.y), Vector3.ZERO, "and carries no river")
+	t.ok(water.flow_img.get_pixel(int((2445.0 + water.FLOW_HALF) / cell), int((-277.0 + water.FLOW_HALF) / cell)).b < 0.01, "the open sea is not fresh")
+
+	# scenery that only looks like water: it takes the clock with the rest, nobody swims in it, and it leaves no trace
+	var plate := MeshInstance3D.new()
+	plate.mesh = PlaneMesh.new()
+	t.root.add_child(plate)
+	plate.global_position = Vector3(5200.0, 700.0, 5200.0)
+	var n_mats: int = water._mats.size()
+	var n_bodies: int = water.bodies.size()
+	water.dress(plate, 700.0)
+	await t.frames(2)
+	t.ok(water._mats.size() == n_mats + 1 and water.bodies.size() == n_bodies, "a dressed mesh is drawn as water without being a body")
+	t.eq(plate.material_override.get_shader_parameter("w_time"), water.mat.get_shader_parameter("w_time"), "it keeps the water's clock")
+	plate.queue_free()
+	await t.frames(2)
+	t.eq(water._mats.size(), n_mats, "its material goes with it")
 
 	# the surface's own clock (web wTime: += dt from the water's creation; --water-clock=S holds it for matched stills)
 	var w0 := float(water.mat.get_shader_parameter("w_time"))

@@ -73,6 +73,7 @@ uniform int debug_view = 0;         // 1 reflection, 2 foam cover, 3 (fresnel, o
 
 varying vec3 v_wp;
 varying float v_foam;               // foam cover of the pixel, for light()
+varying float v_leak;       // sun that reaches the water's body in shadow: much from the open sea around, little between banks
 const float MIRROR_MARK = 8.0;      // the mirror's clip fog colour: magenta x 8 (systems/water/mirror.gd MARK)
 
 // the water's own colour by its depth (linear): aqua over sand, turquoise, teal, blue, the deep
@@ -432,7 +433,7 @@ void fragment() {
 	// ---- foam cover: the surf, rings round what stands in the water, the threads behind stones, the broom's wake
 	float cover = 0.0, edge_k = 0.0;
 	vec2 carry = vec2(0.0);
-	float power = (1.0 - cm) * smoothstep(16.0, 42.0, bank) * mix(1.0, 0.35, bay);   // the open coast's surf
+	float power = (1.0 - fresh) * smoothstep(16.0, 42.0, bank) * mix(1.0, 0.35, bay);   // the open coast's surf
 	if (mapped && power > 0.02 && depth < 9.0 && off < 30.0) {
 		vec4 beach = mv_beach_bed(data_tex, du, 1.5 / data_half);
 		// close in the waves follow the waterline, farther out the coast's broad curve: over holes in the bed no line loops
@@ -667,6 +668,7 @@ void fragment() {
 	float a0 = max(1.0 - clear * smoothstep(0.02, 0.05, clear), foam);
 	body = mix(body, mix(vec3(0.55, 0.82, 0.92), vec3(1.05, 1.09, 1.11), smoothstep(0.15, 0.80, lump)), foam);
 	v_foam = foam;
+	v_leak = mix(0.35, 0.08, fresh);
 
 	// the rider: her own small picture, a plane mirror of the eye's ray, so she reads on moving water
 	if (rider_k > 0.001 && view.y < -0.0001) {
@@ -722,7 +724,7 @@ void light() {
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		float front = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 		front = mix(front * 0.6, 0.42 + 0.68 * front, v_foam);   // foam is a heap of bubbles: a low sun still lights it through
-		DIFFUSE_LIGHT += (LIGHT_COLOR * front * (0.35 + 0.65 * sh) + mv_ambient(nw, sh, 1.0) * (1.0 + 0.25 * v_foam)) / PI;
+		DIFFUSE_LIGHT += (LIGHT_COLOR * front * mix(v_leak, 1.0, sh) + mv_ambient(nw, sh, 1.0) * (1.0 + 0.25 * v_foam)) / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 #endif

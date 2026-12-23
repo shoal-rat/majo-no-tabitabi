@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Bakes systems/water/shelf.png: how far every point of the sea lies from the nearest land, for the water's colour.
    640 x 640 over the world square [-2560, 2560] m (8 m a texel), the ground layer of water.gd's flow map: rg = 128 (no
-   current), b = 0 (no river), a = 255 sqrt(metres / 250), 0 on land.
+   current), b = 255 on waters closed in by land (ponds, plunge pools: fresh, no surf), a = 255 sqrt(metres / 250), 0 on
+   land.
    Reads the live heights: assets/world/terrain/height_f32.bin with the landform patch (data/map) laid over it.
    Run after a change of the coast: python3 tools/water/shelf.py  (numpy, scipy, pillow); tests/test_water.gd compares
    it with the running world."""
@@ -38,5 +39,9 @@ s = nd.map_coordinates(nd.uniform_filter(d, 3), [v, w], order=1)
 out = np.round(255 * np.sqrt(np.clip(s / REACH, 0, 1))).astype(np.uint8)
 path = os.path.join(ROOT, "systems/water/shelf.png")
 flat = np.full_like(out, 128)
-Image.fromarray(np.dstack([flat, flat, np.zeros_like(out), out]), "RGBA").save(path, optimize=True)
-print("wrote systems/water/shelf.png", os.path.getsize(path), "bytes; furthest", float(d.max()), "m")
+body, n = nd.label(h < 0.0, np.ones((3, 3)))
+sea = np.argmax(np.bincount(body.ravel())[1:]) + 1
+closed = nd.binary_dilation((body > 0) & (body != sea), iterations=5) & (body != sea)
+fresh = np.where(nd.map_coordinates(closed.astype(np.float32), [v, w], order=1) > 0.05, 255, 0).astype(np.uint8)
+Image.fromarray(np.dstack([flat, flat, fresh, out]), "RGBA").save(path, optimize=True)
+print("wrote systems/water/shelf.png", os.path.getsize(path), "bytes; furthest", float(d.max()), "m;", n - 1, "closed waters")
