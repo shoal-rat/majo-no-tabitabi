@@ -118,7 +118,7 @@ static func _retarget(src: Animation, mask: PackedByteArray, heroine: bool) -> A
 	a.loop_mode = src.loop_mode
 	var mode := _mode_of(src.resource_name) if heroine else ""
 	var free: Array = EMPTY_HANDS.get(str(src.resource_name), ["", 1.0])
-	var easy := _easy_stand(src) if EASY_STAND.has(str(src.resource_name)) else {}
+	var easy := _easy_stand(src, heroine) if EASY_STAND.has(str(src.resource_name)) else {}
 	for row in _tracks[src]:
 		if not mask[row[2]]:
 			continue
@@ -159,10 +159,11 @@ const EASY_STAND := ["Idle", "Idle_No", "Yes", "Idle_Talking", "Idle_FoldArms", 
 const EASY_FROM := "Explain_A"
 const EASY_TURN := 0.55          # how much of the clip's turned hips stays: feet and hips a little aside, the face ahead
 const EASY_KNEE := 8.0           # degrees: the free knee
+const EASY_WIDE := 2.8           # degrees each leg stands out from the hips, her own excepted: she keeps her feet together
 
 
 ## The tracks an eased stand replaces: [bone, track type] -> [[time, value], …].
-static func _easy_stand(src: Animation) -> Dictionary:
+static func _easy_stand(src: Animation, heroine: bool) -> Dictionary:
 	var out := {}
 	var from: Animation = null
 	for a: Animation in _src:
@@ -193,6 +194,17 @@ static func _easy_stand(src: Animation) -> Dictionary:
 			if let_go.has(bone):
 				q = q * Quaternion(Vector3.RIGHT, deg_to_rad(EASY_KNEE * float(let_go[bone])))
 			out[[bone, ty]] = [[0.0, q]]
+	if not heroine:
+		for side: String in ["J_Bip_L_", "J_Bip_R_"]:
+			var leg := [side + "UpperLeg", Animation.TYPE_ROTATION_3D]
+			var shin := [side + "LowerLeg", Animation.TYPE_ROTATION_3D]
+			var foot := [side + "Foot", Animation.TYPE_ROTATION_3D]
+			if not (out.has(leg) and out.has(shin) and out.has(foot)):
+				continue
+			var turn := Quaternion(Vector3.BACK, deg_to_rad(EASY_WIDE * (1.0 if side == "J_Bip_L_" else -1.0)))
+			var down: Quaternion = out[leg][0][1] * out[shin][0][1]
+			out[leg][0][1] = turn * (out[leg][0][1] as Quaternion)
+			out[foot][0][1] = down.inverse() * turn.inverse() * down * (out[foot][0][1] as Quaternion)   # the sole stays flat
 	var h := []
 	var s := []
 	for i in 17:

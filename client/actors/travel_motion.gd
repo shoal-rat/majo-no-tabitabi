@@ -436,7 +436,7 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 func resting_wrist(shoulder: Vector3, right: bool, inhale: float, listening := false) -> Vector3:
 	var h: Vector3
 	if _wardrobe == "char_elaina":
-		h = Vector3(-0.205, 0.0, 0.152) if right else Vector3(0.225, 0.0, 0.149)
+		h = Vector3(-0.205, 0.0, 0.1508) if right else Vector3(0.225, 0.0, 0.149)
 	elif _wardrobe == "char_elaina_voile":
 		h = Vector3(-0.197, 0.0, 0.113) if right else Vector3(0.198, 0.0, 0.102)
 	elif _wardrobe == "char_elaina_swim_a":
@@ -455,7 +455,7 @@ func resting_wrist(shoulder: Vector3, right: bool, inhale: float, listening := f
 	# room for the wrist to yield to the left sleeve and flared skirt.
 	var length := (0.378 if right else 0.369) - 0.0025 * inhale
 	if _wardrobe == "char_elaina":
-		length = (0.371 if right else 0.362) - 0.0025 * inhale
+		length = (0.3683 if right else 0.362) - 0.0025 * inhale
 	h.y = clampf(shoulder.y - sqrt(maxf(0.0, length * length - reach_xz.length_squared())), -0.035, 0.045)
 	return h
 
