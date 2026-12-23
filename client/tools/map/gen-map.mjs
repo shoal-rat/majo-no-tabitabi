@@ -938,6 +938,10 @@ if (broad.dHold) {   // what the relief and the regions made of rock and bank, a
 	}
 }
 for (const [name, data] of Object.entries(shaped.files)) fs.writeFileSync(path.join(OUT, name), zlib.deflateSync(data, { level: 9 }));
+if (broad.dHold) {   // for gen-trails.mjs, which cuts its paths into the slopes: metres to the next place that keeps its ground, x 4
+	const near = path.join(ROOT, '.tmp/map'); fs.mkdirSync(near, { recursive: true });
+	fs.writeFileSync(path.join(near, 'hold.bin'), zlib.deflateSync(Buffer.from(Uint8Array.from(broad.dHold, (d) => Math.min(255, Math.max(0, d) * 4)))));
+}
 
 // ---- outputs -------------------------------------------------------------------------------------------------------
 fs.mkdirSync(OUT, { recursive: true });

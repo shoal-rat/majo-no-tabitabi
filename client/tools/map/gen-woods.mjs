@@ -64,11 +64,13 @@ const at = (i) => (i + 0.5) * G - HALF, ci = (x) => clamp(Math.floor((x + HALF) 
 const tileOf = (x, z) => `${Math.floor((x + HALF) / TILE)}_${Math.floor((z + HALF) / TILE)}`;
 const Hc = new Float32Array(N * N), slope = new Float32Array(N * N), dirX = new Float32Array(N * N), dirZ = new Float32Array(N * N), way = new Float32Array(N * N), stream = new Float32Array(N * N);
 {
+	const bank = new Map(), bf = ROOT + 'data/map/banks.bin';   // where the rivers have moved (gen-banks.mjs)
+	if (fs.existsSync(bf)) { const b = fs.readFileSync(bf), n = b.readInt32LE(0), q = zlib.inflateSync(b.subarray(4)); for (let i = 0; i < n; i++) bank.set(q.readInt32LE(i * 4), q[n * 4 + i] / 4); }
 	const D = fs.readFileSync(W + rd(W + 'world.json').terrain.data.file), half = (o) => { const h = D.readUInt16LE(o), e = (h >> 10) & 31, m = h & 1023; return (h & 0x8000 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24); };
 	for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
 		const k = j * N + i, q = 2 * j * HN + 2 * i; Hc[k] = (H[q] + H[q + 2] + H[q + 2 * HN] + H[q + 2 * HN + 2]) / 4;
 		way[k] = Math.min(half((4 * j * N + 2 * i) * 8 + 2), half((4 * j * N + 2 * i + 1) * 8 + 2), half((4 * j * N + 2 * N + 2 * i) * 8 + 2), half((4 * j * N + 2 * N + 2 * i + 1) * 8 + 2));
-		stream[k] = half((4 * j * N + 2 * N + 2 * i + 1) * 8 + 4);
+		stream[k] = bank.get(4 * j * N + 2 * N + 2 * i + 1) ?? half((4 * j * N + 2 * N + 2 * i + 1) * 8 + 4);
 	}
 	for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, a = (Hc[k + (i < N - 1)] - Hc[k - (i > 0)]) / (2 * G), b = (Hc[k + (j < N - 1 ? N : 0)] - Hc[k - (j > 0 ? N : 0)]) / (2 * G); slope[k] = Math.hypot(a, b); dirX[k] = a; dirZ[k] = b; }
 }
@@ -176,7 +178,12 @@ const roadside = (k) => way[k] < 5.2;
 const PLACES = Object.values(rd(ROOT + 'data/regions.json')).filter((r) => r && typeof r === 'object');
 for (const r of PLACES) for (const line of r.ways ?? []) for (let i = 1; i < line.length; i++) {
 	const [a, b] = [line[i - 1], line[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
-	for (let q = 0; q <= n; q++) for (let u = -6; u <= 6; u += 3) for (let v = -6; v <= 6; v += 3) way[cell(lerp(a[0], b[0], q / n) + u, lerp(a[1], b[1], q / n) + v)] = 0;
+	for (let q = 0; q <= n; q++) for (let u = -6; u <= 6; u += 3) for (let v = -6; v <= 6; v += 3) { const k = cell(lerp(a[0], b[0], q / n) + u, lerp(a[1], b[1], q / n) + v); way[k] = 0; fix[k] = 0; }
+}
+// the footpaths (data/map/trails.json): no trunk nearer than about 3 m, branches may meet over them
+if (fs.existsSync(ROOT + 'data/map/trails.json')) for (const { pts: p } of rd(ROOT + 'data/map/trails.json').trails) for (let i = 1; i < p.length; i++) {
+	const [a, b] = [p[i - 1], p[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
+	for (let q = 0; q <= n; q++) for (let u = -1.8; u <= 2; u += 1.8) for (let v = -1.8; v <= 2; v += 1.8) way[cell(lerp(a[0], b[0], q / n) + u, lerp(a[1], b[1], q / n) + v)] = 0;
 }
 const stays = (q) => fix[cell(q.x, q.z)] || tileOf(q.x, q.z) === HOME;
 

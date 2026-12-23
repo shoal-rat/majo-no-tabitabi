@@ -9,6 +9,7 @@ extends RefCounted
 ##   load_data() -> bool                 reads landforms.json + patch.bin (false: no patch, the bake as it is)
 ##   apply_heights(h, n, fl)             adds the deltas to the height grid (and to the flooded patch where it overlaps)
 ##   apply_data(bytes, dn, h, n)         rewrites the data texture's height channel (RGBAH texel centres) where it moved
+##   add_cells(at, cm)     single points of the grid (the footpaths' benches)
 ##   register_region(name, i0, j0, nx, nz, d, fine, keep)   a later edit of the ground (town terraces, brooks, stone roads)
 ##   delta_at(x, z) -> float             how far the ground moved there (m)
 ##   bare(x, z) -> bool                  a brook, a stone road or water terraces are here: no baked plant stands on it
@@ -39,6 +40,7 @@ var _keys: Dictionary = {}
 
 
 var roads := preload("res://systems/windbells/roads.gd").new()
+var trails = preload("res://systems/world/trails.gd").new()   # footpaths and the floors of the regions' places
 var cuts: Array = []           # hills cut into paddies (systems/regions/terraces.gd), from regions.json rows with a cut
 
 
@@ -69,6 +71,8 @@ func load_data() -> bool:
 			snow = Image.create_from_data(int(sm.n), int(sm.n), false, Image.FORMAT_R8, sb)
 	for t in L.get("lod_tiles", []):
 		lod_tiles[Vector2i(int(t[0]), int(t[1]))] = true
+	if trails.load_all():
+		trails.benches(self)
 	var rj = JSON.parse_string(FileAccess.get_file_as_string(DATA + "regions.json")) if FileAccess.file_exists(DATA + "regions.json") else null
 	if rj is Dictionary:
 		for row: Dictionary in rj.get("regions", []):
@@ -80,7 +84,7 @@ func load_data() -> bool:
 
 
 func bare(x: float, z: float) -> bool:
-	if streams.submerged(x, z) or roads.cleared(x, z):
+	if streams.submerged(x, z) or roads.cleared(x, z) or trails.cleared(x, z):
 		return true
 	for c in cuts:
 		if c.w_at(x, z) > 0.08:
@@ -181,6 +185,19 @@ func register_region(_label: String, i0: int, j0: int, nx: int, nz: int, d: Pack
 				lod_tiles[Vector2i(ci, cj)] = true
 
 
+## Single points of the grid (index in rows of 2561) and by how much each moves (int16, cm).
+func add_cells(at: PackedInt32Array, cm: PackedByteArray) -> void:
+	for n in at.size():
+		var i := at[n] % 2561
+		var j := at[n] / 2561
+		if i >= TILES * CELLS or j >= TILES * CELLS:
+			continue
+		var s := _slot[(j >> 6) * TILES + (i >> 6)]
+		if s < 0:
+			s = _new_tile(i >> 6, j >> 6)
+		_d[s][((j & 63) << 6) | (i & 63)] += cm.decode_s16(n * 2) * 0.01
+
+
 func mark_tile(ci: int, cj: int) -> void:
 	_keys["%d_%d" % [ci, cj]] = true
 
@@ -213,8 +230,10 @@ func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
 ## The data texture's height channel (r of RGBAH, texel centres at -HALF + (i + 0.5) * 2: the mean of the four grid
 ## samples round it) over every tile that moved; h is the finished grid.
 func apply_data(bytes: PackedByteArray, dn: int, h: PackedFloat32Array, n: int) -> void:
+	trails.banks(bytes, dn)
 	streams.paint(bytes, dn)
 	roads.stamp(self, bytes, dn)
+	trails.stamp(bytes, dn)
 	_stamp_cuts(bytes, dn)
 	_each_tile(func(t: int) -> void:
 		var i0 := (_tile[t] % TILES) * CELLS

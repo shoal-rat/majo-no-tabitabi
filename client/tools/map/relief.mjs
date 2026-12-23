@@ -321,6 +321,11 @@ export function relief(T) {
 	// the east brook rises in a blue spring under a rock, wanders over its plain, rests in the Mirror Lake and falls away
 	// to the south coast through a narrow green valley
 	brook('eastbrook', river0('eastbrook'), { wild: () => 1, sway: (s) => 46 * ss(70, 260, s) * ss(1330, 1130, s) + 34 * ss(1560, 1680, s), plain: (s) => lerp(8, 120, ss(60, 330, s) * ss(1330, 1130, s)) + 16 * ss(1560, 1700, s), half: (s) => lerp(lerp(15, 5.5, ss(8, 30, s)), 13.5, ss(60, 330, s)) });
+	// its well under the rock: a funnel thirteen metres deep, so the water is as blue as ink (the Blautopf at Blaubeuren)
+	for (let j = Math.floor((505 + HALF) / ST); j < (550 + HALF) / ST; j++) for (let i = Math.floor((1390 + HALF) / ST); i < (1444 + HALF) / ST; i++) {
+		const k = j * N + i, x = i * ST - HALF, z = j * ST - HALF, d = Math.hypot(x - 1418, (z - 527) * 1.15) + 3.4 * (fbm(x, z, 1 / 9, 2) - 0.5); if (dHold[k] <= 0 || H[k] > -0.6) continue;
+		H[k] = Math.min(H[k], -2.4 - 10.6 * ss(12.5, 3.5, d));
+	}
 	brook('westbrook', [...MOUTH, ...river0('westbrook')], { wild: (s) => ss(8, 40, s), sway: (s) => lerp(24, 36, ss(637, 777, s)) * ss(1037, 960, s), plain: (s) => lerp(9, 46, ss(637, 797, s)), half: (s) => lerp(8.4, 13, ss(637, 837, s)) });
 
 	// ==================================================================================================================
@@ -495,7 +500,7 @@ export function landField(table) {
 
 /** The game's ground: the baked grid plus data/map/patch.bin (what systems/world/map_patch.gd lays down at load, less the
  *  small runtime edits). read(path) -> Buffer of a file under client/, inflate = zlib.inflateSync. */
-export function patchedHeights(read, inflate, n = 2561) {
+export function patchedHeights(read, inflate, n = 2561, benches = true) {
 	const json = (p) => JSON.parse(read(p).toString('utf8')), b = read('assets/world/' + json('assets/world/world.json').terrain.file);
 	const H = Float32Array.from(new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4)), P = json('data/map/landforms.json').patch, raw = inflate(read('data/map/' + P.file)), C = P.cells, q = new Int32Array(C * C);
 	for (let t = 0; t < P.tiles; t++) {
@@ -506,5 +511,9 @@ export function patchedHeights(read, inflate, n = 2561) {
 			H[(j0 + Math.floor(k / C)) * n + i0 + a] += q[k] * unit;
 		}
 	}
+	if (benches) try {   // where a footpath is cut into a slope (gen-trails.mjs)
+		const raw = inflate(read('data/map/bench.bin')), c = raw.length / 6;
+		for (let i = 0; i < c; i++) H[raw.readInt32LE(i * 4)] += raw.readInt16LE(c * 4 + i * 2) / 100;
+	} catch { /* none yet */ }
 	return H;
 }
