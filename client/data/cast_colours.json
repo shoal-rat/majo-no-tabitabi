@@ -6,7 +6,7 @@
 "saya": [["_hair$", "#4c4658"], ["hairShade$", "#3f394c"], ["hairGlint$", "#867e92"], ["_(coat|hat)$", "#54546f"], ["_(lining|hatUnder)$", "#40426a"], ["_blouse$", "#f0dcc8"], ["_collar$", "#6d7098"], ["hatRibbon$", "#d79ab4"]],
 "mother": [["_hair$", "#e6b9ad"], ["hairShade$", "#cb9f9b"], ["hairGlint$", "#ffe6da"], ["_blouse$", "#e6d3bd"], ["_collar$", "#f7ecda"], ["_skirt$", "#8d6c74"], ["_sash$", "#d8b79f"]],
 "father": [["_hair$", "#9f705e"], ["hairShade$", "#845c51"], ["hairGlint$", "#c7a08c"], ["_coat$", "#8b5441"], ["_blouse$", "#efe2d5"], ["_collar$", "#f7eddf"], ["_skirt$", "#54464a"], ["_leather$", "#5b4038"]],
-"exam": [["_hair$", "#9c494a"], ["hairShade$", "#813c40"], ["hairGlint$", "#c68981"], ["_(coat|hat|hatEdge)$", "#6d4c70"], ["_(lining|hatUnder)$", "#593c60"], ["hatRibbon$|_accent$", "#cf7f96"]],
+"exam": [["_hair$", "#974245"], ["hairShade$", "#7c373b"], ["hairGlint$", "#c9736e"], ["_(coat|hat|hatEdge)$", "#6d4c70"], ["_(lining|hatUnder)$", "#593c60"], ["hatRibbon$|_accent$", "#cf7f96"]],
 "innkeeper": [["_hair$", "#97593f"], ["hairShade$", "#7d4936"], ["hairGlint$", "#c3937a"], ["_blouse$", "#dcc284"], ["_collar$", "#f4e7d0"], ["_skirt$", "#446468"], ["_sash$", "#e8d4b4"]],
 "gateGuard": [["_hair$", "#523c33"], ["hairShade$", "#44312c"], ["hairGlint$", "#9b8273"], ["_coat$", "#484a63"], ["_(blouse|collar)$", "#ebdfd2"], ["_skirt$", "#4b4a58"]],
 "brother": [["_hair$", "#533c34"], ["hairShade$", "#45312d"], ["hairGlint$", "#9b8274"], ["_coat$", "#8c5240"], ["_(blouse|collar)$", "#ecdfd0"], ["_skirt$", "#5c4d48"]],

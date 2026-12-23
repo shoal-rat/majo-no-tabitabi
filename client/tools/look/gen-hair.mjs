@@ -1014,12 +1014,12 @@ function back() {
   // from the peak over to his left and back, the other side the other way; the nearest to the middle on top
   for (const [a, w, tone] of [[64, 16, 0.8], [47, 17.5, 0.35], [29, 18.5, 0.9], [10, 18.5, 0.4], [-9, 18, 0.85]]) {
     const e = edge(a);
-    L([[a, e - 1, 1], [a + 3, e - 8, 14], [a + 10, e - 20, 24], [a + 26, e - 34, 26], [a + 74, 15 + a * 0.12, 25], [a + 118, 27, 23], [a + 134, 50, 18], [a + 138 + S.j(-4, 4), 76 + S.j(-6, 6), 11]],
+    L([[a, e - 1, 1], [a + 3, e - 7, 17], [a + 10, e - 18, 30], [a + 26, e - 33, 32], [a + 74, 15 + a * 0.12, 29], [a + 118, 27, 26], [a + 134, 50, 20], [a + 138 + S.j(-4, 4), 76 + S.j(-6, 6), 11]],
       { w, tone, cols: 6, step: 0.014, root: 0.4, taper: [0.8, 1], tile: any(S, [1, 4, 0]), dull: true });
   }
   for (const [a, w, tone] of [[-80, 13, 0.75], [-66, 14, 0.35], [-53, 14, 0.9], [-40, 14, 0.4], [-27, 14, 0.95]]) {
     const e = edge(a);
-    L([[a, e - 1, 1], [a - 3, e - 7, 13], [a - 9, e - 18, 22], [a - 22, e - 31, 23], [a - 62, 20 - a * 0.10, 21], [a - 94, 36, 20], [a - 106, 58, 15], [a - 110 + S.j(-4, 4), 80 + S.j(-6, 4), 9]],
+    L([[a, e - 1, 1], [a - 3, e - 6, 16], [a - 9, e - 16, 27], [a - 22, e - 30, 29], [a - 62, 20 - a * 0.10, 26], [a - 94, 36, 24], [a - 106, 58, 15], [a - 110 + S.j(-4, 4), 80 + S.j(-6, 4), 9]],
       { w, tone, cols: 6, step: 0.014, root: 0.4, taper: [0.8, 1], tile: any(S, [1, 4, 0]), dull: true });
   }
   return S;
@@ -1028,7 +1028,7 @@ function back() {
 // ---- files ---------------------------------------------------------------------------------------------------------
 const STYLES = { her: () => her(false), her_hat: () => her(true), fran, saya, points,
   bun: () => bun(true), knot: () => bun(false),
-  short, short_left: () => parted(7005, 0, 0), senior: () => parted(7006, 3, 2, true), crop: () => parted(7011, 8, 5), spikes, back,
+  short, short_left: () => parted(7005, 0, 0), senior: () => parted(7006, 3, 2, true), crop: () => parted(7011, 13, 5), spikes, back,
   bob: () => bob('elaina_mother', ['mother_blouse', 'mother_collar'], ''), bob_hat: () => bob('exam_witch', ['exam_blouse', 'exam_collar', 'exam_coat', 'exam_edge'], 'exam_hat') };
 
 function write(name, S) {
