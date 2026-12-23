@@ -7,7 +7,7 @@ const FOLDER := "res://assets/web/models/journey/"
 const FREE := {"char_fran": [0.05, -1.0], "char_exam_witch": [0.05, 0.75]}
 const TRIANGLES := {"akari_hair": 22000, "fran_hair": 17000}
 ## the model a cut of one's own is made for
-const SKULL := {"bun": "char_exam_witch", "points": "char_elaina_mother"}
+const SKULL := {"bun": "char_exam_witch", "knot": "char_innkeeper", "points": "char_elaina_mother"}
 const CENTRE := Vector3(0.0, 1.412, -0.008)
 
 var _sheet: Image

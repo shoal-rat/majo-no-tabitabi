@@ -20,11 +20,12 @@ const WORN := {
 }
 ## people with a cut of their own on a shared model (systems/cast/cast.gd)
 const OWN := {
-	"oldWitch": "bun", "clerk": "points",
-	"brother": "crop", "youngGuard": "crop", "e2Applicant": "crop", "e2Mender": "crop", "tomas": "crop",
-	"gateGuard": "short_left", "seniorGuard": "short_left", "e2Hatchman": "short_left", "e3Farmer": "short_left", "otto": "short_left",
-	"jeweller": "back", "e2Scribe": "back", "e2OldMage": "back",
-	"resident2": "spikes", "e3OldB": "spikes", "e2Sweeper": "spikes", "c_e1_gardener": "spikes",
+	"oldWitch": "bun", "resident1": "knot", "bookseller": "knot", "clerk": "points",
+	"brother": "crop", "youngGuard": "crop", "tomas": "crop",
+	"gateGuard": "short_left", "seniorGuard": "short_left", "otto": "short_left", "e2Hatchman": "short_left",
+	"e3Farmer": "short_left", "e3OldB": "short_left", "c_e1_gardener": "short_left",
+	"jeweller": "back", "e2OldMage": "back", "e2Mender": "back",
+	"resident2": "spikes", "e2Sweeper": "spikes",
 }
 const NEAR := 14.0
 static var _files := {}    # style → its header and arrays

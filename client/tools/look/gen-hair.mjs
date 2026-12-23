@@ -812,25 +812,36 @@ function points() {
   return S;
 }
 
-/** The old witch: parted in the middle, drawn back over the ears into a low knot, two long thin strands let go. */
-function bun() {
-  const body = new Body('exam_witch', { wear: ['exam_blouse', 'exam_collar', 'exam_coat', 'exam_edge'], hat: 'exam_hat' });
-  const S = new Style(body, castWeights, 7007), cut = (p) => phOf(p) < 24, F = (way, ends, o) => sweep(S, way, ends, { cut, ...o });
-  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(46, 84, smooth(6, 70, a)) + 38 * smooth(100, 150, a); }, 5, { from: 22, batch: S.under });
+/** Drawn back over the ears into a low knot. The old witch, under her hat: parted in the middle, two long thin strands let go.
+ *  Bare: parted on her right, a soft sweep over the brow and wavy locks before the ears. */
+function bun(hat) {
+  const body = hat ? new Body('exam_witch', { wear: ['exam_blouse', 'exam_collar', 'exam_coat', 'exam_edge'], hat: 'exam_hat' }) : new Body('innkeeper', { wear: ['innkeeper_blouse', 'innkeeper_collar'] });
+  const S = new Style(body, castWeights, hat ? 7007 : 7014), cut = hat ? (p) => phOf(p) < 24 : undefined, F = (way, ends, o) => sweep(S, way, ends, { cut, ...o });
+  const part = hat ? 0 : -16, top = hat ? 23 : 7, rows = hat ? 11 : 13;
+  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(46, 84, smooth(6, 70, a)) + 38 * smooth(100, 150, a); }, 5, { from: hat ? 22 : 0, batch: S.under });
   const K = [0, 1.343, -0.110], R = 0.032, back = norm([0, -0.35, -1]), e1 = [1, 0, 0], e2 = cross(back, e1);
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 11; i++) {   // from the brow up to the crown
-      const k = i / 10, j = S.j(-2, 2);
-      F([[s * 3, mix(54, 23, k), 8], [s * mix(26, 64, k), mix(58, 38, k) + j, 13], [s * mix(66, 128, k), mix(75, 60, k) + j, 14], [s * mix(116, 172, k), mix(95, 86, k) + j, 12]], [[s * mix(0.030, 0.005, k), mix(1.348, 1.374, k), -0.094]],
+    for (let i = 0; i < rows; i++) {   // from the brow up to the crown
+      const k = i / (rows - 1), j = S.j(-2, 2);
+      F([[part * (1 - k * 0.6) + s * 3, mix(54, top, k), 8], [s * mix(26, 64, k), mix(58, top + 15, k) + j, 13], [s * mix(66, 128, k), mix(75, 60, k) + j, 14], [s * mix(116, 172, k), mix(95, 86, k) + j, 12]], [[s * mix(0.030, 0.005, k), mix(1.348, 1.374, k), -0.094]],
         { w: S.j(11, 15), tile: any(S, [0, 4, 5]), tone: S.j(0.4, 0.9), depth: i % 2 ? 0.7 : 1, v: [0, 0.75], gap: 3 });
     }
-    F([[180 - s * 26, 22, 11], [180 - s * 20, 52, 13], [180 - s * 9, 82, 12]], [[s * 0.004, 1.372, -0.096]], { w: 16, tile: 5, tone: 0.5, v: [0, 0.75], gap: 3, depth: 0.8 });
+    F([[180 - s * 26, top - 1, 11], [180 - s * 20, 52, 13], [180 - s * 9, 82, 12]], [[s * 0.004, 1.372, -0.096]], { w: 16, tile: 5, tone: 0.5, v: [0, 0.75], gap: 3, depth: 0.8 });
     // the short hair at the nape, drawn up
     for (const [d, w] of [[128, 12], [148, 12], [168, 12]]) F([[s * d, 126, 2], [s * (d + 6), 112, 7], [s * mix(d, 180, 0.5), 100, 10]], [], { w, tile: 1, tone: S.j(0.3, 0.6), depth: 0.4, root: 0.9, v: [0.93, 0.3], batch: S.under });
-    for (const [x, y, z, w, tone, tile, d] of [[0.092, 1.196, 0.118, 8, 0.8, 2, 44], [0.076, 1.236, 0.104, 6, 0.6, 7, 36]]) {
+    if (hat) for (const [x, y, z, w, tone, tile, d] of [[0.092, 1.196, 0.118, 8, 0.8, 2, 44], [0.076, 1.236, 0.104, 6, 0.6, 7, 36]]) {
       F([[s * 5, 26, 13], [s * d * 0.6, 48, 19], [s * d, 68, 20]], [[s * 0.074, 1.380, 0.062], [s * 0.086, 1.326, 0.060], [s * 0.076, mix(1.326, y, 0.55), 0.090], [s * x, y, z]], { kind: 'long', w, tile, tone, free: 0.8, ...(tile === 7 ? { cols: 2, v: [0, 0.7] } : {}) });
     }
     S.hair([body.over(s * 60, 60, 18), body.over(s * 78, 82, 18), [s * 0.094, 1.340, 0.018], [s * 0.088, 1.292, 0.034]], { kind: 'short', cut });
+  }
+  if (!hat) {
+    const T = (way, ends, n, o) => S.tuft([...way.map((w) => body.over(...w)), ...ends], n, { kind: 'head', step: 0.0135, gap: 3, free: 0.4, taper: [0.6, 1], uneven: 0.12, tiles: [0, 2, 3], ...o });
+    // the sweep over the brow to her left, its ends let go beside the cheek
+    T([[-20, 40, 12], [-6, 48, 19], [16, 60, 22], [36, 73, 21]], [[0.071, 1.396, 0.070], [0.082, 1.362, 0.054]], 2, { wide: 16, part: 7, tone: 0.8 });
+    T([[-18, 32, 13], [6, 42, 21], [32, 57, 25], [52, 74, 23]], [[0.091, 1.378, 0.052], [0.090, 1.330, 0.052], [0.080, 1.290, 0.064]], 2, { kind: 'short', wide: 15, part: 7, tone: 0.55 });
+    T([[-23, 42, 12], [-34, 52, 18], [-47, 66, 20], [-56, 82, 18]], [[-0.076, 1.366, 0.060], [-0.074, 1.322, 0.064], [-0.066, 1.284, 0.076]], 2, { kind: 'short', wide: 13, part: 7, tone: 0.72 });
+    for (const s of [-1, 1]) F([[s * 58, 52, 16], [s * 72, 72, 20], [s * 80, 88, 19]], [[s * 0.094, 1.336, 0.030], [s * 0.088, 1.300, 0.044]], { kind: 'short', w: 7, tile: 6, tone: 0.65, free: 0.6 });
+    for (let i = 0; i < 8; i++) { const th = S.j(40, 320), d = S.j(-16, 16); S.hair([body.over(th + d, 14, 15), body.over(th, 36, 23), body.over(th - d * 0.3, 58, 26), body.over(th - d, 78, 22)], { kind: 'head', free: 0.5 }); }
   }
   // the knot: strands wound round it into its middle
   for (let i = 0; i < 13; i++) {
@@ -925,8 +936,9 @@ function back() {
 }
 
 // ---- files ---------------------------------------------------------------------------------------------------------
-const STYLES = { her: () => her(false), her_hat: () => her(true), fran, saya, points, bun,
-  short: () => short(true), short_left: () => short(false), crop: () => short(false, 9), spikes, back,
+const STYLES = { her: () => her(false), her_hat: () => her(true), fran, saya, points,
+  bun: () => bun(true), knot: () => bun(false),
+   short: () => short(true), short_left: () => short(false), crop: () => short(false, 9), spikes, back,
   bob: () => bob('elaina_mother', ['mother_blouse', 'mother_collar'], ''), bob_hat: () => bob('exam_witch', ['exam_blouse', 'exam_collar', 'exam_coat', 'exam_edge'], 'exam_hat') };
 
 function write(name, S) {
