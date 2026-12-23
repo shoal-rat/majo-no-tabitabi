@@ -177,6 +177,12 @@ centred for mono playback. Short staggered returns widen the higher modes. The s
 positional sound at the target. Run `test_audio` on the real audio clock and `test_feedback`
 for the rendered samples.
 
+Places of the client bring their own voices, rendered the same way: `stone_song_1` to `stone_song_4` (`stone_song.gd`, a line of
+a tune each, blown like an ocarina; rendered whole because the voices' cooldown counts from the call, so notes cannot be queued one
+by one) and `logan_knock` (granite set down on granite, given back twice by the hills). They have a table of their own,
+`Synth.PLACES`: they last as long as they need to and begin and end in silence (`test_audio`), while `Synth.ACCENTS` holds the
+short cues of play whose transients and stereo field `test_feedback` checks.
+
 ## The book lane
 
 The 348 ms mono `martin` call is a positional ambience cue. The first two

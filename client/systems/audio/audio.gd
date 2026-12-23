@@ -178,10 +178,11 @@ func _load_tables() -> void:
 	if t.is_empty():
 		push_error("[audio] data/gen/audio.names.json missing (tools/convert-data.mjs): no sound names")
 	names = resolve_table(t.get("SFX", {}), t.get("D", {}))
-	var accents := resolve_table(Synth.ACCENTS, {"poly": 2, "pitch": 0.0, "pri": 3})
-	for id in accents:
-		accents[id]["synth"] = id
-	names.merge(accents)
+	for own: Dictionary in [Synth.ACCENTS, Synth.PLACES]:
+		var rendered := resolve_table(own, {"poly": 2, "pitch": 0.0, "pri": 3})
+		for id in rendered:
+			rendered[id]["synth"] = id
+		names.merge(rendered)
 	step_table = t.get("STEP", {})
 	for mood in Score.EXPLORE + Score.DRAMA:
 		var track := "bgm_" + str(mood)

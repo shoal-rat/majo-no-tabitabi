@@ -102,7 +102,12 @@ func check_buses() -> void:
 func check_table() -> void:
 	var raw: Dictionary = g.data("audio.names", {})
 	t.ok(raw.has("SFX"), "data/gen/audio.names.json present")
-	t.eq(A.names.size(), raw.get("SFX", {}).size() + A.Synth.ACCENTS.size(), "web names and local accents resolve without overlap")
+	t.eq(A.names.size(), raw.get("SFX", {}).size() + A.Synth.ACCENTS.size() + A.Synth.PLACES.size(), "web names, local accents and the voices of places resolve without overlap")
+	for id: String in A.Synth.PLACES:
+		var pcm: AudioStreamWAV = A.Synth.render(id, 24000)
+		var data: PackedByteArray = pcm.data
+		t.ok(pcm.get_length() > 0.5 and pcm.get_length() < 8.0, "%s lasts %.1f s" % [id, pcm.get_length()])
+		t.ok(absi(data.decode_s16(0)) < 40 and absi(data.decode_s16(data.size() - 2)) < 40, id + " begins and ends in silence")
 	for n in raw.get("SFX", {}):
 		t.ok(A.has(n), "web sound still resolves " + n)
 	t.ok(A.names.size() >= 200, "name table has the web's ~217 names (got %d)" % A.names.size())

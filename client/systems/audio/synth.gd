@@ -4,10 +4,12 @@ extends RefCounted
 ## and stand in when a file is missing. Same formulas and the same seeded RNG (mulberry32) as the web edition.
 
 const Accents := preload("res://systems/audio/accents.gd")
+const StoneSong := preload("res://systems/audio/stone_song.gd")
 
 const KINDS: Array[String] = ["tick", "snow", "sand", "hum", "wind", "rumble", "sparkle", "chime", "thud",
 	"focus_catch", "focus_release", "lesson_reply", "star_clasp",
-	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream", "martin", "lesson_clap", "bottle_tap", "sleet", "rose_chime"]
+	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream", "martin", "lesson_clap", "bottle_tap", "sleet", "rose_chime",
+	"stone_song_1", "stone_song_2", "stone_song_3", "stone_song_4", "logan_knock"]
 
 ## Local feedback. Keep the onset audible underneath a positional spell
 ## even at the far end of its range. The audio worker renders each once.
@@ -31,6 +33,14 @@ const ACCENTS := {
 	"crystal_pair": {"vol": 0.235, "cd": 0.14},
 	"glass_break": {"vol": 0.385, "cd": 0.13},
 	"slipstream": {"vol": 0.35, "cd": 0.14},
+}
+## Voices of places (systems/regions/places): they carry, last as long as they need to, and need no attack to cut through a fight.
+const PLACES := {
+	"stone_song_1": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
+	"stone_song_2": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
+	"stone_song_3": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
+	"stone_song_4": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
+	"logan_knock": {"vol": 0.62, "cd": 0.3, "range": 240.0, "poly": 3},
 }
 const TAU := PI * 2.0
 
@@ -91,6 +101,38 @@ static func _canopy(sr: int, rng: Mulberry32) -> PackedFloat32Array:
 		brush += (click - brush) * (1650.0 / sr)
 		var env := smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.15, 0.48, t))
 		out[i] = env * (body * 0.95 + (air - body) * (0.25 + 1.45 * brush) + (n - air) * brush * 0.25)
+	return out
+
+
+## Sixty tons of granite set down on granite: a short hard tock, the block's own low note, grit that is crushed, and the
+## hills giving it back twice.
+static func _logan(sr: int, rng: Mulberry32) -> PackedFloat32Array:
+	var dry := PackedFloat32Array()
+	dry.resize(int(sr * 0.75))
+	var low := 0.0
+	var grit := 0.0
+	for i in dry.size():
+		var t := float(i) / sr
+		var n := 2.0 * rng.next() - 1.0
+		low += (n - low) * 0.11
+		grit = grit * 0.55 + n * 0.45 if rng.next() > 0.965 - 0.05 * exp(-t * 9.0) else grit * 0.80
+		var tock := (0.62 * sin(TAU * 236.0 * t) * exp(-t * 34.0) + 0.40 * sin(TAU * 391.0 * t + 0.6) * exp(-t * 47.0)
+				+ 0.22 * sin(TAU * 742.0 * t + 1.9) * exp(-t * 78.0) + 0.75 * low * exp(-t * 95.0))
+		var body := 0.95 * sin(TAU * (58.0 * t - 1.1 * (1.0 - exp(-t * 14.0)))) * exp(-t * 7.5)
+		dry[i] = (tock + body + 0.10 * grit * exp(-t * 8.0)) * smoothstep(0.0, 0.0012, t)
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 1.9))
+	var veil := 0.0
+	for i in out.size():
+		var v := dry[i] if i < dry.size() else 0.0
+		for e: Vector2 in [Vector2(0.43, 0.20), Vector2(0.97, 0.085)]:
+			var j := i - int(e.x * sr)
+			if j >= 0 and j < dry.size():
+				v += dry[j] * e.y * 1.4
+		if i > int(0.40 * sr):                               # what comes back from the hills is dull
+			veil += (v - veil) * 0.065
+			v = lerpf(v, veil * 1.6, clampf((float(i) / sr - 0.40) * 30.0, 0.0, 1.0))
+		out[i] = v * minf(1.0, (out.size() - 1 - i) / (0.08 * sr))
 	return out
 
 
@@ -173,6 +215,10 @@ static func _returns(tap: PackedFloat32Array, sr: int, delay: float, gain: float
 
 
 static func _kind(k: String, sr: int, rng: Mulberry32) -> Array:
+	if k.begins_with("stone_song_"):
+		return StoneSong.render(int(k.trim_prefix("stone_song_")) - 1, sr)
+	if k == "logan_knock":
+		return [_logan(sr, rng)]
 	if k == "sleet":
 		var tap := PackedFloat32Array()
 		tap.resize(int(0.092 * sr))
