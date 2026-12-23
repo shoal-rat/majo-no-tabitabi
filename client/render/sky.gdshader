@@ -107,6 +107,7 @@ void sky() {
 		vec4 cl = cloud_seen(SCREEN_UV, d, far);
 		float cloud = cl.a;
 		vec3 col = sky_base(d);
+		vec4 bank = banks_seen(POSITION, d);
 		float cs = dot(d, mv_sun_dir), aS = 1.0, in_moon = 0.0;
 		bool by_sun = cs > 0.85 && mv_sky.x < 1.0;   // what is drawn round the sun ends within 30 degrees of it
 		if (by_sun) aS = ang_to(d, mv_sun_dir);
@@ -139,7 +140,8 @@ void sky() {
 				+ stars(d, uv, px, 105.0, 0.10 + 0.34 * way.a, 0.0007, 1.5) + way.rgb * 0.016 * (1.0 - 0.35 * mk);
 			col += s * night * smoothstep(-0.04, 0.16, el) * (1.0 - 0.94 * mk * exp(-aM / 0.24));
 		}
-		col = mix(col, cl.rgb, cloud);
+		col = mix(mix(col, bank.rgb, bank.a), cl.rgb, cloud);
+		cloud = 1.0 - (1.0 - cloud) * (1.0 - bank.a);
 		if (mk > 0.0) col += MOON_GLOW * (exp(-max(aM - MOON_R, 0.0) / 0.022) * 0.22 + exp(-max(aM - MOON_R, 0.0) / 0.09) * 0.06) * mk * (1.0 - 0.7 * cloud) * smoothstep(-0.03, 0.05, el);
 		if (by_sun) {
 			float glare = exp(-max(aS - RS, 0.0) * 70.0) * 0.7 * (1.0 - cloud) + exp(-aS * 14.0) * 0.1 * (1.0 - 0.6 * cloud);

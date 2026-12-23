@@ -63,6 +63,7 @@ const HEMI_GND := Color8(0xba, 0xaf, 0xa2)
 const DayKeys := preload("res://systems/sky/day_keys.gd")
 const Hearths := preload("res://systems/world/hearths.gd")
 const CloudView := preload("res://systems/weather/cloud_view.gd")
+const CloudBanks := preload("res://systems/weather/cloud_banks.gd")
 # a grey deck: each of the clouds' colours at a share of its light, drained to slate; the eclipse's dark on them
 const GREY_CLOUD := {"lit": 0.26, "mid": 0.38, "sh": 0.62, "belly": 0.70, "rim": 0.12}
 const SLATE := Vector3(0.93, 1.0, 1.13)
@@ -125,7 +126,8 @@ var sun: DirectionalLight3D
 var env: Environment
 var world_env: WorldEnvironment
 var sky_mat: ShaderMaterial
-var clouds: CloudView
+var clouds: CloudView            # the clouds' picture, for this view
+var banks: CloudBanks            # the giants round the horizon
 var post_mat: ShaderMaterial
 var post_layer: CanvasLayer
 ## This view shares the root's World3D and follows its current camera. Forward+ keeps linear HDR.
@@ -225,6 +227,9 @@ func _build() -> void:
 	clouds.mat.set_shader_parameter("cloud_billow", _billow)
 	clouds.mat.set_shader_parameter("cloud_plan", load("res://render/tex/cloud_plan.png"))
 	clouds.mat.set_shader_parameter("cloud_near", load("res://render/tex/cloud_near.png"))
+	banks = CloudBanks.new()
+	banks.mat.set_shader_parameter("cloud_billow", _billow)
+	banks.mat.set_shader_parameter("cloud_plan", load("res://render/tex/cloud_banks.png"))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -306,8 +311,10 @@ func _build_view() -> void:
 	_view_cam.name = "ViewCamera"
 	view.add_child(_view_cam)
 	view.add_child(clouds)      # Godot draws a viewport's sub-viewports before it
+	view.add_child(banks)
 	add_child(view)
 	sky_mat.set_shader_parameter("cloud_view", clouds.get_texture())
+	sky_mat.set_shader_parameter("cloud_banks", banks.get_texture())
 	_view_layer = CanvasLayer.new()
 	_view_layer.name = "LookView3D"
 	_view_layer.layer = -100
@@ -418,6 +425,7 @@ func _sync_view_camera() -> void:
 	if not _view_cam.current:
 		_view_cam.current = true
 	clouds.follow(_view_cam, view.size * view.scaling_3d_scale)
+	banks.step()
 
 
 ## Quality row → sky / post settings (called by the look system too when the tier changes).
@@ -425,7 +433,10 @@ func apply_quality(q: Dictionary) -> void:
 	_q = q
 	if not env:
 		return
-	clouds.mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)))
+	var steps := int(q.get("cloud_steps", 7))
+	clouds.mat.set_shader_parameter("cloud_steps", steps)
+	banks.mat.set_shader_parameter("cloud_steps", steps)
+	banks.resize(2048 if steps <= 4 else 4096 if steps <= 6 else 6144 if steps <= 8 else 8192)
 	env.ssao_enabled = bool(q.get("ssao", false))
 	env.ssao_radius = 2.2
 	# the shade that gathers under eaves, in corners and at a wall's foot; more (power 2.5) turns the grey forest's trunks
@@ -746,6 +757,11 @@ func _update(dt: float) -> void:
 	# hands over by weight (the sun's dusk light below the horizon fades as the moonlight comes in), so the shadows
 	# swing over in the late dusk while both are weak; by day moon_k is 0 and the key is the sun exactly as before.
 	moon_k = night * smoothstep(-0.02, 0.10, moon_dir.y) if _eclipse_age == null else 0.0
+	# the giants on the horizon grow and shrink with the weather, their lobes boil slower than the near clouds'
+	var grown := clampf(shape.x, 0.52, 0.70)
+	banks.mat.set_shader_parameter("cloud_shape", Vector4(grown, 0.0, 1.0, fmod(time * 0.0003, 1.0)))
+	banks.light = sun_dir.lerp(moon_dir, smoothstep(0.8, 1.0, moon_k))
+	banks.grown = grown
 	# its light is weaker low in the sky (more air) and while the dusk is still bright
 	var moon_i := MOON_INTENSITY * moon_k * night * smoothstep(0.0, 0.35, moon_dir.y) * (1.0 - overcast * 0.7) * float(look["key"])
 	var w := 0.0
@@ -860,7 +876,7 @@ func _update(dt: float) -> void:
 	_exp = target if _exp < 0.0 or dt <= 0.0 else lerpf(_exp, target, 1.0 - exp(-1.8 * dt))
 	post_mat.set_shader_parameter("tone_exp", _exp * float(look["exp"]) * scene_gain())
 	post_mat.set_shader_parameter("tone_ct", float(look["ct"]))
-	env.glow_hdr_threshold = lerpf(4.5, 1.0, dark)   # by day only the sun, glints and lamps bloom, never a cloud
+	env.glow_hdr_threshold = lerpf(6.0, 1.0, dark)   # by day only the sun, glints and lamps bloom, never a cloud
 	env.glow_intensity = lerpf(0.22, 0.49, dark) * float(look["bloom"])
 	env.glow_bloom = 0.0
 	env.volumetric_fog_albedo = Color(fog.x, fog.y, fog.z).lightened(0.5)
