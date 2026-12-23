@@ -2,7 +2,7 @@ extends RefCounted
 ## systems/world/ground_skin.gd: the ground's near and far material. The far one is the same shader body without what has
 ## faded before it begins, so the two must agree in their parameters and in where the fades end.
 
-const Skin := preload("res://systems/world/ground_skin.gd")
+const Ground := preload("res://systems/world/ground_skin.gd")
 const Look := preload("res://systems/look/look.gd")
 
 
@@ -10,12 +10,12 @@ func run(t) -> void:
 	# where the far one may begin: the constants of the shader, and the lens and the screen that move them
 	var body := FileAccess.get_file_as_string("res://render/terrain_body.gdshaderinc")
 	var fade := RegEx.create_from_string("const float DET_FAR = ([\\d.]+);").search(body)
-	t.ok(fade != null and is_equal_approx(float(fade.get_string(1)), Skin.FADE), "the lawn's detail ends where the far ground may begin")
+	t.ok(fade != null and is_equal_approx(float(fade.get_string(1)), Ground.FADE), "the lawn's detail ends where the far ground may begin")
 	var step := RegEx.create_from_string("float step_k = clamp\\(log2\\(max\\(aa, [\\d.]+\\) / ([\\d.]+)\\)").search(body)
-	t.ok(step != null and absf(float(step.get_string(1)) * 16.0 - Skin.FINE) < 1e-4, "... and the rock's near strokes (four octaves up)")
-	t.ok(Skin.reach(55.0, 1080.0) > 215.0 and Skin.reach(55.0, 1080.0) < 235.0, "at 1080 lines that is %.0f m" % Skin.reach(55.0, 1080.0))
-	t.ok(Skin.reach(20.0, 1080.0) > 2.5 * Skin.reach(55.0, 1080.0) and Skin.reach(55.0, 2160.0) > 440.0, "a long lens and a fine screen push it out")
-	t.eq(Skin.reach(55.0, 360.0), Skin.FADE, "never nearer than the lawn's own fade")
+	t.ok(step != null and absf(float(step.get_string(1)) * 16.0 - Ground.FINE) < 1e-4, "... and the rock's near strokes (four octaves up)")
+	t.ok(Ground.reach(55.0, 1080.0) > 215.0 and Ground.reach(55.0, 1080.0) < 235.0, "at 1080 lines that is %.0f m" % Ground.reach(55.0, 1080.0))
+	t.ok(Ground.reach(20.0, 1080.0) > 2.5 * Ground.reach(55.0, 1080.0) and Ground.reach(55.0, 2160.0) > 440.0, "a long lens and a fine screen push it out")
+	t.eq(Ground.reach(55.0, 360.0), Ground.FADE, "never nearer than the lawn's own fade")
 
 	# one body, the same uniforms
 	var names := []
@@ -30,7 +30,7 @@ func run(t) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = Look.shader("terrain")
 	m.set_shader_parameter("path_width", 1.7)
-	var skin := Skin.new(m, Look.shader("terrain_far"))
+	var skin := Ground.new(m, Look.shader("terrain_far"))
 	t.ok(skin.far != skin.near and skin.far.get_shader_parameter("path_width") == 1.7, "the far one starts with what the near one has")
 	skin.put("sea_level", 0.25)
 	t.eq([skin.near.get_shader_parameter("sea_level"), skin.far.get_shader_parameter("sea_level")], [0.25, 0.25], "what is put reaches both")
@@ -41,9 +41,9 @@ func run(t) -> void:
 	t.root.add_child(piece)
 	skin.wear(piece)
 	t.ok(piece.material_override == skin.near, "a new piece wears the whole shader")
-	var line: float = Skin.reach(55.0, 1080.0) + Skin.SLACK
+	var line: float = Ground.reach(55.0, 1080.0) + Ground.SLACK
 	var worn := []
-	for d: float in [10.0, line + 0.5 * Skin.HOLD, line + 2.0 * Skin.HOLD, line + 0.5 * Skin.HOLD, line - 10.0]:   # metres from its side
+	for d: float in [10.0, line + 0.5 * Ground.HOLD, line + 2.0 * Ground.HOLD, line + 0.5 * Ground.HOLD, line - 10.0]:   # metres from its side
 		skin.follow(Vector3(50.0 + d, 0, 0), 55.0, 1080.0)
 		worn.append(piece.material_override == skin.far)
 	t.eq(worn, [false, false, true, true, false], "it goes over past the line and comes back within it")
@@ -72,6 +72,6 @@ func run(t) -> void:
 		var d := c.global_position.distance_to(c.global_position.clamp(box.position, box.end))
 		var is_far: bool = n.material_override == w.skin.far
 		count["far" if is_far else "near"] += 1
-		if (n.material_override != w.skin.near and not is_far) or (is_far and d < w.skin.out - Skin.SLACK) or (not is_far and d > w.skin.out + Skin.HOLD + Skin.STEP):
+		if (n.material_override != w.skin.near and not is_far) or (is_far and d < w.skin.out - Ground.SLACK) or (not is_far and d > w.skin.out + Ground.HOLD + Ground.STEP):
 			count.wrong += 1
 	t.ok(count.near > 3 and count.far > 300 and count.wrong == 0, "tiles and rocks wear the one for their distance (%s)" % count)

@@ -1683,7 +1683,7 @@ func _attach() -> void:
 			mi.position = Vector3(float(m.x), lerpf(float(m.y0) + 3.0, float(m.y1), f), float(m.z))
 			root.add_child(mi)
 	if _wonders:
-		_wonders.attach(root, body, mat, noise, stats)
+		_wonders.attach(root, body, W._terrain_mat, noise, stats)
 	stats["near_tris"] = tris
 	stats["groups"] = _groups.size()
 	stats["instances"] = ninst
