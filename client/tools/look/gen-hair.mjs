@@ -552,17 +552,19 @@ function her(hat) {
     return { pts, chain: chainAt(X(1.2)) };
   };
   const back = (th, w, lift, hem, o = {}) => {
-    const r = run(th, lift, hem, o.out);
+    const r = run(th, lift, hem, o.out, o.sway);
     return L(r.pts, { kind: 'back', chain: r.chain, w, tile: 4, taper: [0.55, 1], wave: [S.j(2, 6), S.j(0.7, 1.3), S.R()], gap: 3, cloth: 6 + lift * 0.35, free: 0.5, ...o });
   };
+  // two shorter dark layers; the outline belongs to nine broad tresses, each with its own wave and length and narrowing to
+  // one point like a brush, a slimmer shorter one beside it; the dark shows between them as long grooves
   const hem = (th) => 0.985 + 0.05 * Math.pow(Math.abs(th - 180) / 100, 2);
-  for (let i = 0; i < 12; i++) { const th = mix(80, 280, i / 11); back(th, 23, 11, hem(th) + S.j(0, 0.03), { depth: 0.12, tone: S.j(0.25, 0.5), free: 0.3, cols: 3 }); }
-  for (let i = 0; i < 14; i++) { const th = mix(74, 286, i / 13) + S.j(-3, 3); back(th, S.j(14, 18), 16, hem(th) + S.j(-0.005, 0.045), { depth: 0.38, tone: S.j(0.25, 0.5), out: S.j(-1, 1), tile: S.R() < 0.5 ? 4 : 5 }); }
-  // the tresses stand apart: the darker layer shows between them as long grooves; the middle ones reach lowest
-  for (const [th, low, out, sway, wide, tone] of [[86, 0.090, 1.9, 0.8, 13, 0.5], [106, 0.045, 1.3, -1.0, 14, 0.9], [128, 0.010, 0.7, 1.1, 14, 0.62], [150, 0.055, 0.3, -0.9, 13, 0.98], [171, -0.030, 0.2, 1.0, 15, 0.7],
-    [193, 0.020, -0.2, -1.1, 14, 1.0], [214, -0.015, -0.6, 0.9, 14, 0.55], [235, 0.060, -0.8, -1.0, 13, 0.92], [256, 0.030, -1.4, 0.9, 14, 0.66], [275, 0.085, -2.0, -0.8, 13, 0.95]]) {
-    const at = th + S.j(-3, 3), r = run(at, 23, hem(at) + low + S.j(-0.01, 0.01), out, sway);
-    S.tuft(r.pts, 2, { cut, kind: 'back', chain: r.chain, wide, part: S.j(9, 15), uneven: 0.2, taper: [0.5, 1], wave: [S.j(7, 11), S.j(0.75, 1.0), (sway > 0 ? 0 : 0.5) + S.j(-0.1, 0.1)], gap: 3, cloth: 13, free: 0.8, tone, tiles: [5, 1, 0, 4] });
+  for (let i = 0; i < 11; i++) { const th = mix(80, 280, i / 10); back(th, 24, 10, hem(th) + S.j(0.050, 0.090), { depth: 0.05, tone: S.j(0.2, 0.4), free: 0.3, cols: 3 }); }
+  for (let i = 0; i < 11; i++) { const th = mix(76, 284, i / 10) + S.j(-3, 3); back(th, S.j(13, 17), 15, hem(th) + S.j(0.020, 0.090), { depth: 0.28, tone: S.j(0.2, 0.5), out: S.j(-1, 1), tile: any(S, [2, 3]), taper: [0.6, 1] }); }
+  for (const [th, low, out, sway, w, tone, ph, beside] of [[84, 0.070, 2.2, 0.7, 15, 0.55, 0.1, 9], [107, 0.010, 1.7, -1.3, 21, 0.95, 0.55, -10], [133, 0.055, 0.9, 1.2, 19, 0.5, 0.05, 11], [157, -0.035, 0.6, -1.5, 23, 0.9, 0.6, -9],
+    [181, 0.030, 0.1, 1.2, 18, 0.45, 0.2, 10], [204, -0.060, -0.6, 1.6, 24, 1.0, 0.1, 11], [229, 0.040, -1.0, -1.3, 19, 0.55, 0.5, -10], [253, -0.005, -1.7, 1.3, 21, 0.92, 0.0, 9], [277, 0.075, -2.4, -0.7, 15, 0.6, 0.45, -9]]) {
+    const at = th + S.j(-2, 2), wave = [S.j(12, 17), S.j(0.85, 1.1), ph + S.j(-0.05, 0.05)], o = { gap: 3, cloth: 13, free: 0.8, taper: [0.40, 1], tip: 0.24, wave };
+    back(at, w, 23, hem(at) + low, { ...o, out, sway, tone, tile: 2 });
+    back(at + beside, w * 0.6, 26, hem(at) + low + S.j(0.05, 0.10), { ...o, out: out + beside * 0.05, sway: sway * 1.2, tone: clamp(tone + S.j(-0.25, 0.25)), tile: 7 });
   }
 
   // ---- the sides of the head: from the whorl over the ear, the ends flicked out at jaw and shoulder height
