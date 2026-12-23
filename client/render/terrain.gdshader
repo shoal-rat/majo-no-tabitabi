@@ -68,6 +68,7 @@ varying vec4 v_col;     // the landform meshes' paint (systems/world/landforms.g
 const vec3 GRAVEL_W = vec3(0.624, 0.5647, 0.4508);
 const vec3 GRAVEL_A = vec3(0.5841, 0.5089, 0.3515);   // web terrain/shader.js river-bank gravel 0xc9bda0, 0xa39a86
 const vec3 GRAVEL_B = vec3(0.3663, 0.3231, 0.2384);
+const vec3 HOME_STONE = vec3(0.381, 0.333, 0.258);   // the home land's rock (data/map/lands.json)
 const vec3 DIRT_A = vec3(0.5647, 0.4072, 0.2384);
 const vec3 DIRT_B = vec3(0.3763, 0.2623, 0.15);
 const vec3 STONE_A = vec3(0.5395, 0.5029, 0.4342);
@@ -192,12 +193,18 @@ vec3 tr_setts(vec2 xz, vec2 pixel, float dust, float shadow, float n, out vec3 r
 	return mix(vec3(0.83, 0.84, 0.84), mix(block, joint, 0.92 * seam), 1.0 - smoothstep(0.19, 0.49, max(pixel.x, pixel.y)));
 }
 
+// What a stone wears down to: three parts of it, two of the plain sand or gravel.
+vec3 tr_grains(vec3 plain, vec3 stone) {
+	return min(pow(plain, vec3(0.4)) * pow(stone * 1.8, vec3(0.6)), vec3(0.86, 0.8, 0.72));
+}
+
 // Loose stones lying on c: k cells to the metre, cover = how many of them hold one. A stone keeps to its cell (one look-up,
 // no search): its own size, turn, tone, broken outline; lit toward the key light, dark at its foot on the far side.
-vec3 tr_shingle(vec3 c, vec2 xz, float k, float cover, float amount, float px) {
+// of: the rock they broke from (w 1), or river stones of every colour (w 0).
+vec3 tr_shingle(vec3 c, vec2 xz, float k, float cover, float amount, float px, vec4 of) {
 	const mat2 R = mat2(vec2(0.86, 0.51), vec2(-0.51, 0.86));
 	// (the cells bent by a slow noise and every row slid along: stones washed together, never in lines)
-	vec2 p = R * xz * k + (texture(look_noise, xz * k * 0.043).rg - 0.5) * 3.4;
+	vec2 p = R * xz * k + (texture(look_noise, xz * k * 0.018).rg - 0.5) * 3.4;
 	p.x += 7.0 * tr_h21(vec2(floor(p.y), 5.3));
 	vec2 id = floor(p), h = tr_h22(id + 3.1);
 	amount *= (1.0 - smoothstep(0.14, 0.42, px * k)) * step(tr_h21(id * 1.7 + 9.2), cover);
@@ -209,7 +216,7 @@ vec3 tr_shingle(vec3 c, vec2 xz, float k, float cover, float amount, float px) {
 	float d = max(length(q) * 0.9, max(abs(q.x + 0.3 * q.y), abs(q.y) * 1.06)), aa = px * k / r + 0.04;
 	float top = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d), foot = 1.0 - smoothstep(0.75, 1.5, length(o + sun * 0.45));
 	vec3 stone = mix(vec3(0.5, 0.5, 0.5), mix(vec3(0.68, 0.61, 0.5), vec3(0.46, 0.34, 0.26), step(0.7, fract(a * 3.1))), step(0.35, fract(a * 1.7)));
-	stone *= (0.7 + 0.4 * fract(a * 5.3)) * (1.0 + 0.5 * dot(o, sun) * smoothstep(0.35, 0.95, d));
+	stone = mix(stone, of.rgb, of.w) * (0.7 + 0.4 * fract(a * 5.3)) * (1.0 + 0.5 * dot(o, sun) * smoothstep(0.35, 0.95, d));
 	return mix(c * (1.0 - 0.5 * foot * amount), stone, top * amount);
 }
 
@@ -228,8 +235,8 @@ vec3 tr_trail(vec2 xz, float path, float width, float px, float n, float soil, f
 	float clear = 1.0 - smoothstep(0.023, 0.095, px);
 	if (clear > 0.0) {
 		float gather = smoothstep(0.42, 0.95, 0.5 * dust + 0.25 * grain + 0.45 * shoulder);
-		d = tr_shingle(d, xz + 2.9, 10.5, 0.12 + 0.4 * gather, clear, px);
-		d = tr_shingle(d, xz, 4.3, 0.06 + 0.26 * gather, clear, px);
+		d = tr_shingle(d, xz + 2.9, 10.5, 0.12 + 0.4 * gather, clear, px, vec4(0.0));
+		d = tr_shingle(d, xz, 4.3, 0.06 + 0.26 * gather, clear, px, vec4(0.0));
 	}
 	return d;
 }
@@ -568,11 +575,19 @@ void fragment() {
 	float gbank = 1.0 - smoothstep(8.0, 11.5 + g2 * 3.0, f.b);
 	float damp = (1.0 - smoothstep(10.0, 24.0, f.b)) * (1.0 - gbank);
 	c = mix(c, c * vec3(0.8, 0.9, 0.84), damp * 0.7);
-	c = mix(c, mix(GRAVEL_B, GRAVEL_A, n3) * (0.92 + 0.16 * n4), gbank);
+	// (gravel, sand and pebbles are the land's own stone ground down: grey under the heather, ochre by the painted downs)
+	vec3 shore = HOME_STONE;
+	if (gbank > 0.01 || h < 5.0) {
+		vec3 own = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
+		shore = mix(own * own, shore, home);
+	}
+	c = mix(c, tr_grains(mix(GRAVEL_B, GRAVEL_A, n3), shore) * (0.92 + 0.16 * n4), gbank);
 	float sand_l = mv_sand(g2, n3, n4);
 	float sea_bank = smoothstep(0.3, 0.7, 1.0 - smoothstep(sand_l - 0.1, sand_l + 0.7, h) + (0.5 - tuft) * 0.7) * smoothstep(30.0, 60.0, f.b);
 	c = mix(c, mv_linear_input(sand_col) * mix(vec3(0.86, 0.84, 0.8), vec3(1.06, 1.03, 0.98), smoothstep(0.3, 0.7, 0.6 * n2 + 0.4 * n3)), sea_bank);
 	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
+	vec3 plain_sand = mv_linear_input(sand_col);
+	c *= mix(vec3(1.0), tr_grains(plain_sand, shore) / plain_sand, sea_bank * smoothstep(0.08, 0.115, mv_lum(shore)));
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)
 	float wet = (1.0 - smoothstep(0.0, 0.5, h)) + f.a * 0.5 * (1.0 - plaza);
 	c = mix(c, c * vec3(0.66, 0.69, 0.72), clamp(wet, 0.0, 1.0) * 0.85);
@@ -580,18 +595,23 @@ void fragment() {
 	float cobbles = bank * (1.0 - smoothstep(0.03, 0.09, px)) * smoothstep(-0.6, 0.0, h);
 	if (cobbles > 0.01) {
 		float bars = max(smoothstep(0.45, 0.62, 0.55 * n3 + 0.45 * n4 + 0.16 * (1.0 - smoothstep(0.2, 1.5, h))), 0.75 * gbank);
-		c = tr_shingle(c, xz + 7.3, 8.7, bars * 0.8, cobbles, px);
-		c = tr_shingle(c, xz, 3.4, bars * 0.5, cobbles, px);
+		vec4 of = vec4(shore * 1.2, 0.85 - 0.3 * smoothstep(0.08, 0.3, mv_lum(shore)));
+		c = tr_shingle(c, xz + 7.3, 8.7, bars * 0.8, cobbles, px, of);
+		c = tr_shingle(c, xz, 3.4, bars * 0.5, cobbles, px, of);
 	}
-	// the tide: wet sand, its uneven upper edge, a wrack line of dark weed with bright shell on it, ripples in the dry sand
+	// the tide: wet sand, its uneven upper edge, ripples in the dry sand, and what the last high water left on it: a thread of
+	// dark weed with bright shell in it, as wide on a flat beach as on a steep one
 	if (sea_bank > 0.01 && h > -0.65 && det_k > 0.0) {
 		float tide = h + (n3 - 0.5) * 0.7 + (n2 - 0.5) * 0.5;
-		float wrack = 1.0 - smoothstep(0.03, 0.12 + px, abs(tide - 0.95 - 0.2 * (n4 - 0.42)));
-		float bits = tr_vor(xz * 5.3, 0.9).z;
 		float ripple = sin(dot(xz, vec2(4.1, 9.3)) + 7.0 * n3 + 4.7 * n2);
 		vec3 beach = c * mix(vec3(1.0), vec3(0.62, 0.72, 0.82), 1.0 - smoothstep(0.35, 0.6, tide));
 		beach *= 1.0 + 0.06 * ripple * smoothstep(0.7, 1.1, tide) * smoothstep(0.37, 0.72, n4) * (1.0 - smoothstep(0.06, 0.18, px));
-		beach = mix(beach, bits > 0.82 ? vec3(0.86, 0.82, 0.74) : vec3(0.17, 0.13, 0.07), wrack * step(0.38, bits) * 0.8);
+		// (how far off its line, in metres along the ground; it winds, thins out and starts again)
+		float off = abs((h - 0.95) / max(length(v_wn.xz) / v_wn.y, 0.04) + 5.0 * (n3 - 0.5) + 6.0 * (n4 - 0.42));
+		vec4 bit = texture(look_noise, xz * 0.63);
+		float weed = (1.0 - smoothstep(0.0, 0.12 + px, off - 0.55 * smoothstep(0.35, 0.7, bit.r) * smoothstep(0.36, 0.5, n2))) * smoothstep(0.44, 0.54, 0.6 * bit.b + 0.4 * bit.a);
+		beach = mix(beach, vec3(0.17, 0.13, 0.07), 0.75 * weed);
+		beach = mix(beach, vec3(0.86, 0.82, 0.74), smoothstep(0.76, 0.8, bit.a) * (1.0 - smoothstep(0.5, 1.1, off)) * (1.0 - smoothstep(0.02, 0.06, px)));
 		c = mix(c, beach, det_k * sea_bank);
 	}
 	// steep ground: painted rock (render/rock.gdshaderinc; docs/systems/map-design.md §6). Broken faces with straight
@@ -730,7 +750,7 @@ void fragment() {
 		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * lay.y) * (0.8 + 0.4 * zB.r + 1.4 * stroke_k), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
 		// the sea: dark wet rock up to an uneven tide line, weed below the water line
 		float wetb = (1.0 - smoothstep(-0.2, 0.2, h - 1.3 - 2.6 * zB.b - 0.9 * stroke_k)) * smoothstep(-1.4, -0.3, h) * smoothstep(20.0, 45.0, f.b);
-		rc *= mix(vec3(1.0), vec3(0.42, 0.47, 0.5), wetb);
+		rc *= mix(vec3(1.0), mix(vec3(0.8, 0.85, 0.95), vec3(0.42, 0.47, 0.5), smoothstep(0.03, 0.2, mv_lum(rc))), wetb);   // (dark stone loses less by it)
 		rc = mix(rc, vec3(0.11, 0.13, 0.08), 0.5 * (1.0 - smoothstep(-0.2, 0.6, h)) * smoothstep(-2.5, -0.5, h));
 		// the rock a fall runs down: dark and wet (so the white sheet reads against it)
 		float wetf = 0.0;
@@ -746,8 +766,9 @@ void fragment() {
 		// loose stones where it lies no steeper than they do
 		float loose = on_ground * (1.0 - smoothstep(0.24, 0.34, slope));
 		if (loose > 0.02) {
-			rc = tr_shingle(rc, xz + 3.1, 1.3, 0.45, loose, px);
-			rc = tr_shingle(rc, xz, 0.5, 0.3, loose, px);
+			vec4 of = vec4(rc * 1.45, 1.0);
+			rc = tr_shingle(rc, xz + 3.1, 1.3, 0.45, loose, px, of);
+			rc = tr_shingle(rc, xz, 0.5, 0.3, loose, px, of);
 		}
 		rock_ao = (1.0 - 0.45 * fr.joint) * (1.0 - 0.2 * foot) * (1.0 - 0.3 * smoothstep(0.0, -0.5, rn.y));
 		rock_n = (rn - v_wn) * rock;
@@ -968,8 +989,10 @@ void light() {
 		float turn = dot(nw.xz, normalize(mv_sun_dir.xz + 1e-4)) * (1.0 - lit) * v_rock.x;
 		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * (1.0 - shade * (0.12 - (drift - 0.5) * 0.3))
 			* mix(vec3(1.0), vec3(1.65, 1.62, 1.69), (1.0 - lit) * v_rock.x) * (1.0 + 0.45 * turn) * v_rock.y / PI
-			* mix(vec3(1.0), dot(ALBEDO, vec3(0.3, 0.5, 0.2)) * vec3(0.92, 0.975, 1.12) / max(ALBEDO, vec3(0.03)), 0.4 * (1.0 - lit) * v_rock.x);
+			* mix(vec3(1.0), dot(ALBEDO, vec3(0.3, 0.5, 0.2)) * vec3(0.92, 0.975, 1.12) / max(ALBEDO, vec3(0.03)), (1.0 - lit) * mix(0.2 * (1.0 - min(v_lawn, 1.0)), 0.4, v_rock.x));
 		SPECULAR_LIGHT += mv_hemi_sky * vec3(0.44, 0.81, 0.68) * (0.026 + 0.046 * drift) * shade / PI;
+		// (and on rock and bare ground, the darker the more: black cinder in the shade is no hole in the picture)
+		SPECULAR_LIGHT += mv_hemi_sky * vec3(1.0, 0.82, 0.95) * mix(0.09, 0.02, smoothstep(0.02, 0.14, mv_lum(ALBEDO))) * (1.0 - lit) * (1.0 - min(v_lawn, 1.0)) * mix(1.0, v_rock.y, v_rock.x) / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 #endif

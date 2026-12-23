@@ -90,7 +90,10 @@ turns into mould instead of brush strokes.
 - **Wind crests** some 40 m apart run over the field in gusts (`mv_wind_wave`); the blades lie over in them and turn
   their pale sides up, the far ground takes the same light.
 - **Paths** are worn into the turf with a soft, ragged edge; the grass is trodden short at the rim, stands uncut just
-  beyond it and hangs over. **Shores** have sand in tongues, a wet band, a wrack line and bars of pebbles.
+  beyond it and hangs over. **Shores** have sand in tongues, a wet band, bars of pebbles and one thread of weed and
+  shell where the last high water stood (`off`: metres along the ground, so it is as thin on a flat beach as on a steep
+  one). Sand, gravel and pebbles are the land's own stone ground down (`tr_grains`: three parts of layer 3, two of the
+  plain sand): grey under the heather, ochre by the painted downs, white under the chalk.
 
 ## Flower drifts
 
