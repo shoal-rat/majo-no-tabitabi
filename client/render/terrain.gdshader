@@ -439,8 +439,15 @@ void fragment() {
 		dirt = mix(dirt, tr_trail(xz, mix(pw_t * 0.8, f.g, step(0.001, path)), pw_t, px, n3, n2, shade), det_k);
 	}
 	dirt *= mix(vec3(1.06, 1.043, 0.995), vec3(0.905, 0.905, 0.97), wood);
-	// bare earth: the land's own soil, tufts standing into it
-	c = mix(c, mix(dirt * vec3(0.74, 0.74, 0.78), c, 0.35), smoothstep(0.25, 0.75, bald + (0.5 - tuft) * 0.6 * step(0.02, bald)) * step(0.02, bald));
+	// bare earth: the land's own soil, much of it the stone it weathered from (chalk shows white), darker under the
+	// turf's ragged rim
+	if (bald > 0.02) {
+		vec3 own = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
+		own *= own;
+		vec3 soil = mix(dirt * vec3(0.74, 0.74, 0.78), own * (0.45 + 1.3 * mv_lum(dirt)), mix(0.5, 0.95, mv_lum(own)));
+		soil *= mix(vec3(0.66, 0.7, 0.8), vec3(1.0), smoothstep(0.3, 0.95, bald + (n2 - 0.5)));
+		c = mix(c, mix(soil, c, 0.25), smoothstep(0.3, 0.7, bald + (0.5 - tuft) * 0.7 + (n2 - 0.5) * 1.6));
+	}
 	vec3 stone = mix(STONE_B, STONE_A, 0.5 + (n3 - 0.5) * 0.6);
 	float moss = 0.0;
 	bool stone_plaza = plaza > 0.002 && set_kind != 1.0 && set_kind != 3.0 && set_kind != 4.0;
@@ -769,8 +776,8 @@ void fragment() {
 			float thin = 0.7 - 0.3 * drift.x, aa = mix(mix(0.03, 0.2, smoothstep(0.06, 0.5, px)), 0.13, wash);
 			float k = (0.2 * drift.x + 0.65 * smoothstep(thin - aa, thin + aa, grain)) * mix(flecks * 0.5, 1.0, smoothstep(10.0, 45.0, dist));
 			petal *= petal;
-			k *= (1.0 - 0.35 * wash) * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.45 * mv_lum(petal));
-			c = mv_petals(c, petal * mix(0.76, 1.1, heads.g), k * smoothstep(0.0, 0.2, drift.x));
+			k *= (1.0 - 0.35 * wash) * (1.0 - 0.6 * smoothstep(400.0, 1500.0, dist)) * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.45 * mv_lum(petal));
+			c = mv_petals(c, petal * mix(0.76, 1.1, heads.g), k * smoothstep(0.0, 0.3, drift.x));
 		}
 	}
 	// ---- story seasons (systems/look/seasons.gd: the zone round a chapter's home ground, mv_season_map)

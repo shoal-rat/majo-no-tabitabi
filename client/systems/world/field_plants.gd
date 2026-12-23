@@ -8,7 +8,7 @@ extends "res://systems/world/atelier_mesh.gd"
 const JADE := Color("2d8165")
 const SEDGE := Color("7baf4b")
 const SHADE := Color("205258")
-const TIP := Color("c4d956")
+const TIP := Color("b2cb5c")
 const ROSE := Color("ff7c9f")
 const STRAW := Color("d9c58c")
 const SILVER := Color("f4ead4")
@@ -99,6 +99,26 @@ func petal(p: Vector3, d: Vector3, width: float, tone: float, facing: Vector3, k
 	point(p + d, n, Color.WHITE.darkened(tone), kind, 0.0)
 	point(p + d * 0.55 + side, n, Color.WHITE.darkened(tone), kind, 0.0)
 	_tri.append_array(PackedInt32Array([i, i + 2, i + 1, i, i + 3, i + 2]))
+
+
+# A bell of the land's own colour: a round shoulder, a scalloped, flaring lip, dark inside.
+func bell(p: Vector3, axis: Vector3, w: float, tone: float) -> void:
+	var turn := axis_basis(axis)
+	var i := _p.size()
+	for ring in 4:       # neck, shoulder, lip, and the lip again as the rim of the mouth
+		var r: float = [0.34, 0.92, 1.2, 1.2][ring] * w
+		var y: float = [0.0, 0.8, 1.75, 1.75][ring] * w
+		for k in 6:
+			var d := turn * radial((k + 0.5 * mini(ring, 2)) * TAU / 6.0)
+			point(p + d * r + axis * (y + 0.16 * w * (k % 2) * (1.0 if ring > 1 else 0.0)), (d + axis * [-0.9, -0.2, 0.35, 0.35][ring]).normalized(),
+				Color.WHITE.darkened(tone + [0.34, 0.12, 0.0, 0.3][ring]), BLOOM, 0.75)
+	point(p + axis * w * 0.9, axis, Color.WHITE.darkened(0.62), BLOOM, 0.75)
+	for k in 6:
+		var m := (k + 1) % 6
+		for ring in 2:
+			var a := i + ring * 6
+			_tri.append_array(PackedInt32Array([a + k, a + 6 + k, a + m, a + m, a + 6 + k, a + 6 + m]))
+		_tri.append_array(PackedInt32Array([i + 18 + k, i + 24, i + 18 + m]))
 
 
 # A double bend keeps the blade's basal half in shadow and the tip light.
@@ -221,14 +241,8 @@ func spikes() -> void:
 		var peak := d * (0.20 + 0.12 * sin(i * 3.64)) + U * (0.92 + 0.22 * cos(i * 4.3))
 		stalk(-U * 0.08, peak, 0.012, LEAF)
 		for j in 9:       # bells hang below, buds stand at the top
-			var p := peak * (0.52 + j * 0.056)
 			var axis := (radial(2.4 * j + i) - U * (0.7 - 0.16 * j)).normalized()
-			var w := 0.052 - j * 0.0036
-			var base := axis_basis(axis)
-			var tint := Color.WHITE.darkened(0.12 + 0.05 * (j % 3))
-			lathe(p, PackedVector2Array([Vector2(0.010, 0.0), Vector2(w * 0.72, w)]), tint.darkened(0.3), 5, BLOOM, base)
-			lathe(p, PackedVector2Array([Vector2(w * 0.72, w), Vector2(w * 1.12, w * 1.8)]), tint, 5, BLOOM, base)
-			lathe(p, PackedVector2Array([Vector2(w * 1.12, w * 1.8), Vector2(w * 0.4, w * 1.3)]), tint.darkened(0.45), 5, BLOOM, base)
+			bell(peak * (0.52 + j * 0.056), axis, 0.052 - j * 0.0036, 0.05 * (j % 3))
 
 
 # A low mound of heather: a hundred florets on green shoots, leaning out and up.

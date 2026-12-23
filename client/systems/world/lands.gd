@@ -92,10 +92,12 @@ static func noise(u: float, v: float, c: int) -> float:
 static func drift(x: float, z: float) -> float:
 	if _size == 0:
 		return 0.0
-	var u := (0.83 * x + 0.56 * z) / 215.0 + 0.2
-	var v := (0.83 * z - 0.56 * x) / 86.0 + 0.2
 	var level := _flower[_cell(x, z) + 3] / 255.0
-	return smoothstep(level - 0.05, level + 0.13, 0.6 * noise(u, v, 2) + 0.4 * noise(u, v, 0))
+	var px := x + 26.0 * sin(z / 67.0 + 1.3)      # mv_laid
+	var pz := z + 26.0 * sin(x / 73.0)
+	var u := (0.83 * px + 0.56 * pz) / 215.0 + 0.2
+	var v := (0.83 * pz - 0.56 * px) / 86.0 + 0.2
+	return smoothstep(level - 0.01, level + 0.14, 0.6 * noise(u, v, 2) + 0.4 * noise(u, v, 0))
 
 
 ## The colour (linear) of a wild flower that stands at (x, z): the drift's own, or the land's other one for a few of them.

@@ -204,10 +204,14 @@ vec2 mv_land_uv(vec2 p, float g1, float g2) {
 }
 const vec2 MV_HOME = vec2(0.916, 0.508);   // the home meadow: what a chapter's season (mv_season) is painted over
 // The lie of the grass: the long strokes a field is painted in, laid down by the prevailing wind, four times as long as
-// wide. .r swaths of 150 x 37 m, .b of 85 x 21 m, .a of 70 x 17 m.
+// wide, swaying to either side of it by some 20 deg. .r swaths of 150 x 37 m, .b of 85 x 21 m, .a of 70 x 17 m.
 const vec2 MV_LEE = vec2(0.83, 0.56);
+vec2 mv_laid(vec2 p, vec2 size) {
+	p += 26.0 * vec2(sin(p.y / 67.0 + 1.3), sin(p.x / 73.0));
+	return vec2(dot(p, MV_LEE), dot(p, vec2(-MV_LEE.y, MV_LEE.x))) / size;
+}
 vec4 mv_lie(sampler2D noise, vec2 p) {
-	return textureLod(noise, vec2(dot(p, MV_LEE) / 620.0, dot(p, vec2(-MV_LEE.y, MV_LEE.x)) / 155.0) + 0.13, 0.0);
+	return textureLod(noise, mv_laid(p, vec2(620.0, 155.0)) + 0.13, 0.0);
 }
 // The ground's own colour, shared by the terrain and the roots of its blades: the land's two tones in swaths (the second
 // where the land swells), then value: sun-dried crowns over cooler, deeper hollows. a, b = layers 1, 2; lie = mv_lie;
@@ -247,8 +251,8 @@ vec3 mv_tussock(float k) {
 // rim (systems/world/lands.gd drift() is the same field for the planter). level = layer 6 a. x = how far inside a drift,
 // y = which of the land's two flowers.
 vec2 mv_drift(sampler2D noise, vec2 p, float level, float g1) {
-	vec4 n = textureLod(noise, vec2(dot(p, MV_LEE) / 215.0, dot(p, vec2(-MV_LEE.y, MV_LEE.x)) / 86.0) + 0.2, 0.0);
-	return vec2(smoothstep(level - 0.05, level + 0.13, 0.6 * n.b + 0.4 * n.r), step(0.42, g1));
+	vec4 n = textureLod(noise, mv_laid(p, vec2(215.0, 86.0)) + 0.2, 0.0);
+	return vec2(smoothstep(level - 0.01, level + 0.14, 0.6 * n.b + 0.4 * n.r), step(0.42, g1));
 }
 // The wind on the grass: crests ~40 m apart run over the field with the wind, ragged, in gusts that come and go.
 // 0..1; the blades bend and turn their pale side up in it, the far ground takes the same light.
