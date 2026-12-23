@@ -101,7 +101,7 @@ func near() -> void:
 			k.limb(_tab * Vector3(x, -0.5, z), _tab * Vector3(x * 1.01, 1.2, z), _tab * Vector3(x * 0.99, 2.45 if z > 0 else 2.15, z), 0.06, 0.05, 7, F.DRIFT)
 	for i in 13:
 		var x := lerpf(-1.95, 1.95, i / 12.0)
-		k.beam(_tab * Vector3(x, 2.56, 1.0), _tab * Vector3(x + 0.03 * (i % 3 - 1), 2.14, -1.05), 0.30, F.DRIFT.darkened(0.05 * (i % 3)), F.WOOD, 0.045)
+		k.beam(_tab * Vector3(x, 2.56, 1.0), _tab * Vector3(x + 0.03 * (i % 3 - 1), 2.14, -1.05), 0.045, F.DRIFT.darkened(0.05 * (i % 3)), F.WOOD, 0.30)
 	for i in 5:                                              # little flags in the five colours along its edge
 		var p := _tab * Vector3(-1.3 + 0.65 * i, 2.44, 1.02)
 		k.face(p, p + _tab.basis.x * 0.36, p + _tab.basis.x * 0.18 - U_ * 0.42, p + _tab.basis.x * 0.18 - U_ * 0.42, SANDS[i][1].lightened(0.06), 1, 0.0, 0.25)

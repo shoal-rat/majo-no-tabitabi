@@ -17,6 +17,7 @@ uniform float moss = 1.0;
 uniform float climbs = 2.3;                     // m: how far up the stem the moss of the roots goes
 uniform bool close = false;                     // the detailed body, inside reach; else the light one, outside it
 uniform float reach = 0.0;                      // 0: this body shows at every distance
+uniform float size = 1.0;                       // how much more than a common tree (tree_kit.gd stature)
 
 varying vec3 v_wp;
 varying vec4 v_misc;   // sky light, height over the foot (m), the tree's number, winter
@@ -46,7 +47,7 @@ void vertex() {
 
 void fragment() {
 	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
-	float dist = length(VERTEX), near = 1.0 - smoothstep(14.0, 34.0, dist);
+	float dist = length(VERTEX), near = 1.0 - smoothstep(14.0 * size, 34.0 * size, dist);
 	vec2 at = UV + vec2(v_misc.z * 3.0, v_misc.z);
 	vec3 b = texture(bark, vec3(at, layer)).rgb;
 	vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -68,8 +69,17 @@ void fragment() {
 	// moss: up from the roots, on what faces the sky, and more on the shaded side
 	float up = nw.y, low = 1.0 - smoothstep(0.1, climbs, v_misc.y), north = clamp(-nw.z * 0.5 + 0.5, 0.0, 1.0);
 	float grain = texture(look_noise, UV * vec2(2.3, 2.9) + v_misc.zz).b;   // it creeps along the ridges, so its edge follows the bark
-	float m = smoothstep(0.56, 0.78, fleck * 0.44 + grain * 0.20 + (b.g - 0.5) * 0.20 + drift * 0.36 + low * 0.24 + up * 0.20 + north * 0.12 - 0.12) * moss * (1.0 - v_misc.w);
-	c = mix(c, vec3(0.075, 0.150, 0.030) * (0.45 + 0.85 * b.r) * (0.75 + 0.6 * fleck), m * 0.80);
+	float m = smoothstep(0.56, 0.78, fleck * 0.44 + grain * 0.20 + (b.g - 0.5) * 0.20 + drift * 0.36 + low * 0.24 + up * 0.20 + north * 0.12 - 0.12);
+	vec3 green = vec3(0.075, 0.150, 0.030);
+	if (size > 1.5) {   // on a giant it is a coat: whole round the roots, thin up the shaded side, running out in streaks along the strips
+		vec2 fall = vec2(UV.x * 0.42, UV.y * 0.050) + v_misc.zz * vec2(5.3, 2.9);
+		float streak = texture(look_noise, fall).g * 0.62 + texture(look_noise, fall * vec2(2.7, 2.1)).b * 0.38;
+		m = smoothstep(0.02, 0.80, low * 1.02 + north * 0.40 + up * 0.55 - 0.55 + (streak - 0.5) * 1.15 + (b.g - 0.5) * 0.42);
+		c *= 0.80 + 0.40 * smoothstep(0.30, 0.70, texture(look_noise, fall * vec2(1.6, 0.9) + 0.37).r);
+		green = vec3(0.068, 0.118, 0.027);
+	}
+	m *= moss * (1.0 - v_misc.w);
+	c = mix(c, green * (0.45 + 0.85 * b.r) * (0.75 + 0.6 * fleck), m * 0.80);
 	if (v_misc.w > 0.001) {
 		c = mix(c, vec3(mv_lum(c)) * vec3(1.02, 0.94, 0.86), 0.6 * v_misc.w);
 		c = mix(c, MV_SNOW, smoothstep(0.42, 0.72, up + (drift - 0.5) * 0.6) * smoothstep(0.1, 0.5, v_misc.w));

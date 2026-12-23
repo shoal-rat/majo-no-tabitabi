@@ -63,7 +63,7 @@ func _tree(t, g, W, p) -> void:
 	var last := y
 	var most := 0.0
 	for i in 23:
-		var u := (i + 1.0) / 23.0
+		var u := (i + 0.5) / 23.0
 		var s: Vector2 = p.stair(u)
 		var at: Vector3 = p._on(s.x, p.inner(s.x, s.y) - 0.75, s.y + 1.4)
 		var hit := _down(g, at, 3.0)
@@ -73,7 +73,15 @@ func _tree(t, g, W, p) -> void:
 		most = maxf(most, absf(hit.position.y - y - s.y))
 		last = hit.position.y
 	t.ok(most < 0.45, "the steps carry her all the way (off by %.2f m at most)" % most)
-	t.ok(absf(last - y - p.DECK) < 0.3, "and end at the sill")
+	var low := 9.0
+	for i in 40:                                             # and nothing hangs in her way
+		var s: Vector2 = p.stair((i + 0.5) / 40.0)
+		var foot: Vector3 = p._on(s.x, p.inner(s.x, s.y) - 0.75, s.y + 0.3)
+		var over := space.intersect_ray(PhysicsRayQueryParameters3D.create(foot, foot + Vector3.UP * 4.0))
+		low = minf(low, 4.0 if over.is_empty() else over.position.y - foot.y + 0.3)
+	t.ok(low > 2.0, "with room over her head (%.2f m at least)" % low)
+	var sill := _down(g, p._on(p.KNOT, p.inner(p.KNOT, p.DECK) - 0.75, p.DECK + 1.4), 3.0)
+	t.ok(not sill.is_empty() and absf(sill.position.y - y - p.DECK) < 0.1 and sill.position.y - last < 0.6, "and end at the sill")
 	var out: Vector3 = p._on(p.KNOT, p.outer(p.KNOT, p.DECK) + 1.7, p.DECK + 1.5)
 	var hit := _down(g, out, 4.0)
 	t.ok(not hit.is_empty() and absf(hit.position.y - y - p.DECK) < 0.35, "outside lies the fungus one can stand on")

@@ -37,13 +37,14 @@ func near() -> void:
 		var h := [0.55, 0.95, 1.55, 1.25, 1.75, 1.15, 1.35, 0.85, 0.5][i] as float
 		var p := on_ground(C.x + cos(a) * r, C.y + sin(a) * r)
 		hard.append_array(F.sack(k, p + U_ * h * 0.62, Vector3(h * 0.92 + 0.35, h, h * 0.78 + 0.25), Basis(U_, a * 2.1), Color("7f8779").darkened(k.jitter(0.0, 0.12)), 310 + i, 8 if not low else 5, 3.2, 1.0))
-	for i in 13:                                             # and the lesser ones round its edge
-		var a := i * TAU / 13.0 + 0.2
-		if absf(angle_difference(a, 1.2)) < 0.42:                # the side one comes from stays open
-			continue
-		var p := Vector3(C.x + cos(a) * (R + 0.35), level, C.y + sin(a) * (R + 0.35))
-		var h: float = k.jitter(0.22, 0.42)
-		F.sack(k, p + U_ * h * 0.2, Vector3(h * 1.5, h, h * 1.15), Basis(U_, a + 1.5), Color("868c7c"), 330 + i, 5, 3.4, 1.1)
+	const RIM := 23
+	for i in RIM:                                            # and the lesser ones, shoulder to shoulder round its edge
+		var a := (i + k.jitter(-0.18, 0.18) as float) * TAU / RIM + 0.2
+		var flat := absf(angle_difference(a, 1.2)) < 0.5         # low ones to step on, on the side one comes from
+		var r := R - 0.42 + k.jitter(-0.05, 0.20) as float
+		var h: float = 0.17 if flat else k.jitter(0.20, 0.46)
+		var p := Vector3(C.x + cos(a) * r, level, C.y + sin(a) * r)
+		F.sack(k, p + U_ * (h * 0.30 - 0.04), Vector3(0.60 + k.jitter(-0.06, 0.12) as float, h, 0.44 + 0.25 * h), Basis(U_, PI * 0.5 - a + k.jitter(-0.2, 0.2) as float), Color("868c7c").darkened(k.jitter(0.0, 0.14)), 330 + i, 5, 3.4, 1.1)
 	var s := on_ground(STONE.x, STONE.y)
 	hard.append_array(F.sack(k, s + U_ * 0.16, Vector3(0.66, 0.46, 0.60), Basis(U_, 0.7), Color("7d8478"), 350, 7, 3.6, 0.6))
 	for q in k._p.size():
@@ -110,7 +111,7 @@ func _dip(k) -> void:
 
 
 func wake() -> void:
-	pool(C.x, C.y, R + 0.75, level, 1.0)
+	pool(C.x, C.y, R - 0.15, level, 1.0)
 	_ladle = near_root.get_node_or_null("ladle") as Node3D
 	var s := on_ground(STONE.x, STONE.y)
 	_rest = Transform3D(Basis(U_, 0.25), s + U_ * (HIGH + 0.045) + Vector3(0.02, 0, 0.0))

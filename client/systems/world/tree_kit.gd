@@ -14,7 +14,7 @@ const THIN := {"low": Vector2(30, 85), "med": Vector2(45, 125), "high": Vector2(
 const FRUIT := {"apple": "c8321f", "bushBerry": "b3202c", "gorse": "f2c11d"}
 ## bark layer, and how readily moss takes to it
 const SKIN := {"birch": [1, 0.15], "pine1": [2, 0.7], "pine2": [2, 0.7], "pine3": [2, 0.12], "stonepine": [2, 0.2],
-	"cedar": [4, 1.35], "beech": [3, 1.0], "cherry": [3, 0.5], "maple1": [3, 0.8], "maple2": [3, 0.8], "maple3": [3, 0.8], "poplar": [3, 0.5]}
+	"cedar": [4, 1.15], "beech": [3, 1.0], "cherry": [3, 0.5], "maple1": [3, 0.8], "maple2": [3, 0.8], "maple3": [3, 0.8], "poplar": [3, 0.5]}
 ## A species' own leaf colour (linear). The bake drew a tint at random for every tree, which reads as confetti from afar;
 ## leaf() keeps a fifth of that and lets the land move the rest.
 const LEAF := {"broad1": Vector3(0.165, 0.385, 0.060), "broad2": Vector3(0.125, 0.345, 0.068), "broad3": Vector3(0.195, 0.400, 0.058),
@@ -61,6 +61,15 @@ static func row(species: String) -> Dictionary:
 ## How many times the size of the common trees a species is made: a giant keeps its crown, and is seen, that much further.
 static func stature(species: String) -> float:
 	return clampf(float(row(species).get("height", 10.0)) / 20.0, 1.0, 3.0)
+
+
+## The bole's radius (m) so many metres over its foot, above the roots; tall = how high this very tree stands.
+static func girth(species: String, up: float, tall: float) -> float:
+	var o := row(species)
+	var k := tall / maxf(float(o.get("height", tall)), 0.01)
+	var r := float(o.get("trunkR", 0.3))
+	var t: Array = o.get("taper", [10.0, 0.34])
+	return k * r * lerpf(1.0, float(t[1]), pow(clampf(up / k / float(t[0]), 0.0, 1.0), 0.85)) * (1.04 + 0.04 * exp(-up / k / r / 6.0))
 
 
 static func has_tier(species: String, tier: String) -> bool:
@@ -225,6 +234,7 @@ static func wood(species: String, look: Script, close: bool) -> ShaderMaterial:
 	m.set_shader_parameter("layer", float(skin[0]))
 	m.set_shader_parameter("moss", float(skin[1]))
 	m.set_shader_parameter("climbs", 2.3 * stature(species) ** 1.5)
+	m.set_shader_parameter("size", stature(species))
 	m.set_shader_parameter("bark_col", _lin(str(row(species).get("bark", "#7a5f4b"))))
 	m.set_shader_parameter("close", close)
 	m.resource_name = "wood " + species

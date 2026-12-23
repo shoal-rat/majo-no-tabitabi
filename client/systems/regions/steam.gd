@@ -1,5 +1,6 @@
 extends RefCounted
-## Plumes of steam (render/steam_puff.gdshader): one MultiMesh for as many as a place has. Main thread.
+## Plumes of steam (render/steam_puff.gdshader): one MultiMesh for as many as a place has. Main thread. And wisps of mist
+## along a valley or over water (render/wisp.gdshader), as arrays a worker can make.
 
 
 ## high: metres a plume of size 1 climbs; wide: half its width at the foot and at the top (m); climb: of its height a
@@ -50,3 +51,42 @@ static func plumes(feet: Array, mat: ShaderMaterial, seed: int) -> MultiMeshInst
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = box
 	return mi
+
+
+static func wisp_material(thick := 1.0, noon := 0.30, ends := 700.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/wisp.gdshader")
+	for p: Array in [["look_noise", load("res://render/tex/noise4.png")], ["thick", thick], ["noon", noon], ["ends", ends]]:
+		m.set_shader_parameter(p[0], p[1])
+	m.render_priority = 3
+	return m
+
+
+## rows: [middle, way it drifts, half width, half height, how thick 0..1] each. All cards of a place in one surface; the
+## node wants an extra_cull_margin of its widest wisp.
+static func wisps(rows: Array) -> Array:
+	var p := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var tri := PackedInt32Array()
+	for i in rows.size():
+		var r: Array = rows[i]
+		var o := p.size()
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			p.append(r[0])
+			n.append((r[1] as Vector3).normalized())
+			c.append(Color(float(r[4]), fposmod(i * 0.618, 1.0), 0.0))
+			uv.append(q)
+			uv2.append(Vector2(r[2], r[3]))
+		tri.append_array(PackedInt32Array([o, o + 1, o + 2, o, o + 2, o + 3]))
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = uv2
+	a[Mesh.ARRAY_INDEX] = tri
+	return a

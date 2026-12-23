@@ -38,6 +38,11 @@ The habits are in `gen-trees.mjs`: `round` (linden), `vase` (elm), `spread` (oak
 instance's scale. A species with a row in `SIZE` is scaled to the height the bake had for it; the cedar has none and keeps its
 own 48 m. A kit mesh is as tall as the bake's was, because felling and the colliders use that height.
 
+What a giant's `trunk` row may say beside the usual: `deep` (how far its foot goes into the ground, in trunk radii, for slopes),
+`grain` (how much larger than life the bark is painted), `long` (how drawn out its plates are), `stout` (the plain trunk of the
+middle distance keeps a round, rooted foot). `TreeKit.girth(species, up, tall)` is the bole's radius at a height, for whatever
+is tied to a tree.
+
 ## Level of detail
 
 Every card has a rank. Rank 1 marks the few cards that stay when the tree is far away and grow while the others shrink

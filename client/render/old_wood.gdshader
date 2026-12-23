@@ -13,17 +13,19 @@ uniform sampler2DArray bark : filter_linear_mipmap_anisotropic, repeat_enable, h
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform float layer = 4.0;
 uniform vec3 bark_col = vec3(0.150, 0.066, 0.036);
-uniform vec3 heart_col = vec3(0.235, 0.110, 0.052);         // the wood inside
+uniform vec3 heart_col = vec3(0.300, 0.168, 0.088);         // the wood inside
 uniform vec3 axis = vec3(0.0);                              // its middle, the floor's height
 uniform vec4 hole[3];                                       // which way it looks (rad), its middle over the floor, half its width, half its height (m)
 uniform vec2 lit = vec2(0.0);                               // how high the light has climbed (0..1.2), how strong it is
 
 varying vec3 v_wp;
 varying vec3 v_n;
+varying float v_sky;
 
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_sky = COLOR.g;
 }
 
 void fragment() {
@@ -54,10 +56,19 @@ void fragment() {
 	float drift = texture(look_noise, p.xz + p.y * vec2(0.31, 0.77)).r, fleck = texture(look_noise, UV * vec2(0.41, 0.52)).g, grain = texture(look_noise, UV * vec2(2.3, 2.9)).b;
 	vec3 base = room ? heart_col : bark_col;
 	vec3 c = base * mix(vec3(0.82, 0.90, 1.08), vec3(1.18, 1.05, 0.90), smoothstep(0.36, 0.64, drift));
+	vec2 fall = UV * (room ? vec2(1.3, 0.055) : vec2(1.7, 0.17));
+	float streak = texture(look_noise, fall).g * 0.62 + texture(look_noise, fall * vec2(2.7, 2.1)).b * 0.38;
+	if (room) {   // the grain of the heart: broad bands, fine fibres between them, a dark check here and there
+		float fibre = texture(look_noise, UV * vec2(5.3, 0.075)).r, check = texture(look_noise, UV * vec2(2.9, 0.062) + 0.31).b;
+		c *= mix(vec3(0.80, 0.76, 0.73), vec3(1.17, 1.15, 1.12), smoothstep(0.30, 0.70, streak));
+		c *= 0.89 + 0.22 * smoothstep(0.30, 0.72, fibre);
+		c *= 1.0 - 0.34 * (1.0 - smoothstep(0.25, 0.36, check));
+		b = vec3(0.86, 0.5, 1.0);
+	}
 	c *= mix(vec3(0.46, 0.44, 0.52), vec3(1.26, 1.18, 1.08), smoothstep(0.26, 0.98, b.r));
 	c = mix(base * 0.22, c, smoothstep(0.0, 0.9, b.b)) * (1.0 - 0.45 * COLOR.b);
 	c = mix(c, vec3(mv_lum(c)) * vec3(1.05, 1.02, 0.98), (room ? 0.0 : 0.30) * smoothstep(0.2, 0.7, COLOR.a));   // weathered higher up
-	float m = smoothstep(0.52, 0.76, COLOR.r * 0.72 + fleck * 0.26 + grain * 0.16 + (b.g - 0.5) * 0.18 + drift * 0.22 + v_n.y * 0.24 - 0.14);
+	float m = smoothstep(0.34, 0.84, COLOR.r * 0.80 + (streak - 0.5) * 0.85 + (fleck - 0.5) * 0.30 + (b.g - 0.5) * 0.22 + (drift - 0.5) * 0.24 + v_n.y * 0.24 + 0.12);
 	vec3 green = mix(vec3(0.052, 0.120, 0.026), vec3(0.120, 0.215, 0.036), smoothstep(0.3, 0.7, grain + 0.35 * v_n.y)) * (0.55 + 0.75 * b.r);
 	c = mix(c, green, m * 0.88);
 	ALBEDO = c;
@@ -94,7 +105,7 @@ void light() {
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * clamp(ndl * 0.7 + 0.45, 0.0, 1.0);
 		light += LIGHT_COLOR * rim * 0.30 * sh;
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		light += mv_ambient_at(nw, sun, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(0.16, 1.06, COLOR.g);
+		light += mv_ambient_at(nw, sun, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(0.24, 1.06, v_sky);
 		DIFFUSE_LIGHT += light / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);

@@ -20,9 +20,8 @@ var _seen := 0
 func _lay() -> void:
 	if not trees.is_empty():
 		return
-	var kit := TreeKit.row("cedar")
 	for q: Array in row.get("trees", []):
-		trees.append([on_ground(q[0], q[1]), 1.55 * float(q[3]) / float(kit.get("height", 48.0))])
+		trees.append([on_ground(q[0], q[1]), float(q[3])])
 	for b: Array in BEDS:
 		var a: Array = trees[b[0]]
 		var c: Array = trees[b[1]]
@@ -30,6 +29,11 @@ func _lay() -> void:
 		var mid := (a[0] + c[0]) * 0.5 as Vector3
 		mid.y = maxf(ground(mid.x, mid.z), maxf(a[0].y, c[0].y) - 0.4) + float(b[2])
 		beds.append([mid, way.normalized(), a, c])
+
+
+## How thick a tree's bole is so high over its foot (m).
+static func _girth(tree: Array, up: float) -> float:
+	return TreeKit.girth("cedar", up, float(tree[1]))
 
 
 func near() -> void:
@@ -43,13 +47,13 @@ func near() -> void:
 		var a: Array = trees[i]
 		var c: Array = trees[(i + 1) % 5]
 		var d := Vector3(c[0].x - a[0].x, 0, c[0].z - a[0].z).normalized()
-		var from: Vector3 = a[0] + d * (float(a[1]) + 0.05) + U_ * 4.6
-		var to: Vector3 = c[0] - d * (float(c[1]) + 0.05) + U_ * 4.6
+		var from: Vector3 = a[0] + d * (_girth(a, 4.6) + 0.03) + U_ * 4.6
+		var to: Vector3 = c[0] - d * (_girth(c, 4.6) + 0.03) + U_ * 4.6
 		k.swag(from, to, 0.75, 0.016, F.ROPE_PALE)
 		for u: float in [0.18, 0.5, 0.82]:
 			var p := from.lerp(to, u) - U_ * (0.75 * 4.0 * u * (1.0 - u) + 0.30)
 			k.lamp(p, 0.72)
-		k.hoop(a[0] + U_ * 4.6, float(a[1]) + 0.05, 0.022, F.ROPE_PALE, Basis(), 20, 0)
+		k.hoop(a[0] + U_ * 4.6, _girth(a, 4.6) + 0.03, 0.022, F.ROPE_PALE, Basis(), 20, 0)
 	# in the middle a mat, a low table, tea
 	var m := on_ground(C.x, C.y - 0.5)
 	for q: Array in [[1.55, 0.030, Color("b99a5e")], [1.25, 0.038, Color("a8854c")], [1.18, 0.044, Color("c9ad70")], [0.62, 0.050, Color("a8854c")], [0.55, 0.055, Color("c2a466")]]:
@@ -105,10 +109,11 @@ func _bed(k, i: int) -> void:
 		for v in 5:
 			k.cord(PackedVector3Array([at.call(0.0 if s < 0.0 else 1.0, v / 4.0), knot]), 0.010, F.ROPE_PALE)
 		var hold := Vector3(tree[0].x, low_.y + 1.75, tree[0].z)
-		k.cord(PackedVector3Array([knot, hold - d * s * float(tree[1])]), 0.022, F.ROPE_PALE)
+		var r := _girth(tree, hold.y - tree[0].y)
+		k.cord(PackedVector3Array([knot, hold - d * s * r]), 0.022, F.ROPE_PALE)
 		k.bead(knot, 0.045, 0.05, F.ROPE_PALE, 0)
 		for q in 3:
-			k.hoop(hold + U_ * (0.05 * q - 0.05), float(tree[1]) + 0.04, 0.026, F.ROPE_PALE.darkened(0.05 * q), Basis(), 20, 0)
+			k.hoop(hold + U_ * (0.05 * q - 0.05), r + 0.02, 0.026, F.ROPE_PALE.darkened(0.05 * q), Basis(), 20, 0)
 	F.sack(k, at.call(0.13, 0.5) + U_ * 0.10, Vector3(0.24, 0.085, 0.17), F.basis(atan2(d.x, d.z) + PI * 0.5), cols[2].lightened(0.15), 70 + i, 6, 3.0, 0.5)
 	if i == 1:                                               # someone's book, open on its face
 		var q: Vector3 = at.call(0.68, 0.45) + U_ * 0.03

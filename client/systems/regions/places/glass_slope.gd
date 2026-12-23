@@ -314,15 +314,15 @@ func _spray(s: Glass, tips: Array) -> void:
 				w.append(lerpf(0.05, 0.014, v))
 			s.body(line, w, 5)
 			s.drop(line[5] + Vector3(0, -0.12, 0), s.rng.randf_range(0.10, 0.24))
-	for q in int(230 * many):                                # froth: thick at the lip, some of it back over the crest
+	for q in int(280 * many):                                # froth: bubbles thick at the lip, some of them back over the crest, half glass and half foam
 		var u := s.rng.randf_range(0.02, 0.93)
 		var t := _tube(u)
 		var c: Vector3 = t[0]
 		var behind := absf(s.rng.randfn(0.0, 0.22))
 		var a: float = t[2] - behind + 0.05
-		var rad: float = float(t[1]) * (0.88 + 0.10 * minf(1.0, behind * 2.0)) + s.rng.randf_range(0.0, 0.35)
-		var r := s.rng.randf_range(0.10, 0.42) * (1.0 - 0.5 * minf(1.0, behind))
-		s.drop(Vector3(c.x, c.y + sin(a) * rad, c.z - cos(a) * rad), r, Vector3(0, -1, 0), 1.0)
+		var rad: float = float(t[1]) * (0.88 + 0.10 * minf(1.0, behind * 2.0)) + s.rng.randf_range(-0.05, 0.16)
+		var r := lerpf(0.045, 0.24, pow(s.rng.randf(), 2.2)) * (1.0 - 0.5 * minf(1.0, behind))
+		s.drop(Vector3(c.x, c.y + sin(a) * rad, c.z - cos(a) * rad), r, Vector3(0, -1, 0), s.rng.randf_range(0.12, 0.85))
 	for q in int(26 * many):
 		var end := q % 2 == 0
 		var x := (X0 if end else X1) + s.rng.randfn(0.0, 4.0) + (-4.0 if end else 5.0)

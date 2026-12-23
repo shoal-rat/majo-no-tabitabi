@@ -105,7 +105,7 @@ const bez = (a, b, c, d, t) => {
 // "trunk", a tenth of its triangles on the same lines, for all the others.
 function timber(sp, puffs, R) {
   const t = sp.trunk, r = t.r, top = t.top ?? sp.C[1] - 0.22 * sp.R[1], k1 = R() * TAU, k2 = R() * TAU, n = t.roots ?? 5;
-  const near = new Mesh(), lite = new Mesh(), turns = Math.max(1, Math.round(r * 1.2 * TAU / 1.0));
+  const near = new Mesh(), lite = new Mesh(), grain = t.grain ?? 1, turns = Math.max(1, Math.round(r * 1.2 * TAU / grain));   // grain: how much larger than life the bark is painted
   const bendX = (t.bend ?? 0.25) * Math.cos(k1), bendZ = (t.bend ?? 0.25) * Math.sin(k1);
   const spine = (y) => {
     const u = clamp(y / top);
@@ -125,18 +125,18 @@ function timber(sp, puffs, R) {
   // low down the two flanks of a root close in on its ridge, so it stays a slender root however far out it runs
   const turn = (c, h) => { const f = mix(0.085, 0.24, smooth(0.0, 1.3, h)); return mix(c.p.a, c.q.a, [0, f, 0.5, 1 - f][c.k]); };
   const ridge = (c, h) => [1, 1, 0, 1][c.k] * (c.k ? mix(0.62, 0.34, smooth(0.0, 1.0, h)) : 1);
-  const point = (c, h) => {   // h = height / r
+  const point = (c, h, soft = 1) => {   // h = height / r; soft: how far the roots stand out
     const y = h * r, base = taper(Math.max(0, y)), lift = Math.max(0, h);
     const low = base * (1 + 0.24 * Math.exp(-lift / 0.8) - 0.05 * Math.exp(-lift / 6));
-    const high = base * (1.04 + 0.04 * Math.exp(-lift / 6)) + r * c.len * clamp(-Math.log((Math.max(h, 0.02) + 0.17) / 1.45), 0, 2.1);
-    const ang = turn(c, h), d = mix(low, high, ridge(c, h)) * (h < -1.2 ? 0.66 : h < -0.3 ? 0.97 : 1) * (1 + 0.035 * Math.cos(ang * 3 + y * 1.7 + k1)), o = spine(Math.max(0, y));
+    const high = base * (1.04 + 0.04 * Math.exp(-lift / 6)) + r * c.len * soft * clamp(-Math.log((Math.max(h, 0.02) + 0.17) / 1.45), 0, 2.1);
+    const ang = turn(c, h), d = mix(low, high, ridge(c, h)) * (h < -1.2 ? (t.deep ? 0.40 : 0.66) : h < -0.3 ? 0.97 : 1) * (1 + 0.035 * Math.cos(ang * 3 + y * 1.7 + k1)), o = spine(Math.max(0, y));
     return [o[0] + Math.cos(ang) * d, y, o[2] + Math.sin(ang) * d];
   };
-  const skin = (M, rows) => {   // rows of columns, bottom to top; smooth normals over the whole skin
+  const skin = (M, rows, soft = 1) => {   // rows of columns, bottom to top; smooth normals over the whole skin
     const first = M.count, grid = [], acc = new Map(), key = (p) => p.map((v) => Math.round(v * 2e3)).join();
     for (const { h, step } of rows) {
       const line = [];
-      for (let c = 0; c < cols.length; c += step) line.push({ c, p: point(cols[c], h) });
+      for (let c = 0; c < cols.length; c += step) line.push({ c, p: point(cols[c], h, soft) });
       grid.push(line);
     }
     // texture height: metres along each column, from the first ring above the roots
@@ -161,18 +161,19 @@ function timber(sp, puffs, R) {
       let m = norm(acc.get(key(v.p)) ?? [0, 1, 0]);
       const o = spine(Math.max(0, v.p[1]));
       if (m[0] * (v.p[0] - o[0]) + m[2] * (v.p[2] - o[2]) < 0) m = mul(m, -1);
-      v.i = M.vert(v.p, m, [(cols[v.c].a - cols[0].a) / TAU * turns, v.v / 1.6], [shade(v.p) * mix(0.55, 1, smooth(-0.05, r * 1.5, v.p[1])), 0]);
+      v.i = M.vert(v.p, m, [(cols[v.c].a - cols[0].a) / TAU * turns, v.v / 1.6 / (t.long ?? grain)], [shade(v.p) * mix(0.55, 1, smooth(-0.05, r * 1.5, v.p[1])), 0]);
     }
     for (const f of tris) M.i.push(f[0].i, f[1].i, f[2].i);
     return first;
   };
-  const segs = t.segs ?? 5, rows = [-1.4, -0.45, 0.03, 0.22, 0.6, 1.15].map((h) => ({ h, step: 1 }));
+  const segs = t.segs ?? 5, rows = [-(t.deep ?? 1.4), -0.45, 0.03, 0.22, 0.6, 1.15].map((h) => ({ h, step: 1 }));
   for (let i = 0; i <= segs; i++) rows.push({ h: mix(2.1, top / r, Math.pow(i / segs, 0.95)), step: 2 });
   skin(near, rows);
   const cap = (M, at, rad) => { const c = M.vert(add(at, [0, rad * 0.9, 0]), [0, 1, 0], [0.5, top / 1.6], [shade(at), 0]); return c; };
   { const at = spine(top), ring = near.count - ((cols.length - 1) / 2 + 1), c = cap(near, at, taper(top)); for (let i = 0; i < (cols.length - 1) / 2; i++) near.i.push(ring + i, c, ring + i + 1); }
   const flare = 1 + 0.9 * (t.flare ?? 0.6);
-  tube(lite, [[...spine(0).map((v, i) => i === 1 ? -0.5 : v), r * flare], [...spine(r * 0.35), r * (1 + 0.45 * (t.flare ?? 0.6))], [...spine(r * 1.7), r * 1.04], [...spine(top * 0.6), taper(top * 0.6)], [...spine(top), taper(top)]], 5, { ao: shade, turns });
+  if (t.stout) skin(lite, [-(t.deep ?? 1.4), 0.03, 0.5, 1.6, ...[0.28, 0.6, 1].map((u) => u * top / r)].map((h) => ({ h, step: 2 })), 0.5);   // a giant's bole stays round and rooted at any distance
+  else tube(lite, [[...spine(0).map((v, i) => i === 1 ? -0.5 : v), r * flare], [...spine(r * 0.35), r * (1 + 0.45 * (t.flare ?? 0.6))], [...spine(r * 1.7), r * 1.04], [...spine(top * 0.6), taper(top * 0.6)], [...spine(top), taper(top)]], 5, { ao: shade, turns });
 
   for (let k = 1; k < (t.stems ?? 1); k++) {   // a clump of stems from one root
     const a = k1 + k * 2.3, dir = [Math.cos(a), 0.35, Math.sin(a)];
@@ -487,8 +488,8 @@ export const SPECIES = {
   stonepine: { seed: 131, habit: 'umbrella', evergreen: true, C: [0.5, 8.6, 0.1], R: [4.2, 1.75, 4.0], card: 1.35, tiles: PINE, squash: 0.58, cover: 1.7, bark: '#a06c4e', trunk: { r: 0.30, limbs: 10, fork: 0.62, rise: 0.8, bend: 0.75, flare: 0.5 } },
   poplar: { seed: 137, habit: 'column', floors: 7, C: [0, 7.0, 0], R: [1.5, 6.1, 1.45], card: 1.1, tiles: [3, 0], squash: 1.7, bark: '#8d8272', trunk: { r: 0.24, limbs: 10, rise: 2.6, bend: 0.06 } },
   // in metres, not in the bake's small measure: the giants of the Hollow Cedars, and scaled down their young
-  cedar: { seed: 191, habit: 'giant', evergreen: true, floors: 9, C: [0, 31.5, 0], R: [7.4, 16.8, 7.2], card: 3.3, tiles: [10, 8, 11], squash: 0.66, cover: 1.42, farCards: 2, loose: 0.34, bark: '#83503a',
-    trunk: { r: 1.55, tip: 0.17, top: 45.5, limbs: 22, liteLimbs: 9, fork: 0.32, rise: 0.42, thick: 0.72, flare: 1.15, roots: 8, bend: 0.55, segs: 8, limbSides: 6, limbSegs: 5 } },
+  cedar: { seed: 191, habit: 'giant', evergreen: true, floors: 9, C: [0, 31.5, 0], R: [7.4, 16.8, 7.2], card: 3.3, tiles: [10, 8, 11], squash: 0.66, cover: 1.42, farCards: 2, loose: 0.34, bark: '#7e5a47',
+    trunk: { r: 1.55, tip: 0.17, top: 45.5, limbs: 22, liteLimbs: 9, fork: 0.32, rise: 0.42, thick: 0.72, flare: 0.72, deep: 3.4, grain: 2, long: 2.6, stout: true, roots: 8, bend: 0.55, segs: 8, limbSides: 6, limbSegs: 5 } },
   cherry: { seed: 139, habit: 'spread', C: [0, 5.0, 0], R: [4.4, 2.4, 4.1], card: 1.3, tiles: [14], squash: 0.66, cover: 1.6, bark: '#5d4038', trunk: { r: 0.34, limbs: 12, fork: 0.22, bend: 0.6 } },
   // shrubs
   bush1: { seed: 149, habit: 'dome', C: [0, 0.42, 0], R: [0.72, 0.46, 0.68], card: 0.62, tiles: [15, 15, 2], bark: '#6f5646' },
@@ -569,6 +570,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       push(new Uint8Array(M.c0)); push(new Float32Array(M.c1)); push(new Uint32Array(M.i));
     }
     row.height = +top.toFixed(3); row.trunkR = t.sp.trunk?.r ?? 0;
+    if (t.sp.trunk) row.taper = [+(t.sp.trunk.top ?? t.sp.C[1] - 0.22 * t.sp.R[1]).toFixed(2), t.sp.trunk.tip ?? 0.34];   // the bole's top (m), its girth there over trunkR
     head.species[id] = row;
     console.log(id.padEnd(11), ['wood', 'trunk', 'near', 'mid', 'far', 'speck'].map((k) => `${k} ${t[k].i.length / 3}`).join('  '), ` puffs ${t.puffs.length}`);
   }

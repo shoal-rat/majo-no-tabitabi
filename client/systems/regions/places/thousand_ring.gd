@@ -7,6 +7,7 @@ extends "res://systems/regions/place.gd"
 ## Learnt from the Jomon cedar and Wilson's stump on Yakushima and from the fire-hollowed redwoods.
 
 const F := Forms
+const Wayside := preload("res://systems/regions/wayside.gd")
 const TreeKit := preload("res://systems/world/tree_kit.gd")
 const U_ := Vector3.UP
 const C := Vector2(-642.0, -690.0)
@@ -20,8 +21,9 @@ const HOLES := [[DOOR, 0.0, 2.0, 5.2, 0.46], [KNOT, DECK + 1.75, 1.55, 2.25, 0.3
 const LIMBS := [[33.0, 0.55, 13.5, 0.46], [37.5, 2.95, 14.5, 0.52], [41.5, 5.10, 13.0, 0.48], [46.0, 1.55, 14.0, 0.54], [50.5, 3.95, 12.0, 0.50],
 	[55.0, 0.10, 11.0, 0.50], [59.0, 2.35, 10.0, 0.52], [63.0, 4.60, 9.0, 0.48], [67.0, 1.05, 7.0, 0.46]]                 # height, way, how far out, the tree on its end
 const GUESTS := [["maple2", 6.5, 1, 0.55], ["maple1", 5.5, 3, 0.60], ["cherry", 5.0, 0, 0.62], ["birch", 7.0, 4, 0.55], ["maple2", 7.5, 6, 0.50], ["hawthorn", 4.0, 2, 0.58], ["maple3", 6.0, 5, 0.55]]   # species, height, on which limb, how far along
-const STEPS := 44
-const SWEEP := 4.6                             # rad the steps go round
+const STEPS := 66
+const SWEEP := 7.2                             # rad the steps go round: once and a bit more
+const LAND := 0.42                             # rad: where the boards of the sill begin, short of the knot-hole's middle
 const TABLE := Vector3(-0.35, 0.80, 0.30)      # its middle, from the room's
 const READ := [0.10, 0.19, 0.27, 0.36, 0.45, 0.53, 0.62, 0.70, 0.79, 0.88]                                               # where the rings lie that can be read
 
@@ -344,6 +346,7 @@ func near() -> void:
 	_steps(k)
 	_deck(part("deck", {"to": 420.0}))
 	_room(part("room", {"to": 90.0, "shadow": false}))
+	_bank(part("bank", {"to": 420.0, "finish": Wayside.stone()}))
 	_table()
 	_sprouts(part("sprouts", {"to": 160.0, "shadow": false}))
 	# a blade of sun through the slit, down to the table
@@ -383,7 +386,7 @@ static func shaft_arrays(rows: Array, way := Vector3.ZERO) -> Array:
 
 ## Height and way of the steps at u 0..1.
 static func stair(u: float) -> Vector2:
-	return Vector2(KNOT - SWEEP * (1.0 - u), DECK * u)
+	return Vector2(KNOT - LAND - SWEEP * (1.0 - u), DECK * u)
 
 
 ## Boards let into the wall, a rope on posts along them; what one walks on is a smooth ramp under their edges.
@@ -493,6 +496,22 @@ static func shelf(k, at: Vector3, d: Vector3, size: float) -> void:
 			k.gradient(q[0], q[1], q[2], q[3], rows[j][2], rows[j + 1][2], Forms.WORN) if j < 3 else k.gradient(q[3], q[2], q[1], q[0], rows[j + 1][2], rows[j][2], Forms.WORN)
 
 
+## The hill was cut here for the tree to stand level: mossy rock holds it on the upper side.
+func _bank(k) -> void:
+	k.rng.seed = 12
+	var hard := PackedVector3Array()
+	for i in 10:                                             # up to the path that comes to the door
+		var a := lerpf(2.9, 4.85, i / 9.0) + k.jitter(-0.06, 0.06) as float
+		var r := 16.4 + [0.0, 2.6, 0.6, 3.4, 0.2, 3.0, 1.0, 3.6, 0.3, 1.8][i] as float
+		var h := (1.9 + 1.4 * sin(PI * i / 9.0)) * k.jitter(0.8, 1.2) as float
+		var p := on_ground(C.x + cos(a) * r, C.y + sin(a) * r)
+		hard.append_array(F.crag(k, p + U_ * h * 0.12, Vector3(h * 1.35, h * 1.05, h * 1.0), PI * 0.5 - a + k.jitter(-0.3, 0.3) as float, Color("767d6c").darkened(k.jitter(0.0, 0.12)), 600 + i, -1000.0, 2 if not low else 1))
+	for q in k._p.size():
+		var p: Vector3 = k._p[q]
+		k._uvs[q] = Vector2(0.0, maxf(0.0, p.y - ground(p.x, p.z)))
+	solid_faces(hard)
+
+
 ## What has been carried in: lamps on long cords, a shelf of jars, cushions, a kettle, a broom rack by the door.
 func _room(k) -> void:
 	k.rng.seed = 5
@@ -510,7 +529,7 @@ func _room(k) -> void:
 		var a := 0.5 + i * TAU / 5.0
 		var p := mid + Vector3(TABLE.x + cos(a) * 2.45, 0.10, TABLE.z + sin(a) * 2.45)
 		F.sack(k, p, Vector3(0.34, 0.12, 0.34), F.basis(a), [Color("b8583f"), Color("d6a84e"), Color("5f7f5a"), Color("8a5a78"), Color("4f7389")][i], 20 + i, 7, 3.2, 0.5)
-	var w := DOOR + 1.75                                      # a shelf let into the wall
+	var w := DOOR - 1.85                                      # a shelf let into the wall
 	for s in 3:
 		var y := 1.05 + 0.62 * s
 		for i in 5:
@@ -612,6 +631,9 @@ func _sprouts(k) -> void:
 
 # ---- in her presence -------------------------------------------------------------------------------------------------
 func wake() -> void:
+	var s := near_root.get_node_or_null("beam") as GeometryInstance3D
+	if s:
+		s.extra_cull_margin = 30.0                             # its cards unfold in the shader
 	_glow = OmniLight3D.new()
 	_glow.light_color = Color("ffc88a")
 	_glow.light_energy = 2.3
@@ -688,4 +710,6 @@ func tick(dt: float, _her: Vector3) -> void:
 			else:
 				say("again", {}, 4.5)
 	if _glow:
-		_glow.light_energy = 2.3 * (0.94 + 0.06 * sin(Time.get_ticks_msec() * 0.004))
+		var sky = G.sys("sky")
+		var day: float = 1.0 - clampf(float(sky.weather.night), 0.0, 1.0) if sky else 0.0
+		_glow.light_energy = (2.3 + 3.2 * day) * (0.94 + 0.06 * sin(Time.get_ticks_msec() * 0.004))   # by day the eye is used to more

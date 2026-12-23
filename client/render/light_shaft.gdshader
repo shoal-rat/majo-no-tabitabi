@@ -9,7 +9,7 @@ render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabl
 
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
-uniform vec3 tint = vec3(1.0, 0.93, 0.70);
+uniform vec3 tint = vec3(1.0, 0.95, 0.80);
 uniform float strength = 1.0;
 
 varying vec3 v_wp;
@@ -27,21 +27,24 @@ void vertex() {
 	v_wp = at + side * UV.x * wide;
 	// from inside one, or looking along it, there is nothing to see
 	v_k = COLOR.r * smoothstep(1.2, 5.0, length(eye)) * smoothstep(0.10, 0.40, l / max(length(eye), 1e-3)) * (1.0 - smoothstep(150.0, 260.0, length(eye)));
-	v_k *= smoothstep(0.08, 0.35, COLOR.g > 0.5 ? 1.0 : mv_sun_dir.y);
-	VERTEX = (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;
+	if (COLOR.g < 0.5) {   // under a low sun they would lie like bars across the wood; and air shines most towards the light
+		float into = max(0.0, dot(eye / max(length(eye), 1e-3), mv_sun_dir));
+		v_k *= smoothstep(0.30, 0.56, mv_sun_dir.y) * mix(0.55, 1.30, into * into);
+	}
+	VERTEX = v_k * mv_light.y < 0.004 ? vec3(0.0) : (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 
 void fragment() {
 	float e = 1.0 - abs(UV.x), t = mv_wind.w;
-	float body = e * e * (3.0 - 2.0 * e);
-	float streak = texture(look_noise, vec2(UV.x * 0.21 + COLOR.b * 3.0, UV.y * 0.05 + t * 0.004)).r * 0.6 + texture(look_noise, vec2(UV.x * 0.55 + COLOR.b * 7.0, t * 0.006)).g * 0.4;
-	float ends = smoothstep(0.0, 0.16, UV.y) * (1.0 - smoothstep(0.62, 1.0, UV.y));
+	float body = e * e * e * (4.0 - 3.0 * e);
+	float streak = texture(look_noise, vec2(UV.x * 0.13 + COLOR.b * 3.0, UV.y * 0.03 + t * 0.004)).r * 0.75 + texture(look_noise, vec2(UV.x * 0.30 + COLOR.b * 7.0, t * 0.006)).g * 0.25;
+	float ends = smoothstep(0.0, 0.34, UV.y) * (1.0 - smoothstep(0.55, 1.0, UV.y));
 	float behind = mv_clip_depth(textureLod(depth_tex, SCREEN_UV, 0.0).r);
 	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, behind, 1.0);
 	float room = clamp((VERTEX.z - q.z / q.w) / 2.2, 0.0, 1.0);
 	vec2 g = vec2(UV.x * UV2.y, UV.y * UV2.x) * 1.6 + vec2(0.0, t * 0.05);
 	vec2 c = floor(g), h = fract(sin(vec2(dot(c, vec2(12.9898, 78.233)), dot(c, vec2(39.346, 11.135)))) * 43758.5453);
 	float mote = (1.0 - smoothstep(0.010, 0.045, length(fract(g) - 0.2 - 0.6 * h))) * step(0.72, h.x) * (0.5 + 0.5 * sin(t * 2.3 + h.y * 50.0));
-	ALBEDO = tint * mv_sun_col * mv_light.y * strength * v_k * (body * smoothstep(0.24, 0.70, streak) * 0.20 + mote * body * 0.55) * ends * room;
+	ALBEDO = tint * mv_sun_col * mv_light.y * strength * v_k * (body * mix(0.35, 1.0, smoothstep(0.30, 0.70, streak)) * 0.13 + mote * body * 0.55) * ends * room;
 }

@@ -10,6 +10,7 @@ extends "res://systems/regions/place.gd"
 
 const F := Forms
 const Old := preload("res://systems/regions/places/thousand_ring.gd")
+const Steam := preload("res://systems/regions/steam.gd")
 const Bark := Old.Bark
 const U_ := Vector3.UP
 const HOLD := 11.0                     # s the light stays with her
@@ -60,11 +61,7 @@ func make_materials() -> void:
 	shaft = ShaderMaterial.new()
 	shaft.shader = load("res://render/light_shaft.gdshader")
 	shaft.set_shader_parameter("look_noise", noise)
-	mist = ShaderMaterial.new()
-	mist.shader = load("res://render/fen_mist.gdshader")
-	mist.set_shader_parameter("look_noise", noise)
-	mist.set_shader_parameter("thick", 0.6)
-	mist.render_priority = 3
+	mist = Steam.wisp_material(1.0, 0.34)
 	_lamps.resize(32)
 	_lay()
 
@@ -286,7 +283,8 @@ func near() -> void:
 			for j in 15:
 				var u := j / 14.0
 				var x := lerpf(5.6, -4.6 - 1.4 * s, u)
-				var p: Vector3 = c + n * x + o * (1.0 + 0.5 * sin(u * 3.0)) + d * 0.35 * sin(u * 8.0 + s * 2.0)
+				# they part from one another as they leave the bole
+				var p: Vector3 = c + n * x + o * smoothstep(0.0, 0.34, u) * (1.0 + 0.5 * sin(u * 3.0)) + d * 0.35 * smoothstep(0.0, 0.3, u) * sin(u * 8.0 + s * 2.0)
 				var high := 4.3 - 0.35 * s - 0.9 * u - 5.2 * pow(maxf(0.0, u - 0.52) / 0.48, 1.9)
 				p.y = maxf(c.y + high, ground(p.x, p.z) - 0.25)
 				if s > 0:
@@ -316,67 +314,45 @@ func near() -> void:
 	surface("roots", b.arrays(), {"finish": wood, "to": 320.0})
 	solid_faces(b.faces)
 	surface("shafts", Old.shaft_arrays(_shafts(rng)), {"finish": shaft, "shadow": false, "to": 900.0})
-	surface("mist", _mist(), {"finish": mist, "shadow": false, "to": 800.0})
+	surface("mist", _mist(rng), {"finish": mist, "shadow": false, "to": 800.0})
 
 
-## Where the sun finds a way in: over the brook, round the old tree, over the paths.
+## Where the sun finds a way in: over the brook, over the paths. (The old tree stands in the open.)
 func _shafts(rng: RandomNumberGenerator) -> Array:
 	var rows := []
 	var pts := brook()
 	var put := func(x: float, z: float, up: float, wide: float, k: float) -> void:
 		var y := maxf(ground(x, z), 0.0)
-		for i in rng.randi_range(2, 4):                       # they come in bundles
+		for i in rng.randi_range(1, 3):                       # they come in bundles
 			rows.append([Vector3(x + rng.randf_range(-4.5, 4.5), y + up + rng.randf_range(-4.0, 4.0), z + rng.randf_range(-4.5, 4.5)), up * rng.randf_range(1.10, 1.35), wide * rng.randf_range(0.45, 1.25), k * rng.randf_range(0.6, 1.1)])
 	if not pts.is_empty():
-		for i in 19:
-			var q := along(pts, 90.0 + i * 46.0)
-			put.call(q.x + rng.randf_range(-9.0, 9.0), q.z + rng.randf_range(-9.0, 9.0), rng.randf_range(30.0, 40.0), 1.5, 0.95)
-	for i in 7:
-		var a := i * TAU / 7.0
-		put.call(Old.C.x + cos(a) * 20.0, Old.C.y + sin(a) * 20.0, rng.randf_range(30.0, 42.0), 1.9, 1.1)
+		for i in 13:
+			var q := along(pts, 90.0 + i * 67.0)
+			put.call(q.x + rng.randf_range(-9.0, 9.0), q.z + rng.randf_range(-9.0, 9.0), rng.randf_range(30.0, 40.0), 6.5, 0.55)
 	for q: Array in ARCHES + NURSES:
-		put.call(q[0], q[1], rng.randf_range(26.0, 34.0), 1.3, 0.95)
+		put.call(q[0], q[1], rng.randf_range(26.0, 34.0), 2.2, 0.95)
 	for q: Vector2 in [Vector2(-692, -1020), Vector2(-903, -1083), Vector2(-829, -1046)]:
-		put.call(q.x, q.y, 32.0, 1.5, 1.0)
+		put.call(q.x, q.y, 32.0, 2.4, 1.0)
 	return rows
 
 
-## Three soft sheets over the brook and its banks.
-func _mist() -> Array:
-	var p := PackedVector3Array()
-	var n := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var uv2 := PackedVector2Array()
-	var tri := PackedInt32Array()
+## Wisps over the brook and its banks, drifting down the gorge.
+func _mist(rng: RandomNumberGenerator) -> Array:
+	var rows := []
 	var pts := brook()
-	const ACROSS := 7
-	for l in 3:
-		var o := p.size()
-		for i in pts.size():
-			var q: Array = pts[i]
-			var a: Array = pts[maxi(i - 1, 0)]
-			var b: Array = pts[mini(i + 1, pts.size() - 1)]
-			var d := Vector3(b[0] - a[0], 0, b[1] - a[1]).normalized()
-			var s := Vector3(-d.z, 0, d.x)
-			var wide := float(q[2]) + 15.0 + 7.0 * l
-			for j in ACROSS:
-				var t := j / float(ACROSS - 1) * 2.0 - 1.0
-				p.append(Vector3(q[0], 0.7 + 1.5 * l + 0.8 * t * t, q[1]) + s * wide * t)
-				n.append(U_)
-				uv.append(Vector2((1.0 - absf(t)) * minf(1.0, minf(i, pts.size() - 1 - i) / 3.0), t))
-				uv2.append(Vector2(l / 2.0, 0))
-		for i in pts.size() - 1:
-			for j in ACROSS - 1:
-				var a := o + i * ACROSS + j
-				tri.append_array(PackedInt32Array([a, a + ACROSS, a + 1, a + 1, a + ACROSS, a + ACROSS + 1]))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = p
-	arrays[Mesh.ARRAY_NORMAL] = n
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	arrays[Mesh.ARRAY_TEX_UV2] = uv2
-	arrays[Mesh.ARRAY_INDEX] = tri
-	return arrays
+	if pts.is_empty():
+		return Steam.wisps([])
+	for i in 78:
+		var s := 30.0 + i * 13.0
+		var q := along(pts, s)
+		var e := along(pts, s + 6.0)
+		var d := Vector3(e.x - q.x, 0, e.z - q.z)
+		if d.length_squared() < 1.0:                          # past the spring
+			break
+		var side := Vector3(-d.z, 0, d.x).normalized() * rng.randf_range(-1.0, 1.0) * (q.y + 7.0)
+		var wide := rng.randf_range(6.0, 12.5)
+		rows.append([Vector3(q.x, rng.randf_range(0.7, 2.3), q.z) + side, -d, wide, wide * rng.randf_range(0.15, 0.23), rng.randf_range(0.30, 0.62)])
+	return Steam.wisps(rows)
 
 
 ## The young trees on the fallen ones are the wood's own.
@@ -458,9 +434,10 @@ func wake() -> void:
 	_shine.light_energy = 0.0
 	_shine.shadow_enabled = false
 	near_root.add_child(_shine)
-	var s := near_root.get_node_or_null("shafts") as GeometryInstance3D
-	if s:
-		s.extra_cull_margin = 70.0
+	for q: Array in [["shafts", 70.0], ["mist", 16.0]]:      # their cards unfold in the shader
+		var s := near_root.get_node_or_null(str(q[0])) as GeometryInstance3D
+		if s:
+			s.extra_cull_margin = q[1]
 	if at.is_empty():
 		return
 	_hot0 = hotspot(_touch(), 5.6, "regions.hollow_cedars.touch", take, func() -> bool: return left <= 0.0 and _back <= 0.0)
