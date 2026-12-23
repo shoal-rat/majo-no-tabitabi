@@ -8,7 +8,7 @@ extends RefCounted
 const Score := preload("res://systems/audio/score.gd")
 const DIR := "res://systems/byways/objectives/"
 const KINDS := ["talk", "search", "put", "carry", "escort", "chase", "tend", "build", "restore", "sneak", "defend", "listen",
-	"herd", "meet", "sketch", "deduce", "visit", "combo", "spin", "trail", "settle", "fight", "load", "cast", "bake",
+	"herd", "meet", "sketch", "deduce", "visit", "combo", "stones", "spin", "trail", "settle", "fight", "load", "cast", "bake",
 	"rise", "call", "guide", "tally", "cross", "race", "moment", "ferry", "shy", "hunt", "dance", "follow", "signal", "fish",
 	"forage", "trade", "cook", "perform", "scene", "fetch", "beam", "tray", "geckos"]
 ## Kinds that can end in failure: they need an `else` (another thing to do in their place) or their node a `fail`, unless

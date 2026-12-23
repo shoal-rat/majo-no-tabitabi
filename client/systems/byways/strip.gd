@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## strip — a slip of paper low on the screen for what the hands have to keep in step. signs(): long and short lights, filled
-## as they are given; pull(): the strain on a line between two ticks; beats(): marks that travel towards a notch. Call one of
-## them each frame; fold() puts it away and it frees itself.
+## as they are given; pull(): the strain on a line between two ticks; beats(): marks that travel towards a notch; order(): the
+## elements a thing has been given one after the other. Call one of them each frame; fold() puts it away and it frees itself.
 
 const INK := Color("#4a3a44")
 const PAPER := Color("#f8eed8")
@@ -9,6 +9,8 @@ const WARM := Color("#e08a2e")
 const COOL := Color("#3f7fa6")
 const RED := Color("#b8473f")
 const Fonts := preload("res://ui/theme/mv_fonts.gd")
+const Art := preload("res://ui/theme/mv_art.gd")
+const Tok := preload("res://ui/theme/mv_tok.gd")
 
 var _c: Control
 var _alpha := 0.0
@@ -22,6 +24,7 @@ var _b := 0.0
 var _x := 0.0
 var _y := 0.0
 var _marks := PackedFloat32Array()
+var _els: Array = []
 var _tint := WARM
 var _box := StyleBoxFlat.new()
 var _shake := 0.0
@@ -72,6 +75,14 @@ func beat(i: int, t: float) -> void:
 	_marks[i] = t
 
 
+## els: what is wanted, in its order; the first n of them are given, `open` more can be read already.
+func order(els: Array, n: int, open: int) -> void:
+	_mode = "order"
+	_els = els
+	_n = n
+	_a = open
+
+
 func shake() -> void:
 	_shake = 1.0
 
@@ -107,6 +118,8 @@ func _paint() -> void:
 			_pull(at, size, k)
 		"beats":
 			_beats(at, size, k)
+		"order":
+			_order(at, size, k)
 
 
 func _signs(at: Vector2, size: Vector2, k: float) -> void:
@@ -162,3 +175,17 @@ func _beats(at: Vector2, size: Vector2, k: float) -> void:
 		var near := 1.0 - clampf(absf(t) / 0.5, 0.0, 1.0)
 		_c.draw_circle(Vector2(x, y), (9.0 + 5.0 * near) * k, WARM if t > -_b else Color(INK, 0.25), true, -1.0, true)
 		_c.draw_arc(Vector2(x, y), (9.0 + 5.0 * near) * k, 0.0, TAU, 20, INK, 1.8 * k, true)
+
+
+func _order(at: Vector2, size: Vector2, k: float) -> void:
+	var step := minf(62.0 * k, (size.x - 60.0 * k) / _els.size())
+	var p := Vector2(at.x + size.x * 0.5 - step * (_els.size() - 1) * 0.5, at.y + size.y * 0.5)
+	for i in _els.size():
+		if i > 0:
+			_c.draw_line(p - Vector2(step - 19 * k, 0), p - Vector2(19 * k, 0), Color(INK, 0.45 if i < _n else 0.18), 1.6 * k, true)
+		if i < _n:
+			_c.draw_circle(p, 17 * k, Color(Tok.EL_COLOR[_els[i]], 0.55), true, -1.0, true)
+		_c.draw_arc(p, 17 * k, 0.0, TAU, 28, Color(INK, 0.75 if i <= _n else 0.30), (2.2 if i == _n else 1.4) * k, true)
+		if i < _n + int(_a):
+			_c.draw_texture_rect(Art.icon(_els[i], 24.0, INK), Rect2(p - Vector2.ONE * 12.0 * k, Vector2.ONE * 24.0 * k), false, Color(1, 1, 1, 1.0 if i < _n else 0.42))
+		p.x += step

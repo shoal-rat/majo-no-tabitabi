@@ -18,7 +18,7 @@ It reads `state.story` and `state.quests` and never writes them. The main quest 
 | `marks.gd`, `marks/<kind>.gd` | what stays: lamps, mills, a cloud, a footbridge, a garden, a boat, a choir … |
 | `jobs.gd` | the day work on the two boards: which slip is up, what it pays |
 | `mail.gd` | letters that come back later, and the byways' own food |
-| `lens.gd`, `strip.gd`, `flash.gd` | the close look at something in her hands; the slip of paper low on the screen for what the hands keep in step; signals of light |
+| `lens.gd`, `strip.gd`, `flash.gd` | the close look at something in her hands (it ends by itself when she is hit, falls or is no longer there); the slip of paper low on the screen for what the hands keep in step; signals of light |
 | `rider.gd`, `beast.gd`, `ghost.gd` | somebody else on a broom; a stag or a dog; prints in the grass of something nobody sees |
 | `sign.gd`, `easel.gd`, `timber.gd` | the slip of paper by somebody with an offer; the sketchbook over the view; the beams and planks of the broken bridge |
 | `props.gd`, `props_*.gd` | their things, built in code with the finish of the world's dressing (`Props.make(name, arg)` finds the file) |
@@ -52,7 +52,7 @@ And six where the map was empty, on the coast and high up:
 
 | id | who, where | after | what she does | ends |
 |---|---|---|---|---|
-| `good_night` | Yvonne, the beacon keep on the north-west ridge (−2187, −1012) | the magic quest; 19–24 | a lamp that says good night to the next mountain in long and short; an answer that comes from nobody; a flight across the valley to a hut whose keeper left a clockwork | `truth`, `same` |
+| `good_night` | Yvonne, the beacon keep on the north-west ridge (−2187, −1012) | the magic quest; 20:42–24 | a lamp that says good night to the next mountain in long and short; an answer that comes from nobody; a flight across the valley to a hut whose keeper left a clockwork | `truth`, `same` |
 | `yesterday_fish` | old Bern, the cliff over the sea fog (676, −1009) | the apprentice quest; 5–18 | fishes with a line of starlight in the fog, where what people lost yesterday drifts, and once a sentence | `come`, `keep` |
 | `crossroad_soup` | Tobias, the old crossroads in the southern moor (921, 665) | the apprentice quest; 6–20 | three things that come out of the ground for water, wind and fire; something of her own for the pot; the fire by hand | `leave`, `stay` |
 | `tide_choir` | Constance, the river mouth of the south coast (−180, 748) | the magic quest; 8–19:24 | conducts six seals, one of them late; walks out to hear why (it is far off, and sound is slow); then the concert at sundown | `first`, `near` |
@@ -78,17 +78,19 @@ a curtain, on every clear noon.
 
 ## Day work
 
-Two notice boards: at the corner of the inn in the City of Magic (after the first broom race) and by the bakery of the home town
-(after the apprentice quest). Each has two slips a day, new ones at five in the morning, and each job has three ways that take
-turns. A job is a byway with a `job` row (`data/byways/jobs.json`): the board gives it, it has its page in the journal while it
-is under way, and it can be taken again the next day.
+Two notice boards: at the corner of the inn in the City of Magic (after the first broom race) and by the bakery of the home
+town (after the apprentice quest). Each has two slips a day, new ones at five in the morning; of the inn's three jobs one stays
+away each day. Each job has three ways that take turns, and is offered only after the story has used what it asks for. A job is
+a byway with a `job` row (`data/byways/jobs.json`): the board gives it, it has its page in the journal while it is under way, and
+it can be taken again the next day.
 
-| id | board | ways |
+| id | board | what, and its three ways |
 |---|---|---|
-| `job_trays` | inn | the trays of the magic quest again: near, low under the bridges, high to the balconies; what is still on the tray pays |
-| `job_roofs` | inn | a race over the roofs with the letter carrier: round, through the canyons, up to the bell. She flies a little faster after every win |
-| `job_geckos` | home | the geckos of the apprentice quest: in the grass at noon, on the wall, by night with a light |
-| `job_lunch` | home | one kind of thing gathered, something of her own, and the pot of the bakery's yard |
+| `job_trays` | inn | the trays of the magic quest again: near, low under the bridges, high to the balconies. The wind rises with every day she has won; each cup still on the tray at the end pays 6 more |
+| `job_roofs` | inn | a race on brooms against a child of the roofs: round the rooftops, through the canyon and up the bell tower, down from the bell. The child flies 4 % faster after every win of hers, at most 16 % |
+| `job_stones` | inn | the jeweller's test of the magic quest, longer: two trays of five stones, each kind tried with four to six elements in the order it came into the world, and the tracker's line tells that story in words (amber and opal, thunder stone and agate, crystal and diamond); at the last one the glass cracks |
+| `job_geckos` | home | the geckos of the apprentice quest in other hiding places round the yard: four, five, or by night with a small light |
+| `job_lunch` | home | two things that come out of the ground only when they are asked the right way, something of her own that has no business in a pot, and the fire under it by hand |
 
 The purse (`jobs.gd`): 40 stardust the first time she does a way, 10 after that, never more than 60 a game day. The three
 variants of the ring courses (`trials.md`) are paid out of the same purse. Main story and guild pay are not touched.
@@ -151,7 +153,7 @@ she left it, with one beam or two.
 
 Kinds: bake beam build call carry cast chase combo cook cross dance deduce defend escort ferry fetch fight fish follow forage
 geckos guide herd hunt listen load meet moment perform put race restore rise scene search settle shy signal sketch sneak spin
-talk tally tend trade trail tray visit. The header of each script says what it wants and what it takes.
+stones talk tally tend trade trail tray visit. The header of each script says what it wants and what it takes.
 
 `data/byways/sketches.json` names one thing of each quest: the journal draws it in the margin of the quest's page, ink and a thin
 wash, from the prop itself (`ui/screens/menu/margin_sketch.gd`).
@@ -177,7 +179,7 @@ has been added or moved, or a willow hangs over the choir.
 
 A prop needs a shader with the game's own light (`render/look.gdshaderinc`): a plain `StandardMaterial3D` has no
 ambient light here and turns black in the shade. `wool.gdshader` (clouds), `still.gdshader` (wet soil, water that
-lies still) and `pale.gdshader` (somebody who is not quite there) are the three of this folder.
+lies still), `gem.gdshader` (cut stones) and `pale.gdshader` (somebody who is not quite there) are the four of this folder.
 
 ## Tests
 

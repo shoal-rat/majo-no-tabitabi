@@ -1,9 +1,10 @@
 extends RefCounted
-## jobs — the day work on the two boards (data/byways/jobs.json: byways with a `job` {board, ways: [way, …], paper: "text key"}). A job
-## is a byway like any other (nodes, objectives, a page in the journal), only that a board gives it (marks/board.gd), that it is there again
-## the next morning with the next of its ways, and that it pays by the day: FIRST for a way she has never done, AGAIN after that, whatever
-## she kept on top (the variable `extra`), and never more than DAY_MAX from day work in one game day. The variants of the ring
-## courses (systems/trials/rings.gd) are paid out of the same purse.
+## jobs — the day work on the two boards (data/byways/jobs.json: byways with a `job` {board, ways: [way, …], shift?}). A job is a byway
+## like any other (nodes, objectives, a page in the journal), only that a board gives it (marks/board.gd), that it is there again the
+## next morning with the next of its ways, and that it pays by the day: FIRST for a way she has never done, AGAIN after that, whatever
+## she kept on top (the variable `extra`), and never more than DAY_MAX from day work in one game day. A board has room for ROOM slips:
+## of more jobs than that one stays away by turns. The variants of the ring courses (systems/trials/rings.gd) are paid out of the
+## same purse.
 ##   jobs.day() · jobs.way(id) · jobs.open(id) · jobs.on_board(board) → [id] · jobs.wins(key) · jobs.pay(key, extra) → stardust
 ## Saved in state.byways.jobs: {day, dust, n: {"job:way": times}, won: {job: times she came first}}; made when the first one is paid.
 
@@ -12,6 +13,7 @@ const FIRST := 40
 const AGAIN := 10
 const DAY_MAX := 60
 const DAWN := 5.0              # the hour at which a new day's papers are up
+const ROOM := 2                # slips on a board
 
 var B
 
@@ -36,22 +38,24 @@ func day() -> int:
 	return roundi((B.clock() / 60.0 - fposmod(B.hour() - DAWN, 24.0)) / 24.0)
 
 
-## The way this job has today.
+## The way this job has today: the next one each morning, and in the long run each of them on each of the board's turns.
 func way(id: String) -> String:
 	var ways: Array = B.quests[id].job.ways
-	return str(ways[posmod(day() + int(B.quests[id].job.get("shift", 0)), ways.size())])
+	return str(ways[posmod(day() + floori(day() / 3.0) + int(B.quests[id].job.get("shift", 0)), ways.size())])
 
 
-## May she take it now? Once a day, and only what its `when` allows.
+## May she take it now? Once a day, when it is one of today's.
 func open(id: String) -> bool:
 	var r: Dictionary = B.rec(id)
-	if str(r.get("s", "")) in ["active", "aside"] or int(r.get("day", -1000)) == day():
-		return false
-	return Cond.test(B.quests[id].get("offer", {}).get("when", {}))
+	return not str(r.get("s", "")) in ["active", "aside"] and int(r.get("day", -1000)) != day() and on_board(str(B.quests[id].job.board)).has(id)
 
 
+## Today's jobs of a board, whether they are still to be had or not: those the story allows, by turns when they are too many.
 func on_board(board: String) -> Array:
-	return B.order.filter(func(id): return B.quests[id].has("job") and str(B.quests[id].job.board) == board)
+	var all: Array = B.order.filter(func(id):
+		var q: Dictionary = B.quests[id]
+		return q.has("job") and str(q.job.board) == board and Cond.test(q.get("offer", {}).get("when", {})))
+	return all if all.size() <= ROOM else range(ROOM).map(func(i): return all[posmod(day() + i, all.size())])
 
 
 func wins(key: String) -> int:

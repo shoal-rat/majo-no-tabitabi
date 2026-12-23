@@ -20,6 +20,7 @@
 	"borrowed_sun": {"fn": "sun_mirror", "turn": 0.7},
 	"job_trays": {"fn": "bread_crate", "up": 0.5},
 	"job_roofs": {"fn": "mailbag"},
+	"job_stones": {"fn": "stone_tray", "up": 0.35},
 	"job_geckos": {"fn": "day_board", "turn": 0.4},
 	"job_lunch": {"fn": "food_cap", "up": 0.4}
 }

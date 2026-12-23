@@ -205,7 +205,7 @@
 							[{ "p": [2230.2, 28.5] }, 1.571, 1.2],
 							[{ "p": [2239.8, 27.0] }, -1.571, 1.4],
 							[{ "p": [2235.0, 23.0] }, 0.0, 1.1],
-							[{ "p": [2238.7, 45.0] }, 1.571, 1.3],
+							[{ "p": [2238.7, 45.3] }, 1.571, 0.92],
 							[{ "p": [2244.0, 40.5] }, 0.0, 1.0],
 							[{ "p": [2229.2, 46.5] }, -1.571, 1.5],
 							[{ "p": [2222.0, 38.6] }, 0.0, 1.2],
@@ -228,7 +228,7 @@
 							[{ "p": [2230.2, 28.5] }, 1.571, 1.2],
 							[{ "p": [2239.8, 27.0] }, -1.571, 1.4],
 							[{ "p": [2235.0, 23.0] }, 0.0, 1.1],
-							[{ "p": [2238.7, 45.0] }, 1.571, 1.3],
+							[{ "p": [2238.7, 45.3] }, 1.571, 0.92],
 							[{ "p": [2244.0, 40.5] }, 0.0, 1.0],
 							[{ "p": [2229.2, 46.5] }, -1.571, 1.5],
 							[{ "p": [2222.0, 38.6] }, 0.0, 1.2],
@@ -252,7 +252,7 @@
 							[{ "p": [2230.2, 28.5] }, 1.571, 1.2],
 							[{ "p": [2239.8, 27.0] }, -1.571, 1.4],
 							[{ "p": [2235.0, 23.0] }, 0.0, 1.1],
-							[{ "p": [2238.7, 45.0] }, 1.571, 1.3],
+							[{ "p": [2238.7, 45.3] }, 1.571, 0.92],
 							[{ "p": [2244.0, 40.5] }, 0.0, 1.0],
 							[{ "p": [2229.2, 46.5] }, -1.571, 1.5],
 							[{ "p": [2222.0, 38.6] }, 0.0, 1.2],
@@ -416,6 +416,99 @@
 							{ "fn": "food_root", "say": "byways.job_lunch.step.root", "lo": 0.76, "hi": 0.95, "secs": 5.0 },
 							{ "fn": "food_onion", "say": "byways.job_lunch.step.low", "lo": 0.0, "hi": 0.2, "secs": 4.0 }
 						]
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			}
+		},
+		"ends": { "done": { "effects": [] } }
+	},
+	{
+		"id": "job_stones",
+		"giver": "board_inn",
+		"job": { "board": "board_inn", "ways": ["amber", "bolt", "crystal"], "shift": 2 },
+		"offer": { "when": { "passed": "mages.c_e2_stones" }, "start": "amber", "starts": { "amber": "amber", "bolt": "bolt", "crystal": "crystal" } },
+		"nodes": {
+			"amber": {
+				"music": "town",
+				"all": [
+					{
+						"k": "stones",
+						"at": { "p": [-2148.35, -531.9] },
+						"order": ["fire", "earth", "water", "wind"],
+						"glass": 1,
+						"tint": "#e0932e",
+						"done": "byways.job_stones.cracked.first"
+					}
+				],
+				"next": [{ "to": "opal" }]
+			},
+			"opal": {
+				"music": "town",
+				"all": [
+					{
+						"k": "stones",
+						"at": { "p": [-2148.35, -531.9] },
+						"order": ["water", "earth", "fire", "water", "fire"],
+						"glass": 3,
+						"tint": "#bfe3dc",
+						"done": "byways.job_stones.cracked.second"
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			},
+			"bolt": {
+				"music": "town",
+				"all": [
+					{
+						"k": "stones",
+						"at": { "p": [-2148.35, -531.9] },
+						"order": ["earth", "thunder", "water", "wind"],
+						"glass": 4,
+						"tint": "#7f86a8",
+						"done": "byways.job_stones.cracked.first"
+					}
+				],
+				"next": [{ "to": "agate" }]
+			},
+			"agate": {
+				"music": "town",
+				"all": [
+					{
+						"k": "stones",
+						"at": { "p": [-2148.35, -531.9] },
+						"order": ["fire", "water", "earth", "ice", "wind"],
+						"glass": 0,
+						"tint": "#c2543c",
+						"done": "byways.job_stones.cracked.second"
+					}
+				],
+				"next": [{ "to": "end:done" }]
+			},
+			"crystal": {
+				"music": "town",
+				"all": [
+					{
+						"k": "stones",
+						"at": { "p": [-2148.35, -531.9] },
+						"order": ["water", "ice", "earth", "wind"],
+						"glass": 2,
+						"tint": "#cfe4f2",
+						"done": "byways.job_stones.cracked.first"
+					}
+				],
+				"next": [{ "to": "diamond" }]
+			},
+			"diamond": {
+				"music": "town",
+				"all": [
+					{
+						"k": "stones",
+						"at": { "p": [-2148.35, -531.9] },
+						"order": ["earth", "fire", "earth", "fire", "water", "ice"],
+						"glass": 3,
+						"tint": "#eef4ff",
+						"done": "byways.job_stones.cracked.second"
 					}
 				],
 				"next": [{ "to": "end:done" }]

@@ -188,7 +188,7 @@ func take(id: String) -> void:
 
 ## Day work: on the day when the board has the paper that is wanted (plan.today) she reads it and tears that one off.
 func _from_board(id: String) -> void:
-	for k in 6:
+	for k in 9:
 		if B.jobs.way(id) == str(plan.today) and B.jobs.open(id):
 			break
 		B.bstate().slept = float(B.bstate().slept) + B.DAY
@@ -1459,7 +1459,7 @@ func _k_follow(r, o, _how: String) -> void:
 		if not P.on_broom:
 			P.mount_broom()
 		var t0: float = R.game_time()
-		while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t0 < LIMIT:
+		while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t0 < LIMIT_HERD:
 			var sat: bool = o.st.get("sat", false)
 			var goal: Vector3 = o._n.global_position if sat else to
 			var high: float = W.height_at(P.pos.x, P.pos.z) + 7.0
@@ -1743,3 +1743,20 @@ func _k_geckos(r, o, how: String) -> void:
 		if o._g.has(gk) and gk.at.distance_to(P.pos) < 2.4:
 			await use("a gecko")
 			await R.f(10)
+
+
+## Give the stones their elements in the order the verse tells ("wrong": the last one first, six times, so that the paper helps).
+func _k_stones(r, o, how: String) -> void:
+	await go(o._p + Vector3(1.2, 0, 2.6), {"r": 0.8})
+	await still(6.0)                        # the verse wants to be read
+	for k in (6 if how == "wrong" else 0):
+		await cast(str(o._order[-1] if k % 2 else o._order[2]), o._p)
+		await R.until(func(): return int(o.st.get("miss", 0)) > k, 1.6)
+	for k in 24:
+		if o.over or o._i >= o._order.size():
+			break
+		var n: int = o._i
+		await cast(str(o._order[n]), o._p)
+		await R.until(func(): return o.over or o._i != n, 1.6)
+	await R.until(func(): return o.over or r.closed, 6.0)
+	look_free()

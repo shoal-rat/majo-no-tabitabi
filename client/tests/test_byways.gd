@@ -73,7 +73,7 @@ func _data() -> void:
 	t.eq(got.problems, [], "no quest is left out")
 	t.eq(got.order.size(), B.quests.size(), "the system knows them all")
 	t.eq(got.order.filter(func(id): return not got.quests[id].has("job")).size(), 19, "nineteen quests")
-	t.eq(got.order.filter(func(id): return got.quests[id].has("job")).size(), 4, "… and the work on two boards")
+	t.eq(got.order.filter(func(id): return got.quests[id].has("job")).size(), 5, "… and the work on two boards")
 	var miss := {}
 	var need := func(k: String):
 		if not g.has_text(k):
@@ -788,31 +788,40 @@ func _work() -> void:
 	await _fresh()
 	await H.set_hour(9.0)
 	var J = B.jobs
-	var all: Array = J.on_board("board_inn") + J.on_board("board_home")
-	t.eq(all.size(), 4, "four jobs on two boards")
-	t.ok(all.all(func(id): return J.open(id)), "each has its slip up in the morning")
 	var seen := {}
 	var paid := []
-	for n in 4:
-		var dust: int = sv.item_count("stardust")
-		for id in ["job_roofs", "job_lunch"]:
-			var way: String = J.way(id)
-			seen.get_or_add(id, {})[way] = true
-			t.ok(J.open(id) and B.accept(id, way), "day %d: %s, %s" % [n + 1, id, way])
-			t.ok(not J.open(id), "… the slip is hers while she is at it")
-			B.close(B.runs[id], str(B.quests[id].ends.keys()[0]))
-			t.ok(not J.open(id), "… and gone for the day when it is done")
-		paid.append(sv.item_count("stardust") - dust)
-		if n == 0:
-			dust = sv.item_count("stardust")
-			B.accept("job_geckos", J.way("job_geckos"))
-			B.close(B.runs.job_geckos, "done")
-			t.ok(sv.item_count("stardust") == dust and int(B.rec("job_geckos").vars.paid) == 0, "the purse is empty after sixty")
+	var won := 0
+	for n in 9:
+		var inn: Array = J.on_board("board_inn")
+		var up: Array = inn + J.on_board("board_home")
+		t.ok(up.size() == 4 and up.all(func(id): return J.open(id)), "day %d: two slips on each board (%s)" % [n + 1, up])
+		for id in up:
+			var ways: Array = seen.get_or_add(id, [])
+			ways.append(J.way(id))
+		if n < 4:
+			var dust: int = sv.item_count("stardust")
+			for id in ["job_geckos", "job_lunch"]:
+				t.ok(B.accept(id, J.way(id)), "%s, %s" % [id, J.way(id)])
+				t.ok(not J.open(id), "… the slip is hers while she is at it")
+				B.close(B.runs[id], str(B.quests[id].ends.keys()[0]))
+				t.ok(not J.open(id), "… and gone for the day when it is done")
+			paid.append(sv.item_count("stardust") - dust)
+			if n == 0:
+				dust = sv.item_count("stardust")
+				B.accept(inn[0], J.way(inn[0]))
+				B.close(B.runs[inn[0]], str(B.quests[inn[0]].ends.keys()[0]))
+				t.ok(sv.item_count("stardust") == dust and int(B.rec(inn[0]).vars.paid) == 0, "the purse is empty after sixty")
+		if J.open("job_roofs"):
+			B.accept("job_roofs", J.way("job_roofs"))
+			B.close(B.runs.job_roofs, "first")
+		won += int(int(B.rec("job_roofs").get("day", -1)) == J.day())
 		B._queue.clear()
 		await B.rest(24.0)
 	t.eq(paid, [60, 60, 60, 20], "forty for each new way, no more than sixty a day, ten for one she knows")
-	t.ok(seen.job_roofs.size() == 3 and seen.job_lunch.size() == 3, "three days, three ways")
-	t.eq(J.wins("job_roofs"), 4, "it knows how often she came first")
+	t.eq(J.wins("job_roofs"), won, "it knows how often she came first")
+	t.eq(seen.size(), 5, "five jobs on two boards")
+	for id in seen:
+		t.ok(seen[id].size() == (6 if id in ["job_trays", "job_roofs", "job_stones"] else 9) and B.quests[id].job.ways.all(func(w): return seen[id].has(w)), "%s: every way of it has its day (%s)" % [id, seen[id]])
 	t.eq([J.pay("a:b", 0, false, false), J.pay("a:b", 0, true), J.pay("a:b")], [10, 40, 10], "a race lost pays ten, and the forty still wait for the first one won")
 	# the papers on the board itself
 	var at: Vector3 = Places.at(B.marks.defs.board_home.at)
