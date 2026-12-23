@@ -192,8 +192,8 @@ vec3 mv_ambient(vec3 nw, float lit, float tint_k) {
 
 // ---- the lands (docs/systems/lands.md; data/map/lands.json, systems/world/lands.gd) ----
 // mv_land, one layer per question, blended over ~70 m between lands, colours stored as square roots:
-// 0 land, neighbour, share, swell (0 a hollow .. 1 a crown) · 1 ground, level of its second tone · 2 second tone, level of
-// its bare earth · 3 rock, stones · 4 blade tips, blade height / 2 · 5 density / 2, droop / 2, dry stalks, clover · 6 flower a,
+// 0 land, neighbour, share, blade height / 2 · 1 ground, level of its second tone · 2 second tone, level of its bare earth
+// · 3 rock, stones · 4 blade tips, swell (0 a hollow .. 1 a crown) · 5 density / 2, droop / 2, dry stalks, clover · 6 flower a,
 // level of its drifts · 7 flower b. A level is what the noise below has to reach.
 global uniform sampler2DArray mv_land : filter_linear, repeat_disable;
 

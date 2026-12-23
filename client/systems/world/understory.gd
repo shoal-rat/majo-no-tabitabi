@@ -21,6 +21,9 @@ const CUSHION := 10
 const IRIS := 11
 const TOADSTOOL := 12
 const IN_DRIFTS := [HERBS, SPIRES, HEATH, IRIS]
+const BINS := 8          # a side of a tile: one draw per kind and 32 m square, so little is drawn past the reach or the view ..
+const COMMON := 400      # .. where a tile has this many plants of the kind; the scarcer ones go in squares of 64 m
+const CLOSE := 12.0      # the full mesh once the camera is within this (m) of a square, the plain one from there on
 const LAYER := "Understory"
 var _surfaces := []
 var _material: ShaderMaterial
@@ -87,7 +90,7 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 	if data.is_empty() or woods.is_empty():
 		return []
 	var batches: Array[PackedFloat32Array] = []
-	for _t in TYPES * 16:
+	for _t in TYPES * BINS * BINS:
 		batches.append(PackedFloat32Array())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = k * 73547 + 721
@@ -177,12 +180,19 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 			size *= 0.81 + float((h * 131) & 1023) * 0.00053
 			var basis := Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, yaw)
 			var rot := basis.scaled(Vector3.ONE * size)
-			# Keep small patches in 64 m cells so a corner of the forest
-			# cannot submit an entire 256 m tile to the GPU.
-			var bin := kind + TYPES * ((u >> 5) + 4 * (v >> 5))
+			var bin := kind + TYPES * ((u >> 4) + BINS * (v >> 4))
 			batches[bin].append_array(PackedFloat32Array([
 				rot.x.x, rot.y.x, rot.z.x, at.x, rot.x.y, rot.y.y, rot.z.y, at.y,
 				rot.x.z, rot.y.z, rot.z.z, at.z]))
+	for kind in TYPES:
+		var floats := 0
+		for bin in range(kind, batches.size(), TYPES):
+			floats += batches[bin].size()
+		if floats < COMMON * 12:
+			for square in BINS * BINS:
+				if square & 1 or square & BINS:
+					batches[kind + TYPES * (square & ~(BINS + 1))].append_array(batches[kind + TYPES * square])
+					batches[kind + TYPES * square] = PackedFloat32Array()
 	return batches
 
 
@@ -211,6 +221,7 @@ func attach(tile: MeshInstance3D, groups: Array) -> void:
 		m.name = NAMES[k] + str(bin)
 		m.material_override = _material
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.extra_cull_margin = 0.4
-		m.visibility_range_end = (31.0 if _tier == 1 else 52.0 if _tier == 2 else 80.0) + mm.get_aabb().size.length() * 0.5
+		var box := mm.get_aabb()
+		m.custom_aabb = box.grow(CLOSE)   # (the engine takes the full mesh when the camera is inside this box)
+		m.visibility_range_end = (31.0 if _tier == 1 else 52.0 if _tier == 2 else 80.0) + box.size.length() * 0.5
 		layer.add_child(m)

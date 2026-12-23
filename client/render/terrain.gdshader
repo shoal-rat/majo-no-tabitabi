@@ -301,12 +301,12 @@ void fragment() {
 	float n3 = texture(ground_noise, xz / 9.1).r, n4 = texture(ground_noise, xz / 23.0 + 0.45).g;
 	rock = max(rock, shelf * (1.0 - smoothstep(0.55, 0.63, 0.7 * n3 + 0.3 * n4)));
 	vec2 lu = mv_land_uv(xz, g1, g2);
-	float swell = texture(mv_land, vec3(lu, 0.0)).a;
 	vec4 land_a = texture(mv_land, vec3(lu, 1.0)), land_b = texture(mv_land, vec3(lu, 2.0)), land_t = texture(mv_land, vec3(lu, 4.0));
+	float swell = land_t.a, home = 0.0;
 	vec4 sm = vec4(0.0);
 	if (mv_season.x + mv_season.y > 0.001) {
 		sm = mv_season_at(xz);
-		float home = sm.x * max(mv_season.x, mv_season.y);
+		home = sm.x * max(mv_season.x, mv_season.y);
 		land_a = mix(land_a, texture(mv_land, vec3(MV_HOME, 1.0)), home);
 		land_b = mix(land_b, texture(mv_land, vec3(MV_HOME, 2.0)), home);
 		land_t = mix(land_t, texture(mv_land, vec3(MV_HOME, 4.0)), home);
@@ -746,7 +746,10 @@ void fragment() {
 	v_lawn = grassy;
 	v_rock = vec2(rock * (1.0 - map_snow_k), mix(1.0, rock_ao, rock));
 	// (deep under tall grass, thin where a land's short tufts leave the ground in the light)
-	c *= mix(vec3(1.0), mix(mix(ROOT_SHADE, ROOT_SHADE_GREY, mv_sky.z), vec3(1.0), smoothstep(3.0, 32.0, dist)), grassy * mix(0.45, 1.0, smoothstep(0.24, 0.44, land_t.a)));
+	if (dist < 32.0) {
+		float stand = mix(textureLod(mv_land, vec3(lu, 0.0), 0.0).a, 0.5, home);
+		c *= mix(vec3(1.0), mix(mix(ROOT_SHADE, ROOT_SHADE_GREY, mv_sky.z), vec3(1.0), smoothstep(3.0, 32.0, dist)), grassy * mix(0.45, 1.0, smoothstep(0.24, 0.44, stand)));
+	}
 	// frost on the lawn near the eye lies in the blades' shade (the web's frosted carpet shows dark slate between white
 	// tips there, its blades' shadow map; the client's grass casts none, so a white ground glared between the blades)
 	c *= mix(vec3(1.0), FROST_SHADE, frost * grassy * (1.0 - smoothstep(3.0, 6.0, dist)));
@@ -757,11 +760,15 @@ void fragment() {
 	// through it in crests, and a flower drift lies on it as a patch of its colour (near by, as heads in the lawn).
 	if (grassy > 0.01) {
 		// (tussocks of 1-2 m: hollows and crowns between the blades, going on as dabs where the last ring of them ends)
-		vec4 tus = texture(look_noise, xz / 11.0 + 0.37);
-		vec3 tus_k = mix(vec3(1.0), mv_tussock(1.2 * (tus.g + tus.b) - 0.7), 0.7 * (1.0 - smoothstep(60.0, 260.0, dist)));
+		vec3 tus_k = vec3(1.0);
+		if (dist < 260.0) {
+			vec4 tus = texture(look_noise, xz / 11.0 + 0.37);
+			tus_k = mix(vec3(1.0), mv_tussock(1.2 * (tus.g + tus.b) - 0.7), 0.7 * (1.0 - smoothstep(60.0, 260.0, dist)));
+		}
 		vec3 field_c = mv_meadow_far(c, land_t.rgb, swell, lie, n4) * tus_k;
 		c = mix(c * mix(vec3(1.0), tus_k, grassy), field_c, grassy * (1.0 - wood) * smoothstep(8.0, 60.0, dist));
-		c *= 1.0 + 0.2 * grassy * mv_wind_wave(ground_noise, xz) * smoothstep(12.0, 50.0, dist) * (1.0 - smoothstep(500.0, 1100.0, dist));
+		if (dist > 12.0 && dist < 1100.0)
+			c *= 1.0 + 0.2 * grassy * mv_wind_wave(ground_noise, xz) * smoothstep(12.0, 50.0, dist) * (1.0 - smoothstep(500.0, 1100.0, dist));
 		vec4 fa = texture(mv_land, vec3(lu, 6.0));
 		vec2 drift = mv_drift(ground_noise, xz, fa.a, g1);
 		drift.x *= on_ground * smoothstep(2.6, 5.0, f.g) * smoothstep(6.0, 11.0, f.b) * (1.0 - 0.7 * wood) * grassy;

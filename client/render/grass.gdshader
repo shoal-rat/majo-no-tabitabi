@@ -361,15 +361,16 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 	// high, thick, limp and dry the grass stands; round a chapter's season it stays the home meadow
 	float g1 = textureLod(ground_noise, root / 270.0 + 0.31, 0.0).g;
 	vec2 lu = mv_land_uv(root, g1, n2);
-	float swell = textureLod(mv_land, vec3(lu, 0.0), 0.0).a;
 	vec4 land_a = textureLod(mv_land, vec3(lu, 1.0), 0.0), land_b = textureLod(mv_land, vec3(lu, 2.0), 0.0);
 	vec4 land_t = textureLod(mv_land, vec3(lu, 4.0), 0.0), land_k = textureLod(mv_land, vec3(lu, 5.0), 0.0);
+	float swell = land_t.a, stand = 2.0 * textureLod(mv_land, vec3(lu, 0.0), 0.0).a;
 	if (mv_season.x + mv_season.y > 0.001) {
 		float home = mv_season_at(root).x * max(mv_season.x, mv_season.y);
 		land_a = mix(land_a, textureLod(mv_land, vec3(MV_HOME, 1.0), 0.0), home);
 		land_b = mix(land_b, textureLod(mv_land, vec3(MV_HOME, 2.0), 0.0), home);
 		land_t = mix(land_t, textureLod(mv_land, vec3(MV_HOME, 4.0), 0.0), home);
 		land_k = mix(land_k, textureLod(mv_land, vec3(MV_HOME, 5.0), 0.0), home);
+		stand = mix(stand, 2.0 * textureLod(mv_land, vec3(MV_HOME, 0.0), 0.0).a, home);
 	}
 	amt *= 1.0 - mv_bald(land_b.a, n2, n3, n4);
 	if (!flowers) amt *= step(fract(keep_h * 23.7 + lean_h * 5.1), land_k.r * 1.8);
@@ -468,7 +469,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 			// meadow keeps its colour from the path and from the broom; the stems rise over the grass, as a meadow's do
 			float far_k = smoothstep(12.0, 24.0, d);
 			// (the stems reach as high as the land's grass, so the heads stand over the tips)
-			float stature = (mix(0.94, 1.18, fwet) + 0.1 * dusk - 0.035 * forest) * mix(0.5, 1.16, clamp(land_t.a * 1.7, 0.0, 1.0)) * (1.0 + 0.23 * verge);
+			float stature = (mix(0.94, 1.18, fwet) + 0.1 * dusk - 0.035 * forest) * mix(0.5, 1.16, clamp(stand * 0.85, 0.0, 1.0)) * (1.0 + 0.23 * verge);
 			float len = stature * (0.88 + 0.31 * var_h + 0.16 * tile) * grow;
 			float xz_k = grow * (0.96 + 0.32 * var_h);
 			vec2 lean = vec2(0.09, 0.02);
@@ -550,7 +551,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		// tussocks of longer leaves over lower turf, sedges near water, all to the land's own height
 		float tall = smoothstep(0.22, 0.78, n2 * 0.55 + n4 * 0.45);
 		float wet = 1.0 - smoothstep(18.0, 33.0, river);
-		float reach = mix(mix(0.52, 1.16, tall) * land_t.a * 2.0 + 0.18 * wet + 0.09 * land.y, mix(0.34, mix(0.98, 0.45, rice_leaf), ripe),
+		float reach = mix(mix(0.52, 1.16, tall) * stand + 0.18 * wet + 0.09 * land.y, mix(0.34, mix(0.98, 0.45, rice_leaf), ripe),
 			crop);
 		// trodden short at a path's edge, uncut and tall just beyond it
 		float lane = mix(mix(0.4, 1.0, smoothstep(path_w * 0.7, path_w + 0.8, path) * (1.0 - plaza_rim * 0.6)) * (1.0 - 0.12 * in_set)

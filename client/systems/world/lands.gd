@@ -12,7 +12,7 @@ const HALF := 2560.0
 
 static var table: Array = []            # the rows of lands.json, by land number
 static var texture: Texture2DArray      # what mv_land holds
-static var _own := PackedByteArray()    # layer 0: land, neighbour, share, swell
+static var _own := PackedByteArray()    # layer 0: land, neighbour, share, blade height
 static var _flower := PackedByteArray()   # layers 6 and 7: flower a and the level of its drifts, flower b
 static var _noise := PackedByteArray()
 static var _size := 0

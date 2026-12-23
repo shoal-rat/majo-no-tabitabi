@@ -13,6 +13,11 @@ const ROSE := Color("ff7c9f")
 const STRAW := Color("d9c58c")
 const SILVER := Color("f4ead4")
 const BLOOM := 7
+const FAR := 0.001      # the engine's measure of the plain level's error: so small that every square of plants the camera is
+						# not in is drawn plain (understory.gd CLOSE), with a third to half of the faces
+
+var _fine := PackedInt32Array()       # pairs in _tri: the faces from .. to which the plain level goes without
+var _plain := PackedInt32Array()      # faces it has instead
 
 
 func make(which: int) -> ArrayMesh:
@@ -30,7 +35,20 @@ func make(which: int) -> ArrayMesh:
 		10: cushion()
 		11: iris()
 		12: toadstool()
-	return build()
+	var far := PackedInt32Array()
+	var at := 0
+	for k in range(0, _fine.size(), 2):
+		far.append_array(_tri.slice(at, _fine[k]))
+		at = _fine[k + 1]
+	far.append_array(_tri.slice(at))
+	far.append_array(_plain)
+	return _surface({FAR: far})
+
+
+# The faces made since then are only seen from close by.
+func fine(since: int) -> void:
+	_fine.append(since)
+	_fine.append(_tri.size())
 
 
 # The k-th of evenly strewn numbers, x and y in 0..1.
@@ -101,24 +119,27 @@ func petal(p: Vector3, d: Vector3, width: float, tone: float, facing: Vector3, k
 	_tri.append_array(PackedInt32Array([i, i + 2, i + 1, i, i + 3, i + 2]))
 
 
-# A bell of the land's own colour: a round shoulder, a scalloped, flaring lip, dark inside.
+# A bell of the land's own colour: a round shoulder, a flaring lip, dark inside; from afar a plain cone.
 func bell(p: Vector3, axis: Vector3, w: float, tone: float) -> void:
 	var turn := axis_basis(axis)
 	var i := _p.size()
+	var since := _tri.size()
 	for ring in 4:       # neck, shoulder, lip, and the lip again as the rim of the mouth
-		var r: float = [0.34, 0.92, 1.2, 1.2][ring] * w
-		var y: float = [0.0, 0.8, 1.75, 1.75][ring] * w
-		for k in 6:
-			var d := turn * radial((k + 0.5 * mini(ring, 2)) * TAU / 6.0)
-			point(p + d * r + axis * (y + 0.16 * w * (k % 2) * (1.0 if ring > 1 else 0.0)), (d + axis * [-0.9, -0.2, 0.35, 0.35][ring]).normalized(),
+		var r: float = [0.34, 0.92, 1.24, 1.24][ring] * w
+		var y: float = [0.0, 0.8, 1.8, 1.8][ring] * w
+		for k in 5:
+			var d := turn * radial((k + 0.5 * mini(ring, 2)) * TAU / 5.0)
+			point(p + d * r + axis * y, (d + axis * [-0.9, -0.2, 0.35, 0.35][ring]).normalized(),
 				Color.WHITE.darkened(tone + [0.34, 0.12, 0.0, 0.3][ring]), BLOOM, 0.75)
 	point(p + axis * w * 0.9, axis, Color.WHITE.darkened(0.62), BLOOM, 0.75)
-	for k in 6:
-		var m := (k + 1) % 6
+	for k in 5:
+		var m := (k + 1) % 5
 		for ring in 2:
-			var a := i + ring * 6
-			_tri.append_array(PackedInt32Array([a + k, a + 6 + k, a + m, a + m, a + 6 + k, a + 6 + m]))
-		_tri.append_array(PackedInt32Array([i + 18 + k, i + 24, i + 18 + m]))
+			var a := i + ring * 5
+			_tri.append_array(PackedInt32Array([a + k, a + 5 + k, a + m, a + m, a + 5 + k, a + 5 + m]))
+		_tri.append_array(PackedInt32Array([i + 15 + k, i + 20, i + 15 + m]))
+		_plain.append_array(PackedInt32Array([i + k, i + 10 + (k + 4) % 5, i + m, i + m, i + 10 + (k + 4) % 5, i + 10 + k]))
+	fine(since)
 
 
 # A double bend keeps the blade's basal half in shadow and the tip light.
@@ -141,8 +162,11 @@ func stalk(p: Vector3, end: Vector3, width: float, tint: Color) -> void:
 
 func rosette(s: float, count: int) -> void:
 	for k in count:
+		var since := _tri.size()
 		var d := radial(k * 2.4)
 		blade(Vector3.ZERO, d, s * (0.35 + 0.12 * sin(k * 4.7)), s * (0.24 + 0.11 * cos(k * 2.3)), s * 0.06, SEDGE if k % 3 else TIP)
+		if k >= 5:
+			fine(since)
 
 
 func umbel() -> void:
@@ -154,7 +178,9 @@ func umbel() -> void:
 		var neck := base.lerp(p, 0.61) + U.cross(d) * 0.038
 		stalk(base, neck, 0.012, LEAF)
 		stalk(neck, p, 0.009, LEAF)
+		var since := _tri.size()
 		leaf(neck, d * 0.137 + U * 0.11, 0.054, SEDGE, U)
+		fine(since)
 		for k in 5:
 			var dir := radial(k * TAU / 5 + j)
 			var side := U.cross(dir) * 0.042
@@ -164,8 +190,12 @@ func umbel() -> void:
 			var fold := b - dir * 0.044 - U * 0.034
 			face(p, b - side, lip - side * 0.55, fold, hue.darkened(0.08))
 			face(p, fold, lip + side * 0.55, b + side, hue)
+			since = _tri.size()
 			face(fold, lip - side * 0.55, lip + U * 0.003, lip + side * 0.55, hue.lightened(0.17))
-		lathe(p, PackedVector2Array([Vector2(0.033, 0.0), Vector2(0.028, 0.028), Vector2(0.001, 0.038)]), GILT, 6)
+			fine(since)
+		since = _tri.size()
+		lathe(p, PackedVector2Array([Vector2(0.034, 0.012), Vector2(0.002, 0.038)]), GILT, 5)
+		fine(since)
 
 
 func fern() -> void:
@@ -187,33 +217,40 @@ func fern() -> void:
 					var tip: Vector3 = p + side * sign_x * w + d * 0.078 + U * w * 0.31
 					var ridge := (tip + old) * 0.5 + U * 0.031
 					face(old, mid, tip, ridge, c)
+					var since := _tri.size()
 					face(old, ridge, tip, p, c.lightened(0.13))
+					fine(since)
 			old = p
 
 
 func reeds() -> void:
-	for i in 19:
+	for i in 16:
 		var d := radial(i * 2.4)
+		var since := _tri.size()
 		blade(d * 0.082 - U * 0.07, d, 0.78 + 0.41 * sin(i * 2.83), 0.38 + 0.16 * cos(i * 4.83),
 			0.042, JADE if i % 2 else SEDGE)
+		if i > 8:
+			fine(since)
 	for i in 4:
 		var d := radial(i * 2.4)
 		var end := U * (1.08 + 0.19 * sin(i * 4.8)) + d * 0.28
+		var since := _tri.size()
 		stalk(d * 0.13 - U * 0.07, end + U * 0.21, 0.014, LEAF)
-		lathe(end, PackedVector2Array([Vector2(0.014, -0.02), Vector2(0.04, 0.02),
-			Vector2(0.038, 0.16), Vector2(0.011, 0.19)]), Color("b86132"), 8)
+		lathe(end, PackedVector2Array([Vector2(0.012, -0.03), Vector2(0.041, 0.03), Vector2(0.036, 0.16), Vector2(0.004, 0.19)]), Color("b86132"), 5)
+		if i > 1:
+			fine(since)
 
 
 func thrift() -> void:
-	rosette(0.68, 18)
+	rosette(0.68, 13)
 	for j in 8:
 		var d := radial(j * 2.4)
 		var p := d * (0.19 + 0.14 * cos(j * 2.8)) + U * (0.29 + 0.15 * cos(j * 1.9))
 		stalk(d * 0.063 - U * 0.04, p, 0.009, JADE)
 		var tint := ROSE if j % 3 else Color("ffd3ca")
-		lathe(p, PackedVector2Array([Vector2(0.008, -0.022), Vector2(0.069, 0.024),
-			Vector2(0.057, 0.057), Vector2(0.002, 0.072)]), tint, 6)
-		for k in 7:
+		lathe(p, PackedVector2Array([Vector2(0.008, -0.022), Vector2(0.069, 0.024), Vector2(0.002, 0.072)]), tint, 6)
+		var since := _tri.size()
+		for k in 6:
 			var dir := radial(k * 2.4 + j)
 			var b := p + dir * 0.065 + U * 0.047
 			var a := U.cross(dir) * 0.03
@@ -221,6 +258,7 @@ func thrift() -> void:
 			var ridge := b - dir * 0.019 + U * 0.007
 			face(p, b - a, lip, ridge, tint.lightened(0.24))
 			face(p, ridge, lip, b + a, tint.lightened(0.43))
+		fine(since)
 
 
 func shingle() -> void:
@@ -230,19 +268,25 @@ func shingle() -> void:
 		var p := d * sqrt(float(i)) * 0.241 - U * r * 0.21
 		var b := Basis(U, i * 1.81).scaled_local(Vector3(1.0, 0.71, 0.73))
 		var tint := Color("7e8183").lerp(Color("ebcd9f"), 0.5 + 0.5 * sin(3.8 * i))
-		lathe(p, PackedVector2Array([Vector2(r, -r * 0.6), Vector2(r, r * 0.37), Vector2(r * 0.76, r * 0.78),
-			Vector2(0.001, r)]), tint, 6, BRASS, b)
+		var since := _tri.size()
+		if i < 4:
+			lathe(p, PackedVector2Array([Vector2(r, -r * 0.6), Vector2(r, r * 0.37), Vector2(r * 0.76, r * 0.78),
+				Vector2(0.001, r)]), tint, 6, BRASS, b)
+		else:
+			lathe(p, PackedVector2Array([Vector2(r, -r * 0.4), Vector2(r * 0.86, r * 0.6), Vector2(0.001, r)]), tint, 5, BRASS, b)
+		if i > 5:
+			fine(since)
 
 
 func spikes() -> void:
-	rosette(1.0, 11)
+	rosette(1.0, 9)
 	for i in 3:
 		var d := radial(i * 2.4)
 		var peak := d * (0.20 + 0.12 * sin(i * 3.64)) + U * (0.92 + 0.22 * cos(i * 4.3))
 		stalk(-U * 0.08, peak, 0.012, LEAF)
-		for j in 9:       # bells hang below, buds stand at the top
+		for j in 8:       # bells hang below, buds stand at the top
 			var axis := (radial(2.4 * j + i) - U * (0.7 - 0.16 * j)).normalized()
-			bell(peak * (0.52 + j * 0.056), axis, 0.052 - j * 0.0036, 0.05 * (j % 3))
+			bell(peak * (0.52 + j * 0.063), axis, 0.053 - j * 0.0041, 0.05 * (j % 3))
 
 
 # A low mound of heather: a hundred florets on green shoots, leaning out and up.
@@ -253,7 +297,10 @@ func heath() -> void:
 		var n := outward(i, 0.02, 0.99)
 		var foot := n * size * 0.86 - U * 0.05
 		var d := (n + U * 0.9 + radial(i * 1.7) * 0.25).normalized() * (0.13 + 0.035 * sin(i * 4.1))
+		var since := _tri.size()
 		scale(foot, d, 0.021, n, Color("6f8240"), Color.WHITE.darkened(0.14 + 0.14 * sin(i * 3.3)), BLOOM)
+		if i > 47:
+			fine(since)
 
 
 # A round, dense bush of two heads: dark hollows, short green shoots, its sunny side strewn with small yellow flowers.
@@ -265,7 +312,10 @@ func gorse() -> void:
 		for i in (58 if h == 0 else 28):
 			var n := outward(i + 7 * h, -0.2, 0.99)
 			var d := (n * 0.8 + U * 0.7 + radial(i * 1.9) * 0.45).normalized() * (0.15 + 0.03 * sin(i * 3.1))
+			var since := _tri.size()
 			scale(at + n * size * 0.86, d, 0.030, n, Color("3a6430"), Color("6a9c40").lerp(Color("a4c658"), 0.5 + 0.5 * sin(i * 2.3)))
+			if i % 2:
+				fine(since)
 		for i in (40 if h == 0 else 16):
 			var n := outward(i + 31 * h, 0.12, 0.99)
 			var turn := axis_basis(n) * radial(i * 1.7)
@@ -275,7 +325,10 @@ func gorse() -> void:
 # Silver grass: a fountain of thin leaves under tall stalks, every head a brush of hanging strands swept one way.
 func plume() -> void:
 	for i in 10:
+		var since := _tri.size()
 		blade(-U * 0.05, radial(i * 2.4), 0.74 + 0.16 * sin(i * 3.7), 0.52 + 0.13 * cos(i * 2.9), 0.015, SEDGE.lerp(STRAW, 0.45 + 0.4 * sin(i * 1.9)))
+		if i > 4:
+			fine(since)
 	for i in 5:
 		var d := radial(i * 2.4 + 0.6)
 		var neck := d * 0.17 + R * 0.10 + U * (1.02 + 0.17 * sin(i * 4.4))
@@ -288,20 +341,29 @@ func plume() -> void:
 			for k in 4:
 				var q := k / 3.0
 				path.append(foot + out * (0.05 * q + 0.19 * q * q) + U * ((0.15 + 0.10 * t) * q - (0.17 + 0.03 * (j % 3)) * q * q))
+			var since := _tri.size()
 			strand(path, 0.008, STRAW.darkened(0.08), STRAW.lerp(SILVER, 0.4 + 0.6 * t), (U + out * 0.4 + radial(j * 1.3) * 0.3).normalized())
+			if j % 2:
+				fine(since)
 
 
 # Cotton grass: white tufts nodding on thin stalks.
 func cotton() -> void:
-	for i in 8:
+	for i in 6:
+		var since := _tri.size()
 		blade(-U * 0.05, radial(i * 2.4), 0.40 + 0.09 * sin(i * 3.1), 0.19, 0.012, SEDGE if i % 3 else STRAW)
-	for i in 9:
+		if i > 2:
+			fine(since)
+	for i in 8:
 		var d := radial(i * 2.4 + 0.9)
-		var end := d * (0.10 + 0.17 * sqrt(i / 9.0)) + U * (0.60 + 0.12 * sin(i * 2.6))
+		var end := d * (0.10 + 0.17 * sqrt(i / 8.0)) + U * (0.60 + 0.12 * sin(i * 2.6))
 		stalk(d * 0.03 - U * 0.05, end, 0.006, SEDGE)
 		for k in 6:
 			var f := radial(k * TAU / 6.0 + i)
+			var since := _tri.size()
 			petal(end + U * 0.018, (f * 0.036 + d * 0.026 - U * (0.074 + 0.018 * (k % 2))), 0.024, 0.0 if k % 2 else 0.07, f, BASE)
+			if k % 2:
+				fine(since)
 
 
 # An alpine cushion: tight green domes of tiny leaves, starred with flowers.
@@ -313,7 +375,9 @@ func cushion() -> void:
 		mound(at, r * 0.95, r * 0.70, Color("4d6b34"), Color("88a850"), 7 if h == 0 else 6)
 		for i in (34 if h == 0 else 13):
 			var n := outward(i + 5 * h, 0.05, 0.99)
+			var since := _tri.size()
 			scale(at + n * size * 0.9, (n + U * 0.5 + radial(i * 1.9) * 0.6).normalized() * 0.055, 0.017, n, Color("5b7c38"), Color("9dbd5c").darkened(0.12 * (i % 3)))
+			fine(since)
 		for i in (22 if h == 0 else 8):
 			var n := outward(i + 17 * h, 0.25, 0.99)
 			var turn := axis_basis(n) * radial(i * 1.7)
@@ -326,7 +390,10 @@ func cushion() -> void:
 func iris() -> void:
 	for i in 10:
 		var d := radial(i * 2.4)
+		var since := _tri.size()
 		blade(d * 0.05 - U * 0.06, d, 0.68 + 0.16 * sin(i * 3.4), 0.17 + 0.08 * cos(i * 2.2), 0.026, Color("5c9a62") if i % 3 else SEDGE)
+		if i > 5:
+			fine(since)
 	for i in 3:
 		var d := radial(i * 2.1 + 0.5)
 		var end := d * 0.15 + U * (0.86 + 0.11 * sin(i * 2.7))
@@ -349,6 +416,7 @@ func toadstool() -> void:
 		var top := p + U * 0.165 * s
 		lathe(top, PackedVector2Array([Vector2(0.022, -0.014) * s, Vector2(0.104, -0.006) * s, Vector2(0.088, 0.044) * s, Vector2(0.046, 0.071) * s, Vector2(0.002, 0.078) * s]),
 			Color("d8381f"), 8, BASE, tilt)
+		var since := _tri.size()
 		for k in 7:
 			var up := 0.35 + 0.6 * fposmod(k * 0.618, 1.0)
 			var d := radial(k * 2.4 + i) * sqrt(1.0 - up * up) + U * up
@@ -357,3 +425,4 @@ func toadstool() -> void:
 			var fore := side.cross((tilt * d).normalized())
 			var out := (tilt * d).normalized() * 0.007
 			face(c - side - fore + out, c + side - fore + out, c + side + fore + out, c - side + fore + out, Color("fffaf0"))
+		fine(since)

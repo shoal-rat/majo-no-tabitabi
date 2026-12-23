@@ -3,9 +3,9 @@
 //   node tools/map/gen-lands.mjs [--preview=<file.png>]
 // Reads data/map/lands.json (palettes, character, places), the baked heights and data/map/patch.bin; writes
 // data/map/lands.bin: zlib of LAYERS layers of size x size x RGBA8, row = z, colours as the square root of linear:
-//   0  land, neighbour, the land's share (0.5 on the border .. 1), swell (0 a hollow .. 1 a crown)
+//   0  land, neighbour, the land's share (0.5 on the border .. 1), blade height / 2
 //   1  ground colour, level of the second tone        2  second tone, level of its bare earth
-//   3  rock colour, stones                            4  blade tip colour, blade height / 2
+//   3  rock colour, stones                            4  blade tip colour, swell (0 a hollow .. 1 a crown)
 //   5  density / 2, droop / 2, dry stalks, clover     6  flower a, level of its drifts                7  flower b, -
 // A level is what the shaders' noise has to reach for the share the table asks for (render/look.gdshaderinc mv_meadow,
 // mv_drift; the noise is the bake's), so 0.3 in the table is 30 % of the ground.
@@ -102,8 +102,10 @@ export function lands() {
 		let swell = clamp(0.5 - 0.16 * ring(16) - 0.05 * ring(52), 0, 1);
 		for (const [cx, cz, r, v] of T.shade) swell = lerp(v, swell, ss(r * 0.75, r * 1.2, Math.hypot(x0 - cx, z0 - cz)));
 		const o = (j * M + i) * 4;
-		out[o] = a; out[o + 1] = b; out[o + 2] = Math.round(255 * (0.5 + 0.5 * ss(0, T.blend, d[b] - d[a]))); out[o + 3] = Math.round(255 * swell);
+		out[o] = a; out[o + 1] = b; out[o + 2] = Math.round(255 * (0.5 + 0.5 * ss(0, T.blend, d[b] - d[a])));
 		for (let c = 0; c < 28; c++) out[((c >> 2) + 1) * M * M * 4 + o + (c & 3)] = Math.round(255 * clamp(acc[c] / sum, 0, 1));
+		out[o + 3] = out[4 * M * M * 4 + o + 3];      // the blades' height changes places with the swell: the ground reads the swell everywhere
+		out[4 * M * M * 4 + o + 3] = Math.round(255 * swell);
 	}
 	const file = zlib.deflateSync(out, { level: 9 });
 	fs.writeFileSync(path.join(ROOT, 'data/map/lands.bin'), file);
@@ -121,7 +123,7 @@ function preview(file, { T, H, out }) {
 		const x = -HALF + (c + 0.5) * 2 * HALF / W, z = Z0 + (r + 0.5) * (Z1 - Z0) / ht, y = h(x, z), o = r * (W * 3 + 1) + 1 + c * 3;
 		let rgb = [0.05, 0.16, 0.36];
 		if (y > 0.2) {
-			const sw = tap(0, x, z)[3], a = tap(1, x, z), b = tap(2, x, z), k = tap(3, x, z), gx = h(x + 4, z) - h(x - 4, z), gz = h(x, z + 4) - h(x, z - 4), ny = 8 / Math.hypot(gx, 8, gz);
+			const sw = tap(4, x, z)[3], a = tap(1, x, z), b = tap(2, x, z), k = tap(3, x, z), gx = h(x + 4, z) - h(x - 4, z), gz = h(x, z + 4) - h(x, z - 4), ny = 8 / Math.hypot(gx, 8, gz);
 			const m = ss(a[3] - 0.05, a[3] + 0.09, 0.36 * slow(x, z) + 0.4 * noise(...laid(x, z, 620, 155, 0.13), 0) + 0.24 * sw), steep = ss(0.86, 0.72, ny);
 			const lit = (0.45 + 0.75 * clamp((-gx * 0.5 - gz * 0.3 + 8 * 0.75) / Math.hypot(gx, 8, gz), 0, 1)) * lerp(0.78, 1.12, sw);
 			rgb = [0, 1, 2].map((q) => lerp(lerp(a[q], b[q], m), k[q], steep) ** 2 * lit);
