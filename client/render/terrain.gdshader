@@ -678,7 +678,9 @@ void fragment() {
 		// (warm and cool zones, and every tier a cast of its own: a rusty one here and there)
 		rc *= mix(vec3(1.05, 1.0, 0.9), vec3(0.95, 1.0, 1.06), smoothstep(0.36, 0.64, 0.6 * zA.b + 0.4 * th));
 		rc *= mix(vec3(1.0), vec3(1.06, 0.93, 0.76), 0.75 * step(0.72, fract(th * 5.3)) * steep);
-		rc *= tint * (1.0 + 0.3 * fr.tone) * (1.0 + 0.1 * led) * (1.0 - 0.18 * foot);
+		rc *= tint;
+		float plain = mv_lum(rc);
+		rc *= (1.0 + 0.3 * fr.tone) * (1.0 + 0.1 * led) * (1.0 - 0.18 * foot);
 		// (a tier is paler at its head than at its foot, a face paler here and deeper there; near by its edge is worn and the
 		// joints are thinner)
 		float near = 1.0 - smoothstep(0.03, 0.09, aa);
@@ -705,7 +707,10 @@ void fragment() {
 			rn = normalize(vec3(wn.x + fr.tilt.x * 0.55, wn.y, wn.z + fr.tilt.y * 0.9));
 		} else {
 			float az = atan(wn.z, wn.x);
-			az = mix(az, (floor(az / 0.698 + fr.face) + 0.5 - fr.face) * 0.698, 0.6 * steep) + 0.85 * fr.tilt.x * (1.0 - 0.6 * talus);
+			// (a wall turns in steps of 40 deg, every block on its own side of them, from afar every buttress)
+			vec2 snap = vec2(fr.face, fr.part);
+			snap = (floor(az / 0.698 + snap) + 0.5 - snap) * 0.698;
+			az = mix(az, mix(snap.x, snap.y, fr.far), 0.6 * steep) + 0.85 * fr.tilt.x * (1.0 - 0.6 * talus);
 			float ny = clamp(wn.y + 2.0 * fr.tilt.y * (1.0 - 0.6 * talus) + 0.6 * led - 0.1 * foot, -0.6, 0.93);
 			rn = vec3(cos(az), 0.0, sin(az)) * sqrt(1.0 - ny * ny) + vec3(0.0, ny, 0.0);
 		}
@@ -714,12 +719,15 @@ void fragment() {
 		float relief = dot(rn - wn, mv_fog.xyz);
 		vec3 lee = mix(vec3(0.92, 0.95, 1.0), vec3(0.61, 0.69, 0.9), smoothstep(-0.05, 0.3, dot(rn, mv_fog.xyz)));
 		rc *= mix(lee, vec3(1.18, 1.08, 0.95), smoothstep(-0.42, 0.34, relief));
+		rc *= max(1.0, 0.44 * plain / max(mv_lum(rc), 1e-3));   // (where foot, stain and lee meet it stays stone, no black hole)
 		// grass and moss on the ledges and on what lies flat, little above the tree line
 		float high = smoothstep(175.0, 235.0, v_wp.y + (zA.r - 0.5) * 50.0);
 		float green = max(led * smoothstep(0.4, 0.56, zA.b + 0.12 * sty.w), smoothstep(0.55, 0.7, lay.y + 0.35 * fr.tilt.y + 0.45 * (zA.g - 0.42) + 0.4 * (zA.a - 0.67) + 0.5 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));
+		// (here and there a garden hangs a metre or two down from a hard bed's lip)
+		green = max(green, 0.66 * step(0.62, bh) * runs * smoothstep(0.52, 0.6, zA.b + 0.12 * sty.w + 0.2 * (th - 0.5)) * smoothstep(0.42, 0.5, along) * smoothstep(0.62, 1.0 - lip, fs));
 		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus) * smoothstep(0.5, 0.66, land_b.a);   // (none on ash)
 		green = smoothstep(0.42, 0.58, green + 0.9 * stroke_k);
-		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * lay.y) * (0.8 + 0.4 * zB.r + 0.6 * stroke_k), green * (0.62 + 0.26 * smoothstep(0.44, 0.56, zf)));
+		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * lay.y) * (0.8 + 0.4 * zB.r + 1.4 * stroke_k), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
 		// the sea: dark wet rock up to an uneven tide line, weed below the water line
 		float wetb = (1.0 - smoothstep(-0.2, 0.2, h - 1.3 - 2.6 * zB.b - 0.9 * stroke_k)) * smoothstep(-1.4, -0.3, h) * smoothstep(20.0, 45.0, f.b);
 		rc *= mix(vec3(1.0), vec3(0.42, 0.47, 0.5), wetb);

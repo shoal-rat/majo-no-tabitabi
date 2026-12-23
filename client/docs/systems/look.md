@@ -623,20 +623,23 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   line) or an inner corner (shade). `rock_tiles.png` holds the blocks and, in its second layer, what has broken off them: turn,
   tip, tone, distance to the nearest open joint, all with mip-maps, so a far block fades and never glitters. Chips of
   5 × 15 m come in within ~150 m, a finer break of 2 × 3 m within ~70 m; from afar the wall's buttresses (54 × 110 m) take
-  over and run through all its tiers.
+  over and run through all its tiers. A wall turns in steps of 40°, near by every block on its own side of them, from afar
+  every buttress, so a mountain a kilometre off shows a few big planes instead of a mosaic.
 - **One brush at every distance.** Every face carries a slow wash of its own and strokes laid the way it leans, many on one
   face, hardly any on the next, more along its edges. As on the fields the distance picks among the octaves of one noise, so
   from 50 m to a kilometre off a stroke is about as big on the canvas; nearer by it keeps its size, about a metre. The same
   strokes tear the lip of a ledge, the rim of the moss, the turf's edge and the tide line, so none of them is airbrushed.
   Near by the open joints thin out, because a net of cracks reads as plaster.
 - **Light and shade as a painter lays them.** Whatever the hour, a plane turned to the sun's side of its wall is pale and
-  warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade. A plane the
+  warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade; where shade, foot
+  and stain meet the stone keeps two fifths of its value, so no wall has black holes. A plane the
   sun grazes stands in half light instead of flickering between the two, and shaded rock takes a clear, cool sky light.
 - **Colour** is the land's own stone (`mv_land` layer 3), or the landform's `map_tint`; warm and cool zones of 45 m, a
   rusty cast on some tiers. The region's style (`data/map/landforms.json` `tint[].style`, `map_tint_style`): x dark stains
   below the hard beds where water seeps out, y a bed of dark flint at a chalk tier's head, z how deep the joints are, w how
   green the ledges.
-- **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, loose stones where the rock lies no steeper
+- **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, here and there a garden hanging a metre
+  or two down from a hard bed's lip, loose stones where the rock lies no steeper
   than they do (about 40°), a dark wet foot with weed at the sea, wet rock where a fall runs, the Frostwatch's snow. On a beach
   and on a brook's bank only a real step (from about 45°) is rock: sand and gravel run up to its foot.
 - **Shapes.** The landforms are hewn too (`_hewn` in `systems/world/landforms.gd`: every face flat, its edges split), with

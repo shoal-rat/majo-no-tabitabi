@@ -31,6 +31,8 @@ struct MvRock {
 	float joint;    // 0..1 open joints
 	float face;     // one number per block, 0..1
 	float rim;      // 1 at the edge of a face, 0 on its middle
+	float part;     // one number per buttress, and how far the wall is read by them (0 near by .. 1)
+	float far;
 };
 
 // Blocks of 15 x 44 m. Within ~150 m the chips broken off them (5 x 15 m) lie over them, within ~70 m a finer break
@@ -48,6 +50,8 @@ MvRock mv_rock(vec2 q, vec2 whole, float aa, float big) {
 	r.joint = rock_joint(a.a, size.x, 0.07, aa) * 0.75;
 	r.face = a.r;
 	r.rim = 1.0 - smoothstep(0.0, 0.8, a.a);
+	r.part = 0.0;
+	r.far = 0.0;
 	float kc = 1.0 - smoothstep(0.04, 0.1, s);
 	if (kc > 0.0) {
 		vec4 c = rock_cut(1.0, q, aa, size, 0.2, 0.0);
@@ -66,6 +70,8 @@ MvRock mv_rock(vec2 q, vec2 whole, float aa, float big) {
 		vec4 b = rock_cut(0.0, whole, aa, vec2(54.0, 110.0) * big, -0.12, 0.71);
 		r.tilt += (b.rg - FACET_REST.xy) * FACET_TILT * kb;
 		r.tone += 2.0 * (b.b - FACET_REST.z) * 0.7 * kb;
+		r.part = b.r;
+		r.far = kb;
 	}
 	return r;
 }
