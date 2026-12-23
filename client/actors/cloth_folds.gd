@@ -56,7 +56,7 @@ static func hangs(piece: String) -> bool:
 static func finer(piece: String, a: Array) -> Array:
 	var part := piece.get_slice("_", 1)
 	var band := part == "edge"
-	if piece == "saya_sash" or (not part in CLOTH and not band):
+	if piece == "saya_sash" or (not part in CLOTH and not band and piece != "saya_collar"):
 		return a
 	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var sheets := []
@@ -64,6 +64,8 @@ static func finer(piece: String, a: Array) -> Array:
 	for panel: Array in Islands.panels(a):
 		var span := _span(p, panel)
 		var by := FINER_SLEEVE if span.x > 0.4 else Vector2i(FINER.get(part, Vector2i.ONE))
+		if piece == "saya_collar":
+			by = Vector2i(3, 2)
 		if band:            # only the band along a skirt's hem goes with its finer cloth
 			by = Vector2i(1, 2) if panel.size() == 98 and span.y < 0.5 else Vector2i.ONE
 		var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], panel) if by != Vector2i.ONE and not piece in ["father_coat", "father_skirt"] else []

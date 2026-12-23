@@ -166,10 +166,18 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 				p.z += 0.102 * (p.z + 0.006) * belt
 				# The inner tail drapes over the gathered skirt.
 				p.z += 0.006 * (1.0 - smoothstep(0.90, 0.99, p.y))
+			elif x < 0.12 and p.y > 1.08 and p.z > 0.0:
+				p.z -= _lapel(p.y)
+		&"saya_collar":
+			if p.z > 0.0 and x < 0.12:
+				# ... and broad enough to reach the jacket's front edge.
+				var wide := maxf(x - minf(0.010 + 0.35 * (p.y - 1.088), 0.058), 0.0) * 1.55
+				p.x += signf(p.x) * wide * 0.355 * smoothstep(1.09, 1.13, p.y) * smoothstep(1.240, 1.195, p.y)
+				p.z -= _lapel(p.y) + 0.35 * maxf(wide - 0.020, 0.0) * smoothstep(1.240, 1.195, p.y)
 		&"saya_blouse", &"fran_blouse", &"exam_blouse":
 			# Flat under the jacket's fronts, and Saya's tucked into her skirt.
 			if p.z > 0.0:
-				p.z -= 0.013 * smoothstep(0.044, 0.074, x) * smoothstep(1.03, 1.08, p.y) * smoothstep(1.25, 1.21, p.y)
+				p.z -= (0.013 if piece == &"saya_blouse" else 0.007) * smoothstep(0.044, 0.074, x) * smoothstep(1.03, 1.08, p.y) * smoothstep(1.25, 1.21, p.y)
 			if piece == &"saya_blouse":
 				var tuck := smoothstep(1.000, 0.935, p.y)
 				p.x *= 1.0 - 0.13 * tuck
@@ -262,6 +270,11 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			if p.y > 1.02 and p.y < 1.06 and absf(p.z) < 0.1 and x > 0.067:
 				p.x *= 1.06
 	return p
+
+
+## How far Saya's lapels go back at a height, to lie on her blouse and jacket instead of standing out before them.
+static func _lapel(y: float) -> float:
+	return 0.016 * smoothstep(1.297, 1.262, y) + 0.006 * exp(-pow((y - 1.225) / 0.025, 2.0))
 
 
 static func _normals(a: Array, original: PackedVector3Array, closed := false) -> void:
