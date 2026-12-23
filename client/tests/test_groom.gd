@@ -5,7 +5,8 @@ const Groom := preload("res://actors/groom.gd")
 const FOLDER := "res://assets/web/models/journey/"
 ## the share of each iris that locks may cover: her right eye, her left eye
 const FREE := {"char_fran": [0.05, -1.0], "char_exam_witch": [0.05, 0.75]}
-const TRIANGLES := {"akari_hair": 22000, "fran_hair": 17500}
+## (the men had 4,800 before: 8,978 make the whole man 15 % dearer)
+const TRIANGLES := {"akari_hair": 22000, "fran_hair": 17500, "father_hair": 8978}
 ## the model a cut of one's own is made for
 const SKULL := {"bun": "char_exam_witch", "knot": "char_innkeeper", "points": "char_elaina_mother"}
 const CENTRE := Vector3(0.0, 1.412, -0.008)

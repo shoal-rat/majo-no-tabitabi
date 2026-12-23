@@ -1028,13 +1028,13 @@ function back() {
   // the forehead of an older man stands this far off the skull (mm; render/face_shape.gdshaderinc, "grow"): the roots start on it
   const skin = (ph) => 8.2 * Math.exp(-(((ph - 59.5) / (ph < 59.5 ? 15 : 11)) ** 2));
   // the hairline: fine dark hairs that go up and back
-  for (let i = 0; i < 36; i++) {
-    const th = mix(66, -66, i / 35) + S.j(-1.5, 1.5), e = edge(th) + S.j(-1.5, 1.5);
+  for (let i = 0; i < 32; i++) {
+    const th = mix(66, -66, i / 31) + S.j(-1.5, 1.5), e = edge(th) + S.j(-1.5, 1.5);
     L([[th, e, skin(e) + 0.2], [th, e - 5, skin(e - 5) + 3.5], [th * 0.98, e - 13, skin(e - 13) + 8], [th * 0.96, e - 24, 18]], { w: S.j(4, 6.5), cols: 3, tile: 7, tone: S.j(0.2, 0.45), depth: 0.35, root: 0.25, v: [0.05, 0.75], dull: true });
   }
   // from the peak over to his left and back, the other side the other way; the nearest to the middle on top
   const from = (a, turn, i) => { const e = edge(a) + S.j(-1, 1); return [[a, e, skin(e) + 0.6], [a + turn, e - 3.5, skin(e - 3.5) + 6], [a + turn * 2.5, e - 9, 19 + i % 2], [a + turn * 7, e - 19, 29 + 2 * (i % 2)]]; };
-  const o = { cols: 6, step: 0.013, root: 0.13, taper: [0.8, 1], dull: true }, tones = [0.75, 0.4, 0.95, 0.55, 0.3, 0.85, 0.5];
+  const o = { cols: 5, step: 0.0155, root: 0.13, taper: [0.8, 1], dull: true }, tones = [0.75, 0.4, 0.95, 0.55, 0.3, 0.85, 0.5];
   [66, 57, 48, 39, 30, 21, 12, 3, -6].forEach((a, i) => {
     const e = edge(a);
     L([...from(a, 1.4, i), [a + 26, e - 33, 32], [a + 74, 15 + a * 0.12, 29], [a + 118, 27, 26], [a + 134, 50, 20], [a + 138 + S.j(-4, 4), 76 + S.j(-6, 6), 11]], { ...o, w: S.j(12, 15), tone: tones[i % 7], tile: any(S, [1, 4, 0]) });
