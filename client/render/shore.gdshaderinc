@@ -10,23 +10,30 @@ const float MV_SURF_IN = 1.75;         // periods it takes to come in
 const float MV_SURF_WASH = 1.15;       // periods it runs up and slides back
 const float MV_SURF_RISE = 0.40;       // m above the still water the highest waves reach
 
-// The beach from the world's height field, 3 m to each side (e = 3 m in its uv): xy the way out to sea, z the slope.
-vec3 mv_beach(sampler2D field, vec2 uv, float e) {
-	float x = textureLod(field, uv - vec2(e, 0.0), 0.0).r - textureLod(field, uv + vec2(e, 0.0), 0.0).r;
-	float z = textureLod(field, uv - vec2(0.0, e), 0.0).r - textureLod(field, uv + vec2(0.0, e), 0.0).r;
-	float l = length(vec2(x, z));
-	return vec3(vec2(x, z) / max(l, 1e-3), clamp(l / 6.0, 0.08, 2.0));
+// The beach from the world's height field, 3 m to each side (e = 3 m in its uv): xy the way out to sea, z the slope, w
+// the ground's height with its small bumps taken out.
+vec4 mv_beach_bed(sampler2D field, vec2 uv, float e) {
+	vec4 h = vec4(textureLod(field, uv - vec2(e, 0.0), 0.0).r, textureLod(field, uv + vec2(e, 0.0), 0.0).r,
+		textureLod(field, uv - vec2(0.0, e), 0.0).r, textureLod(field, uv + vec2(0.0, e), 0.0).r);
+	vec2 d = vec2(h.x - h.y, h.z - h.w);
+	float l = length(d);
+	return vec4(d / max(l, 1e-3), clamp(l / 6.0, 0.08, 2.0), dot(h, vec4(0.25)));
 }
+vec3 mv_beach(sampler2D field, vec2 uv, float e) { return mv_beach_bed(field, uv, e).xyz; }
 
-// Foam as a net of bubbles, 1 on its threads: what is left of it as it thins.
-float mv_net(sampler2D n, vec2 q) {
-	float a = textureLod(n, q / 1.43 + 0.21, 0.0).r, b = textureLod(n, q / 0.57 + 0.67, 0.0).g;
-	return 1.0 - abs(a * 0.58 + b * 0.42 - 0.5) * 4.8;
+// Foam of a cover as a net of bubbles that opens as it thins. foot = metres a pixel covers on the ground: farther off the
+// net is drawn wider, so its holes and threads keep their size on the screen up to where its share of white is enough.
+float mv_net(sampler2D n, vec2 q, float cover, float foot) {
+	float l = clamp(log2(max(foot / 0.011, 1.0)), 0.0, 2.999), k = exp2(floor(l));
+	vec2 a = vec2(textureLod(n, q / (1.43 * k) + 0.21, 0.6).r, textureLod(n, q / (0.57 * k) + 0.67, 0.6).g);
+	vec2 b = vec2(textureLod(n, q / (2.86 * k) + 0.21, 0.6).r, textureLod(n, q / (1.14 * k) + 0.67, 0.6).g);
+	float net = 1.0 - abs(dot(mix(a, b, smoothstep(0.55, 1.0, fract(l))), vec2(0.58, 0.42)) - 0.5) * 4.8;
+	float w = max(0.15, 0.8 * fwidth(net + cover)), f = smoothstep(0.99 - w, 1.03 + w, net + cover) * smoothstep(0.04, 0.3, cover);
+	return mix(f * sqrt(f), cover * 0.7, smoothstep(0.10, 0.25, foot));
 }
-
 // x foam cover 0..1 (1 = closed foam; the callers thin it into lace), y the sheet of water over the sand 0..1, z the
 // wave's hump 0..1, w how far (m) the foam here has been carried out to sea (its net moves with it); px = metres a pixel
-// covers, so a far line keeps its breadth
+// covers in s, so a line's edge is a pixel wide and a far line keeps its breadth
 vec4 mv_surf(sampler2D n, vec2 xz, float s, float slope, float t, float power, float px) {
 	vec4 o = vec4(0.0);
 	if (s > MV_SURF_OUT + 4.0 || power < 0.02) return o;
@@ -72,15 +79,17 @@ vec3 mv_shore_ground(sampler2D n, vec2 xz, float h, vec3 beach, float t, float p
 	float ragged = textureLod(n, xz / 6.3, 0.0).g - 0.5;
 	float wet = 1.0 - smoothstep(rise * 0.85, rise * 1.35 + 0.05, h + ragged * 0.16 * (0.3 + power));
 	if (wet <= 0.0) return vec3(0.0);
-	vec4 surf = mv_surf(n, xz, -h / beach.z, beach.z, t, power, px);
+	float s = -h / beach.z;
+	vec4 surf = mv_surf(n, xz, s, beach.z, t, power, clamp(fwidth(s) * 0.7, px, 0.6));
 	float under = smoothstep(-0.38, -0.02, h);       // the wet tone goes on a hand's depth under the line, then the water's own colour
-	float sheet = surf.y * under;
+	float sheet = surf.y * under, dry = 1.0 - smoothstep(0.0, 0.06, -h);    // the water fades in over the same 6 cm
 	c *= mix(vec3(1.0), vec3(0.62, 0.59, 0.60), wet * under);
 	c = mix(c, c * vec3(0.80, 0.96, 0.98), sheet);
 	float f = pow(1.0 - clamp(dot(-eye, nw), 0.0, 1.0), 3.0);
-	vec3 sky = mix(mv_hor, mv_zen, 0.35) * f * (0.16 * wet + 0.50 * sheet) * (1.0 - smoothstep(0.35, 0.9, beach.z)) * step(0.0, h);
-	float foam = smoothstep(0.86 - surf.x, 1.16 - surf.x, mv_net(n, xz - beach.xy * surf.w)) * smoothstep(0.04, 0.3, surf.x);
-	foam = mix(foam, surf.x * 0.8, smoothstep(18.0, 60.0, dist)) * step(-0.05, h);
+	vec3 sky = mix(mv_hor, mv_zen, 0.35) * f * vec3(0.80, 0.96, 1.0) * (0.16 * wet + 0.34 * sheet) * (1.0 - smoothstep(0.35, 0.9, beach.z)) * dry;
+	// on rock the wave leaves threads, on sand its whole net
+	float cover = surf.x * mix(1.0, 0.42, smoothstep(0.45, 1.1, beach.z));
+	float foam = cover > 0.0 ? mv_net(n, xz - beach.xy * surf.w, cover, px / sqrt(max(-eye.y, 0.04))) * dry : 0.0;
 	c = mix(c, vec3(1.16, 1.21, 1.24), foam * 0.94);
 	return sky * (1.0 - foam);
 }
