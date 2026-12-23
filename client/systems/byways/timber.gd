@@ -7,6 +7,7 @@ extends RefCounted
 const Props := preload("res://systems/byways/props.gd")
 const SIZES := {"bw_beam": Vector3(0.36, 0.28, 10.4), "bw_deck": Vector3(1.7, 0.09, 0.62)}
 const LAYER := 16
+const PINE := Color("dcb67e")       # freshly sawn
 
 static var _rq := PhysicsRayQueryParameters3D.new()
 
@@ -28,16 +29,16 @@ static func _view(t: String) -> Node3D:
 	var size: Vector3 = SIZES[t]
 	return Props.node(t, func(k):
 		if t == "bw_beam":
-			k.block(Vector3.ZERO, size, k.OAK.lightened(0.10), Basis.IDENTITY, Props.WOOD)
+			k.block(Vector3.ZERO, size, PINE, Basis.IDENTITY, Props.WOOD)
 			for z in [-1.0, 1.0]:
 				k.block(Vector3(0, 0, z * (size.z * 0.5 - 0.05)), Vector3(size.x + 0.03, size.y + 0.03, 0.07), k.IRON)
 				k.block(Vector3(0, 0, z * (size.z * 0.5 + 0.002)), Vector3(size.x * 0.9, size.y * 0.9, 0.012), Color("e6bd86"))
 			k.block(Vector3(0, size.y * 0.5 + 0.004, 0), Vector3(0.05, 0.008, size.z * 0.9), Color("b98a5c"))
 		else:
 			for i in 3:
-				k.block(Vector3(0, 0, (i - 1) * size.z / 3.0), Vector3(size.x - 0.02 * i, size.y, size.z / 3.0 - 0.02), k.OAK.lightened(0.16 + 0.05 * i), Basis.IDENTITY, Props.WOOD)
+				k.block(Vector3(0, 0, (i - 1) * size.z / 3.0), Vector3(size.x - 0.02 * i, size.y, size.z / 3.0 - 0.02), PINE.lightened(0.05 * i), Basis.IDENTITY, Props.WOOD)
 			for x in [-1.0, 1.0]:
-				k.block(Vector3(x * size.x * 0.36, size.y * 0.5 + 0.012, 0), Vector3(0.10, 0.03, size.z), k.OAK, Basis.IDENTITY, Props.WOOD), 220.0)
+				k.block(Vector3(x * size.x * 0.36, size.y * 0.5 + 0.012, 0), Vector3(0.10, 0.03, size.z), Props.BEAM, Basis.IDENTITY, Props.WOOD), 220.0)
 
 
 ## Spawn one part; it belongs to the run and goes with it.
@@ -104,7 +105,7 @@ static func peg(run, a: Vector3, z: Vector3) -> void:
 			pegs.add_child(Props.node("bw_stakes", func(k):
 				for x in [-1.0, 1.0]:
 					for e in [-1.0, 1.0]:
-						k.beam(Vector3(x * (size.x * 0.5 + 0.035), -0.42, e * (size.z * 0.5 - 0.22)), Vector3(x * (size.x * 0.5 + 0.025), size.y * 0.5 + 0.10, e * (size.z * 0.5 - 0.22)), 0.055, k.OAK.lightened(0.28), Props.WOOD), 60.0))
+						k.beam(Vector3(x * (size.x * 0.5 + 0.035), -0.42, e * (size.z * 0.5 - 0.22)), Vector3(x * (size.x * 0.5 + 0.025), size.y * 0.5 + 0.10, e * (size.z * 0.5 - 0.22)), 0.055, PINE.darkened(0.12), Props.WOOD), 60.0))
 		n += 1
 	for i in mini(3, n):
 		run.B.sfx("hit_wood", {"pos": a if i % 2 else z, "vol": 0.7, "pitch": 0.9 + 0.1 * i, "delay": 0.18 * i})

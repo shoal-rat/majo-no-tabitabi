@@ -16,7 +16,7 @@ func enter(_restore: bool) -> void:
 	var before := at
 	for n in d.notes:
 		var p := at + Vector3(float(n[0]), float(n[1]), float(n[2]))
-		_notes.append({"p": p, "pitch": float(n[3]), "node": null, "dir": (p - before).normalized()})
+		_notes.append({"p": p, "pitch": float(n[3]), "node": null, "k": 0.0, "dir": (p - before).normalized()})
 		before = p
 	for i in range(_i, _notes.size()):
 		var node: Node3D = Props.make("note_ring")
@@ -25,17 +25,21 @@ func enter(_restore: bool) -> void:
 		node.look_at(_notes[i].p + _notes[i].dir, Vector3.UP if absf(_notes[i].dir.y) < 0.95 else Vector3.RIGHT)
 		node.scale = Vector3.ONE * (num("r", 5.0) / 5.0)
 		_notes[i].node = node
-	_light()
+		Props.set_note(node, 0.0)
 	var el = G.sys("elements")
 	if el and d.has("up"):
 		_wind = el.add_wind({"kind": "updraft", "pos": at, "radius": float(d.up.get("r", 11.0)), "height": float(d.up.get("height", 48.0)),
 			"strength": float(d.up.get("strength", 11.0)), "duration": INF, "swirl": 0.4})
 
 
-func _light() -> void:
+## The next note opens wide and breathes, the one after it is half awake, the rest are thin.
+func _light(dt: float) -> void:
 	for i in range(_i, _notes.size()):
-		if _notes[i].node:
-			Props.set_note(_notes[i].node, 1.0 if i == _i else (0.34 if i == _i + 1 else 0.13))
+		var n: Dictionary = _notes[i]
+		var want := 0.94 + 0.06 * sin(B.time * 4.0) if i == _i else (0.42 if i == _i + 1 else 0.10)
+		if absf(n.k - want) > 0.004:
+			n.k = lerpf(n.k, want, 1.0 - exp(-dt * 5.0))
+			Props.set_note(n.node, n.k)
 
 
 func tick(dt: float, near: bool) -> int:
@@ -51,8 +55,8 @@ func tick(dt: float, near: bool) -> int:
 				_ring(_notes[j], j == i)
 			_i = i + 1
 			store("i", _i)
-			_light()
 			break
+	_light(dt)
 	for i in range(_i, _notes.size()):
 		_notes[i].node.rotate_object_local(Vector3.FORWARD, dt * (0.5 if i == _i else 0.15))
 	if d.has("up"):

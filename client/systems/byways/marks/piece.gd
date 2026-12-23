@@ -62,6 +62,15 @@ func add(n: Node3D, at: Vector3, yaw := 0.0, k := 1.0) -> Node3D:
 	return n
 
 
+## How something flat lies on the ground at p.
+static func lie(p: Vector3, r := 0.8) -> Basis:
+	var W = G.sys("world")
+	if W == null:
+		return Basis()
+	var n := Vector3(W.height_at(p.x - r, p.z) - W.height_at(p.x + r, p.z), 2.0 * r, W.height_at(p.x, p.z - r) - W.height_at(p.x, p.z + r))
+	return Basis(Quaternion(Vector3.UP, n.normalized()))
+
+
 func hot(at: Vector3, prompt: String, fn: Callable, o := {}):
 	var I = G.sys("interact")
 	if I == null:

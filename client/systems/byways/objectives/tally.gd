@@ -69,6 +69,11 @@ func _flock() -> void:
 	_f.busy = true
 	for i in _f.inside.size():
 		_f.put_in(i)
+		var a = _f.g.agents[i]
+		if _f.measure(a.x, a.z).x > 1.0:       # one that never came through the gate is not left out of the count
+			var in_there: Vector3 = _f.pen_point(-_side * 0.5, 0.0)
+			a.x = in_there.x
+			a.z = in_there.z
 	_over.resize(_f.inside.size())
 	_over.fill(false)
 	for i in _over.size():

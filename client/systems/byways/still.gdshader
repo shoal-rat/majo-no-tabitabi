@@ -1,12 +1,12 @@
 // Water in small amounts that lies still: the hollow that kept a rain, a bed that drank too much, earth that is only
-// damp. `tone` is its colour (a: how much it hides), `mirror` how much of the painted sky lies on it.
+// damp. `tone` is its colour (a: how much it hides), `gloss` how much of the painted sky lies on it.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, depth_draw_never;
 #include "res://render/look.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 
 uniform vec4 tone : source_color = vec4(0.13, 0.36, 0.42, 0.9);
-uniform float mirror = 1.0;
+uniform float gloss = 1.0;
 varying vec3 world_pos;
 
 void vertex() {
@@ -19,9 +19,9 @@ void fragment() {
 	vec3 n = normalize(vec3(ring.x * 0.028, 1.0, ring.y * 0.028));
 	vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
 	vec3 r = reflect(-v, n);
-	float f = (0.06 + 0.80 * pow(1.0 - max(0.0, dot(v, n)), 2.6)) * mirror;
+	float f = (0.06 + 0.80 * pow(1.0 - max(0.0, dot(v, n)), 2.6)) * gloss;
 	vec3 sky = mix(mv_hor, mv_zen, smoothstep(0.03, 0.62, r.y));
-	float glint = pow(max(0.0, dot(r, mv_sun_dir)), 420.0) * mirror;
+	float glint = pow(max(0.0, dot(r, mv_sun_dir)), 420.0) * gloss;
 	ALBEDO = mv_surface_out(tone.rgb) * (1.0 - f);
 	EMISSION = sky * f + mv_sun_col * glint * 0.6;
 	ALPHA = clamp(tone.a + f, 0.0, 1.0);

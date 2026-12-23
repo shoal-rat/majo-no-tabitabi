@@ -15,6 +15,8 @@ const INK := Color("5b4256")
 const SEPIA := Color("a8714d")
 const CRUST := Color("c9803c")
 const LINEN := Color("f3e6cf")
+const BEAM := Color("ad7f56")     # planed timber, a few summers old
+const GREYED := Color("d6c8b2")   # timber that has stood in the weather
 const WOOD := 9               # ornament finish: planed timber with a grain
 const ROCK := 7
 
@@ -155,16 +157,28 @@ static func letter() -> Node3D:
 		k.bead(Vector3(0, -0.012, 0.012), 0.032, 0.016, Color("b23a48")), 90.0)
 
 
-## The slip of paper that hangs by somebody with a word for a passing witch: folded once, a thread, a little seal.
+## The slip of paper that hangs by somebody with a word for a passing witch: folded once, a red thread, a seal with two
+## ribbon ends.
 static func slip() -> Node3D:
 	return node("slip", func(k):
-		var fold := 0.045
-		k.face(Vector3(-0.075, 0.11, fold), Vector3(0, 0.12, 0), Vector3(0, -0.12, 0), Vector3(-0.075, -0.13, fold), PAPER, k.SILK, 0.0, 0.10)
-		k.face(Vector3(0, 0.12, 0), Vector3(0.075, 0.11, fold), Vector3(0.075, -0.13, fold), Vector3(0, -0.12, 0), PAPER.darkened(0.08), k.SILK, 0.0, 0.10)
-		for i in 3:
-			k.face(Vector3(0.018, 0.055 - i * 0.045, 0.018), Vector3(0.06, 0.05 - i * 0.045, 0.042), Vector3(0.06, 0.042 - i * 0.045, 0.042), Vector3(0.018, 0.047 - i * 0.045, 0.018), SEPIA, k.SILK, 0.04, 0.04)
-		k.cord(PackedVector3Array([Vector3(0, 0.12, 0), Vector3(0.012, 0.19, 0.0), Vector3(-0.008, 0.27, 0.0)]), 0.0035, Color("c25a5a"))
-		k.bead(Vector3(-0.03, -0.07, 0.034), 0.017, 0.013, Color("c25a5a")), 70.0, false)
+		var fold := 0.050
+		var red := Color("c23f45")
+		k.face(Vector3(-0.088, 0.125, fold), Vector3(0, 0.135, 0), Vector3(0, -0.135, 0), Vector3(-0.088, -0.145, fold), PAPER, k.SILK, 0.0, 0.10)
+		k.face(Vector3(0, 0.135, 0), Vector3(0.088, 0.125, fold), Vector3(0.088, -0.145, fold), Vector3(0, -0.135, 0), PAPER.darkened(0.10), k.SILK, 0.0, 0.10)
+		for s in [-1.0, 1.0]:
+			for i in 4:
+				var y := 0.088 - i * 0.036
+				var end := 0.074 - 0.016 * ((i + int(s > 0.0)) % 3)
+				var q := [Vector3(s * 0.016, y, 0.012), Vector3(s * end, y - 0.002, 0.004 + fold * end / 0.088), Vector3(s * end, y - 0.011, 0.004 + fold * end / 0.088), Vector3(s * 0.016, y - 0.009, 0.012)]
+				if s < 0.0:
+					q.reverse()
+				k.face(q[0], q[1], q[2], q[3], SEPIA, k.SILK, 0.04, 0.04)
+		k.face(Vector3(-0.090, 0.132, fold + 0.002), Vector3(0, 0.142, 0.003), Vector3(0, 0.130, 0.003), Vector3(-0.090, 0.120, fold + 0.002), k.GILT)
+		k.face(Vector3(0, 0.142, 0.003), Vector3(0.090, 0.132, fold + 0.002), Vector3(0.090, 0.120, fold + 0.002), Vector3(0, 0.130, 0.003), k.GILT)
+		for s in [-1.0, 1.0]:
+			k.face(Vector3(s * 0.004 - 0.011, -0.080, 0.030), Vector3(s * 0.004 + 0.011, -0.080, 0.030), Vector3(s * 0.034 + 0.011, -0.225 + 0.02 * s, 0.045), Vector3(s * 0.034 - 0.011, -0.215 + 0.02 * s, 0.045), red.darkened(0.08 if s < 0.0 else 0.0), k.SILK, 0.06, 0.30)
+		k.lathe(Vector3(0, -0.075, 0.022), PackedVector2Array([Vector2(0.034, 0), Vector2(0.031, 0.013), Vector2(0.018, 0.012), Vector2(0.002, 0.017)]), red, 9, k.BASE, Basis(R, PI * 0.5))
+		k.cord(PackedVector3Array([Vector3(0, 0.135, 0), Vector3(0.012, 0.21, 0.0), Vector3(-0.008, 0.30, 0.0)]), 0.0040, red), 70.0, false)
 
 
 # ---- 1: the recipe book ----------------------------------------------------------------------------------------------
@@ -172,8 +186,8 @@ static func slip() -> Node3D:
 static func _cloth_table(k, w: float, dep: float, h: float, cloth: Color) -> void:
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
-			k.beam(Vector3(x * w * 0.42, 0, z * dep * 0.40), Vector3(-x * w * 0.10, h, z * dep * 0.40), 0.045, k.OAK, WOOD)
-	k.block(Vector3(0, h, 0), Vector3(w, 0.035, dep), k.OAK, Basis.IDENTITY, WOOD)
+			k.beam(Vector3(x * w * 0.42, 0, z * dep * 0.40), Vector3(-x * w * 0.10, h, z * dep * 0.40), 0.045, BEAM, WOOD)
+	k.block(Vector3(0, h, 0), Vector3(w, 0.035, dep), BEAM, Basis.IDENTITY, WOOD)
 	k.block(Vector3(0, h + 0.021, 0), Vector3(w * 0.74, 0.008, dep + 0.02), cloth)
 	for s in [-1.0, 1.0]:
 		for i in 6:
@@ -226,8 +240,20 @@ static func field_oven() -> Node3D:
 			var a := PI * i / 6.0
 			k.block(Vector3(cos(a) * 0.235, 0.27 + sin(a) * 0.235, 0.585 - 0.07 * sin(a)), Vector3(0.13, 0.10, 0.12), Color("9b5b44"), Basis(F, a + PI * 0.5))
 		k.lathe(Vector3(0, 0.27, 0.535), PackedVector2Array([Vector2(0.002, 0), Vector2(0.19, 0.0)]), Color("2c1c22"), 12, k.BASE, Basis(R, PI * 0.5 - 0.12))
-		k.beam(Vector3(0.62, 0.03, 0.55), Vector3(0.86, 1.15, 0.12), 0.035, k.OAK, WOOD)
-		k.block(Vector3(0.60, 0.07, 0.60), Vector3(0.20, 0.02, 0.26), k.OAK, Basis(U, 0.5), WOOD))
+		# the soot of a good many mornings over the mouth, and wood for the next one
+		var sooty := [[0.545, 0.575, 0.17], [0.66, 0.505, 0.13], [0.76, 0.375, 0.09], [0.83, 0.235, 0.035]]
+		for i in 3:
+			var a: Array = sooty[i]
+			var b: Array = sooty[i + 1]
+			k.face(Vector3(-a[2], a[0], a[1]), Vector3(a[2], a[0], a[1]), Vector3(b[2], b[0], b[1]), Vector3(-b[2], b[0], b[1]), Color("6d4236").lightened(0.05 * i))
+		for i in 6:
+			var row := 0 if i < 3 else 1 if i < 5 else 2
+			var at := Vector3(-0.98 + 0.125 * (i - [0, 3, 5][row]) + 0.062 * row, 0.055 + 0.108 * row, 0.02 * sin(i * 3.0))
+			k.cord(PackedVector3Array([at - F * 0.24, at + F * 0.24]), 0.060, Color("9a7350").lightened(0.06 * (i % 3)), WOOD, 7)
+			for s in [-1.0, 1.0]:
+				k.lathe(at + F * s * 0.241, PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.052, 0.0)]), Color("e3c08c"), 7, k.BASE, Basis(R, s * PI * 0.5))
+		k.beam(Vector3(0.62, 0.03, 0.55), Vector3(0.86, 1.15, 0.12), 0.035, BEAM, WOOD)
+		k.block(Vector3(0.60, 0.07, 0.60), Vector3(0.20, 0.02, 0.26), BEAM, Basis(U, 0.5), WOOD))
 	var e := ember(0.13, 0.07, Color("#ff8a3a"), 1.5)
 	e.position = Vector3(0, 0.29, 0.50)
 	n.add_child(e)
@@ -240,8 +266,11 @@ static func bread_table() -> Node3D:
 	n.add_child(node("bread_table", func(k):
 		_cloth_table(k, 1.12, 0.66, 0.74, Color("9fc1d8"))
 		k.lathe(Vector3(0.0, 0.765, 0.0), PackedVector2Array([Vector2(0.002, 0), Vector2(0.24, 0.0), Vector2(0.27, 0.035), Vector2(0.25, 0.04), Vector2(0.002, 0.012)]), Color("c79a5e"), 14)
-		k.beam(Vector3(0.40, 0.76, -0.1), Vector3(0.40, 1.02, -0.13), 0.018, k.OAK)
-		k.block(Vector3(0.40, 1.02, -0.115), Vector3(0.24, 0.15, 0.012), PAPER, Basis(R, -0.12))
+		var tilt := Basis(U, -0.18) * Basis(R, -0.30)
+		k.block(Vector3(0.40, 0.785, 0.10), Vector3(0.26, 0.03, 0.09), BEAM, Basis(U, -0.18), WOOD)
+		k.block(Vector3(0.40, 0.875, 0.085), Vector3(0.25, 0.17, 0.012), PAPER, tilt)
+		for i in 3:
+			k.block(Vector3(0.40, 0.875, 0.085) + tilt * Vector3(-0.012 * i, 0.042 - 0.034 * i, 0.007), Vector3(0.17 - 0.04 * (i % 2), 0.010, 0.002), INK, tilt)
 		k.lathe(Vector3(-0.40, 0.765, -0.14), PackedVector2Array([Vector2(0.05, 0), Vector2(0.06, 0.09), Vector2(0.045, 0.12), Vector2(0.004, 0.118)]), Color("d98d7a"), 10)
 		k.flowers(Vector3(-0.40, 0.86, -0.14), 0.62, 5, Color("f7d774"))))
 	var g := Node3D.new()
@@ -261,12 +290,13 @@ static func loaf(kind := 1) -> Node3D:
 
 # ---- 3: the song -----------------------------------------------------------------------------------------------------
 
-## A note of a tune, hanging in the air: three sweeps of wind round an opening, small bells of light on them. It faces
-## along -z; set_note() is how loud it looks (1 the next one, near 0 one that waits).
+## A note of a tune, hanging in the air: three sweeps of light round an opening, small bells on them, a glow that gathers
+## at the rim. It faces along -z.
 static func note_ring() -> Node3D:
-	var n := MeshInstance3D.new()
+	var n := Node3D.new()
 	n.name = "NoteRing"
-	n.mesh = mesh("note_ring", func(k):
+	var line := MeshInstance3D.new()
+	line.mesh = mesh("note_ring", func(k):
 		for i in 3:
 			var path := PackedVector3Array()
 			for j in 17:
@@ -274,19 +304,42 @@ static func note_ring() -> Node3D:
 				var a := TAU * i / 3.0 + t * 2.35
 				path.append(Vector3(cos(a), sin(a), 0) * lerpf(2.35, 2.85, t) + Vector3(0, 0, 0.35 * sin(t * PI)))
 			for j in 16:
-				var w := 0.15 * sin((j + 0.5) / 16.0 * PI) + 0.018
-				k.cord(PackedVector3Array([path[j], path[j + 1]]), w, Color.WHITE, k.BASE, 5)
+				k.cord(PackedVector3Array([path[j], path[j + 1]]), 0.11 * sin((j + 0.5) / 16.0 * PI) + 0.018, Color.WHITE, k.BASE, 5)
 			var b := TAU * i / 3.0 + 2.5
-			k.bead(Vector3(cos(b), sin(b), 0) * 2.9, 0.21, 0.26, Color.WHITE))
-	n.material_override = glow(Color("#ffe3a0"), 1.0, {"alpha": 0.9})
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			k.bead(Vector3(cos(b), sin(b), 0) * 2.9, 0.19, 0.25, Color.WHITE))
+	line.material_override = glow(Color("#ffae2e"), 1.0)
+	var halo := MeshInstance3D.new()
+	if not _meshes.has("note_halo"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rim := [[1.5, 0.0], [2.25, 0.16], [2.6, 0.62], [2.95, 0.20], [3.9, 0.0]]
+		for i in 40:
+			for j in rim.size():
+				st.set_color(Color.WHITE * rim[j][1])
+				st.add_vertex(Vector3(cos(TAU * i / 40.0), sin(TAU * i / 40.0), 0) * rim[j][0])
+		for i in 40:
+			for j in rim.size() - 1:
+				var p: int = i * rim.size() + j
+				var q: int = ((i + 1) % 40) * rim.size() + j
+				for v in [p, q, p + 1, p + 1, q, q + 1]:
+					st.add_index(v)
+		_meshes["note_halo"] = st.commit()
+	halo.mesh = _meshes["note_halo"]
+	halo.material_override = TrialSculpt.glow_material(Color("#ffb545"), 1.0, {"additive": true, "vertex_color": true})
+	for m in [line, halo]:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(m)
 	return n
 
 
+## How loud a note looks: 1 = the next one, wide open and bright; near 0 = one that waits, small and thin.
 static func set_note(n: Node3D, k: float) -> void:
-	var m := (n as MeshInstance3D).material_override as ShaderMaterial
-	m.set_shader_parameter("k", lerpf(1.0, 2.2, k))
-	m.set_shader_parameter("col", Color(Color("#ffd8a6").lerp(Color("#ffc45c"), k), lerpf(0.30, 0.98, sqrt(k))))
+	var line := n.get_child(0) as MeshInstance3D
+	var halo := n.get_child(1) as MeshInstance3D
+	line.scale = Vector3.ONE * lerpf(0.40, 1.0, k)
+	halo.scale = line.scale
+	WP.set_glow(line.material_override, lerpf(1.05, 2.1, k))
+	TrialSculpt.set_glow(halo.material_override, lerpf(0.22, 1.0, k))
 
 
 # ---- 2: the lanterns -------------------------------------------------------------------------------------------------
@@ -299,7 +352,7 @@ static func lantern() -> Node3D:
 		k.hoop(Vector3(0, 0.0, 0), 0.035, 0.007, k.IRON, Basis(R, PI * 0.5), 10)
 		k.cord(PackedVector3Array([Vector3(-0.10, -0.12, 0), Vector3(-0.055, -0.045, 0), Vector3(0, -0.03, 0), Vector3(0.055, -0.045, 0), Vector3(0.10, -0.12, 0)]), 0.007, k.IRON)
 		for h in [-0.12, -0.475]:
-			k.lathe(Vector3(0, h, 0), PackedVector2Array([Vector2(0.004, -0.016), Vector2(0.115, -0.016), Vector2(0.122, 0.0), Vector2(0.115, 0.016), Vector2(0.004, 0.016)]), k.OAK, 12, WOOD)
+			k.lathe(Vector3(0, h, 0), PackedVector2Array([Vector2(0.004, -0.016), Vector2(0.115, -0.016), Vector2(0.122, 0.0), Vector2(0.115, 0.016), Vector2(0.004, 0.016)]), BEAM, 12, WOOD)
 		for i in 8:
 			var a := TAU * i / 8.0
 			var path := PackedVector3Array()
@@ -357,8 +410,8 @@ static func home_boat(rower := true) -> Node3D:
 				k.cord(PackedVector3Array([Vector3(s * 0.12, 0.42, 0.0), Vector3(s * 0.15, 0.50, -0.34), Vector3(s * 0.15, 0.18, -0.62)]), 0.075, Color("5a6a86"), k.BASE, 6), 160.0))
 	for s in [-1.0, 1.0]:
 		var oar := node("oar", func(k):
-			k.beam(Vector3(-0.55, 0, 0), Vector3(1.75, 0, 0), 0.045, k.OAK.lightened(0.2), WOOD)
-			k.block(Vector3(2.02, 0, 0), Vector3(0.62, 0.022, 0.15), k.OAK.lightened(0.28), Basis.IDENTITY, WOOD), 160.0)
+			k.beam(Vector3(-0.55, 0, 0), Vector3(1.75, 0, 0), 0.045, BEAM.lightened(0.2), WOOD)
+			k.block(Vector3(2.02, 0, 0), Vector3(0.62, 0.022, 0.15), BEAM.lightened(0.28), Basis.IDENTITY, WOOD), 160.0)
 		oar.name = "OarR" if s > 0.0 else "OarL"
 		oar.position = Vector3(s * 0.92, 0.70, -0.38)
 		oar.rotation.y = 0.0 if s > 0.0 else PI
@@ -407,9 +460,9 @@ static func lantern_stand() -> Node3D:
 	n.add_child(node("lantern_stand", func(k):
 		for x in [-1.05, 1.05]:
 			for z in [-1.0, 1.0]:
-				k.beam(Vector3(x, 0, z * 0.34), Vector3(x, 1.52, 0), 0.06, k.OAK, WOOD)
-			k.beam(Vector3(x, 0.45, -0.24), Vector3(x, 0.45, 0.24), 0.045, k.OAK, WOOD)
-		k.beam(Vector3(-1.2, 1.52, 0), Vector3(1.2, 1.52, 0), 0.075, k.OAK, WOOD)
+				k.beam(Vector3(x, 0, z * 0.34), Vector3(x, 1.52, 0), 0.06, BEAM, WOOD)
+			k.beam(Vector3(x, 0.45, -0.24), Vector3(x, 0.45, 0.24), 0.045, BEAM, WOOD)
+		k.beam(Vector3(-1.2, 1.52, 0), Vector3(1.2, 1.52, 0), 0.075, BEAM, WOOD)
 		for i in 6:
 			k.beam(Vector3(-0.88 + i * 0.352, 1.50, 0), Vector3(-0.88 + i * 0.352, 1.47, 0.12), 0.018, k.IRON)
 		k.lathe(Vector3(0.66, 0, 0.55), PackedVector2Array([Vector2(0.004, 0), Vector2(0.16, 0), Vector2(0.18, 0.28), Vector2(0.15, 0.30), Vector2(0.004, 0.27)]), Color("8f5f42"), 10, WOOD)

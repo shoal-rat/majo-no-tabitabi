@@ -9,36 +9,38 @@ const MUD := Color("7a5a48")
 
 # ---- 5: the bridge ---------------------------------------------------------------------------------------------------
 
-## Half a bridge: a deck of planks on trestles, 3 m wide, from the end over the river (the origin) `len` metres back to the
-## bank (local -z). No rail near the end, for whoever has long timber to carry; `cloth` is the bakery's flag.
+## Half a bridge: a deck of old planks on trestles, 3 m wide, from the end over the river (the origin) `len` metres back
+## to the bank (local -z). No rail near the end, for whoever has long timber to carry; `cloth` is the bakery's flag.
 static func quay(o = {}) -> Node3D:
 	var L := float(o.get("len", 12.5))
 	var col := Color(str(o.get("cloth", "#4f7f9b")))
 	return node("quay_%d_%s" % [int(L * 10.0), col.to_html(false)], func(k):
 		var m := int(L / 0.30)
 		for i in m:
-			k.block(Vector3(0.02 * sin(i * 4.1), -0.04, -(i + 0.5) * L / m), Vector3(3.0 + 0.10 * sin(i * 2.7), 0.075, L / m - 0.025), k.OAK.lightened(0.05 * (i % 4)), Basis(F, 0.006 * sin(i * 3.3)), WOOD)
+			var old := 0.5 + 0.5 * sin(i * 12.9)
+			k.block(Vector3(0.03 * sin(i * 4.1), -0.04 + 0.008 * sin(i * 7.7), -(i + 0.5) * L / m), Vector3(3.0 + 0.16 * sin(i * 2.7), 0.075, L / m - 0.028),
+				GREYED.darkened(0.20 * old).lerp(BEAM.lightened(0.25), 0.55 if i % 11 == 4 else 0.0), Basis(F, 0.007 * sin(i * 3.3)) * Basis(U, 0.006 * sin(i * 5.1)), WOOD)
 		for x in [-1.15, 0.0, 1.15]:
-			k.beam(Vector3(x, -0.17, 0.02), Vector3(x, -0.17, -L), 0.16, k.OAK.darkened(0.18), WOOD, 0.20)
+			k.beam(Vector3(x, -0.17, 0.02), Vector3(x, -0.17, -L), 0.16, GREYED.darkened(0.34), WOOD, 0.20)
 		var n := int(L / 3.2)
 		for i in n:
 			var z := -0.35 - i * 3.2
-			k.beam(Vector3(-1.62, -0.33, z), Vector3(1.62, -0.33, z), 0.17, k.OAK.darkened(0.12), WOOD)
+			k.beam(Vector3(-1.62, -0.33, z), Vector3(1.62, -0.33, z), 0.17, GREYED.darkened(0.28), WOOD)
 			for x in [-1.0, 1.0]:
-				k.beam(Vector3(x * 1.75, -6.4, z), Vector3(x * 1.2, -0.3, z), 0.20, k.OAK.darkened(0.25), WOOD)
-				k.beam(Vector3(x * 1.45, -2.9, z), Vector3(-x * 1.24, -0.6, z), 0.085, k.OAK.darkened(0.15), WOOD)
+				k.beam(Vector3(x * 1.75, -6.4, z), Vector3(x * 1.2, -0.3, z), 0.21, GREYED.darkened(0.40), WOOD)
+				k.beam(Vector3(x * 1.45, -2.9, z), Vector3(-x * 1.24, -0.6, z), 0.09, GREYED.darkened(0.30), WOOD)
 				k.hoop(Vector3(x * 1.245, -0.72, z), 0.135, 0.028, k.ROPE, Basis.IDENTITY, 10)
 		for x in [-1.0, 1.0]:
 			var tops := PackedVector3Array()
 			for i in range(1, n):
 				var z := -0.35 - i * 3.2
-				k.beam(Vector3(x * 1.42, -0.3, z), Vector3(x * 1.42, 0.98, z), 0.09, k.OAK, WOOD)
-				k.bead(Vector3(x * 1.42, 1.01, z), 0.07, 0.045, k.OAK.lightened(0.15))
+				k.beam(Vector3(x * 1.42, -0.3, z), Vector3(x * 1.42, 0.98, z), 0.10, GREYED.darkened(0.16), WOOD)
+				k.bead(Vector3(x * 1.42, 1.01, z), 0.075, 0.05, GREYED)
 				tops.append(Vector3(x * 1.42, 0.88, z))
 			for i in tops.size() - 1:
 				var mid := (tops[i] + tops[i + 1]) * 0.5 - U * 0.16
 				k.cord(PackedVector3Array([tops[i], tops[i].lerp(mid, 0.55) - U * 0.03, mid, tops[i + 1].lerp(mid, 0.55) - U * 0.03, tops[i + 1]]), 0.024, k.ROPE)
-		k.beam(Vector3(-1.42, -0.3, -0.35), Vector3(-1.42, 2.35, -0.35), 0.085, k.OAK, WOOD)
+		k.beam(Vector3(-1.42, -0.3, -0.35), Vector3(-1.42, 2.35, -0.35), 0.085, GREYED.darkened(0.10), WOOD)
 		k.face(Vector3(-1.40, 2.30, -0.35), Vector3(-0.62, 2.18, -0.35), Vector3(-0.70, 1.78, -0.35), Vector3(-1.40, 1.80, -0.35), col, k.SILK, 0.0, 0.22)
 		k.face(Vector3(-0.62, 2.18, -0.35), Vector3(-1.40, 2.30, -0.35), Vector3(-1.40, 1.80, -0.35), Vector3(-0.70, 1.78, -0.35), col.darkened(0.08), k.SILK, 0.22, 0.0)
 		k.bead(Vector3(-1.42, 2.38, -0.35), 0.06, 0.05, k.GILT, k.BRASS), 260.0)
@@ -54,18 +56,18 @@ static func footbridge(span = 9.3) -> Node3D:
 		var m := int(L / 0.29)
 		for i in m:
 			var t := (i + 0.5) / m
-			k.block(Vector3(0.012 * sin(i * 5.0), float(rise.call(t)) - 0.03, t * L), Vector3(1.72 + 0.06 * sin(i * 2.7), 0.06, 0.255), k.OAK.lightened(0.045 * (i % 4)), Basis(R, -0.34 * PI / L * cos(t * PI)), WOOD)
+			k.block(Vector3(0.012 * sin(i * 5.0), float(rise.call(t)) - 0.03, t * L), Vector3(1.72 + 0.06 * sin(i * 2.7), 0.06, 0.255), BEAM.lightened(0.045 * (i % 4)), Basis(R, -0.34 * PI / L * cos(t * PI)), WOOD)
 		for x in [-0.66, 0.66]:
 			for i in 8:
 				var a := i / 8.0
 				var b := (i + 1) / 8.0
-				k.beam(Vector3(x, float(rise.call(a)) - 0.16, a * L), Vector3(x, float(rise.call(b)) - 0.16, b * L), 0.17, k.OAK.darkened(0.18), WOOD, 0.19)
+				k.beam(Vector3(x, float(rise.call(a)) - 0.16, a * L), Vector3(x, float(rise.call(b)) - 0.16, b * L), 0.17, BEAM.darkened(0.18), WOOD, 0.19)
 		for x in [-0.90, 0.90]:
 			var tops := PackedVector3Array()
 			for i in 6:
 				var t := i / 5.0
 				var y: float = rise.call(t)
-				k.beam(Vector3(x, y - 0.22, t * L), Vector3(x, y + 1.0, t * L), 0.08, k.OAK, WOOD)
+				k.beam(Vector3(x, y - 0.22, t * L), Vector3(x, y + 1.0, t * L), 0.08, BEAM, WOOD)
 				k.bead(Vector3(x, y + 1.03, t * L), 0.065, 0.05, k.GILT, k.BRASS)
 				tops.append(Vector3(x, y + 0.93, t * L))
 			for i in 5:
@@ -94,17 +96,17 @@ static func wet_loaf() -> Node3D:
 ## A barrow of bread for the first crossing (origin at the wheel's foot, handles towards -z).
 static func bread_barrow() -> Node3D:
 	return node("bread_barrow", func(k):
-		k.hoop(Vector3(0, 0.27, 0.62), 0.25, 0.035, k.OAK.darkened(0.2), Basis(F, PI * 0.5), 16, WOOD)
+		k.hoop(Vector3(0, 0.27, 0.62), 0.25, 0.035, BEAM.darkened(0.2), Basis(F, PI * 0.5), 16, WOOD)
 		for i in 6:
-			k.beam(Vector3(0, 0.27, 0.62), Vector3(0, 0.27, 0.62) + Basis(R, TAU * i / 6.0) * (U * 0.24), 0.03, k.OAK, WOOD)
+			k.beam(Vector3(0, 0.27, 0.62), Vector3(0, 0.27, 0.62) + Basis(R, TAU * i / 6.0) * (U * 0.24), 0.03, BEAM, WOOD)
 		k.beam(Vector3(-0.12, 0.27, 0.62), Vector3(0.12, 0.27, 0.62), 0.04, k.IRON)
 		for x in [-1.0, 1.0]:
-			k.beam(Vector3(x * 0.13, 0.28, 0.66), Vector3(x * 0.30, 0.60, -0.95), 0.05, k.OAK, WOOD)
-			k.beam(Vector3(x * 0.24, 0.42, -0.28), Vector3(x * 0.26, 0.0, -0.34), 0.045, k.OAK, WOOD)
-		k.block(Vector3(0, 0.45, 0.02), Vector3(0.58, 0.04, 0.92), k.OAK, Basis(R, 0.17), WOOD)
+			k.beam(Vector3(x * 0.13, 0.28, 0.66), Vector3(x * 0.30, 0.60, -0.95), 0.05, BEAM, WOOD)
+			k.beam(Vector3(x * 0.24, 0.42, -0.28), Vector3(x * 0.26, 0.0, -0.34), 0.045, BEAM, WOOD)
+		k.block(Vector3(0, 0.45, 0.02), Vector3(0.58, 0.04, 0.92), BEAM, Basis(R, 0.17), WOOD)
 		for x in [-1.0, 1.0]:
-			k.block(Vector3(x * 0.32, 0.58, 0.02), Vector3(0.035, 0.27, 0.95), k.OAK.lightened(0.06), Basis(F, -x * 0.24) * Basis(R, 0.17), WOOD)
-		k.block(Vector3(0, 0.52, 0.49), Vector3(0.66, 0.28, 0.035), k.OAK.lightened(0.04), Basis(R, 0.30), WOOD)
+			k.block(Vector3(x * 0.32, 0.58, 0.02), Vector3(0.035, 0.27, 0.95), BEAM.lightened(0.06), Basis(F, -x * 0.24) * Basis(R, 0.17), WOOD)
+		k.block(Vector3(0, 0.52, 0.49), Vector3(0.66, 0.28, 0.035), BEAM.lightened(0.04), Basis(R, 0.30), WOOD)
 		for i in 7:
 			_loaf(k, Vector3(((i % 3) - 1) * 0.17, 0.52 + 0.11 * int(i / 3.0) - 0.04 * int(int(i / 3.0) == 2), -0.22 + 0.21 * (i % 4) * 0.8), 1.0, i * 0.9, CRUST.lightened(0.06 * (i % 3)))
 		k.face(Vector3(-0.33, 0.70, -0.36), Vector3(0.33, 0.70, -0.36), Vector3(0.35, 0.56, -0.44), Vector3(-0.35, 0.56, -0.44), LINEN, k.SILK, 0.0, 0.04), 110.0)
@@ -114,13 +116,13 @@ static func bread_barrow() -> Node3D:
 static func bread_crate(kind = 0) -> Node3D:
 	var rolls := int(kind) == 1
 	return node("bread_crate_%d" % int(kind), func(k):
-		k.block(Vector3(0, 0.04, 0), Vector3(0.86, 0.05, 0.56), k.OAK, Basis.IDENTITY, WOOD)
+		k.block(Vector3(0, 0.04, 0), Vector3(0.86, 0.05, 0.56), BEAM, Basis.IDENTITY, WOOD)
 		for x in [-1.0, 1.0]:
 			for y in 2:
-				k.block(Vector3(x * 0.42, 0.13 + y * 0.13, 0), Vector3(0.03, 0.10, 0.56), k.OAK.lightened(0.05 * y), Basis.IDENTITY, WOOD)
+				k.block(Vector3(x * 0.42, 0.13 + y * 0.13, 0), Vector3(0.03, 0.10, 0.56), BEAM.lightened(0.05 * y), Basis.IDENTITY, WOOD)
 		for z in [-1.0, 1.0]:
 			for y in 2:
-				k.block(Vector3(0, 0.13 + y * 0.13, z * 0.27), Vector3(0.86, 0.10, 0.03), k.OAK.lightened(0.04 + 0.05 * y), Basis.IDENTITY, WOOD)
+				k.block(Vector3(0, 0.13 + y * 0.13, z * 0.27), Vector3(0.86, 0.10, 0.03), BEAM.lightened(0.04 + 0.05 * y), Basis.IDENTITY, WOOD)
 		for i in 8:
 			var p := Vector3(-0.29 + 0.19 * (i % 4), 0.28 + 0.03 * sin(i * 2.0), -0.12 + 0.23 * int(i / 4.0))
 			if rolls:
@@ -136,13 +138,13 @@ static func bread_crate(kind = 0) -> Node3D:
 static func door_chair() -> Node3D:
 	return node("door_chair", func(k):
 		for x in [-1.0, 1.0]:
-			k.beam(Vector3(x * 0.21, 0, 0.20), Vector3(x * 0.20, 0.46, 0.18), 0.045, k.OAK, WOOD)
-			k.beam(Vector3(x * 0.21, 0, -0.20), Vector3(x * 0.22, 1.02, -0.27), 0.045, k.OAK, WOOD)
-			k.beam(Vector3(x * 0.21, 0.20, 0.19), Vector3(x * 0.21, 0.22, -0.21), 0.025, k.OAK.lightened(0.08), WOOD)
+			k.beam(Vector3(x * 0.21, 0, 0.20), Vector3(x * 0.20, 0.46, 0.18), 0.045, BEAM, WOOD)
+			k.beam(Vector3(x * 0.21, 0, -0.20), Vector3(x * 0.22, 1.02, -0.27), 0.045, BEAM, WOOD)
+			k.beam(Vector3(x * 0.21, 0.20, 0.19), Vector3(x * 0.21, 0.22, -0.21), 0.025, BEAM.lightened(0.08), WOOD)
 		k.block(Vector3(0, 0.46, 0), Vector3(0.47, 0.05, 0.45), Color("d9b672"), Basis.IDENTITY, WOOD)
 		k.lathe(Vector3(0, 0.485, 0.0), PackedVector2Array([Vector2(0.004, 0), Vector2(0.19, 0.0), Vector2(0.20, 0.03), Vector2(0.14, 0.055), Vector2(0.004, 0.045)]), Color("a7586a"), 14, k.BASE)
 		for y in [0.66, 0.80, 0.94]:
-			k.block(Vector3(0, y, -0.235 - 0.05 * (y - 0.6)), Vector3(0.42, 0.055, 0.022), k.OAK.lightened(0.06), Basis(R, -0.12), WOOD), 90.0)
+			k.block(Vector3(0, y, -0.235 - 0.05 * (y - 0.6)), Vector3(0.42, 0.055, 0.022), BEAM.lightened(0.06), Basis(R, -0.12), WOOD), 90.0)
 
 
 # ---- 6: the postman --------------------------------------------------------------------------------------------------
@@ -206,9 +208,9 @@ static func stamped_post() -> Node3D:
 static func letterbox() -> Node3D:
 	var n := Node3D.new()
 	n.add_child(node("letterbox", func(k):
-		k.beam(Vector3(0, -0.4, 0), Vector3(0, 1.02, 0), 0.13, k.OAK, WOOD)
+		k.beam(Vector3(0, -0.4, 0), Vector3(0, 1.02, 0), 0.13, BEAM, WOOD)
 		k.block(Vector3(0, 0.03, 0), Vector3(0.44, 0.16, 0.44), k.STONE.darkened(0.2), Basis(U, 0.3), ROCK)
-		k.beam(Vector3(0, 0.66, 0.05), Vector3(0, 0.98, 0.20), 0.06, k.OAK, WOOD)
+		k.beam(Vector3(0, 0.66, 0.05), Vector3(0, 0.98, 0.20), 0.06, BEAM, WOOD)
 		k.block(Vector3(0, 1.26, 0), Vector3(0.52, 0.46, 0.40), POST_RED)
 		for s in [-1.0, 1.0]:
 			k.block(Vector3(0, 1.575, s * 0.125), Vector3(0.62, 0.035, 0.31), Color("3f4a5e"), Basis(R, s * 0.52), WOOD)
@@ -232,14 +234,37 @@ static func letterbox() -> Node3D:
 
 # ---- 7: the stones ---------------------------------------------------------------------------------------------------
 
+## A standing stone: six uneven sides, worn shoulders, a slanting head, moss where the rain lies. r = its half width,
+## height and half depth.
+static func _slab(k, at: Vector3, r: Vector3, tint: Color, seed: int, slant := 0.10) -> void:
+	var levels := [[-0.18, 1.10], [0.07, 1.06], [0.42, 1.0], [0.80, 0.90], [0.945, 0.70], [1.0, 0.40]]
+	var rows: Array = []
+	for l in levels:
+		var ring := PackedVector3Array()
+		for j in 6:
+			var a := TAU * j / 6.0 + 0.24 * sin(seed * 3.1 + j * 2.3)
+			var f: float = l[1] * (1.0 + 0.09 * sin(seed * 5.7 + j * 4.1) + 0.03 * sin(j * 2.9 + l[0] * 7.0))
+			var x := sin(a) * f
+			ring.append(at + Vector3(x * r.x, (l[0] + slant * x * smoothstep(0.4, 1.0, l[0])) * r.y, cos(a) * f * r.z))
+		rows.append(ring)
+	for i in rows.size() - 1:
+		for j in 6:
+			var b := (j + 1) % 6
+			k.face(rows[i][j], rows[i][b], rows[i + 1][b], rows[i + 1][j], tint.darkened([0.26, 0.10, 0.02, 0.0, -0.05][i] + 0.05 * sin(seed + j * 3.3)), ROCK)
+	var top: PackedVector3Array = rows[-1]
+	for j in [0, 2, 4]:
+		k.face(top[j], top[(j + 1) % 6], top[(j + 2) % 6], (top[0] + top[2] + top[4]) / 3.0, tint.lightened(0.10), ROCK)
+
+
 ## A slab like the others in the line. This one has feet ("Feet": mud, two eyes; hidden while anyone looks).
 static func walker() -> Node3D:
 	var n := Node3D.new()
 	var slab := node("walker_slab", func(k):
-		k.lathe(Vector3(0, 0.30, 0), PackedVector2Array([Vector2(0.004, -0.30), Vector2(0.40, -0.28), Vector2(0.46, 0.0), Vector2(0.40, 0.62), Vector2(0.27, 0.98), Vector2(0.12, 1.10), Vector2(0.004, 1.12)]), Color("8f8b96"), 9, ROCK, Basis(U, 0.4).scaled(Vector3(1.0, 1.0, 0.52)))
+		_slab(k, Vector3.ZERO, Vector3(0.52, 1.52, 0.30), Color("d9cbb0"), 3)
 		for i in 9:
 			var a := 2.4 * i
-			k.bead(Vector3(sin(a) * 0.24, 1.14 + 0.10 * cos(a * 1.7), cos(a) * 0.11), 0.10, 0.06, k.MOSS.lightened(0.08 * (i % 3)), k.GREEN, 0.03), 150.0)
+			var x := sin(a) * (0.06 + 0.017 * i)
+			k.bead(Vector3(x, 1.515 + 0.16 * x, cos(a) * 0.10), 0.10 + 0.02 * (i % 3), 0.035, k.MOSS.lightened(0.10 * (i % 3)), k.GREEN), 150.0)
 	slab.name = "Slab"
 	n.add_child(slab)
 	var feet := node("walker_feet", func(k):
@@ -253,27 +278,42 @@ static func walker() -> Node3D:
 	return n
 
 
-## The little ones under the bank: five drops of mud with eyes, round a hollow of warm moss.
+## The little ones at the foot of the slope: five drops of mud with eyes, pressed together in a nest of moss.
 static func brood() -> Node3D:
 	return node("brood", func(k):
-		k.lathe(Vector3(0, -0.02, 0), PackedVector2Array([Vector2(0.78, 0.0), Vector2(0.70, 0.12), Vector2(0.50, 0.13), Vector2(0.38, 0.05), Vector2(0.004, 0.03)]), k.MOSS, 16, k.GREEN)
+		k.lathe(Vector3(0, -0.04, 0), PackedVector2Array([Vector2(1.0, -0.10), Vector2(0.92, 0.05), Vector2(0.72, 0.10), Vector2(0.52, 0.06), Vector2(0.004, 0.05)]), k.MOSS.lightened(0.10), 18, k.GREEN)
+		for i in 26:
+			var a := 2.39996 * i
+			var r := 0.62 + 0.34 * fposmod(sin(i * 5.7) * 9.0, 1.0)
+			k.bead(Vector3(sin(a) * r, 0.10 - 0.10 * (r - 0.62), cos(a) * r), 0.10, 0.05, (k.MOSS if i % 3 else k.LIME).lightened(0.06 * (i % 4)), k.GREEN)
+		for i in 9:
+			var a := 0.7 * i + 0.2
+			k.leaf(Vector3(sin(a) * 0.86, 0.06, cos(a) * 0.86), Vector3(sin(a) * 0.16, 0.24, cos(a) * 0.16), 0.045, k.LEAF.lightened(0.08 * (i % 3)))
 		for i in 5:
 			var a := TAU * i / 5.0 + 0.3
-			var p := Vector3(sin(a) * 0.30, 0.05, cos(a) * 0.30)
-			var s := 0.75 + 0.22 * sin(i * 2.3)
-			k.lathe(p, PackedVector2Array([Vector2(0.004, 0), Vector2(0.115, 0.0), Vector2(0.135, 0.07), Vector2(0.09, 0.17), Vector2(0.03, 0.235), Vector2(0.004, 0.245)]), MUD.lightened(0.07 * (i % 3)), 10, k.BASE, Basis.IDENTITY.scaled(Vector3.ONE * s))
+			var s := 1.12 + 0.34 * sin(i * 2.3)
+			var p := Vector3(sin(a) * 0.36, 0.05, cos(a) * 0.36) if i < 4 else Vector3(0.02, 0.06, 0.0)
+			var mud := MUD.lightened(0.08 + 0.07 * (i % 3))
+			k.lathe(p, PackedVector2Array([Vector2(0.004, 0), Vector2(0.125, 0.0), Vector2(0.155, 0.07), Vector2(0.115, 0.17), Vector2(0.045, 0.235), Vector2(0.004, 0.25)]), mud, 12, k.BASE, Basis.IDENTITY.scaled(Vector3.ONE * s))
 			for e in [-1.0, 1.0]:
-				var d := Vector3(sin(a + e * 0.34), 0.0, cos(a + e * 0.34))
-				k.bead(p + d * 0.115 * s + U * 0.10 * s, 0.022, 0.024, Color("fff2cf"), k.LAMP), 60.0)
+				var d := Vector3(sin(a + e * 0.36), 0.0, cos(a + e * 0.36))
+				k.bead(p + d * 0.132 * s + U * 0.115 * s, 0.032 * s, 0.036 * s, Color("fff2cf"), k.LAMP)
+				k.bead(p + d * 0.158 * s + U * 0.112 * s, 0.013 * s, 0.017 * s, Color("3a2a30")), 70.0)
 
 
-## A white peg with a red cord, the kind surveyors believe in.
+## A white peg with two red bands and a cord, the kind surveyors believe in: chest high, to be seen over the meadow.
 static func peg() -> Node3D:
 	return node("peg", func(k):
-		k.beam(Vector3(0, -0.3, 0), Vector3(0, 0.78, 0), 0.055, Color("f4efe2"), WOOD)
-		k.lathe(Vector3(0, 0.78, 0), PackedVector2Array([Vector2(0.04, 0), Vector2(0.03, 0.05), Vector2(0.002, 0.075)]), POST_RED, 6)
-		k.hoop(Vector3(0, 0.62, 0), 0.036, 0.011, POST_RED, Basis.IDENTITY, 8, k.BASE)
-		k.cord(PackedVector3Array([Vector3(0.03, 0.62, 0), Vector3(0.10, 0.52, 0.02), Vector3(0.11, 0.38, 0.03)]), 0.008, POST_RED), 110.0)
+		k.beam(Vector3(0, -0.35, 0), Vector3(0, 1.50, 0), 0.105, Color("fffaf0"), WOOD)
+		for y in [0.92, 1.30]:
+			k.block(Vector3(0, y, 0), Vector3(0.113, 0.17, 0.113), POST_RED)
+		k.lathe(Vector3(0, 1.50, 0), PackedVector2Array([Vector2(0.080, 0), Vector2(0.060, 0.09), Vector2(0.002, 0.15)]), POST_RED, 4, k.BASE, Basis(U, PI * 0.25))
+		k.hoop(Vector3(0, 1.10, 0), 0.070, 0.019, k.ROPE, Basis.IDENTITY, 10, k.BASE)
+		for s in [-1.0, 1.0]:
+			k.cord(PackedVector3Array([Vector3(0.062, 1.10, 0.02 * s), Vector3(0.15, 0.94, 0.05 * s), Vector3(0.15, 0.72 + 0.05 * s, 0.08 * s)]), 0.013, k.ROPE)
+		for i in 6:
+			var a := TAU * i / 6.0
+			k.block(Vector3(sin(a) * 0.17, 0.04, cos(a) * 0.17), Vector3(0.17, 0.13 + 0.03 * (i % 2), 0.13), k.STONE.darkened(0.08 * (i % 3)), Basis(U, a), ROCK), 170.0)
 
 
 ## The last peg of the line: a long pennant that flies one way, wind or no wind (towards local +z).
@@ -281,21 +321,21 @@ static func pennant_peg() -> Node3D:
 	var n := Node3D.new()
 	n.add_child(peg())
 	n.add_child(node("pennant", func(k):
-		k.beam(Vector3(0, 0.7, 0), Vector3(0, 1.72, 0), 0.03, Color("f4efe2"), WOOD)
-		k.bead(Vector3(0, 1.74, 0), 0.03, 0.03, k.GILT, k.BRASS)
+		k.beam(Vector3(0, 1.5, 0), Vector3(0, 3.02, 0), 0.042, Color("fffaf0"), WOOD)
+		k.bead(Vector3(0, 3.05, 0), 0.045, 0.045, k.GILT, k.BRASS)
 		for s in [0.0, 0.004]:
-			var top := 1.68
-			for i in 4:
-				var z0 := i * 0.27
-				var z1 := (i + 1) * 0.27
-				var w0 := 0.22 * (1.0 - i / 4.4)
-				var w1 := 0.22 * (1.0 - (i + 1) / 4.4)
+			var top := 2.96
+			for i in 5:
+				var z0 := i * 0.32
+				var z1 := (i + 1) * 0.32
+				var w0 := 0.34 * (1.0 - i / 5.4)
+				var w1 := 0.34 * (1.0 - (i + 1) / 5.4)
 				var a := Vector3(s, top - 0.02 * i, z0)
 				var b := Vector3(s, top - 0.02 * (i + 1), z1)
 				if s == 0.0:
 					k.face(a, b, b - U * w1, a - U * w0, POST_RED, k.SILK, 0.05 * i, 0.05 * (i + 1))
 				else:
-					k.face(b, a, a - U * w0, b - U * w1, POST_RED.lightened(0.08), k.SILK, 0.05 * (i + 1), 0.05 * i), 130.0))
+					k.face(b, a, a - U * w0, b - U * w1, POST_RED.lightened(0.08), k.SILK, 0.05 * (i + 1), 0.05 * i), 170.0))
 	return n
 
 
@@ -330,23 +370,76 @@ static func coals() -> Node3D:
 
 
 ## A flat stone somebody keeps warm: a ring of small ones round it, a glow in the cracks (node "Glow").
+## A stone out of a brook.
+static func _pebble(k, p: Vector3, r: float, col: Color, turn := 0.0) -> void:
+	k.lathe(p, PackedVector2Array([Vector2(0.72, -0.5) * r, Vector2(1.0, 0.02) * r, Vector2(0.84, 0.40) * r, Vector2(0.48, 0.62) * r, Vector2(0.003, 0.68 * r)]),
+		col, 9, ROCK, Basis(U, turn) * Basis.from_scale(Vector3(1.22, 1.0, 0.86)))
+
+
+## Where the stones climb: their mud on top of the wall and down both its sides (local x along the wall).
+static func wall_mud() -> Node3D:
+	return node("wall_mud", func(k):
+		for i in 9:
+			var x := -0.62 + 0.155 * i
+			var side := [0.0, 1.0, -1.0][i % 3] as float
+			var p := Vector3(x, 1.035 + 0.02 * sin(i * 3.0), 0.09 * sin(i * 2.3)) if side == 0.0 else Vector3(x, 0.36 + 0.13 * (i % 4), side * 0.33)
+			var up := U if side == 0.0 else F * side
+			var frame: Basis = k.axis_basis(up)
+			k.lathe(p, PackedVector2Array([Vector2(0.12, -0.02), Vector2(0.10, 0.025), Vector2(0.05, 0.045), Vector2(0.003, 0.05)]), MUD.lightened(0.05 * (i % 3)), 9, k.BASE, frame * Basis.from_scale(Vector3(1.0, 1.0, 1.5)))
+			for j in 3:
+				k.bead(p + frame * Vector3(0.09 * (j - 1), 0.02, 0.16), 0.035, 0.022, MUD), 70.0)
+
+
+const ROUND := [[0.0, 0.93, -0.40], [0.2, 1.02, -0.05], [0.4, 1.0, 0.30], [0.58, 0.88, 0.60], [0.74, 0.66, 0.82], [0.88, 0.36, 0.95], [1.0, 0.0, 1.0]]
+
+
+## The skin of the round stone: heading a, level l from its foot (0) to its crown (1).
+static func _skin(a: float, l: float) -> Vector3:
+	var i := 1
+	while i < ROUND.size() - 1 and l > ROUND[i][0]:
+		i += 1
+	var t := clampf(inverse_lerp(ROUND[i - 1][0], ROUND[i][0], l), 0.0, 1.0)
+	var r := lerpf(ROUND[i - 1][1], ROUND[i][1], t) * (1.0 + 0.09 * sin(2.0 * a + 0.7) + 0.06 * sin(3.0 * a + 2.1) + 0.025 * sin(5.0 * a + l * 5.0))
+	return Vector3(sin(a) * r * 0.80, (lerpf(ROUND[i - 1][2], ROUND[i][2], t) + 0.06 * r * sin(a + 0.6)) * 0.52, cos(a) * r * 0.66)
+
+
 static func warm_stone() -> Node3D:
 	var n := Node3D.new()
 	n.add_child(node("warm_stone", func(k):
-		k.lathe(Vector3(0, -0.05, 0), PackedVector2Array([Vector2(0.62, 0.0), Vector2(0.66, 0.16), Vector2(0.55, 0.30), Vector2(0.30, 0.36), Vector2(0.004, 0.37)]), Color("7f7480"), 10, ROCK, Basis(U, 0.3).scaled(Vector3(1.1, 1.0, 0.85)))
-		for i in 9:
-			var a := TAU * i / 9.0
-			k.block(Vector3(sin(a) * 0.95, 0.03, cos(a) * 0.80), Vector3(0.24, 0.17, 0.19), k.STONE.darkened(0.16 + 0.07 * (i % 3)), Basis(U, a * 1.7), ROCK), 110.0))
+		var rows: Array = []
+		for l in [0.0, 0.17, 0.36, 0.56, 0.74, 0.88, 0.97]:
+			var j := rows.size()
+			var ring := PackedVector3Array()
+			for i in 13:
+				ring.append(_skin(TAU * (i + 0.20 * sin(j * 2.1 + i * 1.7)) / 13.0, l) * (1.0 + 0.028 * sin(i * 3.7 + j * 5.1)))
+			rows.append(ring)
+		for j in rows.size() - 1:
+			for i in 13:
+				var tint := Color("cdbba4").darkened([0.24, 0.10, 0.03, 0.0, 0.0, 0.02][j] + 0.045 * sin(i * 2.3 + j * 3.9))
+				if (i + j) % 13 == 4:
+					tint = Color("efe6d6")          # a vein of quartz, right over the back of it
+				var b := (i + 1) % 13
+				k.face(rows[j][i], rows[j][b], rows[j + 1][b], rows[j + 1][i], tint, ROCK)
+		var crown: PackedVector3Array = rows[-1]
+		for i in range(1, 12, 2):
+			k.face(crown[0], crown[i], crown[i + 1], crown[mini(i + 2, 12)], Color("d6c6b1"), ROCK)
+		for i in 4:
+			var a := 3.5 + 0.42 * i
+			var p := _skin(a, 0.24 + 0.09 * (i % 2))
+			k.lathe(p * 0.99, PackedVector2Array([Vector2(0.15, -0.01), Vector2(0.11, 0.022), Vector2(0.003, 0.03)]), k.MOSS.lightened(0.10 * (i % 3)), 7, k.GREEN, k.axis_basis(p.normalized()))
+		for i in 13:
+			var a := TAU * (i + 0.18 * sin(i * 2.9)) / 13.0
+			var s := 0.125 + 0.05 * absf(sin(i * 4.7))
+			_pebble(k, Vector3(sin(a) * (1.04 + 0.05 * sin(i * 3.3)), 0.02, cos(a) * (0.86 + 0.05 * cos(i * 2.1))), s, k.STONE.darkened(0.05 + 0.08 * (i % 3)), a), 110.0))
 	var g := MeshInstance3D.new()
 	g.name = "Glow"
 	g.mesh = mesh("warm_cracks", func(k):
 		for i in 5:
 			var a := TAU * i / 5.0 + 0.5
 			var pts := PackedVector3Array()
-			for j in 5:
-				var t := j / 4.0
-				var r := 0.06 + 0.52 * t
-				pts.append(Vector3(sin(a + 0.35 * sin(t * 5.0 + i)) * r * 1.08, 0.335 - 0.12 * t * t * t - 0.02 * t, cos(a + 0.35 * sin(t * 5.0 + i)) * r * 0.84))
+			for j in 9:
+				var p := _skin(a + 0.36 * sin(j * 1.15 + i), 0.97 - 0.075 * j)
+				pts.append(p * 1.022)
 			k.cord(pts, 0.012, Color.WHITE, k.BASE, 4))
 	g.material_override = glow(Color("#ff8a3a"), 1.2)
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -360,15 +453,15 @@ static func field_desk() -> Node3D:
 	return node("field_desk", func(k):
 		for i in 3:
 			var a := TAU * i / 3.0
-			k.beam(Vector3(sin(a) * 0.46, 0, cos(a) * 0.40), Vector3(sin(a) * 0.10, 0.86, cos(a) * 0.10), 0.04, k.OAK, WOOD)
-		k.block(Vector3(0, 0.88, 0), Vector3(0.94, 0.03, 0.66), k.OAK, Basis(R, 0.10), WOOD)
+			k.beam(Vector3(sin(a) * 0.46, 0, cos(a) * 0.40), Vector3(sin(a) * 0.10, 0.86, cos(a) * 0.10), 0.04, BEAM, WOOD)
+		k.block(Vector3(0, 0.88, 0), Vector3(0.94, 0.03, 0.66), BEAM, Basis(R, 0.10), WOOD)
 		k.block(Vector3(0.02, 0.902, 0.0), Vector3(0.74, 0.006, 0.50), PAPER, Basis(R, 0.10) * Basis(U, 0.05))
 		for i in 7:
 			k.block(Vector3(-0.22 + 0.075 * i, 0.911 - 0.002 * i, -0.03 + 0.06 * sin(i * 2.0)), Vector3(0.035, 0.004, 0.022), Color("8d8593"), Basis(R, 0.10) * Basis(U, i * 0.6))
 		k.cord(PackedVector3Array([Vector3(-0.30, 0.925, 0.14), Vector3(-0.10, 0.918, 0.09), Vector3(0.12, 0.917, 0.12), Vector3(0.31, 0.92, 0.06)]), 0.006, POST_RED)
 		k.bead(Vector3(-0.32, 0.95, -0.17), 0.045, 0.04, k.GILT, k.BRASS)
-		k.beam(Vector3(0.95, 0, 0.15), Vector3(0.95, 1.18, 0.15), 0.035, k.OAK, WOOD)
+		k.beam(Vector3(0.95, 0, 0.15), Vector3(0.95, 1.18, 0.15), 0.035, BEAM, WOOD)
 		for i in 3:
 			var a := TAU * i / 3.0
-			k.beam(Vector3(0.95 + sin(a) * 0.34, 0, 0.15 + cos(a) * 0.34), Vector3(0.95, 0.86, 0.15), 0.028, k.OAK, WOOD)
+			k.beam(Vector3(0.95 + sin(a) * 0.34, 0, 0.15 + cos(a) * 0.34), Vector3(0.95, 0.86, 0.15), 0.028, BEAM, WOOD)
 		k.lathe(Vector3(0.95, 1.24, -0.10), PackedVector2Array([Vector2(0.004, 0), Vector2(0.05, 0.0), Vector2(0.05, 0.30), Vector2(0.065, 0.31), Vector2(0.065, 0.42), Vector2(0.004, 0.42)]), k.GILT, 12, k.BRASS, Basis(R, PI * 0.5 - 0.15)), 90.0)

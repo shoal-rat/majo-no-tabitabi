@@ -9,7 +9,7 @@ extends RefCounted
 const Places := preload("res://systems/byways/places.gd")
 const Cond := preload("res://systems/byways/cond.gd")
 const DIR := "res://systems/byways/marks/"
-const KINDS := ["prop", "lamps", "mills", "cloud", "stones", "stall", "letterbox", "garden", "footbridge", "flock", "mist"]
+const KINDS := ["prop", "lamps", "mills", "cloud", "stones", "stall", "letterbox", "garden", "footbridge", "flock", "mist", "pool"]
 const CAP := {"mobile": 40, "low": 40, "med": 80, "high": 160}
 const NEAR := 160.0
 const FAR := 190.0

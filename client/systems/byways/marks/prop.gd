@@ -1,7 +1,7 @@
 extends "res://systems/byways/marks/piece.gd"
 ## prop — a thing that stays: {file (sculpt) | fn (props.gd; arg?), at, face?, toward? "star" (it points at one), size?,
 ## col? [r, h] (solid), night? (seen from dusk to dawn only), light? [colour, energy, reach, height], look? "script" (a key
-## to look at it), afloat? (it rides on the water, `draft` m deep)}.
+## to look at it), lie? (flat on the slope), afloat? (it rides on the water, `draft` m deep)}.
 
 var _node: Node3D
 var _lamp
@@ -16,6 +16,8 @@ func build() -> void:
 	if d.get("afloat", false):
 		at.y -= float(d.get("draft", 0.2))
 	add(_node, at, star_yaw(at, Places.yaw(d.at, float(d.get("face", 0.0)))) if d.has("toward") else Places.yaw(d.at, float(d.get("face", 0.0))), float(d.get("size", 1.0)))
+	if d.get("lie", false):
+		_node.basis = lie(at) * _node.basis
 	if d.has("col"):
 		Props.WP.collider(root, at, float(d.col[0]), at.y - 0.3, at.y + float(d.col[1]), id)
 	if d.has("look"):

@@ -51,7 +51,10 @@
 		"tint": [["coat", "#8f7a56"], ["blouse|collar", "#f2ead8"], ["skirt", "#6d655f"], ["Hair", "#e6e3dc"]],
 		"scale": 0.93,
 		"when": { "any": [{ "byway": "mill_song" }, { "run": { "id": "mill_song", "n": ["ride", "last"] } }] },
-		"spots": [{ "at": { "p": [2235.2, -428.8] }, "face": 2.4 }],
+		"spots": [
+			{ "when": { "byway": { "id": "mill_song", "end": "day" }, "hour": [7, 18] }, "at": { "p": [2235.2, -428.8] }, "face": 2.4 },
+			{ "at": { "p": [2234.2, -429.6] }, "face": 2.4, "pose": "sit" }
+		],
 		"chat": [{ "dlg": "mill_song_grandpa" }]
 	},
 	"bw_bruno": {
