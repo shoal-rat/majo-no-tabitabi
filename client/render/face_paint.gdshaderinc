@@ -175,9 +175,9 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	vec2 tip = (n - vec2(0.0008, 1.3752)) / vec2(0.0011, 0.0016);
 	c = mix(c, min(base * 1.18 + 0.06, vec3(1.0)), 0.9 * face_edge(length(tip) - 1.0, 0.35) * close);
 	float wing = min(face_segment(n, vec2(-0.0021, 1.3762), vec2(-0.0033, 1.3727)), face_segment(n, vec2(-0.0033, 1.3727), vec2(-0.0018, 1.3712)));
-	c *= mix(vec3(1.0), vec3(0.82, 0.54, 0.48), 0.70 * (1.0 - bridge) * face_edge(wing - 0.00026, 0.00024) * close);
+	c *= mix(vec3(1.0), vec3(0.58, 0.40, 0.37), 0.88 * (1.0 - bridge) * face_edge(wing - 0.00026, 0.00024) * close);
 	vec2 foot = (n - vec2(-0.0010, 1.3694)) / vec2(0.0040, 0.0017);
-	c *= mix(vec3(1.0), vec3(0.96, 0.80, 0.77), 0.55 * exp(-dot(foot, foot)) * close);
+	c *= mix(vec3(1.0), vec3(0.95, 0.74, 0.70), 0.62 * exp(-dot(foot, foot)) * close);
 	if (bridge > 0.0) {
 		// a grown man's nose: the plane beside the ridge that turns from the light, and the ridge's edge down to the wing
 		float down = clamp((1.3930 - p.y) / 0.0192, 0.0, 1.0);
@@ -187,11 +187,11 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 		c *= mix(vec3(1.0), vec3(0.86, 0.62, 0.56), 0.70 * bridge * plane);
 		float dn = min(face_segment(n, vec2(-0.0022, 1.3930), vec2(-0.0046, 1.3738)), face_segment(n, vec2(-0.0046, 1.3738), vec2(-0.0014, 1.3702)));
 		float ridge = face_edge(dn - 0.00032, 0.00022) * (1.0 - smoothstep(1.3800, 1.3945, p.y));
-		c *= mix(vec3(1.0), vec3(0.72, 0.47, 0.42), 0.85 * bridge * ridge);
+		c *= mix(vec3(1.0), vec3(0.52, 0.34, 0.30), 0.85 * min(1.35 * bridge, 1.0) * ridge);
 	}
-	// the lines
+	// the lines: the fold over the eye, the shade of the lower lip. Full sun bleaches them, so they are deeper than they look.
 	float ink = line.r;
-	c *= mix(vec3(1.0), vec3(0.92, 0.60, 0.58), line.g * 0.95 * mix(1.0, f_skin.w, step(p.y, 1.36)));
+	c *= mix(vec3(1.0), p.y > 1.36 ? vec3(0.66, 0.43, 0.40) : vec3(0.92, 0.60, 0.58), line.g * 0.95 * (p.y > 1.36 ? 1.0 : f_skin.w));
 	// the bags under the eyes smooth out while a laugh pushes the cheeks up
 	float bags = smoothstep(1.3690, 1.3730, p.y) * (1.0 - smoothstep(1.3900, 1.3950, p.y)) * (1.0 - smoothstep(0.0540, 0.0600, p.x));
 	c *= mix(vec3(1.0), vec3(0.72, 0.46, 0.41), clamp(line.b * f_skin.y + line.a * f_skin.z, 0.0, 1.0) * 0.85 * (1.0 - bags * mood.x));
