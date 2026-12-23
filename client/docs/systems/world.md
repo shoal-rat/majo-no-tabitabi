@@ -134,6 +134,9 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
   full strength) into `mv_lamp_map` (rgb pool, a = pool luminance × lamp height), re-baked only when the map moves or
   the set changes. `mv_lamp_box` = origin, 1 / size, night fade smoothstep(.45, .85, max(night, eclipse × .8)).
   `render/lamps.gdshaderinc` reads it (look.md "How it fits together").
+- **Lit globes** (`render/glow_glass.gdshader`): the glow rows without a map (lamp globes, orbs, small flames) are
+  drawn as glass with a light in it: pale in the middle, the row's own colour deeper toward the rim, over the whole ball
+  as bright as the flat colour. The floating paper lanterns (`life/ambient_lantern`) share the same function.
 - Radii by quality tier are in `TIERS`; a `world` dictionary in a `data/quality.json` tier overrides keys.
 - Water: without a `water` system, one placeholder plane at y = 0 follows the camera. With it, systems/water draws
   the sea and the rock pools from `water.json`, and the pools' disc meshes in the static chunks are hidden. Light: a

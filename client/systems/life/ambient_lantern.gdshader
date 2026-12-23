@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 #include "res://render/colour_space.gdshaderinc"
+#include "res://render/glow_glass.gdshaderinc"
 
 uniform float u_time = 0.0;
 uniform vec3 glow_col = vec3(2.1, 0.96, 0.22);
@@ -14,5 +15,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mv_surface_out(glow_col);
+	ALBEDO = mv_surface_out(mv_glow_glass(glow_col, NORMAL, VIEW));
 }

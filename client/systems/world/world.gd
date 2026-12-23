@@ -2068,8 +2068,22 @@ func material(id: int) -> Material:
 		return _mats[id]
 	var m: Material = material_factory.call(row) if material_factory.is_valid() else null
 	if m == null:
-		m = _placeholder(row)
+		m = _glow_glass(row) if _is_glow(row) else _placeholder(row)
 	_mats[id] = m
+	return m
+
+
+## The web's glow materials that draw solid globes and flames.
+static func _is_glow(row: Dictionary) -> bool:
+	return str(row.get("type", "")) == "MeshBasicMaterial" and row.get("toneMapped", true) == false \
+		and not bool(row.get("transparent", false)) and row.get("map") == null and row.get("colorLinear", [0]).max() > 1.0
+
+
+func _glow_glass(row: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://render/glow_glass.gdshader")
+	m.set_shader_parameter("glow", Vector3(row.colorLinear[0], row.colorLinear[1], row.colorLinear[2]))
+	m.resource_name = "wm%d %s" % [int(row.get("id", -1)), str(row.get("name", ""))]
 	return m
 
 
