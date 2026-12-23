@@ -23,10 +23,8 @@ references below are shipped as textures or models.
   informed the retained inner curtain, outer approaches and towers that provide
   sightlines along the next wall. The [Eguisheim street study](atlas.md#field-studies)
   informed the timber corners, shutters, flowers and short, varied frontages.
-- [Mondstadt from above](https://www.hoyolab.com/article/23701221) and
-  [Fontaine at street level](https://www.hoyolab.com/article/21602117)
-  informed the empty space at crossings, contrast between blue and terracotta,
-  cafe furniture, fabric shade and lamps at pedestrian height.
+- The reference look asks for empty space at crossings, contrast between blue
+  and terracotta, cafe furniture, fabric shade and lamps at pedestrian height.
 
 The stills give proportions. They do not give surveyed lengths. The original
 capital's curtain spanned approximately 462 by 310 metres. The new outer
@@ -61,12 +59,13 @@ the road in front of the gate. Its checkpoint stays on the original route.
    garden and farm paint. The tree and trunk filters use the same clearings.
    Bridges clear their spans without levelling the ground below. These
    clearings also participate in spell protection and encounter placement.
-3. `townhouse.gd` builds reusable metre-scale meshes. The shell retains
-   roof shape, chimneys, cornices and windows at distance. The near pass
-   adds dormers, door hardware, deep sills, flowers and moving fabric.
+3. `townhouse.gd` builds reusable metre-scale meshes. The shell is the
+   walls, their stone foot, the roof and the chimney; the fronts on it are
+   painted house by house (see "City fronts"). The near pass adds corner
+   posts or quoins, dormers, the door and its hardware, and over the shop
+   a balcony, a striped canopy or a tiled pent roof on braces.
    The shared ornament shader filters stone joints and roof courses at
-   distance. Window lights vary per room. Clock hands and stall shutters
-   use the journey clock. Streetlamps and shop lamps register with the
+   distance. Clock hands and stall shutters use the journey clock. Streetlamps and shop lamps register with the
    existing night light map. The chimney batches reuse the ambient smoke
    shader. No additional image assets are required.
    Each of the four flowering tree varieties shares a trio of meshes from
@@ -92,24 +91,30 @@ the road in front of the gate. Its checkpoint stays on the original route.
 
 ## City fronts
 
-The bake's 539 houses in the City of Magic shared four painted window grids. `facades.gd` hides those walls and gives
-every house a front of its own, chosen by its number and stable from run to run: ten recipes (burgher, palazzo, brick,
-tower, painted, slate, lodge and three timber frames) of a lower and an upper wall, windows floor by floor (ten kinds,
-a loggia and an arcade), shutters, bands, a blind bay with a niche, a sundial, wall ties or a walled-up window, murals
-and climbing plants on the free sides; a side wall over an open place is dressed like a front (`on_show`). Pigments
-come in four families that drift through the quarters, and neighbours differ. A front is one instanced quad per free
-wall; `render/facade.gdshader` finds reveal, pane and a small room behind it along the view ray and lets hoods, sills
-and shutters throw their shadow along the sun. Rooms light up one by one after dusk by the journey clock, and a lit
-room licks the reveal and the wall round its window. The upper storeys of the two inns, which are rooms of
+The bake's 539 houses in the City of Magic shared four painted window grids, and the 272 houses of the outer districts one
+flat blue pane. `facades.gd` hides the bake's walls (the kit's plaster stays, two centimetres behind) and gives every house
+a front of its own, chosen by its number and stable from run to run: twelve recipes (burgher, palazzo, brick, tower,
+painted, slate, lodge, three timber frames, and cottage and mews for the smaller towns) of a lower and an upper wall,
+windows floor by floor (ten kinds, a loggia and an arcade), shutters, bands, a blind bay with a niche, a sundial, wall
+ties or a walled-up window, murals and climbing plants on the free sides; a side wall over an open place is dressed like
+a front (`on_show`). Pigments come in four families that drift through the quarters, and neighbours differ. A front is
+one instanced quad per free wall; `render/facade.gdshader` finds reveal, pane and room along the view ray and lets
+hoods, sills and shutters throw their shadow along the sun. The upper storeys of the two inns, which are rooms of
 `parts.json`, take the same way.
 
 - `data/city_houses.json` (`tools/world/city_houses.py`): the houses read back from the bake, with the open space in
   front of each storey so that nobody has a window onto a neighbour's wall.
-- `data/city_parts.json` (`tools/world/city_parts.py`): 2,700 places for what hangs, stands and grows on them: balcony
-  sets (garden, linen, parlour, herbs, a witch's corner), awnings, washing and flags across the lanes, trade signs,
-  posters, casks, crates, tubs, rain pipes, and along the roofline chimneys, dormers, vanes, finials, arbours, glass
-  lofts, turrets, masts and a telescope. Every place is tested by rays and boxes against the bake: a wall behind it,
-  floor under it, nothing in it, clear of doors, shop windows and everybody's spot in the stories.
+- `districts.gd` writes the same rows for its own houses as it builds them and hands them to `dress()`: the shop floor
+  is storey -1, a wide window with goods on either side of the kit's door. `CRAFTS` says which recipes a town has.
+  Casks, crates, tubs and benches stand under some shop windows, 2.6 m clear of every resident's route.
+- `data/city_parts.json` (`tools/world/city_parts.py`): 2,700 places for what hangs, stands and grows on the bake's
+  houses: balcony sets (garden, linen, parlour, herbs, a witch's corner), awnings, washing and flags across the lanes,
+  trade signs, posters, casks, crates, tubs, rain pipes, and along the roofline chimneys, dormers, vanes, finials,
+  arbours, glass lofts, turrets, masts and a telescope. Every place is tested by rays and boxes against the bake: a wall
+  behind it, floor under it, nothing in it, clear of doors, shop windows and everybody's spot in the stories.
+- The two inns share one plan and one hand (`inn()` in the same tool, `house_kit.gd` `_inn`): oak posts, rails and
+  crooked braces carry the timber of the upper storeys down to the street, field stones along the foot, a rose up the
+  street corner, a lantern on either side of the wide door, benches, casks and tubs where nobody walks.
 - `house_kit.gd` holds the shapes, `house_parts.gd` joins them on a worker thread into a few still meshes a chunk:
   roofline, lived-in things, window trim, fine parts (leaves, slats, handles) and a shadow mesh with a tenth of the
   triangles. Each layer has its own range by tier (`REACH`); low keeps the roofline only. Crates, casks, tubs, wood
@@ -120,8 +125,24 @@ room licks the reveal and the wall round its window. The upper storeys of the tw
 own shadow only within 30 m of the camera at high (14, 20, 48 on low, med, ultra). Beyond that a sub-mesh of the bake
 hands over to its large faces and to one solid per roof, sunk 13 cm so that it never shades its own tiles.
 
-After a new world bake run `city_houses.py`, `wall_frames.py`, `city_parts.py`, `village_parts.py` and `far_shade.py` in
-that order. Each file keeps the hash of the chunk it was made from; a chunk that has changed falls back to the bake.
+After a new world bake run `city_houses.py`, `wall_frames.py`, `city_parts.py`, `village_parts.py`, `window_rooms.py` and
+`far_shade.py` in that order. Each file keeps the hash of the chunk it was made from; a chunk that has changed falls back
+to the bake.
+
+## Windows
+
+`render/rooms.gdshaderinc` is what one sees through any pane: a room with its paper, shelves, a lamp and curtains,
+something on the sill, in a shop the goods of its trade, and over it the sky the glass mirrors. All of it is found along
+the view ray, nothing is modelled. Each room has its own evening by the journey clock: lamps come on between five and
+half past seven, go out one by one between ten and two, and one in seven burns on; a lit room licks the reveal and the
+wall round its window. The City's fronts and the outer districts use it in `render/facade.gdshader`.
+
+`window_rooms.gd` lays the same rooms behind the 1,883 panes of the bake that look into the open: the home town, the
+crown country, the villages, the inns and the City's shop floors, one mesh a chunk (`data/window_rooms.json`,
+`tools/world/window_rooms.py`). Beyond its reach (110, 190, 260 m on med, high, ultra; not on low) the bake's own panes
+show.
+
+The hearth of the nearest room she can walk into (`hearths.gd`) burns after dark for whoever passes within 50 m.
 
 ## Villages and farms
 

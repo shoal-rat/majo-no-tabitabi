@@ -19,6 +19,7 @@ const ORIEL_COL := 46
 const HEAD_COL := 48        # mural: motif, x (of 255 across), height (dm over the street), size (2 cm)
 const IVY_COL := 52         # ivy: cover (of 255), root x, height (dm), kind
 const BAL_COL := 56         # balcony at the storey's floor on the street side: middle (of 255 across), width (dm)
+const PROUD := 0.02         # the painted walls stand before the plaster they cover
 const GABLE_LIFT := 0.09    # crow-stepped gables: their stones stand 7 cm proud of the wall
 const DIGITS := "0123456789abcdefghijklmno"
 enum {PLASTER, TIMBER, BRICK, ASHLAR, PAINTED, SHINGLE, GROUND}
@@ -52,9 +53,12 @@ const RECIPES := {
 	"lodge": [ASHLAR, PLASTER, LANCET, ROUND, OCULUS, 0.15, 0.30, 0.16, [2, 1, 1], [MEDAL, SUNDIAL], [7, 1, 5]],
 	"frame_brick": [BRICK, TIMBER, SEGMENT, LEADED, LEADED, 0.2, 0.55, 0.12, [1, 0, 0], [TIES, WALLED], [0, 4]],
 	"frame_plaster": [PLASTER, TIMBER, LEADED, LEADED, LEADED, 0.3, 0.60, 0.12, [1, 0, 0], [NICHE, SUNDIAL], [0, 4]],
-	"frame_stone": [ASHLAR, TIMBER, ROUND, LEADED, LEADED, 0.2, 0.55, 0.15, [2, 0, 0], [NICHE], [4, 1]]}
+	"frame_stone": [ASHLAR, TIMBER, ROUND, LEADED, LEADED, 0.2, 0.55, 0.15, [2, 0, 0], [NICHE], [4, 1]],
+	"cottage": [PLASTER, PLASTER, TALL, TALL, SMALL, 0.95, 0.80, 0.10, [1, 0, 0], [SUNDIAL, NICHE, WALLED], [0, 3, 6]],
+	"mews": [ASHLAR, PLASTER, SEGMENT, TALL, SMALL, 0.90, 0.75, 0.12, [1, 1, 0], [NICHE, SUNDIAL, MEDAL], [3, 0, 1]]}
 const MIX := ["burgher", "palazzo", "brick", "burgher", "painted", "tower", "slate", "palazzo", "brick", "lodge", "burgher", "painted"]
 const FRAMED := ["frame_plaster", "frame_brick", "frame_plaster", "frame_stone"]
+const CELL := 192.0         # metres to a side of the squares the outer districts' fronts are drawn in
 
 var houses: Array = []
 var material: ShaderMaterial
@@ -155,6 +159,46 @@ func attach(local: Node3D, chunk: Dictionary, relief: Material) -> void:
 		buf.append_array(_house(i, origin))
 	_tex.update(plan)
 	parts.attach(local, chunk, _fit, relief)
+	_quads(local, buf)
+	for c in local.get_children():
+		if c is MeshInstance3D and str(c.name).get_slice("_", 0) in BAKED:
+			c.visible = false
+
+
+## The houses of the outer districts (districts.gd): rows like those of data/city_houses.json with the shop floor as storey
+## -1 in "a" and the storeys above in "b"; low, tall: where those begin and how high each is, as the kit built the house.
+func dress(root: Node3D, rows: Array, relief: Material) -> void:
+	var cells := {}
+	for i in rows.size():
+		var c := Vector2i((Vector2(rows[i].p[0], rows[i].p[1]) / CELL).floor())
+		if not cells.has(c):
+			cells[c] = []
+		cells[c].append(houses.size() + i)
+	houses.append_array(rows)
+	if material == null:
+		_setup()
+	else:
+		plan.crop(COLS, houses.size())
+		_tex = ImageTexture.create_from_image(plan)
+		material.set_shader_parameter("plan", _tex)
+	for c: Vector2i in cells:
+		var origin := Vector3(c.x + 0.5, 0.0, c.y + 0.5) * CELL
+		var local := Node3D.new()
+		local.name = "Fronts_%d_%d" % [c.x, c.y]
+		local.position = origin
+		root.add_child(local)
+		_fit = []
+		var things := {}
+		var buf := PackedFloat32Array()
+		for i: int in cells[c]:
+			buf.append_array(_house(i, origin))
+			_things(i, things)
+		_quads(local, buf).visibility_range_end = 1800.0
+		parts.hang(local, things, _fit, origin, relief)
+	_tex.update(plan)
+
+
+func _quads(local: Node3D, buf: PackedFloat32Array) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -168,9 +212,7 @@ func attach(local: Node3D, chunk: Dictionary, relief: Material) -> void:
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # the plaster blocks behind cast it
 	local.add_child(node)
-	for c in local.get_children():
-		if c is MeshInstance3D and str(c.name).get_slice("_", 0) in BAKED:
-			c.visible = false
+	return node
 
 
 func _texel(house: int, col: int, r: int, g: int, b: int, a: int) -> void:
@@ -228,7 +270,8 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
 	var foot := Vector3(h.p[0], h.y, h.p[1]) - origin
 	var blocks := [h.a] if h.b == null else [h.a, h.b]
-	var total: int = h.a[2] + (0 if h.b == null else h.b[2])
+	var kit: bool = h.has("low")
+	var total: int = h.a[2] + (0 if h.b == null else h.b[2]) - int(kit)
 	var tail: int = q.leaf + 16 * q.seed
 	for f in 4:
 		var fy := yaw + f * PI * 0.5
@@ -237,11 +280,11 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 		var free: String = h.free[f]
 		var show := on_show(h, f)
 		_header(i, h, q, f, total)
-		var first := 0
+		var first := -int(kit)
 		for bi in blocks.size():
 			var b: Array = blocks[bi]
-			var wide: float = b[0] if f % 2 == 0 else b[1]
-			var half: float = (b[1] if f % 2 == 0 else b[0]) * 0.5 + 0.02
+			var wide: float = (b[0] if f % 2 == 0 else b[1]) + 2.0 * PROUD
+			var half: float = (b[1] if f % 2 == 0 else b[0]) * 0.5 + PROUD
 			var mat: int = r[1] if bi == 1 or blocks.size() == 1 and h.tim else r[0]
 			var pig: Color = q.up if bi == 1 else q.lo
 			if f > 0 and mat == PAINTED:
@@ -257,19 +300,23 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 					pig = pig.lerp(Color(0.52, 0.47, 0.39), 0.22)
 			var bays := _bays(i, h, q, f, b, mat)
 			var centre := foot + fwd * (float(h.j) if bi == 1 else 0.0)
-			_face = Transform3D(Basis(Vector3.UP, fy), centre + n * half)
-			var s0 := -1
+			var lift := _lift(h, bi)
+			_face = Transform3D(Basis(Vector3.UP, fy).scaled_local(Vector3(1.0, lift.x, 1.0)), centre + n * half + Vector3.UP * lift.y)
+			var s0 := -2
 			for s in range(first, first + int(b[2]) + 1):
 				var open: bool = s < first + int(b[2]) and open_at(free, s + 1) > 0.45
 				if open:
-					_storey(i, h, q, f, s, total, bays, wide, mat)
-					if s0 < 0:
+					if s < 0:
+						_shopfront(i, h, q, f, bays, wide, mat)
+					else:
+						_storey(i, h, q, f, s, total, bays, wide, mat)
+					if s0 < -1:
 						s0 = s
-				elif s0 >= 0:
+				elif s0 > -2:
 					var y := FLOOR + s0 * FH
-					_wall(buf, centre + n * half - right * wide * 0.5 + Vector3.UP * y, fy, wide, (s - s0) * FH, pig, y,
-						i, bays + 8 * f + 64 * mat, s0 + 16 * total + 256 * int(q.trim), tail)
-					s0 = -1
+					_wall(buf, centre + n * half - right * wide * 0.5 + Vector3.UP * (y * lift.x + lift.y), fy, wide, (s - s0) * FH * lift.x, pig, y,
+						i, bays + 8 * f + 64 * mat, (s0 & 15) + 16 * total + 256 * int(q.trim), tail)
+					s0 = -2
 			first += int(b[2])
 		# the shop floor's blind sides, over the plinth
 		if f > 0 and open_at(free, 0) > 0.45 and h.has("s"):
@@ -286,7 +333,7 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 				Color(h.s[0] * 0.001, h.s[1] * 0.001, h.s[2] * 0.001), 0.5, i, bays + 8 * f + 64 * GROUND,
 				16 * total + 256 * int(q.trim), tail)
 	_gables(buf, i, h, q, foot, fwd, total, tail)
-	for b in h.get("bal", []):
+	for b in h.get("bal", h.get("over", [])):
 		var s := roundi((b[1] - FLOOR) / FH)
 		if s >= 0 and s < 11:
 			var wide: float = h.b[0] if h.b != null and s >= int(h.a[2]) else h.a[0]
@@ -304,10 +351,18 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 	return buf
 
 
+## Painted heights are the City's own (FLOOR, FH); where they come to stand on a house: x times the height plus y.
+func _lift(h: Dictionary, block: int) -> Vector2:
+	if not h.has("low"):
+		return Vector2(1.0, 0.0)
+	var k: float = (float(h.low) if block == 0 else float(h.tall)) / FH
+	return Vector2(k, (FH - FLOOR) * k if block == 0 else float(h.low) - FLOOR * k)
+
+
 func _bays(i: int, h: Dictionary, q: Dictionary, f: int, b: Array, mat: int) -> int:
 	if f % 2 == 1:
 		return clampi(roundi(float(b[1]) / 2.35), 2, 7)
-	if mat == TIMBER or h.tim:
+	if mat == TIMBER or h.tim or h.has("low"):
 		return int(b[3])                                  # the modelled posts stand on the bake's bay lines
 	var pitch: float = lerpf(1.55, 2.25, rnd(i, 21, 0, 0))
 	if q.name in ["palazzo", "painted", "lodge"]:
@@ -400,6 +455,8 @@ func _relief(i: int, q: Dictionary, f: int, show: bool, s: int, bays: int, wide:
 	var wooden := mat == TIMBER or win == LEADED
 	var sign_ := plan.get_pixel(HEAD_COL + f, i)
 	var ivy := plan.get_pixel(IVY_COL + f, i)
+	if s == 0 and mat == TIMBER and houses[i].has("low"):       # the beam the upper floors stand on
+		_slab(0.0, floor_y + 0.02, Vector3(wide + 0.10, 0.30, 0.15), OAK)
 	if band in [1, 2] and (show or f == 2) and not (ivy.r > 0.0 and ivy.b * 25.5 > floor_y):
 		_slab(0.0, floor_y + 0.085, Vector3(wide, 0.17, 0.10), trim * 0.94)
 		if band == 2:
@@ -422,7 +479,7 @@ func _relief(i: int, q: Dictionary, f: int, show: bool, s: int, bays: int, wide:
 			_slab(x, floor_y + float(w[1]) - 0.07, Vector3(2.0 * half + 0.42, 0.12, 0.19), OAK if wooden else trim)
 		if not show:
 			continue
-		if not wooden and top in [0, 3, 5]:
+		if not wooden and top in [0, 3, 5] and s >= 0:
 			var y: float = floor_y + float(w[2]) + (0.5 * half if top == 5 else 0.0) + 0.17
 			_slab(x, y + 0.04, Vector3(2.0 * half + 0.42, 0.08, 0.13), trim * 0.92)
 			_slab(x, y + 0.10, Vector3(2.0 * half + 0.52, 0.05, 0.19), trim)
@@ -433,6 +490,28 @@ func _relief(i: int, q: Dictionary, f: int, show: bool, s: int, bays: int, wide:
 		if boxes == 1:
 			_fit.append([Transform3D(_face.basis * Basis.from_scale(Vector3(2.0 * half + 0.12, 1.0, 1.0)), _face * Vector3(x, floor_y + float(w[1]) + 0.62 * rail, 0.0)),
 				null, (i * 5 + s) % 5])
+
+
+## The shop floor of an outer district's house: a wide window on either side of the door, which the kit models, and small
+## ones round the sides and at the back.
+func _shopfront(i: int, h: Dictionary, q: Dictionary, f: int, bays: int, wide: float, mat: int) -> void:
+	var row := 0
+	var win := SMALL
+	var decor := NONE
+	var at := 0
+	if f == 0:
+		win = SEGMENT if mat == BRICK or rnd(i, 50, 0, 0) < 0.4 else TALL
+		row = 2 | 3 << 2 | 2 << 8 | 3 << 10
+	else:
+		for b in bays:
+			var k := rnd(i, 51, f, b)
+			if k < 0.40 and open_at(h.free[f], 0, clampi(roundi(((b + 0.5) / bays - 0.5) * 2.8), -1, 1)) > 1.2:
+				row |= 1 << (2 * b)
+			elif decor == NONE and k > 0.55:
+				decor = WALLED if k < 0.85 else TIES
+				at = b
+	_texel(i, f * 11, row & 255, (row >> 8) & 63, win, decor | at << 4)
+	_relief(i, q, f, f == 0, -1, bays, wide, mat, win, row, 0, 0, 0)
 
 
 ## The balcony doors, the oriel and the corner turret of the bake stand here: no window behind them.
@@ -478,7 +557,7 @@ func _header(i: int, h: Dictionary, q: Dictionary, f: int, total: int) -> void:
 			open += 1
 	var motif := 0
 	var chance := 0.16 if f == 0 else (0.28 if on_show(h, f) else 0.42)
-	if open >= 3 and f != 0 and int(q.r[0]) != TIMBER and rnd(i, 60, f, 0) < chance:
+	if open >= 3 and f != 0 and int(q.r[0]) != TIMBER and not h.has("low") and rnd(i, 60, f, 0) < chance:
 		motif = 1 + int(rnd(i, 61, f, 0) * 5.99)
 	var low := 0
 	while low < storeys and open_at(free, low, 0) <= 3.0:
@@ -496,6 +575,38 @@ func _header(i: int, h: Dictionary, q: Dictionary, f: int, total: int) -> void:
 		int(clampf(lerpf(5.5, 17.0, rnd(i, 68, f, 0)), 4.0, 25.0) * 10.0), int(rnd(i, 69, f, 0) * 3.99))
 
 
+## What the people of an outer district's house keep outside, as rows for house_parts.gd.
+func _things(i: int, out: Dictionary) -> void:
+	var h: Dictionary = houses[i]
+	var yaw: float = h.yaw
+	var b := Basis(Vector3.UP, yaw)
+	var foot := Vector3(h.p[0], h.y, h.p[1])
+	var put := func(piece: String, at: Vector3, turn: float, m: float, seed: float) -> void:
+		var row: PackedFloat32Array = out.get(piece, PackedFloat32Array())
+		row.append_array([at.x, at.y, at.z, turn, m, 0.0, int(seed * 255.0)])
+		out[piece] = row
+	var half := Vector3(h.a[0], 0.0, h.a[1]) * 0.5
+	var front := half.z + 0.03
+	put.call("sign", foot + b * Vector3(half.x * 0.92, float(h.low) * 0.92, front), yaw, 0.0, rnd(i, 80, 0, 0))
+	for e in [-1.0, 1.0]:                 # under the shop windows
+		var k := rnd(i, 81, int(e), 0)
+		var piece := "crates" if k < 0.22 else ("barrels" if k < 0.36 else ("tubs" if k < 0.58 else ("bench" if k < 0.74 else "")))
+		if piece != "" and int(h.put) & (1 if e < 0.0 else 2):
+			put.call(piece, foot + b * Vector3(e * half.x * 0.667, 0.05, half.z * 1.018), yaw, 0.0, rnd(i, 82, int(e), 0))
+	var top: float = foot.y + h.low + h.b[2] * h.tall + float(h.roof[1])
+	var ridge: float = h.roof[2]
+	if rnd(i, 83, 0, 0) < 0.5:
+		var tip := "vane" if rnd(i, 84, 0, 0) < 0.3 else "finial"
+		for e in [-1.0, 1.0]:
+			if tip == "finial" or e > 0.0:
+				put.call(tip, foot + b * Vector3(e * (ridge - 0.12), top - foot.y + 0.10, 0.0), yaw, 0.0, rnd(i, 85, 0, 0))
+	for f in [1, 3]:                      # bills on a side wall that people pass
+		if rnd(i, 86, f, 0) < 0.35 and open_at(h.free[f], 0, 0) > 2.0 and (plan.get_pixel(f * 11, i).r8 >> 2 & 3) == 0:
+			var fb := Basis(Vector3.UP, yaw + f * PI * 0.5)
+			var bays := clampi(roundi(float(h.a[1]) / 2.35), 2, 7)
+			put.call("posters", foot + fb * Vector3((1.5 / bays - 0.5) * float(h.a[1]), 0.05, half.x + 0.03), yaw + f * PI * 0.5, 0.0, rnd(i, 87, f, 0))
+
+
 func _gables(buf: PackedFloat32Array, i: int, h: Dictionary, q: Dictionary, foot: Vector3, fwd: Vector3, total: int, tail: int) -> void:
 	var kind: String = h.roof[0]
 	if kind != "gable" and kind != "side":
@@ -506,6 +617,10 @@ func _gables(buf: PackedFloat32Array, i: int, h: Dictionary, q: Dictionary, foot
 	var wide: float = b[1] if side else b[0]
 	var deep: float = (b[0] if side else b[1]) * 0.5
 	var centre := foot + fwd * float(h.j if h.b != null else 0.0) + Vector3.UP * (FLOOR + total * FH)
+	if h.has("low"):                    # the kit's roof hangs over: its gables stand at the ends of the ridge
+		wide = b[1] * 1.122
+		deep = b[0] * 0.5575
+		centre = foot + Vector3.UP * (float(h.low) + total * float(h.tall))
 	var r: Array = q.r
 	for e in 2:
 		var stepped: bool = h.has("step") and e == 0
