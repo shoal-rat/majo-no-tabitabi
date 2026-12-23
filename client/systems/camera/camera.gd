@@ -128,6 +128,7 @@ func setup() -> void:
 		yaw = float(G.params["cam-yaw"])
 	if G.params.has("cam-pitch"):
 		pitch = float(G.params["cam-pitch"])
+	snap()   # she has her place already: the world looks round from there first, not from the middle of the island
 
 
 func _settings(all) -> void:

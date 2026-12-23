@@ -144,7 +144,10 @@ func _restart_to_title() -> void:
 	sv = g.sys("save")
 	var ui = g.sys("ui")
 	t.ok(sv != null and sv.dir == TEST_DIR and sv.disabled, "a fresh save system, reading the scratch folder, writing nothing")
+	var houses: Array = g.sys("world")._static.values()
 	await t.frames(60)
+	t.ok(houses.size() > 3 and houses.all(func(n): return is_instance_valid(n) and n is Node3D and n.is_inside_tree()),
+		"the houses the start has put up round her stay (%d)" % houses.size())
 	if ui:
 		t.ok(is_zero_approx(ui.screens.stage.fade_alpha), "an old lesson cannot cover the new title")
 		var tries := 0
