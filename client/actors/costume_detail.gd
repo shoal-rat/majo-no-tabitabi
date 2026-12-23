@@ -1,6 +1,6 @@
 extends RefCounted
 ## Close-range costume work, in the supplied outfits' bind space. Each outfit gets one batch
-## of raised trim and one of hair offshoots. The same meshes are shared by wardrobe changes.
+## of raised trim and one of single hairs. The same meshes are shared by wardrobe changes.
 ## Nothing here edits the source GLBs, expressions, collision hulls or the seated drape.
 
 const Groom := preload("res://actors/groom.gd")

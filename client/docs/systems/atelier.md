@@ -37,13 +37,12 @@ and facial planes readable in shade. The reference was published gameplay imager
 
 For hair construction, the [anime modelling curriculum, lessons 24–29](https://blender-secrets-school.teachable.com/p/anime-character-modeling-in-blender)
 organises locks by volume and secondary splits. The [Blender to Godot character guide](https://codernunk.com/tutorials/complete-3d-character-guide/)
-discusses swept profiles. Here a flattened eight-sided cross section follows cubic curves, with support
-from the nearest matching height band of the existing hair. The 16 additions follow the existing secondary bones.
+discusses swept profiles. The hair here follows the first: volumes, then locks, then points (see [Combed hair](#combed-hair)).
 
 | Baseline observation | Change | Inspect |
 |---|---|---|
 | Shoulders pinched in the hand-held pose. The root seam came through the collar. | Resample both sleeves from 7 to 25 cross sections with quadratic weights. Ease the root into the bodice and bake the existing crease shade against the revised geometry. | Apprentice from front and side, arm lifts and seated poses |
-| Specular bands merged in the silver hair. Thin features and dark eyes disappeared under the hat. | Split secondary locks, break the shine into groups, shade the upper iris and retain catchlights. Warm the cheeks and lift bounced light in shadow. | Grass portrait, dusk back view, night close-up |
+| Specular bands merged in the silver hair. Thin features and dark eyes disappeared under the hat. | Comb the hair from separate locks, break the shine into strokes, shade the upper iris and retain catchlights. Warm the cheeks and lift bounced light in shadow. | Grass portrait, dusk back view, night close-up |
 | Hat and bow read as flat sheets. | Sweep a cord along the actual outer UV loop. Add two enamel leaves, a raised pin and a pendant. Reuse skin bindings and cache per costume. | Turn the camera to check brim curl, hair tips and sleeve openings |
 | Strong yellow greens and high-contrast foliage competed with the actor. | Cool and group grass colours, separate middle distances with a weather-dependent veil, warm cloud lips and lift bark in shade. Soften sharpening on strong edges. | Meadow, wood, city and aerial bay |
 | The waterline appeared as a continuous white strip. | Break the foam with the existing wave field, add a light trace to the moving river, graduate gravel on banks and moderate the town's raked ridges. | River bend, low crossing and town |
@@ -57,11 +56,8 @@ The [face modelling demonstration and chapter notes](https://www.youtube.com/wat
 link the eye, cheek, mouth and chin contours through proportional edits. The three supplied heads have coincident
 surfaces with separate UVs. A common deformation field in `actors/portrait_mesh.gd` moves all six surfaces
 and the 13 absolute expression targets together. It rounds the centre of each iris, tapers the outer cheek,
-softens the nose, lifts the jaw tip by up to 4.5 mm and widens the smile. For the two silver-haired outfits it
-also sweeps the original fringe off the pupil and draws the cheek curls back. The end caps taper in depth as well as across the forehead. Fine side strands and a larger bevel
-on the central lock use six-point sections with the closest source skin weights. This leaves space for a second
-long curl on the trailing silhouette within the existing triangle and draw budget. Low uses the fitted base meshes
-without the extra layers.
+softens the nose, lifts the jaw tip by up to 4.5 mm and widens the smile. The fringe the silver-haired models carry
+themselves (low and the swim outfits still show it) is swept off the pupil and its cheek curls are drawn back.
 
 The transform is evaluated at the bind point and its three axis offsets. Normals use the inverse transpose of
 that local derivative. Tangents are reprojected onto the new surface. UVs, indices, binding weights and blend
@@ -88,8 +84,36 @@ animation. This offset the cheek and lip shading when the pose modifier tilted t
 cooler lower iris arc, sclera bounce, cheek hatching and a softer shadow cut under the hat help the eyes read
 across rotations. A small lift of the outer lash is shared with the closing lid. The iris holds a navy perimeter,
 a broken cold reflection and a lower fleck. A warm nose plane, angled cheek strokes and the separation between
-teeth and tongue use the moving head frame or the original moving mouth. The hair has a second tapered stroke
-which fades at small scales. The expression reel cycles the full set at 0.4 seconds per key, with a neutral frame at each end.
+teeth and tongue use the moving head frame or the original moving mouth. The expression reel cycles the full set at
+0.4 seconds per key, with a neutral frame at each end.
+
+## Combed hair
+
+The models carry their hair as smooth shells with sawn-off ends. On medium and above `actors/groom.gd` puts combed hair
+in their place: some hundred ribbon locks per head, cut from a sheet of strands, so that every lock is made of fine
+strands with thin lines between them and ends in several thin points.
+
+- `tools/look/gen-hair.mjs` writes everything, always the same for the same input: `render/tex/hair_strands.png` (eight
+  tiles: broad, slim and long locks, a wisp, one single hair; r a strand's tone, g the lines between strands, b how it
+  takes the gloss, a the lock's outline with its points) and `data/hair/<style>.bin` (points, normals, UVs, colours, bone
+  names, weights). A style is a page of code: from the whorl or the parting a lock's spine runs over the fitted skull at
+  a height given in millimetres, leaves it and falls. What would run into the head, the hat, the collar or the shoulder
+  is pushed out of it. `tuft()` lays several locks along one flow that part toward their points: the fringes.
+- The generator reads the fitted figures from `.tmp/hair_forms`. **When a head, a hat or a collar changes its shape**
+  (`actors/rest_fit.gd` and what it calls) run `tools/godot.sh --headless --path . -s res://tools/look/hair_forms.gd -- --nosave`
+  and then `node tools/look/gen-hair.mjs`, or the hair keeps the old distance.
+- Styles: `her` (apprentice, gown), `her_hat` (travelling, low under the crown), `fran`, `saya` (with the plait and its
+  band; the flower girl wears it too), `bob` (the mother, the innkeeper and the residents on her model), `bob_hat` (the
+  examiner), `short` (the father, the brother, the guards). `Groom.WORN` says which model wears which.
+- The parts keep the models' own nodes and material names: the locks on `*_hair`, what lies under them on
+  `*_hairShade`, the single hairs on `*_hairGlint` (near only), so `data/cast_colours.json` dyes them as before. Her
+  single hairs are a surface of the near detail batch.
+- Her long hair hangs on the same five back chains and two side chains as the model's own, with the same shares of head,
+  chest and spine by height, so the springs and the contacts of `actors/actor_pose.gd` work unchanged. The cast has no
+  chains: there the hair hands over from the head to the chest below the jaw, and the shader stirs loose ends in the wind.
+- The paint is `combed_colour()` in `render/cel_paint.gdshaderinc` (see [look.md](look.md)).
+- `tests/test_groom.gd` checks the skins, that the irises stay free (Fran's left one stays hidden), that nothing leaves
+  the hats, and the triangles.
 
 ## Wall and ledge pass
 

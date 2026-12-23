@@ -264,9 +264,10 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
 | `render/canyon.gdshaderinc` | the City of Magic's street canyons (`mv_canyon`, web mvCanyonSky; constants from web data/bellcrown.js) |
 | `render/lamps.gdshaderinc` | the night lamp pools (`mv_lamp_pool`, globals `mv_lamp_map` / `mv_lamp_box`) and `mv_ambient_at` |
 | `render/toon.gdshader` | world / prop toon: band, wrap, rim, stylised spec, translucency, shadow tint, point lights |
-| `render/cel.gdshader` | characters: kinds cloth/skin/face/hair/eye/line/fur; the web's sun key plane, ambient, garment post, face paint, silver hair; client surfaces (wool, felt, cotton, silk, leather, metal, glass), the strand sheen band, the crisp rim (§Characters) |
+| `render/cel.gdshader` | characters: kinds cloth/skin/face/hair/eye/line/fur; the web's sun key plane, ambient, garment post, face paint, silver hair; client surfaces (wool, felt, cotton, silk, leather, metal, glass), combed hair, the strand sheen band, the crisp rim (§Characters) |
 | `render/tex/char_detail.png` | the characters' relief, 256² RGBA, each channel tiling with mean 0.5: r wool 3/1 twill, g plain weave with slubs, b leather pebble, a fibre fbm (`node tools/look/gen-char-detail.mjs`, procedural) |
-| `render/cel_paint.gdshaderinc` | the painted parts of the cel look: grain, the face key mask and edge light, the silver hair lock planes |
+| `render/tex/hair_strands.png` | the strands combed hair is cut from, 1024 × 512, eight locks side by side: r tone, g lines, b gloss, a outline with its points (`node tools/look/gen-hair.mjs sheet`, procedural) |
+| `render/cel_paint.gdshaderinc` | the painted parts of the cel look: grain, the face key mask and edge light, the paint of combed hair, the lock planes of the models' own silver hair |
 | `render/outline.gdshader` | inverted hull (next_pass), 1.35 px at a 900-line viewport, thinner past 4–20 m, ≤ 5.5 mm, gone by `outline_far`; HSL ink from a 64 px copy of the map; per-part weight |
 | `systems/look/cel_head.gd` | per rig: the head bone's posed → bind frame on the face / hair / eye meshes (`head_x/y/z`) |
 | `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render) |
@@ -760,16 +761,23 @@ The port follows the web's 2.1.0 cel path under its look hook (celmat.js + veilh
 - **Face** (`extras.authoredFaceNormals`): the painted key mask in the head's frame (`face_key_mask`), not the mesh's
   normals, with the edge light and the warm lift in the shade.
 - **Hair**: the depth tint toward the nape; silver hair (`extras.hairStyle` "silver-witch") keeps the sky light
-  neutral (no blue cast) and draws the painted lock planes; other hair gets the soft light-following band
-  (`extras.hairBand`, else from the hair mesh's top); black hair cools at night.
+  neutral (no blue cast); black hair cools at night. **Combed hair** (`combed`, everybody on medium and above, meshes by
+  `actors/groom.gd`, see [atelier.md](atelier.md#combed-hair)): `Look._cel_strands()` cuts the locks from the strand
+  sheet with alpha to coverage, so the thin points stay whole at a distance. `combed_colour()` paints each lock with its
+  own light: warm where it faces the key, lilac in its shade, deepest where it lies under others and at the inside of
+  the curtain, thin violet lines between strands, short strokes of gloss in a broken ring round the crown. Three
+  families of colour: silver, black, and every other hair. The vertex colour says how deep a lock lies and how freely it
+  hangs; loose ends stir a few millimetres in the wind. The models' own shells (low, the swim outfits, the street crowd)
+  keep the painted lock planes for silver and the soft light-following band (`extras.hairBand`, else from the hair
+  mesh's top) for the others.
 - **Head frame**: the web reads the unskinned position. Godot skins before `vertex()`, so `systems/look/cel_head.gd`
   writes the head bone's posed → bind transform per frame into the instance uniforms `head_x/y/z` of the face, hair
   and eye meshes. `head_c` is the box centre of the Face surface.
 - **Units**: the light goes into `SPECULAR_LIGHT` with the albedo applied once in the shader (the engine multiplies
   `DIFFUSE_LIGHT` by the albedo a second time).
 - **Outline** (web buildOutlines): weight face 0.45, hair 0.85 (her hair mesh × 0.65), witch hat × 0.12,
-  double-sided garments −0.85 (no pull toward the camera); none on blended or alpha-tested parts, eyes, face lines or
-  the back hair. The sky's HDR view has a negative `PROJECTION_MATRIX[1][1]`; the width takes its absolute value.
+  double-sided garments −0.85 (no pull toward the camera); none on blended or alpha-tested parts, eyes, face lines,
+  combed or silver hair. The sky's HDR view has a negative `PROJECTION_MATRIX[1][1]`; the width takes its absolute value.
   With the sign kept, the hull turned inward and its back faces covered the hair and the hat brim in ink.
 - **Broom**: one vertex-coloured mesh of 57 curled twigs in six bark tones plus side twigs and six twine wraps
   (web journey-props.js), cel "cloth" like the web.
@@ -813,7 +821,8 @@ the painted face, the outlines) and each surface takes light as what it is.
   own noise (`v_hn`: the hair's painterly grain, vertical-stretched value noise in the head's frame, read again at no
   cost), so the band's edge breaks lock by lock.
   Full on the crown and fringe, 0.3 down the hanging lengths. It replaces the web's fixed ring; silver hair gets it too
-  (× 1.3 its extras strength, under the painted lock planes); other hair × 0.8 of its band strength.
+  (× 1.3 its extras strength, under the painted lock planes); other hair × 0.8 of its band strength. Combed hair draws
+  its own strokes instead.
 - **Crisp rim**: a line about 2 px wide (at 900 lines) on every silhouette, of the sky (normals facing up) and of the
   key from the side or behind, in a mix of the surface's colour and hue (dimmed to 0.45 on near-black cloth, where a bright line read as neon).
   Its width comes from
@@ -826,9 +835,9 @@ the painted face, the outlines) and each surface takes light as what it is.
 ### Round 19: character render
 
 The owner wanted the figures to read like a clean, bright anime game in motion: crisp two-tone cloth with clear shadow
-shapes, coloured ink, a bright edge toward the light. The faces and hair are the owner's own work and stay exactly as
-they were: round 19 changes only skin and clothes (cel kinds 0 and 1: bodies, garments, accessories, the props drawn
-with the cel shader, and every NPC's), never the face, hair, eye or line branches, their meshes, paint or ink.
+shapes, coloured ink, a bright edge toward the light. Round 19 changes only skin and clothes (cel kinds 0 and 1:
+bodies, garments, accessories, the props drawn with the cel shader, and every NPC's), not the face, hair, eye or line
+branches, their meshes, paint or ink.
 
 - **Shade ramp**: the key on skin and clothes is crisp (the weave moves the terminator a third as much as in round 17;
   width ≥ 0.05 on wool and felt, ≥ 0.06 on skin). The lit side is nearly flat with a faint turn
@@ -1079,10 +1088,9 @@ tools/godot.sh --headless --path . -s res://tools/look/bake_draw_skin.gd -- --no
 
 All four travel outfits now use the same fitting field at the neck, jaw, eyelids and fringe.
 The face and lashes retain their six source surfaces and thirteen facial targets. A wardrobe
-change keeps the same eyes in rest pose. The hairstyle can still change around a hat. In the
-silver locks the contour follows the original ribbon UV and the view angle. The old extruded
-pass could overlap the neighbouring sheet as the hair bent. Other hair materials keep their
-own contour pass. A warm secondary stroke and narrow cool undercut fade by pixel footprint.
+change keeps the same eyes in rest pose. The hairstyle can still change around a hat. Combed
+hair draws no hull: an extruded pass overlaps the neighbouring lock as the hair bends, and
+its lines are on the strand sheet.
 
 Both eyes reflect a single environment. Reverse one iris chart for the moving catchlight and
 keep the small reflected facets inside the iris. The nose plane and lower lip are measured
