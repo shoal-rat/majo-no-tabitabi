@@ -14,15 +14,19 @@ uniform vec4 cloud_shape = vec4(0.62, 0.3, 1.0, 0.0);   // threshold, sheet (a g
 #define CLOUD_Y 0.0
 #define CLOUD_H 700.0
 #define CLOUD_FLOW vec2(0.0)
-const float CLOUD_TILE = 9000.0, PLAN_GRAD = 0.012, BILLOW_M = 860.0;
+const float CLOUD_TILE = 9000.0, PLAN_GRAD = 0.012, BILLOW_M = 720.0;
+const float LOBES = 122.0, LOBES_LOW = 72.0, FINE = 0.0;
 #else
 #define CLOUD_Y mv_cloud.y
 #define CLOUD_H mv_cloud_depth
 #define CLOUD_FLOW mv_cloud_flow.xy
 const float CLOUD_TILE = 12000.0, PLAN_GRAD = 0.005, BILLOW_M = 740.0;   // m, 1/m, m: tools/look/gen-clouds.py
+// How far the lobes stand out (m, from the deepest crease to the highest crest), most on a tower's flank and crown, less on
+// low and small clouds; how much the finer growth on them adds.
+const float LOBES = 128.0, LOBES_LOW = 64.0, FINE = 0.19;
 #endif
 const float PLAN_TOP = 1.25;
-const float BILLOW_MEAN = 0.52, BILLOW_GRAD = 24.0, FINE = 0.22;
+const float BILLOW_MEAN = 0.52, BILLOW_GRAD = 24.0;
 const vec2 BILLOW_TURN = vec2(0.857, 0.515);   // cos, sin: the lobes' tile stands askew to the plan's
 
 // No thermals rise over the City of Magic's sheltered plateau, off snow or off cool water: the fair-weather clouds open
@@ -111,9 +115,7 @@ float cloud_mass(vec3 p, float lod) {
 	return cloud_meet(foot, top).x;
 }
 
-// How far the lobes stand out (m, from the deepest crease to the highest crest): most on a tower's flank and crown, less
-// on low and small clouds, a ripple on the flat foot.
-const float LOBES = 128.0, LOBES_LOW = 64.0, RIPPLE = 22.0;
+const float RIPPLE = 22.0;   // m: the lobes are but a ripple on the flat foot
 float cloud_lobes(float q) { return mix(LOBES_LOW, LOBES, smoothstep(0.0, 0.14, q)) * cloud_scale(); }
 
 vec3 cloud_billow_uv(vec3 p) {

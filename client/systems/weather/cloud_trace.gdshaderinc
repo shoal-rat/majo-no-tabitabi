@@ -18,9 +18,9 @@ vec3 cloud_key() {
 // How much of the finer growth on the lobes shows at t metres.
 float cloud_fine(float t) {
 #ifdef CLOUD_BANKS
-	return 1.0;
+	return 0.0;
 #else
-	return 1.0 - smoothstep(1200.0, 3200.0, t);
+	return 1.0 - smoothstep(900.0, 2600.0, t);
 #endif
 }
 
@@ -29,10 +29,10 @@ float cloud_fine(float t) {
 // some tens where a lobe leans before another, hundreds on the far side. So towers, shoulders and lobes shade one another
 // at once, each edge as soft as the lobe that makes it.
 const float LIGHT_STEP[7] = float[](0.0, 15.0, 42.0, 92.0, 185.0, 350.0, 660.0);   // m
-vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, vec3 key, float thin) {
+vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, vec3 key, float thin, out float q) {
 	vec3 g;
 	vec2 fg;
-	float s = cloud_scale(), y = p.y - CLOUD_Y, foot, h, q, top = cloud_crown(p, max(lod - 1.2, 0.0), g, foot, fg, h, q);
+	float s = cloud_scale(), y = p.y - CLOUD_Y, foot, h, top = cloud_crown(p, max(lod - 1.2, 0.0), g, foot, fg, h, q);
 	float through = 0.0;
 	for (int i = 0; i < 6; i++) {
 		float go = (LIGHT_STEP[i + 1] - LIGHT_STEP[i]) * s;
@@ -52,7 +52,8 @@ vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, vec3 key, float thin) {
 	vec3 n = normalize(mix(normalize(vec3(fg.x, -1.0, fg.y)) - gb * RIPPLE * s, g - r * (gb - g * dot(gb, g)), k));
 	float crest = smoothstep(0.18, 0.80, b.r);                       // 0 in a crease .. 1 on a lobe's crest
 	float sun = 0.86 * exp(-through / 40.0) + 0.24 * exp(-through / 190.0);
-	sun *= mix(0.44, 1.0, smoothstep(-0.10, 0.95, dot(n, key))) * mix(0.70, 1.0, crest);
+	sun *= mix(0.44, 1.0, smoothstep(-0.10, 0.95, dot(n, key))) * mix(0.66, 1.0, crest);
+	sun *= mix(1.0, 0.68, (1.0 - smoothstep(0.0, 330.0 * s, y)) * smoothstep(0.10, 0.45, key.y));   // a high sun leaves the lower flanks to the sky
 	// the sky: from above on the crests, hardly any in the creases, less and less toward the foot
 	float up = clamp(0.5 - cloud_body(p + vec3(0.0, 60.0 * s, 0.0), lod + 1.0, 0.0) / (80.0 * s), 0.0, 1.0);
 	float sky = (0.42 + 0.58 * n.y) * mix(0.45, 1.0, crest) * mix(0.45, 1.0, up);
@@ -100,10 +101,15 @@ float cloud_worn(float t) {
 
 // The clouds from lo to hi along the ray, premultiplied: light, sky, distance (CLOUD_CODE), cover. px = a pixel's width (rad).
 vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
-	float k = 0.24 / float(max(cloud_steps, 2)), scale = cloud_scale();
+#ifdef CLOUD_BANKS
+	float k = 0.10 / float(max(cloud_steps, 2));   // a strip a frame: there is time to look closely
+#else
+	float k = 0.24 / float(max(cloud_steps, 2));
+#endif
+	float scale = cloud_scale();
 	vec3 key = cloud_key(), acc = vec3(0.0);
 	vec3 jump = CLOUD_JUMP / max(length(dir.xz), 0.08), drop = min(dir.y, 0.0) * jump - CLOUD_Y - 62.0 * scale;
-	float tr = 1.0;
+	float tr = 1.0, graze = 0.0;   // graze: the most any piece has covered since the ray last stood clear of all
 	float ta = lo, tb = lo, sa = -1e4, sb = -1e4, t = lo;   // the two points walked last and how deep they lay
 	float to = 0.5 + 0.5 * dot(dir, key), here = lo <= 0.0 ? cloud_body(cam, 1.0, 0.0) : -1.0;
 	if (here > 0.0) {
@@ -130,8 +136,9 @@ vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 		}
 		if (inside) return vec4(acc + tr * tone, 1.0);
 	}
-	for (int i = 0; i < 110 && t < hi && tr > 0.03; i++) {
+	for (int i = 0; i < 160 && t < hi && tr > 0.03; i++) {
 		vec3 p = cam + dir * t;
+		float stride = (t + 400.0) * k;
 #ifndef CLOUD_BANKS
 		if (sb < -60.0) {
 			// open sky: how far off is anything tall enough to stand in the ray's way
@@ -143,6 +150,7 @@ vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 				ta = tb = t; sa = sb = -1e4;
 				continue;
 			}
+			stride = min(stride, 0.9 * CLOUD_JUMP.x);   // a tower stands near: its wall may start abruptly
 		}
 #endif
 		float lod = max(log2(t * px * 96.0 / BILLOW_M), 0.0), fine = cloud_fine(t), s = cloud_body(p, lod, fine) - cloud_worn(t);
@@ -167,20 +175,23 @@ vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 			deep = max(sb, cloud_body(cam + dir * near, lod, fine) - cloud_worn(near));
 			if (deep > -edge) at = deep > sb ? near : tb;
 		}
+		if (s < -3.0 * edge) graze = 0.0;
 		if (at >= 0.0) {
-			float cover = tr * smoothstep(-edge, edge, deep);
-			vec2 tone = cloud_tone(cam + dir * at, dir, at, lod, key, 1.0 - smoothstep(0.0, 75.0, deep)) * vec2(0.5, 1.0);
+			float q;
+			vec2 tone = cloud_tone(cam + dir * at, dir, at, lod, key, 1.0 - smoothstep(0.0, 75.0, deep), q) * vec2(0.5, 1.0);
+			float cover = smoothstep(-edge, edge, deep) * mix(1.0, smoothstep(-0.03, 0.10, q), mv_sky.z);   // a deck wears thin before it opens
+			float more = tr * max(cover - graze, 0.0) / (1.001 - graze);   // a ray along a ragged edge meets it many times: the most counts
+			graze = max(graze, cover);
 #ifndef CLOUD_BANKS
 			if (at < 90.0) {   // before one's face a wall turns into the mist it is
 				float wisp;
 				tone = mix(cloud_mist(cam + dir * at, to, 1.0, wisp), tone, smoothstep(12.0, 90.0, at));
 			}
 #endif
-			acc += cover * vec3(tone, cloud_code(cloud_depth_of(cam + dir * at, at)));
-			tr -= cover;
+			acc += more * vec3(tone, cloud_code(cloud_depth_of(cam + dir * at, at)));
+			tr -= more;
 		}
 		ta = tb; sa = sb; tb = t; sb = s;
-		float stride = (t + 400.0) * k;
 		t += clamp(abs(s) * 0.8, stride * 0.10, stride);
 	}
 	return vec4(acc, 1.0 - tr);

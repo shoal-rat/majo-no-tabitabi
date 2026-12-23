@@ -20,7 +20,7 @@ vec3 cloud_colour(vec3 tone, vec3 air) {
 	float sun = tone.x * 2.0;
 	vec3 c = mix(cloud_belly, cloud_sh, tone.y);
 	c = mix(c, cloud_mid, smoothstep(0.04, 0.56, sun));
-	c = mix(c, cloud_lit, smoothstep(0.56, 1.04, sun));
+	c = mix(c, cloud_lit, smoothstep(0.50, 1.06, sun));
 	c = min(c + cloud_rim * (max(sun - 1.0, 0.0) * 0.6), vec3(CLOUD_WHITE));
 	return mix(c, air, 1.0 - exp(-pow(cloud_metres(tone.z) / mix(9500.0, 4500.0, mv_sky.z), 1.5 + 0.7 * mv_sky.z)));   // a wet day's air is thicker
 }

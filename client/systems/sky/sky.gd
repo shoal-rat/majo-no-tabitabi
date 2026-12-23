@@ -84,9 +84,9 @@ const MOON_ARC := 0.263
 const MOON_TILT := 0.42
 const MOON_TINT := Color8(0x8a, 0xb0, 0xff)   # cool moonlight (sRGB)
 # the key at full moonlight (the sun's is SUN_INTENSITY): the land has a lit side, a shaded side and shadows by night too
-var MOON_INTENSITY := 0.55
+const MOON_INTENSITY := 0.55
 const MOON_SHADOW_M := 90.0   # the Moon's shadows: one square map this far, a sixth of what the day's four cost
-var NIGHT_EYE := 0.5   # render/post.gdshader night_eye, out of doors
+const NIGHT_EYE := 0.5   # render/post.gdshader night_eye, out of doors
 # the shade's sky fill (r17: luminous and cool by day); by night the round 15 tint, so lamp-lit rooms stay warm
 const SHADOW_TINT := Vector3(0.90, 1.04, 1.34)
 const SHADOW_TINT_NIGHT := Vector3(0.80, 0.98, 1.16)
