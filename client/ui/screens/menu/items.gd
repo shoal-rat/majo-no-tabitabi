@@ -46,7 +46,7 @@ class Tile extends Control:
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if it.get("count") != null:
 			cnt = U.label(self, U.t("ui.items.count", {"n": it.count}), "display", 12.5, T.INK2, 600, 0.0, false, 1.0)
-			# three figures reach over the picture: a paper edge keeps them legible
+			# three figures reach towards the picture: a paper edge keeps them legible
 			cnt.add_theme_constant_override("outline_size", 6)
 			cnt.add_theme_color_override("font_outline_color", Color(0.96, 0.93, 0.85, 0.9))
 		mouse_entered.connect(func(): hover = true; _lay())
@@ -92,7 +92,7 @@ class Tile extends Control:
 		nm.size = Vector2(w - 8, 12.5)
 		if cnt:
 			var cs := cnt.get_minimum_size()
-			cnt.position = Vector2(w - 9.0 - cs.x, 8.0 + lift)
+			cnt.position = Vector2(w - 8.0 - cs.x, 5.0 + lift)
 			cnt.size = cs
 
 

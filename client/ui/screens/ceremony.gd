@@ -303,7 +303,12 @@ func _reveal_one(o: Dictionary) -> void:
 func _layout_reveal(l: Dictionary) -> void:
 	var R: Control = l.R
 	var s := R.size
-	var cy := s.y * 0.38
+	var dw := minf(620.0, s.x - 80.0)
+	if l.desc:
+		l.desc.size = Vector2(dw, 0)
+		l.desc.size = Vector2(dw, l.desc.get_minimum_size().y)
+	# all of it moves up a little for a description of several lines: the key at the bottom stays clear of it
+	var cy := minf(s.y * 0.38, s.y - 92.0 - 188.0 - 135.2 - (l.desc.size.y if l.desc else 0.0))
 	# circle, farthest corner from (50 %, 38 %): radius → fractions of the box
 	var fc := Vector2(s.x * 0.5, s.y * 0.62).length()
 	l.bg.position = Vector2.ZERO
@@ -334,10 +339,7 @@ func _layout_reveal(l: Dictionary) -> void:
 	l.flo.position = Vector2(s.x * 0.5 - 170, nb + 6.0 - 22.0)
 	y = nb
 	if l.desc:
-		var dw := minf(620.0, s.x - 80.0)
-		l.desc.size = Vector2(dw, 0)
 		l.desc.position = Vector2((s.x - dw) * 0.5, y + 22.0)
-		l.desc.size = Vector2(dw, l.desc.get_minimum_size().y)
 	var gs2: Vector2 = l.go.get_combined_minimum_size()
 	l.go.size = gs2
 	l.go.position = Vector2((s.x - gs2.x) * 0.5, s.y - 48.0 - 22.0)
