@@ -1462,7 +1462,7 @@ func _update_reactors(dt: float) -> void:
 	if _foe_spread_t <= 0.0:
 		_foe_spread_t = C.SPREAD_EVERY
 		for r in _foe_r.values():
-			if not r.dead and r.foe != null and is_instance_valid(r.foe) and st(r, "burning") > 0.0:
+			if not r.dead and r.foe != null and is_instance_valid(r.foe) and not r.foe.get("dead") and st(r, "burning") > 0.0:
 				r.refresh()
 				_spread_from(r)
 	_foe_gc_t -= dt
