@@ -80,6 +80,9 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 	if piece == &"saya_blouse":
 		if not preload("res://actors/blouse_neck.gd").close(a):
 			return src
+		if fine:
+			a = Neckwear.shirt(a, part.skin)
+			mat.vertex_color_use_as_albedo = true
 		original = a[Mesh.ARRAY_VERTEX].duplicate()
 	var hair := LOCKS.has(piece)
 	if hair and not Hair.fit(part, a):
@@ -89,6 +92,11 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 		return src
 	if cape and fine:                     # the band on the skirt's hem goes with its finer cloth
 		a = Folds.finer(piece, a)
+		if piece.begins_with("fran_"):    # a little lower at the neck, for her stand collar
+			var q: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for i in q.size():
+				q[i].y -= 0.006 * smoothstep(0.110, 0.060, Vector2(q[i].x, q[i].z + 0.008).length())
+			a[Mesh.ARRAY_VERTEX] = q
 		original = a[Mesh.ARRAY_VERTEX].duplicate()
 	var shaped := cape or hair or layers.has(piece)
 	if not shaped:
@@ -98,6 +106,8 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 				a = Folds.piped(a, part.get_node_or_null("../saya_collar"))
 		if piece == &"exam_blouse":
 			a = Neckwear.jabot(a, part.skin, fine)
+		elif piece == &"fran_blouse" and fine:
+			a = Neckwear.stand(a, part.skin)
 		original = a[Mesh.ARRAY_VERTEX].duplicate()
 		shaped = _shape(piece, a, mat) or piece == &"saya_blouse"
 	if Folds.takes(piece):
@@ -166,6 +176,9 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 				p.z += 0.102 * (p.z + 0.006) * belt
 				# The inner tail drapes over the gathered skirt.
 				p.z += 0.006 * (1.0 - smoothstep(0.90, 0.99, p.y))
+			elif x < 0.004 and p.y > 1.15:                   # two buttons, on the waistcoat below its opening
+				var high := p.y > 1.17
+				p = Vector3(0.0, 1.137, 0.1085) + 1.5 * (p - Vector3(0.0, 1.187, 0.111)) if high else Vector3(0.0, 1.106, 0.0955) + 1.5 * (p - Vector3(0.0, 1.157, 0.111))
 			elif x < 0.12 and p.y > 1.08 and p.z > 0.0:
 				p.z -= _lapel(p.y)
 		&"saya_collar":

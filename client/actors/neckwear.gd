@@ -2,9 +2,10 @@
 extends RefCounted
 ## What the cast wears round the neck. The household women have a wrapped shawl: one strip of soft wool that starts under the right
 ## breast, goes round the right shoulder, the back and the left shoulder, crosses the chest over its own beginning and is tucked in
-## under the right arm. It is laid out on the standing figure (arms down) and taken back to the bind pose with the weights it will hang from. Under it lies
-## the blouse's gathered yoke; both stand where the model has a row of beads and two flat collar flaps. The examiner has a jabot in
-## two tiers, the men an open shirt collar with two points in place of the model's loose crescents.
+## under the right arm. It is laid out on the standing figure (arms down) and taken back to the bind pose with the weights it will
+## hang from. Under it lies the blouse's gathered yoke; both stand where the model has a row of beads and two flat collar flaps. The
+## examiner has a jabot in two tiers, Fran a stand collar with a split, Saya a shirt collar, a cravat and a waistcoat, the men an open
+## shirt collar with two points in place of the model's loose crescents.
 const Grid := preload("res://actors/cloth_grid.gd")
 const Islands := preload("res://actors/cloth_islands.gd")
 ## where the strip goes: at each step the neck edge, two lines over the shoulder, the hem
@@ -38,6 +39,21 @@ const LEAF := [[8.0, 24.0, 1.2240, 0.0900], [13.0, 31.0, 1.2310, 0.0930], [20.0,
 	[119.0, 126.0, 1.2660, 0.0970], [139.0, 144.0, 1.2640, 0.1000], [160.0, 162.0, 1.2625, 0.0965], [180.0, 180.0, 1.2620, 0.0955]]
 ## its fall from the crease to the edge, with a line of stitching before it: share of the way, depth of the colour
 const FALL := [[0.08, 0.0], [0.26, 0.0], [0.48, 0.0], [0.70, 0.0], [0.86, 0.0], [0.90, 0.6], [0.94, 0.0], [1.0, 0.1], [1.0, 0.7]]
+## Saya's, inside her jacket: the same, her cravat from the knot down (height, half width, how far forward), one front of her waistcoat
+## (height, inner and outer edge, how far forward) and the way across it (share of the width, lift, depth of the colour)
+const LEAF_SMALL := [[9.0, 31.0, 1.2440, 0.1060], [14.0, 38.0, 1.2530, 0.0985], [22.0, 46.0, 1.2650, 0.0890], [34.0, 56.0, 1.2760, 0.0800],
+	[50.0, 69.0, 1.2850, 0.0730], [70.0, 86.0, 1.2900, 0.0690], [95.0, 104.0, 1.2930, 0.0680]]
+const CRAVAT := [Vector3(1.2900, 0.0110, 0.0520), Vector3(1.2800, 0.0170, 0.0720), Vector3(1.2640, 0.0190, 0.0925), Vector3(1.2520, 0.0165, 0.1010),
+	Vector3(1.2340, 0.0260, 0.1115), Vector3(1.2080, 0.0290, 0.1165), Vector3(1.1840, 0.0230, 0.1185), Vector3(1.1640, 0.0130, 0.1180), Vector3(1.1500, 0.0050, 0.1150)]
+const FRONT := [[1.2620, 0.0470, 0.0640, 0.0920], [1.2380, 0.0360, 0.0660, 0.1000], [1.2120, 0.0230, 0.0670, 0.1075], [1.1860, 0.0090, 0.0670, 0.1130],
+	[1.1640, -0.0030, 0.0660, 0.1155], [1.1320, -0.0040, 0.0630, 0.1020], [1.0900, -0.0040, 0.0560, 0.0860], [1.0430, -0.0040, 0.0480, 0.0765]]
+const LAP := [[0.0, -0.0060, 0.9], [0.0, -0.0008, 0.35], [0.03, 0.0012, 0.0], [0.08, 0.0002, 0.3], [0.14, 0.0, 0.0], [0.4, 0.0, 0.0], [0.7, 0.0, 0.0], [1.0, -0.002, 0.4]]
+const WAISTCOAT := Color("e1cbbc")
+## half of Fran's stand collar from the split round to the nape: degrees below and above, how little it curls out there; its rows:
+## share of the height, depth of the colour (the last two go down inside)
+const SPLIT := [[7.0, 5.0, 0.0], [10.0, 8.0, 0.4], [16.0, 14.0, 0.8], [28.0, 27.0, 1.0], [45.0, 45.0, 1.0], [65.0, 65.0, 1.0], [90.0, 90.0, 1.0],
+	[115.0, 115.0, 1.0], [145.0, 145.0, 1.0], [180.0, 180.0, 1.0]]
+const RISE := [[0.0, 0.75], [0.35, 0.2], [0.7, 0.0], [0.93, 0.0], [1.0, 0.0], [0.93, 0.4], [0.6, 0.9]]
 const VALLEY := Color("b39a94")
 const SHOULDER := Vector2(0.102, 1.229)    # the upper arm's joint, on both sides
 const HANG := deg_to_rad(68.0)             # how far the arms hang from the bind pose's level
@@ -96,10 +112,7 @@ static func jabot(a: Array, skin: Skin, fine: bool) -> Array:
 	var binds := _binds(skin)
 	if binds.size() < 5:
 		return a
-	var count: int = a[Mesh.ARRAY_VERTEX].size()
-	var tone := PackedColorArray()
-	tone.resize(count)
-	tone.fill(Color.WHITE)
+	var tone := _white(a)
 	var sheets := []
 	for tier: Array in TIERS:
 		var s := Grid.Sheet.plain(tier.size(), 33 if fine else 13, binds[0])
@@ -112,16 +125,13 @@ static func jabot(a: Array, skin: Skin, fine: bool) -> Array:
 				var i := r * s.cols + j
 				s.p[i] = Vector3(cut[1] * u, cut[0] + 0.015 * open * u * u - 0.004 * open * pleat, cut[2] - 0.22 * cut[1] * u * u + 0.0075 * open * pleat)
 				s.uv[i] = Vector2(4.0 * j / (s.cols - 1), 1.0 - open)
-				_trunk(s, i, s.p[i].y, binds, 1.0)
 				tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), clampf(0.25 - 0.75 * pleat, 0.0, 1.0) * (0.35 + 0.5 * open)))
 		s.dress()
 		if s.n[s.cols + s.cols / 2].z < 0.0:
 			s.turn = true
 			s.dress()
 		sheets.append(s)
-	var whole := Grid.surface(sheets, a, PackedInt32Array(range(count)))
-	whole[Mesh.ARRAY_COLOR] = tone
-	return whole
+	return _added(a, sheets, tone, binds)
 
 
 ## The men's collar: a low stand that leaves the neck free, folded over, lying on the shirt inside the waistcoat's opening.
@@ -129,33 +139,120 @@ static func points(a: Array, skin: Skin) -> Array:
 	var binds := _binds(skin)
 	if binds.size() < 5:
 		return a
-	var sheets := []
 	var tone := PackedColorArray()
+	var whole := Grid.surface(_leaves(binds, LEAF, Vector3(0.058, 0.060, 0.066), Vector3(1.255, 1.284, 0.007), tone), a)
+	whole[Mesh.ARRAY_COLOR] = tone
+	return whole
+
+
+## Both halves of a folded collar: `ring` how far the neck reaches aside, forward and back, `rise` its foot, its crease in front and
+## how much higher that lies at the side.
+static func _leaves(binds: PackedInt32Array, leaf: Array, ring: Vector3, rise: Vector3, tone: PackedColorArray) -> Array:
+	var sheets := []
 	for side: float in [1.0, -1.0]:
-		var s := Grid.Sheet.plain(3 + FALL.size(), LEAF.size(), binds[0], side < 0.0)
+		var s := Grid.Sheet.plain(3 + FALL.size(), leaf.size(), binds[0], side < 0.0)
 		for r in s.rows:
 			for j in s.cols:
-				var top := deg_to_rad(LEAF[j][0])
-				var end := deg_to_rad(LEAF[j][1])
+				var top := deg_to_rad(leaf[j][0])
+				var end := deg_to_rad(leaf[j][1])
 				var z := cos(top)
-				var crease := 1.284 + 0.007 * (1.0 - z)
-				var ring := Vector3(sin(top) * 0.058 * side, 0.0, z * (0.060 if z > 0.0 else 0.066) - 0.008)
+				var crease := rise.y + rise.z * (1.0 - z)
+				var neck := Vector3(sin(top) * ring.x * side, 0.0, z * (ring.y if z > 0.0 else ring.z) - 0.008)
 				var i := r * s.cols + j
 				var deep := 0.8 - 0.35 * r
 				if r < 3:
-					s.p[i] = ring * float([1.06, 0.955, 0.985][r]) + Vector3.UP * float([1.255, crease - 0.005, crease][r])
+					s.p[i] = neck * float([1.06, 0.955, 0.985][r]) + Vector3.UP * float([rise.x, crease - 0.005, crease][r])
 				else:
 					var t: float = FALL[r - 3][0]
-					var reach: float = LEAF[j][3]
+					var reach: float = leaf[j][3]
 					var out := Vector3(sin(0.5 * (top + end)) * side, 0.55, cos(0.5 * (top + end))) / 1.14
-					var edge := Vector3(sin(end) * reach * side, LEAF[j][2], cos(end) * reach)
-					s.p[i] = (ring * 1.02 + Vector3.UP * crease).lerp(edge, t) + out * (0.0075 * sin(PI * pow(t, 0.75)) - (0.0026 if r == s.rows - 1 else 0.0))
+					var edge := Vector3(sin(end) * reach * side, leaf[j][2], cos(end) * reach)
+					s.p[i] = (neck * 1.02 + Vector3.UP * crease).lerp(edge, t) + out * (0.0075 * sin(PI * pow(t, 0.75)) - (0.0026 if r == s.rows - 1 else 0.0))
 					deep = FALL[r - 3][1]
 				s.uv[i] = Vector2(float(j) / (s.cols - 1), float(r) / (s.rows - 1))
 				tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), maxf(deep, 0.0)))
 		s.dress()
 		sheets.append(s)
-	var whole := Grid.surface(sheets, a)
+	return sheets
+
+
+## Saya's blouse with the shirt's collar turned over, a soft cravat, and the two fronts of a waistcoat that close below it.
+static func shirt(a: Array, skin: Skin) -> Array:
+	var binds := _binds(skin)
+	if binds.size() < 5:
+		return a
+	var shade := VALLEY.srgb_to_linear()
+	var tone := _white(a)
+	var sheets := _leaves(binds, LEAF_SMALL, Vector3(0.0485, 0.047, 0.055), Vector3(1.290, 1.3125, 0.009), tone)
+	var silk := Grid.Sheet.plain(17, 17, binds[0])
+	for r in silk.rows:
+		var v := float(r) / (silk.rows - 1)
+		var cut := _through([CRAVAT], -1, v * (CRAVAT.size() - 1))
+		var loose := 0.25 + 0.75 * smoothstep(0.30, 0.55, v)             # the folds open below the knot
+		for j in silk.cols:
+			var u := 2.0 * j / (silk.cols - 1) - 1.0
+			var fold := cos(PI * 2.6 * (u + 0.22 * v))
+			silk.p[r * silk.cols + j] = Vector3(cut.y * u, cut.x - 0.004 * u * u * (1.0 if v < 0.35 else -1.0), cut.z - 0.35 * cut.y * u * u + 0.0026 * fold * loose)
+			silk.uv[r * silk.cols + j] = Vector2(0.45 + 0.1 * u, 1.0 - v)
+			tone.append(Color.WHITE.lerp(shade, clampf(maxf(-fold, 0.0) * 0.75 * loose + 0.25 * smoothstep(0.8, 1.0, absf(u)) + 0.5 * exp(-pow((v - 0.375) / 0.04, 2.0)), 0.0, 1.0)))
+	silk.dress()
+	sheets.append(silk)
+	var wool := WAISTCOAT.srgb_to_linear()
+	for side: float in [1.0, -1.0]:
+		var s := Grid.Sheet.plain(15, LAP.size(), binds[0], side < 0.0)
+		for r in s.rows:
+			var at := float(r) / (s.rows - 1) * (FRONT.size() - 1)
+			var k := mini(int(at), FRONT.size() - 2)
+			var row := []
+			for d in 4:
+				row.append(cubic_interpolate(FRONT[k][d], FRONT[k + 1][d], FRONT[maxi(k - 1, 0)][d], FRONT[mini(k + 2, FRONT.size() - 1)][d], at - k))
+			for j in s.cols:
+				var x := lerpf(row[1], row[2], LAP[j][0])
+				s.p[r * s.cols + j] = Vector3(x * side, row[0], row[3] - 3.2 * x * x + LAP[j][1] + 0.0011 * (1.0 + side))
+				s.uv[r * s.cols + j] = Vector2(0.5 + x * side, 1.0 - float(r) / (s.rows - 1))
+				tone.append(wool * Color.WHITE.lerp(shade, LAP[j][2]))
+		s.dress()
+		sheets.append(s)
+	return _added(a, sheets, tone, binds)
+
+
+## Fran's blouse with a stand collar: two halves that part in front and curl out a little at the split.
+static func stand(a: Array, skin: Skin) -> Array:
+	var binds := _binds(skin)
+	if binds.size() < 5:
+		return a
+	var tone := _white(a)
+	var sheets := []
+	for side: float in [1.0, -1.0]:
+		var s := Grid.Sheet.plain(RISE.size(), SPLIT.size(), binds[0], side < 0.0)
+		for r in s.rows:
+			var v: float = RISE[r][0]
+			for j in s.cols:
+				var free: float = 1.0 - SPLIT[j][2]
+				var turn := deg_to_rad(lerpf(SPLIT[j][0], SPLIT[j][1], v) + 9.0 * v * v * free)
+				var z := cos(turn)
+				var out := 0.007 * free * v * v - (0.0022 if r > 4 else 0.0) - 0.004 * v + 0.004 * v * v
+				s.p[r * s.cols + j] = Vector3(sin(turn) * (0.052 + out) * side, lerpf(1.281, 1.325 - 0.010 * z, v), z * ((0.050 if z > 0.0 else 0.060) + out) - 0.008)
+				s.uv[r * s.cols + j] = Vector2(turn / TAU, v)
+				tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), minf(float(RISE[r][1]) + (0.35 if j == 0 else 0.0), 1.0)))
+		s.dress()
+		sheets.append(s)
+	return _added(a, sheets, tone, binds)
+
+
+static func _white(a: Array) -> PackedColorArray:
+	var tone := PackedColorArray()
+	tone.resize(a[Mesh.ARRAY_VERTEX].size())
+	tone.fill(Color.WHITE)
+	return tone
+
+
+## The garment with the sheets sewn on, hung on the trunk by their height.
+static func _added(a: Array, sheets: Array, tone: PackedColorArray, binds: PackedInt32Array) -> Array:
+	for s: Grid.Sheet in sheets:
+		for i in s.p.size():
+			_trunk(s, i, s.p[i].y, binds, 1.0)
+	var whole := Grid.surface(sheets, a, PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size())))
 	whole[Mesh.ARRAY_COLOR] = tone
 	return whole
 
