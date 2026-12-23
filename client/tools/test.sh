@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the headless tests: tools/test.sh [--only=name] [other options of tests/runner.gd]
+# Run the headless tests: tools/test.sh [--only=name,name…] [other options of tests/runner.gd]
 # A fixed 60 frames a second of game time, however fast or slow the machine is: a test that waits frames waits the same time
 # everywhere. A run that never says "tests:" has not run at all (Godot exits with 0 even when a script does not load).
 cd "$(dirname "$0")/.." || exit 1

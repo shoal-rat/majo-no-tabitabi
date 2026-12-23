@@ -1,7 +1,8 @@
 extends SceneTree
-## Headless test runner: `tools/test.sh [--only=name] [--shard=i/n] [--file-timeout=seconds]`. Runs every res://tests/test_*.gd. A test
-## file extends RefCounted and has `func run(t) -> void` (sync or async); `t` is this runner (t.ok / t.eq / t.fail /
-## t.frames). Tests that need the game call `await t.boot()` first, which loads the main scene and waits for G.booted.
+## Headless test runner: `tools/test.sh [--only=name,name…] [--shard=i/n] [--file-timeout=seconds]`. Runs every
+## res://tests/test_*.gd, or only the files whose names hold one of the given. A test file extends RefCounted and has
+## `func run(t) -> void` (sync or async); `t` is this runner (t.ok / t.eq / t.fail / t.frames). Tests that need the game
+## call `await t.boot()` first, which loads the main scene and waits for G.booted.
 ## Every file finds the game as it is after a boot, whatever ran before it: nobody's journey begun, nothing saved, no key held.
 ## A file that does not load (parse error) counts as a failure, and so does a script error anywhere in the game while a file
 ## runs: Godot leaves the function it happens in and goes on, so the checks behind it would be missing without a word.
@@ -43,13 +44,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var only := ""
+	var only := PackedStringArray()
 	var limit := 900.0
 	var shard := 0
 	var shards := 1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
-			only = a.substr(7)
+			only = a.substr(7).split(",", false)
 		elif a.begins_with("--shard="):   # i/n: this process takes every n-th file (tools/test_shards.sh runs n at once)
 			var part := a.substr(8).split("/")
 			shard = int(part[0])
@@ -59,7 +60,7 @@ func _run() -> void:
 	var files: Array[String] = []
 	var d := DirAccess.open("res://tests")
 	for f in d.get_files():
-		if f.begins_with("test_") and f.ends_with(".gd") and (only == "" or f.find(only) >= 0):
+		if f.begins_with("test_") and f.ends_with(".gd") and (only.is_empty() or Array(only).any(func(n): return n in f)):
 			files.append(f)
 	files.sort()
 	if shards > 1:
