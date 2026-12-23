@@ -4,6 +4,7 @@ extends RefCounted
 ## the pieces by their actual UV charts. No work on the per-frame skinning path.
 const Grid := preload("res://actors/cloth_grid.gd")
 const TUCK := &"seatTuck"
+const CLOAK := ["elaina_overcoat", "elaina_turnback", "elaina_hemWelt"]
 const SATCHEL := Vector3(-0.83, 0.0, 0.557)              # the way the satchel's front looks
 
 
@@ -11,7 +12,7 @@ static func fit(root: Node, id: String) -> void:
 	if id in ["char_elaina", "char_elaina_apprentice"]:
 		_fit_panel(root, "elaina_ankle")
 		if id == "char_elaina":
-			for part in ["traveller_coat", "traveller_sleeves", "traveller_satchel", "elaina_overcoat", "elaina_turnback", "elaina_hemWelt"]:
+			for part in ["traveller_coat", "traveller_sleeves", "traveller_satchel", "elaina_book", "elaina_paper"] + CLOAK:
 				_fit_panel(root, part)
 	elif id == "char_saya":
 		_fit_panel(root, "akari_body")
@@ -31,7 +32,7 @@ static func _fit_panel(root: Node, label: String) -> void:
 	if src.has_meta(&"fitted_panel"):
 		mi.mesh = src.get_meta(&"fitted_panel")
 		return
-	var cloak := label.begins_with("elaina_") and label != "elaina_ankle"
+	var cloak := label in CLOAK
 	var count := 6 if shirt else (8 if label == "traveller_sleeves" else (1 if label.begins_with("elaina_") else 2))
 	if src.get_surface_count() < count or src.get_blend_shape_count() != (1 if shirt or cloak else 0):
 		return
@@ -71,6 +72,8 @@ static func _fit_panel(root: Node, label: String) -> void:
 				_strap(a)
 		elif label == "elaina_ankle":
 			_boot(a)
+		elif label == "elaina_book" or label == "elaina_paper":
+			_book(a)
 		elif s == 0:
 			inner = a
 		elif s == 1:
@@ -91,6 +94,14 @@ static func _under_satchel(p: Vector3) -> Vector3:
 	var low := 0.33 * maxf(0.845 - p.y, 0.0)                     # the jacket stands out more the lower it hangs
 	var outer := smoothstep(0.148, 0.206, SATCHEL.dot(p) - low)     # slow enough that no layer overtakes another
 	return SATCHEL * (-(low + 0.012) * outer * smoothstep(0.150, 0.085, side) * smoothstep(0.68, 0.76, p.y) * smoothstep(0.95, 0.88, p.y))
+
+
+## The book behind the satchel narrows towards its foot, or its corner comes through the jacket to the pale lining.
+static func _book(a: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		v[i].x = -0.234 + (v[i].x + 0.228) * lerpf(0.4, 1.0, smoothstep(0.87, 0.98, v[i].y))
+	a[Mesh.ARRAY_VERTEX] = v
 
 
 ## The satchel's broad strap follows the shoulder, over the turned collar and the cap of the sleeve, instead of standing out before it.
@@ -156,9 +167,12 @@ static func _swing(a: Array, rows: int, morphs: Array[Array] = []) -> void:
 		# beside the hanging hands the folds go in instead of out
 		out -= 0.95 * smoothstep(0.62, 0.72, p.y) * smoothstep(0.7, 1.0, absf(th)) * smoothstep(2.4, 1.9, absf(th))
 		step[i] = Vector3(sin(th), 0.0, cos(th)) * (amp * out * smoothstep(0.49, 0.91, absf(th)))
-		step[i] += _under_satchel(p + step[i])
-		if not morphs.is_empty():       # the cloak's top goes in under the jacket's waist, it lay level with the jacket's lining
+		if not morphs.is_empty():
+			# the cloak's top goes in under the jacket's waist, and its front edge comes out of the skirt (on her right the satchel is in the way)
 			step[i] -= Vector3(p.x, 0.0, p.z) * (0.09 * smoothstep(0.945, 0.985, p.y))
+			if th > 0.0:
+				step[i] += Vector3(sin(th), 0.0, cos(th)) * (0.024 * smoothstep(1.75, 1.15, th) * smoothstep(0.56, 0.70, p.y) * smoothstep(0.955, 0.86, p.y))
+		step[i] += _under_satchel(p + step[i])
 		v[i] = p + step[i]
 	var was: PackedVector3Array = a[Mesh.ARRAY_NORMAL].duplicate()
 	var chart := _chart(a, rows) if rows else []
@@ -255,6 +269,8 @@ static func _sleeve(a: Array, piece: int, old: Array, chain: int) -> void:
 			var y := (v[i].y - c[2]) / c[0]
 			var z := (v[i].z - c[3]) / c[1]
 			at[i] = Vector3(atan2(y, z), x, (Vector2(y, z).length() - 1.0) * (c[0] + c[1]) * 0.5)
+			if piece == 2 and at[i].z < -0.001:      # behind its rim the facing goes in between cloth and lining
+				at[i].z = -0.0040 if x > 0.5 else -0.0015
 		var q := at[i]
 		v[i] = _sleeve_at(q.x, q.y, q.z) * mirror
 		if piece:

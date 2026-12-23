@@ -37,7 +37,7 @@ const CUTS := {
 const PARTS := ["coat", "lining", "edge", "hatEdge", "skirt", "accent", "metal", "blouse", "collar", "sash"]
 const CLOTH := ["coat", "lining", "skirt", "blouse", "sash"]           # these carry the valleys' colour
 ## how much finer a garment is woven for every tier but low: down its rows, round it; and a sleeve
-const FINER := {"coat": Vector2i(1, 2), "skirt": Vector2i(2, 2), "sash": Vector2i(1, 2), "lining": Vector2i(1, 2)}
+const FINER := {"coat": Vector2i(1, 2), "skirt": Vector2i(2, 2), "sash": Vector2i(2, 2), "lining": Vector2i(1, 2)}
 const FINER_SLEEVE := Vector2i(3, 1)
 const LIFT := 0.003                    # m, how far a band or a stitched star lies out on the cloth
 const VALLEY := Color("9a87ac")
@@ -113,6 +113,8 @@ static func lay(piece: String, a: Array) -> void:
 		var span := _span(p, panel)
 		if span.x <= 0.4 and (cut[5] <= 0.0 or (span.y < 0.3 and span.z < 0.12)):      # no skirt; a boot's welts
 			continue
+		if panel.size() == 22 and span.y < 0.75:
+			_stitch(p, panel)
 		for i: int in panel:
 			var q := _sleeve(cut, p[i], part) if span.x > 0.4 else _skirt(cut, p[i], piece)
 			if span.x <= 0.4 and part in ["edge", "hatEdge", "metal"]:
@@ -126,6 +128,18 @@ static func lay(piece: String, a: Array) -> void:
 	a[Mesh.ARRAY_VERTEX] = p
 	if not tone.is_empty():
 		a[Mesh.ARRAY_COLOR] = tone
+
+
+## The little stars down the front edges of a witch's coat hung in the air 5 cm before it: turn each one round her onto the cloth.
+static func _stitch(p: PackedVector3Array, star: Array) -> void:
+	var c := Vector3.ZERO
+	for i: int in star:
+		c += p[i] / star.size()
+	var way := atan2(c.x, c.z) + (0.24 if c.x > 0.0 else -0.30)
+	const FLARE := 0.278                 # how fast the coat widens towards its hem
+	for i: int in star:
+		var d := p[i] - c
+		p[i] = Vector3(sin(way), 0.0, cos(way)) * (0.191 + FLARE * (0.70 - p[i].y) + d.z) + Vector3(cos(way) * d.x, p[i].y, -sin(way) * d.x)
 
 
 ## A point of the model's sleeve on ours; w is how deep in a fold it lies, 0..1.
