@@ -2,7 +2,7 @@ extends SceneTree
 ## The figures a style is combed over, for tools/look/gen-hair.mjs: every rig's meshes after actors/rest_fit.gd (heads,
 ## hats, collars and coats as the game shows them) as .tmp/hair_forms/<rig>.json and .bin.
 ## tools/godot.sh --headless --path . -s res://tools/look/hair_forms.gd -- --nosave
-const RIGS := ["elaina", "elaina_apprentice", "elaina_voile", "fran", "saya", "elaina_father", "elaina_mother", "exam_witch"]
+const RIGS := ["elaina", "elaina_apprentice", "elaina_voile", "fran", "saya", "elaina_father", "elaina_mother", "innkeeper", "exam_witch"]
 
 
 func _init() -> void:
