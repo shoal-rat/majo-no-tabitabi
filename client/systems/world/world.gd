@@ -101,6 +101,7 @@ var _water: Dictionary = {}
 var _pools: Array = []
 var _terrain_mat: ShaderMaterial
 var _data_tex: ImageTexture          # the web terrain data texture (r height, g path m, b river m, a wall shade)
+var _wall_tex: ImageTexture          # which way a whole wall faces: the normals of its heights smoothed over 16 m, at 8 m a texel
 var districts = preload("res://systems/world/districts.gd").new()
 var _mp: RefCounted = null           # round 20's height patch (systems/world/map_patch.gd), null without data/map
 var landforms: RefCounted = null     ## round 20's landforms (systems/world/landforms.gd): towers, falls, mist, trees
@@ -386,6 +387,12 @@ func _load_terrain(opening: bool) -> void:
 		understory.index_map(img, false)
 		_data_tex = ImageTexture.create_from_image(img)
 		_terrain_mat.set_shader_parameter("data_tex", _data_tex)
+		img.convert(Image.FORMAT_RF)
+		for _k in 3:
+			img.shrink_x2()
+		img.resize(dn / 4, dn / 4, Image.INTERPOLATE_CUBIC)
+		img.bump_map_to_normal_map(1.0 / (4.0 * STEP))
+		_wall_tex = ImageTexture.create_from_image(img)
 	var nz: Dictionary = t.get("noise", {})
 	if not nz.is_empty() and FileAccess.file_exists(DIR + str(nz.file)):
 		var img := Image.create_from_data(int(nz.n), int(nz.n), false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes(DIR + str(nz.file)))
@@ -1864,6 +1871,7 @@ func _hook_look() -> void:
 		var tm = _look_cls.terrain_material(_data_tex, rect)
 		if tm is ShaderMaterial:
 			_terrain_mat = tm
+			_terrain_mat.set_shader_parameter("wall_n", _wall_tex)
 			if _look_cls.has_method("terrain_ground"):
 				_look_cls.terrain_ground(_terrain_mat, _web_clearings(), _ground_noise)
 	if _look_cls.has_method("grass") and _look_cls.has_method("grass_follow"):
