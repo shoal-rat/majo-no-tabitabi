@@ -1,7 +1,7 @@
 extends RefCounted
 ## herds — ground animals of the countryside (port of web src/world/life/herds.js, map round 2026-11-22): roe deer with
 ## a stag, foxes, wild rabbits and sheep flocks. Purely visual (no colliders, no gameplay, no save). Each species is ONE
-## instanced skinned draw (systems/life/vat.gd Pool; the rabbit is the hand-built body of herds_rabbit.gd). Herds live
+## instanced skinned draw (systems/life/vat.gd Pool; rabbit and sheep are hand-built: herds_rabbit.gd, herds_sheep.gd). Herds live
 ## on fixed sites (data/life_herds.json, exported from the web by tools/life/export-herds.mjs: copse and wood edges,
 ## meadows, the moor and the heath, hay fields), streamed in 55–260 m round her and recycled past 330 m, fading in and
 ## out by scale. They graze, look up, wander a few metres, and bolt: from her on foot (sooner when she runs), from a low
@@ -16,6 +16,7 @@ extends RefCounted
 
 const Vat := preload("res://systems/life/vat.gd")
 const HerdsRabbit := preload("res://systems/life/herds_rabbit.gd")
+const HerdsSheep := preload("res://systems/life/herds_sheep.gd")
 
 const MODEL_DIR := "res://assets/web/models/refined/"
 const SPAWN_MIN := 55.0          # sites closer than this are not started (no pop-in at her feet)
@@ -44,8 +45,7 @@ const SPECIES := {
 		"scale": [1.1, 1.25], "tints": [[1.0, 1.0, 1.0], [1.08, 0.96, 0.9]]},
 	"rabbit": {"proc": true, "walk": 0.9, "walk_clip": 1.3, "run": 6.2, "run_clip": 4.5, "shy": 11.0, "broom": 18.0, "group": [3, 7],
 		"max": 6, "cap": 40, "scale": [0.9, 1.15], "tints": [[1.0, 1.0, 1.0], [0.9, 0.88, 0.85], [1.08, 1.04, 0.98]]},
-	"sheep": {"asset": "ani_sheep", "clips": {"idle": ["Idle", 8], "walk": ["Walk", 20], "run": ["Run", 24], "eat": ["Idle_Eating", 10]},
-		"walk": 0.7, "walk_clip": 0.8, "run": 3.8, "run_clip": 4.0, "shy": 8.0, "broom": 14.0, "group": [6, 11], "max": 3, "cap": 34,
+	"sheep": {"proc": true, "walk": 0.7, "walk_clip": 0.62, "run": 3.8, "run_clip": 3.4, "shy": 8.0, "broom": 14.0, "group": [6, 11], "max": 3, "cap": 34,
 		"scale": [0.9, 1.05], "tints": [[1.0, 1.0, 1.0], [0.96, 0.95, 0.92], [1.02, 1.0, 0.97]]},
 }
 
@@ -161,7 +161,7 @@ func setup(life) -> void:
 	_load_sites()
 	for k in BODY_KINDS:
 		var def: Dictionary = SPECIES[k]
-		var baked := HerdsRabbit.bake() if def.has("proc") else _bake_glb(MODEL_DIR + str(def.asset) + ".glb", def.clips)
+		var baked: Dictionary = (HerdsRabbit if k == "rabbit" else HerdsSheep).bake() if def.has("proc") else _bake_glb(MODEL_DIR + str(def.asset) + ".glb", def.clips)
 		if baked.is_empty() or not baked.has("clips"):
 			push_warning("[life] herds: no body for " + k)
 			continue
@@ -178,7 +178,7 @@ func setup(life) -> void:
 		K.broom = float(def.broom)
 		K.spread = 7.0 if k == "sheep" else 5.0
 		K.wander = 9.0 if k == "sheep" else 7.0
-		K.rabbit = def.has("proc")
+		K.rabbit = k == "rabbit"
 		var C: Dictionary = baked.clips
 		var idle: Dictionary = C.get("idle", C.values()[0])
 		for name in CLIP_NAMES:
