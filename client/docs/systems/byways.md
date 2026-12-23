@@ -14,10 +14,10 @@ It reads `state.story` and `state.quests` and never writes them. The main quest 
 | `run.gd` | one quest under way: its node, its variables, its objectives, what they built |
 | `objective.gd`, `objectives/<kind>.gd` | the kinds of things to do |
 | `cond.gd`, `effects.gd`, `places.gd` | conditions, effects and places as they are written in the data (the header of each lists every field) |
-| `people.gd` | the eleven people: the journey's bodies with a hat, a colour and a place that follows their story |
+| `people.gd` | the eleven people: the journey's bodies with a hat, a colour and a place that follows their story; `pose: "sit"` seats one on a chair |
 | `marks.gd`, `marks/<kind>.gd` | what stays: lamps, mills, a cloud, a footbridge, a garden … |
 | `mail.gd` | letters that come back later, and the byways' own food |
-| `sign.gd`, `easel.gd` | the slip of paper by somebody with an offer; the sketchbook over the view |
+| `sign.gd`, `easel.gd`, `timber.gd` | the slip of paper by somebody with an offer; the sketchbook over the view; the beams and planks of the broken bridge |
 | `props.gd`, `props_farm.gd`, `props_road.gd` | their things, built in code with the finish of the world's dressing |
 
 ## The eight of the first part
@@ -35,8 +35,10 @@ It reads `state.story` and `state.quests` and never writes them. The main quest 
 
 What stays: Lucie's stall with the bread of that end; the lanterns on the pier or the slope, lit every dusk, and the boat
 at its berth; three mills that turn and play by day or by night, and rising air over them; a cloud among the sheep (or a
-wet fold), and rain drawn on the map a few hours ahead; a footbridge and a stall between the bakers; stones that stand
-elsewhere at night; a letterbox on the west road that brings nine letters over the next days; the garden as it grew.
+wet fold), and rain drawn on the map a few hours ahead; a footbridge and a stall between the bakers; stones that
+walk at night, over the field wall to the hollow at (184, −287), where they sleep round a warm stone or turn at the last
+of five white pegs; a letterbox on the west road that brings nine letters over the next days; the garden as it grew, or a
+lotus pond in the hollow beside it.
 
 A failure is another way, never a wall: the loaves that fell in the brook are fished out and become a pudding, a lost
 load is searched for over the water, letters scattered in the wood are gathered and sorted. The third miss brings the
@@ -69,9 +71,11 @@ taken back.
 
 ## The save
 
-`state.byways = {v, pinned, slept, day?, list: {id: {s, n, nt, nc, o, vars, end, t, runs, log}}, marks: {id: {n, t, v}}, seen,
-rumours}` (`day`: the story's held sun has been let go). Written at every node and every finished objective, restored there
-with each objective's own progress (`o`). A journey without the field starts with none; a quest or node that is no longer in the data lapses and may be offered again.
+`state.byways = {v, pinned, slept, day?, list: {id: {s, n, nt, nc, hold?, o, vars, end, t, runs, log, made}}, marks: {id: {n,
+t, v}}, seen, rumours}` (`day`: the story's held sun has been let go; `hold`: game hours a
+failure costs before the node opens). Written at every node and every finished objective, restored there with each objective's own progress
+(`o`). A journey without the field starts with none; a quest or node that is no longer in the data lapses and may be
+offered again.
 
 ## Writing one
 
@@ -95,9 +99,18 @@ Words: `byways.<id>.title | desc | place | said | rumour | n.<node> | o.<node>.<
 keep.<end>`, scripts `byways.dlg.<id>_offer | _soon | _on | _on_<node> | _aside | _later`. In a script `if=bw:var==x` reads
 the run's variables and `do=bw:var=x` writes them.
 
+A mark (`data/byways/marks.json`) is a place with pieces: prop lamps mills cloud stones stall letterbox garden footbridge
+flock mist pool (`marks/<kind>.gd`, the header lists the fields). It is built within 160 m of her and freed beyond 190 m,
+with `when` a condition or for good once an end has set it; a piece with `v` belongs to that variant only, `grass` keeps
+the meadow off. `pool` measures the ground in 32 directions and lays the water as far as the hollow holds it.
+
+Ground a quest needs free of trees and houses: the stones' way (186.5, −233) to (184, −287) with 8 m round its end, the
+six beds round (−457, 338), the pond (−438, 353.5) with 8 m, the fold (1257, −101), both banks of the brook at (547, 340)
+and (551, 361). `test_byways.gd` checks every place, prop and footpath in the data against trunks and walls.
+
 A prop needs a shader with the game's own light (`render/look.gdshaderinc`): a plain `StandardMaterial3D` has no
-ambient light here and turns black in the shade. `wool.gdshader` (clouds) and `still.gdshader` (wet soil, a pool) are
-the two of this folder.
+ambient light here and turns black in the shade. `wool.gdshader` (clouds) and `still.gdshader` (wet soil, water
+that lies still) are the two of this folder.
 
 ## Tests
 
@@ -108,5 +121,10 @@ following, offers, old saves. `tests/test_byways_play_a|b|c.gd` play one way thr
 
 ## Real places
 
-The sheep of the fold (`systems/life/herds_sheep.gd`) take their dark faces and knees and the deep curl of their wool from
-the black-nosed sheep of the high Valais.
+- The sheep of the fold (`systems/life/herds_sheep.gd`): dark faces and knees and the deep curl of the wool from the
+  black-nosed sheep of the high Valais.
+- The stones' pegs: the Pilgrims' Way to Lindisfarne, a line of poles across the sands that says where, and at what hour,
+  one may walk.
+- The flooded hollow of the flower valley: the turloughs of the Burren, meadows that fill after long rain and let their
+  flowers stand in the water.
+- The beds: the kitchen gardens of medieval priories, raised earth behind a low hurdle of woven hazel.

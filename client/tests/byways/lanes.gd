@@ -58,7 +58,6 @@ static func run(t, lane: String) -> void:
 		g.sys("save").state["byways"] = {"list": before}
 		B.start()
 		await H.set_hour(row.hour)
-		var nodes: int = _all(B.root)
 		var got: Dictionary = await H.play(row.id, row.plan)
 		var what := "%s %s" % [row.id, JSON.stringify(row.plan)]
 		t.ok(got.end == row.end if row.end != "" else B.is_done(row.id), "%s ends in %s (%s, %s)" % [what, row.end, got.end, got.nodes])
@@ -68,14 +67,8 @@ static func run(t, lane: String) -> void:
 		g.sys("save").state["byways"] = {}
 		B.start()
 		await H.R.f(4)
-		t.ok(_all(B.root) <= nodes, "%s: nothing left standing (%d nodes, before %d)" % [what, _all(B.root), nodes])
-		print("  byways: %s → %s, %.1f min, %d lines, %d m, by way of %s; %s" % [row.id, got.end, got.minutes, got.lines, got.metres, ", ".join(got.nodes), ", ".join(got.kinds)])
+		t.eq(Play.strays(B), [], "%s: nothing left standing" % what)
+		print("  byways: %s → %s, %.1f min (doing %d s, on the way %d s, reading %d characters), %d m on foot or by broom, by way of %s; %s" % [
+			row.id, got.end, got.minutes, got.sec, got.far, got.chars, got.metres, ", ".join(got.nodes), ", ".join(got.kinds)])
 	await H.finish()
 
-
-static func _all(n: Node) -> int:
-	var k := 0
-	for c in n.get_children():
-		if not c.is_queued_for_deletion():
-			k += 1 + _all(c)
-	return k

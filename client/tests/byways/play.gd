@@ -24,6 +24,32 @@ const READ := 7.0             # characters a second a player reads
 const LIMIT := 150.0          # game seconds one objective may take
 const LIMIT_HERD := 340.0
 
+## What hangs under the byways' root, without the people and their paper slips (there while she is near, whoever has asked
+## for what).
+static func hanging(B) -> Array:
+	var folk: Array = B.people.npcs.list.map(func(x): return x.holder) + B.paper._slips.values()
+	return B.root.get_children().filter(func(n): return not n.is_queued_for_deletion() and not folk.has(n))
+
+
+## … and is not a mark that stands: nothing, once every run is over.
+static func strays(B) -> Array:
+	var marks: Array = B.marks.live.values().reduce(func(all, pieces): return all + pieces.map(func(p): return p.root), [])
+	return hanging(B).filter(func(n): return not marks.has(n)).map(func(n): return "%s %s" % [n.name, n.get_children().map(func(c): return str(c.name))])
+
+
+## How many nodes hang there.
+static func built(B) -> int:
+	return hanging(B).reduce(func(k, n): return k + 1 + _all(n), 0)
+
+
+static func _all(n: Node) -> int:
+	var k := 0
+	for c in n.get_children():
+		if not c.is_queued_for_deletion():
+			k += 1 + _all(c)
+	return k
+
+
 var o_wall := Vector3.ZERO      # the middle of the fold
 var t
 var g

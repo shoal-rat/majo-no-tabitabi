@@ -7,7 +7,7 @@ extends RefCounted
 ##   nodes     each node saved and loaded: the same objectives with the same progress; set aside and taken up; given up
 ##   leaves    nothing is left of a quest that is over: nodes, hotspots, things on the thread's list, winds
 ##   follow    the tracker, the pins, the map and the journal speak of the followed one; quests.tracked_id() never moves
-##   rules     the level of an element, a failure that costs hours
+##   rules     the level of an element, a failure that costs hours, a tune that belongs to a node
 ##   offers    three at a time, the hour they wait for, quiet beside the main story, an old journey without the field
 ##   sun       the story's afternoon before its lake: it stands still, goes on for a byway, and is back by the lake
 ## Saves are disabled; the state is restored at the end.
@@ -148,9 +148,9 @@ func _names(o, need: Callable, folk: Dictionary, marks: Dictionary) -> void:
 # ---- the places ------------------------------------------------------------------------------------------------------
 
 func _sites() -> void:
-	var bells = g.sys("windbells")
 	var folk: Dictionary = g.data("byways/people")
 	var seen := {}
+	var rest: Array = B.marks.defs.keys()
 	B.marks.reset()
 	B.marks.held = true            # the bare land, before the byways put anything on it
 	for id in B.order:
@@ -161,36 +161,76 @@ func _sites() -> void:
 				for s in folk[who].spots:
 					list.append([s.at, who, true])
 		_refs(q.nodes, id, list)
-		var home: Vector3 = B.people.home_of(str(q.giver))
-		list.sort_custom(func(a, b): return Places.flat(Places.at(a[0]), home) < Places.flat(Places.at(b[0]), home))
-		var last := Vector3.INF
-		for row in list:
-			var key := JSON.stringify(row[0]) + str(row[2])
-			if seen.has(key):
-				continue
-			seen[key] = true
-			var at: Vector3 = Places.at(row[0])
-			t.ok(at.is_finite(), "%s: %s is somewhere (%s)" % [id, row[1], row[0]])
-			if not at.is_finite():
-				continue
-			if last == Vector3.INF or Places.flat(last, at) > 50.0:
-				last = at
-				P.teleport(at + Vector3(0, 30, 0), true)
-				W.settle(at)
-				await t.physics_frame
-				await t.physics_frame
-			var free: bool = row[0].get("abs", false) or row[0].get("water", false) or float(row[0].get("y", 0.0)) > 1.0
-			var h: float = W.height_at(at.x, at.z)
-			if not free:
-				t.ok(W.water_level_at(at.x, at.z) < h + 0.15, "%s: %s is on dry land (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
-			if bells and not JSON.stringify(q.offer).contains("wind_ok"):
-				t.ok(bells.locked_at(at) < 0 or id == "fog_post", "%s: %s lies in no closed pass of the wind (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
-			if row[2]:
-				_room_for_her(at, "%s: %s has room at %s" % [id, row[1], at.snapped(Vector3.ONE)])
-			elif not free:
-				var top := _top(at, h)
-				t.ok(top < 0.75, "%s: nothing stands on %s (%s, %.1f m high)" % [id, row[1], at.snapped(Vector3.ONE), top])
+		for m in B.marks.defs:
+			if m in [str(q.get("mark", ""))] or JSON.stringify(q).contains('"%s"' % m) or JSON.stringify(B.marks.defs[m].get("when", {})).contains('"%s"' % id):
+				_refs(B.marks.defs[m].pieces, m, list)
+				rest.erase(m)
+		await _on_land(id, list, B.people.home_of(str(q.giver)), seen, id == "fog_post" or JSON.stringify(q.offer).contains("wind_ok"))
+		for n in q.nodes:
+			for o in q.nodes[n].get("all", []) + q.nodes[n].get("any", []):
+				if o.get("path") is Array and o.k == "trail":
+					await _clear_way(o.path.map(func(x): return Places.at(x)), "%s %s" % [id, n])
+	for m in rest:
+		var list: Array = []
+		_refs(B.marks.defs[m].pieces, m, list)
+		await _on_land("marks", list, Places.at(B.marks.defs[m].at), seen, true)
 	B.marks.wake()
+
+
+## Every place of the list [[place, what, a person stands here], …]: dry, free, with room to stand, in no closed pass.
+func _on_land(id: String, list: Array, home: Vector3, seen: Dictionary, windy: bool) -> void:
+	var bells = g.sys("windbells")
+	list.sort_custom(func(a, b): return Places.flat(Places.at(a[0]), home) < Places.flat(Places.at(b[0]), home))
+	var last := Vector3.INF
+	for row in list:
+		var key := JSON.stringify(row[0]) + str(row[2])
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var at: Vector3 = Places.at(row[0])
+		t.ok(at.is_finite(), "%s: %s is somewhere (%s)" % [id, row[1], row[0]])
+		if not at.is_finite():
+			continue
+		if last == Vector3.INF or Places.flat(last, at) > 50.0:
+			last = at
+			P.teleport(at + Vector3(0, 30, 0), true)
+			W.settle(at)
+			await t.physics_frame
+			await t.physics_frame
+		var free: bool = row[0].get("abs", false) or row[0].get("water", false) or float(row[0].get("y", 0.0)) > 1.0
+		var h: float = W.height_at(at.x, at.z)
+		if not free:
+			t.ok(W.water_level_at(at.x, at.z) < h + 0.15, "%s: %s is on dry land (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
+		if bells and not windy:
+			t.ok(bells.locked_at(at) < 0, "%s: %s lies in no closed pass of the wind (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
+		if row[2]:
+			_room_for_her(at, "%s: %s has room at %s" % [id, row[1], at.snapped(Vector3.ONE)])
+		elif not free:
+			var top := _top(at, h)
+			t.ok(top < 0.75, "%s: nothing stands on %s (%s, %.1f m high)" % [id, row[1], at.snapped(Vector3.ONE), top])
+			t.ok(not _tall(at, h), "%s: no trunk and no wall on %s (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
+
+
+## Nobody has to walk through a tree to follow it.
+func _clear_way(way: Array, what: String) -> void:
+	for i in range(1, way.size()):
+		var n := ceili(Places.flat(way[i], way[i - 1]))
+		for j in n:
+			var p: Vector3 = way[i - 1].lerp(way[i], float(j) / n)
+			W.settle(p)
+			t.ok(not _tall(p, W.height_at(p.x, p.z)), "%s: the way is free at %s" % [what, p.snapped(Vector3.ONE)])
+	await t.physics_frame
+
+
+## Something higher than a garden wall within half a metre of p.
+func _tall(p: Vector3, h: float) -> bool:
+	var ball := SphereShape3D.new()
+	ball.radius = 0.5
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = ball
+	ask.collision_mask = 1
+	ask.transform = Transform3D(Basis(), Vector3(p.x, h + 1.75, p.z))
+	return not W.root.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()
 
 
 ## Every place named in the rows of o.
@@ -473,32 +513,13 @@ func _count() -> Dictionary:
 	var C = g.sys("craft")
 	var el = g.sys("elements")
 	B.marks.reset()
-	return {"nodes": _built(), "hotspots": g.sys("interact").list.size(), "things": C.parts.size() if C and C.get("parts") is Array else 0,
+	return {"nodes": Play.built(B), "hotspots": g.sys("interact").list.size(), "things": C.parts.size() if C and C.get("parts") is Array else 0,
 		"winds": el.winds.filter(func(w): return not w.get("dead", false)).size() if el and el.get("winds") is Array else 0}
-
-
-## How many nodes hang under the byways' root.
-func _built() -> int:
-	return _hanging().reduce(func(k, n): return k + 1 + _all(n), 0)
-
-
-## What hangs there, without the people and their paper slips (there while she is near, whoever has asked for what).
-func _hanging() -> Array:
-	var folk: Array = B.people.npcs.list.map(func(x): return x.holder) + B.paper._slips.values()
-	return B.root.get_children().filter(func(n): return not n.is_queued_for_deletion() and not folk.has(n))
-
-
-func _all(n: Node) -> int:
-	var k := 0
-	for c in n.get_children():
-		if not c.is_queued_for_deletion():
-			k += 1 + _all(c)
-	return k
 
 
 func _same(a: Dictionary, b: Dictionary, what: String) -> void:
 	for k in a:
-		t.ok(b[k] <= a[k], "%s: nothing left behind (%s: %d, before %d; %s)" % [what, k, b[k], a[k], _hanging().map(func(n): return "%s %s" % [n.name, n.get_children().map(func(c): return str(c.name))])])
+		t.ok(b[k] <= a[k], "%s: nothing left behind (%s: %d, before %d; %s)" % [what, k, b[k], a[k], Play.hanging(B).map(func(n): return "%s %s" % [n.name, n.get_children().map(func(c): return str(c.name))])])
 
 
 # ---- following -------------------------------------------------------------------------------------------------------
@@ -575,6 +596,18 @@ func _rules() -> void:
 	B.leave("probe")
 	B.quests.erase("probe")
 	g._text.erase("byways.probe.title")
+	# the ovens have a tune of their own while she is by them
+	var A = g.sys("audio")
+	sv.state["byways"] = {"pinned": "loose_pages", "list": {"loose_pages": {"s": "active", "n": "bake", "vars": {}, "t": 0.0, "runs": 1}}}
+	P.teleport(Places.at(B.quests.loose_pages.nodes.bake.all[0].ovens[0].at) + Vector3(3, 1, 3), true)
+	B.start()
+	t.ok(await H.R.until(func(): return A.override_mood == "home", 3.0), "a node's own tune plays while she is at it")
+	B.follow("main")
+	t.ok(await H.R.until(func(): return not A.override_set, 3.0), "… and the country has its music back when she turns to something else")
+	B.follow("loose_pages")
+	await H.R.until(func(): return A.override_set, 3.0)
+	await _fresh()
+	t.ok(not A.override_set, "… or when the quest is gone")
 
 
 # ---- offers ----------------------------------------------------------------------------------------------------------
