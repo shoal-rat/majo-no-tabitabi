@@ -233,6 +233,7 @@ func _build_sign(S: Dictionary) -> void:
 			l.add_theme_constant_override("shadow_offset_y", 2)
 			l.add_theme_constant_override("shadow_outline_size", 4)
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sheet.add_child(row)                 # its fonts come with the tree: measure it there
 	var rs := row.get_combined_minimum_size()
 	# the label's trailing .3em is eaten by margin-right −.3em, the second star's margin-left −.3em
 	var w := maxf(340.0, rs.x + 108.0 - 24 * 0.3 * 2.0)
@@ -247,7 +248,7 @@ func _build_sign(S: Dictionary) -> void:
 		"ring_a": Vector2(0, 1), "ring_a_c": T.HAIR2, "ring_b": Vector2(1, 3), "ring_b_c": Color("#131b33"),
 		"ring_c": Vector2(4, 1), "ring_c_c": Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.32),
 		"sh_off": Vector2(0, 8), "sh_blur": 18.0, "sh_c": Color(0, 0, 0, 0.35)})
-	sheet.add_child(row)
+	sheet.move_child(row, -1)
 	row.size = rs
 	row.position = Vector2((SW - rs.x + 24 * 0.3) * 0.5, -24 + (56 - rs.y) * 0.5)
 
@@ -292,7 +293,7 @@ func _layout_row(S: Dictionary, r: Dictionary) -> void:
 	var oh: float = r.own.get_minimum_size().y if r.own.text != "" else 0.0
 	r.own.visible = r.own.text != ""
 	var ch := maxf(24.0, nh + oh)
-	var h := ch + 20.0
+	var h := ch + 14.0
 	r.h = h
 	r.node.position = Vector2(0, r.y)
 	r.node.size = Vector2(LIST_W, h)
@@ -692,7 +693,7 @@ func gallery(scene: String) -> bool:
 			it["left"] = d[3]
 			it["out"] = d[3] == 0
 		items.append(it)
-	for d in [["hp", "amulet", 2, 300, G.t("client.shop.next.hp", {"from": 140, "to": 160})], ["broom", "broom", 0, 100, G.t("client.shop.next.broom", {"from": 0, "to": 8})]]:
+	for d in [["hp", "amulet", 2, 300, G.t("client.shop.next.hp", {"from": 140, "to": 160})], ["broom", "straw", 0, 100, G.t("client.shop.next.broom", {"from": 0, "to": 8})]]:
 		items.append({"id": d[0], "name": G.t("gameplay.upgrade.%s.name" % d[0]), "desc": G.t("gameplay.upgrade.%s.desc" % d[0]),
 			"price": d[3], "icon": d[1], "owned": d[2], "max": 5, "level": true, "next": d[4]})
 	open_shop({"title": G.t("gameplay.shop.city_shop"), "items": items, "currency": func(): return 240, "remark": G.t("client.shop.city.day0")})

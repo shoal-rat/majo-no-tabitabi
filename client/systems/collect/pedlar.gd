@@ -1,5 +1,5 @@
 extends RefCounted
-## Tobias, the travelling pedlar (data/shops.json "pedlar", words client.pedlar.*). One wagon, one horse, six waysides:
+## Toby, the travelling pedlar (data/shops.json "pedlar", words client.pedlar.*). One wagon, one horse, six waysides:
 ## he stands at stop (day mod 6) of the main road, so whoever listens to him knows where he is tomorrow. The wagon never
 ## moves while she is within STAY m. His stock follows the day and the place: something fresh (the horse eats it too), the
 ## place's own dish, a cup, one trinket (the first level of an upgrade she does not have yet) and the news of the road,

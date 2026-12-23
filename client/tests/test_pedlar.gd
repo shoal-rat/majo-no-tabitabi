@@ -18,6 +18,7 @@ var W
 func run(t_) -> void:
 	t = t_
 	await t.boot()
+	await t.frames(2)          # he takes to the road once every system is up
 	g = t.root.get_node("G")
 	C = g.sys("collect")
 	D = C.pedlar

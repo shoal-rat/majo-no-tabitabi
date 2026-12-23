@@ -5,7 +5,7 @@
   "gameplay.item.dango.desc": "松软的圆面包，掰开还冒热气。回复 40 生命。",
   "gameplay.item.fish.desc": "还在扑腾。烤一烤会更好吃，它大概不这么想。回复 14 生命。",
   "gameplay.item.glowshroom.desc": "夜里会发光的小菇，采下来还亮着，装进布袋像揣了一盏灯。",
-  "gameplay.item.moon_mochi.name": "月亮奶冻",
+  "gameplay.item.moon_mochi.name": "月亮团子",
   "gameplay.item.moon_mochi.desc": "盛在浅碟里，端着走会轻轻晃，像一小轮月亮。回复 60 生命与 20 魔力。",
   "gameplay.item.moontear.desc": "凉凉的，会发光，像谁忍了很久才掉下来的一滴泪。",
   "gameplay.item.pumpkin.desc": "圆滚滚，沉甸甸，抱着走比吃着累。回复 20 生命。",
@@ -20,13 +20,13 @@
   "gameplay.toast.full": "现在还不饿。",
   "gameplay.toast.noFood": "行囊翻到底，只剩面包渣了。",
   "gameplay.tips.heal.line": "受伤了。行囊里还有吃的。",
-  "gameplay.tips.heal.task": "按 {heal} 吃一份干粮，回复体力",
-  "ui.controls.heal": "吃干粮（先挑刚好够的那份）",
-  "ui.hint.heal": "吃干粮",
-  "ui.settings.key.heal": "吃干粮",
-  "ui.touch.btn.heal": "干粮",
-  "ui.touch.key.heal": "「干粮」",
-  "ui.touch.guide.heal": "干粮：吃一份，恢复体力或魔力。按钮上画的就是下一份。",
+  "gameplay.tips.heal.task": "按 {heal} 吃点东西，回复体力",
+  "ui.controls.heal": "吃点东西（先挑刚好够的那份）",
+  "ui.hint.heal": "吃点东西",
+  "ui.settings.key.heal": "吃点东西",
+  "ui.touch.btn.heal": "点心",
+  "ui.touch.key.heal": "「点心」",
+  "ui.touch.guide.heal": "点心：吃一份，恢复体力或魔力。按钮上画的就是下一份。",
   "client.shop.nextBite": "{key} 下一份就是它",
   "ui.ending.stats.way": "行程 {n} 公里",
   "ui.ending.stats.falls": "倒下过 {n} 回",
@@ -67,8 +67,8 @@
   "client.shop.city.day0": "「今天那盘菜是我亲手做的，剩下了不退钱。」",
   "client.shop.city.day1": "「护符跟水晶别放一个口袋，会掉色。」",
   "client.shop.city.day2": "「楼上有人把扫帚停在窗台上了。不是你吧？」",
-  "client.pedlar.name": "托比亚",
-  "client.pedlar.shop": "托比亚的篷车",
+  "client.pedlar.name": "托比",
+  "client.pedlar.shop": "托比的篷车",
   "client.pedlar.dir": [
     "北",
     "东北",
@@ -79,7 +79,7 @@
     "西",
     "西北"
   ],
-  "client.pedlar.feed": "喂税官吃{item}",
+  "client.pedlar.feed": "请它吃{item}",
   "client.pedlar.fed": "税官又抽走了一份。",
   "client.pedlar.marked": "地图上多了 {n} 个圈",
   "client.pedlar.markedPlace": "地图上多了一个地方",
@@ -106,7 +106,7 @@
     },
     {
       "who": "tobias",
-      "text": "我叫托比亚，沿着这条大路做买卖，一天换一个地方，六天走一圈。"
+      "text": "我叫托比，沿着这条大路做买卖，一天换一个地方，六天走一圈。"
     },
     {
       "who": "tobias",

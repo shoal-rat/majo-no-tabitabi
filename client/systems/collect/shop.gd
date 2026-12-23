@@ -15,7 +15,7 @@ extends RefCounted
 const DAY := 1440.0            # s of the sky's clock in one round of the sun
 const DAWN := 0.85             # the sun's angle at clock 0 (sky.gd): the count turns when the angle passes 0
 
-const UP_ICON := {"hp": "amulet", "mana": "crystal", "broom": "broom", "charm": "wandgem", "stamina": "wings"}
+const UP_ICON := {"hp": "amulet", "mana": "crystal", "broom": "straw", "charm": "wandgem", "stamina": "wings"}
 
 var C                          # the collect system
 var D: Dictionary = {}
@@ -174,7 +174,7 @@ func view(id: String, r: Dictionary) -> Dictionary:
 			v["out_text"] = G.t("client.shop.betterInCity")
 		return v
 	if r.has("news"):
-		v.merge({"name": G.t("client.shop.news.name"), "desc": G.t("client.shop.news.desc"), "icon": "rumour", "tells": true})
+		v.merge({"name": G.t("client.shop.news.name"), "desc": G.t("client.shop.news.desc"), "icon": "news", "tells": true})
 		if C.pedlar and C.pedlar.treat():
 			v.price = 0
 			v["next"] = G.t("client.shop.news.free")
