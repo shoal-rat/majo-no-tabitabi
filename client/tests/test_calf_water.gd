@@ -107,6 +107,7 @@ func _finds(t, g, W, calf) -> void:
 	rng.seed = 5
 	var away := Vector3(0, 60, -1600)
 	var bad := 0
+	var where := ""
 	for step in 60 * 50:
 		if step % 70 == 0:
 			for f: Dictionary in calf.finds:
@@ -115,7 +116,8 @@ func _finds(t, g, W, calf) -> void:
 		for f: Dictionary in calf.finds:
 			if f.state == "drift" and (W.height_at(f.at.x, f.at.y) > -0.5 or calf._in_berg(f.at, -2.0)):
 				bad += 1
-	t.eq(bad, 0, "whichever way they are pushed, they stay in the water")
+				where = "%s at %.0f, %.0f, %.1f m deep" % [f.id, f.at.x, f.at.y, -W.height_at(f.at.x, f.at.y)]
+	t.eq(bad, 0, "whichever way they are pushed, they stay in the water %s" % where)
 	calf.state().clear()
 	calf.begin()
 	var told := {"n": 0}

@@ -20,7 +20,7 @@ const U_ := Vector3.UP
 const MIDDLE := Vector2(20.0, -1168.0)           # the glacier's back; its front is looked for from here
 const FRONT := [-164.0, -47.0]                   # degrees: from the wall in the west round to the rock in the east
 const WAY_UP := Vector2(18.0, -1250.0)           # where the footpath over the ice reaches the arch
-const FALLS := [[-63.0, 15.0, 356.0, 66.0], [121.0, 12.0, 262.0, 62.0], [-196.0, 10.0, 214.0, 48.0]]      # x, width, from, down to
+const FALLS := [[-63.0, 352.0, 58.0, 5.0, 24.0, 19], [121.0, 268.0, 58.0, 4.0, 18.0, 14], [-196.0, 220.0, 46.0, 3.5, 15.0, 12]]      # x, from, down to, half its width up there and at the foot, pipes
 const SLIP := [Vector3(-303.5, 5.2, -1237.0), Vector3(-279.0, -0.5, -1243.5)]      # the cradle by the hut, the end in the water
 const HUT := Vector3(-321.0, 0.0, -1226.0)
 const HUT_YAW := 1.32
@@ -39,19 +39,29 @@ const SIZE := Vector3(1.75, 1.25, 1.55)
 ## bergs: x, z, half its width, how far it stands out of the water, a seed
 const BERGS := [
 	[-168.0, -1262.0, 9.0, 7.4, 3], [-92.0, -1318.0, 13.0, 11.0, 5], [-44.0, -1376.0, 10.0, 6.2, 8], [66.0, -1372.0, 12.5, 9.2, 2],
-	[84.0, -1326.0, 7.0, 6.6, 13], [-216.0, -1268.0, 5.4, 3.6, 21], [-226.0, -1330.0, 4.6, 3.0, 34], [-178.0, -1378.0, 6.4, 4.8, 55],
+	[84.0, -1326.0, 7.0, 6.6, 13], [-216.0, -1268.0, 5.4, 3.6, 21], [-214.0, -1320.0, 4.6, 3.0, 34], [-178.0, -1378.0, 6.4, 4.8, 55],
 	[-128.0, -1384.0, 4.2, 2.4, 6], [-126.0, -1262.0, 5.0, 4.2, 9], [-38.0, -1330.0, 4.4, 2.9, 14], [12.0, -1384.0, 5.0, 3.4, 17],
-	[104.0, -1356.0, 4.4, 2.6, 18], [70.0, -1290.0, 5.6, 5.2, 20], [-66.0, -1286.0, 5.4, 6.0, 24], [-252.0, -1262.0, 3.4, 2.0, 27],
+	[104.0, -1356.0, 4.4, 2.6, 18], [70.0, -1290.0, 5.6, 5.2, 20], [-62.0, -1303.0, 5.4, 6.0, 24], [-252.0, -1262.0, 3.4, 2.0, 27],
 	[-90.0, -1362.0, 3.4, 1.9, 29], [118.0, -1322.0, 3.2, 2.0, 31],
 	[-70.0, -1536.0, 11.0, 8.4, 41], [146.0, -1526.0, 14.0, 12.0, 43], [40.0, -1568.0, 6.0, 4.0, 47], [226.0, -1486.0, 6.6, 5.2, 48], [-250.0, -1500.0, 8.0, 6.0, 52],
 ]
+## The arch: z, x, its deck, its underside, how wide it is on either side of the way (m).
+const ARCH := [
+	[-1239.0, 17.3, 43.6, -6.0, 1.6], [-1243.5, 17.5, 42.0, -6.0, 1.8], [-1250.0, 18.0, 40.7, -6.0, 2.4], [-1257.0, 18.7, 39.8, -6.0, 3.0], [-1264.0, 19.8, 39.2, -6.0, 3.4],
+	[-1271.0, 21.2, 38.8, 9.0, 3.0], [-1278.0, 22.8, 38.7, 23.0, 2.4], [-1285.0, 24.6, 38.8, 29.2, 2.0], [-1292.0, 26.6, 38.8, 31.6, 1.9], [-1299.0, 28.8, 38.6, 31.6, 2.0],
+	[-1306.0, 31.0, 38.0, 28.6, 2.6], [-1312.0, 33.0, 37.2, 22.6, 3.4], [-1318.0, 35.2, 36.2, 12.0, 4.4], [-1324.0, 37.4, 35.4, -7.0, 5.2], [-1330.0, 39.4, 34.9, -7.0, 5.6],
+	[-1336.0, 41.0, 34.6, -7.0, 5.2], [-1342.0, 42.4, 34.3, -7.0, 3.6],
+]
+const DECK := 3.3                                # half the way over it, m
 ## towers that may fall while she looks on: degrees round MIDDLE, height
 const LOOSE := [[-122.0, 34.0], [-72.0, 36.0], [-148.0, 27.0], [-104.0, 38.0]]
 
 var ice: ShaderMaterial
 var floating: ShaderMaterial
 var small: ShaderMaterial
-var glass: ShaderMaterial
+var glass: ShaderMaterial                        # what one looks through (render/clear_ice.gdshader) …
+var window: ShaderMaterial                       # … the same for the blocks with something in them
+var core: ShaderMaterial                         # … and the far walls of those
 var lights: ShaderMaterial
 var finds: Array = []             # {id, at, v, y, turn, node, body, state: "drift" | "haul" | "cradle" | "thaw" | "home", t}
 var front := PackedVector2Array() # the front's line, one point a degree
@@ -82,11 +92,24 @@ func make_materials() -> void:
 		return m
 	ice = make.call(0.0, 0.0, 0.14)
 	floating = make.call(0.0, 0.06, 0.24)
+	floating.set_shader_parameter("own", 1.0)
 	small = make.call(0.35, 0.05, 0.20)
-	glass = make.call(1.0, 0.0, 0.30)
+	core = make.call(1.0, 0.0, 0.30)
+	glass = pane(0.8)
+	window = pane(1.5)
 	lights = ShaderMaterial.new()
 	lights.shader = load("res://render/aurora.gdshader")
 	lights.set_shader_parameter("look_noise", noise)
+
+
+## Ice to look through; girth: m across at scale 1.
+static func pane(girth: float, light := 0.30) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/clear_ice.gdshader")
+	m.set_shader_parameter("look_noise", load("res://render/tex/noise4.png"))
+	m.set_shader_parameter("girth", girth)
+	m.set_shader_parameter("inner", light)
+	return m
 
 
 # ---- the glacier -----------------------------------------------------------------------------------------------------
@@ -119,48 +142,130 @@ func _front_at(deg: float) -> Array:
 	return [at, out if out.dot(at - MIDDLE) > 0.0 else -out]
 
 
-func _towers(b, rng: RandomNumberGenerator) -> void:
-	var walked := 0.0
-	var next := 0.0
-	for i in front.size() - 1:
-		walked += front[i].distance_to(front[i + 1])
-		if walked < next:
-			continue
-		var f := _front_at(FRONT[0] + i)
-		var wide := rng.randf_range(2.6, 5.6)
-		next = walked + wide * 1.55
-		var at: Vector2 = f[0] + f[1] * rng.randf_range(1.6, 5.0)
-		var back: Vector2 = f[0] - f[1] * 11.0
-		var top := ground(back.x, back.y) + rng.randf_range(-3.0, 5.5)
-		_tower(b, rng, at, f[1], wide, top, i)
-		if rng.randf() < 0.42:                       # one that has slid down before it
-			_tower(b, rng, at + f[1] * rng.randf_range(3.2, 5.0) + Vector2(f[1].y, -f[1].x) * wide * rng.randf_range(-0.7, 0.7), f[1], wide * rng.randf_range(0.45, 0.75), top * rng.randf_range(0.28, 0.66), i + 300)
+## The whole front in blocks that stand side by side, none flush with the next, their crest torn; before some of them what
+## has slid down, against others a splinter leans.
+func _wall(b, rng: RandomNumberGenerator) -> void:
+	var degree := 0.0
+	var last := 0.0
+	var n := 0
+	while degree < front.size() - 2.0:
+		var wide := rng.randf_range(4.0, 9.2)
+		# how many degrees make that width just here
+		var i := int(degree)
+		var step := wide / maxf(0.5, front[i].distance_to(front[mini(i + 1, front.size() - 1)]))
+		var f := _front_at(FRONT[0] + degree + step * 0.5)
+		degree += step
+		n += 1
+		var at: Vector2 = f[0]
+		var out: Vector2 = f[1]
+		var push := rng.randf_range(-2.0, 3.6)
+		if absf(push - last) < 1.4:
+			push += 2.4 if last < 0.8 else -2.4
+		last = push
+		var b1 := at - out * 8.0
+		var b2 := at - out * 13.0
+		var top := maxf(ground(b1.x, b1.y), ground(b2.x, b2.y)) + rng.randf_range(0.8, 6.0)
+		if rng.randf() < 0.16:
+			top += rng.randf_range(3.5, 8.0)
+		if _off_arch(at) < 9.5:                      # the way over the arch goes here
+			top = minf(top, 37.0)
+		_stand(b, rng, at, out, wide, push, top, 8.5, n)
+		if rng.randf() < 0.50:
+			_stand(b, rng, at + Vector2(out.y, -out.x) * rng.randf_range(-0.3, 0.3) * wide, out, wide * rng.randf_range(0.45, 0.9), push + rng.randf_range(2.0, 4.4), maxf(5.0, top * rng.randf_range(0.22, 0.66)), 5.0, n + 300)
+		if rng.randf() < 0.55:
+			var half := Vector3(rng.randf_range(0.8, 2.0), rng.randf_range(2.2, 6.4), rng.randf_range(0.8, 1.7))
+			var foot := at + out * (push + 2.0 + half.y * rng.randf_range(0.25, 0.55)) + Vector2(out.y, -out.x) * rng.randf_range(-0.5, 0.5) * wide
+			var lean := Basis(U_, atan2(out.x, out.y) + rng.randf_range(-0.5, 0.5)) * Basis(Vector3.RIGHT, -rng.randf_range(0.10, 0.55)) * Basis(Vector3(0, 0, 1), rng.randf_range(-0.3, 0.3))
+			b.hewn(Transform3D(lean, Vector3(foot.x, half.y * 0.62 - 1.0, foot.y)), half, Ice.cut_flat(rng, half, 5), rng.randf(), 0.8, 0.45, 0.62)
 
 
-func _tower(b, rng: RandomNumberGenerator, at: Vector2, out: Vector2, wide: float, top: float, n: int) -> void:
-	var foot := -3.0
-	var half := Vector3(wide, (top - foot) * 0.5, wide * rng.randf_range(0.75, 1.1))
-	var yaw := atan2(out.x, out.y) + rng.randf_range(-0.35, 0.35)
-	var lean := Basis(Vector3(cos(yaw), 0, -sin(yaw)), rng.randf_range(-0.02, 0.07)) * Basis(U_, yaw)
-	var planes: Array = Ice.cut(rng, 6, true)
-	planes[0] = [Vector3(rng.randf_range(-0.10, 0.10), 1.0, rng.randf_range(-0.05, 0.12)).normalized(), 1.0]
-	for i in 2:                                      # splinters gone from its top
-		var a := rng.randf() * TAU
-		planes.append([Vector3(cos(a) * 0.6, 1.0, sin(a) * 0.6).normalized(), rng.randf_range(0.86, 1.02)])
-	b.block(Transform3D(lean, Vector3(at.x, (top + foot) * 0.5, at.y)), half, planes, fposmod(n * 0.137, 1.0), 16.0, 0.9, 16, 10)
+## One block of the front: its face broken into three planes, its crown splintered, its foot eaten back by the waves.
+func _stand(b, rng: RandomNumberGenerator, at: Vector2, out: Vector2, wide: float, push: float, top: float, deep: float, n: int) -> void:
+	var foot := -3.6
+	var half := Vector3(wide * 0.5 + 0.8, (top - foot) * 0.5, deep)
+	var c := at + out * (push + 1.6 - deep)
+	var mid_y := (top + foot) * 0.5
+	var planes: Array = []
+	for side in [-1.0, 1.0]:
+		var a := rng.randf_range(0.30, 1.05)
+		var m := Vector3(side * sin(a), rng.randf_range(-0.03, 0.06), cos(a)).normalized()
+		planes.append([m, m.dot(Vector3(side * half.x, 0, half.z)) - rng.randf_range(0.5, 2.5)])
+	var m := Vector3(rng.randf_range(-0.14, 0.14), rng.randf_range(-0.05, 0.06), 1.0).normalized()
+	planes.append([m, m.dot(Vector3(0, 0, half.z - 0.4))])
+	m = Vector3(rng.randf_range(-0.34, 0.34), 1.0, rng.randf_range(-0.12, 0.42)).normalized()
+	planes.append([m, m.dot(Vector3(0, half.y - 0.5, half.z * 0.4))])
+	for side in [-1.0, 1.0]:
+		if rng.randf() < 0.7:
+			m = Vector3(side * rng.randf_range(0.5, 1.1), rng.randf_range(0.5, 1.1), rng.randf_range(0.1, 0.9)).normalized()
+			planes.append([m, m.dot(Vector3(side * half.x, half.y, half.z)) - rng.randf_range(1.0, 1.0 + minf(4.2, half.y * 0.4))])
+	m = Vector3(0, -rng.randf_range(0.42, 0.75), 1.0).normalized()
+	planes.append([m, m.dot(Vector3(0, rng.randf_range(1.8, 3.2) - mid_y, half.z - 0.2))])
+	b.hewn(Transform3D(Basis(U_, atan2(out.x, out.y) + rng.randf_range(-0.14, 0.14)), Vector3(c.x, mid_y, c.y)), half, planes, fposmod(n * 0.137 + 0.31 * rng.randf(), 1.0), 1.0, clampf(wide * 0.14, 0.45, 1.1), 0.34)
 
 
-## Over the rim, through the air and down into the lagoon.
+## m from the arch's middle line, in plan.
+func _off_arch(p: Vector2) -> float:
+	var least := 1e9
+	for i in ARCH.size() - 1:
+		least = minf(least, Geometry2D.get_closest_point_to_segment(p, Vector2(ARCH[i][1], ARCH[i][0]), Vector2(ARCH[i + 1][1], ARCH[i + 1][0])).distance_to(p))
+	return least
+
+
+## The way over the arch, from the glacier to the tower at its end.
 func arch_line() -> PackedVector3Array:
-	var y := ground(WAY_UP.x, WAY_UP.y)
-	return PackedVector3Array([Vector3(17.6, y + 0.4, -1246.0), Vector3(18.0, y - 3.0, -1251.0), Vector3(18.8, y - 4.6, -1258.0), Vector3(20.0, y - 4.6, -1266.0), Vector3(22.0, y - 3.6, -1275.0),
-		Vector3(24.4, y - 2.2, -1284.0), Vector3(27.0, y - 1.3, -1293.0), Vector3(29.8, y - 1.2, -1302.0), Vector3(32.6, y - 2.0, -1311.0), Vector3(35.4, y - 4.0, -1319.5),
-		Vector3(37.8, y - 8.5, -1326.0), Vector3(39.4, y - 15.0, -1330.0), Vector3(40.6, y - 23.0, -1332.6), Vector3(41.4, y - 32.0, -1334.4), Vector3(42.0, y - 41.0, -1335.6), Vector3(42.3, y - 48.0, -1336.2)])
+	var out := PackedVector3Array()
+	for q: Array in ARCH:
+		out.append(Vector3(q[1], q[2], q[0]))
+	return out
 
 
-func _arch(b) -> void:
-	b.arch(arch_line(), PackedVector2Array([Vector2(4.6, 1.2), Vector2(4.9, 3.0), Vector2(4.7, 3.6), Vector2(4.2, 3.4), Vector2(3.8, 3.0), Vector2(3.5, 2.7), Vector2(3.4, 2.6), Vector2(3.6, 2.8),
-		Vector2(4.4, 3.6), Vector2(5.6, 4.8), Vector2(6.6, 5.6), Vector2(7.0, 5.8), Vector2(7.2, 6.0), Vector2(7.6, 6.4), Vector2(8.2, 7.0), Vector2(8.8, 7.6)]), 18, 0.31)
+## The arch in blocks like the front it grew from: along its middle one that bears the way, on either side others that stand
+## higher or hang lower; the end is a tower with its feet in the sea.
+func _arch(b, rng: RandomNumberGenerator) -> void:
+	for i in ARCH.size() - 1:
+		var q: Array = ARCH[i]
+		var r: Array = ARCH[i + 1]
+		var on := Vector2(float(r[1]) - q[1], float(r[0]) - q[0])
+		var long := on.length()
+		on = on.normalized()
+		var turn := Basis(U_, atan2(on.x, on.y))
+		var at := Vector2((q[1] + r[1]) * 0.5, (q[0] + r[0]) * 0.5)
+		for part_ in 3:
+			var side: float = [0.0, -1.0, 1.0][part_]
+			var over := 0.0 if part_ == 0 else rng.randf_range(-2.6, 1.0)
+			var hang := rng.randf_range(-0.6, 0.6) if part_ == 0 else rng.randf_range(-1.8, 2.6)
+			var y0: float = q[2] + over
+			var y1: float = r[2] + over
+			var u0: float = q[3] + hang
+			var u1: float = r[3] + hang
+			var top := maxf(y0, y1) + 0.6
+			var low_ := minf(u0, u1) - 0.6
+			var reach: float = DECK if part_ == 0 else ((q[4] + r[4]) * 0.25 + 0.9 + rng.randf_range(0.0, 0.8))
+			var half := Vector3(reach, (top - low_) * 0.5, long * 0.5 + (0.35 if part_ == 0 else rng.randf_range(0.2, 1.1)))
+			var c := Vector3(at.x, (top + low_) * 0.5, at.y) + turn.x * (side * (DECK + reach - 0.7))
+			var planes: Array = []
+			var m := Vector3(0, long, -(y1 - y0)).normalized()
+			planes.append([m, m.dot(Vector3(0, (y0 + y1) * 0.5 - c.y, 0))])
+			m = Vector3(0, -long, u1 - u0).normalized()
+			planes.append([m, m.dot(Vector3(0, (u0 + u1) * 0.5 - c.y, 0))])
+			if part_ > 0:                            # its outer edges are broken
+				for s in [-1.0, 1.0]:
+					var a := rng.randf_range(0.35, 1.0)
+					m = Vector3(side * cos(a), rng.randf_range(-0.10, 0.10), s * sin(a)).normalized()
+					planes.append([m, m.dot(Vector3(side * half.x, 0, s * half.z)) - rng.randf_range(0.3, 1.5)])
+				m = Vector3(side, rng.randf_range(0.3, 1.0), rng.randf_range(-0.3, 0.3)).normalized()
+				planes.append([m, m.dot(Vector3(side * half.x, half.y, 0)) - rng.randf_range(0.6, 2.0)])
+				m = Vector3(side, -rng.randf_range(0.5, 1.2), 0).normalized()
+				planes.append([m, m.dot(Vector3(side * half.x, -half.y, 0)) - rng.randf_range(0.6, 2.2)])
+			b.hewn(Transform3D(turn, c), half, planes, fposmod(0.31 + i * 0.173 + part_ * 0.29, 1.0), 1.0, 0.7, 0.62)
+	# the tower at its end wears a skirt of blocks that have slid down its sides
+	for n in 13:
+		var a := TAU * n / 13.0 + rng.randf_range(-0.2, 0.2)
+		var out := Vector2(cos(a), sin(a))
+		if out.y > 0.55:                             # (the way through stays open)
+			continue
+		var high := rng.randf_range(7.0, 27.0)
+		_stand(b, rng, Vector2(40.0, -1332.0) + out * 7.0, out, rng.randf_range(4.0, 6.6), rng.randf_range(0.4, 2.6), high, 5.0, n + 700)
 
 
 func far() -> void:
@@ -168,11 +273,14 @@ func far() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 61
 	var b = Ice.new()
-	_towers(b, rng)
-	_arch(b)
+	_wall(b, rng)
+	_arch(b, rng)
+	surface("glacier", b.arrays(), {"finish": ice})
+	b = Ice.new()
 	for i in FALLS.size():
 		_fall(b, FALLS[i], i)
-	surface("glacier", b.arrays(), {"finish": ice})
+	_seeps(b)
+	surface("frozen falls", b.arrays(), {"finish": ice})
 	var f = Ice.new()
 	for q in BERGS:
 		_berg(f, q)
@@ -180,41 +288,107 @@ func far() -> void:
 	surface("northern lights", _curtains(), {"finish": lights, "shadow": false, "margin": 120.0})
 
 
-## A frozen fall on the wall behind the ice: rows of points where the rock is, at even heights.
+## The outermost rock of the wall behind the ice, x across it, y up (m).
+func _rock_at(x: float, y: float) -> float:
+	var z := -1216.0
+	while z < -1070.0 and ground(x, z) < y:
+		z += 1.5
+	return z
+
+
+## A frozen fall: pipes that hang side by side where the water found its way, few at the lip, many further down; some end
+## in the air, the others stand on a fan of their own ice.
 func _fall(b, q: Array, n: int) -> void:
-	var rows := 34
-	var cols := 9
-	var pts := PackedVector3Array()
-	var z := -1212.0
-	for r in rows + 1:
-		var y := lerpf(q[2], q[3], float(r) / rows)
-		var x: float = q[0] + 5.0 * sin(y * 0.021 + n) + 2.0 * sin(y * 0.057)
-		var w: float = q[1] * (0.62 + 0.38 * float(r) / rows + 0.10 * sin(y * 0.09 + n * 2.0))
-		# the outermost rock across its width at this height
-		var least := 0.0
-		var lo := -1216.0
-		while lo < -1080.0 and maxf(ground(x, lo), maxf(ground(x - w * 0.4, lo), ground(x + w * 0.4, lo))) < y:
-			lo += 0.75
-		least = lo
-		if r > 0:
-			least = minf(least, pts[(r - 1) * cols].z + 1.5)
-		for s in cols:
-			pts.append(Vector3(x + w * (float(s) / (cols - 1) - 0.5), y, least))
-	b.fall(pts, cols, Vector3(0, 0, -1), 0.17 + 0.29 * n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + n
+	for i in int(q[5]):
+		var u := clampf(rng.randfn(0.0, 0.46), -1.0, 1.0) if i > 2 else 0.25 * (i - 1)
+		var from: float = q[1] - i * 5.0 if i < 3 else lerpf(q[1], q[2], 0.05 + 0.66 * sqrt(absf(u)) * rng.randf_range(0.35, 1.0))
+		var hangs := i > 2 and rng.randf() < 0.34
+		var to: float = lerpf(from, q[2], rng.randf_range(0.30, 0.72)) if hangs else q[2] - 6.0
+		var rows := clampi(int((from - to) / 11.0), 4, 26)
+		var thick := rng.randf_range(1.5, 3.1)
+		var path := PackedVector3Array()
+		var radii := PackedFloat32Array()
+		for r in rows + 1:
+			var t := float(r) / rows
+			var y := lerpf(from, to, t)
+			var k := clampf((q[1] - y) / (q[1] - q[2]), 0.0, 1.0)
+			var x: float = q[0] + 5.0 * sin(y * 0.021 + n) + 2.0 * sin(y * 0.057) + u * lerpf(q[3], q[4], k * (0.35 + 0.65 * k)) + 0.8 * sin(y * 0.19 + i)
+			path.append(Vector3(x, y, _rock_at(x, y) - 0.5))
+			var end := smoothstep(0.0, 0.16, t) * (1.0 - t * t * 0.92 if hangs else 1.0)
+			radii.append(maxf(0.10, thick * end * (0.82 + 0.30 * sin(r * 1.7 + i * 2.1)) * lerpf(0.75, 1.5, k)))
+		b.pipe(path, radii, Vector3(0, 0, -1), fposmod(0.17 + 0.29 * n + 0.071 * i, 1.0))
+	for i in 5:                                       # the fan at its foot
+		var x: float = q[0] + (i - 2) * float(q[4]) * 0.46 + rng.randf_range(-2, 2)
+		var z := _rock_at(x, q[2] + 2.0) - 2.0
+		var high := rng.randf_range(7.0, 11.0) * (1.0 - 0.16 * absf(i - 2.0))
+		b.block(Transform3D(Basis(U_, rng.randf() * TAU), Vector3(x, ground(x, z - 4.0) + high * 0.12, z)), Vector3(float(q[4]) * 0.52, high, float(q[4]) * 0.44), Ice.cut(rng, 6), rng.randf(), 3.2, 1.0, 14, 8)
 
 
+## Where the wall weeps: short combs of icicles under its ledges.
+func _seeps(b) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 20:
+		var x := rng.randf_range(-262.0, 236.0)
+		var y := rng.randf_range(74.0, 330.0) * (1.0 - 0.35 * absf(x + 10.0) / 260.0)
+		var n := rng.randi_range(3, 7)
+		for s in n:
+			var px := x + (s - n * 0.5) * rng.randf_range(1.9, 3.0)
+			var long := rng.randf_range(7.0, 26.0) * (1.0 - 0.5 * absf(s - n * 0.5) / n)
+			var path := PackedVector3Array()
+			var radii := PackedFloat32Array()
+			for r in 5:
+				var yy := y - long * r / 4.0
+				path.append(Vector3(px, yy, _rock_at(px, yy) - 0.35))
+				radii.append(maxf(0.08, rng.randf_range(1.0, 1.6) * [0.5, 1.0, 0.85, 0.5, 0.08][r]))
+			b.pipe(path, radii, Vector3(0, 0, -1), rng.randf())
+
+
+## A berg: what stands out of the water, hewn, its crown under snow; below it, a hand's breadth further in, the foot that
+## carries it and spreads in the deep.
 func _berg(b, q: Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(q[4]) * 977
-	var under := minf(6.6, float(q[3]) * 0.9 + 1.6)
-	var half := Vector3(q[2], (float(q[3]) + under) * 0.5, float(q[2]) * rng.randf_range(0.62, 0.92))
-	var mid := (float(q[3]) - under) * 0.5
-	var tilt := Basis(Vector3(1, 0, 0), rng.randf_range(-0.14, 0.14)) * Basis(Vector3(0, 0, 1), rng.randf_range(-0.14, 0.14))
-	var xf := Transform3D(Basis(U_, rng.randf() * TAU) * tilt, Vector3(q[0], mid, q[1]))
-	b.block(xf, half, Ice.cut(rng, 6), rng.randf(), 11.0, 0.85, 20, 12, float(q[2]) * 0.09, -mid)
-	if float(q[2]) > 6.0:                            # a horn beside its shoulder
-		var side := xf.basis.x * half.x * 0.42
-		b.block(Transform3D(xf.basis * Basis(Vector3(0, 0, 1), rng.randf_range(-0.25, 0.25)), Vector3(q[0], float(q[3]) * 0.55, q[1]) + side), Vector3(half.x * 0.36, float(q[3]) * 0.92, half.z * 0.42), Ice.cut(rng, 5), rng.randf(), 13.0, 0.7, 14, 9)
+	var wide: float = q[2]
+	var high: float = q[3]
+	b.mid = Vector2(q[0], q[1])
+	var turn := Basis(U_, rng.randf() * TAU)
+	var deep := wide * rng.randf_range(0.62, 0.90)
+	var id := rng.randf()
+	var half := Vector3(wide, high * 0.5 + 0.3, deep)
+	b.hewn(Transform3D(turn, Vector3(q[0], high * 0.5, q[1])), half, _sides(rng, half, rng.randi_range(6, 8), 0.05, 0.42, Vector3(rng.randf_range(-0.3, 0.3), 1.0, rng.randf_range(-0.3, 0.3))), id, 1.0, clampf(wide * 0.12, 0.3, 1.0), 0.8)
+	if wide > 6.0:                                    # a horn beside its shoulder, a lower step on the other side
+		var horn := Vector3(wide * 0.40, high * 0.82, deep * 0.50)
+		b.hewn(Transform3D(turn * Basis(Vector3(0, 0, 1), rng.randf_range(-0.12, 0.12)), Vector3(q[0], horn.y - 0.4, q[1]) + turn.x * wide * 0.40), horn, _sides(rng, horn, 6, 0.10, 0.34, Vector3(rng.randf_range(-0.5, 0.5), 0.8, rng.randf_range(-0.5, 0.5))), fposmod(id + 0.21, 1.0), 1.0, 0.7, 0.8)
+		var step := Vector3(wide * 0.46, high * 0.24 + 0.4, deep * 0.62)
+		b.hewn(Transform3D(turn, Vector3(q[0], step.y - 0.4, q[1]) - turn.x * wide * 0.66 + turn.z * deep * 0.25), step, _sides(rng, step, 6, 0.0, 0.2, U_), fposmod(id + 0.43, 1.0), 1.0, 0.6, 0.8)
+	var under := minf(6.4, high * 0.8 + 1.8)
+	half = Vector3(wide * 1.12, under * 0.5, deep * 1.12)
+	b.hewn(Transform3D(turn, Vector3(q[0], 0.25 - under * 0.5, q[1])), half, _sides(rng, half, 9, -0.30, 0.55, U_), id, 0.0, 1.0, 0.7)
+	b.mid = Vector2.ZERO
+
+
+## Planes that make a hewn block of a box: n sides round an oval, each leaning by some of lean0 .. lean1, a crown that looks
+## along `crown`, two corners broken off.
+static func _sides(rng: RandomNumberGenerator, half: Vector3, n: int, lean0: float, lean1: float, crown: Vector3) -> Array:
+	var out: Array = []
+	var turn := rng.randf() * TAU
+	for i in n:
+		var a := turn + TAU * (i + rng.randf_range(-0.26, 0.26)) / n
+		var lean := rng.randf_range(lean0, lean1)
+		var d := Vector2(cos(a), sin(a))
+		var far_ := Vector2(d.x * half.x, d.y * half.z).length() * rng.randf_range(0.84, 1.0)
+		var m := Vector3(d.x, lean, d.y).normalized()
+		out.append([m, m.dot(Vector3(d.x * far_, 0, d.y * far_))])
+	var m := crown.normalized()
+	out.append([m, m.y * half.y * rng.randf_range(0.72, 0.95)])
+	for i in 2:
+		var a := rng.randf() * TAU
+		m = Vector3(cos(a), rng.randf_range(0.7, 1.5), sin(a)).normalized()
+		out.append([m, (absf(m.x) * half.x + m.y * half.y + absf(m.z) * half.z) * rng.randf_range(0.56, 0.72)])
+	return out
 
 
 func _curtains() -> Array:
@@ -273,7 +447,8 @@ func _seracs() -> void:
 	var kinds: Array = []
 	for i in 3:
 		var b = Ice.new()
-		b.block(Transform3D(Basis(), U_ * 0.72), Vector3(0.5, 1.0, 0.42 + 0.06 * i), Ice.cut(rng, 5 + i), 0.2 + 0.3 * i, 14.0, 0.85, 13, 8)
+		var half := Vector3(0.5, 1.0, 0.42 + 0.06 * i)
+		b.hewn(Transform3D(Basis(), U_ * 0.72), half, _sides(rng, half, 5 + i, 0.0, 0.24, Vector3(rng.randf_range(-0.4, 0.4), 1.0, 0.3)), 0.2 + 0.3 * i, 1.0, 0.10, 0.6)
 		kinds.append([b.mesh(), PackedFloat32Array()])
 	var n := 0
 	for i in 2600:
@@ -310,9 +485,13 @@ func _diamonds() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var kinds: Array = []
-	for i in 5:
+	for i in 5:                                       # three broken, two that the sea has rounded
 		var b = Ice.new()
-		b.block(Transform3D(Basis(), U_ * 0.30), Vector3(0.5, 0.42 + 0.05 * i, 0.40), Ice.cut(rng, 5 + i % 3), rng.randf(), 9.0 + 2.0 * i, 0.0, 11 if low else 14, 7 if low else 9)
+		var half := Vector3(0.5, 0.34 + 0.05 * i, 0.40)
+		if i < 3:
+			b.hewn(Transform3D(Basis(), U_ * 0.27), half, Ice.cut_flat(rng, half, 5 + i), rng.randf(), 0.0, 0.09, 0.9)
+		else:
+			b.block(Transform3D(Basis(), U_ * 0.27), half, Ice.cut(rng, 5 + i % 3), rng.randf(), 6.0, 0.0, 11 if low else 14, 7 if low else 9)
 		kinds.append([b.mesh(), PackedFloat32Array()])
 	var want := 260 if low else 760
 	var n := 0
@@ -335,7 +514,7 @@ func _diamonds() -> void:
 			solid_box(Transform3D(b, Vector3(x, y + 0.25 * s, z)), Vector3(s * 0.9, s * 0.62, s * 0.7))
 		n += 1
 	for i in 5:
-		sow("diamonds %d" % i, kinds[i][0], kinds[i][1], {"finish": glass, "to": 150.0, "cell": 74.0})
+		sow("diamonds %d" % i, kinds[i][0], kinds[i][1], {"finish": glass, "to": 150.0, "cell": 74.0, "shadow": false})
 
 
 ## Small ice on the water: thickest under the front, some in strings where the current turns.
@@ -345,7 +524,8 @@ func _floes() -> void:
 	var kinds: Array = []
 	for i in 4:
 		var b = Ice.new()
-		b.block(Transform3D(Basis(), Vector3(0, -0.05, 0)), Vector3(1.0, 0.34 + 0.12 * (i % 2), 0.82), Ice.cut(rng, 6, i % 2 == 0), rng.randf(), 12.0, 0.9, 13, 6)
+		var half := Vector3(1.0, 0.30 + 0.12 * (i % 2), 0.82)
+		b.hewn(Transform3D(Basis(), Vector3(0, -0.03, 0)), half, _sides(rng, half, 6 + i % 2, -0.1, 0.3, Vector3(0.12 * (i % 2), 1.0, 0.1)), rng.randf(), 1.0, 0.14, 0.85)
 		kinds.append([b.mesh(), PackedFloat32Array()])
 	for i in 230 if low else 560:
 		var at: Vector2
@@ -368,23 +548,24 @@ func _floes() -> void:
 
 func _in_berg(p: Vector2, room: float) -> bool:
 	for q: Array in BERGS:
-		if absf(p.x - q[0]) < q[2] + room and absf(p.y - q[1]) < q[2] + room:
+		if p.distance_squared_to(Vector2(q[0], q[1])) < pow(float(q[2]) + room, 2.0):
 			return true
 	return false
 
 
-## What bears her weight: the arch, the towers of the front, the bergs.
+## What bears her weight: the arch, the blocks of the front, the bergs. (One after the other, as far() makes them: the same
+## dice, the same ice.)
 func _hard() -> void:
-	var a = Ice.new()
-	_arch(a)
-	solid_faces(a.faces())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 61
 	var t = Ice.new()
-	_towers(t, rng)
+	_wall(t, rng)
+	var split: int = t.tri.size()
+	_arch(t, rng)
 	var all: PackedVector3Array = t.faces()
-	for i in range(0, all.size(), 6000):
-		solid_faces(all.slice(i, mini(i + 6000, all.size())))
+	solid_faces(all.slice(split))
+	for i in range(0, split, 6000):
+		solid_faces(all.slice(i, mini(i + 6000, split)))
 	var b = Ice.new()
 	for q in BERGS:
 		_berg(b, q)
@@ -477,7 +658,7 @@ func _hut() -> void:
 				var c := pile + b * Vector3((i - (3 - l) * 0.5) * 0.86, 0.26 + 0.53 * l, (j - 0.5) * 0.66)
 				blocks.block(Transform3D(b * Basis(U_, rng.randf_range(-0.05, 0.05)), c), Vector3(0.41, 0.26, 0.31), _brick(), rng.randf(), 22.0, 0.0, 16, 8)
 	solid_box(Transform3D(b, pile + U_ * 0.8), Vector3(3.4, 1.6, 1.4))
-	surface("harvest", blocks.arrays(), {"finish": glass, "to": 160.0})
+	surface("harvest", blocks.arrays(), {"finish": pane(0.7), "to": 160.0})
 	for i in 60:                                      # loose straw over it
 		var p := pile + b * Vector3(k.jitter(-1.4, 1.4), 0, k.jitter(-0.6, 0.6))
 		p.y = pile.y + 0.55 + 1.08 * (1.0 - absf((b.inverse() * (p - pile)).x) / 1.9) + k.jitter(-0.04, 0.06)
@@ -558,14 +739,20 @@ func wake() -> void:
 	for i in FINDS.size():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 200 + i * 31
-		var body := Ice.new()
-		body.block(Transform3D(), SIZE * rng.randf_range(0.94, 1.08), Ice.cut(rng, 6), rng.randf(), 9.0, 0.0, 20, 12)
+		var half: Vector3 = SIZE * rng.randf_range(0.94, 1.08)
+		var planes: Array = Ice.cut(rng, 6)
 		var node := Node3D.new()
-		var skin := MeshInstance3D.new()
-		skin.mesh = body.mesh()
-		skin.material_override = glass
-		skin.set_instance_shader_parameter("held", 0.0)
-		node.add_child(skin)
+		var skins: Array = []
+		for n in 2:                                   # its far walls, and before what it holds its skin
+			var body := Ice.new()
+			body.block(Transform3D(), half, planes, 0.13 * i, 9.0, 0.0, 20, 12, 0.0, 0.0, n == 0)
+			var skin := MeshInstance3D.new()
+			skin.mesh = body.mesh()
+			skin.material_override = core if n == 0 else window
+			skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			skin.set_instance_shader_parameter("held", 0.0)
+			node.add_child(skin)
+			skins.append(skin)
 		var thing := MeshInstance3D.new()
 		thing.mesh = _thing(FINDS[i].id)
 		thing.material_override = paint()
@@ -575,7 +762,7 @@ func wake() -> void:
 		near_root.add_child(node)
 		var s := SphereShape3D.new()
 		s.radius = 1.45
-		finds.append({"id": FINDS[i].id, "at": FINDS[i].at, "v": Vector2.ZERO, "turn": rng.randf() * TAU, "node": node, "skin": skin, "thing": thing, "body": solid(s, Transform3D(Basis(), Vector3(0, -50, 0))), "state": "drift", "t": 0.0, "rolled": 0.0})
+		finds.append({"id": FINDS[i].id, "at": FINDS[i].at, "v": Vector2.ZERO, "turn": rng.randf() * TAU, "node": node, "skins": skins, "thing": thing, "body": solid(s, Transform3D(Basis(), Vector3(0, -50, 0))), "state": "drift", "t": 0.0, "rolled": 0.0})
 		var kept := MeshInstance3D.new()
 		kept.mesh = thing.mesh
 		kept.material_override = paint()
@@ -589,16 +776,15 @@ func wake() -> void:
 		rng.seed = int(absf(q[0]))
 		var t := Ice.new()
 		var high: float = q[1]
-		var planes: Array = Ice.cut(rng, 6, true)
-		planes[0] = [Vector3(0.08, 1.0, 0.05).normalized(), 1.0]
-		t.block(Transform3D(Basis(), U_ * high * 0.5), Vector3(rng.randf_range(3.0, 4.2), high * 0.5, 3.2), planes, rng.randf(), 16.0, 0.9, 16, 12)
+		var half := Vector3(rng.randf_range(2.8, 4.0), high * 0.5, 3.0)
+		t.hewn(Transform3D(Basis(), U_ * high * 0.5), half, _sides(rng, half, 6, -0.02, 0.03, Vector3(0.25, 1.0, 0.2)), rng.randf(), 1.0, 0.8, 0.4)
 		var node := MeshInstance3D.new()
 		node.mesh = t.mesh()
 		node.material_override = ice
 		node.extra_cull_margin = 12.0
 		near_root.add_child(node)
 		var out: Vector2 = f[1]
-		var foot: Vector2 = f[0] + out * 5.4
+		var foot: Vector2 = f[0] + out * 7.6
 		_loose.append({"node": node, "foot": Vector3(foot.x, -3.0, foot.y), "out": Vector3(out.x, 0, out.y), "high": high, "t": -1.0, "said": 0})
 		node.position = _loose[-1].foot
 		node.basis = Basis(U_, atan2(out.x, out.y))
@@ -623,6 +809,8 @@ func begin() -> void:
 		f.at = FINDS[i].at
 		f.v = Vector2.ZERO
 		f.node.visible = not got
+		for skin: MeshInstance3D in f.skins:
+			skin.scale = Vector3.ONE
 		_shelf[i].visible = got
 		_set_down(f, 0.0)
 
@@ -703,7 +891,7 @@ func _cast(e) -> void:
 	var fire := Shore.cast_of(e, "fire")
 	if not fire.is_empty():
 		for f: Dictionary in finds:
-			var d: Vector2 = f.at - Vector2(fire.from.x, fire.from.z)
+			var d := Vector2(f.node.position.x - fire.from.x, f.node.position.z - fire.from.z)
 			if d.length() > 26.0 or (d.length() > 2.5 and d.normalized().dot(fire.to) < 0.72):
 				continue
 			if f.state == "cradle":
@@ -777,8 +965,9 @@ func tick(dt: float, her: Vector3) -> void:
 			"thaw":
 				f.t += dt
 				var k := clampf(f.t / 2.4, 0.0, 1.0)
-				f.skin.scale = Vector3.ONE * lerpf(1.0, 0.12, k * k)
-				f.skin.set_instance_shader_parameter("held", 0.7 * (1.0 - k) + 0.3)
+				for skin: MeshInstance3D in f.skins:
+					skin.scale = Vector3.ONE * lerpf(1.0, 0.12, k * k)
+					skin.set_instance_shader_parameter("held", 0.7 * (1.0 - k) + 0.3)
 				if k >= 1.0:
 					_bring_home(i)
 		if f.state != "home":
@@ -786,7 +975,8 @@ func tick(dt: float, her: Vector3) -> void:
 			if f.state == "drift":
 				# once she has read the ledger she knows what to look for: they gleam, more at dusk
 				var show: float = (0.42 + 0.22 * sin(_t * 1.7 + i)) if read else 0.10
-				f.skin.set_instance_shader_parameter("held", show)
+				for skin: MeshInstance3D in f.skins:
+					skin.set_instance_shader_parameter("held", show)
 	_calving(dt, her)
 	for i in range(_song.size() - 1, -1, -1):
 		_song[i][0] -= dt
@@ -815,12 +1005,6 @@ func _drift(f: Dictionary, dt: float, her: Vector3) -> void:
 			v += n * (minf(push * 1.05, 11.0) - v.dot(n))
 	# shores, bergs, the rink's edge
 	var next := at + v * dt
-	if ground(next.x, next.y) > -DRY:
-		var m := normal_at(next.x, next.y, 3.0)
-		var out := Vector2(m.x, m.z).normalized()
-		if v.dot(out) < 0.0:
-			v -= out * v.dot(out) * 1.35
-		next = at + out * dt * 1.2
 	for q: Array in BERGS:
 		var r := next - Vector2(q[0], q[1])
 		var room := float(q[2]) * 0.86 + 1.5
@@ -832,6 +1016,14 @@ func _drift(f: Dictionary, dt: float, her: Vector3) -> void:
 	if next.x > 126.0:
 		next.x = 126.0
 		v.x = -absf(v.x) * 0.4
+	if ground(next.x, next.y) > -DRY:                 # too shallow: it slides along the shore, and back where it is deep
+		var m := normal_at(next.x, next.y, 3.0)
+		var out := Vector2(m.x, m.z).normalized()
+		if v.dot(out) < 0.0:
+			v -= out * v.dot(out) * 1.35
+		next = at + (v - out * minf(0.0, v.dot(out))) * dt
+		if ground(next.x, next.y) > minf(-DRY, ground(at.x, at.y)):
+			next = at + out * minf(1.5 * dt, 0.5) if ground(at.x, at.y) > -DRY else at
 	for o: Dictionary in finds:                       # two of them knock together
 		if o == f or o.state != "drift":
 			continue

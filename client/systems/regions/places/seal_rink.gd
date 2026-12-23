@@ -55,7 +55,11 @@ func make_materials() -> void:
 		m.set_shader_parameter("still", still)
 		m.set_shader_parameter("inner", 0.16)
 		return m
-	glass = make.call(1.0, 0.0)
+	glass = ShaderMaterial.new()                    # one sees the ring through the stone that lies on it
+	glass.shader = load("res://render/clear_ice.gdshader")
+	glass.set_shader_parameter("look_noise", load("res://render/tex/noise4.png"))
+	glass.set_shader_parameter("girth", 0.42)
+	glass.set_shader_parameter("inner", 0.16)
 	plate = make.call(0.0, 1.0)
 
 

@@ -1,4 +1,4 @@
-{"note":"Made by tools/map/gen-trails.mjs, do not edit. over: a crossing (a bridge or stepping stones carry it). len: metres. grade: the steepest 10 m. signs: finger posts, boards [place, yaw, paces].","texels":134116,"bytes":804696,"benches":16458,"trails":[
+{"note":"Made by tools/map/gen-trails.mjs, do not edit. over: a crossing (a bridge or stepping stones carry it). len: metres. grade: the steepest 10 m. signs: finger posts, boards [place, yaw, paces].","texels":134207,"bytes":805242,"benches":16458,"trails":[
 {"id":"village_way_1","len":282,"grade":0.19,"pts":[[2197,57],[2186.3,67.2],[2162,83.8],[2153.3,88.2],[2135.2,94.1],[2127.1,98.5],[2120.1,105.1],[2112.4,117.3],[2109.3,126.5],[2101.5,159.5],[2101.6,169],[2106.1,187.9],[2107.5,197.5],[2108,222.4],[2106.5,242],[2100.9,265.7],[2100,290.3]]},
 {"id":"village_way_2","len":270,"grade":0.25,"pts":[[2100,290.3],[2107.2,294.3],[2111,295.2],[2128.5,294.2],[2137.7,295.9],[2173.8,312.1],[2188,315.4],[2202.9,316],[2252.9,315.9],[2267.5,314.2],[2291.2,308.8],[2305.7,309.5],[2319.6,314.1],[2336.9,323.6],[2347.9,333],[2353,340.3]]},
 {"id":"pier_way_1","len":136,"grade":0.13,"pts":[[2100,290.3],[2089,306.9],[2073.3,338],[2064.8,361],[2055.1,383.7],[2049.9,402.2],[2044.2,414]]},
@@ -177,8 +177,8 @@
 {"x":348.4,"z":-185.3,"boards":[["lm.ancient_tree",1.42,846],["logan_5",-1.72,1088],["lm.fallen_giant",-3,192]]},
 {"x":603.4,"z":-141.1,"boards":[["lm.swing_oak",1.42,511],["lm.ancient_tree",-1.72,662]]},
 {"x":541.1,"z":-155.5,"boards":[["lm.swing_oak",1.42,591],["lm.fallen_giant",-1.72,457],["lm.ancient_tree",-0.31,581]]},
-{"x":636.2,"z":-519.7,"boards":[["long_edge",0.52,133],["lm.north_watchtower",-2.83,325],["calf_water",1.91,1577]]},
-{"x":365.9,"z":-1184.3,"boards":[["long_edge",1.12,1207],["calf_water",-2.03,506]]},
+{"x":636.2,"z":-519.7,"boards":[["long_edge",0.52,133],["lm.north_watchtower",-2.83,325],["seal_rink",1.91,1419]]},
+{"x":365.9,"z":-1184.3,"boards":[["long_edge",1.12,1207],["calf_water",-2.03,506],["seal_rink",2.76,345]]},
 {"x":-160.7,"z":-184.6,"boards":[["lm.fallen_giant",1.28,881],["logan_5",-1.86,400],["lm.tor_north",3.08,397]]},
 {"x":-389.9,"z":-1191.9,"boards":[["lm.crag_falls",-0.28,803],["silver_cove",-2.23,100]]},
 {"x":-584.3,"z":-281.5,"boards":[["logan_5",1.77,504],["sky_stair",-1.37,981],["lm.chapel_ruin",-2.83,227]]},

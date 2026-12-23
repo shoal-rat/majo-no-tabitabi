@@ -95,7 +95,7 @@ places for landmarks, small scenes and activities.
 |---|---|---|---|
 | 烬冠 cinder_crown | (-1680, -1292) | a volcano broken open to the sea, 302 m, three wells of coloured water in benched craters, radial gullies | Kelimutu, Okama, Stromboli |
 | 空杉谷 hollow_cedars | (-820, -960) | a gorge of throats and fern rooms, two drops with a ledge, walls 40 to 75 m, a fallen cedar over the narrowest place | Yakushima, Takachiho, the Hoh |
-| 碎星冰湖 calf_water | (6, -1330) | a glacier's snout, a lagoon, a black bar torn open by the tide | Jokulsarlon, Diamond Beach |
+| 碎星冰湖 calf_water | (6, -1330) | a glacier's snout 25 to 40 m high, a lagoon, a black bar torn open by the tide | Jokulsarlon and its Diamond Beach, the ice bridge of Perito Moreno, the Bossons glacier, the ice harvest of northern lakes |
 | 低音岸 organ_shore | (1900, -860) | a cliff of basalt columns 40 to 60 m high, a causeway of their stumps, a round hall in the sea, a fan of columns 104 m high | Staffa, Giant's Causeway, Svartifoss, the fan at Yangnam, the Sea Organ of Zadar |
 | 染丘 painted_downs | (1640, 815) | three banded ridges with rills, a slot canyon, a hill wound like a spool | Zhangye, Painted Hills, Bryce |
 | 白梳滩 white_combs | (520, 830) | crescent dunes 15 to 28 m high with rain lagoons, seven fins in the surf, a hamlet half under the sand | Lençóis Maranhenses, Tottori, Porto Katsiki, Skagen |
@@ -138,7 +138,8 @@ near (the sown plants beside that, each cell one draw within 60 m).
 
 `far()` and `near()` run on a worker thread while tests and captures wait for it on the main thread. So they must not `load()`
 anything and must not ask a mesh for its arrays (`get_mesh_arrays` of a SphereMesh, `surface_get_arrays`): both wait for the main
-thread, and the two stand still for good. Load in `make_materials()`; `orb()` and `band()` make small round shapes.
+thread, and the two stand still for good. Load in `make_materials()`; `orb()` and `band()` make small round shapes,
+`normal_at(x, z)` tells how the ground leans and `lying(n, yaw)` lays a thing down on it.
 
 `data/regions.json` is written by hand: for each region `air` (fog, tint), `ways` (lines the woods keep open) and `trees`
 ([x, z, species, height]) that belong to its places; `tools/map/gen-woods.mjs` reads the last two. Names and lines of text are
@@ -229,6 +230,27 @@ them. The plait hangs there until the next day, and the region is hers.
 In 沙下村 the dune has walked into the houses. Five heaps of sand (their material is the ground's own) hide a weather vane, a
 door, a well, a boat's name board and a hopscotch; a cast of wind or two hands uncover them. Whoever lives behind the attic's
 half door knows what each was; when all five have been told of, lamps burn at night in the windows under water.
+
+**碎星冰湖, the Calf Water** (`places/calf_water.gd`, `ice.gd`, `render/{glacier_ice,clear_ice,aurora}.gdshader`,
+`render/cold_shore.gdshaderinc`): behind the Frostwatch a glacier comes down to the sea. The generator gives its back
+(`ice`, an ellipse the ground's shader paints as firn); the front is built on the outline of that ground: `_trace()` walks out
+from the glacier's middle degree by degree, `_wall()` sets hewn blocks along it, none flush with the next, `_arch()` lets
+some of them reach 90 m out into the lagoon (`ARCH`: the deck one walks on, the underside one flies under). `ice.gd` makes two
+kinds of body: `hewn()` cuts a box by planes and gives every face a thin rim that glows, for what has just broken; `block()`
+melts the same planes round, for what has been in the water. Old ice is opaque, with cracks and bubbles at three depths
+(`glacier_ice`); the pieces on the black sand, the blocks with something in them and the seals' stones are seen through
+(`clear_ice`: the finished picture, read back where the bent ray comes out). Four towers stand loose before the front: while
+she looks on, one falls now and then, and the bergs ride its swell.
+What fell into the crevasse at the upper bridge comes out at the front sixty-one years later: an ice cutter has done that sum
+in a ledger in the hut on the west shore. Five things drift in clear ice (`FINDS`); a cast of wind or the bow of her broom
+pushes them, the current turns them slowly, and within `REACH` of the slip the hook catches them; fire (a cast or the hut's
+stove) thaws them on the cradle. One is the post, with a letter of the ice cutter's own, answered a day later. With all five
+on the shelf the ice sings the holed stones' tune and there are northern lights on every clear night instead of one in three.
+
+**海豹冰场, the seals' rink** (`places/seal_rink.gd`, `seal.gd`): in the corner the wind does not reach the lagoon freezes over
+0.42 m above the sea, and five seals keep a sheet of it swept. Three ends, two stones a side; the camera sets the way, a ring
+that runs out and back the weight, a gust along the way carries a stone on as sweeping does. The rival aims for the middle
+with an error drawn from a bell curve (about a metre). `done()` comes with the first game won; nothing depends on it.
 
 ### Smaller places
 
@@ -354,5 +376,7 @@ stones, what a push and a gust do, sunset), `tests/test_long_edge.gd` (how far a
 `tests/test_hollow_cedars.gd` (the steps in the tree, the light's way up the gorge, the jar, the hammocks),
 `tests/test_painted_downs.gd` (every earth can be reached, gates with room and a free line between them, a timed ride, a dyed yard),
 `tests/test_white_combs.gd` (rain water that does not run out, three courses really sailed, the plait, the five heaps),
+`tests/test_calf_water.gd` (the arch bears her and lets a broom through, what drifts stays in the water and comes home, a tower
+falls into the lagoon, a whole game with the seals),
 `tests/test_organ_shore.gd` (no step on the stair, the causeway or the way to the islet that would stop her, the phrases, the gate),
 `tests/test_trails.gd` (paths stay dry, off cliffs, hang together with the road, every board has a name).

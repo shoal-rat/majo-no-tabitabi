@@ -180,6 +180,7 @@ export function shape(T) {
 		g.apply(g.grid((x, z, old) => {
 			const dx = x - C[0], dz = z - C[1], r = Math.hypot(dx * 0.78, dz * lerp(1, 1.12, ss(-90, 90, dx)));
 			let h = lerp(old, Math.min(old, -17), ss(-1296, -1316, z));   // (no rock stands in the ice)
+			if (Math.abs(x) < 130 && z < -1262) h = Math.min(h, lerp(-8, 14, clamp(Math.max(ss(118, 130, Math.abs(x)), ss(-1276, -1262, z)), 0, 1)));   // nor in the lagoon before its front
 			if (dz < 40) {   // a spit that has grown from both ends, thick and thin, torn open where the tide runs
 				const wob = 74 * (fbm(x + 40, z, 1 / 190, 3) - 0.5) + 16 * (fbm(x, z, 1 / 50, 2) - 0.5), c = r + wob - RB;
 				const wide = 11 + 26 * fbm(x, z + 60, 1 / 120, 2) ** 1.3, gap = ss(34, 14, Math.abs((x - 118) + 0.25 * dz + 60)) + 0.7 * ss(16, 6, Math.abs(x + 236 + 0.4 * dz));

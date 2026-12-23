@@ -310,7 +310,7 @@ void fragment() {
 	float cold = 0.0, ice = 0.0;
 	if (xz.y < -1120.0 && abs(xz.x) < 560.0) {
 		cold = smoothstep(0.25, 0.75, 1.0 - texture(mv_land, vec3((xz + 2560.0) / 5120.0, 7.0)).a + 0.6 * (n1 - 0.5)) * on_ground;
-		ice = cold * smoothstep(1.10, 1.03, length((xz - vec2(20.0, -1168.0)) / vec2(168.0, 104.0)) + 0.14 * (n1 - 0.5)) * smoothstep(7.0, 12.0, h);
+		ice = cold * smoothstep(1.10, 1.03, length((xz - vec2(20.0, -1168.0)) / vec2(168.0, 104.0)) + 0.14 * (n1 - 0.5)) * smoothstep(7.0, 12.0, h) * smoothstep(74.0, 62.0, h + 14.0 * (n1 - 0.5));
 	}
 	vec3 wdx = dFdx(v_wp), wdy = dFdy(v_wp);
 	vec3 lay = normalize(cross(wdy, wdx) + vec3(0.0, 1e-9, 0.0));
@@ -616,6 +616,7 @@ void fragment() {
 		vec3 of = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
 		of *= of;
 		sand = mix(sand, of * vec3(0.52, 0.55, 0.66), 1.0 - smoothstep(0.080, 0.115, mv_lum(of)));
+		sand = mix(sand, vec3(0.046, 0.049, 0.058), cold);
 	}
 	c = mix(c, sand * mix(vec3(0.86, 0.84, 0.8), vec3(1.06, 1.03, 0.98), smoothstep(0.3, 0.7, 0.6 * n2 + 0.4 * n3)), sea_bank);
 	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
@@ -862,6 +863,16 @@ void fragment() {
 		map_snow_k = max(map_snow_k, east);
 		c = mix(c, mix(vec3(0.63, 0.79, 0.93), vec3(0.96, 0.98, 1.0), n1), east);
 		rock_n *= 1.0 - east;
+	}
+	// the wall behind the glacier never sees the sun: snow along its ledges down to the foot, thicker where it leans back
+	if (xz.y < -1070.0 && h > 26.0 && abs(xz.x - 20.0) < 430.0) {
+		float shade = smoothstep(-1084.0, -1124.0, xz.y + 30.0 * (n1 - 0.5)) * (1.0 - smoothstep(300.0, 420.0, abs(xz.x - 20.0) + 60.0 * (g1 - 0.5))) * smoothstep(26.0, 44.0, h) * (1.0 - ice);
+		vec4 run = tr_face(look_noise, v_wp, wxz, aw.y, vec2(0.024, 0.118)), fine = tr_face(look_noise, v_wp, wxz, aw.y, vec2(0.11, 0.46));
+		float on = 0.52 * run.g + 0.26 * run.r + 0.22 * mix(fine.g, 0.5, smoothstep(0.4, 1.4, face_px)) + 0.95 * (v_wn.y - 0.40) + 0.10 * (g2 - 0.5);
+		float rime = shade * smoothstep(0.535, 0.60 + 0.05 * min(face_px, 2.0), on);
+		map_snow_k = max(map_snow_k, rime);
+		c = mix(c, mix(vec3(0.60, 0.72, 0.88), vec3(0.84, 0.90, 0.96), smoothstep(0.56, 0.74, on)), rime * 0.94);
+		rock_n *= 1.0 - rime;
 	}
 	// sea bed below the water line
 	c = mix(c, c * vec3(0.62, 0.72, 0.74), 1.0 - smoothstep(-1.5, 0.0, h));

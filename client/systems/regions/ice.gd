@@ -6,7 +6,9 @@ extends RefCounted
 var p := PackedVector3Array()
 var n := PackedVector3Array()
 var c := PackedColorArray()
+var uv := PackedVector2Array()
 var tri := PackedInt32Array()
+var mid := Vector2.ZERO            # the middle of the piece that is being made: afloat it turns about this (`own` in the shader)
 
 
 func arrays() -> Array:
@@ -15,6 +17,7 @@ func arrays() -> Array:
 	a[Mesh.ARRAY_VERTEX] = p
 	a[Mesh.ARRAY_NORMAL] = n
 	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_TEX_UV] = uv
 	a[Mesh.ARRAY_INDEX] = tri
 	return a
 
@@ -50,9 +53,25 @@ static func cut(rng: RandomNumberGenerator, cuts: int, flat := false) -> Array:
 	return out
 
 
+## Planes for carve(): the box `half` (m) with `cuts` leaning sides and its corners knocked off.
+static func cut_flat(rng: RandomNumberGenerator, half: Vector3, cuts: int) -> Array:
+	var out: Array = []
+	var turn := rng.randf() * TAU
+	for i in cuts:
+		var a := turn + TAU * (i + rng.randf_range(-0.3, 0.3)) / cuts
+		var m := Vector3(cos(a), rng.randf_range(-0.12, 0.34), sin(a)).normalized()
+		out.append([m, Vector2(m.x * half.x, m.z * half.z).length() * rng.randf_range(0.80, 1.0)])
+	for i in 4:
+		var a := rng.randf() * TAU
+		var m := Vector3(cos(a), rng.randf_range(0.5, 1.6) * (1.0 if i < 3 else -1.0), sin(a)).normalized()
+		out.append([m, (absf(m.x) * half.x + absf(m.y) * half.y + absf(m.z) * half.z) * rng.randf_range(0.55, 0.74)])
+	return out
+
+
 ## One block, its middle at xf, `half` its half extents (m). hard: how sharp its edges are (6 melted .. 24 fresh), snow: how
 ## much lies on it, sides x rows: its corners. notch > 0: the waves have eaten into it at xf.origin.y + notch_y.
-func block(xf: Transform3D, half: Vector3, planes: Array, id: float, hard := 12.0, snow := 0.8, sides := 18, rows := 11, notch := 0.0, notch_y := 0.0) -> void:
+## inside: only its far walls are drawn, so that one sees what is frozen into it.
+func block(xf: Transform3D, half: Vector3, planes: Array, id: float, hard := 12.0, snow := 0.8, sides := 18, rows := 11, notch := 0.0, notch_y := 0.0, inside := false) -> void:
 	var o := p.size()
 	for r in rows + 1:
 		var t := float(r) / rows
@@ -86,80 +105,136 @@ func block(xf: Transform3D, half: Vector3, planes: Array, id: float, hard := 12.
 			p.append(xf * local)
 			n.append((xf.basis * Vector3(m.x / half.x, m.y / half.y, m.z / half.z)).normalized())
 			c.append(Color(clampf(0.62 + 0.38 * at.y + 0.2 * (share - 0.5), 0.3, 1.0), snow * smoothstep(-0.1, 0.6, at.y), clampf((share - 0.40) / 0.55, 0.0, 1.0), id))
+			uv.append(mid)
 			if r < rows and s < sides:
 				var e := o + r * (sides + 1) + s
 				if r > 0:
-					tri.append_array(PackedInt32Array([e, e + 1, e + sides + 1]))
+					tri.append_array(PackedInt32Array([e, e + 1, e + sides + 1] if inside else [e, e + sides + 1, e + 1]))
 				if r < rows - 1:
-					tri.append_array(PackedInt32Array([e + 1, e + sides + 2, e + sides + 1]))
+					tri.append_array(PackedInt32Array([e + 1, e + sides + 2, e + sides + 1] if inside else [e + 1, e + sides + 1, e + sides + 2]))
 
 
-## An arch of ice along a line: ring by ring, thick at the feet, hollowed underneath.
-func arch(line: PackedVector3Array, wide: PackedVector2Array, sides: int, id: float) -> void:
+## A box of half extents `half` with everything beyond the planes [unit normal, distance in m] taken off.
+## Returns its faces: [normal, corners against the clock seen from outside].
+static func carve(half: Vector3, planes: Array) -> Array:
+	var faces: Array = []
+	for q: Array in [[Vector3.RIGHT, half.x], [Vector3.LEFT, half.x], [Vector3.UP, half.y], [Vector3.DOWN, half.y], [Vector3.BACK, half.z], [Vector3.FORWARD, half.z]]:
+		var m: Vector3 = q[0]
+		var u := m.cross(Vector3.UP if absf(m.y) < 0.5 else Vector3.RIGHT)
+		var v := m.cross(u)
+		var at := m * float(q[1])
+		var a := u * u.abs().dot(half)
+		var b := v * v.abs().dot(half)
+		faces.append([m, PackedVector3Array([at + a + b, at - a + b, at - a - b, at + a - b])])
+	for q: Array in planes:
+		var m: Vector3 = q[0]
+		var d: float = q[1]
+		var left: Array = []
+		var rim := PackedVector3Array()
+		for f: Array in faces:
+			var poly: PackedVector3Array = f[1]
+			var kept := PackedVector3Array()
+			for i in poly.size():
+				var a := poly[i]
+				var b := poly[(i + 1) % poly.size()]
+				var da := m.dot(a) - d
+				var db := m.dot(b) - d
+				if da <= 0.0:
+					kept.append(a)
+				if (da <= 0.0) != (db <= 0.0):
+					var x := a.lerp(b, da / (da - db))
+					kept.append(x)
+					rim.append(x)
+			if kept.size() > 2:
+				left.append([f[0], kept])
+		if rim.size() > 5:
+			var at := Vector3.ZERO
+			for x in rim:
+				at += x / rim.size()
+			var u := (rim[0] - at).normalized()
+			var v := m.cross(u)
+			var order: Array = []
+			for x in rim:
+				order.append([atan2((x - at).dot(v), (x - at).dot(u)), x])
+			order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+			var cap := PackedVector3Array()
+			for o: Array in order:
+				if cap.is_empty() or cap[cap.size() - 1].distance_squared_to(o[1]) > 1e-4:
+					cap.append(o[1])
+			if cap.size() > 3 and cap[0].distance_squared_to(cap[cap.size() - 1]) < 1e-4:
+				cap.remove_at(cap.size() - 1)
+			if cap.size() > 2:
+				left.append([m, cap])
+		faces = left
+	return faces
+
+
+## The same as carve(), as ice: every face flat, its edges thin and turned a little outwards, so that they glow and glint.
+## rim: how wide that edge is (m); low: how much of the open sky its foot still sees (0..1).
+func hewn(xf: Transform3D, half: Vector3, planes: Array, id: float, snow := 0.9, rim := 0.9, low := 0.5) -> void:
+	for f: Array in carve(half, planes):
+		var poly: PackedVector3Array = f[1]
+		var m: Vector3 = f[0]
+		var count := poly.size()
+		var at := Vector3.ZERO
+		for x in poly:
+			at += x / count
+		var ins := PackedVector3Array()               # for each edge the way inwards, in the face's plane
+		var reach := 1e9
+		for i in count:
+			var on := (poly[(i + 1) % count] - poly[i]).normalized()
+			var way := m.cross(on)
+			ins.append(way)
+			reach = minf(reach, (at - poly[i]).dot(way))
+		if reach < 0.004:
+			continue
+		var r := minf(rim, reach * 0.62)
+		var inner := PackedVector3Array()
+		for i in count:
+			var a := ins[(i + count - 1) % count]
+			var b := ins[i]
+			inner.append(poly[i] + (a + b) * (r / maxf(0.35, 1.0 + a.dot(b))))
+		for i in count:                                # an edge shorter than its rim shrinks to a point
+			var j := (i + 1) % count
+			if (inner[j] - inner[i]).dot(poly[j] - poly[i]) < 0.0:
+				var one := (inner[i] + inner[j]) * 0.5
+				inner[i] = one
+				inner[j] = one
+		var up := (xf.basis * m).normalized()
+		var lies := snow * smoothstep(0.30, 0.75, up.y)
+		var thick := clampf(0.42 + reach / 5.5, 0.42, 1.0)
+		var o := p.size()
+		for ring in 2:
+			for i in count:
+				var x: Vector3 = poly[i] if ring == 0 else inner[i]
+				var side := (x - at).normalized()
+				p.append(xf * x)
+				n.append((up + xf.basis * side * (0.46 if ring == 0 else 0.05)).normalized())
+				c.append(Color(lerpf(low, 1.0, clampf(0.5 + 0.5 * x.y / half.y, 0.0, 1.0)), lies, 0.0 if ring == 0 else thick, id))
+				uv.append(mid)
+		for i in count:
+			var j := (i + 1) % count
+			tri.append_array(PackedInt32Array([o + i, o + count + j, o + j, o + i, o + count + i, o + count + j]))
+		for i in range(1, count - 1):
+			tri.append_array(PackedInt32Array([o + count, o + count + i + 1, o + count + i]))
+
+
+## A pipe of a frozen fall: half round, its back in the rock. path from the top down, radii as long; out: away from the wall.
+func pipe(path: PackedVector3Array, radii: PackedFloat32Array, out: Vector3, id: float) -> void:
+	const SIDES := 6
 	var o := p.size()
-	var rings := line.size()
-	var frames: Array = []
-	for r in rings:
-		var on := (line[mini(r + 1, rings - 1)] - line[maxi(r - 1, 0)]).normalized()
-		var side := on.cross(Vector3.UP if absf(on.y) < 0.98 else Vector3.RIGHT)
-		# the plane of the arch gives it its depth, whatever way the line runs just there
-		var flat := (line[rings - 1] - line[0])
-		flat.y = 0.0
-		side = flat.normalized().cross(Vector3.UP)
-		frames.append([side, side.cross(on).normalized()])
-	for r in rings:
-		for s in sides + 1:
-			var a := TAU * (s % sides) / sides
-			var k := cos(a)
-			var u := sin(a)
-			var w := wide[r]
-			var rough := 1.0 + 0.10 * sin(a * 3.0 + r * 0.55) + 0.07 * sin(a * 5.0 - r * 0.83 + 1.0) + 0.05 * sin(a * 8.0 + r * 1.9)
-			var out: Vector3 = frames[r][0] * (signf(k) * pow(absf(k), 0.7) * w.x) + frames[r][1] * (signf(u) * pow(absf(u), 0.8) * w.y)
-			p.append(line[r] + out * rough)
-	for r in rings:
-		for s in sides + 1:
-			var i := o + r * (sides + 1) + s
-			var across := p[o + r * (sides + 1) + (s + 1) % sides] - p[o + r * (sides + 1) + (s + sides - 1) % sides]
-			var along := p[o + mini(r + 1, rings - 1) * (sides + 1) + s] - p[o + maxi(r - 1, 0) * (sides + 1) + s]
-			var m := across.cross(along).normalized()
-			if m.dot(p[i] - line[r]) < 0.0:
-				m = -m
+	var across := Vector3.UP.cross(out).normalized()
+	for r in path.size():
+		for s in SIDES + 1:
+			var a := PI * (float(s) / SIDES) * 1.16 - 0.08 * PI
+			var m := across * cos(a) + out * sin(a)
+			p.append(path[r] + m * radii[r])
 			n.append(m)
-			c.append(Color(clampf(0.68 + 0.32 * m.y, 0.3, 1.0), smoothstep(0.1, 0.7, m.y), 0.45 + 0.3 * absf(m.y), id))
-			if r < rings - 1 and s < sides:
-				var q := PackedInt32Array([i, i + 1, i + sides + 1, i + 1, i + sides + 2, i + sides + 1])
-				# front faces run clockwise: turned about where the line's frame is left-handed
-				var face := (p[i + sides + 1] - p[i]).cross(p[i + 1] - p[i])
-				if face.dot(p[i] - line[r]) < 0.0:
-					q = PackedInt32Array([i, i + sides + 1, i + 1, i + 1, i + sides + 1, i + sides + 2])
-				tri.append_array(q)
-
-
-## A frozen fall: a sheet over the points of a wall, given row by row from the top (each `cols` wide); it bulges out and
-## breaks into pipes.
-func fall(wall: PackedVector3Array, cols: int, out: Vector3, id: float) -> void:
-	var o := p.size()
-	var rows := wall.size() / cols
-	var at := PackedVector3Array()
-	for r in rows:
-		for s in cols:
-			var u := float(s) / (cols - 1) * 2.0 - 1.0
-			var belly := sqrt(maxf(0.0, 1.0 - u * u))
-			var pipe := absf(sin(s * 1.9 + 0.7 * sin(r * 0.33 + s)))
-			at.append(wall[r * cols + s] + out * (-1.5 + belly * (5.0 + 1.6 * sin(r * 0.47 + id * 9.0)) + belly * 1.9 * pipe))
-	for r in rows:
-		for s in cols:
-			var across := at[r * cols + mini(s + 1, cols - 1)] - at[r * cols + maxi(s - 1, 0)]
-			var down := at[mini(r + 1, rows - 1) * cols + s] - at[maxi(r - 1, 0) * cols + s]
-			var m := across.cross(down).normalized()
-			if m.dot(out) < 0.0:
-				m = -m
-			p.append(at[r * cols + s])
-			n.append(m)
-			c.append(Color(0.9, 0.35 * smoothstep(0.1, 0.6, m.y), 0.35 + 0.4 * absf(sin(s * 1.9)), id))
-			if r < rows - 1 and s < cols - 1:
-				var i := o + r * cols + s
-				var q := PackedInt32Array([i, i + 1, i + cols, i + 1, i + cols + 1, i + cols])
-				if (at[(r + 1) * cols + s] - at[r * cols + s]).cross(at[r * cols + s + 1] - at[r * cols + s]).dot(out) < 0.0:
-					q = PackedInt32Array([i, i + cols, i + 1, i + 1, i + cols, i + cols + 1])
+			c.append(Color(0.92, 0.0, 0.25 + 0.6 * maxf(0.0, sin(a)), id))
+			uv.append(mid)
+			if r < path.size() - 1 and s < SIDES:
+				var i := o + r * (SIDES + 1) + s
+				var q := PackedInt32Array([i, i + 1, i + SIDES + 1, i + 1, i + SIDES + 2, i + SIDES + 1])
+				if (Vector3.DOWN.cross(across * -sin(a + 0.1) + out * cos(a + 0.1))).dot(m) < 0.0:
+					q = PackedInt32Array([i, i + SIDES + 1, i + 1, i + 1, i + SIDES + 1, i + SIDES + 2])
 				tri.append_array(q)
