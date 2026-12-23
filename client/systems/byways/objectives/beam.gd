@@ -30,7 +30,7 @@ func _mirror():
 
 func _sit() -> void:
 	_frame(true)
-	if not Lens.on(_eye, _look, place("stand"), 1.4):
+	if _mirror() == null or not Lens.on(_eye, _look, place("stand"), 1.4):
 		return
 	_on = true
 	_rest = 0.0

@@ -753,11 +753,12 @@ func _bent() -> void:
 			t.fail("%s: %s waits for %s at %.1f" % [id, row[1], B.runs[id].waiting, B.hour()])
 			B.leave(id)
 			continue
-		var o = B.runs[id].objs[0]
-		var at: Vector3 = o.targets()[0]
+		var at: Vector3 = B.runs[id].objs[0].targets()[0]
 		for how in ["hit", "carried off", "dead"]:
 			P.teleport(at + Vector3(0, 0.3, 0), true)
 			W.settle(at)
+			await H.R.f(45)                     # (whatever stands on a roof is begun once more when the roof is there)
+			var o = B.runs[id].objs[0]
 			var sit: Callable = o._sit if o.has_method("_sit") else func(): if o._piece(): o._piece()._start()
 			await H.R.until(func():
 				B._queue.clear()

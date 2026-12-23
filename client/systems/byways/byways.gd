@@ -738,7 +738,7 @@ func _process(dt: float) -> void:
 	var P = G.sys("player")
 	if mode == "title" or mode == "ending":
 		_set_mood("")
-	if mode == "title" or P == null or P.dead:
+	if mode == "title" or P == null or P.dead or Lens.strayed(P.pos):
 		Lens.off()
 	if people == null or not has_journey():
 		return
