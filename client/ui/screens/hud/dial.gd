@@ -15,6 +15,7 @@ const HK = preload("res://ui/screens/hud/hk.gd")
 
 const S := 84.0
 const TRIO := Vector2(-84, -110)          # trio top-left from the anchor (margin-bottom 26u)
+const ULT_Y := -62.0                      # the crown's call, clear of the spells that stand round the medallion
 const LOCKED := Color("#8a7d70")
 const GLOW := [[1.5, 0.12], [1.25, 0.2]]   # icon drop-shadow(0 0 7u sc) as two enlarged faint copies
 
@@ -166,7 +167,7 @@ func relabel() -> void:
 	x += ult_key.size.x + 6
 	var w: float = x + HK.place(ult_lb, x, 0, 22)
 	ult.size = Vector2(w, 22)
-	ult.position = Vector2(roundf(S * 0.5 - w * 0.5), -40)
+	ult.position = Vector2(roundf(S * 0.5 - w * 0.5), ULT_Y)
 	_dg = -1
 	_sel_idx = -2
 	_layout_food()
@@ -254,7 +255,7 @@ func update(rdt: float, v: Dictionary) -> Dictionary:
 			ult.visible = rd
 		ring.queue_redraw()
 	if g_ready:
-		ult.position.y = -40 + 3.0 * (0.5 - 0.5 * cos(_t / 1.0 * TAU))
+		ult.position.y = ULT_Y + 3.0 * (0.5 - 0.5 * cos(_t / 1.0 * TAU))
 	# swap: from scale .75, −25°, overshooting back (.3 s)
 	if _swap < 1.0:
 		_swap = minf(1.0, _swap + rdt / 0.3)

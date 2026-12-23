@@ -111,6 +111,7 @@ func _know(ids: Array) -> void:
 	var a: Dictionary = g.sys("save").state.abilities
 	for id in ["thread", "rewind", "shikigami", "kinkan"]:
 		a[id] = ids.has(id)
+	C._abilities.clear()          # what an earlier suite taught her here
 
 
 func _one_art() -> void:
