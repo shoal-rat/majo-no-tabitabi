@@ -5,7 +5,8 @@ extends RefCounted
 ##           go, from the picture and from the city's collision shell
 ##   kits    {name: {boxes: [[x, y0, y1, z, hx, hz]], cyls: [[x, y0, y1, z, r]]}}  the solids of a drawn thing in its own
 ##           frame, in the order of the collision bake's rows
-##   solids  {chunk: [{kit, at: [x, y, z], yaw, why}]}  where such a thing stands without anything to stop a walker
+##   solids  {chunk: [{kit, at: [x, y, z], yaw, why}]}  where such a thing stands without anything to stop a walker;
+##           {drop: true, at: [x, y, z], why} takes the bake's own box there away (its thing was cut)
 ##   own     [tag]  things the game itself builds, with a solid of their own that goes when they go (a puzzle's heap once it is
 ##           broken): the bake's copy of that solid would stay behind as an invisible wall
 
@@ -16,6 +17,7 @@ var _own := {}      # the tags of `own`, by number
 var _cuts := {}     # chunk -> {wm: [AABB]}
 var _boxes := {}    # chunk -> rows for the chunk's body
 var _cyls := {}
+var _drops := {}    # chunk -> [Vector2]
 
 
 func setup(fixes: Dictionary) -> void:
@@ -32,6 +34,9 @@ func setup(fixes: Dictionary) -> void:
 	var solids: Dictionary = fixes.get("solids", {})
 	for key: String in solids:
 		for s: Dictionary in solids[key]:
+			if s.get("drop", false):
+				_drops.get_or_add(key, []).append(Vector2(s.at[0], s.at[2]))
+				continue
 			var kit: Dictionary = kits[s.kit]
 			var yaw := float(s.get("yaw", 0.0))
 			var to := Transform3D(Basis(Vector3.UP, yaw), Vector3(s.at[0], s.at[1], s.at[2]))
@@ -86,6 +91,9 @@ func collision(key: String, data) -> Variant:
 		return data
 	if data.has("cyls"):
 		data.cyls = data.cyls.filter(func(c: Array) -> bool: return c.size() < 6 or not _own.has(int(c[5])))
+	if _drops.has(key):
+		data.boxes = data.boxes.filter(func(b: Array) -> bool:
+			return not _drops[key].any(func(p: Vector2) -> bool: return p.distance_to(Vector2(b[0], b[3])) < 0.02))
 	if _boxes.has(key):
 		data.boxes = data.get("boxes", []) + _boxes[key]
 	if _cyls.has(key):

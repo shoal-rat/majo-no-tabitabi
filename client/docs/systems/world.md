@@ -293,10 +293,14 @@ The baked world is generated, so the client corrects it at load (systems/world);
   actual centres and upper and lower caps, including a ridge on the threshold and a removed birch.
 - `cuts`: `{chunk: [{wm, box, why}]}`. The triangles of one bake material inside a box go, from the picture and from the
   city's collision shell (`systems/world/bake_fixes.gd`, once per chunk as it streams in): the little roofs of 21 oriels
-  that came up through the floor of the balcony above them.
+  that came up through the floor of the balcony above them, and a flower trough that stood in the basin of the square's
+  fountain.
 - `kits` and `solids`: what the bake draws without anything to stop a walker. A kit is a thing's boxes and cylinders in
   its own frame, in the order of the collision bake's rows; `solids` says where one stands. The market stalls of the
-  city's square have only their counter as a box in the bake: posts, barrel, sacks, crate and awning come from here.
+  city's square have only their counter as a box in the bake: posts, barrel, sacks, crate and awning come from here, and
+  so do the pillars of the three fountains and the flower pots at the doors of the home town and the flower lane. A row
+  with `drop` takes the bake's own box away where its thing was cut. The banner poles and pots that
+  `systems/world/place_detail.gd` adds at build time carry their solids themselves.
 - `own`: tags of baked cylinders that are left out. The puzzles of the wilds build their chest, heap, thicket, lantern,
   wheel and beacon with a solid of their own and take it away when it is broken, burnt or flown; the bake's copy stayed
   behind as an invisible wall round the chest.

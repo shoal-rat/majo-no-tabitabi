@@ -258,6 +258,19 @@ func _box(sz: Vector3, mat_id: String, at: Vector3, parent: Node3D) -> MeshInsta
 	return o
 
 
+## The same as a solid: what somebody can walk up to (no wall to climb).
+func _solid(sz: Vector3, at: Vector3, parent: Node3D) -> void:
+	var body := StaticBody3D.new()
+	body.set_meta("climb", false)
+	var form := BoxShape3D.new()
+	form.size = sz
+	var cs := CollisionShape3D.new()
+	cs.shape = form
+	body.add_child(cs)
+	body.position = at
+	parent.add_child(body)
+
+
 func _billboard(tex: Texture2D, size: float, tint := Color.WHITE) -> MeshInstance3D:
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
@@ -330,8 +343,8 @@ func build() -> void:
 	var pads := _roof_pads()
 	# the two signs side by side inside the gate: fly freely / mind the roofs
 	var a: Vector3 = S.anchor("signs")
-	_post(Vector3(a.x - 0.8, a.y, a.z), 0.15, _paint_sign.bind("circle"))
-	_post(Vector3(a.x + 0.8, a.y, a.z), 0.15, _paint_sign.bind("triangle"))
+	for row: Array in [[-0.8, "circle"], [0.8, "triangle"]]:
+		_solid(Vector3(1.35, 2.3, 0.12), Vector3(0, 1.15, -0.03), _post(Vector3(a.x + row[0], a.y, a.z), 0.15, _paint_sign.bind(row[1])))
 	# shop plaques on the roofs, each beside a roof window (the roof pads the city's flyers perch on)
 	for s in roof_signs:
 		var x := float(s.x)

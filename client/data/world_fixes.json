@@ -1,5 +1,5 @@
 {
- "note": "The client's small corrections to the baked world (assets/world is generated and read-only), found by tools/audit/clip_audit.gd and applied by systems/world at load. instances: {chunk key: [{proto, at: [x, z], drop: true | offset: [dx, dy, dz], why}]} (trees match at 0.02 m, other props at 0.15 m, ground offsets follow the local elevation; a boulder's collider goes with it). cuts: {chunk: [{wm, box, why}]} triangles of one material inside a box go, from the picture and the city's collision shell. kits + solids: {name: boxes, cyls}, {chunk: [{kit, at, yaw, why}]} things the bake draws without anything to stop a walker (systems/world/bake_fixes.gd). own: [tag] cylinders of the collision bake that stand for things the game builds itself, solid and all, and takes away again (a puzzle's heap): left out. fit: {proto: long axis} long props pitched to the ground under both ends. grass_clear: [{x, z, hx, hz | r, why}] paved ground where the grass stays off. anchors: {web anchor: {x?, y?, z?, why}} a web place moved clear of a wall or a tree (merged over anchors.json). docs/systems/world.md \"Clipping fixes\".",
+ "note": "The client's small corrections to the baked world (assets/world is generated and read-only), found by tools/audit/clip_audit.gd and applied by systems/world at load. instances: {chunk key: [{proto, at: [x, z], drop: true | offset: [dx, dy, dz], why}]} (trees match at 0.02 m, other props at 0.15 m, ground offsets follow the local elevation; a boulder's collider goes with it). cuts: {chunk: [{wm, box, why}]} triangles of one material inside a box go, from the picture and the city's collision shell. kits + solids: {name: boxes, cyls}, {chunk: [{kit, at, yaw, why}]} things the bake draws without anything to stop a walker, or {drop: true, at} for a box of the bake to leave out (systems/world/bake_fixes.gd). own: [tag] cylinders of the collision bake that stand for things the game builds itself, solid and all, and takes away again (a puzzle's heap): left out. fit: {proto: long axis} long props pitched to the ground under both ends (fences and field walls: the bake's own pitch is for the old relief). grass_clear: [{x, z, hx, hz | r, why}] paved ground where the grass stays off. anchors: {web anchor: {x?, y?, z?, why}} a web place moved clear of a wall or a tree (merged over anchors.json). docs/systems/world.md \"Clipping fixes\".",
  "fit": {
   "flora_logMoss": "z",
   "flora_log1": "z",
@@ -710,7 +710,9 @@
    {"wm": 46, "box": [-2217.07, 59.34, -697.62, -2215.86, 60.25, -694.91], "why": "an oriel's little roof came up through the floor of the balcony above it"}
   ],
   "1_8": [
-   {"wm": 46, "box": [-2151.62, 43.34, -505.2, -2148.91, 44.25, -504.0], "why": "an oriel's little roof came up through the floor of the balcony above it"}
+   {"wm": 46, "box": [-2151.62, 43.34, -505.2, -2148.91, 44.25, -504.0], "why": "an oriel's little roof came up through the floor of the balcony above it"},
+   {"wm": 15, "box": [-2168.08, 29.98, -515.51, -2167.12, 30.76, -513.15], "why": "a flower trough stood in the basin of the square's fountain"},
+   {"wm": 16, "box": [-2168.0, 30.68, -515.5, -2167.2, 31.12, -513.15], "why": "its flowers"}
   ],
   "2_7": [
    {"wm": 46, "box": [-1965.48, 43.34, -571.66, -1962.53, 44.25, -569.7], "why": "an oriel's little roof came up through the floor of the balcony above it"},
@@ -728,15 +730,48 @@
     [0, 2.63, 2.71, -0.594, 1.62, 0.186], [0, 2.54, 2.62, -0.222, 1.62, 0.186], [0, 2.46, 2.54, 0.15, 1.62, 0.186], [0, 2.38, 2.46, 0.522, 1.62, 0.186], [0, 2.3, 2.38, 0.894, 1.62, 0.186]],
    "cyls": [[-1.3, 0, 2.7, -0.62, 0.075], [1.3, 0, 2.7, -0.62, 0.075], [-1.3, 0, 2.34, 0.62, 0.075], [1.3, 0, 2.34, 0.62, 0.075],
     [1.75, 0, 0.8, -0.3, 0.32], [-1.85, 0, 0.68, 0.25, 0.24], [-1.9, 0, 0.56, -0.35, 0.24]]
+  },
+  "fountain": {
+   "why": "the pillar and the bowl over the basin (the bake's own disc)",
+   "cyls": [[0, 0.7, 2.5, 0, 0.78], [0, 2.45, 3.06, 0, 1.5]]
+  },
+  "pot": {
+   "why": "a flower pot with its bush, at a door",
+   "cyls": [[0, 0, 0.9, 0, 0.24]]
   }
  },
  "solids": {
+  "0_7": [
+   {"kit": "fountain", "at": [-2308, 30, -564], "why": "the west square's fountain"}
+  ],
   "1_7": [
-   {"kit": "stall", "at": [-2175.5, 30, -516.5], "yaw": 1.2, "why": "market on the city's square"}
+   {"kit": "stall", "at": [-2175.5, 30, -516.5], "yaw": 1.2, "why": "market on the city's square"},
+   {"kit": "fountain", "at": [-2165, 30, -516], "why": "the square's fountain"},
+   {"drop": true, "at": [-2167.6, 30, -514.33], "why": "the trough that stood in the basin"}
   ],
   "1_8": [
    {"kit": "stall", "at": [-2172.5, 30, -506], "yaw": 0.4, "why": "market on the city's square"},
    {"kit": "stall", "at": [-2156.5, 30, -505], "yaw": -0.5, "why": "market on the city's square"}
+  ],
+  "2_7": [
+   {"kit": "fountain", "at": [-2010, 30, -560], "why": "the east square's fountain"}
+  ],
+  "18_10": [
+   {"kit": "pot", "at": [2189.83, 19, 66.35], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2201.17, 19, 33.1], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2209.83, 19, 68.1], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2216.83, 19, 26.15], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2238.6, 19, 61.83], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [2239, 19, 47.17], "why": "flower pot at a house door"}
+  ],
+  "5_11": [
+   {"kit": "pot", "at": [-1253.25, 50, 426.17], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1253.25, 50, 442.33], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1246.75, 50, 423.83], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1246.75, 50, 435.67], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1236.25, 50, 430.83], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1235.25, 50, 476.17], "why": "flower pot at a house door"},
+   {"kit": "pot", "at": [-1230.25, 50, 459.83], "why": "flower pot at a house door"}
   ]
  },
  "own": ["wilds_chest", "wilds_beacon", "wilds_bramble", "wilds_rubble", "wilds_wheel", "wilds_lantern"],

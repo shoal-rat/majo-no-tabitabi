@@ -1,7 +1,8 @@
 extends RefCounted
 ## What data/world_fixes.json corrects in the bake (systems/world/bake_fixes.gd, world.gd), seen where she walks: no field
-## stones in the quarry's rubble heap, no oriel roof coming up through a balcony, nobody walking through a market stall, no
-## fence hanging over a slope, and the globes of the street lamps are glass instead of flat discs.
+## stones in the quarry's rubble heap, no oriel roof coming up through a balcony, nobody walking through a market stall, a
+## fountain's pillar, a flower pot or a banner's pole, no fence hanging over a slope, and the globes of the street lamps are
+## glass instead of flat discs.
 
 var t
 var W
@@ -20,6 +21,9 @@ func run(tt) -> void:
 	await _solved(g.sys("wilds").puzzles)
 	await _balconies(g.data("world_fixes", {}).get("cuts", {}))
 	_stalls()
+	_fountain()
+	_posts_and_pots(g.data("world_fixes", {}).get("solids", {}))
+	await _town_pieces(g)
 	_fences(g.data("world_fixes", {}).get("fit", {}))
 	W.settle(home)
 	await t.settle_crowds()
@@ -106,6 +110,8 @@ func _balconies(cuts: Dictionary) -> void:
 		await t.frames(2)
 		t.ok(not drawn.is_empty(), "%s keeps its other little roofs" % key)
 		for r: Dictionary in cuts[key]:
+			if int(r.wm) != 46:
+				continue
 			var b: Array = r.box
 			var box := AABB(Vector3(b[0], b[1], b[2]), Vector3(b[3] - b[0], b[4] - b[1], b[5] - b[2]))
 			var c := box.get_center()
@@ -143,6 +149,72 @@ func _stalls() -> void:
 		var before: Vector3 = to * Vector3(0.4, 0.0, 1.15)
 		before.y = P.ground_y_at(before.x, before.z, 31.0)
 		t.ok(W.fit(before, 0.3, 1.6), "she can step up to the counter at %s" % s[0])
+
+
+## The square's fountain: no trough in its basin, and nobody stands in its pillar.
+func _fountain() -> void:
+	var at := Vector3(-2165, 30, -516)
+	W.settle(at)
+	var chunk: Node3D = W._static["1_8"]
+	var trough := AABB(Vector3(-2168.0, 30.05, -515.4), Vector3(0.8, 1.0, 2.1))
+	var left := Array(_points(chunk, "wm15", chunk.transform)) + Array(_points(chunk, "wm16", chunk.transform))
+	t.ok(left.size() > 3000 and not left.any(trough.has_point), "no flower trough stands in the fountain's basin")
+	for i: int in [0, 1, 2, 3, 4, 6, 7]:   # 5: the other trough, outside the rim
+		var d := Vector3(sin(i * TAU / 8.0), 0, cos(i * TAU / 8.0))
+		var rim: Dictionary = P.ray(at + d * 5.0 + Vector3.UP * 0.4, at + Vector3.UP * 0.4)
+		t.ok(absf(rim.position.distance_to(at + Vector3.UP * 0.4) - 3.75) < 0.1, "the basin alone stops her at %d" % i)
+	for other: Vector3 in [at, Vector3(-2308, 30, -564), Vector3(-2010, 30, -560)]:
+		W.settle(other)
+		t.ok(not W.fit(other + Vector3(0.7, 0.97, 0), 0.2, 1.4) and W.fit(other + Vector3(1.9, 0.97, 0), 0.2, 1.2), "the pillar of the fountain at %s is solid" % other)
+
+
+## Banner poles and flower pots stop her where they are drawn.
+func _posts_and_pots(solids: Dictionary) -> void:
+	W.settle(Vector3(-2160, 30, -500))
+	for q: Array in [[-2164.75, -497.0], [-2155.25, -497.0], [-2164.75, -486.2], [-2155.25, -475.4], [-2170.59, -510.41], [-2159.41, -521.59]]:
+		var hit: Dictionary = P.ray(Vector3(q[0], 31.4, q[1] + 1.0), Vector3(q[0], 31.4, q[1]))
+		t.ok(not hit.is_empty() and absf(hit.position.z - q[1] - 0.1) < 0.03, "the banner's pole at %s stops her" % [q])
+	var pots := 0
+	for key: String in solids:
+		var here: Array = solids[key].filter(func(r): return r.get("kit") == "pot")
+		if here.is_empty():
+			continue
+		W.settle(Vector3(here[0].at[0], here[0].at[1], here[0].at[2]))
+		for r: Dictionary in here:
+			pots += 1
+			var at := Vector3(r.at[0], r.at[1] + 0.3, r.at[2])
+			var open := 0
+			for i in 8:
+				var from := at + Vector3(sin(i * TAU / 8.0), 0, cos(i * TAU / 8.0)) * 0.34
+				var hit: Dictionary = P.ray(from, at)
+				if not hit.is_empty() and absf(hit.position.distance_to(at) - 0.24) < 0.03:
+					open += 1
+			t.ok(open >= 4, "the pot at %s stops her from the street" % at)
+	t.eq(pots, 13, "flower pots at the doors")
+	W.settle(Vector3(-1250, 50, 430))
+	t.ok(not W.fit(Vector3(-1253.37, 50.02, 422.86), 0.2, 1.2), "nor does she walk through a pot of the flower lane")
+
+
+## What the second episode sets up in the city, here without its journey.
+func _town_pieces(g) -> void:
+	g.sys("story").beats.build()
+	var stage = load("res://systems/story/client/ep2_lib.gd").stage()
+	var alone: bool = stage.area("town") == null
+	stage.ensure("town")
+	await t.frames(3)
+	var gate: Vector3 = g.sys("story").anchor("signs")
+	var inn: Vector3 = stage.place("c_e2_terrace")
+	var ground := Vector3(1, 0, 1)
+	# [what, where it stands, from there to a place where nothing is in her way]
+	for q: Array in [["a sign by the gate", gate + Vector3(-0.8, 0.02, 0), Vector3(0, 0, 1.2)], ["the other sign", gate + Vector3(0.8, 0.02, 0), Vector3(0, 0, 1.2)],
+			["the terrace's table", inn + Vector3(0, 0.02, 0), Vector3(0, 0, 1.4)], ["its chair", inn + Vector3(0.9, 0.02, -0.3), Vector3(0, 0, 1.7)],
+			["an awning's pole", stage.place("c_e2_awning1") * ground + Vector3(0, 30.1, 0), Vector3(0.8, 0, 0)],
+			["the kitchen's sill", stage.place("c_e2_kitchen") * ground + Vector3(0.25, 30.1, 0), Vector3(-1.2, 0, 0)]]:
+		W.settle(q[1])
+		t.ok(not W.fit(q[1], 0.2, 1.4), "%s is solid" % q[0])
+		t.ok(W.fit(q[1] + q[2], 0.2, 1.4), "she can stand beside %s" % q[0])
+	if alone:
+		stage._drop("town")
 
 
 ## Panels of fences and field walls follow the land under both ends, on the new relief too.

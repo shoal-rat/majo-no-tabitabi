@@ -951,7 +951,9 @@ func _build_town(n: Node3D) -> void:
 	for id in ["c_e2_awning1", "c_e2_awning2"]:
 		var a := place(id)
 		var foot := Vector3(a.x, 30.0, a.z)
-		X.cyl(0.08, 0.1, a.y - 30.0 + 0.2, 6, "darkwood", foot + Vector3(0, (a.y - 30.0 + 0.2) * 0.5, 0), n)
+		var pole: float = a.y - 30.0 + 0.2
+		X.cyl(0.08, 0.1, pole, 6, "darkwood", foot + Vector3(0, pole * 0.5, 0), n)
+		X.solid_cyl(0.1, pole, foot + Vector3(0, pole * 0.5, 0), n)
 		var hinge := Node3D.new()
 		hinge.position = Vector3(a.x, a.y + 0.2, a.z)
 		n.add_child(hinge)
@@ -963,6 +965,7 @@ func _build_town(n: Node3D) -> void:
 	var kh := place("c_e2_kitchen")
 	X.box(Vector3(0.12, 1.1, 1.3), "darkwood", Vector3(kh.x + 0.5, 31.6, kh.z), n)
 	X.box(Vector3(0.5, 0.08, 1.4), "wood", Vector3(kh.x + 0.25, 31.05, kh.z), n)
+	X.solid_box(Vector3(0.5, 0.08, 1.4), Vector3(kh.x + 0.25, 31.05, kh.z), n)
 	for k in 3:
 		X.cyl(0.04, 0.035, 0.08, 8, "plaster", Vector3(kh.x + 0.3, 31.13, kh.z - 0.4 + k * 0.4), n)
 	# the copyist's window balcony on a street wall: a slab, a rail, a desk with paper (built facing +x, turned to the
@@ -995,10 +998,12 @@ func _build_town(n: Node3D) -> void:
 	# the grand inn's terrace: a table under a white cloth, two chairs
 	var gt := place("c_e2_terrace")
 	X.box(Vector3(1.2, 0.06, 1.2), "paper", Vector3(gt.x, gt.y + 0.76, gt.z), n)
+	X.solid_box(Vector3(1.2, 0.79, 1.2), gt + Vector3(0, 0.395, 0), n)
 	X.cyl(0.06, 0.08, 0.74, 6, "darkwood", Vector3(gt.x, gt.y + 0.37, gt.z), n)
 	for c in [Vector3(-0.9, 0, 0.3), Vector3(0.9, 0, -0.3)]:
 		X.box(Vector3(0.45, 0.06, 0.45), "wood", gt + c + Vector3(0, 0.46, 0), n)
 		X.box(Vector3(0.45, 0.5, 0.05), "wood", gt + c + Vector3(0, 0.75, 0.22 * signf(c.x)), n)
+		X.solid_box(Vector3(0.45, 1.0, 0.49), gt + c + Vector3(0, 0.5, 0), n)
 
 
 ## A holder at `at` turned by `yaw` (props built in its frame).
