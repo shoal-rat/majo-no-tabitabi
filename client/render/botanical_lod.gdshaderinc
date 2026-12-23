@@ -12,8 +12,8 @@ float botanical_distance(vec3 delta, vec3 up, int kind) {
 // clusters off the ends of small or leaning trunks.
 vec3 botanical_sway(vec3 origin, float y, float scale) {
 	float phase = dot(origin.xz, mv_wind.xy) * 0.061 - mv_wind.w * 1.33;
-	float height = max(0.0, y);
-	float lever = min(height * height * 0.136, height);
+	float height_ = max(0.0, y);
+	float lever = min(height_ * height_ * 0.136, height_);
 	float swing = (0.56 + 0.31 * sin(phase) + 0.12 * sin(phase * 2.31 + origin.z * 0.17));
 	return vec3(mv_wind.x, 0.0, mv_wind.y) * (mv_wind.z * scale * lever * swing * 0.024);
 }

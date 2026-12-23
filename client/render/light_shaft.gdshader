@@ -4,6 +4,7 @@ shader_type spatial;
 // with the sun. UV.x across -1..1, UV.y along; UV2 = length, half width (m); COLOR.r strength, b its own number.
 // They come and go with the sun and with clouds; motes drift in them. Added light: it never darkens what is behind.
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+#include "res://render/additive.gdshaderinc"
 #include "res://render/look.gdshaderinc"
 #include "res://render/depth.gdshaderinc"
 
@@ -46,5 +47,5 @@ void fragment() {
 	vec2 g = vec2(UV.x * UV2.y, UV.y * UV2.x) * 1.6 + vec2(0.0, t * 0.05);
 	vec2 c = floor(g), h = fract(sin(vec2(dot(c, vec2(12.9898, 78.233)), dot(c, vec2(39.346, 11.135)))) * 43758.5453);
 	float mote = (1.0 - smoothstep(0.010, 0.045, length(fract(g) - 0.2 - 0.6 * h))) * step(0.72, h.x) * (0.5 + 0.5 * sin(t * 2.3 + h.y * 50.0));
-	ALBEDO = tint * mv_sun_col * mv_light.y * strength * v_k * (body * mix(0.35, 1.0, smoothstep(0.30, 0.70, streak)) * 0.13 + mote * body * 0.55) * ends * room;
+	MV_ADD(tint * mv_sun_col * mv_light.y * strength * v_k * (body * mix(0.35, 1.0, smoothstep(0.30, 0.70, streak)) * 0.13 + mote * body * 0.55) * ends * room)
 }

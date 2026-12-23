@@ -3,6 +3,7 @@ shader_type spatial;
 // gone up close (the stone shows), strongest 80..700 m, faded by 1300 m; twinkles. One MultiMesh (one draw) for all
 // sites: INSTANCE_CUSTOM.rgb = colour, .a = on (1) / off (0).
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+#include "res://render/additive.gdshaderinc"
 uniform float px = 22.0;      // sprite size in pixels at tw = 1 (web 18 + 8 tw at pixel ratio 1)
 varying float v_a;
 varying vec3 v_c;
@@ -29,5 +30,5 @@ void fragment() {
 	float core = exp(-r * r * 10.0);
 	float ray = max(1.0 - abs(p.x) * 9.0, 0.0) * (1.0 - abs(p.y));
 	float a = (core * 0.9 + ring * 0.55 + ray * 0.6) * v_a;
-	ALBEDO = mix(v_c, vec3(1.0), core * 0.5) * a * 1.3;
+	MV_ADD(mix(v_c, vec3(1.0), core * 0.5) * a * 1.3)
 }

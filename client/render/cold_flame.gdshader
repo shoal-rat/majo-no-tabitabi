@@ -3,6 +3,7 @@ shader_type spatial;
 // ideas in one quad: a tongue that licks upwards, a round halo that the damp air makes. Faces the eye, upright.
 // INSTANCE_CUSTOM: x which rush (-1: a wanderer, no sway; -2: a lantern's flame, warm), y how bright, z size (m), w phase.
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://render/additive.gdshaderinc"
 #include "res://render/look.gdshaderinc"
 #include "res://render/rush_sway.gdshaderinc"
 
@@ -44,5 +45,5 @@ void fragment() {
 	float night = clamp(mv_sky.x + 0.5 * mv_sky.y, 0.0, 1.0), pulse = 0.93 + 0.07 * sin(t * 2.3);
 	vec3 c = vec3(0.10, 0.50, 0.92) * body * 0.95 + vec3(0.55, 0.95, 1.0) * core * 1.1 + vec3(0.13, 0.46, 0.62) * halo * night;
 	if (who.x < -1.5) c = vec3(1.0, 0.40, 0.09) * body * 0.9 + vec3(1.0, 0.80, 0.42) * core * 0.9 + vec3(0.58, 0.31, 0.10) * halo * night;
-	ALBEDO = c * who.y * pulse * (0.10 + 1.15 * night);
+	MV_ADD(c * who.y * pulse * (0.10 + 1.15 * night))
 }

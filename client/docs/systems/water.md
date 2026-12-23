@@ -114,6 +114,10 @@ Pools higher up and the GL renderers walk the reflected ray through the picture 
 - It draws no sky, no water, no grass rings and no fx, is lit by its own sun without shadows, and clears to alpha 0: its
   alpha says where something stands, and the water shows the sky everywhere else. Ground under the plane is fogged with a
   marker colour that the water takes out again.
+- **What stands only in the water** is on `BELOW_LAYER`, which the mirror draws and the view does not (`sky.gd`); what the water
+  must not show is on `SKIP_LAYER`. The Tree Below lives on the two (docs/systems/regions.md).
+- **Glowing cards** outside the fx layer end in `MV_ADD` (`render/additive.gdshaderinc`), which writes their brightness into alpha:
+  one that leaves alpha at 1 stands in the water as a black square.
 - 0.6 of the view per axis on high, every second frame, 2x MSAA, 6 % wider than the screen so bent rays find something.
   Five taps drawn upward blur it with distance and roughness. Sideways a wave hardly moves the picture, or trunks and
   masts turn to zigzags.

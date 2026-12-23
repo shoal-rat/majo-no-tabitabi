@@ -5,12 +5,12 @@
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 varying vec4 mv_key_layer;
 
-vec4 mv_key_terms(vec4 air, vec3 glow) {
-	return vec4(mix(glow, air.rgb, air.a), 1.0 - air.a);
+vec4 mv_key_terms(vec4 air, vec3 glow_) {
+	return vec4(mix(glow_, air.rgb, air.a), 1.0 - air.a);
 }
 
-void mv_composite_key(vec4 layer, inout vec3 diffuse, inout vec3 specular_light) {
-	diffuse *= layer.a;
-	specular_light = specular_light * layer.a + layer.rgb;
+void mv_composite_key(vec4 layer_, inout vec3 diffuse, inout vec3 specular_light) {
+	diffuse *= layer_.a;
+	specular_light = specular_light * layer_.a + layer_.rgb;
 }
 #endif

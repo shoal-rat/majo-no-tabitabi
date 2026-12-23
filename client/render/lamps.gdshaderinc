@@ -42,7 +42,7 @@ vec3 mv_lamp_pool(vec3 wp, vec3 nw, vec3 cam) {
 
 // The surface ambient (web: irradiance += mvAmb x contact x mvCanyonSky + the lamp pools): wp = world position,
 // cam = camera position (INV_VIEW_MATRIX[3].xyz in light()).
-vec3 mv_ambient_at(vec3 nw, float lit, float tint_k, vec3 wp, vec3 cam) {
+vec3 mv_ambient_at(vec3 nw, float lit_, float tint_k_, vec3 wp, vec3 cam) {
 	float visible = mv_canyon(wp);
 	// Skylight reflected back from the opposite row of pale houses.
 	// Keeps the depth of the alley without crushing the first two floors.
@@ -50,7 +50,7 @@ vec3 mv_ambient_at(vec3 nw, float lit, float tint_k, vec3 wp, vec3 cam) {
 	// vertical facade. The sky's intensity already tracks weather and time.
 	float up = smoothstep(-0.15, 0.9, nw.y);
 	vec3 day = mix(vec3(0.405, 0.432, 0.546), vec3(0.306, 0.504, 0.843), up);
-	vec3 fill = mix(day * mv_light.x, vec3(0.079, 0.113, 0.206), max(mv_sky.x, mv_sky.w));
-	float reflected = (1.0 - visible) * (1.0 - lit * 0.68) * clamp(nw.y + 1.12, 0.14, 1.0);
-	return mv_ambient(nw, lit, tint_k) * visible + fill * reflected + mv_lamp_pool(wp, nw, cam);
+	vec3 fill_ = mix(day * mv_light.x, vec3(0.079, 0.113, 0.206), max(mv_sky.x, mv_sky.w));
+	float reflected = (1.0 - visible) * (1.0 - lit_ * 0.68) * clamp(nw.y + 1.12, 0.14, 1.0);
+	return mv_ambient(nw, lit_, tint_k_) * visible + fill_ * reflected + mv_lamp_pool(wp, nw, cam);
 }

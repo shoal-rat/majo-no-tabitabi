@@ -91,6 +91,11 @@ turns into mould instead of brush strokes.
   downs, moors and alpine turf read as one lawn, not as a scatter of tufts over paint.
 - **Rivers** lie in gravel, and a ragged strip of it 1–6 m wide stands above the water (`mv_gravel`, by height: all water is
   at y 0 and begins some 13 m from a river's line); the blades end where the gravel does.
+- **Bare lands.** A row with `strata` (the painted downs, the white combs, the glacier's shore) wears no turf at all: alpha of the
+  seventh texture layer is 0 there, `Lands.bare(x, z)` says so on the CPU, and the baked small plants are swept off it
+  (`Woods.FLOOR`, `woods.swept`).
+- **Salt flats** (`mv_flats`, round the Tree Below): no surf reaches them, so the turf goes down to the water's edge and what
+  dries there leaves a white crust in plates.
 - **Wind crests** some 40 m apart run over the field in gusts (`mv_wind_wave`); the blades lie over in them and turn
   their pale sides up, the far ground takes the same light.
 - **Paths** are worn into the turf with a soft, ragged edge; the grass is trodden short at the rim, stands uncut just

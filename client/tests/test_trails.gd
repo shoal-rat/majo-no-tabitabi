@@ -110,6 +110,13 @@ func _furniture(t, g, w, T, points: PackedVector2Array) -> void:
 		var near := 1e9
 		for q in points:
 			near = minf(near, q.distance_to(Vector2(p.x, p.z)))
+		var over := 1e9                                   # beside a walk of boards it may stand in the wet
+		for l: Dictionary in w._mp.trails.lines:
+			if l.over:
+				for i in range(1, l.pts.size()):
+					over = minf(over, Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), l.pts[i - 1], l.pts[i]).distance_to(Vector2(p.x, p.z)))
+		if over > 1.0 and over < 6.0:
+			continue
 		if near < 1.0 or near > 9.0 or w.terrain_top_at(p.x, p.z) < 0.4:
 			off.append("(%.0f, %.0f) %.1f m" % [p.x, p.z, near])
 		for b: Array in p.boards:

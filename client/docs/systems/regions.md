@@ -99,7 +99,7 @@ places for landmarks, small scenes and activities.
 | 低音岸 organ_shore | (1900, -860) | a cliff of basalt columns 40 to 60 m high, a causeway of their stumps, a round hall in the sea, a fan of columns 104 m high | Staffa, Giant's Causeway, Svartifoss, the fan at Yangnam, the Sea Organ of Zadar |
 | 染丘 painted_downs | (1640, 815) | three banded ridges with rills, a slot canyon, a hill wound like a spool | Zhangye, Painted Hills, Bryce |
 | 白梳滩 white_combs | (520, 830) | crescent dunes 15 to 28 m high with rain lagoons, seven fins in the surf, a hamlet half under the sand | Lençóis Maranhenses, Tottori, Porto Katsiki, Skagen |
-| 镜滩 glass_flats | (-2020, 330) | a tidal plain with creeks behind a low scarp, islets | Panjin, Uyuni, the Wadden Sea |
+| 镜滩 glass_flats | (-2020, 330) | salt flats at the water's own height behind a low scarp: level pans a hand deep, creeks, lawns of glasswort, a steep pine islet of 25 m | the red beach of Panjin, the Salar de Uyuni, Miyajihama at Fukutsu, the sea-bed road of Nagabeta, Matsushima |
 | 灯芯泽 lampwick_fen | (-348, 62) | rings of long pools at 13.2 m round a tarn, strings of peat between them, islets with single pines | the raised bogs of Männikjärve and Endla, the Flow Country, Oze |
 | 天水阶 sky_stair | (-868, 78) | a hill of water terraces, 2.8 m a step, 76 m high | Honghe, Shiroyone Senmaida |
 
@@ -252,6 +252,21 @@ on the shelf the ice sings the holed stones' tune and there are northern lights 
 that runs out and back the weight, a gust along the way carries a stone on as sweeping does. The rival aims for the middle
 with an error drawn from a bell curve (about a metre). `done()` comes with the first game won; nothing depends on it.
 
+**镜滩, the Glass Flats** (`places/glass_flats.gd`, `silver_tree.gd`, `star_walk.gd`, `render/{silver_bark,mirror_leaf,star_thread}.gdshader`):
+a hand of water on level sand, so wide and still that it holds the whole sky, between lawns of crimson glasswort and crusts of
+dried salt (`mv_flats` in `render/lands.gdshaderinc`: no surf, no wrack, turf down to the water). In the middle stands the Tree
+Below, 74 m of bare silver wood; in the water the same tree is in full leaf and blossom. It is built twice: the bare one is left
+out of the water's mirror, the one in leaf and its lamps are on the layer only the mirror draws (`systems/water/mirror.gd`
+`SKIP_LAYER`, `BELOW_LAYER`). `silver_tree.gd` grows it from its twigs inwards: their ends lie on a dome and are gathered two by
+two, every limb as thick as what it bears.
+By night some stars lie down in three of the pans. `star_walk.gd` holds the three figures (a broom, a hat, a goose): each is a
+drawing that can be walked in one stroke, every line once, from two of its stars and from no other. A dead end lets the thread
+go again line by line; after two of them the stars to begin at wear a ring. A figure that is whole goes back up into the sky and
+stays there, and a third of the lamps in the tree below take fire; after the third the tree above wears leaves of light every
+night. The hut on stilts keeps the night log that tells of it, a spyglass that names the figure still missing, and a bench on
+which one may wait for the dusk (it moves the clock, not the days played). It is walked, not flown: from the broom no star
+answers.
+
 ### Smaller places
 
 A row of `data/regions.json` with `site: [x, z]` and `r` is a small place that lives by the same rules: its own script, a far
@@ -378,5 +393,6 @@ stones, what a push and a gust do, sunset), `tests/test_long_edge.gd` (how far a
 `tests/test_white_combs.gd` (rain water that does not run out, three courses really sailed, the plait, the five heaps),
 `tests/test_calf_water.gd` (the arch bears her and lets a broom through, what drifts stays in the water and comes home, a tower
 falls into the lagoon, a whole game with the seals),
+`tests/test_glass_flats.gd` (each figure closes in one stroke, dead ends let go, boards and stair carry her, which tree the water shows),
 `tests/test_organ_shore.gd` (no step on the stair, the causeway or the way to the islet that would stop her, the phrases, the gate),
 `tests/test_trails.gd` (paths stay dry, off cliffs, hang together with the road, every board has a name).

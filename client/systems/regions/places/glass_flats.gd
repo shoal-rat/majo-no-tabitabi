@@ -11,6 +11,7 @@ const F := Forms
 const Silver := preload("res://systems/regions/silver_tree.gd")
 const Walk := preload("res://systems/regions/star_walk.gd")
 const Mirror := preload("res://systems/water/mirror.gd")
+const Crowns := preload("res://systems/world/tree_kit.gd")
 const U_ := Vector3.UP
 const TREE := Vector2(-2060, 372)
 const PANS := [Vector3(-2132, 262, 0.35), Vector3(-1868, 170, 2.75), Vector3(-1984, 450, -0.55)]     # where a figure lies, and how it is turned
@@ -74,6 +75,9 @@ func make_materials() -> void:
 	bark = _new("silver_bark", noise)
 	leaf = _new("mirror_leaf", noise)
 	light = _new("mirror_leaf", noise)
+	for m: ShaderMaterial in [leaf, light]:
+		m.set_shader_parameter("atlas", Crowns.atlas())
+		m.set_shader_parameter("heart", _tree_at() + Silver.HEART)
 	light.set_shader_parameter("shine", 1.0)
 	light.set_shader_parameter("open", 0.0)
 	lamps = _new("star_thread", noise)
@@ -121,7 +125,7 @@ func far() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = Silver.spray(5, 14 if low else 20)
+	mm.mesh = Silver.spray(5, 5 if low else 6)
 	mm.instance_count = t.sprays.size()
 	var where := PackedVector3Array()
 	for i in t.sprays.size():
@@ -419,11 +423,11 @@ func _salt(k) -> void:
 ## Two boats the last great tide has left behind.
 func _boats(k) -> void:
 	var p := on_ground(BOATS.x, BOATS.y)
-	F.skiff(k, p + U_ * 0.12, F.basis(0.9) * Basis(Vector3(0, 0, 1), 0.34), 6.0, 1.9, Color("dfe6e4"), Color("3f6f8f"))
-	solid_box(Transform3D(F.basis(0.9) * Basis(Vector3(0, 0, 1), 0.34), p + U_ * 0.5), Vector3(1.5, 0.8, 5.2))
+	F.skiff(k, p - U_ * 0.14, F.basis(0.9) * Basis(Vector3(0, 0, 1), 0.34), 6.0, 1.9, Color("dfe6e4"), Color("3f6f8f"))
+	solid_box(Transform3D(F.basis(0.9) * Basis(Vector3(0, 0, 1), 0.34), p + U_ * 0.26), Vector3(1.5, 0.8, 5.2))
 	var q := on_ground(BOATS.x + 9.0, BOATS.y + 6.0)
-	F.skiff(k, q + U_ * 0.98, F.basis(-0.4) * Basis(Vector3(0, 0, 1), PI - 0.10), 5.2, 1.75, Color("c9584c"), F.CREAM)
-	solid_box(Transform3D(F.basis(-0.4), q + U_ * 0.45), Vector3(1.6, 0.95, 4.7))
+	F.skiff(k, q + U_ * 0.84, F.basis(-0.4) * Basis(Vector3(0, 0, 1), PI - 0.10), 5.2, 1.75, Color("c9584c"), F.CREAM)
+	solid_box(Transform3D(F.basis(-0.4), q + U_ * 0.32), Vector3(1.6, 0.95, 4.7))
 	var line := PackedVector3Array()
 	for i in 14:
 		var t := i / 13.0

@@ -3,6 +3,7 @@ shader_type spatial;
 // and green at the hem, going out in violet above; rays run along them. Added to the sky, never in front of an overcast.
 // UV: x along the curtain in units of its height, y 0 the hem .. 1 the top. COLOR.r: a curtain's share, g its number.
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://render/additive.gdshaderinc"
 #include "res://render/look.gdshaderinc"
 
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
@@ -36,5 +37,5 @@ void fragment() {
 	vec3 low = vec3(0.10, 0.95, 0.52), mid = vec3(0.08, 0.62, 0.66), high = vec3(0.46, 0.20, 0.72);
 	vec3 c = mix(mix(low, mid, smoothstep(0.10, 0.45, up)), high, smoothstep(0.40, 0.95, up));
 	c = mix(c, vec3(0.80, 1.0, 0.86), 0.35 * smoothstep(hem + 0.05, hem, y));
-	ALBEDO = c * glow * ends * v_on * 0.62;
+	MV_ADD(c * glow * ends * v_on * 0.62)
 }

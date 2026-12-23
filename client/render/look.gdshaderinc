@@ -58,12 +58,12 @@ global uniform vec4 mv_near;
 // pixel), so it costs no blending and no extra pass. Gone under 35 % of the reach, thinning out up to the reach. Things
 // with no collider (tree crowns, foliage cards, small props, a passer-by) never fill the lens. Call from fragment()
 // with VERTEX (view space): `if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;`
-bool mv_near_cut(vec3 view_pos, vec2 frag, float reach) {
+bool mv_near_cut(vec3 view_pos, vec2 frag, float reach_) {
 	if (mv_near.x < 0.5) return false;
 	float d = length(view_pos);
-	if (d >= reach) return false;
+	if (d >= reach_) return false;
 	float ign = fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715))));
-	return smoothstep(reach * 0.35, reach, d) <= ign;
+	return smoothstep(reach_ * 0.35, reach_, d) <= ign;
 }
 
 #define MV_FILL_LIT 0.045
@@ -128,11 +128,11 @@ float mv_cloud_shadow(sampler2D n, vec3 wp) {
 // The scattered sunlight and the bounce are the web's mvSunLocal: the sun palette colour (0xfff5eb, linear) x the
 // land's daylight, not x the sun's intensity, and they stay by night (web 2.1's land is always the sunlit Veil column).
 const vec3 MV_SUN_TINT = vec3(1.0, 0.9131, 0.8308);
-vec3 mv_ambient(vec3 nw, float lit, float tint_k) {
+vec3 mv_ambient(vec3 nw, float lit_, float tint_k_) {
 	float w = 0.5 * nw.y + 0.5;
 	vec3 amb = mix(mv_hemi_gnd, mv_hemi_sky, w);
-	amb += MV_SUN_TINT * (MV_FILL_LIT + MV_FILL_SHADE * (1.0 - lit)) * mv_light.x;
-	amb *= mix(vec3(1.0), mv_shadow_tint, (1.0 - lit * mv_light.y) * tint_k);
+	amb += MV_SUN_TINT * (MV_FILL_LIT + MV_FILL_SHADE * (1.0 - lit_)) * mv_light.x;
+	amb *= mix(vec3(1.0), mv_shadow_tint, (1.0 - lit_ * mv_light.y) * tint_k_);
 	float down = clamp(0.55 - 0.5 * nw.y, 0.0, 1.0);
 	amb += MV_SUN_TINT * mv_bounce * down * down * (0.18 + 0.55 * mv_light.w) * mv_light.x;
 	return amb;
@@ -141,8 +141,8 @@ vec3 mv_ambient(vec3 nw, float lit, float tint_k) {
 // Same coarse pigment beneath distant blades and close fern clumps. The
 // underlying soil shows through separately at breaks in the forest floor.
 vec3 mv_woodland(vec3 c, float wood) {
-	vec3 moss = c * vec3(0.68, 0.81, 0.95) + vec3(0.016, 0.021, 0.027);
-	return mix(c, moss, wood);
+	vec3 moss_ = c * vec3(0.68, 0.81, 0.95) + vec3(0.016, 0.021, 0.027);
+	return mix(c, moss_, wood);
 }
 
 // The baked flora's albedo (web src/world/flora/material.js FRAG_MAP). col = the part's colour (vertex colour x its
@@ -152,17 +152,17 @@ vec3 mv_woodland(vec3 c, float wood) {
 // (web canopyBrush.js canopyPigment: cool, lighter shade -> warm lit leaves). mode 2: a map whose luma lights the part
 // (the birch bark). mode 0: a colour map (source_color) times the colour.
 vec3 mv_canopy_pigment(float p) {
-	float warm = smoothstep(0.37, 0.86, p);
+	float warm_ = smoothstep(0.37, 0.86, p);
 	// A single mass of cool shade stepping up to a warm outer tier on both the
 	// solid crown and the far cards, with a narrow third plane for sunlit leaf tips.
 	float plane = smoothstep(0.34, 0.55, p);
 	float top = smoothstep(0.68, 0.84, p);
-	return mix(vec3(0.78, 0.995, 1.49), vec3(1.235, 1.095, 0.842), warm)
+	return mix(vec3(0.78, 0.995, 1.49), vec3(1.235, 1.095, 0.842), warm_)
 		* (0.59 + 0.16 * plane + 0.365 * p * p + 0.215 * top);
 }
-vec3 mv_flora_albedo(int mode, vec4 tx, vec3 col, vec3 col2, bool painted) {
-	if (mode == 1) return mix(col2, col, tx.g) * (painted ? mv_canopy_pigment(tx.r) : vec3(0.25 + tx.r));
-	if (mode == 2) return col * dot(tx.rgb, vec3(0.3, 0.59, 0.11)) * 2.4;
+vec3 mv_flora_albedo(int mode_, vec4 tx, vec3 col, vec3 col2_, bool painted_) {
+	if (mode_ == 1) return mix(col2_, col, tx.g) * (painted_ ? mv_canopy_pigment(tx.r) : vec3(0.25 + tx.r));
+	if (mode_ == 2) return col * dot(tx.rgb, vec3(0.3, 0.59, 0.11)) * 2.4;
 	return col * tx.rgb;
 }
 // How much of the screen-space ambient occlusion a world surface takes (web post.js: the GTAO darkens the whole lit
@@ -172,9 +172,9 @@ vec3 mv_flora_albedo(int mode, vec4 tx, vec3 col, vec3 col2, bool painted) {
 float mv_ao_affect(vec3 c, float dist) {
 	float cmx = max(c.r, max(c.g, c.b)), cmn = min(c.r, min(c.g, c.b));
 	float csat = (cmx - cmn) / max(cmx, 1e-4);
-	float leaf = step(c.r, c.g) * step(c.b, c.g) * smoothstep(0.2, 0.45, csat);
+	float leaf_ = step(c.r, c.g) * step(c.b, c.g) * smoothstep(0.2, 0.45, csat);
 	float bloss = step(c.g, c.r) * smoothstep(0.0, 0.08, (c.b - c.g) / max(cmx, 1e-4)) * smoothstep(0.08, 0.25, csat);
-	return (1.0 - 0.65 * max(leaf, bloss)) * (1.0 - smoothstep(60.0, 160.0, dist));
+	return (1.0 - 0.65 * max(leaf_, bloss)) * (1.0 - smoothstep(60.0, 160.0, dist));
 }
 
 // The camera's air on a world surface, written to FOG at the end of fragment() (VERTEX in view space, with
@@ -251,7 +251,7 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 // bends the shading normal by its height gradient. k = (layer (< 0: drift only), albedo amp, bump, metres per tile);
 // fine = the speckle's amp (0 off). col and wn (world shading normal) in / out; returns the pattern height (0.5 flat),
 // which shifts the cel band (web mvDetH). Reads: 1 drift + up to 3 pattern + 1 speckle.
-float mv_surface(sampler2DArray surf, sampler2D nz, vec3 wp, float dist, vec4 k, float fine, inout vec3 col, inout vec3 wn) {
+float mv_surface(sampler2DArray surf_, sampler2D nz, vec3 wp, float dist, vec4 k, float fine, inout vec3 col, inout vec3 wn) {
 	if (k.y <= 0.0) return 0.5;
 	vec4 mac = texture(nz, wp.xz * (1.0 / 97.0) + wp.y * 0.003);
 	float m1 = (mac.r * 0.6 + mac.g * 0.4) - 0.5, m2 = mac.b - 0.5;
@@ -259,7 +259,7 @@ float mv_surface(sampler2DArray surf, sampler2D nz, vec3 wp, float dist, vec4 k,
 	col *= vec3(1.0 + m2 * 0.12, 1.0, 1.0 - m2 * 0.12);
 	if (k.x < 0.0) return 0.5;
 	// derivatives first, in uniform control flow
-	float mid = 1.0 - smoothstep(30.0, 85.0, dist);
+	float mid_ = 1.0 - smoothstep(30.0, 85.0, dist);
 	vec3 P = wp / k.w;
 	vec3 W = wn * wn; W *= W; W /= (W.x + W.y + W.z + 1e-5);
 	vec2 sl = wn.xz;
@@ -273,9 +273,9 @@ float mv_surface(sampler2DArray surf, sampler2D nz, vec3 wp, float dist, vec4 k,
 	if (dist >= 85.0) return 0.5;
 	if (planar) { W.x += W.z; W.z = 0.0; }
 	vec4 tX = vec4(0.5), tY = vec4(0.5), tZ = vec4(0.5);
-	if (W.x > 0.02) tX = textureGrad(surf, vec3(uvX, k.x), gxX, gyX);
-	if (W.y > 0.02) tY = textureGrad(surf, vec3(uvY, k.x), gxY, gyY);
-	if (W.z > 0.02) tZ = textureGrad(surf, vec3(uvZ, k.x), gxZ, gyZ);
+	if (W.x > 0.02) tX = textureGrad(surf_, vec3(uvX, k.x), gxX, gyX);
+	if (W.y > 0.02) tY = textureGrad(surf_, vec3(uvY, k.x), gxY, gyY);
+	if (W.z > 0.02) tZ = textureGrad(surf_, vec3(uvZ, k.x), gxZ, gyZ);
 	vec4 T = tX * W.x + tY * W.y + tZ * W.z;
 	float F = 0.0;
 	float fine_k = 1.0 - smoothstep(6.0, 22.0, dist);
@@ -283,17 +283,17 @@ float mv_surface(sampler2DArray surf, sampler2D nz, vec3 wp, float dist, vec4 k,
 		bool top = W.y > max(W.x, W.z), xs = W.x > W.z;
 		vec2 uvF = top ? uvY : (xs ? uvX : uvZ);
 		vec2 gF = top ? gxY : (xs ? gxX : gxZ), gF2 = top ? gyY : (xs ? gyX : gyZ);
-		F = (textureGrad(surf, vec3(uvF * 4.31 + 0.37, k.x), gF * 4.31, gF2 * 4.31).r - 0.5) * fine_k * fine;
+		F = (textureGrad(surf_, vec3(uvF * 4.31 + 0.37, k.x), gF * 4.31, gF2 * 4.31).r - 0.5) * fine_k * fine;
 	}
-	float A = (T.r - 0.5) * k.y * mid + F;
+	float A = (T.r - 0.5) * k.y * mid_ + F;
 	col *= max(1.0 + A * 0.95, 0.15);
 	col = max(mix(vec3(mv_lum(col)), col, 1.0 + max(-A, 0.0) * 0.5), vec3(0.0));
 	vec2 gX = tX.ba - 0.5, gY = tY.ba - 0.5, gZ = tZ.ba - 0.5;
 	vec3 dn = (planar ? -W.x * (gX.x * vec3(perp.x, 0.0, perp.y) + vec3(0.0, gX.y, 0.0)) : W.x * vec3(0.0, -gX.y, -gX.x))
 		- W.y * (gY.x * vec3(perp.x, 0.0, perp.y) + gY.y * vec3(dir.x, 0.0, dir.y))
 		+ W.z * vec3(-gZ.x, -gZ.y, 0.0);
-	wn = normalize(wn + dn * (1.3 * k.z * mid));
-	return mix(0.5, T.g, mid);
+	wn = normalize(wn + dn * (1.3 * k.z * mid_));
+	return mix(0.5, T.g, mid_);
 }
 
 #ifndef MV_NO_LAND_MAPS

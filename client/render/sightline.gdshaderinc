@@ -9,7 +9,7 @@ global uniform vec4 mv_follow_focus;   // centre in view metres, width (+ follow
 // Fade the complete rig from its origin. Other actors use the usual
 // near cut. Both passes use the same noise and keep the mirror and
 // orthographic shadow cameras independent of the follow lens.
-bool mv_cast_cut(vec3 view_pos, vec2 frag, vec3 base, mat4 inv_view, uint layers, float ortho, bool carried) {
+bool mv_cast_cut(vec3 view_pos, vec2 frag, vec3 base, mat4 inv_view, uint layers, float ortho, bool carried_) {
 	if (ortho > 0.5 || (layers & MV_MIRROR_LAYERS) == 0u) return false;
 	// A seated neighbour's brim can enclose the lens as the player
 	// crosses behind them. Only soften the very near foreground.
@@ -20,7 +20,7 @@ bool mv_cast_cut(vec3 view_pos, vec2 frag, vec3 base, mat4 inv_view, uint layers
 	vec3 relative = (base - inv_view[3].xyz) - offset;
 	// A hand or a pin on her collar has its own moving origin. Use
 	// the owner's coverage, including the last glint as the wand folds.
-	if (carried) {
+	if (carried_) {
 		if (dot(relative, relative) > 2.89) return false;
 	} else if (dot(relative.xz, relative.xz) > 0.10 || abs(relative.y + 0.82) > 0.64) return false;
 	offset.y += mv_follow_focus.w > 0.9 ? 0.18 : 0.41;

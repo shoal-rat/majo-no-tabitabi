@@ -60,6 +60,7 @@ var _rain_mat: ShaderMaterial
 var _veil_mi: MeshInstance3D
 var _veil_tops: Array[MeshInstance3D] = []   # the veil over the SUMMITS alone
 var _veil_mat: ShaderMaterial
+var _shower := 0.0         # how hard it rains here 0..1, as the veil draws it
 var _veil_src = null       # the sky material the veil copies
 # the sun-column survey under the deck (web cloud-shafts.js column map): texels, span (m), march steps per column
 var _col_vp: SubViewport
@@ -476,7 +477,8 @@ func _draw_rain(sky, _here: float) -> void:
 	var E = G.sys("elements")
 	var bz: Vector3 = E.weather.breeze if E and "weather" in E and E.weather else Vector3.ZERO
 	if _veil_mat:
-		_veil_mat.set_shader_parameter("shower", amount if amount > 0.035 and snow < 0.5 else 0.0)
+		_shower = amount if amount > 0.035 and snow < 0.5 else 0.0
+		_veil_mat.set_shader_parameter("shower", _shower)
 		_veil_mat.set_shader_parameter("breeze", Vector2(bz.x, bz.z))
 	var show: bool = G.sys("save") != null and G.sys("save").started and amount > 0.035 and not state.sheltered
 	if not show:
@@ -697,7 +699,7 @@ func _draw_veil(sky) -> void:
 		* (1.0 - smoothstep(0.45, 0.78, float(state.cover))) * float(state.sunlight) * smoothstep(0.02, 0.10, sun_y))
 	_veil_src.set_shader_parameter("bow", bow)
 	# from under the clouds, on most of the ride, they can only stand before the summits: no pass over the whole screen then
-	_show_veil(y > base - 2.0 or shafts > 0.001 or bow > 0.0 or float(_veil_mat.get_shader_parameter("shower")) > 0.0, base)
+	_show_veil(y > base - 2.0 or shafts > 0.001 or bow > 0.0 or _shower > 0.0, base)
 	for k in ["cloud_lit", "cloud_mid", "cloud_sh", "cloud_belly", "cloud_rim", "sun_vis", "bow"]:
 		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
 

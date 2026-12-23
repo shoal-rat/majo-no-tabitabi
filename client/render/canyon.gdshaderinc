@@ -23,11 +23,11 @@ float mv_canyon(vec3 p) {
 	}
 	float core = 1.0 - smoothstep(MV_CANYON_CORE.z - 4.0, MV_CANYON_CORE.z + 2.0, length(p.xz - MV_CANYON_CORE.xy));
 	float street = mix(MV_CANYON_Y.x, MV_CANYON_Y.y, core);
-	float open = 0.0;
+	float bare_sky = 0.0;
 	for (int i = 0; i < 5; i++) {
 		vec3 s = MV_CANYON_OPEN[i];
-		open = max(open, 1.0 - smoothstep(s.z * 0.7, s.z + 6.0, length(p.xz - s.xy)));
+		bare_sky = max(bare_sky, 1.0 - smoothstep(s.z * 0.7, s.z + 6.0, length(p.xz - s.xy)));
 	}
 	float low = 1.0 - smoothstep(street + 2.0, street + 26.0, p.y);
-	return 1.0 - MV_CANYON_Y.z * inside * low * (1.0 - 0.75 * open);
+	return 1.0 - MV_CANYON_Y.z * inside * low * (1.0 - 0.75 * bare_sky);
 }

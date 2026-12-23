@@ -305,7 +305,7 @@
 			"ground": "#b2525a",
 			"second": "#d8b478",
 			"tip": "#e69a88",
-			"rock": "#966054",
+			"rock": "#c3b8a6",
 			"share": 0.42,
 			"grass": { "height": 0.35, "density": 0.8, "droop": 0.4, "dry": 0.1, "clover": 0, "bare": 0.12, "stones": 0.04 },
 			"flowers": { "a": "#e89aa4", "b": "#f0e6e0", "cover": 0.08 },

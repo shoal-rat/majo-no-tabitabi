@@ -1,43 +1,57 @@
 shader_type spatial;
-// Leaves of the Tree Below (systems/regions/silver_tree.gd spray): in the water it stands in full summer (shine 0); once
-// every figure is in the sky the tree over the water wears leaves of light at night (shine 1).
-// COLOR: r the leaf's own number, g 0 at the stalk .. 1 at the tip, b how far out in its spray. INSTANCE_CUSTOM.x a number of its own.
-render_mode cull_disabled, depth_draw_opaque, diffuse_lambert, specular_disabled;
+// Leaves of the Tree Below (systems/regions/silver_tree.gd spray): in the water it stands in full summer, half of it in
+// blossom (shine 0); once every figure is in the sky the tree over the water wears leaves of light at night (shine 1).
+// Painted clumps on cards that turn to the eye, like the island's crowns (render/crown.gdshader).
+// VERTEX the card's middle, UV2 its corner from there (m), UV the clump in the atlas. COLOR: r a number of its own, g 1 blossom,
+// b how far out in its tuft. INSTANCE_CUSTOM.x the tuft's own number.
+render_mode cull_disabled, depth_draw_opaque, diffuse_lambert, specular_disabled, skip_vertex_transform;
 #include "res://render/look.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 
+uniform sampler2D atlas : filter_linear_mipmap, repeat_disable, hint_default_white;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
+uniform vec3 heart = vec3(0.0, 42.0, 0.0);         // the crown's middle (world)
 uniform float open = 1.0;                          // 0 buds .. 1 in full leaf
 uniform float shine = 0.0;
 
+const vec3 DOME = vec3(35.0, 31.0, 35.0);          // the crown's radii (m)
+
 varying vec3 v_wp;
-varying float v_own;
-varying float v_out;
+varying vec4 v_data;                               // open to the sky, a number of its own, blossom, how far out
 
 void vertex() {
-	vec3 heart = MODEL_MATRIX[3].xyz;
-	float t = mv_wind.w, own = INSTANCE_CUSTOM.x;
-	float grown = smoothstep(own * 0.6, own * 0.6 + 0.4, open);
-	VERTEX *= mix(0.02, 1.0, grown);
-	float gust = 0.5 + 0.5 * sin(t * 0.9 + dot(heart.xz, vec2(0.061, 0.037)));
-	VERTEX += (vec3(sin(t * 2.7 + COLOR.r * 40.0 + own * 9.0), 0.6 * cos(t * 2.1 + COLOR.r * 23.0), sin(t * 2.3 + own * 17.0)) * 0.10 * COLOR.g + vec3(mv_wind.x, 0.0, mv_wind.y) * 0.25 * gust) * mv_wind.z;
-	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_own = fract(COLOR.r + own * 3.7);
-	v_out = COLOR.b;
+	float t = mv_wind.w, own = INSTANCE_CUSTOM.x, number = fract(COLOR.r + own * 3.7);
+	float grown = smoothstep(own * 0.6, own * 0.6 + 0.4, open) * (1.0 - shine * step(0.60, number));
+	vec3 tie = MODEL_MATRIX[3].xyz, at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float gust = 0.5 + 0.5 * sin(t * 0.9 + dot(tie.xz, vec2(0.061, 0.037)));
+	at += (vec3(mv_wind.x, 0.0, mv_wind.y) * 0.35 * gust + vec3(sin(t * 1.7 + number * 40.0), 0.6 * cos(t * 1.3 + number * 23.0), sin(t * 1.5 + own * 17.0)) * 0.10) * mv_wind.z;
+	vec3 f = normalize(CAMERA_POSITION_WORLD - at), r = cross(vec3(0.0, 1.0, 0.0), f);
+	r = normalize(mix(r, INV_VIEW_MATRIX[0].xyz, smoothstep(0.90, 0.995, abs(f.y))) + vec3(1e-5, 0.0, 0.0));
+	vec3 u = cross(f, r);
+	float flick = 0.06 * mv_wind.z * sin(t * 2.1 + number * 37.0);
+	vec2 o = vec2(UV2.x - UV2.y * flick, UV2.y + UV2.x * flick) * grown;
+	v_wp = at + r * o.x + u * o.y;
+	vec3 rel = (v_wp - heart) / DOME;
+	v_data = vec4(clamp(0.30 + 0.34 * rel.y + 0.42 * length(rel), 0.0, 1.0), number, COLOR.g, COLOR.b);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * (normalize(v_wp - tie + vec3(0.0, 1e-3, 0.0)) * 0.42 + normalize(rel + vec3(0.0, 1e-3, 0.0)) * 0.58 + vec3(0.0, 0.14, 0.0)));
+	VERTEX = (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;
 }
 
 void fragment() {
-	float dist = length(VERTEX), dark = clamp(mv_sky.x, 0.0, 1.0);
-	float high = smoothstep(18.0, 72.0, v_wp.y);
-	vec3 c = mix(vec3(0.030, 0.165, 0.060), vec3(0.330, 0.560, 0.085), clamp(0.15 + 0.45 * high + 0.35 * v_out + 0.35 * (v_own - 0.5), 0.0, 1.0));
-	c = mix(c, vec3(0.62, 0.66, 0.14), 0.45 * smoothstep(0.72, 1.0, v_own) * v_out);
-	c *= mix(0.72, 1.12, COLOR.g);
-	vec3 glow = mix(vec3(0.24, 0.72, 1.05), vec3(1.10, 0.86, 0.46), smoothstep(0.35, 0.85, v_own)) * (0.45 + 0.55 * v_out) * (0.55 + 0.75 * COLOR.g);
-	float breath = 0.80 + 0.20 * sin(mv_wind.w * 0.8 + v_own * 30.0 + v_wp.y * 0.05);
+	vec4 tx = texture(atlas, UV);
+	float night = clamp(mv_sky.x, 0.0, 1.0);
+	float p = clamp(v_data.x * 0.78 + (tx.r - 0.55) * 0.55, 0.0, 1.0);
+	vec3 c = mix(vec3(0.045, 0.190, 0.075), vec3(0.420, 0.620, 0.090), smoothstep(0.12, 0.88, p));
+	c = mix(c, vec3(0.680, 0.660, 0.130), 0.45 * smoothstep(0.72, 1.0, v_data.y));
+	vec3 petal = mix(vec3(0.62, 0.50, 0.70), vec3(1.02, 0.93, 0.90), smoothstep(0.15, 0.75, p));
+	c = mix(c, mix(vec3(0.70, 0.46, 0.12), petal, tx.g), v_data.z);
+	c *= 0.60 + 0.78 * tx.r;
+	vec3 glow = mix(vec3(0.24, 0.72, 1.05), vec3(1.10, 0.86, 0.46), smoothstep(0.20, 0.52, v_data.y));
+	glow *= (0.20 + 1.15 * tx.r * tx.r) * (0.80 + 0.20 * sin(mv_wind.w * 0.8 + v_data.y * 30.0 + v_wp.y * 0.05));
 	ALBEDO = c * (1.0 - shine);
-	EMISSION = c * 0.10 * mix(mv_hor, mv_zen, 0.4) * (1.0 - shine) + glow * shine * breath * 0.95;
-	if (shine > 0.5 && dark * open < 0.03) discard;
-	if (!FRONT_FACING) NORMAL = -NORMAL;
+	EMISSION = c * 0.12 * mix(mv_hor, mv_zen, 0.4) * (1.0 - shine) + glow * shine;
+	ALPHA = shine > 0.5 && night * open < 0.03 ? 0.0 : tx.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 	AO_LIGHT_AFFECT = 0.0;
@@ -55,11 +69,12 @@ void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	if (LIGHT_IS_DIRECTIONAL) {
 		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp);
-		float sun = smoothstep(-0.25, 0.75, ndl) * sh;
+		float sun = smoothstep(-0.40, 0.66, ndl) * mix(0.45, 1.0, v_data.x) * sh;
 		vec3 light = LIGHT_COLOR * sun;
-		light += LIGHT_COLOR * vec3(0.55, 0.75, 0.20) * pow(clamp(dot(VIEW, -LIGHT) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.8 * sh;      // the sun through the leaves
+		float through = clamp(dot(-VIEW, LIGHT) * 0.5 + 0.5, 0.0, 1.0);
+		light += LIGHT_COLOR * mix(vec3(0.85, 1.00, 0.42), vec3(0.90, 0.78, 0.74), v_data.z) * (0.16 + 0.62 * through * through * through) * sh;      // the sun through the leaves
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		light += mv_ambient_at(nw, sun, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(0.65, 1.1, v_out);
+		light += mv_ambient_at(nw, sun, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(0.62, 1.12, v_data.x);
 		DIFFUSE_LIGHT += light / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);

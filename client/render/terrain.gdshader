@@ -665,7 +665,7 @@ void fragment() {
 		vec3 sand = mix(stone_c * vec3(0.52, 0.55, 0.66), mv_linear_input(sand_col), smoothstep(0.08, 0.115, mv_lum(stone_c)));     // black under the fire mountain and the basalt
 		sand = mix(sand, vec3(0.046, 0.049, 0.058), cold);
 		if (flats > 0.0) {
-			sand = mix(sand, vec3(0.70, 0.60, 0.50), 0.55 * flats);
+			sand = mix(sand, mix(vec3(0.70, 0.60, 0.50), vec3(0.86, 0.87, 0.88), smoothstep(0.03, -0.12, h)), mix(0.55, 0.85, smoothstep(0.03, -0.12, h)) * flats);   // (salt lies white on the bed of the pans)
 			crust = flats * smoothstep(-0.05, 0.02, h) * smoothstep(0.42, 0.60, 0.6 * n3 + 0.4 * n2 + 0.10);       // salt, dried out in plates
 			vec3 plate = tr_vor(xz * 0.62 + 0.7 * vec2(n2, n3), 0.9);
 			sand = mix(sand, vec3(0.93, 0.915, 0.90) * mix(0.84, 1.0, smoothstep(0.02, 0.10 + px, plate.y - plate.x)), 0.92 * crust);

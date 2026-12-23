@@ -108,7 +108,7 @@ func _part(at: Vector3, on: Vector3, list: PackedVector3Array) -> void:
 		var end := ((goal - to).normalized() + U * (0.10 + 0.22 * clampf(many / 60.0, 0.0, 1.0))).normalized()
 		var r0 := _girth(many) * 1.08
 		var sides := 11 if many > 60 else 8 if many > 14 else 6 if many > 4 else 4
-		_tube(at - on * minf(0.5 * r0, 0.7), (on * 0.55 + far.normalized() * 0.45).normalized(), to, end, r0, _girth(many) * 0.95, sides, 7 if many > 14 else 5 if many > 4 else 4)
+		_tube(at - on * minf(0.5 * r0, 0.7), (on * 0.55 + far.normalized() * 0.45).normalized(), to, end, r0, _girth(many) * 0.95, sides, 8 if many > 14 else 5 if many > 4 else 4, 0.0, _girth(count) * 0.97)
 		if many < 7:
 			_hang(to, 0.9)
 		_part(to, end, group)
@@ -130,8 +130,9 @@ func _hang(at: Vector3, size: float) -> void:
 	sprays.append(Transform3D((Basis(U, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))).scaled(Vector3.ONE * s), at))
 
 
-## A limb from a to b that leaves along da and arrives along db (unit), its girth from ra to rb; flare: how much its foot spreads.
-func _tube(a: Vector3, da: Vector3, b: Vector3, db: Vector3, ra: float, rb: float, sides: int, rows: int, flare := 0.0) -> void:
+## A limb from a to b that leaves along da and arrives along db (unit), its girth from ra to rb; flare: how much its foot spreads;
+## bears: the girth of the wood it grows out of, which it leaves within a few spans.
+func _tube(a: Vector3, da: Vector3, b: Vector3, db: Vector3, ra: float, rb: float, sides: int, rows: int, flare := 0.0, bears := 0.0) -> void:
 	var long := a.distance_to(b)
 	var bow := _some(long * 0.05)
 	var o := p.size()
@@ -146,6 +147,8 @@ func _tube(a: Vector3, da: Vector3, b: Vector3, db: Vector3, ra: float, rb: floa
 		x = (x - on * x.dot(on)).normalized()
 		var y := on.cross(x)
 		var girth := lerpf(ra, rb, t) * (1.0 + 0.10 * exp(-6.0 * t))
+		if bears > girth:
+			girth = lerpf(girth, bears, exp(-pow(t * long / (1.9 * bears), 2.0)))
 		for s in sides + 1:
 			var e := TAU * (s % sides) / sides
 			var m := x * cos(e) + y * sin(e)
@@ -204,37 +207,42 @@ func _root(i: int, count: int) -> void:
 		_tube(knee, (d + side).normalized(), knee + side * rng.randf_range(4.0, 7.0) - U * 1.0, side, girth * 0.5, 0.08, 6, 6)
 
 
-## A ball of large leaves, for a MultiMesh at the sprays. COLOR: r a number of its own, g 0 at the stalk .. 1 at the tip, b how far out.
-static func spray(seed_: int, leaves := 20) -> ArrayMesh:
+## A tuft of leaf cards for a MultiMesh at the sprays (render/mirror_leaf.gdshader turns them to the eye): VERTEX the card's
+## middle, UV2 its corner from there, UV the painted clump (render/tex/canopy_atlas.png). COLOR: r a number of its own, g 1 blossom,
+## b how far out.
+static func spray(seed_: int, cards := 6) -> ArrayMesh:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_
 	var v := PackedVector3Array()
 	var m := PackedVector3Array()
 	var k := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
 	var t := PackedInt32Array()
-	for i in leaves:
-		var y := lerpf(0.95, -0.75, (i + 0.5) / leaves)
+	for i in cards:
+		var y := lerpf(0.85, -0.70, (i + 0.5) / cards)
 		var e := i * 2.39996
 		var d := Vector3(cos(e) * sqrt(1.0 - y * y), y, sin(e) * sqrt(1.0 - y * y))
 		var out := dice.randf_range(0.35, 1.0)
-		var from := d * lerpf(0.7, 2.5, out)
-		var on := (d + Vector3(dice.randf_range(-0.7, 0.7), dice.randf_range(-0.9, 0.2), dice.randf_range(-0.7, 0.7))).normalized()
-		var side := on.cross(d + Vector3(0.01, 0.2, 0.03)).normalized()
-		var long := dice.randf_range(1.35, 2.05)
-		var wide := long * dice.randf_range(0.24, 0.31)
-		var own := dice.randf()
+		var at := d * Vector3(2.5, 1.7, 2.5) * out
+		var half := dice.randf_range(1.45, 2.20)
+		var bloom := i % 2 == 1
+		var tile: Vector2 = Vector2(2, 3) if bloom else [Vector2(0, 0), Vector2(1, 0), Vector2(3, 3), Vector2(2, 0)][(i >> 1) % 4]
 		var o := v.size()
-		var up := side.cross(on)
-		for q: Array in [[from, 0.0], [from + on * long * 0.42 + side * wide - up * 0.08, 0.5], [from + on * long * 0.42 - side * wide - up * 0.08, 0.5], [from + on * long - up * 0.22, 1.0]]:
-			v.append(q[0])
-			m.append(((q[0] as Vector3).normalized() * 0.8 + Vector3.UP * 0.45).normalized())
-			k.append(Color(own, q[1], out))
-		t.append_array(PackedInt32Array([o, o + 1, o + 2, o + 1, o + 3, o + 2]))
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			v.append(at)
+			m.append(d)
+			k.append(Color((i + 0.5) / cards, 1.0 if bloom else 0.0, out))
+			uv.append((tile + Vector2(0.5 + 0.485 * c.x, 0.5 - 0.485 * c.y)) * 0.25)
+			uv2.append(c * half * (0.82 if bloom else 1.0))
+		t.append_array(PackedInt32Array([o, o + 1, o + 2, o, o + 2, o + 3]))
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_NORMAL] = m
 	a[Mesh.ARRAY_COLOR] = k
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = uv2
 	a[Mesh.ARRAY_INDEX] = t
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)

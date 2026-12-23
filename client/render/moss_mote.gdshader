@@ -3,6 +3,7 @@ shader_type spatial;
 // green at its edge and golden in the middle. A quad that faces the eye.
 // INSTANCE_CUSTOM: x how bright, y its size (m), z its own phase.
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+#include "res://render/additive.gdshaderinc"
 #include "res://render/look.gdshaderinc"
 
 varying flat vec3 who;
@@ -19,5 +20,5 @@ void fragment() {
 	float r = length(UV - 0.5) * 9.0, night = clamp(mv_sky.x + 0.5 * mv_sky.y, 0.0, 1.0);
 	float blink = 0.72 + 0.28 * sin(mv_wind.w * 3.1 + who.z * 6.283);
 	float core = 1.0 - smoothstep(0.18, 0.62, r), halo = exp(-r * 1.25) * (1.0 - smoothstep(3.2, 4.4, r));
-	ALBEDO = (vec3(1.0, 0.97, 0.62) * core * 1.25 + vec3(0.42, 0.85, 0.20) * halo * mix(0.30, 0.62, night)) * who.x * blink * mix(0.80, 1.0, night);
+	MV_ADD((vec3(1.0, 0.97, 0.62) * core * 1.25 + vec3(0.42, 0.85, 0.20) * halo * mix(0.30, 0.62, night)) * who.x * blink * mix(0.80, 1.0, night))
 }

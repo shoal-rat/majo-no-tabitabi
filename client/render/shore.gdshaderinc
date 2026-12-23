@@ -22,14 +22,14 @@ float mv_calm(vec2 p) {
 
 // The beach from the world's height field, 3 m to each side (e = 3 m in its uv): xy the way out to sea, z the slope, w
 // the ground's height with its small bumps taken out.
-vec4 mv_beach_bed(sampler2D field, vec2 uv, float e) {
-	vec4 h = vec4(textureLod(field, uv - vec2(e, 0.0), 0.0).r, textureLod(field, uv + vec2(e, 0.0), 0.0).r,
-		textureLod(field, uv - vec2(0.0, e), 0.0).r, textureLod(field, uv + vec2(0.0, e), 0.0).r);
+vec4 mv_beach_bed(sampler2D field_, vec2 uv, float e) {
+	vec4 h = vec4(textureLod(field_, uv - vec2(e, 0.0), 0.0).r, textureLod(field_, uv + vec2(e, 0.0), 0.0).r,
+		textureLod(field_, uv - vec2(0.0, e), 0.0).r, textureLod(field_, uv + vec2(0.0, e), 0.0).r);
 	vec2 d = vec2(h.x - h.y, h.z - h.w);
 	float l = length(d);
 	return vec4(d / max(l, 1e-3), clamp(l / 6.0, 0.08, 2.0), dot(h, vec4(0.25)));
 }
-vec3 mv_beach(sampler2D field, vec2 uv, float e) { return mv_beach_bed(field, uv, e).xyz; }
+vec3 mv_beach(sampler2D field_, vec2 uv, float e) { return mv_beach_bed(field_, uv, e).xyz; }
 
 // Foam of a cover, laid as lace: the walls of its bubbles stand first and the holes close as it thickens (tile =
 // systems/water/sea_tiles.png, layer 1). dx, dy = a pixel's step on the ground, foot = metres it covers there: farther off
