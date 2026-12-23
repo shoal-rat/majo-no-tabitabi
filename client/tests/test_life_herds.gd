@@ -227,9 +227,22 @@ func _mean_dist(gr, x: float, z: float) -> float:
 	return s / maxf(1.0, gr.agents.size())
 
 
+## The first place of k with room to run from somebody south of it: 18 m of gentle ground (they go round a steep bank).
+func _open(k: String):
+	for site in H.sites[k]:
+		var room := true
+		for i in 12:
+			for side in [-4.0, 0.0, 4.0]:
+				var ahead: float = W.height_at(site.x + side, site.z - 1.5 * (i + 1))
+				room = room and ahead > 0.8 and absf(ahead - W.height_at(site.x + side, site.z - 1.5 * i)) < 0.7
+		if room:
+			return site
+	return H.sites[k][0]
+
+
 func _bolt_her() -> void:
 	_clean()
-	var site = H.sites.deer[0]
+	var site = _open("deer")
 	var sx: float = site.x
 	var sz: float = site.z
 	_her(sx, sz + 22.0)
