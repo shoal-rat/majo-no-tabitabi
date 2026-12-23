@@ -55,6 +55,7 @@ func run(t_) -> void:
 	await _solid()
 	await _news()
 	await _moves_on()
+	await _awaits_him()
 
 	I.sim_release_all()
 	g.sys("weather").force(null)
@@ -261,13 +262,54 @@ func _moves_on() -> void:
 	sky.clock_offset += 1440.0
 	await _ticks(10)
 	t.eq(D.here.id, from, "a new day, but he does not vanish before her eyes")
-	await _go(D._ground(Vector3(0, 0, D.STAY + 40.0)))
-	t.ok(D.here.id != from, "she turns her back and he is on his way (%s)" % D.here.id)
+	await _go(D._ground(Vector3(0, 0, 200.0)))
+	t.ok(D.here.id == from and D.scene != null, "nor while she can still see the wagon from afar")
+	t.eq(D._name(1), g.t("gameplay.travelNotes.%s.title" % D.stop(C.shop.day() + 1).id), "his tomorrow is the calendar's, not one stop on from here")
+	await _go(D._ground(Vector3(0, 0, D.DROP + 40.0)))
+	t.ok(D.here.id != from, "out of sight, and he is on his way (%s)" % D.here.id)
 	t.eq(D.scene, null, "the old wagon is put away")
 	# no trinket left to sell when she has them all: the road only starts what the city finishes
 	sv.state["upgrades"] = {"hp": 1, "mana": 1, "broom": 1, "charm": 2}
 	C.shop.state().sold.clear()
 	t.eq(D._trinket(C.shop.day()), "", "deeper levels are the city's trade")
+
+
+## He tells her to go ahead and wait. So she does: at dawn she stands where the wagon belongs.
+func _awaits_him() -> void:
+	_day_at(3)
+	await _go(D._ground(Vector3(0, 0, 400.0)))
+	var s: Dictionary = D.stop(4)
+	var at := Vector3(s.x, 0, s.z)
+	await _go(at)
+	g.sys("camera").set_behind(P.yaw)
+	t.ok(D.here.id == D.stop(3).id, "day 3: he is at the west fold, she is a stop ahead")
+	_day_at(4)
+	await _ticks(3)
+	t.ok(D.here.id == s.id and not D.open and D.scene == null, "dawn: he is due here, and nothing falls on her head")
+	await _until(func(): return D.open and D.scene != null, 500)
+	t.ok(D.scene != null, "she stands and waits, and he comes")
+	await _until(func(): return not D._busy, 400)
+	var q: Vector3 = Basis(Vector3.UP, D.yaw).transposed() * (P.pos - D.at)
+	t.ok(q.z > 2.5 and P.control and g.mode == "play", "she has stepped aside, in front of the counter (%.1f, %.1f)" % [q.x, q.z])
+	t.ok(D.travellers.actor("tobias") != null, "with Toby on his legs")
+	# not waiting, only near: he comes when she looks elsewhere
+	_day_at(5)
+	s = D.stop(0)
+	at = Vector3(s.x, 0, s.z)
+	await _go(D._ground(Vector3(0, 0, 400.0)))
+	await _go(at + Vector3(60, 0, 0))
+	g.sys("camera").set_behind(-PI * 0.5)          # looks west, at the place
+	await _ticks(5)
+	_day_at(0)
+	g.sys("camera").set_behind(-PI * 0.5)
+	await _ticks(20)
+	t.ok(D.scene == null and not D.open, "she has the place before her eyes: nothing pops up there")
+	for i in 240:
+		g.sys("camera").set_behind(PI * 0.5)
+		await _ticks(1)
+		if D.scene != null:
+			break
+	t.ok(D.scene != null, "she looks away, and there he is")
 
 
 func _leave() -> void:

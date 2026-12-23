@@ -1,12 +1,12 @@
 {
   "client.arts.hold": "按住",
-  "client.arts.wings.due": "风停在背后不肯走。找个地方落脚看看。",
-  "client.arts.shikigami.due": "包里有什么东西在扑腾。找个地方落脚看看。",
-  "client.arts.sun.due": "云底下有两道光碰了碰头。找个地方落脚看看。",
-  "client.arts.moon.due": "手心凉了一下。找个地方落脚看看。",
-  "client.arts.kinkan.due": "包里的书页自己翻了起来。找个地方落脚看看。",
+  "client.arts.wings.due": "风跟在背后不肯走。先找个地方落脚。",
+  "client.arts.shikigami.due": "包里有什么东西在撞扣子。落了地再打开。",
+  "client.arts.sun.due": "云底下有两道光，正往一处走。得站稳了才看得清。",
+  "client.arts.moon.due": "手心凉了一下，像沾了水。先落地再说。",
+  "client.arts.kinkan.due": "包里的书页自己翻了起来。这种事，最好脚踩着地再看。",
   "client.arts.wings.name": "光翼",
-  "client.arts.wings.desc": "从高处跳下去，在空中按住 {jump}，风就会把你托住。\n不花魔力，只花力气。松手就收。",
+  "client.arts.wings.desc": "从高处跳下去，在空中按住 {jump}，风就会把你托住。\n不花魔力，只花气力。松手就收。",
   "client.arts.wings.learn": [
     {
       "who": "elaina",
@@ -28,7 +28,7 @@
   "client.arts.wings.tip.task": "从高处跳下去，在空中按住 {jump}，去碰那几根光羽",
   "client.arts.wings.mark": "光羽",
   "client.arts.wings.one": "光羽 {n}/{of}",
-  "client.arts.wings.done": "五根光羽，一根都没掉。风在背后推了我一把，大概算是夸奖。",
+  "client.arts.wings.done": "五根光羽，一根也没漏。风在背后推了我一把，还想再来一回。",
   "client.arts.shikigami.desc": "手记折成的两只纸鸟，跟着你飞半分钟。\n应战时它们替你去啄对手，平时替你捡够不着的东西。",
   "client.arts.shikigami.learn": [
     {
@@ -67,8 +67,8 @@
       "text": "（不烫。它从指缝里往外漏，看样子是关不住的。）"
     }
   ],
-  "client.arts.sun.hint": "海岬的灯塔和山里的古堡，都有很多年没人点过火了。两处都亮起来的那天，会发生什么呢。",
-  "client.arts.sun.tip.line": "石盘上刻着字：「太阳不肯来的日子，请你替它站到对面去。」",
+  "client.arts.sun.hint": "海岬的灯塔和山里的古堡，都有很多年没人点过火了。真想看看两处一起亮着的样子。",
+  "client.arts.sun.tip.line": "那座石头日晷上，有一格总也照不到太阳。我手里刚好有一点。",
   "client.arts.sun.tip.task": "站到铜星对面，用光魔法照穿石环，让光落在铜星上",
   "client.arts.sun.mark": "石盘",
   "client.arts.sun.prompt": "看看石盘",
@@ -88,7 +88,7 @@
   ],
   "client.arts.sun.miss": "光斑落在别的刻度上了。",
   "client.arts.sun.done": "光斑正好落在铜星上。石盘底下咔哒一声，弹出一只小抽屉。",
-  "client.arts.moon.desc": "点按 {cast}，把远处的东西提到身前；再按一次掷出去，按 {attack} 轻轻放下。\n蓄满之后放出缓速领域，里面的一切都慢下来。",
+  "client.arts.moon.desc": "点按 {cast}，提起远处的东西；再按一次掷出去，按 {attack} 放下。\n蓄满之后放出缓速领域，里面的一切都慢下来。",
   "client.arts.moon.learn": [
     {
       "who": "elaina",
@@ -124,7 +124,7 @@
   "client.arts.moon.hint": "最圆的月亮不在天上。晴朗的夜里，去西边的芦苇池边站一会儿吧，别出声，也别乱动。",
   "client.arts.moon.shy": "水里的月亮碎了。它好像在等我站住。",
   "client.arts.moon.prompt": "伸手去够水里的月亮",
-  "client.arts.moon.tip.line": "一块圆石头压着井口。我推了推，它纹丝不动，我倒退了两步。",
+  "client.arts.moon.tip.line": "井口压着一块圆石头。当初把它搬上去的人，一定没想过要再搬下来。",
   "client.arts.moon.tip.task": "对准圆石头施放牵引魔法（{cast}），把它从井口提开",
   "client.arts.moon.mark": "压着石头的井",
   "client.arts.moon.lid": "推一推圆石头",
@@ -186,7 +186,7 @@
   "ui.spells.art.kinkan.name": "聚光",
   "ui.spells.art.kinkan.desc": "把攒下的光一口气放出去，在眼前竖起一道光柱。",
   "ui.spells.art.shikigami.name": "纸鸟",
-  "ui.spells.art.shikigami.desc": "手记折成的两只纸鸟。应战时替你啄人，平时替你捡东西。",
+  "ui.spells.art.shikigami.desc": "手记折成的两只纸鸟。应战时替你去啄对手，平时替你捡东西。",
   "ui.spells.art.wings.desc": "从高处跳下去，在空中展开光做的翅膀，借着风慢慢往下滑。",
   "ui.spells.art.thread.name": "牵星线",
   "ui.spells.art.thread.desc": "从魔杖尖牵出一缕金线，牵住木头、木箱这类东西，搬到想放的地方，还能系在一起。",

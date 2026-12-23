@@ -1,9 +1,11 @@
 extends RefCounted
 ## Toby, the travelling pedlar (data/shops.json "pedlar", words client.pedlar.*). One wagon, one horse, six waysides:
-## he stands at stop (day mod 6) of the main road, so whoever listens to him knows where he is tomorrow. The wagon never
-## moves while she is within STAY m. His stock follows the day and the place: something fresh (the horse eats it too), the
-## place's own dish, a cup, one trinket (the first level of an upgrade she does not have yet) and the news of the road,
-## which marks stars and places on her map. Who feeds the horse gets the day's news for nothing.
+## he stands at stop (day mod 6) of the main road, so whoever listens to him knows where he is tomorrow. Nobody sees the
+## wagon go or come out of thin air: it stays while she could see it (DROP), and if she is at the next stop before him, as
+## he tells his customers to be, it comes when she looks away or, if she stands waiting, in a short blackout (_arrive).
+## His stock follows the day and the place: something fresh (the horse eats it too), the place's own dish, a cup, one
+## trinket (the first level of an upgrade she does not have yet) and the news of the road, which marks stars and places on
+## her map. Who feeds the horse gets the day's news for nothing.
 ##
 ##   here -> Dictionary (the stop he stands at) · open -> bool · wares() -> rows of shop.gd · remark() · tell() · treat()
 ##   talk() · feed() · npc(id) / name_of(id) (systems/cast asks for people it does not know) · place(i) (tests)
@@ -11,9 +13,10 @@ extends RefCounted
 
 const Cart := preload("res://systems/collect/pedlar_cart.gd")
 const ID := "tobias"
-const STAY := 170.0           # he does not leave while she is this near
 const BUILD := 230.0          # the wagon is built this far out …
-const DROP := 280.0           # … and let go beyond this
+const DROP := 280.0           # … and let go beyond this; only then can he be on his way
+const WAIT := Vector2(40.0, 3.0)          # who stands this near his next stop (m) for this long (s) is waiting for him
+const FRONT := Vector3(-1.3, 0, 3.3)       # where a customer stands
 const LOOK := 0.5              # s between two looks at what is still for sale
 const HORSE := "res://assets/web/models/creatures/ani_horse.glb"
 const HAT := "folk_hat_straw"
@@ -45,6 +48,10 @@ static var _models: Array = [] # the horse and his hat, null while they are on t
 var _chew := 0.0
 var _ring := 0.0
 var _busy := false
+var _awaited := false          # she was at the stop before him …
+var _stood := 0.0              # … and has stood there for so long
+var _shown := false            # the grass and the map know that he is there
+var _game := 0                 # counts start()
 
 
 ## what systems/cast hands to the dialogue
@@ -86,8 +93,13 @@ func _init(collect) -> void:
 
 var open: bool:
 	get:
-		var Q = G.sys("quests")
-		return not here.is_empty() and Q != null and Q.passed(str(D.after[0]), str(D.after[1]))
+		return not here.is_empty() and not _awaited and _on_road()
+
+
+## He sets out once she has read the book at home.
+func _on_road() -> bool:
+	var Q = G.sys("quests")
+	return Q != null and Q.passed(str(D.after[0]), str(D.after[1]))
 
 
 func _free() -> bool:
@@ -105,6 +117,14 @@ func name_of(id: String):
 
 # ---- the round ----------------------------------------------------------------------------------------------------------
 
+## A game begins or is loaded: he stands where that day has him.
+func start() -> void:
+	_game += 1
+	_i = -1
+	_busy = false
+	_awaited = false
+
+
 func stop(day: int) -> Dictionary:
 	var all: Array = D.get("stops", [])
 	return all[posmod(day, all.size())] if not all.is_empty() else {}
@@ -117,8 +137,10 @@ func _ground(p: Vector3) -> Vector3:
 	return Vector3(q.x, W.height_at(q.x, q.z) if W else at.y, q.z)
 
 
-func place(i: int) -> void:
+func place(i: int, early := false) -> void:
 	_i = i
+	_awaited = early
+	_shown = false
 	here = stop(i)
 	yaw = float(here.yaw)
 	var W = G.sys("world")
@@ -127,6 +149,12 @@ func place(i: int) -> void:
 	_let_go()
 	travellers.place(ID, _ground(STAND), yaw + 0.25)
 	travellers.set_face(ID, yaw + 0.25)
+
+
+## The grass gives way to the wheels and the map shows the wagon, once he is there.
+func _settle() -> void:
+	_shown = true
+	var W = G.sys("world")
 	if W and W.has_method("set_grass_zone"):
 		var c := _ground(Vector3(0.5, 0, 0.35))
 		W.set_grass_zone("pedlar", {"kind": "paved", "x": c.x, "z": c.z, "r": 2.7, "band": [-0.6, 1.5], "inside": 0.3})
@@ -137,20 +165,26 @@ func place(i: int) -> void:
 
 func update(dt: float) -> void:
 	var P = G.sys("player")
-	if P == null or D.is_empty():
+	if P == null or D.is_empty() or not C.shop.settled:
 		return
 	if _coat == null:
 		_fetch()
 	var i := posmod(C.shop.day(), (D.stops as Array).size())
-	var d := Vector2(P.pos.x - at.x, P.pos.z - at.z).length() if _i >= 0 else INF
-	if i != _i and (_i < 0 or d > STAY or not open):
-		place(i)
-		d = Vector2(P.pos.x - at.x, P.pos.z - at.z).length()
+	var d := Vector2(P.pos.x - at.x, P.pos.z - at.z).length()
+	if i != _i and (not open or (scene == null and d > BUILD)):
+		var to := stop(i)
+		d = Vector2(P.pos.x - float(to.x), P.pos.z - float(to.z)).length()
+		place(i, _i >= 0 and d < BUILD)
+	if not _on_road():
+		_awaited = d < BUILD
+	elif _awaited:
+		_arrive(dt, d, P)
+	travellers.update(dt)
 	if not open:
 		_let_go()
-		travellers.update(dt)
 		return
-	travellers.update(dt)
+	if not _shown:
+		_settle()
 	if scene == null and d < BUILD:
 		_build()
 	elif scene != null and d > DROP:
@@ -177,6 +211,61 @@ func update(dt: float) -> void:
 		var wind: float = float(w.state.wind) if w else 0.4
 		_ring = randf_range(2.6, 7.0) / clampf(0.5 + wind, 0.5, 1.6)
 		C._sfx("wind_chime", {"pos": _ground(Vector3(0, 0, 1.5)) + Vector3(0, 1.9, 0), "vol": 0.22 + 0.25 * wind})
+
+
+## He is due where she already is. Behind her back he simply comes; before her eyes he waits until she stands still for
+## him, and the screen goes dark for as long as it takes to draw up and hang out the bells.
+func _arrive(dt: float, d: float, P) -> void:
+	var cam: Camera3D = C.get_viewport().get_camera_3d()
+	if d > BUILD or (d > 9.0 and not (cam and cam.is_position_in_frustum(at + Vector3(0, 1.2, 0)))):
+		_awaited = false
+		return
+	var S = G.sys("story")
+	var cb = G.sys("combat")
+	if _busy:
+		return
+	if d > WAIT.x or G.mode != "play" or P.dead or not P.control or not P.grounded or P.on_broom or P.speed > 0.3 \
+			or (cb and cb.in_combat) or (S and S.busy):
+		_stood = 0.0
+		return
+	_stood += dt
+	if _stood < WAIT.y:
+		return
+	_stood = 0.0
+	_busy = true
+	var game := _game
+	var ui = G.sys("ui")
+	P.set_control(false)
+	if ui:
+		ui.fade(1.0, 0.5, Color.BLACK)
+	C._sfx("wind_chime", {"pos": at + Vector3(0, 1.9, 0), "vol": 0.6})
+	await C.get_tree().create_timer(0.55, false).timeout
+	if _still(game):
+		_awaited = false
+		var q := Basis(Vector3.UP, yaw).transposed() * (P.pos - at) as Vector3
+		if q.x > -3.6 and q.x < 5.4 and q.z > -2.0 and q.z < 3.2:      # she stood where the wheels are now
+			P.teleport(_ground(FRONT))
+			P.yaw = yaw + PI
+			var eye = G.sys("camera")
+			if eye:
+				eye.set_behind(P.yaw)
+		for n in 40:
+			await C.get_tree().create_timer(0.05, false).timeout
+			if not _still(game) or (_task < 0 and _horse != null and travellers.actor(ID) != null):
+				break
+	if not _still(game):
+		return
+	_busy = false
+	if G.mode == "play":
+		P.set_control(true)
+	if ui:
+		ui.fade(0.0, 0.9, Color.BLACK)
+		ui.toast(G.t("client.pedlar.came"), {"icon": "cart", "dur": 3.6})
+
+
+## Nobody has loaded a game or gone back to the title since.
+func _still(game: int) -> bool:
+	return game == _game and is_instance_valid(C) and C.is_inside_tree()
 
 
 # ---- the wagon ----------------------------------------------------------------------------------------------------------
@@ -348,7 +437,7 @@ static func _fetch() -> void:
 
 
 ## One surface for the coat and one for the eyes, the colours in the vertices: the file has eight, and a surface is drawn
-## some six times a frame (itself, its depth, its ink, the shadows).
+## some six times a frame (itself, its depth, its ink, the shadows). The facets it is cut in run into one another.
 static func _groom(src: Mesh) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	for eyes in [false, true]:
@@ -377,7 +466,7 @@ static func _groom(src: Mesh) -> ArrayMesh:
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = pos
-		arr[Mesh.ARRAY_NORMAL] = nrm
+		arr[Mesh.ARRAY_NORMAL] = _soften(pos, nrm)
 		arr[Mesh.ARRAY_COLOR] = col
 		arr[Mesh.ARRAY_BONES] = bones
 		arr[Mesh.ARRAY_WEIGHTS] = weights
@@ -387,6 +476,24 @@ static func _groom(src: Mesh) -> ArrayMesh:
 		skin.resource_name = "Eye" if eyes else "Coat"
 		skin.vertex_color_use_as_albedo = true
 		out.surface_set_material(out.get_surface_count() - 1, skin)
+	return out
+
+
+## Each corner takes the mean of the facets that meet there, but for those across a sharp edge (ears, hooves).
+static func _soften(pos: PackedVector3Array, nrm: PackedVector3Array) -> PackedVector3Array:
+	var meet := {}
+	for i in pos.size():
+		if not meet.has(pos[i]):
+			meet[pos[i]] = []
+		meet[pos[i]].append(i)
+	var out := nrm.duplicate()
+	for ids: Array in meet.values():
+		for i: int in ids:
+			var n := Vector3.ZERO
+			for j: int in ids:
+				if nrm[i].dot(nrm[j]) > 0.2:
+					n += nrm[j]
+			out[i] = n.normalized()
 	return out
 
 
@@ -521,7 +628,7 @@ func remark() -> String:
 
 
 func _name(ahead: int) -> String:
-	return G.t("gameplay.travelNotes.%s.title" % str(stop(_i + ahead).get("id", "mill")))
+	return G.t("gameplay.travelNotes.%s.title" % str(stop(C.shop.day() + ahead).get("id", "mill")))
 
 
 func _markers(out: Array) -> void:

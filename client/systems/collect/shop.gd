@@ -177,7 +177,8 @@ func view(id: String, r: Dictionary) -> Dictionary:
 			v["out_text"] = G.t("client.shop.betterInCity")
 		return v
 	if r.has("news"):
-		v.merge({"name": G.t("client.shop.news.name"), "desc": G.t("client.shop.news.desc"), "icon": "news", "tells": true})
+		v.merge({"name": G.t("client.shop.news.name"), "desc": G.t("client.shop.news.desc"), "icon": "news", "tells": true,
+			"out_text": G.t("client.shop.news.told")})
 		if C.pedlar and C.pedlar.treat():
 			v.price = 0
 			v["next"] = G.t("client.shop.news.free")

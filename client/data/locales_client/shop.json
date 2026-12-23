@@ -18,16 +18,18 @@
   "ui.item.moontear.desc": "凉凉的，会发光，像谁忍了很久才掉下来的一滴泪。",
   "ui.item.stardust.desc": "旅途中攒下的星屑，走到哪儿都当零钱花。",
   "gameplay.toast.full": "现在还不饿。",
+  "gameplay.upgrade.hp.desc": "缀着小宝石的护身符，贴身带着。最大生命 +20。",
+  "gameplay.wilds.toast.upgrade.hp": "迷星的光暖洋洋的，身体也结实了些（生命 {lv} 级）",
   "gameplay.toast.noFood": "行囊翻到底，只剩面包渣了。",
-  "gameplay.tips.shop.task": "拿到魔法使之国的旅馆柜台去花：体力、魔力、扫帚、魔力弹",
+  "gameplay.tips.shop.task": "去旅馆的柜台，或者大路上那辆篷车，换点吃的、护符、水晶和扫帚穗",
   "gameplay.tips.heal.line": "受伤了。行囊里还有吃的。",
-  "gameplay.tips.heal.task": "按 {heal} 吃点东西，回复体力",
+  "gameplay.tips.heal.task": "按 {heal} 吃点东西，回复生命",
   "ui.controls.heal": "吃点东西（先挑刚好够的那份）",
   "ui.hint.heal": "吃点东西",
   "ui.settings.key.heal": "吃点东西",
   "ui.touch.btn.heal": "点心",
   "ui.touch.key.heal": "「点心」",
-  "ui.touch.guide.heal": "点心：吃一份，恢复体力或魔力。按钮上画的就是下一份。",
+  "ui.touch.guide.heal": "点心：吃一份，恢复生命或魔力。按钮上画的就是下一份。",
   "client.shop.nextBite": "{key} 下一份就是它",
   "ui.ending.stats.way": "行程 {n} 公里",
   "ui.ending.stats.falls": "倒下过 {n} 回",
@@ -36,13 +38,15 @@
   "client.shop.free": "不收钱",
   "client.shop.short": "还差 {n} 颗星屑。",
   "client.shop.betterInCity": "再好的，去城里找",
-  "client.shop.next.hp": "最大体力　{from} → {to}",
+  "client.shop.next.hp": "最大生命　{from} → {to}",
   "client.shop.next.mana": "最大魔力　{from} → {to}",
   "client.shop.next.broom": "扫帚提速　{from}% → {to}%",
   "client.shop.next.charm": "魔力弹增强　{from}% → {to}%",
   "client.shop.news.name": "路上的消息",
   "client.shop.news.desc": "他一天换一个地方，看见的比谁都多。付了钱，他就在你的地图上画几个圈。",
   "client.shop.news.free": "税官吃过你的东西，这回不收钱",
+  "client.shop.news.today": "一天只讲一段",
+  "client.shop.news.told": "今天的讲完了",
   "client.shop.city.hello": [
     {
       "who": "innkeeper",
@@ -54,7 +58,7 @@
     },
     {
       "who": "innkeeper",
-      "text": "看不要钱，摸了就要。上面那排是给魔法使的，贵，可是好用。"
+      "text": "看不要钱，摸了就要。底下那几样是给魔法使的，贵，可是好用。"
     },
     {
       "who": "elaina",
@@ -82,6 +86,7 @@
   ],
   "client.pedlar.feed": "请它吃{item}",
   "client.pedlar.fed": "税官又抽走了一份。",
+  "client.pedlar.came": "铃铛先到，篷车后到。",
   "client.pedlar.marked": "地图上多了 {n} 个圈",
   "client.pedlar.markedPlace": "地图上多了一个地方",
   "client.pedlar.first": [
@@ -329,5 +334,5 @@
   "client.pedlar.say.tomorrow": "「明天在{next}，后天在{after}。」",
   "client.pedlar.say.rain": "「下雨天，茶便宜。」",
   "client.pedlar.say.fed": "「税官今天心情不错，托你的福。」",
-  "client.pedlar.say.poor": "「不买也行，陪税官站一会儿。」"
+  "client.pedlar.say.poor": "「先攒着吧。六天后我还从这儿过。」"
 }

@@ -106,6 +106,8 @@ static func _own_text(it: Dictionary) -> String:
 	var mx = it.get("max")
 	if it.get("level", false):
 		return G.t("gameplay.shop.level", {"lv": _owned(it), "max": int(mx)})
+	if it.has("tells"):
+		return G.t("client.shop.news.told" if it.get("out", false) else "client.shop.news.today")
 	var parts := PackedStringArray()
 	if _owned(it) > 0:
 		parts.append(G.t("ui.shop.ownedMax", {"n": _owned(it), "max": int(mx)}) if mx is int or mx is float

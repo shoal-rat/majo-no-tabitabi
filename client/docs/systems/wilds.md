@@ -69,7 +69,9 @@ times a second). Whole and rested, she keeps it and says so. The satchel page ha
 Stardust buys food and the next level of health, magic, broom and charm. Two people sell. Both use the same rows
 (`data/shops.json`: `item` | `up` | `news`, `price`, `n` portions a day, `dish` = one of a list by day) and the same
 screen ([ui](ui.md)), which reads them live: a price moves the moment a level is bought. Upgrades cost what
-`items.json` says, food has one price list. Shelves are filled again at dawn.
+`items.json` says, food has one price list. Shelves are filled again at dawn. The day is counted from the sky's clock; for
+the one frame after a load in which the sky still shows the game before it, and when the story sets the sun back past
+this morning's dawn, the shelves stay as they are.
 
 **The counter** stands at the story's anchor `shop` in the City of Magic and opens once the broom is mended
 (`majo_repaired`). Dango in any number, one dish of five by the day, sun tea, and the four upgrades up to level 5. The
@@ -77,7 +79,10 @@ landlady greets a first customer; after that the list opens at once. Her word un
 
 **The pedlar** is on the road once the errand at home is done. Toby has a wagon, a horse called 税官 and six waysides:
 the mill, the eastern fold, the woodcutters' cart, the western fold, the pass and the orchard, one a day in this order, so
-whoever listens to him knows where he is tomorrow. He never leaves while she is within 170 m. He sells
+whoever listens to him knows where he is tomorrow. Nobody sees him go or come out of thin air. He stays while the wagon is
+in view (280 m), into the next day if need be. If she is at his next stop before him, as he tells his customers to be, he
+comes when she looks away; if she stands and waits within 40 m for three seconds, the screen goes dark for a moment while he draws up, and
+she is set down before the counter. He sells
 
 - something fresh (six), the dish of the place (three), a cup (two, a quarter cheaper in the rain),
 - one trinket: the first level of an upgrade she does not have yet, one a day; the higher levels stay in the city,
@@ -92,7 +97,8 @@ surface), and what lies on the counter is what he still has. A worker cuts it, a
 thread only hands it over. The horse's eight materials are painted into the vertices of two surfaces (coat, eyes). The
 bowed canvas comes from the Central European *Planwagen*, the fold-down counter from French fairground vans, the glass
 bells along the eaves from the furin sellers of Japan, the horse's straw hat with holes for the ears from the carriage
-horses of Provence and Sicily. Built within 230 m, dropped beyond 280 m, with a lamp at night and in the rain. While he
+horses of Provence and Sicily. The horse's facets run into one another (`_soften`), but for the sharp edges of ears and
+hooves. Built within 230 m, dropped beyond 280 m, with a lamp at night and in the rain. While he
 stands there the grass under it stays short (`world.set_grass_zone`); on the plot itself (`plot` in shops.json, in the
 wagon's frame) no flowers are planted at all (`world/understory.gd`). `cast.hosts` lets the dialogue find him, as it finds
 the errands' travellers.
@@ -204,7 +210,8 @@ events:  wilds:star {id, n, of} · wilds:found {id, region} · wilds:solved {id,
   foe drops, hearts, every food), eating, level caps, the full economy (2189 + rings 300), a save round trip.
 - `tests/test_eating.gd`, `tests/test_shop.gd`, `tests/test_pedlar.gd`: which food the key takes and when it refuses; the
   counter opened with {interact}, levels bought through the screen, prices that move, sold-out rows, another system's ware,
-  the save; the pedlar's round over the days, his talk by weather and hour, the horse, the news on the map.
+  the save, shelves under a sky that is not this game's; the pedlar's round over the days, how he leaves and how he comes
+  to a witch who waits, his talk by weather and hour, the horse, the news on the map.
 - `tests/test_wilds_puzzles.gd`: all 17 puzzles solved with real casts (`spells.cast`), every chest opened through
   the interact key, the stardust and the 12 food kinds paid, a save / load that keeps them open; the side checks of
   the web acceptance run (a dry circle takes no lightning, the drifting chest slips, the sky lantern rises, the

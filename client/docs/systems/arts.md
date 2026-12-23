@@ -34,7 +34,8 @@ open on her back, two pages of the notebook fold themselves into birds, a spark 
 out of the water, three pages meet. The learn card follows and `arts:learned {id, at}` is sent.
 
 A save that already meets a condition gets the art in `start()`, without a scene. So does a game that was closed while an
-art was still due. What is due is looked up again before it begins: another save's debt is not paid here.
+art was still due. What is due is looked up again before it begins, and a scene that a load cuts short gives nothing to
+the save that was loaded: another save's debt is not paid here. After one scene the next waits until she stands still again.
 
 `state.arts = {<art>: {at, tried}, spots: {<spot>: true}, caught}`, every field optional. `at` remembers which bell, page or
 moon it came from and places the try-out.
