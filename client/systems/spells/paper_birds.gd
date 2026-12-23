@@ -47,7 +47,7 @@ func summon(c: Dictionary) -> Dictionary:
 		n.position = S.hand_pos() + Vector3(0, 0.25 + 0.2 * i, 0)
 		parent.add_child(n)
 		var fx = G.sys("fx")
-		var tr = fx.trail({"color": Color("ffdf92"), "width": 0.034, "life": 0.36, "intensity": 1.3, "pos": n.position}) if fx and fx.has_method("trail") else null
+		var tr = fx.trail({"color": Color("ffdf92"), "width": 0.024, "life": 0.36, "intensity": 1.3, "pos": n.position}) if fx and fx.has_method("trail") else null
 		list.append({"node": n, "i": i, "state": "orbit", "t": 0.0, "age": -0.12 * i, "cd": 0.6 + i * 0.6, "target": null, "keeper": null,
 			"from": Vector3.ZERO, "to": Vector3.ZERO, "span": 0.32, "vel": Vector3(0.6 - 1.2 * i, 3.4, 0.0), "yaw": P.yaw if P else 0.0, "bank": 0.0,
 			"ph": i * 2.0, "amp": 0.6, "fold": 0.0, "sits": false, "trail": tr})
@@ -202,7 +202,11 @@ func _fly(k: Dictionary, P, fight: bool, dt: float) -> void:
 	g.position = pos
 	_pose(k, P, dt)
 	if k.trail != null and k.trail.has_method("push"):
-		k.trail.push(pos)
+		var eye: Camera3D = G.camera
+		if is_instance_valid(eye) and eye.global_position.distance_squared_to(pos) < 3.2:
+			k.trail.last = pos             # close to the lens the line would be a bar across the picture
+		else:
+			k.trail.push(pos)
 
 
 ## Point on the way from k.from to `to`: quick off, soft in, over a small hill.
