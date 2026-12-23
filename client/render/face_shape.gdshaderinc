@@ -73,7 +73,7 @@ vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw
 	float under = clamp((1.336 - y) / 0.036, 0.0, 1.0);
 	g.x = -x * f_grow.y * (0.40 * under + 0.035 * exp(-pow((y - 1.372) / 0.022, 2.0)));
 	// the bridge of the nose lies deeper than the forehead it moves up to: bring it forward between the brows
-	z += f_grow.x * 0.24 * smoothstep(1.384, 1.402, y) * (1.0 - smoothstep(1.418, 1.450, y)) * (1.0 - smoothstep(0.010, 0.032, x));
+	z += f_grow.x * 0.31 * smoothstep(1.384, 1.402, y) * (1.0 - smoothstep(1.418, 1.450, y)) * (1.0 - smoothstep(0.010, 0.032, x));
 	g *= smoothstep(0.0, 0.032, p.z - mix(0.024, -0.020, smoothstep(0.034, 0.055, x)));
 	return p + front * vec3(p.x < 0.0 ? -o.x : o.x, o.y, z) + vec3(p.x < 0.0 ? -g.x : g.x, g.y, 0.0);
 }
