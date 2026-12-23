@@ -1286,8 +1286,10 @@ func _process(dt: float) -> void:
 	if _pin_until > 0 and Time.get_ticks_msec() > _pin_until:
 		_pin_until = 0   # the settle pin is over: scan without it
 		moved = true
-	if p.distance_squared_to(_scan_at) > 64.0 or moved or _scan_frames > 90:
-		_scan(p)
+	if _scan_part == SCANS and (p.distance_squared_to(_scan_at) > 64.0 or moved or _scan_frames > 90):
+		_scan_begin(p)
+	if _scan_part < SCANS:   # one part a frame
+		_scan_next()
 		_cost_mark("scan", t0)
 	_pump()
 	botany.prepare()
@@ -1416,10 +1418,33 @@ func _use_flooded(key: String) -> bool:
 	return _fl_range.has_point(Vector2i(int(ij[0]), int(ij[1])))
 
 
-func _scan(p: Vector3) -> void:
+const SCANS := 4               # parts of a look round: terrain, houses, plants, bodies
+var _scan_part := SCANS
+
+func _scan_begin(p: Vector3) -> void:
 	_scan_at = p
 	_scan_frames = 0
 	_her = _player_feet()
+	_scan_part = 0
+
+
+## All of it at once.
+func _scan(p: Vector3) -> void:
+	_scan_begin(p)
+	while _scan_part < SCANS:
+		_scan_next()
+
+
+func _scan_next() -> void:
+	match _scan_part:
+		0: _scan_tiles(_scan_at)
+		1: _scan_houses(_scan_at)
+		2: _scan_plants(_scan_at)
+		3: _scan_bodies(_scan_at)
+	_scan_part += 1
+
+
+func _scan_tiles(p: Vector3) -> void:
 	var lod_d: Array = R["lod"]
 	var r_col := float(R["collider"])
 	# terrain tiles: LOD by distance from the camera, heightfield collision near the camera, her and a settle pin
@@ -1448,7 +1473,10 @@ func _scan(p: Vector3) -> void:
 			elif dc > r_col * 1.25 and t.body.is_valid():
 				_free_body(t.body)
 				t.body = RID()
-	# static chunks
+	_queue_tbody.sort_custom(func(a, b): return _col_dist(a.x, a.y) > _col_dist(b.x, b.y))
+
+
+func _scan_houses(p: Vector3) -> void:
 	var r_static := float(R["static"])
 	for key in _chunks:
 		var wet: bool = flooded and _fl_chunks.has(key)
@@ -1461,17 +1489,6 @@ func _scan(p: Vector3) -> void:
 	for key in _fl_chunks: # a flooded-only chunk (nothing there when dry)
 		if not _chunks.has(key) and _use_flooded(key) and not _static.has(key) and _box_dist(p, _fl_chunks[key].aabb) < r_static:
 			_request("static", key, DIR + "flooded/" + str(_fl_chunks[key].file))
-	# instances (load out to the tree range; each block hides itself by its own visibility range)
-	var r_inst := maxf(float(R["tree"]), float(R["inst"]))
-	for key in _inst:
-		var row: Dictionary = _inst[key]
-		var d := _rect_dist(p, int(row.i), int(row.j))
-		skyline.consider(key, d)
-		if d < r_inst and not _instances.has(key) and not _queue_inst.has(key) and not plots.busy(plots.NEAR, key):
-			_queue_inst.append(key)
-		elif d > r_inst * 1.15 and _instances.has(key):
-			_drop_instances(key)
-	# parts
 	var r_parts := float(R["parts"])
 	for key in _parts:
 		var ij: PackedStringArray = key.split("_")
@@ -1482,7 +1499,25 @@ func _scan(p: Vector3) -> void:
 			_cost_mark("parts", tp)
 		elif d > r_parts * 1.15 and _part_nodes.has(key):
 			_drop_parts(key)
-	# colliders
+
+
+func _scan_plants(p: Vector3) -> void:
+	# instances (load out to the tree range; each block hides itself by its own visibility range)
+	var r_inst := maxf(float(R["tree"]), float(R["inst"]))
+	for key in _inst:
+		var row: Dictionary = _inst[key]
+		var d := _rect_dist(p, int(row.i), int(row.j))
+		skyline.consider(key, d)
+		if d < r_inst and not _instances.has(key) and not _queue_inst.has(key) and not plots.busy(plots.NEAR, key):
+			_queue_inst.append(key)
+		elif d > r_inst * 1.15 and _instances.has(key):
+			_drop_instances(key)
+	# nearest first (popped from the back)
+	_queue_inst.sort_custom(func(a, b): return _key_dist(p, a) > _key_dist(p, b))
+
+
+func _scan_bodies(_p: Vector3) -> void:
+	var r_col := float(R["collider"])
 	for key in _cols:
 		var row: Dictionary = _cols[key]
 		var d := _col_dist(int(row.i), int(row.j))
@@ -1490,10 +1525,8 @@ func _scan(p: Vector3) -> void:
 			_queue_col.append(key)
 		elif d > r_col * 1.25 and _bodies.has(key):
 			_drop_body(key)
-	# nearest first (popped from the back): the ground under her before the ground around her
-	_queue_inst.sort_custom(func(a, b): return _key_dist(p, a) > _key_dist(p, b))
+	# nearest first: the ground under her before the ground around her
 	_queue_col.sort_custom(func(a, b): return _col_key_dist(a) > _col_key_dist(b))
-	_queue_tbody.sort_custom(func(a, b): return _col_dist(a.x, a.y) > _col_dist(b.x, b.y))
 
 
 func _key_dist(p: Vector3, key: String) -> float:
@@ -1728,6 +1761,8 @@ func _tile_body(ti: int, tj: int) -> RID:
 	var w := TILE_Q + 1
 	var i0 := ti * TILE_Q
 	var j0 := tj * TILE_Q
+	var lo := INF
+	var hi := -INF
 	var hs := PackedFloat32Array()
 	if i0 + w <= _n and j0 + w <= _n and _dg.is_empty() and not (flooded and Rect2i(_pi0, _pj0, _pnx, _pnz).intersects(Rect2i(i0, j0, w, w))):
 		for b in w:   # nothing dug, no lake: the rows as they lie in the grid
@@ -1737,8 +1772,11 @@ func _tile_body(ti: int, tj: int) -> RID:
 		for b in w:
 			for a in w:
 				hs[b * w + a] = _hs(i0 + a, j0 + b)
+	for h in hs:
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
 	var shape := PhysicsServer3D.heightmap_shape_create()
-	PhysicsServer3D.shape_set_data(shape, {"width": w, "depth": w, "heights": hs, "min_height": LOW, "max_height": HIGH})
+	PhysicsServer3D.shape_set_data(shape, {"width": w, "depth": w, "heights": hs, "min_height": lo, "max_height": hi})
 	var body := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 	PhysicsServer3D.body_set_space(body, _space)
