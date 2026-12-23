@@ -96,5 +96,5 @@ func _roof(r, b) -> void:
 		await Lesson._gust(r,at,aim,0.25)
 		await r.f(10)
 	await r.read(func(): return r.step() != STEP)
-	r.eq(r.step(),"c_e1_chase","continue with the pursuit after all three runs")
+	r.eq(r.step(),"c_e1_winterThaw","after all three runs, the ice in front of the door")
 	r.eq(int(b.lget("ep1_eave")),1,"the ending remembers the icicle before the reload")

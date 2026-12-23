@@ -21,6 +21,7 @@ const BOARD := "res://systems/story/kit/board.gd"
 const COMPANIONS := "res://systems/story/kit/companions.gd"
 
 const CAST_WINDOW := 1.5      # s: a cast of hers that has not hit by then is a miss
+const COMBO_WINDOW := 7.0     # s after a cast of one element: the other did not meet it (combo)
 const PROP_WINDOW := 2.5      # s: the same for a precision prop (it rattles over about a second)
 const LINE_GAP := 6.0         # s between two miss lines
 const LISTEN_HOLD := 3.0      # s: an interrupted line starts again after this
@@ -96,6 +97,7 @@ func _wire() -> void:
 				board.give(str(arg)))
 	G.on("spell:cast", _on_spell)
 	G.on("element:applied", _on_applied)
+	G.on("element:combo", _on_combo)
 	G.on("craft:grab", _on_grab)
 	G.on("craft:release", _on_release)
 	G.on("craft:rewind", _on_rewind)
@@ -158,6 +160,10 @@ func tick(dt: float) -> void:
 			if _cast_t >= 0.0 and clock - _cast_t > (PROP_WINDOW if _precise_step() else CAST_WINDOW):
 				_cast_t = -1.0
 				_miss("soft" if _precise_step() and last_gust_verdict() == "soft" else _cast_reason)
+		"combo":
+			if _cast_t >= 0.0 and clock - _cast_t > COMBO_WINDOW:
+				_cast_t = -1.0
+				_miss("missed")
 		"follow_trail":
 			_trail_tick()
 		"lead":
@@ -565,6 +571,9 @@ func _on_spell(p) -> void:
 	if _kind == "listen":
 		_listen_interrupt("cast", p.get("pos"))
 		return
+	if _kind == "combo":
+		_combo_cast(p)
+		return
 	if _kind != "cast_at" or _v.get("ok") or p.get("failed",false):
 		return
 	var tgt := _target_pos(_st)
@@ -653,6 +662,28 @@ func _hit(shot: Dictionary = {}) -> void:
 		Q.refresh()
 	if int(v.hits) >= int(_st.get("times", 1)):
 		_succeed(_st, v, shot)
+
+
+# ---- combo ----------------------------------------------------------------------------------------------------------
+
+## One of the step's two elements, sent toward its spot: the other has COMBO_WINDOW s to meet it there. After five misses
+## it is enough that she sends one of them.
+func _combo_cast(p: Dictionary) -> void:
+	if _v.get("ok") or p.get("failed", false) or not _right_element(str(p.get("spell", ""))) or not (p.get("pos") is Vector3):
+		return
+	if (p.pos as Vector3).distance_to(_target_pos(_st)) > float(_st.get("range", 40.0)):
+		return
+	_cast_t = clock
+	if _v.get("wide"):
+		_hit()
+
+
+## Two elements have met: is it one of `ids` (the element notes' names), hers, and within `r` m of the spot?
+func _on_combo(p) -> void:
+	if _kind != "combo" or _v == null or _v.get("ok") or not (p is Dictionary) or not (p.get("pos") is Vector3) or str(p.get("team", "")) == "enemy":
+		return
+	if (_st.get("ids", []) as Array).has(str(p.get("id", ""))) and _flat(p.pos, _target_pos(_st)) <= float(_st.get("r", 8.0)):
+		_hit()
 
 
 # ---- carry_to / tie / rewind (the star thread, knots, 溯光) -------------------------------------------------------------

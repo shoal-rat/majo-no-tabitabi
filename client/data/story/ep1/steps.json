@@ -300,6 +300,15 @@
      }
     },
     {
+     "id": "c_e1_springMud",
+     "kind": "combo",
+     "anchor": "c_e1_springBed",
+     "element": ["water", "earth"],
+     "ids": ["mud", "mire", "tidal"],
+     "r": 8,
+     "range": 30
+    },
+    {
      "id": "c_e1_summer",
      "aim_pin": true,
      "kind": "talk",
@@ -316,6 +325,15 @@
      }
     },
     {
+     "id": "c_e1_summerIce",
+     "kind": "combo",
+     "anchor": "c_e1_summerShade",
+     "element": ["water", "ice"],
+     "ids": ["icesheet", "freeze", "hailstorm"],
+     "r": 8,
+     "range": 30
+    },
+    {
      "id": "c_e1_autumn",
      "aim_pin": true,
      "kind": "talk",
@@ -330,6 +348,15 @@
       "season": "autumn",
       "text": "story.ep1.season.autumn"
      }
+    },
+    {
+     "id": "c_e1_autumnSteam",
+     "kind": "combo",
+     "anchor": "c_e1_autumnWash",
+     "element": ["water", "fire"],
+     "ids": ["steamcloud", "steam", "warmfog"],
+     "r": 8,
+     "range": 30
     },
     {
      "id": "c_e1_winter",
@@ -433,6 +460,15 @@
      "scene": "ep1_06",
      "hour": "afternoon",
      "season": "winter"
+    },
+    {
+     "id": "c_e1_winterThaw",
+     "kind": "combo",
+     "anchor": "c_e1_winterPath",
+     "element": ["ice", "fire"],
+     "ids": ["thawground", "melt", "steamblast"],
+     "r": 8,
+     "range": 30
     },
     {
      "id": "c_e1_chase",

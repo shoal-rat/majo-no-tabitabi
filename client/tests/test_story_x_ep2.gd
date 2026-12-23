@@ -507,6 +507,11 @@ static func _route_step(R, id: String) -> void:
 			await KitRoute.step(R, id)   # the kit's race (K4 leaders); the route keeps behind the leader, so it loses
 		"c_e2_streetTile":
 			await _tile(R, id)
+		"c_e2_innHatch":
+			await _begin(R, id)
+			await R.f(60)      # three trays go by, then the glass wants a breath of wind
+			await KitRoute._cast(R, "wind", S.anchor(id.replace("innHatch", "grandHatch")) + Vector3(0, 0.3, 0))
+			await _drive(R, id)
 		"c_e2_deskBell":
 			await _web(R)._inn_in()
 			await _begin(R, id)

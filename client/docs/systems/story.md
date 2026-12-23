@@ -338,8 +338,8 @@ weather cues and journal notes, as data, with the text in `data/locales_client.j
 A step: `{id, kind, anchor?, npc?, prompt?, dlg?, scene?, r?, broom?, points?, flag?, hour?, travel?, grant?}`.
 Kinds: `talk` (interact by `npc` at `anchor` → dialogue `story.dlg.client.<dlg | id>` or `scene`), `object` (interact
 at `anchor`, prompt `story.prompt.<prompt>`), `reach` (within `r` m, default 12, and with `dy` no more than that far above or below: an arrival on foot; `broom: true` = on the broom), `visit`
-(within `r` m of each of `points`, counted), `flag` (a save flag set elsewhere); the story kit adds nine more
-(`cast_at`, `carry_to`, `tie`, `rewind`, `choose`, `lead`, `follow_trail`, `listen`, `deduce`: "Story kit" below).
+(within `r` m of each of `points`, counted), `flag` (a save flag set elsewhere); the story kit adds ten more
+(`cast_at`, `combo`, `carry_to`, `tie`, `rewind`, `choose`, `lead`, `follow_trail`, `listen`, `deduce`: "Story kit" below).
 `scene`: `res://…gd` or a name under `res://systems/story/client/`, a script with `static func play(S, step, ok) -> void`. `requires`: `param:<name>`
 (`--<name>` on the command line, or `layer.force[name] = true` in tests) or `flag:<name>`. Client step ids start with
 `c_` (never a web id); the objective is `story.quests.<quest>.steps.<id>`.
@@ -391,7 +391,7 @@ The return bell on East Post Hill is part of the second chapter's journey from t
 
 ## Story kit — `S.layer.kit` (`systems/story/kit/`, EXPANSION §3 K1–K4, K6, K7)
 
-The shared pieces the expansion's scenes are written with, so a scene is data and words: nine more step kinds (K1),
+The shared pieces the expansion's scenes are written with, so a scene is data and words: ten more step kinds (K1),
 the precision prop (K2), the thinking board (K3), the broom companion (K4), the choice ledger (K6) and story time (K7).
 K5 (the flower sea's states) is episode three's own. Nothing in the kit names a chapter's ids or text; chapters add
 content only in their own folders (`data/story/<epN>/`, `data/locales_client/story_<epN>.json`). This contract is
@@ -432,6 +432,7 @@ stays where it was left while it is still `during`.
 | kind | fields (defaults) | done when | a miss | widened |
 |---|---|---|---|---|
 | `cast_at` | `anchor` \| `prop`, `element` (any) \| [..], `r` 1.5 m, `times` 1, `range` 40 m, `want` "hit" (a precision prop: "rattled") | `times` hits: her cast of a listed element passes within `r` of the target (the line from her hand) or lands within `r` (`element:applied`, its radius added); with a precision prop, its `want` event | a cast of hers within `range` that has not hit 1.5 s later; the prop's other event (`toppled` when `rattled` is wanted) | `r` × widen; the prop's tolerance (K2) |
+| `combo` | `anchor`, `element: [a, b]`, `ids: [combo]` (names of `systems/elements/consts.gd`), `r` 8 m, `range` 40 m | her two elements meet within `r` of the anchor as one of `ids` (`element:combo`) | 7 s after one of them nothing has met it | one of the two, sent toward the spot, is enough |
 | `carry_to` | `prop` (a part), `anchor`, `r` 2 m | the prop (or its tied assembly) rests, let go, within `r` (horizontal, \|dy\| ≤ 2.5 m) | a let-go of it outside `r` | `r` × widen |
 | `tie` | `props: [a, b]` (parts) | a and b are one assembly (`craft.assembly_of`) | a let-go holding a or b that ties nothing between them | a let-go with a within 1.5 m × widen of b ties them |
 | `rewind` | `prop` \| `anchor`, `r` 3 m; `offer` (true \| a kind), `npc`, `offer_r` 0.8 m, `offer_h` 1.7 m | 「溯光」 restores something within `r` (`craft:restored`); with `offer` or no prop: its own target (craft `rewind.offer`, at the npc or the anchor, withdrawn when the step ends), only that one | a rewind run whose target is elsewhere | `r` × widen |
