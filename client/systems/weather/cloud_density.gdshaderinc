@@ -92,8 +92,9 @@ float cloud_smooth(vec3 p, out float foot, out float grow) {
 	foot = p.y - CLOUD_Y;
 #ifndef CLOUD_BANKS
 	if (cloud_shape.x < DECK_FROM) {
-		float deck = cloud_deck(p).x;
-		top = max(top, deck) + 6.0 * exp(-abs(top - deck) / 12.0);
+		vec2 deck = cloud_deck(p);
+		grow *= mix(clamp(deck.y * 12.0, 0.12, 1.0), 1.0, smoothstep(-15.0, 15.0, top - deck.x));   // where it is thin the lobes are small
+		top = max(top, deck.x) + 6.0 * exp(-abs(top - deck.x) / 12.0);
 	}
 	float dry = cloud_hollow(p);
 	top = min(top, dry) - 14.0 * s * exp(-abs(top - dry) / (28.0 * s));
@@ -141,10 +142,9 @@ float cloud_lobes(vec3 p, float lod, float fine) {
 const float RIPPLE = 0.25;         // the lobes are but a ripple on the flat foot
 float cloud_body(vec3 p, float lod, float fine) {
 	float foot, grow, top = cloud_smooth(p, foot, grow), out_m = LOBES_OUT * grow, in_m = LOBES_IN * grow;
-	if (top < -out_m || foot < -out_m * RIPPLE) return min(foot, top + 0.5 * out_m);   // no lobe reaches farther out
+	if (top < -0.6 * out_m || foot < -out_m * RIPPLE) return cloud_meet(foot, top).x;   // no lobe reaches farther out
 	if (top > in_m && foot > in_m * RIPPLE) return min(foot, top) - 0.2 * in_m;
-	float h = cloud_lobes(p, lod, fine) * grow;
-	if (h > 0.0) h *= smoothstep(-0.6 * out_m, 0.1 * out_m, top);                              // and none stands loose in the air:
-	float core = top - LOBES_CORE * grow, skin = top + h;                              // under the creases the head is whole
-	return cloud_meet(foot + RIPPLE * h, max(skin, core) + 4.0 * grow * exp(-abs(skin - core) / (8.0 * grow))).x;
+	float h = cloud_lobes(p, lod, fine) * grow * smoothstep(-0.6 * out_m, 0.1 * out_m, top);   // and none stands loose in the air:
+	float core = top - LOBES_CORE * grow, skin = top + h;                                      // under the creases the head is whole
+	return cloud_meet(foot + RIPPLE * h * smoothstep(-RIPPLE * out_m, 0.0, foot), max(skin, core) + 4.0 * grow * exp(-abs(skin - core) / (8.0 * grow))).x;
 }

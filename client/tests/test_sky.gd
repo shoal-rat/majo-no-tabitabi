@@ -223,10 +223,11 @@ func _picture(t, View) -> void:
 	t.eq(v.size, Vector2i(960, 540), "the clouds' picture is half the view's size")
 	t.eq(v._rays.size, Vector2i(480, 270), "a frame draws a quarter of it")
 	t.ok(fresh.call(a), "the first picture is drawn whole")
+	var other: int = v.follow(cam, Vector2(1920, 1080), Vector2.ZERO)
+	t.ok(a != other and v.pictures()[a] != v.pictures()[other], "two pictures in turn, each built on the other")
+	t.ok(not fresh.call(other) and v._kept[a].size == v.size and v._kept[other].size == v.size, "the next one carries the last over")
 	cam.position.z = -1.0
 	var b: int = v.follow(cam, Vector2(1920, 1080), Vector2(3.0, 0.0))
-	t.ok(a != b and v.pictures()[a] != v.pictures()[b], "two pictures in turn, each built on the other")
-	t.ok(not fresh.call(b), "the next one carries the last over")
 	var moved: Vector3 = v._mat(v._kept[b]).get_shader_parameter("moved")
 	t.ok(moved.is_equal_approx(Vector3(3.0, 0.0, -1.0)), "by the way of the camera and of the wind (%s)" % moved)
 	# what stood ahead of the last camera is found where it stood in the last picture: the middle
@@ -236,6 +237,7 @@ func _picture(t, View) -> void:
 	t.ok(absf(ahead.dot(m.get_shader_parameter("was_u")) / w - 0.5) < 1e-4 and absf(ahead.dot(m.get_shader_parameter("was_v")) / w - 0.5) < 1e-4, "the last camera's middle is the middle of its picture")
 	cam.position.x = 500.0
 	t.ok(fresh.call(v.follow(cam, Vector2(1920, 1080), Vector2.ZERO)), "after a cut it starts afresh")
+	t.ok(fresh.call(v.follow(cam, Vector2(1600, 900), Vector2.ZERO)), "and in a new size")
 	v.over_time = false
 	v.follow(cam, Vector2(1280, 720), Vector2.ZERO)
 	t.eq(v._rays.size, Vector2i(640, 360), "without the past every ray is drawn every frame")

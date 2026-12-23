@@ -12,6 +12,7 @@ render_mode unshaded, blend_disabled;
 #include "res://systems/weather/cloud_rays.gdshaderinc"
 
 uniform sampler2D drawn : filter_nearest, repeat_disable;    // this frame's rays
+uniform sampler2D drawn_soft : filter_linear, repeat_disable;   // and what lies between them
 uniform sampler2D before : filter_linear, repeat_disable;   // the last picture
 uniform vec2 dots = vec2(2.0);                              // the picture's size (pixels)
 uniform vec2 turn = vec2(0.0);                              // which pixel of each block the rays went through
@@ -39,7 +40,8 @@ void fragment() {
 				most = max(most, r);
 				if (r.a > 0.02) code = min(code, r.b / r.a);
 			}
-			vec3 rel = dir * (code > 8.0 ? 30000.0 : max(cloud_metres(code), 1.0)) + moved;
+			float far = code > 8.0 ? 30000.0 : max(cloud_metres(code), 40.0);   // the mist round the eye goes with it
+			vec3 rel = dir * far + moved;
 			float w = dot(was_w, rel);
 			vec2 uv = vec2(dot(was_u, rel), dot(was_v, rel)) / max(w, 1e-4), in_it = min(uv, 1.0 - uv);
 			if (at - block * 2 == ivec2(turn)) {
@@ -48,8 +50,10 @@ void fragment() {
 				trace = true;
 			} else {
 				// still, the last picture is as good as new; the faster it moves, the closer it must keep to the rays
-				float slack = mix(1.0, 0.04, smoothstep(0.3, 6.0, length((uv - UV) * dots)));
+				float way = length((uv - UV) * dots), slack = mix(1.0, 0.04, smoothstep(0.3, 6.0, way));
 				c = clamp(textureLod(before, uv, 0.0), least - slack, most + slack);
+				// mist close by changes with every metre: what lies between this frame's rays is truer than the last picture
+				c = mix(c, textureLod(drawn_soft, (vec2(at) - turn + 1.0) * 0.5 / vec2(last + 1), 0.0), smoothstep(0.05, 1.0, way) * (1.0 - smoothstep(100.0, 300.0, far)));
 			}
 		}
 		if (trace) c = cloud_ray(dir);

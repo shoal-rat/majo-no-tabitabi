@@ -36,6 +36,7 @@ func _init() -> void:
 	for i in 2:
 		add_child(_kept[i])
 		_mat(_kept[i]).set_shader_parameter("drawn", _rays.get_texture())
+		_mat(_kept[i]).set_shader_parameter("drawn_soft", _rays.get_texture())
 		_mat(_kept[i]).set_shader_parameter("before", _kept[1 - i].get_texture())
 
 
@@ -60,7 +61,10 @@ static func _mat(vp: SubViewport) -> ShaderMaterial:
 static func _resize(vp: SubViewport, s: Vector2i) -> void:
 	if vp.size != s:
 		vp.size = s
-		(vp.get_child(0) as ColorRect).size = s
+		var rect: ColorRect = vp.get_child(0)
+		rect.size = s
+		RenderingServer.canvas_item_clear(rect.get_canvas_item())   # the node itself would draw at its new size a frame late
+		RenderingServer.canvas_item_add_rect(rect.get_canvas_item(), Rect2(Vector2.ZERO, s), Color.WHITE)
 
 
 func put(param: String, value: Variant) -> void:
@@ -87,7 +91,7 @@ func renew() -> void:
 func follow(cam: Camera3D, picture: Vector2, flow: Vector2) -> int:
 	var s := Vector2i(maxi(ceili(picture.x * share), 2), maxi(ceili(picture.y * share), 2))
 	var r := Vector2i((s.x + 1) / 2, (s.y + 1) / 2) if over_time else s
-	if size != s:
+	if size != s or _rays.size != r:
 		size = s
 		_fresh = true
 	_resize(_rays, r)
@@ -107,7 +111,8 @@ func follow(cam: Camera3D, picture: Vector2, flow: Vector2) -> int:
 		rays.set_shader_parameter("grid", Vector4(2.0 * r.x / s.x, 2.0 * r.y / s.y, (turn.x - 0.5) / s.x, (turn.y - 0.5) / s.y))
 		_now = 1 - _now
 		var kept := _mat(_kept[_now])
-		_resize(_kept[_now], s)
+		for vp in _kept:
+			_resize(vp, s)
 		var moved := eye - _eye + Vector3(flow.x - _flow.x, 0.0, flow.y - _flow.y)
 		kept.set_shader_parameter("fresh", _fresh or moved.length() > 60.0 or b.z.dot(_basis.z) < 0.8)
 		kept.set_shader_parameter("dots", Vector2(s))

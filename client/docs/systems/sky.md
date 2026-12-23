@@ -79,7 +79,9 @@ the clouds; both turn it into colour at full resolution (`cloud_look.gdshaderinc
   as it comes near. The surface is found between two steps by root finding, not by adding up density. This is what keeps
   out the old faults: layer lines and dashes come from steps on common heights, a seam at eye level from two passes, popping
   from a step count that changes, stripes from a light sample that jumps between rows. A crown's edge is one pixel wide;
-  the feet and a grey deck fray over some twenty metres, and a ray that only brushes them sees them half.
+  the feet and a grey deck fray over some twenty metres, and a ray that only brushes them sees them half. A ray along the
+  underside of a deck brushes it again and again: the deepest of these counts, and its light, or ragged lines show there.
+  The distance must not jump anywhere, not even far outside the lobes' reach, or a thin ring shows round every cloud.
 - **The light** has two parts, and the painter's ramp (`cloud_colour`: foot, shade, turn, crown, rim) works on both.
   *The sun:* the way the heads and their lobes face, how free the way to the sun is, and how deep in a crease the point lies.
   The farther off, the less the lobes count: a far tower is one lit side and one in shade, not a heap of beads. The way is
@@ -87,11 +89,12 @@ the clouds; both turn it into colour at full resolution (`cloud_look.gdshaderinc
   on its neighbours and the shade itself stays calm. *The sky:* what the volume says of the place, less on the undersides
   and in creases. The foot sees the bright skyline instead, and a low sun glows in under the edge that is turned to it.
   Against the light, thin edges shine.
-- **Over time** (`cloud_keep.gdshader`; off on the low tier and in Compatibility). A frame sends rays through one pixel of
+- **Over time** (`cloud_keep.gdshader`; off in Compatibility). A frame sends rays through one pixel of
   each 2 × 2 block and takes the other three from the last picture, from where that piece of cloud stood in it: the
   distance is known, so the camera's way and the wind can be undone. The faster it moves on the screen, the closer the
-  carried pixel must keep to the rays round it. What comes into view, and all of it after a cut or a jump of the clock, is
-  traced at once. A shader reads one picture while it writes the other; `mv_cloud_flow.z` says which is the newer.
+  carried pixel must keep to the rays round it. Cloud within some 200 m changes with every metre flown: there the gaps are
+  filled from this frame's rays alone. What comes into view, and all of it after a cut or a jump of the clock, is traced at
+  once. A shader reads one picture while it writes the other; `mv_cloud_flow.z` says which is the newer.
 - **Inside a cloud** the ray adds up mist instead: a white-out within some 45 m of the rim, thinner farther in, with wisps
   drifting through it, so that a rider soon sees the land below and the way out. Past some 400 m of cloud nothing shows. A
   wall closer than 90 m turns into that mist by degrees, so crossing it has no edge.
