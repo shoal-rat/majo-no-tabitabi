@@ -96,7 +96,7 @@ places for landmarks, small scenes and activities.
 | 烬冠 cinder_crown | (-1680, -1292) | a volcano broken open to the sea, 302 m, three wells of coloured water in benched craters, radial gullies | Kelimutu, Okama, Stromboli |
 | 空杉谷 hollow_cedars | (-820, -960) | a gorge of throats and fern rooms, two drops with a ledge, walls 40 to 75 m, a fallen cedar over the narrowest place | Yakushima, Takachiho, the Hoh |
 | 碎星冰湖 calf_water | (6, -1330) | a glacier's snout, a lagoon, a black bar torn open by the tide | Jokulsarlon, Diamond Beach |
-| 低音岸 organ_shore | (1900, -860) | basalt columns of 7 m, a stepped causeway, a round hall, a fan of columns 104 m high | Staffa, Giant's Causeway, Studlagil |
+| 低音岸 organ_shore | (1900, -860) | a cliff of basalt columns 40 to 60 m high, a causeway of their stumps, a round hall in the sea, a fan of columns 104 m high | Staffa, Giant's Causeway, Svartifoss, the fan at Yangnam, the Sea Organ of Zadar |
 | 染丘 painted_downs | (1640, 815) | three banded ridges with rills, a slot canyon, a hill wound like a spool | Zhangye, Painted Hills, Bryce |
 | 白梳滩 white_combs | (520, 830) | crescent dunes 15 to 28 m high with rain lagoons, seven fins in the surf | Lençóis Maranhenses |
 | 镜滩 glass_flats | (-2020, 330) | a tidal plain with creeks behind a low scarp, islets | Panjin, Uyuni, the Wadden Sea |
@@ -182,7 +182,38 @@ furrows of the bark (`render/old_wood.gdshader`) and stays there, and from then 
 cedars that have seeded themselves on it. It is one mesh in polar form, `outer(a, y)` and `inner(a, y)`, with the openings cut in
 the shader and their throats and lips modelled; the trees on its limbs are the grove's own, hung in the air. Also in the gorge:
 a fallen cedar that carries her across and can be flown through, roots that arch over the paths, nurse logs with a row of young
-trees, shafts of sun that stand where the sun stands (`render/light_shaft.gdshader`), mist over the brook.
+trees, shafts of sun that stand where the sun stands (`render/light_shaft.gdshader`), wisps of mist that drift down the brook
+(`steam.gd wisps()`, `render/wisp.gdshader`: upright cards, thinner at noon). What is fastened to a trunk asks the tree for its
+girth there (`tree_kit.gd girth(species, up, tall)`).
+
+**低音岸, the Organ Shore** (`places/organ_shore.gd`): half a mile of cliff that cooled into columns, and before it a causeway of
+their stumps. `columns.gd` makes both out of one irregular honeycomb: every cell has a height of its own, three cells share a
+corner, so there are no gaps, and a side is built only where the neighbour is lower. What each cell is follows from where it
+lies: at the plateau's edge it is as high as the plateau less what has broken off, before the wall a stump, further out a
+terrace 0.46 m over the next, so that she walks everywhere without a jump. The wall's face stands 5.6 m before the edge of the
+ground (`DEEP`): from a distance the ground is drawn with 4 m and 8 m triangles, which would look over it. Six stacks of the
+same columns stand in the sea (`STACKS`), and beyond 690 m a honeycomb twice as broad takes the place of all of it. The bands of life on the rock (weed, barnacles, the
+black, the orange, the grey, turf) are `render/basalt.gdshader`'s, by height over the sea. A stair of narrower columns runs
+from the end of the mill path down through a cleft and along the wall (`column_stair`, 239 m); the ground under it and under
+the causeway's walks is an even bank (`trail(..., {fine})` in `regions.mjs`).
+In a round bay stand five rows of hollow columns (-3, 2, 4, 7 and 9 semitones, low in the east). Every ten seconds or so the
+swell plays a phrase on them; from the islet in the middle she sends it back, a cast towards each row (any element: it is the
+air that counts) or a knock at the pipes. Three phrases, three, four and six notes, are the first half of the holed stones' tune;
+after that each swell plays one line of the whole of it. **石扇, the Fan** (`Columns.fan`) is the same honeycomb bent round an
+arch: columns 45 to 100 m long that stand out from the gate like ribs. A fast pass under it makes it hum. The birds on the
+ledges are one MultiMesh; what frightens them is a circle and a time, and `render/seabird.gdshader` flies them out and home.
+
+**染丘, the Painted Downs** (`places/painted_downs.gd`, `places/dye_yard.gd`, `dyes.gd`): ridges of banded clay, their colours
+laid on in level beds by the ground's shader, and the Spindle, a hill the wind has wound up like thread, with a ledge that
+climbs it in three turns to a bobbin as big as a house. Eight pockets of coloured earth lie about the region (three beside the
+ledge, one each by the way, in the Slot, in the cove at its end, on the saddle over the sea and under the first ridge). In
+the dyers' yard eight vats stand round a mast, each before its own two bars of cloth, so that the yard lies in the valley like
+a flower with eight petals. Everything made of cloth here shares one material (`Dyes.cloth()`, `render/dyed_cloth.gdshader`):
+a piece knows which of the eight colours is its own, and `have[i]` says how far that colour has climbed. Pouring an earth into
+its vat therefore dyes the lengths behind it, a ribbon of the mast, every eighth pennant of the line that runs 270 m from the
+bobbin down to the yard, and a streamer on the hill. The cloth gives way to her (`her`) and fills with a cast of wind (`gust`).
+From the Spindle's foot a course of cloth gates leads the broom through the Slot, out between floats on the sea and up to the
+bell on the saddle; the best time is kept, nothing depends on it.
 
 ### Smaller places
 
@@ -210,6 +241,8 @@ id is one of the map's coves (`regions.json` `coves`) takes its place, size and 
 | 墨湾 ink_cove | black sand between black walls, raked in rings round three stones (`render/raked_sand.gdshader`), a board of nine lines by nine laid out in shell | play five in a row against the crab it belongs to (`five.gd`); a wave clears the board | Reynisfjara, Punaluʻu |
 | 千轮杉 thousand_ring | the oldest tree, see the Hollow Cedars above | read the ten rings that tell something; sit on the bracket fungus outside the knot-hole | the Jomon cedar and Wilson's stump on Yakushima, fire-hollowed redwoods |
 | 苔泉 moss_spring | a pool under mossy boulders, bamboo pipes, a hollowed stone, a jar buried upside down | pour a ladle of water on the pebbles and hear it drip in the jar: four ladles, four lines of the holed stones' tune (`jar_song.gd`) | the water basins and buried jars of Kyoto's gardens |
+| 采石人的小屋 stone_bothy | a turf-roofed house whose gable is laid of short columns with their ends outward; eight splinters of basalt on a beam | strike them: every stroke is the next note of the tune, at her own pace; when the hall is hers the sea gives the line back | the blackhouses of Lewis, Stolpen, the musical stones of Skiddaw |
+| 白鸟崖 bird_ledges | a breastwork of columns, a slate with a tally in fives, a bone whistle | blow it, and the whole face of the cliff goes up | Látrabjarg, the Farne Islands |
 | 吊床林 hammocks | five giants in a ring, three hammocks between them, one of them ten metres up | lie down and look up to where the crowns close round a piece of sky | |
 | 长崖 long_edge | a slab over 35 m of air, a box of paper, a wind sock, three flags in the meadow, half-cut millstones | fold a paper plane and let it go when the sock fills: it flies for real, lifted by the wind that goes up the wall and by the warm air over dark rock further out, where the eagles circle; pass the three flags | Stanage, Curbar and Froggatt Edge |
 
@@ -275,7 +308,7 @@ beside a path.
 
 After the regions, `walls()` in `relief.mjs` goes over every steep place that was moved: no wall is steeper than 4.4 : 1
 (only tops give way), its crest is rounded, and steep contour lines and shores are combed straight, or they would show the
-grid's steps as teeth. The organ shore's columns are meant to be steps and are left out; the painted downs keep most of
+grid's steps as teeth. The organ shore's cliff is left out, its columns stand before it; the painted downs keep most of
 their rills.
 
 ## What lies on the ground
@@ -303,4 +336,7 @@ without a trace, the terraces cover their ground, the sluices can be solved, eve
 stones, what a push and a gust do, sunset), `tests/test_long_edge.gd` (how far a plane gets, by the moment and the direction),
 `tests/test_lampwick_fen.gd` (the sheet of water ends in the ground everywhere, the boards carry her, each light can be won),
 `tests/test_cinder_crown.gd` (the wells, the orders, the bath, the glass, the crab's game),
+`tests/test_hollow_cedars.gd` (the steps in the tree, the light's way up the gorge, the jar, the hammocks),
+`tests/test_painted_downs.gd` (every earth can be reached, gates with room and a free line between them, a timed ride, a dyed yard),
+`tests/test_organ_shore.gd` (no step on the stair, the causeway or the way to the islet that would stop her, the phrases, the gate),
 `tests/test_trails.gd` (paths stay dry, off cliffs, hang together with the road, every board has a name).

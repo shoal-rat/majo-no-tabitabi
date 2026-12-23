@@ -53,14 +53,15 @@ export function shape(T) {
 		return P;
 	};
 	/** Lays a path on the ground: a level bench along the line, cut into the hill on one side and banked on the other. */
-	const trail = (g, id, line, w = 2.6, bank = 5) => {
+	const trail = (g, id, line, w = 2.6, bank = 5, { ends = null, fine = false } = {}) => {   // ends: its heights at both ends, it falls evenly between them; fine: worked out every metre and a half
 		let P = line; for (let k = 0; k < 2; k++) P = P.flatMap((p, i) => (i + 1 < P.length ? [[lerp(p[0], P[i + 1][0], 0.25), lerp(p[1], P[i + 1][1], 0.25)], [lerp(p[0], P[i + 1][0], 0.75), lerp(p[1], P[i + 1][1], 0.75)]] : [p]));
+		if (fine) P = [line[0], ...P].flatMap((p, i, P) => { const q = P[i + 1]; if (!q) return [p]; const m = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.5)); return Array.from({ length: m }, (_, k) => [lerp(p[0], q[0], k / m), lerp(p[1], q[1], k / m)]); });
 		const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-		const Y = P.map(([x, z]) => hAt(x, z)), y = Y.map((_, i) => { let s = 0, t = 0; for (let k = Math.max(0, i - 14); k <= Math.min(P.length - 1, i + 14); k++) { const q = 1 - Math.abs(k - i) / 15; s += q * Y[k]; t += q; } return s / t; });
+		const Y = P.map(([x, z]) => hAt(x, z)), y = Y.map((_, i) => { if (ends) return lerp(ends[0], ends[1], S[i] / S.at(-1)); let s = 0, t = 0; for (let k = Math.max(0, i - 14); k <= Math.min(P.length - 1, i + 14); k++) { const q = 1 - Math.abs(k - i) / 15; s += q * Y[k]; t += q; } return s / t; });
 		const near = new Map(), R = w + bank + 2;
 		P.forEach(([x, z], i) => { for (let b = Math.floor((z - R - g.z0) / ST); b <= Math.ceil((z + R - g.z0) / ST); b++) for (let a = Math.floor((x - R - g.x0) / ST); a <= Math.ceil((x + R - g.x0) / ST); a++) { if (a < 0 || b < 0 || a >= g.nx || b >= g.nz) continue; const d = Math.hypot(g.x(a) - x, g.z(b) - z), k = b * g.nx + a, o = near.get(k); if (!o || d < o[0]) near.set(k, [d, y[i]]); } });
 		for (const [k, [d, h]] of near) { const q = g.idx(k % g.nx, Math.floor(k / g.nx)), f = g.free[k] * (1 - ss(w, w + bank, d)); H[q] = lerp(H[q], h, f); }
-		return { id, w: r1(w * 2), length: Math.round(S.at(-1)), pts: P.filter((_, i) => i % 6 === 0 || i === P.length - 1).map(([x, z]) => [r1(x), r1(hAt(x, z)), r1(z)]) };
+		return { id, w: r1(w * 2), length: Math.round(S.at(-1)), pts: P.filter((_, i) => i % (fine ? 3 : 6) === 0 || i === P.length - 1).map(([x, z]) => [r1(x), r1(hAt(x, z)), r1(z)]) };
 	};
 	const spot = (id, x, z, more = {}) => ({ id, x, z, y: r1(hAt(x, z)), ...more });
 
@@ -197,7 +198,7 @@ export function shape(T) {
 	// ==================================================================================================================
 	{
 		const g = open('organ_shore', 1470, 2330, -1140, -540);
-		const edge = (x) => -893 - 24 * Math.sin((x - 1540) / 88) - 11 * Math.sin((x - 1500) / 37) + 0.10 * (x - 1900), HALL = [1936, -900, 60], FAN = [2098, -930, 27, 104];
+		const edge = (x) => -893 - 24 * Math.sin((x - 1540) / 88) - 11 * Math.sin((x - 1500) / 37) + 0.10 * (x - 1900), HALL = [1936, -900, 60], FAN = { x: 2098, z: -930, nx: -0.574, nz: 0.819 };   // FAN: the middle of its arch, the way through it to the land
 		g.apply(g.grid((x, z, old) => {
 			const bend = 170 * (fbm(x, z, 1 / 150, 3) - 0.5), ex = ss(1530, 1650, x + bend) * ss(2235, 2110, x - bend);
 			if (ex <= 0) return old;
@@ -214,19 +215,49 @@ export function shape(T) {
 			let h;
 			if (dz > 0 && !inHall) h = dz < 9 ? plat - 15 * hash2(Math.round(bx), Math.round(bz)) * (1 - dz / 9) : plat;
 			else {
-				const o = inHall ? Math.max(0, HALL[1] + 58 - bz) * 0.25 : -dz;
-				h = 7.5 - o * 0.105 + 3.2 * (hash2(Math.round(bx * 3), Math.round(bz * 3)) - 0.5) + 3.5 * (fbm(bx, bz, 1 / 46, 2) - 0.5);
+				// an even bed: its columns, terrace by terrace, are stones of their own (systems/regions/columns.gd)
+				const in_ = z < HALL[1] + 60 ? ss(HALL[2], HALL[2] - 16, Math.hypot(x - HALL[0], z - HALL[1])) : 0, o = lerp(Math.max(0, edge(x) - z), Math.max(0, HALL[1] + 58 - z) * 0.25, in_);
+				h = 6.8 - o * 0.105 + 3.5 * (fbm(x, z, 1 / 46, 2) - 0.5);
 				h = lerp(old, h < -2 ? Math.max(-17, h - 1.2 * (o - 70)) : h, ex);
 			}
-			const q = Math.hypot(bx - FAN[0], bz - FAN[1]);
-			if (q < FAN[2]) h = Math.max(h, FAN[3] - 34 * (q / FAN[2]) ** 2 - 6 * hash2(Math.round(bx), 5));
 			return h;
 		}));
-		// a way down: a ramp of broken columns between the plateau and the causeway, east of the hall
-		const down = trail(g, 'column_stair', [[1846, -786], [1824, -812], [1800, -836], [1782, -858], [1772, -884], [1764, -912], [1752, -938], [1736, -960]], 3.2, 7);
+		// the Fan is all stone (systems/regions/places/organ_shore.gd): the ground gives it two feet and lets the sea through
+		// under its arch into a still pool. In the hall a ring of water lies round a low islet, open to the sea.
+		g.apply(g.grid((x, z, old) => {
+			const dx = x - FAN.x, dz = z - FAN.z, a = dx * FAN.nx + dz * FAN.nz, t = Math.abs(dx * FAN.nz - dz * FAN.nx);   // through, across
+			let h = old;
+			const foot = ss(74, 64, t) * ss(22, 15, Math.abs(a)); h = lerp(h, Math.max(h, 2.2 + 2.6 * hash2(Math.floor(x / 5), Math.floor(z / 5))), foot * ss(20, 24, t));
+			const sill = ss(24, 21, t) * ss(30, 22, Math.abs(a)); h = lerp(h, 1.7, sill);
+			const way = Math.min(Math.max(t - 9.5, (a - 26) * 0.6, -(a + 90) * 0.4), Math.hypot(t, a - 28) - 15); if (way < 30 && old < 24) h = Math.min(h, lerp(-3.2, 50, clamp(way, 0, 30) / 30));
+			const q = Math.hypot(x - HALL[0], z - HALL[1] + 3), north = Math.max(Math.abs(x - HALL[0]) - 4.5, z + 916);
+			if (q < 46) {
+				const ring = q < 17 ? lerp(1.3, -2.6, ss(4.6, 7.4, q)) + 3.6 * ss(13.6, 17, q) : 1.0 + (q - 17) * 0.24;
+				h = lerp(Math.min(ring, h > 1 ? 99 : ring), h, ss(26, 46, q));
+			}
+			if (north < 14) h = Math.min(h, lerp(-2.4, 30, clamp(north, 0, 14) / 14));
+			return h;
+		}));
+		const walk = [trail(g, 'causeway', [[1700, -980], [1745, -966], [1790, -956], [1838, -942], [1885, -926], [1910, -921], [1927, -926]], 2.4, 5, { fine: true }),
+			trail(g, 'gate_way', [[1946, -926], [1985, -934], [2022, -917], [2050, -909], [2068, -914], [2078, -927], [2086, -939], [2095, -952]], 2.4, 5, { fine: true })];
+		// the way down, west of the hall: through a cleft in the plateau, out on a shelf of the cliff and along it to the causeway
+		const down = trail(g, 'column_stair', [[1846, -786], [1826, -812], [1808, -838], [1797, -866], [1784, -890], [1766, -913], [1744, -926], [1722, -934], [1705, -946], [1696, -962], [1698, -976]], 3.0, 6, { ends: [hAt(1846, -786), 2.6], fine: true });
+		// the cleft is wider than the stair in it: its walls are columns, and no steep ground may stand before them
+		g.apply(g.grid((x, z, old) => {
+			let d = 99, y = 0;
+			for (let i = 1; i < down.pts.length; i++) { const [a, ya, b] = down.pts[i - 1], [c, yc, e] = down.pts[i], q = clamp(((x - a) * (c - a) + (z - b) * (e - b)) / ((c - a) ** 2 + (e - b) ** 2), 0, 1), r = Math.hypot(x - lerp(a, c, q), z - lerp(b, e, q)); if (r < d) { d = r; y = lerp(ya, yc, q); } }
+			return d < 11 ? Math.min(old, y + Math.max(0, d - 7.2) * 13) : old;
+		}));
+		// both banks go down to the bar that crosses the channel, and before the stair's foot a slope goes on into the sea
+		g.apply(g.grid((x, z, old) => {
+			const u = Math.abs(x - HALL[0]), bank = 0.62 + Math.max(0, u - 9.5) * 0.185, side = ss(10, 4.2, Math.abs(z + 926));
+			let h = u > 7 ? lerp(old, Math.min(old, bank), side) : old;
+			const beach = 2.05 - Math.max(0, -983.5 - z) * 0.195; h = lerp(h, Math.min(h, beach), ss(24, 16, Math.abs(x - 1700)) * ss(-980.5, -983, z));
+			return h;
+		}));
 		const rim = []; for (let x = 1560; x <= 2190; x += 5) rim.push([r1(x), r1(edge(x))]);
-		say(g, { centre: [1900, -860], r: 400, fan: spot('fan', FAN[0], FAN[1], { r: FAN[2], h: FAN[3] }), hall: spot('hall', HALL[0], HALL[1], { r: HALL[2] }), edge: rim, trails: [down],
-			spots: [spot('tide_steps', 1700, -985), spot('bothy', 1760, -760), spot('bird_ledges', 1600, -905)] });
+		say(g, { centre: [1900, -860], r: 400, fan: spot('fan', FAN.x, FAN.z, { nx: FAN.nx, nz: FAN.nz }), hall: spot('hall', HALL[0], HALL[1], { r: HALL[2] }), edge: rim, trails: [down, ...walk],
+			spots: [spot('tide_steps', 1700, -985), spot('stair_head', 1849, -782), spot('bothy', 1760, -760), spot('bird_ledges', 1608, -930)] });
 	}
 
 	// ==================================================================================================================
@@ -264,8 +295,20 @@ export function shape(T) {
 			}
 			return t;
 		}));
+		// level floors: the dyers' yard in the valley behind the first ridge, the hill's crown, the saddle over the sea
+		const floors = [[1552, 712, 21, 37.5, 13], [1578, 712, 5.5, 37.5, 6], [SP.x, SP.z, 10.5, 144, 7], [1862, 821, 9, 20.4, 7]];
+		g.apply(g.grid((x, z, old) => { let h = old; for (const [cx, cz, r, y, b] of floors) { const q = Math.hypot(x - cx, z - cz); if (q < r + b) h = lerp(y, h, ss(r, r + b, q)); } return h; }));
+		// the Slot begins at the foot of the Spindle: what stood between them is cut through, its walls left steep
+		const neck = [[1406, 768, 31.5], [1402, 781, 30.5], [1403, 794, 29.8], [1407, 807, 28.6], [1413, 819, 26.8], [1424, 829, 23.6]];
+		g.apply(g.grid((x, z, old) => { let best = 99, y = 0; for (let i = 1; i < neck.length; i++) { const [ax, az, ay] = neck[i - 1], [bx, bz, by] = neck[i], L = (bx - ax) ** 2 + (bz - az) ** 2, k = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L, 0, 1), q = Math.hypot(x - lerp(ax, bx, k), z - lerp(az, bz, k)); if (q < best) { best = q; y = lerp(ay, by, k); } } return best > 11 ? old : Math.min(old, y + 3.4 * Math.max(0, best - 3.6)); }));
+		// on foot: from the yard through the valley to the foot of the Spindle, and down through the Slot to a cove nobody sees from the land
+		const walk = [trail(g, 'thread_way', [[1538, 711], [1520, 702], [1496, 690], [1472, 677], [1448, 669], [1427, 674], [1414, 692], [1411, 712], [1414, 730], [1420, 744]], 2.2, 5, { fine: true }),
+			trail(g, 'ledge_way', [[1417, 688], [1407, 684], [1395, 683], [1383, 688], [1375, 692]], 2.0, 4, { ends: [hAt(1418, 686), hAt(1375, 692)], fine: true }),
+			trail(g, 'slot_way', [[1420, 744], [1412, 757], [1404, 772], [1401, 790], [1404, 806], [1412, 818], [1424, 828], [1434, 839], [1445, 852], [1453, 862], [1467, 863], [1481, 861], [1497, 853], [1511, 850], [1524, 852], [1534, 861], [1550, 861], [1568, 856], [1582, 859], [1594, 866]], 2.4, 3, { fine: true })];
+		// the ledge that winds up the Spindle, a point every four metres
+		const ledge = []; for (let f = 0; f < 3.5 * TAU;) { const cone = SP.h / 3.6 * (f / TAU + 0.13), q = SP.r * (1 - (cone / SP.h) ** (1 / 1.12)); if (q < 9) break; const x = SP.x + q * Math.cos(f), z = SP.z + q * Math.sin(f); ledge.push([r1(x), r1(hAt(x, z)), r1(z)]); f += 4 / q; }
 		const slot = []; for (let u = -250; u <= 250; u += 10) { let w = slotAt(u), v = w; for (let k = 0; k < 12; k++) v = w - 52 * (fbm(u, v, 1 / 210, 3) - 0.5); const x = 1640 + u * 0.955 - v * 0.296, z = 800 + u * 0.296 + v * 0.955; slot.push([r1(x), r1(hAt(x, z)), r1(z)]); }
-		say(g, { centre: [1640, 815], r: 560, spindle: { ...SP, y: r1(hAt(SP.x, SP.z)) }, slot, dip: 0.06, bed: 5.2, spots: [spot('dye_yard', 1560, 668), spot('sea_saddle', 1862, 822), spot('spindle_top', SP.x, SP.z)] });
+		say(g, { centre: [1640, 815], r: 560, spindle: { ...SP, y: r1(hAt(SP.x, SP.z)) }, slot, ledge, trails: walk, dip: 0.06, bed: 5.2, spots: [spot('dye_yard', 1552, 712), spot('sea_saddle', 1862, 821), spot('spindle_top', SP.x, SP.z), spot('dye_cove', 1594, 866)] });
 	}
 
 	// ==================================================================================================================

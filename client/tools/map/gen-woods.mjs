@@ -136,12 +136,12 @@ for (const sp in TALL) if (!KIT[sp]) throw new Error('no body for ' + sp);
 // ---- the baked plants ----------------------------------------------------------------------------------------------
 const PROTO = Object.fromEntries(rd(W + 'protos.json').protos.map((p) => [p.id, p]));
 const BUSH = ['flora_bush1', 'flora_bush3', 'flora_bushBerry'], isTree = (id) => PROTO[id]?.def?.kind === 'tree' && !id.endsWith('_detail');
-const baked = [], hedges = [];
+const baked = [], hedges = [], walls = new Map();   // walls: the field walls and rail fences by 4 m cell, each [x, z, along x, along z, half its length]
 for (const c of rd(W + 'instances.json').chunks) {
 	const b = fs.readFileSync(W + 'instances/' + c.file);
 	for (const k of c.blocks) {
-		const t = isTree(k.proto), s = BUSH.includes(k.proto), hd = k.proto === 'flora_hedge'; if (!(t || s || hd) || k.stride !== 20) continue;
-		for (let i = 0; i < k.count; i++) { const o = k.offset + i * 80, f = (q) => b.readFloatLE(o + q * 4), x = f(3), z = f(11); if (hd) hedges.push([x, z]); else baked.push({ x, z, s: Math.hypot(f(1), f(5), f(9)), id: k.proto, tree: t }); }
+		const t = isTree(k.proto), s = BUSH.includes(k.proto), hd = k.proto === 'flora_hedge', wl = k.proto === 'flora_drywall' || k.proto === 'flora_fence'; if (!(t || s || hd || wl) || k.stride !== 20) continue;
+		for (let i = 0; i < k.count; i++) { const o = k.offset + i * 80, f = (q) => b.readFloatLE(o + q * 4), x = f(3), z = f(11); if (wl) { const l = Math.hypot(f(0), f(8)) || 1, key = `${Math.floor(x / 4)},${Math.floor(z / 4)}`; (walls.get(key) ?? walls.set(key, []).get(key)).push([x, z, f(0) / l, f(8) / l, l * 1.35]); } else if (hd) hedges.push([x, z]); else baked.push({ x, z, s: Math.hypot(f(1), f(5), f(9)), id: k.proto, tree: t }); }
 	}
 }
 const trees = baked.filter((q) => q.tree);
@@ -236,6 +236,12 @@ const cuts = fs.existsSync(ROOT + 'data/map/regions.json') ? rd(ROOT + 'data/map
 	const b = zlib.inflateSync(fs.readFileSync(ROOT + 'data/map/' + r.cut.file)), c = r.cut;
 	return (x, z) => { const i = Math.round((x - c.x0) / c.cell), j = Math.round((z - c.z0) / c.cell); return i >= 0 && j >= 0 && i < c.nx && j < c.nz && b.readInt16LE((j * c.nx + i) * 4 + 2) > 40; };
 }) : [];
+/** A wall or a fence within r metres of a spot. */
+function walled(x, z, r) {
+	const a = Math.floor(x / 4), b = Math.floor(z / 4);
+	for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const [u, v, p, q, l] of walls.get(`${i},${j}`) ?? []) { const t = clamp((x - u) * p + (z - v) * q, -l, l); if (Math.hypot(x - u - p * t, z - v - q * t) < r) return true; }
+	return false;
+}
 /** Room for a root: dry ground, and not steeper than such a plant holds on to (tests/test_woods.gd asks the same). */
 function holds(x, z, evergreen) {
 	if (cuts.some((c) => c(x, z))) return false;
@@ -247,7 +253,7 @@ function holds(x, z, evergreen) {
 const cellOK = (k, steep, near) => !(near ? tight[k] || Hc[k] < 1.0 : site(k)) && slope[k] < steep && Hc[k] < 176;
 /** Plants one tree of height h (m) unless something is in the way. close: how far crowns keep apart, 1 = they just touch. */
 function plant(x, z, sp, h, close, why, near = false) {
-	const k = cell(x, z), s = h / tall(sp), r = crown(sp) * s; if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 8 || !cellOK(k, KIT[sp].evergreen ? 1.35 : 0.8, near) || (!near && roadside(k)) || tileOf(x, z) === HOME || !holds(x, z, KIT[sp].evergreen) || !room(x, z, r, close)) return false;
+	const k = cell(x, z), s = h / tall(sp), r = crown(sp) * s; if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 8 || !cellOK(k, KIT[sp].evergreen ? 1.35 : 0.8, near) || (!near && roadside(k)) || tileOf(x, z) === HOME || !holds(x, z, KIT[sp].evergreen) || !room(x, z, r, close) || walled(x, z, 0.55 + (KIT[sp].trunkR ?? 0.3) * s)) return false;
 	stand(x, z, r); add.push({ x, z, sp, s, why }); return true;
 }
 for (const q of trees) if (stays(q)) stand(q.x, q.z, crown(q.id.slice(6)in KIT ? q.id.slice(6) : 'broad1') * q.s);

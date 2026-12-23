@@ -41,7 +41,7 @@ const NET = {
 	shell_way: ['west_dolmen', 'cairn_westcoast', 'west_head', 'west_cove', 'road'],
 	// the north: moor, edge, woods, the calving lake; the gorge and the cedars; the crater
 	home_way: ['road', 'home_cove', 'cape_lighthouse'],
-	mill_way: ['road', 'windmill_hill', 'old_quarry', 'bothy', 'tide_steps'],
+	mill_way: ['road', 'windmill_hill', 'old_quarry', 'bothy', 'stair_head'],   // from there the columns are the stair
 	pools_way: ['windmill_hill', 'lighthouse_cove', 'cape_lighthouse'],
 	quarry_way: ['old_quarry', 'road'],
 	ledge_way: ['bothy', 'bird_ledges'],

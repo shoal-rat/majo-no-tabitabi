@@ -322,6 +322,7 @@ func attach(is_near: bool) -> void:
 			mi.visibility_range_begin_margin = 12.0
 		if mi.visibility_range_end > 0.0:
 			mi.visibility_range_end_margin = 12.0
+		mi.extra_cull_margin = float(o.get("margin", 0.0))     # m its shader may move it out of its place
 		if not bool(o.get("shadow", true)):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(mi)
