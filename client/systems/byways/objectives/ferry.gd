@@ -61,7 +61,11 @@ func _top(p: Vector3) -> float:
 
 
 func tick(dt: float, near: bool) -> int:
-	if not near or _n == null:
+	if _n == null:
+		return 0
+	if not near:                      # she flew off with them and minds something else: they had better wait at the water
+		if _how != "":
+			_stand()
 		return 0
 	var P = pl()
 	_t += dt

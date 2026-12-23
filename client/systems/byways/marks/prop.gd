@@ -10,6 +10,8 @@ var _night_t := 0.0
 
 func build() -> void:
 	var at := Places.at(d.at)
+	if not at.is_finite():
+		return
 	_node = Props.make(str(d.fn), d.get("arg")) if d.has("fn") else TrialSculpt.make(str(d.file), {"k": float(d.get("lod", 1.0))})
 	if _node == null:
 		return

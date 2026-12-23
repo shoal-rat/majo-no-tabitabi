@@ -186,7 +186,7 @@ func _mow(id: String, on: bool) -> void:
 	var i := 0
 	for g in defs[id].get("grass", []):
 		var at := Places.at(g[0]) if on else Vector3.INF
-		W.set_grass_zone("byways_%s_%d" % [id, i], {"kind": "paved", "x": at.x, "z": at.z, "r": float(g[1]), "band": [-0.8, 1.4], "inside": 0.25} if on else null)
+		W.set_grass_zone("byways_%s_%d" % [id, i], {"kind": "paved", "x": at.x, "z": at.z, "r": float(g[1]), "band": [-0.8, 1.4], "inside": 0.25} if at.is_finite() else null)
 		i += 1
 
 

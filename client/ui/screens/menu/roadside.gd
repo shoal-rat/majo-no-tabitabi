@@ -1,8 +1,8 @@
 extends RefCounted
 ## 路边的事 — the byways on the 托付 page (journal.gd): one row for every one she has taken up, and for each errand of the
 ## road under way; on the right who asked, in what words, what is left to do and what came of it, with the buttons to
-## follow it, set it aside, take it up again or leave it, and a drawing in the margin (margin_sketch.gd). Any quest under way can be followed: the tracker, the compass
-## and the search card then speak of it (G.sys("byways").follow).
+## follow it, set it aside, take it up again or leave it, and a drawing in the margin (margin_sketch.gd). Any quest under way
+## can be followed: the tracker, the compass and the search card then speak of it (G.sys("byways").follow).
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
