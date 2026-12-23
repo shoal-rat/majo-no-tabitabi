@@ -69,11 +69,6 @@ static func _fit_panel(root: Node, label: String) -> void:
 		elif label == "traveller_satchel":
 			if s == 4:
 				_strap(a)
-			else:
-				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-				for i in v.size():
-					v[i] += SATCHEL * (0.006 * smoothstep(1.02, 0.915, v[i].y))
-				a[Mesh.ARRAY_VERTEX] = v
 		elif label == "elaina_ankle":
 			_boot(a)
 		elif s == 0:
@@ -95,7 +90,7 @@ static func _under_satchel(p: Vector3) -> Vector3:
 		return Vector3.ZERO
 	var low := 0.33 * maxf(0.845 - p.y, 0.0)                     # the jacket stands out more the lower it hangs
 	var outer := smoothstep(0.148, 0.206, SATCHEL.dot(p) - low)     # slow enough that no layer overtakes another
-	return SATCHEL * (-(low + 0.006) * outer * smoothstep(0.150, 0.085, side) * smoothstep(0.68, 0.76, p.y) * smoothstep(0.95, 0.88, p.y))
+	return SATCHEL * (-(low + 0.012) * outer * smoothstep(0.150, 0.085, side) * smoothstep(0.68, 0.76, p.y) * smoothstep(0.95, 0.88, p.y))
 
 
 ## The satchel's broad strap follows the shoulder, over the turned collar and the cap of the sleeve, instead of standing out before it.
@@ -110,6 +105,7 @@ static func _strap(a: Array) -> void:
 		var slope := 0.4 * smoothstep(0.035, 0.060, absf(z))
 		n[i] = Vector3(slope, 1.0, 2.0 * arch * z).normalized() * out
 		v[i] = Vector3(p.x, 1.3145 - arch * z * z - slope * (p.x - 0.097), z) + n[i] * 0.0011
+		n[i] = (n[i] + Vector3(0.6 * out * signf(p.x - 0.1025 + 1.7 * z * z), 0.0, 0.0)).normalized()      # lit like a rounded strap
 
 
 ## The apprentice's dark knit runs all the way to the toes, under a
@@ -157,6 +153,8 @@ static func _swing(a: Array, rows: int, morphs: Array[Array] = []) -> void:
 		var amp := 0.0045 * smoothstep(1.03, 0.90, p.y) + 0.0165 * smoothstep(0.90, 0.33, p.y)
 		var turn := th + 0.20 * sin(2.0 * th + 0.6) + 0.06 * sin(5.0 * th)
 		var out := pow(0.5 + 0.5 * cos(13.0 * turn + 0.8), 1.25) - 0.18
+		# beside the hanging hands the folds go in instead of out
+		out -= 0.95 * smoothstep(0.62, 0.72, p.y) * smoothstep(0.7, 1.0, absf(th)) * smoothstep(2.4, 1.9, absf(th))
 		step[i] = Vector3(sin(th), 0.0, cos(th)) * (amp * out * smoothstep(0.49, 0.91, absf(th)))
 		step[i] += _under_satchel(p + step[i])
 		if not morphs.is_empty():       # the cloak's top goes in under the jacket's waist, it lay level with the jacket's lining
@@ -326,6 +324,7 @@ static func _cap(a: Array, shoulder: int, chest: int) -> void:
 	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
 	for i in v.size():
 		var share := smoothstep(0.160, 0.085, absf(v[i].x))
+		v[i].y -= 0.006 * share * smoothstep(1.24, 1.28, v[i].y)
 		var from := -1
 		var free := -1
 		for k in 4:
@@ -338,6 +337,7 @@ static func _cap(a: Array, shoulder: int, chest: int) -> void:
 		b[4 * i + free] = chest
 		w[4 * i + free] = w[4 * i + from] * share
 		w[4 * i + from] *= 1.0 - share
+	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_BONES] = b
 	a[Mesh.ARRAY_WEIGHTS] = w
 

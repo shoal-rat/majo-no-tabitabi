@@ -715,6 +715,7 @@ func _hand_env_of(mm: MeshInstance3D, hp: Vector3) -> void:
 		if u >= 0 and l >= 0 and h >= 0:
 			seg.append([skeleton.get_bone_global_rest(u).origin, skeleton.get_bone_global_rest(l).origin, 0])
 			seg.append([skeleton.get_bone_global_rest(l).origin, skeleton.get_bone_global_rest(h).origin, 1])
+	var coarse := mm.name == &"traveller_coat" and (mm.mesh as ArrayMesh).surface_get_array_len(0) < 1500
 	for s in mm.mesh.get_surface_count():
 		var arr := mm.mesh.surface_get_arrays(s)
 		var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -759,9 +760,9 @@ func _hand_env_of(mm: MeshInstance3D, hp: Vector3) -> void:
 			var c := ActorPose.env_index(v - hp)
 			if c >= 0:
 				var rr := Vector2(v.x - hp.x, v.z - hp.z).length()
-				# Reserve the depth of the folded jacket edge during a turn.
-				# Leave the opening for clasped hands and the other rigs alone.
-				if mm.name == &"traveller_coat":
+				# The coarse cut of the low tier has too few rows to show how far the jacket stands out between them: reserve its
+				# depth. Leave the opening for clasped hands and the other rigs alone.
+				if coarse:
 					rr += 0.013 * smoothstep(0.09, 0.17, absf(v.x)) * (1.0 - smoothstep(0.87, 0.99, v.y))
 				e[c] = maxf(e[c], rr + sway)
 				e0[c] = maxf(e0[c], rr + sway * HAND_SWAY_HELD)

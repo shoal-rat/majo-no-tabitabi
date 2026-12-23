@@ -69,8 +69,11 @@ static func _blouse(src: ArrayMesh, skin: Skin) -> ArrayMesh:
 	for r in 2:                          # her throat is free where the collar opens
 		for i: int in rows[r]:
 			p[i].y -= _open(atan2(p[i].x, p[i].z)) * (1.0 if r == 0 else 0.45)
-	a[Mesh.ARRAY_VERTEX] = p
 	var around := _around(p, rows)
+	for i: int in rows[0]:               # inside the collar its edge lies closer to her throat
+		var near := smoothstep(1.6, 0.9, absf(atan2(p[i].x, p[i].z)))
+		p[i] = Vector3(p[i].x * (1.0 - 0.22 * near), p[i].y + 0.003 * near, p[i].z * (1.0 - 0.22 * near))
+	a[Mesh.ARRAY_VERTEX] = p
 	var out := ArrayMesh.new()
 	_add(out, a, src, 0)
 	_add(out, Grid.surface([_collar(around, chest, 1.0), _collar(around, chest, -1.0)]), src, 1)

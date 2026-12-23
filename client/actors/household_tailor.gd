@@ -68,6 +68,9 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 	elif piece == &"father_collar":
 		a = Neckwear.points(a, part.skin)
 	elif piece in [&"fran_accent", &"exam_accent"]:
+		var before: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
+		Folds.lay(piece, a)               # its bands go with the sleeves
+		_normals(a, before, true)
 		mat.vertex_color_use_as_albedo = true
 		return _mesh(src, Neckwear.ribbon(a, part.skin, Neckwear.OVER_BLOUSE if piece == &"fran_accent" else Neckwear.OVER_JABOT, fine), mat)
 	elif piece in [&"mother_metal", &"innkeeper_metal"]:
