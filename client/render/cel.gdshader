@@ -177,7 +177,7 @@ void fragment() {
 	if (use_vertex_color && !combed) c *= COLOR;
 	if (wisps && cel_q.w <= 0.0) c.rgb *= 0.24 + 0.42 * cel_lum(c.rgb);   // back from the pale dye to the tone of the locks
 	if (combed && cel_q.w <= 0.0) {
-		c.rgb = mix(vec3(cel_lum(c.rgb)), c.rgb, 0.70);   // the grade gives the colour back: dyed hair comes out as painted
+		c.rgb = mix(vec3(cel_lum(c.rgb)), c.rgb, wisps ? 1.0 : 0.70);   // the grade gives the colour back: dyed hair comes out as painted (the glint dye is pale already)
 		c.rgb += vec3(0.022, 0.018, 0.027) * (1.0 - smoothstep(0.0, 0.05, cel_lum(c.rgb)));   // painted black still shows its locks
 	}
 	bool garment = cel_g.z > 0.5;

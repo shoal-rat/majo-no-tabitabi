@@ -212,7 +212,7 @@ class Body {
         if (!res.some((r) => p.mesh.startsWith(r))) continue;
         for (let i = 0; i < p.pos.length; i += 3) {
           const x = p.pos[i], y = p.pos[i + 1], z = p.pos[i + 2];
-          if (Math.abs(x) > 0.15 || y > 1.36 || y < 0.85) continue;
+          if (Math.abs(x) > (p.mesh.endsWith('_collar') ? 0.20 : 0.15) || y > 1.36 || y < 0.85) continue;
           const key = Math.round(y * 100) * 100 + Math.floor((((Math.atan2(x, z + 0.01) / RAD) + 360) % 360) / 10);
           this.cloth.set(key, Math.max(this.cloth.get(key) || 0, Math.hypot(x, z + 0.01)));
         }
@@ -785,13 +785,13 @@ function strays(S, cut, bare = 0) {
 function bob(rig, wear, hat) {
   const body = new Body(rig, { wear, hat });
   const S = new Style(body, castWeights, hat ? 7005 : 7003), cut = hat ? (p) => phOf(p) < 24 : undefined;
-  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(56, 106, smooth(15, 90, a)) + 26 * smooth(110, 160, a); }, 7, { batch: S.under });
+  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(56, 106, smooth(15, 90, a)) + 26 * smooth(110, 160, a); }, 10, { batch: S.under });   // a grown face carries its forehead higher (render/face_shape.gdshaderinc)
   const F = (way, ends, o) => sweep(S, way, ends, { cut, ...o });
   roundCut(S, cut, (th) => 1.312 + 0.010 * Math.max(0, -Math.cos(th * RAD)));   // longest beside the jaw, above the collar
 
   // over to her left: from the parting across the brow, past the eye's corner, the points at the cheek
   F([[-34, hat ? 24 : 16, 11], [-20, 38, 13], [0, 54, 14], [20, 65, 14]], [[0.053, 1.418, 0.079], [0.073, 1.388, 0.063], [0.081, 1.354, 0.051]], { w: 22, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
-  F([[-34, hat ? 24 : 14, 7], [-41, 44, 8], [-48, 60, 8], [-54, 74, 7]], [[-0.068, 1.386, 0.060]], { w: 18, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
+  F([[-33, hat ? 24 : 14, 9], [-38, 44, 12], [-46, 60, 12], [-54, 74, 10]], [[-0.069, 1.386, 0.061]], { w: 18, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
   F([[-30, hat ? 24 : 14, 13], [-8, 34, 15], [16, 54, 17], [34, 70, 15]], [[0.056, 1.412, 0.074], [0.076, 1.376, 0.052]], { w: 22, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
   F([[-10, hat ? 22 : 14, 14], [24, 36, 17], [46, 56, 19], [62, 74, 18]], [[0.084, 1.392, 0.052], [0.089, 1.346, 0.040]], { w: 28, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
   F([[30, hat ? 24 : 16, 12], [60, 46, 17], [77, 68, 19], [86, 88, 18]], [[0.097, 1.350, 0.018]], { w: 27, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
@@ -804,6 +804,7 @@ function bob(rig, wear, hat) {
   }
   F([[-26, 13, 15], [8, 34, 22], [32, 54, 26], [50, 70, 25]], [[0.086, 1.398, 0.062], [0.092, 1.350, 0.044], [0.076, 1.308, 0.056]], { kind: 'short', w: 17, tile: 0, tone: 0.6 });
   F([[-10, 10, 14], [34, 36, 22], [58, 58, 26], [70, 78, 23]], [[0.099, 1.368, 0.034], [0.096, 1.326, 0.030], [0.070, 1.290, 0.046]], { kind: 'short', w: 16, tile: 3, tone: 0.72 });
+  F([[-18, 14, 14], [22, 35, 20], [46, 56, 23], [62, 75, 21]], [[0.094, 1.380, 0.044], [0.094, 1.334, 0.034], [0.074, 1.300, 0.050]], { kind: 'short', w: 15, tile: 5, tone: 0.35, depth: 0.6 });   // or the ear looks through
   // her right: away from the parting, a long curved lock before the ear
   F([[-40, 20, 11], [-50, 42, 14], [-60, 62, 15], [-66, 80, 13]], [[-0.078, 1.372, 0.040]], { w: 22, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
   F([[-36, 22, 15], [-44, 42, 19], [-52, 60, 21], [-56, 76, 18]], [[-0.069, 1.386, 0.066], [-0.064, 1.348, 0.068]], { w: 14, tile: 2, tone: 0.78 });
@@ -822,7 +823,7 @@ function bob(rig, wear, hat) {
 function points() {
   const body = new Body('elaina_mother', { wear: ['mother_blouse', 'mother_collar'] });
   const S = new Style(body, castWeights, 7006);
-  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(48, 106, smooth(8, 85, a)) + 26 * smooth(110, 160, a); }, 7, { batch: S.under });
+  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(48, 106, smooth(8, 85, a)) + 26 * smooth(110, 160, a); }, 10, { batch: S.under });
   const F = (way, ends, o) => sweep(S, way, ends, o);
   roundCut(S, undefined, (th) => 1.288 + 0.036 * smooth(0.1, 0.9, -Math.cos(th * RAD)));
   for (const s of [-1, 1]) {
@@ -845,7 +846,7 @@ function bun(hat) {
   const body = hat ? new Body('exam_witch', { wear: ['exam_blouse', 'exam_collar', 'exam_coat', 'exam_edge'], hat: 'exam_hat' }) : new Body('innkeeper', { wear: ['innkeeper_blouse', 'innkeeper_collar'] });
   const S = new Style(body, castWeights, hat ? 7007 : 7014), cut = hat ? (p) => phOf(p) < 24 : undefined, F = (way, ends, o) => sweep(S, way, ends, { cut, ...o });
   const part = hat ? 0 : -16, top = hat ? 23 : 7, rows = hat ? 11 : 13;
-  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(46, 84, smooth(6, 70, a)) + 38 * smooth(100, 150, a); }, 5, { batch: S.under });
+  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(46, 84, smooth(6, 70, a)) + 38 * smooth(100, 150, a); }, 8, { batch: S.under });
   const K = [0, 1.343, -0.110], R = 0.032, back = norm([0, -0.35, -1]), e1 = [1, 0, 0], e2 = cross(back, e1);
   for (const s of [-1, 1]) {
     for (let i = 0; i < rows; i++) {   // from the brow up to the crown
