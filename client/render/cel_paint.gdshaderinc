@@ -154,9 +154,9 @@ vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, f
 	float under = outer ? 0.62 * (1.0 - lock.g) : max(0.8, 1.0 - lock.g);
 	vec3 ink = mix(mix(lit, mid, shade), deep, under);
 	// every lock has a value of its own, the strands in it stay close together
-	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.45, 0.60, dark), 0.42, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.40, 0.55, dark), 0.30, silver);
+	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.62, 0.80, dark), 0.42, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.26, 0.36, dark), 0.26, silver);
 	// one light hair among them, most of all in black hair
-	ink *= 1.0 + smoothstep(0.86, 1.0, sheet.r) * mix(mix(0.22, 0.50, dark), 0.08, silver) * (0.35 + 0.65 * lock.g);
+	ink *= 1.0 + smoothstep(0.86, 1.0, sheet.r) * mix(mix(0.18, 0.42, dark), 0.08, silver) * (0.35 + 0.65 * lock.g);
 	ink *= mix(vec3(1.0), line, sheet.g * 0.85);
 	ink *= mix(vec3(1.0), mix(vec3(0.74, 0.62, 0.70), vec3(0.76, 0.64, 0.86), silver), 0.8 * smoothstep(0.66, 0.96, 1.0 - facing_eye));
 	// the gloss: one band round the crown, broken between the locks and ragged along the strands; some locks miss it

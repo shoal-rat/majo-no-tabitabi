@@ -579,7 +579,7 @@ void light() {
 			}
 			if (combed || (hair_b.w > 0.0 && hair_b.z < 0.5)) {
 				// the sheen band along the strands (replaces the web's fixed ring on the head's roundness)
-				float ring = combed ? v_lift.a * (cel_q.w > 0.0 ? 0.0 : mix(0.42, 0.20, smoothstep(0.2, 0.6, cel_lum(a))))
+				float ring = combed ? v_lift.a * (cel_q.w > 0.0 ? 0.0 : 0.45)
 					: hair_sheen(N, V, L) * (0.45 + 0.55 * clamp(ndl * 0.8 + 0.3, 0.0, 1.0)) * hair_b.w * (cel_q.w > 0.0 ? 1.3 : 0.8);
 				float sun_e = cel_lum(Lc) / PI * (0.3 + 0.7 * key);
 				float lvl = mix((0.3 * irr_l + 1.4 * cel_lum(Lc) * mk) / PI, 0.9 * sun_e, day_k);
@@ -593,7 +593,8 @@ void light() {
 				ind = mix(ind, own * cel_lum(ind), 0.80 * (1.0 - 0.5 * cool));
 				direct = mix(direct, own * cel_lum(direct), 0.80 * (1.0 - 0.5 * cool));
 				ind *= v_lift.rgb;
-				direct *= v_lift.rgb;
+				// (light dyes lose their locks to the grade in the sun as her silver does: see below)
+				direct *= v_lift.rgb * mix(1.0, cel_lum(v_lift.rgb), smoothstep(0.25, 0.55, cel_lum(a)) * day_k);
 			}
 			if (cel_q.w > 0.0) {
 				// silver fibre reflects the sky without becoming its saturated blue
