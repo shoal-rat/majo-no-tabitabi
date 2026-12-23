@@ -346,8 +346,10 @@ func build() -> void:
 		var node := _post(Vector3(px, y, z), side * PI / 2.0, _paint_plaque.bind(str(s.id)), 1.5, 1.5, 2.6)
 		plaques.append({"id": str(s.id), "x": x, "z": z, "side": side, "pos": Vector3(px, y + 1.9, z), "node": node})
 		_hatch(Vector3(x - side * 1.4, y, z + 1.6), side * PI / 2.0)
-	# one roof window over the gate street opens as she passes and a neighbour flies out of it
-	_flyer_hatch = _hatch(Vector3(FLYER_HATCH.x, roof_top.call(FLYER_HATCH.x, FLYER_HATCH.y), FLYER_HATCH.y), PI)
+	# one roof window over the gate street opens as she passes and a neighbour flies out of it (_roofs sets it on its roof:
+	# the city is built from afar, when the houses are not solid yet)
+	_flyer_hatch = _hatch(Vector3(FLYER_HATCH.x, CITY.y, FLYER_HATCH.y), PI)
+	_flyer_hatch.firm = false
 	# the cheap inn: a hatch on its roof, a ladder inside down to the front room, a trapdoor board at the ceiling
 	var r: Vector3 = S.anchor("innRoof")
 	_hatch(Vector3(r.x, r.y - 0.25, r.z), -PI / 2.0)
@@ -1090,6 +1092,13 @@ func _roofs(dt: float) -> void:
 	if _flyer_hatch == null:
 		return
 	var hp: Vector3 = _flyer_hatch.node.position
+	if not _flyer_hatch.firm:
+		var w = G.sys("world")
+		if w and not w.ground_ready(hp.x, hp.z):
+			return
+		_flyer_hatch.firm = true
+		hp.y = S.ground(hp.x, hp.z, CITY.y + 90.0)
+		_flyer_hatch.node.position = hp
 	if flyer_t < 0.0 and _flat_d(pp, hp) < 34.0:
 		flyer_t = 0.0
 		_flyer_hatch.want = 1.0

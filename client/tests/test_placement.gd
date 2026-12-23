@@ -44,6 +44,7 @@ func run(tt) -> void:
 	await _fallen_out()
 	await _continue_far_away()
 	await _on_the_terraces()
+	await _set_up_from_afar()
 	await _fit()
 	await _dark()
 	sv.disabled = false
@@ -382,6 +383,37 @@ func _on_the_terraces() -> void:
 	sv.restore_player()
 	var seen := await _watch(2.0)
 	t.ok(seen.low > stood.y - 0.5 and P.pos.distance_to(stood) < 1.0, "saved on the terraces: she never sinks into the hill (lowest %.1f, stood at %s, now %s)" % [seen.low, stood, P.pos])
+
+
+## A step begun far from its place: only the bare land is known there. Its people and things stand on the roof, the bed and
+## the wall all the same when she comes.
+func _set_up_from_afar() -> void:
+	var Q = g.sys("quests")
+	var S = g.sys("story")
+	var C = g.sys("cast")
+	var home: Vector3 = P._spawn()
+	W.settle(home)
+	P.teleport(home, true)
+	await _ticks(0.5)
+	Q.debug_skip_to("mages", "repair")
+	W.settle(home)
+	P.teleport(home, true)
+	C.stage(true)
+	await _ticks(0.5)
+	await _stand(S.anchor("roof"))
+	await _ticks(0.5)
+	var saya: Vector3 = C.get_npc("saya").pos
+	t.ok(saya.y > W.height_at(saya.x, saya.z) + 3.0 and absf(saya.y - P.ground_y_at(saya.x, saya.z, saya.y + 1.0)) < 0.05,
+		"Saya waits on the broken roof (%s, the land %.1f)" % [saya, W.height_at(saya.x, saya.z)])
+	W.settle(home)
+	P.teleport(home, true)
+	Q.debug_skip_to("flowers", "c_e3_lamps")
+	await _ticks(0.5)
+	await _stand(S.anchor("c_e3_brazier"))
+	await _ticks(0.5)
+	var lamps: Array = S.layer.module("ep3").town.lamps
+	var low := lamps.filter(func(l): return absf(l.node.position.y - P.ground_y_at(l.node.position.x, l.node.position.z, 80.0)) > 2.2)
+	t.ok(lamps.size() == 10 and low.is_empty(), "the ten lamps stand on the town's wall (%d of %d do not)" % [low.size(), lamps.size()])
 
 
 # ---- is there room --------------------------------------------------------------------------------------------------
