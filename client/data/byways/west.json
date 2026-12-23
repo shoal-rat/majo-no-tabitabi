@@ -186,10 +186,10 @@
 					{
 						"k": "combo",
 						"ids": ["steam", "steamcloud", "warmfog"],
-						"at": { "p": [-439, 352] },
+						"at": { "p": [-450.5, 321.5] },
 						"r": 9,
 						"got": "byways.borrowed_rain.got.pay",
-						"do": [{ "burst": { "id": "steam", "p": [-439, 352], "y": 1, "scale": 3 } }, { "sfx": { "id": "steam", "p": [-439, 352] } }]
+						"do": [{ "burst": { "id": "steam", "p": [-450.5, 321.5], "y": 1, "scale": 3 } }, { "sfx": { "id": "steam", "p": [-450.5, 321.5] } }]
 					}
 				],
 				"next": [{ "if": "right>=4", "to": "grow" }, { "if": "flood>=3", "to": "pool" }, { "to": "thyme" }]

@@ -170,7 +170,7 @@ with `when` a condition or for good once an end has set it; a piece with `v` bel
 the meadow off. `pool` measures the ground in 32 directions and lays the water as far as the hollow holds it.
 
 Ground a quest needs free of trees and houses: the stones' way (186.5, −233) to (184, −287) with 8 m round its end, the
-six beds round (−457, 338), the pond (−438, 353.5) with 8 m, the fold (1257, −101), both banks of the brook at (547, 340)
+six beds round (−457, 338), the pond (−450.5, 321.5) with 8 m, the fold (1257, −101), both banks of the brook at (547, 340)
 and (551, 361). `test_byways.gd` checks every place, prop and footpath in the data against trunks and walls.
 
 A prop needs a shader with the game's own light (`render/look.gdshaderinc`): a plain `StandardMaterial3D` has no
