@@ -187,18 +187,19 @@ float w_ring(vec2 p, vec4 r, float speed, float life, float w0, inout vec2 g) {
 	return e * k;
 }
 
-// rain: two staggered fields of drops, each its own expanding ring
-float w_rain(vec2 p, float t, inout vec2 g) {
-	float s = 0.0;
-	for (int l = 0; l < 2; l++) {
-		vec2 q = p / 0.85 + float(l) * vec2(0.37, 0.71);
+// rain: three staggered fields of drops, each its own expanding ring; farther off the fields are drawn wider, so rings
+// stay to be seen until the sea is only dull. px = metres a pixel covers
+float w_rain(vec2 p, float t, float px, inout vec2 g) {
+	float k = exp2(clamp(floor(log2(max(px / 0.010, 1.0))), 0.0, 3.0)), s = 0.0;
+	for (int l = 0; l < 3; l++) {
+		vec2 q = p / (0.64 * k) + float(l) * vec2(0.37, 0.71);
 		vec2 c = floor(q);
-		vec2 h = w_hash2(c + float(l) * 17.0);
-		vec2 dv = q - c - (vec2(0.3) + 0.4 * h);
-		float ph = fract(t * 1.15 + (h.x + h.y) * 7.0);
-		float d = length(dv), x = (d - ph * 0.3) / 0.022;
-		float e = exp(-x * x) * (1.0 - ph);
-		g += (dv / max(d, 1e-3)) * (-x * e) * 0.07;
+		vec2 h = w_hash2(c + float(l) * 17.0 + k * 5.0);
+		vec2 dv = q - c - (vec2(0.32) + 0.36 * h);
+		float ph = fract(t * (1.35 - 0.12 * k) + (h.x + h.y) * 7.0);
+		float d = length(dv), x = (d - ph * 0.31) / 0.034;
+		float e = exp(-x * x) * (1.0 - ph) + exp(-d * d * 900.0) * smoothstep(0.12, 0.0, ph) * 1.6;      // the ring, and the drop's own stroke
+		g += (dv / max(d, 1e-3)) * (-x * e) * 0.09;
 		s += e;
 	}
 	return s;
@@ -399,7 +400,7 @@ void fragment() {
 
 	// rain, ripples and wake rings, the broom's pressure waves
 	float drops = 0.0;
-	if (rain > 0.01 && dist < 60.0) drops = w_rain(p, t, g) * rain * (1.0 - smoothstep(28.0, 60.0, dist));
+	if (rain > 0.01 && dist < 85.0) drops = w_rain(p, t, px, g) * rain * (1.0 - smoothstep(38.0, 85.0, dist));
 	float rings = 0.0;
 	if (ring_time > -90.0 && dist < 160.0) {
 		for (int i = 0; i < 12; i++) rings += w_ring(p, ripples[i], 2.4, 2.6, 0.12, g);
@@ -527,7 +528,7 @@ void fragment() {
 	float top = smoothstep(-0.10, 0.34, crest) * (0.35 + 0.65 * lean) * (1.0 - 0.7 * down) * (1.0 - 0.6 * far_k);
 	body = mix(body, C_TURQ * 0.55 + body * 0.75, clamp(top, 0.0, 1.0) * 0.6 * (1.0 - fresh));
 	body *= 1.0 + 0.12 * lean * (1.0 - fresh);
-	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.44, 0.58, 0.72), 0.80 * grey);   // steel under a closed sky
+	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.160, 0.218, 0.272), 0.86 * grey);   // steel under a closed sky
 	body *= mix(vec3(1.0), vec3(0.50, 0.56, 0.78), mv_sky.y * (1.0 - grey));                          // the low sun leaves it to the sky
 
 	// ---- reflection by angle: down, the bed; flat, the sky and the banks. A rough sea never closes to a mirror
@@ -542,7 +543,7 @@ void fragment() {
 		vec3 S = reflect(view, normalize(vec3(-g.x * 0.28, 1.0, -g.y * 0.28)));
 		S.y = sqrt(S.y * S.y + 0.0064) + rough * 0.55 + 0.03;
 		vec3 wide = w_sky(normalize(S)) * 0.4 + w_sky(normalize(S + vec3(0.0, 0.11, 0.0))) * 0.34 + w_sky(normalize(S + vec3(0.0, 0.26, 0.0))) * 0.26;
-		refl = max(wide + (w_dome(R.y) - w_dome(normalize(S).y + 0.09)) * 1.3 * (1.0 - 0.75 * grey), vec3(0.0)) * vec3(0.62, 0.90, 1.04);
+		refl = max(wide + (w_dome(R.y) - w_dome(normalize(S).y + 0.09)) * 1.3 * (1.0 - 0.75 * grey), vec3(0.0)) * mix(vec3(0.62, 0.90, 1.04), vec3(0.78, 0.89, 0.98), grey);
 	}
 	if (fresh > 0.01) refl = mix(refl, w_sky(R), fresh);
 	if (fresh > 0.05) {
@@ -597,7 +598,7 @@ void fragment() {
 	F = max(F, 0.34 * pow(1.0 - clamp(dot(-view, nw), 0.0, 1.0), 3.0) * edge_k);      // the film the sand carries (mv_shore_ground)
 	F *= 1.0 - foam;
 	vec3 X = refl * F;
-	X += refl * drops * 0.55 * (1.0 - foam);
+	X += w_dome(0.35) * drops * 0.42 * (1.0 - foam);
 
 	// ---- the sun, and at night the Moon: only where the surface can mirror them
 	float sun_vis = (1.0 - night) * mv_light.w * (1.0 - smoothstep(0.55, 0.95, grey));
@@ -612,14 +613,14 @@ void fragment() {
 		if (lamp.r < 0.004) continue;
 		vec3 H = (i == 0 ? mv_sun_dir : mv_moon.xyz) - view;
 		vec2 miss = -H.xz / max(H.y, 1e-3) - g;       // the slope a facet still needs
-		float k = exp(-dot(miss, miss) / (2.0 * sg * sg));
+		float k = exp(-dot(miss, miss) / (2.0 * (sg * sg + 0.0005 / (H.y * H.y))));      // a low disc is wide in slopes: its path is no narrower
 		if (k < 0.004) continue;
 		if (i == 0) glit = k;
 		vec2 gl = w_glints(FRAGCOORD.xy, k, heap, t);
 		float hot = near_g > 0.0 ? smoothstep(0.45, 0.95, exp(-dot(miss, miss) / 0.0011)) : 0.0;     // a face that mirrors the disc itself
 		float spark = mix(gl.x, hot * 6.0, near_g) + gl.y * 5.0;
 		// the sheen between the glints is cool by day (warm light on blue turns mauve), the low sun's own at dusk
-		vec3 sheen = k * k * mix(0.20 * vec3(0.66, 0.96, 1.10), vec3(0.80), i == 0 ? mv_sky.y : 0.0);
+		vec3 sheen = k * k * mix(0.20 * vec3(0.66, 0.96, 1.10), vec3(1.15), i == 0 ? mv_sky.y : 0.0);
 		path_light += lamp * (sheen + spark) * (0.35 + 0.65 * F) * (1.0 - foam) * open;
 	}
 	// the eclipse: the golden ring in a calmer copy of the surface, the dark Moon in it
