@@ -27,8 +27,11 @@ func run(t) -> void:
 	r.Q.debug_skip_to("apprentice", ID)
 	var e = Stage.of(r.S)
 	var base: Vector3 = r.S.target(r.S.current())
-	var center := base + Vector3(4.0, 0, 8.25)
-	await r.place(base + Vector3.BACK * 2.2)
+	var center := base + Vector3(0, 0, 8.25)
+	# the house's own windows sit 4.96 m either side of the middle of this wall, 3.22 m wide with their shutters open
+	for side: int in [-1, 1]:
+		r.ok(absf(2220.0 + side * 4.96 - base.x) > 1.61 + 1.46, "the book window hangs clear of the house's own")
+	await r.place(base + Vector3.BACK * 3.2)
 	await r.f(9)
 	r.eq(r.Q.objective("apprentice", r.S.current()), r.g.t("story.ep1.task.garden"), "the HUD names the rear garden before interaction")
 	r.ok(r.S._step_pos(null) == null, "books in the garden cannot be opened through the wall")

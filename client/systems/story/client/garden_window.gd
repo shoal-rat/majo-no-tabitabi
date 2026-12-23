@@ -1,6 +1,7 @@
 extends RefCounted
-## The book window fronts the baked house. Keep all visible surfaces in
-## front of its plaster, and leave the seat and the upstairs planter clear.
+## The book window fronts the baked house, in the middle of its rear wall
+## between the house's own two windows. Keep all visible surfaces in front
+## of the plaster, and leave the seat clear.
 const Art := preload("res://systems/world/atelier_mesh.gd")
 const SILL := Vector3(0.062, 1.038, 0.372)
 const NOTICE := Vector3(-1.04, 1.48, 0.224)
@@ -16,7 +17,7 @@ const INK := Color("42354a")
 ## Track a visible corner while the house hides the target. No checkpoint,
 ## progress bit or detour is required when coming from the garden itself.
 static func approach(p: Vector3, sill: Vector3) -> Vector3:
-	var center := sill + Vector3(4.0, 0.0, 8.25)
+	var center := sill + Vector3(0.0, 0.0, 8.25)
 	var d := p - center
 	if d.z < -8.46 or d.y > 4.0 or absf(d.x) > 34.0 or d.z > 34.0:
 		return Vector3.INF
