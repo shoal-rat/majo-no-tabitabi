@@ -506,7 +506,7 @@ static func cut(at: Vector3, face := 0.0, hold := 0.6) -> void:
 	if P:
 		if P.on_broom:
 			P.dismount_broom("ground")
-		P.teleport(at, at.y == 0.0)
+		P.put(at, at.y == 0.0)
 		P.yaw = face
 	var cam = G.sys("camera")
 	if cam and cam.has_method("snap"):

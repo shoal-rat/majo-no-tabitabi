@@ -478,7 +478,7 @@ func enter_wood() -> void:
 		await _wait(0.52)
 		if ses != S.session:
 			return
-		P.teleport(Vector3(x, gy + (3.2 if P.on_broom else 0.05), z), not P.on_broom)
+		P.put(Vector3(x, gy + (3.2 if P.on_broom else 0.05), z), not P.on_broom)
 		P.yaw = yaw
 		if P.on_broom and P.broom:
 			P.broom.heading = yaw
@@ -877,7 +877,7 @@ func _half_year(restore: bool) -> void:
 	if P:
 		if P.on_broom:
 			P.dismount_broom("ground")
-		P.teleport(Vector3(a.x + sin(f) * 7.5, a.y, a.z + cos(f) * 7.5), true)
+		P.put(Vector3(a.x + sin(f) * 7.5, a.y, a.z + cos(f) * 7.5), true)
 		P.yaw = f + PI
 	if S.beats:
 		S.beats.hour("afternoon", false)

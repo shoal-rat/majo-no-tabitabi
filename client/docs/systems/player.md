@@ -65,11 +65,20 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
   and the sea goes on past both. In `move_body` the outward part of her velocity fades over the last `EDGE_BAND` =
   100 m before `EDGE` = 2800 m (per axis, from the island's centre), so flying or swimming out to sea she slows to a
   stop there; inward and along the edge she moves freely. The out-of-world recovery lies past the edge, so only a
-  real fall out of the world trips it (it used to sit at 2600 m, inside the sea she can fly: crossing it put her back
-  on the last teleport's spot, snapped to the sea bed). The recovery and drowning go back to `safe`, the last spot on
-  dry ground: `teleport` records only dry ground there (not over water), and a snapped teleport on the broom over
-  water puts her on the surface, never on the bed. `tests/test_player.gd` (`_world_edge`) flies her across 2600 m,
-  into the edge on a side and at a corner, and out of the world.
+  real fall out of the world trips it. `tests/test_player.gd` (`_world_edge`) flies her across 2600 m, into the edge
+  on a side and at a corner, and out of the world.
+- Being set down. `put(p, snap = false)` is the one way to place her where she has not walked to: a journey loaded, back
+  from the water, a lost fight or a fall out of the world, a cut of the story. It loads what is missing there (the world's
+  and the region's `reach`; up to 1.5 s when it lies far off, so the picture should be dark), then takes `p` if she has
+  room there (`world.fit`), else a free floor within 2.1 m, else the nearest ground under the open sky: on her own level
+  if there is any (the street, not the roof of the house she was in), or a roof. It takes the lens along (`camera.snap`).
+  If she still falls half a second later, what `p` lay on is gone (a raft, a pillar of ice, an old save made in the air):
+  she is put on the ground below. `teleport` only moves her: for places a few steps away, tests and captures.
+- The way back. `safe` is the last dry ground she stood on. The water (2.3 s after her last breath), a lost fight (2.8 s)
+  and falling under the land with nothing below (0.45 s, or y < −60) put her there; the world keeps the solids of that
+  spot loaded however far she flies, and the picture goes dark round the moment (`ui.dip`). `rest_place()` is what a save
+  stores: where she stands or swims, from the air the nearest firm ground below (not the top of a trunk), and `safe`
+  while she lies there, sinks or falls out of the world. `tests/test_placement.gd` goes through all of it.
 - Loading guard: with a world that has `ground_ready(x, z)` (the terrain tile's heightfield and the chunk's colliders
   are in), she never drops through ground still streaming in (after a teleport or a lake change, or on a slow machine
   whose frames carry several physics steps). Standing, she keeps her height (lifted to `height_at` if the land rises);
@@ -104,7 +113,7 @@ also sweep into overhangs. The hair and coat still have their own spring contact
   `gliding`, `speed`, `sprinting`, `boosting`, `hp / max_hp`, `mana / max_mana`, `stamina / max_stamina`, `winded`,
   `outfit`, `visual_pos` (render-interpolated), `body`, `actor`, `broom` (`Broom`: `bank`, `skim`, `speed` …),
   `holding` (the loading guard held her this tick).
-- Do: `teleport(p, snap = true)`, `set_control(on)`, `mount_broom()`, `dismount_broom(reason)`, `toggle_broom()`,
+- Do: `put(p, snap = false)`, `teleport(p, snap = true)`, `rest_place()`, `set_control(on)`, `mount_broom()`, `dismount_broom(reason)`, `toggle_broom()`,
   `take_damage(amount, opts) -> float`, `heal(n)`, `spend_mana(n)`, `add_mana(n)`, `play_action(name, opts)`,
   `await set_outfit(id)`, `revive()`, `respawn()`, `recalc_stats()`.
 - Command line: `-- --at=x,z | x,y,z`, `--yaw=r`, `--outfit=id`, `--god`, `--broom`, `--wings`, `--autostart`
@@ -149,7 +158,8 @@ the lens stays at least 0.7 m high. A shortened arm against a wall can still fad
 On a clear flank the upper body and the rim light stay solid even from a metre away. The free
 look, zoom and spell ray stay live throughout. Flight and an active lock keep their own framing.
 
-The world streams around this camera, and `snap()` takes effect on the camera's next frame.
+The world streams around this camera. `snap()` takes effect on the camera's next frame; when she has been set down more
+than 100 m away the node moves to her at once, so that the world's next look round is already at the new place.
 A 0.24 m lens sphere sweeps from the head to the shoulder and then to the desired distance against layer 1.
 Recovery is gradual (2.6/s, 4/s on the broom). After a close squeeze on foot, recover the first
 two metres more quickly (up to 9.4/s) so she can see herself step away. In a free orbit, if

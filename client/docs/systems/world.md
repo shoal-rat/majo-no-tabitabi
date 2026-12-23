@@ -110,7 +110,8 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
 - **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one primitive compound and an optional city mesh per chunk.
 - Physics follows her as well as the camera: terrain heightfields and collider chunks stream within 192 m of the
   camera, of the player's feet, and of the last `settle(pos)` for `PIN_MS` = 5 s (the camera stays where it was
-  until the teleport after the settle: before this pin, the next frame's scan dropped the settled ground again).
+  until the teleport after the settle). The chunks within 8 m of the last firm ground she stood on (`player.safe`) stay
+  in however far she flies: the way back leads there.
   Heightfields and collider chunks build nearest first; a chunk parsed before a lake change is read again at once.
   `ground_ready(x, z, terrain_only = false)` says both (or the heightfield alone) are in there; the player's loading
   guard waits on it (player.md "World contract").
@@ -147,8 +148,10 @@ API (`G.sys("world")`): `height_at(x, z)`, `ground_normal(x, z)`, `anchor(name)`
 `anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `grass_clear_zones()` (room
 floors from the room shells, the water bodies and the web's settlements, city box, crown ring, flower sea and farm
 ring, where the look's grass stays off or short: look.md "Grass"), `set_flooded(on)`,
-`settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `ground_ready(x, z)` (the terrain
-heightfield and the chunk's colliders there are in), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
+`settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `reach(pos)` (the same, only if the place
+is not loaded yet), `ground_ready(x, z)` (the terrain heightfield and the chunk's colliders there are in),
+`fit(pos, radius = 0.4, height = 1.6)` (is there room for a body with its feet at `pos`: an upright capsule touches no
+solid; ask only where `ground_ready`), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
 `material(id)`, `material_factory`.
 
 Look hook: set `material_factory = func(row: Dictionary) -> Material` (systems/look does it in its setup() with

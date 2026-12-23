@@ -14,6 +14,8 @@ extends Node
 ##                                   PIN_MS after, so the teleport that follows finds them wherever the camera is
 ##   ground_ready(x, z, terrain_only = false) -> bool   the physics ground there is in (terrain heightfield +
 ##                                   chunk colliders, or the heightfield alone): the player's loading guard waits on it
+##   fit(pos, radius = 0.4, height = 1.6) -> bool   room for a body with its feet there (no solid touches it)
+##   reach(pos)                      settle(pos) if the place is not loaded yet (player.gd put)
 ##   chunk_key(x, z) / is_loaded(kind, key) / stats()
 ##   deform_offset_at / base_height_at / deform_read / base_read / deform_write / deform_batch / deform_clear /
 ##   deform_flush                    the hook magic digs craters through (systems/elements/destruction.gd)
@@ -156,6 +158,10 @@ var _scan_frames := 0
 ## far off must not take the ground from under her) and a settle() pin for PIN_MS (the teleport after it).
 const PIN_MS := 5000
 var _her := Vector3(INF, INF, INF)   # the player's feet at the last scan
+## The solids of the last firm ground she stood on stay in too, however far she flies: the water, a fall or a lost fight puts
+## her back there (player.gd put), on the roof or the bridge she left and not on the land under it.
+const BACK_R := 8.0
+var _back := Rect2i()                # the chunks within BACK_R of it, at the last scan
 var _pin := Vector3(INF, INF, INF)
 var _pin_until := 0                  # Time.get_ticks_msec() the pin lasts to; 0 = none
 var _space: RID
@@ -862,6 +868,32 @@ func ground_ready(x: float, z: float, terrain_only := false) -> bool:
 	return terrain_only or ck == null or _bodies.has(ck)
 
 
+var _fit_shape := CapsuleShape3D.new()
+var _fit_query := PhysicsShapeQueryParameters3D.new()
+
+## Is there room for a body at `pos` (its feet)? True when an upright capsule of this radius and height touches nothing
+## solid there: houses, trunks, rocks, furniture, the land. The capsule is a little slimmer and starts a little higher than
+## the body, so a step, a slope up to 40° or the wall at a shoulder does not count. Ask only where the solids are in
+## (ground_ready): beyond their radius every place looks free.
+func fit(pos: Vector3, radius := 0.4, height := 1.6) -> bool:
+	var r := radius * 0.85
+	var foot := radius * 0.275
+	_fit_shape.radius = r
+	_fit_shape.height = maxf(height - foot, r * 2.0)
+	_fit_query.shape = _fit_shape
+	_fit_query.collision_mask = 1
+	_fit_query.transform.origin = pos + Vector3.UP * (foot + _fit_shape.height * 0.5)
+	return PhysicsServer3D.space_get_direct_state(_space).intersect_shape(_fit_query, 1).is_empty()
+
+
+## settle(pos), but only when the place is not here yet: its ground is out, or it lies so far from where the world was last
+## looked round that its houses and trees are out too.
+func reach(pos: Vector3) -> void:
+	var off := Vector2(pos.x - _scan_at.x, pos.z - _scan_at.z).length()
+	if not ground_ready(pos.x, pos.z) or not off < float(R["parts"]) * 0.5:
+		settle(pos)
+
+
 func set_flooded(on: bool) -> void:
 	if on == flooded:
 		return
@@ -1383,8 +1415,11 @@ func _rect_dist(p: Vector3, i: int, j: int) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
-## Distance from the nearest collider centre (the camera at the last scan, her feet, a settle pin) to tile / chunk (i, j).
+## Distance from the nearest collider centre (the camera at the last scan, her feet, a settle pin) to tile / chunk (i, j);
+## 0 where the solids stay in for her way back.
 func _col_dist(i: int, j: int) -> float:
+	if _back.has_point(Vector2i(i, j)):
+		return 0.0
 	var d := _rect_dist(_scan_at, i, j)
 	if _her.is_finite():
 		d = minf(d, _rect_dist(_her, i, j))
@@ -1404,6 +1439,15 @@ func _player_feet() -> Vector3:
 	if pl == null or pl.get("body") == null:
 		return Vector3(INF, INF, INF)
 	return pl.pos
+
+
+func _back_cells() -> Rect2i:
+	var pl = G.sys("player")
+	var at = pl.get("safe") if pl else null
+	if not (at is Vector3) or not (absf(at.x) < HALF and absf(at.z) < HALF):
+		return Rect2i()
+	var a := Vector2i(_ci(at.x - BACK_R), _ci(at.z - BACK_R))
+	return Rect2i(a, Vector2i(_ci(at.x + BACK_R), _ci(at.z + BACK_R)) - a + Vector2i.ONE)
 
 
 func _box_dist(p: Vector3, box: Array) -> float:
@@ -1428,6 +1472,7 @@ func _scan_begin(p: Vector3) -> void:
 	_scan_at = p
 	_scan_frames = 0
 	_her = _player_feet()
+	_back = _back_cells()
 	_scan_part = 0
 
 

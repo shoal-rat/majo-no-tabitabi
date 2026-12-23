@@ -255,6 +255,12 @@ func snap() -> void:
 	_corner_want = 0.0
 	_corner_check = 0.0
 	_snap = true
+	# She has been set down far away: the lens goes along at once. The world streams in round it, and its next look round
+	# from the old place would drop the houses that have just been loaded at the new one.
+	var P = G.sys("player")
+	if cam and P is PlayerSystem and P.body and _cine == null and rig == null and track == null and not free_fly \
+			and cam.global_position.distance_squared_to(P.pos) > 1e4:
+		cam.global_position = P.pos + Vector3.UP * 3.0
 
 
 func set_behind(player_yaw: float) -> void:

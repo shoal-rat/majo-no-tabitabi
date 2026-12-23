@@ -203,6 +203,17 @@ func settle(at_pos = null) -> void:
 			pass
 
 
+## She is set down at `pos` (player.gd put): if that is a region's ground, what stands there is built when this returns, so
+## that a journey saved on a terrace does not start in the hill under it.
+func reach(pos: Vector3) -> void:
+	for id in places:
+		var q = places[id]
+		var c: Array = q.row.centre
+		if q.near_state != 2 and Vector2(pos.x - float(c[0]), pos.z - float(c[1])).length() < float(q.row.r):
+			settle(pos)
+			return
+
+
 func stats() -> Dictionary:
 	var out := {"here": here, "awake": 0, "draws": 0, "tris": 0}
 	for id in places:

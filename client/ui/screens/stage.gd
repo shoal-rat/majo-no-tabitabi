@@ -28,6 +28,10 @@ var fade_alpha := 0.0
 var _fade := {"from": 0.0, "to": 0.0, "t": 0.0, "dur": 0.0}
 var _fade_page := false      # asked for by a page over the paused world (quit), not by the world itself
 signal _faded
+const DIP_IN := 0.35         # s to go dark, and to come back
+const DIP_OUT := 0.6
+var _dip := false            # she is being carried back (player.gd): dark for a moment, beside any story fade
+var _dip_k := 0.0
 
 # place card
 var ban: Control
@@ -575,9 +579,18 @@ func fade(alpha: float, dur: float = 0.5, color = null) -> void:
 	await _faded
 
 
+## A short dark moment of the world itself, apart from the fades the story and the pages ask for: neither ends the other.
+func dip(on: bool) -> void:
+	_dip = on
+	if fade_alpha <= 0.001:
+		fade_rect.color = Color("#05060d")
+
+
 # The veil lies over the pages too. A story cut caught by a menu waits with the world, and its black stays off the page.
 func _apply_fade() -> void:
-	var a := 0.0 if G.mode == "menu" and not _fade_page else fade_alpha
+	var a := maxf(fade_alpha, smoothstep(0.0, 1.0, _dip_k))
+	if G.mode == "menu" and not _fade_page:
+		a = 0.0
 	fade_rect.modulate.a = a
 	fade_rect.visible = a > 0.001
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP if a > 0.98 else Control.MOUSE_FILTER_IGNORE
@@ -605,6 +618,9 @@ func update(rdt: float) -> void:
 		_apply_fade()
 		if k >= 1.0:
 			_faded.emit()
+	if _dip_k != float(_dip) and G.mode != "menu":
+		_dip_k = move_toward(_dip_k, float(_dip), rdt / (DIP_IN if _dip else DIP_OUT))
+		_apply_fade()
 	# vignettes follow the life total
 	var mode: String = G.mode
 	var active := mode == "play" or mode == "talk" or mode == "cutscene"

@@ -494,6 +494,12 @@ func fade(alpha: float, dur: float = 0.5, color = null) -> void:
 		await screens.stage.fade(alpha, dur, color)
 
 
+## [dip] Dark while she is carried back to firm ground (0.35 s in, 0.6 s out). Leaves the story's fades alone.
+func dip(on: bool) -> void:
+	if is_instance_valid(screens.get("stage")):
+		screens.stage.dip(on)
+
+
 func letterbox(on: bool) -> void:
 	if screens.has("stage"):
 		screens.stage.letterbox(on)
