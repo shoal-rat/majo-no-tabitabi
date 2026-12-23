@@ -5,6 +5,8 @@ extends RefCounted
 const SPIKE := preload("res://systems/combat/ice_spike.gdshader")
 const MOSS := preload("res://systems/combat/moss_coat.gdshader")
 const CURTAIN := preload("res://systems/combat/aurora.gdshader")
+const PILLAR := preload("res://systems/combat/fire_pillar.gdshader")
+const SCALES := preload("res://systems/combat/dust_coat.gdshader")
 
 static var _made := {}
 
@@ -87,6 +89,11 @@ static func slab_piece(n: int) -> ArrayMesh:
 
 static func slab_mat() -> Material:
 	return _once("slab_mat", func(): return Look.toon(Color.WHITE, {"surface": "stone", "vertex_color": true}))
+
+
+## The gold a rune stone's sign lights up with (goal_props.gd `rune0-4`).
+static func rune_mat() -> Material:
+	return _once("rune_mat", func(): return Look.toon(Color("#ffdf9a"), {"surface": "none", "emission": Color("#ffcf6a"), "emission_k": 1.1}))
 
 
 # ---- ice -------------------------------------------------------------------------------------------------------------
@@ -214,7 +221,7 @@ static func candle() -> ArrayMesh:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
 		var st := _flat()
-		var wax := Color("f3e2c0").srgb_to_linear()
+		var wax := Color("fbeed0").srgb_to_linear()
 		const N := 12
 		# the profile from the pool up; the rim is uneven
 		var prof := [[0.62, 0.0], [0.56, 0.07], [0.36, 0.13], [0.30, 0.30], [0.285, 1.2], [0.27, 1.70], [0.25, 1.80]]
@@ -250,6 +257,12 @@ static func candle() -> ArrayMesh:
 				Vector3(sin(b) * 0.016 + 0.02, 1.95, cos(b) * 0.016), Vector3(sin(b) * 0.022, 1.74, cos(b) * 0.022), Color("3a2a22"))
 		st.generate_normals()
 		return st.commit())
+
+
+## The candle's wax lets its own light through.
+static func candle_mat() -> Material:
+	return _once("candle_mat", func(): return Look.toon(Color.WHITE, {"surface": "none", "vertex_color": true, "emission": Color("ffa552"), "emission_k": 0.20,
+		"look": {"wrap": 0.6, "rim": 0.3}}))
 
 
 static func wax_mat() -> Material:
@@ -481,23 +494,57 @@ static func moss_mat() -> ShaderMaterial:
 		return m)
 
 
-## An open drum of radius and height 1: UV.x round, UV.y up.
-static func curtain() -> ArrayMesh:
-	return _once("curtain", func():
+## Moth scales that glint on a body of radius 1 and height 1, foot at the origin (scale it to the foe).
+static func scales() -> ArrayMesh:
+	return _once("scales", func():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 77
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for j in 7:
+		for i in 26:
+			var y := 0.10 + 0.92 * (i + 0.5) / 26.0
+			var a := i * 2.4
+			var r := 1.12 - 0.35 * absf(y - 0.5)
+			for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				st.set_uv(c)
+				st.set_uv2(Vector2(fmod(i * 0.618, 1.0), 0.13 + 0.12 * fmod(i * 0.37, 1.0)))
+				st.add_vertex(Vector3(sin(a) * r, y, cos(a) * r))
+		return st.commit())
+
+
+static func scales_mat() -> ShaderMaterial:
+	return _once("scales_mat", func():
+		var m := ShaderMaterial.new()
+		m.shader = SCALES
+		return m)
+
+
+## An open drum of radius and height 1 in `rows` rows: UV.x round, UV.y up.
+static func drum(rows: int) -> ArrayMesh:
+	return _once("drum%d" % rows, func():
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in rows + 1:
 			for i in 57:
 				var a := TAU * i / 56.0
-				st.set_uv(Vector2(i / 56.0, j / 6.0))
+				st.set_uv(Vector2(i / 56.0, float(j) / rows))
 				st.set_normal(Vector3(sin(a), 0, cos(a)))
-				st.add_vertex(Vector3(sin(a), j / 6.0, cos(a)))
-		for j in 6:
+				st.add_vertex(Vector3(sin(a), float(j) / rows, cos(a)))
+		for j in rows:
 			for i in 56:
 				var k := j * 57 + i
 				for q in [k, k + 57, k + 1, k + 1, k + 57, k + 58]:
 					st.add_index(q)
 		return st.commit())
+
+
+## The same drum as a pillar of fire.
+static func pillar_mat() -> ShaderMaterial:
+	return _once("pillar_mat", func():
+		var m := ShaderMaterial.new()
+		m.shader = PILLAR
+		m.set_shader_parameter("look_noise", Look.noise())
+		return m)
 
 
 static func curtain_mat() -> ShaderMaterial:

@@ -182,9 +182,9 @@ func _burn() -> void:
 	t.ok(q.burn_t < 0.0, "burn: a wet nest does not catch at once")
 	_cast("fire", q.at + Vector3.UP * 0.5)
 	await _ticks(2)
-	t.ok(q.burn_t >= 0.0, "burn: dry, it does")
+	t.ok(q.burn_t >= 0.0 and q.fire != null, "burn: dry, it does, and the flames are its own")
 	await _secs(2.8)
-	t.ok(q.done and S.have == 1 and steps == 1, "burn: one of three is ash")
+	t.ok(q.done and S.have == 1 and steps == 1 and q.fire == null, "burn: one of three is ash")
 	var c: Dictionary = S.camp
 	C.kill(c.alive[0])
 	await _secs(1.8)
@@ -201,6 +201,10 @@ func _burn() -> void:
 	await _secs(5.5)
 	t.ok(c.alive.is_empty() or c.alive.all(func(e): return e.dead), "burn: the pages have given up")
 	t.ok(Go.line().is_empty(), "burn: the line is gone")
+	E.destruction.note_burn(S.x, S.z, 3.0, 1.0)
+	S.t = 28.0
+	await _secs(3.6)
+	t.ok(not E.destruction.burns.any(func(b): return Vector2(b.x - S.x, b.z - S.z).length() < S.r), "burn: half a minute later the meadow is green again")
 	# all of them at once: the place is not beaten before the last page has come
 	S = await _camp({"goal": "burn", "pay": 25, "hatch": "paper"}, [["paper", 2]])
 	c = S.camp
@@ -265,6 +269,18 @@ func _cub() -> void:
 	t.ok(c.alive.all(func(e): return e.dead), "cub: the pack goes home with it")
 	t.ok(P.hp >= her - 0.5, "cub: and bites nobody on the way")
 	g.params["god"] = true
+	# half way through the lock she flies off, and the place is cleared away behind her
+	S = await _camp({"goal": "free", "pay": 35, "held": ["cub", "hare"]}, [["wolf", 1]])
+	var cage: Dictionary = S.props[0]
+	P.teleport(cage.at + Vector3(0, 0.2, 1.6))
+	await _ticks(4)
+	Go._begin_work(S, cage.at, 3.0, func(): Go._unlock(S, cage))
+	await _ticks(2)
+	t.ok(not Go.work.is_empty(), "cub: she is at the lock")
+	Enc.despawn_group(S.camp)
+	Go._close(S)
+	await _ticks(2)
+	t.ok(Go.work.is_empty() and not cage.done, "cub: the set goes, and her hands are free")
 
 
 func _steal() -> void:
@@ -301,6 +317,10 @@ func _hold() -> void:
 	P.teleport(S.mid + Vector3.UP * 0.2)
 	await _secs(5.4)
 	t.ok(int(S.charge / Go.HOLD_SEC * 5.0) == 1 and S.wave == 1 and S.camp.alive.size() == 2, "hold: the first stone is lit and the first wave is here")
+	t.ok(S.props[0].rune.visible and not S.props[1].rune.visible, "hold: its sign glows, the next one's does not yet")
+	var lit: Vector3 = S.props[0].at - S.mid
+	var rays: float = S.mat.get_shader_parameter("turn")
+	t.ok(absf(angle_difference(rays, atan2(lit.x, lit.z))) < 0.05, "hold: the first ray points at the first stone")
 	P.teleport(S.mid + Vector3(0, 0.2, 9.0))
 	await _secs(6.0)
 	t.ok(is_equal_approx(S.charge, Go.HOLD_SEC / 5.0), "hold: outside it sinks, but a lit stone stays lit")
@@ -311,7 +331,7 @@ func _hold() -> void:
 		await _secs(0.5)
 		for e in S.camp.alive:
 			_still(e)
-	t.ok(S.won and S.wave == 2, "hold: held to the end")
+	t.ok(S.won and S.wave == 2 and S.props.all(func(x): return x.rune.visible), "hold: held to the end, all five signs glow")
 	var hurt := true
 	for e in S.camp.alive:
 		hurt = hurt and (e.dead or e.hp < e.max_hp or e.pos.distance_to(S.mid) > 14.0)
@@ -370,10 +390,26 @@ func _topple() -> void:
 	C.kill(gm)
 	await _secs(0.4)
 	t.ok(S.won and done.size() == 1 and done[0].how == "", "topple: the golem falls, the goal is met")
+	# she turns away in the middle of it: the golem is gone, not beaten
+	S = await _camp({"goal": "topple", "pay": 48}, [["golem", 1]])
+	await _secs(0.3)
+	var had: int = sv.item_count("stardust")
+	Enc.despawn_group(S.camp)
+	await _secs(0.5)
+	t.ok(not S.won and done.is_empty() and sv.item_count("stardust") == had, "topple: she leaves, and nothing is won by that")
+	Enc.spawn_camp(S.camp)
+	_still(S.camp.alive[0])
+	await _secs(0.3)
+	C.kill(S.camp.alive[0])
+	await _secs(0.4)
+	t.ok(S.won and done.size() == 1 and done[0].how == "beaten", "topple: back again, she beats it without a column")
 	# she can be under it herself
 	S = await _camp({"goal": "topple", "pay": 48}, [["golem", 1]])
 	g.params.erase("god")
 	q = S.props[1]
+	gm = S.camp.alive[0]
+	gm.pos = q.at + Vector3(-7.0, 0, 0)       # a golem on her side would draw the column to itself
+	gm.pos.y = C.land_at(gm.pos.x, gm.pos.z)
 	P.teleport(q.at + Vector3(2.5, 0.2, 0))
 	P.iframes = 0.0
 	await _ticks(2)
@@ -506,10 +542,18 @@ func _places() -> void:
 				for tr in S.trees:
 					if Vector2(tr.pos.x - q.at.x, tr.pos.z - q.at.z).length() < q.r + 0.3:
 						bad.append("thing %d in a tree" % q.n)
+				if W.off(S.loose, q.at.x, q.at.z) < q.r:
+					bad.append("thing %d in a wall, a fence or a bush" % q.n)
+			if not S.hearth.is_empty() and W.off(S.loose, S.hearth.at.x, S.hearth.at.z) < 1.2:
+				bad.append("hearth in a wall, a fence or a bush")
 			for e in c.alive:
 				if not W.fit(e.pos, e.radius, e.height) or C.is_water(e.pos.x, e.pos.z):
 					bad.append(e.type)
 			if S.goal == "hold":
+				if S.hearth.is_empty() or Vector2(S.hearth.at.x - S.mid.x, S.hearth.at.z - S.mid.z).length() < Go.RING_R + 0.8:
+					bad.append("hearth in the ring")
+				if W.off(S.loose, S.mid.x, S.mid.z) < Go.RING_R or Go._air(S, S.mid) < Go.RING_R:
+					bad.append("something stands in the ring")
 				for k in 7:                    # room to stand all over the ring
 					var a := k * TAU / 6.0
 					var p: Vector3 = S.mid + Vector3(sin(a), 0, cos(a)) * (2.6 if k < 6 else 0.0)

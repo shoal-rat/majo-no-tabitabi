@@ -9,7 +9,7 @@ extends RefCounted
 ##   silence  打下铃铛   three bells on posts; as long as they ring they call moths
 ##   topple   推倒石柱   a cracked column falls the way she strikes it, 60 % of a golem's life
 ##   calm     点上火盆   frost-mad stags are deer again once three braziers burn
-##   cub      放了小狼   the pack only wants its cub back
+##   cub      放走小狼   the pack only wants its cub back
 ## Afterwards the place is quiet for REST seconds of play (three days): the camp's own fire burns and gives tea, animals
 ## graze, what she did stays to be seen. Then somebody moves in again, with another goal where the row has a `then`.
 ## encounters.gd calls resting() and muster() before it spawns a camp, open() after; combat.gd calls update(). State:
@@ -197,6 +197,8 @@ func _build(g: Dictionary, after: bool) -> Dictionary:
 	C.world.add_child(S.root)
 	var trees = G.sys("craft")
 	S["trees"] = trees.trees_near(_land(S.x, S.z), S.r + 5.0) if trees and trees.has_method("trees_near") else []
+	var W = G.sys("world")
+	S["loose"] = W.loose(S.x, S.z, S.r + 5.0) if W and W.has_method("loose") else []
 	live.append(S)
 	match goal:
 		"burn": _nests(S)
@@ -225,8 +227,8 @@ func _tread(S: Dictionary) -> void:
 
 func _close(S: Dictionary) -> void:
 	live.erase(S)
-	if work.get("S") == S:
-		work.clear()
+	if is_same(work.get("S"), S):
+		_leave_work()
 	var es = G.sys("elements")
 	for q in S.props:
 		if es:
@@ -242,7 +244,6 @@ func _close(S: Dictionary) -> void:
 func clear() -> void:
 	while not live.is_empty():
 		_close(live.back())
-	work.clear()
 
 
 func update(dt: float) -> void:
@@ -309,9 +310,15 @@ static func _air(S: Dictionary, p: Vector3) -> float:
 	return d
 
 
+## How far it is to the nearest field wall, fence, hedge, bush, bale or crop.
+static func _off(S: Dictionary, p: Vector3) -> float:
+	var W = G.sys("world")
+	return INF if S.loose.is_empty() else W.off(S.loose, p.x, p.z)
+
+
 ## Open, level ground for something of radius r, about `d` m from the middle of the camp in direction `a`. The same camp
-## always gets the same places. Out from under the trees if there is such a place (what is tall needs more air), else
-## closer to them, else anywhere it fits.
+## always gets the same places. Clear of walls, fences and crops, and out from under the trees if there is such a place
+## (what is tall needs more air), else closer to them, else anywhere it fits.
 func _spot(S: Dictionary, a: float, d: float, r: float, tall: float) -> Vector3:
 	var W = G.sys("world")
 	var air := 1.6 + 0.42 * tall
@@ -320,9 +327,11 @@ func _spot(S: Dictionary, a: float, d: float, r: float, tall: float) -> Vector3:
 		var b := a + 0.21 * ((n + 1) / 2) * (1.0 if n % 2 else -1.0)
 		var e := d * (1.0 - 0.09 * (n % 4))
 		var p := _land(S.x + sin(b) * e, S.z + cos(b) * e)
-		var ok: bool = not C.is_water(p.x, p.z) and _air(S, p) > air * [1.0, 0.6, 0.0][k / 21]
+		var ok: bool = not C.is_water(p.x, p.z) and _air(S, p) > air * [1.0, 0.6, 0.0][k / 21] and _off(S, p) > r + 0.25
 		for q in S.props:
 			ok = ok and Vector2(q.at.x - p.x, q.at.z - p.z).length() > r + q.r + 1.1
+		if S.has("mid"):                  # out of the ring and of the way into it
+			ok = ok and Vector2(S.mid.x - p.x, S.mid.z - p.z).length() > RING_R + r + 1.4
 		for j in 4:
 			ok = ok and absf(C.land_at(p.x + [r, -r, 0.0, 0.0][j], p.z + [0.0, 0.0, r, -r][j]) - p.y) < 0.16 + 0.42 * r
 		if ok and (W == null or not W.has_method("fit") or W.fit(p, r + 0.2, tall)):
@@ -416,8 +425,7 @@ func _work_step(dt: float) -> void:
 	if P.dead or G.mode != "play" or P.guarding or P.on_broom or P.hp < work.hp - 0.5 or P.pos.distance_to(work.from) > 1.1:
 		if not P.dead and G.mode == "play":
 			C.ctext.text(work.at + Vector3.UP * 1.5, G.t("combat.goal.slip"), {"kind": "word", "color": Color("#ffd0a0"), "size": 0.9, "dur": 1.1})
-		work = {}
-		P.play_action("stop")
+		_leave_work()
 		return
 	work.t += dt
 	work.tick -= dt
@@ -427,9 +435,13 @@ func _work_step(dt: float) -> void:
 		C.fx.burst("spark", work.at + Vector3.UP * 0.7, {"scale": 0.4, "color": COL[work.S.goal]})
 	if work.t >= work.sec:
 		var fn: Callable = work.done
-		work = {}
-		P.play_action("stop")
+		_leave_work()
 		fn.call()
+
+
+func _leave_work() -> void:
+	work = {}
+	C.player.play_action("stop")
 
 
 # ---- one step further, and the end ---------------------------------------------------------------------------------------
@@ -514,7 +526,7 @@ func _thaw_out(S: Dictionary) -> void:
 func _herd(S: Dictionary, kind: String, x: float, z: float) -> void:
 	var life = G.sys("life")
 	var H = life.modules.get("herds") if life and life.get("modules") is Dictionary else null
-	if kind == "" or S.has("herd") or H == null or not H.has_method("spawn_at") or int(G.quality.get("tier", 3)) < 1:
+	if kind == "" or S.has("herd") or H == null or not H.has_method("spawn_at") or E._small():
 		return
 	var gr = H.spawn_at(kind, x, z)
 	if gr != null:
@@ -552,8 +564,8 @@ func _hearth(S: Dictionary) -> void:
 
 
 ## A fire (fx/hearth.gd: tongues, smoke, embers, its light) of `size` m on `n`, its foot at height y.
-static func _fire(n: Node3D, y: float, size: float, spread: float, ground: float) -> Node3D:
-	var f := Fire.new({"size": size, "spread": spread, "ground": ground, "range": 9.0, "light": 0.5 if int(G.quality.get("tier", 3)) >= 2 else 0.0})
+func _fire(n: Node3D, y: float, size: float, spread: float, ground: float) -> Node3D:
+	var f := Fire.new({"size": size, "spread": spread, "ground": ground, "range": 9.0, "light": 0.0 if E._small() else 0.5})
 	f.position.y = y
 	n.add_child(f)
 	return f
@@ -601,6 +613,7 @@ func _after_step(S: Dictionary, dt: float) -> void:
 	match S.goal:
 		"free", "cub": _free_step(S, dt)
 		"topple": _topple_step(S, dt)
+		"burn": _green(S, dt)
 		"silence":
 			for q in S.props:            # the last one still has to come down
 				_swing(q, dt)
@@ -614,6 +627,17 @@ func _quiet(S: Dictionary) -> void:
 	_light(S)
 	var a: float = S.turn + 0.9
 	_herd(S, str(S.row.get("herd", "")), S.x + sin(a) * (S.r + 16.0), S.z + cos(a) * (S.r + 16.0))
+
+
+## Fire ran through the grass between the nests: within half a minute of the last one it is green again.
+func _green(S: Dictionary, dt: float) -> void:
+	S.ring_t -= dt
+	if S.t < 5.0 or S.t > 31.0 or S.ring_t > 0.0:
+		return
+	S.ring_t = 0.5
+	var es = G.sys("elements")
+	if es and es.get("destruction") != null and es.destruction.has_method("unburn"):
+		es.destruction.unburn(S.x, S.z, S.r + 14.0, maxf(0.0, 1.0 - (S.t - 5.0) / 25.0))
 
 
 ## An old camp she comes back to: everything as she left it.
@@ -651,13 +675,15 @@ func _nests(S: Dictionary) -> void:
 		q.mi.scale = Vector3.ONE * NEST
 		q["burn_t"] = -1.0
 		q["idle"] = 0.0
-		_react(q, {"material": "paper", "burn_time": 30.0, "radius": 0.95, "height": 1.0, "on": {"ignite": func(_i): _nest_lit(S, q)}})
+		q["fire"] = null
+		_react(q, {"material": "paper", "burn_time": 30.0, "radius": 0.95, "height": 0.6, "on": {"ignite": func(_i): _nest_lit(S, q)}})      # so low that no second fire burns above ours
 
 
 func _nest_lit(S: Dictionary, q: Dictionary) -> void:
 	if q.done or q.burn_t >= 0.0:
 		return
 	q.burn_t = 0.0
+	q.fire = _fire(q.node, 0.45, 1.5, 0.55, 0.45)
 	C.fx.burst("embers", q.at + Vector3.UP * 0.8, {"scale": 1.4})
 	C.sfx("paper", {"pos": q.at, "vol": 0.9, "pitch": 0.7})
 	for e: Foe in C.within(q.at, 3.2):
@@ -678,6 +704,7 @@ func _burn_step(S: Dictionary, dt: float) -> void:
 		if q.burn_t >= 0.0:
 			q.burn_t += dt
 			q.mi.scale.y = NEST * (1.0 - 0.45 * clampf(q.burn_t / 2.6, 0.0, 1.0))      # it sinks as it burns
+			q.fire.heat = 1.0 if q.burn_t < 1.8 else 1.0 - 0.7 * (q.burn_t - 1.8) / 0.8
 			if q.burn_t > 2.6:
 				_ash(q)
 				C.fx.burst("smoke", q.at + Vector3.UP * 0.5, {"scale": 1.6})
@@ -726,11 +753,14 @@ func _ash(q: Dictionary) -> void:
 	if es and q.get("reactor") != null:
 		es.unregister(q.reactor)
 		q.reactor = null
+	if q.fire != null:
+		q.fire.queue_free()
+		q.fire = null
 	q.mi.scale = Vector3.ONE * NEST
 	q.mi.mesh = Props.piece("nest_ash")
 
 
-# ---- 打开笼子 · 放了小狼 -------------------------------------------------------------------------------------------------------
+# ---- 打开笼子 · 放走小狼 -------------------------------------------------------------------------------------------------------
 
 func _cages(S: Dictionary) -> void:
 	var held: Array = S.row.get("held", ["fox"])
@@ -903,7 +933,7 @@ func _ring_place(S: Dictionary) -> Vector3:
 		var d := 2.2 * ((k + 7) / 8)
 		var a: float = S.turn + k * TAU / 8.0 + d
 		var c := _land(S.x + sin(a) * d, S.z + cos(a) * d)
-		var air := minf(_air(S, c), RING_R + 1.7)
+		var air := minf(minf(_air(S, c), _off(S, c) + 1.2), RING_R + 1.7)
 		if air > most and _level_round(c):
 			best = c
 			most = air
@@ -932,7 +962,8 @@ func _ring_turn(S: Dictionary, c: Vector3) -> float:
 		var air := 1.4
 		for i in 5:
 			var b := a + TAU * i / 5.0
-			air = minf(air, _air(S, c + Vector3(sin(b), 0, cos(b)) * (RING_R + 0.7)))
+			var p := c + Vector3(sin(b), 0, cos(b)) * (RING_R + 0.7)
+			air = minf(air, minf(_air(S, p), _off(S, p) + 0.8))
 		if air > most:
 			best = a
 			most = air
@@ -942,16 +973,18 @@ func _ring_turn(S: Dictionary, c: Vector3) -> float:
 func _stones(S: Dictionary) -> void:
 	var c := _ring_place(S)
 	var turn := _ring_turn(S, c)
-	var stone := _once_stone()
 	for i in 5:
 		var a := turn + TAU * i / 5.0
 		var at := _land(c.x + sin(a) * (RING_R + 0.7), c.z + cos(a) * (RING_R + 0.7))
 		var q := _stand(S, at, a + PI, 0.45, _cyl(0.36, 1.5), 0.7)
-		_mesh(q.node, "stone%d" % i, stone)
+		_mesh(q.node, "stone%d" % i)
+		q["rune"] = _mesh(q.node, "rune%d" % i, Stock.rune_mat())
+		q.rune.visible = false
 	var mi := MeshInstance3D.new()
 	mi.mesh = _drape(c, RING_R)
 	var m := ShaderMaterial.new()
 	m.shader = RING
+	m.set_shader_parameter("turn", turn)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	S.root.add_child(mi)
@@ -959,10 +992,6 @@ func _stones(S: Dictionary) -> void:
 	S["mat"] = m
 	S["mid"] = c
 	_ring_level(S)
-
-
-func _once_stone() -> Material:
-	return G.sys("world").details.material()
 
 
 ## A disc of radius r that lies on the land round `c`; UV = place in the disc, -1..1.
@@ -985,8 +1014,11 @@ func _drape(c: Vector3, r: float) -> ArrayMesh:
 	return st.commit()
 
 
+## The light runs round the ring from stone to stone; a stone it has reached stays lit.
 func _ring_level(S: Dictionary) -> void:
 	S.mat.set_shader_parameter("fill", clampf(S.charge / HOLD_SEC, 0.0, 1.0))
+	for q in S.props:
+		q.rune.visible = S.charge >= HOLD_SEC * (q.n + 1) / 5.0 - 0.001
 
 
 func _hold_step(S: Dictionary, dt: float) -> void:
@@ -1002,9 +1034,8 @@ func _hold_step(S: Dictionary, dt: float) -> void:
 	_ring_level(S)
 	var lit := int(S.charge / HOLD_SEC * 5.0)
 	if lit > was:
-		var a: float = S.turn + TAU * (lit - 1) / 5.0
-		var at := _land(c.x + sin(a) * (RING_R + 0.7), c.z + cos(a) * (RING_R + 0.7)) + Vector3.UP * 1.0
-		C.fx.burst("charge_done", at, {"color": COL.hold, "scale": 1.1})
+		var at: Vector3 = S.props[lit - 1].at + Vector3.UP
+		C.fx.burst("charge_done", at, {"color": Color("#ffdc8c"), "scale": 1.1})
 		C.sfx("shrine_bell", {"pos": at, "pitch": 0.9 + 0.08 * lit, "vol": 0.7})
 		G.emit("camp:step", {"id": S.id, "have": lit, "need": 5})
 	var waves: Array = S.row.get("waves", [])
@@ -1198,15 +1229,14 @@ func _topple_step(S: Dictionary, dt: float) -> void:
 			q.node.basis = Basis(axis, PI * 0.5 * u * u * u)
 			if u >= 1.0:
 				_crash(S, q)
-	if not S.won and S.t > 1.5 and not _golem(S):
-		_win(S, "" if S.get("struck", false) else "beaten")
-
-
-func _golem(S: Dictionary) -> bool:
+	if S.won:
+		return
 	for e: Foe in S.camp.alive:
 		if not e.dead and e.type == "golem":
-			return true
-	return false
+			S["golem"] = e
+			return
+	if S.has("golem") and S.golem.hp <= 0.0:       # it has fallen; one she only left behind still has its life
+		_win(S, "" if S.get("struck", false) else "beaten")
 
 
 func _lie(q: Dictionary, yaw: float) -> void:

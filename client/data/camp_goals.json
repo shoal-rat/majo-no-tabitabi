@@ -27,7 +27,7 @@
     "pass_ruin_s": {"goal": "topple", "pay": 42, "herd": "rabbit",
       "then": {"goal": "hold", "pay": 44, "waves": [[0.3, "paper", 2]], "herd": "rabbit"}},
     "pass_stags": {"goal": "calm", "pay": 48, "herd": "deer",
-      "then": {"goal": "hold", "pay": 48, "waves": [[0.3, "wisp", 1], [0.7, "wisp", 1]], "herd": "deer"}},
+      "then": {"goal": "silence", "pay": 48, "kinds": [["froststag", 1], ["moth", 2]], "calls": 1, "herd": "deer"}},
     "pass_post": {"goal": "hold", "pay": 50, "waves": [[0.2, "moth", 2], [0.6, "raider", 1]],
       "then": {"goal": "free", "pay": 48, "held": ["sheep", "sheep"], "herd": "sheep"}},
     "pass_roost": {"goal": "silence", "pay": 40, "kinds": [["moth", 3]], "calls": 1, "herd": "deer",
@@ -43,7 +43,7 @@
   },
   "CAMPS": [
     {"id": "west_ring", "x": -1692, "z": 9, "r": 12, "tier": 3, "kinds": [["caster", 2]], "respawn": 380},
-    {"id": "west_fold", "x": -1637, "z": 285, "r": 12, "tier": 3, "kinds": [["caster", 1], ["raider", 1]], "respawn": 380},
+    {"id": "west_fold", "x": -1638, "z": 295, "r": 12, "tier": 3, "kinds": [["caster", 1], ["raider", 1]], "respawn": 380},
     {"id": "west_nests", "x": -1734, "z": 128, "r": 11, "tier": 3, "kinds": [["paper", 3], ["wisp", 1]], "respawn": 340},
     {"id": "coast_cut", "x": 1849, "z": -314, "r": 12, "tier": 1, "kinds": [["golem", 1]], "respawn": 400}
   ]

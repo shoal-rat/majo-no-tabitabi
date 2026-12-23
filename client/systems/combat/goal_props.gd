@@ -5,25 +5,28 @@ extends "res://systems/world/atelier_mesh.gd"
 ## boundary stones of Gotland, Japanese fire-watch bells, the columns of Paestum, Provençal vine-stock braziers.
 const TWIG := [Color("6b4a36"), Color("805b40"), Color("54392f"), Color("93704e")]
 const PAPER := [Color("f7ecd0"), Color("efdcb2"), Color("fff6e2"), Color("e2cda2")]
+const PAGE := [Color("fff0c6"), Color("fbdf9e"), Color("fff8e2"), Color("f6d08c")]      # those that have lain in the sun
 const INKY := Color("3a3050")
 const STRAW := Color("dcae55")
 const CHAR := Color("2b2527")
 const ROCK := Color("a49c90")
-const RUNE := Color("8fe0ff")
+const RUNE := Color("6d93a8")
 const BRONZE := Color("9c7a45")
 
 static var _made := {}
 var _rng := RandomNumberGenerator.new()
 
 
-## The mesh `id` (nest, nest_ash, cage, cage_door, lock, crate, crate_gone, stone0-4, post, bell, column, column_down,
-## brazier, coals, hearth).
+## The mesh `id` (nest, nest_ash, cage, cage_door, lock, crate, crate_gone, stone0-4, rune0-4, post, bell, column,
+## column_down, brazier, coals, hearth).
 static func piece(id: String) -> ArrayMesh:
 	if not _made.has(id):
 		var k = new()
 		k._rng.seed = hash(id) & 0xffff
 		if id.begins_with("stone"):
 			k._stone(int(id.substr(5)))
+		elif id.begins_with("rune"):
+			k._rune(int(id.substr(4)))
 		else:
 			k.call("_" + id)
 		_made[id] = k.build()
@@ -69,33 +72,73 @@ func _sheet(p: Vector3, along: Vector3, down: Vector3, n: Vector3, w: float, h: 
 			face(a, b, b + down * 0.022, a + down * 0.022, INKY, SILK, 0.02, 0.02)
 
 
-## Twigs laid round and round, torn pages woven through them, a dark hollow in the middle.
+## A page crumpled to a ball: creased facets, a few strokes of ink still on it.
+func _ball(c: Vector3, r: float, col: Color) -> void:
+	const N := 7
+	const M := 5
+	var net: Array = []
+	for j in M + 1:
+		var row: Array = []
+		for i in N:
+			var a := PI * j / M
+			row.append(c + (radial(TAU * (i + 0.5 * (j % 2)) / N) * sin(a) + U * cos(a)) * r * (_r(0.84, 1.10) if j % M else 0.94))
+		net.append(row)
+	for j in M:
+		for i in N:
+			var k := (i + 1) % N
+			var s: int = j % 2          # the rows are half a step apart: two triangles a field
+			var q: Array = [[net[j][i], net[j][k], net[j + 1][i]], [net[j][k], net[j + 1][k], net[j + 1][i]]] if s == 0 else [[net[j][i], net[j + 1][k], net[j + 1][i]], [net[j][i], net[j][k], net[j + 1][k]]]
+			for f in q:
+				face(f[0], f[2], f[1], f[1], col.darkened(_r(0.0, 0.13)))
+	for i in 5:
+		var a: Vector3 = (net[1 + i % 3][i] - c) * 1.02
+		var b: Vector3 = (net[1 + i % 3][i + 1] - c) * 1.02
+		beam(c + a.lerp(b, 0.2), c + a.lerp(b, 0.75), 0.016, INKY, BASE, 0.008)
+
+
+## Twigs laid round and round, torn pages woven through them like feathers, and in the hollow what it hatches: three balls
+## of crumpled script. Bookmarks hang over the rim and stir before anything else does.
 func _nest() -> void:
-	for ring in 4:
-		var r := 0.62 + 0.09 * ring - 0.03 * ring * ring
-		var y := 0.07 + 0.15 * ring
-		for i in 13:
-			var a := TAU * i / 13.0 + ring * 0.7 + _r(-0.1, 0.1)
-			var span := _r(0.55, 0.95)
-			var out := _r(-0.05, 0.09)
+	for ring in 5:
+		var r := 0.63 + 0.095 * ring - 0.024 * ring * ring
+		var y := 0.05 + 0.125 * ring
+		for i in 11:
+			var a := TAU * i / 11.0 + ring * 0.7 + _r(-0.1, 0.1)
+			var span := _r(0.60, 1.0)
+			var out := _r(-0.04, 0.07)
 			var pts := PackedVector3Array()
 			for j in 5:
 				var u := j / 4.0 - 0.5
 				pts.append(radial(a + span * u) * (r + out + 0.20 * u * u + 0.05 * sin(j * 2.0 + i)) + U * (y + _r(-0.03, 0.05) + 0.10 * u * (1.0 if i % 2 else -1.0)))
-			cord(pts, _r(0.016, 0.032), _of(TWIG), BASE, 4)
-	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.66, 0.03), Vector2(0.72, 0.30), Vector2(0.62, 0.55), Vector2(0.46, 0.50), Vector2(0.28, 0.32), Vector2(0.002, 0.24)]),
-		Color("4a3a3f"), 14)
-	for i in 30:
-		var a := TAU * (i * 0.382) + _r(-0.1, 0.1)
+			cord(pts, _r(0.020, 0.036), _of(TWIG).lightened(0.10), BASE, 4)
+	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.64, 0.03), Vector2(0.71, 0.30), Vector2(0.62, 0.54), Vector2(0.48, 0.50), Vector2(0.30, 0.36), Vector2(0.002, 0.30)]),
+		Color("6a4b3c"), 14)
+	for i in 13:                 # flat out over the rim, where the light falls on them
+		var a := TAU * i / 13.0 + _r(-0.12, 0.12)
 		var d := radial(a)
 		var side := U.cross(d)
-		var tier := i % 3
-		var p: Vector3 = d * [0.60, 0.70, 0.74][tier] + U * [0.66, 0.50, 0.30][tier]
-		var out: Vector3 = (d * [0.55, 0.85, 0.95][tier] - U * [0.80, 0.52, 0.30][tier] + side * _r(-0.35, 0.35)).normalized()
-		_sheet(p, side.rotated(out, _r(-0.5, 0.5)), out, (U * 0.75 + d * 0.5).normalized(), _r(0.26, 0.42), _r(0.30, 0.46), _r(-0.06, 0.12), _of(PAPER), i % 2 == 0)
-	for i in 8:
-		var d := radial(TAU * i / 8.0 + 0.3)
-		_sheet(d * 0.44 + U * 0.56, U.cross(d), (-d * 0.55 - U * 0.62).normalized(), (U * 0.8 - d * 0.5).normalized(), 0.30, 0.32, 0.03, _of(PAPER).darkened(0.06), i % 2 == 1)
+		var out: Vector3 = (d + U * _r(-0.30, 0.06) + side * _r(-0.35, 0.35)).normalized()
+		_sheet(d * 0.56 + U * (0.60 + 0.025 * (i % 3)), side.rotated(U, _r(-0.35, 0.35)), out, U, _r(0.28, 0.40), _r(0.36, 0.54), _r(-0.10, 0.12), _of(PAGE), i % 3 != 2)
+	for i in 9:                  # and between the twigs
+		var a := TAU * i / 9.0 + 0.3 + _r(-0.15, 0.15)
+		var d := radial(a)
+		var side := U.cross(d)
+		var out: Vector3 = (d * 0.85 - U * _r(0.35, 0.65) + side * _r(-0.35, 0.35)).normalized()
+		_sheet(d * 0.72 + U * _r(0.28, 0.40), side.rotated(out, _r(-0.5, 0.5)), out, (U * 0.75 + d * 0.5).normalized(), _r(0.24, 0.36), _r(0.24, 0.36), _r(-0.04, 0.10), _of(PAGE), i % 2 == 0)
+	for i in 3:
+		var d := radial(TAU * i / 3.0 + 0.5)
+		_ball(d * 0.235 + U * (0.60 + 0.03 * i), 0.215 + 0.012 * i, PAGE[(i + 2) % 4])
+	for i in 4:                  # bookmarks
+		var d := radial([0.7, 2.5, 4.2, 5.5][i])
+		var col: Color = [RED, TEAL, RED, GILT][i]
+		var side := U.cross(d) * 0.036
+		var a := d * 0.46 + U * 0.60
+		var b := d * 0.86 + U * 0.63
+		face(a - side, a + side, b + side, b - side, col, SILK, 0.0, 0.01)
+		for j in 3:
+			var p := b + (d * 0.10 - U * 0.42) * (j / 3.0)
+			var q := b + (d * 0.10 - U * 0.42) * ((j + 1) / 3.0)
+			face(p - side, p + side, q + side, q - side, col.darkened(0.06 * j), SILK, 0.01 + 0.03 * j, 0.04 + 0.03 * j)
 
 
 ## Burnt out: a black ring, grey ash, and green coming up through it.
@@ -243,10 +286,38 @@ func _crate_gone() -> void:
 
 # ---- rune stones ---------------------------------------------------------------------------------------------------------------
 
-## One of the five round a ring: a leaning boundary stone, picture side to +z, three strokes of light cut into it.
+## The signs, strokes of a made-up script: [x, y, x, y], y in heights of the stone.
+const SIGNS := [[[0, 0.30, 0, 0.78], [0, 0.62, 0.14, 0.74], [0, 0.48, -0.14, 0.60]], [[-0.10, 0.34, 0.10, 0.76], [0.10, 0.34, -0.10, 0.76], [-0.13, 0.55, 0.13, 0.55]],
+	[[-0.10, 0.32, -0.10, 0.76], [-0.10, 0.76, 0.11, 0.60], [0.11, 0.60, -0.10, 0.46]], [[0, 0.32, 0, 0.60], [0, 0.60, 0.13, 0.76], [0, 0.60, -0.13, 0.76]],
+	[[-0.11, 0.38, 0.0, 0.76], [0.11, 0.38, 0.0, 0.76], [0.0, 0.32, 0.0, 0.50]]]
+
+
+static func _tall(n: int) -> float:
+	return 1.10 + 0.16 * ((n * 2) % 5)
+
+
+static func _lean(n: int) -> Basis:
+	return Basis(F, 0.09 * sin(n * 2.4 + 0.7)) * Basis(R, 0.05 * sin(n * 1.7) - 0.01)
+
+
+## Its sign on both faces (she comes from outside), `w` wide and standing `out` from the middle.
+func _sign(n: int, w: float, out: float, depth: float, col: Color) -> void:
+	var h := _tall(n)
+	var lean := _lean(n)
+	for q in SIGNS[n % 5]:
+		for s in [1.0, -1.0]:
+			beam(lean * Vector3(q[0] * s, q[1] * h, out * s), lean * Vector3(q[2] * s, q[3] * h, out * s), w, col, BASE, depth)
+
+
+## What lights up on it once she has held the ring that long.
+func _rune(n: int) -> void:
+	_sign(n, 0.058, 0.136, 0.022, Color.WHITE)
+
+
+## One of the five round a ring: a leaning boundary stone, picture side to +z, its sign cut into both faces.
 func _stone(n: int) -> void:
-	var h := 1.10 + 0.16 * ((n * 2) % 5)
-	var lean := Basis(F, _r(-0.10, 0.10)) * Basis(R, _r(-0.06, 0.04))
+	var h := _tall(n)
+	var lean := _lean(n)
 	var out: Array[Vector2] = []
 	for q in [Vector2(-0.30, -0.25), Vector2(0.30, -0.25), Vector2(0.27, 0.45), Vector2(0.36, 0.78), Vector2(0.24, 0.97), Vector2(0.0, 1.05), Vector2(-0.24, 0.97), Vector2(-0.36, 0.78), Vector2(-0.27, 0.45)]:
 		out.append(Vector2(q.x * _r(0.93, 1.07), q.y * h))
@@ -268,13 +339,7 @@ func _stone(n: int) -> void:
 			else:
 				face(e[1], e[0], e[3], e[2], tone.darkened(0.08))
 				face(e[2], e[3], c, c, tone.darkened(0.12))
-	# the sign: strokes of a made-up script
-	var strokes: Array = [[[0, 0.30, 0, 0.78], [0, 0.62, 0.14, 0.74], [0, 0.48, -0.14, 0.60]], [[-0.10, 0.34, 0.10, 0.76], [0.10, 0.34, -0.10, 0.76], [-0.13, 0.55, 0.13, 0.55]],
-		[[-0.10, 0.32, -0.10, 0.76], [-0.10, 0.76, 0.11, 0.60], [0.11, 0.60, -0.10, 0.46]], [[0, 0.32, 0, 0.60], [0, 0.60, 0.13, 0.76], [0, 0.60, -0.13, 0.76]],
-		[[-0.11, 0.38, 0.0, 0.76], [0.11, 0.38, 0.0, 0.76], [0.0, 0.32, 0.0, 0.50]]][n % 5]
-	for q in strokes:                # on both faces: she comes from outside
-		for s in [1.0, -1.0]:
-			beam(lean * Vector3(q[0] * s, q[1] * h, 0.133 * s), lean * Vector3(q[2] * s, q[3] * h, 0.133 * s), 0.036, RUNE, LAMP, 0.018)
+	_sign(n, 0.036, 0.133, 0.018, RUNE)
 	for i in 5:
 		var d := radial(i * 1.3 - 1.0)
 		bead(d * _r(0.24, 0.40) + U * 0.02, _r(0.07, 0.13), 0.08, ROCK.darkened(_r(0.05, 0.2)))
@@ -380,6 +445,7 @@ func _foot() -> void:
 
 func _column() -> void:
 	_foot()
+	lathe(Vector3(0, 0.46, 0), PackedVector2Array([Vector2(0.62, 0.0), Vector2(0.50, 5.0)]), STONE.darkened(0.55), 16)      # no sky between the drums
 	for k in 4:
 		_drum(k, Vector3(0.012 * sin(k * 2.0), 0.46 + DRUMS[k], 0.014 * cos(k * 3.0)), Basis(U, k * 0.4))
 	ivy(Vector3(0.10, 3.7, 0.70), 3.2, 4, F)
