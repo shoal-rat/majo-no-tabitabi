@@ -161,7 +161,7 @@ void fragment() {
 	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], carried)) discard;
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(texture(albedo_tex, UV));
 	if (use_vertex_color && !combed) c *= COLOR;
-	if (wisps && cel_q.w <= 0.0) c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(1.7)) * 0.9;
+	if (wisps && cel_q.w <= 0.0) c.rgb *= 0.27 + 0.5 * cel_lum(c.rgb);   // back from the pale dye to a little above the locks
 	if (combed && cel_q.w <= 0.0) c.rgb = mix(vec3(cel_lum(c.rgb)), c.rgb, 0.70);   // the grade gives the colour back: dyed hair comes out as painted
 	bool garment = cel_g.z > 0.5;
 	v_grain = 0.0;

@@ -387,7 +387,7 @@ class Style {
   }
 
   /** a single hair, cut from the middle of a tile: whole at any distance, its taper is the ribbon's own */
-  hair(pts, o = {}) { return this.lock(pts, { w: 0.9, tile: 5, across: [0.42, 0.58], v: [0.1, 0.6], cols: 1, arc: 0, fan: 0, taper: [0.5, 1], tip: 0.15, root: 0.4, batch: this.fine, lean: 0.9, step: 0.014, free: 1, gap: 5, tone: this.j(0.6, 1), ...o }); }
+  hair(pts, o = {}) { return this.lock(pts, { w: 0.55, tile: 5, across: [0.42, 0.58], v: [0.1, 0.6], cols: 1, arc: 0, fan: 0, taper: [0.5, 1], tip: 0.15, root: 0.4, batch: this.fine, lean: 0.9, step: 0.014, free: 1, gap: 5, tone: this.j(0.6, 1), ...o }); }
 
   /** three strands plaited along a path; o.w half width of the plait (mm) */
   plait(pts, o) {
@@ -474,7 +474,7 @@ class Style {
   cap(line, lift = 3.5, o = {}) {
     const B = o.batch || this.locks, base = B.count, W = 30, H = 9;
     for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
-      const th = x / W * 360, ph = (o.from || 0) + (line(th) - (o.from || 0)) * y / H;
+      const th = x / W * 360, ph = line(th) * y / H;
       const p = this.body.clear(this.body.over(th, ph, lift * (1 - 0.6 * smooth(0.85, 1, y / H))), 0.0008), n = this.hull(p);
       B.p.push(...p); B.n.push(...n); B.uv.push((4.05 + 0.9 * ((x * 5 % W) / W)) / 8, 0.05 + 0.3 * y / H); B.c.push(0.3, 0, 0.5, 0);
       const bw = this.weigh(p, 0, { kind: 'head' });
@@ -535,7 +535,7 @@ function her(hat) {
   const cut = hat ? (p) => phOf(p) < 38 : null;
   const L = (pts, o) => S.lock(pts, { cut, ...o });
   // under everything
-  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(58, 104, smooth(15, 95, a)) + 26 * smooth(110, 160, a); }, 5, { from: hat ? 38 : 0 });
+  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(58, 104, smooth(15, 95, a)) + 26 * smooth(110, 160, a); }, 5);
 
   // ---- the long back: a dark layer, a full one, and tresses of three locks each that sway and part over them
   const run = (th, lift, hem, out = 0, sway = 0) => {
@@ -671,9 +671,11 @@ function fran() {
   for (let i = 0; i < 7; i++) { const th = mix(90, 270, i / 6) + S.j(-5, 5); tress(...run(th, 20, hem(th) + S.j(-0.03, 0.05) + (i % 3 === 1 ? 0.07 : 0), Math.sin(th * RAD) * S.j(0.5, 1.6), S.j(-1, 1)), { wide: S.j(15, 19), part: S.j(9, 15), cloth: 14, tone: S.j(0.5, 0.85), wave: [S.j(3, 6), S.j(0.8, 1.2), S.R()] }); }
 
   // beside the neck, dark: seen from the side the front and the back are one mass
-  for (const s of [-1, 1]) for (const [d, z] of [[84, 0.006], [100, -0.030]]) sweep(S, [[s * d, 26, 9], [s * d, 54, 12], [s * d, 80, 12]], [[s * 0.088, 1.345, z], [s * 0.080, 1.300, z - 0.004], [s * 0.080, 1.262, z - 0.010]], { cut, kind: 'short', w: 23, tile: 5, cols: 3, depth: 0.2, tone: 0.3, free: 0.25, batch: S.under });
+  for (const s of [-1, 1]) for (const [d, z] of [[84, 0.006], [100, -0.030]]) sweep(S, [[s * d, 26, 9], [s * d, 54, 12], [s * d, 80, 12]], [[s * 0.088, 1.345, z], [s * 0.080, 1.305, z - 0.004], [s * 0.077, 1.278, z - 0.008]], { cut, kind: 'short', w: 23, tile: 5, cols: 3, depth: 0.2, tone: 0.3, free: 0.25, batch: S.under });
 
   // the sweep: under locks that close it, then three tufts, the lowest one leaving the parting first
+  sweep(S, [[-42, 22, 7], [-47, 44, 8], [-55, 62, 8]], [[-0.078, 1.418, 0.064], [-0.082, 1.372, 0.056]], { cut, w: 19, tile: 5, depth: 0.45, tone: 0.35, batch: S.under });
+  sweep(S, [[-20, 22, 10], [2, 42, 13]], [[0.025, 1.452, 0.093], [0.047, 1.401, 0.087], [0.068, 1.351, 0.072], [0.090, 1.298, 0.054]], { cut, w: 20, tile: 5, depth: 0.45, tone: 0.38, batch: S.under });
   sweep(S, [[-34, 22, 8], [-16, 42, 11]], [[0.006, 1.452, 0.095], [0.027, 1.400, 0.095], [0.050, 1.352, 0.083], [0.080, 1.306, 0.060]], { cut, w: 20, tile: 5, depth: 0.45, tone: 0.35, batch: S.under });
   sweep(S, [[-4, 22, 11], [20, 42, 15]], [[0.044, 1.452, 0.088], [0.066, 1.402, 0.076], [0.084, 1.350, 0.060], [0.098, 1.290, 0.052]], { cut, w: 21, tile: 5, depth: 0.45, tone: 0.4, batch: S.under });
   T([[-37, 22, 11], [-22, 42, 15]], [[-0.002, 1.456, 0.104], [0.020, 1.404, 0.104], [0.043, 1.357, 0.095], [0.076, 1.314, 0.072]], 3, { wide: 14, part: 8, tone: 0.6, uneven: 0.16, tiles: [0, 5, 1] });
@@ -773,8 +775,10 @@ function bob(rig, wear, hat) {
   roundCut(S, cut, (th) => 1.296 + 0.012 * Math.max(0, -Math.cos(th * RAD)));   // longest beside the jaw
 
   // over to her left: from the parting across the brow, past the eye's corner, the points at the cheek
+  F([[-34, hat ? 24 : 16, 11], [-20, 38, 13], [0, 56, 14], [18, 69, 13]], [[0.042, 1.414, 0.082], [0.064, 1.384, 0.066]], { w: 22, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
+  F([[-34, hat ? 24 : 14, 7], [-41, 44, 8], [-48, 60, 8], [-54, 74, 7]], [[-0.068, 1.386, 0.060]], { w: 18, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
   F([[-30, hat ? 24 : 14, 13], [-8, 34, 15], [16, 54, 17], [34, 70, 15]], [[0.056, 1.412, 0.074], [0.076, 1.376, 0.052]], { w: 22, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
-  F([[-10, hat ? 22 : 14, 14], [24, 36, 17], [46, 56, 19], [62, 74, 16]], [[0.086, 1.392, 0.044], [0.090, 1.346, 0.030]], { w: 22, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
+  F([[-10, hat ? 22 : 14, 14], [24, 36, 17], [46, 56, 19], [62, 74, 16]], [[0.080, 1.392, 0.050], [0.084, 1.346, 0.036]], { w: 27, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
   if (hat) {   // the examiner's: one heavier sweep, its point before the outer half of her left eye
     F([[-36, 24, 14], [-24, 40, 18], [-6, 56, 21], [12, 70, 21]], [[0.036, 1.408, 0.093], [0.060, 1.374, 0.078]], { w: 15, tile: 0, tone: 0.66 });
     F([[-32, 20, 15], [-14, 38, 20], [6, 55, 24], [25, 69, 24]], [[0.055, 1.402, 0.087], [0.077, 1.354, 0.064]], { w: 17, tile: 1, tone: 0.80 });
@@ -887,7 +891,7 @@ function man(seed) {
   };
   const T = (way, n, o) => S.tuft(way.map((w) => body.over(...w)), n, { kind: 'head', step: 0.0125, taper: [0.6, 1], gap: 1.5, free: 0.2, uneven: 0.16, tiles: [0, 2, 3], ...o });
   // his model has no part for single hairs: they go with the locks
-  const H = (way, o) => S.hair(way.map((w) => body.over(...w)), { kind: 'head', gap: 1.5, w: 0.7, free: 0.5, batch: S.locks, ...o });
+  const H = (way, o) => S.hair(way.map((w) => body.over(...w)), { kind: 'head', gap: 1.5, w: 0.5, free: 0.5, batch: S.locks, ...o });
   for (let i = 0; i < 12; i++) { const th = S.j(-110, 250), d = S.j(-26, 26); H([[th + d, 16, 20], [th + d * 0.4, 34, 25], [th, 52, S.j(20, 27)], [th - d * 0.4, 66, S.j(12, 24)]]); }
   return { S, L, T, H, roots };
 }
