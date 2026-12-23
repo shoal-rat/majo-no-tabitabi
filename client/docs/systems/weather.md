@@ -41,7 +41,7 @@ answers whether it is raining at a point.
 - **Snow in the story's winter** (`systems/look/seasons.gd`, docs/systems/look.md §Seasons): where the look's
   `snow_at(camera) > .5` the same drops fall as slow (1–1.6 m/s), swaying round flakes 2–4 cm across (`u_snow`), and a
   heavy sky (cover .68 → .9) lets a few down even without rain (× .35). Rain that falls as snow soaks nothing.
-- **Wet ground and puddles** (`mv_weather.y`, terrain.gdshader). The ground soaks in ~40 s of rain and dries in about
+- **Wet ground and puddles** (`mv_weather.y`, `render/terrain_body.gdshaderinc`). The ground soaks in ~40 s of rain and dries in about
   2.5 min. It darkens ×(.74, .75, .79). Puddles use the web's dusk-wood formula: noise / 7 + .83, sites in flat
   hollows and the ruts of paths, threshold .64–.69, colour ×(.34, .31, .36), the sky in the emission. They show within
   140 m of the camera.

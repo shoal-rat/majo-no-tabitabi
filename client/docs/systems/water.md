@@ -28,7 +28,7 @@ The look changes no fact of the game. Heights, swimming, rafts, ice and the elem
 | `systems/water/sky_probe.gd` | the sky along the reflected rays |
 | `systems/water/pressure.gd`, `render/water_pressure.gdshader` | the wave field under a skimming broom |
 | `systems/water/{air_trail,drops,plume}.gd`, `render/{water_plume,water_drop}.gdshader`, `render/water_light.gdshaderinc` | the air behind her, the drops, the spray and the light on them |
-| `render/shore.gdshaderinc` | the surf, the lace of the foam, wet sand, flooded rice beds: shared with `render/terrain.gdshader` |
+| `render/shore.gdshaderinc` | the surf, the lace of the foam, wet sand, flooded rice beds: shared with `render/terrain_body.gdshaderinc` |
 | `render/fountain_stream.gdshader` | the hometown's fountain (`systems/story/client/fountain.gd`) |
 | `systems/water/sea_tiles.png` ← `tools/water/sea_tiles.py` | two tileable maps: slopes, height, caustics · foam lace, froth, patches, threads |
 | `systems/water/shelf.png` ← `tools/water/shelf.py` | metres off the coast, and which waters land closes in |
@@ -166,7 +166,7 @@ Their white line fades out between 26 and 66 m from the eye; farther off a ring 
 
 - `add_body` lays a pool that counts as water (a disc or a rectangle at its level). `dress(mesh, y)` gives scenery the same look
   without making it water: the pool in episode two's gorge.
-- **Rice beds** are ground (`render/terrain.gdshader` calls `mv_paddy`): level water in steps of 0.34 m held by earth
+- **Rice beds** are ground (`render/terrain_body.gdshaderinc` calls `mv_paddy`): level water in steps of 0.34 m held by earth
   bunds, jade over mud from above, sky at a flat angle, cat's paws of wind wandering over it.
 - **The fountain** traces its bent ray through its own bowl: stone floor, glazed band, caustics, four jets with their
   froth and drops, one opaque draw.

@@ -184,7 +184,7 @@ Round 18 pushes the clear day further and leaves grey and rainy days where round
   grade eases harder too (vibrance × (1 − 0.63 grey), saturation 57 % toward 1).
 - **Grade**: AgX saturation 1.2; soft_sun sat 1.28 / vibrance 0.95, soft_dusk 1.24 / 0.6. Vibrance carries most of
   it, so skin (the grade's peach guard) stays natural while greens, roofs and paint gain.
-- **Shaded lawn** (`render/terrain.gdshader` light(), `v_lawn` = the open-grass mask): out of the sun the lawn takes the
+- **Shaded lawn** (`render/terrain_body.gdshaderinc` light(), `v_lawn` = the open-grass mask): out of the sun the lawn takes the
   sky's own blue on the blades (`mv_hemi_sky` × `mv_shadow_tint` × 0.08-0.15 as specular, since its albedo has no blue
   for the sky fill to tint) and a slow value drift (look_noise at ~11 m, ±20 %, the ambient 20 % lower). A verge in a
   wall's shadow reads as cool shaded grass; cloud shadows on a meadow turn a little cooler too.
@@ -271,7 +271,8 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
 | `systems/look/cel_head.gd` | per rig: the head bone's posed → bind frame on the face / hair / eye meshes (`head_x/y/z`) |
 | `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render) |
 | `systems/player/broom_mesh.gd` | her birch broom, the web's twig-by-twig mesh (`BroomMesh.mesh()`) |
-| `render/terrain.gdshader` | biome colour from the baked field (r height, g path m, b river m, a wall shade): grass with the web's lawn detail (blade strokes, clover, flower flecks, relief) and the cool shade between the roots near, paths (paved inside settlements), the web's settlement and farm ground (gravel rings, flagstones, dirt yards, plot beds), bank sand, tide line and shingle, painted rock on slopes, sea bed |
+| `render/terrain_body.gdshaderinc` | the ground: biome colour from the baked field (r height, g path m, b river m, a wall shade): grass with the web's lawn detail (blade strokes, clover, flower flecks, relief) and the cool shade between the roots near, paths (paved inside settlements), the web's settlement and farm ground (gravel rings, flagstones, dirt yards, plot beds), bank sand, tide line and shingle, painted rock on slopes, sea bed |
+| `render/terrain.gdshader`, `render/terrain_far.gdshader`, `systems/world/ground_skin.gd` | that body whole, the same without what has faded from afar, and who wears which (§The ground, near and far) |
 | `render/rock.gdshaderinc`, `render/tex/rock_tiles.png` | the broken planes of every rock face and the two tiles they come from, imported as an array, `node tools/look/gen-facets.mjs` (§Rock) |
 | `render/grass.gdshader` | grass blades on patch rings, to each land's measure, and in its flower mode the wild flower sprays of its drifts (below) |
 | `render/flora_card.gdshader` | the bake's camera-facing foliage cards with the flora light |
@@ -596,10 +597,31 @@ main's terrain shader (high, 1920×1080, in-process passes in ABBA order, machin
 crown lawn (−0.8 ms), a meadow (−0.4 ms) and the hometown street (+0.4 ms); round 3's gravel and plots cost +0.7–1.1
 ms on an idle machine.
 
+## The ground, near and far
+
+The ground is one shader body (`render/terrain_body.gdshaderinc`) in two shaders. `render/terrain.gdshader` is all of it;
+`render/terrain_far.gdshader` sets `TR_FAR`, which makes `close_by` and `det_k` constants, so everything that has faded by then is
+compiled away: the lawn's strokes and clover, the paths' trodden grain, paving, setts and pebbles, furrows, puddles, tide marks,
+the shade between the blades' roots, the rock's chips, fine breaks, near strokes and moss leaves, sparkles on snow.
+
+- **Who wears which** (`systems/world/ground_skin.gd`): a tile or a rock of the landforms wears the far one when the nearest point
+  of its box is farther off than `reach()`: 190 m, where the lawn's detail ends (`DET_FAR`), or where a pixel covers 0.216 m
+  (`step_k` 4), whichever is farther: 224 m on 1080 lines through the game's lens, 449 m on 2160, and a zoom moves it at once. It
+  goes over 28 m behind that line and comes back 12 m behind it. Places' own parts (`finish` "rock") keep the near one.
+  `tests/test_ground_skin.gd` holds the constants to the shader's.
+- **Its parameters** are set through `world.skin.put(name, value)`, never on a material, so both have them.
+- **A pixel pays for what it is.** A wall (`bare_rock`: rock whatever the brush says) reads no lawn, land, farm, path or shore,
+  open ground no rock, and nothing asks for snow where none lies. Branches are only safe for texture reads that bring their own
+  mip: `tr_mip` / `tr_noise` give it from the pixel's size (`px`, `face_px`, `aa`), measured before the first branch. A plain
+  `texture()` of a mipmapped map belongs before the branches or not here at all.
+- **The painted normal goes to `light()` as `v_n`**, not to `NORMAL`. The engine draws the ground twice, first for depth and the
+  normals the ambient occlusion reads; whatever feeds `NORMAL` is worked out in that pass too, and here that was all of it. The
+  occlusion now sees the ground's own shape, which is what it is for.
+
 ## Rock
 
 Every steep slope, crag, tower, arch and floating isle wears one painted rock (`render/rock.gdshaderinc`, the rock block of
-`render/terrain.gdshader`), made to read as big hewn stone from a kilometre down to 15 m.
+`render/terrain_body.gdshaderinc`), made to read as big hewn stone from a kilometre down to 15 m.
 
 - **Which way a wall faces** is asked of the whole wall. The world works it out from the heights once, when it loads
   (`wall_n`, a normal map of 8 m a texel smoothed over 16 m; `systems/world/world.gd`). The ground's 2 m grid climbs a
