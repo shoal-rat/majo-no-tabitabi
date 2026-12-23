@@ -6,7 +6,7 @@ const INK := preload("res://systems/fx/spellwork.gdshader")
 const Y := Vector3.UP
 const PALETTE := {
 	"charm":[Color("ff9227"),Color("3cdce7")], "guard":[Color("43caf5"),Color("ffee91")],
-	"shikigami":[Color("fe6946"),Color("fff2c6")], "kinkan":[Color("ff872e"),Color("ffd842")],
+	"shikigami":[Color("f7b23c"),Color("fff2c6")], "kinkan":[Color("f7a52a"),Color("fff0b4")],
 	"fire":[Color("ff3919"),Color("ffa21d")], "water":[Color("1473ff"),Color("24e6ff")],
 	"ice":[Color("4990f9"),Color("67fff5")], "wind":[Color("12c69c"),Color("7affc3")],
 	"earth":[Color("dc5a11"),Color("ffc12d")], "thunder":[Color("8034ff"),Color("e57bff")],

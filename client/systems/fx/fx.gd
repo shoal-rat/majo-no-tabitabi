@@ -724,7 +724,7 @@ func _flight(e) -> void:
 	if not p or not p.get("pos") is Vector3:
 		return
 	var f := Vector3(sin(p.yaw),0,cos(p.yaw))
-	flourish("wings", p.pos + UP * 0.52, f, 1.84, 0.57, "wind", "sun")
+	flourish("wings", p.pos + UP * 0.52, f, 1.84, 0.57, "sun", "sun")
 
 
 func _rewinding(e) -> void:
