@@ -172,6 +172,7 @@ static func clips() -> Dictionary:
 
 const Clearance := preload("res://actors/clearance.gd")
 const GarmentFit := preload("res://actors/garment_fit.gd")
+const Folds := preload("res://actors/cloth_folds.gd")
 const Lap := preload("res://actors/lap_drape.gd")
 const DrawSkin := preload("res://actors/draw_skin.gd")
 
@@ -179,7 +180,7 @@ const DrawSkin := preload("res://actors/draw_skin.gd")
 ## The lighting baker needs the exact mesh order and cut of the cloth
 ## that will be handed to Look before dressing the moving skeleton.
 static func fit_rest_mesh(m: Node3D, id: String) -> void:
-	preload("res://actors/rest_fit.gd").apply(m, id)
+	preload("res://actors/rest_fit.gd").apply(m, id, G.quality.get("name") != "low")
 	preload("res://actors/costume_detail.gd").tailor(m, id)
 
 
@@ -426,7 +427,8 @@ static func cloth_chains(sk: Skeleton3D, tails := true) -> Array[PackedInt32Arra
 ## - Long garments the source rig weights to the hips alone (the heroine's overcoat, its lining and its hem band,
 ##   0.28 … 0.99 m) are a rigid shell: they cannot drape, so the broom and her legs came through them. They are skinned
 ##   onto the skirt chains instead, by angle round the hips (between the two nearest chains) and by height, so the
-##   springs swing them like the skirt under them and SeatLift keeps them over the broom.
+##   springs swing them like the skirt under them and SeatLift keeps them over the broom. The cast's coats, skirts and
+##   aprons (Folds.hangs) hang on the chains the same way with the share their hips and thighs carried.
 ## - Skirts and coats already on the chains keep each vertex's share per chain, but the share is spread along the
 ##   chain by height (a hat per bone centred on its segment, so each joint is shared half and half). The source weights
 ##   put a short skirt's hem, 10 cm above the second joint, mostly on the second bone, so any bend at that joint swung
@@ -444,6 +446,7 @@ func _drape_long_cloth(cut: Dictionary = {}) -> void:
 	var hp := skeleton.get_bone_global_rest(hips).origin
 	var spine := skeleton.find_bone("J_Bip_C_Spine")
 	var chest := skeleton.find_bone("J_Bip_C_Chest")
+	var thighs := [skeleton.find_bone("J_Bip_L_UpperLeg"), skeleton.find_bone("J_Bip_R_UpperLeg")]
 	var chains: Array = []
 	for ids in cloth_chains(skeleton, false):
 		if ids.size() < 2:
@@ -478,9 +481,11 @@ func _drape_long_cloth(cut: Dictionary = {}) -> void:
 			var b := skeleton.find_bone(nm) if nm != "" else mm.skin.get_bind_bone(k)
 			bind[b] = k
 			bone_of.append(b)
-		var long := chains.size() >= 6 and mm.mesh.get_aabb().position.y < hp.y - 0.35 and _hips_only(mm, hips)
+		var full := chains.size() >= 6 and mm.mesh.get_aabb().position.y < hp.y - 0.10
+		var long := full and mm.mesh.get_aabb().position.y < hp.y - 0.35 and _hips_only(mm, hips)
+		var cast := full and Folds.hangs(mm.name)
 		var out: ArrayMesh = null
-		if cut or long or _on_chains(mm, of, bone_of):
+		if cut or long or cast or _on_chains(mm, of, bone_of):
 			out = ArrayMesh.new()
 			for k in mm.mesh.get_blend_shape_count():
 				out.add_blend_shape(mm.mesh.get_blend_shape_name(k))
@@ -504,17 +509,17 @@ func _drape_long_cloth(cut: Dictionary = {}) -> void:
 				for i in V.size():
 					var acc := {}
 					if long:
-						var a := atan2(V[i].x - hp.x, V[i].z - hp.z)
-						var n := chains.size()
-						var k1 := n - 1
-						for c in n:
-							if chains[c].a <= a:
-								k1 = c
-						var k2 := (k1 + 1) % n
-						var span := wrapf(chains[k2].a - chains[k1].a, 0.0, TAU)
-						var f := clampf(wrapf(a - chains[k1].a, 0.0, TAU) / maxf(span, 1e-4), 0.0, 1.0)
-						_chain_weights(chains[k1], V[i].y, 1.0 - f, hips, acc)
-						_chain_weights(chains[k2], V[i].y, f, hips, acc)
+						_hang(chains, V[i], hp, 1.0, hips, acc)
+					elif cast:
+						# what the hips and thighs carried hangs on the chains; belts, bodices and boots stay where they are
+						var legs := 0.0
+						for j in per:
+							var b := bone_of[SB[i * per + j]]
+							if b == hips or thighs.has(b):
+								legs += SW[i * per + j]
+							elif SW[i * per + j] > 0.0:
+								acc[b] = acc.get(b, 0.0) + SW[i * per + j]
+						_hang(chains, V[i], hp, legs, hips, acc)
 					else:
 						var share := {}
 						for j in per:
@@ -824,6 +829,21 @@ static func _on_chains(mm: MeshInstance3D, of: Dictionary, bone_of: PackedInt32A
 			if W[i] > 0.05 and of.has(bone_of[B[i]]):
 				return true
 	return false
+
+
+## A point's share w between the two chains it hangs between, by its angle round the hips.
+static func _hang(chains: Array, v: Vector3, hp: Vector3, w: float, hips: int, acc: Dictionary) -> void:
+	var a := atan2(v.x - hp.x, v.z - hp.z)
+	var n := chains.size()
+	var k1 := n - 1
+	for c in n:
+		if chains[c].a <= a:
+			k1 = c
+	var k2 := (k1 + 1) % n
+	var span := wrapf(chains[k2].a - chains[k1].a, 0.0, TAU)
+	var f := clampf(wrapf(a - chains[k1].a, 0.0, TAU) / maxf(span, 1e-4), 0.0, 1.0)
+	_chain_weights(chains[k1], v.y, (1.0 - f) * w, hips, acc)
+	_chain_weights(chains[k2], v.y, f * w, hips, acc)
 
 
 ## One chain's share w of a vertex at height y, spread along the chain: a hat per bone centred on its segment, so each

@@ -4,6 +4,8 @@ extends RefCounted
 ## Cut the garments in their shared bind space so that their creases,
 ## contact envelope, crowd LODs and visible actors get the same fit.
 const KEY := &"household_cut"
+const NEAR := &"household_fine"      # the same cut woven finer, for every tier but low
+const Folds := preload("res://actors/cloth_folds.gd")
 const Mantle := preload("res://actors/mantle_fit.gd")
 const Hair := preload("res://actors/cast_hair.gd")
 const Hat := preload("res://actors/cast_hat.gd")
@@ -33,24 +35,25 @@ const PALETTE := {
 }
 
 
-static func fit(root: Node) -> void:
+static func fit(root: Node, fine := false) -> void:
 	var layers := {}
+	var key := NEAR if fine else KEY
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
 		var hat := part.name.ends_with("_hat") or part.name.ends_with("_hatRibbon")
-		if not hat and not PALETTE.has(part.name) and not LOCKS.has(part.name):
+		if not hat and not PALETTE.has(part.name) and not LOCKS.has(part.name) and not Folds.takes(part.name):
 			continue
 		var src := part.mesh as ArrayMesh
 		if not src or src.get_surface_count() != 1 or src.get_blend_shape_count():
 			continue
-		if not src.has_meta(KEY):
+		if not src.has_meta(key):
 			if hat and layers.is_empty():
 				layers = Hat.layers(part)
-			src.set_meta(KEY, _panel(src, part, layers))
-		part.mesh = src.get_meta(KEY)
+			src.set_meta(key, _panel(src, part, layers, fine))
+		part.mesh = src.get_meta(key)
 
 
-static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary) -> ArrayMesh:
+static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fine: bool) -> ArrayMesh:
 	var piece := part.name
 	var source := src.surface_get_material(0) as StandardMaterial3D
 	if not source:
@@ -74,9 +77,17 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary) -> 
 		return src
 	var shaped := cape or hair or layers.has(piece)
 	if not shaped:
+		if fine and Folds.takes(piece):
+			a = Folds.finer(piece, a)
+			original = a[Mesh.ARRAY_VERTEX].duplicate()
 		shaped = _shape(piece, a, mat) or piece == &"saya_blouse"
+	if Folds.takes(piece):
+		shaped = true
+		Folds.lay(piece, a)
+		if a[Mesh.ARRAY_COLOR] != null:
+			mat.vertex_color_use_as_albedo = true
 	if shaped:
-		_normals(a, original)
+		_normals(a, original, Folds.takes(piece))
 	var mesh := ArrayMesh.new()
 	mesh.resource_name = src.resource_name
 	mesh.add_surface_from_arrays(src.surface_get_primitive_type(0), a)
@@ -212,7 +223,7 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 	return p
 
 
-static func _normals(a: Array, original: PackedVector3Array) -> void:
+static func _normals(a: Array, original: PackedVector3Array, closed := false) -> void:
 	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var indices: PackedInt32Array = a[Mesh.ARRAY_INDEX]
@@ -229,6 +240,16 @@ static func _normals(a: Array, original: PackedVector3Array) -> void:
 		summed[i] += face
 		summed[b] += face
 		summed[c] += face
+	# the first and last thread of a closed panel lie on each other: one normal for both
+	var seam := {}
+	for i in n.size() if closed else 0:
+		var at := Vector3i((p[i] * 20000.0).round())
+		if not seam.has(at):
+			seam[at] = i
+		elif summed[seam[at]].dot(summed[i]) > 0.0 and n[seam[at]].dot(n[i]) > 0.5:
+			var both := summed[seam[at]] + summed[i]
+			summed[i] = both
+			summed[seam[at]] = both
 	for i in n.size():
 		if summed[i].length_squared() > 1e-13:
 			n[i] = n[i].lerp(summed[i].normalized(), 0.85).normalized()
