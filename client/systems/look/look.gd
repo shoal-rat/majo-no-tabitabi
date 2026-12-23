@@ -498,7 +498,7 @@ static func _cel_double() -> Shader:
 static func _cel_strands() -> Shader:
 	if _cel_cut == null:
 		_cel_cut = Shader.new()
-		_cel_cut.code = "#define MV_COVERAGE\n" + _cel_double().code.replace("render_mode cull_disabled,", "render_mode cull_disabled, alpha_to_coverage,")
+		_cel_cut.code = "#define MV_COVERAGE\n" + _cel_double().code.replace("render_mode cull_disabled,", "render_mode cull_disabled, alpha_to_coverage_and_one,")
 	return _cel_cut
 
 

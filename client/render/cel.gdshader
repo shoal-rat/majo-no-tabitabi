@@ -51,7 +51,7 @@ uniform vec4 hair_b = vec4(0.0);
 // combed hair (actors/groom.gd): locks cut from the strand sheet (render/tex/hair_strands.png, tools/look/gen-hair.mjs);
 // COLOR carries each lock: r its tone, g 0 under others .. 1 on top, b its number, a how loose it hangs
 uniform bool combed = false;
-uniform bool wisps = false;          // ... its single hairs: near only; dyed ones wear the model's pale "glint", a breath of it is enough
+uniform bool wisps = false;          // ... its single hairs, threads that turn to the eye; dyed ones wear the model's pale "glint"
 uniform sampler2D strand_tex : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
 uniform vec3 emission_col : source_color = vec3(0.0);
 uniform float emission_k = 0.0;
@@ -143,6 +143,17 @@ void vertex() {
 		vec3 b = normalize(d + vec3(0.0, -1e-3, 0.0));
 		vec3 posed = head_rigid ? head_x.xyz * b.x + head_y.xyz * b.y + head_z.xyz * b.z : b;
 		v_strand = (MODELVIEW_MATRIX * vec4(posed, 0.0)).xyz;
+	}
+	if (wisps) {
+		// a single hair is a thread: the mesh holds its middle, its run (NORMAL) and its half width (COLOR.g, mm). It turns
+		// to the eye and is never thinner than a pixel and a half: what it gains in width it pays in strength (v_strand.x)
+		vec3 eye = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 aside = normalize(cross((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, eye));
+		float own = COLOR.g * 0.001, drawn = max(own, -1.5 * eye.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
+		v_strand.x = own / drawn;
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * (INV_VIEW_MATRIX * vec4(aside * (fract(UV.x * 8.0) < 0.5 ? -drawn : drawn), 0.0)).xyz;
+		vec3 o = normalize(v_obj);   // the light falls on it as on the head it stands off
+		NORMAL = head_rigid ? head_x.xyz * o.x + head_y.xyz * o.y + head_z.xyz * o.z : o;
 	}
 }
 
@@ -283,17 +294,26 @@ void fragment() {
 	v_own.y = kind == 3 ? clamp(v_grain * 1.6 + 0.5, 0.0, 1.0) : 0.5;
 	if (combed) {
 		vec4 st = texture(strand_tex, UV);
-		ALPHA = wisps ? st.a * (1.0 - smoothstep(2.8, 5.0, length(VERTEX))) : st.a;   // thinner than a pixel a hair breaks into dots
+		ALPHA = wisps ? v_strand.x : st.a;
 		ALPHA_SCISSOR_THRESHOLD = 0.35;
 #ifdef MV_COVERAGE
 		ALPHA_ANTIALIASING_EDGE = 0.5;
 		ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0, 512.0);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		if (wisps) {
+			// its strength as a share of the pixel's samples, past the engine's edge filter (alpha - edge) / 0.0001 + 0.5,
+			// which would make it all or nothing
+			ALPHA = 0.9;
+			ALPHA_ANTIALIASING_EDGE = 0.55 - (v_strand.x - 0.5) * 0.0001;
+			ALPHA_TEXTURE_COORDINATE = UV * 0.001;
+		}
+#endif
 #endif
 		if (!FRONT_FACING) NORMAL = -NORMAL;   // a strand has no inside: both faces take the light of the head's roundness
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
 		v_det = (st.r - 0.5) + (COLOR.r - 0.5) * 0.6;
 		float band;
-		v_lift.rgb = combed_colour(st, COLOR, v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), FRONT_FACING, band);
+		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), FRONT_FACING, band);
 		v_lift.a = band;
 	} else if (kind == 3 && cel_q.w > 0.0) {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
@@ -586,7 +606,8 @@ void light() {
 				direct = mix(direct, ash * key_y * (1.0 + 0.12 * day_k), neutral * cool_key);
 				// the painted lock planes
 				ind *= mix(v_lift.rgb, vec3(1.04, 1.04, 1.09), 0.27 * night_k) * (1.0 + 0.15 * night_k);
-				direct *= v_lift.rgb;
+				// (in the sun the grade presses bright silver together: there the locks part by the square of it)
+				direct *= v_lift.rgb * (combed ? mix(1.0, 0.82 * cel_lum(v_lift.rgb), day_k) : 1.0);
 				// Deeper lengths stay blue-violet. Give the locks a slender light-facing
 				// edge even when the head is in open shadow.
 				float under = smoothstep(0.055, 0.34, -v_obj.y);

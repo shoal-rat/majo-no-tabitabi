@@ -317,7 +317,7 @@ class Style {
    */
   lock(pts, o = {}) {
     const { w = 12, tile = 0, cols = 4, arc = 0.42, fan = 0.95, taper = [0.55, 1], tip = [0.60, 0.62, 0.42, 0.50, 0.66, 0.64, 0.5, 0.4][tile], root = 0.45, wave = null, tone = 0.5, depth = 1,
-      gap = 3, cloth = 6, free = 0, lean = 0.36, twist = 0, hub = null, across = [0.012, 0.988], batch = this.locks, v = [0, 1], cut = null, swell = 0, dull = false } = o;
+      gap = 3, cloth = 6, free = 0, lean = 0.36, twist = 0, hub = null, across = [0.012, 0.988], batch = this.locks, v = [0, 1], cut = null, swell = 0, dull = false, thread = false } = o;
     const rough = curve(pts, 12), out = (q) => (hub ? norm(sub(q, hub)) : this.hull(q));
     const rows = o.rows || clamp(Math.round(rough.length / (o.step || 0.019)), 7, 30);
     const spine = curve(pts, rows).pts;
@@ -350,10 +350,10 @@ class Style {
         const x = k / cols * 2 - 1;
         const p = add(add(q, mul(side, x * wide)), mul(nn, -arc * wide * x * x));
         const n = norm(lerp(norm(add(nn, mul(side, x * fan))), out(p), lean));
-        B.p.push(...p); B.n.push(...n);
+        B.p.push(...(thread ? q : p)); B.n.push(...(thread ? t : n));
         const u = flip ? 1 - k / cols : k / cols;
         B.uv.push(mix(u0, u1, u), mix(v[0], v[1], s));
-        B.c.push(tone, depth, dull ? 0 : seed, free * smooth(0.15, 1, s));   // number 0 takes no gloss
+        B.c.push(tone, thread ? wide * 1000 : depth, dull ? 0 : seed, free * smooth(0.15, 1, s));   // number 0 takes no gloss
         const bw = this.weigh(p, s, o);
         B.b.push(...bw.map((e) => this.bone(e[0]))); B.w.push(...bw.map((e) => e[1]));
       }
@@ -386,8 +386,9 @@ class Style {
     }
   }
 
-  /** a single hair, cut from the middle of a tile: whole at any distance, its taper is the ribbon's own */
-  hair(pts, o = {}) { return this.lock(pts, { w: 0.55, tile: 5, across: [0.42, 0.58], v: [0.1, 0.6], cols: 1, arc: 0, fan: 0, taper: [0.5, 1], tip: 0.15, root: 0.4, batch: this.fine, lean: 0.9, step: 0.014, free: 1, gap: 5, tone: this.j(0.6, 1), ...o }); }
+  /** a single hair, cut from the middle of a tile. In the part of its own it is a thread: its middle twice, its run for a
+   *  normal, its half width in mm for a depth; the shader makes the ribbon and turns it to the eye */
+  hair(pts, o = {}) { return this.lock(pts, { w: 0.5, thread: !o.batch, tile: 5, across: [0.42, 0.58], v: [0.1, 0.6], cols: 1, arc: 0, fan: 0, taper: [0.5, 1], tip: 0.15, root: 0.4, batch: this.fine, lean: 0.9, step: 0.014, free: 1, gap: 5, tone: this.j(0.6, 1), ...o }); }
 
   /** three strands plaited along a path; o.w half width of the plait (mm) */
   plait(pts, o) {
@@ -1030,6 +1031,11 @@ function write(name, S) {
   console.log(name, Object.entries(head.batches).map(([k, b]) => `${k} ${b.v} v ${b.i / 3} t`).join(', '), (body.length / 1024).toFixed(0) + ' KB');
   if (BENCH) for (const key of Object.keys(head.batches)) {
     const B = S[key], hd = Buffer.alloc(12);
+    if (key === 'fine') for (let i = 0; i < B.count; i++) {   // the bench draws ribbons
+      const p = B.p.slice(i * 3, i * 3 + 3), t = B.n.slice(i * 3, i * 3 + 3), h = S.hull(p), s = norm(cross(t, h)), w = B.c[i * 4 + 1] / 1000 * ((B.uv[i * 2] * 8) % 1 < 0.5 ? -1 : 1);
+      for (let k = 0; k < 3; k++) { B.p[i * 3 + k] += s[k] * w; B.n[i * 3 + k] = h[k]; }
+      B.c[i * 4 + 1] = 1;
+    }
     hd.writeInt32LE(B.count, 0); hd.writeInt32LE(B.i.length, 4); hd.writeInt32LE(1, 8);
     writeFileSync(`${BENCH}/${name}_${key}.bin`, Buffer.concat([hd, ...[B.p, B.n, B.uv, B.c].map((a) => Buffer.from(Float32Array.from(a).buffer)), Buffer.from(Int32Array.from(B.i).buffer)]));
   }

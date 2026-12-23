@@ -154,7 +154,7 @@ vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, f
 	float under = outer ? 0.62 * (1.0 - lock.g) : max(0.8, 1.0 - lock.g);
 	vec3 ink = mix(mix(lit, mid, shade), deep, under);
 	// every lock has a value of its own, the strands in it stay close together
-	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.45, 0.60, dark), 0.32, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.40, 0.55, dark), 0.30, silver);
+	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.45, 0.60, dark), 0.42, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.40, 0.55, dark), 0.30, silver);
 	// one light hair among them, most of all in black hair
 	ink *= 1.0 + smoothstep(0.86, 1.0, sheet.r) * mix(mix(0.22, 0.50, dark), 0.08, silver) * (0.35 + 0.65 * lock.g);
 	ink *= mix(vec3(1.0), line, sheet.g * 0.85);
@@ -166,5 +166,5 @@ vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, f
 	float aa = max(fwidth(p.y), 0.0006);
 	gloss_out = (1.0 - smoothstep(half_w * 0.55 - aa, half_w + aa, abs(p.y - at))) * smoothstep(0.30, 0.62, sheet.b) * smoothstep(0.10, 0.30, fract(lock.b * 7.3))
 		* (1.0 - 0.9 * sheet.g) * lock.g * (outer ? 1.0 : 0.0) * smoothstep(0.1, 0.5, facing_eye) * smoothstep(-0.35, 0.4, facing_key);
-	return mix(ink, vec3(1.92, 1.68, 1.72), gloss_out * silver * mix(0.35, 0.85, lock.b));
+	return mix(ink, vec3(2.05, 1.84, 1.82), gloss_out * silver * mix(0.35, 0.85, lock.b));
 }

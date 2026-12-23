@@ -47,6 +47,7 @@ static func comb(root: Node, id: String, own := "") -> void:
 		if _meshes[key]:
 			mi.mesh = _meshes[key]
 			if part == "fine":
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mi.visibility_range_end = NEAR
 				mi.visibility_range_end_margin = 1.0
 	for name in row.get("gone", []):
