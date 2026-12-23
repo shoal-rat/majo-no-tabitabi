@@ -44,24 +44,25 @@ vec3 stars(vec3 d, vec2 uv, float px, float n, float share, float size, float ga
 	vec2 at = (cell + 0.25 + 0.5 * h.xy) / n;
 	float q = dot(at, at), far = sqrt(max(2.0 - q, 0.0));
 	vec3 k = hash33(vec3(cell.yx, n) + 13.1);   // brightness (few are bright), colour, twinkle
+	float k3 = k.x * k.x * k.x, mag = 0.10 + 0.35 * k.x * k.x + 2.4 * k3 * k3 * k3;
 	float r = length(d - vec3(at.x * far, 1.0 - q, at.y * far));
-	float own = size * (0.55 + 0.6 * k.x), wide = max(own, px * 0.8);
-	float light = exp(-r * r / (wide * wide)) * own * own / (wide * wide) + 0.05 * exp(-r / (own * 3.0)) * k.x * k.x;
-	vec3 tint = mix(mix(vec3(1.0, 0.66, 0.40), vec3(1.0, 0.95, 0.86), smoothstep(0.0, 0.35, k.y)), vec3(0.62, 0.78, 1.0), smoothstep(0.45, 0.9, k.y));
-	return tint * light * gain * (0.12 + 1.5 * k.x * k.x * k.x) * (0.8 + 0.2 * sin(mv_look.w * (1.0 + 3.0 * k.z) + k.y * 40.0));
+	float own = size * (0.6 + 0.7 * k3), wide = max(own, px * 0.62);
+	float light = exp(-r * r / (wide * wide)) * own * own / (wide * wide) + 0.05 * exp(-r / min(own * 3.5, 0.055 / n)) * k3 * k3;   // the glow ends within the cell
+	vec3 tint = mix(mix(vec3(1.0, 0.72, 0.48), vec3(1.0, 0.95, 0.88), smoothstep(0.0, 0.16, k.y)), vec3(0.66, 0.80, 1.0), smoothstep(0.3, 0.8, k.y));
+	return tint * light * gain * mag * (0.8 + 0.2 * sin(mv_look.w * (1.0 + 3.0 * k.z) + k.y * 40.0));
 }
 
-// The Milky Way: a faint, clouded band with a dark rift, across the sky from the Moon's side. Returns its light (rgb)
-// and how many more faint stars stand in it (a).
+// The Milky Way: a faint, clouded band with a dark rift, across the half of the sky the Moon leaves dark. Returns its
+// light (rgb) and how many more faint stars stand in it (a).
 const vec3 BAND_POLE = vec3(0.350, 0.550, 0.758);
 vec4 milky_way(vec3 d, vec2 uv) {
-	vec4 a = texture(noise4, uv * 0.55 + 0.13), b = texture(noise4, uv * 1.7 + 0.41);
-	float lat = dot(d, BAND_POLE) + (a.r - 0.5) * 0.12;
-	float band = exp(-lat * lat * 26.0);
-	float rift = exp(-pow((lat + (b.g - 0.5) * 0.14 - 0.02) * 11.0, 2.0)) * smoothstep(0.36, 0.62, a.b);
-	float clots = 0.45 + 1.1 * smoothstep(0.3, 0.8, 0.6 * a.g + 0.4 * b.r);
-	float k = band * clots * (1.0 - 0.72 * rift);
-	return vec4(mix(vec3(0.50, 0.60, 0.95), vec3(1.0, 0.80, 0.66), smoothstep(0.55, 1.1, k)) * k, k);
+	vec4 a = texture(noise4, uv * 0.42 + 0.13), b = texture(noise4, uv * 1.3 + 0.41);
+	float lat = dot(d, BAND_POLE) + (a.r - 0.5) * 0.12 + (b.r - 0.5) * 0.06;
+	float band = exp(-lat * lat * 24.0), heart = exp(-lat * lat * 110.0);
+	float rift = exp(-pow((lat + (b.g - 0.5) * 0.12 - 0.02) * 17.0, 2.0)) * smoothstep(0.42, 0.72, 0.6 * a.b + 0.4 * b.a);
+	float clots = 0.6 + 0.8 * smoothstep(0.30, 0.75, 0.45 * a.g + 0.35 * b.r + 0.2 * b.b);
+	float k = (0.35 * band + 0.65 * heart) * clots * (1.0 - 0.55 * rift);
+	return vec4(mix(vec3(0.44, 0.62, 1.0), vec3(0.94, 0.90, 0.94), heart * clots * 0.7) * k, k);
 }
 
 // The Moon's face at view direction d (nd = its centre): sphere-shaded gibbous (light MOON_PHASE off full, from the
@@ -131,13 +132,13 @@ void sky() {
 			col += MOON_GLOW * exp(-aM / 0.30) * 0.035 * mk;
 			if (aM < MOON_R * 1.3) col += moon_disc(d, md) * mk;
 		}
-		// the stars by night: a few bright, many faint, none beside the Moon
-		float night = smoothstep(0.55, 0.95, max(mv_sky.x, mv_sky.w * 0.85));
+		// the stars: a few bright, many faint, none beside the Moon; they come out once the sun is well down
+		float night = max(smoothstep(0.03, 0.17, -mv_sun_dir.y), smoothstep(0.65, 1.0, mv_sky.w));
 		if (night > 0.0 && cloud < 1.0 && el > -0.05) {
 			vec2 uv = d.xz / sqrt(1.0 + d.y);
 			vec4 way = milky_way(d, uv);
-			vec3 s = stars(d, uv, px, 13.0, 0.22, 0.0013, 5.0) + stars(d, uv, px, 40.0, 0.24, 0.0009, 2.4)
-				+ stars(d, uv, px, 105.0, 0.10 + 0.34 * way.a, 0.0007, 1.5) + way.rgb * 0.016 * (1.0 - 0.35 * mk);
+			vec3 s = stars(d, uv, px, 11.0, 0.30, 0.0012, 4.0) + stars(d, uv, px, 38.0, 0.30, 0.0008, 1.6)
+				+ stars(d, uv, px, 120.0, 0.16 + 0.44 * way.a, 0.0006, 1.0) + way.rgb * 0.055 * (1.0 - 0.35 * mk);
 			col += s * night * smoothstep(-0.04, 0.16, el) * (1.0 - 0.94 * mk * exp(-aM / 0.24));
 		}
 		col = mix(mix(col, bank.rgb, bank.a), cl.rgb, cloud);

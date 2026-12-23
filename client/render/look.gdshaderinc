@@ -88,7 +88,7 @@ vec3 mv_dome(vec3 d) {
 		toward = pow(max(toward, 0.0), 2.2);   // a hair under 0 straight away from the sun
 		vec3 low = mix(mv_eve_away, mv_eve_sun.rgb, toward), high = mix(mv_eve_high_away, mv_eve_high_sun, toward);
 		vec3 g = mix(low, high, smoothstep(0.0, 0.21, e));
-		c = mix(c, mix(g, mv_zen, smoothstep(0.07, 0.54, e)), mv_eve_sun.w);
+		c = mix(c, mix(g, mv_zen, smoothstep(0.03, 0.60, e)), mv_eve_sun.w);
 	}
 	return c;
 }

@@ -92,7 +92,10 @@ void fragment() {
 		float shd = 1.0 - smoothstep(0.0, 0.45, l);
 		c *= mix(vec3(1.0), sh_tint, shd * shd);
 		// moonlight: dim things turn to a cool blue-grey, as the eye has them; lamps and what they light keep their colour
-		if (night_eye > 0.0) c = mix(c, lum(c) * vec3(0.67, 1.02, 1.76), night_eye * (1.0 - smoothstep(0.22, 0.50, max(c.r, max(c.g, c.b)))));
+		if (night_eye > 0.0) {
+			float lamp = max(smoothstep(0.30, 0.80, max(c.r, max(c.g, c.b))), smoothstep(0.12, 0.45, c.r - c.b));
+			c = mix(c, lum(c) * vec3(0.67, 1.02, 1.76), night_eye * (1.0 - lamp));
+		}
 		vec2 q = uv - 0.5;
 		float v = 1.0 - smoothstep(0.2, 0.85, length(q * vec2(1.25, 1.0)));
 		c = mix(c * vig_col, c, mix(1.0, v, vig));
