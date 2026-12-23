@@ -129,6 +129,7 @@ const Lands := preload("res://systems/world/lands.gd")
 const CEL_HEAD := preload("res://systems/look/cel_head.gd")
 const FittedLight := preload("res://systems/look/actor_light.gd")
 const CHAR_AO := preload("res://systems/look/char_ao.gd")
+const Faces := preload("res://actors/faces.gd")
 static var _ao_mats := {}
 static var _head_c_cache := {}
 ## World._season_of kinds → the flora shaders' season_kind (render/flora.gdshader, render/flora_card.gdshader)
@@ -664,6 +665,8 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 			if character and src and _re_tiny.search(src.resource_name):
 				tiny = true
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tiny else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if character:
+		Faces.wear(root, asset_id)
 	if character and _has_bone(root, "J_Bip_C_Head") and root.get_node_or_null("cel_head") == null:
 		var ch := CEL_HEAD.new()
 		ch.name = "cel_head"

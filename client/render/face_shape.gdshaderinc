@@ -1,0 +1,56 @@
+// The shape of a face, person by person. Every rig carries the same head (one mesh, 13 dialogue shapes), so a person is a
+// row of numbers (actors/faces.gd) that moves the head's points in bind space after the dialogue shapes and before the
+// pose: lids, lashes, iris and lines share one field, close with every blink and need no mesh of their own.
+// Used by render/cel.gdshader and by the ink hull (render/outline.gdshader). Metres in the model's rest pose; both
+// halves mirror in x. The field is zero at z <= 0.021: the 228-point ring where the head meets the body stays shut.
+// part: 1 skin 2 white 3 iris 4 lights 5 lashes and brows 6 mouth
+//   shape_eye  taller, wider (share of the eye), outer corner up (slope), whole eye up (m)
+//   shape_lid  upper lid lowered, lower lid raised (share of the opening), iris size, eyes further apart (m)
+//   shape_mid  nose up (m), nose forward (m), mouth wider (share), mouth up (m)
+//   shape_jaw  chin down (m), jaw wider, cheeks wider (share), forehead / brow ridge forward (m)
+//   shape_lip  corners of the mouth up (m), the other corner less (share), hollow under the cheekbone (m), -
+
+const vec2 FACE_IRIS = vec2(0.0336, 1.3947);
+
+// the painted lids of the source head: s 0 inner corner .. 1 outer corner -> upper, lower height
+vec2 face_lids(float s) {
+	float t = clamp(s, 0.0, 1.0), line = mix(1.3946, 1.3931, t);
+	return vec2(line + 0.0153 * pow(max(sin(3.14159 * pow(t, 1.01)), 0.0), 0.68),
+		line - 0.0111 * pow(max(sin(3.14159 * pow(t, 1.04)), 0.0), 0.87));
+}
+
+vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw, vec4 f_lip) {
+	float front = smoothstep(0.021, 0.056, p.z);
+	if (front <= 0.0 || p.y > 1.475) return p;
+	float x = abs(p.x), y = p.y;
+	vec2 o = vec2(0.0);
+	float z = 0.0;
+	if (part == 3) {
+		vec2 c = vec2(x, y) - FACE_IRIS;
+		o += c * f_lid.z;
+	} else if (part == 1 || part == 5) {
+		// a lowered or raised lid: a share of its height over the other one, so a closing eye still meets its line
+		float s = (x - 0.0145) / 0.039;
+		vec2 lid = face_lids(s);
+		float open = lid.x - lid.y, up = y - lid.y;
+		float within = smoothstep(-0.10, 0.08, s) * (1.0 - smoothstep(0.98, 1.22, s));
+		o.y -= within * f_lid.x * (up < open ? max(up, 0.0) : open * (1.0 - smoothstep(0.0, 0.021, up - open)));
+		float below = lid.x - y;
+		o.y += within * f_lid.y * (below < open ? max(below, 0.0) : open * (1.0 - smoothstep(0.0, 0.013, below - open)));
+	}
+	float eye = smoothstep(0.002, 0.014, x) * (1.0 - smoothstep(0.056, 0.079, x));
+	eye *= smoothstep(1.360, 1.383, y) * (1.0 - smoothstep(1.413, 1.455, y));
+	o += eye * vec2((x - 0.034) * f_eye.y + f_lid.w, (y - 1.395) * f_eye.x + (x - 0.034) * f_eye.z + f_eye.w);
+	float nose = (1.0 - smoothstep(0.002, 0.021, x)) * (1.0 - smoothstep(0.003, 0.025, abs(y - 1.3725)));
+	o.y += nose * f_mid.x;
+	z += nose * f_mid.y;
+	float lips = (1.0 - smoothstep(0.012, 0.034, x)) * (1.0 - smoothstep(0.012, 0.027, abs(y - 1.345)));
+	float corner = min(x / 0.0095, 1.25);
+	o += lips * vec2(x * f_mid.z, f_mid.w + f_lip.x * corner * corner * (p.x < 0.0 ? 1.0 - f_lip.y : 1.0));
+	z -= f_lip.z * exp(-pow((x - 0.047) / 0.012, 2.0) - pow((y - 1.350) / 0.016, 2.0));
+	float jaw = 1.0 - smoothstep(1.308, 1.366, y);
+	o.x += x * (f_jaw.y * jaw + f_jaw.z * (1.0 - smoothstep(0.0, 0.046, abs(y - 1.364))));
+	o.y -= f_jaw.x * jaw * mix(0.62, 1.0, 1.0 - smoothstep(0.0, 0.045, x));
+	z += f_jaw.w * smoothstep(1.408, 1.430, y) * (1.0 - smoothstep(1.440, 1.475, y)) * (1.0 - smoothstep(0.034, 0.070, x));
+	return p + front * vec3(p.x < 0.0 ? -o.x : o.x, o.y, z);
+}

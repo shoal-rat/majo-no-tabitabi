@@ -19,6 +19,18 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform float weight = 1.0;          // face 0.45, hair 0.85 (her hair mesh x0.65), hat x0.12, double-sided garments -0.85, rest 1
 uniform float alpha_scissor = 0.0;
 uniform float ink_k = 0.0;           // round 19: 1 on skin and clothes (the coloured ink), 0 face / hair / fur
+// the hull of a face takes the person's shape with it (render/cel.gdshader, actors/faces.gd)
+uniform int face_part = 0;
+uniform vec4 shape_eye = vec4(0.0);
+uniform vec4 shape_lid = vec4(0.0);
+uniform vec4 shape_mid = vec4(0.0);
+uniform vec4 shape_jaw = vec4(0.0);
+uniform vec4 shape_lip = vec4(0.0);
+#include "res://render/local.gdshaderinc"
+MV_LOCAL vec4 head_x = vec4(1.0, 0.0, 0.0, 0.0);
+MV_LOCAL vec4 head_y = vec4(0.0, 1.0, 0.0, 0.0);
+MV_LOCAL vec4 head_z = vec4(0.0, 0.0, 1.0, 0.0);
+#include "res://render/face_shape.gdshaderinc"
 
 #ifdef MV_DRAW_SKIN
 #include "res://render/live_skin.gdshaderinc"
@@ -31,6 +43,11 @@ void vertex() {
 #endif
 	mv_draw_skin(VERTEX, NORMAL, ivec4(BONE_INDICES), BONE_WEIGHTS);
 #endif
+	if (face_part > 0) {
+		vec3 pb = vec3(dot(head_x.xyz, VERTEX) + head_x.w, dot(head_y.xyz, VERTEX) + head_y.w, dot(head_z.xyz, VERTEX) + head_z.w);
+		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip) - pb;
+		VERTEX += head_x.xyz * q.x + head_y.xyz * q.y + head_z.xyz * q.z;
+	}
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 vn = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float vl = length(vn);

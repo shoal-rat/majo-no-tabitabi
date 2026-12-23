@@ -1,0 +1,85 @@
+extends RefCounted
+## Whose face it is. All the people wear one head; data/faces.json holds a row per person (shape, eyes, lashes, brows,
+## skin, colours) that render/cel.gdshader draws (render/face_shape.gdshaderinc, render/face_paint.gdshaderinc) and the ink
+## hull follows. `wear` puts a row on an actor: the materials of its head, one set per person, shared by every copy.
+## No mesh is touched, so the dialogue shapes, the bakes and the seam at the neck stay as they are.
+const TABLE := "res://data/faces.json"
+const LINES := "res://render/tex/face_lines.png"
+## the surfaces of the head by their material (render/cel.gdshader face_part)
+const PARTS := {"Face": 1, "EyeWhite": 2, "EyeIris": 3, "EyeHighlight": 4, "FaceEyelash": 5, "FaceMouth": 6}
+const SHAPE := {"eye": "shape_eye", "lid": "shape_lid", "mid": "shape_mid", "jaw": "shape_jaw", "lip": "shape_lip"}
+const DRAW := {"lash": "lash_k", "brow": "brow_k", "iris": "iris_k", "skin": "face_k"}
+const TINT := {"deep": "iris_deep", "clear": "iris_clear", "pool": "iris_pool", "lash_col": "lash_col", "brow_col": "brow_col", "tone": "skin_col"}
+
+static var _table := {}
+static var _worn := {}   # "material:person" -> ShaderMaterial
+
+
+static func table() -> Dictionary:
+	if _table.is_empty():
+		_table = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
+	return _table
+
+
+## The row of a person (or of a rig's own person), completed from "base"; {} when nobody has that name.
+static func row(who: String) -> Dictionary:
+	var t := table()
+	var id := str(t.rigs.get(who, who))
+	if not t.faces.has(id):
+		return {}
+	var out: Dictionary = t.faces.base.duplicate()
+	out.merge(t.faces[id], true)
+	return out
+
+
+static func wear(root: Node, who: String) -> void:
+	var mi := root.find_child("akari_face", true, false) as MeshInstance3D
+	var r := row(who)
+	if mi == null or mi.mesh == null or r.is_empty():
+		return
+	for i in mi.mesh.get_surface_count():
+		var m := mi.get_surface_override_material(i) as ShaderMaterial
+		if m:
+			mi.set_surface_override_material(i, _dress(m, who, r))
+
+
+static func _dress(m: ShaderMaterial, who: String, r: Dictionary) -> ShaderMaterial:
+	var part := int(PARTS.get(m.resource_name, 0))
+	if part == 0:
+		return m
+	var bare: ShaderMaterial = m.get_meta(&"bare", m)
+	var key := "%d:%s" % [bare.get_instance_id(), who]
+	if _worn.has(key):
+		return _worn[key]
+	var out := bare.duplicate() as ShaderMaterial
+	out.set_meta(&"bare", bare)
+	paint(out, part, r)
+	if out.next_pass is ShaderMaterial:
+		var ink := out.next_pass.duplicate() as ShaderMaterial
+		_set(ink, part, r, SHAPE)
+		out.next_pass = ink
+	_worn[key] = out
+	return out
+
+
+static func paint(m: ShaderMaterial, part: int, r: Dictionary) -> void:
+	_set(m, part, r, SHAPE)
+	for k in DRAW:
+		m.set_shader_parameter(DRAW[k], _v4(r[k]))
+	for k in TINT:
+		if r.has(k):
+			m.set_shader_parameter(TINT[k], Color(str(r[k])))
+	if part == 1:
+		m.set_shader_parameter("face_lines", load(LINES))
+	if part < 6:
+		m.set_shader_parameter("alpha_scissor", 0.0)   # drawn shapes with real edges, nothing to cut out
+
+
+static func _set(m: ShaderMaterial, part: int, r: Dictionary, names: Dictionary) -> void:
+	m.set_shader_parameter("face_part", part)
+	for k in names:
+		m.set_shader_parameter(names[k], _v4(r[k]))
+
+
+static func _v4(a: Array) -> Vector4:
+	return Vector4(a[0], a[1], a[2], a[3])

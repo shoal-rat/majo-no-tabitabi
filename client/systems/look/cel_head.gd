@@ -33,6 +33,10 @@ func _ready() -> void:
 						var m := src.duplicate() as ShaderMaterial
 						mi.set_surface_override_material(i, m)
 						copies.append(m)
+						# the ink hull of a face follows its shape in the same frame (actors/faces.gd)
+						if m.next_pass is ShaderMaterial and m.next_pass.get_shader_parameter("face_part"):
+							m.next_pass = m.next_pass.duplicate()
+							copies.append(m.next_pass)
 				_paint.append(copies)
 	var live := _bone >= 0 and not _meshes.is_empty()
 	set_process(live)
