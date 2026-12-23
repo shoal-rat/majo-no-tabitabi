@@ -60,7 +60,7 @@ static func lamp_colour(mc: Vector3, size: float) -> Vector3:
 	var m := maxf(maxf(mc.x, mc.y), maxf(mc.z, 1e-3))
 	var k := minf(1.0, m / 2.4) * 5.0 * minf(1.0, maxf(0.3, size / 0.9))
 	if mc.z > mc.x * 2.0:
-		return Vector3(0.26, 0.72, 0.88) * (k * 0.75)
+		return Vector3(0.34, 0.68, 1.0) * (k * 0.70)
 	return Vector3(k, minf(0.78, maxf(mc.y / m * 0.96, 0.49)) * k, minf(0.39, maxf(mc.z / m * 0.68, 0.19)) * k)
 
 
@@ -113,6 +113,7 @@ func register_districts(node: Node3D) -> void:
 
 
 func _scan(roots: Array) -> void:
+	lamps = lamps.filter(func(l): return is_instance_valid(l[7]))       # chunks left behind take theirs along
 	var stack: Array = roots.duplicate()
 	while not stack.is_empty():
 		var n = stack.pop_back()
@@ -120,22 +121,20 @@ func _scan(roots: Array) -> void:
 			continue
 		# Procedural porch / festoon batches already know the exact lantern
 		# centres. Read those once per batch, with the same lifetime checks.
-		if n is MultiMeshInstance3D and n.has_meta("lanterns"):
-			var source := n as MultiMeshInstance3D
+		if n is GeometryInstance3D and n.has_meta("lanterns"):
+			var source := n as GeometryInstance3D
 			var uid := source.get_instance_id()
 			if not _seen.has(uid):
 				_seen[uid] = true
-				var xf := source.global_transform
-				var points: PackedVector3Array = source.get_meta("lanterns")
-				for p in points:
-					var pos := xf * p
-					lamps.append([pos.x, pos.y, pos.z, 4.6, 0.63, Vector3(1.78, 0.82, 0.28), _t, source, xf.origin])
-		if n is MeshInstance3D:
+				_place(source.get_meta("lanterns"), source, source.get_meta("lamp_size", 0.63))
+		elif n is MeshInstance3D:
 			var id := (n as Object).get_instance_id()
 			if not _seen.has(id):
 				_seen[id] = true
 				var mi := n as MeshInstance3D
-				if mi.mesh:
+				if mi.mesh and mi.mesh.has_meta("lamps"):       # atelier_mesh.gd noted where it hung them
+					_place(mi.mesh.get_meta("lamps"), mi)
+				elif mi.mesh:
 					for s in mi.mesh.get_surface_count():
 						var m := mi.mesh.surface_get_material(s)
 						var nm: String = m.resource_name if m else ""
@@ -143,6 +142,13 @@ func _scan(roots: Array) -> void:
 							_queue.append([mi, s, _ids[int(nm.substr(2))]])
 		for c in (n as Node).get_children():
 			stack.append(c)
+
+
+func _place(points: PackedVector3Array, source: Node3D, size := 0.63) -> void:
+	var xf := source.global_transform
+	for p in points:
+		var pos := xf * p
+		lamps.append([pos.x, pos.y, pos.z, 5.2, size, Vector3(1.78, 0.82, 0.28), _t, source, xf.origin])
 
 
 ## web clusterLamps: one lamp per compact cluster of a lantern surface's vertices (0.5 m cells, 26-connected); sheets

@@ -32,6 +32,7 @@ var _n := PackedVector3Array()
 var _uvs := PackedVector2Array()
 var _colors := PackedColorArray()
 var _tri := PackedInt32Array()
+var _lamps := PackedVector3Array()
 
 
 func build() -> ArrayMesh:
@@ -50,6 +51,8 @@ func _surface(levels: Dictionary) -> ArrayMesh:
 	a[Mesh.ARRAY_INDEX] = _tri
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], levels)
+	if not _lamps.is_empty():
+		out.set_meta("lamps", _lamps)      # systems/world/lamps.gd casts their light
 	return out
 
 
@@ -167,6 +170,7 @@ func swag(a: Vector3, b: Vector3, sag: float, w: float, col: Color) -> void:
 
 
 func lamp(p: Vector3, s: float) -> void:
+	_lamps.append(p)
 	lathe(p, PackedVector2Array([Vector2(0.10, -0.17) * s, Vector2(0.15, 0.12) * s, Vector2(0.09, 0.17) * s]),
 		GLASS, 6, LAMP)
 	lathe(p, PackedVector2Array([Vector2(0.20, 0.14) * s, Vector2(0.19, 0.18) * s, Vector2(0.025, 0.30) * s]),

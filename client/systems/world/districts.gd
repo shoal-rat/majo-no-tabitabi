@@ -111,10 +111,15 @@ func _finish() -> void:
 		if DisplayServer.get_name() == "headless":
 			node.set_meta("placements", pieces)
 		node.material_override = _mat
-		if key == "lantern" or key.begins_with("joinery"):
+		var hung: PackedVector3Array = multi.mesh.get_meta("lamps", PackedVector3Array())
+		if key == "lantern":
+			hung = [Vector3(0, 3.02, 0)]
+		elif key.begins_with("joinery"):
+			hung = [Vector3(-1.61, 2.20, 5.29)]
+		if not hung.is_empty():
 			var lamps := PackedVector3Array()
 			for xf: Transform3D in pieces:
-				lamps.append(xf * (Vector3(0, 3.02, 0) if key == "lantern" else Vector3(-1.61, 2.20, 5.29)))
+				lamps.append_array(xf * hung)
 			node.set_meta("lanterns", lamps)
 		if near:
 			node.visibility_range_end = (130 if _low else 226) + multi.get_aabb().size.length() * 0.37
