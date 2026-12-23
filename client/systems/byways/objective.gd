@@ -22,6 +22,7 @@ var over := false
 var root: Node3D
 var _hots: Array = []
 var _at: Dictionary = {}       # place(): the ones that stay where they are
+var guess = null               # a height was asked here before there was a roof: the run begins it once more then
 var _mown := 0                 # mow(): how many patches
 
 

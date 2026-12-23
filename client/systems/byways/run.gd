@@ -7,6 +7,7 @@ extends RefCounted
 const Cond := preload("res://systems/byways/cond.gd")
 const Effects := preload("res://systems/byways/effects.gd")
 const Loader := preload("res://systems/byways/loader.gd")
+const Places := preload("res://systems/byways/places.gd")
 const Timber := preload("res://systems/byways/timber.gd")
 
 var B
@@ -104,7 +105,9 @@ func _make(row: Dictionary, i: int, restore: bool):
 	if o.st.get("done", false):
 		o.over = true
 	else:
+		Places.unsure = null
 		o.enter(restore)
+		o.guess = Places.unsure
 	return o
 
 
@@ -140,6 +143,10 @@ func tick(dt: float, near: bool) -> void:
 		var o = objs[i]
 		if o.over:
 			continue
+		if o.guess != null and Places.sure(o.guess):      # a journey loaded on a roof, before the roof was there
+			o.free_all("again")
+			o = _make(o.d, i, true)
+			objs[i] = o
 		var r: int = o.tick(dt, near)
 		if closed or node != here:
 			return

@@ -12,6 +12,8 @@ extends RefCounted
 
 const INF_AT := Vector3.INF
 static var _ways: Dictionary = {}
+static var unsure = null       # the last place asked for on top of something whose walls are not in the world yet (null: none).
+                               # Who keeps a height sets it to null first, looks afterwards, and asks again once sure() says so
 
 
 static func at(ref, run = null) -> Vector3:
@@ -88,6 +90,8 @@ static func _world(p: Array, o: Dictionary) -> Vector3:
 	var on: Array = o.get("on", p)
 	var h: float = W.height_at(float(on[0]), float(on[1])) if W else 0.0
 	if o.get("top", false):
+		if W and not W.ground_ready(x, z):
+			unsure = Vector3(x, h, z)
 		h = surface(x, z, h)
 	elif o.get("water", false) and W:
 		h = maxf(h, W.water_level_at(x, z))
@@ -114,6 +118,12 @@ static func surface(x: float, z: float, ground: float, up := 40.0) -> float:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, ground + up, z), Vector3(x, ground - 0.5, z), 1)
 	var hit: Dictionary = W.root.get_world_3d().direct_space_state.intersect_ray(q)
 	return maxf(ground, float(hit.position.y)) if hit else ground
+
+
+## Is what stands at p in the world by now?
+static func sure(p: Vector3) -> bool:
+	var W = G.sys("world")
+	return W == null or W.ground_ready(p.x, p.z)
 
 
 static func pack(p: Vector3) -> Array:

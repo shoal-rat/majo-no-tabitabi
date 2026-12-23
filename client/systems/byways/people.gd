@@ -27,6 +27,7 @@ var spot: Dictionary = {}       # id → index of the spot they hold (-1 moved b
 var out: Dictionary = {}        # id → is this person about at all?
 var at_work := ""              # who has both hands full just now and is not to be spoken to
 var _held: Dictionary = {}      # id → s a change has waited for her to look away
+var _guess: Dictionary = {}     # id → where their height was asked before there was a floor: put again once there is
 var _objs: Dictionary = {}
 var _t := 0.0
 
@@ -115,7 +116,11 @@ func _settle() -> void:
 			if not Cond.test(spots[i].get("when", {})):
 				continue
 			if spot[id] == i and here:
+				if _guess.has(id) and Places.sure(_guess[id]):
+					_guess.erase(id)
+					_put(n, Places.at(spots[i].at), n.face, n.pose)
 				break
+			Places.unsure = null
 			var at := Places.at(spots[i].at)
 			if at == Vector3.INF:
 				break
@@ -130,6 +135,9 @@ func _settle() -> void:
 				spot[id] = i
 				_held.erase(id)
 				_put(n, at, yaw, pose)
+				_guess.erase(id)
+				if Places.unsure != null:
+					_guess[id] = Places.unsure
 			break
 
 

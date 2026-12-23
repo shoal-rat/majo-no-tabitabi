@@ -59,6 +59,7 @@ func run(t_) -> void:
 	await _offers()
 	await _work()
 	await _sun()
+	await _roofs()
 	await H.finish()
 
 
@@ -784,6 +785,27 @@ func _work() -> void:
 # ---- the story's afternoon -------------------------------------------------------------------------------------------
 
 ## Between episode one and the lake the story keeps the sun at a quarter past four.
+func _roofs() -> void:
+	# who stands on top of something has their place long before it is in the world: their height is right when she comes
+	P.teleport(Vector3(196.0, 40.0, -220.0), true)
+	W.settle(P.pos)
+	g.sys("quests").debug_skip_to("flowers", "woods")
+	await _fresh()
+	await H.R.f(40)
+	var at: Dictionary = B.people.defs.bw_yvonne.spots[0].at
+	t.ok(not W.ground_ready(at.p[0], at.p[1]) and B.people.out.get("bw_yvonne", false), "Yvonne has her place, and the keep is not there yet")
+	P.teleport(Vector3(at.p[0] + 330.0, 330.0, at.p[1]), true)
+	await H.R.f(70)
+	t.ok(B.marks.live.has("keep_lamp"), "her lamp is seen from far off")
+	P.teleport(Vector3(at.p[0] + 12.0, 262.0, at.p[1]), true)
+	W.settle(P.pos)
+	await H.R.f(70)
+	var lamp: Dictionary = B.marks.defs.keep_lamp.pieces[0].at
+	_near(B.people.npcs.get_npc("bw_yvonne").pos.y, Places.at(at).y, 0.1, "she stands on its floor")
+	_near(B.marks.live.keep_lamp[0]._n.global_position.y, Places.at(lamp).y, 0.4, "and so does the lamp")
+	t.ok(W.ground_ready(at.p[0], at.p[1]) and Places.at(at).y > W.height_at(at.p[0], at.p[1]) + 1.0, "(the floor is over the ground)")
+
+
 func _sun() -> void:
 	var sky = g.sys("sky")
 	var w = g.sys("weather")

@@ -20,6 +20,7 @@ var B
 var defs: Dictionary = {}
 var live: Dictionary = {}      # id → [pieces]
 var _held: Dictionary = {}     # id → s it has waited for her to look away
+var _guess: Dictionary = {}    # id → where a height was asked before there was a roof (a lamp seen from afar): put up again then
 var held := false              # nothing new is built until the screen is dark (byways.rest)
 var _root: Node3D
 var _t := 0.0
@@ -98,6 +99,9 @@ func update(dt: float) -> void:
 			if live.has(id):
 				if d > FAR or (not on and (d > 60.0 or not B.people._watched(at))):
 					_clear(id)
+				elif _guess.has(id) and Places.sure(_guess[id]):
+					_clear(id)
+					_build(id)
 			elif on and not held and d < NEAR and (rec(id) != null or d > 45.0 or _fresh > 0.0 or _unseen(id, at)):
 				_build(id)
 	for id in live:
@@ -134,6 +138,7 @@ func _build(id: String) -> void:
 	_mow(id, true)
 	_held.erase(id)
 	_timber(id, false)
+	Places.unsure = null
 	var r = rec(id)
 	if r == null:
 		r = {"n": 1, "v": ""}
@@ -145,6 +150,8 @@ func _build(id: String) -> void:
 		out.append(p)
 		p.build()
 	live[id] = out
+	if Places.unsure != null:
+		_guess[id] = Places.unsure
 
 
 func _clear(id: String) -> void:
@@ -154,6 +161,7 @@ func _clear(id: String) -> void:
 	for p in live.get(id, []):
 		p.free_all()
 	live.erase(id)
+	_guess.erase(id)
 
 
 ## Is there a mark standing round p?
