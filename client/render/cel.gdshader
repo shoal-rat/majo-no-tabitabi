@@ -236,6 +236,9 @@ void fragment() {
 		// the mouth follows the dialogue shapes: enamel and tongue stay distinct in an open vowel
 		float enamel = smoothstep(0.32, 0.83, min(c.r, min(c.g, c.b)));
 		c.rgb *= mix(vec3(0.78, 0.52, 0.64), vec3(0.98, 0.93, 1.0), enamel);
+	} else if (kind == 4 && head_rigid && cel_q.w < 0.3) {
+		// a head that brings its own painted eyes (the rogues on the road): the shade of the upper lid
+		c.rgb *= mix(vec3(1.0), cel_q.w > 0.16 ? vec3(0.40, 0.35, 0.58) : vec3(0.70, 0.67, 0.83), 1.0 - smoothstep(0.1, 0.5, UV.y));
 	}
 	ALBEDO = c.rgb;
 	if (alpha_scissor > 0.0) { ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = alpha_scissor; }
