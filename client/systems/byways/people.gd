@@ -20,6 +20,7 @@ var defs: Dictionary = {}
 var spot: Dictionary = {}       # id → index of the spot they hold (-1 moved by an effect or led by an objective, -2 to be
                                 # put there at once: a journey begins, the screen is dark, -3 nowhere: unseen, or on foot)
 var out: Dictionary = {}        # id → is this person about at all?
+var at_work := ""              # who has both hands full just now and is not to be spoken to
 var _held: Dictionary = {}      # id → s a change has waited for her to look away
 var _objs: Dictionary = {}
 var _t := 0.0

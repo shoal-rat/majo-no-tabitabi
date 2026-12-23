@@ -75,7 +75,7 @@
 		"tint": [["skirt|sash", "#3f7ea6"], ["blouse|collar", "#f2f3f0"], ["Hair", "#6e4534"]],
 		"scale": 1.0,
 		"when": { "done": "apprentice" },
-		"spots": [{ "at": { "p": [546.13, 344.05], "y": 3.2, "abs": true }, "face": 0.214 }],
+		"spots": [{ "at": { "p": [547.69, 344.43], "y": 3.2, "abs": true }, "face": 0.214 }],
 		"chat": [
 			{ "when": { "byway": { "id": "two_bakers", "end": "mona" } }, "dlg": "two_bakers_after_mona" },
 			{ "when": { "byway": { "id": "two_bakers", "end": "bart" } }, "dlg": "two_bakers_after_bart" },
@@ -88,7 +88,7 @@
 		"tint": [["coat", "#d8694c"], ["blouse|collar", "#fff1dc"], ["skirt", "#6f5a78"], ["Hair", "#c78d47"]],
 		"scale": 1.0,
 		"when": { "done": "apprentice" },
-		"spots": [{ "at": { "p": [549.06, 357.54], "y": 3.3, "abs": true }, "face": 3.356 }],
+		"spots": [{ "at": { "p": [548.18, 357.01], "y": 3.3, "abs": true }, "face": 3.356 }],
 		"chat": [
 			{ "when": { "byway": { "id": "two_bakers", "end": "mona" } }, "dlg": "two_bakers_bart_mona" },
 			{ "when": { "byway": "two_bakers" }, "dlg": "two_bakers_bart" },

@@ -57,6 +57,7 @@ func enter(restore: bool) -> void:
 
 func _start() -> void:
 	_go = true
+	B.people.at_work = _who
 	_way = Timber.way(_from(), _to(), 0.1)
 	B.sfx("step_wood", {"pos": _node.global_position, "vol": 0.8, "pitch": 0.7})
 	B.dirty()
@@ -171,6 +172,7 @@ func _tumble(dt: float) -> int:
 
 
 func exit(_how: String) -> void:
+	B.people.at_work = ""
 	if _n:
 		B.people.give(_who)
 	_n = null

@@ -83,7 +83,7 @@ A row in a pack of `data/byways/index.json`:
 
 ```
 { "id", "giver", "offer": {"when": cond, "start": node | "starts": {answer: node}, "dlg"?}, "vars"?,
-  "nodes": { id: { "when"?: cond, "enter"?: effects, "all" | "any": [objective rows], "done"?: effects,
+  "nodes": { id: { "when"?: cond, "music"?: mood, "enter"?: effects, "all" | "any": [objective rows], "done"?: effects,
                    "next": [{"if"?: "var>=n" | [..], "to": node | "end:id"}], "fail"?: {"do", "to", "after_h"?}, "timeout"?: {"s", "to"} } },
   "ends":  { id: { "reward": {"dust", "items"}, "effects"?, "unlock"?: [ids], "rest"?: game hours } } }
 ```
@@ -98,6 +98,10 @@ search settle sketch sneak spin talk tally tend trail visit.
 Words: `byways.<id>.title | desc | place | said | rumour | n.<node> | o.<node>.<as> | hint.<node> | wait.<node> | end.<end> |
 keep.<end>`, scripts `byways.dlg.<id>_offer | _soon | _on | _on_<node> | _aside | _later`. In a script `if=bw:var==x` reads
 the run's variables and `do=bw:var=x` writes them.
+
+`music` names one of the score's own pieces (`Score.EXPLORE`, `systems/audio/score.gd`): it plays while the quest is
+followed and she is within 90 m of what there is to do, never over a fight or the main story. What she has to find by ear
+(`listen`, `spin`) makes the music and the country step back as she comes near (`objective.gd hear()`).
 
 A mark (`data/byways/marks.json`) is a place with pieces: prop lamps mills cloud stones stall letterbox garden footbridge
 flock mist pool (`marks/<kind>.gd`, the header lists the fields). It is built within 160 m of her and freed beyond 190 m,

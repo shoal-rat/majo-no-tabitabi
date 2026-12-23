@@ -505,7 +505,9 @@ func _nodes() -> void:
 			t.ok(B.runs.is_empty() and str(B.rec(id).s) == "lapsed" and B.bstate().marks.is_empty(), "%s/%s: given up, its marks taken back" % [id, n])
 			await _fresh()
 			_same(before, _count(), "%s/%s" % [id, n])
-	t.ok(g.mode == "play" and not B.talking, "no words of a quest that is gone are still on the screen (%s)" % g.mode)
+	await H.R.f(6)
+	var S = g.sys("story").dialogue
+	t.ok(g.mode == "play" and not B.talking and not S.active, "no words of a quest that is gone are still on the screen (%s, %s)" % [g.mode, S.cur.id if S.active else ""])
 
 
 ## What the byways hold on to while no mark stands: nodes, hotspots, things on the thread's list, winds.

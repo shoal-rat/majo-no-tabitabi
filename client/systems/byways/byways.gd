@@ -63,6 +63,7 @@ var _none: Dictionary = {}
 var _live: Array = []          # the runs as a list (a new one at every change: a loop over the old one stays whole)
 var _cast: Array = []          # forecast() of the last half minute
 var _cast_t := -1e9
+var _breath := 0                # counts up when words are cut off (say() looks whether it still may)
 var _late := false             # the hours are passing that the story's afternoon is away
 var _mood := ""                # the music a node has asked for, while it plays
 
@@ -106,6 +107,7 @@ func start(_loaded = null) -> void:
 	runs.clear()
 	_live = []
 	_queue.clear()
+	hush()
 	talking = false
 	_set_mood("")
 	_open.clear()
@@ -308,6 +310,7 @@ func accept(id: String, how := "yes") -> bool:
 ## Set aside: it keeps its node and everything done there; take_up() goes on from it.
 func put_aside(id: String) -> void:
 	if runs.has(id):
+		_silence(runs[id])
 		runs[id].dispose("aside")
 		_end_run(id)
 		rec(id)["s"] = "aside"
@@ -333,6 +336,7 @@ func take_up(id: String) -> bool:
 func leave(id: String) -> void:
 	var r := rec(id)
 	if runs.has(id):
+		_silence(runs[id])
 		runs[id].dispose()
 		_end_run(id)
 	if not r.is_empty() and str(r.get("s", "")) != "done":
@@ -423,7 +427,7 @@ func _talk_pos(_out, id: String):
 
 
 func _talk_enabled(id: String) -> bool:
-	return people.npcs.is_present(id) and can_talk() and people.npcs.get_npc(id).walk == null
+	return people.at_work != id and people.npcs.is_present(id) and can_talk() and people.npcs.get_npc(id).walk == null
 
 
 ## Speak a script of the byways ("loose_pages_offer"); run: whose variables the words may ask about.
@@ -431,6 +435,11 @@ func say(script: String, npc := "", run = null, o := {}) -> Dictionary:
 	var S = G.sys("story")
 	if S == null or S.get("dialogue") == null:
 		return {"result": "yes", "choice": 0}
+	var mine := _breath
+	while S.dialogue.active:
+		await get_tree().process_frame
+		if mine != _breath:
+			return {"aborted": true}
 	_talk_run = run
 	var opts := {"npc": npc, "vars": _words(run)}
 	opts.merge(o, true)
@@ -439,8 +448,9 @@ func say(script: String, npc := "", run = null, o := {}) -> Dictionary:
 	return r if r is Dictionary else {}
 
 
-## The byways' own words, if any are being spoken, stop there.
+## The byways' own words stop there, those being spoken and those that wait for somebody else to finish.
 func hush() -> void:
+	_breath += 1
 	var S = G.sys("story")
 	if is_instance_valid(S) and S.get("dialogue") and S.dialogue.cur and str(S.dialogue.cur.id).begins_with("byways."):
 		S.dialogue.reset()
@@ -524,6 +534,13 @@ func _make_room() -> bool:
 			put_aside(id)
 			return true
 	return false
+
+
+## Whatever this run still had to say is not said any more.
+func _silence(run) -> void:
+	_queue = _queue.filter(func(q): return not is_same(q.run, run))
+	if is_same(_talk_run, run):
+		hush()
 
 
 ## Words for later: spoken when she stands still for it.
