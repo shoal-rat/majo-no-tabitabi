@@ -19,6 +19,7 @@ render_mode diffuse_lambert, specular_disabled;
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/marks.gdshaderinc"
 #include "res://render/rock.gdshaderinc"
+#include "res://render/strata.gdshaderinc"
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform bool has_field = false;
@@ -284,7 +285,7 @@ void fragment() {
 	vec3 cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec2 pixel = fwidth(xz);
 	float px = max(length(dFdx(xz)), length(dFdy(xz)));
-	float face_px = max(length(dFdx(v_wp)), length(dFdy(v_wp)));
+	float face_px = max(length(dFdx(v_wp)), length(dFdy(v_wp))), rise_px = fwidth(v_wp.y);
 	float n1 = mv_fbm4(look_noise, xz / 23.0);
 	float n2 = mv_fbm4(look_noise, xz / 6.1 + 0.37);
 	vec4 f = vec4(v_wp.y, 99.0, 99.0, 0.0);
@@ -356,6 +357,16 @@ void fragment() {
 	c = mix(c, humus, wood * gaps * 0.76);
 	// (from afar the few bare spots of a rich meadow close; a stony land keeps its earth)
 	bald *= mix(0.85, 0.65 * (1.0 - smoothstep(0.5, 0.62, land_b.a)), smoothstep(12.0, 50.0, dist));
+	// coloured clay in level beds (the painted downs, this corner of the island only): whatever slopes there lies bare
+	float clay = 0.0;
+	vec3 beds = vec3(0.0);
+	if (xz.x > 980.0 && xz.y > 460.0) {
+		clay = smoothstep(0.3, 0.7, 1.0 - texture(mv_land, vec3(lu, 7.0)).a) * on_ground * smoothstep(1.2, 4.0, h);
+		if (clay > 0.0) {
+			beds = mv_beds(v_wp, rise_px, g1, n3, stroke);
+			bald = max(bald, clay * smoothstep(0.015, 0.07, slope + 0.06 * (n4 - 0.42) + 0.05 * stroke));
+		}
+	}
 	float det_k = 1.0 - smoothstep(DET_NEAR, DET_FAR, dist);
 	// ---- settlements (web trSettle): the nearest plaza wins, kind = floor(w), plaza radius = fract(w) * r
 	float in_set = 0.0, plaza = 0.0, set_kind = 0.0, set_d = 1e5, set_r = 1.0;
@@ -478,10 +489,11 @@ void fragment() {
 		vec3 own = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
 		own *= own;
 		vec3 soil = mix(dirt * vec3(0.9, 0.87, 0.84), own * (0.45 + 1.3 * mv_lum(dirt)), mix(0.25, 0.95, smoothstep(0.15, 0.6, mv_lum(own))));
+		soil = mix(soil, beds * (0.6 + 1.3 * mv_lum(dirt)), clay);
 		// (its rim is broken by the turf's own tufts near by, by the brush from afar)
 		float grit = mix(n2 - 0.5, 0.8 * stroke, smoothstep(0.05, 0.2, px));
 		soil *= mix(vec3(0.66, 0.7, 0.8), mix(vec3(0.96, 0.97, 1.0), vec3(1.2, 1.12, 0.98), smoothstep(0.4, 0.62, n1)), smoothstep(0.3, 0.95, bald + grit));
-		c = mix(c, mix(soil, c, 0.18 + 0.5 * smoothstep(0.02, 0.1, grit)), smoothstep(0.4, 0.6, bald + (0.5 - tuft) * 0.9 + 1.6 * grit));
+		c = mix(c, mix(soil, c, (0.18 + 0.5 * smoothstep(0.02, 0.1, grit)) * (1.0 - 0.8 * clay)), smoothstep(0.4, 0.6, bald + (0.5 - tuft) * 0.9 + 1.6 * grit));
 	}
 	vec3 stone = mix(STONE_B, STONE_A, 0.5 + (n3 - 0.5) * 0.6);
 	float moss = 0.0;
@@ -661,6 +673,9 @@ void fragment() {
 		// the bedding plane)
 		vec2 at = q + (zA.gb - 0.5) * vec2(1.6, 1.2);
 		MvRock fr = mv_rock(vec2(at.x + 0.36 * (floor(th * 3.0) - 1.0) * at.y + 97.0 * th, at.y), at, aa, big * (0.7 + 0.16 * min(tier - under, 4.0)));
+		if (clay > 0.0) {   // (clay breaks into no blocks)
+			fr.tilt *= 1.0 - 0.65 * clay; fr.tone *= 1.0 - 0.75 * clay; fr.joint *= 1.0 - 0.9 * clay; fr.rim *= 1.0 - 0.8 * clay;
+		}
 		// Each face is painted: a slow wash of its own, and strokes laid the way it leans, about as big on the canvas from 50 m
 		// to a kilometre off (the noise's channels are an octave apart, two tiles of it make eight steps; two neighbours together
 		// make them gather and thin out), many on one face, hardly any on the next, more along the edges.
@@ -681,9 +696,16 @@ void fragment() {
 		float foot = (1.0 - smoothstep(0.0, 0.3, fs)) * step(0.62, bh0) * mix(0.35, 1.0, smoothstep(0.4, 0.48, along + 2.0 * max(bh0 - 0.8, 0.0))) * runs;
 		vec4 lr = texture(mv_land, vec3(lu, 3.0));
 		vec3 rc = mix(lr.rgb * lr.rgb, mv_linear_input(rock_col), own) * vec3(1.06, 1.03, 0.98) * 0.92;
+		if (clay > 0.0) {
+			// rain has cut it into rills that run straight down: narrow, dark at the bottom, one every metre or two
+			vec2 rq = vec2(q.x + 0.5 * sin(q.y * 0.19 + q.x * 0.05), q.y);
+			vec4 rl = textureGrad(look_noise, rq / vec2(16.0, 190.0), vec2(aa / 16.0, 0.0), vec2(0.0, aa / 190.0));
+			float rill = smoothstep(0.10, 0.0, abs(rl.b - 0.5)) * 0.6 + smoothstep(0.13, 0.0, abs(rl.g - 0.5)) * 0.7;
+			rc = mix(rc, beds * mix(vec3(1.06, 1.04, 1.0), vec3(0.66, 0.68, 0.76), clamp(rill, 0.0, 1.0) * steep), clay);
+		}
 		// (warm and cool zones, and every tier a cast of its own: a rusty one here and there)
 		rc *= mix(vec3(1.05, 1.0, 0.9), vec3(0.95, 1.0, 1.06), smoothstep(0.36, 0.64, 0.6 * zA.b + 0.4 * th));
-		rc *= mix(vec3(1.0), vec3(1.06, 0.93, 0.76), 0.75 * step(0.72, fract(th * 5.3)) * steep);
+		rc *= mix(vec3(1.0), vec3(1.06, 0.93, 0.76), 0.75 * step(0.72, fract(th * 5.3)) * steep * (1.0 - clay));
 		rc *= tint * (1.0 + 0.3 * fr.tone) * (1.0 + 0.1 * led) * (1.0 - 0.18 * foot);
 		// (a tier is paler at its head than at its foot, a face paler here and deeper there; near by its edge is worn and the
 		// joints are thinner)

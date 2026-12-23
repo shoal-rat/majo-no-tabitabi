@@ -296,7 +296,7 @@ export function shape(T) {
 			return t;
 		}));
 		// level floors: the dyers' yard in the valley behind the first ridge, the hill's crown, the saddle over the sea
-		const floors = [[1552, 712, 21, 37.5, 13], [1578, 712, 5.5, 37.5, 6], [SP.x, SP.z, 10.5, 144, 7], [1862, 821, 9, 20.4, 7]];
+		const floors = [[1552, 712, 21, 37.5, 13], [1578, 712, 5.5, 37.5, 6], [SP.x, SP.z, 10.5, 142, 8], [1862, 821, 9, 20.4, 7]];
 		g.apply(g.grid((x, z, old) => { let h = old; for (const [cx, cz, r, y, b] of floors) { const q = Math.hypot(x - cx, z - cz); if (q < r + b) h = lerp(y, h, ss(r, r + b, q)); } return h; }));
 		// the Slot begins at the foot of the Spindle: what stood between them is cut through, its walls left steep
 		const neck = [[1406, 768, 31.5], [1402, 781, 30.5], [1403, 794, 29.8], [1407, 807, 28.6], [1413, 819, 26.8], [1424, 829, 23.6]];

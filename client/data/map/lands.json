@@ -269,6 +269,7 @@
 		{
 			"id": "painted_downs",
 			"note": "banded badlands: ochre and rose clay, dry tufts",
+			"strata": true,
 			"ground": "#c98c44",
 			"second": "#ba6c54",
 			"tip": "#dfb673",

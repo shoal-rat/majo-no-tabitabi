@@ -13,10 +13,10 @@ const vec3 MV_BED[8] = vec3[8](
 const float MV_BED_TOP[9] = float[9](0.0, 0.15, 0.25, 0.40, 0.46, 0.62, 0.75, 0.84, 1.0);   // of the whole pile
 const float MV_PILE = 44.0;                                                                // m, then it begins again
 
-// warp, grain: slow and fine noise 0..1; stroke: the painter's, about -0.3..0.3
-vec3 mv_beds(vec3 p, float warp, float grain, float stroke) {
+// warp, grain: slow and fine noise 0..1; stroke: the painter's, about -0.3..0.3; px: metres of height in one pixel
+vec3 mv_beds(vec3 p, float px, float warp, float grain, float stroke) {
 	float y = (p.y + 0.055 * p.x - 0.035 * p.z + 10.0 * (warp - 0.5) + 0.55 * (grain - 0.5) + 1.6 * stroke) / MV_PILE;
-	float pile = floor(y), f = y - pile, wide = clamp(fwidth(p.y) / MV_PILE, 0.0, 0.2);
+	float pile = floor(y), f = y - pile, wide = clamp(px / MV_PILE, 0.0, 0.2);
 	int i = 0;
 	for (int k = 1; k < 8; k++) i += f > MV_BED_TOP[k] ? 1 : 0;
 	float a = MV_BED_TOP[i], b = MV_BED_TOP[i + 1], q = (f - a) / (b - a), edge = max(0.0035, wide * 0.7);

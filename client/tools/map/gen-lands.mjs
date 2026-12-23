@@ -80,7 +80,7 @@ export function lands() {
 	const drift = levels((t, x, z) => 0.6 * t(...laid(x, z, 215, 86, 0.2), 2, 2) + 0.4 * t(...laid(x, z, 215, 86, 0.2), 0, 2));
 	const bald = levels((t, x, z) => 0.18 * t(x / 57 + 0.77, z / 57 + 0.77, 2) + 0.37 * t(x / 23 + 0.45, z / 23 + 0.45, 1) + 0.45 * t(x / 9.1, z / 9.1, 0));
 	const row = P.map((p) => { const g = p.grass; return [...col(p.ground), tone(p.share), ...col(p.second), bald(g.bare), ...col(p.rock), g.stones, ...col(p.tip), g.height / 2,
-		g.density / 2, g.droop / 2, g.dry, g.clover, ...col(p.flowers.a), drift(p.flowers.cover), ...col(p.flowers.b), 1]; });
+		g.density / 2, g.droop / 2, g.dry, g.clover, ...col(p.flowers.a), drift(p.flowers.cover), ...col(p.flowers.b), p.strata ? 0 : 1]; });   // (the last: 0 where level beds of coloured clay lie bare, render/strata.gdshaderinc)
 	const out = Buffer.alloc(M * M * 4 * LAYERS), d = new Float64Array(P.length), acc = new Float64Array(28);
 	for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
 		const x0 = -HALF + (i + 0.5) * S, z0 = -HALF + (j + 0.5) * S;
