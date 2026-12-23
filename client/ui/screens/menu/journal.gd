@@ -3,7 +3,7 @@ extends Control
 ## (托付 quests · 见闻 lore · 元素笔记 notes · 旅途见闻 wilds) over a scrolling list, the entry's detail on the right.
 ## Quests: filter chips 全部 / 进行中 / 已了 (key F), grouped under a chapter line per episode (data/gen/episodes.json)
 ## in story order, active first and main first inside, the byways (menu/roadside.gd) in a chapter of their own after the
-## episode under way; opens on what she follows, else on the first quest still under way.
+## episode under way; opens on what she follows, else on the bookmark, the first leaf.
 ## Keys: ← → sub-page, ↑ ↓ entry, F filter, Enter follow, X set aside. Sources: ui.providers.journal / lore (web shapes), notes from the save
 ## (elementNotes), wilds from the wilds system (menu/wilds.gd).
 
@@ -226,7 +226,7 @@ func render(keep := "") -> void:
 		var best := 0
 		for i in data.size():
 			var q: Dictionary = data[i]
-			var k := 3 if keep != "" and str(q.get("id", "")) == keep else 2 if Roadside.followed(q) else 1 if q.get("state") != "done" and not q.get("bookmark", false) else 0
+			var k := 3 if keep != "" and str(q.get("id", "")) == keep else 2 if Roadside.followed(q) else 1 if q.get("state") != "done" else 0
 			if k > best:
 				best = k
 				start = i

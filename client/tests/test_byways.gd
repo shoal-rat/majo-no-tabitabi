@@ -7,6 +7,7 @@ extends RefCounted
 ##   nodes     each node saved and loaded: the same objectives with the same progress; set aside and taken up; given up
 ##   leaves    nothing is left of a quest that is over: nodes, hotspots, things on the thread's list, winds
 ##   follow    the tracker, the pins, the map and the journal speak of the followed one; quests.tracked_id() never moves
+##   page      the journal with real keys: the list, Enter to follow, X to set aside and take up again
 ##   rules     the level of an element, a failure that costs hours, a tune that belongs to a node
 ##   offers    three at a time, the hour they wait for, quiet beside the main story, an old journey without the field
 ##   sun       the story's afternoon before its lake: it stands still, goes on for a byway, and is back by the lake
@@ -18,6 +19,7 @@ const Effects := preload("res://systems/byways/effects.gd")
 const Places := preload("res://systems/byways/places.gd")
 const Play := preload("res://tests/byways/play.gd")
 const Recipes := preload("res://systems/fx/recipes.gd")
+const MvInput := preload("res://systems/ui/mv_input.gd")
 const FILE_TIMEOUT := 1200.0
 
 var t
@@ -50,6 +52,7 @@ func run(t_) -> void:
 	await _walks()
 	await _nodes()
 	await _follow()
+	await _page()
 	await _rules()
 	await _offers()
 	await _sun()
@@ -515,8 +518,18 @@ func _count() -> Dictionary:
 	var C = g.sys("craft")
 	var el = g.sys("elements")
 	B.marks.reset()
-	return {"nodes": Play.built(B), "hotspots": g.sys("interact").list.size(), "things": C.parts.size() if C and C.get("parts") is Array else 0,
+	return {"nodes": Play.built(B), "hotspots": g.sys("interact").list.filter(_ours).size(), "things": C.parts.size() if C and C.get("parts") is Array else 0,
 		"winds": el.winds.filter(func(w): return not w.get("dead", false)).size() if el and el.get("winds") is Array else 0}
+
+
+## Is it one of the byways' own hotspots (or one nobody owns any more)? Those of the world come and go as it streams.
+func _ours(h: Dictionary) -> bool:
+	var f = h.get("on_interact")
+	if not (f is Callable) or not f.is_valid():
+		return true
+	var o = f.get_object()
+	var s = o if o is Script else o.get_script()
+	return s != null and str(s.resource_path).begins_with("res://systems/byways/")
 
 
 func _same(a: Dictionary, b: Dictionary, what: String) -> void:
@@ -568,6 +581,59 @@ func _follow() -> void:
 		t.ok(map != null and await H.R.until(func(): return map.marks.any(func(m): return m.area == 90.0), 3.0), "the map draws the circle (%s)" % [map.marks.map(func(m): return [m.title, m.area])])
 		ui.close_menu()
 		await H.R.f(30)
+
+
+func _page() -> void:
+	await _fresh()
+	var ui = g.sys("ui")
+	B.accept("mill_song")
+	B.accept("more_sheep")
+	await _key("KeyJ")
+	await H.R.f(30)
+	var page = ui.screens.menu.panes.get("journal")
+	t.ok(ui.menu_open and ui.screens.menu.cur == "journal", "J opens the journal")
+	t.eq(_entry(page), "more_sheep", "it opens on what she follows")
+	t.ok(page.scroller.get_global_rect().grow(2.0).encloses(page.nav.rows[page.nav.i].get_global_rect()), "… and that row is in view")
+	for i in page.data.size():
+		if _entry(page) != "mill_song":
+			await _key("ArrowDown")
+	t.eq(_entry(page), "mill_song", "the arrows go through the list")
+	await _key("Enter")
+	t.eq(B.pinned(), "mill_song", "Enter follows the one she looks at")
+	t.eq(_entry(page), "mill_song", "… and the page stays on it")
+	await _key("Enter")
+	t.eq(B.pinned(), "", "once more lets the game choose")
+	await _key("KeyX")
+	t.eq(str(B.rec("mill_song").s), "aside", "X sets it aside")
+	t.eq(_entry(page), "mill_song", "… it stays in the journal")
+	await _key("KeyX")
+	t.ok(B.runs.has("mill_song") and B.pinned() == "mill_song", "X takes it up again")
+	ui.close_menu()
+	await H.R.f(30)
+	await _fresh()
+	B.accept("walking_stones")
+	B.runs.walking_stones.enter("think")
+	B.runs.walking_stones.objs[0].think()
+	await H.R.f(3)
+	var board = ui.screens.get("board")
+	t.ok(board != null and board.is_open, "the thinking board opens with a byway's cards")
+	B.leave("walking_stones")
+	await H.R.f(3)
+	t.ok(not board.is_open and g.mode == "play" and not B.talking, "… and goes with its quest (%s)" % g.mode)
+
+
+func _entry(page) -> String:
+	return str(page.data[page.nav.i].get("byway", "")) if page and page.nav else ""
+
+
+func _key(code: String) -> void:
+	var ui = g.sys("ui")
+	var e = MvInput.code_to_event(code)
+	e.pressed = true
+	ui._input(e)
+	e.pressed = false
+	ui._input(e)
+	await H.R.f(3)
 
 
 # ---- rules of the engine no quest leans on yet -----------------------------------------------------------------------

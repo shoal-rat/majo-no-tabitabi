@@ -137,7 +137,9 @@ func set_hour(h: float) -> void:
 func play(id: String, how := {}) -> Dictionary:
 	plan = how
 	out = {"id": id, "end": "", "nodes": [], "kinds": [], "sec": 0.0, "metres": 0.0, "far": 0.0, "chars": 0, "lines": 0, "slept": 0.0, "minutes": 0.0}
-	await go(B.people.home_of(str(B.quests[id].giver)) + Vector3(1.4, 0, 1.2), {"free": true})
+	var home: Vector3 = B.people.home_of(str(B.quests[id].giver))
+	await go(home, {"free": true})
+	await go(beside(home), {"free": true})
 	var clock0: float = B.bstate().slept
 	var t0: float = R.game_time()
 	if not B.runs.has(id):
@@ -163,7 +165,7 @@ func play(id: String, how := {}) -> Dictionary:
 func take(id: String) -> void:
 	var who := str(B.quests[id].giver)
 	for k in 3:
-		await go(B.people.home_of(who) + Vector3(1.4, 0, 1.2))
+		await go(beside(B.people.home_of(who)))
 		await R.until(func(): return B._open.get(id, "") != "" and B.people.npcs.is_present(who), 6.0)
 		await speak_to(who)
 		if B.runs.has(id):
@@ -222,6 +224,15 @@ func flat(p: Vector3) -> float:
 
 func ground(p: Vector3) -> Vector3:
 	return Vector3(p.x, maxf(W.height_at(p.x, p.z), R.S.ground(p.x, p.z, p.y + 3.0)) + 0.05, p.z)
+
+
+## Two steps from p on the same floor: a quay is narrow.
+func beside(p: Vector3) -> Vector3:
+	for i in 8:
+		var q := p + Vector3(1.4, 0, 1.2).rotated(Vector3.UP, i * TAU / 8.0)
+		if absf(ground(q).y - p.y) < 0.7:
+			return q
+	return p
 
 
 ## To p: set down NEAR metres short of it, the rest on foot. o: r (0.7: how near), free (not counted), air (stay on the

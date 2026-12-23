@@ -5,7 +5,7 @@ extends "res://systems/byways/objective.gd"
 ## story.clue.<card>.title/.text; doubt lines byways.dlg.<board>_doubt.
 
 var pins := Pinboard.new()
-var _open := false
+var _page                      # the board, while it is open
 
 
 func enter(_restore: bool) -> void:
@@ -23,14 +23,15 @@ func _npc(_o):
 
 func think() -> void:
 	var S = G.sys("story")
-	var page = S.layer.kit.board._page() if S and S.get("layer") else null
-	if page == null or _open or over:
+	if S == null or S.get("layer") == null or _page or over:
 		return
-	_open = true
+	_page = S.layer.kit.board._page()
+	if _page == null:
+		return
 	B.talking = true
-	await page.show_board(str(d.board), pins)
+	await _page.show_board(str(d.board), pins)
 	B.talking = false
-	_open = false
+	_page = null
 	if not over and not run.closed and solved():
 		run.settle(self)
 
@@ -87,6 +88,9 @@ func targets() -> Array:
 
 
 func exit(_how: String) -> void:
+	over = true
+	if _page:
+		_page.drop()
 	pins.o = null
 
 
