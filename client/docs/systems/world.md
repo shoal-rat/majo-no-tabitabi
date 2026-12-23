@@ -151,11 +151,11 @@ API (`G.sys("world")`): `height_at(x, z)`, `ground_normal(x, z)`, `anchor(name)`
 `anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `grass_clear_zones()` (room
 floors from the room shells, the water bodies and the web's settlements, city box, crown ring, flower sea and farm
 ring, where the look's grass stays off or short: look.md "Grass"), `set_flooded(on)`,
-`settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `reach(pos)` (the same, only if the place
-is not loaded yet), `ground_ready(x, z)` (the terrain heightfield and the chunk's colliders there are in),
-`fit(pos, radius = 0.4, height = 1.6)` (is there room for a body with its feet at `pos`: an upright capsule touches no
-solid; ask only where `ground_ready`), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
-`material(id)`, `material_factory`.
+`settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `ground_ready(x, z)` (the terrain
+heightfield and the chunk's colliders there are in), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
+`material(id)`, `material_factory`. `reach(pos)` settles a place only if it is not loaded yet;
+`fit(pos, radius = 0.4, height = 1.6)` says whether there is room for a body with its feet at `pos` (an upright capsule
+touches no solid; ask only where `ground_ready`).
 
 Look hook: set `material_factory = func(row: Dictionary) -> Material` (systems/look does it in its setup() with
 `Look.world_material`). Setting it after chunks loaded re-resolves the materials of everything loaded. `row` is a `materials.json` row; for instance parts it also has `"instanced": true`, `"card": bool` and
