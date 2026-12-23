@@ -162,6 +162,8 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	// a breath of colour round the eye, on the ears' side of the cheek and on the chin
 	vec2 e = (p - vec2(0.0350, 1.4010)) / vec2(0.0270, 0.0210);
 	c *= mix(vec3(1.0), vec3(1.0, 0.905, 0.895), 0.55 * exp(-1.6 * dot(e, e)));
+	// the fringe keeps the top of the forehead in a soft rose shade
+	c *= mix(vec3(1.0), vec3(0.95, 0.79, 0.79), 0.90 * smoothstep(1.4140, 1.4500, p.y + 0.10 * p.x));
 	// nose: one light, one short shade on the side away from the key
 	float side = key.x < 0.0 ? -1.0 : 1.0;
 	float close = 1.0 - smoothstep(0.0009, 0.0026, fwidth(uv.y) * 0.24);
@@ -186,7 +188,9 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	// the lines
 	float ink = line.r;
 	c *= mix(vec3(1.0), vec3(0.92, 0.60, 0.58), line.g * 0.95 * mix(1.0, f_skin.w, step(p.y, 1.36)));
-	c *= mix(vec3(1.0), vec3(0.72, 0.46, 0.41), clamp(line.b * f_skin.y + line.a * f_skin.z, 0.0, 1.0) * 0.85);
+	// the bags under the eyes smooth out while a laugh pushes the cheeks up
+	float bags = smoothstep(1.3690, 1.3730, p.y) * (1.0 - smoothstep(1.3900, 1.3950, p.y)) * (1.0 - smoothstep(0.0540, 0.0600, p.x));
+	c *= mix(vec3(1.0), vec3(0.72, 0.46, 0.41), clamp(line.b * f_skin.y + line.a * f_skin.z, 0.0, 1.0) * 0.85 * (1.0 - bags * mood.x));
 	// the turned-in rim of the lids carries on the white in its shade
 	vec2 lid = face_lids((p.x - 0.0145) / 0.039);
 	float inside = smoothstep(-0.00042, -0.00012, min(lid.x - p.y, p.y - lid.y)) * step(0.0145, p.x) * step(p.x, 0.0535);
