@@ -189,7 +189,7 @@ func _make(sk: Skeleton3D, source: MeshInstance3D, id: String) -> ArrayMesh:
 			var index := mesh.get_surface_count()
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fine)
 			mesh.surface_set_material(index, Look.cel(source.mesh.surface_get_material(0), "hair",
-				{"head_c": Vector3(0.0, 1.410, 0.0265), "head_rigid": true, "hair_top": 0.115}))
+				{"head_c": Vector3(0.0, 1.410, 0.0265), "head_rigid": true, "hair_top": 0.115, "wisps": true}))
 	return mesh if mesh.get_surface_count() > 0 else null
 
 
