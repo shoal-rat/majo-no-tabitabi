@@ -1,0 +1,11 @@
+{
+ "night": { "hour": [19.5, 5.0], "slack": 1.12, "moon": "#9cc4ff" },
+ "rival": {
+  "hour": [7.0, 17.5],
+  "speed": { "rc_heart": 15.5, "rc_coast": 17.0, "rc_vale": 18.5 },
+  "rider": {
+   "asset": "char_saya", "file": "journey/saya.glb", "scale": 1.0,
+   "tint": [["Hair", "#c9b28a"], ["coat|lining|edge", "#3f5f8a"], ["skirt", "#2f3f5e"], ["blouse|collar", "#f2ead6"], ["sash|accent|leather", "#c8483c"], ["stockings", "#23262f"]]
+  }
+ }
+}
