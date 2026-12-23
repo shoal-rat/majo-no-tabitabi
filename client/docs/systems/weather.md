@@ -1,10 +1,10 @@
 # weather
 
-`systems/weather/weather.gd` (system `weather`, loaded before `sky`), with `rain.gdshader`, `cloud_veil.gdshader` and the
-sun-column survey under the deck (`cloud_column.gdshader`, `cloud_column_blur.gdshader`, `cloud_density.gdshaderinc`).
-Port of web 2.1.0 `src/world/journey-weather.js`, the travelling rain of `src/elements/weather.js`, the cloud depth
-composite and cloud-gap beams of `src/render/post.js` / `cloud-shafts.js`, rain rings and the eclipse ring of
-`src/world/water/glsl.js`, and the City of Magic's dry pocket of `src/render/cloud-field.js`.
+`systems/weather/weather.gd` (system `weather`, loaded before `sky`): what the weather is at a place, the rain, the
+clouds before the land, their shadows and the sunbeams through their gaps. The clouds themselves are described in
+[sky.md](sky.md#clouds); `systems/weather/cloud_*` holds their solid, their picture and the pass that lays them over the
+land (`cloud_veil.gdshader`). Fronts, cues, rain, the eclipse's clock and the beams follow the web's `journey-weather.js`,
+`elements/weather.js` and `cloud-shafts.js`.
 
 The sky (`systems/sky`) already moves the fronts, blends a cue and draws the look. This system decides what the sky
 is told: the story's cue, the lake scene and its clearing, the eclipse's clock, and the sky clock itself. It also
@@ -57,57 +57,37 @@ answers whether it is raining at a point.
   staged sun becomes the journey sun. Each change writes the save. The sky draws the Moon. The water mirrors the
   golden ring (radius = sun × 1.02, `ringK = smoothstep(.86, .995, cover)`), and the lunar disc dims the mirrored sky
   by 87 %.
-- **The City of Magic's dry pocket.** In sky.gd's cloud field, `mv_cloud_pocket` is centre (CITY + 23 sin(t/83 + .42)
-  + 11 sin(t/151), CITY + 17 sin(t/101 − .62) + 9 sin(t/49)), loss (.22 + .05·growing)·dry, width 1.04 − .12·growing,
-  with dry = 1 − smoothstep(.46, .80, max(cover, rain)). `mv_cloud_macro` subtracts it over a 146 × 111 m plateau with
-  a noisy edge, so the sky's clouds and the cloud shadows share the pocket.
-- **The deck over the world** (`cloud_veil.gdshader`, one full-screen pass, premultiplied):
-  1. Along each pixel's ray, up to the scene depth (or sea level for open downward rays), it marches the same density
-     as the sky dome (`cloud_density.gdshaderinc` = render/sky.gdshader `cloud_density`; keep the two in step). From
-     above the deck, the gate, towers and walls sink into a dense bank and come back in the openings (web
-     journey-city-clouds). It is on when the camera is within 160 m of the deck or above it. The [sky review](sky.md#clouds-on-long-saves)
-     covers radial sampling, bounded shear and the shared band around the horizon.
-  2. Sunbeams (web `cloud-shafts.js`, round 11): `shaftK = look.shafts × sun × day × (1 − .91·overcast) × under the
-     deck × sun above the horizon × (1 + .19·warmth)` on every tier, colour (1, .93 − .1w, .82 − .24w).
-     - The sun-column survey (`cloud_column.gdshader`, a SubViewport of 192 / 288 / 384 texels on low / med / high
-       over 3840 / 5120 / 5120 m round the camera's sun foot on the cloud base, snapped to 4 texels): per texel the
-       sun's transmittance through the deck's own density (`cloud_density.gdshaderinc`, 5 / 7 / 9 steps through the
-       66 m slab, exp(−.079 × optical depth)); r for the whole square, g for its centre quarter at 4× the
-       resolution; b / a = the rim of each, smoothstep(.010, .048) of the transmittance's change per metre (the
-       vapour round a clear opening). It is drawn again only when the cell moves, the cloud time moves .18 s, the
-       cover .009 or the sun height .003 (web updateMap). A 48 × 48 pass (`cloud_column_blur.gdshader`) keeps the
-       shade round each column (the web's mips 3.1 / 4.8; viewport textures have no mips) and the mean rim light.
-     - The land's cloud shadows read the same survey (round 12, web `mvCloudSunAt`): `render/look.gdshaderinc`
-       `mv_cloud_shadow` projects the point along the sun to the cloud base, takes the near survey's transmittance
-       (the broad one past the centre quarter), `smoothstep(.12, .82, tr)` for a firm edge, faded at the survey's
-       border and inside the slab, × the shadow strength .84. So a cloud's shadow on the land is the 3D billow the
-       sky draws and the beams read, not the coarse moisture field (city_roofs terrace 198,179,152 → 147,130,105,
-       web 137,120,98). The survey (globals `mv_cloud_sun_map` / `mv_cloud_sun_box`) is drawn whenever the sun is
-       up and the tier has cloud shadows, beams or not (web sky.js `updateMap` every frame); its own pass defines
-       `MV_NO_CLOUD_SUN`, as it draws into that map. By night (sun under 1.4°) and without the weather system the
-       land keeps the moisture field, projected along the Moon.
-     - The march (`cloud_veil.gdshader`): 6 / 12 / 16 / 20 steps (low → ultra) along each pixel's ray to the scene,
-       the cloud base + 2.5 m or 820 m. Each step reads the survey at its sun foot: windows = light × (.17 × the
-       contrast with the shade round it + 1.5 × rim) × smoothstep(.035, .52, light), × exp(−.0048 t) ×
-       smoothstep(.45, 7, t) × the step's length. A step whose sun foot sweeps 18-110 m or more of the survey takes
-       the blurred mean instead of one point (the web averages its 29 jittered steps with a resolve blur). The sum is
-       × .014 × phase (.14 + .86 cos^2.4 to the sun), capped at .85, faded in over the first 10 m.
-     - Air in a cast shadow scatters nothing (round 12, web `nearbyOcclusion`): where the web reads its first sun
-       cascade (a box ±15 / 18 / 24 m wide on high / med / low in the sun's light space round her, pushed 0.3 half
-       widths along the view, edge faded over 7.5 %; `weather.gd _air_box`), a step closer than 75 m marches 2 / 3 / 4
-       taps (low / med / high and up) from its point toward the sun, 0.6 to 26.6 m out, through the scene's depth; a tap
-       that lands 0.25-9 m behind the surface seen there is inside a house, a wall or a crown, so the step adds nothing.
-       Taps off the screen or into the open sky tell nothing. One test serves the steps up to half as far again (at
-       least 2 m; the near steps lie a few dm apart), at most 3 / 4 / 5 / 6 tests a pixel (low → ultra; the steps past
-       the last keep its answer), and the taps run in view space. The near air is where a beam's rim usually sits
-       (crown_street: the survey's rim is ~1 at 5-12 m along the street, ~.1 past 20 m), so a shaded street no longer
-       fills with a warm veil while the sky over it keeps its beams (crown_street centre 119,104,90 → 80,67,58, web
-       72,59,52; the web with its local test off: 113,99,85). Cost with the land's survey shadows, own (interleaved
-       pairs): high city ±0 ms (−1.1..+0.9), meadow +0.1 ms (1 %); low city ±0, meadow −0.1 ms; burst high −0.7 / −0.6,
-       low +0.7 / +0.5 ms (3 % / 2 %). With 6 taps and a test per 40 % of the distance it was ~1.2 ms (6 %) on high; 3
-       taps at every step on low +0.6 (6 %). Uniformly clear or uniformly grey sky has no rims, so it adds nothing;
-       broken cumulus lays the warm haze and beams of the web over the land (city_market left_mid 18,25,23 → 69,66,57,
-       web 69,66,56).
+- **The dry pockets.** While the weather is fair no cloud forms over the City of Magic's plateau (780 × 650 m), the snow and
+  the cool water: the pictures of the city keep their sun. `mv_cloud_pocket` holds the city's, drifting some 30 m to and fro
+  with a strength of (.22 + .05·growing)·dry, dry = 1 − smoothstep(.46, .80, max(cover, rain)); `mv_map_dry_a/b` the other
+  two. `cloud_dry` takes them off the clouds' plan, so the clouds, their shadows and the beams share them.
+- **The clouds over the world** (`cloud_veil.gdshader`, one full-screen pass over the land, premultiplied). It reads the
+  picture the dome shows, takes each pixel's cloud where it stands before the land, and colours it the same way. From above,
+  the gate, the towers and the peaks sink into a bank and come back in its gaps.
+- **Their shadows** (the survey, `cloud_column.gdshader`). A square of 3840 m (low) or 5120 m round the place where the
+  light through the camera meets the clouds' foot, 192 / 288 / 384 texels on low / med / high: for each, how much of the
+  light comes through the same solid the sky draws, in 5 / 7 / 9 steps that crowd toward the foot. r is the whole square, g
+  its middle quarter at four times the resolution, b and a the rims of the openings in both. By night the light is the
+  Moon's. It is drawn again when the camera's cell, the clouds (.18 s of drift), the cover (.009) or the light (.003) has
+  moved, a few times a second. `mv_cloud_shadow` (`render/look.gdshaderinc`) lays it on every lit surface: a fair-weather
+  shadow is several hundred metres broad, its edge some ten, and it fades out with the survey's border.
+- **Sunbeams.** Broken cloud and a low sun, roughly 6 to 9 h and 15 to 18 h: a higher sun's beams could not be told from
+  none and cost 2 ms. shaftK = look.shafts × day × (1 − .91·overcast) × under the deck × the sun's height (in from .025 to
+  .14, out from .28 to .38) × (1 + .19·warmth).
+  - Each pixel's ray takes 6 / 12 / 16 / 20 steps (low → ultra) to the land, the clouds' foot or 820 m. A step reads the
+    survey where the sun's ray through it meets the clouds: light × (.17 × the contrast with the shade round it + 1.5 × the
+    opening's rim). The vapour round a clear opening scatters most, so an evenly clear or evenly grey sky adds nothing. A
+    step whose foot sweeps more than 18 to 110 m of the survey takes the blurred mean (`cloud_column_blur.gdshader`).
+  - Beams show toward the sun and against the land. Over open sky they are half as strong and only the low sun has them.
+  - Air in a cast shadow scatters nothing: within 75 m a step marches 2 / 3 / 4 taps toward the sun through the scene's
+    depth, at most 3 / 4 / 5 / 6 tests a pixel. Otherwise a shaded street fills with a warm veil. What stands off the screen
+    or behind something nearer cannot be seen this way.
+- **Rain from afar.** Two sheets of falling streaks 18 and 50 m off stand behind the drops round the camera. Showers hang
+  from the thick cores of a grey deck as curtains (`rain_curtains`, `cloud_rays.gdshaderinc`), down to the land where
+  `front()` or the story's cue rains, thinning out on the way elsewhere.
+- **The rainbow.** While the land still drips (`wet`), the rain has passed and the sun stands over the skyline, a double bow
+  42° and 52° round the point opposite the sun: paler air inside the first, darker between the two, red outside on the first
+  and inside on the second. The dome and the veil draw it, so it stands before the far hills.
 - **Breeze.** The elements' breeze × `state.wind` (web).
 
 ## API
@@ -126,31 +106,11 @@ music and land ambience. There is no separate timer to restart on re-entry.
 
 ## Cost
 
-`_process` costs about 0.05 ms and allocates nothing per frame (the stage and cue lookups run 4× a second). It draws
-one rain mesh while it rains and one veil quad while near the deck or with beams.
+`_process` costs about .05 ms and allocates nothing per frame (stage and cue lookups run four times a second). It draws one
+mesh of rain while it rains and one full-screen quad. The clouds' own cost stands in [sky.md](sky.md#cost).
 
-The beams (round 11, own GPU ms at 1920×1080 on the M5, `tools/perf` views at noon, cover .3; the veil pass drawn
-10× against 1× in alternating bursts, as the shared GPU swung the plain part-off pairs by several ms): high city
-0.54 ms per veil pass (the round 10 pass 0.37) of a 24.3 ms frame, meadow 0.16 (0.10) of 23.0 ms; low city 0.24 ms of
-12.3 ms (+2 %, low had no beams before), meadow 0.31 of 10.1 ms (+3 %). The survey is redrawn a few times a second
-at most (384² × 2 columns × 9 density steps on high) and its blur once after it.
+## Still missing
 
-## Still missing / differences
-
-- The web's local beams (`nearbyOcclusion`): the air's own shadow is ported through the scene's depth (round 12,
-  above), so an occluder off the screen (behind the camera, above the frame) or hidden behind a nearer surface does
-  not shade the air. The fine shaft a lit point between shadows adds (× 2.7, the streaks through the trees by the
-  river) is still missing: a Godot shader cannot read the shadow map at a point of its choosing. Round 11 tried the
-  one shadow per pixel that LIGHT_VERTEX gives (the air in front of the surface seen): it took the haze off the City
-  of Magic's shaded facades across the sunlit square (city_market left_mid d 1 → 35), so it was dropped.
-- The beams march every pixel with no jitter and no resolve (fewer steps than the web's 29 at a quarter of the
-  resolution); long steps read the survey's blurred mean, so far beams are softer than the web's.
-- By night the Moon's cloud shadows on the land still follow the coarse moisture field (the survey is drawn for the
-  sun only, as on the web, which casts no cloud shadows by night).
-- The web traces the cloud layer at low resolution with a tent resolve. Here the veil runs at full resolution with no
-  per-pixel jitter (round 9: with no resolve after it, the jitter stayed on screen as a dither of dots over the
-  mountains); grazing rays take up to 3.2x the steps instead, which keeps the banding down.
-- `combat/encounters.gd` reads `G.sys("journey_weather").state.eclipse`. That name does not exist here; it should
-  read `G.sys("weather").state.eclipse`.
+- A fine shaft in the air between the shadows of trees: a Godot shader cannot read the shadow map at a point of its choosing.
 - Over the trial lake flooded at runtime, the world's grass and some flora keep the pre-flood heights (world/look).
   The eclipse capture hides the grass.

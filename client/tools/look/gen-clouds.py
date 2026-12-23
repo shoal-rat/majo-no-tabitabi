@@ -22,7 +22,7 @@ from PIL import Image
 
 SEED = 20261223
 BILLOW_N = 96
-BILLOW_CELLS = (5, 11, 24)         # lobes per tile edge: 128, 58 and 27 m at the shader's 640 m a tile
+BILLOW_CELLS = (5, 11, 24)         # lobes per tile edge: 148, 67 and 31 m at the shader's 740 m a tile
 BILLOW_AMP = (0.54, 0.30, 0.16)
 WELL = 0.42                        # the depth of the deepest crease (a lobe's crest is 1)
 GRAD = 24.0                        # the stored gradient spans -GRAD .. GRAD per tile (cloud_density.gdshaderinc BILLOW_GRAD)
