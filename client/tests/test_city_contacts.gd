@@ -65,9 +65,9 @@ func run(t) -> void:
 	t.ok(_hit(Vector3(-2160, 32, -439), Vector3(-2160, 32, -480)).is_empty(), "gate remains open")
 	t.ok(_hit(Vector3(-2119, 31.3, -502.5), Vector3(-2119, 31.3, -506.5)).is_empty(), "inn doorway remains open")
 	var desk := Vector3(-2114, 36, -521.2)
-	var floor_hit := _hit(desk, desk - U * 7.0)
-	t.ok(not floor_hit.is_empty() and absf(floor_hit.position.y - 30.0) < 0.2,
-		"night board interaction resolves to the inn floor")
+	for row: Array in [[desk, 30.9, "the desk of the night board is solid"], [desk + Vector3(0.6, 0, 0), 30.0, "night board interaction resolves to the inn floor"]]:
+		var hit := _hit(row[0], row[0] - U * 7.0)
+		t.ok(not hit.is_empty() and absf(hit.position.y - row[1]) < 0.2, row[2])
 	_tight_space(t, cam, p)
 	_extensions(t, w.districts)
 	await _baked(t, w)
