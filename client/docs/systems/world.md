@@ -301,7 +301,8 @@ The baked world is generated, so the client corrects it at load (systems/world);
   wheel and beacon with a solid of their own and take it away when it is broken, burnt or flown; the bake's copy stayed
   behind as an invisible wall round the chest.
 - `fit` aligns short fallen trunks with the local bank and checks all four corners of the footprint. The large
-  landmark trunk retains its two-end fit so the attached details follow it.
+  landmark trunk retains its two-end fit so the attached details follow it. The panels of fences and field walls follow
+  the land under both ends too: the bake pitched them for its own relief, and hung where the client's differs.
 - `grass_clear`: paved boxes the bake's clearings miss (kind `paved`; band −0.2 … 0.8 m): the crown country's gates,
   the City of Magic's wall line outside the gate, the trial ground's paving, decks and floors by the paths.
 - Rural compounds also stamp packed earth around equipment, thresholds, plinths and equipment tracks with

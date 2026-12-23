@@ -3,7 +3,9 @@
  "fit": {
   "flora_logMoss": "z",
   "flora_log1": "z",
-  "flora_fallen1": "x"
+  "flora_fallen1": "x",
+  "flora_fence": "x",
+  "flora_drywall": "x"
  },
  "instances": {
   "1_9": [

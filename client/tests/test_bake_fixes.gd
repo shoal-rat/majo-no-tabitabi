@@ -1,7 +1,7 @@
 extends RefCounted
 ## What data/world_fixes.json corrects in the bake (systems/world/bake_fixes.gd, world.gd), seen where she walks: no field
-## stones in the quarry's rubble heap, no oriel roof coming up through a balcony, nobody walking through a market stall,
-## and the globes of the street lamps are glass instead of flat discs.
+## stones in the quarry's rubble heap, no oriel roof coming up through a balcony, nobody walking through a market stall, no
+## fence hanging over a slope, and the globes of the street lamps are glass instead of flat discs.
 
 var t
 var W
@@ -20,6 +20,7 @@ func run(tt) -> void:
 	await _solved(g.sys("wilds").puzzles)
 	await _balconies(g.data("world_fixes", {}).get("cuts", {}))
 	_stalls()
+	_fences(g.data("world_fixes", {}).get("fit", {}))
 	W.settle(home)
 	await t.settle_crowds()
 
@@ -142,3 +143,24 @@ func _stalls() -> void:
 		var before: Vector3 = to * Vector3(0.4, 0.0, 1.15)
 		before.y = P.ground_y_at(before.x, before.z, 31.0)
 		t.ok(W.fit(before, 0.3, 1.6), "she can step up to the counter at %s" % s[0])
+
+
+## Panels of fences and field walls follow the land under both ends, on the new relief too.
+func _fences(fit: Dictionary) -> void:
+	var seen := 0
+	for key: String in W._inst:
+		var row: Dictionary = W._inst[key]
+		for b: Dictionary in row.blocks:
+			if not str(b.proto) in ["flora_fence", "flora_drywall"]:
+				continue
+			var st := int(b.stride)
+			var bytes := FileAccess.get_file_as_bytes("res://assets/world/instances/" + str(row.file))
+			var buf: PackedFloat32Array = W.fix_block(key, str(b.proto), bytes.slice(int(b.offset), int(b.offset) + int(b.count) * st * 4).to_float32_array(), st)
+			var half: float = float(W._protos[b.proto].box.max[0]) * 0.9
+			var worst := 0.0
+			for o in range(0, buf.size(), st):
+				seen += 1
+				for s: float in [-half, half]:
+					worst = maxf(worst, buf[o + 7] + buf[o + 4] * s - W.height_at(buf[o + 3] + buf[o] * s, buf[o + 11] + buf[o + 8] * s))
+			t.ok(worst < 0.3, "%s of %s: no end hangs in the air (%.2f m)" % [b.proto, key, worst])
+	t.ok(fit.has("flora_fence") and seen > 2500, "panels of fences and field walls: %d" % seen)
