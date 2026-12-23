@@ -319,8 +319,9 @@ func _shingle(g: Batch, rows: Array, c: Vector3) -> void:
 			g.mass(p + out * 0.94, g.jitter(0.35,0.97), 0.43, CHALK, false, out)
 
 
-## Take the actual cross-sections of the arch, including its open throat.
-## Moss follows the crest, discontinuous hard beds project from its sides.
+## Take the actual cross-sections of the arch, including its open throat. Moss
+## follows the crest and a few gardens hang from its sides; the beds and
+## the broken blocks of the rock are its own (landforms.gd, rock.gdshaderinc).
 func arch(rows: Array) -> void:
 	var g := _batch("chalk", rows[0][0])
 	var fine := _batch("chalk", rows[0][0], true)
@@ -343,7 +344,6 @@ func arch(rows: Array) -> void:
 				if p.y < 2:
 					continue
 				var r := g.jitter(1.08,2.22)
-				g.shard(p,dir,r,r*g.jitter(0.16,0.41),r*0.5,0.64 if j%3 else 0.41)
 				if j == 3 and i % 3 == 0:
 					_trail(g, p, dir, g.jitter(1.2,3.8), false)
 				if j == 2 and (i+side) % 5 == 0:
@@ -399,13 +399,6 @@ func _coast(w, path: Array) -> void:
 			g.mass(cap, s, s * 0.36, SEAGRASS.darkened(rng.randf()*0.22), true, out)
 			if k % 5 == 0:
 				g.pine(cap, out, s * 1.6, FERN, low)
-		for j in (2 if low else 5):
-			var p := _edge(w, land, sea, 7.2 + j * 7.4 + sin(k * 0.34) * 2.0)
-			if p.is_finite() and sin(k * 0.84 + j * 4.0) > -0.36:
-				var normal: Vector3 = w.ground_normal(p.x,p.z)
-				if normal.y < 0.37:
-					var face := (normal * Vector3(1,0,1)).normalized()
-					g.shard(p,face,s*1.34,s*0.39,s*0.41,0.74)
 		var foot := _edge(w, land, sea, 0.2)
 		if foot.is_finite():
 			for j in (2 if low else 6):
@@ -459,7 +452,6 @@ func _table(w, rise: float) -> void:
 			if not q.is_finite() or w.ground_normal(q.x,q.z).y > 0.26:
 				continue
 			var scale := r * g.jitter(0.45,0.78)
-			g.shard(q,d,scale*1.09,scale*g.jitter(1.44,2.95),scale*0.53,0.42)
 			if (k + j) % 4 == 0:
 				g.mass(q, scale * 1.41, scale * 0.57, FERN.darkened(0.19), true, d)
 				if not low:

@@ -10,7 +10,7 @@ them, 400 to 730 m of each.
 | `data/map/lands.json` | the table one edits: palettes, character, plants, places |
 | `tools/map/gen-lands.mjs` | draws the map from it → `data/map/lands.bin` (about 2 s) |
 | `systems/world/lands.gd` | loads the map, hands it to the shaders (global `mv_land`), answers the scatterers |
-| `render/look.gdshaderinc` | what the ground, the grass and the plants read from it (`mv_meadow` and the functions round it) |
+| `render/lands.gdshaderinc` | what the ground, the grass and the plants read from it (`mv_meadow` and the functions round it) |
 | `systems/world/understory.gd`, `field_plants.gd`, `render/understory.gdshader` | the small plants |
 | `tests/test_lands.gd` | the map follows the table, the lands' places and sizes, borders, drifts, plants |
 
@@ -65,16 +65,26 @@ layers of RGBA8, 2 MB in memory. Colours are stored as square roots of linear li
 A *level* is what the shaders' noise has to reach for the share the table asks for. The generator measures it on the same
 noise, so `share` 0.3 is 30 % of the ground and `cover` 0.2 a fifth of it in flower.
 
+The shaders read the map a little to the side (`mv_land_uv`, up to about 10 m) so a border runs in tongues, and only by
+the slow noises, two and three mips down. A fine noise there tears the swell into rags, and a field seen from the broom
+turns into mould instead of brush strokes.
+
 ## How the ground is painted
 
 - **Two tones in swaths.** The second tone lies in strokes some 150 × 37 m, laid along the prevailing wind and swaying a
   little (`mv_lie`), more of it where the land swells. From high above the island looks like a painted map.
-- **Value before hue.** Sun-dried crowns are pale and warm, hollows deep and cool (the swell, from the heights 16 and
-  52 m round a spot). The far field keeps this as its light and shade, so a slope seen from the broom has form.
+- **Value before hue.** Sun-dried crowns are pale and warm, hollows deep and cool (the swell, from the heights 28 and
+  72 m round a spot). The far field keeps this as its light and shade, so a slope seen from the broom has form.
 - **The far field is its tips.** From 8 m on the ground turns into the land's tip colour, which the blades take too
-  (`mv_meadow_far`), and tussocks of 1–2 m go on as dabs where the last blades end.
-- **Bare earth** shows in ragged patches of 3–12 m, in the land's own soil: much of it is the stone it weathered from, so
-  chalk shows white and ash red. Stones of the land's share lie in it.
+  (`mv_meadow_far`). From 0.12 m a pixel on, the noises of 9 and 23 m sink into their mean: only the big shapes are left.
+- **One brush at every distance.** Strokes lie along the wind over the whole field, in its tone and through every edge in
+  it. The four channels of one noise are an octave apart and the distance picks among them, so a stroke is 0.6 m wide 30 m
+  off and 5 m wide 240 m off: about as wide on the canvas, like a painter's brush. Near by they are the tussocks between
+  the blades, from high up they make the island a painted map.
+- **Bare earth** shows in ragged patches of 1–5 m, in the land's own soil: much of it is the stone it weathered from, so
+  chalk shows white and ash red. Stones of the land's share lie in it. From afar the few spots of a rich meadow close.
+- **A short turf is a lawn.** Under about 0.9 of the home meadow's height the blades keep closer to the ground's colour,
+  so chalk downs and moors read as one sward, not as a scatter of tufts.
 - **Wind crests** some 40 m apart run over the field in gusts (`mv_wind_wave`); the blades lie over in them and turn
   their pale sides up, the far ground takes the same light.
 - **Paths** are worn into the turf with a soft, ragged edge; the grass is trodden short at the rim, stands uncut just
@@ -86,7 +96,10 @@ Flowers stand in drifts of 8–30 m across and up to 80 m long, not in an even s
 `Lands.drift` in GDScript are the same field, so four things agree on where a drift lies: the painted heads on the
 ground, the coloured tips among the blades, the sprays near the eye (`Look.FLOWER_RINGS`) and the bake's single flowers,
 which `Lands.gather` thins out between the drifts and tints in the land's colours. The rows and their saved numbers
-stay. Half the drifts carry the land's first flower, half the second, each with a few of the other in it.
+stay. A drift is of one of the land's two flowers, with a stem in ten of the other in it; where the two kinds of drift
+meet they mingle. Heads stand in clumps of 2–7 m with green between them, so a drift is a cluster of dabs and not a
+stain; where the heads pass under a pixel the field's own brush strokes carry the colour, close in the heart of the drift
+and scattered at its rim.
 
 ## Small plants
 
@@ -97,7 +110,10 @@ others among them; the flowering kinds keep to the drifts. Along a border both l
 land's share there. Banks, shores, path edges and woods keep their own rules (rushes, thrift, shingle, bracken) in every
 land. Petals take the land's flower colours in the shader, leaves lean toward its grass.
 
-Every kind has a plainer level from about 20 m on (176–684 triangles near, 104–396 far), one draw per kind and 64 m cell.
+Every kind has a plainer level for the squares the camera is not in or within 12 m of (176–684 triangles near, 104–396
+plain): one draw per kind and 32 m square. The bushes are built like bushes: short leaves or upright sprays
+(`scale`, `spray`) overlapping on a dark body, all in the light of the round form they stand on, so a hundred of them
+shade as one mass and the crown carries the flowers.
 
 ## Home and the seasons
 
@@ -117,8 +133,9 @@ saturation: the sun and the grade add to them.
 
 ## Cost
 
-One texture array for everything. A terrain pixel reads it four times and the noise twice more than before, a drift one
-or two times on top; reads that only matter near by (tussocks, blade shade, chips in the rock) stop with distance.
+One texture array for everything. A pixel of open ground takes 16 texture reads, four of them from the land map, and 18
+inside a flower drift; within 190 m the lawn's own tiles add three to five. Rock takes 20 to 23 ([look.md](look.md)
+§Rock). Reads that only matter near by (the blades' shade, the chips and strokes in the rock) stop with distance.
 
 ## Limits
 

@@ -15,6 +15,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/lands.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/marks.gdshaderinc"
 #include "res://render/rock.gdshaderinc"
@@ -37,11 +38,9 @@ uniform sampler2D ground_noise : filter_linear_mipmap, repeat_enable;   // the b
 uniform sampler2D wood_tex : filter_linear, repeat_disable;   // bake terrain/woodland_r8.bin (web scorch alpha)
 uniform bool has_wood = false;
 uniform bool lawn = true;                         // the painted lawn detail (strokes, clover, flecks, relief)
-// web detail GRASS / CLOVER tiles: rgb = colour ratio x 0.5, a = height; _n: normal xy, cavity, accent (flower heads)
-uniform sampler2D lawn_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D lawn_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D clover_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D clover_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
+// web detail GRASS (0) and CLOVER (2): rgb = colour ratio x 0.5, a = height; the next layer: normal xy, cavity, accent
+// (flower heads). Layers of one array, like the rock's: on the web a material has 13 texture units and this one needs all.
+uniform sampler2DArray lawn_tiles : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool has_lawn_tex = false;
 // round 20's landforms (systems/world/landforms.gd, docs/systems/map-design.md): year-round snow on the Frostwatch (x, z,
 // radius, snow line m; w >= 1e8: none) and the rock's tint per landform (x, z, radius; colour multiplier)
@@ -117,6 +116,9 @@ vec3 tr_vor(vec2 p, float jit) {
 	}
 	return vec3(sqrt(f1), sqrt(f2), tr_h21(id + 7.7));
 }
+float tr_slow(vec2 xz, float px) {   // a slow noise, 97 m a tile, for the few pixels that ask for it
+	return dot(textureLod(look_noise, xz / 97.0 + 0.71, log2(max(px * 2.64, 1.0))), vec4(0.533, 0.267, 0.133, 0.067));
+}
 // web trHB: the material on top wins where it stands taller than the one below (ragged, height-blended edges)
 float tr_hb(float m, float h_top, float h_bot) {
 	float e = 1.0 - abs(2.0 * m - 1.0);
@@ -127,20 +129,20 @@ float tr_hb(float m, float h_top, float h_bot) {
 // web trSamp: a detail tile (S m) under two virtual tilings picked by macro noise kq (hides the repetition); within
 // TR_NEAR they blend by height and bring their normals, further one tiling and its accent only. Explicit gradients:
 // the tiling offset jumps between kq cells and must not pick a blurred mip there.
-void tr_samp(sampler2D ta, sampler2D tn, vec2 p, float S, float kq, bool near, out vec4 a, out vec4 n) {
+void tr_samp(float t, vec2 p, float S, float kq, bool near, out vec4 a, out vec4 n) {
 	vec2 uv = p / S, dx = dFdx(uv), dy = dFdy(uv);
 	float k = kq * 7.0, i = floor(k), f = fract(k);
 	vec2 oa = sin(vec2(3.0, 7.0) * i) * 4.1;
-	vec4 a1 = textureGrad(ta, uv + oa, dx, dy);
+	vec4 a1 = textureGrad(lawn_tiles, vec3(uv + oa, t), dx, dy);
 	if (near) {
 		vec2 ob = sin(vec2(3.0, 7.0) * (i + 1.0)) * 4.1;
-		vec4 a2 = textureGrad(ta, uv + ob, dx, dy);
+		vec4 a2 = textureGrad(lawn_tiles, vec3(uv + ob, t), dx, dy);
 		float b = smoothstep(0.25, 0.75, f + (a2.a - a1.a) * 0.6);
 		a = mix(a1, a2, b);
-		n = mix(textureGrad(tn, uv + oa, dx, dy), textureGrad(tn, uv + ob, dx, dy), b);
+		n = mix(textureGrad(lawn_tiles, vec3(uv + oa, t + 1.0), dx, dy), textureGrad(lawn_tiles, vec3(uv + ob, t + 1.0), dx, dy), b);
 	} else {
 		a = a1;
-		n = vec4(0.5, 0.5, 0.85, textureGrad(tn, uv + oa, dx, dy).a);
+		n = vec4(0.5, 0.5, 0.85, textureGrad(lawn_tiles, vec3(uv + oa, t + 1.0), dx, dy).a);
 	}
 }
 // web detail PAVE (3.4 m tile, 5 slabs across): irregular flagstones each with its own tone, paler worn middles,
@@ -283,7 +285,6 @@ void fragment() {
 	float face_px = max(length(dFdx(v_wp)), length(dFdy(v_wp)));
 	float n1 = mv_fbm4(look_noise, xz / 23.0);
 	float n2 = mv_fbm4(look_noise, xz / 6.1 + 0.37);
-	float nb = mv_fbm4(look_noise, xz / 97.0 + 0.71);
 	vec4 f = vec4(v_wp.y, 99.0, 99.0, 0.0);
 	if (has_field) f = texture(field, (xz - field_rect.xy) / field_rect.zw);
 	float h = v_wp.y - sea_level;
@@ -294,20 +295,28 @@ void fragment() {
 	vec3 lay = normalize(cross(wdy, wdx) + vec3(0.0, 1e-9, 0.0));
 	lay = normalize(mix(v_wn, lay * sign(lay.y + 1e-9), on_ground * smoothstep(0.6, 0.35, abs(lay.y))));
 	float slope = 1.0 - lay.y;
-	// r21: a landform's talus (map_tint.w, the Frostwatch): pale scree from ~28 deg, in tongues the grass runs up between
-	float scr = 0.0;
-	for (int i = 0; i < map_tint_n; i++)
-		scr = max(scr, map_tint[i].w * (1.0 - smoothstep(map_tint[i].z * 0.75, map_tint[i].z, length(xz - map_tint[i].xy))));
-	float tongue = smoothstep(0.38, 0.62, n1 * 0.7 + n2 * 0.3);
-	float rock = smoothstep(0.16 - 0.05 * scr * tongue, 0.27 - 0.13 * scr * tongue, slope + (n2 - 0.5) * 0.08);
+	// r21: a landform's talus (map_tint.w, the Frostwatch): pale scree from ~28 deg, in long tongues down the fans (35 round
+	// the mountain's foot, 11 m wide and less) that the grass runs up between
+	float scr = 0.0, tongue = 0.0;
+	for (int i = 0; i < map_tint_n; i++) {
+		vec2 away = xz - map_tint[i].xy;
+		float k = map_tint[i].w * (1.0 - smoothstep(map_tint[i].z * 0.75, map_tint[i].z, length(away)));
+		if (k > scr) {
+			scr = k;
+			vec4 run = textureLod(look_noise, vec2(atan(away.y, away.x) / TAU * 35.0 + 0.4 * (n1 - 0.5), length(away) / 240.0), log2(max(px * 4.3, 1.0)));
+			tongue = smoothstep(0.42, 0.58, 0.55 * run.r + 0.3 * run.g + 0.15 * n2);
+		}
+	}
+	float rock = smoothstep(0.16 - 0.05 * scr * tongue, 0.27 - 0.13 * scr * tongue, slope + (n2 - 0.5) * 0.08 * (1.0 - 0.6 * scr));
 	float outcrop = 1.0 - step(0.12, v_col.b);   // a broken piece of the face: stone on its upper side too
 	float shelf = (1.0 - outcrop) * (1.0 - step(0.38, v_col.b));   // a landform's narrow ledge: turf in clumps
 	rock = max(rock, outcrop);
 	// the land's own ground (mv_meadow, shared with the blades' roots); round a chapter's season it stays the home meadow
-	float g1 = texture(ground_noise, xz / 270.0 + 0.31).g, g2 = texture(ground_noise, xz / 57.0 + 0.77).b;
+	float g1 = textureLod(ground_noise, xz / 270.0 + 0.31, 2.0).g, g2 = texture(ground_noise, xz / 57.0 + 0.77).b;
 	float n3 = texture(ground_noise, xz / 9.1).r, n4 = texture(ground_noise, xz / 23.0 + 0.45).g;
 	rock = max(rock, shelf * (1.0 - smoothstep(0.55, 0.63, 0.7 * n3 + 0.3 * n4)));
-	vec2 lu = mv_land_uv(xz, g1, g2);
+	vec4 lie = mv_lie(ground_noise, xz);
+	vec2 lu = mv_land_uv(xz, g1, lie);
 	vec4 land_a = texture(mv_land, vec3(lu, 1.0)), land_b = texture(mv_land, vec3(lu, 2.0)), land_t = texture(mv_land, vec3(lu, 4.0));
 	float swell = land_t.a, home = 0.0;
 	vec4 sm = vec4(0.0);
@@ -318,8 +327,18 @@ void fragment() {
 		land_b = mix(land_b, texture(mv_land, vec3(MV_HOME, 2.0)), home);
 		land_t = mix(land_t, texture(mv_land, vec3(MV_HOME, 4.0)), home);
 	}
-	vec4 lie = mv_lie(ground_noise, xz);
-	vec3 c = mv_meadow(land_a, land_b, swell, lie, g1, n3, n4);
+	float dist = length(v_wp - cam), pix_k = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	// From above and afar the speckle sinks into its mean and the brush takes over: strokes laid along the wind, in the tone
+	// of the field and through every edge in it. The noise's channels are an octave apart (r the broadest) and the distance
+	// picks among them, 0.6 m wide at 30 m, 5 m at 240 m: on the canvas it is one and the same brush.
+	float calm = smoothstep(0.12, 0.5, px);
+	vec4 hairs = clamp(1.0 - abs(clamp(log2(dist / 30.0), 0.0, 3.0) - vec4(3.0, 2.0, 1.0, 0.0)), 0.0, 1.0);
+	hairs.gba += 0.7 * hairs.rgb;
+	// (the pixel's mean width picks the mip: by its length the strokes would blur away along a flat field)
+	vec4 lay_on = textureLod(look_noise, mv_laid(xz, vec2(120.0, 24.0)) + 0.37, log2(max(8.5 * sqrt(px * max(dist * pix_k, 0.1 * px)), 1.0))) - 0.5;
+	float stroke = dot(lay_on, hairs) / length(hairs);
+	float brush = mix(n4, 0.42, calm) + 2.7 * stroke * smoothstep(10.0, 60.0, dist);
+	vec3 c = mv_meadow(land_a, land_b, swell, lie, g1, mix(n3, 0.52, calm), brush);
 	float bald = mv_bald(land_b.a, g2, n3, n4);
 	// forest floor under the established crowns (web woodFloor): humus, off the footpaths
 	float wood = 0.0;
@@ -329,7 +348,6 @@ void fragment() {
 	float gaps = smoothstep(0.46, 0.73, n3 * 0.62 + n4 * 0.38);
 	vec3 humus = mix(vec3(0.185, 0.116, 0.063), vec3(0.324, 0.255, 0.103), n4);
 	c = mix(c, humus, wood * gaps * 0.76);
-	float dist = length(v_wp - cam), pix_k = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	// (from afar the few bare spots of a rich meadow close; a stony land keeps its earth)
 	bald *= mix(0.85, 0.65 * (1.0 - smoothstep(0.5, 0.62, land_b.a)), smoothstep(12.0, 50.0, dist));
 	float det_k = 1.0 - smoothstep(DET_NEAR, DET_FAR, dist);
@@ -356,11 +374,11 @@ void fragment() {
 		bool near = dist < TR_NEAR;
 		float kq = texture(ground_noise, xz / 31.0 + 0.19).b;
 		vec4 ga, gn;
-		tr_samp(lawn_tex, lawn_nrm, xz, 2.4, kq, near, ga, gn);
+		tr_samp(0.0, xz, 2.4, kq, near, ga, gn);
 		float clov = smoothstep(0.56, 0.8, n4 + (n3 - 0.5) * 0.2) * 0.75;
 		if (clov > 0.01) {
 			vec4 ca, cn;
-			tr_samp(clover_tex, clover_nrm, xz, 1.5, kq, near, ca, cn);
+			tr_samp(2.0, xz, 1.5, kq, near, ca, cn);
 			clov = tr_hb(clov, ca.a, ga.a);
 			ga = mix(ga, ca, clov);
 			gn = mix(gn, cn, clov);
@@ -451,9 +469,9 @@ void fragment() {
 	if (bald > 0.02) {
 		vec3 own = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
 		own *= own;
-		vec3 soil = mix(dirt * vec3(0.74, 0.74, 0.78), own * (0.45 + 1.3 * mv_lum(dirt)), mix(0.5, 0.95, mv_lum(own)));
-		soil *= mix(vec3(0.66, 0.7, 0.8), vec3(1.0), smoothstep(0.3, 0.95, bald + (n2 - 0.5)));
-		c = mix(c, mix(soil, c, 0.25), smoothstep(0.3, 0.7, bald + (0.5 - tuft) * 0.7 + (n2 - 0.5) * 1.6));
+		vec3 soil = mix(dirt * vec3(0.9, 0.87, 0.84), own * (0.45 + 1.3 * mv_lum(dirt)), mix(0.25, 0.95, smoothstep(0.15, 0.6, mv_lum(own))));
+		soil *= mix(vec3(0.66, 0.7, 0.8), mix(vec3(0.96, 0.97, 1.0), vec3(1.2, 1.12, 0.98), smoothstep(0.4, 0.62, n1)), smoothstep(0.3, 0.95, bald + (n2 - 0.5)));
+		c = mix(c, mix(soil, c, 0.18 + 0.5 * smoothstep(0.52, 0.6, n2)), smoothstep(0.4, 0.6, bald + (0.5 - tuft) * 0.9 + (n2 - 0.5) * 1.6));
 	}
 	vec3 stone = mix(STONE_B, STONE_A, 0.5 + (n3 - 0.5) * 0.6);
 	float moss = 0.0;
@@ -604,13 +622,14 @@ void fragment() {
 		vec2 q = top ? v_wp.xz : side ? v_wp.zy : v_wp.xy;
 		// a pixel's size there, from the distance: the derivatives jump between the flutes, and with them all that fades
 		float aa = dist * pix_k / sqrt(max(abs(dot(wn, v_wp - cam)) / max(dist, 0.1), 0.1)) + 1e-3;
-		vec4 zA = textureGrad(ground_noise, q / 45.0, vec2(aa / 45.0, 0.0), vec2(0.0, aa / 45.0));
+		vec2 sA = 1.0 / vec2(105.0, 45.0);   // (long along the beds)
+		vec4 zA = textureGrad(ground_noise, q * sA, vec2(aa * sA.x, 0.0), vec2(0.0, aa * sA.y));
 		vec2 sB = 1.0 / vec2(9.0, 7.0);
 		vec4 zB = textureGrad(look_noise, q * sB, vec2(aa * sB.x, 0.0), vec2(0.0, aa * sB.y));
-		float zf = dot(zB, vec4(0.42, 0.28, 0.18, 0.12)), afar = smoothstep(0.7, 2.2, aa);
+		float zf = dot(zB, vec4(0.42, 0.28, 0.18, 0.12));
 		float talus = scr * (1.0 - smoothstep(0.26, 0.38, slope));   // scree: no beds, no ledges, small tilts
 		// beds: 4-20 m thick, dipping and undulating over hundreds of metres; a hard one ends in a ledge
-		float yb = (v_wp.y + dot(xz, vec2(0.05, -0.034)) + (g1 - 0.5) * 9.0 + (nb - 0.5) * 3.0 + (zA.r - 0.5) * 1.2) / big;
+		float yb = (v_wp.y + dot(xz, vec2(0.05, -0.034)) + (g1 - 0.5) * 9.0 + (tr_slow(xz, px) - 0.5) * 3.0 + (zA.r - 0.5) * 1.2) / big;
 		float sy = (yb + 3.4 * sin(yb * 0.117 + 0.4) + 1.1 * sin(yb * 0.29 + 1.3) + 0.4 * sin(yb * 0.61 + 2.1)) / 8.5;
 		float bid = floor(sy), fs = fract(sy);
 		float bh = tr_h21(vec2(bid, 3.1) * 13.7), bh0 = tr_h21(vec2(bid - 1.0, 3.1) * 13.7);
@@ -641,6 +660,16 @@ void fragment() {
 			fr.joint *= 1.0 - near * (0.3 + 0.8 * abs(dab.g - 0.45));
 		}
 		rc *= 1.0 - fr.joint * (0.5 + 0.5 * sty.z);
+		// where water seeps out under a hard bed it leaves a few broad dark stains down the tier below (style x); a chalk
+		// tier has a bed of dark flint at its head (style y)
+		if (steep > 0.3 && !top && sty.x + sty.y > 0.01) {
+			float down = tier + 1.0 - sy;
+			vec2 st = 1.0 / vec2(19.0 * big, 260.0);
+			float seep = textureGrad(look_noise, q * st + vec2(0.37 * tier, 0.0), vec2(aa * st.x, 0.0), vec2(0.0, aa * st.y)).g;
+			rc *= mix(vec3(1.0), vec3(0.56, 0.6, 0.66), sty.x * runs * smoothstep(0.54, 0.64, seep) * smoothstep(0.02, 0.12, down) * (1.0 - smoothstep(0.4, 2.2, down)) * 0.75);
+			float flint = smoothstep(0.03, 0.05, down) * (1.0 - smoothstep(0.13, 0.16, down + 0.1 * (zB.g - 0.45)));
+			rc = mix(rc, vec3(0.13, 0.135, 0.16), 0.62 * sty.y * runs * flint * smoothstep(0.4, 0.48, zA.a));
+		}
 		// weathered tops: what faces the sky and the landforms' crowns (v_col.g) bleach a little
 		float wtop = clamp(smoothstep(0.1, 0.42, lay.y) * 0.55 + (1.0 - v_col.g) * 0.8, 0.0, 1.0);
 		rc *= mix(vec3(1.0), vec3(1.12, 1.1, 1.05), wtop);
@@ -660,20 +689,19 @@ void fragment() {
 		rc *= mix(lee, vec3(1.18, 1.08, 0.95), smoothstep(-0.42, 0.34, relief));
 		// grass and moss on the ledges and on what lies flat, little above the tree line
 		float high = smoothstep(175.0, 235.0, v_wp.y + (zA.r - 0.5) * 50.0);
-		float green = max(led * smoothstep(0.4, 0.56, zA.b + 0.12 * sty.w), smoothstep(0.55, 0.7, lay.y + 0.35 * fr.tilt.y + 1.2 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));
+		float green = max(led * smoothstep(0.4, 0.56, zA.b + 0.12 * sty.w), smoothstep(0.55, 0.7, lay.y + 0.35 * fr.tilt.y + 0.45 * (zA.g - 0.42) + 0.4 * (zA.a - 0.67) + 0.5 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));
 		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus);
 		rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), grass_c * 0.85, 0.35 + 0.4 * lay.y) * (0.7 + 0.6 * zB.r), green * (0.55 + 0.3 * smoothstep(0.44, 0.56, zf)));
 		// the sea: dark wet rock up to an uneven tide line, weed below the water line
 		float wetb = (1.0 - smoothstep(1.4, 4.4, h - 1.6 * zB.b)) * smoothstep(-1.4, -0.3, h);
 		rc *= mix(vec3(1.0), vec3(0.42, 0.47, 0.5), wetb);
 		rc = mix(rc, vec3(0.11, 0.13, 0.08), 0.5 * (1.0 - smoothstep(-0.2, 0.6, h)) * smoothstep(-2.5, -0.5, h));
-		// the rock a fall runs down: dark and wet, moss at its edges (so the white sheet reads against it)
-		float wetf = 0.0, wedge = 0.0;
+		// the rock a fall runs down: dark and wet (so the white sheet reads against it)
+		float wetf = 0.0;
 		for (int i = 0; i < map_wet_n; i++) {
 			float dw = length(xz - map_wet[i].xy);
 			float below = 1.0 - smoothstep(map_wet[i].w - 1.0, map_wet[i].w + 2.0, v_wp.y);
 			wetf = max(wetf, (1.0 - smoothstep(map_wet[i].z * 0.6, map_wet[i].z, dw)) * below);
-			wedge = max(wedge, smoothstep(map_wet[i].z * 0.6, map_wet[i].z, dw) * (1.0 - smoothstep(map_wet[i].z, map_wet[i].z * 1.5, dw)) * below);
 		}
 		rc = mix(rc, rc * vec3(0.4, 0.43, 0.42), wetf * 0.85);
 		// hanging roots and vines under the floating isles (v_col.r)
@@ -769,32 +797,29 @@ void fragment() {
 	// The far field is its blades' tips: the land's tip colour comes up over the ground's from 8 m on, the wind runs
 	// through it in crests, and a flower drift lies on it as a patch of its colour (near by, as heads in the lawn).
 	if (grassy > 0.01) {
-		// (tussocks of 1-2 m: hollows and crowns between the blades, going on as dabs where the last ring of them ends)
-		vec3 tus_k = vec3(1.0);
-		if (dist < 260.0) {
-			vec4 tus = texture(look_noise, xz / 11.0 + 0.37);
-			tus_k = mix(vec3(1.0), mv_tussock(1.2 * (tus.g + tus.b) - 0.7), 0.7 * (1.0 - smoothstep(60.0, 260.0, dist)));
-		}
-		vec3 field_c = mv_meadow_far(c, land_t.rgb, swell, lie, n4) * tus_k;
+		vec3 tus_k = mix(vec3(1.0), mv_tussock(0.5 + 1.2 * stroke), mix(0.5, 0.35, smoothstep(60.0, 260.0, dist)));
+		vec3 field_c = mv_meadow_far(c, land_t.rgb, swell, lie, brush) * tus_k;
 		c = mix(c * mix(vec3(1.0), tus_k, grassy), field_c, grassy * (1.0 - wood) * smoothstep(8.0, 60.0, dist));
 		if (dist > 12.0 && dist < 1100.0)
-			c *= 1.0 + 0.2 * grassy * mv_wind_wave(ground_noise, xz) * smoothstep(12.0, 50.0, dist) * (1.0 - smoothstep(500.0, 1100.0, dist));
+			c *= 1.0 + 0.32 * grassy * mv_wind_wave(ground_noise, xz) * smoothstep(12.0, 50.0, dist) * (1.0 - smoothstep(500.0, 1100.0, dist));
 		vec4 fa = texture(mv_land, vec3(lu, 6.0));
 		vec2 drift = mv_drift(ground_noise, xz, fa.a, g1);
 		drift.x *= on_ground * smoothstep(2.6, 5.0, f.g) * smoothstep(6.0, 11.0, f.b) * (1.0 - 0.7 * wood) * grassy;
 		if (drift.x > 0.01) {
-			vec3 petal = drift.y > 0.5 ? texture(mv_land, vec3(lu, 7.0)).rgb : fa.rgb;
-			// Heads as dabs of 0.2-0.6 m over a thin wash of their colour, thick in the drift's heart, single specks at its
-			// rim; where they pass under a pixel, strokes of 5-15 m laid with the grass, more green between them.
+			// Heads as dabs of 0.2-0.6 m, in clumps of 2-7 m with green between them, close in the drift's heart and
+			// scattered at its rim. Where they pass under a pixel the field's own strokes glaze it with the colour, denser and
+			// thinner by the finest of them. They lie on the grass's tussocks and swells, as light and as dark as the field.
 			vec4 heads = texture(look_noise, xz / 3.4);
-			float wash = smoothstep(50.0, 200.0, dist);
-			float grain = mix(0.5 * heads.b + 0.3 * heads.a + 0.2 * heads.g + 0.25 * (lie.a - 0.5),
-				0.5 + 0.5 * (lie.a - 0.67) + 0.45 * (n4 - 0.42) + 0.3 * (n3 - 0.52), wash);
-			float thin = 0.7 - 0.3 * drift.x, aa = mix(mix(0.03, 0.2, smoothstep(0.06, 0.5, px)), 0.13, wash);
-			float k = (0.2 * drift.x + 0.65 * smoothstep(thin - aa, thin + aa, grain)) * mix(flecks * 0.5, 1.0, smoothstep(10.0, 45.0, dist));
+			float clump = smoothstep(0.28, 0.68, 0.55 * n3 + 0.45 * n4 + 0.35 * (lie.a - 0.67));
+			float share = drift.x * mix(0.16, 0.86, clump);
+			float wash = smoothstep(0.08, 0.35, px), aa = 0.03 + 0.12 * smoothstep(0.03, 0.2, px);
+			float thin = 0.72 - 0.46 * share, k = 0.9 * smoothstep(thin - aa, thin + aa, 0.45 * heads.b + 0.3 * heads.a + 0.25 * heads.g);
+			float fine = mix(lay_on.a, lay_on.b, smoothstep(120.0, 400.0, dist));
+			k = mix(k, 0.6 * smoothstep(0.12, 0.8, drift.x + 0.8 * stroke + 0.45 * fine) * clamp(0.66 + 1.5 * fine, 0.2, 1.0) * smoothstep(0.0, 0.15, drift.x), wash);
+			vec3 petal = mix(fa.rgb, texture(mv_land, vec3(lu, 7.0)).rgb, mix(step(heads.r, drift.y), drift.y, max(wash, 0.4)));
 			petal *= petal;
-			k *= (1.0 - 0.35 * wash) * (1.0 - 0.6 * smoothstep(400.0, 1500.0, dist)) * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.45 * mv_lum(petal));
-			c = mv_petals(c, petal * mix(0.76, 1.1, heads.g), k * smoothstep(0.0, 0.3, drift.x));
+			k *= mix(flecks * 0.5, 1.0, smoothstep(10.0, 45.0, dist)) * (1.0 - 0.5 * smoothstep(400.0, 1500.0, dist)) * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.4 * mv_lum(petal));
+			c = mv_petals(c, petal * tus_k * mix(vec3(0.66, 0.72, 0.9), vec3(1.12, 1.06, 1.0), smoothstep(0.2, 0.8, 0.6 * swell + 0.4 * heads.g)), k);
 		}
 	}
 	// ---- story seasons (systems/look/seasons.gd: the zone round a chapter's home ground, mv_season_map)
@@ -805,7 +830,7 @@ void fragment() {
 		if (sa > 0.001) {
 			// autumn: the meadow dries toward straw gold; fallen leaves gather under the broadleaf crowns (a dull bed of
 			// older leaves toward the trunk, fresh reds, oranges, golds and browns over it, a few blown out further)
-			float dry = sa * grassy * (0.68 + 0.32 * smoothstep(0.35, 0.7, nb + (n1 - 0.5) * 0.6));
+			float dry = sa * grassy * (0.68 + 0.32 * smoothstep(0.35, 0.7, tr_slow(xz, px) + (n1 - 0.5) * 0.6));
 			c = mix(c, c * vec3(1.4, 0.86, 0.36), dry);
 			c = mix(c, vec3(mv_lum(c)), 0.2 * dry);
 			float lt = sm.y * sa;

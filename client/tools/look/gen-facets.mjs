@@ -1,7 +1,8 @@
 // The broken faces of a rock wall, two tiles the rock shader lays over each other (render/rock.gdshaderinc):
 //   node tools/look/gen-facets.mjs
-// render/tex/rock_facets.png  the blocks (1536 x 1536) · render/tex/rock_chips.png  what has broken off them (1024 x 1024)
-// Both RGBA, linear data, wrapping both ways, CELLS x CELLS blocks a side, v up the wall:
+// render/tex/rock_tiles.png, SIZE x 2 SIZE, imported as an array of two (one texture unit: the web's renderer has none to
+// spare): layer 0 the blocks, layer 1 the chips, what has broken off them.
+// RGBA, linear data, wrapping both ways, CELLS x CELLS blocks a side, v up the wall:
 //   r  how far the plane turns about the vertical   (0..1, 0.5 = with the wall, 1 = +TURN rad, to the right)
 //   g  how far it tips up or down                   (0..1, 0.5 = upright, 1 = +TIP toward the sky)
 //   b  its tone, the light worn line along a proud edge, the shade in an inner corner (0..1, 0.5 = the rock's own)
@@ -18,7 +19,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 
-const CELLS = 11, CHIPS = 3, REACH = 0.35, TURN = 0.85, TIP = 0.6;
+const SIZE = 1280, CELLS = 11, CHIPS = 3, REACH = 0.35, TURN = 0.85, TIP = 0.6;
 const SETS = [-0.5, 0.03, 0.44], TIPS = [-0.24, 0.02, 0.26];     // the joint directions (rad)
 const BEND = 0.14;                    // two planes that differ by more than this meet in an edge
 const WOBBLE = 0.012;                 // hand-cut edges, in blocks
@@ -119,8 +120,8 @@ function pen() {
 }
 
 const byte = (t) => Math.round(255 * clamp(t, 0, 1)), SUB = 3;   // SUB x SUB samples a texel: edges stay smooth close by
-function tile(n, at) {
-	const px = new Uint8Array(n * n * 4), sum = [0, 0, 0, 0];
+function tile(at) {
+	const n = SIZE, px = new Uint8Array(n * n * 4), sum = [0, 0, 0, 0];
 	for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
 		sum.fill(0);
 		for (let k = 0; k < SUB * SUB; k++) {
@@ -137,11 +138,11 @@ function tile(n, at) {
 	return px;
 }
 
-const facets = tile(1536, (x, y) => {
+const facets = tile((x, y) => {
 	const p = pen(), b = block(x, y, p.line);
 	return [b.my.turn, b.my.tip, b.my.tone - 0.1 * b.y0 + 0.6 * p.light - 0.42 * p.shade, p.joint / REACH];
 });
-const broken = tile(1024, (x, y) => {
+const broken = tile((x, y) => {
 	const own = block(x, y).key, near = [], ci = Math.floor(x * CHIPS), cj = Math.floor(y * CHIPS);
 	for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
 		const s = chips[mod(cj + j, G) * G + mod(ci + i, G)];
@@ -160,9 +161,9 @@ const broken = tile(1024, (x, y) => {
 });
 
 function png(px, n) {
-	const w = n * 4, pack = (filter) => {
-		const rows = Buffer.alloc((w + 1) * n);
-		for (let y = 0; y < n; y++) {
+	const w = n * 4, h = px.length / w, pack = (filter) => {
+		const rows = Buffer.alloc((w + 1) * h);
+		for (let y = 0; y < h; y++) {
 			rows[y * (w + 1)] = filter;
 			for (let x = 0; x < w; x++) {
 				const k = y * w + x, left = x >= 4 ? px[k - 4] : 0, above = y ? px[k - w] : 0;
@@ -177,13 +178,15 @@ function png(px, n) {
 		return Buffer.concat([len, tb, crc]);
 	};
 	const head = Buffer.alloc(13);
-	head.writeUInt32BE(n, 0); head.writeUInt32BE(n, 4); head[8] = 8; head[9] = 6;
+	head.writeUInt32BE(n, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 6;
 	const body = [0, 1, 2].map(pack).sort((a, b) => a.length - b.length)[0];
 	return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', body), chunk('IEND', Buffer.alloc(0))]);
 }
-for (const [name, px, n] of [['rock_facets', facets, 1536], ['rock_chips', broken, 1024]]) {
-	const file = png(px, n), mean = [0, 0, 0, 0];
-	writeFileSync(resolve(dir, name + '.png'), file);
-	for (let k = 0; k < px.length; k++) mean[k & 3] += px[k] / (n * n * 255);
-	console.log(name, file.length, 'bytes, mean', mean.map((m) => m.toFixed(3)).join(' '), '(the RESTs in render/rock.gdshaderinc)');
+const file = png(Buffer.concat([facets, broken]), SIZE);
+writeFileSync(resolve(dir, 'rock_tiles.png'), file);
+for (const [name, px] of [['facets', facets], ['chips', broken]]) {
+	const mean = [0, 0, 0, 0];
+	for (let k = 0; k < px.length; k++) mean[k & 3] += px[k] / (SIZE * SIZE * 255);
+	console.log(name, 'mean', mean.map((m) => m.toFixed(3)).join(' '), '(the RESTs in render/rock.gdshaderinc)');
 }
+console.log('rock_tiles.png', file.length, 'bytes');
