@@ -21,7 +21,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, '../..');
 const FORMS = resolve(ROOT, '.tmp/hair_forms');
 const OUT = resolve(ROOT, 'data/hair');
-const BENCH = process.argv.find((a) => a.startsWith('--bench='))?.slice(8);
 const ONLY = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -124,7 +123,7 @@ function strandSheet() {
         px[q] = Math.round(255 * clamp(r));
         px[q + 1] = Math.round(255 * clamp(line));
         px[q + 2] = Math.round(255 * clamp((gloss[k] + 0.30 * fine) * smooth(0, 0.16, flank)));
-        px[q + 3] = Math.round(255 * smooth(-0.7, 1.0, inside * W));
+        px[q + 3] = Math.round(255 * smooth(-0.7, 1.0, flank * W));   // whole above its splits: a border there is no slit
       }
     }
   });
@@ -1050,16 +1049,6 @@ function write(name, S) {
   const body = zlib.deflateSync(Buffer.concat(parts), { level: 9 });
   writeFileSync(resolve(OUT, name + '.bin'), Buffer.concat([n, h, body]));
   console.log(name, Object.entries(head.batches).map(([k, b]) => `${k} ${b.v} v ${b.i / 3} t`).join(', '), (body.length / 1024).toFixed(0) + ' KB');
-  if (BENCH) for (const key of Object.keys(head.batches)) {
-    const B = S[key], hd = Buffer.alloc(12);
-    if (key === 'fine') for (let i = 0; i < B.count; i++) {   // the bench draws ribbons
-      const p = B.p.slice(i * 3, i * 3 + 3), t = B.n.slice(i * 3, i * 3 + 3), h = S.hull(p), s = norm(cross(t, h)), w = B.c[i * 4 + 1] / 1000 * ((B.uv[i * 2] * 8) % 1 < 0.5 ? -1 : 1);
-      for (let k = 0; k < 3; k++) { B.p[i * 3 + k] += s[k] * w; B.n[i * 3 + k] = h[k]; }
-      B.c[i * 4 + 1] = 1;
-    }
-    hd.writeInt32LE(B.count, 0); hd.writeInt32LE(B.i.length, 4); hd.writeInt32LE(1, 8);
-    writeFileSync(`${BENCH}/${name}_${key}.bin`, Buffer.concat([hd, ...[B.p, B.n, B.uv, B.c].map((a) => Buffer.from(Float32Array.from(a).buffer)), Buffer.from(Int32Array.from(B.i).buffer)]));
-  }
 }
 
 mkdirSync(OUT, { recursive: true });
