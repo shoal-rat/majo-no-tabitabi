@@ -138,7 +138,9 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 		float beard = face_edge(p.y - rise, 0.0006) * face_edge(1.0 - length((p - vec2(0.0, 1.3475)) / vec2(0.0150, 0.0078)), 0.06);
 		float lip = abs(p.y - 1.3575 + 0.0022 * (p.x / 0.0135) * (p.x / 0.0135)) - 0.0027 * (1.0 - 0.72 * p.x / 0.0165) + hairs * 0.6;
 		beard = max(beard, face_edge(lip, 0.0005) * step(p.x, 0.0172) * smoothstep(0.0002, 0.0012, p.x + 0.0006));
-		c = mix(c, mix(base * 0.80, hair, 0.62), clamp(beard * f_more.x, 0.0, 1.0));
+		// a fine shade along the edge keeps a white beard apart from the skin
+		float seam = beard * (1.0 - face_edge(p.y - rise + 0.0016, 0.0014)) * step(p.y, rise + 0.002);
+		c = mix(c, mix(base * 0.72, hair, 0.66) * (1.0 - 0.22 * seam), clamp(beard * f_more.x, 0.0, 1.0));
 	}
 	// cheeks: a wash of peach; strokes only when she beams or blushes
 	vec2 q = (p - vec2(0.0445, 1.3685)) / vec2(0.0225, 0.0125);
