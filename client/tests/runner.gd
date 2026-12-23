@@ -2,12 +2,40 @@ extends SceneTree
 ## Headless test runner: `tools/test.sh [--only=name] [--shard=i/n] [--file-timeout=seconds]`. Runs every res://tests/test_*.gd. A test
 ## file extends RefCounted and has `func run(t) -> void` (sync or async); `t` is this runner (t.ok / t.eq / t.fail /
 ## t.frames). Tests that need the game call `await t.boot()` first, which loads the main scene and waits for G.booted.
-## A file that does not load (parse error) counts as a failure; a file still running after --file-timeout (default
-## 900 s of real time; a file's `const FILE_TIMEOUT` may raise it) fails the run and quits, so CI never hangs on a stuck test.
+## Every file finds the game as it is after a boot, whatever ran before it: nobody's journey begun, nothing saved, no key held.
+## A file that does not load (parse error) counts as a failure, and so does a script error anywhere in the game while a file
+## runs: Godot leaves the function it happens in and goes on, so the checks behind it would be missing without a word.
+## A file still running after --file-timeout (default 900 s of real time; a file's `const FILE_TIMEOUT` may raise it) fails
+## the run and quits, so CI never hangs on a stuck test.
 
 var failures := 0
 var checks := 0
+var faults := Faults.new()
 var _current := ""
+var _used_by := ""      # the file that got the booted game last
+var _params := {}       # of the command line; files add their own
+var _born := 0          # hash of the journey, the settings and the tier of a game nobody has played yet
+
+
+## Collects the script errors, from whatever thread they come.
+class Faults extends Logger:
+	var _lock := Mutex.new()
+	var _rows: PackedStringArray = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _notify: bool, type: int,
+			_traces: Array[ScriptBacktrace]) -> void:
+		if type != ERROR_TYPE_SCRIPT:
+			return
+		_lock.lock()
+		_rows.append("%s:%d %s" % [file, line, rationale if rationale != "" else code])
+		_lock.unlock()
+
+	func take() -> PackedStringArray:
+		_lock.lock()
+		var rows := _rows.duplicate()
+		_rows.clear()
+		_lock.unlock()
+		return rows
 
 
 func _initialize() -> void:
@@ -40,6 +68,7 @@ func _run() -> void:
 			if i % shards == shard:
 				mine.append(files[i])
 		files = mine
+	OS.add_logger(faults)
 	for f in files:
 		_current = f
 		var before := failures
@@ -56,6 +85,8 @@ func _run() -> void:
 		var inst = script.new()
 		await inst.run(self)
 		watchdog.timeout.disconnect(_timed_out)
+		for row in faults.take():
+			fail("script error: " + row)
 		print("%s%s (%.1f s)" % ["PASS " if failures == before else "FAIL ", f, (Time.get_ticks_msec() - t0) / 1000.0])
 	print("tests: %d files, %d checks, %d failures" % [files.size(), checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -91,12 +122,47 @@ func frames(n: int = 1) -> void:
 func boot() -> void:
 	var g = root.get_node_or_null("G")
 	if g and g.booted_ok:
+		if _used_by != _current:
+			_used_by = _current
+			await renew()
 		return
+	_used_by = _current
+	_params = g.params.duplicate() if g else {}
 	change_scene_to_file("res://scenes/boot.tscn")
 	await process_frame
 	g = root.get_node("G")
 	if not g.booted_ok:
 		await g.booted
+	_born = _life(g)
+
+
+## The game as it is after a boot. Where a journey was begun, or the settings changed, it is built anew (about 8 s): foes, props,
+## the bag and the story of it go with its systems. Else only the switches a file may leave on go back.
+func renew() -> void:
+	var g = root.get_node("G")
+	var sv = g.sys("save")
+	sv.disabled = true
+	g.params = _params.duplicate()
+	if sv.started or _life(g) != _born:
+		print("  (a new game for %s)" % _current)
+		sv.started = false   # restart() writes a running journey down
+		g.restart()
+		while not g.booted_ok:
+			await process_frame
+		_born = _life(g)
+		return
+	g.mode = "boot"
+	Engine.time_scale = 1.0
+	g.sys("input").sim_release_all()
+	g.sys("ui").input.using_pad = false
+	g.sys("combat").clear()
+	g.sys("combat").camps_enabled = true
+	g.sys("player").use_world()
+
+
+func _life(g) -> int:
+	var sv = g.sys("save")
+	return [sv.state, sv.settings, g.quality].hash()
 
 
 ## Returning to the world from a physics fixture starts town rigs
