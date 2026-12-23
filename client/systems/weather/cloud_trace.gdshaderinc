@@ -80,18 +80,25 @@ vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 	float tr = 1.0;
 	float ta = lo, tb = lo, sa = -1e4, sb = -1e4, t = lo;   // the two points walked last and how deep they lay
 	if (lo <= 0.0 && cloud_body(cam, 1.0) > 0.0) {
-		// the eye is in a cloud: white fog, thinner toward its rim
-		float fog = 0.0, go = 9.0;
-		for (int j = 0; j < 7; j++) {
-			float s = cloud_body(cam + dir * (t + 0.5 * go), 1.0);
-			if (s < 0.0) break;
-			fog += go * clamp(s / 40.0, 0.2, 1.0) / FOG_M;
+		// the eye is in a cloud: a white-out near its rim; deeper in only a bright haze with wisps drifting through it, brighter
+		// toward the light, so that a rider soon sees out again
+		float go = 8.0, to = 0.5 + 0.5 * dot(dir, key), s = 1.0;
+		vec3 tone = vec3(0.0);
+		for (int j = 0; j < 8 && s > 0.0; j++) {
+			vec3 p = cam + dir * (t + 0.5 * go);
+			s = cloud_body(p, 1.0);
+			if (s <= 0.0) break;
+			float thick = smoothstep(0.0, 40.0, s) * mix(1.0, 0.07, smoothstep(45.0, 125.0, s));
+			float wisp = textureLod(cloud_billow, cloud_billow_uv(p) * 4.0, 1.0 + 0.6 * float(j)).r;
+			float light = mix(0.24, 0.62, smoothstep(0.0, 0.6, (p.y - CLOUD_Y) / CLOUD_H)) * (0.72 + 0.62 * to * to) * mix(0.45, 1.55, wisp);
+			tone = vec3(0.5 * light, 0.9, 0.0);
+			float w = tr * (1.0 - exp(-go * thick * mix(0.3, 1.7, wisp) / FOG_M));
+			acc += w * tone;
+			tr -= w;
 			t += go;
 			go *= 1.6;
 		}
-		float h = clamp((cam.y + dir.y * 40.0 - CLOUD_Y) / CLOUD_H, 0.0, 1.0);
-		tr = exp(-fog);
-		acc = (1.0 - tr) * vec3(mix(0.34, 0.80, smoothstep(0.0, 0.7, h)), 0.9, 0.0);
+		if (s > 0.0) return vec4(acc + tr * tone, 1.0);
 	}
 	for (int i = 0; i < 110 && t < hi && tr > 0.03; i++) {
 		vec3 p = cam + dir * t;
