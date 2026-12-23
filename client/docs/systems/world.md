@@ -137,7 +137,10 @@ floors from the room shells, the water bodies and the web's settlements, city bo
 ring, where the look's grass stays off or short: look.md "Grass"), `set_grass_zone(id, zone | null)` (one more of
 those for a thing that comes and goes: a stall, an oven somebody uses), `set_flooded(on)`,
 `settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `ground_ready(x, z)` (the terrain
-heightfield and the chunk's colliders there are in), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
+heightfield and the chunk's colliders there are in), `fit(pos, radius, height)` (room for a body: asks the physics),
+`loose(x, z, r)` and `off(things, x, z)` (field walls, fences, hedges, bales, crops, bushes and logs have no body: their
+footprints round a place, read from the chunk files, and the distance to the nearest; for putting a place up, not per
+frame), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
 `material(id)`, `material_factory`.
 
 Look hook: set `material_factory = func(row: Dictionary) -> Material` (systems/look does it in its setup() with
