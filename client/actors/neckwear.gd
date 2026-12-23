@@ -1,8 +1,8 @@
 @tool
 extends RefCounted
 ## What the cast wears round the neck. The household women have a wrapped shawl: one strip of soft wool that starts under the right
-## breast, goes round the right shoulder, the back and the left shoulder, crosses the chest and is thrown over its own beginning. It
-## is laid out on the standing figure (arms down) and taken back to the bind pose with the weights it will hang from. Under it lies
+## breast, goes round the right shoulder, the back and the left shoulder, crosses the chest over its own beginning and is tucked in
+## under the right arm. It is laid out on the standing figure (arms down) and taken back to the bind pose with the weights it will hang from. Under it lies
 ## the blouse's gathered yoke; both stand where the model has a row of beads and two flat collar flaps. The examiner has a jabot in
 ## two tiers, the men an open shirt collar with two points in place of the model's loose crescents.
 const Grid := preload("res://actors/cloth_grid.gd")
@@ -18,14 +18,17 @@ const STRIP := [
 	[Vector3(0.056, 1.320, -0.050), Vector3(0.128, 1.292, -0.052), Vector3(0.186, 1.190, -0.066), Vector3(0.205, 1.030, -0.078)],
 	[Vector3(0.076, 1.328, 0.002), Vector3(0.140, 1.312, 0.014), Vector3(0.200, 1.215, 0.034), Vector3(0.226, 1.075, 0.042)],
 	[Vector3(0.067, 1.302, 0.053), Vector3(0.115, 1.262, 0.094), Vector3(0.156, 1.180, 0.108), Vector3(0.170, 1.075, 0.114)],
-	[Vector3(0.030, 1.238, 0.102), Vector3(0.062, 1.186, 0.126), Vector3(0.084, 1.130, 0.138), Vector3(0.098, 1.052, 0.138)],
-	[Vector3(-0.020, 1.196, 0.128), Vector3(-0.002, 1.148, 0.142), Vector3(0.006, 1.098, 0.149), Vector3(0.006, 1.032, 0.148)],
-	[Vector3(-0.072, 1.170, 0.126), Vector3(-0.076, 1.124, 0.140), Vector3(-0.080, 1.076, 0.146), Vector3(-0.086, 1.010, 0.146)],
-	[Vector3(-0.112, 1.158, 0.114), Vector3(-0.128, 1.112, 0.128), Vector3(-0.140, 1.060, 0.134), Vector3(-0.150, 0.992, 0.134)]]
+	[Vector3(0.030, 1.238, 0.108), Vector3(0.062, 1.186, 0.129), Vector3(0.084, 1.130, 0.138), Vector3(0.098, 1.052, 0.138)],
+	[Vector3(-0.020, 1.196, 0.136), Vector3(-0.002, 1.148, 0.147), Vector3(0.006, 1.098, 0.149), Vector3(0.006, 1.032, 0.148)],
+	[Vector3(-0.072, 1.170, 0.134), Vector3(-0.076, 1.124, 0.146), Vector3(-0.080, 1.076, 0.146), Vector3(-0.086, 1.010, 0.146)],
+	[Vector3(-0.112, 1.158, 0.121), Vector3(-0.128, 1.112, 0.133), Vector3(-0.140, 1.060, 0.134), Vector3(-0.150, 0.992, 0.134)],
+	[Vector3(-0.140, 1.150, 0.078), Vector3(-0.155, 1.104, 0.088), Vector3(-0.164, 1.052, 0.094), Vector3(-0.172, 0.984, 0.096)],
+	[Vector3(-0.146, 1.146, 0.030), Vector3(-0.160, 1.100, 0.034), Vector3(-0.168, 1.048, 0.038), Vector3(-0.176, 0.980, 0.040)]]
+const TUCKED := Vector2(0.74, 0.82)        # from here on the end is tucked in between arm and side, and hangs on the trunk alone
 const FOLD := 0.0105                       # m
 ## a tier of the jabot from its gathers down to its hem: height, half width, how far forward; the lower tier first
-const TIERS := [[[1.188, 0.026, 0.119], [1.165, 0.040, 0.124], [1.138, 0.050, 0.127], [1.116, 0.056, 0.128], [1.100, 0.058, 0.127]],
-	[[1.252, 0.018, 0.096], [1.230, 0.032, 0.111], [1.205, 0.043, 0.124], [1.182, 0.050, 0.132], [1.164, 0.053, 0.134]]]
+const TIERS := [[[1.190, 0.030, 0.120], [1.172, 0.050, 0.126], [1.150, 0.066, 0.129], [1.130, 0.075, 0.130], [1.116, 0.078, 0.129]],
+	[[1.252, 0.020, 0.096], [1.232, 0.038, 0.113], [1.208, 0.055, 0.127], [1.186, 0.068, 0.135], [1.170, 0.073, 0.137]]]
 ## the yoke from its little frill down over the chest: height, half width, how far it reaches forward and back
 const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620], [1.3125, 0.0465, 0.0370, 0.0570], [1.2990, 0.0600, 0.0500, 0.0680], [1.2790, 0.0890, 0.0690, 0.0840],
 	[1.2480, 0.1300, 0.0800, 0.0850], [1.2050, 0.1480, 0.1010, 0.0900]]
@@ -107,7 +110,7 @@ static func jabot(a: Array, skin: Skin, fine: bool) -> Array:
 				var u := 2.0 * j / (s.cols - 1) - 1.0
 				var pleat := cos(PI * 6.0 * (u + 0.05 * sin(5.0 * u)))
 				var i := r * s.cols + j
-				s.p[i] = Vector3(cut[1] * u, cut[0] + 0.015 * open * u * u - 0.004 * open * pleat, cut[2] - 0.40 * cut[1] * u * u + 0.0058 * open * pleat)
+				s.p[i] = Vector3(cut[1] * u, cut[0] + 0.015 * open * u * u - 0.004 * open * pleat, cut[2] - 0.22 * cut[1] * u * u + 0.0075 * open * pleat)
 				s.uv[i] = Vector2(4.0 * j / (s.cols - 1), 1.0 - open)
 				_trunk(s, i, s.p[i].y, binds, 1.0)
 				tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), clampf(0.25 - 0.75 * pleat, 0.0, 1.0) * (0.35 + 0.5 * open)))
@@ -173,7 +176,7 @@ static func arrays(skin: Skin, fine: bool, side: float) -> Array:
 	var binds := _binds(skin)
 	if binds.size() < 5:
 		return []
-	var s := Grid.Sheet.plain(15 if fine else 8, 57 if fine else 25, binds[0])
+	var s := Grid.Sheet.plain(15 if fine else 8, 65 if fine else 29, binds[0])
 	var last := STRIP.size() - 1
 	var deep := PackedFloat32Array()
 	deep.resize(s.rows * s.cols)
@@ -201,7 +204,7 @@ static func arrays(skin: Skin, fine: bool, side: float) -> Array:
 			s.p[r * s.cols + j] += s.n[r * s.cols + j] * (FOLD * crest * k)
 			deep[r * s.cols + j] = clampf(-crest * k, 0.0, 1.0)
 	for i in s.p.size():
-		_hang(s, i, binds)
+		_hang(s, i, binds, 1.0 - smoothstep(TUCKED.x, TUCKED.y, float(i % s.cols) / (s.cols - 1)))
 		if side < 0.0:
 			s.p[i].x = -s.p[i].x
 			s.b[4 * i + 3] = binds[3] + binds[4] - s.b[4 * i + 3]
@@ -227,11 +230,11 @@ static func _through(table: Array, d: int, x: float) -> Vector3:
 	return a.cubic_interpolate(b, before, after, x - i)
 
 
-## Weights like the blouse's under it (the arm's share grows over the shoulder), and the point where the arms are level.
-static func _hang(s: Grid.Sheet, i: int, binds: PackedInt32Array) -> void:
+## Weights like the blouse's under it (the arm's share grows over the shoulder, `free` of it), and the point where the arms are level.
+static func _hang(s: Grid.Sheet, i: int, binds: PackedInt32Array, free: float) -> void:
 	var p := s.p[i]
 	var high := clampf((p.y - 1.15) / 0.14, 0.0, 1.0)
-	var arm := smoothstep(0.115 - 0.055 * high, 0.195 + 0.055 * high, absf(p.x))
+	var arm := free * smoothstep(0.115 - 0.055 * high, 0.195 + 0.055 * high, absf(p.x))
 	_trunk(s, i, p.y, binds, 1.0 - arm)
 	s.b[4 * i + 3] = binds[3] if p.x > 0.0 else binds[4]
 	s.w[4 * i + 3] = arm
