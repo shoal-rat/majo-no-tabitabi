@@ -83,12 +83,12 @@
 		"father": {
 			"rig": "char_elaina_father", "eye": [-0.03, 0.0, -0.02, 0.001], "lid": [0.18, 0.04, 0.02, 0], "mid": [-0.004, 0.0034, 0.08, 0.004], "jaw": [0, 0, -0.02, 0.0022], "lip": [0.0014, 0, 0.0009, 0], "grow": [0.02, 1.0, 0.01, 1], "head": [0.88, 0.01, 0, 0],
 			"lash": [0.9, 0, 0.2, 0.3], "brow": [1.5, 0.4, -0.001, -0.003], "skin": [0.35, 0.75, 0.0, 0.7],
-			"deep": "#1f2f55", "clear": "#5479b4", "pool": "#cfe0f2", "lash_col": "#3a2822", "brow_col": "#6f5847"
+			"deep": "#1f2f55", "clear": "#5479b4", "pool": "#cfe0f2", "lash_col": "#3a2822", "brow_col": "#6f5847", "tan": "#fff3e9"
 		},
 		"brother": {
 			"rig": "char_elaina_father", "eye": [0.14, 0.02, 0, 0.0012], "lid": [0.24, 0, 0.04, 0], "mid": [0.0014, 0.002, -0.08, 0.0012], "jaw": [-0.002, -0.08, -0.06, 0.0006], "lip": [-0.0002, 0, 0.0004, 0], "grow": [0.011, 1.0, 0.004, 0.6], "head": [0.92, 0.006, 0, 0],
 			"lash": [0.9, 0.15, 0.5, 0.4], "brow": [1.4, 0.45, -0.0006, -0.003], "skin": [0.6, 0.0, 0.0, 0.7],
-			"deep": "#33201a", "clear": "#7a5236", "pool": "#d9b089", "lash_col": "#30221f", "brow_col": "#6a5142"
+			"deep": "#33201a", "clear": "#7a5236", "pool": "#d9b089", "lash_col": "#30221f", "brow_col": "#6a5142", "tan": "#fff1e6"
 		},
 		"gateGuard": {
 			"rig": "char_elaina_father", "eye": [0.08, 0.03, 0, 0.001], "lid": [0.14, 0.03, 0.03, 0], "mid": [0.0004, 0.0028, 0.14, 0.0004], "jaw": [-0.001, -0.02, -0.03, 0.0014], "lip": [0.0018, 0, 0.0004, 0], "grow": [0.015, 1.0, 0.006, 0.8], "head": [0.9, 0.008, 0, 0],
@@ -98,29 +98,29 @@
 		"seniorGuard": {
 			"rig": "char_elaina_father", "eye": [-0.06, 0.0, -0.03, 0.0008], "lid": [0.18, 0.06, -0.02, 0.0], "mid": [-0.001, 0.0038, 0.14, 0.0002], "jaw": [0, 0, -0.02, 0.003], "lip": [0.0008, 0, 0.002, 0], "grow": [0.019, 0.7, 0.01, 1], "head": [0.88, 0.01, 0, 0],
 			"lash": [0.8, 0, 0.15, 0.3], "brow": [2.0, 0.3, -0.0022, -0.003], "skin": [0.25, 1.0, 0.45, 0.6],
-			"deep": "#33241c", "clear": "#76573d", "pool": "#cfae8a", "lash_col": "#38291f", "brow_col": "#8f867e", "more": [0.85, 1, 0.8, 0]
+			"deep": "#33241c", "clear": "#76573d", "pool": "#cfae8a", "lash_col": "#38291f", "brow_col": "#8f867e", "tan": "#f6dcc8", "more": [0.85, 1, 0.8, 0]
 		},
 		"youngGuard": {
 			"rig": "char_elaina_father", "eye": [0.1, 0.02, 0.06, 0.001], "lid": [0.18, 0, 0.03, 0], "mid": [0.001, 0.0024, -0.02, 0.0008], "jaw": [-0.002, -0.06, -0.05, 0.001], "lip": [-0.0014, 0, 0.0008, 0], "grow": [0.012, 1.0, 0.004, 0.6], "head": [0.91, 0.006, 0, 0],
 			"lash": [0.9, 0.15, 0.5, 0.4], "brow": [1.8, 0.2, -0.0046, -0.003], "skin": [0.5, 0.0, 0.0, 0.7],
-			"deep": "#4a2110", "clear": "#b8672c", "pool": "#f4c98e", "lash_col": "#33231c", "brow_col": "#5a4032"
+			"deep": "#4a2110", "clear": "#b8672c", "pool": "#f4c98e", "lash_col": "#33231c", "brow_col": "#5a4032", "tan": "#fff2e8"
 		},
 		"jeweller": {
 			"rig": "char_elaina_father", "eye": [-0.06, 0.03, 0.06, 0.0008], "lid": [0.2, 0.08, 0.0, 0.0], "mid": [-0.001, 0.0044, 0.12, 0.0006], "jaw": [0, -0.06, -0.06, 0.0024], "lip": [0.0012, 0.6, 0.0022, 0], "grow": [0.019, 0.9, 0.012, 1], "head": [0.88, 0.01, 0, 0],
 			"lash": [0.8, 0, 0.15, 0.3], "brow": [1.7, 0.35, -0.0034, -0.003], "skin": [0.25, 1.0, 0.75, 0.6],
-			"deep": "#3a2a1a", "clear": "#7a5f3e", "pool": "#cdb38a", "lash_col": "#3c3029", "brow_col": "#a09a99", "more": [0, 1, 0.8, 0]
+			"deep": "#3a2a1a", "clear": "#7a5f3e", "pool": "#cdb38a", "lash_col": "#3c3029", "brow_col": "#a09a99", "tan": "#fdeee0", "more": [0, 1, 0.8, 0]
 		},
 		"resident2": {
 			"rig": "char_elaina_father", "eye": [-0.08, 0.0, -0.04, 0.0008], "lid": [0.18, 0.08, -0.02, 0.0], "mid": [-0.001, 0.0046, 0.2, 0], "jaw": [0, 0, 0, 0.0024], "lip": [0.0014, 0, 0.0014, 0], "grow": [0.018, 0.5, 0.009, 1], "head": [0.88, 0.008, 0, 0],
 			"lash": [0.8, 0, 0.15, 0.3], "brow": [2.4, 0.5, -0.001, -0.0036], "skin": [0.4, 0.9, 1.0, 0.6],
-			"deep": "#2e2620", "clear": "#6a5a48", "pool": "#c4b49b", "lash_col": "#3a2d27", "brow_col": "#a8a09c", "more": [0.9, 1, 0.8, 0]
+			"deep": "#2e2620", "clear": "#6a5a48", "pool": "#c4b49b", "lash_col": "#3a2d27", "brow_col": "#a8a09c", "tan": "#f0cba9", "more": [0.9, 1, 0.8, 0]
 		}
 	},
 	"folk": {
 		"_": "People of single scenes: a face between two others (of), with their own eyes, brows and age.",
 		"c_e1_child": {"of": "flowerGirl", "mid": [0.0046, -0.0002, -0.1, 0.0006], "deep": "#26402f", "clear": "#5f9a62", "pool": "#d6f0c2", "brow_col": "#845c36"},
 		"c_e1_baker": {"of": "innkeeper+bookseller", "skin": [1.25, 0.35, 0.0, 1.1], "deep": "#3f2c1c", "clear": "#94703a", "pool": "#efdcac", "brow_col": "#764024"},
-		"c_e1_gardener": {"of": "resident2+jeweller", "more": [0.7, 1, 0.8, 0], "skin": [0.7, 1.0, 0.8, 0.8], "deep": "#2f3a50", "clear": "#76889f", "pool": "#dde6ee", "brow_col": "#979590"},
+		"c_e1_gardener": {"of": "resident2+jeweller", "more": [0.7, 1, 0.8, 0], "skin": [0.7, 1.0, 0.8, 0.8], "deep": "#2f3a50", "clear": "#76889f", "pool": "#dde6ee", "brow_col": "#979590", "tan": "#f4d8c0"},
 		"c_e1_herbalist": {"of": "walker+exam", "skin": [0.7, 0.15, 0.0, 1.0], "deep": "#34371f", "clear": "#7f8648", "pool": "#e6e8b8", "brow_col": "#684326"},
 		"c_e1_clockWitch": {"of": "oldWitch+mother", "skin": [0.6, 0.8, 0.35, 0.9], "deep": "#1f2f58", "clear": "#5179b8", "pool": "#cde2f6", "brow_col": "#8c8c91"},
 		"e2Applicant": {"of": "father+gateGuard", "skin": [0.5, 0.4, 0.0, 0.8], "deep": "#38231c", "clear": "#8a5638", "pool": "#ecca9c", "brow_col": "#5e4837"},
@@ -128,7 +128,7 @@
 		"e2KidA": {"of": "flowerGirl", "brow": [1.25, 0.6, -0.0022, 0.0004], "lip": [0.0016, 0.5, 0, 0], "deep": "#4a2a16", "clear": "#c07c2e", "pool": "#ffe2a2", "brow_col": "#5b3a22"},
 		"e2KidB": {"of": "flowerGirl+brother", "jaw": [-0.007, 0.06, 0.0, 0], "mid": [0.004, 0.0, -0.08, 0.0006], "grow": [0, 0, 0, 0], "head": [1, 0, 0, 0], "deep": "#2f3a50", "clear": "#76889f", "pool": "#dde6ee", "brow_col": "#302c29"},
 		"e2KidC": {"of": "flowerGirl", "eye": [0.26, 0.02, 0.0, 0.0004], "jaw": [-0.0088, 0.12, 0.06, 0], "brow": [0.75, 1.0, 0.0014, 0.0022], "deep": "#173d46", "clear": "#3f8f92", "pool": "#c6eee2", "brow_col": "#815335"},
-		"e2OldMage": {"of": "resident2+oldWitch", "more": [1.0, 1, 0.8, 0], "skin": [0.6, 1.0, 1.0, 0.8], "brow": [2.2, 0.8, 0.0018, -0.0006], "deep": "#36284f", "clear": "#8465ad", "pool": "#e2d4f2", "brow_col": "#a19e98"},
+		"e2OldMage": {"of": "resident2+oldWitch", "more": [1.0, 1, 0.8, 0], "skin": [0.6, 1.0, 1.0, 0.8], "brow": [2.2, 0.8, 0.0018, -0.0006], "deep": "#36284f", "clear": "#8465ad", "pool": "#e2d4f2", "brow_col": "#a19e98", "tan": "#fdeee2"},
 		"e2RivalA": {"of": "roofFlyer+exam", "brow": [1.1, 0.5, -0.0024, 0.0], "deep": "#4a2a16", "clear": "#c07c2e", "pool": "#ffe2a2", "brow_col": "#763f25"},
 		"e2RivalB": {"of": "clerk+resident3", "skin": [0.7, 0.0, 0.0, 0.9], "deep": "#1f2f58", "clear": "#5179b8", "pool": "#cde2f6", "brow_col": "#363434"},
 		"e2Parent": {"of": "resident1+mother", "skin": [0.9, 0.2, 0.0, 1.1], "deep": "#38231c", "clear": "#8a5638", "pool": "#ecca9c", "brow_col": "#5b3f2b"},
@@ -136,17 +136,17 @@
 		"e2Scribe": {"of": "brother+jeweller", "skin": [0.4, 0.45, 0.0, 0.7], "deep": "#34371f", "clear": "#7f8648", "pool": "#e6e8b8", "brow_col": "#4d3c2c"},
 		"e2Laundry": {"of": "innkeeper+mother", "skin": [1.1, 0.3, 0.0, 1.0], "deep": "#173d46", "clear": "#3f8f92", "pool": "#c6eee2", "brow_col": "#683f29"},
 		"e2Guest": {"of": "mother+exam", "skin": [0.7, 0.2, 0.0, 1.4], "deep": "#42202c", "clear": "#97546a", "pool": "#f0cfd2", "brow_col": "#544a52"},
-		"e2Sweeper": {"of": "resident2+seniorGuard", "more": [0.85, 1, 0.8, 0], "skin": [0.6, 1.0, 0.9, 0.8], "deep": "#3b3a40", "clear": "#837f86", "pool": "#dedadc", "brow_col": "#9c9a94"},
-		"e2Mender": {"of": "seniorGuard+father", "more": [0.35, 1, 0.8, 0], "deep": "#3f2c1c", "clear": "#94703a", "pool": "#efdcac", "brow_col": "#44403e"},
-		"e3Farmer": {"of": "seniorGuard+resident2", "more": [0.0, 1, 0.8, 0], "skin": [0.8, 0.9, 0.3, 0.8], "deep": "#1f2f58", "clear": "#5179b8", "pool": "#cde2f6", "brow_col": "#635d53"},
+		"e2Sweeper": {"of": "resident2+seniorGuard", "more": [0.85, 1, 0.8, 0], "skin": [0.6, 1.0, 0.9, 0.8], "deep": "#3b3a40", "clear": "#837f86", "pool": "#dedadc", "brow_col": "#9c9a94", "tan": "#f6dcc8"},
+		"e2Mender": {"of": "seniorGuard+father", "more": [0.35, 1, 0.8, 0], "deep": "#3f2c1c", "clear": "#94703a", "pool": "#efdcac", "brow_col": "#44403e", "tan": "#f6dcc6"},
+		"e3Farmer": {"of": "seniorGuard+resident2", "more": [0.0, 1, 0.8, 0], "skin": [0.8, 0.9, 0.3, 0.8], "deep": "#1f2f58", "clear": "#5179b8", "pool": "#cde2f6", "brow_col": "#635d53", "tan": "#f0cfb0"},
 		"e3Trader": {"of": "bookseller+roofFlyer", "lip": [0.0018, 0.5, 0, 0], "skin": [0.8, 0.25, 0.0, 1.1], "deep": "#3f2c1c", "clear": "#94703a", "pool": "#efdcac", "brow_col": "#44342a"},
-		"e3Traveller": {"of": "resident3+walker", "skin": [0.7, 0.2, 0.0, 0.9], "deep": "#2f3a50", "clear": "#76889f", "pool": "#dde6ee", "brow_col": "#4d3729"},
+		"e3Traveller": {"of": "resident3+walker", "skin": [0.7, 0.2, 0.0, 0.9], "deep": "#2f3a50", "clear": "#76889f", "pool": "#dde6ee", "brow_col": "#4d3729", "tan": "#f8e4d4"},
 		"e3Child": {"of": "flowerGirl+saya", "jaw": [-0.0068, 0.1, 0.03, 0], "brow": [0.8, 1.0, 0.002, 0.0012], "deep": "#36284f", "clear": "#8465ad", "pool": "#e2d4f2", "brow_col": "#5b3f29"},
 		"e3OldA": {"of": "oldWitch+bookseller", "skin": [0.9, 0.9, 0.85, 0.9], "lip": [0.0022, 0, 0.0006, 0], "deep": "#2a1c1b", "clear": "#68463a", "pool": "#dcb996", "brow_col": "#8c8983"},
-		"e3OldB": {"of": "resident2+jeweller", "more": [0.5, 1, 0.8, 0], "skin": [0.7, 1.0, 1.0, 0.8], "lip": [0.002, 0, 0.0014, 0], "deep": "#38231c", "clear": "#8a5638", "pool": "#ecca9c", "brow_col": "#9f9c97"},
+		"e3OldB": {"of": "resident2+jeweller", "more": [0.5, 1, 0.8, 0], "skin": [0.7, 1.0, 1.0, 0.8], "lip": [0.002, 0, 0.0014, 0], "deep": "#38231c", "clear": "#8a5638", "pool": "#ecca9c", "brow_col": "#9f9c97", "tan": "#f4d6be"},
 		"loaves": {"of": "innkeeper+resident3", "skin": [1.35, 0.0, 0.0, 1.1], "deep": "#4a2a16", "clear": "#c07c2e", "pool": "#ffe2a2", "brow_col": "#5b3124"},
 		"doorhost": {"of": "roofFlyer+clerk", "lip": [0.0018, 0, 0, 0], "deep": "#173d46", "clear": "#3f8f92", "pool": "#c6eee2", "brow_col": "#774d31"},
-		"porter": {"of": "gateGuard+father", "more": [0.0, 1, 1, 0], "brow": [1.8, 0.4, -0.001, -0.0008], "deep": "#38231c", "clear": "#8a5638", "pool": "#ecca9c", "brow_col": "#643023"},
-		"herder": {"of": "father+resident2", "more": [0.45, 1, 0.9, 0], "skin": [0.8, 0.8, 0.2, 0.8], "deep": "#1f2f58", "clear": "#5179b8", "pool": "#cde2f6", "brow_col": "#887e66"}
+		"porter": {"of": "gateGuard+father", "more": [0.0, 1, 1, 0], "brow": [1.8, 0.4, -0.001, -0.0008], "deep": "#38231c", "clear": "#8a5638", "pool": "#ecca9c", "brow_col": "#643023", "tan": "#f8e0cc"},
+		"herder": {"of": "father+resident2", "more": [0.45, 1, 0.9, 0], "skin": [0.8, 0.8, 0.2, 0.8], "deep": "#1f2f58", "clear": "#5179b8", "pool": "#cde2f6", "brow_col": "#887e66", "tan": "#f2d2b4"}
 	}
 }

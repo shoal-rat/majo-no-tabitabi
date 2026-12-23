@@ -65,6 +65,12 @@ static func wear(root: Node, who: String) -> void:
 		var m := mi.get_surface_override_material(i) as ShaderMaterial
 		if m:
 			mi.set_surface_override_material(i, _dress(m, who, r))
+	if r.has("tan"):
+		for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			for i in part.mesh.get_surface_count() if part.mesh else 0:
+				var skin := part.get_surface_override_material(i) as ShaderMaterial
+				if skin and skin.get_shader_parameter("kind") == 1:
+					part.set_surface_override_material(i, _tanned(skin, who, r))
 	# a grown man's head is smaller for his body: hair, hat and the skin of the neck follow the bone, clips never scale it
 	var sk := root.find_child("Skeleton3D", true, false) as Skeleton3D
 	var head := sk.find_bone("J_Bip_C_Head") if sk else -1
@@ -92,6 +98,24 @@ static func _dress(m: ShaderMaterial, who: String, r: Dictionary) -> ShaderMater
 	return out
 
 
+## Neck and hands of somebody the weather has browned: the same share off their colour as off the face.
+static func _tanned(m: ShaderMaterial, who: String, r: Dictionary) -> ShaderMaterial:
+	var bare: ShaderMaterial = m.get_meta(&"bare", m)
+	var key := "%d:%s" % [bare.get_instance_id(), who]
+	if not _worn.has(key):
+		var out := bare.duplicate() as ShaderMaterial
+		out.set_meta(&"bare", bare)
+		_brown(out, Color(str(r.tan)))
+		_worn[key] = out
+	return _worn[key]
+
+
+static func _brown(m: ShaderMaterial, tan: Color) -> void:
+	var c = m.get_shader_parameter("albedo")
+	var base: Color = c if c is Color else Color.WHITE
+	m.set_shader_parameter("albedo", (base.srgb_to_linear() * tan.srgb_to_linear()).linear_to_srgb())
+
+
 static func paint(m: ShaderMaterial, part: int, r: Dictionary) -> void:
 	_give(m, part, r, SHAPE)
 	for k in DRAW:
@@ -101,6 +125,8 @@ static func paint(m: ShaderMaterial, part: int, r: Dictionary) -> void:
 			m.set_shader_parameter(TINT[k], Color(str(r[k])))
 	if part == 1:
 		m.set_shader_parameter("face_lines", load(LINES))
+		if r.has("tan"):
+			_brown(m, Color(str(r.tan)))
 	if part < 6:
 		m.set_shader_parameter("alpha_scissor", 0.0)   # drawn shapes with real edges, nothing to cut out
 

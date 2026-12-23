@@ -72,6 +72,24 @@ func run(t) -> void:
 		x.free()
 	held = null
 
+	# weathered skin: neck and hands lose the same share of colour as the face, and the head keeps its size on the bone
+	var d := _made("char_elaina_father", "seniorGuard")
+	var skins := {}
+	for part: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count() if part.mesh else 0:
+			var m := part.get_surface_override_material(i) as ShaderMaterial
+			if m and m.has_meta(&"bare") and m.get_shader_parameter("albedo") is Color:
+				var was = m.get_meta(&"bare").get_shader_parameter("albedo")
+				if m.get_shader_parameter("kind") == 1 or m.get_shader_parameter("face_part") == 1:
+					var now: Color = m.get_shader_parameter("albedo").srgb_to_linear()
+					var old: Color = (was if was is Color else Color.WHITE).srgb_to_linear()
+					skins["%.3f %.3f %.3f" % [now.r / old.r, now.g / old.g, now.b / old.b]] = part.name
+	t.ok(skins.size() == 1, "face, neck and hands are browned alike (%s)" % [skins])
+	var sk := d.find_child("Skeleton3D", true, false) as Skeleton3D
+	var bone := sk.find_bone("J_Bip_C_Head")
+	t.ok(is_equal_approx(sk.get_bone_pose_scale(bone).x, Faces.row("seniorGuard").head[0]) and Faces.row("elaina").head[0] == 1.0, "a grown man's head is smaller for his body, hers is not")
+	d.free()
+
 	# passers-by: the same name the same face, and one that lies between two
 	var who := Faces.passer("char_elaina_father", "a farmer")
 	t.eq(who, Faces.passer("char_elaina_father", "a farmer"), "a passer-by keeps his face")

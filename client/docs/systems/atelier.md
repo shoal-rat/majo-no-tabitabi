@@ -70,9 +70,19 @@ A row: `eye` taller, wider, outer corner up, whole eye up · `lid` upper lid low
 apart · `mid` nose up, nose forward, mouth wider, mouth up · `jaw` chin down, jaw wider, cheeks wider, brow ridge · `lip`
 corners up, one corner less, hollow cheek with the corner of the jaw, brows behind the fringe · `lash` weight, points, wing, lower lid · `brow`
 weight, arch, inner end up, whole brow up · `skin` blush, grown lines, old lines, lips · `more` beard, pupil, lights ·
-the colours of the iris (`deep`, `clear`, `pool`), of lashes, brows and skin (`tone`). Lengths are metres in the rest pose, the
+`grow` a grown man's head: features up,
+jaw drawn in to a narrow chin, chin longer, nose with a ridge · `head` size of the head on its bone, neck longer · `tan` what the
+weather took off the skin, on face, neck and hands alike · the colours of the iris (`deep`, `clear`, `pool`), of lashes, brows and
+skin (`tone`). Lengths are metres in the rest pose, the
 rest shares.
 
+- Grown men: the source head is a girl's. `grow` lifts eyes, nose and brows by up to 20 mm over a longer jaw whose cheeks run
+  straight to a corner, and `head` makes the whole head 8 to 12 % smaller for the body. It is a scale on the bone, so hair, hats and the
+  skin of the neck follow. The clips only turn bones, nothing writes it back. The shaders divide the shape by that scale.
+- The colours are what goes into the tone curve (`render/post.gdshader`), and it deepens dark blues and violets: a muted
+  `#5f62a0` in the row is the violet blue of the painting on the screen.
+- Between closed lids the white and the rim of the lids take the colour of the lashes (`face_mood` y and z, how far each eye is
+  closed): no thread of white shows in a blink.
 - The shape fades out at z 24 mm: the ring of 228 points where head and body meet is behind it (`test_faces.gd`).
 - A lowered lid is a share of its height over the other one. A blink therefore still closes on the line, whoever blinks.
 - Lashes and brows are the ribbons of the model, pushed into shape in the vertex stage: a heavy line over the iris, two or
