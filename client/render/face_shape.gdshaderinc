@@ -2,7 +2,7 @@
 // row of numbers (actors/faces.gd) that moves the head's points in bind space after the dialogue shapes and before the
 // pose: lids, lashes, iris and lines share one field, close with every blink and need no mesh of their own.
 // Used by render/cel.gdshader and by the ink hull (render/outline.gdshader). Metres in the model's rest pose; both
-// halves mirror in x. The field is zero at z <= 0.021: the 228-point ring where the head meets the body stays shut.
+// halves mirror in x. The field is zero at z <= 0.024: the 228-point ring where the head meets the body stays shut.
 // part: 1 skin 2 white 3 iris 4 lights 5 lashes and brows 6 mouth
 //   shape_eye  taller, wider (share of the eye), outer corner up (slope), whole eye up (m)
 //   shape_lid  upper lid lowered, lower lid raised (share of the opening), iris size, eyes further apart (m)
@@ -22,7 +22,7 @@ vec2 face_lids(float s) {
 }
 
 vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw, vec4 f_lip, float joy) {
-	float front = smoothstep(0.021, 0.056, p.z);
+	float front = smoothstep(0.024, 0.056, p.z);
 	if (front <= 0.0 || p.y > 1.475) return p;
 	float x = abs(p.x), y = p.y;
 	vec2 o = vec2(0.0);

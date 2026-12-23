@@ -73,7 +73,7 @@ weight, arch, inner end up, whole brow up · `skin` blush, grown lines, old line
 the colours of the iris (`deep`, `clear`, `pool`), of lashes, brows and skin (`tone`). Lengths are metres in the rest pose, the
 rest shares.
 
-- The shape fades out at z 21 mm: the ring of 228 points where head and body meet is behind it (`test_faces.gd`).
+- The shape fades out at z 24 mm: the ring of 228 points where head and body meet is behind it (`test_faces.gd`).
 - A lowered lid is a share of its height over the other one. A blink therefore still closes on the line, whoever blinks.
 - Lashes and brows are the ribbons of the model, pushed into shape in the vertex stage: a heavy line over the iris, two or
   three points at the outer side, one point down along the outer edge. Nothing is cut out by alpha, so the edges are smoothed like any other edge.

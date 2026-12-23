@@ -25,6 +25,10 @@ static func table() -> Dictionary:
 ## person between two: the shape halfway, the eyes of the first, the brows of the second.
 static func row(who: String) -> Dictionary:
 	var t := table()
+	if t.folk.has(who):
+		var mix := row(t.folk[who].of)
+		mix.merge(t.folk[who], true)
+		return mix
 	var ids := str(t.rigs.get(who, who)).split("+")
 	var out := {}
 	for i in ids.size():

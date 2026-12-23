@@ -10,10 +10,11 @@ func run(t) -> void:
 	await t.boot()
 	var table := Faces.table()
 	var numbers := true
-	for id: String in table.faces:
+	for id: String in table.faces.keys() + table.folk.keys().filter(func(k): return k != "_"):
 		var r := Faces.row(id)
+		numbers = numbers and not r.is_empty()
 		for k: String in r:
-			numbers = numbers and (k == "rig" or (r[k] is Array and r[k].size() == 4) or (r[k] is String and Color.html_is_valid(r[k])))
+			numbers = numbers and (k in ["rig", "of"] or (r[k] is Array and r[k].size() == 4) or (r[k] is String and Color.html_is_valid(r[k])))
 	t.ok(numbers, "every row is made of fours of numbers and colours")
 	var strangers := []
 	var twins := []
@@ -21,25 +22,25 @@ func run(t) -> void:
 	for n in t.root.get_node("/root/G").sys("cast").list:
 		if not table.rigs.has(n.asset):
 			continue
-		if not table.faces.has(n.id):
+		var r := Faces.row(n.id)
+		if r.is_empty():
 			strangers.append(n.id)
 			continue
-		var r := Faces.row(n.id)
 		var look := str([r.eye, r.lid, r.mid, r.jaw, r.brow, r.clear])
 		if seen.has(look):
 			twins.append(n.id)
 		seen[look] = true
 	t.ok(strangers.is_empty(), "everybody in the cast has a face (%s)" % [strangers])
-	t.ok(twins.is_empty() and seen.size() >= 18, "no two of them the same (%d faces, twins %s)" % [seen.size(), twins])
+	t.ok(twins.is_empty() and seen.size() >= 45, "no two of them the same (%d faces, twins %s)" % [seen.size(), twins])
 
 	# the shape fades out before the open edge of the head (render/face_shape.gdshaderinc: front = smoothstep(0.021, ..))
 	var code := FileAccess.get_file_as_string("res://render/face_shape.gdshaderinc")
-	t.ok(code.contains("front = smoothstep(0.021, 0.056, p.z)") and code.contains("return p + front * vec3("), "the shape is nothing at z 21 mm and behind")
+	t.ok(code.contains("front = smoothstep(0.024, 0.056, p.z)") and code.contains("return p + front * vec3("), "the shape is nothing at z 24 mm and behind")
 	for rig in ["elaina", "fran", "saya", "elaina_mother", "elaina_father", "innkeeper", "exam_witch"]:
 		var root := (load(DIR + rig + ".glb") as PackedScene).instantiate()
 		Rest.apply(root, "char_" + rig)
 		var edge := _open_edge((root.find_child("akari_face", true, false) as MeshInstance3D).mesh)
-		t.ok(edge.x == 228 and edge.y <= 0.0211, "%s: the seam at the neck (%d points) stays put, foremost at %.4f m" % [rig, edge.x, edge.y])
+		t.ok(edge.x == 228 and edge.y <= 0.0241, "%s: the seam at the neck (%d points) stays put, foremost at %.4f m" % [rig, edge.x, edge.y])
 		root.free()
 
 	# worn: six parts, the hull with the same shape, one set of materials per person, none of them on the source
@@ -50,7 +51,7 @@ func run(t) -> void:
 	Faces.wear(c, "gateGuard")
 	var parts := {}
 	var hull := true
-	var same := true
+	var odd := []
 	var other := true
 	for i in 6:
 		var ma := _mat(a, i)
@@ -59,11 +60,12 @@ func run(t) -> void:
 		var want := Faces._v4(Faces.row("gateGuard").jaw)
 		hull = hull and mb.get_shader_parameter("shape_jaw") == want \
 			and (mb.next_pass == null or mb.next_pass.get_shader_parameter("shape_jaw") == want)
-		same = same and mb == _mat(c, i)
+		if mb != _mat(c, i):
+			odd.append("%s bare %s" % [mb.resource_name, mb.get_meta(&"bare", mb) == _mat(c, i).get_meta(&"bare", _mat(c, i))])
 		other = other and ma != mb and ma.get_shader_parameter("shape_jaw") == Faces._v4(Faces.row("father").jaw)
 	t.eq(parts.size(), 6, "skin, white, iris, lights, lashes and mouth are told apart")
 	t.ok(hull, "the ink hull takes the shape of the face it runs round")
-	t.ok(same, "two of the same person share their materials")
+	t.ok(odd.is_empty(), "two of the same person share their materials (%s)" % [odd])
 	t.ok(other, "the rig's own person keeps his face")
 	for x in [a, b, c]:
 		x.free()
