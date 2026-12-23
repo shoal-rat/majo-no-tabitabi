@@ -97,23 +97,33 @@ combed nylon from a dialogue's distance.
 
 - `tools/look/gen-hair.mjs` writes everything, always the same for the same input: `render/tex/hair_strands.png` (eight
   tiles: broad, slim and long locks, a wisp, one strand; r a strand's tone, 1 = a single light hair, g the grooves and the
-  shaded flanks, b how it takes the gloss, a the lock's outline with its points) and `data/hair/<style>.bin` (points, normals, UVs, colours, bone
-  names, weights). A style is a page of code: from the whorl or the parting a lock's spine runs over the fitted skull at
-  a height given in millimetres, leaves it and falls. What would run into the head, the hat, the collar or the shoulder
-  is pushed out of it, and `tuck()` draws back under a hat what would come through it. `tuft()` lays several locks along
-  one flow that part toward their points: the fringes. `mirror()` changes the side of the parting.
+  shaded flanks, b how it takes the gloss, a the lock's outline with its points) and `data/hair/<style>.bin` (points,
+  normals, UVs, colours, bone names, weights). A style is a page of code: from the whorl or the parting a lock's spine
+  runs over the fitted skull at a height given in millimetres, leaves it and falls. What would run into the head, the
+  hat, the collar or the shoulder is pushed out of it, and `tuck()` draws back under a hat what would come through it (a
+  ray per point). `tuft()` lays several locks along one flow that part toward their points: the fringes. `mirror()`
+  changes the side of the parting.
 - The generator reads the fitted figures from `.tmp/hair_forms`. **When a head, a hat or a collar changes its shape**
   (`actors/rest_fit.gd` and what it calls) run `tools/godot.sh --headless --path . -s res://tools/look/hair_forms.gd -- --nosave`
   and then `node tools/look/gen-hair.mjs`, or the hair keeps the old distance.
+- Rules that hold for every style: a dark layer closes what lies on top of it, or skin shows between the locks; a lock
+  that starts under others stays under them until they end, or it cuts through them in a ragged edge; the outline
+  belongs to the top locks, whose tips differ in length by centimetres. Her back is nine broad tresses that each narrow
+  to one point, over two shorter dark layers.
 - Styles follow the portraits. `Groom.WORN` says what a model wears: `her` (apprentice, gown), `her_hat` (travelling, low
   under the crown), `fran`, `saya` (with the plait and its band; the flower girl wears it too), `bob` (the mother, the
   innkeeper), `bob_hat` (the examiner), `short` (the father: parted on his right, swept up and over to the left).
   `Groom.OWN` gives a person on a shared model a cut of his own, by cast id: `points` (the clerk), `bun` (the old witch),
-  `knot` (a low knot with a swept fringe: one resident, the bookseller), and for the men `short_left`, `crop` (a thick
-  fringe down to the brow), `spikes` (short, rough, grey) and `back` (combed back from a peaked hairline).
+  `knot` (a low knot with a swept fringe: one resident, the bookseller), and for the men `short_left`, `senior` (the same
+  with grey temples: there the "shade" part is the second colour), `crop` (a thick fringe down to the brow), `spikes`
+  (short, rough, grey) and `back` (combed back from a peaked hairline). The men share one base, `man()`: three rows of
+  broad locks down to the nape, short sides, a barbed temple edge.
 - The parts keep the models' own nodes and material names: the locks on `*_hair`, what lies under them on
-  `*_hairShade`, the single hairs on `*_hairGlint` (near only), so `data/cast_colours.json` dyes them as before. Her
-  single hairs are a surface of the near detail batch.
+  `*_hairShade`, the single hairs on `*_hairGlint` (near only), so `data/cast_colours.json` dyes them as before. The
+  dyes are measured on the portraits. Her single hairs are a surface of the near detail batch.
+- A single hair is a thread, not a ribbon: the mesh stores its middle line twice, the normal is its run and the vertex
+  colour's g its half width in millimetres. The cel shader turns it to the eye and never draws it thinner than a pixel
+  and a half; what it draws too wide it takes back in coverage, so threads fade with distance by themselves.
 - Her long hair hangs on the same five back chains and two side chains as the model's own, with the same shares of head,
   chest and spine by height, so the springs and the contacts of `actors/actor_pose.gd` work unchanged. The cast has no
   chains: there the hair hands over from the head to the chest below the jaw, and the shader stirs loose ends in the wind.

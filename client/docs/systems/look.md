@@ -763,12 +763,15 @@ The port follows the web's 2.1.0 cel path under its look hook (celmat.js + veilh
 - **Hair**: the depth tint toward the nape; silver hair (`extras.hairStyle` "silver-witch") keeps the sky light
   neutral (no blue cast); black hair cools at night. **Combed hair** (`combed`, everybody on medium and above, meshes by
   `actors/groom.gd`, see [atelier.md](atelier.md#combed-hair)): `Look._cel_strands()` cuts the locks from the strand
-  sheet with alpha to coverage, so the thin points stay whole at a distance. `combed_colour()` paints each lock with its
+  sheet with `alpha_to_coverage_and_one`: the thin points stay whole at a distance, and since nothing is blended the order
+  of the locks does not matter (blended edges showed the skin behind as pale dashes). `combed_colour()` paints each lock with its
   own light: warm where it faces the key, lilac in its shade, deepest where it lies under others and at the inside of
   the curtain. Every lock has a value of its own, its strands stay close to it, dark grooves run into the gaps between
   its points, and one band of gloss goes round the crown, broken between the locks. Three families of colour: silver,
   black, and every other hair. Sun and sky keep most of the dye's own hue on all but the silver (brick red would turn
-  orange, black hair blue). `wisps` tones the single hairs, which wear the pale glint dye. The vertex colour says how
+  orange, black hair blue). In the sun the grade presses light hair together, so there silver and light dyes take the
+  locks' contrast twice. `wisps` draws the single hairs as threads that face the eye (see atelier.md) and tones the pale glint
+  dye they wear. The vertex colour says how
   deep a lock lies and how freely it hangs; loose ends stir a few millimetres in the wind. The models' own shells (low, the swim outfits, the street crowd)
   keep the painted lock planes for silver and the soft light-following band (`extras.hairBand`, else from the hair
   mesh's top) for the others.
