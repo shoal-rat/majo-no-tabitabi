@@ -80,7 +80,7 @@ water). With the client's two cascades out to 120 m (high, ultra until round 13)
 shade, dark green where the web's are pale (river low_left d 49 → 9). With shadows the light still gets two cascades;
 `mirror.sun_shadows = true` draws the sun's own four instead (round 10).
 
-The cloud veil (`systems/weather/cloud_veil.gdshader`: the deck marched over the geometry and the sunbeams) is the
+The cloud veil (`systems/weather/cloud_veil.gdshader`: the clouds over the geometry, and the sunbeams) is the
 view's own pass, as the web's post passes (`post.js`, `cloud-shafts.js`) never reach its mirror. Until round 14 it
 also drew in the mirror: from under the plane the reflected camera looks up through the deck, so it covered the
 mirror's sky with alpha (the water then showed the veil's grey instead of the sky along `R`) and laid its haze over

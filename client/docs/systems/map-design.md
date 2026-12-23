@@ -225,8 +225,8 @@ Data → load → draw, nothing written into `assets/world`:
   lies longest), and keeps off the pedestal and the meadow; ledges of the landform rock above the line take it too.
   The landforms' rock tints (pale grey dolomite, warm sandstone tepui, chalky cliffs), the
   wave notch and weed line at the sea, beds of varied thickness.
-- **Cloud holes.** The fair-weather deck sits at 112–178 m and the new rock rises through it; no thermals rise off
-  snow or cool water, so the deck opens over the Frostwatch and the bay (`mv_map_dry_a/b`, `render/look.gdshaderinc`);
+- **Cloud holes.** The fair-weather clouds hang from 320 m up ([sky.md](sky.md)), where the highest rock stands; no thermals
+  rise off snow or cool water, so they leave the Frostwatch and the bay open (`mv_map_dry_a/b`, `render/look.gdshaderinc`);
   a wet front closes them with the city's pocket.
 - **Pause map.** `tools/map/bake.sh` paints the patch and the landforms (rock, trees, falls, brooks, high pools, snow;
   no mist): re-run it after `gen-map.mjs`. `tests/test_map.gd` fails on a bake that does not match `patch.bin`.

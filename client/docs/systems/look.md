@@ -28,8 +28,8 @@ updates the active look immediately. A capture's explicit `--look` takes precede
 - Sun, dusk and night use separate keys. Wet weather cools the fill. Keep the warm indirect light on faces,
   grazing highlights on silver hair and folded cloth, and the light under an arcade responsive to the sky.
   `mv_meadow` and `mv_woodland` tie the land under the blades to their roots. Low quality fills the first two
-  grass rings at 0.66 density, retaining its original outer range. The sky and its low cloud deck share
-  pigment constants in `systems/weather/cloud_density.gdshaderinc`.
+  grass rings at 0.66 density, retaining its original outer range. The dome and the clouds before
+  the land share one picture and one set of colours (`systems/weather/cloud_look.gdshaderinc`, [sky.md](sky.md)).
 - For a visual regression pass, compare the rainy apiary at (-1697, -184), the inn at (-2203, -502),
   the clear meadow at (-455, 230) and the water at (2440, -305). Check the same face and clothing in a
   shaded street and on a sunny day. Moving grass, clouds, NPCs and rain can differ between captures.
@@ -177,9 +177,7 @@ Round 18 pushes the clear day further and leaves grey and rainy days where round
 - **Sky** (`systems/sky` `CLEAR_ZEN` (0.010, 0.150, 0.560), `CLEAR_HOR` (0.115, 0.500, 0.820) linear, LOOKS `sky`): the
   soft look's dome by day is a deeper zenith over a light cyan-blue horizon whose luminance is ~30 % under the web's
   pale 0x7bcde7 ×1.15, eased out with overcast and by night; the horizon haze band in `render/sky.gdshader` drops
-  from 45 % to 25 % on a clear day. Clouds on a clear day: bellies × (0.68, 0.72, 0.88) of the palette's shade (a
-  deeper blue-grey) and a crisper turn to the sunlit crown (smoothstep 0.2-0.82 of the facing term, 0.12-0.93
-  before). `_cloud_field`: below cover .55 the cover threshold rises by up to .07 (`fair`), so fair weather keeps more
+  from 45 % to 25 % on a clear day. `_cloud_field`: below cover .55 the cover threshold rises by up to .07 (`fair`), so fair weather keeps more
   open sky; the fronts' grey and wet skies keep their cover.
 - **Air**: the clear day's fog ×0.52 (×0.75 in round 17, the web's ×1.0), distance 50 % toward the horizon blue,
   sunbeams ×0.4. `GREY_FOG` 0.75 and `GREY_SAT` 1.12 hold a grey or wet day at round 17's air and AgX saturation; its
@@ -248,9 +246,6 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
   light sky-blue horizon for the land to melt into (its blue over 1, so it stays blue past the tone map's shoulder;
   round 18's (0.115, 0.5, 0.82) came out a grey-cyan). On a clear day the light horizon band is narrower
   (`render/sky.gdshader` gradient exponent 4.2, was 3.2), so the sky reaches its azure a little above the horizon.
-- **Clouds**: a clear day's bellies a light cool blue-grey (`CLEAR_BELLY` (0.33, 0.40, 0.52) at the palette shade's
-  luminance; round 18's slate × (0.68, 0.72, 0.88) read lavender), its sunlit crowns brighter and a touch cool
-  (`CLEAR_CROWN`); the warm cloud keys wait for the low sun (`CLOUD_V_SUN` 0.20 / 0.09 / 0: from ~17 h, was 16.4 h).
 - **Grade**: soft_sun 1.2 / vibrance 0.7 (1.28 / 0.95), soft_dusk 1.18 / 0.5 (1.24 / 0.6), AgX saturation 1.12 (1.2).
   A grey or wet day goes to round 18's own values (`GREY_GRADE` 1.12 / 0.35), so rain looks as before. Near-white,
   near-neutral pixels (luminance 0.62-0.85 up, chroma under 0.05-0.16: sunlit clouds, foam, snow, white cloth) take a
@@ -295,7 +290,7 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
 | `render/water.gdshader` | painted wave layers, depth colours, optical alpha, shore lip / swash / fringe / whitecap / wake foam, the mirror (falling back to the analytic sky), fresnel, glints, caustics, far-sea bands, night motes, refraction (§Water) |
 | `render/tex/water_wave.png` | the web's painted wave tile (maps.js waveTexture: RG normal, B crest, A caustic web), exact bytes (`node tools/look/gen-water.mjs <web repo>`); imported lossless with mipmaps, no alpha-border fix |
 | `render/post.gdshader` | web AgX + grade (above) |
-| `render/tex/noise4.png`, `cloud3d.png` | the web's noise and 48³ billow volume, exact bytes (`node tools/look/gen-noise.mjs <web repo>`) |
+| `render/tex/noise4.png` | the web's noise, exact bytes (`node tools/look/gen-noise.mjs <web repo>`) |
 | `render/tex/surfaces_rich.png` | the client's surface library (round 17, `node tools/look/gen-surfaces-rich.mjs <web repo>`): the web's layers below with paint, plaster, stone and metal repainted with their material's grain; `Look.surfaces()` takes it when present |
 | `render/tex/surfaces.png` | the web's surface library (render/surfaces.js: paint, wood, plaster, stone, rock, thatch, tile, cloth, paper, metal, earth, bark), 12 layers of 256², imported as a mip-mapped array, `node tools/look/gen-surfaces.mjs <web repo>` |
 | `render/tex/fields.json` | the countryside's crop parcels from the web's own plan (countryside-plan.js `fields`: kind, centre, axis, half size, seed), `node tools/look/gen-fields.mjs <web repo>` (reads them from the running web game through its tools/play.mjs) |
@@ -936,8 +931,8 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
   ALU per pixel. Low (no weathering): meadow 11.6 → 12.1, city 14.1 → 14.4 (+1..4 %, within the run-to-run spread
   of ~3 %). Draws, primitives and VRAM unchanged (the rich surface library has the web library's size and format).
 - Open: the mirror where buildings or hills hide all the water (an occlusion test in `water_columns`); ultra (SDFGI + SSIL +
-  volumetric fog + 8192 shadows) stays meant for desktop GPUs. Cheap wins for a later round: the cloud trace at
-  quarter resolution with temporal reuse, fewer near-ring blades on med and high, a smaller sky radiance cubemap (it
+  volumetric fog + 8192 shadows) stays meant for desktop GPUs. Cheap wins for a later round:
+  fewer near-ring blades on med and high, a smaller sky radiance cubemap (it
   is never sampled), ultra's SDFGI cascades.
 
 ## Verify
