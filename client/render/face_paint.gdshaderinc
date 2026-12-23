@@ -101,10 +101,10 @@ vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, 
 	float gap = smoothstep(0.62, 0.95, t) * (0.55 + 0.45 * smoothstep(-0.2, 0.5, sin(a * 5.0 + 0.8)));
 	c = mix(c, deep * 0.78, rim * (1.0 - 0.72 * gap));
 	// pupil
-	vec2 pq = (q - vec2(0.0, 0.02)) / (vec2(0.225, 0.325) * f_more.y);
-	c = mix(c, deep * 0.36, face_edge(length(pq) - 1.0, 0.16));
+	vec2 pq = (q - vec2(0.0, 0.02)) / (vec2(0.245, 0.330) * f_more.y);
+	c = mix(c, deep * 0.42, face_edge(length(pq) - 1.0, 0.30));
 	// the lid's shade
-	c *= mix(vec3(0.40, 0.34, 0.52), vec3(1.0), smoothstep(-0.92, -0.18, q.y + 0.10 * q.x * q.x));
+	c *= mix(vec3(0.36, 0.31, 0.48), vec3(1.0), smoothstep(-0.80, 0.02, q.y + 0.10 * q.x * q.x));
 	// two lights, a round one and its smaller partner at the far rim, leaning with the key
 	vec2 lean = vec2(0.06 * key.x, -0.03 * key.y);
 	float one = face_edge(length((q - vec2(-0.47, -0.30) - lean) / vec2(0.205, 0.165)) - 1.0, 0.10);
@@ -119,7 +119,7 @@ vec3 face_white(vec3 p) {
 	float s = (abs(p.x) - 0.0145) / 0.039;
 	vec2 lid = face_lids(clamp(s, 0.14, 0.86));
 	float h = (lid.x - p.y) / 0.0264;
-	vec3 c = mix(vec3(0.62, 0.55, 0.70), vec3(0.955, 0.915, 0.905), smoothstep(0.06, 0.42, h));
+	vec3 c = mix(vec3(0.50, 0.43, 0.60), vec3(0.955, 0.915, 0.905), smoothstep(0.10, 0.52, h));
 	c = mix(c, vec3(0.88, 0.70, 0.68), 0.35 * smoothstep(0.80, 1.02, s));
 	return mix(c, vec3(0.93, 0.76, 0.72), 0.55 * (1.0 - smoothstep(0.02, 0.24, s)));
 }
@@ -176,7 +176,7 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	vec2 lid = face_lids((p.x - 0.0145) / 0.039);
 	float inside = smoothstep(-0.00042, -0.00012, min(lid.x - p.y, p.y - lid.y)) * step(0.0145, p.x) * step(p.x, 0.0535);
 	ink *= 1.0 - inside;
-	vec3 inked = p.y < 1.36 ? base * vec3(0.42, 0.17, 0.17) : base * vec3(0.10, 0.055, 0.085);
+	vec3 inked = p.y < 1.36 ? base * vec3(0.33, 0.15, 0.17) : base * vec3(0.10, 0.055, 0.085);
 	vec3 rim = mix(vec3(0.60, 0.50, 0.62), vec3(0.86, 0.76, 0.76), smoothstep(0.001, 0.013, lid.x - p.y));
 	c = mix(c, mix(rim, inked, face_shut(sx, mood)), inside);
 	return mix(c, inked, ink);
