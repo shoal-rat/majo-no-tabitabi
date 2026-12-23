@@ -157,6 +157,8 @@ static func _swing(a: Array, rows: int, morphs: Array[Array] = []) -> void:
 		var out := pow(0.5 + 0.5 * cos(13.0 * turn + 0.8), 1.25) - 0.18
 		step[i] = Vector3(sin(th), 0.0, cos(th)) * (amp * out * smoothstep(0.49, 0.91, absf(th)))
 		step[i] += _under_satchel(p + step[i])
+		if not morphs.is_empty():       # the cloak's top goes in under the jacket's waist, it lay level with the jacket's lining
+			step[i] -= Vector3(p.x, 0.0, p.z) * (0.09 * smoothstep(0.945, 0.985, p.y))
 		v[i] = p + step[i]
 	var was: PackedVector3Array = a[Mesh.ARRAY_NORMAL].duplicate()
 	var chart := _chart(a, rows) if rows else []

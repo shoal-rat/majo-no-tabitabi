@@ -113,9 +113,14 @@ func _brim(g: Array, under: bool) -> void:
 			var th: float = TAU * j / (g[r].size() - 1)
 			var up := _up(th, maxf(t, 0.02))
 			_p[i] = brim(th, t) - up * ((0.0034 - 0.0018 * t) if under else 0.0)
+			_n[i] = -up if under else up
 			if under and r == 0:      # the lining runs on under her hair: no gap to look up into
 				_p[i] = Vector3(0.052 * sin(th), 1.500 + 0.008 * cos(th), -0.010 + 0.050 * cos(th))
-			_n[i] = -up if under else up
+			elif under and r == 1:    # and comes down behind, where the hair ends lower than the scalp
+				var out := Vector3(sin(th), 0.0, cos(th))
+				var down := smoothstep(0.0, 0.55, -cos(th - 0.26))
+				_p[i] = _p[i].lerp(out * 0.097 + Vector3(0.0, 1.4530, -0.010), down)
+				_n[i] = _n[i].lerp(out, 0.6 * down).normalized()
 
 
 ## The rim, 1.6 mm thick and round.
