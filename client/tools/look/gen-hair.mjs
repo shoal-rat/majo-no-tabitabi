@@ -44,19 +44,20 @@ const rng = (seed) => () => {
 };
 
 // ---- the strand sheet ---------------------------------------------------------------------------------------------
-// 1024 x 512, eight tiles across. r the tone of a strand and its fibres (1: a single light hair), g the thin lines
-// (between strands, along the lock's edges), b how a strand takes the gloss band (its own height and strength), a the lock's shape: whole at the root, split into
-// points at the tip. points: [centre at the root, where it ends]; split: where each gap between two points opens.
+// 1024 x 512, eight tiles across, each one painted lock: a few broad strands close in tone (r), dark grooves that run
+// into the gaps between its points and a soft shade along its flanks (g), how a strand takes the gloss (b: high in the
+// middle of a lock, broken here and there), and the lock's shape (a): whole at the root, split into points at the tip.
+// points: [centre at the root, where it ends]; split: where each gap between two points opens; strands: how many.
 const SW = 1024, SH = 512;
 const TILES = [
-  { points: [[0.15, 0.91], [0.50, 1.00], [0.86, 0.87]], split: [0.78, 0.72], strands: 11 },                                          // 0 broad, the middle leads
-  { points: [[0.11, 0.86], [0.35, 0.96], [0.65, 1.00], [0.90, 0.91]], split: [0.72, 0.84, 0.76], strands: 13 },                      // 1 broad, four uneven points
-  { points: [[0.38, 1.00], [0.88, 0.85]], split: [0.70], strands: 8 },                                                               // 2 slim, a short one beside it
-  { points: [[0.11, 0.83], [0.52, 1.00], [0.92, 0.93]], split: [0.66, 0.81], strands: 9 },                                           // 3 slim, uneven
-  { points: [[0.09, 0.94], [0.27, 0.98], [0.47, 1.00], [0.68, 0.96], [0.89, 0.92]], split: [0.88, 0.82, 0.90, 0.84], strands: 15 },  // 4 long
-  { points: [[0.13, 0.95], [0.40, 1.00], [0.67, 0.93], [0.90, 0.97]], split: [0.80, 0.89, 0.85], strands: 14 },                      // 5 long
-  { points: [[0.30, 1.00], [0.76, 0.86]], split: [0.34], strands: 5 },                                                               // 6 a wisp
-  { points: [[0.50, 1.00]], split: [], strands: 4 },                                                                                 // 7 one strand, thinning all the way
+  { points: [[0.15, 0.90], [0.50, 1.00], [0.86, 0.84]], split: [0.74, 0.66], strands: 5 },                                          // 0 broad, the middle leads
+  { points: [[0.11, 0.84], [0.35, 0.95], [0.65, 1.00], [0.90, 0.89]], split: [0.68, 0.82, 0.72], strands: 6 },                       // 1 broad, four uneven points
+  { points: [[0.38, 1.00], [0.88, 0.82]], split: [0.64], strands: 4 },                                                               // 2 slim, a short one beside it
+  { points: [[0.11, 0.80], [0.52, 1.00], [0.92, 0.91]], split: [0.60, 0.78], strands: 5 },                                           // 3 slim, uneven
+  { points: [[0.09, 0.93], [0.27, 0.98], [0.47, 1.00], [0.68, 0.95], [0.89, 0.90]], split: [0.87, 0.80, 0.89, 0.82], strands: 7 },   // 4 long
+  { points: [[0.13, 0.94], [0.40, 1.00], [0.67, 0.92], [0.90, 0.96]], split: [0.77, 0.87, 0.83], strands: 6 },                       // 5 long
+  { points: [[0.30, 1.00], [0.76, 0.84]], split: [0.32], strands: 3 },                                                               // 6 a wisp
+  { points: [[0.50, 1.00]], split: [], strands: 2 },                                                                                 // 7 one strand, thinning all the way
 ];
 
 function strandSheet() {
@@ -68,57 +69,61 @@ function strandSheet() {
     // borders between the points at the root: half way between their centres
     const edge = [0, ...tile.split.map((_, i) => (tile.points[i][0] + tile.points[i + 1][0]) / 2), 1];
     const bend = tile.points.map(() => (R() - 0.5) * 0.07);
-    // strands: borders at irregular distances, each drawn as a tapering stroke over a part of the length
+    // strands: borders at irregular distances; some are drawn as a stroke that swells and thins again
     const cuts = [];
     for (let s = 1; s < tile.strands; s++) {
-      cuts.push({ u: (s + (R() - 0.5) * 0.8) / tile.strands, a: R() * 0.5 - 0.05, b: 0.5 + R() * 0.6, k: 0.2 + R() * 0.8, w: 0.5 + R() * 0.9, ph: R() * 6.28, lean: (R() - 0.5) * 0.05 });
+      cuts.push({ u: (s + (R() - 0.5) * 0.7) / tile.strands, a: R() * 0.45 - 0.05, b: 0.55 + R() * 0.55, k: s % 2 ? 0.25 + 0.3 * R() : 0.55 + 0.4 * R(), w: 0.8 + 1.4 * R(), ph: R() * 6.28, lean: (R() - 0.5) * 0.07 });
     }
     const tone = [], gloss = [];
-    for (let s = 0; s <= tile.strands; s++) { tone.push(R()); gloss.push(R()); }
-    // each strand is a bundle of fine fibres; here and there one hair of its own lies on them, light or dark
-    const fibre = [27, 58].map((n) => ({ n, t: Array.from({ length: n + 3 }, R), g: Array.from({ length: n + 3 }, R) }));
-    const across = (list, x) => { const i = Math.floor(x), f = x - i; return mix(list[(i + list.length) % list.length], list[(i + 1 + list.length) % list.length], f * f * (3 - 2 * f)); };
+    for (let s = 0; s <= tile.strands; s++) { tone.push(0.5 + (R() - 0.5) * 0.5); gloss.push(s && R() < 0.24 ? 0.25 : 0.7 + 0.3 * R()); }
+    const fibre = Array.from({ length: 40 }, R), n = 34;
+    const across = (x) => { const i = Math.floor(x), f = x - i; return mix(fibre[(i + 40) % 40], fibre[(i + 41) % 40], f * f * (3 - 2 * f)); };
+    // one or two hairs of its own on every lock, light or dark
     const hairs = [];
-    for (let s = 0; s < (single ? 3 : 11); s++) hairs.push({ u: R(), lean: (R() - 0.5) * 0.16, bow: (R() - 0.5) * 0.05, a: R() * 0.55 - 0.1, b: 0.45 + R() * 0.6, light: s % 5 < 3, k: 0.6 + 0.4 * R() });
+    for (let s = 0; s < (single ? 1 : 3); s++) hairs.push({ u: 0.15 + 0.7 * R(), lean: (R() - 0.5) * 0.2, bow: (R() - 0.5) * 0.06, a: R() * 0.4 - 0.1, b: 0.5 + R() * 0.5, light: s < 2, k: 0.5 + 0.4 * R() });
     for (let y = 0; y < SH; y++) {
       const v = (y + 0.5) / SH;
       for (let x = 0; x < W; x++) {
         const u = (x + 0.5) / W;
-        // the shape: how far inside the nearest point's outline (in u)
-        let inside = -1, line = 0;
+        // the shape: how far inside the nearest point's outline (in u); a border between points counts only near its gap
+        let inside = -1, flank = -1, line = 0;
         for (let p = 0; p < np; p++) {
           const [cu, end] = tile.points[p];
           const open = single ? 0.25 : ti === 6 ? 0.45 : end - 0.24, L = p ? tile.split[p - 1] : open, M = p < np - 1 ? tile.split[p] : open;
           // each side runs from its border toward the point's own tip, first slowly, then fast
           const tl = clamp((v - L) / (end - L)), tr = clamp((v - M) / (end - M)), tip = cu + bend[p];
           const left = mix(edge[p], tip, Math.pow(tl, 1.25)), right = mix(edge[p + 1], tip, Math.pow(tr, 1.25));
-          if (v < end) inside = Math.max(inside, Math.min(u - left, right - u));
+          if (v >= end) continue;
+          const near = Math.min(u - left, right - u);
+          if (near <= inside) continue;
+          const shut = (q) => 0.5 * (1 - smooth(-0.26, 0, v - q));
+          inside = near;
+          flank = Math.min(u - left + (p ? shut(L) : 0), right - u + (p < np - 1 ? shut(M) : 0));
         }
-        // the lines: along the borders between points above the split, and the outline itself
+        // the grooves: from nothing at the root, wider and darker down to the gap they open into
         for (let p = 1; p < np; p++) {
-          const s = tile.split[p - 1], d = Math.abs(u - edge[p] - 0.010 * Math.sin(v * 8 + p * 2)) * W;
-          line = Math.max(line, (1 - smooth(0.5, 1.9, d)) * smooth(0.02, 0.35, v) * (1 - smooth(s, s + 0.05, v)) * mix(0.5, 1, smooth(0.2, s, v)));
+          const s = tile.split[p - 1], d = Math.abs(u - edge[p] - 0.012 * Math.sin(v * 7 + p * 2)) * W, g = smooth(0.05 + 0.08 * p, s, v);
+          line = Math.max(line, (1 - smooth(0.4 + 0.9 * g, 1.6 + 3.0 * g, d)) * mix(0.12, 1, g) * (1 - smooth(s + 0.01, s + 0.07, v)));
         }
-        line = Math.max(line, (1 - smooth(0.8, 3.4, inside * W)) * mix(0.75, 0.6, v));
+        // the flanks turn away: a thin line at the very edge, a soft shade before it
+        line = Math.max(line, (1 - smooth(0.6, 3.6, flank * W)) * mix(0.85, 0.55, v), (1 - smooth(0, 20, flank * W)) * 0.36 * (1 - 0.6 * smooth(0.6, 0.9, v)));
         // strands
         let k = 0;
         for (const c of cuts) {
-          const cu = c.u + c.lean * v + 0.008 * Math.sin(v * 6 + c.ph);
+          const cu = c.u + c.lean * v + 0.010 * Math.sin(v * 5 + c.ph);
           if (u > cu) k++;
-          const d = Math.abs(u - cu) * W;
-          const stroke = smooth(c.a, c.a + 0.2, v) * (1 - smooth(c.b - 0.25, c.b, v));
-          line = Math.max(line, (1 - smooth(0.2, 0.8 + 0.6 * c.w, d)) * c.k * 0.6 * stroke);
+          const swell = smooth(c.a, c.a + 0.3, v) * (1 - smooth(c.b - 0.3, c.b, v));
+          line = Math.max(line, (1 - smooth(0.2, 0.5 + 1.5 * c.w * swell, Math.abs(u - cu) * W)) * c.k * swell);
         }
-        const q = (y * SW + ti * W + x) * 4, wave = 0.5 + 0.5 * Math.sin(v * 5 + k * 2.1), drift = u + 0.012 * Math.sin(v * 5 + k);
-        const fine = across(fibre[0].t, drift * fibre[0].n) * 0.5 + across(fibre[1].t, drift * fibre[1].n + v * 2) * 0.5 - 0.5;
-        let r = 0.14 + 0.58 * mix(tone[k], wave, 0.25) + 0.26 * fine;
+        const q = (y * SW + ti * W + x) * 4, wave = 0.5 + 0.5 * Math.sin(v * 4 + k * 2.1), fine = across((u + 0.012 * Math.sin(v * 5 + k)) * n) - 0.5;
+        let r = 0.45 + 0.42 * (mix(tone[k], wave, 0.2) - 0.5) + 0.09 * fine;
         for (const h of hairs) {
-          const on = (1 - smooth(0.35, 1.15, Math.abs(u - h.u - h.lean * v - h.bow * Math.sin(v * 5)) * W)) * h.k * smooth(h.a, h.a + 0.15, v) * (1 - smooth(h.b - 0.2, h.b, v));
-          if (h.light) { r = mix(r, 1, on); line *= 1 - on; } else line = Math.max(line, on * 0.7);
+          const on = (1 - smooth(0.35, 1.2, Math.abs(u - h.u - h.lean * v - h.bow * Math.sin(v * 5)) * W)) * h.k * smooth(h.a, h.a + 0.2, v) * (1 - smooth(h.b - 0.25, h.b, v));
+          if (h.light) { r = mix(r, 1, on); line *= 1 - on; } else line = Math.max(line, on * 0.6);
         }
         px[q] = Math.round(255 * clamp(r));
         px[q + 1] = Math.round(255 * clamp(line));
-        px[q + 2] = Math.round(255 * clamp(gloss[k] * 0.62 + 0.76 * (across(fibre[1].g, drift * fibre[1].n) - 0.5) + 0.19));
+        px[q + 2] = Math.round(255 * clamp((gloss[k] + 0.30 * fine) * smooth(0, 0.16, flank)));
         px[q + 3] = Math.round(255 * smooth(-0.7, 1.0, inside * W));
       }
     }
@@ -311,7 +316,7 @@ class Style {
    * wind at the tip), hold (weights as if at this point's side), lean: share of the head's own normal
    */
   lock(pts, o = {}) {
-    const { w = 12, tile = 0, cols = 4, arc = 0.32, fan = 0.85, taper = [0.55, 1], tip = [0.60, 0.62, 0.42, 0.50, 0.66, 0.64, 0.5, 0.4][tile], root = 0.45, wave = null, tone = 0.5, depth = 1,
+    const { w = 12, tile = 0, cols = 4, arc = 0.42, fan = 0.95, taper = [0.55, 1], tip = [0.60, 0.62, 0.42, 0.50, 0.66, 0.64, 0.5, 0.4][tile], root = 0.45, wave = null, tone = 0.5, depth = 1,
       gap = 3, cloth = 6, free = 0, lean = 0.36, twist = 0, hub = null, across = [0.012, 0.988], batch = this.locks, v = [0, 1], cut = null, swell = 0 } = o;
     const rough = curve(pts, 12), out = (q) => (hub ? norm(sub(q, hub)) : this.hull(q));
     const rows = o.rows || clamp(Math.round(rough.length / (o.step || 0.019)), 7, 30);

@@ -153,17 +153,18 @@ vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, f
 	float shade = clamp(smoothstep(mix(0.70, 0.84, silver), mix(-0.10, 0.12, silver), facing_key) + (0.55 - lock.r) * 0.75 + (0.45 - min(sheet.r, 0.85)) * 0.45 + 0.30 * smoothstep(0.55, 1.0, run), 0.0, 1.0);
 	float under = outer ? 0.62 * (1.0 - lock.g) : max(0.8, 1.0 - lock.g);
 	vec3 ink = mix(mix(lit, mid, shade), deep, under);
-	ink *= 1.0 + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.42, 0.62, dark), 0.28, silver);
+	// every lock has a value of its own, the strands in it stay close together
+	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.45, 0.60, dark), 0.16, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.40, 0.55, dark), 0.30, silver);
 	// one light hair among them, most of all in black hair
-	ink *= 1.0 + smoothstep(0.86, 1.0, sheet.r) * mix(mix(0.30, 0.95, dark), 0.10, silver) * (0.35 + 0.65 * lock.g);
+	ink *= 1.0 + smoothstep(0.86, 1.0, sheet.r) * mix(mix(0.22, 0.50, dark), 0.08, silver) * (0.35 + 0.65 * lock.g);
 	ink *= mix(vec3(1.0), line, sheet.g * 0.85);
 	ink *= mix(vec3(1.0), mix(vec3(0.74, 0.62, 0.70), vec3(0.76, 0.64, 0.86), silver), 0.8 * smoothstep(0.66, 0.96, 1.0 - facing_eye));
-	// the gloss: short strokes along the strands, each ending at its own height, in a ring round the crown
+	// the gloss: one band round the crown, broken between the locks and ragged along the strands; some locks miss it
 	float turn = atan(p.x, p.z + 0.035);
-	float at = 0.064 + 0.005 * sin(turn * 5.0 + lock.b * 6.0) + 0.011 * (sheet.b - 0.5) + 0.010 * (lock.b - 0.5);
-	float half_w = mix(0.003 + 0.009 * sheet.b, 0.007 + 0.012 * sheet.b, silver);
+	float at = 0.062 + 0.004 * sin(turn * 3.0) + 0.010 * (sheet.b - 0.7) + 0.012 * (lock.b - 0.5);
+	float half_w = mix(0.002, 0.004, silver) + 0.010 * sheet.b;
 	float aa = max(fwidth(p.y), 0.0006);
-	gloss_out = (1.0 - smoothstep(half_w * 0.4 - aa, half_w + aa, abs(p.y - at))) * smoothstep(mix(0.30, 0.12, silver), mix(0.75, 0.50, silver), sheet.b)
+	gloss_out = (1.0 - smoothstep(half_w * 0.55 - aa, half_w + aa, abs(p.y - at))) * smoothstep(0.30, 0.62, sheet.b) * smoothstep(0.10, 0.30, fract(lock.b * 7.3))
 		* (1.0 - 0.9 * sheet.g) * lock.g * (outer ? 1.0 : 0.0) * smoothstep(0.1, 0.5, facing_eye) * smoothstep(-0.35, 0.4, facing_key);
 	return mix(ink, vec3(1.92, 1.68, 1.72), gloss_out * silver * mix(0.35, 0.85, lock.b));
 }
