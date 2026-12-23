@@ -76,7 +76,7 @@ uniform vec3 iris_clear : source_color = vec3(0.31, 0.39, 0.78);
 uniform vec3 iris_pool : source_color = vec3(0.81, 0.89, 1.0);
 uniform vec3 lash_col : source_color = vec3(0.2, 0.13, 0.17);
 uniform vec3 brow_col : source_color = vec3(0.49, 0.42, 0.53);
-uniform vec3 skin_col : source_color = vec3(0.97, 0.835, 0.776);
+uniform vec3 skin_col : source_color = vec3(0.985, 0.825, 0.765);
 uniform sampler2D face_lines : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
 MV_LOCAL vec4 face_mood = vec4(0.0);   // x joy or shyness: the strokes on the cheeks
 #include "res://render/face_shape.gdshaderinc"

@@ -59,7 +59,7 @@ vec3 face_ink_shape(vec3 p, vec2 uv, vec2 ink, vec4 f_lash, vec4 f_brow) {
 // Lashes: near black at the lid, warmer where the light comes through their points; brows in the hair's shade.
 vec3 face_ink(vec2 ink, vec3 lash, vec3 brow) {
 	if (ink.y > 1.5) return brow;
-	return mix(lash, lash * 1.9 + vec3(0.022, 0.006, 0.010), smoothstep(0.35, 1.0, ink.x));
+	return mix(lash, lash * 1.6 + vec3(0.012, 0.005, 0.007), smoothstep(0.45, 1.0, ink.x));
 }
 
 // soft edge of a shape at distance d (< 0 inside), never thinner than a pixel
@@ -138,7 +138,7 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	vec2 q = (p - vec2(0.0445, 1.3685)) / vec2(0.0225, 0.0125);
 	float blush = exp(-1.35 * dot(q, q));
 	float warm = f_skin.x * (1.0 + 0.9 * mood.x);
-	c *= mix(vec3(1.0), vec3(1.0, 0.765, 0.735), clamp(blush * 0.52 * warm, 0.0, 1.0));
+	c *= mix(vec3(1.0), vec3(1.03, 0.60, 0.60), clamp(blush * 0.62 * warm, 0.0, 1.0));
 	float hatch = (p.x - 0.0445 + 0.45 * (p.y - 1.3685)) / 0.0052;
 	float stroke = 1.0 - smoothstep(0.10, 0.19, abs(fract(hatch + 0.5) - 0.5));
 	stroke *= (1.0 - smoothstep(0.55, 0.95, length((p - vec2(0.0445, 1.3690)) / vec2(0.0140, 0.0062)))) * (1.0 - smoothstep(0.35, 0.9, fwidth(hatch)));

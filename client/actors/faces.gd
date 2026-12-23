@@ -96,7 +96,7 @@ static func paint(m: ShaderMaterial, part: int, r: Dictionary) -> void:
 
 
 static func _lines() -> Texture2D:   # TEMP until the import has run
-	if ResourceLoader.exists(LINES):
+	if FileAccess.file_exists("res://.godot/imported/face_lines.png-%s.ctex" % LINES.md5_text()):
 		return load(LINES)
 	var img := Image.load_from_file(ProjectSettings.globalize_path(LINES))
 	img.generate_mipmaps()
