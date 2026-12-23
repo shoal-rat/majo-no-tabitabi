@@ -146,11 +146,14 @@ void vertex() {
 	}
 	if (wisps) {
 		// a single hair is a thread: the mesh holds its middle, its run (NORMAL) and its half width (COLOR.g, mm). It turns
-		// to the eye and is never thinner than a pixel and a half: what it gains in width it pays in strength (v_strand.x)
+		// to the eye and is never thinner than a pixel and a half: what it gains in width it pays in strength (v_strand.x).
+		// Below a third of that it would break up into dots, and one that runs at the eye is a dot: both go out.
 		vec3 eye = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		vec3 aside = normalize(cross((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, eye));
-		float own = COLOR.g * 0.001, drawn = max(own, -1.5 * eye.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
+		vec3 aside = cross(normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), normalize(eye));
+		float own = COLOR.g * 0.001, drawn = max(own, -1.5 * eye.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y)), turn = length(aside);
+		aside /= max(turn, 1e-4);
 		v_strand.x = own / drawn;
+		v_strand.x *= smoothstep(0.12, 0.40, v_strand.x) * smoothstep(0.10, 0.45, turn);
 		VERTEX += transpose(mat3(MODEL_MATRIX)) * (INV_VIEW_MATRIX * vec4(aside * (fract(UV.x * 8.0) < 0.5 ? -drawn : drawn), 0.0)).xyz;
 		vec3 o = normalize(v_obj);   // the light falls on it as on the head it stands off
 		NORMAL = head_rigid ? head_x.xyz * o.x + head_y.xyz * o.y + head_z.xyz * o.z : o;
@@ -172,8 +175,11 @@ void fragment() {
 	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], carried)) discard;
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(texture(albedo_tex, UV));
 	if (use_vertex_color && !combed) c *= COLOR;
-	if (wisps && cel_q.w <= 0.0) c.rgb *= 0.27 + 0.5 * cel_lum(c.rgb);   // back from the pale dye to a little above the locks
-	if (combed && cel_q.w <= 0.0) c.rgb = mix(vec3(cel_lum(c.rgb)), c.rgb, 0.70);   // the grade gives the colour back: dyed hair comes out as painted
+	if (wisps && cel_q.w <= 0.0) c.rgb *= 0.24 + 0.42 * cel_lum(c.rgb);   // back from the pale dye to the tone of the locks
+	if (combed && cel_q.w <= 0.0) {
+		c.rgb = mix(vec3(cel_lum(c.rgb)), c.rgb, 0.70);   // the grade gives the colour back: dyed hair comes out as painted
+		c.rgb += vec3(0.022, 0.018, 0.027) * (1.0 - smoothstep(0.0, 0.05, cel_lum(c.rgb)));   // painted black still shows its locks
+	}
 	bool garment = cel_g.z > 0.5;
 	v_grain = 0.0;
 	if (cel_g.x > 0.0) {
