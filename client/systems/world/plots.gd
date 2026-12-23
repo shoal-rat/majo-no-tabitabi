@@ -80,14 +80,17 @@ func take() -> Plot:
 	_mutex.unlock()
 	if plot:
 		var id := "%d:%s" % [plot.kind, plot.key]
-		WorkerThreadPool.wait_for_task_completion(_tasks[id])
+		if int(_tasks[id]) >= 0:
+			WorkerThreadPool.wait_for_task_completion(_tasks[id])
 		_tasks.erase(id)
 	return plot
 
 
 func join() -> void:
 	for id: String in _tasks:
-		WorkerThreadPool.wait_for_task_completion(_tasks[id])
+		if int(_tasks[id]) >= 0:
+			WorkerThreadPool.wait_for_task_completion(_tasks[id])
+			_tasks[id] = -1          # waited for: a task's number is good for one wait
 
 
 func _row(key: String, wet: bool) -> Dictionary:
