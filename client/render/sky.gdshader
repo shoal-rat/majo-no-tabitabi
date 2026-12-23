@@ -149,7 +149,7 @@ void sky() {
 		if (cloud > 0.0) col = mix(col, cloud_colour(cl.rgb, air), cloud);
 		cloud = 1.0 - (1.0 - cloud) * (1.0 - bank.a);
 		vec4 arc = rainbow(d);
-		col = col * (1.0 - arc.a) + arc.rgb;
+		col = col * (1.0 - arc.a * BOW_DIM) + arc.rgb;
 		if (mk > 0.0) col += MOON_GLOW * (exp(-max(aM - MOON_R, 0.0) / 0.022) * 0.22 + exp(-max(aM - MOON_R, 0.0) / 0.09) * 0.06) * mk * (1.0 - 0.7 * cloud) * smoothstep(-0.03, 0.05, el);
 		if (by_sun) {
 			float glare = exp(-max(aS - RS, 0.0) * 70.0) * 0.7 * (1.0 - cloud) + exp(-aS * 14.0) * 0.1 * (1.0 - 0.6 * cloud);
