@@ -95,7 +95,7 @@ func _paint() -> void:
 	var s := _c.size
 	var k := s.y / 720.0
 	var size := Vector2(430.0, 62.0) * k
-	var at := Vector2((s.x - size.x) * 0.5 + 9.0 * k * _shake * sin(_shake * 26.0), s.y * 0.665)
+	var at := Vector2((s.x - size.x) * 0.5 + 9.0 * k * _shake * sin(_shake * 26.0), s.y * 0.635)
 	_c.modulate.a = _alpha
 	_c.draw_style_box(_box, Rect2(at, size))
 	_c.draw_line(at + Vector2(10, 7) * k, at + Vector2(size.x - 10 * k, 7 * k), Color(INK, 0.18), 1.2 * k, true)
