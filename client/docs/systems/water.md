@@ -54,8 +54,8 @@ shallow is turquoise from every angle. Things standing in the water count throug
 
 One baked wind sea (`sea_tiles.png` layer 0) is laid at crossing angles in sizes that never line up: 59 and 43 m, close
 by also 14.3 and 4.7 m, from 45 m on 251 and 173 m. The two middle ones stop where a pixel is longer than their waves.
-A slow noise bends the crests, breezes cross the water in patches 600 m wide, and shallows, bays, rivers and lakes lie
-flatter. Five trains of swell (`w_swell_h`, on the CPU `swell_at`) lift the mesh within 380 m, are shaded farther out and
+A slow noise bends the crests, breezes cross the water in patches 600 m wide, and shallows, bays and rivers lie
+flatter. A lake is a mirror between two breezes and ripples a little where one crosses it. Five trains of swell (`w_swell_h`, on the CPU `swell_at`) lift the mesh within 380 m, are shaded farther out and
 carry floats and drops. Close by, the tilt toward the eye settles into a few tones with soft edges, like brush strokes.
 From wind 1.2 up, gusts far from the coast break the highest crests into white lips.
 
@@ -153,6 +153,7 @@ With the bristles within 1.65 m of the water (`_brush`), by her speed against th
 - Foam holds no reflection of her.
 
 Swimming, wading, landings, spells and creatures ring the water: 12 ripples and 24 wake rings (`ripple`, `wake`, `spray`).
+Their white line fades out between 26 and 66 m from the eye; farther off a ring only bends the light.
 
 ## Pools, rice beds, fountains
 

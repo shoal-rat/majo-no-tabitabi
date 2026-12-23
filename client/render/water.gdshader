@@ -366,8 +366,8 @@ void fragment() {
 	// ---- the waves' slope
 	vec4 mac = textureLod(look_noise, p / 610.0 + vec2(t * 0.0011, t * 0.0007), 0.0);
 	float gust = smoothstep(0.28, 0.72, mac.r * 0.62 + mac.g * 0.38);     // breezes crossing the water
-	float run = mix(1.0, 0.15, cm) * mix(1.0, 0.22, river) * mix(0.4, 1.0, shoal) * mix(1.0, 0.62, bay)
-		* (0.72 + 0.34 * mv_wind.z) * (0.35 + gust);
+	float run = mix(1.0, 0.07, cm) * mix(1.0, 0.22, river) * mix(0.4, 1.0, shoal) * mix(1.0, 0.62, bay)
+		* (0.72 + 0.34 * mv_wind.z) * (mix(0.35, 0.12, cm) + gust);      // between two breezes a lake is a mirror
 	float near_k = 1.0 - smoothstep(30.0, 110.0, dist), far_k = smoothstep(45.0, 220.0, dist);
 	vec2 bent = p + (mac.rg - 0.5) * 46.0;      // no crest runs dead straight
 	vec3 wa = vec3(0.0), wb = vec3(0.0);
@@ -494,7 +494,7 @@ void fragment() {
 		float lip = smoothstep(-1.15, -0.55, lie) * (1.0 - smoothstep(-0.35, 1.3, lie));
 		cap = lip * smoothstep(0.13, 0.30, wa.z + 0.30 * wb.z) * smoothstep(1.06 - 0.45 * blow, 1.24 - 0.30 * blow, gust * 0.8 + mac.a * 0.5);
 	}
-	cover = max(cover, rings * 0.5);
+	cover = max(cover, rings * 0.5 * (1.0 - smoothstep(26.0, 66.0, dist)));      // from the air a ring is only a bend in the light
 	float foam = 0.0, airy = 0.0, lump = 0.6, chill = 0.0;       // lump: how high the foam is heaped here
 	if (cover > 0.02) {
 		vec2 sway = 0.22 * sin(vec2(t * 0.51 + p.y * 0.21, t * 0.43 + p.x * 0.19)) + g * 0.8;
