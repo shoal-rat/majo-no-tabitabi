@@ -31,47 +31,39 @@ struct MvRock {
 	float joint;    // 0..1 open joints
 	float face;     // one number per block, 0..1
 	float rim;      // 1 at the edge of a face, 0 on its middle
-	float part;     // one number per buttress, and how far the wall is read by them (0 near by .. 1)
-	float far;
+	float part;     // one number per buttress, 0..1
 };
 
-// Blocks of 15 x 44 m. Within ~150 m the chips broken off them (5 x 15 m) lie over them, within ~70 m a finer break
-// (2 x 3 m); from afar the wall's own buttresses (54 x 110 m) take over and the blocks sink into them. big = the size of
-// the blocks here (1 = 15 m). q: the place in this tier's own break, whole: in the wall's, which the buttresses keep
-// through all its tiers, or a far wall would read as masonry.
-MvRock mv_rock(vec2 q, vec2 whole, float aa, float big) {
+// One relief for the whole wall, from a kilometre off to an arm's length: its buttresses (62 x 150 m) turn it to the light
+// and away from it, blocks of 20 x 30 m break them, within ~150 m lie the chips broken off the blocks, within ~70 m a finer
+// break (2 x 3 m). Nothing starts anew at a bed: planes that end at every bed read as courses of masonry.
+// big = the size of the blocks here (1 = 20 m).
+MvRock mv_rock(vec2 q, float aa, float big) {
 	float s = aa / big;
-	vec2 size = vec2(15.0, 44.0) * big;
-	vec4 a = rock_cut(0.0, q, aa, size, 0.2, 0.0);
-	float ka = 1.0 - 0.7 * smoothstep(0.12, 0.7, s);
+	vec2 size = vec2(20.0, 30.0) * big;
+	vec4 b = rock_cut(0.0, q, aa, vec2(62.0, 150.0) * big, -0.12, 0.71), a = rock_cut(0.0, q, aa, size, 0.2, 0.0);
+	float ka = 0.75 - 0.5 * smoothstep(0.25, 1.0, s);
 	MvRock r;
-	r.tilt = (a.rg - FACET_REST.xy) * FACET_TILT * ka;
-	r.tone = 2.0 * (a.b - FACET_REST.z) * ka;
-	r.joint = rock_joint(a.a, size.x, 0.07, aa) * 0.75;
+	r.tilt = ((a.rg - FACET_REST.xy) * ka + b.rg - FACET_REST.xy) * FACET_TILT;
+	r.tone = 2.0 * (a.b - FACET_REST.z) * ka + 1.2 * (b.b - FACET_REST.z);
+	r.joint = rock_joint(a.a, size.x, 0.09, aa) * 0.7;
 	r.face = a.r;
 	r.rim = 1.0 - smoothstep(0.0, 0.8, a.a);
-	r.part = 0.0;
-	r.far = 0.0;
-	float kc = 1.0 - smoothstep(0.04, 0.1, s);
+	r.part = b.r;
+	float kc = 1.0 - smoothstep(0.03, 0.08, s);
 	if (kc > 0.0) {
 		vec4 c = rock_cut(1.0, q, aa, size, 0.2, 0.0);
 		r.tilt += (c.rg - CHIP_REST.xy) * FACET_TILT * kc;
-		r.tone += 2.0 * (c.b - CHIP_REST.z) * kc;
+		r.tone += 1.5 * (c.b - CHIP_REST.z) * kc;
 		r.joint = max(r.joint, rock_joint(c.a, size.x, 0.05, aa) * 0.5 * kc * smoothstep(0.5, 0.62, c.b));
 	}
-	float kf = 1.0 - smoothstep(0.05, 0.11, aa), kb = smoothstep(0.08, 0.35, s);
+	float kf = 1.0 - smoothstep(0.05, 0.11, aa);
 	if (kf > 0.0) {
 		vec4 f = rock_cut(0.0, q, aa, vec2(2.2, 3.1), 0.25, 0.71);
 		r.tilt += (f.rg - FACET_REST.xy) * FACET_TILT * 0.42 * kf;
-		r.tone += 2.0 * (f.b - FACET_REST.z) * 0.4 * kf;
-		r.joint = max(r.joint, rock_joint(f.a, 2.2, 0.018, aa) * 0.4 * kf * smoothstep(0.6, 0.7, f.b));
+		r.tone += 1.7 * (f.b - FACET_REST.z) * kf;
+		r.joint = max(r.joint, rock_joint(f.a, 2.2, 0.02, aa) * 0.6 * kf);
 		r.rim = mix(r.rim, 1.0 - smoothstep(0.0, 0.7, f.a), 0.5 * kf);
-	} else if (kb > 0.0) {
-		vec4 b = rock_cut(0.0, whole, aa, vec2(54.0, 110.0) * big, -0.12, 0.71);
-		r.tilt += (b.rg - FACET_REST.xy) * FACET_TILT * kb;
-		r.tone += 2.0 * (b.b - FACET_REST.z) * 0.7 * kb;
-		r.part = b.r;
-		r.far = kb;
 	}
 	return r;
 }

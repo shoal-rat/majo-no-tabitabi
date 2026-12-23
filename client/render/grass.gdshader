@@ -224,7 +224,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 		tn = normalize(vec3(-hx, 2.0, -hz));
 		slope = 1.0 - tn.y;
 	}
-	float bank = 1.0 - smoothstep(8.0, 11.5 + n2 * 3.0, river);
+	float bank = mv_gravel(gh + 0.35 * (keep_h - 0.5), river, n2, n3, n4);
 	float damp = (1.0 - smoothstep(10.0, 24.0, river)) * (1.0 - bank);
 	float sand_l = mv_sand(n2, n3, n4);
 	amt *= (1.0 - smoothstep(0.35, 1.0, bank)) * smoothstep(0.25, 0.5, gh)

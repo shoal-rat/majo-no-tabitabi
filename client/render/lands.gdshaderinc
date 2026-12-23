@@ -38,6 +38,12 @@ vec3 mv_meadow(vec4 a, vec4 b, float swell, vec4 lie, float g1, float n3, float 
 float mv_bald(float level, float g2, float n3, float n4) {
 	return smoothstep(level - 0.03, level + 0.05, 0.18 * g2 + 0.37 * n4 + 0.45 * n3);
 }
+// A river's gravel: its bed and a strip 1-6 m wide above the water, in tongues between the turf's. 0..1 at height h over the
+// water, river m from its line.
+float mv_gravel(float h, float river, float g2, float n3, float n4) {
+	float top = 0.35 + 0.9 * g2 + 1.5 * (n4 - 0.42) + 0.9 * (n3 - 0.5);
+	return max(1.0 - smoothstep(8.0, 11.5 + g2 * 3.0, river), (1.0 - smoothstep(20.0, 34.0, river)) * (1.0 - smoothstep(top - 0.1, top + 0.2, h)));
+}
 // How high the sea's sand reaches (m), in tongues between the turf's.
 float mv_sand(float g2, float n3, float n4) {
 	return clamp(0.5 + 3.0 * g2 + 1.9 * (n3 - 0.5) + 1.2 * (n4 - 0.42), 0.8, 3.6);
@@ -52,7 +58,7 @@ vec3 mv_meadow_far(vec3 c, vec3 tip, float swell, vec4 lie, float n4) {
 // Petals seen over green, k of them: a plain blend of two opposite hues would turn brown between them.
 vec3 mv_petals(vec3 c, vec3 petal, float k) {
 	vec3 m = mix(c, petal, k);
-	return max(mix(vec3(mv_lum(m)), m, 1.0 + 1.6 * k * (1.0 - k)), vec3(0.0));
+	return max(mix(vec3(mv_lum(m)), m, 1.0 + 0.6 * k * (1.0 - k)), vec3(0.0));
 }
 // The tussocks of a sward, 0.5-2 m across, deep ones among light ones: the dabs one sees from the path and the broom.
 vec3 mv_tussock(float k) {
