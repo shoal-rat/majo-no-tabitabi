@@ -8,8 +8,10 @@ const LINK := 0.72
 const DRAIN := 0.05            # per second and m/s over the grip
 const MEND := 0.07
 const DRIFT := 14.0            # s a lost lantern is seen floating away
+const LEAP := 8.0              # m in one frame: she was set down elsewhere (a respawn, a ferry), nothing blew
 
 var _p := PackedVector3Array()     # where each hangs (0 = the end of her broom)
+var _from := Vector3.INF           # her end of the string a frame ago
 var _v := PackedVector3Array()
 var _nodes: Array = []
 var _lost: Array = []              # {node, t}
@@ -60,6 +62,11 @@ func tick(dt: float, near: bool) -> int:
 	var W = G.sys("world")
 	var wet: bool = el != null and el.is_raining_at(P.pos.x, P.pos.z)
 	var prev := _anchor()
+	if _from != Vector3.INF and _from.distance_to(prev) > LEAP:
+		for i in _p.size():
+			_p[i] += prev - _from
+			_v[i] = Vector3.ZERO
+	_from = prev
 	var grip := num("grip", 8.0) * slack()
 	var worst := 1.0
 	for i in _nodes.size():

@@ -41,7 +41,7 @@
 						"lose": 70,
 						"wind": "torn",
 						"got": "byways.loose_pages.got.bake",
-						"else_do": [{ "var": { "torn": "+1" } }],
+						"else_do": [{ "var": { "torn": "+1", "worn": 1 } }],
 						"else": { "k": "visit", "as": "tired", "at": { "p": [2064, 153.4] }, "press": "pick", "got": "byways.loose_pages.got.bake" }
 					}
 				],
@@ -178,8 +178,9 @@
 				],
 				"next": [{ "to": "dusk" }]
 			},
-			"dusk": { "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_dusk" }], "next": [{ "to": "guide" }] },
+			"dusk": { "when": { "hour": [19.6, 5] }, "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_dusk" }], "next": [{ "to": "guide" }] },
 			"guide": {
+				"when": { "hour": [19.6, 5] },
 				"music": "tide",
 				"all": [
 					{
@@ -203,7 +204,7 @@
 			},
 			"last": { "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_lit" }], "next": [{ "if": "lit>=5", "to": "end:bright" }, { "to": "end:few" }] }
 		},
-		"ends": { "bright": { "reward": { "dust": 60, "items": { "sun_tea": 1 } }, "unlock": ["more_sheep"] }, "few": { "reward": { "dust": 35 }, "unlock": ["more_sheep"] } }
+		"ends": { "bright": { "reward": { "dust": 60, "items": { "sun_tea": 1 } }, "unlock": ["more_sheep"] }, "few": { "reward": { "dust": 40, "items": { "dango": 1 } }, "unlock": ["more_sheep"] } }
 	},
 	{
 		"id": "mill_song",

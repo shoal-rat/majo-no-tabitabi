@@ -60,12 +60,10 @@ func on_event(name: String, _e: Dictionary) -> void:
 		store("alarm", snappedf(_alarm, 1.0))
 
 
-func exit(_how: String) -> void:
-	var C = G.sys("combat")
-	for e in _own:
-		if C and not e.dead and not e.aggro:
-			C.despawn(e)
-	_own.clear()
+## Those who are still after her when she is through run a little farther; nobody stays behind for good.
+func exit(how: String) -> void:
+	B.let_go(_own, how == "done" or how == "failed")
+	_own = []
 	_eyes = []
 
 

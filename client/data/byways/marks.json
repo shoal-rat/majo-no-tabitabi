@@ -7,7 +7,7 @@
 	},
 	"loose_ovens": {
 		"at": { "p": [2066, 158] },
-		"when": { "offer": { "id": "loose_pages", "s": ["open", "active", "aside", "later"] } },
+		"when": { "offer": { "id": "loose_pages", "s": ["open", "active", "aside", "later", "done"] } },
 		"pieces": [
 			{ "k": "prop", "fn": "field_oven", "at": { "p": [2050, 168] }, "face": 0.8, "col": [0.6, 0.85] },
 			{ "k": "prop", "fn": "field_oven", "at": { "p": [2064, 152] }, "face": 0.1, "col": [0.6, 0.85] },

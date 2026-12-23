@@ -243,7 +243,13 @@
   },
   {
    "who": "elaina",
-   "text": "（……是我的风撕的。）"
+   "text": "（……是我的风撕的。）",
+   "if": "!bw:worn>=1"
+  },
+  {
+   "who": "elaina",
+   "text": "（……我追得太紧，它在炉子边上蹭掉的。）",
+   "if": "bw:worn>=1"
   },
   {
    "who": "bw_lucie",
@@ -383,7 +389,7 @@
   },
   {
    "who": "bw_lucie",
-   "text": "从明天起，这张桌子上会有面包。从店里走到海边，正好凉到能入口。你路过就拿。"
+   "text": "往后这张桌子上每天都有面包。从店里走到海边，正好凉到能入口。你路过就拿。"
   },
   {
    "who": "elaina",
@@ -476,6 +482,8 @@
  "byways.lantern_load.n.where": "问问昆特，灯该挂在哪儿",
  "byways.lantern_load.n.hang": "把灯笼挂起来",
  "byways.lantern_load.n.dusk": "天黑了，回昆特那儿数船",
+ "byways.lantern_load.wait.dusk": "灯都挂好了。天黑以后，回昆特那儿数船",
+ "byways.lantern_load.wait.guide": "天黑以后，提着灯去接老汉克",
  "byways.lantern_load.n.guide": "提着灯飞在老汉克的船前头，把他领回码头",
  "byways.lantern_load.said.guide": "他看不见前头，看的是自己的影子。影子往哪边倒，灯就在哪边。",
  "byways.lantern_load.hint.guide": "飞低一点，近一点，慢一点。影子淡了，他就停桨等你。",
@@ -486,9 +494,9 @@
  "byways.lantern_load.hint.carry": "灯笼怕快。走慢一点，或者举起护盾，让风从外面过去。",
  "byways.lantern_load.found": "找到一只。它转了半圈，好像在等人来接。",
  "byways.lantern_load.end.bright": "灯一盏一盏挂了起来，海上多了几条晃动的金线。昆特的膝盖那晚没有说话。",
- "byways.lantern_load.end.few": "只剩三盏。昆特说三盏也是光，然后数了三遍。",
- "byways.lantern_load.keep.bright": "码头那边的灯，从此每晚都会亮。",
- "byways.lantern_load.keep.few": "码头那边有三盏灯，从此每晚都会亮。",
+ "byways.lantern_load.end.few": "剩下{lit}盏。昆特说{lit}盏也是光，然后又数了一遍。",
+ "byways.lantern_load.keep.bright": "天一黑，码头那边的灯就会亮。",
+ "byways.lantern_load.keep.few": "天一黑，码头那边会亮起{lit}盏灯。",
  "byways.prompt.hang": "挂上灯笼",
  "byways.dlg.lantern_load_offer": [
   {
@@ -567,11 +575,17 @@
   },
   {
    "who": "bw_quint",
-   "text": "现在点灯，是点给太阳看的。傍晚再来吧。"
+   "text": "现在点灯，是点给太阳看的。傍晚再来吧。",
+   "if": "bwhour:5.5-16.5"
   },
   {
    "who": "bw_quint",
-   "text": "要在这儿坐着等也行。井边凉快。",
+   "text": "今天晚了。船都系好了才送灯，是送给鱼看的。明天傍晚吧。",
+   "if": "!bwhour:5.5-16.5"
+  },
+  {
+   "who": "bw_quint",
+   "text": "你要是没别处去，井沿借你坐。凉快。",
    "choices": [
     {
      "goto": "sit",
@@ -585,7 +599,7 @@
   },
   {
    "who": "narrator",
-   "text": "两个人都没怎么说话。井里的水映着天，天一点一点沉了下去。",
+   "text": "井里的水映着天。昆特隔一会儿往里看一眼，像在看钟。看到第九眼，他站了起来。",
    "do": "result:rest",
    "label": "sit"
   }
@@ -728,7 +742,48 @@
    "text": "你会飞。提一盏灯去，飞低一点，近一点。影子淡了，他就停桨等你。"
   }
  ],
+ "byways.dlg.lantern_load_on_dusk": [
+  {
+   "who": "bw_quint",
+   "text": "都挂上了。天还亮着，它们现在不算灯，算晾着的衣服。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "等天黑。天黑了，船才开始回来。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到天黑"
+    },
+    {
+     "goto": "end",
+     "text": "天黑再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "海先暗下来，然后是坡，最后是昆特的帽子。灯笼一盏接一盏，从衣服变回了灯。",
+   "do": "result:rest",
+   "label": "sit"
+  }
+ ],
  "byways.dlg.lantern_load_on_guide": [
+  {
+   "who": "bw_quint",
+   "text": "天亮着，他自己看得见路，用不着我们。天黑了再去。",
+   "if": "!bw:due>=1",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到天黑"
+    },
+    {
+     "goto": "end",
+     "text": "天黑再来"
+    }
+   ]
+  },
   {
    "who": "bw_quint",
    "text": "听铃。他一着急，铃就摇得慢。"
@@ -739,7 +794,14 @@
   },
   {
    "who": "bw_quint",
-   "text": "他说快了显得不稳重。"
+   "text": "他说快了显得不稳重。",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "海先暗下来，然后是坡，最后是昆特的帽子。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.lantern_load_lit": [
@@ -798,7 +860,7 @@
  "byways.dlg.lantern_load_after_few": [
   {
    "who": "bw_quint",
-   "text": "昨晚有条船靠过来，问我是不是还没点完。"
+   "text": "有条船靠过来，问我是不是还没点完。"
   },
   {
    "who": "bw_quint",
@@ -1093,7 +1155,7 @@
  "byways.dlg.mill_song_after_night": [
   {
    "who": "bw_nora",
-   "text": "昨晚有只猫头鹰跟着唱，唱劈了。"
+   "text": "夜里来了只猫头鹰，跟着唱，唱劈了。"
   },
   {
    "who": "bw_nora",
@@ -1202,9 +1264,9 @@
  "byways.more_sheep.end.keep": "圈里有九只羊和一朵云。布鲁诺说，现在数到八睡着也没关系，剩下两只它们自己会数。",
  "byways.more_sheep.end.free": "那朵云回天上去了。它想羊的时候，会回来下一场小的。",
  "byways.more_sheep.end.wet": "羊都回来了，湿得像九张沙发。布鲁诺在圈里睡了一夜，说从没这么暖和过。",
- "byways.more_sheep.keep.keep": "布鲁诺教了她看雨的办法。从此地图上会画出雨要去的地方。",
- "byways.more_sheep.keep.free": "布鲁诺教了她看雨的办法。从此地图上会画出雨要去的地方。",
- "byways.more_sheep.keep.wet": "布鲁诺教了她看雨的办法。从此地图上会画出雨要去的地方。",
+ "byways.more_sheep.keep.keep": "布鲁诺教了她看雨的办法。雨要往哪儿去，地图上会先画出来。",
+ "byways.more_sheep.keep.free": "布鲁诺教了她看雨的办法。雨要往哪儿去，地图上会先画出来。",
+ "byways.more_sheep.keep.wet": "布鲁诺教了她看雨的办法。雨要往哪儿去，地图上会先画出来。",
  "byways.map.rain": "雨往这边来",
  "byways.ui.herd": "{n} / {of} · 雨还有 {t}",
  "byways.dlg.more_sheep_offer": [
@@ -1239,7 +1301,7 @@
   },
   {
    "who": "elaina",
-   "text": "（正常人是躺下来才数的。）"
+   "text": "……我站着数的。"
   },
   {
    "who": "bw_bruno",
@@ -1485,7 +1547,7 @@
   },
   {
    "who": "narrator",
-   "text": "两个人一起抬头。羊圈上面有一小块雨，下得很认真，比刚才瘦了一圈。"
+   "text": "头顶上有一小块雨，只下在羊圈里，下得很认真，比刚才瘦了一圈。"
   },
   {
    "who": "bw_bruno",
@@ -1507,7 +1569,11 @@
   },
   {
    "who": "bw_bruno",
-   "text": "昨晚试着数了一下。九，十。从后面数，就不困。"
+   "text": "我想了个办法，倒着数。十，九，八……"
+  },
+  {
+   "who": "narrator",
+   "text": "他睡着了。还是八。"
   }
  ],
  "byways.dlg.more_sheep_after_free": [
@@ -1599,10 +1665,10 @@
  "byways.two_bakers.end.bart": "巴特的奶油卷先过了桥。莫娜尝了一个，说全是空气，又拿了一个。",
  "byways.two_bakers.end.both": "两家的面包坐同一辆车过了桥。到了桥中间，谁也分不清是哪家的香味。",
  "byways.two_bakers.end.pudding": "桥塌了，面包全湿了。两家人第一次用同一口锅，做出来的东西叫桥上布丁。",
- "byways.two_bakers.keep.mona": "断桥旁边从此有了一座木头便桥，桥头每天有莫娜的酸面包。",
- "byways.two_bakers.keep.bart": "断桥旁边从此有了一座木头便桥，桥头每天有巴特的奶油卷。",
- "byways.two_bakers.keep.both": "断桥旁边从此有了一座木头便桥，桥头每天有两家合放的面包篮。",
- "byways.two_bakers.keep.pudding": "断桥旁边从此有了一座木头便桥，桥头每天有一份桥上布丁。",
+ "byways.two_bakers.keep.mona": "断桥旁边多了一座木头便桥，桥头每天有莫娜的酸面包。",
+ "byways.two_bakers.keep.bart": "断桥旁边多了一座木头便桥，桥头每天有巴特的奶油卷。",
+ "byways.two_bakers.keep.both": "断桥旁边多了一座木头便桥，桥头每天有两家合放的面包篮。",
+ "byways.two_bakers.keep.pudding": "断桥旁边多了一座木头便桥，桥头每天有一份桥上布丁。",
  "byways.prompt.push": "让车过桥",
  "byways.prompt.taste": "拿一份",
  "byways.ui.span": "{n} 米，还差 {m} 米",
@@ -1952,8 +2018,8 @@
    "text": "一车？那得多香！"
   },
   {
-   "who": "elaina",
-   "text": "你们俩终于一起说了一句话。",
+   "who": "narrator",
+   "text": "两句话在河中间撞了一下，谁也没让谁。",
    "goto": "end"
   },
   {
@@ -2004,7 +2070,7 @@
   },
   {
    "who": "narrator",
-   "text": "谁也没再说话。过了一会儿，莫娜去拿鸡蛋，巴特去生火，用的是同一口锅。"
+   "text": "过了一会儿，莫娜去拿鸡蛋，巴特去生火。锅只有一口。"
   },
   {
    "who": "bw_mona",
@@ -2280,11 +2346,23 @@
  "byways.dlg.fog_post_soon": [
   {
    "who": "bw_pepin",
-   "text": "对不起，我现在不能走。您看，太清楚了。"
+   "text": "对不起，我现在不能走。您看，太清楚了。",
+   "if": "bwhour:5.5-19.5"
   },
   {
    "who": "narrator",
-   "text": "他站在路口，面前有四条路。他把每一条都看了一遍，又看了一遍。"
+   "text": "他站在路口，面前有四条路。他把每一条都看了一遍，又看了一遍。",
+   "if": "bwhour:5.5-19.5"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "对不起，我现在不能走。路是看不见了，可是您看，星星太多了。",
+   "if": "!bwhour:5.5-19.5"
+  },
+  {
+   "who": "narrator",
+   "text": "他仰着头，从东边挑到西边，又从西边挑回来。",
+   "if": "!bwhour:5.5-19.5"
   },
   {
    "who": "bw_pepin",
@@ -2302,9 +2380,16 @@
   },
   {
    "who": "narrator",
-   "text": "天一点一点黑下去，又一点一点白回来。先是山没有了，后来是路。",
+   "text": "天黑了，又白了回来。先是山没有了，后来是路。",
    "do": "result:rest",
-   "label": "sit"
+   "label": "sit",
+   "if": "bwhour:5.5-19.5"
+  },
+  {
+   "who": "narrator",
+   "text": "天快白的时候，先是山没有了，后来是路。",
+   "do": "result:rest",
+   "if": "!bwhour:5.5-19.5"
   }
  ],
  "byways.dlg.fog_post_on_wood": [
@@ -2330,7 +2415,7 @@
   },
   {
    "who": "narrator",
-   "text": "天一点一点黑下去，又一点一点白回来。先是山没有了，后来是路。",
+   "text": "佩平跟一棵树聊了很久。等到树看不清了，他站起来，拍了拍裤子。",
    "do": "result:rest",
    "label": "sit"
   }
@@ -2358,7 +2443,7 @@
   },
   {
    "who": "narrator",
-   "text": "天一点一点黑下去，又一点一点白回来。先是山没有了，后来是路。",
+   "text": "三棵树变成两棵，两棵变成一棵。佩平说，这下好办了。",
    "do": "result:rest",
    "label": "sit"
   }
@@ -2745,7 +2830,7 @@
  "byways.walking_stones.got.night": "四块石头先后抖了一下。底下伸出了脚，很短，沾着泥。",
  "byways.walking_stones.n.follow": "跟着泥脚印走，看它们去哪儿",
  "byways.walking_stones.hint.follow": "脚印是湿的，会反光。往坡下找。",
- "byways.walking_stones.got.follow": "坡脚下有什么在吐泡。泡很小，一个接一个，像有人在梦里数数。",
+ "byways.walking_stones.got.follow": "坡脚下有什么在吐泡。泡很小，破一个，又来一个。",
  "byways.walking_stones.n.think": "理一理：石头为什么要在夜里走路",
  "byways.walking_stones.hint.think": "再看看那三张画。画上都有。",
  "byways.walking_stones.n.tell": "把结论告诉薇拉",
@@ -2852,7 +2937,29 @@
  "byways.dlg.walking_stones_on_draw": [
   {
    "who": "bw_vera",
-   "text": "别画得太好看。局里一看见好看的，就说是想出来的。"
+   "text": "别画得太好看。局里一看见好看的，就说是想出来的。",
+   "goto": "end",
+   "if": "bwhour:5.3-19.3"
+  },
+  {
+   "who": "bw_vera",
+   "text": "天黑了，铅笔分不清哪边是石头，哪边是夜。天亮再画。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到天亮"
+    },
+    {
+     "goto": "end",
+     "text": "天亮再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "薇拉睡着的时候也拿着尺子。天亮的时候，尺子指着东边，一度不差。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.walking_stones_on_night": [
@@ -2862,7 +2969,7 @@
   },
   {
    "who": "bw_vera",
-   "text": "要坐着等天黑也行，我这儿有第二条毯子。",
+   "text": "我这儿有第二条毯子。上一个助手留下的，他等到一半就走了。",
    "choices": [
     {
      "goto": "sit",
@@ -3120,7 +3227,7 @@
  "byways.dlg.walking_stones_after_hearth": [
   {
    "who": "bw_vera",
-   "text": "昨晚在那块石头上煎了个蛋。"
+   "text": "那块石头能煎蛋。我试过了。"
   },
   {
    "who": "elaina",
@@ -3205,9 +3312,9 @@
  "byways.borrowed_rain.end.bed": "六畦花开了。塞西尔的账本上，四月十一日那场雨后面，写着「还清」。",
  "byways.borrowed_rain.end.pool": "花没有开，洼地成了一片莲塘。等了六十年的莲子，等到了一个手重的人。",
  "byways.borrowed_rain.end.thyme": "花嫌水少，没有开。百里香开了一地，它最烦别人给它浇水。",
- "byways.borrowed_rain.keep.bed": "花谷从此有了六畦开着的花。",
- "byways.borrowed_rain.keep.pool": "花谷的洼地从此有了一片莲塘。",
- "byways.borrowed_rain.keep.thyme": "花谷从此有了六畦百里香，蜜蜂很满意。",
+ "byways.borrowed_rain.keep.bed": "花谷里，那六畦花一直开着。",
+ "byways.borrowed_rain.keep.pool": "花谷的洼地成了一片莲塘。青蛙已经搬进来了。",
+ "byways.borrowed_rain.keep.thyme": "花谷里多了六畦百里香，蜜蜂很满意。",
  "byways.ui.water": "{n} / {of} · 云里还有 {w}%",
  "byways.dlg.borrowed_rain_offer": [
   {
@@ -3288,7 +3395,7 @@
   },
   {
    "who": "bw_cecile",
-   "text": "要坐这儿等也行。田埂给你一半。",
+   "text": "田埂分你一半。这个不记账。",
    "if": "!bw:due>=1",
    "choices": [
     {
@@ -3322,7 +3429,7 @@
  "byways.dlg.borrowed_rain_later": [
   {
    "who": "bw_cecile",
-   "text": "罐子我盖着呢。它在里头打雷，声音像有人在隔壁搬椅子。"
+   "text": "罐子我盖着呢。它在里头打雷，有人问起，我就说是我饿了。"
   }
  ],
  "byways.dlg.borrowed_rain_book": [
@@ -3496,7 +3603,7 @@
  "byways.dlg.borrowed_rain_after_pool": [
   {
    "who": "bw_cecile",
-   "text": "昨晚青蛙开会，开到半夜。"
+   "text": "青蛙开会，开到半夜。"
   },
   {
    "who": "elaina",
@@ -3583,7 +3690,7 @@
   },
   {
    "who": "narrator",
-   "text": "「三盏灯，我又数了一遍，还是三盏。这样很好，不会数错。昆特。」",
+   "text": "「{lit}盏灯，我又数了一遍，还是{lit}盏。这样很好，不会数错。昆特。」",
    "if": "bwdone:lantern_load.few"
   },
   {
@@ -3647,7 +3754,7 @@
   },
   {
    "who": "elaina",
-   "text": "（看得出来，和好了。）"
+   "text": "（随信寄来一个篮子。沉的那半边写着「轻拿」，轻的那半边写着「也轻拿」。）"
   }
  ],
  "byways.dlg.mail_vera": [
@@ -3686,7 +3793,7 @@
   },
   {
    "who": "elaina",
-   "text": "（原来真的种了东西。）"
+   "text": "（先浇着，也会长。）"
   }
  ]
 }

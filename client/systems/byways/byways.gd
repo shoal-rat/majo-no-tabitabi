@@ -27,6 +27,7 @@ const MAX_ACTIVE := 3
 const REACH := 220.0           # a run whose places are nearer than this is ticked every frame
 const STORY_CLEAR := 70.0      # no new offer this close to where the main story wants her
 const GIVER_PIN := 55.0        # an offer's pin and paper sign show from here
+const LOSE := 55.0             # a foe left over from a byway gives up when she is this far
 const DAY := 1440.0            # s of the clock in one game day
 const HELD := 16.2752          # the hour the story's own sun stands at until she has flown over its lake (weather.gd)
 const LAKE := Vector3(1725.0, 0.0, -48.0)
@@ -60,6 +61,7 @@ var _cue
 var _cue_t := 0.0
 var _talk_run                  # the run whose words are being spoken (dialogue conditions read its variables)
 var _none: Dictionary = {}
+var _loose: Array = []         # foes of a byway that is through, still after her: let_go()
 var _live: Array = []          # the runs as a list (a new one at every change: a loop over the old one stays whole)
 var _cast: Array = []          # forecast() of the last half minute
 var _cast_t := -1e9
@@ -121,6 +123,8 @@ func start(_loaded = null) -> void:
 		S.dialogue.cond("bwis", func(arg, _c): return Cond.test({str(arg): true}))   # "bwis:rain", "bwis:night"
 		S.dialogue.cond("bwhour", func(arg, _c): return Cond.test({"hour": [float(str(arg).get_slice("-", 0)), float(str(arg).get_slice("-", 1))]}))
 		S.dialogue.hook("bw", _set_var)
+	let_go(_loose)
+	_loose = []
 	marks.reset()
 	people.reset()
 	var st := bstate()
@@ -381,7 +385,7 @@ func close(run, end: String) -> void:
 	sfx("stinger_quest", {"vol": 0.55})
 	toast_text(tt("toast.done", {"title": title(id)}), {"icon": "side", "dur": 3.6})
 	if G.has_text("byways.%s.keep.%s" % [id, end]):
-		get_tree().create_timer(2.2, false).timeout.connect(func(): toast_text(G.t("byways.%s.keep.%s" % [id, end]), {"icon": "journal", "dur": 5.5}))
+		get_tree().create_timer(2.2, false).timeout.connect(func(): toast_text(fill(G.t("byways.%s.keep.%s" % [id, end]), r.get("vars", {})), {"icon": "journal", "dur": 5.5}))
 	G.emit("byway:done", {"id": id, "end": end})
 	save_quiet()
 	if e.has("rest"):
@@ -465,6 +469,7 @@ func talk(who: String) -> void:
 	if not can_talk():
 		return
 	talking = true
+	bstate().seen[who] = 1       # from now on the map knows where to find this one
 	await _talk(who)
 	talking = false
 	dirty()
@@ -720,6 +725,7 @@ func _process(dt: float) -> void:
 		_offer_t = 1.0
 		_run_day()
 		_survey_offers()
+		_shake_off(P)
 	_pin_t -= dt
 	if _pin_t <= 0.0:
 		_pin_t = 0.5
@@ -841,8 +847,8 @@ func journal() -> Array:
 		out.append({"id": "byway:" + id, "byway": id, "title": title(id), "desc": G.t("byways.%s.desc" % id), "state": "done" if s == "done" else "active",
 			"main": false, "aside": s == "aside", "giver": name_of(str(quests[id].giver)), "place": G.t("byways.%s.place" % id),
 			"said": G.t(said if G.has_text(said) else "byways.%s.said" % id), "objectives": rows,
-			"end": G.t("byways.%s.end.%s" % [id, r.end]) if str(r.get("end", "")) != "" else "",
-			"keep": G.t("byways.%s.keep.%s" % [id, r.end]) if G.has_text("byways.%s.keep.%s" % [id, r.get("end", "")]) else ""})
+			"end": fill(G.t("byways.%s.end.%s" % [id, r.end]), r.get("vars", {})) if str(r.get("end", "")) != "" else "",
+			"keep": fill(G.t("byways.%s.keep.%s" % [id, r.end]), r.get("vars", {})) if G.has_text("byways.%s.keep.%s" % [id, r.get("end", "")]) else ""})
 	out.sort_custom(func(a, b): return int(a.state == "done") < int(b.state == "done"))
 	return out
 
@@ -975,3 +981,26 @@ func spawn(o: Dictionary, at: Vector3) -> Array:
 		if e:
 			out.append(e)
 	return out
+
+
+## A byway is through with its foes. They go; those who are still after her (`chase`) when they have lost her or she has
+## left them behind.
+func let_go(foes: Array, chase := false) -> void:
+	var C = G.sys("combat")
+	for e in foes:
+		if C == null or e.dead:
+			continue
+		if chase and e.aggro:
+			_loose.append(e)
+		else:
+			C.despawn(e)
+
+
+func _shake_off(P) -> void:
+	for i in range(_loose.size() - 1, -1, -1):
+		var e = _loose[i]
+		if not e.dead and e.aggro and e.pos.distance_to(P.pos) < LOSE:
+			continue
+		_loose.remove_at(i)
+		if not e.dead:
+			G.sys("combat").despawn(e)

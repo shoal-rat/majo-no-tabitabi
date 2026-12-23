@@ -1,10 +1,12 @@
 extends RefCounted
-## mail — what comes back after a byway: letters in the box by the west road (data/byways/mail.json, a list of {id, when,
-## gift?}; words byways.dlg.mail_<id>) and the byways' own things to eat (data/byways/goods.json {items → the item table,
+## mail — what comes back after a byway: letters in the box by the west road, one a day (data/byways/mail.json, a list of
+## {id, when, gift?}; words byways.dlg.mail_<id>) and the byways' own things to eat (data/byways/goods.json {items → the item table,
 ## icons → the interface's pictograms}).
 
 const Cond := preload("res://systems/byways/cond.gd")
 const Art := preload("res://ui/theme/mv_art.gd")
+
+const BOX := "west_letterbox"
 
 var B
 var list: Array = []
@@ -29,10 +31,15 @@ static func add_goods() -> void:
 			C._foods.append(id)
 
 
-## The letters waiting in the box.
+## The letters waiting in the box. The post comes once a day from the day the box stands: whoever stays away finds more.
 func waiting() -> Array:
+	var box = B.mark(BOX)
+	if box == null:
+		return []
 	var seen: Dictionary = B.bstate().seen
-	return list.filter(func(m): return not seen.has("mail_" + str(m.id)) and Cond.test(m.get("when", {})))
+	var read_: int = list.filter(func(m): return seen.has("mail_" + str(m.id))).size()
+	var come := 1 + int((B.clock() - float(box.get("t", 0.0))) / B.DAY)
+	return list.filter(func(m): return not seen.has("mail_" + str(m.id)) and Cond.test(m.get("when", {}))).slice(0, maxi(0, come - read_))
 
 
 ## Read the next one: her voice, and whatever was in the envelope.
@@ -41,10 +48,13 @@ func read() -> void:
 	if w.is_empty() or not B.can_talk():
 		return
 	var m: Dictionary = w[0]
+	var of = m.get("when", {}).get("byway")
 	B.talking = true
 	B.sfx("paper", {"vol": 0.7})
-	await B.say("mail_" + str(m.id))
+	var got: Dictionary = await B.say("mail_" + str(m.id), "", null, {"vars": B._whole(B.rec(str(of.id if of is Dictionary else of)).get("vars", {}))})
 	B.talking = false
+	if got.get("aborted", false):
+		return             # cut off in the middle: it goes back into the box
 	B.bstate().seen["mail_" + str(m.id)] = 1
 	var P = G.sys("player")
 	if m.get("gift") is Dictionary and P and G.sys("wilds"):
