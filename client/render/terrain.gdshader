@@ -368,6 +368,7 @@ void fragment() {
 	}
 	// ---- farm plots round the hometown (web paddyFarm + plot grid): flooded rice beds with the sky in them, tilled
 	// furrows, ripe rice stubble (golden tops from afar), vegetable rows, grass dikes between the plots
+	vec3 paddy_sky = vec3(0.0);      // what the flooded beds mirror
 	if (farm_k > 0.0) {
 		vec2 q = mat2(vec2(0.94, -0.34), vec2(0.34, 0.94)) * xz;
 		vec2 cs = vec2(26.0, 17.0);
@@ -388,13 +389,15 @@ void fragment() {
 		float contact = (1.0 - smoothstep(0.035, 0.16, length(ro))) * (1.0 - dmix) * (1.0 - row_blur);
 		vec3 fc;
 		if (r < 0.32) {
-			float refl = smoothstep(0.2, 0.96, 1.0 - abs(normalize(cam - v_wp).y)) * (0.68 + 0.24 * n3);
-			vec3 water = mix(vec3(0.0844, 0.1441, 0.0887), vec3(0.2831, 0.4621, 0.4287), refl);
-			float ripple = 0.5 + 0.5 * sin(q.y * 6.0 + q.x * 1.3 + sin(q.x * 0.62 + TIME * 0.46) + TIME * 0.78);
-			water += vec3(0.024, 0.041, 0.041) * smoothstep(0.82, 0.97, ripple) * (1.0 - row_blur);
 			float flooded = 1.0 - smoothstep(0.008, 0.045, slope);
-			vec3 damp = mix(vec3(0.1683, 0.1714, 0.0595), vec3(0.2582, 0.2623, 0.0823), g2 * 0.62 + rows * 0.3);
-			fc = mix(mix(damp, water, flooded), vec3(0.1559, 0.3419, 0.0802), (0.1 + 0.56 * dmix) * rows);
+			vec3 water = vec3(0.0), damp = mix(vec3(0.1683, 0.1714, 0.0595), vec3(0.2582, 0.2623, 0.0823), g2 * 0.62 + rows * 0.3);
+			vec4 bed = mv_paddy(look_noise, v_wp, normalize(v_wp - cam), v_wn, rows, px, water);
+			// the other plots thin out into the meadow; water ends at a bund
+			dike = max(dike, max(bed.w * step(0.5, flooded), max(1.0 - smoothstep(0.05, 0.12, abs(farm_k - 0.40)), 1.0 - smoothstep(0.05, 0.14, abs(flooded - 0.5))) * smoothstep(0.3, 0.5, flooded)));
+			flooded = smoothstep(0.45, 0.55, flooded);
+			farm_k = mix(farm_k, smoothstep(0.26, 0.34, farm_k), flooded);
+			paddy_sky = bed.rgb * flooded * farm_k * (1.0 - dike);
+			fc = mix(mix(damp, vec3(0.1559, 0.3419, 0.0802), (0.1 + 0.56 * dmix) * rows), water, flooded);
 			fc *= 1.0 - contact * 0.13;
 			fc = mix(fc, vec3(0.1946, 0.1301, 0.0595), 0.28 * (1.0 - smoothstep(0.72, 1.5, bank_d)));
 		} else if (r < 0.55) {
@@ -888,7 +891,7 @@ void fragment() {
 	}
 	ALBEDO = c;
 	if (dot(ridge_n, ridge_n) > 1e-6) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_wn + ridge_n), 0.0)).xyz);
-	EMISSION = sheen + mix(mv_fog_col, mv_hemi_sky * 0.35, 0.4) * puddle * (0.06 + 0.3 * pow(clamp(1.0 + vd.y, 0.0, 1.0), 3.0))
+	EMISSION = sheen + paddy_sky + mix(mv_fog_col, mv_hemi_sky * 0.35, 0.4) * puddle * (0.06 + 0.3 * pow(clamp(1.0 + vd.y, 0.0, 1.0), 3.0))
 		+ mv_sun_col * glint * 0.35;
 	ROUGHNESS = 1.0;
 	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, length(VERTEX));   // web post.js GTAO share (look.gdshaderinc)

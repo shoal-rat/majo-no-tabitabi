@@ -93,3 +93,30 @@ vec3 mv_shore_ground(sampler2D n, vec2 xz, float h, vec3 beach, float t, float p
 	c = mix(c, vec3(1.16, 1.21, 1.24), foam * 0.94);
 	return sky * (1.0 - foam);
 }
+
+// A flooded rice bed: a hand of still water over mud, level whatever the ground does. Where the ground leans it lies in
+// terraces, each step held by an earth bund along the contour. eye = the view ray, up = the ground's normal, rows = the
+// rice in its rows 0..1, px = m a pixel covers; c takes the bed's colour. Returns the sky the water mirrors, to be added
+// as light, and in w the bund.
+const float MV_TERRACE = 0.34;         // m from one step to the next
+vec4 mv_paddy(sampler2D n, vec3 wp, vec3 eye, vec3 up, float rows, float px, inout vec3 c) {
+	float lean = length(up.xz) / max(up.y, 0.2), t = mv_wind.w;
+	vec4 blot = textureLod(n, wp.xz / 9.0, log2(max(px * 28.0, 1.0)));
+	float st = wp.y / MV_TERRACE + textureLod(n, wp.xz / 61.0, 2.0).r * 1.3;           // the bunds wander a little off the contour
+	float bund = min(fract(st), 1.0 - fract(st)) * MV_TERRACE / max(lean, 0.004);      // m from the bund's ridge
+	bund = (1.0 - smoothstep(0.15, 0.24 + px, bund)) * smoothstep(0.012, 0.030, lean) * (1.0 - smoothstep(0.5, 2.0, px) * 0.6);
+	vec2 w = textureLod(n, wp.xz / 2.6 + mv_wind.xy * t * 0.035, log2(max(px * 98.0, 1.0))).rg + textureLod(n, wp.zx / 1.4 - mv_wind.xy * t * 0.028, log2(max(px * 183.0, 1.0))).gr - 1.0;
+	vec3 R = reflect(eye, normalize(vec3(-w.x, 24.0 - 14.0 * mv_weather.x, -w.y)));
+	R.y = max(R.y, 0.02);
+	vec3 sky = mix(mv_hor, mv_zen, pow(R.y, 0.6));
+	// the deck's own clouds, where the mirrored ray meets them
+	vec2 at = wp.xz + R.xz / max(R.y, 0.10) * (mv_cloud.y - wp.y);
+	float cloud = smoothstep(-0.06, 0.14, mv_cloud_macro_lod(n, at, 1.0) - mv_cloud.x) * smoothstep(0.03, 0.16, R.y);
+	sky = mix(sky, mv_hemi_sky * 0.62 + mv_sun_col * 0.16, cloud * 0.75);
+	float F = 0.045 + 0.955 * pow(1.0 - clamp(-eye.y, 0.0, 1.0), 3.6);
+	// young rice: thin close by, closing with the flat view; it stands in front of the mirror
+	float rice = clamp(rows * mix(0.62, 0.20, smoothstep(0.10, 0.65, -eye.y)) + (blot.b - 0.5) * 0.18, 0.0, 0.8);
+	c = mix(vec3(0.074, 0.088, 0.052), vec3(0.030, 0.108, 0.098), smoothstep(0.30, 0.70, blot.r));
+	c = mix(c, vec3(0.150, 0.360, 0.070), rice);
+	return vec4((sky * F + mv_sun_col * smoothstep(0.9975, 0.9997, dot(R, mv_sun_dir)) * 1.2) * (1.0 - rice) * (1.0 - bund), bund);
+}
