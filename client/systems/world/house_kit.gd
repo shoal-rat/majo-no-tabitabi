@@ -9,6 +9,7 @@ const TILES := 21          # roof tiles in the pigment given, v = the eave's hei
 const BRICKS := 23
 const ASHLAR := 13
 const LIMED := 20          # a plastered wall, v = the eave over it
+const AROUND := 900.0      # v of an eight-sided LIMED wall: from here on the metres round it, so that its coat runs over the edges
 const HEWN := 28           # dressed stone and joinery under a brush
 const OUTER := 1.0          # v of HEWN and ASHLAR: gone from behind, as the houses are hollow and a camera may stand in one
 const PRINT := 29          # a cell of render/tex/signs.png: colour = (u, v, cell / 64)
@@ -183,6 +184,9 @@ func prism(p: Vector3, pairs: Array, col: Color, kind := HEWN, v := 0.0) -> void
 			var b := radial((i + 0.5) * PI * 0.25)
 			face(p + a * pairs[j - 2] + U * pairs[j - 1], p + b * pairs[j - 2] + U * pairs[j - 1],
 				p + b * pairs[j] + U * pairs[j + 1], p + a * pairs[j] + U * pairs[j + 1], col, kind, v, v)
+			if v == AROUND:                                 # the seam lies at the back, in the house's wall
+				for k in 4:
+					_uvs[_uvs.size() - 4 + k].y += ((i + 4) % 8 + int(k in [1, 2])) * 0.765 * pairs[j - 2]
 
 
 ## A stave or a frame stone let into its neighbours: only its front (+Z) and its two long sides.
@@ -944,7 +948,7 @@ func _stair(v: int, m: float) -> void:
 	var top := m + 0.30
 	prism(c, [1.26, -0.10, 1.26, 0.70, 1.20, 0.80, 1.20, 1.42], stone, ASHLAR)
 	prism(c, [1.20, 1.42, 1.05, 1.62], stone.lightened(0.08))
-	prism(c, [1.05, 1.62, 1.05, top], lime, LIMED, 900.0)
+	prism(c, [1.05, 1.62, 1.05, top], lime, LIMED, AROUND)
 	var rise := 0.52                                     # an eighth of a turn
 	var turn := 0
 	while 2.2 + rise * 8.0 * turn < top - 1.0:
@@ -965,7 +969,7 @@ func _stair(v: int, m: float) -> void:
 				_slit(c + U * h, Basis(U, (i - 3) * PI * 0.25), 1.05, 0.17, 0.92, stone)
 		turn += 1
 	prism(c, [1.05, top - 0.12, 1.13, top, 1.30, top + 0.34, 1.30, top + 0.46], stone)
-	prism(c, [1.18, top + 0.46, 1.18, top + 2.34], lime, LIMED, 900.0)
+	prism(c, [1.18, top + 0.46, 1.18, top + 2.34], lime, LIMED, AROUND)
 	for i in 8:
 		var b := Basis(U, i * PI * 0.25)
 		if v < 4:                                        # framed in oak

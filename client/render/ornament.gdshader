@@ -114,11 +114,12 @@ void vertex() {
 			* smoothstep(0.16, 0.24, shift);
 		pigment = mix(pigment, vec3(1.0, 0.54 + shift * 0.18, 0.19), light_on);
 		lit_glass = light_on * (0.57 + shift * 0.58);
-		steel = 0.72;
+		steel = 0.75;
 	} else if ((kind >= 11.0 && kind <= 13.0) || kind == 20.0) {
 		stone = kind == 20.0 ? 7.0 : kind - 8.0;
 		wall_at = p - MODEL_MATRIX[3].xyz;
 		wall_up = vec2(UV.y * length(MODEL_MATRIX[1].xyz), mv_hash2(floor(MODEL_MATRIX[3].xz * 0.5)));
+		if (UV.y > 899.0) wall_at.x = UV.y;             // an eight-sided wall: the metres round it (house_kit.gd AROUND)
 	} else if (kind == 21.0 || kind == 23.0 || kind == 28.0 || kind == 29.0) {
 		// the fittings of the City of Magic's houses (systems/world/house_kit.gd): tiles in the house's own pigment
 		// with the height of their eave, bricks, dressed stone and joinery, printed signs
@@ -255,7 +256,7 @@ void fragment() {
 		vec2 run = normalize(vec2(n.z, -n.x) + vec2(1e-5));
 		float px = 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		bool round_ = wall_up.x < -0.5;
-		float along = (round_ ? atan(wall_at.x, wall_at.z) * 4.2 : dot(wall_at.xz, run)) + wall_up.y * 41.0;
+		float along = (round_ ? atan(wall_at.x, wall_at.z) * 4.2 : wall_up.x < 899.0 ? dot(wall_at.xz, run) : wall_at.x) + wall_up.y * 41.0;
 		if (stone > 6.5) {
 			float bare = 0.0, age = fract(wall_up.y * 7.3);
 			ALBEDO = mv_plaster(mv_wash(pigment, int(wall_up.y * 7.99)), vec2(along, wall_at.y), wall_at.y, wall_up.x - wall_at.y, 6.5, mix(0.25, 1.1, age * age), px, bare);
@@ -318,7 +319,7 @@ void fragment() {
 		ALBEDO += vec3(0.516, 0.755, 0.883) * light * (0.13 * sky + 0.052 * drift + 0.062 * feather);
 	}
 	EMISSION = pigment * lit_glass;
-	if (steel > 0.70 && steel < 0.74) {                  // the pane of a dormer or a fanlight
+	if (steel > 0.74 && steel < 0.76) {                  // the pane of a dormer or a fanlight
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL), r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
 		float side = dot(world_pos.xz, normalize(vec2(n.z, -n.x) + vec2(1e-5)));
 		float fold = 0.5 + 0.5 * sin(side * 47.0 + sin(world_pos.y * 2.1)), cloth = smoothstep(0.35, 0.55, abs(sin(side * 2.9 + 1.3)));
@@ -326,7 +327,7 @@ void fragment() {
 		float fres = 0.12 + 0.88 * pow(1.0 - abs(dot(VIEW, normalize(NORMAL))), 4.0);
 		vec3 warm = mix(vec3(1.10, 0.52, 0.16), vec3(0.90, 0.40, 0.13) * (0.70 + 0.45 * fold), cloth);
 		ALBEDO = vec3(0.012, 0.013, 0.016) + 0.10 * cloth * vec3(0.72, 0.62, 0.50) * (0.6 + 0.4 * fold) * (1.0 - lit_glass);
-		EMISSION = warm * lit_glass * 1.35 + mirror * mix(0.24, 0.85, fres) * (1.0 - 0.80 * mv_sky.x);
+		EMISSION = warm * lit_glass * 1.35 + mix(vec3(mv_lum(mirror)), mirror, 0.6) * mix(0.17, 0.80, fres) * (1.0 - 0.80 * mv_sky.x);
 	}
 	ROUGHNESS = 0.83;
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
