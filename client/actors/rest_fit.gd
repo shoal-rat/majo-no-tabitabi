@@ -16,6 +16,8 @@ static func apply(m: Node3D, id: String) -> void:
 		return
 	Portrait.fit(m, id)
 	Clothes.fit(m, id)
+	if id == "char_elaina":
+		preload("res://actors/hat_fit.gd").fit(m)
 	if id in ["char_elaina_father", "char_elaina_mother", "char_innkeeper", "char_fran", "char_exam_witch", "char_saya"]:
 		preload("res://actors/household_tailor.gd").fit(m)
 	m.set_meta(STAMP, id)

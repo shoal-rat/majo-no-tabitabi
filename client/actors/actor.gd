@@ -134,13 +134,16 @@ var _gust_t := 0.0
 var air_velocity := Vector3.ZERO
 var _relative_wind := Vector3.ZERO
 
-## Spring steps: while she moves or turns, the springs take steps of SPRING_STEP s, SPRING_REACH m of root travel and
-## SPRING_TURN rad of turn at most (SPRING_MAX a frame), the frame's root motion shared out over them (_step_springs);
+## Spring steps: while somebody moves or turns, the springs take steps of SPRING_STEP s, SPRING_REACH m of root travel and
+## SPRING_TURN rad of turn at most, the frame's root motion shared out over them (_step_springs): SPRING_HER a frame at most for
+## her, SPRING_OTHERS for anybody else, one beyond SPRING_NEAR m from the camera, none for people nobody sees (_spring_share);
 ## _spring_from is the skeleton's world transform at the last step
 const SPRING_STEP := 1.0 / 120.0
 const SPRING_REACH := 0.1
 const SPRING_TURN := 0.02
-const SPRING_MAX := 12
+const SPRING_HER := 4
+const SPRING_OTHERS := 2
+const SPRING_NEAR := 12.0
 var _spring_from := Transform3D.IDENTITY
 var _spring_from_ok := false
 
@@ -1352,16 +1355,21 @@ func _gust_springs(dt: float) -> void:
 ## steps (SPRING_STEP, SPRING_REACH, SPRING_TURN): for each step but the last the skeleton stands at the root transform
 ## interpolated between the last frame and this one and runs its modifiers once (an extra skeleton update, without the
 ## ones after the springs, whose work the next update redoes); the last is the frame's own update, where she really
-## stands. Standing still, hidden, or walking at 120 Hz, it is the one update per frame as before. Runs after the
+## stands. Standing still or walking at 120 Hz, it is the one update per frame. Runs after the
 ## animation (SpringStep's priority).
 func _step_springs(dt: float) -> void:
 	var to := skeleton.global_transform
 	var n := 1
-	if _spring_from_ok and is_visible_in_tree():
+	var most := _spring_share()
+	if springs.active != (most > 0):
+		springs.active = most > 0
+		if most > 0:
+			springs.reset()          # back in sight: hang from where they are now
+	if _spring_from_ok and most > 1:
 		var moved := to.origin.distance_to(_spring_from.origin)
 		var turn := to.basis.get_rotation_quaternion().angle_to(_spring_from.basis.get_rotation_quaternion())
 		if moved > 0.01 or turn > 0.005:
-			n = mini(maxi(maxi(ceili(dt / SPRING_STEP - 0.01), ceili(moved / SPRING_REACH)), ceili(turn / SPRING_TURN)), SPRING_MAX)
+			n = mini(maxi(maxi(ceili(dt / SPRING_STEP - 0.01), ceili(moved / SPRING_REACH)), ceili(turn / SPRING_TURN)), most)
 	if n > 1:
 		var home := skeleton.transform
 		var post := 0   # the active modifiers after the springs (bits by child index past them), off for the extra steps
@@ -1396,6 +1404,25 @@ func _step_springs(dt: float) -> void:
 	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	_spring_from = to
 	_spring_from_ok = true
+
+
+## The most steps the springs may take this frame (0: they rest, the pose layers still run).
+func _spring_share() -> int:
+	if not is_visible_in_tree():
+		return 0
+	if pose and pose.motion:             # the player's own rig
+		return SPRING_HER
+	var cam := G.camera
+	if cam == null or not cam.is_inside_tree():
+		return SPRING_OTHERS
+	var way := global_position + Vector3(0.0, 0.8, 0.0) - cam.global_position
+	var d := way.length()
+	if d > 3.0:
+		# outside a wide picture's corners, with a metre and a half round the body
+		var edge := atan(tan(deg_to_rad(cam.fov * 0.5)) * 2.6) + 1.5 / d
+		if way.dot(-cam.global_basis.z) < d * cos(minf(edge, PI)):
+			return 0
+	return SPRING_OTHERS if d < SPRING_NEAR else 1
 
 
 class SpringStep extends Node:

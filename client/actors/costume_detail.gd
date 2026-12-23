@@ -10,6 +10,7 @@ const INK := Color("392950")
 const ENAMEL := Color("4288be")
 const SILVER := Color("e0dced")
 const UNDER := Color("9f9abd")
+const RIM := [Color("d99ab4"), Color("6a4263")]      # the cord on her hat's brim, above and below
 const OUTFITS := ["char_elaina", "char_elaina_apprentice", "char_elaina_voile", "char_fran"]
 static var _cache := {}
 
@@ -30,7 +31,10 @@ var _bands := {}   # centimetre slices of the source locks for weight transfer
 ## Resample the profile, normals and weights together, easing through shoulder and elbow.
 ## UV layout identifies the controls even when the importer reorders the vertices.
 static func tailor(root: Node, id: String) -> void:
-	if id != "char_elaina_apprentice" or G.quality.get("name") == "low":
+	if G.quality.get("name") == "low":
+		return
+	preload("res://actors/fine_cut.gd").apply(root, id)
+	if id != "char_elaina_apprentice":
 		return
 	var mi := root.find_child("apprentice_blouse", true, false) as MeshInstance3D
 	if not mi or not mi.mesh or mi.mesh.get_surface_count() != 1 or mi.mesh.get_blend_shape_count():
@@ -158,11 +162,6 @@ func _make(sk: Skeleton3D, source: MeshInstance3D, id: String) -> ArrayMesh:
 	_skin = source.skin
 	var mesh := ArrayMesh.new()
 	var fran := id == "char_fran"
-	if not fran and id != "char_elaina_voile" and _use(sk, "J_Bip_C_UpperChest"):
-		_collar()
-		# A brass frame on the centre knot, a little blue glass and a drop below it.
-		_badge(Vector3(0, 1.224, 0.140), Vector3.BACK, 0.015, ENAMEL)
-		_jewel(Vector3(0, 1.201, 0.142), Vector3.BACK, 0.004, 0.0075, LIGHT)
 	if id == "char_elaina_apprentice":
 		for side in [-1, 1]:
 			if _use(sk, "J_Bip_L_LowerArm" if side == 1 else "J_Bip_R_LowerArm"):
@@ -170,17 +169,18 @@ func _make(sk: Skeleton3D, source: MeshInstance3D, id: String) -> ArrayMesh:
 	elif _use(sk, "J_Bip_C_Head"):
 		var hat := sk.get_node_or_null("fran_hat" if fran else "akari_witch_hat") as MeshInstance3D
 		if hat and hat.mesh:
-			_brim(hat.mesh.surface_get_arrays(0))
-			var centre := Vector3(-0.042, 1.589, 0.048) if fran else Vector3(0.060, 1.589, 0.055)
-			var n := Vector3(-0.5 if fran else 0.68, 0.28, 0.75).normalized()
-			_badge(centre + n * 0.003, n, 0.034, Color("e65258") if fran else Color("9462b8"))
-			# Two unequal, swept enamel leaves rising out of the setting.
-			var side := Vector3.UP.cross(n).normalized() * (-1.0 if fran else 1.0)
-			for i in 2:
-				var h := centre + n * 0.003
-				var end := h + side * (0.082 - 0.046 * i) + Vector3.UP * (0.085 + 0.038 * i)
-				_lock(h, h + side * 0.044, end - Vector3.UP * 0.027, end, 0.014 - 0.004 * i, n,
-					LIGHT if i == 0 else Color("c0878c"), false)
+			_brim(hat.mesh.surface_get_arrays(0), 0.0022 if fran else 0.0017, [GOLD, DARK] if fran else RIM)
+			if fran:
+				var centre := Vector3(-0.042, 1.589, 0.048)
+				var n := Vector3(-0.5, 0.28, 0.75).normalized()
+				_badge(centre + n * 0.003, n, 0.034, Color("e65258"))
+				# Two unequal, swept enamel leaves rising out of the setting.
+				var side := -Vector3.UP.cross(n).normalized()
+				for i in 2:
+					var h := centre + n * 0.003
+					var end := h + side * (0.082 - 0.046 * i) + Vector3.UP * (0.085 + 0.038 * i)
+					_lock(h, h + side * 0.044, end - Vector3.UP * 0.027, end, 0.014 - 0.004 * i, n,
+						LIGHT if i == 0 else Color("c0878c"), false)
 	_flush(mesh, "cloth_detail_silk", false)
 	if not fran:
 		_hair = source.mesh.surface_get_arrays(0)
@@ -291,34 +291,6 @@ func _badge(center: Vector3, n: Vector3, r: float, gem: Color) -> void:
 	_jewel(center + n * r * 0.51 + Vector3.UP * (r * 0.15), n, r * 0.095, r * 0.09, Color.WHITE)
 
 
-## The blouse and this folded edge share the upper-chest bind. The last three
-## rings turn inwards to cover the gap behind the neck when she looks up.
-func _collar() -> void:
-	# 28 sides keep even the travelling outfit under the existing 6,000 triangle cap.
-	const SIDES := 28
-	var start := _pos.size()
-	var fabric := Color("f4ebea")
-	var levels := [
-		Vector4(1.278, 0.053, 0.056, 0.068), Vector4(1.287, 0.051, 0.052, 0.065),
-		Vector4(1.289, 0.051, 0.052, 0.065), Vector4(1.291, 0.051, 0.051, 0.064),
-		Vector4(1.298, 0.049, 0.047, 0.061), Vector4(1.300, 0.0495, 0.047, 0.061),
-		Vector4(1.3015, 0.0495, 0.047, 0.061), Vector4(1.305, 0.047, 0.045, 0.059),
-		Vector4(1.306, 0.042, 0.038, 0.055), Vector4(1.303, 0.030, 0.023, 0.043)]
-	var colors := [fabric, fabric, GOLD, INK, INK, LIGHT, GOLD, fabric, fabric, Color("a994ad")]
-	for i in levels.size():
-		var r: Vector4 = levels[i]
-		for j in SIDES:
-			var a := TAU * j / float(SIDES)
-			var z := cos(a)
-			var petal := 0.0013 * cos(a * 8.0) * smoothstep(3.0, 7.0, float(i))
-			var p := Vector3(sin(a) * r.y, r.x + petal, z * (r.z if z >= 0.0 else r.w))
-			var n := Vector3(sin(a), 0.34, z).normalized()
-			n = n.lerp(Vector3.UP, smoothstep(6.0, 9.0, float(i)))
-			_point(p, n, colors[i], Vector2(j / float(SIDES), i / 9.0))
-		if i:
-			_bridge(start + (i - 1) * SIDES, SIDES)
-
-
 func _cuff(side: int) -> void:
 	# Narrow satin with a rolled warm edge. The cuff tapers away from the linen.
 	var start := _pos.size()
@@ -335,8 +307,8 @@ func _cuff(side: int) -> void:
 	_badge(Vector3(side * 0.474, 1.219, 0.055), Vector3.BACK, 0.009, ENAMEL)
 
 
-## Fit the rolled edge to the actual waved brim, including the upturned side.
-func _brim(a: Array) -> void:
+## A thin cord on the actual waved brim, including the upturned side: its radius, its colour above and below.
+func _brim(a: Array, thick: float, tint: Array) -> void:
 	if not a[Mesh.ARRAY_TEX_UV]:
 		return
 	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -377,7 +349,7 @@ func _brim(a: Array) -> void:
 		for j in 6:
 			var angle := TAU * j / 6.0
 			var n := cos(angle) * outward + sin(angle) * up
-			_point(p + n * 0.0027, n, GOLD if j < 3 else DARK)
+			_point(p + n * thick, n, tint[int(j > 2)])
 		if i:
 			_bridge(start + 6 * (i - 1), 6)
 	var last := _pos.size() - 6
