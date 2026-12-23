@@ -4,6 +4,7 @@ extends RefCounted
 ## the pieces by their actual UV charts. No work on the per-frame skinning path.
 const Grid := preload("res://actors/cloth_grid.gd")
 const TUCK := &"seatTuck"
+const SATCHEL := Vector3(-0.83, 0.0, 0.557)              # the way the satchel's front looks
 
 
 static func fit(root: Node, id: String) -> void:
@@ -66,6 +67,11 @@ static func _fit_panel(root: Node, label: String) -> void:
 		elif label == "traveller_satchel":
 			if s == 4:
 				_strap(a)
+			else:
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				for i in v.size():
+					v[i] += SATCHEL * (0.018 * smoothstep(1.02, 0.915, v[i].y))
+				a[Mesh.ARRAY_VERTEX] = v
 		elif label == "elaina_ankle":
 			_boot(a)
 		elif s == 0:
@@ -77,6 +83,17 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out.surface_set_material(s, src.surface_get_material(s))
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
+
+
+## How far a point of the jacket goes in to lie under the satchel, which hangs over it at her right hip. The cloak below it,
+## 4 cm further in, goes along by less.
+static func _under_satchel(p: Vector3) -> Vector3:
+	var side := absf(p.x * -SATCHEL.z + p.z * -SATCHEL.x + 0.080)
+	if side > 0.150:
+		return Vector3.ZERO
+	var low := 0.33 * maxf(0.845 - p.y, 0.0)                     # the jacket stands out more the lower it hangs
+	var outer := smoothstep(0.148, 0.206, SATCHEL.dot(p) - low)     # slow enough that no layer overtakes another
+	return SATCHEL * (-(low + 0.002) * outer * smoothstep(0.150, 0.085, side) * smoothstep(0.68, 0.76, p.y) * smoothstep(0.95, 0.88, p.y))
 
 
 ## The satchel's broad strap follows the shoulder, over the turned collar and the cap of the sleeve, instead of standing out before it.
@@ -139,6 +156,7 @@ static func _swing(a: Array, rows: int, morphs: Array[Array] = []) -> void:
 		var turn := th + 0.20 * sin(2.0 * th + 0.6) + 0.06 * sin(5.0 * th)
 		var out := pow(0.5 + 0.5 * cos(13.0 * turn + 0.8), 1.25) - 0.18
 		step[i] = Vector3(sin(th), 0.0, cos(th)) * (amp * out * smoothstep(0.49, 0.91, absf(th)))
+		step[i] += _under_satchel(p + step[i])
 		v[i] = p + step[i]
 	var was: PackedVector3Array = a[Mesh.ARRAY_NORMAL].duplicate()
 	var chart := _chart(a, rows) if rows else []
