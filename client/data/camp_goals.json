@@ -1,0 +1,33 @@
+{
+  "REST": 4320,
+  "AGAIN": 1440,
+  "GOALS": {
+    "moor_pages": {"goal": "burn", "pay": 25, "kinds": [["paper", 2]], "hatch": "paper", "herd": "rabbit"},
+    "moor_west": {"goal": "burn", "pay": 28, "kinds": [["paper", 1], ["blob", 1]], "hatch": "paper", "herd": "rabbit"},
+    "brook_bats": {"goal": "silence", "pay": 30, "kinds": [["moth", 2]], "calls": 1, "herd": "rabbit"},
+    "brook_mage": {"goal": "free", "pay": 35, "held": ["fox", "fox"], "herd": "fox"},
+    "wilds_pack": {"goal": "cub", "pay": 35, "held": ["cub"], "herd": "rabbit"},
+    "wilds_bandits": {"goal": "free", "pay": 42, "held": ["sheep", "sheep"], "herd": "sheep"},
+    "wilds_roost": {"goal": "silence", "pay": 36, "kinds": [["moth", 3]], "calls": 1, "herd": "deer"},
+    "road_mages": {"goal": "hold", "pay": 42, "waves": [[0.2, "wisp", 1], [0.6, "wisp", 2]], "herd": "deer"},
+    "antique_stall": {"goal": "steal", "pay": 25},
+    "antique_den": {"goal": "steal", "pay": 28},
+    "antique_grove": {"goal": "steal", "pay": 28},
+    "antique_quarry": {"goal": "steal", "pay": 34},
+    "pass_ruin_n": {"goal": "topple", "pay": 48, "herd": "rabbit"},
+    "pass_ruin_s": {"goal": "topple", "pay": 42, "herd": "rabbit"},
+    "pass_stags": {"goal": "calm", "pay": 48, "herd": "deer"},
+    "pass_post": {"goal": "hold", "pay": 50, "waves": [[0.2, "moth", 2], [0.6, "raider", 1]]},
+    "pass_roost": {"goal": "silence", "pay": 40, "kinds": [["moth", 3]], "calls": 1, "herd": "deer"},
+    "west_ring": {"goal": "hold", "pay": 55, "waves": [[0.2, "wisp", 2], [0.6, "raider", 1]], "herd": "deer"},
+    "west_fold": {"goal": "free", "pay": 52, "held": ["sheep", "sheep"], "herd": "sheep"},
+    "west_nests": {"goal": "burn", "pay": 45, "hatch": "paper", "herd": "rabbit"},
+    "coast_cut": {"goal": "topple", "pay": 40, "herd": "sheep"}
+  },
+  "CAMPS": [
+    {"id": "west_ring", "x": -1650, "z": 30, "r": 12, "tier": 3, "kinds": [["caster", 2]], "respawn": 380},
+    {"id": "west_fold", "x": -1665, "z": 285, "r": 12, "tier": 3, "kinds": [["caster", 1], ["raider", 1]], "respawn": 380},
+    {"id": "west_nests", "x": -1880, "z": 300, "r": 11, "tier": 3, "kinds": [["paper", 3], ["wisp", 1]], "respawn": 340},
+    {"id": "coast_cut", "x": 1850, "z": -440, "r": 12, "tier": 1, "kinds": [["golem", 1]], "respawn": 400}
+  ]
+}

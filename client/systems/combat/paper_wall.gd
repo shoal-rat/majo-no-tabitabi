@@ -44,7 +44,7 @@ static func leaf() -> ArrayMesh:
 func setup(members: int, tex: Texture2D) -> void:
 	name = "paper_wall"
 	half = 1.25 + 0.75 * members
-	_cols = roundi(half * 2.0 / 0.56)
+	_cols = roundi(half * 2.0 / 0.50)
 	_rows = 5 if float(G.quality.get("particles", 1.0)) >= 0.7 else 4
 	mat.shader = SHADER
 	mat.set_shader_parameter("page", tex)
@@ -74,8 +74,12 @@ func drape(land: Callable) -> void:
 			var n := i * _rows + j
 			var v := (j + 0.5) / _rows
 			var r := fmod(n * 0.6180339, 1.0)
-			var at := Vector3(x + (0.28 if j % 2 else 0.0) - 0.14 + (r - 0.5) * 0.12, dy + 0.30 + v * (TALL - 0.35), (r - 0.5) * 0.24)
-			_mm.set_instance_transform(n, Transform3D(Basis.from_euler(Vector3(0.0, (r - 0.5) * 0.55, (fmod(r * 7.0, 1.0) - 0.5) * 0.34)), at))
+			var q := fmod(n * 0.7548777 + 0.3, 1.0)
+			var s := fmod(n * 0.5698403 + 0.7, 1.0)
+			# no two hang alike: size, turn, height and depth all wander, so that it never reads as a grid
+			var at := Vector3(x + (q - 0.5) * 0.46, dy + 0.34 + v * (TALL - 0.4) + (s - 0.5) * 0.44, (r - 0.5) * 0.62)
+			var turn := Basis.from_euler(Vector3((s - 0.5) * 0.5, (r - 0.5) * 1.5, (q - 0.5) * 0.95))
+			_mm.set_instance_transform(n, Transform3D(turn.scaled(Vector3.ONE * (0.74 + 0.56 * s)), at))
 			_mm.set_instance_custom_data(n, Color(r, u, v, absf(u - 0.5) * 1.2 + v * 0.4))
 
 

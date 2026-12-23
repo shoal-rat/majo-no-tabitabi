@@ -1,7 +1,10 @@
 extends RefCounted
 ## What fights are furnished with, built once and shared: the slabs a pass guard raises, the spikes of a frost stag's
-## fence, a raider's grapnel, a ball of mud. Flat facets, a few hundred triangles each.
+## fence, a raider's grapnel, a ball of mud, and what the named five have of their own: a crow's feather, the moss on a
+## golem's shoulders, a curtain of northern light. Flat facets, a few hundred triangles each.
 const SPIKE := preload("res://systems/combat/ice_spike.gdshader")
+const MOSS := preload("res://systems/combat/moss_coat.gdshader")
+const CURTAIN := preload("res://systems/combat/aurora.gdshader")
 
 static var _made := {}
 
@@ -163,3 +166,323 @@ static func mudball() -> ArrayMesh:
 
 static func mud_mat() -> Material:
 	return _once("mud_mat", func(): return Look.toon(Color("#7d5a3a"), {"surface": "earth", "look": {"rim": 0.35}}))
+
+
+## A low heap of broken turf, about a metre across: what a snake under the ground pushes up. n picks one of three.
+static func clods(n: int) -> ArrayMesh:
+	return _once("clods%d" % n, func():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 77 + n * 13
+		var st := _flat()
+		for i in 11:
+			var a := i * 2.4 + rng.randf() * 0.6
+			var d := 0.50 * sqrt(i / 11.0)
+			var r := rng.randf_range(0.13, 0.25) * (1.25 - d)
+			var at := Vector3(sin(a) * d, 0.24 * (1.0 - d * 1.5) + r * 0.2, cos(a) * d)
+			var soil := Color("6b4a33").lerp(Color("49311f"), rng.randf())
+			var ring: Array[Vector3] = []
+			for k in 5:
+				var b := TAU * k / 5.0 + rng.randf() * 0.5
+				ring.append(at + Vector3(sin(b) * r, rng.randf_range(-0.3, 0.3) * r, cos(b) * r) * rng.randf_range(0.8, 1.15))
+			var top := at + Vector3(rng.randf_range(-0.3, 0.3) * r, r * 0.85, rng.randf_range(-0.3, 0.3) * r)
+			var low := at - Vector3(0, r * 0.8, 0)
+			for k in 5:
+				var turf := Color("6f8a3c") if i % 4 == 1 and k < 3 else soil.lightened(0.10 * (k % 3))
+				_tri(st, ring[k], top, ring[(k + 1) % 5], turf)
+				_tri(st, ring[(k + 1) % 5], low, ring[k], soil.darkened(0.2))
+		st.generate_normals()
+		return st.commit())
+
+
+static func clod_mat() -> Material:
+	return _once("clod_mat", func(): return Look.toon(Color.WHITE, {"surface": "earth", "vertex_color": true}))
+
+
+# ---- what the page guardians have ---------------------------------------------------------------------------------------
+
+## A thick altar candle, 1.95 m to the wick, in a pool of its own wax: drips run down it, the top glows from inside.
+static func candle() -> ArrayMesh:
+	return _once("candle", func():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var st := _flat()
+		var wax := Color("f3e2c0")
+		const N := 12
+		# the profile from the pool up; the rim is uneven
+		var prof := [[0.62, 0.0], [0.56, 0.07], [0.36, 0.13], [0.30, 0.30], [0.285, 1.2], [0.27, 1.70], [0.25, 1.80]]
+		for j in prof.size() - 1:
+			for i in N:
+				var pt := func(k: int, m: int) -> Vector3:
+					var a := TAU * (k % N) / N
+					var w: float = prof[m][0] * (1.0 + (0.10 * sin(a * 3.0 + 1.0) if m < 2 else 0.03 * sin(a * 5.0 + m)))
+					var y: float = prof[m][1] + (0.07 * sin(a * 2.0 + 0.6) if m >= 5 else 0.0)
+					return Vector3(sin(a) * w, y, cos(a) * w)
+				var warm := wax.lerp(Color("ffb867"), clampf((prof[j][1] - 1.0) * 0.9, 0.0, 0.75))
+				_quad(st, pt.call(i, j), pt.call(i, j + 1), pt.call(i + 1, j + 1), pt.call(i + 1, j), warm.darkened(0.05 * (i % 2)))
+		for i in N:
+			var a := TAU * i / N
+			var b := TAU * (i + 1) / N
+			_tri(st, Vector3(sin(a) * 0.25, 1.80 + 0.07 * sin(a * 2.0 + 0.6), cos(a) * 0.25), Vector3(0, 1.74, 0),
+				Vector3(sin(b) * 0.25, 1.80 + 0.07 * sin(b * 2.0 + 0.6), cos(b) * 0.25), Color("ffd08a"))
+		for i in 7:      # drips
+			var a := i * 0.95 + rng.randf() * 0.4
+			var o := Vector3(sin(a), 0, cos(a))
+			var side := Vector3(o.z, 0, -o.x) * rng.randf_range(0.035, 0.06)
+			var y0 := 1.80
+			var y1 := rng.randf_range(0.45, 1.35)
+			var p0 := o * 0.262
+			var p1 := o * 0.30
+			_quad(st, p0 - side + Vector3.UP * y0, p1 + Vector3.UP * (y0 - 0.05), p1 * 1.08 + Vector3.UP * (y1 + 0.08), p0 * 1.08 - side + Vector3.UP * y1, wax.lightened(0.12))
+			_quad(st, p1 + Vector3.UP * (y0 - 0.05), p0 + side + Vector3.UP * y0, p0 * 1.08 + side + Vector3.UP * y1, p1 * 1.08 + Vector3.UP * (y1 + 0.08), wax.darkened(0.04))
+			_tri(st, p0 * 1.08 - side + Vector3.UP * y1, p1 * 1.12 + Vector3.UP * (y1 + 0.03), p0 * 1.08 + side + Vector3.UP * y1, wax)
+		for i in 4:      # the wick
+			var a := TAU * i / 4.0
+			var b := TAU * (i + 1) / 4.0
+			_quad(st, Vector3(sin(a) * 0.022, 1.74, cos(a) * 0.022), Vector3(sin(a) * 0.016 + 0.02, 1.95, cos(a) * 0.016),
+				Vector3(sin(b) * 0.016 + 0.02, 1.95, cos(b) * 0.016), Vector3(sin(b) * 0.022, 1.74, cos(b) * 0.022), Color("3a2a22"))
+		st.generate_normals()
+		return st.commit())
+
+
+static func wax_mat() -> Material:
+	return _once("wax_mat", func(): return Look.toon(Color.WHITE, {"surface": "none", "vertex_color": true, "look": {"wrap": 0.6, "rim": 0.3}}))
+
+
+## A water-lily leaf about 1.9 m across with its slit and a turned-up rim; every third one carries a flower.
+static func lily(n: int) -> ArrayMesh:
+	return _once("lily%d" % (n % 3), func():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 21 + n
+		var st := _flat()
+		const SEG := 22
+		var green := Color("4f9a58").lerp(Color("7fb64a"), 0.3 * (n % 3))
+		var rim: Array = []
+		for i in SEG + 1:
+			var a := 0.24 + (TAU - 0.48) * i / SEG
+			var o := Vector3(sin(a), 0, cos(a))
+			var r := 0.93 + 0.035 * sin(a * 4.0 + n)
+			rim.append([o * 0.10, o * r * 0.55 + Vector3.UP * 0.015, o * r * 0.90 + Vector3.UP * 0.03, o * r + Vector3.UP * (0.12 + 0.03 * sin(a * 3.0 + n))])
+		for i in SEG:
+			var tone := green.lightened(0.10) if i % 3 == 0 else green.darkened(0.04 * (i % 2))
+			for j in 3:
+				_both(st, rim[i][j], rim[i][j + 1], rim[i + 1][j + 1], rim[i + 1][j], tone if j < 2 else tone.lerp(Color("c0586a"), 0.35))
+		if n % 3 == 1:
+			for ring in 3:
+				for i in 8 - ring:
+					var a := TAU * i / (8 - ring) + ring * 0.4
+					var o := Vector3(sin(a), 0, cos(a))
+					var side := Vector3(o.z, 0, -o.x) * 0.075
+					var at := Vector3(0.30, 0.05, -0.25)
+					var tip := at + o * (0.30 - 0.07 * ring) + Vector3.UP * (0.10 + 0.11 * ring)
+					var mid := at + o * (0.17 - 0.04 * ring) + Vector3.UP * (0.03 + 0.05 * ring)
+					_both(st, at, mid - side, tip, mid + side, Color("ffe3ee").lerp(Color("f39ab8"), 0.25 * (2 - ring) + rng.randf() * 0.1))
+		st.generate_normals()
+		return st.commit())
+
+
+# ---- what the named five have ---------------------------------------------------------------------------------------------
+
+static func _both(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	_quad(st, a, b, c, d, col)
+	_quad(st, d, c, b, a, col.darkened(0.12))
+
+
+## A flight feather of 1.1 m, quill to +z: that end arrives first.
+static func feather() -> ArrayMesh:
+	return _once("feather", func():
+		var st := _flat()
+		var ink := Color("2e2646")
+		var sheen := Color("7a62c8")
+		var wide := func(u: float) -> float: return 0.17 * sqrt(sin(PI * clampf(u * 0.90 + 0.07, 0.0, 1.0)))
+		for s in [-1.0, 1.0]:
+			for i in 9:
+				var u := i / 9.0
+				var v := (i + 1) / 9.0
+				var nick := 0.45 if i == (3 if s > 0.0 else 6) else 1.0
+				var za := lerpf(-0.60, 0.24, u)
+				var zb := lerpf(-0.60, 0.24, v)
+				_both(st, Vector3(0, 0, za), Vector3(s * wide.call(u), 0.035, za - 0.09), Vector3(s * wide.call(v) * nick, 0.035, zb - 0.09),
+					Vector3(0, 0, zb), ink.lerp(sheen, 0.75 - 0.6 * u if i % 2 else 0.35 - 0.3 * u))
+		for k in 2:
+			var w := Vector3(0.011, 0, 0) if k == 0 else Vector3(0, 0.011, 0)
+			_both(st, Vector3(0, 0, -0.62) - w * 0.2, Vector3(0, 0, -0.62) + w * 0.2, Vector3(0, 0, 0.50) + w * 1.5, Vector3(0, 0, 0.50) - w * 1.5, Color("d9cdf2"))
+		st.generate_normals()
+		return st.commit())
+
+
+static func feather_mat() -> Material:
+	return _once("feather_mat", func(): return Look.toon(Color.WHITE, {"surface": "none", "vertex_color": true, "emission": Color("#5b3fb4"), "emission_k": 0.5}))
+
+
+## Cushions of moss on whatever looks up on a body's back, in its rest pose: sampled once from the model itself, so they sit
+## on the stone. UV.x = 0 at the foot of a cushion .. 1 on its crown, UV.y = 1 on the small flowers.
+static func moss(body: Node3D) -> ArrayMesh:
+	return _once("moss", func(): return _moss(body))
+
+
+static func _moss(body: Node3D) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4021
+	var found: Array = []            # [at, normal]
+	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D
+		if mi.skin == null or sk == null or mi.mesh == null:
+			continue
+		var to := Transform3D()
+		var n: Node3D = sk
+		while n != null and n != body:
+			to = n.transform * to
+			n = n.get_parent_node_3d()
+		var rest: Array[Transform3D] = []
+		for k in mi.skin.get_bind_count():
+			var b := mi.skin.get_bind_bone(k)
+			if b < 0:
+				b = sk.find_bone(mi.skin.get_bind_name(k))
+			rest.append(to * sk.get_bone_global_rest(b) * mi.skin.get_bind_pose(k) if b >= 0 and sk.get_bone_name(b) == "Body" else Transform3D(Basis.IDENTITY * 0.0, Vector3.INF))
+		for s in mi.mesh.get_surface_count():
+			_upward(mi.mesh.surface_get_arrays(s), rest, rng, found)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var set: Array[Vector3] = []
+	for f in found:
+		if set.size() >= 44:
+			break
+		var near := false
+		for q in set:
+			near = near or q.distance_squared_to(f[0]) < 0.045
+		if not near:
+			set.append(f[0])
+			_cushion(st, f[0], f[1], rng)
+	return st.commit()
+
+
+## Area-weighted places on the faces that look up, in random order.
+static func _upward(a: Array, rest: Array[Transform3D], rng: RandomNumberGenerator, out: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var bones = a[Mesh.ARRAY_BONES]
+	var w = a[Mesh.ARRAY_WEIGHTS]
+	var idx = a[Mesh.ARRAY_INDEX]
+	if v.is_empty() or bones == null or w == null:
+		return
+	var per: int = bones.size() / v.size()
+	var at := PackedVector3Array()
+	at.resize(v.size())
+	for i in v.size():
+		var best := 0
+		for k in per:
+			if w[i * per + k] > w[i * per + best]:
+				best = k
+		var m: Transform3D = rest[clampi(bones[i * per + best], 0, rest.size() - 1)]
+		at[i] = m * v[i] if m.origin.is_finite() else Vector3.INF
+	var n: int = idx.size() if idx != null else v.size()
+	var got: Array = []
+	for i in range(0, n - 2, 3):
+		var p: Vector3 = at[idx[i] if idx != null else i]
+		var q: Vector3 = at[idx[i + 1] if idx != null else i + 1]
+		var r: Vector3 = at[idx[i + 2] if idx != null else i + 2]
+		if not (p.is_finite() and q.is_finite() and r.is_finite()):
+			continue
+		var x := (r - p).cross(q - p)          # clockwise faces look towards the viewer
+		var area := x.length() * 0.5
+		if area < 1e-5 or x.y / (area * 2.0) < 0.35:
+			continue
+		var many := area / 0.012
+		for k in int(many) + (1 if rng.randf() < many - int(many) else 0):
+			var s := sqrt(rng.randf())
+			var t := rng.randf()
+			got.append([p * (1.0 - s) + q * (s * (1.0 - t)) + r * (s * t), x / (area * 2.0)])
+	for i in range(got.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = got[i]
+		got[i] = got[j]
+		got[j] = tmp
+	out.append_array(got)
+
+
+static func _cushion(st: SurfaceTool, at: Vector3, n: Vector3, rng: RandomNumberGenerator) -> void:
+	var u := n.lerp(Vector3.UP, 0.4).normalized()
+	var x := u.cross(Vector3.FORWARD if absf(u.y) > 0.4 else Vector3.UP).normalized()
+	var z := x.cross(u)
+	var r := rng.randf_range(0.13, 0.27)
+	var tone: Color = [Color("4c7a37"), Color("6b9a45"), Color("88ae52"), Color("5d8a52")][rng.randi() % 4]
+	var turn := rng.randf() * TAU
+	var rings := [[1.0, -0.05, 0.0], [0.86, 0.30, 0.45], [0.48, 0.52, 0.85]]
+	var pts: Array = []
+	for j in 3:
+		var ring: Array = []
+		for i in 8:
+			var a := turn + TAU * i / 8.0
+			var d := x * cos(a) + z * sin(a)
+			var k: float = rings[j][0] * r * rng.randf_range(0.86, 1.12)
+			ring.append([at + d * k + u * (rings[j][1] * r), (d * (1.0 - rings[j][2] * 0.8) + u * (0.25 + rings[j][2])).normalized(), rings[j][2]])
+		pts.append(ring)
+	var top := [at + u * r * 0.60, u, 1.0]
+	var put := func(q: Array):
+		st.set_color(tone.darkened(0.30 * (1.0 - q[2])).srgb_to_linear())
+		st.set_uv(Vector2(q[2], 0.0))
+		st.set_normal(q[1])
+		st.add_vertex(q[0])
+	for i in 8:
+		var k := (i + 1) % 8
+		for j in 2:
+			for q in [pts[j][i], pts[j + 1][i], pts[j + 1][k], pts[j][i], pts[j + 1][k], pts[j][k]]:
+				put.call(q)
+		for q in [pts[2][i], top, pts[2][k]]:
+			put.call(q)
+	# a few strands hang where the stone falls away
+	if n.y < 0.75:
+		for i in 3:
+			var d := Vector3(n.x, 0, n.z).normalized().rotated(Vector3.UP, (i - 1) * 0.5)
+			var foot := at + d * r * 0.9
+			var side := d.cross(Vector3.UP) * 0.022
+			var low := foot + d * 0.05 + Vector3.DOWN * rng.randf_range(0.18, 0.42)
+			for q in [[foot - side, d, 0.4], [low, d, 0.1], [foot + side, d, 0.4]]:
+				put.call(q)
+	if rng.randf() < 0.55:
+		for i in rng.randi_range(1, 3):
+			var c: Vector3 = at + u * r * 0.62 + (x * rng.randf_range(-0.5, 0.5) + z * rng.randf_range(-0.5, 0.5)) * r
+			var col := (Color("fff4d2") if rng.randf() < 0.7 else Color("ffd45e")).srgb_to_linear()
+			for k in 5:
+				var a := TAU * k / 5.0
+				var b := a + TAU / 7.0
+				for q in [c, c + (x * cos(a) + z * sin(a)) * 0.034 + u * 0.010, c + (x * cos(b) + z * sin(b)) * 0.034 + u * 0.010]:
+					st.set_color(col)
+					st.set_uv(Vector2(1.0, 1.0))
+					st.set_normal(u)
+					st.add_vertex(q)
+
+
+static func moss_mat() -> ShaderMaterial:
+	return _once("moss_mat", func():
+		var m := ShaderMaterial.new()
+		m.shader = MOSS
+		m.set_shader_parameter("look_noise", Look.noise())
+		m.set_shader_parameter("look_trans", 0.35)
+		return m)
+
+
+## An open drum of radius and height 1: UV.x round, UV.y up.
+static func curtain() -> ArrayMesh:
+	return _once("curtain", func():
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in 7:
+			for i in 57:
+				var a := TAU * i / 56.0
+				st.set_uv(Vector2(i / 56.0, j / 6.0))
+				st.set_normal(Vector3(sin(a), 0, cos(a)))
+				st.add_vertex(Vector3(sin(a), j / 6.0, cos(a)))
+		for j in 6:
+			for i in 56:
+				var k := j * 57 + i
+				for q in [k, k + 57, k + 1, k + 1, k + 57, k + 58]:
+					st.add_index(q)
+		return st.commit())
+
+
+static func curtain_mat() -> ShaderMaterial:
+	return _once("curtain_mat", func():
+		var m := ShaderMaterial.new()
+		m.shader = CURTAIN
+		m.set_shader_parameter("look_noise", Look.noise())
+		return m)

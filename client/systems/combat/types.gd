@@ -205,6 +205,9 @@ static func front(e: Foe, dt: float) -> String:
 		return "busy"
 	if e.data.get("leaving", false):
 		return "busy"
+	if e.data.has("quits"):
+		C.goals.quit(e, dt)
+		return "busy"
 	if C.calm and not e.boss and not e.ignore_calm:
 		e.notice = 0.0
 		e.listen_t = 0.0

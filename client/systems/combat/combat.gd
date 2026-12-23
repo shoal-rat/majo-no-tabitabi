@@ -56,6 +56,7 @@ var shots: Array:
 var struggle:
 	get: return beams.struggle if beams else null
 var encounters: CombatEncounters
+var goals: Goals
 var spawner: CombatSpawner
 var trials: CombatTrials
 var trial:
@@ -82,6 +83,7 @@ var _scale_seen := 1.0
 var _guard_on := false
 var _guard_t := -9.0
 const Feedback := preload("res://systems/combat/feedback.gd")
+const Goals := preload("res://systems/combat/goals.gd")
 var feedback: Feedback
 var contacts := preload("res://systems/combat/contacts.gd").new()
 var _rq := PhysicsRayQueryParameters3D.new()
@@ -111,6 +113,7 @@ func setup() -> void:
 	combo = CombatCombo.new(self)
 	spawner = CombatSpawner.new(self)
 	encounters = CombatEncounters.new(self)
+	goals = Goals.new(self, encounters)
 	trials = CombatTrials.new(self)
 	spar = CombatSpar.new(self)
 	guardians = CombatGuardians.new(self)
@@ -942,6 +945,7 @@ func clear() -> void:
 	spar.abort()
 	trials.abort()
 	guardians.clear()
+	goals.clear()
 	encounters.clear()
 	_shots.clear()
 	beams.clear()
@@ -1027,6 +1031,7 @@ func _physics_process(dt: float) -> void:
 	calm = story_calm or (G.mode != "play")
 	skim = skimming()
 	encounters.update(dt)
+	goals.update(dt)
 	_update_enemies(dt)
 	CombatTricks.update(dt)
 	_track_cover(dt)

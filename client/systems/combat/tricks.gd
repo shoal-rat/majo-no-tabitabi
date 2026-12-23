@@ -14,25 +14,28 @@ class_name CombatTricks
 ##     raider  飞钩  pulls her six metres                                       step aside; a perfect guard pulls him off the broom
 ##     stag    冰栅  five spikes behind her, then the charge                    fire, a heavy blow, or his own antlers
 ##     snake   钻地  comes up under her                                         leave the ring; water or ice on the smoke
-## Only wild foes use them: never the story's waves, spars, trials, guardians. `live` holds what outlasts one attack (a
-## wall, a thread, a fence); a foe that is busy with one has its id in data.part. combat.gd calls update(), soften()
-## (what a blow loses), on_hurt() and on_element().
+## Only wild foes use them: never the story's waves, spars, trials, guardians. The five named ones add a move of their
+## own (named.gd). `live` holds what outlasts one attack (a wall, a thread, a fence); a foe that is busy with one has its
+## id in data.part. combat.gd calls update(), soften() (what a blow loses), on_hurt() and on_element().
 
 const PaperWall := preload("res://systems/combat/paper_wall.gd")
 const Stock := preload("res://systems/combat/stock.gd")
+const Own := preload("res://systems/combat/guardian_moves.gd")
 const GAP := 2.2
 const CLOSE: Array[String] = ["slap", "hop", "lunge", "dive", "slam", "charge", "stomp", "bite", "ring", "swoop"]
-const HELP: Array[String] = ["howl", "dust", "lend", "brace", "link", "burst", "fence", "whistle"]   # no blow: takes no turn
+const HELP: Array[String] = ["howl", "dust", "lend", "brace", "link", "burst", "fence"]   # no blow: takes no turn
 const COL := {
 	"wall": Color("#ffe9b8"), "sling": Color("#e8a45a"), "howl": Color("#ffb46a"), "dust": Color("#f0b4ff"),
 	"lend": Color("#ffa04a"), "brace": Color("#e2d2a8"), "link": Color("#cbb2ff"), "hook": Color("#ff8a5a"),
-	"fence": Color("#8fe4ff"), "burrow": Color("#ff9a4a"), "whistle": Color("#ffd98a"),
+	"fence": Color("#8fe4ff"), "burrow": Color("#ff9a4a"),
 }
 const SLAB_HP := 90.0
 const HOOK_PULL := 6.0
+const HEAPS := 18
 
 static var C
 static var roles: Dictionary = {}
+static var named: Dictionary = {}
 static var close_cap := 2
 static var far_cap := 2
 static var live: Array[Dictionary] = []
@@ -45,10 +48,14 @@ static func install(c) -> void:
 	live.clear()
 	_last = -9.0
 	var d = G.data("foe_roles")
-	roles = d.get("ROLES", {}) if d is Dictionary else {}
-	var t: Dictionary = d.get("TURNS", {}) if d is Dictionary else {}
+	if not (d is Dictionary):
+		d = {}
+	roles = d.get("ROLES", {})
+	named = d.get("NAMED", {})
+	var t: Dictionary = d.get("TURNS", {})
 	close_cap = int(t.get("close", 2))
 	far_cap = int(t.get("far", 2))
+	CombatNamed.install(c)
 
 
 static func clear() -> void:
@@ -101,17 +108,22 @@ static func _wait(e: Foe, dt: float) -> bool:
 	return true
 
 
-## A blow that begins outside the picture is announced at the rim of the crosshair, on the side it comes from.
 static func heads_up(e: Foe) -> void:
+	if e.atk != null and not HELP.has(e.atk.name):
+		threat(e, float(e.atk.windup))
+
+
+## A blow that begins outside the picture is announced at the rim of the crosshair, on the side it comes from.
+static func threat(e: Foe, sec: float) -> void:
 	var cam: Camera3D = G.camera
-	if C == null or cam == null or C.player == null or e.atk == null or HELP.has(e.atk.name) or G.mode != "play" or not cam.is_inside_tree():
+	if C == null or cam == null or C.player == null or G.mode != "play" or not cam.is_inside_tree():
 		return
 	var at := e.center()
 	if cam.is_position_in_frustum(at) or at.distance_to(C.player.pos) > 30.0:
 		return
 	var d: Vector3 = at - C.player.pos
 	d.y = 0.0
-	G.emit("combat:cue", {"kind": "threat", "color": Color("#ffb04a"), "strength": clampf(float(e.atk.windup), 0.35, 1.4),
+	G.emit("combat:cue", {"kind": "threat", "color": Color("#ffb04a"), "strength": clampf(sec, 0.35, 1.4),
 		"direction": d.normalized() if d.length_squared() > 1e-4 else Vector3.BACK})
 	C.sfx("charge", {"pos": e.pos, "vol": 0.55, "pitch": 1.35})
 
@@ -126,6 +138,9 @@ static func think(e: Foe, dt: float) -> bool:
 	var h := part_of(e)
 	if not h.is_empty():
 		return _busy(e, h, dt)
+	if e.named != null and CombatNamed.think(e, dt):
+		_last = C.time
+		return true
 	var r = roles.get(e.type)
 	if r is Dictionary:
 		if not D.has("trick_t"):
@@ -236,6 +251,7 @@ static func update(dt: float) -> void:
 			"pull": on = _pull_step(h)
 			"fence": on = _fence_step(h, dt)
 			"burrow": on = _burrow_step(h)
+			_: on = Own.step(h, dt) if h.kind.begins_with("pg_") else CombatNamed.step(h, dt)
 		if not on:
 			_end(h)
 
@@ -277,6 +293,13 @@ static func _end(h: Dictionary) -> void:
 			h.by.data.erase("part")
 			h.by.hidden = false
 			h.by.sink = 0.0
+			for mi in h.heaps:          # the furrow lies a moment longer
+				_settle(mi)
+		_:
+			if h.kind.begins_with("pg_"):
+				Own.finish(h)
+			else:
+				CombatNamed.finish(h)
 
 
 ## What a busy foe does while its trick lasts.
@@ -305,7 +328,7 @@ static func _busy(e: Foe, h: Dictionary, dt: float) -> bool:
 		"burrow":
 			_dig(e, h, dt)
 			return true
-	return false
+	return CombatNamed.busy(e, h, dt)
 
 
 # ---- hooks from combat.gd -----------------------------------------------------------------------------------------------
@@ -321,7 +344,9 @@ static func soften(e: Foe, n: float, info: Dictionary) -> float:
 	if D.has("dusted") and CombatPacing.is_charm(C, info) and not info.get("reflected", false):
 		_shrug(e, "combat.slip", COL.dust)
 		return 0.0
-	var k := 1.0
+	var k := CombatNamed.soften(e, info) if e.named != null else 1.0
+	if k <= 0.0:
+		return 0.0
 	if D.has("linked"):
 		k *= 0.25
 		if not info.get("dot", false):
@@ -360,6 +385,8 @@ static func on_hurt(e: Foe, n: float, info: Dictionary) -> void:
 		e.stun(1.5)
 		CombatRogues.opening(e, 2.4)
 		solved("howl", e.head_pos(1.5))
+	if e.named != null:
+		CombatNamed.on_hurt(e, info)
 	var h := part_of(e)
 	if h.get("kind") == "link" and not info.get("dot", false):
 		h.hurt += n
@@ -381,9 +408,11 @@ static func reaches(ev: Dictionary, at: Vector3, r: float) -> bool:
 
 
 static func on_element(ev: Dictionary) -> void:
-	if live.is_empty() or ev.get("team") != "player" or not (ev.get("pos") is Vector3):
+	if ev.get("team") != "player" or not (ev.get("pos") is Vector3):
 		return
 	var el := str(ev.get("element"))
+	if el == "fire":
+		_bake(ev)
 	for i in range(live.size() - 1, -1, -1):
 		if i >= live.size():
 			continue
@@ -404,8 +433,11 @@ static func on_element(ev: Dictionary) -> void:
 			"burrow":
 				if (el == "water" or el == "ice") and h.stage == "run" and reaches(ev, h.by.pos, 2.4):
 					_flush_out(h)
-	if el == "fire":
-		_bake(ev)
+			_:
+				if h.kind.begins_with("pg_"):
+					Own.on_element(ev, h, el)
+				else:
+					CombatNamed.on_element(ev, h, el)
 
 
 # ---- 纸墙 a wall of pages --------------------------------------------------------------------------------------------------
@@ -632,7 +664,8 @@ static func _howl(e: Foe) -> bool:
 			en.face(C.player.pos.x, C.player.pos.z, ddt, 3.0)
 			if not a.fired and a.t > beat.n * 0.28:
 				beat.n += 1
-				C.fx.ring(en.head_pos(0.95), 1.6 + beat.n * 0.7, 0.55, COL.howl, 0.05)})
+				C.fx.ring(en.head_pos(0.95), 2.4 + beat.n * 1.3, 0.7, COL.howl, 0.13)
+				C.fx.ring(en.pos + Vector3.UP * 0.15, 3.0 + beat.n * 1.6, 0.8, COL.howl, 0.08)})
 	return e.atk != null
 
 
@@ -790,10 +823,10 @@ static func _raise(e: Foe) -> void:
 
 static func _set_slabs(h: Dictionary) -> void:
 	var by: Foe = h.by
-	for i in h.slabs.size():
+	for i: int in h.slabs.size():
 		var mi: MeshInstance3D = h.slabs[i]
 		var a := (i - 2) * 0.46
-		var r := by.radius + 1.05
+		var r: float = by.radius + 1.05
 		var k := clampf(h.up * 1.7 - 0.16 * absf(i - 2), 0.0, 1.0)
 		var jolt: float = h.shake * 0.05 * sin(h.t * 70.0 + i)
 		mi.position = Vector3(sin(a) * r, -2.6 * (1.0 - k) + 0.04 * sin(h.t * 2.0 + i), cos(a) * r + jolt)
@@ -868,7 +901,7 @@ static func _link(e: Foe) -> bool:
 			return
 		to.data["linked"] = true
 		_begin("link", {"by": en, "to": to, "hurt": 0.0, "blind": 0.0, "see_t": 0.0, "next": 0.0,
-			"beam": C.fx.beam(CombatRogues.hand(en), to.center(), 0.05, COL.link)}, [en])
+			"beam": C.fx.beam(CombatRogues.hand(en), to.center(), 0.07, COL.link)}, [en])
 		C.sfx("bell_small", {"pos": en.pos, "pitch": 0.8}), {
 		"tell": func(en):
 			CombatRogues._gesture(en, "cast_raise")
@@ -897,10 +930,10 @@ static func _link_step(h: Dictionary) -> bool:
 		if h.blind >= 3.0:
 			_cut(h)
 			return false
-	C.fx.set_beam(h.beam, a, b, 0.045 + 0.012 * sin(h.t * 11.0))
+	C.fx.set_beam(h.beam, a, b, 0.075 + 0.02 * sin(h.t * 11.0))
 	if h.t > h.next:
-		h.next = h.t + 0.30
-		C.fx.burst("spark", a.lerp(b, fmod(h.t * 0.83, 1.0)), {"color": COL.link, "scale": 0.55})
+		h.next = h.t + 0.22
+		C.fx.burst("spark", a.lerp(b, fmod(h.t * 0.83, 1.0)), {"color": COL.link, "scale": 0.85})
 		CombatRogues._anim(by, "cast_channel", {"layer": "upper"})
 	return true
 
@@ -942,7 +975,7 @@ static func _hook(e: Foe) -> bool:
 static func _throw(e: Foe, at: Vector3) -> void:
 	var from := CombatRogues.hand(e)
 	var by: WeakRef = weakref(e)
-	var p: Dictionary = C._shots.bolt(CombatRogues._ctx(e), from, (at - from).normalized(), {"el": "earth", "speed": 34.0, "size": 0.34,
+	var p: Dictionary = C._shots.bolt(CombatRogues._ctx(e), from, (at - from).normalized(), {"el": "earth", "speed": 34.0, "size": 0.56,
 		"radius": 0.55, "damage": 6.0, "power": 1.0, "splash": 0.2, "life": 0.85, "color": COL.hook, "body": Stock.grapnel(), "aimed": true,
 		"skin": G.sys("world").details.material() if G.sys("world") and G.sys("world").get("details") else null,
 		"data": {"on_impact": func(q, _at): _hooked(q, by.get_ref())}})
@@ -962,11 +995,11 @@ static func _hook_step(h: Dictionary) -> bool:
 		if by.atk == null or by.atk.name != "hook" or by.atk.fired:
 			return false
 		var hot: float = clampf(by.atk.t / by.atk.windup, 0.0, 1.0)
-		C.fx.set_beam(h.beam, CombatRogues.hand(by), h.aim.at, 0.012 + 0.030 * hot * hot)
+		C.fx.set_beam(h.beam, CombatRogues.hand(by), h.aim.at, 0.022 + 0.055 * hot * hot)
 		return true
 	if not h.p.alive:
 		return h.t < 0.0
-	C.fx.set_beam(h.beam, CombatRogues.hand(by), h.p.pos, 0.026)
+	C.fx.set_beam(h.beam, CombatRogues.hand(by), h.p.pos, 0.045)
 	return true
 
 
@@ -1037,26 +1070,7 @@ static func _grow(e: Foe, spots: Array[Vector3]) -> void:
 	var spikes := []
 	for i in spots.size():
 		var at := spots[i]
-		var root := StaticBody3D.new()
-		root.collision_layer = 1
-		root.collision_mask = 0
-		root.name = "frost_spike"
-		var cs := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = 0.42
-		cyl.height = 2.4
-		cs.shape = cyl
-		cs.position.y = 1.2
-		root.add_child(cs)
-		var mi := MeshInstance3D.new()
-		mi.mesh = Stock.spike(i + e.id)
-		mi.material_override = Stock.spike_mat()
-		mi.rotation.y = i * 1.9
-		root.add_child(mi)
-		C.world.add_child(root)
-		root.global_position = at
-		MvDrawParam.put(mi, "rise", 0.0)
-		spikes.append({"node": root, "mi": mi, "at": at, "melt": -1.0, "rise": 0.0})
+		spikes.append(_spike(at, i + e.id, 1.0))
 		C.fx.burst("shatter_ice", at + Vector3.UP * 0.3, {"scale": 0.6})
 		if C.player_alive() and Vector2(C.player.pos.x - at.x, C.player.pos.z - at.z).length() < 1.1 and absf(C.player.pos.y - at.y) < 1.6:
 			CombatAttacks.hurt_player(C, e, 11.0, {"knock": 5.0, "element": "ice", "from": at})
@@ -1065,16 +1079,48 @@ static func _grow(e: Foe, spots: Array[Vector3]) -> void:
 	C.fx.shake(0.12, 0.2)
 
 
+## One spike of ice that grows out of the ground, k times as tall as a tall one.
+static func _spike(at: Vector3, n: int, k: float) -> Dictionary:
+	var root := StaticBody3D.new()
+	root.collision_layer = 1
+	root.collision_mask = 0
+	root.name = "frost_spike"
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.42 * k
+	cyl.height = 2.4 * k
+	cs.shape = cyl
+	cs.position.y = 1.2 * k
+	root.add_child(cs)
+	var mi := MeshInstance3D.new()
+	mi.mesh = Stock.spike(n)
+	mi.material_override = Stock.spike_mat()
+	mi.rotation.y = n * 1.9
+	mi.scale = Vector3.ONE * k
+	root.add_child(mi)
+	C.world.add_child(root)
+	root.global_position = at
+	MvDrawParam.put(mi, "rise", 0.0)
+	return {"node": root, "mi": mi, "at": at, "melt": -1.0, "rise": 0.0, "t": 0.0}
+
+
 static func _fence_step(h: Dictionary, dt: float) -> bool:
+	_spikes_step(h, dt, 8.0)
+	return not h.spikes.is_empty()
+
+
+## They shoot up, stand for `stay` seconds and melt.
+static func _spikes_step(h: Dictionary, dt: float, stay: float) -> void:
 	for i in range(h.spikes.size() - 1, -1, -1):
 		var s: Dictionary = h.spikes[i]
 		if not is_instance_valid(s.node):
 			h.spikes.remove_at(i)
 			continue
+		s.t += dt
 		if s.rise < 1.0:
 			s.rise = minf(1.0, s.rise + dt * 6.5)
 			MvDrawParam.put(s.mi, "rise", s.rise)
-		if h.t > 8.0 and s.melt < 0.0:
+		if s.t > stay and s.melt < 0.0:
 			s.melt = 0.0
 		if s.melt >= 0.0:
 			s.melt += dt / 0.8
@@ -1084,7 +1130,6 @@ static func _fence_step(h: Dictionary, dt: float) -> bool:
 			if s.melt >= 1.0:
 				_spike_free(s)
 				h.spikes.remove_at(i)
-	return not h.spikes.is_empty()
 
 
 static func _spike_free(s: Dictionary) -> void:
@@ -1119,7 +1164,7 @@ static func _smash(h: Dictionary, s: Dictionary) -> void:
 ## A stag that ran into its own fence (Foe.step, def.on_crash).
 static func crashed(e: Foe) -> void:
 	for h in live:
-		if h.kind != "fence":
+		if h.kind != "fence" and h.kind != "pg_ice":
 			continue
 		for s in h.spikes.duplicate():
 			if Vector2(s.at.x - e.pos.x, s.at.z - e.pos.z).length() < e.radius + 1.5:
@@ -1139,7 +1184,7 @@ static func _burrow(e: Foe) -> bool:
 		return false
 	e.attack("dig", 0.5, 0.0, func(en, _a):
 		en.hidden = true
-		_begin("burrow", {"by": en, "stage": "run", "next": 0.0, "at": en.pos, "due": 0.0, "mark": null}, [en])
+		_begin("burrow", {"by": en, "stage": "run", "next": 0.0, "at": en.pos, "due": 0.0, "mark": null, "heaps": [], "last": en.pos}, [en])
 		C.fx.burst("debris", en.pos, {"scale": 1.0})
 		C.sfx("rock_crumble", {"pos": en.pos}), {
 		"tell": func(en):
@@ -1155,6 +1200,8 @@ static func _dig(e: Foe, h: Dictionary, dt: float) -> void:
 	e.iframes = 0.1
 	e.sink = e.height * 1.15
 	var pp: Vector3 = C.player_pos()
+	if e.pos.distance_squared_to(h.last) > 0.30:
+		_heave(e, h)
 	if h.stage == "run":
 		CombatTypes.go_toward(e, pp.x, pp.z, 8.5, dt, 0.2)
 		if h.t > h.next:
@@ -1173,8 +1220,28 @@ static func _dig(e: Foe, h: Dictionary, dt: float) -> void:
 		CombatTypes.go_toward(e, h.at.x, h.at.z, 9.0, dt, 0.1)
 
 
+## The earth it throws up on its way: a furrow of clods that settles behind it.
+static func _heave(e: Foe, h: Dictionary) -> void:
+	h.last = e.pos
+	var mi: MeshInstance3D
+	if h.heaps.size() < HEAPS:
+		mi = MeshInstance3D.new()
+		mi.mesh = Stock.clods(h.heaps.size() % 3)
+		mi.material_override = Stock.clod_mat()
+		C.world.add_child(mi)
+	else:
+		mi = h.heaps.pop_front()
+	h.heaps.append(mi)
+	mi.global_position = Vector3(e.pos.x, C.land_at(e.pos.x, e.pos.z) - 0.04, e.pos.z)
+	mi.rotation.y = randf() * TAU
+	mi.scale = Vector3.ONE * (0.85 + 0.35 * randf())
+
+
 static func _burrow_step(h: Dictionary) -> bool:
 	var e: Foe = h.by
+	for i: int in h.heaps.size():
+		var heap: MeshInstance3D = h.heaps[i]
+		heap.position.y -= 0.0022 * (h.heaps.size() - i) / HEAPS
 	if e.dead or e.dormant or not e.aggro:
 		C.fx.kill(h.mark)
 		return false
@@ -1190,6 +1257,15 @@ static func _burrow_step(h: Dictionary) -> bool:
 	C.sfx("explosion_small", {"pos": h.at})
 	CombatRogues.opening(e, 1.4)      # half out of the ground: her moment, if she stepped aside
 	return false
+
+
+static func _settle(mi: Node3D) -> void:
+	if not is_instance_valid(mi):
+		return
+	var tw := mi.create_tween()
+	tw.tween_interval(1.6 + randf())
+	tw.tween_property(mi, "position:y", mi.position.y - 0.6, 1.2).set_ease(Tween.EASE_IN)
+	tw.tween_callback(mi.queue_free)
 
 
 static func _surface(e: Foe, h: Dictionary) -> void:

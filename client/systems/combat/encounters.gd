@@ -10,7 +10,7 @@ extends RefCounted
 ## Streaming is by distance to her, twice a second (camps 88 m, 120 m on the broom, gone past 150 m). Groups are
 ## Dictionaries: the camps.json row + {alive: [Foe], spawned, engaged}; a foe's camp and encounter point at its group.
 ## Save (save_state / load_state, web G.state.combat): {cleared: {camp: play_time}, elites: {id: play_time},
-## seen: {type: true}, trials: {best, clears}}.
+## seen: {type: true}, goals: {camp: {t: play_time, n: times}}, trials: {best, clears}}.
 
 const SPAWN_R := 88.0
 const SPAWN_R_AIR := 120.0
@@ -69,7 +69,7 @@ func _init(c) -> void:
 
 
 static func _fresh_state() -> Dictionary:
-	return {"cleared": {}, "elites": {}, "seen": {}, "trials": {"best": 0.0, "clears": 0}}
+	return {"cleared": {}, "elites": {}, "seen": {}, "goals": {}, "trials": {"best": 0.0, "clears": 0}}
 
 
 ## A runtime group from a camps.json row (camps, elites; tests add their own).
@@ -322,6 +322,7 @@ func spawn_camp(c: Dictionary) -> void:
 	# web data.leader (the howl and the call for help) is the core's data.pack_leader
 	if made[0].type == "wolf" and made[0].elite:
 		made[0].data["pack_leader"] = true
+	C.goals.open(c)
 
 
 ## The camp elite roll (web: 18 %, a random member, one random affix): {i, affix} or {}.
@@ -333,7 +334,7 @@ func roll_elite(n: int) -> Dictionary:
 
 
 func spawn_elite(el: Dictionary) -> void:
-	var so := {"camp": el, "hp_mul": float(el.get("hp", 1.5))}
+	var so := {"camp": el, "hp_mul": float(CombatTricks.named.get(el.id, el).get("hp", 1.5))}
 	if el.has("element"):
 		so["element"] = el.element
 	if el.has("wardEl"):
@@ -683,7 +684,7 @@ func update(dt: float) -> void:
 				if e.aggro:
 					c.engaged = true
 		var cl := float(state.cleared.get(c.id, 0.0))
-		var ready := not (cl > 0.0) or tnow - cl > float(c.respawn) or cl > tnow
+		var ready: bool = (not (cl > 0.0) or tnow - cl > float(c.respawn) or cl > tnow) and not C.goals.resting(c.id)
 		if not c.spawned and live and d < pr and ready and C.camps_enabled and _solid_in(float(c.x), float(c.z)):
 			spawn_camp(c)
 		elif c.spawned and d > DESPAWN_R:
@@ -787,7 +788,7 @@ func save_state() -> Dictionary:
 
 func load_state(d: Dictionary) -> void:
 	state = _fresh_state()
-	for k in ["cleared", "elites", "seen"]:
+	for k in ["cleared", "elites", "seen", "goals"]:
 		var v = d.get(k)
 		if v is Dictionary:
 			state[k] = v.duplicate(true)

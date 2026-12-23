@@ -713,6 +713,8 @@ static func knock_off(e: Foe) -> void:
 		return
 	mount(e, false)
 	D.down = 1
+	if D.has("taken"):
+		CombatNamed.restore(e)
 	e.stun(2.2)
 	opening(e, 3.5)
 	e.vel.y = 2.0

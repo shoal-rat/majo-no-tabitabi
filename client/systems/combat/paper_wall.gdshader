@@ -16,6 +16,7 @@ uniform float side = 1.0;                 // which way the gust blows (along the
 
 varying float ember;
 varying float gone;
+varying flat float tone;
 
 void vertex() {
 	float ph = INSTANCE_CUSTOM.x * 6.2831;
@@ -26,6 +27,9 @@ void vertex() {
 	vec3 p = VERTEX;
 	p.z += (sin(t + p.x * 3.0) * 0.10 + sin(t * 2.3 + p.x * 5.0) * 0.035) * loose;
 	p.z += lean * (0.26 + 0.22 * loose);
+	// a slow swell runs along the whole wall
+	p.z += sin(INSTANCE_CUSTOM.y * 9.0 - TIME * 2.6) * 0.16;
+	p.y += sin(INSTANCE_CUSTOM.y * 7.0 + TIME * 1.9 + ph) * 0.06;
 	p.y -= lean * 0.10 * loose;
 	p *= k;
 	// folded, every leaf lies near the ground and swings up from there
@@ -46,6 +50,7 @@ void vertex() {
 	p.z += side * w * (3.0 + 4.0 * INSTANCE_CUSTOM.x);
 	p.y += sin(w * 3.1) * (0.8 + INSTANCE_CUSTOM.x) - w * w * 1.2;
 	VERTEX = p;
+	tone = fract(INSTANCE_CUSTOM.x * 13.7);
 	v_col = vec3(0.0);
 	v_wp = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 }
@@ -53,14 +58,14 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	NORMAL = dot(n, VIEW) < 0.0 ? -n : n;
-	vec3 paper = texture(page, UV).rgb * vec3(1.0, 0.955, 0.85);
+	vec3 paper = texture(page, tone < 0.5 ? UV : vec2(UV.x, 1.0 - UV.y)).rgb * mix(vec3(1.06, 1.03, 0.96), vec3(1.0, 0.89, 0.68), tone * tone);
 	vec3 ash = vec3(0.09, 0.065, 0.06);
 	ALBEDO = mv_surface_out(mix(paper, ash, clamp(ember * 0.75 + gone, 0.0, 1.0)));
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
-	// the ink holds a little of the spell; a burning leaf glows at its rim
+	// daylight and a little of the spell come through the sheet; a burning leaf glows at its rim
 	float rim = max(abs(UV.x - 0.5), abs(UV.y - 0.5)) * 2.0;
-	EMISSION = mv_surface_out(paper * vec3(1.0, 0.86, 0.62) * 0.09 + vec3(1.0, 0.36, 0.07) * ember * (0.8 + 2.4 * smoothstep(0.35, 1.0, rim)));
+	EMISSION = mv_surface_out(paper * vec3(1.0, 0.90, 0.70) * (0.16 + 0.10 * tone) + vec3(1.0, 0.36, 0.07) * ember * (0.8 + 2.4 * smoothstep(0.35, 1.0, rim)));
 	if (torn > 0.72 && fract(sin(dot(floor(UV * 26.0), vec2(12.98, 78.23))) * 43758.5) < (torn - 0.72) * 3.8) {
 		discard;
 	}

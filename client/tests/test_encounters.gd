@@ -27,15 +27,18 @@ func run(t_) -> void:
 	g.params["god"] = true
 	await _ticks(4)
 	C.clear()
-	home = P.pos
+	var start: Vector3 = P.pos
+	home = Vector3(1240.0, C.land_at(1240.0, -120.0), -120.0)      # open grass
+	P.teleport(home)
+	await W.settle(home)
 	await _wings()
 	await _sight()
 	await _unseen()
 	await _ground()
 	C.clear()
 	E.load_state({})
-	P.teleport(home)
-	await W.settle(home)
+	P.teleport(start)
+	await W.settle(start)
 	g.mode = before[0]
 	C.camps_enabled = before[1]
 	C.force_armed = before[2]

@@ -14,7 +14,8 @@ extends RefCounted
 ##      guardian:recede {id, el, quiet}
 ## Arena (update): she is > PAGE_LEAVE (60 m) from the centre → it recedes (toast); it strays > arena + 14 m → it blinks
 ## back to where it rose; she falls → it recedes quietly. Moves: the beam 2.5 s after it rises and again at phase 2, a
-## slow volley of three bolts in its element every 10–13 s (the first at 6 s), both meant for her guard.
+## slow volley of three bolts in its element every 10–13 s (the first at 6 s), both meant for her guard, and from the
+## ninth second on one move that only this guardian has (guardian_moves.gd).
 ## The guardian: an elite (affixes) on combat type `base`, hp = base hp × hpMul (no elite hp factor), the ward of `ward`
 ## (a type with a ward of its own keeps it), persistent, named = site id (phase 2), its own camp (r = arena × 0.7: its
 ## splits recede with it), body ×1.15 over the elite ×1.18. Entrance: summon burst, starburst, flash, heavy shake,
@@ -22,6 +23,7 @@ extends RefCounted
 ## toast 2.6 s later. Arena ring: 18 glyph posts (octahedra 0.22 m, ×2.2 tall) on the arena circle, 0.9 m up, lit
 ## while it is awake (one MultiMeshInstance3D per site, the cfx beam look).
 
+const Own := preload("res://systems/combat/guardian_moves.gd")
 const PAGE_COLOR := {
 	"fire": Color("#ff8a2a"), "water": Color("#58c6ff"), "ice": Color("#aee9ff"), "wind": Color("#b6f5d0"),
 	"thunder": Color("#b98cff"), "earth": Color("#d6a96a"),
@@ -373,6 +375,8 @@ func _moves(s: Dictionary, e: Foe, dt: float) -> void:
 		return
 	var m: Dictionary = s.moves
 	m.t += dt
+	if Own.tick(s, e, dt):
+		return
 	if not m.beamed and m.t > 2.5 and CombatAttacks.beam_attack(C, e, s.beam_o):
 		m.beamed = true
 		m.beam_t = m.t

@@ -24,6 +24,7 @@ const SCREENS := {
 	"reactions": "res://ui/screens/reactions.gd",
 	"coach": "res://ui/screens/coach.gd",
 	"stamina": "res://ui/screens/stamina.gd",
+	"goal": "res://ui/screens/goal.gd",
 	"dialogue": "res://ui/screens/dialogue.gd",
 	"wheel": "res://ui/screens/wheel.gd",
 	"title": "res://ui/screens/title.gd",
@@ -184,6 +185,7 @@ func _build() -> void:
 	_add("reactions", layers.hud)
 	_add("coach", layers.hud)
 	_add("stamina", layers.hud)
+	_add("goal", layers.hud)
 	_add("dialogue", layers.dlg)
 	_add("wheel", layers.wheel)
 	_add("panels", layers.host)
@@ -280,7 +282,7 @@ func _input(e: InputEvent) -> void:
 	input.feed(e)
 
 
-const UPDATE_ORDER := ["wheel", "dialogue", "hud", "foes", "reactions", "coach", "stamina", "stage", "loading"]
+const UPDATE_ORDER := ["wheel", "dialogue", "hud", "foes", "reactions", "coach", "stamina", "goal", "stage", "loading"]
 
 
 func _process(sdt: float) -> void:

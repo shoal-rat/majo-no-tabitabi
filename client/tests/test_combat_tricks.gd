@@ -26,8 +26,9 @@ func run(t_) -> void:
 	C.story_calm = false
 	g.params["god"] = true
 	g.params["nohitstop"] = true
-	base = P.pos
+	base = Vector3(1240.0, C.land_at(1240.0, -120.0), -120.0)      # open grass
 	var W = g.sys("world")
+	P.teleport(base)
 	await W.settle(base)
 	await _ticks(4)
 	for id in CombatTricks.roles:
@@ -55,6 +56,7 @@ func run(t_) -> void:
 		g.params.erase("god")
 	g.params.erase("nohitstop")
 	P.teleport(before[4])
+	await W.settle(before[4])
 
 
 func _ticks(n: int) -> void:
@@ -158,14 +160,15 @@ func _wall() -> void:
 		band = [_foe("paper", -2, 8), _foe("paper", 0, 8.6), _foe("paper", 2, 8)]
 		CombatTricks.start(band[1], "wall")
 		var struck := false
-		for i in 460:
+		for i in 620:
 			await t.physics_frame
 			h = CombatTricks.find("wall")
-			if h.is_empty():
+			if h.is_empty() or guard and h.wall.ended():
 				break
 			if guard:
 				var near: float = h.wall.to_local(P.pos).z
 				P.guarding = h.stage == "rush" and near < 1.7 and near > -1.0
+				P.yaw = 0.0
 				if P.guarding and C.guard_age() > 90.0:
 					C._guard_t = C.time
 					C._guard_on = true

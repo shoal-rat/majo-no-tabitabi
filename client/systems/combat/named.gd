@@ -106,6 +106,8 @@ static func finish(h: Dictionary) -> void:
 			h.by.data.erase("part")
 			h.by.hidden = false
 			h.by.sink = 0.0
+			for o in h.eyes:
+				C.fx.release(o)
 		"theft":
 			C.fx.release(h.orb)
 			h.by.data.erase("taken")
@@ -171,7 +173,7 @@ static func _prowl(e: Foe) -> bool:
 	C.fx.burst("dust", e.pos, {"scale": 0.7})
 	C.sfx("growl", {"pos": e.pos, "pitch": 0.55})
 	C.sfx("leaves", {"pos": e.pos, "vol": 0.9})
-	CombatTricks._begin("prowl", {"by": e, "side": 1.0 if randf() < 0.5 else -1.0, "next": 0.0, "out": -1.0}, [e])
+	CombatTricks._begin("prowl", {"by": e, "side": 1.0 if randf() < 0.5 else -1.0, "next": 0.0, "out": -1.0, "eyes": []}, [e])
 	return true
 
 
@@ -184,7 +186,7 @@ static func _slink(e: Foe, h: Dictionary, dt: float) -> void:
 		e.face(P.pos.x, P.pos.z, dt, 14.0)
 		return
 	# round her in a wide arc, then in behind her back
-	var a := CombatBeasts._her_facing() + PI + h.side * maxf(0.0, 1.5 - h.t * 0.75)
+	var a: float = CombatBeasts._her_facing() + PI + h.side * maxf(0.0, 1.5 - h.t * 0.75)
 	CombatTypes.go_toward(e, P.pos.x + sin(a) * 7.0, P.pos.z + cos(a) * 7.0, 8.4, dt, 0.4)
 	CombatTypes.anim(e, true, true)
 	if h.t > h.next:
@@ -214,6 +216,9 @@ static func _prowl_step(h: Dictionary) -> bool:
 			h.out = h.t + 0.55
 			# two eyes light up in the grass, and he growls: that is the moment to turn round
 			C.fx.burst("charge_done", e.pos + Vector3.UP * 0.7, {"color": Color("#ffd24a"), "scale": 0.8})
+			var side := to.cross(Vector3.UP) * 0.13
+			for k in [-1.0, 1.0]:
+				h.eyes.append(C.fx.orb(e.pos + Vector3.UP * 0.78 + side * k - to * 0.35, 0.075, Color("#ffd24a")))
 			C.fx.flash(e.pos + Vector3.UP * 0.7, Color("#ffcf5a"), 3.0, 0.5, 8.0)
 			C.sfx("growl", {"pos": e.pos, "pitch": 0.85, "vol": 1.0})
 			CombatTricks.threat(e, 1.0)
@@ -297,7 +302,7 @@ static func _theft_step(h: Dictionary) -> bool:
 	if e.dead or e.dormant or h.t > TAKEN_SEC:
 		return false
 	var a: float = h.t * 2.6
-	C.fx.move(h.orb, e.head_pos(1.12) + Vector3(cos(a) * 0.75, 0.18 * sin(a * 1.7), sin(a) * 0.75))
+	h.orb.mi.global_position = e.head_pos(1.12) + Vector3(cos(a) * 0.75, 0.18 * sin(a * 1.7), sin(a) * 0.75)
 	return true
 
 
@@ -373,13 +378,17 @@ static func _grow(e: Foe, dt: float) -> void:
 		var mi: MeshInstance3D = null
 		if crest is MeshInstance3D and crest.get_parent():
 			mi = MeshInstance3D.new()
-			mi.mesh = Stock.moss()
+			mi.mesh = Stock.moss(e.node.get_meta("body"))
 			mi.material_override = Stock.moss_mat()
 			mi.transform = crest.transform
 			crest.get_parent().add_child(mi)
-			D["leave"] = [mi]
-		D["moss"] = {"mi": mi, "dry": 0.0, "pulse": 1.5}
+			e.own(mi.queue_free)       # bodies are pooled: the next golem has no moss
+		D["moss"] = {"mi": mi, "dry": 0.0, "pulse": 1.5, "glow": 0.0}
 	var m: Dictionary = D.moss
+	if m.glow > 0.0:
+		m.glow = maxf(0.0, m.glow - dt * 1.2)
+		if is_instance_valid(m.mi):
+			MvDrawParam.put(m.mi, "pulse", m.glow)
 	if m.dry > 0.0:
 		m.dry -= dt
 		if m.dry <= 0.0:
@@ -397,8 +406,7 @@ static func _grow(e: Foe, dt: float) -> void:
 	C.fx.burst("heal", e.head_pos(0.8), {"scale": 1.3, "color": COL.moss})
 	C.fx.ring(e.pos, 2.4, 0.5, COL.moss)
 	C.sfx("chime", {"pos": e.pos, "pitch": 0.6, "vol": 0.7})
-	if m.mi != null and is_instance_valid(m.mi):
-		MvDrawParam.put(m.mi, "pulse", C.time)
+	m.glow = 1.0
 
 
 static func _tint(m: Dictionary, dry: float) -> void:
@@ -460,7 +468,7 @@ static func _shine(e: Foe, h: Dictionary, dt: float) -> void:
 	h.next = h.t + 1.35
 	h.n += 1
 	e.attack("lance", 0.6, 0.25, func(en, _a):
-		var from := en.head_pos(1.05)
+		var from: Vector3 = en.head_pos(1.05)
 		C._shots.bolt(CombatTypes.ctx(en), from, (P.pos + Vector3.UP * 1.05 - from).normalized(), {"el": "ice", "shape": "lance", "speed": 25.0,
 			"size": 0.6, "damage": 9.0, "turn": 0.5, "life": 2.6})
 		C.sfx("cast_ice", {"pos": from}), {
