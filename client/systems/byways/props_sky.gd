@@ -114,17 +114,26 @@ static func act_leap() -> Node3D:
 				k.face(Vector3(s * 0.15, -0.06, 0.40), Vector3(s * 0.15, -0.10, 0.20), Vector3(s * (0.30 + 0.09 * i), -0.30 - 0.05 * i, -0.06 - 0.12 * i), Vector3(s * (0.36 + 0.09 * i), -0.20 - 0.05 * i, 0.10 - 0.12 * i), KOI.lightened(0.2), k.SILK, 0.0, 0.10)
 			k.bead(Vector3(s * 0.11, 0.05, 0.64), 0.022, 0.022, Color("241c33"), k.BRASS)
 			for i in 5:
-				var a := s * (0.25 + 0.20 * i)
+				var a: float = s * (0.25 + 0.20 * i)
 				k.face(Vector3(0, 0.02 * i, -0.80), Vector3(0, -0.02 * i, -0.80), Vector3(0.05 * s, sin(a) * 0.62 - 0.05, -0.90 - cos(a) * 0.58), Vector3(-0.04 * s, sin(a) * 0.62 + 0.05, -0.90 - cos(a) * 0.58), KOI.lightened(0.15), k.SILK, 0.0, 0.10)
 		for i in 7:
 			k.face(Vector3(0, 0.24, 0.30 - 0.10 * i), Vector3(0, 0.24, 0.21 - 0.10 * i), Vector3(0.02, 0.44 - 0.02 * i, 0.10 - 0.11 * i), Vector3(-0.02, 0.45 - 0.02 * i, 0.20 - 0.11 * i), KOI.lightened(0.2), k.SILK, 0.0, 0.06), 200.0, false)
 	fish.name = "Fish"
 	n.add_child(fish)
-	var glow_ := ember(0.55, 1.5, Color("#ffe2a0"), 0.55)
-	glow_.name = "Glow"
-	glow_.rotation.x = PI * 0.5
-	fish.add_child(glow_)
+	fish.material_override = lit(Color("#ffcf86"), 0.75)
 	return n
+
+
+## A skin in its own vertex colours that shines a little by itself.
+static func lit(col: Color, k: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.6
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = k
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
 
 
 static func _shade(code: String) -> ShaderMaterial:

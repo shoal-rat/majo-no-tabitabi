@@ -5,7 +5,7 @@ extends "res://systems/byways/objectives/sketch.gd"
 ## She stands and looks; the line that runs round the frame closes at the very instant, and then a key puts it on paper.
 ## Too early and the page is empty: it comes again.
 
-const Sky := preload("res://systems/byways/props_sky.gd")
+const Acts := preload("res://systems/byways/props_sky.gd")
 const LEAD := 3.2              # s the line needs to run round the frame
 
 var _act: Node3D
@@ -44,7 +44,7 @@ func tick(dt: float, near: bool) -> int:
 		_cued = false
 		_drop()
 		if _act:
-			Sky.set_act(_act, str(d.act), -1.0, B.time)
+			Acts.set_act(_act, str(d.act), -1.0, B.time)
 		return 0
 	if _act == null:
 		_act = Props.make("act_" + str(d.act))
@@ -55,7 +55,7 @@ func tick(dt: float, near: bool) -> int:
 	var open := num("open", 1.6) * slack()
 	_age += dt
 	# what happens, whether she looks or not
-	Sky.set_act(_act, str(d.act), (_age - every + open * 0.4) / open, B.time)
+	Acts.set_act(_act, str(d.act), (_age - every + open * 0.4) / open, B.time)
 	if not _cued and _age > every - 1.5:
 		_cued = true
 		B.sfx({"birds": "wing_flap", "arc": "wind_chime", "leap": "bubble"}.get(str(d.act), "chime"), {"pos": at, "vol": 0.9})

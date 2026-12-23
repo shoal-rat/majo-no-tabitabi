@@ -3,6 +3,7 @@ extends "res://systems/byways/objective.gd"
 ## {place, r = 6} (she has to be there), v = 2.4, back = 8 (m it backs off when somebody goes at it), sfx = "creak", nudged? (a
 ## line when it touches her)}. Looked at, it stops and studies the horizon. With its nose at her back it is done.
 
+const Coast := preload("res://systems/byways/props_coast.gd")
 const LOOK := 42.0             # degrees off the middle of her view that count as looking
 var _node: Node3D
 var _s := 0.0                  # m it has come
@@ -32,7 +33,7 @@ func _put(dt: float) -> void:
 	# caught in the act it turns its head
 	_node.rotation = Vector3(0.03 * sin(B.time * 0.9), yaw + 0.55 * _shy, 0.045 * sin(B.time * 1.2) + 0.05 * _shy)
 	if _node.has_node("Eyes"):
-		Props.make_look(_node, _shy)
+		Coast.set_eyes(_node, _shy)
 
 
 func _watched() -> bool:

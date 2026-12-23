@@ -47,7 +47,8 @@ static func loft(k, rings: Array, n := 14, kind := 0, marks := Callable()) -> vo
 		var a: Array = rings[maxi(j - 1, 0)]
 		var b: Array = rings[mini(j + 1, m - 1)]
 		var t: Vector3 = (b[0] - a[0]).normalized()
-		var x := U.cross(t).normalized()
+		var x := U.cross(t)
+		x = x.normalized() if x.length_squared() > 0.12 else (R - t * t.x).normalized()   # a line that goes up
 		var y := t.cross(x)
 		var run: float = maxf(0.001, (b[0] - a[0]).length())
 		var slope: float = ((b[1] + b[2]) - (a[1] + a[2])) * 0.5 / run
