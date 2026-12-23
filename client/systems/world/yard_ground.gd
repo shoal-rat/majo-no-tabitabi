@@ -3,10 +3,12 @@ extends RefCounted
 ## rural sites. Draw once into the existing green (trail distance) channel.
 ## No new render pass, material, texture or grass-zone slot.
 ## Beside the hand-measured yards every house outside the city stands on trodden earth: tools/world/wall_frames.py lists the
-## cells within a step of a wall. The street of the crown country is paved from front to front.
+## cells within a step of a wall. In the crown country the earth lies between the paving and the fronts, and people have
+## worn a way to its gate.
 const HALF := 2560.0
 const FEET := "res://data/wall_frames.json"
-const PAVED := [[-1250.0, 455.0, 4.8, 43.5], [-1250.0, 456.5, 10.8, 10.8]]      # x, z, half sizes
+const WORN := [[-1250.0, 455.0, 4.8, 43.5], [-1250.0, 456.5, 10.8, 10.8]]      # x, z, half sizes
+const GATE := [Vector3(-1250.0, 414.0, 3.3), Vector3(-1249.2, 402.0, 3.0), Vector3(-1251.6, 390.0, 2.2), Vector3(-1250.6, 379.0, 1.3)]   # x, z, half width
 var _bytes: PackedByteArray
 var _n: int
 var _cell: float
@@ -92,11 +94,14 @@ func _feet() -> void:
 		for k in range(0, row.size(), 3):
 			var at := (int(row[k + 1]) * _n + int(row[k])) * 8 + 2
 			_bytes.encode_half(at, minf(_bytes.decode_half(at), 0.2 + 0.055 * row[k + 2]))
-	for r: Array in PAVED:
-		for j in range(int((r[1] - r[3] + HALF) / _cell), int((r[1] + r[3] + HALF) / _cell) + 1):
-			for i in range(int((r[0] - r[2] + HALF) / _cell), int((r[0] + r[2] + HALF) / _cell) + 1):
-				if absf((i + 0.5) * _cell - HALF - r[0]) < r[2] and absf((j + 0.5) * _cell - HALF - r[1]) < r[3]:
-					_bytes.encode_half((j * _n + i) * 8 + 2, -2.0)
+	_site = Vector2.ZERO
+	_angle = 0.0
+	for r: Array in WORN:
+		_earth(r[0], r[1], r[2], r[3])
+	for k in GATE.size() - 1:
+		for t in 8:
+			var p: Vector3 = GATE[k].lerp(GATE[k + 1], t / 8.0)
+			_earth(p.x, p.y, p.z)
 
 
 func _farm() -> void:

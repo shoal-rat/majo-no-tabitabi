@@ -80,7 +80,8 @@ vec3 mv_ashlar(vec3 c, vec2 p, float above, vec4 br, float fw) {
 	s *= mix(vec3(0.93, 0.98, 1.07), vec3(1.05, 1.0, 0.93), clamp(br.g + 0.35 * (b.z - 0.5) * near_k, 0.0, 1.0));
 	float way = b.z < 0.5 ? 0.9 : -0.7;
 	float stroke = texture(wall_tex, vec2(p.x + way * p.y, p.y - way * p.x) * vec2(0.36, 1.9) + b.z * 7.0).r - 0.5;
-	s *= 1.0 + hand * (0.30 * stroke + 0.34 * (chip.r - 0.5) - 0.30 * smoothstep(0.62, 0.80, chip.b) + 0.16 * smoothstep(0.16, 0.0, b.w) * step(0.0, b.y));
+	float spall = smoothstep(0.900, 0.915, chip.a) - smoothstep(0.900, 0.915, texture(wall_tex, (p + vec2(0.004, 0.012)) / 1.45 + 0.19).a);
+	s *= 1.0 + hand * (0.30 * stroke + 0.34 * (chip.r - 0.5) - 0.11 * smoothstep(0.900, 0.915, chip.a) - 0.30 * spall + 0.16 * smoothstep(0.16, 0.0, b.w) * step(0.0, b.y));
 	s *= mix(vec3(0.60, 0.59, 0.60), vec3(1.0), b.x) * mix(0.80, 1.05, smoothstep(0.0, 14.0, above));
 	return mv_splash(s * (1.0 - 0.20 * br.b), above, br);
 }
@@ -217,4 +218,78 @@ vec3 mv_thatch(vec3 c, vec2 p, float t, float damp, float fw) {
 	c *= mix(0.70, 1.0, smoothstep(0.0, 0.12, t));
 	float grow = max(1.0 - smoothstep(0.1, 1.8, damp), 0.8 * (1.0 - smoothstep(0.0, 0.42, t))) + 1.1 * (b.g - 0.5) - 0.62;
 	return mix(c, mix(vec3(0.045, 0.080, 0.022), vec3(0.150, 0.205, 0.060), smoothstep(0.3, 0.7, reed.r)), 0.75 * smoothstep(0.0, 0.25, grow));
+}
+
+// Leaves on the wall: m = how deep inside the plant's mass (> 0), kind 0 ivy, 1 creeper turning red, 2 wisteria,
+// 3 climbing rose. nz = brush and noise values here, rich: leaf by leaf near by. Returns the leaf colour and its cover.
+vec4 mv_leaves(vec2 q, float m, int kind, float px, vec4 nz, bool rich) {
+	float near_k = rich ? 1.0 - smoothstep(0.022, 0.070, px) : 0.0;
+	vec3 dark = vec3(0.014, 0.052, 0.030), body = vec3(0.045, 0.142, 0.038), high = vec3(0.170, 0.300, 0.070);
+	if (kind == 1) { float t = smoothstep(0.40, 0.66, nz.g); body = mix(body, vec3(0.300, 0.062, 0.036), t); high = mix(high, vec3(0.560, 0.170, 0.055), t); }
+	float clump = smoothstep(0.30, 0.72, 0.65 * nz.b + 0.35 * nz.a + 0.12 * m);        // the plant hangs in lit bunches
+	vec3 far_c = mix(dark, mix(body, high, smoothstep(0.55, 0.95, clump + 0.35 * (nz.r - 0.5))), 0.25 + 0.75 * clump);
+	float a = smoothstep(0.02, 0.18, m);
+	vec3 c = mix(dark, body, 0.25 * clump);
+	if (near_k > 0.0) {
+		float cov = smoothstep(0.10, 0.26, m);
+		for (int k = 0; k < 3; k++) {
+			float t0 = float(k) * 1.1 + 0.4, size = 0.150 + 0.045 * float(k);
+			vec2 g = mat2(vec2(cos(t0), sin(t0)), vec2(-sin(t0), cos(t0))) * q / size + float(k) * 7.3;
+			vec2 id = floor(g);
+			float r = mv_hash2(id + float(k) * 31.0), r2 = mv_hash2(id.yx + 9.0 + float(k) * 13.0);
+			vec2 p = fract(g) - 0.5 - 0.34 * (vec2(r, r2) - 0.5);
+			float t = -t0 + (r2 - 0.5) * 1.7;             // back upright, then its own tilt
+			p = vec2(p.x * cos(t) - p.y * sin(t), p.x * sin(t) + p.y * cos(t)) * (0.95 + 0.7 * r);
+			float lf = length(vec2(p.x * 1.10, p.y * 0.90 - 0.45 * abs(p.x) + 0.07)) - 0.36;      // a heart, tip down
+			float on = smoothstep(0.03 + px * 3.0, -0.03, lf) * step(0.30 * r2 + 0.07 * float(k) - 0.02, m);
+			float light_ = clump * 0.75 + 0.70 * p.y + 0.55 * (r - 0.5) + 0.14 * float(k) - 0.02;
+			vec3 lc = mix(dark, body, smoothstep(0.0, 0.42, light_));
+			lc = mix(lc, high, smoothstep(0.45, 0.95, light_)) * (1.0 - 0.20 * smoothstep(0.05, 0.0, abs(p.x)));
+			c = mix(c, lc, on);
+			cov = max(cov, on);
+		}
+		c = mix(far_c, c, near_k);
+		a = mix(a, cov, near_k);
+	} else {
+		c = far_c;
+	}
+	if (kind == 2) {           // racemes hang from the plant's lower edge
+		vec2 g = vec2(q.x / 0.21 + 0.35 * sin(floor(q.y / 0.61) * 2.4), 0.0);
+		float lane = floor(g.x), r = mv_hash1(lane + floor(q.y / 0.61) * 5.0), len = 0.30 + 0.30 * r;
+		vec2 f = vec2(fract(g.x) - 0.5 + 0.25 * (r - 0.5), fract(q.y / 0.61 + r) * 0.61 / len);
+		float drop = smoothstep(0.03, -0.05, abs(f.x) - 0.36 * smoothstep(0.0, 0.70, f.y) * smoothstep(1.0, 0.80, f.y));
+		drop *= step(0.46, mv_hash1(lane * 3.1 + floor(q.y / 0.61 + r))) * smoothstep(0.02, 0.12, m) * smoothstep(1.0, 0.45, m);
+		float dots = 0.75 + 0.5 * mv_hash2(floor(q / 0.035));
+		vec3 bloom = mix(vec3(0.24, 0.12, 0.46), vec3(0.62, 0.47, 0.82), clamp(f.y * 0.7 + 0.3 * nz.a, 0.0, 1.0)) * mix(1.0, dots, near_k);
+		c = mix(c, bloom, drop);
+		a = max(a, drop);
+	} else if (kind == 3) {
+		vec2 g = q / 0.23;
+		float r = mv_hash2(floor(g) + 7.0);
+		vec2 f = fract(g) - 0.5 - 0.40 * (vec2(r, fract(r * 7.0)) - 0.5);
+		float b = smoothstep(0.27, 0.21, length(f)) * step(0.62, r + 0.25 * (clump - 0.5)) * smoothstep(0.05, 0.20, m);
+		vec3 petal = mix(vec3(0.62, 0.075, 0.13), vec3(0.92, 0.55, 0.53), smoothstep(0.24, 0.02, length(f + vec2(0.05, -0.06))));
+		c = mix(c, petal, b);
+	}
+	return vec4(c, a);
+}
+
+// Split firewood stacked against a wall: pale faces with their rings, some still in their bark, the dark between them.
+vec3 mv_logs(vec2 q, float fw) {
+	vec2 g = q / vec2(0.165, 0.150), i = floor(g), f = fract(g), at = vec2(0.0), id = i;
+	float a = 9.0, b = 9.0;
+	for (int k = 0; k < 9; k++) {
+		vec2 c = vec2(float(k % 3), float(k / 3)) - 1.0;
+		vec2 d = c + 0.5 + 0.62 * (vec2(mv_hash2(i + c + 5.0), mv_hash2((i + c).yx + 23.0)) - 0.5) - f;
+		float l = dot(d, d);
+		if (l < a) { b = a; a = l; at = d; id = i + c; } else if (l < b) { b = l; }
+	}
+	float edge = sqrt(b) - sqrt(a), h = mv_hash2(id + 41.0), h2 = mv_hash2(id.yx + 3.0), near_k = 1.0 - smoothstep(0.010, 0.045, fw);
+	vec2 heart = at + 0.55 * (vec2(h2, fract(h * 9.0)) - 0.5) * step(0.35, h);      // split ones show their heart at a corner
+	float r = length(heart);
+	vec3 c = mix(vec3(0.50, 0.265, 0.110), vec3(0.76, 0.52, 0.27), h) * (1.0 - 0.32 * smoothstep(0.28, 0.0, r));
+	c *= 1.0 + near_k * (0.13 * sin(r * 46.0 + 3.0 * h2) - 0.45 * smoothstep(0.035, 0.0, abs(heart.x * h2 - heart.y * (1.0 - h2))) * step(0.55, h2));
+	c = mix(c, vec3(0.120, 0.070, 0.042), smoothstep(0.21, 0.12, edge) * step(h, 0.42));
+	c *= 1.0 - 0.55 * at.y;                                                          // lit from over the pile
+	return mix(vec3(0.028, 0.017, 0.012), c, mix(0.80, smoothstep(0.03, 0.11 + fw * 3.0, edge), near_k));
 }

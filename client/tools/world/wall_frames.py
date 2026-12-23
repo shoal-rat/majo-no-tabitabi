@@ -297,11 +297,12 @@ def main():
             at = ndimage.distance_transform_edt(each == 0, return_distances=False, return_indices=True)
             lodger = own[each[at[0], at[1]]]
         low = np.minimum(covers(seen), roof)
-        # a ceiling at least 2.5 m wide both ways: a room or an arcade
-        dry = ndimage.binary_opening(low < 5.0, np.ones((5, 5), bool))
-        # an eave reaches the cell its wall reads even where the grid cuts it: spread by one cell
-        spread = lambda v: np.minimum(v, ndimage.minimum_filter(np.where(v < 90, v, 99.0), 3))
-        low, roof = spread(low), spread(roof)
+        # a ceiling at least 2.5 m wide both ways from wall to wall: a room or an arcade, not the awning before it
+        dry = ndimage.binary_opening((low < 5.0) & ~wall, np.ones((5, 5), bool))
+        dry |= wall & ndimage.binary_dilation(dry)
+        # an eave reaches the cell its wall reads even where the grid cuts it: spread by one cell. Not so an awning, whose
+        # shade would run on along the wall beside it
+        roof = np.minimum(roof, ndimage.minimum_filter(np.where(roof < 90, roof, 99.0), 3))
         far = ndimage.distance_transform_edt(~wall) * CELL
         near = ndimage.distance_transform_edt(widest == 0, return_indices=True) if widest.any() else None
         cut = int((RIM - 4) / CELL)

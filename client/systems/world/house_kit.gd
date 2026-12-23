@@ -64,7 +64,7 @@ func make(piece: String, v: int, m := 0.0) -> Array:
 		"loft": _loft(v)
 		"scope": _scope()
 		"turret": _turret(v)
-		"pipe": _pipe(m)
+		"pipe": _pipe(v, m)
 		"crates": _crates(v)
 		"barrels": _barrels(v)
 		"tubs": _tubs(v)
@@ -657,16 +657,16 @@ func _window_box(v: int) -> void:
 		trail(Vector3(-0.30 + 0.55 * i, -0.14, 0.24), 0.30 + 0.16 * absf(sin(i * 2.0 + v)), i + v, PETALS[v % 5])
 
 
-func _pipe(high: float) -> void:
-	turned(Vector3.ZERO, [0.052, 0.0, 0.052, high - 0.28], LEAD, 5, HEWN)
-	turned(U * (high - 0.30), [0.055, 0.0, 0.135, 0.14, 0.15, 0.27, 0.05, 0.22], LEAD.lightened(0.10), 5, HEWN)
-	beam(U * 0.02, Vector3(0, -0.17, -0.12), 0.092, LEAD, HEWN)
-	var y := 1.1
-	_fine = true
-	while y < high - 0.8:
-		block(Vector3(0, y, -0.05), Vector3(0.15, 0.05, 0.22), LEAD.darkened(0.25), Basis.IDENTITY, HEWN)
-		y += 2.35
-	_fine = false
+func _pipe(v: int, high: float) -> void:
+	var metal: Color = [Color("4f6b5f"), Color("3d4149"), Color("7a4b33")][v % 3]
+	turned(Vector3.ZERO, [0.048, 0.0, 0.048, high - 0.28], metal, 6, HEWN)
+	turned(U * (high - 0.34), [0.050, 0.0, 0.070, 0.10, 0.155, 0.13, 0.165, 0.31, 0.13, 0.32, 0.04, 0.25], metal.lightened(0.12), 6, HEWN)
+	beam(U * 0.02, Vector3(0, -0.17, -0.12), 0.088, metal, HEWN)
+	var y := 0.75
+	while y < high - 0.7:
+		turned(U * y, [0.050, 0.0, 0.066, 0.015, 0.066, 0.075, 0.050, 0.09], metal.lightened(0.20), 6, HEWN)
+		block(Vector3(0, y + 0.045, -0.09), Vector3(0.05, 0.05, 0.16), metal.darkened(0.35), Basis.IDENTITY, HEWN)
+		y += 1.575
 
 
 # ---- on the roofs: the origin lies on the tiles
@@ -985,24 +985,31 @@ func _posters(v: int) -> void:
 ## Split logs under a lean-to, 1.9 m wide.
 func _logs(v: int) -> void:
 	for s: float in [-0.92, 0.92]:
-		beam(Vector3(s, 0, 0.58), Vector3(s, 1.32, 0.58), 0.09, OAK, HEWN)
-		beam(Vector3(s, 0, 0.07), Vector3(s, 1.56, 0.07), 0.09, OAK, HEWN)
-	block(Vector3(0, 0.56, 0.27), Vector3(1.74, 1.02, 0.44), Color("4a3424"), Basis.IDENTITY, HEWN)
-	for k in 6:
-		var n := 10 - k % 2
-		for i in n:
-			var r := 0.080 + 0.012 * sin(i * 2.7 + k * 1.9 + v)
-			var c := Vector3((i - (n - 1) * 0.5) * 0.176, 0.10 + 0.158 * k, 0.51 + 0.025 * sin(i * 5.0 + k))
-			var at := _p.size()
-			var col := Color("d6a468").darkened(0.24 * absf(sin(i * 1.3 + k * 2.1 + v)))
-			for j in 5:
-				var a := TAU * j / 5.0 + i
-				point(c + Vector3(sin(a), cos(a), 0) * r, F, col, HEWN, 0.0)
-			_tri.append_array(PackedInt32Array([at, at + 1, at + 2, at, at + 2, at + 3, at, at + 3, at + 4]))
+		beam(Vector3(s, 0, 0.60), Vector3(s, 1.30, 0.60), 0.085, OAK, HEWN)
+		beam(Vector3(s, 0, 0.07), Vector3(s, 1.56, 0.07), 0.085, OAK, HEWN)
+		beam(Vector3(s, 1.22, 0.64), Vector3(s, 1.50, 0.02), 0.07, OAK, HEWN)
+	block(Vector3(0, 0.54, 0.26), Vector3(1.75, 1.0, 0.42), Color("5b4030"), Basis.IDENTITY, HEWN)
+	var at := _p.size()
+	for j in 6:
+		for i in 9:
+			var out := 0.51 + 0.035 * sin(i * 2.7 + j * 1.9 + v * 2.0) - (0.05 if j == 5 else 0.0)
+			var up := 0.03 + 0.202 * j + (0.045 * sin(i * 1.7 + v) if j == 5 else 0.0)
+			point(Vector3((i - 4) * 0.2185, up, out), F, Color(0, 0, 36.0 / 64.0), PRINT, 0.0)
+	for j in 5:
+		for i in 8:
+			var k := at + j * 9 + i
+			_tri.append_array(PackedInt32Array([k, k + 10, k + 1, k, k + 9, k + 10]))
 	for i in 5:
-		var x := R * ((i - 2) * 0.42 - 0.205)
-		face(x + Vector3(0, 1.34 + 0.02 * (i % 2), 0.80), x + Vector3(0.40, 1.34 + 0.02 * (i % 2), 0.80), x + Vector3(0.40, 1.64, 0), x + Vector3(0, 1.64, 0),
-			Color("8a6a4a").lerp(LEAVES[3], 0.35 * (i % 2)), HEWN)
+		var c := Vector3(-0.72 + 0.36 * i + 0.07 * sin(i * 3.0 + v), 0.20 + 0.70 * absf(sin(i * 1.9 + v * 1.3)), 0.50)
+		var r := 0.062 + 0.012 * sin(i * 2.0 + v)
+		turned(c, [r, 0.0, r, 0.10, r * 0.93, 0.105, 0.001, 0.106], Color("6a4a33"), 8, HEWN, Basis(R, -F, U))
+		turned(c + F * 0.104, [r * 0.84, 0.0, 0.001, 0.004], Color("d9ab6c"), 8, HEWN, Basis(R, -F, U))
+	for i in 6:                                          # boards against the rain, no two of one length
+		var x := R * ((i - 3) * 0.345)
+		var low := 0.82 + 0.05 * sin(i * 2.3 + v)
+		var wood := Color("8a6a4a").lerp(Color("77806a"), 0.5 * absf(sin(i * 1.7 + v)))
+		face(x + Vector3(0.01, 1.24, low), x + Vector3(0.34, 1.24, low), x + Vector3(0.34, 1.60, 0), x + Vector3(0.01, 1.60, 0), wood, HEWN)
+		face(x + Vector3(0.34, 1.24, low), x + Vector3(0.01, 1.24, low), x + Vector3(0.01, 1.205, low - 0.01), x + Vector3(0.34, 1.205, low - 0.01), wood.darkened(0.3), HEWN)
 	if v % 2:                                          # the block and the axe
 		turned(Vector3(1.28, 0, 0.62), [0.23, 0.0, 0.21, 0.42, 0.01, 0.43], Color("a87a4c"), 9, HEWN)
 		beam(Vector3(1.26, 0.45, 0.66), Vector3(1.58, 0.98, 0.70), 0.035, OAK)
@@ -1047,27 +1054,36 @@ func _bed(v: int) -> void:
 			blade(p + U * 0.05, radial(k * 2.1 + i) * 0.26 + U * 0.22, 0.09, LEAVES[(i + k) % 4])
 
 
-## Ivy or a climbing rose over a wall: high metres up, broad at the foot, in tongues at the top.
+## A climbing plant, high metres up a wall: ivy, a rose, creeper turning red, wisteria. The sheet's leaves are painted by
+## render/wall.gdshaderinc mv_leaves, its colour says how deep inside the plant a point lies.
 func _creeper(v: int, high: float) -> void:
-	var n := int(high * 34.0)
-	for i in n:
-		var t := fposmod(i * 0.618 + v * 0.37, 1.0)
-		var y := high * t * t * 0.45 + high * t * 0.55
-		var reach := (1.15 - 0.62 * t) * (1.0 + 0.35 * sin(t * 9.0 + v))
-		var x := (fposmod(i * 0.7549, 1.0) * 2.0 - 1.0) * reach + 0.25 * sin(t * 5.0 + v)
-		var c := Vector3(x, y, 0.03 + 0.05 * fposmod(i * 0.41, 1.0))
-		var a := i * 2.4
-		var r := 0.17 + 0.05 * sin(i * 1.7)
-		var col: Color = LEAVES[(i + v) % 4].darkened(0.10 + 0.22 * fposmod(i * 0.31, 1.0))
-		var at := _p.size()
-		for k in 5:                                    # a five-cornered leaf mass, tipped off the wall
-			var d := Vector3(sin(a + TAU * k / 5.0), cos(a + TAU * k / 5.0), 0) * r * (1.0 if k % 2 else 0.72)
-			point(c + d + F * (0.10 * (0.5 - d.y / r) * 0.6), (F + U * 0.55 + d * 1.5).normalized(), col, GREEN, 0.25 + t * 0.4)
-		_tri.append_array(PackedInt32Array([at, at + 2, at + 1, at, at + 3, at + 2, at, at + 4, at + 3]))
-		if i % 2 == 0:
-			blade(c + F * 0.06, Vector3(sin(a), cos(a) - 0.5, 0.35) * 0.19, 0.12, LEAVES[(i + v + 1) % 4].lightened(0.06))
-		if v % 2 and i % 4 == 1:
-			bloom(c + F * 0.10, (F + U * 0.4).normalized(), 0.075, PETALS[(v / 2 * 3) % 5][i / 4 % 2])
+	var rows := int(high / 0.5) + 1
+	var at := _p.size()
+	for j in rows + 1:
+		var t := float(j) / rows
+		var half := lerpf(0.50, 1.30, smoothstep(0.0, 0.7, t))
+		var lean := 0.22 * sin(t * 4.0 + v * 2.0)
+		for i in 7:
+			var x := (i - 3) / 3.0 * 1.35
+			var m := 1.0 - absf(x - lean) / half - 1.05 * t * t
+			point(Vector3(x, high * 1.04 * t, 0.03 + 0.11 * clampf(m, 0.0, 1.0)), F, Color(clampf((m + 0.6) / 1.6, 0.0, 1.0), 0, (32 + [0, 3, 1, 2][v % 4]) / 64.0), PRINT, 0.0)
+	for j in rows:
+		for i in 6:
+			var k := at + j * 7 + i
+			_tri.append_array(PackedInt32Array([k, k + 8, k + 1, k, k + 7, k + 8]))
+	for k in 3:
+		var path := PackedVector3Array()
+		for j in 5:
+			path.append(Vector3((k - 1) * (0.10 + 0.10 * j) + 0.06 * sin(j * 2.0 + k + v), 0.34 * j, 0.035 + 0.02 * sin(j * 1.7 + k)))
+		cord(path, 0.024 - 0.004 * k, Color("6b4a34"), BASE, 4)
+	for i in 26:
+		var t := fposmod(i * 0.618 + v * 0.37, 1.0) * 0.86
+		var half := lerpf(0.50, 1.30, smoothstep(0.0, 0.7, t)) * (0.96 - 1.0 * t * t)
+		var side := 1.0 if i % 2 else -1.0
+		var p := Vector3(side * half + 0.22 * sin(t * 4.0 + v * 2.0), high * 1.04 * t + 0.05, 0.07)
+		blade(p, Vector3(side * 0.10, 0.05 * sin(i * 2.0) - 0.04, 0.09), 0.055, LEAVES[(i + v) % 4])
+		if v % 4 == 1 and i % 3 == 0:
+			bloom(p + Vector3(-0.2 * side, 0.1, 0.09), (F + U * 0.3).normalized(), 0.07, PETALS[0][i / 3 % 2])
 
 
 ## Two courses of field stones along the foot of a wall, long metres.

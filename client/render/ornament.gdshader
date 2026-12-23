@@ -114,7 +114,7 @@ void vertex() {
 		stone = kind == 20.0 ? 7.0 : kind - 8.0;
 		wall_at = p - MODEL_MATRIX[3].xyz;
 		wall_up = vec2(UV.y * length(MODEL_MATRIX[1].xyz), mv_hash2(floor(MODEL_MATRIX[3].xz * 0.5)));
-	} else if (kind == 21.0 || kind == 23.0 || kind >= 28.0) {
+	} else if (kind == 21.0 || kind == 23.0 || kind == 28.0 || kind == 29.0) {
 		// the fittings of the City of Magic's houses (systems/world/house_kit.gd): tiles in the house's own pigment
 		// with the height of their eave, bricks, dressed stone and joinery, printed signs
 		stone = kind == 21.0 ? 8.0 : kind == 23.0 ? 9.0 : kind - 18.0;
@@ -215,8 +215,18 @@ void fragment() {
 		vec2 run = normalize(vec2(n.z, -n.x) + vec2(1e-5)), p = vec2(dot(wall_at.xz, run), wall_at.y);
 		float px = 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		if (stone > 10.5) {
+			// a picture of the sheet; from 32 on a climbing plant (its cover in red), 36 a stack of firewood
 			float cell = floor(pigment.b * 64.0 + 0.5);
-			ALBEDO = mv_colour_sample(texture(sign_tex, (vec2(mod(cell, 8.0), floor(cell / 8.0)) + clamp(pigment.rg, 0.01, 0.99)) / vec2(8.0, 4.0))).rgb;
+			if (cell > 35.5) {
+				ALBEDO = mv_logs(p, px);
+			} else if (cell > 31.5) {
+				vec4 b = texture(wall_tex, p / 4.3 + 0.17), b2 = texture(wall_tex, p / 1.9 + 0.61);
+				float m = pigment.r * 1.6 - 0.6 + 0.9 * (b.g - 0.5) + 0.7 * (b2.g - 0.5);
+				vec4 lf = mv_leaves(p, m, int(cell) - 32, px, vec4(b2.r, b.g, b2.g, b.r), true);
+				if (lf.a < 0.5) discard;
+				ALBEDO = lf.rgb;
+				wall_light = vec2(0.62 + 0.38 * smoothstep(0.0, 0.7, m), 1.0);
+			} else ALBEDO = mv_colour_sample(texture(sign_tex, (vec2(mod(cell, 8.0), floor(cell / 8.0)) + clamp(pigment.rg, 0.01, 0.99)) / vec2(8.0, 4.0))).rgb;
 		} else if (stone > 9.5) {
 			// a broad brush for the large tones, the plane's or the chisel's strokes when she stands close
 			vec4 b = texture(wall_tex, p / 3.1 + 0.27), fine = texture(wall_tex, p.yx * vec2(0.45, 1.7) + 0.63);

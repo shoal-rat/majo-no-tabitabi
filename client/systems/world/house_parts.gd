@@ -17,7 +17,7 @@ enum {ROOF, LIFE, TRIM, FINE, SHADE}
 ## Piece in the data -> [layer, variants, step the measure is rounded to]
 const PIECES := {
 	"stack": [ROOF, 3, 0.35], "dormer": [ROOF, 12, 0.1], "finial": [ROOF, 6, 0.0], "vane": [ROOF, 4, 0.0], "mast": [ROOF, 4, 0.0],
-	"arbour": [ROOF, 3, 0.0], "loft": [ROOF, 4, 0.0], "scope": [ROOF, 1, 0.0], "turret": [ROOF, 4, 0.0], "pipe": [ROOF, 1, 0.05],
+	"arbour": [ROOF, 3, 0.0], "loft": [ROOF, 4, 0.0], "scope": [ROOF, 1, 0.0], "turret": [ROOF, 4, 0.0], "pipe": [ROOF, 3, 0.05],
 	"bal_garden": [LIFE, 5, 0.0], "bal_linen": [LIFE, 3, 0.0], "bal_parlour": [LIFE, 3, 0.0], "bal_herbs": [LIFE, 3, 0.0],
 	"bal_witch": [LIFE, 3, 0.0], "awning": [LIFE, 4, 0.0], "wash": [LIFE, 3, 0.5], "flags": [LIFE, 3, 0.5], "sign": [LIFE, 16, 0.0], "board": [LIFE, 16, 0.0],
 	"crates": [LIFE, 6, 0.0], "barrels": [LIFE, 4, 0.0], "tubs": [LIFE, 5, 0.0], "posters": [LIFE, 9, 0.0],

@@ -196,6 +196,8 @@ void vertex() {
 		float sag = sin(v_wp.x * 0.83 + 1.7 * sin(v_wp.z * 0.31)) * sin(v_wp.z * 0.71 + 1.3 * sin(v_wp.x * 0.27));
 		VERTEX.y += 0.075 * sag;
 	}
+	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0 && abs(v_wp.y - 30.085) < 0.008)
+		VERTEX.y -= 0.04;                          // joint bars the bake lays across the City's lanes: the paving has its own
 }
 
 void fragment() {
@@ -284,9 +286,9 @@ void fragment() {
 				}
 			} else {
 				if (surf.x == 1.0) {
-					int no = frame_house(fr, v_wp.xz - out_ * 0.3);
-					if ((no & 127) < CITY && no < 128) c.rgb = mv_boards(c.rgb, wall_p, above, below, px);
-					else if (above > 3.3 && (no & 127) < LANDMARK) c.rgb = mv_beam(c.rgb, no & 127);
+					int no = frame_house(fr, v_wp.xz - out_ * 0.3) & 127;
+					if (no < CITY) { if (dry < 0.5) c.rgb = mv_boards(c.rgb, wall_p, above, below, px); }
+					else if (no < LANDMARK && above > 3.3) c.rgb = mv_beam(c.rgb, no);
 				}
 				vec4 nz = texture(look_noise, vec2(wall_p.x * 0.21, v_wp.y * 0.013 + 0.31));
 				float grime = (1.0 - smoothstep(0.1, 0.55 + 0.75 * (nz.g * 0.6 + nz.b * 0.4), above)) * side * weather_k * (1.0 - 0.7 * dry);
@@ -298,6 +300,14 @@ void fragment() {
 			float edge = above < 0.6 ? frame_wall(frame_find(v_wp.xz), v_wp.xz) : 3.0;
 			c.rgb = mv_paving(c.rgb, v_wp.xz, edge, max(floor_fw.x, floor_fw.y));
 			v_wall = vec2(0.52 + 0.48 * smoothstep(0.0, 1.3, edge), 1.0);
+		}
+		if (surf.x == 0.0 && c.g > 2.7 * c.b && c.g > 1.75 * c.r && c.g < 2.6 * c.r) {
+			// hedges, tubs and flower beds of the bake are plain green lumps: their leaves are painted here
+			hand = true;
+			vec3 flat_ = abs(face_n);
+			vec2 q = 1.7 * (flat_.y > 0.72 ? v_wp.xz : vec2(dot(v_wp.xz, vec2(facing.y, -facing.x)), v_wp.y));
+			vec4 nz = texture(wall_tex, q / 3.7), n2 = texture(wall_tex, q / 1.9 + 0.4);
+			c.rgb = mv_leaves(q, 0.75, 0, 1.7 * max(max(floor_fw.x, floor_fw.y), rise_fw), vec4(n2.r, nz.g, n2.g, nz.r), true).rgb * clamp(mv_lum(c.rgb) / 0.155, 0.75, 1.5);
 		}
 		if ((surf.x == 6.0 || surf.x == 5.0) && above > 1.5) {
 			Frame fr = frame_find(v_wp.xz);

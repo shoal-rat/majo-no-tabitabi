@@ -136,6 +136,7 @@ def along(t, taken):
     for key, (floor, _) in VILLAGES.items():
         cx, cz = t.rows[key]["centre"]
         middle = {"5_11": (-1250.0, None), "18_10": (2220.0, 45.0), "18_9": (2055.0, 0.0)}[key]
+        panes = [(cx + p[0], p[1], cz + p[2], p[4], p[5]) for p in json.loads((DATA / "window_trim.json").read_text()).get(key, {}).get("panes", [])]
         for i, (x0, z0, x1, z1) in enumerate(t.homes(key)):
             mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
             to = np.array([middle[0] - mx, 0.0 if middle[1] is None else middle[1] - mz])
@@ -171,18 +172,21 @@ def along(t, taken):
                     t.lay(key, kind, p, yaw, seed=rnd(i, f, k, 73) * 255)
                     taken.append((p[0], p[2], w / 2 + 0.35))
                     left -= 1
-                # ivy up one corner of the backs and sides
-                if rnd(i, f, 80) < (0.25 if front else 0.55):
-                    for k in range(5):
-                        off = (rnd(i, f, k, 81) - 0.5) * (wide - 2.6)
+                # ivy or a rose up one corner of the backs and sides, where no window looks out
+                if rnd(i, f, 80) < (0.35 if front else 0.75):
+                    for k in range(16):
+                        off = (rnd(i, f, k, 81) - 0.5) * (wide - 3.0)
                         q = np.array([mx, 0.0, mz]) + r * off + out * (half + 1.8)
                         q[1] = t.floor(q - out * 1.6, floor)
-                        high = 3.0 + 2.0 * rnd(i, f, k, 82)
-                        hit = [t.hits.ray(q + r * a + (0, y, 0), -out, 3.0) for a in (-1.0, 0, 1.0) for y in np.arange(0.4, high, 0.45)]
+                        high = 2.5 + 0.5 * int(4.99 * rnd(i, f, k, 82))
+                        hit = [t.hits.ray(q + r * a + (0, y, 0), -out, 3.0) for y in np.arange(0.3, high, 0.3) for a in np.linspace(-1, 1, 7) * min(0.6 + 0.35 * y, 1.3)]
                         m = min(v[0] for v in hit)
                         if any(v[1] < 0 or v[2] < 0.99 for v in hit) or max(v[0] for v in hit) - m > 0.16:
                             continue
                         p = q + out * (0.0 - m)
+                        if any(abs((w[0] - p[0]) * out[0] + (w[2] - p[2]) * out[2]) < 0.6 and abs((w[0] - p[0]) * r[0] + (w[2] - p[2]) * r[2]) < w[3] / 2 + 1.15
+                               and w[1] - w[4] / 2 < p[1] + high for w in panes):
+                            continue
                         if any(math.hypot(b[0] - p[0], b[1] - p[2]) < b[2] * 0.6 + 0.9 for b in taken):
                             continue
                         t.lay(key, "creeper", p, yaw, high, rnd(i, f, k, 83) * 255)
