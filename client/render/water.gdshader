@@ -614,10 +614,10 @@ void fragment() {
 		seen = w_walk(VERTEX, (VIEW_MATRIX * vec4(up.x, max(up.y, 0.03), up.z, 0.0)).xyz, PROJECTION_MATRIX, ip, 0.0015 + rough * 0.05);
 		seen.a *= fresh * (1.0 - smoothstep(90.0, 140.0, dist));
 	}
-	refl = mix(refl, seen.rgb * mix(vec3(1.0), vec3(0.66, 0.80, 0.82), fresh), seen.a);       // a bank is deeper and cooler in fresh water than it stands
+	refl = mix(refl, seen.rgb * mix(vec3(1.0), vec3(0.86, 0.95, 0.92), fresh), seen.a);       // a bank is deeper and cooler in fresh water than it stands
 	float open = 1.0 - seen.a;         // how much of the reflection is sky
 	// the banks read a little more than they would by angle alone, on calm water
-	F = mix(F, max(F, mix(0.14, 0.50, smoothstep(0.60, 0.10, down)) * mix(0.5, 1.0, fresh)), seen.a);
+	F = mix(F, max(F, mix(0.24, 0.62, smoothstep(0.60, 0.10, down)) * mix(0.4, 1.0, fresh)), seen.a);
 	F = max(F, 0.34 * pow(1.0 - clamp(dot(-view, nw), 0.0, 1.0), 3.0) * edge_k);      // the film the sand carries (mv_shore_ground)
 	F *= 1.0 - foam;
 	F = max(F, 0.46 * low * smoothstep(0.20, 0.03, down) * (1.0 - foam));      // the evening sky lies on the far sea
@@ -643,8 +643,9 @@ void fragment() {
 		vec2 gl = w_glints(FRAGCOORD.xy, k, heap, t);
 		float hot = near_g > 0.0 ? smoothstep(0.45, 0.95, exp(-dot(miss, miss) / 0.0011)) : 0.0;     // a face that mirrors the disc itself
 		float spark = mix(gl.x, hot * 6.0, near_g) + gl.y * 5.0;
-		// the sheen between the glints is cool by day (warm light on blue turns mauve), the low sun's own at dusk
-		vec3 sheen = k * k * mix(0.20 * vec3(0.66, 0.96, 1.10), vec3(1.15), i == 0 ? mv_sky.y : 0.0);
+		// the sheen between the glints is cool by day (warm light on blue turns mauve), the low sun's own at dusk; seen
+		// from above it is one soft glow, or it would trace every facet with a hard edge
+		vec3 sheen = mix(k * k, 0.5 * pow(k, 0.6), smoothstep(0.25, 0.60, down)) * mix(0.20 * vec3(0.66, 0.96, 1.10), vec3(1.15), i == 0 ? mv_sky.y : 0.0);
 		path_light += lamp * (sheen + spark) * (0.35 + 0.65 * F) * (1.0 - foam) * open;
 	}
 	// the eclipse: the golden ring in a calmer copy of the surface, the dark Moon in it
@@ -680,9 +681,12 @@ void fragment() {
 			bed = mix(bed, dot(bed, vec3(0.30, 0.50, 0.20)) * vec3(0.80, 1.00, 1.08), 0.6 * grey);
 			vec2 cu = hit.xz + mv_sun_dir.xz * below * 0.6, cx = dFdx(cu), cy = dFdy(cu);
 			// the net's cells are 0.4 m wide: it is drawn while a pixel holds a fifth of one or less, and not where the bed
-			// lies edge on to the eye
+			// lies edge on to the eye or stands as a wall; a low sun hardly gets into the water
 			float wide = max(dot(cx, cx), dot(cy, cy)), flat_on = abs(cx.x * cy.y - cx.y * cy.x) / max(wide, 1e-9);
-			float ck = smoothstep(0.02, 0.35, below) * (1.0 - smoothstep(1.6, 5.0, below)) * (1.0 - smoothstep(0.003, 0.02, wide)) * smoothstep(0.05, 0.24, flat_on) * sun_vis;
+			vec3 wall = cross(dFdx(hit), dFdy(hit));
+			float ck = smoothstep(0.02, 0.35, below) * (1.0 - smoothstep(1.6, 5.0, below)) * (1.0 - smoothstep(0.003, 0.02, wide))
+				* smoothstep(0.05, 0.24, flat_on) * smoothstep(0.45, 0.80, abs(wall.y) / max(length(wall), 1e-9))
+				* sun_vis * smoothstep(-0.05, 0.42, mv_sun_dir.y);
 			if (ck > 0.01) {
 				float c1 = texture(wave_tex, vec3(cu / 3.9 + vec2(t * 0.031, t * 0.019), 0.0)).a;
 				float c2 = texture(wave_tex, vec3(mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6)) * cu / 4.7 - vec2(t * 0.027, -t * 0.021), 0.0)).a;

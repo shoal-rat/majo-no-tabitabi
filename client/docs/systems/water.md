@@ -43,8 +43,9 @@ shallow is turquoise from every angle. Things standing in the water count throug
   (`shelf.png`): a pale shelf for 12 m, full depth from 240 m, the deep from 680 m, each bent by noise into banks and
   tongues, with weed and sand between them.
 - **Bed.** What the screen holds behind the water, bent by the waves, softened with the way through and robbed of its red
-  first. Caustics lie on it down to 1.6 m and fade out by 5 m. They stop where a pixel would hold more than one of their
-  threads or the bed lies nearly edge on to the eye: there they only made scratches.
+  first. Caustics lie on it down to 1.6 m and fade out by 5 m, and with a low sun, whose light hardly gets into the water.
+  They stop on steep rock, where a pixel would hold more than one of their threads, and where the bed lies nearly edge on
+  to the eye: there they only made scratches.
 - **Fresh water** (rivers, lakes, waters closed in by land) is greener and darkens to a deep lake colour.
 - **Horizon.** The last two degrees take the light of the air above them, so the sea ends in the sky's own colour. At
   dusk and under cloud half of that stays the sea's own mirror, or the bright band would lift far islands off the water.
