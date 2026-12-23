@@ -35,6 +35,10 @@ const OVER_BLOUSE := [Vector2(1.286, 0.0660), Vector2(1.270, 0.0790), Vector2(1.
 	Vector2(1.180, 0.1145), Vector2(1.145, 0.1195), Vector2(1.110, 0.1225), Vector2(1.078, 0.1220)]
 const OVER_JABOT := [Vector2(1.286, 0.0710), Vector2(1.270, 0.0890), Vector2(1.255, 0.1085), Vector2(1.235, 0.1300), Vector2(1.210, 0.1440),
 	Vector2(1.180, 0.1510), Vector2(1.145, 0.1500), Vector2(1.110, 0.1490), Vector2(1.078, 0.1470)]
+## the ribbon from the split of the collar down to the knot (two rows), then the knot: height, half width, how far forward (the knot:
+## before the line), depth of the colour
+const KNOT := [[1.3105, 0.0090, 0.0350, 0.3], [1.2895, 0.0105, 0.0600, 0.8], [1.2900, 0.0145, 0.0030, 0.2], [1.2835, 0.0165, 0.0170, 0.0],
+	[1.2755, 0.0164, 0.0135, 0.0], [1.2670, 0.0145, 0.0108, 0.1], [1.2600, 0.0112, 0.0045, 0.6]]
 ## the yoke from its little frill down over the chest: height, half width, how far it reaches forward and back
 const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620], [1.3125, 0.0465, 0.0370, 0.0570], [1.2990, 0.0600, 0.0500, 0.0680], [1.2790, 0.0890, 0.0690, 0.0840],
 	[1.2480, 0.1300, 0.0800, 0.0850], [1.2050, 0.1480, 0.1010, 0.0900]]
@@ -273,18 +277,17 @@ static func ribbon(a: Array, skin: Skin, line: Array, fine: bool) -> Array:
 					+ 0.25 * smoothstep(0.8, 1.0, absf(u)), 0.0, 1.0)))
 		s.dress()
 		sheets.append(s)
-	var knot := Grid.Sheet.plain(7, 11 if fine else 7, binds[0])
+	var knot := Grid.Sheet.plain(KNOT.size(), 11 if fine else 7, binds[0])
 	for r in knot.rows:
-		var v := float(r) / (knot.rows - 1)
-		var half := 0.0155 - 0.0040 * v + 0.0016 * sin(PI * v)
+		var cut: Array = KNOT[r]
+		var tied := 0.0 if r < 2 else 1.0
+		var ahead: float = cut[2] + tied * _ahead(line, cut[0])
 		for j in knot.cols:
 			var u := 2.0 * j / (knot.cols - 1) - 1.0
-			var y := 1.286 - 0.0245 * v
-			var fold := cos(PI * (2.0 * u + 0.25 + 0.3 * v))
-			knot.p[r * knot.cols + j] = Vector3(half * u, y - 0.0015 * u * u,
-				_ahead(line, y) + 0.0065 + 0.0055 * sin(PI * (0.12 + 0.76 * v)) - 0.0095 * u * u + 0.0009 * fold)
-			knot.uv[r * knot.cols + j] = Vector2(0.5 + 0.2 * u, 1.0 - v)
-			tone.append(Color.WHITE.lerp(CREASE, clampf(0.5 * maxf(-fold, 0.0) + 0.35 * smoothstep(0.75, 1.0, absf(u)) + 0.4 * smoothstep(0.8, 1.0, v), 0.0, 1.0)))
+			var fold := tied * cos(PI * (2.0 * u + 0.25 + 0.05 * r))
+			knot.p[r * knot.cols + j] = Vector3(cut[1] * u, cut[0] - lerpf(0.0012, 0.0035, tied) * u * u, ahead - lerpf(0.0020, 0.0095, tied) * u * u + 0.0009 * fold)
+			knot.uv[r * knot.cols + j] = Vector2(0.5 + 0.2 * u, 1.0 - float(r) / (knot.rows - 1))
+			tone.append(Color.WHITE.lerp(CREASE, clampf(cut[3] + 0.5 * maxf(-fold, 0.0) + 0.35 * smoothstep(0.75, 1.0, absf(u)), 0.0, 1.0)))
 	knot.dress()
 	sheets.append(knot)
 	for s: Grid.Sheet in sheets:
