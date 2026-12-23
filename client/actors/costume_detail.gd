@@ -9,8 +9,6 @@ const LIGHT := Color("ffe5a1")
 const DARK := Color("694051")
 const INK := Color("392950")
 const ENAMEL := Color("4288be")
-const SILVER := Color("e0dced")
-const UNDER := Color("9f9abd")
 const OUTFITS := ["char_elaina", "char_elaina_apprentice", "char_elaina_voile", "char_fran"]
 static var _cache := {}
 
@@ -29,8 +27,7 @@ var _hair: Array
 ## Two sleeves in the apprentice asset are tubes with seven bone-weighted sections.
 ## Resample the profile, normals and weights together, easing through shoulder and elbow.
 ## UV layout identifies the controls even when the importer reorders the vertices.
-static func tailor(root: Node, id: String, hair := "") -> void:
-	Groom.comb(root, id, hair)
+static func tailor(root: Node, id: String) -> void:
 	if id != "char_elaina_apprentice" or G.quality.get("name") == "low":
 		return
 	var mi := root.find_child("apprentice_blouse", true, false) as MeshInstance3D

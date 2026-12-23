@@ -177,7 +177,8 @@ const DrawSkin := preload("res://actors/draw_skin.gd")
 ## that will be handed to Look before dressing the moving skeleton.
 static func fit_rest_mesh(m: Node3D, id: String, hair := "") -> void:
 	preload("res://actors/rest_fit.gd").apply(m, id)
-	preload("res://actors/costume_detail.gd").tailor(m, id, hair)
+	preload("res://actors/groom.gd").comb(m, id, hair)
+	preload("res://actors/costume_detail.gd").tailor(m, id)
 
 
 ## hair: a style of the person's own in place of the model's (actors/groom.gd OWN)
