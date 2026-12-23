@@ -13,6 +13,7 @@ const SCREE := 4
 const SPIRES := 5
 const LAYER := "Understory"
 var _surfaces := []
+var _taken: Array[Vector3] = []      # x, z, r²: ground that something stands on now and then (_stood_on)
 var _material: ShaderMaterial
 var _fields: Array[PackedByteArray] = []
 var _wood: Array[PackedByteArray] = []
@@ -26,6 +27,28 @@ func setup(quality: String) -> void:
 	_material.set_shader_parameter("reach", 28.0 if _tier == 1 else 49.0 if _tier == 2 else 76.0)
 	for i in TYPES:
 		_surfaces.append(Plants.new().make(i))
+	_stood_on()
+
+
+## The pedlar's waysides, the wells and the hour plates (data/shops.json, arts_sources.json): nothing grows up through them.
+func _stood_on() -> void:
+	_taken.clear()
+	var toby: Dictionary = G.data("shops", {}).get("pedlar", {})
+	for s: Dictionary in toby.get("stops", []):
+		var wagon := Transform3D(Basis(Vector3.UP, s.yaw), Vector3(s.x, 0, s.z))
+		for p: Array in toby.get("plot", []):
+			var c := wagon * Vector3(p[0], 0, p[1])
+			_taken.append(Vector3(c.x, c.z, p[2] ** 2))
+	var arts: Dictionary = G.data("arts_sources", {})
+	for s: Dictionary in arts.get("wells", []) + arts.get("dials", []):
+		_taken.append(Vector3(s.x, s.z, (float(s.get("r", 1.0)) + 1.4) ** 2))
+
+
+static func _on(taken: Array[Vector3], x: float, z: float) -> bool:
+	for p in taken:
+		if (x - p.x) ** 2 + (z - p.y) ** 2 < p.z:
+			return true
+	return false
 
 
 func index_map(img: Image, woodland: bool) -> void:
@@ -56,6 +79,7 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 	rng.seed = k * 73547 + 721
 	var off_x := i * 256 - 2560
 	var off_z := j * 256 - 2560
+	var taken := _taken.filter(func(p): return absf(p.x - off_x - 128) < 134.0 and absf(p.y - off_z - 128) < 134.0)
 	for v in COUNT:
 		var z := off_z + v * 2 + 1
 		for u in COUNT:
@@ -85,6 +109,8 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 			if (x - 2220) ** 2 + (z - 50) ** 2 < 170 * 170 and (path > 3.4 or (x - 2220) ** 2 + (z - 50) ** 2 < 64 * 64):
 				continue
 			if (x + 1330) ** 2 + (z - 255) ** 2 < 65 * 65 or (x - 2100) ** 2 + (z + 84) ** 2 < 13 * 13:
+				continue
+			if not taken.is_empty() and _on(taken, x, z):
 				continue
 			var dx := vertices[q + 1].y - y
 			var dz := vertices[q + 129].y - y

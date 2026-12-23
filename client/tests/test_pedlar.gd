@@ -48,6 +48,7 @@ func run(t_) -> void:
 	t.ok(not D.open and D.scene == null, "nobody on the road before she has read the book at home")
 	sv.state["quests"] = {"apprentice": {"state": "done", "step": 99, "vars": {}}}
 	_round()
+	_open_ground()
 	await _meeting()
 	await _stock()
 	await _horse()
@@ -313,6 +314,26 @@ func _until(cond: Callable, ticks: int) -> void:
 		if cond.call():
 			return
 		await _ticks(1)
+
+
+## The flowers of the wayside stand round the wagon and its horse, never in them, on all six days.
+func _open_ground() -> void:
+	var through := []
+	var beside := 0
+	for s: Dictionary in D.D.stops:
+		var i := floori((float(s.x) + 2560.0) / 256.0)
+		var j := floori((float(s.z) + 2560.0) / 256.0)
+		var mid := Vector3(i * 256.0 - 2432.0, 0, j * 256.0 - 2432.0)
+		var inv := Transform3D(Basis(Vector3.UP, float(s.yaw)), Vector3(s.x, 0, s.z)).affine_inverse()
+		for b: PackedFloat32Array in W._build_tile(i, j, 0, W._version)[6]:
+			for k in range(0, b.size(), 12):
+				var p := inv * (mid + Vector3(b[k + 3], 0, b[k + 11]))
+				if p.x > -3.0 and p.x < 5.0 and absf(p.z - 0.6) < 1.9:
+					through.append(s.id)
+				elif Vector2(p.x, p.z).length() < 16.0:
+					beside += 1
+	t.eq(through, [], "nothing grows up through the wagon or the horse")
+	t.ok(beside > 10, "and the wayside is in flower round them (%d plants)" % beside)
 
 
 func _ticks(n: int) -> void:

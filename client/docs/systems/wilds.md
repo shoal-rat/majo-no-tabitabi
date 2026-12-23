@@ -93,7 +93,9 @@ thread only hands it over. The horse's eight materials are painted into the vert
 bowed canvas comes from the Central European *Planwagen*, the fold-down counter from French fairground vans, the glass
 bells along the eaves from the furin sellers of Japan, the horse's straw hat with holes for the ears from the carriage
 horses of Provence and Sicily. Built within 230 m, dropped beyond 280 m, with a lamp at night and in the rain. While he
-stands there the grass under it stays short (`world.set_grass_zone`). `cast.hosts` lets the dialogue find him, as it finds the errands' travellers.
+stands there the grass under it stays short (`world.set_grass_zone`); on the plot itself (`plot` in shops.json, in the
+wagon's frame) no flowers are planted at all (`world/understory.gd`). `cast.hosts` lets the dialogue find him, as it finds
+the errands' travellers.
 
 Another system can put a ware on either counter: `collect.add_stock("pedlar", {"item": "sun_tea", "price": 14, "n": 3})`
 returns its key, `drop_stock` takes it away again. Such rows are saved.
