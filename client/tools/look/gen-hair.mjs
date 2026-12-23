@@ -846,6 +846,10 @@ function bun(hat) {
       F([[part * (1 - k * 0.6) + s * 3, mix(54, top, k), 8], [s * mix(26, 64, k), mix(58, top + 15, k) + j, 13], [s * mix(66, 128, k), mix(75, 60, k) + j, 14], [s * mix(116, 172, k), mix(95, 86, k) + j, 12]], [[s * mix(0.030, 0.005, k), mix(1.348, 1.374, k), -0.094]],
         { w: S.j(11, 15), tile: any(S, [0, 4, 5]), tone: S.j(0.4, 0.9), depth: i % 2 ? 0.7 : 1, v: [0, 0.75], gap: 3 });
     }
+    // the curtain: from the parting down over the temple and the top of the ear
+    for (const [h, w, tone, tile, depth] of [[4, 14, 0.42, 5, 0.6], [-5, 14, 0.82, 4, 1], [10, 11, 0.62, 2, 0.8]]) {
+      F([[part + s * 3, 51, 8], [part * 0.5 + s * 24, 60 + h * 0.5, 14], [s * 58, 81 + h, 17], [s * 90, 98 + h, 15], [s * 128, 103 + h * 0.4, 12]], [[s * 0.030, 1.345, -0.093]], { w, tile, tone, depth, v: [0, 0.75], gap: 3 });
+    }
     F([[180 - s * 26, top - 1, 11], [180 - s * 20, 52, 13], [180 - s * 9, 82, 12]], [[s * 0.004, 1.372, -0.096]], { w: 16, tile: 5, tone: 0.5, v: [0, 0.75], gap: 3, depth: 0.8 });
     // the short hair at the nape, drawn up
     for (const [d, w] of [[128, 12], [148, 12], [168, 12]]) F([[s * d, 126, 2], [s * (d + 6), 112, 7], [s * mix(d, 180, 0.5), 100, 10]], [], { w, tile: 1, tone: S.j(0.3, 0.6), depth: 0.4, root: 0.9, v: [0.93, 0.3], batch: S.under });
