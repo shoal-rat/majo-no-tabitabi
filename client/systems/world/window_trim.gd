@@ -5,7 +5,7 @@ const INDEX := "res://data/window_trim.json"
 var shops := preload("res://systems/world/shopfront.gd").new()
 var street := preload("res://systems/world/street.gd").new()
 var fronts := preload("res://systems/world/facades.gd").new()
-var shade := preload("res://systems/world/far_shade.gd").new()
+var afar := preload("res://systems/world/far_town.gd").new()
 var rooms := preload("res://systems/world/window_rooms.gd").new()
 # Outer gardens behind the nine buildings. The existing tree and hedge
 # buffers provide the same foliage tint, wind, seasons and distant models.
@@ -106,7 +106,7 @@ func prepare(all := false) -> void:
 	shops.prepare(all)
 	fronts.parts.prepare(all)
 	if G.camera:
-		shade.follow(G.camera.global_position)
+		afar.follow(G.camera.global_position, all)
 
 
 ## The outside of a room she can walk into (parts.json, category shell).
@@ -123,7 +123,7 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 	if not local or not factory.is_valid():
 		return
 	fronts.attach(local, chunk, relief)
-	shade.attach(local, chunk)
+	afar.attach(local, chunk)
 	rooms.attach(local, str(chunk.key), chunk.get("hash"))
 	var row: Dictionary = _rows.get(chunk.get("key", ""), {})
 	if row.is_empty() or row.hash != chunk.get("hash"):
