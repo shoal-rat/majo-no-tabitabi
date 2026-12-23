@@ -160,48 +160,71 @@ static func set_bird(n: Node3D, beat: float, sits := false) -> void:
 static func nest(cups = 5) -> Node3D:
 	var n := Node3D.new()
 	n.add_child(node("nest", func(k):
-		for i in 64:
+		k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.24, 0.0), Vector2(0.40, 0.07), Vector2(0.44, 0.17), Vector2(0.42, 0.235), Vector2(0.36, 0.245), Vector2(0.29, 0.17), Vector2(0.20, 0.10), Vector2(0.004, 0.08)]), Color("8a6c4e"), 22)
+		for i in 92:
 			var a := i * 2.399
-			var h := 0.05 + 0.22 * fmod(i * 0.377, 1.0)
-			var r := 0.34 + 0.10 * h * 3.0 * 0.5
+			var h := 0.02 + 0.235 * fmod(i * 0.377, 1.0)
+			var r := 0.40 + 0.055 * sin(PI * h / 0.26) + 0.012 * sin(i * 2.9)
 			var p := Vector3(sin(a) * r, h, cos(a) * r)
-			var d := Vector3(cos(a + 0.35 * sin(i * 1.7)), 0.16 * sin(i * 2.3), -sin(a + 0.35 * sin(i * 1.7)))
-			k.beam(p - d * 0.19, p + d * 0.19, 0.012 + 0.008 * fmod(i * 0.61, 1.0), Color("7d6047").lerp(Color("b79a72"), fmod(i * 0.43, 1.0)))
-		k.lathe(Vector3(0, 0.05, 0), PackedVector2Array([Vector2(0.37, 0.12), Vector2(0.30, 0.03), Vector2(0.004, 0.0)]), Color("a88c68"), 14), 80.0))
+			var d := Vector3(cos(a + 0.32 * sin(i * 1.7)), 0.20 * sin(i * 2.3), -sin(a + 0.32 * sin(i * 1.7)))
+			var l := 0.12 + 0.07 * fmod(i * 0.53, 1.0)
+			k.beam(p - d * l, p + d * l, 0.010 + 0.007 * fmod(i * 0.61, 1.0), Color("6d523c").lerp(Color("c2a57c"), fmod(i * 0.43, 1.0)))
+		# a shoelace, half a tape measure, a parking ticket from the town hall
+		k.cord(PackedVector3Array([Vector3(0.18, 0.25, 0.37), Vector3(0.30, 0.22, 0.34), Vector3(0.40, 0.13, 0.24), Vector3(0.47, 0.03, 0.20), Vector3(0.53, 0.006, 0.28)]), 0.007, Color("c86f77"), k.BASE, 5)
+		for i in 7:
+			var x := -0.46 + 0.012 * sin(i * 1.3)
+			k.face(Vector3(x - 0.004 * i, 0.235 - 0.034 * i, 0.05), Vector3(x - 0.004 * i, 0.235 - 0.034 * i, 0.085), Vector3(x - 0.004 * (i + 1), 0.201 - 0.034 * i, 0.085), Vector3(x - 0.004 * (i + 1), 0.201 - 0.034 * i, 0.05), Color("f0d27a") if i % 2 else Color("fff3cf"))
+		k.face(Vector3(-0.20, 0.10, -0.46), Vector3(-0.04, 0.12, -0.475), Vector3(-0.05, 0.25, -0.44), Vector3(-0.21, 0.23, -0.43), PAPER), 80.0))
 	n.add_child(node("nestlings", func(k):
 		for i in 5:
 			var a := TAU * i / 5.0 + 0.3
-			var c := Vector3(sin(a) * 0.17, 0.155, cos(a) * 0.17)
+			var c := Vector3(sin(a) * 0.185, 0.185, cos(a) * 0.185)
 			var out := Vector3(sin(a), 0, cos(a))
+			var fluff := DOWN.lightened(0.10 * (i % 2))
 			loft(k, [
-				[c - U * 0.09, 0.05, 0.05, DOWN.darkened(0.25), DOWN],
-				[c - U * 0.03, 0.085, 0.085, DOWN.darkened(0.18), DOWN],
-				[c + U * 0.05, 0.078, 0.078, DOWN.darkened(0.28), DOWN],
-				[c + U * 0.11 + out * 0.02, 0.058, 0.058, CAP, CAP.lightened(0.2)],
-				[c + U * 0.155 + out * 0.03, 0.028, 0.028, CAP, CAP],
-				[c + U * 0.172 + out * 0.032, 0.002, 0.002, CAP, CAP]], 9)
+				[c - U * 0.10, 0.05, 0.05, fluff.darkened(0.20), fluff],
+				[c - U * 0.04, 0.095, 0.095, fluff.darkened(0.14), fluff],
+				[c + U * 0.05, 0.088, 0.088, fluff.darkened(0.22), fluff],
+				[c + U * 0.10 + out * 0.012, 0.070, 0.070, CAP.lightened(0.12), fluff],
+				[c + U * 0.155 + out * 0.022, 0.068, 0.068, CAP, CAP.lightened(0.25)],
+				[c + U * 0.205 + out * 0.026, 0.040, 0.040, CAP, CAP],
+				[c + U * 0.225 + out * 0.026, 0.003, 0.003, CAP, CAP]], 12)
 			for s in [-1.0, 1.0]:
 				var x: Vector3 = U.cross(out) * s
-				k.bead(c + U * 0.115 + out * 0.070 + x * 0.030, 0.012, 0.012, Color("0f0d14"), k.BRASS)
+				k.bead(c + U * 0.168 + out * 0.072 + x * 0.040, 0.016, 0.018, Color("0f0d14"), k.BRASS)
+				k.bead(c + U * 0.175 + out * 0.087 + x * 0.040, 0.005, 0.005, Color("fffdf6"))
 			# always hungry
-			k.lathe(c + U * 0.095 + out * 0.075, PackedVector2Array([Vector2(0.003, 0.05), Vector2(0.024, 0.035), Vector2(0.030, 0.0)]), Color("f2a24a"), 6, k.BASE, k.axis_basis((out + U * 0.35).normalized())), 60.0))
+			var up := (out * 0.8 + U * 0.55).normalized()
+			k.lathe(c + U * 0.140 + out * 0.075, PackedVector2Array([Vector2(0.024, 0.0), Vector2(0.036, 0.040), Vector2(0.030, 0.043), Vector2(0.004, 0.012)]), Color("f2a24a"), 8, k.BASE, k.axis_basis(up))
+			k.lathe(c + U * 0.140 + out * 0.075 + up * 0.026, PackedVector2Array([Vector2(0.028, 0.010), Vector2(0.004, 0.0)]), Color("c2453f"), 8, k.BASE, k.axis_basis(up)), 60.0))
 	if int(cups) != 0:
 		n.add_child(cups_ring(int(cups)))
 	return n
 
 
-## What the chicks drink from.
+## What the chicks drink from, on the rim.
 static func cups_ring(kind := 5) -> Node3D:
 	var c := node("nest_cups_%d" % kind, func(k):
 		for i in 5:
 			var a := TAU * i / 5.0 + 0.3
-			var p := Vector3(sin(a) * 0.36, 0.265, cos(a) * 0.36)
+			var p := Vector3(sin(a) * 0.385, 0.240, cos(a) * 0.385)
 			if kind > 0:
 				_thimble(k, p, 0.9)
 			else:
-				k.lathe(p, PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.036, 0.012), Vector2(0.046, 0.042), Vector2(0.038, 0.044), Vector2(0.004, 0.022)]), Color("a9784a"), 8), 60.0)
+				_shell(k, p, i), 60.0)
 	c.name = "Cups"
 	return c
+
+
+## Half a walnut shell, open side up, a little water in it when `wet`.
+static func _shell(k, p: Vector3, i: int, wet := true) -> void:
+	k.lathe(p, PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.036, 0.010), Vector2(0.054, 0.034), Vector2(0.056, 0.050), Vector2(0.048, 0.050)]), Color("a9784a").darkened(0.06 * (i % 3)), 12)
+	k.lathe(p, PackedVector2Array([Vector2(0.048, 0.050), Vector2(0.040, 0.026), Vector2(0.004, 0.016)]), Color("e2c090"), 12)
+	if wet:
+		k.lathe(p, PackedVector2Array([Vector2(0.044, 0.038), Vector2(0.004, 0.0385)]), Color("a9d3ec"), 12, k.BRASS)
+	for j in 5:
+		var a := j * TAU / 5.0 + i
+		k.cord(PackedVector3Array([p + Vector3(sin(a) * 0.012, 0.002, cos(a) * 0.012), p + Vector3(sin(a + 0.4) * 0.046, 0.018, cos(a + 0.4) * 0.046), p + Vector3(sin(a + 0.6) * 0.057, 0.044, cos(a + 0.6) * 0.057)]), 0.003, Color("7f5736"), k.BASE, 4)
 
 
 static func _thimble(k, p: Vector3, s: float) -> void:
@@ -224,15 +247,11 @@ static func blue_feather() -> Node3D:
 		k.cord(PackedVector3Array([Vector3(0, 0.018, -0.07), Vector3(0, 0.024, 0.15), Vector3(0, 0.055, 0.44)]), 0.004, Color("f2f4f7"), k.BASE, 4), 90.0, false)
 
 
-## Half a walnut shell.
+## Walnut shells somebody has left lying.
 static func walnut() -> Node3D:
 	return node("walnut", func(k):
 		for j in 3:
-			var p := Vector3(0.09 * sin(j * 2.2), 0.0, 0.08 * cos(j * 2.2))
-			k.lathe(p, PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.040, 0.012), Vector2(0.056, 0.046), Vector2(0.047, 0.048), Vector2(0.004, 0.020)]), Color("a9784a").darkened(0.06 * j), 10)
-			for i in 4:
-				var a := i * TAU / 4.0 + j
-				k.cord(PackedVector3Array([p + Vector3(sin(a) * 0.012, 0.0, cos(a) * 0.012), p + Vector3(sin(a + 0.4) * 0.046, 0.016, cos(a + 0.4) * 0.046), p + Vector3(sin(a + 0.6) * 0.057, 0.044, cos(a + 0.6) * 0.057)]), 0.003, Color("7f5736"), k.BASE, 4), 60.0)
+			_shell(k, Vector3(0.09 * sin(j * 2.2), 0.0, 0.08 * cos(j * 2.2)), j, false), 60.0)
 
 
 # ---- the choir -------------------------------------------------------------------------------------------------------

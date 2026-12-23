@@ -83,14 +83,23 @@ func setup() -> void:
 	mail = Mail.new(self)
 	paper = Sign.new(self, root)
 	Mail.add_goods()
-	var I = G.sys("interact")
-	if I:
-		for id: String in people.defs:
-			_handles.append(I.add({"get_pos": _talk_pos.bind(id), "radius": 2.8, "priority": 3, "broom": true,
-				"enabled": _talk_enabled.bind(id), "prompt": func(): return tt("prompt.talk", {"name": name_of(id)}),
-				"on_interact": func(): talk(id)}))
+	_greet()
 	for ev in EVENTS:
 		G.on(ev, _on_event.bind(ev))
+
+
+## Everybody can be spoken to.
+func _greet() -> void:
+	for h in _handles:
+		h.remove()
+	_handles.clear()
+	var I = G.sys("interact")
+	if I == null:
+		return
+	for id: String in people.defs:
+		_handles.append(I.add({"get_pos": _talk_pos.bind(id), "radius": 2.8, "priority": 3, "broom": true,
+			"enabled": _talk_enabled.bind(id), "prompt": func(): return tt("prompt.talk", {"name": name_of(id)}),
+			"on_interact": func(): talk(id)}))
 
 
 func _exit_tree() -> void:

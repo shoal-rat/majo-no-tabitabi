@@ -354,6 +354,22 @@ func fly_near(p: Vector3, r: float) -> void:
 		say("still %.1f m from %s (broom %s, mode %s, speed %.1f)" % [flat(p), p, P.on_broom, g.mode, P.broom.speed])
 
 
+## One frame of flight at p, with the keys: she holds back while there is more height to make than way.
+func steer(p: Vector3, k := 1.0) -> void:
+	turn(p)
+	cam.pitch = -0.2
+	P.broom.heading = atan2(p.x - P.pos.x, p.z - P.pos.z)
+	P.broom.course = P.broom.heading
+	var dy: float = p.y - P.pos.y - 0.9
+	inp.sim_move(0.0, k if absf(dy) / 7.0 < flat(p) / maxf(4.0, absf(P.broom.speed)) + 0.4 else 0.1)
+	for key in [["jump", dy > 0.7], ["descend", dy < -0.7]]:
+		if key[1]:
+			inp.sim_down(key[0])
+		else:
+			inp.sim_up(key[0])
+	await R.f(1)
+
+
 func still(sec: float, done := Callable()) -> void:
 	inp.sim_move(0.0, 0.0)
 	await R.until(func(): return done.is_valid() and done.call(), sec)
@@ -950,6 +966,24 @@ func _k_tally(r, o, how: String) -> void:
 		await R.f(2)
 		if o._sleep > 0.6 and o._nap <= 0.0 and (how != "nod" or int(o.st.get("miss", 0)) > 0):
 			await use("her eyes")
+
+
+## Through the rings as they light up. how "slow": at a walk, so that the other one is home before her.
+func _k_race(r, o, how: String) -> void:
+	await go(o.place("start") + Vector3(4, 1.5, 4), {"air": true, "r": 3.0})
+	await R.until(func(): return o._t >= o.COUNT or o.over, 12.0)
+	var t0: float = R.game_time()
+	if how != "slow":
+		inp.sim_down("sprint")
+	while not o.over and not r.closed and r.objs.has(o) and R.game_time() - t0 < LIMIT and P.on_broom:
+		if o._i < o._gates.size():
+			await steer(o._gates[o._i].p, 0.55 if how == "slow" else 1.0)
+		else:
+			await R.f(1)
+	inp.sim_release_all()
+	if P.on_broom:
+		P.dismount_broom("ground")
+	await go(o.place("start"), {"snap": true, "free": true})
 
 
 func _k_call(_r, o, _how: String) -> void:
