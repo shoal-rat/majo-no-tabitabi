@@ -92,7 +92,7 @@ func _dart(g: Dictionary) -> void:
 	_sit(g)
 	g.away = 0.55
 	g.lit = 0.0 if d.get("dark", false) else g.lit
-	B.sfx("grass_step", {"pos": g.from, "vol": 0.7, "pitch": 1.6})
+	B.sfx("step_grass", {"pos": g.from, "vol": 0.7, "pitch": 1.6})
 	miss()
 
 

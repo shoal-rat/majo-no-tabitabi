@@ -1458,10 +1458,11 @@ func _k_follow(r, o, _how: String) -> void:
 			P.mount_broom()
 		var t0: float = R.game_time()
 		while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t0 < LIMIT:
-			var gap: float = flat(o._n.global_position)
-			var goal: Vector3 = o._n.global_position if o.st.get("sat", false) else to
+			var sat: bool = o.st.get("sat", false)
+			var goal: Vector3 = o._n.global_position if sat else to
 			var high: float = W.height_at(P.pos.x, P.pos.z) + 7.0
-			await steer(Vector3(goal.x, high, goal.z), 0.0 if not o.st.get("sat", false) and (gap > o.num("wait", 24.0) * 0.7 or flat(to) < 3.0) else 1.0)
+			var slow: bool = P.broom.speed > o.num("v", 9.0) * 0.8 or flat(o._n.global_position) > o.num("wait", 24.0) * 0.6 or flat(to) < 3.0
+			await steer(Vector3(goal.x, high, goal.z), 1.0 if sat or not slow else 0.0)
 		inp.sim_move(0.0, 0.0)
 		inp.sim_up("jump")
 		inp.sim_up("descend")
