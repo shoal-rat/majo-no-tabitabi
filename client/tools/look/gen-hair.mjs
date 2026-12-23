@@ -388,7 +388,7 @@ class Style {
 
   /** a single hair, cut from the middle of a tile. In the part of its own it is a thread: its middle twice, its run for a
    *  normal, its half width in mm for a depth; the shader makes the ribbon and turns it to the eye */
-  hair(pts, o = {}) { return this.lock(pts, { w: 0.5, thread: !o.batch, tile: 5, across: [0.42, 0.58], v: [0.1, 0.6], cols: 1, arc: 0, fan: 0, taper: [0.5, 1], tip: 0.15, root: 0.4, batch: this.fine, lean: 0.9, step: 0.014, free: 1, gap: 5, tone: this.j(0.6, 1), ...o }); }
+  hair(pts, o = {}) { return this.lock(pts, { w: 0.32, thread: !o.batch, tile: 5, across: [0.42, 0.58], v: [0.1, 0.6], cols: 1, arc: 0, fan: 0, taper: [0.5, 1], tip: 0.15, root: 0.4, batch: this.fine, lean: 0.9, step: 0.014, free: 1, gap: 5, tone: this.j(0.6, 1), ...o }); }
 
   /** three strands plaited along a path; o.w half width of the plait (mm) */
   plait(pts, o) {
@@ -620,7 +620,7 @@ function her(hat) {
     }
     for (let i = 0; i < 10; i++) {
       const y0 = S.j(1.20, 1.36), y1 = S.j(0.96, 1.10), x = S.j(0.10, 0.150), z = -S.j(0.10, 0.20), out = S.j(0.012, 0.042);
-      H([[s * x * 0.9, y0, z], [s * (x + out), mix(y0, y1, 0.4), z - 0.018], [s * (x + out * S.j(0.3, 1.0)), mix(y0, y1, 0.75), z - 0.026], [s * (x + out * S.j(0.6, 1.8)), y1, z - 0.024]], { kind: 'back', chain: s > 0 ? 4 : 5, w: 1.0 });
+      H([[s * x * 0.9, y0, z], [s * (x + out), mix(y0, y1, 0.4), z - 0.018], [s * (x + out * S.j(0.3, 1.0)), mix(y0, y1, 0.75), z - 0.026], [s * (x + out * S.j(0.6, 1.8)), y1, z - 0.024]], { kind: 'back', chain: s > 0 ? 4 : 5, w: 0.4 });
     }
     H([body.over(s * 58, 40, 24), body.over(s * 62, 62, 27), body.over(s * 60, 80, 22), [s * 0.047, 1.352, 0.080]], { kind: 'head', free: 0.4 });
     H([body.over(s * 76, 50, 25), body.over(s * 80, 74, 27), [s * 0.100, 1.352, 0.032], [s * 0.094, 1.306, 0.052], [s * 0.066, 1.272, 0.080]], { kind: 'head', free: 0.6 });
@@ -679,6 +679,7 @@ function fran() {
   // the sweep: under locks that close it, then three tufts, the lowest one leaving the parting first
   sweep(S, [[-42, 22, 7], [-47, 44, 8], [-55, 62, 8]], [[-0.078, 1.418, 0.064], [-0.082, 1.372, 0.056]], { cut, w: 19, tile: 5, depth: 0.45, tone: 0.35, batch: S.under });
   sweep(S, [[-20, 22, 10], [2, 42, 13]], [[0.025, 1.452, 0.093], [0.047, 1.401, 0.087], [0.068, 1.351, 0.072], [0.090, 1.298, 0.054]], { cut, w: 20, tile: 5, depth: 0.45, tone: 0.38, batch: S.under });
+  sweep(S, [[-14, 20, 10], [22, 42, 14]], [[0.058, 1.440, 0.083], [0.076, 1.392, 0.070], [0.090, 1.342, 0.052]], { cut, w: 22, tile: 5, depth: 0.45, tone: 0.35, batch: S.under });
   sweep(S, [[-34, 22, 8], [-16, 42, 11]], [[0.006, 1.452, 0.095], [0.027, 1.400, 0.095], [0.050, 1.352, 0.083], [0.080, 1.306, 0.060]], { cut, w: 20, tile: 5, depth: 0.45, tone: 0.35, batch: S.under });
   sweep(S, [[-4, 22, 11], [20, 42, 15]], [[0.044, 1.452, 0.088], [0.066, 1.402, 0.076], [0.084, 1.350, 0.060], [0.098, 1.290, 0.052]], { cut, w: 21, tile: 5, depth: 0.45, tone: 0.4, batch: S.under });
   T([[-37, 22, 11], [-22, 42, 15]], [[-0.002, 1.456, 0.104], [0.020, 1.404, 0.104], [0.043, 1.357, 0.095], [0.076, 1.314, 0.072]], 3, { wide: 14, part: 8, tone: 0.6, uneven: 0.16, tiles: [0, 5, 1] });

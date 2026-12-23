@@ -309,11 +309,12 @@ void fragment() {
 		}
 #endif
 #endif
-		if (!FRONT_FACING) NORMAL = -NORMAL;   // a strand has no inside: both faces take the light of the head's roundness
+		bool outer = FRONT_FACING || wisps;
+		if (!outer) NORMAL = -NORMAL;   // a strand has no inside: both faces take the light of the head's roundness
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
 		v_det = (st.r - 0.5) + (COLOR.r - 0.5) * 0.6;
 		float band;
-		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), FRONT_FACING, band);
+		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), outer, band);
 		v_lift.a = band;
 	} else if (kind == 3 && cel_q.w > 0.0) {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);

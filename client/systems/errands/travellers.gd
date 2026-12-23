@@ -217,7 +217,7 @@ func _spawn(n: Traveller) -> void:
 			push_warning("[errands] could not load " + n.path)
 			return
 		_hold[n.path] = ResourceLoader.load_threaded_get(n.path)
-	var a := Actor.create(n.asset, n.path)
+	var a := Actor.create(n.asset, n.path, preload("res://actors/groom.gd").OWN.get(n.id, ""))
 	if a == null:
 		return
 	a.use_pose_palette()
