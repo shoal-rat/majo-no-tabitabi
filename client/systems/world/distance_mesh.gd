@@ -4,6 +4,10 @@ extends RefCounted
 ## of the *whole batch* beyond the shader's 16 metre rejection radius.
 const ENTER := 25.0
 const LEAVE := 20.0
+## where the simpler forms of a fresh flower take over, and the share of that at which they give way again: [five plain
+## heads, one head] m. A handheld goes to the plain heads at once. At 1080p a head is three pixels wide at 40 m, one at 80.
+const PLAIN := {true: [ENTER, 90.0], false: [40.0, 80.0]}
+const BACK := 0.87
 
 class Band:
 	var live: MultiMesh
@@ -14,7 +18,8 @@ class Band:
 	var field: Mesh
 	var speck: Mesh
 	var far := false
-	var tiny := false
+	var form := 0            # 0 the full rim, 1 plain heads, 2 one head
+	var steps: Array = PLAIN[false]
 	var grey := false
 	var stem := 0.0
 
@@ -34,12 +39,12 @@ class Band:
 		if far:
 			next = far_mesh
 			if not grey and fresh:
-				next = fresh
-				if field:
-					tiny = d2 > 78.0 * 78.0 if tiny else d2 >= 90.0 * 90.0
-					next = speck if tiny else field
+				var plain: float = steps[0] * (BACK if form > 0 else 1.0)
+				var one: float = steps[1] * (BACK if form > 1 else 1.0)
+				form = 2 if d2 >= one * one else 1 if d2 >= plain * plain or steps[0] <= ENTER else 0
+				next = [fresh, field, speck][form]
 		else:
-			tiny = false
+			form = 0
 		if next != live.mesh:
 			live.mesh = next
 
@@ -67,9 +72,9 @@ func bind(node: MultiMeshInstance3D) -> void:
 		band.far_mesh = mm.mesh.get_meta("horizon_mesh")
 		if mm.mesh.has_meta("fresh_mesh"):
 			band.fresh = mm.mesh.get_meta("fresh_mesh")
-			if compact:
-				band.field = mm.mesh.get_meta("field_mesh")
-				band.speck = mm.mesh.get_meta("speck_mesh")
+			band.field = mm.mesh.get_meta("field_mesh")
+			band.speck = mm.mesh.get_meta("speck_mesh")
+			band.steps = PLAIN[compact]
 	if band.box.size.is_zero_approx() or (band.stem <= 0.0 and not band.far_mesh):
 		return
 	_bands[node] = band

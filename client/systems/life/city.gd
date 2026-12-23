@@ -18,6 +18,8 @@ const Trails := preload("res://systems/life/city_trails.gd")
 
 const CITY := Vector3(-2160, 30, -520)   # web journey-map CITY
 const NEAR := 1500.0                     # bake / draw within this of the city
+const AFAR := 800.0                      # from here on (some 400 m outside the walls) every BEAT-th frame does
+const BEAT := 8
 const FAR_FLY := 700.0                   # flyers not drawn beyond (m)
 const FAR_BALCONY := 280.0
 const FAR_STREET := 150.0
@@ -27,6 +29,8 @@ var life
 var root: Node3D
 var phase := "wait"     # wait | loading | live | off
 var err := ""
+var _owed := 0.0        # time not yet lived through, and the frames it is made of
+var _beats := 0
 var plan: Plan
 var bodies: Array = []
 var neighbours = preload("res://systems/life/neighbours.gd").new()
@@ -114,6 +118,13 @@ func update(dt: float) -> void:
 		if shown:
 			clear()
 		return
+	_owed += dt
+	_beats += 1
+	if dc > AFAR and shown and _beats < BEAT:
+		return
+	dt = minf(_owed, 0.25)
+	_owed = 0.0
+	_beats = 0
 	var t0 := Time.get_ticks_usec()
 	_read_camera()
 	flyers.update(dt, _cfwd)
