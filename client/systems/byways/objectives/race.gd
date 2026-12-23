@@ -3,7 +3,8 @@ extends "res://systems/byways/objective.gd"
 ## she flies against) | rider (somebody on a broom, rider.gd), v = 14 (their speed, m/s), learn? (a variable: how often she has come first
 ## before; each time makes them 4 % faster, at most 16 %), mount = 16 (m from the start: on her broom there the count begins),
 ## var? ("first" | "second"), secs? (a variable: her time)}. Rings count in their order. Nobody loses: whoever comes in
-## second hears about it. Far ahead the other one looks back, far behind it stops being polite.
+## second hears about it. Far ahead the other one looks back, far behind it stops being polite; up a tower nobody is
+## quicker than a broom climbs.
 
 const Beasts := preload("res://systems/byways/props_beasts.gd")
 const Rider := preload("res://systems/byways/rider.gd")
@@ -11,6 +12,7 @@ const LEARN := 0.04
 const LEARN_MAX := 4.0
 const COUNT := 3.0             # s from "ready" to "go"
 const LEAD := 26.0             # m in front of her at which the other one eases off
+const CLIMB := 7.0             # m/s: the most the other one gains in height (her own broom does 9 at its best)
 const IDLE := 45.0             # s after the other is home until it is over anyway
 
 var _gates: Array = []         # {p, dir, node, k}
@@ -143,7 +145,9 @@ func _fly(dt: float) -> void:
 		var leg := maxf(1.0, _marks[_i] - a)
 		hers = a + leg * clampf(1.0 - here().distance_to(_gates[_i].p) / leg, 0.0, 1.0)
 	var lead := _s - hers
-	_s += _v / slack() * dt * (0.78 if lead > LEAD else (1.10 if lead < -LEAD else 1.0))
+	var rise := (_way.sample_baked(minf(_s + 2.0, all), true).y - _way.sample_baked(_s, true).y) * 0.5
+	var v0 := minf(_v, CLIMB / rise) if rise > 0.2 else _v
+	_s += v0 / slack() * dt * (0.78 if lead > LEAD else (1.10 if lead < -LEAD else 1.0))
 	var p := _way.sample_baked(minf(_s, all), true)
 	p.y += 0.5 * sin(B.time * 3.1)
 	var v := p - _bp

@@ -301,7 +301,7 @@ static func bed_plot() -> Node3D:
 			var p := _bed(clampf(sin(a) * 1.30, -1.0, 1.0), clampf(cos(a) * 1.30, -1.0, 1.0)) * 0.97
 			var q := _bed(clampf(sin(b) * 1.30, -1.0, 1.0), clampf(cos(b) * 1.30, -1.0, 1.0)) * 0.97
 			k.face(Vector3(p.x, 0, p.y), Vector3(q.x, 0, q.y), Vector3.ZERO, Vector3.ZERO, Color.WHITE))
-	pond.material_override = _still(Color(0.20, 0.34, 0.38, 0.72), 1.0)
+	pond.material_override = _still(Color(0.24, 0.17, 0.12, 0.82), 0.55)     # muddy: it stands on dug earth
 	pond.visible = false
 	for m in [soil, pond]:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -1,7 +1,7 @@
 extends RefCounted
 ## lens — a close look at something: the camera glides to it while she steps aside and stands there. on() returns false when
-## a talk or a shot already has the camera; along() moves it on; asked() is true once she wants to go (a step, a jump, and the key unless it has
-## something else to do there).
+## a talk or a shot already has the camera; along() moves it on; asked() is true once she wants to go (a step, a jump, and
+## the key unless it has something else to do there).
 
 static var _open := false
 static var _age := 0.0

@@ -73,17 +73,11 @@ func _ready() -> void:
 	view.add_child(sun)
 	var thing: Node3D = Props.make(str(_row.fn), _row.get("arg"))
 	view.add_child(thing)
-	var box := _box(thing)
-	var middle := box.get_center()
-	var reach := box.size.length() * 0.5
-	var turn := float(_row.get("turn", 0.6))
-	var up := float(_row.get("up", 0.28))
 	var cam := Camera3D.new()
 	cam.fov = FOV
 	cam.near = 0.02
 	view.add_child(cam)
-	var away := reach / sin(deg_to_rad(FOV * 0.5)) / float(_row.get("zoom", 1.0))
-	cam.look_at_from_position(middle + Vector3(sin(turn) * cos(up), sin(up), cos(turn) * cos(up)) * away, middle)
+	_frame(cam, _box(thing))
 	cam.current = true
 	if _shader == null:
 		_shader = Shader.new()
@@ -100,6 +94,26 @@ func _ready() -> void:
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(sheet)
+
+
+## The whole thing in the picture, its foot on the strokes _draw() makes for the ground.
+func _frame(cam: Camera3D, box: AABB) -> void:
+	var turn := float(_row.get("turn", 0.6))
+	var up := float(_row.get("up", 0.28))
+	var to := Vector3(sin(turn) * cos(up), sin(up), cos(turn) * cos(up))
+	var side := Vector3.UP.cross(to).normalized()
+	var top := to.cross(side)
+	var wide := 0.0
+	var lo := INF
+	var hi := -INF
+	for i in 8:
+		var c := box.get_endpoint(i) - box.get_center()
+		wide = maxf(wide, absf(c.dot(side)))
+		lo = minf(lo, c.dot(top))
+		hi = maxf(hi, c.dot(top))
+	var high := maxf((hi - lo) / 0.80, wide * 2.0 / 0.86 * VIEW.y / VIEW.x) / float(_row.get("zoom", 1.0))
+	cam.look_at_from_position(box.get_center() + to * high * 0.5 / tan(deg_to_rad(FOV * 0.5)), box.get_center())
+	cam.v_offset = lo + high * 0.38
 
 
 static func _box(n: Node3D) -> AABB:

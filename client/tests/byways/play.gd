@@ -163,6 +163,7 @@ func play(id: String, how := {}) -> Dictionary:
 		if not await node(B.runs[id]):
 			break
 	out.end = str(B.rec(id).get("end", ""))
+	say("end %s, vars %s" % [out.end, B.rec(id).get("vars")])
 	await read(func(): return not talking() and B._queue.is_empty(), 20.0)
 	out.sec = R.game_time() - t0
 	out.slept = (float(B.bstate().slept) - clock0) / 60.0
@@ -271,15 +272,16 @@ func go(p: Vector3, o := {}) -> void:
 	await R.f(2)
 	await read(func(): return g.mode == "play" and not B.talking, 40.0)
 	var dist := flat(p)
+	var way := Vector2(dist, maxf(0.0, absf(p.y - P.pos.y) - 6.0)).length()     # up a mountain is a way too
 	if not o.get("free", false):
-		out.metres += dist
+		out.metres += way
 	if o.get("air", false):
 		if not P.on_broom:
 			if not P.mount_broom():
 				say("no broom here")
 			await R.f(6)
 		if dist > NEAR or absf(P.pos.y - p.y) > 6.0:
-			_count(dist, true, o)
+			_count(way, true, o)
 			var from: Vector3 = (P.pos - p).limit_length(6.0)
 			P.teleport(p + Vector3(from.x, 0.4, from.z), false)
 			await R.f(3)
@@ -289,7 +291,7 @@ func go(p: Vector3, o := {}) -> void:
 		P.dismount_broom("ground")
 		await R.f(8)
 	if dist > NEAR or o.get("snap", false) or _wet_between(p):
-		_count(dist, dist > 70.0 or dist < NEAR, o)
+		_count(way, way > 70.0 or dist < NEAR, o)
 		var d := Vector3(P.pos.x - p.x, 0, P.pos.z - p.z).normalized() * (0.0 if o.get("snap", false) or dist < NEAR else 7.0)
 		if dist > 120.0:
 			# from far off: what stands there is built once she is near
@@ -1668,7 +1670,7 @@ func _k_beam(r, o, how: String) -> void:
 
 ## Three rounds of tea under the broom: gently, or (rough) with a jerk now and then, as somebody in a hurry would.
 func _k_tray(r, o, how: String) -> void:
-	for k in 6:
+	for k in 9:
 		if o.over or r.closed:
 			return
 		if o._t.is_empty():
@@ -1692,7 +1694,7 @@ func _k_tray(r, o, how: String) -> void:
 				break
 			inp.sim_move(0.0, 0.0)
 			await R.f(10)
-		if not o._t.is_empty():
+		if not o._t.is_empty() and P.pos.distance_to(to) < 3.3:      # else once more, from where she got to
 			await use("a window")
 	inp.sim_release_all()
 

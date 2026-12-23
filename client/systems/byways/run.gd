@@ -165,7 +165,7 @@ func settle(o) -> void:
 	o.over = true
 	o.st["done"] = true
 	o.free_all("done")
-	if o.d.has("got"):
+	if o.d.get("got") is String:           # (a list belongs to the kind: a line for each)
 		B.note(str(o.d.got), self)
 	Effects.do(o.d.get("do"), self)
 	if def.has("any"):

@@ -80,6 +80,11 @@ func tick(dt: float, near: bool) -> int:
 		_rise()
 		return 0
 	_t += dt
+	var I = G.sys("input")
+	var hold: bool = I != null and I.held("interact")
+	if not _armed:
+		_armed = not hold              # the press that brought her here does not count
+		hold = false
 	if _in:
 		_fall += dt * 1.3
 		var from := place("stand") + Vector3(0, 1.3, 0)
@@ -90,11 +95,6 @@ func tick(dt: float, near: bool) -> int:
 			_in = null
 			B.sfx("splash", {"pos": pot.global_position, "vol": 0.6, "pitch": 1.3})
 		return 0
-	var I = G.sys("input")
-	var hold: bool = I != null and I.held("interact")
-	if not _armed:
-		_armed = not hold              # the press that brought her here does not count
-		hold = false
 	var s: Dictionary = d.steps[_step()]
 	var wide := 0.07 if slack() > 1.0 else 0.0
 	var lo := maxf(0.0, float(s.lo) - wide)

@@ -909,7 +909,7 @@ func npc(id: String):
 func name_of(id: String):
 	if people and people.guests.has(id):
 		return G.sys("errands").name_of(id)
-	return G.t("byways.name." + id) if people and people.known(id) else null
+	return G.t("byways.name." + id) if G.has_text("byways.name." + id) else null
 
 
 func tt(k: String, args: Dictionary = {}) -> String:
