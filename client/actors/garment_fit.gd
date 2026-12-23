@@ -86,7 +86,7 @@ static func _strap(a: Array) -> void:
 		var p := v[i]
 		var out := 1.0 if n[i].y * (p.y - 1.2) + n[i].z * p.z > 0.0 else -1.0
 		var z := p.z * 0.80
-		var arch := 10.6
+		var arch := 10.2
 		var slope := 0.4 * smoothstep(0.035, 0.060, absf(z))
 		n[i] = Vector3(slope, 1.0, 2.0 * arch * z).normalized() * out
 		v[i] = Vector3(p.x, 1.3145 - arch * z * z - slope * (p.x - 0.097), z) + n[i] * 0.0011
