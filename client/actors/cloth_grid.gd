@@ -223,3 +223,31 @@ static func surface(sheets: Array, a: Array = [], keep: PackedInt32Array = []) -
 	out[Mesh.ARRAY_WEIGHTS] = w
 	out[Mesh.ARRAY_INDEX] = index
 	return out
+
+
+## Several surfaces of one mesh and one material as one: one draw.
+static func joined(src: ArrayMesh, parts: Array) -> Array:
+	var p := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var b := PackedInt32Array()
+	var w := PackedFloat32Array()
+	var index := PackedInt32Array()
+	for s: int in parts:
+		var a := src.surface_get_arrays(s)
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			index.append(p.size() + i)
+		p.append_array(a[Mesh.ARRAY_VERTEX])
+		n.append_array(a[Mesh.ARRAY_NORMAL])
+		uv.append_array(a[Mesh.ARRAY_TEX_UV])
+		b.append_array(a[Mesh.ARRAY_BONES])
+		w.append_array(a[Mesh.ARRAY_WEIGHTS])
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = p
+	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_BONES] = b
+	out[Mesh.ARRAY_WEIGHTS] = w
+	out[Mesh.ARRAY_INDEX] = index
+	return out

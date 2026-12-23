@@ -6,6 +6,7 @@ const Grid := preload("res://actors/cloth_grid.gd")
 const TUCK := &"seatTuck"
 const CLOAK := ["elaina_overcoat", "elaina_turnback", "elaina_hemWelt"]
 const SATCHEL := Vector3(-0.83, 0.0, 0.557)              # the way the satchel's front looks
+const ON_COLLAR := [0.0074, 0.0071, 0.0242, 0.0144, 0.0060, 0.0020]     # how much further out the strap's first sections lie
 
 
 static func fit(root: Node, id: String) -> void:
@@ -68,7 +69,10 @@ static func _fit_panel(root: Node, label: String) -> void:
 			_sleeve(a, s % 4, inner, _bind_like(mi.skin, "J_Sec_Sleeve%s_2_01" % limb))
 			_cap(a, _bind_like(mi.skin, "J_Bip_%s_Shoulder" % limb), _bind_like(mi.skin, "J_Bip_C_UpperChest"))
 		elif label == "traveller_satchel":
-			if s == 4:
+			if s < 2:
+				_crossing(a, inner)
+				inner = a
+			elif s == 4:
 				_strap(a)
 		elif label == "elaina_ankle":
 			_boot(a)
@@ -81,8 +85,20 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out.add_surface_from_arrays(src.surface_get_primitive_type(s), a, morphs)
 		out.surface_set_name(s, src.surface_get_name(s))
 		out.surface_set_material(s, src.surface_get_material(s))
+	if label == "traveller_satchel" and out.get_surface_count() == 14:
+		out = _few(out, [[0, 1, 2, 3, 4, 6, 7, 8, 9, 11], [5], [10, 12, 13]])
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
+
+
+## The satchel comes in 14 surfaces of two materials: straps and flap in one draw, the bag that carries the stitched lines, the brass.
+static func _few(src: ArrayMesh, groups: Array) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for parts: Array in groups:
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Grid.joined(src, parts))
+		out.surface_set_name(out.get_surface_count() - 1, src.surface_get_name(parts[0]))
+		out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(parts[0]))
+	return out
 
 
 ## How far a point of the jacket goes in to lie under the satchel, which hangs over it at her right hip. The cloak below it,
@@ -116,7 +132,39 @@ static func _strap(a: Array) -> void:
 		var slope := 0.4 * smoothstep(0.035, 0.060, absf(z))
 		n[i] = Vector3(slope, 1.0, 2.0 * arch * z).normalized() * out
 		v[i] = Vector3(p.x, 1.3145 - arch * z * z - slope * (p.x - 0.097), z) + n[i] * 0.0011
-		n[i] = (n[i] + Vector3(0.6 * out * signf(p.x - 0.1025 + 1.7 * z * z), 0.0, 0.0)).normalized()      # lit like a rounded strap
+		n[i] = (n[i] + Vector3(1.3 * out * signf(p.x - 0.1025 + 1.7 * z * z), 0.0, 0.0)).normalized()      # lit like a rounded strap
+
+
+## From the shoulder the strap crosses the turned collar on the way to the blouse: its first six sections lie on it, not in it. The
+## line sewn along its middle (`strap` is known by then) keeps just in front of it, down to the hip.
+static func _crossing(a: Array, strap: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	if v.size() != 168:
+		return
+	if strap:
+		var on := _front(strap[Mesh.ARRAY_VERTEX])
+		var own := _front(v)
+		for i in 132:
+			var k := _section(i)
+			v[i].z += lerpf(on[maxi(k - 1, 0)], on[k], 0.42) + 0.0020 - own[k]      # its sections lie between the strap's
+	else:
+		for i in 24:
+			v[i].z += ON_COLLAR[_section(i)]
+	a[Mesh.ARRAY_VERTEX] = v
+
+
+## How far forward each of the 33 sections from the shoulder to the hip reaches.
+static func _front(v: PackedVector3Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(33)
+	for i in 132:
+		out[_section(i)] = maxf(out[_section(i)], v[i].z)
+	return out
+
+
+## Strap and line have four points a section, the first two sections in mixed order.
+static func _section(i: int) -> int:
+	return i / 4 if i > 7 else int(i in [1, 5, 6, 7])
 
 
 ## The apprentice's dark knit runs all the way to the toes, under a

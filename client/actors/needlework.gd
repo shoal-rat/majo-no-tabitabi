@@ -60,8 +60,8 @@ func _cut(id: String) -> ArrayMesh:
 		if id == "char_elaina":
 			for side in [-1, 1]:
 				_inner_cuff(side)
-			_piping("traveller_satchel", 5, 0.4246, 0.0011, BRASS)
-			_piping("traveller_satchel", 5, 0.5133, 0.0009, BRASS)
+			_piping("traveller_satchel", 1, 0.4246, 0.0011, BRASS)
+			_piping("traveller_satchel", 1, 0.5133, 0.0009, BRASS)
 			for sleeve in [1, 5]:
 				_piping("traveller_sleeves", sleeve, 0.565, 0.0024, ROSE)
 				_piping("traveller_sleeves", sleeve, 0.865, 0.0014, ROSE)
