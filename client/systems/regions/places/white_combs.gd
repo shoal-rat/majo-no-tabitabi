@@ -25,9 +25,9 @@ const HALF := 4.6                 # half the width between two poles
 const HUES := [Color("d9574a"), Color("e9b13c"), Color("3f8fb8")]
 # where each course begins, where its poles stand; and the time a calm hand needs (s)
 const COURSES := [
-	{"id": "high", "par": 50.0, "from": Vector2(208, 748), "way": [Vector2(275, 809), Vector2(357, 808), Vector2(437, 815), Vector2(521, 804), Vector2(597, 829), Vector2(675, 845), Vector2(752, 865), Vector2(830, 879), Vector2(905, 906)]},
-	{"id": "mid", "par": 41.0, "from": Vector2(375, 662), "way": [Vector2(431, 695), Vector2(497, 708), Vector2(553, 742), Vector2(617, 757), Vector2(671, 793), Vector2(729, 823), Vector2(796, 834), Vector2(854, 861), Vector2(905, 906)]},
-	{"id": "low", "par": 58.0, "from": Vector2(150, 850), "way": [Vector2(232, 883), Vector2(314, 903), Vector2(398, 908), Vector2(483, 906), Vector2(571, 861), Vector2(653, 880), Vector2(735, 911), Vector2(819, 923), Vector2(904, 909)]},
+	{"id": "high", "par": 54.0, "from": Vector2(208, 748), "way": [Vector2(275, 809), Vector2(357, 808), Vector2(437, 815), Vector2(521, 804), Vector2(597, 829), Vector2(675, 845), Vector2(752, 865), Vector2(830, 879), Vector2(905, 906)]},
+	{"id": "mid", "par": 42.0, "from": Vector2(375, 662), "way": [Vector2(431, 695), Vector2(497, 708), Vector2(553, 742), Vector2(617, 757), Vector2(671, 793), Vector2(729, 823), Vector2(796, 834), Vector2(854, 861), Vector2(905, 906)]},
+	{"id": "low", "par": 64.0, "from": Vector2(150, 850), "way": [Vector2(232, 883), Vector2(314, 903), Vector2(398, 908), Vector2(483, 906), Vector2(571, 861), Vector2(653, 880), Vector2(735, 911), Vector2(819, 923), Vector2(904, 909)]},
 ]
 
 var sail: Sail
@@ -126,7 +126,7 @@ func _skin(i: int, y: float, a: float) -> Vector3:
 	var hard := lerpf(_h(q, i, 3), _h(q + 1, i, 3), smoothstep(0.72, 1.0, bed - q))
 	var out := 1.25 * (hard - 0.5)
 	out += 0.85 * sin(a * 2.0 + y * 0.047 + i * 3.1) + 0.55 * sin(a * 3.0 - y * 0.081 + i * 1.7)
-	out += 0.42 * sin(a * 7.0 + 1.6 * sin(y * 0.055 + i) + i * 2.0)
+	out += 1.30 * (absf(sin(a * 3.5 + 0.8 * sin(y * 0.045 + i) + i * 2.0)) - 0.62)        # ribs, hollow between them
 	out *= (1.0 - 0.62 * t) * size
 	out -= 1.5 * exp(-pow((y - 1.3) / 1.7, 2.0)) - 1.4 * smoothstep(0.0, -5.0, y)
 	var d := Vector2(k / maxf(thick, 0.5), s / maxf(wide, 0.5)).normalized()
@@ -268,7 +268,7 @@ func _stand(k, c: int) -> void:
 	k.block(foot + U_ * 1.55 + Vector3(way.x, 0, way.y) * 0.02, Vector3(0.95, 0.42, 0.05), Forms.PALE_WOOD, Basis(Vector3.UP, yaw + PI), Forms.WOOD)
 	for i in 2:
 		var at := from + side * (-2.6 - 1.9 * i) - way * 0.6
-		var on := lying(lie(at.x, at.y), yaw + 0.12 * (i * 2 - 1))
+		var on := lying(normal_at(at.x, at.y), yaw + 0.12 * (i * 2 - 1))
 		Sail.sledge(k, Transform3D(on, on_ground(at.x, at.y, 0.02)))
 		solid_box(Transform3D(on, on_ground(at.x, at.y, 0.2)), Vector3(1.0, 0.4, 3.0))
 
@@ -357,7 +357,7 @@ func _mats() -> void:
 		var y := ground(x, z)
 		if y < 4.9 or y > 13.0 or sin(x * 0.05) + 0.6 * sin(x * 0.017 + 2.0) < 0.15:
 			continue
-		var b := lying(lie(x, z), rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.3))
+		var b := lying(normal_at(x, z), rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.3))
 		rows.append_array(row_of(Transform3D(b, Vector3(x, y, z))))
 	sow("morning glory", mat, rows, {"to": 95.0, "cell": 90.0, "shadow": false})
 
@@ -578,7 +578,7 @@ func _sailing(dt: float, her: Vector3) -> void:
 
 
 func _gate(i: int, at: Vector3) -> void:
-	sail.push(4.0)
+	sail.push(2.0)
 	sound("wind_chime", at, 0.5, pow(2.0, float([0, 2, 4, 7, 9, 12, 14, 16, 19][i % 9]) / 12.0) * 0.8)
 	var fx = G.sys("fx")
 	if fx:

@@ -125,6 +125,7 @@ func _sail(t, g, W, combs) -> void:
 		var from: Vector2 = row.from
 		t.ok(W.ground_normal(from.x, from.y).y > 0.8, "course %s starts on ground she can stand on" % row.id)
 		await t.frames(2)
+		await t.physics_frame                        # the body moves by the step of the frame it is asked in
 		combs._board(c)
 		var s = combs.sail
 		t.ok(s.riding and P.on_broom and P.broom.reins.is_valid(), "course %s: she sits on the sledge" % row.id)
@@ -145,7 +146,8 @@ func _sail(t, g, W, combs) -> void:
 		var best := float(combs.state().get("best_" + str(row.id), 0.0))
 		t.ok(best > 0.0, "course %s: she arrives (%.1f s, gate %d of %d, %d leaps, at most %.0f m/s)" % [row.id, best, combs._next, row.way.size(), s.leaps, highest])
 		t.ok(best < float(row.par) * 1.35 and best > float(row.par) * 0.6, "course %s: its time to beat, %.0f s, is fair (%.1f)" % [row.id, row.par, best])
-		t.ok(highest < 26.0 and 700.0 / maxf(best, 1.0) < 15.0, "no faster than the broom")
+		var line: float = from.distance_to(row.way[-1])
+		t.ok(highest < 26.0 and line / maxf(best, 1.0) < 15.0, "no short cut: %.1f m/s as the crow flies, the broom cruises at 15" % (line / maxf(best, 1.0)))
 		t.eq(hidden, 0, "never under the sand")
 		s.stop("ground")
 		t.ok(not P.on_broom and not P.broom.reins.is_valid(), "and she gets off")

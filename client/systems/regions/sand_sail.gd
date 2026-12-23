@@ -138,7 +138,7 @@ func steer(dt: float, inp: Dictionary) -> String:
 		# the sail
 		var along := flat.dot(f)
 		var sheet := 1.0 if inp.my >= 0.0 else 0.0
-		var drive := 5.2 * maxf(0.12, f.dot(WIND)) * maxf(0.0, 1.0 - along / 26.0) * sheet * (1.12 if inp.my > 0.0 else 1.0)
+		var drive := 4.7 * maxf(0.12, f.dot(WIND)) * maxf(0.0, 1.0 - along / 26.0) * sheet * (1.12 if inp.my > 0.0 else 1.0)
 		var give := minf(_gust, 14.0 * dt)
 		_gust -= give
 		flat += f * (drive * dt + give)

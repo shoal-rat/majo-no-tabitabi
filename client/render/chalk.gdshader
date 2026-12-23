@@ -9,9 +9,9 @@ render_mode depth_draw_opaque, cull_back, diffuse_lambert, specular_disabled;
 #include "res://render/key_light.gdshaderinc"
 
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
-uniform vec3 pale = vec3(0.790, 0.752, 0.660);
-uniform vec3 warm = vec3(0.760, 0.640, 0.490);
-uniform vec3 cool = vec3(0.610, 0.640, 0.650);
+uniform vec3 pale = vec3(0.865, 0.845, 0.785);
+uniform vec3 warm = vec3(0.800, 0.690, 0.520);
+uniform vec3 cool = vec3(0.700, 0.735, 0.755);
 
 varying vec3 v_wp;
 varying vec3 v_n;
@@ -38,26 +38,30 @@ void fragment() {
 	float near_ = 1.0 - smoothstep(0.05, 0.24, px), mid_ = 1.0 - smoothstep(0.25, 1.1, px);
 	vec4 broad = on_wall(v_wp, side, vec2(41.0, 67.0), COLOR.b * 3.0), mid = on_wall(v_wp, side, vec2(9.0, 7.0), 0.1), fine = on_wall(v_wp, side, vec2(1.9, 1.3), 0.7);
 	float y = v_wp.y;
-	// the beds: each its own thickness and its own white
-	float u = (y + 0.035 * v_wp.z + 1.5 * (broad.g - 0.5) + 0.35 * (mid.r - 0.5)) / 2.9, cell = floor(u), f = u - cell, wu = max(px * 1.2 / 2.9, 0.012);
-	float hard = h1(cell), flint = step(0.52, h1(cell * 1.7 + 2.0));
-	float tint = clamp(0.5 + 1.7 * (broad.r - 0.5) + 0.75 * (hard - 0.5), 0.0, 1.0);
-	vec3 c = mix(mix(cool, pale, smoothstep(0.05, 0.45, tint)), warm, 0.72 * smoothstep(0.60, 0.98, tint));
-	c *= 1.0 + 0.22 * (mid.g - 0.5) * mid_ + 0.20 * (fine.b - 0.5) * near_ + 0.07 * (hard - 0.5);
-	// a lip over a hollow at every joint, and the flint in some of them
-	float lip = smoothstep(1.0 - 0.16 - wu, 1.0 - wu * 0.5, f), under = 1.0 - smoothstep(0.02, 0.13 + wu, f);
-	n = normalize(n + vec3(0.0, 1.0, 0.0) * (0.50 * lip - 0.42 * under) * mid_ * (0.4 + 0.8 * hard) + (vec3(fine.r, fine.g, fine.b) - 0.5) * 0.34 * near_ + (mid.rgb - 0.5) * 0.30 * mid_);
-	c *= mix(1.0, 0.80, under * mid_) * mix(1.0, 1.05, lip * mid_);
-	float band = 1.0 - smoothstep(0.018, 0.034 + wu, abs(f - 0.045));
-	c = mix(c, vec3(0.150, 0.150, 0.160), flint * band * smoothstep(0.40, 0.58, fine.g * 0.5 + mid.b * 0.5) * 0.72 * (1.0 - smoothstep(0.10, 0.5, px)));
-	// cracks that run down through several beds
-	float crack = on_wall(v_wp, side, vec2(13.0, 96.0), 0.45).r;
-	crack = (1.0 - smoothstep(0.004 + 0.02 * px, 0.012 + 0.05 * px, abs(crack - 0.52))) * mid_;
-	c *= 1.0 - 0.46 * crack;
+	// the beds: each its own thickness and its own white, their joints fine and nearly level
+	float u = (y + 0.035 * v_wp.z + 0.55 * (broad.g - 0.5)) / 2.9, cell = floor(u), f = u - cell, wu = max(px * 1.2 / 2.9, 0.010);
+	float hard = h1(cell), along = mix(v_wp.x, v_wp.z, side);
+	float tint = clamp(0.62 + 1.5 * (broad.r - 0.5) + 0.40 * (hard - 0.5), 0.0, 1.0);
+	vec3 c = mix(mix(cool, pale, smoothstep(0.10, 0.60, tint)), warm, 0.34 * smoothstep(0.72, 1.0, tint));
+	c *= 1.0 + 0.14 * (mid.g - 0.5) * mid_ + 0.12 * (fine.b - 0.5) * near_ + 0.05 * (hard - 0.5);
+	// where a slab has come off lately the stone is whiter, with a clean edge above
+	float scar = smoothstep(0.60, 0.63, broad.b + 0.10 * (mid.r - 0.5));
+	c = mix(c, vec3(0.900, 0.890, 0.850), 0.55 * scar);
+	// a lip over a hollow at a joint, deep here and gone there
+	float worn = smoothstep(0.36, 0.66, mid.b * 0.5 + broad.a * 0.5) * (0.35 + 0.65 * hard);
+	float lip = smoothstep(1.0 - 0.14 - wu, 1.0 - wu * 0.5, f), under = 1.0 - smoothstep(0.0, 0.10 + wu, f);
+	n = normalize(n + vec3(0.0, 1.0, 0.0) * (0.42 * lip - 0.40 * under) * mid_ * worn + (vec3(fine.r, fine.g, fine.b) - 0.5) * 0.30 * near_ + (mid.rgb - 0.5) * 0.42 * mid_);
+	c *= mix(1.0, 0.84, under * mid_ * worn);
+	// flint: single dark lumps along one bed in three, none like the next
+	float slot = floor(along / 0.95), who = h1(slot * 3.1 + cell * 17.3 + COLOR.b * 41.0);
+	vec2 off = vec2((fract(along / 0.95) - 0.5 - 0.5 * (h1(slot + cell * 5.0) - 0.5)) * 0.95, (f - 0.055) * 2.9);
+	float lump = length(off / vec2(0.10 + 0.20 * who, 0.050 + 0.055 * h1(who * 9.0)));
+	lump = (1.0 - smoothstep(1.0 - 0.12 - 5.0 * px, 1.0 + 0.10 + 5.0 * px, lump)) * step(who, 0.52) * step(0.66, h1(cell * 1.7 + 2.0));
+	c = mix(c, vec3(0.200, 0.205, 0.220), lump * 0.80 * (1.0 - smoothstep(0.03, 0.16, px)));
 	// rain: grey where it always runs, ochre where it has washed iron out of a bed
 	vec4 run = on_wall(v_wp, side, vec2(4.6, 74.0), 0.2);
-	c = mix(c, c * vec3(0.70, 0.73, 0.76), 0.62 * smoothstep(0.54, 0.78, run.g));
-	c = mix(c, c * vec3(1.04, 0.80, 0.56), 0.50 * smoothstep(0.58, 0.80, run.b) * smoothstep(0.35, 0.6, broad.b));
+	c = mix(c, c * vec3(0.76, 0.80, 0.84), 0.46 * smoothstep(0.52, 0.80, run.g) * (1.0 - scar));
+	c = mix(c, c * vec3(1.04, 0.80, 0.56), 0.34 * smoothstep(0.58, 0.84, run.b) * smoothstep(0.35, 0.6, broad.g) * (1.0 - scar));
 	// gulls on the crown, the sea at the foot
 	c = mix(c, vec3(0.86, 0.85, 0.80), 0.7 * smoothstep(0.88, 0.985, COLOR.g + 0.10 * (run.r - 0.5)));
 	float wet = smoothstep(3.0, 1.0, y + 1.9 * (mid.g - 0.5) + 1.2 * (broad.g - 0.5));
@@ -70,7 +74,7 @@ void fragment() {
 	float t = mv_wind.w;
 	vec2 q = mix(v_wp.xy, v_wp.zy, side) * vec2(1.0, 0.62);
 	float net = abs(texture(look_noise, q / 7.3 + vec2(t * 0.013, -t * 0.021)).r - texture(look_noise, q / 5.9 - vec2(t * 0.017, t * 0.012) + 0.5).g);
-	v_play = mix(0.34, smoothstep(0.135, 0.0, net) + 0.12, near_ * 0.6 + mid_ * 0.4) * exp(-max(y - 0.6, 0.0) / 13.0);
+	v_play = mix(0.34, 0.75 * smoothstep(0.24, 0.0, net) + 0.10, near_ * 0.6 + mid_ * 0.4) * exp(-max(y - 0.6, 0.0) / 13.0);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, dist);

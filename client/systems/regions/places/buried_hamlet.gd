@@ -192,7 +192,7 @@ func near() -> void:
 ## the ground's own. In the frame of the slope it lies on, so that it can sink into it: {mesh, faces, xf}.
 func _mound(q: int, long: float, high: float, n: int, rings: int) -> Dictionary:
 	var at := on_ground(HEAPS[q].x, HEAPS[q].y)
-	var xf := Transform3D(lying(lie(at.x, at.z, 2.0), PI * 0.5 - 0.52 + 0.3 * sin(q * 2.0)), at)      # its z runs with the wind
+	var xf := Transform3D(lying(normal_at(at.x, at.z, 2.0), PI * 0.5 - 0.52 + 0.3 * sin(q * 2.0)), at)      # its z runs with the wind
 	var into := xf.affine_inverse()
 	var p := PackedVector3Array()
 	var tri := PackedInt32Array()
@@ -337,7 +337,7 @@ func _treasures(k) -> void:
 	_whale(k, Transform3D(F.basis(0.6) * Basis(Vector3.BACK, 1.12), p + U_ * 0.22), 1.0)
 	# 1 a blue door with its number, flat on the sand
 	p = on_ground(HEAPS[1].x, HEAPS[1].y, 0.06)
-	var n := lie(p.x, p.z)
+	var n := normal_at(p.x, p.z)
 	var b := lying(n, 0.418)
 	for i in 5:
 		k.block(p + b * Vector3(-0.42 + 0.21 * i, 0.03, 0), Vector3(0.205, 0.07, 2.05), Color("3d79a8").lightened(k.jitter(0.0, 0.07)), b, F.WOOD)

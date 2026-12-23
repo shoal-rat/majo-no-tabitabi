@@ -682,6 +682,8 @@ func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int,
 	var pid := proto.trim_suffix("_detail")
 	var tree := _is_tree(pid)
 	var planned := woods.ok and (tree or Woods.BUSH.has(pid))
+	if Woods.FLOOR.has(pid):
+		buf = woods.swept(buf, stride)
 	if not (patch or garden or planned or trunks.has(key) or _fix.has(key) or _fit.has(proto)):
 		return buf
 	var count := buf.size() / stride

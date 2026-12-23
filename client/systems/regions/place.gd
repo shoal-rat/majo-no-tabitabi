@@ -109,7 +109,7 @@ func sow(part_name: String, mesh: Mesh, rows: PackedFloat32Array, options := {})
 
 
 ## The ground's normal, measured e metres to each side.
-func lie(x: float, z: float, e := 1.0) -> Vector3:
+func normal_at(x: float, z: float, e := 1.0) -> Vector3:
 	return Vector3(ground(x - e, z) - ground(x + e, z), 2.0 * e, ground(x, z - e) - ground(x, z + e)).normalized()
 
 

@@ -14,11 +14,13 @@ extends RefCounted
 const HEAD := "res://data/flora/woods.json"
 const BIN := "res://data/flora/woods.bin"
 const TreeKit := preload("res://systems/world/tree_kit.gd")
+const Lands := preload("res://systems/world/lands.gd")
 const HALF := 2560.0
 const TILE := 256.0
 const STRIDE := 20
 const OWN := 100000        # the plan's plants are numbered from here in their chunk, whatever the bake holds
 const BUSH := ["flora_bush1", "flora_bush3", "flora_bushBerry"]
+const FLOOR := ["flora_flower1", "flora_flower2", "flora_flower4", "flora_fern1", "flora_fern2", "flora_logMoss", "flora_log1", "flora_stump", "flora_fallen1", "flora_mushSmall1", "flora_moss1", "flora_moss2"]
 const NEW := ["stonepine", "poplar", "cherry", "cedar"]   # species the bake does not know
 
 static var _head := {}
@@ -73,6 +75,19 @@ func goes(x: float, z: float, bush := false) -> bool:
 		return false
 	var k := j * _n + i
 	return _raw[(_bush_at if bush else 0) + (k >> 3)] >> (k & 7) & 1 == 1
+
+
+## What the old bake grew in woods and meadows, taken off the sand, the clay and the ice that lie there now.
+func swept(buf: PackedFloat32Array, stride: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var from := 0
+	var n := buf.size() / stride
+	for i in n + 1:
+		if i == n or Lands.bare(buf[i * stride + 3], buf[i * stride + 11]):
+			if i > from:
+				out.append_array(buf.slice(from * stride, i * stride))
+			from = i + 1
+	return out
 
 
 func thin(proto: String, buf: PackedFloat32Array, stride: int, ids: PackedInt32Array) -> PackedFloat32Array:

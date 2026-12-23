@@ -78,7 +78,7 @@ func near() -> void:
 	k.rng.seed = 14
 	# sledges that have done their work: two against each other, one with its load
 	for q in [[914.6, 896.0, 0.5, 0.0], [916.0, 899.6, 0.95, 0.0], [912.4, 918.6, 2.2, 0.0]]:
-		var b := lying(lie(q[0], q[1]), q[2])
+		var b := lying(normal_at(q[0], q[1]), q[2])
 		Sail.sledge(k, Transform3D(b, on_ground(q[0], q[1], 0.0)), false)
 		solid_box(Transform3D(b, on_ground(q[0], q[1], 0.25)), Vector3(1.0, 0.5, 3.1))
 	for i in 5:                                                    # sacks of salt on the first

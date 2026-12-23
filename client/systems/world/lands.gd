@@ -72,6 +72,11 @@ static func at(x: float, z: float, pick := 0.0) -> int:
 	return _own[k] if pick * 255.0 <= _own[k + 2] else _own[k + 1]
 
 
+## Sand, clay or ice (a land with "strata"): nothing of a wood's floor or a meadow grows there.
+static func bare(x: float, z: float) -> bool:
+	return _size > 0 and _flower[_size * _size * 4 + _cell(x, z) + 3] < 128
+
+
 static func id_at(x: float, z: float) -> String:
 	var k := at(x, z)
 	return str(table[k].id) if k >= 0 else ""

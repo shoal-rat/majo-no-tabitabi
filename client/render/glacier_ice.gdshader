@@ -10,6 +10,7 @@ render_mode depth_draw_opaque, cull_back, diffuse_lambert, specular_disabled;
 
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform float clear = 0.0;
+uniform float still = 0.0;                        // 1 a frozen cove: level, its snow in long tongues
 uniform float bob = 0.0;                          // m: how far it goes up and down with the swell
 uniform float inner = 0.0;                        // light it keeps for the night
 instance uniform float held = 0.0;                // something in it shines, 0..1
@@ -55,7 +56,7 @@ void fragment() {
 	vec4 a = within(v_p, 7.3), b = within(v_p + 3.0, 2.1), g = within(v_p, 0.57);
 	// the skin: shallow bowls the warm wind has melted into it, sharp between them
 	vec3 bowl = vec3(b.r, a.g, b.g) - 0.5;
-	ln = normalize(ln + bowl * mix(0.42, 0.62, clear) * mid_ + (vec3(g.r, g.g, g.b) - 0.5) * 0.16 * near_);
+	ln = normalize(ln + (bowl * mix(0.42, 0.62, clear) * mid_ + (vec3(g.r, g.g, g.b) - 0.5) * 0.16 * near_) * (1.0 - 0.94 * still));
 	float facing = clamp(dot(ln, to), 0.0, 1.0), rim = pow(1.0 - facing, 3.0);
 	float thick = clamp(COLOR.b + 0.35 * (a.b - 0.5), 0.0, 1.0);
 	// inside
@@ -78,13 +79,15 @@ void fragment() {
 	// old snow and rotten ice on what looks up; a grey seam of ash runs through some blocks
 	float up = v_n.y;
 	float firn = clamp(COLOR.g * smoothstep(0.02, 0.62, up + 0.55 * (a.r - 0.5) + 0.30 * (b.b - 0.5)) * 1.25, 0.0, 1.0) * (1.0 - clear);
-	float pale = (1.0 - clear) * smoothstep(0.46, 0.62, 0.55 * a.g + 0.45 * b.r + 0.12 * COLOR.g) * 0.42;
+	float blown = texture(look_noise, vec2(dot(v_p.xz, vec2(0.8645, 0.5026)) / 31.0, dot(v_p.xz, vec2(-0.5026, 0.8645)) / 6.5)).g;
+	firn = mix(firn, smoothstep(0.62, 0.80, COLOR.g * 0.62 + blown * 0.55) * step(0.5, up), still);
+	float pale = (1.0 - clear) * (1.0 - 0.6 * still) * smoothstep(0.46, 0.62, 0.55 * a.g + 0.45 * b.r + 0.12 * COLOR.g) * 0.42;
 	c = mix(c, vec3(0.62, 0.80, 0.90), pale);
 	c = mix(c, mix(vec3(0.74, 0.83, 0.92), vec3(0.88, 0.92, 0.95), b.g), firn);
 	float ash = abs(fract((v_p.y + 0.5 * v_p.x + 2.4 * (a.r - 0.5)) / 9.0 + COLOR.a) - 0.5);
-	c = mix(c, c * vec3(0.46, 0.48, 0.52), (1.0 - smoothstep(0.018, 0.045 + px * 0.1, ash)) * step(0.45, fract(COLOR.a * 7.0)) * (1.0 - clear) * 0.62);
+	c = mix(c, c * vec3(0.46, 0.48, 0.52), (1.0 - smoothstep(0.018, 0.045 + px * 0.1, ash)) * step(0.45, fract(COLOR.a * 7.0)) * (1.0 - clear) * (1.0 - still) * 0.62);
 	// at the waterline it is wet and glassy, below it a green lamp
-	v_wet = smoothstep(0.75, 0.15, v_wp.y + 0.35 * (b.r - 0.5));
+	v_wet = smoothstep(0.75, 0.15, v_wp.y + 0.35 * (b.r - 0.5)) * (1.0 - still);
 	c = mix(c, mix(c, vec3(0.10, 0.50, 0.58), 0.6), smoothstep(0.10, -0.50, v_wp.y) * (1.0 - 0.6 * clear));
 	c = mix(c, c * vec3(0.80, 0.90, 0.95), v_wet * 0.6);
 	c *= mix(0.72, 1.0, COLOR.r);
