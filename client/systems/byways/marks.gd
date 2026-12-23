@@ -8,6 +8,7 @@ extends RefCounted
 
 const Places := preload("res://systems/byways/places.gd")
 const Cond := preload("res://systems/byways/cond.gd")
+const Timber := preload("res://systems/byways/timber.gd")
 const DIR := "res://systems/byways/marks/"
 const KINDS := ["prop", "lamps", "mills", "cloud", "stones", "stall", "letterbox", "garden", "footbridge", "flock", "mist", "pool"]
 const CAP := {"mobile": 40, "low": 40, "med": 80, "high": 160}
@@ -131,6 +132,7 @@ func _build(id: String) -> void:
 		return
 	_mow(id, true)
 	_held.erase(id)
+	_timber(id, false)
 	var r = rec(id)
 	if r == null:
 		r = {"n": 1, "v": ""}
@@ -147,9 +149,25 @@ func _build(id: String) -> void:
 func _clear(id: String) -> void:
 	if live.has(id):
 		_mow(id, false)
+		_timber(id, true)
 	for p in live.get(id, []):
 		p.free_all()
 	live.erase(id)
+
+
+## Is there a mark standing round p?
+func stands(p: Vector3) -> bool:
+	for id in live:
+		if Places.flat(Places.at(defs[id].at), p) < Timber.REACH:
+			return true
+	return false
+
+
+## The timber of a run that lies on this mark.
+func _timber(id: String, on: bool) -> void:
+	for r in B.runs.values():
+		if r.things.size():
+			Timber.hold(r.things, Places.at(defs[id].at), on)
 
 
 func _mow(id: String, on: bool) -> void:

@@ -8,6 +8,7 @@ const Props := preload("res://systems/byways/props.gd")
 const Places := preload("res://systems/byways/places.gd")
 const SIZES := {"bw_beam": Vector3(0.36, 0.28, 10.4), "bw_deck": Vector3(1.7, 0.09, 0.62)}
 const LAYER := 16
+const REACH := 30.0                 # m round a mark: what lies there lies on it
 const PINE := Color("dcb67e")       # freshly sawn
 
 static var _rq := PhysicsRayQueryParameters3D.new()
@@ -49,13 +50,21 @@ static func part(run, t: String, at: Vector3, basis: Basis) -> CraftPart:
 	if C == null:
 		return null
 	var p: CraftPart = C.spawn(t, at, {"basis": basis, "persistent": true})
-	# a journey loaded far from here: no quay stands under it yet. The craft lets go of it when she is near.
-	var P = G.sys("player")
-	if P and Places.flat(P.pos, at) > 145.0:
-		p.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
-		p.freeze = true
 	run.things.append(p)
+	if not run.B.marks.stands(at):
+		hold([p], at)
 	return p
+
+
+## The quays come and go with her distance (marks.gd). While they are gone the timber hangs where it lay, out of the
+## craft's hands; when they are back the craft lets go of it within a second.
+static func hold(things: Array, at: Vector3, on := true) -> void:
+	for p in things:
+		if is_instance_valid(p) and not p.held and Places.flat(p.global_position, at) < REACH:
+			p.group = "fixed" if on else "prop"
+			if on:
+				p.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+				p.freeze = true
 
 
 static func pile(run, at: Vector3, yaw: float, gone := 0) -> void:
