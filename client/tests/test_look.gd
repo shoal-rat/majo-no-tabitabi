@@ -640,7 +640,7 @@ func run(t) -> void:
 	t.ok(not Look.toon(Color.WHITE).get_shader_parameter("season_snow"), "hand-built props keep their own")
 	# the air (round 10): the world's look shaders write the web's near-faded fog, the characters take the street canyon
 	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel", "flower_head", "flower_stem", "flower_petal", "crown", "wood", "water", "outline", "falls", "mist"]:
-		var code := FileAccess.get_file_as_string("res://render/%s.gdshader" % sn)
+		var code := FileAccess.get_file_as_string("res://render/%s" % ("terrain_body.gdshaderinc" if sn == "terrain" else sn + ".gdshader"))
 		t.ok(code.contains("FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS)"), "%s writes the air with the near fade (mv_air)" % sn)
 	# under an overcast day sky the air has no aerial share; its colour comes ready from the sky (sky.gd GREY_AIR: the slate
 	# of the deck, so far hills no longer stand blue against it)
