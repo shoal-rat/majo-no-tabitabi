@@ -370,7 +370,7 @@
 		"id": "three_sketches",
 		"giver": "otto",
 		"rumour_r": 70,
-		"offer": { "when": { "errand": "er_hat" }, "start": "draw" },
+		"offer": { "when": { "errand": "er_hat", "passed": "mages.wilds" }, "start": "draw" },
 		"nodes": {
 			"draw": {
 				"all": [
@@ -404,8 +404,8 @@
 						"as": "leap",
 						"k": "moment",
 						"act": "leap",
-						"from": { "shore": [205, 350], "to": [185, 402], "back": 2.0, "r": 8 },
-						"target": { "p": [186, 400], "water": true },
+						"from": { "shore": [186, 270], "to": [188, 345], "back": 2.0, "r": 8 },
+						"target": { "p": [187, 315], "water": true },
 						"up": 2,
 						"when": { "hour": [20.5, 4.0] },
 						"every": 12,
@@ -438,7 +438,7 @@
 					{
 						"k": "forage",
 						"beds": [
-							{ "at": { "p": [893.4, 687.6] }, "fn": "bed_cap", "by": "water", "got": "byways.crossroad_soup.got.cap", "r": 22 },
+							{ "at": { "p": [944.4, 660.4] }, "fn": "bed_cap", "by": "water", "got": "byways.crossroad_soup.got.cap", "r": 22 },
 							{ "at": { "p": [942.6, 640.4] }, "fn": "bed_onion", "by": "wind", "got": "byways.crossroad_soup.got.onion", "r": 22 },
 							{ "at": { "p": [905.2, 629.4] }, "fn": "bed_root", "by": "fire", "got": "byways.crossroad_soup.got.root", "r": 22 }
 						]

@@ -443,7 +443,12 @@ func followed():
 
 # ---- talking ---------------------------------------------------------------------------------------------------------
 
+## Her hands are free: nobody talks, and nobody is about to.
 func can_talk() -> bool:
+	return _queue.is_empty() and _quiet()
+
+
+func _quiet() -> bool:
 	if talking or not has_journey():
 		return false
 	var E = G.sys("errands")
@@ -592,7 +597,7 @@ func say_soon(script: String, npc := "", run = null) -> void:
 
 
 func _speak_queue() -> void:
-	if _queue.is_empty() or not can_talk():
+	if _queue.is_empty() or not _quiet():
 		return
 	var row: Dictionary = _queue.pop_front()
 	talking = true

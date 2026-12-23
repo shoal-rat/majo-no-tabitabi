@@ -14,13 +14,18 @@ It reads `state.story` and `state.quests` and never writes them. The main quest 
 | `run.gd` | one quest under way: its node, its variables, its objectives, what they built |
 | `objective.gd`, `objectives/<kind>.gd` | the kinds of things to do |
 | `cond.gd`, `effects.gd`, `places.gd` | conditions, effects and places as they are written in the data (the header of each lists every field) |
-| `people.gd` | the eleven people: the journey's bodies with a hat, a colour and a place that follows their story; `pose: "sit"` seats one on a chair |
-| `marks.gd`, `marks/<kind>.gd` | what stays: lamps, mills, a cloud, a footbridge, a garden … |
+| `people.gd` | the people: the journey's bodies with a hat, a colour and a place that follows their story; `pose: "sit"` seats one on a chair |
+| `marks.gd`, `marks/<kind>.gd` | what stays: lamps, mills, a cloud, a footbridge, a garden, a boat, a choir … |
+| `jobs.gd` | the day work on the two boards: which slip is up, what it pays |
 | `mail.gd` | letters that come back later, and the byways' own food |
+| `lens.gd`, `strip.gd`, `flash.gd` | the close look at something in her hands; the slip of paper low on the screen for what the hands keep in step; signals of light |
+| `rider.gd`, `beast.gd`, `ghost.gd` | somebody else on a broom; a stag or a dog; prints in the grass of something nobody sees |
 | `sign.gd`, `easel.gd`, `timber.gd` | the slip of paper by somebody with an offer; the sketchbook over the view; the beams and planks of the broken bridge |
-| `props.gd`, `props_farm.gd`, `props_road.gd` | their things, built in code with the finish of the world's dressing |
+| `props.gd`, `props_*.gd` | their things, built in code with the finish of the world's dressing (`Props.make(name, arg)` finds the file) |
 
-## The eight of the first part
+## The nineteen
+
+The first eight:
 
 | id | who, where | after | what she does | ends |
 |---|---|---|---|---|
@@ -33,12 +38,60 @@ It reads `state.story` and `state.quests` and never writes them. The main quest 
 | `fog_post` | Pepin, the west road (−562, −296) | the apprentice quest; 3:30–8:00 | takes a postman through the fog: by the wood with wolves behind them, or by the quarry unseen | `quiet`, `told`, `mixed` |
 | `borrowed_rain` | Cécile, the flower valley (−468, 338) | the honest answer of the apprentice quest | moves a rain cloud over six beds, returns the water as steam | `bed` (white, red, blue), `pool`, `thyme` |
 
-What stays: Lucie's stall with the bread of that end; the lanterns on the pier or the slope, lit every dusk, and the boat
+The five that go on from them:
+
+| id | who, where | after | what she does | ends |
+|---|---|---|---|---|
+| `blue_tail` | Lotta the seamstress, a roof terrace of the City of Magic | the repair in the magic quest; 6–19 | a blue-tailed magpie has eleven thimbles: a chase over the roofs, or the trail of feathers it loses; the thimbles are its chicks' cups; things to trade for them, and then the bird wants a race | `taken`, `swapped`, `guests` |
+| `three_sketches` | Otto, the old oak on the moor | the errand of the hat; the lake behind her | three drawings that wait for their moment: birds at dawn, a rainbow in the spray, a fish that leaps by night | `figure`, `plain` |
+| `shy_boat` | Simon, the south cove | `lantern_load`; 6–20 | gets a man over the bay (raft, ice, thread or broom), then stands still and looks the other way until a boat with painted eyes dares to come | `loose`, `own` |
+| `white_crown` | Ruben, the grass east of the stone gate | the apprentice quest; 6–20 | three signs, then a stag that butts everybody: an ice thorn sits in its antler. Beaten down, or tired out and thawed free | `calm`, `felled` |
+| `hive_ledger` | Etta, the bee garden in the west | the magic quest; 7–17 | warm fog over a swarm (water and fire on one spot), three bees' dances read off a pane of glass, the swarm followed to one of two homes | `wild`, `box` |
+
+And six where the map was empty, on the coast and high up:
+
+| id | who, where | after | what she does | ends |
+|---|---|---|---|---|
+| `good_night` | Yvonne, the beacon keep on the north-west ridge (−2187, −1012) | the magic quest; 19–24 | a lamp that says good night to the next mountain in long and short; an answer that comes from nobody; a flight across the valley to a hut whose keeper left a clockwork | `truth`, `same` |
+| `yesterday_fish` | old Bern, the cliff over the sea fog (676, −1009) | the apprentice quest; 5–18 | fishes with a line of starlight in the fog, where what people lost yesterday drifts, and once a sentence | `come`, `keep` |
+| `crossroad_soup` | Tobias, the old crossroads in the southern moor (921, 665) | the apprentice quest; 6–20 | three things that come out of the ground for water, wind and fire; something of her own for the pot; the fire by hand | `leave`, `stay` |
+| `tide_choir` | Constance, the river mouth of the south coast (−180, 748) | the magic quest; 8–19:24 | conducts six seals, one of them late; walks out to hear why (it is far off, and sound is slow); then the concert at sundown | `first`, `near` |
+| `unseen_dog` | Ludwig, the empty meadow in the north-west (−1524, −737) | the apprentice quest; 6–20 | throws a stick for something that leaves only prints, chases it, and makes it rain | `seen`, `bell` |
+| `borrowed_sun` | Greta, a hamlet in the shade under the great eastern rock (957, −809) | the magic quest; 9–15:12, clear | lays the noon sun from a mirror on the rim into a mirror in the yard, and from there on a bench or into a boy's window | `bench`, `window` |
+
+What stays of the first eight: Lucie's stall with the bread of that end; the lanterns on the pier or the slope, lit every dusk, and the boat
 at its berth; three mills that turn and play by day or by night, and rising air over them; a cloud among the sheep (or a
 wet fold), and rain drawn on the map a few hours ahead; a footbridge and a stall between the bakers; stones that
 walk at night, over the field wall to the hollow at (184, −287), where they sleep round a warm stone or turn at the last
 of five white pegs; a letterbox on the west road that brings nine letters over the next days; the garden as it grew, or a
 lotus pond in the hollow beside it.
+
+What stays of the others: a line on Lotta's terrace with something lost and found every morning; three framed drawings under
+the oak; a boat with eyes in the south cove that takes her out to the arch under the cliff; stags that let themselves be
+stroked once a day (or a cart that sells white powder); honey from the hollow oak or from a blue hive at the west farm, and the
+same jar in the shops of the City of Magic; two lamps that say good night to each other every evening and a cup of tea; a cast
+into the fog a day; a bowl of soup a day, never the same twice; a concert at every sundown with applause from over the water; a
+dog, or its prints and a bell, at her side on that meadow, and a stick to throw; sun on a bench with flowers, or shadow plays on
+a curtain, on every clear noon.
+
+`borrowed_sun` needs the great rock at (957, −760) that comes with the new relief: without it the yard has its own sun.
+
+## Day work
+
+Two notice boards: at the corner of the inn in the City of Magic (after the first broom race) and by the bakery of the home town
+(after the apprentice quest). Each has two slips a day, new ones at five in the morning, and each job has three ways that take
+turns. A job is a byway with a `job` row (`data/byways/jobs.json`): the board gives it, it has its page in the journal while it
+is under way, and it can be taken again the next day.
+
+| id | board | ways |
+|---|---|---|
+| `job_trays` | inn | the trays of the magic quest again: near, low under the bridges, high to the balconies; what is still on the tray pays |
+| `job_roofs` | inn | a race over the roofs with the letter carrier: round, through the canyons, up to the bell. She flies a little faster after every win |
+| `job_geckos` | home | the geckos of the apprentice quest: in the grass at noon, on the wall, by night with a light |
+| `job_lunch` | home | one kind of thing gathered, something of her own, and the pot of the bakery's yard |
+
+The purse (`jobs.gd`): 40 stardust the first time she does a way, 10 after that, never more than 60 a game day. The three
+variants of the ring courses (`trials.md`) are paid out of the same purse. Main story and guild pay are not touched.
 
 A failure is another way, never a wall: the loaves that fell in the brook are fished out and become a pudding, a lost
 load is searched for over the water, letters scattered in the wood are gathered and sorted. The third miss brings the
@@ -71,9 +124,10 @@ taken back.
 
 ## The save
 
-`state.byways = {v, pinned, slept, day?, list: {id: {s, n, nt, nc, hold?, o, vars, end, t, runs, log, made}}, marks: {id: {n,
-t, v}}, seen, rumours}` (`day`: the story's held sun has been let go; `hold`: game hours a
-failure costs before the node opens). Written at every node and every finished objective, restored there with each objective's own progress
+`state.byways = {v, pinned, slept, day?, list: {id: {s, n, nt, nc, hold?, o, vars, end, t, runs, log, made, day?}}, marks: {id: {n,
+t, v}}, seen, rumours, jobs?: {day, dust, n, won}}` (`day`: the story's held sun has been let go; `hold`: game hours a
+failure costs before the node opens; a job's `day`: the day it was last done; `jobs`: the purse of the day, how often each way was
+done and won). Written at every node and every finished objective, restored there with each objective's own progress
 (`o`). A journey without the field starts with none; a quest or node that is no longer in the data lapses and may be
 offered again.
 
@@ -95,8 +149,12 @@ tracker), `if` / `only` (when there is nothing to do this time), `else` (what to
 `keeps` says what she has built and still needs: loaded in one of its nodes, or taken up again there, the bridge lies as
 she left it, with one beam or two.
 
-Kinds: bake build call carry cast chase combo cross deduce defend escort fight guide herd listen load meet put restore rise
-search settle sketch sneak spin talk tally tend trail visit.
+Kinds: bake beam build call carry cast chase combo cook cross dance deduce defend escort ferry fetch fight fish follow forage
+geckos guide herd hunt listen load meet moment perform put race restore rise scene search settle shy signal sketch sneak spin
+talk tally tend trade trail tray visit. The header of each script says what it wants and what it takes.
+
+`data/byways/sketches.json` names one thing of each quest: the journal draws it in the margin of the quest's page, ink and a thin
+wash, from the prop itself (`ui/screens/menu/margin_sketch.gd`).
 
 Words: `byways.<id>.title | desc | place | said | rumour | n.<node> | o.<node>.<as> | hint.<node> | wait.<node> | end.<end> |
 keep.<end>`, scripts `byways.dlg.<id>_offer | _soon | _on | _on_<node> | _aside | _later`. In a script `if=bw:var==x` reads
@@ -107,7 +165,7 @@ followed and she is within 90 m of what there is to do, never over a fight or th
 (`listen`, `spin`) makes the music and the country step back as she comes near (`objective.gd hear()`).
 
 A mark (`data/byways/marks.json`) is a place with pieces: prop lamps mills cloud stones stall letterbox garden footbridge
-flock mist pool (`marks/<kind>.gd`, the header lists the fields). It is built within 160 m of her and freed beyond 190 m,
+flock mist pool nest boat stags comb beacon angle choir mirror shade dog board (`marks/<kind>.gd`, the header lists the fields). It is built within 160 m of her and freed beyond 190 m,
 with `when` a condition or for good once an end has set it; a piece with `v` belongs to that variant only, `grass` keeps
 the meadow off. `pool` measures the ground in 32 directions and lays the water as far as the hollow holds it.
 
@@ -116,16 +174,16 @@ six beds round (−457, 338), the pond (−438, 353.5) with 8 m, the fold (1257,
 and (551, 361). `test_byways.gd` checks every place, prop and footpath in the data against trunks and walls.
 
 A prop needs a shader with the game's own light (`render/look.gdshaderinc`): a plain `StandardMaterial3D` has no
-ambient light here and turns black in the shade. `wool.gdshader` (clouds) and `still.gdshader` (wet soil, water
-that lies still) are the two of this folder.
+ambient light here and turns black in the shade. `wool.gdshader` (clouds), `still.gdshader` (wet soil, water that
+lies still) and `pale.gdshader` (somebody who is not quite there) are the three of this folder.
 
 ## Tests
 
 `tests/test_byways.gd`: the data, the places against ground, water, colliders and the wind's passes, every lasting change
 in every variant, every link of every quest by direct events, every node saved, loaded, set aside and left with nothing
-left behind (nodes, hotspots, foes, parts, winds), following, the journal with real keys, offers, old saves.
-`tests/test_byways_play_a|b|c.gd` play one way through each quest with real keys (`tests/byways/play.gd`, `lanes.gd`);
-`-- --only=byways_play --byways=all` plays all twenty-seven, to every end.
+left behind (nodes, hotspots, foes, parts, winds), following, the journal with real keys, offers, the boards and their purse, old
+saves. `tests/test_byways_play_a … j.gd` play one way through each quest and each job with real keys (`tests/byways/play.gd`,
+`lanes.gd`); `-- --only=byways_play --byways=all` plays every row, to every end.
 
 ## Real places
 
@@ -136,3 +194,5 @@ left behind (nodes, hotspots, foes, parts, winds), following, the journal with r
 - The flooded hollow of the flower valley: the turloughs of the Burren, meadows that fill after long rain and let their
   flowers stand in the water.
 - The beds: the kitchen gardens of medieval priories, raised earth behind a low hurdle of woven hazel.
+- The hamlet without sun: Rjukan in Norway and Viganella in the Antrona valley, two places behind a mountain that set mirrors on
+  the slope above to have a patch of sun on the square in winter.

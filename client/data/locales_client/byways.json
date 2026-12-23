@@ -6530,7 +6530,7 @@
  "byways.dlg.crossroad_soup_on_cook": [
   {
    "who": "bw_tobias",
-   "text": "火要小的时候小，大的时候大。最后别管它。我用了十一年才学会最后这一条。"
+   "text": "火要小的时候小，大的时候大。最后别管它。我用了十一年才学会最后一条。"
   }
  ],
  "byways.dlg.crossroad_soup_aside": [
@@ -7809,11 +7809,11 @@
    "text": "「老头子的本子我翻了，最后一页写着：放哪儿，问会飞的那位。」"
   }
  ],
- "byways.name.board_inn": "旅店门口的招贴",
+ "byways.name.board_inn": "旅店墙角的招贴",
  "byways.name.board_home": "面包房旁边的招贴",
  "byways.board_inn.today": "木牌上钉着今天的纸条。撕下哪张，哪张就归你。",
  "byways.board_inn.none": "牌子空了，只剩几颗图钉。明早天一亮，又会贴上新的。",
- "byways.board_inn.met": "旅店门口的木牌上贴着招人的纸条，每天清早换一回。",
+ "byways.board_inn.met": "旅店墙角的木牌上贴着招人的纸条，每天清早换一回。",
  "byways.board_home.today": "木牌一角印着半个面粉手印。今天的纸条还没人撕。",
  "byways.board_home.none": "纸条都撕走了。手印还在。",
  "byways.board_home.met": "面包房旁边的木牌上贴着招人的纸条，每天清早换一回。",

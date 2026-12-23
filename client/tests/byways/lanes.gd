@@ -1,6 +1,6 @@
 extends RefCounted
 ## lanes — every byway to every one of its ends, played with real keys (tests/byways/play.gd). The suite plays the rows
-## marked `suite` in files side by side, one for each quest (test_byways_play_a|b|c|d….gd, about a minute each);
+## marked `suite` in files side by side, one for each quest and each job (test_byways_play_a … j.gd);
 ## `-- --byways=all` plays every row of the lane, `-- --byways=<quest>` those of one quest.
 ##
 ##   lane · id · hour of the day · before {quest: end} it needs behind it · story [quest, step] where the main story stands
@@ -41,8 +41,8 @@ const ROWS := [
 	{"lane": "d", "id": "blue_tail", "story": ["mages", "c_e2_streetTile"], "hour": 9.0, "plan": {"how": {"chase": "lose", "race": "slow"}, "pick": {"blue_tail_nest": "trade"}}, "end": "swapped"},
 	{"lane": "d", "id": "blue_tail", "story": ["mages", "c_e2_streetTile"], "hour": 9.0, "plan": {"pick": {"blue_tail_nest": "take"}}, "end": "taken"},
 	{"lane": "d", "id": "blue_tail", "story": ["mages", "c_e2_streetTile"], "hour": 9.0, "plan": {"how": {"chase": "lose"}, "pick": {"blue_tail_nest": "leave"}}, "end": "guests"},
-	{"lane": "d", "id": "three_sketches", "errands": ["er_hat"], "hour": 9.0, "plan": {"pick": {"three_sketches_home": "figure"}}, "end": "figure", "suite": true},
-	{"lane": "d", "id": "three_sketches", "errands": ["er_hat"], "hour": 21.0, "plan": {"how": {"birds": "early", "leap": "early"}, "pick": {"three_sketches_home": "plain"}}, "end": "plain"},
+	{"lane": "d", "id": "three_sketches", "story": ["flowers", "woods"], "errands": ["er_hat"], "hour": 9.0, "plan": {"pick": {"three_sketches_home": "figure"}}, "end": "figure", "suite": true},
+	{"lane": "d", "id": "three_sketches", "story": ["flowers", "woods"], "errands": ["er_hat"], "hour": 21.0, "plan": {"how": {"birds": "early", "leap": "early"}, "pick": {"three_sketches_home": "plain"}}, "end": "plain"},
 	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"pick": {"shy_boat_moor": "loose"}}, "end": "loose", "suite": true},
 	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"how": {"over": "ice", "wait": "peek"}, "pick": {"shy_boat_moor": "own"}}, "end": "own"},
 	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"how": {"over": "raft"}, "pick": {"shy_boat_moor": "own"}}, "end": "own"},

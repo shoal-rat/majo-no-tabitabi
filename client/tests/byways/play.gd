@@ -225,6 +225,8 @@ func node(r) -> bool:
 			await call("_k_" + kind, r, now, str(plan.get("how", {}).get(str(now.d.get("as", n)), "")))
 			inp.sim_move(0.0, 0.0)
 			say("    %.1f s, %s" % [R.game_time() - t0, "done" if now.over else ("elsewhere" if r.closed or r.node != n else "still open: " + now.progress())])
+			if R.game_time() - t0 >= LIMIT and not now.over:
+				break                  # the hands are stuck: two more tries would only cost time
 	await read(func(): return r.closed or r.node != n, 12.0)
 	var on: bool = r.closed or r.node != n
 	R.ok(on, "%s/%s: played, it goes on (open: %s)" % [r.id, n, r.objs.filter(func(o): return not o.over).map(func(o): return "%s %s" % [o.d.k, o.progress()])])
@@ -1678,8 +1680,9 @@ func _k_tray(r, o, how: String) -> void:
 		if not P.on_broom:
 			P.mount_broom()
 			await R.f(20)
-		# up out of the lane first, across the roofs, and down to the window
-		for via in [Vector3(P.pos.x, maxf(P.pos.y, 78.0), P.pos.z), Vector3(to.x, maxf(to.y, 78.0), to.z), to]:
+		# up out of the lane first, across the roofs, down into the street before the window, and up to it
+		var out_: Vector3 = _street_side(to)
+		for via in [Vector3(P.pos.x, maxf(P.pos.y, 78.0), P.pos.z), Vector3(out_.x, maxf(to.y, 78.0), out_.z), out_, to]:
 			var was: int = o._i
 			var t0: float = R.game_time()
 			while P.on_broom and P.pos.distance_to(via) > 2.6 and R.game_time() - t0 < 40.0 and not o._t.is_empty() and o._i == was:
@@ -1692,6 +1695,23 @@ func _k_tray(r, o, how: String) -> void:
 		if not o._t.is_empty():
 			await use("a window")
 	inp.sim_release_all()
+
+
+## A place in the air some metres off a window from which one sees it, open to the sky.
+func _street_side(to: Vector3) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = W.root.get_world_3d().direct_space_state
+	for far in [9.0, 6.5, 4.5]:
+		for i in 24:
+			var u := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 24.0)
+			var p: Vector3 = to + u * far
+			var free := true
+			for side in [-0.9, 0.0, 0.9]:        # as wide as she is on her broom
+				var off := u.rotated(Vector3.UP, PI / 2) * float(side)
+				free = free and space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, maxf(to.y, 78.0), p.z) + off, p + off, 1)).is_empty() \
+					and space.intersect_ray(PhysicsRayQueryParameters3D.create(p + off, to + u * 1.3 + off, 1)).is_empty()
+			if free:
+				return p
+	return to
 
 
 ## On foot, slowly, to each of them; `rush` runs at the first one. In the dark she sends a small light first.

@@ -10,6 +10,7 @@ extends RefCounted
 ##   page      the journal with real keys: the list, Enter to follow, X to set aside and take up again
 ##   rules     the level of an element, a failure that costs hours, a tune that belongs to a node
 ##   offers    three at a time, the hour they wait for, quiet beside the main story, an old journey without the field
+##   work      the two boards: a slip a day for each job, its ways in turn, forty, ten, and never more than sixty a day
 ##   sun       the story's afternoon before its lake: it stands still, goes on for a byway, and is back by the lake
 ## Saves are disabled; the state is restored at the end.
 
@@ -21,6 +22,7 @@ const Play := preload("res://tests/byways/play.gd")
 const Recipes := preload("res://systems/fx/recipes.gd")
 const MvInput := preload("res://systems/ui/mv_input.gd")
 const FILE_TIMEOUT := 1200.0
+const ALL := [0, 1, 2, 3, 4]    # the passes of the wind (systems/windbells/windbells.gd)
 
 var t
 var g
@@ -55,6 +57,7 @@ func run(t_) -> void:
 	await _page()
 	await _rules()
 	await _offers()
+	await _work()
 	await _sun()
 	await H.finish()
 
@@ -65,7 +68,8 @@ func _data() -> void:
 	var got := Loader.load_all()
 	t.eq(got.problems, [], "no quest is left out")
 	t.eq(got.order.size(), B.quests.size(), "the system knows them all")
-	t.ok(got.order.size() >= 8, "eight quests at least")
+	t.eq(got.order.filter(func(id): return not got.quests[id].has("job")).size(), 19, "nineteen quests")
+	t.eq(got.order.filter(func(id): return got.quests[id].has("job")).size(), 4, "… and the work on two boards")
 	var miss := {}
 	var need := func(k: String):
 		if not g.has_text(k):
@@ -75,15 +79,24 @@ func _data() -> void:
 	var items: Dictionary = g.data("byways/goods").get("items", {})
 	for id in got.quests:
 		var q: Dictionary = got.quests[id]
-		t.ok(folk.has(str(q.giver)), "%s: its giver is somebody" % id)
-		for k in ["title", "desc", "place", "said", "rumour"]:
+		for k in ["title", "desc", "place", "said"]:
 			need.call("byways.%s.%s" % [id, k])
-		for k in ["_on", "_aside", "_later"]:
-			need.call("byways.dlg." + id + k)
-		need.call("byways.dlg." + str(q.offer.get("dlg", id + "_offer")))
+		if q.has("job"):
+			t.ok(marks.has(str(q.job.board)), "%s: its board stands somewhere" % id)
+			need.call("byways.name." + str(q.job.board))
+			for w in q.job.ways:
+				need.call("byways.%s.paper.%s" % [id, w])
+				t.ok(q.offer.get("starts", {}).has(w) or q.offer.has("start"), "%s: the slip %s leads somewhere" % [id, w])
+		else:
+			t.ok(folk.has(str(q.giver)), "%s: its giver is somebody" % id)
+			need.call("byways.%s.rumour" % id)
+			for k in ["_on", "_aside", "_later"]:
+				need.call("byways.dlg." + id + k)
+			need.call("byways.dlg." + str(q.offer.get("dlg", id + "_offer")))
 		for e in q.ends:
 			need.call("byways.%s.end.%s" % [id, e])
-			need.call("byways.%s.keep.%s" % [id, e])
+			if not q.has("job"):
+				need.call("byways.%s.keep.%s" % [id, e])
 			for next in q.ends[e].get("unlock", []):
 				t.ok(got.quests.has(next), "%s/%s unlocks a quest that exists (%s)" % [id, e, next])
 		for n in q.nodes:
@@ -169,7 +182,8 @@ func _sites() -> void:
 			if m in [str(q.get("mark", ""))] or JSON.stringify(q).contains('"%s"' % m) or JSON.stringify(B.marks.defs[m].get("when", {})).contains('"%s"' % id):
 				_refs(B.marks.defs[m].pieces, m, list)
 				rest.erase(m)
-		await _on_land(id, list, B.people.home_of(str(q.giver)), seen, id == "fog_post" or JSON.stringify(q.offer).contains("wind_ok"))
+		var offer := JSON.stringify(q.offer)     # behind the lake the first pass of the wind is open
+		await _on_land(id, list, B.people.home_of(str(q.giver)), seen, ALL if id == "fog_post" or offer.contains("wind_ok") else [0] if offer.contains("mages.wilds") else [])
 		for n in q.nodes:
 			for o in q.nodes[n].get("all", []) + q.nodes[n].get("any", []):
 				if o.get("path") is Array and o.k == "trail" and not o.path.any(func(x): return x is Dictionary and x.get("top", false)):
@@ -177,12 +191,13 @@ func _sites() -> void:
 	for m in rest:
 		var list: Array = []
 		_refs(B.marks.defs[m].pieces, m, list)
-		await _on_land("marks", list, Places.at(B.marks.defs[m].at), seen, true)
+		await _on_land("marks", list, Places.at(B.marks.defs[m].at), seen, ALL)
 	B.marks.wake()
 
 
-## Every place of the list [[place, what, a person stands here], …]: dry, free, with room to stand, in no closed pass.
-func _on_land(id: String, list: Array, home: Vector3, seen: Dictionary, windy: bool) -> void:
+## Every place of the list [[place, what, a person stands here], …]: dry, free, with room to stand, in no closed pass (`open`: the
+## passes that are open by then).
+func _on_land(id: String, list: Array, home: Vector3, seen: Dictionary, open: Array) -> void:
 	var bells = g.sys("windbells")
 	list.sort_custom(func(a, b): return Places.flat(Places.at(a[0]), home) < Places.flat(Places.at(b[0]), home))
 	var last := Vector3.INF
@@ -205,8 +220,8 @@ func _on_land(id: String, list: Array, home: Vector3, seen: Dictionary, windy: b
 		var h: float = W.height_at(at.x, at.z)
 		if not free:
 			t.ok(W.water_level_at(at.x, at.z) < h + 0.15, "%s: %s is on dry land (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
-		if bells and not windy:
-			t.ok(bells.locked_at(at) < 0, "%s: %s lies in no closed pass of the wind (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
+		if bells:
+			t.ok(bells.locked_at(at) < 0 or bells.locked_at(at) in open, "%s: %s lies in no closed pass of the wind (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
 		if row[0].get("water", false):
 			t.ok(W.water_level_at(at.x, at.z) > h + 0.2, "%s: %s is on the water (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
 		if row[0].get("top", false):
@@ -247,7 +262,7 @@ func _refs(o, name: String, out: Array) -> void:
 		for v in o:
 			_refs(v, name, out)
 	elif o is Dictionary:
-		if o.has("p") or o.has("lm") or o.has("shore") or o.has("way") and o.has("x"):
+		if o.has("p") or o.has("lm") or o.get("shore") is Array or o.has("way") and o.has("x"):
 			out.append([o, name, false])
 			return
 		for k in o:
@@ -433,7 +448,7 @@ func _drive(id: String, way: Array) -> bool:
 			t.ok(B.marks.rec(str(e.world.id if e.world is Dictionary else e.world)) != null, trail + ": its mark is in the world")
 	for next in row.get("unlock", []):
 		t.ok(B.bstate().rumours.has(next) or not B.rec(next).is_empty(), trail + ": word of " + next)
-	t.eq(sv.item_count("stardust") - dust, int(row.get("reward", {}).get("dust", 0)), trail + ": paid")
+	t.eq(sv.item_count("stardust") - dust, B.jobs.FIRST if q.has("job") else int(row.get("reward", {}).get("dust", 0)), trail + ": paid")
 	for i in row.get("reward", {}).get("items", {}):
 		t.ok(sv.item_count(i) > 0, trail + ": " + i + " in her bag")
 	if row.has("rest"):
@@ -713,6 +728,54 @@ func _offers() -> void:
 	await H.R.f(4)
 	t.ok(not B.runs.has("no_such"), "a quest nobody knows is left alone")
 	t.ok(not B.runs.has("mill_song") or B.quests.mill_song.nodes.has(B.runs.mill_song.node), "a node that is gone starts the quest over")
+
+
+# ---- day work --------------------------------------------------------------------------------------------------------
+
+func _work() -> void:
+	g.sys("quests").debug_skip_to("flowers", "woods")
+	await _fresh()
+	await H.set_hour(9.0)
+	var J = B.jobs
+	var all: Array = J.on_board("board_inn") + J.on_board("board_home")
+	t.eq(all.size(), 4, "four jobs on two boards")
+	t.ok(all.all(func(id): return J.open(id)), "each has its slip up in the morning")
+	var seen := {}
+	var paid := []
+	for n in 4:
+		var dust: int = sv.item_count("stardust")
+		for id in ["job_roofs", "job_lunch"]:
+			var way: String = J.way(id)
+			seen.get_or_add(id, {})[way] = true
+			t.ok(J.open(id) and B.accept(id, way), "day %d: %s, %s" % [n + 1, id, way])
+			t.ok(not J.open(id), "… the slip is hers while she is at it")
+			B.close(B.runs[id], str(B.quests[id].ends.keys()[0]))
+			t.ok(not J.open(id), "… and gone for the day when it is done")
+		paid.append(sv.item_count("stardust") - dust)
+		if n == 0:
+			dust = sv.item_count("stardust")
+			B.accept("job_geckos", J.way("job_geckos"))
+			B.close(B.runs.job_geckos, "done")
+			t.ok(sv.item_count("stardust") == dust and int(B.rec("job_geckos").vars.paid) == 0, "the purse is empty after sixty")
+		B._queue.clear()
+		await B.rest(24.0)
+	t.eq(paid, [60, 60, 60, 20], "forty for each new way, no more than sixty a day, ten for one she knows")
+	t.ok(seen.job_roofs.size() == 3 and seen.job_lunch.size() == 3, "three days, three ways")
+	t.eq(J.wins("job_roofs"), 4, "it knows how often she came first")
+	# the papers on the board itself
+	var at: Vector3 = Places.at(B.marks.defs.board_home.at)
+	P.teleport(at + Vector3(2, 0.5, 2), true)
+	W.settle(at)
+	t.ok(await H.R.until(func(): return B.marks.piece("board_home", "board") != null, 5.0), "the board stands by the bakery")
+	var board = B.marks.piece("board_home", "board")
+	if board:
+		board._t = 0.0
+		await H.R.f(3)
+		t.eq(board._papers.filter(func(p): return p.visible).size(), J.on_board("board_home").filter(func(id): return J.open(id)).size(), "a slip for each job that is open")
+		B.accept("job_geckos", J.way("job_geckos"))
+		board._t = 0.0
+		await H.R.f(3)
+		t.eq(board._papers.filter(func(p): return p.visible).size(), 1, "the one she took is off it")
 
 
 # ---- the story's afternoon -------------------------------------------------------------------------------------------

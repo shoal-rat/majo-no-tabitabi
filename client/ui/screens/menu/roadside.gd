@@ -1,12 +1,13 @@
 extends RefCounted
 ## 路边的事 — the byways on the 托付 page (journal.gd): one row for every one she has taken up, and for each errand of the
 ## road under way; on the right who asked, in what words, what is left to do and what came of it, with the buttons to
-## follow it, set it aside, take it up again or leave it. Any quest under way can be followed: the tracker, the compass
+## follow it, set it aside, take it up again or leave it, and a drawing in the margin (margin_sketch.gd). Any quest under way can be followed: the tracker, the compass
 ## and the search card then speak of it (G.sys("byways").follow).
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const K = preload("res://ui/screens/menu/kit.gd")
+const Sketch = preload("res://ui/screens/menu/margin_sketch.gd")
 const PAST := 4                # lines already done that still stand on the page
 
 
@@ -118,6 +119,7 @@ static func detail(flow: Control, q: Dictionary, line: Callable, changed: Callab
 		if str(q.get("keep", "")) != "":
 			K.gap(v, 10)
 			K.para(v, str(q.keep), "body", 15.0, T.WINE, 500, 0.03, 1.6)
+		_sketch(v, q)
 		return
 	K.obh(v, G.t("ui.journal.objectives"))
 	var obs: Array = q.get("objectives", [])
@@ -128,6 +130,15 @@ static func detail(flow: Control, q: Dictionary, line: Callable, changed: Callab
 	for o in past.slice(-PAST):
 		line.call(v, str(o.text), true)
 	buttons(v, q, changed)
+	_sketch(v, q)
+
+
+## A thing of the quest, drawn on what is left of the page.
+static func _sketch(v: Control, q: Dictionary) -> void:
+	var leaf := Sketch.of(str(q.get("byway", "")))
+	if leaf:
+		K.gap(v, 16)
+		v.add_child(leaf)
 
 
 ## The words it was asked in, set apart by a stroke of wine ink.

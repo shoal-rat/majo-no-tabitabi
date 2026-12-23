@@ -90,6 +90,8 @@ func _process(dt: float) -> void:
 
 
 func _paint() -> void:
+	if _mode == "":
+		return
 	var s := _c.size
 	var k := s.y / 720.0
 	var size := Vector2(430.0, 62.0) * k

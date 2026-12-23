@@ -312,6 +312,6 @@
 			{ "when": { "byway": { "id": "borrowed_sun", "end": "window" } }, "dlg": "borrowed_sun_after_window" }
 		]
 	},
-	"board_inn": { "board": { "p": [-2125.4, -503.75] } },
+	"board_inn": { "board": { "p": [-2127.8, -509.6] } },
 	"board_home": { "board": { "p": [2229.9, 33.4] } }
 }
