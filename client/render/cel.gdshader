@@ -98,7 +98,6 @@ varying vec3 v_lift;       // silver hair: the painted lock planes (web silverHa
 varying float v_back;      // the inside of single-layer cloth seen from behind
 varying float v_ao;        // the baked occlusion at the vertex: 1 open .. 0 closed in
 varying float v_crease;    // its painted shape: 0 inside a crease shade, 1 outside (a crisp edge)
-varying vec2 v_ink;        // lashes and brows: x 0 at the skin .. 1 at the free edge, y which line
 
 float cel_lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // the albedo's hue at full value (a sheen / rim of the cloth's own colour, never a white wash)
@@ -144,24 +143,24 @@ void vertex() {
 		vec3 k = cel_key_dir();
 		v_face_key = vec3(dot(normalize(mm * head_x.xyz), k), dot(normalize(mm * head_y.xyz), k), dot(normalize(mm * head_z.xyz), k));
 	}
-	v_ink = vec2(0.0);
+	v_strand = vec3(0.0, -1.0, 0.0);
 	if (face_part > 0) {
 		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, shape_grow, face_mood.x);
 		if (face_part == 5) {
-			v_ink = face_ink_part(pb, UV);
-			q += face_ink_shape(pb, UV, v_ink, lash_k, brow_k) - pb;
+			// a lash or a brow has no strand to follow: x 0 at the skin .. 1 at the free edge, y which line
+			v_strand = vec3(face_ink_part(pb, UV), 0.0);
+			q += face_ink_shape(pb, UV, v_strand.xy, lash_k, brow_k) - pb;
 		}
 		q = (q - pb) / dot(head_x.xyz, head_x.xyz);   // a head may be smaller than its body (actors/faces.gd)
 		VERTEX += head_x.xyz * q.x + head_y.xyz * q.y + head_z.xyz * q.z;
 		if (face_part == 4) VERTEX = vec3(0.0);   // the lights are painted into the iris: they close with the lids
-		if (face_part == 5 && v_ink.y > 1.5 && v_ink.y < 2.5) {
+		if (face_part == 5 && v_strand.y > 1.5 && v_strand.y < 2.5) {
 			// the brows are drawn over the fringe: along the line of sight in front of it, behind a hat or a hand
 			vec3 to_eye = normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX);
 			VERTEX += to_eye * 0.040 * (1.0 - shape_lip.w) * smoothstep(0.10, 0.45, dot(normalize(NORMAL), to_eye));
 		}
 		v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	}
-	v_strand = vec3(0.0, -1.0, 0.0);
 	if (kind == 3) {
 		// strands leave the whorl (a little behind the crown) and fall: bind direction -> posed -> view
 		vec3 d = v_obj - vec3(0.0, 0.115, -0.035);
@@ -232,7 +231,7 @@ void fragment() {
 		if (face_part == 1) c.rgb = face_skin(texture(face_lines, UV), UV, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, shape_grow.w, face_mood, far);
 		else if (face_part == 2) c.rgb = face_white(v_obj + head_c);
 		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, far, iris_light);
-		else if (face_part == 5) c.rgb = face_ink(v_ink, mv_linear_input(lash_col), mv_linear_input(brow_col));
+		else if (face_part == 5) c.rgb = face_ink(v_strand.xy, mv_linear_input(lash_col), mv_linear_input(brow_col));
 		if (face_part == 2 || face_part == 3) {
 			// between closed lids there is ink, not a thread of white
 			float shut = face_shut(v_obj.x, face_mood);

@@ -73,7 +73,8 @@ func run(t) -> void:
 	held = null
 
 	# weathered skin: neck and hands lose the same share of colour as the face, and the head keeps its size on the bone
-	var d := _made("char_elaina_father", "seniorGuard")
+	var d := _made("char_elaina_father", "elaina_father")
+	Faces.wear(d, "seniorGuard")
 	var skins := {}
 	for part: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
 		for i in part.mesh.get_surface_count() if part.mesh else 0:
