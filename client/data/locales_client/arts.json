@@ -92,7 +92,7 @@
   "client.arts.moon.learn": [
     {
       "who": "elaina",
-      "text": "（水面静下来以后，月亮就停在离我一步远的地方。）",
+      "text": "（水面静下来，月亮漂到池边，就停在那里，像在等什么。）",
       "do": "art_reach"
     },
     {
