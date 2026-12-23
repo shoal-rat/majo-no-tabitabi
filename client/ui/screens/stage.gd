@@ -2,7 +2,8 @@ extends Control
 ## Screen-wide dressing that is not the HUD proper (web `src/ui/stage.js`): damage / heal / low-life vignettes,
 ## cinematic bars, the fade veil, the place-name card (a journal entry heading with an ink entry stamp), the foe banner
 ## (combat type round), toasts as parchment slips with an ink stamp, and the little "saved" mark.
-## Animations follow the web keyframes on the real clock, so they also run while the world is paused.
+## Animations follow the web keyframes on the real clock, so they also run while the world is paused (the fade veil of a
+## story cut waits with the world).
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
@@ -25,6 +26,7 @@ var lb_on := false
 var fade_rect: ColorRect
 var fade_alpha := 0.0
 var _fade := {"from": 0.0, "to": 0.0, "t": 0.0, "dur": 0.0}
+var _fade_page := false      # asked for by a page over the paused world (quit), not by the world itself
 signal _faded
 
 # place card
@@ -113,7 +115,8 @@ func setup(u) -> void:
 	resized.connect(_layout)
 	G.mode_changed.connect(func(m):
 		if m == "title":
-			_clear_toasts())
+			_clear_toasts()
+		_apply_fade())
 	G.on("game:start", _clear_toasts)
 	_layout()
 
@@ -563,6 +566,7 @@ func fade(alpha: float, dur: float = 0.5, color = null) -> void:
 	elif alpha > 0.0 and fade_alpha <= 0.001:
 		fade_rect.color = Color("#05060d")
 	_fade = {"from": fade_alpha, "to": clampf(alpha, 0.0, 1.0), "t": 0.0, "dur": maxf(0.0, dur)}
+	_fade_page = G.mode == "menu"
 	if _fade.dur == 0.0 or is_equal_approx(fade_alpha, _fade.to):
 		fade_alpha = _fade.to
 		_fade.dur = 0.0
@@ -571,10 +575,12 @@ func fade(alpha: float, dur: float = 0.5, color = null) -> void:
 	await _faded
 
 
+# The veil lies over the pages too. A story cut caught by a menu waits with the world, and its black stays off the page.
 func _apply_fade() -> void:
-	fade_rect.modulate.a = fade_alpha
-	fade_rect.visible = fade_alpha > 0.001
-	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP if fade_alpha > 0.98 else Control.MOUSE_FILTER_IGNORE
+	var a := 0.0 if G.mode == "menu" and not _fade_page else fade_alpha
+	fade_rect.modulate.a = a
+	fade_rect.visible = a > 0.001
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP if a > 0.98 else Control.MOUSE_FILTER_IGNORE
 
 
 func hurt(k: float = 0.6) -> void:
@@ -589,7 +595,7 @@ func update(rdt: float) -> void:
 	# fade tween (smoothstep), real time
 	# A smoothstep can already round to the target on the penultimate frame.
 	# Finish on elapsed time so an awaiting title or scene always resumes.
-	if _fade.dur > 0.0:
+	if _fade.dur > 0.0 and (_fade_page or G.mode != "menu"):
 		_fade.t += rdt
 		var k := clampf(_fade.t / _fade.dur, 0.0, 1.0)
 		fade_alpha = lerpf(_fade.from, _fade.to, k * k * (3.0 - 2.0 * k))

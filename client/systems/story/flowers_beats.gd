@@ -113,7 +113,7 @@ func _init(story) -> void:
 			C.gesture("youngGuard", "point"))
 	# the hook fires as the scene closes, and the close resets her pose: draw the wand a moment after
 	d.hook("wand", func(_a, _c):
-		(Engine.get_main_loop() as SceneTree).create_timer(0.1).timeout.connect(_act.bind("cast_raise", _npc_pos("youngGuard"))))
+		(Engine.get_main_loop() as SceneTree).create_timer(0.1, false).timeout.connect(_act.bind("cast_raise", _npc_pos("youngGuard"))))
 	d.hook("senior", func(_a, _c):
 		_hold("seniorGuard")
 		_act("stop", null))

@@ -40,7 +40,10 @@ coach, stamina), `stage` (toasts, place banner, foe banner, letterbox, fade), `d
 The modal stack takes the input: `push_modal({node, update, relabel})` / `pop_modal(m)`. While a modal is up only
 its `update(rdt)` runs the keys, and the game hotkeys (map M, journal J, spellbook B, pause Esc/P, wheel Tab) are
 off. `enter_menu_mode()` / `leave_menu_mode()` count nested menus. While any is open, `G.mode` is "menu" and the
-tree pauses; ui keeps running (`PROCESS_MODE_ALWAYS`).
+tree pauses (`core/game.gd`); a hit-stop or slow beat it cuts into ends. The whole layer under `G.ui_root` runs on
+(`PROCESS_MODE_ALWAYS`), except combat's floating words. The veil of a story cut waits with the world and does not
+cover the page (`stage.fade`); a talk asked for under a page starts when the page is closed. `test_menu_pause` opens
+the menu in the air, on the broom, in the water and in a fight, and every page over it.
 
 ui runs on the real clock (`dt / Engine.time_scale`), so the wheel's .12 slow motion never slows menus or toasts.
 It updates after the player and camera (`process_priority` 1000), so pins and lock-on project this frame's view, as

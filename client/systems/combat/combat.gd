@@ -103,6 +103,7 @@ func setup() -> void:
 	fx = CombatFx.new()
 	world.add_child(fx)
 	ctext = CombatText.new()
+	ctext.process_mode = Node.PROCESS_MODE_PAUSABLE   # the interface layer runs on in a pause; the fight's words don't
 	G.ui_root.add_child(ctext)
 	G.ui_root.move_child(ctext, 0)    # under the ui's own root: plates and the HUD draw over the labels
 	CombatTypes.install(self)

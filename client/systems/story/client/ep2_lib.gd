@@ -53,7 +53,7 @@ static func until(ok: Callable, cond: Callable, max_s := 1.0e9) -> bool:
 	while not cond.call():
 		if not ok.call() or t > max_s:
 			return false
-		await G.get_tree().process_frame
+		await G.frame
 		t += G.get_process_delta_time()
 	return ok.call()
 
@@ -64,7 +64,7 @@ static func wait(ok: Callable, sec: float) -> bool:
 	while t < sec:
 		if not ok.call():
 			return false
-		await G.get_tree().process_frame
+		await G.frame
 		t += G.get_process_delta_time()
 	return ok.call()
 
@@ -511,7 +511,7 @@ static func cut(at: Vector3, face := 0.0, hold := 0.6) -> void:
 	var cam = G.sys("camera")
 	if cam and cam.has_method("snap"):
 		cam.snap()
-	await G.get_tree().create_timer(hold).timeout
+	await G.get_tree().create_timer(hold, false).timeout
 	if ui:
 		await ui.fade(0.0, 0.6)
 

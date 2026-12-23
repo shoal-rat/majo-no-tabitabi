@@ -780,7 +780,7 @@ func wait_interact(pos_fn: Callable, prompt_key: String, ok: Callable, r := 2.0)
 	var hit := {"on": false}
 	var h = hot(pos_fn, prompt_key, func(): hit.on = true, r)
 	while not hit.on:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			break
 	if h and h.has_method("remove"):

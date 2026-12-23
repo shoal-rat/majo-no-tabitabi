@@ -100,6 +100,7 @@ var _motor_rank := 0
 
 
 func setup() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # a key let go under a menu is let go; actions stay silent outside play
 	process_physics_priority = -100
 	process_priority = -100
 	_headless = DisplayServer.get_name() == "headless"

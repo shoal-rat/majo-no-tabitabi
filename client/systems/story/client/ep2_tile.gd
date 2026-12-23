@@ -67,7 +67,7 @@ static func play(S, _step: Dictionary, ok: Callable) -> void:
 		var p := at.lerp(GAP, e) + Vector3(0, sin(e * PI) * 4.0, 0)
 		tile.position = p
 		tile.rotation = Vector3(e * TAU * 1.5, e * 2.0, 0.0)
-		await G.get_tree().process_frame
+		await G.frame
 	tile.position = GAP
 	tile.rotation = Vector3(0.0, 0.0, 0.0)
 	tile.queue_free()

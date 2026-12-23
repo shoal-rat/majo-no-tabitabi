@@ -81,7 +81,7 @@ func card(o: Dictionary, between := false) -> void:
 	var was_up: bool = sv == null or sv.started
 	var wait := 20.0 if between else 0.0
 	while wait > 0.0 and (S.busy or G.mode != "play" or (sv != null and not sv.started)) and is_inside_tree():
-		await get_tree().process_frame
+		await G.frame
 		wait -= get_process_delta_time()
 		if sv != null:
 			if was_up and not sv.started:

@@ -77,7 +77,7 @@ static func _roof(S, ok: Callable) -> void:
 				C.air_pose("saya", q, atan2(land.x - p.x, land.z - p.z), k < 1.0)
 			if k >= 1.0:
 				break
-		await G.get_tree().process_frame
+		await G.frame
 	if not ok.call():
 		return
 	X.card("e2_alone")

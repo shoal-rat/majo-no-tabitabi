@@ -134,11 +134,11 @@ func reset(step_id: String, restore: bool) -> void:
 func _countdown(id: String) -> void:
 	for n in [3, 2, 1]:
 		X.coach("race.count", {"n": n}, 0.9)
-		await get_tree().create_timer(0.9).timeout
+		await get_tree().create_timer(0.9, false).timeout
 		if not is_inside_tree() or step != id:
 			return
 	X.coach("race.go", {}, 3.0)
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(3.0, false).timeout
 	if is_inside_tree() and step == id:
 		X.coach("race.hint", {}, 6.0)
 
@@ -163,12 +163,12 @@ func _opening(id: String, restore: bool) -> void:
 ## Wait (at most 25 s) for the scene before, its lines and the step's calendar card (K7, asked for as the step begins);
 ## false when the journey moved on.
 func _settled(id: String, ses) -> bool:
-	await get_tree().process_frame
+	await G.frame
 	var kit = S.layer.kit if S.layer else null
 	var T = kit.get("time") if kit else null
 	var w := 25.0
 	while w > 0.0 and (S.busy or G.mode != "play" or S.dialogue.active or (T and T.showing)) and is_inside_tree():
-		await get_tree().process_frame
+		await G.frame
 		w -= get_process_delta_time()
 	return is_inside_tree() and ses == S.session and step == id
 

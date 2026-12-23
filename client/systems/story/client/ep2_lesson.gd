@@ -92,7 +92,7 @@ static func play(S, _step: Dictionary, ok: Callable) -> void:
 		var dt := G.get_process_delta_time()
 		var P = X.player()
 		if P == null or G.mode != "play":
-			await G.get_tree().process_frame
+			await G.frame
 			continue
 		st.t = float(st.t) + dt
 		var pp: Vector3 = P.pos
@@ -163,7 +163,7 @@ static func play(S, _step: Dictionary, ok: Callable) -> void:
 			var caught := not (sp is Vector3) or X.flat(sp, pp) < 16.0 or elapsed > float(LAPS[-1].delay) + 4.0
 			if caught and (not P.on_broom or elapsed >= 1.5):
 				break
-		await G.get_tree().process_frame
+		await G.frame
 	if is_instance_valid(st.mark):
 		st.mark.queue_free()
 	if comp and comp.has_method("stop"):
