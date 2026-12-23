@@ -270,9 +270,9 @@ const STONE := Color(1.0, 1.0, 0.5, 1.0)
 const SHELF := Color(1.0, 1.0, 0.25, 1.0)
 
 
-## The rock's own strip between consecutive closed rings: every quad is one flat face with edges round it, and a bent
+## The rock's own strip between consecutive rings: every quad is one flat face with edges round it, and a bent
 ## quad breaks into two along the diagonal that stands out. Same winding and paint as _strip.
-func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable()) -> void:
+func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable(), closed := true) -> void:
 	var v: PackedVector3Array = acc[0]
 	var n: PackedVector3Array = acc[1]
 	var idx: PackedInt32Array = acc[2]
@@ -281,7 +281,7 @@ func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable()) -
 	for b in rings.size() - 1:
 		var lo: PackedVector3Array = rings[b]
 		var hi: PackedVector3Array = rings[b + 1]
-		for a in lo.size():
+		for a in lo.size() if closed else lo.size() - 1:
 			var a1 := (a + 1) % lo.size()
 			var q := PackedVector3Array([lo[a], lo[a1], hi[a], hi[a1]])
 			var n0 := (q[2] - q[0]).cross(q[1] - q[0])
@@ -438,19 +438,26 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 				row.append(rings[i][k])
 			afar.append(row)
 	_hewn(g.far, afar, {}, paint)
-	# the cap: turf over the rim and a low uneven dome of grass
+	# the cap: a low uneven dome of grass, its turf torn along the rim, hanging over it here more, there less
 	var last: PackedVector3Array = rings[rings.size() - 1]
 	var c := _centre(x, z, top, base, hgt, lean)
 	var capH := clampf(r * 0.12, 0.8, 4.0) if kind != "knob" else clampf(r * 0.08, 0.6, 2.5)
 	var brow := clampf(r * 0.05, 0.12, 0.5)
+	var rt := r * _prof(top, base, hgt, taper, kind, spec)
+	var fray := RandomNumberGenerator.new()
+	fray.seed = int(t.seed) * 17 + 3
 	for lod in 2:
 		var cap: Array = []
-		for f: Array in [[-0.5, 1.0], [0.12, 1.0], [0.42, 0.7], [0.75, 0.38], [1.0, 0.0]]:
+		var rim: PackedVector3Array = afar[afar.size() - 1]
+		if lod == 0:
+			rim = _even(last, last.size() * (clampi(roundi(TAU * rt / 1.4 / last.size()), 1, 60 / last.size() + 1) if _q != "low" else 1))
+		for f: Array in [[-0.5, 1.0], [0.12, 1.0], [0.62, 0.55], [1.0, 0.0]]:
 			var ring := PackedVector3Array()
-			for p: Vector3 in (last if lod == 0 else afar[afar.size() - 1]):
-				var out := (p - c) * Vector3(1, 0, 1)
-				var q := c + out * float(f[1]) + out.normalized() * (brow if f[0] < 0.0 else (brow * 0.6 if f[1] == 1.0 else 0.0))
-				q.y = top + (capH * float(f[0]) if f[0] > 0.0 else -brow * 1.3) + (nz.get_noise_2d(q.x * 0.3, q.z * 0.3) * 0.6 if f[1] > 0.0 else 0.0)
+			for i in rim.size():
+				var out := (rim[i] - c) * Vector3(1, 0, 1)
+				var torn := fray.randf() if f[0] < 0.0 else 0.5
+				var q := c + out * float(f[1]) + out.normalized() * (brow * (0.4 + 1.2 * torn) if f[0] < 0.0 else (brow * 0.6 if f[1] == 1.0 else 0.0))
+				q.y = top + (capH * float(f[0]) if f[0] > 0.0 else -brow * (0.7 + 4.0 * torn * torn)) + (nz.get_noise_2d(q.x * 0.3, q.z * 0.3) * 0.6 if f[1] > 0.0 else 0.0)
 				ring.append(q)
 			cap.append(ring)
 		_strip(g.near if lod == 0 else g.far, cap, true, g if lod == 0 else {}, Callable(), 1.4)
@@ -461,7 +468,6 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 					rows.append(_even(rings[i], clampi(int(r * 1.4) + 12, 14, 44)))
 			_wonders.tower(t, rows, [_even(cap[1], 40), _even(cap[2], 40)])
 	# trees: on the cap, and clinging to the shelves
-	var rt := r * _prof(top, base, hgt, taper, kind, spec)
 	var nt := int(t.get("trees", 1))
 	if kind == "karst" and rt > 3.0:
 		nt = maxi(nt, 2) + mini(int(rt * rt / 24.0), 16)   # the tops are crowded with pines (Zhangjiajie)
@@ -891,17 +897,21 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 		walls[1].reverse()
 		ring.append_array(walls[1])
 		rings.append(ring)
-	var ends: PackedVector3Array = rings[steps]
-	var ctr := Vector3.ZERO
-	for p: Vector3 in ends:
-		ctr += p / ends.size()
-	var hub := PackedVector3Array()
-	hub.resize(ends.size())
-	hub.fill(ctr)
-	rings.append(hub)
+	# the pier's end: the same beds, each broken once across and standing out there
+	var last: PackedVector3Array = rings[steps]
+	var top_k := (last.size() - 1) / 2
+	var prow: Array = []
+	for k in top_k:
+		var l := last[last.size() - 1 - k]
+		var j := 0
+		while float(beds[j][0]) < last[k].y:
+			j += 1
+		prow.append(PackedVector3Array([l, l.lerp(last[k], 0.5 + 0.6 * nz.get_noise_2d(j * 7.7, 31.0)) + fwd * 1.2, last[k]]))
+	prow.append(PackedVector3Array([last[top_k], last[top_k], last[top_k]]))
 	var g := _group(p1.x, p1.z)
-	_hewn(g.near, rings, g)
-	_hewn(g.far, rings)
+	for lod in 2:
+		_hewn(g.near if lod == 0 else g.far, rings, g if lod == 0 else {})
+		_hewn(g.near if lod == 0 else g.far, prow, g if lod == 0 else {}, Callable(), false)
 	var smooth := _sweep(path, sec, 46, 20, nz)
 	if _wonders:
 		_wonders.arch(smooth)
