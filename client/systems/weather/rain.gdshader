@@ -30,13 +30,13 @@ void vertex() {
 	float speed = snow ? 1.0 + 0.6 * drop.w : 17.0 * drop.w;
 	float f = fract(drop.z + u_time * speed / fall_h);
 	float y = mix(u_top, u_bottom, f);
-	float len = 0.32 + 0.24 * drop.w;
+	float len = 0.45 + 0.50 * drop.w;
 	vec3 c = vec3(u_center.x + drop.x * u_radius, y, u_center.y + drop.y * u_radius);
 	c.xz += u_wind * (1.0 - f) * 0.35 * fall_h / speed * (snow ? 0.12 : 1.0);
 	vec3 dir = normalize(vec3(-u_wind.x * 0.06, -1.0, -u_wind.y * 0.06));
 	vec3 cam_right = INV_VIEW_MATRIX[0].xyz;
 	vec3 side = normalize(cam_right - dir * dot(cam_right, dir));
-	vec3 wp = c + dir * (VERTEX.y * len) + side * (VERTEX.x * 0.018);
+	vec3 wp = c + dir * (VERTEX.y * len) + side * (VERTEX.x * 0.0075);
 	if (snow) {
 		float ph = drop.z * 61.0 + drop.x * 17.0;
 		c.xz += vec2(sin(u_time * 1.3 + ph), cos(u_time * 0.9 + ph * 1.7)) * 0.35;

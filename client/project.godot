@@ -141,9 +141,29 @@ mv_hor={
 "type": "vec3",
 "value": Vector3(0.171, 0.685, 1.33)
 }
+mv_eve_sun={
+"type": "vec4",
+"value": Quaternion(0.022, 0.025, 0.044, 0)
+}
+mv_eve_away={
+"type": "vec3",
+"value": Vector3(0.022, 0.025, 0.044)
+}
+mv_eve_high_sun={
+"type": "vec3",
+"value": Vector3(0.016, 0.018, 0.035)
+}
+mv_eve_high_away={
+"type": "vec3",
+"value": Vector3(0.016, 0.018, 0.035)
+}
 mv_cloud={
 "type": "vec4",
-"value": Quaternion(0.52, 112, 0.6, 1)
+"value": Quaternion(0.62, 320, 0.7, 1)
+}
+mv_cloud_depth={
+"type": "float",
+"value": 420.0
 }
 mv_cloud_flow={
 "type": "vec4",

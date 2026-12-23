@@ -474,7 +474,7 @@ func _set_part(p: String, on: bool) -> void:
 			if g.has_sys("world"):
 				g.sys("world").cast_gate = on
 		"clouds":
-			sky.sky_mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)) if on else 1)
+			sky.clouds.put("cloud_steps", int(q.get("cloud_steps", 7)) if on else 1)
 		"wake":
 			if g.has_sys("wake"):
 				g.sys("wake").shown = on

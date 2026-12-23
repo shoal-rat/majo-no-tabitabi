@@ -17,21 +17,26 @@ extends Node
 ##   set_look("soft"|"vivid"), set_grade(name)      the player's look (web settings.look), forced grade ("auto")
 ##   set_custom_grade(grade, k) / custom_k          a story grade eased over the look's day grade (k 0 off; set_grade wins)
 ##   exposure                                       user exposure multiplier
-##   cloud_v(sun_y) / cloud_col(row, v, night)      the cloud palette by the hour (docs/systems/sky.md)
+##   cloud_col(row, sun_y, overcast, eclipse)       the clouds' colours by the sun's height (day_keys.gd)
 ##   sun, env, world_env, info                      nodes and read-only numbers for tests
 ## Events: emits "sky:night" (bool) when night starts / ends.
 
 const SUN_INTENSITY := 3.45
 const SUN_LAYER := 1 << 16            # render layer 17: the sun (light layers follow the camera's cull mask)
 const MIRROR_LIGHT_LAYER := 1 << 15   # render layer 16: lights only the water mirror sees (never the 3D view)
-const CLEAR_CLOUD_BASE := 320.0       # m: over every hill and tower; a grey day's deck comes down to GREY_CLOUD_BASE
-const GREY_CLOUD_BASE := 78.0
+## The clouds' flat base and the height from it to their highest crowns (m): fair-weather towers over every hill and
+## tower; a grey day's deck comes down low and thin.
+const CLEAR_CLOUD_BASE := 320.0
+const GREY_CLOUD_BASE := 210.0
+const CLEAR_CLOUD_DEPTH := 700.0
+const GREY_CLOUD_DEPTH := 150.0
 ## cloud cover = .13 + .6 · span^COVER_POW over the front field. The web's 1.5 gave 30 % clear / 40 % fair cumulus /
 ## 20 % cloudy / 10 % showers; 2.1 (owner, 2026-12: about 80 % sunny or partly sunny) gives 47 / 33.5 / 12 / 7.7 %.
 ## Rain is untouched (natural_rain), so showers keep their share.
 const COVER_POW := 2.1
 const CITY := Vector2(-2160.0, -520.0)   # the City of Magic's dry pocket in the cloud deck (web cloud-field.js)
 const DAY_ARC := 0.5
+const KEY_LOW := 0.19
 
 # sunlit palette keys of web atmo.js (veil 0 everywhere in web 2.1: the VEIL sits at 100000)
 const SKY_ZEN := Color8(0x28, 0x8b, 0xc9)
@@ -55,22 +60,21 @@ const FOG := Color8(0x77, 0xab, 0xc1)
 const SUN_TINT := Color8(0xff, 0xf5, 0xeb)
 const HEMI_SKY := Color8(0xdc, 0xee, 0xff)
 const HEMI_GND := Color8(0xba, 0xaf, 0xa2)
-# the clouds through the day: web atmo.js rows cloudLit / cloudSh ([sRGB key, gain]) at its keys v = 0 sunlit, .38
-# early dusk, .72 deep dusk, then night. Web 2.1 only ever shows the sunlit column (veil 0) and dims it by night
-# (NIGHT_DIM), so its night clouds stay daylit white. Here the dusk keys follow the sun's height (CLOUD_V_SUN) at
-# CLOUD_DUSK_K strength (this sky stays bluer at dusk than the web's veil dusk), and the night key comes in with the
-# same `night` that darkens the sky. The night key is a blue-grey of the web's night hue (its 0x34447e / 0x0e1430 sit
-# under a ~10x darker sky and read as indigo blots here) at the luminance of the web's night clouds (its sunlit column
-# x NIGHT_DIM: lit 0.379, shade 0.127 linear; the gains 4.29 / 11.06 bring 0x46556a / 0x151c29 there): moonlit
-# crowns over bellies, as bright as the web's night sky.
-const PAL_V := [0.0, 0.38, 0.72]
-const CLOUD_LIT := [[Color8(0xff, 0xff, 0xff), 1.25], [Color8(0xff, 0xd6, 0xa8), 1.2], [Color8(0xff, 0xa0, 0x8e), 1.064], [Color8(0x46, 0x55, 0x6a), 4.29]]
-const CLOUD_SH := [[Color8(0x8f, 0xae, 0xd1), 1.0], [Color8(0x9d, 0x8c, 0xb5), 0.95], [Color8(0x5e, 0x46, 0x82), 0.896], [Color8(0x15, 0x1c, 0x29), 11.06]]
-const CLOUD_DUSK_K := 0.5
-# sun height at v = 0, .38, .72 (about 17.0 h, 17.6 h, 18 h; mirrored at dawn). r19: the warm keys wait for the low
-# sun (0.30, 0.16 before: from 16.4 h the afternoon clouds already read pink and lavender)
-const CLOUD_V_SUN := [0.20, 0.09, 0.0]
-const NIGHT_DIM := Vector3(0.24, 0.31, 0.42)   # render/sky.gdshader dims the clouds by night x this (web journey night)
+const DayKeys := preload("res://systems/sky/day_keys.gd")
+const Hearths := preload("res://systems/world/hearths.gd")
+const CloudView := preload("res://systems/weather/cloud_view.gd")
+const CloudBanks := preload("res://systems/weather/cloud_banks.gd")
+# a grey deck: each of the clouds' colours at a share of its light, drained to slate, and what rain leaves of it; its
+# dome, pale at the skyline under the deck's edge; the eclipse's dark on the clouds
+const GREY_CLOUD := {"lit": 0.40, "mid": 0.31, "sh": 0.32, "belly": 0.27, "rim": 0.34}
+const SLATE := Vector3(0.85, 1.01, 1.34)
+const WET_CLOUD := 0.62
+const GREY_ZEN := Vector3(0.26, 0.36, 0.50)
+const GREY_HOR := Vector3(1.02, 1.20, 1.33)
+const GREY_AIR := Vector3(0.36, 0.46, 0.55)
+const WET_DOME := 0.45
+const ECLIPSE_DIM := Vector3(0.24, 0.31, 0.42)
+const LUM := Vector3(0.2126, 0.7152, 0.0722)
 # the night Moon (docs/systems/sky.md "The Moon"): a waxing gibbous on a low arc. Its day angle runs MOON_LEAD ahead
 # of the point opposite the sun, so it stands ~6° up in the east-south-east at sunset, culminates ~32° up in the
 # south-south-east and sets at ~4.5 h. At the story's night hour of episode two (angle 4.2, ~22 h) it stands exactly
@@ -79,10 +83,10 @@ const MOON_LEAD := 0.40
 const MOON_ARC := 0.263
 const MOON_TILT := 0.42
 const MOON_TINT := Color8(0x8a, 0xb0, 0xff)   # cool moonlight (sRGB)
-# the key at full moonlight (the sun's SUN_INTENSITY 3.45). 0 since round 9: the web 2.1 land has no night key (its
-# atmo.js moonKey row is 0 at Veil 0), and at .2 the city at 22.5 h came out 2-3x brighter and bluer than the web's
-# (walls blue-white, trees glowing). The Moon lights its clouds only; the hand-over below stays for a moonlit land.
-const MOON_INTENSITY := 0.0
+# the key at full moonlight (the sun's is SUN_INTENSITY): the land has a lit side, a shaded side and shadows by night too
+const MOON_INTENSITY := 0.55
+const MOON_SHADOW_M := 90.0   # the Moon's shadows: one square map this far, a sixth of what the day's four cost
+const NIGHT_EYE := 0.5   # render/post.gdshader night_eye, out of doors
 # the shade's sky fill (r17: luminous and cool by day); by night the round 15 tint, so lamp-lit rooms stay warm
 const SHADOW_TINT := Vector3(0.90, 1.04, 1.34)
 const SHADOW_TINT_NIGHT := Vector3(0.80, 0.98, 1.16)
@@ -95,8 +99,8 @@ const GRADES := {
 	"dusk": {"lift": [0.014, 0.006, 0.028], "gain": [1.03, 0.99, 0.97], "sh": [0.99, 0.97, 1.08], "sat": 1.255, "vib": 0.47, "knee": 0.29, "contrast": 1.075, "midLift": 0.065, "vig": 0.115, "vigCol": [0.84, 0.74, 0.96], "hiRoll": 0.24, "pow": 1.02},
 	"night": {"lift": [0.0, 0.006, 0.02], "gain": [1.01, 1.0, 0.99], "sh": [0.95, 0.98, 1.08], "sat": 1.09, "vib": 0.13, "knee": 0.16, "contrast": 1.06, "midLift": 0.0, "vig": 0.22, "vigCol": [0.62, 0.68, 0.9], "hiRoll": 0.0, "pow": 1.0},
 	"soft_sun": {"lift": [0.0, 0.002, 0.006], "gain": [1.004, 1.0, 0.998], "sh": [0.95, 0.99, 1.08], "sat": 1.16, "vib": 0.38, "knee": 0.30, "contrast": 1.06, "midLift": 0.0, "vig": 0.055, "vigCol": [0.89, 0.93, 1.0], "hiRoll": 0.05, "pow": 1.18},
-	"soft_dusk": {"lift": [0.016, 0.009, 0.031], "gain": [1.023, 0.995, 0.979], "sh": [0.99, 0.97, 1.12], "sat": 1.217, "vib": 0.44, "knee": 0.30, "contrast": 1.048, "midLift": 0.041, "vig": 0.095, "vigCol": [0.84, 0.78, 0.95], "hiRoll": 0.27, "pow": 1.048},
-	"soft_night": {"lift": [0.015, 0.022, 0.045], "gain": [1.01, 1.006, 1.02], "sh": [0.96, 0.99, 1.09], "sat": 1.105, "vib": 0.22, "knee": 0.23, "contrast": 1.025, "midLift": 0.05, "vig": 0.15, "vigCol": [0.68, 0.76, 0.96], "hiRoll": 0.24, "pow": 1.02},
+	"soft_dusk": {"lift": [0.004, 0.002, 0.010], "gain": [1.012, 1.0, 0.988], "sh": [0.98, 0.97, 1.10], "sat": 1.20, "vib": 0.40, "knee": 0.26, "contrast": 1.055, "midLift": 0.012, "vig": 0.07, "vigCol": [0.86, 0.80, 0.95], "hiRoll": 0.06, "pow": 1.12},
+	"soft_night": {"lift": [0.005, 0.009, 0.020], "gain": [1.0, 1.0, 1.012], "sh": [0.95, 0.99, 1.10], "sat": 1.12, "vib": 0.26, "knee": 0.22, "contrast": 1.03, "midLift": 0.03, "vig": 0.12, "vigCol": [0.68, 0.76, 0.96], "hiRoll": 0.10, "pow": 1.05},
 }
 const LOOKS := {
 	"soft": {"sun": "soft_sun", "dusk": "soft_dusk", "night": "soft_night", "exp": 1.20, "ct": 1.10, "sat": 1.12, "fog": 0.56, "haze": 0.0, "blue": 0.5, "bloom": 0.9, "key": 1.13, "fill": 1.16, "shafts": 0.14, "sky": 1.0, "paint": PAINT_K},
@@ -128,6 +132,8 @@ var sun: DirectionalLight3D
 var env: Environment
 var world_env: WorldEnvironment
 var sky_mat: ShaderMaterial
+var clouds: CloudView            # the clouds' picture, for this view
+var banks: CloudBanks            # the giants round the horizon
 var post_mat: ShaderMaterial
 var post_layer: CanvasLayer
 ## This view shares the root's World3D and follows its current camera. Forward+ keeps linear HDR.
@@ -144,8 +150,9 @@ var _portrait_depth := 0.0
 var _portrait_strength := 0.0
 var _view_layer: CanvasLayer
 
+var _flow := Vector4.ZERO        # shader global mv_cloud_flow
 var _noise: Texture2D
-var _cloud3d: ImageTexture3D
+var _billow: ImageTexture3D
 var _mirror = null               # systems/water/mirror.gd: its clip height goes to the look shaders (mv_fog_clip)
 var air := Vector4()             # what mv_fog last got (key dir, fog_d): the headless renderer cannot read globals back
 var paint := Vector4()           # what mv_paint last got (strength, horizon colour)
@@ -165,21 +172,20 @@ var _flash_col := Color(0, 0, 0)
 var _flash_t := 0.0
 var _flash_dur := 1.0
 var _exp := -1.0
+var _night_eye := 0.0
 var _ready_w := false
 var _was_night := false
 var _q := {}
 var _snap := true
 var _moon_snap := true
-var _cloud_keys: Array = []   # CLOUD_LIT, CLOUD_SH in linear RGB
-var _cloud_v := -1.0
-var _cloud_n := -1.0
+var _moon_reach := false         # the shadow map is the Moon's
 var _hold_h := -1.0   # --hour=h: the clock held at h (captures); the save's clock would otherwise take it back
 var _g := {}        # lerped grade scratch (no per-frame allocation after the first frame)
 
 
 func setup() -> void:
 	_noise = load("res://render/tex/noise4.png")
-	_cloud3d = make_cloud3d()
+	_billow = make_billow()
 	_q = G.quality
 	var h = G.params.get("hour", "")
 	if h != "":
@@ -193,21 +199,29 @@ func setup() -> void:
 	_update(0.0)
 
 
-## The 48^3 billow volume of the web cloudVolume.js (render/tex/cloud3d.png: 48 slices stacked vertically).
-static func make_cloud3d() -> ImageTexture3D:
-	var strip: Texture2D = load("res://render/tex/cloud3d.png")
-	if strip == null:
+## The cauliflower volume (render/tex/cloud_billow.png, tools/look/gen-clouds.py): the slices of every mip level lie in
+## rows of a sheet 1152 px wide.
+static func make_billow() -> ImageTexture3D:
+	var sheet: Texture2D = load("res://render/tex/cloud_billow.png")
+	if sheet == null:
 		return null
-	var img := strip.get_image()
+	var img := sheet.get_image()
 	if img.is_compressed():
 		img.decompress()
-	img.convert(Image.FORMAT_R8)
-	var n := img.get_width()
+	img.convert(Image.FORMAT_RGBA8)
 	var slices: Array[Image] = []
-	for z in n:
-		slices.append(img.get_region(Rect2i(0, z * n, n, n)))
+	var n := 96
+	var y := 0
+	while true:
+		var per := img.get_width() / n
+		for z in n:
+			slices.append(img.get_region(Rect2i(z % per * n, y + z / per * n, n, n)))
+		y += ceili(float(n) / per) * n
+		if n == 1:
+			break
+		n /= 2
 	var t := ImageTexture3D.new()
-	t.create(Image.FORMAT_R8, n, n, n, false, slices)
+	t.create(Image.FORMAT_RGBA8, 96, 96, 96, true, slices)
 	return t
 
 
@@ -216,7 +230,13 @@ func _build() -> void:
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = load("res://render/sky.gdshader")
 	sky_mat.set_shader_parameter("noise4", _noise)
-	sky_mat.set_shader_parameter("cloud3d", _cloud3d)
+	clouds = CloudView.new()
+	clouds.put("cloud_billow", _billow)
+	clouds.put("cloud_plan", load("res://render/tex/cloud_plan.png"))
+	clouds.put("cloud_near", load("res://render/tex/cloud_near.png"))
+	banks = CloudBanks.new()
+	banks.mat.set_shader_parameter("cloud_billow", _billow)
+	banks.mat.set_shader_parameter("cloud_plan", load("res://render/tex/cloud_banks.png"))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -297,7 +317,12 @@ func _build_view() -> void:
 	_view_cam = Camera3D.new()
 	_view_cam.name = "ViewCamera"
 	view.add_child(_view_cam)
+	view.add_child(clouds)      # Godot draws a viewport's sub-viewports before it
+	view.add_child(banks)
 	add_child(view)
+	sky_mat.set_shader_parameter("cloud_view", clouds.pictures()[0])
+	sky_mat.set_shader_parameter("cloud_view_b", clouds.pictures()[1])
+	sky_mat.set_shader_parameter("cloud_banks", banks.get_texture())
 	_view_layer = CanvasLayer.new()
 	_view_layer.name = "LookView3D"
 	_view_layer.layer = -100
@@ -389,8 +414,7 @@ func _sync_view_camera() -> void:
 	_view_cam.v_offset = c.v_offset
 	_view_cam.frustum_offset = c.frustum_offset
 	# A visible sliver of open street keeps the entire outside layer.
-	var hidden := preload("res://systems/world/room_portal.gd").mask(c, view.size,
-		preload("res://systems/world/hearths.gd").ROOMS)
+	var hidden := preload("res://systems/world/room_portal.gd").mask(c, view.size, Hearths.ROOMS)
 	_view_cam.cull_mask = c.cull_mask & ~(MIRROR_LIGHT_LAYER | hidden)
 	_view_cam.environment = c.environment
 	# A second draw (e.g. a still capture) may follow the same pose on the next idle tick.
@@ -408,6 +432,9 @@ func _sync_view_camera() -> void:
 		_view_cam.attributes = c.attributes
 	if not _view_cam.current:
 		_view_cam.current = true
+	_flow.z = clouds.follow(_view_cam, view.size * view.scaling_3d_scale, Vector2(_flow.x, _flow.y))
+	RenderingServer.global_shader_parameter_set("mv_cloud_flow", _flow)
+	banks.step()
 
 
 ## Quality row → sky / post settings (called by the look system too when the tier changes).
@@ -415,7 +442,10 @@ func apply_quality(q: Dictionary) -> void:
 	_q = q
 	if not env:
 		return
-	sky_mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)))
+	var steps := int(q.get("cloud_steps", 7))
+	clouds.put("cloud_steps", steps)
+	banks.mat.set_shader_parameter("cloud_steps", steps)
+	banks.resize(2048 if steps <= 4 else 4096 if steps <= 6 else 6144 if steps <= 8 else 8192)
 	env.ssao_enabled = bool(q.get("ssao", false))
 	env.ssao_radius = 2.2
 	# the shade that gathers under eaves, in corners and at a wall's foot; more (power 2.5) turns the grey forest's trunks
@@ -441,18 +471,24 @@ func apply_quality(q: Dictionary) -> void:
 	env.glow_enabled = bool(q.get("bloom", true)) and RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	post_mat.set_shader_parameter("sharp", float(q.get("sharpen", 0.0)))
 	sun.shadow_enabled = int(q.get("shadow_size", 2048)) > 0
-	var splits := int(q.get("shadow_splits", 4))
-	if splits == 1:
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	elif splits >= 4:
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	else:
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = float(q.get("shadow_distance", 200.0))
+	_moon_reach = false
+	_shadow_reach(false, true)
 	var vp := get_viewport()
 	if vp and DisplayServer.get_name() != "headless":
 		RenderingServer.directional_shadow_atlas_set_size(int(q.get("shadow_size", 2048)), true)
 		RenderingServer.directional_soft_shadow_filter_set_quality(int(q.get("shadow_filter", 2)))
+
+
+## The one light's shadow maps: the day's splits and distance by tier, or one square map for the Moon.
+func _shadow_reach(moon: bool, again := false) -> void:
+	if moon == _moon_reach and not again:
+		return
+	_moon_reach = moon
+	var splits := 1 if moon else int(_q.get("shadow_splits", 4))
+	var far := float(_q.get("shadow_distance", 200.0))
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if splits == 1 \
+		else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if splits >= 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = minf(far, MOON_SHADOW_M) if moon else far
 
 
 # ---- clock --------------------------------------------------------------------------------------------------------
@@ -632,8 +668,9 @@ static func _osc(s: float, period: float, off: float) -> float:
 func _cloud_field(t: float, cover_w: float, rainfall: float) -> Vector4:
 	var wa := _osc(t, 86.0, 0.28)
 	var wb := _osc(t, 147.0, 1.12)
-	var flow := Vector4(2.10 * t + 57.0 * wa + 33.0 * wb, 0.90 * t + 69.0 * _osc(t, 104.0, 0.95), 2.58 * t + 79.0 * _osc(t, 111.0, 1.23), 0.53 * t + 63.0 * _osc(t, 73.0, 0.42))
-	RenderingServer.global_shader_parameter_set("mv_cloud_flow", flow)
+	# the wind carries them some five metres a second, slower and faster in turn
+	_flow = Vector4(4.20 * t + 114.0 * wa + 66.0 * wb, 1.80 * t + 138.0 * _osc(t, 104.0, 0.95), _flow.z, 0.0)
+	RenderingServer.global_shader_parameter_set("mv_cloud_flow", _flow)
 	var moisture: float = clampf(maxf(cover_w, rainfall * 0.9), 0.0, 1.0) if _cloud_override == null else float(_cloud_override)
 	var growing := 0.5 + 0.5 * sin(t / 76.0 + 0.30 * sin(t / 191.0) - 0.40)
 	var transition := sin(PI * moisture)
@@ -646,33 +683,20 @@ func _cloud_field(t: float, cover_w: float, rainfall: float) -> Vector4:
 		CITY.y + 17.0 * sin(t / 101.0 - 0.62) + 9.0 * sin(t / 49.0), (0.22 + 0.05 * growing) * dry, 1.04 - 0.12 * growing))
 	# a clear day keeps more open sky (r18): the threshold rises by up to .07 below cover .55; grey and wet skies as before
 	var fair := 0.07 * (1.0 - smoothstep(0.25, 0.55, cover)) * float(LOOKS[look_name].get("sky", 0.0))
-	return Vector4(0.75 - 0.55 * cover + fair, sheet, ext, t * 0.00086)
+	# rain closes the last gaps
+	return Vector4(0.70 - 0.52 * cover - 0.07 * rainfall + fair, sheet, ext, fmod(t * 0.0019, 1.0))
 
 
-## Cloud dusk palette position for a sun height: 0 by day, .38 golden hour, .72 from the sun on the horizon down.
-static func cloud_v(sun_y: float) -> float:
-	if sun_y >= CLOUD_V_SUN[0]:
-		return 0.0
-	for i in 2:
-		if sun_y >= CLOUD_V_SUN[i + 1]:
-			return lerpf(PAL_V[i], PAL_V[i + 1], (CLOUD_V_SUN[i] - sun_y) / (CLOUD_V_SUN[i] - CLOUD_V_SUN[i + 1]))
-	return PAL_V[2]
+## A colour of the clouds ("lit" the crown, "mid", "sh" the shade, "belly" the foot, "rim" light through a thin edge) for a
+## sun height, drained by a grey deck and dimmed by the eclipse.
+static func cloud_col(row: String, sun_y: float, overcast: float, eclipse := 0.0) -> Vector3:
+	var c: Vector3 = DayKeys.at(row, sun_y)
+	c = c.lerp(SLATE * (c.dot(LUM) * float(GREY_CLOUD[row])), overcast)
+	return c * Vector3.ONE.lerp(ECLIPSE_DIM, eclipse * 0.92)
 
 
-## Cloud colour (row 0 lit, 1 shade): web atmo.js mvPalette over the day / dusk keys (smoothstep within a segment),
-## then toward the night key by `night`.
-func cloud_col(row: int, v: float, night: float) -> Vector3:
-	if _cloud_keys.is_empty():
-		for src in [CLOUD_LIT, CLOUD_SH]:
-			var keys: Array[Vector3] = []
-			for k in src:
-				keys.append(_lin(k[0], k[1]))
-			for i in [1, 2]:
-				keys[i] = keys[0].lerp(keys[i], CLOUD_DUSK_K)
-			_cloud_keys.append(keys)
-	var i := 0 if v <= PAL_V[1] else 1
-	var t := smoothstep(0.0, 1.0, (v - PAL_V[i]) / (PAL_V[i + 1] - PAL_V[i]))
-	return _cloud_keys[row][i].lerp(_cloud_keys[row][i + 1], t).lerp(_cloud_keys[row][3], night)
+static func _root(v: Vector3) -> Vector3:
+	return Vector3(sqrt(v.x), sqrt(v.y), sqrt(v.z))
 
 
 static func _lin(c: Color, k := 1.0) -> Vector3:
@@ -698,11 +722,10 @@ func scene_gain() -> float:
 	return 1.0 / maxf(env.tonemap_exposure, 0.001) if env else 1.0
 
 
-## The eye opens a little down in the City of Magic's streets, where hardly any sky is seen: they stay dim canyons, but
-## one can read them. 1 on the roofs and outside the walls.
-static func canyon_eye(at: Vector3) -> float:
+## How deep a point lies in the City of Magic's streets: 0 on the roofs and outside the walls .. 1.
+static func in_streets(at: Vector3) -> float:
 	var off := Vector2((at.x - CITY.x) / 235.0, (at.z - CITY.y) / 158.0).length()
-	return 1.0 + 0.24 * (1.0 - smoothstep(0.82, 1.12, off)) * (1.0 - smoothstep(46.0, 64.0, at.y))
+	return (1.0 - smoothstep(0.82, 1.12, off)) * (1.0 - smoothstep(46.0, 64.0, at.y))
 
 
 ## How high the cloud deck hangs (m) under a sky this overcast.
@@ -710,12 +733,20 @@ static func cloud_deck(overcast: float) -> float:
 	return lerpf(CLEAR_CLOUD_BASE, GREY_CLOUD_BASE, overcast)
 
 
+## How far its crowns stand over that base (m).
+static func cloud_depth(overcast: float) -> float:
+	return lerpf(CLEAR_CLOUD_DEPTH, GREY_CLOUD_DEPTH, overcast)
+
+
 func _update(dt: float) -> void:
 	if not env:
 		return
+	var jump := _snap or not _ready_w
+	if jump:
+		clouds.renew()
 	_advance_sky(dt)
 	_weather(dt)
-	_rain = lerpf(_rain, maxf(_rain_target, weather["rain"]), 1.0 - exp(-0.8 * maxf(dt, 0.0))) if dt > 0.0 else maxf(_rain_target, weather["rain"])
+	_rain = lerpf(_rain, maxf(_rain_target, weather["rain"]), 1.0 - exp(-0.8 * dt)) if dt > 0.0 and not jump else maxf(_rain_target, weather["rain"])
 	var look: Dictionary = LOOKS[look_name]
 	var night: float = weather["night"]
 	var ecl: float = weather["eclipse"]
@@ -725,17 +756,36 @@ func _update(dt: float) -> void:
 	var dark := maxf(night, ecl * 0.88)
 	var shape := _cloud_field(time, weather["cover"], _rain)
 	var cloud_base := cloud_deck(overcast)
+	var cloud_top := cloud_base + cloud_depth(overcast)
+	# over a grey deck the sun shines: neither the light nor the clouds' colours are grey there
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	var high_air := smoothstep(cloud_top - 5.0, cloud_top + 20.0, cam.global_position.y if cam else 0.0)
+	var under := overcast * (1.0 - high_air)
+	var wet := _rain * (1.0 - high_air)
+	RenderingServer.global_shader_parameter_set("mv_cloud_depth", cloud_top - cloud_base)
 	RenderingServer.global_shader_parameter_set("mv_cloud", Vector4(shape.x, cloud_base, lerpf(0.734, 0.785, overcast) * (1.0 - ecl), 1.0 if _q.get("cloud_shadows", true) else 0.0))
-	sky_mat.set_shader_parameter("cloud_shape", shape)
+	clouds.put("cloud_shape", shape)
+	# the showers one sees from afar: the fronts' waves (_front) under a sky grey enough to rain
+	var curtains := smoothstep(0.15, 0.60, under) * (1.0 - 0.8 * ecl)
+	clouds.put("rain_front", Vector4(fmod(time * 0.0115 - 0.87, TAU), fmod(time * 0.0075 + 0.4, TAU), fmod(time * 0.016, TAU), curtains))
+	clouds.put("rain_cue", Vector4(_cue_x, _cue_z, 1.0 / maxf(_cue_r, 1.0), float(_cue.get("rain", 0.0))) if _cue != null else Vector4.ZERO)
 	# sun / key light
 	var sc := _lin(SUN_TINT)
 	sc.x *= 1.0 + warmth * 0.15; sc.y *= 1.0 - warmth * 0.035; sc.z *= 1.0 - warmth * 0.18
-	var intensity := SUN_INTENSITY * (1.0 - overcast * 0.30) * sunlight * float(look["key"])
-	var key_dir := Vector3(sun_dir.x, maxf(sun_dir.y, 0.06), sun_dir.z).normalized()
+	# the low sun: gold, then coral, over a violet shade (day_keys.gd)
+	var eve := DayKeys.evening(sun_dir.y) * (1.0 - 0.85 * overcast) * (1.0 - ecl)
+	sc *= Vector3.ONE.lerp(DayKeys.at("sun", sun_dir.y), eve)
+	sc = sc.lerp(Vector3(0.92, 1.0, 1.10) * sc.dot(LUM), under * 0.8)   # through a grey deck it comes cool
+	var intensity := SUN_INTENSITY * (1.0 - under * 0.40 - wet * 0.16) * sunlight * float(look["key"])
+	# the light never falls flatter than KEY_LOW: shadows five times as long as a thing is high, and the fields between
+	# them still in the evening light
+	var key_dir := Vector3(sun_dir.x, maxf(sun_dir.y, KEY_LOW), sun_dir.z).normalized()
 	# by night the key is the Moon: cool, faint, from its side of the sky, dimmed by the cloud cover. The one light
 	# hands over by weight (the sun's dusk light below the horizon fades as the moonlight comes in), so the shadows
 	# swing over in the late dusk while both are weak; by day moon_k is 0 and the key is the sun exactly as before.
 	moon_k = night * smoothstep(-0.02, 0.10, moon_dir.y) if _eclipse_age == null else 0.0
+	# the giants on the horizon grow and shrink a little with the weather
+	banks.follow(sun_dir.lerp(moon_dir, smoothstep(0.8, 1.0, moon_k)), clampf(shape.x, 0.52, 0.70), jump)
 	# its light is weaker low in the sky (more air) and while the dusk is still bright
 	var moon_i := MOON_INTENSITY * moon_k * night * smoothstep(0.0, 0.35, moon_dir.y) * (1.0 - overcast * 0.7) * float(look["key"])
 	var w := 0.0
@@ -751,20 +801,19 @@ func _update(dt: float) -> void:
 	sun.light_color = Color(sc.x, sc.y, sc.z).linear_to_srgb()
 	sun.light_energy = intensity / PI
 	sun.visible = true
-	# moonlight draws no shadow map: a night shadow pass costs what the day's does (2-5x the night frame at ultra).
-	# The sun's shadows fade out as the Moon takes over the key (off below 10 % opacity); the drifting cloud shadows
-	# still cross the moonlit land (render/look.gdshaderinc mv_cloud_shadow follows the Moon by night).
-	sun.shadow_opacity = 1.0 - w
-	sun.shadow_enabled = intensity > 0.02 and w < 0.9 and int(_q.get("shadow_size", 2048)) > 0
+	# the sun's shadows fade out while the key swings over, then the Moon's fade in
+	_shadow_reach(w > 0.5)
+	sun.shadow_opacity = absf(1.0 - 2.0 * w)
+	sun.shadow_enabled = intensity > 0.02 and int(_q.get("shadow_size", 2048)) > 0
 	RenderingServer.global_shader_parameter_set("mv_sun_dir", sun_dir)
 	RenderingServer.global_shader_parameter_set("mv_sun_col", sc * intensity)
 	# ambient (hemisphere intensity as web sky.js)
-	# Clouds soften the direct key but open up the sky fill. Retain a warm
-	# bounce at eye level even in a north-facing street.
-	var fill := 0.755 + 0.532 * overcast
-	var hemi := (fill + (1.0 - fill) * dark) * (1.0 - 0.67 * dark) * (1.0 + (float(look["fill"]) - 1.0) * (1.0 - dark) * (1.0 - overcast))
-	RenderingServer.global_shader_parameter_set("mv_hemi_sky", _lin(HEMI_SKY, hemi))
-	RenderingServer.global_shader_parameter_set("mv_hemi_gnd", _lin(HEMI_GND, hemi))
+	# clouds soften the direct key but open up the sky fill; rain dims both
+	var fill := 0.755 + 0.38 * under - 0.22 * wet
+	var hemi := (fill + (1.0 - fill) * dark) * (1.0 - 0.67 * dark) * (1.0 + (float(look["fill"]) - 1.0) * (1.0 - dark) * (1.0 - under))
+	var shade := Vector3.ONE.lerp(DayKeys.at("fill", sun_dir.y), eve)
+	RenderingServer.global_shader_parameter_set("mv_hemi_sky", _lin(HEMI_SKY, hemi) * shade)
+	RenderingServer.global_shader_parameter_set("mv_hemi_gnd", _lin(HEMI_GND, hemi) * shade)
 	RenderingServer.global_shader_parameter_set("mv_shadow_tint", SHADOW_TINT.lerp(Vector3(0.946, 1.111, 1.415), overcast).lerp(SHADOW_TINT_NIGHT, dark))
 	RenderingServer.global_shader_parameter_set("mv_bounce", BOUNCE)
 	RenderingServer.global_shader_parameter_set("mv_light", Vector4(hemi, 1.0, 1.0, 1.0 - overcast * 0.6))
@@ -776,11 +825,16 @@ func _update(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("mv_wind", Vector4(0.86, 0.5, float(weather["wind"]), time))
 	# fog: the camera's air
 	var fog := _lin(FOG, 1.05)
-	fog = fog.lerp(Vector3(0.27, 0.434, 0.633), overcast * 0.72)
+	fog = fog.lerp(GREY_AIR * lerpf(1.0, WET_DOME, wet), under)
 	fog = fog.lerp(Vector3(0.095, 0.144, 0.205), dark * 0.89)
 	fog = fog.lerp(Vector3(0.62, 0.75, 0.86), float(look["haze"]) * (1.0 - dark) * (1.0 - overcast * 0.6))
 	# clear air (r17): the clear day's distance takes the sky's own horizon blue, not a milky grey
 	fog = fog.lerp(_lin(SKY_HOR), float(look.get("blue", 0.0)) * (1.0 - dark) * (1.0 - overcast))
+	# in the evening and by night the dome's own skyline, so the far land and the sky meet
+	var low_sun := DayKeys.at("low_sun", sun_dir.y)
+	var low_away := DayKeys.at("low_away", sun_dir.y)
+	var skyline := low_sun.lerp(low_away, 0.75)
+	fog = fog.lerp(skyline * Vector3(0.80, 0.84, 0.92), eve)
 	# a grey or wet day keeps the round 17 air (GREY_FOG); the clear day's is thinner (LOOKS fog)
 	var look_fog := lerpf(float(look["fog"]), GREY_FOG, overcast) if float(look.get("sky", 0.0)) > 0.0 else float(look["fog"])
 	var fog_d := 0.37 / 1000.0 * (0.74 + overcast * 0.85 + _rain * 1.23) * (1.0 + (look_fog - 1.0) * (1.0 - dark))
@@ -800,19 +854,21 @@ func _update(dt: float) -> void:
 	env.fog_height = -20.0
 	env.fog_height_density = 0.0
 	# sky colours (web skydome FRAG_LOW at the camera, veil 0)
-	var cam := get_viewport().get_camera_3d() if get_viewport() else null
-	var cam_y := cam.global_position.y if cam else 0.0
-	var high_air := smoothstep(cloud_base + 66.0 - 5.0, cloud_base + 66.0 + 20.0, cam_y)
 	var zen := _lin(SKY_ZEN, 1.05).lerp(Vector3(0.035, 0.26, 0.65), high_air * 0.63)
-	zen = zen.lerp(Vector3(0.174, 0.324, 0.552), overcast * 0.77 * (1.0 - high_air))
+	var wet_dome := lerpf(1.0, WET_DOME, wet)
+	zen = zen.lerp(GREY_ZEN * wet_dome, under * 0.94)
 	var clear_k := float(look.get("sky", 0.0)) * (1.0 - overcast)
 	zen = zen.lerp(CLEAR_ZEN, clear_k * (1.0 - high_air * 0.5))
 	var hor := _lin(SKY_HOR, 1.15).lerp(CLEAR_HOR, clear_k)
-	hor = hor.lerp(Vector3(0.425, 0.59, 0.78), overcast * 0.83 * (1.0 - high_air * 0.92))
-	hor = hor.lerp(Vector3(1.38, 0.71, 0.49), dusk * smoothstep(0.02, 0.54, 0.57 - sun_dir.y) * (1.0 - 0.74 * overcast) * 0.72)
+	hor = hor.lerp(GREY_HOR * wet_dome, overcast * 0.94 * (1.0 - high_air * 0.92))
+	# the low sun's dome takes over (day_keys.gd), down into the night; the eclipse darkens the day's
+	RenderingServer.global_shader_parameter_set("mv_eve_sun", Vector4(sqrt(low_sun.x), sqrt(low_sun.y), sqrt(low_sun.z), eve))
+	RenderingServer.global_shader_parameter_set("mv_eve_away", _root(low_away))
+	RenderingServer.global_shader_parameter_set("mv_eve_high_sun", _root(DayKeys.at("high_sun", sun_dir.y)))
+	RenderingServer.global_shader_parameter_set("mv_eve_high_away", _root(DayKeys.at("high_away", sun_dir.y)))
 	var dark_sky := maxf(night, ecl * 0.96)
-	zen = zen.lerp(Vector3(0.018, 0.036, 0.068), dark_sky * 0.97)
-	hor = hor.lerp(Vector3(0.095, 0.125, 0.179).lerp(Vector3(0.31, 0.21, 0.15), ecl), dark_sky * 0.88)
+	zen = zen.lerp(Vector3(0.018, 0.036, 0.068), dark_sky * 0.97).lerp(DayKeys.at("zen", sun_dir.y), eve)
+	hor = hor.lerp(Vector3(0.095, 0.125, 0.179).lerp(Vector3(0.31, 0.21, 0.15), ecl), dark_sky * 0.88).lerp(skyline, eve)
 	sky_mat.set_shader_parameter("zen_col", zen)
 	sky_mat.set_shader_parameter("hor_col", hor)
 	RenderingServer.global_shader_parameter_set("mv_zen", zen)
@@ -825,27 +881,27 @@ func _update(dt: float) -> void:
 	var pc := (hor + (hor - Vector3(hl, hl, hl)) * PAINT_SAT).max(Vector3.ZERO) * PAINT_V
 	paint = Vector4(float(look.get("paint", 0.0)) * (1.0 - overcast) * (1.0 - dark), pc.x, pc.y, pc.z)
 	RenderingServer.global_shader_parameter_set("mv_paint", paint)
-	# cloud palette by the sun (only when it changes: by day and deep night, nothing): the shader still dims by night, so
-	# the colour goes in divided by that dim (also the cloud veil's, which copies these)
-	var cv := cloud_v(sun_dir.y)
-	if cv != _cloud_v or night != _cloud_n:
-		_cloud_v = cv
-		_cloud_n = night
-		var dim := Vector3.ONE.lerp(NIGHT_DIM, night)
-		sky_mat.set_shader_parameter("cloud_lit", cloud_col(0, cv, night) / dim)
-		sky_mat.set_shader_parameter("cloud_sh", cloud_col(1, cv, night) / dim)
+	for k: String in GREY_CLOUD:
+		sky_mat.set_shader_parameter("cloud_" + k, cloud_col(k, sun_dir.y, under, ecl) * lerpf(1.0, WET_CLOUD, wet))
+	sky_mat.set_shader_parameter("bank_k", 1.0 - smoothstep(0.5, 0.95, under))   # a closed deck hides the giants
 	sky_mat.set_shader_parameter("sun_vis", 1.0 - ecl)
 	# flash
 	_flash_t = maxf(0.0, _flash_t - dt)
 	var fk := pow(_flash_t / _flash_dur, 2.0) if _flash_t > 0.0 else 0.0
 	sky_mat.set_shader_parameter("flash", Vector3(_flash_col.r, _flash_col.g, _flash_col.b) * fk * 0.8)
 	post_mat.set_shader_parameter("flash", Vector3(_flash_col.r, _flash_col.g, _flash_col.b) * fk * 0.45)
+	# down in the City of Magic's streets hardly any sky is seen: they stay dim canyons, but the eye opens a little and one
+	# can read them, by night a little more
+	var street := in_streets(cam.global_position) if cam else 0.0
+	# out in the night dim things lose their hue; in a lamplit room they keep it, and most of it in a lamplit street
+	var out := cam != null and Hearths.room_at(cam.global_position) < 0
+	_night_eye = lerpf(_night_eye, dark * NIGHT_EYE * (1.0 - 0.6 * street) if out else 0.0, 1.0 - exp(-2.5 * dt) if _exp >= 0.0 and dt > 0.0 else 1.0)
 	# exposure (eye adaptation), tone curve, bloom
-	var target := (1.0 - 0.04 * sunlight * (1.0 - 0.4 * overcast)) * (1.0 + 0.09 * dark) * exposure * (1.0 - _rain * 0.035) * canyon_eye(cam.global_position if cam else Vector3.INF)
+	var target := (1.0 - 0.04 * sunlight * (1.0 - 0.4 * overcast)) * (1.0 + 0.09 * dark) * exposure * (1.0 - _rain * 0.035) * (1.0 + (0.24 + 0.30 * dark) * street)
 	_exp = target if _exp < 0.0 or dt <= 0.0 else lerpf(_exp, target, 1.0 - exp(-1.8 * dt))
 	post_mat.set_shader_parameter("tone_exp", _exp * float(look["exp"]) * scene_gain())
 	post_mat.set_shader_parameter("tone_ct", float(look["ct"]))
-	env.glow_hdr_threshold = lerpf(4.5, 1.0, dark)   # by day only the sun, glints and lamps bloom, never a cloud
+	env.glow_hdr_threshold = lerpf(6.0, 1.0, dark)   # by day only the sun, glints and lamps bloom, never a cloud
 	env.glow_intensity = lerpf(0.22, 0.49, dark) * float(look["bloom"])
 	env.glow_bloom = 0.0
 	env.volumetric_fog_albedo = Color(fog.x, fog.y, fog.z).lightened(0.5)
@@ -884,6 +940,7 @@ func _update(dt: float) -> void:
 	post_mat.set_shader_parameter("mid_lift", g["midLift"])
 	post_mat.set_shader_parameter("hi_roll", g["hiRoll"])
 	post_mat.set_shader_parameter("tone_pow", g.get("pow", 1.0))
+	post_mat.set_shader_parameter("night_eye", _night_eye)
 	post_mat.set_shader_parameter("tone_sat", lerpf(float(look["sat"]), minf(float(look["sat"]), GREY_SAT), grey))
 	var vh := float(get_viewport().get_visible_rect().size.y) if get_viewport() else 1080.0
 	RenderingServer.global_shader_parameter_set("mv_look", Vector4(1.35, float(_q.get("outline_far", 38.0)), vh, fmod(time, 1000.0)))
