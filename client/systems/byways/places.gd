@@ -116,7 +116,13 @@ static func surface(x: float, z: float, ground: float, up := 40.0) -> float:
 	if W == null or not (W.root is Node3D) or not W.root.is_inside_tree():
 		return ground
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, ground + up, z), Vector3(x, ground - 0.5, z), 1)
-	var hit: Dictionary = W.root.get_world_3d().direct_space_state.intersect_ray(q)
+	var space: PhysicsDirectSpaceState3D = W.root.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(q)
+	var own: Array[RID] = []
+	while hit and hit.collider is Node and G.sys("byways").root.is_ancestor_of(hit.collider) and own.size() < 8:
+		own.append(hit.rid)          # what the byways themselves put there does not count: the new lamp stands where the old one stood
+		q.exclude = own
+		hit = space.intersect_ray(q)
 	return maxf(ground, float(hit.position.y)) if hit else ground
 
 

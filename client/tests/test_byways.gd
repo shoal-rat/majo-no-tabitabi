@@ -802,7 +802,9 @@ func _roofs() -> void:
 	await H.R.f(70)
 	var lamp: Dictionary = B.marks.defs.keep_lamp.pieces[0].at
 	_near(B.people.npcs.get_npc("bw_yvonne").pos.y, Places.at(at).y, 0.1, "she stands on its floor")
-	_near(B.marks.live.keep_lamp[0]._n.global_position.y, Places.at(lamp).y, 0.4, "and so does the lamp")
+	_near(B.marks.live.keep_lamp[0]._n.global_position.y, Places.at(lamp).y, 0.1, "and so does the lamp")
+	B.marks.put("evening_lamps", 1, "truth")
+	_near(B.marks.live.evening_lamps[0]._n.global_position.y, Places.at(lamp).y, 0.1, "the lamp of the evenings after stands there too, not on top of the old one")
 	t.ok(W.ground_ready(at.p[0], at.p[1]) and Places.at(at).y > W.height_at(at.p[0], at.p[1]) + 1.0, "(the floor is over the ground)")
 
 
