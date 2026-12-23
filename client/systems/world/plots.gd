@@ -37,7 +37,7 @@ class Stand:                      # the trees of a chunk
 
 var W: Node
 var _mutex := Mutex.new()
-var _tasks := {}                  # kind:key -> worker task
+var _tasks := {}                  # kind:key -> worker task (-1: joined, its plot is in _ready)
 var _ready: Array[Plot] = []
 var _stands := {}                 # key (with "~" when flooded) -> Stand of a chunk that is up
 var _spare := {}                  # the same for the last few asked about beyond
@@ -80,14 +80,17 @@ func take() -> Plot:
 	_mutex.unlock()
 	if plot:
 		var id := "%d:%s" % [plot.kind, plot.key]
-		WorkerThreadPool.wait_for_task_completion(_tasks[id])
+		if _tasks[id] >= 0:
+			WorkerThreadPool.wait_for_task_completion(_tasks[id])
 		_tasks.erase(id)
 	return plot
 
 
 func join() -> void:
 	for id: String in _tasks:
-		WorkerThreadPool.wait_for_task_completion(_tasks[id])
+		if _tasks[id] >= 0:   # the pool takes a wait for each task once
+			WorkerThreadPool.wait_for_task_completion(_tasks[id])
+			_tasks[id] = -1
 
 
 func _row(key: String, wet: bool) -> Dictionary:
