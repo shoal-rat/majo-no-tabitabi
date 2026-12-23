@@ -304,6 +304,14 @@ func _end_run(id: String) -> void:
 	_live = runs.values()
 
 
+## It goes on no further, and only then are its words cut off (whoever waits for them finds it closed).
+func _stop(id: String, how := "left") -> void:
+	var run = runs[id]
+	_end_run(id)
+	run.dispose(how)
+	_silence(run)
+
+
 ## `how`: what she answered, when the offer has more than one way to begin (offer.starts {answer: node}).
 func accept(id: String, how := "yes") -> bool:
 	if not quests.has(id) or runs.has(id):
@@ -334,9 +342,7 @@ func accept(id: String, how := "yes") -> bool:
 ## Set aside: it keeps its node and everything done there; take_up() goes on from it.
 func put_aside(id: String) -> void:
 	if runs.has(id):
-		_silence(runs[id])
-		runs[id].dispose("aside")
-		_end_run(id)
+		_stop(id, "aside")
 		rec(id)["s"] = "aside"
 		_unpin(id)
 		save_quiet()
@@ -360,9 +366,7 @@ func take_up(id: String) -> bool:
 func leave(id: String) -> void:
 	var r := rec(id)
 	if runs.has(id):
-		_silence(runs[id])
-		runs[id].dispose()
-		_end_run(id)
+		_stop(id)
 	if not r.is_empty() and str(r.get("s", "")) != "done":
 		var back := str(r.get("end", "")) != ""
 		r["s"] = "done" if back else "lapsed"
