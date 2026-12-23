@@ -177,7 +177,8 @@ exposed 2.2 s); one that finds her in dodge i-frames opens the attacker (「看�
   labels themselves are `ctext`), `clear()`, `stats()`.
 - Switches: `camps_enabled`, `force_armed` (spawn camps before she left home), `story_calm`.
 - Save: combat is a save-flow system. `start(loaded)` restores the web fields of the journey —
-  `state.combat = {cleared: {camp: playTime}, elites: {id: playTime}, seen: {type: true}, trials: {best, clears}}`,
+  `state.combat = {cleared: {camp: playTime}, elites: {id: playTime}, seen: {type: true, trick_*: times met, goal_*: true},
+  trials: {best, clears}, goals: {camp: {t: playTime, n: times done, tea: playTime}}}` (a save without `goals` loads as `{}`),
   `state.defeated`, `state.stats.kills` — and `save:collect` writes them back. Play time and her pouch (the thief,
   the trial's dango) come from the save (`state.playTime`, `item_count` / `add_item`).
 
@@ -279,12 +280,12 @@ written.
 
 ## Camps that are about something
 
-Twenty-one of the 27 camps have one thing to do in them besides beating whoever is there (`data/camp_goals.json` GOALS;
-four of the camps are new: three in the west, one above the coast). The line under the compass says it in a few words with
-pips or a thin bar; the first time a kind of goal comes up, a tip says how. Doing it ends the fight: whoever is left runs,
-the goal pays stardust once. Beating everybody still works and still pays what it always did; the goal then stays to be
-done. Camps with nests or bells begin with one foe less; the late one comes when the first has fallen, and the camp does not
-count as beaten before (`goals.owes(id)`).
+Twenty-one of the 27 camps have one thing to do in them besides beating whoever is there (`data/camp_goals.json`
+GOALS; four of the camps are new: three in the west, one above the coast). The line under the compass says it in a few
+words with pips or a thin bar; the first time a kind of goal comes up, a tip says how. Doing it ends the fight:
+whoever is left runs, the goal pays stardust once. Beating everybody still works and still pays what it always did;
+the goal then stays to be done. Camps with nests or bells begin with one foe less; the late one comes when the first
+has fallen, and the camp does not count as beaten before (`goals.owes(id)`).
 
 | goal | what stands there | how |
 |---|---|---|
@@ -297,11 +298,14 @@ count as beaten before (`goals.owes(id)`).
 | 暖 `calm` | three cold braziers | once all three burn, the frost-mad stags are deer again; water puts one out |
 | 放 `cub` | a cage with a cub | the pack goes home with it |
 
-Afterwards (`state.combat.goals {id: {t, n, tea}}`, absent in older saves): for three days of play the place is quiet. What
-she did stays to be seen (ash with green in it, open cages, lit stones, a bell in the grass, the column where it fell), the
-camp's own fire burns with a kettle on it (a cup gives 35 % of health and mana, once in eight hours of the day) and animals
-graze near it. Then somebody moves in again. The same goal within a day of that pays half. Inside a camp the grass is
-trodden down, and the things stand out from under the trees where there is room. Events `camp:goal {id, goal, how, pay, x, z}`, `camp:step {id, have, need}`; `C.goals.list()` for a map.
+Afterwards (`state.combat.goals {id: {t, n, tea}}`, absent in older saves): for three days of play the place is quiet.
+What she did stays to be seen (ash with green in it, open cages, lit stones, a bell in the grass, the column where it
+fell), the camp's own fire burns with a kettle on it (a cup gives 35 % of health and mana, once in eight hours of the
+day) and animals graze near it. Then somebody moves in again, and in 17 of the camps the trouble is another one
+(`then` in the row): the nests of the moor become a ring to hold, the cages at the brook become nests. Settled again
+within a day of that it pays half. Inside a camp the grass is trodden down, and the things stand out from under the
+trees where there is room. Events `camp:goal {id, goal, how, pay, x, z}`, `camp:step {id, have, need}`; her map shows
+the camps she has come near (`wilds.add_marker_source`), `C.goals.list()` gives them all.
 
 Real things the props come from: the stork nests of Alsace (twigs laid round and round), wicker dovecotes (the cages), the
 picture and boundary stones of Gotland (the ring), Japanese fire-watch bells on their posts, the columns of Paestum, the
@@ -310,7 +314,7 @@ vine-stock braziers of Provence.
 ## Where a foe may stand
 
 - `encounters.spot_ok(x, z)` is about the ground (slope, water, roads, houses), `encounters.room(type, pos)` about the body:
-  `world.fit(pos, radius, height)` plus an elbow of 0.35 m. `place(type, x, z)` looks round the wished spot until both
+  `world.fit(pos, radius, height)` plus an elbow of 0.3 m. `place(type, x, z)` looks round the wished spot until both
   hold. Camps, elites, escorts, the roadside, the shore ring, waves and every blink (`wards.blink_spot`) use it, so nobody
   is born inside a trunk or on top of a wall.
 - What flies is swept against walls, roofs and trunks like what walks (`contacts.gd`) and climbs over what is low.
@@ -326,8 +330,8 @@ hp, poise, timings and outcomes are the web's, and the tests above still hold.
   The camera's jolts run on it too, so they play through a stop.
 - Her own hits: 3+ damage (not a burn tick) gives a 35-70 ms stop, a shake and a camera jolt along the blow.
 - A blow read in time pays at once (`pacing.reward`): a parry gives 14 mana, a dodge through a blow 9, a bolt turned back 7,
-  a bolt dodged 4.5, and the small spell in her hand is ready again. A dodge at arm's length slows time to 0.34 for a breath,
-  a bolt to 0.52 (`guardians.dodge_beat`, off with the cinematic setting).
+  a bolt dodged 4.5, and the small spell in her hand is ready again (not in Fran's bout). A dodge at arm's length slows
+  time to 0.34 for a breath, a bolt to 0.52 (`guardians.dodge_beat`, off with the cinematic setting).
 - Effects: combat bursts go to the fx system's recipes of the same name (sparks, dust rings, Jolt chunks near the
   camera, motes). The shake uses its trauma noise (same peak). Rogue casters show a rune circle in front of the wand (facing her) and a sigil under a walker while they cast;
   rallied foes, elites and rogue mages carry a slow drift of motes in their colour while they fight.

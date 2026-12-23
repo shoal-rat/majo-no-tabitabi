@@ -105,6 +105,8 @@
   "combat.goal.won.beaten": "石像倒了",
   "combat.goal.won.calm": "暖和过来了",
   "combat.goal.won.cub": "回家了",
+  "combat.goal.map": "营地 · {goal}",
+  "combat.goal.map.quiet": "营火 · 有热茶",
   "combat.goal.slip": "手一抖",
   "combat.goal.wave": "又来了",
   "combat.goal.crushed": "砸中了",

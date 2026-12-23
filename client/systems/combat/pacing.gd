@@ -221,11 +221,11 @@ static func parry(C, e: Foe) -> bool:
 
 
 ## A blow read or turned aside pays at once: some of its force runs into her as mana, and the small spell in her hand
-## is ready again.
+## is ready again. Not in Fran's bout: that one is fought as it was written.
 static func reward(C, from: Vector3, mana: float) -> void:
 	var P = C.player
 	var S = G.sys("spells")
-	if P == null or P.dead:
+	if P == null or P.dead or C.spar.active:
 		return
 	if S and S.get("selected") != null and S.has_method("give_back"):
 		S.give_back(str(S.selected), ["small"])

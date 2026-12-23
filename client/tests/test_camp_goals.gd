@@ -259,6 +259,9 @@ func _cub() -> void:
 
 
 func _steal() -> void:
+	var told: Array = []
+	var fn := func(ev): told.append(ev.id)
+	g.on("combat:campCleared", fn)
 	var S := await _camp({"goal": "steal", "pay": 28}, [["antiquarian", 1], ["antiquarian_guard", 1]])
 	var q: Dictionary = S.props[0]
 	P.teleport(q.at + Vector3(1.3, 0.2, 0.9))
@@ -270,6 +273,11 @@ func _steal() -> void:
 		await _secs(1.4)
 	t.ok(S.won and done.size() == 1 and done[0].how == "unseen" and done[0].pay == 42, "steal: nobody the wiser, half as much again")
 	t.ok(S.camp.alive.size() == 2 and not S.camp.alive[0].data.has("quits"), "steal: and nobody runs, they have not noticed")
+	for e in S.camp.alive.duplicate():
+		C.kill(e)
+	await _secs(0.8)
+	g.off("combat:campCleared", fn)
+	t.ok(told == ["test_steal"], "steal: the camp counts as settled, once")
 	S = await _camp({"goal": "steal", "pay": 28}, [["antiquarian", 1]])
 	CombatGuild.expose(S.camp.alive[0])
 	Go._take(S, S.props[0])
@@ -383,12 +391,24 @@ func _calm() -> void:
 	t.ok(S.camp.alive.all(func(e): return e.dead), "calm: the stags are themselves again")
 
 
+## The mark of a camp on her map.
+func _pin(c: Dictionary) -> Dictionary:
+	for m in g.sys("wilds").markers():
+		if is_equal_approx(m.x, float(c.x)) and is_equal_approx(m.z, float(c.z)):
+			return m
+	return {}
+
+
 ## Afterwards: nobody comes back, the fire burns, a cup of tea, half the pay the second time.
 func _quiet() -> void:
-	var S := await _camp({"goal": "burn", "pay": 30, "herd": "rabbit"}, [["paper", 1]])
+	var S := await _camp({"goal": "burn", "pay": 30, "herd": "rabbit", "then": {"goal": "free", "pay": 40, "held": ["fox"]}}, [["paper", 1]])
+	P.teleport(base + Vector3(0, 0.2, 14.0))
+	await _secs(0.7)
+	t.ok(_pin(S.camp).get("icon") == "flag", "after: a camp she has come near is on her map")
 	Go._win(S)
 	await _secs(4.0)
 	t.ok(S.after and Go.resting(S.id), "after: the place is at rest")
+	t.ok(_pin(S.camp).get("icon") == "fire", "after: her map knows the fire")
 	t.ok(S.hearth.em != null or not g.sys("fx").has_method("emitter"), "after: a fire burns")
 	P.teleport(S.hearth.at + Vector3(1.5, 0.2, 0.0))
 	await _ticks(3)
@@ -420,10 +440,14 @@ func _quiet() -> void:
 	P.teleport(base + Vector3(0, 0.2, 76.0))
 	await _secs(1.4)
 	t.ok(c.spawned and not Go.set_of(c.id).is_empty() and not Go.set_of(c.id).won, "after: three days on somebody has moved in again")
+	t.ok(Go.set_of(c.id).goal == "free" and Go.goal_of(c.id) == "free", "after: and the trouble is another one")
 	C.camps_enabled = false
 	done.clear()
 	Go._win(Go.set_of(c.id))
-	t.ok(done.size() == 1 and done[0].pay == 15 and Enc.state.goals[c.id].n == 2, "after: the second time so soon pays half")
+	t.ok(done.size() == 1 and done[0].pay == 20 and Enc.state.goals[c.id].n == 2, "after: the second time so soon pays half")
+	t.ok(Go.goal_of(c.id) == "free", "after: while it is quiet it stays what she made of it")
+	Enc.state.goals[c.id].t = Enc.now() - Go.rest - 5.0
+	t.ok(Go.goal_of(c.id) == "burn", "after: the third time it is the first trouble again")
 
 
 func _save() -> void:
@@ -435,11 +459,17 @@ func _save() -> void:
 	t.ok(Enc.state.goals.has("test_burn"), "save: and it comes back")
 
 
-## The four camps this adds stand on open, dry, level ground, off the roads' anchors, with all their things.
+## Every goal camp, with the goal it has first and the one it comes back with: open, dry, level ground, all its things in
+## the clear and everybody on his feet.
 func _places() -> void:
 	C.clear()
 	Enc.load_state({})
+	g.params["god"] = true
 	for id in ["west_ring", "west_fold", "west_nests", "coast_cut"]:
+		t.ok(Enc.camps.any(func(x): return x.id == id and Enc.spot_ok(x.x, x.z)), id + ": a place where foes may stand")
+	for id in Go.rows:
+		if str(id).begins_with("test_"):
+			continue
 		var c: Dictionary = {}
 		for x in Enc.camps:
 			if x.id == id:
@@ -447,7 +477,6 @@ func _places() -> void:
 		t.ok(not c.is_empty(), "place: " + id)
 		if c.is_empty():
 			continue
-		t.ok(Enc.spot_ok(c.x, c.z), id + ": a place where foes may stand")
 		var at := Vector3(c.x, C.land_at(c.x, c.z), c.z)
 		P.teleport(at + Vector3(0, 0.5, 26.0))
 		await W.settle(at)
@@ -455,12 +484,28 @@ func _places() -> void:
 			if W.ground_ready(at.x, at.z):
 				break
 			await _ticks(3)
-		Enc.spawn_camp(c)
-		var S: Dictionary = Go.set_of(id)
-		var bad := 0
-		for q in S.props:
-			bad += int(C.is_water(q.at.x, q.at.z) or Enc.slope_at(q.at.x, q.at.z) > 0.5)
-		for e in c.alive:
-			bad += int(not W.fit(e.pos, e.radius, e.height) or C.is_water(e.pos.x, e.pos.z))
-		t.ok(S.props.size() >= 2 and bad == 0, "%s: everything stands well (%d badly)" % [id, bad])
-		C.clear()
+		for turn in 2 if Go.rows[id].has("then") else 1:
+			Enc.state.goals[id] = {"t": Enc.now() - Go.rest - 9.0, "n": turn}
+			Enc.spawn_camp(c)
+			var S: Dictionary = Go.set_of(id)
+			var bad := PackedStringArray()
+			for q in S.props:
+				if C.is_water(q.at.x, q.at.z) or Enc.slope_at(q.at.x, q.at.z) > 0.5:
+					bad.append("thing %d" % q.n)
+				for tr in S.trees:
+					if Vector2(tr.pos.x - q.at.x, tr.pos.z - q.at.z).length() < q.r + 0.3:
+						bad.append("thing %d in a tree" % q.n)
+			for e in c.alive:
+				if not W.fit(e.pos, e.radius, e.height) or C.is_water(e.pos.x, e.pos.z):
+					bad.append(e.type)
+			if S.goal == "hold":
+				for k in 7:                    # room to stand all over the ring
+					var a := k * TAU / 6.0
+					var p := Vector3(S.x + sin(a) * 2.6, 0, S.z + cos(a) * 2.6) if k < 6 else Vector3(S.x, 0, S.z)
+					p.y = C.land_at(p.x, p.z)
+					if not W.fit(p, 0.4, 1.7) or C.is_water(p.x, p.z) or Enc.slope_at(p.x, p.z) > 0.5:
+						bad.append("ring %d" % k)
+			t.ok(S.goal == (Go.rows[id].then.goal if turn else Go.rows[id].goal) and S.props.size() >= 1 and bad.is_empty(),
+				"%s, %s: everything stands well %s" % [id, S.goal, ", ".join(bad)])
+			C.clear()
+	Enc.load_state({})

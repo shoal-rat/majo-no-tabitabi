@@ -11,10 +11,10 @@ extends RefCounted
 ##   calm     点上火盆   frost-mad stags are deer again once three braziers burn
 ##   cub      放了小狼   the pack only wants its cub back
 ## Afterwards the place is quiet for REST seconds of play (three days): the camp's own fire burns and gives tea, animals
-## graze, what she did stays to be seen. Then somebody moves in again.
-## encounters.gd calls open() after it has spawned a camp, resting() before; combat.gd calls update(). State:
+## graze, what she did stays to be seen. Then somebody moves in again, with another goal where the row has a `then`.
+## encounters.gd calls resting() and muster() before it spawns a camp, open() after; combat.gd calls update(). State:
 ## encounters.state.goals {id: {t: play time, n: times done}}, absent in older saves. Out: camp:goal {id, goal, how, pay,
-## x, z}, camp:step {id, have, need}. The HUD reads line(), a map can read list().
+## x, z}, camp:step {id, have, need}. The HUD reads line(), her map gets _markers(), anybody else can read list().
 
 const Props := preload("res://systems/combat/goal_props.gd")
 const Stock := preload("res://systems/combat/stock.gd")
@@ -46,7 +46,7 @@ var live: Array[Dictionary] = []   # the sets that stand now
 var work: Dictionary = {}          # her hands are busy: {S, at, sec, t, hp, done}
 var _acc := 0.0
 var _line := {"text": "", "have": 0, "need": 0, "k": -1.0, "color": Color.WHITE}
-var _pivot := Node3D.new()
+var _on_map := false
 
 
 func _init(c, encounters) -> void:
@@ -60,16 +60,30 @@ func _init(c, encounters) -> void:
 		for row in d.get("CAMPS", []):
 			E.camps.append(E.make_group(row))
 	for g in E.camps:
-		var row = rows.get(g.id)
-		if row is Dictionary and row.has("kinds"):
-			g["kinds"] = row.kinds
-			g.erase("mobileKinds")
+		muster(g)
 
 
 # ---- what others ask --------------------------------------------------------------------------------------------------
 
 func goal_of(id: String) -> String:
-	return str(rows.get(id, {}).get("goal", ""))
+	return str(row_of(id).get("goal", ""))
+
+
+## What the camp is about this time. Settled and lived in again it has another trouble (`then`), after that the first anew.
+func row_of(id: String) -> Dictionary:
+	var row: Dictionary = rows.get(id, {})
+	var g = E.state.get("goals", {}).get(id)
+	if row.has("then") and g is Dictionary and posmod(int(g.get("n", 0)) - int(resting(id)), 2) == 1:
+		return row.then
+	return row
+
+
+## Who lives there for it: with nests and bells one less than the camp has, who comes later.
+func muster(g: Dictionary) -> void:
+	if rows.has(g.id):
+		if not g.has("own"):
+			g["own"] = g.kinds
+		g["kinds"] = row_of(g.id).get("kinds", g.own)
 
 
 func set_of(id: String) -> Dictionary:
@@ -113,6 +127,15 @@ func list() -> Array:
 			out.append({"id": g.id, "x": float(g.x), "z": float(g.z), "goal": goal_of(g.id), "quiet": q,
 				"left": rest - (E.now() - float(E.state.goals[g.id].t)) if q else 0.0})
 	return out
+
+
+## Her map (wilds.add_marker_source): every goal camp she has come near, and while it is quiet its fire.
+func _markers(out: Array) -> void:
+	for g in E.camps:
+		if rows.has(g.id) and (E.state.seen.has("camp_" + str(g.id)) or E.state.goals.has(g.id)):
+			var q := resting(g.id)
+			out.append({"x": float(g.x), "z": float(g.z), "icon": "fire" if q else "flag", "kind": "place", "color": "#ffb070" if q else "#e58d6a",
+				"label": G.t("combat.goal.map.quiet") if q else G.t("combat.goal.map", {"goal": G.t("combat.goal." + goal_of(g.id))})})
 
 
 ## What the HUD writes: the goal she stands in front of, {} when there is none. The same Dictionary every time.
@@ -164,7 +187,7 @@ func open(g: Dictionary) -> void:
 
 
 func _build(g: Dictionary, after: bool) -> Dictionary:
-	var row: Dictionary = rows[g.id]
+	var row := row_of(g.id)
 	var goal := str(row.goal)
 	var S := {"id": g.id, "camp": g, "row": row, "goal": goal, "x": float(g.x), "z": float(g.z), "r": float(g.r), "root": Node3D.new(),
 		"props": [], "have": 0, "need": 1, "won": after, "after": after, "t": 0.0, "charge": 0.0, "wave": 0, "calls": 0, "ring_t": 5.0,
@@ -248,6 +271,11 @@ func update(dt: float) -> void:
 
 
 func _stream(pp: Vector3) -> void:
+	if not _on_map:
+		var w = G.sys("wilds")
+		if w and w.has_method("add_marker_source"):
+			w.add_marker_source(_markers)
+			_on_map = true
 	for i in range(live.size() - 1, -1, -1):
 		var S := live[i]
 		var d := Vector2(pp.x - S.x, pp.z - S.z).length()
@@ -256,6 +284,7 @@ func _stream(pp: Vector3) -> void:
 		elif not S.won and not S.hint and d < 32.0 and G.mode == "play" and not C.calm:
 			S.hint = true
 			var seen: Dictionary = E.state.seen
+			seen["camp_" + S.id] = true
 			if not seen.get("goal_" + S.goal, false):
 				seen["goal_" + S.goal] = true
 				C.toast(G.t("combat.goal.tip." + S.goal), {"dur": 7.0, "icon": "bang"})
@@ -438,6 +467,9 @@ func _win(S: Dictionary, how := "", at := Vector3.INF) -> void:
 	if es and S.goal == "burn":
 		es.wet_ground(_land(S.x, S.z), S.r + 14.0, 40.0)       # what burns burns down, the meadow does not follow
 	G.emit("camp:goal", {"id": S.id, "goal": S.goal, "how": how, "pay": n, "x": S.x, "z": S.z})
+	if how == "unseen":              # nobody runs and nobody falls: settled all the same
+		S.camp["told"] = true
+		G.emit("combat:campCleared", {"id": S.id})
 
 
 ## Nobody fights for a lost cause: the rest of the band runs. Unnoticed thieves are not chased, so nobody runs then.

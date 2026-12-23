@@ -303,12 +303,14 @@ func despawn_group(g: Dictionary) -> void:
 
 
 func spawn_camp(c: Dictionary) -> void:
+	C.goals.muster(c)
 	var kinds: Array = c.mobileKinds if _small() and c.has("mobileKinds") else c.kinds
 	var made = spawn_group(c, kinds)
 	if made == null:
 		return
 	c.spawned = true
 	c.engaged = false
+	c["told"] = false
 	if c.get("plain", false):
 		c["guild_announced"] = false
 	if made.is_empty():
@@ -677,7 +679,7 @@ func update(dt: float) -> void:
 		if c.spawned and c.alive.is_empty() and not C.goals.owes(c.id):
 			c.spawned = false
 			state.cleared[c.id] = tnow
-			if c.engaged:
+			if c.engaged and not c.get("told", false):
 				G.emit("combat:campCleared", {"id": c.id})
 		if c.spawned:
 			for e in c.alive:
