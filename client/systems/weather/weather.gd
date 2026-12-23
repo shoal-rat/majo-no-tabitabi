@@ -26,6 +26,12 @@ const VEIL_SHADER := preload("res://systems/weather/cloud_veil.gdshader")
 const COLUMN_SHADER := preload("res://systems/weather/cloud_column.gdshader")
 const COLUMN_BLUR_SHADER := preload("res://systems/weather/cloud_column_blur.gdshader")
 const COLUMN_BLUR := 48
+## The land that rises over the foot of a grey day's clouds, some of it over that of a fair day's: from there to over the
+## trees on its tops. The city's two mountains, the Frostwatch, the tepui, the bay's two tallest pillars.
+const SUMMITS: Array[AABB] = [
+	AABB(Vector3(-1852, 200, -1258), Vector3(182, 135, 150)), AABB(Vector3(-2300, 200, -1080), Vector3(186, 95, 104)),
+	AABB(Vector3(-338, 200, -1178), Vector3(788, 890, 478)), AABB(Vector3(884, 200, -752), Vector3(576, 495, 358)),
+	AABB(Vector3(860, 200, -1080), Vector3(90, 175, 90)), AABB(Vector3(757, 200, -1018), Vector3(66, 70, 66))]
 
 var enabled := true
 var follow_save := true
@@ -52,6 +58,7 @@ var _ray: PhysicsRayQueryParameters3D
 var _rain_mi: MeshInstance3D
 var _rain_mat: ShaderMaterial
 var _veil_mi: MeshInstance3D
+var _veil_tops: Array[MeshInstance3D] = []   # the veil over the SUMMITS alone
 var _veil_mat: ShaderMaterial
 var _veil_src = null       # the sky material the veil copies
 # the sun-column survey under the deck (web cloud-shafts.js column map): texels, span (m), march steps per column
@@ -87,8 +94,7 @@ func set_enabled(on: bool) -> void:
 	if not on:
 		if _rain_mi:
 			_rain_mi.visible = false
-		if _veil_mi:
-			_veil_mi.visible = false
+		_show_veil(false, INF)
 		_send_globals(0.0, 0.0)
 		_set_column_box(Vector4(_col_box.x, _col_box.y, _col_box.z, 0.0))
 
@@ -467,8 +473,11 @@ func _draw_rain(sky, _here: float) -> void:
 	var snow := _snow_at(c.x, c.z)
 	if snow > 0.0:
 		amount = maxf(amount, snow * smoothstep(0.68, 0.9, float(state.cover)) * 0.35 * cloud_rain)
+	var E = G.sys("elements")
+	var bz: Vector3 = E.weather.breeze if E and "weather" in E and E.weather else Vector3.ZERO
 	if _veil_mat:
 		_veil_mat.set_shader_parameter("shower", amount if amount > 0.035 and snow < 0.5 else 0.0)
+		_veil_mat.set_shader_parameter("breeze", Vector2(bz.x, bz.z))
 	var show: bool = G.sys("save") != null and G.sys("save").started and amount > 0.035 and not state.sheltered
 	if not show:
 		if _rain_mi:
@@ -479,8 +488,6 @@ func _draw_rain(sky, _here: float) -> void:
 	_rain_mi.visible = true
 	var W = G.sys("world")
 	var gy := maxf(0.0, W.height_at(c.x, c.z) if W else 0.0)
-	var E = G.sys("elements")
-	var bz: Vector3 = E.weather.breeze if E and "weather" in E and E.weather else Vector3.ZERO
 	_rain_mat.set_shader_parameter("u_top", c.y + 13.0)
 	_rain_mat.set_shader_parameter("u_bottom", minf(c.y + 11.0, maxf(gy + 0.03, c.y - 13.0)))
 	_rain_mat.set_shader_parameter("u_center", Vector2(c.x, c.z))
@@ -508,12 +515,15 @@ func _build_veil(sky) -> void:
 	q.size = Vector2(1, 1)
 	q.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
 	q.material = _veil_mat
-	_veil_mi = MeshInstance3D.new()
-	_veil_mi.name = "cloud_veil"
-	_veil_mi.mesh = q
-	_veil_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_veil_mi = _veil_part(q, "cloud_veil")
 	_veil_mi.extra_cull_margin = 16384.0
-	(G.world_root if G.world_root else self).add_child(_veil_mi)
+	var box := BoxMesh.new()   # 1 m each way
+	box.material = _veil_mat
+	for b in SUMMITS:
+		var mi := _veil_part(box, "cloud_veil_summit")
+		mi.position = b.get_center()
+		mi.scale = b.size
+		_veil_tops.append(mi)
 	_veil_src = sky.sky_mat
 	for k in ["cloud_view", "cloud_view_b"]:
 		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
@@ -525,6 +535,24 @@ func _build_veil(sky) -> void:
 	_veil_mat.set_shader_parameter("air_taps", _air_taps())
 	_veil_mat.set_shader_parameter("air_tests", _air_tests())
 	_build_column()
+
+
+func _veil_part(mesh: Mesh, nm: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	(G.world_root if G.world_root else self).add_child(mi)
+	return mi
+
+
+## The veil over the whole screen, or over the summits that rise above `foot`.
+func _show_veil(whole: bool, foot: float) -> void:
+	if _veil_mi:
+		_veil_mi.visible = whole
+	for i in _veil_tops.size():
+		_veil_tops[i].visible = not whole and SUMMITS[i].end.y > foot
 
 
 ## beam steps along each pixel's ray (web BEAM_STEPS 15 / 21 / 29 at 1/8, 1/5, 1/4 of the resolution; here every
@@ -659,15 +687,17 @@ func _draw_veil(sky) -> void:
 	var q = G.quality if "quality" in G else {}
 	if shafts > 0.001 or not (q is Dictionary) or bool(q.get("cloud_shadows", true)):
 		_update_column(sky, cam, base)
-	_veil_mi.visible = true
 	_veil_mat.set_shader_parameter("shaft_k", shafts)
 	if shafts > 0.001:
 		_veil_mat.set_shader_parameter("air_box", _air_box(cam))
 	var low := 1.0 - smoothstep(0.10, 0.34, sun_y)   # gold only while the sun is low
 	_veil_mat.set_shader_parameter("shaft_col", Vector3(1.0, 0.96 - low * 0.13, 0.90 - low * 0.32))
 	# a rainbow while the land still drips and the sun is out again (render/sky.gdshader, cloud_veil.gdshader)
-	_veil_src.set_shader_parameter("bow", smoothstep(0.10, 0.45, float(state.wet)) * (1.0 - smoothstep(0.25, 0.60, float(state.rain)))
+	var bow := (smoothstep(0.10, 0.45, float(state.wet)) * (1.0 - smoothstep(0.25, 0.60, float(state.rain)))
 		* (1.0 - smoothstep(0.45, 0.78, float(state.cover))) * float(state.sunlight) * smoothstep(0.02, 0.10, sun_y))
+	_veil_src.set_shader_parameter("bow", bow)
+	# from under the clouds, on most of the ride, they can only stand before the summits: no pass over the whole screen then
+	_show_veil(y > base - 2.0 or shafts > 0.001 or bow > 0.0 or float(_veil_mat.get_shader_parameter("shower")) > 0.0, base)
 	for k in ["cloud_lit", "cloud_mid", "cloud_sh", "cloud_belly", "cloud_rim", "sun_vis", "bow"]:
 		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
 

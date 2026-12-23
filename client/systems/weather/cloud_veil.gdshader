@@ -7,6 +7,8 @@
 //     brighter than the shade around it, so uniformly clear weather adds no veil;
 //  3. in the rain draws two sheets of falling streaks past the drops round the camera (rain.gdshader), and after it the
 //     rainbow in front of the far land.
+// Under the clouds, with neither beams nor rain, only a summit can lie in one: instead of the screen's quad weather.gd then
+// shows boxes round those, and each draws what stands in it.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://render/depth.gdshaderinc"
@@ -28,22 +30,35 @@ uniform sampler2D column_map : filter_linear, repeat_disable;
 uniform sampler2D column_blur : filter_linear, repeat_disable;   // r, g = the broad transmittance blurred (mips 3, 4.8)
 uniform vec4 column_box = vec4(0.0, 0.0, 0.0002, 0.0);          // corner x, z (m), 1 / span, ready
 uniform float shower = 0.0;                                      // how hard it rains here 0..1
+uniform vec2 breeze = vec2(0.0);                                 // the wind that slants it (m/s)
 uniform sampler2D noise4 : filter_linear_mipmap, repeat_enable;
 
-// two sheets of rain, 18 and 50 m off: how much of it stands before a thing st metres away along the ray
+// two sheets of rain, 18 and 50 m off: how much of it stands before a thing st metres away along the ray. Every lane round
+// the eye has drops of its own pace and length, so none fall in rows.
 float rain_sheets(vec3 dir, vec3 cam, float st) {
-	float climb = dir.y / max(length(dir.xz), 0.05), round_k = atan(dir.z, dir.x) / TAU, a = 0.0;
+	float run = max(length(dir.xz), 0.05), climb = dir.y / run, round_k = atan(dir.z, dir.x) / TAU, a = 0.0;
+	float slant = 0.06 * dot(breeze, vec2(-dir.z, dir.x) / run);   // as rain.gdshader
 	for (int i = 0; i < 2; i++) {
-		float r = i == 0 ? 18.0 : 50.0, y = r * climb;
-		vec2 uv = vec2(round_k * (i == 0 ? 74.0 : 130.0) + y * 0.02, (cam.y + y) / (i == 0 ? 58.0 : 90.0) + mv_wind.w * (i == 0 ? 0.27 : 0.18));
-		float s = textureLod(noise4, uv, 0.0).a, gusts = texture(noise4, uv * vec2(0.031, 0.21)).r;
-		a += smoothstep(0.52, 0.90, s) * mix(0.3, 1.0, smoothstep(0.35, 0.65, gusts)) * smoothstep(r * 0.9, r * 1.8, st) * (i == 0 ? 0.15 : 0.20);
+		float r = i == 0 ? 18.0 : 50.0, y = r * climb, apart = i == 0 ? 4.5 : 7.0;   // m from one drop to the next
+		float lanes = i == 0 ? 1400.0 : 2600.0, lane = lanes * (round_k + y * slant / (TAU * r)), id = floor(lane);
+		vec4 h = fract((id + 331.0 * float(i) + 2000.0) * vec4(0.1031, 0.1030, 0.0973, 0.1099));
+		h += dot(h, h.wzxy + 33.33);
+		h = fract((h.xxyz + h.yzzw) * h.zywx);
+		float fall = (cam.y + y + mv_wind.w * (12.8 + 4.5 * h.x)) / apart + 37.0 * h.y, n = floor(fall), g = fall - n, tail = 0.24 + 0.34 * h.w;
+		float gust = textureLod(noise4, vec2(round_k * 2.0 + 0.3 * float(i), (cam.y + y) / 280.0 + mv_wind.w * 0.056), 0.0).r;
+		float streak = step(fract(h.z * 17.0 + n * 0.7548), 0.35 + 0.55 * smoothstep(0.35, 0.65, gust));
+		streak *= smoothstep(0.0, 0.05, g) * (1.0 - smoothstep(0.25 * tail, tail, g)) * (1.0 - smoothstep(0.10, 0.42, abs(lane - id - 0.5 + (h.w - 0.5) * 0.2)));
+		a += streak * smoothstep(r * 0.9, r * 1.8, st) * (i == 0 ? 0.34 : 0.26);
 	}
 	return a * (1.0 - smoothstep(1.2, 3.5, abs(climb)));
 }
 
+varying flat vec4 summit;   // the box's middle x, z and half its sides (m); 0 = the whole screen
+
 void vertex() {
-	POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0);   // the 1 x 1 quad covers the screen
+	bool box = VERTEX.z != 0.0;
+	summit = box ? vec4(MODEL_MATRIX[3].xz, 0.5 * MODEL_MATRIX[0].x, 0.5 * MODEL_MATRIX[2].z) : vec4(0.0);
+	POSITION = box ? PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)) : vec4(VERTEX.xy * 2.0, 0.0, 1.0);   // the 1 x 1 quad covers the screen
 	// the deck and the beams are the view's own (web post.js / cloud-shafts.js run after the scene): the water's mirror
 	// (systems/water/mirror.gd, the only camera without render layers 18-20) leaves them out, or they would cover its
 	// sky with alpha and lay their haze over the reflected banks
@@ -112,6 +127,10 @@ void fragment() {
 		vec3 to = (INV_VIEW_MATRIX * vec4(vp.xyz / vp.w, 0.0)).xyz;
 		st = length(to);
 		dir = to / max(st, 0.0001);
+	}
+	if (summit.z > 0.0) {   // a box shows its far sides only, so that each pixel is drawn once
+		vec2 off = abs(cam.xz + dir.xz * st - summit.xy);
+		if (FRONT_FACING || open_sky || off.x > summit.z || off.y > summit.w) discard;
 	}
 	// over the open sky the dome has drawn them already
 	float far;
