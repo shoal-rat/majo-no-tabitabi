@@ -59,13 +59,13 @@ vec4 milky_way(vec3 d) {
 	float lat = dot(d, BAND_POLE);
 	if (abs(lat) > 0.46) return vec4(0.0);
 	float along = atan(dot(d, vec3(0.231, -0.835, 0.499)), dot(d, vec3(-0.908, 0.0, 0.419))) / TAU;   // whole tiles go round
-	vec4 a = textureLod(noise4, vec2(along * 4.0, lat * 1.3 + 0.2), 0.0), b = textureLod(noise4, vec2(along * 11.0, lat * 3.2 + 0.6), 0.0);
-	vec4 c = textureLod(noise4, vec2(along * 27.0, lat * 7.0), 0.0);
-	lat += (a.r - 0.5) * 0.14 + (b.r - 0.5) * 0.05;
-	float band = exp(-lat * lat * 26.0), heart = exp(-lat * lat * 130.0);
-	float grain = 0.45 + 1.1 * smoothstep(0.30, 0.74, 0.40 * a.g + 0.35 * b.g + 0.25 * c.r);
-	float dust = 0.44 * a.b + 0.36 * b.a + 0.20 * c.g + 0.12 * exp(-pow((lat - 0.015) * 13.0, 2.0));
-	float k = (0.18 * band + 0.82 * heart) * grain * (1.0 - 0.80 * smoothstep(0.48, 0.70, dust));
+	vec4 a = textureLod(noise4, vec2(along * 4.0, lat * 0.8 + 0.2), 0.0), b = textureLod(noise4, vec2(along * 9.0, lat * 1.6 + 0.6), 0.0);
+	vec4 c = textureLod(noise4, vec2(along * 22.0, lat * 3.7), 0.0);
+	lat += (a.r - 0.5) * 0.12 + (a.g - 0.5) * 0.07 + (b.g - 0.5) * 0.03;
+	float band = exp(-lat * lat * 22.0), heart = exp(-lat * lat * 105.0);
+	float grain = 0.35 + 1.25 * smoothstep(0.30, 0.70, 0.34 * a.g + 0.30 * b.g + 0.22 * c.g + 0.14 * c.b);
+	float dust = 0.34 * b.r + 0.28 * a.b + 0.20 * c.r + 0.10 * b.b + 0.08 * c.g + 0.13 * exp(-pow((lat - 0.012) * 12.0, 2.0));
+	float k = (0.22 * band + 0.78 * heart) * grain * (1.0 - 0.85 * smoothstep(0.50, 0.70, dust));
 	return vec4(mix(vec3(0.44, 0.62, 1.0), vec3(1.0, 0.90, 0.88), clamp(heart * grain * 0.6, 0.0, 1.0)) * k, k);
 }
 
@@ -149,7 +149,7 @@ void sky() {
 		if (cloud > 0.0) col = mix(col, cloud_colour(cl.rgb, air), cloud);
 		cloud = 1.0 - (1.0 - cloud) * (1.0 - bank.a);
 		vec4 arc = rainbow(d);
-		col = col * (1.0 - arc.a) + arc.rgb;
+		col = col * (1.0 - arc.a * BOW_DIM) + arc.rgb;
 		if (mk > 0.0) col += MOON_GLOW * (exp(-max(aM - MOON_R, 0.0) / 0.022) * 0.22 + exp(-max(aM - MOON_R, 0.0) / 0.09) * 0.06) * mk * (1.0 - 0.7 * cloud) * smoothstep(-0.03, 0.05, el);
 		if (by_sun) {
 			float glare = exp(-max(aS - RS, 0.0) * 70.0) * 0.7 * (1.0 - cloud) + exp(-aS * 14.0) * 0.1 * (1.0 - 0.6 * cloud);

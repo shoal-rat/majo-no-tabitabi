@@ -191,7 +191,7 @@ void fragment() {
 		beams = shaft_col * shaft_k * min(0.85, energy * 0.014 * phase) * smoothstep(1.0, 10.0, min(st, 820.0));
 	}
 	vec4 arc = rainbow(dir) * smoothstep(200.0, 1100.0, st) * (open_sky ? smoothstep(0.0, -0.01, dir.y) : 1.0);
-	float transmittance = (1.0 - cloud.a) * (1.0 - arc.a);
+	float transmittance = (1.0 - cloud.a) * (1.0 - 0.45 * arc.a);
 	vec3 veil = cloud.rgb + (arc.rgb + beams) * (1.0 - cloud.a);
 	if (shower > 0.0) {
 		float wet = shower * rain_sheets(dir, cam, st);

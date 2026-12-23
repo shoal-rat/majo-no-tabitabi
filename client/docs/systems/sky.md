@@ -44,52 +44,67 @@ both, and the high peaks stand in them.
 
 `systems/weather/cloud_density.gdshaderinc` is the only description of the clouds. The view, their shadows on the land and
 the sunbeams all ask it, so a shadow lies where its cloud stands. `cloud_body(p)` is about how many metres `p` lies inside
-a cloud, below 0 outside:
+a cloud, below 0 the way to the nearest one:
 
-1. **The plan** (`cloud_plan.png`, 12 km a tile) is a height field of towers. The weather's threshold (`cloud_shape.x`)
-   cuts it off: what stands over it is cloud, the farther over, the taller. More cover means a lower threshold, so the same
-   clouds grow and run together: a clear day shows separate masses, cover .55 broken cloud, .8 a deck with gaps.
-2. **The body** rises from that plan as a rounded crown over a flat foot. The metres to its surface are measured along the
-   slope; over a tower's shoulder one more step is taken (`cloud_shoulder`), or balls of cloud float loose there.
-3. **The lobes** (`cloud_billow.png`, 96³ over 740 m) push that surface out and in. A point asks for the lobe that grows on
-   the *surface* next to it, not at the point itself, so lobes stand out like domes. Within 3 km a second, finer growth
-   shows on them.
+1. **The heads** (`cloud_solid.png`, a volume: 12 km a tile, 720 m high, 31 m fine). A tower is a pile of round heads: a
+   broad trunk, a head on top, smaller ones going round it like a stair. The volume holds the distance to their surface,
+   how much of the sky each place sees, and how large the lobes may grow there. The weather's threshold (`cloud_shape.x`) is
+   an offset to that distance: a brighter sky wears every head away by some metres, a duller one lets them grow into one
+   another.
+2. **The deck** (`cloud_plan.png`, a height field). From cover .35 low lumps fill the gaps between the towers; by .8 they
+   have closed to a sheet. An eye under a closed sheet sees nothing of the heads, and they are not read then
+   (`cloud_piles`).
+3. **The dry hollows** (`cloud_hollow`). No cloud forms over the City of Magic's plateau, snow or cool water while the
+   weather is fair: cones of clear air that widen upward, so the clouds round them step down toward the gap. A wet front
+   closes them.
+4. **The foot** cuts all of it off flat and curves up toward a cloud's edge.
+5. **The cauliflower** (`cloud_billow.png`, 96³ over 740 m): lobes 148, 67 and 32 m across, the small ones on the crests of
+   the greater, so the creases stay clean. A great head grows great lobes, a small one small, and none so large that it would
+   cut the neck its head hangs on by. A crease cuts 22 m deep at most, for a head of 85 m: under it the head is whole. These
+   two rules keep the sky free of crumbs that come loose. Within 3 km a second, finer set shows, down to 7 m.
 
-Both maps carry their gradient, so a point on the surface knows which way it faces without further reads. They are made by
-`tools/look/gen-clouds.py`, which also writes `cloud_near.png` (the tallest of the plan round a point, for long jumps
-through open sky) and `cloud_banks.png`. No cloud forms over the City of Magic's plateau, snow or cool water while the
-weather is fair (`cloud_dry`).
+Beyond 4.5 km the clouds lie lower the farther off they are (`cloud_low`), so the field ends in long flat banks over the
+skyline instead of at a wall.
+
+`tools/look/gen-clouds.py` makes the maps from one layout of masses; plan and solid must come from the same run.
 
 ### The picture
 
-The clouds are not drawn by the dome but into a picture of their own at half the view's resolution
+The clouds are not drawn by the dome but into a picture of their own at a share of the view's resolution
 (`systems/weather/cloud_view.gd`), once a frame, ahead of the view. It holds light, sky, distance and cover instead of
 colours (`cloud_trace.gdshaderinc`). The dome lays it over the open sky, `cloud_veil.gdshader` over whatever stands behind
-the clouds; both turn it into colour at full resolution (`cloud_look.gdshaderinc`). So there is one march and no seam, and
-the outline stays crisp: cover is a ramp about four picture pixels wide, cut to two of the screen's.
+the clouds; both turn it into colour at full resolution (`cloud_look.gdshaderinc`). So there is one march and no seam.
 
-- **The walk.** A ray jumps through open sky by the map of the tallest cloud, then walks at .8 of the distance the body
-  gives, never more than a step that grows with the distance (`cloud_steps`). The surface is found between two steps by
-  root finding, not by adding up density. This is what keeps out the old faults: layer lines and dashes come from steps on
-  common heights, a seam at eye level from two passes, popping from a step count that changes, stripes from a light sample
-  that jumps between rows.
-- **The light** is what comes through the cloud between the surface and the sun, felt in six growing steps (15 m to
-  660 m): the first three see the lobes, the rest the smooth body. Towers, shoulders and lobes shade one another at once,
-  each shadow as soft as what throws it.
-- **Over time** (`cloud_keep.gdshader`; off on the low tier and in Compatibility). A frame sends rays through one pixel of
+- **The walk.** The solid knows how far off its surface is, so a ray crosses open sky in a few long steps and shortens them
+  as it comes near. The surface is found between two steps by root finding, not by adding up density. This is what keeps
+  out the old faults: layer lines and dashes come from steps on common heights, a seam at eye level from two passes, popping
+  from a step count that changes, stripes from a light sample that jumps between rows. A crown's edge is one pixel wide;
+  the feet and a grey deck fray over some twenty metres, and a ray that only brushes them sees them half. A ray along the
+  underside of a deck brushes it again and again: the deepest of these counts, and its light, or ragged lines show there.
+  The distance must not jump anywhere, not even far outside the lobes' reach, or a thin ring shows round every cloud.
+- **The light** has two parts, and the painter's ramp (`cloud_colour`: foot, shade, turn, crown, rim) works on both.
+  *The sun:* the way the heads and their lobes face, how free the way to the sun is, and how deep in a crease the point lies.
+  The farther off, the less the lobes count: a far tower is one lit side and one in shade, not a heap of beads. The way is
+  felt with six taps that double their distance (16 to 512 m) and widen with it, so a great head throws one soft-edged shade
+  on its neighbours and the shade itself stays calm. *The sky:* what the volume says of the place, less on the undersides
+  and in creases. The foot sees the bright skyline instead, and a low sun glows in under the edge that is turned to it.
+  Against the light, thin edges shine.
+- **Over time** (`cloud_keep.gdshader`; off in Compatibility). A frame sends rays through one pixel of
   each 2 × 2 block and takes the other three from the last picture, from where that piece of cloud stood in it: the
   distance is known, so the camera's way and the wind can be undone. The faster it moves on the screen, the closer the
-  carried pixel must keep to the rays round it. What comes into view, and all of it after a cut or a jump of the clock, is
-  traced at once. A shader reads one picture while it writes the other; `mv_cloud_flow.z` says which is the newer.
+  carried pixel must keep to the rays round it. Cloud within some 200 m changes with every metre flown: there the gaps are
+  filled from this frame's rays alone. What comes into view, and all of it after a cut or a jump of the clock, is traced at
+  once. A shader reads one picture while it writes the other; `mv_cloud_flow.z` says which is the newer.
 - **Inside a cloud** the ray adds up mist instead: a white-out within some 45 m of the rim, thinner farther in, with wisps
   drifting through it, so that a rider soon sees the land below and the way out. Past some 400 m of cloud nothing shows. A
   wall closer than 90 m turns into that mist by degrees, so crossing it has no edge.
 
 ### Giants on the horizon
 
-Real towers seen from afar need tens of kilometres. `cloud_banks.gd` draws the same solid in metres of its own onto a
-cylinder round the island, a panorama. It is drawn whole once and after a jump of the clock, else one of 96 strips a frame
-while the light or the weather moves. The dome shows it behind the clouds. A closed deck hides it.
+Real towers seen from afar need tens of kilometres. `cloud_banks.gd` draws the same kind of solid, with a volume and metres
+of its own (`cloud_banks.png`), onto a cylinder round the island, a panorama. It is drawn whole once and after a jump of the
+clock, else one of 96 strips a frame while the light or the weather moves. The dome shows it behind the clouds. A closed
+deck hides it.
 
 ### Grey days
 

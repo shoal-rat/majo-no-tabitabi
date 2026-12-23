@@ -43,7 +43,7 @@ See [Close foliage and meadow contact](botany.md) for the near plants, branch ge
   colours on the rest of the mesh in Compatibility.
 
 The 10,000 s sweep also exposed horizon stripes from long-running cloud motion. The sky and the depth
-composite now use the same [bounded drift and radial sampling](sky.md#clouds-on-long-saves).
+composite share [one picture of the clouds](sky.md#the-picture), whose rays walk to the surface without fixed steps.
 A/B checks used `hill_vista` with the veil off, fog off and the ordinary rendering path.
 
 ## Controller and physics

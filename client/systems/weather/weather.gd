@@ -565,7 +565,8 @@ func _build_column() -> void:
 	_col_mat.shader = COLUMN_SHADER
 	_col_mat.set_shader_parameter("cell_m", Vector2(_col_span / _col_size, _col_span / (4.0 * _col_size)))
 	_col_mat.set_shader_parameter("steps", 5 if _tier < 0.5 else 7 if _tier < 0.9 else 9)
-	_col_mat.set_shader_parameter("cloud_plan", G.sys("sky").clouds.get_param("cloud_plan"))
+	for map: String in ["cloud_solid", "cloud_plan"]:
+		_col_mat.set_shader_parameter(map, G.sys("sky").clouds.get_param(map))
 	_col_vp = _survey_viewport("cloud_column", _col_size, _col_mat)
 	var blur := ShaderMaterial.new()
 	blur.shader = COLUMN_BLUR_SHADER

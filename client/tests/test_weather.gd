@@ -209,6 +209,18 @@ func run(t) -> void:
 			if gbox0 is Vector4:
 				t.ok(gbox0.w == 0.0, "no survey shadows on the land with the sun down")
 		c3.queue_free()
+	# the clouds before the land: the dome's own picture, for a rider under, in and over the layer alike
+	if W._veil_mi != null:
+		var same := true
+		for map: String in ["cloud_view", "cloud_view_b"]:
+			same = same and W._veil_mat.get_shader_parameter(map) != null and W._veil_mat.get_shader_parameter(map) == sky.sky_mat.get_shader_parameter(map)
+		t.ok(same, "the land and the dome show one picture of the clouds")
+		var keep_cam: Vector3 = P.pos
+		for y: float in [20.0, 450.0, 1200.0]:
+			P.teleport(Vector3(keep_cam.x, y, keep_cam.z))
+			await t.frames(2)
+			t.ok(W._veil_mi.visible, "the clouds stand before the land at %.0f m" % y)
+		P.teleport(keep_cam)
 	t.ok(W._beam_steps() >= 6, "beams on every tier (%d steps)" % W._beam_steps())
 	# the air's own shadow (web nearbyOcclusion): tested where the web's first sun cascade lies, round her
 	t.ok(W._air_taps() >= 2 and W._air_tests() >= 3, "beams test the air's shadow on every tier (%d taps, %d tests)"
