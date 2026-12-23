@@ -1961,4 +1961,5 @@ static func terrain_ground(m: ShaderMaterial, zones: Array, ground_noise: Textur
 	m.set_shader_parameter("settle_n", (pk.settle as PackedVector4Array).size())
 	m.set_shader_parameter("farm", pk.farm)
 	m.set_shader_parameter("paddy_reach", paddy_reach(G.quality) if PADDY_CROPS else 0.0)
+	m.set_shader_parameter("facet_ao", 0.38 if bool(G.quality.get("ssao", false)) else 0.0)
 	m.set_shader_parameter("ground_noise", ground_noise if ground_noise else noise())

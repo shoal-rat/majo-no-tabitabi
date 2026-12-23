@@ -65,6 +65,8 @@ func run(t) -> void:
 		if w.skin.near.get_shader_parameter(u) != w.skin.far.get_shader_parameter(u):
 			off.append(u)
 	t.ok(off.is_empty(), "the game keeps the two alike (%s)" % ", ".join(off))
+	var quality: Dictionary = t.root.get_node("G").quality
+	t.eq(float(w.skin.near.get_shader_parameter("facet_ao")) > 0.0, bool(quality.get("ssao", false)), "painted planes darken by themselves only where the screen's occlusion is on")
 	var c: Camera3D = w._camera()
 	var count := {"near": 0, "far": 0, "wrong": 0}
 	for n: MeshInstance3D in w.skin._pieces:

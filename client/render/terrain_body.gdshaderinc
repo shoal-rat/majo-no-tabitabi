@@ -39,6 +39,7 @@ uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform vec4 settle[8];                           // web trSettle: x, z, r, kind + plaza radius fraction
 uniform int settle_n = 0;
 uniform vec4 farm = vec4(0.0);                    // web trFarm: village x, z, inner r, outer r (w = 0: no farm)
+uniform float facet_ao = 0.0;                     // the painted planes' own share of the ambient occlusion (Look.terrain_ground; 0 = the tier has none)
 uniform float paddy_reach = 0.0;                  // where the grass's rice hills end (Look.paddy_reach; 0 = none)
 uniform sampler2D ground_noise : filter_linear_mipmap, repeat_enable;   // the bake's terrain noise (web trNoise)
 uniform sampler2D wood_tex : filter_linear, repeat_disable;   // bake terrain/woodland_r8.bin (web scorch alpha)
@@ -1146,9 +1147,16 @@ void fragment() {
 	vec3 vd = normalize(v_wp - cam);
 	EMISSION = mix(mv_fog_col, mv_hemi_sky * 0.35, 0.4) * puddle * (0.06 + 0.3 * pow(clamp(1.0 + vd.y, 0.0, 1.0), 3.0))
 		+ mv_sun_col * glint * 0.35;
+#ifdef TR_FAR
+	AO_LIGHT_AFFECT = 0.0;
+#else
+	// The screen's occlusion goes by the mesh (v_n above): what a painted plane, turned away from its wall, takes on top of it.
+	// (thinner with the distance, as the engine's own: whole at 50 m, gone at 300)
+	AO = pow(clamp(1.0 - facet_ao * clamp(1.2 - 0.004 * dist, 0.0, 1.0) * max(length(cross(normalize(v_wn + ridge_n), v_wn)) / PI - 0.03, 0.0), 0.0, 1.0), 1.5);
+	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, length(VERTEX));   // web post.js GTAO share (look.gdshaderinc)
+#endif
 	ROUGHNESS = 1.0;
 	EMISSION += sheen + paddy_sky;
-	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, length(VERTEX));   // web post.js GTAO share (look.gdshaderinc)
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	mv_key_layer = mv_key_terms(FOG, EMISSION);

@@ -615,8 +615,9 @@ the shade between the blades' roots, the rock's chips, fine breaks, near strokes
   mip: `tr_mip` / `tr_noise` give it from the pixel's size (`px`, `face_px`, `aa`), measured before the first branch. A plain
   `texture()` of a mipmapped map belongs before the branches or not here at all.
 - **The painted normal goes to `light()` as `v_n`**, not to `NORMAL`. The engine draws the ground twice, first for depth and the
-  normals the ambient occlusion reads; whatever feeds `NORMAL` is worked out in that pass too, and here that was all of it. The
-  occlusion now sees the ground's own shape, which is what it is for.
+  normals the ambient occlusion reads; whatever feeds `NORMAL` is worked out in that pass too, and here that was all of it. So the
+  occlusion goes by the mesh. What it used to make of a painted plane that is turned away from its wall the shader says itself
+  (`AO`, `facet_ao` 0.38 where the tier has `ssao`, thinning from 50 to 300 m like the engine's).
 
 ## Rock
 
