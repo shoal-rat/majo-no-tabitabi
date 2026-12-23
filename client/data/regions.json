@@ -1,93 +1,16 @@
 {
- "note": "By hand (docs/systems/regions.md). air: what it is like there (systems/regions/regions.gd). ways: lines kept free of trees and shrubs, trees: [x, z, species, height in m] planted for the place (tools/map/gen-woods.mjs).",
- "sky_stair": {
-  "air": {
-   "fog": 0.85,
-   "tint": [
-    0.93,
-    1.0,
-    1.05
-   ]
-  },
-  "ways": [
-   [
-    [
-     -884,
-     -262
-    ],
-    [
-     -887,
-     -214
-    ],
-    [
-     -881,
-     -168
-    ],
-    [
-     -878,
-     -112
-    ]
-   ],
-   [
-    [
-     -745,
-     -262
-    ],
-    [
-     -745,
-     -150
-    ]
-   ]
-  ],
-  "trees": [
-   [
-    -868,
-    87,
-    "cherry",
-    10.5
-   ],
-   [
-    -978,
-    6,
-    "ginkgo2",
-    13
-   ],
-   [
-    -1002,
-    62,
-    "cherry",
-    9
-   ],
-   [
-    -944,
-    118,
-    "stonepine",
-    11
-   ],
-   [
-    -776,
-    74,
-    "ginkgo2",
-    12
-   ],
-   [
-    -742,
-    18,
-    "cherry",
-    9.5
-   ],
-   [
-    -836,
-    176,
-    "ginkgo1",
-    13
-   ],
-   [
-    -790,
-    150,
-    "cherry",
-    9
-   ]
-  ]
- }
+  "note": "By hand (docs/systems/regions.md). air: what it is like there (systems/regions/regions.gd). trails: the last steps to it, worn into the ground; clear: floors, [x, z, r], where nothing grows (tools/map/gen-trails.mjs). ways: lines kept free of trees and shrubs, trees: [x, z, species, height in m] planted for the place (tools/map/gen-woods.mjs). A row with a site is a smaller place: site [x, z], r its radius, script (systems/regions/places/, its own id when left out), near (m beyond r at which it is built), named: it greets her.",
+  "sky_stair": {"air": {"fog": 0.85, "tint": [0.93, 1.0, 1.05]}, "ways": [[[-884, -262], [-887, -214], [-881, -168], [-878, -112]], [[-745, -262], [-745, -150]]], "trees": [[-868, 87, "cherry", 10.5], [-978, 6, "ginkgo2", 13], [-1002, 62, "cherry", 9], [-944, 118, "stonepine", 11], [-776, 74, "ginkgo2", 12], [-742, 18, "cherry", 9.5], [-836, 176, "ginkgo1", 13], [-790, 150, "cherry", 9]]},
+  "mirror_lake": {"site": [160, 402], "r": 250, "named": true, "near": 230, "air": {"fog": 0.8, "tint": [0.95, 1.0, 1.04]}, "ways": [[[214, 391], [208, 410]], [[152, 519], [151, 495]], [[4, 352], [16, 360]]], "trees": [[224.5, 389, "willow1", 8.5], [205, 382.5, "willow2", 7.5], [222, 400.5, "cherry", 5.5], [-9, 340, "willow2", 9.5], [70, 300, "willow1", 9], [158.5, 524.5, "stonepine", 8.5], [121, 287, "willow2", 8.5]], "trails": [[[92, 300], [93, 304], [93.6, 306.6]], [[2, 346], [6, 350.5], [8.6, 354]], [[152, 545], [153.4, 534], [152.4, 524.5]]], "clear": [[152, 519, 4.5], [214, 391, 7.0], [97, 312.5, 5.2]]},
+  "rain_bridge": {"site": [949, 416], "r": 62, "named": true, "near": 150, "air": {"fog": 0.95, "tint": [0.96, 1.0, 1.03]}, "ways": [[[949, 344], [949, 488]], [[940, 374], [940, 458]], [[958, 374], [958, 458]]], "trees": [[973, 366, "cherry", 7.5], [937, 366, "maple1", 8.5], [960, 462, "maple2", 8.0], [936, 466, "willow1", 9.0], [925, 428, "willow2", 8.5], [974, 404, "willow1", 9.5]], "trails": [[[949, 363], [949, 367], [949, 371]], [[949, 461.5], [949, 465], [949, 468]]], "clear": [[949, 369.6, 2.6], [949, 462.4, 2.6]]},
+  "gorge_bridge": {"site": [-829, -1046], "r": 46, "named": true, "near": 150, "air": {"fog": 0.9, "tint": [0.95, 1.0, 1.04]}, "ways": [[[-856, -1003], [-843, -1024]], [[-816, -1066], [-803, -1086]]], "trees": [[-858, -1014, "pine1", 12.0], [-836, -1012, "stonepine", 9.0], [-798, -1068, "pine2", 13.0], [-822, -1082, "stonepine", 9.5]], "trails": [[[-849.3, -1013.9], [-847.4, -1016.9], [-845.6, -1019.6]], [[-812.4, -1071.4], [-810.4, -1074.5], [-808.8, -1077]]], "clear": [[-847.4, -1016.8, 2.3], [-810.6, -1074.2, 2.3]]},
+  "blue_spring": {"site": [1412, 528], "r": 54, "named": true, "near": 170, "air": {"fog": 0.75, "tint": [0.93, 0.99, 1.06]}, "clear": [[1386.6, 534.3, 2.4]], "ways": [[[1374, 534], [1400, 532]], [[1396, 526], [1430, 524]]], "trees": [[1378.5, 526.5, "maple2", 8.5], [1401.5, 501.5, "maple1", 9.0], [1371.0, 520.5, "willow1", 8.5], [1384.5, 506.5, "willow2", 8.0], [1366.0, 540.0, "maple3", 9.5]], "trails": [[[1374, 534], [1380, 534.5], [1386.6, 534.3]]]},
+  "home_cove": {"cove": true, "named": true, "near": 170, "air": {"fog": 0.9, "tint": [1.0, 1.0, 1.0]}},
+  "lighthouse_cove": {"cove": true, "named": true, "near": 170, "air": {"fog": 0.9, "tint": [1.0, 1.0, 1.0]}},
+  "west_cove": {"cove": true, "named": true, "near": 170, "air": {"fog": 0.9, "tint": [1.04, 1.0, 0.96]}, "clear": [[-2289.3, -242.2, 5.4]], "ways": [[[-2302, -243], [-2277, -241]], [[-2290, -254], [-2288, -230]]]},
+  "cedar_cove": {"cove": true, "named": true, "near": 170, "air": {"fog": 1.05, "tint": [0.95, 1.0, 1.03]}, "x": -732, "z": -1286, "r": 82, "inland": [0.0, 1.0], "ways": [[[-752, -1274], [-744, -1270]], [[-790, -1282], [-770, -1276]]]},
+  "silver_cove": {"cove": true, "named": true, "near": 170, "air": {"fog": 1.0, "tint": [0.97, 1.0, 1.04]}},
+  "blossom_cove": {"cove": true, "named": true, "near": 170, "air": {"fog": 0.95, "tint": [1.04, 0.99, 1.0]}, "trees": [[-474.5, 602, "cherry", 8.5], [-486.0, 598, "cherry", 10.5], [-500.5, 597, "cherry", 7.5], [-513.0, 585, "cherry", 9.5], [-532.0, 578, "cherry", 11.0], [-541.0, 575, "cherry", 7.0], [-555.0, 574, "cherry", 9.0], [-573.5, 581, "cherry", 10.0], [-590.0, 587, "cherry", 7.5], [-604.5, 586, "cherry", 9.5]]},
+  "amber_cove": {"cove": true, "named": true, "near": 170, "air": {"fog": 1.0, "tint": [1.05, 1.0, 0.94]}, "ways": [[[-1569.5, 572.5], [-1564, 573.5]]]},
+  "downs_cove": {"cove": true, "named": true, "near": 170, "air": {"fog": 0.9, "tint": [1.03, 1.0, 0.97]}}
 }

@@ -29,6 +29,7 @@ var sys                         # regions.gd
 var W                           # the world
 var id := ""
 var row: Dictionary             # its row of data/map/regions.json: centre, r, spots, trails, wells …
+var near_at := 300.0            # metres beyond its radius at which its near part is built (a site may ask for less)
 var low := false                # quality low or med: fewer pieces, no second level of detail up close
 var root: Node3D                # what is always there
 var near_root: Node3D           # what comes and goes with her
@@ -53,6 +54,7 @@ func adopt(regions, r: Dictionary) -> void:
 	W = regions.W
 	row = r
 	id = str(r.id)
+	near_at = float(r.get("near", sys.NEAR))
 	low = str(G.quality.get("name", "high")) in ["low", "med", "mobile"]
 	root = Node3D.new()
 	root.name = id
@@ -144,6 +146,19 @@ func state() -> Dictionary:
 	return sys.state(id)
 
 
+## A line on the slip at the screen's edge: regions.<id>.<what>.
+func say(what: String, args := {}, seconds := 4.6) -> void:
+	var ui = G.sys("ui")
+	if ui:
+		ui.toast(G.t("regions.%s.%s" % [id, what], args), {"dur": seconds})
+
+
+func sound(what: String, at: Vector3, vol := 0.5, pitch := 1.0, delay := 0.0) -> void:
+	var au = G.sys("audio")
+	if au:
+		au.sfx(what, {"pos": at, "vol": vol, "pitch": pitch, "delay": delay})
+
+
 ## The region's activity has been finished: saved, told once.
 func done() -> void:
 	var st := state()
@@ -204,14 +219,16 @@ func guests(kind: String, spots: PackedVector2Array, from := 0.0, to := 24.0) ->
 
 
 ## Something to press the interact key at. prompt: a locale key.
-func hotspot(pos: Vector3, radius: float, prompt: String, call: Callable, enabled := Callable()) -> void:
+## Returns the handle (its o.prompt may be changed), null without the interact system.
+func hotspot(pos: Vector3, radius: float, prompt: String, call: Callable, enabled := Callable()):
 	var I = G.sys("interact")
 	if I == null:
-		return
+		return null
 	var o := {"pos": pos, "radius": radius, "priority": 1, "prompt": G.t(prompt), "on_interact": call}
 	if enabled.is_valid():
 		o.enabled = enabled
 	_hot.append(I.add(o))
+	return _hot[-1]
 
 
 # ---- run by regions.gd -----------------------------------------------------------------------------------------------
@@ -351,6 +368,10 @@ func _finish(f) -> Material:
 		return f
 	if str(f) == "rock":
 		return W._terrain_mat
+	return paint()
+
+
+static func paint() -> ShaderMaterial:
 	if _paint == null:
 		_paint = ShaderMaterial.new()
 		_paint.shader = FABRIC

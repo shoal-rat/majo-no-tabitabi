@@ -108,8 +108,10 @@ void vertex() {
 		steel = 0.72;
 	} else if (kind >= 11.0 && kind <= 13.0) {
 		stone = kind - 8.0;
-	} else if (kind == 21.0 || kind == 22.0) {
-		stone = kind - 12.0;
+	} else if (kind == 22.0 || kind == 30.0) {
+		stone = kind == 22.0 ? 21.0 : 20.0;   // straw, dry stone (systems/regions/forms.gd)
+	} else if (kind == 31.0) {
+		lit_glass = mix(0.42, 0.12, mv_sky.x);   // a painted board under a roof: bright enough to be read
 	} else if (kind == 9.0) {
 		stone = 2.0;
 	} else if (kind == 8.0) {
@@ -199,9 +201,9 @@ void fragment() {
 		} else if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
 	}
 	ALBEDO = pigment;
-	if (stone > 9.5) {
+	if (stone > 20.5) {
 		ALBEDO = mv_thatch(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), pigment, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
-	} else if (stone > 8.5) {
+	} else if (stone > 19.5) {
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 		ALBEDO = mv_drystone(world_pos, n, pigment, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

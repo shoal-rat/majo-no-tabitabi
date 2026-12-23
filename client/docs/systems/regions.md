@@ -7,6 +7,8 @@ relief that replaces it. It is data, made by a generator; nothing in `assets/wor
     node tools/map/gen-map.mjs [--preview=<dir>] [--no-relief]     landforms, relief, regions -> data/map/patch.bin,
                                                                    landforms.json, regions.json, snow.bin  (about 25 s)
     node tools/map/gen-lands.mjs                                   what each land is painted and planted with
+    node tools/map/gen-banks.mjs                                   how far a river is: gravel, mud, damp ground (4 s)
+    node tools/map/gen-trails.mjs [--preview=<file.ppm>]           the footpaths, finger posts, the places' floors (2 s)
     node tools/map/gen-woods.mjs                                   where the trees stand (docs/systems/woods.md)
     tools/map/bake.sh                                              the pause map's picture
 
@@ -17,6 +19,8 @@ Run them in that order after any change; each reads what the one before wrote. A
 | `tools/map/gen-map.mjs` | the kept places, the round-20 landforms (map-design.md), then `relief()` and `shape()`, the outputs |
 | `tools/map/relief.mjs` | the broad relief: the ground of each land, the Long Edge, ponds, brooks, the Mirror Lake, the coast |
 | `tools/map/regions.mjs` | nine regions with a landform of their own, and the trails that climb them |
+| `tools/map/gen-banks.mjs` | `banks.bin`: the distance to a river (b of the terrain's data texture) where the valleys have moved |
+| `tools/map/gen-trails.mjs` | `trails.json`, `trails.bin`: the footpaths, laid over the finished ground |
 | `systems/world/map_patch.gd` | lays the patch on the height grid and the data texture at load |
 
 ## What stays where it is
@@ -125,13 +129,39 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `guests(kind, spots, from, to)` | small life that belongs here: cranes, dragonflies, frogs, glowmoths, gulls … by the clock |
 | `state()`, `done()` | the save's row; done() tells the quest and reward layer once |
 
-Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 21 dry stone (`render/drystone.gdshaderinc`), 22 straw
-thatch (`render/thatch.gdshaderinc`). Budget: at most 6 draws and 60 k triangles from afar, 20 draws and 150 k triangles
+Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 22 straw thatch (`render/thatch.gdshaderinc`), 30 dry
+stone (`render/drystone.gdshaderinc`), 31 a painted board under a roof, with a little light of its own. Budget: at most 6 draws and 60 k triangles from afar, 20 draws and 150 k triangles
 near (the sown plants beside that, each cell one draw within 60 m).
 
 `data/regions.json` is written by hand: for each region `air` (fog, tint), `ways` (lines the woods keep open) and `trees`
 ([x, z, species, height]) that belong to its places; `tools/map/gen-woods.mjs` reads the last two. Names and lines of text are
 in `data/locales_client/regions.json` under `regions.name.<id>`, `regions.sub.<id>`, `regions.<id>.*`.
+
+### Smaller places
+
+A row of `data/regions.json` with `site: [x, z]` and `r` is a small place that lives by the same rules: its own script, a far
+and a near part, `near` metres at which the near part is built, `named: true` if it greets her as a region does. A row whose
+id is one of the map's coves (`regions.json` `coves`) takes its place, size and direction from there unless it gives its own.
+`trails` are its last steps, `clear` its floors ([x, z, r], nothing grows on them).
+
+| place | what stands there | what one does there | learned from |
+|---|---|---|---|
+| 镜湖 mirror_lake | an isle with a small shrine, a boathouse, a jetty, lotus | skip flat stones so that they ring five glass bells | Kawaguchi, Matheson, Bled |
+| 听雨桥 rain_bridge | an 88 m covered bridge on three piers over the east brook | seven painted boards under its roof: a meeting one way, a coming home the other; walk both | the wind-and-rain bridges of the Dong, the Kapellbrücke |
+| 结绳桥 gorge_bridge | a hanging bridge of plaited grass, 60 m over the west brook's gorge | tie a thread to the knot in the middle; it is there on later days, a little paler | Q'eswachaka |
+| 渔船湾 home_cove | a shed, nets, three boats left high by a spring tide | blow them down their rollers to the sea | Beer, Étretat |
+| 潮池湾 lighthouse_cove | five rock basins with what lives in them | find a shell for a hermit crab that lives in a thimble | Botanical Beach, Yaquina Head |
+| 玻璃湾 west_cove | the ruin of a bottle works, a window frame on the sand | gather six pieces of sea glass; the evening sun lays them out in colours | Seaham, the glass cone at Catcliffe |
+| 漂木湾 cedar_cove | silver trunks, a windbreak | set seven stones one on the other, letting go at the right moment | Rialto Beach, Ruby Beach |
+| 海豹滩 silver_cove | six seals and an old one on watch | come close while it is not looking, sit down, keep still | Blakeney Point, the Farne Islands |
+| 落花湾 blossom_cove | old cherries over the water | write a line in the sand; half a day later there is an answer, three times | Kaizu-Osaki on Lake Biwa |
+| 琥珀湾 amber_cove | groynes, brushwood fences, the amber fishers' nets | when the sun is low, find four pieces by their flash and blow the sand off | the Curonian Spit, Jantarny |
+| 彩沙湾 downs_cove | five fans of coloured sand, a stall with bottles | fill a bottle in layers of her own choice; the last five stay on the plank | Alum Bay |
+
+The coves' scripts extend `shore.gd`: `measure()` finds the water's edge between the headlands, `beach(u, v)` is a spot on it
+(u -1 to 1 along the water, v metres inland), `lie()` the slope as a basis, `wrack()` what the tide leaves in its two lines,
+`cast_of()` reads a spell of hers. `forms.gd` has the pieces they share: boulders cut by planes, drift trunks, rock basins,
+skiffs, nets, walkways, sea creatures.
 
 **天水阶, the Sky Stair.** Five wheels, 24 to 36 m across, lift the brook hub to foot to a pool at the top; from there it
 comes down through twenty-six rows of paddies. `terraces.gd` turns `stair.bin` into paddies, banks and walls (far: every other
@@ -140,6 +170,19 @@ system's sky probe), cat's paws, stars and the evening star at night, rows of ri
 under hanging turf. `height_at` gives the paddy's floor there, so whoever asks for the ground gets the terrace. On the long
 stair stand five sluices, one to a course of five rows; each turns its own course and its neighbours from empty to full or
 back. When all five are full the whole hill is one mirror, and stays so.
+
+## Footpaths
+
+`gen-trails.mjs` lays 25 km of footpaths between landmarks, the regions' spots and the coves: `NET` lists the chains of stops,
+each leg is the cheapest way over the 2 m ground (slope costs its square, a steep flank much more, an older path or the road
+less), so paths join and part as real ones do. They cross water only at `LINKS`. `trails.bin` holds the distance to a path for
+every texel near one; `systems/world/trails.gd` writes it into the terrain's data texture at load (after the banks and the
+brooks), so the ground is worn there and no grass or tree stands on it. The places' floors go the same way.
+
+`systems/regions/paths.gd` furnishes them: where paths part a finger post says what lies which way, by the nearest named place
+that each branch leads to and how many paces it is (`trails.json` `signs`, worked out over the whole net); where a path climbs
+more than 0.42 it has stone steps. `trails.lines` is there for the chart, `trails.nearest(p)` for whatever wants to stand
+beside a path.
 
 ## Walls
 
@@ -168,4 +211,5 @@ deltas, so `delta_at(x, z)` is one lookup; later edits of the ground (town terra
 `tests/test_relief.gd` (the lake, the gorge, the Edge, the brooks, the coves, the regions, the crop plots, the roads), `tests/test_landforms.gd`
 (every fixed place keeps its ground), `tests/test_woods.gd` (no plant stands in water or on a cliff), `tests/test_map.gd` (the
 map's picture belongs to this patch), `tests/test_regions.gd` (every region has its name, its place builds and is freed
-without a trace, the terraces cover their ground, the sluices can be solved).
+without a trace, the terraces cover their ground, the sluices can be solved, every small place's activity can be done),
+`tests/test_trails.gd` (paths stay dry, off cliffs, hang together with the road, every board has a name).

@@ -3,6 +3,8 @@ extends Node
 ## have. Their ground is made by tools/map/regions.mjs and listed in data/map/regions.json; each has one script,
 ## systems/regions/places/<id>.gd (extends place.gd), which builds its landmark (seen from afar, always there), its small
 ## places (built when she comes near, freed when she has left) and its activity.
+## Smaller sites (the lake, the coves, the isles, the waysides) are rows of data/regions.json with a `site`: they live by
+## the same rules, several may share a script, and one that is `named` greets her as a region does.
 ##
 ##   var R = G.sys("regions")
 ##   R.at(x, z) -> String        the region whose ground it is, "" outside
@@ -12,8 +14,9 @@ extends Node
 ## Events: region:arrive {id, first}, region:done {id}.
 
 const MAP := "res://data/map/regions.json"
-const TABLE := "res://data/regions.json"      # by hand: {id: {air: {fog, tint, …}, ways, trees}}
+const TABLE := "res://data/regions.json"      # by hand: {id: {air, ways, trees}}; a site has {site: [x, z], r, script, …}
 const PLACES := "res://systems/regions/places/"
+const Place := preload("res://systems/regions/place.gd")
 const NEAR := 300.0            # m beyond a region's radius: its small places are built
 const FAR := 460.0             # … and freed again
 const EASE := 0.45             # 1/s: share() follows her
@@ -21,9 +24,11 @@ const AGAIN := 600.0           # s before a region's name is shown again on comi
 const ARRIVE := 1.2            # s inside before it counts as arriving
 
 var rows: Array = []           # data/map/regions.json regions
+var sites: Array = []          # the smaller ones: data/regions.json rows with a site
 var air: Dictionary = {}
 var places: Dictionary = {}    # id -> place.gd
 var here := ""                 # the region she is in
+var paths                      # paths.gd: finger posts and steps along the footpaths
 var ready_ok := false
 var root: Node3D
 var W
@@ -43,23 +48,41 @@ func setup() -> void:
 	root.name = "regions"
 	(G.world_root if G.world_root else self).add_child(root)
 	var d = JSON.parse_string(FileAccess.get_file_as_string(MAP)) if FileAccess.file_exists(MAP) else null
+	var coves := {}
 	if d is Dictionary:
 		rows = d.get("regions", [])
+		for c: Dictionary in d.get("coves", []):
+			coves[str(c.id)] = c
 	var t = JSON.parse_string(FileAccess.get_file_as_string(TABLE)) if FileAccess.file_exists(TABLE) else null
 	if t is Dictionary:
 		for id in t:
-			if t[id] is Dictionary and t[id].get("air") is Dictionary:
+			if not (t[id] is Dictionary):
+				continue
+			if t[id].get("air") is Dictionary:
 				air[id] = t[id].air
-	for r: Dictionary in rows:
+			if t[id].get("site") is Array or coves.has(id):
+				var one: Dictionary = t[id].duplicate()
+				one["id"] = id
+				if coves.has(id):                   # a cove's place, size and direction are the map's, unless given here
+					one.merge(coves[id])
+					one["site"] = [one.x, one.z]
+				one["centre"] = one.site
+				one["r"] = float(one.get("r", 20.0))
+				sites.append(one)
+	for r: Dictionary in rows + sites:
 		var id := str(r.id)
-		_share[id] = 0.0
-		var path := PLACES + id + ".gd"
+		if not r.has("site") or bool(r.get("named", false)):
+			_share[id] = 0.0
+		var path := PLACES + str(r.get("script", id)) + ".gd"
 		if not ResourceLoader.exists(path):
 			continue
 		var p = load(path).new()
 		p.adopt(self, r)
 		places[id] = p
 		_queue.append([p, false])
+	paths = preload("res://systems/regions/paths.gd").new()
+	paths.adopt(self)
+	_queue.append([paths, false])
 	ready_ok = true
 
 
@@ -89,8 +112,11 @@ func state(id: String) -> Dictionary:
 	return st.regions[id]
 
 
-## The region whose ground (x, z) is: its circle, bent by the land map where there is one.
+## The region whose ground (x, z) is, "" outside. A named site inside a region goes before it.
 func at(x: float, z: float) -> String:
+	for s: Dictionary in sites:
+		if bool(s.get("named", false)) and Vector2(x - float(s.centre[0]), z - float(s.centre[1])).length_squared() < float(s.r) * float(s.r):
+			return str(s.id)
 	var best := ""
 	var most := 1.0
 	for r: Dictionary in rows:
@@ -112,6 +138,7 @@ func _process(dt: float) -> void:
 	if pos == null:
 		return
 	_her = pos
+	paths.tick(dt, _her)
 	for id in places:
 		var q = places[id]
 		q.drift(dt)
@@ -129,8 +156,7 @@ func _process(dt: float) -> void:
 ## Every 0.2 s: which region she is in, which small places are needed.
 func _look_round(dt: float) -> void:
 	var now := at(_her.x, _her.z)
-	for r: Dictionary in rows:
-		var id := str(r.id)
+	for id: String in _share:
 		_share[id] = move_toward(float(_share[id]), 1.0 if id == now else 0.0, EASE * dt)
 	if now != here:
 		here = now
@@ -144,10 +170,10 @@ func _look_round(dt: float) -> void:
 		var q = places[id]
 		var c: Array = q.row.centre
 		var d := Vector2(_her.x - float(c[0]), _her.z - float(c[1])).length() - float(q.row.r)
-		if d < NEAR and q.near_state == 0:
+		if d < q.near_at and q.near_state == 0:
 			q.near_state = 1
 			_queue.append([q, true])
-		elif d > FAR and q.near_state == 2:
+		elif d > q.near_at + FAR - NEAR and q.near_state == 2:
 			q.leave()
 
 
