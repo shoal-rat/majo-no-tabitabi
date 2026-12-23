@@ -144,16 +144,29 @@ def roofs_of(top, way, x0, z0, town):
     on = top > -900
     if not on.any():
         return np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n)), np.full((n, n), 99.0), np.ones((n, n), bool)
-    own = np.full((n, n), -1)
+    own, off, whole = np.full((n, n), -1), np.full((n, n), 1e9), {}
     zz, xx = np.meshgrid(z0 + (np.arange(n) + 0.5) * CELL, x0 + (np.arange(n) + 0.5) * CELL, indexing="ij")
-    for k, r in enumerate(town):                       # the City of Magic's houses touch: cut them by their own plans
+    for k, r in enumerate(town):                       # the City of Magic's houses touch: each cell to the roof whose slope passes there
         b = r["b"] or r["a"]
         lean, c, s = (r["j"] if r["b"] else 0.0), math.cos(r["yaw"]), math.sin(r["yaw"])
         dx, dz = xx - r["p"][0], zz - r["p"][1]
         if abs(dx).min() > 1 or abs(dz).min() > 1:
             continue
         y = r["y"] + FLOOR + (r["a"][2] + (r["b"][2] if r["b"] else 0)) * FH
-        own[on & (abs(dx * c - dz * s) < b[0] / 2 + 0.6) & (abs(dx * s + dz * c - lean) < b[1] / 2 + 0.7) & (top > y - 1.2)] = k
+        u, v = abs(dx * c - dz * s) / (b[0] / 2 + 0.4), abs(dx * s + dz * c - lean) / (b[1] / 2 + 0.4)
+        kind, rise = r["roof"]
+        slope = y + rise * (1 - np.minimum({"gable": u, "side": v}.get(kind, np.maximum(u, v)), 1.0))
+        miss = np.where(on & (u * (b[0] / 2 + 0.4) < b[0] / 2 + 0.6) & (v * (b[1] / 2 + 0.4) < b[1] / 2 + 0.7) & (top > y - 1.2),
+                        abs(top - slope), 1e9)
+        own = np.where(miss < off, k, own)
+        off = np.minimum(miss, off)
+        if rise:
+            whole[k] = y + rise + 0.8
+    for _ in range(3):                                 # its lips hang out over the plan
+        for v, u in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            there = np.roll(own, (v, u), (0, 1))
+            lip = on & (own < 0) & (there >= 0) & (abs(top - np.roll(top, (v, u), (0, 1))) < 1.0)
+            own[lip] = there[lip]
     at = np.arange(n * n).reshape(n, n)
     a, b = [], []
     for cut in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:])):
@@ -179,9 +192,13 @@ def roofs_of(top, way, x0, z0, town):
         rises |= on & (there > top + 0.8) & (name != lab)
     damp = ndimage.distance_transform_edt(~rises) * CELL if rises.any() else np.full((n, n), 99.0)
     far = ndimage.distance_transform_edt(~on) * CELL > 1.6
-    eave, ridge, way = eave[out], ridge[out], way[near[0], near[1]]
+    eave, ridge, way, owner, height = eave[out], ridge[out], way[near[0], near[1]], own[near[0], near[1]], top[near[0], near[1]]
+    for k in np.unique(own[own >= 0]):                 # one roof, one clay: dormers and what a chimney cuts off go with it
+        m = (owner == k) & (height < whole.get(k, -1e9))
+        if m.any():
+            eave[m], ridge[m] = height[m].min(), height[m].max()
     eave[far], ridge[far], way[far], damp[far] = 0, 0, 0, 99
-    return eave, ridge, way, damp, far | (own[near[0], near[1]] >= 0)
+    return eave, ridge, way, damp, far | (owner >= 0)
 
 
 def feet(atlas, index):

@@ -310,7 +310,8 @@ blue) and on a wall its light stays a round pool.
 What a wall cannot know by itself is baked on the CPU: `render/tex/wall_frames.png` (`tools/world/wall_frames.py`, 0.5 m
 cells round 20 chunks with houses): the underside of the lowest cover and of the roof, the distance to the next house
 wall, the house's number; in the lower half the roofs' eave height, rise, direction and the distance to whatever rises
-over them. `data/wall_frames.json` holds the hash of each chunk it was made from and how far each cell along a village
+over them. In the City of Magic, where the roofs touch, a cell goes to the house whose slope passes there, with its lips
+and dormers: eave and rise pick the clay (`mv_kiln`), and a roof is of one clay. `data/wall_frames.json` holds the hash of each chunk it was made from and how far each cell along a village
 house is from its wall (`systems/world/yard_ground.gd` treads the grass down there). Run the tool after every world bake.
 `render/tex/wall.png` (`tools/look/gen-wall.py`) is the brush: tone, hue, rain runs, breaks, one tile of 512 px. Both are
 read by texel, so the cost is two to four lookups a pixel.
