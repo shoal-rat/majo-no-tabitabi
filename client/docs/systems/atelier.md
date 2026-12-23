@@ -171,8 +171,8 @@ a fixed grid for judging slip. It drives the controller through the approach, as
 ## Rendering and geometry limits
 
 - The two sleeves go from 864 to 3,456 triangles. Keep UVs, material and skin and reject an unexpected layout
-  or a mesh containing shape keys. Additional close detail contributes 3,390 triangles to the apprentice,
-  3,522 to the travelling outfit and 1,174 to Fran. Each batch has one or two surfaces and casts no shadow.
+  or a mesh containing shape keys. Additional close detail contributes 3,502 triangles to the apprentice,
+  3,706 to the travelling outfit and 1,174 to Fran. Each batch has one or two surfaces and casts no shadow.
   It disappears beyond 8 m on medium and 14 m on high and ultra. Low keeps the original sleeves and omits the batch.
 - Reuse the existing head transform for focus on high and ultra. A centred head must be between 0.35 and
   3.3 m away and the field of view below 45 degrees. Blur starts 0.62 m behind it with a 3.4 m transition.
