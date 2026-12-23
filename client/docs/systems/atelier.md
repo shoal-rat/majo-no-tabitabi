@@ -96,23 +96,27 @@ between them. Neighbouring locks differ in value, the strands inside one hardly 
 combed nylon from a dialogue's distance.
 
 - `tools/look/gen-hair.mjs` writes everything, always the same for the same input: `render/tex/hair_strands.png` (eight
-  tiles: broad, slim and long locks, a wisp, one strand; r a strand's tone, 1 = a single light hair, g the grooves and the
-  shaded flanks, b how it takes the gloss, a the lock's outline with its points) and `data/hair/<style>.bin` (points,
-  normals, UVs, colours, bone names, weights). A style is a page of code: from the whorl or the parting a lock's spine
-  runs over the fitted skull at a height given in millimetres, leaves it and falls. What would run into the head, the
-  hat, the collar or the shoulder is pushed out of it, and `tuck()` draws back under a hat what would come through it (a
-  ray per point). `tuft()` lays several locks along one flow that part toward their points: the fringes. `mirror()`
-  changes the side of the parting.
+  tiles: broad, slim and long locks, a wisp, one strand; r a strand's tone, 1 = a single light hair, g the grooves and
+  the shaded flanks, b how it takes the gloss, a the lock's outline, whole down to where its points part) and
+  `data/hair/<style>.bin` (points, normals, UVs, colours, bone names, weights). A style is a page of code: from the
+  whorl or the parting a lock's spine runs over the fitted skull at a height given in millimetres, leaves it and falls.
+  What would run into the head, the hat, the collar or the shoulder is pushed out of it, and `tuck()` draws back under a
+  hat what would come through it (a ray per point). `tuft()` lays several locks along one flow that part toward their
+  points: the fringes. `mirror()` changes the side of the parting.
 - The generator reads the fitted figures from `.tmp/hair_forms`. **When a head, a hat or a collar changes its shape**
   (`actors/rest_fit.gd` and what it calls) run `tools/godot.sh --headless --path . -s res://tools/look/hair_forms.gd -- --nosave`
   and then `node tools/look/gen-hair.mjs`, or the hair keeps the old distance.
-- Rules that hold for every style: a dark layer closes what lies on top of it, or skin shows between the locks; a lock
-  that starts under others stays under them until they end, or it cuts through them in a ragged edge; the outline
+- Rules that hold for every style: a dark layer closes what lies on top of it, or skin shows between the locks; no edge
+  of a lock dips under the cap (`capped`), or a dark tear shows on the crown; short strands cross the whorl of a bare head
+  (`whorl()`), where all locks begin; a lock that starts under others stays under them until they end, or it cuts
+  through them in a ragged edge; the outline
   belongs to the top locks, whose tips differ in length by centimetres. Her back is nine broad tresses that each narrow
   to one point, over two shorter dark layers. A tress hangs on one chain; the dark layers follow the two chains they lie
   between, so no slit opens when two tresses swing apart.
-- `render/face_shape.gdshaderinc` moves a grown face in the shader, where the generator cannot see it: the forehead comes
-  up a few millimetres. What lies on it therefore keeps off by eight to ten (the cap, the locks at a parting).
+- `render/face_shape.gdshaderinc` moves a grown face in the shader, where the generator cannot see it: the forehead stands
+  off the skull by some two millimetres on a woman and by eight on an older man, most of all just below the hairline. What
+  lies on it therefore keeps off by eight to ten (the cap, the locks at a parting), and roots that must be seen start on
+  the raised skin (`skin()` in the combed-back cut). A face that grows by another measure needs another look here.
 - Styles follow the portraits. `Groom.WORN` says what a model wears: `her` (apprentice, gown), `her_hat` (travelling, low
   under the crown), `fran`, `saya` (with the plait and its band; the flower girl wears it too), `bob` (the mother, the
   innkeeper), `bob_hat` (the examiner), `short` (the father: parted on his right, swept up and over to the left).
