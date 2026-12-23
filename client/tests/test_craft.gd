@@ -168,7 +168,11 @@ func _raft_gust() -> void:
 		wx.force(null)
 
 
+var _blows: Array = []
+
+
 func _thread() -> void:
+	g.on("physics:impact", func(e): _blows.append(e))
 	var at := shore + Vector3(0, 0, 0)
 	P.teleport(at + Vector3(0, 0.1, 0))
 	await _ticks(20)
@@ -208,6 +212,7 @@ func _thread() -> void:
 	t.ok(float(P.move_mul) == 1.0, "full stride once the part is let go")
 	await _ticks(90)
 	t.ok(lg.global_position.y < W.height_at(lg.global_position.x, lg.global_position.z) + 1.5, "the log falls back to the ground")
+	t.ok(_blows.any(func(e): return e.body == lg and e.speed > 3.0 and e.pos.distance_to(lg.global_position) < 6.0), "its blow on the ground is announced, so that it sounds")
 	if P.actor and P.actor.has("hit"):
 		C.grab(lg)
 		P.play_action("hit")

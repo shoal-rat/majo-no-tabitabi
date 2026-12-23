@@ -1185,7 +1185,7 @@ func _hook_events() -> void:
 		sfx("clash_big" if big else "clash", {"pos": _pget(p, "pos")}))
 	G.on("physics:impact", func(p):
 		var body = _pget(p, "body")
-		var n = IMPACT.get(str(_pget(body, "material", "")))
+		var n = IMPACT.get(str(_pget(p, "material", _pget(body, "material", ""))))
 		if n == null or _pget(p, "pos") == null:
 			return
 		var sp := float(_pget(p, "rel_speed", _pget(p, "relSpeed", _pget(p, "speed", 4.0))))
