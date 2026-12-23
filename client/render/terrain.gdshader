@@ -17,6 +17,7 @@ render_mode diffuse_lambert, specular_disabled;
 #include "res://render/look.gdshaderinc"
 #include "res://render/lands.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
+#include "res://render/shore.gdshaderinc"
 #include "res://render/marks.gdshaderinc"
 #include "res://render/rock.gdshaderinc"
 #include "res://render/strata.gdshaderinc"
@@ -57,6 +58,15 @@ uniform vec4 map_tint_style[4];   // r21: the landform's rock: x drip / algae st
 uniform int map_tint_n = 0;
 uniform vec4 map_wet[6];          // r21: the rock a fall runs down, dark and wet: its lip x, z, half width (m), lip height
 uniform int map_wet_n = 0;
+
+uniform vec4 shore = vec4(0.0);          // the sea at its edge (systems/water): its clock (s), level (m), on
+uniform vec4 shore_calm = vec4(0.0);     // the flooded basin (x, z, rx, rz): no surf in it
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2DArray foam_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // systems/water/sea_tiles.png
+uniform sampler2D sky_tex : filter_linear, repeat_disable;     // the sky the water mirrors (systems/water/sky_probe.gd)
+uniform sampler2D flow_tex : filter_linear, repeat_disable;    // b: fresh water, rivers and pools land closes in (systems/water flow_image)
+uniform mat4 sky_vp = mat4(0.0);
+#endif
 
 varying vec3 v_wp;
 varying vec3 v_wn;
@@ -434,6 +444,7 @@ void fragment() {
 	}
 	// ---- farm plots round the hometown (web paddyFarm + plot grid): flooded rice beds with the sky in them, tilled
 	// furrows, ripe rice stubble (golden tops from afar), vegetable rows, grass dikes between the plots
+	vec3 paddy_sky = vec3(0.0);      // what the flooded beds mirror
 	if (farm_k > 0.0) {
 		vec2 q = mat2(vec2(0.94, -0.34), vec2(0.34, 0.94)) * xz;
 		vec2 cs = vec2(26.0, 17.0);
@@ -454,13 +465,24 @@ void fragment() {
 		float contact = (1.0 - smoothstep(0.035, 0.16, length(ro))) * (1.0 - dmix) * (1.0 - row_blur);
 		vec3 fc;
 		if (r < 0.32) {
-			float refl = smoothstep(0.2, 0.96, 1.0 - abs(normalize(cam - v_wp).y)) * (0.68 + 0.24 * n3);
-			vec3 water = mix(vec3(0.0844, 0.1441, 0.0887), vec3(0.2831, 0.4621, 0.4287), refl);
-			float ripple = 0.5 + 0.5 * sin(q.y * 6.0 + q.x * 1.3 + sin(q.x * 0.62 + TIME * 0.46) + TIME * 0.78);
-			water += vec3(0.024, 0.041, 0.041) * smoothstep(0.82, 0.97, ripple) * (1.0 - row_blur);
 			float flooded = 1.0 - smoothstep(0.008, 0.045, slope);
-			vec3 damp = mix(vec3(0.1683, 0.1714, 0.0595), vec3(0.2582, 0.2623, 0.0823), g2 * 0.62 + rows * 0.3);
-			fc = mix(mix(damp, water, flooded), vec3(0.1559, 0.3419, 0.0802), (0.1 + 0.56 * dmix) * rows);
+			vec3 water = vec3(0.0), damp = mix(vec3(0.1683, 0.1714, 0.0595), vec3(0.2582, 0.2623, 0.0823), g2 * 0.62 + rows * 0.3);
+			vec3 eye = normalize(v_wp - cam), ray = mv_paddy_ray(look_noise, xz, eye, px), sky = mix(mv_hor, mv_zen, pow(ray.y, 0.6));
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+			vec4 at = sky_vp * vec4(ray, 0.0);
+			if (at.w > 1e-4) {
+				vec2 su = at.xy / at.w * vec2(0.5, -0.5) + 0.5, se = min(su, 1.0 - su);
+				sky = mix(sky, textureLod(sky_tex, clamp(su, 0.002, 0.998), 0.0).rgb, smoothstep(0.0, 0.05, min(se.x, se.y)));
+			}
+#endif
+			// close by the plants themselves stand in the water, farther off their rows close to a tint
+			vec4 bed = mv_paddy(look_noise, v_wp, eye, v_wn, mix(rows, 0.5, 0.7) * mix(0.08, 0.62, dmix), px, sky, water);
+			// the other plots thin out into the meadow; water ends at a bund
+			dike = max(dike, max(bed.w * step(0.5, flooded), max(1.0 - smoothstep(0.05, 0.12, abs(farm_k - 0.40)), 1.0 - smoothstep(0.05, 0.14, abs(flooded - 0.5))) * smoothstep(0.3, 0.5, flooded)));
+			flooded = smoothstep(0.45, 0.55, flooded);
+			farm_k = mix(farm_k, smoothstep(0.26, 0.34, farm_k), flooded);
+			paddy_sky = bed.rgb * flooded * farm_k * (1.0 - dike);
+			fc = mix(mix(damp, vec3(0.1559, 0.3419, 0.0802), (0.1 + 0.56 * dmix) * rows), water, flooded);
 			fc *= 1.0 - contact * 0.13;
 			fc = mix(fc, vec3(0.1946, 0.1301, 0.0595), 0.28 * (1.0 - smoothstep(0.72, 1.5, bank_d)));
 		} else if (r < 0.55) {
@@ -622,6 +644,7 @@ void fragment() {
 	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)
 	float wet = (1.0 - smoothstep(0.0, 0.5, h)) + f.a * 0.5 * (1.0 - plaza);
+	det_k *= smoothstep(-0.65, -0.12, h);      // the bed is plain: through clear water no edge of the beach's detail shows
 	c = mix(c, c * vec3(0.66, 0.69, 0.72), clamp(wet, 0.0, 1.0) * 0.85);
 	// shingle: cobbles and pebbles in bars along the water, thicker on a river's bank
 	float cobbles = bank * (1.0 - smoothstep(0.03, 0.09, px)) * smoothstep(-0.6, 0.0, h);
@@ -982,6 +1005,28 @@ void fragment() {
 	puddle *= 1.0 - snow_cov;
 	c *= mix(vec3(1.0), vec3(0.79, 0.818, 0.86), soak * (1.0 - 0.5 * rock) * (1.0 - snow_cov));
 	c = mix(c, c * vec3(0.34, 0.31, 0.36), puddle);
+	// the sea's edge: wet sand, the sheet each wave runs up it, foam round the rocks' feet (render/shore.gdshaderinc)
+	vec3 sheen = vec3(0.0);
+	float dh = fwidth(v_wp.y);
+	if (shore.z > 0.0 && has_field && abs(v_wp.y - shore.y - 0.4) < 0.8) {
+		float open_k = smoothstep(16.0, 42.0, f.b) * (1.0 - mv_calm(xz));
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		open_k *= 1.0 - textureLod(flow_tex, (xz - field_rect.xy) / field_rect.zw, 0.0).b;
+#endif
+		if (shore_calm.z > 0.0) open_k *= smoothstep(1.0, 1.3, length((xz - shore_calm.xy) / shore_calm.zw));
+		float own = sqrt(max(1.0 - v_wn.y * v_wn.y, 0.0)) / max(v_wn.y, 0.05);
+		vec3 to = normalize(v_wp - cam), beach = mv_beach(field, (xz - field_rect.xy) / field_rect.zw, 3.0 / field_rect.z);
+		beach.z = mix(beach.z, own, smoothstep(0.5, 1.4, own));   // rock feet and towers stand steeper than the field knows
+		vec4 froth;
+		sheen = mv_shore_ground(look_noise, xz, v_wp.y - shore.y, dh, beach, shore.x, open_k, dist, to, v_wn, c, froth);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		vec2 lace = mv_lace(foam_tex, froth.zw, froth.x, dFdx(xz), dFdy(xz), dist * 0.0011 / sqrt(max(-to.y, 0.04)));
+#else
+		vec2 lace = vec2(smoothstep(0.35, 0.9, froth.x) * 0.8, 0.6);      // no texture unit left there for the foam's own tile
+#endif
+		c = mix(c, mv_foam_tone(lace.y), lace.x * froth.y * 0.96);
+		sheen *= 1.0 - lace.x * froth.y;
+	}
 	ALBEDO = c;
 	if (dot(ridge_n, ridge_n) > 1e-6) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_wn + ridge_n), 0.0)).xyz);
 	// (shadows are looked up 3 m in front of a cliff, or the grid's flutes stripe it with their own)
@@ -992,6 +1037,7 @@ void fragment() {
 	EMISSION = mix(mv_fog_col, mv_hemi_sky * 0.35, 0.4) * puddle * (0.06 + 0.3 * pow(clamp(1.0 + vd.y, 0.0, 1.0), 3.0))
 		+ mv_sun_col * glint * 0.35;
 	ROUGHNESS = 1.0;
+	EMISSION += sheen + paddy_sky;
 	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, length(VERTEX));   // web post.js GTAO share (look.gdshaderinc)
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY

@@ -130,7 +130,7 @@ func spray(dt: float, tip: Vector3, surface: float, dx: float, dz: float, vx: fl
 	_dx = dx
 	_dz = dz
 	# rooster tail: two sheets of fine beads fanned up and out behind the bristles (a V), falling straight back
-	for j in _count(0, 1100.0 * r, dt):
+	for j in _count(0, 950.0 * r, dt):
 		var side := 1.0 if randf() < 0.5 + 0.3 * turn else -1.0
 		var outer := maxf(0.0, side * turn)
 		var p := _at(side * randf_range(0.05, 0.45), randf_range(-0.2, 1.0))
@@ -138,22 +138,22 @@ func spray(dt: float, tip: Vector3, surface: float, dx: float, dz: float, vx: fl
 		var out := side * randf_range(2.0, 7.5) * (1.0 + 0.5 * outer)
 		_emit(p.x, surface + randf_range(0.0, 0.12), p.z, vx * along + rx * out,
 			randf_range(1.8, 5.5) * (0.6 + 0.4 * minf(1.0, k)) * (1.0 + 0.35 * outer), vz * along + rz * out,
-			surface, randf_range(0.035, 0.085), 0.1, randf_range(0.8, 1.0), randf_range(0.45, 0.95), 15.0, 0.5, 0.09, 0.25)
-	# small dense clumps right behind the brush, where the sheets leave the water
-	for j in _count(1, 220.0 * r, dt):
+			surface, 0.006 + 0.016 * pow(randf(), 2.2), 0.1, randf_range(0.75, 1.0), randf_range(0.45, 0.95), 15.0, 0.5, 0.05, 0.25)
+	# scraps of the sheets right behind the brush, where they leave the water
+	for j in _count(1, 280.0 * r, dt):
 		var side := 1.0 if randf() < 0.5 + 0.3 * turn else -1.0
 		var p := _at(side * randf_range(0.0, 0.35), randf_range(0.0, 0.8))
 		var along := randf_range(0.6, 0.85)
-		var out := side * randf_range(0.8, 3.5)
-		_emit(p.x, surface + randf_range(0.0, 0.1), p.z, vx * along + rx * out, randf_range(1.0, 3.5), vz * along + rz * out,
-			surface, randf_range(0.08, 0.16), 0.5, randf_range(0.5, 0.75), randf_range(0.3, 0.6), 13.0, 0.8, 0.06, 0.0)
+		var out := side * randf_range(1.0, 4.2)
+		_emit(p.x, surface + randf_range(0.0, 0.1), p.z, vx * along + rx * out, randf_range(1.2, 4.0), vz * along + rz * out,
+			surface, randf_range(0.10, 0.28) * (0.5 + 0.5 * minf(1.0, k)), 0.7, randf_range(0.75, 1.0), randf_range(0.32, 0.60), 13.0, 0.8, 0.07, 0.13)
 	# spindrift: the finest beads wound up into the two vortices
 	for j in _count(2, 260.0 * r, dt):
 		var lat := randf_range(-2.2, 2.2)
 		var p := _at(lat, randf_range(-1.0, 2.5))
 		var along := randf_range(0.35, 0.65)
 		_emit(p.x, surface + randf_range(0.05, 0.4), p.z, vx * along + rx * lat * 0.8, randf_range(0.4, 2.4), vz * along + rz * lat * 0.8,
-			surface, randf_range(0.025, 0.05), 0.1, randf_range(0.6, 0.9), randf_range(0.7, 1.5), 6.0, randf_range(10.0, 16.0), 0.06, 1.0)
+			surface, randf_range(0.004, 0.010), 0.1, randf_range(0.6, 0.9), randf_range(0.7, 1.5), 6.0, randf_range(10.0, 16.0), 0.06, 1.0)
 	# a thin low veil of mist over the track
 	for j in _count(3, 28.0 * r, dt):
 		var lat := randf_range(-1.4, 1.4)
@@ -217,12 +217,12 @@ func step(dt: float, time: float, trail, cam: Vector3) -> void:
 			_f[o + AGE] = life
 			_alive -= 1
 			continue
-		# instance: origin = position; the basis' diagonal carries size, alpha and seed (render/water_plume.gdshader);
-		# custom = velocity, stretch (s)
+		# instance: origin = position; the basis carries size, alpha and seed on its diagonal, the age and the water's
+		# height beside them (render/water_plume.gdshader); custom = velocity, stretch (s)
 		var b := n * STRIDE
 		_buf[b] = _f[o + SIZE] * (1.0 + _f[o + GROW] * age / life)
-		_buf[b + 1] = 0.0
-		_buf[b + 2] = 0.0
+		_buf[b + 1] = age / life
+		_buf[b + 2] = _f[o + FLOOR] + 0.05
 		_buf[b + 3] = p.x
 		_buf[b + 4] = 0.0
 		_buf[b + 5] = _f[o + ALPHA] * minf(1.0, age * 12.0) * (1.0 - smoothstep(life * 0.55, life, age))

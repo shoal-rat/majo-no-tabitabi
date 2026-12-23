@@ -246,7 +246,6 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
   near-neutral pixels (luminance 0.62-0.85 up, chroma under 0.05-0.16: sunlit clouds, foam, snow, white cloth) take a
   faintly cool gain (`render/post.gdshader` `WHITE_GAIN` 0.995, 1, 1.02) in place of the warm one and skip most of
   the saturation: round 18's day clouds read cream.
-- **Water**: by day in a sunny place the turquoise shallows reach further out (the shallow → mid → deep ramp × 1.7).
 - Measured (tools/audit/sweep, main → round 19, sRGB means; OKLCh lightness L, chroma C): eye-level near grass
   (meadow_eye) (106, 171, 42), hue 90°, C 0.171 → (107, 171, 66), 95°, C 0.154 (the reference stills' near meadow
   (124, 185, 77), C 0.155); the lower third of the frame L 0.672 → 0.675 there, 0.680 → 0.666 on the hill vista,
@@ -284,8 +283,7 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
 | `render/flora.gdshader` | trees / bushes: height² bend, leaf flutter, translucency |
 | `render/flower_head.gdshader`, `flower_stem.gdshader`, `flower_petal.gdshader`, `flower.gdshaderinc` | the flower sea's heads (clumps of life-size painted flowers and bunch cards), stems and loose petals (below) |
 | `render/sky.gdshader` | dome gradient, halo, the night Moon's halo, the traced cumulus slab (half-res), haze, glare; sun disc, eclipse Moon + ring, the night Moon's disc, stars (full-res) |
-| `render/water.gdshader` | painted wave layers, depth colours, optical alpha, shore lip / swash / fringe / whitecap / wake foam, the mirror (falling back to the analytic sky), fresnel, glints, caustics, far-sea bands, night motes, refraction (§Water) |
-| `render/tex/water_wave.png` | the web's painted wave tile (maps.js waveTexture: RG normal, B crest, A caustic web), exact bytes (`node tools/look/gen-water.mjs <web repo>`); imported lossless with mipmaps, no alpha-border fix |
+| `render/water.gdshader` | every open water ([water.md](water.md)) |
 | `render/post.gdshader` | web AgX + grade (above) |
 | `render/tex/noise4.png`, `cloud3d.png` | the web's noise and 48³ billow volume, exact bytes (`node tools/look/gen-noise.mjs <web repo>`) |
 | `render/tex/surfaces_rich.png` | the client's surface library (round 17, `node tools/look/gen-surfaces-rich.mjs <web repo>`): the web's layers below with paint, plaster, stone and metal repainted with their material's grain; `Look.surfaces()` takes it when present |
@@ -298,7 +296,7 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
 | `systems/look/flower_sea.gd` | the flower sea's head clump and stem meshes and materials, the petal card, `FlowerSea.petals(particles)` |
 | `systems/look/seasons.gd` | the story season on the land round Fran's glade: the zone, the season map, the fade (§Seasons) |
 | `systems/water/water.gd` | sea plane following the camera, lakes / pools, calm zones, `level_at`, wake and spray hooks |
-| `systems/water/mirror.gd` | the planar mirror of the sea-level plane (§Water) |
+| `systems/water/mirror.gd` | the planar mirror of the sea-level plane ([water.md](water.md)) |
 | `data/quality.json` | tiers low / med / high / ultra |
 | `scenes/look_test.*`, `tests/test_look.gd`, `tests/test_water.gd` | test scene, headless tests |
 
@@ -358,7 +356,7 @@ water.mirror_stats()                         # {on, scale, size, draws, objects,
 # render layers: 16 the mirror's own light, 17 the sun, 18 left out of the mirror (grass rings), 19 water, 20 fx
 ```
 
-Materials expose `land` (vec3) on water and grass: the place's sun / dusk / night weights (the web's Veil zones). In
+Materials expose `land` (vec3) on grass: the place's sun / dusk / night weights (the web's Veil zones). In
 2.1.0 the Veil sits far off the map, so the default (1, 0, 0) is right everywhere.
 
 ## Foliage between the camera and the player
@@ -876,46 +874,7 @@ with the cel shader, and every NPC's), never the face, hair, eye or line branche
 
 ## Water
 
-The web island has one water plane at sea level (the sea, 镜湖, the rivers, the flooded trial lake); pools at other
-levels are separate bodies. `render/water.gdshader` follows web `water/glsl.js`:
-
-- **Waves**: three layers of the web's painted wave tile (41 m, 14 m rotated, 97 m rotated), traded by two slow
-  430 m macro masks into choppy and glassy patches, ×0.45 past 70–360 m, ×0.25 in sheltered water (the lake within
-  its radius, the moat ring, the trial basin while flooded: `calm_lake / calm_moat / calm_trial` from
-  `assets/world/water.json`, the basin follows `world.flooded`), ×0.3 in the shallows, falling off as 1/(1 + d/70);
-  the open-sea swell (gradient only: the client's plane is flat) and rain rings on top. Not ported: the rivers' flow
-  layer and current streaks (web `wFlow`), the broom's pressure waves.
-- **Colour and foam**: body by depth (the basin has its own greens), optical-path alpha, refraction of the bed tinted
-  by the shallows; lip, swash lines, fringe, whitecaps on deep open water, the wake trail.
-- **Reflection**: Schlick fresnel from 0.14 (0.25 calm); the mirror where it has a picture, else the analytic sky
-  (the dome's keys + fog at the horizon). Where the mirror shows land or trees (much darker than the sky there) the
-  fresnel is lifted to 0.38 as on the web, and glints, the Moon path and the eclipse ring stay off it. Glints: a broad
-  path (pow 22), crest glints (pow 165 × the tile's crest mask) and the crisp core (pow 980). Caustics (the tile's
-  Worley web, two scrolling layers) on beds shallower than 4.5 m within 120 m, day and dusk, refraction tiers only.
-  The far sea: long soft bands across the view past 70 m. Night: glowing motes at two depths, glowing ripple lines.
-- **The mirror** (`systems/water/mirror.gd`, web `water/reflect.js`): a SubViewport inside the 3D view (so it is drawn
-  first each frame), sharing the world, with a camera reflected across the plane (position, forward and up mirrored;
-  the picture is flipped left to right and sampled through its view-projection, `mirror_vp`). The water projects
-  each surface point into it and bends the lookup by the wave slopes, more with distance (×0.35 at her feet, full past
-  28 m). Since round 11 it draws no sky: its alpha is the cover, and the sky comes along the reflected ray (dome,
-  sky probe, the screen's own sky; docs/systems/water.md). Its environment is the sky's
-  without glow, SSAO, SSIL, SDFGI and volumetric fog.
-- **Clip**: Godot 4.7 has no oblique near plane. The near plane goes to where the steepest ray of the crop meets the
-  water (nothing nearer can show in a water pixel), and a height fog in the mirror's environment, 400/m from 3 cm
-  under the plane, turns anything under the water (the bed, the feet of islands) into a marker colour (magenta × 8).
-  The water shader takes the marker out and shows the analytic sky there (cloudless: a flat pale patch where an
-  island's foot hides the reflection behind it). The mirror has no distance haze of its own (a thin veil of the marker
-  cannot be taken out cleanly); the water surface gets the view's haze. Without the clip the trial lake's islands
-  stood on beige slabs of drowned ground.
-- **When it runs, crop**: docs/systems/water.md §When the mirror runs (since round 11 a 16 × 8 ray scan with an
-  occlusion test; no visible water, or the camera under the water: the mirror is not drawn).
-- **Left out**: the water itself (layer 19), the grass rings and wild flower wedges (layer 18, set by `systems/look`), fx (layer 20). Without
-  shadows (med), the sun (layer 17) is swapped for a shadowless copy on layer 16, which the 3D view never draws.
-
-Round 8 cost (the round 11 numbers are in docs/systems/water.md §Cost), on high (1280×720, the six matched captures): the mirror is 768 × 226–265 px (0.6 of the view, cropped to the
-water rows); 486–618 draw calls in it (the 3D view: 579–808), 353–400 shadow draws (the view: 399–441; 0 at night and
-on med), 0.6–0.8 M primitives (the view: 1.8–2.1 M). Open sea: 21 draws. Frame times could not be measured cleanly
-(the off-screen window is throttled), so these counts stand in.
+See [water.md](water.md): every open water, its mirror, the sky it reflects, and what they cost.
 
 ## Quality tiers (data/quality.json)
 

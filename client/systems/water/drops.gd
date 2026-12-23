@@ -1,9 +1,9 @@
 extends RefCounted
 ## The drops a skimming broom tears off the water (web src/world/water/flight-wake.js, FlightWake drops): beads thrown
 ## under gravity with air drag (exp(-1.05 t) across), carried for their first 0.55 s by the brush's air trail when they
-## leave its shoulders (entrained), drawn as low-poly white spheres stretched along their speed (x 1.2 + 0.32 |v|, up to
-## 3.6) in one instanced draw. A drop that lands on water rings it (one ring per 0.085 s at most); on dry ground, or
-## after 2.35 s, it is gone.
+## leave its shoulders (entrained), drawn as low-poly beads (render/water_drop.gdshader) stretched along their speed
+## (x 1.2 + 0.32 |v|, up to 3.6) in one instanced draw. A drop that lands on water rings it (one ring per 0.085 s at
+## most); on dry ground, or after 2.35 s, it is gone.
 ##
 ## API: setup(root, tier, layer) · add(pos, vel, radius, entrained) · step(dt, time, trail, water) · live · total ·
 ## landings · rings
@@ -42,10 +42,8 @@ func setup(root: Node, tier: int, layer: int) -> void:
 	sm.height = 2.0
 	sm.radial_segments = 5
 	sm.rings = 3
-	var m := StandardMaterial3D.new()   # web: MeshBasicMaterial 0xe3f4ff at 0.82, no depth write, fog
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color8(0xe3, 0xf4, 0xff, 209)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/water_drop.gdshader")
 	sm.material = m
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D

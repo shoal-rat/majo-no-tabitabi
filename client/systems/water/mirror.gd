@@ -44,6 +44,7 @@ const CLIP_FOG_DENSITY := 400.0  # per m: fully fogged 2 cm further down
 const MARK := 8.0                # the clip fog's colour: magenta x MARK (render/water.gdshader MIRROR_MARK)
 const FAR := 1800.0
 const SHADOW_FAR := 120.0        # m: the mirror light's shadow reach (two cascades)
+const BLEED := 1.06              # the picture reaches this far past the screen's edge (NDC), for the rays the waves bend out of it
 const COLS := 16                 # water scan: rays across the screen
 const ROWS := 8                  # and from the horizon down to the bottom
 const SOLID_MASK := 1            # physics layer of the world's solid colliders (systems/camera SOLID_MASK)
@@ -143,7 +144,7 @@ func _target(label: String, camera: Camera3D) -> SubViewport:
 	target.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	target.audio_listener_enable_3d = false
 	target.gui_disable_input = true
-	target.msaa_3d = Viewport.MSAA_DISABLED
+	target.msaa_3d = Viewport.MSAA_2X if RenderingServer.get_current_rendering_method() != "gl_compatibility" else Viewport.MSAA_DISABLED
 	target.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	target.use_taa = false
 	target.positional_shadow_atlas_size = 0
@@ -441,7 +442,7 @@ func _pre_draw() -> void:
 	var m := 2.0 / (COLS - 1.0)
 	var yt := minf(y_top, 1.0)
 	var top := minf(yt, _cols.z + (yt + 1.0) / (ROWS - 1.0)) + 0.08
-	var r := Vector4(maxf(-1.0, _cols.x - m), -1.0, minf(1.0, _cols.y + m), minf(1.0, top))
+	var r := Vector4(maxf(-BLEED, _cols.x - m), -BLEED, minf(BLEED, _cols.y + m), minf(1.0, top))
 	crop = r
 	# size: that part of the 3D view at `scale` (as wide as MAX_WIDTH at most)
 	var k := minf(scale, MAX_WIDTH / maxf(1.0, full.x))

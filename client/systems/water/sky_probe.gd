@@ -3,10 +3,10 @@ extends Node
 ## 256 x 64 hemisphere probe with the clouds): a small SubViewport that draws only the sky (no objects) from the main
 ## camera's position, looking along its heading tilted up PITCH degrees through a FOV degree lens (aspect 2). That covers
 ## every reflected ray the view can show, from under the horizon to the zenith. render/water.gdshader samples it through
-## view_proj (sky_tex / sky_vp), lays the view's own sky over it where the ray's direction is on screen, and keeps the
-## analytic dome outside it. Refreshed every REFRESH s, after 6 m or a TURN degree turn: one sky pass at SIZE.
+## view_proj (sky_tex / sky_vp) and keeps the analytic dome outside it; the terrain's rice beds read the same picture.
+## Refreshed every REFRESH s, after 6 m or a TURN degree turn: one sky pass at SIZE.
 
-const SIZE := Vector2i(192, 96)
+const SIZE := Vector2i(384, 192)
 const PITCH := 40.0
 const FOV := 100.0
 const REFRESH := 0.3
@@ -20,6 +20,10 @@ var on := false                 # the texture holds a sky
 var active := true              # false: no more refreshes (the water keeps the last sky)
 var mats: Array = []            # the water materials (shared with systems/water)
 var _sky
+var _clouds                     # its own picture of the clouds (_own_clouds), or null
+var _mat: ShaderMaterial        # and the sky's material that shows it
+var _mat_params: Array[StringName] = []
+var _cloud_params: Array[StringName] = []
 var _age := 99.0
 var _pos := Vector3(1e9, 0.0, 0.0)
 var _fwd := Vector3.ZERO
@@ -59,7 +63,33 @@ func setup(sky, host: Viewport) -> void:
 		env.volumetric_fog_enabled = false
 		env.fog_enabled = false
 		cam.environment = env
+		_own_clouds()
 	RenderingServer.frame_pre_draw.connect(_pre_draw)
+
+
+## Where systems/sky draws the clouds once, as a picture for the main camera (systems/weather/cloud_view.gd), this lens
+## needs a picture of its own, and the sky's material with that picture in it.
+func _own_clouds() -> void:
+	var main = _sky.get("clouds")
+	if not (main is Node) or not main.has_method("follow"):
+		return
+	_clouds = main.get_script().new()
+	_clouds.over_time = false
+	_clouds.share = 1.0
+	vp.add_child(_clouds)
+	_mat = _sky.sky_mat.duplicate()
+	for u: Dictionary in _mat.shader.get_shader_uniform_list():
+		if not str(u.name).begins_with("cloud_view"):
+			_mat_params.append(StringName(u.name))
+	for u: Dictionary in main.RAYS.get_shader_uniform_list():
+		_cloud_params.append(StringName(u.name))
+	_mat.set_shader_parameter("cloud_view", _clouds.pictures()[0])
+	_mat.set_shader_parameter("cloud_view_b", _clouds.pictures()[1])
+	env.sky = Sky.new()
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_32      # it lights nothing
+	env.sky.sky_material = _mat
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 
 
 func texture() -> Texture2D:
@@ -96,6 +126,12 @@ func _pre_draw() -> void:
 	var se: Environment = _sky.env if _sky and _sky.get("env") else null
 	if env and se:
 		env.background_energy_multiplier = se.background_energy_multiplier
+	if _clouds:
+		for p in _mat_params:
+			_mat.set_shader_parameter(p, _sky.sky_mat.get_shader_parameter(p))
+		for p in _cloud_params:
+			_clouds.put(p, _sky.clouds.get_param(p))
+		_clouds.follow(cam, Vector2(SIZE), Vector2(_sky._flow.x, _sky._flow.y))
 	view_proj = cam.get_camera_projection() * Projection(t.affine_inverse())
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not on:
