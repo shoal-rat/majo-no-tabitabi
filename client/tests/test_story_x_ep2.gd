@@ -953,8 +953,11 @@ static func _camp_fire(R, id: String) -> void:
 				if p is Object and str(p.get("type")) == "log_short":
 					out.append(p)
 		return out
+	# a branch that breaks lies where it was again within two seconds: always wait for all three
+	var three := func(): return S.dialogue.active or branches.call().size() >= 3
 	await _lines_until(R, func(): return not S.dialogue.active and branches.call().size() >= 3)
-	for k in 3:
+	for k in 4:
+		await R.until(three, 4.0)
 		for p in branches.call():
 			if _flat(p.global_position, ring) > 1.45:
 				await _thread_to(R, p, ring)
@@ -962,6 +965,7 @@ static func _camp_fire(R, id: String) -> void:
 		if S.dialogue.active:
 			break
 	await _hands_free(R)
+	await R.until(three, 4.0)
 	var out_ring := func() -> Array:
 		var o: Array = []
 		for p in branches.call():
