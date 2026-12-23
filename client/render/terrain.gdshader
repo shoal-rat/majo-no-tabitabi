@@ -57,6 +57,9 @@ uniform int map_wet_n = 0;
 
 uniform vec4 shore = vec4(0.0);          // the sea at its edge (systems/water): its clock (s), level (m), on
 uniform vec4 shore_calm = vec4(0.0);     // the flooded basin (x, z, rx, rz): no surf in it
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2DArray foam_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // systems/water/sea_tiles.png
+#endif
 
 varying vec3 v_wp;
 varying vec3 v_wn;
@@ -887,7 +890,15 @@ void fragment() {
 		float own = sqrt(max(1.0 - v_wn.y * v_wn.y, 0.0)) / max(v_wn.y, 0.05);
 		vec3 beach = mv_beach(field, (xz - field_rect.xy) / field_rect.zw, 3.0 / field_rect.z);
 		beach.z = mix(beach.z, own, smoothstep(0.5, 1.4, own));   // rock feet and towers stand steeper than the field knows
-		sheen = mv_shore_ground(look_noise, xz, v_wp.y - shore.y, beach, shore.x, open_k, dist, vd, v_wn, c);
+		vec4 froth;
+		sheen = mv_shore_ground(look_noise, xz, v_wp.y - shore.y, beach, shore.x, open_k, dist, vd, v_wn, c, froth);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		vec2 lace = mv_lace(foam_tex, froth.zw, froth.x, dFdx(xz), dFdy(xz), dist * 0.0011 / sqrt(max(-vd.y, 0.04)));
+#else
+		vec2 lace = vec2(smoothstep(0.35, 0.9, froth.x) * 0.8, 0.6);      // no texture unit left there for the foam's own tile
+#endif
+		c = mix(c, mv_foam_tone(lace.y), lace.x * froth.y * 0.96);
+		sheen *= 1.0 - lace.x * froth.y;
 	}
 	ALBEDO = c;
 	if (dot(ridge_n, ridge_n) > 1e-6) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_wn + ridge_n), 0.0)).xyz);

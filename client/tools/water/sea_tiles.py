@@ -50,7 +50,7 @@ def at(f, u, v):
 
 
 # ---- layer 0: the wind sea
-h = 0.86 * field(3.2, 8, 1.5, 7.0, 1) + 0.30 * field(8, 17, 1.4, 2.6, 2) + 0.050 * field(18, 38, 1.0, 0.8, 3)
+h = 0.86 * field(5.6, 13, 1.6, 1.8, 1) + 0.26 * field(13, 28, 1.5, 0.9, 2) + 0.030 * field(30, 64, 1.2, 0.3, 3)
 F = np.fft.fft2(h)
 dx, dy = np.fft.ifft2(1j * KX / K0 * F).real, np.fft.ifft2(1j * KY / K0 * F).real
 jj, ii = np.mgrid[0:N, 0:N].astype(float)

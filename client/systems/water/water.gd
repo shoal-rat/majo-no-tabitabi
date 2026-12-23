@@ -82,6 +82,7 @@ var _calm_moat := Vector4.ZERO
 var _clear_bay := Vector4.ZERO   # r21: a sheltered clear bay (render/water.gdshader clear_bay; systems/world/landforms.gd)
 var _calm_trial := Vector4.ZERO
 var _shore_calm := Vector4.ZERO  # what the terrain last got of it
+var _ground: ShaderMaterial      # the terrain's material that has the foam's tile
 var _trial_rx := 0.0
 var _flooded := false
 var _world
@@ -747,6 +748,9 @@ func _process(dt: float) -> void:
 	var ground = _world.get("_terrain_mat") if _world else null
 	if ground is ShaderMaterial:
 		ground.set_shader_parameter("shore", Vector4(_wtime, sea_level, 1.0, 0.0))
+		if ground != _ground:
+			_ground = ground
+			ground.set_shader_parameter("foam_tex", mat.get_shader_parameter("wave_tex"))
 		if _shore_calm != _calm_trial:
 			_shore_calm = _calm_trial
 			ground.set_shader_parameter("shore_calm", _calm_trial)

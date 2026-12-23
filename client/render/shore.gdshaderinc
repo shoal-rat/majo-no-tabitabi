@@ -21,21 +21,28 @@ vec4 mv_beach_bed(sampler2D field, vec2 uv, float e) {
 }
 vec3 mv_beach(sampler2D field, vec2 uv, float e) { return mv_beach_bed(field, uv, e).xyz; }
 
-// Foam of a cover as a net of bubbles that opens as it thins. foot = metres a pixel covers on the ground: farther off the
-// net is drawn wider, so its holes and threads keep their size on the screen up to where its share of white is enough.
-float mv_net(sampler2D n, vec2 q, float cover, float foot) {
-	float l = clamp(log2(max(foot / 0.011, 1.0)), 0.0, 2.999), k = exp2(floor(l));
-	vec2 a = vec2(textureLod(n, q / (1.43 * k) + 0.21, 0.6).r, textureLod(n, q / (0.57 * k) + 0.67, 0.6).g);
-	vec2 b = vec2(textureLod(n, q / (2.86 * k) + 0.21, 0.6).r, textureLod(n, q / (1.14 * k) + 0.67, 0.6).g);
-	float net = 1.0 - abs(dot(mix(a, b, smoothstep(0.55, 1.0, fract(l))), vec2(0.58, 0.42)) - 0.5) * 4.8;
-	float w = max(0.15, 0.8 * fwidth(net + cover)), f = smoothstep(0.99 - w, 1.03 + w, net + cover) * smoothstep(0.04, 0.3, cover);
-	return mix(f * sqrt(f), cover * 0.7, smoothstep(0.10, 0.25, foot));
+// Foam of a cover, laid as lace: the walls of its bubbles stand first and the holes close as it thickens (tile =
+// systems/water/sea_tiles.png, layer 1). dx, dy = a pixel's step on the ground, foot = metres it covers there: farther off
+// the lace is drawn wider, so its holes keep their size on the screen up to where its share of white is enough.
+// x the foam's alpha, y how high it is heaped, 0..1 (mv_foam_tone)
+vec2 mv_lace(sampler2DArray tile, vec2 q, float cover, vec2 dx, vec2 dy, float foot) {
+	float l = clamp(log2(max(foot / 0.014, 1.0)), 0.0, 2.999), k = 1.0 / (1.9 * exp2(floor(l)));
+	vec4 a = textureGrad(tile, vec3(q * k + 0.21, 1.0), dx * k, dy * k);
+	a = mix(a, textureGrad(tile, vec3(q * k * 0.5 + 0.21, 1.0), dx * k * 0.5, dy * k * 0.5), smoothstep(0.5, 1.0, fract(l)));
+	float web = a.r * 0.72 + a.g * 0.28, w = max(mix(0.10, 0.40, smoothstep(0.10, 0.30, foot)), 0.75 * fwidth(web));
+	float f = smoothstep(1.0 - cover - w, 1.0 - cover + w, web) * smoothstep(0.02, 0.20, cover);
+	return vec2(f, clamp(cover * 1.1 + (web - 0.62) * 0.7 + (a.b - 0.5) * 0.5 - 0.12, 0.0, 1.0));
 }
-// x foam cover 0..1 (1 = closed foam; the callers thin it into lace), y the sheet of water over the sand 0..1, z the
-// wave's hump 0..1, w how far (m) the foam here has been carried out to sea (its net moves with it); px = metres a pixel
-// covers in s, so a line's edge is a pixel wide and a far line keeps its breadth
-vec4 mv_surf(sampler2D n, vec2 xz, float s, float slope, float t, float power, float px) {
+
+// thin foam lets the water's blue through, a heap of bubbles is white
+vec3 mv_foam_tone(float heap) { return mix(vec3(0.62, 0.90, 0.98), vec3(1.42, 1.46, 1.46), smoothstep(0.05, 0.85, heap)); }
+
+// The surf at a place. x foam cover 0..1 (mv_lace thins it), y the sheet of water over the sand 0..1, z the wave's hump
+// 0..1, w how far (m) the foam here has been carried out to sea (its lace moves with it); lip: x the front's edge, a pixel
+// wide, y the hump's slope to seaward. px = metres a pixel covers in s: a far line keeps its breadth
+vec4 mv_surf(sampler2D n, vec2 xz, float s, float slope, float t, float power, float px, out vec2 lip) {
 	vec4 o = vec4(0.0);
+	lip = vec2(0.0);
 	if (s > MV_SURF_OUT + 4.0 || power < 0.02) return o;
 	vec4 wide = textureLod(n, xz / 210.0 + 0.37, 0.0);
 	float run = power * min(3.0, MV_SURF_RISE / slope) * (0.50 + 0.80 * wide.b);
@@ -59,39 +66,39 @@ vec4 mv_surf(sampler2D n, vec2 xz, float s, float slope, float t, float power, f
 			tail = mix(0.95, 1.7, q);
 			o.y = max(o.y, smoothstep(-0.02, 0.06 + px, s - x + ragged * min(run, 1.0)) * (1.0 - smoothstep(0.80, 1.0, q)));
 			// the line of froth left where the sheet turned
-			float mark = 1.0 - smoothstep(0.02, 0.08 + px, abs(s + run + ragged * min(run, 1.0) - 0.04));
-			o.x = max(o.x, mark * smoothstep(0.42, 0.55, q) * (1.0 - smoothstep(0.70, 1.0, q)) * 0.55);
+			float mark = smoothstep(0.42, 0.55, q) * (1.0 - smoothstep(0.70, 1.0, q)) * (1.0 - smoothstep(0.0, 0.07 + px * 1.5, abs(s + run + ragged * min(run, 1.0) - 0.04)));
+			if (mark * 0.5 > o.x * lip.x) { o.x = 0.80; lip.x = mark * 0.65; o.w = 0.0; }
 		}
 		float d = s - x + ragged * mix(min(run, 1.0), 2.4, clamp(x / 8.0, 0.0, 1.0));
-		float c = smoothstep(-0.04 - px, 0.08 + px, d) * exp(-max(d, 0.0) / max(tail * (0.45 + 0.55 * power), px * 1.3)) * on;
-		if (c > o.x) { o.x = c; o.w = x; }
-		o.z = max(o.z, exp(-(d - 0.3) * (d - 0.3) * 1.6) * on * step(0.0, x));
+		float c = exp(-max(d, 0.0) / max(tail * (0.45 + 0.55 * power), px * 1.3)) * on, edge = smoothstep(-px, px + 0.02, d);
+		if (c * edge > o.x * lip.x) { o.x = c; o.w = x; lip.x = edge; }
+		float hump = exp(-(d - 0.3) * (d - 0.3) * 1.6) * on * step(0.0, x);
+		if (hump > o.z) { o.z = hump; lip.y = -3.2 * (d - 0.3) * hump; }
 	}
 	o.x *= smoothstep(0.0, 0.25, power);
 	return o;
 }
 
-// The ground beside the water: dark where the waves keep it wet, a clear sheet sliding over it with foam on its rim.
-// h = metres above the still water, beach = mv_beach there, eye = the view ray, nw = the ground's normal; c = its colour.
-// Returns the sky in the wet ground, to be added as light.
-vec3 mv_shore_ground(sampler2D n, vec2 xz, float h, vec3 beach, float t, float power, float dist, vec3 eye, vec3 nw, inout vec3 c) {
+// The ground beside the water: dark where the waves keep it wet, a clear sheet sliding over it. h = metres above the still
+// water, beach = mv_beach there, eye = the view ray, nw = the ground's normal; c = its colour. Returns the sky in the wet
+// ground, to be added as light; froth = the foam on it: x cover, y the front's edge, zw where its lace lies.
+vec3 mv_shore_ground(sampler2D n, vec2 xz, float h, vec3 beach, float t, float power, float dist, vec3 eye, vec3 nw, inout vec3 c, out vec4 froth) {
 	float rise = mix(0.07, MV_SURF_RISE, power), px = dist * 0.0011;
 	float ragged = textureLod(n, xz / 6.3, 0.0).g - 0.5;
-	float wet = 1.0 - smoothstep(rise * 0.85, rise * 1.35 + 0.05, h + ragged * 0.16 * (0.3 + power));
+	float wet = 1.0 - smoothstep(rise * 0.85, rise * 1.35 + 0.05, h + ragged * mix(0.14, 0.21, power));
+	froth = vec4(0.0);
 	if (wet <= 0.0) return vec3(0.0);
 	float s = -h / beach.z;
-	vec4 surf = mv_surf(n, xz, s, beach.z, t, power, clamp(fwidth(s) * 0.7, px, 0.6));
-	float under = smoothstep(-0.38, -0.02, h);       // the wet tone goes on a hand's depth under the line, then the water's own colour
+	vec2 lip;
+	vec4 surf = mv_surf(n, xz, s, beach.z, t, power, clamp(fwidth(s) * 0.7, px, 0.6), lip);
+	float under = smoothstep(-0.14, 0.0, h);         // the wet tone goes a hand under the line, then the water's own colour
 	float sheet = surf.y * under, dry = 1.0 - smoothstep(0.0, 0.06, -h);    // the water fades in over the same 6 cm
 	c *= mix(vec3(1.0), vec3(0.62, 0.59, 0.60), wet * under);
 	c = mix(c, c * vec3(0.80, 0.96, 0.98), sheet);
 	float f = pow(1.0 - clamp(dot(-eye, nw), 0.0, 1.0), 3.0);
-	vec3 sky = mix(mv_hor, mv_zen, 0.35) * f * vec3(0.80, 0.96, 1.0) * (0.16 * wet + 0.34 * sheet) * (1.0 - smoothstep(0.35, 0.9, beach.z)) * dry;
-	// on rock the wave leaves threads, on sand its whole net
-	float cover = surf.x * mix(1.0, 0.42, smoothstep(0.45, 1.1, beach.z));
-	float foam = cover > 0.0 ? mv_net(n, xz - beach.xy * surf.w, cover, px / sqrt(max(-eye.y, 0.04))) * dry : 0.0;
-	c = mix(c, vec3(1.16, 1.21, 1.24), foam * 0.94);
-	return sky * (1.0 - foam);
+	// on rock the wave leaves threads, on sand its whole lace
+	froth = vec4(surf.x * mix(1.0, 0.42, smoothstep(0.45, 1.1, beach.z)), lip.x * (1.0 - smoothstep(0.045, 0.10, -h)), xz - beach.xy * surf.w);
+	return mix(mv_hor, mv_zen, 0.35) * f * vec3(0.80, 0.96, 1.0) * (0.16 * wet * power + 0.34 * sheet) * (1.0 - smoothstep(0.35, 0.9, beach.z)) * dry;
 }
 
 // A flooded rice bed: a hand of still water over mud, level whatever the ground does. Where the ground leans it lies in
