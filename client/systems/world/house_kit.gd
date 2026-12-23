@@ -77,6 +77,9 @@ func make(piece: String, v: int, m := 0.0) -> Array:
 		"torch": _torch()
 		"pennon": _pennon(v, m)
 		"crown_gate": _crown_gate()
+		"front": _front(v)
+		"cradle": _cradle()
+		"border": _border(v)
 	return take()
 
 
@@ -92,7 +95,7 @@ func point(p: Vector3, n: Vector3, color: Color, kind: int, v: float) -> void:
 
 ## All since the last take in three parts: what is seen across a square, what only from near by, and what throws a shadow
 ## worth drawing (the large triangles of the first). Each: points, normals, colours, finishes, triangles, which points are
-## roof tiles, which are panes. After them the lanterns.
+## roof tiles, which are panes. After them the lanterns and how large each is.
 func take() -> Array:
 	var out := []
 	for part in 3:
@@ -121,8 +124,9 @@ func take() -> Array:
 					a[3].append(_uvs[i])
 				a[4].append(to[i])
 		out.append(a)
-	out.append(_lamps)
+	out.append_array([_lamps, _sizes])
 	_lamps = PackedVector3Array()
+	_sizes = PackedFloat32Array()
 	_p = PackedVector3Array()
 	_n = PackedVector3Array()
 	_colors = PackedColorArray()
@@ -311,6 +315,7 @@ func drape(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, sway: flo
 func glow(p: Vector3, s: float, col: Color) -> void:
 	if s >= 0.9:
 		_lamps.append(p)
+		_sizes.append(s)
 	turned(p, [0.03 * s, -0.17 * s, 0.11 * s, -0.02 * s, 0.07 * s, 0.13 * s], col, 6, LAMP)
 	turned(p, [0.145 * s, 0.09 * s, 0.02 * s, 0.24 * s], IRON, 6)
 	bead(p - U * 0.18 * s, 0.05 * s, 0.05 * s, GILT, BRASS)
@@ -319,6 +324,7 @@ func glow(p: Vector3, s: float, col: Color) -> void:
 ## A paper lantern: six folds, darker towards its two rims.
 func paper(p: Vector3, s: float, col: Color) -> void:
 	_lamps.append(p)
+	_sizes.append(s)
 	var rim := [[0.055, -0.20, 0.62], [0.150, -0.09, 0.96], [0.150, 0.09, 1.0], [0.055, 0.20, 0.70]]
 	for i in 6:
 		var fold := 0.86 if i % 2 else 1.0
@@ -1054,6 +1060,14 @@ func _bed(v: int) -> void:
 			blade(p + U * 0.05, radial(k * 2.1 + i) * 0.26 + U * 0.22, 0.09, LEAVES[(i + k) % 4])
 
 
+## A narrow bed by a door, behind the edging the bake laid there.
+func _border(v: int) -> void:
+	bank(Vector3(0, 0.0, 0.20), 1.15, 0.34, v, PETALS[2 * v])
+	bank(Vector3(0.04, 0.0, 0.32), 1.10, 0.20, v + 1, PETALS[2 * v + 1])
+	for i in 4:
+		tuft(Vector3((i - 1.5) * 0.28, 0.06, 0.27 + 0.05 * sin(i * 4.0)), 1.05, i + v, PETALS[(2 * v + i % 2) % 5], 5, 3)
+
+
 ## A climbing plant, high metres up a wall: ivy, a rose, creeper turning red, wisteria. The sheet's leaves are painted by
 ## render/wall.gdshaderinc mv_leaves, its colour says how deep inside the plant a point lies.
 func _creeper(v: int, high: float) -> void:
@@ -1086,31 +1100,205 @@ func _creeper(v: int, high: float) -> void:
 			bloom(p + Vector3(-0.2 * side, 0.1, 0.09), (F + U * 0.3).normalized(), 0.07, PETALS[0][i / 3 % 2])
 
 
-## Two courses of field stones along the foot of a wall, long metres.
+## Field stones in lime along the foot of a wall, long metres: one face whose top runs up and down with them. The stones are
+## painted by render/wall.gdshaderinc mv_rubble, which reads their height over the ground from the red.
 func _footing(v: int, long: float) -> void:
-	for row in 2:
-		var x := -0.5 * long
-		var k := v * 3 + row * 7
-		while x < 0.5 * long - 0.12:
-			var w := minf(0.34 + 0.20 * absf(sin(k * 1.7)), 0.5 * long - x)
-			var h := 0.30 - 0.05 * row + 0.05 * sin(k * 2.9)
-			var out := 0.15 - 0.045 * row + 0.025 * sin(k * 4.1)
-			var y0 := 0.27 * row - 0.02
-			var a := Vector3(x + 0.012, y0, out)
-			var b := Vector3(x + w - 0.012, y0, out)
-			var top := U * h
-			var tone := STONE.lerp(Color("a89a86"), absf(sin(k * 3.3))).darkened(0.20 * absf(sin(k * 2.2)))
-			face(a, b, b + top - F * 0.02, a + top - F * 0.02, tone, HEWN)
-			face(a + top - F * 0.02, b + top - F * 0.02, Vector3(b.x, y0 + h + 0.02, 0), Vector3(a.x, y0 + h + 0.02, 0), tone.lightened(0.05), HEWN)
-			if k % 4 == 0 and row == 1:
-				tuft(Vector3(x + w * 0.5, y0 + h, 0.05), 0.8, k, PETALS[(v + k) % 5], 5, 2, true)
-			x += w
-			k += 1
+	var n := maxi(2, int(long / 0.42))
+	var slope := (U + F * 0.45).normalized()
+	var at := _p.size()
+	for i in n + 1:
+		var x := (float(i) / n - 0.5) * long
+		var top := 0.58 + 0.055 * sin(i * 2.3 + v * 1.7) + 0.035 * sin(i * 5.1)
+		var out := 0.16 + 0.025 * sin(i * 3.7 + v)
+		for q in [[-0.06, out + 0.03, F], [top, out, F], [top, out, slope], [top + 0.08, 0.0, slope]]:
+			point(Vector3(x, q[0], q[1]), q[2], Color(maxf(q[0], 0.0) * 0.5, 0, 37.0 / 64.0), PRINT, 0.0)
+	for i in n:
+		for k in [at + i * 4, at + i * 4 + 2]:
+			_tri.append_array(PackedInt32Array([k, k + 5, k + 4, k, k + 1, k + 5]))
+	for s: float in [-0.5, 0.5]:
+		var e := _p.size()
+		for q in [Vector3(0, -0.06, 0), Vector3(0, -0.06, 0.17), Vector3(0, 0.58, 0.16), Vector3(0, 0.66, 0)]:
+			point(q + R * s * long, R * signf(s), Color(maxf(q.y, 0.0) * 0.5, 0, 37.0 / 64.0), PRINT, 0.0)
+		_tri.append_array(PackedInt32Array([e, e + 1, e + 2, e, e + 2, e + 3]))
+
+
+## A timber let into the wall from a to b, its face out metres before the plaster.
+func timber(a: Vector2, b: Vector2, w: float, out: float, col: Color) -> void:
+	beam(Vector3(a.x, a.y, out - 0.08), Vector3(b.x, b.y, out - 0.08), w, col, HEWN, 0.16)
+
+
+## A brace grown crooked: it swings bow metres to the right of the line from a up to b.
+func brace(a: Vector2, b: Vector2, bow: float, w: float, out: float, col: Color) -> void:
+	var was := []
+	for i in 7:
+		var t := i / 6.0
+		var p := a.lerp(b, t) + (b - a).normalized().orthogonal() * bow * 4.0 * t * (1.0 - t)
+		var along := (b - a + (b - a).normalized().orthogonal() * bow * 4.0 * (1.0 - 2.0 * t)).normalized()
+		var side := along.orthogonal() * w * (0.5 + 0.10 * absf(2.0 * t - 1.0))
+		var now := [Vector3(p.x - side.x, p.y - side.y, out), Vector3(p.x + side.x, p.y + side.y, out)]
+		if i:
+			var l: Vector3 = was[0]
+			var r: Vector3 = was[1]
+			var back := F * (out + 0.03)
+			face(l, r, now[1], now[0], col, HEWN)
+			face(l - back, l, now[0], now[0] - back, col.darkened(0.15), HEWN)
+			face(r, r - back, now[1] - back, now[1], col.darkened(0.15), HEWN)
+		was = now
+
+
+## A round light in a timber ring, r metres wide each way.
+func bullseye(p: Vector3, r: float, wood: Color) -> void:
+	var rim := []
+	for i in 16:
+		rim.append_array([r * sin(TAU * i / 16.0), r * cos(TAU * i / 16.0)])
+	plate(rim, Transform3D(Basis.IDENTITY, p + F * 0.03), Color("6f93ad"), PANE)
+	hoop(p + F * 0.05, r + 0.04, 0.085, wood, Basis(R, -F, U), 16, HEWN)
+	for a: float in [0.0, PI * 0.5]:
+		block(p + F * 0.05, Vector3(0.05, 2.0 * r, 0.03), CREAM, Basis(F, a))
+	turned(p + F * 0.04, [0.13, 0.0, 0.13, 0.05, 0.001, 0.055], wood, 8, HEWN, Basis(R, -F, U))
+
+
+## The street front of the two gabled houses the story lives in, 15 m wide: 0 the teacher's cottage in the forest, 1 her
+## own home. The bake has the wall, the way in and the windows; this is the timber round them, the hood over the door, the
+## barge boards and, on the cottage, the window of the loft.
+const FRONTS := [
+	{"tie": 7.62, "ridge": 11.66, "fall": 0.500, "eye": 8.92, "light": 0.60, "collar": 10.04, "studs": [1.34, 3.05, 4.95],
+		"rails": [3.62, 5.99], "posts": [3.92, 6.02]},
+	{"tie": 5.34, "ridge": 8.40, "fall": 0.375, "eye": 6.55, "light": 0.44, "collar": 7.36, "studs": [1.06, 2.62, 4.45],
+		"rails": [1.92, 4.50], "posts": [3.36, 6.68]}]
+
+
+func _front(v: int) -> void:
+	var d: Dictionary = FRONTS[v]
+	var wood := Color("6e3f2a")
+	var old := wood.darkened(0.16)
+	var tie: float = d.tie
+	var under := func(x: float) -> float: return float(d.ridge) - float(d.fall) * absf(x)
+	timber(Vector2(-7.74, tie), Vector2(7.74, tie), 0.38, 0.17, wood)
+	for i in 29:
+		block(Vector3((i - 14) * 0.53, tie - 0.26, 0.07), Vector3(0.20, 0.15, 0.14), old, Basis.IDENTITY, HEWN)
+	timber(Vector2(-float(d.ridge - d.collar - 0.16) / d.fall, d.collar), Vector2(float(d.ridge - d.collar - 0.16) / d.fall, d.collar), 0.26, 0.13, wood)
+	timber(Vector2(0, d.collar), Vector2(0, under.call(0.0) - 0.2), 0.24, 0.10, old)
+	timber(Vector2(-2.62, 3.87), Vector2(2.62, 3.87), 0.40, 0.17, wood)
+	bullseye(Vector3(0, d.eye, 0.0), d.light, wood)
+	for s: float in [-1.0, 1.0]:
+		timber(Vector2(s * 7.52, 0.5), Vector2(s * 7.52, under.call(7.52) - 0.02), 0.36, 0.15, wood)
+		timber(Vector2(s * 2.46, 0.5), Vector2(s * 2.46, tie), 0.32, 0.15, wood)
+		timber(Vector2(s * 2.32, 0.76), Vector2(s * 7.62, 0.76), 0.26, 0.13, wood)
+		timber(Vector2(s * 7.62, under.call(7.62) - 0.13), Vector2(s * 0.02, under.call(0.0) - 0.13), 0.24, 0.11, wood)
+		for y: float in d.rails:
+			timber(Vector2(s * 2.5, y), Vector2(s * 7.5, y), 0.22, 0.10, wood)
+		for x: float in d.posts:
+			timber(Vector2(s * x, 0.8), Vector2(s * x, tie), 0.22, 0.09, old)
+		var was := 0.0
+		for x: float in d.studs:                            # the gable: posts, and braces that lean in to the light
+			var high := minf(d.collar, under.call(x) - 0.2)
+			timber(Vector2(s * x, tie), Vector2(s * x, high), 0.22, 0.10, old)
+			if was > 0.0:
+				brace(Vector2(s * (x - 0.10), tie + 0.18), Vector2(s * (was + 0.12), high - 0.05), s * 0.16, 0.20, 0.08, wood)
+			was = x
+		brace(Vector2(s * 2.62, 0.95), Vector2(s * (d.posts[0] - 0.08), d.rails[0] - 0.12), -s * 0.14, 0.20, 0.08, wood)
+		brace(Vector2(s * 7.36, 0.95), Vector2(s * (d.posts[1] + 0.08), d.rails[0] - 0.12), s * 0.14, 0.20, 0.08, wood)
+		if v == 0:
+			brace(Vector2(s * 2.62, d.rails[1] + 0.1), Vector2(s * (d.posts[0] - 0.08), tie - 0.3), -s * 0.10, 0.19, 0.08, wood)
+			brace(Vector2(s * 7.36, d.rails[1] + 0.1), Vector2(s * (d.posts[1] + 0.08), tie - 0.3), s * 0.10, 0.19, 0.08, wood)
+			var a := Vector3(s * d.posts[0], 0.88, 0.0)     # bricks under the window
+			var b := Vector3(s * d.posts[1], 0.88, 0.0)
+			face(a if s > 0.0 else b, b if s > 0.0 else a, (b if s > 0.0 else a) + U * 2.66, (a if s > 0.0 else b) + U * 2.66, BRICK[0], BRICKS)
+		# the barge board's lace
+		var n := 23
+		for i in n:
+			var at := _p.size()
+			for k in 5:
+				var x := s * (0.06 + (i + k * 0.25) * (7.9 / n))
+				var y: float = under.call(x)
+				point(Vector3(x, y + 0.10, 0.62), F, CREAM.darkened(0.10), HEWN, 0.0)
+				point(Vector3(x, y - 0.05 - 0.13 * sin(PI * k * 0.25), 0.62), F, CREAM.darkened(0.10), HEWN, 0.0)
+			for k in 4:
+				var q := at + k * 2
+				_tri.append_array(PackedInt32Array([q, q + 1, q + 3, q, q + 3, q + 2]))
+	var top := Vector3(0, d.ridge, 0.62)
+	beam(top - U * 0.55, top + U * 0.95, 0.13, wood, HEWN)
+	turned(top - U * 0.55, [0.01, -0.16, 0.09, -0.06, 0.05, 0.0], wood, 6, HEWN)
+	turned(top + U * 0.90, [0.06, 0.0, 0.12, 0.07, 0.05, 0.16, 0.03, 0.30], GILT, 7, BRASS)
+	if v == 0:
+		plate([0.13, 0.42, 0.02, 0.33, -0.12, 0.33, -0.22, 0.42, -0.25, 0.55, -0.20, 0.68, -0.08, 0.76, 0.06, 0.75, 0.13, 0.69, 0.01, 0.68,
+			-0.08, 0.61, -0.10, 0.52, -0.04, 0.44, 0.05, 0.41], Transform3D(Basis.IDENTITY, top + U * 0.86), GILT, BRASS)
+	else:
+		var star := []
+		for k in 10:
+			var l := 0.20 if k % 2 == 0 else 0.085
+			star.append_array([l * sin(TAU * k / 10.0), 0.42 + l * cos(TAU * k / 10.0)])
+		plate(star, Transform3D(Basis.IDENTITY, top + U * 0.90), GILT, BRASS)
+	_hood(4.28, 2.80, wood)
+	if v == 0:
+		_loft_window(Vector3(0, 6.02, 0.0), wood)
+		for s: float in [-1.0, 1.0]:
+			timber(Vector2(s * 1.60, 4.95), Vector2(s * 1.60, tie), 0.20, 0.10, old)
+			timber(Vector2(s * 0.62, 6.78), Vector2(s * 0.62, tie), 0.18, 0.09, old)
+		timber(Vector2(-2.4, 6.80), Vector2(2.4, 6.80), 0.20, 0.10, wood)
+	else:
+		for x: float in [-1.5, -0.5, 0.5, 1.5]:
+			timber(Vector2(x, 4.8), Vector2(x, tie), 0.18, 0.09, old)
+
+
+## A tiled hood over a door on two braces, its eave high metres up and half its width to each side.
+func _hood(high: float, half: float, wood: Color) -> void:
+	var a := Vector3(half, high, 1.02)
+	var b := Vector3(half, high + 0.68, 0.0)
+	var over := Vector3(-1, 1, 1)
+	face(a * over, a, b, b * over, TERRA, TILES, high, high)
+	face(a - U * 0.10, a * over - U * 0.10, Vector3(-half, high - 0.02, 0), Vector3(half, high - 0.02, 0), wood.lightened(0.10), HEWN)
+	block(Vector3(0, high - 0.055, 1.0), Vector3(2.0 * half + 0.06, 0.13, 0.06), wood, Basis.IDENTITY, HEWN)
+	for s: float in [-1.0, 1.0]:
+		var side := Vector3(s, 1, 1)
+		var e := R * s * 0.012
+		face(a * side - U * 0.1 + e, Vector3(s * half, high - 0.1, 0) + e, b * side + e, b * side + e, wood.lightened(0.05), HEWN)
+		beam(Vector3(s * (half - 0.36), high - 0.17, 0.0), Vector3(s * (half - 0.36), high - 0.17, 0.98), 0.13, wood, HEWN)
+		var foot := Vector3(s * (half - 0.36), high - 1.0, 0.10)
+		var knee := foot + Vector3(0, 0.52, 0.22)
+		beam(foot, knee, 0.12, wood, HEWN)
+		beam(knee, foot + Vector3(0, 0.80, 0.72), 0.12, wood, HEWN)
+	for spot: Vector3 in [Vector3(-0.80, 0.85, 0.36), Vector3(-0.68, 0.55, 0.60), Vector3(0.50, 0.95, 0.24), Vector3(0.61, 0.60, 0.48)]:   # houseleek
+		tuft(Vector3(spot.x * half, high + 0.66 - 0.66 * spot.z, spot.z), spot.y, int(spot.y * 40.0), PETALS[4], 4, 1, true)
+
+
+## The window of a loft: leaded panes, shutters folded back, a trough of flowers.
+func _loft_window(p: Vector3, wood: Color) -> void:
+	var paint := Color("2f6f8a")
+	face(p + Vector3(-0.66, -0.56, 0.035), p + Vector3(0.66, -0.56, 0.035), p + Vector3(0.66, 0.56, 0.035), p + Vector3(-0.66, 0.56, 0.035), Color("6f93ad"), PANE)
+	for s: float in [-1.0, 1.0]:
+		block(p + Vector3(s * 0.70, 0, 0.06), Vector3(0.11, 1.30, 0.14), wood, Basis.IDENTITY, HEWN)
+		block(p + Vector3(0, s * 0.60, 0.07 - 0.03 * s), Vector3(1.62, 0.11, 0.16 - 0.06 * s), wood, Basis.IDENTITY, HEWN)
+		block(p + Vector3(s * 1.07, 0, 0.06), Vector3(0.58, 1.14, 0.05), paint, Basis.IDENTITY, HEWN)
+		for y: float in [-0.36, 0.36]:
+			block(p + Vector3(s * 1.07, y, 0.095), Vector3(0.50, 0.09, 0.03), paint.lightened(0.22), Basis.IDENTITY, HEWN)
+		plate([0.0, 0.10, 0.075, 0.0, 0.0, -0.12, -0.075, 0.0], Transform3D(Basis.IDENTITY, p + Vector3(s * 1.07, 0, 0.09)), wood.darkened(0.5))
+		block(p + Vector3(s * 0.33, 0, 0.05), Vector3(0.028, 1.10, 0.03), CREAM)
+	block(p + F * 0.055, Vector3(0.06, 1.10, 0.04), CREAM)
+	block(p + F * 0.055 + U * 0.16, Vector3(1.30, 0.045, 0.04), CREAM)
+	trough(p + Vector3(0, -0.66, 0.24), 1.62, 3, paint, PETALS[0])
+
+
+## What holds the great orbs by the steps, about the orb's middle.
+func _cradle() -> void:
+	turned(-U * 0.70, [0.50, 0.0, 0.52, 0.05, 0.40, 0.09, 0.37, 0.16, 0.44, 0.24, 0.40, 0.25], GILT, 12, BRASS)
+	hoop(Vector3.ZERO, 0.735, 0.030, GILT, Basis.IDENTITY, 24)
+	hoop(Vector3.ZERO, 0.745, 0.022, GILT, Basis(R, 1.12) * Basis(F, 0.3), 24)
+	for k in 3:
+		var d := radial(TAU * k / 3.0 + 0.5)
+		var path := PackedVector3Array()
+		for i in 6:
+			var a := lerpf(-1.05, 0.05, i / 5.0)
+			path.append((d * cos(a) + U * sin(a)) * 0.725)
+		cord(path, 0.032, GILT, BRASS)
+	turned(U * 0.69, [0.16, 0.0, 0.13, 0.05, 0.04, 0.09, 0.075, 0.17, 0.02, 0.24, 0.001, 0.36], GILT, 8, BRASS)
 
 
 ## A basket of fire on its iron arm.
 func _torch() -> void:
 	_lamps.append(Vector3(0, 0.3, 0.5))
+	_sizes.append(1.5)
 	block(F * 0.03, Vector3(0.12, 0.52, 0.05), IRON)
 	beam(Vector3(0, -0.17, 0.05), Vector3(0, 0.02, 0.44), 0.05, IRON)
 	turned(F * 0.44, [0.05, -0.04, 0.15, 0.08, 0.18, 0.26, 0.16, 0.25, 0.02, 0.10], IRON, 7)

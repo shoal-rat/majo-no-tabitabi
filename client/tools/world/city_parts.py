@@ -368,6 +368,13 @@ def boards(t):
             t.signed.add(i)
 
 
+def orbs(t):
+    """The brass that holds the two great orbs at the foot of the steps."""
+    for x, y, z in ((-2165.4, 34.0, -555.0), (-2154.6, 34.0, -555.0)):
+        key = next(k for k, r in t.rows.items() if abs(r["centre"][0] - x) < 128 and abs(r["centre"][1] - z) < 128)
+        t.out[key]["cradle"] += [x, y, z, 0, 0, 0, 0]
+
+
 def main():
     t = Town()
     boards(t)
@@ -376,6 +383,7 @@ def main():
     balconies(t)
     lines(t)
     street(t)
+    orbs(t)
     count = collections.Counter()
     text = []
     for key, kinds in t.out.items():
@@ -383,7 +391,7 @@ def main():
             count[kind] += len(v) // 7
         text.append('"%s": {%s}' % (key, ", ".join('"%s": %s' % (k, json.dumps([int(x) if float(x).is_integer() else x for x in v], separators=(",", ":"))) for k, v in sorted(kinds.items()))))
     doc = '{"note": "written by tools/world/city_parts.py",\n"chunks": %s,\n"parts": {\n%s\n}}\n' % (
-        json.dumps({k: r["hash"] for k, r in t.rows.items()}), ",\n".join(text))
+        json.dumps({k: r["hash"] for k, r in t.rows.items()} | {r["id"]: r["tris"] for r in glb.shells() if r["id"] in t.out}), ",\n".join(text))
     (DATA / "city_parts.json").write_text(doc)
     if "--spots" in sys.argv:                    # where to look: piece, place, the way it faces
         for key, kinds in t.out.items():

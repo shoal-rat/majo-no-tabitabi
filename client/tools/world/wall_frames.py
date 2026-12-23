@@ -40,7 +40,7 @@ TROD = 2.6            # metres from a wall to where the grass begins
 # lime washes of render/wall.gdshaderinc WASH (cream, shell, straw, white, peach, sky, apricot, sage), how often each comes
 OFTEN = [4, 3, 2, 3, 2, 2, 1, 2]
 # round the home square blue, white and shell side by side; her home, the forest cottage and the inn cream
-GIVEN = {(2218, 22): 5, (2235, 28): 3, (2200, 28): 1, (2200, 23): 1, (2220, 48): 0, (2055, -35): 0, (-2119, -514): 0}
+GIVEN = {(2218, 22): 5, (2235, 28): 3, (2200, 28): 1, (2200, 23): 1, (2220, 48): 0, (2055, -35): 0, (-2119, -514): 3}
 WIDE = 1024
 HALF = 2560.0
 RIM = 24              # metres read round a chunk, so a house on its edge gets the same number from both sides

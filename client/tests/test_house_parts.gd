@@ -18,16 +18,22 @@ func run(t) -> void:
 	var w = g.sys("world")
 	await t.frames(6)
 	var parts = w.trim.fronts.parts
-	t.eq(parts._rows.size(), 9, "house parts for six chunks of the City and three villages")
+	_fronts(t, w.trim.fronts)
+	t.eq(parts._rows.size(), 11, "house parts for six chunks of the City, its inn, the crown country's and three villages")
 	var stood := 0
 	var sunk := []
 	var loose := []
 	var stuck := []
 	for key: String in parts._rows:
 		var rows: Dictionary = parts._rows[key]
-		t.ok(parts._hash[key] == w._chunks[key].hash, key + ": placed on the bake that ships")
+		if w._chunks.has(key):
+			t.ok(parts._hash[key] == w._chunks[key].hash, key + ": placed on the bake that ships")
+		else:
+			t.eq(parts._hash.get(key), w.trim.fronts._hash.get(key), key + ": placed on the inn that stands there")
 		for piece: String in rows:
 			t.ok(Parts.PIECES.has(piece) and rows[piece].size() % Parts.ROW == 0, "%s: whole rows of a known piece (%s)" % [key, piece])
+		if not w._chunks.has(key):
+			continue
 		var mid := Vector3(w._chunks[key].centre[0], 0.0, w._chunks[key].centre[1])
 		var some: Array = rows.get("crates", rows.get("barrels", rows.get("bench", [])))
 		if some.is_empty():
@@ -90,12 +96,46 @@ func run(t) -> void:
 	await _budget(t, w, p)
 
 
+## Every house of the City has a front of its own, the same one each time, and no window onto a neighbour's wall.
+func _fronts(t, fronts) -> void:
+	var n: int = fronts.houses.size()
+	t.ok(n > 520, "%d houses" % n)
+	var many := {}
+	var twins := 0
+	var close := 0
+	for i in n:
+		var a: Dictionary = fronts.recipe(i)
+		many[a.name] = many.get(a.name, 0) + 1
+		var at := Vector2(fronts.houses[i].p[0], fronts.houses[i].p[1])
+		for j in range(i + 1, n):
+			if at.distance_to(Vector2(fronts.houses[j].p[0], fronts.houses[j].p[1])) < 9.0:
+				var b: Dictionary = fronts.recipe(j)
+				close += 1
+				twins += int(a.name == b.name and a.up.is_equal_approx(b.up))
+	t.eq(many.size(), fronts.RECIPES.size(), "every kind of house stands somewhere %s" % many)
+	t.ok(many.values().max() < n * 0.25, "no kind rules the City")
+	t.ok(close > 200 and twins < close * 0.05, "neighbours differ (%d alike of %d)" % [twins, close])
+	var blind := 0
+	var windows := 0
+	for i: int in fronts._by_chunk["1_7"]:
+		var before: PackedByteArray = fronts.plan.get_region(Rect2i(0, i, fronts.COLS, 1)).get_data()
+		fronts._house(i, Vector3.ZERO)
+		if before != fronts.plan.get_region(Rect2i(0, i, fronts.COLS, 1)).get_data():
+			blind += 1000
+		for f in [1, 3]:
+			for s in 10:
+				var row: int = fronts.plan.get_pixel(f * 11 + s + 1, i).r8
+				windows += int(row > 0)
+				blind += int(row > 0 and fronts.open_at(fronts.houses[i].free[f], s + 1) < 1.2)
+	t.ok(windows > 200 and blind == 0, "side windows look at the open, house by house the same each time (%d of %d)" % [blind, windows])
+
+
 func _kit(t) -> void:
 	var kit = Kit.new()
 	for piece: String in Parts.PIECES.keys() + ["box"]:
 		for v: int in (Parts.PIECES[piece][1] if piece != "box" else 5):
 			var made: Array = kit.make(piece, v, MEASURE.get(piece, 0.0))
-			var ok: bool = made.size() == 4 and not made[0][4].is_empty()
+			var ok: bool = made.size() == 5 and made[3].size() == made[4].size() and not made[0][4].is_empty()
 			for part: Array in made.slice(0, 3):
 				var n: int = part[0].size()
 				ok = ok and part[1].size() == n and part[2].size() == n and part[3].size() == n and part[4].size() % 3 == 0
@@ -104,7 +144,8 @@ func _kit(t) -> void:
 				for i: int in part[4]:
 					ok = ok and i < n
 			t.ok(ok, "%s %d is whole" % [piece, v])
-			t.ok(made[0][4].size() < 3 * 1300 and made[2][4].size() < 3 * 420, "%s %d is light (%d, shadow %d)" % [piece, v, made[0][4].size() / 3, made[2][4].size() / 3])
+			var share := 2 if piece == "front" else 1          # a whole house front, and only two of them
+			t.ok(made[0][4].size() < 3 * 1300 * share and made[2][4].size() < 3 * 420 * share, "%s %d is light (%d, shadow %d)" % [piece, v, made[0][4].size() / 3, made[2][4].size() / 3])
 
 
 ## Down the longest street at the high tier: what this adds to one view.

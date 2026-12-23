@@ -22,7 +22,7 @@ const PIECES := {
 	"bal_witch": [LIFE, 3, 0.0], "awning": [LIFE, 4, 0.0], "wash": [LIFE, 3, 0.5], "flags": [LIFE, 3, 0.5], "sign": [LIFE, 16, 0.0], "board": [LIFE, 16, 0.0],
 	"crates": [LIFE, 6, 0.0], "barrels": [LIFE, 4, 0.0], "tubs": [LIFE, 5, 0.0], "posters": [LIFE, 9, 0.0],
 	"logs": [LIFE, 4, 0.0], "bench": [LIFE, 6, 0.0], "bed": [LIFE, 5, 0.0], "creeper": [LIFE, 4, 0.5], "footing": [LIFE, 3, 0.25], "torch": [LIFE, 1, 0.0],
-	"pennon": [ROOF, 2, 0.5], "crown_gate": [ROOF, 1, 0.0]}
+	"pennon": [ROOF, 2, 0.5], "crown_gate": [ROOF, 1, 0.0], "front": [ROOF, 2, 0.0], "cradle": [LIFE, 1, 0.0], "border": [LIFE, 2, 0.0]}
 ## What stops her, in the street and on the roofs: size and middle; the height of a chimney grows with its measure.
 const SOLID := {"crates": [Vector3(1.30, 0.86, 0.56), Vector3(0.02, 0.43, 0.36)], "barrels": [Vector3(1.10, 0.84, 0.60), Vector3(0.0, 0.42, 0.37)],
 	"tubs": [Vector3(1.24, 0.60, 0.56), Vector3(-0.02, 0.30, 0.34)], "logs": [Vector3(1.94, 1.50, 0.62), Vector3(0, 0.75, 0.31)],
@@ -32,7 +32,7 @@ const SOLID := {"crates": [Vector3(1.30, 0.86, 0.56), Vector3(0.02, 0.43, 0.36)]
 ## Balcony sets that fill the floor: nobody else stands or lands there.
 const FULL := ["bal_linen", "bal_parlour", "bal_herbs", "bal_witch"]
 ## Metres at which each layer goes, by tier. 0: not built.
-const REACH := {"low": [230.0, 0.0, 0.0, 0.0, 0.0], "med": [330.0, 80.0, 40.0, 22.0, 80.0], "high": [470.0, 112.0, 58.0, 32.0, 130.0],
+const REACH := {"low": [230.0, 0.0, 0.0, 0.0, 0.0], "med": [330.0, 80.0, 40.0, 22.0, 80.0], "high": [470.0, 100.0, 58.0, 32.0, 130.0],
 	"ultra": [620.0, 150.0, 80.0, 46.0, 180.0]}
 
 var _rows: Dictionary = {}
@@ -52,6 +52,7 @@ class Heap:
 	var uv := PackedVector2Array()
 	var tri := PackedInt32Array()
 	var lamps := PackedVector3Array()
+	var sizes := PackedFloat32Array()
 
 	func add(part: Array, at: Transform3D, roof: Color, seed: float) -> void:
 		var base := p.size()
@@ -161,6 +162,7 @@ func _hang(job: Dictionary, piece: Array) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, piece[2])
 	if not piece[3].is_empty():
 		mesh.set_meta("lamps", piece[3])       # systems/world/lamps.gd casts their light
+		mesh.set_meta("lamp_sizes", piece[4])
 	var node := MeshInstance3D.new()
 	node.name = "%s_%d" % [NAMES[layer], piece[1]]
 	node.mesh = mesh
@@ -211,7 +213,7 @@ func _build(job: Dictionary) -> void:
 			else:
 				_heap(heaps, TRIM, at.origin).slab(_slab, at, f[1])
 	for id: Vector2i in heaps:
-		job.out.append([id.x, id.y, heaps[id].arrays(), heaps[id].lamps])
+		job.out.append([id.x, id.y, heaps[id].arrays(), heaps[id].lamps, heaps[id].sizes])
 
 
 ## Where a rain pipe runs down, nobody hangs a box.
@@ -230,7 +232,9 @@ func _lay(heaps: Dictionary, layer: int, piece: Array, at: Transform3D, roof := 
 		if _reach[part[0]] > 0.0 and not piece[part[1]][0].is_empty() and not (part[0] == SHADE and layer == TRIM):
 			_heap(heaps, part[0], at.origin).add(piece[part[1]], at, roof, seed)
 	if not piece[3].is_empty():
-		_heap(heaps, layer, at.origin).lamps.append_array(at * (piece[3] as PackedVector3Array))
+		var heap := _heap(heaps, layer, at.origin)
+		heap.lamps.append_array(at * (piece[3] as PackedVector3Array))
+		heap.sizes.append_array(piece[4])
 
 
 func _heap(heaps: Dictionary, layer: int, at: Vector3) -> Heap:

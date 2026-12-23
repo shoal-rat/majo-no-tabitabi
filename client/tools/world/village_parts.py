@@ -212,15 +212,22 @@ def gate(t):
         t.lay("5_11", "torch", (-1250.0 + 3.2 * s, 53.2, 405.0 + d[0]), math.pi, seed=s)
 
 
-def cottage(t):
-    """Field stones under the forest cottage's timber, but for its door."""
-    for (x, z), (a, b) in (((2055.0, -12.0), (0, -1)), ((2041.0, -35.0), (1, 0)), ((2071.0, -35.0), (-1, 0))):
+def fronts(t):
+    """Timber for the two houses the story lives in, field stones under their walls, but for the doors."""
+    t.lay("18_9", "front", (2055.0, 24.0, -26.74), 0.0, seed=0)
+    t.lay("18_10", "front", (2220.0, 19.0, 56.26), 0.0, seed=1)
+    for v in (t.out["18_9"]["front"], t.out["18_10"]["front"]):
+        v[5] = 0xB5562F                            # the tiles of the hood over the door
+    for v, x in enumerate((2060.76, 2049.24)):
+        t.lay("18_9", "border", (x, 24.0, -26.74), 0.0, seed=v)
+    for key, floor, (x, z), (a, b) in (("18_9", 24.0, (2055.0, -12.0), (0, -1)), ("18_9", 24.0, (2041.0, -35.0), (1, 0)), ("18_9", 24.0, (2071.0, -35.0), (-1, 0)),
+                                       ("18_10", 19.0, (2220.0, 64.0), (0, -1))):
         n, r = np.array([a, 0.0, b]), np.array([-b, 0.0, a])
         yaw = math.atan2(-a, -b)
         run = []
         for k in np.arange(-9, 9.01, 0.25):
             p = np.array([x, 0, z]) + r * k
-            low = [t.hits.ray((p[0], 24.0 + h, p[2]), n, 20.0) for h in (0.15, 0.42)]
+            low = [t.hits.ray((p[0], floor + h, p[2]), n, 20.0) for h in (0.15, 0.42)]
             far = max(v[0] for v in low)
             run.append((k, far) if low[0][1] >= 0 and low[1][1] >= 0 and 5.5 < far < 16.0 else None)
         start = None
@@ -234,7 +241,7 @@ def cottage(t):
                     m = (run[start][0] + run[k - 1][0]) / 2
                     p = np.array([x, 0, z]) + r * m + n * min(v[1] for v in run[start:k])
                     p[1] = float(ground(t.h, p[0], p[2])) - 0.02
-                    t.lay("18_9", "footing", p, yaw, long + 0.2, k)
+                    t.lay(key, "footing", p, yaw, long + 0.2, k)
                 start = k if k < len(run) and run[k] else None
 
 
@@ -247,7 +254,7 @@ def main():
     taken = busy(t)
     gate(t)
     along(t, taken)
-    cottage(t)
+    fronts(t)
     count = collections.Counter({k: 0 for k in KINDS})
     text = []
     for key, kinds in t.out.items():
