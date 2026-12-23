@@ -7,7 +7,7 @@ const Trail := preload("res://systems/story/kit/trail.gd")
 var _trail
 var _pts: Array = []
 var _off := false
-var _gone := false
+var _sent                      # the piece that has been sent off (a mark is built anew each time she comes near)
 
 
 func enter(_restore: bool) -> void:
@@ -25,9 +25,9 @@ func enter(_restore: bool) -> void:
 ## The stones set out when she is there to see it.
 func _set_out() -> void:
 	var q = B.marks.piece(str(d.go[0]), str(d.go[1]))
-	if q:
+	if q and not is_same(q, _sent):
 		q.go()
-		_gone = true
+		_sent = q
 
 
 func _show() -> void:
@@ -42,7 +42,7 @@ func _show() -> void:
 func tick(_dt: float, near: bool) -> int:
 	if not near:
 		return 0
-	if d.has("go") and not _gone:
+	if d.has("go"):
 		_set_out()
 	var P = pl()
 	var r := num("r", 4.0) * slack()
