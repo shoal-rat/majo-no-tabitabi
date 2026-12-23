@@ -529,6 +529,13 @@ func say(script: String, npc: String, vars = null) -> Dictionary:
 	return r if r is Dictionary else {}
 
 
+## A talk heard to its end (or skipped). One that is cut off, because she leaves for the title in the middle of it, settles
+## nothing: the errand waits where it was.
+func _told(script: String, npc: String, vars = null) -> bool:
+	var r := await say(script, npc, vars)
+	return not r.get("aborted", false)
+
+
 func talk(npc: String) -> void:
 	if not can_talk():
 		return
@@ -546,8 +553,7 @@ func talk(npc: String) -> void:
 	var s = step_of(id)
 	if npc == "greta":
 		if s == "deliver":
-			await say("er_letter_deliver", npc)
-			if step_of(id) == "deliver":
+			if await _told("er_letter_deliver", npc) and step_of(id) == "deliver":
 				advance(id)
 		else:
 			await say("er_letter_greta", npc)
@@ -555,11 +561,11 @@ func talk(npc: String) -> void:
 		return
 	if r == null:
 		var res := await say(id + "_offer", npc)
-		if id == "er_hat":
-			accept(id)       # the hat is already gone: she just goes
-			hat.launch()
-		elif res.get("result") == "yes" and knows(e):
+		# the hat is already gone: she just goes
+		if (id == "er_hat" or (res.get("result") == "yes" and knows(e))) and not res.get("aborted", false):
 			accept(id)
+			if id == "er_hat":
+				hat.launch()
 		talking = false
 		return
 	if str(r.get("s", "")) == "done":
@@ -570,8 +576,7 @@ func talk(npc: String) -> void:
 	var last := str(steps[steps.size() - 1])
 	if s == last and (id != "er_ford" or ford.across):
 		var vars = {"note": G.t("gameplay.wilds.note.1")} if id == "er_stars" else null
-		await say(id + "_" + str(s), npc, vars)
-		if step_of(id) == s:
+		if await _told(id + "_" + str(s), npc, vars) and step_of(id) == s:
 			complete(id)
 		talking = false
 		return

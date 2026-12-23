@@ -114,6 +114,19 @@ func _talk(id: String) -> void:
 	t.ok(not E.talking, "%s: the talk played through" % id)
 
 
+## The same talk, but she leaves for the title after its first words: nothing may be settled by that.
+func _leave(id: String) -> void:
+	var n = E.travellers.get_npc(id)
+	await _place(n.pos + Vector3(1.6, 0, 1.2))
+	await _until(func(): return E.travellers.is_present(id), 900)
+	E.talk(id)
+	await _ticks(12)
+	t.ok(E.talking, "%s has begun to talk" % id)
+	g.sys("story").dialogue.reset()
+	await _ticks(2)
+	t.ok(not E.talking, "%s stops when she leaves" % id)
+
+
 func _lm(id: String) -> Vector3:
 	for l in g.data("landmarks", {}).get("LANDMARKS", []):
 		if str(l.id) == id:
@@ -191,12 +204,18 @@ func _letter() -> void:
 	var inv0 := int(sv.state.inventory.get("dango", 0))
 	var dust0 := int(sv.state.inventory.get("stardust", 0))
 	t.ok(not E._present("greta"), "the sister is not out before the letter")
+	await _leave("marta")
+	t.ok(E.rec("er_letter") == null, "an offer she did not hear to its end is not accepted")
 	await _talk("marta")
 	t.eq(E.step_of("er_letter"), "deliver", "the letter accepted: deliver")
 	t.ok(events["errand:accepted"].size() == 1, "errand:accepted")
 	t.ok(E.travellers.home("greta") and E._present("greta"), "now the sister is out at the west farm")
+	await _leave("greta")
+	t.eq(E.step_of("er_letter"), "deliver", "a talk cut off delivers nothing")
 	await _talk("greta")
 	t.eq(E.step_of("er_letter"), "reply", "delivered: the reply goes back")
+	await _leave("marta")
+	t.eq(E.step_of("er_letter"), "reply", "nor does it end the errand")
 	await _talk("marta")
 	t.ok(E.is_done("er_letter"), "the reply read: done")
 	t.ok(events["errand:done"].size() == 1, "errand:done")
@@ -215,6 +234,8 @@ func _hat() -> void:
 	await _until(func(): return E.travellers.is_present("otto"), 900)
 	await _ticks(2)
 	t.ok(H.state == "head" and H.mesh.get_parent() is BoneAttachment3D, "the hat sits on the painter's head")
+	await _leave("otto")
+	t.ok(H.state == "head" and E.rec("er_hat") == null, "the hat stays on when she leaves before the gust")
 	await _talk("otto")
 	t.eq(H.state, "fly", "the offer's gust took it (dialogue hook errand:hatOff)")
 	t.eq(E.step_of("er_hat"), "chase", "and the chase is on")

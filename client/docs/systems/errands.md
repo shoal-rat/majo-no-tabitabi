@@ -25,7 +25,8 @@ numbers as web 2.1.0.
 - Travellers are out only with the broom; a new offer steps aside while the tracked main-quest step's target is
   within ERRAND_CLEAR 220 m of them (a running errand keeps its traveller). Talk = the story's dialogue
   (`gameplay.errands.dlg.<id>_offer|_wait|_<last step>|_after`), {interact} within 2.8 m, not during a race, a scene,
-  the spar or the finale. Without the needed spell she only hears the trouble.
+  the spar or the finale. Without the needed spell she only hears the trouble. A talk cut off half way (she leaves for
+  the title) settles nothing: no errand accepted, no step taken, no reward.
 - **er_hat**: the offer's line `do: errand:hatOff` (a dialogue hook) tears the hat off; it rides the wind along
   HAT.path (7.2 m/s, wobble, the elements' wind), shies from her hand within 7 m (dodge 11), a wind spell whose line
   passes within gustR 3.2 (+6 %/m, reach 48 m) carries it back toward her for 1.6 s; uncaught after 80 s it settles in
