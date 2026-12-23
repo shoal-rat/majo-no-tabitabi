@@ -198,5 +198,18 @@
 			{ "when": { "byway": { "id": "shy_boat", "end": "own" } }, "dlg": "shy_boat_adele_own" },
 			{ "dlg": "shy_boat_rock" }
 		]
+	},
+	"bw_ruben": {
+		"asset": "char_elaina_father",
+		"tint": [["coat", "#6d7a4e"], ["blouse|collar", "#efe3c4"], ["Hair", "#5a4636"], ["trouser|pants", "#6b5a4a"]],
+		"scale": 1.02,
+		"when": { "done": "apprentice" },
+		"spots": [{ "at": { "p": [-1560.2, 31.2] }, "face": 1.9 }],
+		"chat": [
+			{ "when": { "byway": { "id": "white_crown", "end": "calm", "after_h": 20 } }, "dlg": "white_crown_after_calm2" },
+			{ "when": { "byway": { "id": "white_crown", "end": "calm" } }, "dlg": "white_crown_after_calm" },
+			{ "when": { "byway": { "id": "white_crown", "end": "felled", "after_h": 20 } }, "dlg": "white_crown_after_felled2" },
+			{ "when": { "byway": { "id": "white_crown", "end": "felled" } }, "dlg": "white_crown_after_felled" }
+		]
 	}
 }

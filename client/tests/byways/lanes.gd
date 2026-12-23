@@ -47,6 +47,9 @@ const ROWS := [
 	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"how": {"over": "ice", "wait": "peek"}, "pick": {"shy_boat_moor": "own"}}, "end": "own"},
 	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"how": {"over": "raft"}, "pick": {"shy_boat_moor": "own"}}, "end": "own"},
 	{"lane": "e", "id": "shy_boat", "hour": 9.0, "before": {"loose_pages": "whole", "lantern_load": "bright"}, "plan": {"how": {"over": "fast"}, "pick": {"shy_boat_moor": "loose"}}, "end": "loose"},
+	{"lane": "e", "id": "white_crown", "hour": 9.0, "before": {}, "plan": {"how": {"stag": ""}}, "end": "calm", "suite": true},
+	{"lane": "e", "id": "white_crown", "hour": 9.0, "before": {}, "plan": {"how": {"stag": "fell"}}, "end": "felled"},
+	{"lane": "e", "id": "white_crown", "hour": 9.0, "before": {}, "plan": {"how": {"stag": "night"}}, "end": "calm"},
 ]
 
 

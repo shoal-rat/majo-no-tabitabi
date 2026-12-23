@@ -1,5 +1,5 @@
 extends "res://systems/byways/marks/piece.gd"
-## stall — a table somebody keeps for her: {fn, at, face, goods, per_day = 1, prompt, dlg? (said the first time)}. What it
+## stall — a table somebody keeps for her: {fn, arg?, at, face, goods, per_day = 1, prompt, dlg? (said the first time)}. What it
 ## holds is hers, once a day of the byways' clock. goods: an item id, {dust: n}, or a list of these (one after another,
 ## a new one each day); {variant: goods} when the mark has variants.
 
@@ -9,7 +9,7 @@ var _full: Node3D
 
 func build() -> void:
 	var at := Places.at(d.at)
-	_node = add(Props.make(str(d.fn)), at, Places.yaw(d.at, float(d.get("face", 0.0))))
+	_node = add(Props.make(str(d.fn), d.get("arg")), at, Places.yaw(d.at, float(d.get("face", 0.0))))
 	_full = _node.get_node_or_null("Goods")
 	if d.has("col"):
 		Props.WP.collider(root, at, float(d.col[0]), at.y - 0.3, at.y + float(d.col[1]), id)

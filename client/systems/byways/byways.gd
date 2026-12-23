@@ -35,7 +35,7 @@ const LAKE_NEAR := 380.0
 const COLOR := "#cfe6a8"
 const COLOR_RAIN := "#8fc4ee"
 const EVENTS := ["spell:cast", "element:combo", "craft:restored", "enemy:killed", "enemy:aggro", "player:damaged",
-	"wilds:found", "wilds:solved", "clue:earned", "board:solved", "combat:campCleared", "wind:awake", "player:respawn", "byway:mark"]
+	"element:reaction", "wilds:found", "wilds:solved", "clue:earned", "board:solved", "combat:campCleared", "wind:awake", "player:respawn", "byway:mark"]
 
 var quests: Dictionary = {}
 var order: Array = []

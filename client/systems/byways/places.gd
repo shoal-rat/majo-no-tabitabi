@@ -3,7 +3,7 @@ extends RefCounted
 ##   {lm, x, z}      metres in a landmark's own frame (the heading it was baked with)
 ##   {way, x, z}     metres in a wayside's frame (data/gen/waysides.json: eastFold, standingStones …)
 ##   {p: [x, z]}     world metres; {p: [x, y, z]} is taken as it is
-##   {npc}           where that person stands · {var} a position the run keeps · {from: place, x, z} beside another place
+##   {npc}           where that person stands · {var, run?} a position the run (or that quest's) keeps · {from: place, x, z} beside another place
 ## Height: the ground there + `y` (default 0); `top: true` measures from the highest collider, `abs: true` makes y absolute.
 ##   {by: "way", wood: place, quarry: place}  one of several, by a variable of the run
 ##   {shore: [x, z], to: [x, z], back = 1.5}  the last dry step on the way from a spot on land to one in the water
@@ -23,6 +23,8 @@ static func at(ref, run = null) -> Vector3:
 	if ref.has("by"):
 		return at(ref.get(str(run.vars.get(str(ref.by), ""))), run) if run else INF_AT
 	if ref.has("var"):
+		if ref.has("run"):
+			run = G.sys("byways").runs.get(str(ref.run))
 		var v = run.vars.get(str(ref["var"])) if run else null
 		return Vector3(float(v[0]), float(v[1]), float(v[2])) if v is Array and v.size() == 3 else Vector3.INF
 	if ref.has("npc"):
@@ -102,12 +104,12 @@ static func _shore(o: Dictionary) -> Vector3:
 	return _world([p.x, p.y], o)
 
 
-## The highest solid under (x, z), at least the ground.
-static func surface(x: float, z: float, ground: float) -> float:
+## The highest solid under (x, z) from `up` metres above the ground on, at least the ground.
+static func surface(x: float, z: float, ground: float, up := 40.0) -> float:
 	var W = G.sys("world")
 	if W == null or not (W.root is Node3D) or not W.root.is_inside_tree():
 		return ground
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, ground + 40.0, z), Vector3(x, ground - 0.5, z), 1)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, ground + up, z), Vector3(x, ground - 0.5, z), 1)
 	var hit: Dictionary = W.root.get_world_3d().direct_space_state.intersect_ray(q)
 	return maxf(ground, float(hit.position.y)) if hit else ground
 

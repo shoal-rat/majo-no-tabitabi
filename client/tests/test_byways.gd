@@ -96,7 +96,8 @@ func _data() -> void:
 				need.call("byways.%s.n.%s" % [id, n])
 		_names(q, need, folk, marks)
 	for who in folk:
-		need.call("byways.name." + who)
+		if not folk[who].get("guest", false):
+			need.call("byways.name." + who)
 		_names(folk[who], need, folk, marks)
 	_names(marks, need, folk, marks)
 	for m in g.data("byways/mail"):
@@ -161,7 +162,7 @@ func _sites() -> void:
 		var list: Array = []       # [place, what, a person stands here]
 		for who in folk:
 			if who == str(q.giver) or JSON.stringify(q.nodes).contains(who):
-				for s in folk[who].spots:
+				for s in folk[who].get("spots", []):
 					list.append([s.at, who, true])
 		_refs(q.nodes, id, list)
 		for m in B.marks.defs:
@@ -206,6 +207,8 @@ func _on_land(id: String, list: Array, home: Vector3, seen: Dictionary, windy: b
 			t.ok(W.water_level_at(at.x, at.z) < h + 0.15, "%s: %s is on dry land (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
 		if bells and not windy:
 			t.ok(bells.locked_at(at) < 0, "%s: %s lies in no closed pass of the wind (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
+		if row[0].get("water", false):
+			t.ok(W.water_level_at(at.x, at.z) > h + 0.2, "%s: %s is on the water (%s)" % [id, row[1], at.snapped(Vector3.ONE)])
 		if row[0].get("top", false):
 			t.ok(at.y > h + 3.0, "%s: %s is on a roof (%s, %.1f m up)" % [id, row[1], at.snapped(Vector3.ONE), at.y - h])
 		if row[2]:
@@ -244,7 +247,7 @@ func _refs(o, name: String, out: Array) -> void:
 		for v in o:
 			_refs(v, name, out)
 	elif o is Dictionary:
-		if o.has("p") or o.has("lm") or o.has("way"):
+		if o.has("p") or o.has("lm") or o.has("shore") or o.has("way") and o.has("x"):
 			out.append([o, name, false])
 			return
 		for k in o:

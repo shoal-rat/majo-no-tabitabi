@@ -203,5 +203,67 @@
 			"pool": { "reward": { "dust": 60, "items": { "sun_tea": 1 } }, "effects": [{ "world": { "id": "valley_garden", "v": "pool" } }, { "world": "valley_pool" }] },
 			"thyme": { "reward": { "dust": 60, "items": { "sun_tea": 1 } }, "effects": [{ "world": { "id": "valley_garden", "v": "thyme" } }] }
 		}
+	},
+	{
+		"id": "white_crown",
+		"giver": "bw_ruben",
+		"rumour_r": 70,
+		"offer": { "when": { "done": "apprentice", "hour": [6, 20] }, "start": "signs" },
+		"nodes": {
+			"signs": {
+				"music": "wood",
+				"all": [
+					{
+						"k": "search",
+						"n": 3,
+						"prompt": "look",
+						"sfx": "crystal_chime",
+						"stays": true,
+						"lift": 0.0,
+						"reach": 2.8,
+						"area": { "p": [-1537, 10], "r": 26 },
+						"spots": [
+							{ "p": [-1548, 2], "prop": "frost_ring", "found": "byways.white_crown.got.ring" },
+							{ "p": [-1531, -3], "prop": "rubbed_snag", "face": 0.4, "found": "byways.white_crown.got.snag" },
+							{ "p": [-1526, 24], "prop": "ice_thorn", "y": 0.03, "found": "byways.white_crown.got.thorn" }
+						]
+					}
+				],
+				"next": [{ "to": "stag" }]
+			},
+			"stag": {
+				"enter": [{ "say": { "dlg": "white_crown_signs" } }],
+				"all": [
+					{
+						"k": "hunt",
+						"at": { "p": [-1477, 13] },
+						"face": 1.2,
+						"foe": { "t": "froststag", "hp": 0.9 },
+						"body": "stag",
+						"thorn": { "fn": "ice_thorn", "bone": "Head", "at": [0.13, 1.86, 0.7] },
+						"under": 0.4,
+						"need": 3,
+						"sleep": [21, 5],
+						"hold": 5,
+						"gone": { "p": [-1476, -30] },
+						"shown": "byways.white_crown.shown",
+						"soft": "byways.white_crown.soft",
+						"var": "how",
+						"left": "spot"
+					}
+				],
+				"next": [{ "to": "horn" }]
+			},
+			"horn": { "all": [{ "k": "talk", "at": { "var": "spot" }, "lift": 0.3, "r": 3.2, "prompt": "pick", "dlg": "white_crown_horn" }], "next": [{ "to": "home" }] },
+			"home": { "all": [{ "k": "talk", "npc": "bw_ruben", "dlg": "white_crown_home" }], "next": [{ "if": "how==calm", "to": "end:calm" }, { "to": "end:felled" }] }
+		},
+		"ends": {
+			"calm": {
+				"reward": { "dust": 60, "items": { "moss_drops": 2 } },
+				"effects": [{ "world": "stag_pass" }, { "world": "stag_meadow" }, { "world": { "id": "ruben_stall", "v": "moss" } }],
+				"unlock": ["hive_ledger"]
+			},
+			"felled": { "reward": { "dust": 60, "items": { "horn_powder": 2 } }, "effects": [{ "world": { "id": "ruben_stall", "v": "powder" } }], "unlock": ["hive_ledger"] }
+		}
 	}
 ]

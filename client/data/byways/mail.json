@@ -10,5 +10,6 @@
 	{ "id": "cecile", "when": { "byway": { "id": "borrowed_rain", "after_h": 24 } }, "gift": { "items": { "berry": 3 } } },
 	{ "id": "lotta", "when": { "byway": { "id": "blue_tail", "after_h": 24 } }, "gift": { "items": { "button_biscuit": 1 } } },
 	{ "id": "otto", "when": { "byway": { "id": "three_sketches", "after_h": 30 } }, "gift": { "items": { "paint_nuts": 1 } } },
-	{ "id": "simon", "when": { "byway": { "id": "shy_boat", "after_h": 26 } }, "gift": { "items": { "salt_mussels": 1 } } }
+	{ "id": "simon", "when": { "byway": { "id": "shy_boat", "after_h": 26 } }, "gift": { "items": { "salt_mussels": 1 } } },
+	{ "id": "ruben", "when": { "byway": { "id": "white_crown", "after_h": 28 } }, "gift": { "dust": 15 } }
 ]

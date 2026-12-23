@@ -4885,5 +4885,366 @@
    "who": "narrator",
    "text": "「贻贝趁热吃。」"
   }
+ ],
+ "byways.name.bw_ruben": "鲁本",
+ "byways.white_crown.title": "白角的药",
+ "byways.white_crown.place": "石门以东的草地",
+ "byways.white_crown.desc": "书上说白角磨粉能治咳嗽。白角长在一头鹿头上，鹿不同意。",
+ "byways.white_crown.said": "咳。你看地上，它路过的地方都留着字。我不识鹿的字。",
+ "byways.white_crown.said.stag": "打不过就跑。它追不远。它自己也难受。",
+ "byways.white_crown.rumour": "西边林子外头停着一辆药车，车主咳得比病人还厉害",
+ "byways.white_crown.n.signs": "看看那头鹿留下了什么（草地上，三处）",
+ "byways.white_crown.n.stag": "去林子边上找那头白角的鹿",
+ "byways.white_crown.hint.stag": "冰怕什么，那根刺就怕什么。等它站不稳，角根会露出来。夜里它睡在草地上，走近的时候慢一点。",
+ "byways.white_crown.n.horn": "看看它留下的东西",
+ "byways.white_crown.n.home": "回去找鲁本",
+ "byways.white_crown.got.ring": "草冻成了一个圈。蹄印一个踩着一个，全朝同一边转。",
+ "byways.white_crown.got.snag": "枯树干蹭得发亮，只蹭了一边。上面的冰是横着长的。",
+ "byways.white_crown.got.thorn": "一片蓝冰，晒在太阳底下，一点也没化。",
+ "byways.white_crown.shown": "它晃了一下，歪着头。左边的角根里扎着一根冰刺，正在发蓝光。",
+ "byways.white_crown.soft": "它睡着了，睡得不好：耳朵一直在抖，角根上有一点蓝光。",
+ "byways.white_crown.sign.powder": "白角粉",
+ "byways.white_crown.sign.moss": "霜苔糖",
+ "byways.white_crown.end.calm": "旧角自己掉了，咳嗽也好了。山口的鹿见了人，抬一抬头，接着吃草。",
+ "byways.white_crown.end.felled": "药磨出来了，咳嗽还在。白角粉卖得很好，买的人都还咳着。",
+ "byways.white_crown.keep.calm": "山口林子里的鹿不再顶人了，一天可以摸一次。鲁本的车上有霜苔糖，每天给你留一颗。",
+ "byways.white_crown.keep.felled": "鲁本在草地边卖白角粉，每天给你留一包。喝不喝随你。",
+ "byways.prompt.warm": "把手放上去，慢慢暖",
+ "byways.prompt.stroke": "摸一摸",
+ "byways.prompt.dose": "拿一份",
+ "gameplay.item.moss_drops.name": "霜苔糖",
+ "gameplay.item.moss_drops.desc": "鹿蹭角蹭出来的苔，熬了一夜。含着它说话，声音会好听一点。",
+ "gameplay.item.horn_powder.name": "白角粉",
+ "gameplay.item.horn_powder.desc": "治久咳。喝下去以后要忙着漱口，确实顾不上咳。",
+ "byways.dlg.white_crown_offer": [
+  {
+   "who": "narrator",
+   "text": "草地边停着一辆小车，四排抽屉，每个抽屉上都贴着一张纸。一个男人按着一本被风翻来翻去的书，一边找一边咳。"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "咳。劳驾，按住这一页。"
+  },
+  {
+   "who": "narrator",
+   "text": "书上画着一只白角，旁边写着：磨粉，温水送服，治久咳。"
+  },
+  {
+   "who": "elaina",
+   "text": "您是医生？"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "我是咳嗽的那个。医生是这本书。"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "白角就在那边，长在一头鹿头上。鹿不同意。"
+  },
+  {
+   "who": "elaina",
+   "text": "您跟它谈过了？"
+  },
+  {
+   "who": "narrator",
+   "text": "他转过身给你看外套的后摆。那里有个洞，洞口结着一圈霜。"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "开春的时候它不这样，站得老远看我熬药。这半个月，见什么顶什么，草都冻死了一片。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我去看看它怎么了」"
+    },
+    {
+     "goto": "no",
+     "text": "「它不同意，那就算了」"
+    }
+   ]
+  },
+  {
+   "who": "bw_ruben",
+   "text": "先看地上。它路过的地方都留着字。咳。我不识鹿的字。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "你跟它倒是一边的。咳，也好。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.white_crown_soon": [
+  {
+   "who": "bw_ruben",
+   "text": "夜里只有两样东西醒着，一样是它，一样是我的咳嗽。天亮再说。"
+  }
+ ],
+ "byways.dlg.white_crown_on": [
+  {
+   "who": "bw_ruben",
+   "text": "咳。看出什么了没有？"
+  }
+ ],
+ "byways.dlg.white_crown_on_stag": [
+  {
+   "who": "bw_ruben",
+   "text": "你要是打算夜里去，别骑扫帚。它耳朵比我好，好得多。"
+  }
+ ],
+ "byways.dlg.white_crown_aside": [
+  {
+   "who": "bw_ruben",
+   "text": "又来按书？",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「去看看那头鹿」"
+    },
+    {
+     "goto": "no",
+     "text": "「路过」"
+    }
+   ]
+  },
+  {
+   "who": "bw_ruben",
+   "text": "咳。谢谢你，也替它谢谢你。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "路过好。路过的人不咳嗽。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.white_crown_later": [
+  {
+   "who": "bw_ruben",
+   "text": "咳。我再翻翻，说不定后面写着别的。"
+  }
+ ],
+ "byways.dlg.white_crown_signs": [
+  {
+   "who": "elaina",
+   "text": "（转圈。蹭头。晒不化的冰。）"
+  },
+  {
+   "who": "elaina",
+   "text": "（它头上有东西，长错了地方。）"
+  }
+ ],
+ "byways.dlg.white_crown_horn": [
+  {
+   "who": "narrator",
+   "text": "旧角自己掉下来了，断口干干净净。那根冰刺把它冻在头上，冻了半个月。",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "narrator",
+   "text": "旁边的树皮上有一层霜白的苔，是蹭角蹭出来的。凑近一闻，鼻子里全是凉气。",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "elaina",
+   "text": "（刮一点带走吧。它不会介意的，这是它蹭剩下的。）",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "narrator",
+   "text": "半截白角躺在草里，断口上的冰正在慢慢化。",
+   "if": "bw:how==felled"
+  },
+  {
+   "who": "narrator",
+   "text": "林子里树枝响，一声比一声远。",
+   "if": "bw:how==felled"
+  },
+  {
+   "who": "elaina",
+   "text": "（它一次也没有回头。）",
+   "if": "bw:how==felled"
+  }
+ ],
+ "byways.dlg.white_crown_home": [
+  {
+   "who": "bw_ruben",
+   "text": "咳。……那是白角？",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "elaina",
+   "text": "它自己掉的。还有这个，蹭在树上的。",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "narrator",
+   "text": "鲁本先看角，再低头闻了闻手帕。他停了一下。又停了一下。",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "……我刚才是不是没有咳？",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "elaina",
+   "text": "没有。",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "narrator",
+   "text": "他把书从头翻到尾，没有一个字提到苔。",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "咳！……真的是白角。",
+   "if": "bw:how==felled"
+  },
+  {
+   "who": "narrator",
+   "text": "他磨了一小撮，兑上温水，喝了，坐下来等。你也陪他等。",
+   "if": "bw:how==felled"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "咳。",
+   "if": "bw:how==felled"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "大概得多喝几回。",
+   "if": "bw:how==felled"
+  },
+  {
+   "who": "elaina",
+   "text": "封底写了什么？"
+  },
+  {
+   "who": "narrator",
+   "text": "他把书翻过来。封底印着：著者，白角堂主人，专营各式兽角。"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "……哦。"
+  },
+  {
+   "who": "elaina",
+   "text": "那这只角呢？",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "narrator",
+   "text": "他想了想，把帽子挂了上去。高度正好。",
+   "if": "bw:how==calm"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "角都磨了，总不能再装回去。……我卖便宜一点吧。",
+   "if": "bw:how==felled"
+  }
+ ],
+ "byways.dlg.white_crown_after_calm": [
+  {
+   "who": "bw_ruben",
+   "text": "书我还留着，垫车轮正好。"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "山口那几头大的，今天也过来看了看我的抽屉。闻了一遍，挑了一个最贵的，吃了。"
+  }
+ ],
+ "byways.dlg.white_crown_after_calm2": [
+  {
+   "who": "bw_ruben",
+   "text": "有位太太来买治牙疼的，我说没有。她说书上说有。我问她，书是谁写的。"
+  },
+  {
+   "who": "elaina",
+   "text": "然后呢？"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "她想了一会儿，买了包糖走了。牙疼的人买糖。我没敢拦。"
+  }
+ ],
+ "byways.dlg.white_crown_after_felled": [
+  {
+   "who": "bw_ruben",
+   "text": "今天卖了七包。五个人回来说好多了。咳。"
+  },
+  {
+   "who": "elaina",
+   "text": "另外两个呢？"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "也回来了。没说话，光咳。"
+  }
+ ],
+ "byways.dlg.white_crown_after_felled2": [
+  {
+   "who": "bw_ruben",
+   "text": "昨天夜里草地上又冻了一个圈，就在我车边上。"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "它没顶车。转了一圈就走了。"
+  },
+  {
+   "who": "bw_ruben",
+   "text": "我把剩下的角埋在那个圈里了。粉还在卖，最后一批，咳，卖完就算。"
+  }
+ ],
+ "byways.dlg.stag_pass_touch": [
+  {
+   "who": "narrator",
+   "text": "它低下头，让你碰了碰角根。凉的，有一点扎手。"
+  },
+  {
+   "who": "elaina",
+   "text": "（上次来，这边的角是冲着我来的。）"
+  }
+ ],
+ "byways.dlg.stag_meadow_touch": [
+  {
+   "who": "narrator",
+   "text": "新角刚冒头，毛茸茸的，像两截没烤熟的面包。"
+  },
+  {
+   "who": "narrator",
+   "text": "它往你手心里呼了一口气。凉气钻进袖子，一直凉到胳膊肘。"
+  }
+ ],
+ "byways.dlg.mail_ruben": [
+  {
+   "who": "narrator",
+   "text": "鲁本的信，每行字后面都空着一小截。"
+  },
+  {
+   "who": "narrator",
+   "text": "「现在空着的地方，以前都是咳嗽。空习惯了，改不过来。」",
+   "if": "bwdone:white_crown.calm"
+  },
+  {
+   "who": "narrator",
+   "text": "「那头小的又来看我熬糖。我给它留了个位子，它不坐。」",
+   "if": "bwdone:white_crown.calm"
+  },
+  {
+   "who": "narrator",
+   "text": "「空着的地方是咳嗽，请自己读出来。」",
+   "if": "bwdone:white_crown.felled"
+  },
+  {
+   "who": "narrator",
+   "text": "「随信是最后一包粉的钱。粉我没寄。撒在门口防滑，倒是真的管用。」",
+   "if": "bwdone:white_crown.felled"
+  }
  ]
 }

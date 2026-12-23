@@ -1,8 +1,9 @@
 extends "res://systems/byways/objective.gd"
 ## ferry — bring somebody over the water, whatever way she thinks of: {npc, from: place (where they stand), to: {place, r =
-## 5}, scream = 9 (m/s they put up with behind her on the broom), timber? [places] (driftwood that lies about), var? ("broom" | "ice" | "raft"), cry? (a line when it
-## goes too fast), wet? (a line when they have had to swim back)}.
-## Broom: hover beside them and take them on; too fast and they take hold of the handle. Ice: they walk as far as it holds.
+## 5}, scream = 9 (m/s they put up with behind her on the broom), timber? [places] (driftwood that lies about), var?
+## ("broom" | "ice" | "raft"), cry? (a line when it goes too fast), wet? (a line when they have had to swim back)}.
+## Broom: hover beside them and take them on; too fast and they take hold of the handle. Ice: they walk as far as it
+## holds, and what freezes on their way holds three times as long.
 ## A raft: they step on whatever log comes near and off it at the other side. Whoever gets wet is back at the start.
 
 var _n                          # the traveller
@@ -48,12 +49,15 @@ func _ride() -> void:
 func _solid(p: Vector3) -> bool:
 	var W = G.sys("world")
 	var el = G.sys("elements")
-	if W == null or W.height_at(p.x, p.z) > W.water_level_at(p.x, p.z) - 0.15:
-		return true
-	if Places.surface(p.x, p.z, -50.0) > W.water_level_at(p.x, p.z) - 0.1:
+	if W == null or W.height_at(p.x, p.z) > W.water_level_at(p.x, p.z) - 0.15 or _top(p) > W.water_level_at(p.x, p.z) - 0.1:
 		return true
 	var f = el.floe_at(p) if el and el.has_method("floe_at") else null
 	return f is Dictionary and not f.is_empty()
+
+
+## What stands out of the water at p (a rock, a floe), at least its level less a metre.
+func _top(p: Vector3) -> float:
+	return Places.surface(p.x, p.z, G.sys("world").water_level_at(p.x, p.z) - 1.0, 3.0)
 
 
 func tick(dt: float, near: bool) -> int:
@@ -105,7 +109,7 @@ func tick(dt: float, near: bool) -> int:
 				var s := minf(1.25 * dt, 0.2)
 				var p: Vector3 = _n.pos + _u * s
 				var W = G.sys("world")
-				p.y = maxf(maxf(W.height_at(p.x, p.z), Places.surface(p.x, p.z, -50.0)), W.water_level_at(p.x, p.z) + 0.18)
+				p.y = maxf(maxf(W.height_at(p.x, p.z), _top(p)), W.water_level_at(p.x, p.z) + 0.18)
 				_n.pos = p
 				_n.face = atan2(_u.x, _u.z)
 				if _n.actor:
@@ -141,6 +145,15 @@ func _look_round() -> void:
 			_log = p
 			B.sfx("step_wood", {"pos": _n.pos, "vol": 0.9})
 			return
+
+
+func on_event(name: String, e: Dictionary) -> void:
+	if name == "element:reaction" and e.get("floe") is Dictionary:
+		var a := place("from")
+		var v: Vector3 = e.pos - a
+		var s := v.x * _u.x + v.z * _u.z
+		if s > -4.0 and s < Places.flat(a, place("to")) + 4.0 and absf(v.x * _u.z - v.z * _u.x) < 5.0:
+			e.floe.duration = 90.0
 
 
 func _over(how: String) -> int:

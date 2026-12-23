@@ -80,7 +80,8 @@ static func _one(k: String, v, run) -> bool:
 		"rain", "dry":
 			var W = G.sys("weather")
 			var P = G.sys("player")
-			var wet: bool = W != null and P != null and float(W.rain_at(P.pos)) > 0.3
+			var el = G.sys("elements")
+			var wet: bool = P != null and (W != null and float(W.rain_at(P.pos)) > 0.3 or el != null and el.weather.is_spell_rain_at(P.pos.x, P.pos.z))
 			return wet == (bool(v) if k == "rain" else not bool(v))
 		"cover":
 			var W = G.sys("weather")

@@ -176,7 +176,7 @@ func take(id: String) -> void:
 	var who := str(B.quests[id].giver)
 	for k in 3:
 		await go(beside(B.people.home_of(who)))
-		await R.until(func(): return B._open.get(id, "") != "" and B.people.npcs.is_present(who), 6.0)
+		await R.until(func(): return B._open.get(id, "") != "" and B.people.is_present(who), 6.0)
 		await speak_to(who)
 		if B.runs.has(id):
 			return
@@ -400,9 +400,9 @@ func speak_to(who: String) -> void:
 	if not (at is Vector3):
 		R.ok(false, "%s is about" % who)
 		return
-	var n = B.people.npcs.get_npc(who)
+	var n = B.people.traveller(who)
 	await go(at + Vector3(sin(n.face), 0, cos(n.face)) * 1.7)
-	await R.until(func(): return B.people.npcs.is_present(who), 8.0)
+	await R.until(func(): return B.people.is_present(who), 8.0)
 	if await use("words with " + who):
 		await read(func(): return not B.talking and not talking(), 90.0)
 
@@ -491,9 +491,9 @@ func _k_talk(r, o, _how: String) -> void:
 			await go(at + Vector3(2.0, 0, 1.0))
 			await read(func(): return o.over or r.closed, 40.0)
 			return
-		await R.until(func(): return B.people.npcs.is_present(who), 2.0)
-		await go(at + Vector3(sin(B.people.npcs.get_npc(who).face), 0, cos(B.people.npcs.get_npc(who).face)) * 1.7)
-		await R.until(func(): return B.people.npcs.is_present(who), 8.0)
+		await R.until(func(): return B.people.is_present(who), 2.0)
+		await go(at + Vector3(sin(B.people.traveller(who).face), 0, cos(B.people.traveller(who).face)) * 1.7)
+		await R.until(func(): return B.people.is_present(who), 8.0)
 	else:
 		await go(o.place("at") + Vector3(0.8, 0, 0.8))
 	if await use(str(o.d.get("npc", "at"))):
@@ -1263,7 +1263,6 @@ func _k_ferry(r, o, how: String) -> void:
 	var a: Vector3 = o.place("from")
 	var b: Vector3 = o.place("to")
 	if how == "ice":
-		var side: Vector3 = o._u.cross(Vector3.UP)
 		var n := ceili(a.distance_to(b) / 2.6)
 		await go(ground(b), {"r": 1.0})
 		for k in 3:
@@ -1273,27 +1272,34 @@ func _k_ferry(r, o, how: String) -> void:
 					break
 				if not o._solid(p):
 					await cast("ice", Vector3(p.x, W.water_level_at(p.x, p.z), p.z))
-					await R.f(6)
+					await R.f(12)
 			look_free()
+			say("    ice: %d floes, %s" % [g.sys("elements").floes.floes.size(), o._how])
 			await still(4.0, func(): return o.over)
 		await still(30.0, func(): return o.over)
 		return
 	if how == "raft":
 		var logs: Array = r.things.filter(func(x): return is_instance_valid(x) and x.type == "log")
-		await go(ground(b), {"r": 1.0})
+		var part = logs[0]
+		await go(a + Vector3(0, 1.0, 0) + o._u.cross(Vector3.UP) * 0.8, {"air": true, "r": 0.5})
+		P.dismount_broom("ground")
+		await still(0.8)
 		for k in 3:
-			var part = logs[0]
-			if not await KitRoute._grab(R, part):
-				await go(part.global_position + Vector3(0, 2.0, 0), {"air": true, "r": 2.0})
-				continue
-			await _hold(func(): return a + o._u * 2.2 + Vector3(0, 0.2, 0), 6.0, part)
+			if o._how != "raft" and await KitRoute._grab(R, part):
+				await _hold(func(): return a + o._u * 2.4 + Vector3(0, 0.2, 0), 6.0, part)
+				C.release(false)
+				await still(2.0, func(): return o._how == "raft")
+		say("    raft: %s, the log %.1f m off" % [o._how, flat(part.global_position)])
+		if await KitRoute._grab(R, part):      # out as far as the thread is long, then from the other side
+			await _hold(func(): return a + o._u * 12.5, 7.0)
 			C.release(false)
-			await still(2.0, func(): return o._how == "raft")
-			if o._how != "raft":
-				continue
-			await KitRoute._grab(R, part)
-			await _hold(func(): return part.global_position + o._u * 1.6 + Vector3(0, 0.1, 0), 40.0)
-			break
+		look_free()
+		await go(ground(b), {"r": 1.0, "air": true})
+		P.dismount_broom("ground")
+		await still(0.8)
+		if await KitRoute._grab(R, part):
+			await _hold(func(): return ground(b) - o._u * 2.6, 20.0)
+		look_free()
 		return
 	await go(a + Vector3(0, 1.0, 0) - o._u * 1.6, {"air": true, "r": 1.6})
 	await still(2.0, func(): return P.broom.speed < 3.0)
@@ -1306,6 +1312,40 @@ func _k_ferry(r, o, how: String) -> void:
 			top = o.num("scream", 9.0) * 0.8
 		await steer(b + Vector3(0, 1.4, 0), 1.0 if P.broom.speed < minf(top, flat(b) * 0.9 + 1.0) else 0.0)
 	inp.sim_release_all()
+
+
+## The beast: beaten until the thorn shows, then fire on it · "fell": beaten to the end · "night": softly, with warm hands.
+func _k_hunt(r, o, how: String) -> void:
+	var at: Vector3 = o.place("at")
+	if how == "night":
+		await set_hour(23.0)
+		await go(at + Vector3(14, 0, 14), {"r": 1.5})
+		await R.until(func(): return o._e != null, 5.0)
+		R.ok(o._asleep, "hunt: at night it lies asleep")
+		while o._e != null and flat(o._e.pos) > 2.0 and o._asleep:
+			await walk(o._e.pos, {"r": 1.8, "sec": 2.0, "k": 0.4})
+		await still(0.6)
+		if await use("the thorn"):
+			await still(9.0, func(): return o.st.has("how"))
+	else:
+		await go(at + Vector3(16, 0, 10), {"r": 2.0})
+		await R.until(func(): return o._e != null, 5.0)
+		var t0: float = R.game_time()
+		while o._e != null and not o.over and not r.closed and R.game_time() - t0 < 150.0:
+			var e = o._e
+			P.hp = maxf(P.hp, P.max_hp * 0.5)           # what is played here is the hunt, not her footwork
+			if e.pos.distance_to(P.pos) > 14.0:
+				look_free()
+				await walk(e.pos, {"r": 9.0, "sec": 1.2, "sprint": true})
+				continue
+			if o._open and how != "fell":
+				await cast("fire", e.center())
+			else:
+				await R.aim_at(e.center())
+				inp.sim_tap("attack")
+				await R.f(8)
+		look_free()
+	await R.until(func(): return o.over, 40.0)
 
 
 ## Her back to the water until something touches it. how "peek": she looks round twice.
