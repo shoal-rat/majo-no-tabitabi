@@ -38,6 +38,7 @@ const OVER_JABOT := [Vector2(1.286, 0.0710), Vector2(1.270, 0.0890), Vector2(1.2
 ## the yoke from its little frill down over the chest: height, half width, how far it reaches forward and back
 const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620], [1.3125, 0.0465, 0.0370, 0.0570], [1.2990, 0.0600, 0.0500, 0.0680], [1.2790, 0.0890, 0.0690, 0.0840],
 	[1.2480, 0.1300, 0.0800, 0.0850], [1.2050, 0.1480, 0.1010, 0.0900]]
+const OVER_SHOULDER := [1.3235, 1.3160, 1.3150, 1.3100, 1.2965, 1.2880]     # its heights at the sides, where it goes over the shoulders
 ## half a man's collar from its front edge round to the nape: degrees at the neck, then degrees, height and reach of the lower edge
 const LEAF := [[8.0, 24.0, 1.2240, 0.0900], [13.0, 31.0, 1.2310, 0.0930], [20.0, 41.0, 1.2400, 0.0955], [31.0, 53.0, 1.2480, 0.0970],
 	[45.0, 66.0, 1.2570, 0.0985], [62.0, 79.0, 1.2670, 0.0960], [80.0, 93.0, 1.2700, 0.0930], [99.0, 109.0, 1.2690, 0.0935],
@@ -78,7 +79,7 @@ static func _binds(skin: Skin) -> PackedInt32Array:
 	return out
 
 
-## The collar surface with the gathered yoke in place of its flaps; the cuffs stay.
+## The collar surface with the gathered yoke in place of its flaps, all round the neck and plain behind; the cuffs stay.
 static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 	var binds := _binds(skin)
 	if binds.size() < 5:
@@ -88,16 +89,18 @@ static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 	for panel: Array in Islands.panels(a):
 		if absf(p[panel[0]].x) > 0.3:
 			cuffs.append_array(PackedInt32Array(panel))
-	var s := Grid.Sheet.plain(YOKE.size(), 85 if fine else 21, binds[0])
+	var s := Grid.Sheet.plain(YOKE.size(), 101 if fine else 25, binds[0])
 	var tone := PackedColorArray()
 	tone.resize(cuffs.size())
 	tone.fill(Color.WHITE)
 	for r in s.rows:
-		var y: float = YOKE[r][0]
-		var open := smoothstep(1.306, 1.262, y) + 0.5 * smoothstep(1.314, 1.3215, y)
+		var open := smoothstep(1.306, 1.262, float(YOKE[r][0])) + 0.5 * smoothstep(1.314, 1.3215, float(YOKE[r][0]))
 		for j in s.cols:
-			var turn := deg_to_rad(lerpf(-118.0, 118.0, float(j) / (s.cols - 1)))
-			var pleat := cos(turn * 24.0 + 0.8 * sin(3.0 * turn)) if fine else 0.0
+			var u := 2.0 * j / (s.cols - 1) - 1.0
+			var deg := remap(absf(u), 0.0, 0.84, 0.0, 118.0) if absf(u) < 0.84 else remap(absf(u), 0.84, 1.0, 118.0, 180.0)
+			var turn := deg_to_rad(deg * signf(u))
+			var pleat := cos(turn * 24.0 + 0.8 * sin(3.0 * turn)) * smoothstep(150.0, 118.0, deg) if fine else 0.0
+			var y := lerpf(YOKE[r][0], OVER_SHOULDER[r], smoothstep(0.55, 0.95, absf(sin(turn))))
 			var reach: float = YOKE[r][2] + 0.010 if cos(turn) > 0.0 else YOKE[r][3] - 0.010
 			var out := Vector3(sin(turn), 0.0, cos(turn))
 			var i := r * s.cols + j

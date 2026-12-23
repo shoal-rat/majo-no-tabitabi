@@ -9,7 +9,7 @@ const DONE := &"fine_cut"
 const LINEN := 0.406
 const SILK := 0.531
 const ROSE := 0.281
-const OPEN := 0.030                      # m, how much lower the neck of her blouse is in front
+const OPEN := 0.012                      # m, how much lower the neck of her blouse is in front: a small notch at the throat
 ## the collar's leaf from the front edge round to the nape: degrees at the neck, degrees and height of its lower edge
 const LEAF := [[6.0, 23.0, 1.2305], [11.0, 30.0, 1.2360], [18.0, 40.0, 1.2440], [29.0, 52.0, 1.2510], [43.0, 65.0, 1.2560], [60.0, 79.0, 1.2585],
 	[79.0, 94.0, 1.2600], [99.0, 110.0, 1.2612], [119.0, 127.0, 1.2622], [139.0, 144.0, 1.2630], [160.0, 162.0, 1.2635], [180.0, 180.0, 1.2636]]
@@ -112,7 +112,7 @@ static func _reach(around: Array[PackedVector2Array], angle: float, y: float) ->
 
 ## How far the neck of her blouse is lower than at the nape, at an angle (0 in front).
 static func _open(angle: float) -> float:
-	return OPEN * exp(-pow(angle / 0.62, 2.0))
+	return OPEN * exp(-pow(angle / 0.28, 2.0))
 
 
 ## One half of a shirt collar: a stand round the neck, folded over at the top, falling to a point in front.
@@ -129,14 +129,14 @@ static func _collar(around: Array[PackedVector2Array], bind: int, side: float) -
 			s.uv[r * s.cols + j] = Vector2(stand[r][2], LINEN)
 		for r in FALL.size() + 3:         # the leaf, its edge, and its shade on the blouse
 			var under := r >= FALL.size()
-			var t: float = [1.0, 1.10, 1.16][r - FALL.size()] if under else FALL[r][0]
+			var t: float = [1.0, 1.12, 1.22][r - FALL.size()] if under else FALL[r][0]
 			var angle := lerpf(top, end, t)
 			var y: float = 1.3045 - drop + (LEAF[j][2] - 1.3045 + drop) * pow(t, 1.1)
 			var reach := _reach(around, angle * side, y)
 			reach += [0.0014, 0.0010, 0.0002][r - FALL.size()] if under else 0.0040 + 0.0050 * sin(PI * pow(minf(t, 0.97), 0.8)) - 0.0012 * t
 			var at := (stand.size() + r) * s.cols + j
 			s.p[at] = Vector3(sin(angle) * reach * side, y, cos(angle) * reach)
-			s.uv[at] = Vector2([0.010, 0.006, 0.030][r - FALL.size()] if under else FALL[r][1], LINEN)
+			s.uv[at] = Vector2([0.005, 0.005, 0.036][r - FALL.size()] if under else FALL[r][1], LINEN)
 	s.dress()
 	return s
 
@@ -230,6 +230,10 @@ static func _coat(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 ## One side of the turned collar: it lies on the coat, over the cap of the sleeve and round the front edge.
 static func _turned(cloth: Grid.Sheet, edge: int) -> Grid.Sheet:
 	var s := Grid.Sheet.plain(ROLL.size(), 25, 0)
+	var threads := []
+	threads.resize(Mesh.ARRAY_MAX)
+	threads[Mesh.ARRAY_BONES] = cloth.b
+	threads[Mesh.ARRAY_WEIGHTS] = cloth.w
 	var last := TURNED.size() - 1
 	for j in s.cols:
 		var way := float(j) / (s.cols - 1) * last
@@ -248,10 +252,13 @@ static func _turned(cloth: Grid.Sheet, edge: int) -> Grid.Sheet:
 			var at := r * s.cols + j
 			s.p[at] = p
 			s.uv[at] = Vector2(roll[3], ROSE)
-			var from := roundi(row) * cloth.cols + absi(edge - roundi(col))
-			for k in 4:
-				s.b[4 * at + k] = cloth.b[4 * from + k]
-				s.w[4 * at + k] = cloth.w[4 * from + k]
+			var r0 := mini(int(row), cloth.rows - 2)
+			var c0 := mini(int(col), cloth.cols - 2)
+			var from := r0 * cloth.cols + absi(edge - c0)
+			var on := -1 if edge else 1
+			var f := row - r0
+			var g := col - c0
+			Grid._blend(threads, s, at, [from, from + on, from + cloth.cols, from + cloth.cols + on], [(1.0 - f) * (1.0 - g), (1.0 - f) * g, f * (1.0 - g), f * g])
 	s.dress()
 	if s.n[5 * s.cols + 6].y < 0.0:
 		s.turn = true

@@ -63,14 +63,16 @@ static func _fit_panel(root: Node, label: String) -> void:
 		elif label == "traveller_sleeves":
 			if s % 4 == 0:
 				inner = _sleeve_cut(a)
-			_sleeve(a, s % 4, inner, _bind_like(mi.skin, "J_Sec_Sleeve%s_2_01" % ("L" if s < 4 else "R")))
+			var limb := "L" if s < 4 else "R"
+			_sleeve(a, s % 4, inner, _bind_like(mi.skin, "J_Sec_Sleeve%s_2_01" % limb))
+			_cap(a, _bind_like(mi.skin, "J_Bip_%s_Shoulder" % limb), _bind_like(mi.skin, "J_Bip_C_UpperChest"))
 		elif label == "traveller_satchel":
 			if s == 4:
 				_strap(a)
 			else:
 				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 				for i in v.size():
-					v[i] += SATCHEL * (0.018 * smoothstep(1.02, 0.915, v[i].y))
+					v[i] += SATCHEL * (0.006 * smoothstep(1.02, 0.915, v[i].y))
 				a[Mesh.ARRAY_VERTEX] = v
 		elif label == "elaina_ankle":
 			_boot(a)
@@ -88,12 +90,12 @@ static func _fit_panel(root: Node, label: String) -> void:
 ## How far a point of the jacket goes in to lie under the satchel, which hangs over it at her right hip. The cloak below it,
 ## 4 cm further in, goes along by less.
 static func _under_satchel(p: Vector3) -> Vector3:
-	var side := absf(p.x * -SATCHEL.z + p.z * -SATCHEL.x + 0.080)
+	var side := absf(p.x * SATCHEL.z - p.z * SATCHEL.x + 0.080)
 	if side > 0.150:
 		return Vector3.ZERO
 	var low := 0.33 * maxf(0.845 - p.y, 0.0)                     # the jacket stands out more the lower it hangs
 	var outer := smoothstep(0.148, 0.206, SATCHEL.dot(p) - low)     # slow enough that no layer overtakes another
-	return SATCHEL * (-(low + 0.002) * outer * smoothstep(0.150, 0.085, side) * smoothstep(0.68, 0.76, p.y) * smoothstep(0.95, 0.88, p.y))
+	return SATCHEL * (-(low + 0.006) * outer * smoothstep(0.150, 0.085, side) * smoothstep(0.68, 0.76, p.y) * smoothstep(0.95, 0.88, p.y))
 
 
 ## The satchel's broad strap follows the shoulder, over the turned collar and the cap of the sleeve, instead of standing out before it.
@@ -310,6 +312,32 @@ static func _reweigh(a: Array, chart: Array, old: Array) -> void:
 			for d in 4:
 				b[4 * chart[r][j] + d] = s.b[4 * (r * cols + j) + d]
 				w[4 * chart[r][j] + d] = s.w[4 * (r * cols + j) + d]
+	a[Mesh.ARRAY_BONES] = b
+	a[Mesh.ARRAY_WEIGHTS] = w
+
+
+## The cap of the sleeve lies under the turned collar and the strap, which follow the chest. It goes with them too and only lets go of
+## the chest towards the arm, or it would come through them whenever she lifts a shoulder.
+static func _cap(a: Array, shoulder: int, chest: int) -> void:
+	if shoulder < 0 or chest < 0:
+		return
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	for i in v.size():
+		var share := smoothstep(0.160, 0.085, absf(v[i].x))
+		var from := -1
+		var free := -1
+		for k in 4:
+			if w[4 * i + k] <= 0.0:
+				free = k
+			elif b[4 * i + k] == shoulder:
+				from = k
+		if share <= 0.0 or from < 0 or free < 0:
+			continue
+		b[4 * i + free] = chest
+		w[4 * i + free] = w[4 * i + from] * share
+		w[4 * i + from] *= 1.0 - share
 	a[Mesh.ARRAY_BONES] = b
 	a[Mesh.ARRAY_WEIGHTS] = w
 
