@@ -2,13 +2,16 @@ extends "res://systems/spells/tryouts/spot.gd"
 ## Light wings: five feathers hang in the air along a way down near the bell that lent her the wings, a little to the
 ## left, a little to the right, with motes drifting from one to the next. Only a gliding witch can take them; each rings
 ## a note higher than the last, and those she has taken stay taken, so a second jump only has to fetch the rest.
-## The data gives the ledge and where the feathers hang on the map; their height follows from the ledge's.
+## The data gives the ledge and where the feathers hang on the map; their height follows from the ledge's. Woods are planted
+## anew and felled trees grow back: where a crown stands in the way, the whole way swings about the ledge until it is free.
 
 const N := 5
 const REACH := 3.0             # to the tip of a wing
 const FALL := 2.3 / 9.5        # m down for every m of a glide (player.gd GLIDE_SINK, GLIDE_SPEED)
 const NOTES := [1.0, 1.122, 1.26, 1.498, 1.682]
 const MOTES := 13              # on the way to every feather
+const ROOM := 1.5              # m between the way and the next crown, or the grass under it
+const SWING := [0.0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5, 0.6, -0.6]
 
 static var _mesh: ArrayMesh
 static var _mat: ShaderMaterial
@@ -44,24 +47,72 @@ func marker():
 	return from if wanted() else null
 
 
-## Each feather hangs where a glide from the ledge passes it, at her own speed and sink.
 func _lay_out(bell: String) -> void:
 	_bell = bell
 	var r: Dictionary = A.D.glides[bell]
 	from = Vector3(r.from[0], ground(r.from[0], r.from[1]), r.from[1])
-	line.clear()
-	var last := from
-	var flown := 0.0
-	for q in r.line:
-		var p := Vector3(q[0], 0.0, q[1])
-		flown += Vector2(p.x - last.x, p.z - last.z).length()
-		p.y = maxf(from.y + 2.7 - FALL * flown, ground(p.x, p.z) + 1.7)
-		line.append(p)
-		last = p
+	line = _way_down(0.0)
 	at = line[0]
 
 
+## The way of the data turned about the ledge by `a`: each feather hangs where a glide passes it, at her speed and sink.
+func _way_down(a: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var last := from
+	var flown := 0.0
+	for q in A.D.glides[_bell].line:
+		var d := Vector2(q[0] - from.x, q[1] - from.z).rotated(-a)
+		var p := Vector3(from.x + d.x, 0.0, from.z + d.y)
+		flown += Vector2(p.x - last.x, p.z - last.z).length()
+		p.y = maxf(from.y + 2.7 - FALL * flown, ground(p.x, p.z) + 1.7)
+		out.append(p)
+		last = p
+	return out
+
+
+## The trees that stand about the way today.
+func _woods() -> Array:
+	var craft = G.sys("craft")
+	return craft.trees_near(from.lerp(line[-1], 0.5), from.distance_to(line[-1]) * 0.75 + 12.0) if craft else []
+
+
+## The least swing that keeps clear of these trees.
+func _find_way(trees: Array) -> void:
+	var best := -INF
+	for a: float in SWING:
+		var way := _way_down(a)
+		var room := _room(way, trees, best)
+		if room > best:
+			best = room
+			line = way
+		if best >= ROOM:
+			return
+
+
+## How near a way comes to a crown or to the grass; no more than `enough` is asked once it is worse than that.
+func _room(way: Array[Vector3], trees: Array, enough: float) -> float:
+	var least := INF
+	var a := from + Vector3(0, 2.7, 0)
+	for p in way:
+		var n := ceili(a.distance_to(p) / 1.5)
+		for i in range(1, n + 1):
+			var q := a.lerp(p, float(i) / n)
+			if Vector2(q.x - from.x, q.z - from.z).length() < 3.0:
+				continue
+			least = minf(least, q.y - ground(q.x, q.z))
+			for tree in trees:
+				var foot: Vector3 = tree.pos
+				var h: float = tree.height
+				if q.y > foot.y + h * 0.2 and q.y < foot.y + h + ROOM:
+					least = minf(least, Vector2(q.x - foot.x, q.z - foot.z).length() - minf(h * 0.42, 3.2 + h * 0.1))
+			if least <= enough:
+				return least
+		a = p
+	return least
+
+
 func build() -> void:
+	_find_way(_woods())
 	got.resize(N)
 	got.fill(false)
 	_gone.resize(N)
@@ -139,6 +190,7 @@ static func _paint() -> ShaderMaterial:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = preload("res://systems/spells/tryouts/light_feather.gdshader")
+		_mat.render_priority = 1         # over the crowns of the woods, which are drawn as glass too
 	return _mat
 
 

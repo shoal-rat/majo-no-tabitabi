@@ -88,6 +88,7 @@ func _round() -> void:
 			lo = minf(lo, h)
 			hi = maxf(hi, h)
 		t.ok(hi - lo < 0.85, "%s: level enough for the wagon (%.2f m)" % [s.id, hi - lo])
+		t.eq(g.sys("craft").trees_near(Vector3(s.x, 0, s.z), 4.8), [], "%s: no tree has been planted into it" % s.id)
 	t.eq(ids.size(), 6, "six waysides")
 	t.eq(D.stop(6), D.stop(0), "on the seventh day he is back at the first")
 

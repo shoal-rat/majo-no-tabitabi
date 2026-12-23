@@ -49,7 +49,8 @@ wells stand there from the first day and stay; feathers, crumbs and seals go whe
   (2.3 m for every 9.5 m), never less than 1.7 m over the grass. Only a gliding witch takes them, within 3 m. Each rings a
   note higher, and what she has taken stays taken, so a second jump only fetches the rest. The five lines run over the
   meadow at the post road, between the pines above the snow, along the rim of the gorge at the pass, over the southern
-  terraces and down towards the sea.
+  terraces and down towards the sea. Where a crown stands in the way by now, the whole line swings about the ledge, up to
+  34°, until it has 1.5 m of room (`_find_way`): the island may be replanted without a word to this file.
 - **Crumbs.** They gather where she learned the art, later wherever she sends the birds up outside a fight. They keep 3.2 m
   from her on foot and on the broom, and hold still for a paper bird.
 - **Hour plates.** Light that falls through the ring lands on the plate; one hour is a star of copper. By day the real sun
@@ -102,5 +103,6 @@ A plate or a well is one mesh with one collider. Wings: one mesh, one surface, a
 - `test_arts.gd`: a new journal knows none and says why; a save that has done it all knows them on load without a word; one
   star, fire or page short is short; every source is earned in play, read through line by line and put on the card; nothing
   happens in the air or in a fight; the page of spells counts for her; the save goes through JSON.
-- `test_tryouts.gd`: every place is played with the keys on the island as it is, all five feather lines flown in one glide.
+- `test_tryouts.gd`: every place is played with the keys on the island as it is, all five feather lines flown in one glide,
+  and laid anew round a tree planted in their way; no tree stands in a well or a plate.
 - `test_key_split.gd`, `test_light_wings.gd`, `test_magic.gd`: the keys, the flight, the spells.

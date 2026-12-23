@@ -212,6 +212,16 @@ func _feathers() -> void:
 		t.ok(F.marker() == null, "%s: the pin is gone" % id)
 		I.sim_release_all()
 		first = false
+		# a tree planted in the way: the whole of it swings about the ledge, no further than it has to
+		F._lay_out(id)
+		var was: Array[Vector3] = F.line
+		var foot := Vector3(was[2].x, W.height_at(was[2].x, was[2].z), was[2].z)
+		F._find_way([{"pos": foot, "height": maxf(9.0, was[2].y - foot.y + 3.0)}])
+		var near := INF
+		for q: Vector3 in F.line:
+			near = minf(near, Vector2(q.x - foot.x, q.z - foot.z).length())
+		var turned: float = absf(Vector2(was[4].x - F.from.x, was[4].z - F.from.z).angle_to(Vector2(F.line[4].x - F.from.x, F.line[4].z - F.from.z)))
+		t.ok(near > 4.5 and turned > 0.05 and turned < 0.61, "%s: a tree planted in the way stands beside it (%.1f m, %.2f rad)" % [id, near, turned])
 	P.set_state("air")
 
 
@@ -284,6 +294,7 @@ func _dial(id: String) -> void:
 	var place := f * Vector3(0, 0, -far)
 	await _go(place.x, place.z, D.yaw, D.at.y + 0.1 if id == "keep" else null)
 	t.ok(await _until(func(): return D.root != null, 60), "%s: built" % id)
+	t.eq(g.sys("craft").trees_near(D.at, 5.0), [], "%s: no tree has been planted into it" % id)
 	t.ok(D.marker() == null and not D._spot.visible, "%s: without sun magic it is a stone clock" % id)
 	_hers("sun")
 	A.state()["sun"]["tried"] = false
@@ -346,6 +357,7 @@ func _well(id: String, set_down: bool) -> void:
 	await _until(func(): return not story.dialogue.active, 60)
 	await _ticks(20)
 	t.ok(O.lid.global_position.distance_to(O.seat()) < 0.05, "%s: and the lid does not care" % id)
+	t.eq(g.sys("craft").trees_near(O.at, 4.0), [], "%s: no tree has been planted into it" % id)
 	_hers("moon")
 	S.select("moon")
 	await _go(O.at.x + 0.4, O.at.z + 4.6, PI)
