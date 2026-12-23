@@ -556,7 +556,7 @@ void light() {
 			}
 			if (combed || (hair_b.w > 0.0 && hair_b.z < 0.5)) {
 				// the sheen band along the strands (replaces the web's fixed ring on the head's roundness)
-				float ring = combed ? v_gloss * (cel_q.w > 0.0 ? 0.0 : 0.42)
+				float ring = combed ? v_gloss * (cel_q.w > 0.0 ? 0.0 : mix(0.42, 0.20, smoothstep(0.2, 0.6, cel_lum(a))))
 					: hair_sheen(N, V, L) * (0.45 + 0.55 * clamp(ndl * 0.8 + 0.3, 0.0, 1.0)) * hair_b.w * (cel_q.w > 0.0 ? 1.3 : 0.8);
 				float sun_e = cel_lum(Lc) / PI * (0.3 + 0.7 * key);
 				float lvl = mix((0.3 * irr_l + 1.4 * cel_lum(Lc) * mk) / PI, 0.9 * sun_e, day_k);
