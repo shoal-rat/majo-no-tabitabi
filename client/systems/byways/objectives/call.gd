@@ -29,6 +29,7 @@ func _lay() -> void:
 		holder().add_child(_node)
 		_node.global_position = _pts[_i]
 		_node.rotation.y = float(_i) * 1.7
+		mow(_pts[_i], 1.2)
 
 
 func tick(dt: float, near: bool) -> int:

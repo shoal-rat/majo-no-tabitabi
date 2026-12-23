@@ -1,0 +1,81 @@
+extends RefCounted
+## lanes — every byway to every one of its ends, played with real keys (tests/byways/play.gd). The suite plays the rows
+## marked `suite` in three files side by side, one for each quest (test_byways_play_a|b|c.gd, about a minute each);
+## `-- --byways=all` plays every row of the lane, `-- --byways=<quest>` those of one quest.
+##
+##   lane · id · hour of the day · before {quest: end} it needs behind it · plan (see play.gd) · end it must come to
+
+const Play := preload("res://tests/byways/play.gd")
+const LOAVES := {"loose_pages": "whole"}
+
+const ROWS := [
+	{"lane": "a", "id": "loose_pages", "hour": 10.0, "plan": {}, "end": "whole", "suite": true},
+	{"lane": "a", "id": "loose_pages", "hour": 10.0, "plan": {"how": {"knead": "wind", "wait": "rash", "loaves": "early"}, "pick": {"loose_pages_torn": "honey"}}, "end": "torn"},
+	{"lane": "a", "id": "loose_pages", "hour": 10.0, "plan": {"how": {"bake": "lose", "loaves": "burn"}, "pick": {"loose_pages_torn": "salt"}}, "end": "torn"},
+	{"lane": "a", "id": "loose_pages", "hour": 10.0, "plan": {"how": {"wait": "wind", "bake": "lose"}, "pick": {"loose_pages_torn": "plain"}}, "end": "torn"},
+	{"lane": "a", "id": "lantern_load", "hour": 16.5, "before": LOAVES, "plan": {"pick": {"lantern_load_where": "pier"}}, "end": "bright", "suite": true},
+	{"lane": "a", "id": "lantern_load", "hour": 16.5, "before": LOAVES, "plan": {"pick": {"lantern_load_where": "slope"}}, "end": "bright"},
+	{"lane": "a", "id": "lantern_load", "hour": 16.5, "before": LOAVES, "plan": {"pick": {"lantern_load_where": "both"}}, "end": "bright"},
+	{"lane": "a", "id": "lantern_load", "hour": 16.5, "before": LOAVES, "plan": {"how": {"carry": "rush"}, "pick": {"lantern_load_where": "pier"}}, "end": "few"},
+	{"lane": "a", "id": "mill_song", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"mill_song_song": "night"}}, "end": "night", "suite": true},
+	{"lane": "a", "id": "mill_song", "hour": 10.0, "before": LOAVES, "plan": {"how": {"big": "tear"}, "pick": {"mill_song_song": "day"}}, "end": "day"},
+	{"lane": "b", "id": "more_sheep", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"more_sheep_count": ["ten", "keep"]}}, "end": "keep", "suite": true},
+	{"lane": "b", "id": "more_sheep", "hour": 10.0, "before": LOAVES, "plan": {"how": {"tally": "nod"}, "pick": {"more_sheep_count": ["eleven", "free"]}}, "end": "free"},
+	{"lane": "b", "id": "more_sheep", "hour": 10.0, "before": LOAVES, "plan": {"how": {"herd": "poor"}}, "end": "wet"},
+	{"lane": "b", "id": "two_bakers", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"two_bakers_first": ["brace", "both"]}}, "end": "both", "suite": true},
+	{"lane": "b", "id": "two_bakers", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"two_bakers_first": ["brace", "mona"]}}, "end": "mona"},
+	{"lane": "b", "id": "two_bakers", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"two_bakers_first": ["brace", "bart"]}}, "end": "bart"},
+	{"lane": "b", "id": "two_bakers", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"two_bakers_first": ["go", "bart"]}}, "end": "pudding"},
+	{"lane": "c", "id": "fog_post", "hour": 4.0, "before": {"loose_pages": "whole", "two_bakers": "both"}, "plan": {"pick": {"fog_post_offer": "quarry", "fog_post_door": "told"}}, "end": "told", "suite": true},
+	{"lane": "c", "id": "fog_post", "hour": 4.0, "before": {"loose_pages": "whole", "two_bakers": "both"}, "plan": {"pick": {"fog_post_offer": "wood", "fog_post_door": "quiet"}}, "end": "quiet"},
+	{"lane": "c", "id": "fog_post", "hour": 4.0, "before": {"loose_pages": "whole", "two_bakers": "both"}, "plan": {"how": {"wood": "leave"}, "pick": {"fog_post_offer": "wood", "fog_post_door": "quiet"}}, "end": "quiet"},
+	{"lane": "c", "id": "fog_post", "hour": 4.0, "before": {"loose_pages": "whole", "two_bakers": "both"}, "plan": {"how": {"quarry": "caught", "think": "wrong"}, "way": {"sort": "think"}, "pick": {"fog_post_offer": "quarry"}}, "end": ""},
+	{"lane": "c", "id": "walking_stones", "hour": 9.0, "before": {"loose_pages": "whole", "two_bakers": "both"}, "plan": {}, "end": "hearth", "suite": true},
+	{"lane": "c", "id": "walking_stones", "hour": 9.0, "before": {"loose_pages": "whole", "two_bakers": "both"}, "plan": {"pick": {"walking_stones_tell": "pegs"}}, "end": "pegs"},
+	{"lane": "c", "id": "walking_stones", "hour": 9.0, "before": {"loose_pages": "whole", "two_bakers": "both"}, "plan": {"cards": {"goal": "bw_stars"}}, "end": "myth"},
+	{"lane": "c", "id": "borrowed_rain", "hour": 9.0, "before": {"loose_pages": "whole", "walking_stones": "hearth"}, "plan": {"how": {"water": "well"}, "pick": {"borrowed_rain_grow": "blue"}}, "end": "bed", "suite": true},
+	{"lane": "c", "id": "borrowed_rain", "hour": 9.0, "before": {"loose_pages": "whole", "walking_stones": "hearth"}, "plan": {"how": {"water": "one"}}, "end": "thyme"},
+	{"lane": "c", "id": "borrowed_rain", "hour": 9.0, "before": {"loose_pages": "whole", "walking_stones": "hearth"}, "plan": {"how": {"water": "flood"}}, "end": "pool"},
+]
+
+
+static func run(t, lane: String) -> void:
+	await t.boot()
+	var g = t.root.get_node("G")
+	var B = g.sys("byways")
+	t.ok(B != null, "the byways are there")
+	if B == null:
+		return
+	var want := str(g.params.get("byways", ""))
+	var H = Play.new(t)
+	await H.begin()
+	for row in ROWS:
+		if row.lane != lane or not (want == "all" or want == row.id or want == "" and row.get("suite", false)):
+			continue
+		var before := {}
+		for id in row.get("before", {}):
+			before[id] = {"s": "done", "end": row.before[id], "n": "", "t": 0.0, "runs": 1, "vars": {}, "log": []}
+		g.sys("save").state["byways"] = {"list": before}
+		B.start()
+		await H.set_hour(row.hour)
+		var nodes: int = _all(B.root)
+		var got: Dictionary = await H.play(row.id, row.plan)
+		var what := "%s %s" % [row.id, JSON.stringify(row.plan)]
+		t.ok(got.end == row.end if row.end != "" else B.is_done(row.id), "%s ends in %s (%s, %s)" % [what, row.end, got.end, got.nodes])
+		t.ok(got.minutes >= 2.0 and got.minutes < 15.0, "%s: %.1f minutes" % [what, got.minutes])
+		t.ok(B.runs.is_empty() and not B.bstate().list[row.id].has("made"), "%s: it is over" % what)
+		await H.R.until(func(): return not B.marks.held and B._queue.is_empty() and not B.talking, 20.0)
+		g.sys("save").state["byways"] = {}
+		B.start()
+		await H.R.f(4)
+		t.ok(_all(B.root) <= nodes, "%s: nothing left standing (%d nodes, before %d)" % [what, _all(B.root), nodes])
+		print("  byways: %s → %s, %.1f min, %d lines, %d m, by way of %s; %s" % [row.id, got.end, got.minutes, got.lines, got.metres, ", ".join(got.nodes), ", ".join(got.kinds)])
+	await H.finish()
+
+
+static func _all(n: Node) -> int:
+	var k := 0
+	for c in n.get_children():
+		if not c.is_queued_for_deletion():
+			k += 1 + _all(c)
+	return k

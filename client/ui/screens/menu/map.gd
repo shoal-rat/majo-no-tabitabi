@@ -408,6 +408,8 @@ class Marker extends Control:
 	var priority := 2
 	var threshold := 0.8
 	var radius := 9.0
+	var area := 0.0        # m: somewhere in this circle (the map draws the wash, the badge stands in its middle)
+	var quiet := false     # the wash and its name, no badge: weather on its way
 	var _poly := PackedVector2Array()
 	var _rim := PackedVector2Array()
 
@@ -415,7 +417,9 @@ class Marker extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		kind = str(m.get("kind", ""))
 		small = kind == "collectible" or kind == "lantern"
-		accent = KIND_C.get(kind, Color("#4fc3c9"))
+		accent = Color(m.color) if m.has("color") and kind in ["quest", "windbell"] else KIND_C.get(kind, Color("#4fc3c9"))
+		area = float(m.get("area", 0.0))
+		quiet = bool(m.get("quiet", false))
 		var icn := str(m.get("icon", "lantern" if kind == "lantern" else "quest"))
 		glyph = MvArt.icon(icn, 11.0 if small else 13.0, Color("#fffaf0"))
 		if small:
@@ -428,12 +432,9 @@ class Marker extends Control:
 		symbol = str(m.get("symbol",""))
 		title = str(m.get("label", ""))
 		if kind == "quest":
-			priority = 0
+			priority = 4 if quiet else 0
 		elif kind == "windbell":
-			priority = 1
-			# The arch and the offshore island have no route stage or stage colour.
-			if m.has("color"):
-				accent = Color(m.color)
+			priority = 1   # the arch and the offshore island have no route stage or stage colour
 		elif site != "":
 			match m.scale:
 				"large":
@@ -458,7 +459,7 @@ class Marker extends Control:
 			l.position = Vector2(9, 2)
 			l.size = ls
 			tx.size = Vector2(ls.x + 18, ls.y + 4)
-			tx.position = Vector2(-tx.size.x * 0.5, radius+3.0 if site!="" else 6.0)
+			tx.position = Vector2(-tx.size.x * 0.5, radius+3.0 if site!="" else (-tx.size.y * 0.5 if quiet else 6.0))
 		size = Vector2(1, 1)
 
 	## a teardrop with its point at (0, 0): a circle of radius r whose centre is r + tip above the point
@@ -488,11 +489,15 @@ class Marker extends Control:
 	func badge_rect() -> Rect2:
 		if site!="":
 			return Rect2(position-Vector2.ONE*(radius+2.0),Vector2.ONE*(radius+2.0)*2.0)
+		if quiet:
+			return label_rect()
 		return Rect2(position + Vector2(-13, -34 if not small else -19), Vector2(26, 34 if not small else 22))
 
 	func _draw() -> void:
 		if site!="":
 			Ink.enamel(self, symbol, radius, hot, kind=="clue")
+			return
+		if quiet:
 			return
 		var sh := PackedVector2Array()
 		for p in _rim:
@@ -1330,6 +1335,9 @@ func _field_notes() -> void:
 
 func _ink_routes() -> void:
 	_draw_wind()
+	for mk in marks:
+		if mk.area > 0.0:
+			_wash(mk)
 	for leg in _legs:
 		var selected: bool = _over != null and _over.site == leg.id
 		var path: PackedVector2Array = leg.path
@@ -1603,6 +1611,32 @@ func _hit(r: Rect2) -> bool:
 		if r.intersects(q):
 			return true
 	return false
+
+
+## Somewhere in here: a thin wash and a pencil line that went round one and a half times. Rain has slanted strokes in it
+## and no line. The circle never gets smaller than its badge.
+func _wash(mk: Marker) -> void:
+	var c := to_screen(mk.wx, mk.wz)
+	var r := maxf(mk.area * _scale, 15.0)
+	if not Rect2(Vector2.ZERO, vw.size).grow(r).has_point(c):
+		return
+	_routes.draw_circle(c, r, Color(mk.accent, 0.20), true, -1.0, true)
+	if mk.quiet:
+		_routes.draw_circle(c, r * 0.7, Color(mk.accent, 0.16), true, -1.0, true)
+		var n := clampi(int(r / 7.0), 3, 12)
+		for i in n:
+			var a := i * 2.4
+			var p := c + Vector2.from_angle(a) * r * 0.82 * sqrt((i + 0.5) / n)
+			var s := Vector2(-2.2, 6.0)
+			_routes.draw_line(p - s, p + s, Color(Ink.DARK, 0.45), 2.4, true)
+			_routes.draw_line(p - s, p + s, Color(mk.accent.lightened(0.45), 0.95), 1.3, true)
+		return
+	var ring := PackedVector2Array()
+	for i in 73:
+		var a := i * TAU * 1.5 / 72.0
+		ring.append(c + Vector2.from_angle(a - 1.0) * r * (1.0 + 0.022 * sin(a * 2.0 / 3.0) + 0.012 * sin(a * 3.0 + mk.wx)))
+	_routes.draw_polyline(ring, Color(Ink.DARK, 0.42), 2.6, true)
+	_routes.draw_polyline(ring, Color(mk.accent.lightened(0.35), 0.95), 1.4, true)
 
 
 ## Show closed passes even before the first crossing. Use the same ellipses and

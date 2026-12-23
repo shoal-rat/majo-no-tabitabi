@@ -96,9 +96,12 @@ func tick(dt: float) -> void:
 	var v := str(rec.get("v", ""))
 	var dark := night()
 	var walk := _going or (v == "pegs" and dark > 0.6)
+	var there := 0
 	for i in _w.size():
 		var w: Dictionary = _w[i]
 		var n: Node3D = w.n
+		if _going and w.s >= _len:
+			there += 1
 		var near: bool = n.global_position.distance_to(P.pos) < SHY and P.speed > 0.7
 		var awake := 0.0
 		if walk and not near:
@@ -135,7 +138,7 @@ func tick(dt: float) -> void:
 		w.feet.scale = Vector3.ONE * clampf(w.up * 1.1, 0.05, 1.0)
 		w.slab.position.y = 0.26 * w.up
 		n.rotation = Vector3(0, w.yaw, 0.07 * w.up * sin(B.time * (5.0 if walk else 1.6) + i * 2.0))
-	if _going and _w.all(func(x): return x.s >= _len):
+	if there == _w.size():
 		_going = false
 	if _glow:
 		var k := heat if v != "hearth" else 0.25 + 0.75 * dark

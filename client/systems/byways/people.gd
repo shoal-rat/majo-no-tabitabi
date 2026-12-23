@@ -48,7 +48,7 @@ func _init(byways, root: Node3D) -> void:
 		var d: Dictionary = G.data("byways/people")[id].duplicate(true)
 		var tint: Array = []
 		for r in d.get("tint", []):
-			tint.append([r[0], int(Color(str(r[1])).to_rgba32() >> 8)])
+			tint.append([r[0], int(Color(str(r[1])).to_rgba32() >> 8), true])
 		d["tint"] = tint
 		d.erase("at")
 		defs[str(id)] = d

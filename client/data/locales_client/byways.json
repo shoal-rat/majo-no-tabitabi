@@ -46,6 +46,8 @@
  "byways.ui.isAside": "放在一边",
  "byways.ui.ended": "后来",
  "byways.ui.told": "路上听说",
+ "byways.ui.hintFollow": "{key} 跟着它",
+ "byways.ui.hintAside": "{key} 放一放",
  "byways.name.bw_lucie": "露西",
  "byways.loose_pages.title": "飞走的三页",
  "byways.loose_pages.place": "海边的长椅",

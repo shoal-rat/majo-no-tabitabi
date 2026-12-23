@@ -22,6 +22,7 @@ var over := false
 var root: Node3D
 var _hots: Array = []
 var _at: Dictionary = {}       # place(): the ones that stay where they are
+var _mown := 0                 # mow(): how many patches
 
 
 func setup(r, row: Dictionary, state: Dictionary, i: int) -> void:
@@ -77,6 +78,9 @@ func free_all(how: String) -> void:
 	for h in _hots:
 		h.remove()
 	_hots.clear()
+	while _mown > 0:
+		_mown -= 1
+		G.sys("world").set_grass_zone(_patch(_mown), null)
 	if root and is_instance_valid(root):
 		root.queue_free()
 	root = null
@@ -88,6 +92,18 @@ func holder() -> Node3D:
 		root.name = "%s_%d" % [str(d.get("k", "o")), index]
 		run.holder().add_child(root)
 	return root
+
+
+func _patch(i: int) -> String:
+	return "byways_%s_%d_%d" % [run.id, index, i]
+
+
+## The grass is kept short for r metres round p while this objective stands (what it put there would drown in it).
+func mow(p: Vector3, r: float) -> void:
+	var W = G.sys("world")
+	if W and W.has_method("set_grass_zone"):
+		W.set_grass_zone(_patch(_mown), {"kind": "paved", "x": p.x, "z": p.z, "r": r, "band": [-0.8, 1.4], "inside": 0.25})
+		_mown += 1
 
 
 ## A place of the row (its field `key`); one that stays put is worked out once.

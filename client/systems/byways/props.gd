@@ -274,10 +274,10 @@ static func note_ring() -> Node3D:
 				var a := TAU * i / 3.0 + t * 2.35
 				path.append(Vector3(cos(a), sin(a), 0) * lerpf(2.35, 2.85, t) + Vector3(0, 0, 0.35 * sin(t * PI)))
 			for j in 16:
-				var w := 0.085 * sin((j + 0.5) / 16.0 * PI) + 0.012
+				var w := 0.15 * sin((j + 0.5) / 16.0 * PI) + 0.018
 				k.cord(PackedVector3Array([path[j], path[j + 1]]), w, Color.WHITE, k.BASE, 5)
 			var b := TAU * i / 3.0 + 2.5
-			k.bead(Vector3(cos(b), sin(b), 0) * 2.9, 0.16, 0.20, Color.WHITE))
+			k.bead(Vector3(cos(b), sin(b), 0) * 2.9, 0.21, 0.26, Color.WHITE))
 	n.material_override = glow(Color("#ffe3a0"), 1.0, {"alpha": 0.9})
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
@@ -285,8 +285,8 @@ static func note_ring() -> Node3D:
 
 static func set_note(n: Node3D, k: float) -> void:
 	var m := (n as MeshInstance3D).material_override as ShaderMaterial
-	m.set_shader_parameter("k", lerpf(0.9, 1.9, k))
-	m.set_shader_parameter("col", Color(Color("#dfeaf6").lerp(Color("#ffd98a"), k), lerpf(0.16, 0.95, sqrt(k))))
+	m.set_shader_parameter("k", lerpf(1.0, 2.2, k))
+	m.set_shader_parameter("col", Color(Color("#ffd8a6").lerp(Color("#ffc45c"), k), lerpf(0.30, 0.98, sqrt(k))))
 
 
 # ---- 2: the lanterns -------------------------------------------------------------------------------------------------

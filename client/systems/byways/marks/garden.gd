@@ -51,9 +51,9 @@ func show_bed(i: int, growing := true) -> void:
 	var b: Dictionary = beds[i]
 	var k := clampf(wet[i] / need, 0.0, 1.0)
 	var flood := smoothstep(over, over + 3.0, wet[i]) if growing else 0.0
-	var m := b.soil as StandardMaterial3D
-	m.albedo_color = Color(0.23, 0.13, 0.12, 0.72 * k).lerp(Color(0.42, 0.56, 0.68, 0.88), flood)
-	m.roughness = lerpf(0.9, 0.06, flood)
+	var m := b.soil as ShaderMaterial
+	m.set_shader_parameter("tone", Color(0.23, 0.13, 0.12, 0.72 * k).lerp(Color(0.24, 0.40, 0.46, 0.80), flood))
+	m.set_shader_parameter("mirror", flood)
 	b.sprouts.visible = growing and wet[i] >= need
 	b.sprouts.scale = Vector3.ONE * clampf(0.35 + (wet[i] - need) * 0.4, 0.35, 1.0)
 	b.sprouts.position.y = -0.05 * flood

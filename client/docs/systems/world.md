@@ -134,7 +134,8 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
 API (`G.sys("world")`): `height_at(x, z)`, `ground_normal(x, z)`, `anchor(name)` (Vector3.INF if unknown),
 `anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `grass_clear_zones()` (room
 floors from the room shells, the water bodies and the web's settlements, city box, crown ring, flower sea and farm
-ring, where the look's grass stays off or short: look.md "Grass"), `set_flooded(on)`,
+ring, where the look's grass stays off or short: look.md "Grass"), `set_grass_zone(id, zone | null)` (one more of
+those for a thing that comes and goes: a stall, an oven somebody uses), `set_flooded(on)`,
 `settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `ground_ready(x, z)` (the terrain
 heightfield and the chunk's colliders there are in), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
 `material(id)`, `material_factory`.

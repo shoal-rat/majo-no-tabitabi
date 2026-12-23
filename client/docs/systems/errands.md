@@ -111,9 +111,10 @@ var E = G.sys("errands")
 E.state(id) · E.step_of(id) · E.is_open(id) · E.accept(id) · E.advance(id) · E.complete(id, {silent})
 E.talk(npc)               # coroutine: the dialogue for that traveller's errand
 E.markers()               # story's map provider: open offers (seen), the running errands' next targets
-E.tracker()               # quests' HUD tracker: the nearest running errand within TRACK_NEAR 700 m (always when free)
+E.tracker()               # quests' HUD tracker: the nearest running errand within TRACK_NEAR 700 m (always when free);
+                          # the one she follows in the journal comes first, none while she follows the main quest
 E.journal()               # {list, keeps, done, active, of}
-E.npc(id) · E.name_of(id) · E.seen(id) · E.target(id) · E.resolve_at(lm, rec) · E.refresh_blocked(target?)
+E.npc(id) · E.name_of(id) (both also know the people of the byways) · E.seen(id) · E.target(id) · E.resolve_at(lm, rec) · E.refresh_blocked(target?)
 E.hat · E.ford · E.stove · E.travellers
 ```
 

@@ -221,6 +221,7 @@ at least 5 m is called out immediately. After at least 26 more seconds of
 unsuccessful searching the card gives a measured bearing and highlights
 the relevant coin. Further cues wait 90 s.
 
+A followed byway speaks for itself, and gives nothing away where it asks her to look around.
 Use the current wind route, ferry state, personal bearing and tracked
 errand before looking up the remaining story targets. The opening arch
 keeps its name and precise location hidden. The collection errand only
@@ -683,6 +684,9 @@ flag `majo_saya_hat`), scaled to 1 or 1e-5.
 `step_id`, `step_index`, `passed`, `at`, `tracked_id()`, `tracker()`, `targets(id)`, `journal()`, `refresh()`,
 `restore_all()`, `debug_skip_to(id, step)`, `defs`, `rebuild()`, `index_of(id, step_id)`, `remap_steps()`.
 State: `state.quests[id] = {state, step, sid, vars}` (`sid` = the step's id, round 4; saves without it load).
+The tracker card and the pins are drawn here for everybody, in this order: a lesson, a followed [byway](byways.md)
+(`byways.pinned()`; the main quest's pins turn pale meanwhile), a wind bell's detour, an errand near by or followed, the
+main quest. `tracked_id()` speaks of quests only and does not change while something else is followed.
 Events `quest:started`, `quest:updated`, `quest:completed`. A step's logic (questdefs.gd) may have `check(c)`,
 `progress(c) -> [n, max]`, `target(c)`, `done(c)`, `enter(c)`, `exit(c)`, `after()`, `on {event: fn(payload, c)}`.
 

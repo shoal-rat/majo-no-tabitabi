@@ -46,6 +46,8 @@ static func _row(e: Dictionary, run) -> void:
 		var v := str(m.get("v", ""))
 		if v.contains("$") and run:
 			v = v.get_slice("$", 0) + str(run.vars.get(v.get_slice("$", 1), ""))
+		if run and B.marks.rec(str(m.id)) == null:
+			B.rec(run.id).get_or_add("made", []).append(str(m.id))   # leave() takes it back
 		B.marks.put(str(m.id), run.vars.get(n, 1) if n is String and run else n, v)
 	if e.has("unworld"):
 		B.marks.drop(str(e.unworld))

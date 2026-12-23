@@ -326,6 +326,9 @@ func leave(id: String) -> void:
 		r["s"] = "done" if back else "lapsed"
 		r["t"] = clock()
 		r["o"] = {}
+		for m in r.get("made", []):
+			marks.drop(str(m))
+		r.erase("made")
 	_unpin(id)
 	toast_text(tt("toast.left", {"title": title(id)}), {"icon": "side", "dur": 3.0})
 	G.emit("byway:left", {"id": id})
@@ -343,6 +346,7 @@ func close(run, end: String) -> void:
 	r["o"] = {}
 	marks.held = e.has("rest")       # what is built overnight is built in the dark
 	Effects.do(e.get("effects"), run)
+	r.erase("made")
 	_end_run(id)
 	var things: Array = run.things.duplicate() if e.has("rest") else []
 	if e.has("rest"):
@@ -475,7 +479,9 @@ func _talk(who: String) -> void:
 					return
 	for row in people.defs[who].get("chat", []):
 		if Cond.test(row.get("when", {})):
-			await say(str(row.dlg), who)
+			# what became of it may be in the words: they read the finished byway's variables
+			var past = row.get("when", {}).get("byway")
+			await say(str(row.dlg), who, {"vars": rec(str(past.id if past is Dictionary else past)).get("vars", {})} if past else null)
 			return
 
 
@@ -493,7 +499,7 @@ func _make_room() -> bool:
 	var ui = G.sys("ui")
 	for id in runs.keys():
 		if ui and ui.has_method("confirm") and await ui.confirm({"title": tt("ui.fullTitle"),
-				"text": tt("ui.full", {"title": title(id)}), "ok": tt("ui.fullOk"), "cancel": tt("ui.fullNext")}):
+				"text": tt("ui.full", {"title": title(id)}), "yes": tt("ui.fullOk"), "no": tt("ui.fullNext"), "seal": G.t("ui.seal.side")}):
 			put_aside(id)
 			return true
 	return false
@@ -733,7 +739,8 @@ func journal() -> Array:
 		out.append({"id": "byway:" + id, "byway": id, "title": title(id), "desc": G.t("byways.%s.desc" % id), "state": "done" if s == "done" else "active",
 			"main": false, "aside": s == "aside", "giver": name_of(str(quests[id].giver)), "place": G.t("byways.%s.place" % id),
 			"said": G.t(said if G.has_text(said) else "byways.%s.said" % id), "objectives": rows,
-			"end": G.t("byways.%s.end.%s" % [id, r.end]) if str(r.get("end", "")) != "" else ""})
+			"end": G.t("byways.%s.end.%s" % [id, r.end]) if str(r.get("end", "")) != "" else "",
+			"keep": G.t("byways.%s.keep.%s" % [id, r.end]) if G.has_text("byways.%s.keep.%s" % [id, r.get("end", "")]) else ""})
 	out.sort_custom(func(a, b): return int(a.state == "done") < int(b.state == "done"))
 	return out
 

@@ -1,19 +1,25 @@
 extends "res://systems/byways/marks/piece.gd"
-## lamps — lanterns that burn every night: {spots: {variant: [place, …]}, n = the mark's count, prop = "crook"}. Lit one
-## after the other at dusk; the three nearest give real light.
+## lamps — lanterns that burn every night: {spots: {variant: [place, …]}, n = the mark's count, prop = "crook", quest? (they
+## burn as long as it runs)}. Lit one after the other at dusk; the three nearest give real light.
 
 var _nodes: Array = []
 var _lights: Array = []        # [{l, i}]
 var _t := 0.0
 var _lit := -1.0
+var _own := false              # their quest is under way: they burn by day too
 
 
 func build() -> void:
+	_own = B.runs.has(str(d.get("quest", "")))
 	var list: Array = d.spots.get(str(rec.get("v", "")), d.spots.values()[0])
 	for i in mini(list.size(), int(rec.get("n", 1))):
 		var n: Node3D = Props.make(str(d.get("prop", "crook")))
 		_nodes.append(add(n, Places.at(list[i]), Places.yaw(list[i], float(d.get("face", 0.0)))))
-	_burn(night())
+	_burn(_dark())
+
+
+func _dark() -> float:
+	return 1.0 if _own else night()
 
 
 func _burn(x: float) -> void:
@@ -27,12 +33,13 @@ func _burn(x: float) -> void:
 
 func tick(dt: float) -> void:
 	_t -= dt
-	var x := night()
+	var x := _dark()
 	if x > 0.01 or _lit > 0.01:
 		_burn(x)
 	if _t > 0.0:
 		return
 	_t = 1.0
+	_own = B.runs.has(str(d.get("quest", "")))
 	var P = G.sys("player")
 	var want: Array = []
 	if x > 0.25 and P:

@@ -19,7 +19,7 @@ void fragment() {
 	ALPHA = drop * side * ends * 0.62;
 }"""
 
-static var _cloud_mat: StandardMaterial3D
+static var _cloud_mat: ShaderMaterial
 static var _rain_mat: ShaderMaterial
 
 
@@ -54,12 +54,8 @@ static func _puffs(k, list: Array, top: Color, under: Color) -> void:
 
 static func _cloud(key: String, list: Array, top: Color, under: Color, reach: float) -> MeshInstance3D:
 	if _cloud_mat == null:
-		_cloud_mat = StandardMaterial3D.new()
-		_cloud_mat.vertex_color_use_as_albedo = true
-		_cloud_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-		_cloud_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		_cloud_mat.roughness = 1.0
-		_cloud_mat.cull_mode = BaseMaterial3D.CULL_BACK
+		_cloud_mat = ShaderMaterial.new()
+		_cloud_mat.shader = preload("res://systems/byways/wool.gdshader")
 	var mi := node(key, func(k): _puffs(k, list, top, under), reach)
 	mi.material_override = _cloud_mat
 	return mi
@@ -182,6 +178,14 @@ static func sail_cloth() -> Node3D:
 
 # ---- 8: the garden ---------------------------------------------------------------------------------------------------
 
+static func _still(tone: Color, mirror: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://systems/byways/still.gdshader")
+	m.set_shader_parameter("tone", tone)
+	m.set_shader_parameter("mirror", mirror)
+	return m
+
+
 ## A bed of turned earth, 1.9 by 2.9 m, stones round it; "Soil" darkens as it drinks, "Sprouts" come up.
 static func bed_plot() -> Node3D:
 	var n := Node3D.new()
@@ -200,10 +204,7 @@ static func bed_plot() -> Node3D:
 	soil.name = "Soil"
 	soil.mesh = mesh("bed_soil", func(k):
 		k.lathe(Vector3(0, -0.085, 0), PackedVector2Array([Vector2(0.95, 0.03), Vector2(0.88, 0.17), Vector2(0.68, 0.245), Vector2(0.33, 0.28), Vector2(0.002, 0.285)]), Color.WHITE, 20, k.BASE, Basis.IDENTITY.scaled(Vector3(0.94, 1.0, 1.44))))
-	var m := StandardMaterial3D.new()
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.23, 0.13, 0.12, 0.0)
-	soil.material_override = m
+	soil.material_override = _still(Color(0.23, 0.13, 0.12, 0.0), 0.0)
 	soil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	soil.visibility_range_end = 90.0
 	n.add_child(soil)
@@ -247,12 +248,7 @@ static func lotus_pool() -> Node3D:
 	water.mesh = mesh("lotus_water", func(k):
 		var prof := PackedVector2Array([Vector2(6.4, -0.03), Vector2(5.6, 0.0), Vector2(0.002, 0.0)])
 		k.lathe(Vector3.ZERO, prof, Color.WHITE, 40))
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.13, 0.36, 0.42, 0.90)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.08
-	m.metallic = 0.25
-	water.material_override = m
+	water.material_override = _still(Color(0.10, 0.36, 0.40, 0.86), 1.0)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.visibility_range_end = 220.0
 	n.add_child(water)

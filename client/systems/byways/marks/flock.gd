@@ -34,6 +34,27 @@ func build() -> void:
 		pts.append(Vector2(at.x, at.z))
 	if _H:
 		g = _H.lead("sheep", pts)
+	_strays(false)
+
+
+## The countryside keeps a few sheep of its own in this very fold (systems/combat/wildlife.gd). A flock that is counted
+## has it to itself: theirs stay away while it is here.
+func _strays(back: bool) -> void:
+	var C = G.sys("combat")
+	var w = C.get("wildlife") if C else null
+	if w == null or not (w.get("spots") is Array):
+		return
+	for s in w.spots:
+		if s.kind != "sheep" or Vector2(s.x - pen.c.x, s.z - pen.c.z).length() > 14.0:
+			continue
+		if back:
+			s.n = s.get("kept", s.n)
+			s.erase("kept")
+		elif not s.has("kept"):
+			s["kept"] = s.n
+			s.n = 0
+			if s.on and w.has_method("_despawn_spot"):
+				w._despawn_spot(s)
 
 
 func spot(i: int) -> Vector3:
@@ -106,4 +127,5 @@ func free_all() -> void:
 	if _H and g:
 		_H.let_go(g)
 	g = null
+	_strays(true)
 	super()

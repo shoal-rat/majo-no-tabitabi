@@ -1,6 +1,6 @@
 extends "res://systems/byways/objective.gd"
 ## bake — loaves in several ovens at once: {ovens: [{at: place, face, t (s until the crust is right), name: text key}], open
-## = 7 (s it stays right), dough = 5 (loaves to try with), need = 3, var (the golden ones), pale?, burnt?, golden? (lines)}.
+## = 7 (s it stays right), mark (the ovens themselves), dough = 5 (loaves to try with), need = 3, var (the golden ones), pale?, burnt?, golden? (lines)}.
 ## One key puts a loaf in and takes it out. The oven says how far it is: white steam while it bakes, gold sparks and a
 ## singing crust while it is right, black smoke once it burns. Too early costs nothing but time, too late costs the loaf.
 ## Every golden loaf there, or no dough left: done.
@@ -15,6 +15,8 @@ var _sing := 0.0
 
 
 func enter(_restore: bool) -> void:
+	if d.has("mark"):
+		B.marks.need(str(d.mark))
 	_need = int(num("need", 3.0))
 	if not st.has("dough"):
 		st["dough"] = int(num("dough", 5.0))
@@ -24,6 +26,7 @@ func enter(_restore: bool) -> void:
 		var yaw := Places.yaw(o.at, float(o.get("face", 0.0)))
 		var row := {"at": at, "b": Basis(Vector3.UP, yaw), "t": float(o.t), "s": EMPTY, "age": 0.0, "loaf": null, "em": null, "name": G.t(str(o.name))}
 		_ovens.append(row)
+		mow(at + row.b * Vector3(0, 0, 0.5), 1.7)
 		hot(at + row.b * Vector3(0, 0.6, 0.75), "bakeIn", _hand.bind(row), {"radius": 2.4,
 			"enabled": func(): return B.can_talk() and not over and (row.s != EMPTY or int(st.dough) > 0),
 			"prompt": func(): return B.tt("prompt.bakeIn" if row.s == EMPTY else "prompt.bakeOut", {"oven": row.name})})

@@ -1,5 +1,5 @@
 extends "res://systems/byways/marks/piece.gd"
-## prop — a thing that stays: {file (sculpt) | fn (props.gd; arg?), at, face?, toward? "star" (it points at one), k?,
+## prop — a thing that stays: {file (sculpt) | fn (props.gd; arg?), at, face?, toward? "star" (it points at one), size?,
 ## col? [r, h] (solid), night? (seen from dusk to dawn only), light? [colour, energy, reach, height], look? "script" (a key
 ## to look at it), afloat? (it rides on the water, `draft` m deep)}.
 
@@ -13,7 +13,7 @@ func build() -> void:
 	_node = Props.make(str(d.fn), d.get("arg")) if d.has("fn") else TrialSculpt.make(str(d.file), {"k": float(d.get("lod", 1.0))})
 	if _node == null:
 		return
-	add(_node, at, star_yaw(at, Places.yaw(d.at, float(d.get("face", 0.0)))) if d.has("toward") else Places.yaw(d.at, float(d.get("face", 0.0))), float(d.get("k", 1.0)))
+	add(_node, at, star_yaw(at, Places.yaw(d.at, float(d.get("face", 0.0)))) if d.has("toward") else Places.yaw(d.at, float(d.get("face", 0.0))), float(d.get("size", 1.0)))
 	if d.has("col"):
 		Props.WP.collider(root, at, float(d.col[0]), at.y - 0.3, at.y + float(d.col[1]), id)
 	if d.has("look"):

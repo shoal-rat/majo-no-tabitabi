@@ -17,10 +17,12 @@ const FAR := 190.0
 var B
 var defs: Dictionary = {}
 var live: Dictionary = {}      # id → [pieces]
+var _held: Dictionary = {}     # id → s it has waited for her to look away
 var held := false              # nothing new is built until the screen is dark (byways.rest)
 var _root: Node3D
 var _t := 0.0
 var _last := Vector3.INF       # where she was at the last look round: a jump (a loaded journey, a waking) builds at once
+var _fresh := 0.0              # s after a jump or a load: the things of the place are put up at once
 
 
 func _init(byways, root: Node3D) -> void:
@@ -77,8 +79,10 @@ func update(dt: float) -> void:
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.5
-		var jumped := _last == Vector3.INF or _last.distance_to(P.pos) > 40.0
+		if _last == Vector3.INF or _last.distance_to(P.pos) > 40.0:
+			_fresh = 2.0
 		_last = P.pos
+		_fresh -= 0.5
 		for id in defs:
 			var at := Places.at(defs[id].at)
 			if at == Vector3.INF:
@@ -88,11 +92,25 @@ func update(dt: float) -> void:
 			if live.has(id):
 				if d > FAR or (not on and (d > 60.0 or not B.people._watched(at))):
 					_clear(id)
-			elif on and not held and d < NEAR and (rec(id) != null or d > 45.0 or jumped or not B.people._watched(at)):
+			elif on and not held and d < NEAR and (rec(id) != null or d > 45.0 or _fresh > 0.0 or _unseen(id, at)):
 				_build(id)
 	for id in live:
 		for p in live[id]:
 			p.tick(dt)
+
+
+## Not before her eyes, unless she has been looking for as long as people are patient.
+func _unseen(id: String, at: Vector3) -> bool:
+	if not B.people._watched(at):
+		return true
+	_held[id] = float(_held.get(id, 0.0)) + 0.5
+	return _held[id] > B.people.PATIENCE
+
+
+## Something is about to be used there: it stands now, whoever looks.
+func need(id: String) -> void:
+	if defs.has(id) and not live.has(id) and _on(id):
+		_build(id)
 
 
 ## Is it there at all: made by an end, or its condition holds.
@@ -108,6 +126,7 @@ func _build(id: String) -> void:
 	if n + defs[id].get("pieces", []).size() > int(CAP.get(str(G.quality.get("name", "high")), 80)):
 		return
 	_mow(id, true)
+	_held.erase(id)
 	var r = rec(id)
 	if r == null:
 		r = {"n": 1, "v": ""}
