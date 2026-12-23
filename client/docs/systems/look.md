@@ -343,6 +343,7 @@ sky.view                                     # the SubViewport the 3D and the po
 var water = G.sys("water")
 water.level_at(x, z); water.is_water(x, z, y)
 water.add_body(x, z, y, w, d, calm = 1.0, round = false); water.remove_body(node)
+water.add_sheet(x0, z0, y, cell, nx, wet)      # one height, many hollows: a byte a cell (the Lampwick Fen's pools)
 water.wake(pos, strength)                    # foam ring under the broom / a swimmer (32 slots, 2.4 s)
 water.spray(pos, amount, velocity)           # droplet burst
 water.set_mirror_scale(s, every = 1, shadows = true)   # planar mirror: size per axis (0 = off), refresh, sun shadows

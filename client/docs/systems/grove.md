@@ -11,7 +11,7 @@ seeded scripts.
 | --- | --- |
 | `tools/look/gen-trees.mjs` | the species: habit, crown masses, limbs, roots, cards → `data/flora/trees.bin` + `trees.json` (< 1 s) |
 | `tools/look/gen-canopy.mjs` | the leaf atlas, 16 painted clumps drawn leaf by leaf → `render/tex/canopy_atlas.png` (~5 s) |
-| `tools/look/gen-bark.mjs` | four bark layers → `render/tex/bark.png` (~1.5 s) |
+| `tools/look/gen-bark.mjs` | five bark layers (furrowed, birch, pine plates, smooth, cedar strips) → `render/tex/bark.png` (~1.5 s) |
 | `systems/world/tree_kit.gd` | meshes, materials, species colours (`LEAF`), bark and moss (`SKIN`), distances (`THIN`) |
 | `systems/world/grove.gd` | which trees are drawn at which tier, in 64 m cells (`World.grove`) |
 | `render/crown.gdshader` | leaf cards: light, season, wind, level of detail |
@@ -34,8 +34,9 @@ the bake's random tint is kept.
 
 The habits are in `gen-trees.mjs`: `round` (linden), `vase` (elm), `spread` (oak, plane, cherry), `layers` (beech),
 `column` (hornbeam, poplar), `tiers` (ginkgo), `weep` (birch), `clouds` (Scots pine), `umbrella` (stone pine),
-`fountain` (willow), boughs in whorls (spruce, fir) and the shrubs' `dome` and `cushion`. Sizes are metres before the
-instance's scale. A kit mesh is as tall as the bake's was, because felling and the colliders use that height.
+`fountain` (willow), boughs in whorls (spruce, fir), `giant` (cedar) and the shrubs' `dome` and `cushion`. Sizes are metres before the
+instance's scale. A species with a row in `SIZE` is scaled to the height the bake had for it; the cedar has none and keeps its
+own 48 m. A kit mesh is as tall as the bake's was, because felling and the colliders use that height.
 
 ## Level of detail
 
@@ -50,6 +51,10 @@ dithered double image.
 | far | the ranked cards and a stem | to about 415 m |
 | speck | a handful of triangles | to the flora distance |
 | shade | the far body, shadow maps only | inside the tree shadow distance |
+
+`TreeKit.stature(species)` is 1 for trees up to 20 m and grows with the height (2.4 for the cedar): the distances of all tiers,
+the thinning of the crown and the height the moss climbs are multiplied by it. A cell knows its tallest tree, so the shadow of
+a giant is drawn from further away.
 
 Budgets are locked by `tests/test_grove.gd`: near 2600, mid 1100, far 260, speck 60, wood 3400, trunk 420 triangles.
 

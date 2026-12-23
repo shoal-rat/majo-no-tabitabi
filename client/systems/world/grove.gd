@@ -91,6 +91,7 @@ class Bed:                # the trees of one kind in one cell
 
 class Cell:
 	var box: AABB
+	var tall := SHADE_H   # m: how far up its shadows start
 	var beds: Array[Bed] = []
 
 
@@ -210,6 +211,7 @@ func hang(key: String, proto: String, beds: Dictionary, far := 1.0) -> AABB:
 			tile.cells[at] = cell
 		cell.beds.append(bed)
 		cell.box = cell.box.merge(bed.box)
+		cell.tall = maxf(cell.tall, float(TreeKit.row(k.species).height) * bed.top * 0.8 if TreeKit.stature(k.species) > 1.0 else 0.0)
 		out = bed.box if out.size == Vector3.ZERO else out.merge(bed.box)
 	tile.box = out if tile.box.size == Vector3.ZERO else tile.box.merge(out)
 	_dirty = true
@@ -297,9 +299,9 @@ func _kind(proto: String, far: float) -> Kind:
 	k.id = id
 	k.species = species
 	k.tree = float(r.trunkR) > 0.0
-	k.thin = TreeKit.THIN.get(_quality, TreeKit.THIN.high) * (1.0 if k.tree else 0.42)
+	k.thin = TreeKit.THIN.get(_quality, TreeKit.THIN.high) * (TreeKit.stature(species) if k.tree else 0.42)
 	k.few = Vector2(k.thin.y * 1.75, k.thin.y * 2.3)
-	k.end = (float(_ranges.tree) if k.tree else float(_ranges.plant)) * far
+	k.end = (float(_ranges.tree) * TreeKit.stature(species) if k.tree else float(_ranges.plant)) * far
 	if _tier > 1:
 		k.reach = (clampf(23.0 + maxf(float(r.R[0]), float(r.R[2])) * 1.62, 25.0, 68.0) if k.tree else 16.0) * (0.74 if _tier == 2 else 1.0)
 	var season := _season(species)
@@ -381,7 +383,7 @@ func follow(p: Vector3, planes := Projection.IDENTITY, sun := Vector3.UP) -> voi
 			var seen := tile_in and (open or not (_out(box, side_l, slack) or _out(box, side_r, slack) or _out(box, low, slack)))
 			var shades := reach_shade > 0.0 and d < reach_shade
 			if shades and not seen and not open:
-				var swept := box.merge(AABB(box.position + fall, box.size))
+				var swept := box.merge(AABB(box.position + fall * (cell.tall / SHADE_H), box.size))
 				shades = not (_out(swept, side_l, slack) or _out(swept, side_r, slack) or _out(swept, low, slack))
 			if not seen and not shades:
 				continue

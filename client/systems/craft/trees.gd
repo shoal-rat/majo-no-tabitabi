@@ -183,6 +183,11 @@ func find(pos: Vector3, maxd := 1.5) -> Dictionary:
 	return best
 
 
+## A stem of more than two metres has stood through worse than her spells.
+static func ancient(t: Dictionary) -> bool:
+	return float(t.trunk_r) > 1.05
+
+
 func _guarded(x: float, z: float) -> bool:
 	for gfn in guards:
 		if gfn.is_valid() and gfn.call(x, z):
@@ -197,6 +202,10 @@ func hit(pos: Vector3, el: String, power: float, info: Dictionary = {}) -> bool:
 	var t := find(pos, 1.5)
 	if t.is_empty():
 		return false
+	if ancient(t):                               # it takes the blow, drops some needles and stands
+		C._fx("leaves", Vector3(t.x, t.y + 6.0, t.z), {"scale": 1.4})
+		C._sfx("hit_wood", Vector3(t.x, t.y + 1.2, t.z), 0.5)
+		return true
 	var strong: bool = (el == "thunder" and (info.get("split", false) or power >= 0.6)) or (el == "earth" and power >= 0.9) \
 		or info.get("heavy", false) or (el == "fire" and power >= 2.2) or (el == "wind" and power >= 1.6)
 	if not strong:
@@ -240,7 +249,7 @@ func fell_at(pos: Vector3, dir: Vector3, opts: Dictionary = {}) -> bool:
 
 ## Fell tree t toward dir. opts.splinter: the trunk bursts; opts.char: the stump is burnt black.
 func fell(t: Dictionary, dir: Vector3, opts: Dictionary = {}) -> bool:
-	if wrecks.has(t.id) or _guarded(t.x, t.z):
+	if wrecks.has(t.id) or ancient(t) or _guarded(t.x, t.z):
 		return false
 	var d := Vector3(dir.x, 0, dir.z)
 	if d.length_squared() < 1e-6:

@@ -1,7 +1,7 @@
-// The barks of the kit's trees (render/wood.gdshader): four painted, tiling layers, drawn here from seeded cells.
+// The barks of the kit's trees (render/wood.gdshader): five painted, tiling layers, drawn here from seeded cells.
 //   node tools/look/gen-bark.mjs
-// Output: render/tex/bark.png, 512 x 2048 = four 512 px tiles from top to bottom, linear data:
-//   0 furrowed (oak, linden, willow)  1 birch  2 pine plates  3 smooth (beech, cherry, maple)
+// Output: render/tex/bark.png, 512 x 2560 = five 512 px tiles from top to bottom, linear data:
+//   0 furrowed (oak, linden, willow)  1 birch  2 pine plates  3 smooth (beech, cherry, maple)  4 strips (cedar)
 // R shade of the plate, G height (0 crevice .. 1 plate), B the bark's own colour (1) or its dark marks (0).
 import { writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -95,6 +95,16 @@ const LAYERS = [
       }
       const s = 0.70 + 0.26 * wide(u, v) + 0.12 * (fine(u, v * 0.5) - 0.5);
       return [mix(s, 0.38, dark), 0.8 + 0.2 * wide(u, v) - 0.5 * dark, 1 - 0.5 * dark];
+    };
+  })(),
+  (() => {   // long strips that part and close again, their ends lifting, finer fibres on each
+    const strip = cells(51, 9, 1, 0.85), thin = cells(52, 23, 2, 0.95), hair = noise(53, 120, 7), sway = noise(54, 4, 3);
+    return (u, v) => {
+      const x = u + (sway(u, v) - 0.5) * 0.10 + (warpX(u, v) - 0.5) * 0.03, a = strip(x, v), b = thin(x + 0.13, v + 0.4 * a.id);
+      const deep = Math.max(smooth(0.03, 0.30, a.edge), smooth(0.55, 0.95, a.level) * 0.9), split = Math.max(smooth(0.0, 0.26, b.edge), smooth(0.35, 0.8, b.level) * 0.9);
+      const h = deep * (0.62 + 0.38 * split), side = clamp(0.5 - a.ox * 0.8);
+      const s = mix(0.28, mix(0.66, 1.0, side) * (0.86 + 0.24 * a.id) * mix(0.74, 1, split) * (0.86 + 0.26 * hair(x, v)), deep);
+      return [s, h, mix(0.30, 1, deep * mix(0.7, 1, split))];
     };
   })(),
 ];

@@ -10,10 +10,11 @@ render_mode diffuse_lambert, specular_disabled, cull_back, skip_vertex_transform
 
 uniform sampler2DArray bark : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
-uniform float layer = 0.0;                      // 0 furrowed, 1 birch, 2 pine plates, 3 smooth
+uniform float layer = 0.0;                      // 0 furrowed, 1 birch, 2 pine plates, 3 smooth, 4 strips
 uniform vec3 bark_col = vec3(0.12, 0.08, 0.05);
 uniform vec3 mark_col = vec3(0.045, 0.034, 0.034);   // crevices and dark marks
 uniform float moss = 1.0;
+uniform float climbs = 2.3;                     // m: how far up the stem the moss of the roots goes
 uniform bool close = false;                     // the detailed body, inside reach; else the light one, outside it
 uniform float reach = 0.0;                      // 0: this body shows at every distance
 
@@ -65,7 +66,7 @@ void fragment() {
 	c *= mix(vec3(0.46, 0.44, 0.52), vec3(1.26, 1.18, 1.08), smoothstep(0.26, 0.98, b.r));
 	c = mix(mark_col, c, smoothstep(0.0, 0.9, b.b));
 	// moss: up from the roots, on what faces the sky, and more on the shaded side
-	float up = nw.y, low = 1.0 - smoothstep(0.1, 2.3, v_misc.y), north = clamp(-nw.z * 0.5 + 0.5, 0.0, 1.0);
+	float up = nw.y, low = 1.0 - smoothstep(0.1, climbs, v_misc.y), north = clamp(-nw.z * 0.5 + 0.5, 0.0, 1.0);
 	float grain = texture(look_noise, UV * vec2(2.3, 2.9) + v_misc.zz).b;   // it creeps along the ridges, so its edge follows the bark
 	float m = smoothstep(0.56, 0.78, fleck * 0.44 + grain * 0.20 + (b.g - 0.5) * 0.20 + drift * 0.36 + low * 0.24 + up * 0.20 + north * 0.12 - 0.12) * moss * (1.0 - v_misc.w);
 	c = mix(c, vec3(0.075, 0.150, 0.030) * (0.45 + 0.85 * b.r) * (0.75 + 0.6 * fleck), m * 0.80);

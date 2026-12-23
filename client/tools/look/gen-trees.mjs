@@ -272,6 +272,14 @@ function puffsOf(sp, R) {
       const a = ph + out.length * 2.3 + j(0.7); put(Math.cos(a) * rad, y + j(0.1), Math.sin(a) * rad, m * r * (1 + j(0.2)), sp.squash * (1 + j(0.2)));
     }
     put(0, 0.2, 0, m * 0.34, 0.7, { core: true });
+  } else if (h === 'giant') {   // an old cedar: a mast with clouds of needles at the ends of its limbs, tier over tier, open lower down
+    const n = sp.floors ?? 8;
+    for (let f = 0; f < n; f++) {
+      const u = f / (n - 1), w = f === 0 ? 0.62 : mix(1.0, 0.42, Math.pow(u, 1.35)), k = f === 0 ? 2 : f < 3 ? 3 : 4;
+      ring(k, mix(-0.90, 0.70, u), 0.60 * w, m * mix(0.37, 0.33, u) * mix(0.8, 1.08, w), (sp.squash ?? 0.8), {});
+    }
+    put(j(0.16), 0.86, j(0.16), m * 0.34, 0.95); put(j(0.3), 0.76, j(0.3), m * 0.30, 0.9);
+    for (const y of [0.10, 0.36, 0.60]) put(0, y, 0, m * 0.28, 1.7, { core: true });
   } else if (h === 'fountain') { // willow
     put(j(0.15), 0.62, j(0.15), m * 0.42); ring(5, 0.36, 0.48, m * 0.38); ring(6, 0.06, 0.78, m * 0.28);
     put(0, 0.2, 0, m * 0.4, 0.8, { core: true });
@@ -478,6 +486,9 @@ export const SPECIES = {
   // new silhouettes for the regions (systems/world/regions.gd swaps them in): none of them is in the bake
   stonepine: { seed: 131, habit: 'umbrella', evergreen: true, C: [0.5, 8.6, 0.1], R: [4.2, 1.75, 4.0], card: 1.35, tiles: PINE, squash: 0.58, cover: 1.7, bark: '#a06c4e', trunk: { r: 0.30, limbs: 10, fork: 0.62, rise: 0.8, bend: 0.75, flare: 0.5 } },
   poplar: { seed: 137, habit: 'column', floors: 7, C: [0, 7.0, 0], R: [1.5, 6.1, 1.45], card: 1.1, tiles: [3, 0], squash: 1.7, bark: '#8d8272', trunk: { r: 0.24, limbs: 10, rise: 2.6, bend: 0.06 } },
+  // in metres, not in the bake's small measure: the giants of the Hollow Cedars, and scaled down their young
+  cedar: { seed: 191, habit: 'giant', evergreen: true, floors: 9, C: [0, 31.5, 0], R: [7.4, 16.8, 7.2], card: 3.3, tiles: [10, 8, 11], squash: 0.66, cover: 1.42, farCards: 2, loose: 0.34, bark: '#83503a',
+    trunk: { r: 1.55, tip: 0.17, top: 45.5, limbs: 22, liteLimbs: 9, fork: 0.32, rise: 0.42, thick: 0.72, flare: 1.15, roots: 8, bend: 0.55, segs: 8, limbSides: 6, limbSegs: 5 } },
   cherry: { seed: 139, habit: 'spread', C: [0, 5.0, 0], R: [4.4, 2.4, 4.1], card: 1.3, tiles: [14], squash: 0.66, cover: 1.6, bark: '#5d4038', trunk: { r: 0.34, limbs: 12, fork: 0.22, bend: 0.6 } },
   // shrubs
   bush1: { seed: 149, habit: 'dome', C: [0, 0.42, 0], R: [0.72, 0.46, 0.68], card: 0.62, tiles: [15, 15, 2], bark: '#6f5646' },

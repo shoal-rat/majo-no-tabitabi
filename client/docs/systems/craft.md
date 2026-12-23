@@ -93,7 +93,8 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
   any rewind), the light plays, nothing in the world changes; `craft:rewind` / `craft:restored` carry `kind`, and
   `craft:restored` the rec.
 - Trees: `trees.find(pos, maxd)`, `trees.near(pos, r)`, `trees.wrecks`, `trees.records()`, `trees.guards`
-  (Callables `(x, z) -> bool`: story places that are never felled).
+  (Callables `(x, z) -> bool`: story places that are never felled). `ancient(t)`: a stem thicker than 1.05 m takes the blow,
+  drops some leaves and stands.
 
 Events: `craft:mode {mode}`, `craft:grab`, `craft:release`, `craft:tie`, `craft:snip`, `craft:sail`,
 `craft:learned {id}`, `craft:rewind {kind, sub, pos}`, `craft:restored {kind, sub, rec, pos}`, `craft:site {id,

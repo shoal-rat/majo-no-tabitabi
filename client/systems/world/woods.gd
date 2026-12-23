@@ -19,7 +19,7 @@ const TILE := 256.0
 const STRIDE := 20
 const OWN := 100000        # the plan's plants are numbered from here in their chunk, whatever the bake holds
 const BUSH := ["flora_bush1", "flora_bush3", "flora_bushBerry"]
-const NEW := ["stonepine", "poplar", "cherry"]   # species the bake does not know
+const NEW := ["stonepine", "poplar", "cherry", "cedar"]   # species the bake does not know
 
 static var _head := {}
 static var _raw: PackedByteArray
@@ -156,7 +156,7 @@ func cylinders(W, key: String, out: Array) -> void:
 static func proto_row(species: String) -> Dictionary:
 	var body := TreeKit.row(species)
 	return {"id": "flora_" + species, "parts": [], "kind": "flora", "key": species, "height": body.height,
-		"def": {"kind": "tree", "far": "blob", "flex": 0.04, "dist": 150, "trunkR": body.trunkR},
+		"def": {"kind": "tree", "far": "cone" if species == "cedar" else "blob", "flex": 0.04, "dist": 150, "trunkR": body.trunkR},
 		"crown": {"rx": body.R[0], "ry": body.R[1], "rz": body.R[2], "cy": body.C[1]},
 		"box": {"min": [body.C[0] - body.R[0], 0.0, body.C[2] - body.R[2]], "max": [body.C[0] + body.R[0], body.height, body.C[2] + body.R[2]]}}
 

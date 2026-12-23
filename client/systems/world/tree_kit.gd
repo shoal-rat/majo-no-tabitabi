@@ -14,14 +14,14 @@ const THIN := {"low": Vector2(30, 85), "med": Vector2(45, 125), "high": Vector2(
 const FRUIT := {"apple": "c8321f", "bushBerry": "b3202c", "gorse": "f2c11d"}
 ## bark layer, and how readily moss takes to it
 const SKIN := {"birch": [1, 0.15], "pine1": [2, 0.7], "pine2": [2, 0.7], "pine3": [2, 0.12], "stonepine": [2, 0.2],
-	"beech": [3, 1.0], "cherry": [3, 0.5], "maple1": [3, 0.8], "maple2": [3, 0.8], "maple3": [3, 0.8], "poplar": [3, 0.5]}
+	"cedar": [4, 1.35], "beech": [3, 1.0], "cherry": [3, 0.5], "maple1": [3, 0.8], "maple2": [3, 0.8], "maple3": [3, 0.8], "poplar": [3, 0.5]}
 ## A species' own leaf colour (linear). The bake drew a tint at random for every tree, which reads as confetti from afar;
 ## leaf() keeps a fifth of that and lets the land move the rest.
 const LEAF := {"broad1": Vector3(0.165, 0.385, 0.060), "broad2": Vector3(0.125, 0.345, 0.068), "broad3": Vector3(0.195, 0.400, 0.058),
 	"broad4": Vector3(0.148, 0.355, 0.058), "broad5": Vector3(0.225, 0.430, 0.066), "beech": Vector3(0.180, 0.410, 0.064),
 	"oak": Vector3(0.135, 0.310, 0.050), "apple": Vector3(0.180, 0.385, 0.070), "birch": Vector3(0.265, 0.455, 0.085),
 	"willow1": Vector3(0.260, 0.440, 0.110), "willow2": Vector3(0.260, 0.440, 0.110), "poplar": Vector3(0.235, 0.420, 0.100),
-	"pine1": Vector3(0.078, 0.205, 0.092), "pine2": Vector3(0.066, 0.182, 0.104), "pine3": Vector3(0.118, 0.262, 0.088), "stonepine": Vector3(0.105, 0.265, 0.090),
+	"cedar": Vector3(0.070, 0.190, 0.078), "pine1": Vector3(0.078, 0.205, 0.092), "pine2": Vector3(0.066, 0.182, 0.104), "pine3": Vector3(0.118, 0.262, 0.088), "stonepine": Vector3(0.105, 0.265, 0.090),
 	"ginkgo1": Vector3(0.700, 0.490, 0.014), "ginkgo2": Vector3(0.700, 0.490, 0.014),
 	"bush1": Vector3(0.118, 0.300, 0.056), "bush3": Vector3(0.145, 0.335, 0.060), "bushBerry": Vector3(0.112, 0.285, 0.062), "hedge": Vector3(0.108, 0.285, 0.050), "gorse": Vector3(0.150, 0.270, 0.050), "cherry": Vector3(0.860, 0.470, 0.560), "hawthorn": Vector3(1.180, 1.090, 0.940)}
 const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a tint of its own
@@ -56,6 +56,11 @@ static func has(species: String) -> bool:
 
 static func row(species: String) -> Dictionary:
 	return _rows().get(species, {})
+
+
+## How many times the size of the common trees a species is made: a giant keeps its crown, and is seen, that much further.
+static func stature(species: String) -> float:
+	return clampf(float(row(species).get("height", 10.0)) / 20.0, 1.0, 3.0)
 
 
 static func has_tier(species: String, tier: String) -> bool:
@@ -219,6 +224,7 @@ static func wood(species: String, look: Script, close: bool) -> ShaderMaterial:
 	m.set_shader_parameter("look_noise", look.noise())
 	m.set_shader_parameter("layer", float(skin[0]))
 	m.set_shader_parameter("moss", float(skin[1]))
+	m.set_shader_parameter("climbs", 2.3 * stature(species) ** 1.5)
 	m.set_shader_parameter("bark_col", _lin(str(row(species).get("bark", "#7a5f4b"))))
 	m.set_shader_parameter("close", close)
 	m.resource_name = "wood " + species
