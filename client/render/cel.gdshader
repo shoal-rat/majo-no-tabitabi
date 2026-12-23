@@ -567,8 +567,8 @@ void light() {
 			if (combed && cel_q.w <= 0.0) {
 				// painted hair keeps its dye: the sun warms it and the sky cools it a little, neither repaints it
 				vec3 own = a / max(cel_lum(a), 1e-4);
-				ind = mix(ind, own * cel_lum(ind), 0.72 * (1.0 - 0.5 * cool));
-				direct = mix(direct, own * cel_lum(direct), 0.62 * (1.0 - 0.5 * cool));
+				ind = mix(ind, own * cel_lum(ind), 0.80 * (1.0 - 0.5 * cool));
+				direct = mix(direct, own * cel_lum(direct), 0.80 * (1.0 - 0.5 * cool));
 				ind *= v_lift;
 				direct *= v_lift;
 			}
