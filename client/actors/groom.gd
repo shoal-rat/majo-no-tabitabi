@@ -22,7 +22,7 @@ const WORN := {
 const OWN := {
 	"oldWitch": "bun", "resident1": "knot", "bookseller": "knot", "clerk": "points",
 	"brother": "crop", "youngGuard": "crop", "tomas": "crop",
-	"gateGuard": "short_left", "seniorGuard": "short_left", "otto": "short_left", "e2Hatchman": "short_left",
+	"seniorGuard": "senior", "gateGuard": "short_left", "otto": "short_left", "e2Hatchman": "short_left",
 	"e3Farmer": "short_left", "e3OldB": "short_left", "c_e1_gardener": "short_left",
 	"jeweller": "back", "e2OldMage": "back", "e2Mender": "back",
 	"resident2": "spikes", "e2Sweeper": "spikes",

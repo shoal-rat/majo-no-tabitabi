@@ -869,24 +869,25 @@ function bun(hat) {
 
 /**
  * Men's short cuts. The base every one of them has: the sides run in front of the ear, stop over it and go down behind
- * it, close on the skull into the neck. What the top does is each cut's own. at: the whorl [th, ph].
+ * it, close on the skull into the neck. What the top does is each cut's own. whorl: [th, ph]; grey: the temples alone
+ * take the second colour.
  */
-function man(seed, whorl = [150, 15]) {
+function man(seed, whorl = [150, 15], grey = false) {
   const body = new Body('elaina_father', { wear: ['father_collar', 'father_coat', 'father_blouse'] });
-  const S = new Style(body, castWeights, seed), away = (th) => Math.abs(((th % 360) + 540) % 360 - 180);   // degrees from the nose
+  const S = new Style(body, castWeights, seed), dark = grey ? S.locks : S.under, temple = grey ? S.under : S.locks, away = (th) => Math.abs(((th % 360) + 540) % 360 - 180);   // degrees from the nose
   const L = (way, o) => sweep(S, way, [], { step: 0.0125, cols: 5, taper: [0.62, 1], tip: 0.72, gap: 1.2, free: 0.12, ...o });
   // where the hair ends: over the ear, behind it, at the nape
   const hem = (th) => { const a = away(th); return a < 113 ? 88 : mix(108, 151, smooth(113, 150, a)); };
   // the cap stays behind the hairline: the locks draw the edge
-  S.cap((th) => { const a = away(th); return a < 88 ? 44 + 26 * smooth(36, 62, a) + 16 * smooth(62, 78, a) : a < 113 ? 85 : hem(th) - 9; }, 3, { batch: S.under });
+  S.cap((th) => { const a = away(th); return a < 88 ? 44 + 26 * smooth(36, 62, a) + 16 * smooth(62, 78, a) : a < 113 ? 85 : hem(th) - 9; }, 3, { batch: dark });
   // the nape and the back: three rows of broad locks, each shorter one closer to the skull
   for (let i = 0; i < 9; i++) {
     const th = mix(118, 242, i / 8) + S.j(-3, 3), e = hem(th) + S.j(-4, 3);
-    L([[th, e - 48, 4], [th, e - 24, 4], [180 + (th - 180) * 0.92, e, 0.6]], { w: 12 * S.j(0.9, 1.15), tile: any(S, [4, 5]), tone: S.j(0.3, 0.6), depth: 0.55, batch: S.under });
+    L([[th, e - 48, 4], [th, e - 24, 4], [180 + (th - 180) * 0.92, e, 0.6]], { w: 12 * S.j(0.9, 1.15), tile: any(S, [4, 5]), tone: S.j(0.3, 0.6), depth: 0.55, batch: dark });
   }
   for (let i = 0; i < 11; i++) {
     const th = mix(84, 276, i / 10) + S.j(-3, 3), e = Math.min(hem(th), 134) + (away(th) < 113 ? S.j(-3, 9) : S.j(-6, 2)), d = S.j(-5, 5);
-    L([[th + d, 52, 9], [th + d * 0.5, mix(52, e, 0.55), 9], [th, e, 3]], { w: 16 * S.j(0.9, 1.12), tile: any(S, [4, 1, 5]), tone: S.j(0.3, 0.8), depth: 0.75, ...(i % 2 ? { batch: S.under } : {}) });
+    L([[th + d, 52, 9], [th + d * 0.5, mix(52, e, 0.55), 9], [th, e, 3]], { w: 16 * S.j(0.9, 1.12), tile: any(S, [4, 1, 5]), tone: S.j(0.3, 0.8), depth: 0.75, batch: i % 2 ? dark : S.locks });
   }
   for (let i = 0; i < 10; i++) {
     const th = mix(76, 284, i / 9) + S.j(-4, 4), a = away(th), e = Math.min(hem(th) - 1, 112) + S.j(-9, 6), from = (whorl[0] + (((th - whorl[0]) % 360 + 540) % 360 - 180) * 0.45);
@@ -895,7 +896,7 @@ function man(seed, whorl = [150, 15]) {
   // the sides: from the parting or the top down in front of the ear, a barbed edge along the temple
   for (const s of [-1, 1]) {
     L([[s * 50, 36, 10], [s * 62, 62, 8], [s * 72, 86, 5], [s * 78, 106, 1]], { w: 10.5, tone: 0.42, depth: 0.7, tile: 3, tip: 0.4, batch: S.under });
-    L([[s * 60, 32, 12], [s * 76, 58, 11], [s * 86, 78, 8], [s * 92, 93, 4]], { w: 14, tone: 0.6, depth: 0.85, tile: 5 });
+    L([[s * 60, 32, 12], [s * 76, 58, 11], [s * 86, 78, 8], [s * 92, 93, 4]], { w: 14, tone: 0.6, depth: 0.85, tile: 5, batch: temple });
     L([[s * 74, 28, 13], [s * 96, 54, 13], [s * 106, 76, 10], [s * 110, 92, 5]], { w: 16, tone: 0.4, depth: 0.9, tile: 1 });
     for (const [a, h, d, l] of [[58, 50, 9, 17], [62, 60, 8, 16], [66, 70, 7, 16], [70, 80, 5, 16], [73, 89, 3, 15]]) L([[s * a, h - 8, 5], [s * (a - d * 0.4), h + l * 0.35, 4], [s * (a - d), h + l * S.j(0.85, 1.1), 0.8]], { w: 5, cols: 3, tile: 7, tone: S.j(0.4, 0.65), depth: 0.7, batch: S.under });
   }
@@ -909,7 +910,7 @@ function man(seed, whorl = [150, 15]) {
       L([[th + turn * 0.1, e, 0.8], [th, e - 8, 7], [th - turn * 0.3, e - 18, 14]], { w: S.j(6, 9), cols: 3, tile: any(S, [2, 3, 7]), tone: S.j(0.3, 0.5), depth: 0.45, root: 0.75, v: [0.9, 0.15], dull: true });
     }
   };
-  return { S, L, H, roots };
+  return { S, L, H, roots, dark };
 }
 
 /**
@@ -917,11 +918,11 @@ function man(seed, whorl = [150, 15]) {
  * side, the one at the parting on top; the edge over the forehead is one jagged line that runs down to the temple.
  * low: how much farther it comes down, full: how much higher the crown stands (mm).
  */
-function parted(seed, low, full) {
-  const { S, L, H } = man(seed, [62, 17]);
+function parted(seed, low, full, grey = false) {
+  const { S, L, H, dark } = man(seed, [62, 17], grey);
   const D = low, U = full;
   // a dark layer closes them from below
-  for (const [a, b, c, y] of [[34, 18, 2, 60], [38, -2, -22, 66], [46, -28, -46, 74]]) L([[a, 34, 8], [mix(a, b, 0.6), 30, 16], [b, 44, 17], [c, y + D - 4, 8]], { w: 20, tile: 5, tone: 0.3, depth: 0.4, batch: S.under });
+  for (const [a, b, c, y] of [[34, 18, 2, 60], [38, -2, -22, 66], [46, -28, -46, 74]]) L([[a, 34, 8], [mix(a, b, 0.6), 30, 16], [b, 44, 17], [c, y + D - 4, 8]], { w: 20, tile: 5, tone: 0.3, depth: 0.4, batch: dark });
   for (const [way, w, tone, tile] of [
     [[[118, 15, 9], [-128, 20, 25], [-104, 46, 23], [-98, 70, 15], [-95, 87, 6]], 19, 0.45, 1],
     [[[88, 14, 9], [-92, 14, 28], [-86, 40, 27], [-79, 66, 19], [-74, 92 + D * 0.4, 7]], 18, 0.85, 5],
@@ -1009,7 +1010,7 @@ function back() {
 // ---- files ---------------------------------------------------------------------------------------------------------
 const STYLES = { her: () => her(false), her_hat: () => her(true), fran, saya, points,
   bun: () => bun(true), knot: () => bun(false),
-  short, short_left: () => parted(7005, 0, 0), crop: () => parted(7011, 8, 5), spikes, back,
+  short, short_left: () => parted(7005, 0, 0), senior: () => parted(7006, 3, 2, true), crop: () => parted(7011, 8, 5), spikes, back,
   bob: () => bob('elaina_mother', ['mother_blouse', 'mother_collar'], ''), bob_hat: () => bob('exam_witch', ['exam_blouse', 'exam_collar', 'exam_coat', 'exam_edge'], 'exam_hat') };
 
 function write(name, S) {
