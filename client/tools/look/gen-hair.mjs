@@ -555,10 +555,12 @@ function her(hat) {
   };
   const hem = (th) => 0.985 + 0.05 * Math.pow(Math.abs(th - 180) / 100, 2);
   for (let i = 0; i < 12; i++) { const th = mix(80, 280, i / 11); back(th, 23, 11, hem(th) + S.j(0, 0.03), { depth: 0.12, tone: S.j(0.25, 0.5), free: 0.3, cols: 3 }); }
-  for (let i = 0; i < 14; i++) { const th = mix(74, 286, i / 13) + S.j(-3, 3); back(th, S.j(14, 18), 17, hem(th) + S.j(-0.01, 0.05), { depth: 0.6, tone: S.j(0.35, 0.7), out: S.j(-1, 1), tile: S.R() < 0.5 ? 4 : 5 }); }
-  for (let i = 0; i < 8; i++) {
-    const th = mix(88, 272, i / 7) + S.j(-5, 5), low = hem(th) + S.j(-0.035, 0.035) + (i % 3 === 1 ? 0.07 : 0), r = run(th, 22, low, Math.sin(th * RAD) * S.j(0.6, 1.8), S.j(-1, 1));
-    S.tuft(r.pts, 3, { cut, kind: 'back', chain: r.chain, wide: S.j(15, 20), part: S.j(9, 16), uneven: 0.24, taper: [0.5, 1], wave: [S.j(3, 6), S.j(0.8, 1.2), S.R()], gap: 3, cloth: 13, free: 0.8, tone: S.j(0.55, 0.85), tiles: [5, 1, 0, 4] });
+  for (let i = 0; i < 14; i++) { const th = mix(74, 286, i / 13) + S.j(-3, 3); back(th, S.j(14, 18), 16, hem(th) + S.j(-0.005, 0.045), { depth: 0.38, tone: S.j(0.25, 0.5), out: S.j(-1, 1), tile: S.R() < 0.5 ? 4 : 5 }); }
+  // the tresses stand apart: the darker layer shows between them as long grooves; the middle ones reach lowest
+  for (const [th, low, out, sway, wide, tone] of [[86, 0.090, 1.9, 0.8, 13, 0.5], [106, 0.045, 1.3, -1.0, 14, 0.9], [128, 0.010, 0.7, 1.1, 14, 0.62], [150, 0.055, 0.3, -0.9, 13, 0.98], [171, -0.030, 0.2, 1.0, 15, 0.7],
+    [193, 0.020, -0.2, -1.1, 14, 1.0], [214, -0.015, -0.6, 0.9, 14, 0.55], [235, 0.060, -0.8, -1.0, 13, 0.92], [256, 0.030, -1.4, 0.9, 14, 0.66], [275, 0.085, -2.0, -0.8, 13, 0.95]]) {
+    const at = th + S.j(-3, 3), r = run(at, 23, hem(at) + low + S.j(-0.01, 0.01), out, sway);
+    S.tuft(r.pts, 2, { cut, kind: 'back', chain: r.chain, wide, part: S.j(9, 15), uneven: 0.2, taper: [0.5, 1], wave: [S.j(7, 11), S.j(0.75, 1.0), (sway > 0 ? 0 : 0.5) + S.j(-0.1, 0.1)], gap: 3, cloth: 13, free: 0.8, tone, tiles: [5, 1, 0, 4] });
   }
 
   // ---- the sides of the head: from the whorl over the ear, the ends flicked out at jaw and shoulder height
