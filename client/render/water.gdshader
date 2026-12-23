@@ -197,7 +197,7 @@ float w_rain(vec2 p, float t, inout vec2 g) {
 		float ph = fract(t * 1.15 + (h.x + h.y) * 7.0);
 		float d = length(dv), x = (d - ph * 0.3) / 0.022;
 		float e = exp(-x * x) * (1.0 - ph);
-		g += (dv / max(d, 1e-3)) * (-x * e) * 0.04;
+		g += (dv / max(d, 1e-3)) * (-x * e) * 0.07;
 		s += e;
 	}
 	return s;
@@ -228,8 +228,9 @@ vec3 w_body(float d) {
 // patches of 5 m that each keep one heading and slide with it, blended over their seams, so nothing shears or pulses.
 // xy slope (standard deviations), z threads 0..1; dx, dy = the pixel's step on the surface
 vec3 w_river(vec2 p, vec2 dx, vec2 dy, float t) {
-	const vec2 A = vec2(4.2, 11.0), B = vec2(5.6, 15.0);
+	const vec2 A = vec2(4.2, 11.0), B = vec2(5.2, 6.4);
 	vec2 q = p / 5.0 - 0.5, c = floor(q), f = q - c;
+	vec2 wander = (textureLod(look_noise, p / 11.0, 0.0).rg - 0.5) * 1.5;      // the threads bend round what lies on the bed
 	f = f * f * (3.0 - 2.0 * f);
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < 4; i++) {
@@ -241,7 +242,7 @@ vec3 w_river(vec2 p, vec2 dx, vec2 dy, float t) {
 		vec2 seed = w_hash2(c + o + 7.0), r = vec2(dot(p, n), dot(p, d) - sp * t);
 		vec2 gx = vec2(dot(dx, n), dot(dx, d)), gy = vec2(dot(dy, n), dot(dy, d));
 		vec4 a = textureGrad(wave_tex, vec3(r / A + seed, 0.0), gx / A, gy / A);
-		float b = textureGrad(wave_tex, vec3(r / B - seed, 1.0), gx / B, gy / B).a;
+		float b = textureGrad(wave_tex, vec3((r + wander) / B - seed, 1.0), gx / B, gy / B).a;
 		sum += m.x * m.y * vec3(n * (a.r - 0.5) * 6.0 + d * (a.g - 0.5) * 2.4, b);
 	}
 	return sum;
@@ -266,6 +267,32 @@ float w_contact(vec4 c0, vec4 cx, vec4 cz, vec3 ip, float r, float turn) {
 		d = mat2(vec2(-0.737369, 0.675490), vec2(-0.675490, -0.737369)) * d;   // the golden angle: any count spreads evenly
 	}
 	return n / float(contact_taps);
+}
+
+// What stands round water the mirror does not serve (pools above the sea, the GL renderers): the reflected ray walked
+// through what the screen already holds. rgb its light, a how surely it was met.
+vec4 w_walk(vec3 o, vec3 d, mat4 pm, vec3 ip, float blur) {
+	float s0 = 0.0, s = 0.3;
+	for (int i = 0; i < 15; i++) {
+		vec4 c = pm * vec4(o + d * s, 1.0);
+		if (c.w < 0.02) return vec4(0.0);
+		float b = w_before(c, ip);
+		if (b > 0.0 && b < (s - s0) * 1.6 + 0.4) {
+			for (int k = 0; k < 4; k++) {
+				float m = (s0 + s) * 0.5;
+				vec4 h = pm * vec4(o + d * m, 1.0);
+				if (w_before(h, ip) > 0.0) { s = m; c = h; }
+				else s0 = m;
+			}
+			vec2 u = c.xy / c.w * 0.5 + 0.5, e = min(u, 1.0 - u);
+			vec3 l = textureLod(screen_tex, u, 0.0).rgb * 0.5 + textureLod(screen_tex, u + vec2(0.0, blur), 0.0).rgb * 0.3
+				+ textureLod(screen_tex, u + vec2(0.0, blur * 2.2), 0.0).rgb * 0.2;
+			return vec4(w_view_light(l), smoothstep(0.0, 0.07, min(e.x, e.y)));
+		}
+		s0 = s;
+		s *= 1.5;
+	}
+	return vec4(0.0);
 }
 
 // foam from its cover: closed at 1, thinning into lace and threads; far = the lace is too fine to draw, its share stays
@@ -359,7 +386,7 @@ void fragment() {
 		vec3 rv = w_river(p, dFdx(p), dFdy(p), t);
 		float rk = river * (1.0 - smoothstep(120.0, 260.0, dist));
 		g += rv.xy * 0.034 * rk;
-		thread = rv.z * rk;
+		thread = rv.z * rk * smoothstep(-1.1, 0.9, rv.x + 0.6 * rv.y);     // broken up by the ripples it rides on
 	}
 	// the slope a pixel can no longer hold: it widens the glitter and dulls the mirror
 	float rough = mix(0.035, 0.17, smoothstep(12.0, 700.0, dist)) * mix(1.0, 0.30, fresh) * (0.7 + 0.5 * gust) + 0.05 * rain;
@@ -383,7 +410,17 @@ void fragment() {
 			pr = vec4(c0.r, vec2(sx, sz) / (2.0 * press_cell), c0.b) * smoothstep(0.04, 0.8, depth);
 		}
 	}
-	g += pr.yz;
+	g += pr.yz * mix(2.6, 1.3, smoothstep(0.02, 0.20, abs(pr.x)));    // a light pass still shows its V in the mirror
+	crest += clamp(pr.x * 3.2, -0.35, 0.60);       // light comes through the shoulders she raises
+	// the air a low broom drags along: a soft print of fine ripples that breaks the mirror and is gone in seconds
+	vec4 air = mv_wake_read(p, true);
+	if (air.z > 0.004) {
+		vec4 r1 = texture(wave_tex, vec3(p / 1.9 + vec2(t * 0.23, -t * 0.17), 0.0));
+		vec4 r2 = texture(wave_tex, vec3(vec2(p.y, -p.x) / 1.3 + vec2(-t * 0.29, t * 0.21), 0.0));
+		g += ((r1.rg - 0.5) + vec2(0.5 - r2.g, r2.r - 0.5)) * 0.42 * air.z * (1.0 - smoothstep(20.0, 90.0, dist)) + air.xy * 0.03;
+		rough += 0.10 * air.z;
+		crest += (0.10 + (r1.b + r2.b - 1.0) * 0.9) * air.z;
+	}
 
 	// ---- foam cover: the surf, rings round what stands in the water, the threads behind stones, the broom's wake
 	float cover = 0.0, edge_k = 0.0;
@@ -405,7 +442,9 @@ void fragment() {
 		vec4 n = textureLod(look_noise, p / 7.0 + vec2(t * 0.013, -t * 0.009), log2(max(px * 73.0, 1.0)));
 		float r = clamp(dist * 0.011, mix(0.55, 0.16, fresh), 5.0) * (0.45 + 1.1 * n.r) * (0.86 + 0.14 * sin(t * 0.9 + n.b * 9.0));
 		float touch = w_contact(c0, pv[0], pv[2], ip, r, n.g * 6.3) * (1.0 - smoothstep(300.0, 420.0, dist));
-		cover = max(cover, smoothstep(0.05, 0.62, touch) * mix(0.95, 0.44, fresh));
+		// still water makes no foam, and a river only round what stands out in its current, not along its bank
+		float off_bank = river > 0.02 && mapped ? depth / mv_beach(data_tex, du, 1.5 / data_half).z : 9.0;
+		cover = max(cover, smoothstep(0.05, 0.62, touch) * mix(0.95, 0.55, fresh) * (1.0 - 0.9 * cm) * smoothstep(r * 0.9, r * 2.2 + 0.1, off_bank));
 		if (river > 0.3 && dist < 70.0) {
 			vec2 v = (fl.rg - 0.50196) * 6.0;
 			float sp = length(v), hold = 0.0;
@@ -415,19 +454,30 @@ void fragment() {
 				float m = float(i) * (0.42 + 0.2 * n.r), b = w_before(c0 + (pv[0] * up.x + pv[2] * up.y) * m, ip);
 				hold = max(hold, smoothstep(0.01, 0.06, b) * (1.0 - smoothstep(0.5, 1.1, b)) * (1.0 - float(i) / 6.5));
 			}
-			cover = max(cover, hold * (0.35 + 0.75 * thread) * smoothstep(0.3, 0.9, sp) * (1.0 - smoothstep(45.0, 70.0, dist)));
+			cover = max(cover, hold * (0.35 + 0.75 * thread) * smoothstep(0.3, 0.9, sp) * (1.0 - smoothstep(45.0, 70.0, dist)) * smoothstep(0.8, 2.2, off_bank));
 		}
 	}
-	float strand = smoothstep(0.60, 0.92, thread) * smoothstep(0.35, 0.7, mac.g + 0.5 * gust - 0.2) * 0.55;
-	cover = max(cover, max(mv_wake_foam(p), pr.w * 0.85));
+	float strand = smoothstep(0.58, 0.95, thread) * smoothstep(0.42, 0.66, mac.g + 0.4 * gust - 0.15) * 0.36 * smoothstep(0.3, 0.9, depth);
 	cover = max(cover, rings * 0.5);
-	float foam = 0.0;
+	float foam = 0.0, lump = 0.6;                   // lump: where in its bubbles a heap of foam stands here
 	if (cover > 0.02) {
 		vec2 fuv = p - carry + vec2(0.11, 0.06) * t + g * 1.5;
 		vec4 l1 = texture(wave_tex, vec3(fuv / 3.7, 1.0));
 		vec4 l2 = texture(wave_tex, vec3(vec2(-fuv.y, fuv.x) / 1.9 + 0.3, 1.0));
-		foam = w_lace(cover, mix(l1.r, l2.g, 0.30 * (1.0 - smoothstep(6.0, 40.0, dist))), smoothstep(30.0, 220.0, dist));
+		lump = mix(l1.r, l2.g, 0.30 * (1.0 - smoothstep(6.0, 40.0, dist)));
+		foam = w_lace(cover, lump, smoothstep(0.05, 0.55, sqrt(px * pl) * 1.6));
 		if (edge_k > 0.0) foam = mix(foam, mix(smoothstep(0.86 - cover, 1.16 - cover, mv_net(look_noise, p - carry)) * smoothstep(0.04, 0.3, cover), cover * 0.8, smoothstep(18.0, 60.0, dist)), edge_k);
+	}
+	// what the broom tears up is finer: closed right behind her, open lace a second later, threads for ten more
+	float torn = mv_wake_foam(p);
+	torn = 0.60 * torn + 0.32 * smoothstep(0.80, 1.0, torn);
+	torn = max(torn, pr.w * 0.88);
+	if (torn > 0.02) {
+		vec2 q = p + vec2(0.07, 0.04) * t + g * 1.2;
+		torn *= 0.72 + 0.56 * texture(wave_tex, vec3(q / 8.3 + 0.17, 1.0)).b;
+		float l = mix(texture(wave_tex, vec3(q / 2.3, 1.0)).r, texture(wave_tex, vec3(vec2(-q.y, q.x) / 1.27 + 0.4, 1.0)).g, 0.42);
+		float w = w_lace(torn, l, smoothstep(0.04, 0.35, sqrt(px * pl) * 1.6));
+		if (w > foam) { foam = w; lump = l; }
 	}
 	foam = max(foam, strand);
 	vec3 nw = normalize(vec3(-g.x, 1.0, -g.y));
@@ -445,7 +495,8 @@ void fragment() {
 	float top = smoothstep(0.05, 0.34, crest) * clamp(run * 1.3, 0.0, 1.0) * (1.0 - 0.6 * far_k);
 	body = mix(body, C_TURQ * 0.55 + body * 0.75, top * 0.42 * (1.0 - fresh));   // light comes through the tops of the waves
 	body *= 0.96 + 0.10 * top;
-	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.80, 0.98, 1.06), 0.62 * grey);
+	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.44, 0.58, 0.72), 0.80 * grey);   // steel under a closed sky
+	body *= mix(vec3(1.0), vec3(0.50, 0.56, 0.78), mv_sky.y * (1.0 - grey));                          // the low sun leaves it to the sky
 
 	// ---- reflection by angle: down, the bed; flat, the sky and the banks. A rough sea never closes to a mirror
 	float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(-view, nw), 0.0, 1.0), 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
@@ -465,15 +516,18 @@ void fragment() {
 		float e = step(1e-3, cl.w) * smoothstep(0.0, 0.06, min(se.x, se.y)) * fresh * (1.0 - smoothstep(12.0, 55.0, cam.y - v_wp.y));
 		if (e > 0.01 && textureLod(depth_tex, su, 0.0).r <= 0.0) refl = mix(refl, w_view_light(textureLod(screen_tex, su, 0.0).rgb), e * 0.85);
 	}
-	float open = 1.0;         // how much of the reflection is sky
+	// what stands round the water: rgb its light, a how much of the ray it takes. At a flat angle only the faces tilted
+	// toward the eye show, so the ray always turns up: banks draw out into upright strokes, and no strip of sky opens
+	// along a far waterline. Sideways it hardly moves, or trunks and masts turn into zigzags
+	vec4 seen = vec4(0.0);
+	vec2 fwd = view.xz / max(length(view.xz), 1e-3);
+	vec2 tilt = g - vec2(-fwd.y, fwd.x) * dot(g, vec2(-fwd.y, fwd.x)) * 0.72;
+	bool mirrored = false;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	vec4 at = mirror_vp * vec4(p.x, pr.x, p.y, 1.0);
-	if (mirror_k > 0.001 && at.w > 0.001) {
-		// the plane's own point in the mirror's picture, moved as the tilted wave turns the ray. At a flat angle only the
-		// faces tilted toward the eye show, so the ray always turns up: banks draw out into upright strokes, and no strip
-		// of sky opens along a far waterline. Sideways it hardly moves, or trunks and masts turn into zigzags
-		vec2 fwd = view.xz / max(length(view.xz), 1e-3);
-		vec2 tilt = g - vec2(-fwd.y, fwd.x) * dot(g, vec2(-fwd.y, fwd.x)) * 0.72;
+	mirrored = mirror_k > 0.001 && at.w > 0.001;
+	if (mirrored) {
+		// the plane's own point in the mirror's picture, moved as the tilted wave turns the ray
 		vec4 r0 = mirror_vp * vec4(view.x, -view.y, view.z, 0.0);
 		vec4 r1 = mirror_vp * vec4(reflect(view, normalize(vec3(-tilt.x, 1.0, -tilt.y))), 0.0);
 		vec2 turn = (r1.xy / max(r1.w, 1e-3) - r0.xy / max(r0.w, 1e-3)) * vec2(0.5, -0.5) * mix(0.30, 0.55, smoothstep(4.0, 40.0, dist));
@@ -491,33 +545,41 @@ void fragment() {
 		// the mirror's clip fog (under the plane) carries a marker colour: take it out, show the sky there
 		float mk = clamp((min(m.r, m.b) - m.g) / MIRROR_MARK, 0.0, 1.0);
 		m = max((m - vec3(MIRROR_MARK, 0.0, MIRROR_MARK) * mk) / max(1.0 - mk, 0.02), vec3(0.0));
-		there *= (1.0 - mk) * mix(0.55, 1.0, fresh);
-		refl = mix(refl, m, there);
-		open = 1.0 - there;
-		// the banks read a little more than they would by angle alone, on calm water
-		F = mix(F, max(F, mix(0.14, 0.50, smoothstep(0.60, 0.10, down)) * mix(0.5, 1.0, fresh)), there);
+		seen = vec4(m, there * (1.0 - mk) * mix(0.55, 1.0, fresh));
 	}
 #endif
+	if (!mirrored && contact_taps > 0 && fresh > 0.3 && dist < 140.0) {
+		vec3 up = reflect(view, normalize(vec3(-tilt.x * 0.45, 1.0, -tilt.y * 0.45)));
+		vec3 ip = vec3(INV_PROJECTION_MATRIX[3][2], INV_PROJECTION_MATRIX[2][3], INV_PROJECTION_MATRIX[3][3]);
+		seen = w_walk(VERTEX, (VIEW_MATRIX * vec4(up.x, max(up.y, 0.03), up.z, 0.0)).xyz, PROJECTION_MATRIX, ip, 0.0015 + rough * 0.05);
+		seen.a *= fresh * (1.0 - smoothstep(90.0, 140.0, dist));
+	}
+	refl = mix(refl, seen.rgb, seen.a);
+	float open = 1.0 - seen.a;         // how much of the reflection is sky
+	// the banks read a little more than they would by angle alone, on calm water
+	F = mix(F, max(F, mix(0.14, 0.50, smoothstep(0.60, 0.10, down)) * mix(0.5, 1.0, fresh)), seen.a);
 	F *= 1.0 - foam;
 	vec3 X = refl * F;
-	X += refl * drops * 0.30 * (1.0 - foam);
+	X += refl * drops * 0.55 * (1.0 - foam);
 
 	// ---- the sun, and at night the Moon: only where the surface can mirror them
 	float sun_vis = (1.0 - night) * mv_light.w * (1.0 - smoothstep(0.55, 0.95, grey));
-	vec3 L = mv_sun_dir, lamp = mv_sun_col / 3.45 * sun_vis;
-	float moon_k = mv_moon_k();
-	if (moon_k > 0.001) {
-		L = mv_moon.xyz;
-		lamp = vec3(0.74, 0.82, 1.0) * moon_k * mv_light.w * 0.5;
-	}
-	vec3 H = L - view;
-	vec2 miss = -H.xz / max(H.y, 1e-3) - g;           // the slope a facet still needs
-	float sg = rough + 0.05;
-	float glit = exp(-dot(miss, miss) / (2.0 * sg * sg));
-	if (glit > 0.004) {
-		// the sheen between the glints is cool: warm light on blue turns mauve
-		vec3 sheen = glit * glit * 0.20 * vec3(0.66, 0.96, 1.10);
-		X += lamp * (sheen + w_glints(FRAGCOORD.xy, glit, t)) * (0.35 + 0.65 * F) * (1.0 - foam) * open;
+	// near the horizon the key light is almost gone while the disc still burns: the path keeps the disc's fire
+	vec3 sun_lamp = mix(mv_sun_col / 3.45, vec3(1.25, 0.66, 0.34), mv_sky.y) * sun_vis * smoothstep(-0.02, 0.02, mv_sun_dir.y);
+	vec3 moon_lamp = vec3(0.74, 0.82, 1.0) * mv_moon_k() * mv_light.w * 0.5;
+	float sg = rough + 0.05, glit = 0.0;
+	vec3 path_light = vec3(0.0);
+	for (int i = 0; i < 2; i++) {
+		vec3 lamp = i == 0 ? sun_lamp : moon_lamp;
+		if (lamp.r < 0.004) continue;
+		vec3 H = (i == 0 ? mv_sun_dir : mv_moon.xyz) - view;
+		vec2 miss = -H.xz / max(H.y, 1e-3) - g;       // the slope a facet still needs
+		float k = exp(-dot(miss, miss) / (2.0 * sg * sg));
+		if (k < 0.004) continue;
+		if (i == 0) glit = k;
+		// the sheen between the glints is cool by day (warm light on blue turns mauve), the low sun's own at dusk
+		vec3 sheen = k * k * mix(0.20 * vec3(0.66, 0.96, 1.10), vec3(0.80), i == 0 ? mv_sky.y : 0.0);
+		path_light += lamp * (sheen + w_glints(FRAGCOORD.xy, k, t)) * (0.35 + 0.65 * F) * (1.0 - foam) * open;
 	}
 	// the eclipse: the golden ring in a calmer copy of the surface, the dark Moon in it
 	float ring_k = smoothstep(0.86, 0.995, mv_moon.w);
@@ -556,7 +618,7 @@ void fragment() {
 		bed_k = 1.0;
 	}
 	float a0 = max(1.0 - clear * smoothstep(0.02, 0.05, clear), foam);
-	body = mix(body, vec3(1.02, 1.07, 1.10), foam);
+	body = mix(body, mix(vec3(0.70, 0.90, 0.97), vec3(1.05, 1.09, 1.11), smoothstep(0.20, 0.72, lump)), foam);
 	v_foam = foam;
 
 	// the rider: her own small picture, a plane mirror of the eye's ray, so she reads on moving water
@@ -576,11 +638,13 @@ void fragment() {
 	}
 
 	// far water takes the light of the air above it, so the sea ends in the sky's own colour
-	float haze = max(smoothstep(500.0, 3400.0, dist), 0.72 * smoothstep(0.018, 0.0, down)) * (1.0 - fresh);
+	float rim = 1.0 - smoothstep(0.0, 0.034, down);
+	float haze = max(smoothstep(500.0, 3400.0, dist), 0.96 * rim * sqrt(rim)) * (1.0 - fresh);
 	if (haze > 0.0) {
 		X = mix(X, w_sky(normalize(vec3(view.x, 0.012, view.z))), haze);
 		F = mix(F, 1.0, haze);
 	}
+	X += path_light * (1.0 - 0.45 * haze);
 
 	ALBEDO = body * (1.0 - F) * mix(1.0, a0, bed_k);
 	EMISSION = min(X, vec3(60.0)) + bed * (1.0 - a0) * (1.0 - F) * bed_k;

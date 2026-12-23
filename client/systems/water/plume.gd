@@ -64,6 +64,7 @@ func setup(root: Node, tier: int, layer: int) -> void:
 	q.size = Vector2(2.0, 2.0)   # corners at +-1: the sprite's own uv
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://render/water_plume.gdshader")
+	mat.set_shader_parameter("look_noise", load("res://render/tex/noise4.png"))
 	q.material = mat
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -138,22 +139,22 @@ func spray(dt: float, tip: Vector3, surface: float, dx: float, dz: float, vx: fl
 		var out := side * randf_range(2.0, 7.5) * (1.0 + 0.5 * outer)
 		_emit(p.x, surface + randf_range(0.0, 0.12), p.z, vx * along + rx * out,
 			randf_range(1.8, 5.5) * (0.6 + 0.4 * minf(1.0, k)) * (1.0 + 0.35 * outer), vz * along + rz * out,
-			surface, randf_range(0.035, 0.085), 0.1, randf_range(0.8, 1.0), randf_range(0.45, 0.95), 15.0, 0.5, 0.09, 0.25)
-	# small dense clumps right behind the brush, where the sheets leave the water
+			surface, 0.006 + 0.016 * pow(randf(), 2.2), 0.1, randf_range(0.75, 1.0), randf_range(0.45, 0.95), 15.0, 0.5, 0.05, 0.25)
+	# scraps of the sheets right behind the brush, where they leave the water
 	for j in _count(1, 220.0 * r, dt):
 		var side := 1.0 if randf() < 0.5 + 0.3 * turn else -1.0
 		var p := _at(side * randf_range(0.0, 0.35), randf_range(0.0, 0.8))
 		var along := randf_range(0.6, 0.85)
 		var out := side * randf_range(0.8, 3.5)
 		_emit(p.x, surface + randf_range(0.0, 0.1), p.z, vx * along + rx * out, randf_range(1.0, 3.5), vz * along + rz * out,
-			surface, randf_range(0.08, 0.16), 0.5, randf_range(0.5, 0.75), randf_range(0.3, 0.6), 13.0, 0.8, 0.06, 0.0)
+			surface, randf_range(0.12, 0.30), 0.9, randf_range(0.45, 0.8), randf_range(0.28, 0.55), 13.0, 0.8, 0.04, 0.06)
 	# spindrift: the finest beads wound up into the two vortices
 	for j in _count(2, 260.0 * r, dt):
 		var lat := randf_range(-2.2, 2.2)
 		var p := _at(lat, randf_range(-1.0, 2.5))
 		var along := randf_range(0.35, 0.65)
 		_emit(p.x, surface + randf_range(0.05, 0.4), p.z, vx * along + rx * lat * 0.8, randf_range(0.4, 2.4), vz * along + rz * lat * 0.8,
-			surface, randf_range(0.025, 0.05), 0.1, randf_range(0.6, 0.9), randf_range(0.7, 1.5), 6.0, randf_range(10.0, 16.0), 0.06, 1.0)
+			surface, randf_range(0.004, 0.010), 0.1, randf_range(0.6, 0.9), randf_range(0.7, 1.5), 6.0, randf_range(10.0, 16.0), 0.06, 1.0)
 	# a thin low veil of mist over the track
 	for j in _count(3, 28.0 * r, dt):
 		var lat := randf_range(-1.4, 1.4)

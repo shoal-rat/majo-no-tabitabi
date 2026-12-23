@@ -574,7 +574,7 @@ func _brush() -> bool:
 	if speed <= 1.0 or Vector2(v.x, v.z).length() <= 1.0:
 		return false
 	var b = P.broom
-	var drive := Broom.wake_drive(speed) * (1.0 - smoothstep(0.12, 1.65, clearance)) * smoothstep(0.065, 0.83, depth)
+	var drive := Broom.wake_drive(speed) * (1.0 - smoothstep(0.35, 1.9, clearance)) * smoothstep(0.065, 0.83, depth)
 	if drive <= 0.012:
 		return false
 	var arc := float(b.yaw_rate) / 1.05
@@ -591,8 +591,8 @@ func _brush() -> bool:
 	wake_src.y = surface
 	wake_src.cx = cur.x
 	wake_src.cz = cur.y
-	# the droplets torn off the shoulders (web: spray = speedK x (1 - smoothstep(0.30, 1.36, clearance)) x shore)
-	wake_src.spray = Broom.wake_drive(speed) * (1.0 - smoothstep(0.30, 1.36, clearance)) * smoothstep(0.065, 0.83, depth)
+	# the droplets torn off the shoulders: a pass at a metre already throws some
+	wake_src.spray = Broom.wake_drive(speed) * (1.0 - smoothstep(0.40, 1.65, clearance)) * smoothstep(0.065, 0.83, depth)
 	wake_src.speed_k = Broom.wake_drive(speed)
 	return true
 
@@ -664,15 +664,13 @@ func _make_spray() -> GPUParticles3D:
 	pm.damping_min = 0.5
 	pm.damping_max = 1.2
 	p.process_material = pm
-	var q := SphereMesh.new()   # web flight-wake.js: white low-poly spheres at 0.82 opacity
+	var q := SphereMesh.new()   # web flight-wake.js: low-poly spheres
 	q.radius = 0.06
 	q.height = 0.12
 	q.radial_segments = 6
 	q.rings = 3
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.89, 0.96, 1.0, 0.82)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/water_drop.gdshader")
 	q.material = m
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

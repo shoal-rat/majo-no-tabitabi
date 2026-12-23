@@ -92,7 +92,7 @@ func run(t) -> void:
 	wk.seed_pass(a, b, 20.0, 6.0, false)
 	t.eq(wk.stamped, s0, "nothing stamped from 6 m up")
 
-	# water: the trail's foam, strongest under the brush, nothing laid
+	# water: the trail's foam, strongest under the brush, and the print of the air round it
 	wk.clear()
 	var sa := Vector2(2410.0, -300.0)
 	var sb := Vector2(2450.0, -300.0)
@@ -108,7 +108,10 @@ func run(t) -> void:
 				f0 = q
 				fp = Vector2(2425.5 + i, zz)
 	var f: Dictionary = wk.at(fp.x, fp.y)
-	t.ok(f0 > 0.25 and f.flat == 0.0, "foam on the track (%.2f, force %.2f)" % [f0, wk.force])
+	t.ok(f0 > 0.25 and f.flat > 0.1, "foam and the air's print on the track (%.2f, %.2f, force %.2f)" % [f0, f.flat, wk.force])
+	var left: Dictionary = wk.at(2430.5, -302.5)
+	var right: Dictionary = wk.at(2430.5, -297.5)
+	t.ok(left.z < -0.05 and right.z > 0.05, "the air runs out to both sides (%.2f, %.2f)" % [left.z, right.z])
 	t.ok(wk.at(2430.5, -309.5).foam == 0.0, "no foam 10 m off the track")
 	t.ok(_decode_ok(t, wk, fp.x, fp.y), "the maps decode to the foam")
 	wk._now += 9.0
