@@ -142,6 +142,8 @@ static func _sense(e: Foe, dt: float, d: float, up: float, sight: float, reach: 
 	var height := absf(up)
 	var near := d < 2.65 and height < 3.0
 	var audible := 9.0 if fast else (2.7 if skim else (5.0 if pl.speed > 5.0 else 3.0))
+	if pl.gliding:
+		audible *= 0.45               # wings of light make no sound
 	var range_k := 0.31 if skim else (1.13 if fast else 1.0)
 	var visible := facing > 0.18 and d < sight * range_k and height < reach
 	if (visible or d < audible or e.aggro) and d < 35.0 and C.time >= e.sight_after:

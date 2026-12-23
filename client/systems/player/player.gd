@@ -37,6 +37,7 @@ const GLIDE_SPEED := 9.5
 const GLIDE_SINK := 2.3
 const GLIDE_TURN := 2.1
 const BITE := 1.2             # s between two bites of the eat key
+const LightWings := preload("res://systems/player/light_wings.gd")
 const RADIUS := 0.4
 const HEIGHT := 1.6
 ## terrain rising more than 2.2 × the horizontal step is a wall (web integrate): atan(2.2)
@@ -181,7 +182,7 @@ var _broom_col: SpringBoneCollisionCapsule3D   # the shaft for her cloth / hair 
 var _twigs_col: SpringBoneCollisionCapsule3D   # the twig bundle behind her, likewise
 var _seat_lift: SeatLift                      # lifts the coat's roots over the shaft while she rides
 var _seat_drape: SeatLift                     # after the springs: her cloth over the broom, not through it
-var _wings: Node3D
+var _wings: LightWings
 var _prev_pos := Vector3.ZERO
 var _cur_pos := Vector3.ZERO
 var _prev_yaw := 0.0
@@ -280,7 +281,7 @@ func _build_body() -> void:
 	_broom_holder.visible = false
 	_tilt.add_child(_broom_holder)
 	_tag_rider(_broom_holder)
-	_wings = PlayerProps.wings()
+	_wings = LightWings.new()
 	_tilt.add_child(_wings)
 
 
@@ -819,9 +820,10 @@ func mount_broom() -> bool:
 
 
 func land_on_wind(bank_target := Vector3.INF) -> void:
-	if not on_broom:
+	if on_broom:
+		broom.dismount("wind")
+	elif not gliding:
 		return
-	broom.dismount("wind")
 	set_state("glide")
 	wind_landing = true
 	wind_bank = bank_target
@@ -1131,8 +1133,8 @@ func _tick(dt: float) -> void:
 	if I.jump_p and not on_broom:
 		buffer = BUFFER
 	jump_held_t = jump_held_t + dt if I.jump_h else 0.0
-	var bells = G.sys("windbells") if on_broom or I.broom else null
-	if bells and on_broom:
+	var bells = G.sys("windbells") if on_broom or gliding or I.broom else null
+	if bells and (on_broom or gliding):
 		bells.catch_broom(self)
 	if I.broom:
 		toggle_broom()
@@ -1236,7 +1238,7 @@ func _step_ground_air(dt: float, I: Dictionary, pace: float) -> void:
 		if air_jumps > 0:
 			jumped = _air_jump(I)
 		elif ability("wings"):
-			_start_glide()
+			_start_glide(true)
 	if state == "air" and not jumped:
 		if not I.jump_h and vel.y > 0.0 and not jump_cut:
 			jump_cut = true
@@ -1629,10 +1631,23 @@ func _land(fall_speed: float) -> void:
 		sfx("land", clampf(fell / 15.0, 0.3, 1.0))
 		if fell > 24.0 and not was_glide:
 			take_damage(roundf((fell - 24.0) * 3.0), {"source": "fall"})
+	elif was_glide:
+		# the wings set her down: a soft knee, a ring of dust from the last beat
+		squash_v -= 0.55
+		fx("dust", pos + Vector3(0, 0.08, 0), {"power": 0.42, "scale": 0.8})
+		sfx("land", 0.3)
+		if dodge_t <= 0.0 and Vector2(vel.x, vel.z).length() < 3.0:
+			act("land_soft", {"restart": true, "next": "move"})
 
 
-func _start_glide() -> void:
+func _start_glide(asked := false) -> void:
 	if state != "air" or not stam.can():
+		return
+	# where a bell still sleeps the wind lends nothing; it says so only when she asks for the wings outright
+	var bells = G.sys("windbells")
+	if bells and bells.locked_at(pos) >= 0:
+		if asked:
+			bells.allow_mount(pos, "client.arts.wings.block")
 		return
 	set_state("glide")
 	vel.y = maxf(vel.y, -3.0)
@@ -1954,4 +1969,4 @@ func _process(dt: float) -> void:
 		if _seat_lift.w > 0.001:
 			_seat_lift.shaft = (actor as Actor).skeleton.global_transform.affine_inverse() * hx
 			_seat_drape.shaft = _seat_lift.shaft
-	PlayerProps.wings_update(_wings, dt, gliding and not wind_landing, bank, wings_lift)
+	_wings.update(dt, gliding and not wind_landing, self)
