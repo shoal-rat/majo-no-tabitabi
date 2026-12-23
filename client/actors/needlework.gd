@@ -10,6 +10,7 @@ const IRIS := Color("aa98e3")
 const ROSE := [Color("ecaec4"), Color("b4708f")]         # her pipings: the cord on top, where it meets the cloth
 const SEAM := [Color("7d5673"), Color("4a3047")]         # a line of stitching in the plum cloth
 const LINEN := [Color("fdf6ea"), Color("cdbbb4")]
+const BRASS := [Color("e7a85c"), Color("8a5a45")]
 static var _patterns := {}
 var _sk: Skeleton3D
 var _source_keys: Array = []
@@ -62,8 +63,8 @@ func _cut(id: String) -> ArrayMesh:
 		if id == "char_elaina":
 			for side in [-1, 1]:
 				_inner_cuff(side)
-			_piping("traveller_satchel", 5, 0.4246, 0.0011, GOLD)
-			_piping("traveller_satchel", 5, 0.5133, 0.0009, GOLD)
+			_piping("traveller_satchel", 5, 0.4246, 0.0011, BRASS)
+			_piping("traveller_satchel", 5, 0.5133, 0.0009, BRASS)
 			for sleeve in [1, 5]:
 				_piping("traveller_sleeves", sleeve, 0.565, 0.0024, ROSE)
 				_piping("traveller_sleeves", sleeve, 0.865, 0.0014, ROSE)

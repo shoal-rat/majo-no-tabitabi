@@ -6,6 +6,7 @@ extends RefCounted
 const KEY := &"household_cut"
 const NEAR := &"household_fine"      # the same cut woven finer, for every tier but low
 const Folds := preload("res://actors/cloth_folds.gd")
+const Shawl := preload("res://actors/shawl_fit.gd")
 const Mantle := preload("res://actors/mantle_fit.gd")
 const Hair := preload("res://actors/cast_hair.gd")
 const Hat := preload("res://actors/cast_hat.gd")
@@ -22,11 +23,11 @@ const PALETTE := {
 	&"mother_hair": Color("ada7c1"), &"mother_hairShade": Color("c4bed0"),
 	&"mother_hairGlint": Color("ffe4cf"), &"mother_blouse": Color("ae7c8b"),
 	&"mother_collar": Color("ffedcb"), &"mother_skirt": Color("523662"),
-	&"mother_sash": Color("ebc9a9"), &"mother_metal": Color("d19d43"),
+	&"mother_sash": Color("ebc9a9"), &"mother_metal": Color("eedcc0"),
 	&"innkeeper_hair": Color("663e33"), &"innkeeper_hairShade": Color("7b5347"),
 	&"innkeeper_hairGlint": Color("c49164"), &"innkeeper_blouse": Color("c28a57"),
 	&"innkeeper_collar": Color("ffe2b4"), &"innkeeper_skirt": Color("245057"),
-	&"innkeeper_sash": Color("eadab9"), &"innkeeper_metal": Color("ac7548"),
+	&"innkeeper_sash": Color("eadab9"), &"innkeeper_metal": Color("e2bf62"),
 	&"exam_collar": Color("e3d3c0"), &"exam_edge": Color("bf986b"),
 	&"fran_collar": Color("b5c4de"), &"fran_edge": Color("d4b575"),
 	&"saya_blouse": Color("fde6c6"), &"saya_collar": Color("637294"),
@@ -62,6 +63,15 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 	mat.resource_name = source.resource_name
 	mat.albedo_color = PALETTE.get(piece, source.albedo_color)
 	var a := src.surface_get_arrays(0)
+	if piece in [&"mother_collar", &"innkeeper_collar"]:
+		a = Shawl.yoke(a, part.skin, fine)
+	elif piece in [&"mother_metal", &"innkeeper_metal"]:
+		a = Shawl.arrays(part.skin, fine, -1.0 if piece == &"innkeeper_metal" else 1.0)
+		if a.is_empty():
+			return src
+		mat.resource_name = "cloth_shawl_wool"
+		mat.vertex_color_use_as_albedo = true
+		return _mesh(src, a, mat)
 	var original: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
 	if layers.has(piece):
 		a = layers[piece]
@@ -88,6 +98,10 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 			mat.vertex_color_use_as_albedo = true
 	if shaped:
 		_normals(a, original, Folds.takes(piece))
+	return _mesh(src, a, mat)
+
+
+static func _mesh(src: ArrayMesh, a: Array, mat: Material) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.resource_name = src.resource_name
 	mesh.add_surface_from_arrays(src.surface_get_primitive_type(0), a)
@@ -143,6 +157,15 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 				p.z += 0.102 * (p.z + 0.006) * belt
 				# The inner tail drapes over the gathered skirt.
 				p.z += 0.006 * (1.0 - smoothstep(0.90, 0.99, p.y))
+		&"saya_blouse":
+			# Tucked into the skirt, and flat under the jacket's fronts.
+			var tuck := smoothstep(1.000, 0.935, p.y)
+			p.x *= 1.0 - 0.13 * tuck
+			p.z *= 1.0 - 0.15 * tuck
+			if p.z > 0.0:
+				p.z -= 0.008 * smoothstep(0.046, 0.074, x) * smoothstep(1.03, 1.08, p.y) * smoothstep(1.24, 1.20, p.y)
+		&"saya_skirt":
+			p.y += 0.026 * smoothstep(0.930, 0.985, p.y)      # its band goes up under the belt
 		&"father_coat":
 			# Rows run from hem to neckline. The top now goes over the
 			# shoulder instead of ending in the middle of the shirt.
@@ -207,19 +230,19 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			var shoulder := smoothstep(0.079, 0.126, x) * (1.0 - smoothstep(0.126, 0.217, x))
 			p.y -= shoulder * smoothstep(1.238, 1.311, p.y) * 0.022
 			p.z *= 1.0 - 0.049 * shoulder
-		&"mother_collar":
+		&"father_blouse", &"father_collar":
+			# The shirt stands open round the neck instead of closing under the chin.
 			if x < 0.12:
-				p.x *= 1.045
-				p.z += 0.012 * (1.0 - smoothstep(1.24, 1.293, p.y))
+				var open := smoothstep(1.258, 1.300, p.y)
+				p.x *= 1.0 + 0.27 * open
+				p.z += (0.27 * (p.z + 0.010) + 0.006 * signf(p.z)) * open
+				p.y -= 0.019 * open
 		&"mother_sash":
 			# The bib and the short belt have independent UV charts.
 			if p.z > 0.02 and p.y > 0.848:
 				p.z += (0.005 + 0.010 * smoothstep(1.096, 1.134, p.y)) * smoothstep(0.848, 0.976, p.y)
 			if p.y > 1.02 and p.y < 1.06 and absf(p.z) < 0.1 and x > 0.067:
 				p.x *= 1.06
-		&"mother_metal":
-			p.z += 0.018
-			p.x *= 1.35
 	return p
 
 

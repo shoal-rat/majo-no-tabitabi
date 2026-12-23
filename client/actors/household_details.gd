@@ -1,10 +1,8 @@
 extends "res://actors/needlework.gd"
-## Same batch and distance limit as the traveller's stitching. Sew the
-## vest edges into their actual shoulder and waist weights. The high knot
-## and collar fasten to the chest. Nothing spans a seated lap or a sleeve.
-const BLUE := Color("23435d")
+## The household's near details, in the same batch and distance limit as the traveller's stitching: the vest's edges, a pocket square
+## and a linen ascot for the father, rolled hems on the women's shawls, the innkeeper's key. Nothing spans a seated lap or a sleeve.
+const BARK := Color("4f3230")
 const RUSSET := Color("854453")
-const VIOLET := Color("694875")
 const TEAL := Color("1c535d")
 const F := Vector3.BACK
 const U := Vector3.UP
@@ -53,32 +51,40 @@ func _waistcoat() -> void:
 				if absf(uv[i].x - side) < 0.002:
 					seam.append(i)
 			seam.sort_custom(func(i, j): return uv[i].y < uv[j].y)
-			_sew(seam, 0.0022, GOLD, BLUE, 0)
+			_sew(seam, 0.0022, GOLD, BARK, 0)
 		_sew(_row(0.0), 0.004, RUSSET, LIGHT, 0)
 		_pocket()
-	# Two turned collar ends cover the base of the knot, including the
-	# return seen in profile when he looks down at the table.
-	for s: float in [-1, 1]:
-		var root := Vector3(s * 0.012, 1.264, 0.079)
-		_lock(root, root + U * 0.015, Vector3(s * 0.046, 1.284, 0.058),
-			Vector3(s * 0.050, 1.292, 0.025), 0.013, F + R * s * 0.7, RUSSET, false)
-	# Pleated cravat. Its two faces meet at a narrow silk ridge.
+	_ascot()
+
+
+## The linen square tied round his neck: a crossed knot between the points of the collar and soft folds that spread below it and go
+## into the vest.
+func _ascot() -> void:
+	if not _fabric("father_blouse", 0):
+		return
+	# height, half width, how far it stands off the middle, how deep the folds are
+	const FALL := [[1.281, 0.021, 0.066, 0.0010], [1.268, 0.017, 0.084, 0.0016], [1.256, 0.018, 0.092, 0.0022], [1.243, 0.027, 0.103, 0.0040],
+		[1.221, 0.036, 0.113, 0.0052], [1.194, 0.039, 0.118, 0.0056], [1.167, 0.035, 0.117, 0.0050], [1.143, 0.027, 0.111, 0.0040], [1.122, 0.018, 0.100, 0.0024]]
+	const N := 17
 	var start := _pos.size()
-	var i := 0
-	for row: Vector3 in [Vector3(0.012, 1.270, 0.072), Vector3(0.014, 1.251, 0.083),
-			Vector3(0.020, 1.207, 0.101), Vector3(0.025, 1.171, 0.105),
-			Vector3(0.017, 1.148, 0.102), Vector3(0.001, 1.126, 0.102)]:
-		var centre := Vector3(0, row.y, row.z)
-		_point(centre - R * row.x, F - R * 0.48, RUSSET.darkened(0.28))
-		_point(centre + F * 0.006, F, RUSSET.lightened(0.12))
-		_point(centre + R * row.x, F + R * 0.48, RUSSET)
+	for i in FALL.size():
+		var cut: Array = FALL[i]
+		for j in N:
+			var u := 2.0 * j / (N - 1) - 1.0
+			var fold := cos(PI * (3.0 * u + 0.35 * sin(2.4 * u) - 0.5 * float(i) / FALL.size()))
+			var p := Vector3(cut[1] * u, float(cut[0]) - 0.006 * u * u, float(cut[2]) - 0.42 * float(cut[1]) * u * u + float(cut[3]) * fold)
+			_stitch(_anchor(p), p, F + R * (u * 0.8 + 0.9 * sin(PI * 3.0 * u) * float(cut[3]) / 0.0056), LINEN[0].lerp(LINEN[1], 0.75 * maxf(-fold, 0.0) + 0.25 * absf(u)))
 		if i:
-			_zip(start + 3 * (i - 1), 3)
-		i += 1
-	var knot := Vector3(0, 1.257, 0.086)
-	_jewel(knot, F, 0.0165, 0.014, PLUM.darkened(0.29))
-	_jewel(knot + F * 0.003, F, 0.014, 0.011, RUSSET)
-	_badge(Vector3(0, 1.204, 0.107), F, 0.011, TIDE)
+			_zip(start + (i - 1) * N, N)
+	# the turn that holds it, slightly askew
+	start = _pos.size()
+	for i in 4:
+		for j in 9:
+			var u := j / 4.0 - 1.0
+			var p := Vector3(0.0205 * u, 1.2745 - 0.0058 * i - 0.003 * u, 0.0915 + 0.0035 * sin(PI * i / 3.0) - 0.011 * u * u)
+			_stitch(_anchor(p), p, F + R * u + U * (0.6 - 0.4 * i), LINEN[0].lerp(LINEN[1], 0.7 if i in [0, 3] else 0.1))
+		if i:
+			_zip(start + (i - 1) * 9, 9)
 
 
 ## One folded square and its turned edge share the weights from the
@@ -91,7 +97,7 @@ func _pocket() -> void:
 		for x in 9:
 			var t := (x - 4) / 4.0
 			var h := 0.0
-			var col := BLUE
+			var col := BARK
 			if y == 1:
 				h = 0.010
 				col = GOLD
@@ -119,57 +125,23 @@ func _anchor(p: Vector3) -> int:
 	return at
 
 
+## A rolled hem along both edges of the shawl.
 func _linen(inn: bool) -> void:
-	var bow := TEAL if inn else VIOLET
-	var tail := BLUE if inn else PLUM
-	# Follow the slope of the collar. The back runs all the way down to
-	# the waist tape and takes the spine weights from each blouse row.
-	if not _fabric("innkeeper_blouse" if inn else "mother_blouse", 0):
-		return
-	var rows := PackedVector3Array([
-		Vector3(0.039, 1.222, 0.107), Vector3(0.052, 1.246, 0.103),
-		Vector3(0.066, 1.270, 0.083), Vector3(0.074, 1.291, 0.066),
-		Vector3(0.072, 1.306, 0.043), Vector3(0.066, 1.317, 0.014),
-		Vector3(0.062, 1.318, -0.012), Vector3(0.059, 1.309, -0.041),
-		Vector3(0.056, 1.288, -0.065), Vector3(0.056, 1.255, -0.079),
-		Vector3(0.055, 1.212, -0.086), Vector3(0.051, 1.163, -0.091),
-		Vector3(0.042, 1.102, -0.088), Vector3(0.039, 1.064, -0.092),
-		Vector3(0.039, 1.048, -0.091)])
-	for s: float in [-1, 1]:
-		var start := _pos.size()
-		for i in rows.size():
-			var center := rows[i] * Vector3(s, 1, 1)
-			var a := (rows[mini(i + 1, rows.size() - 1)] - rows[maxi(i - 1, 0)]).normalized()
-			var n := Vector3(0.27 * s, -a.z, a.y).normalized()
-			var axis := R.slide(n).normalized()
-			var anchor := _anchor(center)
-			for j in 5:
-				var p := center + axis * ((j - 2) * 0.006) - n * (0.00074 * absf(j - 2))
-				var color := bow if j == 0 or j == 4 else PEARL
-				_stitch(anchor, p, n + R * ((j - 2) * 0.20), color)
-			if i:
-				_zip(start + (i - 1) * 5, 5)
-		_jewel(Vector3(s * 0.037, 1.222, 0.111), F, 0.006, 0.006, GOLD)
-		var a := Vector3(s * 0.005, 1.265, 0.088)
-		_lock(a, a + R * s * 0.033 + U * 0.031, a + R * s * 0.056 - U * 0.006, a + U * 0.002,
-			0.011, F, bow, false)
-		_lock(a, Vector3(s * 0.013, 1.246, 0.104), Vector3(s * 0.028, 1.24, 0.115),
-			Vector3(s * 0.022, 1.212, 0.124), 0.008, F, tail, false)
+	const WOOL := [Color("fdf0d8"), Color("b99c86")]
+	var shawl := "innkeeper_metal" if inn else "mother_metal"
+	_piping(shawl, 0, 0.0, 0.0021, WOOL)
+	_piping(shawl, 0, 1.0, 0.0024, WOOL)
 	if inn:
 		_room_key()
-	else:
-		_badge(Vector3(0, 1.265, 0.094), F, 0.016, TIDE)
-		_jewel(Vector3(0, 1.236, 0.108), F, 0.0034, 0.008, GOLD)
 
 
-## A little brass passkey loops through the knot and follows the slope of
-## the bib. The open ring, stem and two teeth share the apron draw.
+## A little brass passkey is pinned where the shawl crosses. The open ring, stem and two teeth share the shawl's draw.
 func _room_key() -> void:
-	var c := Vector3(0.0, 1.264, 0.098)
-	var down := Vector3(0.08, -1, 0.59).normalized()
+	var c := Vector3(0.034, 1.183, 0.142)
+	var down := Vector3(0.06, -1, 0.29).normalized()
 	var n := down.cross(R).normalized()
 	var across := n.cross(down)
-	_jewel(c - down * 0.009, n, 0.005, 0.006, TEAL)
+	_jewel(c - down * 0.009, n, 0.005, 0.006, RUSSET)
 	for i in 19:
 		var a := TAU * i / 18
 		var radial := across * cos(a) + down * sin(a)

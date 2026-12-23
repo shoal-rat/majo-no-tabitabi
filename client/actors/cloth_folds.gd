@@ -21,7 +21,7 @@ const SHIRT := [
 	[[0.076, 0.0596, 0.0570, 1.2250, 0.0050], [0.137, 0.0610, 0.0618, 1.2239, 0.0050], [0.198, 0.0617, 0.0651, 1.2227, 0.0050],
 		[0.259, 0.0607, 0.0659, 1.2216, 0.0050], [0.321, 0.0579, 0.0633, 1.2204, 0.0050], [0.382, 0.0531, 0.0574, 1.2193, 0.0050],
 		[0.443, 0.0469, 0.0489, 1.2181, 0.0050], [0.504, 0.0397, 0.0390, 1.2170, 0.0050]],
-	[[0.076, 0.0596, 0.0570, 1.2250, 0.0050], [0.137, 0.0610, 0.0618, 1.2239, 0.0050], [0.198, 0.0570, 0.0600, 1.2227, 0.0050],
+	[[0.076, 0.0470, 0.0450, 1.2250, 0.0050], [0.137, 0.0575, 0.0590, 1.2239, 0.0050], [0.198, 0.0570, 0.0600, 1.2227, 0.0050],
 		[0.259, 0.0525, 0.0560, 1.2216, 0.0050], [0.321, 0.0520, 0.0545, 1.2200, 0.0050], [0.382, 0.0530, 0.0545, 1.2170, 0.0050],
 		[0.443, 0.0500, 0.0500, 1.2160, 0.0050], [0.504, 0.0370, 0.0365, 1.2170, 0.0050]]]
 ## role: its sleeve, how deep the sleeve's folds are (m), whether they open at the hem; the skirt's top and hem (m), how deep its folds
@@ -34,11 +34,12 @@ const CUTS := {
 	"innkeeper": [GATHERED, 0.0050, false, 1.02, 0.24, 0.034, 11.0, 0.020, 0.0045],
 	"father": [SHIRT, 0.0040, false, 0.0, 0.0, 0.0, 9.0, 0.0, 0.0],
 }
-const PARTS := ["coat", "lining", "edge", "skirt", "accent", "metal", "blouse", "collar", "sash"]
+const PARTS := ["coat", "lining", "edge", "hatEdge", "skirt", "accent", "metal", "blouse", "collar", "sash"]
 const CLOTH := ["coat", "lining", "skirt", "blouse", "sash"]           # these carry the valleys' colour
 ## how much finer a garment is woven for every tier but low: down its rows, round it; and a sleeve
 const FINER := {"coat": Vector2i(1, 2), "skirt": Vector2i(2, 2), "sash": Vector2i(1, 2), "lining": Vector2i(1, 2)}
 const FINER_SLEEVE := Vector2i(3, 1)
+const LIFT := 0.003                    # m, how far a band or a stitched star lies out on the cloth
 const VALLEY := Color("9a87ac")
 
 
@@ -54,15 +55,19 @@ static func hangs(piece: String) -> bool:
 ## Every regular panel of a garment woven finer; the arrays come back unshaped.
 static func finer(piece: String, a: Array) -> Array:
 	var part := piece.get_slice("_", 1)
-	if not part in CLOTH:
+	var band := part == "edge"
+	if not part in CLOTH and not band:
 		return a
 	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var sheets := []
 	var keep := PackedInt32Array()
 	for panel: Array in Islands.panels(a):
-		var by := FINER_SLEEVE if _span(p, panel).x > 0.4 else Vector2i(FINER.get(part, Vector2i.ONE))
+		var span := _span(p, panel)
+		var by := FINER_SLEEVE if span.x > 0.4 else Vector2i(FINER.get(part, Vector2i.ONE))
+		if band:            # only the band along a skirt's hem goes with its finer cloth
+			by = Vector2i(1, 2) if panel.size() == 98 and span.y < 0.5 else Vector2i.ONE
 		var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], panel) if by != Vector2i.ONE and not piece in ["father_coat", "father_skirt"] else []
-		if rows.size() < 3:
+		if rows.size() < (2 if band else 3):
 			keep.append_array(PackedInt32Array(panel))
 		else:
 			sheets.append(Grid.weave(a, rows, by.x, by.y))
@@ -95,7 +100,10 @@ static func lay(piece: String, a: Array) -> void:
 		if span.x <= 0.4 and (cut[5] <= 0.0 or (span.y < 0.3 and span.z < 0.12)):      # no skirt; a boot's welts
 			continue
 		for i: int in panel:
-			var q := _sleeve(cut, p[i]) if span.x > 0.4 else _skirt(cut, p[i], piece)
+			var q := _sleeve(cut, p[i], part) if span.x > 0.4 else _skirt(cut, p[i], piece)
+			if span.x <= 0.4 and span.y < 1.3 and part in ["edge", "hatEdge", "metal"]:
+				var out := Vector2(p[i].x, p[i].z).normalized() * LIFT
+				q += Vector4(out.x, 0.0, out.y, 0.0)
 			p[i] = Vector3(q.x, q.y, q.z)
 			if not tone.is_empty():
 				tone[i] *= Color.WHITE.lerp(valley, q.w)
@@ -105,15 +113,21 @@ static func lay(piece: String, a: Array) -> void:
 
 
 ## A point of the model's sleeve on ours; w is how deep in a fold it lies, 0..1.
-static func _sleeve(cut: Array, p: Vector3) -> Vector4:
+static func _sleeve(cut: Array, p: Vector3, part: String) -> Vector4:
 	var x := absf(p.x)
 	var side := signf(p.x)
 	var old := Fit._cut_at(cut[0][0], x)
-	var own := Fit._cut_at(cut[0][1], x)
+	var own := _section(cut[0][1], x)
 	var y := (p.y - old[2]) / old[0]
 	var z := (p.z - old[3]) / old[1]
 	var a := atan2(y, z)
 	var off := (Vector2(y, z).length() - 1.0) * (old[0] + old[1]) * 0.5
+	if part in ["coat", "blouse"]:
+		off *= 1.0 - smoothstep(0.12, 0.20, x)      # this is the cloth itself
+	elif part == "lining":
+		off = minf(off, -0.0022)
+	else:
+		off = maxf(off, 0.0024)                     # a trim lies on it all the way round
 	var fold := 0.62 * cos(7.0 * a + 0.9 * sin(a + 0.4) + 1.2 - 5.0 * (x - 0.4) * side) + 0.38 * cos(4.0 * a - 0.7 + 3.0 * (x - 0.4))
 	var k := smoothstep(0.26, 0.50, x)
 	var hem := 0.0
@@ -123,6 +137,26 @@ static func _sleeve(cut: Array, p: Vector3) -> Vector4:
 		k = 0.45 * smoothstep(0.16, 0.24, x) * (1.0 - smoothstep(0.24, 0.30, x)) + smoothstep(0.28, 0.42, x) * (1.0 - 0.75 * smoothstep(0.43, 0.47, x))
 	var r: float = off + cut[1] * k * fold
 	return Vector4(p.x + hem, own[2] + sin(a) * (own[0] + r), own[3] + cos(a) * (own[1] + r), k * clampf(-0.75 * fold, 0.0, 1.0))
+
+
+## A sleeve's section between the given ones, without a corner at any.
+static func _section(table: Array, x: float) -> PackedFloat32Array:
+	var k := 0
+	while k < table.size() - 2 and x > table[k + 1][0]:
+		k += 1
+	var a: Array = table[k]
+	var b: Array = table[k + 1]
+	var before: Array = table[maxi(k - 1, 0)]
+	var after: Array = table[mini(k + 2, table.size() - 1)]
+	var dx: float = b[0] - a[0]
+	var t := clampf((x - a[0]) / dx, 0.0, 1.0)
+	var out := PackedFloat32Array()
+	for j in range(1, 5):
+		var ma: float = (b[j] - before[j]) / (b[0] - before[0]) * dx
+		var mb: float = (after[j] - a[j]) / (after[0] - a[0]) * dx
+		out.append((2.0 * t * t * t - 3.0 * t * t + 1.0) * a[j] + (t * t * t - 2.0 * t * t + t) * ma
+			+ (3.0 * t * t - 2.0 * t * t * t) * b[j] + (t * t * t - t * t) * mb)
+	return out
 
 
 ## The same for a skirt, an apron or the long part of a coat.
