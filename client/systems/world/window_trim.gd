@@ -6,6 +6,7 @@ var shops := preload("res://systems/world/shopfront.gd").new()
 var street := preload("res://systems/world/street.gd").new()
 var fronts := preload("res://systems/world/facades.gd").new()
 var shade := preload("res://systems/world/far_shade.gd").new()
+var rooms := preload("res://systems/world/window_rooms.gd").new()
 # Outer gardens behind the nine buildings. The existing tree and hedge
 # buffers provide the same foliage tint, wind, seasons and distant models.
 const GARDEN := {
@@ -95,6 +96,11 @@ static func frame(a: Array) -> Transform3D:
 	return Transform3D(rot, Vector3(a[0], a[1], a[2]))
 
 
+func set_hour(h: float) -> void:
+	fronts.set_hour(h)
+	rooms.set_hour(h)
+
+
 ## Each frame, and with all on arrival: fit out what the last chunks brought.
 func prepare(all := false) -> void:
 	shops.prepare(all)
@@ -109,6 +115,7 @@ func shell(n: Node3D, row: Dictionary, relief: Material) -> void:
 	for c in n.get_children():
 		if c is Node3D and c.name == row.id:
 			fronts.attach(c, {"key": row.id, "centre": [row.transform[9], row.transform[11]], "hash": row.tris}, relief)
+			rooms.attach(c, str(row.id), row.tris)
 
 
 func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = null) -> void:
@@ -117,6 +124,7 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 		return
 	fronts.attach(local, chunk, relief)
 	shade.attach(local, chunk)
+	rooms.attach(local, str(chunk.key), chunk.get("hash"))
 	var row: Dictionary = _rows.get(chunk.get("key", ""), {})
 	if row.is_empty() or row.hash != chunk.get("hash"):
 		return
