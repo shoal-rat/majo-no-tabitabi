@@ -5,7 +5,7 @@ const Groom := preload("res://actors/groom.gd")
 const FOLDER := "res://assets/web/models/journey/"
 ## the share of each iris that locks may cover: her right eye, her left eye
 const FREE := {"char_fran": [0.05, -1.0], "char_exam_witch": [0.05, 0.75]}
-const TRIANGLES := {"akari_hair": 18000}
+const TRIANGLES := {"akari_hair": 22000}
 const CENTRE := Vector3(0.0, 1.412, -0.008)
 
 var _sheet: Image
@@ -120,7 +120,7 @@ func run(t) -> void:
 				parts.append(mi)
 		for name in row.get("gone", []):
 			t.ok(a.skeleton.get_node_or_null(NodePath(name)) == null, "%s: %s made room" % [id, name])
-		t.ok(count > 3000 and count <= int(TRIANGLES.get(row.locks, 15000)), "%s: %d triangles of hair" % [id, count])
+		t.ok(count > 3000 and count <= int(TRIANGLES.get(row.locks, 16200)), "%s: %d triangles of hair" % [id, count])
 		var eyes := _eyes(a)
 		t.ok(eyes.size() == 2, id + " has two eyes")
 		if eyes.size() == 2:
