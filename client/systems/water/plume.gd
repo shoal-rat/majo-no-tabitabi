@@ -147,7 +147,7 @@ func spray(dt: float, tip: Vector3, surface: float, dx: float, dz: float, vx: fl
 		var along := randf_range(0.6, 0.85)
 		var out := side * randf_range(0.8, 3.5)
 		_emit(p.x, surface + randf_range(0.0, 0.1), p.z, vx * along + rx * out, randf_range(1.0, 3.5), vz * along + rz * out,
-			surface, randf_range(0.12, 0.30), 0.9, randf_range(0.45, 0.8), randf_range(0.28, 0.55), 13.0, 0.8, 0.04, 0.06)
+			surface, randf_range(0.07, 0.19), 0.7, randf_range(0.40, 0.70), randf_range(0.30, 0.55), 13.0, 0.8, 0.04, 0.13)
 	# spindrift: the finest beads wound up into the two vortices
 	for j in _count(2, 260.0 * r, dt):
 		var lat := randf_range(-2.2, 2.2)

@@ -10,8 +10,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform vec3 cam_vel = vec3(0.0);                       // the camera's own velocity (m/s)
-uniform vec3 top_col = vec3(0.95, 0.97, 0.98);           // web DAY_TOP (linear)
-uniform vec3 low_col = vec3(0.68, 0.79, 0.85);           // web DAY_LOW
+uniform vec3 top_col = vec3(1.00, 1.03, 1.04);           // linear: the lit upper side, the thin lower one
+uniform vec3 low_col = vec3(0.80, 0.90, 0.94);
 
 varying vec2 v_uv;
 varying float v_alpha;
@@ -34,7 +34,7 @@ void vertex() {
 	vec2 dir = sl > 1e-3 ? sv / sl : vec2(0.0, 1.0);
 	mv.xy += (vec2(dir.y, -dir.x) * VERTEX.x + dir * VERTEX.y * (1.0 + INSTANCE_CUSTOM.w * sl)) * size;
 	// the plume streams right past the lens: thin it out there instead of filling the frame
-	v_alpha = MODEL_MATRIX[1].y * smoothstep(1.2, 3.6, -mv.z) * thin;
+	v_alpha = MODEL_MATRIX[1].y * smoothstep(1.2, mix(3.6, 8.0, v_sheet), -mv.z) * thin;
 	v_uv = VERTEX.xy;
 	vec3 eye = normalize(MODEL_MATRIX[3].xyz - INV_VIEW_MATRIX[3].xyz);
 	v_light = mv_drop_light(eye);
@@ -47,8 +47,10 @@ void fragment() {
 	if (r > 1.0) discard;
 	// a bead: round at the head, drawn out behind
 	float bead = 1.0 - smoothstep(0.45, 1.0, length(vec2(v_uv.x / mix(0.30, 1.0, smoothstep(-1.0, 0.7, v_uv.y)), v_uv.y)));
-	float n = texture(look_noise, v_uv * vec2(0.34, 0.22) + vec2(v_seed * 7.3, v_seed * 3.1)).r * 0.5 + texture(look_noise, v_uv * vec2(1.30, 0.80) + vec2(v_seed * 5.7, -v_seed * 9.1)).g * 0.5;
-	float sheet = smoothstep(0.46, 0.74, n + 0.26 - r * r * 0.50) * (1.0 - smoothstep(0.6, 1.0, r));
+	float n = texture(look_noise, v_uv * vec2(0.62, 0.16) + vec2(v_seed * 7.3, v_seed * 3.1)).r * 0.5 + texture(look_noise, v_uv * vec2(2.10, 0.42) + vec2(v_seed * 5.7, -v_seed * 9.1)).g * 0.5;      // strands along its flight
+	// a scrap: a lens-shaped bundle of strands, solid nowhere and gone toward its ends
+	float lens = length(vec2(v_uv.x * mix(1.25, 2.4, smoothstep(0.1, 1.0, abs(v_uv.y))), v_uv.y));
+	float sheet = smoothstep(0.42, 0.92, n + 0.24 - lens * lens * 0.55) * (1.0 - smoothstep(0.35, 1.0, lens));
 	float al = mix(bead, sheet, v_sheet) * v_alpha;
 	if (al < 0.008) discard;
 	vec3 c = mix(low_col, top_col, 0.5 + 0.5 * v_uv.y) * v_light + mv_sun_col * v_spark * (1.0 - smoothstep(0.0, 0.55, r));

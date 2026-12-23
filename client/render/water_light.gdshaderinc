@@ -8,7 +8,7 @@ global uniform vec4 mv_sky;
 
 vec3 mv_drop_light(vec3 eye) {
 	float through = pow(clamp(dot(eye, mv_sun_dir), 0.0, 1.0), 6.0);
-	return mv_hemi_sky * 0.80 + mv_sun_col * (0.13 + 0.22 * through) * (1.0 - 0.5 * mv_sky.z);
+	return mv_hemi_sky * 0.88 + mv_sun_col * (0.19 + 0.24 * through) * (1.0 - 0.5 * mv_sky.z);
 }
 
 // One bead in eight flares for a twentieth of a second when it turns the right way: brighter toward the sun.

@@ -21,7 +21,7 @@ uniform vec4 src_k = vec4(0.0);    // speed (m/s), drive 0..1 (0: no press), tur
 const float STEP = 0.025;                 // web STEP = 1 / 40
 const float WAVE_SPEED = 6.7;
 const float DECAY = 0.9740915;            // exp(-1.05 * STEP)
-const float FOAM_DECAY = 0.9559975;       // exp(-1.8 * STEP): the arms drag a fringe of froth 3-4 m wide behind them
+const float FOAM_DECAY = 0.9417645;       // exp(-2.4 * STEP): the arms drag a fringe of froth 2-3 m wide behind them
 
 vec3 old_at(ivec2 c) {
 	ivec2 o = c + shift;

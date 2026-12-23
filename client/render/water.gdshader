@@ -496,16 +496,17 @@ void fragment() {
 		lump = max(cover * 0.50 + l2.g * 0.55 + (l1.b - 0.5) * 0.35 - 0.10, edge_k * 0.9);
 		if (edge_k > 0.0) foam = mix(foam, mv_net(look_noise, p - carry, cover, sqrt(px * pl)), edge_k);
 	}
-	// what the broom tears up is finer: closed right behind her, open lace a second later, threads for ten more
-	float torn = mv_wake_foam(p);
-	torn = 0.60 * torn + 0.32 * smoothstep(0.80, 1.0, torn);
-	torn = max(torn, pr.w * 0.88);
-	if (torn > 0.02) {
+	// what the broom tears up: white only along the crest that breaks this instant, lace behind it, threads for ten
+	// seconds more, and under them the water stays pale with the air beaten into it
+	float trail = mv_wake_foam(p), airy = 0.0;
+	if (max(trail, pr.w) > 0.02) {
 		vec2 q = p + vec2(0.07, 0.04) * t + g * 1.2;
-		torn *= 0.72 + 0.56 * texture(wave_tex, vec3(q / 8.3 + 0.17, 1.0)).b;
+		float blot = texture(wave_tex, vec3(q / 8.3 + 0.17, 1.0)).b - 0.5;
+		airy = clamp(max(0.80 * trail * trail, smoothstep(0.01, 0.36, pr.w)) + 0.5 * blot * trail, 0.0, 1.0) * (1.0 - smoothstep(90.0, 220.0, dist) * 0.5);
+		float torn = max(0.36 * trail + 0.36 * smoothstep(0.90, 1.0, trail), 0.42 * smoothstep(0.04, 0.55, pr.w) + 0.46 * smoothstep(0.50, 0.92, pr.w)) * (0.90 + 0.5 * blot);
 		float l = mix(texture(wave_tex, vec3(q / 2.3, 1.0)).r, texture(wave_tex, vec3(vec2(-q.y, q.x) / 1.27 + 0.4, 1.0)).g, 0.42);
 		float w = w_lace(torn, l, smoothstep(0.04, 0.35, sqrt(px * pl) * 1.6));
-		if (w > foam) { foam = w; lump = l; }
+		if (w > foam) { foam = w; lump = l * 0.78 + torn * 0.16; }
 	}
 	foam = max(foam, max(strand, lap));
 	// close by, the tilt toward the eye settles into a few tones with soft edges between them: waves as brush strokes
@@ -528,6 +529,7 @@ void fragment() {
 	float top = smoothstep(-0.10, 0.34, crest) * (0.35 + 0.65 * lean) * (1.0 - 0.7 * down) * (1.0 - 0.6 * far_k);
 	body = mix(body, C_TURQ * 0.55 + body * 0.75, clamp(top, 0.0, 1.0) * 0.6 * (1.0 - fresh));
 	body *= 1.0 + 0.12 * lean * (1.0 - fresh);
+	body = mix(body, vec3(0.115, 0.700, 0.660), airy * 0.85 * (1.0 - 0.6 * grey));
 	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.160, 0.218, 0.272), 0.86 * grey);   // steel under a closed sky
 	body *= mix(vec3(1.0), vec3(0.50, 0.56, 0.78), mv_sky.y * (1.0 - grey));                          // the low sun leaves it to the sky
 
