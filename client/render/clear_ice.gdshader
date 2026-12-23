@@ -60,7 +60,7 @@ void fragment() {
 	w /= w.x + w.y + w.z;
 	float s = clamp(v_across, 0.25, 2.0);
 	vec4 a = wrap(v_p, w, 2.6 * s, px), b = wrap(v_p, w, 0.75 * s, px);
-	ln = normalize(ln + ((vec3(a.r, a.g, a.b) - 0.5) * 0.55 + (vec3(b.g, b.r, b.b) - 0.5) * 0.26 * mid_) * mid_ * (1.0 - 0.80 * plain));
+	ln = normalize(ln + ((vec3(a.r, a.g, a.b) - 0.5) * 0.30 + (vec3(b.g, b.r, b.b) - 0.5) * 0.09 * mid_) * mid_ * (1.0 - 0.80 * plain));
 	vec3 nw = normalize(mat3(MODEL_MATRIX) * ln), v = normalize(CAMERA_POSITION_WORLD - v_wp);
 	float facing = clamp(dot(nw, v), 0.0, 1.0), rim = pow(1.0 - facing, 4.0);
 	// through it
@@ -71,8 +71,8 @@ void fragment() {
 	vec4 g = behind(su, SCREEN_UV, -VERTEX.z, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
 	vec3 back = g.rgb;
 	if (near_ > 0.0) {                               // near by its edges part the light
-		back.r = mix(back.r, behind(SCREEN_UV + bend * 0.90, SCREEN_UV, -VERTEX.z, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX).r, near_);
-		back.b = mix(back.b, behind(SCREEN_UV + bend * 1.12, SCREEN_UV, -VERTEX.z, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX).b, near_);
+		back.r = mix(back.r, behind(SCREEN_UV + bend * 0.965, SCREEN_UV, -VERTEX.z, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX).r, near_);
+		back.b = mix(back.b, behind(SCREEN_UV + bend * 1.04, SCREEN_UV, -VERTEX.z, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX).b, near_);
 	}
 	float day = 0.10 + 0.90 * clamp(mv_lum(mv_hor) * 1.6, 0.0, 1.0);
 	vec3 sea = mix(vec3(0.030, 0.330, 0.430) * day, mv_hor, 0.30);

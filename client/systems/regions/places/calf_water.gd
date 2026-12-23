@@ -20,7 +20,7 @@ const U_ := Vector3.UP
 const MIDDLE := Vector2(20.0, -1168.0)           # the glacier's back; its front is looked for from here
 const FRONT := [-164.0, -47.0]                   # degrees: from the wall in the west round to the rock in the east
 const WAY_UP := Vector2(18.0, -1250.0)           # where the footpath over the ice reaches the arch
-const FALLS := [[-63.0, 338.0, 56.0, 5.0, 14.0, 8], [118.0, 246.0, 52.0, 4.0, 10.0, 6], [-190.0, 196.0, 3.0, 3.4, 10.5, 6]]      # x, from, down to, half its width up there and at the foot, steps
+const FALLS := [[-63.0, 338.0, 56.0, 8.0, 33.0, 74], [118.0, 246.0, 52.0, 5.0, 19.0, 46], [-190.0, 196.0, 3.0, 5.0, 21.0, 48]]      # x, from, down to, half its width up there and at the foot, pipes
 const SLIP := [Vector3(-303.5, 5.2, -1237.0), Vector3(-279.0, -0.5, -1243.5)]      # the cradle by the hut, the end in the water
 const HUT := Vector3(-321.0, 0.0, -1226.0)
 const HUT_YAW := 1.32
@@ -174,9 +174,9 @@ func _wall(b, rng: RandomNumberGenerator) -> void:
 		if _off_arch(at) < 9.5:                      # the way over the arch goes here
 			top = minf(top, 37.0)
 		_stand(b, rng, at, out, wide, push, top, 8.5, n)
-		var back := at + out * -7.4                  # (nothing shows between their feet but more ice)
-		var half_ := Vector3(wide * 0.5 + 1.6, 8.0, 5.6)
-		b.hewn(Transform3D(Basis(U_, atan2(out.x, out.y)), Vector3(back.x, 4.0, back.y)), half_, [], fposmod(n * 0.31, 1.0), 0.0, 0.6, 0.18)
+		var back := at + out * -6.8                  # (nothing shows between their feet but more ice)
+		var half_ := Vector3(wide * 0.5 + 3.4, 10.0, 5.6)
+		b.hewn(Transform3D(Basis(U_, atan2(out.x, out.y)), Vector3(back.x, 5.6, back.y)), half_, [], fposmod(n * 0.31, 1.0), 0.0, 0.6, 0.18)
 		if rng.randf() < 0.50:
 			_stand(b, rng, at + Vector2(out.y, -out.x) * rng.randf_range(-0.3, 0.3) * wide, out, wide * rng.randf_range(0.45, 0.9), push + rng.randf_range(2.0, 4.4), maxf(5.0, top * rng.randf_range(0.22, 0.66)), 5.0, n + 300)
 		if rng.randf() < 0.55:
@@ -302,48 +302,36 @@ func _rock_at(x: float, y: float) -> float:
 	return z
 
 
-## A frozen fall, step by step: at each ledge the water spread out and froze into a curtain of pipes that hang side by side,
-## the middle ones down onto the next step, those at the sides shorter, their tips in the air.
+## A frozen fall: the water froze as it ran, pipe beside pipe. The middle ones reach the whole way down, the others begin
+## wherever a thread of it left the rest, lie a little over those before them and mostly end in the air. All of them swell
+## at the same ledges.
 func _fall(b, q: Array, n: int) -> void:
+	const RINGS := 10
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 40 + n
-	var steps: int = q[5]
-	var ledges := PackedFloat32Array([q[1]])          # (the steps grow towards the foot)
-	var sum := 0.0
-	for i in steps:
-		sum += [1.5, 0.5, 1.05, 0.65, 1.9, 0.55, 1.25, 0.85][(i + n * 3) % 8] as float * (0.8 + 0.5 * i / steps)     # no two of a length
-		ledges.append(sum)
-	for i in range(1, steps + 1):
-		ledges[i] = lerpf(q[1], q[2], ledges[i] / sum)
-	var mid := 0.0
-	for i in steps:
-		var y0 := ledges[i]
-		var tall := y0 - ledges[i + 1]
-		var k := (i + 0.5) / steps
-		var wide := lerpf(q[3], q[4], pow(k, 0.8)) * rng.randf_range(0.86, 1.14)
-		mid += rng.randf_range(-0.30, 0.30) * wide
-		var pipes := maxi(4, int(wide * 2.0 / 1.75))
-		var reach := Vector2(rng.randf_range(0.42, 0.75), rng.randf_range(0.92, 1.12))      # a ledge juts out further on one side
-		if (i + n) % 2 == 0:
-			reach = Vector2(reach.y, reach.x)
-		for layer in 2:
-			for s in pipes + layer:
-				var u := (s + 0.5 * (1 - layer) + rng.randf_range(-0.22, 0.22)) / pipes * 2.0 - 1.0
-				var side := absf(u)
-				var from := y0 - (tall * 0.52 * pow(side, 1.5) if layer == 0 else tall * rng.randf_range(0.02, 0.30)) - layer * 0.8
-				var on := layer == 0 and (side < 0.66 or i == steps - 1 and side < 0.86)      # it runs on behind the next curtain
-				var long: float = from - ledges[i + 1] + 5.0 if on else maxf(3.5, (from - ledges[i + 1]) * rng.randf_range(0.45, 1.12))
-				var thick := rng.randf_range(1.05, 1.75) * lerpf(0.85, 1.30, k) * (1.0 if layer == 0 else 0.66)
-				var path := PackedVector3Array()
-				var radii := PackedFloat32Array()
-				var x: float = q[0] + mid + u * wide * (reach.x if u < 0.0 else reach.y)
-				for r in 6:
-					var t: float = [0.0, 0.05, 0.20, 0.48, 0.78, 1.0][r]
-					var y := from - long * t
-					var in_: float = x - u * wide * (0.16 * t if on else 0.30 * (1.0 - t) * side)       # the outer strands spread as they fall
-					path.append(Vector3(in_ + 0.35 * sin(y * 0.31 + s), y, _rock_at(in_, y) - 0.4 - 0.9 * layer - (0.9 if r in [1, 2] else 0.3)))
-					radii.append(thick * ([0.12, 0.92, 1.10, 1.02, 1.08, 1.16] if on else [0.12, 0.92, 1.08, 0.86, 0.52, 0.05])[r])
-				b.pipe(path, radii, Vector3(0, 0, -1), fposmod(0.17 + 0.29 * n + 0.071 * s + 0.13 * i, 1.0))
+	var high: float = q[1] - q[2]
+	var count: int = q[5]
+	for i in count:
+		var trunk := i < 6
+		var from := 0.0 if trunk else 0.86 * pow((i - 5.0) / (count - 6.0), 0.9)          # 0 at the top, 1 at the foot
+		var u := (i - 2.5) * 0.30 if trunk else fposmod(0.5 + i * 0.618034, 1.0) * 2.0 - 1.0      # -1 .. 1 across it
+		var down := 1.02 if trunk else from + lerpf(0.52, 0.13, pow(absf(u), 1.4)) * rng.randf_range(0.7, 1.3)
+		var hangs := down < 0.99
+		down = minf(down, 1.02)
+		var thick := lerpf(q[3], q[4], from) * rng.randf_range(0.17, 0.27) * (1.15 if trunk else 1.0)
+		var path := PackedVector3Array()
+		var radii := PackedFloat32Array()
+		for r in RINGS:
+			var t := float(r) / (RINGS - 1)
+			var k := lerpf(from, down, t * t * 0.25 + t * 0.75)
+			var x: float = q[0] + sin(k * 4.4 + n * 2.1) * 0.55 * q[3] + u * lerpf(q[3], q[4], pow(k, 1.2)) + 0.12 * thick * sin(k * 31.0 + i)
+			var y: float = q[1] - high * k
+			path.append(Vector3(x, y, _rock_at(x, y) - thick * (0.10 + 0.30 * float(i % 5) / 4.0)))
+			var end := (1.0 - 0.94 * smoothstep(0.62, 1.0, t)) if hangs else lerpf(1.0, 1.25, t)
+			radii.append(thick * (0.35 if r == 0 else 1.0) * end * (1.0 + 0.17 * sin(k * high * 0.21 + n)))
+		for r in range(1, RINGS - 1):                    # (over the rock's hollows, not into them)
+			path[r].z = minf(path[r].z, (path[r - 1].z + path[r + 1].z) * 0.5)
+		b.pipe(path, radii, Vector3(0, 0, -1), fposmod(0.17 + 0.29 * n + 0.071 * i, 1.0))
 
 
 ## A berg: what stands out of the water, hewn, its crown under snow; below it, a hand's breadth further in, the foot that
