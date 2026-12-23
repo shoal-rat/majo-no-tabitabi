@@ -77,8 +77,8 @@ varying float v_det;       // the surface relief from the detail map (-0.5 .. 0.
 varying float v_fw;        // screen-space width of the key term (the key plane's anti-aliasing)
 varying float v_rim;       // the crisp rim: 1 within ~2 px (at 900 lines) of a silhouette, 0 elsewhere
 varying float v_paint;     // face: 1 lit plane, 0 painted cut (web facePaint)
-varying vec3 v_lift;       // silver and combed hair: the painted lock planes, a multiplier of the light
-varying float v_gloss;     // combed hair: the broken band of light round the crown, 0..1
+varying vec4 v_lift;       // silver and combed hair: the painted lock planes, a multiplier of the light; a: combed hair's band of
+                           // light round the crown (one varying: the Compatibility renderer allows sixteen)
 varying float v_back;      // the inside of single-layer cloth seen from behind
 varying float v_ao;        // the baked occlusion at the vertex: 1 open .. 0 closed in
 varying float v_crease;    // its painted shape: 0 inside a crease shade, 1 outside (a crisp edge)
@@ -278,10 +278,9 @@ void fragment() {
 	v_crease = has_ao ? smoothstep(CREASE - aw, CREASE + aw, v_ao) : 1.0;
 	v_paint = 1.0;
 	if (kind == 2 && cel_q.w > 0.5) v_paint = face_key_mask(v_obj, v_face_key);
-	v_lift = vec3(1.0);
+	v_lift = vec4(1.0, 1.0, 1.0, 0.0);
 	// hair: the painterly grain (vertical-stretched noise in the head's frame) doubles as the lock-by-lock shift
 	v_hn = kind == 3 ? clamp(v_grain * 1.6 + 0.5, 0.0, 1.0) : 0.5;
-	v_gloss = 0.0;
 	if (combed) {
 		vec4 st = texture(strand_tex, UV);
 		ALPHA = wisps ? st.a * (1.0 - smoothstep(2.8, 5.0, length(VERTEX))) : st.a;   // thinner than a pixel a hair breaks into dots
@@ -293,12 +292,14 @@ void fragment() {
 		if (!FRONT_FACING) NORMAL = -NORMAL;   // a strand has no inside: both faces take the light of the head's roundness
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
 		v_det = (st.r - 0.5) + (COLOR.r - 0.5) * 0.6;
-		v_lift = combed_colour(st, COLOR, v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), FRONT_FACING, v_gloss);
+		float band;
+		v_lift.rgb = combed_colour(st, COLOR, v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), FRONT_FACING, band);
+		v_lift.a = band;
 	} else if (kind == 3 && cel_q.w > 0.0) {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
 		float whorl;
-		v_lift = silver_hair_lift(UV, v_obj, dot(NORMAL, kv), 1.0 - smoothstep(0.12, 0.55, mv_sky.x), c.rgb, whorl);
-		v_lift *= lock_colour(UV, v_obj, nv, dot(NORMAL, kv), whorl);
+		v_lift.rgb = silver_hair_lift(UV, v_obj, dot(NORMAL, kv), 1.0 - smoothstep(0.12, 0.55, mv_sky.x), c.rgb, whorl);
+		v_lift.rgb *= lock_colour(UV, v_obj, nv, dot(NORMAL, kv), whorl);
 	}
 	vec3 e = mv_linear_input(emission_col) * emission_k;
 	if (kind == 4) {
@@ -557,7 +558,7 @@ void light() {
 			}
 			if (combed || (hair_b.w > 0.0 && hair_b.z < 0.5)) {
 				// the sheen band along the strands (replaces the web's fixed ring on the head's roundness)
-				float ring = combed ? v_gloss * (cel_q.w > 0.0 ? 0.0 : mix(0.42, 0.20, smoothstep(0.2, 0.6, cel_lum(a))))
+				float ring = combed ? v_lift.a * (cel_q.w > 0.0 ? 0.0 : mix(0.42, 0.20, smoothstep(0.2, 0.6, cel_lum(a))))
 					: hair_sheen(N, V, L) * (0.45 + 0.55 * clamp(ndl * 0.8 + 0.3, 0.0, 1.0)) * hair_b.w * (cel_q.w > 0.0 ? 1.3 : 0.8);
 				float sun_e = cel_lum(Lc) / PI * (0.3 + 0.7 * key);
 				float lvl = mix((0.3 * irr_l + 1.4 * cel_lum(Lc) * mk) / PI, 0.9 * sun_e, day_k);
@@ -570,8 +571,8 @@ void light() {
 				vec3 own = a / max(cel_lum(a), 1e-4);
 				ind = mix(ind, own * cel_lum(ind), 0.80 * (1.0 - 0.5 * cool));
 				direct = mix(direct, own * cel_lum(direct), 0.80 * (1.0 - 0.5 * cool));
-				ind *= v_lift;
-				direct *= v_lift;
+				ind *= v_lift.rgb;
+				direct *= v_lift.rgb;
 			}
 			if (cel_q.w > 0.0) {
 				// silver fibre reflects the sky without becoming its saturated blue
@@ -584,14 +585,14 @@ void light() {
 				float cool_key = smoothstep(0.08, 0.58, (direct.b - direct.r) / max(0.002, key_y));
 				direct = mix(direct, ash * key_y * (1.0 + 0.12 * day_k), neutral * cool_key);
 				// the painted lock planes
-				ind *= mix(v_lift, vec3(1.04, 1.04, 1.09), 0.27 * night_k) * (1.0 + 0.15 * night_k);
-				direct *= v_lift;
+				ind *= mix(v_lift.rgb, vec3(1.04, 1.04, 1.09), 0.27 * night_k) * (1.0 + 0.15 * night_k);
+				direct *= v_lift.rgb;
 				// Deeper lengths stay blue-violet. Give the locks a slender light-facing
 				// edge even when the head is in open shadow.
 				float under = smoothstep(0.055, 0.34, -v_obj.y);
 				vec3 silver = mix(vec3(1.22, 1.15, 1.19), vec3(1.08, 1.02, 1.13), under);
 				ind *= silver;
-				ind += vec3(0.95, 0.86, 0.96) * (0.022 + 0.048 * day_k) * v_lift;
+				ind += vec3(0.95, 0.86, 0.96) * (0.022 + 0.048 * day_k) * v_lift.rgb;
 				float rim = smoothstep(0.58, 0.86, graze) * smoothstep(-0.05, 0.32, dot(N.xy, L.xy));
 				direct += vec3(1.0, 0.91, 0.78) * Lc * 0.12 * rim * (0.28 + 0.72 * shadow);
 			}
@@ -615,7 +616,7 @@ void light() {
 			float sweep = smoothstep(0.07, 0.5, nw.y + 0.13 * v_hn);
 			vec3 pearl = mix(vec3(0.78, 0.854, 1.074), vec3(1.12, 1.04, 0.97), sweep);
 			// ... and the painted locks go on under a brim: dark hair is never a hole
-			if (combed && cel_q.w <= 0.0) ind += (a + 0.006) * mix(pearl, vec3(1.02, 0.95, 1.0), 0.7) * fill * 0.62 * v_lift;
+			if (combed && cel_q.w <= 0.0) ind += (a + 0.006) * mix(pearl, vec3(1.02, 0.95, 1.0), 0.7) * fill * 0.62 * v_lift.rgb;
 			else ind += a * pearl * fill * (0.11 + 0.46 * silver);
 			ind += pearl * open_sky * silver * (0.052 + 0.10 * sweep) * smoothstep(0.4, 0.8, graze);
 		} else if (kind == 0 && (cloth || cel_g.z > 0.5)) {
@@ -664,7 +665,7 @@ void light() {
 			add += mix(a * 2.5 + 0.1, vec3(1.0, 0.96, 0.9), 0.5) * hair_sheen(N, V, L) * (0.3 + 0.7 * r) * cel_q.y * hair_day * 0.8;
 		}
 		vec3 direct = Lc * add / PI * kd;
-		if (combed || (kind == 3 && cel_q.w > 0.0)) direct *= v_lift;
+		if (combed || (kind == 3 && cel_q.w > 0.0)) direct *= v_lift.rgb;
 		SPECULAR_LIGHT += direct;
 	}
 }

@@ -775,7 +775,7 @@ function bob(rig, wear, hat) {
   roundCut(S, cut, (th) => 1.296 + 0.012 * Math.max(0, -Math.cos(th * RAD)));   // longest beside the jaw
 
   // over to her left: from the parting across the brow, past the eye's corner, the points at the cheek
-  F([[-34, hat ? 24 : 16, 11], [-20, 38, 13], [0, 56, 14], [18, 69, 13]], [[0.042, 1.414, 0.082], [0.064, 1.384, 0.066]], { w: 22, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
+  F([[-34, hat ? 24 : 16, 11], [-20, 38, 13], [0, 56, 14], [20, 68, 14]], [[0.050, 1.414, 0.080], [0.070, 1.384, 0.064], [0.079, 1.352, 0.052]], { w: 23, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
   F([[-34, hat ? 24 : 14, 7], [-41, 44, 8], [-48, 60, 8], [-54, 74, 7]], [[-0.068, 1.386, 0.060]], { w: 18, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
   F([[-30, hat ? 24 : 14, 13], [-8, 34, 15], [16, 54, 17], [34, 70, 15]], [[0.056, 1.412, 0.074], [0.076, 1.376, 0.052]], { w: 22, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
   F([[-10, hat ? 22 : 14, 14], [24, 36, 17], [46, 56, 19], [62, 74, 16]], [[0.080, 1.392, 0.050], [0.084, 1.346, 0.036]], { w: 27, tile: 5, depth: 0.45, tone: 0.42, batch: S.under });
