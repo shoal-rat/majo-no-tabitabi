@@ -698,9 +698,8 @@ void fragment() {
 		// (warm and cool zones, and every tier a cast of its own: a rusty one here and there)
 		rc *= mix(vec3(1.05, 1.0, 0.9), vec3(0.95, 1.0, 1.06), smoothstep(0.36, 0.64, 0.6 * zA.b + 0.4 * th));
 		rc *= mix(vec3(1.0), vec3(1.06, 0.93, 0.76), 0.75 * step(0.72, fract(th * 5.3)) * steep);
-		rc *= tint;
-		float plain = mv_lum(rc);
-		rc *= (1.0 + 0.3 * fr.tone) * (1.0 + 0.1 * led) * (1.0 - 0.18 * foot);
+		rc *= tint * (1.0 + 0.3 * fr.tone) * (1.0 + 0.1 * led) * (1.0 - 0.18 * foot);
+		float plain = mv_lum(rc) / ((1.0 + 0.3 * fr.tone) * (1.0 - 0.18 * foot));   // the stone's own value
 		// (a tier is paler at its head than at its foot, a face paler here and deeper there; near by its edge is worn and the
 		// joints are thinner)
 		float near = 1.0 - smoothstep(0.03, 0.09, aa);
