@@ -81,12 +81,12 @@ func run(t) -> void:
 				sand += 1
 		t.ok(sand >= 5, "%s has a shore to walk on (%d m of it between -2 and +2 m)" % [c.id, sand * 4])
 
-	# the regions: named places stand on their ground
+	# the regions: named places stand on their ground (the hill itself: height_at gives a cut hill's paddies)
 	t.eq(R.regions.size(), 9, "nine shaped regions")
 	for r: Dictionary in R.regions:
 		var off := []
 		for s: Dictionary in r.get("spots", []):
-			if absf(h.call(float(s.x), float(s.z)) - float(s.y)) > 1.5 or float(s.y) < 0.3:
+			if absf(w.terrain_top_at(float(s.x), float(s.z)) - float(s.y)) > 1.5 or float(s.y) < 0.3:
 				off.append(s.id)
 		t.eq(off, [], "%s: its places lie on the ground as written" % r.id)
 
