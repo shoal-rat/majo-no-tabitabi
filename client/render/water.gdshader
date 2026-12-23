@@ -133,7 +133,8 @@ vec2 w_swell_g(vec2 p, float t, float px) {
 vec3 w_wave(vec2 p, vec2 dir, float m, float v, vec2 seed) {
 	vec2 side = vec2(-dir.y, dir.x);
 	vec4 s = texture(wave_tex, vec3(vec2(dot(p, dir) - v * w_time, dot(p, side)) / m + seed, 0.0));
-	return vec3(dir * (s.r - 0.5) * 6.0 + side * (s.g - 0.5) * 6.0, s.b - 0.5);
+	vec2 k = (s.rg - 0.5) * 6.0;
+	return vec3(dir * k.x + side * k.y, s.b - 0.5);
 }
 
 float w_hash(vec2 c) {
@@ -148,27 +149,27 @@ vec2 w_hash2(vec2 c) {
 	return fract((q.xx + q.yz) * q.zy);
 }
 
-// The sun on the facets too small to draw: short dashes one pixel high that flare and go, and now and then a star.
-// k = the share of facets that mirror the light into this pixel.
-float w_glints(vec2 fc, float k, float t) {
+// The sun on the facets too small to draw: soft dashes that flare and go, gathered where the waves stand up (heap), and
+// now and then a star. k = the share of facets that mirror the light into this pixel, x their dashes, y the stars.
+vec2 w_glints(vec2 fc, float k, float heap, float t) {
 	fc *= 1080.0 / max(mv_look.z, 400.0);
-	float y = fc.y / 1.7, row = floor(y);
-	float x = fc.x / 4.2 + w_hash(vec2(row, 3.0)) * 9.0, col = floor(x);
+	float y = fc.y / 2.6, row = floor(y);
+	float x = fc.x / 7.0 + w_hash(vec2(row, 3.0)) * 9.0, col = floor(x);
 	vec2 h = w_hash2(vec2(col, row));
-	float beat = t * (2.2 + 2.6 * h.x) + h.y * 19.0, b = floor(beat);
+	float beat = t * (1.6 + 2.2 * h.x) + h.y * 19.0, b = floor(beat);
 	float r = w_hash(vec2(col, row) + b * 7.7);
-	float dash = step(1.0 - 0.30 * k, r) * sin(3.14159 * (beat - b)) * (1.0 - smoothstep(0.16, 0.5, abs(x - col - 0.5)));
-	float out_v = dash * (1.2 + 3.4 * h.x * h.x);
-	vec2 q = fc / 30.0, c = floor(q);
+	vec2 d = vec2(x - col - 0.5, y - row - 0.5) * vec2(2.0 + 5.0 * h.y, 2.2);
+	float dash = step(1.0 - 0.9 * pow(k, 1.3) * heap, r) * sin(3.14159 * (beat - b)) * smoothstep(1.0, 0.1, dot(d, d)) * (0.5 + 2.6 * h.x * h.x);
+	float star = 0.0;
+	vec2 q = fc / 46.0, c = floor(q);
 	h = w_hash2(c + 51.0);
-	beat = t * (1.1 + 0.9 * h.x) + h.y * 23.0;
+	beat = t * (0.9 + 0.8 * h.x) + h.y * 23.0;
 	b = floor(beat);
-	if (w_hash(c + b * 3.31) > 1.0 - 0.42 * k * k) {
-		vec2 d = abs(q - c - 0.3 - 0.4 * w_hash2(c + b * 5.17)) * 30.0;
-		float s = exp(-dot(d, d) * 0.30) * 1.4 + exp(-d.x * 0.42 - d.y * 1.9) + 0.6 * exp(-d.y * 0.55 - d.x * 1.9);
-		out_v += s * pow(sin(3.14159 * (beat - b)), 2.0) * 7.0 * (0.3 + 0.7 * h.x);
+	if (w_hash(c + b * 3.31) > 1.0 - 0.50 * k * k * heap) {
+		d = abs(q - c - 0.3 - 0.4 * w_hash2(c + b * 5.17)) * 46.0 / (0.7 + 0.9 * h.x);
+		star = (exp(-dot(d, d) * 0.22) * 1.6 + exp(-d.x * 0.30 - d.y * 1.7) + 0.7 * exp(-d.y * 0.42 - d.x * 1.7)) * pow(sin(3.14159 * (beat - b)), 2.0);
 	}
-	return out_v;
+	return vec2(dash, star);
 }
 
 // an expanding ring: returns the crest's strength, adds its radial slope to g
@@ -203,9 +204,12 @@ float w_rain(vec2 p, float t, inout vec2 g) {
 	return s;
 }
 
+// The clear dome's colour at a height (sine).
+vec3 w_dome(float y) { return mix(mv_hor, mv_zen, pow(clamp(y, 0.0, 1.0), 0.6)); }
+
 // The sky's light along a direction: the probe (clouds, the sun's glow), the dome's gradient at its edges.
 vec3 w_sky(vec3 r) {
-	vec3 c = mix(mv_hor, mv_zen, pow(clamp(r.y, 0.0, 1.0), 0.6));
+	vec3 c = w_dome(r.y);
 	if (sky_k > 0.0) {
 		vec4 pc = sky_vp * vec4(r, 0.0);
 		if (pc.w > 1e-4) {
@@ -361,21 +365,21 @@ void fragment() {
 	vec4 mac = textureLod(look_noise, p / 610.0 + vec2(t * 0.0011, t * 0.0007), 0.0);
 	float gust = smoothstep(0.28, 0.72, mac.r * 0.62 + mac.g * 0.38);     // breezes crossing the water
 	float run = mix(1.0, 0.15, cm) * mix(1.0, 0.22, river) * mix(0.4, 1.0, shoal) * mix(1.0, 0.62, bay)
-		* (0.72 + 0.34 * mv_wind.z) * (0.62 + 0.7 * gust);
+		* (0.72 + 0.34 * mv_wind.z) * (0.35 + gust);
 	float near_k = 1.0 - smoothstep(30.0, 110.0, dist), far_k = smoothstep(45.0, 220.0, dist);
 	vec3 wa = w_wave(p, vec2(0.819, 0.574), 31.0, 2.1, vec2(0.0));
-	vec3 wb = w_wave(p, vec2(0.985, -0.174), 23.7, 1.7, vec2(0.37, 0.61));
-	vec2 g = wa.xy * 0.040 + wb.xy * 0.034;
+	vec3 wb = w_wave(p, vec2(0.996, 0.087), 23.7, 1.7, vec2(0.37, 0.61));
+	vec2 g = wa.xy * 0.076 + wb.xy * 0.065;
 	float crest = wa.z * 0.6 + wb.z * 0.5;
 	if (near_k > 0.0) {
 		vec3 wc = w_wave(p, vec2(0.500, 0.866), 7.3, 0.95, vec2(0.13, 0.71));
-		vec3 wd = w_wave(p, vec2(0.956, -0.292), 4.9, 0.74, vec2(0.53, 0.29));
-		g += (wc.xy * 0.034 + wd.xy * 0.026) * near_k;
+		vec3 wd = w_wave(p, vec2(0.956, -0.292), 2.3, 0.50, vec2(0.53, 0.29));
+		g += (wc.xy * 0.062 + wd.xy * 0.047) * near_k;
 		crest += wc.z * 0.22 * near_k;
 	}
 	if (far_k > 0.0) {
 		vec3 we = w_wave(p, vec2(0.940, 0.342), 127.0, 4.4, vec2(0.21, 0.43));
-		vec3 wf = w_wave(p, vec2(0.643, 0.766), 89.0, 3.7, vec2(0.83, 0.17));
+		vec3 wf = w_wave(p, vec2(0.719, 0.695), 89.0, 3.7, vec2(0.83, 0.17));
 		g += (we.xy * 0.040 + wf.xy * 0.032) * far_k;
 		crest = mix(crest, we.z * 0.6 + wf.z * 0.5, far_k * 0.6);
 	}
@@ -458,6 +462,13 @@ void fragment() {
 		}
 	}
 	float strand = smoothstep(0.58, 0.95, thread) * smoothstep(0.42, 0.66, mac.g + 0.4 * gust - 0.15) * 0.36 * smoothstep(0.3, 0.9, depth);
+	// where a fresh wind gusts the highest crests break: a thin line along the top, lace trailing off up the wave's back
+	float blow = smoothstep(1.25, 1.85, mv_wind.z) * open_sea * (1.0 - smoothstep(0.5, 1.1, px));
+	if (blow > 0.01) {
+		float lie = dot(wa.xy, vec2(0.819, 0.574)), top = wa.z + 0.35 * wb.z + 0.25 * (mac.b - 0.5);
+		float curl = max(smoothstep(0.24, 0.36, top) * (1.0 - smoothstep(0.10, 0.60, abs(lie + 0.25))), 0.42 * smoothstep(0.28, 0.46, top) * smoothstep(0.2, -0.6, lie));
+		cover = max(cover, curl * 0.85 * smoothstep(1.02 - 0.45 * blow, 1.18 - 0.30 * blow, gust * 0.8 + mac.a * 0.5));
+	}
 	cover = max(cover, rings * 0.5);
 	float foam = 0.0, lump = 0.6;                   // lump: where in its bubbles a heap of foam stands here
 	if (cover > 0.02) {
@@ -480,6 +491,9 @@ void fragment() {
 		if (w > foam) { foam = w; lump = l; }
 	}
 	foam = max(foam, strand);
+	// close by, the tilt toward the eye settles into a few tones with soft edges between them: waves as brush strokes
+	vec2 fwd = view.xz / max(length(view.xz), 1e-3);
+	if (fresh < 0.99) g += fwd * 0.0129 * sin(dot(g, fwd) * 69.8) * (1.0 - fresh) * (1.0 - smoothstep(0.06, 0.30, pl));
 	vec3 nw = normalize(vec3(-g.x, 1.0, -g.y));
 
 	// ---- body: the water's own light by its depth. The bed falls off within 30 m of the beach, so the colour also
@@ -492,9 +506,11 @@ void fragment() {
 	shelf = mix(shelf, depth * 1.2, bay);
 	vec3 body = w_body(shelf + (mac.b - 0.5) * min(shelf, 8.0) * 0.5);
 	body = mix(body, mix(C_POOL, C_LAKE, smoothstep(0.6, 6.0, depth)), fresh);
-	float top = smoothstep(0.05, 0.34, crest) * clamp(run * 1.3, 0.0, 1.0) * (1.0 - 0.6 * far_k);
-	body = mix(body, C_TURQ * 0.55 + body * 0.75, top * 0.42 * (1.0 - fresh));   // light comes through the tops of the waves
-	body *= 0.96 + 0.10 * top;
+	// light comes through the upper part of a wave's face where it leans toward the eye
+	float lean = clamp(-dot(g, fwd) * 7.0, -1.0, 1.0);
+	float top = smoothstep(-0.10, 0.34, crest) * (0.35 + 0.65 * lean) * (1.0 - 0.7 * down) * (1.0 - 0.6 * far_k);
+	body = mix(body, C_TURQ * 0.55 + body * 0.75, clamp(top, 0.0, 1.0) * 0.6 * (1.0 - fresh));
+	body *= 1.0 + 0.12 * lean * (1.0 - fresh);
 	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.44, 0.58, 0.72), 0.80 * grey);   // steel under a closed sky
 	body *= mix(vec3(1.0), vec3(0.50, 0.56, 0.78), mv_sky.y * (1.0 - grey));                          // the low sun leaves it to the sky
 
@@ -503,12 +519,16 @@ void fragment() {
 	vec3 R = reflect(view, nw);
 	R.y = sqrt(R.y * R.y + 0.0064) + rough * 0.55;
 	R = normalize(R);
-	vec3 refl = w_sky(R);
+	vec3 refl;
 	if (fresh < 0.99) {
-		// open water spreads the sky up and down: no picture of a cloud in every hollow
-		vec3 wide = refl * 0.34 + w_sky(normalize(R + vec3(0.0, 0.10, 0.0))) * 0.33 + w_sky(normalize(R + vec3(0.0, 0.24, 0.0))) * 0.33;
-		refl = mix(wide * vec3(0.84, 0.99, 1.04), refl, fresh);
+		// open water: every face takes the dome's own colour at its angle, while the clouds come along a calmer ray, spread
+		// up and down. With the true ray each small wave cut its scrap out of a cloud's edge and the sea turned to grain
+		vec3 S = reflect(view, normalize(vec3(-g.x * 0.28, 1.0, -g.y * 0.28)));
+		S.y = sqrt(S.y * S.y + 0.0064) + rough * 0.55 + 0.03;
+		vec3 wide = w_sky(normalize(S)) * 0.4 + w_sky(normalize(S + vec3(0.0, 0.11, 0.0))) * 0.34 + w_sky(normalize(S + vec3(0.0, 0.26, 0.0))) * 0.26;
+		refl = max(wide + (w_dome(R.y) - w_dome(normalize(S).y + 0.09)) * 1.3 * (1.0 - 0.75 * grey), vec3(0.0)) * vec3(0.62, 0.90, 1.04);
 	}
+	if (fresh > 0.01) refl = mix(refl, w_sky(R), fresh);
 	if (fresh > 0.05) {
 		// still water: the view's own sky where the reflected ray meets it on screen, sharp clouds and all
 		vec4 cl = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(R, 0.0));
@@ -520,7 +540,6 @@ void fragment() {
 	// toward the eye show, so the ray always turns up: banks draw out into upright strokes, and no strip of sky opens
 	// along a far waterline. Sideways it hardly moves, or trunks and masts turn into zigzags
 	vec4 seen = vec4(0.0);
-	vec2 fwd = view.xz / max(length(view.xz), 1e-3);
 	vec2 tilt = g - vec2(-fwd.y, fwd.x) * dot(g, vec2(-fwd.y, fwd.x)) * 0.72;
 	bool mirrored = false;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -567,7 +586,8 @@ void fragment() {
 	// near the horizon the key light is almost gone while the disc still burns: the path keeps the disc's fire
 	vec3 sun_lamp = mix(mv_sun_col / 3.45, vec3(1.25, 0.66, 0.34), mv_sky.y) * sun_vis * smoothstep(-0.02, 0.02, mv_sun_dir.y);
 	vec3 moon_lamp = vec3(0.74, 0.82, 1.0) * mv_moon_k() * mv_light.w * 0.5;
-	float sg = rough + 0.05, glit = 0.0;
+	float sg = rough * 0.8 + 0.045, glit = 0.0;
+	float near_g = 1.0 - smoothstep(0.014, 0.05, px), heap = smoothstep(-0.16, 0.22, crest) * 1.5;
 	vec3 path_light = vec3(0.0);
 	for (int i = 0; i < 2; i++) {
 		vec3 lamp = i == 0 ? sun_lamp : moon_lamp;
@@ -577,9 +597,12 @@ void fragment() {
 		float k = exp(-dot(miss, miss) / (2.0 * sg * sg));
 		if (k < 0.004) continue;
 		if (i == 0) glit = k;
+		vec2 gl = w_glints(FRAGCOORD.xy, k, heap, t);
+		float hot = near_g > 0.0 ? smoothstep(0.45, 0.95, exp(-dot(miss, miss) / 0.0011)) : 0.0;     // a face that mirrors the disc itself
+		float spark = mix(gl.x, hot * 6.0, near_g) + gl.y * 5.0;
 		// the sheen between the glints is cool by day (warm light on blue turns mauve), the low sun's own at dusk
 		vec3 sheen = k * k * mix(0.20 * vec3(0.66, 0.96, 1.10), vec3(0.80), i == 0 ? mv_sky.y : 0.0);
-		path_light += lamp * (sheen + w_glints(FRAGCOORD.xy, k, t)) * (0.35 + 0.65 * F) * (1.0 - foam) * open;
+		path_light += lamp * (sheen + spark) * (0.35 + 0.65 * F) * (1.0 - foam) * open;
 	}
 	// the eclipse: the golden ring in a calmer copy of the surface, the dark Moon in it
 	float ring_k = smoothstep(0.86, 0.995, mv_moon.w);
@@ -590,7 +613,7 @@ void fragment() {
 		float rw = max(0.0035 + dist * 0.000019, fwidth(ang) * 0.85), rx = (ang - RING_R) / rw;
 		float moon = (1.0 - smoothstep(RING_R - rw, RING_R + rw, ang)) * ring_k * open;
 		float gold = exp(-rx * rx) * 3.2 + exp(-max(ang - RING_R, 0.0) / 0.05) * smoothstep(RING_R * 0.6, RING_R, ang) * 0.12
-			+ glit * (0.10 + 0.8 * w_glints(FRAGCOORD.xy, glit, t)) * (1.0 - moon) + exp(-ang / 0.16) * 0.07;
+			+ glit * (0.10 + 0.8 * dot(w_glints(FRAGCOORD.xy, glit, heap, t), vec2(1.0, 3.0))) * (1.0 - moon) + exp(-ang / 0.16) * 0.07;
 		X = X * (1.0 - 0.87 * moon) + vec3(1.0, 0.527, 0.122) * gold * ring_k * open * (1.0 - foam * 0.8);
 	}
 

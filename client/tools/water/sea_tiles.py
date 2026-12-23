@@ -28,7 +28,8 @@ K0 = np.where(K > 0, K, 1)
 
 
 def field(lo, hi, power, spread=0.0, seed=0):
-    """Periodic gaussian field: waves of lo..hi cycles a tile, amplitude K^-power, cos^spread about +u; unit variance."""
+    """Periodic gaussian field: waves of lo..hi cycles a tile, amplitude K^-power, cos^spread about +u (the
+    higher, the longer the crests); unit variance."""
     g = np.random.default_rng(seed)
     w = np.fft.fft2(g.standard_normal((N, N)))
     a = K0 ** -power * np.exp(-((lo / K0) ** 4)) * np.exp(-((K / hi) ** 2)) * (K > 0)
@@ -49,7 +50,7 @@ def at(f, u, v):
 
 
 # ---- layer 0: the wind sea
-h = 0.86 * field(3.4, 9, 1.4, 1.6, 1) + 0.34 * field(8, 17, 1.4, 0.9, 2) + 0.045 * field(18, 38, 1.0, 0.0, 3)
+h = 0.86 * field(3.2, 8, 1.5, 7.0, 1) + 0.30 * field(8, 17, 1.4, 2.6, 2) + 0.050 * field(18, 38, 1.0, 0.8, 3)
 F = np.fft.fft2(h)
 dx, dy = np.fft.ifft2(1j * KX / K0 * F).real, np.fft.ifft2(1j * KY / K0 * F).real
 jj, ii = np.mgrid[0:N, 0:N].astype(float)
