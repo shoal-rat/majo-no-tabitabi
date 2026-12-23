@@ -54,6 +54,7 @@ uniform float glass_k = 0.0;
 varying vec3 v_wp;
 varying float v_det_h;   // the surface pattern's height at the fragment (0.5 flat): shifts the cel band in light()
 varying vec2 v_wall;     // how much of the sky (x) and of the sun (y) eave, balcony and ground leave a wall, for light()
+varying float v_low;     // 1 all over a face: a kerb of the City's streets, no higher than a finger: its side is paving too
 
 float fl_h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fl_n(vec2 p) {
@@ -201,7 +202,9 @@ void vertex() {
 		float sag = sin(v_wp.x * 0.83 + 1.7 * sin(v_wp.z * 0.31)) * sin(v_wp.z * 0.71 + 1.3 * sin(v_wp.x * 0.27));
 		VERTEX.y += 0.075 * sag;
 	}
+	v_low = 0.0;
 	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0) {
+		v_low = step(v_wp.y, 30.12);
 		if (abs(v_wp.y - JOINT_BARS) < 0.004) VERTEX.y -= 0.12;                     // the paving has its own joints
 		else if (abs(v_wp.y - 30.18) < 0.004 && in_star(v_wp)) VERTEX.y -= 0.043;   // and nobody trips over the star
 	}
@@ -245,7 +248,9 @@ void fragment() {
 			float curtain = 0.5 + 0.5 * sin(13.5 * (along + 0.115 * r.x) + 0.32 * sin(pane.y * 2.7));
 			float room = smoothstep(0.14, 0.34, 0.5 + 0.5 * sin(dot(floor(v_wp * vec3(0.23, 0.29, 0.23)), vec3(3.41, 5.32, 2.16))));
 			float dusk = smoothstep(0.18, 0.88, mv_sky.x);
-			glass_refl += vec3(1.0, 0.50, 0.17) * (0.36 + 0.20 * curtain) * room * dusk;
+			glass_refl *= 1.0 - 0.75 * dusk;
+			glass_refl += vec3(1.0, 0.44, 0.12) * (0.50 + 0.28 * curtain) * room * dusk;
+			glass_c *= 1.0 - 0.85 * dusk;
 			glass_refl += vec3(0.068, 0.135, 0.19) * (0.48 + 0.52 * smoothstep(0.36, 0.58, sin(along * 2.9 + pane.y * 3.8 + r.y))) * (1.0 - dusk);
 			glass_refl *= 1.0 - lead * close * 0.38;
 		}
@@ -255,6 +260,10 @@ void fragment() {
 	v_wall = vec2(1.0);
 	bool hand = false;
 	vec3 face_n = normalize(mat3(INV_VIEW_MATRIX) * glass_n);
+	if (v_low > 0.999) {
+		face_n = vec3(0.0, 1.0, 0.0);
+		NORMAL = mat3(VIEW_MATRIX) * face_n;
+	}
 	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0 && abs(v_wp.y - JOINT_BARS + 0.0055) < 0.0072 && face_n.y < 0.5) discard;
 	vec2 floor_fw = fwidth(v_wp.xz);
 	float rise_fw = fwidth(v_wp.y);
@@ -290,13 +299,16 @@ void fragment() {
 				if (kerb > 0.0) {                                  // the side of a kerb or a sill in the street belongs to the paving
 					float edge = frame_wall(fr, v_wp.xz);
 					c.rgb = mix(c.rgb, 0.88 * mv_paving(bed, v_wp.xz, edge, px), kerb);
-					v_wall = mix(v_wall, vec2(0.52 + 0.40 * smoothstep(0.0, 1.3, edge), 1.0), kerb);
+					v_wall = mix(v_wall, vec2(0.62 + 0.30 * smoothstep(0.0, 1.3, edge), 1.0), kerb);
 				}
 			} else {
 				if (surf.x == 1.0) {
 					int no = frame_house(fr, v_wp.xz - out_ * 0.3) & 127;
 					if (no < CITY) { if (dry < 0.5) c.rgb = mv_boards(c.rgb, wall_p, above, below, px); }
-					else if (no < LANDMARK && above > 3.3) c.rgb = mv_beam(c.rgb, no);
+					else if (no < LANDMARK && above > 3.3) {               // painted once, faded in patches, flaking off the oak
+						vec4 coat = texture(wall_tex, wall_p / 2.3 + 0.17);
+						c.rgb = mix(mv_beam(c.rgb, no), c.rgb * 1.2, 0.8 * smoothstep(0.80, 0.86, coat.a)) * (1.0 + 0.50 * (coat.r - 0.5));
+					}
 				}
 				vec4 nz = texture(look_noise, vec2(wall_p.x * 0.21, v_wp.y * 0.013 + 0.31));
 				float grime = (1.0 - smoothstep(0.1, 0.55 + 0.75 * (nz.g * 0.6 + nz.b * 0.4), above)) * side * weather_k * (1.0 - 0.7 * dry);
@@ -305,19 +317,28 @@ void fragment() {
 			}
 		} else if (surf.x == 3.0 && face_n.y > 0.98 && above > -0.8) {
 			hand = true;
-			float edge = above < 0.6 ? frame_wall(frame_find(v_wp.xz), v_wp.xz) : 3.0;
+			float edge = above < 0.6 ? frame_wall(frame_find(v_wp.xz), v_wp.xz) + 1.2 * smoothstep(0.13, 0.24, above) : 3.0;      // a door step is no gutter
 			c.rgb = abs(v_wp.y - 30.18) < 0.004 && v_wp.x < -1800.0 && in_star(v_wp)
 				? vec3(0.60, 0.37, 0.10) * (0.62 + 0.9 * texture(wall_tex, v_wp.xz / 1.9).r)
 				: mv_paving(c.rgb, v_wp.xz, edge, max(floor_fw.x, floor_fw.y));
-			v_wall = vec2(0.52 + 0.48 * smoothstep(0.0, 1.3, edge), 1.0);
+			v_wall = vec2(0.62 + 0.38 * smoothstep(0.0, 1.3, edge), 1.0);
 		}
 		if (surf.x == 0.0 && c.g > 2.7 * c.b && c.g > 1.75 * c.r && c.g < 2.6 * c.r) {
 			// hedges, tubs and flower beds of the bake are plain green lumps: their leaves are painted here
 			hand = true;
 			vec3 flat_ = abs(face_n);
-			vec2 q = 1.7 * (flat_.y > 0.72 ? v_wp.xz : vec2(dot(v_wp.xz, vec2(facing.y, -facing.x)), v_wp.y));
+			vec2 q = 1.7 * (flat_.y > max(flat_.x, flat_.z) ? v_wp.xz : flat_.x > flat_.z ? v_wp.zy : v_wp.xy);      // by its main axis: a round bush turns
 			vec4 nz = texture(wall_tex, q / 3.7), n2 = texture(wall_tex, q / 1.9 + 0.4);
-			c.rgb = mv_leaves(q, 0.75, 0, 1.7 * max(max(floor_fw.x, floor_fw.y), rise_fw), vec4(n2.r, nz.g, n2.g, nz.r), true).rgb * clamp(mv_lum(c.rgb) / 0.155, 0.75, 1.5);
+			vec3 leaf = mv_leaves(q, 0.75, 0, 2.4 * max(max(floor_fw.x, floor_fw.y), rise_fw), vec4(n2.r, nz.g, n2.g, nz.r), true).rgb;
+			// clipped green in large bunches, dim in its heart and at the foot; leaf by leaf only within a few steps
+			c.rgb = leaf * clamp(mv_lum(c.rgb) / 0.155, 0.8, 1.5) * mix(0.72, 1.12, smoothstep(0.0, 0.9, above));
+		}
+		vec3 raw = c.rgb;
+		if (surf.x == 5.0 && above < 6.0) {                       // a stack of hay; under a roof's frame it is thatch after all
+			bool stack = round_r > 0.3 && round_r < 9.0;
+			c.rgb = mv_hay(c.rgb, vec2(stack ? atan(facing.y, facing.x) * 1.7 : dot(v_wp.xz, vec2(facing.y, -facing.x)), v_wp.y), above,
+				max(slide, rise_fw));
+			hand = true;
 		}
 		if ((surf.x == 6.0 || surf.x == 5.0) && above > 1.5) {
 			Frame fr = frame_find(v_wp.xz);
@@ -332,7 +353,7 @@ void fragment() {
 				vec3 run = vec3(cos(rf.z), 0.0, sin(rf.z)), plane = normalize(face_n - run * dot(face_n, run) + vec3(1e-5));
 				float high = v_wp.y - rf.x, id = mv_hash2(vec2(floor(rf.x * 5.0 + 0.5), rf.y * 4.0) + 3.0);
 				int own = frame_house(fr, under) & 127;
-				if (own != LANDMARK) c.rgb = mv_kiln(c.rgb, id, own == 0 || own >= CITY);
+				c.rgb = own != LANDMARK ? mv_kiln(raw, id, own == 0 || own >= CITY) : raw;
 				if (plane.y > 0.12 && high > -0.8) {
 					hand = true;
 					vec2 rp = vec2(dot(v_wp.xz, run.xz), high / max(length(plane.xz), 0.25));

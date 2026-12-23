@@ -49,7 +49,8 @@ vec4 mv_bond(vec2 p, vec2 size, float joint, float uneven, float fw) {
 	float near_k = 1.0 - smoothstep(size.y * 0.16, size.y * 0.55, fw);
 	float lip = clamp(q.y / half_.y, -1.0, 1.0);
 	lip = lip * lip * lip * smoothstep(-size.y * 0.34, 0.0, sd);
-	return vec4(mix(0.93, 1.0 - smoothstep(-fw * 0.6, max(fw * 0.7, 0.006), sd), near_k), lip * near_k,
+	float w = max(fw, 0.006), seam = smoothstep(-w, w, sd) * min(1.0, joint * 1.7 / w);      // under a pixel wide it pales, else it breaks up into dots
+	return vec4(mix(0.93, 1.0 - seam, near_k), lip * near_k,
 		mv_hash2(vec2(id, row) + 17.0), clamp(-sd / (size.y * 0.5), 0.0, 1.0));
 }
 
@@ -81,9 +82,12 @@ vec3 mv_ashlar(vec3 c, vec2 p, float above, vec4 br, float fw) {
 	s *= mix(vec3(0.95, 0.98, 1.05), vec3(1.07, 1.0, 0.91), clamp(br.g + 0.35 * (b.z - 0.5) * near_k, 0.0, 1.0));
 	float way = b.z < 0.5 ? 0.9 : -0.7;
 	float stroke = texture(wall_tex, vec2(p.x + way * p.y, p.y - way * p.x) * vec2(0.36, 1.9) + b.z * 7.0).r - 0.5;
-	float spall = smoothstep(0.900, 0.915, chip.a) - smoothstep(0.900, 0.915, texture(wall_tex, (p + vec2(0.004, 0.012)) / 1.45 + 0.19).a);
-	s *= 1.0 + hand * (0.30 * stroke + 0.34 * (chip.r - 0.5) - 0.11 * smoothstep(0.900, 0.915, chip.a) - 0.30 * spall + 0.16 * smoothstep(0.16, 0.0, b.w) * step(0.0, b.y));
-	s *= mix(vec3(0.60, 0.59, 0.60), vec3(1.0), b.x) * mix(0.88, 1.06, smoothstep(0.0, 14.0, above));
+	s *= 1.0 + hand * (0.30 * stroke + 0.34 * (chip.r - 0.5) - 0.09 * smoothstep(0.88, 0.95, chip.a) + 0.16 * smoothstep(0.16, 0.0, b.w) * step(0.0, b.y));
+	// a tall wall in large washes: honey where the sun baked it, slate where it stays cool, grey runs under the battlements
+	vec4 wash = texture(wall_tex, p / 23.0 + 0.37), run = texture(wall_tex, vec2(p.x / 6.5, p.y / 17.0) + 0.71);
+	float tall = smoothstep(2.5, 11.0, above);
+	s *= mix(vec3(0.86, 0.92, 1.06), vec3(1.17, 1.05, 0.86), smoothstep(0.30, 0.70, wash.g + 0.10 * tall)) * (1.0 + 0.34 * (wash.r - 0.5));
+	s *= mix(vec3(0.60, 0.59, 0.60), vec3(1.0), b.x) * mix(0.86, 1.14, tall) * (1.0 - 0.26 * run.b * tall);
 	return mv_splash(s * (1.0 - 0.20 * br.b), above, br);
 }
 
@@ -98,7 +102,7 @@ vec4 mv_eave4(vec4 below) {
 }
 // How much sky light (x) and sun (y) is left on a wall: above = metres over the ground, e = mv_eave.
 vec2 mv_shade(float above, float e) {
-	float f = 0.40 * exp(-max(above, 0.0) / 0.55) + 0.12 * exp(-max(above, 0.0) / 2.6);
+	float f = 0.27 * exp(-max(above, 0.0) / 0.50) + 0.12 * exp(-max(above, 0.0) / 2.6);
 	return vec2((1.0 - e) * (1.0 - f), 1.0 - 0.34 * e - 0.30 * f);
 }
 vec2 mv_wall_light(float above, float below) { return mv_shade(above, mv_eave(below)); }
@@ -119,18 +123,30 @@ vec3 mv_plaster(vec3 c, vec2 p, float above, float below, float tall, float wear
 	float run = b9.b * (0.30 + 0.70 * exp(-max(below, 0.0) / 1.7));
 	c *= 1.0 - vec3(0.16, 0.18, 0.20) * run;
 	c = mv_splash(c, above, vec4(b9.r, b3.g, b9.ba));
-	// plaster off: in a few places, more at the foot and the corners. The finish breaks back further than the rough coat
-	// under it, and the masonry lies a hand deeper: shadow under the upper edge, light on the lower one
+	// within a few steps: the trowel's slanting strokes and, where the wall settled, hairline cracks
+	float hand = 1.0 - smoothstep(0.004, 0.013, fw);
+	if (hand > 0.0) {
+		c *= 1.0 + hand * 0.20 * (texture(wall_tex, vec2(p.x * 0.55 + p.y * 0.50, p.y * 1.25 - p.x * 0.60)).r - 0.5);
+		float split = texture(wall_tex, p.yx / 4.7 + 0.41).a - 0.55, thin = 1.0 - smoothstep(0.0022, 0.0060, fw);
+		c *= 1.0 - 0.30 * thin * smoothstep(1.3, 0.3, abs(split) / max(fwidth(split), 1e-4)) * smoothstep(0.62, 0.70, b3.r + 0.12 * wear);
+	}
+	// plaster off: in a few places, more at the foot and the corners. The finish breaks back further than the sandy coat
+	// under it, and the masonry lies a hand deeper: shadow under each upper edge, light on the lower lip
 	float share = wear * (0.13 * smoothstep(0.60, 0.86, texture(wall_tex, p / 23.0 + 0.7).g) + 0.16 * exp(-max(above, 0.0) / 0.5));
-	float t = 1.0 - share, soft = 0.006 + fw * 0.05;
+	float t = 1.0 - share, soft = 0.006 + fw * 0.30;
 	bare = 0.0;
-	if (share > 0.004 && b9.a > t - 0.12) {
-		float over = smoothstep(t, t + soft, texture(wall_tex, (p + vec2(0.015, 0.045)) / 9.0 + 0.13).a);
-		float rim = t - 0.012 - 0.050 * smoothstep(0.35, 0.75, b3.g);
-		float coat = smoothstep(rim, rim + soft, b9.a);
+	if (share > 0.004 && b9.a > t - 0.16) {
+		// where it breaks the edge is ragged, and small pieces hold on longer than their neighbours
+		vec2 off = p + vec2(0.012, 0.036);
+		float up = texture(wall_tex, off / 9.0 + 0.13).a + 0.085 * (texture(wall_tex, off / 1.63 + 0.29).a - 0.55);
+		b9.a += 0.085 * (texture(wall_tex, p / 1.63 + 0.29).a - 0.55);
+		float rim = t - 0.010 - 0.030 * smoothstep(0.35, 0.75, b3.g);
+		float coat = smoothstep(rim, rim + soft, b9.a), lip = coat - smoothstep(rim, rim + soft, up);
+		vec3 sand = mix(c, vec3(0.640, 0.500, 0.330) * clamp(mv_lum(c) * 2.2, 0.62, 1.12), 0.72) * (1.0 + 0.18 * small_);
 		bare = smoothstep(t, t + soft, b9.a);
-		c = mix(c, mix(c, mv_lum(c) * vec3(1.05, 0.95, 0.82), 0.45) * (0.80 + 0.16 * small_), coat);
-		c *= 1.0 + 0.24 * over * (1.0 - bare);
+		float over = smoothstep(t, t + soft, up);
+		c = mix(c, sand, coat) * (1.0 - 0.34 * max(lip, 0.0) + 0.16 * max(-lip, 0.0));
+		c *= 1.0 + 0.20 * over * (1.0 - bare);
 		c = mix(c, mv_brick(p, vec3(0.46, 0.215, 0.135), fw) * (0.82 + 0.3 * small_) * mix(0.55, 1.0, over), bare);
 	}
 	return c;
@@ -140,6 +156,7 @@ vec3 mv_plaster(vec3 c, vec2 p, float above, float below, float tall, float wear
 // them, black-brown and green at the foot, no two boards alike.
 vec3 mv_boards(vec3 c, vec2 p, float above, float below, float fw) {
 	float near_k = 1.0 - smoothstep(0.05, 0.18, fw), n = floor(p.x / 0.235);
+	c *= max(1.0, 0.42 + 0.036 / max(mv_lum(c), 0.012));             // no door so black that its boards are lost
 	float r = mv_hash1(n) - 0.5, r2 = mv_hash1(n + 31.0) - 0.5, l = mv_lum(c);
 	vec4 b = texture(wall_tex, p / 7.9 + 0.23);
 	float grain = texture(wall_tex, vec2(p.y * 0.19 + r * 5.0, p.x * 1.6)).r - 0.5;
@@ -154,6 +171,7 @@ vec3 mv_boards(vec3 c, vec2 p, float above, float below, float fw) {
 // Street paving in uneven slabs: pale and polished where people walk, dark, damp and mossy along the houses.
 // edge = metres to the next wall (4 = none near).
 vec3 mv_paving(vec3 c, vec2 p, float edge, float fw) {
+	c *= max(1.0, 0.45 + 0.17 / max(mv_lum(c), 0.02));              // no step so grimy that it reads as a hole
 	// here and there a stretch was taken up and laid again in small setts
 	vec2 lot = p / vec2(2.76, 2.0) + 0.37;
 	bool setts = mv_hash2(floor(lot) * 7.0 + 3.0) < 0.11;
@@ -167,10 +185,10 @@ vec3 mv_paving(vec3 c, vec2 p, float edge, float fw) {
 	float walk = smoothstep(0.7, 3.4, edge + 1.6 * stroke);
 	c *= 1.0 + near_k * (0.26 * (b.z - 0.5) + 0.05 * b.y) + 0.26 * stroke;
 	c *= mix(vec3(0.90, 0.97, 1.11), vec3(1.09, 1.0, 0.88), clamp(br.g + 0.45 * (fract(b.z * 7.0) - 0.5) * near_k, 0.0, 1.0));
-	c *= mix(vec3(0.68, 0.67, 0.70), vec3(1.15, 1.10, 1.02), walk);
+	c *= mix(vec3(0.76, 0.75, 0.78), vec3(1.15, 1.10, 1.02), walk);
 	// the gutter keeps its water, moss drinks from it and follows the joints out into the street
 	float gutter = 1.0 - smoothstep(0.14, 0.50, edge + 0.3 * stroke);
-	c *= 1.0 - vec3(0.42, 0.36, 0.30) * gutter;
+	c *= 1.0 - vec3(0.36, 0.31, 0.26) * gutter;
 	vec3 moss = mix(vec3(0.030, 0.062, 0.016), vec3(0.120, 0.185, 0.048), clamp(0.5 + 1.6 * stroke, 0.0, 1.0));
 	float damp = (1.0 - smoothstep(0.3, 2.3, edge + 1.1 * (br.g - 0.5))) * smoothstep(0.34, 0.60, br.g);
 	c = mix(c, moss, 0.80 * damp * smoothstep(0.62, 0.30, b.w + 0.9 * (1.0 - gutter)) * near_k);
@@ -214,10 +232,11 @@ vec3 mv_tiles(vec3 c, vec2 p, float t, float damp, float id, float relief, float
 	// joints and closes to cushions
 	float old = smoothstep(0.45, 0.95, fract(id * 13.7));
 	float wet = max(1.0 - smoothstep(0.1, 1.6, damp), (0.30 + 0.70 * old) * (1.0 - smoothstep(0.0, 0.10 + 0.30 * old, t)));
-	float joint = max(smoothstep(0.26, 0.48, abs(f.x - 0.5)), smoothstep(0.62, 0.95, f.y));
-	float grow = wet + 1.1 * (b2.g - 0.5) + 0.5 * (b.g - 0.5) - 0.52 - 0.30 * (1.0 - joint) * near_k;
-	vec3 moss = mix(vec3(0.028, 0.060, 0.018), vec3(0.135, 0.205, 0.052), smoothstep(0.0, 0.55, grow + 0.8 * (b2.r - 0.5)));
-	return mix(c, moss, 0.88 * smoothstep(0.0, 0.10, grow) * (1.0 - steep) * (1.0 - gilt));
+	float joint = max(smoothstep(0.30, 0.48, abs(f.x - 0.5)), max(smoothstep(0.60, 0.92, f.y), 0.55 * smoothstep(0.22, 0.02, f.y)));
+	float grow = wet + 1.0 * (b2.g - 0.5) + 0.7 * (b.g - 0.5) - 0.58 - 0.62 * (1.0 - joint) * near_k;
+	vec3 moss = mix(vec3(0.020, 0.044, 0.014), vec3(0.150, 0.215, 0.050), smoothstep(-0.05, 0.50, grow + 1.1 * (b2.r - 0.5) + 0.25 * (r - 0.5)));
+	c *= 1.0 - 0.35 * smoothstep(-0.12, 0.0, grow) * (1.0 - steep) * (1.0 - gilt);         // damp tiles round the cushion
+	return mix(c, moss, 0.90 * smoothstep(0.0, 0.16, grow) * (1.0 - steep) * (1.0 - gilt));
 }
 
 // Reed thatch: bundles laid in courses, their cut ends in shadow, honey where it is new, silver with age, green where it
@@ -230,6 +249,25 @@ vec3 mv_thatch(vec3 c, vec2 p, float t, float damp, float fw) {
 	c *= mix(0.70, 1.0, smoothstep(0.0, 0.12, t));
 	float grow = max(1.0 - smoothstep(0.1, 1.8, damp), 0.8 * (1.0 - smoothstep(0.0, 0.42, t))) + 1.1 * (b.g - 0.5) - 0.62;
 	return mix(c, mix(vec3(0.045, 0.080, 0.022), vec3(0.150, 0.205, 0.060), smoothstep(0.3, 0.7, reed.r)), 0.75 * smoothstep(0.0, 0.25, grow));
+}
+
+// Hay in a stack: tufts hanging one over the other, loose stalks lying every way, greener where it was cut late. p = (round
+// the stack, height).
+vec3 mv_hay(vec3 c, vec2 p, float above, float fw) {
+	float near_k = 1.0 - smoothstep(0.008, 0.045, fw), mid_k = 1.0 - smoothstep(0.05, 0.25, fw);
+	vec4 b = texture(wall_tex, p / 2.7 + 0.21), hang = texture(wall_tex, vec2(p.y * 0.30, p.x * 1.25));
+	float row = p.y / 0.36 + 1.5 * (texture(wall_tex, vec2(0.17, p.x * 0.62)).r - 0.5) + 0.8 * (b.a - 0.5), f = fract(row);
+	c = mix(c, mv_lum(c) * vec3(1.42, 1.02, 0.40), 0.4);
+	c *= mix(vec3(0.76, 0.88, 0.62), vec3(1.20, 1.06, 0.90), clamp(0.5 + 1.7 * (b.g - 0.5) + 0.16 * (above - 1.0), 0.0, 1.0)) * (1.0 + 0.44 * (b.r - 0.5));
+	c *= 1.0 + mid_k * (0.80 * (hang.r - 0.5) + 0.20 * smoothstep(0.45, 0.0, f) - 0.46 * smoothstep(0.66, 1.0, f) * (0.6 + 0.8 * hang.g));
+	for (int k = 0; k < 3; k++) {
+		float turn = float(k) * 0.62 - 0.74, wide = 0.036 + 0.010 * float(k);
+		vec2 q = vec2(p.x * cos(turn) + p.y * sin(turn), p.y * cos(turn) - p.x * sin(turn));
+		float lane = floor(q.x / wide), at = q.y / 0.46 + 5.0 * mv_hash1(lane + 40.0 * float(k)), r = mv_hash2(vec2(lane, floor(at)) + 9.0 * float(k));
+		float stalk = smoothstep(0.5, 0.18, abs(fract(q.x / wide) - 0.5)) * smoothstep(0.5, 0.40, abs(fract(at) - 0.5)) * step(0.62, r);
+		c = mix(c, r > 0.86 ? c * 0.52 : c * vec3(1.62, 1.55, 1.25), 0.62 * stalk * near_k);
+	}
+	return c * mix(0.62, 1.0, smoothstep(0.0, 0.55, above));
 }
 
 // Leaves on the wall: m = how deep inside the plant's mass (> 0), kind 0 ivy, 1 creeper turning red, 2 wisteria,
@@ -324,7 +362,7 @@ vec3 mv_rubble(vec2 q, float above, float fw) {
 	vec2 at, id;
 	float edge = mv_heap((q + 0.05 * (br.rg - 0.5)) / vec2(0.40, 0.255) + vec2(0.0, 0.31), 0.70, at, id);
 	float h = mv_hash2(id + 13.0), h2 = mv_hash2(id.yx + 29.0), near_k = 1.0 - smoothstep(0.02, 0.09, fw);
-	vec3 c = mix(mix(vec3(0.42, 0.345, 0.255), vec3(0.290, 0.295, 0.315), smoothstep(0.45, 0.55, h)), vec3(0.44, 0.300, 0.225), step(0.80, h));
+	vec3 c = mix(mix(vec3(0.42, 0.345, 0.255), vec3(0.310, 0.295, 0.285), smoothstep(0.45, 0.55, h)), vec3(0.44, 0.300, 0.225), step(0.80, h));
 	c *= (0.78 + 0.50 * h2) * (1.0 + 0.40 * (br.r - 0.5) + near_k * 0.55 * (fine.r - 0.5));
 	c *= 1.0 - near_k * (0.75 * at.y + 0.18 * at.x);                                 // round, lit from above
 	vec3 lime = mix(vec3(0.150, 0.120, 0.088), vec3(0.075, 0.110, 0.030), smoothstep(0.42, 0.62, br.g + 0.25 * exp(-max(above, 0.0) / 0.18)));

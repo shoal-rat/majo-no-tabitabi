@@ -279,27 +279,33 @@ City of Magic's fronts). It has no relief: what reads as age is large shapes of 
 - **Lime plaster** (`mv_plaster`): light and dry above, warm and damp below; brush strokes nine and three metres long in
   tone and in hue (butter where the sun baked it, shell and lilac where it stayed cool); a second coat that ends in
   strokes; rain runs that start under the eave; mud and green damp at the foot; in a few places the finish has come off,
-  back from the rough coat, back from the brick, with a shadow under the upper edge. A house's own number picks its lime
-  wash (`WASH`) and how badly it is worn.
+  back from the rough coat, back from the brick, ragged at the rim, with a shadow under the upper edge. Within a few steps
+  the trowel's slanting strokes show, and hairline cracks. A house's own number picks its lime wash (`WASH`) and how
+  badly it is worn.
 - **Dressed stone** (`mv_ashlar`): uneven blocks, no two of one tone, chipped arrises and the mason's strokes within a
-  few steps. **Brick** (`mv_brick`), burnt headers among the reds.
+  few steps; a tall wall (a town gate, a tower) in washes 23 m long, honey where the sun baked it, slate where it stays
+  cool. **Brick** (`mv_brick`), burnt headers among the reds. A joint thinner than a pixel pales instead of breaking up
+  into dots (`mv_bond`).
 - **Boards** (`mv_boards`): barns, doors, posts and beams outside the City of Magic: honey under the eave, silver where
-  rain and sun reach, dark and green at the foot, each board its own.
+  rain and sun reach, dark and green at the foot, each board its own. The City's painted beams and balconies (`mv_beam`)
+  fade in patches and flake off the oak.
 - **Roofs** (`mv_tiles`, `mv_thatch`; `mv_kiln` picks the clay or slate by the roof's number): every tile had its own
   place in the kiln, the rows under the ridge are bleached, the eave stays wet, moss sits along walls that rise from the
   roof and over old eaves; spires shed their rain and gilding grows nothing. The ridges of old roofs sag (`toon`,
   vertex stage).
 - **Paving** (`mv_paving`): pale and polished where people walk, a wet gutter and mossy joints along the houses, here and
   there a stretch laid again in small setts.
-- **Heaps and leaves**: field stones in lime (`mv_rubble`, the feet of village houses), split firewood (`mv_logs`), climbing
+- **Heaps and leaves**: field stones in lime (`mv_rubble`, the feet of village houses), split firewood (`mv_logs`), haystacks
+  in hanging tufts with loose stalks lying every way (`mv_hay`), climbing
   plants leaf by leaf (`mv_leaves`: ivy, a creeper turning red, wisteria, roses), which also dress the bake's hedges, tubs and
   flower beds: plain green lumps found by their pigment.
 - **Shade** (`mv_eave`, `mv_shade`): what an eave, a balcony or an awning takes of the sky, by metres under it, and the
   dark foot of a wall. It works on the light, not on the pigment, so a lamp still brightens it.
 
 **By night** a window's lamp fills its room, glows through the curtains and licks the reveal and the sill
-(`render/facade.gdshader`); each lantern pools by its size (`systems/world/lamps.gd`: a post's lamp makes a pool, one
-of a string a glimmer, the great orbs light a square in pale blue) and on a wall its light stays a round pool.
+(`render/rooms.gdshaderinc`, see [districts.md](districts.md) "Windows"); each lantern pools by its size
+(`systems/world/lamps.gd`: a post's lamp makes a pool, one of a string a glimmer, the great orbs light a square in pale
+blue) and on a wall its light stays a round pool.
 
 What a wall cannot know by itself is baked on the CPU: `render/tex/wall_frames.png` (`tools/world/wall_frames.py`, 0.5 m
 cells round 20 chunks with houses): the underside of the lowest cover and of the roof, the distance to the next house
@@ -319,6 +325,7 @@ Cotswolds (moss and lichen on stone tiles).
 |---|---|
 | `render/wall.gdshaderinc` | the hand that paints walls, roofs and paving ("Painted walls") |
 | `render/facade.gdshader` | the City of Magic's house fronts: materials, windows with a room behind them, shutters, bands, murals, ivy (`docs/systems/districts.md` "City fronts") |
+| `render/rooms.gdshaderinc`, `render/window_room.gdshader` | the rooms behind the windows, for the fronts and for the panes of the baked houses (`docs/systems/districts.md` "Windows") |
 | `render/tex/wall.png`, `wall_frames.png`, `signs.png` | the brush, the covers and roofs over every wall, the trade signs and posters (`tools/look/gen-wall.py`, `tools/world/wall_frames.py`, `tools/look/gen-signs.py`) |
 | `render/look.gdshaderinc` | globals, `mv_fbm4`, the cloud macro field + cloud shadow on the ground (by day the sun-column survey, docs/systems/weather.md), `mv_ambient`, the meadow's flower ribbons and petal colours, the GTAO share (`mv_ao_affect`), the surface detail (`mv_surface`) |
 | `render/canyon.gdshaderinc` | the City of Magic's street canyons (`mv_canyon`, web mvCanyonSky; constants from web data/bellcrown.js) |
