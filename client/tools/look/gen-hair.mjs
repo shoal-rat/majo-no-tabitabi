@@ -484,21 +484,28 @@ function her(hat) {
   // under everything
   S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(58, 104, smooth(15, 95, a)) + 26 * smooth(110, 160, a); }, 5, { from: hat ? 38 : 0 });
 
-  // ---- the long back: three layers over one another, the outer ones shorter and slimmer
-  const back = (th, w, lift, hem, o = {}) => {
-    const a = th * RAD, side = Math.sin(a), rear = -Math.cos(a), out = o.out ?? 0;
+  // ---- the long back: a dark layer, a full one, and tresses of three locks each that sway and part over them
+  const run = (th, lift, hem, out = 0, sway = 0) => {
+    const a = th * RAD, side = Math.sin(a), rear = -Math.cos(a);
     // where it leaves the head, then down behind the shoulders
     const X = (y) => side * mix(0.108, 0.150, smooth(1.40, 1.14, y)) * mix(1, 0.88, smooth(1.10, 0.96, y));
     const Z = (y) => -mix(0.118, 0.178, smooth(1.41, 1.22, y)) * mix(0.50, 1, clamp(rear * 1.25)) - 0.020 * smooth(1.2, 1.0, y) - (lift - 8) / 1000 * 0.8;
     const pts = [body.over(180 + (th - 180) * 0.9, 9, 11 + lift * 0.15), body.over(th, 34, lift), body.over(th, 62, lift + 2), body.over(th, 86, lift + 2)];
-    for (const y of [1.33, 1.24, 1.15, 1.06]) if (y > hem + 0.04) pts.push([X(y) + out * 0.010 * Math.sin((y - 1.33) * 14), y, Z(y)]);
-    pts.push([X(hem) + out * 0.022, hem, Z(hem) - out * 0.010]);
-    return L(pts, { kind: 'back', chain: chainAt(X(1.2)), w, tile: 4, taper: [0.55, 1], wave: [S.j(2, 6), S.j(0.7, 1.3), S.R()], gap: 3, cloth: 6 + lift * 0.35, free: 0.5, ...o });
+    for (const y of [1.33, 1.24, 1.15, 1.06]) if (y > hem + 0.04) pts.push([X(y) + (out * 0.010 + sway * 0.012) * Math.sin((y - 1.33) * 14), y, Z(y)]);
+    pts.push([X(hem) + out * 0.022 - sway * 0.010, hem, Z(hem) - Math.abs(out) * 0.010]);
+    return { pts, chain: chainAt(X(1.2)) };
+  };
+  const back = (th, w, lift, hem, o = {}) => {
+    const r = run(th, lift, hem, o.out);
+    return L(r.pts, { kind: 'back', chain: r.chain, w, tile: 4, taper: [0.55, 1], wave: [S.j(2, 6), S.j(0.7, 1.3), S.R()], gap: 3, cloth: 6 + lift * 0.35, free: 0.5, ...o });
   };
   const hem = (th) => 0.985 + 0.05 * Math.pow(Math.abs(th - 180) / 100, 2);
   for (let i = 0; i < 12; i++) { const th = mix(80, 280, i / 11); back(th, 23, 11, hem(th) + S.j(0, 0.03), { depth: 0.12, tone: S.j(0.25, 0.5), free: 0.3, cols: 3 }); }
-  for (let i = 0; i < 15; i++) { const th = mix(74, 286, i / 14) + S.j(-3, 3); back(th, S.j(15, 19), 17, hem(th) + S.j(-0.02, 0.05), { depth: 0.6, tone: S.j(0.35, 0.7), out: S.j(-1, 1), tile: S.R() < 0.5 ? 4 : 5 }); }
-  for (let i = 0; i < 13; i++) { const th = mix(84, 276, i / 12) + S.j(-6, 6); back(th, S.j(9, 14), 22, hem(th) + S.j(0.01, 0.17), { depth: 1, tone: S.j(0.5, 0.95), out: S.j(-1.5, 1.5), tile: [5, 1, 0][Math.floor(S.R() * 3)], free: 0.8 }); }
+  for (let i = 0; i < 14; i++) { const th = mix(74, 286, i / 13) + S.j(-3, 3); back(th, S.j(14, 18), 17, hem(th) + S.j(-0.01, 0.05), { depth: 0.6, tone: S.j(0.35, 0.7), out: S.j(-1, 1), tile: S.R() < 0.5 ? 4 : 5 }); }
+  for (let i = 0; i < 8; i++) {
+    const th = mix(88, 272, i / 7) + S.j(-5, 5), low = hem(th) + S.j(-0.035, 0.035) + (i % 3 === 1 ? 0.07 : 0), r = run(th, 22, low, Math.sin(th * RAD) * S.j(0.6, 1.8), S.j(-1, 1));
+    S.tuft(r.pts, 3, { cut, kind: 'back', chain: r.chain, wide: S.j(15, 20), part: S.j(9, 16), uneven: 0.24, taper: [0.5, 1], wave: [S.j(3, 6), S.j(0.8, 1.2), S.R()], gap: 3, cloth: 13, free: 0.8, tone: S.j(0.55, 0.85), tiles: [5, 1, 0, 4] });
+  }
 
   // ---- the sides of the head: from the whorl over the ear, the ends flicked out at jaw and shoulder height
   for (const s of [-1, 1]) {
