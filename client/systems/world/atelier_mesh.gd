@@ -12,6 +12,7 @@ const OAK := Color("80503b")
 const DARK := Color("523645")
 const TEAL := Color("216482")
 const RED := Color("ac4350")
+const EARTHEN := Color("bd6b45")
 const ROPE := Color("cf9a64")
 const LEAF := Color("478755")
 const LIME := Color("97bd50")
@@ -26,6 +27,7 @@ const SPRAY := 3
 const BRASS := 4
 const GREEN := 5
 const LENS := 6
+const BRUSH := 28          # joinery and pottery under a brush (render/ornament.gdshader)
 
 var _p := PackedVector3Array()
 var _n := PackedVector3Array()
@@ -33,6 +35,7 @@ var _uvs := PackedVector2Array()
 var _colors := PackedColorArray()
 var _tri := PackedInt32Array()
 var _lamps := PackedVector3Array()
+var _sizes := PackedFloat32Array()   # of each lamp: 1 = a hand lantern
 
 
 func build() -> ArrayMesh:
@@ -53,6 +56,7 @@ func _surface(levels: Dictionary) -> ArrayMesh:
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], levels)
 	if not _lamps.is_empty():
 		out.set_meta("lamps", _lamps)      # systems/world/lamps.gd casts their light
+		out.set_meta("lamp_sizes", _sizes)
 	return out
 
 
@@ -171,6 +175,7 @@ func swag(a: Vector3, b: Vector3, sag: float, w: float, col: Color) -> void:
 
 func lamp(p: Vector3, s: float) -> void:
 	_lamps.append(p)
+	_sizes.append(s)
 	lathe(p, PackedVector2Array([Vector2(0.10, -0.17) * s, Vector2(0.15, 0.12) * s, Vector2(0.09, 0.17) * s]),
 		GLASS, 6, LAMP)
 	lathe(p, PackedVector2Array([Vector2(0.20, 0.14) * s, Vector2(0.19, 0.18) * s, Vector2(0.025, 0.30) * s]),
@@ -293,8 +298,8 @@ func banner(p: Vector3, w: float, h: float, cloth: Color, yaw := 0.0) -> void:
 
 func pot(p: Vector3, s: float, seed: int, tint: Color) -> void:
 	lathe(p, PackedVector2Array([Vector2(0.15, 0) * s, Vector2(0.245, 0.26) * s, Vector2(0.215, 0.35) * s,
-		Vector2(0.25, 0.36) * s, Vector2(0.25, 0.4) * s, Vector2(0.005, 0.39) * s]), RED, 9)
-	hoop(p + U * (0.33 * s), 0.23 * s, 0.018 * s, GILT, Basis.IDENTITY, 9)
+		Vector2(0.25, 0.36) * s, Vector2(0.25, 0.4) * s, Vector2(0.005, 0.39) * s]), EARTHEN, 9, BRUSH)
+	hoop(p + U * (0.33 * s), 0.23 * s, 0.018 * s, CREAM, Basis.IDENTITY, 9, BASE)
 	flowers(p + U * (0.38 * s), s * 1.12, seed, tint)
 
 
@@ -311,6 +316,7 @@ func window_piece(awning: bool) -> ArrayMesh:
 				var t := (j + 1) * 0.2
 				var q := a + F * (0.71 * t) - U * (0.266 * t * t)
 				face(prev, prev + (b - a), q + (b - a), q, col)
+				face(prev + (b - a), prev, q, q + (b - a), col.darkened(0.22))       # from the street one looks up at it
 				prev = q
 			face(prev, prev + R * 0.156, prev + R * 0.15 - U * 0.068, prev + R * 0.006 - U * 0.068, col)
 			face(prev + R * 0.006 - U * 0.068, prev + R * 0.15 - U * 0.068, prev + R * 0.11 - U * 0.097, prev + R * 0.046 - U * 0.097, col)

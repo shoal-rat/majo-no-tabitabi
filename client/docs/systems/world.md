@@ -118,8 +118,10 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
   26-connected; more than 64 cells, longer than 1.7 m or thinner than .14 m is a pane, not a lantern), 3 ms per frame
   at most, rescanned every 1.5 s, only by night. Every live lamp within the 128 × 128 m camera-centred map (1 m
   texels, snapped to 8 m) is splatted as a cubic pool (reach 2.4 + 3 × size, ≤ 6 m; colour pushed toward amber, 5 at
-  full strength) into `mv_lamp_map` (rgb pool, a = pool luminance × lamp height), re-baked only when the map moves or
-  the set changes. `mv_lamp_box` = origin, 1 / size, night fade smoothstep(.45, .85, max(night, eclipse × .8)).
+  full strength) into `mv_lamp_map` (r flame, g witch light, b and a the first and second moment of its height, so that a
+  post pools on the paving under strings of lanterns), re-baked only when the map moves or the set changes. Hand-built
+  lanterns bring their size: a post's lamp makes a pool, one of a string a glimmer. `mv_lamp_box` = origin, the height the
+  lamps are counted from, night fade smoothstep(.45, .85, max(night, eclipse × .8)).
   `render/lamps.gdshaderinc` reads it (look.md "How it fits together").
 - Radii by quality tier are in `TIERS`; a `world` dictionary in a `data/quality.json` tier overrides keys.
 - Water: without a `water` system, one placeholder plane at y = 0 follows the camera. With it, systems/water draws

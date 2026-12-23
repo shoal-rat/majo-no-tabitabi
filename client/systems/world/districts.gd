@@ -112,15 +112,21 @@ func _finish() -> void:
 			node.set_meta("placements", pieces)
 		node.material_override = _mat
 		var hung: PackedVector3Array = multi.mesh.get_meta("lamps", PackedVector3Array())
+		var sizes: PackedFloat32Array = multi.mesh.get_meta("lamp_sizes", PackedFloat32Array())
 		if key == "lantern":
 			hung = [Vector3(0, 3.02, 0)]
+			sizes = [1.7]
 		elif key.begins_with("joinery"):
 			hung = [Vector3(-1.61, 2.20, 5.29)]
+			sizes = [1.6]
 		if not hung.is_empty():
 			var lamps := PackedVector3Array()
+			var each := PackedFloat32Array()
 			for xf: Transform3D in pieces:
 				lamps.append_array(xf * hung)
+				each.append_array(sizes)
 			node.set_meta("lanterns", lamps)
+			node.set_meta("lamp_sizes", each)
 		if near:
 			node.visibility_range_end = (130 if _low else 226) + multi.get_aabb().size.length() * 0.37
 			node.visibility_range_end_margin = 14

@@ -187,9 +187,9 @@ func run(t) -> void:
 	lm.update(Vector3(5000, 33, 5000), 1.0, 0.016, w)
 	t.ok(lm.night_k > 0.99 and lm.used >= 1 and lm.bakes >= 1, "night: the map is baked (used %d, bakes %d)" % [lm.used, lm.bakes])
 	var lbox: Vector4 = RenderingServer.global_shader_parameter_get("mv_lamp_box") if RenderingServer.global_shader_parameter_get("mv_lamp_box") != null else lm._box
-	var lu := Vector2((5000.0 - lbox.x) * lbox.z, (5000.0 - lbox.y) * lbox.z)
-	var lpx: Color = lm._img.get_pixel(int(lu.x * 128.0), int(lu.y * 128.0))
-	t.ok(lpx.r > 1.0 and absf(lpx.a / (lpx.r * 0.2126 + lpx.g * 0.7152 + lpx.b * 0.0722) - 33.0) < 0.5, "pool under the lantern, lamp height in alpha (%s)" % lpx)
+	var lpx: Color = lm._img.get_pixel(int(5000.0 - lbox.x), int(5000.0 - lbox.y))
+	var over := lpx.b / (lpx.r + lpx.g)
+	t.ok(lpx.r > 1.0 and lpx.g == 0.0 and absf(over + lbox.z - 33.0) < 0.5 and absf(lpx.a / (lpx.r + lpx.g) - over * over) < 0.1, "a pool of flame under the lantern, its height and spread beside it (%s)" % lpx)
 	lm.update(Vector3(5000, 33, 5000), 0.0, 0.016, w)
 	t.ok(lm.night_k == 0.0, "day: no pools")
 	lmi.queue_free()
