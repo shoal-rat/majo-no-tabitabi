@@ -348,7 +348,7 @@ class Style {
       for (let k = 0; k <= cols; k++) {
         const x = k / cols * 2 - 1;
         let p = add(add(q, mul(side, x * wide)), mul(nn, -arc * wide * x * x));
-        if (this.capped && !thread && !hub) p = this.capped(p);
+        if (this.capped && !thread && !hub && batch !== this.under) p = this.capped(p);
         const n = norm(lerp(norm(add(nn, mul(side, x * fan))), out(p), lean));
         B.p.push(...(thread ? q : p)); B.n.push(...(thread ? t : n));
         const u = flip ? 1 - k / cols : k / cols;
@@ -476,7 +476,8 @@ class Style {
   cap(line, lift = 3.5, o = {}) {
     const B = o.batch || this.locks, base = B.count, W = 30, H = 9;
     const at = (th, ph) => this.body.clear(this.body.over(th, ph, lift * (1 - 0.6 * smooth(0.85, 1, ph / line(th)))), 0.0008);
-    // from here on no lock's edge dips under it: the dark cap would show as a tear in the hair
+    // from here on no edge of a lock dips under it: the dark cap would show as a tear in the hair. (The layers under the
+    // locks are as dark as the cap, they may.)
     this.capped = (p) => {
       const th = (thOf(p) + 360) % 360, ph = phOf(p), d = sub(p, C), least = ph < line(th) ? len(sub(at(th, ph), C)) + 0.001 : 0;
       return len(d) < least ? add(C, mul(d, least / len(d))) : p;
@@ -674,7 +675,8 @@ function fran() {
   const long = (way, ends, o) => sweep(S, way, ends, { kind: 'long', cut, step: 0.022, tile: 4, taper: [0.62, 1], cloth: 8, free: 0.5, ...o });
   // n locks of one flow
   const T = (way, ends, n, o) => S.tuft([...way.map((w) => body.over(...w)), ...ends], n, { cut, kind: 'head', gap: 4, step: 0.0125, free: 0.25, taper: [0.5, 1], ...o });
-  const tress = (way, ends, o) => T(way, ends, 3, { kind: 'long', step: 0.0205, cloth: 9, free: 0.7, wide: 15, part: 9, wave: [S.j(2, 5), S.j(0.7, 1.1), S.R()], tiles: [5, 4, 1, 0], ...o });
+  // (cloth: a turned head swings them a centimetre nearer to the wing of the collar)
+  const tress = (way, ends, o) => T(way, ends, 3, { kind: 'long', step: 0.0205, cloth: 19, free: 0.7, wide: 15, part: 9, wave: [S.j(2, 5), S.j(0.7, 1.1), S.R()], tiles: [5, 4, 1, 0], ...o });
   const run = (th, lift, hem, out = 0, sway = 0) => {
     const a = th * RAD, side = Math.sin(a), rear = -Math.cos(a);
     const X = (y) => side * mix(0.110, 0.152, smooth(1.40, 1.12, y)) * mix(1, 0.9, smooth(1.08, 0.92, y)), Z = (y) => -mix(0.118, 0.180, smooth(1.41, 1.20, y)) * mix(0.42, 1, clamp(rear * 1.25)) - (lift - 8) / 1000 * 0.8;
@@ -691,6 +693,7 @@ function fran() {
 
   // beside the neck, dark: seen from the side the front and the back are one mass
   for (const s of [-1, 1]) for (const [d, z] of [[84, 0.006], [100, -0.030]]) sweep(S, [[s * d, 26, 9], [s * d, 54, 12], [s * d, 80, 12]], [[s * 0.088, 1.345, z], [s * 0.080, 1.305, z - 0.004], [s * 0.077, 1.278, z - 0.008]], { cut, kind: 'short', w: 23, tile: 5, cols: 3, depth: 0.2, tone: 0.3, free: 0.25, batch: S.under });
+  for (const s of [-1, 1]) sweep(S, [[s * 78, 34, 8], [s * 81, 50, 11], [s * 84, 66, 17], [s * 86, 80, 20]], [[s * 0.106, 1.346, 0.006], [s * 0.104, 1.310, 0.004]], { cut, kind: 'short', w: 19, tile: 5, tone: 0.4, depth: 0.3, batch: S.under });   // over the ear
 
   // the sweep: under locks that close it, then three tufts, the lowest one leaving the parting first
   sweep(S, [[-42, 22, 7], [-47, 44, 8], [-55, 62, 8]], [[-0.078, 1.418, 0.064], [-0.082, 1.372, 0.056]], { cut, w: 19, tile: 5, depth: 0.45, tone: 0.35, batch: S.under });
