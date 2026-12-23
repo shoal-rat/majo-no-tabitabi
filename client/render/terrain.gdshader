@@ -221,9 +221,9 @@ vec3 tr_shingle(vec3 c, vec2 xz, float k, float cover, float amount, float px, v
 	vec2 sun = R * mv_fog.xz;
 	vec2 q = vec2(o.x * cos(a) + o.y * sin(a), (o.y * cos(a) - o.x * sin(a)) * 1.4);
 	float d = max(length(q) * 0.9, max(abs(q.x + 0.3 * q.y), abs(q.y) * 1.06)), aa = px * k / r + 0.04;
-	float top = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d), foot = 1.0 - smoothstep(1.05 - aa, 1.2 + aa, length(o + sun * 0.5));
+	float top = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d), foot = 1.0 - smoothstep(1.05 - aa, 1.2 + aa, length(o + sun * 0.28));
 	vec3 stone = mix(vec3(0.5, 0.5, 0.5), mix(vec3(0.68, 0.61, 0.5), vec3(0.46, 0.34, 0.26), step(0.7, fract(a * 3.1))), step(0.35, fract(a * 1.7)));
-	stone = mix(stone, of.rgb * mix(vec3(1.08, 1.0, 0.9), vec3(0.86, 0.95, 1.08), fract(a * 2.3)), of.w) * (0.62 + 0.62 * fract(a * 5.3));
+	stone = mix(stone, of.rgb * mix(vec3(1.08, 1.0, 0.9), vec3(0.86, 0.95, 1.08), fract(a * 2.3)), of.w) * (0.5 + 0.55 * fract(a * 5.3));   // (darker than what they lie on, mostly: pale ones read as pits)
 	stone *= (1.0 + 0.16 * (1.0 - d)) * (1.0 + 0.55 * dot(o, sun) * smoothstep(0.35, 0.95, d));
 	return mix(c * (1.0 - 0.5 * foot * amount), stone, top * amount);
 }
@@ -310,7 +310,10 @@ void fragment() {
 	// would stripe the wall with turf
 	vec3 wdx = dFdx(v_wp), wdy = dFdy(v_wp);
 	vec3 lay = normalize(cross(wdy, wdx) + vec3(0.0, 1e-9, 0.0));
-	lay = normalize(mix(v_wn, lay * sign(lay.y + 1e-9), on_ground * smoothstep(0.6, 0.35, abs(lay.y))));
+	lay *= sign(lay.y + 1e-9);
+	// (and on the last level tile before a drop they look over its edge already: that drew every brink with a dark pen)
+	float brink = on_ground * smoothstep(0.06, 0.26, lay.y - v_wn.y);
+	lay = normalize(mix(v_wn, lay, max(on_ground * smoothstep(0.6, 0.35, lay.y), brink)));
 	float slope = 1.0 - lay.y;
 	// r21: a landform's talus (map_tint.w, the Frostwatch): pale scree from ~28 deg, in long tongues down the fans (35 round
 	// the mountain's foot, 11 m wide and less) that the grass runs up between
@@ -329,8 +332,6 @@ void fragment() {
 	float rock = smoothstep(0.16 - 0.05 * scr * tongue, 0.27 - 0.13 * scr * tongue, slope - loose_k + (n2 - 0.5) * 0.08 * (1.0 - 0.6 * scr));
 	float outcrop = 1.0 - step(0.12, v_col.b);   // a broken piece of the face: stone on its upper side too
 	float shelf = (1.0 - outcrop) * (1.0 - step(0.38, v_col.b));   // a landform's narrow ledge: turf in clumps
-	// (a brink seen edge-on is its turf hanging over: the steep strip behind it would draw it with a dark pen)
-	rock *= mix(1.0, smoothstep(0.04, 0.16, dot(v_wn, normalize(cam - v_wp))), on_ground * smoothstep(0.6, 0.4, slope));
 	rock = max(rock, outcrop);
 	// the land's own ground (mv_meadow, shared with the blades' roots); round a chapter's season it stays the home meadow
 	float g1 = textureLod(ground_noise, xz / 270.0 + 0.31, 2.0).g, g2 = texture(ground_noise, xz / 57.0 + 0.77).b;
@@ -600,21 +601,21 @@ void fragment() {
 	c *= mix(vec3(1.0), tr_grains(plain_sand, shore) / plain_sand, sea_bank * smoothstep(0.08, 0.115, mv_lum(shore)));
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)
 	float wet = (1.0 - smoothstep(0.0, 0.5, h)) + f.a * 0.5 * (1.0 - plaza);
-	c = mix(c, c * vec3(0.66, 0.69, 0.72), clamp(wet, 0.0, 1.0) * 0.85);
+	c = mix(c, c * mix(vec3(0.66, 0.69, 0.72), vec3(0.76, 0.71, 0.66), sea_bank), clamp(wet, 0.0, 1.0) * 0.85);
 	// shingle: cobbles and pebbles in bars along the water, thicker on a river's bank
-	float cobbles = bank * (1.0 - smoothstep(0.03, 0.09, px)) * smoothstep(-0.6, 0.0, h);
+	float grain_px = sqrt(px * dist * pix_k), cobbles = bank * (1.0 - smoothstep(0.03, 0.09, grain_px)) * smoothstep(-0.6, 0.0, h);
 	if (cobbles > 0.01) {
 		float bars = max(smoothstep(0.45, 0.62, 0.55 * n3 + 0.45 * n4 + 0.16 * (1.0 - smoothstep(0.2, 1.5, h))), 0.75 * gbank);
-		vec4 of = vec4(shore * 1.2, 0.85 - 0.3 * smoothstep(0.08, 0.3, mv_lum(shore)));
-		c = tr_shingle(c, xz + 7.3, 8.7, bars * 0.8, cobbles, px, of);
-		c = tr_shingle(c, xz, 3.4, bars * 0.5, cobbles, px, of);
+		vec4 of = vec4(shore * 1.2, 0.85 - 0.45 * smoothstep(0.08, 0.3, mv_lum(shore)));
+		c = tr_shingle(c, xz + 7.3, 8.7, bars * 0.8, cobbles, grain_px, of);
+		c = tr_shingle(c, xz, 3.4, bars * 0.5, cobbles, grain_px, of);
 	}
 	// the tide: wet sand, its uneven upper edge, ripples in the dry sand, and what the last high water left on it: a thread of
 	// dark weed with bright shell in it, as wide on a flat beach as on a steep one
 	if (sea_bank > 0.01 && h > -0.65 && det_k > 0.0) {
 		float tide = h + (n3 - 0.5) * 0.7 + (n2 - 0.5) * 0.5;
 		float ripple = sin(dot(xz, vec2(4.1, 9.3)) + 7.0 * n3 + 4.7 * n2);
-		vec3 beach = c * mix(vec3(1.0), vec3(0.62, 0.72, 0.82), 1.0 - smoothstep(0.35, 0.6, tide));
+		vec3 beach = c * mix(vec3(1.0), vec3(0.72, 0.69, 0.66), 1.0 - smoothstep(0.3, 0.75, tide));
 		beach *= 1.0 + 0.06 * ripple * smoothstep(0.7, 1.1, tide) * smoothstep(0.37, 0.72, n4) * (1.0 - smoothstep(0.06, 0.18, px));
 		// (how far off its line, in metres along the ground; it winds, thins out and starts again)
 		float off = abs((h - 0.95) / max(length(v_wn.xz) / v_wn.y, 0.04) + 5.0 * (n3 - 0.5) + 6.0 * (n4 - 0.42));
@@ -855,7 +856,7 @@ void fragment() {
 	c *= mix(vec3(1.0), FROST_SHADE, frost * grassy * (1.0 - smoothstep(3.0, 6.0, dist)));
 	// the lawn's relief normal (web: gentle, the toon ramp turns strong relief into speckle)
 	vec2 dn = (dn_acc.xy * 2.0 - 1.0) * 0.55 * (1.0 - smoothstep(TR_NEAR * 0.5, TR_NEAR * 0.95, dist)) * grassy;
-	ridge_n += vec3(dn.x, 0.0, dn.y) + rock_n;
+	ridge_n += vec3(dn.x, 0.0, dn.y) + rock_n + (lay - v_wn) * (brink * (1.0 - rock));
 	// The far field is its blades' tips: the land's tip colour comes up over the ground's from 8 m on, the wind runs
 	// through it in crests, and a flower drift lies on it as a patch of its colour (near by, as heads in the lawn).
 	if (grassy > 0.01) {
