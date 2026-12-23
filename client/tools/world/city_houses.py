@@ -12,7 +12,7 @@ data/window_trim.json. systems/world/facades.gd builds the fronts from it.
 House record: c chunk · p [x, z] centre of the lower block · yaw street side (its normal is (sin, cos)) · y street
 level · a / b [width, depth, storeys, bays] of the lower / upper block · j how far the upper block leans out · roof
 [kind, rise] · step 1 = crow-stepped street gable · t [lower, upper] plaster tint of the bake (index into FACADE) ·
-s dressed stone of the shop floor (linear, x 1000) · door [x, tall] · shop [x, width, trade] · arc 1 = open arcade
+s dressed stone of the shop floor (linear, x 1000) · door [x, tall] · shop [x, width, trade] · arc = arches of an open arcade
 under the front · bal [[x, y, width, length]] · ori [x, width] bay on storeys 2 and 3 · tim 1 = timber frame modelled
 on the upper block's street side and back · tur side of the corner turret, turc its plaster (linear, x 1000) ·
 as, vine: a fixed recipe and plant (EXTRA) · free: per face (front, right, back, left) one text, three letters a storey (0 = ground floor): the open space in front of
@@ -252,19 +252,21 @@ def main():
             if abs(turn(dyaw - yaw)) < 0.02 and abs(px) < wide and -2.5 < pz - a[1] / 2 < 0.6 and abs(h.y - 30) < 1:
                 rec["shop"] = [round(float(px), 2), round(width, 2), kind]
         px, pz = h.local(boxes[:, 0], boxes[:, 3])
-        if ((abs(boxes[:, 4] - 0.27) < 0.005) & (abs(px) < wide) & (abs(pz - a[1] / 2) < 0.5) & (abs(boxes[:, 1] - h.y) < 0.1)).any():
-            rec["arc"] = 1
+        piers = ((abs(boxes[:, 4] - 0.27) < 0.005) & (abs(px) < wide) & (abs(pz - a[1] / 2) < 0.5) & (abs(boxes[:, 1] - h.y) < 0.1)).sum()
+        if piers:
+            rec["arc"] = int(piers) - 1
         for q in bays:
             m = (q["a"] + q["b"]) / 2
             qx, qz = h.local(m[0], m[2])
             if abs(turn(q["yaw"] - yaw)) < 0.02 and abs(qx) < wide and 0.5 < qz - a[1] / 2 < 1.3:
                 rec["ori"] = [round(float(qx), 2), round(q["w"], 2)]
-        # a modelled frame: many timber corners in the 0.12 m in front of the upper block's street face
+        # a modelled frame: many timber corners in the 0.12 m in front of the upper block's street face, out to both edges
         i, j = np.searchsorted(timber[:, 0], [h.c[0] - 8, h.c[0] + 8])
         t = timber[i:j]
         t = t[(abs(t[:, 2] - h.c[1]) < 8) & (t[:, 1] > top - b[2] * FH + 0.3) & (t[:, 1] < top - 0.3)]
         qx, qz = h.local(t[:, 0], t[:, 2])
-        rec["tim"] = int(((abs(qx) < wide + 0.1) & (abs(qz - h.jet - deep - 0.09) < 0.06)).sum() > 60 * b[2])
+        qx = qx[(abs(qx) < wide + 0.1) & (abs(qz - h.jet - deep - 0.09) < 0.06)]
+        rec["tim"] = int(len(qx) > 60 * b[2] and min((s * qx > wide - 0.1).sum() for s in (-1, 1)) > 3)
         cx, cz = h.local(round_[:, 0], round_[:, 3])
         tur = (abs(round_[:, 4] - 1.05) < 0.01) & (abs(abs(cx) - wide) < 0.3) & (abs(cz - h.jet - deep) < 0.3)
         if tur.any():

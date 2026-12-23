@@ -20,6 +20,8 @@ const HEAD_COL := 48        # mural: motif, x (of 255 across), height (dm over t
 const IVY_COL := 52         # ivy: cover (of 255), root x, height (dm), kind
 const BAL_COL := 56         # balcony at the storey's floor on the street side: middle (of 255 across), width (dm)
 const PROUD := 0.02         # the painted walls stand before the plaster they cover
+const FLUSH := 0.105        # and by as much more between the City's modelled timbers: level with short braces of the bake
+							# that end in the air, so that only posts and rails stand out
 const GABLE_LIFT := 0.09    # crow-stepped gables: their stones stand 7 cm proud of the wall
 const DIGITS := "0123456789abcdefghijklmno"
 enum {PLASTER, TIMBER, BRICK, ASHLAR, PAINTED, SHINGLE, GROUND}
@@ -301,22 +303,27 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 			var bays := _bays(i, h, q, f, b, mat)
 			var centre := foot + fwd * (float(h.j) if bi == 1 else 0.0)
 			var lift := _lift(h, bi)
-			_face = Transform3D(Basis(Vector3.UP, fy).scaled_local(Vector3(1.0, lift.x, 1.0)), centre + n * half + Vector3.UP * lift.y)
+			var plane := Transform3D(Basis(Vector3.UP, fy).scaled_local(Vector3(1.0, lift.x, 1.0)), centre + n * half + Vector3.UP * lift.y)
+			var framed: bool = mat == TIMBER and f % 2 == 0 and h.tim and not kit and not h.has("lift")
 			var s0 := -2
+			var out := 0.0
 			for s in range(first, first + int(b[2]) + 1):
 				var open: bool = s < first + int(b[2]) and open_at(free, s + 1) > 0.45
+				var flush := FLUSH if framed and (f == 2 or not _balcony(h, s)) else 0.0
+				if s0 > -2 and (not open or flush != out):
+					var y := FLOOR + s0 * FH
+					_wall(buf, centre + n * (half + out) - right * wide * 0.5 + Vector3.UP * (y * lift.x + lift.y), fy, wide, (s - s0) * FH * lift.x, pig, y,
+						i, bays + 8 * f + 64 * mat, (s0 & 15) + 16 * total + 256 * int(q.trim), tail)
+					s0 = -2
 				if open:
+					out = flush
+					_face = plane.translated_local(Vector3(0.0, 0.0, out))
 					if s < 0:
 						_shopfront(i, h, q, f, bays, wide, mat)
 					else:
 						_storey(i, h, q, f, s, total, bays, wide, mat)
 					if s0 < -1:
 						s0 = s
-				elif s0 > -2:
-					var y := FLOOR + s0 * FH
-					_wall(buf, centre + n * half - right * wide * 0.5 + Vector3.UP * (y * lift.x + lift.y), fy, wide, (s - s0) * FH * lift.x, pig, y,
-						i, bays + 8 * f + 64 * mat, (s0 & 15) + 16 * total + 256 * int(q.trim), tail)
-					s0 = -2
 			first += int(b[2])
 		# the shop floor's blind sides, over the plinth
 		if f > 0 and open_at(free, 0) > 0.45 and h.has("s"):
@@ -328,10 +335,21 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 				wide -= back
 				at -= fwd * back * 0.5
 			var bays := clampi(roundi(wide / 2.3), 2, 5)
-			_ground(i, h, f, bays)
+			_face = Transform3D(Basis(Vector3.UP, fy), at + n * deep)
+			_ground(i, h, q, f, bays, wide)
 			_wall(buf, at + n * deep - right * wide * 0.5 + Vector3.UP * 0.5, fy, wide, FLOOR - 0.55,
 				Color(h.s[0] * 0.001, h.s[1] * 0.001, h.s[2] * 0.001), 0.5, i, bays + 8 * f + 64 * GROUND,
 				16 * total + 256 * int(q.trim), tail)
+	# the bake's arcades are open between the capital and the beam: a stone there over every pier
+	for k in range(0, int(h.arc) + 1 if h.has("arc") else 0):
+		var x: float = lerpf(-1.0, 1.0, float(k) / h.arc) * (float(h.a[0]) * 0.5 - 0.20)
+		var pier := foot + Vector3(cos(yaw), 0, -sin(yaw)) * x + fwd * (float(h.a[1]) * 0.5 - 0.20) + Vector3.UP * 3.04
+		for f in 4:
+			if f == 1 and k < int(h.arc) or f == 3 and k > 0:
+				continue                              # the arches lean against it there
+			var fy := yaw + f * PI * 0.5
+			_wall(buf, pier + Vector3(sin(fy), 0, cos(fy)) * 0.25 - Vector3(cos(fy), 0, -sin(fy)) * 0.25, fy, 0.5, 0.82,
+				Color(h.s[0] * 0.001, h.s[1] * 0.001, h.s[2] * 0.001), 3.04, i, 1 + 64 * GROUND, 16 * total + 256 * int(q.trim), tail)
 	_gables(buf, i, h, q, foot, fwd, total, tail)
 	for b in h.get("bal", h.get("over", [])):
 		var s := roundi((b[1] - FLOOR) / FH)
@@ -370,13 +388,18 @@ func _bays(i: int, h: Dictionary, q: Dictionary, f: int, b: Array, mat: int) -> 
 	return clampi(roundi(float(h.a[0]) / pitch), 2, 6)
 
 
+## Open metres before a bay.
+func _room(h: Dictionary, f: int, s: int, bays: int, b: int) -> float:
+	return open_at(h.free[f], s + 1, clampi(roundi(((b + 0.5) / bays - 0.5) * 2.8), -1, 1))
+
+
 ## What each bay of one storey holds.
 func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, bays: int, wide: float, mat: int) -> void:
 	var r: Array = q.r
 	var front := on_show(h, f)
 	var top := s == total - 1
 	var main := s == 0
-	var win: int = r[4] if top else (r[2] if main else r[3])
+	var win: int = r[2] if main else (r[4] if top else r[3])
 	if mat == TIMBER:
 		win = LEADED
 	elif win == LEADED:
@@ -397,14 +420,19 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 	var decor := NONE
 	var at := 0
 	var wide_at := -1
+	var tower: float = parts.towers.get(str(i), INF)
 	if front and bays >= 3 and (main or mat == TIMBER) and rnd(i, 26, 0 if mat != TIMBER else s % 2, 0) < (0.75 if mat == TIMBER else 0.55):
 		wide_at = (bays - 1) / 2 if bays % 2 == 0 else int(rnd(i, 27, 0, 0) * (bays - 1))
+		for k in bays - 1:                             # both its bays in the open
+			if minf(_room(h, f, s, bays, wide_at), _room(h, f, s, bays, wide_at + 1)) > 1.2:
+				break
+			wide_at = (wide_at + 1) % (bays - 1)
 	for b in bays:
 		var x := (b + 0.5) * pitch - wide * 0.5
-		var room := open_at(h.free[f], s + 1, clampi(roundi(x / wide * 2.8), -1, 1))
+		var room := _room(h, f, s, bays, b)
 		var kind := 1
 		if front:
-			if b == blank_col and not top or rnd(i, 28, s, b + 9 * f) < (0.05 if f == 0 else 0.16) or f > 0 and room < 1.2:
+			if b == blank_col and not top or rnd(i, 28, s, b + 9 * f) < (0.05 if f == 0 else 0.16) or room < 1.2:
 				kind = 0
 			elif top and win == SMALL and bays > 3 and b % 2 == int(rnd(i, 29, 0, 0) * 1.99):
 				kind = 0
@@ -414,7 +442,7 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 			# side walls: a stair window column and a stray one; the rest is wall
 			var stair := int(rnd(i, 32, f, 0) * bays)
 			kind = 1 if room > 1.4 and (b == stair or rnd(i, 33, s * 4 + f, b) < 0.30) else 0
-		if f == 0 and kind == 1 and _taken(h, s, x, 0.40 if win != TWIN else 0.5):
+		if f == 0 and kind == 1 and _taken(h, s, x, 0.40 if win != TWIN else 0.5) or f == 2 and absf(x - tower) < 1.75:
 			kind = -1
 		if kind == 0 and decor == NONE and (front or f == 2) and room > 1.5:
 			decor = _pick(r[9], rnd(i, 34, s, b))
@@ -514,6 +542,14 @@ func _shopfront(i: int, h: Dictionary, q: Dictionary, f: int, bays: int, wide: f
 	_relief(i, q, f, f == 0, -1, bays, wide, mat, win, row, 0, 0, 0)
 
 
+## Whether one of the bake's balcony doors is in this storey.
+static func _balcony(h: Dictionary, s: int) -> bool:
+	for b in h.get("bal", []):
+		if roundi((b[1] - FLOOR) / FH) == s:
+			return true
+	return false
+
+
 ## The balcony doors, the oriel and the corner turret of the bake stand here: no window behind them.
 static func _taken(h: Dictionary, s: int, x: float, half: float) -> bool:
 	for b in h.get("bal", []):
@@ -526,25 +562,41 @@ static func _taken(h: Dictionary, s: int, x: float, half: float) -> bool:
 	return false
 
 
-func _ground(i: int, h: Dictionary, f: int, bays: int) -> void:
+func _ground(i: int, h: Dictionary, q: Dictionary, f: int, bays: int, wide: float) -> void:
 	var row := 0
+	var tower: float = parts.towers.get(str(i), INF) if f == 2 else INF
+	var pier := 1.45 if parts.piers.get(str(i), []).has(float(f)) else 0.0
+	var spare := -1
 	var decor := NONE
 	var at := 0
 	var arch := int(rnd(i, 50, f, 0) * bays * 1.6)
 	var win := BARRED
 	for b in bays:
 		var k := rnd(i, 51, f, b)
-		var room := open_at(h.free[f], 0, clampi(roundi(((b + 0.5) / bays - 0.5) * 2.8), -1, 1))
-		if room > 0.9 and k < 0.42:
+		var x := ((b + 0.5) / bays - 0.5) * wide
+		var room := _room(h, f, -1, bays, b)
+		if absf(x - tower) < 1.75 or absf(x) > wide * 0.5 - pier:
+			continue
+		if room > 0.9 and k < 0.58:
 			row |= 1 << (2 * b)
+		elif room > 2.0 and spare < 0:
+			spare = b
 		elif decor == NONE:
 			decor = WALLED if k < 0.75 else TIES
 			at = b
-	if arch < bays and open_at(h.free[f], 0, clampi(roundi(((arch + 0.5) / bays - 0.5) * 2.8), -1, 1)) > 1.4 and rnd(i, 52, f, 0) < (0.7 if on_show(h, f) else 0.4):
+	if row == 0 and spare >= 0:                         # no wall in the open stays blind
+		row = 1 << (2 * spare)
+	var mid := ((arch + 0.5) / bays - 0.5) * wide
+	if arch < bays and absf(mid - tower) > 2.2 and absf(mid) < wide * 0.5 - pier - 0.2 and _room(h, f, -1, bays, arch) > 1.4 \
+			and rnd(i, 52, f, 0) < (0.7 if on_show(h, f) else 0.4):
 		win = ARCADE
 		row = 1 << (2 * arch)
 		decor = NONE
 	_texel(i, f * 11, row & 255, (row >> 8) & 63, win, decor | at << 4)
+	if win == BARRED:
+		for b in bays:
+			if row >> (2 * b) & 1:
+				_slab(((b + 0.5) / bays - 0.5) * wide, 1.14, Vector3(1.14, 0.12, 0.13), TRIM[int(q.trim)])
 
 
 ## Murals on blank walls and ivy: one of each at most per wall, where people can see it.
