@@ -171,7 +171,9 @@ the meadow off. `pool` measures the ground in 32 directions and lays the water a
 
 Ground a quest needs free of trees and houses: the stones' way (186.5, −233) to (184, −287) with 8 m round its end, the
 six beds round (−457, 338), the pond (−450.5, 321.5) with 8 m, the fold (1257, −101), both banks of the brook at (547, 340)
-and (551, 361). `test_byways.gd` checks every place, prop and footpath in the data against trunks and walls.
+and (551, 361). `test_byways.gd` checks every place, prop and footpath in the data against trunks and walls. The planted
+woods keep 12 m from every point in `data/byways` (`tools/map/gen-woods.mjs` reads it): plant them again after a place
+has been added or moved, or a willow hangs over the choir.
 
 A prop needs a shader with the game's own light (`render/look.gdshaderinc`): a plain `StandardMaterial3D` has no
 ambient light here and turns black in the shade. `wool.gdshader` (clouds), `still.gdshader` (wet soil, water that
