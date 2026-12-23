@@ -92,8 +92,11 @@ shares.
 - The iris is painted in its own chart, as in the paintings: nearly black under the lid, deep round the pupil, clear flanks, a pool
   of light at the foot, dark sides, a soft upright pupil, two lights just under the lid. `Faces.row` works out where the lid
   crosses the iris (`lids`, less the person's lowered lid) and hands it over as the fourth number of `more`: lights and shade
-  hang from that line, so a father with half-lowered lids has his lights too. The lights surface of the model draws nothing
+  hang from that line, so a father with half-lowered lids has his lights too. The shade sinks with the lid (`face_mood`), and
+  the pool gives a little light of its own, or an eye under a hat goes dull. The lights surface of the model draws nothing
   any more, so they close with the lids.
+- Lashes, skin (`tan`) and iris colours are measured on the painted portraits (`textures/ui/ui_portrait_*.webp`), solved back through the tone
+  curve. A new person with a portrait gets the same treatment, not a guess.
 - The rim where the lids turn inward carries on the white, so an eye seen from the side has no dark wall.
 - A beaming mouth (`face_smile`): the dialogue shape parts the lips by 4 mm, as much as the teeth fill. With joy above a third the lower
   lip sinks 5 mm further, the tongue comes up behind it, and the teeth are a band under the upper lip. `smiles` holds the line
