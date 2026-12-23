@@ -651,7 +651,7 @@ const any = (S, list) => list[Math.floor(S.R() * list.length)];
 function fran() {
   const body = new Body('fran', { hat: 'fran_hat', wear: ['fran_coat', 'fran_blouse', 'fran_collar', 'fran_lining', 'fran_accent', 'fran_edge'] });
   const S = new Style(body, castWeights, 7001), cut = (p) => phOf(p) < 24;
-  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(56, 106, smooth(10, 80, a)) + 26 * smooth(110, 160, a); }, 5, { from: 22, batch: S.under });
+  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(56, 106, smooth(10, 80, a)) + 26 * smooth(110, 160, a); }, 5, { batch: S.under });
   const long = (way, ends, o) => sweep(S, way, ends, { kind: 'long', cut, step: 0.022, tile: 4, taper: [0.62, 1], cloth: 8, free: 0.5, ...o });
   // n locks of one flow
   const T = (way, ends, n, o) => S.tuft([...way.map((w) => body.over(...w)), ...ends], n, { cut, kind: 'head', gap: 4, step: 0.0125, free: 0.25, taper: [0.5, 1], ...o });
@@ -768,7 +768,7 @@ function strays(S, cut, bare = 0) {
 function bob(rig, wear, hat) {
   const body = new Body(rig, { wear, hat });
   const S = new Style(body, castWeights, hat ? 7005 : 7003), cut = hat ? (p) => phOf(p) < 24 : undefined;
-  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(56, 106, smooth(15, 90, a)) + 26 * smooth(110, 160, a); }, 5, { from: hat ? 22 : 0, batch: S.under });
+  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(56, 106, smooth(15, 90, a)) + 26 * smooth(110, 160, a); }, 5, { batch: S.under });
   const F = (way, ends, o) => sweep(S, way, ends, { cut, ...o });
   roundCut(S, cut, (th) => 1.296 + 0.012 * Math.max(0, -Math.cos(th * RAD)));   // longest beside the jaw
 
@@ -825,7 +825,7 @@ function bun(hat) {
   const body = hat ? new Body('exam_witch', { wear: ['exam_blouse', 'exam_collar', 'exam_coat', 'exam_edge'], hat: 'exam_hat' }) : new Body('innkeeper', { wear: ['innkeeper_blouse', 'innkeeper_collar'] });
   const S = new Style(body, castWeights, hat ? 7007 : 7014), cut = hat ? (p) => phOf(p) < 24 : undefined, F = (way, ends, o) => sweep(S, way, ends, { cut, ...o });
   const part = hat ? 0 : -16, top = hat ? 23 : 7, rows = hat ? 11 : 13;
-  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(46, 84, smooth(6, 70, a)) + 38 * smooth(100, 150, a); }, 5, { from: hat ? 22 : 0, batch: S.under });
+  S.cap((th) => { const a = Math.abs(((th + 180) % 360) - 180); return mix(46, 84, smooth(6, 70, a)) + 38 * smooth(100, 150, a); }, 5, { batch: S.under });
   const K = [0, 1.343, -0.110], R = 0.032, back = norm([0, -0.35, -1]), e1 = [1, 0, 0], e2 = cross(back, e1);
   for (const s of [-1, 1]) {
     for (let i = 0; i < rows; i++) {   // from the brow up to the crown
