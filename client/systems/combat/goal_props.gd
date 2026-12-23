@@ -442,13 +442,42 @@ func _hearth() -> void:
 		var d := radial(TAU * i / 9.0)
 		lathe(d * 0.46 - U * 0.03, PackedVector2Array([Vector2(0.10, 0.0), Vector2(0.125, 0.07), Vector2(0.085, 0.15), Vector2(0.002, 0.17)]), ROCK.darkened(_r(0.0, 0.2)), 7, BASE, Basis(U, i * 1.7) * Basis(R, _r(-0.2, 0.2)))
 	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.40, 0.01), Vector2(0.20, 0.045), Vector2(0.002, 0.06)]), CHAR, 12)
-	for i in 4:
-		var a := i * PI / 2.0 + 0.4
-		beam(radial(a) * 0.34 + U * 0.05, radial(a + PI) * 0.06 + U * 0.24, 0.075, TWIG[i % 4])
+	for i in 5:
+		var a := i * TAU / 5.0 + 0.4
+		var foot := radial(a) * 0.36 + U * 0.03
+		var d := radial(a + PI + 0.3) * 0.05 + U * 0.27 - foot
+		lathe(foot, PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.050, 0.004), Vector2(0.056, 0.2), Vector2(0.044, d.length()), Vector2(0.002, d.length() + 0.01)]),
+			TWIG[i % 4], 7, BASE, axis_basis(d.normalized()))
 	cord(PackedVector3Array([Vector3(-0.78, -0.05, 0), Vector3(-0.60, 0.55, 0), Vector3(-0.30, 0.95, 0), Vector3(0.02, 1.02, 0)]), 0.024, TWIG[1], BASE, 6)
 	cord(PackedVector3Array([Vector3(0.0, 1.02, 0), Vector3(0.0, 0.86, 0), Vector3(0.02, 0.72, 0)]), 0.008, IRON, BRASS, 4)
 	lathe(Vector3(0.0, 0.45, 0), PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.12, 0.01), Vector2(0.145, 0.08), Vector2(0.115, 0.17), Vector2(0.05, 0.20), Vector2(0.002, 0.205)]), Color("5c5264"), 12, BRASS)
 	hoop(Vector3(0.0, 0.64, 0), 0.09, 0.010, IRON, Basis(R, -F, U), 10)
 	cord(PackedVector3Array([Vector3(0.13, 0.52, 0), Vector3(0.20, 0.57, 0), Vector3(0.23, 0.63, 0)]), 0.017, Color("5c5264"), BRASS, 5)
+	_bench(1.02, 1.25, 0.17, TWIG[2])
+	_bench(-1.00, 0.95, 0.15, TWIG[0])
+
+
+## Half a trunk, the split side up, on two stubs: somebody used to sit here.
+func _bench(z: float, length: float, r: float, bark: Color) -> void:
+	const N := 7
+	const CUT := Color("d8ae80")
+	var mid := Vector3(0.0, 0.14 + r, z)
+	var h := R * length * 0.5
+	var rim: Array[Vector3] = []                 # from the near edge under the log to the far edge
+	for i in N + 1:
+		var a := PI * i / N
+		rim.append(Vector3(0.0, -r * 0.95 * sin(a) * (1.0 + 0.06 * sin(i * 2.6)), r * 1.08 * cos(a)))
+	for i in N:
+		face(mid + rim[i] - h, mid + rim[i + 1] - h, mid + rim[i + 1] + h, mid + rim[i] + h, bark.lightened(0.10) if i % 2 else bark.darkened(0.08))
+		for j in 3:                                # year rings at both ends
+			var o := 1.0 - j / 3.0
+			var e := o - 1.0 / 3.0
+			var tone := CUT.darkened([0.42, 0.10, 0.22][j])
+			face(mid + h + rim[i] * o, mid + h + rim[i + 1] * o, mid + h + rim[i + 1] * e, mid + h + rim[i] * e, tone)
+			face(mid - h + rim[i + 1] * o, mid - h + rim[i] * o, mid - h + rim[i] * e, mid - h + rim[i + 1] * e, tone)
+	for k in 5:                                    # the split face, along the grain
+		var a := rim[N].lerp(rim[0], k / 5.0)
+		var b := rim[N].lerp(rim[0], (k + 1) / 5.0)
+		face(mid + a - h, mid + b - h, mid + b + h, mid + a + h, CUT.darkened([0.16, 0.02, 0.09, 0.0, 0.20][k]))
 	for s in [-1.0, 1.0]:
-		beam(Vector3(-0.55, 0.13, 0.95 * s), Vector3(0.55, 0.15, 0.95 * s), 0.24, TWIG[3] if s > 0.0 else TWIG[1])
+		lathe(Vector3(length * 0.33 * s, -0.06, z), PackedVector2Array([Vector2(0.10, 0.0), Vector2(0.115, 0.12), Vector2(0.10, 0.30)]), bark.darkened(0.22), 8)

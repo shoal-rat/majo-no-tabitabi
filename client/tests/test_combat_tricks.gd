@@ -342,8 +342,12 @@ func _hook() -> void:
 	t.ok(CombatTricks.start(r, "hook"), "a raider aims his grapnel")
 	var far := CombatTypes.dist_p(r)
 	var from: Vector3 = P.pos
-	await _secs(2.2)
-	t.ok(P.hp < P.max_hp, "it hits who stands still")
+	var least: float = P.hp                 # a drop she is pulled over may heal her again
+	var until: float = C.time + 2.2
+	while C.time < until:
+		await t.physics_frame
+		least = minf(least, P.hp)
+	t.ok(least < P.max_hp, "it hits who stands still")
 	var moved := Vector2(P.pos.x - from.x, P.pos.z - from.z).length()
 	t.ok(moved > 3.5 and moved < 8.5 and (P.pos - from).dot(r.pos - from) > 0.0, "and pulls her towards him, some six metres (%.1f)" % moved)
 	await _fresh()

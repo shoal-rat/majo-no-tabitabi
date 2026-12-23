@@ -25,9 +25,9 @@
     "coast_cut": {"goal": "topple", "pay": 40, "herd": "sheep"}
   },
   "CAMPS": [
-    {"id": "west_ring", "x": -1650, "z": 30, "r": 12, "tier": 3, "kinds": [["caster", 2]], "respawn": 380},
-    {"id": "west_fold", "x": -1665, "z": 285, "r": 12, "tier": 3, "kinds": [["caster", 1], ["raider", 1]], "respawn": 380},
-    {"id": "west_nests", "x": -1880, "z": 300, "r": 11, "tier": 3, "kinds": [["paper", 3], ["wisp", 1]], "respawn": 340},
-    {"id": "coast_cut", "x": 1850, "z": -440, "r": 12, "tier": 1, "kinds": [["golem", 1]], "respawn": 400}
+    {"id": "west_ring", "x": -1692, "z": 9, "r": 12, "tier": 3, "kinds": [["caster", 2]], "respawn": 380},
+    {"id": "west_fold", "x": -1637, "z": 285, "r": 12, "tier": 3, "kinds": [["caster", 1], ["raider", 1]], "respawn": 380},
+    {"id": "west_nests", "x": -1734, "z": 128, "r": 11, "tier": 3, "kinds": [["paper", 3], ["wisp", 1]], "respawn": 340},
+    {"id": "coast_cut", "x": 1849, "z": -314, "r": 12, "tier": 1, "kinds": [["golem", 1]], "respawn": 400}
   ]
 }

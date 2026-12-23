@@ -192,6 +192,20 @@ func _burn() -> void:
 	await _secs(5.5)
 	t.ok(c.alive.is_empty() or c.alive.all(func(e): return e.dead), "burn: the pages have given up")
 	t.ok(Go.line().is_empty(), "burn: the line is gone")
+	# all of them at once: the place is not beaten before the last page has come
+	S = await _camp({"goal": "burn", "pay": 25, "hatch": "paper"}, [["paper", 2]])
+	c = S.camp
+	for e in c.alive.duplicate():
+		C.kill(e)
+	await _secs(0.8)
+	t.ok(Go.owes(c.id) and c.spawned and not Enc.state.cleared.has(c.id), "burn: both down, but a nest has one more")
+	await _secs(1.4)
+	t.ok(c.alive.size() == 1 and not Go.owes(c.id), "burn: here it is")
+	for e in c.alive.duplicate():
+		C.kill(e)
+	await _secs(0.8)
+	t.ok(not c.spawned and Enc.state.cleared.has(c.id) and not S.won, "burn: they are beaten, the nests can still be burnt")
+	Enc.state.cleared.erase(c.id)
 
 
 func _free() -> void:
@@ -302,9 +316,8 @@ func _silence() -> void:
 	await _secs(1.4)
 	t.ok(q.bell.global_position.y - C.land_at(q.hang.x, q.hang.z) < 0.6, "silence: it lies in the grass")
 	C.kill(S.camp.alive[0])
-	S.ring_t = 0.1
-	await _secs(0.5)
-	t.ok(S.camp.alive.filter(func(e): return not e.dead).size() == 2, "silence: the next bell calls another moth")
+	await _secs(1.8)
+	t.ok(S.camp.alive.filter(func(e): return not e.dead).size() == 2, "silence: the next bell calls another moth, and at once")
 	for k in [1, 2]:
 		_cast("thunder", S.props[k].hang - Vector3(0, 0.45, 0), 30.0)
 		await _ticks(2)

@@ -13,6 +13,13 @@ float line(float d, float w) {
 	return 1.0 - smoothstep(w, w + f, abs(d));
 }
 
+// Far off the land is drawn coarser than it is: the ring comes a little towards the eye along its own ray, so that it
+// stays on the grass and nothing seems to move.
+void vertex() {
+	vec3 eye = CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz - VERTEX;
+	VERTEX += normalize(eye) * clamp((length(eye) - 7.0) * 0.05, 0.0, 1.1);
+}
+
 float hash(float n) { return fract(sin(n * 91.7) * 43758.5); }
 
 void fragment() {

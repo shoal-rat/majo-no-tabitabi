@@ -437,6 +437,7 @@ static func _leaves(s: Dictionary, e: Foe) -> bool:
 		var mi := MeshInstance3D.new()
 		mi.mesh = Stock.lily(i)
 		mi.material_override = Stock.wax_mat()
+		mi.layers = 1 << 19                         # the fx layer: the pool under it does not colour it
 		C.world.add_child(mi)
 		mi.global_position = q.at + Vector3.UP * 0.10
 		mi.rotation.y = i * 2.0

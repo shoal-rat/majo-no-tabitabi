@@ -674,7 +674,7 @@ func update(dt: float) -> void:
 	for c: Dictionary in camps:
 		_prune(c)
 		var d := Vector2(pp.x - float(c.x), pp.z - float(c.z)).length()
-		if c.spawned and c.alive.is_empty():
+		if c.spawned and c.alive.is_empty() and not C.goals.owes(c.id):
 			c.spawned = false
 			state.cleared[c.id] = tnow
 			if c.engaged:

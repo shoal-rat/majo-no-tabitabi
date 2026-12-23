@@ -283,7 +283,8 @@ Twenty-one of the 27 camps have one thing to do in them besides beating whoever 
 four of the camps are new: three in the west, one above the coast). The line under the compass says it in a few words with
 pips or a thin bar; the first time a kind of goal comes up, a tip says how. Doing it ends the fight: whoever is left runs,
 the goal pays stardust once. Beating everybody still works and still pays what it always did; the goal then stays to be
-done.
+done. Camps with nests or bells begin with one foe less; the late one comes when the first has fallen, and the camp does not
+count as beaten before (`goals.owes(id)`).
 
 | goal | what stands there | how |
 |---|---|---|
@@ -300,7 +301,7 @@ Afterwards (`state.combat.goals {id: {t, n, tea}}`, absent in older saves): for 
 she did stays to be seen (ash with green in it, open cages, lit stones, a bell in the grass, the column where it fell), the
 camp's own fire burns with a kettle on it (a cup gives 35 % of health and mana, once in eight hours of the day) and animals
 graze near it. Then somebody moves in again. The same goal within a day of that pays half. Inside a camp the grass is
-trodden down. Events `camp:goal {id, goal, how, pay, x, z}`, `camp:step {id, have, need}`; `C.goals.list()` for a map.
+trodden down, and the things stand out from under the trees where there is room. Events `camp:goal {id, goal, how, pay, x, z}`, `camp:step {id, have, need}`; `C.goals.list()` for a map.
 
 Real things the props come from: the stork nests of Alsace (twigs laid round and round), wicker dovecotes (the cages), the
 picture and boundary stones of Gotland (the ring), Japanese fire-watch bells on their posts, the columns of Paestum, the

@@ -88,6 +88,22 @@ func resting(id: String) -> bool:
 	return t >= 0.0 and t < rest
 
 
+## How many come later, once one of them has fallen.
+static func _late(row: Dictionary) -> int:
+	return 1 if row.has("hatch") else int(row.get("calls", 0))
+
+
+## Somebody is still to come, a page from its nest or a moth to the bell: the camp is not beaten yet.
+func owes(id: String) -> bool:
+	var S := set_of(id)
+	if S.is_empty() or S.won:
+		return false
+	for q in S.props:
+		if not q.done and (S.calls > 0 or float(q.get("idle", 0.0)) > 0.0):
+			return true
+	return false
+
+
 ## Every goal camp for a map: [{id, x, z, goal, quiet, left}] (left: seconds of play until somebody moves in again).
 func list() -> Array:
 	var out: Array = []
@@ -140,7 +156,7 @@ func open(g: Dictionary) -> void:
 	var old := set_of(g.id)
 	if not old.is_empty():
 		if not old.won:               # she stayed around: what she has done so far still counts
-			old.calls = int(old.row.get("calls", 1))
+			old.calls = _late(old.row)
 			old.wave = 0
 			return
 		_close(old)
@@ -155,6 +171,8 @@ func _build(g: Dictionary, after: bool) -> Dictionary:
 		"hearth": {}, "keep": [], "text": G.t("combat.goal." + goal), "turn": fmod(absf(float(g.x) * 0.37 + float(g.z) * 0.71), TAU), "hint": false}
 	S.root.name = "camp_goal_" + str(g.id)
 	C.world.add_child(S.root)
+	var trees = G.sys("craft")
+	S["trees"] = trees.trees_near(_land(S.x, S.z), S.r + 5.0) if trees and trees.has_method("trees_near") else []
 	live.append(S)
 	match goal:
 		"burn": _nests(S)
@@ -256,18 +274,23 @@ func _land(x: float, z: float) -> Vector3:
 
 
 ## Open, level ground for something of radius r, about `d` m from the middle of the camp in direction `a`. The same camp
-## always gets the same places.
+## always gets the same places. Out from under the trees if there is such a place (what is tall needs more air), else
+## closer to them, else anywhere it fits.
 func _spot(S: Dictionary, a: float, d: float, r: float, tall: float) -> Vector3:
 	var W = G.sys("world")
-	for k in 21:
-		var b := a + 0.21 * ((k + 1) / 2) * (1.0 if k % 2 else -1.0)
-		var e := d * (1.0 - 0.09 * (k % 4))
+	var air := 1.6 + 0.42 * tall
+	for k in 63:
+		var n := k % 21
+		var b := a + 0.21 * ((n + 1) / 2) * (1.0 if n % 2 else -1.0)
+		var e := d * (1.0 - 0.09 * (n % 4))
 		var p := _land(S.x + sin(b) * e, S.z + cos(b) * e)
 		var ok: bool = not C.is_water(p.x, p.z)
-		for j in 4:
-			ok = ok and absf(C.land_at(p.x + [r, -r, 0.0, 0.0][j], p.z + [0.0, 0.0, r, -r][j]) - p.y) < 0.16 + 0.42 * r
+		for q in S.trees:
+			ok = ok and Vector2(q.pos.x - p.x, q.pos.z - p.z).length() > air * [1.0, 0.6, 0.0][k / 21]
 		for q in S.props:
 			ok = ok and Vector2(q.at.x - p.x, q.at.z - p.z).length() > r + q.r + 1.1
+		for j in 4:
+			ok = ok and absf(C.land_at(p.x + [r, -r, 0.0, 0.0][j], p.z + [0.0, 0.0, r, -r][j]) - p.y) < 0.16 + 0.42 * r
 		if ok and (W == null or not W.has_method("fit") or W.fit(p, r + 0.2, tall)):
 			return p
 	return _land(S.x + sin(a) * d, S.z + cos(a) * d)
@@ -580,7 +603,7 @@ func _settle(S: Dictionary) -> void:
 
 func _nests(S: Dictionary) -> void:
 	S.need = 3
-	S.calls = 1 if S.row.has("hatch") else 0
+	S.calls = _late(S.row)
 	for i in 3:
 		var at := _spot(S, S.turn + TAU * i / 3.0, S.r * 0.62, 1.0, 1.2)
 		var q := _stand(S, at, i * 2.1, 1.3)
@@ -935,7 +958,7 @@ func _release(S: Dictionary) -> void:
 
 func _posts(S: Dictionary) -> void:
 	S.need = 3
-	S.calls = int(S.row.get("calls", 1))
+	S.calls = _late(S.row)
 	for i in 3:
 		var at := _spot(S, S.turn + 0.5 + TAU * i / 3.0, S.r * 0.78, 0.7, 6.0)
 		var q := _stand(S, at, i * 2.3 + S.turn, 0.7, _cyl(0.17, 6.0), 3.0)
@@ -977,6 +1000,8 @@ func _silence_step(S: Dictionary, dt: float) -> void:
 	if C.calm or C.player.pos.distance_squared_to(_land(S.x, S.z)) > 1600.0:
 		return
 	S.ring_t -= dt
+	if S.calls > 0 and S.ring_t > 1.4 and _fallen(S):
+		S.ring_t = 1.4               # one of theirs has fallen: the next stroke comes at once
 	if S.ring_t > 0.0:
 		return
 	S.ring_t = 8.0
