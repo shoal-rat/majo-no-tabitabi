@@ -229,7 +229,7 @@ static func _coat(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 			var edge := 0 if (cloth.p[(cloth.rows - 1) * cloth.cols].x > 0.0) == (mean > 0.0) else cloth.cols - 1
 			a = Grid.surface([Grid.cord(cloth, edge, 0.0042, Vector2(0.061, ROSE)), _turned(cloth, edge)])
 		_add(out, a, src, s)
-	return Grid.few(out, [[0], [1], [2, 3, 4, 7, 8], [5], [6, 10, 12, 14], [9, 11, 13, 15]])      # the last ten are the brooch
+	return Grid.few(out, [[0, 1, 2, 3, 4, 5, 7, 8], [6, 10, 12, 14], [9, 11, 13, 15]])      # the last ten are the brooch
 
 
 ## One side of the turned collar: it lies on the coat, over the cap of the sleeve and round the front edge.

@@ -87,6 +87,8 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out.surface_set_material(s, src.surface_get_material(s))
 	if label == "traveller_satchel":
 		out = Grid.few(out, [[0, 1, 2, 3, 4, 6, 7, 8, 9, 11], [5], [10, 12, 13]])      # leather, the bag with its stitched lines, brass
+	elif label == "traveller_sleeves":
+		out = Grid.few(out, [[0, 2, 3, 4, 6, 7], [1], [5]])      # the turned-back hems keep a surface each, for the cords along them
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
 

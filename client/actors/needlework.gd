@@ -62,7 +62,7 @@ func _cut(id: String) -> ArrayMesh:
 				_inner_cuff(side)
 			_piping("traveller_satchel", 1, 0.4246, 0.0011, BRASS)
 			_piping("traveller_satchel", 1, 0.5133, 0.0009, BRASS)
-			for sleeve in [1, 5]:
+			for sleeve in [1, 2]:
 				_piping("traveller_sleeves", sleeve, 0.565, 0.0024, ROSE)
 				_piping("traveller_sleeves", sleeve, 0.865, 0.0014, ROSE)
 			_piping("elaina_overcoat", 0, 0.0, 0.0039, ROSE)
