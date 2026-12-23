@@ -18,10 +18,10 @@ uniform vec3 cloud_rim = vec3(3.2, 2.6, 1.9);        // light coming through a t
 vec3 cloud_colour(vec3 tone, vec3 dir) {
 	float sun = tone.x * 2.0;
 	vec3 c = mix(cloud_belly, cloud_sh, tone.y);
-	c = mix(c, cloud_mid, smoothstep(0.10, 0.48, sun));
-	c = mix(c, cloud_lit, smoothstep(0.46, 0.96, sun));
+	c = mix(c, cloud_mid, smoothstep(0.04, 0.56, sun));
+	c = mix(c, cloud_lit, smoothstep(0.50, 1.06, sun));
 	c = min(c + cloud_rim * (max(sun - 1.0, 0.0) * 0.6), vec3(CLOUD_WHITE));
-	return mix(c, mv_dome(dir), 1.0 - exp(-pow(cloud_metres(tone.z) / 5600.0, 1.6)));
+	return mix(c, mv_dome(dir), 1.0 - exp(-pow(cloud_metres(tone.z) / 9500.0, 1.5)));
 }
 
 // The clouds at a point of the screen: colour, cover; at = their distance (m).

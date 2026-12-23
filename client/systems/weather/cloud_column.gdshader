@@ -20,14 +20,14 @@ uniform int steps = 9;
 // of a step lies inside is read off the depth in its middle, so few steps leave neither dashes nor holes.
 float survey_column(vec2 xz) {
 	vec3 sun = mv_sun_dir.y >= 0.025 ? mv_sun_dir : mv_moon.xyz;   // by night the Moon's shadows
-	vec3 p = vec3(xz.x, mv_cloud.y, xz.y), g;
-	float way = mv_cloud_depth / max(0.055, sun.y), depth = 0.0, a = 0.0, h, q;
+	vec3 p = vec3(xz.x, mv_cloud.y, xz.y);
+	float way = mv_cloud_depth / max(0.055, sun.y), depth = 0.0, a = 0.0;
 	for (int i = 0; i < 16; i++) {
 		if (i >= steps) break;
 		float b = float(i + 1) / float(steps);
 		b *= b;
 		float go = (b - a) * way;
-		depth += go * clamp(0.5 + cloud_mass(p + sun * (0.5 * (a + b) * way), 1.0, g, h, q) / max(0.8 * go, 26.0), 0.0, 1.0);
+		depth += go * clamp(0.5 + cloud_mass(p + sun * (0.5 * (a + b) * way), 1.0) / max(0.8 * go, 26.0), 0.0, 1.0);
 		a = b;
 	}
 	return exp(-min(12.0, depth * cloud_shape.z * 0.016));

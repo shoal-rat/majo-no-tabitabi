@@ -22,7 +22,7 @@ const float CLOUD_TILE = 9000.0, PLAN_GRAD = 0.012, BILLOW_M = 860.0;
 const float CLOUD_TILE = 12000.0, PLAN_GRAD = 0.005, BILLOW_M = 740.0;   // m, 1/m, m: tools/look/gen-clouds.py
 #endif
 const float PLAN_TOP = 1.25;
-const float BILLOW_MEAN = 0.52, BILLOW_GRAD = 24.0;
+const float BILLOW_MEAN = 0.52, BILLOW_GRAD = 24.0, FINE = 0.16;
 const vec2 BILLOW_TURN = vec2(0.857, 0.515);   // cos, sin: the lobes' tile stands askew to the plan's
 
 // No thermals rise over the City of Magic's sheltered plateau, off snow or off cool water: the fair-weather clouds open
@@ -63,14 +63,16 @@ vec3 cloud_roll(vec2 xz, float lod) {
 }
 #endif
 
-// Metres from p to the surface of the smooth body (> 0 inside), g the way out of it (unit), h the height in the layer 0..1,
-// q how far the plan stands over the threshold (how thick the cloud is there).
-// The crown is a height field over the plan: a small cloud stays low, a broad one towers up, and its walls steepen toward
-// the foot. The foot is flat, its rim curving up toward the cloud's edge. The two meet in a round.
-const float CLOUD_ROUND = 46.0;   // m
+// How strongly a cloud of the clear day's size is modelled against one of a thin grey deck.
+float cloud_scale() { return clamp(CLOUD_H / 420.0, 0.25, 1.0); }
+
+// The smooth body at p. Returns the metres p lies inside the crown's side (below 0: outside), foot those it lies over the
+// flat foot; g the way out of the crown there (unit), h the height in the layer 0..1, q how far the plan stands over the
+// threshold (how thick the cloud is there). The crown is a height field over the plan: a small cloud stays low, a broad one
+// towers up, and its walls steepen toward the foot. The foot's rim curves up toward the cloud's edge.
 const float CROWN = 0.93;         // the tallest smooth crown in the layer's height; its lobes fill the rest
 float cloud_full() { return mix(0.52, 0.30, cloud_shape.y); }   // the plan's height over the threshold that fills the layer
-float cloud_mass(vec3 p, float lod, out vec3 g, out float h, out float q) {
+float cloud_crown(vec3 p, float lod, out vec3 g, out float foot, out vec2 foot_g, out float h, out float q) {
 	float y = p.y - CLOUD_Y;
 	h = y / CLOUD_H;
 	vec3 pl = cloud_plan_at(p.xz, lod);
@@ -79,45 +81,61 @@ float cloud_mass(vec3 p, float lod, out vec3 g, out float h, out float q) {
 	float rise = CLOUD_H * CROWN * 2.0 / full * clamp(left, 0.0, 1.0);        // m of crown per unit of the plan
 	float crown = CLOUD_H * CROWN * (q > 0.0 ? 1.0 - max(left, 0.0) * max(left, 0.0) : 2.0 * q / full);
 	vec3 gt = vec3(-rise * pl.y, 1.0, -rise * pl.z);
-	float slope = length(gt), top = (crown - y) / slope;
-	float rim = 26.0 * exp(-14.0 * max(q, -0.08)) * clamp(CLOUD_H / 420.0, 0.2, 1.0);
-	float foot = y - rim;
-	vec2 gf = -14.0 * rim * pl.yz;
+	float slope = length(gt), rim = 26.0 * exp(-14.0 * max(q, -0.08)) * cloud_scale();
+	g = gt / slope;
+	foot = y - rim;
+	foot_g = -14.0 * rim * pl.yz;
 #ifdef CLOUD_ROLLS
 	if (mv_sky.z > 0.01) {
 		float hang = ROLL_H * mv_sky.z;
 		vec3 roll = cloud_roll(p.xz, lod);
 		foot = (foot - hang * (1.0 - roll.x)) * 0.8;
-		gf -= hang * roll.yz;
+		foot_g -= hang * roll.yz;
 	}
 #endif
-	float k = clamp(0.5 + 0.5 * (foot - top) / CLOUD_ROUND, 0.0, 1.0);   // 1 the crown's side, 0 the foot's
-	g = normalize(mix(vec3(gf.x, -1.0, gf.y), gt / slope, k));
-	return mix(foot, top, k) - CLOUD_ROUND * k * (1.0 - k);
+	return (crown - y) / slope;
 }
 
-// how far the lobes stand out (m, from the deepest crease to the highest crest): less on the flat foot, less on a thin deck
-float cloud_ruffle(float h) {
-	return mix(24.0, 128.0, smoothstep(0.02, 0.13, h)) * clamp(CLOUD_H / 420.0, 0.25, 1.0);
+// where the crown's side and the foot meet, in a round: x the metres inside both, y 1 on the crown's side .. 0 on the foot
+const float CLOUD_ROUND = 24.0;   // m
+vec2 cloud_meet(float foot, float top) {
+	float k = clamp(0.5 + 0.5 * (foot - top) / CLOUD_ROUND, 0.0, 1.0);
+	return vec2(mix(foot, top, k) - CLOUD_ROUND * k * (1.0 - k), k);
 }
+
+// the smooth body alone: metres inside it, for what stands far off or throws a shadow
+float cloud_mass(vec3 p, float lod) {
+	vec3 g;
+	vec2 fg;
+	float foot, h, q, top = cloud_crown(p, lod, g, foot, fg, h, q);
+	return cloud_meet(foot, top).x;
+}
+
+// How far the lobes stand out (m, from the deepest crease to the highest crest): most on a tower's flank and crown, less
+// on low and small clouds, a ripple on the flat foot.
+const float LOBES = 128.0, LOBES_LOW = 64.0, RIPPLE = 22.0;
+float cloud_lobes(float q) { return mix(LOBES_LOW, LOBES, smoothstep(0.0, 0.14, q)) * cloud_scale(); }
 
 vec3 cloud_billow_uv(vec3 p) {
 	vec2 q = p.xz + CLOUD_FLOW;
 	return vec3(q.x * BILLOW_TURN.x - q.y * BILLOW_TURN.y, p.y, q.x * BILLOW_TURN.y + q.y * BILLOW_TURN.x) / BILLOW_M - vec3(0.0, cloud_shape.w, 0.0);
 }
 
-// the whole body; the lobes are read only where they can matter, and the farther out they reach the flatter they are (on a
-// steep wall, whose distance is a slim guess, very soon), so that none comes loose
-float cloud_body(vec3 p, float lod) {
+// on a steep wall the lobes are cut in rather than stand out, or their tops would come loose there
+float cloud_steep(vec3 g) { return 0.20 * (1.0 - smoothstep(0.0, 0.45, g.y)); }
+
+// The whole body: every point takes the lobe that grows on the smooth body's surface nearest to it, so lobes stand out like
+// domes and none comes loose. fine 0..1 = how much of a second, smaller growth on the lobes shows (close by).
+float cloud_body(vec3 p, float lod, float fine) {
 	vec3 g;
-	float h, q, s = cloud_mass(p, max(lod - 1.2, 0.0), g, h, q), r = cloud_ruffle(h);
-	if (s < -0.40 * r) return s;
-	if (s > 0.70 * r) return s - 0.66 * r;
-	vec3 uv = cloud_billow_uv(p);
-	float b = textureLod(cloud_billow, uv, lod).r - BILLOW_MEAN;
-#ifdef CLOUD_BANKS
-	b += 0.16 * (textureLod(cloud_billow, uv * 4.3 + 0.37, lod + 2.1).r - BILLOW_MEAN);   // a finer growth on the lobes
-#endif
-	float out_by = s < 0.0 ? s / r * clamp(0.36 / max(abs(g.y), 0.02), 1.0, 9.0) : 0.0;
-	return s + r * b * smoothstep(-0.24, -0.04, out_by);
+	vec2 fg;
+	float foot, h, q, top = cloud_crown(p, max(lod - 1.2, 0.0), g, foot, fg, h, q);
+	float r = cloud_lobes(q), rip = RIPPLE * cloud_scale();
+	float near = smoothstep(-0.80, -0.50, top / r) * smoothstep(-1.4, -0.6, foot / rip);   // no lobe reaches farther out
+	if (near <= 0.0) return cloud_meet(foot, top).x;
+	if (top > 0.75 * r && foot > rip) return cloud_meet(foot, top - 0.5 * r).x;
+	vec3 uv = cloud_billow_uv(p + g * clamp(top, -r, 0.6 * r));
+	float b = (textureLod(cloud_billow, uv, lod).r - BILLOW_MEAN - cloud_steep(g)) * near;
+	if (fine > 0.0 && abs(top + r * b) < 0.14 * r) b += FINE * fine * (textureLod(cloud_billow, uv * 4.3 + 0.37, lod + 2.1).r - BILLOW_MEAN);
+	return cloud_meet(foot + rip * b, top + r * b).x;
 }

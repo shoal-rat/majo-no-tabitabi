@@ -15,54 +15,62 @@ vec3 cloud_key() {
 	return normalize(mix(s, normalize(vec3(mv_moon.x, max(0.15, mv_moon.y), mv_moon.z)), smoothstep(0.80, 1.0, mv_moon_k())));
 }
 
+// How much of the finer growth on the lobes shows at t metres.
+float cloud_fine(float t) {
+#ifdef CLOUD_BANKS
+	return 1.0;
+#else
+	return 1.0 - smoothstep(1200.0, 3200.0, t);
+#endif
+}
+
 // How point p of the surface is lit: x the light on it 0..1, over 1 where it shines through a thin edge, y how much of the
-// sky it sees 0..1. thin 0..1 = how little cloud the ray meets there. Large shapes first, as a painter blocks them in: the
-// side of a tower that faces the light and what the next tower throws on it; the lobes only model that light, so no hollow
-// on a sunlit wall is a dark hole.
+// sky it sees 0..1. The light is what comes through the cloud between p and the sun or Moon: a few metres on a lit crown,
+// some tens where a lobe leans before another, hundreds on the far side. So towers, shoulders and lobes shade one another
+// at once, each edge as soft as the lobe that makes it.
+const float LIGHT_STEP[7] = float[](0.0, 15.0, 42.0, 92.0, 185.0, 350.0, 660.0);   // m
 vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, vec3 key, float thin) {
-	vec3 g, g2;
-	float h, q, h2, q2;
-	cloud_mass(p, max(lod - 1.2, 0.0), g, h, q);
-	vec3 uv = cloud_billow_uv(p);
-	float r = cloud_ruffle(h), s = clamp(CLOUD_H / 420.0, 0.25, 1.0), y = p.y - CLOUD_Y;
+	vec3 g;
+	vec2 fg;
+	float s = cloud_scale(), y = p.y - CLOUD_Y, foot, h, q, top = cloud_crown(p, max(lod - 1.2, 0.0), g, foot, fg, h, q);
+	float through = 0.0;
+	for (int i = 0; i < 6; i++) {
+		float go = (LIGHT_STEP[i + 1] - LIGHT_STEP[i]) * s;
+		vec3 at = p + key * (0.5 * (LIGHT_STEP[i] + LIGHT_STEP[i + 1]) * s);
+		through += go * clamp(0.5 + (i < 3 ? cloud_body(at, lod + 0.4 * float(i), 0.0) : cloud_mass(at, 1.0)) / go, 0.0, 1.0);
+	}
+	through /= s;
+	// which way the surface faces
+	float r = cloud_lobes(q), k = cloud_meet(foot, top).y;
+	vec3 uv = cloud_billow_uv(p + g * clamp(top, -r, 0.6 * r));
 	vec4 b = textureLod(cloud_billow, uv, max(lod, 1.0));
 	vec3 gb = (b.gba * 2.0 - 1.0) * (BILLOW_GRAD / BILLOW_M);
-	// a second, finer growth of lobes close by
-#ifdef CLOUD_BANKS
-	float near = 0.6;
-#else
-	float near = 1.0 - smoothstep(900.0, 2600.0, t);
-#endif
-	if (near > 0.0) gb += (textureLod(cloud_billow, uv * 4.3 + 0.37, lod + 2.1).gba * 2.0 - 1.0) * (BILLOW_GRAD / BILLOW_M * 4.3 * 0.16 * near);
+	float fine = cloud_fine(t);
+	if (fine > 0.0) gb += (textureLod(cloud_billow, uv * 4.3 + 0.37, lod + 2.1).gba * 2.0 - 1.0) * (BILLOW_GRAD / BILLOW_M * 4.3 * FINE * fine);
 	gb.xz = vec2(gb.x * BILLOW_TURN.x + gb.z * BILLOW_TURN.y, -gb.x * BILLOW_TURN.y + gb.z * BILLOW_TURN.x);
-	vec3 n = normalize(g - gb * r);
-	float d = 260.0 * s;
-	float open = 1.0 - smoothstep(-0.55, 0.35, cloud_mass(p + key * d, 1.0, g2, h2, q2) / d);        // tower by tower
-	float tower = open * smoothstep(-0.45, 0.50, dot(normalize(vec3(g.x, max(g.y, 0.05), g.z)), key));
-	d = 80.0 * s;
-	float cast = 1.0 - smoothstep(-0.55, 0.35, cloud_body(p + key * d, lod + 0.5) / d);              // lobe by lobe
-	float crease = smoothstep(0.20, 0.90, textureLod(cloud_billow, uv, max(lod, 1.4) + 0.5).r);
-	float lobe = 0.35 * cast + 0.20 + 0.20 * dot(n, key) + 0.25 * crease;
-	float up = 1.0 - smoothstep(-0.7, 0.25, cloud_mass(p + vec3(0.0, 120.0 * s, 0.0), 0.0, g2, h2, q2) / (120.0 * s));
-	float sun = tower * mix(0.34, 1.0, smoothstep(0.42, 0.98, lobe)) * mix(0.74, 1.0, up);
-	float lift = smoothstep(0.0, 130.0 * s, y);                     // the light goes out toward the foot
-	sun *= mix(0.30, 1.0, lift);
-	sun *= mix(1.0, mix(0.42, 1.0, smoothstep(0.60, 1.0, h)), 1.0 - smoothstep(0.35, 0.75, s));   // a thin deck's top: its hollows
-	float sky = (0.55 + 0.45 * n.y) * mix(0.5, 1.0, crease) * mix(0.5, 1.0, up);
-	sky = smoothstep(0.0, 0.85, sky);
-	sky = max(sky, 0.75 * exp(-max(q, 0.0) * 14.0));                // a thin edge lets the sky through
+	vec3 n = normalize(mix(normalize(vec3(fg.x, -1.0, fg.y)) - gb * RIPPLE * s, g - r * (gb - g * dot(gb, g)), k));
+	float crest = smoothstep(0.18, 0.80, b.r);                       // 0 in a crease .. 1 on a lobe's crest
+	float sun = 0.86 * exp(-through / 40.0) + 0.24 * exp(-through / 190.0);
+	sun *= mix(0.62, 1.0, smoothstep(-0.2, 0.8, dot(n, key))) * mix(0.80, 1.0, crest);
+	// the sky: from above on the crests, hardly any in the creases, less and less toward the foot
+	float up = clamp(0.5 - cloud_body(p + vec3(0.0, 60.0 * s, 0.0), lod + 1.0, 0.0) / (80.0 * s), 0.0, 1.0);
+	float sky = (0.42 + 0.58 * n.y) * mix(0.45, 1.0, crest) * mix(0.45, 1.0, up);
+	sky = clamp(sky, 0.0, 1.0) * mix(0.55, 1.0, smoothstep(0.0, 330.0 * s, y));
+	sky = max(sky, 0.80 * exp(-max(q, 0.0) * 16.0));                // a thin edge lets the sky through
 #ifdef CLOUD_ROLLS
 	if (mv_sky.z > 0.01) {
 		// a grey deck from below: slate where a roll hangs thick, pale along the seams the day comes through and on the
 		// flanks turned to the open horizon
 		float under = mv_sky.z * (1.0 - smoothstep(0.45, 0.80, h)), seam = 1.0 - cloud_roll(p.xz, lod).x;
-		float day = 0.10 + 0.50 * seam * seam + 0.42 * (1.0 + min(n.y, 0.0)) + 0.16 * dot(n.xz, key.xz) + 0.30 * exp(-max(q, 0.0) * 5.0) - 0.10 * (1.0 - crease);
+		float day = 0.10 + 0.50 * seam * seam + 0.42 * (1.0 + min(n.y, 0.0)) + 0.16 * dot(n.xz, key.xz) + 0.30 * exp(-max(q, 0.0) * 5.0) - 0.10 * (1.0 - crest);
 		sky = mix(sky, clamp(day * 1.5, 0.0, 1.0), under);
 		sun = mix(sun, 0.46 * smoothstep(0.50, 1.05, day), under);
 	}
 #endif
-	float behind = max(dot(dir, key), 0.0);                         // a silver lining on the thin edges round the sun
-	return vec2(sun + thin * open * lift * behind * behind * behind, sky);
+	// a silver lining: against the light the thin edges glow
+	float behind = max(dot(dir, key), 0.0);
+	behind *= behind;
+	return vec2(sun + exp(-through / 16.0) * behind * thin * smoothstep(0.0, 90.0 * s, y), sky);
 }
 
 // how far off it looks (m), for the haze: near the skyline the giants' feet melt into it, their crowns stand clear
@@ -85,19 +93,19 @@ float cloud_worn(float t) {
 
 // The clouds from lo to hi along the ray, premultiplied: light, sky, distance (CLOUD_CODE), cover. px = a pixel's width (rad).
 vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
-	float k = 0.24 / float(max(cloud_steps, 2)), scale = clamp(CLOUD_H / 420.0, 0.25, 1.0);
+	float k = 0.24 / float(max(cloud_steps, 2)), scale = cloud_scale();
 	vec3 key = cloud_key(), acc = vec3(0.0);
 	vec3 jump = CLOUD_JUMP / max(length(dir.xz), 0.08), drop = min(dir.y, 0.0) * jump - CLOUD_Y - 46.0 * scale;
 	float tr = 1.0;
 	float ta = lo, tb = lo, sa = -1e4, sb = -1e4, t = lo;   // the two points walked last and how deep they lay
-	if (lo <= 0.0 && cloud_body(cam, 1.0) > 0.0) {
+	if (lo <= 0.0 && cloud_body(cam, 1.0, 0.0) > 0.0) {
 		// the eye is in a cloud: a white-out near its rim; deeper in only a bright haze with wisps drifting through it, brighter
 		// toward the light, so that a rider soon sees out again
 		float go = 8.0, to = 0.5 + 0.5 * dot(dir, key), s = 1.0;
 		vec3 tone = vec3(0.0);
 		for (int j = 0; j < 8 && s > 0.0; j++) {
 			vec3 p = cam + dir * (t + 0.5 * go);
-			s = cloud_body(p, 1.0);
+			s = cloud_body(p, 1.0, 0.0);
 			if (s <= 0.0) break;
 			float thick = smoothstep(0.0, 40.0, s) * mix(1.0, 0.07, smoothstep(45.0, 125.0, s));
 			float wisp = textureLod(cloud_billow, cloud_billow_uv(p) * 4.0, 1.0 + 0.6 * float(j)).r;
@@ -126,26 +134,26 @@ vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 			}
 		}
 #endif
-		float lod = max(log2(t * px * 96.0 / BILLOW_M), 0.0), s = cloud_body(p, lod) - cloud_worn(t);
+		float lod = max(log2(t * px * 96.0 / BILLOW_M), 0.0), fine = cloud_fine(t), s = cloud_body(p, lod, fine) - cloud_worn(t);
 		// crowns stand crisp, the foot frays, a grey deck frays most of all
-		float edge = px * t * 1.9 + 0.01 + (16.0 + 12.0 * mv_sky.z) * exp(-max(p.y - CLOUD_Y, 0.0) / ((0.10 + 0.25 * mv_sky.z) * CLOUD_H));
+		float edge = px * t * 1.1 + 0.01 + (4.0 + 18.0 * mv_sky.z) * exp(-max(p.y - CLOUD_Y, 0.0) / ((0.06 + 0.29 * mv_sky.z) * CLOUD_H));
 		float at = -1.0, deep = s;
 		if (s > 0.0) {                                       // in: the crossing between tb and here
 			float a = tb, fa = min(sb, -0.01), c = t, fc = s;
 			if (sb < -9e3) a = c;                            // (it began inside)
-			for (int j = 0; j < 3 && c > a; j++) {
-				float m = mix(a, c, clamp(-fa / (fc - fa), 0.12, 0.88));
-				float fm = cloud_body(cam + dir * m, lod) - cloud_worn(m);
-				if (fm > 0.0) { c = m; fc = fm; } else { a = m; fa = fm; }
+			for (int j = 0; j < 4 && c > a; j++) {
+				float m = mix(a, c, clamp(-fa / (fc - fa), 0.08, 0.92));
+				float fm = cloud_body(cam + dir * m, lod, fine) - cloud_worn(m);
+				if (fm > 0.0) { c = m; fc = fm; fa *= 0.6; } else { a = m; fa = fm; fc *= 0.6; }
 			}
-			at = c;
+			at = mix(a, c, clamp(-fa / (fc - fa), 0.0, 1.0));
 			float on = at + clamp(at * 0.02, 12.0, 60.0);
-			deep = max(max(s, cloud_body(cam + dir * on, lod) - cloud_worn(on)), 0.0);
+			deep = max(max(s, cloud_body(cam + dir * on, lod, fine) - cloud_worn(on)), 0.0);
 			t = max(t, on);
 		} else if (sb > sa && sb >= s && sb <= 0.0 && sb > -4.0 * edge) {   // past the nearest it came to a crown it misses
 			float d1 = tb - ta, d2 = t - tb, k1 = (sb - sa) / d1, k2 = (s - sb) / d2;
 			float near = tb + clamp(-0.5 * (k1 * d2 + k2 * d1) / min(k2 - k1, -1e-6), -0.7 * d1, 0.7 * d2);
-			deep = max(sb, cloud_body(cam + dir * near, lod) - cloud_worn(near));
+			deep = max(sb, cloud_body(cam + dir * near, lod, fine) - cloud_worn(near));
 			if (deep > -edge) at = deep > sb ? near : tb;
 		}
 		if (at >= 0.0) {
