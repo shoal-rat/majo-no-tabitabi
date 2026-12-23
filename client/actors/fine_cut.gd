@@ -98,7 +98,7 @@ static func _collar(a: Array, rows: Array, bind: int, side: float) -> Grid.Sheet
 			var under := r == FALL.size()
 			var t: float = 1.0 if under else FALL[r][0]
 			var angle := lerpf(top, end, t)
-			var y := 1.3045 + (LEAF[j][2] - 1.3045) * pow(t, 1.1)
+			var y: float = 1.3045 + (LEAF[j][2] - 1.3045) * pow(t, 1.1)
 			var reach := _reach(p, rows, angle, y)
 			reach += 0.0014 if under else 0.0040 + 0.0050 * sin(PI * pow(minf(t, 0.97), 0.8)) - 0.0012 * t
 			var at := (stand.size() + r) * s.cols + j

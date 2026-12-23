@@ -110,7 +110,7 @@ func _brim(g: Array, under: bool) -> void:
 		var t := float(r) / (g.size() - 1)
 		for j in g[r].size():
 			var i: int = g[r][j]
-			var th := TAU * j / (g[r].size() - 1)
+			var th: float = TAU * j / (g[r].size() - 1)
 			var up := _up(th, maxf(t, 0.02))
 			_p[i] = brim(th, t) - up * ((0.0034 - 0.0018 * t) if under else 0.0)
 			if under and r == 0:      # the lining runs on under her hair: no gap to look up into
@@ -121,7 +121,7 @@ func _brim(g: Array, under: bool) -> void:
 ## The rim, 1.6 mm thick and round.
 func _roll(g: Array) -> void:
 	for j in g[0].size():
-		var th := TAU * j / (g[0].size() - 1)
+		var th: float = TAU * j / (g[0].size() - 1)
 		var up := _up(th, 1.0)
 		var out := (brim(th, 1.0) - brim(th, 0.99)).normalized()
 		for r in g.size():
@@ -193,7 +193,7 @@ func _band(g: Array, crown: Array) -> void:
 	for r in g.size():
 		var t := float(r) / (g.size() - 1)
 		for j in g[r].size():
-			var u := float(j) / (g[r].size() - 1)
+			var u: float = float(j) / (g[r].size() - 1)
 			var wave := sin(TAU * u + 0.5)
 			var row := 4.95 + 2.95 * t + 0.25 * wave
 			var off := 0.0022 + 0.0016 * sin(PI * t)

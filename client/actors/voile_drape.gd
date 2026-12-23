@@ -36,6 +36,7 @@ var _cut: Array = []
 var _actor: Actor
 var _wind := Vector3.ZERO
 var _clock := 0.0
+var _wall := 0.0       # 1 while she hangs on a wall
 
 
 func bind(a: Actor, seat: SeatLift) -> bool:
@@ -93,6 +94,9 @@ func _process_modification_with_delta(dt: float) -> void:
 	var stride := 0.0
 	if _actor.pose and _actor.pose.motion:
 		stride = smoothstep(0.65, 3.9, _actor.pose.motion.speed)
+		# On a wall she makes no way, but one knee is up at her belt: the cloth needs the same support as in a run.
+		_wall = move_toward(_wall, 1.0 if _actor.pose.climbing else 0.0, 5.0 * dt)
+		stride = maxf(stride, smoothstep(0.0, 1.0, _wall))
 	var top_l := hips.basis * u
 	var top_r := hips.basis * v
 	var knee_l := hips.basis * k
@@ -136,6 +140,8 @@ func _process_modification_with_delta(dt: float) -> void:
 			var near_z: float = -row.rz
 			var far_z: float = row.rz
 			var extra := 0.103 + 0.014 * h
+			var middle := (top_l.x + top_r.x) * 0.5
+			var wide_run := 0.0
 			for side in 2:
 				var top := top_l if side == 0 else top_r
 				var knee := knee_l if side == 0 else knee_r
@@ -150,14 +156,15 @@ func _process_modification_with_delta(dt: float) -> void:
 				var low := lerpf(high, foot.z, take)
 				near_z = minf(near_z, minf(high, low) - extra)
 				far_z = maxf(far_z, maxf(high, low) + extra)
+				wide_run = maxf(wide_run, absf(lerpf(lerpf(top.x, knee.x, f), foot.x, take) - middle))
 			near_z -= 0.033 * h
 			var mid := 0.5 * (far_z + near_z)
 			var depth_run: float = (far_z - near_z) * 0.5 * (1.0 + 0.22 * reach)
-			var run := Vector3((top_l.x + top_r.x) * 0.5, level, mid * reach)
+			var run := Vector3(middle, level, mid * reach)
 			run += sway * (0.25 * h)
 			centre = centre.lerp(inv.basis * run, stride)
 			q = q.slerp(inv.basis.orthonormalized().get_rotation_quaternion(), stride)
-			sx = lerpf(sx, 1.0 + 0.205 * reach, stride)
+			sx = lerpf(sx, maxf(1.0 + 0.205 * reach, (wide_run + 0.060) * reach / row.rx), stride)
 			sz = lerpf(sz, lerpf(1.0, depth_run / row.rz, reach), stride)
 		if _seat != null and _seat.w > 0.001:
 			var weight := smoothstep(0.06, 0.92, _seat.w)

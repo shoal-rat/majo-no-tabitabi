@@ -122,15 +122,19 @@ static func _swing(a: Array, rows: int, morphs: Array[Array] = []) -> void:
 		var out := pow(0.5 + 0.5 * cos(13.0 * turn + 0.8), 1.25) - 0.18
 		step[i] = Vector3(sin(th), 0.0, cos(th)) * (amp * out * smoothstep(0.49, 0.91, absf(th)))
 		v[i] = p + step[i]
+	var was: PackedVector3Array = a[Mesh.ARRAY_NORMAL].duplicate()
+	var chart := _chart(a, rows) if rows else []
+	if not chart.is_empty():
+		_refresh_frame(a, chart)
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	for m in morphs:
 		var u: PackedVector3Array = m[Mesh.ARRAY_VERTEX]
+		var bent: PackedVector3Array = m[Mesh.ARRAY_NORMAL]
 		for i in u.size():
 			u[i] += step[i]
+			bent[i] = Quaternion(was[i].normalized(), n[i].normalized()) * bent[i]
 		m[Mesh.ARRAY_VERTEX] = u
-	if rows:
-		var chart := _chart(a, rows)
-		if not chart.is_empty():
-			_refresh_frame(a, chart)
+		m[Mesh.ARRAY_NORMAL] = bent
 
 
 ## Her travelling sleeve along the arm (m from the middle): half height, half depth, centre height, centre depth. Slim to the elbow,
@@ -190,6 +194,8 @@ static func _sleeve(a: Array, piece: int, old: Array, chain: int) -> void:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
 	var side := signf(v[0].x)
 	var mirror := Vector3(side, 1, 1)
 	var at := PackedVector3Array()       # angle, distance along the arm, offset
@@ -220,13 +226,21 @@ static func _sleeve(a: Array, piece: int, old: Array, chain: int) -> void:
 		if chain >= 0:
 			var hang := 0.40 * smoothstep(0.37, 0.507, q.y) * (0.12 + 0.88 * smoothstep(0.7, -0.8, sin(q.x)))
 			if hang > 0.004:
-				a[Mesh.ARRAY_BONES][4 * i + 3] = chain
+				# the lightest of the four bones makes room for the chain
+				var least := 3
 				for k in 3:
-					a[Mesh.ARRAY_WEIGHTS][4 * i + k] *= 1.0 - hang
-				a[Mesh.ARRAY_WEIGHTS][4 * i + 3] = hang
+					if w[4 * i + k] < w[4 * i + least]:
+						least = k
+				var keep := (1.0 - hang) / maxf(1.0 - w[4 * i + least], 0.001)
+				for k in 4:
+					w[4 * i + k] *= keep
+				b[4 * i + least] = chain
+				w[4 * i + least] = hang
 	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_NORMAL] = n
 	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_BONES] = b
+	a[Mesh.ARRAY_WEIGHTS] = w
 	if piece == 0 and not chart.is_empty():
 		# the threads run on round the hem, so the lining's rows come to face the arm by themselves
 		_refresh_frame(a, chart, true)
