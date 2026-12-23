@@ -239,13 +239,29 @@ static func field_oven() -> Node3D:
 		for i in 7:
 			var a := PI * i / 6.0
 			k.block(Vector3(cos(a) * 0.235, 0.27 + sin(a) * 0.235, 0.585 - 0.07 * sin(a)), Vector3(0.13, 0.10, 0.12), Color("9b5b44"), Basis(F, a + PI * 0.5))
-		k.lathe(Vector3(0, 0.27, 0.535), PackedVector2Array([Vector2(0.002, 0), Vector2(0.19, 0.0)]), Color("2c1c22"), 12, k.BASE, Basis(R, PI * 0.5 - 0.12))
-		# the soot of a good many mornings over the mouth, and wood for the next one
-		var sooty := [[0.545, 0.575, 0.17], [0.66, 0.505, 0.13], [0.76, 0.375, 0.09], [0.83, 0.235, 0.035]]
-		for i in 3:
-			var a: Array = sooty[i]
-			var b: Array = sooty[i + 1]
-			k.face(Vector3(-a[2], a[0], a[1]), Vector3(a[2], a[0], a[1]), Vector3(b[2], b[0], b[1]), Vector3(-b[2], b[0], b[1]), Color("6d4236").lightened(0.05 * i))
+		# the dark of the mouth lies on the clay, inside the arch
+		var mouth := [0.205, 0.27, 0.34, 0.41, 0.456].map(func(y): return [-1.0, 0.0, 1.0].map(func(s):
+			var x: float = s * sqrt(0.036 - pow(maxf(0.0, y - 0.27), 2.0))
+			return Vector3(x, y, sqrt(pow(remap(minf(y, 0.34), 0.20, 0.34, 0.60, 0.62) - maxf(0.0, y - 0.34) * 0.357 + 0.012, 2.0) - x * x))))
+		for h in 4:
+			for s in 2:
+				k.face(mouth[h][s], mouth[h][s + 1], mouth[h + 1][s + 1], mouth[h + 1][s], Color("2c1c22"))
+		# the soot of a good many mornings licks up from the mouth in three washes, each narrower and darker
+		var dome := PackedVector2Array([Vector2(0.52, 0.556), Vector2(0.60, 0.527), Vector2(0.68, 0.450), Vector2(0.75, 0.368),
+			Vector2(0.81, 0.275), Vector2(0.845, 0.155)])   # height, radius
+		for j in 3:
+			var top := 5 - j
+			var rows := []
+			for h in top + 1:
+				var f := float(h) / top
+				var w: float = [0.200, 0.145, 0.085][j] * (1.0 - pow(f, 1.7)) * (1.0 + 0.10 * sin(h * 2.4 + j)) + 0.004
+				var r := dome[h].y + 0.016 + 0.004 * j
+				rows.append([-1.0, 0.0, 1.0].map(func(s):
+					var x: float = 0.035 * f * sin(1.3 + j * 0.8) + w * s
+					return Vector3(x, dome[h].x, sqrt(r * r - x * x))))
+			for h in top:
+				for s in 2:
+					k.face(rows[h][s], rows[h][s + 1], rows[h + 1][s + 1], rows[h + 1][s], Color("cf8a62").lerp(Color("5d382f"), [0.28, 0.55, 0.85][j]))
 		for i in 6:
 			var row := 0 if i < 3 else 1 if i < 5 else 2
 			var at := Vector3(-0.98 + 0.125 * (i - [0, 3, 5][row]) + 0.062 * row, 0.055 + 0.108 * row, 0.02 * sin(i * 3.0))
