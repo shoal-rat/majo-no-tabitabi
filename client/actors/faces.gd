@@ -7,7 +7,7 @@ const TABLE := "res://data/faces.json"
 const LINES := "res://render/tex/face_lines.png"
 ## the surfaces of the head by their material (render/cel.gdshader face_part)
 const PARTS := {"Face": 1, "EyeWhite": 2, "EyeIris": 3, "EyeHighlight": 4, "FaceEyelash": 5, "FaceMouth": 6}
-const SHAPE := {"eye": "shape_eye", "lid": "shape_lid", "mid": "shape_mid", "jaw": "shape_jaw", "lip": "shape_lip"}
+const SHAPE := {"eye": "shape_eye", "lid": "shape_lid", "mid": "shape_mid", "jaw": "shape_jaw", "lip": "shape_lip", "grow": "shape_grow"}
 const DRAW := {"lash": "lash_k", "brow": "brow_k", "more": "face_more", "skin": "face_k"}
 const TINT := {"deep": "iris_deep", "clear": "iris_clear", "pool": "iris_pool", "lash_col": "lash_col", "brow_col": "brow_col", "tone": "skin_col"}
 
@@ -65,6 +65,12 @@ static func wear(root: Node, who: String) -> void:
 		var m := mi.get_surface_override_material(i) as ShaderMaterial
 		if m:
 			mi.set_surface_override_material(i, _dress(m, who, r))
+	# a grown man's head is smaller for his body: hair, hat and the skin of the neck follow the bone, clips never scale it
+	var sk := root.find_child("Skeleton3D", true, false) as Skeleton3D
+	var head := sk.find_bone("J_Bip_C_Head") if sk else -1
+	if head >= 0:
+		sk.set_bone_pose_scale(head, Vector3.ONE * float(r.head[0]))
+		sk.set_bone_pose_position(head, sk.get_bone_rest(head).origin + Vector3(0.0, r.head[1], 0.0))
 
 
 static func _dress(m: ShaderMaterial, who: String, r: Dictionary) -> ShaderMaterial:

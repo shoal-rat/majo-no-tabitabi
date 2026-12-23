@@ -35,7 +35,7 @@ func run(t) -> void:
 
 	# the shape fades out before the open edge of the head (render/face_shape.gdshaderinc)
 	var code := FileAccess.get_file_as_string("res://render/face_shape.gdshaderinc")
-	t.ok(code.contains("front = smoothstep(0.024, 0.056, p.z)") and code.contains("return p + front * vec3("), "the shape is nothing at z 24 mm and behind")
+	t.ok(code.contains("front = smoothstep(0.024, 0.056, p.z)") and code.contains("return p + front * vec3(") and code.contains("p.z - mix(0.024, -0.020, smoothstep(0.034, 0.055, x))"), "the shape is nothing at z 24 mm and behind")
 	for rig in ["elaina", "fran", "saya", "elaina_mother", "elaina_father", "innkeeper", "exam_witch"]:
 		var root := (load(DIR + rig + ".glb") as PackedScene).instantiate()
 		Rest.apply(root, "char_" + rig)
