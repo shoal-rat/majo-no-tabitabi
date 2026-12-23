@@ -125,7 +125,7 @@ func _push() -> void:
 	if st == null or _busy:
 		return
 	_busy = true
-	S.sfx("land_hard", seat(), 0.35)
+	S.sfx("hit_stone", seat(), 0.35)
 	await st.dialogue.play([{"who": "elaina", "text": G.t("client.arts.moon.lidStuck")}], {"id": "art_lid"})
 	_busy = false
 

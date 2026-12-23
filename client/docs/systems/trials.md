@@ -52,12 +52,14 @@ One site per discovery region, east → west: `pg_wind` (harp), `pg_thunder` (ro
 Events: `wilds:seal {id}`, `wilds:pageWon {id, el}`, `wilds:page {id, el, knew}`. State `state.wilds.pages[id]` =
 seen | open | won | read; wake / fight / half-lit candles are not saved (a reload recedes a live guardian quietly).
 
+The third page won or read teaches the gathered light, whichever page it is (`docs/systems/arts.md`).
+
 ## Tier-2 lessons (残页之课)
 
 At the guardian: **clash** (beam struggle won, 35 s), **parry** (a reflected volley, 30 s). After the page: **charge**
 (a charged cast of that element, 45 s), **fusion** (`element:combo` fusion, 60 s; a thunder page: a 10 s pointer).
 Coach card per beat, {interact} skips all; done or skipped → `flags.tier2_lessons`; `page:lesson {all, how}`.
-`-- --lessons=0` turns them off.
+`-- --lessons=0` turns them off. The onboarding's tips wait while a beat is up: both use the same card.
 
 ## API
 

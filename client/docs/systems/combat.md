@@ -208,7 +208,8 @@ Only groups tagged `roadside` use the extra senses. Persistent, named, elite, bo
 anchored foes keep their encounter rules. Ordinary patrols pause and turn on a glimpse, using facing, height,
 staggered obstruction checks and noise. A clear view takes 1.25 s to confirm, a boost 0.5 s. Close contact and
 taking damage still draw immediate attention. Breaking contact for 1.65 s after the recent-hit window lets
-the group return home without a kill, clear or loot.
+the group return home without a kill, clear or loot. Wings of light make no sound: a gliding witch is heard at 0.45 of
+the distance, and seen as ever.
 
 Cruising up to 2.45 m above open water cuts the effective sight range to 31% and blocks random air spawns.
 Boosting breaks concealment. Eligible air rolls now have a 9% chance. A patrol ahead only signals an ambush

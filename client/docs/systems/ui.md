@@ -339,15 +339,19 @@ up (`stage.ban_t >= 0`, web --mv-yield). Idle timers:
 **Spell dial (`dial.gd`).** Anchored by its bottom-right corner at (right 30u, bottom 24u).
 - Medallion: 84u, the selected element's icon 40u with the web's double glow (.4 when out of mana).
 - Cooldown: a dark pie, rgba(6,8,18,.72).
-- 契 gauge ring: r 47, 3.2u brass. When the gauge is full and kinkan is known it pulses (1.1 s), the 蓄能 badge turns
-  gold, and 「G 金环已满」 bobs above it.
+- Gauge ring: r 47, 3.2u brass. When the gauge is full and kinkan is known it pulses (1.1 s), the badge turns gold, and
+  「按住 G 聚光」 bobs above the pips.
 - Pips: eight on an arc from 162° over 124°, r 66, 22u coins.
   - unknown: a faint brass dot ×.36
   - known: 1
   - selected: 1.2 with a ring and glow in its colour (.25 s)
 - Swap: from scale .75, rotation −25° over .3 s.
 - Caption: display 700 14u .1em with the mana cost (spirit icon #a9cfff), or ui.hud.locked / ui.hud.noSpell dimmed.
-- Bread chip: glass chip with the dango icon, the count and the heal keycap, left of the dial.
+- Food chip: glass chip left of the dial with the food the eat key would take now, its number and the key. Another food
+  hops in.
+- Bird chip: above it once she has the paper birds. A gold ring runs down while they are out, then a thin one while they
+  rest.
+- A shared key held down fills the ring at the reticle in the colour of its second art.
 - Slot data: `spell_slots()` is re-read every 12 frames, `vitals()` every frame.
 
 **Prompt, tracker, purse, hints (hud.gd).**
@@ -499,17 +503,20 @@ has no asset manifest yet), 笔墨 (`client.credits.toolsLines` when present, el
 Sections are 640u with 70u between them, 22u under each header; flex-column margins as the web.
 `roll_credits({at, hold, stats, title})` opens the roll alone (menu mode unless the ending is on), at = 0..1 of it.
 
-**Shop (`shop.open_shop(o)`, host layer, awaitable).** {title, items: [{id, name, desc, price, icon, owned, max}],
-currency: Callable, on_buy: Callable(id) -> bool, currency_icon}. A 940 × 570u parchment sheet (rises 8u, .985 → 1
-over .3 s; backdrop .24 s) under a night plaque (56u, ≥ 340u, brass frame rings, stars, two 18u chains) with the title
-between two stars (24u, .3em). List 430u: rows (icon 24u, name 15.5u, 「已有 n / max」 12u, price 15u with the currency
-icon 14u; poor → wine price, sold out → .45 and struck); the selected row has a brass wash, a hairline ring and a star.
-Detail: the ivory disc (92u, 52u icon, brass and cream rings), name 25u, owned line, description 15.5u/1.9, price 20u +
-the red 买下 (售罄 off), the message line. Foot: 「手头的旅费」 + purse 20u, the key hint with paper key caps, 告辞.
-↑ ↓ choose, Enter / Space / E buy, Esc leaves; hover selects, a click selects (buying by mouse = the button). A buy
-checks sold out / purse, calls on_buy; true → counts owned up if the caller did not, sfx buy + ui_select, toast
-「买下了 X。」, the 购 seal pressed (2.2× at −14° → 1× at −8° by 30 %, gone at .9 s). Too poor / refused → 「旅费不够。」
-and the purse shakes (.4 s). A second open_shop closes the first.
+**Shop (`shop.open_shop(o)`, host layer, awaitable).** {title, items: [row], currency: Callable, on_buy: Callable(id)
+-> bool, refresh: Callable -> [row], remark, news: Callable, currency_icon}. A row: {id, name, desc, price, icon,
+owned, max, level, next, gives, left, out, out_text}. What is sold and for how much is [the shops'](wilds.md#shops)
+business. A 940 × 570u parchment sheet (rises 8u, .985 → 1 over .3 s; backdrop .24 s) under a night plaque (56u, ≥
+340u, brass frame rings, stars, two 18u chains) with the title between two stars (24u, .3em). List 430u, seven rows
+without a scroll: the ware's own picture, its name, how many she has or a row of level pips, what is left of today's
+portions, the price now (too dear → wine red, sold out → .45 and struck); the selected row has a brass wash, a
+hairline ring and a star. The keeper's word stands under the list. Detail: the ivory disc (92u, 52u icon, brass and
+cream rings), name 25u, the same count or pips, what a bite of it gives, the description, what the next level gives in
+numbers, price 20u + the red 买下 (售罄 off), the message line. Foot: 「手头的旅费」 + purse 20u, the key hint with paper key
+caps, 告辞. ↑ ↓ choose, Enter / Space / E buy, Esc leaves; hover selects, a click selects (buying by mouse = the
+button). A buy checks sold out / purse, calls on_buy; true → reads the rows again (prices, levels, portions), sfx buy
++ ui_select, toast 「买下了 X。」, the next pip lights, the 购 seal pressed (2.2× at −14° → 1× at −8° by 30 %, gone at .9 s).
+Too poor → the line says how much is missing and the purse shakes (.4 s). A second open_shop closes the first.
 
 **Gallery scenes.** foes (three plates: a ward, a named elite with affixes and 破绽, a mage; combo 14 · 华丽), reactions
 (two plates, their marks, a reaction and a fusion callout held at 30 % of the pop, the discovery toasts), learn (fire,
@@ -614,11 +621,13 @@ print; one she lacks is a dashed outline with the name in ink3. Names are balanc
 
 **Spells.** A 440u split. A four-column grid of the 8 element orbs plus a seven-column arts row. Levels show as
 pips with the held seal (20u). Opening the page focuses the equipped element. A button or confirm equips
-another learned element through `spells.select`. Locked elements and arts are for inspection only.
+another learned element through `spells.select`. Locked elements and arts are for inspection only. The nine arts have
+their names under the icon; one she does not have says where to look and how far she is, one she has shows its keys and,
+until she has tried it, where it is wanted ([arts](arts.md)).
 
-**Items.** A 400u split with four columns of square tiles (radial ivory, 36u icons). The detail has a 96u coin.
-Eat / use calls `gameplay.use_item` when it exists. In both grids the selection stays put when the pointer
-crosses other tiles on its way to a detail action.
+**Items.** A 400u split with four columns of square tiles (radial ivory, 36u icons). The detail has a 96u coin, what a
+bite gives, and a mark on the food the eat key would take next. Eat calls `collect.use_item`. In both grids the
+selection stays put when the pointer crosses other tiles on its way to a detail action.
 
 **Wardrobe.** Four arched cards, (W − 20 − 54) / 4 wide, or / 4.35 when there are more than four. Each has its
 painted `ui_outfit_<id>.webp` and a 21u name (.16em). The worn one gets a badge; the selected one lifts 3u; a

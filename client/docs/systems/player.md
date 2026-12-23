@@ -116,7 +116,8 @@ Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed
 `player:dodge {dir, air}`, `player:glide {on}`, `player:climb {on, kind?, how?, why?}`, `player:mantle {from, rise}`,
 `player:eave {col}`, `player:slide {on}`, `player:dive {speed, from}`, `player:stroke`, `player:swim_wake {pos, …}`,
 `player:splash {pos, power}`, `player:drowned`, `player:stamina {winded}`, `player:damaged {amount, element, …}`,
-`player:healed {amount}`, `player:died {element, …}`, `player:respawn`, `player:outfit {id, quiet}`,
+`player:healed {amount}`, `player:died {element, …}`, `player:respawn` (she falls and gets up: `state.stats.deaths`; the metres
+she travels herself add up in `state.stats.distance`), `player:outfit {id, quiet}`,
 `player:mount`, `player:dismount {reason}`, `player:boost {on}`,
 `broom:wake {pos, speed, height, surface, skim, drive, boosting}` (one reused dictionary: read it, don't keep it),
 `input:rebound`.
@@ -124,6 +125,19 @@ Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed
 Optional hooks the player calls when the systems exist: `fx.burst(kind, at, opts)`, `audio.sfx(name, opts)`,
 `ui.toast(key)`, `save.flags() / get_value / set_value / setting / upgrade / ability`,
 `combat.lock_target {pos, height, dead}`, `G.sys("sky")` (else the arena adds plain lighting).
+
+### Wings of light
+
+Where the [wings](arts.md) are hers, {jump} pressed again in the air opens them once the air jump is spent, and holding it
+does so as she falls. 9.5 m/s forward and 2.3 m/s down, stamina while they carry her; {sprint} and {descend} sink
+faster; letting go folds them. They are slower than the broom, so no trip gets shorter. The breeze moves her a little:
+`wings_tail` (−1 the wind in her face … 1 a gust at her back) and `wings_lift` say what she feels.
+
+`systems/player/light_wings.gd` draws them: 43 feathers a side in three rows, one mesh, folded and beaten by its shader.
+They open with one deep beat (0.42 s), ride still, breathe in a lift, spread and beat once into a gust, lie back in a head
+wind, bank with her, cup the air on the last 2.6 m and go out in flakes. She lands on a soft knee with a ring of dust and
+takes no fall damage. The [patrols](combat.md#passing-a-patrol) hear a gliding witch at 0.45 of the distance. Where a
+[return bell](windbells.md) still sleeps the wind lends her nothing, and a flight that drifts in is set down.
 
 ### Low passes and overhangs
 

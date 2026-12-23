@@ -18,7 +18,9 @@ the spell side of `src/world/destruction*.js` / `ground.js deform`. Numbers and 
 | `systems/spells/forms.gd` | small and big form of each element (`forms.js`) |
 | `systems/spells/entities.gd` | strike, pillar, dais, tornado, meteor, light orb, moon bubble (`entities.js`) |
 | `systems/spells/fusions.gd` | 合咏: whirls, rain fusions, lightning rod, steam blast, tidal, fan (`fusions.js`) |
-| `systems/spells/arts.gd` | grab and hurl, shikigami cranes, 金环 kinkan (`arts.js`) |
+| `systems/spells/arts.gd` | guard, moon magic (lift, carry, throw), the pillar of the gathered light 聚光 (`arts.js`) |
+| `systems/spells/paper_birds.gd` | 纸鸟 (shikigami): two birds that fight, fetch and rest |
+| `systems/spells/sources.gd`, `moments.gd`, `tryouts/` | where the five extra arts come from and what asks for them: [arts](arts.md) |
 | `systems/magic/magic.gd` | `G.sys("magic")`: the one name combat and craft call (forwards to the two above) |
 | `systems/fx/fx.gd` | `G.sys("fx")`: bursts, emitters, rings, sigils, bolts, flashes, marks (see `docs/systems/fx.md`) |
 
@@ -142,7 +144,9 @@ Events (web names):
 
 Input (her, while `G.mode == "play"`, control on, not dead or climbing): `attack` charm stream (every .33 s while held),
 `cast` tap = small, hold .9 s = big (charge ring, bell at full; the 天照 beam runs while held), `el1`..`el8` select,
-mouse wheel cycles known elements, `guard` hold, `summon` cranes, `ultimate` kinkan (gauge ≥ 1).
+mouse wheel cycles known elements, `guard` hold, `summon` paper birds, `ultimate` kinkan (gauge ≥ 1). The last two share their
+keys with the craft arts: [shared keys](craft.md#shared-keys). With the moon holding something, `cast` throws it and `attack`
+sets it down.
 
 Aim: `spells.aim = {point: Vector3, dir: Vector3, target, body}` every frame from the camera centre ray (terrain march
 when the ray misses; target = combat lock target, else the foe under the crosshair, else the best foe in a cone,

@@ -298,7 +298,8 @@ func _update_hold(dt: float) -> void:
 		return
 	hold.t += dt
 	var P = _P()
-	var gone: bool = (hold.body != null and not is_instance_valid(hold.body)) or (hold.foe != null and (not is_instance_valid(hold.foe) or hold.foe.get("dead") == true))
+	var held = hold.foe if hold.foe != null else hold.body          # a thing that was freed compares equal to null
+	var gone: bool = not is_instance_valid(held) or held.get("dead") == true
 	var cr = G.sys("craft")
 	if gone or P == null or P.dead or (cr and cr.busy):      # the thread needs the same hand
 		drop()
