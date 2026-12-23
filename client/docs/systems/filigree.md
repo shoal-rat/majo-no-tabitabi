@@ -113,8 +113,8 @@ body proportions and face meshes are unchanged in this pass.
 
 | Existing outfit | Raised bands | Added triangles | Main features |
 | --- | ---: | ---: | --- |
-| Apprentice | 7 | 8,058 | Rose piping on the skirt's hem and the boots, seams at the cuffs, hair clasp |
-| Traveller | 10 | 9,852 | Rose piping on overcoat, cuffs, skirt and boots, linen inner cuffs, brass lines on the satchel |
+| Apprentice | 7 | 4,722 | Rose piping on the skirt's hem and the boots, seams at the cuffs, hair clasp |
+| Traveller | 10 | 6,416 | Rose piping on overcoat, cuffs, skirt and boots, linen inner cuffs, brass lines on the satchel |
 | Beach A | 5 | 8,539 | Two-tone waves, five petal appliqués, skirt and sleeve embroidery, clasp |
 | Beach B | 2 | 6,845 | Double scalloped neckline and peplum, folded bow, hair and wrist fittings |
 

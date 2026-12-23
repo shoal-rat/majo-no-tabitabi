@@ -480,9 +480,7 @@ func _stand(outfit: String, held: bool) -> void:
 		t.eq(worst.wand, 0, "%s standing / walking: the wand passes through no coat / skirt triangle" % outfit)
 
 
-## Catch a bent trailing calf cutting through the back panel between
-## strides. Sample the centre line and the four sides of each visible shin.
-## A second of a sprint, then a climb, in the nightdress: no shin comes through either skirt.
+## A second of a sprint (the bent trailing calf), then a climb (the raised knee) in the nightdress: no shin comes through either skirt.
 func _running_hem() -> void:
 	# far enough from the arena's house (18 m north of its middle): a slow frame rate samples up to 20 m of the sprint
 	await _place(O + Vector3(0.0, 0.0, -14.0), 0.0)
