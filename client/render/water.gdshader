@@ -42,6 +42,7 @@ uniform vec3 flow_rect = vec3(0.0);
 uniform sampler2D mirror_tex : filter_linear, repeat_disable;
 #endif
 uniform mat4 mirror_vp;             // world -> the mirror camera's clip space, as last drawn
+uniform float mirror_y = 0.0;       // the plane it was drawn across
 uniform float mirror_k = 0.0;       // scenery
 uniform sampler2D rider_tex : filter_linear, repeat_disable;
 uniform mat4 rider_ray;             // reflected direction -> tight portrait of the live rig
@@ -584,7 +585,7 @@ void fragment() {
 	tilt *= 1.0 - 0.45 * fresh * smoothstep(8.0, 60.0, dist);        // far off a pixel holds many ripples: they blur, they do not cut
 	bool mirrored = false;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	vec4 at = mirror_vp * vec4(p.x, pr.x, p.y, 1.0);
+	vec4 at = mirror_vp * vec4(p.x, mirror_y + pr.x, p.y, 1.0);
 	mirrored = mirror_k > 0.001 && at.w > 0.001;
 	if (mirrored) {
 		// the plane's own point in the mirror's picture, moved as the tilted wave turns the ray

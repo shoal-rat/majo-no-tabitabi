@@ -70,11 +70,11 @@ void fragment() {
 	c *= mix(0.74, 1.0, COLOR.r);
 	ALBEDO = c;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	// what the waves send up: a net of light that wanders, thinner the higher it gets
+	// what the waves send up: bands of light that wander along the foot, thinner the higher it gets
 	float t = mv_wind.w;
-	vec2 q = mix(v_wp.xy, v_wp.zy, side) * vec2(1.0, 0.62);
-	float net = abs(texture(look_noise, q / 7.3 + vec2(t * 0.013, -t * 0.021)).r - texture(look_noise, q / 5.9 - vec2(t * 0.017, t * 0.012) + 0.5).g);
-	v_play = mix(0.34, 0.75 * smoothstep(0.24, 0.0, net) + 0.10, near_ * 0.6 + mid_ * 0.4) * exp(-max(y - 0.6, 0.0) / 13.0);
+	vec2 q = vec2(along * 0.52, y * 1.35);
+	float net = abs(texture(look_noise, q / 6.1 + vec2(t * 0.013, -t * 0.021)).r - texture(look_noise, q / 4.7 - vec2(t * 0.017, t * 0.012) + 0.5).g);
+	v_play = mix(0.24, 0.62 * smoothstep(0.15, 0.0, net) + 0.08, near_ * 0.6 + mid_ * 0.4) * smoothstep(0.30, 0.62, broad.g) * exp(-max(y - 0.6, 0.0) / 5.5);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, dist);

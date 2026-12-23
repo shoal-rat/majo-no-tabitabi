@@ -52,6 +52,9 @@ const CALM_N := 4                # sheltered rounds the shaders hold (render/sho
 const SHELF := "res://systems/water/shelf.png"   # the flow map before the rivers: the metres off the coast (tools/water/shelf.py)
 const MAP := "res://data/map/regions.json"       # where the ground was cut anew: its rivers and lakes (tools/map/gen-map.mjs)
 
+const LAKE_REACH := 150.0       # m from a lake above the sea at which the mirror turns to it
+const LAKE_LEAST := 18.0        # m across: smaller pools never take it
+
 var sea_level := 0.0
 var sea: MeshInstance3D
 var mat: ShaderMaterial
@@ -143,7 +146,10 @@ func setup() -> void:
 		m.set_shader_parameter("sky_tex", sky_probe.texture())
 	_wtime_hold = float(G.params.get("water-clock", "-1"))
 	_load_bodies()
+	mirror.home = sea_level
 	mirror.level = sea_level
+	mirror.planes = plane_near
+	mirror.wet = func(x: float, z: float) -> bool: return absf(level_at(x, z) - mirror.level) < 0.05
 	set_mirror_scale(float(G.quality.get("water_mirror", 0.0)), int(G.quality.get("water_mirror_every", 1)),
 		bool(G.quality.get("water_mirror_shadows", false)))
 	_spray = _make_spray()
@@ -304,7 +310,6 @@ func add_body(x: float, z: float, y: float, w: float, d: float, calm := 1.0, rou
 		mi.mesh = pm
 	var m := make_material(calm)
 	m.set_meta("water_y", y)
-	m.set_meta("mirror", absf(y - sea_level) < 0.05)   # only surfaces on the mirror's plane sample it
 	mi.material_override = m
 	mi.position = Vector3(x, y - (0.01 if round else 0.0), z)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -320,7 +325,6 @@ func add_body(x: float, z: float, y: float, w: float, d: float, calm := 1.0, rou
 func dress(mesh: MeshInstance3D, y: float) -> void:
 	var m := make_material(1.0)
 	m.set_meta("water_y", y)
-	m.set_meta("mirror", false)
 	mesh.material_override = m
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh.layers = MIRROR.WATER_LAYER
@@ -443,6 +447,31 @@ func level_at(x: float, z: float) -> float:
 		if inside and (not b.has("wet") or _sheet_at(b, x, z)):
 			return b["y"]
 	return sea_level
+
+
+## The plane the mirror should reflect across, seen from `eye`: the nearest lake's that lies higher than the sea, while the
+## eye is above it, no further than LAKE_REACH m from its edge and not turned away from it; else the sea's. The plane in use
+## holds on until another is clearly nearer.
+func plane_near(eye: Vector3, look: Vector3, now: float) -> float:
+	var best := sea_level
+	var least := LAKE_REACH
+	var ahead := Vector2(look.x, look.z)
+	for b in bodies:
+		var y: float = b["y"]
+		if y < sea_level + 0.05 or minf(b["w"], b["d"]) < LAKE_LEAST or eye.y < y + 0.02 or eye.y > y + 220.0:
+			continue
+		var on := Vector2(b["x"] - eye.x, b["z"] - eye.z)
+		var far := maxf(0.0, on.length() - b["w"] * 0.5) if b["round"] else \
+			Vector2(maxf(0.0, absf(on.x) - b["w"] * 0.5), maxf(0.0, absf(on.y) - b["d"] * 0.5)).length()
+		if far > 0.0 and on.dot(ahead) < -0.25 * on.length():
+			continue
+		far += eye.y - y                             # (from high above, the wide sea counts for more)
+		if absf(y - now) < 0.02:
+			far -= 30.0
+		if far < least:
+			least = far
+			best = y
+	return best
 
 
 func is_water(x: float, z: float, y: float) -> bool:
@@ -826,7 +855,6 @@ func add_sheet(x0: float, z0: float, y: float, cell: float, nx: int, wet: Packed
 	mi.mesh = mesh
 	var m := make_material(1.0)
 	m.set_meta("water_y", y)
-	m.set_meta("mirror", false)
 	mi.material_override = m
 	mi.position = Vector3(x0, y, z0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

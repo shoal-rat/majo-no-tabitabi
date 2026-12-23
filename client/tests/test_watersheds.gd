@@ -34,11 +34,15 @@ func run(t) -> void:
 	t.ok(absf(w.height_at(peak.x,peak.z)-peak.y)<0.1,"snow shoulder preserves the peak")
 	t.ok(w.ground_normal(peak.x+1,peak.z-1).y > 0.84,"the crest has a landing")
 	var crest := Vector3(peak.x,peak.y,peak.z)
+	w.set_process(false)                       # the streaming follows her and takes a tile far from her away again
 	w.settle(crest)
 	await t.frames(3)
+	for i in 2:
+		await t.physics_frame                  # a new body answers rays after a physics step (three quick frames can hold none)
 	var space: PhysicsDirectSpaceState3D = w.root.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(crest+Vector3.UP*9,crest-Vector3.UP*2))
 	t.ok(not hit.is_empty() and absf(hit.position.y-crest.y)<0.12,"summit collision at the crest")
+	w.set_process(true)
 	for m in w.landforms.root.get_children():
 		if m is MeshInstance3D and str(m.name).begins_with("wonder_alpine"):
 			t.ok(m.get_aabb().end.y < crest.y,"no decorative shard above the landing")

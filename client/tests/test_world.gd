@@ -445,13 +445,12 @@ func _outfits(t, w) -> void:
 	var sync: bool = w._sync_loads
 	w._sync_loads = false
 	w._request("static", key, w.DIR + str(w._chunks[key].file))
-	var frames := 0
-	while (w._outfits.size() > 0 or not (w._static.get(key) is Node3D)) and frames < 600:
-		frames += 1
+	var since := Time.get_ticks_msec()              # by the clock: the file is read on another thread, however fast the frames run
+	while (w._outfits.size() > 0 or not (w._static.get(key) is Node3D)) and Time.get_ticks_msec() - since < 25000:
 		await t.process_frame
 	w._sync_loads = sync
 	n = w._static.get(key)
-	t.ok(n is Node3D, "the mills' chunk comes back (%d frames)" % frames)
+	t.ok(n is Node3D, "the mills' chunk comes back (%d ms)" % (Time.get_ticks_msec() - since))
 	if not (n is Node3D):
 		return
 	var made: MeshInstance3D = (n as Node3D).find_child("Relief_mills", true, false)
