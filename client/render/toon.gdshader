@@ -303,7 +303,7 @@ void fragment() {
 				}
 			} else {
 				if (surf.x == 1.0) {
-					int no = frame_house(fr, v_wp.xz - out_ * 0.3) & 127;
+					int no = frame_house(fr, v_wp.xz - out_ * 0.6) & 127;
 					if (no < CITY) { if (dry < 0.5) c.rgb = mv_boards(c.rgb, wall_p, above, below, px); }
 					else if (no < LANDMARK && above > 3.3) {               // painted once, faded in patches, flaking off the oak
 						vec4 coat = texture(wall_tex, wall_p / 2.3 + 0.17);

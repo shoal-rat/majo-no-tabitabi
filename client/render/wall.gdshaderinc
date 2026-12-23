@@ -14,13 +14,13 @@ const vec3 WASH[8] = {vec3(0.913, 0.761, 0.456), vec3(0.791, 0.407, 0.319), vec3
 	vec3(0.863, 0.552, 0.250), vec3(0.610, 0.694, 0.423)};
 // The painted shutters, doors and beams of the City of Magic's houses, by the leaf colour in their recipe.
 const vec3 LEAF[8] = {vec3(0.045, 0.235, 0.215), vec3(0.055, 0.125, 0.335), vec3(0.365, 0.055, 0.050), vec3(0.560, 0.300, 0.045),
-	vec3(0.165, 0.270, 0.095), vec3(0.235, 0.075, 0.205), vec3(0.155, 0.345, 0.480), vec3(0.265, 0.125, 0.060)};
+	vec3(0.165, 0.270, 0.095), vec3(0.230, 0.080, 0.165), vec3(0.155, 0.345, 0.480), vec3(0.265, 0.125, 0.060)};
 // Its beams and balconies: n = the house's number in the frame map (64 ..), c = the baked oak.
 vec3 mv_beam(vec3 c, int n) {
 	int how = (n - 64) >> 3;
 	float l = mv_lum(c);
 	if (how == 0) return c * vec3(0.80, 0.86, 0.98);
-	if (how < 4) return LEAF[n & 7] * clamp(l / 0.075, 0.70, 1.30);
+	if (how < 4) return mix(vec3(mv_lum(LEAF[n & 7])), LEAF[n & 7], 0.70) * clamp(l / 0.075, 0.65, 1.15);      // more faded than the shutters
 	if (how == 4) return vec3(0.62, 0.52, 0.37) * clamp(l / 0.075, 0.75, 1.15);
 	return how == 5 ? l * vec3(2.05, 1.95, 1.75) : c * vec3(0.46, 0.44, 0.50);
 }
@@ -81,8 +81,8 @@ vec3 mv_ashlar(vec3 c, vec2 p, float above, vec4 br, float fw) {
 	vec3 s = c * (1.0 + near_k * (0.26 * (b.z - 0.5) + 0.13 * b.y) + 0.26 * (br.r - 0.5));
 	s *= mix(vec3(0.95, 0.98, 1.05), vec3(1.07, 1.0, 0.91), clamp(br.g + 0.35 * (b.z - 0.5) * near_k, 0.0, 1.0));
 	float way = b.z < 0.5 ? 0.9 : -0.7;
-	float stroke = texture(wall_tex, vec2(p.x + way * p.y, p.y - way * p.x) * vec2(0.36, 1.9) + b.z * 7.0).r - 0.5;
-	s *= 1.0 + hand * (0.30 * stroke + 0.34 * (chip.r - 0.5) - 0.09 * smoothstep(0.88, 0.95, chip.a) + 0.16 * smoothstep(0.16, 0.0, b.w) * step(0.0, b.y));
+	float stroke = texture(wall_tex, vec2(p.x + way * p.y, p.y - way * p.x) * vec2(0.55, 1.35) + b.z * 7.0).r - 0.5;
+	s *= 1.0 + hand * (0.19 * stroke + 0.34 * (chip.r - 0.5) - 0.09 * smoothstep(0.88, 0.95, chip.a) + 0.16 * smoothstep(0.16, 0.0, b.w) * step(0.0, b.y));
 	// a tall wall in large washes: honey where the sun baked it, slate where it stays cool, grey runs under the battlements
 	vec4 wash = texture(wall_tex, p / 23.0 + 0.37), run = texture(wall_tex, vec2(p.x / 6.5, p.y / 17.0) + 0.71);
 	float tall = smoothstep(2.5, 11.0, above);

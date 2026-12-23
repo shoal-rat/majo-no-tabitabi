@@ -132,7 +132,7 @@ def painted(town, x0, z0, n):
             if abs(dx).min() > 1 or abs(dz).min() > 1:
                 continue
             x, z = dx * c - dz * s, dx * s + dz * c
-            how = 0 if r["tim"] else int(rnd(i, 14, 0, 0) * 6.99)
+            how = 0 if r["tim"] or r["roof"][0] == "flat" else int(rnd(i, 14, 0, 0) * 6.99)      # a pergola on the roof is oak
             out[(abs(x) < r["a"][0] / 2 + grow) & (z < r["a"][1] / 2 + front) & (z > -r["a"][1] / 2 - grow)] = 64 + int(rnd(i, 10, 0, 0) * 7.99) + 8 * how
     return out
 
