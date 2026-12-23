@@ -97,7 +97,10 @@ func run(t) -> void:
 		if not w._chunks.has(key):
 			continue
 		var n: Node3D = (load("res://assets/world/" + str(w._chunks[key].file)) as PackedScene).instantiate()
-		w._drape(n, Transform3D.IDENTITY)
+		var fields: Array = []
+		w._fields(n, Transform3D.IDENTITY, fields)
+		w._lay_fields(fields)
+		w._hang_fields(fields)
 		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 			var mat := mi.get_surface_override_material(0) if mi.mesh else null
 			if mat == null or mat != w.material(0):

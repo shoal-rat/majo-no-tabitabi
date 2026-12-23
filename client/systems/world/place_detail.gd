@@ -39,7 +39,39 @@ func material() -> ShaderMaterial:
 	return _material
 
 
-func attach(n: Node3D, chunk: Dictionary, height: Callable) -> void:
+static func _place(row: Array, height: Callable) -> Transform3D:
+	var y: float = row[4] if row.size() == 5 else height.call(row[1], row[2])
+	var xf := Transform3D(Basis(U, row[3]), Vector3(row[1], y, row[2]))
+	# The church alone uses the aerial model scale from the city bake.
+	if row[0] == "cathedral":
+		xf.basis = xf.basis.scaled(Vector3.ONE * 1.45)
+	return xf
+
+
+func _kit(row: Array, height: Callable):
+	var kit = new()
+	kit._site = _place(row, height)
+	kit._height = height
+	kit.call("_" + str(row[0]))
+	return kit
+
+
+## The landmarks of a chunk whose meshes are not made yet (main thread) …
+func missing(key: String) -> Array:
+	if G.quality.get("name") == "low":
+		return []
+	return LAYOUT.get(key, []).filter(func(row): return not _cache.has(row[0] + key))
+
+
+## … and their kits, filled on any thread. attach() makes the meshes.
+func fill(rows: Array, key: String, height: Callable) -> Dictionary:
+	var out := {}
+	for row in rows:
+		out[row[0] + key] = _kit(row, height)
+	return out
+
+
+func attach(n: Node3D, chunk: Dictionary, height: Callable, kits := {}) -> void:
 	var key: String = chunk.get("key", "")
 	if not LAYOUT.has(key) or G.quality.get("name") == "low":
 		return
@@ -48,20 +80,10 @@ func attach(n: Node3D, chunk: Dictionary, height: Callable) -> void:
 		return
 	for row in LAYOUT[key]:
 		var tag: String = row[0]
-		var x: float = row[1]
-		var z: float = row[2]
-		var y: float = row[4] if row.size() == 5 else height.call(x, z)
-		var xf := Transform3D(Basis(U, row[3]), Vector3(x, y, z))
-		# The church alone uses the aerial model scale from the city bake.
-		if tag == "cathedral":
-			xf.basis = xf.basis.scaled(Vector3.ONE * 1.45)
+		var xf := _place(row, height)
 		var id := tag + key
 		if not _cache.has(id):
-			var kit = new()
-			kit._site = xf
-			kit._height = height
-			kit.call("_" + tag)
-			_cache[id] = kit.build()
+			_cache[id] = (kits[id] if kits.has(id) else _kit(row, height)).build()
 		if not _cache[id]:
 			continue
 		var m := MeshInstance3D.new()

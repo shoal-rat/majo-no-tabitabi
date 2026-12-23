@@ -83,8 +83,13 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
 - **Terrain**: 400 tiles of 256 m, built on worker threads from the height grid with 5 LODs (vertex every 2^k grid
   steps) and a skirt against cracks; LOD rings 384 / 768 / 1536 / 3072 m (high). Heightfield collision for tiles
   within 192 m. Placeholder shader `terrain_basic.gdshader`: the web's day palette driven by the data texture.
+- **Looking round** (`_scan`): every 8 m, and after 90 frames at the latest, the lists of tiles, houses, plants and
+  bodies are gone through, one of the four a frame (`_scan_next`). `settle()` does all four at once.
 - **Static chunks**: threaded loads of the imported GLBs within 1500 m of the chunk box (1.15× hysteresis to drop),
-  three per frame. Materials come from `material(id)`. Dense opaque architecture gets independently culled
+  three per frame. A chunk goes up bare; its crop parcels, window joinery, landmark relief and country sites follow one
+  step a frame (`_outfit`). Workers lay the parcels on the ground (`map_patch.drape_arrays`) and fill the kits
+  (`place_detail.fill`, `countryside.fill`); the main thread only makes the meshes. Something new for house chunks is a
+  step in `_outfit`, with whatever it computes in `_fill_kits`. Materials come from `material(id)`. Dense opaque architecture gets independently culled
   draws at bake time (`tools/bake/blocks.mjs`). Keep each pair of triangles together for the shop, wall and door
   readers. Keep the GLB hierarchy and material names, adding `_0`, `_1`, etc. only to the sibling mesh node names.
   Split across the longer horizontal axis while over 29,600 triangles and 55 m, skipping thin tails. Within each
@@ -95,6 +100,13 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
   use `node --test tools/bake/blocks.test.mjs` and `test_world.gd` after re-baking and importing.
 - **Instances**: one MultiMesh per chunk, prototype and part, out to the tree range; each block hides itself by its
   visibility range (trees 900 m, rocks 500 m, plants 300 m, props 600 m on high). Prototypes load once at setup.
+  Workers read them (`systems/world/plots.gd`: `ask`, `take`, `read`): cut the file into blocks, set every plant and
+  stone down on the ground (`fix_block`), sort the trees into the grove's 64 m beds and into 32 m squares. The main
+  thread hangs the finished blocks up for `HANG_US` = 1.5 ms a frame. Two chunks are in flight at a time (four while
+  booting). Two rules keep this safe: a worker reads the world's data and writes only its own `Plot`, and nothing a
+  worker reads may be built on first use (make it in `plots.setup`). The trees by squares (`stand(key, wet)`) serve
+  felling, birds and the wind in the crowns; those of a chunk that is not up are read when asked for, and the last
+  twelve are kept.
 - **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one primitive compound and an optional city mesh per chunk.
 - Physics follows her as well as the camera: terrain heightfields and collider chunks stream within 192 m of the
   camera, of the player's feet, and of the last `settle(pos)` for `PIN_MS` = 5 s (the camera stays where it was

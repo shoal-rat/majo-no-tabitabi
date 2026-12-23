@@ -140,6 +140,8 @@ var _pending: Dictionary = {}    # resource path -> [kind, key, version]
 var _sync_loads := DisplayServer.get_name() == "headless"
 var _queue_inst: Array = []
 var _hanging: Array = []        # chunks read by plots.gd whose blocks go up now, a few per frame
+var _outfits: Array = []        # house chunks just put up, still to be finished (_outfit)
+var _kit_jobs := {}             # house chunk -> [worker task, what it fills]
 var _queue_col: Array = []
 var _done_tiles: Array = []     # built on worker threads (under _mutex)
 var _ready_tiles: Array = []    # waiting for their upload on the main thread
@@ -217,7 +219,7 @@ func _progress(frac: float, key: String) -> void:
 
 
 func _unpacked() -> int:
-	return maxi(0, _tiles.size() - int(_stats.tile_builds)) + _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() \
+	return maxi(0, _tiles.size() - int(_stats.tile_builds)) + _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() + _outfits.size() \
 		+ _queue_col.size() + _col_tasks.size() + _queue_tbody.size() + skyline.queue.size()
 
 
@@ -981,6 +983,7 @@ func settle(pos: Vector3) -> void:
 			_tiles[tk].body = _tile_body(tk.x, tk.y)
 	for path in _pending.keys():
 		_on_loaded(path, ResourceLoader.load_threaded_get(path))
+	_outfit_all()
 	if landforms:
 		landforms.settle()
 	botany.prepare(true)
@@ -1006,7 +1009,7 @@ func stats() -> Dictionary:
 			lods[t.lod] += 1
 	s["tiles"] = tl
 	s["tile_lods"] = lods
-	s["pending"] = _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() + skyline.queue.size() + _queue_col.size()
+	s["pending"] = _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() + _outfits.size() + skyline.queue.size() + _queue_col.size()
 	s["deform_tiles"] = _dg_tiles.size()
 	return s
 
@@ -1565,6 +1568,7 @@ func _pump() -> void:
 			n += 1
 			if n >= budget:
 				break
+	_outfit()
 	t1 = _cost_mark("static", t1)
 	_receive_plots()
 	var lanes := 2 if ready_ok else 4
@@ -1811,6 +1815,12 @@ func _request(kind: String, key: String, path: String) -> void:
 			_on_loaded(path, ResourceLoader.load(path))
 		else:
 			ResourceLoader.load_threaded_request(path, "", false)
+			if kind == "static" and not _kit_jobs.has(key) and not path.contains("/flooded/"):
+				var marks: Array = details.missing(key)
+				var places: Array = country.missing(key)
+				if marks.size() + places.size() > 0:
+					var kits := {}
+					_kit_jobs[key] = [WorkerThreadPool.add_task(_fill_kits.bind(key, marks, places, G.quality.get("name") == "low", kits)), kits]
 	else:
 		push_warning("[world] not imported: %s" % path)
 		if kind == "static":
@@ -1847,16 +1857,87 @@ func _on_loaded(path: String, res) -> void:
 		var t0 := Time.get_ticks_usec()
 		var n: Node3D = (res as PackedScene).instantiate()
 		_apply_materials(n)
+		var fields: Array = []
 		if _mp and _mp.touches(key):
-			_drape(n, Transform3D.IDENTITY)
-		if not path.contains("/flooded/"):
-			trim.attach(n, _chunks.get(key, {}), material_factory, details.material())
-			details.attach(n, _chunks.get(key, {}), height_at)
-			country.attach(n, key, height_at, details.material())
+			_fields(n, Transform3D.IDENTITY, fields)
 		root.add_child(n)
 		_static[key] = n
+		var job: Array = _kit_jobs.get(key, [-1, {}])
+		_kit_jobs.erase(key)
+		_outfits.append({"node": n, "key": key, "plain": path.contains("/flooded/"), "fields": fields, "task": job[0], "kits": job[1], "step": 0})
+		if _sync_loads:
+			_outfit_all()
 		_stats.chunk_loads += 1
 		_stats.load_ms_max = maxf(_stats.load_ms_max, (Time.get_ticks_usec() - t0) / 1000.0)
+
+
+## One more thing for the oldest house chunk that waits: its crop parcels laid on the ground, its window joinery, its
+## landmarks, its country sites. The kits and the parcels are computed by workers; this makes their meshes, one step a
+## frame. False: nothing could be done.
+func _outfit(wait := false) -> bool:
+	for i in _outfits.size():
+		var o: Dictionary = _outfits[i]
+		if not is_instance_valid(o.node) or _static.get(o.key) != o.node:   # dropped meanwhile
+			_finish_task(o)
+			_outfits.remove_at(i)
+			return true
+		if o.task >= 0 and not wait and not WorkerThreadPool.is_task_completed(o.task):
+			continue
+		_finish_task(o)
+		o.step += 1
+		match int(o.step):
+			1:
+				if not o.fields.is_empty():
+					o.task = WorkerThreadPool.add_task(_lay_fields.bind(o.fields))
+			2:
+				_hang_fields(o.fields)
+				if o.plain:
+					o.step = 9
+			3:
+				trim.attach(o.node, _chunks.get(o.key, {}), material_factory, details.material())
+			4:
+				details.attach(o.node, _chunks.get(o.key, {}), height_at, o.kits.get("details", {}))
+			5:
+				country.attach(o.node, o.key, height_at, details.material(), o.kits.get("country", {}))
+		if int(o.step) >= 5:
+			_outfits.remove_at(i)
+		return true
+	return false
+
+
+static func _finish_task(o: Dictionary) -> void:
+	if o.task >= 0:
+		WorkerThreadPool.wait_for_task_completion(o.task)
+		o.task = -1
+
+
+func _outfit_all() -> void:
+	while _outfit(true):
+		pass
+
+
+## Worker thread: the kits of what is added to a house chunk.
+func _fill_kits(key: String, marks: Array, places: Array, low: bool, out: Dictionary) -> void:
+	out["details"] = details.fill(marks, key, height_at)
+	out["country"] = country.fill(places, height_at, low)
+
+
+## Worker thread: crop parcels laid on the ground.
+func _lay_fields(fields: Array) -> void:
+	for f: Dictionary in fields:
+		f.arrays = _mp.drape_arrays(f.arrays, f.xf, self)
+
+
+func _hang_fields(fields: Array) -> void:
+	for f: Dictionary in fields:
+		if not is_instance_valid(f.node):
+			continue
+		f.node.mesh = null
+		if not f.arrays.is_empty():
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f.arrays)
+			f.node.mesh = mesh
+			f.node.set_surface_override_material(0, material(f.id))
 
 
 func _drop_static(key: String) -> void:
@@ -1915,8 +1996,8 @@ func _apply_materials(n: Node) -> void:
 		_apply_materials(c)
 
 
-## The crop parcels of a static chunk lie on the ground, so they follow it (map_patch.gd drape()).
-func _drape(n: Node, to: Transform3D) -> void:
+## The crop parcels of a static chunk lie on the ground, so they follow it (map_patch.gd drape_arrays()): gathered here.
+func _fields(n: Node, to: Transform3D, out: Array) -> void:
 	if n is Node3D:
 		to *= (n as Node3D).transform
 	var mi := n as MeshInstance3D
@@ -1924,11 +2005,9 @@ func _drape(n: Node, to: Transform3D) -> void:
 		var m := mi.mesh.surface_get_material(0)
 		var id := int((m.resource_name if m else String(mi.name)).trim_prefix("wm"))
 		if id >= 0 and id < _mat_rows.size() and str(_mat_rows[id].get("name", "")) == "flora-fields":
-			mi.mesh = _mp.drape(mi.mesh, to, self)
-			if mi.mesh:
-				mi.set_surface_override_material(0, material(id))
+			out.append({"node": mi, "xf": to, "id": id, "arrays": mi.mesh.surface_get_arrays(0)})
 	for c in n.get_children():
-		_drape(c, to)
+		_fields(c, to, out)
 
 
 ## The client material of a web material id (materials.json row), shared by every chunk.
@@ -2859,6 +2938,10 @@ func _exit_tree() -> void:
 	for ck in _col_tasks:
 		WorkerThreadPool.wait_for_task_completion(_col_tasks[ck])
 	plots.join()
+	for o: Dictionary in _outfits:
+		_finish_task(o)
+	for key in _kit_jobs:
+		WorkerThreadPool.wait_for_task_completion(_kit_jobs[key][0])
 	for k in _tiles:
 		var t: Dictionary = _tiles[k]
 		if t.task >= 0:

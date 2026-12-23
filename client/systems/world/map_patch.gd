@@ -368,7 +368,16 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false,
 ## A baked mesh that lies on the ground lies on the new ground: every vertex keeps its height over it, and what would
 ## hang on a cliff, lie in water or far up on a landform is left out (null: nothing is left). One surface; xf: to the world.
 func drape(mesh: Mesh, xf: Transform3D, W) -> ArrayMesh:
-	var arr := mesh.surface_get_arrays(0)
+	var arr := drape_arrays(mesh.surface_get_arrays(0), xf, W)
+	if arr.is_empty():
+		return null
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
+
+
+## The same on the bare arrays, on any thread ([]: nothing is left).
+func drape_arrays(arr: Array, xf: Transform3D, W) -> Array:
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
@@ -393,13 +402,11 @@ func drape(mesh: Mesh, xf: Transform3D, W) -> ArrayMesh:
 			keep.append(idx[k + 1])
 			keep.append(idx[k + 2])
 	if keep.is_empty():
-		return null
+		return []
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_NORMAL] = nrm
 	arr[Mesh.ARRAY_INDEX] = keep
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return out
+	return arr
 
 
 ## c = [x, y0, y1, z, r, tag, ...] (colliders.json cyls)

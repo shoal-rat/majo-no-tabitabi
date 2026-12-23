@@ -206,6 +206,8 @@ func run(t) -> void:
 	t.ok(w.ground_ready(9000.0, 9000.0), "ground_ready: off the baked square there is nothing to wait for")
 	w.settle(w._scan_at)   # the chunks round the camera come from worker threads: have them all up
 	_casters(t, w)
+	_plots(t, w)
+	await _outfits(t, w)
 	await _source_material(t, g, w)
 	w.set_flooded(prior)
 
@@ -390,3 +392,70 @@ func _facades(t, w) -> void:
 	t.ok(pieces > surfaces.size() and pieces < 3 * surfaces.size(), "bounded draw count for dense skyline")
 	t.eq(tris, int(row.tris), "whole city tile triangle count preserved")
 	t.ok(verts == int(row.verts) and verts < 2 * tris, "duplicate corners compacted")
+
+
+## Chunks are read by workers (systems/world/plots.gd): what comes back is what a direct read gives, every tree is in the
+## square it stands in, and a chunk asked for twice is read once.
+func _plots(t, w) -> void:
+	var P = w.plots
+	var key := "18_11"
+	var plain = P.read(P.NEAR, key, false)
+	P.ask(P.NEAR, key, false)
+	P.ask(P.NEAR, key, false)
+	t.ok(P.busy(P.NEAR, key), "a chunk that is asked for is on its way")
+	var got = null
+	while got == null:
+		got = P.take()
+		if got and (got.key != key or got.kind != P.NEAR):   # one the world itself had asked for
+			w._open_plot(got)
+			got = null
+		OS.delay_msec(2)
+	t.ok(not P.busy(P.NEAR, key), "one that is taken is not on its way any more")
+	var same: bool = got.blocks.size() == plain.blocks.size() and got.blocks.size() > 0
+	for i in mini(got.blocks.size(), plain.blocks.size()):
+		same = same and got.blocks[i][1] == plain.blocks[i][1] and got.blocks[i][2] == plain.blocks[i][2]
+	t.ok(same, "a worker reads the same %d blocks as the main thread" % got.blocks.size())
+	var held := 0
+	var astray := 0
+	for at: Vector2i in got.stand.squares:
+		for slot: int in got.stand.squares[at]:
+			var row: Array = got.stand.rows[slot / int(P.ROW)]
+			var o: int = (slot % int(P.ROW)) * (int(row[2].size()) / int(row[3].size()))
+			held += 1
+			if floori(row[2][o + 3] / P.SQUARE) != at.x or floori(row[2][o + 11] / P.SQUARE) != at.y:
+				astray += 1
+	var trees := 0
+	for row: Array in got.stand.rows:
+		trees += row[3].size()
+	t.ok(held == trees and trees > 0 and astray == 0, "every one of its %d trees is in its own square (%d astray)" % [trees, astray])
+	var alone = P.stand(key, false)
+	t.eq(alone.rows.size(), got.stand.rows.size(), "the trees read on their own are the same")
+
+
+## A house chunk goes up bare and is finished over the next frames; its landmark relief and country site are filled by
+## workers, and what they make is what the main thread would have made.
+func _outfits(t, w) -> void:
+	var key := "18_8"                                          # the three mills
+	var n = w._static.get(key)
+	if n is Node3D:
+		w._drop_static(key)
+	w.details._cache.erase("mills" + key)
+	for row in w.country.sites.get(key, []):
+		w.country.cache.erase(str(row.id))
+	var sync: bool = w._sync_loads
+	w._sync_loads = false
+	w._request("static", key, w.DIR + str(w._chunks[key].file))
+	var frames := 0
+	while (w._outfits.size() > 0 or not (w._static.get(key) is Node3D)) and frames < 600:
+		frames += 1
+		await t.process_frame
+	w._sync_loads = sync
+	n = w._static.get(key)
+	t.ok(n is Node3D, "the mills' chunk comes back (%d frames)" % frames)
+	if not (n is Node3D):
+		return
+	var made: MeshInstance3D = (n as Node3D).find_child("Relief_mills", true, false)
+	t.ok(made != null, "with the mills' relief on it")
+	var kit = w.details._kit(w.details.LAYOUT[key][0], w.height_at).build()
+	t.ok(made != null and made.mesh.get_faces().size() == kit.get_faces().size(), "the same as built at once")
+	t.eq(w._kit_jobs.size(), 0, "no filled kit is left lying about")
