@@ -8,7 +8,7 @@ export function shape(T) {
 	const { H, HALF, ST, N, Reg, hAt, mulberry, vnoise, fbm, hash2, cells, ss, clamp, lerp, r1, water, erode, erodeWide } = T;
 	const LIVE = Float32Array.from(H);   // the ground before any of this
 	const live = (x, z) => LIVE[Math.round((z + HALF) / ST) * N + Math.round((x + HALF) / ST)];
-	const out = [], regs = [];
+	const out = [], regs = [], files = {};   // files: name in data/map -> what goes in, before compression
 
 	// ---- tools -----------------------------------------------------------------------------------------------------
 	/** Distance to a polyline, arc length there, side of it. */
@@ -100,7 +100,7 @@ export function shape(T) {
 		}));
 		const az = (x, z) => Math.atan2(z - C[1], x - C[0]), way = trail(g, 'ash_road', climb(-1452, -1000, -1, 0.21, (x, z) => az(x, z) < 0.35 || az(x, z) > 1.45, (x, z) => Math.hypot(x - C[0], z - C[1]) < RR + 6), 2.4, 6);
 		say(g, { centre: C, r: 430, lakes: [{ id: 'crown_well', x: C[0], z: C[1], r: RL, y: Y1 }, ...wells.map((w, i) => ({ id: ['dawn_well', 'dusk_well'][i], x: w.x, z: w.z, r: w.rl, y: w.y }))], trails: [way],
-			spots: [spot('warmstone_bath', -1452, -1010), spot('glass_slope', -1880, -1060), spot('ink_cove', -1600, -1520), spot('rim_seat', ...way.pts.at(-1).filter((_, i) => i !== 1))] });
+			spots: [spot('warmstone_bath', -1452, -1010), spot('glass_slope', -1880, -1060), spot('ink_cove', -1622, -1500), spot('rim_seat', ...way.pts.at(-1).filter((_, i) => i !== 1))] });
 	}
 
 	// ==================================================================================================================
@@ -315,20 +315,29 @@ export function shape(T) {
 	// 9  天水阶 the Sky Stair: a hill of water terraces, five wheels lifting the stream (Honghe, Shiroyone, Hama)
 	// ==================================================================================================================
 	{
-		const g = open('sky_stair', -1110, -640, -205, 330), STEP = 3.2, pads = [];
-		g.apply(g.grid((x, z, old) => {
-			const ca = Math.cos(0.42), sa = Math.sin(0.42), u = (x + 868) * ca + (z - 78) * sa, v = -(x + 868) * sa + (z - 78) * ca;
+		// The hill in the height grid is a plain slope that lies a step lower than the paddies: a 2 m grid cannot show a
+		// terrace. data/map/stair.bin holds what they are cut from, on a 4 m grid: int16 t (cm; paddy k is where t lies
+		// between k and k + 1 steps, flat at k steps) and int16 w (0..1000, how deep the steps are cut; 0 at the foot).
+		// systems/regions/places/sky_stair.gd builds walls, bunds and water from it.
+		const g = open('sky_stair', -1110, -640, -205, 330), STEP = 2.8, CELL = 4, nx = Math.floor((g.nx - 1) / 2) + 1, nz = Math.floor((g.nz - 1) / 2) + 1, cut = new Int16Array(nx * nz * 2);
+		// the hill rises from the ground as it lies, without its bumps
+		let base = g.grid((x, z, old) => old);
+		for (let p = 0; p < 6; p++) { const o = Float32Array.from(base), R = 9, across = p % 2 === 0; for (let b = 0; b < g.nz; b++) for (let a = 0; a < g.nx; a++) { let v = 0; for (let q = -R; q <= R; q++) v += o[across ? b * g.nx + clamp(a + q, 0, g.nx - 1) : clamp(b + q, 0, g.nz - 1) * g.nx + a]; base[b * g.nx + a] = v / (2 * R + 1); } }
+		g.apply(g.grid((x, z, old, a, b) => {
+			const ca = Math.cos(0.42), sa = Math.sin(0.42), u = (x + 868) * ca + (z - 78) * sa, v = -(x + 868) * sa + (z - 78) * ca, k = b * g.nx + a;
 			const th = Math.atan2(v, u), lob = 1 + (0.13 * Math.cos(3 * th + 0.4) + 0.07 * Math.cos(7 * th + 2)) * ss(0.1, 0.6, Math.hypot(u, v) / 220);
 			const q = Math.hypot(u / 222, v / (v < 0 ? 244 : 158)) * lob + 0.26 * (fbm(x, z, 1 / 92, 3) - 0.5);
-			if (q >= 1) return old;
-			const hill = 76 * (1 - Math.max(q, 0)) ** 0.92 * (1 + 0.36 * (fbm(x + 50, z, 1 / 70, 2) - 0.5));
-			const t = lerp(old, 25, ss(1, 0.86, q)) + hill, k = Math.floor(t / STEP), f = t / STEP - k;
-			const tread = k * STEP + STEP * ss(0.80, 0.97, f) + 0.45 * ss(0.68, 0.74, f) * (1 - ss(0.76, 0.82, f));   // flat, a bund, the riser
-			return lerp(old, lerp(t, tread, ss(0.985, 0.90, q) * ss(0.05, 0.12, q)), ss(1, 0.94, q));
+			let t = old, w = 0;
+			if (q < 1) {
+				const hill = 76 * (1 - Math.sqrt(q * q + 0.0016)) ** 0.92 * (1 + 0.36 * (fbm(x + 50, z, 1 / 70, 2) - 0.5));
+				t = lerp(old, base[k] + Math.max(hill, 0), ss(1, 0.93, q) * g.free[k]); w = ss(0.97, 0.88, q) * ss(0.4, 1, g.free[k]);
+			}
+			if (a % 2 === 0 && b % 2 === 0) { const o = ((b / 2) * nx + a / 2) * 2; cut[o] = Math.round(t * 100); cut[o + 1] = Math.round(w * 1000); }
+			return t - w * (STEP + 0.35);
 		}));
-		const up = trail(g, 'stair_path', climb(-742, -196, 1, 0.20, (x, z) => { const a = Math.atan2(z - 78, x + 868); return a < -2.35 || a > -0.75; }, (x, z) => Math.hypot(x + 868, z - 78) < 26), 1.5, 2.6);
-		say(g, { centre: [-868, 78], r: 235, step: STEP, crest: spot('crest', -868, 78), trails: [up], pads, spots: [spot('sluice_house', -800, -70), spot('tea_bench', -960, -60)] });
+		files['stair.bin'] = Buffer.from(cut.buffer);
+		say(g, { centre: [-868, 78], r: 235, step: STEP, cut: { file: 'stair.bin', x0: g.x0, z0: g.z0, cell: CELL, nx, nz }, crest: spot('crest', -868, 78), spots: [spot('sluice_house', -800, -70), spot('tea_bench', -960, -60)] });
 	}
 
-	return { regs, regions: out };
+	return { regs, regions: out, files };
 }

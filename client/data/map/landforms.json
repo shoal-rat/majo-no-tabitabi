@@ -95,7 +95,7 @@
 			"j0": 1270,
 			"nx": 391,
 			"nz": 411,
-			"kept": 4
+			"kept": 5
 		},
 		{
 			"name": "lampwick_fen",
@@ -1684,7 +1684,7 @@
 			"x": 327.8,
 			"z": 501.5,
 			"r": 34.1,
-			"level": 21.44,
+			"level": 21.45,
 			"pond": true
 		},
 		{
@@ -1692,7 +1692,7 @@
 			"x": -63.8,
 			"z": 312.7,
 			"r": 27.5,
-			"level": 13.27,
+			"level": 13.26,
 			"pond": true
 		},
 		{
@@ -1716,7 +1716,7 @@
 			"x": -1690.3,
 			"z": 107.4,
 			"r": 29.7,
-			"level": 23.84,
+			"level": 23.85,
 			"pond": true
 		},
 		{
@@ -3418,8 +3418,8 @@
 	"patch": {
 		"file": "patch.bin",
 		"format": "zlib (Godot COMPRESSION_DEFLATE): tiles x (i, j, unit cm, 0), then per tile cells x cells int16, row = z, in units, each less left + up - up-left",
-		"bytes": 6138804,
-		"tiles": 749,
+		"bytes": 6343704,
+		"tiles": 774,
 		"cells": 64
 	}
 }

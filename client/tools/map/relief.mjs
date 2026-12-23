@@ -289,7 +289,7 @@ export function relief(T) {
 		const bed = new Uint8Array(N * N), near = new Map();
 		for (const c of C) {
 			disc(bed, c.x, c.z, c.half);
-			const R = 34; for (let j = Math.ceil((c.z - R + HALF) / ST); j <= (c.z + R + HALF) / ST; j++) for (let i = Math.ceil((c.x - R + HALF) / ST); i <= (c.x + R + HALF) / ST; i++) { const dx = i * ST - HALF - c.x, dz = j * ST - HALF - c.z, d = Math.hypot(dx, dz), k = j * N + i, o = near.get(k); if (d <= R && (!o || d < o[0])) near.set(k, [d, (dx * c.nx + dz * c.nz) * c.bend]); }
+			const R = 34; for (let j = Math.ceil((c.z - R + HALF) / ST); j <= (c.z + R + HALF) / ST; j++) for (let i = Math.ceil((c.x - R + HALF) / ST); i <= (c.x + R + HALF) / ST; i++) { const dx = i * ST - HALF - c.x, dz = j * ST - HALF - c.z, d = Math.hypot(dx, dz), k = j * N + i, o = near.get(k); if (d > R) continue; if (!o) near.set(k, [d, (dx * c.nx + dz * c.nz) * c.bend, d - c.half]); else { o[2] = Math.min(o[2], d - c.half); if (d < o[0]) { o[0] = d; o[1] = (dx * c.nx + dz * c.nz) * c.bend; } } }
 		}
 		const out = distance(bed, N, ST), dry = new Uint8Array(N * N); for (let k = 0; k < N * N; k++) dry[k] = bed[k] ^ 1;
 		const inn = distance(dry, N, ST);
@@ -298,11 +298,11 @@ export function relief(T) {
 		{ const seed = new Map(); for (const c of C) seed.set(cellAt(c.x, c.z), c); const Q = [...seed.keys()]; for (const [k, c] of seed) { wide[k] = c.wild; flood[k] = c.plain; } for (let q = 0; q < Q.length; q++) { const k = Q[q]; for (const o of [k - 1, k + 1, k - N, k + N]) if (wide[o] < 0 && out[o] < reach) { wide[o] = wide[k]; flood[o] = flood[k]; Q.push(o); } } }
 		const one = new Float32Array(M * M).fill(1), mix = blur(down(wide).map((v) => Math.max(0, v)), one, M, 3), span = blur(down(flood), one, M, 3);
 		for (let k = 0; k < N * N; k++) {
-			const d = out[k]; if (d > reach || dHold[k] <= 0 || sea[k]) continue;
+			const n = near.get(k), d = n ? n[2] : out[k]; if (d > reach || dHold[k] <= 0 || sea[k]) continue;   // the bank from the exact distance: a raster's would be a flight of steps
 			const x = (k % N) * ST - HALF, z = Math.floor(k / N) * ST - HALF, along = tap8(mix, x, z) * ss(reach, reach - 90, d); if (along <= 0.002) continue;
-			const old = H[k], n = near.get(k), outer = n ? ss(-0.2, 0.7, n[1] / Math.max(4, n[0])) : 0.5;
+			const old = H[k], outer = n ? ss(-0.2, 0.7, n[1] / Math.max(4, n[0])) : 0.5;
 			let h;
-			if (d <= 0) h = -0.15 - Math.min(2.3, 0.26 * inn[k]) - 0.3 * vnoise(x / 6, z / 6);
+			if (d <= 0) h = -0.15 - Math.min(2.3, 0.26 * Math.max(n ? -d : inn[k], 0)) - 0.3 * vnoise(x / 6, z / 6);
 			else {
 				const broad = tap8(span, x, z), floor = broad * ss(0.36, 0.64, fbm(x + 40, z - 300, 1 / 190, 2)), q = Math.max(0, d - 6 - floor), rise = lerp(0.13, 0.62, ss(0.36, 0.60, fbm(x - 800, z, 1 / 230, 2)));
 				const bank = lerp(0.075 * d, 1.5 * ss(0, 3.4, d), outer), lawn = 1.15 + 0.011 * d + 1.0 * (fbm(x, z, 1 / 30, 2) - 0.5);
@@ -415,6 +415,10 @@ export function relief(T) {
 			const k = j * N + i, x = i * ST - HALF, z = j * ST - HALF, c = -886 + 9 * Math.sin(z / 21), e = Math.abs(x - c) - 6.5 - 5 * ss(-1275, -1330, z) + 5 * (fbm(x, z, 1 / 14, 2) - 0.5);
 			H[k] = Math.min(H[k], e < 0 ? -0.35 - 0.16 * Math.min(8, -e) : 0.05 + 0.10 * e + 0.018 * e * e);
 		}
+		// the sea floor is made from the distance to the shore, which has creases where two shores are equally far
+		const floor = new Float32Array(N * N); for (let k = 0; k < N * N; k++) floor[k] = H[k] < -3 && dRiver[k] > 20 ? 1 : 0;
+		const flat = blur(H, floor, N, 9);
+		for (let k = 0; k < N * N; k++) if (floor[k] && dHold[k] > 0 && dMoved[k] > 0) H[k] = lerp(H[k], flat[k], ss(-3, -7, H[k]));
 		report.coast = { km: Math.round(km / 100) / 10, cliff: Math.round(kinds[0]), beach: Math.round(kinds[1]), shelf: Math.round(kinds[2]), slope: Math.round(kinds[3]) };
 		report.coves = COVES.map((c) => ({ id: c.id, x: Math.round(c.x), z: Math.round(c.z), r: c.r, inland: c.n.map((v) => Math.round(v * 100) / 100) }));
 		report.heads = HEADS.map((c) => ({ id: c.id, x: c.x, z: c.z, r: c.r }));
@@ -428,7 +432,39 @@ export function relief(T) {
 		const d = soft[k], most = dHold[k] <= 0 ? 0 : 0.24 * d + 0.0065 * d * d, v = H[k] - before[k];
 		if (Math.abs(v) > most) H[k] = before[k] + Math.sign(v) * most;
 	}
+	Object.defineProperty(report, 'dHold', { value: dHold }); Object.defineProperty(report, 'dMoved', { value: dMoved });   // for walls(); not data
 	return report;
+}
+
+/** What a 2 m grid can show of a wall. A drop of tens of metres between two cells draws a saw blade wherever its rim runs
+ *  askew to the grid, so: walls lean back until they rise no faster than `steep` (m per m, only the top gives way, the
+ *  foot stays), crests are rounded over a few metres, and every steep contour line and every shore is combed straight
+ *  (curvature flow: a line moves towards its centre of curvature, the slope across it stays). may[k] 0..1 = how far a
+ *  cell may change: 0 on kept ground and on the older landforms. */
+export function walls(H, may, N, ST, { steep = 4.4, rounds = 12 } = {}) {
+	const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+	const A = Float32Array.from(H), O = [[-1, 0], [0, -1], [-1, -1], [1, -1], [-2, -1], [-1, -2], [1, -2], [2, -1]].map(([a, b]) => [b * N + a, ST * Math.hypot(a, b) * steep]);
+	for (const dir of [1, -1]) for (let q = 2 * N + 2; q < N * N - 2 * N - 2; q++) {
+		const k = dir > 0 ? q : N * N - 1 - q; if (may[k] <= 0) continue;
+		let v = A[k]; for (const [o, c] of O) { const u = A[k + o * dir] + c; if (u < v) v = u; } A[k] = v;
+	}
+	const live = [];
+	for (let k = 2 * N + 2; k < N * N - 2 * N - 2; k++) if (may[k] > 0) {
+		H[k] += (A[k] - H[k]) * may[k];
+		const gx = (H[k + 1] - H[k - 1]) / (2 * ST), gz = (H[k + N] - H[k - N]) / (2 * ST), g = Math.hypot(gx, gz);
+		if (g > 0.35 || (Math.abs(H[k]) < 3 && g > 0.05)) live.push(k);
+	}
+	const step = new Float32Array(live.length);
+	for (let r = 0; r < rounds; r++) {
+		for (let q = 0; q < live.length; q++) {
+			const k = live[q], h = H[k], l = H[k - 1], e = H[k + 1], n = H[k - N], s = H[k + N], hx = (e - l) / 2, hz = (s - n) / 2, m = hx * hx + hz * hz, g = Math.sqrt(m) / ST;
+			const comb = m < 1e-5 ? 0 : ((e - 2 * h + l) * hz * hz - 2 * hx * hz * (H[k + N + 1] - H[k + N - 1] - H[k - N + 1] + H[k - N - 1]) / 4 + (s - 2 * h + n) * hx * hx) / m;
+			const lap = (l + e + n + s) / 4 - h, crest = r < 3 ? 0.55 * Math.min(0, lap + 0.25) : 0;   // only what stands out
+			step[q] = may[k] * (0.22 * comb * Math.max(ss(0.9, 1.6, g), ss(3, 1.4, Math.abs(h)) * ss(0.06, 0.16, g)) + crest * ss(0.7, 1.4, g));
+		}
+		for (let q = 0; q < live.length; q++) H[live[q]] += step[q];
+	}
+	return live.length;
 }
 
 /** Whose ground a place is (data/map/lands.json), the same borders as tools/map/gen-lands.mjs draws. */

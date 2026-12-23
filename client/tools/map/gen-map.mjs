@@ -9,6 +9,7 @@
 //   landforms.json   the patch's row, towers, knobs, stacks, arch, bridge, isles, falls, pools, mist, boulders, tint and
 //                    snow zones, LOD tiles
 //   regions.json     the nine regions with their spots and trails, the lakes, the rivers' courses, the coast's kinds
+//   stair.bin        the sky stair's terraces (docs/systems/regions.md)
 //   snow.bin         the snow mask
 // --preview=<dir> also writes the finished heights there (h_new.f32). --no-relief leaves out relief.mjs and regions.mjs.
 // Deterministic: same bake in, same bytes out. The game applies it at load (systems/world/map_patch.gd, landforms.gd).
@@ -18,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { erode, erodeWide, landField, relief } from './relief.mjs';
+import { erode, erodeWide, landField, relief, walls } from './relief.mjs';
 import { shape } from './regions.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -898,6 +899,10 @@ for (const m of fs.readFileSync(path.join(ROOT, 'systems/windbells/roads.gd'), '
 	lines.push([[...m[2].matchAll(/Vector2\((-?\d+), (-?\d+)\)/g)].map((a) => [+a[1], +a[2]]), 14, 'bell:' + m[1]]);
 for (const m of fs.readFileSync(path.join(ROOT, 'systems/wilds/wind_roads.gd'), 'utf8').matchAll(/^\s*\[(-?\d+),\s*(-?\d+),\s*"(\w+)"/gm))
 	discs.push([+m[1], +m[2], 6, 'windpost:' + m[3]]);
+// the rice terraces west of the hometown (baked into static chunks, a wall and a flat to every paddy): rows of [z, x, x, …]
+for (const [z, ...xs] of [[-120, 2240], [-100, 2220, 2240, 2260, 2280], [-80, 2160, 2220, 2240, 2260, 2280, 2300], [-60, 2160, 2180, 2200, 2220, 2240, 2260, 2280, 2300], [-40, 2160, 2180, 2200, 2220, 2240, 2260, 2280, 2320], [-20, 2160, 2180, 2200, 2220, 2240, 2260, 2280, 2300, 2320], [0, 2160, 2180, 2260, 2280, 2300, 2320], [20, 2140, 2160, 2280, 2300], [40, 2120, 2140, 2300], [60, 2080, 2100, 2120, 2140, 2160], [80, 2080, 2100, 2120, 2140, 2160], [100, 2060, 2080, 2100, 2120, 2140, 2160, 2320], [120, 2100, 2120, 2220, 2240, 2280, 2300, 2320, 2340], [140, 2220, 2240, 2260, 2280, 2300, 2320, 2340], [160, 2240, 2260, 2280, 2300, 2320], [180, 2260, 2280, 2300, 2320], [200, 2280, 2300]]) for (const x of xs) discs.push([x, z, 15, 'rice']);
+// crop parcels follow the ground (map_patch.gd drape()), but those by the home coast and over the Glass Flats would drown
+for (const f of rd(path.join(ROOT, 'render/tex/fields.json')).fields) if (f.x > 2240 || (f.x < -1700 && f.z > 240)) discs.push([f.x, f.z, Math.hypot(f.hw, f.hd) + 3, 'field']);
 const colliders = [];   // every collider but the flora's trunks, as discs
 for (const row of ci.chunks) {
 	const d = rd(path.join(WD, 'colliders', row.file));
@@ -911,6 +916,20 @@ TOOLS.courses = Object.fromEntries((broad.rivers || []).map((r) => [r.id, r.pts]
 const shaped = shape(TOOLS);
 for (const p of broad.ponds || []) if (!p.missing) L.pools.push({ id: p.id, x: p.x, z: p.z, r: p.r, level: p.level, pond: true });
 regs.push(...shaped.regs);
+if (broad.dHold) {   // what the relief and the regions made of rock and bank, as far as a 2 m grid can show it
+	const may = new Float32Array(N * N), columns = shaped.regs.find((g) => g.name === 'organ_shore');   // basalt columns are meant to be steps
+	for (let k = 0; k < N * N; k++) may[k] = ss(0, 10, broad.dHold[k]) * ss(0, 16, broad.dMoved[k]);
+	for (let b = 0; b < columns.nz; b++) for (let a = 0; a < columns.nx; a++) may[columns.idx(a, b)] *= 1 - ss(0, 20, Math.min(a, b, columns.nx - 1 - a, columns.nz - 1 - b));
+	const rills = shaped.regs.find((g) => g.name === 'painted_downs');   // and the painted downs live by their rills
+	for (let b = 0; b < rills.nz; b++) for (let a = 0; a < rills.nx; a++) may[rills.idx(a, b)] *= 1 - 0.8 * ss(0, 20, Math.min(a, b, rills.nx - 1 - a, rills.nz - 1 - b));
+	walls(H, may, N, ST);
+	for (const r of shaped.regions) {   // the named places stand on the ground as it came out
+		for (const s of [...(r.spots || []), r.tree, r.crest, r.rushes, r.fan, r.hall, r.spindle]) if (s && s.y !== undefined) s.y = r1(hAt(s.x, s.z));
+		for (const t of r.trails || []) for (const p of t.pts) p[1] = r1(hAt(p[0], p[2]));
+		if (r.log) for (const e of [r.log.a, r.log.b]) e[1] = r1(hAt(e[0], e[2]));
+	}
+}
+for (const [name, data] of Object.entries(shaped.files)) fs.writeFileSync(path.join(OUT, name), zlib.deflateSync(data, { level: 9 }));
 
 // ---- outputs -------------------------------------------------------------------------------------------------------
 fs.mkdirSync(OUT, { recursive: true });

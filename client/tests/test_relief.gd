@@ -90,6 +90,33 @@ func run(t) -> void:
 				off.append(s.id)
 		t.eq(off, [], "%s: its places lie on the ground as written" % r.id)
 
+	# the crop parcels lie on the ground they are drawn on
+	var parcels := 0
+	var lifted := []
+	for key in ["13_7", "14_10", "18_8", "3_11"]:
+		if not w._chunks.has(key):
+			continue
+		var n: Node3D = (load("res://assets/world/" + str(w._chunks[key].file)) as PackedScene).instantiate()
+		w._drape(n, Transform3D.IDENTITY)
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			var mat := mi.get_surface_override_material(0) if mi.mesh else null
+			if mat == null or mat != w.material(0):
+				continue
+			var to := Transform3D.IDENTITY
+			var up: Node = mi
+			while up is Node3D:
+				to = (up as Node3D).transform * to
+				up = up.get_parent()
+			var arr := mi.mesh.surface_get_arrays(0)
+			for i: int in arr[Mesh.ARRAY_INDEX]:
+				var q: Vector3 = to * arr[Mesh.ARRAY_VERTEX][i]
+				var over: float = q.y - h.call(q.x, q.z)
+				parcels += 1
+				if over < 0.03 or over > 0.6:
+					lifted.append("%d,%d %.2f" % [int(q.x), int(q.z), over])
+		n.free()
+	t.ok(parcels > 1000 and lifted.size() < parcels / 200, "the crop parcels lie on the new ground (%d of %d corners do not: %s)" % [lifted.size(), parcels, lifted.slice(0, 4)])
+
 	# the roads keep their ground, the race's rings hang free
 	var off_road := []
 	var AN = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/anchors.json"))

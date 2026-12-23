@@ -22,7 +22,7 @@ Run them in that order after any change; each reads what the one before wrote. A
 ## What stays where it is
 
 Every anchor, place, story point, errand, camp, chest, cairn, puzzle, wind bell, wind post, road (10 m either side) and
-every collider of a structure keeps its ground to the centimetre. Round it the ground may only change as fast as a bank
+every collider of a structure keeps its ground to the centimetre, and so do the rice banks and the crop plots by the coast. Round it the ground may only change as fast as a bank
 stands: at most 0.24 d + 0.0065 d² metres at d metres from it. The distance is made uneven and blurred, or each kept
 place would stand on a round plinth. Three things do not hold the ground: flight rings (they hang in the air; `rings` in
 the generator lists them, the ground may sink under one but must not rise into it), the hilltop stars (`pk_*`, they take the
@@ -67,6 +67,9 @@ grid and laid back on the 2 m grid with a cubic B-spline, so smooth ground stays
   mirror works on it. (Lake Kawaguchi, Lake Matheson, Bled.)
 - **West brook**: from (-455, -532) through the Hollow Cedars' gorge to the sea at Cedar Cove.
 
+- **The great fall** of the table mountain drops 674 m into a plunge gorge under its east rim, 6 m deep, that the sea
+  reaches through the Pillar Bay's arm.
+
 `regions.json` `rivers` holds the new courses as [x, z, half width].
 
 ## The coast
@@ -91,7 +94,26 @@ places for landmarks, small scenes and activities.
 | 白梳滩 white_combs | (520, 830) | crescent dunes 15 to 28 m high with rain lagoons, seven fins in the surf | Lençóis Maranhenses |
 | 镜滩 glass_flats | (-2020, 330) | a tidal plain with creeks behind a low scarp, islets | Panjin, Uyuni, the Wadden Sea |
 | 灯芯泽 lampwick_fen | (-380, 70) | pools at 13.2 m in rows between strings of peat | string bogs of Lapland |
-| 天水阶 sky_stair | (-868, 78) | a hill of water terraces, 3.2 m a step, 76 m high | Honghe, Shiroyone Senmaida |
+| 天水阶 sky_stair | (-868, 78) | a hill of water terraces, 2.8 m a step, 76 m high | Honghe, Shiroyone Senmaida |
+
+A 2 m grid cannot hold a step narrower than about three cells: its rim turns into a saw blade. So the terraces are not in
+the height grid. The hill there is plain and lies one step lower, and `data/map/stair.bin` (zlib of int16 pairs on a 4 m
+grid, the row's `cut` says where) gives for every point t, the height the terraces follow (paddy k lies where t is between
+k and k + 1 steps, level at k steps), and w, how deep they are cut (0 at the foot, 1000 on the hill). The region's script
+builds paddies, banks and walls from it.
+
+## Walls
+
+After the regions, `walls()` in `relief.mjs` goes over every steep place that was moved: no wall is steeper than 4.4 : 1
+(only tops give way), its crest is rounded, and steep contour lines and shores are combed straight, or they would show the
+grid's steps as teeth. The organ shore's columns are meant to be steps and are left out; the painted downs keep most of
+their rills.
+
+## What lies on the ground
+
+Trees, stones and small plants are set down on the new ground when their chunk loads (`ground_block`, `ground_cyl`). The
+crop plots are baked meshes that lie on the ground: `drape()` moves each corner with it and leaves out what would hang on a
+cliff.
 
 ## The patch file
 
@@ -104,6 +126,6 @@ deltas, so `delta_at(x, z)` is one lookup; later edits of the ground (town terra
 
 ## Tests
 
-`tests/test_relief.gd` (the lake, the gorge, the Edge, the brooks, the coves, the regions, the roads), `tests/test_landforms.gd`
+`tests/test_relief.gd` (the lake, the gorge, the Edge, the brooks, the coves, the regions, the crop plots, the roads), `tests/test_landforms.gd`
 (every fixed place keeps its ground), `tests/test_woods.gd` (no plant stands in water or on a cliff), `tests/test_map.gd` (the
 map's picture belongs to this patch).

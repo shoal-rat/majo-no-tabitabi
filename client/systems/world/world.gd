@@ -1784,6 +1784,8 @@ func _on_loaded(path: String, res) -> void:
 		var t0 := Time.get_ticks_usec()
 		var n: Node3D = (res as PackedScene).instantiate()
 		_apply_materials(n)
+		if _mp and _mp.touches(key):
+			_drape(n, Transform3D.IDENTITY)
 		if not path.contains("/flooded/"):
 			trim.attach(n, _chunks.get(key, {}), material_factory, details.material())
 			details.attach(n, _chunks.get(key, {}), height_at)
@@ -1848,6 +1850,22 @@ func _apply_materials(n: Node) -> void:
 						_moss.attach(mi, s, details.material())
 	for c in n.get_children():
 		_apply_materials(c)
+
+
+## The crop parcels of a static chunk lie on the ground, so they follow it (map_patch.gd drape()).
+func _drape(n: Node, to: Transform3D) -> void:
+	if n is Node3D:
+		to *= (n as Node3D).transform
+	var mi := n as MeshInstance3D
+	if mi and mi.mesh and mi.mesh.get_surface_count() == 1:
+		var m := mi.mesh.surface_get_material(0)
+		var id := int((m.resource_name if m else String(mi.name)).trim_prefix("wm"))
+		if id >= 0 and id < _mat_rows.size() and str(_mat_rows[id].get("name", "")) == "flora-fields":
+			mi.mesh = _mp.drape(mi.mesh, to, self)
+			if mi.mesh:
+				mi.set_surface_override_material(0, material(id))
+	for c in n.get_children():
+		_drape(c, to)
 
 
 ## The client material of a web material id (materials.json row), shared by every chunk.

@@ -14,6 +14,7 @@ extends RefCounted
 ##   touches(key) -> bool                a 256 m chunk overlaps the patch
 ##   ground_block(buf, stride, W)        one instance block set down on the new ground (drops removed)
 ##   ground_cyl(c, W) -> Array           a flora trunk collider moved with its tree ([] = dropped)
+##   drape(mesh, xf, W) -> ArrayMesh     a baked mesh that lies on the ground (the crop parcels) laid on the new ground
 ##   lod_tiles                           Vector2i -> true: terrain tiles kept at LOD 2 or finer at any distance
 ##   snow / snow_at(x, z)                the Frostwatch's snow mask (where the snow lies, 0..1)
 
@@ -313,6 +314,43 @@ func ground_block(buf: PackedFloat32Array, stride: int, W, flora := false,
 	if not ids.is_empty():
 		ids.resize(n / stride)
 	out.resize(n)
+	return out
+
+
+## A baked mesh that lies on the ground lies on the new ground: every vertex keeps its height over it, and what would
+## hang on a cliff, lie in water or far up on a landform is left out (null: nothing is left). One surface; xf: to the world.
+func drape(mesh: Mesh, xf: Transform3D, W) -> ArrayMesh:
+	var arr := mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var back := xf.affine_inverse()
+	var turn := back.basis.orthonormalized()
+	var gone := PackedByteArray()
+	gone.resize(v.size())
+	for i in v.size():
+		var q := xf * v[i]
+		var d := delta_at(q.x, q.z)
+		if d == 0.0:
+			continue
+		var up: Vector3 = W.ground_normal(q.x, q.z)
+		gone[i] = 1 if absf(d) > 60.0 or q.y + d < 0.6 or up.y < 0.84 else 0
+		q.y += d
+		v[i] = back * q
+		nrm[i] = turn * up
+	var keep := PackedInt32Array()
+	for k in range(0, idx.size(), 3):
+		if gone[idx[k]] + gone[idx[k + 1]] + gone[idx[k + 2]] == 0:
+			keep.append(idx[k])
+			keep.append(idx[k + 1])
+			keep.append(idx[k + 2])
+	if keep.is_empty():
+		return null
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_INDEX] = keep
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return out
 
 
