@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://render/colour_space.gdshaderinc"
+
 uniform vec4 wing = vec4(0.0, 0.0, 0.3, 1.0);   // open 0..1, phase of the beat, sweep back, fan
 uniform vec4 air = vec4(0.0, 0.0, 0.0, 1.0);    // strength of the beat, bank, flutter, light
 
@@ -67,5 +69,5 @@ void fragment() {
 	col *= mix(0.74, 1.0, smoothstep(0.02, 0.34, along));
 	float hem = max(smoothstep(0.70 - px, 0.92, ac), smoothstep(0.93, 1.0, along));
 	col = mix(col, vec3(1.02, 0.46, 0.10), hem * 0.72);
-	ALBEDO = col * air.w;
+	ALBEDO = mv_surface_out(col * air.w);
 }

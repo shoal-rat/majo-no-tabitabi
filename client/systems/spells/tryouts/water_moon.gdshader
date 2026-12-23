@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 #include "res://render/local.gdshaderinc"
+#include "res://render/colour_space.gdshaderinc"
 #include "res://systems/spells/tryouts/moon_face.gdshaderinc"
 MV_LOCAL vec4 moon = vec4(1.0, 0.0, 0.0, 0.0);   // strength, calm
 
@@ -31,6 +32,6 @@ void fragment() {
 	float halo = pow(max(0.0, 1.0 - length(q)), 2.4) * (0.22 + 0.30 * calm);
 	float wave = fract(TIME * 0.22);
 	float ring = smoothstep(0.02, 0.0, abs(length(q) - wave * 0.98)) * (1.0 - wave) * 0.25 * (0.4 + rough);
-	ALBEDO = mix(vec3(0.50, 0.62, 0.95), c, disc);
+	ALBEDO = mv_surface_out(mix(vec3(0.50, 0.62, 0.95), c, disc));
 	ALPHA = clamp(disc * 0.96 + halo * (1.0 - disc) + ring, 0.0, 1.0) * moon.x;
 }

@@ -559,6 +559,7 @@ func _kinkan_open(k: Dictionary) -> void:
 	for part in ["inner", "outer"]:
 		var mat := ShaderMaterial.new()
 		mat.shader = COLUMN
+		mat.render_priority = 1          # over the crowns of the trees behind it, which are drawn as glass too
 		if part == "outer":
 			mat.set_shader_parameter("thread", 0.02)
 			mat.set_shader_parameter("foot", 0.0)

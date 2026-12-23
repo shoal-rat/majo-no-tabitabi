@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 
 #include "res://render/local.gdshaderinc"
+#include "res://render/colour_space.gdshaderinc"
 MV_LOCAL vec4 seal = vec4(1.0, 0.0, 0.0, 0.0);
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -40,6 +41,6 @@ void fragment() {
 	ink *= smoothstep(0.0, 0.25, there - length(q) * 0.35);
 	float dot_ = smoothstep(0.075, 0.06, length(q - turn(vec2(0.44, -0.46), n * 0.7))) * smoothstep(0.55, 0.9, seal.x);
 	float bloom = pow(max(0.0, 1.0 - length(q)), 2.0) * 0.10 * seal.x;
-	ALBEDO = mix(vec3(0.045, 0.040, 0.085), vec3(0.72, 0.10, 0.07), dot_);
+	ALBEDO = mv_surface_out(mix(vec3(0.045, 0.040, 0.085), vec3(0.72, 0.10, 0.07), dot_));
 	ALPHA = clamp(max(ink, dot_) + bloom, 0.0, 1.0);
 }

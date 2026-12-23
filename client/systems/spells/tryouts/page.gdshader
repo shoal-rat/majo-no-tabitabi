@@ -2,6 +2,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://render/colour_space.gdshaderinc"
+
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 void vertex() {
@@ -16,5 +18,5 @@ void fragment() {
 	float ink = frame * word * smoothstep(0.30, 0.16, abs(fract(q.y) - 0.5) + 0.06 * sin(q.x * 9.0 + row));
 	ink *= step(0.5, mod(row, 7.0));
 	vec3 paper = mix(vec3(1.0, 0.94, 0.78), vec3(1.0, 0.80, 0.46), smoothstep(0.35, 0.52, max(abs(UV.x - 0.5), abs(UV.y - 0.5))));
-	ALBEDO = mix(paper, vec3(0.32, 0.18, 0.22), ink * 0.8);
+	ALBEDO = mv_surface_out(mix(paper, vec3(0.32, 0.18, 0.22), ink * 0.8));
 }

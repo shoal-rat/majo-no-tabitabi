@@ -59,6 +59,7 @@ func build() -> void:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = preload("res://systems/spells/tryouts/ink_seal.gdshader")
+		_mat.render_priority = 1         # over the crowns of the trees, which are drawn as glass too
 	var E = G.sys("elements")
 	for i in N:
 		var a := TAU * i / N

@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 #include "res://render/local.gdshaderinc"
+#include "res://render/colour_space.gdshaderinc"
 #include "res://systems/spells/tryouts/moon_face.gdshaderinc"
 MV_LOCAL vec4 held = vec4(1.0, 0.0, 0.0, 0.0);
 
@@ -26,7 +27,7 @@ void fragment() {
 		float rays = 0.7 * pow(abs(cos(a * 3.0 + TIME * 0.30)), 18.0) + 0.5 * pow(abs(cos(a * 2.0 - TIME * 0.21 + 0.9)), 30.0);
 		rays *= pow(away, 1.8) * smoothstep(0.08, 0.24, r);
 		vec3 col = mix(vec3(1.35, 0.62, 0.10), vec3(1.75, 1.22, 0.42), smoothstep(0.55, 0.05, r));
-		ALBEDO = mix(col, vec3(1.95, 1.75, 1.15), heart);
+		ALBEDO = mv_surface_out(mix(col, vec3(1.95, 1.75, 1.15), heart));
 		ALPHA = clamp(heart + 0.95 * pow(away, 2.6) + rays, 0.0, 1.0) * held.x;
 	} else if (held.y > 1.5) {
 		// drawn like a page's ornament: the ring closes as it comes, the star opens in it
@@ -36,7 +37,7 @@ void fragment() {
 		vec2 k = abs(q) / 0.40;
 		float star = 1.0 - smoothstep(0.97, 1.05, pow(k.x, 0.46) + pow(k.y, 0.46));
 		float glow = pow(away, 2.4) * 0.65;
-		ALBEDO = mix(mix(vec3(1.30, 0.62, 0.12), vec3(1.85, 1.28, 0.42), smoothstep(0.8, 0.2, r)), vec3(1.95, 1.72, 1.10), star);
+		ALBEDO = mv_surface_out(mix(mix(vec3(1.30, 0.62, 0.12), vec3(1.85, 1.28, 0.42), smoothstep(0.8, 0.2, r)), vec3(1.95, 1.72, 1.10), star));
 		ALPHA = clamp(ring + star + glow, 0.0, 1.0) * held.x;
 	} else {
 		vec2 p = q / R;
@@ -52,7 +53,7 @@ void fragment() {
 			drip = max(drip, (1.0 - smoothstep(0.012, 0.026, length(d))) * (1.0 - t) * smoothstep(0.0, 0.1, t));
 		}
 		float halo = pow(away, 2.2) * 0.62;
-		ALBEDO = mix(vec3(0.62, 0.80, 1.45), c, disc);
+		ALBEDO = mv_surface_out(mix(vec3(0.62, 0.80, 1.45), c, disc));
 		ALPHA = clamp(disc + (halo + drip) * (1.0 - disc), 0.0, 1.0) * held.x;
 	}
 }

@@ -49,7 +49,7 @@ void fragment() {
 	float gilt = smoothstep(0.84, 0.90, part.y);
 	paper = mix(paper, vec3(1.0, 0.62, 0.16), gilt);
 	ALBEDO = mv_surface_out(paper);
-	EMISSION = mix(vec3(1.0, 0.80, 0.46), vec3(1.0, 0.70, 0.22), gilt) * paper * pose.w * (1.0 + gilt);
+	EMISSION = mv_surface_out(mix(vec3(1.0, 0.80, 0.46), vec3(1.0, 0.70, 0.22), gilt) * paper * pose.w * (1.0 + gilt));
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 }

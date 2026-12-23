@@ -4,6 +4,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
+#include "res://render/colour_space.gdshaderinc"
+
 uniform vec4 heart : source_color = vec4(1.0, 0.93, 0.70, 1.0);
 uniform vec4 rim : source_color = vec4(1.0, 0.66, 0.16, 1.0);
 uniform vec4 shape = vec4(1.0, 0.5, 1.0, 60.0);
@@ -45,6 +47,6 @@ void fragment() {
 	float fade = smoothstep(0.0, 2.2, y) * (1.0 - smoothstep(0.30, 1.0, v_p.y));
 	fade *= smoothstep(1.0 - shape.z, 1.0 - shape.z + 0.06, v_p.y + step(1.0, shape.z));
 	float hot = clamp(deep * deep * body + line, 0.0, 1.0);
-	ALBEDO = mix(rim.rgb * 1.75, heart.rgb * 2.35, hot * hot);
+	ALBEDO = mv_surface_out(mix(mv_linear_input(rim.rgb) * 1.75, mv_linear_input(heart.rgb) * 2.35, hot * hot));
 	ALPHA = clamp(air + line, 0.0, 1.0) * fade * alpha;
 }

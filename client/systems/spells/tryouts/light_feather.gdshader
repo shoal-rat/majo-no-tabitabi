@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 #include "res://render/local.gdshaderinc"
+#include "res://render/colour_space.gdshaderinc"
 MV_LOCAL vec4 look = vec4(1.0, 0.0, 0.0, 0.0);   // feather: strength, own phase, caught 0..1, the next to take 0..1; motes: strength, first feather left
 
 varying flat float kind;       // 0 feather, 1 halo, 2 mote
@@ -44,7 +45,7 @@ void vertex() {
 void fragment() {
 	if (kind > 1.5) {
 		float r = length(UV * 2.0 - 1.0);
-		ALBEDO = mix(vec3(1.70, 0.92, 0.22), vec3(1.90, 1.62, 1.05), smoothstep(0.55, 0.1, r));
+		ALBEDO = mv_surface_out(mix(vec3(1.70, 0.92, 0.22), vec3(1.90, 1.62, 1.05), smoothstep(0.55, 0.1, r)));
 		ALPHA = smoothstep(1.0, 0.35, r) * 0.85 * glow * look.x;
 	} else if (kind > 0.5) {
 		vec2 q = UV * 2.0 - 1.0;
@@ -52,14 +53,14 @@ void fragment() {
 		float a = atan(q.y, q.x);
 		float ring = smoothstep(0.045, 0.012, abs(r - 0.80)) * (0.62 + 0.38 * sin(a * 3.0 + TIME * 0.9 + look.y)) * max(look.w, look.z);
 		float body = pow(max(0.0, 1.0 - r / 0.78), 1.7) * 0.55;
-		ALBEDO = mix(vec3(1.55, 0.74, 0.16), vec3(1.85, 1.20, 0.42), ring);
+		ALBEDO = mv_surface_out(mix(vec3(1.55, 0.74, 0.16), vec3(1.85, 1.20, 0.42), ring));
 		ALPHA = clamp(body + ring * 0.9, 0.0, 1.0) * look.x * (1.0 - look.z);
 	} else {
 		float ac = abs(UV.y);
 		vec3 col = mix(vec3(1.55, 0.86, 0.24), vec3(1.80, 1.52, 0.98), smoothstep(0.05, 0.8, UV.x));
 		col = mix(col, vec3(1.92, 1.82, 1.50), 0.8 * (1.0 - smoothstep(0.05, 0.12, ac)));
 		col = mix(col, vec3(0.86, 0.36, 0.08), 0.85 * smoothstep(0.70, 0.95, ac));
-		ALBEDO = col;
+		ALBEDO = mv_surface_out(col);
 		ALPHA = look.x * (1.0 - smoothstep(0.2, 1.0, look.z));
 	}
 }
