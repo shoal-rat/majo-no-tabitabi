@@ -60,7 +60,8 @@ answers whether it is raining at a point.
 - **The dry pockets.** While the weather is fair no cloud forms over the City of Magic's plateau (780 × 650 m), the snow and
   the cool water: the pictures of the city keep their sun. `mv_cloud_pocket` holds the city's, drifting some 30 m to and fro
   with a strength of (.22 + .05·growing)·dry, dry = 1 − smoothstep(.46, .80, max(cover, rain)); `mv_map_dry_a/b` the other
-  two. `cloud_dry` takes them off the clouds' plan, so the clouds, their shadows and the beams share them.
+  two. `cloud_hollow` cuts them out of the clouds' solid as cones that widen upward and shrink as the front comes in, so the
+  clouds, their shadows and the beams share them.
 - **The clouds over the world** (`cloud_veil.gdshader`, one full-screen pass over the land, premultiplied). It reads the
   picture the dome shows, takes each pixel's cloud where it stands before the land, and colours it the same way. From above,
   the gate, the towers and the peaks sink into a bank and come back in its gaps.

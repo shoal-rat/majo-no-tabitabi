@@ -225,6 +225,24 @@ static func make_billow() -> ImageTexture3D:
 	return t
 
 
+## The clouds' heads (render/tex/cloud_solid.png, cloud_banks.png): a volume whose slices, `high` lines each, lie under one
+## another.
+static func make_solid(path: String, high := 24) -> ImageTexture3D:
+	var sheet: Texture2D = load(path)
+	if sheet == null:
+		return null
+	var img := sheet.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var slices: Array[Image] = []
+	for z in img.get_height() / high:
+		slices.append(img.get_region(Rect2i(0, z * high, img.get_width(), high)))
+	var t := ImageTexture3D.new()
+	t.create(Image.FORMAT_RGBA8, img.get_width(), high, slices.size(), false, slices)
+	return t
+
+
 func _build() -> void:
 	var root: Node = G.world_root if G.world_root else self
 	sky_mat = ShaderMaterial.new()
@@ -233,10 +251,10 @@ func _build() -> void:
 	clouds = CloudView.new()
 	clouds.put("cloud_billow", _billow)
 	clouds.put("cloud_plan", load("res://render/tex/cloud_plan.png"))
-	clouds.put("cloud_near", load("res://render/tex/cloud_near.png"))
+	clouds.put("cloud_solid", make_solid("res://render/tex/cloud_solid.png"))
 	banks = CloudBanks.new()
 	banks.mat.set_shader_parameter("cloud_billow", _billow)
-	banks.mat.set_shader_parameter("cloud_plan", load("res://render/tex/cloud_banks.png"))
+	banks.mat.set_shader_parameter("cloud_solid", make_solid("res://render/tex/cloud_banks.png"))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -765,6 +783,7 @@ func _update(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("mv_cloud_depth", cloud_top - cloud_base)
 	RenderingServer.global_shader_parameter_set("mv_cloud", Vector4(shape.x, cloud_base, lerpf(0.734, 0.785, overcast) * (1.0 - ecl), 1.0 if _q.get("cloud_shadows", true) else 0.0))
 	clouds.put("cloud_shape", shape)
+	clouds.put("cloud_piles", shape.x > 0.33 or cam == null or cam.global_position.y > cloud_base)   # a closed deck hides the piles over it
 	# the showers one sees from afar: the fronts' waves (_front) under a sky grey enough to rain
 	var curtains := smoothstep(0.15, 0.60, under) * (1.0 - 0.8 * ecl)
 	clouds.put("rain_front", Vector4(fmod(time * 0.0115 - 0.87, TAU), fmod(time * 0.0075 + 0.4, TAU), fmod(time * 0.016, TAU), curtains))

@@ -27,7 +27,7 @@ float survey_column(vec2 xz) {
 		float b = float(i + 1) / float(steps);
 		b *= b;
 		float go = (b - a) * way;
-		depth += go * clamp(0.5 + cloud_mass(p + sun * (0.5 * (a + b) * way), 1.0) / max(0.8 * go, 26.0), 0.0, 1.0);
+		depth += go * clamp(0.5 + cloud_mass(p + sun * (0.5 * (a + b) * way)) / max(0.8 * go, 26.0), 0.0, 1.0);
 		a = b;
 	}
 	return exp(-min(12.0, depth * cloud_shape.z * 0.016));

@@ -186,7 +186,9 @@ func run(t) -> void:
 	var clouds = sky.clouds
 	var billow: ImageTexture3D = clouds.get_param("cloud_billow")
 	t.ok(billow != null and billow.get_width() == 96 and billow.get_depth() == 96 and billow.has_mipmaps(), "the clouds' lobes are there with their far steps")
-	t.ok(clouds.get_param("cloud_plan") != null and clouds.get_param("cloud_near") != null, "the clouds' plan and its map of empty air are there")
+	var heads: ImageTexture3D = clouds.get_param("cloud_solid")
+	t.ok(heads != null and heads.get_width() == 384 and heads.get_height() == 24 and heads.get_depth() == 384, "the clouds' heads are there, a tile of 12 km")
+	t.ok(clouds.get_param("cloud_plan") != null and sky.banks.mat.get_shader_parameter("cloud_solid") != null, "and the grey deck's plan and the giants' heads")
 	var pics: Array[Texture2D] = clouds.pictures()
 	t.ok(sky.sky_mat.get_shader_parameter("cloud_view") == pics[0] and sky.sky_mat.get_shader_parameter("cloud_view_b") == pics[1], "the dome shows the clouds' picture")
 	t.ok(sky.sky_mat.get_shader_parameter("cloud_banks") == sky.banks.get_texture(), "and the giants on the horizon behind it")

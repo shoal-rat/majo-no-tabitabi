@@ -28,7 +28,7 @@ vec4 rain_curtains(vec3 dir, vec4 c) {
 		float hang = 1.0 - smoothstep(-20.0, 70.0, p.y - mv_cloud.y);
 		if (hang <= 0.0 && climb > 0.0) break;
 		vec2 lean = p.xz + mv_wind.xy * (p.y * 0.30);   // the wind slants them
-		float falls = rain_falls(p.xz), core = smoothstep(0.62, 0.92, cloud_plan_at(lean, 1.0).x);
+		float falls = rain_falls(p.xz), core = smoothstep(0.62, 0.92, cloud_plan_at(lean, 1.0));
 		float a = hang * max(core * mix(smoothstep(0.0, 0.8, p.y / mv_cloud.y), 1.0, falls), 0.5 * falls) * rain_front.w;
 		if (a <= 0.004) continue;
 		float strand = textureLod(cloud_billow, vec3(lean.x / 700.0, 0.2, lean.y / 700.0), 0.0).r;
