@@ -94,12 +94,14 @@ the road in front of the gate. Its checkpoint stays on the original route.
 
 The bake's 539 houses in the City of Magic shared four painted window grids. `facades.gd` hides those walls and gives
 every house a front of its own, chosen by its number and stable from run to run: ten recipes (burgher, palazzo, brick,
-tower, painted, slate, lodge and three timber frames) of a lower and an upper wall, windows floor by floor (ten kinds, a
-loggia and an arcade), shutters, bands, a blind bay with a niche, a sundial, wall ties or a walled-up window, murals and
-climbing plants on the free sides. Pigments come in four families that drift through the quarters, and neighbours
-differ. A front is one instanced quad per free wall; `render/facade.gdshader` finds reveal, pane and a small room behind
-it along the view ray and lets hoods, sills and shutters throw their shadow along the sun. Rooms light up one by one
-after dusk by the journey clock. The upper storeys of the two inns, which are rooms of `parts.json`, take the same way.
+tower, painted, slate, lodge and three timber frames) of a lower and an upper wall, windows floor by floor (ten kinds,
+a loggia and an arcade), shutters, bands, a blind bay with a niche, a sundial, wall ties or a walled-up window, murals
+and climbing plants on the free sides; a side wall over an open place is dressed like a front (`on_show`). Pigments
+come in four families that drift through the quarters, and neighbours differ. A front is one instanced quad per free
+wall; `render/facade.gdshader` finds reveal, pane and a small room behind it along the view ray and lets hoods, sills
+and shutters throw their shadow along the sun. Rooms light up one by one after dusk by the journey clock, and a lit
+room licks the reveal and the wall round its window. The upper storeys of the two inns, which are rooms of
+`parts.json`, take the same way.
 
 - `data/city_houses.json` (`tools/world/city_houses.py`): the houses read back from the bake, with the open space in
   front of each storey so that nobody has a window onto a neighbour's wall.
@@ -123,11 +125,12 @@ that order. Each file keeps the hash of the chunk it was made from; a chunk that
 
 ## Villages and farms
 
-`tools/world/village_parts.py` places wood piles, benches, flower beds, casks, crates, tubs, ivy and climbing roses by the
-houses of the home town and the crown country, the footing of field stones and the dress of the forest cottage, and
-the crown country's gate: arms and a raised grille in the arch, cloth and fires on the towers. Same rows and same tests
-as the City's. Round every house outside the City the grass gives way to trodden earth (`yard_ground.gd`, distances
-from `data/wall_frames.json`).
+`tools/world/village_parts.py` places wood piles, benches, flower beds, casks, crates, tubs, ivy and climbing roses by
+the houses of the home town and the crown country; the fronts of her home and of the teacher's cottage (posts, braces,
+a round light in the gable, carved barge boards, a tiled hood over the door, field stones at the foot; `house_kit.gd`
+`FRONTS`); and the crown country's gate: arms and a raised grille in the arch, cloth and fires on the towers. Same
+rows and same tests as the City's. Round every house outside the City the grass gives way to trodden earth
+(`yard_ground.gd`, distances from `data/wall_frames.json`).
 
 Real places behind both: Prague's Lesser Town and the lanes of Graz (tall fronts, each its own lime wash, house signs),
 Naples' Spanish Quarter (washing and life on balconies over a dim street), Bologna (arcades under painted beams),

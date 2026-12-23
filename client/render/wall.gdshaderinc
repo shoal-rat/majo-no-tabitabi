@@ -24,7 +24,7 @@ vec3 mv_beam(vec3 c, int n) {
 	if (how == 4) return vec3(0.62, 0.52, 0.37) * clamp(l / 0.075, 0.75, 1.15);
 	return how == 5 ? l * vec3(2.05, 1.95, 1.75) : c * vec3(0.46, 0.44, 0.50);
 }
-vec3 mv_wash(vec3 c, int k) { return WASH[k & 7] * clamp(mv_lum(c) / 0.42, 0.80, 1.12); }
+vec3 mv_wash(vec3 c, int k) { return WASH[k & 7] * clamp(0.55 + 0.45 * mv_lum(c) / 0.42, 0.88, 1.08); }
 
 // Masonry in running bond, no two stones alike: x cover of the stone (0 in the joint), y its edge light (+ along the
 // top, - along the foot), z the stone's own number 0..1, w how far inside the stone (0 edge .. 1 heart).
@@ -75,14 +75,15 @@ vec3 mv_ashlar(vec3 c, vec2 p, float above, vec4 br, float fw) {
 	vec4 chip = texture(wall_tex, p / 1.45 + 0.19);
 	vec4 b = mv_bond(p + (chip.rg - 0.5) * 0.045 * hand, vec2(0.66, 0.36), 0.022, 0.8, fw);
 	float near_k = 1.0 - smoothstep(0.05, 0.15, fw);
-	c = mix(c, mv_lum(c) * vec3(1.08, 0.99, 0.92), 0.42);           // a quarry's grey under the ochre
+	c *= max(1.0, 0.35 + 0.21 / max(mv_lum(c), 0.05));              // the bake's own dirt is dark enough for a cellar
+	c = mix(c, mv_lum(c) * vec3(1.12, 0.99, 0.87), 0.42);           // a quarry's grey under the ochre
 	vec3 s = c * (1.0 + near_k * (0.26 * (b.z - 0.5) + 0.13 * b.y) + 0.26 * (br.r - 0.5));
-	s *= mix(vec3(0.93, 0.98, 1.07), vec3(1.05, 1.0, 0.93), clamp(br.g + 0.35 * (b.z - 0.5) * near_k, 0.0, 1.0));
+	s *= mix(vec3(0.95, 0.98, 1.05), vec3(1.07, 1.0, 0.91), clamp(br.g + 0.35 * (b.z - 0.5) * near_k, 0.0, 1.0));
 	float way = b.z < 0.5 ? 0.9 : -0.7;
 	float stroke = texture(wall_tex, vec2(p.x + way * p.y, p.y - way * p.x) * vec2(0.36, 1.9) + b.z * 7.0).r - 0.5;
 	float spall = smoothstep(0.900, 0.915, chip.a) - smoothstep(0.900, 0.915, texture(wall_tex, (p + vec2(0.004, 0.012)) / 1.45 + 0.19).a);
 	s *= 1.0 + hand * (0.30 * stroke + 0.34 * (chip.r - 0.5) - 0.11 * smoothstep(0.900, 0.915, chip.a) - 0.30 * spall + 0.16 * smoothstep(0.16, 0.0, b.w) * step(0.0, b.y));
-	s *= mix(vec3(0.60, 0.59, 0.60), vec3(1.0), b.x) * mix(0.80, 1.05, smoothstep(0.0, 14.0, above));
+	s *= mix(vec3(0.60, 0.59, 0.60), vec3(1.0), b.x) * mix(0.88, 1.06, smoothstep(0.0, 14.0, above));
 	return mv_splash(s * (1.0 - 0.20 * br.b), above, br);
 }
 
@@ -125,9 +126,10 @@ vec3 mv_plaster(vec3 c, vec2 p, float above, float below, float tall, float wear
 	bare = 0.0;
 	if (share > 0.004 && b9.a > t - 0.12) {
 		float over = smoothstep(t, t + soft, texture(wall_tex, (p + vec2(0.015, 0.045)) / 9.0 + 0.13).a);
-		float coat = smoothstep(t - 0.045, t - 0.045 + soft, b9.a);
+		float rim = t - 0.012 - 0.050 * smoothstep(0.35, 0.75, b3.g);
+		float coat = smoothstep(rim, rim + soft, b9.a);
 		bare = smoothstep(t, t + soft, b9.a);
-		c = mix(c, c * vec3(0.74, 0.65, 0.55) * (0.94 + 0.20 * small_), coat);
+		c = mix(c, mix(c, mv_lum(c) * vec3(1.05, 0.95, 0.82), 0.45) * (0.80 + 0.16 * small_), coat);
 		c *= 1.0 + 0.24 * over * (1.0 - bare);
 		c = mix(c, mv_brick(p, vec3(0.46, 0.215, 0.135), fw) * (0.82 + 0.3 * small_) * mix(0.55, 1.0, over), bare);
 	}
@@ -141,7 +143,8 @@ vec3 mv_boards(vec3 c, vec2 p, float above, float below, float fw) {
 	float r = mv_hash1(n) - 0.5, r2 = mv_hash1(n + 31.0) - 0.5, l = mv_lum(c);
 	vec4 b = texture(wall_tex, p / 7.9 + 0.23);
 	float grain = texture(wall_tex, vec2(p.y * 0.19 + r * 5.0, p.x * 1.6)).r - 0.5;
-	c *= 1.0 + near_k * (0.42 * r + 0.30 * grain) + 0.30 * (b.r - 0.5);
+	c *= 1.0 + near_k * (0.48 * r + 0.30 * grain) + 0.30 * (b.r - 0.5);
+	c *= mix(1.0, r2 > 0.43 ? 1.42 : r2 < -0.44 ? 0.66 : 1.0, near_k);              // one mended since, one gone black
 	c *= mix(vec3(0.92, 0.96, 1.08), vec3(1.14, 1.0, 0.80), clamp(0.55 + 1.4 * (b.g - 0.5) + 0.6 * r2 * near_k, 0.0, 1.0));
 	float rain = smoothstep(0.4, 2.8, below) * smoothstep(0.2, 1.5, above);
 	c = mix(c, l * vec3(1.85, 1.72, 1.56) * (1.0 + 0.5 * grain * near_k), rain * clamp(0.34 + 1.1 * (b.g - 0.5) + 0.5 * r2 * near_k, 0.0, 0.72));
@@ -151,19 +154,28 @@ vec3 mv_boards(vec3 c, vec2 p, float above, float below, float fw) {
 // Street paving in uneven slabs: pale and polished where people walk, dark, damp and mossy along the houses.
 // edge = metres to the next wall (4 = none near).
 vec3 mv_paving(vec3 c, vec2 p, float edge, float fw) {
-	vec4 b = mv_bond(p, vec2(0.92, 0.50), 0.022, 0.9, fw), br = texture(wall_tex, p / 7.3 + 0.21);
-	float near_k = 1.0 - smoothstep(0.05, 0.20, fw), stroke = br.r - 0.5;
+	// here and there a stretch was taken up and laid again in small setts
+	vec2 lot = p / vec2(2.76, 2.0) + 0.37;
+	bool setts = mv_hash2(floor(lot) * 7.0 + 3.0) < 0.11;
+	vec4 b = mv_bond(p, setts ? vec2(0.235, 0.20) : vec2(0.92, 0.50), 0.022, setts ? 0.4 : 0.9, fw), br = texture(wall_tex, p / 7.3 + 0.21);
+	float near_k = 1.0 - smoothstep(0.05, 0.20, fw), stroke = br.r - 0.5 + 0.55 * (texture(wall_tex, p / 26.0 + 0.47).r - 0.5);
+	if (setts) {
+		vec2 rim = (0.5 - abs(fract(lot) - 0.5)) * vec2(2.76, 2.0);
+		b.x *= mix(1.0, smoothstep(0.010, 0.026 + fw, min(rim.x, rim.y)), near_k);
+		c *= vec3(0.90, 0.92, 0.96);
+	}
 	float walk = smoothstep(0.7, 3.4, edge + 1.6 * stroke);
 	c *= 1.0 + near_k * (0.26 * (b.z - 0.5) + 0.05 * b.y) + 0.26 * stroke;
 	c *= mix(vec3(0.90, 0.97, 1.11), vec3(1.09, 1.0, 0.88), clamp(br.g + 0.45 * (fract(b.z * 7.0) - 0.5) * near_k, 0.0, 1.0));
-	c *= mix(vec3(0.66, 0.66, 0.70), vec3(1.07, 1.03, 0.97), walk);
+	c *= mix(vec3(0.68, 0.67, 0.70), vec3(1.15, 1.10, 1.02), walk);
 	// the gutter keeps its water, moss drinks from it and follows the joints out into the street
 	float gutter = 1.0 - smoothstep(0.14, 0.50, edge + 0.3 * stroke);
 	c *= 1.0 - vec3(0.42, 0.36, 0.30) * gutter;
 	vec3 moss = mix(vec3(0.030, 0.062, 0.016), vec3(0.120, 0.185, 0.048), clamp(0.5 + 1.6 * stroke, 0.0, 1.0));
 	float damp = (1.0 - smoothstep(0.3, 2.3, edge + 1.1 * (br.g - 0.5))) * smoothstep(0.34, 0.60, br.g);
 	c = mix(c, moss, 0.80 * damp * smoothstep(0.62, 0.30, b.w + 0.9 * (1.0 - gutter)) * near_k);
-	return mix(mix(c * mix(vec3(0.50, 0.47, 0.46), vec3(0.78, 0.74, 0.70), walk), moss, 0.9 * damp), c, b.x);
+	damp = max(damp, 0.75 * smoothstep(0.60, 0.72, br.g + 0.25 * stroke) * near_k);       // and here and there out in the open
+	return mix(mix(c * mix(vec3(0.46, 0.43, 0.42), vec3(0.62, 0.58, 0.55), walk), moss, 0.9 * damp), c, b.x);
 }
 
 // What a roof is covered with, by its own number id 0..1: slate where the bake had slate, else clay from one of the
@@ -274,22 +286,47 @@ vec4 mv_leaves(vec2 q, float m, int kind, float px, vec4 nz, bool rich) {
 	return vec4(c, a);
 }
 
-// Split firewood stacked against a wall: pale faces with their rings, some still in their bark, the dark between them.
-vec3 mv_logs(vec2 q, float fw) {
-	vec2 g = q / vec2(0.165, 0.150), i = floor(g), f = fract(g), at = vec2(0.0), id = i;
+// Round things in a heap, q in heaped cells: at = from here to the nearest one's middle, id = which it is; returns how far
+// its rim is (0 where two touch).
+float mv_heap(vec2 q, float loose, out vec2 at, out vec2 id) {
+	vec2 i = floor(q), f = fract(q);
 	float a = 9.0, b = 9.0;
+	at = vec2(0.0);
+	id = i;
 	for (int k = 0; k < 9; k++) {
 		vec2 c = vec2(float(k % 3), float(k / 3)) - 1.0;
-		vec2 d = c + 0.5 + 0.62 * (vec2(mv_hash2(i + c + 5.0), mv_hash2((i + c).yx + 23.0)) - 0.5) - f;
+		vec2 d = c + 0.5 + loose * (vec2(mv_hash2(i + c + 5.0), mv_hash2((i + c).yx + 23.0)) - 0.5) - f;
 		float l = dot(d, d);
 		if (l < a) { b = a; a = l; at = d; id = i + c; } else if (l < b) { b = l; }
 	}
-	float edge = sqrt(b) - sqrt(a), h = mv_hash2(id + 41.0), h2 = mv_hash2(id.yx + 3.0), near_k = 1.0 - smoothstep(0.010, 0.045, fw);
+	return sqrt(b) - sqrt(a);
+}
+
+// Split firewood stacked against a wall: pale faces with their rings, some still in their bark, the dark between them.
+vec3 mv_logs(vec2 q, float fw) {
+	vec2 at, id;
+	float edge = mv_heap(q / vec2(0.165, 0.150), 0.62, at, id);
+	float h = mv_hash2(id + 41.0), h2 = mv_hash2(id.yx + 3.0), near_k = 1.0 - smoothstep(0.010, 0.045, fw);
 	vec2 heart = at + 0.55 * (vec2(h2, fract(h * 9.0)) - 0.5) * step(0.35, h);      // split ones show their heart at a corner
 	float r = length(heart);
 	vec3 c = mix(vec3(0.50, 0.265, 0.110), vec3(0.76, 0.52, 0.27), h) * (1.0 - 0.32 * smoothstep(0.28, 0.0, r));
 	c *= 1.0 + near_k * (0.13 * sin(r * 46.0 + 3.0 * h2) - 0.45 * smoothstep(0.035, 0.0, abs(heart.x * h2 - heart.y * (1.0 - h2))) * step(0.55, h2));
 	c = mix(c, vec3(0.120, 0.070, 0.042), smoothstep(0.21, 0.12, edge) * step(h, 0.42));
 	c *= 1.0 - 0.55 * at.y;                                                          // lit from over the pile
-	return mix(vec3(0.028, 0.017, 0.012), c, mix(0.80, smoothstep(0.03, 0.11 + fw * 3.0, edge), near_k));
+	float whole = smoothstep(0.02, 0.09 + fw * 3.0, edge) * smoothstep(0.62, 0.55 - fw * 2.0, length(at));      // round: gaps where three meet
+	return mix(vec3(0.028, 0.017, 0.012), c, mix(0.80, whole, near_k));
+}
+
+// Field stones in lime, as the plough turned them up: no two of one size or colour, the joints drawn back and mossy at the
+// foot. above = metres over the ground.
+vec3 mv_rubble(vec2 q, float above, float fw) {
+	vec4 br = texture(wall_tex, q / 2.9 + 0.33), fine = texture(wall_tex, q / 0.83 + 0.7);
+	vec2 at, id;
+	float edge = mv_heap((q + 0.05 * (br.rg - 0.5)) / vec2(0.40, 0.255) + vec2(0.0, 0.31), 0.70, at, id);
+	float h = mv_hash2(id + 13.0), h2 = mv_hash2(id.yx + 29.0), near_k = 1.0 - smoothstep(0.02, 0.09, fw);
+	vec3 c = mix(mix(vec3(0.42, 0.345, 0.255), vec3(0.290, 0.295, 0.315), smoothstep(0.45, 0.55, h)), vec3(0.44, 0.300, 0.225), step(0.80, h));
+	c *= (0.78 + 0.50 * h2) * (1.0 + 0.40 * (br.r - 0.5) + near_k * 0.55 * (fine.r - 0.5));
+	c *= 1.0 - near_k * (0.75 * at.y + 0.18 * at.x);                                 // round, lit from above
+	vec3 lime = mix(vec3(0.150, 0.120, 0.088), vec3(0.075, 0.110, 0.030), smoothstep(0.42, 0.62, br.g + 0.25 * exp(-max(above, 0.0) / 0.18)));
+	return mv_splash(mix(lime, c, mix(0.86, smoothstep(0.05, 0.17 + 3.0 * fw, edge), near_k)), above, vec4(br.r, fine.g, br.ba));
 }

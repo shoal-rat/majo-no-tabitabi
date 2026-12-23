@@ -215,9 +215,13 @@ void fragment() {
 		vec2 run = normalize(vec2(n.z, -n.x) + vec2(1e-5)), p = vec2(dot(wall_at.xz, run), wall_at.y);
 		float px = 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		if (stone > 10.5) {
-			// a picture of the sheet; from 32 on a climbing plant (its cover in red), 36 a stack of firewood
+			// a picture of the sheet; from 32 on a climbing plant (its cover in red), 36 a stack of firewood, 37 field
+			// stones (red: their height over the ground)
 			float cell = floor(pigment.b * 64.0 + 0.5);
-			if (cell > 35.5) {
+			if (cell > 36.5) {
+				ALBEDO = mv_rubble(p, pigment.r * 2.0, px);
+				wall_light = mv_wall_light(pigment.r * 2.0, 99.0);
+			} else if (cell > 35.5) {
 				ALBEDO = mv_logs(p, px);
 			} else if (cell > 31.5) {
 				vec4 b = texture(wall_tex, p / 4.3 + 0.17), b2 = texture(wall_tex, p / 1.9 + 0.61);

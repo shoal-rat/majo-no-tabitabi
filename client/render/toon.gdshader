@@ -190,14 +190,21 @@ vec4 frame_roof(Frame f, vec2 xz) {
 		textureLod(frame_map, (vec2(at) + t) / vec2(size), 0.0).a * 4.0);
 }
 
+// The City's streets: thin bars the bake lays across the lanes as joints (their tops), and the star of eight rays let into
+// the paving before the fountain, which is brass here.
+const float JOINT_BARS = 30.091;
+bool in_star(vec3 p) { return distance(p.xz, vec2(-2165.0, -516.0)) < 6.6; }
+
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (surf.x == 6.0 && weather_k > 0.0) {        // old rafters: no ridge runs quite straight
 		float sag = sin(v_wp.x * 0.83 + 1.7 * sin(v_wp.z * 0.31)) * sin(v_wp.z * 0.71 + 1.3 * sin(v_wp.x * 0.27));
 		VERTEX.y += 0.075 * sag;
 	}
-	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0 && abs(v_wp.y - 30.085) < 0.008)
-		VERTEX.y -= 0.04;                          // joint bars the bake lays across the City's lanes: the paving has its own
+	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0) {
+		if (abs(v_wp.y - JOINT_BARS) < 0.004) VERTEX.y -= 0.12;                     // the paving has its own joints
+		else if (abs(v_wp.y - 30.18) < 0.004 && in_star(v_wp)) VERTEX.y -= 0.043;   // and nobody trips over the star
+	}
 }
 
 void fragment() {
@@ -236,9 +243,9 @@ void fragment() {
 			float lead = 1.0 - smoothstep(0.013, 0.035 + min(0.12, length(fwidth(lozenge)) * 0.3), min(line.x, line.y));
 			float close = 1.0 - smoothstep(8.0, 31.0, length(VERTEX));
 			float curtain = 0.5 + 0.5 * sin(13.5 * (along + 0.115 * r.x) + 0.32 * sin(pane.y * 2.7));
-			float room = smoothstep(0.23, 0.62, 0.5 + 0.5 * sin(dot(floor(v_wp * vec3(0.23, 0.29, 0.23)), vec3(3.41, 5.32, 2.16))));
+			float room = smoothstep(0.14, 0.34, 0.5 + 0.5 * sin(dot(floor(v_wp * vec3(0.23, 0.29, 0.23)), vec3(3.41, 5.32, 2.16))));
 			float dusk = smoothstep(0.18, 0.88, mv_sky.x);
-			glass_refl += vec3(1.0, 0.48, 0.15) * (0.24 + 0.14 * curtain) * room * dusk;
+			glass_refl += vec3(1.0, 0.50, 0.17) * (0.36 + 0.20 * curtain) * room * dusk;
 			glass_refl += vec3(0.068, 0.135, 0.19) * (0.48 + 0.52 * smoothstep(0.36, 0.58, sin(along * 2.9 + pane.y * 3.8 + r.y))) * (1.0 - dusk);
 			glass_refl *= 1.0 - lead * close * 0.38;
 		}
@@ -248,6 +255,7 @@ void fragment() {
 	v_wall = vec2(1.0);
 	bool hand = false;
 	vec3 face_n = normalize(mat3(INV_VIEW_MATRIX) * glass_n);
+	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0 && abs(v_wp.y - JOINT_BARS + 0.0055) < 0.0072 && face_n.y < 0.5) discard;
 	vec2 floor_fw = fwidth(v_wp.xz);
 	float rise_fw = fwidth(v_wp.y);
 	// a round wall (tower, drum, well): its radius is the way along it over the turn of its normal, in steps of a third of
@@ -298,7 +306,9 @@ void fragment() {
 		} else if (surf.x == 3.0 && face_n.y > 0.98 && above > -0.8) {
 			hand = true;
 			float edge = above < 0.6 ? frame_wall(frame_find(v_wp.xz), v_wp.xz) : 3.0;
-			c.rgb = mv_paving(c.rgb, v_wp.xz, edge, max(floor_fw.x, floor_fw.y));
+			c.rgb = abs(v_wp.y - 30.18) < 0.004 && v_wp.x < -1800.0 && in_star(v_wp)
+				? vec3(0.60, 0.37, 0.10) * (0.62 + 0.9 * texture(wall_tex, v_wp.xz / 1.9).r)
+				: mv_paving(c.rgb, v_wp.xz, edge, max(floor_fw.x, floor_fw.y));
 			v_wall = vec2(0.52 + 0.48 * smoothstep(0.0, 1.3, edge), 1.0);
 		}
 		if (surf.x == 0.0 && c.g > 2.7 * c.b && c.g > 1.75 * c.r && c.g < 2.6 * c.r) {

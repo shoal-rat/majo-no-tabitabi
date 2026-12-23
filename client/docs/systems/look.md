@@ -289,9 +289,17 @@ City of Magic's fronts). It has no relief: what reads as age is large shapes of 
   place in the kiln, the rows under the ridge are bleached, the eave stays wet, moss sits along walls that rise from the
   roof and over old eaves; spires shed their rain and gilding grows nothing. The ridges of old roofs sag (`toon`,
   vertex stage).
-- **Paving** (`mv_paving`): pale and polished where people walk, a wet gutter and mossy joints along the houses.
+- **Paving** (`mv_paving`): pale and polished where people walk, a wet gutter and mossy joints along the houses, here and
+  there a stretch laid again in small setts.
+- **Heaps and leaves**: field stones in lime (`mv_rubble`, the feet of village houses), split firewood (`mv_logs`), climbing
+  plants leaf by leaf (`mv_leaves`: ivy, a creeper turning red, wisteria, roses), which also dress the bake's hedges, tubs and
+  flower beds: plain green lumps found by their pigment.
 - **Shade** (`mv_eave`, `mv_shade`): what an eave, a balcony or an awning takes of the sky, by metres under it, and the
   dark foot of a wall. It works on the light, not on the pigment, so a lamp still brightens it.
+
+**By night** a window's lamp fills its room, glows through the curtains and licks the reveal and the sill
+(`render/facade.gdshader`); each lantern pools by its size (`systems/world/lamps.gd`: a post's lamp makes a pool, one
+of a string a glimmer, the great orbs light a square in pale blue) and on a wall its light stays a round pool.
 
 What a wall cannot know by itself is baked on the CPU: `render/tex/wall_frames.png` (`tools/world/wall_frames.py`, 0.5 m
 cells round 20 chunks with houses): the underside of the lowest cover and of the roof, the distance to the next house
