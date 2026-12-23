@@ -439,9 +439,10 @@ class Style {
 
   /** the last pass: what still stands through the hat goes back inside */
   tuck() {
+    const near = [-3, 0, 3], over = (th, ph) => Math.min(...near.flatMap((a) => near.map((b) => this.body.lid.at(th + a, Math.max(ph + b, 0)))));
     if (this.body.lid) for (const B of [this.locks, this.under, this.fine]) {
       for (let i = 0; i < B.p.length; i += 3) {
-        const p = B.p.slice(i, i + 3), ph = phOf(p), r = len(sub(p, C)), room = ph < 70 ? this.body.lid.at(thOf(p), ph) - 0.005 : 1;
+        const p = B.p.slice(i, i + 3), ph = phOf(p), r = len(sub(p, C)), room = ph < 70 ? over(thOf(p), ph) - 0.005 : 1;
         if (r > room) { const q = add(C, mul(sub(p, C), room / r)); for (let k = 0; k < 3; k++) B.p[i + k] = q[k]; }
       }
     }
