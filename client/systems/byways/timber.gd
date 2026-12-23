@@ -96,7 +96,7 @@ static func way(a: Vector3, b: Vector3, spacing := 0.3) -> Array:
 	var out: Array = []
 	var n := maxi(2, int(a.distance_to(b) / 0.45))
 	var side := (b - a).cross(Vector3.UP).normalized()
-	var m := int(0.6 / spacing + 0.01)
+	var m := int(0.9 / spacing + 0.01)
 	var last := 0.0
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / n)

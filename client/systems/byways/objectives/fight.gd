@@ -17,7 +17,7 @@ func tick(_dt: float, _near: bool) -> int:
 				for e in B.spawn(row, at):
 					_foes.append(e)
 					if d.get("tame", false):
-						e.on_zero = _tamed.bind(e)
+						e.on_zero = func(_info): _tamed(e)
 					if d.has("word") and e.node:
 						for s in [0.0, PI]:
 							var l := Props.word(G.t(str(d.word)), 0.42, Color("7b2f3a"), "title", 70.0)

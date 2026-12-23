@@ -88,7 +88,7 @@ func _drive(f, dt: float) -> void:
 	var r := R_CALM
 	if P.on_broom:
 		r = 14.0 if P.pos.y - G.sys("world").height_at(P.pos.x, P.pos.z) < 9.0 else 0.0
-	elif P.speed > 4.4:
+	elif P.speed > 6.2:
 		r = R_RUN
 	elif P.speed > 1.0:
 		r = R_WALK
@@ -122,7 +122,9 @@ func _drive(f, dt: float) -> void:
 			if ql < 1.7 and ql > 0.01:
 				push -= q / ql * (1.7 - ql)
 		var m: Vector2 = f.measure(a.x, a.z)
-		var to_gate := Vector2(mouth.x - a.x, mouth.z - a.z)
+		# to the mouth of the gate first; from there it looks in
+		var at_door: bool = m.x < 1.5 and absf(m.y) < f.pen.half * 1.3
+		var to_gate := Vector2(f.pen.c.x - a.x, f.pen.c.z - a.z) if at_door else Vector2(mouth.x - a.x, mouth.z - a.z)
 		var want := 0.0
 		var dir := Vector2.ZERO
 		if r > 0.0 and dist < r:
@@ -137,8 +139,8 @@ func _drive(f, dt: float) -> void:
 			var gl := to_gate.length()
 			if gl < 15.0 * slack() and absf(m.y) < 1.15:
 				dir = dir * 0.45 + to_gate / maxf(gl, 0.1) * 1.3
-		elif m.x < 1.35 and absf(m.y) < f.pen.half * 1.6:
-			dir = to_gate
+		elif at_door:
+			dir = to_gate.normalized()
 			want = 0.9
 		# in through the gap, round the wall everywhere else
 		if m.x < 1.12 and absf(m.y) < f.pen.half * slack():
@@ -150,7 +152,7 @@ func _drive(f, dt: float) -> void:
 			B.sfx("bell_small", {"pos": Vector3(a.x, a.y + 0.6, a.z), "vol": 0.6, "pitch": 0.9 + 0.05 * f.count()})
 			B.dirty()
 			continue
-		if m.x < 1.16:
+		if m.x < 1.16 and absf(m.y) >= f.pen.half * slack():
 			var out := Vector2(a.x - f.pen.c.x, a.z - f.pen.c.z).normalized()
 			a.x += out.x * (1.16 - m.x) * 4.0
 			a.z += out.y * (1.16 - m.x) * 4.0

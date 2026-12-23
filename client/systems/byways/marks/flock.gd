@@ -36,7 +36,11 @@ func build() -> void:
 
 
 func spot(i: int) -> Vector3:
-	return Places.at({"way": d.pen.get("way", ""), "lm": d.pen.get("lm", ""), "x": d.spots[i][0], "z": d.spots[i][1]} if d.pen.has("way") else {"lm": d.pen.lm, "x": d.spots[i][0], "z": d.spots[i][1]})
+	var ref := {"x": d.spots[i][0], "z": d.spots[i][1]}
+	for k in ["way", "lm"]:
+		if d.pen.has(k):
+			ref[k] = d.pen[k]
+	return Places.at(ref)
 
 
 ## A point of the fold: u, v from -1 to 1 along its two axes.

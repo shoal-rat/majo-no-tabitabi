@@ -15,6 +15,9 @@ var _n
 var _fall := -1.0
 var _v := Vector3.ZERO
 var _creak := 0.0
+var _feel := 0.0
+var _on := 0.0                 # the height of what the wheel stands on, and its part
+var _under: CraftPart
 var _go := false
 var _back := false
 
@@ -101,26 +104,47 @@ func tick(dt: float, near: bool) -> int:
 	var k := (_s - num("on", 2.0)) / gap
 	var line := lerpf(a.y, b.y, clampf(k, 0.0, 1.0))
 	var want := 0.0
-	if k > 0.0 and k < 1.0 and _way.size():
-		var r: Dictionary = _way[clampi(roundi(k * (_way.size() - 1)), 0, _way.size() - 1)]
+	# he lines the wheel up with the timber two steps before the edge, and lets it go straight after the other one
+	if k > -0.26 and k < 1.0 and _way.size():
+		var r: Dictionary = _way[clampi(roundi((k + 0.03) * (_way.size() - 1)), 0, _way.size() - 1)]
 		want = r.o if r.o != INF else _off
 	_off = lerpf(_off, want, 1.0 - exp(-dt * 5.0))
 	var firm: bool = not d.has("firm") or float(run.vars.get(str(d.firm), 1.0)) > 0.0
 	var wob := (0.06 if firm else 0.06 + 0.30 * clampf(k * 1.6, 0.0, 1.0)) * sin(_s * 2.3)
-	var at := _node.global_position
-	var hit := Timber.top(at.x, at.z, line, 1.1, 1.5)
-	if hit.is_empty() or hit.y < line - 1.05:
-		_drop()
-		return 0
-	_y = lerpf(_y, hit.y, 1.0 - exp(-dt * 14.0))
-	if hit.body is CraftPart:
-		hit.body.apply_force(Vector3(0, -float(_pick("mass", 55.0)) / slack() * 9.8, 0), at - hit.body.global_position)
+	_feel -= dt
+	if _feel <= 0.0:
+		_feel = 0.06
+		if not _wheel(line, 0.32 if firm else 0.0):
+			_drop()
+			return 0
+	_y = lerpf(_y, _on, 1.0 - exp(-dt * 14.0))
+	if is_instance_valid(_under):
+		# its weight goes down through the board it stands on, not past its edge
+		var p := _under.to_local(_node.global_position)
+		var half: Vector3 = Timber.SIZES.get(_under.type, Vector3.ONE) * 0.25
+		p = Vector3(clampf(p.x, -half.x, half.x), 0.0, clampf(p.z, -half.z * 2.0, half.z * 2.0))
+		_under.apply_force(Vector3(0, -float(_pick("mass", 55.0)) / slack() * 9.8, 0), _under.global_basis * p)
 	_creak -= dt
 	if _creak <= 0.0:
 		_creak = 0.9
-		B.sfx("step_wood", {"pos": at, "vol": 0.8, "pitch": randf_range(0.6, 0.8) * (1.0 if firm else 1.35)})
+		B.sfx("step_wood", {"pos": _node.global_position, "vol": 0.8, "pitch": randf_range(0.6, 0.8) * (1.0 if firm else 1.35)})
 	_put(wob)
 	return 1 if _s >= gap + num("on", 2.0) * 2.0 else 0
+
+
+## What the wheel stands on: the highest board under it and, on a broad way, a hand's breadth to each side. → nothing?
+func _wheel(line: float, reach: float) -> bool:
+	var at := _node.global_position
+	var side := _node.global_basis.x
+	var found := false
+	_under = null
+	for o in ([-reach, 0.0, reach] if reach > 0.0 else [0.0]):
+		var hit := Timber.top(at.x + side.x * o, at.z + side.z * o, line, 1.1, 1.0)
+		if hit.size() and (not found or hit.y > _on):
+			found = true
+			_on = hit.y
+			_under = hit.body as CraftPart
+	return found
 
 
 func _drop() -> void:

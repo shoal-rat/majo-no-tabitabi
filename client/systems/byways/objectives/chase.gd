@@ -51,7 +51,7 @@ func tick(dt: float, near: bool) -> int:
 	var hopper := d.has("stay")
 	if hopper and _rest > 0.0:
 		_float(dt)
-		var shy := num("shy", 7.0) * (0.45 if P.speed < 2.4 and not P.on_broom else 1.0)
+		var shy := num("shy", 7.0) * (0.45 if P.speed < 2.6 and not P.on_broom else 1.0)
 		_rest -= dt * 0.35
 		if gap > shy and _rest > 0.0:
 			return 0
