@@ -139,6 +139,13 @@ const water = rd(path.join(WD, 'water.json'));
 for (const r of water.rivers) lines.push([r.pts, 32, 'river:' + r.id]);
 for (const p of water.pools) discs.push([p.x, p.z, p.r + 8, 'pool:' + p.landmark]);
 for (const k of ['spring']) if (water[k]) discs.push([water[k].x, water[k].z, water[k].r + 10, k]);
+{   // the trial lake of the first episode: its bed, dry and flooded, and its shores are the story's
+	const { heightPatch: hp } = rd(path.join(WD, 'flooded/flooded.json'));
+	const raw = fs.readFileSync(path.join(WD, hp.file)), wet = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+	for (let j = 0; j < hp.nz; j += 6) for (let i = 0; i < hp.nx; i += 6) {
+		if (Math.abs(wet[j * hp.nx + i] - H[(hp.j0 + j) * N + hp.i0 + i]) > 0.05) discs.push([(hp.i0 + i) * ST - HALF, (hp.j0 + j) * ST - HALF, 12, 'trial lake']);
+	}
+}
 
 // ---- regions --------------------------------------------------------------------------------------------------------
 class Reg {

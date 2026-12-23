@@ -1692,7 +1692,7 @@
 			"x": -63.8,
 			"z": 312.7,
 			"r": 27.5,
-			"level": 13.26,
+			"level": 13.28,
 			"pond": true
 		},
 		{
@@ -1708,7 +1708,7 @@
 			"x": -1342,
 			"z": 478.3,
 			"r": 16.5,
-			"level": 22.18,
+			"level": 22.22,
 			"pond": true
 		},
 		{
@@ -3418,8 +3418,8 @@
 	"patch": {
 		"file": "patch.bin",
 		"format": "zlib (Godot COMPRESSION_DEFLATE): tiles x (i, j, unit cm, 0), then per tile cells x cells int16, row = z, in units, each less left + up - up-left",
-		"bytes": 6343704,
-		"tiles": 774,
+		"bytes": 6319116,
+		"tiles": 771,
 		"cells": 64
 	}
 }

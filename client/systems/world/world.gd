@@ -124,6 +124,7 @@ var _moss := preload("res://systems/world/moss.gd").new()
 var meadow := preload("res://systems/world/meadow_motion.gd").new()
 var botany := preload("res://systems/world/botany.gd").new()
 var grove := preload("res://systems/world/grove.gd").new()
+var plots := preload("res://systems/world/plots.gd").new()   ## reads the instance chunks on worker threads
 var understory := preload("res://systems/world/understory.gd").new()
 var _distance_mesh := preload("res://systems/world/distance_mesh.gd").new()
 var _instances: Dictionary = {}  # key -> Node3D
@@ -138,6 +139,7 @@ var _pending: Dictionary = {}    # resource path -> [kind, key, version]
 ## then a segfault at exit). There the chunks load on the main thread; the game keeps its threaded streaming.
 var _sync_loads := DisplayServer.get_name() == "headless"
 var _queue_inst: Array = []
+var _hanging: Array = []        # chunks read by plots.gd whose blocks go up now, a few per frame
 var _queue_col: Array = []
 var _done_tiles: Array = []     # built on worker threads (under _mutex)
 var _ready_tiles: Array = []    # waiting for their upload on the main thread
@@ -215,7 +217,7 @@ func _progress(frac: float, key: String) -> void:
 
 
 func _unpacked() -> int:
-	return maxi(0, _tiles.size() - int(_stats.tile_builds)) + _pending.size() + _queue_inst.size() \
+	return maxi(0, _tiles.size() - int(_stats.tile_builds)) + _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() \
 		+ _queue_col.size() + _col_tasks.size() + _queue_tbody.size() + skyline.queue.size()
 
 
@@ -290,6 +292,7 @@ func setup() -> void:
 		if grove.takes(id) and id.begins_with("flora_"):
 			var body := TreeKit.row(TreeKit.species_of(id))
 			_protos[id]["crown"] = {"cx": body.C[0], "cy": body.C[1], "cz": body.C[2], "rx": body.R[0], "ry": body.R[1], "rz": body.R[2]}
+	plots.setup(self)
 	meadow.setup(_grass, understory._material)
 	botany.setup(root, _look_cls, str(q.get("name", "high")), meadow, _proto)
 	if _mp:
@@ -951,10 +954,15 @@ func settle(pos: Vector3) -> void:
 	for path in _pending.keys():
 		var res = ResourceLoader.load_threaded_get(path)
 		_on_loaded(path, res)
+	plots.join()
+	_receive_plots()
+	while not _hanging.is_empty():
+		_hang(_hanging.pop_back())
 	while not _queue_inst.is_empty():
 		_load_instances(_queue_inst.pop_back())
 	while not skyline.queue.is_empty():
-		skyline.next(self)
+		var sk: String = skyline.queue.pop_back()
+		skyline.hang(self, sk, plots.read(plots.FAR, sk, _wet_plot(sk)).far)
 	while not _queue_col.is_empty():
 		_load_colliders(_queue_col.pop_back())
 	for ck in _col_tasks.keys():
@@ -966,7 +974,7 @@ func settle(pos: Vector3) -> void:
 	_mutex.unlock()
 	for dc in dcs:
 		if int(dc[1]) == _version:
-			_build_colliders(dc[0], dc[2])
+			_build_colliders(dc[0], dc[2], true)
 	while not _queue_tbody.is_empty():
 		var tk: Vector2i = _queue_tbody.pop_back()
 		if not _tiles[tk].body.is_valid():
@@ -998,7 +1006,7 @@ func stats() -> Dictionary:
 			lods[t.lod] += 1
 	s["tiles"] = tl
 	s["tile_lods"] = lods
-	s["pending"] = _pending.size() + _queue_inst.size() + skyline.queue.size() + _queue_col.size()
+	s["pending"] = _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() + skyline.queue.size() + _queue_col.size()
 	s["deform_tiles"] = _dg_tiles.size()
 	return s
 
@@ -1459,7 +1467,7 @@ func _scan(p: Vector3) -> void:
 		var row: Dictionary = _inst[key]
 		var d := _rect_dist(p, int(row.i), int(row.j))
 		skyline.consider(key, d)
-		if d < r_inst and not _instances.has(key) and not _queue_inst.has(key):
+		if d < r_inst and not _instances.has(key) and not _queue_inst.has(key) and not plots.busy(plots.NEAR, key):
 			_queue_inst.append(key)
 		elif d > r_inst * 1.15 and _instances.has(key):
 			_drop_instances(key)
@@ -1494,6 +1502,9 @@ func _key_dist(p: Vector3, key: String) -> float:
 
 
 const TILE_ATTACH_PER_FRAME := 2 # terrain tile meshes uploaded per frame (each ~17k vertices at LOD 0)
+const HANG_US := 1500           # a frame's share for hanging up plants and stones (at least one block goes up)
+const LOW := -400.0             # the ground's bounds for the physics server (m)
+const HIGH := 1200.0
 
 func _pump() -> void:
 	var budget := int(R.get("per_frame", 3))
@@ -1522,10 +1533,20 @@ func _pump() -> void:
 			if n >= budget:
 				break
 	t1 = _cost_mark("static", t1)
-	if not _queue_inst.is_empty():
-		_load_instances(_queue_inst.pop_back())
-	elif not skyline.queue.is_empty():
-		skyline.next(self)
+	_receive_plots()
+	var lanes := 2 if ready_ok else 4
+	while plots.count() < lanes and not _queue_inst.is_empty():
+		var ik: String = _queue_inst.pop_back()
+		plots.ask(plots.NEAR, ik, _wet_plot(ik))
+	while plots.count() < lanes and not skyline.queue.is_empty():
+		var sk: String = skyline.queue.pop_back()
+		skyline.cells[sk] = null
+		plots.ask(plots.FAR, sk, _wet_plot(sk))
+	var until := t1 + (HANG_US if ready_ok else 12000)
+	while not _hanging.is_empty() and _hang(_hanging[0], until):
+		_hanging.pop_front()
+		if Time.get_ticks_usec() > until:
+			break
 	t1 = _cost_mark("instances", t1)
 	if not _queue_col.is_empty() and _col_tasks.size() < 2:
 		var ck: String = _queue_col.pop_back()
@@ -1541,7 +1562,7 @@ func _pump() -> void:
 			_col_tasks.erase(dc[0])
 			var cdist := _col_key_dist(dc[0])
 			if int(dc[1]) == _version and cdist < float(R["collider"]) * 1.25:
-				_build_colliders(dc[0], dc[2])
+				_build_colliders(dc[0], dc[2], true)
 			elif cdist < float(R["collider"]) and not _bodies.has(dc[0]) and not _queue_col.has(dc[0]):
 				# parsed before a lake change (set_flooded): read it again now, not at the next scan (≤ 90 frames)
 				_queue_col.append(dc[0])
@@ -1705,18 +1726,19 @@ func _attach_tile(r: Array) -> void:
 ## Heightfield collision for one tile (129² samples of the 2 m grid, scaled ×2 in x and z).
 func _tile_body(ti: int, tj: int) -> RID:
 	var w := TILE_Q + 1
+	var i0 := ti * TILE_Q
+	var j0 := tj * TILE_Q
 	var hs := PackedFloat32Array()
-	hs.resize(w * w)
-	var lo := INF
-	var hi := -INF
-	for b in w:
-		for a in w:
-			var h := _hs(ti * TILE_Q + a, tj * TILE_Q + b)
-			hs[b * w + a] = h
-			lo = minf(lo, h)
-			hi = maxf(hi, h)
+	if i0 + w <= _n and j0 + w <= _n and _dg.is_empty() and not (flooded and Rect2i(_pi0, _pj0, _pnx, _pnz).intersects(Rect2i(i0, j0, w, w))):
+		for b in w:   # nothing dug, no lake: the rows as they lie in the grid
+			hs.append_array(_h.slice((j0 + b) * _n + i0, (j0 + b) * _n + i0 + w))
+	else:
+		hs.resize(w * w)
+		for b in w:
+			for a in w:
+				hs[b * w + a] = _hs(i0 + a, j0 + b)
 	var shape := PhysicsServer3D.heightmap_shape_create()
-	PhysicsServer3D.shape_set_data(shape, {"width": w, "depth": w, "heights": hs, "min_height": lo, "max_height": hi})
+	PhysicsServer3D.shape_set_data(shape, {"width": w, "depth": w, "heights": hs, "min_height": LOW, "max_height": HIGH})
 	var body := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 	PhysicsServer3D.body_set_space(body, _space)
@@ -2145,48 +2167,85 @@ static func _has_uniform(m: ShaderMaterial, uname: String) -> bool:
 	return false
 
 
+## Whether a chunk's plants are the flooded lake's.
+func _wet_plot(key: String) -> bool:
+	return _use_flooded(key) and _fl_inst.has(key)
+
+
+## A chunk's plants and stones, all at once (settle).
 func _load_instances(key: String) -> void:
+	if _instances.has(key) and not _changing_groves.has(key):
+		return
+	var plot = plots.read(plots.NEAR, key, _wet_plot(key))
+	if _open_plot(plot):
+		_hang(plot)
+
+
+## Chunks that came back from the workers: put up if they are still wanted.
+func _receive_plots() -> void:
+	var plot = plots.take()
+	while plot:
+		var key: String = plot.key
+		var right: bool = plot.wet == _wet_plot(key)
+		if plot.kind == plots.FAR:
+			if skyline.cells.has(key) and not skyline.cells[key]:   # (dropped meanwhile: gone too far, or the lake changed)
+				if right:
+					skyline.hang(self, key, plot.far)
+				else:
+					skyline.cells.erase(key)
+					skyline.queue.append(key)
+		elif not right:
+			if (not _instances.has(key) or _changing_groves.has(key)) and not _queue_inst.has(key):
+				_queue_inst.append(key)
+		elif (_instances.has(key) and _changing_groves.has(key)) or (not _instances.has(key) \
+				and _key_dist(_scan_at, key) < maxf(float(R["tree"]), float(R["inst"])) * 1.15):
+			var swap := _instances.has(key)
+			if _open_plot(plot):
+				if swap:
+					_hang(plot)   # the old treeline goes in the frame the new one comes
+				else:
+					_hanging.append(plot)
+		plot = plots.take()
+
+
+func _open_plot(plot) -> bool:
+	var key: String = plot.key
 	if _changing_groves.has(key):
 		_drop_instances(key)
-	elif _instances.has(key):
-		return
-	var fl := _use_flooded(key) and _fl_inst.has(key)
-	var row: Dictionary = _fl_inst[key] if fl else _inst.get(key, {})
-	if row.is_empty():
-		return
-	var file := DIR + ("flooded/" if fl else "") + "instances/" + str(row.file)
-	var bytes := FileAccess.get_file_as_bytes(file)
-	if bytes.is_empty():
-		return
+	if plot.file == "":
+		return false
 	var holder := Node3D.new()
 	holder.name = "inst_" + key
 	holder.set_meta("cast", true)
 	root.add_child(holder)
 	_instances[key] = holder
-	var box := AABB()
-	for b in row.blocks:
-		var count := int(b.count)
-		var off := int(b.offset)
-		var stride := int(b.stride)
-		var buf := bytes.slice(off, off + count * stride * 4).to_float32_array()
-		var ids := PackedInt32Array()
-		buf = fix_block(key, str(b.proto), buf, stride, ids)
-		count = buf.size() / stride
-		if count == 0:
-			continue
-		# the places' site trees: their leaf tints, which the bake drops (Look.site_tree_tints → instance custom)
-		if str(b.proto).begins_with("im_siteTree_") and _look_cls and _look_cls.has_method("site_tree_tints"):
-			buf = _look_cls.site_tree_tints(buf, stride)
-		if stride == 20 and grove.takes(str(b.proto)):
-			if not grove.mute(_protos.get(str(b.proto), {})):
-				var b2: AABB = grove.add(key, str(b.proto), buf, ids)
-				box = b2 if box.size == Vector3.ZERO else box.merge(b2)
-			continue
-		box = _add_block(holder, key, b, buf, stride, file, box)
+	plots.keep(plot)
+	return true
+
+
+## The blocks of a chunk that is read, until the clock says stop (at least one). True when all are up.
+func _hang(plot, until := -1) -> bool:
+	var key: String = plot.key
+	var holder: Node3D = _instances[key]
+	var box: AABB = holder.get_meta("box", AABB())
+	while plot.next < plot.blocks.size():
+		var it: Array = plot.blocks[plot.next]
+		plot.next += 1
+		if it[3] != null:
+			var b2: AABB = grove.hang(key, str(it[0].proto), it[3])
+			box = b2 if box.size == Vector3.ZERO else box.merge(b2)
+		else:
+			box = _add_block(holder, key, it[0], it[1], int(it[0].stride), plot.file, box)
+		if until >= 0 and Time.get_ticks_usec() > until:
+			break
+	holder.set_meta("box", box)
 	# _cast_view's test box: every instance's 32 m flora chunk (cast_gate) lies within one chunk + pad of its origin
 	_cast_boxes[key] = box.grow(CAST_CHUNK + CAST_PAD)
 	_cast_at = Vector3.INF
+	if plot.next < plot.blocks.size():
+		return false
 	_stats.inst_loads += 1
+	return true
 
 
 const TreeKit := preload("res://systems/world/tree_kit.gd")
@@ -2237,6 +2296,8 @@ func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Ar
 
 func _drop_instances(key: String) -> void:
 	_changing_groves.erase(key)
+	_hanging = _hanging.filter(func(plot): return plot.key != key)
+	plots.forget(key)
 	botany.drop(key)
 	grove.drop(key)
 	var n = _instances.get(key)
@@ -2541,6 +2602,8 @@ func _col_path(key: String) -> String:
 ## Worker thread: read and parse one collider chunk; the body is built on the main thread.
 func _parse_cols_task(key: String, path: String, ver: int) -> void:
 	var data = _read_colliders(path)
+	if data is Dictionary:
+		data.cyls = placed_cylinders(key, data.get("cyls", []))
 	_mutex.lock()
 	_done_cols.append([key, ver, data])
 	_mutex.unlock()
@@ -2590,7 +2653,8 @@ static func _read_colliders(path: String):
 
 ## One static body per chunk. The shapes go in before the body joins the space (Jolt rebuilds a body's compound
 ## shape on every add while it is in a space: thousands of city boxes took over a second that way).
-func _build_colliders(key: String, data) -> void:
+## placed: the trunks already stand on the new ground (_parse_cols_task).
+func _build_colliders(key: String, data, placed := false) -> void:
 	if not (data is Dictionary) or _bodies.has(key):
 		return
 	var body := PhysicsServer3D.body_create()
@@ -2609,7 +2673,7 @@ func _build_colliders(key: String, data) -> void:
 			PhysicsServer3D.shape_set_data(shape, Vector3(float(b[4]), (y1 - y0) * 0.5, float(b[5])))
 			xf = Transform3D(Basis(Vector3.UP, float(b[6])), Vector3(float(b[0]), (y0 + y1) * 0.5, float(b[3])))
 		PhysicsServer3D.body_add_shape(body, shape, xf)
-	for c in placed_cylinders(key, data.get("cyls", [])):
+	for c in data.get("cyls", []) if placed else placed_cylinders(key, data.get("cyls", [])):
 		var y0 := float(c[1])
 		var y1 := float(c[2])
 		var shape := PhysicsServer3D.cylinder_shape_create()
@@ -2756,6 +2820,7 @@ func _exit_tree() -> void:
 	_pending.clear()
 	for ck in _col_tasks:
 		WorkerThreadPool.wait_for_task_completion(_col_tasks[ck])
+	plots.join()
 	for k in _tiles:
 		var t: Dictionary = _tiles[k]
 		if t.task >= 0:

@@ -80,16 +80,12 @@ func _crown() -> ArrayMesh:
 	return mesh
 
 
-func next(world) -> void:
-	var key: String = queue.pop_back()
-	var flooded: bool = world._use_flooded(key) and world._fl_inst.has(key)
-	var row: Dictionary = world._fl_inst[key] if flooded else world._inst[key]
-	var path: String = world.DIR + ("flooded/" if flooded else "") + "instances/" + str(row.file)
-	var data := FileAccess.open(path, FileAccess.READ)
-	cells[key] = null
-	if not data:
-		return
+## A chunk's far crowns as instance rows, on any thread (systems/world/plots.gd).
+func pack(world, key: String, row: Dictionary, path: String) -> PackedFloat32Array:
 	var packed := PackedFloat32Array()
+	var data := FileAccess.open(path, FileAccess.READ)
+	if not data:
+		return packed
 	for batch in row.blocks:
 		var proto: Dictionary = world._protos.get(str(batch.proto), {})
 		if batch.stride != STRIDE or proto.get("kind") != "flora" or not proto.has("crown") or proto.has("source"):
@@ -116,6 +112,11 @@ func next(world) -> void:
 			buf[i + 18] = c.rz
 			buf[i + 19] = cy
 		packed.append_array(buf)
+	return packed
+
+
+func hang(world, key: String, packed: PackedFloat32Array) -> void:
+	cells[key] = null
 	if packed.is_empty():
 		return
 	var mm := MultiMesh.new()

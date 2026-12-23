@@ -76,7 +76,6 @@ class Kind:               # one species as the world plants it
 	var thin := Vector2.ZERO
 	var few := Vector2.ZERO
 	var end := 0.0
-	var pad := 4.0
 
 
 class Bed:                # the trees of one kind in one cell
@@ -141,14 +140,22 @@ static func mute(row: Dictionary) -> bool:
 
 ## A block of `buf` (STRIDE floats per tree) under `key`; ids = the trees' stream indices when some were left out.
 func add(key: String, proto: String, buf: PackedFloat32Array, ids := PackedInt32Array(), far := 1.0) -> AABB:
-	var k := _kind(proto, far)
+	return hang(key, proto, pack(proto, buf, ids), far)
+
+
+## How far a crown reaches beyond its foot (m, at a scale of 1).
+static func _pad(species: String) -> float:
+	var r := TreeKit.row(species)
+	return maxf(float(r.R[0]), float(r.R[2])) + (1.2 if float(r.trunkR) > 0.0 else 0.3)
+
+
+## The block's trees sorted into cells, on any thread: Vector2i -> Bed, for hang().
+static func pack(proto: String, buf: PackedFloat32Array, ids := PackedInt32Array()) -> Dictionary:
+	var species := TreeKit.species_of(proto)
+	var pad := _pad(species)
+	var height := float(TreeKit.row(species).height)
 	var site := proto.begins_with("im_siteTree_")
-	var tile: Tile = _tiles.get(key)
-	if tile == null:
-		tile = Tile.new()
-		_tiles[key] = tile
 	var beds := {}
-	var out := AABB()
 	for i in buf.size() / STRIDE:
 		var a := i * STRIDE
 		var foot := Vector3(buf[a + 3], buf[a + 7], buf[a + 11])
@@ -156,9 +163,6 @@ func add(key: String, proto: String, buf: PackedFloat32Array, ids := PackedInt32
 		var bed: Bed = beds.get(at)
 		if bed == null:
 			bed = Bed.new()
-			_uid += 1
-			bed.uid = _uid
-			bed.kind = k
 			bed.proto = proto
 			bed.box = AABB(foot, Vector3.ZERO)
 			beds[at] = bed
@@ -172,7 +176,7 @@ func add(key: String, proto: String, buf: PackedFloat32Array, ids := PackedInt32
 			row[17] = 1.0
 			row[18] = 1.0
 		else:
-			var leaf := TreeKit.leaf(k.species, foot.x, foot.z, Vector3(row[12], row[13], row[14]))
+			var leaf := TreeKit.leaf(species, foot.x, foot.z, Vector3(row[12], row[13], row[14]))
 			row[12] = leaf.x
 			row[13] = leaf.y
 			row[14] = leaf.z
@@ -181,10 +185,24 @@ func add(key: String, proto: String, buf: PackedFloat32Array, ids := PackedInt32
 		bed.n += 1
 		bed.top = maxf(bed.top, Vector3(row[1], row[5], row[9]).length())
 		bed.box = bed.box.expand(foot)
+	for bed: Bed in beds.values():
+		var wide := pad * bed.top
+		bed.box = AABB(bed.box.position - Vector3(wide, 1.0, wide), bed.box.size + Vector3(wide * 2.0, 1.0 + height * bed.top, wide * 2.0))
+	return beds
+
+
+func hang(key: String, proto: String, beds: Dictionary, far := 1.0) -> AABB:
+	var k := _kind(proto, far)
+	var tile: Tile = _tiles.get(key)
+	if tile == null:
+		tile = Tile.new()
+		_tiles[key] = tile
+	var out := AABB()
 	for at: Vector2i in beds:
 		var bed: Bed = beds[at]
-		var wide := k.pad * bed.top
-		bed.box = AABB(bed.box.position - Vector3(wide, 1.0, wide), bed.box.size + Vector3(wide * 2.0, 1.0 + float(TreeKit.row(k.species).height) * bed.top, wide * 2.0))
+		_uid += 1
+		bed.uid = _uid
+		bed.kind = k
 		var cell: Cell = tile.cells.get(at)
 		if cell == null:
 			cell = Cell.new()
@@ -279,7 +297,6 @@ func _kind(proto: String, far: float) -> Kind:
 	k.id = id
 	k.species = species
 	k.tree = float(r.trunkR) > 0.0
-	k.pad = maxf(float(r.R[0]), float(r.R[2])) + (1.2 if k.tree else 0.3)
 	k.thin = TreeKit.THIN.get(_quality, TreeKit.THIN.high) * (1.0 if k.tree else 0.42)
 	k.few = Vector2(k.thin.y * 1.75, k.thin.y * 2.3)
 	k.end = (float(_ranges.tree) if k.tree else float(_ranges.plant)) * far

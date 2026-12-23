@@ -23,6 +23,8 @@ func run(t) -> void:
 	# (round 20's height patch is the client's own, docs/systems/map-design.md: compared without it; tests/test_map.gd)
 	var errs: Array[float] = []
 	for p in s.points:
+		if w._mp and w._mp.deck_at(float(p[0]), float(p[1])) > -1000.0:
+			continue   # a hill cut into paddies: height_at gives their floor (tests/test_regions.gd)
 		var mp_d: float = w._mp.delta_at(float(p[0]), float(p[1])) if w._mp else 0.0
 		errs.append(absf(w.height_at(float(p[0]), float(p[1])) - mp_d - float(p[2])))
 	errs.sort()
@@ -202,6 +204,7 @@ func run(t) -> void:
 	t.ok(w.ground_ready(ft.x, ft.z), "settle pins the trial ground's physics while the camera is at the gate")
 	t.ok(not w.ground_ready(0.0, 0.0), "ground_ready: nothing streamed in at the island's middle")
 	t.ok(w.ground_ready(9000.0, 9000.0), "ground_ready: off the baked square there is nothing to wait for")
+	w.settle(w._scan_at)   # the chunks round the camera come from worker threads: have them all up
 	_casters(t, w)
 	await _source_material(t, g, w)
 	w.set_flooded(prior)
