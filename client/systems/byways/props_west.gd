@@ -173,3 +173,172 @@ static func doctor_cart(goods = "") -> Node3D:
 		l.position = Vector3(0, 2.105, 0.528)
 		n.add_child(l)
 	return n
+
+
+# ---- the bees --------------------------------------------------------------------------------------------------------
+
+const COMB := Color("e2a437")
+
+
+## A great oak, dead for fifty years, hollow from the shoulder down; the hole looks to +z. kind: "" empty | "bees" (combs in
+## it, gold at the rim) | "owl".
+static func hollow_tree(kind = "") -> Node3D:
+	return node("hollow_tree_" + str(kind), func(k):
+		var bark := Color("7a6656")
+		var rings: Array = []
+		for i in 13:
+			var t := i / 12.0
+			var y := 5.6 * t - 0.4
+			var r := 0.98 - 0.34 * t + 0.75 * pow(maxf(0.0, 1.0 - t * 5.0), 2.0) + 0.07 * sin(i * 1.7)
+			rings.append([Vector3(0.22 * sin(t * 3.0), y, -0.18 * t), r, r * 0.93, bark, bark.darkened(0.10)])
+		loft(k, rings, 22, WOOD, func(col: Color, j: int, w: float) -> Color:
+			var groove := absf(sin(w * 7.0 + sin(j * 0.8) * 0.8))
+			var moss := smoothstep(0.35, 0.95, sin(w + 2.4)) * smoothstep(8.0, 1.0, float(j))
+			return col.darkened(0.26 * (1.0 - groove)).lerp(k.MOSS, 0.7 * moss))
+		for i in 12:                # the broken crown
+			var a := TAU * i / 12.0
+			var h := 0.35 + 0.55 * absf(sin(i * 2.3))
+			var c := Vector3(0.22 * sin(3.0), 5.16, -0.18)
+			var out: Vector3 = k.radial(a)
+			var col := bark.darkened(0.10 * (i % 3))
+			loft(k, [[c + out * 0.46 - U * 0.10, 0.17, 0.15, col, col], [c + out * 0.50 + U * h * 0.5, 0.11, 0.10, col, col], [c + out * 0.60 + U * h, 0.012, 0.012, col.lightened(0.3), col.lightened(0.3)]], 7, WOOD)
+		for q in [[Vector3(0.55, 3.9, 0.0), Vector3(1.9, 5.0, 0.35), 0.21], [Vector3(-0.45, 4.4, -0.1), Vector3(-1.55, 5.7, -0.5), 0.17], [Vector3(1.35, 4.55, 0.2), Vector3(1.6, 5.6, 0.0), 0.10]]:
+			var a: Vector3 = q[0]
+			var b: Vector3 = q[1]
+			loft(k, [[a, q[2] * 1.25, q[2] * 1.2, bark, bark.darkened(0.12)], [a.lerp(b, 0.5) - U * 0.08, q[2], q[2], bark, bark.darkened(0.12)], [b, q[2] * 0.6, q[2] * 0.6, bark, bark.darkened(0.12)], [b + (b - a).normalized() * 0.02, 0.01, 0.01, bark.lightened(0.3), bark.lightened(0.3)]], 9, WOOD)
+		# the hole: a lip of healed bark round the dark
+		var hole := Vector3(0.10, 2.25, 0.80)
+		var lip := PackedVector3Array()
+		for i in 17:
+			var a := TAU * i / 16.0
+			lip.append(hole + Vector3(cos(a) * 0.30, sin(a) * 0.50, 0.0 - 0.10 * absf(cos(a))))
+		k.cord(lip, 0.085, bark.lightened(0.10), WOOD, 8)
+		for i in 16:
+			var a := TAU * i / 16.0
+			var b := TAU * (i + 1) / 16.0
+			k.face(hole + Vector3(0, 0, 0.005), hole + Vector3(0, 0, 0.005), hole + Vector3(cos(b) * 0.30, sin(b) * 0.50, -0.02), hole + Vector3(cos(a) * 0.30, sin(a) * 0.50, -0.02), Color("1d1512"))
+		if str(kind) == "bees":
+			for i in 4:
+				var x := -0.17 + 0.115 * i
+				var h := 0.62 - 0.12 * absf(i - 1.5)
+				k.block(hole + Vector3(x, 0.22 - h * 0.5, 0.035), Vector3(0.062, h, 0.05), COMB.lightened(0.10 * (i % 2)), Basis(F, 0.05 * sin(i * 2.0)), k.SILK)
+			for i in 9:
+				k.bead(hole + Vector3(-0.20 + 0.05 * i, -0.52 - 0.05 * sin(i * 1.7), 0.03), 0.022, 0.05 + 0.03 * absf(sin(i * 2.1)), COMB.lightened(0.15), k.BRASS)
+		elif str(kind) == "owl":
+			var o := hole + Vector3(0, -0.12, 0.04)
+			loft(k, [[o - U * 0.24, 0.10, 0.08, Color("8c6d52"), Color("6d533f")], [o - U * 0.10, 0.17, 0.12, Color("a5835f"), Color("8c6d52")], [o + U * 0.10, 0.17, 0.12, Color("b8956d"), Color("a5835f")], [o + U * 0.22, 0.13, 0.10, Color("b8956d"), Color("a5835f")], [o + U * 0.30, 0.02, 0.02, Color("8c6d52"), Color("8c6d52")]], 12, k.SILK)
+			for s in [-1.0, 1.0]:
+				k.bead(o + Vector3(0.060 * s, 0.135, 0.100), 0.058, 0.058, Color("f0e0c0"), k.SILK)
+				k.bead(o + Vector3(0.060 * s, 0.135, 0.148), 0.030, 0.030, Color("e8a93a"), k.BRASS)
+				k.bead(o + Vector3(0.060 * s, 0.135, 0.172), 0.015, 0.015, Color("1d1512"), k.BRASS)
+				k.lathe(o + Vector3(0.10 * s, 0.24, 0.02), PackedVector2Array([Vector2(0.035, 0.0), Vector2(0.002, 0.10)]), Color("8c6d52"), 6)
+			k.lathe(o + Vector3(0, 0.095, 0.145), PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.002, 0.05)]), Color("d9a653"), 6, k.BASE, k.axis_basis(Vector3(0, -0.8, 0.6))), 260.0)
+
+
+## A pane with a comb behind it, on two legs: the hive one can read. Children: "Dancer" (the bee that tells the way).
+static func dance_comb() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(node("dance_comb", func(k):
+		for x in [-0.86, 0.86]:
+			k.beam(Vector3(x, 0, -0.16), Vector3(x, 1.02, 0), 0.07, BEAM.darkened(0.12), WOOD)
+			k.beam(Vector3(x, 0, 0.20), Vector3(x, 0.92, 0), 0.06, BEAM.darkened(0.12), WOOD)
+		for q in [[Vector3(0, 0.98, 0), Vector3(1.86, 0.10, 0.16)], [Vector3(0, 2.18, 0), Vector3(1.98, 0.12, 0.20)], [Vector3(-0.88, 1.58, 0), Vector3(0.10, 1.12, 0.14)], [Vector3(0.88, 1.58, 0), Vector3(0.10, 1.12, 0.14)]]:
+			k.block(q[0], q[1], BEAM.lightened(0.05), Basis.IDENTITY, WOOD)
+		k.block(Vector3(0, 2.27, 0), Vector3(2.12, 0.05, 0.34), Color("a8584a"), Basis.IDENTITY, WOOD)
+		k.block(Vector3(0, 1.58, -0.04), Vector3(1.68, 1.12, 0.05), COMB.darkened(0.30))
+		for j in 13:
+			for i in 17:
+				var x := -0.78 + 0.0975 * i + (0.0487 if j % 2 else 0.0)
+				var y := 1.075 + 0.0844 * j
+				if x > 0.81:
+					continue
+				var t := sin(i * 0.7 + j * 0.45) + 0.6 * sin(j * 1.1 - i * 0.3)
+				var c: Color = COMB.lerp(Color("f6d98c"), 0.75) if t > 0.75 else COMB.darkened(0.12 if t > -0.6 else 0.42)
+				k.lathe(Vector3(x, y, -0.014), PackedVector2Array([Vector2(0.052, 0.0), Vector2(0.050, 0.012), Vector2(0.036, 0.013), Vector2(0.034, 0.004 if t <= 0.75 else 0.012), Vector2(0.001, 0.003 if t <= 0.75 else 0.014)]), c, 6, k.SILK, Basis(R, PI * 0.5))
+		for i in 16:                # those that only watch
+			var a := i * 2.399
+			var p := Vector3(cos(a) * (0.42 + 0.02 * i), 1.58 + sin(a) * (0.30 + 0.012 * i), 0.022)
+			_sitting_bee(k, p, a + 2.0, 0.055), 90.0))
+	var bee := node("dancer", func(k): _sitting_bee(k, Vector3.ZERO, 0.0, 0.115), 90.0, false)
+	bee.name = "Dancer"
+	bee.position = Vector3(0, 1.58, 0.03)
+	n.add_child(bee)
+	return n
+
+
+## A bee flat on the comb, its head towards `turn` (clockwise from up, as one looks at it).
+static func _sitting_bee(k, p: Vector3, turn: float, s: float) -> void:
+	var f := Vector3(sin(turn), cos(turn), 0)
+	var x := Vector3(cos(turn), -sin(turn), 0)
+	for q in [[-0.42, 0.24, Color("3a2c26")], [-0.24, 0.27, Color("e9a92f")], [-0.06, 0.26, Color("3a2c26")], [0.10, 0.24, Color("e9a92f")], [0.27, 0.21, Color("c98a3a")], [0.47, 0.15, Color("3a2c26")]]:
+		k.bead(p + f * float(q[0]) * s + F * 0.18 * s, float(q[1]) * s, float(q[1]) * s, q[2], k.SILK)
+	for d: float in [-1.0, 1.0]:
+		var a := p + f * 0.12 * s + x * 0.10 * d * s + F * 0.40 * s
+		var b := p - f * 0.55 * s + x * 0.52 * d * s + F * 0.34 * s
+		k.face(a, a + f * 0.10 * s, b + x * 0.20 * d * s + f * 0.22 * s, b, Color("e8f0f4"), k.SILK)
+
+
+## The dance: a straight run at `turn` from the vertical with `count` wags, then back round, left and right by turns.
+## → the wag it is at (1 … count), 0 on the way back.
+static func set_dancer(n: Node3D, t: float, turn: float, count: int) -> int:
+	var run := 0.46 * count
+	var back := 1.5
+	var u := fposmod(t, 2.0 * (run + back))
+	var side := 1.0
+	if u >= run + back:
+		u -= run + back
+		side = -1.0
+	var f := Vector3(sin(turn), cos(turn), 0)
+	var x := Vector3(cos(turn), -sin(turn), 0)
+	var reach := 0.24
+	var p := Vector3(0, 1.58, 0.03)
+	var head := turn
+	var wag := 0
+	if u < run:
+		var w := u / 0.46 * TAU
+		p += f * lerpf(-reach, reach, u / run) + x * 0.030 * sin(w)
+		head += 0.42 * sin(w)
+		wag = int(u / 0.46) + 1
+	else:
+		var a := PI * (u - run) / back
+		p += f * reach * cos(a) + x * 0.20 * side * sin(a)
+		head += side * (PI * 0.5 + a - PI * 0.5) + side * PI * 0.5 * sin(a) * 0.3
+	var bee := n.get_node("Dancer") as Node3D
+	bee.position = p
+	bee.rotation.z = -head
+	return wag
+
+
+## A bough stuck in the ground to hang a swarm on; "Beard" is the swarm at rest.
+static func swarm_bough() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(node("swarm_bough", func(k):
+		var bark := Color("6f5c4c")
+		loft(k, [[Vector3(0, -0.2, 0), 0.10, 0.10, bark, bark], [Vector3(0.04, 0.9, 0.02), 0.075, 0.075, bark, bark], [Vector3(-0.03, 1.8, 0), 0.062, 0.062, bark, bark], [Vector3(0.10, 2.45, 0), 0.052, 0.052, bark, bark], [Vector3(0.42, 2.72, 0.02), 0.042, 0.042, bark, bark], [Vector3(0.92, 2.76, 0.0), 0.030, 0.030, bark, bark], [Vector3(1.25, 2.70, -0.04), 0.012, 0.012, bark, bark]], 9, WOOD)
+		k.beam(Vector3(-0.02, 1.95, 0), Vector3(-0.40, 2.45, 0.08), 0.05, bark, WOOD)
+		for i in 8:
+			k.leaf(Vector3(1.15 - 0.10 * i, 2.76, 0), Vector3(0.3 * sin(i * 2.0), 0.7, 0.5 * cos(i * 2.0)).normalized() * 0.16, 0.06, Color("a9a24f").lightened(0.08 * (i % 3))), 120.0))
+	var b := node("swarm_beard", func(k):
+		var c := Color("8a5a24")
+		loft(k, [[Vector3(0, 0.02, 0), 0.10, 0.08, c, c], [Vector3(0, -0.10, 0), 0.19, 0.15, c, c], [Vector3(0.01, -0.28, 0), 0.235, 0.19, c, c], [Vector3(0, -0.48, 0), 0.20, 0.165, c, c], [Vector3(-0.01, -0.68, 0), 0.115, 0.10, c, c], [Vector3(0, -0.82, 0), 0.035, 0.03, c, c]], 16, k.SILK, func(col: Color, j: int, w: float) -> Color: return col.lerp(Color("d9962f"), 0.5 + 0.5 * sin(w * 9.0 + j * 2.6)))
+		for i in 90:
+			var t := fmod(i * 0.618, 1.0)
+			var a := i * 1.93 + t * 5.0
+			var r := 0.22 * sin(PI * clampf(t * 0.9 + 0.12, 0.0, 1.0)) + 0.012
+			k.bead(Vector3(cos(a) * r, -0.02 - 0.76 * t, sin(a) * r * 0.82), 0.019, 0.014, Color("e9a92f") if i % 3 else Color("3a2c26"), k.SILK), 80.0)
+	b.name = "Beard"
+	b.position = Vector3(0.72, 2.74, 0.01)
+	n.add_child(b)
+	return n
+
+
+## A handful of lemon balm, tied.
+static func balm() -> Node3D:
+	return node("balm", func(k):
+		for i in 13:
+			var a := i * 2.4
+			var d: Vector3 = (U + k.radial(a) * (0.18 + 0.05 * (i % 4))).normalized()
+			k.cord(PackedVector3Array([Vector3.ZERO, d * 0.30]), 0.006, Color("6f8f4a"), k.BASE, 4)
+			for j in 4:
+				k.leaf(d * (0.12 + 0.065 * j), (d * 0.5 + k.radial(a + j * 1.6)).normalized() * 0.085, 0.05, Color("7fae52").lightened(0.07 * j), k.radial(a + j * 1.6))
+		k.hoop(U * 0.05, 0.030, 0.012, Color("c9503f"), Basis.IDENTITY, 10, k.BASE), 60.0)

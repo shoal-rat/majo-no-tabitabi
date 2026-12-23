@@ -1,6 +1,6 @@
 extends "res://systems/byways/marks/piece.gd"
 ## boat — a small boat that carries her along the coast at its own pace: {prop, at, way: [places over the water, the last is
-## where it lands], ashore: [place, place] (where she steps out, here and over there), v = 5.0, shy? (m: it lies that far
+## where it lands], ashore: [place, place] (where she steps out, here and over there), pace = 5 (m/s), shy? (m: it lies that far
 ## out and comes in only while she stands at the landing and looks elsewhere), says? [[share of the way, line], …], back?
 ## (lines for the way home)}. She sits in it and may look about; a key takes her off in mid-water, on her broom. It waits
 ## where it has brought her and is home again once she is well away.
@@ -128,7 +128,7 @@ func sail(dt: float) -> void:
 	var want := 0.0
 	if _riding:
 		var left := (_all - _s) if _dir > 0.0 else _s
-		want = _dir * clampf(left * 0.55, 0.5, float(d.get("v", 5.0)))
+		want = _dir * clampf(left * 0.55, 0.5, float(d.get("pace", 5.0)))
 		if left < 0.35:
 			_v = 0.0
 			_leave(false)

@@ -220,6 +220,7 @@
 						"sfx": "crystal_chime",
 						"stays": true,
 						"lift": 0.0,
+						"mow": 2.2,
 						"reach": 2.8,
 						"area": { "p": [-1537, 10], "r": 26 },
 						"spots": [

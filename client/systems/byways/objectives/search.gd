@@ -2,7 +2,8 @@ extends "res://systems/byways/objective.gd"
 ## search — look for things in a circle: {area: {place, r}, n (a number or a variable), spots: [place, …] (more than n: some
 ## stay unused), by? (a variable: spots and area are then {its value: …}), prop, prompt = "pick", need = n, var?, air? (they
 ## hang in the air at that height and drift), float? (on the water: a gust of hers drives them), call? {sfx, every, vol, pitch} (a
-## sound of theirs), stays? (she only looks: it is left where it is)}. A spot may have a `prop`, a `face` and a `found` line
+## sound of theirs), stays? (she only looks: it is left where it is), mow? (m of short
+## grass round each)}. A spot may have a `prop`, a `face` and a `found` line
 ## of its own. No pins: the map shows a circle that closes in (after 90 s, after 180 s), a glint tells the last way.
 
 const SHRINK := [1.0, 0.66, 0.4]
@@ -41,6 +42,8 @@ func _put(i: int) -> void:
 	var p := Places.at(ref, run)
 	if p == Vector3.INF:
 		return
+	if d.has("mow"):
+		mow(p, float(d.mow))
 	var n: Node3D = Props.make(str(ref.get("prop", d.get("prop", ""))))
 	holder().add_child(n)
 	var up := float(d.get("lift", 0.25))
