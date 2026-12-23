@@ -10,8 +10,8 @@
 //   shape_jaw  chin down (m), jaw wider, cheeks wider (share), forehead / brow ridge forward (m)
 //   shape_lip  corners of the mouth up (m), the other corner less (share), hollow cheek and the jaw's corner (m),
 //              brows behind the fringe (1) instead of drawn over it (0)
-//   shape_grow a grown man's head: features up (m), jaw drawn in to a narrow flat chin (0..1), chin longer (m), nose with
-//              a ridge (0..1, drawn)
+//   shape_grow a grown head: features up (m), jaw drawn in to a narrow chin (0..1), chin longer (m), a man's bones: nose with
+//              a ridge (drawn), flat chin (0..1)
 //   joy        how much this face beams, 0..1
 //   shape_smile (face_smile; a row per rig) lower lip further down in a beaming face (m); the line between its lips: middle over
 //              y 1.35 (m), half its width (m), how much higher its corners are (m)
@@ -72,8 +72,11 @@ vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw
 	// this reaches further back than the rest: there the open ring lies behind z -0.03.
 	vec2 g = vec2(0.0);
 	g.y = f_grow.x * smoothstep(1.336, 1.388, y) * (1.0 - smoothstep(1.432, 1.500, y)) - f_grow.z * (1.0 - smoothstep(1.296, 1.346, y));
-	float under = clamp((1.336 - y) / 0.036, 0.0, 1.0);
-	g.x = -x * f_grow.y * (0.40 * under + 0.035 * exp(-pow((y - 1.372) / 0.022, 2.0)));
+	// a man's chin (his share of the ridge) is narrow and flat, straight lines run from it to the corners of the jaw
+	float under = 0.40 * clamp((1.336 - y) / 0.036, 0.0, 1.0);
+	float square = 0.27 * (1.0 - smoothstep(1.314, 1.352, y)) * (0.70 + 0.30 * smoothstep(1.299, 1.312, y));
+	g.x = -x * f_grow.y * (mix(under, square, f_grow.w) + 0.035 * exp(-pow((y - 1.372) / 0.022, 2.0)));
+	g.y += f_grow.y * f_grow.w * (1.0 - smoothstep(1.302, 1.324, y)) * (0.0017 * (1.0 - smoothstep(0.0, 0.012, x)) - 0.0013 * exp(-pow((x - 0.0165) / 0.0065, 2.0)));
 	// the bridge of the nose lies deeper than the forehead it moves up to: bring it forward between the brows
 	z += f_grow.x * 0.31 * smoothstep(1.384, 1.402, y) * (1.0 - smoothstep(1.418, 1.450, y)) * (1.0 - smoothstep(0.010, 0.032, x));
 	g *= smoothstep(0.0, 0.032, p.z - mix(0.024, -0.020, smoothstep(0.034, 0.055, x)));

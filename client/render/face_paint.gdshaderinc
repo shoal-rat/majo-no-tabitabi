@@ -178,7 +178,7 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 		float aside = mix(-0.0022, -0.0046, down) - n.x;
 		float plane = smoothstep(-0.0003, 0.0003, aside) * (1.0 - smoothstep(0.20, 1.0, aside / mix(0.0030, 0.0066, down)));
 		plane *= smoothstep(1.3690, 1.3730, p.y) * (1.0 - smoothstep(1.3880, 1.4020, p.y));
-		c *= mix(vec3(1.0), vec3(0.93, 0.75, 0.70), 0.62 * bridge * plane);
+		c *= mix(vec3(1.0), vec3(0.86, 0.62, 0.56), 0.70 * bridge * plane);
 		float dn = min(face_segment(n, vec2(-0.0022, 1.3930), vec2(-0.0046, 1.3738)), face_segment(n, vec2(-0.0046, 1.3738), vec2(-0.0014, 1.3702)));
 		float ridge = face_edge(dn - 0.00032, 0.00022) * (1.0 - smoothstep(1.3800, 1.3945, p.y));
 		c *= mix(vec3(1.0), vec3(0.72, 0.47, 0.42), 0.85 * bridge * ridge);
