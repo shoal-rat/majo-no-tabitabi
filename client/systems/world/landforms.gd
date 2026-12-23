@@ -545,8 +545,6 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 			_rock(Vector3(px, maxf(W.height_at(px, pz), -0.8), pz), rng.randf_range(0.8, 2.6) * clampf(r / 8.0, 0.6, 1.5), rng)
 
 
-## The radius profile up the tower (0 = foot .. 1 = top): shape 0 a column with rounded shoulders, 1 a cone, 2 a
-## bottle (a waist, the crown wider again), 3 a needle; a flared crown lip over an undercut on top of any.
 ## A ring of surf on the sea round a foot: from just inside the rock (u = 1 in the shader) out w metres (u = 0).
 func _foot_foam(ring: PackedVector3Array, c: Vector2, w: float) -> void:
 	var o := _foam_v.size()
@@ -567,6 +565,8 @@ func _foot_foam(ring: PackedVector3Array, c: Vector2, w: float) -> void:
 		_foam_i.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
 
 
+## The radius profile up the tower (0 = foot .. 1 = top): shape 0 a column with rounded shoulders, 1 a cone, 2 a
+## bottle (a waist, the crown wider again), 3 a needle; a flared crown lip over an undercut on top of any.
 func _prof(y: float, base: float, hgt: float, taper: float, kind: String, spec := {}) -> float:
 	var yn := clampf((y - base) / hgt, 0.0, 1.0)
 	if kind == "knob":
