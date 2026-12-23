@@ -60,7 +60,7 @@ light bakes are the same for everybody.
 
 | File | What it holds |
 |---|---|
-| `data/faces.json` | a row per person, completed from `base`; `rigs` names the person a model stands for on its own |
+| `data/faces.json` | `faces`: a row per person, completed from `base` · `folk`: people of single scenes, a face between two others (`of`) with their own eyes, brows and age · `rigs`: the person a model stands for on its own |
 | `actors/faces.gd` | `wear(root, who)`, `row(who)`, `passer(rig, name)`: one set of materials per person, shared by every copy |
 | `render/face_shape.gdshaderinc` | moves the head's points in bind space: lids, eye height, iris, nose, lips, jaw. Read by the cel shader and by the ink hull |
 | `render/face_paint.gdshaderinc` | lashes and brows as inked shapes, the painted iris, the white, the skin with its few lines |
@@ -68,7 +68,7 @@ light bakes are the same for everybody.
 
 A row: `eye` taller, wider, outer corner up, whole eye up · `lid` upper lid lowered, lower lid raised, iris size, eyes
 apart · `mid` nose up, nose forward, mouth wider, mouth up · `jaw` chin down, jaw wider, cheeks wider, brow ridge · `lip`
-corners up, one corner less, hollow cheek, brows behind the fringe · `lash` weight, points, wing, lower lid · `brow`
+corners up, one corner less, hollow cheek with the corner of the jaw, brows behind the fringe · `lash` weight, points, wing, lower lid · `brow`
 weight, arch, inner end up, whole brow up · `skin` blush, grown lines, old lines, lips · `more` beard, pupil, lights ·
 the colours of the iris (`deep`, `clear`, `pool`), of lashes, brows and skin (`tone`). Lengths are metres in the rest pose, the
 rest shares.
@@ -86,7 +86,8 @@ rest shares.
   strokes. Without joy the cheeks have a soft wash and no strokes.
 - Passers-by of the errands get a face between two people of their rig (`Faces.passer`), always the same for the same name.
 
-New person: copy the row of the nearest one, change the numbers, look at blink, joy, sorrow, surprise and speech at 0.7, 2
+A new person in the cast needs a row (`test_faces.gd` names whoever has none): a `folk` line for a scene, a row of its own for
+somebody one meets again. Copy the nearest one, change the numbers, look at blink, joy, sorrow, surprise and speech at 0.7, 2
 and 5 m. The mesh fit below stays the base for everybody on that rig.
 
 ### The fitted head
