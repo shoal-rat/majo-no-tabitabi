@@ -150,11 +150,11 @@ vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, f
 	vec3 line = mix(mix(vec3(0.54, 0.41, 0.47), vec3(0.46, 0.41, 0.54), dark), vec3(0.60, 0.48, 0.74), silver);
 	// the lock's own plane: a lit side and a shaded one, a soft turn between them; then what lies under others and the
 	// inside of the curtain; the ends thin into lilac
-	float shade = clamp(smoothstep(mix(0.70, 0.95, silver), mix(-0.10, 0.22, silver), facing_key) + (0.55 - lock.r) * 0.75 + (0.45 - min(sheet.r, 0.85)) * 0.45 + 0.30 * smoothstep(0.55, 1.0, run), 0.0, 1.0);
-	float under = outer ? 0.62 * (1.0 - lock.g) : max(0.8, 1.0 - lock.g);
+	float shade = clamp(0.80 * smoothstep(mix(0.70, 0.95, silver), mix(-0.10, 0.22, silver), facing_key) + (0.55 - lock.r) * 0.80 + (0.45 - min(sheet.r, 0.85)) * 0.45 + 0.30 * smoothstep(0.55, 1.0, run), 0.0, 1.0);
+	float under = outer ? 0.75 * (1.0 - lock.g) : max(0.8, 1.0 - lock.g);
 	vec3 ink = mix(mix(lit, mid, shade), deep, under);
 	// every lock has a value of its own, the strands in it stay close together
-	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.62, 0.80, dark), 0.42, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.26, 0.36, dark), 0.26, silver);
+	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.62, 0.80, dark), 0.50, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.26, 0.36, dark), 0.26, silver);
 	// one light hair among them, most of all in black hair
 	ink *= 1.0 + smoothstep(0.86, 1.0, sheet.r) * mix(mix(0.18, 0.42, dark), 0.08, silver) * (0.35 + 0.65 * lock.g);
 	ink *= mix(vec3(1.0), line, sheet.g * 0.85);
