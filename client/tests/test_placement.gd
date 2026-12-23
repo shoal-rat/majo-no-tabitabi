@@ -407,6 +407,18 @@ func _set_up_from_afar() -> void:
 		"Saya waits on the broken roof (%s, the land %.1f)" % [saya, W.height_at(saya.x, saya.z)])
 	W.settle(home)
 	P.teleport(home, true)
+	var t0 := Time.get_ticks_msec()
+	while W.ground_ready(saya.x, saya.z) and Time.get_ticks_msec() - t0 < 20000:
+		await t.process_frame
+	await t.frames(10)   # the houses go a few frames after the land
+	C.stage(true)
+	C.get_npc("saya").pos += Vector3(0.4, 0.0, 0.0)   # as the baker's boy goes along his counter
+	var moved: Vector3 = C.get_npc("saya").pos
+	await _stand(S.anchor("roof"))
+	await _ticks(0.5)
+	t.ok(moved.y < saya.y - 3.0 and C.get_npc("saya").pos == moved, "somebody who has been moved meanwhile stays there")
+	W.settle(home)
+	P.teleport(home, true)
 	Q.debug_skip_to("flowers", "c_e3_lamps")
 	await _ticks(0.5)
 	await _stand(S.anchor("c_e3_brazier"))

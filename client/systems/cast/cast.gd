@@ -94,7 +94,7 @@ class Npc:
 	var broom_in := 0.0
 	var paired := false        # finite shoulder marks during an authored embrace
 	var sep := Vector3.ZERO    # drawn offset that keeps her out of the heroine and the others (eased; pos untouched)
-	var firm := true           # false: set down while the houses there were out, on the bare land; once more when they are in
+	var bare := Vector3.INF    # set down here while the houses were out: once more when they are in, if she has not moved
 
 
 func setup() -> void:
@@ -281,7 +281,7 @@ func _locate(n: Npc, anchor_name) -> void:
 
 func _set_down(n: Npc) -> void:
 	n.pos = stand_point(n.id, str(n.anchor))
-	n.firm = _solid_there(n.pos)
+	n.bare = Vector3.INF if _solid_there(n.pos) else n.pos
 
 
 func _solid_there(at: Vector3) -> bool:
@@ -323,7 +323,6 @@ func air_pose(id: String, place: Vector3, yaw: float, airborne: bool, flight = n
 	if n == null or n.anchor == null:
 		return
 	n.pos = place
-	n.firm = true   # the story has her now
 	n.yaw = yaw
 	n.air = airborne
 	n.flight = flight
@@ -336,7 +335,6 @@ func walk_pose(id: String, place: Vector3, yaw: float) -> void:
 	if n == null or n.anchor == null:
 		return
 	n.pos = place
-	n.firm = true
 	n.yaw = yaw
 	n.walking = true
 
@@ -482,7 +480,7 @@ func tick(dt: float) -> void:
 		if n.anchor == null or distance > ERASE_R:
 			_erase(n)
 			continue
-		if not n.firm and _solid_there(n.pos):
+		if n.pos == n.bare and _solid_there(n.pos):
 			_set_down(n)
 		if distance < SPAWN_R and n.actor == null:
 			_spawn(n)
