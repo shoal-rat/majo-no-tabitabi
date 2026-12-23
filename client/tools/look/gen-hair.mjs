@@ -669,6 +669,9 @@ function fran() {
   for (let i = 0; i < 13; i++) { const th = mix(74, 286, i / 12) + S.j(-3, 3); back(th, S.j(14, 18), 15, hem(th) + S.j(-0.01, 0.04), { depth: 0.65, tone: S.j(0.35, 0.7), out: S.j(-1, 1), tile: any(S, [4, 5]) }); }
   for (let i = 0; i < 7; i++) { const th = mix(90, 270, i / 6) + S.j(-5, 5); tress(...run(th, 20, hem(th) + S.j(-0.03, 0.05) + (i % 3 === 1 ? 0.07 : 0), Math.sin(th * RAD) * S.j(0.5, 1.6), S.j(-1, 1)), { wide: S.j(15, 19), part: S.j(9, 15), cloth: 14, tone: S.j(0.5, 0.85), wave: [S.j(3, 6), S.j(0.8, 1.2), S.R()] }); }
 
+  // beside the neck, dark: seen from the side the front and the back are one mass
+  for (const s of [-1, 1]) for (const [d, z] of [[84, 0.006], [100, -0.030]]) sweep(S, [[s * d, 26, 9], [s * d, 54, 12], [s * d, 80, 12]], [[s * 0.088, 1.345, z], [s * 0.080, 1.300, z - 0.004], [s * 0.080, 1.262, z - 0.010]], { cut, kind: 'short', w: 23, tile: 5, cols: 3, depth: 0.2, tone: 0.3, free: 0.25, batch: S.under });
+
   // the sweep: under locks that close it, then three tufts, the lowest one leaving the parting first
   sweep(S, [[-34, 22, 8], [-16, 42, 11]], [[0.006, 1.452, 0.095], [0.027, 1.400, 0.095], [0.050, 1.352, 0.083], [0.080, 1.306, 0.060]], { cut, w: 20, tile: 5, depth: 0.45, tone: 0.35, batch: S.under });
   sweep(S, [[-4, 22, 11], [20, 42, 15]], [[0.044, 1.452, 0.088], [0.066, 1.402, 0.076], [0.084, 1.350, 0.060], [0.098, 1.290, 0.052]], { cut, w: 21, tile: 5, depth: 0.45, tone: 0.4, batch: S.under });
