@@ -44,8 +44,8 @@ const rng = (seed) => () => {
 };
 
 // ---- the strand sheet ---------------------------------------------------------------------------------------------
-// 1024 x 512, eight tiles across. r the tone of a strand, g the thin lines (between strands, along the lock's edges),
-// b how a strand takes the gloss band (its own height and strength), a the lock's shape: whole at the root, split into
+// 1024 x 512, eight tiles across. r the tone of a strand and its fibres (1: a single light hair), g the thin lines
+// (between strands, along the lock's edges), b how a strand takes the gloss band (its own height and strength), a the lock's shape: whole at the root, split into
 // points at the tip. points: [centre at the root, where it ends]; split: where each gap between two points opens.
 const SW = 1024, SH = 512;
 const TILES = [
@@ -75,6 +75,11 @@ function strandSheet() {
     }
     const tone = [], gloss = [];
     for (let s = 0; s <= tile.strands; s++) { tone.push(R()); gloss.push(R()); }
+    // each strand is a bundle of fine fibres; here and there one hair of its own lies on them, light or dark
+    const fibre = [27, 58].map((n) => ({ n, t: Array.from({ length: n + 3 }, R), g: Array.from({ length: n + 3 }, R) }));
+    const across = (list, x) => { const i = Math.floor(x), f = x - i; return mix(list[(i + list.length) % list.length], list[(i + 1 + list.length) % list.length], f * f * (3 - 2 * f)); };
+    const hairs = [];
+    for (let s = 0; s < (single ? 3 : 11); s++) hairs.push({ u: R(), lean: (R() - 0.5) * 0.16, bow: (R() - 0.5) * 0.05, a: R() * 0.55 - 0.1, b: 0.45 + R() * 0.6, light: s % 5 < 3, k: 0.6 + 0.4 * R() });
     for (let y = 0; y < SH; y++) {
       const v = (y + 0.5) / SH;
       for (let x = 0; x < W; x++) {
@@ -104,10 +109,16 @@ function strandSheet() {
           const stroke = smooth(c.a, c.a + 0.2, v) * (1 - smooth(c.b - 0.25, c.b, v));
           line = Math.max(line, (1 - smooth(0.2, 0.8 + 0.6 * c.w, d)) * c.k * 0.6 * stroke);
         }
-        const q = (y * SW + ti * W + x) * 4, wave = 0.5 + 0.5 * Math.sin(v * 5 + k * 2.1);
-        px[q] = Math.round(255 * clamp(0.16 + 0.68 * mix(tone[k], wave, 0.25)));
+        const q = (y * SW + ti * W + x) * 4, wave = 0.5 + 0.5 * Math.sin(v * 5 + k * 2.1), drift = u + 0.012 * Math.sin(v * 5 + k);
+        const fine = across(fibre[0].t, drift * fibre[0].n) * 0.5 + across(fibre[1].t, drift * fibre[1].n + v * 2) * 0.5 - 0.5;
+        let r = 0.14 + 0.58 * mix(tone[k], wave, 0.25) + 0.26 * fine;
+        for (const h of hairs) {
+          const on = (1 - smooth(0.35, 1.15, Math.abs(u - h.u - h.lean * v - h.bow * Math.sin(v * 5)) * W)) * h.k * smooth(h.a, h.a + 0.15, v) * (1 - smooth(h.b - 0.2, h.b, v));
+          if (h.light) { r = mix(r, 1, on); line *= 1 - on; } else line = Math.max(line, on * 0.7);
+        }
+        px[q] = Math.round(255 * clamp(r));
         px[q + 1] = Math.round(255 * clamp(line));
-        px[q + 2] = Math.round(255 * clamp(gloss[k]));
+        px[q + 2] = Math.round(255 * clamp(gloss[k] * 0.62 + 0.76 * (across(fibre[1].g, drift * fibre[1].n) - 0.5) + 0.19));
         px[q + 3] = Math.round(255 * smooth(-0.7, 1.0, inside * W));
       }
     }
@@ -404,6 +415,22 @@ class Style {
     return spine;
   }
 
+  /** a curl that stands by itself, round enough to be seen from every side: thin at the root, full in the middle, pointed */
+  horn(pts, o) {
+    const { w = 4, sides = 6, rows = 20, tone = 0.7, tile = 4 } = o, spine = curve(pts, rows).pts, B = this.locks, base = B.count, seed = this.R();
+    for (let i = 0; i <= rows; i++) {
+      const s = i / rows, t = norm(sub(spine[Math.min(i + 1, rows)], spine[Math.max(i - 1, 0)])), side = norm(cross(t, [0.3, 0, 1])), front = cross(side, t);
+      const W = w / 1000 * (mix(0.30, 1, smooth(0, 0.42, s)) * Math.pow(1 - smooth(0.42, 1, s), 0.8) + 0.03);
+      for (let e = 0; e <= sides; e++) {
+        const a = e / sides * Math.PI * 2, n = norm(add(mul(side, Math.cos(a)), mul(front, Math.sin(a)))), p = add(spine[i], add(mul(side, Math.cos(a) * W), mul(front, Math.sin(a) * W * 0.6)));
+        B.p.push(...p); B.n.push(...n); B.uv.push((tile + 0.06 + 0.86 * (e / sides)) / 8, 0.05 + 0.6 * s); B.c.push(tone, 1, seed, 0.4 * smooth(0.2, 1, s));
+        const bw = this.weigh(p, s, { kind: 'head' });
+        B.b.push(...bw.map((q) => this.bone(q[0]))); B.w.push(...bw.map((q) => q[1]));
+        if (i && e) { const c = base + i * (sides + 1) + e; B.i.push(c - sides - 2, c - 1, c - sides - 1, c - sides - 1, c - 1, c); }
+      }
+    }
+  }
+
   /** a gathered band of cloth round a lock: centre, axis, radius and half height (mm) */
   band(c, axis, r, h, o = {}) {
     const B = this.tie, base = B.count, t = norm(axis), s0 = norm(cross(t, [0, 0, 1])), s1 = cross(t, s0), W = 20, H = 6;
@@ -576,8 +603,7 @@ function her(hat) {
 
   // ---- the one curl that never lies down: a thin crescent, up and over to her left, thickest in the middle
   if (!hat) {
-    S.lock([[-0.004, 1.498, -0.006], [-0.016, 1.518, -0.002], [-0.021, 1.538, 0.005], [-0.011, 1.556, 0.013], [0.012, 1.561, 0.021], [0.033, 1.549, 0.027], [0.044, 1.527, 0.031]],
-      { kind: 'head', w: 4.6, tile: 7, cols: 2, arc: 0.6, rows: 20, root: 0.2, taper: [0.42, 1], tip: 0.06, swell: 0.25, tone: 0.85, v: [0.0, 0.5], gap: 0, free: 0.4, lean: 0 });
+    S.horn([[-0.004, 1.498, -0.006], [-0.015, 1.517, -0.002], [-0.020, 1.537, 0.005], [-0.010, 1.555, 0.013], [0.013, 1.560, 0.021], [0.034, 1.547, 0.027], [0.045, 1.524, 0.031]], { w: 4.2, tone: 0.85 });
   }
   return S;
 }
@@ -681,8 +707,7 @@ function saya() {
   S.band([-0.101, 1.287, 0.089], [0.01, -1, 0.35], 7.6, 5.0, { kind: 'short' });
   for (const [x, z, w, tile] of [[-0.113, 0.098, 8, 2], [-0.099, 0.106, 9, 0], [-0.086, 0.100, 7, 2]]) S.lock([[-0.101, 1.290, 0.088], [-0.101, 1.272, 0.095], [x, 1.232, z]], { kind: 'short', w, tile, root: 0.75, tone: S.j(0.5, 0.8), free: 0.7 });
   // the curl: one bold crescent
-  S.lock([[-0.004, 1.498, -0.006], [0.004, 1.520, -0.002], [0.003, 1.541, 0.006], [-0.014, 1.558, 0.014], [-0.040, 1.560, 0.022], [-0.063, 1.545, 0.028], [-0.078, 1.520, 0.031]],
-    { kind: 'head', w: 7.5, tile: 7, cols: 3, arc: 0.6, rows: 20, root: 0.25, swell: 0.25, taper: [0.42, 1], tip: 0.05, tone: 0.7, v: [0.0, 0.5], gap: 0, free: 0.35, lean: 0 });
+  S.horn([[-0.004, 1.498, -0.006], [0.004, 1.520, -0.002], [0.003, 1.541, 0.006], [-0.014, 1.558, 0.014], [-0.040, 1.560, 0.022], [-0.063, 1.545, 0.028], [-0.078, 1.520, 0.031]], { w: 6.4, tone: 0.7 });
 
   const H = (way, ends, o) => S.hair([...way.map(([th, ph, lift]) => body.over(th, ph, band(th, ph, lift))), ...ends], { kind: 'short', ...o });
   for (let i = 0; i < 16; i++) { const th = S.j(60, 300), r = S.j(0.128, 0.165); H([[th, 40, 24], [th, 62, 28], [th, 86, 27]], [at(th, 1.345, 0.130), at(th + S.j(-6, 6), S.j(1.272, 1.330), r)]); }
