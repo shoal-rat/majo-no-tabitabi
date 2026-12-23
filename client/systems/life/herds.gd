@@ -80,6 +80,7 @@ class Site:
 	var z := 0.0
 	var k := ""
 	var active := false
+	var fit := -1                  # 1: dry, gentle ground; 0: under water or on a cliff; -1: not looked at yet
 
 
 class Agent:
@@ -119,6 +120,7 @@ class Group:
 	var alarm := 0.0
 	var sx := 0.0
 	var sz := 0.0
+	var by_water := false          # a pool lies within its run
 
 
 var L                              # the life system
@@ -309,6 +311,29 @@ func _alarm(g: Group, px: float, pz: float, threats: Array, dt: float) -> void:
 	g.alarm -= dt
 
 
+## The least height of ground that is dry at a place: over the sea, and over whatever still water stands there.
+func _dry(x: float, z: float) -> float:
+	var ws = G.sys("water")
+	return maxf(0.6, ws.level_at(x, z) + 0.05) if ws else 0.6
+
+
+## Whether a herd can stand at a site: the list is older than the lakes and the cliffs of today's ground.
+func fits(s: Site) -> bool:
+	if s.fit < 0:
+		var steep := maxf(absf(W.height_at(s.x + 4.0, s.z) - W.height_at(s.x - 4.0, s.z)), absf(W.height_at(s.x, s.z + 4.0) - W.height_at(s.x, s.z - 4.0))) / 8.0
+		s.fit = 1 if steep < 0.6 and W.height_at(s.x, s.z) >= _dry(s.x, s.z) else 0
+	return s.fit == 1
+
+
+func _pool_near(x: float, z: float) -> bool:
+	var ws = G.sys("water")
+	if ws:
+		for b: Dictionary in ws.bodies:
+			if absf(x - float(b.x)) < float(b.w) * 0.5 + 90.0 and absf(z - float(b.z)) < float(b.d) * 0.5 + 90.0:
+				return true
+	return false
+
+
 ## On a bank the escape heading can point straight up the slope. Search
 ## both sides for the nearest dry contour, then hold it briefly so the
 ## next steering update does not point the animal back into the obstacle.
@@ -325,7 +350,7 @@ func _veer(a: Agent, g: Group, step: float) -> bool:
 			var z := a.z + sz * step
 			var ground: float = W.height_at(x, z)
 			var ahead: float = W.height_at(x + sx * 1.5, z + sz * 1.5)
-			if absf(x) > 2400.0 or minf(ground, ahead) < 0.6 or absf(h - ground) > 1.1 or absf(ground - ahead) > 1.1:
+			if absf(x) > 2400.0 or minf(ground, ahead) < (_dry(x, z) if g.by_water else 0.6) or absf(h - ground) > 1.1 or absf(ground - ahead) > 1.1:
 				continue
 			a.yaw = yaw
 			a.detour = 0.32
@@ -398,7 +423,7 @@ func _think(a: Agent, g: Group, dt: float) -> void:
 		var nz := a.z + sz * a.speed * dt
 		var hn: float = W.height_at(nx + sx * 1.5, nz + sz * 1.5)
 		var hc: float = W.height_at(nx, nz)
-		if hn < 0.6 or absf(hn - hc) > 1.1 or absf(nx) > 2400.0:
+		if hn < (_dry(nx + sx * 1.5, nz + sz * 1.5) if g.by_water else 0.6) or absf(hn - hc) > 1.1 or absf(nx) > 2400.0:
 			if a.mode != FLEE or not _veer(a, g, a.speed * dt):
 				a.yaw += dt * 3.0
 		else:
@@ -505,7 +530,7 @@ func _manage(px: float, pz: float) -> void:
 			if s.active:
 				continue
 			var d := Vector2(s.x - px, s.z - pz).length()
-			if d < SPAWN_MIN or d > SPAWN_MAX:
+			if d < SPAWN_MIN or d > SPAWN_MAX or not fits(s):
 				continue
 			var score := d + rng.randf() * 80.0
 			if score < bd:
@@ -528,6 +553,7 @@ func _spawn(k: String, site: Site) -> Group:
 	g.z = site.z
 	g.leaving = false
 	g.alarm = 0.0
+	g.by_water = _pool_near(g.x, g.z)
 	for i in n:
 		_add(g, K)
 	if k == "deer" and kinds.has("stag") and rng.randf() < 0.7:
