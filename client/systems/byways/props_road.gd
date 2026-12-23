@@ -110,7 +110,57 @@ static func bread_barrow() -> Node3D:
 		k.face(Vector3(-0.33, 0.70, -0.36), Vector3(0.33, 0.70, -0.36), Vector3(0.35, 0.56, -0.44), Vector3(-0.35, 0.56, -0.44), LINEN, k.SILK, 0.0, 0.04), 110.0)
 
 
+## Bread of the day in a crate: stout loaves (kind 0) or rolls light as air under a sheet of paper (1).
+static func bread_crate(kind = 0) -> Node3D:
+	var rolls := int(kind) == 1
+	return node("bread_crate_%d" % int(kind), func(k):
+		k.block(Vector3(0, 0.04, 0), Vector3(0.86, 0.05, 0.56), k.OAK, Basis.IDENTITY, WOOD)
+		for x in [-1.0, 1.0]:
+			for y in 2:
+				k.block(Vector3(x * 0.42, 0.13 + y * 0.13, 0), Vector3(0.03, 0.10, 0.56), k.OAK.lightened(0.05 * y), Basis.IDENTITY, WOOD)
+		for z in [-1.0, 1.0]:
+			for y in 2:
+				k.block(Vector3(0, 0.13 + y * 0.13, z * 0.27), Vector3(0.86, 0.10, 0.03), k.OAK.lightened(0.04 + 0.05 * y), Basis.IDENTITY, WOOD)
+		for i in 8:
+			var p := Vector3(-0.29 + 0.19 * (i % 4), 0.28 + 0.03 * sin(i * 2.0), -0.12 + 0.23 * int(i / 4.0))
+			if rolls:
+				k.lathe(p, PackedVector2Array([Vector2(0.004, 0), Vector2(0.075, 0.01), Vector2(0.085, 0.05), Vector2(0.05, 0.10), Vector2(0.004, 0.12)]), Color("f0c987"), 10)
+				k.hoop(p + U * 0.06, 0.07, 0.012, Color("fff3dc"), Basis(R, 0.5), 10, k.BASE)
+			else:
+				_loaf(k, p, 1.05, 0.5 + i * 0.7, Color("8f5a35").lightened(0.05 * (i % 3)))
+		if rolls:
+			k.face(Vector3(-0.34, 0.44, -0.24), Vector3(0.30, 0.45, -0.26), Vector3(0.34, 0.43, 0.22), Vector3(-0.30, 0.42, 0.24), PAPER, k.SILK, 0.0, 0.05), 90.0)
+
+
+## A kitchen chair carried out of doors: rush seat, one leg shorter, a cushion somebody has sat flat.
+static func door_chair() -> Node3D:
+	return node("door_chair", func(k):
+		for x in [-1.0, 1.0]:
+			k.beam(Vector3(x * 0.21, 0, 0.20), Vector3(x * 0.20, 0.46, 0.18), 0.045, k.OAK, WOOD)
+			k.beam(Vector3(x * 0.21, 0, -0.20), Vector3(x * 0.22, 1.02, -0.27), 0.045, k.OAK, WOOD)
+			k.beam(Vector3(x * 0.21, 0.20, 0.19), Vector3(x * 0.21, 0.22, -0.21), 0.025, k.OAK.lightened(0.08), WOOD)
+		k.block(Vector3(0, 0.46, 0), Vector3(0.47, 0.05, 0.45), Color("d9b672"), Basis.IDENTITY, WOOD)
+		k.lathe(Vector3(0, 0.485, 0.0), PackedVector2Array([Vector2(0.004, 0), Vector2(0.19, 0.0), Vector2(0.20, 0.03), Vector2(0.14, 0.055), Vector2(0.004, 0.045)]), Color("a7586a"), 14, k.BASE)
+		for y in [0.66, 0.80, 0.94]:
+			k.block(Vector3(0, y, -0.235 - 0.05 * (y - 0.6)), Vector3(0.42, 0.055, 0.022), k.OAK.lightened(0.06), Basis(R, -0.12), WOOD), 90.0)
+
+
 # ---- 6: the postman --------------------------------------------------------------------------------------------------
+
+## A postman's cap: blue, a leather peak, a brass horn over it.
+static func post_cap() -> Node3D:
+	return node("post_cap", func(k):
+		var blue := Color("35517f")
+		k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.132, -0.01), Vector2(0.134, 0.045), Vector2(0.158, 0.085), Vector2(0.140, 0.112), Vector2(0.004, 0.120)]), blue, 20)
+		k.hoop(Vector3(0, 0.022, 0), 0.136, 0.012, POST_RED, Basis.IDENTITY, 20, k.BASE)
+		for i in 7:
+			var a := (i - 3.0) * 0.27
+			var b := (i - 2.0) * 0.27
+			if i < 6:
+				k.face(Vector3(sin(a) * 0.130, 0.002, cos(a) * 0.130), Vector3(sin(b) * 0.130, 0.002, cos(b) * 0.130), Vector3(sin(b) * 0.196, -0.026, cos(b) * 0.196), Vector3(sin(a) * 0.196, -0.026, cos(a) * 0.196), Color("2c2430"))
+				k.face(Vector3(sin(b) * 0.130, -0.002, cos(b) * 0.130), Vector3(sin(a) * 0.130, -0.002, cos(a) * 0.130), Vector3(sin(a) * 0.196, -0.030, cos(a) * 0.196), Vector3(sin(b) * 0.196, -0.030, cos(b) * 0.196), Color("2c2430"))
+		k.hoop(Vector3(0, 0.062, 0.148), 0.018, 0.006, k.GILT, Basis(R, PI * 0.5), 10), 60.0)
+
 
 ## The bag set down: leather, a flap, a brass horn on it, letters looking out.
 static func mailbag() -> Node3D:
@@ -196,6 +246,59 @@ static func peg() -> Node3D:
 		k.lathe(Vector3(0, 0.78, 0), PackedVector2Array([Vector2(0.04, 0), Vector2(0.03, 0.05), Vector2(0.002, 0.075)]), POST_RED, 6)
 		k.hoop(Vector3(0, 0.62, 0), 0.036, 0.011, POST_RED, Basis.IDENTITY, 8, k.BASE)
 		k.cord(PackedVector3Array([Vector3(0.03, 0.62, 0), Vector3(0.10, 0.52, 0.02), Vector3(0.11, 0.38, 0.03)]), 0.008, POST_RED), 110.0)
+
+
+## The last peg of the line: a long pennant that flies one way, wind or no wind (towards local +z).
+static func pennant_peg() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(peg())
+	n.add_child(node("pennant", func(k):
+		k.beam(Vector3(0, 0.7, 0), Vector3(0, 1.72, 0), 0.03, Color("f4efe2"), WOOD)
+		k.bead(Vector3(0, 1.74, 0), 0.03, 0.03, k.GILT, k.BRASS)
+		for s in [0.0, 0.004]:
+			var top := 1.68
+			for i in 4:
+				var z0 := i * 0.27
+				var z1 := (i + 1) * 0.27
+				var w0 := 0.22 * (1.0 - i / 4.4)
+				var w1 := 0.22 * (1.0 - (i + 1) / 4.4)
+				var a := Vector3(s, top - 0.02 * i, z0)
+				var b := Vector3(s, top - 0.02 * (i + 1), z1)
+				if s == 0.0:
+					k.face(a, b, b - U * w1, a - U * w0, POST_RED, k.SILK, 0.05 * i, 0.05 * (i + 1))
+				else:
+					k.face(b, a, a - U * w0, b - U * w1, POST_RED.lightened(0.08), k.SILK, 0.05 * (i + 1), 0.05 * i), 130.0))
+	return n
+
+
+## A surveyor's little flag: here one stands to draw.
+static func flag() -> Node3D:
+	return node("flag", func(k):
+		k.beam(Vector3(0, -0.2, 0), Vector3(0, 1.16, 0), 0.026, Color("f4efe2"), WOOD)
+		k.face(Vector3(0.012, 1.14, 0), Vector3(0.46, 0.98, 0), Vector3(0.012, 0.82, 0), Vector3(0.012, 0.82, 0), POST_RED, k.SILK, 0.0, 0.20)
+		k.face(Vector3(0.46, 0.98, 0), Vector3(0.012, 1.14, 0), Vector3(0.012, 0.82, 0), Vector3(0.46, 0.98, 0), POST_RED.darkened(0.08), k.SILK, 0.20, 0.0)
+		k.bead(Vector3(0, 1.17, 0), 0.024, 0.024, k.GILT, k.BRASS)
+		for i in 3:
+			var a := TAU * i / 3.0
+			k.block(Vector3(sin(a) * 0.09, 0.03, cos(a) * 0.09), Vector3(0.11, 0.08, 0.09), k.STONE.darkened(0.12 * i), Basis(U, a), ROCK), 120.0)
+
+
+## A shovelful of coals from her brazier, still red.
+static func coals() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(node("coals", func(k):
+		for i in 11:
+			var a := 2.4 * i
+			var r := 0.075 * sqrt(float(i))
+			k.block(Vector3(sin(a) * r, 0.05 + 0.03 * (i % 2), cos(a) * r), Vector3(0.12, 0.09, 0.10), Color("4a3a40"), Basis(U, a) * Basis(R, 0.4 * sin(i * 2.1)), ROCK), 70.0))
+	var g := node("coal_glow", func(k):
+		for i in 9:
+			var a := 2.4 * i + 0.6
+			var r := 0.07 * sqrt(float(i))
+			k.bead(Vector3(sin(a) * r, 0.085, cos(a) * r), 0.045, 0.03, Color.WHITE), 70.0, false)
+	g.material_override = glow(Color("#ff7a34"), 1.5)
+	n.add_child(g)
+	return n
 
 
 ## A flat stone somebody keeps warm: a ring of small ones round it, a glow in the cracks (node "Glow").

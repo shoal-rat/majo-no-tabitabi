@@ -2,6 +2,7 @@
  "byways.prompt.talk": "与{name}说话",
  "byways.prompt.look": "看一看",
  "byways.prompt.pick": "捡起来",
+ "byways.prompt.carry": "抱起来",
  "byways.prompt.wait": "坐下来等",
  "byways.prompt.bread": "拿一个面包",
  "byways.toast.accepted": "记下了：{title}",
@@ -1699,6 +1700,7 @@
  "byways.fog_post.hint.wood": "别离他太远，十步以外他就站住了。有东西靠近的时候，先把它引开。",
  "byways.fog_post.n.hill": "陪佩平走完最后一段上坡路",
  "byways.fog_post.hint.hill": "别离他太远，十步以外他就站住了。",
+ "byways.fog_post.n.rest": "佩平要歇一会儿，在林子里的空地上陪他坐坐",
  "byways.fog_post.n.guard": "佩平歇脚的时候，别让纸怪碰他的邮包",
  "byways.fog_post.hint.guard": "它们只认得信。打它们一下，它们就只认得你了。",
  "byways.fog_post.n.quarry": "背着邮包，悄悄穿过采石场",
@@ -1859,7 +1861,57 @@
  "byways.dlg.fog_post_on_wood": [
   {
    "who": "bw_pepin",
-   "text": "十步。您在十步里头，我就走得动。"
+   "text": "十步。您在十步里头，我就走得动。",
+   "goto": "end",
+   "if": "bwhour:3.5-12.5"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "对不起，雾散了。我现在看得见四十步，四十步我走不动。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到起雾"
+    },
+    {
+     "goto": "end",
+     "text": "一会儿再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "天一点一点黑下去，又一点一点白回来。先是山没有了，后来是路。",
+   "do": "result:rest",
+   "label": "sit"
+  }
+ ],
+ "byways.dlg.fog_post_on_hill": [
+  {
+   "who": "bw_pepin",
+   "text": "快到了。我听见她家的烟囱了。",
+   "goto": "end",
+   "if": "bwhour:3.5-12.5"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "对不起，雾散了。前面有三棵树，我不知道该先走过哪一棵。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到起雾"
+    },
+    {
+     "goto": "end",
+     "text": "一会儿再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "天一点一点黑下去，又一点一点白回来。先是山没有了，后来是路。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.fog_post_on_quarry": [
@@ -1916,6 +1968,20 @@
   {
    "who": "bw_pepin",
    "text": "对不起。……我是在跟它们说。"
+  }
+ ],
+ "byways.dlg.fog_post_scatter_quarry": [
+  {
+   "who": "narrator",
+   "text": "包带断了。六封信飞进雾里，白的飞进白的，一下子就看不见了。"
+  },
+  {
+   "who": "narrator",
+   "text": "收过路费的那几位追了两步，自己也看不见路了，只好回去。"
+  },
+  {
+   "who": "elaina",
+   "text": "（沉的那封，也没飞慢一点。）"
   }
  ],
  "byways.dlg.fog_post_wetink": [

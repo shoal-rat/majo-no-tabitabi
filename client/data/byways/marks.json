@@ -1,70 +1,197 @@
 {
-  "loose_table": {
-    "at": { "p": [2072.2, 178.0] },
-    "when": { "offer": {"id": "loose_pages", "s": ["open", "active", "aside", "later"]} },
-    "pieces": [{"k": "prop", "fn": "cover_table", "at": {"p": [2072.2, 178.0]}, "face": 0.5, "col": [0.55, 0.8]}]
-  },
-  "loose_ovens": {
-    "at": { "p": [2066, 158] },
-    "when": { "offer": {"id": "loose_pages", "s": ["open", "active", "aside", "later"]} },
-    "pieces": [
-      { "k": "prop", "fn": "field_oven", "at": {"p": [2050, 168]}, "face": 0.8, "col": [0.6, 0.85] },
-      { "k": "prop", "fn": "field_oven", "at": {"p": [2064, 152]}, "face": 0.1, "col": [0.6, 0.85] },
-      { "k": "prop", "fn": "field_oven", "at": {"p": [2088, 158]}, "face": -0.7, "col": [0.6, 0.85] }
-    ]
-  },
-  "bread_knoll": {
-    "at": { "p": [2072.2, 178.0] },
-    "pieces": [
-      {
-        "k": "stall",
-        "fn": "bread_table",
-        "at": { "p": [2072.2, 178.0] },
-        "face": 0.5,
-        "col": [0.6, 0.8],
-        "prompt": "bread",
-        "goods": { "whole": "gran_loaf", "salt": "salt_loaf", "honey": "honey_loaf", "plain": "plain_loaf" }
-      }
-    ]
-  },
-  "lantern_stand": {
-    "at": { "lm": "farm_well", "x": 4.6, "z": 3.6 },
-    "when": { "offer": {"id": "lantern_load", "s": ["open", "soon", "later", "aside", "active"]} },
-    "pieces": [{"k": "prop", "fn": "lantern_stand", "at": {"lm": "farm_well", "x": 4.6, "z": 3.6}, "face": 0.2}]
-  },
-  "pier_lamps": {
-    "at": { "p": [2352, 350] },
-    "pieces": [
-      {
-        "k": "lamps",
-        "prop": "crook",
-        "spots": {
-          "pier": [
-            { "lm": "sea_pier", "x": 1.2, "z": 0.05, "y": 2.05, "abs": true },
-            { "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
-            { "lm": "sea_pier", "x": 1.2, "z": 7.25, "y": 2.05, "abs": true },
-            { "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
-            { "lm": "sea_pier", "x": 1.2, "z": 14.45, "y": 2.05, "abs": true },
-            { "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
-          ],
-          "slope": [
-            { "p": [2312, 338.6] },
-            { "p": [2321.5, 341.8] },
-            { "p": [2330.7, 342.9] },
-            { "p": [2338.6, 344.2] },
-            { "p": [2346.5, 345.6] },
-            { "p": [2354.0, 347.0] }
-          ],
-          "both": [
-            { "p": [2321.5, 341.8] },
-            { "p": [2338.6, 344.2] },
-            { "p": [2354.0, 347.0] },
-            { "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
-            { "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
-            { "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
-          ]
-        }
-      }
-    ]
-  }
+	"loose_table": {
+		"at": { "p": [2072.2, 178.0] },
+		"when": { "offer": { "id": "loose_pages", "s": ["open", "active", "aside", "later"] } },
+		"pieces": [{ "k": "prop", "fn": "cover_table", "at": { "p": [2072.2, 178.0] }, "face": 0.5, "col": [0.55, 0.8] }],
+		"grass": [[{ "p": [2072.2, 178.0] }, 2.2]]
+	},
+	"loose_ovens": {
+		"at": { "p": [2066, 158] },
+		"when": { "offer": { "id": "loose_pages", "s": ["open", "active", "aside", "later"] } },
+		"pieces": [
+			{ "k": "prop", "fn": "field_oven", "at": { "p": [2050, 168] }, "face": 0.8, "col": [0.6, 0.85] },
+			{ "k": "prop", "fn": "field_oven", "at": { "p": [2064, 152] }, "face": 0.1, "col": [0.6, 0.85] },
+			{ "k": "prop", "fn": "field_oven", "at": { "p": [2088, 158] }, "face": -0.7, "col": [0.6, 0.85] }
+		]
+	},
+	"bread_knoll": {
+		"at": { "p": [2072.2, 178.0] },
+		"pieces": [
+			{
+				"k": "stall",
+				"fn": "bread_table",
+				"at": { "p": [2072.2, 178.0] },
+				"face": 0.5,
+				"col": [0.6, 0.8],
+				"prompt": "bread",
+				"goods": { "whole": "gran_loaf", "salt": "salt_loaf", "honey": "honey_loaf", "plain": "plain_loaf" }
+			}
+		],
+		"grass": [[{ "p": [2072.2, 178.0] }, 2.2]]
+	},
+	"lantern_stand": {
+		"at": { "lm": "farm_well", "x": 4.6, "z": 3.6 },
+		"when": { "offer": { "id": "lantern_load", "s": ["open", "soon", "later", "aside", "active"] } },
+		"pieces": [{ "k": "prop", "fn": "lantern_stand", "at": { "lm": "farm_well", "x": 4.6, "z": 3.6 }, "face": 0.2 }],
+		"grass": [[{ "lm": "farm_well", "x": 4.6, "z": 3.6 }, 1.8]]
+	},
+	"pier_lamps": {
+		"at": { "p": [2352, 350] },
+		"pieces": [
+			{
+				"k": "lamps",
+				"prop": "crook",
+				"spots": {
+					"pier": [
+						{ "lm": "sea_pier", "x": 1.2, "z": 0.05, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 7.25, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 14.45, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
+					],
+					"slope": [{ "p": [2312, 338.6] }, { "p": [2321.5, 341.8] }, { "p": [2330.7, 342.9] }, { "p": [2338.6, 344.2] }, { "p": [2346.5, 345.6] }, { "p": [2354.0, 347.0] }],
+					"both": [
+						{ "p": [2321.5, 341.8] },
+						{ "p": [2338.6, 344.2] },
+						{ "p": [2354.0, 347.0] },
+						{ "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
+					]
+				}
+			}
+		]
+	},
+	"mills": { "at": { "p": [2224, -434] }, "when": {}, "pieces": [{ "k": "mills", "quest": "mill_song", "up": { "p": [2205, -436], "r": 10 } }] },
+	"mill_song": { "at": { "p": [2224, -434] }, "pieces": [] },
+	"mill_chair": {
+		"at": { "p": [2234.2, -429.6] },
+		"when": { "passed": "apprentice.c_e1_vane" },
+		"pieces": [{ "k": "prop", "fn": "door_chair", "at": { "p": [2234.2, -429.6] }, "face": 2.4 }]
+	},
+	"fold_flock": {
+		"at": { "way": "eastFold", "x": 0, "z": 14 },
+		"when": { "passed": "apprentice.c_e1_vane" },
+		"pieces": [
+			{
+				"k": "flock",
+				"quest": "more_sheep",
+				"pen": { "way": "eastFold", "x": 0, "z": 0, "rx": 9, "rz": 6.4, "gate": 0, "half": 0.34 },
+				"spots": [[-12, 27], [-4, 31], [7, 25], [14, 32], [-8, 39], [3, 41], [12, 44], [-16, 46], [6, 52]]
+			}
+		],
+		"grass": [[{ "way": "eastFold", "x": 0, "z": 0 }, 7], [{ "way": "eastFold", "x": 0, "z": 9 }, 3]]
+	},
+	"fold_cloud": {
+		"at": { "way": "eastFold", "x": 0, "z": 0 },
+		"pieces": [{ "k": "cloud", "at": { "way": "eastFold", "x": 0, "z": -1 }, "garden": { "way": "eastFold", "x": 13, "z": 8 } }]
+	},
+	"brook_quays": {
+		"at": { "p": [548, 350.7] },
+		"when": { "done": "apprentice" },
+		"pieces": [
+			{ "k": "footbridge", "fn": "quay", "at": { "p": [546.98, 346.32], "y": 3.2, "abs": true }, "face": 0.214, "len": 12.75, "cloth": "#4f7f9b" },
+			{ "k": "footbridge", "fn": "quay", "at": { "p": [548.89, 355.12], "y": 3.3, "abs": true }, "face": 3.3556, "len": 12.75, "cloth": "#e07a5f" },
+			{ "k": "prop", "fn": "bread_crate", "arg": 0, "at": { "p": [544.9, 341.45], "y": 3.2, "abs": true }, "face": 1.784 },
+			{ "k": "prop", "fn": "bread_crate", "arg": 1, "at": { "p": [550.63, 358.43], "y": 3.3, "abs": true }, "face": 4.926 },
+			{ "k": "prop", "fn": "bread_crate", "arg": 1, "at": { "p": [550.91, 359.7], "y": 3.3, "abs": true }, "face": 4.856 }
+		]
+	},
+	"brook_footbridge": {
+		"at": { "p": [548, 350.7] },
+		"pieces": [
+			{ "k": "footbridge", "at": { "p": [546.98, 346.32], "y": 3.2, "abs": true }, "face": 0.214, "span": 9.0, "tilt": -0.0111, "lamps": true },
+			{
+				"k": "stall",
+				"fn": "bread_table",
+				"at": { "p": [544.35, 338.7], "y": 3.2, "abs": true },
+				"face": 1.785,
+				"prompt": "taste",
+				"goods": { "mona": "sour_loaf", "bart": "sweet_roll", "both": "bread_basket", "pudding": "bridge_pudding" }
+			}
+		]
+	},
+	"post_mist": {
+		"at": { "p": [-645, -435] },
+		"more": 170,
+		"when": { "done": "apprentice" },
+		"pieces": [{ "k": "mist", "at": { "p": [-645, -435] }, "r": 270, "hour": [3.5, 8.5], "while": ["fog_post", 12.5] }]
+	},
+	"west_letterbox": {
+		"at": { "p": [-568.6, -296.5] },
+		"grass": [[{ "p": [-568.6, -296.5] }, 1.6]],
+		"pieces": [{ "k": "letterbox", "at": { "p": [-568.6, -296.5] }, "face": 0.3 }]
+	},
+	"standing_walkers": {
+		"at": { "p": [186, -223] },
+		"when": { "done": "apprentice" },
+		"pieces": [
+			{
+				"k": "stones",
+				"quest": "walking_stones",
+				"spots": [{ "p": [189.4, -229.4] }, { "p": [190.6, -225.0] }, { "p": [189.8, -220.4] }, { "p": [187.0, -216.4] }],
+				"path": [{ "p": [184, -214] }, { "p": [180, -206] }, { "p": [176, -198] }, { "p": [170, -190] }, { "p": [165, -182] }, { "p": [161, -174] }, { "p": [158, -167] }],
+				"warm": { "p": [158.6, -166.2] }
+			}
+		]
+	},
+	"stones_desk": {
+		"at": { "p": [195.4, -227.2] },
+		"when": { "done": "apprentice" },
+		"grass": [[{ "p": [195.6, -227.6] }, 2.2]],
+		"pieces": [{ "k": "prop", "fn": "field_desk", "at": { "p": [195.4, -227.2] }, "face": 4.2, "col": [0.5, 0.9] }]
+	},
+	"stones_flags": {
+		"at": { "p": [186, -223] },
+		"when": { "run": { "id": "walking_stones", "n": ["draw"] } },
+		"pieces": [
+			{ "k": "prop", "fn": "flag", "at": { "p": [199.5, -224] }, "face": 0.6 },
+			{ "k": "prop", "fn": "flag", "at": { "p": [184, -204] }, "face": 0.6 },
+			{ "k": "prop", "fn": "flag", "at": { "p": [169, -226] }, "face": 0.6 }
+		]
+	},
+	"stone_brood": {
+		"at": { "p": [157, -168] },
+		"when": { "any": [{ "run": { "id": "walking_stones" } }, { "byway": "walking_stones" }, { "offer": { "id": "walking_stones", "s": ["aside"] } }] },
+		"grass": [[{ "p": [157.6, -167.2] }, 3.2]],
+		"pieces": [{ "k": "prop", "fn": "brood", "at": { "p": [156.4, -168.6] } }]
+	},
+	"stone_pegs": {
+		"at": { "p": [172, -190] },
+		"pieces": [
+			{ "k": "prop", "fn": "peg", "at": { "p": [182.4, -211] } },
+			{ "k": "prop", "fn": "peg", "at": { "p": [177.6, -201.4] } },
+			{ "k": "prop", "fn": "peg", "at": { "p": [171.8, -192.2] } },
+			{ "k": "prop", "fn": "peg", "at": { "p": [164.4, -180.2] } },
+			{ "k": "prop", "fn": "pennant_peg", "at": { "p": [160.4, -170.6] }, "toward": "star" }
+		]
+	},
+	"valley_garden": {
+		"at": { "p": [-457, 338] },
+		"when": { "passed": "apprentice.honest" },
+		"grass": [
+			[{ "p": [-464, 335] }, 2.0],
+			[{ "p": [-457, 335] }, 2.0],
+			[{ "p": [-450, 335] }, 2.0],
+			[{ "p": [-464, 342] }, 2.0],
+			[{ "p": [-457, 342] }, 2.0],
+			[{ "p": [-450, 342] }, 2.0]
+		],
+		"pieces": [
+			{
+				"k": "garden",
+				"quest": "borrowed_rain",
+				"beds": [{ "p": [-464, 335] }, { "p": [-457, 335] }, { "p": [-450, 335] }, { "p": [-464, 342] }, { "p": [-457, 342] }, { "p": [-450, 342] }],
+				"face": 0.0,
+				"low": { "p": [-439, 352], "lift": 0.12 }
+			}
+		]
+	},
+	"valley_jar": {
+		"at": { "p": [-469.4, 337.2] },
+		"when": { "passed": "apprentice.honest" },
+		"grass": [[{ "p": [-468.8, 338] }, 1.8]],
+		"pieces": [{ "k": "prop", "fn": "rain_jar", "at": { "p": [-469.4, 337.2] }, "face": 1.4, "col": [0.35, 0.8] }]
+	}
 }

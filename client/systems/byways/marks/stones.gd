@@ -15,9 +15,11 @@ var _going := false
 var _step := 0.0
 var _glow: Node3D
 var _lamp
+var _star := 0.0                # the way the sleepers face: towards a star she has not found
 
 
 func build() -> void:
+	var dark := night() > 0.6
 	for p in d.path:
 		_path.append(Places.at(p))
 	for i in range(1, _path.size()):
@@ -33,14 +35,40 @@ func build() -> void:
 			at.y = G.sys("world").height_at(at.x, at.z)
 		var n: Node3D = Props.make("walker")
 		add(n, at, Places.yaw(p, 0.35 * i - 0.2), 0.92 + 0.10 * (i % 3))
-		var row := {"n": n, "feet": n.get_node("Feet"), "slab": n.get_node("Slab"), "at": at, "home": at, "yaw": n.rotation.y, "up": 0.0, "s": 0.0}
+		var row := {"n": n, "feet": n.get_node("Feet"), "slab": n.get_node("Slab"), "at": at, "home": at, "yaw": n.rotation.y, "up": 0.0, "s": -1.6 * i}
+		if v == "hearth" and dark:
+			n.global_position = _seat(i)
+		elif v == "pegs" and dark:
+			row.s = _len * (0.9 - 0.22 * i)
+			n.global_position = along(row.s)
 		row.feet.visible = false
 		_w.append(row)
 		i += 1
+	_star = star_yaw(Places.at(d.warm), 0.0)
 	if v == "hearth" or d.has("warm"):
 		_glow = Props.make("warm_stone")
 		add(_glow, Places.at(d.warm), 0.4)
 		_glow.visible = v == "hearth" or v == ""
+
+
+## Its place by the warm stone.
+func _seat(i: int) -> Vector3:
+	var c := Places.at(d.warm)
+	var a: float = TAU * i / d.spots.size() + 0.6
+	return Vector3(c.x + sin(a) * 1.95, G.sys("world").height_at(c.x + sin(a) * 1.95, c.z + cos(a) * 1.95), c.z + cos(a) * 1.95)
+
+
+## A step towards p, at the pace of a stone in a hurry. → still on the way?
+func _stroll(n: Node3D, w: Dictionary, p: Vector3, dt: float) -> bool:
+	var to := Vector3(p.x - n.global_position.x, 0, p.z - n.global_position.z)
+	var gap := to.length()
+	if gap < 0.05:
+		return false
+	var at := n.global_position + to / gap * minf(gap, 1.15 * dt)
+	at.y = G.sys("world").height_at(at.x, at.z)
+	n.global_position = at
+	w.yaw = lerp_angle(w.yaw, atan2(to.x, to.z), 1.0 - exp(-dt * 3.0))
+	return gap > 0.2
 
 
 ## Down the path in single file, as they do every night.
@@ -93,17 +121,15 @@ func tick(dt: float) -> void:
 			awake = clampf((stir - 0.30 - 0.12 * i) * 4.0, 0.0, 1.0)
 		elif v == "hearth" and dark > 0.6:
 			awake = 0.55
-			var c := Places.at(d.warm)
-			var a := TAU * i / _w.size() + 0.6
-			var rest := c + Vector3(sin(a) * 1.75, 0, cos(a) * 1.75)
-			rest.y = W.height_at(rest.x, rest.z)
+			var rest := _seat(i)
 			if n.global_position.distance_to(P.pos) > SHY or n.global_position.distance_to(rest) < 1.0:
-				n.global_position = n.global_position.lerp(rest, 1.0 - exp(-dt * 0.8))
-				w.yaw = lerp_angle(w.yaw, a + PI, 1.0 - exp(-dt))
+				_stroll(n, w, rest, dt)
+				if n.global_position.distance_to(rest) < 0.3:
+					w.yaw = lerp_angle(w.yaw, _star, 1.0 - exp(-dt))
 			else:
 				awake = 0.0
-		elif v == "hearth":
-			n.global_position = n.global_position.lerp(w.home, 1.0 - exp(-dt * 0.4))
+		elif v == "hearth" and not near:
+			awake = 1.0 if _stroll(n, w, w.home, dt) else 0.0
 		w.up = lerpf(w.up, awake, 1.0 - exp(-dt * 5.0))
 		w.feet.visible = w.up > 0.06
 		w.feet.scale = Vector3.ONE * clampf(w.up * 1.1, 0.05, 1.0)

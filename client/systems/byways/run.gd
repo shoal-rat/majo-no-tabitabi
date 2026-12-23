@@ -72,7 +72,7 @@ func _begin(restore: bool) -> void:
 	for i in rows.size():
 		if not (rec.o.get(str(i)) is Dictionary):
 			rec.o[str(i)] = {}
-			if rows[i].has("if") and not Cond.compare(str(rows[i]["if"]), vars):
+			if rows[i].has("if") and not Cond.compare(str(rows[i]["if"]), vars) or not Cond.test(rows[i].get("only", {}), self):
 				rec.o[str(i)] = {"done": true}   # nothing to do here this time
 		objs.append(_make(rows[i]["else"] if rec.o[str(i)].get("else", false) else rows[i], i, restore))
 

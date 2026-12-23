@@ -1,1 +1,11 @@
-[]
+[
+	{ "id": "pepin", "when": { "byway": "fog_post" } },
+	{ "id": "ottilie", "when": { "byway": { "id": "fog_post", "after_h": 20 } }, "gift": { "items": { "sun_tea": 1 } } },
+	{ "id": "lucie", "when": { "byway": { "id": "loose_pages", "after_h": 24 } }, "gift": { "items": { "gran_loaf": 1 } } },
+	{ "id": "quint", "when": { "byway": { "id": "lantern_load", "after_h": 24 } }, "gift": { "dust": 20 } },
+	{ "id": "nora", "when": { "byway": { "id": "mill_song", "after_h": 24 } }, "gift": { "dust": 20 } },
+	{ "id": "bruno", "when": { "byway": { "id": "more_sheep", "after_h": 24 } }, "gift": { "items": { "apple": 2 } } },
+	{ "id": "bakers", "when": { "byway": { "id": "two_bakers", "after_h": 24 } }, "gift": { "items": { "bread_basket": 1 } } },
+	{ "id": "vera", "when": { "byway": { "id": "walking_stones", "after_h": 24 } }, "gift": { "dust": 25 } },
+	{ "id": "cecile", "when": { "byway": { "id": "borrowed_rain", "after_h": 24 } }, "gift": { "items": { "berry": 3 } } }
+]

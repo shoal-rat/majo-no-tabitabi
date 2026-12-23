@@ -1,7 +1,7 @@
 extends "res://systems/byways/objective.gd"
 ## put — set things where they belong: {spots: [place, …] | {variant of `by`: […]}, by? (the variable that picks), n? (a
 ## number or a variable: only so many), prop, lift, prompt = "hang", sfx = "chime", tune? [pitch, …] (each one a note
-## higher), order? (one after the other)}.
+## higher), order? (one after the other), warm? (the mark whose stone grows hot with each)}.
 
 var _done: Dictionary = {}
 
@@ -25,6 +25,14 @@ func enter(_restore: bool) -> void:
 			var p := Places.at(_spots()[i], run)
 			hot(p + Vector3(0, 0.9, 0), str(d.get("prompt", "hang")), _put.bind(i), {"radius": num("r", 2.4),
 				"enabled": func(): return B.can_talk() and not over and not _has(i) and (not d.get("order", false) or st.at.size() == i)})
+
+
+func tick(_dt: float, near: bool) -> int:
+	if near and d.has("warm"):
+		var p = B.marks.piece(str(d.warm), "stones")
+		if p:
+			p.heat = maxf(p.heat, float(st.at.size()) / _need())
+	return 0
 
 
 func _has(i: int) -> bool:

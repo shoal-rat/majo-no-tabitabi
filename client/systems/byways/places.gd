@@ -5,8 +5,10 @@ extends RefCounted
 ##   {p: [x, z]}     world metres; {p: [x, y, z]} is taken as it is
 ##   {npc}           where that person stands · {var} a position the run keeps · {from: place, x, z} beside another place
 ## Height: the ground there + `y` (default 0); `top: true` measures from the highest collider, `abs: true` makes y absolute.
+##   {by: "way", wood: place, quarry: place}  one of several, by a variable of the run
 ## A place that cannot be found is Vector3.INF.
 
+const INF_AT := Vector3.INF
 static var _ways: Dictionary = {}
 
 
@@ -17,6 +19,8 @@ static func at(ref, run = null) -> Vector3:
 		return _world(ref, {})
 	if not (ref is Dictionary):
 		return Vector3.INF
+	if ref.has("by"):
+		return at(ref.get(str(run.vars.get(str(ref.by), ""))), run) if run else INF_AT
 	if ref.has("var"):
 		var v = run.vars.get(str(ref["var"])) if run else null
 		return Vector3(float(v[0]), float(v[1]), float(v[2])) if v is Array and v.size() == 3 else Vector3.INF

@@ -1,6 +1,6 @@
 extends "res://systems/byways/objective.gd"
 ## load — the first barrow over what she has built: {a, b (from, to), npc | {value of `by`: npc}, by?, mass = 55 | {value:
-## kg}, prop, v = 1.1, on (metres of firm ground before and after), firm (the variable that says the way is broad)}. The
+## kg}, prop, back? (the value of `by` for which it starts at b), v = 1.1, on (metres of firm ground before and after), firm (the variable that says the way is broad)}. The
 ## barrow follows the timber, wobbles (far more on a narrow way) and leans its whole weight on it. Over: done. Nothing under
 ## the wheel: it goes into the river (-1).
 
@@ -16,6 +16,7 @@ var _fall := -1.0
 var _v := Vector3.ZERO
 var _creak := 0.0
 var _go := false
+var _back := false
 
 
 func _pick(key: String, def):
@@ -23,7 +24,17 @@ func _pick(key: String, def):
 	return x.get(str(run.vars.get(str(d.get("by", "")), "")), x.values()[0]) if x is Dictionary else x
 
 
+## Where it starts and where it goes.
+func _from() -> Vector3:
+	return place("b" if _back else "a")
+
+
+func _to() -> Vector3:
+	return place("a" if _back else "b")
+
+
 func enter(restore: bool) -> void:
+	_back = d.has("back") and str(run.vars.get(str(d.get("by", "")), "")) == str(d.back)
 	if restore or run.things.is_empty():
 		run.clear_things()
 		Timber.bridge(run, place("a"), place("b"))
@@ -32,7 +43,7 @@ func enter(restore: bool) -> void:
 	_node = Props.make(str(d.prop))
 	holder().add_child(_node)
 	_who = str(_pick("npc", ""))
-	_y = place("a").y
+	_y = _from().y
 	if _who != "":
 		_n = B.people.take(_who)
 	_put(0.0)
@@ -41,14 +52,14 @@ func enter(restore: bool) -> void:
 
 func _start() -> void:
 	_go = true
-	_way = Timber.way(place("a"), place("b"), 0.1)
+	_way = Timber.way(_from(), _to(), 0.1)
 	B.sfx("step_wood", {"pos": _node.global_position, "vol": 0.8, "pitch": 0.7})
 	B.dirty()
 
 
 func _put(side_step: float) -> void:
-	var a := place("a")
-	var b := place("b")
+	var a := _from()
+	var b := _to()
 	var way := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
 	var p := a + way * (_s - num("on", 2.0))
 	var side := way.cross(Vector3.UP)
@@ -83,8 +94,8 @@ func tick(dt: float, near: bool) -> int:
 	if not _go:
 		_put(0.0)
 		return 0
-	var a := place("a")
-	var b := place("b")
+	var a := _from()
+	var b := _to()
 	var gap := Places.flat(a, b)
 	_s += num("v", 1.1) * dt
 	var k := (_s - num("on", 2.0)) / gap
@@ -139,7 +150,7 @@ func exit(_how: String) -> void:
 
 
 func targets() -> Array:
-	return [_node.global_position] if _node else [place("a")]
+	return [_node.global_position] if _node else [_from()]
 
 
 func progress() -> String:

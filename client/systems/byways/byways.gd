@@ -332,6 +332,9 @@ func close(run, end: String) -> void:
 	marks.held = e.has("rest")       # what is built overnight is built in the dark
 	Effects.do(e.get("effects"), run)
 	runs.erase(id)
+	var things: Array = run.things.duplicate() if e.has("rest") else []
+	if e.has("rest"):
+		run.things.clear()
 	run.dispose("done")
 	_unpin(id)
 	var P = G.sys("player")
@@ -348,7 +351,7 @@ func close(run, end: String) -> void:
 	G.emit("byway:done", {"id": id, "end": end})
 	save_quiet()
 	if e.has("rest"):
-		rest(float(e.rest))
+		rest(float(e.rest), _clear_away.bind(things))
 
 
 # ---- following -------------------------------------------------------------------------------------------------------
@@ -442,6 +445,8 @@ func _talk(who: String) -> void:
 			"active":
 				var run = runs.get(id)
 				var node := "%s_on_%s" % [id, run.node if run else ""]
+				if run:
+					run.vars["due"] = float(run.waiting == "")
 				if has_script(node) or has_script(id + "_on"):
 					var res := await say(node if has_script(node) else id + "_on", who, run)
 					if str(res.get("result", "")) == "rest" and run and not run.closed:
@@ -498,14 +503,24 @@ func _speak_queue() -> void:
 
 # ---- time ------------------------------------------------------------------------------------------------------------
 
+func _clear_away(things: Array) -> void:
+	var C = G.sys("craft")
+	for p in things:
+		if C and is_instance_valid(p):
+			C.remove_part(p)
+
+
 ## Game hours pass while she waits: the dark screen, the sun's place, the byways' clock. The clouds stay as they were.
-func rest(hours: float) -> void:
+## `meanwhile` is done in the dark.
+func rest(hours: float, meanwhile := Callable()) -> void:
 	var sv = G.sys("save")
 	if sv == null or hours <= 0.0:
 		return
 	var ui = G.sys("ui")
 	if ui and ui.has_method("fade") and DisplayServer.get_name() != "headless":
 		await ui.fade(1.0, 0.7)
+	if meanwhile.is_valid():
+		meanwhile.call()
 	marks.wake()
 	sv.flags()["journey_sun_offset"] = float(sv.flags().get("journey_sun_offset", 0.0)) + hours * 60.0
 	bstate().slept = float(bstate().slept) + hours * 60.0

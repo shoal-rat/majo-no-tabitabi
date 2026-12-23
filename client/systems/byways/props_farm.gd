@@ -110,6 +110,32 @@ static func raincloud() -> Node3D:
 
 
 ## A sheep that sat down under a tree when the rain came.
+static func straw_hat() -> Node3D:
+	return node("straw_hat", func(k):
+		var straw := Color("e6c679")
+		k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.255, -0.012), Vector2(0.24, 0.004), Vector2(0.135, 0.012), Vector2(0.125, 0.075), Vector2(0.095, 0.115), Vector2(0.004, 0.122)]), straw, 20)
+		k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.13, -0.004), Vector2(0.255, -0.014)]), straw.darkened(0.25), 20)
+		k.hoop(Vector3(0, 0.030, 0), 0.129, 0.014, Color("a4566a"), Basis.IDENTITY, 20, k.BASE)
+		for i in 14:
+			var a := TAU * i / 14.0
+			var d := Vector3(sin(a), 0, cos(a))
+			k.beam(d * 0.24 - U * 0.004, d * (0.272 + 0.012 * (i % 3)) - U * 0.014, 0.008, straw.lightened(0.12)), 60.0)
+
+
+## What is left of a rain, in a jar: glazed, a cloth tied over it, a label with a date, now and then a light inside.
+static func rain_jar() -> Node3D:
+	return node("rain_jar", func(k):
+		var glaze := Color("5c86a8")
+		k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.004, 0), Vector2(0.17, 0.0), Vector2(0.27, 0.16), Vector2(0.285, 0.32), Vector2(0.22, 0.48), Vector2(0.15, 0.54)]), glaze, 20)
+		k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.276, 0.36), Vector2(0.288, 0.32), Vector2(0.284, 0.29)]), Color("e9f3f7"), 20)
+		k.lathe(Vector3(0, 0.54, 0), PackedVector2Array([Vector2(0.21, -0.075), Vector2(0.185, -0.03), Vector2(0.158, 0.0), Vector2(0.15, 0.035), Vector2(0.09, 0.055), Vector2(0.004, 0.058)]), LINEN, 18, k.SILK)
+		k.hoop(Vector3(0, 0.535, 0), 0.168, 0.016, k.ROPE, Basis.IDENTITY, 18, k.BASE)
+		k.block(Vector3(0, 0.30, 0.29), Vector3(0.20, 0.12, 0.006), PAPER, Basis(R, -0.08))
+		for i in 2:
+			k.block(Vector3(0, 0.322 - i * 0.045, 0.296), Vector3(0.14, 0.010, 0.003), INK, Basis(R, -0.08))
+		k.cord(PackedVector3Array([Vector3(-0.10, 0.355, 0.275), Vector3(-0.13, 0.42, 0.21), Vector3(-0.15, 0.52, 0.08)]), 0.006, k.ROPE), 90.0)
+
+
 static func lamb() -> Node3D:
 	var n := Node3D.new()
 	n.add_child(_cloud("lamb_wool", [[0, 0.30, 0, 0.30], [0, 0.31, 0.24, 0.26], [0, 0.29, -0.25, 0.27], [0.14, 0.24, 0.05, 0.24], [-0.14, 0.24, -0.04, 0.24], [0, 0.47, 0.40, 0.14]],

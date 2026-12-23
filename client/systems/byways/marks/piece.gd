@@ -98,6 +98,18 @@ func wind(o: Dictionary) -> void:
 		_winds.append(el.add_wind(o))
 
 
+## The heading from p to the nearest star nobody has found yet (`other` when there is none left).
+static func star_yaw(p: Vector3, other: float) -> float:
+	var W = G.sys("wilds")
+	var best := INF
+	for s in (W.star_list if W and W.get("star_list") is Array else []):
+		var gap := Places.flat(p, s.pos) if s.pos is Vector3 and not s.get("got", false) else INF
+		if gap > 30.0 and gap < best:
+			best = gap
+			other = atan2(s.pos.x - p.x, s.pos.z - p.z)
+	return other
+
+
 static func night() -> float:
 	var sky = G.sys("sky")
 	var h: float = sky.hour() if sky else 12.0

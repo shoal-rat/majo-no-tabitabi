@@ -8,7 +8,8 @@ extends RefCounted
 const DIR := "res://systems/byways/objectives/"
 const KINDS := ["talk", "search", "put", "carry", "escort", "chase", "tend", "build", "restore", "sneak", "defend", "listen",
 	"herd", "meet", "sketch", "deduce", "visit", "combo", "spin", "trail", "settle", "fight", "load", "cast"]
-## Kinds that can end in failure: they need an `else` (another thing to do in their place) or their node a `fail`.
+## Kinds that can end in failure: they need an `else` (another thing to do in their place) or their node a `fail`, unless
+## the row says it is `safe`.
 const CAN_FAIL := ["carry", "escort", "chase", "sneak", "defend", "spin", "load"]
 
 static var _scripts: Dictionary = {}
@@ -71,15 +72,15 @@ static func check(q) -> Array:
 		var objs := objectives(nd)
 		if objs.is_empty():
 			bad.append("node %s has nothing to do" % id)
-		if nd.has("all") and objs.all(func(o): return o.has("if")):
-			bad.append("node %s: every row has an if, it may have nothing to do" % id)
+		if objs.all(func(o): return o.has("if") or o.has("only")):
+			bad.append("node %s: every row has a condition, it may have nothing to do" % id)
 		for o in objs:
 			var k := str(o.get("k", ""))
 			if script(k) == null:
 				bad.append("node %s: unknown kind %s" % [id, k])
 			elif o.has("else") and script(str(o["else"].get("k", ""))) == null:
 				bad.append("node %s: unknown kind behind else" % id)
-			elif CAN_FAIL.has(k) and not (o.has("else") or nd.has("fail") or nd.has("timeout")):
+			elif CAN_FAIL.has(k) and not (o.get("safe", false) or o.has("else") or nd.has("fail") or nd.has("timeout")):
 				bad.append("node %s: %s can fail but leads nowhere" % [id, k])
 		var nx: Array = nd.get("next", [])
 		if nx.is_empty() or nx.back().has("if"):

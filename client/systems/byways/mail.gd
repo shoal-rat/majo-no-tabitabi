@@ -1,8 +1,10 @@
 extends RefCounted
 ## mail — what comes back after a byway: letters in the box by the west road (data/byways/mail.json, a list of {id, when,
-## gift?}; words byways.dlg.mail_<id>) and the byways' own things to eat (data/byways/goods.json → the item table).
+## gift?}; words byways.dlg.mail_<id>) and the byways' own things to eat (data/byways/goods.json {items → the item table,
+## icons → the interface's pictograms}).
 
 const Cond := preload("res://systems/byways/cond.gd")
+const Art := preload("res://ui/theme/mv_art.gd")
 
 var B
 var list: Array = []
@@ -18,7 +20,8 @@ static func add_goods() -> void:
 	var C = G.sys("collect")
 	if C == null:
 		return
-	var goods: Dictionary = G.data("byways/goods", {})
+	Art.db().icons.merge(G.data("byways/goods", {}).get("icons", {}), true)
+	var goods: Dictionary = G.data("byways/goods", {}).get("items", {})
 	for id in goods:
 		C.ITEMS[id] = goods[id]
 		C.PICKUPS[id] = {"look": "food", "item": id}

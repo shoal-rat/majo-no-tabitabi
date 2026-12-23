@@ -1,7 +1,8 @@
 extends "res://systems/byways/marks/piece.gd"
 ## mist — the postman's morning: soft banks of mist standing in the wood round her, thin close by, a wall from ten steps on:
-## {at, r = 200, hour: [from, to], n = 34}. The banks keep their places in the world; those she leaves behind come in again
-## ahead of her, beyond what can be seen. Lit by the sky's own far-air colour. One draw.
+## {at, r = 200, hour: [from, to], n = 34, while? [quest, to] (while that quest is on it stands until then)}. The banks keep
+## their places in the world; those she leaves behind come in again ahead of her, beyond what can be seen. Lit by the sky's
+## own far-air colour. One draw.
 
 const TILE := 76.0
 const CODE := """shader_type spatial;
@@ -94,7 +95,7 @@ func tick(dt: float) -> void:
 		return
 	var h: float = sky.hour()
 	var a := float(d.hour[0])
-	var b := float(d.hour[1])
+	var b := float(d["while"][1]) if d.has("while") and B.runs.has(str(d["while"][0])) else float(d.hour[1])
 	var on := smoothstep(a, a + 0.5, h) * (1.0 - smoothstep(b - 0.4, b, h))
 	on *= 1.0 - smoothstep(float(d.get("r", 200.0)) * 0.75, float(d.get("r", 200.0)), Places.flat(P.pos, Places.at(d.at)))
 	_set_thick(lerpf(thick, on, 1.0 - exp(-dt * 0.8)))
