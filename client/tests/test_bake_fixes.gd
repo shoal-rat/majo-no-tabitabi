@@ -168,12 +168,13 @@ func _fountain() -> void:
 		t.ok(not W.fit(other + Vector3(0.7, 0.97, 0), 0.2, 1.4) and W.fit(other + Vector3(1.9, 0.97, 0), 0.2, 1.2), "the pillar of the fountain at %s is solid" % other)
 
 
-## Banner poles and flower pots stop her where they are drawn.
+## Banner poles and flower pots stop her where they are drawn. The low tier leaves the banners and the lane's pots out.
 func _posts_and_pots(solids: Dictionary) -> void:
+	var drawn: bool = t.root.get_node("G").quality.get("name") != "low"
 	W.settle(Vector3(-2160, 30, -500))
 	for q: Array in [[-2164.75, -497.0], [-2155.25, -497.0], [-2164.75, -486.2], [-2155.25, -475.4], [-2170.59, -510.41], [-2159.41, -521.59]]:
 		var hit: Dictionary = P.ray(Vector3(q[0], 31.4, q[1] + 1.0), Vector3(q[0], 31.4, q[1]))
-		t.ok(not hit.is_empty() and absf(hit.position.z - q[1] - 0.1) < 0.03, "the banner's pole at %s stops her" % [q])
+		t.ok(not hit.is_empty() and absf(hit.position.z - q[1] - 0.1) < 0.03 if drawn else hit.is_empty(), "the banner's pole at %s stops her where it is drawn" % [q])
 	var pots := 0
 	for key: String in solids:
 		var here: Array = solids[key].filter(func(r): return r.get("kit") == "pot")
@@ -192,7 +193,7 @@ func _posts_and_pots(solids: Dictionary) -> void:
 			t.ok(open >= 4, "the pot at %s stops her from the street" % at)
 	t.eq(pots, 13, "flower pots at the doors")
 	W.settle(Vector3(-1250, 50, 430))
-	t.ok(not W.fit(Vector3(-1253.37, 50.02, 422.86), 0.2, 1.2), "nor does she walk through a pot of the flower lane")
+	t.ok(W.fit(Vector3(-1253.37, 50.02, 422.86), 0.2, 1.2) != drawn, "nor does she walk through a pot of the flower lane")
 
 
 ## What the second episode sets up in the city, here without its journey.
