@@ -43,7 +43,8 @@ static func row(who: String) -> Dictionary:
 			if r[k] is Array:
 				out[k] = range(4).map(func(n: int): return lerpf(out[k][n], r[k][n], 0.5))
 		out.brow_col = r.brow_col
-	out.smile = t.smiles[out.rig]
+	if out.has("rig"):   # the base row belongs to nobody
+		out.smile = t.smiles[out.rig]
 	return out
 
 
