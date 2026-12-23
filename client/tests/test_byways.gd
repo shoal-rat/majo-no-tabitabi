@@ -262,11 +262,11 @@ func _refs(o, name: String, out: Array) -> void:
 		for v in o:
 			_refs(v, name, out)
 	elif o is Dictionary:
-		if o.has("p") or o.has("lm") or o.get("shore") is Array or o.has("way") and o.has("x"):
+		if o.get("p") is Array or o.has("lm") or o.get("shore") is Array or o.has("way") and o.has("x"):
 			out.append([o, name, false])
 			return
 		for k in o:
-			if not k in ["near", "rain", "cue", "when", "only", "area", "pen", "cloud_at", "gusts", "target"]:
+			if not k in ["near", "rain", "cue", "when", "only", "area", "pen", "cloud_at", "gusts", "target", "eye", "look"]:
 				_refs(o[k], name if str(k).is_valid_int() else str(k), out)
 
 
