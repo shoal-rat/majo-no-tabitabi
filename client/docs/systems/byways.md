@@ -28,7 +28,7 @@ It reads `state.story` and `state.quests` and never writes them. The main quest 
 | `lantern_load` | Quint, the farm well (2104, 302) | `loose_pages`; 16:00–19:30, dry | carries six burning lanterns to the pier, hangs them where she chooses, brings a boat home by them after dark | `bright`, `few` |
 | `mill_song` | Nora and her grandfather, the three mills (2228, −432) | the weather vane | hears which mill is out of tune, turns the sails to their notes, rides the tune up the wind | `day`, `night` (when the mills will play) |
 | `more_sheep` | Bruno, the east fold (1257, −95) | the weather vane | brings nine sheep in before the rain, counts them, and there are ten | `keep`, `free`, `wet` |
-| `two_bakers` | Mona and Bart, two banks of the brook (546, 344) | the apprentice quest | lays a bridge of timber that has to bear a loaded barrow, and chooses whose bread goes first | `mona`, `bart`, `both`, `pudding` |
+| `two_bakers` | Mona and Bart, two banks of the brook (546, 344) | the apprentice quest | lays a bridge of timber, carries the one's bread over it to the other and back on her own feet, gets a loaded barrow across, and chooses whose bread goes first | `mona`, `bart`, `both`, `pudding` |
 | `walking_stones` | Vera, the standing stones (197, −228) | the apprentice quest | sketches the stones, waits for night, follows one, reasons out why they walk | `hearth`, `pegs`, `myth` |
 | `fog_post` | Pepin, the west road (−562, −296) | the apprentice quest; 3:30–8:00 | takes a postman through the fog: by the wood with wolves behind them, or by the quarry unseen | `quiet`, `told`, `mixed` |
 | `borrowed_rain` | Cécile, the flower valley (−468, 338) | the honest answer of the apprentice quest | moves a rain cloud over six beds, returns the water as steam | `bed` (white, red, blue), `pool`, `thyme` |
@@ -82,7 +82,7 @@ offered again.
 A row in a pack of `data/byways/index.json`:
 
 ```
-{ "id", "giver", "offer": {"when": cond, "start": node | "starts": {answer: node}, "dlg"?}, "vars"?,
+{ "id", "giver", "offer": {"when": cond, "start": node | "starts": {answer: node}, "dlg"?}, "vars"?, "keeps"?: [{"nodes", "timber"}],
   "nodes": { id: { "when"?: cond, "music"?: mood, "enter"?: effects, "all" | "any": [objective rows], "done"?: effects,
                    "next": [{"if"?: "var>=n" | [..], "to": node | "end:id"}], "fail"?: {"do", "to", "after_h"?}, "timeout"?: {"s", "to"} } },
   "ends":  { id: { "reward": {"dust", "items"}, "effects"?, "unlock"?: [ids], "rest"?: game hours } } }
@@ -92,7 +92,10 @@ An objective row has `k` (its kind; the script's header lists its fields) and ma
 tracker), `if` / `only` (when there is nothing to do this time), `else` (what to do instead once it failed), `got` and
 `do` (a line and effects when it is done). Kinds that can fail need an `else`, a `fail` of their node, or `safe`.
 
-Kinds: bake build call carry cast chase combo deduce defend escort fight guide herd listen load meet put restore rise
+`keeps` says what she has built and still needs: loaded in one of its nodes, or taken up again there, the bridge lies as
+she left it, with one beam or two.
+
+Kinds: bake build call carry cast chase combo cross deduce defend escort fight guide herd listen load meet put restore rise
 search settle sketch sneak spin talk tally tend trail visit.
 
 Words: `byways.<id>.title | desc | place | said | rumour | n.<node> | o.<node>.<as> | hint.<node> | wait.<node> | end.<end> |
@@ -119,9 +122,10 @@ that lies still) are the two of this folder.
 ## Tests
 
 `tests/test_byways.gd`: the data, the places against ground, water, colliders and the wind's passes, every lasting change
-in every variant, every link of every quest by direct events, every node saved, loaded, set aside and left, node counts,
-following, offers, old saves. `tests/test_byways_play_a|b|c.gd` play one way through each quest with real keys
-(`tests/byways/play.gd`, `lanes.gd`); `-- --only=byways_play --byways=all` plays all twenty-seven, to every end.
+in every variant, every link of every quest by direct events, every node saved, loaded, set aside and left with nothing
+left behind (nodes, hotspots, foes, parts, winds), following, the journal with real keys, offers, old saves.
+`tests/test_byways_play_a|b|c.gd` play one way through each quest with real keys (`tests/byways/play.gd`, `lanes.gd`);
+`-- --only=byways_play --byways=all` plays all twenty-seven, to every end.
 
 ## Real places
 

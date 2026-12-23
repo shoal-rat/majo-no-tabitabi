@@ -134,6 +134,44 @@ static func bread_crate(kind = 0) -> Node3D:
 			k.face(Vector3(-0.34, 0.44, -0.24), Vector3(0.30, 0.45, -0.26), Vector3(0.34, 0.43, 0.22), Vector3(-0.30, 0.42, 0.24), PAPER, k.SILK, 0.0, 0.05), 90.0)
 
 
+## Mona's bread, three days in the making and solid all through: a round loaf, a cross in the crust, flour on its back
+## (origin in its middle; it takes two arms).
+static func sour_loaf() -> Node3D:
+	return node("sour_loaf", func(k):
+		var crust := Color("8a4f2a")
+		k.lathe(U * -0.085, PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.135, 0.0), Vector2(0.178, 0.045), Vector2(0.172, 0.095), Vector2(0.120, 0.145), Vector2(0.055, 0.168), Vector2(0.004, 0.172)]), crust, 18)
+		for i in 26:
+			var a := 2.39996 * i
+			var r := 0.030 + 0.135 * sqrt(i / 26.0)
+			var h := 0.088 - 1.55 * r * r
+			k.bead(Vector3(sin(a) * r, h, cos(a) * r), 0.024, 0.006, Color("f2e2c4") if i % 4 else Color("d9a066"))
+		for yaw in [0.35, 0.35 + PI * 0.5]:
+			var d := Basis(U, yaw) * R
+			k.cord(PackedVector3Array([d * -0.125 + U * 0.066, d * -0.06 + U * 0.090, U * 0.096, d * 0.06 + U * 0.090, d * 0.125 + U * 0.066]), 0.013, Color("f0cd94"), k.BASE, 6), 90.0)
+
+
+## Bart's roll: a curl of dough as light as it looks, cream in the turns, a sheet of paper that keeps it from leaving.
+static func sweet_roll() -> Node3D:
+	return node("sweet_roll", func(k):
+		for i in 8:
+			var a := TAU * i / 8.0
+			var b := TAU * (i + 1) / 8.0
+			var p: Vector3 = k.radial(a) * (0.205 if i % 2 else 0.165) + U * (0.012 if i % 2 else -0.040)
+			var q: Vector3 = k.radial(b) * (0.165 if i % 2 else 0.205) + U * (-0.040 if i % 2 else 0.012)
+			k.face(p, q, U * -0.060, U * -0.060, PAPER.darkened(0.05 * (i % 2)), k.SILK, 0.22, 0.22)
+		k.lathe(U * -0.055, PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.105, 0.004), Vector2(0.132, 0.040), Vector2(0.118, 0.080), Vector2(0.050, 0.098), Vector2(0.004, 0.100)]), Color("e3a75c"), 18)
+		var curl := PackedVector3Array()
+		for i in 34:
+			var t := i / 33.0
+			var a := t * TAU * 2.4
+			var r := lerpf(0.012, 0.112, t)
+			curl.append(Vector3(sin(a) * r, lerpf(0.058, 0.026, t * t), cos(a) * r))
+		k.cord(curl, 0.013, Color("fff4dd"), k.BASE, 6)
+		for i in 9:
+			var a := 2.39996 * i
+			k.bead(Vector3(sin(a) * 0.032 * sqrt(float(i)), 0.054 - 0.0022 * i, cos(a) * 0.032 * sqrt(float(i))), 0.009, 0.007, Color("fffaf0")), 90.0)
+
+
 ## A kitchen chair carried out of doors: rush seat, one leg shorter, a cushion somebody has sat flat.
 static func door_chair() -> Node3D:
 	return node("door_chair", func(k):

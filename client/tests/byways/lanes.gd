@@ -22,7 +22,7 @@ const ROWS := [
 	{"lane": "b", "id": "more_sheep", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"more_sheep_count": ["ten", "keep"]}}, "end": "keep", "suite": true},
 	{"lane": "b", "id": "more_sheep", "hour": 10.0, "before": LOAVES, "plan": {"how": {"tally": "nod"}, "pick": {"more_sheep_count": ["eleven", "free"]}}, "end": "free"},
 	{"lane": "b", "id": "more_sheep", "hour": 10.0, "before": LOAVES, "plan": {"how": {"herd": "poor"}}, "end": "wet"},
-	{"lane": "b", "id": "two_bakers", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"two_bakers_first": ["brace", "both"]}}, "end": "both", "suite": true},
+	{"lane": "b", "id": "two_bakers", "hour": 10.0, "before": LOAVES, "plan": {"how": {"over": "fly"}, "pick": {"two_bakers_first": ["brace", "both"]}}, "end": "both", "suite": true},
 	{"lane": "b", "id": "two_bakers", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"two_bakers_first": ["brace", "mona"]}}, "end": "mona"},
 	{"lane": "b", "id": "two_bakers", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"two_bakers_first": ["brace", "bart"]}}, "end": "bart"},
 	{"lane": "b", "id": "two_bakers", "hour": 10.0, "before": LOAVES, "plan": {"pick": {"two_bakers_first": ["go", "bart"]}}, "end": "pudding"},

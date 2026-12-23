@@ -9,7 +9,7 @@ const Score := preload("res://systems/audio/score.gd")
 const DIR := "res://systems/byways/objectives/"
 const KINDS := ["talk", "search", "put", "carry", "escort", "chase", "tend", "build", "restore", "sneak", "defend", "listen",
 	"herd", "meet", "sketch", "deduce", "visit", "combo", "spin", "trail", "settle", "fight", "load", "cast", "bake",
-	"rise", "call", "guide", "tally"]
+	"rise", "call", "guide", "tally", "cross"]
 ## Kinds that can end in failure: they need an `else` (another thing to do in their place) or their node a `fail`, unless
 ## the row says it is `safe`.
 const CAN_FAIL := ["carry", "escort", "chase", "sneak", "defend", "spin", "load"]
@@ -65,6 +65,10 @@ static func check(q) -> Array:
 	var offer: Dictionary = q.get("offer", {})
 	if str(q.get("giver", "")) == "":
 		bad.append("no giver")
+	for row in q.get("keeps", []):
+		for n in row.nodes:
+			if not nodes.has(str(n)):
+				bad.append("keeps: unknown node %s" % n)
 	var starts: Array = [str(offer.get("start", ""))] + offer.get("starts", {}).values()
 	for s in starts:
 		if not nodes.has(str(s)):

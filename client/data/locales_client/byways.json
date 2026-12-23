@@ -1569,10 +1569,23 @@
  "byways.two_bakers.desc": "桥断以后，莫娜和巴特隔着河互相扔面包。两边各搭了一个台子，中间差九米，谁也不肯先动手。",
  "byways.two_bakers.said": "木头在我这儿。搭完了拿车压一压，面包可不会游泳。",
  "byways.two_bakers.said.first": "先过去的那车，面包会一路香到对岸。",
+ "byways.two_bakers.said.sample": "搭是搭上了。能不能走，得先有人走一趟。",
+ "byways.two_bakers.said.over": "他要是问，就说是风吹过去的。",
+ "byways.two_bakers.said.tasted": "他要是问，就说是风吹过去的。",
+ "byways.two_bakers.said.back": "手轻一点，它自己会走。",
  "byways.two_bakers.said.fish": "我的都沉了。你去捞他的吧，他的漂着。",
  "byways.two_bakers.rumour": "桥断了，有人隔着河扔面包",
  "byways.two_bakers.n.hear": "到对岸去，听听巴特怎么说",
  "byways.two_bakers.n.span": "用木头把莫娜的台子和巴特的台子接起来",
+ "byways.two_bakers.n.sample": "桥接上了，去跟莫娜说一声",
+ "byways.two_bakers.n.over": "端着莫娜的酸面包，从桥上走到对岸",
+ "byways.two_bakers.hint.over": "得踩着桥过去，慢慢走。站不稳，就再往上加根木头。",
+ "byways.two_bakers.n.tasted": "把酸面包交给巴特",
+ "byways.two_bakers.n.back": "端着巴特的奶油卷，再从桥上走回来",
+ "byways.two_bakers.hint.back": "得踩着桥回来，慢慢走。站不稳，就再往上加根木头。",
+ "byways.two_bakers.flew": "从天上过来的，桥又没试着。回桥头，用脚走一趟。",
+ "byways.two_bakers.wet.mona": "酸面包掉下去了，沉得很干脆。桥头还有。",
+ "byways.two_bakers.wet.bart": "奶油卷掉下去了，漂得很得意。桥头还有。",
  "byways.two_bakers.n.brace": "桥太窄了，再并一根梁，或者横着绑上几块板子",
  "byways.two_bakers.hint.brace": "两根梁并排绑牢，或者在梁上横着绑板子。宽过车轮子就行。",
  "byways.two_bakers.hint.span": "梁比九米长一点，正好够着两头。一根会晃，两根并排绑牢，再横着铺板子，就稳了。",
@@ -1744,14 +1757,125 @@
    "expr": "joy"
   }
  ],
- "byways.dlg.two_bakers_first": [
+ "byways.dlg.two_bakers_sample": [
   {
    "who": "narrator",
    "text": "最后一个结系紧了。两头都有人在用脚尖试桥面，装作只是路过。"
   },
   {
    "who": "bw_mona",
-   "text": "就这么细一条？我的车轮子比它还宽。",
+   "text": "搭是搭上了。能不能走，得先有人走一趟。"
+  },
+  {
+   "who": "elaina",
+   "text": "……你就在桥头站着。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "我先迈这一步，他能从春天说到冬天。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "空着手走不算数。把这个端过去。"
+  },
+  {
+   "who": "narrator",
+   "text": "一整个酸面包落进伊蕾娜怀里。她往下沉了沉。"
+  },
+  {
+   "who": "bw_mona",
+   "text": "他要是问，就说是风吹过去的。"
+  },
+  {
+   "who": "elaina",
+   "text": "（什么风吹得动这个。）"
+  }
+ ],
+ "byways.dlg.two_bakers_tasted": [
+  {
+   "who": "bw_bart",
+   "text": "那是什么。"
+  },
+  {
+   "who": "elaina",
+   "text": "说是风吹过来的。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "那得是台风。前头掉下去的，也是风？",
+   "if": "bw:wet>=1"
+  },
+  {
+   "who": "bw_bart",
+   "text": "那得是台风。",
+   "if": "!bw:wet>=1"
+  },
+  {
+   "who": "narrator",
+   "text": "他掰了一块，嚼了很久，久到对岸有人踮起了脚。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "硬。"
+  },
+  {
+   "who": "narrator",
+   "text": "他又掰了一块。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "硬得还挺讲究。……别跟她说。"
+  },
+  {
+   "who": "bw_bart",
+   "text": "我的你也端一个回去。手轻一点，它自己会走。"
+  },
+  {
+   "who": "elaina",
+   "text": "也说是风吹的？"
+  },
+  {
+   "who": "bw_bart",
+   "text": "我这个，说是风吹的有人信。",
+   "expr": "joy"
+  }
+ ],
+ "byways.dlg.two_bakers_on_over": [
+  {
+   "who": "bw_mona",
+   "text": "慢点走。我是说，面包怕晃。"
+  }
+ ],
+ "byways.dlg.two_bakers_on_back": [
+  {
+   "who": "bw_mona",
+   "text": "走过来就行。别喊，我听得见桥响。"
+  }
+ ],
+ "byways.dlg.two_bakers_first": [
+  {
+   "who": "narrator",
+   "text": "莫娜把奶油卷放在手心里掂了掂。",
+   "if": "!bw:braced>=1"
+  },
+  {
+   "who": "bw_mona",
+   "text": "就这点分量，也好意思收钱。",
+   "if": "!bw:braced>=1"
+  },
+  {
+   "who": "narrator",
+   "text": "话说完，手心已经空了。",
+   "if": "!bw:braced>=1"
+  },
+  {
+   "who": "bw_mona",
+   "text": "看什么。",
+   "if": "!bw:braced>=1"
+  },
+  {
+   "who": "bw_mona",
+   "text": "人是能走了。这么细一条，我的车轮子比它还宽。",
    "if": "!bw:firm>=1",
    "choices": [
     {
@@ -1766,7 +1890,7 @@
   },
   {
    "who": "bw_mona",
-   "text": "搭好了？那谁的车先过？",
+   "text": "桥通了。那谁的车先过？",
    "label": "go"
   },
   {
@@ -2620,7 +2744,7 @@
  "byways.walking_stones.hint.night": "站着别动就行。石头比人有耐心，人得装得有耐心。",
  "byways.walking_stones.got.night": "四块石头先后抖了一下。底下伸出了脚，很短，沾着泥。",
  "byways.walking_stones.n.follow": "跟着泥脚印走，看它们去哪儿",
- "byways.walking_stones.hint.follow": "脚印是湿的，会反光。墙拦不住它们，翻过去，往坡下找。",
+ "byways.walking_stones.hint.follow": "脚印是湿的，会反光。往坡下找。",
  "byways.walking_stones.got.follow": "坡脚下有什么在吐泡。泡很小，一个接一个，像有人在梦里数数。",
  "byways.walking_stones.n.think": "理一理：石头为什么要在夜里走路",
  "byways.walking_stones.hint.think": "再看看那三张画。画上都有。",

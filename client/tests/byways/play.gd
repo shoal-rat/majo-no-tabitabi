@@ -838,6 +838,25 @@ func _hold(at: Callable, sec: float, until_there = null) -> void:
 			return
 
 
+## Over the timber with something in her arms. how "fly": first by the air, which does not count.
+func _k_cross(r, o, how: String) -> void:
+	var a: Vector3 = o.place("a")
+	var b: Vector3 = o.place("b")
+	var u := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var there: Vector3 = b + u * (float(o.num("past", 2.2)) + 0.7)
+	if how == "fly":
+		await go(there, {"air": true, "free": true})
+		P.dismount_broom("ground")
+		await R.f(40)
+		R.ok(not o.over and flat(there) < 4.0, "cross: by the air it does not count (%.1f m from there)" % flat(there))
+	for k in 4:
+		if o.over or r.closed or not r.objs.has(o):
+			return
+		await go(a - u * 3.0, {"r": 0.5, "snap": k > 0 or how == "fly"})
+		await walk(there, {"r": 0.5, "sec": 14.0, "k": 0.62, "each": func(): return o.over or not r.objs.has(o)})
+		await still(0.5, func(): return o.over)
+
+
 func _k_load(r, o, _how: String) -> void:
 	await go(o._node.global_position + Vector3(0, 0.1, 0), {"r": 1.4})
 	if await use("the barrow"):

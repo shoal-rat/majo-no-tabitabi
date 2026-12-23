@@ -84,6 +84,17 @@
 		"giver": "bw_mona",
 		"offer": { "when": { "done": "apprentice" }, "start": "hear" },
 		"vars": { "firm": 0 },
+		"keeps": [
+			{
+				"nodes": ["sample", "over", "tasted", "back", "first", "brace", "cross"],
+				"timber": {
+					"a": { "p": [546.98, 346.32], "y": 3.2, "abs": true },
+					"b": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
+					"pile": { "p": [545.2, 339.6], "y": 3.2, "abs": true, "face": 0.214 },
+					"broad": "firm"
+				}
+			}
+		],
 		"nodes": {
 			"hear": { "all": [{ "k": "talk", "npc": "bw_bart", "dlg": "two_bakers_hear" }], "next": [{ "to": "span" }] },
 			"span": {
@@ -94,6 +105,35 @@
 						"b": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
 						"pile": { "p": [545.2, 339.6], "y": 3.2, "abs": true, "face": 0.214 },
 						"var": "firm"
+					}
+				],
+				"next": [{ "to": "sample" }]
+			},
+			"sample": { "all": [{ "k": "talk", "npc": "bw_mona", "dlg": "two_bakers_sample" }], "next": [{ "to": "over" }] },
+			"over": {
+				"all": [
+					{
+						"k": "cross",
+						"a": { "p": [546.98, 346.32], "y": 3.2, "abs": true },
+						"b": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
+						"prop": "sour_loaf",
+						"var": "wet",
+						"air": "byways.two_bakers.flew",
+						"wet": "byways.two_bakers.wet.mona"
+					}
+				],
+				"next": [{ "to": "tasted" }]
+			},
+			"tasted": { "all": [{ "k": "talk", "npc": "bw_bart", "dlg": "two_bakers_tasted", "auto": 5 }], "next": [{ "to": "back" }] },
+			"back": {
+				"all": [
+					{
+						"k": "cross",
+						"a": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
+						"b": { "p": [546.98, 346.32], "y": 3.2, "abs": true },
+						"prop": "sweet_roll",
+						"air": "byways.two_bakers.flew",
+						"wet": "byways.two_bakers.wet.bart"
 					}
 				],
 				"next": [{ "to": "first" }]
@@ -113,6 +153,7 @@
 						"firm": true
 					}
 				],
+				"done": [{ "var": { "braced": 1 } }],
 				"next": [{ "to": "first" }]
 			},
 			"cross": {
