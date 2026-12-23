@@ -8,7 +8,9 @@
 //   shape_lid  upper lid lowered, lower lid raised (share of the opening), iris size, eyes further apart (m)
 //   shape_mid  nose up (m), nose forward (m), mouth wider (share), mouth up (m)
 //   shape_jaw  chin down (m), jaw wider, cheeks wider (share), forehead / brow ridge forward (m)
-//   shape_lip  corners of the mouth up (m), the other corner less (share), hollow under the cheekbone (m), -
+//   shape_lip  corners of the mouth up (m), the other corner less (share), hollow under the cheekbone (m),
+//              brows behind the fringe (1) instead of drawn over it (0)
+//   joy        how much this face beams, 0..1
 
 const vec2 FACE_IRIS = vec2(0.0336, 1.3947);
 
@@ -19,12 +21,17 @@ vec2 face_lids(float s) {
 		line - 0.0111 * pow(max(sin(3.14159 * pow(t, 1.04)), 0.0), 0.87));
 }
 
-vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw, vec4 f_lip) {
+vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw, vec4 f_lip, float joy) {
 	float front = smoothstep(0.021, 0.056, p.z);
 	if (front <= 0.0 || p.y > 1.475) return p;
 	float x = abs(p.x), y = p.y;
 	vec2 o = vec2(0.0);
 	float z = 0.0;
+	if (part == 6) {
+		// the inside of the mouth, wide enough for the corners of a laugh
+		o.x += x * 0.45;
+		z -= 0.0034 * smoothstep(0.003, 0.0105, x) + 0.0004;
+	}
 	if (part == 3) {
 		vec2 c = vec2(x, y) - FACE_IRIS;
 		o += c * f_lid.z;
@@ -37,6 +44,8 @@ vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw
 		o.y -= within * f_lid.x * (up < open ? max(up, 0.0) : open * (1.0 - smoothstep(0.0, 0.021, up - open)));
 		float below = lid.x - y;
 		o.y += within * f_lid.y * (below < open ? max(below, 0.0) : open * (1.0 - smoothstep(0.0, 0.013, below - open)));
+		// beaming: both lids meet in an arch, the cheek pushes the lower one up
+		o.y += within * joy * 0.0046 * sin(3.14159 * clamp(s, 0.0, 1.0)) * smoothstep(-0.012, -0.001, up) * (1.0 - smoothstep(open - 0.002, open + 0.012, up));
 	}
 	float eye = smoothstep(0.002, 0.014, x) * (1.0 - smoothstep(0.056, 0.079, x));
 	eye *= smoothstep(1.360, 1.383, y) * (1.0 - smoothstep(1.413, 1.455, y));

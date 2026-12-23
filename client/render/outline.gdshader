@@ -45,7 +45,7 @@ void vertex() {
 #endif
 	if (face_part > 0) {
 		vec3 pb = vec3(dot(head_x.xyz, VERTEX) + head_x.w, dot(head_y.xyz, VERTEX) + head_y.w, dot(head_z.xyz, VERTEX) + head_z.w);
-		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip) - pb;
+		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, 0.0) - pb;
 		VERTEX += head_x.xyz * q.x + head_y.xyz * q.y + head_z.xyz * q.z;
 	}
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);

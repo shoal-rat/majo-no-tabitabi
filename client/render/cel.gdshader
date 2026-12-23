@@ -69,7 +69,7 @@ uniform vec4 shape_jaw = vec4(0.0);
 uniform vec4 shape_lip = vec4(0.0);
 uniform vec4 lash_k = vec4(1.0);
 uniform vec4 brow_k = vec4(1.0, 1.0, 0.0, 0.0);
-uniform vec4 iris_k = vec4(1.0);
+uniform vec4 face_more = vec4(0.0, 1.0, 1.0, 0.0);
 uniform vec4 face_k = vec4(1.0, 0.0, 0.0, 1.0);
 uniform vec3 iris_deep : source_color = vec3(0.16, 0.15, 0.38);
 uniform vec3 iris_clear : source_color = vec3(0.31, 0.39, 0.78);
@@ -145,7 +145,7 @@ void vertex() {
 	}
 	v_ink = vec2(0.0);
 	if (face_part > 0) {
-		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip);
+		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, face_mood.x);
 		if (face_part == 5) {
 			v_ink = face_ink_part(pb, UV);
 			q += face_ink_shape(pb, UV, v_ink, lash_k, brow_k) - pb;
@@ -156,7 +156,7 @@ void vertex() {
 		if (face_part == 5 && v_ink.y > 1.5 && v_ink.y < 2.5) {
 			// the brows are drawn over the fringe: along the line of sight in front of it, behind a hat or a hand
 			vec3 to_eye = normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX);
-			VERTEX += to_eye * 0.024 * smoothstep(0.10, 0.45, dot(normalize(NORMAL), to_eye));
+			VERTEX += to_eye * 0.040 * (1.0 - shape_lip.w) * smoothstep(0.10, 0.45, dot(normalize(NORMAL), to_eye));
 		}
 		v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	}
@@ -228,9 +228,9 @@ void fragment() {
 	if (face_part > 0 && face_part < 6) {
 		float far = length(VERTEX);
 		c.a = 1.0;
-		if (face_part == 1) c.rgb = face_skin(texture(face_lines, UV), UV, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, v_face_key, face_k, clamp(shape_mid.y / 0.003, 0.0, 1.0), face_mood, far);
+		if (face_part == 1) c.rgb = face_skin(texture(face_lines, UV), UV, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, clamp(shape_mid.y / 0.003, 0.0, 1.0), face_mood, far);
 		else if (face_part == 2) c.rgb = face_white(v_obj + head_c);
-		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), iris_k, far, iris_light);
+		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, far, iris_light);
 		else if (face_part == 5) c.rgb = face_ink(v_ink, mv_linear_input(lash_col), mv_linear_input(brow_col));
 	} else if (face_part == 6) {
 		// the mouth follows the dialogue shapes: enamel and tongue stay distinct in an open vowel

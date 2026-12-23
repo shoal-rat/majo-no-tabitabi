@@ -23,7 +23,11 @@ vec3 face_ink_shape(vec3 p, vec2 uv, vec2 ink, vec4 f_lash, vec4 f_brow) {
 	if (ink.y < 0.5) {
 		float s = 1.14 * u - 0.025, k = floor(u * 28.0 + 0.5);
 		float th = 0.00065 + 0.0028 * smoothstep(0.02, 0.45, s) + 0.00145 * smoothstep(0.5, 0.9, s) - 0.0006 * smoothstep(0.9, 1.0, s);
-		th *= 1.0 - smoothstep(1.0, 1.115, s);
+		// a closed eye keeps one firm line: weight and points follow how far this lash stands over the lower lid
+		vec2 lid = face_lids(s);
+		float up = s > 0.93 || s < 0.06 ? 1.0 : clamp((p.y - lid.y) / (lid.x - lid.y), 0.0, 1.0);
+		th *= (1.0 - smoothstep(1.0, 1.115, s)) * (f_lash.x < 1.0 ? up : 1.0);
+		f_lash.y *= mix(0.30, 1.0, up);
 		if (ink.x > 0.5) {
 			o.y += th * (f_lash.x - 1.0);
 			o += f_lash.y * (vec2(0.0031, 0.0021) * face_spike(k, 24.0) + vec2(0.0024, 0.0027) * face_spike(k, 21.0) + vec2(0.0010, 0.0013) * face_spike(k, 18.0)
@@ -72,7 +76,7 @@ float face_segment(vec2 p, vec2 a, vec2 b) {
 // The iris, a small picture: deep under the lid, clear in the middle, a pool of light below; a slim upright pupil, a
 // broken rim, two lights. uv: the disc's chart (v down); side: -1 / 1 which eye; key: the light in the head's axes.
 // light: the part of the result that shines by itself.
-vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, vec4 f_iris, float far, out float light) {
+vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, vec4 f_more, float far, out float light) {
 	vec2 q = (uv - vec2(0.5)) * 2.0;
 	q.x *= side;
 	float r = length(q), t = q.y * 0.5 + 0.5;
@@ -91,7 +95,7 @@ vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, 
 	float gap = smoothstep(0.62, 0.95, t) * (0.55 + 0.45 * smoothstep(-0.2, 0.5, sin(a * 5.0 + 0.8)));
 	c = mix(c, deep * 0.78, rim * (1.0 - 0.72 * gap));
 	// pupil
-	vec2 pq = (q - vec2(0.0, 0.02)) / (vec2(0.225, 0.325) * f_iris.y);
+	vec2 pq = (q - vec2(0.0, 0.02)) / (vec2(0.225, 0.325) * f_more.y);
 	c = mix(c, deep * 0.36, face_edge(length(pq) - 1.0, 0.16));
 	// the lid's shade
 	c *= mix(vec3(0.40, 0.34, 0.52), vec3(1.0), smoothstep(-0.92, -0.18, q.y + 0.10 * q.x * q.x));
@@ -100,7 +104,7 @@ vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, 
 	float one = face_edge(length((q - vec2(-0.47, -0.30) - lean) / vec2(0.205, 0.165)) - 1.0, 0.10);
 	float two = face_edge(length((q - vec2(0.52, -0.34) - lean) / vec2(0.150, 0.130)) - 1.0, 0.12);
 	float dot_ = face_edge(length((q - vec2(0.30, 0.52)) / vec2(0.075, 0.060)) - 1.0, 0.25) * near;
-	light = clamp(one + two * 0.94 + dot_ * 0.65, 0.0, 1.0) * f_iris.z;
+	light = clamp(one + two * 0.94 + dot_ * 0.65, 0.0, 1.0) * f_more.z;
 	return mix(c, vec3(1.0, 0.985, 0.97), light);
 }
 
@@ -115,16 +119,26 @@ vec3 face_white(vec3 p) {
 }
 
 // The skin of the face. line: the line map; base: the skin's own colour; mood.x: joy or shyness.
-//   face_k  blush, grown lines, old lines, lips    bridge: 1 a drawn nose with a ridge, 0 a child's
-vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 key, vec4 f_skin, float bridge, vec4 mood, float far) {
+//   face_k  blush, grown lines, old lines, lips    face_more  beard, pupil, lights in the eye, -
+//   bridge: 1 a drawn nose with a ridge, 0 a child's
+vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, vec4 f_more, float bridge, vec4 mood, float far) {
 	vec2 p = vec2(abs(uv.x * 0.24 - 0.12), 1.515 - uv.y * 0.24);
 	float sx = uv.x * 0.24 - 0.12;
 	vec3 c = base;
+	if (f_more.x > 0.0) {
+		// a short beard: chin, jaw and lip in the brows' colour, its edge drawn hair by hair
+		float hairs = 0.0007 * sin(sx * 2300.0 + 0.7 * sin(p.y * 900.0)) + 0.0005 * sin(sx * 4100.0);
+		float rise = 1.3385 + 0.62 * max(p.x - 0.0130, 0.0) + 9.0 * max(p.x - 0.0420, 0.0) * max(p.x - 0.0420, 0.0) + hairs;
+		float beard = face_edge(p.y - rise, 0.0006) * face_edge(1.0 - length((p - vec2(0.0, 1.3475)) / vec2(0.0150, 0.0078)), 0.06);
+		float lip = abs(p.y - 1.3575 + 0.0022 * (p.x / 0.0135) * (p.x / 0.0135)) - 0.0027 * (1.0 - 0.72 * p.x / 0.0165) + hairs * 0.6;
+		beard = max(beard, face_edge(lip, 0.0005) * step(p.x, 0.0172) * smoothstep(0.0002, 0.0012, p.x + 0.0006));
+		c = mix(c, mix(base * 0.80, hair, 0.62), clamp(beard * f_more.x, 0.0, 1.0));
+	}
 	// cheeks: a wash of peach; strokes only when she beams or blushes
 	vec2 q = (p - vec2(0.0445, 1.3685)) / vec2(0.0225, 0.0125);
 	float blush = exp(-1.35 * dot(q, q));
 	float warm = f_skin.x * (1.0 + 0.9 * mood.x);
-	c *= mix(vec3(1.0), vec3(1.0, 0.765, 0.735), clamp(blush * 0.62 * warm, 0.0, 1.0));
+	c *= mix(vec3(1.0), vec3(1.0, 0.765, 0.735), clamp(blush * 0.52 * warm, 0.0, 1.0));
 	float hatch = (p.x - 0.0445 + 0.45 * (p.y - 1.3685)) / 0.0052;
 	float stroke = 1.0 - smoothstep(0.10, 0.19, abs(fract(hatch + 0.5) - 0.5));
 	stroke *= (1.0 - smoothstep(0.55, 0.95, length((p - vec2(0.0445, 1.3690)) / vec2(0.0140, 0.0062)))) * (1.0 - smoothstep(0.35, 0.9, fwidth(hatch)));
@@ -136,14 +150,12 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 key, vec4 f_skin, float bridg
 	float side = key.x < 0.0 ? -1.0 : 1.0;
 	float close = 1.0 - smoothstep(0.0009, 0.0026, fwidth(uv.y) * 0.24);
 	vec2 n = vec2(sx * side, p.y);
-	vec2 tip = (n - vec2(0.0010, 1.3752)) / vec2(0.0021, 0.0027);
-	c = mix(c, min(base * 1.16 + 0.05, vec3(1.0)), 0.85 * exp(-1.5 * dot(tip, tip)) * close);
-	vec2 wing = n - vec2(-0.0032, 1.3716);
-	wing.x += 2.0 * (wing.y * wing.y) / 0.0100;
-	float shade = exp(-pow(wing.x / 0.0011, 2.0) - pow(wing.y / 0.0029, 2.0));
-	c *= mix(vec3(1.0), vec3(0.93, 0.70, 0.66), 0.62 * shade * close);
-	vec2 foot = (n - vec2(-0.0006, 1.3688)) / vec2(0.0042, 0.0012);
-	c *= mix(vec3(1.0), vec3(0.95, 0.76, 0.73), 0.62 * exp(-dot(foot, foot)) * close);
+	vec2 tip = (n - vec2(0.0008, 1.3752)) / vec2(0.0011, 0.0016);
+	c = mix(c, min(base * 1.18 + 0.06, vec3(1.0)), 0.9 * face_edge(length(tip) - 1.0, 0.35) * close);
+	float wing = min(face_segment(n, vec2(-0.0021, 1.3762), vec2(-0.0033, 1.3727)), face_segment(n, vec2(-0.0033, 1.3727), vec2(-0.0018, 1.3712)));
+	c *= mix(vec3(1.0), vec3(0.88, 0.62, 0.56), 0.62 * (1.0 - bridge) * face_edge(wing - 0.00026, 0.00024) * close);
+	vec2 foot = (n - vec2(-0.0010, 1.3694)) / vec2(0.0040, 0.0017);
+	c *= mix(vec3(1.0), vec3(0.96, 0.80, 0.77), 0.55 * exp(-dot(foot, foot)) * close);
 	if (bridge > 0.0) {
 		// a grown man's nose: the edge of the ridge down to the wing
 		float dn = min(face_segment(n, vec2(-0.0022, 1.3930), vec2(-0.0046, 1.3738)), face_segment(n, vec2(-0.0046, 1.3738), vec2(-0.0014, 1.3702)));
@@ -159,6 +171,6 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 key, vec4 f_skin, float bridg
 	float inside = smoothstep(-0.00042, -0.00012, min(lid.x - p.y, p.y - lid.y)) * step(0.0145, p.x) * step(p.x, 0.0535);
 	ink *= 1.0 - inside;
 	c = mix(c, mix(vec3(0.60, 0.50, 0.62), vec3(0.86, 0.76, 0.76), smoothstep(0.001, 0.013, lid.x - p.y)), inside);
-	vec3 inked = p.y < 1.36 ? base * vec3(0.44, 0.20, 0.19) : base * vec3(0.10, 0.055, 0.085);
+	vec3 inked = p.y < 1.36 ? base * vec3(0.55, 0.26, 0.24) : base * vec3(0.10, 0.055, 0.085);
 	return mix(c, inked, ink);
 }

@@ -8,7 +8,7 @@ const LINES := "res://render/tex/face_lines.png"
 ## the surfaces of the head by their material (render/cel.gdshader face_part)
 const PARTS := {"Face": 1, "EyeWhite": 2, "EyeIris": 3, "EyeHighlight": 4, "FaceEyelash": 5, "FaceMouth": 6}
 const SHAPE := {"eye": "shape_eye", "lid": "shape_lid", "mid": "shape_mid", "jaw": "shape_jaw", "lip": "shape_lip"}
-const DRAW := {"lash": "lash_k", "brow": "brow_k", "iris": "iris_k", "skin": "face_k"}
+const DRAW := {"lash": "lash_k", "brow": "brow_k", "more": "face_more", "skin": "face_k"}
 const TINT := {"deep": "iris_deep", "clear": "iris_clear", "pool": "iris_pool", "lash_col": "lash_col", "brow_col": "brow_col", "tone": "skin_col"}
 
 static var _table := {}
@@ -21,15 +21,35 @@ static func table() -> Dictionary:
 	return _table
 
 
-## The row of a person (or of a rig's own person), completed from "base"; {} when nobody has that name.
+## The row of a person (or of a rig's own person), completed from "base"; {} when nobody has that name. "a+b" is a third
+## person between two: the shape halfway, the eyes of the first, the brows of the second.
 static func row(who: String) -> Dictionary:
 	var t := table()
-	var id := str(t.rigs.get(who, who))
-	if not t.faces.has(id):
-		return {}
-	var out: Dictionary = t.faces.base.duplicate()
-	out.merge(t.faces[id], true)
+	var ids := str(t.rigs.get(who, who)).split("+")
+	var out := {}
+	for i in ids.size():
+		if not t.faces.has(ids[i]):
+			return {}
+		var r: Dictionary = t.faces.base.duplicate()
+		r.merge(t.faces[ids[i]], true)
+		if i == 0:
+			out = r
+			continue
+		for k in r:
+			if r[k] is Array:
+				out[k] = range(4).map(func(n: int): return lerpf(out[k][n], r[k][n], 0.5))
+		out.brow_col = r.brow_col
 	return out
+
+
+## Somebody the story does not name, always the same face for the same name: between two people of that rig.
+static func passer(rig: String, called: String) -> String:
+	var own: Array = table().faces.keys().filter(func(id: String): return str(table().faces[id].get("rig", "")) == rig)
+	if own.size() < 3:
+		return rig
+	var h := absi(called.hash())
+	var i := h % own.size()
+	return "%s+%s" % [own[i], own[(i + 1 + (h / 7) % (own.size() - 1)) % own.size()]]
 
 
 static func wear(root: Node, who: String) -> void:
@@ -70,9 +90,17 @@ static func paint(m: ShaderMaterial, part: int, r: Dictionary) -> void:
 		if r.has(k):
 			m.set_shader_parameter(TINT[k], Color(str(r[k])))
 	if part == 1:
-		m.set_shader_parameter("face_lines", load(LINES))
+		m.set_shader_parameter("face_lines", _lines())
 	if part < 6:
 		m.set_shader_parameter("alpha_scissor", 0.0)   # drawn shapes with real edges, nothing to cut out
+
+
+static func _lines() -> Texture2D:   # TEMP until the import has run
+	if ResourceLoader.exists(LINES):
+		return load(LINES)
+	var img := Image.load_from_file(ProjectSettings.globalize_path(LINES))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 static func _set(m: ShaderMaterial, part: int, r: Dictionary, names: Dictionary) -> void:

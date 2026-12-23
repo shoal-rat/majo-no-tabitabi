@@ -16,7 +16,7 @@ gy = TOP - (np.arange(N) + 0.5) / N * W
 X, Y = np.meshgrid(gx, gy)
 # the model's eye (her left, mirrored) and mouth, as drawn in the head's source
 IN, OUTER, UP, LOW = (0.0145, 1.3946), (0.0535, 1.3931), 0.0153, 0.0111
-MOUTH_Y, MOUTH_W = 1.3458, 0.0085
+MOUTH_Y, MOUTH_W = 1.3490, 0.0100
 
 
 def sm(a, b, x):
