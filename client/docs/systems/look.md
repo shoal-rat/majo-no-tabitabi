@@ -610,6 +610,9 @@ the shade between the blades' roots, the rock's chips, fine breaks, near strokes
   goes over 28 m behind that line and comes back 12 m behind it. Places' own parts (`finish` "rock") keep the near one.
   `tests/test_ground_skin.gd` holds the constants to the shader's.
 - **Its parameters** are set through `world.skin.put(name, value)`, never on a material, so both have them.
+- **Both are ready at once.** The engine builds a shader anew for every kind of mesh (its vertex format) and a frame that draws the
+  first of its kind waits for it: 21 such builds when one first flew up to the bay's rocks. So `wear()` lets each kind meet both
+  materials on arrival, on a twin that is never shown.
 - **A pixel pays for what it is.** A wall (`bare_rock`: rock whatever the brush says) reads no lawn, land, farm, path or shore,
   open ground no rock, and nothing asks for snow where none lies. Branches are only safe for texture reads that bring their own
   mip: `tr_mip` / `tr_noise` give it from the pixel's size (`px`, `face_px`, `aa`), measured before the first branch. A plain

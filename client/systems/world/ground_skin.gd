@@ -18,6 +18,7 @@ var far: ShaderMaterial
 var out := FADE + SLACK  # m: from here on the far one shows the same picture
 var _at := Vector3(INF, INF, INF)
 var _pieces := {}        # MeshInstance3D -> its box in the world
+var _makes := {}         # the kinds of mesh both materials are ready for
 
 
 ## Without a far shader (no look system) there is one material.
@@ -43,6 +44,22 @@ static func reach(fov: float, lines: float) -> float:
 func wear(piece: MeshInstance3D) -> void:
 	_pieces[piece] = piece.global_transform * piece.mesh.get_aabb()
 	_dress(piece)
+	_ready_for(piece)
+
+
+## A shader is built anew for every kind of mesh, and a frame that draws the first of its kind waits for it. So both
+## materials meet each kind at once, on a twin nobody sees, and none is new when a rock comes near.
+func _ready_for(piece: MeshInstance3D) -> void:
+	var make := (piece.mesh as ArrayMesh).surface_get_format(0) if piece.mesh is ArrayMesh else 0
+	if _makes.has(make) or far == near:
+		return
+	_makes[make] = true
+	for m: ShaderMaterial in [near, far]:
+		var twin := MeshInstance3D.new()
+		twin.mesh = piece.mesh
+		twin.material_override = m
+		twin.visible = false
+		piece.add_child(twin)
 
 
 func follow(eye: Vector3, fov: float, lines: float) -> void:

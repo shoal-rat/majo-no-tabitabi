@@ -80,7 +80,13 @@ func run(t) -> void:
 	t.eq(float(w.skin.near.get_shader_parameter("facet_ao")) > 0.0, bool(quality.get("ssao", false)), "painted planes darken by themselves only where the screen's occlusion is on")
 	var c: Camera3D = w._camera()
 	var count := {"near": 0, "far": 0, "wrong": 0}
+	var makes := {}
+	var met := {}
 	for n: MeshInstance3D in w.skin._pieces:
+		makes[(n.mesh as ArrayMesh).surface_get_format(0)] = true
+		for twin in n.get_children():
+			if twin is MeshInstance3D and twin.material_override in [w.skin.near, w.skin.far] and not twin.visible:
+				met[[(twin.mesh as ArrayMesh).surface_get_format(0), twin.material_override]] = true
 		var box: AABB = n.global_transform * n.mesh.get_aabb()
 		var d := c.global_position.distance_to(c.global_position.clamp(box.position, box.end))
 		var is_far: bool = n.material_override == w.skin.far
@@ -88,3 +94,4 @@ func run(t) -> void:
 		if (n.material_override != w.skin.near and not is_far) or (is_far and d < w.skin.out - Ground.SLACK) or (not is_far and d > w.skin.out + Ground.HOLD + Ground.STEP):
 			count.wrong += 1
 	t.ok(count.near > 3 and count.far > 300 and count.wrong == 0, "tiles and rocks wear the one for their distance (%s)" % count)
+	t.ok(makes.size() > 1 and met.size() == 2 * makes.size(), "both are ready for each of the %d kinds of mesh, unseen" % makes.size())
