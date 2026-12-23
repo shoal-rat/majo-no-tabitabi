@@ -176,7 +176,9 @@ Port of the web's toasts, place banner, foe banner, letterbox, fade, hurt vignet
   Combat limits visibility to two slips. `urgent` replaces the last refusal, refreshing matching
   feedback in place. `reading` defers longer grant and discovery messages until .68 s of quiet play.
   Read one at a time in arrival order, pausing the timer on any interruption. A new game clears all queues.
-- **Banners.** `banner(title, sub, {kind})` shows the place card, or the foe banner with `kind: "foe"`.
+- **Banners.** `banner(title, sub, opts)` shows the place card, or the foe banner with `foe: true`. A country she comes to
+  for the first time ([the passport](travel_notes.md#passport), event `country:enter`) has its card with the episode over
+  the name (`episode`) and its own stamp on a slip of parchment beside it (`country`: its row in `data/gen/episodes.json`).
 - **Screen effects.** `fade(alpha, dur, color)`, `letterbox(on)`, `hurt(k)`, `saved()`.
 
 ## API
@@ -186,7 +188,7 @@ All calls go through `G.sys("ui")` and are safe when the systems they read are a
 | call | what |
 |---|---|
 | `toast(text, {icon, color, dur, urgent, reading})` | a slip at the left (stage) |
-| `banner(title, sub, {kind})` | place card, or the foe banner with kind "foe" |
+| `banner(title, sub, {foe, epithet, country, episode, seal})` / `card_on` | place card, or the foe banner with `foe: true`; true while one is up |
 | `prompt(text)` / `prompt_action(action, verb_key, args)` | interact pill; "" hides; the action's live key label |
 | `set_tracker({title, objective, progress})` / `set_markers(list, layer)` | quest card / world pins |
 | `boss_bar({name, sub, hp, max, kind, element})` / `duel_bars(d)` / `struggle({value})` | combat bars; {} hides |
@@ -602,8 +604,8 @@ On the base:
 - Zoom .8–12: the wheel steps ×1.2, + / − step ×1.3, drag pans. Enter flies to her: 560 ms ease-out, log zoom,
   zoom ≥ 1.6.
 
-The side panel (232u) shows where she is, the 旅路 stamps (two columns) and the legend. A stamp with an anchor
-flies the map there and rings it for 1.9 s. The legend shows her arrow, the two pin colours and the veil.
+The side panel (232u) shows where she is, the 旅路 stamps (two columns; [travel_notes](travel_notes.md#passport) gives them)
+and the legend. A stamp with an anchor flies the map there and rings it for 1.9 s. The legend shows her arrow, the two pin colours and the veil.
 
 **Stamps (`menu/stamps.gd`).** An exact port of the web's `stampArt`: the same seeds give the same stamp. Each is
 drawn as SVG into an Image, printed with a speckle shader and a 1.8u wobble. A stamp she has is a tilted ink

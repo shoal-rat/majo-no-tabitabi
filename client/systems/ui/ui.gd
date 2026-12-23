@@ -73,7 +73,7 @@ func setup() -> void:
 	_build()
 	get_tree().root.size_changed.connect(_on_resize)
 	_on_resize()
-	G.on("region:enter", _on_region_enter)
+	G.on("country:enter", _on_country)
 	G.on("save:done", func(_p): if G.mode == "play" and screens.has("stage"): screens.stage.saved())
 	G.on("game:start", _journey_ready)
 	G.on("boot:progress", func(p): boot_progress(p))
@@ -413,18 +413,13 @@ func _journey_ready(_event) -> void:
 		fade(0.0, 1.2)
 
 
-func _on_region_enter(e) -> void:
-	if not (e is Dictionary) or G.mode != "play":
-		return
-	var id := str(e.get("id", ""))
-	if id == "" or id == "sea":
-		return
-	var hud = screens.get("hud")
-	if hud and hud.get("boss_on"):
-		return
-	var sub := G.t("world.sub." + id) if G.has_text("world.sub." + id) else ""
-	var major := str(e.get("major", ""))
-	banner(G.t("world.place." + id), sub, {"seal": G.t("core.major." + major) if major != "" and G.has_text("core.major." + major) else ""})
+## A country she has come to for the first time (systems/travel_notes): its name, the episode over it, its stamp beside it.
+func _on_country(c: Dictionary) -> void:
+	var ep := ""
+	for e: Dictionary in G.data("episodes", {}).get("EPISODES", []):
+		if e.id == c.episode:
+			ep = G.t(e.title)
+	banner(G.t(c.name), G.t(c.sub) if c.get("sub") else "", {"country": c, "episode": ep})
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -436,7 +431,8 @@ func toast(text: String, opts: Dictionary = {}) -> void:
 		screens.stage.toast(text, opts)
 
 
-## [banner] The place-name card; opts.foe = the foe banner ({foe: true, epithet}); opts.seal / episode / country.
+## [banner] The place-name card; opts.foe = the foe banner ({foe: true, epithet}); opts.seal / episode / country (its row in
+## data/gen/episodes.json).
 ## banner("") takes it down.
 func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 	if screens.has("stage"):
@@ -670,6 +666,8 @@ func confirm(o: Dictionary) -> bool:
 
 var is_open: bool:
 	get: return modals.size() > 0
+var card_on: bool:             # a place's or a foe's name is on the screen
+	get: return screens.has("stage") and (screens.stage.ban.visible or screens.stage.foe.visible)
 var talking: bool:
 	get: return screens.has("dialogue") and screens.dialogue.active
 var menu_open: bool:

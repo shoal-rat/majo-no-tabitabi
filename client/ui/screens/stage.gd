@@ -9,10 +9,12 @@ const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
 const MvFonts = preload("res://ui/theme/mv_fonts.gd")
+const Stamps = preload("res://ui/screens/menu/stamps.gd")
 
 const MAX_TOASTS := 4
 const BANNER_T := 4.6
 const FOE_T := 4.4
+const TICKET := Vector2(104, 76)
 
 var ui
 var vig_low: Control
@@ -41,6 +43,7 @@ var b_rule: Control
 var b_title: Label
 var b_stamp: Control
 var b_stamp_nm: Label
+var b_ticket: Control        # a country's own stamp, printed on a slip of parchment
 var b_sub: Label
 var b_wash: Control
 var _b_title_text := ""
@@ -192,7 +195,25 @@ func _build_banner() -> void:
 	b_stamp_nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b_stamp_nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	b_stamp_nm.size = Vector2(62, 62)
+	b_ticket = MvBox.make(ban, "", Rect2(Vector2.ZERO, TICKET), {"radius": Vector4.ONE * 3, "fill_kind": 1, "fill0": Color("#faf4e6"),
+		"fill1": Color("#ebdec2"), "ring_a": Vector2(0, 1), "ring_a_c": Color(122 / 255.0, 92 / 255.0, 46 / 255.0, 0.4),
+		"sh_off": Vector2(0, 6), "sh_blur": 16.0, "sh_c": Color(0, 0, 0, 0.38)})
+	b_ticket.pivot_offset = TICKET * 0.5
+	b_ticket.visible = false
 	b_sub = U.label(ban, "", "body", 20, Color("#fff4e0"), 400, 0.18, true)
+
+
+## The country's stamp on the slip, as in the passport on the map page; the slip lies at the stamp's tilt.
+func _print_ticket(country: Dictionary) -> void:
+	for c in b_ticket.get_children():
+		if c is Stamps.Stamp:
+			c.queue_free()
+	var s := Stamps.Stamp.new(country, true, false, G.t(str(country.name)))
+	b_ticket.rotation = deg_to_rad(float(s.a.tilt))
+	s.a = s.a.merged({"tilt": 0.0}, true)
+	b_ticket.add_child(s)
+	s.size = Vector2(TICKET.x * 0.88, TICKET.x * 0.88 / 1.4)
+	s.position = (TICKET - s.size) * 0.5
 
 
 func _draw_ban_rule(ci: Control) -> void:
@@ -229,6 +250,7 @@ func _layout_banner() -> void:
 	b_title.position = Vector2((w - ts.x) * 0.5, y)
 	b_title.size = ts
 	b_stamp.position = Vector2(b_title.position.x + ts.x + 14, y + ts.y * 0.5 - 34)
+	b_ticket.position = Vector2(b_title.position.x + ts.x + 20, y + ts.y * 0.5 - 59)
 	y += ts.y + 8
 	var ss := b_sub.get_minimum_size()
 	b_sub.position = Vector2((w - ss.x) * 0.5, y)
@@ -236,7 +258,7 @@ func _layout_banner() -> void:
 
 
 ## banner(title, sub, opts): opts.foe = the foe banner; opts.seal = the region's major name as an ink stamp;
-## opts.episode = the kicker over the rule; opts.country = {name} (stamped with its name).
+## opts.episode = the kicker over the rule; opts.country = a row of data/gen/episodes.json: its passport stamp on a slip.
 func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 	if title == "":
 		ban_t = -1.0
@@ -263,11 +285,12 @@ func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 	b_title.text = title
 	b_sub.text = sub
 	b_sub.visible = sub != ""
-	var seal := str(opts.get("seal", ""))
 	var country = opts.get("country")
-	if country is Dictionary and country.has("name"):
-		seal = G.t(str(country.name))
-	b_stamp.visible = seal != ""
+	b_ticket.visible = country is Dictionary
+	if b_ticket.visible:
+		_print_ticket(country)
+	var seal := str(opts.get("seal", ""))
+	b_stamp.visible = seal != "" and not b_ticket.visible
 	b_stamp_nm.text = seal
 	var ep := str(opts.get("episode", ""))
 	b_ep.text = ep
@@ -302,6 +325,8 @@ func _update_banner(rdt: float) -> void:
 	b_stamp.modulate.a = st
 	b_stamp.scale = Vector2.ONE * _kf(p, [[0.0, 1.9], [0.2, 1.9], [0.25, 0.93], [0.29, 1.0]])
 	b_stamp.rotation = deg_to_rad(_kf(p, [[0.0, -4.0], [0.2, -4.0], [0.25, -14.0], [0.29, -12.0]]))
+	b_ticket.modulate.a = _kf(p, [[0.0, 0.0], [0.2, 0.0], [0.26, 1.0]])
+	b_ticket.scale = Vector2.ONE * _kf(p, [[0.0, 1.3], [0.2, 1.3], [0.26, 0.96], [0.3, 1.0]])
 	b_rule.queue_redraw()
 
 

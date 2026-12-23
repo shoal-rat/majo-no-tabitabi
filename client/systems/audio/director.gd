@@ -270,13 +270,7 @@ func eclipse_age() -> float:
 
 
 func _region(f: Vector3) -> String:
-	var W = G.sys("world")
-	var r = A._pget(W, "region")
-	if r == null and W != null and W.has_method("region_at"):
-		r = W.region_at(f.x, f.z)
-	if r != null and str(r) != "":
-		return str(r)
-	return score.region(Vector2(f.x, f.z), A._pget(W, "districts"))
+	return score.region(Vector2(f.x, f.z), A._pget(G.sys("world"), "districts"))
 
 
 # ------------------------------------------------------------------ music

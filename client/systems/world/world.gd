@@ -62,6 +62,7 @@ var material_factory: Callable:
 		if ready_ok:
 			_refresh_materials()
 var flooded := false
+var region := ""                ## the journey's place she is in, "" on open land (systems/travel_notes tells it)
 var ready_ok := false
 var root: Node3D
 var camera: Camera3D            ## the debug camera, when this system made one
