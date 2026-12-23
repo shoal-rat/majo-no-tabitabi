@@ -7,7 +7,7 @@
 //   1  ground colour, level of the second tone        2  second tone, level of its bare earth
 //   3  rock colour, stones                            4  blade tip colour, swell (0 a hollow .. 1 a crown)
 //   5  density / 2, droop / 2, dry stalks, clover     6  flower a, level of its drifts                7  flower b, -
-// A level is what the shaders' noise has to reach for the share the table asks for (render/look.gdshaderinc mv_meadow,
+// A level is what the shaders' noise has to reach for the share the table asks for (render/lands.gdshaderinc mv_meadow,
 // mv_drift; the noise is the bake's), so 0.3 in the table is 30 % of the ground.
 // Layers 1-7 are blended over ~70 m between lands already, so a shader reads one place with one bilinear tap each.
 // A land is the places of its rows in a power diagram, its borders bent by noise (~±75 m) so none runs straight.
@@ -43,15 +43,23 @@ function fbm(x, z, f, o) {
 // the ground as the game has it: the bake plus the landforms' patch
 const heights = () => patchedHeights((p) => fs.readFileSync(path.join(ROOT, p)), zlib.inflateSync, N);
 
-// the bake's terrain noise, as a shader's repeating bilinear tap reads it (ground_noise)
-const NOISE = fs.readFileSync(path.join(ROOT, 'assets/world/terrain/noise_rgba8.bin')), NS = 256;
-function noise(u, v, c) {
-	u = (u - Math.floor(u)) * NS - 0.5; v = (v - Math.floor(v)) * NS - 0.5;
-	const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, q = (a, b) => NOISE[(((j + b + NS) % NS) * NS + (i + a + NS) % NS) * 4 + c] / 255;
+// the bake's terrain noise, as a shader's repeating bilinear tap reads it (ground_noise) at a mip
+const NOISE = [fs.readFileSync(path.join(ROOT, 'assets/world/terrain/noise_rgba8.bin'))], NS = 256;
+for (let k = 1; k < 4; k++) {
+	const n = NS >> k, a = NOISE[k - 1], m = Float32Array.from({ length: n * n * 4 }, (_, q) => {
+		const c = q & 3, i = (q >> 2) % n, j = Math.floor((q >> 2) / n), at = (x, z) => a[(z * 2 * n + x) * 4 + c];
+		return (at(2 * i, 2 * j) + at(2 * i + 1, 2 * j) + at(2 * i, 2 * j + 1) + at(2 * i + 1, 2 * j + 1)) / 4;
+	});
+	NOISE.push(m);
+}
+function noise(u, v, c, mip = 0) {
+	const n = NS >> mip, t = NOISE[mip];
+	u = (u - Math.floor(u)) * n - 0.5; v = (v - Math.floor(v)) * n - 0.5;
+	const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, q = (a, b) => t[(((j + b + n) % n) * n + (i + a + n) % n) * 4 + c] / 255;
 	return lerp(lerp(q(0, 0), q(1, 0), f), lerp(q(0, 1), q(1, 1), f), g);
 }
-// where the shaders read a noise laid along the prevailing wind (look.gdshaderinc mv_laid)
-const slow = (x, z) => noise(x / 270 + 0.31, z / 270 + 0.31, 1);
+// where the shaders read a noise laid along the prevailing wind (lands.gdshaderinc mv_laid)
+const slow = (x, z) => noise(x / 270 + 0.31, z / 270 + 0.31, 1, 2);
 const laid = (x, z, along, across, o) => {
 	const px = x + 26 * Math.sin(z / 67 + 1.3), pz = z + 26 * Math.sin(x / 73);
 	return [(0.83 * px + 0.56 * pz) / along + o, (0.83 * pz - 0.56 * px) / across + o];
@@ -68,9 +76,9 @@ export function lands() {
 	const T = rd('data/map/lands.json'), H = heights(), M = T.size, S = T.step, P = T.lands;
 	const h = (x, z) => H[clamp(Math.round((z + HALF) / 2), 0, N - 1) * N + clamp(Math.round((x + HALF) / 2), 0, N - 1)];
 	const col = (s) => [1, 3, 5].map((k) => { const v = parseInt(s.slice(k, k + 2), 16) / 255; return Math.sqrt(v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); });
-	const tone = levels((t, x, z) => 0.36 * slow(x, z) + 0.4 * t(...laid(x, z, 620, 155, 0.13), 0) + 0.24 * 0.5);
-	const drift = levels((t, x, z) => 0.6 * t(...laid(x, z, 215, 86, 0.2), 2) + 0.4 * t(...laid(x, z, 215, 86, 0.2), 0));
-	const bald = levels((t, x, z) => 0.38 * t(x / 57 + 0.77, z / 57 + 0.77, 2) + 0.34 * t(x / 23 + 0.45, z / 23 + 0.45, 1) + 0.28 * t(x / 9.1, z / 9.1, 0));
+	const tone = levels((t, x, z) => 0.36 * slow(x, z) + 0.4 * t(...laid(x, z, 620, 155, 0.13), 0, 3) + 0.24 * 0.5);
+	const drift = levels((t, x, z) => 0.6 * t(...laid(x, z, 215, 86, 0.2), 2, 2) + 0.4 * t(...laid(x, z, 215, 86, 0.2), 0, 2));
+	const bald = levels((t, x, z) => 0.18 * t(x / 57 + 0.77, z / 57 + 0.77, 2) + 0.37 * t(x / 23 + 0.45, z / 23 + 0.45, 1) + 0.45 * t(x / 9.1, z / 9.1, 0));
 	const row = P.map((p) => { const g = p.grass; return [...col(p.ground), tone(p.share), ...col(p.second), bald(g.bare), ...col(p.rock), g.stones, ...col(p.tip), g.height / 2,
 		g.density / 2, g.droop / 2, g.dry, g.clover, ...col(p.flowers.a), drift(p.flowers.cover), ...col(p.flowers.b), 1]; });
 	const out = Buffer.alloc(M * M * 4 * LAYERS), d = new Float64Array(P.length), acc = new Float64Array(28);
@@ -93,7 +101,7 @@ export function lands() {
 			if (w > 0) { sum += w; for (let c = 0; c < 28; c++) acc[c] += w * row[k][c]; }
 		});
 		const y = h(x0, z0), ring = (r) => (h(x0 + r, z0) + h(x0 - r, z0) + h(x0, z0 + r) + h(x0, z0 - r)) / 4 - y;
-		let swell = clamp(0.5 - 0.16 * ring(16) - 0.05 * ring(52), 0, 1);
+		let swell = clamp(0.5 - 0.03 * ring(28) - 0.055 * ring(72), 0, 1);
 		for (const [cx, cz, r, v] of T.shade) swell = lerp(v, swell, ss(r * 0.75, r * 1.2, Math.hypot(x0 - cx, z0 - cz)));
 		const o = (j * M + i) * 4;
 		out[o] = a; out[o + 1] = b; out[o + 2] = Math.round(255 * (0.5 + 0.5 * ss(0, T.blend, d[b] - d[a])));
@@ -118,7 +126,7 @@ function preview(file, { T, H, out }) {
 		let rgb = [0.05, 0.16, 0.36];
 		if (y > 0.2) {
 			const sw = tap(4, x, z)[3], a = tap(1, x, z), b = tap(2, x, z), k = tap(3, x, z), gx = h(x + 4, z) - h(x - 4, z), gz = h(x, z + 4) - h(x, z - 4), ny = 8 / Math.hypot(gx, 8, gz);
-			const m = ss(a[3] - 0.05, a[3] + 0.09, 0.36 * slow(x, z) + 0.4 * noise(...laid(x, z, 620, 155, 0.13), 0) + 0.24 * sw), steep = ss(0.86, 0.72, ny);
+			const m = ss(a[3] - 0.05, a[3] + 0.09, 0.36 * slow(x, z) + 0.4 * noise(...laid(x, z, 620, 155, 0.13), 0, 3) + 0.24 * sw), steep = ss(0.86, 0.72, ny);
 			const lit = (0.45 + 0.75 * clamp((-gx * 0.5 - gz * 0.3 + 8 * 0.75) / Math.hypot(gx, 8, gz), 0, 1)) * lerp(0.78, 1.12, sw);
 			rgb = [0, 1, 2].map((q) => lerp(lerp(a[q], b[q], m), k[q], steep) ** 2 * lit);
 		}

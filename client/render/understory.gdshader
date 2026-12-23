@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 #include "res://render/look.gdshaderinc"
+#include "res://render/lands.gdshaderinc"
 #include "res://render/sightline.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 

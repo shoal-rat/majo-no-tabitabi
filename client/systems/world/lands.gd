@@ -1,7 +1,7 @@
 extends RefCounted
 ## The land map (docs/systems/lands.md): twenty lands, each with its own ground colours, grass and flowers.
 ## data/map/lands.json holds the table one edits, data/map/lands.bin what tools/map/gen-lands.mjs draws from it: LAYERS
-## layers of size x size x RGBA8. The shaders read all of it as one texture array (global mv_land, render/look.gdshaderinc);
+## layers of size x size x RGBA8. The shaders read all of it as one texture array (global mv_land, render/lands.gdshaderinc);
 ## the scatterers ask here which land a place belongs to. Loaded once on the main thread, read from any.
 
 const JSON_PATH := "res://data/map/lands.json"
@@ -14,7 +14,7 @@ static var table: Array = []            # the rows of lands.json, by land number
 static var texture: Texture2DArray      # what mv_land holds
 static var _own := PackedByteArray()    # layer 0: land, neighbour, share, blade height
 static var _flower := PackedByteArray()   # layers 6 and 7: flower a and the level of its drifts, flower b
-static var _noise := PackedByteArray()
+static var _noise := PackedByteArray()  # two mips down, as the shaders read the slow noises
 static var _size := 0
 static var _step := 1.0
 static var _tried := false
@@ -50,7 +50,11 @@ static func _load() -> void:
 	table = d.lands
 	_own = raw.slice(0, bytes)
 	_flower = raw.slice(6 * bytes, 8 * bytes)
-	_noise = FileAccess.get_file_as_bytes(NOISE_PATH) if FileAccess.file_exists(NOISE_PATH) else PackedByteArray()
+	if FileAccess.file_exists(NOISE_PATH):
+		var fine := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes(NOISE_PATH))
+		for k in 2:
+			fine.shrink_x2()
+		_noise = fine.get_data()
 	_size = n
 	_step = float(d.step)
 
@@ -73,22 +77,22 @@ static func id_at(x: float, z: float) -> String:
 	return str(table[k].id) if k >= 0 else ""
 
 
-## One channel of the terrain noise as the shaders' repeating bilinear tap reads it, 0..1.
+## One channel of the terrain noise as the shaders' repeating bilinear tap reads it at mip 2, 0..1.
 static func noise(u: float, v: float, c: int) -> float:
-	if _noise.size() != 262144:
+	if _noise.size() != 16384:
 		return 0.5
-	u = u * 256.0 - 0.5
-	v = v * 256.0 - 0.5
+	u = u * 64.0 - 0.5
+	v = v * 64.0 - 0.5
 	var i := floori(u)
 	var j := floori(v)
-	var a := ((j & 255) * 256 + (i & 255)) * 4 + c
-	var b := ((j & 255) * 256 + ((i + 1) & 255)) * 4 + c
-	var d := (((j + 1) & 255) * 256 + (i & 255)) * 4 + c
-	var e := (((j + 1) & 255) * 256 + ((i + 1) & 255)) * 4 + c
+	var a := ((j & 63) * 64 + (i & 63)) * 4 + c
+	var b := ((j & 63) * 64 + ((i + 1) & 63)) * 4 + c
+	var d := (((j + 1) & 63) * 64 + (i & 63)) * 4 + c
+	var e := (((j + 1) & 63) * 64 + ((i + 1) & 63)) * 4 + c
 	return lerpf(lerpf(_noise[a], _noise[b], u - i), lerpf(_noise[d], _noise[e], u - i), v - j) / 255.0
 
 
-## How far inside a drift of the land's flowers a place lies, 0..1: mv_drift of render/look.gdshaderinc.
+## How far inside a drift of the land's flowers a place lies, 0..1: mv_drift of render/lands.gdshaderinc.
 static func drift(x: float, z: float) -> float:
 	if _size == 0:
 		return 0.0
@@ -97,14 +101,14 @@ static func drift(x: float, z: float) -> float:
 	var pz := z + 26.0 * sin(x / 73.0)
 	var u := (0.83 * px + 0.56 * pz) / 215.0 + 0.2
 	var v := (0.83 * pz - 0.56 * px) / 86.0 + 0.2
-	return smoothstep(level - 0.01, level + 0.14, 0.6 * noise(u, v, 2) + 0.4 * noise(u, v, 0))
+	return smoothstep(level - 0.02, level + 0.17, 0.6 * noise(u, v, 2) + 0.4 * noise(u, v, 0))
 
 
 ## The colour (linear) of a wild flower that stands at (x, z): the drift's own, or the land's other one for a few of them.
 ## r: the plant's own number 0..1.
 static func petal(x: float, z: float, r: float) -> Color:
-	var second := noise(x / 270.0 + 0.31, z / 270.0 + 0.31, 1) >= 0.42
-	var k := _cell(x, z) + (_flower.size() / 2 if second != (r < 0.14) else 0)
+	var share := smoothstep(0.35, 0.49, noise(x / 270.0 + 0.31, z / 270.0 + 0.31, 1))
+	var k := _cell(x, z) + (_flower.size() / 2 if r < clampf(share, 0.1, 0.9) else 0)
 	var c := Color(_flower[k] / 255.0, _flower[k + 1] / 255.0, _flower[k + 2] / 255.0)
 	return Color(c.r * c.r, c.g * c.g, c.b * c.b)
 

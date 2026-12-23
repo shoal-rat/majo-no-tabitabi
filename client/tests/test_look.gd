@@ -10,6 +10,19 @@ func _site_i(x: int, z: int) -> int:
 	return -1
 
 
+## The textures a shader declares in the web's renderer, its includes' with it.
+func _samplers(path: String, seen: Dictionary) -> int:
+	if seen.has(path):
+		return 0
+	seen[path] = true
+	var src := RegEx.create_from_string("(?<!:)//[^\\n]*").sub(FileAccess.get_file_as_string(path), "", true)
+	src = RegEx.create_from_string("(?s)#if CURRENT_RENDERER != RENDERER_COMPATIBILITY.*?(#else|#endif)").sub(src, "", true)
+	var n := RegEx.create_from_string("\\buniform\\s+(?:(?:highp|mediump|lowp)\\s+)?sampler").search_all(src).size()
+	for inc in RegEx.create_from_string("#include\\s+\"([^\"]+)\"").search_all(src):
+		n += _samplers(inc.get_string(1), seen)
+	return n
+
+
 func run(t) -> void:
 	await t.boot()
 	var g = t.root.get_node("G")
@@ -508,12 +521,15 @@ func run(t) -> void:
 		t.eq(tm.get_shader_parameter("farm"), Vector4(2220.0, 50.0, 64.0, 170.0), "... and the hometown's farm (web trFarm)")
 		t.eq(tm.get_shader_parameter("paddy_reach"), Look.paddy_reach(G.quality) if Look.PADDY_CROPS else 0.0,
 			"... and its far rice paint starts where the grass's rice hills end")
-		t.ok(tm.get_shader_parameter("has_lawn_tex") == true and tm.get_shader_parameter("lawn_tex") is Texture2D
-			and tm.get_shader_parameter("clover_nrm") is Texture2D, "... and the web's lawn detail tiles (GRASS, CLOVER)")
-		for tile in ["rock_facets", "rock_chips"]:
-			var cut = tm.get_shader_parameter(tile)
-			t.ok(cut is Texture2D and cut.get_width() >= 1024 and cut.get_image().has_mipmaps(),
-				"... and the hewn rock's tile with its mips: %s (node tools/look/gen-facets.mjs, then import)" % tile)
+		var lawn = tm.get_shader_parameter("lawn_tiles")
+		t.ok(tm.get_shader_parameter("has_lawn_tex") == true and lawn is Texture2DArray and lawn.get_layers() == 6
+			and lawn.has_mipmaps(), "... and the lawn's detail tiles (the web's GRASS and CLOVER, the short lands' TURF, each with its normals)")
+		var cut = tm.get_shader_parameter("rock_tiles")
+		t.ok(cut is TextureLayered and cut.get_layers() == 2 and cut.get_width() >= 1024 and cut.has_mipmaps(),
+			"... and the hewn rock's two tiles with their mips (node tools/look/gen-facets.mjs, then import)")
+	for kind in ["terrain", "grass"]:
+		var units := _samplers("res://render/%s.gdshader" % kind, {})
+		t.ok(units > 8 and units <= 13, "%s.gdshader keeps to the 13 texture units of the web's renderer (%d)" % [kind, units])
 	var pond = water.add_body(-455.0, 150.0, 40.0, 6.0, 6.0, 1.0, true)
 	t.eq(ring.get_shader_parameter("clear_n"), 1, "a new water body near the camera clears its grass")
 	t.eq(Look.grass_clear_at(w.grass_clear_zones(), -455.0, 150.0, w.height_at(-455.0, 150.0)), 0.0, "no grass under the new pond")

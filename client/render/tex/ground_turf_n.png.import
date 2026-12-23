@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://con6g0uddtbvf"
-path="res://.godot/imported/rock_facets.png-f8a3808d977822214297c2ee850eb90c.ctex"
+uid="uid://cp5qisqcqxeif"
+path="res://.godot/imported/ground_turf_n.png-278a813d0a034497432f868d268d4841.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://render/tex/rock_facets.png"
-dest_files=["res://.godot/imported/rock_facets.png-f8a3808d977822214297c2ee850eb90c.ctex"]
+source_file="res://render/tex/ground_turf_n.png"
+dest_files=["res://.godot/imported/ground_turf_n.png-278a813d0a034497432f868d268d4841.ctex"]
 
 [params]
 
