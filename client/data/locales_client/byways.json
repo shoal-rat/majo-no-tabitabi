@@ -3799,7 +3799,7 @@
  ],
  "byways.name.bw_lotta": "洛塔",
  "byways.blue_tail.title": "尾巴蓝色的贼",
- "byways.blue_tail.place": "魔法之城",
+ "byways.blue_tail.place": "魔法使之国的广场",
  "byways.blue_tail.desc": "洛塔丢了十一个顶针。贼每天早上七点来，行个礼，拿一个，走。",
  "byways.blue_tail.said": "腰弯得比市长还低。我头两回都没好意思喊。",
  "byways.blue_tail.said.shells": "十一个顶针，五张嘴。核桃壳就行。",
@@ -3894,7 +3894,23 @@
   },
   {
    "who": "bw_lotta",
-   "text": "早上六点以后你来，它准在对面屋顶上看着我。"
+   "text": "早上六点以后你来，它准在对面屋顶上看着我。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到天亮"
+    },
+    {
+     "goto": "end",
+     "text": "天亮再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "洛塔分了半条板凳出来，接着缝。后半夜街上没有人，只有线穿过布的声音，隔一阵，夹着一声「哎哟」。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.blue_tail_on": [
@@ -3960,7 +3976,7 @@
   },
   {
    "who": "narrator",
-   "text": "蓝尾巴落在烟囱上，看看你，又看看孩子，慢慢弯下了腰。",
+   "text": "蓝尾巴落在烟囱上，看看伊蕾娜，又看看孩子，慢慢弯下了腰。",
    "choices": [
     {
      "goto": "take",
@@ -4012,11 +4028,11 @@
  "byways.dlg.blue_tail_swap": [
   {
    "who": "narrator",
-   "text": "你把核桃壳一个一个摆过去，舀上水。雏鸟们试了试，没有意见。"
+   "text": "伊蕾娜把核桃壳一个一个摆过去，舀上水。雏鸟们试了试，没有意见。"
   },
   {
    "who": "narrator",
-   "text": "蓝尾巴叼起一个顶针，放进你手心。再去叼第二个。一共十一趟。"
+   "text": "蓝尾巴叼起一个顶针，放进她手心。再去叼第二个。一共十一趟。"
   },
   {
    "who": "elaina",
@@ -4024,7 +4040,7 @@
   },
   {
    "who": "narrator",
-   "text": "放完最后一个，它没有走。它跳上屋脊，看看你的扫帚，又看看远处的钟楼，尾巴翘了两下。"
+   "text": "放完最后一个，它没有走。它跳上屋脊，看看她的扫帚，又看看远处的钟楼，尾巴翘了两下。"
   },
   {
    "who": "elaina",
@@ -4079,7 +4095,7 @@
   },
   {
    "who": "elaina",
-   "text": "我。它在终点给我鞠了一躬，弯得特别低。",
+   "text": "我。它在终点行了个礼，下巴都碰到瓦了。",
    "if": "bw:how==trade & bw:place==first"
   },
   {
@@ -4277,7 +4293,7 @@
   },
   {
    "who": "narrator",
-   "text": "他把三张白纸卷起来递给你，又把帽绳紧了紧。"
+   "text": "他把三张白纸卷起来递过来，又把帽绳紧了紧。"
   },
   {
    "who": "otto",
@@ -4320,7 +4336,7 @@
   },
   {
    "who": "otto",
-   "text": "不急。急的都是它们。",
+   "text": "好。白着也算一张画，我先给它想个题目。",
    "label": "no"
   }
  ],
@@ -4576,7 +4592,7 @@
   },
   {
    "who": "narrator",
-   "text": "你看了看那根绳子。拴一头牛，也是够的。"
+   "text": "伊蕾娜看了看那根绳子。拴一头牛，也是够的。"
   },
   {
    "who": "bw_simon",
@@ -4612,7 +4628,23 @@
  "byways.dlg.shy_boat_soon": [
   {
    "who": "bw_simon",
-   "text": "天黑了，它看不见我，我也看不见它。天亮再吵。"
+   "text": "天黑了，它看不见我，我也看不见它。天亮再吵。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到天亮"
+    },
+    {
+     "goto": "end",
+     "text": "天亮再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "后半夜，近处的水响了一阵，又远了。西蒙说他什么也没听见，然后把帽子往下拉了拉。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.shy_boat_on_over": [
@@ -4731,11 +4763,11 @@
  "byways.dlg.shy_boat_moor": [
   {
    "who": "narrator",
-   "text": "船头搁在沙子上。两只画出来的眼睛看看你，又看看西蒙手里那根新缆绳。"
+   "text": "船头搁在沙子上。两只画出来的眼睛看看伊蕾娜，又看看西蒙手里那根新缆绳。"
   },
   {
    "who": "bw_simon",
-   "text": "十一年了，我天天给它系得好好的。一个死扣，再加一个死扣。"
+   "text": "十九年了，我天天给它系得好好的。一个死扣，再加一个死扣。"
   },
   {
    "who": "bw_adele",
@@ -4908,7 +4940,7 @@
  "byways.white_crown.sign.moss": "霜苔糖",
  "byways.white_crown.end.calm": "旧角自己掉了，咳嗽也好了。山口的鹿见了人，抬一抬头，接着吃草。",
  "byways.white_crown.end.felled": "药磨出来了，咳嗽还在。白角粉卖得很好，买的人都还咳着。",
- "byways.white_crown.keep.calm": "山口林子里的鹿不再顶人了，一天可以摸一次。鲁本的车上有霜苔糖，每天给你留一颗。",
+ "byways.white_crown.keep.calm": "山口林子里的鹿不再顶人了，一天可以摸一次。鲁本的车上有霜苔糖，路过记得拿一颗。",
  "byways.white_crown.keep.felled": "鲁本在草地边卖白角粉，每天给你留一包。喝不喝随你。",
  "byways.prompt.warm": "把手放上去，慢慢暖",
  "byways.prompt.stroke": "摸一摸",
@@ -4948,7 +4980,7 @@
   },
   {
    "who": "narrator",
-   "text": "他转过身给你看外套的后摆。那里有个洞，洞口结着一圈霜。"
+   "text": "他转过身，撩起外套的后摆。那里有个洞，洞口结着一圈霜。"
   },
   {
    "who": "bw_ruben",
@@ -4980,7 +5012,23 @@
  "byways.dlg.white_crown_soon": [
   {
    "who": "bw_ruben",
-   "text": "夜里只有两样东西醒着，一样是它，一样是我的咳嗽。天亮再说。"
+   "text": "夜里只有两样东西醒着，一样是它，一样是我的咳嗽。天亮再说。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到天亮"
+    },
+    {
+     "goto": "end",
+     "text": "天亮再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "鲁本咳一声，远处的林子里就响一下树枝。一问一答，到后半夜，两边都累了。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.white_crown_on": [
@@ -5109,7 +5157,7 @@
   },
   {
    "who": "narrator",
-   "text": "他磨了一小撮，兑上温水，喝了，坐下来等。你也陪他等。",
+   "text": "他磨了一小撮，兑上温水，喝了，坐下来等。伊蕾娜也陪他等。",
    "if": "bw:how==felled"
   },
   {
@@ -5141,7 +5189,7 @@
   },
   {
    "who": "narrator",
-   "text": "他想了想，把帽子挂了上去。高度正好。",
+   "text": "他摘下帽子，往角上一挂。高度正好。",
    "if": "bw:how==calm"
   },
   {
@@ -5205,7 +5253,7 @@
  "byways.dlg.stag_pass_touch": [
   {
    "who": "narrator",
-   "text": "它低下头，让你碰了碰角根。凉的，有一点扎手。"
+   "text": "它低下头，让她碰了碰角根。凉的，有一点扎手。"
   },
   {
    "who": "elaina",
@@ -5219,7 +5267,7 @@
   },
   {
    "who": "narrator",
-   "text": "它往你手心里呼了一口气。凉气钻进袖子，一直凉到胳膊肘。"
+   "text": "它往她手心里呼了一口气。凉气钻进袖子，一直凉到胳膊肘。"
   }
  ],
  "byways.dlg.mail_ruben": [
@@ -5278,8 +5326,8 @@
  "byways.hive_ledger.left": "它们跟丢了，在草上坐了下来。",
  "byways.hive_ledger.end.wild": "第三十二页：一个歪着的八，三下。那棵老树又有人住了。",
  "byways.hive_ledger.end.box": "第三十二页：一个很长的八，十下。农场的果树今年有人串门了。",
- "byways.hive_ledger.keep.wild": "南边那棵空心老橡树里住着蜜蜂，每天给你留一块巢蜜。埃塔的玻璃上，还有人在说它家的地址。",
- "byways.hive_ledger.keep.box": "西边农场有了一只蓝蜂箱，每天放一罐果花蜜在木桩上。魔法之都的店里也有得卖。",
+ "byways.hive_ledger.keep.wild": "南边那棵空心老橡树里住着蜜蜂，巢蜜一天可以掰一块。埃塔的玻璃上，还有人在说它家的地址。",
+ "byways.hive_ledger.keep.box": "西边农场有了一只蓝蜂箱，每天放一罐果花蜜在木桩上。魔法使之国的店里也有得卖。",
  "byways.prompt.comb": "凑近看看",
  "byways.prompt.peek": "看看树洞里",
  "byways.prompt.balm": "插一束香蜂草",
@@ -5292,7 +5340,7 @@
  "byways.dlg.hive_ledger_offer": [
   {
    "who": "narrator",
-   "text": "空地上立着一块玻璃，玻璃后面是一整面蜂巢。一位太太坐在旁边，膝上摊着账本，正拿蜂巢跟账本对。"
+   "text": "空地上立着一块玻璃，玻璃后面是一整面蜂巢。一位太太鼻子快贴到玻璃上了，看一眼蜂巢，看一眼手里的账本。"
   },
   {
    "who": "bw_etta",
@@ -5316,7 +5364,7 @@
   },
   {
    "who": "narrator",
-   "text": "她翻给你看。横着的八，竖着的八，歪着的八。没有一页写着字。",
+   "text": "她一页一页翻过去。横着的八，竖着的八，歪着的八。没有一页写着字。",
    "choices": [
     {
      "goto": "yes",
@@ -5344,7 +5392,23 @@
  "byways.dlg.hive_ledger_soon": [
   {
    "who": "bw_etta",
-   "text": "天一黑，它们就不跳了。账也看不清。白天来吧。"
+   "text": "太阳一低，它们就不跳了。账也看不清。早上再来吧。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到早上"
+    },
+    {
+     "goto": "end",
+     "text": "早上再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "埃塔枕着账本睡着了。树枝上那团蜜蜂嗡了一夜，越往后声音越小，像怕吵醒谁。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.hive_ledger_on": [
@@ -5393,7 +5457,7 @@
   },
   {
    "who": "bw_etta",
-   "text": "它们不急。急的是我。",
+   "text": "下次来，我大概还停在第一页。",
    "label": "no"
   }
  ],
@@ -5531,7 +5595,7 @@
   },
   {
    "who": "narrator",
-   "text": "她想了想，把笔放下了。"
+   "text": "笔悬在纸上，停了一会儿，又放下了。"
   },
   {
    "who": "bw_etta",
@@ -5597,7 +5661,7 @@
  "byways.dlg.hive_ledger_taste": [
   {
    "who": "narrator",
-   "text": "你掰下一小块。蜂蜜顺着手指往下淌，得快点吃。"
+   "text": "掰下一小块，蜂蜜就顺着手指往下淌，得快点吃。"
   },
   {
    "who": "elaina",
@@ -5611,7 +5675,7 @@
   },
   {
    "who": "narrator",
-   "text": "你转过信纸，对了对太阳。五十米，就在这只信箱旁边，树根底下有一罐蜂蜜。"
+   "text": "伊蕾娜转过信纸，对了对太阳。五十米，就在这只信箱旁边，树根底下有一罐蜂蜜。"
   },
   {
    "who": "narrator",
@@ -5637,6 +5701,9 @@
  "byways.good_night.notice": "敲门没用。\n有事点灯。",
  "byways.good_night.n.first": "站到灯前，按住就亮，跟对面说一声「晚安」",
  "byways.good_night.hint.first": "按住就是亮。短的点一下就放，长的数到二再放。纸条上写着该怎么亮。",
+ "byways.good_night.wait.first": "对面九点才亮灯。还有{left}个小时",
+ "byways.good_night.wait.truth": "白天他睡觉，九点才亮灯。还有{left}个小时",
+ "byways.good_night.wait.same": "白天他睡觉，九点才亮灯。还有{left}个小时",
  "byways.good_night.n.read": "问问伊冯，对面说了什么",
  "byways.good_night.n.oil": "把灯油送到对面山上的小屋",
  "byways.good_night.n.door": "往窗户里看一眼",
@@ -5727,13 +5794,51 @@
  "byways.dlg.good_night_soon": [
   {
    "who": "bw_yvonne",
-   "text": "白天他睡觉。九点他才亮。"
+   "text": "还没到点。白天他睡觉，九点才亮。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到九点"
+    },
+    {
+     "goto": "end",
+     "text": "九点再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "伊冯给百叶上了油，拉了两下，听不见响了。星星出来的时候，她没有看星星，她看东边。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.good_night_on": [
   {
    "who": "bw_yvonne",
-   "text": "按住拉杆就是亮。短的点一下，长的数到二。我母亲边打边数，数了三十四年，还是出声的。"
+   "text": "天亮着，他睡得正香。这盏灯要等到九点。",
+   "if": "!bw:due>=1",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到九点"
+    },
+    {
+     "goto": "end",
+     "text": "九点再来"
+    }
+   ]
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "按住拉杆就是亮。短的点一下，长的数到二。我母亲边打边数，数了三十四年，还是出声的。",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "伊冯把石板上的八个词默了一遍，背给风听。错了一个，风没有纠正她。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.good_night_on_oil": [
@@ -5773,7 +5878,7 @@
  "byways.dlg.good_night_later": [
   {
    "who": "bw_yvonne",
-   "text": "后来雾上来了，谁也看不见谁。这样倒公平。"
+   "text": "后来雾上来了。对面兴许还亮着，我对着雾回了一个。"
   }
  ],
  "byways.dlg.good_night_read": [
@@ -5813,7 +5918,7 @@
   },
   {
    "who": "narrator",
-   "text": "你又看了一遍石板。第四行：短，长，短。",
+   "text": "伊蕾娜又看了一遍石板。第四行：短，长，短。",
    "label": "again"
   },
   {
@@ -5841,7 +5946,7 @@
   },
   {
    "who": "narrator",
-   "text": "窗户里，一个老人背对着你，正往一本册子上写字。灶上的壶响了很久，他没有回头。"
+   "text": "一个老人背对着窗，正往一本册子上写字。灶上的壶响了很久，他没有回头。"
   },
   {
    "who": "elaina",
@@ -5857,7 +5962,7 @@
   },
   {
    "who": "narrator",
-   "text": "字很小。你踮起脚才看清：是「女儿」。"
+   "text": "字很小，踮起脚才看得清：是「女儿」。"
   }
  ],
  "byways.dlg.good_night_back": [
@@ -6071,7 +6176,7 @@
  "byways.yesterday_fish.up.b4": "「船票好贵。」老人开始数钱。",
  "byways.yesterday_fish.up.b5": "「再说一遍。」雾太厚，有几个字没送到。",
  "byways.yesterday_fish.up.b6": "「春天吧。」老人把这一句挂在了木板最上头。",
- "byways.yesterday_fish.end.come": "八年前那句话补了一个字，又放回雾里去了。",
+ "byways.yesterday_fish.end.come": "十四年前那句话补了一个字，又放回雾里去了。",
  "byways.yesterday_fish.end.keep": "说出去的话，收回来了一句。缺一个字，不碍事。",
  "byways.yesterday_fish.keep.come": "每天可以在断崖上放一次线。雾里有时候会漂来他哥哥的回话。",
  "byways.yesterday_fish.keep.keep": "每天可以在断崖上放一次线，看看昨天谁又落下了什么。",
@@ -6117,7 +6222,7 @@
   },
   {
    "who": "bw_bern",
-   "text": "该有的都有了，就差一样。八年了。今天它好像在底下，我拉不动。",
+   "text": "该有的都有了，就差一样。十四年了。今天它好像在底下，我拉不动。",
    "choices": [
     {
      "goto": "yes",
@@ -6164,7 +6269,23 @@
  "byways.dlg.yesterday_fish_soon": [
   {
    "who": "bw_bern",
-   "text": "雾收工了。夜里它忙，它收东西的时候，别打搅它。"
+   "text": "雾收工了。夜里它忙，它收东西的时候，别打搅它。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到清早"
+    },
+    {
+     "goto": "end",
+     "text": "清早再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "雾漫上来，崖底下有很轻的响动，像有人摸着黑，把东西一样一样拾进篮子里。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.yesterday_fish_on": [
@@ -6210,7 +6331,7 @@
  "byways.dlg.yesterday_fish_later": [
   {
    "who": "bw_bern",
-   "text": "潮水换了方向。它又去别处漂了，八年都是这样。"
+   "text": "潮水换了方向。它又去别处漂了，十四年都是这样。"
   }
  ],
  "byways.dlg.yesterday_fish_last": [
@@ -6254,7 +6375,7 @@
   },
   {
    "who": "narrator",
-   "text": "雾在崖底下慢慢地翻身。剩下的四个字中间，空着一个字的位置。"
+   "text": "雾在崖底下慢慢地翻身。剩下的三个字中间，空着一个字的位置。"
   },
   {
    "who": "bw_bern",
@@ -6278,12 +6399,12 @@
   },
   {
    "who": "bw_bern",
-   "text": "你来放。我的手，八年前就不听话。",
+   "text": "你来放。我的手，十四年前就不听话。",
    "goto": "end"
   },
   {
    "who": "narrator",
-   "text": "他把那四个字卷起来，放进贴身的口袋，按了按。",
+   "text": "他把那三个字卷起来，放进贴身的口袋，按了按。",
    "do": "result:keep",
    "label": "keep"
   },
@@ -6335,7 +6456,7 @@
   },
   {
    "who": "bw_bern",
-   "text": "他那时候就嫌我做的汤咸。八年了，头一句说的是这个。"
+   "text": "他那时候就嫌我做的汤咸。十四年了，头一句说的是这个。"
   },
   {
    "who": "narrator",
@@ -6355,7 +6476,7 @@
  "byways.dlg.yesterday_fish_after_keep2": [
   {
    "who": "bw_bern",
-   "text": "那四个字我缝在帽子里了。走快了，硌得慌。"
+   "text": "那三个字我缝在帽子里了。走快了，硌得慌。"
   },
   {
    "who": "elaina",
@@ -6459,7 +6580,7 @@
   },
   {
    "who": "narrator",
-   "text": "他给你盛了一碗。汤很热，很清，里面有一块萝卜。你又捞了一勺，还是萝卜。"
+   "text": "他盛了一碗递过来。汤很热，很清，里面有一块萝卜。伊蕾娜又捞了一勺，还是萝卜。"
   },
   {
    "who": "bw_tobias",
@@ -6510,7 +6631,23 @@
  "byways.dlg.crossroad_soup_soon": [
   {
    "who": "bw_tobias",
-   "text": "天黑了别去荒地里找东西，找着的多半是坑。坐，喝汤。明天再说。"
+   "text": "天黑了别去荒地里找东西，找着的多半是坑。坐，喝汤。明天再说。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到天亮"
+    },
+    {
+     "goto": "end",
+     "text": "天亮再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "托比亚斯一夜添了三回柴，每回都先往新路那头看一眼。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.crossroad_soup_on": [
@@ -6572,7 +6709,7 @@
  "byways.dlg.crossroad_soup_gift": [
   {
    "who": "narrator",
-   "text": "锅里的汤轻轻地滚着。三样东西在锅边排好了队，都看着你。"
+   "text": "锅里的汤轻轻地滚着。三样东西在锅边排好了队，都看着她。"
   },
   {
    "who": "elaina",
@@ -6580,7 +6717,7 @@
   },
   {
    "who": "narrator",
-   "text": "你打开包，翻了翻。"
+   "text": "伊蕾娜打开包，翻了翻。"
   }
  ],
  "byways.dlg.crossroad_soup_fork": [
@@ -6642,7 +6779,7 @@
   },
   {
    "who": "narrator",
-   "text": "他站起来，又坐下，又站起来。最后他把长勺子交给你，用两只手。",
+   "text": "他站起来，又坐下，又站起来。最后他把长勺子交给了伊蕾娜，用两只手。",
    "goto": "end"
   },
   {
@@ -6889,7 +7026,23 @@
  "byways.dlg.tide_choir_soon": [
   {
    "who": "bw_constance",
-   "text": "天黑了，他们睡觉。嗓子是要养的。"
+   "text": "天黑了，他们睡觉。嗓子是要养的。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到早上"
+    },
+    {
+     "goto": "end",
+     "text": "早上再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "石头上打了一夜的呼噜，六个声部，有高有低。康斯坦丝闭着眼睛，手指在膝盖上打拍子。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.tide_choir_on": [
@@ -7073,7 +7226,7 @@
   },
   {
    "who": "narrator",
-   "text": "你们站着没动。过了一拍，对岸传过来一声鼓掌。然后是第二声，第三声，很响，很慢。"
+   "text": "两个人站着没动。过了一拍，对岸传过来一声鼓掌。然后是第二声，第三声，很响，很慢。"
   },
   {
    "who": "bw_constance",
@@ -7213,7 +7366,7 @@
   },
   {
    "who": "narrator",
-   "text": "你脚边的草矮下去一块。一串脚印绕着你转了两圈，停住。有什么凉凉湿湿的东西，碰了碰你的手。"
+   "text": "脚边的草矮下去一块。一串脚印绕着伊蕾娜转了两圈，停住。有什么凉凉湿湿的东西，碰了碰她的手。"
   },
   {
    "who": "elaina",
@@ -7280,7 +7433,23 @@
  "byways.dlg.unseen_dog_soon": [
   {
    "who": "bw_ludwig",
-   "text": "夜里就别扔棍子了。两个都看不见，不公平。"
+   "text": "夜里就别扔棍子了。棍子也看不见，它要着急的。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到天亮"
+    },
+    {
+     "goto": "end",
+     "text": "天亮再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "半夜里，脚边的草陷下去一块，是暖的。天亮的时候，它慢慢弹了回来。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.unseen_dog_on": [
@@ -7326,7 +7495,7 @@
  "byways.dlg.unseen_dog_run": [
   {
    "who": "narrator",
-   "text": "第三回，棍子落在你脚边，有人喘着气，很高兴。"
+   "text": "第三回，棍子落在脚边，有人喘着气，很高兴。"
   },
   {
    "who": "bw_ludwig",
@@ -7615,19 +7784,79 @@
  "byways.dlg.borrowed_sun_soon": [
   {
    "who": "bw_greta",
-   "text": "太阳这会儿够不着岩顶上的镜子。天晴的日子，上午九点到下午三点。"
+   "text": "太阳这会儿够不着岩顶上的镜子。天晴的日子，上午九点到下午三点。",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到太阳够得着"
+    },
+    {
+     "goto": "end",
+     "text": "到时候再来"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "格蕾塔把晾着的衣服翻了个面，又翻了回来。门缝里有一双眼睛，看了伊蕾娜很久。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.borrowed_sun_on": [
   {
    "who": "bw_greta",
-   "text": "岩顶，朝北的沿上。老头子给镜子盖了块油布，说别让它等老了。"
+   "text": "太阳这会儿够不着它。屋里有热水，进来坐。",
+   "if": "!bw:due>=1",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到太阳够得着"
+    },
+    {
+     "goto": "end",
+     "text": "到时候再来"
+    }
+   ]
+  },
+  {
+   "who": "bw_greta",
+   "text": "岩顶，朝北的沿上。老头子给镜子盖了块油布，说别让它等老了。",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "米洛隔着门问了十一个问题，全是关于影子的。最后一个是：他吃不吃饭。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.borrowed_sun_on_yard": [
   {
    "who": "bw_greta",
-   "text": "就这么大一块光，老头子算过，一张桌子。放哪儿，他没算。"
+   "text": "太阳走了。它不回来，镜子就是个洗脸盆。",
+   "if": "!bw:due>=1",
+   "choices": [
+    {
+     "goto": "sit",
+     "text": "坐到太阳回来"
+    },
+    {
+     "goto": "end",
+     "text": "到时候再来"
+    }
+   ]
+  },
+  {
+   "who": "bw_greta",
+   "text": "就这么大一块光，老头子算过，一张桌子。放哪儿，他没算。",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "格蕾塔讲老头子扛镜子的事，一共扛了三年。讲到第二年，太阳又上了岩顶。",
+   "do": "result:rest",
+   "label": "sit"
   }
  ],
  "byways.dlg.borrowed_sun_aside": [
@@ -7827,7 +8056,7 @@
  "byways.prompt.deliver": "把茶递进窗里",
  "byways.prompt.gecko": "捉起来",
  "byways.job_trays.title": "送茶",
- "byways.job_trays.place": "魔法之都，旅店后厨到各家阳台",
+ "byways.job_trays.place": "魔法使之国，旅店后厨到各家阳台",
  "byways.job_trays.desc": "九只杯子，三个阳台，一根星线。旅店的茶送得比信还远。",
  "byways.job_trays.said": "茶要热的。杯子要原来那几只。",
  "byways.job_trays.paper.near": "「送茶，近处三家。送到一杯，算一杯。」",
@@ -7846,12 +8075,12 @@
  "byways.job_trays.window.5": "屋里三个人在吵架。茶递进去以后，吵得慢了一些。",
  "byways.job_trays.window.6": "云从这家窗前过。她说茶送到这个高度，刚好不烫嘴。",
  "byways.job_trays.window.7": "一只小手伸出来接。大人的手从后面绕过来，先接走了。",
- "byways.job_trays.window.8": "「我订的是昨天的茶。」「这是明天的。」他想了想，收下了。",
+ "byways.job_trays.window.8": "「我订的是昨天的茶。」「这是明天的。」他掐着指头算了算，觉得划得来。",
  "byways.job_trays.window.9": "窗台上已经排着六只旅店的杯子。「正要还呢。」她说。每家都这么说。",
- "byways.job_trays.end.done": "九只杯子，送到了{kept}只。老板照数付钱，没有多说，也没有少说。",
+ "byways.job_trays.end.done": "九只杯子，送到了{kept}只。老板把托盘举到灯下照了照，照数付钱。",
  "byways.job_trays.keep.done": "工钱{paid}颗星尘。明天的风会再大一点。",
  "byways.job_roofs.title": "屋顶上的赛跑",
- "byways.job_roofs.place": "魔法之都的屋顶",
+ "byways.job_roofs.place": "魔法使之国的屋顶",
  "byways.job_roofs.desc": "屋顶上的孩子输了不服，赢了也不服。",
  "byways.job_roofs.said": "谁先到算谁的。谁先眨眼不算。",
  "byways.job_roofs.paper.round": "「比一场！绕屋顶一圈！」（字比纸还大，写到背面去了）",
@@ -7875,11 +8104,11 @@
  "byways.job_geckos.paper.wall": "「昨天挪走的又回来了，还带来一只。五只。」",
  "byways.job_geckos.paper.dark": "「剩下的四只白天不露面。夜里照一点光，蛾子来了，它们就来了。」",
  "byways.job_geckos.n.noon": "慢慢走近，把墙上的壁虎捉起来",
- "byways.job_geckos.n.wall": "慢慢走近，把墙上的壁虎捉起来",
+ "byways.job_geckos.n.wall": "昨天那几只又回来了，慢慢走近，再请它们挪一回",
  "byways.job_geckos.n.dusk": "往墙上照一点光，把壁虎引出来，捉起来",
  "byways.job_geckos.wait.dusk": "等天黑",
  "byways.job_geckos.hint.noon": "别跑。走着去，它们当你是来串门的。",
- "byways.job_geckos.hint.wall": "别跑。走着去，它们当你是来串门的。",
+ "byways.job_geckos.hint.wall": "今天它们认得你了。走得比昨天还慢，它们才不好意思跑。",
  "byways.job_geckos.hint.dusk": "月光、火光都行，往墙上送一点。它出来以后，照样别跑。",
  "byways.job_geckos.got.1": "第一只。它在你手心里一动不动，觉得自己是一片叶子。",
  "byways.job_geckos.got.2": "第二只。尾巴还在，双方都松了一口气。",
@@ -7895,18 +8124,18 @@
  "byways.job_lunch.paper.caps": "「找人煮一锅汤。草地上有伞菇，土里有炭薯，剩下的你看着办。」",
  "byways.job_lunch.paper.bells": "「找人煮一锅汤。要会响的那种葱，热闹一点。」",
  "byways.job_lunch.paper.coals": "「找人煮一锅汤。昨天那锅太文静了。」",
- "byways.job_lunch.n.caps": "在面包房附近找两样能下锅的东西",
- "byways.job_lunch.n.bells": "在面包房附近找两样能下锅的东西",
- "byways.job_lunch.n.coals": "在面包房附近找两样能下锅的东西",
+ "byways.job_lunch.n.caps": "在面包房附近找一丛伞菇、一只炭薯",
+ "byways.job_lunch.n.bells": "在面包房附近找一把铃葱、一丛伞菇",
+ "byways.job_lunch.n.coals": "在面包房附近找一只炭薯、一把铃葱",
  "byways.job_lunch.n.capsPot": "往锅里放一样不该放的东西",
- "byways.job_lunch.n.bellsPot": "往锅里放一样不该放的东西",
- "byways.job_lunch.n.coalsPot": "往锅里放一样不该放的东西",
- "byways.job_lunch.n.capsFire": "照着火候，把汤煮好",
- "byways.job_lunch.n.bellsFire": "照着火候，把汤煮好",
- "byways.job_lunch.n.coalsFire": "照着火候，把汤煮好",
- "byways.job_lunch.hint.caps": "伞菇要浇水，铃葱要吹风，炭薯要烘热，它们才肯出来。",
- "byways.job_lunch.hint.bells": "伞菇要浇水，铃葱要吹风，炭薯要烘热，它们才肯出来。",
- "byways.job_lunch.hint.coals": "伞菇要浇水，铃葱要吹风，炭薯要烘热，它们才肯出来。",
+ "byways.job_lunch.n.bellsPot": "再往锅里添一样谁也想不到的",
+ "byways.job_lunch.n.coalsPot": "从包里挑一样，让这锅汤吵起来",
+ "byways.job_lunch.n.capsFire": "小火把汤煮好，末了别碰火",
+ "byways.job_lunch.n.bellsFire": "把汤煮好，先大火，后小火",
+ "byways.job_lunch.n.coalsFire": "把汤煮好，火开到最旺，再撒手不管",
+ "byways.job_lunch.hint.caps": "伞菇等水，炭薯等火。先见哪一样，它们没意见。",
+ "byways.job_lunch.hint.bells": "铃葱要吹风，伞菇要浇水。听见响了，就是找对了。",
+ "byways.job_lunch.hint.coals": "炭薯烘热了才拱得出来，铃葱吹一口气就响。",
  "byways.job_lunch.hint.capsFire": "按住是扇火，松开火就小下去。圆点停在两道线中间，锅里的东西才熟。",
  "byways.job_lunch.hint.bellsFire": "按住是扇火，松开火就小下去。圆点停在两道线中间，锅里的东西才熟。",
  "byways.job_lunch.hint.coalsFire": "按住是扇火，松开火就小下去。圆点停在两道线中间，锅里的东西才熟。",
@@ -7925,7 +8154,18 @@
  "byways.dlg.job_lunch_odd": [
   {
    "who": "narrator",
-   "text": "两样东西都进了锅。汤看上去很规矩，规矩得有点没意思。"
+   "text": "两样东西都进了锅。汤看上去很规矩，规矩得有点没意思。",
+   "if": "bw:way==caps"
+  },
+  {
+   "who": "narrator",
+   "text": "葱在锅里响，伞菇在锅里躲。门口的伙计一个个都探出头来。",
+   "if": "bw:way==bells"
+  },
+  {
+   "who": "narrator",
+   "text": "锅底很烫，葱很吵。闻起来却还是昨天那锅的亲戚。",
+   "if": "bw:way==coals"
   },
   {
    "who": "elaina",
@@ -7937,7 +8177,9 @@
  "byways.rings.ask": "问信使要不要一起飞一程",
  "byways.rings.asked": "信使把信袋的带子紧了一格。「你先过第一个环。信不等人，我等三秒。」",
  "byways.rings.first": "信使先到了终点，正在看别人的明信片。",
- "byways.rings.won": "你先到终点，{t} 秒。信使想了想：「今天的信，大概重了一点。」",
+ "byways.rings.won": "你先到终点，{t} 秒。信使掂了掂邮包：「今天的信，大概重了一点。」",
  "byways.rings.lost": "你到终点时，信使已经把信投完了。{t} 秒。「下回替我背一半。」",
- "byways.rings.more": "起点的环边上，白天多了一位歇脚的信使。天黑以后，终点的环会自己亮起来，可以从那一头飞回来。"
+ "byways.rings.more": "起点的环边上，白天多了一位歇脚的信使。天黑以后，终点的环会自己亮起来，可以从那一头飞回来。",
+ "byways.rings.row.won": "赢过信使。最快 {t} 秒",
+ "byways.rings.row.lost": "还没赢过信使。最快 {t} 秒"
 }

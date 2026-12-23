@@ -3,9 +3,10 @@
 		"id": "good_night",
 		"giver": "bw_yvonne",
 		"rumour_r": 90,
-		"offer": { "when": { "done": "mages", "hour": [19, 24] }, "start": "first" },
+		"offer": { "when": { "done": "mages", "hour": [20.7, 24] }, "start": "first" },
 		"nodes": {
 			"first": {
+				"when": { "hour": [20.65, 4.5] },
 				"music": "night",
 				"all": [{ "k": "signal", "mark": "keep_lamp", "far": "far_lamp", "stand": { "p": [-2186.75, -1010.6], "top": true }, "send": ["night"], "hear": ["", "oil", "oil"] }],
 				"next": [{ "to": "read" }]
@@ -19,6 +20,7 @@
 			"door": { "all": [{ "k": "talk", "at": { "p": [-1828.2, -1202.6] }, "lift": 1.0, "r": 3.4, "prompt": "window", "dlg": "good_night_door" }], "next": [{ "to": "back" }] },
 			"back": { "all": [{ "k": "talk", "npc": "bw_yvonne", "dlg": "good_night_back", "var": "say" }], "next": [{ "if": "say==truth", "to": "truth" }, { "to": "same" }] },
 			"truth": {
+				"when": { "hour": [20.65, 4.5] },
 				"music": "night",
 				"all": [
 					{
@@ -34,6 +36,7 @@
 				"next": [{ "to": "end:truth" }]
 			},
 			"same": {
+				"when": { "hour": [20.65, 4.5] },
 				"music": "night",
 				"all": [
 					{ "k": "signal", "mark": "keep_lamp", "far": "far_lamp", "stand": { "p": [-2186.75, -1010.6], "top": true }, "send": ["night"], "hear": ["", "night"], "show": true }
