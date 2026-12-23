@@ -9,6 +9,8 @@ const LIGHT := Color("ffe5a1")
 const DARK := Color("694051")
 const INK := Color("392950")
 const ENAMEL := Color("4288be")
+const SILVER := Color("e0dced")
+const UNDER := Color("9f9abd")
 const OUTFITS := ["char_elaina", "char_elaina_apprentice", "char_elaina_voile", "char_fran"]
 static var _cache := {}
 
