@@ -109,7 +109,10 @@ combed nylon from a dialogue's distance.
 - Rules that hold for every style: a dark layer closes what lies on top of it, or skin shows between the locks; a lock
   that starts under others stays under them until they end, or it cuts through them in a ragged edge; the outline
   belongs to the top locks, whose tips differ in length by centimetres. Her back is nine broad tresses that each narrow
-  to one point, over two shorter dark layers.
+  to one point, over two shorter dark layers. A tress hangs on one chain; the dark layers follow the two chains they lie
+  between, so no slit opens when two tresses swing apart.
+- `render/face_shape.gdshaderinc` moves a grown face in the shader, where the generator cannot see it: the forehead comes
+  up a few millimetres. What lies on it therefore keeps off by eight to ten (the cap, the locks at a parting).
 - Styles follow the portraits. `Groom.WORN` says what a model wears: `her` (apprentice, gown), `her_hat` (travelling, low
   under the crown), `fran`, `saya` (with the plait and its band; the flower girl wears it too), `bob` (the mother, the
   innkeeper), `bob_hat` (the examiner), `short` (the father: parted on his right, swept up and over to the left).
@@ -120,10 +123,12 @@ combed nylon from a dialogue's distance.
   broad locks down to the nape, short sides, a barbed temple edge.
 - The parts keep the models' own nodes and material names: the locks on `*_hair`, what lies under them on
   `*_hairShade`, the single hairs on `*_hairGlint` (near only), so `data/cast_colours.json` dyes them as before. The
-  dyes are measured on the portraits. Her single hairs are a surface of the near detail batch.
+  dyes are measured on the portraits. A minor person needs a row too: the web's tint multiplies the model's own brown,
+  which comes out black. Her single hairs are a surface of the near detail batch.
 - A single hair is a thread, not a ribbon: the mesh stores its middle line twice, the normal is its run and the vertex
   colour's g its half width in millimetres. The cel shader turns it to the eye and never draws it thinner than a pixel
-  and a half; what it draws too wide it takes back in coverage, so threads fade with distance by themselves.
+  and a half; what it draws too wide it takes back in coverage, so threads fade with distance by themselves, and go out
+  before they would break up into dots or where one runs straight at the eye.
 - Her long hair hangs on the same five back chains and two side chains as the model's own, with the same shares of head,
   chest and spine by height, so the springs and the contacts of `actors/actor_pose.gd` work unchanged. The cast has no
   chains: there the hair hands over from the head to the chest below the jaw, and the shader stirs loose ends in the wind.
@@ -162,8 +167,8 @@ a fixed grid for judging slip. It drives the controller through the approach, as
 ## Rendering and geometry limits
 
 - The two sleeves go from 864 to 3,456 triangles. Keep UVs, material and skin and reject an unexpected layout
-  or a mesh containing shape keys. Additional close detail contributes 5,468 triangles to the apprentice,
-  5,918 to the travelling outfit and 1,174 to Fran. Each batch has one or two surfaces and casts no shadow.
+  or a mesh containing shape keys. Additional close detail contributes 3,390 triangles to the apprentice,
+  3,522 to the travelling outfit and 1,174 to Fran. Each batch has one or two surfaces and casts no shadow.
   It disappears beyond 8 m on medium and 14 m on high and ultra. Low keeps the original sleeves and omits the batch.
 - Reuse the existing head transform for focus on high and ultra. A centred head must be between 0.35 and
   3.3 m away and the field of view below 45 degrees. Blur starts 0.62 m behind it with a 3.4 m transition.

@@ -770,8 +770,9 @@ The port follows the web's 2.1.0 cel path under its look hook (celmat.js + veilh
   its points, and one band of gloss goes round the crown, broken between the locks. Three families of colour: silver,
   black, and every other hair. Sun and sky keep most of the dye's own hue on all but the silver (brick red would turn
   orange, black hair blue). In the sun the grade presses light hair together, so there silver and light dyes take the
-  locks' contrast twice. `wisps` draws the single hairs as threads that face the eye (see atelier.md) and tones the pale glint
-  dye they wear. The vertex colour says how
+  locks' contrast twice. `wisps` draws the single hairs as threads that face the eye (see atelier.md), without the sheet's
+  grooves (they read as scratches), and tones the pale glint dye down to the locks. The darkest dyes get a floor: painted
+  black still shows its locks. The vertex colour says how
   deep a lock lies and how freely it hangs; loose ends stir a few millimetres in the wind. The models' own shells (low, the swim outfits, the street crowd)
   keep the painted lock planes for silver and the soft light-following band (`extras.hairBand`, else from the hair
   mesh's top) for the others.
