@@ -117,6 +117,7 @@ func wake() -> void:
 	_lamp.position = Vector3(foot.x, level + 0.9, foot.z)
 	_lamp.shadow_enabled = false
 	near_root.add_child(_lamp)
+	solid_box(Transform3D(Basis(U_, 0.2), Vector3(foot.x, level + 0.05, foot.z + WIDE[k_] + 0.80)), Vector3(1.10, 0.22, 0.74))      # the stone one kneels on
 	guests("dragonflies", PackedVector2Array([Vector2(foot.x + 1.0, foot.z)]), 8.0, 17.0)
 	guests("glowmoths", PackedVector2Array([Vector2(foot.x + 2.0, foot.z + 2.0)]), 19.0, 5.0)
 

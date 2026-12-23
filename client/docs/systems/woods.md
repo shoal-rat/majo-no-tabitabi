@@ -28,7 +28,9 @@ species its heights in `TALL`. The lands come from `data/map/lands.json` and its
 
 A baked tree stays where something depends on it: 9 m round every story anchor, the places, camps, sites, waysides,
 errands and byways, every coordinate a script names, the wind bells' roads, the home orchard's tile (indexed after its
-trees) and the old beeches of the deep wood. Nothing new grows within a wider ring round the same places, on a road, in
+trees) and the old beeches of the deep wood. Four things overrule that: footpaths (`trails.json`) and `clear` floors, which
+nothing stands on, `ways`, lines of sight and flight kept open, and `trees`, single plants put exactly where a place wants
+one. The last three are written by hand in `data/regions.json`. Nothing new grows within a wider ring round the same places, on a road, in
 water, or where a district, a brook or a paved road has taken the ground since (`Woods._rows` asks the world for those).
 
 ## Data
@@ -41,11 +43,14 @@ offsets and `tile → [species, first, count]`.
   sees the same trees. A planted tree's number starts at `OWN` (100000): old saves keep their felled trees.
 - `placed_cylinders()` drops the colliders of trees that went and adds one for each new stem.
 - A stem on a slope starts lower, so its downhill side meets the ground.
-- Stone pine, poplar and cherry are new to the bake: `enlist()` gives them a prototype row and an empty block.
+- Stone pine, poplar, cherry and cedar are new to the bake: `enlist()` gives them a prototype row and an empty block.
+- `giants` in a land's row plants trees of a given height range on a loose grid of their own (`gap`), away from the brook: the
+  Hollow Cedars' 555 cedars of 40 to 61 m, with the ordinary stand of maples, beeches and pines under them. A stem thicker than
+  1.05 m at the foot takes a blow and never falls (`systems/craft/trees.gd` `ancient`).
 
 ## Run it again
 
-After `gen-map.mjs`, a new site, or a change to the lands: `node tools/map/gen-woods.mjs [--preview=<file.ppm>]`, then
+After `gen-map.mjs`, `gen-banks.mjs` and `gen-trails.mjs` (in this order), a new site, or a change to the lands: `node tools/map/gen-woods.mjs [--preview=<file.ppm>]`, then
 `tools/map/bake.sh` for the map picture. Same input, same bytes; about 8 s.
 
 ## Places it learned from
@@ -59,5 +64,5 @@ After `gen-map.mjs`, a new site, or a change to the lands: `node tools/map/gen-w
 
 ## Numbers
 
-68,300 trees became 64,600 over 206 ha of wood (165 before), in 27 species; 224 groves, 343 single trees, 35 lines, 13
-orchards, 90 glades, 27 bald summits.
+68,300 trees became 64,200 over 200 ha of wood (161 before), in 28 species; 218 groves, 287 single trees, 29 lines, 13
+orchards, 90 glades, 36 bald summits, 555 giants.

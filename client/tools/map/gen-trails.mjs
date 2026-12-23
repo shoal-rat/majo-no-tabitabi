@@ -5,7 +5,7 @@
 // region, view and wayside: each finds its own way over the real ground (easy grades, round lakes and rock, along a slope
 // rather than up it), and one that comes upon another joins it, so they fork the way old paths do.
 // Reads assets/world (heights, ground data, anchors), data/map (height patch, regions), data/gen/landmarks.json and
-// data/regions.json (the regions' places: trails; clear: floors, [x, z, r], paved, or with a fourth entry 1 bare earth). Writes data/map/trails.json (the lines) and trails.bin (zlib: what
+// data/regions.json (the regions' places: trails; boards: walks over the wet; clear: floors, [x, z, r], paved, or with a fourth entry 1 bare earth). Writes data/map/trails.json (the lines) and trails.bin (zlib: what
 // to write into the distance-to-a-path channel). systems/world/trails.gd applies them; gen-woods.mjs keeps trees off them.
 // Deterministic. Run it after gen-map.mjs and before gen-woods.mjs.
 import fs from 'node:fs';
@@ -31,8 +31,8 @@ const NET = {
 	pier_way: ['farm_well', 'cairn_southeast', 'downs_cove', 'dye_yard', [1374, 534]],
 	brook_way: [[1374, 534], 'cairn_brookhill', [949, 468], 'south_bank', [700, 440], 'lagoon', 'buried_hamlet', [152, 545]],
 	farm_way: ['road', 'farm_south', [949, 363], 'tor_south', 'north_bank', 'ancient_tree', 'road'],
-	lake_way: ['ancient_tree', 'cairn_southhill', [92, 300], [2, 346], 'raft', 'toll_gate', 'shrine_westroad'],
-	valley_way: ['raft', 'flower_valley', 'stone_crown', 'reed_tarn', 'south_cove'],
+	lake_way: ['ancient_tree', 'cairn_southhill', [92, 300], [2, 346], 'fen_east', 'fen_west', 'toll_gate', 'shrine_westroad'],
+	valley_way: ['fen_east', 'flower_valley', 'stone_crown', 'reed_tarn', 'south_cove'],
 	blossom_way: ['flower_valley', 'blossom_cove', 'south_head'],
 	stair_way: ['road', [-878, -112], [-1000, 60], 'aqueduct_gap', 'reed_tarn', 'farm_west', [-1748, 312]],
 	tea_way: ['toll_gate', [-700, 40], [-745, -150], 'road'],
@@ -54,7 +54,9 @@ const NET = {
 	wood_way: ['road', 'bench_northwood', 'tor_north', 'crag_falls', 'ice_hut', 'ice_arch'],
 	silver_way: ['ice_hut', 'silver_cove'],
 	hermit_way: ['road', 'chapel_ruin', 'hermit_cottage', 'farm_far_north', 'moss_spring', 'hammocks', 'crag_falls'],
-	cedar_way: ['moss_spring', [-748, -1262]],
+	cedar_way: ['moss_spring', [-748, -1262], [-867, -1285]],
+	ring_way: [[-606.5, -742.6], [-629.5, -699.5]],
+	ring_stair: [[-672, -627], [-611, -712]],
 	gorge_way: ['moss_spring', [-845.2, -1020.3], [-812.8, -1070.7], 'hammocks'],
 	hut_way: ['road', 'shepherd_hut', 'farm_far_north', 'warmstone_bath', 'rim_seat'],
 	keep_way: ['shepherd_hut', 'glass_slope'],
@@ -134,6 +136,7 @@ const room = (s) => (typeof s === 'string' && LM[s] ? clamp((LM[s].r || 6) * 0.6
 /** Where the beach of a bay begins, coming from inland. */
 const landing = (c) => { for (let t = 0; t < c.r * 1.6; t += 3) { const x = c.x + c.inland[0] * t, z = c.z + c.inland[1] * t; if (height(x, z) > 1.4) return [x, z]; } return [c.x + c.inland[0] * c.r, c.z + c.inland[1] * c.r]; };
 const COVE = Object.fromEntries(REG.coves.map((c) => [c.id, landing(c)]));
+{ const w = REG.regions.find((r) => r.id === 'lampwick_fen').walk; Object.assign(NAMED, { fen_east: w[0], fen_west: w[w.length - 1] }); }
 function place(s, near) {
 	if (Array.isArray(s)) return s;
 	if (COVE[s]) return COVE[s];
@@ -169,13 +172,15 @@ function onto(p, reach) {
 	let m = reach, q = null; const see = (l) => { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), x = a[0] + dx * t, z = a[1] + dz * t, d = Math.hypot(x - p[0], z - p[1]); if (d < m) { m = d; q = [x, z]; } } };
 	for (const r of roads) see(r); for (const t of out) if (!t.over) see(t.pts); return q;
 }
-const crossing = new Set(Object.values(LINKS).flatMap(([a, b]) => { const [p, q] = [place(a), place(b)].map(String); return [p + '|' + q, q + '|' + p]; }));
+// a region's own crossing with a course of its own (regions.mjs `walk`: the boardwalk through the fen)
+const COURSE = {}; for (const { walk: w } of REG.regions) if (w) { const a = String(w[0]), b = String(w[w.length - 1]); COURSE[a + '|' + b] = w; COURSE[b + '|' + a] = [...w].reverse(); }
+const crossing = new Set(Object.values(LINKS).flatMap(([a, b]) => { const [p, q] = [place(a), place(b)].map(String); return [p + '|' + q, q + '|' + p]; }).concat(Object.keys(COURSE)));
 for (const [id, stops] of Object.entries(NET)) {
 	let here = null, name = null;
 	for (let q = 0; q < stops.length; q++) {
 		const s = stops[q], next = q + 1 < stops.length ? place(stops[q + 1], [0, 0]) : null, p = s === 'road' ? place(s, here || next) : place(s);
 		if (here) {
-			if (crossing.has(here + '|' + p)) { out.push({ id: `${id}_${q}`, over: true, pts: [here, p] }); here = p; name = s; continue; }
+			if (crossing.has(here + '|' + p)) { out.push({ id: `${id}_${q}`, over: true, pts: COURSE[here + '|' + p] || [here, p] }); here = p; name = s; continue; }
 			let line = walk(footing(here), footing(p));
 			if (!line) { console.log('NO WAY', id, name, '->', s); here = p; name = s; continue; }
 			// what runs along the road or an older path is that path
@@ -196,16 +201,19 @@ for (const [id, stops] of Object.entries(NET)) {
 // the regions' places draw their own last steps by hand
 for (const [id, row] of Object.entries(OWN)) for (const [i, line] of (row.trails || []).entries()) { const q = onto(line[0], 30), l = smooth(q ? [q, ...line] : line); lane(l, 0.3); out.push({ id: `${id}_own${i}`, pts: l }); }
 
+// and boards over the wet, each a line of its own (row.boards)
+for (const [id, row] of Object.entries(OWN)) for (const [i, line] of (row.boards || []).entries()) out.push({ id: `${id}_boards${i}`, over: true, pts: line });
+
 // ---- what the ground gets ------------------------------------------------------------------------------------------
 // Distance to a line, kept 0.2 m from zero: a footpath is narrower than the road. Floors of the places: negative inside.
 const REACH = 9, NARROW = 0.2, mark = new Map();
 const tex = (x) => Math.floor((x + HALF) / 2), mid = (i) => (i + 0.5) * 2 - HALF;
 const note = (k, v) => { const o = mark.get(k); if (o === undefined || v < o) mark.set(k, v); };
-for (const t of out) if (!t.over) for (let q = 1; q < t.pts.length; q++) {
+for (const t of out) if (!t.over || t.pts.length > 2) for (let q = 1; q < t.pts.length; q++) {      // under a boardwalk little grows
 	const [a, b] = [t.pts[q - 1], t.pts[q]], dx = b[0] - a[0], dz = b[1] - a[1], ll = dx * dx + dz * dz || 1;
 	for (let j = tex(Math.min(a[1], b[1]) - REACH); j <= tex(Math.max(a[1], b[1]) + REACH); j++) for (let i = tex(Math.min(a[0], b[0]) - REACH); i <= tex(Math.max(a[0], b[0]) + REACH); i++) {
 		if (i < 0 || j < 0 || i >= DN || j >= DN) continue; const u = clamp(((mid(i) - a[0]) * dx + (mid(j) - a[1]) * dz) / ll, 0, 1), d = Math.hypot(mid(i) - a[0] - dx * u, mid(j) - a[1] - dz * u);
-		if (d < REACH) note(j * DN + i, d + NARROW);
+		if (d < (t.over ? 4 : REACH)) note(j * DN + i, t.over ? Math.max(0.02, d - 0.25) : d + NARROW);
 	}
 }
 for (const row of Object.values(OWN)) for (const [x, z, r, soil] of row.clear || []) for (let j = tex(z - r - 4); j <= tex(z + r + 4); j++) for (let i = tex(x - r - 4); i <= tex(x + r + 4); i++) { const d = Math.hypot(mid(i) - x, mid(j) - z) - r; if (d < 4) note(j * DN + i, d < 0.6 ? (soil ? 0.2 : -1.6) : d * 1.4 + (soil ? 0.2 : 0)); }

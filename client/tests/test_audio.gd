@@ -106,7 +106,7 @@ func check_table() -> void:
 	for id: String in A.Synth.PLACES:
 		var pcm: AudioStreamWAV = A.Synth.render(id, 24000)
 		var data: PackedByteArray = pcm.data
-		t.ok(pcm.get_length() > 0.5 and pcm.get_length() < 8.0, "%s lasts %.1f s" % [id, pcm.get_length()])
+		t.ok(pcm.get_length() > 0.5 and pcm.get_length() < 10.0, "%s lasts %.1f s" % [id, pcm.get_length()])
 		t.ok(absi(data.decode_s16(0)) < 40 and absi(data.decode_s16(data.size() - 2)) < 40, id + " begins and ends in silence")
 	for n in raw.get("SFX", {}):
 		t.ok(A.has(n), "web sound still resolves " + n)

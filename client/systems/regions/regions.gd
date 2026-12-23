@@ -69,6 +69,7 @@ func setup() -> void:
 				one["centre"] = one.site
 				one["r"] = float(one.get("r", 20.0))
 				sites.append(one)
+	preload("res://systems/regions/forms.gd").warm()
 	for r: Dictionary in rows + sites:
 		var id := str(r.id)
 		if not r.has("site") or bool(r.get("named", false)):

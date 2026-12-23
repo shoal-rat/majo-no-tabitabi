@@ -179,7 +179,10 @@ for the rendered samples.
 
 Places of the client bring their own voices, rendered the same way: `stone_song_1` to `stone_song_4` (`stone_song.gd`, a line of
 a tune each, blown like an ocarina; rendered whole because the voices' cooldown counts from the call, so notes cannot be queued one
-by one) and `logan_knock` (granite set down on granite, given back twice by the hills). They have a table of their own,
+by one), `logan_knock` (granite set down on granite, given back twice by the hills) and the frogs of the fen (`frog_song.gd`:
+`frog_low`, `frog_mid`, `frog_high` one call each, `frog_burp`, and `frog_choir`, the stones' whole tune in three voices, 9 s),
+and `jar_song_1` to `jar_song_4` (`jar_song.gd`: drops ringing in a jar under the ground, the stones' four lines two octaves up).
+They have a table of their own,
 `Synth.PLACES`: they last as long as they need to and begin and end in silence (`test_audio`), while `Synth.ACCENTS` holds the
 short cues of play whose transients and stereo field `test_feedback` checks.
 

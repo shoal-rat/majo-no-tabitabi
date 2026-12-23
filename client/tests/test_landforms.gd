@@ -4,6 +4,11 @@ extends RefCounted
 ## keep their baked ground, the new rock stands and is solid, the water bodies hold, the data texture follows.
 
 
+# marks of the web engine that no system of this client reads, under ground that has been redrawn since: the Mirror Lake
+# lies over the first, the Lampwick Fen over the others (docs/systems/regions.md)
+const UNUSED := ["lake_lantern", "ema_shrine", "ring_start", "village_elder", "village_farmer", "village_dango", "village_save"]
+
+
 func run(t) -> void:
 	await t.boot()
 	var g = t.root.get_node("G")
@@ -36,8 +41,8 @@ func run(t) -> void:
 	var moved := []
 	var an: Dictionary = w._anchors
 	for k in an:
-		if k == "lake_lantern":
-			continue   # nothing in the client uses it, and the Mirror Lake lies over it (docs/systems/regions.md)
+		if k in UNUSED:
+			continue
 		var a: Dictionary = an[k]
 		if a.has("x") and absf(mp.delta_at(float(a.x), float(a.z))) > 0.05:
 			moved.append(k)

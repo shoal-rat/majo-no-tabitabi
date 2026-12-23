@@ -108,6 +108,45 @@ func sow(part_name: String, mesh: Mesh, rows: PackedFloat32Array, options := {})
 		_parts.append(["%s %d %d" % [part_name, key.x, key.y], mm, options])
 
 
+## A smooth round body: radius r, high from top to bottom. (No SphereMesh: a worker that asks one for its arrays waits for
+## the main thread, which may be waiting for the worker.)
+static func orb(r: float, high: float, sides := 14, rows := 7) -> ArrayMesh:
+	return _turned(sides, rows, func(u: float, v: float) -> Array:
+		var d := Vector3(cos(u) * sin(v * PI), -cos(v * PI), sin(u) * sin(v * PI))
+		return [Vector3(d.x * r, d.y * high * 0.5, d.z * r), Vector3(d.x / r, d.y / (high * 0.5), d.z / r).normalized()])
+
+
+## A ring lying flat: the middle of its round at radius r, thick.
+static func band(r: float, thick: float, sides := 28, rows := 6) -> ArrayMesh:
+	return _turned(sides, rows, func(u: float, v: float) -> Array:
+		var a := v * TAU - PI * 0.5
+		var d := Vector3(cos(u) * cos(a), sin(a), sin(u) * cos(a))
+		return [Vector3(cos(u), 0, sin(u)) * r + d * thick, d])
+
+
+static func _turned(sides: int, rows: int, at: Callable) -> ArrayMesh:
+	var p := PackedVector3Array()
+	var n := PackedVector3Array()
+	var tri := PackedInt32Array()
+	for j in rows + 1:
+		for i in sides + 1:
+			var q: Array = at.call(TAU * i / sides, float(j) / rows)
+			p.append(q[0])
+			n.append(q[1])
+			if j and i:
+				var a := (j - 1) * (sides + 1) + i - 1
+				var b := a + sides + 1
+				tri.append_array(PackedInt32Array([a, a + 1, b + 1, a, b + 1, b]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = p
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_INDEX] = tri
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
+
+
 static func row_of(xf: Transform3D) -> PackedFloat32Array:
 	var b := xf.basis
 	var o := xf.origin
@@ -170,8 +209,12 @@ func done() -> void:
 	G.emit("region:done", {"id": id})
 
 
-## Solids of the near part (freed with it). layer as the world's structures.
+## Solids of the near part (freed with it). layer as the world's structures. Asked for while the part is still being
+## built (near(), on the worker) it goes into the world a little later and null is returned.
 func solid(shape: Shape3D, xf: Transform3D) -> CollisionShape3D:
+	if near_root == null:
+		_shapes.append([shape, xf])
+		return null
 	if _body == null:
 		_body = StaticBody3D.new()
 		_body.name = "solid"
@@ -336,7 +379,11 @@ func call_guests(dt: float, her: Vector3) -> void:
 func settle_shape() -> bool:
 	if _shapes.is_empty() or near_root == null:
 		return false
-	solid(_shapes.pop_front(), Transform3D())
+	var s = _shapes.pop_front()
+	if s is Array:
+		solid(s[0], s[1])
+	else:
+		solid(s, Transform3D())
 	return true
 
 

@@ -100,7 +100,7 @@ places for landmarks, small scenes and activities.
 | 染丘 painted_downs | (1640, 815) | three banded ridges with rills, a slot canyon, a hill wound like a spool | Zhangye, Painted Hills, Bryce |
 | 白梳滩 white_combs | (520, 830) | crescent dunes 15 to 28 m high with rain lagoons, seven fins in the surf | Lençóis Maranhenses |
 | 镜滩 glass_flats | (-2020, 330) | a tidal plain with creeks behind a low scarp, islets | Panjin, Uyuni, the Wadden Sea |
-| 灯芯泽 lampwick_fen | (-380, 70) | pools at 13.2 m in rows between strings of peat | string bogs of Lapland |
+| 灯芯泽 lampwick_fen | (-348, 62) | rings of long pools at 13.2 m round a tarn, strings of peat between them, islets with single pines | the raised bogs of Männikjärve and Endla, the Flow Country, Oze |
 | 天水阶 sky_stair | (-868, 78) | a hill of water terraces, 2.8 m a step, 76 m high | Honghe, Shiroyone Senmaida |
 
 A 2 m grid cannot hold a step narrower than about three cells: its rim turns into a saw blade. So the terraces are not in
@@ -126,7 +126,7 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `part(name, {from, to, finish, shadow})` | a kit (`systems/world/wonder_mesh.gd`): one mesh, one draw, filled in world coordinates |
 | `surface(name, arrays, {…})`, `sow(name, mesh, rows, {to, cell})` | ready-made arrays; many copies of a small mesh in cells |
 | `Forms` (`forms.gd`) | hut, steps, bench, parasol, path_lamp, signpost, punt, stepping stones, and the colours they share |
-| `solid…`, `solid_faces` | collision; large surfaces are cut and prepared on the worker thread, set in one a frame |
+| `solid…`, `solid_faces` | collision of the near part, asked for in `near()` (set in one a frame) or `wake()`; not in `far()`, which nobody touches |
 | `pool(x, z, r, level)` | still water at its own height |
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
 | `guests(kind, spots, from, to)` | small life that belongs here: cranes, dragonflies, frogs, glowmoths, gulls … by the clock |
@@ -135,6 +135,10 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 22 straw thatch (`render/thatch.gdshaderinc`), 30 dry
 stone (`render/drystone.gdshaderinc`), 31 a painted board under a roof, with a little light of its own. Budget: at most 6 draws and 60 k triangles from afar, 20 draws and 150 k triangles
 near (the sown plants beside that, each cell one draw within 60 m).
+
+`far()` and `near()` run on a worker thread while tests and captures wait for it on the main thread. So they must not `load()`
+anything and must not ask a mesh for its arrays (`get_mesh_arrays` of a SphereMesh, `surface_get_arrays`): both wait for the main
+thread, and the two stand still for good. Load in `make_materials()`; `orb()` and `band()` make small round shapes.
 
 `data/regions.json` is written by hand: for each region `air` (fog, tint), `ways` (lines the woods keep open) and `trees`
 ([x, z, species, height]) that belong to its places; `tools/map/gen-woods.mjs` reads the last two. Names and lines of text are
@@ -147,6 +151,38 @@ system's sky probe), cat's paws, stars and the evening star at night, rows of ri
 under hanging turf. `height_at` gives the paddy's floor there, so whoever asks for the ground gets the terrace. On the long
 stair stand five sluices, one to a course of five rows; each turns its own course and its neighbours from empty to full or
 back. When all five are full the whole hill is one mirror, and stays so.
+
+**灯芯泽, the Lampwick Fen.** Eleven rushes 28 to 46 m tall stand in the tarn in the middle (`giant_rush.gd`,
+`render/lamp_rush.gdshader`); the pith of a rush was a lamp's wick once, and after dark five of them burn with a cold flame
+(`render/cold_flame.gdshader`). Five lights went astray on the bog, and each wants to be won in its own way: one is shy and
+comes only to somebody who stands still, one plays and leads round in rings, one sleeps under a lily and wants to be woken
+gently, one is afraid of the water, one is caught in a whirl of reeds and wants the wind stilled. What is won follows her
+home to its rush. The water is one sheet for all pools (`water.add_sheet`: a byte a cell says where it is wet); its mask is
+flooded from the ground, so no edge ever hangs in the air. Boards on sleepers cross from shore to shore as in Oze, with a
+spur to a raft hut where three frogs lodge; nine frogs in three places know one line each and all of them together the tune of
+the holed stones (`frog_song.gd`). At the western gate a frog in office asks a toll: one thing she has seen on her way, told.
+Mist lies in the hollows before sunrise and after rain (`render/fen_mist.gdshader`).
+
+**烬冠, the Cinder Crown.** Three wells of mineral water stand in the broken summit at 118, 146 and 156 m
+(`render/mineral_lake.gdshader`: turbid colour, crusts of sulphur along the shore, a patch that boils) and over the crown a
+column of steam 300 m high that everybody on the island can see (`steam.gd`, `render/steam_puff.gdshader`). A cast of hers
+colours the well it goes into, each element in its own colour, spreading from where it struck; the column takes the mean of
+the three. On the rim hangs a dyer's rack with three stamped cloths: orders for the colour of the evening steam. Whoever
+gives the mountain that colour and lets it stand for some breaths has filled the order, and far away a bell answers.
+
+**空杉谷, the Hollow Cedars.** A wood of giants (`gen-woods.mjs` `giants`: 40 to 61 m) on both sides of the west brook's gorge.
+In the moss of the boulders in its water lives a light (`places/hollow_cedars.gd`). Touched at the first stone, where the
+cedar path comes down to the gorge's mouth, it comes with her for eleven seconds; every stone she passes within 12 m takes it
+in, stays alight (`render/field_stone.gdshader` `lamps`) and gives it back fresh. Faster than 11 m/s the wind eats it, so a
+runner has time to spare, the broom at a stroll just enough and the broom at full speed none. The stones stand 61 m apart in the
+brook, then 42 m apart beside the stair that climbs to the Thousand-Ring (`ring_stair` in `gen-trails.mjs`). How far it came is
+saved; whoever comes back takes it up at that stone. Brought to the tree, it runs through the rings of the table, climbs the
+furrows of the bark (`render/old_wood.gdshader`) and stays there, and from then on the stones glow by night.
+**千轮杉, the Thousand-Ring** (`places/thousand_ring.gd`), is 74 m of bole broken off by a storm and 99 m to the tips of the
+cedars that have seeded themselves on it. It is one mesh in polar form, `outer(a, y)` and `inner(a, y)`, with the openings cut in
+the shader and their throats and lips modelled; the trees on its limbs are the grove's own, hung in the air. Also in the gorge:
+a fallen cedar that carries her across and can be flown through, roots that arch over the paths, nurse logs with a row of young
+trees, shafts of sun that stand where the sun stands (`render/light_shaft.gdshader`), mist over the brook.
 
 ### Smaller places
 
@@ -169,12 +205,18 @@ id is one of the map's coves (`regions.json` `coves`) takes its place, size and 
 | 落花湾 blossom_cove | old cherries over the water | write a line in the sand; half a day later there is an answer, three times | Kaizu-Osaki on Lake Biwa |
 | 琥珀湾 amber_cove | groynes, brushwood fences, the amber fishers' nets | when the sun is low, find four pieces by their flash and blow the sand off | the Curonian Spit, Jantarny |
 | 彩沙湾 downs_cove | five fans of coloured sand, a stall with bottles | fill a bottle in layers of her own choice; the last five stay on the plank | Alum Bay |
+| 暖石汤 warmstone_bath | three basins the warm water has built itself, a roofed footbath, three capybaras | sit with her feet in the water: a quarter of a minute makes her whole | Baishuitai, the footbaths under Aso |
+| 琉璃浪 glass_slope | a tongue of lava that shot off a ledge, curled over and stood still as glass: 68 m from shoulder to lip end, thick and blue in the back, clear in the lip, froth of pumice, tears on threads (`render/wave_glass.gdshader`, opaque: how far light has run in it is baked into UV2) | walk or fly through the barrel: each of its 36 flutes has its note; a gust plays it from end to end, fire wakes the heat it was born with | Lipari, Landmannalaugar |
+| 墨湾 ink_cove | black sand between black walls, raked in rings round three stones (`render/raked_sand.gdshader`), a board of nine lines by nine laid out in shell | play five in a row against the crab it belongs to (`five.gd`); a wave clears the board | Reynisfjara, Punaluʻu |
+| 千轮杉 thousand_ring | the oldest tree, see the Hollow Cedars above | read the ten rings that tell something; sit on the bracket fungus outside the knot-hole | the Jomon cedar and Wilson's stump on Yakushima, fire-hollowed redwoods |
+| 苔泉 moss_spring | a pool under mossy boulders, bamboo pipes, a hollowed stone, a jar buried upside down | pour a ladle of water on the pebbles and hear it drip in the jar: four ladles, four lines of the holed stones' tune (`jar_song.gd`) | the water basins and buried jars of Kyoto's gardens |
+| 吊床林 hammocks | five giants in a ring, three hammocks between them, one of them ten metres up | lie down and look up to where the crowns close round a piece of sky | |
 | 长崖 long_edge | a slab over 35 m of air, a box of paper, a wind sock, three flags in the meadow, half-cut millstones | fold a paper plane and let it go when the sock fills: it flies for real, lifted by the wind that goes up the wall and by the warm air over dark rock further out, where the eagles circle; pass the three flags | Stanage, Curbar and Froggatt Edge |
 
 The coves' scripts extend `shore.gd`: `measure()` finds the water's edge between the headlands, `beach(u, v)` is a spot on it
 (u -1 to 1 along the water, v metres inland), `lie()` the slope as a basis, `wrack()` what the tide leaves in its two lines,
 `cast_of()` reads a spell of hers. `forms.gd` has the pieces they share: boulders cut by planes, drift trunks, rock basins,
-skiffs, nets, walkways, sea creatures. Dry sand that has drifted over something is `render/soft_sand.gdshader`: a low heap whose
+skiffs, nets, walkways, sea creatures, frogs; `hut()` builds a small house, `roof_on()` its roof alone. Dry sand that has drifted over something is `render/soft_sand.gdshader`: a low heap whose
 vertex alpha says how much sand lies there, thinning out in grains.
 
 ### Waysides
@@ -216,7 +258,8 @@ Cheesewring in Cornwall, Hound Tor on Dartmoor, Rokkestenen on Bornholm and La R
 
 `gen-trails.mjs` lays 25 km of footpaths between landmarks, the regions' spots and the coves: `NET` lists the chains of stops,
 each leg is the cheapest way over the 2 m ground (slope costs its square, a steep flank much more, an older path or the road
-less), so paths join and part as real ones do. They cross water only at `LINKS`. `trails.bin` holds the distance to a path for
+less), so paths join and part as real ones do. They cross water only at `LINKS`; a crossing with a course of its own (the
+boards of the fen) has it in `COURSE`, and a place's walk over the wet is its row's `boards`. `trails.bin` holds the distance to a path for
 every texel near one; where a path crosses a flank it lies on a bench cut into it (`bench.bin`, [grid cell, cm] pairs that
 `trails.gd` hands to `map_patch.gd add_cells`, so the ground is really flat under her feet). The seven towns' terraces
 (`systems/world/terraces.gd`, read by `districts()` in `relief.mjs`) are shut to paths: they end at the town's edge.
@@ -258,4 +301,6 @@ map's picture belongs to this patch), `tests/test_regions.gd` (every region has 
 without a trace, the terraces cover their ground, the sluices can be solved, every small place's activity can be done),
 `tests/test_waysides.gd` (even ground, cost, each kind can be done and stays done), `tests/test_logan.gd` (the order of the
 stones, what a push and a gust do, sunset), `tests/test_long_edge.gd` (how far a plane gets, by the moment and the direction),
+`tests/test_lampwick_fen.gd` (the sheet of water ends in the ground everywhere, the boards carry her, each light can be won),
+`tests/test_cinder_crown.gd` (the wells, the orders, the bath, the glass, the crab's game),
 `tests/test_trails.gd` (paths stay dry, off cliffs, hang together with the road, every board has a name).

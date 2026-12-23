@@ -5,11 +5,15 @@ extends RefCounted
 
 const Accents := preload("res://systems/audio/accents.gd")
 const StoneSong := preload("res://systems/audio/stone_song.gd")
+const FrogSong := preload("res://systems/audio/frog_song.gd")
+const JarSong := preload("res://systems/audio/jar_song.gd")
 
 const KINDS: Array[String] = ["tick", "snow", "sand", "hum", "wind", "rumble", "sparkle", "chime", "thud",
 	"focus_catch", "focus_release", "lesson_reply", "star_clasp",
 	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream", "martin", "lesson_clap", "bottle_tap", "sleet", "rose_chime",
-	"stone_song_1", "stone_song_2", "stone_song_3", "stone_song_4", "logan_knock"]
+	"stone_song_1", "stone_song_2", "stone_song_3", "stone_song_4", "logan_knock",
+	"frog_low", "frog_mid", "frog_high", "frog_burp", "frog_choir",
+	"jar_song_1", "jar_song_2", "jar_song_3", "jar_song_4"]
 
 ## Local feedback. Keep the onset audible underneath a positional spell
 ## even at the far end of its range. The audio worker renders each once.
@@ -41,6 +45,15 @@ const PLACES := {
 	"stone_song_3": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
 	"stone_song_4": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
 	"logan_knock": {"vol": 0.62, "cd": 0.3, "range": 240.0, "poly": 3},
+	"frog_low": {"vol": 0.55, "cd": 0.12, "range": 90.0, "poly": 4},
+	"frog_mid": {"vol": 0.45, "cd": 0.12, "range": 90.0, "poly": 4},
+	"frog_high": {"vol": 0.38, "cd": 0.12, "range": 90.0, "poly": 4},
+	"frog_burp": {"vol": 0.50, "cd": 0.4, "range": 60.0, "poly": 2},
+	"frog_choir": {"vol": 0.62, "cd": 4.0, "range": 150.0, "poly": 1},
+	"jar_song_1": {"vol": 0.40, "cd": 1.0, "range": 26.0, "poly": 1},
+	"jar_song_2": {"vol": 0.40, "cd": 1.0, "range": 26.0, "poly": 1},
+	"jar_song_3": {"vol": 0.40, "cd": 1.0, "range": 26.0, "poly": 1},
+	"jar_song_4": {"vol": 0.40, "cd": 1.0, "range": 26.0, "poly": 1},
 }
 const TAU := PI * 2.0
 
@@ -217,6 +230,10 @@ static func _returns(tap: PackedFloat32Array, sr: int, delay: float, gain: float
 static func _kind(k: String, sr: int, rng: Mulberry32) -> Array:
 	if k.begins_with("stone_song_"):
 		return StoneSong.render(int(k.trim_prefix("stone_song_")) - 1, sr)
+	if k.begins_with("jar_song_"):
+		return JarSong.render(int(k.trim_prefix("jar_song_")) - 1, sr)
+	if k.begins_with("frog_"):
+		return FrogSong.render(k, sr)
 	if k == "logan_knock":
 		return [_logan(sr, rng)]
 	if k == "sleet":

@@ -14,7 +14,9 @@ extends Node
 ##                                    2.4 m/s, 2.6 s); false over dry ground
 ##   spray(pos, amount = 1.0, vel = Vector3.ZERO)   one-shot splash of droplets (dive, landing, spells)
 ##   add_body(x, z, y, w, d, calm = 1.0, round = false) -> MeshInstance3D   a lake / pool surface (round: a disc, w = diameter)
-##   remove_body(node)                 drop a surface added with add_body
+##   add_sheet(x0, z0, y, cell, nx, wet) -> MeshInstance3D   still water that fills many hollows at one height: cells of `cell`
+##                                     metres, nx a row, a byte each (0 dry); swimmers and wading keep to the wet ones
+##   remove_body(node)                 drop a surface added with add_body or add_sheet
 ##   event "water:bodies" (count) after add_body / remove_body (the world re-feeds the grass's bare pools)
 ##   sea_level                        0.0
 ##   set_mirror_scale(s, every = 1, shadows = true)   scenery mirror size (fraction of the view per axis), refresh
@@ -406,7 +408,7 @@ func level_at(x: float, z: float) -> float:
 	for b in bodies:
 		var inside: bool = Vector2(x - b["x"], z - b["z"]).length() <= b["w"] * 0.5 if b["round"] else \
 			(absf(x - b["x"]) <= b["w"] * 0.5 and absf(z - b["z"]) <= b["d"] * 0.5)
-		if inside:
+		if inside and (not b.has("wet") or _sheet_at(b, x, z)):
 			return b["y"]
 	return sea_level
 
@@ -766,3 +768,57 @@ func _process(dt: float) -> void:
 			m.set_shader_parameter("wake_rings", _wake_rings)
 			m.set_shader_parameter("ring_time", _rclock if rings else -99.0)
 	_ring_was = rings
+
+
+## Still water that fills many hollows at one height (a bog's pools, a lagoon behind its bars): one flat mesh, one row of
+## bodies. (x0, z0) is its north-west corner, cell the metres a cell measures, nx the cells of a row; wet holds a byte a
+## cell, 0 where there is no water. Swimmers, wading and the grass keep to those cells (level_at, World.grass_clear_zones).
+func add_sheet(x0: float, z0: float, y: float, cell: float, nx: int, wet: PackedByteArray) -> MeshInstance3D:
+	var nz := wet.size() / nx
+	var at := {}                 # corner -> vertex: cells share theirs, so no seam can open between them
+	var points := PackedVector3Array()
+	var tris := PackedInt32Array()
+	for i in wet.size():
+		if wet[i] == 0:
+			continue
+		var q := [0, 0, 0, 0]
+		for c in 4:
+			var gx := i % nx + (c & 1)
+			var gz := i / nx + (c >> 1)
+			var key := gz * (nx + 1) + gx
+			if not at.has(key):
+				at[key] = points.size()
+				points.append(Vector3(gx * cell, 0.0, gz * cell))
+			q[c] = at[key]
+		tris.append_array(PackedInt32Array([q[0], q[1], q[2], q[1], q[3], q[2]]))
+	var up := PackedVector3Array()
+	up.resize(points.size())
+	up.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = up
+	arrays[Mesh.ARRAY_INDEX] = tris
+	var mesh := ArrayMesh.new()
+	if not points.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := make_material(1.0)
+	m.set_meta("water_y", y)
+	m.set_meta("mirror", false)
+	mi.material_override = m
+	mi.position = Vector3(x0, y, z0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = MIRROR.WATER_LAYER
+	(G.world_root if G.world_root else self).add_child(mi)
+	bodies.append({"x": x0 + nx * cell * 0.5, "z": z0 + nz * cell * 0.5, "y": y, "w": nx * cell, "d": nz * cell, "round": false,
+		"node": mi, "mat": m, "wet": wet, "cell": cell, "nx": nx, "x0": x0, "z0": z0})
+	_mats.append(m)
+	G.emit("water:bodies", bodies.size())
+	return mi
+
+
+func _sheet_at(b: Dictionary, x: float, z: float) -> bool:
+	var i := int((z - float(b.z0)) / float(b.cell)) * int(b.nx) + mini(int((x - float(b.x0)) / float(b.cell)), int(b.nx) - 1)
+	return i >= 0 and i < b.wet.size() and b.wet[i] != 0

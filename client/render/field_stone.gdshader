@@ -2,12 +2,15 @@ shader_type spatial;
 // Old stone that stands in the open (systems/regions/wayside.gd): painted in patches of three tones, a few cracks that
 // end, lichen in rounds, rain marks down its sides, moss where water stays and grass keeps it damp.
 // COLOR.rgb the stone's own tone, COLOR.a 1 rough … 0 worn smooth by hands or wind; UV.y metres above the ground.
+// lamps: stones whose moss can hold a light (places/hollow_cedars.gd): UV.x = which one, lamps[…] how brightly it is lit.
 render_mode depth_draw_opaque, cull_back, diffuse_lambert, specular_disabled;
 #include "res://render/look.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 
 uniform float moss = 0.75;
 uniform float lichen = 0.42;
+uniform float lamps[32];
+uniform float lit_moss = 0.0;         // 1: this stone's UV.x is a number in lamps
 varying vec3 world_pos;
 varying vec3 own;                    // its pattern keeps still when the stone moves
 varying vec3 world_n;
@@ -99,6 +102,14 @@ void fragment() {
 	vec3 px = dFdx(VERTEX), py = dFdy(VERTEX), r1 = cross(py, NORMAL), r2 = cross(NORMAL, px);
 	float det = dot(px, r1);
 	NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * (0.25 + 0.75 * close));
+	if (lit_moss > 0.5) {
+		float on = lamps[clamp(int(UV.x + 0.5), 0, 31)], night = clamp(mv_sky.x + 0.5 * mv_sky.y, 0.0, 1.0);
+		vec3 q = p * 7.0, i = floor(q);
+		vec3 o = vec3(h3(i), h3(i + 5.1), h3(i + 9.7)) * 0.6 + 0.2;
+		float star = (1.0 - smoothstep(0.06, 0.32, length(q - i - o))) * step(0.42, h3(i + 2.3)) * (0.62 + 0.38 * sin(mv_wind.w * 2.1 + 40.0 * o.x));
+		float breath = 0.85 + 0.15 * sin(mv_wind.w * 1.2 + UV.x * 1.7);
+		EMISSION = (vec3(0.34, 0.80, 0.14) * m * (0.25 + 0.75 * tuft) * 0.42 + vec3(0.80, 1.0, 0.42) * star * (0.25 + 0.75 * m) * 1.5) * on * breath * mix(0.30, 1.0, night);
+	}
 	ROUGHNESS = 0.95;
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY

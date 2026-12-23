@@ -112,7 +112,8 @@ const LANDS = {
 	vale: { stands: [[3, 'cherry', 'cherry', 'apple'], [1, 'broad2', 'cherry', 'maple3']], edge: 8, groves: 26, size: [7, 26], one: ['cherry', 'cherry', 'oak'], gap: 85, rows: 0, rim: ['cherry', 'hawthorn', 'apple'], orchards: 9 },
 	deepwood: { flank: 150, stands: [[3, 'beech', 'oak', 'beech'], [1, 'oak', 'beech', 'broad2']], edge: -10, groves: 26, size: [10, 40], one: ['oak', 'beech'], gap: 95, rows: 0, rim: ['hawthorn', 'broad2'], keep: true },
 	cinder_crown: { flank: 120, stands: [[1, 'pine3', 'pine1', 'birch']], edge: 30, groves: 5, size: [4, 10], one: ['pine3'], gap: 150, rows: 0, rim: ['birch'], small: 0.7 },
-	hollow_cedars: { flank: 999, stands: [[1, 'pine2', 'pine2', 'pine1']], edge: -20, groves: 40, size: [8, 30], one: ['pine2'], gap: 70, rows: 0, rim: ['pine1', 'birch'], small: 1.35 },
+	hollow_cedars: { flank: 999, stands: [[4, 'cedar', 'cedar', 'maple3'], [1, 'beech', 'cedar', 'maple2'], [1, 'pine2', 'cedar', 'beech']], edge: -24, groves: 30, size: [6, 22], one: ['cedar'], gap: 70, rows: 0, rim: ['maple3', 'hawthorn', 'birch'],
+		giants: { sp: 'cedar', gap: 19, tall: [40, 61], from: 175 } },   // the old ones: how far apart, how tall (m), how far from the brook
 	calf_water: { flank: 140, stands: [[1, 'pine2', 'pine1', 'pine2']], edge: 20, groves: 6, size: [4, 11], one: ['pine2'], gap: 130, rows: 0, rim: ['pine1'], small: 0.7 },
 	organ_shore: { stands: [[1, 'stonepine', 'pine3', 'stonepine']], edge: 20, groves: 9, size: [4, 11], one: ['stonepine'], gap: 100, rows: 0, rim: ['hawthorn'] },
 	painted_downs: { stands: [[1, 'stonepine', 'stonepine', 'hawthorn']], edge: 40, groves: 3, size: [3, 7], one: ['stonepine'], gap: 190, rows: 0, rim: ['hawthorn'], small: 0.85 },
@@ -125,7 +126,7 @@ const LANDS = {
 const TALL = {
 	oak: [11, 15, 17.5], beech: [14, 19, 21], broad1: [9, 13, 14], broad2: [10, 14, 15], broad3: [11, 15.5, 18], broad4: [9, 12.5, 14], broad5: [11, 15, 16.5], birch: [11, 16, 16.5],
 	maple1: [10, 13.5, 15.5], maple2: [9, 12, 13.5], maple3: [8.5, 12, 14], ginkgo1: [12, 16.5, 18], ginkgo2: [14, 19, 23], willow1: [7, 9.5, 11], willow2: [7, 9.5, 11.5], pine1: [11, 18, 19], pine2: [14, 24, 25],
-	pine3: [11, 15.5, 17], stonepine: [9, 13, 15], poplar: [16, 24, 25], cherry: [6.8, 9.5, 11.5], apple: [4.4, 5.8, 6.4], hawthorn: [4, 5.8, 6.4],
+	cedar: [15, 27, 31], pine3: [11, 15.5, 17], stonepine: [9, 13, 15], poplar: [16, 24, 25], cherry: [6.8, 9.5, 11.5], apple: [4.4, 5.8, 6.4], hawthorn: [4, 5.8, 6.4],
 };
 const KIT = rd(ROOT + 'data/flora/trees.json').species;
 const SLIM = { birch: 1.5, poplar: 1.15, pine1: 1.25, pine2: 1.25, broad5: 1.2, ginkgo1: 1.1, ginkgo2: 1.1 };   // slim trees stand further apart than their crowns ask for
@@ -258,6 +259,13 @@ const cliff = (k) => sea[k] < 75 && Hc[k] > 9;
 // 0 the trees that belong to a region's place
 for (const r of PLACES) for (const [x, z, sp, h] of r.trees ?? []) { const s = h / tall(sp); stand(x, z, crown(sp) * s); add.push({ x, z, sp, s, why: 'place' }); }
 
+// the old giants of a land: many by the brook, fewer further off, none so near that two crowns grow into each other
+const giants = [];
+for (const k of shuffled([...sd.keys()].filter((q) => land(q) && slope[q] < 0.85 && stream[q] < 260 && !clr[q]))) {
+	const x = at(k % N) + range(-1.9, 1.9), z = at(Math.floor(k / N)) + range(-1.9, 1.9), id = landOf(x, z), g = LANDS[id].giants; if (!g || stream[k] > g.from * (0.45 + 0.75 * rnd()) || giants.some((q) => Math.hypot(q[0] - x, q[1] - z) < g.gap * (0.8 + 0.5 * hash(Math.round(x), Math.round(z), 71)))) continue;
+	if (plant(x, z, g.sp, lerp(g.tall[0], g.tall[1], rnd() ** 1.4), 0.55, 'giant')) giants.push([x, z]);
+}
+
 // 1 the avenue: pairs along the main road where the land asks for it
 const road = [];
 {
@@ -370,7 +378,7 @@ const tally = (l, f) => { const m = {}; for (const q of l) m[f(q)] = (m[f(q)] ||
 console.log(`trees ${trees.length} -> ${all.length} (kept ${left.length}, planted ${add.length}); shrubs ${baked.length - trees.length} -> ${baked.filter((q) => !q.tree && !goes(goBush, q)).length + shrubs.length}`);
 console.log('by reason:', tally(add, (q) => q.why)); console.log('species now:', tally(all, (q) => q.sp));
 const area = (f) => { let c = 0; for (let k = 0; k < N * N; k++) if (land(k) && f(k)) c++; return (c * G * G / 1e4).toFixed(0); };
-console.log(`woods ${area(isWood)} -> ${area((k) => sd[k] < 0)} ha; glades ${glades.length}, groves ${groves.length} (${groves.map((g) => g[2]).sort((a, b) => a - b)[groves.length >> 1]} trees in the middle one), balds ${balds.length}, single trees ${lone.length}, lines ${lines.length}, orchards ${orchards.length}; rocks among trees ${rocks.length}`);
+console.log(`woods ${area(isWood)} -> ${area((k) => sd[k] < 0)} ha; glades ${glades.length}, groves ${groves.length} (${groves.map((g) => g[2]).sort((a, b) => a - b)[groves.length >> 1]} trees in the middle one), balds ${balds.length}, single trees ${lone.length}, lines ${lines.length}, orchards ${orchards.length}, giants ${giants.length}; rocks among trees ${rocks.length}`);
 console.log(`woods.bin ${(fs.statSync(OUT + 'woods.bin').size / 1024).toFixed(0)} kB, woods.json ${(fs.statSync(OUT + 'woods.json').size / 1024).toFixed(0)} kB`);
 if (arg('preview')) {
 	const S = 2, M = 2 * HALF / S, im = Buffer.alloc(M * M * 3), col = { pine: [22, 66, 62], birch: [170, 196, 84], ginkgo: [236, 176, 32], maple: [206, 84, 30], cherry: [244, 170, 190], hawthorn: [230, 220, 214], apple: [150, 190, 80], willow: [150, 176, 92], poplar: [96, 140, 58], stonepine: [44, 96, 62], beech: [66, 120, 44], oak: [44, 88, 34], broad: [70, 128, 48] };

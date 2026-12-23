@@ -543,7 +543,13 @@ void fragment() {
 	c = mix(c, mix(GRAVEL_B, GRAVEL_A, n3) * (0.92 + 0.16 * n4), gbank);
 	float sand_l = mv_sand(g2, n3, n4);
 	float sea_bank = smoothstep(0.3, 0.7, 1.0 - smoothstep(sand_l - 0.1, sand_l + 0.7, h) + (0.5 - tuft) * 0.7) * smoothstep(30.0, 60.0, f.b);
-	c = mix(c, mv_linear_input(sand_col) * mix(vec3(0.86, 0.84, 0.8), vec3(1.06, 1.03, 0.98), smoothstep(0.3, 0.7, 0.6 * n2 + 0.4 * n3)), sea_bank);
+	vec3 sand = mv_linear_input(sand_col);
+	if (sea_bank > 0.01) {   // a beach is made of the stone behind it: black under the fire mountain and the basalt
+		vec3 of = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
+		of *= of;
+		sand = mix(sand, of * vec3(0.52, 0.55, 0.66), 1.0 - smoothstep(0.080, 0.115, mv_lum(of)));
+	}
+	c = mix(c, sand * mix(vec3(0.86, 0.84, 0.8), vec3(1.06, 1.03, 0.98), smoothstep(0.3, 0.7, 0.6 * n2 + 0.4 * n3)), sea_bank);
 	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)
 	float wet = (1.0 - smoothstep(0.0, 0.5, h)) + f.a * 0.5 * (1.0 - plaza);

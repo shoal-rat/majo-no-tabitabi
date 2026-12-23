@@ -63,10 +63,18 @@ static func hut(k, at: Vector3, yaw: float, size := Vector3(6.0, 2.7, 4.6), roof
 			for j in 2:
 				k.block(c + f * Vector3(-0.28 + 0.56 * i, -0.22 + 0.44 * j, 0.075), Vector3(0.49, 0.38, 0.02), Color("9fc3cf"), f, 10, 0.31)
 		k.block(c + f * Vector3(0, -0.56, 0.12), Vector3(1.34, 0.08, 0.26), PALE_WOOD, f, WOOD)
-	# the roof: two slopes with a thick edge, gables closed with boards
-	var over := 0.75
+	roof_on(k, up + U * (y + 0.05), b, hx, hz, roof, tiles)
+	var hang := minf(1.95, y - 0.62)                         # under the eaves of a low one too
+	k.lamp(up + b * Vector3(dx + 0.95, hang, hz + 0.34), 0.62)
+	k.beam(up + b * Vector3(dx + 0.95, hang + 0.25, hz), up + b * Vector3(dx + 0.95, hang + 0.25, hz + 0.4), 0.05, IRON)
+	return [[Transform3D(b, at + U * (0.32 + y * 0.5)), Vector3(size.x, y + 0.6, size.z)],
+		[Transform3D(b, at + U * (0.16 - down * 0.5)), Vector3(size.x + 0.7, down + 0.32, size.z + 0.7)]]
+
+
+## A gabled roof over a frame of 2 hx by 2 hz, its eaves' line at top: two slopes with a thick edge, gables closed with
+## boards or left open. Its height over top at the ridge comes back.
+static func roof_on(k, top: Vector3, b: Basis, hx: float, hz: float, roof := THATCH, tiles := false, over := 0.75, gables := true) -> float:
 	var rise := (hz + over) * (0.98 if not tiles else 0.78)
-	var top := up + U * (y + 0.05)
 	var thick := 0.34 if not tiles else 0.14
 	for s in [-1.0, 1.0]:
 		var e0 := top + b * Vector3(-hx - over, -over * rise / (hz + over), s * (hz + over))
@@ -94,20 +102,20 @@ static func hut(k, at: Vector3, yaw: float, size := Vector3(6.0, 2.7, 4.6), roof
 		var a := g + b * Vector3(0, 0, hz * s)
 		var c2 := g - b * Vector3(0, 0, hz * s)
 		var tip := g + U * (hz * rise / (hz + over))
-		k.face(a, c2, tip, tip, PLASTER.darkened(0.06))
+		if gables:
+			k.face(a, c2, tip, tip, PLASTER.darkened(0.06))
+		else:                                                # open to the wind: a tie and a strut
+			k.beam(a, c2, 0.12, OAK, WOOD)
 		k.beam(g + b * Vector3(s * 0.06, 0.02, 0), tip + b * Vector3(s * 0.06, 0, 0), 0.14, OAK, WOOD)
 	var ridge := rise - over * rise / (hz + over) + thick
 	k.beam(top + b * Vector3(-hx - over * 0.86, ridge, 0), top + b * Vector3(hx + over * 0.86, ridge, 0), 0.30, roof.darkened(0.28))
 	if not tiles:
-		var ties := maxi(3, roundi(size.x))
+		var ties := maxi(3, roundi(hx * 2.0))
 		for i in ties:
 			var x := lerpf(-hx, hx, (i + 0.5) / ties)
 			for s in [-1.0, 1.0]:
 				k.beam(top + b * Vector3(x, ridge + 0.17, -s * 0.1), top + b * Vector3(x, ridge - 0.46, s * 0.62), 0.09, OAK, WOOD)
-	k.lamp(up + b * Vector3(dx + 0.95, 1.95, hz + 0.34), 0.62)
-	k.beam(up + b * Vector3(dx + 0.95, 2.2, hz), up + b * Vector3(dx + 0.95, 2.2, hz + 0.4), 0.05, IRON)
-	return [[Transform3D(b, at + U * (0.32 + y * 0.5)), Vector3(size.x, y + 0.6, size.z)],
-		[Transform3D(b, at + U * (0.16 - down * 0.5)), Vector3(size.x + 0.7, down + 0.32, size.z + 0.7)]]
+	return ridge
 
 
 ## A petal or a small blade of two triangles from `from` out to `tip`, `wide` across at its widest, its face towards `up`.
@@ -159,6 +167,41 @@ static func parasol(k, at: Vector3, r := 1.7, h := 2.55, col := RED) -> Array:
 		k.beam(at + U * (h - 0.32), at + U * (h + 0.10) + k.radial(a0) * r * 0.72, 0.018, PALE_WOOD)
 	k.bead(at + U * (h + 0.5), 0.06, 0.10, Color("dfa855"), 4)
 	return [[Transform3D(Basis(), at + U * h * 0.5), Vector3(0.2, h, 0.2)]]
+
+
+## Water led through split bamboo from one end to the other; off the lower end a thread of it falls. ground: where it is
+## high, a forked stick holds it up.
+static func flume(k, from: Vector3, to: Vector3, bamboo := Color("b9b65a"), fall := 0.6, ground := Callable()) -> void:
+	var n := (to - from).normalized()
+	var side := n.cross(U).normalized()
+	var long := from.distance_to(to)
+	for q in 7:                                              # the half pipe
+		var a0 := lerpf(-1.25, 1.25, q / 7.0)
+		var a1 := lerpf(-1.25, 1.25, (q + 1) / 7.0)
+		var u0 := (side * sin(a0) - U * cos(a0)) * 0.075 + U * 0.02
+		var u1 := (side * sin(a1) - U * cos(a1)) * 0.075 + U * 0.02
+		for s in [0, 1]:
+			var r0 := u0 * (1.16 if s else 1.0)
+			var r1 := u1 * (1.16 if s else 1.0)
+			var col := bamboo.darkened(0.04 * (q % 2)) if s else Color("e4dfa6")
+			var c: Array = [from + r0, from + r1, to + r1, to + r0]
+			var out := (u0 + u1 - U * 0.04) * (1.0 if s else -1.0)
+			if ((c[1] - c[0]) as Vector3).cross(c[3] - c[0]).dot(out) > 0.0:
+				k.face(c[0], c[1], c[2], c[3], col, WOOD)
+			else:
+				k.face(c[1], c[0], c[3], c[2], col, WOOD)
+	for q in int(long / 0.9):
+		k.hoop(from.lerp(to, (q + 0.5) / maxf(1.0, floorf(long / 0.9))), 0.084, 0.010, bamboo.darkened(0.22), k.axis_basis(n), 10, 0)
+	k.beam(from + n * 0.02 - U * 0.005, to - n * 0.01 - U * 0.012, 0.012, Color("bfe9ea"), 0, 0.085)
+	tube(k, PackedVector3Array([to - U * 0.02, to + n * 0.07 - U * 0.10, to + n * 0.11 - U * minf(0.26, fall * 0.5), to + n * 0.13 - U * fall]),
+		PackedVector2Array([Vector2(0.040, 0.020), Vector2(0.032, 0.022), Vector2(0.026, 0.022), Vector2(0.024, 0.024)]), [Color("dff6f4")], 0, 7)
+	if not ground.is_valid():
+		return
+	var prop := from.lerp(to, 0.72)
+	var foot := Vector3(prop.x, float(ground.call(prop.x, prop.z)), prop.z)
+	if prop.y - foot.y > 0.25:
+		for s in [-1.0, 1.0]:
+			k.beam(foot + side * s * 0.16 - U * 0.1, prop - U * 0.05 - side * s * 0.10 + U * 0.16, 0.035, OAK, WOOD)
 
 
 ## A low stone or timber post with a lamp on it, for paths.
@@ -492,6 +535,13 @@ static func turret(k, p: Vector3, b: Basis, s: float, col: Color) -> void:
 static var _balls := {}
 
 
+## What the pieces share is made once, before any worker builds with it (regions.gd).
+static func warm() -> void:
+	for level in 4:
+		_ball(level)
+	_lumps()
+
+
 ## A sphere of triangles: [unit points, indices].
 static func _ball(level: int) -> Array:
 	if _balls.has(level):
@@ -641,7 +691,7 @@ static func drift(k, a: Vector3, b: Vector3, r: float, seed: int, roots := true)
 
 ## A rock basin with sea water left in it: a bowl of radius ~r in a rough rim. Returns [water level, its triangles, the
 ## radius a round sheet of water may have without coming out anywhere].
-static func basin(k, at: Vector3, r: float, seed: int, high := 0.36) -> Array:
+static func basin(k, at: Vector3, r: float, seed: int, high := 0.36, ground := Callable()) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var ph := [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
@@ -661,6 +711,8 @@ static func basin(k, at: Vector3, r: float, seed: int, high := 0.36) -> Array:
 			if j >= 6 and j <= 10:
 				up += 0.05 * sin(a * 4.0 + ph[3] + j * 0.5) + 0.035 * sin(a * 9.0 + ph[1] + j * 1.7)
 			ring.append(at + Vector3(cos(a), 0, sin(a)) * r * float(ts[j]) * out_ + U * (high + up))
+			if j == ts.size() - 1 and ground.is_valid():     # on a slope its foot goes down to where the ground is
+				ring[i].y = minf(ring[i].y, float(ground.call(ring[i].x, ring[i].z)) - 0.30)
 		pts.append(ring)
 	var faces := PackedVector3Array()
 	var first: int = k._p.size()
@@ -714,6 +766,36 @@ static func fish(k, p: Vector3, b: Basis, s: float, col: Color, stripe: Color) -
 	tube(k, path, radii, cols, WORN, 8)
 	k.face(p + b * Vector3(0, 0, -0.065) * s, p + b * Vector3(0, 0.040, -0.115) * s, p + b * Vector3(0, 0.0, -0.095) * s, p + b * Vector3(0, -0.040, -0.115) * s, col.lightened(0.1))
 	k.face(p + b * Vector3(0, 0.030, 0.03) * s, p + b * Vector3(0, 0.055, -0.01) * s, p + b * Vector3(0, 0.040, -0.04) * s, p + b * Vector3(0, 0.022, -0.03) * s, col.lightened(0.14))
+
+
+## A frog sitting up, looking along +z of its yaw; s 1 is a hand and a half high. Where its throat's sac hangs comes back.
+static func frog(k, p: Vector3, yaw: float, s: float, col: Color) -> Vector3:
+	var b := basis(yaw)
+	var at := func(x: float, y: float, z: float) -> Vector3: return p + b * Vector3(x, y, z) * s
+	var pale := col.lerp(Color("f2e7b8"), 0.62)
+	var body := PackedVector3Array([at.call(0, 0.09, -0.21), at.call(0, 0.13, -0.15), at.call(0, 0.17, -0.05), at.call(0, 0.215, 0.05), at.call(0, 0.245, 0.13), at.call(0, 0.235, 0.20), at.call(0, 0.222, 0.235)])
+	tube(k, body, PackedVector2Array([Vector2(0.02, 0.02) * s, Vector2(0.105, 0.075) * s, Vector2(0.150, 0.115) * s, Vector2(0.142, 0.110) * s, Vector2(0.122, 0.078) * s, Vector2(0.075, 0.045) * s, Vector2(0.01, 0.01) * s]),
+		[col.darkened(0.12), col, col, col.lightened(0.05), col.lightened(0.08), col.lightened(0.05), col], 0, 10)
+	k.bead(at.call(0, 0.135, 0.095), 0.105 * s, 0.10 * s, pale)
+	for side in [-1.0, 1.0]:
+		k.bead(at.call(side * 0.078, 0.315, 0.118), 0.047 * s, 0.050 * s, col.lightened(0.05))
+		k.bead(at.call(side * 0.090, 0.322, 0.142), 0.036 * s, 0.037 * s, Color("e8b53c"))
+		k.bead(at.call(side * 0.099, 0.322, 0.166), 0.019 * s, 0.014 * s, Color("1b1512"))
+		tube(k, PackedVector3Array([at.call(side * 0.10, 0.12, -0.12), at.call(side * 0.19, 0.155, -0.02), at.call(side * 0.215, 0.165, 0.055)]),
+			PackedVector2Array([Vector2(0.062, 0.055) * s, Vector2(0.052, 0.050) * s, Vector2(0.024, 0.024) * s]), [col.darkened(0.06)], 0, 7)
+		tube(k, PackedVector3Array([at.call(side * 0.215, 0.155, 0.055), at.call(side * 0.185, 0.07, -0.06), at.call(side * 0.175, 0.025, -0.10)]),
+			PackedVector2Array([Vector2(0.026, 0.026) * s, Vector2(0.027, 0.027) * s, Vector2(0.017, 0.017) * s]), [col.darkened(0.10)], 0, 6)
+		k.limb(at.call(side * 0.112, 0.175, 0.085), at.call(side * 0.150, 0.085, 0.120), at.call(side * 0.128, 0.012, 0.150), 0.030 * s, 0.017 * s, 6, col.darkened(0.04))
+		for q in 3:                                          # toes
+			var a: float = side * (0.25 + 0.42 * (q - 1))
+			k.beam(at.call(side * 0.175, 0.012, -0.09), at.call(side * 0.175 + sin(a) * 0.13, 0.008, -0.09 + cos(a) * 0.15), 0.018 * s, col.darkened(0.08))
+			k.beam(at.call(side * 0.128, 0.012, 0.150), at.call(side * 0.128 + sin(a) * 0.055, 0.007, 0.150 + cos(a) * 0.06), 0.013 * s, col.darkened(0.08))
+	var lip := PackedVector3Array()
+	for q in 7:
+		var x := lerpf(-0.098, 0.098, q / 6.0)
+		lip.append(at.call(x, 0.226 - 0.5 * x * x, 0.226 - 6.2 * x * x))
+	k.cord(lip, 0.0055 * s, col.darkened(0.42), 0, 4)
+	return at.call(0, 0.150, 0.175)
 
 
 ## One triangle, seen from the side its corners run counter-clockwise on. v: UV.y of each corner (how far cloth swings).

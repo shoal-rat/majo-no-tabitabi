@@ -8,6 +8,16 @@ export function shape(T) {
 	const { H, HALF, ST, N, Reg, hAt, mulberry, vnoise, fbm, hash2, cells, ss, clamp, lerp, r1, water, erode, erodeWide } = T;
 	const LIVE = Float32Array.from(H);   // the ground before any of this
 	const live = (x, z) => LIVE[Math.round((z + HALF) / ST) * N + Math.round((x + HALF) / ST)];
+	/** A smooth line through the points (Catmull-Rom), a point every `step` m or so. */
+	const curve = (P, step) => {
+		const Q = [], at = (k) => P[clamp(k, 0, P.length - 1)];
+		for (let k = 0; k + 1 < P.length; k++) {
+			const [a, b, c, d] = [at(k - 1), at(k), at(k + 1), at(k + 2)], n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
+			for (let i = 0; i < n; i++) { const t = i / n; Q.push([0, 1].map((e) => 0.5 * (2 * b[e] + (c[e] - a[e]) * t + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t * t + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t ** 3))); }
+		}
+		Q.push(P[P.length - 1]);
+		return Q;
+	};
 	const out = [], regs = [], files = {};   // files: name in data/map -> what goes in, before compression
 
 	// ---- tools -----------------------------------------------------------------------------------------------------
@@ -78,12 +88,15 @@ export function shape(T) {
 				if (sea < 0.02) h = Math.max(s > 0.02 ? old : 0, h);
 			} else {
 				const t = clamp((RQ - r) / (RQ - RL), 0, 1);   // three tephra benches down to the water
-				const st = 0.36 * ss(0, 0.26, t) + 0.30 * ss(0.40, 0.62, t) + 0.34 * ss(0.76, 0.98, t);
+				const st = 0.36 * ss(0, 0.26, t) + 0.30 * ss(0.40, 0.62, t) + 0.34 * ss(0.74, 0.93, t);
 				h = lerp(rim, Y1 + 0.6, st) + 5 * (fbm(x, z, 1 / 12, 3) - 0.5) * (1 - t * t);
 				if (r < RL) h = Y1 - 1 - 13 * ss(RL, RL * 0.35, r);
 			}
 			return h;
 		};
+		// where the ground meets a lake it is one even slope, a sixth as steep as wide: any steeper, and the water's line would run
+		// along the corners of the height grid
+		const shore = (h, d, y, wide) => { const k = 1 - ss(wide, wide * 1.9, Math.abs(d)); return k > 0 ? lerp(h, y + 0.17 * d, k) : h; };
 		const ash = g.grid(cone), was = g.grid((x, z, old) => old), cut = new Float32Array(g.nx * g.nz);
 		for (let b = 0; b < g.nz; b++) for (let a = 0; a < g.nx; a++) { const k = b * g.nx + a, [, , r, , RQ] = round(g.x(a), g.z(b)); cut[k] = r > RQ + 6 ? ss(3, 22, ash[k] - was[k]) * (0.5 + vnoise(g.x(a) / 30, g.z(b) / 30)) : 0; }
 		erodeWide(ash, g.nx, g.nz, ST, 4, { cut, K: 0.03, head: 30, creep: 0.06, rounds: 40, most: () => 34 });
@@ -95,7 +108,12 @@ export function shape(T) {
 				const lipH = w.y + 15 + 9 * (fbm(x, z, 1 / 20, 2) - 0.5);
 				if (q > w.r) { if (r >= RQ) h = Math.max(h, lipH - 1.25 * (q - w.r)); }
 				else { const t = clamp((w.r - q) / (w.r - w.rl), 0, 1); h = lerp(Math.max(h, lipH), w.y - 0.5 - 9 * ss(w.rl, 4, q), ss(0, 0.9, t)); }
+				h = shore(h, q - w.rl - 1.5, w.y, 3.2);
 			}
+			h = shore(h, r - RL, Y1, 6);
+			// level spots for the bath's basins and its shelter; the Ink Cove's floor, falling gently into the sea
+			for (const [fx, fz, fr, fy] of [[-1448, -1026.5, 3.2, 40.4], [-1442, -1021.5, 3.6, 37.6], [-1435.5, -1027.5, 4.2, 36], [-1432.5, -1018, 4.6, 34.3]]) { const q = Math.hypot(x - fx, z - fz); if (q < fr + 4) h = lerp(fy, h, ss(fr, fr + 4, q)); }
+			const sea = -1499 - z, cove = 1 - ss(10, 17, Math.hypot(x + 1621, (z + 1503) / 1.3)); if (cove > 0) h = lerp(h, 1.4 - 0.15 * Math.max(0, sea - 3), cove);
 			return h;
 		}));
 		const az = (x, z) => Math.atan2(z - C[1], x - C[0]), way = trail(g, 'ash_road', climb(-1452, -1000, -1, 0.21, (x, z) => az(x, z) < 0.35 || az(x, z) > 1.45, (x, z) => Math.hypot(x - C[0], z - C[1]) < RR + 6), 2.4, 6);
@@ -140,6 +158,8 @@ export function shape(T) {
 		for (let b = 0; b < g.nz; b++) for (let a = 0; a < g.nx; a++) { const k = b * g.nx + a, x = g.x(a), z = g.z(b), q = at(x, z), e = q.d - q.half; base[k] = e < 3 ? 1 : 0; cut[k] = ss(300, 220, q.d) * ss(foot(q.s, q.side) + 1, foot(q.s, q.side) + 14, e) * ss(-560, -640, z) * g.free[k] * (0.35 + 1.0 * vnoise(x / 34, z / 34)); }
 		erodeWide(rock, g.nx, g.nz, ST, 3, { cut, base, K: 0.05, head: 52, creep: 0.08, rounds: 40, most: () => 40 });
 		g.apply(rock);
+		// the oldest tree has held its shelf in the slope for a thousand years: level under it, a bank behind, its roots over the edge
+		g.apply(g.grid((x, z, old) => { const r = Math.hypot(x + 642, z + 690) * (1 + 0.16 * (fbm(x, z, 1 / 14, 2) - 0.5)); return r > 27 ? old : lerp(60.6, old, ss(12.5, 27, r)); }));
 		// a fallen cedar lies over the narrowest throat, from first ledge to first ledge
 		let log = null;
 		for (let s = 200; s < 560; s += 4) {
@@ -294,21 +314,35 @@ export function shape(T) {
 	}
 
 	// ==================================================================================================================
-	// 8  灯芯泽 Lampwick Fen: a string bog, pools in rows, giant rushes that burn at the tip (Oze, Kushiro, the Flow Country)
+	// 8  灯芯泽 Lampwick Fen: a raised bog, its pools in arcs one outside the other like rings on water that stood still
+	//    (Mannikjarve and Endla in Estonia, Oze, Kushiro, the Flow Country); giant rushes that burn at the tip in its middle
 	// ==================================================================================================================
 	{
-		const g = open('lampwick_fen', -720, 10, -130, 330), LV = 13.2;
+		const g = open('lampwick_fen', -600, -100, -120, 260), LV = 13.2, C = [-352, 86];
+		g.free = g.keep(/^anchor:(granny|broom_chest|ema_shrine|shrine_save|training|ring_start|village_)/);   // marks of the web engine nothing here stands on
+		const islets = [[-436, 14, 15, 3.4], [-262, 34, 17, 4.2], [-474, 92, 13, 2.6], [-296, 160, 13, 3.0], [-214, 112, 12, 2.4], [-366, -26, 14, 3.6], [-404, 150, 11, 2.2], [-316, 20, 9, 1.8]];
+		// the boardwalk from shore to shore, through the middle (systems/regions/places/lampwick_fen.gd): no hummock under it
+		const walk = curve([[-238, 137], [-252, 133], [-266, 119], [-281, 104], [-297, 97], [-314, 95], [-333, 92], [-352, 86], [-371, 79], [-388, 70], [-404, 59], [-424, 53], [-446, 45], [-467, 33], [-484, 23], [-500, 17]], 5);
 		g.apply(g.grid((x, z, old) => {
-			const q = Math.hypot((x + 380) / 300, (z - 70) / 168) + 0.34 * (fbm(x, z, 1 / 120, 3) - 0.5), a = ss(1.0, 0.70, q);
-			if (a <= 0) return old;
-			// strings: ridges of peat across the slope (stretched noise), pools between
-			const ca = Math.cos(0.5), sa = Math.sin(0.5), u = x * ca + z * sa, v = -x * sa + z * ca;
-			const n = 0.62 * fbm(u * 0.34, v + 9 * Math.sin(u / 40), 1 / 17, 2) + 0.38 * fbm(x, z, 1 / 60, 2), pool = ss(0.525, 0.575, n);
-			let h = lerp(LV + 0.55 + 0.7 * fbm(x, z, 1 / 7, 2), LV - 1.5, pool);
-			h = lerp(h, LV + 4.2 + 1.5 * fbm(x, z, 1 / 14, 2), ss(0.66, 0.78, fbm(x + 77, z - 40, 1 / 62, 2)));   // dry islets for the larches
-			return lerp(old, h, a);
+			const q = Math.hypot((x + 348) / 192, (z - 62) / 128) + 0.30 * (fbm(x, z, 1 / 110, 3) - 0.5), a = ss(1.0, 0.78, q);
+			if (q > 1.2) return old;
+			const wx = x + 62 * (fbm(x, z, 1 / 95, 2) - 0.5) + 17 * (vnoise(x / 21, z / 21) - 0.5), wz = z + 62 * (fbm(x + 500, z, 1 / 95, 2) - 0.5) + 17 * (vnoise(x / 21 + 90, z / 21) - 0.5);
+			const r = Math.hypot(wx - C[0], (wz - C[1]) * 1.12), ring = (r - 40) / 16.5, i = Math.floor(ring), f = ring - i;
+			const gap = fbm(x + 37 * i, z - 53 * i, 1 / 33, 2) + 0.03 * Math.min(i, 3);          // every arc is broken in its own places
+			const wide = 0.40 + 0.42 * vnoise(x / 40 + 7 * i, z / 40);
+			const pool = Math.hypot(x - C[0], (z - C[1]) * 1.1) < 33 + 4 * (vnoise(x / 12, z / 12) - 0.5) ? 1 : r < 40 ? 0 : ss(0.02, 0.19, f) * ss(wide + 0.19, wide, f) * ss(0.41, 0.50, gap);
+			let h = lerp(LV + 0.34 + 0.62 * fbm(x, z, 1 / 6.5, 2), LV - 1.5, pool);
+			for (const [ix, iz, ir, up] of islets) {                    // dry ground for trees
+				const d = Math.hypot(x - ix, z - iz) + 9 * (fbm(x, z, 1 / 15, 2) - 0.5);
+				h = Math.max(h, lerp(h, LV + 0.6 + up * ss(ir * 1.15, ir * 0.25, d), ss(ir * 1.35, ir * 1.05, d)));
+			}
+			h = Math.min(h, lerp(Math.max(LV + 0.28, Math.min(h, LV + 0.36)), h, ss(1.4, 5.0, segNear(walk, x, z)[0])));
+			h = lerp(old, h, a);
+			// the bog stands above the land round it and holds its water in with a rim of its own peat
+			const rim = LV + 0.55 + 0.35 * fbm(x + 30, z, 1 / 9, 2);
+			return Math.max(h, lerp(h, rim, ss(0.78, 0.84, q) * ss(1.06, 0.98, q)));
 		}));
-		say(g, { centre: [-380, 70], r: 300, level: LV, rushes: spot('rushes', -352, 86), spots: [spot('toll_gate', -560, 20), spot('raft', -230, 150)] });
+		say(g, { centre: [-348, 62], r: 215, level: LV, rushes: spot('rushes', ...C), walk: walk.map(([x, z]) => [r1(x), r1(z)]), islets: islets.map(([x, z, r]) => [x, z, r]), spots: [spot('toll_gate', -512, 14), spot('raft', -284, 126)] });
 	}
 
 	// ==================================================================================================================
