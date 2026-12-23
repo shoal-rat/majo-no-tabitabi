@@ -5,7 +5,8 @@ extends Control
 
 const Props := preload("res://systems/byways/props.gd")
 const INK := Color("#3d2c38")
-const HIGH := 214.0            # units it takes on the page
+const HIGH := 214.0            # units it takes on the page, less on a full one,
+const LOW := 96.0              # and below this it is left out
 const VIEW := Vector2i(760, 428)
 const FOV := 22.0
 const CODE := """
@@ -51,8 +52,9 @@ static func of(id: String) -> Control:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(0, HIGH)
+	custom_minimum_size = Vector2(0, LOW)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fit.call_deferred()
 	var view := SubViewport.new()
 	view.size = VIEW
 	view.own_world_3d = true
@@ -94,6 +96,17 @@ func _ready() -> void:
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(sheet)
+
+
+## It takes what the words have left of the page (kit.det_flow in the clipped column), once everything above has its size.
+func _fit() -> void:
+	await get_tree().process_frame
+	var flow := get_parent().get_parent() as Control if is_inside_tree() else null
+	if flow == null:
+		return
+	var room := flow.size.y - position.y - 12.0
+	visible = room >= LOW
+	custom_minimum_size.y = clampf(room, LOW, HIGH)
 
 
 ## The whole thing in the picture, its foot on the strokes _draw() makes for the ground.
