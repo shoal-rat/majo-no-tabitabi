@@ -352,6 +352,7 @@
   "client.settings.displayOpt.window": "窗口",
   "client.settings.displayOpt.fullscreen": "全屏",
   "client.settings.vsync": "垂直同步",
+  "client.settings.cap60": "最高 60 帧（省电、降温）",
   "client.settings.vibration": "手柄振动",
   "client.credits.toolsLines": [
     "Godot Engine",

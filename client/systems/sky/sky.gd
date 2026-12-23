@@ -142,7 +142,8 @@ var post_layer: CanvasLayer
 ## before the shared grade in render/post.gdshader. The root blends the sRGB UI over this view.
 ## Quality settings for the 3D (scale, MSAA, FXAA, LOD) go to this viewport (Look.apply_quality).
 var view: SubViewport
-var _frame_size
+var _frame_size            # who sizes the 3D view: web_resolution.gd (web, Android), frame_governor.gd (desktop), or null
+var _upscale: ShaderMaterial
 var _draw_usec := 0
 var _view_cam: Camera3D
 var _portrait := CameraAttributesPractical.new()
@@ -326,6 +327,15 @@ func _build_view() -> void:
 			var sv = G.sys("save")
 			_mobile_cap(sv.settings if sv else {})
 			G.on("settings:changed", _mobile_cap)
+	elif DisplayServer.get_name() != "headless" and not G.params.has("offscreen"):   # tests and captures: the size they ask for
+		_frame_size = preload("res://systems/sky/frame_governor.gd").new()
+		var kept = G.sys("save")
+		_desktop_pace(kept.settings if kept else {})
+		G.on("settings:changed", _desktop_pace)
+	elif G.params.has("view-scale"):   # a capture or a probe at a fixed share of the pixels
+		_frame_size = preload("res://systems/sky/frame_governor.gd").new()
+		_frame_size.adaptive = false
+		_frame_size.fixed = clampf(float(str(G.params["view-scale"])), 0.3, 1.0)
 	view.world_3d = root_vp.find_world_3d()
 	view.use_hdr_2d = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	G.mode_changed.connect(_view_mode)
@@ -352,6 +362,11 @@ func _build_view() -> void:
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if _frame_size else CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tr.texture = view.get_texture()
+	if _frame_size and _frame_size.has_method("set_adaptive"):
+		_upscale = ShaderMaterial.new()
+		_upscale.shader = preload("res://render/upscale.gdshader")
+		tr.material = _upscale
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_view_layer.add_child(tr)
 	add_child(_view_layer)
 	root_vp.disable_3d = true   # the root draws no 3D of its own: the view does
@@ -381,6 +396,20 @@ func _mobile_cap(settings) -> void:
 			view.size = _frame_size.resolution()
 
 
+func _desktop_pace(settings) -> void:
+	if settings is Dictionary:
+		_frame_size.set_adaptive(bool(settings.get("adaptive", true)))
+		if _frame_size.extent != Vector2i.ONE:
+			_set_view_size(_frame_size.resolution())
+
+
+func _set_view_size(size: Vector2i) -> void:
+	if view.size != size:
+		view.size = size
+	if _upscale:
+		_upscale.set_shader_parameter("shrunk", 0.0 if size == _frame_size.extent else 1.0)
+
+
 ## The view renders at the root's real pixel size (its render target), not the UI's stretched 1280×720 canvas size.
 func _resize_view() -> void:
 	var s := get_viewport().get_texture().get_size()
@@ -390,7 +419,7 @@ func _resize_view() -> void:
 	elif _frame_size:
 		# With the host-owned canvas, the root texture can report DPR twice.
 		# The drawing buffer already accounts for DPR and browser memory limits.
-		view.size = _frame_size.resize(G.quality.get("web_extent", Vector2i(s)), G.quality.get("web_touch", false))
+		_set_view_size(_frame_size.resize(G.quality.get("web_extent", Vector2i(s)), G.quality.get("web_touch", false)))
 	else:
 		view.size = Vector2i(maxi(int(s.x), 1), maxi(int(s.y), 1))
 
@@ -581,8 +610,10 @@ func set_custom_grade(grade: Dictionary, k: float) -> void:
 # ---- frame --------------------------------------------------------------------------------------------------------
 
 func _measure_draw(seconds: float) -> void:
-	if _frame_size.sample(seconds):
-		view.size = _frame_size.resolution()
+	if _upscale and not get_window().has_focus():   # behind another window the system slows the frames down
+		_frame_size.reset()
+	elif _frame_size.sample(seconds):
+		_set_view_size(_frame_size.resolution())
 
 
 func _process(dt: float) -> void:

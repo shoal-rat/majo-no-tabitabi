@@ -20,7 +20,7 @@ const SAVE_KEY := "majo_no_tabitabi_episodes_save_v1"
 const SETTINGS_KEY := "majo_no_tabitabi_settings_v1"
 const AUTOSAVE := 45.0   # seconds of play between quiet autosaves (web AUTOSAVE_MS)
 ## desktop-only settings rows (systems/ui/mv_settings.gd) on top of the web defaultSettings()
-const DESKTOP_SETTINGS := {"display": "window", "vsync": true, "vibration": true}
+const DESKTOP_SETTINGS := {"display": "window", "vsync": true, "adaptive": true, "cap60": true, "vibration": true}
 
 const Flow = preload("res://systems/save/flow.gd")
 

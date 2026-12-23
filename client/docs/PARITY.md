@@ -529,7 +529,7 @@ R4 release.
 | feature | web source | round | status | how verified |
 |---|---|---|---|---|
 | Quality tiers (low, med, high, highfast) with counts scaled per tier | `src/core/boot.js` QUALITY, `data/quality.json` | R4 | wip | `data/quality.json` tiers; gap: counts per tier mostly unscaled |
-| Dynamic resolution / perf budget per tier | `src/render/dynres.js`, `perf.md` | R4 | wip | render scale per tier; gap: no dynamic resolution |
+| Dynamic resolution / perf budget per tier | `src/render/dynres.js`, `perf.md` | R4 | wip | render scale per tier; desktop: `systems/sky/frame_governor.gd` |
 | Export presets: Windows x86_64, macOS universal; icon | client only | R4 | todo | release checklist |
 | README (zh default, en link), credits, licences of third-party assets | `CREDITS.md`, `assets/licenses` | R4 | todo | release checklist |
 | Parity pass: every row of this file checked by a test or a capture | this file | R4 | todo | release checklist |

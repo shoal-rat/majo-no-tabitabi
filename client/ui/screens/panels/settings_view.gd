@@ -84,12 +84,13 @@ func _sections() -> Array:
 			{"k": "look", "label": "ui.settings.look", "type": "choice", "opts": _opts(["soft", "vivid"], "ui.settings.lookOpt.")},
 			{"k": "display", "label": "client.settings.display", "type": "choice", "opts": _opts(["window", "fullscreen"], "client.settings.displayOpt.")},
 			tog.call("vsync", "client.settings.vsync"),
+			tog.call("cap60", "client.settings.cap60"), tog.call("adaptive", "android.adaptive"),
 			tog.call("shake", "ui.settings.shake"), tog.call("cinematic", "ui.settings.cinematic"), tog.call("hints", "ui.settings.hints")]},
 	]
 	var practice := {"k": "_range", "label": "client.range.open", "type": "action"}
 	if ui.touch != null:
 		secs[1].rows = secs[1].rows.filter(func(row): return row.k != "sens")
-		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync"])
+		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync", "cap60", "adaptive"])
 		if G.quality.get("mobile", false):
 			secs[2].rows[0].label = "android.quality"
 			secs[2].rows[0].opts = _opts(_tiers(), "android.tier.")
@@ -102,7 +103,7 @@ func _sections() -> Array:
 		secs.back().rows.append(practice)
 		return secs
 	if OS.has_feature("web"):
-		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync"])
+		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync", "cap60", "adaptive"])
 	elif preload("res://ui/desktop_update.gd").home() != "":
 		secs[2].rows.append(tog.call("desktopUpdates", "client.settings.desktopUpdates"))
 	var keys := []
