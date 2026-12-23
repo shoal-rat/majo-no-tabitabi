@@ -1,8 +1,9 @@
 extends Node
 ## Planar mirror of the world above the water plane (port of web src/world/water/reflect.js): a SubViewport sharing the
 ## world, drawn from a camera reflected across the plane y = level, sampled by render/water.gdshader with the ripples
-## bending it. One plane: every water surface at sea level (sea, 镜湖, the rivers, the flooded trial lake). Pools at
-## other levels keep the analytic sky. Nearby broom flight has an independent per-frame mirror at the local water height.
+## bending it. One plane at a time: the sea's (sea, 镜湖, the rivers, the flooded trial lake) or, near a lake that lies
+## higher, that lake's (systems/water plane_near, asked every CHOOSE s; the new picture fades in). Water at any other
+## level keeps the analytic sky. Nearby broom flight has an independent per-frame mirror at the local water height.
 ##
 ## What it draws: everything on the main camera's layers except the water itself (WATER_LAYER), the grass rings
 ## (SKIP_LAYER, set by systems/look) and fx (layer 20). No sky (web reflect.js: scene.background = null): it clears to
@@ -51,8 +52,10 @@ const ROWS := 8                  # and from the horizon down to the bottom
 const SOLID_MASK := 1            # physics layer of the world's solid colliders (systems/camera SOLID_MASK)
 const PHYS_REACH := 120.0        # m of a scan ray tested against the colliders (they stream in ~160-190 m round her)
 const MARCH_STEP := 40.0         # m between height-field samples on the rest of the ray (2 to 12 samples)
+const CHOOSE := 0.4              # s between two questions which plane lies nearest
 
-var level := 0.0
+var home := 0.0                  # the sea's plane
+var level := 0.0                 # the plane it reflects across now
 var scale := 0.0                 # fraction of the 3D view's size per axis; 0 = off
 var every := 1                   # refresh interval in frames
 var rider_vp: SubViewport
@@ -79,11 +82,16 @@ var cull_out := 0                # more render layers to leave out
 var shadows := true              # false: lit by a shadowless copy of the sun (no shadow pass for the mirror)
 var sun_shadows := false         # true: the sun itself with its four cascades lights the mirror (round 10)
 var light: DirectionalLight3D
-var mats: Array = []             # the water materials (shared with systems/water); meta "mirror" false = another level
+var mats: Array = []             # the water materials (shared with systems/water); meta "water_y": the level of each
+var planes := Callable()         # (eye, look, level) -> the level to reflect from here
+var wet := Callable()            # (x, z) -> a lake at `level` lies there
+var _choose := 0.0
+var _gain := 1.0                 # 0..1 while a new plane's picture fades in
 
 
 func setup(sky, lvl: float) -> void:
 	_sky = sky
+	home = lvl
 	level = lvl
 	_host = sky.view if sky and sky.get("view") else get_viewport()
 	cam = Camera3D.new()
@@ -238,7 +246,7 @@ func water_columns(t: Transform3D, tx: float, ty: float, y_top: float) -> Vector
 			if k * d.length() > FAR:
 				continue
 			var p := t.origin + d * k
-			if W != null and float(W.height_at(p.x, p.z)) >= level:
+			if W != null and float(W.height_at(p.x, p.z)) >= level or level != home and not wet.call(p.x, p.z):
 				continue
 			if occlude and hidden(W, t.origin, p, phys):
 				continue
@@ -286,6 +294,25 @@ func texture() -> Texture2D:
 	return vp.get_texture() if vp else null
 
 
+## A lake above the sea takes the mirror over while she is near it; the picture of the new plane fades in.
+func _pick_plane(ct: Transform3D) -> void:
+	var dt := get_process_delta_time()
+	if _gain < 1.0:
+		_gain = minf(1.0, _gain + dt / 0.5)
+	_choose -= dt
+	if _choose > 0.0 or not planes.is_valid():
+		return
+	_choose = CHOOSE
+	var l := float(planes.call(ct.origin, -ct.basis.z, level))
+	if absf(l - level) < 0.02:
+		return
+	_off()
+	level = l
+	_gain = 0.0
+	_seen_age = 1000
+	_skip = every
+
+
 func _off() -> void:
 	if on:
 		on = false
@@ -296,10 +323,11 @@ func _off() -> void:
 
 func _apply() -> void:
 	for m: ShaderMaterial in mats:
-		var k := 1.0 if on and bool(m.get_meta("mirror", true)) else 0.0
+		var k := _gain if on and absf(float(m.get_meta("water_y", home)) - level) < 0.05 else 0.0
 		m.set_shader_parameter("mirror_k", k)
 		if k > 0.0:
 			m.set_shader_parameter("mirror_vp", view_proj)
+			m.set_shader_parameter("mirror_y", level)
 
 
 ## The live rig is opaque in this transparent tile. Its lens can point straight at her:
@@ -398,12 +426,13 @@ func _pre_draw() -> void:
 	if not is_inside_tree():
 		return
 	var c := get_tree().root.get_camera_3d()
-	if c == null or c.global_position.y <= level + 0.004 or (
+	if c == null or c.global_position.y <= home + 0.004 or (
 			_host is SubViewport and _host.render_target_update_mode == SubViewport.UPDATE_DISABLED):
 		_rider_off()
 		_off()
 		return
 	var ct := c.global_transform
+	_pick_plane(ct)
 	var full := Vector2(_host.size) if _host is SubViewport else _host.get_visible_rect().size
 	var ty := tan(deg_to_rad(c.fov) * 0.5)
 	var tx := ty * full.x / maxf(1.0, full.y)
