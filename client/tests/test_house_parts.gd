@@ -183,6 +183,12 @@ func _fronts(t, fronts) -> void:
 
 func _kit(t) -> void:
 	var kit = Kit.new()
+	var board: Array = kit.make("board", 3)[0]
+	var sides := {}
+	for i: int in board[4]:
+		if int(board[3][i].x) == Kit.PRINT:
+			sides[signf(board[1][i].z)] = true
+	t.eq(sides.size(), 2, "a shop board over the street carries its picture on both sides")
 	for piece: String in Parts.PIECES.keys() + ["box"]:
 		for v: int in (Parts.PIECES[piece][1] if piece != "box" else 5):
 			var made: Array = kit.make(piece, v, MEASURE.get(piece, 0.0))

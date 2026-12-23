@@ -259,11 +259,11 @@ static func _open_box(kit: Kit) -> Array:
 	var r := Vector3.RIGHT * 0.5
 	var u := Vector3.UP * 0.5
 	var f := Vector3.BACK
-	kit.face(f - r - u, f + r - u, f + r + u, f - r + u, Color.WHITE, Kit.HEWN)
-	kit.face(f - r + u, f + r + u, r + u, u - r, Color.WHITE, Kit.HEWN)
-	kit.face(-r - u, r - u, f + r - u, f - r - u, Color.WHITE, Kit.HEWN)
-	kit.face(f + r - u, r - u, r + u, f + r + u, Color.WHITE, Kit.HEWN)
-	kit.face(-r - u, f - r - u, f - r + u, u - r, Color.WHITE, Kit.HEWN)
+	kit.face(f - r - u, f + r - u, f + r + u, f - r + u, Color.WHITE, Kit.HEWN, Kit.OUTER, Kit.OUTER)
+	kit.face(f - r + u, f + r + u, r + u, u - r, Color.WHITE, Kit.HEWN, Kit.OUTER, Kit.OUTER)
+	kit.face(-r - u, r - u, f + r - u, f - r - u, Color.WHITE, Kit.HEWN, Kit.OUTER, Kit.OUTER)
+	kit.face(f + r - u, r - u, r + u, f + r + u, Color.WHITE, Kit.HEWN, Kit.OUTER, Kit.OUTER)
+	kit.face(-r - u, f - r - u, f - r + u, u - r, Color.WHITE, Kit.HEWN, Kit.OUTER, Kit.OUTER)
 	return kit.take()[0]
 
 

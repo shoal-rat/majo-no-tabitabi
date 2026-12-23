@@ -187,18 +187,19 @@ func pent(p: Vector3, w: float, depth: float, col: Color) -> void:
 
 ## An apple or an orange: round to the eye, with a hollow at the stalk.
 func ball(p: Vector3, r: float, col: Color) -> void:
+	const N := 9
 	var at := _p.size()
-	for j in 5:
-		var a: float = [0.0, 0.75, 1.5, 2.3, PI][j]
-		for i in 1 if j % 4 == 0 else 7:
-			var n := radial(TAU * i / 7.0 + j * 0.45) * sin(a) + U * cos(a)
+	for j in 6:
+		var a: float = [0.0, 0.55, 1.15, 1.75, 2.45, PI][j]
+		for i in 1 if j % 5 == 0 else N:
+			var n := radial(TAU * (i + 0.5 * j) / N) * sin(a) + U * cos(a)
 			point(p + n * r * (Vector3(1.0, 0.92, 1.0) if j else Vector3.ONE * 0.80), n, col.darkened(0.30 if j == 0 else 0.0), BRUSH, 0.0)
-	for i in 7:
-		var k := (i + 1) % 7
-		_tri.append_array(PackedInt32Array([at, at + 1 + k, at + 1 + i, at + 22, at + 15 + i, at + 15 + k]))
-		for j in 2:
-			var a := at + 1 + j * 7
-			_tri.append_array(PackedInt32Array([a + i, a + k, a + 7 + i, a + k, a + 7 + k, a + 7 + i]))
+	for i in N:
+		var k := (i + 1) % N
+		_tri.append_array(PackedInt32Array([at, at + 1 + k, at + 1 + i, at + 1 + 4 * N, at + 1 + 3 * N + i, at + 1 + 3 * N + k]))
+		for j in 3:
+			var a := at + 1 + j * N
+			_tri.append_array(PackedInt32Array([a + i, a + k, a + N + i, a + k, a + N + k, a + N + i]))
 
 
 func arc(p: Vector3, radius: float, width: float, col: Color, n := 12) -> void:

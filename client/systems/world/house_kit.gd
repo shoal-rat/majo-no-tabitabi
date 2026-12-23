@@ -10,11 +10,12 @@ const BRICKS := 23
 const ASHLAR := 13
 const LIMED := 20          # a plastered wall, v = the eave over it
 const HEWN := 28           # dressed stone and joinery under a brush
+const OUTER := 1.0          # v of HEWN and ASHLAR: gone from behind, as the houses are hollow and a camera may stand in one
 const PRINT := 29          # a cell of render/tex/signs.png: colour = (u, v, cell / 64)
 const SHADE := 0.02          # square metres: smaller triangles throw no shadow
 const SHADE_OF := {"posters": INF, "stair": 0.1}      # flat ones none at all, a tower only its large faces
 ## Pieces whose back is a wall. What lies in it is dropped.
-const WALLED := ["stair", "buttress", "awning", "sign", "board", "box", "footing", "front", "inn", "logs", "bench",
+const WALLED := ["stair", "buttress", "awning", "sign", "box", "footing", "front", "inn", "logs", "bench",
 	"crates", "barrels", "tubs", "posters"]
 const TERRA := Color("c9683f")
 const LEAD := Color("5f7470")
@@ -195,13 +196,13 @@ func stave(p: Vector3, size: Vector3, col: Color, b := Basis.IDENTITY, kind := H
 
 
 ## A flat plate from an outline of x, y pairs, standing in the plane of frame's x and y.
-func plate(outline: Array, frame: Transform3D, col: Color, kind := BASE) -> void:
+func plate(outline: Array, frame: Transform3D, col: Color, kind := BASE, v := 0.0) -> void:
 	var pts := PackedVector2Array()
 	for i in range(0, outline.size(), 2):
 		pts.append(Vector2(outline[i], outline[i + 1]))
 	var start := _p.size()
 	for q in pts:
-		point(frame * Vector3(q.x, q.y, 0.0), frame.basis.z.normalized(), col, kind, 0.0)
+		point(frame * Vector3(q.x, q.y, 0.0), frame.basis.z.normalized(), col, kind, v)
 	for i in Geometry2D.triangulate_polygon(pts):
 		_tri.append(start + i)
 
@@ -1370,15 +1371,15 @@ func _buttress(v: int) -> void:
 				var a := Vector3(-w, line[i - 1], line[i - 2])
 				var b := Vector3(-w, line[i + 1], line[i])
 				var slope: bool = line[i] < line[i - 2]
-				face(a, a + R * 2.0 * w, b + R * 2.0 * w, b, stone.lightened(0.10) if slope else stone, HEWN if slope else ASHLAR)
+				face(a, a + R * 2.0 * w, b + R * 2.0 * w, b, stone.lightened(0.10) if slope else stone, HEWN if slope else ASHLAR, OUTER, OUTER)
 		side.append_array([0.0, line[-1]])
 		var other := []
 		for i in range(side.size() - 2, -1, -2):
 			other.append_array([-side[i], side[i + 1]])
-		plate(other, Transform3D(Basis(-F, U, R), R * w), stone, ASHLAR)
-		plate(Array(side), Transform3D(Basis(F, U, -R), -R * w), stone, ASHLAR)
+		plate(other, Transform3D(Basis(-F, U, R), R * w), stone, ASHLAR, OUTER)
+		plate(Array(side), Transform3D(Basis(F, U, -R), -R * w), stone, ASHLAR, OUTER)
 	for lip: Vector2 in [Vector2(0.50, 2.02), Vector2(0.27, 3.16)]:
-		block(Vector3(0, lip.y - 0.015, lip.x * 0.5 + 0.02), Vector3(2.0 * half + 0.07, 0.06, lip.x + 0.04), stone.lightened(0.05), Basis.IDENTITY, HEWN)
+		block(Vector3(0, lip.y - 0.015, lip.x * 0.5 + 0.02), Vector3(2.0 * half + 0.07, 0.06, lip.x + 0.04), stone.lightened(0.05), Basis.IDENTITY, HEWN, OUTER)
 
 
 ## The shop floor of an inn, whose walls the bake left as bare plaster between its corner posts: 0 the street front, 16 m wide
@@ -1387,7 +1388,10 @@ func _inn(v: int) -> void:
 	var wood := Color("5b3526")
 	var old := wood.lightened(0.07)
 	var posts: Array = [[2.66, 4.14, 6.10, 7.86], [0.0, 1.92, 3.84, 5.74, 7.70, 10.40]][v]
+	timber(Vector2(-8.0 - 2.5 * v, 5.78), Vector2(8.0 + 2.5 * v, 5.78), 0.10, 0.125, wood)      # no plaster shows over the bake's head beam
 	for s: float in [-1.0, 1.0]:
+		if v:                                              # the front and the sides stand 24 cm before the corner between them
+			block(Vector3(s * 10.63, 2.86, -0.11), Vector3(0.27, 5.92, 0.27), old, Basis.IDENTITY, HEWN)
 		timber(Vector2(s * posts[0], 2.34), Vector2(s * posts[-1], 2.34), 0.20, 0.065, wood)
 		for i in posts.size() - 1:
 			var a: float = posts[i]

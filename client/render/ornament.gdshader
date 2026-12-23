@@ -213,6 +213,8 @@ void fragment() {
 					|| mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
 		} else if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
 	}
+	// sills, bands and buttresses on a hollow house: nothing of them from inside
+	if (!FRONT_FACING && wall_up.x > 0.5 && wall_up.x < 1.5 && (abs(stone - 10.0) < 0.1 || abs(stone - 5.0) < 0.1)) discard;
 	ALBEDO = pigment;
 	wall_light = vec2(1.0);
 	if (stone > 7.5) {
@@ -324,7 +326,7 @@ void fragment() {
 		float fres = 0.12 + 0.88 * pow(1.0 - abs(dot(VIEW, normalize(NORMAL))), 4.0);
 		vec3 warm = mix(vec3(1.10, 0.52, 0.16), vec3(0.90, 0.40, 0.13) * (0.70 + 0.45 * fold), cloth);
 		ALBEDO = vec3(0.012, 0.013, 0.016) + 0.10 * cloth * vec3(0.72, 0.62, 0.50) * (0.6 + 0.4 * fold) * (1.0 - lit_glass);
-		EMISSION = warm * lit_glass * 1.35 + mirror * mix(0.34, 1.0, fres) * (1.0 - 0.80 * mv_sky.x);
+		EMISSION = warm * lit_glass * 1.35 + mirror * mix(0.24, 0.85, fres) * (1.0 - 0.80 * mv_sky.x);
 	}
 	ROUGHNESS = 0.83;
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
