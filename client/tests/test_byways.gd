@@ -518,7 +518,9 @@ func _count() -> Dictionary:
 	var C = g.sys("craft")
 	var el = g.sys("elements")
 	B.marks.reset()
-	return {"nodes": Play.built(B), "hotspots": g.sys("interact").list.filter(_ours).size(), "things": C.parts.size() if C and C.get("parts") is Array else 0,
+	var foes: Array = g.sys("combat").enemies.filter(func(e): return not e.dead and e.camp is Dictionary and str(e.camp.get("id", "")) == "byway")
+	return {"nodes": Play.built(B), "hotspots": g.sys("interact").list.filter(_ours).size(), "foes": foes.size(),
+		"things": C.parts.size() if C and C.get("parts") is Array else 0,
 		"winds": el.winds.filter(func(w): return not w.get("dead", false)).size() if el and el.get("winds") is Array else 0}
 
 
