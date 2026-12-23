@@ -1,0 +1,77 @@
+extends RefCounted
+## systems/world/ground_skin.gd: the ground's near and far material. The far one is the same shader body without what has
+## faded before it begins, so the two must agree in their parameters and in where the fades end.
+
+const Skin := preload("res://systems/world/ground_skin.gd")
+const Look := preload("res://systems/look/look.gd")
+
+
+func run(t) -> void:
+	# where the far one may begin: the constants of the shader, and the lens and the screen that move them
+	var body := FileAccess.get_file_as_string("res://render/terrain_body.gdshaderinc")
+	var fade := RegEx.create_from_string("const float DET_FAR = ([\\d.]+);").search(body)
+	t.ok(fade != null and is_equal_approx(float(fade.get_string(1)), Skin.FADE), "the lawn's detail ends where the far ground may begin")
+	var step := RegEx.create_from_string("float step_k = clamp\\(log2\\(max\\(aa, [\\d.]+\\) / ([\\d.]+)\\)").search(body)
+	t.ok(step != null and absf(float(step.get_string(1)) * 16.0 - Skin.FINE) < 1e-4, "... and the rock's near strokes (four octaves up)")
+	t.ok(Skin.reach(55.0, 1080.0) > 215.0 and Skin.reach(55.0, 1080.0) < 235.0, "at 1080 lines that is %.0f m" % Skin.reach(55.0, 1080.0))
+	t.ok(Skin.reach(20.0, 1080.0) > 2.5 * Skin.reach(55.0, 1080.0) and Skin.reach(55.0, 2160.0) > 440.0, "a long lens and a fine screen push it out")
+	t.eq(Skin.reach(55.0, 360.0), Skin.FADE, "never nearer than the lawn's own fade")
+
+	# one body, the same uniforms
+	var names := []
+	for kind in ["terrain", "terrain_far"]:
+		var row := []
+		for u in Look.shader(kind).get_shader_uniform_list():
+			row.append(u.name)
+		names.append(row)
+	t.ok(names[0].size() > 30 and names[0] == names[1], "both shaders take the same %d parameters" % names[0].size())
+
+	# a piece goes over once it is far enough off, and comes back only when it is clearly nearer
+	var m := ShaderMaterial.new()
+	m.shader = Look.shader("terrain")
+	m.set_shader_parameter("path_width", 1.7)
+	var skin := Skin.new(m, Look.shader("terrain_far"))
+	t.ok(skin.far != skin.near and skin.far.get_shader_parameter("path_width") == 1.7, "the far one starts with what the near one has")
+	skin.put("sea_level", 0.25)
+	t.eq([skin.near.get_shader_parameter("sea_level"), skin.far.get_shader_parameter("sea_level")], [0.25, 0.25], "what is put reaches both")
+	var piece := MeshInstance3D.new()
+	piece.mesh = BoxMesh.new()
+	(piece.mesh as BoxMesh).size = Vector3(100, 20, 100)
+	piece.position = Vector3(0, 0, 0)
+	t.root.add_child(piece)
+	skin.wear(piece)
+	t.ok(piece.material_override == skin.near, "a new piece wears the whole shader")
+	var line: float = Skin.reach(55.0, 1080.0) + Skin.SLACK
+	var worn := []
+	for d: float in [10.0, line + 0.5 * Skin.HOLD, line + 2.0 * Skin.HOLD, line + 0.5 * Skin.HOLD, line - 10.0]:   # metres from its side
+		skin.follow(Vector3(50.0 + d, 0, 0), 55.0, 1080.0)
+		worn.append(piece.material_override == skin.far)
+	t.eq(worn, [false, false, true, true, false], "it goes over past the line and comes back within it")
+	skin.follow(Vector3(50.0 + line + 100.0, 0, 0), 55.0, 1080.0)
+	var gone: bool = piece.material_override == skin.far
+	skin.follow(Vector3(50.0 + line + 100.0, 0, 0), 25.0, 1080.0)
+	t.ok(gone and piece.material_override == skin.near, "a zoom brings the detail back without a step")
+	piece.queue_free()
+
+	# the world: what lies about the camera wears the near one, the far hills the far one, and every piece one of them
+	await t.boot()
+	var w = t.root.get_node("G").sys("world")
+	if w == null or not w.ready_ok or w.skin == null:
+		t.fail("no world")
+		return
+	await t.frames(3)
+	var off := []
+	for u: String in names[0]:
+		if w.skin.near.get_shader_parameter(u) != w.skin.far.get_shader_parameter(u):
+			off.append(u)
+	t.ok(off.is_empty(), "the game keeps the two alike (%s)" % ", ".join(off))
+	var c: Camera3D = w._camera()
+	var count := {"near": 0, "far": 0, "wrong": 0}
+	for n: MeshInstance3D in w.skin._pieces:
+		var box: AABB = n.global_transform * n.mesh.get_aabb()
+		var d := c.global_position.distance_to(c.global_position.clamp(box.position, box.end))
+		var is_far: bool = n.material_override == w.skin.far
+		count["far" if is_far else "near"] += 1
+		if (n.material_override != w.skin.near and not is_far) or (is_far and d < w.skin.out - Skin.SLACK) or (not is_far and d > w.skin.out + Skin.HOLD + Skin.STEP):
+			count.wrong += 1
+	t.ok(count.near > 3 and count.far > 300 and count.wrong == 0, "tiles and rocks wear the one for their distance (%s)" % count)

@@ -102,7 +102,8 @@ var _texs: Dictionary = {}       # texture id -> Texture2D
 var _anchors: Dictionary = {}
 var _water: Dictionary = {}
 var _pools: Array = []
-var _terrain_mat: ShaderMaterial
+var _terrain_mat: ShaderMaterial     # what the ground wears close by
+var skin: RefCounted = null          ## the ground's two materials (systems/world/ground_skin.gd): its parameters are set there
 var _data_tex: ImageTexture          # the web terrain data texture (r height, g path m, b river m, a wall shade)
 var _wall_tex: ImageTexture          # which way a whole wall faces: the normals of its heights smoothed over 16 m, at 8 m a texel
 var districts = preload("res://systems/world/districts.gd").new()
@@ -299,6 +300,7 @@ func setup() -> void:
 	if opening:
 		await _progress(0.34, "flora")
 	_hook_look()
+	skin = preload("res://systems/world/ground_skin.gd").new(_terrain_mat, _look_cls.shader("terrain_far") if _look_cls else null)
 	grove.setup(root, _look_cls, str(q.get("name", "high")), {"tree": R.tree, "plant": R.plant, "shade": R.cast_tree})
 	for id: String in _protos:   # readers of a crown's box see the body that is drawn; height and stem radius are the bake's
 		if grove.takes(id) and id.begins_with("flora_"):
@@ -954,8 +956,8 @@ func set_flooded(on: bool) -> void:
 ## The save and physics already use the final flooded heights. A skip
 ## clears the front even when uploads haven't reached the screen yet.
 func lake_front(origin: Vector2, radius: float) -> void:
-	if _terrain_mat:
-		_terrain_mat.set_shader_parameter("lake_front", Vector3(origin.x, origin.y, radius))
+	if skin:
+		skin.put("lake_front", Vector3(origin.x, origin.y, radius))
 
 
 ## The look's grass stands on the flooded heights while the lake is flooded (its rings read the dry field otherwise).
@@ -1353,6 +1355,9 @@ func _process(dt: float) -> void:
 	_hearth.update(pl.pos if pl else p, Time.get_ticks_msec() * 0.001)
 	_contacts.update(p, pl, G.sys("cast"), _hearth.room, _hearth.ROOMS)
 	var sk = G.sys("sky")
+	if c:
+		var view: Viewport = sk.view if sk and sk.get("view") else c.get_viewport()   # (the one that draws the world)
+		skin.follow(p, c.fov, view.size.y * view.scaling_3d_scale)
 	if sk and districts.active:
 		districts.tick(sk)
 	_lamps.update(p, maxf(float(sk.weather.night), float(sk.weather.eclipse) * 0.8) if sk else 0.0, dt, self)
@@ -1813,10 +1818,10 @@ func _attach_tile(r: Array) -> void:
 		mi = MeshInstance3D.new()
 		mi.name = "terrain_%d_%d" % [k.x, k.y]
 		mi.position = Vector3(-HALF + (k.x + 0.5) * CHUNK, 0, -HALF + (k.y + 0.5) * CHUNK)
-		mi.material_override = _terrain_mat
 		root.add_child(mi)
 		t.node = mi
 	mi.mesh = mesh
+	skin.wear(mi)
 	understory.attach(mi, r[6])
 	t.lod = r[2]
 	t.ver = r[3]

@@ -39,7 +39,7 @@ struct MvRock {
 // and away from it, blocks of 20 x 30 m break them, within ~150 m lie the chips broken off the blocks, within ~70 m a finer
 // break (2 x 3 m). Nothing starts anew at a bed: planes that end at every bed read as courses of masonry.
 // big = the size of the blocks here (1 = 20 m).
-MvRock mv_rock(vec2 q, float aa, float big) {
+MvRock mv_rock(vec2 q, float aa, float big, bool close_by) {
 	float s = aa / big;
 	vec2 size = vec2(20.0, 30.0) * big;
 	vec4 b = rock_cut(0.0, q, aa, vec2(62.0, 150.0) * big, -0.12, 0.71), a = rock_cut(0.0, q, aa, size, 0.2, 0.0);
@@ -53,14 +53,14 @@ MvRock mv_rock(vec2 q, float aa, float big) {
 	r.rim = 1.0 - smoothstep(0.0, 0.8, a.a);
 	r.part = b.r;
 	float kc = 1.0 - smoothstep(0.03, 0.08, s);
-	if (kc > 0.0) {
+	if (close_by && kc > 0.0) {
 		vec4 c = rock_cut(1.0, q, aa, size, 0.2, 0.0);
 		r.tilt += (c.rg - CHIP_REST.xy) * FACET_TILT * kc;
 		r.tone += 1.5 * (c.b - CHIP_REST.z) * kc;
 		r.joint = max(r.joint, rock_joint(c.a, size.x, 0.05, aa) * 0.5 * kc * smoothstep(0.5, 0.62, c.b));
 	}
 	float kf = 1.0 - smoothstep(0.05, 0.11, aa);
-	if (kf > 0.0) {
+	if (close_by && kf > 0.0) {
 		vec4 f = rock_cut(0.0, q, aa, vec2(2.2, 3.1), 0.25, 0.71);
 		r.tilt += (f.rg - FACET_REST.xy) * FACET_TILT * 0.42 * kf;
 		r.tone += 1.7 * (f.b - FACET_REST.z) * kf;

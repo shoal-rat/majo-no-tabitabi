@@ -89,7 +89,7 @@ var _calm := PackedVector4Array()   # sheltered rounds on the sea plane: x, z, r
 var _clear_bay := Vector4.ZERO   # r21: a sheltered clear bay (render/water.gdshader clear_bay; systems/world/landforms.gd)
 var _calm_trial := Vector4.ZERO
 var _shore_calm := Vector4.ZERO  # what the terrain last got of it
-var _ground: ShaderMaterial      # the terrain's material that has the foam's tile
+var _ground: RefCounted          # the ground (world/ground_skin.gd) that has the foam's tile
 var _ground_sky := Projection()  # the sky probe's view the terrain last got
 var _trial_rx := 0.0
 var _flooded := false
@@ -794,22 +794,22 @@ func _process(dt: float) -> void:
 		for m: ShaderMaterial in _mats:
 			m.set_shader_parameter("calm_trial", _calm_trial)
 	# the ground beside the sea asks the same surf where each wave stands (render/shore.gdshaderinc)
-	var ground = _world.get("_terrain_mat") if _world else null
-	if ground is ShaderMaterial:
-		ground.set_shader_parameter("shore", Vector4(_wtime, sea_level, 1.0, 0.0))
+	var ground = _world.get("skin") if _world else null
+	if ground:
+		ground.put("shore", Vector4(_wtime, sea_level, 1.0, 0.0))
 		if ground != _ground:
 			_ground = ground
-			ground.set_shader_parameter("foam_tex", mat.get_shader_parameter("wave_tex"))
-			ground.set_shader_parameter("sky_tex", sky_probe.texture())
-			ground.set_shader_parameter("flow_tex", _flow_tex)
-			ground.set_shader_parameter("calm_rounds", _calm)
-			ground.set_shader_parameter("calm_n", _calm.size())
+			ground.put("foam_tex", mat.get_shader_parameter("wave_tex"))
+			ground.put("sky_tex", sky_probe.texture())
+			ground.put("flow_tex", _flow_tex)
+			ground.put("calm_rounds", _calm)
+			ground.put("calm_n", _calm.size())
 		if _ground_sky != sky_probe.view_proj:      # the flooded rice beds hold the same sky
 			_ground_sky = sky_probe.view_proj
-			ground.set_shader_parameter("sky_vp", _ground_sky)
+			ground.put("sky_vp", _ground_sky)
 		if _shore_calm != _calm_trial:
 			_shore_calm = _calm_trial
-			ground.set_shader_parameter("shore_calm", _calm_trial)
+			ground.put("shore_calm", _calm_trial)
 	for m: ShaderMaterial in _mats:
 		m.set_shader_parameter("w_time", _wtime)
 		if rings or _ring_was:

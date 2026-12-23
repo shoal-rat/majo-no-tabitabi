@@ -3,6 +3,8 @@ extends RefCounted
 ## shader that includes it reads (and writes) the uniform instead. It mostly compiles, and the colours are quietly wrong. So no
 ## name in the shared includes may be the name of a uniform where it is used.
 
+## (the clouds hand their pixel's width on under the uniform's own name: the same number either way)
+const SAME := {"systems/weather/cloud_view.gdshader": "px", "systems/weather/cloud_keep.gdshader": "px"}
 const ROOTS := ["res://render", "res://systems", "res://ui", "res://actors", "res://core"]
 
 var _type := RegEx.create_from_string("\\b(?:float|int|uint|bool|[iu]?vec[234]|mat[234]|sampler\\w+)\\s+([^;{}]*)")
@@ -22,17 +24,19 @@ func run(t) -> void:
 	var bad := []
 	for path: String in shaders:
 		var code := _read(path)
-		var uniforms := {}
-		for m in _uniform.search_all(code):
-			var words := _word.search_all(m.get_string(1).get_slice("[", 0))
-			if words.size():
-				uniforms[words[-1].get_string()] = true
+		var uniforms := _uniforms(code)
 		var all := {}
 		var seen := {}
 		for m in _include.search_all(code):
 			_gather(m.get_string(1), seen, all)
+		for path_in: String in seen:       # (render/terrain_body.gdshaderinc: a body two shaders share has its own)
+			uniforms.merge(_files[path_in].uniforms)
 		var open := []
 		var used := {}
+		for stage in ["vertex", "fragment", "light"]:
+			if all.has(stage):
+				used[stage] = true
+				open.append(stage)
 		for m in _call.search_all(code):
 			if all.has(m.get_string(1)) and not used.has(m.get_string(1)):
 				used[m.get_string(1)] = true
@@ -40,13 +44,22 @@ func run(t) -> void:
 		while open.size():
 			var name: String = open.pop_back()
 			for n: String in all[name][0]:
-				if uniforms.has(n):
+				if uniforms.has(n) and SAME.get(path.trim_prefix("res://"), "") != n:
 					bad.append("%s: %s in %s()" % [path.trim_prefix("res://"), n, name])
 			for c: String in all[name][1]:
 				if all.has(c) and not used.has(c):
 					used[c] = true
 					open.append(c)
 	t.ok(bad.is_empty(), "no shared function reads a uniform by accident (%s)" % ", ".join(bad.slice(0, 6)))
+
+
+func _uniforms(code: String) -> Dictionary:
+	var out := {}
+	for m in _uniform.search_all(code):
+		var words := _word.search_all(m.get_string(1).get_slice("[", 0))
+		if words.size():
+			out[words[-1].get_string()] = true
+	return out
 
 
 func _walk(dir: String, out: Array) -> void:
@@ -79,7 +92,7 @@ func _gather(path: String, seen: Dictionary, all: Dictionary) -> void:
 
 
 func _scan(code: String) -> Dictionary:
-	var row := {"in": [], "fn": {}}
+	var row := {"in": [], "fn": {}, "uniforms": _uniforms(code)}
 	for m in _include.search_all(code):
 		row.in.append(m.get_string(1))
 	for m in _head.search_all(code):
