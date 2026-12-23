@@ -678,6 +678,7 @@ func _race_api() -> void:
 	t.ok(await R.until(func(): return CO.state("fran").done, 4.0), "leader race: reaches the last point (13 m/s)")
 	CO.stop("fran")
 	t.eq(CO.state("fran").mode, "", "leader: stop() lets her go")
+	await _far_from_the_way(CO)
 	# At a right-angle bend the distance to the teacher need not
 	# mean the pupil is behind. Walking away on another path still does.
 	var walk: Dictionary = CO._new("fran", "leader", false)
@@ -719,6 +720,29 @@ func _race_api() -> void:
 				if child.done:
 					break
 			t.ok(child.done, "outside rider reaches the belfry at %d Hz, lane %s" % [hz, side])
+
+
+## The step is continued in another country: who leads waits where the way begins. They used to join her there, set out across
+## the map at their own pace, be outflown, and stand out there for good.
+func _far_from_the_way(CO) -> void:
+	var kids := ["e2KidA", "e2KidB", "e2KidC"]
+	var a: Vector3 = P.pos + Vector3(900, 40, 0)
+	var way := [a, a + Vector3(0, 0, 40)]
+	CO.begin_leader({"npc": kids, "broom": true, "points": way}, {}, PackedVector3Array(way))
+	await R.wait(1.0)
+	for i in 3:
+		var c: Dictionary = CO._c[kids[i]]
+		t.ok(c.waiting and _flat_d(c.pos, a) < 3.0, "leader: she is far away, he waits where the way begins (%.1f m from it)" % _flat_d(c.pos, a))
+		t.ok(_flat_d(c.pos, CO._c[kids[(i + 1) % 3]].pos) > 1.0, "leader: side by side, not in one another")
+	var pupil := {"pos": a + Vector3(6, 0, 0)}
+	for k in 30:
+		CO._lead(CO._c[kids[0]], pupil, 0.05)
+	t.ok(int(CO._c[kids[0]].i) == 1, "leader: she comes, and he goes on")
+	for id in kids:
+		CO.stop(id)
+	CO.leader("fran", [P.pos + Vector3(90, 0, 0)], {"broom": true})
+	t.ok(_flat_d(CO._c["fran"].pos, P.pos) < 66.0, "leader: a way that begins near her is led from her side as ever")
+	CO.stop("fran")
 
 
 # ---- K3 thinking board (deduce) ----------------------------------------------------------------------------------------

@@ -502,9 +502,11 @@ A board: `{slots: [{id, card, doubt?: dlg}], doubt?: dlg, done?: dlg}`. Text: `s
   `delay` s later, 1.4 m to the side, and catches up at up to 1.4 × her speed when she falls further behind. Where
   Elaina's line passed within `bump_r` of a `bumps` anchor (an awning), the follower bumps there: a 0.9 s stop with a
   wobble, `kit:bump {npc, at}`, `lines.bump`, vars `bumps`.
-- An npc staged more than 60 m from her joins beside her (6 m ahead of a leader, 3 m behind a follower). A broom
-  leader flies 2.2 m over ground points (a point's `y` sets its own). With an npc leading there are no marks unless
-  the step's `trail` asks. Built as `systems/story/kit/companions.gd`.
+- An npc staged more than 60 m from her joins beside her (6 m ahead of a leader, 3 m behind a follower). When she is
+  more than 150 m from the first point as the step begins (a journey continued in another country), a leader waits for
+  her at that point instead, several side by side; a race does not wait. A broom leader flies 2.2 m over ground points
+  (a point's `y` sets its own). With an npc leading there are no marks unless the step's `trail` asks. Built as
+  `systems/story/kit/companions.gd`.
 - API for scene scripts: `kit.companions.leader(npc, points, {broom, wait, speed, race})` · `follower(npc, {broom, delay,
   gap, bumps, bump_r})` · `stop(npc)` · `state(npc)` → {mode, waiting, done, bumps}. The kit moves the npc through
   `cast.air_pose` / `walk_pose` (a ring buffer of her path; nothing allocated per frame).
