@@ -330,16 +330,13 @@ func spikes() -> void:
 			bell(peak * (0.52 + j * 0.063), axis, 0.053 - j * 0.0041, 0.05 * (j % 3))
 
 
-# A low tuft of heather: a crowd of upright sprays, in flower from a third of the way up, over its own dark twigs.
+# A cushion of heather: short sprigs crowded on a low dome, pale where they catch the sky, dusky down its sides.
 func heath() -> void:
-	mound(-U * 0.05, 0.20, 0.10, Color("2f3a1e"), Color("4b5a2a"), 6)
+	mound(-U * 0.05, 0.29, 0.22, Color("333a22"), Color("6d5a5c"), 7)
 	for i in 84:
-		var q := strewn(i)
-		var far := sqrt(q.x)       # 0 in the middle of the tuft .. 1 at its rim
-		var out := radial(q.y * TAU)
-		var n := (out * far * 0.85 + U * (1.05 - 0.6 * far)).normalized()
-		var d := (U + out * far * 0.42 + radial(i * 1.7) * 0.16).normalized() * (0.25 - 0.09 * far + 0.03 * sin(i * 4.1))
-		spray(out * far * 0.23 + U * (0.02 - 0.06 * far), d, 0.019 + 0.003 * sin(i * 2.3), n, Color("46592c"), Color.WHITE.darkened(0.12 + 0.16 * far + 0.10 * sin(i * 3.3)), BLOOM)
+		var n := outward(i, 0.08, 0.98)
+		var d := (U + n * 0.7 + radial(i * 1.7) * 0.3).normalized() * (0.095 + 0.022 * sin(i * 4.1))
+		spray(Vector3(n.x * 0.28, n.y * 0.19 - 0.03, n.z * 0.28), d, 0.024 + 0.005 * sin(i * 2.3), n, Color("5a6034"), Color.WHITE.darkened(0.34 - 0.26 * n.y + 0.08 * sin(i * 3.3)), BLOOM)
 
 
 # A bush of two heads: short shoots overlapping like feathers over dark hollows, its crown a mass of golden spikes.
