@@ -75,17 +75,28 @@ func _silk(a: Array, role: String) -> bool:
 		elif panel.size() == 135:
 			bows.append(panel)
 	bands.sort_custom(func(x, y): return x[0] < y[0])
-	var spans := [Vector2(0.077, 0.175)]
+	# Up the crown: a band's middle, half its width, its slant, and where round the crown it stands highest. The older witch
+	# wears two broad ones wound aslant; the model's other two rings go.
+	var spans := [Vector4(0.126, 0.049, 0.012, 0.155)]
 	if role == "fran":
-		spans = [Vector2(0.055, 0.115), Vector2(0.145, 0.189), Vector2(0.218, 0.247), Vector2(0.27, 0.29)]
-	if bands.size() != spans.size():
+		spans = [Vector4(0.118, 0.034, 0.055, 0.02), Vector4(0.232, 0.032, 0.030, 0.14)]
+	if bands.size() < spans.size():
 		return false
+	var spare := {}
 	for k in bands.size():
-		var span: Vector2 = spans[k]
+		var span: Vector4 = spans[mini(k, spans.size() - 1)]
 		for i in bands[k][1]:
 			var u := uv[i].x
-			var t := lerpf(span.x, span.y, 1.0 - uv[i].y) + 0.012 * sin(TAU * u + 0.6)
-			p[i] = _over(u, t)
+			p[i] = _over(u, span.x + span.y * (1.0 - 2.0 * uv[i].y) + span.z * cos(TAU * (u - span.w)))
+			if k >= spans.size():
+				spare[i] = true
+	if not spare.is_empty():
+		var tri: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var kept := PackedInt32Array()
+		for i in range(0, tri.size(), 3):
+			if not spare.has(tri[i]):
+				kept.append_array(tri.slice(i, i + 3))
+		a[Mesh.ARRAY_INDEX] = kept
 	if not bows.is_empty():
 		var clasp := _over(0.887, 0.133)
 		for panel in bows:
