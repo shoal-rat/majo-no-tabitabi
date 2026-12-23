@@ -39,7 +39,6 @@ func attach(root: Node3D, body: StaticBody3D, rock: Material, noise: Texture2D, 
 		if g._tri.is_empty() and g.bed._tri.is_empty():
 			continue
 		_solid(body, g.footings, "ford_" + key)
-		_solid(body, g.ribs, "rib_" + key)
 		var m := MeshInstance3D.new()
 		m.name = "wonder_" + key
 		m.mesh = g.compose(mat,rock)
