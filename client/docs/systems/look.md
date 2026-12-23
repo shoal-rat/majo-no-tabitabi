@@ -820,7 +820,7 @@ the painted face, the outlines) and each surface takes light as what it is.
   (sRGB 160, 111, 96 at 10:30), now soft peach (191, 143, 128).
 - **Hair sheen band**: a Kajiya-Kay highlight around the strand's run. The run goes from the crown whorl over the head
   and down its length (bind space → posed by the head frame → view, a vertex varying). Each lock shifts it by its
-  own noise (`v_hn`: the hair's painterly grain, vertical-stretched value noise in the head's frame, read again at no
+  own noise (`v_own.y`: the hair's painterly grain, vertical-stretched value noise in the head's frame, read again at no
   cost), so the band's edge breaks lock by lock.
   Full on the crown and fringe, 0.3 down the hanging lengths. It replaces the web's fixed ring; silver hair gets it too
   (× 1.3 its extras strength, under the painted lock planes); other hair × 0.8 of its band strength. Combed hair draws
