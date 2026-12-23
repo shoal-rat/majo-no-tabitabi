@@ -90,6 +90,11 @@ func run(t) -> void:
 	if G.quality.get("name") == "low":
 		return
 	_sheet = Image.load_from_file(ProjectSettings.globalize_path("res://render/tex/hair_strands.png"))
+	var slits := 0
+	for y in int(_sheet.get_height() * 0.2):
+		for x in _sheet.get_width():
+			slits += int(_sheet.get_pixel(x, y).a < 0.6)
+	t.eq(slits, 0, "the painted locks are whole above their splits: a slit there shows the skin")
 	var heads := []
 	for id: String in Groom.WORN:
 		heads.append([id, Groom.WORN[id].style])
