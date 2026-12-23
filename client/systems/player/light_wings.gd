@@ -1,7 +1,8 @@
 extends MeshInstance3D
 ## The wings the wind lends her: 43 feathers of light a side in three rows, one mesh, folded and beaten by its shader.
-## They open with one deep beat, ride still, breathe in a lift, spread and cup the air on the last metres before the
-## ground, and go out in flakes when she lets go. The hand trails a thin line of light from each tip at speed.
+## They open with one deep beat, ride still, breathe in a lift, answer a gust at her back with a beat and spread to it,
+## lie back in a head wind, cup the air on the last metres before the ground, and go out in flakes when she lets go. The
+## hand trails a thin line of light from each tip at speed.
 ## Seen from behind like a bird's: the arm rises from the shoulder blades, the long feathers fan from the hand. From a
 ## barn owl's spread wing (the rounded hand, the even rows of coverts) and the gilded wings of Fra Angelico's angels.
 ##
@@ -26,6 +27,7 @@ var _fan := 1.0
 var _flare := 0.0
 var _mat: ShaderMaterial
 var _trails := []
+var _sound                    # the air over them (audio.gd AudioLoop)
 
 
 func _init() -> void:
@@ -65,28 +67,33 @@ func update(dt: float, on: bool, P) -> void:
 	var brake: float = clampf((FLARE - gap) / 1.6, 0.0, 1.0) if fly and P.vel.y < 0.2 else 0.0
 	_flare = Broom.damp(_flare, brake, 9.0, dt)
 	var lift: float = P.wings_lift
+	var tail: float = P.wings_tail if fly else 0.0
+	var push := maxf(tail, 0.0)
 	var rush := clampf((P.speed - 6.0) / 8.0, 0.0, 1.0)
-	_next -= dt
+	_next -= dt * (1.0 if push < 0.6 else 4.0)
 	if on and _next <= 0.0 and _beat < 0.1 and lift < 0.2 and _flare < 0.1:
 		_next = 3.2 + 1.7 * absf(sin(_ph + P.pos.x))
 		_ph = 0.0
-		_beat = 0.34                   # a lazy beat now and then
+		_beat = lerpf(0.34, 0.62, smoothstep(0.4, 0.9, push))     # a lazy beat now and then, a real one into a gust
 	var hold := maxf(0.55 * _flare, 0.16 * lift)
 	_beat = maxf(hold, _beat - dt * 0.62)
 	_ph += dt * lerpf(5.6, 11.0, maxf(_flare, 0.35 * lift))
-	_sweep = Broom.damp(_sweep, lerpf(0.26, 0.66, rush) - 0.62 * _flare - 0.16 * lift, 5.0, dt)
-	_fan = Broom.damp(_fan, lerpf(1.04, 0.84, rush) + 0.10 * lift + 0.16 * _flare, 5.0, dt)
+	_sweep = Broom.damp(_sweep, lerpf(0.26, 0.66, rush) - 0.62 * _flare - 0.16 * lift - 0.24 * tail, 5.0, dt)
+	_fan = Broom.damp(_fan, lerpf(1.04, 0.84, rush) + 0.10 * lift + 0.16 * _flare + 0.16 * push, 5.0, dt)
 	var o := 1.0 - pow(1.0 - _open, 2.4)
 	if on and _open < 1.0:
 		o *= 1.0 + 0.14 * sin(_open * PI)      # it opens a little too far, and settles
 	var w = G.sys("weather")
 	var night: float = float(w.state.night) if w else 0.0
 	_mat.set_shader_parameter("wing", Vector4(o, _ph, _sweep, _fan))
-	_mat.set_shader_parameter("air", Vector4(_beat, P.bank, 0.25 + 0.55 * rush + 0.6 * lift, lerpf(0.97, 1.12, night)))
+	_mat.set_shader_parameter("air", Vector4(_beat, P.bank, 0.25 + 0.55 * rush + 0.6 * lift + 0.5 * absf(tail),
+		lerpf(0.97, 1.12, night) * (1.0 + 0.16 * push)))
 	if fly and _trails.is_empty():
 		_trail_start()
-	# the air writes a line behind each tip when she hurries or leans into a turn
-	var line := clampf(0.75 * rush + 1.2 * absf(P.bank) - 0.22, 0.0, 1.0) * _open
+	# the air writes a line behind each tip when she hurries, leans into a turn or has the wind behind her
+	var line := clampf(0.75 * rush + 1.2 * absf(P.bank) + 0.6 * push - 0.22, 0.0, 1.0) * _open
+	if _sound:
+		_sound.set_vol((0.07 + 0.20 * rush + 0.22 * push + 0.12 * lift) * _open)
 	for i in _trails.size():
 		var p := global_transform * _tip(1.0 if i == 0 else -1.0, o, P.bank)
 		_trails[i].intensity = 1.5 * line
@@ -120,12 +127,18 @@ func _trail_start() -> void:
 		return
 	for i in 2:
 		_trails.append(f.trail({"color": Color("fff4cf"), "color2": Color("ffc55e"), "width": 0.035, "life": 0.42}))
+	var au = G.sys("audio")
+	if au:
+		_sound = au.loop("broom_loop", {"vol": 0.0, "smooth": 3.0})
 
 
 func _trail_stop() -> void:
 	for tr in _trails:
 		tr.stop()
 	_trails.clear()
+	if _sound:
+		_sound.stop(0.35)
+		_sound = null
 
 
 func _exit_tree() -> void:

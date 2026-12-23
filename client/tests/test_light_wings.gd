@@ -1,8 +1,8 @@
 extends RefCounted
 ## Her own wings (the glide in systems/player/player.gd, systems/player/light_wings.gd), flown on the test ground: they
 ## open when jump is held on the way down, carry her at 9.5 m/s with 2.3 m/s of sink, fold when she lets go, are out of
-## breath when she is, rise in a lift, set her down softly, make too little noise for a beast to turn round, and stay
-## shut over a pass whose bell is still asleep.
+## breath when she is, rise in a lift, answer a gust from behind and a wind from ahead, set her down softly, make too
+## little noise for a beast to turn round, and stay shut over a pass whose bell is still asleep.
 
 var t
 var g
@@ -35,6 +35,7 @@ func run(t_) -> void:
 	await _fold()
 	await _breath()
 	await _lift()
+	await _tail_wind()
 	await _down_softly()
 	await _broom()
 	await _quiet()
@@ -104,9 +105,7 @@ func _numbers() -> void:
 	var s0: float = P.stam.value
 	await _ticks(60)
 	t.ok(absf((s0 - P.stam.value) - 4.0) < 0.4, "a second costs 4 of her strength (%.2f)" % (s0 - P.stam.value))
-	t.ok(9.5 < 13.0 and P.SPRINT < 9.5, "faster than her feet")
-	var b = g.sys("player").broom
-	t.ok(b == null or not ("speed" in b) or 9.5 < 15.0, "slower than the broom")
+	t.ok(P.GLIDE_SPEED > P.SPRINT and P.GLIDE_SPEED < Broom.CRUISE * 0.7, "faster than her feet, far slower than the broom")
 	I.sim_move(0, 0)
 	I.sim_up("jump")
 
@@ -173,6 +172,34 @@ func _lift() -> void:
 	t.ok(top > 0.5, "a lift carries her up (%.1f m/s)" % top)
 	t.ok(P.wings_lift > 0.0, "and the wings know it")
 	I.sim_up("jump")
+
+
+## A gust at her back: the speed gains what the wind has always given, and the wings spread to it; in her face they lie back.
+func _tail_wind() -> void:
+	var E = g.sys("elements")
+	if E == null:
+		return
+	await _drop(45.0)
+	I.sim_move(0, 1)
+	I.sim_down("jump")
+	await _ticks(120)
+	var calm := {"v": _level(), "fan": P._wings._fan, "sweep": P._wings._sweep}
+	E.add_wind({"kind": "gust", "pos": P.pos + Vector3(0, -2, 8), "dir": Vector3(0, 0, 1), "radius": 30.0, "height": 20.0, "strength": 8.0, "duration": 1.6, "visual": false})
+	var beat := 0.0
+	for i in 60:
+		await _ticks(1)
+		beat = maxf(beat, P._wings._beat)
+	t.ok(P.wings_tail > 0.6, "she has the wind at her back (%.2f)" % P.wings_tail)
+	t.ok(P._wings._fan > calm.fan + 0.05 and P._wings._sweep < calm.sweep, "the feathers spread to it")
+	t.ok(beat > 0.45, "one deep beat answers it (%.2f)" % beat)
+	t.ok(_level() > calm.v + 0.4 and _level() < calm.v + 3.0, "it carries her a little faster (%.1f to %.1f m/s)" % [calm.v, _level()])
+	await _ticks(120)
+	calm.sweep = P._wings._sweep
+	E.add_wind({"kind": "gust", "pos": P.pos + Vector3(0, -2, 12), "dir": Vector3(0, 0, -1), "radius": 30.0, "height": 20.0, "strength": 14.0, "duration": 2.6, "visual": false})
+	await _ticks(70)
+	t.ok(P.wings_tail < -0.4 and P._wings._sweep > calm.sweep + 0.05, "in a head wind they lie back (%.2f)" % P.wings_tail)
+	I.sim_up("jump")
+	I.sim_move(0, 0)
 
 
 func _down_softly() -> void:

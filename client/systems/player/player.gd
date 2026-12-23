@@ -147,6 +147,7 @@ var sink_warn := 0.0
 var dive_dip := 0.0
 var bank_t := 0.0
 var wings_lift := 0.0
+var wings_tail := 0.0          # -1 the wind in her face .. 1 a gust at her back (what the wings show of it)
 var squash := 0.0
 var squash_v := 0.0
 var step_vis := 0.0
@@ -1669,13 +1670,16 @@ func _step_glide(dt: float, I: Dictionary) -> void:
 	vel.x = Broom.damp(vel.x, sin(yaw) * fwd, 2.4, dt)
 	vel.z = Broom.damp(vel.z, cos(yaw) * fwd, 2.4, dt)
 	var lift := 0.0
+	var tail := 0.0
 	var el = G.sys("elements")
 	if not wind_landing and el and el.has_method("wind_at"):
 		var w: Vector3 = el.wind_at(pos + Vector3(0, 1, 0))
 		lift = maxf(0.0, w.y)
+		tail = w.x * sin(yaw) + w.z * cos(yaw)
 		vel.x += w.x * 0.6 * dt
 		vel.z += w.z * 0.6 * dt
 	wings_lift = Broom.damp(wings_lift, clampf(lift / 8.0, 0.0, 1.0), 3.0, dt)
+	wings_tail = Broom.damp(wings_tail, clampf(tail / 7.0, -1.0, 1.0), 4.0, dt)
 	var sink := -(GLIDE_SINK * (1.6 if I.sprint else 1.0) * (3.2 if I.down else 1.0))
 	if wind_landing and wind_bank.is_finite():
 		# Ease onto the nearest shelf in one continuous glide. Slow down before

@@ -1,10 +1,12 @@
 extends "res://systems/spells/tryouts/spot.gd"
-## Light wings: five feathers hang in the air along the way down from the bell that lent her the wings, a little to the
+## Light wings: five feathers hang in the air along a way down near the bell that lent her the wings, a little to the
 ## left, a little to the right, with motes drifting from one to the next. Only a gliding witch can take them; each rings
 ## a note higher than the last, and those she has taken stay taken, so a second jump only has to fetch the rest.
+## The data gives the ledge and where the feathers hang on the map; their height follows from the ledge's.
 
 const N := 5
-const REACH := 2.5
+const REACH := 3.0             # to the tip of a wing
+const FALL := 2.3 / 9.5        # m down for every m of a glide (player.gd GLIDE_SINK, GLIDE_SPEED)
 const NOTES := [1.0, 1.122, 1.26, 1.498, 1.682]
 const MOTES := 13              # on the way to every feather
 
@@ -42,19 +44,20 @@ func marker():
 	return from if wanted() else null
 
 
-## The places a glide from the ledge passes, at her own speed and sink.
+## Each feather hangs where a glide from the ledge passes it, at her own speed and sink.
 func _lay_out(bell: String) -> void:
 	_bell = bell
 	var r: Dictionary = A.D.glides[bell]
-	from = Vector3(r.from[0], r.from[1], r.from[2])
-	var f := Vector3(sin(float(r.dir)), 0, cos(float(r.dir)))
-	var side := Vector3(f.z, 0, -f.x)
+	from = Vector3(r.from[0], ground(r.from[0], r.from[1]), r.from[1])
 	line.clear()
-	for i in N:
-		var s := float(r.first) + float(r.step) * i
-		var p := from + f * (9.5 * s) + side * (float(r.weave) * (0.7 + 0.3 * i) * sin(i * 1.9)) + Vector3(0, 2.7 - 2.3 * s, 0)
-		p.y = maxf(p.y, ground(p.x, p.z) + 1.7)
+	var last := from
+	var flown := 0.0
+	for q in r.line:
+		var p := Vector3(q[0], 0.0, q[1])
+		flown += Vector2(p.x - last.x, p.z - last.z).length()
+		p.y = maxf(from.y + 2.7 - FALL * flown, ground(p.x, p.z) + 1.7)
 		line.append(p)
+		last = p
 	at = line[0]
 
 
