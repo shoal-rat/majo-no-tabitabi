@@ -13,6 +13,7 @@ var _have := 0.0
 var _gap := 9.0
 var _wide := 0.0
 var _laid := false
+var _mine: CraftPart           # what her thread held last
 
 
 func enter(restore: bool) -> void:
@@ -31,6 +32,7 @@ func tick(dt: float, near: bool) -> int:
 	for q in run.things:
 		if is_instance_valid(q) and q.held:
 			Timber.unpeg(q)
+			_mine = q
 	_fish_out()
 	var a := place("a")
 	var b := place("b")
@@ -59,9 +61,11 @@ func tick(dt: float, near: bool) -> int:
 	return 0
 
 
-## A beam that rolled into the river comes back to the pile: she need not dive for it.
+## A beam that rolled into the river comes back to the pile: she need not dive for it. The one that slipped from her
+## thread is a try that went wrong, whatever it took along.
 func _fish_out() -> void:
 	var p := place("pile")
+	var slipped := false
 	for q in run.things:
 		if is_instance_valid(q) and not q.held and (q.global_position.y < p.y - 2.6 or Places.flat(q.global_position, p) > 45.0):
 			q.global_position = p + Vector3(randf_range(-0.4, 0.4), 1.2, 0)
@@ -69,7 +73,10 @@ func _fish_out() -> void:
 			q.linear_velocity = Vector3.ZERO
 			q.angular_velocity = Vector3.ZERO
 			B.sfx("splash", {"pos": q.global_position, "vol": 0.6})
-			miss()
+			slipped = slipped or q == _mine
+	if slipped:
+		_mine = null
+		miss()
 
 
 func targets() -> Array:

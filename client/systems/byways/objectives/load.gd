@@ -37,10 +37,9 @@ func _to() -> Vector3:
 	return place("a" if _back else "b")
 
 
-func enter(restore: bool) -> void:
+func enter(_restore: bool) -> void:
 	_back = d.has("back") and str(run.vars.get(str(d.get("by", "")), "")) == str(d.back)
-	if restore or run.things.is_empty():
-		run.clear_things()
+	if run.things.is_empty():
 		Timber.bridge(run, place("a"), place("b"))
 		Timber.peg(run, place("a"), place("b"))
 		if d.has("firm"):
@@ -142,7 +141,8 @@ func _wheel(line: float, reach: float) -> bool:
 	var side := _node.global_basis.x
 	var found := false
 	_under = null
-	for o in ([-reach, 0.0, reach] if reach > 0.0 else [0.0]):
+	for i in 3 if reach > 0.0 else 1:
+		var o := reach * (i if i < 2 else -1)
 		var hit := Timber.top(at.x + side.x * o, at.z + side.z * o, line, 1.1, 1.0)
 		if hit.size() and (not found or hit.y > _on):
 			found = true

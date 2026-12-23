@@ -52,7 +52,10 @@ func exit(how: String) -> void:
 
 
 func _where() -> Vector3:
-	return Places.at({"npc": d.npc}) if d.has("npc") else place("at")
+	if not d.has("npc"):
+		return place("at")
+	var p = B.people.pos_of(str(d.npc))
+	return p if p is Vector3 else Vector3.INF
 
 
 func targets() -> Array:

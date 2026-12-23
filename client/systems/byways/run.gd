@@ -7,6 +7,7 @@ extends RefCounted
 const Cond := preload("res://systems/byways/cond.gd")
 const Effects := preload("res://systems/byways/effects.gd")
 const Loader := preload("res://systems/byways/loader.gd")
+const Timber := preload("res://systems/byways/timber.gd")
 
 var B
 var id := ""
@@ -64,6 +65,11 @@ func enter(to: String, restore := false, hold := 0.0) -> void:
 			log.append(to)
 		rec["log"] = log
 		Effects.do(def.get("enter"), self)
+	elif things.is_empty():
+		# what she had built before the journey was loaded (the quest's `keeps`: [{nodes, timber}])
+		for row in q.get("keeps", []):
+			if (row.nodes as Array).has(to):
+				Timber.again(self, row.timber)
 	waiting = Cond.first_unmet(_when(), self)
 	if waiting == "":
 		_begin(restore)

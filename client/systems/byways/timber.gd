@@ -1,10 +1,11 @@
 extends RefCounted
 ## timber — the long squared beams and broad planks of the broken bridge, parts for her star thread like the craft's own
 ## (systems/craft): their specs are put beside the craft's catalog, their bodies are plain CraftParts. pile() lays the
-## baker's timber out, bridge() lays a sound one across (a journey loaded after the bridge was built stands on that),
-## peg() hammers down what lies across, way() is where a wheel would run from edge to edge, top() the board under one point.
+## baker's timber out, bridge() lays a sound one across, again() what a loaded journey had built, peg() hammers down what
+## lies across, way() is where a wheel would run from edge to edge, top() the board under one point.
 
 const Props := preload("res://systems/byways/props.gd")
+const Places := preload("res://systems/byways/places.gd")
 const SIZES := {"bw_beam": Vector3(0.36, 0.28, 10.4), "bw_deck": Vector3(1.7, 0.09, 0.62)}
 const LAYER := 16
 const PINE := Color("dcb67e")       # freshly sawn
@@ -48,16 +49,34 @@ static func part(run, t: String, at: Vector3, basis: Basis) -> CraftPart:
 	if C == null:
 		return null
 	var p: CraftPart = C.spawn(t, at, {"basis": basis, "persistent": true})
+	# a journey loaded far from here: no quay stands under it yet. The craft lets go of it when she is near.
+	var P = G.sys("player")
+	if P and Places.flat(P.pos, at) > 145.0:
+		p.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+		p.freeze = true
 	run.things.append(p)
 	return p
 
 
-static func pile(run, at: Vector3, yaw: float) -> void:
+static func pile(run, at: Vector3, yaw: float, gone := 0) -> void:
 	var b := Basis(Vector3.UP, yaw)
-	for i in 2:
+	for i in range(gone, 2):
 		part(run, "bw_beam", at + b * Vector3(-0.55 + i * 0.6, 0.18, 0), b)
 	for i in 6:
 		part(run, "bw_deck", at + b * Vector3(1.15, 0.08 + i * 0.105, -1.2), b * Basis(Vector3.UP, 0.05 * sin(i * 2.0)))
+
+
+## A journey loaded after she had built: {a, b, pile, broad (the variable that says how)}. The broad way, or the one beam
+## and the rest of the timber where it was.
+static func again(run, d: Dictionary) -> void:
+	var a := Places.at(d.a, run)
+	var z := Places.at(d.b, run)
+	if float(run.vars.get(str(d.broad), 0.0)) > 0.0:
+		bridge(run, a, z)
+	else:
+		part(run, "bw_beam", (a + z) * 0.5 + Vector3(0, 0.15, 0), Basis(Vector3.UP, atan2(z.x - a.x, z.z - a.z)))
+		pile(run, Places.at(d.pile, run), Places.yaw(d.pile, float(d.pile.get("face", 0.0))), 1)
+	peg(run, a, z)
 
 
 ## Two beams side by side and six planks across, tied: what a good bridge looks like.
