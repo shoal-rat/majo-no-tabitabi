@@ -55,9 +55,10 @@ shallow is turquoise from every angle. Things standing in the water count throug
 One baked wind sea (`sea_tiles.png` layer 0) is laid at crossing angles in sizes that never line up: 59 and 43 m, close
 by also 14.3 and 4.7 m, from 45 m on 251 and 173 m. The two middle ones stop where a pixel is longer than their waves.
 A slow noise bends the crests, breezes cross the water in patches 600 m wide, and shallows, bays and rivers lie
-flatter. A lake is a mirror between two breezes and ripples a little where one crosses it. Five trains of swell (`w_swell_h`, on the CPU `swell_at`) lift the mesh within 380 m, are shaded farther out and
-carry floats and drops. Close by, the tilt toward the eye settles into a few tones with soft edges, like brush strokes.
-From wind 1.2 up, gusts far from the coast break the highest crests into white lips.
+flatter. A lake is a mirror between two breezes and ripples a little where one crosses it. Five trains of swell
+(`w_swell_h`, on the CPU `swell_at`) lift the mesh within 380 m, are shaded farther out and carry floats and drops.
+Close by, the tilt toward the eye settles into a few tones with soft edges, like brush strokes. From wind 1.2 up, gusts
+far from the coast break the highest crests into white lips.
 
 The sea's grid has 128² cells (96² on low), 2 m apart in the middle and 4500 m out at the rim. While the broom presses the
 water a finer one takes its place (176², 152², 120² cells, 0.48 to 0.65 m apart in the middle).
@@ -138,7 +139,7 @@ laid over it left outlines at dusk.
 
 ## Broom
 
-With the bristles within 1.65 m of the water (`_brush`), by her speed against the current:
+With the bristles within 1.9 m of the water (`_brush`), by her speed against the current:
 
 - **Pressure** (`pressure.gd`): 136² nodes 0.54 m apart on high (112² of 0.64 m on med, 88² of 0.78 m on low), stepped at 40 Hz
   on the GPU. The brush presses a trough and a shoulder each side, the waves run on at 6.7 m/s and leave a V, and every
@@ -163,8 +164,8 @@ Their white line fades out between 26 and 66 m from the eye; farther off a ring 
   bunds, jade over mud from above, sky at a flat angle, cat's paws of wind wandering over it.
 - **The fountain** traces its bent ray through its own bowl: stone floor, glazed band, caustics, four jets with their
   froth and drops, one opaque draw.
-- Water closed in by land lies in shade: less of the sun's light passes through it than through the open sea, so the
-  gorge and the City's canal stay dim.
+- Water closed in by land lies in shade: less of the sun's light passes through it than through the open sea, so gorges
+  and plunge pools stay dim.
 
 ## After a change of the ground
 

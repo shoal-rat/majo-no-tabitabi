@@ -480,11 +480,12 @@ void fragment() {
 	}
 	// fresh water laps at its bank: a thin light line, broken, that swells and sinks
 	float lap = 0.0;
-	if (fresh > 0.05 && depth < 0.5 && dist < 160.0) {
+	if (fresh > 0.05 && depth < 0.5 && dist < 90.0) {
 		float slope = mapped ? mv_beach(data_tex, du, 1.5 / data_half).z : 0.7;
 		vec4 n = textureLod(look_noise, p / 5.3 + vec2(t * 0.017, -t * 0.012), 0.0);
 		float wide = (0.04 + 0.20 * n.r * n.r) * (0.75 + 0.25 * sin(t * 1.3 + n.b * 12.0)) + px * 1.2;
-		lap = (1.0 - smoothstep(wide * 0.3, wide, depth / slope)) * smoothstep(0.30, 0.62, n.g) * 0.42 * fresh * (1.0 - smoothstep(90.0, 160.0, dist));
+		lap = (1.0 - smoothstep(wide * 0.3, wide, depth / slope)) * smoothstep(0.30, 0.62, n.g) * 0.42 * fresh
+			* (1.0 - smoothstep(0.9, 1.7, slope)) * (1.0 - smoothstep(30.0, 90.0, dist));      // a wall has none
 	}
 	float strand = smoothstep(0.58, 0.95, thread) * smoothstep(0.42, 0.66, mac.g + 0.4 * gust - 0.15) * 0.36 * smoothstep(0.3, 0.9, depth);
 	// where a fresh wind gusts the highest crests break: a bright lip along the top, thinning out down the wave's back
