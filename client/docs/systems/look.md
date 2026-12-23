@@ -272,7 +272,7 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
 | `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render) |
 | `systems/player/broom_mesh.gd` | her birch broom, the web's twig-by-twig mesh (`BroomMesh.mesh()`) |
 | `render/terrain_body.gdshaderinc` | the ground: biome colour from the baked field (r height, g path m, b river m, a wall shade): grass with the web's lawn detail (blade strokes, clover, flower flecks, relief) and the cool shade between the roots near, paths (paved inside settlements), the web's settlement and farm ground (gravel rings, flagstones, dirt yards, plot beds), bank sand, tide line and shingle, painted rock on slopes, sea bed |
-| `render/terrain.gdshader`, `render/terrain_far.gdshader`, `systems/world/ground_skin.gd` | that body whole, the same without what has faded from afar, and who wears which (§The ground, near and far) |
+| `render/terrain.gdshader`, `render/terrain_far.gdshader`, `systems/world/ground_skin.gd` | that body whole, the same without what has faded from afar, and who wears which; `terrain_gi`, `terrain_far_gi` for ultra (§The ground, near and far) |
 | `render/rock.gdshaderinc`, `render/tex/rock_tiles.png` | the broken planes of every rock face and the two tiles they come from, imported as an array, `node tools/look/gen-facets.mjs` (§Rock) |
 | `render/grass.gdshader` | grass blades on patch rings, to each land's measure, and in its flower mode the wild flower sprays of its drifts (below) |
 | `render/flora_card.gdshader` | the bake's camera-facing foliage cards with the flora light |
@@ -617,7 +617,9 @@ the shade between the blades' roots, the rock's chips, fine breaks, near strokes
 - **The painted normal goes to `light()` as `v_n`**, not to `NORMAL`. The engine draws the ground twice, first for depth and the
   normals the ambient occlusion reads; whatever feeds `NORMAL` is worked out in that pass too, and here that was all of it. So the
   occlusion goes by the mesh. What it used to make of a painted plane that is turned away from its wall the shader says itself
-  (`AO`, `facet_ao` 0.38 where the tier has `ssao`, thinning from 50 to 300 m like the engine's).
+  (`AO`, `facet_ao` 0.38 where the tier has `ssao`, thinning from 50 to 300 m like the engine's). Indirect light (`sdfgi`,
+  `ssil`: ultra) goes by the same normals and would lose the planes for good, so there `Look.ground_shader()` picks
+  `terrain_gi` and `terrain_far_gi` (`TR_NORMAL`), which write them and take no `facet_ao`.
 
 ## Rock
 

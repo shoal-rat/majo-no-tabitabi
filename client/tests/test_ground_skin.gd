@@ -19,12 +19,23 @@ func run(t) -> void:
 
 	# one body, the same uniforms
 	var names := []
-	for kind in ["terrain", "terrain_far"]:
+	for kind in ["terrain", "terrain_far", "terrain_gi", "terrain_far_gi"]:
 		var row := []
 		for u in Look.shader(kind).get_shader_uniform_list():
 			row.append(u.name)
 		names.append(row)
-	t.ok(names[0].size() > 30 and names[0] == names[1], "both shaders take the same %d parameters" % names[0].size())
+	t.ok(names[0].size() > 30 and names.all(func(row): return row == names[0]), "all of them take the same %d parameters" % names[0].size())
+	# indirect light goes by the depth pass's normals: a tier that has it gets the painted ones there
+	var g = t.root.get_node("G")
+	var was: Dictionary = g.quality
+	var tiers := []
+	for q: Dictionary in [{"ssao": true}, {"ssao": true, "sdfgi": true}, {"ssil": true}]:
+		g.quality = q
+		tiers.append([Look.ground_shader(), Look.ground_shader(true)])
+	g.quality = was
+	var plain := [Look.shader("terrain"), Look.shader("terrain_far")]
+	var gi := [Look.shader("terrain_gi"), Look.shader("terrain_far_gi")]
+	t.eq(tiers, [plain, gi, gi], "the painted normals go to the depth pass only for indirect light")
 
 	# a piece goes over once it is far enough off, and comes back only when it is clearly nearer
 	var m := ShaderMaterial.new()

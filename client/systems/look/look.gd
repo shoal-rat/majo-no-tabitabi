@@ -1906,7 +1906,7 @@ static func terrain_material(field: Texture2D, rect: Vector4) -> ShaderMaterial:
 				wm.set_shader_parameter("ground_rect", rect)
 		_weathered = _weathered.filter(func(w): return w.get_ref() != null)
 	var m := ShaderMaterial.new()
-	m.shader = shader("terrain")
+	m.shader = ground_shader()
 	m.set_shader_parameter("look_noise", noise())
 	if field:
 		m.set_shader_parameter("field", field)
@@ -1950,6 +1950,16 @@ static func _set_wood(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("has_wood", t != null)
 
 
+## The ground's shader, close by or far off (systems/world/ground_skin.gd). Indirect light goes by the depth pass's normals:
+## a tier that has it gets the painted planes there too, for a second run of the shader's body.
+static func ground_shader(far := false) -> Shader:
+	return shader(("terrain_far" if far else "terrain") + ("_gi" if _painted_depth() else ""))
+
+
+static func _painted_depth() -> bool:
+	return G != null and (bool(G.quality.get("sdfgi", false)) or bool(G.quality.get("ssil", false)))
+
+
 ## The ground paint where the grass stays off (web terrain/shader.js trSettle, trFarm): the settlement and farm rows
 ## of zones (the grass_clear list; boxes and discs are ignored) go to the terrain material m once at load, with the
 ## bake's terrain noise (else the look's). All eight settlements fit; the terrain needs no near pick.
@@ -1961,5 +1971,5 @@ static func terrain_ground(m: ShaderMaterial, zones: Array, ground_noise: Textur
 	m.set_shader_parameter("settle_n", (pk.settle as PackedVector4Array).size())
 	m.set_shader_parameter("farm", pk.farm)
 	m.set_shader_parameter("paddy_reach", paddy_reach(G.quality) if PADDY_CROPS else 0.0)
-	m.set_shader_parameter("facet_ao", 0.38 if bool(G.quality.get("ssao", false)) else 0.0)
+	m.set_shader_parameter("facet_ao", 0.38 if bool(G.quality.get("ssao", false)) and not _painted_depth() else 0.0)
 	m.set_shader_parameter("ground_noise", ground_noise if ground_noise else noise())

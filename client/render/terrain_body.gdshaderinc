@@ -1140,6 +1140,9 @@ void fragment() {
 	}
 	ALBEDO = c;
 	v_n = dot(ridge_n, ridge_n) > 1e-6 ? normalize((VIEW_MATRIX * vec4(normalize(v_wn + ridge_n), 0.0)).xyz) : NORMAL;
+#ifdef TR_NORMAL
+	NORMAL = v_n;
+#endif
 	// (shadows are looked up 3 m in front of a cliff, or the grid's flutes stripe it with their own)
 	v_wall = (VIEW_MATRIX * vec4(off_wall, 0.0)).xyz;
 	v_round = max(max(clay, dune), ice);
