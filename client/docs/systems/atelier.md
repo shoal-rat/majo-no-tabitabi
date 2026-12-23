@@ -70,13 +70,15 @@ A row: `eye` taller, wider, outer corner up, whole eye up · `lid` upper lid low
 apart · `mid` nose up, nose forward, mouth wider, mouth up · `jaw` chin down, jaw wider, cheeks wider, brow ridge · `lip`
 corners up, one corner less, hollow cheek with the corner of the jaw, brows behind the fringe · `lash` weight, points, wing, lower lid · `brow`
 weight, arch, inner end up, whole brow up · `skin` blush, grown lines, old lines, lips · `more` beard, pupil, lights ·
-`grow` a grown head: features up, jaw drawn in to a narrow chin, chin longer, nose with a ridge · `head` size of the head on its
-bone, neck longer · `tan` what the weather took off the skin, on face, neck and hands alike · the colours of the iris (`deep`,
-`clear`, `pool`), of lashes, brows and skin (`tone`). Lengths are metres in the rest pose, the rest shares.
+`grow` a grown head: features up, jaw drawn in to a narrow chin, chin longer, a man's bones (a ridge on the nose, a flat chin) ·
+`head` size of the head on its bone, neck longer · `tan` what the weather took off the skin, on face, neck and hands alike · the
+colours of the iris (`deep`, `clear`, `pool`), of lashes, brows and skin (`tone`). Lengths are metres in the rest pose, the rest
+shares.
 
 - Grown men: the source head is a girl's. `grow` lifts eyes, nose and brows by up to 20 mm over a longer jaw whose cheeks run
-  straight to a corner, and `head` makes the whole head 8 to 12 % smaller for the body. Grown women have a little of both: features up by 3 to 6 mm
-  (the old witch 9), a head 4 to 6 % smaller. It is a scale on the bone, so hair, hats and the skin of the neck follow. The clips only turn bones, nothing writes it back. The shaders divide the shape by that scale.
+  straight to a corner, and `head` makes the whole head 8 to 12 % smaller for the body. Grown women have a little of both:
+  features up by 3 to 6 mm (the old witch 9), a head 4 to 6 % smaller. It is a scale on the bone, so hair, hats and the skin of
+  the neck follow. The clips only turn bones, nothing writes it back. The shaders divide the shape by that scale.
 - The colours are what goes into the tone curve (`render/post.gdshader`), and it deepens dark blues and violets: a muted
   `#5f62a0` in the row is the violet blue of the painting on the screen. Lashes and brows of the bareheaded stand in the sun, those
   under a hat or a fringe in the shade, at a fourth of its light: judge a colour on the person who wears it.
@@ -95,8 +97,9 @@ bone, neck longer · `tan` what the weather took off the skin, on face, neck and
   between the lips of each rig (heads are fitted differently): what lies below it moves. Another fit of a mouth means new numbers there.
 - The hollow of the mouth comes up to the corners of the lips in every shape, so from the side nobody looks past it. The line of the
   lips is drawn on the skin and parts with them.
-- The Compatibility renderer carries 16 varyings and `cel.gdshader` uses them all: lashes and brows borrow the hair's `v_strand`.
-  One more and every person is grey on the web and on Android, with no word on the desktop (`test_shader_names.gd` counts them).
+- The Compatibility renderer carries 16 varyings at most and `cel.gdshader` is that full: lashes and brows borrow the hair's
+  `v_strand`. One too many and every person is grey on the web and on Android, with no word on the desktop
+  (`test_shader_names.gd` counts them).
 - `cel_head.gd` hands the actor's joy to the shader (`face_mood`): closed eyes arch upward, the cheeks warm and take their
   strokes. Without joy the cheeks have a soft wash and no strokes.
 - Passers-by of the errands get a face between two people of their rig (`Faces.passer`), always the same for the same name.
