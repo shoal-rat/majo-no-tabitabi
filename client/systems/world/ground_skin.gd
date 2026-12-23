@@ -1,7 +1,7 @@
 extends RefCounted
 ## The ground's two materials. Close by it wears render/terrain.gdshader; what lies farther off than reach() wears
 ## render/terrain_far.gdshader, the same body with everything left out that has faded away by then. So where one hands
-## over to the other the picture is the same (docs/systems/look.md "Near and far"; tests/test_ground_skin.gd).
+## over to the other the picture is the same (docs/systems/look.md "The ground, near and far"; tests/test_ground_skin.gd).
 ##   put(key, value)           whoever changes a parameter of the ground says it here: both materials take it
 ##   wear(piece)               a tile, a rock of the landforms: it wears the one for its distance from now on. Say it again
 ##                             when it gets another mesh
@@ -51,7 +51,7 @@ func follow(eye: Vector3, fov: float, lines: float) -> void:
 		return
 	out = line
 	_at = eye
-	for piece in _pieces:
+	for piece in _pieces.keys():
 		if is_instance_valid(piece):
 			_dress(piece)
 		else:
