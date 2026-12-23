@@ -58,6 +58,7 @@ func run(t_) -> void:
 	g.off("camp:goal", fn)
 	g.off("camp:step", fs)
 	C.clear()
+	_strike()
 	Enc.load_state({})
 	g.params.erase("god")
 	if before[3]:
@@ -82,6 +83,15 @@ func _secs(s: float) -> void:
 		await t.physics_frame
 
 
+## Our own camps go again.
+func _strike() -> void:
+	for i in range(Enc.camps.size() - 1, -1, -1):
+		var id := str(Enc.camps[i].id)
+		if id.begins_with("test_"):
+			Enc.camps.remove_at(i)
+			Go.rows.erase(id)
+
+
 ## A camp of our own on the open moor with goal `row`; her place is 9 m south of its middle.
 func _camp(row: Dictionary, kinds: Array, r := 11.0) -> Dictionary:
 	C.clear()
@@ -92,9 +102,7 @@ func _camp(row: Dictionary, kinds: Array, r := 11.0) -> Dictionary:
 	var id := "test_" + str(row.goal)
 	Enc.state.goals.erase(id)
 	Enc.state.cleared.erase(id)
-	for i in range(Enc.camps.size() - 1, -1, -1):
-		if str(Enc.camps[i].id).begins_with("test_"):
-			Enc.camps.remove_at(i)
+	_strike()
 	Go.rows[id] = row
 	var c: Dictionary = Enc.make_group({"id": id, "x": base.x, "z": base.z, "r": r, "kinds": kinds, "respawn": 200.0, "plain": true})
 	Enc.camps.append(c)

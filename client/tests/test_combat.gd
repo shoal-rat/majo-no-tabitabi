@@ -278,12 +278,12 @@ func _parry_dodge() -> void:
 	t.ok(e.exposed_t >= 1.7 and reads[0] == 2, "perfect dodge: 看破, exposed 1.8 s")
 	g.off("enemy:read", cb)
 	P.iframes = 0.0
-	# a camp foe hits at 0.6
+	# a camp foe hits at 0.6, and a quarter harder since they strike in turns (foe_roles.json TURNS.weight)
 	e.camp = {"id": "t", "x": 0.0, "z": 18.0, "r": 8.0}
 	e._read_t = C.time
 	hp0 = P.hp
 	dealt = CombatAttacks.hurt_player(C, e, 10.0)
-	t.eq(dealt, 6.0, "a camp foe's 10 lands as 6")
+	t.eq(dealt, 8.0, "a camp foe's 10 lands as 7.5, rounded")
 	P.hp = P.max_hp
 	g.params["god"] = true
 	C.clear()

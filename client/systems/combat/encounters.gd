@@ -794,6 +794,12 @@ func load_state(d: Dictionary) -> void:
 		var v = d.get(k)
 		if v is Dictionary:
 			state[k] = v.duplicate(true)
+	for k in state.seen:                        # counts come back from JSON with a point
+		if state.seen[k] is float:
+			state.seen[k] = int(state.seen[k])
+	for g in state.goals.values():
+		if g is Dictionary:
+			g["n"] = int(g.get("n", 0))
 	var tr = d.get("trials")
 	if tr is Dictionary:
 		state.trials = {"best": float(tr.get("best", 0.0)), "clears": int(tr.get("clears", 0))}

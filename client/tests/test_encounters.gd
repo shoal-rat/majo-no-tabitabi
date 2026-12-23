@@ -141,12 +141,13 @@ func _wings() -> void:
 		var e: Foe = C.spawn(type, spot + Vector3(9.0, 1.5, 0), {"aggro": true, "snap": false})
 		e.ignore_calm = true
 		e.cd = 0.4
+		e.data["trick_t"] = 99.0              # its wings are the matter here, not its hook
 		if e.data.has("swoop_cd"):
 			e.data.swoop_cd = 0.6
 			e.data.cd = 9.0
 			e.data.big_cd = 9.0
 		var hit := false
-		for i in 420:
+		for i in 1000:                        # time for a second swoop
 			await t.physics_frame
 			hit = hit or e.data.get("hit", false) or e.data.get("bit", false)
 			if hit:

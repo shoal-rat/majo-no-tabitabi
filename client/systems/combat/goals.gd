@@ -301,6 +301,14 @@ func _land(x: float, z: float) -> Vector3:
 	return Vector3(x, C.land_at(x, z), z)
 
 
+## How far it is from p to the nearest trunk.
+static func _air(S: Dictionary, p: Vector3) -> float:
+	var d := INF
+	for q in S.trees:
+		d = minf(d, Vector2(q.pos.x - p.x, q.pos.z - p.z).length())
+	return d
+
+
 ## Open, level ground for something of radius r, about `d` m from the middle of the camp in direction `a`. The same camp
 ## always gets the same places. Out from under the trees if there is such a place (what is tall needs more air), else
 ## closer to them, else anywhere it fits.
@@ -312,9 +320,7 @@ func _spot(S: Dictionary, a: float, d: float, r: float, tall: float) -> Vector3:
 		var b := a + 0.21 * ((n + 1) / 2) * (1.0 if n % 2 else -1.0)
 		var e := d * (1.0 - 0.09 * (n % 4))
 		var p := _land(S.x + sin(b) * e, S.z + cos(b) * e)
-		var ok: bool = not C.is_water(p.x, p.z)
-		for q in S.trees:
-			ok = ok and Vector2(q.pos.x - p.x, q.pos.z - p.z).length() > air * [1.0, 0.6, 0.0][k / 21]
+		var ok: bool = not C.is_water(p.x, p.z) and _air(S, p) > air * [1.0, 0.6, 0.0][k / 21]
 		for q in S.props:
 			ok = ok and Vector2(q.at.x - p.x, q.at.z - p.z).length() > r + q.r + 1.1
 		for j in 4:
@@ -888,21 +894,25 @@ func _empty(q: Dictionary) -> void:
 
 # ---- 守住符圈 -----------------------------------------------------------------------------------------------------------------------
 
-## The ring wants open ground all round: the middle of the camp, or the place nearest to it that has that.
+## The ring wants level ground, open all round: the middle of the camp, or the place nearest to it that has that; in a wood
+## the place with the most air.
 func _ring_place(S: Dictionary) -> Vector3:
+	var best := _land(S.x, S.z)
+	var most := -1.0
 	for k in 25:                       # the middle, then eight places each at 2.2, 4.4 and 6.6 m
 		var d := 2.2 * ((k + 7) / 8)
 		var a: float = S.turn + k * TAU / 8.0 + d
 		var c := _land(S.x + sin(a) * d, S.z + cos(a) * d)
-		if _open_round(S, c):
-			return c
-	return _land(S.x, S.z)
+		var air := minf(_air(S, c), RING_R + 1.7)
+		if air > most and _level_round(c):
+			best = c
+			most = air
+			if air >= RING_R + 1.7:
+				break
+	return best
 
 
-func _open_round(S: Dictionary, c: Vector3) -> bool:
-	for q in S.trees:
-		if Vector2(q.pos.x - c.x, q.pos.z - c.z).length() < RING_R + 1.7:
-			return false
+func _level_round(c: Vector3) -> bool:
 	var W = G.sys("world")
 	for i in 9:
 		var d := 0.0 if i == 0 else RING_R * (0.55 if i < 5 else 1.17)
@@ -913,11 +923,28 @@ func _open_round(S: Dictionary, c: Vector3) -> bool:
 	return true
 
 
+## Where the first stone stands: turned on until none of the five is in a tree.
+func _ring_turn(S: Dictionary, c: Vector3) -> float:
+	var best: float = S.turn
+	var most := -1.0
+	for k in 12:
+		var a: float = S.turn + TAU * k / 60.0
+		var air := 1.4
+		for i in 5:
+			var b := a + TAU * i / 5.0
+			air = minf(air, _air(S, c + Vector3(sin(b), 0, cos(b)) * (RING_R + 0.7)))
+		if air > most:
+			best = a
+			most = air
+	return best
+
+
 func _stones(S: Dictionary) -> void:
 	var c := _ring_place(S)
+	var turn := _ring_turn(S, c)
 	var stone := _once_stone()
 	for i in 5:
-		var a: float = S.turn + TAU * i / 5.0
+		var a := turn + TAU * i / 5.0
 		var at := _land(c.x + sin(a) * (RING_R + 0.7), c.z + cos(a) * (RING_R + 0.7))
 		var q := _stand(S, at, a + PI, 0.45, _cyl(0.36, 1.5), 0.7)
 		_mesh(q.node, "stone%d" % i, stone)
