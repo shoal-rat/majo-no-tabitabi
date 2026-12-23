@@ -1,7 +1,8 @@
 extends "res://systems/byways/beast.gd"
-## ghost — a dog nobody can see: a beast whose body is hidden and whose feet leave prints as it moves. Ghost.make(look): "prints" (nothing
-## but these), "wet" (rain runs down a dog), "bell" (a small brass bell hangs in the air), "seen" (an old yellow dog). Whoever moves it by
-## hand only (follow.gd) needs no tick: trace(dt) reads where it has got to. It is lame behind on the left: that print is fainter.
+## ghost — a dog nobody can see: a beast whose body is hidden, whose feet leave prints as it moves and whose flanks part the grass.
+## Ghost.make(look): "prints" (nothing but these), "wet" (rain runs down a dog), "bell" (a small brass bell hangs in the air), "seen" (an
+## old yellow dog). Whoever moves it by hand only (follow.gd) needs no tick: trace(dt) reads where it has got to. It is lame behind on the
+## left: that print is fainter.
 
 const N := 56
 const STEP := 0.36
@@ -13,8 +14,8 @@ varying float faint;
 void vertex() { age = now - INSTANCE_CUSTOM.x; faint = INSTANCE_CUSTOM.y; }
 void fragment() {
 	float k = smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(16.0, 26.0, age));
-	float fresh = 1.0 - smoothstep(0.0, 1.6, age);
-	ALBEDO = mix(COLOR.rgb, vec3(0.98, 0.97, 0.86), 0.55 * fresh);
+	float fresh = 1.0 - smoothstep(0.5, 4.5, age);
+	ALBEDO = mix(COLOR.rgb, vec3(0.98, 0.97, 0.86), 0.62 * fresh);
 	ALPHA = k * faint * COLOR.a;
 }"""
 const WET := """shader_type spatial;
@@ -149,6 +150,9 @@ func trace(dt: float) -> void:
 		_i = (_i + 1) % N
 		_foot += 1
 		_last = p
+		var wake = G.sys("wake")
+		if wake:
+			wake.gust(p, 1.15, 0.8, Vector3(gap.x, 0.0, gap.y))
 		var B = G.sys("byways")
 		if B and _foot % 2 == 0:
 			B.sfx("step_grass", {"pos": q, "vol": 0.22, "pitch": 1.5})
