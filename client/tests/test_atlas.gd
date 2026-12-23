@@ -142,7 +142,8 @@ func _plants(t, world, low: bool) -> void:
 
 func _streets(t, world, low: bool) -> void:
 	world.settle(world.anchor("home"))
-	await t.frames(3)  # let Jolt see the freshly loaded shell
+	for i in 3:                # let Jolt see the freshly loaded shell (three drawn frames can pass between two of its steps)
+		await t.physics_frame
 	var batches := 0
 	var points := 0
 	var roots := []
