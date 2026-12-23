@@ -60,27 +60,26 @@ light bakes are the same for everybody.
 
 | File | What it holds |
 |---|---|
-| `data/faces.json` | `faces`: a row per person, completed from `base` · `folk`: people of single scenes, a face between two others (`of`) with their own eyes, brows and age · `rigs`: the person a model stands for on its own |
+| `data/faces.json` | `faces`: a row per person, completed from `base` · `folk`: people of single scenes, a face between two others (`of`) with their own eyes, brows and age · `rigs`: the person a model stands for on its own · `smiles`: per rig, how far a laugh opens and where the lips meet |
 | `actors/faces.gd` | `wear(root, who)`, `row(who)`, `passer(rig, name)`: one set of materials per person, shared by every copy |
 | `render/face_shape.gdshaderinc` | moves the head's points in bind space: lids, eye height, iris, nose, lips, jaw. Read by the cel shader and by the ink hull |
-| `render/face_paint.gdshaderinc` | lashes and brows as inked shapes, the painted iris, the white, the skin with its few lines |
+| `render/face_paint.gdshaderinc` | lashes and brows as inked shapes, the painted iris, the white, the skin with its few lines, the inside of the mouth |
 | `render/tex/face_lines.png` | the lines on the skin, painted by `tools/look/face_map.py` (r ink, g rose, b a grown face, a an old one) |
 
 A row: `eye` taller, wider, outer corner up, whole eye up · `lid` upper lid lowered, lower lid raised, iris size, eyes
 apart · `mid` nose up, nose forward, mouth wider, mouth up · `jaw` chin down, jaw wider, cheeks wider, brow ridge · `lip`
 corners up, one corner less, hollow cheek with the corner of the jaw, brows behind the fringe · `lash` weight, points, wing, lower lid · `brow`
 weight, arch, inner end up, whole brow up · `skin` blush, grown lines, old lines, lips · `more` beard, pupil, lights ·
-`grow` a grown man's head: features up,
-jaw drawn in to a narrow chin, chin longer, nose with a ridge · `head` size of the head on its bone, neck longer · `tan` what the
-weather took off the skin, on face, neck and hands alike · the colours of the iris (`deep`, `clear`, `pool`), of lashes, brows and
-skin (`tone`). Lengths are metres in the rest pose, the
-rest shares.
+`grow` a grown head: features up, jaw drawn in to a narrow chin, chin longer, nose with a ridge · `head` size of the head on its
+bone, neck longer · `tan` what the weather took off the skin, on face, neck and hands alike · the colours of the iris (`deep`,
+`clear`, `pool`), of lashes, brows and skin (`tone`). Lengths are metres in the rest pose, the rest shares.
 
 - Grown men: the source head is a girl's. `grow` lifts eyes, nose and brows by up to 20 mm over a longer jaw whose cheeks run
-  straight to a corner, and `head` makes the whole head 8 to 12 % smaller for the body. It is a scale on the bone, so hair, hats and the
-  skin of the neck follow. The clips only turn bones, nothing writes it back. The shaders divide the shape by that scale.
+  straight to a corner, and `head` makes the whole head 8 to 12 % smaller for the body. Grown women have a little of both: features up by 3 to 6 mm
+  (the old witch 9), a head 4 to 6 % smaller. It is a scale on the bone, so hair, hats and the skin of the neck follow. The clips only turn bones, nothing writes it back. The shaders divide the shape by that scale.
 - The colours are what goes into the tone curve (`render/post.gdshader`), and it deepens dark blues and violets: a muted
-  `#5f62a0` in the row is the violet blue of the painting on the screen.
+  `#5f62a0` in the row is the violet blue of the painting on the screen. Lashes and brows of the bareheaded stand in the sun, those
+  under a hat or a fringe in the shade, at a fourth of its light: judge a colour on the person who wears it.
 - Between closed lids the white and the rim of the lids take the colour of the lashes (`face_mood` y and z, how far each eye is
   closed): no thread of white shows in a blink.
 - The shape fades out at z 24 mm: the ring of 228 points where head and body meet is behind it (`test_faces.gd`).
@@ -91,7 +90,13 @@ rest shares.
 - The iris is painted in its own chart: deep under the lid, clear in the middle, a pool of light below, a slim pupil,
   two lights at the upper rim. The lights surface of the model draws nothing any more, so they close with the lids.
 - The rim where the lids turn inward carries on the white, so an eye seen from the side has no dark wall.
-- The inside of the mouth reaches the corners of a laugh. The line of the lips is drawn on the skin and parts with them.
+- A beaming mouth (`face_smile`): the dialogue shape parts the lips by 4 mm, as much as the teeth fill. With joy above a third the lower
+  lip sinks 5 mm further, the tongue comes up behind it, and the teeth are a band under the upper lip. `smiles` holds the line
+  between the lips of each rig (heads are fitted differently): what lies below it moves. Another fit of a mouth means new numbers there.
+- The hollow of the mouth comes up to the corners of the lips in every shape, so from the side nobody looks past it. The line of the
+  lips is drawn on the skin and parts with them.
+- The Compatibility renderer carries 16 varyings and `cel.gdshader` uses them all: lashes and brows borrow the hair's `v_strand`.
+  One more and every person is grey on the web and on Android, with no word on the desktop (`test_shader_names.gd` counts them).
 - `cel_head.gd` hands the actor's joy to the shader (`face_mood`): closed eyes arch upward, the cheeks warm and take their
   strokes. Without joy the cheeks have a soft wash and no strokes.
 - Passers-by of the errands get a face between two people of their rig (`Faces.passer`), always the same for the same name.
