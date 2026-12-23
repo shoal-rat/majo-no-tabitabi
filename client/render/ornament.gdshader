@@ -115,11 +115,11 @@ void vertex() {
 			* smoothstep(0.16, 0.24, shift);
 		pigment = mix(pigment, vec3(1.0, 0.54 + shift * 0.18, 0.19), light_on);
 		lit_glass = light_on * (0.57 + shift * 0.58);
+		steel = 0.75;                                   // a pane, see fragment()
 	} else if (kind == 22.0 || kind == 30.0) {
 		stone = kind == 22.0 ? 21.0 : 20.0;   // straw, dry stone (systems/regions/forms.gd)
 	} else if (kind == 31.0) {
 		lit_glass = mix(0.42, 0.12, mv_sky.x);   // a painted board under a roof: bright enough to be read
-		steel = 0.75;
 	} else if ((kind >= 11.0 && kind <= 13.0) || kind == 20.0) {
 		stone = kind == 20.0 ? 7.0 : kind - 8.0;
 		wall_at = p - MODEL_MATRIX[3].xyz;
