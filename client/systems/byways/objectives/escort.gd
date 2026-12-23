@@ -30,7 +30,7 @@ func tick(dt: float, near: bool) -> int:
 	var P = pl()
 	var i := int(st.i)
 	var gap: float = _n.pos.distance_to(P.pos)
-	_foes = _foes.filter(func(e): return not e.dead)
+	cull(_foes)
 	var close := 0
 	for e in _foes:
 		if e.pos.distance_to(_n.pos) < 8.0:
@@ -99,7 +99,9 @@ func exit(how: String) -> void:
 			_n.walk = null
 			if _n.actor:
 				_n.actor.play("idle")
-		if how != "done" or not d.get("stays", false):
+		if how == "done" and d.get("stays", false):
+			run.led.append(str(d.npc))
+		else:
 			B.people.give(str(d.npc))
 
 

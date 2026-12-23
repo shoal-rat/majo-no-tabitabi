@@ -28,7 +28,7 @@ func tick(_dt: float, _near: bool) -> int:
 	if dist > 130.0:
 		_away()
 		return 0
-	_foes = _foes.filter(func(e): return not e.dead)
+	cull(_foes)
 	return 1 if _foes.is_empty() else 0
 
 

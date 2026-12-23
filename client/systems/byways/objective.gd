@@ -21,6 +21,7 @@ var index := 0
 var over := false
 var root: Node3D
 var _hots: Array = []
+var _at: Dictionary = {}       # place(): the ones that stay where they are
 
 
 func setup(r, row: Dictionary, state: Dictionary, i: int) -> void:
@@ -89,8 +90,21 @@ func holder() -> Node3D:
 	return root
 
 
+## A place of the row (its field `key`); one that stays put is worked out once.
 func place(key: String) -> Vector3:
-	return Places.at(d.get(key), run)
+	var p = _at.get(key)
+	if p == null:
+		p = Places.at(d.get(key), run)
+		if p != Vector3.INF and not (d[key] is Dictionary and (d[key].has("npc") or d[key].has("var"))):
+			_at[key] = p
+	return p
+
+
+## Those that are dead go from the list, without a new one.
+static func cull(foes: Array) -> void:
+	for i in range(foes.size() - 1, -1, -1):
+		if foes[i].dead:
+			foes.remove_at(i)
 
 
 func num(key: String, def: float) -> float:

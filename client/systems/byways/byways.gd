@@ -36,7 +36,7 @@ const EVENTS := ["spell:cast", "element:combo", "craft:restored", "enemy:killed"
 var quests: Dictionary = {}
 var order: Array = []
 var problems: Array = []
-var runs: Dictionary = {}
+var runs: Dictionary = {}      # id → run.gd; change it through _put_run() and _end_run() only
 var people
 var marks
 var mail
@@ -57,6 +57,7 @@ var _cue
 var _cue_t := 0.0
 var _talk_run                  # the run whose words are being spoken (dialogue conditions read its variables)
 var _none: Dictionary = {}
+var _live: Array = []          # the runs as a list (a new one at every change: a loop over the old one stays whole)
 var _cast: Array = []          # forecast() of the last half minute
 var _cast_t := -1e9
 
@@ -85,17 +86,19 @@ func setup() -> void:
 
 
 func _exit_tree() -> void:
-	for r in runs.values():
+	for r in _live:
 		r.dispose()
 	runs.clear()
+	_live = []
 	if people:
 		people.dispose()
 
 
 func start(_loaded = null) -> void:
-	for r in runs.values():
+	for r in _live:
 		r.dispose()
 	runs.clear()
+	_live = []
 	_queue.clear()
 	talking = false
 	_open.clear()
@@ -116,8 +119,7 @@ func start(_loaded = null) -> void:
 		var r: Dictionary = st.list[id]
 		if str(r.get("s")) == "active":
 			if quests.has(id) and quests[id].nodes.has(str(r.get("n", ""))):
-				runs[id] = Run.new(self, quests[id], r)
-				runs[id].enter(str(r.n), true)
+				_put_run(id, r).enter(str(r.n), true)
 			else:
 				r["s"] = "lapsed"   # its data is gone: the offer may come again
 	dirty()
@@ -257,6 +259,17 @@ func _survey_offers() -> void:
 		dirty()
 
 
+func _put_run(id: String, r: Dictionary):
+	runs[id] = Run.new(self, quests[id], r)
+	_live = runs.values()
+	return runs[id]
+
+
+func _end_run(id: String) -> void:
+	runs.erase(id)
+	_live = runs.values()
+
+
 ## `how`: what she answered, when the offer has more than one way to begin (offer.starts {answer: node}).
 func accept(id: String, how := "yes") -> bool:
 	if not quests.has(id) or runs.has(id):
@@ -270,7 +283,7 @@ func accept(id: String, how := "yes") -> bool:
 	_open.erase(id)
 	if how != "yes":
 		r.vars["way"] = how
-	runs[id] = Run.new(self, quests[id], r)
+	_put_run(id, r)
 	st.pinned = id
 	toast_text(tt("toast.accepted", {"title": title(id)}), {"icon": "side", "dur": 3.2})
 	sfx("ui_page", {"vol": 0.6})
@@ -284,7 +297,7 @@ func accept(id: String, how := "yes") -> bool:
 func put_aside(id: String) -> void:
 	if runs.has(id):
 		runs[id].dispose("aside")
-		runs.erase(id)
+		_end_run(id)
 		rec(id)["s"] = "aside"
 		_unpin(id)
 		save_quiet()
@@ -295,8 +308,7 @@ func take_up(id: String) -> bool:
 	if str(r.get("s", "")) != "aside" or not quests.has(id) or runs.size() >= MAX_ACTIVE:
 		return false
 	r["s"] = "active"
-	runs[id] = Run.new(self, quests[id], r)
-	runs[id].enter(str(r.n), true)
+	_put_run(id, r).enter(str(r.n), true)
 	bstate().pinned = id
 	dirty()
 	save_quiet()
@@ -308,7 +320,7 @@ func leave(id: String) -> void:
 	var r := rec(id)
 	if runs.has(id):
 		runs[id].dispose()
-		runs.erase(id)
+		_end_run(id)
 	if not r.is_empty() and str(r.get("s", "")) != "done":
 		var back := str(r.get("end", "")) != ""
 		r["s"] = "done" if back else "lapsed"
@@ -331,7 +343,7 @@ func close(run, end: String) -> void:
 	r["o"] = {}
 	marks.held = e.has("rest")       # what is built overnight is built in the dark
 	Effects.do(e.get("effects"), run)
-	runs.erase(id)
+	_end_run(id)
 	var things: Array = run.things.duplicate() if e.has("rest") else []
 	if e.has("rest"):
 		run.things.clear()
@@ -424,7 +436,7 @@ func talk(who: String) -> void:
 
 
 func _talk(who: String) -> void:
-	for r in runs.values():
+	for r in _live:
 		var o = r.talk_for(who)
 		if o:
 			await o.speak()
@@ -588,7 +600,8 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	_slow_t += dt
 	var slow := _slow_t >= 2.0
-	for r in runs.values():
+	var list := _live
+	for r in list:
 		r.far_t -= dt
 		if r.far_t <= 0.0:
 			r.far_t = 0.4
@@ -616,7 +629,8 @@ func _process(dt: float) -> void:
 
 
 func _on_event(e, name: String) -> void:
-	for r in runs.values():
+	var list := _live
+	for r in list:
 		r.on_event(name, e if e is Dictionary else {})
 
 
@@ -645,7 +659,7 @@ func search_goal() -> Dictionary:
 func pins() -> Array:
 	var out: Array = []
 	var P = G.sys("player")
-	for r in runs.values():
+	for r in _live:
 		var main: bool = r.id == pinned()
 		var i := 0
 		for t in r.targets():
@@ -678,7 +692,7 @@ func _push_pins(P) -> void:
 ## The map: pins where a byway names a place, circles where it only says "somewhere about here", what people told her.
 func markers() -> Array:
 	var out: Array = []
-	for r in runs.values():
+	for r in _live:
 		var label := title(r.id)
 		for t in r.targets():
 			out.append({"x": t.x, "z": t.z, "icon": "side", "label": label, "kind": "quest", "color": COLOR})

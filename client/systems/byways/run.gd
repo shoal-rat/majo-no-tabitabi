@@ -19,6 +19,7 @@ var objs: Array = []
 var waiting := ""          # the condition the node still waits for
 var closed := false
 var things: Array = []     # craft parts that outlive a node (the timber of a bridge)
+var led: Array = []        # people an objective has led somewhere and left there until the run is over
 var far := 0.0             # metres to the nearest of its places, looked up a few times a second
 var far_t := 0.0
 var _root: Node3D
@@ -180,6 +181,7 @@ func go(to: String) -> void:
 
 func finish(end: String) -> void:
 	_drop("done")
+	_release()
 	closed = true
 	B.close(self, end)
 
@@ -298,6 +300,12 @@ func clear_things() -> void:
 	things.clear()
 
 
+func _release() -> void:
+	for who in led:
+		B.people.give(who)
+	led.clear()
+
+
 func _drop(how: String) -> void:
 	for o in objs:
 		o.free_all(how)
@@ -308,6 +316,7 @@ func _drop(how: String) -> void:
 func dispose(how := "left") -> void:
 	closed = true
 	_drop(how)
+	_release()
 	clear_things()
 	if _root and is_instance_valid(_root):
 		_root.queue_free()

@@ -30,7 +30,7 @@ func tick(dt: float, near: bool) -> int:
 		return 0
 	_t += dt
 	var waves: Array = d.waves
-	_foes = _foes.filter(func(e): return not e.dead)
+	cull(_foes)
 	if int(st.w) < waves.size() and (_t >= float(waves[int(st.w)].t) or (_foes.is_empty() and int(st.w) > 0 and _t > float(waves[int(st.w) - 1].t) + 2.0)):
 		for row in waves[int(st.w)].foes:
 			var p := Places.at(row, run)

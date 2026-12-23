@@ -3,19 +3,24 @@ extends RefCounted
 ## with a cut of colour, a hat or a tool of their own and a place that follows their story.
 ##   id → {asset, tint: [[material regex, "#colour"]], scale, wear: [{file | fn, bone, pos, rot, k}], when: cond,
 ##         spots: [{when?, at, face?, pose?}] (the first that fits is where they are), chat: [{when?, dlg}]}
-## Nobody changes place in view: a new spot is taken once she is far off or looks elsewhere. An objective may lead
-## someone by the hand: take(id) stops the spots, give(id) returns them.
+## Nobody comes, goes or changes place in view: that waits until she is far off or looks elsewhere (at most PATIENCE
+## seconds; near at hand they walk over). An objective may lead someone by the hand: take(id) stops the spots, give(id)
+## returns them.
 
 const Places := preload("res://systems/byways/places.gd")
 const Cond := preload("res://systems/byways/cond.gd")
 const Props := preload("res://systems/byways/props.gd")
 const NEAR := {"low": 95.0, "med": 120.0, "high": 140.0}
+const PATIENCE := 24.0         # s of being watched after which a change is made all the same
+const STROLL := 16.0           # m: a new place this near is walked to
 
 var B
 var npcs: ErrandTravellers
 var defs: Dictionary = {}
-var spot: Dictionary = {}       # id → index of the spot they hold (-1 = moved by an effect or led by an objective)
+var spot: Dictionary = {}       # id → index of the spot they hold (-1 moved by an effect or led by an objective, -2 to be
+                                # put there at once: a journey begins, the screen is dark, -3 nowhere: unseen, or on foot)
 var out: Dictionary = {}        # id → is this person about at all?
+var _held: Dictionary = {}      # id → s a change has waited for her to look away
 var _objs: Dictionary = {}
 var _t := 0.0
 
@@ -63,6 +68,8 @@ func reset() -> void:
 		n.on = false
 		n.homed = false
 		spot[n.id] = -2
+	out.clear()
+	_held.clear()
 	_t = 0.0
 	_settle()
 
@@ -78,20 +85,54 @@ func update(dt: float) -> void:
 func _settle() -> void:
 	for id in defs:
 		var d: Dictionary = defs[id]
-		out[id] = B.has_journey() and Cond.test(d.get("when", {}))
-		if not out[id] or spot[id] == -1:
+		var here: bool = out.get(id, false)
+		var about: bool = B.has_journey() and Cond.test(d.get("when", {}))
+		if spot[id] == -1:
+			out[id] = about
 			continue
 		var n := npcs.get_npc(id)
+		if not about:
+			if not here or spot[id] == -2 or _unseen(id, n.pos):
+				out[id] = false
+				spot[id] = -3
+			continue
+		if n.walk != null:
+			continue
 		var spots: Array = d.get("spots", [])
 		for i in spots.size():
 			if not Cond.test(spots[i].get("when", {})):
 				continue
-			if spot[id] != i and (spot[id] == -2 or not _watched(n.pos)):
-				var at := Places.at(spots[i].at)
-				if at != Vector3.INF:
-					spot[id] = i
-					_put(n, at, Places.yaw(spots[i].at, float(spots[i].get("face", 0.0))), str(spots[i].get("pose", "idle")))
+			if spot[id] == i and here:
+				break
+			var at := Places.at(spots[i].at)
+			if at == Vector3.INF:
+				break
+			var yaw := Places.yaw(spots[i].at, float(spots[i].get("face", 0.0)))
+			var pose := str(spots[i].get("pose", "idle"))
+			if here and spot[id] != -2 and _near_by(n, at, pose):
+				spot[id] = i
+				n.face = yaw
+				npcs.walk_to(id, [at], 1.3, func(): _put(n, at, yaw, pose))
+			elif spot[id] == -2 or _unseen(id, at) and (not here or _unseen(id, n.pos)):
+				out[id] = true
+				spot[id] = i
+				_held.erase(id)
+				_put(n, at, yaw, pose)
 			break
+
+
+## May something appear or go at p now? It counts how long the answer has been no.
+func _unseen(id: String, p: Vector3) -> bool:
+	if not _watched(p):
+		return true
+	_held[id] = float(_held.get(id, 0.0)) + 0.5
+	return _held[id] > PATIENCE
+
+
+## A few steps over level ground: they go there on their own feet.
+func _near_by(n, at: Vector3, pose: String) -> bool:
+	var gap := Places.flat(n.pos, at)
+	return n.actor != null and pose == "idle" and gap > 0.4 and gap < STROLL and absf(at.y - n.pos.y) < 1.2
 
 
 func _put(n, at: Vector3, yaw: float, pose: String) -> void:
@@ -139,7 +180,7 @@ func give(id: String) -> void:
 	var n := npcs.get_npc(id)
 	if n:
 		n.walk = null
-		spot[id] = -2 if n.actor == null else -3
+		spot[id] = -3
 		_t = 0.0
 
 

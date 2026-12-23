@@ -7,7 +7,8 @@ extends "res://systems/byways/objective.gd"
 var _own: Array = []
 var _there := false
 var _alarm := 0.0
-var _peak := 0.0
+var _eyes: Array = []          # those who watch, looked up five times a second
+var _eyes_t := 0.0
 
 
 func enter(_restore: bool) -> void:
@@ -29,9 +30,13 @@ func tick(dt: float, near: bool) -> int:
 		if _watchers().size() < int(num("least", 2.0)):
 			for row in d.get("foes", []):
 				_own.append_array(B.spawn(row, Places.at(row, run)))
+	_eyes_t -= dt
+	if _eyes_t <= 0.0:
+		_eyes_t = 0.2
+		_eyes = _watchers()
 	var seen := false
-	for e in _watchers():
-		seen = seen or (e.aggro and e.pos.distance_to(P.pos) < 45.0)
+	for e in _eyes:
+		seen = seen or (not e.dead and e.aggro and e.pos.distance_to(P.pos) < 45.0)
 	var was := _alarm
 	_alarm = clampf(_alarm + dt * ((34.0 / slack()) if seen else -14.0), 0.0, 200.0)
 	if seen and was < 8.0 and _alarm >= 8.0:
@@ -61,6 +66,7 @@ func exit(_how: String) -> void:
 		if C and not e.dead and not e.aggro:
 			C.despawn(e)
 	_own.clear()
+	_eyes = []
 
 
 func targets() -> Array:

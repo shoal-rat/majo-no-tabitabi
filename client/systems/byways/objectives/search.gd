@@ -10,6 +10,7 @@ var _items: Array = []          # {i, node, pos, hot}
 var _t := 0.0
 var _glint := 0.0
 var _call := 1.0
+var _need := 1
 
 
 ## A field that may hang on a variable.
@@ -24,6 +25,7 @@ func _n() -> int:
 
 
 func enter(_restore: bool) -> void:
+	_need = int(num("need", _n()))
 	if not (st.get("left") is Array):
 		var idx: Array = range((_of("spots") as Array).size())
 		if d.get("shuffle", true):
@@ -63,7 +65,7 @@ func _take(row: Dictionary) -> void:
 
 
 func tick(dt: float, near: bool) -> int:
-	if int(st.got) >= int(num("need", _n())):
+	if int(st.got) >= _need:
 		return 1
 	if not near:
 		return 0
@@ -128,4 +130,4 @@ func area() -> Dictionary:
 
 
 func progress() -> String:
-	return count_text(int(st.got), int(num("need", _n())))
+	return count_text(int(st.got), _need)

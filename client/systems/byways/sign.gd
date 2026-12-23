@@ -8,6 +8,7 @@ const REACH := 70.0
 var B
 var _root: Node3D
 var _slips: Dictionary = {}     # person → Node3D
+var _look := 0.0
 
 
 func _init(byways, root: Node3D) -> void:
@@ -15,7 +16,7 @@ func _init(byways, root: Node3D) -> void:
 	_root = root
 
 
-func update(_dt: float, t: float) -> void:
+func _survey() -> void:
 	for who in _slips.keys():
 		if not _wanted(who):
 			_slips[who].queue_free()
@@ -26,6 +27,13 @@ func update(_dt: float, t: float) -> void:
 			var n: Node3D = Props.slip()
 			_root.add_child(n)
 			_slips[who] = n
+
+
+func update(dt: float, t: float) -> void:
+	_look -= dt
+	if _look <= 0.0:
+		_look = 0.25
+		_survey()
 	for who in _slips:
 		var n = B.people.npcs.get_npc(who)
 		var y: float = n.cur_yaw
