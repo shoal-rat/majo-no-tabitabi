@@ -679,9 +679,10 @@ void fragment() {
 			bed = mix(bed, dot(bed, vec3(0.30, 0.50, 0.20)) * vec3(0.74, 1.14, 1.04), 0.60 * smoothstep(0.04, 0.70, depth) * (1.0 - fresh));     // sand under a little sea is already aqua
 			bed = mix(bed, dot(bed, vec3(0.30, 0.50, 0.20)) * vec3(0.80, 1.00, 1.08), 0.6 * grey);
 			vec2 cu = hit.xz + mv_sun_dir.xz * below * 0.6, cx = dFdx(cu), cy = dFdy(cu);
-			// the net is drawn while a pixel holds less than its threads and the bed does not lie edge on to the eye
+			// the net's cells are 0.4 m wide: it is drawn while a pixel holds a fifth of one or less, and not where the bed
+			// lies edge on to the eye
 			float wide = max(dot(cx, cx), dot(cy, cy)), flat_on = abs(cx.x * cy.y - cx.y * cy.x) / max(wide, 1e-9);
-			float ck = smoothstep(0.02, 0.35, below) * (1.0 - smoothstep(1.6, 5.0, below)) * (1.0 - smoothstep(0.02, 0.20, wide)) * smoothstep(0.05, 0.24, flat_on) * sun_vis;
+			float ck = smoothstep(0.02, 0.35, below) * (1.0 - smoothstep(1.6, 5.0, below)) * (1.0 - smoothstep(0.003, 0.02, wide)) * smoothstep(0.05, 0.24, flat_on) * sun_vis;
 			if (ck > 0.01) {
 				float c1 = texture(wave_tex, vec3(cu / 3.9 + vec2(t * 0.031, t * 0.019), 0.0)).a;
 				float c2 = texture(wave_tex, vec3(mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6)) * cu / 4.7 - vec2(t * 0.027, -t * 0.021), 0.0)).a;
