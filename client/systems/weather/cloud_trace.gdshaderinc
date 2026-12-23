@@ -95,7 +95,7 @@ float cloud_worn(float t) {
 vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 	float k = 0.24 / float(max(cloud_steps, 2)), scale = cloud_scale();
 	vec3 key = cloud_key(), acc = vec3(0.0);
-	vec3 jump = CLOUD_JUMP / max(length(dir.xz), 0.08), drop = min(dir.y, 0.0) * jump - CLOUD_Y - 46.0 * scale;
+	vec3 jump = CLOUD_JUMP / max(length(dir.xz), 0.08), drop = min(dir.y, 0.0) * jump - CLOUD_Y - 62.0 * scale;
 	float tr = 1.0;
 	float ta = lo, tb = lo, sa = -1e4, sb = -1e4, t = lo;   // the two points walked last and how deep they lay
 	if (lo <= 0.0 && cloud_body(cam, 1.0, 0.0) > 0.0) {

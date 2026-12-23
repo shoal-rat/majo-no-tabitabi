@@ -18,9 +18,9 @@ const vec3 MOON_GLOW = vec3(0.74, 0.82, 1.0);     // halo and silver-lining tint
 
 float ang_to(vec3 a, vec3 b) { return 2.0 * asin(min(length(a - b) * 0.5, 1.0)); }
 
-vec3 sky_base(vec3 d) {
-	vec3 col = mv_dome(d);
-	col *= mix(0.8, 1.0, smoothstep(-0.2, 0.0, d.y));
+// the open sky at a direction whose dome colour is air
+vec3 sky_base(vec3 d, vec3 air) {
+	vec3 col = air * mix(0.8, 1.0, smoothstep(-0.2, 0.0, d.y));
 	// the sun's own glow in the air round it, warmer and wider as it sinks
 	float cs = max(dot(d, mv_sun_dir), 0.0), low = mv_eve_sun.w;
 	float up = (1.0 - smoothstep(0.35, 0.95, mv_sky.x)) * sun_vis * (1.0 - 0.8 * mv_sky.z);
@@ -102,13 +102,12 @@ void sky() {
 	vec3 d = normalize(EYEDIR);
 	float px = length(dFdx(d)), el = d.y;
 	if (AT_CUBEMAP_PASS) {
-		COLOR = mv_surface_out(sky_base(d));
+		COLOR = mv_surface_out(sky_base(d, mv_dome(d)));
 	} else {
 		float far;
-		vec4 cl = cloud_seen(SCREEN_UV, d, far);
+		vec4 cl = cloud_seen(SCREEN_UV, far), bank = cl.a < 1.0 ? banks_seen(POSITION, d) : vec4(0.0);
 		float cloud = cl.a;
-		vec3 col = sky_base(d);
-		vec4 bank = banks_seen(POSITION, d);
+		vec3 air = mv_dome(d), col = sky_base(d, air);
 		float cs = dot(d, mv_sun_dir), aS = 1.0, in_moon = 0.0;
 		bool by_sun = cs > 0.85 && mv_sky.x < 1.0;   // what is drawn round the sun ends within 30 degrees of it
 		if (by_sun) aS = ang_to(d, mv_sun_dir);
@@ -141,7 +140,8 @@ void sky() {
 				+ stars(d, uv, px, 120.0, 0.16 + 0.44 * way.a, 0.0006, 1.0) + way.rgb * 0.055 * (1.0 - 0.35 * mk);
 			col += s * night * smoothstep(-0.04, 0.16, el) * (1.0 - 0.94 * mk * exp(-aM / 0.24));
 		}
-		col = mix(mix(col, bank.rgb, bank.a), cl.rgb, cloud);
+		if (bank.a > 0.0) col = mix(col, cloud_colour(bank.rgb, air), bank.a);
+		if (cloud > 0.0) col = mix(col, cloud_colour(cl.rgb, air), cloud);
 		cloud = 1.0 - (1.0 - cloud) * (1.0 - bank.a);
 		vec4 arc = rainbow(d);
 		col = col * (1.0 - arc.a) + arc.rgb;

@@ -28,7 +28,7 @@ global uniform vec3 mv_eve_high_sun; //   a hand's breadth higher, toward the su
 global uniform vec3 mv_eve_high_away;
 global uniform vec4 mv_cloud;        // x cover threshold, y cloud base (m), z shadow strength, w cloud shadows on (0/1)
 global uniform float mv_cloud_depth; // m from the clouds' flat base to their highest crowns: 420 on a clear day, 66 on a grey one
-global uniform vec4 mv_cloud_flow;   // xy how far the wind has carried the clouds (m)
+global uniform vec4 mv_cloud_flow;   // xy how far the wind has carried the clouds (m), z which of the clouds' two pictures is the newest (cloud_view.gd)
 global uniform vec4 mv_cloud_pocket; // the City of Magic's dry pocket: centre xz, moisture loss, width scale (web)
 global uniform vec4 mv_map_dry_a;    // round 20 (systems/world/landforms.gd): no fair-weather cumulus over the Frostwatch's snow
 global uniform vec4 mv_map_dry_b;    //   and the Pillar Bay's cool water: centre xz, radius (m), moisture loss

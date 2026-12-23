@@ -89,7 +89,7 @@ float cloud_crown(vec3 p, float lod, out vec3 g, out float foot, out vec2 foot_g
 	if (mv_sky.z > 0.01) {
 		float hang = ROLL_H * mv_sky.z;
 		vec3 roll = cloud_roll(p.xz, lod);
-		foot = (foot - hang * (1.0 - roll.x)) * 0.8;
+		foot = (foot - min(hang * (1.0 - roll.x), 0.6 * max(crown, 0.0))) * 0.8;   // however thin, the deck stays whole
 		foot_g -= hang * roll.yz;
 	}
 #endif

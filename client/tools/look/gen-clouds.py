@@ -33,7 +33,7 @@ PLAN_GRAD = 0.005                  # its stored gradient's full scale, per m
 CLEAR = 0.62                       # the threshold of a fair day, which the masses are laid out for
 NEAR_N = 256
 NEAR_M = (120.0, 360.0, 1000.0)    # how far a ray may jump (cloud_trace.gdshaderinc CLOUD_JUMP)
-LOBE_M = 46.0                      # how far a lobe stands out of the smooth body at most (cloud_density cloud_ruffle)
+LOBE_M = 62.0                      # how far a lobe stands out of the smooth body at most (cloud_density cloud_ruffle)
 DEPTH_M = 700.0 * 0.93             # the tallest smooth crown over the foot (systems/sky CLEAR_CLOUD_DEPTH, cloud_density CROWN)
 FULL = 0.52                        # how far over the threshold the plan stands there (cloud_density cloud_full)
 
@@ -99,7 +99,7 @@ def billow(out, view):
 
 # share of the sky covered at a threshold (systems/sky _cloud_field: .70 - .52 cover, + .07 on a clear day); under .55 the
 # rolling floor closes the deck by these shares
-COVER = [(0.20, 1.0), (0.27, 0.99), (0.34, 0.90), (0.41, 0.64), (0.475, 0.34), (0.55, 0.12), (0.60, 0.02), (0.66, 0.0)]
+COVER = [(0.20, 1.0), (0.27, 0.99), (0.34, 0.90), (0.41, 0.64), (0.475, 0.34), (0.55, 0.08), (0.585, 0.015), (0.61, 0.0)]
 
 
 def wrap(d, tile=PLAN_M):
@@ -120,42 +120,67 @@ def over(height):
 
 
 def massif(rng, hub, size, parts):
-    """One mass: a low common body, a row of towers rising to the tallest, smaller towers on their shoulders and foothills
-    round the foot. parts gets (x, z, radius, height), all in m."""
+    """One mass: a low broad body that thins out at its ends, and out of it a row of towers with deep notches between them:
+    the tallest off the middle, the others stepping down from it, each with smaller ones on its shoulders, and foothills
+    round the foot. parts gets (x, z, radius, height, bell), all in m; a bell runs out thin, a dome stands."""
     heading = rng.random() * np.pi
     axis = np.array([np.cos(heading), np.sin(heading)])
     side = np.array([-axis[1], axis[0]])
-    half = 1050.0 * size
-    count = int(3 + 5 * size)
-    crown = rng.random() * 0.9 - 0.45                                        # where along the row the tallest stands
-    add = lambda p, r, high: parts.append((hub[0] + p[0], hub[1] + p[1], r, high))
+    half = 1050.0 * size + 150.0
+    add = lambda p, r, high, bell=0: parts.append((hub[0] + p[0], hub[1] + p[1], r, high, bell))
     for k in range(5):                                                       # the common body
-        along = (k / 4.0 - 0.5) * 2.0
-        add(axis * (along * 0.80 * half + rng.normal(0, 60.0)) + side * rng.normal(0, 120.0 * size),
-            (360.0 + 140.0 * rng.random()) * (0.6 + 0.4 * size) * (1.0 - 0.25 * abs(along)), (240.0 + 120.0 * rng.random()) * (0.6 + 0.4 * size))
-    for k in range(count):                                                   # the towers
-        along = ((k + 0.35 * rng.normal()) / max(count - 1, 1) - 0.5) * 2.0
-        at = axis * (along * 0.86 * half) + side * rng.normal(0, 170.0 * size)
-        high = 640.0 * (0.62 + 0.38 * size) * (1.02 - 0.55 * abs(along - crown) ** 1.2 - 0.24 * rng.random())
-        r = (0.46 + 0.22 * rng.random()) * high + 60.0
-        add(at, r, high)
-        for j in range(rng.integers(5, 9)):                                  # their shoulders: smaller, a step lower
-            a, d = rng.random() * 2.0 * np.pi, r * (0.60 + 0.60 * rng.random())
-            add(at + d * np.array([np.cos(a), np.sin(a)]), r * (0.42 + 0.28 * rng.random()), high * (0.46 + 0.46 * rng.random()))
-    for k in range(int(16 + 22 * size)):                                     # foothills
-        along, d = rng.random() * 2.3 - 1.15, (150.0 + 210.0 * rng.random()) * (0.6 + 0.4 * size) * rng.choice([-1, 1])
-        r = 90.0 + 130.0 * rng.random()
-        add(axis * along * half + side * d * np.sqrt(max(1.25 - along * along, 0.05)), r, r * (0.75 + 0.95 * rng.random()))
+        along = (k / 4.0 - 0.5) * 1.7
+        add(axis * (along * half + rng.normal(0, 60.0)) + side * rng.normal(0, 90.0 * size), (430.0 + 170.0 * rng.random()) * (0.62 + 0.38 * size),
+            (170.0 + 90.0 * rng.random()) * (0.6 + 0.4 * size) * (1.0 - 0.35 * abs(along)), 1)
+    lead = (0.10 + 0.25 * rng.random()) * rng.choice([-1, 1]) * half         # the tallest, off the middle
+    tall = 655.0 * (0.66 + 0.34 * min(size, 1.0))
+    row = [(lead, tall)]
+    for way in (-1, 1):                                                      # the others step down from it to both ends
+        at, high = lead, tall
+        while True:
+            high *= 0.56 + 0.32 * rng.random()
+            at += way * (0.46 * high + 150.0) * (0.95 + 0.35 * rng.random())
+            if abs(at) > half or high < 110.0:
+                break
+            row.append((at, high))
+            if rng.random() < 0.3:
+                high *= 1.45                                                 # now and then one rises again
+    for at, high in row:
+        p = axis * at + side * rng.normal(0, 110.0 * size)
+        r = (0.33 + 0.09 * rng.random()) * high + 55.0
+        add(p, r, high)
+        for j in range(rng.integers(5, 9)):                                  # their shoulders, a step or two lower
+            a, d = rng.random() * 2.0 * np.pi, r * (0.62 + 0.55 * rng.random())
+            add(p + d * np.array([np.cos(a), np.sin(a)]), r * (0.40 + 0.26 * rng.random()), high * (0.34 + 0.48 * rng.random()))
+    for k in range(int(14 + 20 * size)):                                     # foothills
+        along, d = rng.random() * 2.2 - 1.1, (210.0 + 230.0 * rng.random()) * (0.6 + 0.4 * size) * rng.choice([-1, 1])
+        r = 85.0 + 95.0 * rng.random()
+        add(axis * along * half + side * d * np.sqrt(max(1.25 - along * along, 0.05)), r, r * (0.55 + 0.65 * rng.random()))
 
 
-def union(parts, X, Z, tile):
-    """the height field of all the domes: each a rounded paraboloid, joined smoothly, over nothing"""
-    kk = 0.018
+def puff(rng, at, wide, parts):
+    """a fair-weather cloud wide m from its middle to its end: broader than high, a few heads on one flat foot"""
+    a = rng.random() * np.pi
+    axis, side = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)])
+    tall = wide * (0.56 + 0.26 * rng.random())
+    parts.append((at[0], at[1], wide * 1.05, tall * 0.50, 1))
+    lean = 0.5 * rng.random() - 0.25
+    count = rng.integers(4, 7)
+    for j in range(count):
+        along = (j + 0.5 + 0.5 * (rng.random() - 0.5)) / count * 2.0 - 1.0
+        p = at + axis * along * wide * 0.72 + side * rng.normal(0, 0.16 * wide)
+        r = wide * (0.30 + 0.16 * rng.random())
+        parts.append((p[0], p[1], r, tall * (1.05 - 0.75 * abs(along - lean) ** 1.4) * (0.75 + 0.35 * rng.random()), 0))
+
+
+def union(parts, X, Z, tile, kk=0.013):
+    """the height field of all the domes (rounded paraboloids) and bells, joined smoothly, over nothing"""
     acc = np.zeros(X.shape)
-    for x, z, r, high in parts:
-        top = over(high)
+    for x, z, r, high, bell in parts:
+        top = over(high) + 0.02
         r2 = (wrap(X - x, tile) ** 2 + wrap(Z - z, tile) ** 2) / (r * r)
-        acc += np.exp(np.clip((top - (top + 0.02) * r2 * (0.55 + 0.45 * np.minimum(r2, 4.0))) / kk, -60.0, 60.0)) - np.exp(-60.0)
+        lift = np.where(r2 < 1.0, (1.0 - np.minimum(r2, 1.0)) ** 2, 5.0 * (1.0 - r2)) if bell else 1.0 - r2 * (0.55 + 0.45 * np.minimum(r2, 4.0))
+        acc += np.exp(np.clip((top * lift - 0.02) / kk, -60.0, 60.0)) - np.exp(-60.0)
     return CLEAR + np.clip(kk * np.log(acc + 1e-26), -0.6, None)
 
 
@@ -186,15 +211,14 @@ def plan(out, view):
     parts = []
     for hub, size in zip(hubs, (1.0, 0.62, 1.15, 0.45, 0.85, 0.7)):
         massif(rng, hub, size, parts)
-    for k in range(95):                                                      # flocks of fair-weather puffs over the open land
-        at, big = rng.random(2) * PLAN_M, rng.random() ** 1.6
+    for k in range(80):                                                      # fair-weather puffs over the open land, one to three together
+        at, wide = rng.random(2) * PLAN_M, 170.0 + 210.0 * rng.random() ** 1.8
         if min(np.hypot(*wrap(at - q)) for q in hubs) < 1500.0:
             continue
-        a = rng.random() * np.pi
-        for j in range(rng.integers(3, 8)):
-            along = rng.normal(0, 60.0 + 130.0 * big)
-            r = (75.0 + 110.0 * big) * (0.6 + 0.7 * rng.random())
-            parts.append((at[0] + along * np.cos(a) + rng.normal(0, 55.0), at[1] + along * np.sin(a) + rng.normal(0, 55.0), r, r * (0.60 + 0.65 * rng.random())))
+        for j in range(rng.integers(1, 4)):
+            puff(rng, at, wide, parts)
+            a = rng.random() * 2.0 * np.pi
+            at, wide = at + (1.5 * wide + 130.0) * np.array([np.cos(a), np.sin(a)]), max(wide * (0.55 + 0.4 * rng.random()), 150.0)
     f = union(parts, X, Z, PLAN_M)
     # a rolling floor, so a grey sky closes in lumps
     fl = noise(rng, n, 600.0, 0.7)
@@ -243,7 +267,7 @@ def banks(out, view):
     X, Z = np.meshgrid(ax, ax)
     X, Z = X + 34.0 * noise(rng, n, 420.0, 0.6), Z + 34.0 * noise(rng, n, 420.0, 0.6)
     parts = []
-    add = lambda az, r, wide, high: parts.append((r * np.cos(np.radians(az)), r * np.sin(np.radians(az)), wide, high))
+    add = lambda az, r, wide, high: parts.append((r * np.cos(np.radians(az)), r * np.sin(np.radians(az)), wide, high, 0))
     for az, far, tall, count, spread in GIANTS:
         far, tall = far / BANK_SCALE, tall / BANK_SCALE
         lead = rng.integers(0, count)

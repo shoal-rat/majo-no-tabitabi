@@ -150,6 +150,7 @@ var _portrait_depth := 0.0
 var _portrait_strength := 0.0
 var _view_layer: CanvasLayer
 
+var _flow := Vector4.ZERO        # shader global mv_cloud_flow
 var _noise: Texture2D
 var _billow: ImageTexture3D
 var _mirror = null               # systems/water/mirror.gd: its clip height goes to the look shaders (mv_fog_clip)
@@ -230,9 +231,9 @@ func _build() -> void:
 	sky_mat.shader = load("res://render/sky.gdshader")
 	sky_mat.set_shader_parameter("noise4", _noise)
 	clouds = CloudView.new()
-	clouds.mat.set_shader_parameter("cloud_billow", _billow)
-	clouds.mat.set_shader_parameter("cloud_plan", load("res://render/tex/cloud_plan.png"))
-	clouds.mat.set_shader_parameter("cloud_near", load("res://render/tex/cloud_near.png"))
+	clouds.put("cloud_billow", _billow)
+	clouds.put("cloud_plan", load("res://render/tex/cloud_plan.png"))
+	clouds.put("cloud_near", load("res://render/tex/cloud_near.png"))
 	banks = CloudBanks.new()
 	banks.mat.set_shader_parameter("cloud_billow", _billow)
 	banks.mat.set_shader_parameter("cloud_plan", load("res://render/tex/cloud_banks.png"))
@@ -319,7 +320,8 @@ func _build_view() -> void:
 	view.add_child(clouds)      # Godot draws a viewport's sub-viewports before it
 	view.add_child(banks)
 	add_child(view)
-	sky_mat.set_shader_parameter("cloud_view", clouds.get_texture())
+	sky_mat.set_shader_parameter("cloud_view", clouds.pictures()[0])
+	sky_mat.set_shader_parameter("cloud_view_b", clouds.pictures()[1])
 	sky_mat.set_shader_parameter("cloud_banks", banks.get_texture())
 	_view_layer = CanvasLayer.new()
 	_view_layer.name = "LookView3D"
@@ -430,7 +432,8 @@ func _sync_view_camera() -> void:
 		_view_cam.attributes = c.attributes
 	if not _view_cam.current:
 		_view_cam.current = true
-	clouds.follow(_view_cam, view.size * view.scaling_3d_scale)
+	_flow.z = clouds.follow(_view_cam, view.size * view.scaling_3d_scale, Vector2(_flow.x, _flow.y))
+	RenderingServer.global_shader_parameter_set("mv_cloud_flow", _flow)
 	banks.step()
 
 
@@ -440,7 +443,7 @@ func apply_quality(q: Dictionary) -> void:
 	if not env:
 		return
 	var steps := int(q.get("cloud_steps", 7))
-	clouds.mat.set_shader_parameter("cloud_steps", steps)
+	clouds.put("cloud_steps", steps)
 	banks.mat.set_shader_parameter("cloud_steps", steps)
 	banks.resize(2048 if steps <= 4 else 4096 if steps <= 6 else 6144 if steps <= 8 else 8192)
 	env.ssao_enabled = bool(q.get("ssao", false))
@@ -666,8 +669,8 @@ func _cloud_field(t: float, cover_w: float, rainfall: float) -> Vector4:
 	var wa := _osc(t, 86.0, 0.28)
 	var wb := _osc(t, 147.0, 1.12)
 	# the wind carries them some five metres a second, slower and faster in turn
-	var flow := Vector4(4.20 * t + 114.0 * wa + 66.0 * wb, 1.80 * t + 138.0 * _osc(t, 104.0, 0.95), 0.0, 0.0)
-	RenderingServer.global_shader_parameter_set("mv_cloud_flow", flow)
+	_flow = Vector4(4.20 * t + 114.0 * wa + 66.0 * wb, 1.80 * t + 138.0 * _osc(t, 104.0, 0.95), _flow.z, 0.0)
+	RenderingServer.global_shader_parameter_set("mv_cloud_flow", _flow)
 	var moisture: float = clampf(maxf(cover_w, rainfall * 0.9), 0.0, 1.0) if _cloud_override == null else float(_cloud_override)
 	var growing := 0.5 + 0.5 * sin(t / 76.0 + 0.30 * sin(t / 191.0) - 0.40)
 	var transition := sin(PI * moisture)
@@ -735,6 +738,8 @@ func _update(dt: float) -> void:
 	if not env:
 		return
 	var jump := _snap or not _ready_w
+	if jump:
+		clouds.renew()
 	_advance_sky(dt)
 	_weather(dt)
 	_rain = lerpf(_rain, maxf(_rain_target, weather["rain"]), 1.0 - exp(-0.8 * dt)) if dt > 0.0 and not jump else maxf(_rain_target, weather["rain"])
@@ -755,11 +760,11 @@ func _update(dt: float) -> void:
 	var wet := _rain * (1.0 - high_air)
 	RenderingServer.global_shader_parameter_set("mv_cloud_depth", cloud_top - cloud_base)
 	RenderingServer.global_shader_parameter_set("mv_cloud", Vector4(shape.x, cloud_base, lerpf(0.734, 0.785, overcast) * (1.0 - ecl), 1.0 if _q.get("cloud_shadows", true) else 0.0))
-	clouds.mat.set_shader_parameter("cloud_shape", shape)
+	clouds.put("cloud_shape", shape)
 	# the showers one sees from afar: the fronts' waves (_front) under a sky grey enough to rain
 	var curtains := smoothstep(0.15, 0.60, under) * (1.0 - 0.8 * ecl)
-	clouds.mat.set_shader_parameter("rain_front", Vector4(fmod(time * 0.0115 - 0.87, TAU), fmod(time * 0.0075 + 0.4, TAU), fmod(time * 0.016, TAU), curtains))
-	clouds.mat.set_shader_parameter("rain_cue", Vector4(_cue_x, _cue_z, 1.0 / maxf(_cue_r, 1.0), float(_cue.get("rain", 0.0))) if _cue != null else Vector4.ZERO)
+	clouds.put("rain_front", Vector4(fmod(time * 0.0115 - 0.87, TAU), fmod(time * 0.0075 + 0.4, TAU), fmod(time * 0.016, TAU), curtains))
+	clouds.put("rain_cue", Vector4(_cue_x, _cue_z, 1.0 / maxf(_cue_r, 1.0), float(_cue.get("rain", 0.0))) if _cue != null else Vector4.ZERO)
 	# sun / key light
 	var sc := _lin(SUN_TINT)
 	sc.x *= 1.0 + warmth * 0.15; sc.y *= 1.0 - warmth * 0.035; sc.z *= 1.0 - warmth * 0.18

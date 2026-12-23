@@ -115,9 +115,9 @@ void fragment() {
 	}
 	// over the open sky the dome has drawn them already
 	float far;
-	vec4 cloud = cloud_seen(SCREEN_UV, dir, far);
+	vec4 cloud = cloud_seen(SCREEN_UV, far);
 	cloud.a *= (1.0 - exp(-max(st - far, 0.0) / FOG_M)) * (open_sky ? smoothstep(0.0, -0.01, dir.y) : 1.0);
-	cloud.rgb *= cloud.a;
+	cloud.rgb = cloud.a > 0.0 ? cloud_colour(cloud.rgb, mv_dome(dir)) * cloud.a : vec3(0.0);
 	vec3 beams = vec3(0.0);
 	vec3 air_r = vec3(1.0, 0.0, 0.0), air_u = vec3(0.0, 1.0, 0.0);
 	if (shaft_k > 0.001 && column_box.w > 0.5) {

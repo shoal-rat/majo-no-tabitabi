@@ -7,32 +7,37 @@ float cloud_metres(float code) { return (exp2(code * 8.0) - 1.0) * 50.0; }
 const float FOG_M = 38.0;   // how far one sees inside a cloud
 const float CLOUD_WHITE = 5.9;   // the brightest a cloud gets: under the day's bloom (systems/sky _look)
 
-uniform sampler2D cloud_view : filter_linear, repeat_disable, hint_default_transparent;
+uniform sampler2D cloud_view : filter_linear, repeat_disable, hint_default_transparent;     // the picture; where it is
+uniform sampler2D cloud_view_b : filter_linear, repeat_disable, hint_default_transparent;   // built up over time, two in turn
 uniform vec3 cloud_lit = vec3(4.4, 4.2, 3.6);        // the sunlit crown
 uniform vec3 cloud_mid = vec3(1.5, 1.95, 2.85);      // the turn from light to shade
 uniform vec3 cloud_sh = vec3(0.47, 0.66, 1.14);      // its shade under the open sky
 uniform vec3 cloud_belly = vec3(0.24, 0.35, 0.68);   // the flat foot
 uniform vec3 cloud_rim = vec3(3.2, 2.6, 1.9);        // light coming through a thin edge toward the sun
 
-// tone: light, sky, distance code as the picture holds them (not premultiplied); dir the view ray
-vec3 cloud_colour(vec3 tone, vec3 dir) {
+// tone: light, sky, distance code as the picture holds them (not premultiplied); air = the dome behind (mv_dome)
+vec3 cloud_colour(vec3 tone, vec3 air) {
 	float sun = tone.x * 2.0;
 	vec3 c = mix(cloud_belly, cloud_sh, tone.y);
 	c = mix(c, cloud_mid, smoothstep(0.04, 0.56, sun));
 	c = mix(c, cloud_lit, smoothstep(0.50, 1.06, sun));
 	c = min(c + cloud_rim * (max(sun - 1.0, 0.0) * 0.6), vec3(CLOUD_WHITE));
-	return mix(c, mv_dome(dir), 1.0 - exp(-pow(cloud_metres(tone.z) / 9500.0, 1.5)));
+	return mix(c, air, 1.0 - exp(-pow(cloud_metres(tone.z) / mix(9500.0, 5200.0, mv_sky.z), 1.5)));   // a wet day's air is thicker
 }
 
-// The clouds at a point of the screen: colour, cover; at = their distance (m).
-vec4 cloud_seen(vec2 uv, vec3 dir, out float at) {
-	at = 1e6;
+// The clouds at a point of the screen: their tone (for cloud_colour) and cover; at = how far off (m).
+vec4 cloud_seen(vec2 uv, out float at) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	vec4 g = textureLod(cloud_view, uv, 0.0);
+#else
+	vec4 g = mv_cloud_flow.z > 0.5 ? textureLod(cloud_view_b, uv, 0.0) : textureLod(cloud_view, uv, 0.0);
+#endif
+	at = 1e6;
 	float cover = smoothstep(0.18, 0.82, g.a);   // a crown's outline, four of the picture's pixels wide, in two of the screen's
 	if (cover < 0.002) return vec4(0.0);
 	g.rgb /= max(g.a, 1e-3);
 	at = cloud_metres(g.b);
-	return vec4(cloud_colour(g.rgb, dir), cover);
+	return vec4(g.rgb, cover);
 }
 
 // The giants' cylinder: its radius round the middle of the world, the height it shows, their foot (m) and their scale.
@@ -40,6 +45,7 @@ const float BANK_R = 9000.0, BANK_TOP = 3700.0, BANK_Y = 420.0, BANK_SCALE = 4.5
 uniform sampler2D cloud_banks : filter_linear, repeat_disable, hint_default_transparent;
 uniform float bank_k = 1.0;   // how much of them shows
 
+// the giants in a direction: tone and cover, like cloud_seen
 vec4 banks_seen(vec3 eye, vec3 dir) {
 	// from inside the cylinder to its wall
 	float a = dot(dir.xz, dir.xz), b = dot(eye.xz, dir.xz), c = dot(eye.xz, eye.xz) - BANK_R * BANK_R;
@@ -49,7 +55,7 @@ vec4 banks_seen(vec3 eye, vec3 dir) {
 	if (v <= 0.0 || v >= 1.0 || bank_k <= 0.0) return vec4(0.0);
 	vec4 g = textureLod(cloud_banks, vec2(fract(atan(p.z, p.x) / TAU), v), 0.0);
 	if (g.a < 0.004) return vec4(0.0);
-	return vec4(cloud_colour(g.rgb / g.a, dir), smoothstep(0.18, 0.82, g.a) * smoothstep(0.0, 0.03, v) * bank_k);
+	return vec4(g.rgb / g.a, smoothstep(0.18, 0.82, g.a) * smoothstep(0.0, 0.03, v) * bank_k);
 }
 
 // The rainbow after a shower: drops send the light back 40.5 (violet) to 42.5 degrees (red) round the point opposite the

@@ -515,7 +515,8 @@ func _build_veil(sky) -> void:
 	_veil_mi.extra_cull_margin = 16384.0
 	(G.world_root if G.world_root else self).add_child(_veil_mi)
 	_veil_src = sky.sky_mat
-	_veil_mat.set_shader_parameter("cloud_view", _veil_src.get_shader_parameter("cloud_view"))
+	for k in ["cloud_view", "cloud_view_b"]:
+		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
 	_veil_mat.set_shader_parameter("noise4", _veil_src.get_shader_parameter("noise4"))
 	var P = G.sys("player")
 	if P and P.has_method("sea_level"):
@@ -564,7 +565,7 @@ func _build_column() -> void:
 	_col_mat.shader = COLUMN_SHADER
 	_col_mat.set_shader_parameter("cell_m", Vector2(_col_span / _col_size, _col_span / (4.0 * _col_size)))
 	_col_mat.set_shader_parameter("steps", 5 if _tier < 0.5 else 7 if _tier < 0.9 else 9)
-	_col_mat.set_shader_parameter("cloud_plan", G.sys("sky").clouds.mat.get_shader_parameter("cloud_plan"))
+	_col_mat.set_shader_parameter("cloud_plan", G.sys("sky").clouds.get_param("cloud_plan"))
 	_col_vp = _survey_viewport("cloud_column", _col_size, _col_mat)
 	var blur := ShaderMaterial.new()
 	blur.shader = COLUMN_BLUR_SHADER
@@ -619,7 +620,7 @@ func _update_column(sky, cam: Camera3D, base: float) -> void:
 	var x := roundf((p.x + sun.x * offset) / snap) * snap - _col_span * 0.5
 	var z := roundf((p.z + sun.z * offset) / snap) * snap - _col_span * 0.5
 	var t: float = sky.time
-	var shape: Vector4 = sky.clouds.mat.get_shader_parameter("cloud_shape")
+	var shape: Vector4 = sky.clouds.get_param("cloud_shape")
 	if _col_box.w > 0.0 and _col_x == x and _col_z == z and absf(t - _col_t) < 0.18 \
 			and absf(shape.x - _col_last.x) < 0.009 and absf(sun.y - _col_last.y) < 0.003:
 		return
