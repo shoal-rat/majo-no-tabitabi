@@ -65,6 +65,8 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 	var a := src.surface_get_arrays(0)
 	if piece in [&"mother_collar", &"innkeeper_collar"]:
 		a = Neckwear.yoke(a, part.skin, fine)
+	elif piece == &"father_collar":
+		a = Neckwear.points(a, part.skin)
 	elif piece in [&"mother_metal", &"innkeeper_metal"]:
 		a = Neckwear.arrays(part.skin, fine, -1.0 if piece == &"innkeeper_metal" else 1.0)
 		if a.is_empty():
@@ -214,16 +216,20 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			var inset := 1.0 - smoothstep(0.134, 0.179, x)
 			var yoke := smoothstep(1.079, 1.194, p.y)
 			p.z *= 1.0 - 0.30 * yoke * inset * smoothstep(0.055, 0.101, x)
-			p.y -= yoke * inset * smoothstep(0.065, 0.1, x) * 0.017
+			p.y -= yoke * inset * smoothstep(0.065, 0.1, x) * 0.005
 			if p.y < 0.991:
 				p.x *= 0.90
 				p.z *= 0.947
+			# It stands open round the neck, lowest in front, instead of closing under the chin.
+			if x < 0.12:
+				var open := smoothstep(1.258, 1.300, p.y)
+				p.y -= (0.019 + 0.014 * smoothstep(-0.010, 0.035, p.z)) * open
+				p.x *= 1.0 + 0.27 * open
+				p.z += (0.27 * (p.z + 0.010) + 0.006 * signf(p.z)) * open
 		&"father_skirt":
 			if p.y > 0.929:
 				p.x *= 0.915
 				p.z *= 0.86
-		&"father_collar":
-			p.z += (1.0 - smoothstep(1.208, 1.291, p.y)) * 0.011
 		&"father_hair", &"father_hairShade":
 			var top := smoothstep(1.45, 1.52, p.y)
 			var curl := smoothstep(0.050, 0.079, p.z)
@@ -247,13 +253,6 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			var shoulder := smoothstep(0.079, 0.126, x) * (1.0 - smoothstep(0.126, 0.217, x))
 			p.y -= shoulder * smoothstep(1.238, 1.311, p.y) * 0.022
 			p.z *= 1.0 - 0.049 * shoulder
-		&"father_blouse", &"father_collar":
-			# The shirt stands open round the neck instead of closing under the chin.
-			if x < 0.12:
-				var open := smoothstep(1.258, 1.300, p.y)
-				p.x *= 1.0 + 0.27 * open
-				p.z += (0.27 * (p.z + 0.010) + 0.006 * signf(p.z)) * open
-				p.y -= 0.019 * open
 		&"mother_sash":
 			# The bib and the short belt have independent UV charts.
 			if p.z > 0.02 and p.y > 0.848:

@@ -4,7 +4,7 @@ extends RefCounted
 ## breast, goes round the right shoulder, the back and the left shoulder, crosses the chest and is thrown over its own beginning. It
 ## is laid out on the standing figure (arms down) and taken back to the bind pose with the weights it will hang from. Under it lies
 ## the blouse's gathered yoke; both stand where the model has a row of beads and two flat collar flaps. The examiner has a jabot in
-## two tiers.
+## two tiers, the men an open shirt collar with two points in place of the model's loose crescents.
 const Grid := preload("res://actors/cloth_grid.gd")
 const Islands := preload("res://actors/cloth_islands.gd")
 ## where the strip goes: at each step the neck edge, two lines over the shoulder, the hem
@@ -29,6 +29,12 @@ const TIERS := [[[1.188, 0.026, 0.119], [1.165, 0.040, 0.124], [1.138, 0.050, 0.
 ## the yoke from its little frill down over the chest: height, half width, how far it reaches forward and back
 const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620], [1.3125, 0.0465, 0.0370, 0.0570], [1.2990, 0.0600, 0.0500, 0.0680], [1.2790, 0.0890, 0.0690, 0.0840],
 	[1.2480, 0.1300, 0.0800, 0.0850], [1.2050, 0.1480, 0.1010, 0.0900]]
+## half a man's collar from its front edge round to the nape: degrees at the neck, then degrees, height and reach of the lower edge
+const LEAF := [[8.0, 24.0, 1.2240, 0.0900], [13.0, 31.0, 1.2310, 0.0930], [20.0, 41.0, 1.2400, 0.0955], [31.0, 53.0, 1.2480, 0.0970],
+	[45.0, 66.0, 1.2570, 0.0985], [62.0, 79.0, 1.2670, 0.0960], [80.0, 93.0, 1.2700, 0.0930], [99.0, 109.0, 1.2690, 0.0935],
+	[119.0, 126.0, 1.2660, 0.0970], [139.0, 144.0, 1.2640, 0.1000], [160.0, 162.0, 1.2625, 0.0965], [180.0, 180.0, 1.2620, 0.0955]]
+## its fall from the crease to the edge, with a line of stitching before it: share of the way, depth of the colour
+const FALL := [[0.08, 0.0], [0.26, 0.0], [0.48, 0.0], [0.70, 0.0], [0.86, 0.0], [0.90, 0.6], [0.94, 0.0], [1.0, 0.1], [1.0, 0.7]]
 const VALLEY := Color("b39a94")
 const SHOULDER := Vector2(0.102, 1.229)    # the upper arm's joint, on both sides
 const HANG := deg_to_rad(68.0)             # how far the arms hang from the bind pose's level
@@ -111,6 +117,42 @@ static func jabot(a: Array, skin: Skin, fine: bool) -> Array:
 			s.dress()
 		sheets.append(s)
 	var whole := Grid.surface(sheets, a, PackedInt32Array(range(count)))
+	whole[Mesh.ARRAY_COLOR] = tone
+	return whole
+
+
+## The men's collar: a low stand that leaves the neck free, folded over, lying on the shirt inside the waistcoat's opening.
+static func points(a: Array, skin: Skin) -> Array:
+	var binds := _binds(skin)
+	if binds.size() < 5:
+		return a
+	var sheets := []
+	var tone := PackedColorArray()
+	for side: float in [1.0, -1.0]:
+		var s := Grid.Sheet.plain(3 + FALL.size(), LEAF.size(), binds[0], side < 0.0)
+		for r in s.rows:
+			for j in s.cols:
+				var top := deg_to_rad(LEAF[j][0])
+				var end := deg_to_rad(LEAF[j][1])
+				var z := cos(top)
+				var crease := 1.284 + 0.007 * (1.0 - z)
+				var ring := Vector3(sin(top) * 0.058 * side, 0.0, z * (0.060 if z > 0.0 else 0.066) - 0.008)
+				var i := r * s.cols + j
+				var deep := 0.8 - 0.35 * r
+				if r < 3:
+					s.p[i] = ring * float([1.06, 0.955, 0.985][r]) + Vector3.UP * float([1.255, crease - 0.005, crease][r])
+				else:
+					var t: float = FALL[r - 3][0]
+					var reach: float = LEAF[j][3]
+					var out := Vector3(sin(0.5 * (top + end)) * side, 0.55, cos(0.5 * (top + end))) / 1.14
+					var edge := Vector3(sin(end) * reach * side, LEAF[j][2], cos(end) * reach)
+					s.p[i] = (ring * 1.02 + Vector3.UP * crease).lerp(edge, t) + out * (0.0075 * sin(PI * pow(t, 0.75)) - (0.0026 if r == s.rows - 1 else 0.0))
+					deep = FALL[r - 3][1]
+				s.uv[i] = Vector2(float(j) / (s.cols - 1), float(r) / (s.rows - 1))
+				tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), maxf(deep, 0.0)))
+		s.dress()
+		sheets.append(s)
+	var whole := Grid.surface(sheets, a)
 	whole[Mesh.ARRAY_COLOR] = tone
 	return whole
 
