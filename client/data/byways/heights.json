@@ -1,0 +1,65 @@
+[
+	{
+		"id": "good_night",
+		"giver": "bw_yvonne",
+		"rumour_r": 90,
+		"offer": { "when": { "done": "mages", "hour": [19, 24] }, "start": "first" },
+		"nodes": {
+			"first": {
+				"music": "night",
+				"all": [{ "k": "signal", "mark": "keep_lamp", "far": "far_lamp", "stand": { "p": [-2186.75, -1010.6], "top": true }, "send": ["night"], "hear": ["", "oil", "oil"] }],
+				"next": [{ "to": "read" }]
+			},
+			"read": { "all": [{ "k": "talk", "npc": "bw_yvonne", "dlg": "good_night_read" }], "next": [{ "to": "oil" }] },
+			"oil": {
+				"music": "flight",
+				"all": [{ "k": "put", "prop": "oil_can", "prompt": "oil", "sfx": "hit_metal", "lift": 0.0, "r": 2.6, "spots": [{ "p": [-1827.4, -1202.0] }] }],
+				"next": [{ "to": "door" }]
+			},
+			"door": { "all": [{ "k": "talk", "at": { "p": [-1828.2, -1202.6] }, "lift": 1.0, "r": 3.4, "prompt": "window", "dlg": "good_night_door" }], "next": [{ "to": "back" }] },
+			"back": { "all": [{ "k": "talk", "npc": "bw_yvonne", "dlg": "good_night_back", "var": "say" }], "next": [{ "if": "say==truth", "to": "truth" }, { "to": "same" }] },
+			"truth": {
+				"music": "night",
+				"all": [
+					{
+						"k": "signal",
+						"mark": "keep_lamp",
+						"far": "far_lamp",
+						"stand": { "p": [-2186.75, -1010.6], "top": true },
+						"send": ["gone", "night"],
+						"hear": ["", "", "here", "", "here", "night"],
+						"show": true
+					}
+				],
+				"next": [{ "to": "end:truth" }]
+			},
+			"same": {
+				"music": "night",
+				"all": [
+					{ "k": "signal", "mark": "keep_lamp", "far": "far_lamp", "stand": { "p": [-2186.75, -1010.6], "top": true }, "send": ["night"], "hear": ["", "night"], "show": true }
+				],
+				"next": [{ "to": "end:same" }]
+			}
+		},
+		"ends": {
+			"truth": {
+				"reward": { "dust": 50, "items": { "keeper_tea": 2 } },
+				"effects": [
+					{ "world": { "id": "evening_lamps", "v": "truth" } },
+					{ "world": { "id": "evening_far", "v": "truth" } },
+					{ "say": { "dlg": "good_night_end_truth", "npc": "bw_yvonne" } }
+				],
+				"unlock": []
+			},
+			"same": {
+				"reward": { "dust": 50, "items": { "keeper_tea": 2 } },
+				"effects": [
+					{ "world": { "id": "evening_lamps", "v": "same" } },
+					{ "world": { "id": "evening_far", "v": "same" } },
+					{ "say": { "dlg": "good_night_end_same", "npc": "bw_yvonne" } }
+				],
+				"unlock": []
+			}
+		}
+	}
+]

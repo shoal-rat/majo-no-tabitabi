@@ -224,5 +224,31 @@
 			{ "when": { "byway": { "id": "hive_ledger", "end": "box", "after_h": 20 } }, "dlg": "hive_ledger_after_box2" },
 			{ "when": { "byway": { "id": "hive_ledger", "end": "box" } }, "dlg": "hive_ledger_after_box" }
 		]
+	},
+	"bw_yvonne": {
+		"asset": "char_innkeeper",
+		"tint": [["dress|skirt|apron", "#5f7a86"], ["blouse|collar", "#efe6d2"], ["Hair", "#7a5a44"], ["shoe|boot", "#4f3b30"]],
+		"scale": 0.99,
+		"when": { "done": "mages" },
+		"spots": [{ "at": { "p": [-2189.6, -1013.2], "top": true }, "face": 1.2 }],
+		"chat": [
+			{ "when": { "byway": { "id": "good_night", "end": "truth", "after_h": 20 } }, "dlg": "good_night_after_truth2" },
+			{ "when": { "byway": { "id": "good_night", "end": "truth" } }, "dlg": "good_night_after_truth" },
+			{ "when": { "byway": { "id": "good_night", "end": "same", "after_h": 20 } }, "dlg": "good_night_after_same2" },
+			{ "when": { "byway": { "id": "good_night", "end": "same" } }, "dlg": "good_night_after_same" }
+		]
+	},
+	"bw_bern": {
+		"asset": "char_elaina_father",
+		"tint": [["coat", "#4f6a80"], ["blouse|collar", "#e8dcc2"], ["Hair", "#d9d5cc"], ["trouser|pants", "#7a6a58"]],
+		"scale": 0.98,
+		"when": { "done": "apprentice" },
+		"spots": [{ "at": { "p": [672.15, -1007.95] }, "face": 1.8, "pose": "sit" }],
+		"chat": [
+			{ "when": { "byway": { "id": "yesterday_fish", "end": "come", "after_h": 20 } }, "dlg": "yesterday_fish_after_come2" },
+			{ "when": { "byway": { "id": "yesterday_fish", "end": "come" } }, "dlg": "yesterday_fish_after_come" },
+			{ "when": { "byway": { "id": "yesterday_fish", "end": "keep", "after_h": 20 } }, "dlg": "yesterday_fish_after_keep2" },
+			{ "when": { "byway": { "id": "yesterday_fish", "end": "keep" } }, "dlg": "yesterday_fish_after_keep" }
+		]
 	}
 }

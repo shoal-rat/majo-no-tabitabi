@@ -5617,5 +5617,772 @@
    "who": "narrator",
    "text": "罐底写着：「看得懂的人，现在有两个了。」"
   }
+ ],
+ "byways.name.bw_yvonne": "伊冯",
+ "byways.sign.night": "晚安",
+ "byways.sign.here": "在",
+ "byways.sign.fog": "雾",
+ "byways.sign.oil": "灯油",
+ "byways.sign.cold": "冷",
+ "byways.sign.tomorrow": "明天",
+ "byways.sign.gone": "没有了",
+ "byways.sign.thanks": "谢谢",
+ "byways.sign.soup": "汤",
+ "byways.good_night.title": "隔山的晚安",
+ "byways.good_night.place": "西北山脊的烽火古堡",
+ "byways.good_night.desc": "两座山头，两盏灯，三十四年，每天晚上九点一句晚安。灯只认得八个词。",
+ "byways.good_night.said": "九点他就亮。三十四年没有晚过。",
+ "byways.good_night.said.oil": "往东，隔一道山谷，半山腰的小屋。天黑好认，就那一扇窗亮着。",
+ "byways.good_night.rumour": "天黑以后，西北山脊上有两盏灯一亮一灭，像在说话",
+ "byways.good_night.notice": "敲门没用。\n有事点灯。",
+ "byways.good_night.n.first": "站到灯前，按住就亮，跟对面说一声「晚安」",
+ "byways.good_night.hint.first": "按住就是亮。短的点一下就放，长的数到二再放。纸条上写着该怎么亮。",
+ "byways.good_night.n.read": "问问伊冯，对面说了什么",
+ "byways.good_night.n.oil": "把灯油送到对面山上的小屋",
+ "byways.good_night.n.door": "往窗户里看一眼",
+ "byways.good_night.n.back": "回古堡去找伊冯",
+ "byways.good_night.n.truth": "对着灯，告诉他",
+ "byways.good_night.hint.truth": "「没有了」是三下长的。说完，再说一声晚安。",
+ "byways.good_night.n.same": "对着灯，再说一声「晚安」",
+ "byways.good_night.hint.same": "一长，两短。",
+ "byways.good_night.end.truth": "那边黑了很久，后来亮了：在。",
+ "byways.good_night.end.same": "一长，两短。对面也是一长，两短。",
+ "byways.good_night.keep.truth": "每天天黑以后，两座山头的灯会互相说「在」，再说晚安。伊冯那里总有一杯热茶是你的。",
+ "byways.good_night.keep.same": "每天天黑以后，两座山头的灯会互相说晚安。伊冯那里总有一杯热茶是你的。",
+ "byways.prompt.lamp": "站到灯前",
+ "byways.prompt.oil": "把灯油放在门口",
+ "byways.prompt.window": "往窗户里看看",
+ "byways.prompt.tea": "喝一杯守灯人的茶",
+ "gameplay.item.keeper_tea.name": "守灯人的茶",
+ "gameplay.item.keeper_tea.desc": "装在灯油壶改的茶壶里。洗过八遍，还剩一点点灯油味，喝惯了会想念。",
+ "byways.dlg.good_night_offer": [
+  {
+   "who": "narrator",
+   "text": "古堡顶上架着一盏大灯，灯前有百叶。一个女人扶着拉杆，看着东边那座黑山。旁边立着一块石板，写着八个词。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "你是来收灯的？……不是就好。"
+  },
+  {
+   "who": "narrator",
+   "text": "对面山上亮了一下。长长的一下，跟着两下短的。她赶紧拉动拉杆，也亮了三下。"
+  },
+  {
+   "who": "elaina",
+   "text": "他在说什么？"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "晚安。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "我母亲守这盏灯，守了三十四年。每天晚上九点，对面跟她说晚安，她也说。两个人没见过面。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "上个月她走了。我上来收拾东西，九点，对面亮了。"
+  },
+  {
+   "who": "elaina",
+   "text": "您回了？"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "我只会这一个词，就回了这个词。二十天了。他还以为我是她。"
+  },
+  {
+   "who": "narrator",
+   "text": "对面又闪了几下。这回跟刚才不一样。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "……这是哪个？他打得快，我一数就乱。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我来数」"
+    },
+    {
+     "goto": "no",
+     "text": "「也许只是灯坏了」"
+    }
+   ]
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "那你先跟他说一声晚安，他才会再说一遍。这是规矩，石板背面写着呢。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "三十四年都没坏过。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.good_night_soon": [
+  {
+   "who": "bw_yvonne",
+   "text": "白天他睡觉。九点他才亮。"
+  }
+ ],
+ "byways.dlg.good_night_on": [
+  {
+   "who": "bw_yvonne",
+   "text": "按住拉杆就是亮。短的点一下，长的数到二。我母亲边打边数，数了三十四年，还是出声的。"
+  }
+ ],
+ "byways.dlg.good_night_on_oil": [
+  {
+   "who": "bw_yvonne",
+   "text": "往东，隔一道山谷，半山腰的小屋。天黑好认，就那一扇窗亮着。"
+  }
+ ],
+ "byways.dlg.good_night_aside": [
+  {
+   "who": "bw_yvonne",
+   "text": "他还在闪。我还在数。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我来吧」"
+    },
+    {
+     "goto": "no",
+     "text": "「明天再说」"
+    }
+   ]
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "灯是热的，小心手。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "明天他也在。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.good_night_later": [
+  {
+   "who": "bw_yvonne",
+   "text": "后来雾上来了，谁也看不见谁。这样倒公平。"
+  }
+ ],
+ "byways.dlg.good_night_read": [
+  {
+   "who": "bw_yvonne",
+   "text": "短，长，短。你数的也是这个？"
+  },
+  {
+   "who": "narrator",
+   "text": "石板上八个词。风很大，她拿手挡着看。",
+   "choices": [
+    {
+     "goto": "oil",
+     "text": "「是『灯油』」"
+    },
+    {
+     "goto": "cold",
+     "text": "「是『冷』」"
+    },
+    {
+     "goto": "thanks",
+     "text": "「是『谢谢』」"
+    }
+   ]
+  },
+  {
+   "who": "elaina",
+   "text": "（冷是三下短的。他又闪了一遍：短，长，短。）",
+   "goto": "again",
+   "label": "cold"
+  },
+  {
+   "who": "elaina",
+   "text": "（谢谢是一长一短，少一下。他又闪了一遍：短，长，短。）",
+   "goto": "again",
+   "label": "thanks"
+  },
+  {
+   "who": "narrator",
+   "text": "你又看了一遍石板。第四行：短，长，短。",
+   "label": "again"
+  },
+  {
+   "who": "elaina",
+   "text": "是「灯油」。",
+   "label": "oil"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "他的油要用完了。……他只能跟我们说。山下的人听不见灯。"
+  },
+  {
+   "who": "narrator",
+   "text": "她从墙角拎出一只红油壶，晃了晃，满的。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "母亲每年秋天多备一壶。我一直不知道是给谁备的。"
+  }
+ ],
+ "byways.dlg.good_night_door": [
+  {
+   "who": "narrator",
+   "text": "门上贴着一张纸：敲门没用，有事点灯。"
+  },
+  {
+   "who": "narrator",
+   "text": "窗户里，一个老人背对着你，正往一本册子上写字。灶上的壶响了很久，他没有回头。"
+  },
+  {
+   "who": "elaina",
+   "text": "（听不见。怪不得只点灯。）"
+  },
+  {
+   "who": "narrator",
+   "text": "墙上钉着日历，三十几本，一本压着一本。每一格里都写着钟点：九点零四分。九点零一分。九点。"
+  },
+  {
+   "who": "narrator",
+   "text": "只有上个月，有四格是空的。空格后面，每一格都多写了两个字。"
+  },
+  {
+   "who": "narrator",
+   "text": "字很小。你踮起脚才看清：是「女儿」。"
+  }
+ ],
+ "byways.dlg.good_night_back": [
+  {
+   "who": "bw_yvonne",
+   "text": "送到了？他是什么样的人？"
+  },
+  {
+   "who": "elaina",
+   "text": "每天晚上，他都把您母亲说晚安的时间记下来。三十四年，记满了一面墙。"
+  },
+  {
+   "who": "narrator",
+   "text": "伊冯没有说话。风把石板吹得一下一下地响。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "……要是他问起来，我不知道怎么说。这块板子上没有那个词。"
+  },
+  {
+   "who": "elaina",
+   "text": "有「没有了」。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "那是说灯油的。"
+  },
+  {
+   "who": "narrator",
+   "text": "她看了看那三道长长的白粉笔印。",
+   "choices": [
+    {
+     "goto": "truth",
+     "text": "「告诉他吧」"
+    },
+    {
+     "goto": "same",
+     "text": "「接着说晚安就好」"
+    }
+   ]
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "……你帮我打。我怕打到一半，数错了。",
+   "goto": "end",
+   "do": "result:truth",
+   "label": "truth"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "那我得练练。母亲那一下长的，比谁都长。你先打给我看。",
+   "do": "result:same",
+   "label": "same"
+  }
+ ],
+ "byways.dlg.good_night_end_truth": [
+  {
+   "who": "narrator",
+   "text": "对面黑了很久。茶都凉了。"
+  },
+  {
+   "who": "narrator",
+   "text": "后来亮了一下。很短。停了停，又是一下。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "他说什么？"
+  },
+  {
+   "who": "elaina",
+   "text": "他说，在。"
+  },
+  {
+   "who": "narrator",
+   "text": "伊冯自己扶住拉杆，也亮了一下。很短，手没有抖。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "……这个词我也会了。"
+  }
+ ],
+ "byways.dlg.good_night_end_same": [
+  {
+   "who": "narrator",
+   "text": "对面一长，两短。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "你看，他没听出来。"
+  },
+  {
+   "who": "elaina",
+   "text": "（他写的是「女儿」。）"
+  },
+  {
+   "who": "elaina",
+   "text": "嗯。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "明天我自己打。长的那一下，再长一点。"
+  }
+ ],
+ "byways.dlg.good_night_after_truth": [
+  {
+   "who": "bw_yvonne",
+   "text": "昨天他先亮的，八点五十八分。早了两分钟。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "三十四年头一回早。我也早了两分钟，正好碰上。"
+  }
+ ],
+ "byways.dlg.good_night_after_truth2": [
+  {
+   "who": "bw_yvonne",
+   "text": "我给他加了一个词。石板最底下，看见没有？"
+  },
+  {
+   "who": "narrator",
+   "text": "石板最底下，挤着一行新写的粉笔字：短短长短，汤。"
+  },
+  {
+   "who": "elaina",
+   "text": "汤？"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "我下山买油，顺路给他带了一罐。他打了一晚上谢谢。"
+  }
+ ],
+ "byways.dlg.good_night_after_same": [
+  {
+   "who": "bw_yvonne",
+   "text": "今天我打得慢了一点，他也慢了一点。"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "他是不是年纪大了？"
+  }
+ ],
+ "byways.dlg.good_night_after_same2": [
+  {
+   "who": "bw_yvonne",
+   "text": "我发现他每天都等我先亮。从前是他先的，母亲说过。"
+  },
+  {
+   "who": "elaina",
+   "text": "您觉得是为什么？"
+  },
+  {
+   "who": "bw_yvonne",
+   "text": "……大概是怕我忘了。"
+  }
+ ],
+ "byways.dlg.mail_far_keeper": [
+  {
+   "who": "narrator",
+   "text": "信封上没有寄信人的名字，只画了一盏灯。"
+  },
+  {
+   "who": "narrator",
+   "text": "「油收到了。我耳朵不好，眼睛很好：来送油的帽子是尖的。」"
+  },
+  {
+   "who": "narrator",
+   "text": "「那天晚上我把灯擦了两遍。往后还是九点。告诉她，不用学她母亲，她自己那一下短的，就很清楚。」",
+   "if": "bwdone:good_night.truth"
+  },
+  {
+   "who": "narrator",
+   "text": "「她母亲的晚安，第一下要长得多。女儿的手挺稳，就是不像。不要紧，也别告诉她。」",
+   "if": "bwdone:good_night.same"
+  },
+  {
+   "who": "narrator",
+   "text": "「九点了，我得上去了。」"
+  }
+ ],
+ "byways.name.bw_bern": "老伯恩",
+ "byways.yesterday_fish.title": "钓昨天的人",
+ "byways.yesterday_fish.place": "北边海雾上的断崖",
+ "byways.yesterday_fish.desc": "人们昨天落下的东西，今天上午都漂在这片雾底下。老伯恩在等一句他自己说过的话。",
+ "byways.yesterday_fish.said": "铃响一下，是它在看你。铃一直响，是它想好了。",
+ "byways.yesterday_fish.rumour": "北边海崖上有个老人，拿一根没有钩子的线往雾里钓东西",
+ "byways.yesterday_fish.words": "那你　吧",
+ "byways.yesterday_fish.b1": "盐放少点",
+ "byways.yesterday_fish.b2": "膝盖好了没",
+ "byways.yesterday_fish.b3": "知道了",
+ "byways.yesterday_fish.b4": "船票好贵",
+ "byways.yesterday_fish.b5": "再说一遍",
+ "byways.yesterday_fish.b6": "春天吧",
+ "byways.yesterday_fish.n.line": "用老伯恩的鱼竿钓两样昨天的东西",
+ "byways.yesterday_fish.hint.line": "铃响个不停的时候再拉。按住是收，松开是放：纸条上那个圆点，别让它跑出两道线。",
+ "byways.yesterday_fish.n.last": "再放一次线",
+ "byways.yesterday_fish.hint.last": "它沉，还会突然往下扎。扎的时候松手，缓过来再收。",
+ "byways.yesterday_fish.n.word": "把那句话交给老伯恩",
+ "byways.yesterday_fish.n.throw": "把补好的话放回雾里",
+ "byways.yesterday_fish.up.glove": "一只左手手套，还滴着水。老人在纸条上写：右手那只在等它。",
+ "byways.yesterday_fish.up.umbrella": "一把红伞，还张着，一路都不肯上来。老人写：风要的，不给。",
+ "byways.yesterday_fish.up.said": "线上挂着一排字，长了藤壶，中间缺了一个：那你……吧。",
+ "byways.yesterday_fish.up.paper": "昨天的报纸。头版写着：今日晴。",
+ "byways.yesterday_fish.up.hat": "一顶草帽，里面住着一只螃蟹。你把帽子留下，螃蟹请回去了。",
+ "byways.yesterday_fish.up.watch": "一块怀表，走得很准，就是慢了整整一天。",
+ "byways.yesterday_fish.up.right": "又一只左手手套。看来昨天有人丢了两回。",
+ "byways.yesterday_fish.up.spoon": "一把木勺。昨天谁家的汤，一定没有搅匀。",
+ "byways.yesterday_fish.up.tooth": "一颗乳牙，很小，很亮。老人把它摆到木板最显眼的地方。",
+ "byways.yesterday_fish.up.b1": "「盐放少点。」老人看了半天，笑得竿子都在抖。",
+ "byways.yesterday_fish.up.b2": "「膝盖好了没。」老人站起来走了两步，对着海说：好了。",
+ "byways.yesterday_fish.up.b3": "「知道了。」是哪一句的回话，老人自己也不记得了。",
+ "byways.yesterday_fish.up.b4": "「船票好贵。」老人开始数钱。",
+ "byways.yesterday_fish.up.b5": "「再说一遍。」雾太厚，有几个字没送到。",
+ "byways.yesterday_fish.up.b6": "「春天吧。」老人把这一句挂在了木板最上头。",
+ "byways.yesterday_fish.end.come": "八年前那句话补了一个字，又放回雾里去了。",
+ "byways.yesterday_fish.end.keep": "说出去的话，收回来了一句。缺一个字，不碍事。",
+ "byways.yesterday_fish.keep.come": "每天可以在断崖上放一次线。雾里有时候会漂来他哥哥的回话。",
+ "byways.yesterday_fish.keep.keep": "每天可以在断崖上放一次线，看看昨天谁又落下了什么。",
+ "byways.ui.angle.early": "太早了，它只是看看你。",
+ "byways.ui.angle.late": "铃停了。它改主意了。",
+ "byways.ui.angle.torn": "太紧，线断了。老人又接上一根。",
+ "byways.ui.angle.slack": "太松，它自己走了。",
+ "byways.prompt.angle": "放线",
+ "byways.prompt.angle.wait": "等铃响个不停",
+ "byways.prompt.angle.bite": "就是现在，拉",
+ "byways.prompt.angle.reel": "按住收线，紧了就松手",
+ "byways.prompt.throw": "把这句话放回去",
+ "gameplay.item.yesterday_bread.name": "昨天的面包",
+ "gameplay.item.yesterday_bread.desc": "还是热的，因为它还在昨天。明天再吃就是今天的面包了。",
+ "byways.dlg.yesterday_fish_offer": [
+  {
+   "who": "narrator",
+   "text": "悬崖边上架着一根鱼竿，线垂进底下的雾里。雾很厚，海在雾底下，听得见，看不见。"
+  },
+  {
+   "who": "elaina",
+   "text": "没有钩子？"
+  },
+  {
+   "who": "bw_bern",
+   "text": "有钩子的，那是钓今天的。"
+  },
+  {
+   "who": "elaina",
+   "text": "……那您钓的是？"
+  },
+  {
+   "who": "bw_bern",
+   "text": "昨天的。夜里雾上来，把人落下的东西都收走。第二天上午，全漂到这底下。你昨天丢过什么没有？"
+  },
+  {
+   "who": "elaina",
+   "text": "（昨天……一根发带。不会吧。）"
+  },
+  {
+   "who": "narrator",
+   "text": "他旁边架着一块木板，上面摆着半个镇子的粗心，一样系一张纸条。"
+  },
+  {
+   "who": "bw_bern",
+   "text": "该有的都有了，就差一样。八年了。今天它好像在底下，我拉不动。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我来试试」"
+    },
+    {
+     "goto": "what",
+     "text": "「差的是什么？」"
+    },
+    {
+     "goto": "no",
+     "text": "「我赶路」"
+    }
+   ]
+  },
+  {
+   "who": "bw_bern",
+   "text": "一句话，我自己说的。人家都讲，说出去的话收不回来。我看未必。",
+   "label": "what",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「我来试试」"
+    },
+    {
+     "goto": "no",
+     "text": "「祝您钓着」"
+    }
+   ]
+  },
+  {
+   "who": "bw_bern",
+   "text": "先钓两样小的，练练手。紧了就松一松，松了就紧一紧。跟说话一样。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_bern",
+   "text": "你要是今天丢了东西，明天记得来。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.yesterday_fish_soon": [
+  {
+   "who": "bw_bern",
+   "text": "雾收工了。夜里它忙，它收东西的时候，别打搅它。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_on": [
+  {
+   "who": "bw_bern",
+   "text": "铃响一下，是它在看你。铃一直响，是它想好了。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_on_last": [
+  {
+   "who": "bw_bern",
+   "text": "沉吧？话就是这样，出口的时候轻得很。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_aside": [
+  {
+   "who": "bw_bern",
+   "text": "竿子给你留着。它也没走，我听见铃了，一下，一下的。",
+   "choices": [
+    {
+     "goto": "yes",
+     "text": "「再试一次」"
+    },
+    {
+     "goto": "no",
+     "text": "「下回」"
+    }
+   ]
+  },
+  {
+   "who": "bw_bern",
+   "text": "坐稳。",
+   "goto": "end",
+   "do": "result:yes",
+   "label": "yes"
+  },
+  {
+   "who": "bw_bern",
+   "text": "下回也是明天的昨天。",
+   "label": "no"
+  }
+ ],
+ "byways.dlg.yesterday_fish_later": [
+  {
+   "who": "bw_bern",
+   "text": "潮水换了方向。它又去别处漂了，八年都是这样。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_last": [
+  {
+   "who": "narrator",
+   "text": "老伯恩把手套和雨伞摆上木板，写好纸条。写到一半，铃轻轻响了一声。"
+  },
+  {
+   "who": "bw_bern",
+   "text": "……是它。我认得。别的都是抢着上来的，只有它，想半天。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_word": [
+  {
+   "who": "narrator",
+   "text": "老伯恩把那排字放在膝盖上，一个一个地擦。藤壶掉下来，字倒是没有褪色。"
+  },
+  {
+   "who": "bw_bern",
+   "text": "那你走吧。"
+  },
+  {
+   "who": "elaina",
+   "text": "跟谁说的？"
+  },
+  {
+   "who": "bw_bern",
+   "text": "我哥。码头上，他说要出海，去两年。我说，那你走吧。我想说的是别的，嘴里就剩这几个字。"
+  },
+  {
+   "who": "narrator",
+   "text": "他数了数，又数了一遍。"
+  },
+  {
+   "who": "bw_bern",
+   "text": "少了一个。"
+  },
+  {
+   "who": "elaina",
+   "text": "「走」字掉了。"
+  },
+  {
+   "who": "narrator",
+   "text": "雾在崖底下慢慢地翻身。剩下的四个字中间，空着一个字的位置。"
+  },
+  {
+   "who": "bw_bern",
+   "text": "……这么一看，放什么进去都行。",
+   "choices": [
+    {
+     "goto": "come",
+     "text": "「补一个『来』，放回去」"
+    },
+    {
+     "goto": "keep",
+     "text": "「已经收回来了，留着吧」"
+    }
+   ]
+  },
+  {
+   "who": "narrator",
+   "text": "他从炉灰里捡出一截炭，在那个空位上写了一个字。写得很慢，写完吹了吹。",
+   "do": "result:come",
+   "label": "come"
+  },
+  {
+   "who": "bw_bern",
+   "text": "你来放。我的手，八年前就不听话。",
+   "goto": "end"
+  },
+  {
+   "who": "narrator",
+   "text": "他把那四个字卷起来，放进贴身的口袋，按了按。",
+   "do": "result:keep",
+   "label": "keep"
+  },
+  {
+   "who": "bw_bern",
+   "text": "收回来了。你看，未必吧。"
+  },
+  {
+   "who": "narrator",
+   "text": "他坐了一会儿。后来他又从口袋里摸出一张空白的纸条，看了很久，开始写信。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_throw": [
+  {
+   "who": "narrator",
+   "text": "线放下去，字一个一个没进雾里。最后看见的是那个「来」，炭写的，比别的黑。"
+  },
+  {
+   "who": "bw_bern",
+   "text": "那你来吧。"
+  },
+  {
+   "who": "narrator",
+   "text": "他又小声说了一遍，像在试一件新衣服。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_after_come": [
+  {
+   "who": "bw_bern",
+   "text": "铃响过一回。我没敢拉，手抖。"
+  },
+  {
+   "who": "elaina",
+   "text": "要是他回话了呢？"
+  },
+  {
+   "who": "bw_bern",
+   "text": "那也是昨天回的。不急，让它再挂一会儿。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_after_come2": [
+  {
+   "who": "bw_bern",
+   "text": "捞上来了，四个字：盐放少点。"
+  },
+  {
+   "who": "elaina",
+   "text": "盐？"
+  },
+  {
+   "who": "bw_bern",
+   "text": "他那时候就嫌我做的汤咸。八年了，头一句说的是这个。"
+  },
+  {
+   "who": "narrator",
+   "text": "他把那四个字晾在鱼竿上，风一吹，叮叮当当的。"
+  },
+  {
+   "who": "bw_bern",
+   "text": "你看我笑什么。我又没笑。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_after_keep": [
+  {
+   "who": "bw_bern",
+   "text": "信写好了。写了三遍，就剩一句：汤在炉子上。"
+  }
+ ],
+ "byways.dlg.yesterday_fish_after_keep2": [
+  {
+   "who": "bw_bern",
+   "text": "那四个字我缝在帽子里了。走快了，硌得慌。"
+  },
+  {
+   "who": "elaina",
+   "text": "那怎么办？"
+  },
+  {
+   "who": "bw_bern",
+   "text": "走慢点。"
+  }
+ ],
+ "byways.dlg.mail_bern": [
+  {
+   "who": "narrator",
+   "text": "信纸是湿的，晾干了又寄来的，边上有一圈盐。"
+  },
+  {
+   "who": "narrator",
+   "text": "「我哥的船下个月到。他说他也有一句话掉在海里，问我捞到没有。」",
+   "if": "bwdone:yesterday_fish.come"
+  },
+  {
+   "who": "narrator",
+   "text": "「我哥回信了，字还是那么丑。他说：汤别热太久。」",
+   "if": "bwdone:yesterday_fish.keep"
+  },
+  {
+   "who": "narrator",
+   "text": "「你那根发带捞着了，缠在一条鱼上。鱼不肯给。」"
+  }
  ]
 }

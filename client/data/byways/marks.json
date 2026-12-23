@@ -514,5 +514,108 @@
 			{ "k": "stall", "fn": "bee_box", "at": { "p": [-1588, 328] }, "face": 0.2, "goods": "bloom_honey", "prompt": "jar", "col": [0.42, 1.2] },
 			{ "k": "prop", "fn": "swarm", "arg": { "n": 60, "r": 1.0, "hurry": 0.7 }, "at": { "p": [-1587.7, 329.0], "y": 1.2 } }
 		]
+	},
+	"keep_lamp": {
+		"at": { "p": [-2187.0, -1011.6], "top": true },
+		"more": 420,
+		"when": { "done": "mages", "not": { "byway": "good_night" } },
+		"pieces": [
+			{ "k": "beacon", "at": { "p": [-2187.0, -1011.6], "top": true }, "face": 2.06, "eye": [0, 1.42, 0.3], "says": ["night"], "col": [0.42, 1.7] },
+			{ "k": "prop", "fn": "sign_board", "at": { "p": [-2187.36, -1013.56], "top": true }, "face": -0.85, "col": [0.5, 1.7] }
+		]
+	},
+	"far_lamp": {
+		"at": { "p": [-1829.6, -1204.0] },
+		"more": 420,
+		"when": { "done": "mages", "not": { "byway": "good_night" } },
+		"grass": [[{ "p": [-1828.4, -1202.4] }, 2.6]],
+		"pieces": [
+			{ "k": "beacon", "at": { "p": [-1829.6, -1204.0] }, "face": -1.08, "eye": [0, 1.42, 0.3], "says": ["night"], "late": 13.0, "col": [0.42, 1.7] },
+			{ "k": "prop", "fn": "far_hut", "at": { "p": [-1826.4, -1203.6] }, "face": -1.08, "col": [1.55, 3.0], "light": ["#ffb866", 1.6, 7.0, 1.6] }
+		]
+	},
+	"evening_lamps": {
+		"at": { "p": [-2187.0, -1011.6], "top": true },
+		"more": 520,
+		"pieces": [
+			{
+				"k": "beacon",
+				"at": { "p": [-2187.0, -1011.6], "top": true },
+				"face": 2.06,
+				"eye": [0, 1.42, 0.3],
+				"says": { "same": ["night"], "truth": ["here", "night"] },
+				"col": [0.42, 1.7],
+				"late": 0.0
+			},
+			{ "k": "prop", "fn": "sign_board", "at": { "p": [-2187.36, -1013.56], "top": true }, "face": -0.85, "col": [0.5, 1.7], "v": "same" },
+			{ "k": "prop", "fn": "sign_board", "at": { "p": [-2187.36, -1013.56], "top": true }, "face": -0.85, "col": [0.5, 1.7], "v": "truth", "arg": "soup" },
+			{ "k": "stall", "fn": "keeper_tray", "at": { "p": [-2190.6, -1014.0], "top": true }, "face": 0.6, "goods": "keeper_tea", "prompt": "tea" }
+		]
+	},
+	"evening_far": {
+		"at": { "p": [-1829.6, -1204.0] },
+		"more": 520,
+		"grass": [[{ "p": [-1828.4, -1202.4] }, 2.6]],
+		"pieces": [
+			{
+				"k": "beacon",
+				"at": { "p": [-1829.6, -1204.0] },
+				"face": -1.08,
+				"eye": [0, 1.42, 0.3],
+				"says": { "same": ["night"], "truth": ["here", "night"] },
+				"late": 13.0,
+				"col": [0.42, 1.7]
+			},
+			{ "k": "prop", "fn": "far_hut", "at": { "p": [-1826.4, -1203.6] }, "face": -1.08, "col": [1.55, 3.0], "light": ["#ffb866", 1.6, 7.0, 1.6] }
+		]
+	},
+	"bern_rod": {
+		"at": { "p": [676.2, -1009.0] },
+		"when": { "done": "apprentice", "not": { "byway": "yesterday_fish" } },
+		"grass": [[{ "p": [673.6, -1009.0] }, 3.6]],
+		"pieces": [
+			{ "k": "angle", "at": { "p": [676.2, -1009.0] }, "face": 1.16, "out": { "p": [694.5, 0.8, -1001.0] }, "stand": { "p": [675.6, -1009.9] } },
+			{ "k": "prop", "fn": "lost_shelf", "at": { "p": [672.5, -1009.5] }, "face": -1.571, "col": [0.6, 0.7] },
+			{ "k": "mist", "at": { "p": [712, -1000] }, "hour": [4.2, 20.5], "r": 150, "lid": 0.6, "spread": 34, "n": 34 }
+		]
+	},
+	"yesterday_rod": {
+		"at": { "p": [676.2, -1009.0] },
+		"grass": [[{ "p": [673.6, -1009.0] }, 3.6]],
+		"pieces": [
+			{
+				"k": "angle",
+				"at": { "p": [676.2, -1009.0] },
+				"face": 1.16,
+				"out": { "p": [694.5, 0.8, -1001.0] },
+				"stand": { "p": [675.6, -1009.9] },
+				"catch": {
+					"keep": [
+						{ "what": "lost_small", "arg": "paper", "say": "byways.yesterday_fish.up.paper", "give": { "dust": 6 }, "pull": 0.2, "beat": 2.2, "secs": 6.0 },
+						{ "what": "lost_small", "arg": "hat", "say": "byways.yesterday_fish.up.hat", "give": { "dust": 8 }, "pull": 0.3, "beat": 1.4, "secs": 7.5 },
+						{ "what": "lost_small", "arg": "watch", "say": "byways.yesterday_fish.up.watch", "give": { "dust": 8 }, "pull": 0.12, "beat": 1.0, "secs": 7.0 },
+						{ "what": "lost_glove", "say": "byways.yesterday_fish.up.right", "give": { "dust": 6 }, "pull": 0.16, "beat": 2.0, "secs": 5.5, "size": 1.3 },
+						{ "what": "lost_small", "arg": "spoon", "say": "byways.yesterday_fish.up.spoon", "give": { "dust": 6 }, "pull": 0.18, "beat": 2.6, "secs": 5.5 },
+						{ "what": "lost_small", "arg": "tooth", "say": "byways.yesterday_fish.up.tooth", "give": { "dust": 10 }, "pull": 0.08, "beat": 3.4, "secs": 5.0 }
+					],
+					"come": [
+						{ "what": "said", "arg": "byways.yesterday_fish.b1", "say": "byways.yesterday_fish.up.b1", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "paper", "say": "byways.yesterday_fish.up.paper", "give": { "dust": 6 }, "pull": 0.2, "beat": 2.2, "secs": 6.0 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b2", "say": "byways.yesterday_fish.up.b2", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "hat", "say": "byways.yesterday_fish.up.hat", "give": { "dust": 8 }, "pull": 0.3, "beat": 1.4, "secs": 7.5 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b3", "say": "byways.yesterday_fish.up.b3", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "watch", "say": "byways.yesterday_fish.up.watch", "give": { "dust": 8 }, "pull": 0.12, "beat": 1.0, "secs": 7.0 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b4", "say": "byways.yesterday_fish.up.b4", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_glove", "say": "byways.yesterday_fish.up.right", "give": { "dust": 6 }, "pull": 0.16, "beat": 2.0, "secs": 5.5, "size": 1.3 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b5", "say": "byways.yesterday_fish.up.b5", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "spoon", "say": "byways.yesterday_fish.up.spoon", "give": { "dust": 6 }, "pull": 0.18, "beat": 2.6, "secs": 5.5 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b6", "say": "byways.yesterday_fish.up.b6", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "tooth", "say": "byways.yesterday_fish.up.tooth", "give": { "dust": 10 }, "pull": 0.08, "beat": 3.4, "secs": 5.0 }
+					]
+				}
+			},
+			{ "k": "prop", "fn": "lost_shelf", "at": { "p": [672.5, -1009.5] }, "face": -1.571, "col": [0.6, 0.7] },
+			{ "k": "mist", "at": { "p": [712, -1000] }, "hour": [4.2, 20.5], "r": 150, "lid": 0.6, "spread": 34, "n": 34 }
+		]
 	}
 }

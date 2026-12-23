@@ -3,6 +3,8 @@ extends "res://systems/byways/marks/piece.gd"
 ## {at, r = 200, hour: [from, to], n = 34, while? [quest, to] (while that quest is on it stands until then)}. The banks keep
 ## their places in the world; those she leaves behind come in again ahead of her, beyond what can be seen. Lit by the sky's
 ## own far-air colour. One draw.
+## lid: instead of going with her the banks lie over one place, `lid` m over the sea level, within `spread` (30) m of `at`:
+## a sea of cloud under a cliff.
 
 const TILE := 76.0
 const CODE := """shader_type spatial;
@@ -71,6 +73,12 @@ func build() -> void:
 	_mm.mesh = q
 	_mm.instance_count = n
 	for i in n:
+		if d.has("lid"):
+			var r := float(d.get("spread", 30.0)) * sqrt((i + 0.5) / n)
+			var p := Places.at(d.at) + Vector3(cos(i * 2.39996) * r, 0.0, sin(i * 2.39996) * r)
+			_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(p.x, float(d.lid) + 1.1 * fposmod(i * 0.618, 1.0), p.z)))
+			_mm.set_instance_custom_data(i, Color(13.0 + 8.0 * fposmod(i * 0.37, 1.0), fposmod(i * 0.731, 1.0), 1.0, 0.0))
+			continue
 		_off.append(Vector2(fposmod(i * 0.7549 * TILE, TILE), fposmod(i * 0.5698 * TILE + i * 1.7, TILE)))
 		_pos.append(Vector3.INF)
 	var mi := MultiMeshInstance3D.new()
@@ -98,7 +106,7 @@ func tick(dt: float) -> void:
 	var on := smoothstep(a, a + 0.5, h) * (1.0 - smoothstep(b - 0.4, b, h))
 	on *= 1.0 - smoothstep(float(d.get("r", 200.0)) * 0.75, float(d.get("r", 200.0)), Places.flat(P.pos, Places.at(d.at)))
 	_set_thick(lerpf(thick, on, 1.0 - exp(-dt * 0.8)))
-	if thick < 0.02:
+	if thick < 0.02 or d.has("lid"):
 		return
 	for step in 6:
 		var i := _next

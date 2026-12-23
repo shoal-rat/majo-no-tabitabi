@@ -1439,3 +1439,72 @@ func _k_follow(r, o, _how: String) -> void:
 			await walk(p, {"r": 6.0, "sec": 1.0, "sprint": true})
 		else:
 			await still(0.3, func(): return o.over)
+
+
+## Work the shutter: short and long as the word wants it ("wrong": the first light is one of the other kind), then watch
+## the answer to its end.
+func _k_signal(r, o, how: String) -> void:
+	await go(o.place("stand") + Vector3(0, 0.05, 0), {"r": 0.6})
+	if not await use("the lamp"):
+		return
+	R.ok(o._phase != "" and not P.control, "signal: she stands at the lamp")
+	var slip := how == "wrong"
+	var t0: float = R.game_time()
+	while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t0 < LIMIT:
+		if o._phase == "":
+			R.ok(false, "signal: she has left the lamp")
+			return
+		if o._phase != "send" or not o._armed:
+			await R.f(2)
+			continue
+		var long: bool = (o._sign()[o._mark] == "-") != slip
+		var had: int = o._mark
+		inp.sim_down("interact")
+		await still(0.8 if long else 0.2)
+		inp.sim_up("interact")
+		await still(0.25)
+		if slip:
+			R.ok(o._mark == 0 and had == 0 and int(o.st.get("miss", 0)) == 1, "signal: a wrong light starts the word again")
+			slip = false
+
+
+## Fish in the mist: wait for the peal, pull, and keep the strain between the ticks ("clumsy": first too early, then too hard).
+func _k_fish(r, o, how: String) -> void:
+	B.marks.need(str(o.d.mark))
+	var rod = B.marks.piece(str(o.d.mark), "angle")
+	R.ok(rod != null, "fish: the rod is there")
+	if rod == null:
+		return
+	await go(rod._n.global_position - rod._n.global_basis.z * 1.4, {"r": 0.8})
+	await R.until(func(): return not rod.rows.is_empty(), 2.0)
+	if not await use("the rod"):
+		return
+	var slips := ["early", "torn"] if how == "clumsy" else []
+	var t0: float = R.game_time()
+	while not o.over and r.objs.has(o) and not r.closed and R.game_time() - t0 < LIMIT:
+		var lost: int = rod.lost + int(o.st.get("miss", 0))
+		match rod.state:
+			"wait":
+				if slips.has("early"):
+					inp.sim_tap("interact")
+					await R.f(6)
+					R.ok(rod.lost + int(o.st.get("miss", 0)) > lost, "fish: pulled at a nibble, and it is gone")
+					slips.erase("early")
+			"bite":
+				await still(0.35)
+				inp.sim_tap("interact")
+				await R.f(4)
+			"reel":
+				if slips.has("torn") or rod.strain < 0.52:
+					inp.sim_down("interact")
+				else:
+					inp.sim_up("interact")
+			"":
+				if not await R.until(func(): return o.over, 1.5):
+					await use("the rod again")
+		if slips.has("torn") and rod.state == "cast" and lost > 1:
+			slips.erase("torn")
+		if rod.state != "reel":
+			inp.sim_up("interact")
+		await R.f(1)
+	inp.sim_up("interact")

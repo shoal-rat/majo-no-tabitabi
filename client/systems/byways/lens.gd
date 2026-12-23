@@ -1,6 +1,7 @@
 extends RefCounted
 ## lens — a close look at something: the camera glides to it while she steps aside and stands there. on() returns false when
-## a talk or a shot already has the camera; asked() is true once she wants to go (a step, the key, the way back).
+## a talk or a shot already has the camera; asked() is true once she wants to go (a step, a jump, and the key unless it has
+## something else to do there).
 
 static var _open := false
 static var _age := 0.0
@@ -22,12 +23,12 @@ static func on(eye: Vector3, look: Vector3, stand: Vector3, dur := 0.8) -> bool:
 	return true
 
 
-static func asked(dt: float) -> bool:
+static func asked(dt: float, key := true) -> bool:
 	_age += dt
 	var I = G.sys("input")
 	if not _open or I == null or _age < 0.45:
 		return false
-	return I.pressed("interact") or I.pressed("jump") or I.pressed("broom") or absf(I.move_x) + absf(I.move_y) > 0.5
+	return key and I.pressed("interact") or I.pressed("jump") or I.pressed("broom") or absf(I.move_x) + absf(I.move_y) > 0.5
 
 
 static func off() -> void:

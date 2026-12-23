@@ -377,5 +377,51 @@
 			"loose": { "reward": { "dust": 45, "items": { "salt_mussels": 2 } }, "effects": [{ "unworld": "shy_in" }, { "world": { "id": "shy_boat", "v": "loose" } }] },
 			"own": { "reward": { "dust": 45, "items": { "salt_mussels": 2 } }, "effects": [{ "unworld": "shy_in" }, { "world": { "id": "shy_boat", "v": "own" } }] }
 		}
+	},
+	{
+		"id": "yesterday_fish",
+		"giver": "bw_bern",
+		"rumour_r": 80,
+		"offer": { "when": { "done": "apprentice", "hour": [5, 18] }, "start": "line" },
+		"nodes": {
+			"line": {
+				"music": "ash",
+				"all": [
+					{
+						"k": "fish",
+						"mark": "bern_rod",
+						"catch": [
+							{ "what": "lost_glove", "size": 1.3, "say": "byways.yesterday_fish.up.glove", "pull": 0.12, "beat": 2.0, "secs": 5.5 },
+							{ "what": "lost_umbrella", "say": "byways.yesterday_fish.up.umbrella", "pull": 0.3, "beat": 1.5, "secs": 8.0 }
+						]
+					}
+				],
+				"next": [{ "to": "last" }]
+			},
+			"last": {
+				"enter": [{ "say": { "dlg": "yesterday_fish_last", "npc": "bw_bern" } }],
+				"all": [
+					{
+						"k": "fish",
+						"mark": "bern_rod",
+						"catch": [{ "what": "said", "arg": "byways.yesterday_fish.words", "say": "byways.yesterday_fish.up.said", "pull": 0.24, "beat": 3.1, "secs": 10.0 }]
+					}
+				],
+				"next": [{ "to": "word" }]
+			},
+			"word": { "all": [{ "k": "talk", "npc": "bw_bern", "dlg": "yesterday_fish_word", "var": "word" }], "next": [{ "if": "word==come", "to": "throw" }, { "to": "end:keep" }] },
+			"throw": {
+				"all": [{ "k": "talk", "at": { "p": [676.2, -1009.0] }, "lift": 0.9, "r": 2.8, "prompt": "throw", "dlg": "yesterday_fish_throw" }],
+				"next": [{ "to": "end:come" }]
+			}
+		},
+		"ends": {
+			"come": {
+				"reward": { "dust": 50, "items": { "yesterday_bread": 2 } },
+				"effects": [{ "sfx": { "id": "splash", "p": [690, -1003], "vol": 0.5 } }, { "world": { "id": "yesterday_rod", "v": "come" } }],
+				"unlock": []
+			},
+			"keep": { "reward": { "dust": 50, "items": { "yesterday_bread": 2 } }, "effects": [{ "world": { "id": "yesterday_rod", "v": "keep" } }], "unlock": [] }
+		}
 	}
 ]

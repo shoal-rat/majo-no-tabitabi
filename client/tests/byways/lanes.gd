@@ -52,6 +52,10 @@ const ROWS := [
 	{"lane": "e", "id": "white_crown", "hour": 9.0, "before": {}, "plan": {"how": {"stag": "night"}}, "end": "calm"},
 	{"lane": "e", "id": "hive_ledger", "story": ["flowers", "woods"], "hour": 9.0, "before": {"white_crown": "calm"}, "plan": {"pick": {"hive_ledger_house": "wild"}}, "end": "wild", "suite": true},
 	{"lane": "e", "id": "hive_ledger", "story": ["flowers", "woods"], "hour": 14.5, "before": {"white_crown": "calm"}, "plan": {"how": {"dance": "lost"}, "pick": {"hive_ledger_house": "box"}}, "end": "box"},
+	{"lane": "f", "id": "good_night", "story": ["flowers", "woods"], "hour": 20.0, "plan": {"pick": {"good_night_read": ["cold", "oil"], "good_night_back": "truth"}}, "end": "truth", "suite": true},
+	{"lane": "f", "id": "good_night", "story": ["flowers", "woods"], "hour": 21.0, "plan": {"how": {"first": "wrong"}, "pick": {"good_night_read": "oil", "good_night_back": "same"}}, "end": "same"},
+	{"lane": "f", "id": "yesterday_fish", "hour": 8.0, "plan": {"pick": {"yesterday_fish_offer": ["what", "yes"], "yesterday_fish_word": "come"}}, "end": "come", "suite": true},
+	{"lane": "f", "id": "yesterday_fish", "hour": 12.0, "plan": {"how": {"line": "clumsy"}, "pick": {"yesterday_fish_word": "keep"}}, "end": "keep"},
 ]
 
 
