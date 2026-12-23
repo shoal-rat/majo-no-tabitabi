@@ -652,17 +652,17 @@ void fragment() {
 	float damp = (1.0 - smoothstep(10.0, 24.0, f.b)) * (1.0 - gbank);
 	c = mix(c, c * vec3(0.8, 0.9, 0.84), damp * 0.7);
 	// (gravel, sand and pebbles are the land's own stone ground down: grey under the heather, ochre by the painted downs)
-	vec3 shore = HOME_STONE;
+	vec3 stone_c = HOME_STONE;
 	if (gbank > 0.01 || h < 5.0) {
 		vec3 own = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
-		shore = mix(own * own, shore, home);
+		stone_c = mix(own * own, stone_c, home);
 	}
-	c = mix(c, tr_grains(mix(GRAVEL_B, GRAVEL_A, n3), shore) * (0.92 + 0.16 * n4), gbank);
+	c = mix(c, tr_grains(mix(GRAVEL_B, GRAVEL_A, n3), stone_c) * (0.92 + 0.16 * n4), gbank);
 	float flats = mv_flats(xz, n1), crust = 0.0;
 	float sand_l = mix(mv_sand(g2, n3, n4), 0.16 + 0.42 * (n3 - 0.5), flats);
 	float sea_bank = smoothstep(0.3, 0.7, 1.0 - smoothstep(sand_l - 0.1, sand_l + mix(0.7, 0.18, flats), h) + (0.5 - tuft) * mix(0.7, 0.3, flats)) * smoothstep(30.0, 60.0, f.b);
 	if (sea_bank > 0.01) {
-		vec3 sand = mix(shore * vec3(0.52, 0.55, 0.66), tr_grains(mv_linear_input(sand_col), shore), smoothstep(0.08, 0.115, mv_lum(shore)));     // black under the fire mountain and the basalt
+		vec3 sand = mix(stone_c * vec3(0.52, 0.55, 0.66), tr_grains(mv_linear_input(sand_col), stone_c), smoothstep(0.08, 0.115, mv_lum(stone_c)));     // black under the fire mountain and the basalt
 		sand = mix(sand, vec3(0.046, 0.049, 0.058), cold);
 		if (flats > 0.0) {
 			sand = mix(sand, vec3(0.70, 0.60, 0.50), 0.55 * flats);
@@ -674,7 +674,7 @@ void fragment() {
 	}
 	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
 	vec3 plain_sand = mv_linear_input(sand_col);
-	c *= mix(vec3(1.0), tr_grains(plain_sand, shore) / plain_sand, sea_bank * smoothstep(0.08, 0.115, mv_lum(shore)));
+	c *= mix(vec3(1.0), tr_grains(plain_sand, stone_c) / plain_sand, sea_bank * smoothstep(0.08, 0.115, mv_lum(stone_c)));
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)
 	float wet = (1.0 - smoothstep(0.0, 0.5, h)) * (1.0 - flats * smoothstep(-0.06, 0.05, h)) + f.a * 0.5 * (1.0 - plaza);
 	det_k *= smoothstep(-0.65, -0.12, h);      // the bed is plain: through clear water no edge of the beach's detail shows
@@ -683,7 +683,7 @@ void fragment() {
 	float grain_px = sqrt(px * dist * pix_k), cobbles = bank * (1.0 - smoothstep(0.03, 0.09, grain_px)) * smoothstep(-0.6, 0.0, h) * (1.0 - flats);
 	if (cobbles > 0.01) {
 		float bars = max(smoothstep(0.45, 0.62, 0.55 * n3 + 0.45 * n4 + 0.16 * (1.0 - smoothstep(0.2, 1.5, h))), 0.75 * gbank);
-		vec4 of = vec4(shore * 1.2, 0.85 - 0.45 * smoothstep(0.08, 0.3, mv_lum(shore)));
+		vec4 of = vec4(stone_c * 1.2, 0.85 - 0.45 * smoothstep(0.08, 0.3, mv_lum(stone_c)));
 		vec3 bare_c = c;
 		c = tr_shingle(c, xz + 7.3, 8.7, bars * 0.8, cobbles, grain_px, of);
 		c = tr_shingle(c, xz, 3.4, bars * 0.5, cobbles, grain_px, of);
