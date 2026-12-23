@@ -461,11 +461,19 @@ void fragment() {
 			vec2 side = vec2(-v.y, v.x) * (n.a - 0.5) * 0.5 / max(sp, 0.1);
 			vec2 up = -v / max(sp, 0.1) + side;
 			for (int i = 1; i <= 5; i++) {
-				float m = float(i) * (0.42 + 0.2 * n.r), b = w_before(c0 + (pv[0] * up.x + pv[2] * up.y) * m, ip);
+				float m = float(i) * (0.62 + 0.3 * n.r), b = w_before(c0 + (pv[0] * up.x + pv[2] * up.y) * m, ip);
 				hold = max(hold, smoothstep(0.01, 0.06, b) * (1.0 - smoothstep(0.5, 1.1, b)) * (1.0 - float(i) / 6.5));
 			}
 			cover = max(cover, hold * (0.35 + 0.75 * thread) * smoothstep(0.3, 0.9, sp) * (1.0 - smoothstep(45.0, 70.0, dist)) * smoothstep(0.8, 2.2, off_bank));
 		}
+	}
+	// fresh water laps at its bank: a thin light line, broken, that swells and sinks
+	float lap = 0.0;
+	if (fresh > 0.05 && depth < 0.5 && dist < 160.0) {
+		float slope = mapped ? mv_beach(data_tex, du, 1.5 / data_half).z : 0.7;
+		vec4 n = textureLod(look_noise, p / 5.3 + vec2(t * 0.017, -t * 0.012), 0.0);
+		float wide = (0.04 + 0.20 * n.r * n.r) * (0.75 + 0.25 * sin(t * 1.3 + n.b * 12.0)) + px * 1.2;
+		lap = (1.0 - smoothstep(wide * 0.3, wide, depth / slope)) * smoothstep(0.30, 0.62, n.g) * 0.42 * fresh * (1.0 - smoothstep(90.0, 160.0, dist));
 	}
 	float strand = smoothstep(0.58, 0.95, thread) * smoothstep(0.42, 0.66, mac.g + 0.4 * gust - 0.15) * 0.36 * smoothstep(0.3, 0.9, depth);
 	// where a fresh wind gusts the highest crests break: a thin line along the top, lace trailing off up the wave's back
@@ -482,7 +490,7 @@ void fragment() {
 		vec4 l1 = texture(wave_tex, vec3(fuv / 3.7, 1.0));
 		vec4 l2 = texture(wave_tex, vec3(vec2(-fuv.y, fuv.x) / 1.9 + 0.3, 1.0));
 		lump = mix(l1.r, l2.g, 0.30 * (1.0 - smoothstep(6.0, 40.0, dist)));
-		foam = w_lace(cover, lump, smoothstep(0.05, 0.55, sqrt(px * pl) * 1.6));
+		foam = w_lace(cover, lump, smoothstep(0.03, 0.34, sqrt(px * pl) * 1.6));
 		// thick and white along the front and on the beach, thin and blue behind
 		lump = max(cover * 0.50 + l2.g * 0.55 + (l1.b - 0.5) * 0.35 - 0.10, edge_k * 0.9);
 		if (edge_k > 0.0) foam = mix(foam, mv_net(look_noise, p - carry, cover, sqrt(px * pl)), edge_k);
@@ -498,7 +506,7 @@ void fragment() {
 		float w = w_lace(torn, l, smoothstep(0.04, 0.35, sqrt(px * pl) * 1.6));
 		if (w > foam) { foam = w; lump = l; }
 	}
-	foam = max(foam, strand);
+	foam = max(foam, max(strand, lap));
 	// close by, the tilt toward the eye settles into a few tones with soft edges between them: waves as brush strokes
 	vec2 fwd = view.xz / max(length(view.xz), 1e-3);
 	if (fresh < 0.99) g += fwd * 0.0129 * sin(dot(g, fwd) * 69.8) * (1.0 - fresh) * (1.0 - smoothstep(0.06, 0.30, pl));
@@ -548,7 +556,8 @@ void fragment() {
 	// toward the eye show, so the ray always turns up: banks draw out into upright strokes, and no strip of sky opens
 	// along a far waterline. Sideways it hardly moves, or trunks and masts turn into zigzags
 	vec4 seen = vec4(0.0);
-	vec2 tilt = g - vec2(-fwd.y, fwd.x) * dot(g, vec2(-fwd.y, fwd.x)) * 0.72;
+	vec2 tilt = g - vec2(-fwd.y, fwd.x) * dot(g, vec2(-fwd.y, fwd.x)) * mix(0.72, 0.88, fresh);
+	tilt *= 1.0 - 0.45 * fresh * smoothstep(8.0, 60.0, dist);        // far off a pixel holds many ripples: they blur, they do not cut
 	bool mirrored = false;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	vec4 at = mirror_vp * vec4(p.x, pr.x, p.y, 1.0);
@@ -559,12 +568,12 @@ void fragment() {
 		vec4 r1 = mirror_vp * vec4(reflect(view, normalize(vec3(-tilt.x, 1.0, -tilt.y))), 0.0);
 		vec2 turn = (r1.xy / max(r1.w, 1e-3) - r0.xy / max(r0.w, 1e-3)) * vec2(0.5, -0.5) * mix(0.30, 0.55, smoothstep(4.0, 40.0, dist));
 		vec2 ru = at.xy / at.w * vec2(0.5, -0.5) + 0.5 + vec2(clamp(turn.x, -0.05, 0.05), min(mix(abs(turn.y), turn.y, 0.3), 0.22));
-		float blur = mix(0.0010, 0.0065, smoothstep(6.0, 140.0, dist)) + rough * 0.09;
-		vec4 m4 = textureLod(mirror_tex, clamp(ru, 0.001, 0.999), 0.0) * 0.32;
-		m4 += textureLod(mirror_tex, clamp(ru + vec2(0.0, blur), 0.001, 0.999), 0.0) * 0.27;
-		m4 += textureLod(mirror_tex, clamp(ru + vec2(0.0, blur * 2.1), 0.001, 0.999), 0.0) * 0.20;
-		m4 += textureLod(mirror_tex, clamp(ru + vec2(0.0, blur * 3.4), 0.001, 0.999), 0.0) * 0.13;
-		m4 += textureLod(mirror_tex, clamp(ru + vec2(0.0, blur * 5.0), 0.001, 0.999), 0.0) * 0.08;
+		float blur = mix(0.0013, 0.0075, smoothstep(5.0, 110.0, dist)) + rough * 0.09, side = 0.0009 + blur * 0.12;
+		vec4 m4 = textureLod(mirror_tex, clamp(ru, 0.001, 0.999), 0.0) * 0.28;
+		m4 += textureLod(mirror_tex, clamp(ru + vec2(side, blur), 0.001, 0.999), 0.0) * 0.27;
+		m4 += textureLod(mirror_tex, clamp(ru + vec2(-side, blur * 1.9), 0.001, 0.999), 0.0) * 0.22;
+		m4 += textureLod(mirror_tex, clamp(ru + vec2(side * 0.6, blur * 3.3), 0.001, 0.999), 0.0) * 0.14;
+		m4 += textureLod(mirror_tex, clamp(ru + vec2(-side * 0.6, blur * 5.0), 0.001, 0.999), 0.0) * 0.09;
 		vec2 edge = min(ru, 1.0 - ru);
 		// alpha: where land, trees or people stand (the mirror clears to 0 and draws no sky)
 		float there = mirror_k * smoothstep(-0.002, 0.012, min(edge.x, edge.y)) * clamp(m4.a, 0.0, 1.0);
@@ -581,7 +590,7 @@ void fragment() {
 		seen = w_walk(VERTEX, (VIEW_MATRIX * vec4(up.x, max(up.y, 0.03), up.z, 0.0)).xyz, PROJECTION_MATRIX, ip, 0.0015 + rough * 0.05);
 		seen.a *= fresh * (1.0 - smoothstep(90.0, 140.0, dist));
 	}
-	refl = mix(refl, seen.rgb, seen.a);
+	refl = mix(refl, seen.rgb * mix(vec3(1.0), vec3(0.66, 0.80, 0.82), fresh), seen.a);       // a bank is deeper and cooler in fresh water than it stands
 	float open = 1.0 - seen.a;         // how much of the reflection is sky
 	// the banks read a little more than they would by angle alone, on calm water
 	F = mix(F, max(F, mix(0.14, 0.50, smoothstep(0.60, 0.10, down)) * mix(0.5, 1.0, fresh)), seen.a);
