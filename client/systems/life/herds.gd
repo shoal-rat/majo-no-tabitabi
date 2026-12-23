@@ -112,6 +112,7 @@ class Agent:
 	var gt := 0.0                  # s until the ground under a resting animal is sampled again
 	var want := 0.0                # led: the pace its leader asks for (m/s, 0 = it grazes)
 	var away := false              # led: not here at the moment (it fades out, and in again)
+	var lift := 0.0                # led: m off the ground (over a hurdle)
 
 
 class Group:
@@ -487,7 +488,7 @@ func _write(px: float, pz: float) -> void:
 				anim = Vector3(p.x, q.x, a.fade)
 			else:
 				anim = Vat.frame(cur, a.clip_t)
-			K.pool.put(Transform3D(b, Vector3(a.x, a.y - 0.02, a.z)), anim, a.tint)
+			K.pool.put(Transform3D(b, Vector3(a.x, a.y - 0.02 + a.lift, a.z)), anim, a.tint)
 	for K: Kind in _kind_list:
 		var n: int = K.pool.n
 		if n > 0 or K.last > 0:
