@@ -237,7 +237,7 @@ GIANTS = [(8, 9400, 1650, 3, 15), (50, 10800, 1200, 3, 16), (80, 9000, 2550, 3, 
 
 
 def banks(out, view):
-    rng = np.random.default_rng(SEED + 2)
+    rng = np.random.default_rng(SEED + 22)
     n = BANK_N
     ax = ((np.arange(n) + 0.5) / n - 0.5) * BANK_M
     X, Z = np.meshgrid(ax, ax)
@@ -255,6 +255,13 @@ def banks(out, view):
             for j in range(rng.integers(5, 9)):                              # shoulders
                 a, d = rng.random() * 2.0 * np.pi, wide * (0.55 + 0.65 * rng.random())
                 add(at + np.degrees(d * np.cos(a) / r), r + d * np.sin(a), wide * (0.40 + 0.28 * rng.random()), high * (0.42 + 0.48 * rng.random()))
+        for end in (-1, 1):                                                  # the row steps down at both ends
+            at, step = az + end * spread * 0.5, 1.0
+            for j in range(3):
+                step *= 0.45 + 0.25 * rng.random()
+                high = max(tall * step, 60.0)
+                at += end * np.degrees((0.30 * high + 40.0) / far)
+                add(at, far + rng.normal(0, 60.0), 0.40 * high + 45.0, high)
         for j in range(int(spread * 1.1)):                                   # foothills
             h = 50.0 + 110.0 * rng.random()
             add(az + (rng.random() - 0.5) * (spread + 9.0), far + rng.normal(0, 130.0), h * (0.9 + 0.5 * rng.random()), h)

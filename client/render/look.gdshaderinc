@@ -88,7 +88,7 @@ vec3 mv_dome(vec3 d) {
 		toward = pow(max(toward, 0.0), 2.2);   // a hair under 0 straight away from the sun
 		vec3 low = mix(mv_eve_away, mv_eve_sun.rgb, toward), high = mix(mv_eve_high_away, mv_eve_high_sun, toward);
 		vec3 g = mix(low, high, smoothstep(0.0, 0.21, e));
-		c = mix(c, mix(g, mv_zen, smoothstep(0.09, 0.66, e)), mv_eve_sun.w);
+		c = mix(c, mix(g, mv_zen, smoothstep(0.07, 0.54, e)), mv_eve_sun.w);
 	}
 	return c;
 }
@@ -257,13 +257,14 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec3 dir = rd / max(d, 1e-3);
 	vec3 scatter = mv_sun_col * pow(max(dot(dir, mv_fog.xyz), 0.0), 8.0) * MV_FOG_SCATTER;
 	// the far air is the dome's own colour there, a little deeper: a far ridge melts into the sky behind it. In the evening
-	// it turns violet between the ridges, so they stand one behind the other against the glow
+	// it turns violet between the ridges, so they stand one behind the other against the glow, and the more so close by,
+	// where gold over green would be brown
 	vec3 violet = mix(mv_eve_away, mv_zen, 0.5);
-	vec3 far_air = mix(mv_dome(dir) * vec3(0.86, 0.90, 0.96) + scatter, violet, 0.5 * mv_eve_sun.w);
+	vec3 far_air = mix(mv_dome(dir) * vec3(0.86, 0.90, 0.96) + scatter, violet, (0.5 - 0.22 * max(dot(dir, mv_sun_dir), 0.0)) * mv_eve_sun.w);
 	vec3 c = mix(mv_fog_col, MV_FOG_DAY, 0.75 * ov) + scatter;
 	// on a clear day (mv_paint.x) the near and mid air is 0.3 as thick and takes the far air's blue, not a grey: the
 	// valley keeps its colour and its shade stays dark; the painted distance below carries the depth
-	c = mix(c, far_air, max(0.7 * mv_paint.x, mv_eve_sun.w));
+	c = mix(c, mix(far_air, violet, 0.65 * mv_eve_sun.w), max(0.7 * mv_paint.x, mv_eve_sun.w));
 	float paint_thin = 1.0 - MV_PAINT_THIN * mv_paint.x;   // (not "thin": render/flower_head.gdshader has a uniform of that name)
 	vec4 air = vec4(c, (base + (1.0 - base) * aerial) * paint_thin);
 	bool mirror = (layers & MV_MIRROR_LAYERS) == 0u;

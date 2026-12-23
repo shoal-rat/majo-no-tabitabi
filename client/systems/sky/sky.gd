@@ -659,7 +659,8 @@ static func _osc(s: float, period: float, off: float) -> float:
 func _cloud_field(t: float, cover_w: float, rainfall: float) -> Vector4:
 	var wa := _osc(t, 86.0, 0.28)
 	var wb := _osc(t, 147.0, 1.12)
-	var flow := Vector4(2.10 * t + 57.0 * wa + 33.0 * wb, 0.90 * t + 69.0 * _osc(t, 104.0, 0.95), 2.58 * t + 79.0 * _osc(t, 111.0, 1.23), 0.53 * t + 63.0 * _osc(t, 73.0, 0.42))
+	# the wind carries them some five metres a second, slower and faster in turn
+	var flow := Vector4(4.20 * t + 114.0 * wa + 66.0 * wb, 1.80 * t + 138.0 * _osc(t, 104.0, 0.95), 0.0, 0.0)
 	RenderingServer.global_shader_parameter_set("mv_cloud_flow", flow)
 	var moisture: float = clampf(maxf(cover_w, rainfall * 0.9), 0.0, 1.0) if _cloud_override == null else float(_cloud_override)
 	var growing := 0.5 + 0.5 * sin(t / 76.0 + 0.30 * sin(t / 191.0) - 0.40)
@@ -727,6 +728,7 @@ static func cloud_depth(overcast: float) -> float:
 func _update(dt: float) -> void:
 	if not env:
 		return
+	var jump := _snap or not _ready_w
 	_advance_sky(dt)
 	_weather(dt)
 	_rain = lerpf(_rain, maxf(_rain_target, weather["rain"]), 1.0 - exp(-0.8 * maxf(dt, 0.0))) if dt > 0.0 else maxf(_rain_target, weather["rain"])
@@ -757,11 +759,8 @@ func _update(dt: float) -> void:
 	# hands over by weight (the sun's dusk light below the horizon fades as the moonlight comes in), so the shadows
 	# swing over in the late dusk while both are weak; by day moon_k is 0 and the key is the sun exactly as before.
 	moon_k = night * smoothstep(-0.02, 0.10, moon_dir.y) if _eclipse_age == null else 0.0
-	# the giants on the horizon grow and shrink with the weather, their lobes boil slower than the near clouds'
-	var grown := clampf(shape.x, 0.52, 0.70)
-	banks.mat.set_shader_parameter("cloud_shape", Vector4(grown, 0.0, 1.0, fmod(time * 0.0003, 1.0)))
-	banks.light = sun_dir.lerp(moon_dir, smoothstep(0.8, 1.0, moon_k))
-	banks.grown = grown
+	# the giants on the horizon grow and shrink a little with the weather
+	banks.follow(sun_dir.lerp(moon_dir, smoothstep(0.8, 1.0, moon_k)), clampf(shape.x, 0.52, 0.70), jump)
 	# its light is weaker low in the sky (more air) and while the dusk is still bright
 	var moon_i := MOON_INTENSITY * moon_k * night * smoothstep(0.0, 0.35, moon_dir.y) * (1.0 - overcast * 0.7) * float(look["key"])
 	var w := 0.0
