@@ -109,6 +109,8 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 			a = Neckwear.jabot(a, part.skin, fine)
 		elif piece == &"fran_blouse" and fine:
 			a = Neckwear.stand(a, part.skin)
+		elif piece in [&"fran_accent", &"exam_accent"]:
+			_knot(a)
 		original = a[Mesh.ARRAY_VERTEX].duplicate()
 		shaped = _shape(piece, a, mat) or piece == &"saya_blouse"
 	if Folds.takes(piece):
@@ -128,6 +130,26 @@ static func _mesh(src: ArrayMesh, a: Array, mat: Material) -> ArrayMesh:
 	mesh.surface_set_name(0, src.surface_get_name(0))
 	mesh.surface_set_material(0, mat)
 	return mesh
+
+
+## The ribbon tie of the two older witches: a full knot, broader on top, that the two tails come out of drawn together.
+static func _knot(a: Array) -> void:
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for panel: Array in preload("res://actors/cloth_islands.gd").panels(a):
+		var box := AABB(p[panel[0]], Vector3.ZERO)
+		for i: int in panel:
+			box = box.expand(p[i])
+		var c := box.get_center()
+		if box.position.y < 1.0 or absf(c.x) > 0.02:
+			continue
+		var knot := box.size.y < 0.04
+		for i: int in panel:
+			var d := p[i] - c
+			if knot:
+				p[i] = c + Vector3(d.x * (1.18 + 19.0 * d.y), d.y * 1.45 - 0.003, d.z * 1.15 + 0.0060)
+			else:
+				p[i].x *= lerpf(1.0, 0.45, smoothstep(1.205, 1.240, p[i].y))
+	a[Mesh.ARRAY_VERTEX] = p
 
 
 static func _shape(piece: StringName, a: Array, mat: StandardMaterial3D) -> bool:
