@@ -27,9 +27,9 @@ const MIRROR_LIGHT_LAYER := 1 << 15   # render layer 16: lights only the water m
 ## The clouds' flat base and the height from it to their highest crowns (m): fair-weather towers over every hill and
 ## tower; a grey day's deck comes down low and thin.
 const CLEAR_CLOUD_BASE := 320.0
-const GREY_CLOUD_BASE := 78.0
+const GREY_CLOUD_BASE := 210.0
 const CLEAR_CLOUD_DEPTH := 700.0
-const GREY_CLOUD_DEPTH := 66.0
+const GREY_CLOUD_DEPTH := 150.0
 ## cloud cover = .13 + .6 · span^COVER_POW over the front field. The web's 1.5 gave 30 % clear / 40 % fair cumulus /
 ## 20 % cloudy / 10 % showers; 2.1 (owner, 2026-12: about 80 % sunny or partly sunny) gives 47 / 33.5 / 12 / 7.7 %.
 ## Rain is untouched (natural_rain), so showers keep their share.
@@ -64,9 +64,15 @@ const DayKeys := preload("res://systems/sky/day_keys.gd")
 const Hearths := preload("res://systems/world/hearths.gd")
 const CloudView := preload("res://systems/weather/cloud_view.gd")
 const CloudBanks := preload("res://systems/weather/cloud_banks.gd")
-# a grey deck: each of the clouds' colours at a share of its light, drained to slate; the eclipse's dark on them
-const GREY_CLOUD := {"lit": 0.26, "mid": 0.38, "sh": 0.62, "belly": 0.70, "rim": 0.12}
-const SLATE := Vector3(0.93, 1.0, 1.13)
+# a grey deck: each of the clouds' colours at a share of its light, drained to slate, and what rain leaves of it; its
+# dome, pale at the skyline under the deck's edge; the eclipse's dark on the clouds
+const GREY_CLOUD := {"lit": 0.40, "mid": 0.31, "sh": 0.32, "belly": 0.27, "rim": 0.34}
+const SLATE := Vector3(0.85, 1.01, 1.34)
+const WET_CLOUD := 0.62
+const GREY_ZEN := Vector3(0.26, 0.36, 0.50)
+const GREY_HOR := Vector3(1.02, 1.20, 1.33)
+const GREY_AIR := Vector3(0.36, 0.46, 0.55)
+const WET_DOME := 0.45
 const ECLIPSE_DIM := Vector3(0.24, 0.31, 0.42)
 const LUM := Vector3(0.2126, 0.7152, 0.0722)
 # the night Moon (docs/systems/sky.md "The Moon"): a waxing gibbous on a low arc. Its day angle runs MOON_LEAD ahead
@@ -731,7 +737,7 @@ func _update(dt: float) -> void:
 	var jump := _snap or not _ready_w
 	_advance_sky(dt)
 	_weather(dt)
-	_rain = lerpf(_rain, maxf(_rain_target, weather["rain"]), 1.0 - exp(-0.8 * maxf(dt, 0.0))) if dt > 0.0 else maxf(_rain_target, weather["rain"])
+	_rain = lerpf(_rain, maxf(_rain_target, weather["rain"]), 1.0 - exp(-0.8 * dt)) if dt > 0.0 and not jump else maxf(_rain_target, weather["rain"])
 	var look: Dictionary = LOOKS[look_name]
 	var night: float = weather["night"]
 	var ecl: float = weather["eclipse"]
@@ -742,16 +748,26 @@ func _update(dt: float) -> void:
 	var shape := _cloud_field(time, weather["cover"], _rain)
 	var cloud_base := cloud_deck(overcast)
 	var cloud_top := cloud_base + cloud_depth(overcast)
+	# over a grey deck the sun shines: neither the light nor the clouds' colours are grey there
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	var high_air := smoothstep(cloud_top - 5.0, cloud_top + 20.0, cam.global_position.y if cam else 0.0)
+	var under := overcast * (1.0 - high_air)
+	var wet := _rain * (1.0 - high_air)
 	RenderingServer.global_shader_parameter_set("mv_cloud_depth", cloud_top - cloud_base)
 	RenderingServer.global_shader_parameter_set("mv_cloud", Vector4(shape.x, cloud_base, lerpf(0.734, 0.785, overcast) * (1.0 - ecl), 1.0 if _q.get("cloud_shadows", true) else 0.0))
 	clouds.mat.set_shader_parameter("cloud_shape", shape)
+	# the showers one sees from afar: the fronts' waves (_front) under a sky grey enough to rain
+	var curtains := smoothstep(0.15, 0.60, under) * (1.0 - 0.8 * ecl)
+	clouds.mat.set_shader_parameter("rain_front", Vector4(fmod(time * 0.0115 - 0.87, TAU), fmod(time * 0.0075 + 0.4, TAU), fmod(time * 0.016, TAU), curtains))
+	clouds.mat.set_shader_parameter("rain_cue", Vector4(_cue_x, _cue_z, 1.0 / maxf(_cue_r, 1.0), float(_cue.get("rain", 0.0))) if _cue != null else Vector4.ZERO)
 	# sun / key light
 	var sc := _lin(SUN_TINT)
 	sc.x *= 1.0 + warmth * 0.15; sc.y *= 1.0 - warmth * 0.035; sc.z *= 1.0 - warmth * 0.18
 	# the low sun: gold, then coral, over a violet shade (day_keys.gd)
 	var eve := DayKeys.evening(sun_dir.y) * (1.0 - 0.85 * overcast) * (1.0 - ecl)
 	sc *= Vector3.ONE.lerp(DayKeys.at("sun", sun_dir.y), eve)
-	var intensity := SUN_INTENSITY * (1.0 - overcast * 0.30) * sunlight * float(look["key"])
+	sc = sc.lerp(Vector3(0.92, 1.0, 1.10) * sc.dot(LUM), under * 0.8)   # through a grey deck it comes cool
+	var intensity := SUN_INTENSITY * (1.0 - under * 0.40 - wet * 0.16) * sunlight * float(look["key"])
 	# the light never falls flatter than KEY_LOW: shadows five times as long as a thing is high, and the fields between
 	# them still in the evening light
 	var key_dir := Vector3(sun_dir.x, maxf(sun_dir.y, KEY_LOW), sun_dir.z).normalized()
@@ -783,10 +799,9 @@ func _update(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("mv_sun_dir", sun_dir)
 	RenderingServer.global_shader_parameter_set("mv_sun_col", sc * intensity)
 	# ambient (hemisphere intensity as web sky.js)
-	# Clouds soften the direct key but open up the sky fill. Retain a warm
-	# bounce at eye level even in a north-facing street.
-	var fill := 0.755 + 0.532 * overcast
-	var hemi := (fill + (1.0 - fill) * dark) * (1.0 - 0.67 * dark) * (1.0 + (float(look["fill"]) - 1.0) * (1.0 - dark) * (1.0 - overcast))
+	# clouds soften the direct key but open up the sky fill; rain dims both
+	var fill := 0.755 + 0.38 * under - 0.22 * wet
+	var hemi := (fill + (1.0 - fill) * dark) * (1.0 - 0.67 * dark) * (1.0 + (float(look["fill"]) - 1.0) * (1.0 - dark) * (1.0 - under))
 	var shade := Vector3.ONE.lerp(DayKeys.at("fill", sun_dir.y), eve)
 	RenderingServer.global_shader_parameter_set("mv_hemi_sky", _lin(HEMI_SKY, hemi) * shade)
 	RenderingServer.global_shader_parameter_set("mv_hemi_gnd", _lin(HEMI_GND, hemi) * shade)
@@ -801,7 +816,7 @@ func _update(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("mv_wind", Vector4(0.86, 0.5, float(weather["wind"]), time))
 	# fog: the camera's air
 	var fog := _lin(FOG, 1.05)
-	fog = fog.lerp(Vector3(0.27, 0.434, 0.633), overcast * 0.72)
+	fog = fog.lerp(GREY_AIR * lerpf(1.0, WET_DOME, wet), under)
 	fog = fog.lerp(Vector3(0.095, 0.144, 0.205), dark * 0.89)
 	fog = fog.lerp(Vector3(0.62, 0.75, 0.86), float(look["haze"]) * (1.0 - dark) * (1.0 - overcast * 0.6))
 	# clear air (r17): the clear day's distance takes the sky's own horizon blue, not a milky grey
@@ -830,15 +845,13 @@ func _update(dt: float) -> void:
 	env.fog_height = -20.0
 	env.fog_height_density = 0.0
 	# sky colours (web skydome FRAG_LOW at the camera, veil 0)
-	var cam := get_viewport().get_camera_3d() if get_viewport() else null
-	var cam_y := cam.global_position.y if cam else 0.0
-	var high_air := smoothstep(cloud_top - 5.0, cloud_top + 20.0, cam_y)
 	var zen := _lin(SKY_ZEN, 1.05).lerp(Vector3(0.035, 0.26, 0.65), high_air * 0.63)
-	zen = zen.lerp(Vector3(0.174, 0.324, 0.552), overcast * 0.77 * (1.0 - high_air))
+	var wet_dome := lerpf(1.0, WET_DOME, wet)
+	zen = zen.lerp(GREY_ZEN * wet_dome, under * 0.94)
 	var clear_k := float(look.get("sky", 0.0)) * (1.0 - overcast)
 	zen = zen.lerp(CLEAR_ZEN, clear_k * (1.0 - high_air * 0.5))
 	var hor := _lin(SKY_HOR, 1.15).lerp(CLEAR_HOR, clear_k)
-	hor = hor.lerp(Vector3(0.425, 0.59, 0.78), overcast * 0.83 * (1.0 - high_air * 0.92))
+	hor = hor.lerp(GREY_HOR * wet_dome, overcast * 0.94 * (1.0 - high_air * 0.92))
 	# the low sun's dome takes over (day_keys.gd), down into the night; the eclipse darkens the day's
 	RenderingServer.global_shader_parameter_set("mv_eve_sun", Vector4(low_sun.x, low_sun.y, low_sun.z, eve))
 	RenderingServer.global_shader_parameter_set("mv_eve_away", low_away)
@@ -860,7 +873,8 @@ func _update(dt: float) -> void:
 	paint = Vector4(float(look.get("paint", 0.0)) * (1.0 - overcast) * (1.0 - dark), pc.x, pc.y, pc.z)
 	RenderingServer.global_shader_parameter_set("mv_paint", paint)
 	for k: String in GREY_CLOUD:
-		sky_mat.set_shader_parameter("cloud_" + k, cloud_col(k, sun_dir.y, overcast, ecl))
+		sky_mat.set_shader_parameter("cloud_" + k, cloud_col(k, sun_dir.y, under, ecl) * lerpf(1.0, WET_CLOUD, wet))
+	sky_mat.set_shader_parameter("bank_k", 1.0 - smoothstep(0.5, 0.95, under))   # a closed deck hides the giants
 	sky_mat.set_shader_parameter("sun_vis", 1.0 - ecl)
 	# flash
 	_flash_t = maxf(0.0, _flash_t - dt)

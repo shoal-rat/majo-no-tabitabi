@@ -38,6 +38,7 @@ vec4 cloud_seen(vec2 uv, vec3 dir, out float at) {
 // The giants' cylinder: its radius round the middle of the world, the height it shows, their foot (m) and their scale.
 const float BANK_R = 9000.0, BANK_TOP = 3700.0, BANK_Y = 420.0, BANK_SCALE = 4.5;
 uniform sampler2D cloud_banks : filter_linear, repeat_disable, hint_default_transparent;
+uniform float bank_k = 1.0;   // how much of them shows
 
 vec4 banks_seen(vec3 eye, vec3 dir) {
 	// from inside the cylinder to its wall
@@ -45,8 +46,27 @@ vec4 banks_seen(vec3 eye, vec3 dir) {
 	float t = (sqrt(max(b * b - a * c, 0.0)) - b) / max(a, 1e-4);
 	vec3 p = eye + dir * t;
 	float v = 1.0 - p.y / BANK_TOP;
-	if (v <= 0.0 || v >= 1.0) return vec4(0.0);
+	if (v <= 0.0 || v >= 1.0 || bank_k <= 0.0) return vec4(0.0);
 	vec4 g = textureLod(cloud_banks, vec2(fract(atan(p.z, p.x) / TAU), v), 0.0);
 	if (g.a < 0.004) return vec4(0.0);
-	return vec4(cloud_colour(g.rgb / g.a, dir), smoothstep(0.18, 0.82, g.a) * smoothstep(0.0, 0.03, v));
+	return vec4(cloud_colour(g.rgb / g.a, dir), smoothstep(0.18, 0.82, g.a) * smoothstep(0.0, 0.03, v) * bank_k);
+}
+
+// The rainbow after a shower: drops send the light back 40.5 (violet) to 42.5 degrees (red) round the point opposite the
+// sun, and in a fainter second bow the other way round at 50.5 to 53.5; the air is paler inside the first and darker
+// between the two. Returns what it adds, and in a how far it dims what stands behind.
+uniform float bow = 0.0;
+vec3 bow_bands(float t) {   // t: 0 the violet edge .. 1 the red
+	vec3 x = (vec3(t) - vec3(0.84, 0.52, 0.22)) / vec3(0.22, 0.19, 0.19);
+	vec3 c = exp(-x * x);
+	c.r += 0.30 * exp(-pow((t - 0.03) / 0.13, 2.0));
+	return c;
+}
+vec4 rainbow(vec3 dir) {
+	float c = -dot(dir, mv_sun_dir);
+	if (bow <= 0.001 || c < 0.585 || c > 0.94) return vec4(0.0);
+	float a = degrees(acos(c));
+	vec3 light = bow_bands((a - 40.0) / 2.9) + 0.22 * bow_bands((54.0 - a) / 4.0) + 0.10 * smoothstep(24.0, 40.0, a) * (1.0 - smoothstep(40.2, 41.6, a));
+	float dim = 0.30 * exp(-pow((a - 41.5) / 1.3, 2.0)) + 0.10 * smoothstep(41.5, 44.0, a) * (1.0 - smoothstep(48.0, 51.0, a));
+	return vec4(light * mv_sun_col * 0.13, dim) * bow;
 }

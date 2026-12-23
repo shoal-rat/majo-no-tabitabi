@@ -467,6 +467,8 @@ func _draw_rain(sky, _here: float) -> void:
 	var snow := _snow_at(c.x, c.z)
 	if snow > 0.0:
 		amount = maxf(amount, snow * smoothstep(0.68, 0.9, float(state.cover)) * 0.35 * cloud_rain)
+	if _veil_mat:
+		_veil_mat.set_shader_parameter("shower", amount if amount > 0.035 and snow < 0.5 else 0.0)
 	var show: bool = G.sys("save") != null and G.sys("save").started and amount > 0.035 and not state.sheltered
 	if not show:
 		if _rain_mi:
@@ -514,6 +516,7 @@ func _build_veil(sky) -> void:
 	(G.world_root if G.world_root else self).add_child(_veil_mi)
 	_veil_src = sky.sky_mat
 	_veil_mat.set_shader_parameter("cloud_view", _veil_src.get_shader_parameter("cloud_view"))
+	_veil_mat.set_shader_parameter("noise4", _veil_src.get_shader_parameter("noise4"))
 	var P = G.sys("player")
 	if P and P.has_method("sea_level"):
 		_veil_mat.set_shader_parameter("sea_level", float(P.sea_level()))
@@ -660,7 +663,10 @@ func _draw_veil(sky) -> void:
 		_veil_mat.set_shader_parameter("air_box", _air_box(cam))
 	var low := 1.0 - smoothstep(0.10, 0.34, sun_y)   # gold only while the sun is low
 	_veil_mat.set_shader_parameter("shaft_col", Vector3(1.0, 0.96 - low * 0.13, 0.90 - low * 0.32))
-	for k in ["cloud_lit", "cloud_mid", "cloud_sh", "cloud_belly", "cloud_rim", "sun_vis"]:
+	# a rainbow while the land still drips and the sun is out again (render/sky.gdshader, cloud_veil.gdshader)
+	_veil_src.set_shader_parameter("bow", smoothstep(0.10, 0.45, float(state.wet)) * (1.0 - smoothstep(0.25, 0.60, float(state.rain)))
+		* (1.0 - smoothstep(0.45, 0.78, float(state.cover))) * float(state.sunlight) * smoothstep(0.02, 0.10, sun_y))
+	for k in ["cloud_lit", "cloud_mid", "cloud_sh", "cloud_belly", "cloud_rim", "sun_vis", "bow"]:
 		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
 
 

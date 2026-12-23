@@ -9,6 +9,7 @@ render_mode unshaded, blend_disabled;
 
 #define MV_NO_CLOUD_SUN   // this pass draws the map the land reads
 #include "res://render/look.gdshaderinc"
+#define CLOUD_SURVEY
 #include "res://systems/weather/cloud_density.gdshaderinc"
 
 uniform vec4 box = vec4(0.0, 0.0, 0.0002, 0.0);   // the survey's corner x, z (m), 1 / span (1/m), on

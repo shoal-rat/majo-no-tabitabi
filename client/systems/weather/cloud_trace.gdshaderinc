@@ -47,9 +47,20 @@ vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, vec3 key, float thin) {
 	float sun = tower * mix(0.34, 1.0, smoothstep(0.42, 0.98, lobe)) * mix(0.74, 1.0, up);
 	float lift = smoothstep(0.0, 130.0 * s, y);                     // the light goes out toward the foot
 	sun *= mix(0.30, 1.0, lift);
+	sun *= mix(1.0, mix(0.42, 1.0, smoothstep(0.60, 1.0, h)), 1.0 - smoothstep(0.35, 0.75, s));   // a thin deck's top: its hollows
 	float sky = (0.55 + 0.45 * n.y) * mix(0.5, 1.0, crease) * mix(0.5, 1.0, up);
 	sky = smoothstep(0.0, 0.85, sky);
 	sky = max(sky, 0.75 * exp(-max(q, 0.0) * 14.0));                // a thin edge lets the sky through
+#ifdef CLOUD_ROLLS
+	if (mv_sky.z > 0.01) {
+		// a grey deck from below: slate where a roll hangs thick, pale along the seams the day comes through and on the
+		// flanks turned to the open horizon
+		float under = mv_sky.z * (1.0 - smoothstep(0.45, 0.80, h)), seam = 1.0 - cloud_roll(p.xz, lod).x;
+		float day = 0.10 + 0.50 * seam * seam + 0.42 * (1.0 + min(n.y, 0.0)) + 0.16 * dot(n.xz, key.xz) + 0.30 * exp(-max(q, 0.0) * 5.0) - 0.10 * (1.0 - crease);
+		sky = mix(sky, clamp(day * 1.5, 0.0, 1.0), under);
+		sun = mix(sun, 0.46 * smoothstep(0.50, 1.05, day), under);
+	}
+#endif
 	float behind = max(dot(dir, key), 0.0);                         // a silver lining on the thin edges round the sun
 	return vec2(sun + thin * open * lift * behind * behind * behind, sky);
 }
@@ -116,8 +127,8 @@ vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 		}
 #endif
 		float lod = max(log2(t * px * 96.0 / BILLOW_M), 0.0), s = cloud_body(p, lod) - cloud_worn(t);
-		// crowns stand crisp, the foot frays
-		float edge = px * t * 1.9 + 0.01 + 16.0 * exp(-max(p.y - CLOUD_Y, 0.0) / (0.10 * CLOUD_H));
+		// crowns stand crisp, the foot frays, a grey deck frays most of all
+		float edge = px * t * 1.9 + 0.01 + (16.0 + 12.0 * mv_sky.z) * exp(-max(p.y - CLOUD_Y, 0.0) / ((0.10 + 0.25 * mv_sky.z) * CLOUD_H));
 		float at = -1.0, deep = s;
 		if (s > 0.0) {                                       // in: the crossing between tb and here
 			float a = tb, fa = min(sb, -0.01), c = t, fc = s;

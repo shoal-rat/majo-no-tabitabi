@@ -242,7 +242,6 @@ float mv_ao_affect(vec3 c, float dist) {
 #define MV_PAINT_NEAR 700.0
 #define MV_PAINT_L 1700.0
 #define MV_PAINT_THIN 0.7
-const vec3 MV_FOG_DAY = vec3(0.239, 0.439, 0.663);
 #define MV_MIRROR_LAYERS 917504u
 vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec3 rd = mat3(inv_view) * view_pos;   // camera -> fragment, world
@@ -261,7 +260,7 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	// where gold over green would be brown
 	vec3 violet = mix(mv_eve_away, mv_zen, 0.5);
 	vec3 far_air = mix(mv_dome(dir) * vec3(0.86, 0.90, 0.96) + scatter, violet, (0.5 - 0.22 * max(dot(dir, mv_sun_dir), 0.0)) * mv_eve_sun.w);
-	vec3 c = mix(mv_fog_col, MV_FOG_DAY, 0.75 * ov) + scatter;
+	vec3 c = mv_fog_col + scatter;
 	// on a clear day (mv_paint.x) the near and mid air is 0.3 as thick and takes the far air's blue, not a grey: the
 	// valley keeps its colour and its shade stays dark; the painted distance below carries the depth
 	c = mix(c, mix(far_air, violet, 0.65 * mv_eve_sun.w), max(0.7 * mv_paint.x, mv_eve_sun.w));

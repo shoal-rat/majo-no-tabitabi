@@ -48,6 +48,21 @@ vec3 cloud_plan_at(vec2 xz, float lod) {
 	return vec3(dot(t.rg, vec2(65280.0, 255.0)) * (PLAN_TOP / 65535.0) - dry, (t.ba - 0.5) * (2.0 * PLAN_GRAD));
 }
 
+// A grey deck hangs in long rolls across the wind: x how far one hangs down there 0..1 (0 the thin seam between two), yz its
+// gradient (1/m). The survey of the shadows does without them.
+#if !defined(CLOUD_BANKS) && !defined(CLOUD_SURVEY)
+#define CLOUD_ROLLS
+const vec2 ROLL_M = vec2(1500.0, 3300.0), ROLL_TURN = vec2(0.629, 0.777);   // m of one tile across and along them; cos, sin
+const float ROLL_H = 74.0;   // m from the seams down to the lowest bellies under a closed deck
+vec3 cloud_roll(vec2 xz, float lod) {
+	xz += CLOUD_FLOW;
+	vec4 t = textureLod(cloud_billow, vec3((xz.x * ROLL_TURN.x - xz.y * ROLL_TURN.y) / ROLL_M.x, 0.31, (xz.x * ROLL_TURN.y + xz.y * ROLL_TURN.x) / ROLL_M.y), lod);
+	float k = clamp((t.r - 0.36) / 0.50, 0.0, 1.0);
+	vec2 g = (t.ga * 2.0 - 1.0) * BILLOW_GRAD / ROLL_M * (12.0 * k * (1.0 - k));
+	return vec3(k * k * (3.0 - 2.0 * k), g.x * ROLL_TURN.x + g.y * ROLL_TURN.y, -g.x * ROLL_TURN.y + g.y * ROLL_TURN.x);
+}
+#endif
+
 // Metres from p to the surface of the smooth body (> 0 inside), g the way out of it (unit), h the height in the layer 0..1,
 // q how far the plan stands over the threshold (how thick the cloud is there).
 // The crown is a height field over the plan: a small cloud stays low, a broad one towers up, and its walls steepen toward
@@ -67,8 +82,17 @@ float cloud_mass(vec3 p, float lod, out vec3 g, out float h, out float q) {
 	float slope = length(gt), top = (crown - y) / slope;
 	float rim = 26.0 * exp(-14.0 * max(q, -0.08)) * clamp(CLOUD_H / 420.0, 0.2, 1.0);
 	float foot = y - rim;
+	vec2 gf = -14.0 * rim * pl.yz;
+#ifdef CLOUD_ROLLS
+	if (mv_sky.z > 0.01) {
+		float hang = ROLL_H * mv_sky.z;
+		vec3 roll = cloud_roll(p.xz, lod);
+		foot = (foot - hang * (1.0 - roll.x)) * 0.8;
+		gf -= hang * roll.yz;
+	}
+#endif
 	float k = clamp(0.5 + 0.5 * (foot - top) / CLOUD_ROUND, 0.0, 1.0);   // 1 the crown's side, 0 the foot's
-	g = normalize(mix(vec3(-14.0 * rim * pl.y, -1.0, -14.0 * rim * pl.z), gt / slope, k));
+	g = normalize(mix(vec3(gf.x, -1.0, gf.y), gt / slope, k));
 	return mix(foot, top, k) - CLOUD_ROUND * k * (1.0 - k);
 }
 

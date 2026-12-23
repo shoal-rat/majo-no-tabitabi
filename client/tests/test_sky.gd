@@ -1,6 +1,7 @@
 extends RefCounted
-## sky: the day's colours (white crowns over blue shade at noon, gold against violet at sunset, silver-blue by night), and
-## the night Moon (its path, the moonlight key, none by day or in the eclipse).
+## sky: the day's colours (white crowns over blue shade at noon, gold against violet at sunset, silver-blue by night), the
+## clouds (their layer, their picture, the grey deck) and the night Moon (its path, its light and shadows on the land, none
+## by day or in the eclipse).
 
 
 static func _lum(c: Vector3) -> float:
@@ -97,11 +98,17 @@ func run(t) -> void:
 	t.ok(lit.z > lit.x and lit.z < lit.x * 3.0, "night: crowns are blue-grey, not indigo (%s)" % lit)
 	t.ok(_lum(lit) > _lum(sh) * 2.0 and _lum(sh) > _lum(zen), "night: moonlit crowns over the bellies, both over the night zenith (%.3f / %.3f / %.3f)" % [_lum(lit), _lum(sh), _lum(zen)])
 
-	# the night Moon: out at 1 h, lighting its clouds; the land has no night key, as on the web (moonKey 0 at Veil 0)
+	# the night Moon: out at 1 h, the key of the land and of its clouds: cool, a fraction of the sun's, with one shadow map
+	# close round her
 	t.ok(sky.moon_k > 0.9 and sky.moon_dir.y > 0.2, "1 h: the Moon is up (k %.2f, dir %s)" % [sky.moon_k, sky.moon_dir])
-	t.ok(sky.sun.light_energy < 1e-4, "1 h: no key light by night, as on the web (energy %.4f)" % sky.sun.light_energy)
-	t.ok(not sky.sun.shadow_enabled, "1 h: no shadow map by night")
-	var key: Vector3
+	var key: Vector3 = sky.sun.transform.basis.z
+	t.ok(key.dot(sky.moon_dir) > 0.999, "1 h: the key light comes from the Moon (%s / %s)" % [key, sky.moon_dir])
+	var tint: Color = sky.sun.light_color
+	t.ok(tint.b > tint.r * 1.3 and float(sky.info.key) > 0.2 and float(sky.info.key) < S.SUN_INTENSITY * 0.25, "1 h: moonlight is cool and faint (%s, %.2f)" % [tint, sky.info.key])
+	if int(sky._q.get("shadow_size", 2048)) > 0:
+		t.ok(sky.sun.shadow_enabled and sky.sun.shadow_opacity > 0.9, "1 h: the Moon casts shadows")
+		t.ok(sky.sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL and sky.sun.directional_shadow_max_distance <= S.MOON_SHADOW_M, "1 h: one shadow map, close round her (%.0f m)" % sky.sun.directional_shadow_max_distance)
+	t.ok(sky._night_eye > 0.3 or sky._exp < 0.0, "1 h: out of doors dim things lose their hue (%.2f)" % sky._night_eye)
 	# at episode two's story night (angle 4.2) it stands where the web's moon billboard stood
 	sky.set_hour(4.2 / PI * 12.0 + 6.0)
 	await t.frames(2)
@@ -118,6 +125,7 @@ func run(t) -> void:
 	key = sky.sun.transform.basis.z
 	var sun_key := Vector3(sky.sun_dir.x, maxf(sky.sun_dir.y, S.KEY_LOW), sky.sun_dir.z).normalized()
 	t.ok(key.dot(sun_key) > 0.9999, "noon: the key light is the sun")
+	t.ok(sky.sun.directional_shadow_max_distance == float(sky._q.get("shadow_distance", 200.0)), "noon: the day's shadow maps are back")
 	# the eclipse keeps its own Moon by the sun, and the night Moon stays out of it
 	sky.set_eclipse(14.0)
 	await t.frames(2)
@@ -160,16 +168,37 @@ func run(t) -> void:
 		t.ok(float(sky.info.dusk) > 0.75, "half past five: the dusk palette is in (%.2f)" % sky.info.dusk)
 		sky.set_hour(12.0)
 		await t.frames(3)
-	# the deck hangs over every tower by day and comes down with the grey weather; the eye opens in the city's streets only
-	t.ok(sky.cloud_deck(0.0) > 250.0 and sky.cloud_deck(1.0) < 100.0, "the clear day's clouds ride high, a grey day's hang low")
-	t.ok(sky.cloud_depth(0.0) > 350.0 and sky.cloud_depth(1.0) < 90.0, "the clear day's clouds are towers, a grey day's a shallow deck")
-	t.ok(sky.cloud_deck(0.0) + sky.cloud_depth(0.0) < 800.0, "a broom at 800 m looks down on every crown")
-	var billow: ImageTexture3D = sky.sky_mat.get_shader_parameter("cloud_billow")
+	# the clouds' layer: towers high over the land by day, a deck over the hills and the city's towers on a grey one, and the
+	# broom's ceiling over both
+	t.ok(sky.cloud_deck(0.0) > 300.0 and sky.cloud_deck(1.0) > 180.0 and sky.cloud_deck(1.0) < sky.cloud_deck(0.0) - 80.0, "the clear day's clouds ride high, a grey day's hang lower but clear of the hills")
+	t.ok(sky.cloud_depth(0.0) > 600.0 and sky.cloud_depth(1.0) < 200.0, "the clear day's clouds are towers, a grey day's a deck")
+	var ceiling: float = load("res://systems/player/broom.gd").MAX_Y
+	t.ok(sky.cloud_deck(0.0) + sky.cloud_depth(0.0) < ceiling - 200.0, "a broom at its ceiling looks down on every crown")
+	t.ok(ProjectSettings.has_setting("shader_globals/mv_cloud_depth"), "the layer's depth is a shader global")
+	var solid := FileAccess.get_file_as_string("res://systems/weather/cloud_density.gdshaderinc")
+	t.ok(solid.contains("#define CLOUD_Y mv_cloud.y") and solid.contains("#define CLOUD_H mv_cloud_depth"), "every pass takes the layer from the globals")
+	var white: float = _const_of("res://systems/weather/cloud_look.gdshaderinc", "CLOUD_WHITE")
+	t.ok(white > 3.0 and white < sky.env.glow_hdr_threshold, "no cloud blooms by day, however bright (%.1f < %.1f)" % [white, sky.env.glow_hdr_threshold])
+	# one picture of them for the dome and for what stands in front of the land, at a share of the view's size
+	var cm: ShaderMaterial = sky.clouds.mat
+	var billow: ImageTexture3D = cm.get_shader_parameter("cloud_billow")
 	t.ok(billow != null and billow.get_width() == 96 and billow.get_depth() == 96 and billow.has_mipmaps(), "the clouds' lobes are there with their far steps")
-	t.ok(sky.sky_mat.get_shader_parameter("cloud_plan") != null, "the clouds' plan is there")
+	t.ok(cm.get_shader_parameter("cloud_plan") != null and cm.get_shader_parameter("cloud_near") != null, "the clouds' plan and its map of empty air are there")
+	t.ok(sky.sky_mat.get_shader_parameter("cloud_view") == sky.clouds.get_texture(), "the dome shows the clouds' picture")
+	t.ok(sky.sky_mat.get_shader_parameter("cloud_banks") == sky.banks.get_texture(), "and the giants on the horizon behind it")
+	t.ok(sky.clouds.size.x >= int(sky.view.size.x * sky.clouds.share) and sky.clouds.size.x <= int(sky.view.size.x * sky.clouds.share) + 2, "the picture is a share of the view (%s of %s)" % [sky.clouds.size, sky.view.size])
+	# a grey day: slate clouds, a skyline paler than its deck, no giants; over the deck the sun shines on white ones
+	var grey_sh: Vector3 = S.cloud_col("sh", 0.8, 1.0)
+	t.ok(_lum(grey_sh) < _lum(S.cloud_col("sh", 0.8, 0.0)) * 0.5 and grey_sh.z < grey_sh.x * 2.0, "a grey deck is slate, not blue (%s)" % grey_sh)
+	t.ok(_lum(S.GREY_HOR) > _lum(grey_sh) * 3.0, "under it the skyline is pale")
 	t.eq(sky.canyon_eye(Vector3(0, 5, 0)), 1.0, "open country: the exposure is the sky's own")
 	t.ok(sky.canyon_eye(Vector3(sky.CITY.x, 31, sky.CITY.y)) > 1.15 and sky.canyon_eye(Vector3(sky.CITY.x, 80, sky.CITY.y)) == 1.0, "the eye opens in the city's streets, not over its roofs")
 	var wt = g.sys("water") if g.has_sys("water") else null
 	if wt and wt.get("mirror"):
 		var clip: float = sky.air_clip
 		t.ok(absf(clip - (float(wt.mirror.level) - float(wt.mirror.CLIP_FOG_DEPTH))) < 1e-4, "air: mv_fog_clip is the water mirror's clip height (%s)" % clip)
+
+
+static func _const_of(path: String, name: String) -> float:
+	var m := RegEx.create_from_string("const float " + name + " = ([0-9.]+)").search(FileAccess.get_file_as_string(path))
+	return float(m.get_string(1)) if m else -1.0

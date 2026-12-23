@@ -4,7 +4,9 @@
 //  2. adds the light of sunbeams through the cloud gaps in the humid air under the deck (web BEAM_FRAG): each step
 //     looks up the sun-column survey (cloud_column.gdshader, drawn by systems/weather/weather.gd) at its sun foot;
 //     the air is lit where the column is clear, and glows where its column passes the rim of an opening or is
-//     brighter than the shade around it, so uniformly clear weather adds no veil.
+//     brighter than the shade around it, so uniformly clear weather adds no veil;
+//  3. in the rain draws two sheets of falling streaks past the drops round the camera (rain.gdshader), and after it the
+//     rainbow in front of the far land.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://render/depth.gdshaderinc"
@@ -25,6 +27,20 @@ uniform float sea_level = 0.0;
 uniform sampler2D column_map : filter_linear, repeat_disable;
 uniform sampler2D column_blur : filter_linear, repeat_disable;   // r, g = the broad transmittance blurred (mips 3, 4.8)
 uniform vec4 column_box = vec4(0.0, 0.0, 0.0002, 0.0);          // corner x, z (m), 1 / span, ready
+uniform float shower = 0.0;                                      // how hard it rains here 0..1
+uniform sampler2D noise4 : filter_linear_mipmap, repeat_enable;
+
+// two sheets of rain, 18 and 50 m off: how much of it stands before a thing st metres away along the ray
+float rain_sheets(vec3 dir, vec3 cam, float st) {
+	float climb = dir.y / max(length(dir.xz), 0.05), round_k = atan(dir.z, dir.x) / TAU, a = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float r = i == 0 ? 18.0 : 50.0, y = r * climb;
+		vec2 uv = vec2(round_k * (i == 0 ? 74.0 : 130.0) + y * 0.02, (cam.y + y) / (i == 0 ? 58.0 : 90.0) + mv_wind.w * (i == 0 ? 0.27 : 0.18));
+		float s = textureLod(noise4, uv, 0.0).a, gusts = texture(noise4, uv * vec2(0.031, 0.21)).r;
+		a += smoothstep(0.52, 0.90, s) * mix(0.3, 1.0, smoothstep(0.35, 0.65, gusts)) * smoothstep(r * 0.9, r * 1.8, st) * (i == 0 ? 0.15 : 0.20);
+	}
+	return a * (1.0 - smoothstep(1.2, 3.5, abs(climb)));
+}
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0);   // the 1 x 1 quad covers the screen
@@ -174,8 +190,14 @@ void fragment() {
 		float phase = (0.03 + 0.97 * pow(max(dot(dir, mv_sun_dir), 0.0), 5.0)) * (open_sky ? 0.5 * mv_sky.y : 1.0);
 		beams = shaft_col * shaft_k * min(0.85, energy * 0.014 * phase) * smoothstep(1.0, 10.0, min(st, 820.0));
 	}
-	float transmittance = 1.0 - cloud.a;
-	vec3 veil = cloud.rgb + beams * transmittance;
+	vec4 arc = rainbow(dir) * smoothstep(200.0, 1100.0, st) * (open_sky ? smoothstep(0.0, -0.01, dir.y) : 1.0);
+	float transmittance = (1.0 - cloud.a) * (1.0 - arc.a);
+	vec3 veil = cloud.rgb + (arc.rgb + beams) * (1.0 - cloud.a);
+	if (shower > 0.0) {
+		float wet = shower * rain_sheets(dir, cam, st);
+		veil = mix(veil, vec3(0.578, 0.687, 0.823) * clamp(mv_lum(mv_hemi_sky) * 0.9 + mv_lum(mv_sun_col) * 0.087, 0.06, 1.0), wet);
+		transmittance *= 1.0 - wet;
+	}
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// GL adds the premultiplied layer to an encoded framebuffer. Adding
 	// an encoded beam directly bleaches distant hills and water. Approximate
@@ -188,5 +210,5 @@ void fragment() {
 	veil = delta * delta;
 #endif
 	ALBEDO = mv_surface_out(veil);
-	ALPHA = cloud.a;
+	ALPHA = 1.0 - transmittance;
 }
