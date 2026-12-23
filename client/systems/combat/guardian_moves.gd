@@ -174,7 +174,7 @@ static func _pluck(e: Foe, h: Dictionary, i: int) -> void:
 	C.fx.beam(from, far, 0.42, COL.pg_wind, 0.22)
 	C.sfx("koto", {"pos": from.lerp(far, 0.3), "pitch": 0.72 + 0.17 * h.n, "vol": 1.0})
 	for k in 4:
-		C.fx.burst("wind" if k % 2 else "leaves", from.lerp(far, 0.2 + 0.24 * k), {"scale": 0.9})
+		C.fx.burst("hit_wind" if k % 2 else "leaves", from.lerp(far, 0.2 + 0.24 * k), {"scale": 0.9})
 	var P = C.player
 	var to: Vector3 = P.pos - from
 	var along := to.x * v.x + to.z * v.z
@@ -443,6 +443,9 @@ static func _leaves(s: Dictionary, e: Foe) -> bool:
 		mi.scale = Vector3.ONE * 0.05
 		mi.create_tween().tween_property(mi, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		q.node = mi
+		var es = G.sys("elements")
+		if es and es.has_method("add_field"):       # each lies on its own little pool
+			es.add_field("puddle", q.at, 1.7, {"life": LEAF_SEC + 4.0})
 		if q["true"] and F and F.has_method("emitter"):
 			q.em = F.emitter("bubble", {"pos": q.at + Vector3.UP * 0.25, "radius": 0.7, "rate": 1.6, "scale": 1.1})
 		C.fx.burst("splash", q.at + Vector3.UP * 0.2, {"scale": 0.8})

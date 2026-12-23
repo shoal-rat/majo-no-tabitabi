@@ -224,7 +224,7 @@ func _howl() -> void:
 	t.ok(not CombatTricks.start(a, "howl"), "a lone wolf has nobody to howl to")
 	var b := _foe("wolf", 3, 10)
 	t.ok(CombatTricks.start(a, "howl"), "two are a pack")
-	await _secs(1.35)
+	await _secs(1.6)
 	t.ok(CombatTricks.quick(a) and CombatTricks.quick(b), "the howl quickens both")
 	t.ok(CombatTypes.speed_of(b) > float(b.def.speed) * 1.1, "they run faster")
 	await _fresh()

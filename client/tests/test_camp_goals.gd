@@ -122,10 +122,16 @@ func _cast(el: String, at: Vector3, damage := 14.0, power := 1.0, o := {}) -> vo
 	E.apply(el, at, 1.1, power, info)
 
 
+## What she could do here: the nearest hotspot with this prompt.
 func _hot(prompt: String):
 	var found = null
+	var near := 6.0
 	for it in g.sys("interact").list:
-		if str(it.get("prompt")) == g.t(prompt) and (not it.has("enabled") or it.enabled.call()):
+		if str(it.get("prompt")) != g.t(prompt) or it.has("enabled") and not it.enabled.call():
+			continue
+		var at = it.pos.call() if it.pos is Callable else it.pos
+		if at is Vector3 and at.distance_to(P.pos) <= near:
+			near = at.distance_to(P.pos)
 			found = it
 	return found
 
@@ -371,6 +377,8 @@ func _quiet() -> void:
 	await _secs(4.0)
 	t.ok(S.after and Go.resting(S.id), "after: the place is at rest")
 	t.ok(S.hearth.em != null or not g.sys("fx").has_method("emitter"), "after: a fire burns")
+	P.teleport(S.hearth.at + Vector3(1.5, 0.2, 0.0))
+	await _ticks(3)
 	var it = _hot("combat.goal.do.tea")
 	t.ok(it != null, "after: with a kettle on it")
 	if it != null:

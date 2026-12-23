@@ -139,6 +139,7 @@ func _crossing(p: Dictionary, travel: Vector3, limit: float, impact: bool) -> vo
 		C.feedback.defense("dodge")
 		if not G.params.has("nohitstop"):
 			C.guardians.dodge_beat()
+		CombatPacing.reward(C, mark, CombatPacing.DODGE_MANA * 0.5)
 	if lesson:
 		G.emit("spar:evaded", {"perfect": perfect})
 
@@ -320,6 +321,7 @@ func _reflect(p: Dictionary, center: Vector3, fwd: Vector3) -> void:
 	C.sfx("bell_small", {"pos": p.pos, "pitch": 1.4})
 	C.hitstop(0.09)
 	C.fx.shake(0.25, 0.25)
+	CombatPacing.reward(C, p.pos, CombatPacing.PARRY_MANA * 0.5)
 	G.emit("spell:clash", {"pos": p.pos, "a": "guard", "b": p.el, "result": "reflect", "defender": P, "attacker": owner})
 
 

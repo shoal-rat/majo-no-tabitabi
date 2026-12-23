@@ -29,6 +29,7 @@ const LOAD_SEC := 1.1
 const TEA_EVERY := 480.0       # play time between two cups
 const FALL_SEC := 1.05
 const LANE := 7.4              # how far a column reaches
+const NEST := 1.5
 const COL := {
 	"burn": Color("#ff9a4a"), "free": Color("#ffe39a"), "steal": Color("#ffd98a"), "hold": Color("#8fe0ff"),
 	"silence": Color("#e3c8ff"), "topple": Color("#e8d8b0"), "calm": Color("#ffb46a"), "cub": Color("#ffe0b0"),
@@ -164,9 +165,20 @@ func _build(g: Dictionary, after: bool) -> Dictionary:
 		"topple": _columns(S)
 		"calm": _braziers(S)
 	_hearth(S)
+	_tread(S)
 	if after:
 		_settle(S)
 	return S
+
+
+## People and beasts have walked here for weeks: the grass is down inside the camp, so the things in it can be seen.
+func _tread(S: Dictionary) -> void:
+	var W = G.sys("world")
+	if W == null or not W.has_method("set_grass_zone"):
+		return
+	var key: String = "camp_goal_" + S.id
+	W.set_grass_zone(key, {"x": S.x, "z": S.z, "r": S.r, "band": [-0.45 * float(S.r), 1.5], "inside": 0.30})
+	S.keep.append(func(): W.set_grass_zone(key, null))
 
 
 func _close(S: Dictionary) -> void:
@@ -399,6 +411,9 @@ func _win(S: Dictionary, how := "", at := Vector3.INF) -> void:
 	C.sfx("stinger_quest", {"vol": 0.8})
 	C.fx.ring(at, 5.0, 0.7, COL[S.goal])
 	_dismiss(S, how)
+	var es = G.sys("elements")
+	if es and S.goal == "burn":
+		es.wet_ground(_land(S.x, S.z), S.r + 14.0, 40.0)       # what burns burns down, the meadow does not follow
 	G.emit("camp:goal", {"id": S.id, "goal": S.goal, "how": how, "pay": n, "x": S.x, "z": S.z})
 
 
@@ -568,8 +583,9 @@ func _nests(S: Dictionary) -> void:
 	S.calls = 1 if S.row.has("hatch") else 0
 	for i in 3:
 		var at := _spot(S, S.turn + TAU * i / 3.0, S.r * 0.62, 1.0, 1.2)
-		var q := _stand(S, at, i * 2.1, 1.0)
+		var q := _stand(S, at, i * 2.1, 1.3)
 		q["mi"] = _mesh(q.node, "nest")
+		q.mi.scale = Vector3.ONE * NEST
 		q["burn_t"] = -1.0
 		q["idle"] = 0.0
 		_react(q, {"material": "paper", "burn_time": 30.0, "radius": 0.95, "height": 1.0, "on": {"ignite": func(_i): _nest_lit(S, q)}})
@@ -587,12 +603,18 @@ func _nest_lit(S: Dictionary, q: Dictionary) -> void:
 
 
 func _burn_step(S: Dictionary, dt: float) -> void:
+	S.ring_t -= dt
+	if S.ring_t <= 0.0:                # a page works itself loose now and then: they can be seen from afar
+		S.ring_t = 1.6 + 1.4 * randf()
+		var from: Dictionary = S.props[randi() % S.props.size()]
+		if not from.done:
+			C.fx.burst("pages", from.at + Vector3.UP * 1.3, {"scale": 1.1, "count": 0.2})
 	for q in S.props:
 		if q.done:
 			continue
 		if q.burn_t >= 0.0:
 			q.burn_t += dt
-			q.mi.scale.y = 1.0 - 0.45 * clampf(q.burn_t / 2.6, 0.0, 1.0)      # it sinks as it burns
+			q.mi.scale.y = NEST * (1.0 - 0.45 * clampf(q.burn_t / 2.6, 0.0, 1.0))      # it sinks as it burns
 			if q.burn_t > 2.6:
 				_ash(q)
 				C.fx.burst("smoke", q.at + Vector3.UP * 0.5, {"scale": 1.6})
@@ -641,7 +663,7 @@ func _ash(q: Dictionary) -> void:
 	if es and q.get("reactor") != null:
 		es.unregister(q.reactor)
 		q.reactor = null
-	q.mi.scale = Vector3.ONE
+	q.mi.scale = Vector3.ONE * NEST
 	q.mi.mesh = Props.piece("nest_ash")
 
 

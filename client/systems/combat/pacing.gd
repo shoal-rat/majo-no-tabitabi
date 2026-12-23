@@ -8,6 +8,9 @@ const RALLY_AT_ELITE := 0.5
 const RALLY_AT_NAMED := 0.33
 const PHASE2_AT := 0.66
 const PERFECT_GUARD := 0.25
+const PARRY_MANA := 14.0
+const DODGE_MANA := 9.0
+const MANA_COL := Color("#7fd8ff")
 
 
 static func is_charm(C, info: Dictionary) -> bool:
@@ -182,8 +185,10 @@ static func perfect_dodge(C, e: Foe) -> bool:
 	C.ctext.text(Vector3(e.pos.x, e.pos.y + e.height + 0.55, e.pos.z), G.t("combat.read"),
 		{"kind": "word", "target": e, "color": Color("#d8f6ff"), "size": 1.0, "dur": 1.2})
 	C.fx.accents.hit(C.player_pos() + Vector3.UP, C.player_pos() - e.pos, 1.26, Color("#77dfff"), 0.50)
-	C.hitstop(0.05)
+	if G.params.has("nohitstop") or not C.guardians.dodge_beat(true):
+		C.hitstop(0.05)
 	cam_beat(Vector3.ZERO, 0.0, 0.4)
+	reward(C, e.center(), DODGE_MANA)
 	G.emit("enemy:read", {"enemy": e})
 	return true
 
@@ -210,8 +215,27 @@ static func parry(C, e: Foe) -> bool:
 	C.sfx("guard", {"pos": P.pos, "vol": 0.9, "pitch": 1.3})
 	C.hitstop(0.08)
 	cam_beat(gc - Vector3(P.pos.x, gc.y, P.pos.z), 0.12, 0.7)
+	reward(C, e.center(), PARRY_MANA)
 	G.emit("enemy:read", {"enemy": e, "parry": true})
 	return true
+
+
+## A blow read or turned aside pays at once: some of its force runs into her as mana, and the small spell in her hand
+## is ready again.
+static func reward(C, from: Vector3, mana: float) -> void:
+	var P = C.player
+	var S = G.sys("spells")
+	if P == null or P.dead:
+		return
+	if S and S.get("selected") != null and S.has_method("give_back"):
+		S.give_back(str(S.selected), ["small"])
+	if not P.has_method("add_mana") or P.mana >= P.max_mana - 0.5:
+		return
+	P.add_mana(mana)
+	var at: Vector3 = P.pos + Vector3.UP * 1.1
+	C.fx.beam(from, at, 0.09, MANA_COL, 0.24)
+	C.fx.burst("charge_done", at, {"color": MANA_COL, "scale": 0.7})
+	C.sfx("pickup_gem", {"pos": P.pos, "vol": 0.5, "pitch": 1.2})
 
 
 ## The killing blow throws a small creature's body a little before it dissolves.

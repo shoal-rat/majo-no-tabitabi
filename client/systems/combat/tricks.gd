@@ -509,6 +509,13 @@ static func _wall_step(h: Dictionary, dt: float) -> bool:
 				h.stage = "rush"
 				w.speed = w.PACE
 				C.sfx("gust", {"pos": w.global_position, "vol": 0.8, "pitch": 1.2})
+			if not w.ended():              # downhill and uphill it keeps to the ground
+				var o := w.global_position
+				w.global_position.y = move_toward(o.y, C.ground_at(o.x, o.z, o.y + 1.5), 9.0 * dt)
+				h.land_t += dt
+				if h.land_t > 0.1:
+					h.land_t = 0.0
+					w.drape(C.land_at)
 			var her: Vector3 = w.to_local(pp)
 			if not h.hit and absf(her.z) < 0.7 and absf(her.x) < w.half + 0.2 and her.y > -1.0 and her.y < w.TALL and not band.is_empty():
 				h.hit = true
@@ -518,7 +525,7 @@ static func _wall_step(h: Dictionary, dt: float) -> bool:
 					_break_wall(h, "guard", pp)
 				elif got > 0.0:
 					C.fx.burst("pages", pp + Vector3.UP, {"scale": 0.9})
-			if h.t > 7.15:
+			if her.z < -2.6 or h.t > 8.2:      # past her
 				w.finish("fold")
 		_stop_bolts(w)
 	return not w.step(dt, lean)

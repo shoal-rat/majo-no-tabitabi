@@ -205,8 +205,16 @@ func _rise(s: Dictionary) -> Foe:
 	G.emit("wilds:guardian", {"id": s.id, "el": s.el, "enemy": e})
 	_entrance(s, e)
 	_ring_show(s, 1.3)
+	_tread(s, true)
 	s.phase = "fight"
 	return e
+
+
+## Inside the ring the grass lies down, so that what is drawn on the ground can be read.
+func _tread(s: Dictionary, on: bool) -> void:
+	var W = G.sys("world")
+	if W and W.has_method("set_grass_zone"):
+		W.set_grass_zone("arena_" + str(s.id), {"x": s.center.x, "z": s.center.z, "r": float(s.arena), "band": [-7.0, 1.5], "inside": 0.32} if on else null)
 
 
 ## A burst of the element, a flash, a slow beat, a camera angle and the guardian's name.
@@ -292,6 +300,7 @@ func _to_idle(s: Dictionary) -> void:
 		C.fx.kill(s.circle)
 		s.circle = null
 	_ring_hide(s)
+	_tread(s, false)
 	for i in range(_live.size() - 1, -1, -1):
 		if is_same(_live[i], s):
 			_live.remove_at(i)
@@ -562,9 +571,11 @@ func _impact(col: Color, k: float) -> void:
 
 ## A near miss shares the existing cinematic clock and accessibility
 ## preference. Never stretch an entrance, menu or elemental wheel.
-func dodge_beat() -> void:
-	if _sl.phase == 0 and not C._stopped and absf(Engine.time_scale - 1.0) < 0.001:
-		_slowmo(0.52, 0.064, 0.155)
+## deep: a blow at arm's length read in time, a longer breath than for a bolt.
+func dodge_beat(deep := false) -> bool:
+	if _sl.phase != 0 or C._stopped or absf(Engine.time_scale - 1.0) >= 0.001:
+		return false
+	return _slowmo(0.34, 0.11, 0.22) if deep else _slowmo(0.52, 0.064, 0.155)
 
 
 ## A slow beat: time eases to `scale` in 50 ms, holds `hold` s, eases back over `out` (Engine.time_scale, the way

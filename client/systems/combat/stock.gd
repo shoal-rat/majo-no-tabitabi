@@ -206,7 +206,7 @@ static func candle() -> ArrayMesh:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
 		var st := _flat()
-		var wax := Color("f3e2c0")
+		var wax := Color("f3e2c0").srgb_to_linear()
 		const N := 12
 		# the profile from the pool up; the rim is uneven
 		var prof := [[0.62, 0.0], [0.56, 0.07], [0.36, 0.13], [0.30, 0.30], [0.285, 1.2], [0.27, 1.70], [0.25, 1.80]]
@@ -217,13 +217,13 @@ static func candle() -> ArrayMesh:
 					var w: float = prof[m][0] * (1.0 + (0.10 * sin(a * 3.0 + 1.0) if m < 2 else 0.03 * sin(a * 5.0 + m)))
 					var y: float = prof[m][1] + (0.07 * sin(a * 2.0 + 0.6) if m >= 5 else 0.0)
 					return Vector3(sin(a) * w, y, cos(a) * w)
-				var warm := wax.lerp(Color("ffb867"), clampf((prof[j][1] - 1.0) * 0.9, 0.0, 0.75))
+				var warm := wax.lerp(Color("ffb867").srgb_to_linear(), clampf((prof[j][1] - 1.0) * 0.9, 0.0, 0.75))
 				_quad(st, pt.call(i, j), pt.call(i, j + 1), pt.call(i + 1, j + 1), pt.call(i + 1, j), warm.darkened(0.05 * (i % 2)))
 		for i in N:
 			var a := TAU * i / N
 			var b := TAU * (i + 1) / N
 			_tri(st, Vector3(sin(a) * 0.25, 1.80 + 0.07 * sin(a * 2.0 + 0.6), cos(a) * 0.25), Vector3(0, 1.74, 0),
-				Vector3(sin(b) * 0.25, 1.80 + 0.07 * sin(b * 2.0 + 0.6), cos(b) * 0.25), Color("ffd08a"))
+				Vector3(sin(b) * 0.25, 1.80 + 0.07 * sin(b * 2.0 + 0.6), cos(b) * 0.25), Color("ffd08a").srgb_to_linear())
 		for i in 7:      # drips
 			var a := i * 0.95 + rng.randf() * 0.4
 			var o := Vector3(sin(a), 0, cos(a))
@@ -248,34 +248,46 @@ static func wax_mat() -> Material:
 	return _once("wax_mat", func(): return Look.toon(Color.WHITE, {"surface": "none", "vertex_color": true, "look": {"wrap": 0.6, "rim": 0.3}}))
 
 
-## A water-lily leaf about 1.9 m across with its slit and a turned-up rim; every third one carries a flower.
+## A water-lily leaf about 2.6 m across with its slit, pale veins and a turned-up reddish rim; every third one carries a
+## flower.
 static func lily(n: int) -> ArrayMesh:
 	return _once("lily%d" % (n % 3), func():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 21 + n
 		var st := _flat()
-		const SEG := 22
-		var green := Color("4f9a58").lerp(Color("7fb64a"), 0.3 * (n % 3))
+		const SEG := 27
+		var green := Color("2f7d48").lerp(Color("4f9440"), 0.35 * (n % 3)).srgb_to_linear()
+		var vein := Color("9cc86a").srgb_to_linear()
+		var red := Color("a8485a").srgb_to_linear()
 		var rim: Array = []
 		for i in SEG + 1:
-			var a := 0.24 + (TAU - 0.48) * i / SEG
+			var a := 0.20 + (TAU - 0.40) * i / SEG
 			var o := Vector3(sin(a), 0, cos(a))
-			var r := 0.93 + 0.035 * sin(a * 4.0 + n)
-			rim.append([o * 0.10, o * r * 0.55 + Vector3.UP * 0.015, o * r * 0.90 + Vector3.UP * 0.03, o * r + Vector3.UP * (0.12 + 0.03 * sin(a * 3.0 + n))])
+			var r := 1.28 + 0.05 * sin(a * 4.0 + n)
+			rim.append([o * 0.12, o * r * 0.55 + Vector3.UP * 0.02, o * r * 0.90 + Vector3.UP * 0.05, o * r + Vector3.UP * (0.20 + 0.05 * sin(a * 3.0 + n))])
 		for i in SEG:
-			var tone := green.lightened(0.10) if i % 3 == 0 else green.darkened(0.04 * (i % 2))
+			var tone := vein if i % 3 == 1 else green.darkened(0.10 * (i % 2))
 			for j in 3:
-				_both(st, rim[i][j], rim[i][j + 1], rim[i + 1][j + 1], rim[i + 1][j], tone if j < 2 else tone.lerp(Color("c0586a"), 0.35))
+				if i % 3 == 1:          # a vein narrows from the middle outwards, the blade closes over it
+					var m0: Vector3 = (rim[i][j] as Vector3).lerp(rim[i + 1][j], 0.34 + 0.05 * j)
+					var m1: Vector3 = (rim[i][j] as Vector3).lerp(rim[i + 1][j], 0.66 - 0.05 * j)
+					var n0: Vector3 = (rim[i][j + 1] as Vector3).lerp(rim[i + 1][j + 1], 0.39 + 0.05 * j)
+					var n1: Vector3 = (rim[i][j + 1] as Vector3).lerp(rim[i + 1][j + 1], 0.61 - 0.05 * j)
+					_both(st, rim[i][j], rim[i][j + 1], n0, m0, green)
+					_both(st, m0, n0, n1, m1, tone if j < 2 else tone.lerp(red, 0.4))
+					_both(st, m1, n1, rim[i + 1][j + 1], rim[i + 1][j], green)
+				else:
+					_both(st, rim[i][j], rim[i][j + 1], rim[i + 1][j + 1], rim[i + 1][j], tone if j < 2 else tone.lerp(red, 0.55))
 		if n % 3 == 1:
 			for ring in 3:
-				for i in 8 - ring:
-					var a := TAU * i / (8 - ring) + ring * 0.4
+				for i in 9 - ring:
+					var a := TAU * i / (9 - ring) + ring * 0.4
 					var o := Vector3(sin(a), 0, cos(a))
-					var side := Vector3(o.z, 0, -o.x) * 0.075
-					var at := Vector3(0.30, 0.05, -0.25)
-					var tip := at + o * (0.30 - 0.07 * ring) + Vector3.UP * (0.10 + 0.11 * ring)
-					var mid := at + o * (0.17 - 0.04 * ring) + Vector3.UP * (0.03 + 0.05 * ring)
-					_both(st, at, mid - side, tip, mid + side, Color("ffe3ee").lerp(Color("f39ab8"), 0.25 * (2 - ring) + rng.randf() * 0.1))
+					var side := Vector3(o.z, 0, -o.x) * 0.11
+					var at := Vector3(0.42, 0.07, -0.34)
+					var tip := at + o * (0.44 - 0.10 * ring) + Vector3.UP * (0.15 + 0.16 * ring)
+					var mid := at + o * (0.25 - 0.06 * ring) + Vector3.UP * (0.04 + 0.07 * ring)
+					_both(st, at, mid - side, tip, mid + side, Color("ffe3ee").lerp(Color("ec7fa6"), 0.3 * (2 - ring) + rng.randf() * 0.1).srgb_to_linear())
 		st.generate_normals()
 		return st.commit())
 

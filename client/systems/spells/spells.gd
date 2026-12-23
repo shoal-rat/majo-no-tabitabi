@@ -783,8 +783,8 @@ func hold_back(id: String, sec: float) -> void:
 		cancel_charge()
 
 
-func give_back(id: String) -> void:
-	for form: String in ["small", "big"]:
+func give_back(id: String, forms := ["small", "big"]) -> void:
+	for form: String in forms:
 		_cd.erase(id + ":" + form)
 
 
