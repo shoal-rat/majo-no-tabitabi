@@ -8,7 +8,7 @@ const LINES := "res://render/tex/face_lines.png"
 ## the surfaces of the head by their material (render/cel.gdshader face_part)
 const PARTS := {"Face": 1, "EyeWhite": 2, "EyeIris": 3, "EyeHighlight": 4, "FaceEyelash": 5, "FaceMouth": 6}
 const SHAPE := {"eye": "shape_eye", "lid": "shape_lid", "mid": "shape_mid", "jaw": "shape_jaw", "lip": "shape_lip", "grow": "shape_grow"}
-const DRAW := {"lash": "lash_k", "brow": "brow_k", "more": "face_more", "skin": "face_k"}
+const DRAW := {"lash": "lash_k", "brow": "brow_k", "more": "face_more", "skin": "face_k", "smile": "shape_smile"}
 const TINT := {"deep": "iris_deep", "clear": "iris_clear", "pool": "iris_pool", "lash_col": "lash_col", "brow_col": "brow_col", "tone": "skin_col"}
 
 static var _table := {}
@@ -43,6 +43,7 @@ static func row(who: String) -> Dictionary:
 			if r[k] is Array:
 				out[k] = range(4).map(func(n: int): return lerpf(out[k][n], r[k][n], 0.5))
 		out.brow_col = r.brow_col
+	out.smile = t.smiles[out.rig]
 	return out
 
 

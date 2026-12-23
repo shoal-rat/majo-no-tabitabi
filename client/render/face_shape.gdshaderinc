@@ -13,6 +13,8 @@
 //   shape_grow a grown man's head: features up (m), jaw drawn in to a narrow flat chin (0..1), chin longer (m), nose with
 //              a ridge (0..1, drawn)
 //   joy        how much this face beams, 0..1
+//   shape_smile (face_smile; a row per rig) lower lip further down in a beaming face (m); the line between its lips: middle over
+//              y 1.35 (m), half its width (m), how much higher its corners are (m)
 
 const vec2 FACE_IRIS = vec2(0.0336, 1.3947);
 
@@ -76,4 +78,22 @@ vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw
 	z += f_grow.x * 0.31 * smoothstep(1.384, 1.402, y) * (1.0 - smoothstep(1.418, 1.450, y)) * (1.0 - smoothstep(0.010, 0.032, x));
 	g *= smoothstep(0.0, 0.032, p.z - mix(0.024, -0.020, smoothstep(0.034, 0.055, x)));
 	return p + front * vec3(p.x < 0.0 ? -o.x : o.x, o.y, z) + vec3(p.x < 0.0 ? -g.x : g.x, g.y, 0.0);
+}
+
+// A beaming mouth. The dialogue shape parts the lips by as much as the teeth are high: nothing but a grey sickle to see. So the
+// lower lip sinks further, the tongue comes up behind it, and the teeth are the narrow band under the upper lip.
+// uv: of the mouth's own surface, inside | teeth over tongue
+vec3 face_smile(vec3 p, int part, vec2 uv, vec4 f_smile, float joy) {
+	float much = smoothstep(0.35, 1.0, joy);
+	if (part == 6) {
+		if (uv.x > 0.5) return p + vec3(0.0, much * (uv.y > 0.5 ? 0.0036 : 0.0010), 0.0);
+		// the hollow behind the lips comes up to their corners, or one looks past it from the side
+		float edge = smoothstep(0.057, 0.066, p.z);
+		return p + vec3(p.x * 0.16 * edge, 0.0, 0.0042 * edge * smoothstep(0.002, 0.0095, abs(p.x)));
+	}
+	if (part != 1) return p;
+	float s = p.x / f_smile.z;
+	float under = 1.35 + f_smile.y + mix(0.0014, f_smile.w * s * s, joy) - p.y;   // how far below the line between the lips
+	if (under < 0.0) return p;
+	return p - vec3(0.0, f_smile.x * much * max(1.0 - s * s, 0.0) * (1.0 - smoothstep(0.004, 0.034, under)), 0.0);
 }

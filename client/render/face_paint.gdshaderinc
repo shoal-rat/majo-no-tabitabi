@@ -124,6 +124,14 @@ vec3 face_white(vec3 p) {
 	return mix(c, vec3(0.93, 0.76, 0.72), 0.55 * (1.0 - smoothstep(0.02, 0.24, s)));
 }
 
+// Inside the mouth: wine red in the depth, a rose tongue, ivory teeth (a little over their paint: they stand in the lips' shade).
+// paint: the model's own colours, dark red .. rose, white
+vec3 face_mouth(vec3 paint) {
+	float enamel = smoothstep(0.32, 0.83, min(paint.r, min(paint.g, paint.b)));
+	vec3 soft = vec3(0.072, 0.039, 0.054) + paint.r * (vec3(0.328, 0.110, 0.176) + paint.r * vec3(0.619, 0.219, 0.240));
+	return mix(soft, vec3(1.80, 1.74, 1.67), enamel);
+}
+
 // The skin of the face. line: the line map; base: the skin's own colour; mood.x: joy or shyness.
 //   face_k  blush, grown lines, old lines, lips    face_more  beard, pupil, lights in the eye, -
 //   bridge: 1 a drawn nose with a ridge, 0 a child's
@@ -165,9 +173,14 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	vec2 foot = (n - vec2(-0.0010, 1.3694)) / vec2(0.0040, 0.0017);
 	c *= mix(vec3(1.0), vec3(0.96, 0.80, 0.77), 0.55 * exp(-dot(foot, foot)) * close);
 	if (bridge > 0.0) {
-		// a grown man's nose: the edge of the ridge down to the wing
+		// a grown man's nose: the plane beside the ridge that turns from the light, and the ridge's edge down to the wing
+		float down = clamp((1.3930 - p.y) / 0.0192, 0.0, 1.0);
+		float aside = mix(-0.0022, -0.0046, down) - n.x;
+		float plane = smoothstep(-0.0003, 0.0003, aside) * (1.0 - smoothstep(0.20, 1.0, aside / mix(0.0030, 0.0066, down)));
+		plane *= smoothstep(1.3690, 1.3730, p.y) * (1.0 - smoothstep(1.3880, 1.4020, p.y));
+		c *= mix(vec3(1.0), vec3(0.93, 0.75, 0.70), 0.62 * bridge * plane);
 		float dn = min(face_segment(n, vec2(-0.0022, 1.3930), vec2(-0.0046, 1.3738)), face_segment(n, vec2(-0.0046, 1.3738), vec2(-0.0014, 1.3702)));
-		float ridge = face_edge(dn - 0.00032, 0.00022) * smoothstep(1.3945, 1.3800, p.y);
+		float ridge = face_edge(dn - 0.00032, 0.00022) * (1.0 - smoothstep(1.3800, 1.3945, p.y));
 		c *= mix(vec3(1.0), vec3(0.72, 0.47, 0.42), 0.85 * bridge * ridge);
 	}
 	// the lines

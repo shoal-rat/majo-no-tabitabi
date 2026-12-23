@@ -68,6 +68,7 @@ uniform vec4 shape_mid = vec4(0.0);
 uniform vec4 shape_jaw = vec4(0.0);
 uniform vec4 shape_lip = vec4(0.0);
 uniform vec4 shape_grow = vec4(0.0);
+uniform vec4 shape_smile = vec4(0.0, 0.0, 0.014, 0.004);
 uniform vec4 lash_k = vec4(1.0);
 uniform vec4 brow_k = vec4(1.0, 1.0, 0.0, 0.0);
 uniform vec4 face_more = vec4(0.0, 1.0, 1.0, 0.0);
@@ -145,7 +146,7 @@ void vertex() {
 	}
 	v_strand = vec3(0.0, -1.0, 0.0);
 	if (face_part > 0) {
-		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, shape_grow, face_mood.x);
+		vec3 q = face_shape(face_smile(pb, face_part, UV, shape_smile, face_mood.x), face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, shape_grow, face_mood.x);
 		if (face_part == 5) {
 			// a lash or a brow has no strand to follow: x 0 at the skin .. 1 at the free edge, y which line
 			v_strand = vec3(face_ink_part(pb, UV), 0.0);
@@ -239,9 +240,7 @@ void fragment() {
 			iris_light *= 1.0 - shut;
 		}
 	} else if (face_part == 6) {
-		// the mouth follows the dialogue shapes: enamel and tongue stay distinct in an open vowel
-		float enamel = smoothstep(0.32, 0.83, min(c.r, min(c.g, c.b)));
-		c.rgb = mix(c.rgb * vec3(0.74, 0.44, 0.52), vec3(1.0, 0.965, 0.93), enamel);
+		c.rgb = face_mouth(c.rgb);
 	} else if (kind == 4 && head_rigid && cel_q.w < 0.3) {
 		// a head that brings its own painted eyes (the rogues on the road): the shade of the upper lid
 		c.rgb *= mix(vec3(1.0), cel_q.w > 0.16 ? vec3(0.40, 0.35, 0.58) : vec3(0.70, 0.67, 0.83), 1.0 - smoothstep(0.1, 0.5, UV.y));
