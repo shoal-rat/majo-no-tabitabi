@@ -25,6 +25,7 @@ uniform float hi_roll = 0.65;
 uniform float vig = 0.06;
 uniform float sharp = 0.8;
 uniform float grade_on = 1.0;
+uniform float night_eye = 0.0;   // by night, out of doors: how far dim things lose their hue
 
 const vec3 WHITE_GAIN = vec3(0.995, 1.0, 1.02);   // r19: the gain on near-white, near-neutral pixels
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -90,6 +91,8 @@ void fragment() {
 		c *= 1.0 - hi_roll * 0.1 * smoothstep(0.58, 1.0, lum(c));
 		float shd = 1.0 - smoothstep(0.0, 0.45, l);
 		c *= mix(vec3(1.0), sh_tint, shd * shd);
+		// moonlight: dim things turn to a cool blue-grey, as the eye has them; lamps and what they light keep their colour
+		if (night_eye > 0.0) c = mix(c, lum(c) * vec3(0.67, 1.02, 1.76), night_eye * (1.0 - smoothstep(0.22, 0.50, max(c.r, max(c.g, c.b)))));
 		vec2 q = uv - 0.5;
 		float v = 1.0 - smoothstep(0.2, 0.85, length(q * vec2(1.25, 1.0)));
 		c = mix(c * vig_col, c, mix(1.0, v, vig));

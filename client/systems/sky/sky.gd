@@ -61,6 +61,7 @@ const SUN_TINT := Color8(0xff, 0xf5, 0xeb)
 const HEMI_SKY := Color8(0xdc, 0xee, 0xff)
 const HEMI_GND := Color8(0xba, 0xaf, 0xa2)
 const DayKeys := preload("res://systems/sky/day_keys.gd")
+const Hearths := preload("res://systems/world/hearths.gd")
 # a grey deck: each of the clouds' colours at a share of its light, drained to slate; the eclipse's dark on them
 const GREY_CLOUD := {"lit": 0.26, "mid": 0.38, "sh": 0.62, "belly": 0.70, "rim": 0.12}
 const SLATE := Vector3(0.93, 1.0, 1.13)
@@ -74,10 +75,10 @@ const MOON_LEAD := 0.40
 const MOON_ARC := 0.263
 const MOON_TILT := 0.42
 const MOON_TINT := Color8(0x8a, 0xb0, 0xff)   # cool moonlight (sRGB)
-# the key at full moonlight (the sun's SUN_INTENSITY 3.45). 0 since round 9: the web 2.1 land has no night key (its
-# atmo.js moonKey row is 0 at Veil 0), and at .2 the city at 22.5 h came out 2-3x brighter and bluer than the web's
-# (walls blue-white, trees glowing). The Moon lights its clouds only; the hand-over below stays for a moonlit land.
-const MOON_INTENSITY := 0.0
+# the key at full moonlight (the sun's is SUN_INTENSITY): the land has a lit side, a shaded side and shadows by night too
+var MOON_INTENSITY := 0.55
+const MOON_SHADOW_M := 90.0   # the Moon's shadows: one square map this far, a sixth of what the day's four cost
+var NIGHT_EYE := 0.5   # render/post.gdshader night_eye, out of doors
 # the shade's sky fill (r17: luminous and cool by day); by night the round 15 tint, so lamp-lit rooms stay warm
 const SHADOW_TINT := Vector3(0.90, 1.04, 1.34)
 const SHADOW_TINT_NIGHT := Vector3(0.80, 0.98, 1.16)
@@ -160,11 +161,13 @@ var _flash_col := Color(0, 0, 0)
 var _flash_t := 0.0
 var _flash_dur := 1.0
 var _exp := -1.0
+var _night_eye := 0.0
 var _ready_w := false
 var _was_night := false
 var _q := {}
 var _snap := true
 var _moon_snap := true
+var _moon_reach := false         # the shadow map is the Moon's
 var _hold_h := -1.0   # --hour=h: the clock held at h (captures); the save's clock would otherwise take it back
 var _g := {}        # lerped grade scratch (no per-frame allocation after the first frame)
 
@@ -390,8 +393,7 @@ func _sync_view_camera() -> void:
 	_view_cam.v_offset = c.v_offset
 	_view_cam.frustum_offset = c.frustum_offset
 	# A visible sliver of open street keeps the entire outside layer.
-	var hidden := preload("res://systems/world/room_portal.gd").mask(c, view.size,
-		preload("res://systems/world/hearths.gd").ROOMS)
+	var hidden := preload("res://systems/world/room_portal.gd").mask(c, view.size, Hearths.ROOMS)
 	_view_cam.cull_mask = c.cull_mask & ~(MIRROR_LIGHT_LAYER | hidden)
 	_view_cam.environment = c.environment
 	# A second draw (e.g. a still capture) may follow the same pose on the next idle tick.
@@ -442,18 +444,24 @@ func apply_quality(q: Dictionary) -> void:
 	env.glow_enabled = bool(q.get("bloom", true)) and RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	post_mat.set_shader_parameter("sharp", float(q.get("sharpen", 0.0)))
 	sun.shadow_enabled = int(q.get("shadow_size", 2048)) > 0
-	var splits := int(q.get("shadow_splits", 4))
-	if splits == 1:
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	elif splits >= 4:
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	else:
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = float(q.get("shadow_distance", 200.0))
+	_moon_reach = false
+	_shadow_reach(false, true)
 	var vp := get_viewport()
 	if vp and DisplayServer.get_name() != "headless":
 		RenderingServer.directional_shadow_atlas_set_size(int(q.get("shadow_size", 2048)), true)
 		RenderingServer.directional_soft_shadow_filter_set_quality(int(q.get("shadow_filter", 2)))
+
+
+## The one light's shadow maps: the day's splits and distance by tier, or one square map for the Moon.
+func _shadow_reach(moon: bool, again := false) -> void:
+	if moon == _moon_reach and not again:
+		return
+	_moon_reach = moon
+	var splits := 1 if moon else int(_q.get("shadow_splits", 4))
+	var far := float(_q.get("shadow_distance", 200.0))
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if splits == 1 \
+		else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if splits >= 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = minf(far, MOON_SHADOW_M) if moon else far
 
 
 # ---- clock --------------------------------------------------------------------------------------------------------
@@ -746,11 +754,10 @@ func _update(dt: float) -> void:
 	sun.light_color = Color(sc.x, sc.y, sc.z).linear_to_srgb()
 	sun.light_energy = intensity / PI
 	sun.visible = true
-	# moonlight draws no shadow map: a night shadow pass costs what the day's does (2-5x the night frame at ultra).
-	# The sun's shadows fade out as the Moon takes over the key (off below 10 % opacity); the drifting cloud shadows
-	# still cross the moonlit land (render/look.gdshaderinc mv_cloud_shadow follows the Moon by night).
-	sun.shadow_opacity = 1.0 - w
-	sun.shadow_enabled = intensity > 0.02 and w < 0.9 and int(_q.get("shadow_size", 2048)) > 0
+	# the sun's shadows fade out while the key swings over, then the Moon's fade in
+	_shadow_reach(w > 0.5)
+	sun.shadow_opacity = absf(1.0 - 2.0 * w)
+	sun.shadow_enabled = intensity > 0.02 and int(_q.get("shadow_size", 2048)) > 0
 	RenderingServer.global_shader_parameter_set("mv_sun_dir", sun_dir)
 	RenderingServer.global_shader_parameter_set("mv_sun_col", sc * intensity)
 	# ambient (hemisphere intensity as web sky.js)
@@ -838,6 +845,9 @@ func _update(dt: float) -> void:
 	var fk := pow(_flash_t / _flash_dur, 2.0) if _flash_t > 0.0 else 0.0
 	sky_mat.set_shader_parameter("flash", Vector3(_flash_col.r, _flash_col.g, _flash_col.b) * fk * 0.8)
 	post_mat.set_shader_parameter("flash", Vector3(_flash_col.r, _flash_col.g, _flash_col.b) * fk * 0.45)
+	# out in the night dim things lose their hue; in a lamplit room they keep it
+	var out := cam != null and Hearths.room_at(cam.global_position) < 0
+	_night_eye = lerpf(_night_eye, dark * NIGHT_EYE if out else 0.0, 1.0 - exp(-2.5 * dt) if _exp >= 0.0 and dt > 0.0 else 1.0)
 	# exposure (eye adaptation), tone curve, bloom
 	var target := (1.0 - 0.04 * sunlight * (1.0 - 0.4 * overcast)) * (1.0 + 0.09 * dark) * exposure * (1.0 - _rain * 0.035) * canyon_eye(cam.global_position if cam else Vector3.INF)
 	_exp = target if _exp < 0.0 or dt <= 0.0 else lerpf(_exp, target, 1.0 - exp(-1.8 * dt))
@@ -882,6 +892,7 @@ func _update(dt: float) -> void:
 	post_mat.set_shader_parameter("mid_lift", g["midLift"])
 	post_mat.set_shader_parameter("hi_roll", g["hiRoll"])
 	post_mat.set_shader_parameter("tone_pow", g.get("pow", 1.0))
+	post_mat.set_shader_parameter("night_eye", _night_eye)
 	post_mat.set_shader_parameter("tone_sat", lerpf(float(look["sat"]), minf(float(look["sat"]), GREY_SAT), grey))
 	var vh := float(get_viewport().get_visible_rect().size.y) if get_viewport() else 1080.0
 	RenderingServer.global_shader_parameter_set("mv_look", Vector4(1.35, float(_q.get("outline_far", 38.0)), vh, fmod(time, 1000.0)))

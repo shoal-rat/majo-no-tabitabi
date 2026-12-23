@@ -43,16 +43,33 @@ vec3 hash33(vec3 p) {
 	p += dot(p, p.yxz + 33.33);
 	return fract((p.xxy + p.yxx) * p.zyx);
 }
-float stars(vec3 d, float scale, float density, float t) {
-	vec3 p = d * scale;
-	vec3 ci = floor(p);
-	vec3 h = hash33(ci);
-	if (h.z > density) return 0.0;
-	vec3 c = normalize(ci + 0.2 + 0.6 * h) * scale;
-	float r = length(p - c);
-	float size = 0.035 + 0.06 * h.x;
-	float tw = 0.75 + 0.25 * sin(t * (1.0 + 3.0 * h.y) + h.x * 40.0);
-	return smoothstep(size, 0.0, r) * (0.25 + 1.6 * h.y * h.y) * tw;
+// One star to a cell of an equal-area map of the sky (uv = xz / sqrt(1 + y), n cells to a unit, the share of them that
+// hold one). None is drawn smaller than a pixel but dimmer instead, so they hold still under a moving camera.
+vec3 stars(vec3 d, vec2 uv, float px, float n, float share, float size, float gain) {
+	vec2 cell = floor(uv * n);
+	vec3 h = hash33(vec3(cell, n) + 71.7);
+	if (h.z > share) return vec3(0.0);
+	vec2 at = (cell + 0.25 + 0.5 * h.xy) / n;
+	float q = dot(at, at), far = sqrt(max(2.0 - q, 0.0));
+	vec3 k = hash33(vec3(cell.yx, n) + 13.1);   // brightness (few are bright), colour, twinkle
+	float r = length(d - vec3(at.x * far, 1.0 - q, at.y * far));
+	float own = size * (0.55 + 0.6 * k.x), wide = max(own, px * 0.8);
+	float light = exp(-r * r / (wide * wide)) * own * own / (wide * wide) + 0.05 * exp(-r / (own * 3.0)) * k.x * k.x;
+	vec3 tint = mix(mix(vec3(1.0, 0.66, 0.40), vec3(1.0, 0.95, 0.86), smoothstep(0.0, 0.35, k.y)), vec3(0.62, 0.78, 1.0), smoothstep(0.45, 0.9, k.y));
+	return tint * light * gain * (0.12 + 1.5 * k.x * k.x * k.x) * (0.8 + 0.2 * sin(mv_look.w * (1.0 + 3.0 * k.z) + k.y * 40.0));
+}
+
+// The Milky Way: a faint, clouded band with a dark rift, across the sky from the Moon's side. Returns its light (rgb)
+// and how many more faint stars stand in it (a).
+const vec3 BAND_POLE = vec3(0.350, 0.550, 0.758);
+vec4 milky_way(vec3 d, vec2 uv) {
+	vec4 a = texture(noise4, uv * 0.55 + 0.13), b = texture(noise4, uv * 1.7 + 0.41);
+	float lat = dot(d, BAND_POLE) + (a.r - 0.5) * 0.12;
+	float band = exp(-lat * lat * 26.0);
+	float rift = exp(-pow((lat + (b.g - 0.5) * 0.14 - 0.02) * 11.0, 2.0)) * smoothstep(0.36, 0.62, a.b);
+	float clots = 0.45 + 1.1 * smoothstep(0.3, 0.8, 0.6 * a.g + 0.4 * b.r);
+	float k = band * clots * (1.0 - 0.72 * rift);
+	return vec4(mix(vec3(0.50, 0.60, 0.95), vec3(1.0, 0.80, 0.66), smoothstep(0.55, 1.1, k)) * k, k);
 }
 
 // The Moon's face at view direction d (nd = its centre): sphere-shaded gibbous (light MOON_PHASE off full, from the
@@ -143,11 +160,14 @@ void sky() {
 			col += MOON_GLOW * exp(-aM / 0.30) * 0.035 * mk;
 			if (aM < MOON_R * 1.3) col += moon_disc(d, md) * mk;
 		}
-		// stars by night (fewer in the Moon's light, hardly any beside it)
+		// the stars by night: a few bright, many faint, none beside the Moon
 		float night = smoothstep(0.55, 0.95, max(mv_sky.x, mv_sky.w * 0.85));
 		if (night > 0.0 && cloud < 1.0 && el > -0.05) {
-			float s = stars(d, 220.0, 0.16, mv_look.w) + stars(d, 520.0, 0.1, mv_look.w) * 0.6;
-			col += vec3(0.85, 0.9, 1.0) * s * 1.6 * night * smoothstep(-0.05, 0.12, el) * (1.0 - 0.25 * mk) * (1.0 - 0.92 * mk * exp(-aM / 0.22));
+			vec2 uv = d.xz / sqrt(1.0 + d.y);
+			vec4 way = milky_way(d, uv);
+			vec3 s = stars(d, uv, px, 13.0, 0.22, 0.0013, 5.0) + stars(d, uv, px, 40.0, 0.24, 0.0009, 2.4)
+				+ stars(d, uv, px, 105.0, 0.10 + 0.34 * way.a, 0.0007, 1.5) + way.rgb * 0.016 * (1.0 - 0.35 * mk);
+			col += s * night * smoothstep(-0.04, 0.16, el) * (1.0 - 0.94 * mk * exp(-aM / 0.24));
 		}
 		col = mix(col, cl.rgb / max(cl.a, 1e-3), cloud);
 		if (mk > 0.0) col += MOON_GLOW * (exp(-max(aM - MOON_R, 0.0) / 0.022) * 0.22 + exp(-max(aM - MOON_R, 0.0) / 0.09) * 0.06) * mk * (1.0 - 0.7 * cloud) * smoothstep(-0.03, 0.05, el);
