@@ -859,7 +859,8 @@ func _arch(a: Dictionary, nz: FastNoiseLite) -> void:
 		if absf(d) < 1.0:
 			bot = hole_h * sqrt(1.0 - d * d) - 1.0
 		var y1 := top - 7.0 * s - 2.5 * sin(s * 9.0)
-		var w := hw * (1.0 + 0.35 * (1.0 - smoothstep(0.0, 12.0, maxf(bot, 0.0))) * (1.0 if absf(d) >= 1.0 else 0.0))
+		# (the piers flare out over 9 m from the opening's edge: all at once, a pillar would stand there from the sea to the top)
+		var w := hw * (1.0 + 0.35 * smoothstep(1.0, 1.0 + 18.0 / hole_w, absf(d)))
 		return [w * (0.85 + 0.15 * (1.0 - s)), bot, y1]
 	var fwd := (p1 - p0).normalized()
 	var side := Vector3(-fwd.z, 0.0, fwd.x)
