@@ -558,6 +558,7 @@ func rock_barrage(c: Dictionary, target, o: Dictionary = {}) -> Dictionary:
 	var o0: Vector3 = c.owner.pos
 	var yaw: float = c.owner.yaw
 	var ring := float(o.get("ring", 2.6))
+	var things: Array = o.get("things", [])            # meshes to throw instead of the usual rocks, `skin` over them
 	for i in n:
 		var a := yaw + (float(i) / maxf(1.0, n - 1) - 0.5) * 2.4 + (randf() - 0.5) * 0.3
 		var at := Vector3(o0.x + sin(a) * ring, 0, o0.z + cos(a) * ring)
@@ -567,7 +568,8 @@ func rock_barrage(c: Dictionary, target, o: Dictionary = {}) -> Dictionary:
 			C.fx.burst("dust", at, {"scale": 0.6})
 			C.sfx("shatter_rock", {"pos": at, "vol": 0.35, "pitch": 1.3})
 			var p := bolt(c, at + Vector3(0, 0.4, 0), Vector3.UP, {"el": "earth", "speed": 2.4, "size": 0.14, "radius": 0.42, "life": 6.0,
-				"damage": float(o.get("damage", 12.0)), "power": 1.0, "turn": 0.0, "splash": 0.9, "rock": true})
+				"damage": float(o.get("damage", 12.0)), "power": 1.0, "turn": 0.0, "splash": 0.9, "rock": things.is_empty(),
+				"body": null if things.is_empty() else things[i % things.size()], "skin": o.get("skin")})
 			_later(h, c, float(o.get("rise", 0.75)) + (n - i) * 0.03 + i * 0.09, func():
 				if not p.alive:
 					return

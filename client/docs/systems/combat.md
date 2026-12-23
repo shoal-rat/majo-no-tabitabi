@@ -234,7 +234,7 @@ written.
 
 - **Turns.** At most two strike at arm's length and two from afar at the same time (`foe_roles.json` TURNS). Whoever has
   no turn steps back to 6.8 m and circles; its blow stays ready and comes as soon as there is room. A howl, a thread, a
-  raised slab is no blow and takes no turn.
+  raised slab is no blow and takes no turn. Because they do not strike all at once, each blow weighs 1.25 times (`weight`).
 - **One trick per kind**, never two within 2.2 s. Each is announced by a shape on the ground or in the air, a sound and a
   light, by its name over the foe, and each has an answer. The second time she meets one, a line of advice comes up; the
   first time she finds an answer it is written over the foe.
@@ -246,21 +246,21 @@ written.
 | wolf | 长嚎 `howl` | the pack runs a fifth faster for 7.5 s and goes for her back | wind or a heavy blow during the howl |
 | moth | 洒粉 `dust` | a dusted ally sheds light bolts | fire: the dust goes up, with everyone near |
 | wisp | 借火 `lend` | a fire ward of 120 on an ally | the light itself, or water on the ward |
-| golem | 立盾 `brace` | two slabs of 90 before the weakest | round them; thunder, earth, a heavy blow |
+| golem | 立盾 `brace` | a wall of slabs (90) before the weakest; after 6 s the slabs come flying | round them; thunder, earth, a heavy blow, before they fly |
 | caster | 牵线 `link` | a thread that takes three quarters of an ally's harm | his own bolt turned back, hurt him, stand something between them |
 | raider | 飞钩 `hook` | pulls her six metres | a step aside; a perfect guard pulls him off the broom |
 | froststag | 冰栅 `fence` | five spikes behind her, then the charge | fire, a heavy blow; he can run into them himself |
 | embersnake | 钻地 `burrow` | under the ground, up under her | leave the ring; water or ice on the smoke brings it out |
 
-- **The five named ones** (`named.gd`) fight with less hp than before and one move nobody else has:
+- **The five named ones** (`named.gd`) have one move nobody else has:
 
 | who | hp × | move | answers |
 |---|---|---|---|
-| 灰鬃 greymane | 7.0 (was 12) | 伏草: lies down in the tall grass, goes round her and comes out behind her; two eyes light up first | the grass shows where he goes, a road hides nobody; wind, fire or any hit finds him |
-| 鸦羽 crowfeather | 2.2 (3.2) | 夺咒: a feather takes the element she holds and he casts it for 20 s | a perfect guard, one of his bolts turned back, or knocking him off the broom gives it back |
-| 赤喉 redthroat | 2.6 (4.2) | 地火: three rings of heat, one after another (in its second phase also from the outside in) | step into the ring that has just burst; wet feet |
-| 苔背 mossback | 2.8 (4.5) | 苔衣: its moss mends 2.4 % every three seconds | burnt or frozen moss mends nothing for 15 s |
-| 白冠 whitecrown | 5.5 (9.6) | 极光: twice, a curtain of northern light that lets nothing through; lances on an even beat | two lances turned back break it; else it fades after 14 s |
+| 灰鬃 greymane | 7.0 | 伏草: lies down in the tall grass, goes round her and comes out behind her; two eyes light up first | the grass shows where he goes, a road hides nobody; wind, fire or any hit finds him |
+| 鸦羽 crowfeather | 2.2 | 夺咒: a feather takes the element she holds and he casts it for 20 s | a perfect guard, one of his bolts turned back, or knocking him off the broom gives it back |
+| 赤喉 redthroat | 2.6 | 地火: three rings of heat, one after another (in its second phase also from the outside in) | step into the ring that has just burst; wet feet |
+| 苔背 mossback | 2.8 | 苔衣: its moss mends 2.4 % every three seconds | burnt or frozen moss mends nothing for 15 s |
+| 白冠 whitecrown | 5.5 | 极光: twice, a curtain of northern light that lets nothing through; lances on an even beat | two lances turned back break it; else it fades after 14 s |
 
 - **The six page guardians** (`guardian_moves.gd`): first after 9 s, then every 14-18 s, beside the beam and the volley.
 

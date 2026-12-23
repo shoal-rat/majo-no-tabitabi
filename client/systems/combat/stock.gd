@@ -77,6 +77,14 @@ static func _slab(n: int) -> ArrayMesh:
 	return st.commit()
 
 
+## The upper half of a slab, to be thrown: it turns about its middle.
+static func slab_piece(n: int) -> ArrayMesh:
+	return _once("slab_piece%d" % (n % 5), func():
+		var st := SurfaceTool.new()
+		st.append_from(slab(n), 0, Transform3D(Basis.from_scale(Vector3(0.80, 0.45, 1.5)), Vector3(0, -0.36, 0)))
+		return st.commit())
+
+
 static func slab_mat() -> Material:
 	return _once("slab_mat", func(): return Look.toon(Color.WHITE, {"surface": "stone", "vertex_color": true}))
 

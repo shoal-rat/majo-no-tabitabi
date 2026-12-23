@@ -310,6 +310,16 @@ func _brace() -> void:
 	for i in 3:
 		C.damage(gm, 30.0, {"element": "thunder", "source": P, "dir": Vector3(sin(gm.yaw), 0, cos(gm.yaw)) * -1.0})
 	t.ok(not gm.data.has("slabs") and gm.stun_t > 0.5 and gm.exposed_t > 0.0, "thunder breaks the slabs and staggers it")
+	await _fresh()
+	g.params.erase("god")
+	gm = _foe("golem", 0, 11)
+	gm.yaw = PI
+	CombatTricks.start(gm, "brace")
+	await _secs(5.0)
+	t.ok(gm.data.has("slabs") and P.hp >= P.max_hp, "behind them it does no harm")
+	await _secs(4.0)
+	t.ok(not gm.data.has("slabs") and P.hp < P.max_hp, "but slabs she lets stand come flying")
+	g.params["god"] = true
 
 
 func _link() -> void:

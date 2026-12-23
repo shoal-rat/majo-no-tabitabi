@@ -272,7 +272,7 @@ func step(dt: float, C) -> float:
 		atk_mul = (1.0 + 0.3 * veil) * (1.0 - 0.35 * light) * dmg_mul
 		slow = 1.0 - 0.45 * clampf(light * (0.6 if boss else 1.0), 0.0, 1.0)
 	else:
-		atk_mul = dmg_mul
+		atk_mul = dmg_mul * CombatTricks.weight(self)
 		slow = 1.0
 	if iframes > 0.0:
 		iframes -= dt

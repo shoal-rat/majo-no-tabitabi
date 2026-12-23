@@ -30,6 +30,7 @@ const COL := {
 	"fence": Color("#8fe4ff"), "burrow": Color("#ff9a4a"),
 }
 const SLAB_HP := 90.0
+const HOLD := 5.2                 # s behind the slabs before they are thrown
 const HOOK_PULL := 6.0
 const HEAPS := 18
 
@@ -38,6 +39,7 @@ static var roles: Dictionary = {}
 static var named: Dictionary = {}
 static var close_cap := 2
 static var far_cap := 2
+static var _weight := 1.0
 static var live: Array[Dictionary] = []
 static var _n := 0
 static var _last := -9.0
@@ -55,6 +57,7 @@ static func install(c) -> void:
 	var t: Dictionary = d.get("TURNS", {})
 	close_cap = int(t.get("close", 2))
 	far_cap = int(t.get("far", 2))
+	_weight = float(t.get("weight", 1.0))
 	CombatNamed.install(c)
 
 
@@ -70,6 +73,11 @@ static func fair(e: Foe) -> bool:
 
 
 # ---- turns -----------------------------------------------------------------------------------------------------------
+
+## They strike one after the other instead of all at once, so each single blow weighs more.
+static func weight(e: Foe) -> float:
+	return _weight if fair(e) else 1.0
+
 
 ## Foe.attack asks here first. A refused foe keeps its blow ready and gives way for a moment.
 static func may(e: Foe, blow: String) -> bool:
@@ -612,7 +620,7 @@ static func _lob(e: Foe, at: Vector3) -> void:
 	var v := Vector3(flat.x / T, (at.y - from.y) / T + 0.5 * g * T, flat.y / T)
 	var by: WeakRef = weakref(e)
 	C._shots.bolt(CombatTypes.ctx(e), from, v.normalized(), {"el": "earth", "speed": v.length(), "gravity": g, "size": 0.5,
-		"damage": 7.0, "power": 0.8, "splash": 1.9, "life": 3.0, "color": Color("#b98a55"), "body": Stock.mudball(), "skin": Stock.mud_mat(),
+		"damage": 10.0, "power": 0.8, "splash": 1.9, "life": 3.0, "color": Color("#b98a55"), "body": Stock.mudball(), "skin": Stock.mud_mat(),
 		"data": {"on_impact": func(p, hit): _mud(p, hit, by.get_ref())}})
 	C.sfx("slime", {"pos": from, "pitch": 1.3})
 	C.sfx("throw", {"pos": from, "vol": 0.7})
@@ -821,7 +829,7 @@ static func _raise(e: Foe) -> void:
 		e.node.add_child(mi)
 		slabs.append(mi)
 	e.data["slabs"] = true
-	var h := _begin("brace", {"by": e, "slabs": slabs, "hp": SLAB_HP, "up": 0.0, "shake": 0.0, "ward": null, "look_t": 0.0}, [e])
+	var h := _begin("brace", {"by": e, "slabs": slabs, "hp": SLAB_HP, "up": 0.0, "shake": 0.0, "ward": null, "look_t": 0.0, "loose": false}, [e])
 	_set_slabs(h)
 	C.fx.burst("shatter_rock", e.head_pos(0.2), {"scale": 1.0})
 	C.sfx("rock_crumble", {"pos": e.pos})
@@ -844,14 +852,22 @@ static func _brace_step(h: Dictionary, dt: float) -> bool:
 	var by: Foe = h.by
 	if _gone(by) or by.stun_t > 0.0 or not by.aggro:
 		return false
-	if h.t > 6.0:
-		h.up = maxf(0.0, h.up - dt * 2.2)
-		if h.up <= 0.0:
-			by.cd = minf(by.cd, 0.2)      # the shield goes down and the fist comes
-			return false
-	else:
-		h.up = minf(1.0, h.up + dt * 2.4)
+	h.up = minf(1.0, h.up + dt * 2.4)
 	h.shake = maxf(0.0, h.shake - dt * 5.0)
+	if h.t > HOLD:
+		# not broken in time: they rattle, and then they come flying
+		if not h.loose:
+			h.loose = true
+			C.fx.burst("charge_done", by.head_pos(1.0), {"color": COL.brace, "scale": 1.2})
+			C.sfx("rumble", {"pos": by.pos})
+			threat(by, 1.3)
+		h.shake = 1.0
+		if h.t > HOLD + 0.8:
+			C._shots.rock_barrage(CombatTypes.ctx(by), C.player, {"n": 5, "rise": 0.55, "speed": 21.0, "damage": 10.0, "ring": by.radius + 1.05,
+				"things": range(5).map(func(i): return Stock.slab_piece(i + by.id)), "skin": Stock.slab_mat()})
+			by.play("attack", {"once": true, "speed": 0.8})
+			by.cd = maxf(by.cd, 3.4)
+			return false
 	_set_slabs(h)
 	return true
 
