@@ -222,7 +222,7 @@ static func _coat(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 			for q: Vector3 in a[Mesh.ARRAY_VERTEX]:
 				mean += q.x
 			var edge := 0 if (cloth.p[(cloth.rows - 1) * cloth.cols].x > 0.0) == (mean > 0.0) else cloth.cols - 1
-			a = Grid.surface([Grid.cord(cloth, edge, 0.0036, Vector2(0.061, ROSE)), _turned(cloth, edge)])
+			a = Grid.surface([Grid.cord(cloth, edge, 0.0042, Vector2(0.061, ROSE)), _turned(cloth, edge)])
 		_add(out, a, src, s)
 	return out
 

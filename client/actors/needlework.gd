@@ -8,7 +8,6 @@ const PETAL := Color("ff9ba5")
 const TIDE := Color("50c3c0")
 const IRIS := Color("aa98e3")
 const ROSE := [Color("ecaec4"), Color("b4708f")]         # her pipings: the cord on top, where it meets the cloth
-const SEAM := [Color("7d5673"), Color("4a3047")]         # a line of stitching in the plum cloth
 const LINEN := [Color("fdf6ea"), Color("cdbbb4")]
 const BRASS := [Color("e7a85c"), Color("8a5a45")]
 static var _patterns := {}
@@ -58,8 +57,6 @@ func _cut(id: String) -> ArrayMesh:
 		for side in [-1, 1]:
 			_piping("elaina_ankle", 0, 1.0, 0.0022, ROSE, side)
 		_piping("traveller_skirt", 1, 0.679, 0.0014, ROSE)
-		_piping("traveller_skirt", 1, 0.640, 0.0007, SEAM)
-		_piping("traveller_blouse", 0, 0.2397, 0.0009, LINEN)
 		if id == "char_elaina":
 			for side in [-1, 1]:
 				_inner_cuff(side)
@@ -68,8 +65,7 @@ func _cut(id: String) -> ArrayMesh:
 			for sleeve in [1, 5]:
 				_piping("traveller_sleeves", sleeve, 0.565, 0.0024, ROSE)
 				_piping("traveller_sleeves", sleeve, 0.865, 0.0014, ROSE)
-			_piping("elaina_overcoat", 0, 0.0, 0.0044, ROSE)
-			_piping("elaina_overcoat", 0, 0.143, 0.0009, SEAM)
+			_piping("elaina_overcoat", 0, 0.0, 0.0039, ROSE)
 		else:
 			for side in [-1, 1]:
 				_piping("apprentice_blouse", 0, 0.3333, 0.0009, LINEN, side)
