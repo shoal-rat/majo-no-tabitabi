@@ -217,7 +217,7 @@
 		"tint": [["dress|skirt|apron", "#d8a24a"], ["blouse|collar", "#f4e8cc"], ["Hair", "#b9b1ab"], ["shoe|boot", "#6a4a3a"]],
 		"scale": 0.97,
 		"when": { "done": "mages" },
-		"spots": [{ "at": { "p": [-1695.2, -176.2] }, "face": -2.0 }],
+		"spots": [{ "at": { "p": [-1692.9, -174.6] }, "face": -2.0 }],
 		"chat": [
 			{ "when": { "byway": { "id": "hive_ledger", "end": "wild", "after_h": 20 } }, "dlg": "hive_ledger_after_wild2" },
 			{ "when": { "byway": { "id": "hive_ledger", "end": "wild" } }, "dlg": "hive_ledger_after_wild" },

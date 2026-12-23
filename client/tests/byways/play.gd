@@ -402,6 +402,9 @@ func speak_to(who: String) -> void:
 		return
 	var n = B.people.traveller(who)
 	await go(at + Vector3(sin(n.face), 0, cos(n.face)) * 1.7)
+	if absf(P.pos.y - at.y) > 2.0:          # somebody on a roof: up there on the broom, as anybody would
+		P.teleport(at + Vector3(sin(n.face), 0.3, cos(n.face)) * 1.4, true)
+		await R.f(10)
 	await R.until(func(): return B.people.is_present(who), 8.0)
 	if await use("words with " + who):
 		await read(func(): return not B.talking and not talking(), 90.0)
@@ -1323,7 +1326,7 @@ func _k_hunt(r, o, how: String) -> void:
 		await R.until(func(): return o._e != null, 5.0)
 		R.ok(o._asleep, "hunt: at night it lies asleep")
 		while o._e != null and flat(o._e.pos) > 2.0 and o._asleep:
-			await walk(o._e.pos, {"r": 1.8, "sec": 2.0, "k": 0.4})
+			await walk(o._e.pos, {"r": 1.8, "sec": 3.0})
 		await still(0.6)
 		if await use("the thorn"):
 			await still(9.0, func(): return o.st.has("how"))

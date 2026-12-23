@@ -273,7 +273,7 @@
 		"rumour_r": 80,
 		"offer": { "when": { "done": "mages", "hour": [7, 17] }, "start": "calm" },
 		"nodes": {
-			"calm": { "music": "sun", "all": [{ "k": "combo", "ids": ["warmfog", "steam"], "at": { "p": [-1708, -185] }, "r": 7 }], "next": [{ "to": "dance" }] },
+			"calm": { "music": "sun", "all": [{ "k": "combo", "ids": ["warmfog", "steam", "steamcloud"], "at": { "p": [-1708, -185] }, "r": 7 }], "next": [{ "to": "dance" }] },
 			"dance": {
 				"enter": [{ "say": { "dlg": "hive_ledger_dance", "npc": "bw_etta" } }],
 				"all": [

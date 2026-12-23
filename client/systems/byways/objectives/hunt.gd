@@ -22,6 +22,8 @@ var _hands := false
 var _cool := 0.0
 var _hour := 0.0
 var _bow := 0.0
+var _loud := 0.0               # s she has been heard
+var _soft := false             # she is on tiptoe
 
 
 func enter(restore: bool) -> void:
@@ -126,13 +128,19 @@ func _show() -> void:
 		B.toast(str(d.shown), run)
 
 
-## At night: it hears boots and brooms, not somebody who walks softly. Warm hands melt the thorn as well.
+## At night: near it she goes on tiptoe by herself; it hears a run, a jump and a broom. Warm hands melt the thorn as well.
 func _sleep(dt: float) -> void:
 	var P = pl()
 	var gap: float = P.pos.distance_to(_e.pos)
-	if gap < 9.0 and (P.on_broom or P.speed > (2.7 if gap > 4.0 else 1.7)):
-		_wake()
-		return
+	var soft := smoothstep(4.0, 14.0, gap)
+	_tiptoe(lerpf(0.26, 1.0, soft))
+	if gap < 10.0 and (P.on_broom or P.sprinting or not P.grounded):
+		_loud += dt
+		if _loud > 0.35 * slack():
+			_wake()
+			return
+	else:
+		_loud = 0.0
 	if not _hands:
 		return
 	if gap > REACH + 1.4 or P.speed > 0.6:
@@ -147,8 +155,16 @@ func _sleep(dt: float) -> void:
 		_end("calm")
 
 
+func _tiptoe(k: float) -> void:
+	var P = pl()
+	_soft = k < 0.99
+	if P and (_soft or P.move_mul < 1.0):
+		P.move_mul = k if _soft else 1.0
+
+
 func _wake() -> void:
 	_asleep = false
+	_tiptoe(1.0)
 	_hands = false
 	_warm = 0.0
 	store("woken", 1)
@@ -205,6 +221,8 @@ func _leave(dt: float) -> int:
 
 
 func _away() -> void:
+	if _soft:
+		_tiptoe(1.0)
 	if _hook and is_instance_valid(_hook):
 		_hook.queue_free()
 	_hook = null
