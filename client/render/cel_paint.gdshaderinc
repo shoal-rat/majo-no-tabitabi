@@ -143,7 +143,7 @@ vec3 silver_hair_lift(vec2 fibre, vec3 p, float n_dot_key, float day_k, vec3 bas
 // lock: r its tone, g 0 under others .. 1 on top, b its number, a looseness; run 0 at the root .. 1 at the tip; dark 1
 // for black hair, silver 1 for hers; outer: the side that faces away from the head. Returns the light's multiplier.
 vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, float facing_key, float dark, float silver, bool outer, out float gloss_out) {
-	vec3 lit = mix(mix(vec3(1.16, 1.08, 1.05), vec3(1.42, 1.30, 1.26), dark), vec3(1.60, 1.27, 1.36), silver);
+	vec3 lit = mix(mix(vec3(1.16, 1.08, 1.05), vec3(1.42, 1.30, 1.26), dark), vec3(1.46, 1.17, 1.26), silver);
 	vec3 mid = mix(mix(vec3(0.90, 0.78, 0.82), vec3(1.06, 0.95, 1.02), dark), vec3(1.16, 0.85, 1.12), silver);
 	vec3 deep = mix(mix(vec3(0.58, 0.44, 0.53), vec3(0.64, 0.55, 0.69), dark), vec3(0.70, 0.48, 0.78), silver);
 	if (!outer) deep *= mix(vec3(1.0), vec3(0.76, 0.86, 0.95), silver);   // the inside of her curtain is the bluest
