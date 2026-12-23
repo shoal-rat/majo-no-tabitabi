@@ -28,7 +28,7 @@ static func row(who: String) -> Dictionary:
 	if t.folk.has(who):
 		var mix := row(t.folk[who].of)
 		mix.merge(t.folk[who], true)
-		return mix
+		return _fitted(mix)
 	var ids := str(t.rigs.get(who, who)).split("+")
 	var out := {}
 	for i in ids.size():
@@ -43,9 +43,17 @@ static func row(who: String) -> Dictionary:
 			if r[k] is Array:
 				out[k] = range(4).map(func(n: int): return lerpf(out[k][n], r[k][n], 0.5))
 		out.brow_col = r.brow_col
-	if out.has("rig"):   # the base row belongs to nobody
-		out.smile = t.smiles[out.rig]
-	return out
+	return _fitted(out)
+
+
+## What a face takes from the rig that wears it: the line between its lips, and where its upper lid lies on the iris (in the
+## iris' own chart, -1 top .. 1 foot; table "lids": lid over the middle of the iris, half the iris' height, in metres).
+static func _fitted(r: Dictionary) -> Dictionary:
+	if r.has("rig"):   # the base row belongs to nobody
+		var lid: Array = table().lids[r.rig]
+		r.smile = table().smiles[r.rig]
+		r.more = [r.more[0], r.more[1], r.more[2], (0.0264 * r.lid[0] - lid[0]) / (lid[1] * (1.0 + r.lid[2]))]
+	return r
 
 
 ## Somebody the story does not name, always the same face for the same name: between two people of that rig.

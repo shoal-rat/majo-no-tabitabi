@@ -38,12 +38,23 @@ func run(t) -> void:
 	t.ok(code.contains("front = smoothstep(0.024, 0.056, p.z)") and code.contains("return p + front * vec3(") and code.contains("p.z - mix(0.024, -0.020, smoothstep(0.034, 0.055, x))"), "the shape is nothing at z 24 mm and behind")
 	var rigs := ["elaina", "fran", "saya", "elaina_mother", "elaina_father", "innkeeper", "exam_witch"]
 	t.ok(rigs.all(func(r: String): return table.smiles.has("char_" + r)), "every rig knows the line between its lips")
+	var moved := []
 	for rig: String in rigs:
 		var root := (load(DIR + rig + ".glb") as PackedScene).instantiate()
 		Rest.apply(root, "char_" + rig)
-		var edge := _open_edge((root.find_child("akari_face", true, false) as MeshInstance3D).mesh)
-		t.ok(edge.x == 228 and edge.y <= 0.0241, "%s: the seam at the neck (%d points) stays put, foremost at %.4f m" % [rig, edge.x, edge.y])
+		var mesh: ArrayMesh = (root.find_child("akari_face", true, false) as MeshInstance3D).mesh
+		var edges := _open_edges(mesh)
+		var ring := {}
+		for p in edges:
+			if p.z < 0.05:
+				ring[p] = p.z
+		t.ok(ring.size() == 228 and ring.values().max() <= 0.0241, "%s: the seam at the neck (%d points) stays put, foremost at %.4f m" % [rig, ring.size(), ring.values().max()])
+		var eye := _lid(mesh, edges)
+		var kept: Array = table.lids.get("char_" + rig, [0.0, 0.0])
+		if absf(eye.x - kept[0]) > 0.0003 or absf(eye.y - kept[1]) > 0.0003:
+			moved.append("%s [%.5f, %.5f]" % [rig, eye.x, eye.y])
 		root.free()
+	t.ok(moved.is_empty(), "the table knows where the upper lid of every rig lies on its iris (%s)" % [moved])
 
 	# worn: six parts, the hull with the same shape, one set of materials per person, none of them on the source
 	var held: PackedScene = load(DIR + "elaina_father.glb")   # as the cast holds it, or every copy fits its mesh anew
@@ -109,8 +120,9 @@ func _mat(a: Node, i: int) -> ShaderMaterial:
 	return (a.find_child("akari_face", true, false) as MeshInstance3D).get_surface_override_material(i) as ShaderMaterial
 
 
-## The points on the open rim behind the face: how many, and the foremost of them.
-func _open_edge(mesh: ArrayMesh) -> Vector2:
+## The open edges of the skin, two points each: the ring behind the face, the lids, the lips.
+func _open_edges(mesh: ArrayMesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
 	for s in mesh.get_surface_count():
 		if mesh.surface_get_material(s).resource_name != "Face":
 			continue
@@ -132,10 +144,40 @@ func _open_edge(mesh: ArrayMesh) -> Vector2:
 				var q := w[idx[i + (j + 1) % 3]]
 				var e := Vector2i(mini(p, q), maxi(p, q))
 				edges[e] = int(edges.get(e, 0)) + 1
-		var rim := {}
 		for e: Vector2i in edges:
-			if edges[e] == 1 and v[e.x].z < 0.05:
-				rim[e.x] = v[e.x].z
-				rim[e.y] = v[e.y].z
-		return Vector2(rim.size(), rim.values().max())
-	return Vector2.ZERO
+			if edges[e] == 1:
+				out.append(v[e.x])
+				out.append(v[e.y])
+	return out
+
+
+## The eye of a rig as table "lids" holds it: the upper lid over the middle of the iris, half the height of the iris.
+func _lid(mesh: ArrayMesh, edges: PackedVector3Array) -> Vector2:
+	var n := 0.0
+	var sum := Vector2.ZERO   # of the chart's height and of y
+	var square := 0.0
+	var both := 0.0
+	var x := 0.0
+	for s in mesh.get_surface_count():
+		if mesh.surface_get_material(s).resource_name != "EyeIris":
+			continue
+		var d := mesh.surface_get_arrays(s)
+		for i in d[Mesh.ARRAY_VERTEX].size():
+			var p: Vector3 = d[Mesh.ARRAY_VERTEX][i]
+			if p.x > 0.0:
+				var h: float = 1.0 - 2.0 * d[Mesh.ARRAY_TEX_UV][i].y
+				n += 1.0
+				sum += Vector2(h, p.y)
+				square += h * h
+				both += h * p.y
+				x += p.x
+	var half := (n * both - sum.x * sum.y) / (n * square - sum.x * sum.x)
+	var middle := (sum.y - half * sum.x) / n
+	x /= n
+	var lid := 0.0
+	for i in range(0, edges.size(), 2):
+		var a := edges[i]
+		var b := edges[i + 1]
+		if a.z > 0.03 and minf(a.y, b.y) > 1.375 and (a.x - x) * (b.x - x) <= 0.0 and absf(a.x - b.x) > 1e-7:
+			lid = maxf(lid, lerpf(a.y, b.y, (x - a.x) / (b.x - a.x)))
+	return Vector2(lid - middle, half)

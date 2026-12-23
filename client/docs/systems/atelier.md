@@ -60,7 +60,7 @@ light bakes are the same for everybody.
 
 | File | What it holds |
 |---|---|
-| `data/faces.json` | `faces`: a row per person, completed from `base` · `folk`: people of single scenes, a face between two others (`of`) with their own eyes, brows and age · `rigs`: the person a model stands for on its own · `smiles`: per rig, how far a laugh opens and where the lips meet |
+| `data/faces.json` | `faces`: a row per person, completed from `base` · `folk`: people of single scenes, a face between two others (`of`) with their own eyes, brows and age · `rigs`: the person a model stands for on its own · `smiles`: per rig, how far a laugh opens and where the lips meet · `lids`: per rig, how high the upper lid lies over the middle of the iris, and half the iris' height |
 | `actors/faces.gd` | `wear(root, who)`, `row(who)`, `passer(rig, name)`: one set of materials per person, shared by every copy |
 | `render/face_shape.gdshaderinc` | moves the head's points in bind space: lids, eye height, iris, nose, lips, jaw. Read by the cel shader and by the ink hull |
 | `render/face_paint.gdshaderinc` | lashes and brows as inked shapes, the painted iris, the white, the skin with its few lines, the inside of the mouth |
@@ -89,8 +89,11 @@ shares.
 - Lashes and brows are the ribbons of the model, pushed into shape in the vertex stage: a heavy line over the iris, two or
   three points at the outer side, one point down along the outer edge. Nothing is cut out by alpha, so the edges are smoothed like any other edge.
 - Brows are drawn over the fringe: they move 4 cm along the line of sight. Hats, hands and the far side of the forehead still cover them.
-- The iris is painted in its own chart: deep under the lid, clear in the middle, a pool of light below, a slim pupil,
-  two lights at the upper rim. The lights surface of the model draws nothing any more, so they close with the lids.
+- The iris is painted in its own chart, as in the paintings: nearly black under the lid, deep round the pupil, clear flanks, a pool
+  of light at the foot, dark sides, a soft upright pupil, two lights just under the lid. `Faces.row` works out where the lid
+  crosses the iris (`lids`, less the person's lowered lid) and hands it over as the fourth number of `more`: lights and shade
+  hang from that line, so a father with half-lowered lids has his lights too. The lights surface of the model draws nothing
+  any more, so they close with the lids.
 - The rim where the lids turn inward carries on the white, so an eye seen from the side has no dark wall.
 - A beaming mouth (`face_smile`): the dialogue shape parts the lips by 4 mm, as much as the teeth fill. With joy above a third the lower
   lip sinks 5 mm further, the tongue comes up behind it, and the teeth are a band under the upper lip. `smiles` holds the line

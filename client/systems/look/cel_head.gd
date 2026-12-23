@@ -77,10 +77,10 @@ func _sync_paint() -> void:
 	var sk := _skel.global_transform
 	var mood := Vector4()
 	if _who and "_face_w" in _who:
-		# joy, then how far the eye at -x and the eye at +x are closed: a closed eye is ink, no white (render/cel.gdshader)
+		# joy, how far the eye at -x and the eye at +x are closed (a closed eye is ink, no white), surprise (render/cel.gdshader)
 		var w: Dictionary = _who._face_w
 		var lid: float = _who._shut + w.joy + w.fun * 0.36 + w.sorrow * 0.37 + w.angry * 0.22
-		mood = Vector4(w.joy, lid + w.blink_r, lid + w.blink_l, 0.0)
+		mood = Vector4(w.joy, lid + w.blink_r, lid + w.blink_l, w.surprised)
 	for index in _meshes.size():
 		var mi := _meshes[index]
 		if not is_instance_valid(mi) or not mi.is_inside_tree() or not mi.is_visible_in_tree():

@@ -80,7 +80,7 @@ uniform vec3 lash_col : source_color = vec3(0.2, 0.13, 0.17);
 uniform vec3 brow_col : source_color = vec3(0.49, 0.42, 0.53);
 uniform vec3 skin_col : source_color = vec3(0.985, 0.825, 0.765);
 uniform sampler2D face_lines : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
-MV_LOCAL vec4 face_mood = vec4(0.0);   // x joy or shyness: the strokes on the cheeks; y, z how far the eye at -x, at +x is closed
+MV_LOCAL vec4 face_mood = vec4(0.0);   // x joy or shyness: the strokes on the cheeks; y, z how far the eye at -x, at +x is closed; w surprise: the lids stand higher
 #include "res://render/face_shape.gdshaderinc"
 #include "res://render/face_paint.gdshaderinc"
 
@@ -231,7 +231,7 @@ void fragment() {
 		c.a = 1.0;
 		if (face_part == 1) c.rgb = face_skin(texture(face_lines, UV), UV, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, shape_grow.w, face_mood, far);
 		else if (face_part == 2) c.rgb = face_white(v_obj + head_c);
-		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, far, iris_light);
+		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, iris_light);
 		else if (face_part == 5) c.rgb = face_ink(v_strand.xy, mv_linear_input(lash_col), mv_linear_input(brow_col));
 		if (face_part == 2 || face_part == 3) {
 			// between closed lids there is ink, not a thread of white

@@ -79,38 +79,41 @@ float face_segment(vec2 p, vec2 a, vec2 b) {
 	return length(p - a - e * clamp(dot(p - a, e) / dot(e, e), 0.0, 1.0));
 }
 
-// The iris, a small picture: deep under the lid, clear in the middle, a pool of light below; a slim upright pupil, a
-// broken rim, two lights. uv: the disc's chart (v down); side: -1 / 1 which eye; key: the light in the head's axes.
-// shine: the part of the result that gives light by itself.
-vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, vec4 f_more, float far, out float shine) {
+// The iris, a small picture: nearly black where the lid lies on it, deep colour round the pupil, clear flanks, a pool of
+// light at the foot; a soft upright pupil, a dark rim that breaks up below, two lights just under the lid.
+// uv: the disc's chart (v down); side: -1 / 1 which eye; key: the light in the head's axes; f_more.w: where the lid lies at
+// rest; closed: how far it has come down since (below 0: raised). shine: the part of the result that gives light by itself.
+vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, vec4 f_more, float closed, float far, out float shine) {
 	vec2 q = (uv - vec2(0.5)) * 2.0;
 	q.x *= side;
-	float r = length(q), t = q.y * 0.5 + 0.5;
+	float r = length(q);
 	float near = 1.0 - smoothstep(1.6, 5.0, far);
-	vec3 c = mix(deep, clear, smoothstep(0.10, 0.56, t));
-	c = mix(c, pool, smoothstep(0.54, 0.98, t + 0.05 * (1.0 - q.x * q.x)));
+	float open = clamp((q.y - f_more.w) / (1.0 - f_more.w), 0.0, 1.0);   // 0 under the lid .. 1 at the foot
+	vec3 c = mix(deep, clear, smoothstep(0.10, 0.52, open + 0.10 * abs(q.x)));
+	// the pool, cooler on one side than on the other
+	vec2 w = (q - vec2(0.08, 0.70)) / vec2(0.86, 0.80);
+	float pooled = 1.0 - smoothstep(0.10, 1.0, length(w));
+	c = mix(c, pool * mix(vec3(0.84, 0.98, 1.06), vec3(1.10, 0.98, 1.00), smoothstep(-0.6, 0.6, q.x)), pooled);
 	// fine rays from the pupil into the pool
 	float a = atan(q.x, q.y);
 	float ray = sin(a * 13.0 + 1.7 * sin(a * 3.0)) * 0.5 + 0.5;
-	c *= 1.0 + near * (0.20 * ray - 0.09) * smoothstep(0.26, 0.5, r) * (1.0 - smoothstep(0.62, 0.86, r)) * smoothstep(0.30, 0.6, t);
-	// the bright ring round the pupil's foot
-	float ring = (1.0 - smoothstep(0.05, 0.16, abs(length(q * vec2(1.0, 0.84) - vec2(0.0, 0.05)) - 0.50))) * smoothstep(0.40, 0.75, t);
-	c = mix(c, mix(clear, pool, 0.75) * 1.10, 0.45 * ring);
-	// rim: dark above, thin and broken below
-	float rim = smoothstep(0.80, 0.93, r);
-	float gap = smoothstep(0.62, 0.95, t) * (0.55 + 0.45 * smoothstep(-0.2, 0.5, sin(a * 5.0 + 0.8)));
-	c = mix(c, deep * 0.78, rim * (1.0 - 0.72 * gap));
-	// pupil
-	vec2 pq = (q - vec2(0.0, 0.02)) / (vec2(0.245, 0.330) * f_more.y);
-	c = mix(c, deep * 0.42, face_edge(length(pq) - 1.0, 0.30));
-	// the lid's shade
-	c *= mix(vec3(0.36, 0.31, 0.48), vec3(1.0), smoothstep(-0.80, 0.02, q.y + 0.10 * q.x * q.x));
-	// two lights, a round one and its smaller partner at the far rim, leaning with the key
+	c *= 1.0 + near * (0.24 * ray - 0.11) * smoothstep(0.26, 0.5, r) * (1.0 - smoothstep(0.66, 0.90, r)) * smoothstep(0.25, 0.6, open);
+	// the rim: dark at both sides, thin and broken at the foot
+	float foot = smoothstep(0.45, 0.95, q.y);
+	float rim = smoothstep(mix(0.76, 0.86, foot), mix(0.92, 0.97, foot), r);
+	c = mix(c, deep * 0.55, rim * (1.0 - foot * (0.35 + 0.35 * smoothstep(-0.2, 0.6, sin(a * 7.0 + 0.8)))));
+	// the pupil
+	vec2 pq = (q - vec2(0.0, 0.02)) / (vec2(0.220, 0.335) * f_more.y);
+	c = mix(c, deep * 0.34, face_edge(length(pq) - 1.0, 0.28));
+	// the lid's shade comes down with it, the lights stay where they are
+	c *= mix(vec3(0.17, 0.14, 0.27), vec3(1.0), smoothstep(-0.05, 0.34, q.y - mix(f_more.w, 0.6, closed) - 0.14 * q.x * q.x));
+	// two lights, a round one and its fainter partner by the other rim, leaning with the key
 	vec2 lean = vec2(0.06 * key.x, -0.03 * key.y);
-	float one = face_edge(length((q - vec2(-0.47, -0.30) - lean) / vec2(0.205, 0.165)) - 1.0, 0.10);
-	float two = face_edge(length((q - vec2(0.52, -0.34) - lean) / vec2(0.150, 0.130)) - 1.0, 0.12);
-	float dot_ = face_edge(length((q - vec2(0.30, 0.52)) / vec2(0.075, 0.060)) - 1.0, 0.25) * near;
-	shine = clamp(one + two * 0.94 + dot_ * 0.65, 0.0, 1.0) * f_more.z;
+	float high = max(f_more.w + 0.22, -0.30);
+	float one = face_edge(length((q - vec2(-0.50, high) - lean) / vec2(0.185, 0.150)) - 1.0, 0.10);
+	float two = face_edge(length((q - vec2(0.54, high - 0.03) - lean) / vec2(0.145, 0.105)) - 1.0, 0.14);
+	float dot_ = face_edge(length((q - vec2(0.34, 0.56)) / vec2(0.070, 0.056)) - 1.0, 0.25) * near;
+	shine = clamp(one + two * 0.82 + dot_ * 0.60, 0.0, 1.0) * f_more.z;
 	return mix(c, vec3(1.0, 0.985, 0.97), shine);
 }
 
