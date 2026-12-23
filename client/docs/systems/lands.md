@@ -79,9 +79,10 @@ turns into mould instead of brush strokes.
   (`mv_meadow_far`). From 0.12 m a pixel on, the noises of 9 and 23 m sink into their mean: only the big shapes are left.
 - **One brush at every distance.** Broad dabs, about twice as long as wide, lie along the wind over the whole field, in its
   tone and through every edge in it. The four channels of one noise are an octave apart and the distance picks among them,
-  so a dab is 3 m wide 30 m off and 20 m wide 240 m off: about as wide on the canvas, like a painter's brush. Near by
-  they are the tussocks between the blades, from high up they make the island a painted map. (Long thin strokes read as
-  combed sand or as motion blur.)
+  so a dab is 3 m wide 30 m off and 20 m wide 240 m off: about as wide on the canvas, like a painter's brush. A dab has
+  an edge, soft but there, and where the two tones meet the dabs tear the border. Near by they are the tussocks between the
+  blades, from high up they make the island a painted map. (Long thin strokes read as combed sand or as motion blur, dabs
+  of full contrast as camouflage.)
 - **Bare earth** shows in ragged patches of 1–5 m, in the land's own soil: much of it is the stone it weathered from, so
   chalk shows white and ash red. Stones of the land's share lie in it. From afar the few spots of a rich meadow close, and
   those of a stony land run into dabs like the rest of the field.
