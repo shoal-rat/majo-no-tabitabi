@@ -51,7 +51,7 @@
   "client.arts.shikigami.mark": "怕生的星屑",
   "client.arts.shikigami.one": "怕生的星屑 {n}/{of}",
   "client.arts.shikigami.done": "怕生的星屑都到齐了。两只纸鸟歪着头看我，好像在等一句夸奖。",
-  "client.arts.sun.desc": "点按 {cast}，留下一团光，把近处的黑暗和敌人一起逼退。\n按住蓄满再松手前，光会凝成一束，一直照到你放开为止。",
+  "client.arts.sun.desc": "点按 {cast}，留下一团光，把近处的黑暗和敌人一起逼退。\n按住蓄满，光就凝成一束，一直照到你松手。",
   "client.arts.sun.learn": [
     {
       "who": "elaina",
@@ -69,7 +69,7 @@
   ],
   "client.arts.sun.hint": "海岬的灯塔和山里的古堡，都有很多年没人点过火了。两处都亮起来的那天，会发生什么呢。",
   "client.arts.sun.tip.line": "石盘上刻着字：「太阳不肯来的日子，请你替它站到对面去。」",
-  "client.arts.sun.tip.task": "站到铜星对面，用光魔法照穿石环，让光斑落在铜星上",
+  "client.arts.sun.tip.task": "站到铜星对面，用光魔法照穿石环，让光落在铜星上",
   "client.arts.sun.mark": "石盘",
   "client.arts.sun.prompt": "看看石盘",
   "client.arts.sun.look": [

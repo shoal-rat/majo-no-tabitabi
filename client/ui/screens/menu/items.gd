@@ -46,6 +46,9 @@ class Tile extends Control:
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if it.get("count") != null:
 			cnt = U.label(self, U.t("ui.items.count", {"n": it.count}), "display", 12.5, T.INK2, 600, 0.0, false, 1.0)
+			# three figures reach over the picture: a paper edge keeps them legible
+			cnt.add_theme_constant_override("outline_size", 6)
+			cnt.add_theme_color_override("font_outline_color", Color(0.96, 0.93, 0.85, 0.9))
 		mouse_entered.connect(func(): hover = true; _lay())
 		mouse_exited.connect(func(): hover = false; _lay())
 		gui_input.connect(func(e):
@@ -108,6 +111,15 @@ func show_page() -> void:
 	render()
 
 
+## The painted picture of a thing in the bag: `bag_<id>` where the plain pictogram of that name is an ink sign used
+## elsewhere (the coin of the money pill), its own name, or the web's sign for it.
+static func _picture(id: String, sign: String) -> String:
+	for n in ["bag_" + id, id]:
+		if MvArt.has_icon(n):
+			return n
+	return sign
+
+
 func _gather() -> Array:
 	if K.has_provider(ui, "items"):
 		var out := []
@@ -135,7 +147,7 @@ func _gather() -> Array:
 			nk = "ui.item." + id + ".name"
 			dk = "ui.item." + id + ".desc"
 		out.append({"id": id, "name": G.t(nk), "desc": G.t(dk) if G.has_text(dk) else "", "count": int(inv[id]),
-			"icon": id if MvArt.has_icon(id) else str(row.get("icon", id)), "usable": row.get("kind", "") == "food",
+			"icon": _picture(str(id), str(row.get("icon", id))), "usable": row.get("kind", "") == "food",
 			"kind": str(row.get("kind", "")), "heal": float(row.get("heal", 0.0)), "mana": float(row.get("mana", 0.0))})
 	return out
 
