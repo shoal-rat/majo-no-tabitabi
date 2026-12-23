@@ -51,6 +51,7 @@ func run(t_) -> void:
 	await _meeting()
 	await _stock()
 	await _horse()
+	await _solid()
 	await _news()
 	await _moves_on()
 
@@ -101,9 +102,9 @@ func _meeting() -> void:
 	var s: Dictionary = D.stop(1)
 	await _go(Vector3(s.x, 0, s.z) + Basis(Vector3.UP, float(s.yaw)) * Vector3(-1.9, 0, 3.0))
 	t.eq(D.here.id, "eastFold", "day 1: he stands at the east fold")
+	await _laid_out()
 	t.ok(D.scene != null and D.cart.mesh != null, "with the wagon")
-	var tri: int = D.cart.mesh.surface_get_array_index_len(0) / 3
-	t.ok(tri < 14000, "one mesh of %d triangles" % tri)
+	t.ok(_triangles() < 18000 and D.cart.mesh.get_surface_count() == 1, "wagon, hay, barrel and crates in one surface of %d triangles" % _triangles())
 	await _until(func(): return D.travellers.actor("tobias") != null, 600)
 	t.ok(D.travellers.actor("tobias") != null, "and in person")
 	t.eq(g.sys("cast").name_of("tobias"), g.t("client.pedlar.name"), "the dialogue knows his name")
@@ -142,6 +143,10 @@ func _stock() -> void:
 	t.ok(C.shop.buy("pedlar", up), "she buys it for %d" % price)
 	t.eq([C.level(up.trim_prefix("up_")), sv.item_count("stardust")], [1, 300 - price], "level 1, paid")
 	t.ok(not C.shop.buy("pedlar", up), "he only has the one")
+	var full := _triangles()
+	await _ticks(40)
+	await _laid_out()
+	t.ok(_triangles() < full, "it is gone from the counter (%d triangles, %d before)" % [_triangles(), full])
 	t.ok(keys.call().has(up), "its place on the counter stays empty today")
 	sky.clock_offset += 1440.0 * 6.0
 	t.ok(not keys.call().has(up), "six days later he brings something she does not have")
@@ -176,7 +181,11 @@ func _horse() -> void:
 	var S = g.sys("story")
 	sv.state["inventory"] = {"stardust": 40, "carrot": 1}
 	C.shop.state().erase("fed")
+	await _until(func(): return D._horse != null, 900)
 	t.ok(D._horse != null, "the horse is there")
+	var coat: MeshInstance3D = D.scene.get_node("Horse").find_children("Horse", "MeshInstance3D", true, false)[0]
+	t.eq(coat.mesh.get_surface_count(), 2, "one surface for the coat, one for the eyes")
+	t.ok(coat.skin != null and coat.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_BONES, "and it still moves with the bones")
 	await _go(D._ground(D.HORSE_AT + Vector3(-0.9, 0, 1.1)))
 	var Int = g.sys("interact")
 	await _until(func(): return _prompt(Int).contains(g.t("gameplay.item.carrot.name")), 60)
@@ -191,6 +200,22 @@ func _horse() -> void:
 	sv.state["inventory"]["carrot"] = 1
 	await _ticks(12)
 	t.ok(not _prompt(Int).contains(g.t("gameplay.item.carrot.name")), "once a day is enough for a taxman")
+
+
+## The barrel and the crates are there to be walked round: she heads straight for them and slides past.
+func _solid() -> void:
+	await _go(D._ground(Vector3(-4.2, 0, -0.35)))
+	var to: Vector3 = D._ground(Vector3(-0.2, 0, -0.35))
+	var things := [D._ground(Vector3(-2.52, 0, -0.10)), D._ground(Vector3(-1.86, 0, -0.62))]
+	var near := INF
+	for i in 90:
+		g.sys("camera").set_behind(atan2(to.x - P.pos.x, to.z - P.pos.z))
+		I.sim_move(0, 1)
+		await _ticks(1)
+		for q: Vector3 in things:
+			near = minf(near, Vector2(P.pos.x - q.x, P.pos.z - q.z).length())
+	I.sim_move(0, 0)
+	t.ok(near > 0.48 and near < 0.9, "she cannot walk through the crate or the barrel (%.2f m from the middle of one)" % near)
 
 
 func _news() -> void:
@@ -272,6 +297,15 @@ static func _prompt(Int) -> String:
 		return ""
 	var p = Int.current.get("prompt")
 	return str(p.call()) if p is Callable else str(p)
+
+
+func _triangles() -> int:
+	return D.cart.mesh.surface_get_array_index_len(0) / 3
+
+
+## A worker cuts the wagon's mesh.
+func _laid_out() -> void:
+	await _until(func(): return D.cart != null and D._task < 0 and D.cart.mesh != null, 900)
 
 
 func _until(cond: Callable, ticks: int) -> void:

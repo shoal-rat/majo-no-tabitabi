@@ -1,8 +1,9 @@
 extends "res://systems/world/atelier_mesh.gd"
-## The travelling pedlar's covered wagon, one mesh: +z is the side that faces the road, the counter folds down there
-## under a striped awning, the shafts rest on the grass at +x where the horse stands. What lies on the counter is what
-## he sells that day. Real things it comes from: the bowed canvas of the Central European Planwagen, the fold-down
-## counters of French fairground vans, the glass wind bells a furin seller hangs along his eaves in rows.
+## The travelling pedlar's covered wagon and what stands about it, one mesh: +z is the side that faces the road, the
+## counter folds down there under a striped awning, the shafts rest on the grass at +x where the horse stands. What lies
+## on the counter is what he sells that day. Real things it comes from: the bowed canvas of the Central European
+## Planwagen, the fold-down counters of French fairground vans, the glass wind bells a furin seller hangs along his eaves
+## in rows. A worker lays it out (some 17,000 triangles, 15 ms and more), the main thread only calls build().
 
 const FLOOR := 0.80            # m above the grass: the wagon's boards
 const RIM := 1.46              # top of the side boards
@@ -16,10 +17,19 @@ const BODY2 := Color("2b8398")
 const PANEL := Color("f4d9a0")
 const TYRE := Color("4a3f4c")
 const FLOWER := [Color("f7c14e"), Color("ef7f8c"), Color("fff2d0"), Color("a9c7f2")]
+const STRAW := Color("dcae55")
+const WOOD := Color("a8713f")
+## What stands on the grass: [shape, place on the wagon's ground plan (y = on top of the one before), turn, its collider
+## (radius or half extents, height)].
+const YARD := [["sheaf", Vector3(2.30, 0, 1.25), 0.4, [0.27, 0.95]], ["bucket", Vector3(2.02, 0, 0.66), 1.2, [0.18, 0.28]],
+	["barrel", Vector3(-1.86, 0, -0.62), 0.0, [0.32, 0.86]], ["carrots", Vector3(1.72, 0, 1.56), 0.35, [Vector2(0.33, 0.24), 0.30]],
+	["crate", Vector3(-2.52, 0, -0.10), 0.5, [Vector2(0.27, 0.27), 0.50]], ["basket", Vector3(-2.52, 0.50, -0.10), 1.4, []],
+	["stool", Vector3(-0.75, 0, 2.05), 0.8, [0.17, 0.48]]]
 
 
-## The wagon with `wares` (item ids and "up_…" ids) laid out on the counter.
-func make(wares: Array) -> ArrayMesh:
+## The wagon with `wares` (item ids and "up_…" ids) on the counter; `spots`: where each row of YARD stands, in the wagon's
+## frame (the wheels follow the slope, each thing stands on its own bit of grass).
+func lay_out(wares: Array, spots: Array) -> void:
 	_chassis()
 	_box()
 	_canvas()
@@ -30,7 +40,13 @@ func make(wares: Array) -> ArrayMesh:
 	var n := mini(wares.size(), 5)
 	for i in n:
 		_lay(str(wares[i]), Vector3(lerpf(-0.92, 0.92, (i + 0.5) / n), DECK + 0.026, 0.985))
-	return build()
+	for i in mini(YARD.size(), spots.size()):
+		var from := _p.size()
+		call("_" + str(YARD[i][0]))
+		var at: Transform3D = spots[i]
+		for j in range(from, _p.size()):
+			_p[j] = at * _p[j]
+			_n[j] = (at.basis * _n[j]).normalized()
 
 
 # ---- the wagon --------------------------------------------------------------------------------------------------------
@@ -246,8 +262,13 @@ func _inside() -> void:
 		Color("7b86b8"), 12, BASE, axis_basis(R))
 	for z in [-0.34, 0.02]:
 		hoop(Vector3(0.92 + z * 0.0, FLOOR + 0.16, -0.16) + R * (z + 0.16), 0.157, 0.012, LINEN, axis_basis(R), 12, BASE)
+	# flour, oats, beans: tied at the neck, each leaning a little
 	for i in 3:
-		bead(Vector3(-0.35 - 0.30 * i, FLOOR + 0.15, -0.18 + 0.07 * (i % 2)), 0.17, 0.19, Color("dcc08d").darkened(0.05 * i))
+		var foot := Vector3(-0.30 - 0.33 * i, FLOOR + 0.005, -0.20 + 0.08 * (i % 2))
+		var fr := axis_basis((U + R * 0.10 * sin(i * 2.3 + 0.6) + F * 0.06 * cos(i * 1.7)).normalized())
+		lathe(foot, PackedVector2Array([Vector2(0.120, 0.0), Vector2(0.158, 0.05), Vector2(0.162, 0.15), Vector2(0.122, 0.245), Vector2(0.042, 0.295),
+			Vector2(0.078, 0.350), Vector2(0.002, 0.325)]), Color("e2c792").darkened(0.07 * i), 11, BASE, fr)
+		hoop(foot + fr * (U * 0.293), 0.043, 0.010, [MADDER, BODY2, ROPE][i], fr, 9, BASE)
 
 
 ## Along the eave: pans, bunches of herbs, garlic, a row of glass bells with paper tails, and the lamp by his end.
@@ -315,14 +336,150 @@ func _pennant() -> void:
 			face(q, q + f * 0.045, q + d * 0.135, q + e * 0.045, GILT.lightened(0.25), SILK, 0.06, 0.06)
 
 
+# ---- what stands about ------------------------------------------------------------------------------------------------
+
+## Boards set round a middle, every other one a little darker; `woven`: the rows change places, like wickerwork.
+func _staves(profile: PackedVector2Array, n: int, a: Color, b: Color, woven := false) -> void:
+	for i in n:
+		var d0 := radial(TAU * i / n)
+		var d1 := radial(TAU * (i + 1) / n)
+		for j in range(1, profile.size()):
+			var p := profile[j - 1]
+			var q := profile[j]
+			face(d0 * p.x + U * p.y, d1 * p.x + U * p.y, d1 * q.x + U * q.y, d0 * q.x + U * q.y, b if (i + (j if woven else 0)) % 2 else a)
+
+
+## The horse's oats, tied at the waist with a twist of their own straw.
+func _sheaf() -> void:
+	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.24, 0.0), Vector2(0.17, 0.24), Vector2(0.105, 0.44), Vector2(0.17, 0.64), Vector2(0.25, 0.84), Vector2(0.002, 0.90)]),
+		STRAW.darkened(0.30), 12)
+	for i in 78:
+		var r := sqrt((i % 39 + 0.5) / 39.0)
+		var d := radial(i * 2.39996)
+		var e := radial(i * 2.39996 + 0.35 * sin(i * 1.7))
+		var w := U.cross(e).normalized()
+		var col := STRAW.lightened(0.20 * r * absf(sin(i * 2.7))).darkened(0.16 * (1.0 - r))
+		var foot := d * (0.12 + 0.18 * r)
+		var waist := e * (0.055 + 0.075 * r) + U * 0.45
+		var neck := e * (0.12 + 0.17 * r) + U * (0.84 + 0.05 * sin(i * 4.1))
+		var tip := neck + e * (0.05 + 0.09 * r) + U * (0.17 - 0.13 * r)
+		face(foot - w * 0.016, foot + w * 0.016, waist + w * 0.012, waist - w * 0.012, col.darkened(0.08))
+		face(waist - w * 0.012, waist + w * 0.012, neck + w * 0.010, neck - w * 0.010, col)
+		# the ear: a slim lozenge, bowed outward
+		var belly := neck.lerp(tip, 0.45) + e * 0.012
+		face(neck, belly + w * 0.021, tip, belly - w * 0.021, col.lightened(0.16))
+	for y in [0.425, 0.465]:
+		hoop(U * y, 0.142, 0.017, STRAW.darkened(0.14), Basis(R, 0.09 if y > 0.45 else -0.06), 14, BASE)
+
+
+## Well water, a rope for a handle.
+func _bucket() -> void:
+	_staves(PackedVector2Array([Vector2(0.135, 0.0), Vector2(0.175, 0.27), Vector2(0.155, 0.27), Vector2(0.148, 0.20)]), 13, WOOD, WOOD.darkened(0.13))
+	lathe(U * 0.215, PackedVector2Array([Vector2(0.150, 0.0), Vector2(0.002, 0.0)]), Color("6fb9d2"), 13, 25)
+	for row in [[0.144, 0.05], [0.164, 0.19]]:
+		lathe(U * row[1], PackedVector2Array([Vector2(row[0], 0.0), Vector2(row[0] + 0.006, 0.035)]), IRON.lightened(0.16), 13, BRASS)
+	var pts := PackedVector3Array()
+	for i in 9:
+		var a := PI * i / 8.0
+		pts.append(Vector3(cos(a) * 0.172, 0.262 + 0.055 * sin(a), 0.195 * sin(a)))
+	cord(pts, 0.010, ROPE)
+
+
+func _apple(p: Vector3, r: float, i: int) -> void:
+	var up := (U + radial(i * 2.4) * 0.45).normalized()
+	var fr := axis_basis(up)
+	lathe(p, PackedVector2Array([Vector2(0.002, -r * 0.86), Vector2(r * 0.80, -r * 0.60), Vector2(r, r * 0.14), Vector2(r * 0.66, r * 0.82), Vector2(0.002, r * 0.62)]),
+		Color("d4412f").lerp(Color("eaa23c"), 0.5 * maxf(0.0, sin(i * 1.9))), 8, BASE, fr)
+	beam(p + up * r * 0.60, p + up * r * 1.12, 0.009, DARK)
+	if i % 4 == 0:
+		leaf(p + up * r * 0.9, (radial(i * 1.3) + U * 0.3) * r * 1.1, r * 0.36, LEAF, U)
+
+
+func _barrel() -> void:
+	_staves(PackedVector2Array([Vector2(0.258, 0.0), Vector2(0.302, 0.20), Vector2(0.318, 0.40), Vector2(0.302, 0.60), Vector2(0.260, 0.80), Vector2(0.236, 0.80), Vector2(0.236, 0.68)]),
+		14, WOOD.lightened(0.05), WOOD.darkened(0.10))
+	for row in [[0.268, 0.03, 0.281, 0.09], [0.303, 0.19, 0.311, 0.25], [0.311, 0.55, 0.303, 0.61], [0.281, 0.71, 0.268, 0.77]]:
+		lathe(Vector3.ZERO, PackedVector2Array([Vector2(row[0] + 0.005, row[1]), Vector2(row[2] + 0.005, row[3])]), IRON.lightened(0.16), 14, BRASS)
+	lathe(U * 0.70, PackedVector2Array([Vector2(0.238, 0.0), Vector2(0.002, 0.06)]), DARK, 14)
+	for i in 14:
+		var ring := 0.0 if i == 0 else 0.105 if i < 6 else 0.175
+		var a := TAU * (i - 1) / 5.0 if i < 6 else TAU * (i - 6) / 8.0
+		_apple(radial(a) * ring + U * (0.895 if i == 0 else 0.855 if i < 6 else 0.795), 0.060, i)
+
+
+## Slats on four posts, open on top.
+func _slats(w: float, h: float, d: float, n: int) -> void:
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			block(Vector3(sx * (w * 0.5 - 0.022), h * 0.5, sz * (d * 0.5 - 0.022)), Vector3(0.042, h, 0.042), WOOD.darkened(0.16))
+	for k in n:
+		var y := h * (k + 0.5) / n
+		var col := WOOD.lightened(0.14 if k % 2 else 0.05)
+		for s in [-1.0, 1.0]:
+			block(Vector3(0, y, s * d * 0.5), Vector3(w + 0.022, h / n * 0.84, 0.020), col)
+			block(Vector3(s * w * 0.5, y, 0), Vector3(0.020, h / n * 0.84, d - 0.02), col.darkened(0.05))
+	block(U * 0.03, Vector3(w - 0.03, 0.03, d - 0.03), DARK)
+
+
+## Carrots with their greens on, laid head to tail on straw.
+func _carrots() -> void:
+	_slats(0.66, 0.24, 0.46, 2)
+	block(U * 0.13, Vector3(0.62, 0.05, 0.42), STRAW.darkened(0.12))
+	for i in 15:
+		var row := i / 8
+		var s := 1.0 if i % 2 else -1.0
+		var x := (i % 8 - (3.5 if row == 0 else 3.0)) * 0.078
+		var a := Vector3(x, 0.185 + 0.048 * row, 0.115 * s)
+		var fr := axis_basis((-F * s + R * 0.16 * sin(i * 3.0) + U * 0.04).normalized())
+		lathe(a, PackedVector2Array([Vector2(0.006, -0.012), Vector2(0.031, 0.004), Vector2(0.030, 0.06), Vector2(0.018, 0.17), Vector2(0.002, 0.27)]),
+			Color("ee7d2a").lightened(0.08 * sin(i * 2.1)), 7, BASE, fr)
+		for j in 3:
+			leaf(a, (F * s + U * (0.35 + 0.25 * j) + R * (j - 1) * 0.55) * 0.135, 0.024, LEAF if j else LIME, U)
+
+
+func _crate() -> void:
+	_slats(0.52, 0.48, 0.52, 4)
+	for i in 4:
+		block(Vector3((i - 1.5) * 0.134, 0.492, 0), Vector3(0.126, 0.022, 0.55), WOOD.lightened(0.10 if i % 2 else 0.18))
+
+
+## Bramble berries on a leaf or two.
+func _basket() -> void:
+	_staves(PackedVector2Array([Vector2(0.115, 0.0), Vector2(0.160, 0.035), Vector2(0.180, 0.075), Vector2(0.186, 0.115), Vector2(0.196, 0.155), Vector2(0.176, 0.160), Vector2(0.170, 0.12)]),
+		16, STRAW.darkened(0.06), STRAW.darkened(0.30), true)
+	lathe(U * 0.125, PackedVector2Array([Vector2(0.172, 0.0), Vector2(0.002, 0.045)]), Color("5a2440"), 12)
+	for i in 24:
+		var r := sqrt((i + 0.4) / 24.0)
+		bead(radial(i * 2.39996) * 0.148 * r + U * (0.182 - 0.030 * r * r), 0.027, 0.028, Color("8c2a4d") if i % 3 else Color("4c3a78"))
+	for i in 4:
+		leaf(radial(i * 1.6 + 0.4) * 0.12 + U * 0.16, (radial(i * 1.6 + 0.4) + U * 0.1) * 0.13, 0.042, LEAF if i % 2 else MOSS, U)
+	var pts := PackedVector3Array()
+	for i in 11:
+		var a := PI * i / 10.0
+		pts.append(Vector3(cos(a) * 0.186, 0.15 + 0.23 * sin(a), 0.0))
+	cord(pts, 0.012, STRAW.darkened(0.20))
+
+
+## For whoever has to wait: three legs and a cushion.
+func _stool() -> void:
+	lathe(U * 0.38, PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.150, 0.0), Vector2(0.166, 0.014), Vector2(0.166, 0.038), Vector2(0.002, 0.040)]), WOOD.lightened(0.08), 14)
+	lathe(U * 0.42, PackedVector2Array([Vector2(0.135, 0.0), Vector2(0.156, 0.020), Vector2(0.128, 0.044), Vector2(0.002, 0.050)]), MADDER, 14)
+	bead(U * 0.474, 0.017, 0.012, GILT)
+	for i in 3:
+		var d := radial(TAU * i / 3.0)
+		var e := radial(TAU * (i + 1) / 3.0)
+		beam(d * 0.105 + U * 0.385, d * 0.175, 0.034, WOOD.darkened(0.08))
+		beam(d * 0.147 + U * 0.16, e * 0.147 + U * 0.16, 0.018, WOOD.darkened(0.16))
+
+
 # ---- the wares --------------------------------------------------------------------------------------------------------
 
-## A flat tray with a rim, about 34 × 26 cm.
+## A flat tray with a rim, 35 × 29 cm: five of them stand side by side.
 func _tray(p: Vector3, col := OAK) -> void:
-	block(p + U * 0.008, Vector3(0.36, 0.016, 0.27), col.lightened(0.10))
+	block(p + U * 0.008, Vector3(0.335, 0.016, 0.27), col.lightened(0.10))
 	for s in [-1.0, 1.0]:
-		block(p + Vector3(0.18 * s, 0.022, 0), Vector3(0.018, 0.044, 0.29), col)
-		block(p + Vector3(0, 0.022, 0.135 * s), Vector3(0.36, 0.044, 0.018), col)
+		block(p + Vector3(0.167 * s, 0.022, 0), Vector3(0.018, 0.044, 0.29), col)
+		block(p + Vector3(0, 0.022, 0.135 * s), Vector3(0.335, 0.044, 0.018), col)
 
 
 func _heap(p: Vector3, n: int, r: float, h: float, col: Color, kind := BASE) -> void:
@@ -367,7 +524,7 @@ func _lay(id: String, p: Vector3) -> void:
 		"rice":
 			_tray(p, LEAF)
 			for i in 5:
-				var q := p + Vector3((i - 2) * 0.075, 0.018, 0.03 * (i % 2))
+				var q := p + Vector3((i - 2) * 0.060, 0.018, 0.085 * (i % 2) - 0.035)
 				for s in [0.0, PI]:
 					var fr := Basis(U, s)
 					var a := q + fr * Vector3(-0.045, 0.0, 0.022)
@@ -379,8 +536,8 @@ func _lay(id: String, p: Vector3) -> void:
 				face(q + Vector3(0.045, 0, -0.022), q + Vector3(0, 0.085, -0.018), q + Vector3(0, 0.085, 0.018), q + Vector3(0.045, 0, 0.022), Color("efe8d8"))
 		"pumpkin":
 			for i in 3:
-				var s := 1.0 - 0.18 * i
-				var q := p + Vector3((i - 1) * 0.17, 0.0, 0.05 * (i % 2))
+				var s := 0.80 - 0.13 * i
+				var q := p + Vector3([-0.10, 0.03, 0.13][i], 0.0, 0.05 * (i % 2))
 				for j in 8:
 					var d := radial(j * TAU / 8.0)
 					lathe(q + d * 0.042 * s, PackedVector2Array([Vector2(0.004, 0.0), Vector2(0.046, 0.02), Vector2(0.056, 0.07), Vector2(0.040, 0.125), Vector2(0.004, 0.135)]) ,
@@ -388,14 +545,14 @@ func _lay(id: String, p: Vector3) -> void:
 				beam(q + U * 0.125 * s, q + U * 0.18 * s + R * 0.02, 0.022 * s, MOSS)
 		"sun_tea":
 			for i in 5:
-				var q := p + Vector3((i - 2) * 0.082, 0.0, 0.045 * (i % 2) - 0.02)
+				var q := p + Vector3((i - 2) * 0.074, 0.0, 0.055 * (i % 2) - 0.02)
 				lathe(q, PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.034, 0.0), Vector2(0.036, 0.11), Vector2(0.015, 0.15), Vector2(0.016, 0.185), Vector2(0.002, 0.185)]),
 					Color("f0a73c"), 9, 25)
 				bead(q + U * 0.19, 0.019, 0.022, OAK)
 				block(q + Vector3(0, 0.06, 0.036), Vector3(0.036, 0.045, 0.004), LINEN)
 		"moon_mochi":
 			for i in 4:
-				var q := p + Vector3((i - 1.5) * 0.10, 0.0, 0.04 * (i % 2) - 0.02)
+				var q := p + Vector3((i - 1.5) * 0.09, 0.0, 0.06 * (i % 2) - 0.03)
 				lathe(q, PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.046, 0.018), Vector2(0.049, 0.024), Vector2(0.002, 0.020)]), Color("8fb0c9"), 10)
 				lathe(q + U * 0.02, PackedVector2Array([Vector2(0.036, 0.0), Vector2(0.031, 0.035), Vector2(0.016, 0.052), Vector2(0.002, 0.055)]), Color("fff4d8"), 10)
 				bead(q + U * 0.075, 0.009, 0.012, Color("f0c050"))

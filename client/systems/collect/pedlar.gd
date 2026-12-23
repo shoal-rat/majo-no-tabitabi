@@ -14,11 +14,12 @@ const ID := "tobias"
 const STAY := 170.0           # he does not leave while she is this near
 const BUILD := 230.0          # the wagon is built this far out …
 const DROP := 280.0           # … and let go beyond this
+const LOOK := 0.5              # s between two looks at what is still for sale
 const HORSE := "res://assets/web/models/creatures/ani_horse.glb"
+const HAT := "folk_hat_straw"
 const STAND := Vector3(-1.95, 0, 1.10)     # his place, on the wagon's ground plan
 const HORSE_AT := Vector3(3.6, 0, 0.3)
 const HAT_SEAT := Transform3D(Vector3(1.28, 0, 0), Vector3(0, 1.21, 0.42), Vector3(0, -0.42, 1.21), Vector3(-0.01, 1.985, 0.83))
-const HAY := Vector3(2.30, 0, 1.25)
 const MAN := {"asset": "char_elaina_father", "tint": [["coat", 0xb5683f], ["blouse|collar", 0xf3e2bd], ["skirt", 0x5b6b52],
 	["Hair", 0x9a5b34], ["leather", 0x7a4a2c]]}
 const COAT := {"Main": "d8b478", "Main_Dark": "a87f4c", "Main_Light": "f3e2bb", "Hair": "6b4630", "Muzzle": "8d6a5a", "Hooves": "5a4a42"}
@@ -34,8 +35,13 @@ var cart: MeshInstance3D
 var travellers: ErrandTravellers
 var _i := -1                   # the stop he stands at
 var _laid := ""                # what the counter shows
+var _kit: RefCounted           # the wagon on the bench …
+var _task := -1                # … of a worker
+var _look := 0.0
 var _lamp: OmniLight3D
 var _horse: AnimationPlayer
+static var _coat: ArrayMesh    # the horse in two surfaces (_groom)
+static var _models: Array = [] # the horse and his hat, null while they are on their way
 var _chew := 0.0
 var _ring := 0.0
 var _busy := false
@@ -133,6 +139,8 @@ func update(dt: float) -> void:
 	var P = G.sys("player")
 	if P == null or D.is_empty():
 		return
+	if _coat == null:
+		_fetch()
 	var i := posmod(C.shop.day(), (D.stops as Array).size())
 	var d := Vector2(P.pos.x - at.x, P.pos.z - at.z).length() if _i >= 0 else INF
 	if i != _i and (_i < 0 or d > STAY or not open):
@@ -149,8 +157,12 @@ func update(dt: float) -> void:
 		_let_go()
 	if scene == null:
 		return
-	if d < 60.0 and G.mode == "play":
+	_look -= dt
+	if _task >= 0 or (_look <= 0.0 and G.mode == "play"):
+		_look = LOOK
 		_lay()
+	if _horse == null:
+		_stable()
 	var w = G.sys("weather")
 	var dark: float = maxf(float(w.state.night), 0.55 * float(w.state.rain)) if w else 0.0
 	_lamp.visible = dark > 0.08
@@ -170,6 +182,10 @@ func update(dt: float) -> void:
 # ---- the wagon ----------------------------------------------------------------------------------------------------------
 
 func _let_go() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_kit = null
 	if scene:
 		scene.queue_free()
 	scene = null
@@ -209,52 +225,72 @@ func _build() -> void:
 		s.position = r[0]
 		s.rotation.x = r[2]
 		b.add_child(s)
+	var spots := _yard()
+	for i in spots.size():
+		var size: Array = Cart.YARD[i][3]
+		if size.is_empty():
+			continue
+		var s := CollisionShape3D.new()
+		if size[0] is Vector2:
+			s.shape = BoxShape3D.new()
+			s.shape.size = Vector3(size[0].x * 2.0, size[1], size[0].y * 2.0)
+		else:
+			s.shape = CylinderShape3D.new()
+			s.shape.radius = size[0]
+			s.shape.height = size[1]
+		s.transform = spots[i].translated_local(Vector3(0, float(size[1]) * 0.5, 0))
+		b.add_child(s)
 	_lamp = OmniLight3D.new()
 	_lamp.light_color = Color("ffb765")
 	_lamp.omni_range = 8.5
 	_lamp.shadow_enabled = false
 	_lamp.position = Vector3(-1.45, 1.72, 1.72)
 	scene.add_child(_lamp)
-	# what stands about: the horse's hay and water, a barrel, a crate or two, a stool for whoever waits
-	for row in [["hay_sheaf", HAY, 0.4, 1.0], ["bucket", Vector3(2.02, 0, 0.62), 1.2, 1.0], ["barrel_apples", Vector3(-1.62, 0, -0.42), 0.0, 0.92],
-			["crate_carrots", Vector3(1.72, 0, 1.52), 0.35, 1.0], ["crate_a", Vector3(-2.45, 0, -0.10), 0.5, 0.85], ["basket_berries", Vector3(-2.45, 0.68, -0.10), 1.4, 0.8],
-			["stool", Vector3(-0.75, 0, 2.05), 0.8, 0.9]]:
-		var n := TrialSculpt.make(row[0], {"cast": true})
-		if n == null:
-			continue
-		scene.add_child(n)
-		var q := _ground(row[1])
-		n.global_transform = Transform3D(Basis(Vector3.UP, yaw + row[2]).scaled(Vector3.ONE * row[3]), q + Vector3(0, row[1].y - 0.02, 0))
 	_stable()
 
 
+## Where the things about the wagon stand: each on its own bit of grass, seen from the wagon.
+func _yard() -> Array[Transform3D]:
+	var home := scene.transform.affine_inverse()
+	var out: Array[Transform3D] = []
+	for row in Cart.YARD:
+		out.append(home * Transform3D(Basis(Vector3.UP, yaw + float(row[2])), _ground(row[1]) + Vector3(0, row[1].y - 0.02, 0)))
+	return out
+
+
+## The counter shows what he still has. A worker cuts the mesh; the wagon that stands there stays until the new one is done.
 func _lay() -> void:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		cart.mesh = _kit.build()
+		_kit = null
 	var w := []
 	for r in C.shop.stock("pedlar"):
 		if not C.shop.view("pedlar", r).get("out", false):
 			w.append(str(r.key))
 	var key := ",".join(w)
-	if key == _laid or cart == null:
+	if key == _laid:
 		return
 	_laid = key
-	cart.mesh = Cart.new().make(w)
+	_kit = Cart.new()
+	_task = WorkerThreadPool.add_task(_kit.lay_out.bind(w, _yard()), false, "pedlar's wagon")
 
 
 ## The horse: a straw hat with holes for the ears (the carriage horses of Provence and Sicily wear them).
 func _stable() -> void:
-	if not ResourceLoader.exists(HORSE):
+	if _coat == null or scene.has_node("Horse"):
 		return
-	var h: Node3D = (load(HORSE) as PackedScene).instantiate()
+	var h: Node3D = (_models[0] as PackedScene).instantiate()
 	h.name = "Horse"
+	var skin: MeshInstance3D = h.find_children("*", "MeshInstance3D", true, false)[0]
+	skin.mesh = _coat
 	Look.apply(h, "ani_horse", {"creature": true})
-	for mi: MeshInstance3D in h.find_children("*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			var src: Material = mi.mesh.surface_get_material(i)
-			var m := mi.get_active_material(i)
-			if src and m is ShaderMaterial and COAT.has(src.resource_name):
-				var own := (m as ShaderMaterial).duplicate() as ShaderMaterial
-				own.set_shader_parameter("albedo", Color(COAT[src.resource_name]))
-				mi.set_surface_override_material(i, own)
+	var ink := (skin.get_active_material(0) as ShaderMaterial).next_pass as ShaderMaterial
+	if ink:
+		ink.set_shader_parameter("albedo", Color(COAT.Main))
 	scene.add_child(h)
 	var q := _ground(HORSE_AT)
 	h.global_transform = Transform3D(Basis(Vector3.UP, yaw - 0.95), q)
@@ -268,7 +304,7 @@ func _stable() -> void:
 		var on := BoneAttachment3D.new()
 		on.bone_name = "Head"
 		sk.add_child(on)
-		var hat := TrialSculpt.make("folk_hat_straw", {"cast": false})
+		var hat := TrialSculpt.make(HAT, {"cast": false})
 		if hat:
 			# the skeleton is 42 times her size: take its scale out, then seat the hat behind the brow, tipped forward
 			var rest := h.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_rest(sk.find_bone("Head"))
@@ -288,6 +324,70 @@ func _stable() -> void:
 	body.add_child(cs)
 	h.add_child(body)
 	_graze()
+
+
+## The horse and his hat load in the background as soon as the game is up. Reading the mesh back to groom it takes a frame
+## or two: nobody misses them under the title.
+static func _fetch() -> void:
+	var paths := [HORSE, TrialSculpt.DIR + HAT + ".glb"]
+	if _models.is_empty():
+		for p in paths:
+			if not ResourceLoader.exists(p):
+				return
+		for p in paths:
+			ResourceLoader.load_threaded_request(p)
+		_models = [null, null]
+	for i in 2:
+		if _models[i] == null and ResourceLoader.load_threaded_get_status(paths[i]) == ResourceLoader.THREAD_LOAD_LOADED:
+			_models[i] = ResourceLoader.load_threaded_get(paths[i])
+	if _models[0] == null or _models[1] == null:
+		return
+	var h: Node = (_models[0] as PackedScene).instantiate()
+	_coat = _groom((h.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh)
+	h.free()
+
+
+## One surface for the coat and one for the eyes, the colours in the vertices: the file has eight, and a surface is drawn
+## some six times a frame (itself, its depth, its ink, the shadows).
+static func _groom(src: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for eyes in [false, true]:
+		var pos := PackedVector3Array()
+		var nrm := PackedVector3Array()
+		var col := PackedColorArray()
+		var bones := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		var tri := PackedInt32Array()
+		for s in src.get_surface_count():
+			var m := src.surface_get_material(s) as BaseMaterial3D
+			if m == null or m.resource_name.begins_with("Eye") != eyes:
+				continue
+			var a := src.surface_get_arrays(s)
+			var from := pos.size()
+			pos.append_array(a[Mesh.ARRAY_VERTEX])
+			nrm.append_array(a[Mesh.ARRAY_NORMAL])
+			bones.append_array(a[Mesh.ARRAY_BONES])
+			weights.append_array(a[Mesh.ARRAY_WEIGHTS])
+			var tint := PackedColorArray()
+			tint.resize(pos.size() - from)
+			tint.fill((Color(COAT[m.resource_name]) if COAT.has(m.resource_name) else m.albedo_color).srgb_to_linear())
+			col.append_array(tint)
+			for i: int in a[Mesh.ARRAY_INDEX]:
+				tri.append(from + i)
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = pos
+		arr[Mesh.ARRAY_NORMAL] = nrm
+		arr[Mesh.ARRAY_COLOR] = col
+		arr[Mesh.ARRAY_BONES] = bones
+		arr[Mesh.ARRAY_WEIGHTS] = weights
+		arr[Mesh.ARRAY_INDEX] = tri
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var skin := StandardMaterial3D.new()
+		skin.resource_name = "Eye" if eyes else "Coat"
+		skin.vertex_color_use_as_albedo = true
+		out.surface_set_material(out.get_surface_count() - 1, skin)
+	return out
 
 
 func _graze() -> void:
@@ -528,7 +628,7 @@ func feed() -> void:
 	if _horse and _horse.has_animation("Eating"):
 		_horse.play("Eating", 0.3)
 		_chew = 5.0
-	C._burst("heal", _ground(HAY) + Vector3(0, 1.5, 0), {"scale": 0.35})
+	C._burst("heal", _ground(Cart.YARD[0][1]) + Vector3(0, 1.5, 0), {"scale": 0.35})
 	G.emit("pedlar:fed", {"item": item})
 	var S = G.sys("story")
 	if not s.get("treated", false) and S and S.dialogue:
