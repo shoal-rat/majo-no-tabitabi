@@ -28,7 +28,7 @@ const MIRROR_LIGHT_LAYER := 1 << 15   # render layer 16: lights only the water m
 ## tower; a grey day's deck comes down low and thin.
 const CLEAR_CLOUD_BASE := 320.0
 const GREY_CLOUD_BASE := 78.0
-const CLEAR_CLOUD_DEPTH := 420.0
+const CLEAR_CLOUD_DEPTH := 700.0
 const GREY_CLOUD_DEPTH := 66.0
 ## cloud cover = .13 + .6 · span^COVER_POW over the front field. The web's 1.5 gave 30 % clear / 40 % fair cumulus /
 ## 20 % cloudy / 10 % showers; 2.1 (owner, 2026-12: about 80 % sunny or partly sunny) gives 47 / 33.5 / 12 / 7.7 %.
@@ -62,6 +62,7 @@ const HEMI_SKY := Color8(0xdc, 0xee, 0xff)
 const HEMI_GND := Color8(0xba, 0xaf, 0xa2)
 const DayKeys := preload("res://systems/sky/day_keys.gd")
 const Hearths := preload("res://systems/world/hearths.gd")
+const CloudView := preload("res://systems/weather/cloud_view.gd")
 # a grey deck: each of the clouds' colours at a share of its light, drained to slate; the eclipse's dark on them
 const GREY_CLOUD := {"lit": 0.26, "mid": 0.38, "sh": 0.62, "belly": 0.70, "rim": 0.12}
 const SLATE := Vector3(0.93, 1.0, 1.13)
@@ -124,6 +125,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var world_env: WorldEnvironment
 var sky_mat: ShaderMaterial
+var clouds: CloudView
 var post_mat: ShaderMaterial
 var post_layer: CanvasLayer
 ## This view shares the root's World3D and follows its current camera. Forward+ keeps linear HDR.
@@ -219,8 +221,10 @@ func _build() -> void:
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = load("res://render/sky.gdshader")
 	sky_mat.set_shader_parameter("noise4", _noise)
-	sky_mat.set_shader_parameter("cloud_billow", _billow)
-	sky_mat.set_shader_parameter("cloud_plan", load("res://render/tex/cloud_plan.png"))
+	clouds = CloudView.new()
+	clouds.mat.set_shader_parameter("cloud_billow", _billow)
+	clouds.mat.set_shader_parameter("cloud_plan", load("res://render/tex/cloud_plan.png"))
+	clouds.mat.set_shader_parameter("cloud_near", load("res://render/tex/cloud_near.png"))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -301,7 +305,9 @@ func _build_view() -> void:
 	_view_cam = Camera3D.new()
 	_view_cam.name = "ViewCamera"
 	view.add_child(_view_cam)
+	view.add_child(clouds)      # Godot draws a viewport's sub-viewports before it
 	add_child(view)
+	sky_mat.set_shader_parameter("cloud_view", clouds.get_texture())
 	_view_layer = CanvasLayer.new()
 	_view_layer.name = "LookView3D"
 	_view_layer.layer = -100
@@ -411,6 +417,7 @@ func _sync_view_camera() -> void:
 		_view_cam.attributes = c.attributes
 	if not _view_cam.current:
 		_view_cam.current = true
+	clouds.follow(_view_cam, view.size * view.scaling_3d_scale)
 
 
 ## Quality row → sky / post settings (called by the look system too when the tier changes).
@@ -418,7 +425,7 @@ func apply_quality(q: Dictionary) -> void:
 	_q = q
 	if not env:
 		return
-	sky_mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)))
+	clouds.mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)))
 	env.ssao_enabled = bool(q.get("ssao", false))
 	env.ssao_radius = 2.2
 	# the shade that gathers under eaves, in corners and at a wall's foot; more (power 2.5) turns the grey forest's trunks
@@ -724,7 +731,7 @@ func _update(dt: float) -> void:
 	var cloud_top := cloud_base + cloud_depth(overcast)
 	RenderingServer.global_shader_parameter_set("mv_cloud_depth", cloud_top - cloud_base)
 	RenderingServer.global_shader_parameter_set("mv_cloud", Vector4(shape.x, cloud_base, lerpf(0.734, 0.785, overcast) * (1.0 - ecl), 1.0 if _q.get("cloud_shadows", true) else 0.0))
-	sky_mat.set_shader_parameter("cloud_shape", shape)
+	clouds.mat.set_shader_parameter("cloud_shape", shape)
 	# sun / key light
 	var sc := _lin(SUN_TINT)
 	sc.x *= 1.0 + warmth * 0.15; sc.y *= 1.0 - warmth * 0.035; sc.z *= 1.0 - warmth * 0.18

@@ -1,24 +1,19 @@
-// The cloud deck over the world (web render/post.js depth composite + render/cloud-shafts.js beams): one full-screen
-// pass in the sky's view that
-//  1. marches the deck along each pixel's ray up to the scene depth, so a rider above the clouds sees the City of
-//     Magic's gate, towers and walls sink into a dense bank and come back in the openings (the sky dome only draws
-//     clouds over the sky);
+// The clouds in front of the land, and sunbeams through their gaps: one full-screen pass in the 3D view that
+//  1. lays the clouds' picture (cloud_view.gdshader, the one the dome shows) over whatever stands behind it, so a rider
+//     above them sees towers and walls sink into a bank and peaks come out of it, and one inside goes white;
 //  2. adds the light of sunbeams through the cloud gaps in the humid air under the deck (web BEAM_FRAG): each step
 //     looks up the sun-column survey (cloud_column.gdshader, drawn by systems/weather/weather.gd) at its sun foot;
 //     the air is lit where the column is clear, and glows where its column passes the rim of an opening or is
 //     brighter than the shade around it, so uniformly clear weather adds no veil.
-// The deck's density is cloud_density.gdshaderinc (render/sky.gdshader's); systems/weather/weather.gd copies its uniforms.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://render/depth.gdshaderinc"
 
 #include "res://render/look.gdshaderinc"
-#include "res://systems/weather/cloud_density.gdshaderinc"
-#include "res://systems/weather/cloud_trace.gdshaderinc"
+#include "res://systems/weather/cloud_look.gdshaderinc"
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float sun_vis = 1.0;
-uniform bool deck = true;                 // march the deck over the geometry (off far below it)
 uniform float shaft_k = 0.0;              // web sky.js shaftK (0 = no beams)
 uniform vec3 shaft_col = vec3(1.0, 0.85, 0.6);
 uniform int beam_steps = 8;
@@ -102,14 +97,11 @@ void fragment() {
 		st = length(to);
 		dir = to / max(st, 0.0001);
 	}
-	float share = open_sky ? 1.0 - smoothstep(-0.02, 0.02, dir.y) : 1.0;
-	vec4 cloud = vec4(0.0);
-	if (deck && share > 0.0) {
-		float dy = abs(dir.y) < 0.0001 ? (dir.y < 0.0 ? -0.0001 : 0.0001) : dir.y;
-		float a = (mv_cloud.y - cam.y) / dy, b = (mv_cloud.y + mv_cloud_depth - cam.y) / dy;
-		float lo = max(0.0, min(a, b)), hi = min(min(CLOUD_FAR, max(a, b)), st);
-		if (hi > lo + 0.05) cloud = mv_cloud_share(cloud_trace(cam, dir, lo, hi, length(dFdx(dir))), share);
-	}
+	// over the open sky the dome has drawn them already
+	float far;
+	vec4 cloud = cloud_seen(SCREEN_UV, dir, far);
+	cloud.a *= (1.0 - exp(-max(st - far, 0.0) / FOG_M)) * (open_sky ? smoothstep(0.0, -0.01, dir.y) : 1.0);
+	cloud.rgb *= cloud.a;
 	vec3 beams = vec3(0.0);
 	vec3 air_r = vec3(1.0, 0.0, 0.0), air_u = vec3(0.0, 1.0, 0.0);
 	if (shaft_k > 0.001 && column_box.w > 0.5) {

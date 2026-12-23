@@ -77,14 +77,6 @@ float mv_moon_k() { return mv_sky.x * smoothstep(-0.02, 0.10, mv_moon.y) * (1.0 
 // four tileable gradient-noise octaves in one fetch (render/tex/noise4.png, the web's noise.js)
 float mv_fbm4(sampler2D n, vec2 uv) { return dot(texture(n, uv), vec4(0.5, 0.25, 0.125, 0.0625)) * 1.0666667; }
 
-// Share optical depth across the half-resolution sky / full-resolution
-// foreground boundary. The two transmissions multiply to the original.
-vec4 mv_cloud_share(vec4 c, float weight) {
-	if (weight >= 1.0 || c.a < 1e-5) return c;
-	float opacity = 1.0 - pow(max(1.0 - c.a, 1e-5), weight);
-	return c * (opacity / c.a);
-}
-
 // The dome's colour along a direction (unit, world). By day it deepens from the light skyline to the azure overhead; as the
 // sun sinks the skyline burns gold on its side and the glow climbs through coral, while the far side stays violet.
 vec3 mv_dome(vec3 d) {

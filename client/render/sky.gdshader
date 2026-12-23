@@ -1,22 +1,14 @@
-// The sky (docs/systems/sky.md). The half-resolution pass draws the clouds alone, premultiplied (alpha = cover); the
-// full-resolution pass draws the dome (mv_dome, render/look.gdshaderinc), the sun, the eclipse's Moon and golden ring, the
-// night Moon and the stars, and lays the clouds over them. The colours arrive ready from systems/sky/sky.gd.
-// mv_moon.xyz is the Moon's direction, mv_moon_k() how much of the night Moon is out.
+// The sky (docs/systems/sky.md): the dome (mv_dome, render/look.gdshaderinc), the sun, the eclipse's Moon and golden ring,
+// the night Moon and the stars, with the clouds' picture (systems/weather/cloud_view.gdshader) laid over them. The colours
+// arrive ready from systems/sky/sky.gd. mv_moon.xyz is the Moon's direction, mv_moon_k() how much of the night Moon is out.
 shader_type sky;
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-render_mode use_half_res_pass;
-#endif
 
 #include "res://render/look.gdshaderinc"
 
 uniform float sun_vis = 1.0;
 uniform vec3 flash = vec3(0.0);
 uniform sampler2D noise4 : filter_linear_mipmap, repeat_enable;
-// systems/weather sets it while the clouds over the land (cloud_veil.gdshader) take every downward ray (the camera in or
-// over the deck). A narrow band shares the same optical depth between both passes.
-uniform bool veil_below = false;
-#include "res://systems/weather/cloud_density.gdshaderinc"
-#include "res://systems/weather/cloud_trace.gdshaderinc"
+#include "res://systems/weather/cloud_look.gdshaderinc"
 const float RS = 0.025;
 const float RM = 0.0258;
 const vec3 RING_COL = vec3(1.0, 0.527, 0.122);
@@ -105,37 +97,15 @@ vec3 moon_disc(vec3 d, vec3 nd) {
 	return vec3(1.0, 0.97, 0.9) * 1.25 * albedo * limb * (lit + 0.03) * mask;
 }
 
-// The clouds alone, premultiplied (the half-resolution pass; inline on the Compatibility renderer, which has none).
-vec4 clouds(vec3 cam, vec3 d, float px) {
-	float share = veil_below ? smoothstep(-0.02, 0.02, d.y) : 1.0;
-	if (share <= 0.0) return vec4(0.0);
-	float dy = abs(d.y) < 0.0001 ? (d.y < 0.0 ? -0.0001 : 0.0001) : d.y;
-	float a = (mv_cloud.y - cam.y) / dy, b = (mv_cloud.y + mv_cloud_depth - cam.y) / dy;
-	float lo = max(0.0, min(a, b)), hi = min(CLOUD_FAR, max(a, b));
-	if (hi <= lo) return vec4(0.0);
-	return mv_cloud_share(cloud_trace(cam, d, lo, hi, px), share);
-}
-
 void sky() {
 	vec3 d = normalize(EYEDIR);
 	float px = length(dFdx(d)), el = d.y;
 	if (AT_CUBEMAP_PASS) {
 		COLOR = mv_surface_out(sky_base(d));
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	} else if (AT_HALF_RES_PASS) {
-		vec4 cl = clouds(POSITION, d, px);
-		COLOR = cl.rgb;
-		ALPHA = cl.a;
-#endif
 	} else {
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-		vec4 cl = clouds(POSITION, d, px);
+		float far;
+		vec4 cl = cloud_seen(SCREEN_UV, d, far);
 		float cloud = cl.a;
-#else
-		vec4 cl = HALF_RES_COLOR;
-		// the outlines come back up from half resolution: a ramp four pixels wide is drawn in one and a half
-		float cloud = smoothstep(0.24, 0.76, cl.a);
-#endif
 		vec3 col = sky_base(d);
 		float cs = dot(d, mv_sun_dir), aS = 1.0, in_moon = 0.0;
 		bool by_sun = cs > 0.85 && mv_sky.x < 1.0;   // what is drawn round the sun ends within 30 degrees of it
@@ -169,7 +139,7 @@ void sky() {
 				+ stars(d, uv, px, 105.0, 0.10 + 0.34 * way.a, 0.0007, 1.5) + way.rgb * 0.016 * (1.0 - 0.35 * mk);
 			col += s * night * smoothstep(-0.04, 0.16, el) * (1.0 - 0.94 * mk * exp(-aM / 0.24));
 		}
-		col = mix(col, cl.rgb / max(cl.a, 1e-3), cloud);
+		col = mix(col, cl.rgb, cloud);
 		if (mk > 0.0) col += MOON_GLOW * (exp(-max(aM - MOON_R, 0.0) / 0.022) * 0.22 + exp(-max(aM - MOON_R, 0.0) / 0.09) * 0.06) * mk * (1.0 - 0.7 * cloud) * smoothstep(-0.03, 0.05, el);
 		if (by_sun) {
 			float glare = exp(-max(aS - RS, 0.0) * 70.0) * 0.7 * (1.0 - cloud) + exp(-aS * 14.0) * 0.1 * (1.0 - 0.6 * cloud);

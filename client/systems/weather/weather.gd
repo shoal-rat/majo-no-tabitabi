@@ -54,7 +54,6 @@ var _rain_mat: ShaderMaterial
 var _veil_mi: MeshInstance3D
 var _veil_mat: ShaderMaterial
 var _veil_src = null       # the sky material the veil copies
-var _veil_below := false   # what the sky material's veil_below last got (the deck draws every downward ray's clouds)
 # the sun-column survey under the deck (web cloud-shafts.js column map): texels, span (m), march steps per column
 var _col_vp: SubViewport
 var _col_mat: ShaderMaterial
@@ -514,8 +513,7 @@ func _build_veil(sky) -> void:
 	_veil_mi.extra_cull_margin = 16384.0
 	(G.world_root if G.world_root else self).add_child(_veil_mi)
 	_veil_src = sky.sky_mat
-	for k in ["cloud_plan", "cloud_billow"]:
-		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
+	_veil_mat.set_shader_parameter("cloud_view", _veil_src.get_shader_parameter("cloud_view"))
 	var P = G.sys("player")
 	if P and P.has_method("sea_level"):
 		_veil_mat.set_shader_parameter("sea_level", float(P.sea_level()))
@@ -564,7 +562,7 @@ func _build_column() -> void:
 	_col_mat.set_shader_parameter("cell_m", Vector2(_col_span / _col_size, _col_span / (4.0 * _col_size)))
 	_col_mat.set_shader_parameter("steps", 5 if _tier < 0.5 else 7 if _tier < 0.9 else 9)
 	for k in ["cloud_plan", "cloud_billow"]:
-		_col_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
+		_col_mat.set_shader_parameter(k, G.sys("sky").clouds.mat.get_shader_parameter(k))
 	_col_vp = _survey_viewport("cloud_column", _col_size, _col_mat)
 	var blur := ShaderMaterial.new()
 	blur.shader = COLUMN_BLUR_SHADER
@@ -619,7 +617,7 @@ func _update_column(sky, cam: Camera3D, base: float) -> void:
 	var x := roundf((p.x + sun.x * offset) / snap) * snap - _col_span * 0.5
 	var z := roundf((p.z + sun.z * offset) / snap) * snap - _col_span * 0.5
 	var t: float = sky.time
-	var shape: Vector4 = _veil_src.get_shader_parameter("cloud_shape")
+	var shape: Vector4 = sky.clouds.mat.get_shader_parameter("cloud_shape")
 	if _col_box.w > 0.0 and _col_x == x and _col_z == z and absf(t - _col_t) < 0.18 \
 			and absf(shape.x - _col_last.x) < 0.009 and absf(sun.y - _col_last.y) < 0.003:
 		return
@@ -653,25 +651,17 @@ func _draw_veil(sky) -> void:
 	var sun_y: float = sky.sun_dir.y
 	var shafts := minf(1.0, float(look.get("shafts", 1.0)) * (1.0 - float(state.eclipse)) * (1.0 - float(state.night)) * (1.0 - overcast * 0.91)
 		* (1.0 - smoothstep(base - 2.0, base + 19.0, y)) * smoothstep(0.025, 0.14, sun_y) * (1.0 - smoothstep(0.28, 0.38, sun_y)) * (1.0 + float(state.warmth) * 0.19))
-	var deck := y > base - 160.0
 	# the survey also casts the land's cloud shadows: drawn whenever the sun is up (web sky.js updateMap every frame)
 	var q = G.quality if "quality" in G else {}
 	if shafts > 0.001 or not (q is Dictionary) or bool(q.get("cloud_shadows", true)):
 		_update_column(sky, cam, base)
-	_veil_mi.visible = deck or shafts > 0.001
-	# the deck marches every downward ray, so the dome leaves those clouds to it (render/sky.gdshader veil_below)
-	if deck != _veil_below:
-		_veil_below = deck
-		_veil_src.set_shader_parameter("veil_below", deck)
-	if not _veil_mi.visible:
-		return
-	_veil_mat.set_shader_parameter("deck", deck)
+	_veil_mi.visible = true
 	_veil_mat.set_shader_parameter("shaft_k", shafts)
 	if shafts > 0.001:
 		_veil_mat.set_shader_parameter("air_box", _air_box(cam))
 	var low := 1.0 - smoothstep(0.10, 0.34, sun_y)   # gold only while the sun is low
 	_veil_mat.set_shader_parameter("shaft_col", Vector3(1.0, 0.96 - low * 0.13, 0.90 - low * 0.32))
-	for k in ["cloud_shape", "cloud_lit", "cloud_mid", "cloud_sh", "cloud_belly", "cloud_rim", "sun_vis", "cloud_steps"]:
+	for k in ["cloud_lit", "cloud_mid", "cloud_sh", "cloud_belly", "cloud_rim", "sun_vis"]:
 		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
 
 

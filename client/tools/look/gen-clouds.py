@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """gen-clouds.py [billow] [plan] [--out=render/tex] [--view=<folder>]   the cloud textures (docs/systems/sky.md, "Clouds")
 
-All original, from a fixed seed; needs numpy. Runs in under a minute.
- cloud_billow.png  the cauliflower: three octaves of round lobes (each point's height over its nearest lobe centre, in
-                   a tile that repeats on every axis), 96^3, R = height, GBA = its gradient, so one read gives the
-                   surface and the way it faces. The slices of every mip level lie in rows (systems/sky make_volume).
- cloud_plan.png    where the clouds stand, seen from above: clusters of turrets about 5 km apart, small puffs between,
-                   a tile of 12 km. RG = height field (16 bit over two channels, still linear to filter), BA = its
-                   gradient. Its levels are laid out so that a threshold opens a known share of the sky (COVER).
+All original, from a fixed seed; needs numpy and Pillow. Runs in about a minute.
+ cloud_billow.png  the cauliflower: three octaves of round lobes, each as high as it is wide (a point's height over its
+                   nearest lobe centre), in a tile that repeats on every axis, 96^3. R = height, GBA = its gradient, so one
+                   read gives the surface and the way it faces. The slices of every mip level lie in rows
+                   (systems/sky/sky.gd make_billow).
+ cloud_plan.png    where the clouds stand, seen from above, a tile of 12 km: masses about 5 km apart, each a massif of
+                   towers with smaller ones on their shoulders, and flocks of small puffs between. RG = height field (16 bit
+                   over two channels, still linear to filter), BA = its gradient. A threshold opens the sky: what stands
+                   over it is cloud, the higher the taller; its levels are laid out so that a threshold covers a known
+                   share of the sky (COVER).
+ cloud_near.png    the same tile, coarse: RGB = the tallest of the plan within 120, 360 and 1000 m of a point (and the lobes'
+                   own reach). A ray that finds nothing tall enough there jumps that far.
 """
 import sys
 import numpy as np
@@ -15,16 +20,25 @@ from PIL import Image
 
 SEED = 20261223
 BILLOW_N = 96
-BILLOW_CELLS = (4, 9, 20)          # lobes per tile edge
-BILLOW_AMP = (0.60, 0.28, 0.12)    # as high as they are wide
-PLAN_N = 512
-PLAN_M = 12000.0                   # tile (m); render/look.gdshaderinc MV_CLOUD_TILE
+BILLOW_CELLS = (5, 11, 24)         # lobes per tile edge: 128, 58 and 27 m at the shader's 640 m a tile
+BILLOW_AMP = (0.54, 0.30, 0.16)
+GRAD = 24.0                        # the stored gradient spans -GRAD .. GRAD per tile (cloud_density.gdshaderinc BILLOW_GRAD)
+PLAN_N = 768
+PLAN_M = 12000.0                   # tile, m (CLOUD_TILE)
+PLAN_TOP = 1.25                    # the height field's full scale
+PLAN_GRAD = 0.005                  # its stored gradient's full scale, per m
+CLEAR = 0.62                       # the threshold of a fair day, which the masses are laid out for
+NEAR_N = 256
+NEAR_M = (120.0, 360.0, 1000.0)    # how far a ray may jump (cloud_trace.gdshaderinc CLOUD_JUMP)
+LOBE_M = 46.0                      # how far a lobe stands out of the smooth body at most (cloud_density cloud_ruffle)
+DEPTH_M = 700.0 * 0.93             # the tallest smooth crown over the foot (systems/sky CLEAR_CLOUD_DEPTH, cloud_density CROWN)
+FULL = 0.52                        # how far over the threshold the plan stands there (cloud_density cloud_full)
 
 
 def lobes(n, cells, rng):
     """height 0..1 over the nearest lobe centre, and its gradient per tile; jittered grid, sizes vary"""
-    c = (np.stack(np.meshgrid(*[np.arange(cells)] * 3, indexing="ij"), -1) + 0.12 + 0.76 * rng.random((cells,) * 3 + (3,))) / cells
-    size = (0.80 + 0.42 * rng.random((cells,) * 3)) / cells
+    c = (np.stack(np.meshgrid(*[np.arange(cells)] * 3, indexing="ij"), -1) + 0.14 + 0.72 * rng.random((cells,) * 3 + (3,))) / cells
+    size = 0.92 * np.exp(rng.normal(0.0, 0.20, (cells,) * 3)).clip(0.7, 1.35) / cells
     g = (np.arange(n) + 0.5) / n
     p = np.stack(np.meshgrid(g, g, g, indexing="ij"), -1).astype(np.float32)
     ip = np.floor(p * cells).astype(int)
@@ -77,9 +91,7 @@ def billow(out, view):
         Image.fromarray((np.clip(np.concatenate([h[:, :, 20], h[:, :, 50], h[:, 30, :]], 1), 0, 1) * 255).astype(np.uint8)).resize((1152, 384), 1).save(view + "/billow.png")
 
 
-GRAD = 24.0      # the stored gradient spans -GRAD .. GRAD per tile (render: MV_BILLOW_GRAD)
-
-# share of the sky covered at a threshold (systems/sky _cloud_field: .75 - .55 cover, + .07 on a clear day); under .55 the
+# share of the sky covered at a threshold (systems/sky _cloud_field: .70 - .52 cover, + .07 on a clear day); under .55 the
 # rolling floor closes the deck by these shares
 COVER = [(0.20, 1.0), (0.27, 0.99), (0.34, 0.90), (0.41, 0.64), (0.475, 0.34), (0.55, 0.12), (0.60, 0.02), (0.66, 0.0)]
 
@@ -88,74 +100,116 @@ def wrap(d):
     return d - np.round(d / PLAN_M) * PLAN_M
 
 
+def noise(rng, n, wave, fall=1.0):
+    """smooth tiling noise, standard deviation 1; wave = its shortest wave in m"""
+    q = np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n))
+    k = PLAN_M / wave
+    a = np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * np.where(q > 0, np.exp(-(q / k) ** 2) / np.maximum(q, 2.0) ** fall, 0)).real
+    return a / a.std()
+
+
+def over(height):
+    """how far over the threshold the plan must stand for a crown this high (m): cloud_mass backwards"""
+    return FULL * (1.0 - np.sqrt(1.0 - np.minimum(height / DEPTH_M, 0.97)))
+
+
+def massif(rng, hub, size, parts):
+    """One mass: a low common body, a row of towers rising to the tallest, smaller towers on their shoulders and foothills
+    round the foot. parts gets (x, z, radius, height), all in m."""
+    heading = rng.random() * np.pi
+    axis = np.array([np.cos(heading), np.sin(heading)])
+    side = np.array([-axis[1], axis[0]])
+    half = 1050.0 * size
+    count = int(3 + 5 * size)
+    crown = rng.random() * 0.9 - 0.45                                        # where along the row the tallest stands
+    add = lambda p, r, high: parts.append((hub[0] + p[0], hub[1] + p[1], r, high))
+    for k in range(5):                                                       # the common body
+        along = (k / 4.0 - 0.5) * 2.0
+        add(axis * (along * 0.80 * half + rng.normal(0, 60.0)) + side * rng.normal(0, 120.0 * size),
+            (360.0 + 140.0 * rng.random()) * (0.6 + 0.4 * size) * (1.0 - 0.25 * abs(along)), (240.0 + 120.0 * rng.random()) * (0.6 + 0.4 * size))
+    for k in range(count):                                                   # the towers
+        along = ((k + 0.35 * rng.normal()) / max(count - 1, 1) - 0.5) * 2.0
+        at = axis * (along * 0.86 * half) + side * rng.normal(0, 170.0 * size)
+        high = 640.0 * (0.62 + 0.38 * size) * (1.02 - 0.55 * abs(along - crown) ** 1.2 - 0.24 * rng.random())
+        r = (0.46 + 0.22 * rng.random()) * high + 60.0
+        add(at, r, high)
+        for j in range(rng.integers(5, 9)):                                  # their shoulders: smaller, a step lower
+            a, d = rng.random() * 2.0 * np.pi, r * (0.60 + 0.60 * rng.random())
+            add(at + d * np.array([np.cos(a), np.sin(a)]), r * (0.42 + 0.28 * rng.random()), high * (0.46 + 0.46 * rng.random()))
+    for k in range(int(16 + 22 * size)):                                     # foothills
+        along, d = rng.random() * 2.3 - 1.15, (150.0 + 210.0 * rng.random()) * (0.6 + 0.4 * size) * rng.choice([-1, 1])
+        r = 90.0 + 130.0 * rng.random()
+        add(axis * along * half + side * d * np.sqrt(max(1.25 - along * along, 0.05)), r, r * (0.75 + 0.95 * rng.random()))
+
+
 def plan(out, view):
     rng = np.random.default_rng(SEED + 1)
     n = PLAN_N
     ax = (np.arange(n) + 0.5) / n * PLAN_M
     X, Z = np.meshgrid(ax, ax)                                               # lines = z, columns = x
-    # Every turret is the same paraboloid, only more or less of it rises over the threshold: a small cloud is a low one.
-    # The masses: six, no two closer than 4 km; each a wandering row of turrets, tallest near its middle.
-    hubs = []
+    warp = 46.0                                                              # no turret stays a perfect round
+    X, Z = X + warp * noise(rng, n, 420.0, 0.6), Z + warp * noise(rng, n, 420.0, 0.6)
+    hubs = []                                                                # six masses, no two closer than 4 km
     while len(hubs) < 6:
         p = rng.random(2) * PLAN_M
         if all(np.hypot(*wrap(p - q)) > 4000.0 for q in hubs):
             hubs.append(p)
-    parts = []                                                               # x, z, radius, peak
-    for i, hub in enumerate(hubs):
-        size = [1.0, 0.62, 1.15, 0.45, 0.85, 0.7][i]
-        heading = rng.random() * np.pi
-        axis = np.array([np.cos(heading), np.sin(heading)])
-        side = np.array([-axis[1], axis[0]])
-        count = int(4 + 6 * size)
-        crown = rng.random() * 0.7 - 0.35                                    # where along the row the tallest stands
-        for k in range(count):
-            along = (k / max(count - 1, 1) - 0.5) * 2.0
-            off = axis * (along * 1150.0 * size + rng.normal(0, 90.0)) + side * rng.normal(0, 260.0 * size)
-            peak = 1.13 * (0.75 + 0.25 * size) - 0.30 * abs(along - crown) - 0.13 * rng.random()
-            parts.append((hub[0] + off[0], hub[1] + off[1], TURRET * (0.85 + 0.5 * rng.random()), peak))
-        for k in range(3):                                                   # the common body they rise from
-            off = axis * ((k - 1) * 720.0 * size + rng.normal(0, 120.0)) + side * rng.normal(0, 150.0)
-            parts.append((hub[0] + off[0], hub[1] + off[1], 1250.0 * (0.6 + 0.4 * size), 0.73 + 0.05 * rng.random()))
-        for k in range(int(8 + 9 * size)):                                   # shoulders round its foot
-            along, d = rng.random() * 2.4 - 1.2, (330.0 + 480.0 * rng.random()) * (1 if rng.random() < 0.5 else -1)
-            off = axis * along * 1150.0 * size + side * d
-            parts.append((hub[0] + off[0], hub[1] + off[1], TURRET * (0.7 + 0.4 * rng.random()), 0.70 + 0.13 * rng.random()))
-    for k in range(120):                                                     # fair-weather puffs over the open land between
-        at = rng.random(2) * PLAN_M
-        for j in range(rng.integers(1, 4)):
-            parts.append((at[0] + rng.normal(0, 130.0), at[1] + rng.normal(0, 130.0), TURRET * (0.7 + 0.5 * rng.random()), 0.56 + 0.21 * rng.random() ** 1.3))
-    kk = 0.03                                                                # how softly neighbours grow together
+    parts = []
+    for hub, size in zip(hubs, (1.0, 0.62, 1.15, 0.45, 0.85, 0.7)):
+        massif(rng, hub, size, parts)
+    for k in range(95):                                                      # flocks of fair-weather puffs over the open land
+        at, big = rng.random(2) * PLAN_M, rng.random() ** 1.6
+        if min(np.hypot(*wrap(at - q)) for q in hubs) < 1500.0:
+            continue
+        a = rng.random() * np.pi
+        for j in range(rng.integers(3, 8)):
+            along = rng.normal(0, 60.0 + 130.0 * big)
+            r = (75.0 + 110.0 * big) * (0.6 + 0.7 * rng.random())
+            parts.append((at[0] + along * np.cos(a) + rng.normal(0, 55.0), at[1] + along * np.sin(a) + rng.normal(0, 55.0), r, r * (0.60 + 0.65 * rng.random())))
+    # every one a paraboloid: a smooth union of them all, over nothing
+    kk = 0.018
     acc = np.zeros((n, n))
-    for x, z, r, peak in parts:
-        acc += np.exp((peak - 0.42 * (wrap(X - x) ** 2 + wrap(Z - z) ** 2) / (r * r)) / kk)
-    f = kk * np.log(acc + 1e-300)
+    for x, z, r, high in parts:
+        top = over(high)
+        r2 = (wrap(X - x) ** 2 + wrap(Z - z) ** 2) / (r * r)
+        acc += np.exp(np.clip((top - (top + 0.02) * r2 * (0.55 + 0.45 * np.minimum(r2, 4.0))) / kk, -60.0, 60.0)) - np.exp(-60.0)
+    f = CLEAR + np.clip(kk * np.log(acc + 1e-26), -0.6, None)
     # a rolling floor, so a grey sky closes in lumps
-    fx, fz = np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n)
-    q = np.hypot(fx, fz)
-    spec = np.where(q > 0, np.exp(-(q / 20.0) ** 2) / np.maximum(q, 2.0) ** 0.7, 0)
-    fl = np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * spec).real
+    fl = noise(rng, n, 600.0, 0.7)
     share = np.array([c for _, c in COVER][::-1])
     level = np.array([t for t, _ in COVER][::-1])
     fl = np.interp(fl, np.sort(fl.ravel()), np.interp(1.0 - (np.arange(n * n) + 0.5) / (n * n), share, level))
-    f = np.fft.ifft2(np.fft.fft2(kk * np.logaddexp(f / kk, fl / kk)) * np.exp(-(q / 110.0) ** 2)).real
+    q = np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n))
+    f = np.fft.ifft2(np.fft.fft2(0.03 * np.logaddexp(f / 0.03, fl / 0.03)) * np.exp(-(q / 170.0) ** 2)).real
     fr = np.clip(f / PLAN_TOP, 0, 1)
     gx = (np.roll(f, -1, 1) - np.roll(f, 1, 1)) / (2 * PLAN_M / n)
     gz = (np.roll(f, -1, 0) - np.roll(f, 1, 0)) / (2 * PLAN_M / n)
-    print("plan: top %.2f, gradient p99.9 %.5f / m; covered " % (f.max(), np.percentile(np.hypot(gx, gz), 99.9))
+    print("plan: %d parts, top %.2f, gradient p99 %.5f p99.9 %.5f max %.5f / m; covered " % (len(parts), f.max(), *np.percentile(np.hypot(gx, gz), (99, 99.9, 100)))
           + " ".join("%.2f:%.2f" % (t, (f > t).mean()) for t in (0.34, 0.41, 0.475, 0.55, 0.6, 0.64, 0.68, 0.72, 0.8, 0.9)))
     v = np.floor(fr * 65535 + 0.5)
     hi = np.floor(v / 256.0)
     lo = v - hi * 256.0
     enc = lambda g: np.clip(g / (2 * PLAN_GRAD) + 0.5, 0, 1) * 255 + 0.5
     Image.fromarray(np.stack([hi, lo, enc(gx), enc(gz)], -1).astype(np.uint8), "RGBA").save(out + "/cloud_plan.png", optimize=True)
+    near = []
+    for reach in NEAR_M:                                                     # the tallest within a round of that reach
+        k = int(np.ceil((reach + LOBE_M + PLAN_M / NEAR_N) / (PLAN_M / n)))
+        top = f.copy()
+        for dz in range(-k, k + 1):
+            w = int(np.sqrt(k * k - dz * dz))
+            row = np.roll(f, dz, 0)
+            run, best = 1, row                                               # the tallest of 2 w + 1 along the line, by doubling
+            while run * 2 <= 2 * w + 1:
+                best = np.maximum(best, np.roll(best, -run, 1))
+                run *= 2
+            best = np.maximum(np.roll(best, w, 1), np.roll(best, run - 1 - w, 1))
+            top = np.maximum(top, best)
+        per = n // NEAR_N
+        near.append(np.ceil(np.clip(top.reshape(NEAR_N, per, NEAR_N, per).max((1, 3)) / PLAN_TOP, 0, 1) * 255.0))
+    Image.fromarray(np.stack(near, -1).astype(np.uint8), "RGB").save(out + "/cloud_near.png", optimize=True)
     if view:
-        Image.fromarray((fr * 255).astype(np.uint8)).save(view + "/plan.png")
-        Image.fromarray(((f > 0.68) * 120 + (f > 0.475) * 70 + (f > 0.8) * 65).astype(np.uint8)).save(view + "/plan_t.png")
+        Image.fromarray((np.clip((f - 0.55) / 0.55, 0, 1) * 255).astype(np.uint8)).save(view + "/plan.png")
 
-
-TURRET = 385.0      # m: a turret's radius where it stands .42 over the threshold
-PLAN_TOP = 1.25     # the height field's full scale (render: MV_PLAN_TOP)
-PLAN_GRAD = 0.004   # per metre (render: MV_PLAN_GRAD)
 
 if __name__ == "__main__":
     opt = {a.split("=")[0]: a.split("=")[1] for a in sys.argv[1:] if a.startswith("--")}

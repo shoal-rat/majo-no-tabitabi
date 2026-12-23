@@ -1,15 +1,16 @@
 // The cumulus as one solid (docs/systems/sky.md "Clouds"), shared by the sky dome, the clouds over the land
 // (cloud_veil.gdshader) and the survey of their shadows (cloud_column.gdshader). Needs render/look.gdshaderinc.
-// cloud_body() is above 0 inside a cloud and falls through 0 at its surface: a plan of turrets (cloud_plan.png) opened by
-// the weather's threshold, a rise that rounds every turret into a dome over a flat foot, and cauliflower lobes
-// (cloud_billow.png). Both maps carry their own gradient, so a point on the surface knows which way it faces.
+// cloud_body() is about how many metres a point lies inside a cloud (below 0: outside of all): a plan of towers
+// (cloud_plan.png) opened by the weather's threshold, a rise that rounds every tower into a dome over a flat foot, and
+// cauliflower lobes (cloud_billow.png) that push that surface out and in by metres. Both maps carry their own gradient,
+// so a point on the surface knows which way it faces.
 
 uniform sampler2D cloud_plan : filter_linear_mipmap, repeat_enable;
 uniform sampler3D cloud_billow : filter_linear_mipmap, repeat_enable;
-uniform vec4 cloud_shape = vec4(0.65, 0.3, 1.0, 0.0);   // threshold, sheet (a grey deck) 0..1, extinction, churn 0..1
+uniform vec4 cloud_shape = vec4(0.62, 0.3, 1.0, 0.0);   // threshold, sheet (a grey deck) 0..1, extinction, churn 0..1
 
 const float CLOUD_TILE = 12000.0;      // m, tools/look/gen-clouds.py PLAN_M
-const float PLAN_TOP = 1.25, PLAN_GRAD = 0.004;
+const float PLAN_TOP = 1.25, PLAN_GRAD = 0.005;
 const float BILLOW_M = 640.0, BILLOW_MEAN = 0.66, BILLOW_GRAD = 24.0;
 const vec2 BILLOW_TURN = vec2(0.857, 0.515);   // cos, sin: the lobes' tile stands askew to the plan's
 
@@ -30,42 +31,51 @@ vec3 cloud_plan_at(vec2 xz, float lod) {
 	return vec3(dot(t.rg, vec2(65280.0, 255.0)) * (PLAN_TOP / 65535.0) - cloud_dry(xz), (t.ba - 0.5) * (2.0 * PLAN_GRAD));
 }
 
-// How much more of the plan a height asks for: a small cloud stays low and flat, a broad one towers up, the tallest
-// rounded off under the row's top; all of them over a flat foot.
-float cloud_rise(float h) {
-	float foot = max(0.0, 1.0 - h * 7.0);
-	return mix(1.0, 0.5, cloud_shape.y) * (0.38 * h - 0.19 * h * h - 0.14 * log(max(1.0 - h * h, 0.002))) + 0.55 * foot * foot * foot;
-}
-float cloud_rise_slope(float h) {
-	float foot = max(0.0, 1.0 - h * 7.0);
-	return mix(1.0, 0.5, cloud_shape.y) * (0.38 - 0.38 * h + 0.28 * h / max(1.0 - h * h, 0.002)) - 11.55 * foot * foot;
+// Metres from p to the surface of the smooth body (> 0 inside), g the way out of it (unit), h the height in the layer 0..1,
+// q how far the plan stands over the threshold (how thick the cloud is there).
+// The crown is a height field over the plan: a small cloud stays low, a broad one towers up, and its walls steepen toward
+// the foot. The foot is flat, its rim curving up toward the cloud's edge. The two meet in a round.
+const float CLOUD_ROUND = 46.0;   // m
+const float CROWN = 0.93;         // the tallest smooth crown in the layer's height; its lobes fill the rest
+float cloud_full() { return mix(0.52, 0.30, cloud_shape.y); }   // the plan's height over the threshold that fills the layer
+float cloud_mass(vec3 p, float lod, out vec3 g, out float h, out float q) {
+	float y = p.y - mv_cloud.y;
+	h = y / mv_cloud_depth;
+	vec3 pl = cloud_plan_at(p.xz, lod);
+	q = pl.x - cloud_shape.x;
+	float full = cloud_full(), left = 1.0 - q / full;
+	float rise = mv_cloud_depth * CROWN * 2.0 / full * clamp(left, 0.0, 1.0);        // m of crown per unit of the plan
+	float crown = mv_cloud_depth * CROWN * (q > 0.0 ? 1.0 - max(left, 0.0) * max(left, 0.0) : 2.0 * q / full);
+	vec3 gt = vec3(-rise * pl.y, 1.0, -rise * pl.z);
+	float slope = length(gt), top = (crown - y) / slope;
+	float rim = 26.0 * exp(-14.0 * max(q, -0.08)) * clamp(mv_cloud_depth / 420.0, 0.2, 1.0);
+	float foot = y - rim;
+	float k = clamp(0.5 + 0.5 * (foot - top) / CLOUD_ROUND, 0.0, 1.0);   // 1 the crown's side, 0 the foot's
+	g = normalize(mix(vec3(-14.0 * rim * pl.y, -1.0, -14.0 * rim * pl.z), gt / slope, k));
+	return mix(foot, top, k) - CLOUD_ROUND * k * (1.0 - k);
 }
 
-// the lobes' share, less of it on the flat foot
-float cloud_ruffle(float h) { return mix(0.26, 0.12, cloud_shape.y) * (0.45 + 0.55 * smoothstep(0.0, 0.3, h)); }
+// how far the lobes stand out (m, from the deepest crease to the highest crest): less on the flat foot, less on a thin deck
+float cloud_ruffle(float h) {
+	return mix(24.0, 128.0, smoothstep(0.02, 0.13, h)) * clamp(mv_cloud_depth / 420.0, 0.25, 1.0);
+}
 
 vec3 cloud_billow_uv(vec3 p) {
 	vec2 q = p.xz + mv_cloud_flow.xy;
 	return vec3(q.x * BILLOW_TURN.x - q.y * BILLOW_TURN.y, p.y, q.x * BILLOW_TURN.y + q.y * BILLOW_TURN.x) / BILLOW_M - vec3(0.0, cloud_shape.w, 0.0);
 }
 
-// the turrets alone (one read): what throws shade
-float cloud_mass(vec3 p, float lod) {
-	float h = (p.y - mv_cloud.y) / mv_cloud_depth;
-	if (h <= 0.0 || h >= 1.0) return -1.0;
-	return cloud_plan_at(p.xz, lod).x - cloud_shape.x - cloud_rise(h);
-}
-
-// the whole body; the lobes are read only where they can matter
+// the whole body; the lobes are read only where they can matter, and the farther out they reach the flatter they are, so
+// that none comes loose
 float cloud_body(vec3 p, float lod) {
-	float h = (p.y - mv_cloud.y) / mv_cloud_depth;
-	if (h <= 0.0 || h >= 1.0) return -1.0;
-	float m = cloud_plan_at(p.xz, max(lod - 1.8, 0.0)).x - cloud_shape.x - cloud_rise(h), r = cloud_ruffle(h);
-	if (m < -0.36 * r || m > 0.68 * r) return m;
-	return m + r * (textureLod(cloud_billow, cloud_billow_uv(p), lod).r - BILLOW_MEAN);
+	vec3 g;
+	float h, q, s = cloud_mass(p, max(lod - 1.2, 0.0), g, h, q), r = cloud_ruffle(h);
+	if (s < -0.40 * r) return s;
+	if (s > 0.70 * r) return s - 0.66 * r;
+	return s + r * (textureLod(cloud_billow, cloud_billow_uv(p), lod).r - BILLOW_MEAN) * smoothstep(-0.38, -0.20, s / r);
 }
 
 // 0..1 for the light's way through (the survey): soft over the first metres
 float cloud_density(vec3 p) {
-	return smoothstep(-0.02, 0.10, cloud_body(p, 1.0)) * cloud_shape.z;
+	return smoothstep(-10.0, 45.0, cloud_body(p, 1.0)) * cloud_shape.z;
 }
