@@ -239,9 +239,12 @@ vec3 w_river(vec2 p, vec2 dx, vec2 dy, float t) {
 	vec2 wander = (textureLod(look_noise, p / 11.0, 0.0).rg - 0.5) * 1.5;      // the threads bend round what lies on the bed
 	f = f * f * (3.0 - 2.0 * f);
 	vec3 sum = vec3(0.0);
+	float all = 0.0;
 	for (int i = 0; i < 4; i++) {
 		vec2 o = vec2(float(i & 1), float(i >> 1));
 		vec2 m = mix(1.0 - f, f, o);
+		float k = m.x * m.y - 0.05;
+		if (k <= 0.0) continue;        // most points lie well inside one or two patches
 		vec2 v = (textureLod(flow_tex, ((c + o + 0.5) * 5.0 - flow_rect.xy) * flow_rect.z, 0.0).rg - 0.50196) * 6.0;
 		float sp = length(v);
 		vec2 d = sp > 0.02 ? v / sp : vec2(0.8, 0.6), n = vec2(-d.y, d.x);
@@ -249,9 +252,10 @@ vec3 w_river(vec2 p, vec2 dx, vec2 dy, float t) {
 		vec2 gx = vec2(dot(dx, n), dot(dx, d)), gy = vec2(dot(dy, n), dot(dy, d));
 		vec4 a = textureGrad(wave_tex, vec3(r / A + seed, 0.0), gx / A, gy / A);
 		float b = textureGrad(wave_tex, vec3((r + wander) / B - seed, 1.0), gx / B, gy / B).a;
-		sum += m.x * m.y * vec3(n * (a.r - 0.5) * 6.0 + d * (a.g - 0.5) * 2.4, b);
+		sum += k * vec3(n * (a.r - 0.5) * 6.0 + d * (a.g - 0.5) * 2.4, b);
+		all += k;
 	}
-	return sum;
+	return sum / all;
 }
 
 // How far (m) the scene stands before the water plane at a clip point: > 0 where something covers the plane there.
@@ -304,7 +308,7 @@ vec4 w_walk(vec3 o, vec3 d, mat4 pm, vec3 ip, float blur) {
 
 // foam from its cover: closed at 1, thinning into lace and threads; far = the lace is too fine to draw, its share stays
 float w_lace(float cover, float lace, float far) {
-	float w = max(mix(0.13, 0.42, far), 0.8 * fwidth(lace + cover));       // an edge is never sharper than a pixel
+	float w = max(mix(0.16, 0.42, far), 0.8 * fwidth(lace + cover));       // an edge is never sharper than a pixel
 	float f = smoothstep(1.0 - cover - w, 1.0 - cover + w, lace) * smoothstep(0.03, 0.22, cover);
 	return f * mix(sqrt(f), 1.0, far);      // white over dark looks wider than it is: half a pixel of it counts for a third
 }
@@ -363,7 +367,7 @@ void fragment() {
 	float open_sea = (1.0 - fresh) * smoothstep(3.0, 9.0, depth);
 	float bay = clear_bay.w > 0.0 ? 1.0 - smoothstep(0.82, 1.12, length((p - clear_bay.xy) / clear_bay.zw)) : 0.0;
 	float shoal = smoothstep(0.15, 3.0, depth);      // waves lie down over the shallows
-	float night = mv_sky.x, grey = mv_sky.z, rain = mv_weather.x;
+	float night = mv_sky.x, grey = mv_sky.z, rain = mv_weather.x, low = mv_sky.y * (1.0 - grey);      // low: a low sun in a clear sky
 
 	// ---- the waves' slope
 	vec4 mac = textureLod(look_noise, p / 610.0 + vec2(t * 0.0011, t * 0.0007), 0.0);
@@ -372,8 +376,12 @@ void fragment() {
 		* (0.72 + 0.34 * mv_wind.z) * (0.35 + gust);
 	float near_k = 1.0 - smoothstep(30.0, 110.0, dist), far_k = smoothstep(45.0, 220.0, dist);
 	vec2 bent = p + (mac.rg - 0.5) * 46.0;      // no crest runs dead straight
-	vec3 wa = w_wave(bent, vec2(0.819, 0.574), 59.0, 2.1, vec2(0.0));
-	vec3 wb = w_wave(bent, vec2(0.996, 0.087), 43.0, 1.7, vec2(0.37, 0.61));
+	vec3 wa = vec3(0.0), wb = vec3(0.0);
+	float held = 1.0 - smoothstep(3.0, 5.0, pl);        // farther out a pixel is longer than these waves: only the long ones are left
+	if (held > 0.0) {
+		wa = w_wave(bent, vec2(0.819, 0.574), 59.0, 2.1, vec2(0.0)) * held;
+		wb = w_wave(bent, vec2(0.996, 0.087), 43.0, 1.7, vec2(0.37, 0.61)) * held;
+	}
 	vec2 g = wa.xy * 0.076 + wb.xy * 0.065;
 	float crest = wa.z * 0.6 + wb.z * 0.5;
 	if (near_k > 0.0) {
@@ -452,13 +460,13 @@ void fragment() {
 		carry = beach.xy * clamp(surf.w, -3.0, 5.0);
 		edge_k = 1.0 - smoothstep(0.1, 1.4, depth / beach.z);
 	}
-	if (contact_taps > 0 && dist < 420.0) {
+	if (contact_taps > 0 && dist < 300.0 && off < 110.0) {        // nothing stands in the water farther out
 		mat4 pv = PROJECTION_MATRIX * VIEW_MATRIX;
 		vec4 c0 = pv * vec4(v_wp, 1.0);
 		vec3 ip = vec3(INV_PROJECTION_MATRIX[3][2], INV_PROJECTION_MATRIX[2][3], INV_PROJECTION_MATRIX[3][3]);
 		vec4 n = textureLod(look_noise, p / 7.0 + vec2(t * 0.013, -t * 0.009), log2(max(px * 73.0, 1.0)));
 		float r = clamp(dist * 0.011, mix(0.55, 0.16, fresh), 5.0) * (0.45 + 1.1 * n.r) * (0.86 + 0.14 * sin(t * 0.9 + n.b * 9.0));
-		float touch = w_contact(c0, pv[0], pv[2], ip, r, textureLod(look_noise, p / 31.0, 3.0).g * 9.0) * (1.0 - smoothstep(300.0, 420.0, dist));
+		float touch = w_contact(c0, pv[0], pv[2], ip, r, textureLod(look_noise, p / 31.0, 3.0).g * 9.0) * (1.0 - smoothstep(210.0, 300.0, dist)) * (1.0 - smoothstep(80.0, 110.0, off));
 		// still water makes no foam, and a river only round what stands out in its current, not along its bank
 		float off_bank = river > 0.02 && mapped ? depth / mv_beach(data_tex, du, 1.5 / data_half).z : 9.0;
 		float ring = smoothstep(0.05, 0.62, touch) * mix(0.95, 0.55, fresh) * (1.0 - 0.9 * cm) * smoothstep(r * 0.9, r * 2.2 + 0.1, off_bank);
@@ -506,17 +514,18 @@ void fragment() {
 		vec2 q = p + vec2(0.07, 0.04) * t + g * 1.2;
 		float blot = texture(wave_tex, vec3(q / 8.3 + 0.17, 1.0)).b - 0.5;
 		airy = clamp(max(0.80 * trail * trail, smoothstep(0.01, 0.36, pr.w)) + 0.5 * blot * trail, 0.0, 1.0) * (1.0 - smoothstep(90.0, 220.0, dist) * 0.5);
-		float torn = max(0.36 * trail + 0.36 * smoothstep(0.90, 1.0, trail), 0.42 * smoothstep(0.04, 0.55, pr.w) + 0.46 * smoothstep(0.50, 0.92, pr.w)) * (0.90 + 0.5 * blot);
+		float torn = max(0.42 * trail + 0.16 * smoothstep(0.92, 1.0, trail), 0.50 * smoothstep(0.03, 0.55, pr.w) + 0.36 * smoothstep(0.58, 0.86, pr.w)) * (0.90 + 0.6 * blot);
 		float l = mix(texture(wave_tex, vec3(q / 2.3, 1.0)).r, texture(wave_tex, vec3(vec2(-q.y, q.x) / 1.27 + 0.4, 1.0)).g, 0.42);
 		float w = w_lace(torn, l, smoothstep(0.04, 0.35, sqrt(px * pl) * 1.6));
-		if (w > foam) { foam = w; lump = l * 0.78 + torn * 0.16; }
+		// white along the bubbles' walls, the water's own aqua in the hollows between them
+		if (w > foam) { foam = w; lump = 0.02 + (l - 0.50) * 1.6 + 0.9 * blot + 0.22 * smoothstep(0.60, 0.90, pr.w); }
 	}
 	foam = max(foam, max(strand, lap));
 	if (cap > 0.02) {
 		float bub = texture(wave_tex, vec3((p + g * 2.0) / 4.3 + 0.5, 1.0)).r;
 		airy = max(airy, cap * 0.7);
 		cap = smoothstep(0.12, 1.05, cap * (0.25 + 0.95 * bub)) * 0.8;
-		if (cap > foam) { foam = cap; lump = 0.15 + 0.7 * cap; }
+		if (cap > foam) { foam = cap; lump = 0.45 + 0.5 * cap; }
 	}
 	// close by, the tilt toward the eye settles into a few tones with soft edges between them: waves as brush strokes
 	vec2 fwd = view.xz / max(length(view.xz), 1e-3);
@@ -545,11 +554,13 @@ void fragment() {
 	body = mix(body, C_TURQ * 0.55 + body * 0.75, clamp(top, 0.0, 1.0) * 0.6 * (1.0 - fresh));
 	body *= 1.0 + 0.12 * lean * (1.0 - fresh);
 	body = mix(body, vec3(0.115, 0.700, 0.660), airy * 0.85 * (1.0 - 0.6 * grey));
-	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.160, 0.218, 0.272), 0.86 * grey);   // steel under a closed sky
-	body *= mix(vec3(1.0), vec3(0.50, 0.56, 0.78), mv_sky.y * (1.0 - grey));                          // the low sun leaves it to the sky
+	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.190, 0.222, 0.250), 0.90 * grey);   // steel under a closed sky
+	body *= mix(vec3(1.0), vec3(0.40, 0.43, 0.72), low);      // a low sun leaves the water to the sky
 
 	// ---- reflection by angle: down, the bed; flat, the sky and the banks. A rough sea never closes to a mirror
-	float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(-view, nw), 0.0, 1.0), 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
+	// (under a closed sky, which lights every face alike, the faces differ less)
+	vec3 nf = normalize(mix(nw, vec3(0.0, 1.0, 0.0), 0.45 * grey * (1.0 - fresh)));
+	float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(-view, nf), 0.0, 1.0), 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
 	// far off a pixel of a river holds many ripples: they blur its sky, they do not cut it to grain
 	vec3 R = reflect(view, normalize(vec3(-g.x, 1.0, -g.y) * vec3(1.0, 1.0 + 2.8 * fresh * smoothstep(5.0, 45.0, dist), 1.0)));
 	R.y = sqrt(R.y * R.y + 0.0064) + rough * 0.55;
@@ -561,16 +572,14 @@ void fragment() {
 		vec3 S = reflect(view, normalize(vec3(-g.x * 0.28, 1.0, -g.y * 0.28)));
 		S.y = sqrt(S.y * S.y + 0.0064) + rough * 0.55 + 0.03;
 		vec3 wide = w_sky(normalize(S)) * 0.4 + w_sky(normalize(S + vec3(0.0, 0.11, 0.0))) * 0.34 + w_sky(normalize(S + vec3(0.0, 0.26, 0.0))) * 0.26;
-		refl = max(wide + (w_dome(R.y) - w_dome(normalize(S).y + 0.09)) * 1.3 * (1.0 - 0.75 * grey), vec3(0.0)) * mix(vec3(0.62, 0.90, 1.04), vec3(0.78, 0.89, 0.98), grey);
+		// how much deeper the dome stands where this face looks: half its colour, all its shade; under a closed sky the shade alone
+		vec3 deep = w_dome(R.y) / max(w_dome(normalize(S).y + 0.09), vec3(0.02));
+		float shade = dot(deep, vec3(0.30, 0.50, 0.20));
+		deep = mix(mix(vec3(shade), deep, 0.55), vec3(mix(1.0, shade, 0.45)), grey);
+		refl = wide * min(deep, vec3(1.6)) * mix(mix(vec3(0.62, 0.90, 1.04), vec3(0.86, 0.93, 0.98), grey), vec3(1.00, 0.90, 0.92), low);
 	}
+	// still water mirrors the sky from the probe alone: patches of the screen's own sky left outlines at dusk
 	if (fresh > 0.01) refl = mix(refl, w_sky(R), fresh);
-	if (fresh > 0.05) {
-		// still water: the view's own sky where the reflected ray meets it on screen, sharp clouds and all
-		vec4 cl = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(R, 0.0));
-		vec2 su = cl.xy / max(cl.w, 1e-3) * 0.5 + 0.5, se = min(su, 1.0 - su);
-		float e = step(1e-3, cl.w) * smoothstep(0.0, 0.06, min(se.x, se.y)) * fresh * (1.0 - smoothstep(12.0, 55.0, cam.y - v_wp.y));
-		if (e > 0.01 && textureLod(depth_tex, su, 0.0).r <= 0.0) refl = mix(refl, w_view_light(textureLod(screen_tex, su, 0.0).rgb), e * 0.85);
-	}
 	// what stands round the water: rgb its light, a how much of the ray it takes. At a flat angle only the faces tilted
 	// toward the eye show, so the ray always turns up: banks draw out into upright strokes, and no strip of sky opens
 	// along a far waterline. Sideways it hardly moves, or trunks and masts turn into zigzags
@@ -616,6 +625,7 @@ void fragment() {
 	F = mix(F, max(F, mix(0.14, 0.50, smoothstep(0.60, 0.10, down)) * mix(0.5, 1.0, fresh)), seen.a);
 	F = max(F, 0.34 * pow(1.0 - clamp(dot(-view, nw), 0.0, 1.0), 3.0) * edge_k);      // the film the sand carries (mv_shore_ground)
 	F *= 1.0 - foam;
+	F = max(F, 0.46 * low * smoothstep(0.20, 0.03, down) * (1.0 - foam));      // the evening sky lies on the far sea
 	vec3 X = refl * F;
 	X += w_dome(0.35) * drops * 0.42 * (1.0 - foam);
 
@@ -672,6 +682,7 @@ void fragment() {
 			bed = w_view_light(bed) * exp(-SOAK * (path + depth * 0.7));
 			bed *= 1.0 + 1.1 * smoothstep(0.0, 0.35, below) * (1.0 - smoothstep(3.0, 9.0, below)) * (1.0 - 0.6 * fresh);
 			bed = mix(bed, dot(bed, vec3(0.30, 0.50, 0.20)) * vec3(0.74, 1.14, 1.04), 0.60 * smoothstep(0.04, 0.70, depth) * (1.0 - fresh));     // sand under a little sea is already aqua
+			bed = mix(bed, dot(bed, vec3(0.30, 0.50, 0.20)) * vec3(0.80, 1.00, 1.08), 0.6 * grey);
 			float ck = smoothstep(0.02, 0.35, below) * (1.0 - smoothstep(1.6, 5.0, below)) * (1.0 - smoothstep(60.0, 130.0, dist)) * smoothstep(0.03, 0.30, down) * sun_vis;
 			if (ck > 0.01) {
 				vec2 cu = hit.xz + mv_sun_dir.xz * below * 0.6;
@@ -707,7 +718,8 @@ void fragment() {
 	float rim = 1.0 - smoothstep(0.0, 0.034, down);
 	float haze = max(smoothstep(500.0, 3400.0, dist), 0.96 * rim * sqrt(rim)) * (1.0 - fresh);
 	if (haze > 0.0) {
-		X = mix(X, w_sky(normalize(vec3(view.x, 0.012, view.z))), haze);
+		// at dusk and under cloud half its own mirror, or the bright band under an island's foot would lift it off the sea
+		X = mix(X, mix(w_sky(normalize(vec3(view.x, 0.012, view.z))), refl, 0.5 * max(low, grey)), haze);
 		F = mix(F, 1.0, haze);
 	}
 	X += path_light * (1.0 - 0.45 * haze);

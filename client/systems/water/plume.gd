@@ -64,7 +64,6 @@ func setup(root: Node, tier: int, layer: int) -> void:
 	q.size = Vector2(2.0, 2.0)   # corners at +-1: the sprite's own uv
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://render/water_plume.gdshader")
-	mat.set_shader_parameter("look_noise", load("res://render/tex/noise4.png"))
 	q.material = mat
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -147,7 +146,7 @@ func spray(dt: float, tip: Vector3, surface: float, dx: float, dz: float, vx: fl
 		var along := randf_range(0.6, 0.85)
 		var out := side * randf_range(0.8, 3.5)
 		_emit(p.x, surface + randf_range(0.0, 0.1), p.z, vx * along + rx * out, randf_range(1.0, 3.5), vz * along + rz * out,
-			surface, randf_range(0.07, 0.19), 0.7, randf_range(0.40, 0.70), randf_range(0.30, 0.55), 13.0, 0.8, 0.04, 0.13)
+			surface, randf_range(0.07, 0.19), 0.7, randf_range(0.65, 0.95), randf_range(0.30, 0.55), 13.0, 0.8, 0.04, 0.13)
 	# spindrift: the finest beads wound up into the two vortices
 	for j in _count(2, 260.0 * r, dt):
 		var lat := randf_range(-2.2, 2.2)

@@ -21,7 +21,7 @@ uniform vec4 src_k = vec4(0.0);    // speed (m/s), drive 0..1 (0: no press), tur
 const float STEP = 0.025;                 // web STEP = 1 / 40
 const float WAVE_SPEED = 6.7;
 const float DECAY = 0.9740915;            // exp(-1.05 * STEP)
-const float FOAM_DECAY = 0.9417645;       // exp(-2.4 * STEP): the arms drag a fringe of froth 2-3 m wide behind them
+const float FOAM_DECAY = 0.9347272;       // exp(-2.7 * STEP): the arms drag a fringe of froth 2 m wide behind them
 
 vec3 old_at(ivec2 c) {
 	ivec2 o = c + shift;
@@ -87,7 +87,7 @@ void fragment() {
 		float k_wave = pow(WAVE_SPEED * STEP / cell, 2.0);
 		float d = (a - prev) * DECAY + k_wave * lap;
 		float next = (a + d * loss) * (0.985 + 0.015 * loss);
-		froth = max(froth * FOAM_DECAY, 0.8 * smoothstep(0.012, 0.112, -lap));   // every sharp crest breaks white
+		froth = max(froth * FOAM_DECAY, 0.88 * smoothstep(0.020, 0.140, -lap));   // every sharp crest breaks white
 		COLOR = vec4(next, a, froth, 1.0);
 	}
 }
