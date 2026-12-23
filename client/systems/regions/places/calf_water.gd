@@ -311,7 +311,7 @@ func _fall(b, q: Array, n: int) -> void:
 	var ledges := PackedFloat32Array([q[1]])          # (the steps grow towards the foot)
 	var sum := 0.0
 	for i in steps:
-		sum += 0.7 + 0.6 * i / steps + rng.randf_range(-0.22, 0.22)
+		sum += [1.5, 0.5, 1.05, 0.65, 1.9, 0.55, 1.25, 0.85][(i + n * 3) % 8] as float * (0.8 + 0.5 * i / steps)     # no two of a length
 		ledges.append(sum)
 	for i in range(1, steps + 1):
 		ledges[i] = lerpf(q[1], q[2], ledges[i] / sum)
@@ -321,23 +321,26 @@ func _fall(b, q: Array, n: int) -> void:
 		var tall := y0 - ledges[i + 1]
 		var k := (i + 0.5) / steps
 		var wide := lerpf(q[3], q[4], pow(k, 0.8)) * rng.randf_range(0.86, 1.14)
-		mid += rng.randf_range(-0.22, 0.22) * wide
+		mid += rng.randf_range(-0.30, 0.30) * wide
 		var pipes := maxi(4, int(wide * 2.0 / 1.75))
+		var reach := Vector2(rng.randf_range(0.42, 0.75), rng.randf_range(0.92, 1.12))      # a ledge juts out further on one side
+		if (i + n) % 2 == 0:
+			reach = Vector2(reach.y, reach.x)
 		for layer in 2:
 			for s in pipes + layer:
 				var u := (s + 0.5 * (1 - layer) + rng.randf_range(-0.22, 0.22)) / pipes * 2.0 - 1.0
 				var side := absf(u)
-				var from := y0 - 4.6 * side * side - layer * rng.randf_range(0.6, 2.2)
+				var from := y0 - (tall * 0.52 * pow(side, 1.5) if layer == 0 else tall * rng.randf_range(0.02, 0.30)) - layer * 0.8
 				var on := layer == 0 and (side < 0.66 or i == steps - 1 and side < 0.86)      # it runs on behind the next curtain
-				var long: float = from - ledges[i + 1] + 5.0 if on else tall * lerpf(1.05, 0.46, pow(side, 1.6)) * rng.randf_range(0.45, 0.95)
+				var long: float = from - ledges[i + 1] + 5.0 if on else maxf(3.5, (from - ledges[i + 1]) * rng.randf_range(0.45, 1.12))
 				var thick := rng.randf_range(1.05, 1.75) * lerpf(0.85, 1.30, k) * (1.0 if layer == 0 else 0.66)
 				var path := PackedVector3Array()
 				var radii := PackedFloat32Array()
-				var x: float = q[0] + mid + u * wide
+				var x: float = q[0] + mid + u * wide * (reach.x if u < 0.0 else reach.y)
 				for r in 6:
 					var t: float = [0.0, 0.05, 0.20, 0.48, 0.78, 1.0][r]
 					var y := from - long * t
-					var in_: float = x - u * wide * (0.16 * t if on else 0.0)
+					var in_: float = x - u * wide * (0.16 * t if on else 0.30 * (1.0 - t) * side)       # the outer strands spread as they fall
 					path.append(Vector3(in_ + 0.35 * sin(y * 0.31 + s), y, _rock_at(in_, y) - 0.4 - 0.9 * layer - (0.9 if r in [1, 2] else 0.3)))
 					radii.append(thick * ([0.12, 0.92, 1.10, 1.02, 1.08, 1.16] if on else [0.12, 0.92, 1.08, 0.86, 0.52, 0.05])[r])
 				b.pipe(path, radii, Vector3(0, 0, -1), fposmod(0.17 + 0.29 * n + 0.071 * s + 0.13 * i, 1.0))

@@ -24,6 +24,7 @@ extends Node
 const SUN_INTENSITY := 3.45
 const SUN_LAYER := 1 << 16            # render layer 17: the sun (light layers follow the camera's cull mask)
 const MIRROR_LIGHT_LAYER := 1 << 15   # render layer 16: lights only the water mirror sees (never the 3D view)
+const BELOW_LAYER := 1 << 12          # render layer 13: what stands only in the water's picture (systems/water/mirror.gd)
 ## The clouds' flat base and the height from it to their highest crowns (m): fair-weather towers over every hill and
 ## tower; a grey day's deck comes down low and thin.
 const CLEAR_CLOUD_BASE := 320.0
@@ -415,7 +416,7 @@ func _sync_view_camera() -> void:
 	_view_cam.frustum_offset = c.frustum_offset
 	# A visible sliver of open street keeps the entire outside layer.
 	var hidden := preload("res://systems/world/room_portal.gd").mask(c, view.size, Hearths.ROOMS)
-	_view_cam.cull_mask = c.cull_mask & ~(MIRROR_LIGHT_LAYER | hidden)
+	_view_cam.cull_mask = c.cull_mask & ~(MIRROR_LIGHT_LAYER | BELOW_LAYER | hidden)
 	_view_cam.environment = c.environment
 	# A second draw (e.g. a still capture) may follow the same pose on the next idle tick.
 	# Compatibility has no physical depth of field. A prop close-up

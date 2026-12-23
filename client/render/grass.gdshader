@@ -226,9 +226,10 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 	}
 	float bank = 1.0 - smoothstep(8.0, 11.5 + n2 * 3.0, river);
 	float damp = (1.0 - smoothstep(10.0, 24.0, river)) * (1.0 - bank);
-	float sand_l = mv_sand(n2, n3, n4);
-	amt *= (1.0 - smoothstep(0.35, 1.0, bank)) * smoothstep(0.25, 0.5, gh)
-		* (1.0 - (1.0 - smoothstep(sand_l - 0.1, sand_l + 0.9, gh + 0.7 * (keep_h - 0.5))) * smoothstep(30.0, 60.0, river))
+	float flats = mv_flats(root, n2);
+	float sand_l = mix(mv_sand(n2, n3, n4), 0.16 + 0.42 * (n3 - 0.5), flats);
+	amt *= (1.0 - smoothstep(0.35, 1.0, bank)) * smoothstep(mix(0.25, 0.10, flats), mix(0.5, 0.22, flats), gh)
+		* (1.0 - (1.0 - smoothstep(sand_l - 0.1, sand_l + mix(0.9, 0.3, flats), gh + mix(0.7, 0.2, flats) * (keep_h - 0.5))) * smoothstep(30.0, 60.0, river))
 		* (1.0 - smoothstep(0.17, 0.27, slope + (n2 - 0.5) * 0.12));
 	if (root.x > 108.0 && root.x < 466.0 && root.y < -424.0 && root.y > -766.0) {
 		amt *= 1.0 - lee_snow(root, n2);

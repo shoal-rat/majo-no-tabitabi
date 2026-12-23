@@ -631,23 +631,28 @@ void fragment() {
 	float damp = (1.0 - smoothstep(10.0, 24.0, f.b)) * (1.0 - gbank);
 	c = mix(c, c * vec3(0.8, 0.9, 0.84), damp * 0.7);
 	c = mix(c, mix(GRAVEL_B, GRAVEL_A, n3) * (0.92 + 0.16 * n4), gbank);
-	float sand_l = mv_sand(g2, n3, n4);
-	float sea_bank = smoothstep(0.3, 0.7, 1.0 - smoothstep(sand_l - 0.1, sand_l + 0.7, h) + (0.5 - tuft) * 0.7) * smoothstep(30.0, 60.0, f.b);
+	float flats = mv_flats(xz, n1), crust = 0.0;
+	float sand_l = mix(mv_sand(g2, n3, n4), 0.16 + 0.42 * (n3 - 0.5), flats);
+	float sea_bank = smoothstep(0.3, 0.7, 1.0 - smoothstep(sand_l - 0.1, sand_l + mix(0.7, 0.18, flats), h) + (0.5 - tuft) * mix(0.7, 0.3, flats)) * smoothstep(30.0, 60.0, f.b);
 	vec3 sand = mv_linear_input(sand_col);
 	if (sea_bank > 0.01) {   // a beach is made of the stone behind it: black under the fire mountain and the basalt
 		vec3 of = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
 		of *= of;
 		sand = mix(sand, of * vec3(0.52, 0.55, 0.66), 1.0 - smoothstep(0.080, 0.115, mv_lum(of)));
 		sand = mix(sand, vec3(0.046, 0.049, 0.058), cold);
+		sand = mix(sand, vec3(0.70, 0.60, 0.50), 0.55 * flats);
+		crust = flats * smoothstep(-0.05, 0.02, h) * smoothstep(0.42, 0.60, 0.6 * n3 + 0.4 * n2 + 0.10);       // salt, dried out in plates
+		vec3 plate = tr_vor(xz * 0.62 + 0.7 * vec2(n2, n3), 0.9);
+		sand = mix(sand, vec3(0.93, 0.915, 0.90) * mix(0.84, 1.0, smoothstep(0.02, 0.10 + px, plate.y - plate.x)), 0.92 * crust);
 	}
 	c = mix(c, sand * mix(vec3(0.86, 0.84, 0.8), vec3(1.06, 1.03, 0.98), smoothstep(0.3, 0.7, 0.6 * n2 + 0.4 * n3)), sea_bank);
 	float bank = clamp(sea_bank + gbank, 0.0, 1.0);
 	// wet sand / damp ground at the water line and along walls (a plaza has its own damp foot of the wall)
-	float wet = (1.0 - smoothstep(0.0, 0.5, h)) + f.a * 0.5 * (1.0 - plaza);
+	float wet = (1.0 - smoothstep(0.0, 0.5, h)) * (1.0 - flats * smoothstep(-0.06, 0.05, h)) + f.a * 0.5 * (1.0 - plaza);
 	det_k *= smoothstep(-0.65, -0.12, h);      // the bed is plain: through clear water no edge of the beach's detail shows
 	c = mix(c, c * vec3(0.66, 0.69, 0.72), clamp(wet, 0.0, 1.0) * 0.85);
 	// shingle: cobbles and pebbles in bars along the water, thicker on a river's bank
-	float cobbles = bank * (1.0 - smoothstep(0.03, 0.09, px)) * smoothstep(-0.6, 0.0, h);
+	float cobbles = bank * (1.0 - smoothstep(0.03, 0.09, px)) * smoothstep(-0.6, 0.0, h) * (1.0 - flats);
 	if (cobbles > 0.01) {
 		float bars = max(smoothstep(0.45, 0.62, 0.55 * n3 + 0.45 * n4 + 0.16 * (1.0 - smoothstep(0.2, 1.5, h))), 0.75 * gbank);
 		vec3 bare_c = c;
@@ -656,7 +661,7 @@ void fragment() {
 		c = mix(c, bare_c * (0.80 + 1.5 * mv_lum(c)), cold);              // (black pebbles on black sand)
 	}
 	// the tide: wet sand, its uneven upper edge, a wrack line of dark weed with bright shell on it, ripples in the dry sand
-	if (sea_bank > 0.01 && h > -0.65 && det_k > 0.0) {
+	if (sea_bank > 0.01 && h > -0.65 && det_k > 0.0 && flats < 0.5) {
 		float tide = h + (n3 - 0.5) * 0.7 + (n2 - 0.5) * 0.5;
 		float wrack = 1.0 - smoothstep(0.03, 0.12 + px, abs(tide - 0.95 - 0.2 * (n4 - 0.42)));
 		float bits = tr_vor(xz * 5.3, 0.9).z;

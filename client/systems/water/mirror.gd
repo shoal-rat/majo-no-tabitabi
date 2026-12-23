@@ -38,6 +38,7 @@ const SUN_LAYER := 1 << 16       # render layer 17: the sky's sun (systems/sky S
 const LIGHT_LAYER := 1 << 15     # render layer 16: the mirror's shadowless sun (systems/sky MIRROR_LIGHT_LAYER)
 const SKIP_LAYER := 1 << 17      # render layer 18: grass rings and other small things left out of the mirror
 const FX_LAYER := 1 << 19        # render layer 20: fx meshes (systems/fx)
+const BELOW_LAYER := 1 << 12     # render layer 13: what stands only in the water's picture (systems/regions/places/glass_flats.gd)
 const MAX_WIDTH := 1600
 const CLIP_FOG_DEPTH := 0.03     # m under the plane where the clip fog starts
 const CLIP_FOG_DENSITY := 400.0  # per m: fully fogged 2 cm further down
@@ -459,7 +460,7 @@ func _pre_draw() -> void:
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	cam.set_frustum(near * ty * (mr.w - mr.y), Vector2(near * tx * (mr.x + mr.z) * 0.5, near * ty * (mr.y + mr.w) * 0.5), near, far)
 	var own := not (shadows and sun_shadows)
-	cam.cull_mask = (c.cull_mask | LIGHT_LAYER) & ~(WATER_LAYER | SKIP_LAYER | FX_LAYER | cull_out | (SUN_LAYER if own else LIGHT_LAYER))
+	cam.cull_mask = (c.cull_mask | LIGHT_LAYER | BELOW_LAYER) & ~(WATER_LAYER | SKIP_LAYER | FX_LAYER | cull_out | (SUN_LAYER if own else LIGHT_LAYER))
 	if rider_on:
 		cam.cull_mask &= ~PlayerSystem.RIDER_LAYER
 	else:

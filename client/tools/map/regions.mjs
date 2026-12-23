@@ -355,14 +355,19 @@ export function shape(T) {
 	// 7  镜滩 the Glass Flats: red samphire and a tide that lies like a mirror (Panjin, Uyuni in the wet season, Fukutsu)
 	// ==================================================================================================================
 	{
-		const g = open('glass_flats', -2450, -1670, -20, 800), C = [-2020, 330], knolls = [[-1920, 345, 27, 6.4], [-2076, 214, 17, 3.2], [-2034, 508, 14, 2.6]];
+		const g = open('glass_flats', -2450, -1670, -20, 800), C = [-2020, 330], knolls = [[-2204, 304, 17, 3.2], [-2034, 520, 14, 2.6], [-1846, 236, 15, 2.8]], pans = [[-2060, 372, 50], [-2132, 262, 30], [-1868, 170, 36], [-1984, 450, 42]];
 		g.apply(g.grid((x, z, old) => {
 			const q = Math.hypot((x - C[0]) / 312, (z - C[1]) / 306) + 0.42 * (fbm(x, z, 1 / 150, 3) - 0.5), a = ss(1.0, 0.90, q);   // a low scarp all round on the land side
 			if (a <= 0) return old;
 			// tidal creeks: thin sinuous channels that branch (contour lines of a warped noise), the mirror between them
 			const nx = x + 60 * (fbm(x, z, 1 / 90, 2) - 0.5), nz = z + 60 * (fbm(x + 300, z, 1 / 90, 2) - 0.5), cr = Math.abs(fbm(nx, nz, 1 / 150, 3) - 0.5);
 			const lawn = ss(0.40, 0.56, fbm(x + 900, z, 1 / 75, 3));   // where the samphire stands above the water
+			let pan = 0;   // the open pans: nothing but a hand of water on level sand (the tree stands in one, stars lie in the others)
+			for (const [px, pz, pr] of pans) pan = Math.max(pan, ss(pr + 9, pr - 3, Math.hypot(x - px, z - pz) + 9 * (fbm(x, z, 1 / 24, 2) - 0.5)));
 			let h = lerp(-0.95, lerp(-0.22, 0.42 + 0.35 * fbm(x, z, 1 / 11, 2), lawn), ss(0.008, 0.022, cr));
+			h = lerp(h, -0.23 + 0.03 * (vnoise(x / 9, z / 9) - 0.5), pan);
+			// the old cairn keeps its height: an islet of rock with a wood on its head, steep to the tide
+			{ const d = Math.hypot(x + 1920, z - 345) + 9 * (fbm(x, z, 1 / 19, 3) - 0.5), s = ss(33, 23, d); if (s > 0) h = Math.max(h, lerp(h, lerp(old, 24.6, 0.6) - 2.6 * ss(13, 25, d), s)); }
 			// islets: firm ground a few metres over the flats, a turf edge the tide has cut on the side of the sea
 			for (const [kx, kz, kr, up] of knolls) {
 				const d = Math.hypot(x - kx, z - kz) + 7 * (fbm(x, z, 1 / 17, 2) - 0.5), s = ss(kr * 1.5, kr * 1.05, d); if (s <= 0) continue;
@@ -370,7 +375,8 @@ export function shape(T) {
 			}
 			return old < -3 ? lerp(old, Math.max(old, -0.5 - 0.035 * Math.max(0, q - 0.7) * 318), ss(1.12, 0.98, q)) : lerp(old, h, a);
 		}));
-		say(g, { centre: C, r: 320, calm: [C[0], C[1], 330], tree: spot('tree_below', -2060, 372), spots: [spot('cairn_islet', -1920, 345), spot('stilt_hut', -2180, 200), spot('stranded_boats', -2000, 560)] });
+		const stair = [trail(g, 'cairn_stair', [[-1899, 371], [-1896, 367], [-1893, 361], [-1892, 356], [-1891, 351], [-1892, 346], [-1893, 341], [-1895, 336], [-1898, 333], [-1901, 330], [-1905, 327], [-1909, 326], [-1915, 336]], 1.3, 2.4, { ends: [0.5, 24.2], fine: true })];
+		say(g, { centre: C, r: 320, trails: stair, calm: [C[0], C[1], 330], tree: spot('tree_below', -2060, 372), spots: [spot('cairn_islet', -1920, 345), spot('stilt_hut', -2180, 200), spot('stranded_boats', -2000, 560)] });
 	}
 
 	// ==================================================================================================================

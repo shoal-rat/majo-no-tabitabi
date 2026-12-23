@@ -38,6 +38,11 @@ vec3 mv_meadow(vec4 a, vec4 b, float swell, vec4 lie, float g1, float n3, float 
 float mv_bald(float level, float g2, float n3, float n4) {
 	return smoothstep(level - 0.03, level + 0.05, 0.18 * g2 + 0.37 * n4 + 0.45 * n3);
 }
+// The salt flats in the west (systems/regions/places/glass_flats.gd): no surf reaches them, so glasswort grows down to the
+// water's edge, and what dries there leaves a white rim. 1 on them.
+float mv_flats(vec2 p, float wob) {
+	return p.x < -1650.0 && p.y > -30.0 && p.y < 690.0 ? 1.0 - smoothstep(296.0, 326.0, length(p - vec2(-2020.0, 330.0)) + 34.0 * (wob - 0.5)) : 0.0;
+}
 // How high the sea's sand reaches (m), in tongues between the turf's.
 float mv_sand(float g2, float n3, float n4) {
 	return clamp(0.5 + 3.0 * g2 + 1.9 * (n3 - 0.5) + 1.2 * (n4 - 0.42), 0.8, 3.6);
