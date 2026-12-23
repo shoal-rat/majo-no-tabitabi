@@ -22,10 +22,10 @@ global uniform float mv_fog_clip;    // the water mirror's clip fog height (m): 
 global uniform vec4 mv_paint;        // r19 clear painted air: x strength 0..1, yzw the sky's horizon colour (linear): systems/sky
 global uniform vec3 mv_zen;          // the dome's colour overhead and at the skyline (linear), what the far air fades to
 global uniform vec3 mv_hor;
-global uniform vec4 mv_eve_sun;      // the low sun's dome (systems/sky/day_keys.gd): the skyline toward the sun, w how far it has taken over
-global uniform vec3 mv_eve_away;     //   the skyline away from it
-global uniform vec3 mv_eve_high_sun; //   a hand's breadth higher, toward the sun and away from it
-global uniform vec3 mv_eve_high_away;
+global uniform vec4 mv_eve_sun;      // the low sun's dome (systems/sky/day_keys.gd), square roots, which blend as the eye does: the skyline
+global uniform vec3 mv_eve_away;     //   where it goes down (w how far this dome has taken over) and away from there,
+global uniform vec3 mv_eve_high_sun; //   the glow round the sun's place,
+global uniform vec3 mv_eve_high_away; //  the belt a hand's breadth over the other skyline
 global uniform vec4 mv_cloud;        // x cover threshold, y cloud base (m), z shadow strength, w cloud shadows on (0/1)
 global uniform float mv_cloud_depth; // m from the clouds' flat base to their highest crowns: 420 on a clear day, 66 on a grey one
 global uniform vec4 mv_cloud_flow;   // xy how far the wind has carried the clouds (m), z which of the clouds' two pictures is the newest (cloud_view.gd)
@@ -84,11 +84,14 @@ vec3 mv_dome(vec3 d) {
 	vec3 c = mix(mv_zen, mv_hor, pow(1.0 - e, mix(3.2, 4.2, clr)));
 	c *= mix(vec3(1.0), vec3(0.43, 0.88, 1.14), clr * smoothstep(0.025, 0.38, e));   // a cyan strip at the skyline, deeper blue above
 	if (mv_eve_sun.w > 0.001) {
-		float toward = 0.5 + 0.5 * dot(d.xz, mv_sun_dir.xz) / max(length(d.xz) * length(mv_sun_dir.xz), 1e-4);
-		toward = pow(max(toward, 0.0), 2.2);   // a hair under 0 straight away from the sun
-		vec3 low = mix(mv_eve_away, mv_eve_sun.rgb, toward), high = mix(mv_eve_high_away, mv_eve_high_sun, toward);
-		vec3 g = mix(low, high, smoothstep(0.0, 0.21, e));
-		c = mix(c, mix(g, mv_zen, smoothstep(0.03, 0.60, e)), mv_eve_sun.w);
+		// the evening spreads from where the sun goes down: gold, coral round it, violet along the rest of the skyline
+		// under a rosy belt, azure overhead
+		float away = 0.5 - 0.5 * dot(d.xz, mv_sun_dir.xz) / max(length(d.xz) * length(mv_sun_dir.xz), 1e-4);
+		float q = 2.15 * e + 0.9 * away;
+		q *= q;
+		vec3 g = mix(sqrt(mv_zen), mix(mv_eve_away, mv_eve_high_away, smoothstep(0.0, 0.14, e)), exp(-pow(e * 2.5, 1.6)));
+		g = mix(mix(g, mv_eve_high_sun, exp(-2.44 * q)), mv_eve_sun.rgb, exp(-9.8 * q));
+		c = mix(c, g * g, mv_eve_sun.w);
 	}
 	return c;
 }
@@ -258,7 +261,7 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	// the far air is the dome's own colour there, a little deeper: a far ridge melts into the sky behind it. In the evening
 	// it turns violet between the ridges, so they stand one behind the other against the glow, and the more so close by,
 	// where gold over green would be brown
-	vec3 violet = mix(mv_eve_away, mv_zen, 0.5);
+	vec3 violet = mix(mv_eve_away * mv_eve_away, mv_zen, 0.5);
 	vec3 far_air = mix(mv_dome(dir) * vec3(0.86, 0.90, 0.96) + scatter, violet, (0.5 - 0.22 * max(dot(dir, mv_sun_dir), 0.0)) * mv_eve_sun.w);
 	vec3 c = mv_fog_col + scatter;
 	// on a clear day (mv_paint.x) the near and mid air is 0.3 as thick and takes the far air's blue, not a grey: the

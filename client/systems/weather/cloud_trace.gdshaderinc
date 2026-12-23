@@ -41,6 +41,7 @@ vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, vec3 key, float thin) {
 	}
 	through /= s;
 	// which way the surface faces
+	cloud_shoulder(p, max(lod - 1.2, 0.0), top, g);
 	float r = cloud_lobes(q), k = cloud_meet(foot, top).y;
 	vec3 uv = cloud_billow_uv(p + g * clamp(top, -r, 0.6 * r));
 	vec4 b = textureLod(cloud_billow, uv, max(lod, 1.0));
@@ -51,7 +52,7 @@ vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, vec3 key, float thin) {
 	vec3 n = normalize(mix(normalize(vec3(fg.x, -1.0, fg.y)) - gb * RIPPLE * s, g - r * (gb - g * dot(gb, g)), k));
 	float crest = smoothstep(0.18, 0.80, b.r);                       // 0 in a crease .. 1 on a lobe's crest
 	float sun = 0.86 * exp(-through / 40.0) + 0.24 * exp(-through / 190.0);
-	sun *= mix(0.62, 1.0, smoothstep(-0.2, 0.8, dot(n, key))) * mix(0.80, 1.0, crest);
+	sun *= mix(0.44, 1.0, smoothstep(-0.10, 0.95, dot(n, key))) * mix(0.70, 1.0, crest);
 	// the sky: from above on the crests, hardly any in the creases, less and less toward the foot
 	float up = clamp(0.5 - cloud_body(p + vec3(0.0, 60.0 * s, 0.0), lod + 1.0, 0.0) / (80.0 * s), 0.0, 1.0);
 	float sky = (0.42 + 0.58 * n.y) * mix(0.45, 1.0, crest) * mix(0.45, 1.0, up);
@@ -71,6 +72,12 @@ vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, vec3 key, float thin) {
 	float behind = max(dot(dir, key), 0.0);
 	behind *= behind;
 	return vec2(sun + exp(-through / 16.0) * behind * thin * smoothstep(0.0, 90.0 * s, y), sky);
+}
+
+// The light in the mist inside a cloud and the sky's share of it, brighter toward the light and upward, in wisps.
+vec2 cloud_mist(vec3 p, float to, float lod, out float wisp) {
+	wisp = textureLod(cloud_billow, cloud_billow_uv(p) * 4.0, lod).r;
+	return vec2(0.5 * mix(0.24, 0.62, smoothstep(0.0, 0.6, (p.y - CLOUD_Y) / CLOUD_H)) * (0.72 + 0.62 * to * to) * mix(0.45, 1.55, wisp), 0.9);
 }
 
 // how far off it looks (m), for the haze: near the skyline the giants' feet melt into it, their crowns stand clear
@@ -98,26 +105,30 @@ vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 	vec3 jump = CLOUD_JUMP / max(length(dir.xz), 0.08), drop = min(dir.y, 0.0) * jump - CLOUD_Y - 62.0 * scale;
 	float tr = 1.0;
 	float ta = lo, tb = lo, sa = -1e4, sb = -1e4, t = lo;   // the two points walked last and how deep they lay
-	if (lo <= 0.0 && cloud_body(cam, 1.0, 0.0) > 0.0) {
-		// the eye is in a cloud: a white-out near its rim; deeper in only a bright haze with wisps drifting through it, brighter
-		// toward the light, so that a rider soon sees out again
-		float go = 8.0, to = 0.5 + 0.5 * dot(dir, key), s = 1.0;
+	float to = 0.5 + 0.5 * dot(dir, key), here = lo <= 0.0 ? cloud_body(cam, 1.0, 0.0) : -1.0;
+	if (here > 0.0) {
+		// the eye is in a cloud: a white-out near its rim, deeper in a bright haze with wisps drifting through it, so that a
+		// rider soon sees out again. What lies beyond some hundred metres of cloud is never seen.
+		float go = 9.0;
+		bool inside = true;
 		vec3 tone = vec3(0.0);
-		for (int j = 0; j < 8 && s > 0.0; j++) {
-			vec3 p = cam + dir * (t + 0.5 * go);
-			s = cloud_body(p, 1.0, 0.0);
-			if (s <= 0.0) break;
-			float thick = smoothstep(0.0, 40.0, s) * mix(1.0, 0.07, smoothstep(45.0, 125.0, s));
-			float wisp = textureLod(cloud_billow, cloud_billow_uv(p) * 4.0, 1.0 + 0.6 * float(j)).r;
-			float light = mix(0.24, 0.62, smoothstep(0.0, 0.6, (p.y - CLOUD_Y) / CLOUD_H)) * (0.72 + 0.62 * to * to) * mix(0.45, 1.55, wisp);
-			tone = vec3(0.5 * light, 0.9, 0.0);
-			float w = tr * (1.0 - exp(-go * thick * mix(0.3, 1.7, wisp) / FOG_M));
+		for (int j = 0; j < 9 && inside; j++) {
+			float s = cloud_body(cam + dir * (t + go), 1.0, 0.0), part = 1.0;
+			if (s <= 0.0) {
+				part = here / (here - s);   // it leaves the cloud on the way
+				inside = false;
+			}
+			float deep = 0.5 * (here + max(s, 0.0)), wisp;
+			tone = vec3(cloud_mist(cam + dir * (t + 0.5 * go), to, 1.0 + 0.6 * float(j), wisp), 0.0);
+			float thick = smoothstep(0.0, 40.0, deep) * mix(1.0, 0.07, smoothstep(45.0, 125.0, deep)) + 1.4 * smoothstep(80.0, 420.0, t + go);
+			float w = tr * (1.0 - exp(-go * part * thick * mix(0.4, 1.6, wisp) / FOG_M));
 			acc += w * tone;
 			tr -= w;
-			t += go;
-			go *= 1.6;
+			t += go * part;
+			here = s;
+			go *= 1.5;
 		}
-		if (s > 0.0) return vec4(acc + tr * tone, 1.0);
+		if (inside) return vec4(acc + tr * tone, 1.0);
 	}
 	for (int i = 0; i < 110 && t < hi && tr > 0.03; i++) {
 		vec3 p = cam + dir * t;
@@ -135,8 +146,8 @@ vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 		}
 #endif
 		float lod = max(log2(t * px * 96.0 / BILLOW_M), 0.0), fine = cloud_fine(t), s = cloud_body(p, lod, fine) - cloud_worn(t);
-		// crowns stand crisp, the foot frays, a grey deck frays most of all
-		float edge = px * t * 1.1 + 0.01 + (4.0 + 18.0 * mv_sky.z) * exp(-max(p.y - CLOUD_Y, 0.0) / ((0.06 + 0.29 * mv_sky.z) * CLOUD_H));
+		// crowns stand crisp, but for one before one's face; the foot frays, a grey deck frays most of all
+		float edge = px * t * 1.1 + 0.01 + 7.0 * exp(-t / 90.0) + (4.0 + 18.0 * mv_sky.z) * exp(-max(p.y - CLOUD_Y, 0.0) / ((0.06 + 0.29 * mv_sky.z) * CLOUD_H));
 		float at = -1.0, deep = s;
 		if (s > 0.0) {                                       // in: the crossing between tb and here
 			float a = tb, fa = min(sb, -0.01), c = t, fc = s;
@@ -158,8 +169,14 @@ vec4 cloud_trace(vec3 cam, vec3 dir, float lo, float hi, float px) {
 		}
 		if (at >= 0.0) {
 			float cover = tr * smoothstep(-edge, edge, deep);
-			vec2 tone = cloud_tone(cam + dir * at, dir, at, lod, key, 1.0 - smoothstep(0.0, 75.0, deep));
-			acc += cover * vec3(tone * vec2(0.5, 1.0), cloud_code(cloud_depth_of(cam + dir * at, at)));
+			vec2 tone = cloud_tone(cam + dir * at, dir, at, lod, key, 1.0 - smoothstep(0.0, 75.0, deep)) * vec2(0.5, 1.0);
+#ifndef CLOUD_BANKS
+			if (at < 90.0) {   // before one's face a wall turns into the mist it is
+				float wisp;
+				tone = mix(cloud_mist(cam + dir * at, to, 1.0, wisp), tone, smoothstep(12.0, 90.0, at));
+			}
+#endif
+			acc += cover * vec3(tone, cloud_code(cloud_depth_of(cam + dir * at, at)));
 			tr -= cover;
 		}
 		ta = tb; sa = sb; tb = t; sb = s;

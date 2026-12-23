@@ -683,7 +683,8 @@ func _cloud_field(t: float, cover_w: float, rainfall: float) -> Vector4:
 		CITY.y + 17.0 * sin(t / 101.0 - 0.62) + 9.0 * sin(t / 49.0), (0.22 + 0.05 * growing) * dry, 1.04 - 0.12 * growing))
 	# a clear day keeps more open sky (r18): the threshold rises by up to .07 below cover .55; grey and wet skies as before
 	var fair := 0.07 * (1.0 - smoothstep(0.25, 0.55, cover)) * float(LOOKS[look_name].get("sky", 0.0))
-	return Vector4(0.70 - 0.52 * cover + fair, sheet, ext, fmod(t * 0.0019, 1.0))
+	# rain closes the last gaps
+	return Vector4(0.70 - 0.52 * cover - 0.07 * rainfall + fair, sheet, ext, fmod(t * 0.0019, 1.0))
 
 
 ## A colour of the clouds ("lit" the crown, "mid", "sh" the shade, "belly" the foot, "rim" light through a thin edge) for a
@@ -692,6 +693,10 @@ static func cloud_col(row: String, sun_y: float, overcast: float, eclipse := 0.0
 	var c: Vector3 = DayKeys.at(row, sun_y)
 	c = c.lerp(SLATE * (c.dot(LUM) * float(GREY_CLOUD[row])), overcast)
 	return c * Vector3.ONE.lerp(ECLIPSE_DIM, eclipse * 0.92)
+
+
+static func _root(v: Vector3) -> Vector3:
+	return Vector3(sqrt(v.x), sqrt(v.y), sqrt(v.z))
 
 
 static func _lin(c: Color, k := 1.0) -> Vector3:
@@ -829,7 +834,7 @@ func _update(dt: float) -> void:
 	# in the evening and by night the dome's own skyline, so the far land and the sky meet
 	var low_sun := DayKeys.at("low_sun", sun_dir.y)
 	var low_away := DayKeys.at("low_away", sun_dir.y)
-	var skyline := low_sun.lerp(low_away, 0.6)
+	var skyline := low_sun.lerp(low_away, 0.75)
 	fog = fog.lerp(skyline * Vector3(0.80, 0.84, 0.92), eve)
 	# a grey or wet day keeps the round 17 air (GREY_FOG); the clear day's is thinner (LOOKS fog)
 	var look_fog := lerpf(float(look["fog"]), GREY_FOG, overcast) if float(look.get("sky", 0.0)) > 0.0 else float(look["fog"])
@@ -858,10 +863,10 @@ func _update(dt: float) -> void:
 	var hor := _lin(SKY_HOR, 1.15).lerp(CLEAR_HOR, clear_k)
 	hor = hor.lerp(GREY_HOR * wet_dome, overcast * 0.94 * (1.0 - high_air * 0.92))
 	# the low sun's dome takes over (day_keys.gd), down into the night; the eclipse darkens the day's
-	RenderingServer.global_shader_parameter_set("mv_eve_sun", Vector4(low_sun.x, low_sun.y, low_sun.z, eve))
-	RenderingServer.global_shader_parameter_set("mv_eve_away", low_away)
-	RenderingServer.global_shader_parameter_set("mv_eve_high_sun", DayKeys.at("high_sun", sun_dir.y))
-	RenderingServer.global_shader_parameter_set("mv_eve_high_away", DayKeys.at("high_away", sun_dir.y))
+	RenderingServer.global_shader_parameter_set("mv_eve_sun", Vector4(sqrt(low_sun.x), sqrt(low_sun.y), sqrt(low_sun.z), eve))
+	RenderingServer.global_shader_parameter_set("mv_eve_away", _root(low_away))
+	RenderingServer.global_shader_parameter_set("mv_eve_high_sun", _root(DayKeys.at("high_sun", sun_dir.y)))
+	RenderingServer.global_shader_parameter_set("mv_eve_high_away", _root(DayKeys.at("high_away", sun_dir.y)))
 	var dark_sky := maxf(night, ecl * 0.96)
 	zen = zen.lerp(Vector3(0.018, 0.036, 0.068), dark_sky * 0.97).lerp(DayKeys.at("zen", sun_dir.y), eve)
 	hor = hor.lerp(Vector3(0.095, 0.125, 0.179).lerp(Vector3(0.31, 0.21, 0.15), ecl), dark_sky * 0.88).lerp(skyline, eve)
