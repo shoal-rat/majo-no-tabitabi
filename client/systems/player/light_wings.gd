@@ -22,6 +22,7 @@ var _on := false
 var _ph := 0.0
 var _beat := 0.0              # strength now
 var _next := 0.0              # s to the next lazy beat
+var _met := false             # this gust has its answer
 var _sweep := 0.3
 var _fan := 1.0
 var _flare := 0.0
@@ -70,6 +71,12 @@ func update(dt: float, on: bool, P) -> void:
 	var tail: float = P.wings_tail if fly else 0.0
 	var push := maxf(tail, 0.0)
 	var rush := clampf((P.speed - 6.0) / 8.0, 0.0, 1.0)
+	# a gust is answered as soon as the wings are free, however lately they beat for themselves
+	if push < 0.3:
+		_met = false
+	elif push > 0.6 and not _met:
+		_met = true
+		_next = minf(_next, 0.6)
 	_next -= dt * (1.0 if push < 0.6 else 4.0)
 	if on and _next <= 0.0 and _beat < 0.1 and lift < 0.2 and _flare < 0.1:
 		_next = 3.2 + 1.7 * absf(sin(_ph + P.pos.x))

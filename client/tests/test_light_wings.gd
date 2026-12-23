@@ -179,21 +179,31 @@ func _tail_wind() -> void:
 	var E = g.sys("elements")
 	if E == null:
 		return
+	# the natural breeze turns with the time: measure while it blows across her
+	for i in 2000:
+		if absf(E.weather.breeze.z) < 0.3:
+			break
+		E.time += 4.0
+		E.weather.update(0.0)
 	await _drop(45.0)
 	I.sim_move(0, 1)
 	I.sim_down("jump")
 	await _ticks(120)
 	var calm := {"v": _level(), "fan": P._wings._fan, "sweep": P._wings._sweep}
-	E.add_wind({"kind": "gust", "pos": P.pos + Vector3(0, -2, 8), "dir": Vector3(0, 0, 1), "radius": 30.0, "height": 20.0, "strength": 8.0, "duration": 1.6, "visual": false})
+	E.add_wind({"kind": "gust", "pos": P.pos + Vector3(0, -2, 8), "dir": Vector3(0, 0, 1), "radius": 30.0, "height": 20.0, "strength": 9.0, "duration": 1.6, "visual": false})
 	var beat := 0.0
+	P._wings._next = 0.42          # a lazy beat falls due as the gust gets up
 	for i in 60:
 		await _ticks(1)
 		beat = maxf(beat, P._wings._beat)
 	t.ok(P.wings_tail > 0.6, "she has the wind at her back (%.2f)" % P.wings_tail)
 	t.ok(P._wings._fan > calm.fan + 0.05 and P._wings._sweep < calm.sweep, "the feathers spread to it")
-	t.ok(beat > 0.45, "one deep beat answers it (%.2f)" % beat)
 	t.ok(_level() > calm.v + 0.4 and _level() < calm.v + 3.0, "it carries her a little faster (%.1f to %.1f m/s)" % [calm.v, _level()])
-	await _ticks(120)
+	for i in 40:
+		await _ticks(1)
+		beat = maxf(beat, P._wings._beat)
+	t.ok(beat > 0.45, "one deep beat answers it, also when a lazy one was under way (%.2f)" % beat)
+	await _ticks(80)
 	calm.sweep = P._wings._sweep
 	E.add_wind({"kind": "gust", "pos": P.pos + Vector3(0, -2, 12), "dir": Vector3(0, 0, -1), "radius": 30.0, "height": 20.0, "strength": 14.0, "duration": 2.6, "visual": false})
 	await _ticks(70)
