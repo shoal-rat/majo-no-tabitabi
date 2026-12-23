@@ -140,6 +140,14 @@ func setup() -> void:
 				if str(k).contains(".") and r.homes[k] != null:
 					h[str(k)] = r.homes[k]
 			step_homes[id] = h
+	# our own colours after each person's portrait (data/cast_colours.json: id -> [[material, "#rrggbb"], …]), over the web's
+	var ours = G.data("cast_colours", {})
+	if ours is Dictionary:
+		for id in ours:
+			var rows: Array = paint_set.get(id, []).duplicate()
+			for r: Array in ours[id]:
+				rows.append([r[0], Color.html(r[1]).to_rgba32() >> 8])
+			paint_set[id] = rows
 	G.on("dialogue:end", func(_e): end_talk())
 	var raw = _json("res://assets/world/anchors.json")
 	if raw is Dictionary and raw.get("anchors") is Dictionary:

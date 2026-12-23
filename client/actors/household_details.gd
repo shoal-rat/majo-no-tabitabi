@@ -204,7 +204,7 @@ func _zip(first: int, count: int) -> void:
 
 func _locks(man: bool, inn: bool) -> void:
 	if man:
-		var shade := Color("51455a")
+		var shade := Color("7b5848")
 		_lock(Vector3(0.038, 1.503, 0.042), Vector3(0.038, 1.499, 0.095),
 			Vector3(0.003, 1.462, 0.100), Vector3(-0.024, 1.428, 0.084), 0.010, F, shade, false)
 		_lock(Vector3(0.029, 1.496, 0.060), Vector3(0.014, 1.478, 0.105),
@@ -216,8 +216,8 @@ func _locks(man: bool, inn: bool) -> void:
 				Vector3(s * 0.080, 1.431, 0.055), Vector3(s * 0.079, 1.405, 0.028),
 				0.006, R * s + F, shade, false)
 	else:
-		var silk := Color("a75b41") if inn else SILVER
-		var under := Color("613033") if inn else UNDER
+		var silk := Color("8e5a42") if inn else Color("e2d3d0")
+		var under := Color("794a39") if inn else Color("cbb8bf")
 		_lock(Vector3(-0.025, 1.49, 0.069), Vector3(0.014, 1.458, 0.113),
 			Vector3(0.043, 1.457, 0.098), Vector3(0.064, 1.415, 0.078), 0.0068, F, silk, false)
 		_lock(Vector3(0.0, 1.475, 0.068), Vector3(-0.017, 1.437, 0.102),

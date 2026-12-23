@@ -85,10 +85,10 @@ vec3 cel_hue(vec3 a) { return a / max(max(max(a.r, a.g), a.b), 0.02); }
 const float CREASE = 0.62;        // the baked occlusion under which a crease takes the shade
 const float SHADE_K = 0.4;        // the key on the shade side (x the sun): cloth's shade keeps ~3/4 of its lit value
 const float SHADE_DARK = 0.58;    // dark cloth's (the tone curve's toe would sink its shade)
-const float SHADE_SKIN = 0.34;    // skin's (its warm ramp reads lighter)
+const float SHADE_SKIN = 0.46;    // skin's (its warm ramp reads lighter)
 const float CAST_K = 0.72;         // ... under a cast shadow (a figure in the shade stays readable)
 const vec3 SKIN_RAMP = vec3(1.0, 0.8, 0.82);   // the skin's shade turns warm peach-pink
-const vec3 CLOTH_RAMP = vec3(0.8, 0.82, 1.0);  // cloth turns cool lavender-blue (with its own shade hue)
+const vec3 CLOTH_RAMP = vec3(0.97, 0.88, 1.0); // cloth turns toward plum (with its own shade hue)
 bool body_part() { return kind == 0 || kind == 1; }
 
 // direction to the key light (world): the sun by day, handing over to the Moon by night (systems/sky key_dir)
@@ -161,7 +161,7 @@ void fragment() {
 		float mot = texture(detail_tex, du * 0.0731 + vec2(0.37, 0.11)).a - 0.5;
 		float h = surf == 1 ? mix(dt.r, dt.a, 0.3) : surf == 2 ? dt.a : surf == 5 ? dt.b : dt.g;
 		v_det = (h - 0.5) * (1.0 - smoothstep(4.0, 14.0, length(VERTEX)));
-		c.rgb *= max(1.0 + v_det * surf_k.w * 2.0, 0.0) * (1.0 + mot * surf_k.w * 1.4);
+		c.rgb *= max(1.0 + v_det * surf_k.w * 2.0, 0.0) * (1.0 + mot * 0.16);   // the weave a breath, the cloth's slow unevenness what one sees
 	}
 	v_fold = 0.0;
 	if (kind == 0 && garment) {
@@ -342,7 +342,7 @@ void post_factors(vec3 nw, out vec3 kd, out vec3 ki) {
 		ki *= gk3;
 	}
 	if (kind == 3) {
-		vec3 dk = mix(vec3(0.80, 0.82, 1.0), vec3(1.0), clamp((v_obj.y + 0.05) / 0.35 + 1.0, 0.0, 1.0));
+		vec3 dk = mix(vec3(0.87, 0.82, 0.98), vec3(1.0), clamp((v_obj.y + 0.05) / 0.35 + 1.0, 0.0, 1.0));
 		kd *= dk;
 		ki *= dk;
 	}
@@ -390,14 +390,14 @@ void light() {
 		if (kind == 2 && cel_q.w > 0.5) {
 			// her face: the painted key mask instead of the mesh's normals; the cut and the cast shade soft and warm
 			float visible = smoothstep(0.13, 0.84, shadow);
-			vec3 p3 = mix(vec3(0.43, 0.30, 0.29), vec3(0.85, 0.83, 0.82), v_paint) + vec3(0.22, 0.20, 0.18) * edge_l;
-			plane = mix(vec3(0.53, 0.421, 0.421), p3, visible);
+			vec3 p3 = mix(vec3(0.68, 0.50, 0.49), vec3(1.17, 1.12, 1.10), v_paint) + vec3(0.22, 0.20, 0.18) * edge_l;
+			plane = mix(vec3(0.70, 0.55, 0.55), p3, visible);
 			key = v_paint * visible;
 		} else {
 			// the weave / grain breaks the terminator a little (cloth reads as cloth where the light turns); round 19:
 			// skin and clothes keep a crisp edge (a third of the break, narrower)
 			bool bp = body_part();
-			float d = ndl - v_fold * 0.18 + v_det * (surf == 1 ? 0.45 : surf == 2 ? 0.0 : 0.35) * (bp ? 0.35 : 1.0);
+			float d = ndl - v_fold * 0.18 + v_det * (surf == 2 ? 0.0 : 0.15) * (bp ? 0.35 : 1.0);
 			float th = (cel_p.x - 0.5) * 1.6;
 			float w = max(0.043, v_fw * 1.3);
 			if (kind == 2) { th -= 0.16; w = max(w, 0.11); }
@@ -422,7 +422,7 @@ void light() {
 				float mx = max(max(a.r, a.g), a.b);
 				rc = mix(rc, vec3(1.0), 0.6 * smoothstep(0.25, 0.7, mx > 1e-3 ? (mx - min(min(a.r, a.g), a.b)) / mx : 0.0));
 				rc /= max(cel_lum(rc), 1e-3);
-				vec3 rich = max(mix(vec3(cel_lum(a)), a, 1.25), vec3(0.0)) / max(a, vec3(1e-3));
+				vec3 rich = max(mix(vec3(cel_lum(a)), a, 1.1), vec3(0.0)) / max(a, vec3(1e-3));
 				float sk = kind == 1 ? SHADE_SKIN : mix(SHADE_DARK, SHADE_K, smoothstep(0.04, 0.4, cel_lum(a)));
 				plane = mix(sk * rc * rich * mix(CAST_K, 1.0, vis), vec3(turning), key);
 			}
@@ -463,19 +463,19 @@ void light() {
 		// ---- the ambient (web hook hemisphere block + RE_IndirectDiffuse_Toon on the saturated albedo) ----------
 		// with the City of Magic's street canyons and the night lamp pools, as every hooked web material (a face in a
 		// shaded alley took the open sky's fill, 3x the web's, and paled under the tone curve)
-		vec3 sat = max(mix(vec3(cel_lum(a)), a, skin ? 0.94 : 1.12), vec3(0.0));
+		vec3 sat = max(mix(vec3(cel_lum(a)), a, skin ? 0.94 : cel_g.z > 1.5 ? 1.0 : 1.06), vec3(0.0));
 		vec3 amb = mv_ambient_at(nw, key, tint_k, v_wp, INV_VIEW_MATRIX[3].xyz);
 		// the cloth's own shade hue, its chroma pushed (a clear coloured shade, never a grey one)
-		vec3 st_h = max(mix(vec3(1.0), shade_tint / max(cel_lum(shade_tint), 1e-3), 1.6), vec3(0.0));
+		vec3 st_h = max(mix(vec3(1.0), shade_tint / max(cel_lum(shade_tint), 1e-3), 1.15), vec3(0.0));
 		// cloth in the shade: the fill takes the cloth's own cool shade hue, so the shade stays clear and coloured
-		if (kind == 0 && cel_g.z < 1.5) amb = mix(amb, vec3(cel_lum(amb)) * st_h, (1.0 - key) * 0.6);
+		if (kind == 0 && cel_g.z < 1.5) amb = mix(amb, vec3(cel_lum(amb)) * st_h, (1.0 - key) * 0.8);
 		// skin in the shade: an even, slightly rosy fill (the skin's own warmth carries it; a warm fill on a warm skin
 		// went orange)
 		if (skin) amb = mix(amb, vec3(cel_lum(amb)) * vec3(1.0, 0.97, 1.03), 0.7 * (1.0 - key * 0.6));
 		vec3 ind = amb * sat / PI * ki;
 		if (cel_g.z > 1.5) {
-			// wardrobe cloth: where the key does not reach, the bounce keeps its value but takes the cloth's own shade hue
-			ind = mix(ind, vec3(cel_lum(ind)) * st_h, (1.0 - key) * 0.85);
+			// wardrobe cloth: where the key does not reach, the bounce is the cloth's own colour under its shade hue
+			ind = mix(ind, sat * vec3(cel_lum(amb)) / PI * ki * st_h, (1.0 - key) * 0.85);
 		}
 		if (surf >= 6) {
 			// metal / glass: the sky above and the ground below, reflected (a bright upper band, a dark lower one)
@@ -537,7 +537,7 @@ void light() {
 			}
 			if (cel_q.w > 0.0) {
 				// silver fibre reflects the sky without becoming its saturated blue
-				vec3 ash = vec3(1.03, 0.976, 1.095);
+				vec3 ash = vec3(1.08, 0.965, 1.06);
 				float sky_y = cel_lum(ind);
 				float blue = smoothstep(0.08, 0.58, (ind.b - ind.r) / max(0.002, sky_y));
 				float neutral = cel_q.w * mix(0.72, 0.94, day_k);
@@ -551,9 +551,9 @@ void light() {
 				// Deeper lengths stay blue-violet. Give the locks a slender light-facing
 				// edge even when the head is in open shadow.
 				float under = smoothstep(0.055, 0.34, -v_obj.y);
-				vec3 silver = mix(vec3(1.16, 1.17, 1.21), vec3(1.0, 1.03, 1.16), under);
+				vec3 silver = mix(vec3(1.22, 1.15, 1.19), vec3(1.08, 1.02, 1.13), under);
 				ind *= silver;
-				ind += vec3(0.84, 0.88, 1.0) * (0.022 + 0.048 * day_k) * v_lift;
+				ind += vec3(0.95, 0.86, 0.96) * (0.022 + 0.048 * day_k) * v_lift;
 				float rim = smoothstep(0.58, 0.86, graze) * smoothstep(-0.05, 0.32, dot(N.xy, L.xy));
 				direct += vec3(1.0, 0.91, 0.78) * Lc * 0.12 * rim * (0.28 + 0.72 * shadow);
 			}

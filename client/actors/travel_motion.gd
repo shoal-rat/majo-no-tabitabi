@@ -436,7 +436,7 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 func resting_wrist(shoulder: Vector3, right: bool, inhale: float, listening := false) -> Vector3:
 	var h: Vector3
 	if _wardrobe == "char_elaina":
-		h = Vector3(-0.205, 0.0, 0.157) if right else Vector3(0.225, 0.0, 0.149)
+		h = Vector3(-0.205, 0.0, 0.152) if right else Vector3(0.225, 0.0, 0.149)
 	elif _wardrobe == "char_elaina_voile":
 		h = Vector3(-0.197, 0.0, 0.113) if right else Vector3(0.198, 0.0, 0.102)
 	elif _wardrobe == "char_elaina_swim_a":

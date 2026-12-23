@@ -117,12 +117,30 @@ static func _retarget(src: Animation, mask: PackedByteArray, heroine: bool) -> A
 	a.length = src.length
 	a.loop_mode = src.loop_mode
 	var mode := _mode_of(src.resource_name) if heroine else ""
+	var free: Array = EMPTY_HANDS.get(str(src.resource_name), ["", 1.0])
+	var easy := _easy_stand(src) if EASY_STAND.has(str(src.resource_name)) else {}
 	for row in _tracks[src]:
 		if not mask[row[2]]:
 			continue
 		var t: int = row[0]
 		var bone: String = row[1]
 		var nt := a.get_track_count()
+		var ty := src.track_get_type(t)
+		if easy.has([bone, ty]):
+			a.add_track(ty)
+			a.track_set_imported(nt, false)
+			a.track_set_path(nt, NodePath(".:" + bone))
+			for k: Array in easy[[bone, ty]]:
+				a.track_insert_key(nt, k[0], k[1] if ty == Animation.TYPE_POSITION_3D or mode == "" or not _corrects(mode, bone) else _heroine_rot(mode, bone, k[1]))
+			continue
+		if free[0] != "" and src.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			var m := _FINGER.search(bone)
+			if m and str(free[0]).contains(m.get_string(1)):
+				a.add_track(Animation.TYPE_ROTATION_3D)
+				a.track_set_imported(nt, false)
+				a.track_set_path(nt, NodePath(".:" + bone))
+				a.rotation_track_insert_key(nt, 0.0, resting_finger(m.get_string(2), int(m.get_string(3)) - 1, m.get_string(1) == "R", free[1]))
+				continue
 		src.copy_track(t, a)
 		a.track_set_imported(nt, false)
 		a.track_set_path(nt, NodePath(".:" + bone))
@@ -130,6 +148,86 @@ static func _retarget(src: Animation, mask: PackedByteArray, heroine: bool) -> A
 			for i in src.track_get_key_count(t):
 				a.track_set_key_value(nt, i, _heroine_rot(mode, bone, src.track_get_key_value(t, i)))
 	return a
+
+
+# ---- standing at ease --------------------------------------------------------------------------------------------------
+
+## Clips whose source stands as if braced for a push: feet a pace apart, both knees bent. They take the legs of the library's
+## other family of clips instead (feet side by side, knees straight), with one knee let go; everything from the waist up stays
+## where the clip had it.
+const EASY_STAND := ["Idle", "Idle_No", "Yes", "Idle_Talking", "Idle_FoldArms", "Idle_Lantern", "Idle_TalkingPhone", "Idle_Torch", "Interact", "Consume"]
+const EASY_FROM := "Explain_A"
+const EASY_TURN := 0.55          # how much of the clip's turned hips stays: feet and hips a little aside, the face ahead
+const EASY_KNEE := 8.0           # degrees: the free knee
+
+
+## The tracks an eased stand replaces: [bone, track type] -> [[time, value], …].
+static func _easy_stand(src: Animation) -> Dictionary:
+	var out := {}
+	var from: Animation = null
+	for a: Animation in _src:
+		if a.resource_name == EASY_FROM:
+			from = a
+	if from == null:
+		return out
+	var hips := -1
+	var above := -1                                    # the first bone over the hips the clip turns: it takes back what the hips give up
+	var above_bone := ""
+	for row in _tracks[src]:
+		if src.track_get_type(row[0]) == Animation.TYPE_ROTATION_3D:
+			if row[1] == "J_Bip_C_Hips":
+				hips = row[0]
+			elif row[1] == "J_Bip_C_Spine" or (row[1] == "J_Bip_C_Chest" and above < 0):
+				above = row[0]
+				above_bone = row[1]
+	if hips < 0 or above < 0:
+		return out
+	for row in _tracks[from]:
+		var bone: String = row[1]
+		var ty := from.track_get_type(row[0])
+		if ty == Animation.TYPE_POSITION_3D:
+			out[[bone, ty]] = [[0.0, from.position_track_interpolate(row[0], 0.0)]]
+		elif bone.ends_with("Leg") or bone.ends_with("Foot") or bone.ends_with("ToeBase"):
+			var q := from.rotation_track_interpolate(row[0], 0.0)
+			var let_go := {"J_Bip_L_UpperLeg": -1.0, "J_Bip_L_LowerLeg": 2.0, "J_Bip_L_Foot": 0.9}   # the heel comes up, the toe stays down
+			if let_go.has(bone):
+				q = q * Quaternion(Vector3.RIGHT, deg_to_rad(EASY_KNEE * float(let_go[bone])))
+			out[[bone, ty]] = [[0.0, q]]
+	var h := []
+	var s := []
+	for i in 17:
+		var at := src.length * i / 16.0
+		var was := src.rotation_track_interpolate(hips, at)
+		var now := Quaternion(Vector3.UP, was.get_euler().y * EASY_TURN)
+		h.append([at, now])
+		s.append([at, now.inverse() * was * src.rotation_track_interpolate(above, at)])
+	out[["J_Bip_C_Hips", Animation.TYPE_ROTATION_3D]] = h
+	out[[above_bone, Animation.TYPE_ROTATION_3D]] = s
+	return out
+
+
+# ---- empty hands ----------------------------------------------------------------------------------------------------
+
+## Clips in which nobody holds a thing although the source closes its fists (whose hands are free, how far they curl): the
+## fingers rest there half open, each a little more bent than its neighbour, for the whole clip.
+const EMPTY_HANDS := {"Idle": ["LR", 1.0], "Idle_No": ["LR", 1.0], "Yes": ["LR", 1.0], "Walk": ["LR", 1.0], "Walk_Formal": ["LR", 1.0],
+	"Jog_Fwd": ["LR", 1.3], "Sprint": ["LR", 1.3], "Interact": ["LR", 0.8], "Sitting_Enter": ["LR", 0.9], "Sitting_Exit": ["LR", 0.9],
+	"Jump_Start": ["LR", 0.8], "Jump": ["LR", 0.7], "Jump_Land": ["LR", 0.8], "NinjaJump_Start": ["LR", 0.8], "NinjaJump_Idle": ["LR", 0.7],
+	"NinjaJump_Land": ["LR", 0.8], "LayToIdle": ["LR", 0.9], "Idle_Talking": ["L", 0.9], "Sitting_Talking": ["L", 0.9], "Explain_B": ["L", 0.9]}
+## bend of the three joints of a resting finger (degrees); the thumb lies along the index
+const REST_HAND := {"Index": [20, 28, 14], "Middle": [26, 35, 16], "Ring": [31, 39, 18], "Little": [35, 40, 19]}
+const REST_THUMB := [Vector3(0.10, 0.36, -0.15), Vector3(0.09, 0.18, -0.14), Vector3(0.03, 0.13, -0.10)]
+static var _FINGER := RegEx.create_from_string("^J_Bip_([LR])_(Thumb|Index|Middle|Ring|Little)([123])$")
+
+
+static func resting_finger(finger: String, joint: int, right: bool, curl := 1.0) -> Quaternion:
+	var q: Quaternion
+	if finger == "Thumb":
+		q = Quaternion.from_euler(REST_THUMB[joint])
+	else:
+		var fan: float = {"Index": -0.050, "Middle": -0.008, "Ring": 0.034, "Little": 0.076}[finger] if joint == 0 else 0.0
+		q = Quaternion.from_euler(Vector3(0.0, fan, -deg_to_rad(REST_HAND[finger][joint] * curl)))
+	return Quaternion(q.x, -q.y, -q.z, q.w) if right else q
 
 
 # ---- heroine pose corrections (web src/actors/heroine-motion.js) --------------------------------------------------

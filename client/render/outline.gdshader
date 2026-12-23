@@ -1,5 +1,5 @@
 // Ink outline (inverted hull), the next_pass of a cel material. Port of web celmat.js OUT_VERT_POST + inkOf():
-// constant screen width (mv_look.x px at a 900-line viewport, thinner past 4-20 m, at most 5.5 mm), gone by
+// constant screen width (mv_look.x px at a 900-line viewport, half of it from 14 m on, at most 5.5 mm), gone by
 // mv_look.y m; colour = the texture colour round the vertex (a 64 px copy, like the web's per-vertex sample) darkened
 // and saturated (HSL l*0.32+0.025 <= 0.2, s*1.15+0.08). weight < 0: single-layer garment (double-sided cloth): the
 // hull is not pulled toward the camera, so no ink shows through the cloth.
@@ -39,7 +39,7 @@ void vertex() {
 		vn /= vl;
 		float vh = max(VIEWPORT_SIZE.y, 200.0);
 		float px_world = 2.0 * depth / (abs(PROJECTION_MATRIX[1][1]) * vh);
-		float px = mv_look.x * (vh / 900.0) * mix(1.0, 0.65, smoothstep(4.0, 20.0, depth));
+		float px = mv_look.x * (vh / 900.0) * mix(1.0, 0.5, smoothstep(2.0, 14.0, depth));
 		float t = min(px * px_world, 0.0055) * abs(weight);
 		t *= 1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth);
 		vec3 off_view = vn * t + vec3(0.0, 0.0, weight > 0.0 ? -t * 0.6 : 0.0);
@@ -79,6 +79,8 @@ void fragment() {
 		hsl.y = min(1.0, hsl.y * 1.15 + 0.08);
 		hsl.z = min(0.2, hsl.z * 0.32 + 0.025);
 	}
+	// a line round a small figure turns into the surface's own shade: near black it read as a cut-out sticker
+	hsl.z = mix(hsl.z, min(0.4, hsl.z * 1.7 + 0.05), smoothstep(2.5, 12.0, -VERTEX.z));
 	ALBEDO = pow(hsl2rgb(hsl), vec3(2.2));
 	ROUGHNESS = 1.0;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY

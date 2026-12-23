@@ -49,22 +49,30 @@ const PRESET := {
 }
 const GARMENT := {"p": [0.47, 0.1, 0.68, 1.0], "q": [0.0, 0.0, 0.05, 0.0], "k": 0.6, "g": 0.06}
 ## rim, sheen, grain, glint per garment finish (web FINISH)
-const FINISH := {"stretch": [0.17, 0.11, 0.035, 0.0], "voile": [0.20, 0.08, 0.06, 0.0], "wool": [0.15, 0.035, 0.15, 0.0],
-	"linen": [0.19, 0.06, 0.10, 0.0], "leather": [0.30, 0.15, 0.085, -0.5], "brass": [0.61, 0.15, 0.012, 0.56], "glass": [0.53, 0.12, 0.005, 0.8]}
+const FINISH := {"stretch": [0.17, 0.11, 0.035, 0.0], "voile": [0.20, 0.08, 0.03, 0.0], "wool": [0.15, 0.035, 0.05, 0.0],
+	"linen": [0.19, 0.06, 0.05, 0.0], "leather": [0.30, 0.15, 0.05, -0.5], "brass": [0.61, 0.15, 0.012, 0.56], "glass": [0.53, 0.12, 0.005, 0.8]}
+## Her travelling clothes' cloth sheets, dyed after the game's own paintings (tools/look/dye.gd): they take the place of the
+## sheets the model carries.
+const SHEETS := {"cloth_traveller_wool": "res://render/tex/traveller_silks.webp", "cloth_traveller_linen": "res://render/tex/traveller_silks.webp",
+	"cloth_traveller_leather": "res://render/tex/traveller_silks.webp", "cloth_traveller_brass": "res://render/tex/traveller_silks.webp",
+	"cloth_traveller_glass": "res://render/tex/traveller_silks.webp", "cloth_witch_hat": "res://render/tex/witch_hat.webp"}
+## ... and her parts of one plain colour, in the same plum and rose.
+const DYES := {"cloth_elaina_overcoat": Color("523850"), "cloth_elaina_turnback": Color("cba3ba"), "cloth_elaina_hemWelt": Color("a5728f"),
+	"cloth_elaina_ankle": Color("573544"), "cloth_elaina_outsole": Color("b07a92"), "cloth_elaina_roseToe": Color("c08aa5")}
 ## round 19: the ink width of skin and clothes (x the face / hair weights' base 1)
-const BODY_INK := 1.18
+const BODY_INK := 1.0
 const KINDS := {"cloth": 0, "skin": 1, "face": 2, "hair": 3, "eye": 4, "line": 5, "fur": 6}
 ## The characters' surface classes (client only, render/cel.gdshader surf): what a cloth part is made of decides how it
 ## takes the light. class -> [surf id, rim, sheen, gloss, detail strength, detail tile m (render/tex/char_detail.png)]
-const SURF := {"wool": [1, 0.34, 0.7, 0.0, 0.22, 0.045], "felt": [2, 0.3, 0.35, 0.0, 0.16, 0.05],
-	"cotton": [3, 0.32, 0.3, 0.0, 0.18, 0.028], "silk": [4, 0.4, 0.6, 0.0, 0.04, 0.02],
-	"leather": [5, 0.3, 0.3, 0.7, 0.25, 0.05], "metal": [6, 0.45, 0.0, 0.9, 0.0, 0.0], "glass": [7, 0.5, 0.0, 1.0, 0.0, 0.0]}
+const SURF := {"wool": [1, 0.34, 0.7, 0.0, 0.05, 0.022], "felt": [2, 0.3, 0.35, 0.0, 0.05, 0.05],
+	"cotton": [3, 0.32, 0.3, 0.0, 0.05, 0.018], "silk": [4, 0.4, 0.6, 0.0, 0.03, 0.02],
+	"leather": [5, 0.3, 0.3, 0.7, 0.12, 0.05], "metal": [6, 0.45, 0.0, 0.9, 0.0, 0.0], "glass": [7, 0.5, 0.0, 1.0, 0.0, 0.0]}
 ## part name -> class when the finish does not say (web finish "woven" and parts without one), first match wins; ""
 ## keeps the plain cel cloth (wood: her broom and wand)
 const SURF_NAMES := [["broom|wand|wood|twig|staff", ""], ["metal|brass|gold|button|buckle|clasp|brooch", "metal"], ["gem|glass|jewel", "glass"],
 	["leather|sole|boot|shoe|ankle|toe|belt|strap|book|satchel", "leather"], ["ribbon|bow|sash|silk|satin|organza|accent", "silk"],
 	["hat", "felt"], ["coat|cloak|robe|cape|lining|turnback|hemwelt|edge|wool", "wool"]]
-const COOL := Color(0.78, 0.82, 1.0)
+const COOL := Color(0.93, 0.82, 0.97)       # cloth and hair: a lilac shade, as in the paintings (a blue one read as cold)
 const WARM := Color(1.0, 0.8, 0.82)
 ## parts that never cast shadow-map shadows (web celify `tiny`)
 ## Grass rings per tier (web flora/grass.js RINGS): cell m, inner m, outer m, blades per cell, segments, width k.
@@ -323,8 +331,10 @@ static func _base(src: Material) -> Dictionary:
 		"emission": Color.BLACK, "emission_k": 0.0}
 	if src is BaseMaterial3D:
 		var b: BaseMaterial3D = src
-		d["color"] = b.albedo_color
+		d["color"] = DYES.get(b.resource_name, b.albedo_color)
 		d["tex"] = b.albedo_texture
+		if SHEETS.has(b.resource_name) and b.albedo_texture:
+			d["tex"] = load(SHEETS[b.resource_name])
 		d["vc"] = b.vertex_color_use_as_albedo
 		d["cull"] = b.cull_mode
 		if b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH:

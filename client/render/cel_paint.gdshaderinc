@@ -13,16 +13,13 @@ float cel_vn(vec3 x) {
 }
 
 // painterly grain (web celGrain): soft vertical brush strokes + fine tooth fixed to the surface, fading with distance;
-// garments: long soft strokes + a fine weave that fades by its own screen frequency (leather: a pebbled grain)
+// garments: long soft strokes alone (leather: with a pebbled grain)
 float cel_grain(vec3 p, float dist, bool garment, bool leather) {
 	float near_k = 1.0 - smoothstep(3.0, 11.0, dist);
 	if (garment) {
 		float br = cel_vn(vec3(p.x * 22.0, p.y * 5.0, p.z * 22.0)) - 0.5;
-		float wa = (p.x + p.z) * 1250.0, wb = p.y * 1250.0;
-		float fw = max(fwidth(wa), fwidth(wb));
-		float wv = sin(wa) * sin(wb) * (1.0 - smoothstep(0.3, 0.9, fw));
-		if (leather) wv = (cel_vn(p * 180.0) - 0.5) * (1.0 - smoothstep(0.3, 0.9, fw));
-		return br * near_k + wv * 0.45;
+		if (leather) br += (cel_vn(p * 180.0) - 0.5) * (1.0 - smoothstep(0.03, 0.09, fwidth(p.y) * 180.0)) * 0.45;
+		return br * near_k;
 	}
 	float g = cel_vn(vec3(p.x * 34.0, p.y * 9.0, p.z * 34.0)) * 0.6 + cel_vn(p * 120.0) * 0.4;
 	return (g - 0.5) * near_k;
@@ -79,7 +76,7 @@ vec3 lock_colour(vec2 uv, vec3 p, float nv, float key, float crown) {
 	float crease = max(edge * (0.34 + 0.66 * deep), 1.0 - smoothstep(0.08, 0.30, nv));
 	// One cool, narrow side and a warm, reflected edge towards the sun.
 	float mark = (1.0 - crown) * (1.0 - 0.52 * light) * (0.48 + 0.52 * tip) * crease;
-	vec3 ink = mix(vec3(1.0), vec3(0.44, 0.46, 0.69), mark);
+	vec3 ink = mix(vec3(1.0), vec3(0.58, 0.47, 0.68), mark);
 	float phase = p.y * 19.0 + p.x * 12.0 + p.z * 9.0;
 	float bend = sin(phase);
 	float fine = abs(uv.x - 0.314 - 0.035 * bend);
@@ -107,12 +104,12 @@ vec3 silver_hair_lift(vec2 fibre, vec3 p, float n_dot_key, float day_k, vec3 bas
 	// at the whorl the brushstrokes converge into a single root shadow
 	float whorl = smoothstep(0.092, 0.120, p.y);
 	plane = mix(plane, 0.31 + 0.07 * (1.0 - facing), whorl);
-	float aa = min(0.025, max(0.006, fwidth(plane) * 1.1));
+	float aa = clamp(fwidth(plane) * 1.1, 0.045, 0.08);        // painted planes run into each other, no cut-out edge
 	float shade = smoothstep(0.27 - aa, 0.27 + aa, plane);
 	float deep = smoothstep(0.49 - aa, 0.49 + aa, plane);
-	vec3 ink = mix(vec3(0.95, 0.947, 1.01), vec3(0.633, 0.676, 0.888), shade);
-	ink = mix(ink, vec3(0.448, 0.451, 0.725), deep * 0.83);
-	ink *= mix(vec3(1.0), vec3(0.87, 0.89, 0.99), root);
+	vec3 ink = mix(vec3(1.18, 0.955, 1.075), vec3(0.82, 0.65, 0.92), shade);
+	ink = mix(ink, vec3(0.58, 0.475, 0.80), deep * 0.66);
+	ink *= mix(vec3(1.0), vec3(0.95, 0.89, 0.98), root);
 	float center = 0.066 + 0.013 * cos(theta + 0.33) + 0.006 * sin(2.0 * theta - 0.42);
 	center += 0.028 * (fibre.x - 0.46) + 0.0025 * cos(3.0 * theta + 1.0);
 	float brush = 1.0 - smoothstep(0.17, 0.34, abs(fibre.x - 0.47));
