@@ -225,7 +225,7 @@ void fragment() {
 		float sat = mc > 1e-3 ? (mc - mn) / mc : 0.0;
 		c.rgb = mix(vec3(cel_lum(c.rgb)), c.rgb, 1.0 - 0.1 * smoothstep(0.75, 0.98, sat));
 	}
-	float iris_light = 0.0;
+	vec2 iris_light = vec2(0.0);
 	if (face_part > 0 && face_part < 6) {
 		float far = length(VERTEX);
 		c.a = 1.0;
@@ -270,7 +270,7 @@ void fragment() {
 	if (kind == 4) {
 		// eyes stay bright and glossy: a little self light; highlights twinkle softly (never go dark)
 		e += c.rgb * cel_q.w;
-		if (face_part == 3) e += (c.rgb * 0.16 + vec3(0.62, 0.62, 0.64) * iris_light) * (1.0 - 0.62 * mv_sky.x);
+		if (face_part == 3) e += (c.rgb * (0.16 + 0.24 * iris_light.y) + vec3(0.62, 0.62, 0.64) * iris_light.x) * (1.0 - 0.62 * mv_sky.x);
 		if (cel_q.w <= 0.16) e += vec3(0.225, 0.234, 0.265) * c.rgb * (1.0 - 0.71 * mv_sky.x);
 		if (cel_q.w > 0.3) e += c.rgb * (0.55 + 0.12 * sin(TIME * 3.1 + v_obj.x * 40.0));
 	}

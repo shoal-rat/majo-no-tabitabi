@@ -82,8 +82,9 @@ float face_segment(vec2 p, vec2 a, vec2 b) {
 // The iris, a small picture: nearly black where the lid lies on it, deep colour round the pupil, clear flanks, a pool of
 // light at the foot; a soft upright pupil, a dark rim that breaks up below, two lights just under the lid.
 // uv: the disc's chart (v down); side: -1 / 1 which eye; key: the light in the head's axes; f_more.w: where the lid lies at
-// rest; closed: how far it has come down since (below 0: raised). shine: the part of the result that gives light by itself.
-vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, vec4 f_more, float closed, float far, out float shine) {
+// rest; closed: how far it has come down since (below 0: raised). shine: what gives light by itself, x the lights, y the pool
+// (it glows a little in the shade of a hat).
+vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, vec4 f_more, float closed, float far, out vec2 shine) {
 	vec2 q = (uv - vec2(0.5)) * 2.0;
 	q.x *= side;
 	float r = length(q);
@@ -113,8 +114,8 @@ vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, 
 	float one = face_edge(length((q - vec2(-0.50, high) - lean) / vec2(0.185, 0.150)) - 1.0, 0.10);
 	float two = face_edge(length((q - vec2(0.54, high - 0.03) - lean) / vec2(0.145, 0.105)) - 1.0, 0.14);
 	float dot_ = face_edge(length((q - vec2(0.34, 0.56)) / vec2(0.070, 0.056)) - 1.0, 0.25) * near;
-	shine = clamp(one + two * 0.82 + dot_ * 0.60, 0.0, 1.0) * f_more.z;
-	return mix(c, vec3(1.0, 0.985, 0.97), shine);
+	shine = vec2(clamp(one + two * 0.82 + dot_ * 0.60, 0.0, 1.0) * f_more.z, pooled);
+	return mix(c, vec3(1.0, 0.985, 0.97), shine.x);
 }
 
 // The white: warm paper, a lilac shade thrown by the upper lid. p: bind space
