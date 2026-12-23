@@ -485,6 +485,11 @@ func step(dt: float, water: Callable, feel: Callable, ear: Vector3) -> void:
 		if y < -80.0 or p.t > MAX_LIFE:
 			_kill(p)
 			continue
+		if p.sink >= 0.0:   # it is out of the simulation: no water or wind pushes it any more
+			p.sink += dt
+			if p.sink >= SINK:
+				_kill(p)
+			continue
 		# ---- water: buoyancy by density, drag, a splash on the way in ----------------------------------------------
 		p.wl_t -= 1
 		if (p.wl_t <= 0 or (not p.wet and y - p.r < p.wl)) and water.is_valid():
@@ -496,7 +501,7 @@ func step(dt: float, water: Callable, feel: Callable, ear: Vector3) -> void:
 			u = displaced((p.wl - (y - p.r)) / (2.0 * p.r))
 		# Distant background breezes must not repeatedly wake settled bodies.
 		# Spell updrafts can lift splinters, and gusts apply torque off-centre.
-		if field and u < 1.0 and p.sink < 0.0:
+		if field and u < 1.0:
 			p.wind_t -= 1
 			if p.wind_t <= 0:
 				p.wind_t = 3 + (p.i & 1)
@@ -531,11 +536,6 @@ func step(dt: float, water: Callable, feel: Callable, ear: Vector3) -> void:
 				_sfx_t = 0.07
 				feel.call(p.mat, xf.origin, dv * clampf(p.r * 5.0, 0.2, 1.5))
 		# ---- rest, linger, sink --------------------------------------------------------------------------------------
-		if p.sink >= 0.0:
-			p.sink += dt
-			if p.sink >= SINK:
-				_kill(p)
-			continue
 		var floating := u > 0.0 and p.buoy > 1.0
 		if asleep or (v.length_squared() < REST_V * REST_V and w.length_squared() < REST_W * REST_W):
 			if p.rest == 0.0 and asleep:
