@@ -227,7 +227,7 @@ func _strip(acc: Array, rings: Array, closed: bool, fg: Dictionary = {}, paint :
 	var cl: PackedColorArray = acc[3]
 	for r: PackedVector3Array in rings:
 		for p: Vector3 in r:
-			cl.append(paint.call(p) if paint.is_valid() else Color.WHITE)
+			cl.append((paint.call(p) as Color) * STONE if paint.is_valid() else STONE)
 	var faces := fg.has("faces")
 	var fc: PackedVector3Array = fg["faces"] if faces else PackedVector3Array()
 	var m: int = (rings[0] as PackedVector3Array).size()
@@ -264,7 +264,10 @@ func _strip(acc: Array, rings: Array, closed: bool, fg: Dictionary = {}, paint :
 		n.append((nn[k].normalized() + Vector3.UP * up).normalized() if nn[k].length_squared() > 1e-12 else Vector3.UP)
 
 
-const SHELF := Color(1.0, 1.0, 0.7, 1.0)   # v_col.b: a ledge narrower than 3 m, which holds turf only in clumps
+# v_col.b for the terrain shader: 1 = the ground's own tiles (they carry no colours), 0.5 = a landform's mesh, 0.25 = its
+# ledge narrower than 3 m, which holds turf only in clumps, 0 = an outcrop (wonder_mesh.gd), bare all over
+const STONE := Color(1.0, 1.0, 0.5, 1.0)
+const SHELF := Color(1.0, 1.0, 0.25, 1.0)
 
 
 ## The rock's own strip between consecutive closed rings: every quad is one flat face with edges round it, and a bent
@@ -288,7 +291,7 @@ func _hewn(acc: Array, rings: Array, fg: Dictionary = {}, paint := Callable()) -
 			var a0 := na.length()
 			var b0 := nb.length()
 			var o := v.size()
-			var tone := SHELF if (na + nb).y > 0.6 * (a0 + b0) and Vector2(hi[a].x - lo[a].x, hi[a].z - lo[a].z).length() < 3.0 else Color.WHITE
+			var tone := SHELF if (na + nb).y > 0.6 * (a0 + b0) and Vector2(hi[a].x - lo[a].x, hi[a].z - lo[a].z).length() < 3.0 else STONE
 			if a0 < 1e-3 or b0 < 1e-3:   # a triangle, or nothing
 				if maxf(a0, b0) < 1e-3:
 					continue
