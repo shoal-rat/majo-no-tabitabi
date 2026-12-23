@@ -143,13 +143,14 @@ vec3 silver_hair_lift(vec2 fibre, vec3 p, float n_dot_key, float day_k, vec3 bas
 // lock: r its tone, g 0 under others .. 1 on top, b its number, a looseness; run 0 at the root .. 1 at the tip; dark 1
 // for black hair, silver 1 for hers; outer: the side that faces away from the head. Returns the light's multiplier.
 vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, float facing_key, float dark, float silver, bool outer, out float gloss_out) {
-	vec3 lit = mix(mix(vec3(1.16, 1.08, 1.05), vec3(1.42, 1.30, 1.26), dark), vec3(1.18, 0.955, 1.075), silver);
-	vec3 mid = mix(mix(vec3(0.90, 0.78, 0.82), vec3(1.06, 0.95, 1.02), dark), vec3(0.86, 0.66, 0.92), silver);
-	vec3 deep = mix(mix(vec3(0.58, 0.44, 0.53), vec3(0.64, 0.55, 0.69), dark), vec3(0.54, 0.41, 0.72), silver);
+	vec3 lit = mix(mix(vec3(1.16, 1.08, 1.05), vec3(1.42, 1.30, 1.26), dark), vec3(1.60, 1.27, 1.36), silver);
+	vec3 mid = mix(mix(vec3(0.90, 0.78, 0.82), vec3(1.06, 0.95, 1.02), dark), vec3(1.16, 0.85, 1.12), silver);
+	vec3 deep = mix(mix(vec3(0.58, 0.44, 0.53), vec3(0.64, 0.55, 0.69), dark), vec3(0.70, 0.48, 0.78), silver);
+	if (!outer) deep *= mix(vec3(1.0), vec3(0.76, 0.86, 0.95), silver);   // the inside of her curtain is the bluest
 	vec3 line = mix(mix(vec3(0.54, 0.41, 0.47), vec3(0.46, 0.41, 0.54), dark), vec3(0.60, 0.48, 0.74), silver);
 	// the lock's own plane: a lit side and a shaded one, a soft turn between them; then what lies under others and the
 	// inside of the curtain; the ends thin into lilac
-	float shade = clamp(smoothstep(0.62, -0.18, facing_key) + (0.5 - lock.r) * 0.55 + (0.45 - min(sheet.r, 0.85)) * 0.35 + 0.30 * smoothstep(0.55, 1.0, run), 0.0, 1.0);
+	float shade = clamp(smoothstep(mix(0.70, 0.84, silver), mix(-0.10, 0.12, silver), facing_key) + (0.55 - lock.r) * 0.75 + (0.45 - min(sheet.r, 0.85)) * 0.45 + 0.30 * smoothstep(0.55, 1.0, run), 0.0, 1.0);
 	float under = outer ? 0.62 * (1.0 - lock.g) : max(0.8, 1.0 - lock.g);
 	vec3 ink = mix(mix(lit, mid, shade), deep, under);
 	ink *= 1.0 + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.42, 0.62, dark), 0.28, silver);
@@ -160,9 +161,9 @@ vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, f
 	// the gloss: short strokes along the strands, each ending at its own height, in a ring round the crown
 	float turn = atan(p.x, p.z + 0.035);
 	float at = 0.064 + 0.005 * sin(turn * 5.0 + lock.b * 6.0) + 0.011 * (sheet.b - 0.5) + 0.010 * (lock.b - 0.5);
-	float half_w = 0.003 + 0.009 * sheet.b;
+	float half_w = mix(0.003 + 0.009 * sheet.b, 0.007 + 0.012 * sheet.b, silver);
 	float aa = max(fwidth(p.y), 0.0006);
-	gloss_out = (1.0 - smoothstep(half_w * 0.4 - aa, half_w + aa, abs(p.y - at))) * smoothstep(0.30, 0.75, sheet.b)
+	gloss_out = (1.0 - smoothstep(half_w * 0.4 - aa, half_w + aa, abs(p.y - at))) * smoothstep(mix(0.30, 0.12, silver), mix(0.75, 0.50, silver), sheet.b)
 		* (1.0 - 0.9 * sheet.g) * lock.g * (outer ? 1.0 : 0.0) * smoothstep(0.1, 0.5, facing_eye) * smoothstep(-0.35, 0.4, facing_key);
-	return mix(ink, vec3(1.40, 1.36, 1.46), gloss_out * silver * 0.6);
+	return mix(ink, vec3(1.92, 1.68, 1.72), gloss_out * silver * mix(0.35, 0.85, lock.b));
 }
