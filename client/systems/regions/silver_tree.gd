@@ -205,7 +205,7 @@ func _root(i: int, count: int) -> void:
 
 
 ## A ball of large leaves, for a MultiMesh at the sprays. COLOR: r a number of its own, g 0 at the stalk .. 1 at the tip, b how far out.
-static func spray(seed_: int, leaves := 24) -> ArrayMesh:
+static func spray(seed_: int, leaves := 20) -> ArrayMesh:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_
 	var v := PackedVector3Array()
@@ -220,7 +220,7 @@ static func spray(seed_: int, leaves := 24) -> ArrayMesh:
 		var from := d * lerpf(0.7, 2.5, out)
 		var on := (d + Vector3(dice.randf_range(-0.7, 0.7), dice.randf_range(-0.9, 0.2), dice.randf_range(-0.7, 0.7))).normalized()
 		var side := on.cross(d + Vector3(0.01, 0.2, 0.03)).normalized()
-		var long := dice.randf_range(1.25, 1.9)
+		var long := dice.randf_range(1.35, 2.05)
 		var wide := long * dice.randf_range(0.24, 0.31)
 		var own := dice.randf()
 		var o := v.size()

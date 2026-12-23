@@ -165,6 +165,9 @@ func _night(t, g, W, p) -> void:
 		if P.grounded:
 			break
 	t.ok(P.grounded and not P.on_broom, "she stands in the pan")
+	for k in 30:
+		sky._process(0.1)
+	t.ok(float(sky.weather.get("night", 0.0)) > 0.8, "it is night")
 	for i in 12:
 		p.tick(0.5, c + Vector3(3, 0, 1))
 	t.ok(p._on == 0 and p._show > 0.95, "at night the stars are there, and she is among them")
@@ -185,6 +188,7 @@ func _night(t, g, W, p) -> void:
 	t.ok(p.walk.at < 0, "from the broom she wakes nothing")
 	# she walks off half way
 	_walk(t, p, PackedInt32Array([0, 1]), 0)
+	p.tick(0.016, p.star_at(0, 1) + Vector3(5, 0, 2))
 	t.ok(p.walk.walked != 0 and p._thread.visible, "a line, and a loose thread to her feet")
 	p.tick(0.016, c + Vector3(90, 0, 0))
 	t.ok(p._on < 0 and p.walk.walked == 0, "who walks away lets go of it")

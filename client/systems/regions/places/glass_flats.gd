@@ -121,7 +121,7 @@ func far() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = Silver.spray(5, 16 if low else 24)
+	mm.mesh = Silver.spray(5, 14 if low else 20)
 	mm.instance_count = t.sprays.size()
 	var where := PackedVector3Array()
 	for i in t.sprays.size():
