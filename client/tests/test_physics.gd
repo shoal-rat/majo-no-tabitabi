@@ -91,9 +91,15 @@ func _clear_lane(base: Vector3) -> bool:
 		var h := _ground_hit(base + Vector3.RIGHT * i * 0.5)
 		if h.is_empty() or absf(h.position.y - base.y) > 0.10 or (h.normal as Vector3).y < 0.96:
 			return false
-	var origin := base + Vector3.UP * 0.55
-	var ray := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.RIGHT * 3.2, 1)
-	return g.world_root.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	# the whole width of the wolf that is knocked along it, not a thin line through its middle
+	var wolf := PhysicsShapeQueryParameters3D.new()
+	wolf.shape = SphereShape3D.new()
+	wolf.shape.radius = 0.6
+	wolf.transform.origin = base + Vector3.UP * 0.8
+	wolf.motion = Vector3.RIGHT * 3.2
+	wolf.collision_mask = 1
+	var space: PhysicsDirectSpaceState3D = g.world_root.get_world_3d().direct_space_state
+	return space.cast_motion(wolf)[0] >= 1.0 and space.intersect_shape(wolf, 1).is_empty()
 
 
 func _live() -> int:

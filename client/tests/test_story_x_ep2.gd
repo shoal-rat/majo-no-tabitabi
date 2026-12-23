@@ -920,17 +920,17 @@ static func _rewind_at(R, at: Vector3) -> void:
 	await R.dismount()
 	if craft and craft.mode != "off":
 		R.inp.sim_tap("thread")
-		await R.f(3)
+		await R.wait(0.05)
 	if craft and craft.rewind and craft.rewind.mode == "off":
 		R.inp.sim_tap("rewind")
-		await R.f(3)
+		await R.wait(0.05)
 	await R.aim_at(at)
 	await R.wait(0.3)
 	R.inp.sim_tap("attack")
 	await R.wait(2.4)
 	if craft and craft.rewind and craft.rewind.mode != "off":
 		R.inp.sim_tap("rewind")
-		await R.f(3)
+		await R.wait(0.05)
 	if R.cam:
 		R.cam.release()
 

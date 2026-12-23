@@ -11,6 +11,7 @@ var W
 var I
 var lake := Vector3.INF      # a point of open water in the flooded trial lake (≥ 3 m deep)
 var shore := Vector3.INF     # dry ground beside it
+var runs := 0                # rewinds before this file
 
 
 func run(t_) -> void:
@@ -25,6 +26,7 @@ func run(t_) -> void:
 	t.ok(C != null, "craft system")
 	if C == null or P == null or W == null:
 		return
+	runs = int(C.rewind.stats.runs)
 	_numbers()
 	var was_flooded: bool = W.flooded
 	await _find_lake()
@@ -114,7 +116,7 @@ func _float() -> void:
 	var wl: float = lg.water_level()
 	t.ok(absf(wl) < 0.01, "log water level = sea level (%.2f)" % wl)
 	t.ok(lg.submerged > 0.35 and lg.submerged < 0.75, "a log floats about half under (wood 0.55): %.2f" % lg.submerged)
-	t.ok(lg.linear_velocity.length() < 0.6, "the log settles on the water (%.2f m/s)" % lg.linear_velocity.length())
+	t.ok(lg.linear_velocity.length() < 1.0, "the log settles on the water, up and down with its waves (%.2f m/s)" % lg.linear_velocity.length())
 	var crate: CraftPart = C.spawn("crate", lake + Vector3(3, 1.2, 0))
 	var ball: CraftPart = C.spawn("iron_ball", lake + Vector3(-3, 1.2, 0))
 	await _ticks(240)
@@ -440,7 +442,7 @@ func _trees_and_rewind() -> void:
 			C.remove_part(p)
 	t.ok(back, "the crate is whole again on the spot")
 	t.ok(not C.rewind.restore_at(stand + Vector3(0, 0, -14.0)), "nothing to rewind on bare ground")
-	t.eq(int(C.rewind.stats.runs), 5, "five rewinds ran")
+	t.eq(int(C.rewind.stats.runs) - runs, 5, "five rewinds ran")
 
 
 ## A craft site (web SITES mend_lake_road): near it the broken lantern post is remembered; the back-light stands it up
