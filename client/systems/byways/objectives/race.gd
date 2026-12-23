@@ -28,6 +28,7 @@ var _home := -1.0              # when the other came in
 var _was := Vector3.INF
 var _near := false
 var _beat := 0
+var _shown := false            # she has seen where the first ring hangs
 
 
 func enter(_restore: bool) -> void:
@@ -93,6 +94,8 @@ func tick(dt: float, near: bool) -> int:
 	_t += dt
 	if _t < COUNT:
 		_sit(dt)
+		if not _shown and P.speed < 5.0:
+			_show(P.pos, dt)
 		if int(_t) >= _beat:
 			_beat += 1
 			B.sfx("bell_small", {"pos": _bp, "vol": 0.8, "pitch": 0.9})
@@ -120,9 +123,20 @@ func _late() -> int:
 	return 1
 
 
+## While the bell counts and she hovers there, her eyes go to the first ring once.
+func _show(from: Vector3, dt: float) -> void:
+	var cam = G.sys("camera")
+	var to: Vector3 = _gates[0].p - from
+	var yaw := atan2(-to.x, -to.z)
+	if cam:
+		cam.yaw = lerp_angle(cam.yaw, yaw, 1.0 - exp(-dt * 6.0))
+	_shown = cam == null or absf(angle_difference(cam.yaw, yaw)) < 0.05
+
+
 ## Back to the start: she has flown off before it began, or in the middle of it.
 func _again() -> void:
 	_t = -1.0
+	_shown = false
 	_i = 0
 	_s = 0.0
 	_home = -1.0

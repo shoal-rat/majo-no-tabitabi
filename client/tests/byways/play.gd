@@ -1014,7 +1014,9 @@ func _k_tally(r, o, how: String) -> void:
 
 ## Through the rings as they light up. how "slow": at a walk, so that the other one is home before her.
 func _k_race(r, o, how: String) -> void:
-	await go(o.place("start") + Vector3(4, 1.5, 4), {"air": true, "r": 3.0})
+	var back: Vector3 = o.place("start") - o._gates[0].p
+	await go(o.place("start") + Vector3(back.x, 0, back.z).normalized() * 4.0 + Vector3(0, 1.5, 0), {"air": true, "r": 3.0})
+	inp.sim_release_all()
 	await R.until(func(): return o._t >= o.COUNT or o.over, 12.0)
 	var t0: float = R.game_time()
 	if how != "slow":
