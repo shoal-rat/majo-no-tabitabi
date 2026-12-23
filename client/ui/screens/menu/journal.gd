@@ -232,6 +232,17 @@ func render(keep := "") -> void:
 				start = i
 	scroller.scroll_vertical = 0
 	nav = K.nav(rows, _detail, scroller).bind(start)
+	_show_row(rows[start])
+
+
+## A list built this frame has no heights yet: its row comes into view as soon as it has.
+func _show_row(row) -> void:
+	for i in 2:
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+	if is_instance_valid(row) and row.is_inside_tree():
+		U.reveal(scroller, row)
 
 
 ## quests after the filter, grouped by episode in story order: [{title, list, done, of}]; quests of no episode last
@@ -425,7 +436,7 @@ func hints() -> Array:
 		out.append(["ui.journal.hintFilter", {"key": "X" if ui.input.using_pad else "F"}])
 		if Roadside.rows().size():
 			out.append(["byways.ui.hintFollow", {"key": "A" if ui.input.using_pad else "Enter"}])
-			out.append(["byways.ui.hintAside", {"key": ui.input.code_label("KeyX")}])
+			out.append(["byways.ui.hintAside", {"key": "RS" if ui.input.using_pad else "X"}])
 	return out
 
 
