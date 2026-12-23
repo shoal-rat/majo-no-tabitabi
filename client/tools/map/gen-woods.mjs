@@ -180,6 +180,7 @@ for (const r of PLACES) for (const line of r.ways ?? []) for (let i = 1; i < lin
 	const [a, b] = [line[i - 1], line[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
 	for (let q = 0; q <= n; q++) for (let u = -6; u <= 6; u += 3) for (let v = -6; v <= 6; v += 3) { const k = cell(lerp(a[0], b[0], q / n) + u, lerp(a[1], b[1], q / n) + v); way[k] = 0; fix[k] = 0; }
 }
+for (const r of PLACES) for (const [cx, cz, rr] of [...(r.open ? [[...r.site, r.open]] : []), ...(r.glades ?? [])]) for (let u = -rr; u <= rr; u += 3) for (let v = -rr; v <= rr; v += 3) if (Math.hypot(u, v) <= rr) { const k = cell(cx + u, cz + v); way[k] = 0; fix[k] = 0; }   // open: m round the site without a trunk; glades: [x, z, r] more of them
 // the footpaths (data/map/trails.json): no trunk nearer than about 3 m, branches may meet over them
 if (fs.existsSync(ROOT + 'data/map/trails.json')) for (const { pts: p } of rd(ROOT + 'data/map/trails.json').trails) for (let i = 1; i < p.length; i++) {
 	const [a, b] = [p[i - 1], p[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);

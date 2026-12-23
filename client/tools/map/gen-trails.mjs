@@ -5,7 +5,7 @@
 // region, view and wayside: each finds its own way over the real ground (easy grades, round lakes and rock, along a slope
 // rather than up it), and one that comes upon another joins it, so they fork the way old paths do.
 // Reads assets/world (heights, ground data, anchors), data/map (height patch, regions), data/gen/landmarks.json and
-// data/regions.json (the regions' places: trails, clear). Writes data/map/trails.json (the lines) and trails.bin (zlib: what
+// data/regions.json (the regions' places: trails; clear: floors, [x, z, r], paved, or with a fourth entry 1 bare earth). Writes data/map/trails.json (the lines) and trails.bin (zlib: what
 // to write into the distance-to-a-path channel). systems/world/trails.gd applies them; gen-woods.mjs keeps trees off them.
 // Deterministic. Run it after gen-map.mjs and before gen-woods.mjs.
 import fs from 'node:fs';
@@ -58,6 +58,12 @@ const NET = {
 	gorge_way: ['moss_spring', [-845.2, -1020.3], [-812.8, -1070.7], 'hammocks'],
 	hut_way: ['road', 'shepherd_hut', 'farm_far_north', 'warmstone_bath', 'rim_seat'],
 	keep_way: ['shepherd_hut', 'glass_slope'],
+	// up to the five tors with the rocking stones
+	logan_way_1: ['road', [1435.2, 100.7]],
+	logan_way_2: ['stone_crown', [-964.0, 559.6]],
+	logan_way_3: ['road', [-1224.7, -693.6]],
+	logan_way_4: [[1535, -936], [1272.4, -1047.3]],
+	logan_way_5: ['road', [-304.3, -351.4]],
 };
 // Where a path may cross the water: a bridge, stepping stones (systems/regions/places/) or the mended ruin.
 const LINKS = { brook_bridge: ['south_bank', 'north_bank'], rain_bridge: [[949, 363], [949, 468]], gorge_bridge: [[-845.2, -1020.3], [-812.8, -1070.7]] };
@@ -202,7 +208,7 @@ for (const t of out) if (!t.over) for (let q = 1; q < t.pts.length; q++) {
 		if (d < REACH) note(j * DN + i, d + NARROW);
 	}
 }
-for (const row of Object.values(OWN)) for (const [x, z, r] of row.clear || []) for (let j = tex(z - r - 4); j <= tex(z + r + 4); j++) for (let i = tex(x - r - 4); i <= tex(x + r + 4); i++) { const d = Math.hypot(mid(i) - x, mid(j) - z) - r; if (d < 4) note(j * DN + i, d < 0.6 ? -1.6 : d * 1.4); }
+for (const row of Object.values(OWN)) for (const [x, z, r, soil] of row.clear || []) for (let j = tex(z - r - 4); j <= tex(z + r + 4); j++) for (let i = tex(x - r - 4); i <= tex(x + r + 4); i++) { const d = Math.hypot(mid(i) - x, mid(j) - z) - r; if (d < 4) note(j * DN + i, d < 0.6 ? (soil ? 0.2 : -1.6) : d * 1.4 + (soil ? 0.2 : 0)); }
 const keys = [...mark.keys()].sort((a, b) => a - b), bin = Buffer.alloc(keys.length * 6);
 keys.forEach((k, i) => { bin.writeInt32LE(k, i * 4); bin.writeInt16LE(Math.round(mark.get(k) * 100), keys.length * 4 + i * 2); });
 fs.writeFileSync(ROOT + 'data/map/trails.bin', zlib.deflateSync(bin, { level: 9 }));
@@ -233,6 +239,16 @@ const benches = [];
 for (const [k, [d, w, y]] of closest) {
 	const x = (k % HN) * 2 - HALF, z = Math.floor(k / HN) * 2 - HALF, far = hold[k] / 4, m = w * ss(BENCH, FLAT, d) * ss(0.5, 8, far); if (m <= 0.01 || H[k] < 0.4 || paddy(x, z)) continue;
 	const v = Math.round(clamp((y - H[k]) * m, -3.2, 2.2) * 100); if (Math.abs(v) >= 4 && H[k] + v / 100 > 0.35) benches.push([k, v]);
+}
+// a round water of a wayside: level ground about it, a hollow inside (row.basin: its radius)
+for (const row of Object.values(OWN)) if (row.basin) {
+	const [x, z] = row.site, r = row.basin, i0 = Math.round((x + HALF) / 2), j0 = Math.round((z + HALF) / 2), at = (a, q) => H[Math.round((z + Math.sin(a) * q + HALF) / 2) * HN + Math.round((x + Math.cos(a) * q + HALF) / 2)];
+	let y = 0; for (let a = 0; a < 16; a++) y += at(a * TAU / 16, r + 1.5) / 16;
+	for (let j = j0 - 6; j <= j0 + 6; j++) for (let i = i0 - 6; i <= i0 + 6; i++) {
+		const d = Math.hypot(i * 2 - HALF - x, j * 2 - HALF - z), k = j * HN + i; if (d > r + 7.5) continue;
+		const goal = d < r ? y - 0.3 - 0.5 * (1 - (d / r) ** 2) : lerp(y, H[k], ss(r + 1.6, r + 7.5, d)), v = Math.round(clamp(goal - H[k], -3.2, 2.2) * 100), o = benches.findIndex((q) => q[0] === k);
+		if (o >= 0) benches.splice(o, 1); if (Math.abs(v) >= 2) benches.push([k, v]);
+	}
 }
 benches.sort((a, b) => a[0] - b[0]);
 { const b = Buffer.alloc(benches.length * 6); benches.forEach(([k, v], i) => { b.writeInt32LE(k, i * 4); b.writeInt16LE(v, benches.length * 4 + i * 2); H[k] += v / 100; }); fs.writeFileSync(ROOT + 'data/map/bench.bin', zlib.deflateSync(b, { level: 9 })); }

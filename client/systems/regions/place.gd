@@ -28,6 +28,7 @@ const FABRIC := preload("res://render/ornament.gdshader")
 var sys                         # regions.gd
 var W                           # the world
 var id := ""
+var tongue := ""                # its texts are regions.<tongue>.…: the id, or the script's name where several places share one
 var row: Dictionary             # its row of data/map/regions.json: centre, r, spots, trails, wells …
 var near_at := 300.0            # metres beyond its radius at which its near part is built (a site may ask for less)
 var low := false                # quality low or med: fewer pieces, no second level of detail up close
@@ -54,6 +55,7 @@ func adopt(regions, r: Dictionary) -> void:
 	W = regions.W
 	row = r
 	id = str(r.id)
+	tongue = str(r.get("script", id))
 	near_at = float(r.get("near", sys.NEAR))
 	low = str(G.quality.get("name", "high")) in ["low", "med", "mobile"]
 	root = Node3D.new()
@@ -146,11 +148,11 @@ func state() -> Dictionary:
 	return sys.state(id)
 
 
-## A line on the slip at the screen's edge: regions.<id>.<what>.
+## A line on the slip at the screen's edge: regions.<tongue>.<what>.
 func say(what: String, args := {}, seconds := 4.6) -> void:
 	var ui = G.sys("ui")
 	if ui:
-		ui.toast(G.t("regions.%s.%s" % [id, what], args), {"dur": seconds})
+		ui.toast(G.t("regions.%s.%s" % [tongue, what], args), {"dur": seconds})
 
 
 func sound(what: String, at: Vector3, vol := 0.5, pitch := 1.0, delay := 0.0) -> void:

@@ -714,3 +714,145 @@ static func fish(k, p: Vector3, b: Basis, s: float, col: Color, stripe: Color) -
 	tube(k, path, radii, cols, WORN, 8)
 	k.face(p + b * Vector3(0, 0, -0.065) * s, p + b * Vector3(0, 0.040, -0.115) * s, p + b * Vector3(0, 0.0, -0.095) * s, p + b * Vector3(0, -0.040, -0.115) * s, col.lightened(0.1))
 	k.face(p + b * Vector3(0, 0.030, 0.03) * s, p + b * Vector3(0, 0.055, -0.01) * s, p + b * Vector3(0, 0.040, -0.04) * s, p + b * Vector3(0, 0.022, -0.03) * s, col.lightened(0.14))
+
+
+## One triangle, seen from the side its corners run counter-clockwise on. v: UV.y of each corner (how far cloth swings).
+static func tri(k, a: Vector3, b: Vector3, c: Vector3, col: Color, kind := BASE_, va := 0.0, vb := 0.0, vc := 0.0) -> void:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() < 1e-12:
+		return
+	n = n.normalized()
+	var f: int = k._p.size()
+	k.point(a, n, col, kind, va)
+	k.point(b, n, col, kind, vb)
+	k.point(c, n, col, kind, vc)
+	k._tri.append_array(PackedInt32Array([f, f + 2, f + 1]))
+
+
+## A flat piece of paper or cloth in a frame's x and y, seen from both sides. outline: star-shaped round its middle.
+## bow: the wings bend back by bow × x².
+static func sheet(k, outline: PackedVector2Array, xf: Transform3D, col: Color, kind := PAINTED, bow := 0.0) -> void:
+	var c := Vector2.ZERO
+	for p in outline:
+		c += p / outline.size()
+	var mid := xf * Vector3(c.x, c.y, -bow * c.x * c.x)
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var pa := xf * Vector3(a.x, a.y, -bow * a.x * a.x)
+		var pb := xf * Vector3(b.x, b.y, -bow * b.x * b.x)
+		tri(k, mid, pa, pb, col, kind)
+		tri(k, mid, pb, pa, col, kind)
+
+
+static func oval(centre: Vector2, rx: float, ry: float, n := 16, turn := 0.0) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in n:
+		out.append(centre + Vector2(cos(TAU * i / n) * rx, sin(TAU * i / n) * ry).rotated(turn))
+	return out
+
+
+static func mirrored(outline: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(outline.size() - 1, -1, -1):
+		out.append(Vector2(-outline[i].x, outline[i].y))
+	return out
+
+
+## A ribbon hanging from a along down, seen from both sides, swinging more the farther it hangs (finish 1).
+static func ribbon(k, a: Vector3, down: Vector3, across: Vector3, long: float, wide: float, col: Color, loose := 1.2) -> void:
+	var n := 7
+	for i in n:
+		var t0 := float(i) / n
+		var t1 := float(i + 1) / n
+		var p0 := a + down * long * t0
+		var p1 := a + down * long * t1
+		var w0 := across * wide * 0.5 * (1.0 - 0.35 * t0)
+		var w1 := across * wide * 0.5 * (1.0 - 0.35 * t1)
+		var c := col.darkened(0.06 * (i % 2))
+		k.face(p0 - w0, p0 + w0, p1 + w1, p1 - w1, c, 1, t0 * loose, t1 * loose)
+		k.face(p0 + w0, p0 - w0, p1 - w1, p1 + w1, c, 1, t0 * loose, t1 * loose)
+
+
+## A harvest basket with a hoop to carry it by.
+static func basket(k, at: Vector3, yaw: float, size := 1.0) -> void:
+	var b := basis(yaw)
+	k.lathe(at, _scaled([Vector2(0.004, 0.02), Vector2(0.19, 0.0), Vector2(0.25, 0.13), Vector2(0.285, 0.27), Vector2(0.300, 0.285), Vector2(0.285, 0.30), Vector2(0.262, 0.27), Vector2(0.22, 0.12), Vector2(0.004, 0.09)], size),
+			THATCH, 14, STRAW, b)
+	var bow := PackedVector3Array()
+	for i in 11:
+		var a := PI * i / 10.0
+		bow.append(at + b * Vector3(cos(a) * 0.285, 0.28 + sin(a) * 0.27, 0) * size)
+	k.cord(bow, 0.017 * size, OAK, STRAW, 5)
+
+
+## A woven fence along points on the ground, a stake at each; the rods pass before one stake and behind the next.
+static func wattle(k, line: PackedVector3Array, tall := 0.70, seed := 1) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var n := line.size()
+	var across := PackedVector3Array()
+	for i in n:
+		var d := line[mini(i + 1, n - 1)] - line[maxi(i - 1, 0)]
+		across.append(Vector3(-d.z, 0, d.x).normalized())
+		var t := tall + rng.randf_range(0.05, 0.20)
+		k.limb(line[i] - U * 0.35, line[i] + U * t * 0.5, line[i] + U * t + across[i] * rng.randf_range(-0.03, 0.03), 0.031, 0.024, 6, OAK.lightened(rng.randf_range(0.04, 0.18)))
+	var tones := [Color("b89a6c"), Color("8f7657"), Color("c9ae7c"), Color("a38460")]
+	for j in int(tall / 0.058):
+		var rod := PackedVector3Array()
+		for i in n:
+			rod.append(line[i] + U * (0.05 + 0.058 * j + rng.randf_range(-0.008, 0.008)) + across[i] * (0.042 if (i + j) % 2 == 0 else -0.042))
+		k.cord(rod, 0.025, tones[rng.randi() % 4].darkened(rng.randf_range(0.0, 0.14)), BASE_, 5)
+
+
+## A block of granite as weather leaves it: a cube with its corners gone, bellied, split a little along the level. half: half its
+## size; edge: 2.4 an egg … 6 a box. Returns points of its hull (for a convex solid). For the finish render/field_stone.gdshader.
+static func sack(k, at: Vector3, half: Vector3, b: Basis, col: Color, seed: int, n := 8, edge := 4.4, lumps := 1.0) -> PackedVector3Array:
+	var noise := _lumps()
+	var off := Vector3(seed * 13.7, seed * 7.1, seed * 3.3)
+	var hull := PackedVector3Array()
+	var tone := col.lightened(0.05 * sin(seed * 2.4)) if sin(seed * 2.4) > 0.0 else col.darkened(-0.08 * sin(seed * 2.4))
+	for w in 6:
+		var up := Vector3.ZERO
+		up[w / 2] = 1.0 if w % 2 == 0 else -1.0
+		var u := Vector3.ZERO
+		u[(w / 2 + 1) % 3] = 1.0
+		var v := up.cross(u)
+		var f: int = k._p.size()
+		for j in n + 1:
+			for i in n + 1:
+				var q := up + u * tan((2.0 * i / n - 1.0) * PI * 0.25) + v * tan((2.0 * j / n - 1.0) * PI * 0.25)
+				var p := _sack(q, half, edge, noise, off, lumps)
+				var nrm := (_sack(q + u * 0.04, half, edge, noise, off, lumps) - p).cross(_sack(q + v * 0.04, half, edge, noise, off, lumps) - p).normalized()
+				k.point(at + b * p, (b * nrm).normalized(), tone, 0, 0.0)
+				if i * 2 % n == 0 and j * 2 % n == 0:
+					hull.append(at + b * p)
+		for j in n:
+			for i in n:
+				var c := f + j * (n + 1) + i
+				k._tri.append_array(PackedInt32Array([c, c + n + 2, c + 1, c, c + n + 1, c + n + 2]))
+	return hull
+
+
+static func _sack(q: Vector3, half: Vector3, edge: float, noise: FastNoiseLite, off: Vector3, lumps: float) -> Vector3:
+	var s := pow(pow(absf(q.x), edge) + pow(absf(q.y), edge) + pow(absf(q.z), edge), -1.0 / edge)
+	var m := q * s * half
+	var least := minf(half.x, minf(half.y, half.z))
+	var g := noise.get_noise_3dv(m + off) + 0.45 * noise.get_noise_3dv(m * 2.7 + off)
+	var split := smoothstep(0.86, 1.0, cos(TAU * (m.y / 0.85 + 0.35 * noise.get_noise_3dv(m * 0.5 - off)) + off.x)) * 0.055 * least      # level cracks
+	var flat_ := Vector3(m.x, 0, m.z).normalized() if absf(m.x) + absf(m.z) > 0.01 else Vector3.ZERO
+	return m + m.normalized() * g * 0.13 * least * lumps - flat_ * split * lumps
+
+
+static var _noise: FastNoiseLite
+
+
+static func _lumps() -> FastNoiseLite:
+	if _noise == null:
+		var n := FastNoiseLite.new()
+		n.seed = 7
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.fractal_type = FastNoiseLite.FRACTAL_NONE
+		n.frequency = 0.42
+		_noise = n
+	return _noise

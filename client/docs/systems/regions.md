@@ -74,6 +74,9 @@ grid and laid back on the 2 m grid with a cubic B-spline, so smooth ground stays
 - **The great fall** of the table mountain drops 674 m into a plunge gorge under its east rim, 6 m deep, that the sea
   reaches through the Pillar Bay's arm.
 
+- **墨蓝泉, the Ink Spring** (1412, 528): the brook's source, a well 30 m deep under a rock wall. It lies in the sea's plane like
+  the lake; the drowned stair in it is lit from below by its own lamps.
+
 `regions.json` `rivers` holds the new courses as [x, z, half width].
 
 ## The coast
@@ -137,6 +140,14 @@ near (the sown plants beside that, each cell one draw within 60 m).
 ([x, z, species, height]) that belong to its places; `tools/map/gen-woods.mjs` reads the last two. Names and lines of text are
 in `data/locales_client/regions.json` under `regions.name.<id>`, `regions.sub.<id>`, `regions.<id>.*`.
 
+**天水阶, the Sky Stair.** Five wheels, 24 to 36 m across, lift the brook hub to foot to a pool at the top; from there it
+comes down through twenty-six rows of paddies. `terraces.gd` turns `stair.bin` into paddies, banks and walls (far: every other
+cell, near: all of them, in four quarters), `render/paddy.gdshader` paints them: the sky in still water (from the water
+system's sky probe), cat's paws, stars and the evening star at night, rows of rice and irises, red water fern, dry-stone walls
+under hanging turf. `height_at` gives the paddy's floor there, so whoever asks for the ground gets the terrace. On the long
+stair stand five sluices, one to a course of five rows; each turns its own course and its neighbours from empty to full or
+back. When all five are full the whole hill is one mirror, and stays so.
+
 ### Smaller places
 
 A row of `data/regions.json` with `site: [x, z]` and `r` is a small place that lives by the same rules: its own script, a far
@@ -149,6 +160,7 @@ id is one of the map's coves (`regions.json` `coves`) takes its place, size and 
 | 镜湖 mirror_lake | an isle with a small shrine, a boathouse, a jetty, lotus | skip flat stones so that they ring five glass bells | Kawaguchi, Matheson, Bled |
 | 听雨桥 rain_bridge | an 88 m covered bridge on three piers over the east brook | seven painted boards under its roof: a meeting one way, a coming home the other; walk both | the wind-and-rain bridges of the Dong, the Kapellbrücke |
 | 结绳桥 gorge_bridge | a hanging bridge of plaited grass, 60 m over the west brook's gorge | tie a thread to the knot in the middle; it is there on later days, a little paler | Q'eswachaka |
+| 墨蓝泉 blue_spring | the well under its rock, a drowned stair with lamps, a rack of leaf boats | write a letter, set it on a leaf boat and see it down the brook with small gusts to the covered bridge, where a lantern is lit for it; three letters | the Blautopf at Blaubeuren, the great butterburs of Ashoro, lantern floating |
 | 渔船湾 home_cove | a shed, nets, three boats left high by a spring tide | blow them down their rollers to the sea | Beer, Étretat |
 | 潮池湾 lighthouse_cove | five rock basins with what lives in them | find a shell for a hermit crab that lives in a thimble | Botanical Beach, Yaquina Head |
 | 玻璃湾 west_cove | the ruin of a bottle works, a window frame on the sand | gather six pieces of sea glass; the evening sun lays them out in colours | Seaham, the glass cone at Catcliffe |
@@ -157,26 +169,58 @@ id is one of the map's coves (`regions.json` `coves`) takes its place, size and 
 | 落花湾 blossom_cove | old cherries over the water | write a line in the sand; half a day later there is an answer, three times | Kaizu-Osaki on Lake Biwa |
 | 琥珀湾 amber_cove | groynes, brushwood fences, the amber fishers' nets | when the sun is low, find four pieces by their flash and blow the sand off | the Curonian Spit, Jantarny |
 | 彩沙湾 downs_cove | five fans of coloured sand, a stall with bottles | fill a bottle in layers of her own choice; the last five stay on the plank | Alum Bay |
+| 长崖 long_edge | a slab over 35 m of air, a box of paper, a wind sock, three flags in the meadow, half-cut millstones | fold a paper plane and let it go when the sock fills: it flies for real, lifted by the wind that goes up the wall and by the warm air over dark rock further out, where the eagles circle; pass the three flags | Stanage, Curbar and Froggatt Edge |
 
 The coves' scripts extend `shore.gd`: `measure()` finds the water's edge between the headlands, `beach(u, v)` is a spot on it
 (u -1 to 1 along the water, v metres inland), `lie()` the slope as a basis, `wrack()` what the tide leaves in its two lines,
 `cast_of()` reads a spell of hers. `forms.gd` has the pieces they share: boulders cut by planes, drift trunks, rock basins,
-skiffs, nets, walkways, sea creatures.
+skiffs, nets, walkways, sea creatures. Dry sand that has drifted over something is `render/soft_sand.gdshader`: a low heap whose
+vertex alpha says how much sand lies there, thinning out in grains.
 
-**天水阶, the Sky Stair.** Five wheels, 24 to 36 m across, lift the brook hub to foot to a pool at the top; from there it
-comes down through twenty-six rows of paddies. `terraces.gd` turns `stair.bin` into paddies, banks and walls (far: every other
-cell, near: all of them, in four quarters), `render/paddy.gdshader` paints them: the sky in still water (from the water
-system's sky probe), cat's paws, stars and the evening star at night, rows of rice and irises, red water fern, dry-stone walls
-under hanging turf. `height_at` gives the paddy's floor there, so whoever asks for the ground gets the terrace. On the long
-stair stand five sluices, one to a course of five rows; each turns its own course and its neighbours from empty to full or
-back. When all five are full the whole hill is one mirror, and stays so.
+### Waysides
+
+Six kinds of small things beside the paths and roads, four of each: rows with a `script` and `k` (0 to 3, which of the four).
+They extend `wayside.gd`, greet nobody and stand on no chart. The first time she comes close one line says what she sees
+(`regions.<kind>.meet`); each can be done once and keeps its state, the fourth of a kind has a line for all four (`all`).
+
+| kind | what it is | what one does | learned from |
+|---|---|---|---|
+| kite | a paper kite caught in a tree, a post with a reel | two gusts, or her own hand from the broom, bring it down; put up again it flies from that post for good, seen from afar, with a lamp after dark; a pull on the string makes it loop | the sand swallows of Beijing, Weifang |
+| scarecrow | a scarecrow in a wattle-fenced plot, pointing | it turns until its arm points at what the wind took from it; brought back, it bows and points to the next of its brothers | Kamiyama and Nagoro in Shikoku |
+| season_door | a door in a field, no house | through it the same view is in another season (`render/season_pane.gdshader` repaints the finished picture); who walks through carries petals, seeds, leaves or snow along for 45 s (`render/carried.gdshader`) | Teshima, folding screens of the four seasons |
+| old_sky | a round water in a ring of stones that is a day behind | by day it shows the stars, by night a blue sky (`render/old_sky.gdshader`); a hand in the water brings up one star | the dew ponds of Sussex, the mirror basins of Kyoto |
+| hum_stone | a holed stone | a gust through the hole makes it sing one of four lines of a tune (`systems/audio/stone_song.gd`), its carved notes light up in turn; when all four are awake each sings all of it. The holes frame the crater, the table mountain, the western sea and the lake | Mên-an-Tol, the Blowing Stone |
+| milestone | an old stone with a face | one question a day, answered truthfully: the nearest place she has not seen, where the next post's paths lead, or its own story. Each has a word for one of the others | the ichirizuka of the Tōkaidō, dōsojin |
+
+A new one is a row and nothing else, unless it is a new kind. The site has to be even ground (0.9 m in 2 m at most). Keys of a
+row beside `site`, `script` and `k`: `yaw`, `trees`, `ways`, `open` (no trunk within so many metres), `glades` (`[x, z, r]`, the same elsewhere), `clear` (a floor:
+`[x, z, r]` paved, `[x, z, r, 1]` bare earth), `basin` (a round hollow for a small water, cut by `gen-trails.mjs`), `trails`, and
+what its script asks for (`lost`: where the scarecrow's thing lies; `hang`: where the kite hangs, from the foot of its tree).
+
+Stones that stand in the open wear `render/field_stone.gdshader` (`stone()` in `wayside.gd`; `rise()` tells the points how high
+above the ground they are): three painted tones, cracks that end, rounds of lichen, rain marks, moss where water stays.
+Vertex alpha says how rough it is: 1 weathered, 0 worn smooth by hands or feet. The door's pane reads the finished opaque
+picture; crowns (alpha to coverage) are not in it yet and stand black there, so the pane paints those itself.
+
+### Tors and rocking stones
+
+Five bare hilltops carry a tor, each with a silhouette of its own that is seen from two valleys away: a castle, a pile that is
+widest at the top, a ship's bow, a nest and a sleeper (`logan_1` to `logan_5`, `places/logan.gd`; blocks from
+`forms.gd sack()`). Beside each lies a stone of some fifty tons on one point. A push or a gust sets it rocking and it knocks its
+own number, one to five (`logan_knock`); rings on the ground show the count to whoever plays without sound. They wake only in
+the order of their numbers, one after the other over as many days as she likes, and a wrong one just goes back to sleep. A
+woken one gets a wide ring of flowers for good and counts itself at sunset. Learned from the Logan Rock of Treen and the
+Cheesewring in Cornwall, Hound Tor on Dartmoor, Rokkestenen on Bornholm and La Roche Tremblante at Huelgoat.
 
 ## Footpaths
 
 `gen-trails.mjs` lays 25 km of footpaths between landmarks, the regions' spots and the coves: `NET` lists the chains of stops,
 each leg is the cheapest way over the 2 m ground (slope costs its square, a steep flank much more, an older path or the road
 less), so paths join and part as real ones do. They cross water only at `LINKS`. `trails.bin` holds the distance to a path for
-every texel near one; `systems/world/trails.gd` writes it into the terrain's data texture at load (after the banks and the
+every texel near one; where a path crosses a flank it lies on a bench cut into it (`bench.bin`, [grid cell, cm] pairs that
+`trails.gd` hands to `map_patch.gd add_cells`, so the ground is really flat under her feet). The seven towns' terraces
+(`systems/world/terraces.gd`, read by `districts()` in `relief.mjs`) are shut to paths: they end at the town's edge.
+`systems/world/trails.gd` writes the distances into the terrain's data texture at load (after the banks and the
 brooks), so the ground is worn there and no grass or tree stands on it. The places' floors go the same way.
 
 `systems/regions/paths.gd` furnishes them: where paths part a finger post says what lies which way, by the nearest named place
@@ -212,4 +256,6 @@ deltas, so `delta_at(x, z)` is one lookup; later edits of the ground (town terra
 (every fixed place keeps its ground), `tests/test_woods.gd` (no plant stands in water or on a cliff), `tests/test_map.gd` (the
 map's picture belongs to this patch), `tests/test_regions.gd` (every region has its name, its place builds and is freed
 without a trace, the terraces cover their ground, the sluices can be solved, every small place's activity can be done),
+`tests/test_waysides.gd` (even ground, cost, each kind can be done and stays done), `tests/test_logan.gd` (the order of the
+stones, what a push and a gust do, sunset), `tests/test_long_edge.gd` (how far a plane gets, by the moment and the direction),
 `tests/test_trails.gd` (paths stay dry, off cliffs, hang together with the road, every board has a name).
