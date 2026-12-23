@@ -28,10 +28,7 @@ uniform bool refraction = true;
 uniform int contact_taps = 8;       // depth taps of the foam rings round what stands in the water (0 = none)
 uniform float scene_gain = 1.0;
 uniform float calm = 0.0;           // 1 = sheltered pool
-// sheltered water on the sea plane: the lake (x, z, r), the moat ring (x, z, r0, r1), the flooded trial basin
-// (x, z, rx or 0 when dry, rz)
-uniform vec4 calm_lake = vec4(0.0);
-uniform vec4 calm_moat = vec4(0.0);
+// the flooded trial basin, sheltered as the calm rounds are (x, z, rx or 0 when dry, rz)
 uniform vec4 calm_trial = vec4(0.0);
 // a sheltered clear bay (the Pillar Bay, systems/world/landforms.gd): x, z, rx, rz (rz 0 = none)
 uniform vec4 clear_bay = vec4(0.0);
@@ -103,12 +100,7 @@ float w_basin(vec2 p) {
 	return 1.0 - smoothstep(1.12, 1.38, length((p - calm_trial.xy) / calm_trial.zw));
 }
 
-float w_calm_at(vec2 p) {
-	float lake = calm_lake.z > 0.0 ? 1.0 - smoothstep(calm_lake.z - 25.0, calm_lake.z + 10.0, distance(p, calm_lake.xy)) : 0.0;
-	float md = distance(p, calm_moat.xy);
-	float moat = calm_moat.w > 0.0 ? smoothstep(calm_moat.z - 8.0, calm_moat.z + 2.0, md) * (1.0 - smoothstep(calm_moat.w - 2.0, calm_moat.w + 10.0, md)) : 0.0;
-	return max(w_basin(p), max(lake, moat));
-}
+float w_calm_at(vec2 p) { return max(w_basin(p), mv_calm(p)); }
 
 // ---- the swell: five trains, the same on the mesh, in the shading and on the CPU (systems/water swell_at)
 const vec2 SW_K1 = vec2(0.1320, 0.0990), SW_K2 = vec2(-0.0786, 0.24995), SW_K3 = vec2(0.39973, -0.1257);
@@ -188,22 +180,24 @@ float w_ring(vec2 p, vec4 r, float speed, float life, float w0, inout vec2 g) {
 	return e * k;
 }
 
-// rain: three staggered fields of drops, each its own expanding ring; farther off the fields are drawn wider, so rings
-// stay to be seen until the sea is only dull. px = metres a pixel covers
-float w_rain(vec2 p, float t, float px, inout vec2 g) {
+// rain: three staggered fields of drops; each falls at a new place every time, throws a ring or two and is gone, large
+// and small, and the squall comes in patches. Farther off the fields are drawn wider, so rings stay to be seen until the
+// sea is only dull. px = metres a pixel covers, eye = the level way the eye looks: a ring shines on its far side
+float w_rain(vec2 p, float t, float px, vec2 eye, inout vec2 g) {
 	float k = exp2(clamp(floor(log2(max(px / 0.010, 1.0))), 0.0, 3.0)), s = 0.0;
+	float squall = 0.35 + 1.3 * textureLod(look_noise, p / 23.0 - mv_wind.xy * t * 0.16, 1.0).r;
 	for (int l = 0; l < 3; l++) {
-		vec2 q = p / (0.64 * k) + float(l) * vec2(0.37, 0.71);
-		vec2 c = floor(q);
-		vec2 h = w_hash2(c + float(l) * 17.0 + k * 5.0);
-		vec2 dv = q - c - (vec2(0.32) + 0.36 * h);
-		float ph = fract(t * (1.35 - 0.12 * k) + (h.x + h.y) * 7.0);
-		float d = length(dv), x = (d - ph * 0.31) / 0.034;
-		float e = exp(-x * x) * (1.0 - ph) + exp(-d * d * 900.0) * smoothstep(0.12, 0.0, ph) * 1.6;      // the ring, and the drop's own stroke
-		g += (dv / max(d, 1e-3)) * (-x * e) * 0.09;
-		s += e;
+		vec2 q = p / (0.64 * k) + float(l) * vec2(0.37, 0.71), c = floor(q) + float(l) * 17.0 + k * 5.0;
+		vec2 h = w_hash2(c);
+		float beat = t * (1.35 - 0.12 * k) + (h.x + h.y) * 7.0, ph = fract(beat);
+		vec2 o = w_hash2(c + vec2(3.0, 5.0) * mod(floor(beat), 97.0)), dv = fract(q) - 0.34 - 0.32 * o;
+		float d = length(dv), hard = fract((o.x + o.y) * 5.3), wide = 0.10 + 0.21 * hard * hard, w = max(0.016, px * 1.1 / (0.64 * k));
+		float x = (d - ph * wide) / w, x2 = (d - ph * wide * 0.55) / w;
+		float e = (exp(-x * x) + 0.5 * exp(-x2 * x2)) * (1.0 - ph) * (0.35 + 0.65 * hard), lit = dot(dv, eye) / max(d, 1e-3);
+		g += (dv / max(d, 1e-3)) * (-x * exp(-x * x)) * (1.0 - ph) * 0.09;
+		s += e * (0.45 + 0.75 * lit) + exp(-d * d * 1400.0) * smoothstep(0.10, 0.0, ph) * 1.4 * hard;      // and the drop's own stroke
 	}
-	return s;
+	return s * squall;
 }
 
 // The clear dome's colour at a height (sine).
@@ -411,7 +405,7 @@ void fragment() {
 
 	// rain, ripples and wake rings, the broom's pressure waves
 	float drops = 0.0;
-	if (rain > 0.01 && dist < 85.0) drops = w_rain(p, t, px, g) * rain * (1.0 - smoothstep(38.0, 85.0, dist));
+	if (rain > 0.01 && dist < 85.0) drops = w_rain(p, t, px, view.xz / max(length(view.xz), 1e-3), g) * rain * (1.0 - smoothstep(38.0, 85.0, dist));
 	float rings = 0.0;
 	if (ring_time > -90.0 && dist < 160.0) {
 		for (int i = 0; i < 12; i++) rings += w_ring(p, ripples[i], 2.4, 2.6, 0.12, g);
@@ -441,7 +435,7 @@ void fragment() {
 	}
 
 	// ---- foam cover: the surf, rings round what stands in the water, the threads behind stones, the broom's wake
-	float cover = 0.0, front = 1.0, edge_k = 0.0;
+	float cover = 0.0, front = 1.0, edge_k = 0.0, shade = 0.0;       // shade: under the lip of a breaking wave
 	vec2 carry = vec2(0.0);
 	float power = (1.0 - fresh) * smoothstep(16.0, 42.0, bank) * mix(1.0, 0.35, bay);   // the open coast's surf
 	if (mapped && power > 0.02 && depth < 9.0 && off < 30.0) {
@@ -450,10 +444,11 @@ void fragment() {
 		float s = depth / beach.z;
 		s = mix(s, max(v_wp.y - beach.w, 0.0) / beach.z, smoothstep(0.5, 2.5, s));
 		s = mix(s, off, smoothstep(4.0, 10.0, off) * smoothstep(1.5, 5.0, s));
-		vec2 lip;
+		vec3 lip;
 		vec4 surf = mv_surf(look_noise, p, s, beach.z, t, power, clamp(fwidth(s) * 0.7, px, 0.6), lip);
 		cover = surf.x;
 		front = lip.x;
+		shade = lip.z * 0.30;
 		crest += surf.z * 0.25;
 		g += beach.xy * lip.y * 0.10;
 		// the foam's net rides with its wave; at the waterline it is the net the sand draws, so none shows a seam
@@ -500,7 +495,7 @@ void fragment() {
 		cap = lip * smoothstep(0.13, 0.30, wa.z + 0.30 * wb.z) * smoothstep(1.06 - 0.45 * blow, 1.24 - 0.30 * blow, gust * 0.8 + mac.a * 0.5);
 	}
 	cover = max(cover, rings * 0.5);
-	float foam = 0.0, airy = 0.0, lump = 0.6;       // lump: how high the foam is heaped here
+	float foam = 0.0, airy = 0.0, lump = 0.6, chill = 0.0;       // lump: how high the foam is heaped here
 	if (cover > 0.02) {
 		vec2 sway = 0.22 * sin(vec2(t * 0.51 + p.y * 0.21, t * 0.43 + p.x * 0.19)) + g * 0.8;
 		vec2 l = mv_lace(wave_tex, p - carry + sway * (1.0 - edge_k), cover, dFdx(p), dFdy(p), sqrt(px * pl));
@@ -525,7 +520,7 @@ void fragment() {
 		float bub = texture(wave_tex, vec3((p + g * 2.0) / 4.3 + 0.5, 1.0)).r;
 		airy = max(airy, cap * 0.7);
 		cap = smoothstep(0.12, 1.05, cap * (0.25 + 0.95 * bub)) * 0.8;
-		if (cap > foam) { foam = cap; lump = 0.45 + 0.5 * cap; }
+		if (cap > foam) { foam = cap; lump = 0.45 + 0.5 * cap; chill = 1.0; }
 	}
 	// close by, the tilt toward the eye settles into a few tones with soft edges between them: waves as brush strokes
 	vec2 fwd = view.xz / max(length(view.xz), 1e-3);
@@ -555,7 +550,7 @@ void fragment() {
 	body *= 1.0 + 0.12 * lean * (1.0 - fresh);
 	body = mix(body, vec3(0.115, 0.700, 0.660), airy * 0.85 * (1.0 - 0.6 * grey));
 	body = mix(body, vec3(dot(body, vec3(0.30, 0.45, 0.25))) * vec3(0.190, 0.222, 0.250), 0.90 * grey);   // steel under a closed sky
-	body *= mix(vec3(1.0), vec3(0.40, 0.43, 0.72), low);      // a low sun leaves the water to the sky
+	body *= mix(vec3(1.0), vec3(0.40, 0.43, 0.72), low) * mix(vec3(1.0), vec3(0.50, 0.58, 0.76), night) * (1.0 - shade);      // a low sun leaves the water to the sky
 
 	// ---- reflection by angle: down, the bed; flat, the sky and the banks. A rough sea never closes to a mirror
 	// (under a closed sky, which lights every face alike, the faces differ less)
@@ -627,7 +622,7 @@ void fragment() {
 	F *= 1.0 - foam;
 	F = max(F, 0.46 * low * smoothstep(0.20, 0.03, down) * (1.0 - foam));      // the evening sky lies on the far sea
 	vec3 X = refl * F;
-	X += w_dome(0.35) * drops * 0.42 * (1.0 - foam);
+	X = max(X + w_dome(0.35) * drops * 0.46 * (1.0 - foam), X * 0.4);
 
 	// ---- the sun, and at night the Moon: only where the surface can mirror them
 	float sun_vis = (1.0 - night) * mv_light.w * (1.0 - smoothstep(0.55, 0.95, grey));
@@ -679,13 +674,15 @@ void fragment() {
 			// what lies under water has no hard edge: three taps, wider with the way through it
 			vec2 soft = vec2(0.0, (1.2 + min(path, 4.0) * (0.5 + 4.0 * (1.0 - down) * (1.0 - down))) / VIEWPORT_SIZE.y);
 			bed = textureLod(screen_tex, su, 0.0).rgb * 0.4 + textureLod(screen_tex, su + soft, 0.0).rgb * 0.3 + textureLod(screen_tex, su - soft, 0.0).rgb * 0.3;
-			bed = w_view_light(bed) * exp(-SOAK * (path + depth * 0.7));
+			bed = w_view_light(bed) * exp(-SOAK * (path + depth * 0.7)) * (1.0 - shade);
 			bed *= 1.0 + 1.1 * smoothstep(0.0, 0.35, below) * (1.0 - smoothstep(3.0, 9.0, below)) * (1.0 - 0.6 * fresh);
 			bed = mix(bed, dot(bed, vec3(0.30, 0.50, 0.20)) * vec3(0.74, 1.14, 1.04), 0.60 * smoothstep(0.04, 0.70, depth) * (1.0 - fresh));     // sand under a little sea is already aqua
 			bed = mix(bed, dot(bed, vec3(0.30, 0.50, 0.20)) * vec3(0.80, 1.00, 1.08), 0.6 * grey);
-			float ck = smoothstep(0.02, 0.35, below) * (1.0 - smoothstep(1.6, 5.0, below)) * (1.0 - smoothstep(60.0, 130.0, dist)) * smoothstep(0.03, 0.30, down) * sun_vis;
+			vec2 cu = hit.xz + mv_sun_dir.xz * below * 0.6, cx = dFdx(cu), cy = dFdy(cu);
+			// the net is drawn while a pixel holds less than its threads and the bed does not lie edge on to the eye
+			float wide = max(dot(cx, cx), dot(cy, cy)), flat_on = abs(cx.x * cy.y - cx.y * cy.x) / max(wide, 1e-9);
+			float ck = smoothstep(0.02, 0.35, below) * (1.0 - smoothstep(1.6, 5.0, below)) * (1.0 - smoothstep(0.02, 0.20, wide)) * smoothstep(0.05, 0.24, flat_on) * sun_vis;
 			if (ck > 0.01) {
-				vec2 cu = hit.xz + mv_sun_dir.xz * below * 0.6;
 				float c1 = texture(wave_tex, vec3(cu / 3.9 + vec2(t * 0.031, t * 0.019), 0.0)).a;
 				float c2 = texture(wave_tex, vec3(mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6)) * cu / 4.7 - vec2(t * 0.027, -t * 0.021), 0.0)).a;
 				bed *= max(vec3(1.0) + (min(c1, c2) * 2.4 + c1 * c2 * 1.6 - 0.62) * ck * vec3(0.95, 1.05, 0.95), vec3(0.15));
@@ -694,7 +691,7 @@ void fragment() {
 		bed_k = 1.0;
 	}
 	float a0 = max(1.0 - clear * smoothstep(0.02, 0.05, clear), foam);
-	body = mix(body, mv_foam_tone(lump), foam);
+	body = mix(body, mv_foam_tone(lump) * mix(vec3(1.0), vec3(0.86, 0.96, 1.14), chill), foam);      // thin caps take more of the sky than of a warm sun
 	v_foam = foam;
 	v_leak = mix(0.35, 0.26, fresh);
 
@@ -708,7 +705,7 @@ void fragment() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 			rider.rgb = w_view_light(rider.rgb / max(rider.a, 0.00392)) * rider.a;
 #endif
-			float gloss = rider_k * (0.92 - 0.10 * rain) * (1.0 - 0.55 * foam);
+			float gloss = rider_k * (0.92 - 0.10 * rain) * (1.0 - 0.94 * foam);
 			F = mix(F, 1.0, gloss * rider.a);
 			X = X * (1.0 - gloss * rider.a) + gloss * rider.rgb * vec3(0.87, 0.94, 1.0);
 		}

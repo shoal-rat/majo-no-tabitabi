@@ -14,7 +14,6 @@ extends Node
 ##   spray(pos, amount = 1.0, vel = Vector3.ZERO)   one-shot splash of droplets (dive, landing, spells)
 ##   add_body(x, z, y, w, d, calm = 1.0, round = false) -> MeshInstance3D   a lake / pool surface (round: a disc, w = diameter)
 ##   remove_body(node)                 drop a surface added with add_body
-##   dress(mesh, y)                    the look of still water for scenery at height y: nobody swims in it
 ##   event "water:bodies" (count) after add_body / remove_body (the world re-feeds the grass's bare pools)
 ##   sea_level                        0.0
 ##   set_mirror_scale(s, every = 1, shadows = true)   scenery mirror size (fraction of the view per axis), refresh
@@ -22,6 +21,7 @@ extends Node
 ##   mirror_stats() -> Dictionary     {on, rider, rider_size, scale, size, draws, shadow_draws, objects}
 ##   MIRROR.WATER_LAYER / MIRROR.SKIP_LAYER   render layers the mirror never draws (water / grass and small things)
 ##   flow_at(x, z) -> Vector3          the rivers' current there: (vx, vz) m/s and the river weight 0..1 (web flowAt)
+##   dress(mesh, y)                    the look of still water for scenery at height y: nobody swims in it
 
 # the sea's mesh (web water.js waterGeometry): one grid round the camera, ~2 m apart near its centre and stretching to
 # 4500 m at the rim; while the broom's pressure waves run, a finer one (0.65 / 0.54 / 0.48 m) carries their lift
@@ -41,11 +41,14 @@ const AIR_TRAIL := preload("res://systems/water/air_trail.gd")
 const DROPS := preload("res://systems/water/drops.gd")
 const PLUME := preload("res://systems/water/plume.gd")
 const PRESSURE_TIER := {"low": 0, "med": 1, "high": 2, "ultra": 2}
-const CONTACT_TAPS := [0, 6, 8]  # depth taps of the foam rings round rocks and piers, per tier
+const CONTACT_TAPS := [0, 5, 6]  # depth taps of the foam rings round rocks and piers, per tier
 const FLOW_HALF := 2560.0        # the flow map's half extent (web DATA_HALF = ATLAS_HALF)
 const FLOW_N := 640              # texels per side: 8 m (web maps.js flowTexture N = DATA_HALF / 4)
-const FLOW_REACH := 36.0         # m from a river's line where its current ends
+const FLOW_HALF_WIDTH := 12.0    # m from a river's line to its bank, where the river's own points name none
+const FLOW_FADE := 22.0          # m past it where its current ends
+const CALM_N := 4                # sheltered rounds the shaders hold (render/shore.gdshaderinc)
 const SHELF := "res://systems/water/shelf.png"   # the flow map before the rivers: the metres off the coast (tools/water/shelf.py)
+const MAP := "res://data/map/regions.json"       # where the ground was cut anew: its rivers and lakes (tools/map/gen-map.mjs)
 
 var sea_level := 0.0
 var sea: MeshInstance3D
@@ -77,8 +80,7 @@ var _ring_last := -99.0          # ring clock of the newest ring (the shader ski
 var _wkr_last := Vector3(1e9, 0.0, -99.0)   # the last wake() ring: x, z, ring clock
 var _wade_t := 0.0               # web water.update wadeT
 var _ring_was := false
-var _calm_lake := Vector4.ZERO   # sheltered water on the sea plane (render/water.gdshader calm_*; web wLake / wMoat / wTrial)
-var _calm_moat := Vector4.ZERO
+var _calm := PackedVector4Array()   # sheltered rounds on the sea plane: x, z, r (render/shore.gdshaderinc calm_rounds)
 var _clear_bay := Vector4.ZERO   # r21: a sheltered clear bay (render/water.gdshader clear_bay; systems/world/landforms.gd)
 var _calm_trial := Vector4.ZERO
 var _shore_calm := Vector4.ZERO  # what the terrain last got of it
@@ -220,8 +222,8 @@ func make_material(calm: float) -> ShaderMaterial:
 	m.set_shader_parameter("look_noise", load("res://render/tex/noise4.png"))
 	m.set_shader_parameter("wave_tex", load("res://systems/water/sea_tiles.png"))
 	m.set_shader_parameter("calm", calm)
-	m.set_shader_parameter("calm_lake", _calm_lake)
-	m.set_shader_parameter("calm_moat", _calm_moat)
+	m.set_shader_parameter("calm_rounds", _calm)
+	m.set_shader_parameter("calm_n", _calm.size())
 	m.set_shader_parameter("calm_trial", _calm_trial)
 	m.set_shader_parameter("clear_bay", _clear_bay)
 	m.set_shader_parameter("refraction", bool(G.quality.get("water_refraction", true)))
@@ -258,19 +260,15 @@ func _load_bodies() -> void:
 		sea_level = float(v["seaLevel"])
 		if sea:
 			sea.position.y = sea_level
-		var lk = v.get("lake", {})
-		var mo = v.get("moat", {})
 		var tl = v.get("trialLake", {})
-		if lk is Dictionary and lk.has("r"):
-			_calm_lake = Vector4(float(lk.x), float(lk.z), float(lk.r), 0.0)
-		if mo is Dictionary and mo.has("r0"):
-			_calm_moat = Vector4(float(mo.x), float(mo.z), float(mo.r0), float(mo.r1))
+		for c: Array in waters().calm.slice(0, CALM_N):
+			_calm.append(Vector4(c[0], c[1], c[2], 0.0))
 		if tl is Dictionary and tl.has("rx"):
 			_calm_trial = Vector4(float(tl.x), float(tl.z), 0.0, float(tl.rz))
 			_trial_rx = float(tl.rx)
 		for m in _mats:
-			m.set_shader_parameter("calm_lake", _calm_lake)
-			m.set_shader_parameter("calm_moat", _calm_moat)
+			m.set_shader_parameter("calm_rounds", _calm)
+			m.set_shader_parameter("calm_n", _calm.size())
 			m.set_shader_parameter("calm_trial", _calm_trial)
 		for p in v.get("pools", []):
 			var r := float(p.get("r", 4.0))
@@ -309,6 +307,7 @@ func add_body(x: float, z: float, y: float, w: float, d: float, calm := 1.0, rou
 	mi.position = Vector3(x, y - (0.01 if round else 0.0), z)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.layers = MIRROR.WATER_LAYER
+	mi.visibility_range_end = 90.0 * maxf(w, d)      # a pool farther off is a line of pixels
 	(G.world_root if G.world_root else self).add_child(mi)
 	bodies.append({"x": x, "z": z, "y": y, "w": w, "d": d, "round": round, "node": mi, "mat": m})
 	_mats.append(m)
@@ -337,21 +336,41 @@ func remove_body(node: MeshInstance3D) -> void:
 			return
 
 
+## The sea plane's fresh and sheltered waters, as the ground was last cut: rivers (pts: [[x, z, half width if known], …]),
+## lake (x, z, r), calm (rounds [x, z, r] where no swell runs and no surf breaks: the lake, a tidal flat).
+static func waters() -> Dictionary:
+	var wd = G.data("world", {}) if G else {}
+	var out := {"rivers": [], "lake": {}, "calm": []}
+	if wd is Dictionary:
+		out.rivers = wd.get("RIVERS", [])
+		out.lake = wd.get("POI", {}).get("lake", {})
+	var map = JSON.parse_string(FileAccess.get_file_as_string(MAP)) if FileAccess.file_exists(MAP) else null
+	if map is Dictionary:
+		out.rivers = map.rivers
+		out.lake = map.lakes[0]
+		for r: Dictionary in map.regions:
+			if r.has("calm"):
+				out.calm.append(r.calm)
+	if out.lake.has("r"):
+		out.calm.push_front([out.lake.x, out.lake.z, out.lake.r])
+	return out
+
+
 ## The water's map over the world square, FLOW_N² texels: RG = the rivers' velocity 0.5 + v / 6 (m/s) along the nearest
-## river line (4 / (depth + 1.2) m/s, 0.7-2.8, depth under the line), B = river weight (1 within 12 m of the line, 0 at
-## 34 m, faded inside the lake's shore), A = how far the sea lies off the coast, sqrt(m / 250) (SHELF, baked by
+## river line (4 / (depth + 1.2) m/s, 0.7-2.8, depth under the line), B = river weight (1 between its banks, 0 at
+## 22 m past them, faded inside the lake's shore), A = how far the sea lies off the coast, sqrt(m / 250) (SHELF, baked by
 ## tools/water/shelf.py). Only texels near a river line are visited.
 static func flow_image(sea := 0.0) -> Image:
 	var img: Image = load(SHELF).duplicate()
-	var wd = G.data("world", {}) if G else {}
-	var rivers: Array = wd.get("RIVERS", []) if wd is Dictionary else []
+	var w0 := waters()
+	var rivers: Array = w0.rivers
 	if rivers.is_empty():
 		return img
-	var lk: Dictionary = wd.get("POI", {}).get("lake", {})
+	var lk: Dictionary = w0.lake
 	var lake := Vector3(float(lk.get("x", 0.0)), float(lk.get("z", 0.0)), float(lk.get("r", 0.0)))
 	var W = G.sys("world") if G.has_sys("world") else null
 	var cell := 2.0 * FLOW_HALF / FLOW_N
-	var best := {}   # texel index -> [distance, ex, ez, px, pz]
+	var best := {}   # texel index -> [metres past the bank, ex, ez, px, pz]
 	for r in rivers:
 		var pts: Array = r.get("pts", [])
 		for i in pts.size() - 1:
@@ -361,8 +380,11 @@ static func flow_image(sea := 0.0) -> Image:
 			var l2 := e.length_squared()
 			if l2 <= 0.0:
 				continue
-			var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * FLOW_REACH
-			var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * FLOW_REACH
+			var wa := maxf(FLOW_HALF_WIDTH, float(pts[i][2])) if pts[i].size() > 2 else FLOW_HALF_WIDTH
+			var wb := maxf(FLOW_HALF_WIDTH, float(pts[i + 1][2])) if pts[i + 1].size() > 2 else FLOW_HALF_WIDTH
+			var reach := maxf(wa, wb) + FLOW_FADE
+			var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * reach
+			var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * reach
 			var i0 := clampi(int(floor((lo.x + FLOW_HALF) / cell)), 0, FLOW_N - 1)
 			var i1 := clampi(int(ceil((hi.x + FLOW_HALF) / cell)), 0, FLOW_N - 1)
 			var j0 := clampi(int(floor((lo.y + FLOW_HALF) / cell)), 0, FLOW_N - 1)
@@ -373,9 +395,9 @@ static func flow_image(sea := 0.0) -> Image:
 					var c := Vector2(-FLOW_HALF + (ii + 0.5) * cell, -FLOW_HALF + (j + 0.5) * cell)
 					var tt := clampf((c - a).dot(e) / l2, 0.0, 1.0)
 					var q := a + e * tt
-					var d := c.distance_to(q)
+					var d := c.distance_to(q) - lerpf(wa, wb, tt)
 					var k := j * FLOW_N + ii
-					if d <= FLOW_REACH and (not best.has(k) or d < best[k][0]):
+					if d <= FLOW_FADE and (not best.has(k) or d < best[k][0]):
 						best[k] = [d, dir.x, dir.y, q.x, q.y]
 	for k in best:
 		var row: Array = best[k]
@@ -383,7 +405,7 @@ static func flow_image(sea := 0.0) -> Image:
 		var j := int(k) / FLOW_N
 		var c := Vector2(-FLOW_HALF + (ii + 0.5) * cell, -FLOW_HALF + (j + 0.5) * cell)
 		var depth := maxf(0.2, sea - float(W.height_at(row[3], row[4]))) if W else 1.0
-		var w := 1.0 - clampf((float(row[0]) - 12.0) / 22.0, 0.0, 1.0)
+		var w := 1.0 - clampf(float(row[0]) / FLOW_FADE, 0.0, 1.0)
 		if lake.z > 0.0:
 			w *= clampf((c.distance_to(Vector2(lake.x, lake.y)) - (lake.z - 30.0)) / 40.0, 0.0, 1.0)
 		if w <= 0.0:
@@ -489,19 +511,14 @@ func swell_at(x: float, z: float, depth: float, t: float, cam: Vector3, wind := 
 	return h * k
 
 
-## web wCalmAt: the lake, the moat ring, the flooded trial basin
+## How sheltered the sea plane lies at (x, z), 0..1: the calm rounds, the flooded trial basin (web wCalmAt).
 func calm_at(x: float, z: float) -> float:
-	var lake := 0.0
-	if _calm_lake.z > 0.0:
-		lake = 1.0 - smoothstep(_calm_lake.z - 25.0, _calm_lake.z + 10.0, Vector2(x - _calm_lake.x, z - _calm_lake.y).length())
-	var moat := 0.0
-	if _calm_moat.w > 0.0:
-		var md := Vector2(x - _calm_moat.x, z - _calm_moat.y).length()
-		moat = smoothstep(_calm_moat.z - 8.0, _calm_moat.z + 2.0, md) * (1.0 - smoothstep(_calm_moat.w - 2.0, _calm_moat.w + 10.0, md))
-	var basin := 0.0
+	var k := 0.0
+	for c in _calm:
+		k = maxf(k, 1.0 - smoothstep(c.z - 25.0, c.z + 10.0, Vector2(x - c.x, z - c.y).length()))
 	if _calm_trial.z >= 1.0:
-		basin = 1.0 - smoothstep(1.12, 1.38, Vector2((x - _calm_trial.x) / _calm_trial.z, (z - _calm_trial.y) / _calm_trial.w).length())
-	return maxf(basin, maxf(lake, moat))
+		k = maxf(k, 1.0 - smoothstep(1.12, 1.38, Vector2((x - _calm_trial.x) / _calm_trial.z, (z - _calm_trial.y) / _calm_trial.w).length()))
+	return k
 
 
 ## Water at (x, z): the ground under the surface there (web heightAt < SEA_LEVEL).
@@ -753,6 +770,9 @@ func _process(dt: float) -> void:
 			_ground = ground
 			ground.set_shader_parameter("foam_tex", mat.get_shader_parameter("wave_tex"))
 			ground.set_shader_parameter("sky_tex", sky_probe.texture())
+			ground.set_shader_parameter("flow_tex", _flow_tex)
+			ground.set_shader_parameter("calm_rounds", _calm)
+			ground.set_shader_parameter("calm_n", _calm.size())
 		if _ground_sky != sky_probe.view_proj:      # the flooded rice beds hold the same sky
 			_ground_sky = sky_probe.view_proj
 			ground.set_shader_parameter("sky_vp", _ground_sky)

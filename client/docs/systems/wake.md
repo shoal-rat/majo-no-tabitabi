@@ -8,9 +8,10 @@
   edges, then rise again over 18-40 s; laid blades take the mown-stripe tone (`laidTone`);
 - the meadow's flower sprays lose rays from the middle of the track (more on a faster pass, more on the outside of a
   turn) and grow them back over 70-120 s;
-- over water, the track holds the trail foam's freshness: a churned core right under the brush and the surface torn
-  where the vortex pair sweeps over it, fading as e^(-age / 9 s); the water turns it into churn, lace and flecks
-  (`docs/systems/water.md`).
+- over water, the track holds two things the water draws (`docs/systems/water.md`): how fresh the foam is, a churned core
+  right under the brush and the surface torn where the vortex pair sweeps over it, fading as e^(-age / 9 s); and the
+  print of the air she drags along, which breaks the mirror into fine ripples running out to both sides and is gone in
+  2.6 to 5 s. Foam wants her within 2.4 m of the water, the print shows from the whole height of a pass.
 
 Look only: nothing in gameplay reads it.
 
@@ -41,7 +42,8 @@ or from 1.4 m behind it (web `MeadowWakeField.sweep`, numbers unchanged):
 | laid | max(left of the old, 0.96 × pressure); lasts 18 + 22 force s (fades from 12 % of it) |
 | lean | combed along the travel in the middle, fanned out to the sides (fan = lateral / 0.35 W) |
 | petals | 1 − e^(−(force / 0.55)^1.6) × the bell (0.55 W) × tufts (`wakePatch`); back over 70 + 50 force s |
-| foam | max(core, torn): core = (1 − smoothstep(0.2 r, r, lateral)) × min(1, 1.35 force), r = (0.9 + 1.7 force) × a wandering 0.36-1.08; torn = e^−ring² × 0.55 force × bank at 0.85 W |
+| foam (water) | max(core, torn) × (1 − smoothstep(1.25, 2.4, height)): core = (1 − smoothstep(0.2 r, r, lateral)) × min(1, 1.35 force), r = (0.9 + 1.7 force) × a wandering 0.36-1.08; torn = e^−ring² × 0.30 force × bank at 0.85 W |
+| print (water) | laid = pressure, lean = half along the travel, whole outward (lateral / 0.5 W); lasts 2.6 + 2.4 min(1, force) s |
 
 Each texel keeps the stronger of the stamps that reach it (max, not sum).
 
@@ -75,12 +77,10 @@ read), `mv_wake_laid_tone(col, lay, from_eye)` (web `laidTone`).
 - **Flower sprays** (the same shader's flower rings, web `meadowFlowers.js`): the same bend; height × (1 − 0.68 flat_k)
   (blasts flatten them too now, as on the web); each ray shrinks into the head when the petals taken pass its rank
   (0.045 + 0.91 fract(rank + 0.97 tile)), so the same rays come back first as the patch regrows.
-- **Water** (`render/water.gdshader`): the trail's freshness is `mv_wake_foam`: the map read on a world lattice of
-  1.6 / 1.9 / 2.2 m (high / med / low) and blended between its points, as the web's water reads the copy it keeps on
-  the pressure field's foam lattice (`pressure-field.js` paintFoam). Water-only stamps reach the map every 0.12 s while
-  the brush presses the water and every 0.25 s otherwise (web `water.js` foamT), so the churn shows a beat behind her
-  and her reflection under the brush stays clear. The broom's own 32-point foam (`water.wake`) is skipped while this
-  system runs (`water.trail_by_wake`); swimming and the creatures keep the points.
+- **Water** (`render/water.gdshader`): the print as `mv_wake_read` (lean and laid: ripples and a duller mirror), the foam's
+  freshness as `mv_wake_foam`: the map read on a world lattice of 1.6 / 1.9 / 2.2 m (high / med / low) and blended between
+  its points, so the churn comes and goes and her reflection under the brush stays clear. Water-only stamps reach the map
+  every 0.06 s while the brush presses the water, else every 0.25 s.
 
 ## Cost
 
@@ -90,7 +90,7 @@ read), `mv_wake_laid_tone(col, lay, from_eye)` (web `laidTone`).
 - Uploads: two 256² RGBA8 maps (256 KB each; 64 KB on low) at most 20 times a second while she stamps the meadow, 4-8
   times over water, nothing otherwise.
 - GPU: with anything laid in the window, two texture reads per grass and flower vertex (one where nothing was laid)
-  and four (plus up to four) per water pixel; none while `mv_wake_rect.z` is 0. Measured with the perf kit's `wake`
+  and five to ten per water pixel; none while `mv_wake_rect.z` is 0. Measured with the perf kit's `wake`
   part (a 40 m pass laid through the view, its clock held), 3 interleaved on/off pairs per view, own-process GPU ms:
 
   | tier | meadow on / off | water on / off |

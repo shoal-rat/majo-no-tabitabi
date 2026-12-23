@@ -3,9 +3,10 @@
    640 x 640 over the world square [-2560, 2560] m (8 m a texel), the ground layer of water.gd's flow map: rg = 128 (no
    current), b = 255 on waters closed in by land (ponds, plunge pools: fresh, no surf), a = 255 sqrt(metres / 250), 0 on
    land.
-   Reads the live heights: assets/world/terrain/height_f32.bin with the landform patch (data/map) laid over it.
-   Run after a change of the coast: python3 tools/water/shelf.py  (numpy, scipy, pillow); tests/test_water.gd compares
-   it with the running world."""
+   Reads the live heights: assets/world/terrain/height_f32.bin with the landform patch (data/map) laid over it, in either
+   of its formats (tiles of the whole island, or one block a region).
+   Run after a change of the coast or of a lake: python3 tools/water/shelf.py  (numpy, scipy, pillow); tests/test_water.gd
+   compares it with the running world."""
 import json
 import os
 import zlib
@@ -21,6 +22,14 @@ def heights():
     h = np.fromfile(os.path.join(ROOT, "assets/world/terrain/height_f32.bin"), "<f4").reshape(N, N).copy()
     rows = json.load(open(os.path.join(ROOT, "data/map/landforms.json")))
     raw = zlib.decompress(open(os.path.join(ROOT, "data/map/patch.bin"), "rb").read())
+    if "cells" in rows.get("patch", {}):
+        # a head of 4 bytes a tile (i, j, unit in cm, 0), then its cells, each less its left and upper neighbours' sum
+        n, c = rows["patch"]["tiles"], rows["patch"]["cells"]
+        d = np.frombuffer(raw, "<i2", n * c * c, n * 4).reshape(n, c, c).astype(np.int32).cumsum(1).cumsum(2)
+        for t in range(n):
+            i0, j0, unit = raw[t * 4] * c, raw[t * 4 + 1] * c, raw[t * 4 + 2] / 100
+            h[j0:j0 + c, i0:i0 + c] += d[t] * unit
+        return h
     for r in rows["regions"]:
         nz, nx = r["nz"], r["nx"]
         a = np.frombuffer(raw, "<i4" if r["stride"] == 4 else "<i2", nz * nx, r["offset"]).reshape(nz, nx)

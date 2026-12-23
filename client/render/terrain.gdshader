@@ -60,6 +60,7 @@ uniform vec4 shore_calm = vec4(0.0);     // the flooded basin (x, z, rx, rz): no
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2DArray foam_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // systems/water/sea_tiles.png
 uniform sampler2D sky_tex : filter_linear, repeat_disable;     // the sky the water mirrors (systems/water/sky_probe.gd)
+uniform sampler2D flow_tex : filter_linear, repeat_disable;    // b: fresh water, rivers and pools land closes in (systems/water flow_image)
 uniform mat4 sky_vp = mat4(0.0);
 #endif
 
@@ -895,14 +896,18 @@ void fragment() {
 	c = mix(c, c * vec3(0.34, 0.31, 0.36), puddle);
 	// the sea's edge: wet sand, the sheet each wave runs up it, foam round the rocks' feet (render/shore.gdshaderinc)
 	vec3 sheen = vec3(0.0);
+	float dh = fwidth(v_wp.y);
 	if (shore.z > 0.0 && has_field && abs(v_wp.y - shore.y - 0.4) < 0.8) {
-		float open_k = smoothstep(16.0, 42.0, f.b);
+		float open_k = smoothstep(16.0, 42.0, f.b) * (1.0 - mv_calm(xz));
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		open_k *= 1.0 - textureLod(flow_tex, (xz - field_rect.xy) / field_rect.zw, 0.0).b;
+#endif
 		if (shore_calm.z > 0.0) open_k *= smoothstep(1.0, 1.3, length((xz - shore_calm.xy) / shore_calm.zw));
 		float own = sqrt(max(1.0 - v_wn.y * v_wn.y, 0.0)) / max(v_wn.y, 0.05);
 		vec3 to = normalize(v_wp - cam), beach = mv_beach(field, (xz - field_rect.xy) / field_rect.zw, 3.0 / field_rect.z);
 		beach.z = mix(beach.z, own, smoothstep(0.5, 1.4, own));   // rock feet and towers stand steeper than the field knows
 		vec4 froth;
-		sheen = mv_shore_ground(look_noise, xz, v_wp.y - shore.y, beach, shore.x, open_k, dist, to, v_wn, c, froth);
+		sheen = mv_shore_ground(look_noise, xz, v_wp.y - shore.y, dh, beach, shore.x, open_k, dist, to, v_wn, c, froth);
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 		vec2 lace = mv_lace(foam_tex, froth.zw, froth.x, dFdx(xz), dFdy(xz), dist * 0.0011 / sqrt(max(-to.y, 0.04)));
 #else
