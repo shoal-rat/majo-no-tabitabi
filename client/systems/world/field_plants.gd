@@ -9,6 +9,9 @@ const JADE := Color("2d8165")
 const SEDGE := Color("7baf4b")
 const SHADE := Color("205258")
 const TIP := Color("b2cb5c")
+const FROND := Color("1f6b48")
+const FROND_TIP := Color("5f9a3e")
+const FROND_SUN := Color("8fb046")
 const ROSE := Color("ff7c9f")
 const STRAW := Color("d9c58c")
 const SILVER := Color("f4ead4")
@@ -237,26 +240,26 @@ func umbel() -> void:
 
 
 func fern() -> void:
-	# Opposite pinnae taper down the bowed rachis.
-	for i in 9:
+	# A shuttlecock of bowed fronds, feathered by narrow opposite pinnae: longest at a third of the way, none at the tip.
+	for i in 7:
 		var d := radial(i * 2.4)
 		var side := U.cross(d)
 		var scale := 0.83 + 0.21 * sin(i * 4.5)
 		var old := -U * 0.09
-		for j in range(1, 9):
-			var t := float(j) / 8.0
+		for j in range(1, 11):
+			var t := float(j) / 10.0
 			var p := (d * (0.85 * t) + U * (1.49 * t - 1.04 * t * t)) * scale
-			var c := JADE.lerp(TIP if i % 3 == 0 else SEDGE, t)
+			var c := FROND.lerp(FROND_SUN if i % 3 == 0 else FROND_TIP, t)
 			face(old - side * 0.014, old + side * 0.014, p + side * 0.013, p - side * 0.013, c)
 			if j >= 2:
-				var w := (0.065 + sin(t * PI) * 0.116) * scale
+				var w := (0.018 + 0.2 * sin(PI * pow(t, 0.62))) * scale
 				for sign_x in [-1, 1]:
-					var mid: Vector3 = (p + old) * 0.5 + side * sign_x * w * 0.72 + d * 0.056
-					var tip: Vector3 = p + side * sign_x * w + d * 0.078 + U * w * 0.31
-					var ridge := (tip + old) * 0.5 + U * 0.031
-					face(old, mid, tip, ridge, c)
+					var mid: Vector3 = (p + old) * 0.5 + side * sign_x * w * 0.6 + d * 0.03
+					var tip: Vector3 = p + side * sign_x * w + d * (0.03 + 0.42 * w) - U * w * 0.12
+					var ridge := (tip + old) * 0.5 + U * 0.028
+					face(old, mid, tip, ridge, c.darkened(0.1))
 					var since := _tri.size()
-					face(old, ridge, tip, p, c.lightened(0.13))
+					face(old, ridge, tip, p, c.lightened(0.07))
 					fine(since)
 			old = p
 
