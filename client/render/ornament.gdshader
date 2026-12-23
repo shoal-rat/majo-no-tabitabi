@@ -32,6 +32,11 @@ void vertex() {
 	pigment = COLOR.rgb;
 	world_pos = p;
 	stone = step(6.5, kind) * (1.0 - step(7.5, kind));
+	if (kind == 0.0) {                 // plain paint takes the brush too, in the piece's own metres: it may be carried about
+		stone = 0.25;
+		wall_at = VERTEX;
+		wall_up = vec2(0.0);
+	}
 	lit_glass = 0.0;
 	steel = 0.0;
 	if (kind == 1.0) {
@@ -274,6 +279,10 @@ void fragment() {
 		float groove = 16.0 * bark + 0.74 * sin(run * 2.1 + bark) + 0.34 * sin(run * 3.7);
 		float split = smoothstep(0.43, 0.81, sin(groove) * sin(0.57 * groove + 0.38 * run));
 		ALBEDO *= mix(1.0, 0.63 + 0.21 * sin(0.37 * groove) - 0.26 * split, 1.0 - smoothstep(10.0, 32.0, length(VERTEX)));
+	} else if (stone > 0.2 && stone < 0.3) {
+		float px = 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		vec4 b = texture(wall_tex, vec2(wall_at.x + 0.71 * wall_at.z, wall_at.y + 0.33 * wall_at.z) / 1.9 + 0.27);
+		ALBEDO *= (1.0 + 0.30 * (b.r - 0.5) * (1.0 - smoothstep(0.03, 0.10, px))) * mix(vec3(0.95, 0.985, 1.06), vec3(1.05, 1.01, 0.92), b.g);
 	} else if (stone > 0.5) {
 		ALBEDO = country_rock(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
 	}
@@ -307,6 +316,16 @@ void fragment() {
 		ALBEDO += vec3(0.516, 0.755, 0.883) * light * (0.13 * sky + 0.052 * drift + 0.062 * feather);
 	}
 	EMISSION = pigment * lit_glass;
+	if (steel > 0.70 && steel < 0.74) {                  // the pane of a dormer or a fanlight
+		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL), r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
+		float side = dot(world_pos.xz, normalize(vec2(n.z, -n.x) + vec2(1e-5)));
+		float fold = 0.5 + 0.5 * sin(side * 47.0 + sin(world_pos.y * 2.1)), cloth = smoothstep(0.35, 0.55, abs(sin(side * 2.9 + 1.3)));
+		vec3 mirror = mix(mv_hemi_gnd * vec3(0.20, 0.22, 0.28), mix(mv_hor, mv_zen, smoothstep(0.0, 0.7, r.y)) * 0.8, smoothstep(-0.05, 0.45, r.y + 0.08 * sin(side * 6.0)));
+		float fres = 0.12 + 0.88 * pow(1.0 - abs(dot(VIEW, normalize(NORMAL))), 4.0);
+		vec3 warm = mix(vec3(1.10, 0.52, 0.16), vec3(0.90, 0.40, 0.13) * (0.70 + 0.45 * fold), cloth);
+		ALBEDO = vec3(0.012, 0.013, 0.016) + 0.10 * cloth * vec3(0.72, 0.62, 0.50) * (0.6 + 0.4 * fold) * (1.0 - lit_glass);
+		EMISSION = warm * lit_glass * 1.35 + mirror * mix(0.34, 1.0, fres) * (1.0 - 0.80 * mv_sky.x);
+	}
 	ROUGHNESS = 0.83;
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
