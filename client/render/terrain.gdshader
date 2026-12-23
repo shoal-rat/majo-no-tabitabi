@@ -15,8 +15,8 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
 #include "res://render/look.gdshaderinc"
-#include "res://render/shore.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
+#include "res://render/shore.gdshaderinc"
 #include "res://render/marks.gdshaderinc"
 
 uniform sampler2D field : filter_linear, repeat_disable;

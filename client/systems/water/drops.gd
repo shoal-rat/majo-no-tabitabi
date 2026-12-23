@@ -1,9 +1,9 @@
 extends RefCounted
 ## The drops a skimming broom tears off the water (web src/world/water/flight-wake.js, FlightWake drops): beads thrown
 ## under gravity with air drag (exp(-1.05 t) across), carried for their first 0.55 s by the brush's air trail when they
-## leave its shoulders (entrained), drawn as low-poly beads (render/water_drop.gdshader) stretched along their speed (x 1.2 + 0.32 |v|, up to
-## 3.6) in one instanced draw. A drop that lands on water rings it (one ring per 0.085 s at most); on dry ground, or
-## after 2.35 s, it is gone.
+## leave its shoulders (entrained), drawn as low-poly beads (render/water_drop.gdshader) stretched along their speed
+## (x 1.2 + 0.32 |v|, up to 3.6) in one instanced draw. A drop that lands on water rings it (one ring per 0.085 s at
+## most); on dry ground, or after 2.35 s, it is gone.
 ##
 ## API: setup(root, tier, layer) · add(pos, vel, radius, entrained) · step(dt, time, trail, water) · live · total ·
 ## landings · rings

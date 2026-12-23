@@ -115,8 +115,9 @@ vec4 mv_surf(sampler2D n, vec2 xz, float s, float slope, float t, float power, f
 }
 
 // The ground beside the water: dark where the waves keep it wet, a clear sheet sliding over it. h = metres above the still
-// water, dh = how much h changes over a pixel, beach = mv_beach there, eye = the view ray, nw = the ground's normal; c = its colour. Returns the sky in the wet
-// ground, to be added as light; froth = the foam on it: x cover, y the front's edge, zw where its lace lies.
+// water, dh = how much h changes over a pixel, beach = mv_beach there, eye = the view ray, nw = the ground's normal,
+// c = its colour. Returns the sky in the wet ground, to be added as light; froth = the foam on it: x cover, y the front's
+// edge, zw where its lace lies.
 vec3 mv_shore_ground(sampler2D n, vec2 xz, float h, float dh, vec3 beach, float t, float power, float dist, vec3 eye, vec3 nw, inout vec3 c, out vec4 froth) {
 	float rise = mix(0.07, MV_SURF_RISE, power), px = dist * 0.0011;
 	float ragged = textureLod(n, xz / 6.3, 0.0).g - 0.5;
