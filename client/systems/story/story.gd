@@ -37,6 +37,12 @@ const STAGED_QUESTS := ["mages", "flowers"]
 const OLD_MAGES := ["lake", "wilds", "gate", "collision", "repair", "inquire", "lodge", "teach", "course", "praise", "clue",
 	"return", "hat", "depart"]
 const IDLE_TALKS := [["mother", "idleMother"], ["fran", "idleFran"], ["saya", "idleSaya"]]
+## a step's prompt needs a clear line from her eyes to it (_in_sight)
+const STEP_R := 3.5              # m: the reach of the step's hotspot
+const EYES := 1.36               # m over her feet
+const SIGHT := [0.95, 1.5, 0.35] # m over the target
+const SIGHT_ROOM := 0.8          # m: a line stopped this close to its end has arrived (the thing itself, a table's edge)
+const SIGHT_FRAMES := 12         # physics frames the answer stands while neither of them moves
 
 var busy := false
 var session := 0
@@ -52,6 +58,10 @@ var layer: Layer
 var clock: PlayClock
 var _hot: Array = []
 var _leaving := false
+var _seen := true                # _in_sight's last answer, when it was asked, from where and for what
+var _seen_f := -1000
+var _seen_from := Vector3.INF
+var _seen_to := Vector3.INF
 
 
 func setup() -> void:
@@ -493,7 +503,7 @@ func _hotspots() -> void:
 	_hot.append(I.add({"get_pos": _replay_pos, "radius": 4.0, "priority": 5, "enabled": _replay_enabled,
 		"prompt": func(): return G.t("story.spar.replay"), "on_interact": _replay}))
 	# the current talk / object step
-	_hot.append(I.add({"get_pos": _step_pos, "radius": 3.5, "priority": 8, "broom": true, "enabled": _step_enabled,
+	_hot.append(I.add({"get_pos": _step_pos, "radius": STEP_R, "priority": 8, "broom": true, "enabled": _step_enabled,
 		"prompt": _step_prompt, "on_interact": interact}))
 	# idle talks after the journey
 	for pair in IDLE_TALKS:
@@ -529,7 +539,34 @@ func _step_pos(_o):
 		var player = G.sys("player")
 		if player and player.pos.z < target(s).z:
 			return null
-	return target(s)
+	var at := target(s)
+	return at if _in_sight(at) else null
+
+
+## Nothing is read, taken or said through a wall or a floor: one of three lines from her eyes to the step has to arrive.
+## The interact registry asks on every tick: the answer stands for SIGHT_FRAMES while she and the step stay where they are.
+func _in_sight(at: Vector3) -> bool:
+	var P = G.sys("player")
+	if P == null:
+		return true
+	var her: Vector3 = P.pos
+	if Vector2(at.x - her.x, at.z - her.z).length() > STEP_R + 0.1:
+		return true   # out of reach: the prompt's own distance says so
+	var now := Engine.get_physics_frames()
+	if now - _seen_f < SIGHT_FRAMES and her.distance_squared_to(_seen_from) < 0.04 and at.distance_squared_to(_seen_to) < 0.01:
+		return _seen
+	_seen_f = now
+	_seen_from = her
+	_seen_to = at
+	_seen = false
+	var eye := her + Vector3(0, EYES, 0)
+	for h: float in SIGHT:
+		var to := at + Vector3(0, h, 0)
+		var hit: Dictionary = P.ray(eye, to)
+		if hit.is_empty() or (hit.position as Vector3).distance_to(to) < SIGHT_ROOM:
+			_seen = true
+			break
+	return _seen
 
 
 func _step_enabled() -> bool:
@@ -635,6 +672,9 @@ func start(loaded: bool = false) -> void:
 	var ui = G.sys("ui")
 	if offer and ui:
 		ui.toast(G.t("story.ui.ep3", {"title": G.t("story.quests.flowers.title")}), {"icon": "main", "dur": 5.0})
+	# the game was closed during the epilogue or the credits: the last chapter is done, but free travel never came
+	if loaded and Q and Q.is_done(layer.chapter_list().back()) and not fl.get("story_free", false):
+		finish_journey()
 
 
 ## Move a pre-novel episode-two save (no step id stored) to the same step id in today's list (web migrateSteps).
