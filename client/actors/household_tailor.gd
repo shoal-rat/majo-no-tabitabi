@@ -67,6 +67,9 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 		a = Neckwear.yoke(a, part.skin, fine)
 	elif piece == &"father_collar":
 		a = Neckwear.points(a, part.skin)
+	elif piece in [&"fran_accent", &"exam_accent"]:
+		mat.vertex_color_use_as_albedo = true
+		return _mesh(src, Neckwear.ribbon(a, part.skin, Neckwear.OVER_BLOUSE if piece == &"fran_accent" else Neckwear.OVER_JABOT, fine), mat)
 	elif piece in [&"mother_metal", &"innkeeper_metal"]:
 		a = Neckwear.arrays(part.skin, fine, -1.0 if piece == &"innkeeper_metal" else 1.0)
 		if a.is_empty():
@@ -93,11 +96,10 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 		return src
 	if cape and fine:                     # the band on the skirt's hem goes with its finer cloth
 		a = Folds.finer(piece, a)
-		if piece.begins_with("fran_"):    # a little lower at the neck, for her stand collar
-			var q: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			for i in q.size():
-				q[i].y -= 0.006 * smoothstep(0.110, 0.060, Vector2(q[i].x, q[i].z + 0.008).length())
-			a[Mesh.ARRAY_VERTEX] = q
+		var q: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for i in q.size():                # a little lower at the neck, for the stand collar
+			q[i].y -= 0.006 * smoothstep(0.110, 0.060, Vector2(q[i].x, q[i].z + 0.008).length())
+		a[Mesh.ARRAY_VERTEX] = q
 		original = a[Mesh.ARRAY_VERTEX].duplicate()
 	var shaped := cape or hair or layers.has(piece)
 	if not shaped:
@@ -107,10 +109,8 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 				a = Folds.piped(a, part.get_node_or_null("../saya_collar"))
 		if piece == &"exam_blouse":
 			a = Neckwear.jabot(a, part.skin, fine)
-		elif piece == &"fran_blouse" and fine:
+		if fine and piece in [&"exam_blouse", &"fran_blouse"]:
 			a = Neckwear.stand(a, part.skin)
-		elif piece in [&"fran_accent", &"exam_accent"]:
-			_knot(a)
 		original = a[Mesh.ARRAY_VERTEX].duplicate()
 		shaped = _shape(piece, a, mat) or piece == &"saya_blouse"
 	if Folds.takes(piece):
@@ -130,26 +130,6 @@ static func _mesh(src: ArrayMesh, a: Array, mat: Material) -> ArrayMesh:
 	mesh.surface_set_name(0, src.surface_get_name(0))
 	mesh.surface_set_material(0, mat)
 	return mesh
-
-
-## The ribbon tie of the two older witches: a full knot, broader on top, that the two tails come out of drawn together.
-static func _knot(a: Array) -> void:
-	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	for panel: Array in preload("res://actors/cloth_islands.gd").panels(a):
-		var box := AABB(p[panel[0]], Vector3.ZERO)
-		for i: int in panel:
-			box = box.expand(p[i])
-		var c := box.get_center()
-		if box.position.y < 1.0 or absf(c.x) > 0.02:
-			continue
-		var knot := box.size.y < 0.04
-		for i: int in panel:
-			var d := p[i] - c
-			if knot:
-				p[i] = c + Vector3(d.x * (1.18 + 19.0 * d.y), d.y * 1.45 - 0.003, d.z * 1.15 + 0.0060)
-			else:
-				p[i].x *= lerpf(1.0, 0.45, smoothstep(1.205, 1.240, p[i].y))
-	a[Mesh.ARRAY_VERTEX] = p
 
 
 static func _shape(piece: StringName, a: Array, mat: StandardMaterial3D) -> bool:
@@ -223,12 +203,6 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			p.y += 0.026 * band
 			p.x *= 1.0 - 0.10 * band
 			p.z *= 1.0 - 0.10 * band
-		&"fran_accent", &"exam_accent":
-			# The tie's two tails: broader towards their ends, and over the jabot.
-			if x < 0.06:
-				p.x *= 1.10 + 0.32 * smoothstep(1.245, 1.090, p.y)
-				if piece == &"exam_accent":
-					p.z += 0.016 * smoothstep(1.262, 1.215, p.y) + 0.006
 		&"father_coat":
 			# Rows run from hem to neckline. The top now goes over the
 			# shoulder instead of ending in the middle of the shirt.

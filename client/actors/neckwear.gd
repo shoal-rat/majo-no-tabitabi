@@ -4,8 +4,8 @@ extends RefCounted
 ## breast, goes round the right shoulder, the back and the left shoulder, crosses the chest over its own beginning and is tucked in
 ## under the right arm. It is laid out on the standing figure (arms down) and taken back to the bind pose with the weights it will
 ## hang from. Under it lies the blouse's gathered yoke; both stand where the model has a row of beads and two flat collar flaps. The
-## examiner has a jabot in two tiers, Fran a stand collar with a split, Saya a shirt collar, a cravat and a waistcoat, the men an open
-## shirt collar with two points in place of the model's loose crescents.
+## examiner has a jabot in two tiers, she and Fran a stand collar with a split and a pleated ribbon tie, Saya a shirt collar, a cravat
+## and a waistcoat, the men an open shirt collar with two points in place of the model's loose crescents.
 const Grid := preload("res://actors/cloth_grid.gd")
 const Islands := preload("res://actors/cloth_islands.gd")
 ## where the strip goes: at each step the neck edge, two lines over the shoulder, the hem
@@ -28,8 +28,13 @@ const STRIP := [
 const TUCKED := Vector2(0.74, 0.82)        # from here on the end is tucked in between arm and side, and hangs on the trunk alone
 const FOLD := 0.0105                       # m
 ## a tier of the jabot from its gathers down to its hem: height, half width, how far forward; the lower tier first
-const TIERS := [[[1.190, 0.030, 0.120], [1.172, 0.050, 0.126], [1.150, 0.066, 0.129], [1.130, 0.075, 0.130], [1.116, 0.078, 0.129]],
-	[[1.252, 0.020, 0.096], [1.232, 0.038, 0.113], [1.208, 0.055, 0.127], [1.186, 0.068, 0.135], [1.170, 0.073, 0.137]]]
+const TIERS := [[[1.206, 0.030, 0.118], [1.182, 0.052, 0.128], [1.156, 0.068, 0.132], [1.134, 0.077, 0.133], [1.118, 0.080, 0.132]],
+	[[1.274, 0.018, 0.078], [1.254, 0.036, 0.101], [1.230, 0.054, 0.121], [1.206, 0.068, 0.133], [1.188, 0.074, 0.137]]]
+## the line a ribbon tie hangs along, from the top of its knot (height, how far forward): over Fran's blouse, over the examiner's jabot
+const OVER_BLOUSE := [Vector2(1.286, 0.0660), Vector2(1.270, 0.0790), Vector2(1.255, 0.0885), Vector2(1.235, 0.0985), Vector2(1.210, 0.1075),
+	Vector2(1.180, 0.1145), Vector2(1.145, 0.1195), Vector2(1.110, 0.1225), Vector2(1.078, 0.1220)]
+const OVER_JABOT := [Vector2(1.286, 0.0710), Vector2(1.270, 0.0890), Vector2(1.255, 0.1085), Vector2(1.235, 0.1300), Vector2(1.210, 0.1440),
+	Vector2(1.180, 0.1510), Vector2(1.145, 0.1500), Vector2(1.110, 0.1490), Vector2(1.078, 0.1470)]
 ## the yoke from its little frill down over the chest: height, half width, how far it reaches forward and back
 const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620], [1.3125, 0.0465, 0.0370, 0.0570], [1.2990, 0.0600, 0.0500, 0.0680], [1.2790, 0.0890, 0.0690, 0.0840],
 	[1.2480, 0.1300, 0.0800, 0.0850], [1.2050, 0.1480, 0.1010, 0.0900]]
@@ -50,12 +55,13 @@ const FRONT := [[1.2620, 0.0470, 0.0585, 0.0920, 0.0086], [1.2380, 0.0360, 0.060
 	[1.0900, -0.0040, 0.0320, 0.0860, 0.0], [1.0430, -0.0040, 0.0300, 0.0765, 0.0]]
 const LAP := [[0.0, -0.0060, 0.9], [0.0, -0.0008, 0.35], [0.03, 0.0012, 0.0], [0.08, 0.0002, 0.3], [0.14, 0.0, 0.0], [0.4, 0.0, 0.0], [0.7, 0.0, 0.0], [1.0, -0.002, 0.4]]
 const WAISTCOAT := Color("e1cbbc")
-## half of Fran's stand collar from the split round to the nape: degrees below and above, how little it curls out there; its rows:
+## half of a stand collar from the split round to the nape: degrees below and above, how little it curls out there; its rows:
 ## share of the height, depth of the colour (the last two go down inside)
 const SPLIT := [[7.0, 5.0, 0.0], [10.0, 8.0, 0.4], [16.0, 14.0, 0.8], [28.0, 27.0, 1.0], [45.0, 45.0, 1.0], [65.0, 65.0, 1.0], [90.0, 90.0, 1.0],
 	[115.0, 115.0, 1.0], [145.0, 145.0, 1.0], [180.0, 180.0, 1.0]]
 const RISE := [[0.0, 0.75], [0.35, 0.2], [0.7, 0.0], [0.93, 0.0], [1.0, 0.0], [0.93, 0.4], [0.6, 0.9]]
 const VALLEY := Color("b39a94")
+const CREASE := Color(0.60, 0.50, 0.56)    # of a coloured ribbon (linear)
 const SHOULDER := Vector2(0.102, 1.229)    # the upper arm's joint, on both sides
 const HANG := deg_to_rad(68.0)             # how far the arms hang from the bind pose's level
 ## the trunk's bones by height: upper chest, spine, hips
@@ -221,7 +227,70 @@ static func shirt(a: Array, skin: Skin) -> Array:
 	return _added(a, sheets, tone, binds)
 
 
-## Fran's blouse with a stand collar: two halves that part in front and curl out a little at the split.
+## The ribbon tie of the two older witches in place of the model's flat one: a knot close under the collar, two wide tails in soft pleats.
+static func ribbon(a: Array, skin: Skin, line: Array, fine: bool) -> Array:
+	var binds := _binds(skin)
+	if binds.size() < 5:
+		return a
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var keep := PackedInt32Array()                          # the same silk is on the cuffs
+	for panel: Array in Islands.panels(a):
+		var mid := Vector3.ZERO
+		for i: int in panel:
+			mid += p[i] / panel.size()
+		if mid.y < 1.0 or absf(mid.x) > 0.03:
+			keep.append_array(PackedInt32Array(panel))
+	var tone := PackedColorArray()
+	tone.resize(keep.size())
+	tone.fill(Color.WHITE)
+	var sheets := []
+	for side: float in [1.0, -1.0]:
+		var s := Grid.Sheet.plain(15 if fine else 7, 13 if fine else 7, binds[0])
+		for r in s.rows:
+			var v := float(r) / (s.rows - 1)
+			var half := 0.0065 + 0.0195 * smoothstep(0.0, 0.55, v) + 0.003 * v
+			var loose := 0.35 + 0.65 * sin(PI * pow(minf(v * 1.1, 1.0), 0.8))
+			for j in s.cols:
+				var u := 2.0 * j / (s.cols - 1) - 1.0
+				var y := 1.268 - 0.186 * v - 0.011 * u * side * pow(v, 4.0) - 0.004 * (1.0 - u * u) * v
+				var fold := cos(PI * (2.15 * u * side + 0.35 + 0.5 * v))
+				s.p[r * s.cols + j] = Vector3(side * (0.005 + 0.0285 * pow(v, 1.15)) + half * u, y,
+					_ahead(line, y) + 0.0030 * fold * loose + 0.0011 * (1.0 + side) - 0.20 * half * u * u)
+				s.uv[r * s.cols + j] = Vector2(0.5 + 0.5 * u, 1.0 - v)
+				tone.append(Color.WHITE.lerp(CREASE, clampf(0.85 * maxf(-fold, 0.0) * (0.45 + 0.55 * loose) + 0.55 * exp(-pow(v / 0.07, 2.0))
+					+ 0.25 * smoothstep(0.8, 1.0, absf(u)), 0.0, 1.0)))
+		s.dress()
+		sheets.append(s)
+	var knot := Grid.Sheet.plain(7, 11 if fine else 7, binds[0])
+	for r in knot.rows:
+		var v := float(r) / (knot.rows - 1)
+		var half := 0.0155 - 0.0040 * v + 0.0016 * sin(PI * v)
+		for j in knot.cols:
+			var u := 2.0 * j / (knot.cols - 1) - 1.0
+			var y := 1.286 - 0.0245 * v
+			var fold := cos(PI * (2.0 * u + 0.25 + 0.3 * v))
+			knot.p[r * knot.cols + j] = Vector3(half * u, y - 0.0015 * u * u,
+				_ahead(line, y) + 0.0065 + 0.0055 * sin(PI * (0.12 + 0.76 * v)) - 0.0095 * u * u + 0.0009 * fold)
+			knot.uv[r * knot.cols + j] = Vector2(0.5 + 0.2 * u, 1.0 - v)
+			tone.append(Color.WHITE.lerp(CREASE, clampf(0.5 * maxf(-fold, 0.0) + 0.35 * smoothstep(0.75, 1.0, absf(u)) + 0.4 * smoothstep(0.8, 1.0, v), 0.0, 1.0)))
+	knot.dress()
+	sheets.append(knot)
+	for s: Grid.Sheet in sheets:
+		for i in s.p.size():
+			_trunk(s, i, s.p[i].y, binds, 1.0)
+	var whole := Grid.surface(sheets, a, keep)
+	whole[Mesh.ARRAY_COLOR] = tone
+	return whole
+
+
+static func _ahead(line: Array, y: float) -> float:
+	for k in line.size() - 1:
+		if y >= line[k + 1].x:
+			return lerpf(line[k].y, line[k + 1].y, clampf((line[k].x - y) / (line[k].x - line[k + 1].x), 0.0, 1.0))
+	return line[-1].y
+
+
+## The two older witches' stand collar: two halves that part in front and curl out a little at the split.
 static func stand(a: Array, skin: Skin) -> Array:
 	var binds := _binds(skin)
 	if binds.size() < 5:
@@ -246,6 +315,8 @@ static func stand(a: Array, skin: Skin) -> Array:
 
 
 static func _white(a: Array) -> PackedColorArray:
+	if a[Mesh.ARRAY_COLOR] != null:
+		return a[Mesh.ARRAY_COLOR].duplicate()
 	var tone := PackedColorArray()
 	tone.resize(a[Mesh.ARRAY_VERTEX].size())
 	tone.fill(Color.WHITE)
