@@ -98,6 +98,17 @@ static func open_at(row: String, s: int, part := 9) -> float:
 	return maxi(DIGITS.find(row[k]), maxi(DIGITS.find(row[k + 1]), DIGITS.find(row[k + 2]))) * 0.5
 
 
+## Whether a wall is on show: the street front, or a side with a square or a wide street before it.
+static func on_show(h: Dictionary, f: int) -> bool:
+	if f % 2 == 0:
+		return f == 0
+	var row: String = h.free[f]
+	var far := 0
+	for s in range(1, row.length() / 3):
+		far += int(open_at(row, s, 0) >= 9.0)
+	return far >= 2 and far * 5 >= row.length() / 3 * 2
+
+
 static func _pick(from: Array, r: float):
 	return from[mini(int(r * from.size()), from.size() - 1)]
 
@@ -224,6 +235,7 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 		var n := Vector3(sin(fy), 0, cos(fy))
 		var right := Vector3(cos(fy), 0, -sin(fy))
 		var free: String = h.free[f]
+		var show := on_show(h, f)
 		_header(i, h, q, f, total)
 		var first := 0
 		for bi in blocks.size():
@@ -232,9 +244,11 @@ func _house(i: int, origin: Vector3) -> PackedFloat32Array:
 			var half: float = (b[1] if f % 2 == 0 else b[0]) * 0.5 + 0.02
 			var mat: int = r[1] if bi == 1 or blocks.size() == 1 and h.tim else r[0]
 			var pig: Color = q.up if bi == 1 else q.lo
-			if f % 2 == 1 or f == 2:
+			if f > 0 and mat == PAINTED:
+				mat = PLASTER
+			if not show:
 				# party walls and backs are plainer: brick, rubble or the front's own lime a little greyer
-				if mat == TIMBER and f % 2 == 1 or mat == PAINTED:
+				if mat == TIMBER and f % 2 == 1:
 					mat = PLASTER
 				if q.gable_wall < 0.30 and mat == PLASTER and f % 2 == 1:
 					mat = BRICK if q.gable_wall < 0.16 else ASHLAR
@@ -304,7 +318,7 @@ func _bays(i: int, h: Dictionary, q: Dictionary, f: int, b: Array, mat: int) -> 
 ## What each bay of one storey holds.
 func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, bays: int, wide: float, mat: int) -> void:
 	var r: Array = q.r
-	var front := f == 0
+	var front := on_show(h, f)
 	var top := s == total - 1
 	var main := s == 0
 	var win: int = r[4] if top else (r[2] if main else r[3])
@@ -323,7 +337,7 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 		win = TALL
 	var row := 0
 	var blank_col := -1
-	if front and rnd(i, 24, 0, 0) < r[7] * 1.6:
+	if front and rnd(i, 24, f, 0) < r[7] * 1.6:
 		blank_col = 0 if rnd(i, 25, 0, 0) < 0.5 else bays - 1
 	var decor := NONE
 	var at := 0
@@ -335,7 +349,7 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 		var room := open_at(h.free[f], s + 1, clampi(roundi(x / wide * 2.8), -1, 1))
 		var kind := 1
 		if front:
-			if b == blank_col and not top or rnd(i, 28, s, b) < 0.05:
+			if b == blank_col and not top or rnd(i, 28, s, b + 9 * f) < (0.05 if f == 0 else 0.16) or f > 0 and room < 1.2:
 				kind = 0
 			elif top and win == SMALL and bays > 3 and b % 2 == int(rnd(i, 29, 0, 0) * 1.99):
 				kind = 0
@@ -345,7 +359,7 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 			# side walls: a stair window column and a stray one; the rest is wall
 			var stair := int(rnd(i, 32, f, 0) * bays)
 			kind = 1 if room > 1.4 and (b == stair or rnd(i, 33, s * 4 + f, b) < 0.30) else 0
-		if front and kind == 1 and _taken(h, s, x, 0.40 if win != TWIN else 0.5):
+		if f == 0 and kind == 1 and _taken(h, s, x, 0.40 if win != TWIN else 0.5):
 			kind = -1
 		if kind == 0 and decor == NONE and (front or f == 2) and room > 1.5:
 			decor = _pick(r[9], rnd(i, 34, s, b))
@@ -354,7 +368,7 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 				decor = WALLED if mat != TIMBER else NONE
 			if mat == TIMBER and decor in [NICHE, WALLED, TIES]:
 				decor = NONE
-		if kind == 1 and b == wide_at and b + 1 < bays and not _taken(h, s, x + pitch * 0.5, pitch * 0.5 + 0.4):
+		if kind == 1 and b == wide_at and b + 1 < bays and not (f == 0 and _taken(h, s, x + pitch * 0.5, pitch * 0.5 + 0.4)):
 			row |= 2 << (2 * b) | 3 << (2 * b + 2)
 		elif kind == 1 and not (b == wide_at + 1 and wide_at >= 0 and (row >> (2 * b)) & 3 == 3):
 			row |= 1 << (2 * b)
@@ -371,7 +385,7 @@ func _storey(i: int, h: Dictionary, q: Dictionary, f: int, s: int, total: int, b
 	var boxes := 1 if front and win != OCULUS and rnd(i, 39, s, 0) < r[6] * (0.4 if top else 1.0) else 0
 	var rail := 1 if win in [FRENCH, LOGGIA] else 0
 	_texel(i, f * 11 + s + 1, row & 255, (row >> 8) & 63 | band << 6, win | leaves << 4 | rail << 6, decor | at << 4 | boxes << 7)
-	_relief(i, q, f, s, bays, wide, mat, win, row, band, boxes, rail)
+	_relief(i, q, f, front, s, bays, wide, mat, win, row, band, boxes, rail)
 
 
 func _slab(x: float, y: float, size: Vector3, pigment: Color, roll := 0.0) -> void:
@@ -379,14 +393,14 @@ func _slab(x: float, y: float, size: Vector3, pigment: Color, roll := 0.0) -> vo
 
 
 ## Sills, hoods, pediments, bands and flower boxes of one storey, where the shader paints them.
-func _relief(i: int, q: Dictionary, f: int, s: int, bays: int, wide: float, mat: int, win: int, row: int, band: int, boxes: int, rail: int) -> void:
+func _relief(i: int, q: Dictionary, f: int, show: bool, s: int, bays: int, wide: float, mat: int, win: int, row: int, band: int, boxes: int, rail: int) -> void:
 	var trim: Color = TRIM[int(q.trim)] * (0.94 + 0.12 * int(q.seed) / 16.0)
 	var floor_y := FLOOR + s * FH
 	var pitch := wide / bays
 	var wooden := mat == TIMBER or win == LEADED
 	var sign_ := plan.get_pixel(HEAD_COL + f, i)
 	var ivy := plan.get_pixel(IVY_COL + f, i)
-	if band in [1, 2] and f % 2 == 0 and not (ivy.r > 0.0 and ivy.b * 25.5 > floor_y):
+	if band in [1, 2] and (show or f == 2) and not (ivy.r > 0.0 and ivy.b * 25.5 > floor_y):
 		_slab(0.0, floor_y + 0.085, Vector3(wide, 0.17, 0.10), trim * 0.94)
 		if band == 2:
 			_slab(0.0, floor_y + 0.255, Vector3(wide, 0.17, 0.19), trim)
@@ -406,7 +420,7 @@ func _relief(i: int, q: Dictionary, f: int, s: int, bays: int, wide: float, mat:
 				continue
 		if top != 4 and float(w[1]) > 0.3:
 			_slab(x, floor_y + float(w[1]) - 0.07, Vector3(2.0 * half + 0.42, 0.12, 0.19), OAK if wooden else trim)
-		if f > 0:
+		if not show:
 			continue
 		if not wooden and top in [0, 3, 5]:
 			var y: float = floor_y + float(w[2]) + (0.5 * half if top == 5 else 0.0) + 0.17
@@ -447,7 +461,7 @@ func _ground(i: int, h: Dictionary, f: int, bays: int) -> void:
 		elif decor == NONE:
 			decor = WALLED if k < 0.75 else TIES
 			at = b
-	if arch < bays and open_at(h.free[f], 0, clampi(roundi(((arch + 0.5) / bays - 0.5) * 2.8), -1, 1)) > 1.4 and rnd(i, 52, f, 0) < 0.4:
+	if arch < bays and open_at(h.free[f], 0, clampi(roundi(((arch + 0.5) / bays - 0.5) * 2.8), -1, 1)) > 1.4 and rnd(i, 52, f, 0) < (0.7 if on_show(h, f) else 0.4):
 		win = ARCADE
 		row = 1 << (2 * arch)
 		decor = NONE
@@ -463,7 +477,7 @@ func _header(i: int, h: Dictionary, q: Dictionary, f: int, total: int) -> void:
 		if open_at(free, s, 0) > 3.0:
 			open += 1
 	var motif := 0
-	var chance := 0.16 if f == 0 else 0.42
+	var chance := 0.16 if f == 0 else (0.28 if on_show(h, f) else 0.42)
 	if open >= 3 and f != 0 and int(q.r[0]) != TIMBER and rnd(i, 60, f, 0) < chance:
 		motif = 1 + int(rnd(i, 61, f, 0) * 5.99)
 	var low := 0

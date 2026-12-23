@@ -98,7 +98,7 @@ float cover(vec3 s, vec2 fw) {
 float lamp_lit(float r, float r2) {
 	float h = hour < 12.0 ? hour + 24.0 : hour;
 	float dark = smoothstep(0.10, 0.62, mv_sky.x + 0.42 * mv_sky.y + 0.10 * mv_sky.z);
-	float bed = r2 > 0.86 ? 31.0 : 21.2 + 5.2 * r2;
+	float bed = r2 > 0.86 ? 31.0 : 21.8 + 5.2 * r2;
 	return dark * step(0.16, r) * smoothstep(16.6 + 2.6 * r, 16.9 + 2.6 * r, h) * (1.0 - smoothstep(bed, bed + 0.25, h));
 }
 
@@ -180,10 +180,10 @@ vec3 room(vec2 g, vec3 d, float wide, vec4 r, float lit, vec3 sky) {
 		c *= 0.86;
 	}
 	vec3 lamp = vec3((r.w - 0.5) * 1.3 * wide, 1.95, -1.25), to = lamp - h;
-	vec3 glow = mix(vec3(1.0, 0.50, 0.16), vec3(1.0, 0.68, 0.34), r.y);
+	vec3 glow = mix(vec3(1.0, 0.53, 0.17), vec3(1.0, 0.70, 0.35), r.y);
 	glow = mix(glow, vec3(0.42, 0.62, 1.0), step(0.965, r.z));      // a mage at work
 	glow = mix(glow, vec3(1.0, 0.36, 0.30), step(r.z, 0.05));
-	vec3 e = c * glow * (2.7 / (0.55 + dot(to, to)));
+	vec3 e = mix(c, vec3(mv_lum(c)) * 1.25, 0.35) * glow * (0.45 + 5.2 / (0.85 + dot(to, to)));
 	float ray = max(dot(lamp - o, normalize(d)), 0.0), off = length(o + normalize(d) * ray - lamp);
 	e += glow * (1.7 * smoothstep(0.16, 0.06, off) + 0.30 * exp(-off * off * 5.0)) * step(ray, k * length(d) + 0.2);
 	return mix(c * sky * (0.10 + 0.24 * exp(h.z * 1.1)), e, lit);
@@ -416,6 +416,7 @@ void fragment() {
 
 	vec3 emis = vec3(0.0), refl = vec3(0.0);
 	float open_d = 9.0;                         // metres to the nearest window, for the climbing plants
+	float burns = 0.0;                          // the lamp in the room behind it
 	// ---- a blind bay's piece
 	if (kind == 0 && decor > 0 && bay == decor_bay) {
 		vec2 d = vec2(x, y - 1.7);
@@ -469,6 +470,7 @@ void fragment() {
 		vec2 at = vec2(x, y);
 		vec3 s = opening(at, w);
 		open_d = s.x;
+		burns = ground ? 0.0 : lamp_lit(r.x, r.y);
 		float in_ = cover(s, fw);
 		bool wooden = (mat == TIMBER || win == LEADED) && !gable;
 		float ring_w = framed ? 0.0 : wooden ? 0.10 : w.w == 4.0 ? 0.13 : 0.145;
@@ -530,9 +532,8 @@ void fragment() {
 				cc = mix(cc, m, glass_k);
 				occ_in = mix(occ_in, 0.72, glass_k);
 			} else if (glass_k > 0.0) {
-				float lit = ground ? 0.0 : lamp_lit(r.x, r.y);
 				vec3 sky = mv_hemi_sky * (1.0 - 0.75 * mv_sky.x);
-				vec3 back = rich ? room(g, -V, max(w.x + 0.55, 1.15), r.yzwx, lit, sky) : mix(vec3(0.05) * sky, vec3(0.85, 0.46, 0.17), lit);
+				vec3 back = rich ? room(g, -V, max(w.x + 0.55, 1.15), r.yzwx, burns, sky) : mix(vec3(0.05) * sky, vec3(1.30, 0.68, 0.24), burns);
 				// curtains hang a hand behind the glass
 				float drawn = r.w < 0.22 ? 1.0 : 0.30 + 0.34 * fract(r.w * 7.0);
 				vec2 cq = g - V.xy / V.z * 0.05;
@@ -541,7 +542,7 @@ void fragment() {
 				float fold = 0.5 + 0.5 * sin(cq.x * (44.0 + 20.0 * r.y) + 1.3 * sin(cq.y * 1.7));
 				vec3 lace = mix(mix(vec3(0.72, 0.66, 0.54), vec3(0.62, 0.30, 0.26), step(0.45, r.y)), vec3(0.34, 0.46, 0.52), step(0.75, r.y));
 				vec3 cl = lace * (0.62 + 0.38 * mix(0.5, fold, fine));
-				back = mix(back, mix(cl * sky * 0.52, cl * vec3(1.30, 0.66, 0.26) * (0.75 + 0.5 * exp(-2.0 * abs(cq.y - 1.7))), lit), cloth);
+				back = mix(back, mix(cl * sky * 0.52, cl * vec3(1.75, 0.98, 0.40) * (0.65 + 0.75 * exp(-2.0 * abs(cq.y - 1.7))), burns), cloth);
 				// something on the sill inside: a plant, bottles, a cat
 				if (rich && mid > 0.0 && w.y > 0.3 && w.y < 1.4) {
 					vec2 k = vec2(g.x - (r.x - 0.5) * w.x, g.y - w.y);
@@ -561,7 +562,7 @@ void fragment() {
 						thing = smoothstep(0.01, 0.0, min(min(body, hd2), ear));
 						tc = vec3(0.022, 0.018, 0.02);
 					}
-					back = mix(back, tc * mix(sky * 0.30, vec3(0.9, 0.5, 0.25), lit * 0.55), thing * mid * step(0.0, k.y));
+					back = mix(back, tc * mix(sky * 0.30, vec3(0.9, 0.5, 0.25), burns * 0.55), thing * mid * step(0.0, k.y));
 				}
 				// casement: frame, bars or lead
 				vec2 gb = vec2(g.x, g.y - w.y);
@@ -583,7 +584,7 @@ void fragment() {
 					vec2 l = floor(vec2(gb.x + gb.y * 0.62, gb.x - gb.y * 0.62) / 0.19 + 0.5);
 					float k = mv_hash2(l + v_id.x);
 					stained = k < 0.3 ? vec3(0.10, 0.34, 0.95) : k < 0.5 ? vec3(0.95, 0.16, 0.12) : k < 0.72 ? vec3(1.0, 0.66, 0.12) : k < 0.86 ? vec3(0.10, 0.70, 0.42) : vec3(0.62, 0.22, 0.80);
-					back = mix(back * stained * 1.6, stained * mix(sky * 0.20, vec3(0.62, 0.42, 0.24), lit), 0.75);
+					back = mix(back * stained * 1.6, stained * mix(sky * 0.20, vec3(0.62, 0.42, 0.24), burns), 0.75);
 				}
 				// the pane mirrors sky and the houses across, broken by its uneven glass
 				vec3 R_ = reflect(-Vw, N);
@@ -609,7 +610,10 @@ void fragment() {
 			vec2 a = vec2(abs(x), y);
 			float on = box(a, leaf_lo, leaf_hi, soft);
 			bool closed = leaf_mode == 2 && r.z > 0.72;
-			if (closed) on = box(a, vec2(-0.01, leaf_lo.y), vec2(w.x + 0.02, leaf_hi.y), soft);
+			if (closed) {
+				on = box(a, vec2(-0.01, leaf_lo.y), vec2(w.x + 0.02, leaf_hi.y), soft);
+				burns = 0.0;
+			}
 			vec2 u = closed ? vec2(a.x / w.x, (y - leaf_lo.y) / (leaf_hi.y - leaf_lo.y)) : (a - leaf_lo) / (leaf_hi - leaf_lo);
 			float edge = max(abs(u.x - 0.5) * 2.0 - 0.72, max(abs(u.y - 0.5) * 2.0 - 0.92, 0.10 - abs(u.y - 0.52) * 2.0));
 			float slat = fract(u.y * (leaf_hi.y - leaf_lo.y) / 0.085);
@@ -701,7 +705,8 @@ void fragment() {
 	v_amb = occ.x;
 	v_sun *= occ.y;
 	ALBEDO = c;
-	EMISSION = emis + refl;
+	// lamplight licks the reveal, the sill and a hand's breadth of the wall
+	EMISSION = emis + refl + c * vec3(1.0, 0.56, 0.22) * (0.60 * burns * exp(-max(open_d, 0.0) / 0.13));
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, length(VERTEX));
