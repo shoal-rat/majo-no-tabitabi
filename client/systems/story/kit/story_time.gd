@@ -77,6 +77,10 @@ func card(o: Dictionary, between := false) -> void:
 	if scr == null:
 		return
 	_pending += 1
+	if between:
+		# the page stops the world: the step's cast, props and light take their places first, one turn of the story
+		await G.frame
+		await G.frame
 	var sv = G.sys("save")
 	var was_up: bool = sv == null or sv.started
 	var wait := 20.0 if between else 0.0
