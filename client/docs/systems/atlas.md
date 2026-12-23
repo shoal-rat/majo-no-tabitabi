@@ -48,11 +48,15 @@ delta over 0.91 m from the field, steep cells, the road centre, rooms,
 the city, floodwater and authored beds. A little submerged shingle is allowed.
 One RNG draw per cell keeps a hole from rearranging the rest of the hillside.
 
-`field_plants.gd` builds six shared meshes for umbels, bracken, rushes, sea
-pinks, shingle and flower spikes. A 4 × 4 grid per tile keeps submission local.
-The main thread installs only nonempty MultiMeshes after the existing tile
-version check. The shader applies wind, seasonal changes and a smooth distance
-falloff. Coarser LODs release the layer. Close plants do not cast shadows.
+What grows on open ground is the land's ([lands.md](lands.md)): its set of
+kinds, how much of it they cover, colonies by the noise, flowers in the drifts.
+`field_plants.gd` builds thirteen shared meshes: umbels, bracken, rushes, sea
+pinks, shingle, flower spikes, heather, gorse, feather grass, cotton grass,
+cushions, irises and toadstools, each with a plainer level from about 20 m on.
+A 4 × 4 grid per tile keeps submission local. The main thread installs only
+nonempty MultiMeshes after the existing tile version check. The shader gives
+petals the land's flower colours, applies wind, seasonal changes and a smooth
+distance falloff. Coarser LODs release the layer. Close plants do not cast shadows.
 
 | Detail | High | Medium | Low |
 | --- | --- | --- | --- |
@@ -62,8 +66,8 @@ falloff. Coarser LODs release the layer. Close plants do not cast shadows.
 | Country meshes | 45 | 45 | 7 major silhouettes |
 | Gorge sides per pillar | 11 | 9 | 7 |
 
-The terrain and grass shaders share colour changes on knolls and in hollows.
-Trail wear, broken stone margins, shallow sand, staggered paving, short turf
+The terrain and grass shaders share the land's colours and their change from
+crown to hollow. Trail wear, broken stone margins, shallow sand, staggered paving, short turf
 along the 26 × 17 m field grid and furrow shading are evaluated in world space.
 The original layout of rice, bare soil and vegetables is preserved. The water
 shader breaks the continuous white line along quiet riverbanks. Sky and cloud

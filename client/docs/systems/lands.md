@@ -1,0 +1,126 @@
+# The lands
+
+The island's open ground is twenty lands. Each has two ground colours, a colour for the tips of its grass, its own
+rock, grass of its own height, thickness and dryness, two wild flowers and a few small plants. A traveller can tell
+where she is from the colour of the land: the 4.6 km road from the hometown to the City of Magic runs through seven of
+them, 400 to 730 m of each.
+
+| File | Holds |
+| --- | --- |
+| `data/map/lands.json` | the table one edits: palettes, character, plants, places |
+| `tools/map/gen-lands.mjs` | draws the map from it → `data/map/lands.bin` (about 2 s) |
+| `systems/world/lands.gd` | loads the map, hands it to the shaders (global `mv_land`), answers the scatterers |
+| `render/look.gdshaderinc` | what the ground, the grass and the plants read from it (`mv_meadow` and the functions round it) |
+| `systems/world/understory.gd`, `field_plants.gd`, `render/understory.gdshader` | the small plants |
+| `tests/test_lands.gd` | the map follows the table, the lands' places and sizes, borders, drifts, plants |
+
+## The twenty
+
+What each borrows is a colour chord and a way of growing, taken from a real place at its best hour of the year.
+
+| Land | What one sees | Small plants | Learns from |
+| --- | --- | --- | --- |
+| `home` | fresh meadow, daisies, buttercups, clover; also round the City of Magic | umbels, foxgloves | the hay meadows of Swaledale (Yorkshire) |
+| `heather` | low mauve scrub over ochre bracken | heather, gorse, bracken | the North York Moors in August |
+| `hay` | tall gold hay before the cut, poppies and cornflowers in it | feather grass, umbels | the Piano Grande at Castelluccio (Umbria) |
+| `steppe` | silver-green waves under the wind, sage and straw | feather grass, cushions | the feather-grass steppe of Askania-Nova (Ukraine) |
+| `lakeside` | wet emerald meadow, ragged robin | irises, rushes, umbels | the Biebrza marshes (Poland) |
+| `alpine` | short turf over pale stone, edelweiss, moss campion | cushions, scree plants | the Alpe di Siusi (Dolomites) |
+| `birch` | pale yellow grass and green fern beds under white stems | bracken, toadstools, cotton grass | the birch groves of Koli (Finland) |
+| `pass` | thin ochre-green turf, bare earth, stones | cushions, heather, stones | the Furka and the Grimsel (Alps) |
+| `avenue` | amber grass, rust fern: autumn country | bracken, feather grass | the Upper Engadin in October |
+| `deepwood` | a dark floor of moss and fern, pale bells | bracken, toadstools | the beech woods of Shirakami (Aomori) |
+| `vale` | blossom valley, pink and lavender in strips | foxgloves, umbels | Hanamiyama (Fukushima), the plateau of Valensole |
+| `cinder_crown` | red ash with pale pumice, sparse tufts | cushions, stones | Kelimutu (Flores), Okama at Zao, Stromboli |
+| `hollow_cedars` | moss and rust-brown needles | bracken, toadstools | Yakushima, Takachiho, the Hoh forest |
+| `calf_water` | a cold shore: slate, frost | cushions, stones | Jökulsárlón (Iceland) |
+| `organ_shore` | blue-green sea turf over near-black stone | thrift, stones | the Giant's Causeway, Staffa, Stuðlagil |
+| `painted_downs` | ochre and rose clay, dry tufts | feather grass, cushions | Zhangye, Landmannalaugar, the Painted Hills |
+| `white_combs` | short turf with scars of white chalk | cushions, thrift | the South Downs at the Seven Sisters |
+| `glass_flats` | crimson glasswort, pale salt | cushions | Panjin's red shore, Uyuni |
+| `lampwick_fen` | rust sedge and green moss | cotton grass, rushes | Oze, Kushiro, Kemeri, the Flow Country |
+| `sky_stair` | terraces of lavender and mustard | irises | the Hani terraces of Honghe, Shiroyone Senmaida |
+
+The magic on top is where they lie: a moor, a steppe and a blossom valley within one day's walk, each in its own best
+month.
+
+## The map
+
+A land has places in the table (`at`: x, z, radius, or x, z and two radii for a region's own ellipse, which wins over
+the discs round it). The generator gives every spot to the nearest one, bends the borders by noise (about ±75 m, so none
+runs straight) and blends everything but the number over `blend` = 70 m. `lands.bin` is 256 × 256 cells of 20 m, eight
+layers of RGBA8, 2 MB in memory. Colours are stored as square roots of linear light, so dark ones keep their steps:
+
+| Layer | r g b | a |
+| --- | --- | --- |
+| 0 | land, neighbour, the land's share | blade height / 2 |
+| 1 | ground colour | level of the second tone |
+| 2 | second tone | level of the bare earth |
+| 3 | rock | stones |
+| 4 | blade tips | swell: 0 a hollow, 1 a crown |
+| 5 | thickness / 2, droop / 2, dry stalks | clover |
+| 6 | first flower | level of its drifts |
+| 7 | second flower | – |
+
+A *level* is what the shaders' noise has to reach for the share the table asks for. The generator measures it on the same
+noise, so `share` 0.3 is 30 % of the ground and `cover` 0.2 a fifth of it in flower.
+
+## How the ground is painted
+
+- **Two tones in swaths.** The second tone lies in strokes some 150 × 37 m, laid along the prevailing wind and swaying a
+  little (`mv_lie`), more of it where the land swells. From high above the island looks like a painted map.
+- **Value before hue.** Sun-dried crowns are pale and warm, hollows deep and cool (the swell, from the heights 16 and
+  52 m round a spot). The far field keeps this as its light and shade, so a slope seen from the broom has form.
+- **The far field is its tips.** From 8 m on the ground turns into the land's tip colour, which the blades take too
+  (`mv_meadow_far`), and tussocks of 1–2 m go on as dabs where the last blades end.
+- **Bare earth** shows in ragged patches of 3–12 m, in the land's own soil: much of it is the stone it weathered from, so
+  chalk shows white and ash red. Stones of the land's share lie in it.
+- **Wind crests** some 40 m apart run over the field in gusts (`mv_wind_wave`); the blades lie over in them and turn
+  their pale sides up, the far ground takes the same light.
+- **Paths** are worn into the turf with a soft, ragged edge; the grass is trodden short at the rim, stands uncut just
+  beyond it and hangs over. **Shores** have sand in tongues, a wet band, a wrack line and bars of pebbles.
+
+## Flower drifts
+
+Flowers stand in drifts of 8–30 m across and up to 80 m long, not in an even sprinkle. `mv_drift` in the shaders and
+`Lands.drift` in GDScript are the same field, so four things agree on where a drift lies: the painted heads on the
+ground, the coloured tips among the blades, the sprays near the eye (`Look.FLOWER_RINGS`) and the bake's single flowers,
+which `Lands.gather` thins out between the drifts and tints in the land's colours. The rows and their saved numbers
+stay. Half the drifts carry the land's first flower, half the second, each with a few of the other in it.
+
+## Small plants
+
+Thirteen kinds, built in `field_plants.gd`: umbels, bracken, reeds, thrift, shingle, foxgloves, heather, gorse, feather
+grass, cotton grass, cushions, irises, toadstools. `plants` in the table gives a land its kinds and `cover`, how much of
+its open ground they hold. `Understory.species` lays them out in colonies some 20–40 m across, with a few of the land's
+others among them; the flowering kinds keep to the drifts. Along a border both lands' plants come up, as often as the
+land's share there. Banks, shores, path edges and woods keep their own rules (rushes, thrift, shingle, bracken) in every
+land. Petals take the land's flower colours in the shader, leaves lean toward its grass.
+
+Every kind has a plainer level from about 20 m on (176–684 triangles near, 104–396 far), one draw per kind and 64 m cell.
+
+## Home and the seasons
+
+The hometown and the City of Magic stand in `home`. A chapter's season (`mv_season`) is painted over the home meadow too:
+inside its zone the shaders read the home land whatever lies there, so chapter grounds look as their story wants.
+
+## Changing a land
+
+```sh
+# edit data/map/lands.json, then
+node tools/map/gen-lands.mjs --preview=<file>.png   # and look at the plan
+```
+
+After a change of heights (`gen-map.mjs`, a new bake) run it again: the swell comes from the ground. Neighbours should
+share one of their two tones or a value, never the same hue at the same value. Keep the ground colours under full
+saturation: the sun and the grade add to them.
+
+## Cost
+
+One texture array for everything. A terrain pixel reads it four times and the noise twice more than before, a drift one
+or two times on top; reads that only matter near by (tussocks, blade shade, chips in the rock) stop with distance.
+
+## Limits
+
+- The map is 20 m a cell; a land narrower than about 60 m would only be a tint.
+- The regions that will get their own shape (`cinder_crown` to `sky_stair`) wear a palette that suits today's ground.

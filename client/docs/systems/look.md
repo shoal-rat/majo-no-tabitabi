@@ -213,28 +213,18 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
   76 / 58, med 70 / 54; were 104 / 80, 96 / 76): the wider blades close the field with fewer of them. A first try
   at 1.9× / 1.2× out to 40 m with a fifth fewer blades came out at 1.4-2.3× the grass's GPU time in one noisy run
   (about +52 % of the grass's screen fill by the rings' numbers; this one about +19 %): the cost is in the width.
-- **One soft mass** (a sunny place, `land.x`): the root is the ground colour × `ROOT_SUN` (0.7, 0.8, 0.86), lighter
-  than before (× 0.64, 0.72, 0.84) but with some depth left at the roots; the tips × `TIP_A` .. `TIP_B` (1.04-1.13), a narrow light yellow-green range
-  (1.04-1.31 before); clump hue and per-blade value vary less. The blade's dome normal turns out a third as far (0.22,
-  was 0.6), the light wraps round the blade (lit from n·l −0.32, the incidence (n·l + 0.35) / 1.35) and the rim is
-  fainter (0.05, was 0.12): no glitter, no dark gaps. The terrain's shade between the roots (`ROOT_SHADE`) is the
-  blades' root colour, and its painted lawn detail (strokes, cavity, flecks) runs at `LAWN_DETAIL` 0.55.
-- **Meadow hue** (`render/look.gdshaderinc` `MV_MEADOW_TUNE` (0.82, 0.93, 1.03) on `mv_meadow`, the terrain and the
-  blades alike): a clearer yellow-green with a little blue in it, and about 12 % darker so that with the lighter roots
-  the lower third of a meadow view is no lighter than round 18's (the owner finds a whitish picture unclear).
+- **One soft mass** (a sunny place, `land.x`): the blade's dome normal turns out a third as far (0.22, was 0.6), the
+  light wraps round the blade (lit from n·l −0.32, the incidence (n·l + 0.35) / 1.35) and the rim is fainter (0.05, was
+  0.12): no glitter. The painted lawn detail on the ground (strokes, cavity, flecks) runs at `LAWN_DETAIL` 0.55. The
+  colours of root, blade and tip are the land's since ([lands.md](lands.md), §Grass).
 - **Conifers** (`render/flora.gdshader`, the needle tiers: `season_kind` 1, painted): their tint goes 85 % toward a
   teal-green of its own value (`CONIFER_HUE` (0.8, 1.1, 0.5)) and × 2.8 (`CONIFER_LIFT`), so the canopy pigment's own
   split shows: a teal shade and a yellow-green lit side, as on the broadleaf crowns. The species' dark blue tint had
   read a near-black navy (R 0 on screen).
-- **Grey and wet days keep round 18's meadow**: the hue tune, the light roots (`ROOT_SUN`, terrain `ROOT_SHADE`) and the
-  narrow tip range fade back to the web's by the overcast (`mv_sky.z`): they are a sunlit day's colours. The calm
-  flowers do not fade (a place's flowers do not change with the weather).
-- **A calm sunny meadow** (flowers, `calm` = `land.x`; dusk and night places and the flower sea keep theirs): drifts
-  cover about a sixth of the meadow (two fifths before; `fl_drift` threshold), their colours mostly white daisies and
-  buttercups, the place's own on a quarter, poppies and clover rare, all a little softer; between drifts fewer sprays
-  (bloom × 0.42, was 0.7), 84 % of them white or yellow (22 % white before); far heads 0.7× and growing 0.85 cm per m
-  away (1.3 before), drift heads × 1.25 far (1.7); drift stalks among the blades × 0.3; stems in the grass's own green
-  (no dark lines); seed stems halved.
+- **Grey and wet days** keep flatter roots and a cooler, lower meadow by the overcast (`mv_sky.z`). The flowers do not
+  change with the weather.
+- **Calm flowers** (`calm` = `land.x`; dusk and night places and the flower sea keep theirs): far heads 0.7×, growing
+  0.85 cm per m away, drift heads × 1.25 far; stems in the grass's own green (no dark lines).
 - **Clear painted air** (`mv_air`, global `mv_paint` from `systems/sky`): on a clear day and at dusk the land melts
   into the sky's horizon blue with distance, `PAINT_K` × (1 − exp(−((d − 600 m) / 1000 m)^2.2)), over the fog, from
   a hilltop as from the valley floor (no height thinning: round 17's thinning kept the far land saturated from every
@@ -275,7 +265,7 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
 
 | file | what |
 |---|---|
-| `render/look.gdshaderinc` | globals, `mv_fbm4`, the cloud macro field + cloud shadow on the ground (by day the sun-column survey, docs/systems/weather.md), `mv_ambient`, the meadow's flower ribbons and petal colours, the GTAO share (`mv_ao_affect`), the surface detail (`mv_surface`) |
+| `render/look.gdshaderinc` | globals, `mv_fbm4`, the cloud macro field + cloud shadow on the ground (by day the sun-column survey, docs/systems/weather.md), `mv_ambient`, the lands' ground, tips, drifts and wind crests (`mv_land`, [lands.md](lands.md)), the GTAO share (`mv_ao_affect`), the surface detail (`mv_surface`) |
 | `render/canyon.gdshaderinc` | the City of Magic's street canyons (`mv_canyon`, web mvCanyonSky; constants from web data/bellcrown.js) |
 | `render/lamps.gdshaderinc` | the night lamp pools (`mv_lamp_pool`, globals `mv_lamp_map` / `mv_lamp_box`) and `mv_ambient_at` |
 | `render/toon.gdshader` | world / prop toon: band, wrap, rim, stylised spec, translucency, shadow tint, point lights |
@@ -286,8 +276,9 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
 | `systems/look/cel_head.gd` | per rig: the head bone's posed → bind frame on the face / hair / eye meshes (`head_x/y/z`) |
 | `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render) |
 | `systems/player/broom_mesh.gd` | her birch broom, the web's twig-by-twig mesh (`BroomMesh.mesh()`) |
-| `render/terrain.gdshader` | biome colour from the baked field (r height, g path m, b river m, a wall shade): grass with the web's lawn detail (blade strokes, clover, flower flecks, relief) and the cool shade between the roots near, paths (paved inside settlements), the web's settlement and farm ground (gravel rings, flagstones, dirt yards, plot beds), bank sand, wet band, rock strata on slopes, sea bed |
-| `render/grass.gdshader` | web grass blades on patch rings, and in its flower mode the meadow's wild flower sprays (below) |
+| `render/terrain.gdshader` | biome colour from the baked field (r height, g path m, b river m, a wall shade): grass with the web's lawn detail (blade strokes, clover, flower flecks, relief) and the cool shade between the roots near, paths (paved inside settlements), the web's settlement and farm ground (gravel rings, flagstones, dirt yards, plot beds), bank sand, tide line and shingle, painted rock on slopes, sea bed |
+| `render/rock.gdshaderinc`, `render/tex/rock_facets.png`, `rock_chips.png` | the broken planes of every rock face and the two tiles they come from, `node tools/look/gen-facets.mjs` (§Rock) |
+| `render/grass.gdshader` | grass blades on patch rings, to each land's measure, and in its flower mode the wild flower sprays of its drifts (below) |
 | `render/flora_card.gdshader` | the bake's camera-facing foliage cards with the flora light |
 | `render/flora.gdshader` | trees / bushes: height² bend, leaf flutter, translucency |
 | `render/flower_head.gdshader`, `flower_stem.gdshader`, `flower_petal.gdshader`, `flower.gdshaderinc` | the flower sea's heads (clumps of life-size painted flowers and bunch cards), stems and loose petals (below) |
@@ -379,11 +370,17 @@ its root, and the shader grows the blade on the field's ground height, so one pa
 on world-fixed grids, and every cell turns or mirrors the patch by its own hash, so there are no rows. Rings per tier
 (`Look.GRASS_RINGS`, from the web RINGS): high 0.8 m × 76 blades out to 4.5 m (the web's 104 until round 19, whose
 broader blades need fewer), … 3.6 m × 26 blades out to 125 m.
-Rings hand over in a dithered band; the last one shrinks into the terrain's painted grass. Blades avoid water
-(ground < 0.3 m), footpaths, the floors of rooms and open pool water (below). Colours: the terrain's grass at the root point (`mv_meadow`, below), cool roots (dark ones only outside the sunny places or on a grey day since round 19), light warm tips, near
-tips borrowing the turf tone, rare seeding stems with pale heads (web `seed`), the wind's sheen (broad lighter waves
-along the gust field), and from 5 m out the blade turns into a stroke of the ground colour (× GRASS_TOP, all of it by
-42 m, as the web's `far`). A blade keeps its vertex normal on its back face (the web sets `normal = vNormal`); Godot
+Rings hand over in a dithered band; the last one shrinks into the terrain's painted grass. From the broom the rings
+whose blades would be under a pixel wide are hidden (`Look.RING_TOP`: once the ground is farther below than 1.6 × the
+ring's radius, 22 to 120 m); near the ground they are back. Blades avoid water (ground < 0.3 m), footpaths, the floors
+of rooms and open pool water (below).
+
+What grows is the land's ([lands.md](lands.md)): its height, thickness, droop, share of dry stalks, tip colour and
+flowers. A blade has three tones: the ground's own colour deep in the shade between the roots, the land's green on the
+body (straw where the land is dry), and the light tip colour on its last third, deep in hollows and pale on crowns;
+clumps of half a metre to two stand a little apart in value (`mv_tussock`). Dry seeding stalks with pale heads come up
+as the land is dry. From 5 m out the blade turns into a stroke of the far field's colour (`mv_meadow_far`), all of it by
+42 m. A blade keeps its vertex normal on its back face (the web sets `normal = vNormal`); Godot
 turns the normal round on the back of a double-sided surface, which before round 8 left every blade seen from behind
 in its own shade and the near meadow 25-40/255 darker than the web. Light: the web's sun on its `flora-grass` material (planes and
 wrap .4 as every lit surface, rim .12, translucency .55) plus the blades' own back-lit glow (grass.js `vGTrans`) and,
@@ -392,57 +389,45 @@ so a blade, a petal or a rice leaf glows clear yellow-green, its colour or gold,
 roots' darkness is in the colour only; the indirect is × 0.85 wherever the sun does not reach (web `mvLitK`: cast
 and cloud shadow and the faces turned from the sun). A blade's normal starts from the ground's (web gGround `tn`),
 rounded over its clump toward the tip, so a hillside's grass takes the same light as the painted terrain past the
-rings (round 12; before, every blade shaded as on flat ground). Wind gusts travel in bands about 140 m apart.
-Height (web gGround `reach` / `lane`, blade `bh`; round 15): the long leaves grow between the meadow's flower ribbons
-(`tall` = smoothstep(.12, .85, (1 − ribbon) × .8 + n2 × .27), the ribbon of `meadow_ribbon`), the turf in a ribbon
-stays low (0.48 against 1.23); a soft field noise (1.9 m, × 0.82–1.18) varies it from clump to clump; and within 3 m
+rings (round 12; before, every blade shaded as on flat ground). The wind crosses a field in crests some 40 m apart that
+come and go in gusts (`mv_wind_wave`): the blades lie over in them, limp grass farther, and turn their pale sides up.
+Height: tussocks of long leaves over lower turf (0.52 to 1.16 of the land's own height, by the 23 and 57 m noises), trodden
+short at a path's edge, uncut and a fifth taller just beyond it, where the verge leans over the path; a soft field
+noise (1.9 m, × 0.82–1.18) varies it from clump to clump; and within 3 m
 a blade that would reach the camera's height stops 0.3 m under it, never under a quarter of its length, so the lens
 stays clear and a low camera still stands in grass (round 17; the web's `eyeLevel` cut such blades to a tenth, which
-left a bare disc round a low camera with a hard wall of tall blades behind it). Before round 15 a 37 m fbm decided
-`tall`, so the blades stood tall in the web's turf ribbons. Clumps (round 17, `Look.grass_patch`): n × n clumps per
+left a bare disc round a low camera with a hard wall of tall blades behind it). Clumps (round 17, `Look.grass_patch`): n × n clumps per
 cell, 4 in 5 blades in a clump fanning out from its centre (1.12 − 0.3 × the distance from it, leaning out with it),
-1 in 5 loose, some of them low basal leaves; the near-tip turf tone keeps the blade's own green, a touch lighter and
-yellower, not greyed.
+1 in 5 loose, some of them low basal leaves.
 `grass_range` and `flora_density` in the tier cut rings and scale blades.
 
 **Wild flowers.** The web's meadow sprays (flora/meadowFlowers.js, grass.js flowerRings) ride on the grass rings:
-`Look.FLOWER_RINGS` per tier (high: one spray per 2.2 m cell out to 29 m, 3.8 m to 112 m, 6.8 m to 207 m; each ring
-grows in over the previous ring's fade band), each ring split into 8 wedges (`FLOWER_SECTORS`) so the frustum drops
+`Look.FLOWER_RINGS` per tier (high: one spray per 2.2 m cell out to 21 m, 3.4 m to 74 m; each ring grows in over the
+previous ring's fade band; farther out a drift is the coloured tips of the blades, then paint on the ground), each ring split into 8 wedges (`FLOWER_SECTORS`) so the frustum drops
 the ones behind the camera. `Look.flower_patch` is the web's spray: near, 4 stems with two leaves and 3 heads of 8
 petals (3 tris each, a blunt tip) round a 5-tri centre (632 vertices); far, 3 stems with 2 heads of 5 wedge petals
 round a 3-tri centre (138). The heads are shaped in the vertex shader by species, read from the petal colour
 (`fl_kind`): daisy (white, 8 thin rays, flat, a domed yellow eye), cornflower (blue, 8 ragged rays, a flat funnel ring,
 a dark tuft), buttercup (yellow, 5 broad petals, a deep cup), poppy (red, 4 round petals, a cup, a black eye),
 bellflower (violet, 5 petals, a nodding bell); petals pressed into a cup and bent normals, so the light runs across a
-head; a bud on one stem in eight; a fifth of the stems white daisies by day among the regional colour. A head is life
+head; a bud on one stem in eight. A head is life
 size near the eye (2–4 cm of radius) and keeps about the same size on screen farther out (1.3 cm per m) until it
 reaches the far rings' size at 12–24 m, so the meadow keeps its colour from the path and the broom; petals let the sun
 through (translucency .9). Round 17; before, every head was a flat 6-ray pinwheel 30–40 cm across, the same size and
 colour across a spray, the rays reading as slashes edge on. The grass shader's
 flower mode plants it where the grass grows (the same zones, plots, wood and paths), off the path shoulder (3–5.5 m)
-and the river banks (4–6.5 m), out of the flower sea, in the meadow's ribbons and islands (web meadowRibbon, the
-bake's terrain noise), taller with drooping spikes by the water and in the woods (nodding heads). **Drifts** (round 17,
-`fl_drift`: a 56 m-tiled noise read at the spray's cell): about two fifths of the meadow lies in patches 3–8 m across
-where every cell blooms with one flower in full colour (`fl_drift_petal`: the place's own at its deep end, ox-eye
-daisies, buttercups, poppies or clover, picked by a ~10 m noise; a stem in eight another), between them plain grass
-with fewer sprays in the ribbons; the stems reach 16 % higher in the long grass so the heads stand over its tips; a
-drift's heads grow × 1.7 from 18 to 45 m. A share of the grass blades in a drift (8 % from 5 m, 36 % from 45 m; none
-in a plot, a seed clump or a night place) stand 22 % taller as flower stalks, thin below, their top half a spike
-3.2 × as wide in the drift's colour (no far stroke colour over it), so a drift reads as a patch of colour at 20–60 m
-with no extra geometry; along the water (from 3 m out) a loose drift of violet spikes. Sprays reach 4 m from the
-river (9.5 m before). Petals take the region's colours
-(meadowDayPetalAt: cornflower and white, buttercup and daisy in the east, poppies in the middle country, lupine to
-the west), red-orange in a dusk place and moon-blue with a glow in a night place. Cost on high: about 1.34 M flower
-vertices in the three rings before the wedge cull (1.46 M before round 17: the near heads gained petals, the far
-ones lost vertices; a 79° wide view draws 3–4 of the 8 wedges), each with the grass's ground reads
-plus four noise reads; the grass blades gained two (the sheen).
+and the river banks (4–6.5 m), out of the flower sea, in the lands' drifts and along the shoulders of the paths, hardly
+between them, taller with drooping spikes by the water and in the woods (nodding heads). **Drifts** (`mv_drift`,
+[lands.md](lands.md)): bands of 8–30 m across where every cell blooms with one of the land's two flowers, a stem in seven
+with the other; the stems reach as high as the land's grass, so the heads stand over its tips. A share of the grass blades
+in a drift (8 % from 3 m, 42 % from 40 m; none in a plot, a seed clump or a night place) stand 22 % taller as flower
+stalks, thin below, their top third a spike in the drift's colour (no far stroke colour over it), so a drift reads as a
+patch of colour at 20–120 m with no extra geometry; along the water (from 3 m out) a loose drift of violet spikes. Petals
+turn red-orange in a dusk place and moon-blue with a glow in a night place.
 
-**Meadow colour (`mv_meadow`, render/look.gdshaderinc).** The terrain and the blades paint the same ground colour:
-the web's five meadow greens (`0x8cc351` sun, `0x70a75b` dark, `0xb6ce69` light, `0x55a475` deep, `0x68ad7d` teal)
-in patches of 1300 / 270 / 57 / 23 m over the bake's terrain noise, the 9 m tone drift, then the sun row of
-`trGroundTint`: lush cool and sun-dried warm swells, deeper cool green in hollows and warm knolls (curvature = mean
-height 8 m round the point minus its own, from the field), dry `0xb7bf66` patches. The same noise channels as the web
-put the patches in the same places.
+**Meadow colour (`mv_meadow`, render/look.gdshaderinc).** The terrain and the blades paint the same ground colour: the
+land's two tones in swaths laid by the wind, then value, sun-dried crowns over cooler, deeper hollows
+([lands.md](lands.md), "How the ground is painted").
 
 **Magic's marks.** Burns, wet and frosted ground and the blasts' bend come from `systems/marks` through
 `render/marks.gdshaderinc` (globals `mv_marks`, `mv_marks_rect`, `mv_blast_a/b`): the blades vanish on a burn and grow
@@ -519,14 +504,10 @@ the web's per-parcel field attribute, so they drew white. The toon shader paints
 
 **Banks and slopes (web grass.js gGround, terrain/shader.js).** No blades on steep ground (`1 − smoothstep(.17, .27,
 slope ± .06 noise)`, the slope from two field reads 2 m out), on the river's gravel bank (`1 − smoothstep(8, 11.5 + 3
-n2, river m)`), on the beach (`sand 0.9 + 1.8 n2` m over the sea, away from rivers) and below 0.25–0.5 m; the damp
+n2, river m)`), on the beach (`mv_sand`: sand in tongues up to 0.8–3.6 m over the sea, away from rivers) and below 0.25–0.5 m; the damp
 strip beside the bank tints the blades `× .8, .9, .84`. The terrain paints the same bank with the web's river gravel
-(`0xc9bda0` / `0xa39a86`, damp before it) and its steep ground with the web's own stratified rock: its terrain colours
-(`0xb8b6ab` / `0x7c8582`, not mats.js PAL, which read mauve), beds of 5.5 m at the built contour bands' levels, a lit
-lip and a shadowed undercut where the ledge runs, joints splitting the beds into leaning blocks on real cliffs, warm /
-cool formations of three beds, rain streaks and moss low on the mountain. The web's painted rock tile is left out.
-So the steep river and lake banks read as grey rock with a few tufts, as on the web. Cost: the blades +2 field reads
-(the noise read is shared with `mv_meadow`); the rock +3 noise reads and a 3 × 3 cell search where the slope is rock.
+(`0xc9bda0` / `0xa39a86`, damp before it) with cobbles in bars, the sea's sand with a wet band, a wrack line of weed
+and shell and ripples, and its steep ground as rock (below). Cost: the blades +2 field reads.
 While the trial lake is flooded (`World.set_flooded`) the rings read the bake's height patch (`Look.grass_flood`, a
 327 × 227 RF texture) inside its rect: on the dry field the blades hung 12 m over the water.
 
@@ -540,7 +521,7 @@ lists the same places and `Look.grass_clear` hands the near ones to the shader:
 | settlements | web terrain/shader.js SETTLE at the bake's poi: hometown gravel 0.62 × 58 m, city flagstones 0.34 × 250 m, gate and practice dirt, inn dirt + leaves, bell keep, roof, trial | plaza bare (rim `smoothstep(pr − 1, pr + 2.5)`, ragged by the terrain noise); dirt yards keep grass islands toward the rim; inside the settlement blades × 0.92 × 0.88 shorter, paths 0.7 m wider, turf trimmed to half for 7 m round a plaza |
 | the city | web bellcrown.js BELL: (−2157, −609), half 234 × 157 m | none, `smoothstep(−0.2, 1.2)` at the edge |
 | crown country | web journey-map.js CROWN: (−1250, 455), r 40 m | none inside the ring wall (±1.5 m) |
-| flower sea | poi flowersea, r 64 m | low turf (× 0.42), from 12 m inside to 6 m outside |
+| flower sea | poi flowersea, r 64 m | lower turf (× 0.62), from 12 m inside to 6 m outside |
 | farm plots | web paddyLayout.js around the hometown (r + 6 to 170 m, flat, 1.4–22 m high, away from paths and rivers), 26 × 17 m plots on the rotated grid | young and ripe rice grow as plants to the tier's reach (60 m on high; below); tilled soil bare; vegetable beds grow low dark rows (0.34 m); the meadow thins toward the plots |
 
 The rims, yard islands and vegetable tones read the bake's terrain noise (`terrain/noise_rgba8.bin`, the web's
@@ -604,14 +585,42 @@ are procedural here: cell noise for flagstones (0.68 m) and pebbles (3.6 cm), mi
 blurred to its mean before it would alias. Open grass carries the web's lawn: tone drift (× 0.9 + 0.12 n3 + 0.08 n4),
 then the GRASS detail tile (2.4 m, blade strokes) and, in patches, the CLOVER tile (1.5 m), both made by
 `tools/look/gen-ground.mjs` from the web's detail.js and read in two tilings that swap by a noise (no visible repeat);
-their flower flecks take the region's petal colour (web meadowPattern.js), their cavity darkens the gaps, their relief
+their flower flecks take the land's petal colours, their cavity darkens the gaps, their relief
 tilts the normal (× 0.55, fading out from 20 to 38 m); since round 19 all of it at `LAWN_DETAIL` 0.55 of that. Near
-the camera the ground takes the shade between the roots (on a clear day the blades' own root colour since round 19, 0.7, 0.8, 0.86;
-the web's 0.6, 0.68, 0.74 before) and turns into the blade tops' colour from 3 to 32 m (× 0.6 of the web's GRASS_TOP, as
-the client's blades). So the crown country's lawns and a verge are painted grass, not a flat green. Cost against
+the camera the ground takes the shade between the roots (`ROOT_SHADE`, less of it where a land's short tufts leave the
+ground in the light), out by 32 m, and turns into the blades' tips from 8 m on.
+So the crown country's lawns and a verge are painted grass, not a flat green. Cost against
 main's terrain shader (high, 1920×1080, in-process passes in ABBA order, machine loaded): within the noise on the
 crown lawn (−0.8 ms), a meadow (−0.4 ms) and the hometown street (+0.4 ms); round 3's gravel and plots cost +0.7–1.1
 ms on an idle machine.
+
+## Rock
+
+Every steep slope, crag, tower, arch and floating isle wears one painted rock (`render/rock.gdshaderinc`, the rock block of
+`render/terrain.gdshader`), made to read as big hewn stone from a kilometre down to 15 m.
+
+- **Planes.** `tools/look/gen-facets.mjs` cuts a slow relief into straight-edged blocks: every block takes the slope the
+  relief has there, rounded to the few directions in which such rock breaks, so neighbours often lie in one plane and an
+  edge is either proud (a worn light line) or an inner corner (shade). `rock_facets.png` holds the blocks,
+  `rock_chips.png` what has broken off them: turn, tip, tone, distance to the nearest open joint, all with mip-maps, so
+  a far facet fades and never glitters. The shader reads them on the face's own plane and turns the normal by them:
+  blocks of 15 × 24 m (twice that on the Frostwatch and the tepui), chips of 5 × 8 m within ~150 m, a finer break of
+  2 × 3 m within ~70 m, buttresses of 54 × 88 m from afar. Inside one facet a wall keeps the direction of the whole wall
+  round it, so the terrain grid's 2–4 m flutes do not stripe it.
+- **Beds** of 4–20 m that dip and undulate over hundreds of metres, broken by a small fault at every block; hard beds stand
+  out as lit ledges over a shaded, recessed foot, both running out after 50–90 m.
+- **Light and shade as a painter lays them.** Whatever the hour, a facet turned to the sun's side of its wall is pale and
+  warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade; rock out of
+  the sun takes more of the bright air on its sunward planes.
+- **Colour** is the land's own stone (`mv_land` layer 3), or the landform's `map_tint` with its style (streaks, joints, green
+  on ledges, from `data/map/landforms.json`), light hard beds over darker soft ones, warm and cool zones of 45 m.
+- **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, a dark wet foot with weed at the sea, wet
+  rock and moss where a fall runs, the Frostwatch's snow.
+- **Shapes.** The landforms are hewn too (`_hewn` in `systems/world/landforms.gd`: every face flat, its edges split), with
+  real ledges and an uneven plan, and solid exactly where they are drawn ([map-design.md](map-design.md) §6).
+
+Reads: two or three of the tiles and three noises on a rock pixel, as many as the pattern before it. The snow block keeps the
+names it uses (`wxz`, `aw`, `zA` to `zS`).
 
 ## The flower sea
 
