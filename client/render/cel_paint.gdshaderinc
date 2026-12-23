@@ -147,8 +147,9 @@ vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, f
 	vec3 mid = mix(mix(vec3(0.84, 0.71, 0.76), vec3(0.78, 0.72, 0.92), dark), vec3(0.86, 0.66, 0.92), silver);
 	vec3 deep = mix(mix(vec3(0.50, 0.37, 0.46), vec3(0.42, 0.38, 0.58), dark), vec3(0.54, 0.41, 0.72), silver);
 	vec3 line = mix(mix(vec3(0.52, 0.38, 0.45), vec3(0.34, 0.31, 0.48), dark), vec3(0.60, 0.48, 0.74), silver);
-	// the lock's own plane, then what lies under others and the inside of the curtain; the ends thin into lilac
-	float shade = clamp(0.30 - 0.42 * facing_key + (0.5 - lock.r) * 0.5 + 0.30 * smoothstep(0.55, 1.0, run), 0.0, 1.0);
+	// the lock's own plane: a lit side and a shaded one, a soft turn between them; then what lies under others and the
+	// inside of the curtain; the ends thin into lilac
+	float shade = clamp(smoothstep(0.62, -0.18, facing_key) + (0.5 - lock.r) * 0.55 + (0.45 - min(sheet.r, 0.85)) * 0.35 + 0.30 * smoothstep(0.55, 1.0, run), 0.0, 1.0);
 	float under = outer ? 0.62 * (1.0 - lock.g) : max(0.8, 1.0 - lock.g);
 	vec3 ink = mix(mix(lit, mid, shade), deep, under);
 	ink *= 1.0 + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.42, 0.62, dark), 0.28, silver);
