@@ -10,7 +10,8 @@
 //   shape_jaw  chin down (m), jaw wider, cheeks wider (share), forehead / brow ridge forward (m)
 //   shape_lip  corners of the mouth up (m), the other corner less (share), hollow cheek and the jaw's corner (m),
 //              brows behind the fringe (1) instead of drawn over it (0)
-//   shape_grow a grown head: features up (m), jaw squared (0..1), chin longer (m), nose with a ridge (0..1, drawn)
+//   shape_grow a grown man's head: features up (m), jaw drawn in to a narrow flat chin (0..1), chin longer (m), nose with
+//              a ridge (0..1, drawn)
 //   joy        how much this face beams, 0..1
 
 const vec2 FACE_IRIS = vec2(0.0336, 1.3947);
@@ -69,8 +70,8 @@ vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw
 	// this reaches further back than the rest: there the open ring lies behind z -0.03.
 	vec2 g = vec2(0.0);
 	g.y = f_grow.x * smoothstep(1.336, 1.388, y) * (1.0 - smoothstep(1.432, 1.500, y)) - f_grow.z * (1.0 - smoothstep(1.296, 1.346, y));
-	float under = max((1.338 - y) / 0.038, 0.0);
-	g.x = x * f_grow.y * (0.42 * under * under * (1.0 - 0.45 * under) - 0.075 * exp(-pow((y - 1.366) / 0.024, 2.0)));
+	float under = clamp((1.336 - y) / 0.036, 0.0, 1.0);
+	g.x = -x * f_grow.y * (0.40 * under + 0.035 * exp(-pow((y - 1.372) / 0.022, 2.0)));
 	g *= smoothstep(0.0, 0.032, p.z - mix(0.024, -0.020, smoothstep(0.034, 0.055, x)));
 	return p + front * vec3(p.x < 0.0 ? -o.x : o.x, o.y, z) + vec3(p.x < 0.0 ? -g.x : g.x, g.y, 0.0);
 }
