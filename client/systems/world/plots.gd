@@ -12,6 +12,7 @@ extends RefCounted
 ##   join()                        wait for the workers (settle, leaving the game)
 
 const TreeKit := preload("res://systems/world/tree_kit.gd")
+const Lands := preload("res://systems/world/lands.gd")
 const NEAR := 0
 const FAR := 1
 const SQUARE := 32.0
@@ -133,6 +134,8 @@ func read(kind: int, key: String, wet: bool) -> Plot:
 		# the places' site trees: their leaf tints, which the bake drops (Look.site_tree_tints -> instance custom)
 		if proto.begins_with("im_siteTree_") and W._look_cls and W._look_cls.has_method("site_tree_tints"):
 			buf = W._look_cls.site_tree_tints(buf, stride)
+		elif proto.begins_with("flora_flower"):
+			buf = Lands.gather(buf, stride)                  # the lands' drifts and petal colours
 		var beds = null
 		if stride == 20 and W.grove.takes(proto):
 			if W.grove.mute(W._protos.get(proto, {})):

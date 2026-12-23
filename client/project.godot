@@ -197,6 +197,10 @@ mv_season_map={
 "type": "sampler2D",
 "value": ""
 }
+mv_land={
+"type": "sampler2DArray",
+"value": ""
+}
 mv_near={
 "type": "vec4",
 "value": Quaternion(0, 1.5, 0.6, 0.45)

@@ -101,6 +101,7 @@ var _water: Dictionary = {}
 var _pools: Array = []
 var _terrain_mat: ShaderMaterial
 var _data_tex: ImageTexture          # the web terrain data texture (r height, g path m, b river m, a wall shade)
+var _wall_tex: ImageTexture          # which way a whole wall faces: the normals of its heights smoothed over 16 m, at 8 m a texel
 var districts = preload("res://systems/world/districts.gd").new()
 var _cut := false                       # a hill is cut into paddies: their floors lie over the height grid
 var _mp: RefCounted = null           # round 20's height patch (systems/world/map_patch.gd), null without data/map
@@ -396,6 +397,12 @@ func _load_terrain(opening: bool) -> void:
 		understory.index_map(img, false)
 		_data_tex = ImageTexture.create_from_image(img)
 		_terrain_mat.set_shader_parameter("data_tex", _data_tex)
+		img.convert(Image.FORMAT_RF)
+		for _k in 3:
+			img.shrink_x2()
+		img.resize(dn / 4, dn / 4, Image.INTERPOLATE_CUBIC)
+		img.bump_map_to_normal_map(1.0 / (4.0 * STEP))
+		_wall_tex = ImageTexture.create_from_image(img)
 	var nz: Dictionary = t.get("noise", {})
 	if not nz.is_empty() and FileAccess.file_exists(DIR + str(nz.file)):
 		var img := Image.create_from_data(int(nz.n), int(nz.n), false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes(DIR + str(nz.file)))
@@ -559,7 +566,7 @@ func water_level_at(x: float, z: float) -> float:
 ##       cabinEdge)
 ##   pool: the water system's bodies (the bake's rock pools, crater ponds), else water.json's pools; y = water level
 ##   settle: the web's settlements (GRASS_SETTLE): bare plazas, yards, wider paths, trimmed rims
-##   city: the city's box · crown: the crown country's ring · flowersea: low turf (0.42) under the flower sea
+##   city: the city's box · crown: the crown country's ring · flowersea: lower turf (0.62) under the flower sea
 ##   farm: the plots round the hometown (web trFarm: hometown r + 6 to 170 m)
 func grass_clear_zones() -> Array:
 	if _floors.is_empty():
@@ -617,7 +624,7 @@ func _web_clearings() -> Array:
 		out.append({"kind": "crown", "x": float(c.x), "z": float(c.z), "r": GRASS_CROWN_R, "band": [-1.5, 1.5]})
 	var f = poi.get("flowersea")
 	if f is Dictionary:
-		out.append({"kind": "flowersea", "x": float(f.x), "z": float(f.z), "r": float(f.r), "band": [-12.0, 6.0], "inside": 0.42})
+		out.append({"kind": "flowersea", "x": float(f.x), "z": float(f.z), "r": float(f.r), "band": [-12.0, 6.0], "inside": 0.62})
 	var h = poi.get("hometown")
 	if h is Dictionary:
 		out.append({"kind": "farm", "x": float(h.x), "z": float(h.z), "r0": float(h.r) + 6.0, "r1": 170.0})
@@ -1306,9 +1313,9 @@ func _process(dt: float) -> void:
 	if sk and districts.active:
 		districts.tick(sk)
 	_lamps.update(p, maxf(float(sk.weather.night), float(sk.weather.eclipse) * 0.8) if sk else 0.0, dt, self)
-	if _grass and (absf(p.x - _grass_at.x) > 0.5 or absf(p.z - _grass_at.z) > 0.5):
+	if _grass and (absf(p.x - _grass_at.x) > 0.5 or absf(p.z - _grass_at.z) > 0.5 or absf(p.y - _grass_at.y) > 1.0):
 		_grass_at = p
-		_look_cls.grass_follow(_grass, p)
+		_look_cls.grass_follow(_grass, p, p.y - height_at(p.x, p.z))
 	if water_node and (absf(p.x - water_node.position.x) > 64.0 or absf(p.z - water_node.position.z) > 64.0):
 		water_node.position = Vector3(snappedf(p.x, 64.0), SEA, snappedf(p.z, 64.0))
 	if _bench > 0.0 and _bench_n < _bench_dt.size():
@@ -2042,6 +2049,7 @@ func _hook_look() -> void:
 		var tm = _look_cls.terrain_material(_data_tex, rect)
 		if tm is ShaderMaterial:
 			_terrain_mat = tm
+			_terrain_mat.set_shader_parameter("wall_n", _wall_tex)
 			if _look_cls.has_method("terrain_ground"):
 				_look_cls.terrain_ground(_terrain_mat, _web_clearings(), _ground_noise)
 	if _look_cls.has_method("grass") and _look_cls.has_method("grass_follow"):
@@ -2366,6 +2374,7 @@ func _hang(plot, until := -1) -> bool:
 
 
 const TreeKit := preload("res://systems/world/tree_kit.gd")
+const Lands := preload("res://systems/world/lands.gd")
 
 
 func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Array, stride: int,

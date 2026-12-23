@@ -371,7 +371,7 @@ func run(t) -> void:
 	t.eq(bare.call(-2160.0, -500.0), 0.0, "no grass in the city")
 	t.ok(is_equal_approx(bare.call(-2160.0, -445.0), 0.92), "grass again outside the city's box (thinned: still in its settlement)")
 	t.eq(bare.call(-1250.0, 470.0), 0.0, "no grass inside the crown country's ring")
-	t.ok(is_equal_approx(bare.call(-1330.0, 255.0), 0.42), "low turf under the flower sea")
+	t.ok(is_equal_approx(bare.call(-1330.0, 255.0), 0.62), "lower turf under the flower sea")
 	# farm plots round the hometown (web paddyFarm, plot grid): rice hills, bare soil, vegetable rows; the field from the bake
 	var fa := FileAccess.open("res://assets/world/terrain/data_rgba16f.bin", FileAccess.READ)
 	var field_at := func(x: float, z: float) -> Dictionary:
@@ -453,9 +453,10 @@ func run(t) -> void:
 	Look.grass_follow(grass, Vector3(2220.0, 19.0, 60.0))
 	t.eq(ring.get_shader_parameter("clear_n"), 1, "at home the shader tests only the home's floor")
 	if fm:
-		# the sprays reach 207 m (high): they test the zones out to there, the grass rings only their own reach
+		# the sprays end inside the grass (74 m on high; beyond, a drift is coloured blade tips and paint on the ground)
 		var fn := int(fm.get_shader_parameter("clear_n"))
-		t.ok(fn >= 1 and float(grass.get_meta("reach_flowers", 0.0)) > float(grass.get_meta("reach", 0.0)),
+		var last: Array = fr[-1]
+		t.ok(fn >= 1 and is_equal_approx(float(grass.get_meta("reach_flowers", 0.0)), float(last[1]) + 1.5 * float(last[0]) + 3.0),
 			"... the flowers the zones out to their own reach (%d)" % fn)
 	t.eq(ring.get_shader_parameter("settle_n"), 1, "... the hometown's plaza")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 170.0, "... and the farm ring round it")
@@ -480,6 +481,15 @@ func run(t) -> void:
 	for c in grass.get_children():
 		shown = shown and (c as Node3D).visible
 	t.ok(shown, "... and every ring shows in the meadow")
+	# from the broom the rings whose blades would be under a pixel are hidden, and come back on the way down
+	Look.grass_follow(grass, Vector3(-455.0, 75.0, 150.0), 60.0)
+	var tops := {}
+	for c in grass.get_children():
+		tops[str(c.name)] = (c as Node3D).visible
+	var outer := str(grass.get_child(fl[0].get_index() - 1).name)
+	t.ok(not tops.Ring0 and tops[outer], "60 m up only the wide rings are drawn (%s)" % str(tops.keys().filter(func(k): return tops[k])))
+	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
+	t.ok((grass.get_child(0) as Node3D).visible, "... and near the ground all of them")
 	t.eq(ring.get_shader_parameter("clear_n"), 0, "in the open meadow the shader tests no zone")
 	t.eq(ring.get_shader_parameter("settle_n"), 0, "... no settlement")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 0.0, "... and no farm")
@@ -500,6 +510,10 @@ func run(t) -> void:
 			"... and its far rice paint starts where the grass's rice hills end")
 		t.ok(tm.get_shader_parameter("has_lawn_tex") == true and tm.get_shader_parameter("lawn_tex") is Texture2D
 			and tm.get_shader_parameter("clover_nrm") is Texture2D, "... and the web's lawn detail tiles (GRASS, CLOVER)")
+		for tile in ["rock_facets", "rock_chips"]:
+			var cut = tm.get_shader_parameter(tile)
+			t.ok(cut is Texture2D and cut.get_width() >= 1024 and cut.get_image().has_mipmaps(),
+				"... and the hewn rock's tile with its mips: %s (node tools/look/gen-facets.mjs, then import)" % tile)
 	var pond = water.add_body(-455.0, 150.0, 40.0, 6.0, 6.0, 1.0, true)
 	t.eq(ring.get_shader_parameter("clear_n"), 1, "a new water body near the camera clears its grass")
 	t.eq(Look.grass_clear_at(w.grass_clear_zones(), -455.0, 150.0, w.height_at(-455.0, 150.0)), 0.0, "no grass under the new pond")

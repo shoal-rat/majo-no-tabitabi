@@ -554,52 +554,6 @@ func _frost(w, snow: Dictionary, lake: Dictionary) -> void:
 				fine.tuft(at, fine.jitter(0.2,0.66), AZURE if j % 2 else LILAC)
 
 
-## The upper walls are steep enough that a metre in plan can displace
-## a stone several storeys. Find each joint on its own height contour.
-## Keep a clear run from the final saddle to the actual high point.
-func _buttresses(w, center: Vector3, peak: Dictionary) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 38041
-	var crest := Vector3(peak.x,0,peak.z)
-	var along := [-1.0,-0.61,-0.17,0.22,0.74,1.0]
-	var spine := [-0.53,0.34,0.59,1.0,0.52,-0.64]
-	var tiers := [-0.57,-0.44,-0.17,0.29,0.41,0.47]
-	var relief := [-0.56,0.22,0.93,1.0,0.92,-0.62]
-	for k in 990:
-		var offset := Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1))
-		var p := _ground(w,crest + offset*18.0 if k < 174 else center + offset*125.0)
-		if p.y < 172.0 or p.y > float(peak.y)-9.0:
-			continue
-		var n: Vector3 = w.ground_normal(p.x,p.z)
-		if n.y < 0.052 or n.y > 0.46:
-			continue
-		var out := Vector3(n.x,0,n.z).normalized()
-		var right := U.cross(out)
-		var radius := rng.randf_range(1.0,2.77)
-		var h := radius * rng.randf_range(3.47,6.83)
-		var lean := rng.randf_range(-0.74,0.74)
-		var depth := radius * rng.randf_range(0.52,0.99)
-		var grid := PackedVector3Array()
-		for i in 6:
-			for j in 6:
-				var u := float(along[j])
-				var v := float(tiers[i])
-				var y := p.y + (v + u*0.047 + rng.randf_range(-0.016,0.016))*h
-				var q := p + right*(u+v*lean)*radius - out*(y-p.y)*n.y
-				var a := _edge(w,q-out*4.3,q+out*4.3,y)
-				if not a.is_finite():
-					break
-				a.y = y
-				var d := float(spine[j])*float(relief[i]) * depth
-				if i == 0 or i == 5 or j == 0 or j == 5:
-					d = -0.91
-				grid.append(a + out*d)
-			if grid.size() != (i+1)*6:
-				break
-		if grid.size() == 36:
-			_batch("alpine",p).buttress(grid)
-
-
 ## Freeze-thaw breaks the cliff into angular talus. Each tongue starts
 ## below exposed rock and broadens downhill, ending in fines and cushions.
 func _scree(w,center: Vector3) -> void:
@@ -685,8 +639,6 @@ func ground(w, data: Dictionary) -> void:
 		for lake: Dictionary in data.get("pools", []):
 			if lake.id == "frost_tarn":
 				_frost(w,sn,lake)
-				if data.has("summit"):
-					_buttresses(w,Vector3(sn.x,0,sn.z),data.summit)
 	for s: Dictionary in data.get("streams", []):
 		if s.id == "tepui_brook":
 			_table(w, float(s.get("rise", 0.0)))

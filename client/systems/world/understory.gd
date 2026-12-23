@@ -1,26 +1,53 @@
 extends RefCounted
 ## Detail is owned by LOD 0 terrain. Keep immutable, compressed 256 m slices
 ## of the two maps used by the grass. Workers never touch textures or nodes.
+## What grows is the land's (data/map/lands.json `plants`, systems/world/lands.gd): the shares of its open ground, and how
+## much of it they cover; colonies of one kind follow the noise, the flowering kinds the flower drifts of the grass.
 const Plants := preload("res://systems/world/field_plants.gd")
+const Lands := preload("res://systems/world/lands.gd")
 const SURFACE := preload("res://render/understory.gdshader")
 const COUNT := 128
-const TYPES := 6
+const KINDS := ["herbs", "bracken", "rush", "thrift", "scree", "spires", "heath", "gorse", "plume", "cotton", "cushion", "iris", "toadstool"]
+const NAMES := ["Herbs", "Bracken", "Reeds", "SeaPinks", "Shingle", "Foxgloves", "Heath", "Gorse", "FeatherGrass", "CottonGrass", "Cushions", "Irises", "Toadstools"]
+const TYPES := 13
 const HERBS := 0
 const BRACKEN := 1
 const RUSH := 2
 const THRIFT := 3
 const SCREE := 4
 const SPIRES := 5
+const HEATH := 6
+const CUSHION := 10
+const IRIS := 11
+const TOADSTOOL := 12
+const IN_DRIFTS := [HERBS, SPIRES, HEATH, IRIS]
+const BINS := 8          # a side of a tile: one draw per kind and 32 m square, so little is drawn past the reach or the view ..
+const COMMON := 400      # .. where a tile has this many plants of the kind; the scarcer ones go in squares of 64 m
+const CLOSE := 12.0      # the full mesh once the camera is within this (m) of a square, the plain one from there on
 const LAYER := "Understory"
 var _surfaces := []
 var _material: ShaderMaterial
 var _fields: Array[PackedByteArray] = []
 var _wood: Array[PackedByteArray] = []
 var _tier := 0
+var _sets: Array[PackedFloat32Array] = []   # per land: the running sum of its kinds' shares
+var _cover := PackedFloat32Array()          # per land: share of the open cells that hold a plant
 
 
 func setup(quality: String) -> void:
 	_tier = 1 if quality == "low" else 2 if quality == "med" else 3
+	Lands.publish()
+	_sets.clear()
+	_cover.clear()
+	for land: Dictionary in Lands.table:
+		var plants: Dictionary = land.plants
+		var sum := 0.0
+		var set := PackedFloat32Array()
+		for kind: String in KINDS:
+			sum += float(plants.get(kind, 0.0))
+			set.append(sum)
+		_sets.append(set)
+		_cover.append(float(plants.cover))
 	_material = ShaderMaterial.new()
 	_material.shader = SURFACE
 	_material.set_shader_parameter("reach", 28.0 if _tier == 1 else 49.0 if _tier == 2 else 76.0)
@@ -39,6 +66,19 @@ func index_map(img: Image, woodland: bool) -> void:
 			layer.append(bytes.compress(FileAccess.COMPRESSION_FASTLZ))
 
 
+## The land's plant for (x, z): one kind to a colony some 20-40 m across, with a few of the land's others among it.
+## r: the cell's own number 0..1.
+func species(land: int, x: float, z: float, r: float) -> int:
+	if land < 0 or _sets.is_empty():
+		return HERBS
+	var set := _sets[land]
+	var pick := fposmod(1.7 * Lands.noise(x / 134.0 + 0.6, z / 134.0 + 0.1, 0) + 0.28 * r, 1.0) * set[TYPES - 1]
+	for k in TYPES:
+		if pick < set[k]:
+			return k
+	return HERBS
+
+
 # The cell's four heights also describe the actual pair of triangles.
 # Reject a dug hole, steep overhang or submerged root, even after a flood.
 func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
@@ -50,7 +90,7 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 	if data.is_empty() or woods.is_empty():
 		return []
 	var batches: Array[PackedFloat32Array] = []
-	for _t in TYPES * 16:
+	for _t in TYPES * BINS * BINS:
 		batches.append(PackedFloat32Array())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = k * 73547 + 721
@@ -66,7 +106,7 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 			var x := off_x + u * 2 + 1
 			var q := cell + v
 			var y := vertices[q].y
-			if y < -1.0 or y > 157.0:
+			if y < -1.0 or y > 240.0:
 				continue
 			var addr := cell * 8
 			var path := data.decode_half(addr + 2)
@@ -75,8 +115,12 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 			var river := data.decode_half(addr + 4)
 			var shade := woods[cell]
 			var shore := y < 4.6
-			if path > 5.5 and shade < 84 and river > 17.0 and not shore and chance > 0.018:
-				continue
+			var open := path > 4.9 and shade <= 92 and river >= 17.0 and not shore
+			var land := -1
+			if open:
+				land = Lands.at(x, z, float((cell * 97) & 255) / 255.0)
+				if land < 0 or chance > 1.7 * _cover[land]:
+					continue
 			# Town squares, rooms, paddy plots and authored flower beds.
 			if (absi(x + 2157) < 238 and absi(z + 609) < 163) or (absi(x + 1250) < 42 and absi(z - 420) < 42):
 				continue
@@ -101,22 +145,26 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 				elif y < 1.65 and river > 18.0 and chance < 0.12 + pool * 0.073:
 					kind = SCREE
 				elif river < 15.0 and chance < 0.11 + pool * 0.135:
-					kind = RUSH
+					kind = RUSH if pool > 0.3 or cell % 3 else IRIS
 				elif y > 1.54 and chance < 0.125 + pool * 0.16:
 					kind = THRIFT
 			elif path < 4.9 and chance < 0.24 + pool * 0.20:
-				kind = HERBS if path < 2.85 or pool < 0.23 else SPIRES
-				if pool < -0.35 or path < 1.95:
-					kind = SCREE
+				kind = SCREE if pool < -0.35 or path < 1.95 else species(Lands.at(x, z), x, z, chance * 4.0)
 				size = clampf((path - 1.0) * 0.72, 0.44, 1.05)
 			elif shade > 92 and chance < (0.114 + pool * 0.109) * float(shade) / 162.0:
-				kind = BRACKEN if pool > -0.39 else SCREE
+				kind = SCREE if pool <= -0.39 else TOADSTOOL if cell % 7 == 0 else BRACKEN
 				size = 1.18
 			elif river < 17.0 and chance < 0.038 + pool * 0.057:
 				kind = RUSH
-			elif chance < 0.017 and pool > 1.12:
-				kind = SPIRES if maxf(absf(dx), absf(dz)) < 0.53 else SCREE
-			if kind < 0:
+			elif open:
+				kind = species(land, x, z, fposmod(chance * 97.0, 1.0))
+				var here := Lands.drift(x, z) if kind in IN_DRIFTS else clampf(0.5 + 0.45 * pool, 0.0, 1.0)
+				if chance > _cover[land] * (0.12 + 1.58 * here):
+					continue
+				if maxf(absf(dx), absf(dz)) > 0.85 and kind != HEATH and kind != CUSHION:
+					kind = SCREE
+				size = 0.85 + 0.3 * here
+			if kind < 0 or (y > 157.0 and kind != CUSHION and kind != SCREE and kind != HEATH):
 				continue
 			# Jitter inside the cell. No additional RNG calls in this branch:
 			# a local edit cannot reshuffle the rest of the hillside.
@@ -132,12 +180,19 @@ func scatter(i: int, j: int, vertices: PackedVector3Array) -> Array:
 			size *= 0.81 + float((h * 131) & 1023) * 0.00053
 			var basis := Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, yaw)
 			var rot := basis.scaled(Vector3.ONE * size)
-			# Keep small patches in 64 m cells so a corner of the forest
-			# cannot submit an entire 256 m tile to the GPU.
-			var bin := kind + TYPES * ((u >> 5) + 4 * (v >> 5))
+			var bin := kind + TYPES * ((u >> 4) + BINS * (v >> 4))
 			batches[bin].append_array(PackedFloat32Array([
 				rot.x.x, rot.y.x, rot.z.x, at.x, rot.x.y, rot.y.y, rot.z.y, at.y,
 				rot.x.z, rot.y.z, rot.z.z, at.z]))
+	for kind in TYPES:
+		var floats := 0
+		for bin in range(kind, batches.size(), TYPES):
+			floats += batches[bin].size()
+		if floats < COMMON * 12:
+			for square in BINS * BINS:
+				if square & 1 or square & BINS:
+					batches[kind + TYPES * (square & ~(BINS + 1))].append_array(batches[kind + TYPES * square])
+					batches[kind + TYPES * square] = PackedFloat32Array()
 	return batches
 
 
@@ -163,9 +218,10 @@ func attach(tile: MeshInstance3D, groups: Array) -> void:
 		mm.buffer = batch
 		var m := MultiMeshInstance3D.new()
 		m.multimesh = mm
-		m.name = ["Herbs", "Bracken", "Reeds", "SeaPinks", "Shingle", "Foxgloves"][k] + str(bin)
+		m.name = NAMES[k] + str(bin)
 		m.material_override = _material
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.extra_cull_margin = 0.4
-		m.visibility_range_end = (31.0 if _tier == 1 else 52.0 if _tier == 2 else 80.0) + mm.get_aabb().size.length() * 0.5
+		var box := mm.get_aabb()
+		m.custom_aabb = box.grow(CLOSE)   # (the engine takes the full mesh when the camera is inside this box)
+		m.visibility_range_end = (31.0 if _tier == 1 else 52.0 if _tier == 2 else 80.0) + box.size.length() * 0.5
 		layer.add_child(m)
