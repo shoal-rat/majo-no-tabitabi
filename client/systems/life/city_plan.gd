@@ -101,7 +101,10 @@ func load_from(d: Dictionary) -> bool:
 	_top = Marshalls.base64_to_raw(str(p.top))
 	_walk = Marshalls.base64_to_raw(str(p.walk))
 	_inside = Marshalls.base64_to_raw(str(p.inside))
+	var homes = _world.trim.fronts.parts if _world else null
 	for q in p.get("perches", []):
+		if homes and homes.lived_in(Vector3(float(q.x), float(q.y), float(q.z))):
+			continue                      # washing, a tea table or a cauldron take the floor
 		var pc := Perch.new()
 		pc.id = perches.size()
 		pc.x = float(q.x)

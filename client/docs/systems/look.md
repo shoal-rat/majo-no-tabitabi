@@ -154,12 +154,11 @@ frame (Rec.709), main → round 17: see the table in the round's report; the cau
   dark mineral flecks, small pits, low drift, rare cracks; metal = brushed streaks and patina patches. The web's paint
   and stone layers were broad soft blotches that read as smudges on plastic once the picture was sharper.
 - **Weathering** (`render/toon.gdshader` `weather_k`, `ground_field`; `Look.WEATHER`, `Look._weather`): plaster and
-  stone 1.0, paint 0.8, wood 0.7, earth and rock 0.6; walls and posts only (not floors or roofs). The ground under a
-  fragment comes from the bake's terrain data texture (r = ground height, 2 m cells), which `Look.terrain_material`
-  keeps and hands to every weathered material (also those made before it). Within 2.4 m of the ground a wall loses up
-  to 40 % of its sky light (the ground hides half the sky), within ~0.6-1.3 m (ragged) it takes a darker, earthier
-  splash grime, and from 0.8 m up faint vertical rain streaks darken it by up to 13 %. `data/quality.json`
-  `weathering` (off on low: two more texture reads per wall pixel; the window glass below goes with it). Hand-built props (`Look.toon`) keep their plain look.
+  stone 1.0, paint 0.8, wood 0.7, earth and rock 0.6. The ground under a fragment comes from the bake's terrain data
+  texture (r = ground height, 2 m cells), which `Look.terrain_material` keeps and hands to every weathered material
+  (also those made before it). Plaster, stone, timber, tiles and thatch of the baked houses then go to the brush of
+  "Painted walls" below; paint and metal keep a ragged splash at the foot and faint rain streaks from 0.8 m up.
+  `data/quality.json` `weathering` (off on low). Hand-built props (`Look.toon`) keep their plain look.
 - **Window glass** (`render/toon.gdshader` `glass_k`, on the weathered "paint" materials): the bake merges every
   painted part of a building into one vertex-coloured material, so the panes are found by colour (blue / red ≥ 1.2-1.55,
   blue ≥ green, linear blue ≥ 0.06-0.14: not the near-black navy of iron lamp posts, which also leaves the cottage's
@@ -255,12 +254,65 @@ into a pale cyan haze and the horizon into the sky. Round 18's bold grade had pu
   frame. Measured runs (tools/perf, ABA) were noise: the desktop's own compositor held ~60 % of the GPU throughout
   (±30 ms on a 100-200 ms burst frame), so take that estimate, not a measured number.
 
+## Painted walls
+
+Every house wall, roof and street in the towns, villages and farms is painted by one hand, `render/wall.gdshaderinc`,
+called by `render/toon` (the bake's houses), `render/ornament` (the districts and all fittings) and `render/facade` (the
+City of Magic's fronts). It has no relief: what reads as age is large shapes of tone and hue, laid on in metres.
+
+- **Lime plaster** (`mv_plaster`): light and dry above, warm and damp below; brush strokes nine and three metres long in
+  tone and in hue (butter where the sun baked it, shell and lilac where it stayed cool); a second coat that ends in
+  strokes; rain runs that start under the eave; mud and green damp at the foot; in a few places the finish has come off,
+  back from the rough coat, back from the brick, ragged at the rim, with a shadow under the upper edge. Within a few steps
+  the trowel's slanting strokes show, and hairline cracks. A house's own number picks its lime wash (`WASH`) and how
+  badly it is worn.
+- **Dressed stone** (`mv_ashlar`): uneven blocks, no two of one tone, chipped arrises and the mason's strokes within a
+  few steps; a tall wall (a town gate, a tower) in washes 23 m long, honey where the sun baked it, slate where it stays
+  cool. **Brick** (`mv_brick`), burnt headers among the reds. A joint thinner than a pixel pales instead of breaking up
+  into dots (`mv_bond`).
+- **Boards** (`mv_boards`): barns, doors, posts and beams outside the City of Magic: honey under the eave, silver where
+  rain and sun reach, dark and green at the foot, each board its own. The City's painted beams and balconies (`mv_beam`)
+  fade in patches and flake off the oak.
+- **Roofs** (`mv_tiles`, `mv_thatch`; `mv_kiln` picks the clay or slate by the roof's number): every tile had its own
+  place in the kiln, the rows under the ridge are bleached, the eave stays wet, moss sits along walls that rise from the
+  roof and over old eaves; spires shed their rain and gilding grows nothing. The ridges of old roofs sag (`toon`,
+  vertex stage).
+- **Paving** (`mv_paving`): pale and polished where people walk, a wet gutter and mossy joints along the houses, here and
+  there a stretch laid again in small setts.
+- **Heaps and leaves**: field stones in lime (`mv_rubble`, the feet of village houses), split firewood (`mv_logs`), haystacks
+  in hanging tufts with loose stalks lying every way (`mv_hay`), climbing
+  plants leaf by leaf (`mv_leaves`: ivy, a creeper turning red, wisteria, roses), which also dress the bake's hedges, tubs and
+  flower beds: plain green lumps found by their pigment.
+- **Shade** (`mv_eave`, `mv_shade`): what an eave, a balcony or an awning takes of the sky, by metres under it, and the
+  dark foot of a wall. It works on the light, not on the pigment, so a lamp still brightens it.
+
+**By night** a window's lamp fills its room, glows through the curtains and licks the reveal and the sill
+(`render/rooms.gdshaderinc`, see [districts.md](districts.md) "Windows"); each lantern pools by its size
+(`systems/world/lamps.gd`: a post's lamp makes a pool, one of a string a glimmer, the great orbs light a square in pale
+blue) and on a wall its light stays a round pool.
+
+What a wall cannot know by itself is baked on the CPU: `render/tex/wall_frames.png` (`tools/world/wall_frames.py`, 0.5 m
+cells round 20 chunks with houses): the underside of the lowest cover and of the roof, the distance to the next house
+wall, the house's number; in the lower half the roofs' eave height, rise, direction and the distance to whatever rises
+over them. `data/wall_frames.json` holds the hash of each chunk it was made from and how far each cell along a village
+house is from its wall (`systems/world/yard_ground.gd` treads the grass down there). Run the tool after every world bake.
+`render/tex/wall.png` (`tools/look/gen-wall.py`) is the brush: tone, hue, rain runs, breaks, one tile of 512 px. Both are
+read by texel, so the cost is two to four lookups a pixel.
+
+Studied for it: limewashed lanes of Villefranche-sur-Mer and Burano (large patches, colour against neighbours),
+Rothenburg and Quedlinburg (timber and worn infill), Bregenzerwald barns (honey under the eave, silver below), the
+Cotswolds (moss and lichen on stone tiles).
+
 ## Files
 
 | file | what |
 |---|---|
 | `render/look.gdshaderinc` | globals, `mv_fbm4`, the cloud macro field + cloud shadow on the ground (by day the sun-column survey, docs/systems/weather.md), `mv_ambient`, the GTAO share (`mv_ao_affect`), the surface detail (`mv_surface`) |
 | `render/lands.gdshaderinc` | the island's lands: the map of them (`mv_land`) and the ground, tips, drifts and wind crests painted from it ([lands.md](lands.md)) |
+| `render/wall.gdshaderinc` | the hand that paints walls, roofs and paving ("Painted walls") |
+| `render/facade.gdshader` | the City of Magic's house fronts: materials, windows with a room behind them, shutters, bands, murals, ivy (`docs/systems/districts.md` "City fronts") |
+| `render/rooms.gdshaderinc`, `render/window_room.gdshader` | the rooms behind the windows, for the fronts and for the panes of the baked houses (`docs/systems/districts.md` "Windows") |
+| `render/tex/wall.png`, `wall_frames.png`, `signs.png` | the brush, the covers and roofs over every wall, the trade signs and posters (`tools/look/gen-wall.py`, `tools/world/wall_frames.py`, `tools/look/gen-signs.py`) |
 | `render/canyon.gdshaderinc` | the City of Magic's street canyons (`mv_canyon`, web mvCanyonSky; constants from web data/bellcrown.js) |
 | `render/lamps.gdshaderinc` | the night lamp pools (`mv_lamp_pool`, globals `mv_lamp_map` / `mv_lamp_box`) and `mv_ambient_at` |
 | `render/toon.gdshader` | world / prop toon: band, wrap, rim, stylised spec, translucency, shadow tint, point lights |

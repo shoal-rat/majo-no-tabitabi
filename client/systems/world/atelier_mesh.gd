@@ -12,6 +12,7 @@ const OAK := Color("80503b")
 const DARK := Color("523645")
 const TEAL := Color("216482")
 const RED := Color("ac4350")
+const CLAYS := [Color("b2664a"), Color("a87552"), Color("93604c"), Color("6d8088"), Color("b98a62")]      # flower pots, one of them glazed
 const ROPE := Color("cf9a64")
 const LEAF := Color("478755")
 const LIME := Color("97bd50")
@@ -26,12 +27,15 @@ const SPRAY := 3
 const BRASS := 4
 const GREEN := 5
 const LENS := 6
+const BRUSH := 28          # joinery and pottery under a brush (render/ornament.gdshader)
 
 var _p := PackedVector3Array()
 var _n := PackedVector3Array()
 var _uvs := PackedVector2Array()
 var _colors := PackedColorArray()
 var _tri := PackedInt32Array()
+var _lamps := PackedVector3Array()
+var _sizes := PackedFloat32Array()   # of each lamp: 1 = a hand lantern
 
 
 func build() -> ArrayMesh:
@@ -50,6 +54,9 @@ func _surface(levels: Dictionary) -> ArrayMesh:
 	a[Mesh.ARRAY_INDEX] = _tri
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], levels)
+	if not _lamps.is_empty():
+		out.set_meta("lamps", _lamps)      # systems/world/lamps.gd casts their light
+		out.set_meta("lamp_sizes", _sizes)
 	return out
 
 
@@ -167,6 +174,8 @@ func swag(a: Vector3, b: Vector3, sag: float, w: float, col: Color) -> void:
 
 
 func lamp(p: Vector3, s: float) -> void:
+	_lamps.append(p)
+	_sizes.append(s)
 	lathe(p, PackedVector2Array([Vector2(0.10, -0.17) * s, Vector2(0.15, 0.12) * s, Vector2(0.09, 0.17) * s]),
 		GLASS, 6, LAMP)
 	lathe(p, PackedVector2Array([Vector2(0.20, 0.14) * s, Vector2(0.19, 0.18) * s, Vector2(0.025, 0.30) * s]),
@@ -202,33 +211,44 @@ func leaf(p: Vector3, d: Vector3, width: float, col: Color, facing := F) -> void
 			_tri.append_array(PackedInt32Array([i,i+1,j, i+1,j+1,j, i+1,i+2,j+1]))
 
 
+## A pot's or a bed's planting, s its size: a dome of leaves and flowers of one size, more of them the larger it is. A
+## vase's bunch (s about 0.55) stands close, a quarter of s to each side.
 func flowers(p: Vector3, s: float, seed: int, tint: Color) -> void:
-	for j in 9:
+	var wide := lerpf(0.5, 1.0, smoothstep(0.55, 1.0, s))
+	for j in 7 + int(4.0 * s):
 		var d := radial(2.4 * j + seed)
-		leaf(p, (d * 0.24 + U * (0.24 + 0.13 * sin(j * 3.1 + seed))) * s,
-			0.09 * s, LIME if j % 3 == 0 else LEAF, d)
-	for j in 4:
-		var d := radial(2.4 * j + seed)
-		var c := p + (d * 0.14 + U * (0.27 + 0.06 * sin(seed + 51.0 * j))) * s
-		var axis := (U * 0.72 + d).normalized()
-		var frame := axis_basis(axis)
-		# Slim crossed stalks avoid six hidden faces per planter stem.
-		for v in [R, F]:
-			var w: Vector3 = v * 0.005 * s
-			face(p - w, p + w, c + w, c - w, LEAF, GREEN, 0.0, 0.29)
-		for i in 5:
-			var l := frame * radial(i * TAU / 5.0 + seed)
-			leaf(c, (l + axis * (0.38 + 0.19 * sin(i * 3.7 + j))) * (0.095 * s), 0.046 * s, tint if j else CREAM, axis)
-		# A low pollen dome aligned with the cup, with a shaded rim.
-		var mid := _p.size()
-		point(c + axis * 0.057 * s, axis, GILT.lightened(0.24), GREEN, 0.49)
-		point(c, -axis, GILT.darkened(0.23), GREEN, 0.28)
-		for i in 6:
-			var dir := frame * radial(i * TAU / 6.0)
-			point(c + (axis * 0.029 + dir * 0.036) * s, dir, GILT, GREEN, 0.37)
-			var a := mid + 2 + i
-			var b := mid + 2 + (i + 1) % 6
-			_tri.append_array(PackedInt32Array([mid,b,a, mid+1,a,b]))
+		var k := fposmod(j * 0.618 + seed * 0.37, 1.0)
+		leaf(p + d * 0.04 * s * wide, (d * lerpf(0.09, 0.26, k) * wide + U * lerpf(0.35, 0.15, k)) * s, minf(0.088 * s, 0.12),
+			LIME if j % 4 == 0 else (MOSS if j % 4 == 2 else LEAF), d)
+	var heads := 4 + int(4.0 * s)
+	for j in heads:
+		var k := sqrt((j + 0.5) / heads)
+		var d := radial(2.4 * j + seed + 0.9)
+		var c := p + (d * 0.23 * k * wide + U * (0.43 - 0.17 * k * k + 0.03 * sin(seed + 51.0 * j))) * s
+		var tone: Color = tint if j % 3 else (tint.lerp(CREAM, 0.55) if j % 2 else tint.darkened(0.14))
+		blossom(c, (U * 0.75 + d * k).normalized(), minf(0.080, 0.1 * s) * (1.0 + 0.2 * sin(j * 2.1 + seed)), tone, j + seed)
+		face(c - d * 0.006 - U * 0.14, c + d * 0.006 - U * 0.14, c + d * 0.006, c - d * 0.006, LEAF, GREEN, 0.1, 0.29)
+
+
+## One flower, r across a petal: six petals, each folded along its middle, round a pollen dome.
+func blossom(c: Vector3, axis: Vector3, r: float, col: Color, seed: int) -> void:
+	var frame := axis_basis(axis)
+	for i in 6:
+		var l := frame * radial(i * TAU / 6.0 + seed)
+		var side := axis.cross(l) * r * 0.36
+		var lift := axis * r * (0.40 + 0.16 * sin(i * 3.7 + seed))
+		var k := _p.size()
+		point(c, axis, col.darkened(0.26), GREEN, 0.40)
+		point(c + l * r * 0.62 + side + lift * 0.45, (axis + side.normalized() * 0.5).normalized(), col, GREEN, 0.45)
+		point(c + l * r + lift, (axis + l * 0.6).normalized(), col.lightened(0.14), GREEN, 0.5)
+		point(c + l * r * 0.62 - side + lift * 0.45, (axis - side.normalized() * 0.5).normalized(), col.darkened(0.07), GREEN, 0.45)
+		_tri.append_array(PackedInt32Array([k, k + 1, k + 2, k, k + 2, k + 3]))
+	var mid := _p.size()
+	point(c + axis * r * 0.36, axis, GILT.lightened(0.24), GREEN, 0.49)
+	for i in 5:
+		var dir := frame * radial(i * TAU / 5.0)
+		point(c + (axis * 0.10 + dir * 0.27) * r, dir, GILT.darkened(0.12), GREEN, 0.40)
+		_tri.append_array(PackedInt32Array([mid, mid + 1 + (i + 1) % 5, mid + 1 + i]))
 
 
 func ivy(p: Vector3, length: float, seed: int, out := F) -> void:
@@ -277,20 +297,22 @@ func banner(p: Vector3, w: float, h: float, cloth: Color, yaw := 0.0) -> void:
 				face(prev, a, b, prev_end, col, SILK, low * sway, high * sway)
 			prev = a
 			prev_end = b
-	var c := p - U * h * 0.37 + f * w * 0.104
-	for k in 8:
+	var c := p - U * h * 0.37 + f * w * 0.112
+	for k in 8:                                          # the star, each point of it swaying with the cloth behind
 		var a := k * PI / 4.0
 		var x := (r * cos(a) + U * sin(a)) * w
 		var y := (U * cos(a) - r * sin(a)) * w
 		var d := 0.35 if not k % 2 else 0.20
-		face(c, c + x * 0.092 - y * 0.058, c + x * d, c + x * 0.092 + y * 0.058,
-			CREAM if k % 2 else GILT, SILK, minf(0.28, 0.23 * w) * 0.37, minf(0.28, 0.23 * w) * 0.37)
+		var i := _p.size()
+		for q: Vector3 in [c, c + x * 0.092 - y * 0.058, c + x * d, c + x * 0.092 + y * 0.058]:
+			point(q, f, CREAM if k % 2 else GILT, SILK, minf(0.28, 0.23 * w) * (p.y - q.y) / h)
+		_tri.append_array(PackedInt32Array([i, i + 2, i + 1, i, i + 3, i + 2]))
 
 
 func pot(p: Vector3, s: float, seed: int, tint: Color) -> void:
 	lathe(p, PackedVector2Array([Vector2(0.15, 0) * s, Vector2(0.245, 0.26) * s, Vector2(0.215, 0.35) * s,
-		Vector2(0.25, 0.36) * s, Vector2(0.25, 0.4) * s, Vector2(0.005, 0.39) * s]), RED, 9)
-	hoop(p + U * (0.33 * s), 0.23 * s, 0.018 * s, GILT, Basis.IDENTITY, 9)
+		Vector2(0.25, 0.36) * s, Vector2(0.25, 0.4) * s, Vector2(0.005, 0.39) * s]), CLAYS[absi(seed * 7 + int(p.x * 3.0)) % 5], 9, BRUSH)
+	hoop(p + U * (0.33 * s), 0.23 * s, 0.018 * s, CREAM, Basis.IDENTITY, 9, BASE)
 	flowers(p + U * (0.38 * s), s * 1.12, seed, tint)
 
 
@@ -307,6 +329,7 @@ func window_piece(awning: bool) -> ArrayMesh:
 				var t := (j + 1) * 0.2
 				var q := a + F * (0.71 * t) - U * (0.266 * t * t)
 				face(prev, prev + (b - a), q + (b - a), q, col)
+				face(prev + (b - a), prev, q, q + (b - a), col.darkened(0.22))       # from the street one looks up at it
 				prev = q
 			face(prev, prev + R * 0.156, prev + R * 0.15 - U * 0.068, prev + R * 0.006 - U * 0.068, col)
 			face(prev + R * 0.006 - U * 0.068, prev + R * 0.15 - U * 0.068, prev + R * 0.11 - U * 0.097, prev + R * 0.046 - U * 0.097, col)

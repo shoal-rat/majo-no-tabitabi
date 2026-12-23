@@ -1029,7 +1029,7 @@ func settle(pos: Vector3) -> void:
 	if landforms:
 		landforms.settle()
 	botany.prepare(true)
-	trim.shops.prepare(true)
+	trim.prepare(true)
 
 
 ## settle(pos), but only when the place is not here yet: its ground is out, or it lies so far from where the world was last
@@ -1061,6 +1061,7 @@ func stats() -> Dictionary:
 	s["tile_lods"] = lods
 	s["pending"] = _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() + _outfits.size() + skyline.queue.size() + _queue_col.size()
 	s["deform_tiles"] = _dg_tiles.size()
+	s["pending"] += trim.pending()
 	return s
 
 
@@ -1346,7 +1347,7 @@ func _process(dt: float) -> void:
 		_cost_mark("scan", t0)
 	_pump()
 	botany.prepare()
-	trim.shops.prepare()
+	trim.prepare()
 	var pl = G.sys("player")
 	if G.mode == "play" and her.is_finite() and not get_tree().paused:
 		meadow.advance(dt, her, pl.grounded and not pl.on_broom and not pl.holding, pl.vel.y)
@@ -1908,7 +1909,7 @@ func _on_loaded(path: String, res) -> void:
 		pn.transform = _xf12(row.transform)
 		pn.set_meta("part", row)
 		if row.get("cat") == "shell":
-			trim.street.shell(pn, str(row.id), details.material())
+			trim.shell(pn, row, details.material())
 		(holder as Node3D).add_child(pn)
 		return
 	if kind == "static":

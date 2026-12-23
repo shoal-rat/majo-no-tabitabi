@@ -4,6 +4,9 @@ extends RefCounted
 const INDEX := "res://data/window_trim.json"
 var shops := preload("res://systems/world/shopfront.gd").new()
 var street := preload("res://systems/world/street.gd").new()
+var fronts := preload("res://systems/world/facades.gd").new()
+var afar := preload("res://systems/world/far_town.gd").new()
+var rooms := preload("res://systems/world/window_rooms.gd").new()
 # Outer gardens behind the nine buildings. The existing tree and hedge
 # buffers provide the same foliage tint, wind, seasons and distant models.
 const GARDEN := {
@@ -16,6 +19,7 @@ const GARDEN := {
 		[2248,33.5,1.24], [2249,32.6,1.51], [2197,72.3,1.35], [2198.4,73.85,1.47],
 		[2199.8,74.55,1.18], [2217.3,80.7,1.46], [2207.6,18.2,1.4]]
 }
+const HAND := 190.0         # metres from the middle of a chunk (128 to its edge) within which its houses are close
 var _rows: Dictionary = {}
 var _patterns := {}
 var _mesh: ArrayMesh
@@ -23,6 +27,7 @@ var _material: Material
 var _cart: ArrayMesh
 var _doors: Array[ArrayMesh] = []
 var _box := BoxMesh.new()
+var _steps: Array[Array] = []        # what the chunks still get: [its node, a call that answers whether it is done]
 var _verts: PackedVector3Array
 var _normals: PackedVector3Array
 var _indices: PackedInt32Array
@@ -93,22 +98,99 @@ static func frame(a: Array) -> Transform3D:
 	return Transform3D(rot, Vector3(a[0], a[1], a[2]))
 
 
+func set_hour(h: float) -> void:
+	fronts.set_hour(h)
+	rooms.set_hour(h)
+
+
+## Each frame: the next thing the last chunks still get, and what the workers finished. A chunk that comes up round the
+## camera (after a teleport) gets everything at once, like all of them on arrival: nobody shall see houses being dressed.
+func prepare(all := false) -> void:
+	if not _steps.is_empty():
+		var left: Array[Array] = []
+		var one := true
+		for step in _steps:
+			if not is_instance_valid(step[0]):
+				continue
+			var now := all or _at_hand(step[0])
+			if not now and not one or not step[1].call(now):
+				left.append(step)
+			one = one and now
+		_steps = left
+	shops.prepare(all)
+	fronts.parts.prepare(all)
+	if G.camera:
+		afar.follow(G.camera.global_position, all)
+
+
+func _at_hand(node: Node3D) -> bool:
+	if not G.camera or not node.is_inside_tree():
+		return false
+	var way: Vector3 = (node.global_position - G.camera.global_position).abs()
+	return maxf(way.x, way.z) < HAND
+
+
+## How many things the chunks in the world still wait for.
+func pending() -> int:
+	return _steps.size()
+
+
+## One thing for the chunk under node, in a frame of its own: a whole chunk of the City at once would hold a frame up.
+func _then(node: Node3D, what: Callable) -> void:
+	_steps.append([node, func(_all: bool) -> bool:
+		what.call()
+		return true])
+
+
+## The outside of a room she can walk into (parts.json, category shell).
+func shell(n: Node3D, row: Dictionary, relief: Material) -> void:
+	_then(n, street.shell.bind(n, str(row.id), relief))
+	for c in n.get_children():
+		if c is Node3D and c.name == row.id:
+			_fronts(c, {"key": row.id, "centre": [row.transform[9], row.transform[11]], "hash": row.tris}, relief)
+			_then(c, rooms.attach.bind(c, str(row.id), row.tris))
+
+
+## A house chunk that was just put up.
 func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = null) -> void:
-	var row: Dictionary = _rows.get(chunk.get("key", ""), {})
-	if row.is_empty() or row.hash != chunk.get("hash") or not factory.is_valid():
+	var key := str(chunk.get("key", ""))
+	var local := n.get_node_or_null("chunk_" + key) as Node3D
+	if not local or not factory.is_valid():
 		return
-	var local := n.get_node_or_null("chunk_" + str(chunk.key)) as Node3D
-	if not local:
+	_fronts(local, chunk, relief)
+	_then(local, afar.attach.bind(local, chunk))
+	_then(local, rooms.attach.bind(local, key, chunk.get("hash")))
+	var row: Dictionary = _rows.get(key, {})
+	if row.is_empty() or row.hash != chunk.get("hash"):
 		return
 	if row.has("shop_fronts"):
-		shops.attach(local, row.shop_fronts, relief)
+		_then(local, shops.attach.bind(local, row.shop_fronts, relief))
 	if row.has("doors") and relief:
-		var entry := Node3D.new()
-		entry.name = "DoorLeaves"
-		local.add_child(entry)
-		preload("res://systems/world/door_leaf.gd").new().attach(entry, row.doors, relief, _doors)
+		_then(local, _hang_doors.bind(local, row.doors, relief))
 	if row.panes.is_empty():
 		return
+	_then(local, _joinery.bind(local, row.panes, factory))
+	if row.has("book_carts") and relief:
+		_then(local, _books.bind(local, row.book_carts, relief))
+	if G.quality.get("name") != "low":
+		_then(local, _gardens.bind(local, row.panes, key))
+		if relief:
+			_then(local, street.attach.bind(local, key, row.panes, relief))
+
+
+## The painted fronts take as many frames as they need.
+func _fronts(local: Node3D, chunk: Dictionary, relief: Material) -> void:
+	_steps.append([local, fronts.attach.bind(local, chunk, relief)])
+
+
+func _hang_doors(local: Node3D, rows: Array, relief: Material) -> void:
+	var entry := Node3D.new()
+	entry.name = "DoorLeaves"
+	local.add_child(entry)
+	preload("res://systems/world/door_leaf.gd").new().attach(entry, rows, relief, _doors)
+
+
+func _joinery(local: Node3D, panes: Array, factory: Callable) -> void:
 	if _mesh == null:
 		_mesh = _build()
 		_material = factory.call({"type": "MeshToonMaterial", "name": "window_joinery", "vertexColors": true,
@@ -119,9 +201,9 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = _mesh
-	mm.instance_count = row.panes.size()
-	for i in row.panes.size():
-		var a: Array = row.panes[i]
+	mm.instance_count = panes.size()
+	for i in panes.size():
+		var a: Array = panes[i]
 		mm.set_instance_transform(i, frame(a))
 		var tone := 0.5 + 0.5 * sin(float(a[0]) * 2.4 + float(a[2]) * 1.7)
 		mm.set_instance_color(i, Color(0.81 + 0.19 * tone, 0.86 + 0.11 * tone, 1.0 - 0.22 * tone))
@@ -133,13 +215,6 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 	inst.visibility_range_end_margin = 18.0
 	inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	local.add_child(inst)
-	if row.has("book_carts") and relief:
-		_books(local, row.book_carts, relief)
-
-	if G.quality.get("name") != "low":
-		_gardens(local, row.panes, chunk.key)
-		if relief:
-			street.attach(local, chunk.key, row.panes, relief)
 
 
 ## The painted blocks in the bake are 90 mm wide. Add hard covers

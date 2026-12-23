@@ -19,6 +19,7 @@ uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 // (systems/look/seasons.gd); hand-built props keep their own (the story stages its own snow)
 #include "res://render/country_rock.gdshaderinc"
 #include "res://render/field_stone.gdshaderinc"
+#include "res://render/wall.gdshaderinc"
 uniform int field_layer = 0;
 uniform float season_snow = 0.0;
 uniform float season_bark = 0.0;   // a tree's trunk (the instanced site trees): its summer green cast goes grey in winter
@@ -36,12 +37,15 @@ uniform vec4 field_rect = vec4(0.0, 0.0, 1.0, 16.0);   // grid origin x, z, cell
 uniform vec4 surf = vec4(-1.0, 0.0, 0.0, 1.0);
 uniform float surf_fine = 0.0;
 uniform sampler2DArray surf_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-// weathering of built things (r17, Look.set_ground / set_world_surface): the ground under a fragment from the bake's
-// terrain data texture (r = ground height m, mapped by ground_rect: origin x, z, size x, z; size 0 = none). weather_k
-// 0..1: the wall foot's splash grime and its lost sky light, the rain streaks down the walls
+// weathering of built things (Look._weather): the ground under a fragment from the bake's terrain data texture (r =
+// ground height m, mapped by ground_rect: origin x, z, size x, z; size 0 = none) and what hangs over it from
+// render/tex/wall_frames.png (tools/world/wall_frames.py). weather_k 0..1: the height gradient, the shade under the
+// eave and at the foot, damp and rain on the walls. The low tier leaves it off
 uniform sampler2D ground_field : filter_linear, repeat_disable;
 uniform vec4 ground_rect = vec4(0.0);
 uniform float weather_k = 0.0;
+// 20 rows of index first, three texels a 256 m chunk: corner in the chunk, corner in the atlas, size, 12 bits each
+uniform sampler2D frame_map : filter_linear, repeat_disable;
 // window glass in the painted parts (r17, Look._weather on "paint"): the bake merges every painted part of a building
 // into one vertex-coloured material, so the panes are found by colour (blue over red, at least as blue as green) on
 // upright faces; they take a dark interior and the sky / street they face, by a soft Fresnel
@@ -49,7 +53,8 @@ uniform float glass_k = 0.0;
 
 varying vec3 v_wp;
 varying float v_det_h;   // the surface pattern's height at the fragment (0.5 flat): shifts the cel band in light()
-varying float v_foot;    // how much of the sky the ground hides at the foot of a wall (0..1), for light()
+varying vec2 v_wall;     // how much of the sky (x) and of the sun (y) eave, balcony and ground leave a wall, for light()
+varying float v_low;     // 1 all over a face: a kerb of the City's streets, no higher than a finger: its side is paving too
 
 float fl_h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fl_n(vec2 p) {
@@ -99,7 +104,7 @@ vec4 field_colour(vec2 p) {
 	return vec4(col * (0.92 + 0.16 * n2), smoothstep(0.0, 1.4, best + (n2 - 0.5) * 1.2));
 }
 
-// Staggered courses on the existing architecture only. Return a softly
+// Staggered courses on the existing roofs only. Return a softly
 // recessed joint, the bevel catching the sun, and the tone per stone.
 vec3 courses(vec2 p, float seam) {
 	p.x += step(1.0, mod(floor(p.y), 2.0)) * 0.5;
@@ -114,8 +119,95 @@ vec3 courses(vec2 p, float seam) {
 	return vec3(joint, lip * (1.0 - joint), stone - 0.5) * clear;
 }
 
+// The settlement's frame under a point: x underside of the lowest cover and y of the roof, metres over the ground (99
+// none), z metres to the next house wall (4 none near).
+struct Frame { vec2 corner; ivec4 at; };
+Frame frame_find(vec2 xz) {
+	ivec2 ck = clamp(ivec2(floor((xz + 2560.0) / 256.0)), ivec2(0), ivec2(19)), t = ivec2(ck.x * 3, ck.y);
+	ivec3 a = ivec3(texelFetch(frame_map, t, 0).rgb * 255.0 + 0.5);
+	Frame f;
+	f.at = ivec4(0);
+	if (a.r == 255 || textureSize(frame_map, 0).x < 100) return f;
+	ivec3 b = ivec3(texelFetch(frame_map, t + ivec2(1, 0), 0).rgb * 255.0 + 0.5), c = ivec3(texelFetch(frame_map, t + ivec2(2, 0), 0).rgb * 255.0 + 0.5);
+	f.corner = vec2(ck) * 256.0 - 2564.0 + 0.5 * vec2(ivec2(a.r << 4 | a.g >> 4, (a.g & 15) << 8 | a.b));
+	f.at = ivec4(b.r << 4 | b.g >> 4, (b.g & 15) << 8 | b.b, c.r << 4 | c.g >> 4, (c.g & 15) << 8 | c.b);
+	return f;
+}
+// The nearest house's own number (0 none; from CITY on one of the City of Magic's, for its beams; LANDMARK: painted as the
+// bake has it), + 128 indoors and in arcades.
+const int CITY = 64, LANDMARK = 127;
+int frame_house(Frame f, vec2 xz) {
+	ivec2 t = ivec2((xz - f.corner) * 2.0);
+	if (f.at.z == 0 || min(t.x, t.y) < 0 || t.x >= f.at.z || t.y >= f.at.w) return 0;
+	return int(texelFetch(frame_map, f.at.xy + t, 0).a * 255.0 + 0.5);
+}
+// Metres to the next house wall, 4 none near.
+float frame_wall(Frame f, vec2 xz) {
+	vec2 t = (xz - f.corner) * 2.0;
+	if (f.at.z == 0 || min(t.x, t.y) < 0.5 || t.x > float(f.at.z) - 0.5 || t.y > float(f.at.w) - 0.5) return 4.0;
+	return textureLod(frame_map, (vec2(f.at.xy) + t) / vec2(textureSize(frame_map, 0)), 0.0).b * 4.0;
+}
+// What hangs over a point `above` metres up: x its shade (mv_eave), y metres to it. Four cells weighed one by one: their
+// heights must not blend, an awning is not a slope up to the open sky.
+vec2 frame_over(Frame f, vec2 xz, float above) {
+	vec2 t = (xz - f.corner) * 2.0 - 0.5;
+	ivec2 i = ivec2(floor(t));
+	if (f.at.z == 0 || min(i.x, i.y) < 0 || i.x + 1 >= f.at.z || i.y + 1 >= f.at.w) return vec2(0.0, 99.0);
+	vec2 k = t - vec2(i), a = texelFetch(frame_map, f.at.xy + i, 0).rg, b = texelFetch(frame_map, f.at.xy + i + ivec2(1, 0), 0).rg,
+		c = texelFetch(frame_map, f.at.xy + i + ivec2(0, 1), 0).rg, d = texelFetch(frame_map, f.at.xy + i + ivec2(1, 1), 0).rg;
+	vec4 low = vec4(a.x, b.x, c.x, d.x) * 25.5, roof = vec4(a.y, b.y, c.y, d.y) * 25.5;
+	low += 99.0 * step(25.45, low);
+	roof += 99.0 * step(25.45, roof);
+	low -= above;
+	roof -= above;
+	vec4 w = vec4((1.0 - k.x) * (1.0 - k.y), k.x * (1.0 - k.y), (1.0 - k.x) * k.y, k.x * k.y);
+	vec4 next = min(mix(vec4(9.0), low, step(vec4(-0.4), low)), mix(vec4(9.0), roof, step(vec4(-0.4), roof)));
+	return vec2(dot(max(mv_eave4(low), mv_eave4(roof)), w), dot(clamp(next, vec4(0.0), vec4(9.0)), w));
+}
+// Along the wall at a point, for its pattern: the way baked for its house, as the wall's own normals waver from triangle
+// to triangle (n = the face's normal).
+vec2 frame_run(Frame f, vec2 xz, vec3 n) {
+	vec2 own = normalize(vec2(n.z, -n.x) + vec2(1e-5));
+	ivec2 t = ivec2((xz - f.corner) * 2.0);
+	float a = atan(own.y, own.x), way = a;
+	if (f.at.z > 0 && min(t.x, t.y) >= 0 && t.x < f.at.z && t.y < f.at.w) {
+		int v = int(texelFetch(frame_map, f.at.xy + t + ivec2(0, textureSize(frame_map, 0).y / 2), 0).b * 255.0 + 0.5);
+		way = float(v & 127) * PI / 128.0;
+	}
+	float turn = (a - way) / (0.5 * PI), q = floor(turn + 0.5);
+	a = abs(turn - q) < 0.13 ? way + q * 0.5 * PI : floor(a * 32.0 / PI + 0.5) * PI / 32.0;
+	return vec2(cos(a), sin(a));
+}
+// The roof over a point: x eave (world height), y rise to the ridge (0 no roof known), z the way the eave runs (radians),
+// w metres to where something rises over it.
+vec4 frame_roof(Frame f, vec2 xz) {
+	vec2 t = (xz - f.corner) * 2.0;
+	if (f.at.z == 0 || min(t.x, t.y) < 0.5 || t.x > float(f.at.z) - 0.5 || t.y > float(f.at.w) - 0.5) return vec4(0.0);
+	ivec2 size = textureSize(frame_map, 0), at = f.at.xy + ivec2(0, size.y / 2);
+	ivec3 v = ivec3(texelFetch(frame_map, at + ivec2(t), 0).rgb * 255.0 + 0.5);
+	int e = v.r << 3 | v.g >> 5;
+	if (e == 250) return vec4(0.0);                 // height 0: open ground
+	return vec4(float(e) * 0.2 - 50.0, float((v.g & 31) << 1 | v.b >> 7) * 0.25, float(v.b & 127) * PI / 128.0,
+		textureLod(frame_map, (vec2(at) + t) / vec2(size), 0.0).a * 4.0);
+}
+
+// The City's streets: thin bars the bake lays across the lanes as joints (their tops), and the star of eight rays let into
+// the paving before the fountain, which is brass here.
+const float JOINT_BARS = 30.091;
+bool in_star(vec3 p) { return distance(p.xz, vec2(-2165.0, -516.0)) < 6.6; }
+
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (surf.x == 6.0 && weather_k > 0.0) {        // old rafters: no ridge runs quite straight
+		float sag = sin(v_wp.x * 0.83 + 1.7 * sin(v_wp.z * 0.31)) * sin(v_wp.z * 0.71 + 1.3 * sin(v_wp.x * 0.27));
+		VERTEX.y += 0.04 + 0.04 * sag;             // never under the boards the tiles lie on
+	}
+	v_low = 0.0;
+	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0) {
+		v_low = step(v_wp.y, 30.12);
+		if (abs(v_wp.y - JOINT_BARS) < 0.004) VERTEX.y -= 0.12;                     // the paving has its own joints
+		else if (abs(v_wp.y - 30.18) < 0.004 && in_star(v_wp)) VERTEX.y -= 0.043;   // and nobody trips over the star
+	}
 }
 
 void fragment() {
@@ -154,17 +246,145 @@ void fragment() {
 			float lead = 1.0 - smoothstep(0.013, 0.035 + min(0.12, length(fwidth(lozenge)) * 0.3), min(line.x, line.y));
 			float close = 1.0 - smoothstep(8.0, 31.0, length(VERTEX));
 			float curtain = 0.5 + 0.5 * sin(13.5 * (along + 0.115 * r.x) + 0.32 * sin(pane.y * 2.7));
-			float room = smoothstep(0.23, 0.62, 0.5 + 0.5 * sin(dot(floor(v_wp * vec3(0.23, 0.29, 0.23)), vec3(3.41, 5.32, 2.16))));
+			float room = smoothstep(0.14, 0.34, 0.5 + 0.5 * sin(dot(floor(v_wp * vec3(0.23, 0.29, 0.23)), vec3(3.41, 5.32, 2.16))));
 			float dusk = smoothstep(0.18, 0.88, mv_sky.x);
-			glass_refl += vec3(1.0, 0.48, 0.15) * (0.24 + 0.14 * curtain) * room * dusk;
+			glass_refl *= 1.0 - 0.75 * dusk;
+			glass_refl += vec3(1.0, 0.44, 0.12) * (0.50 + 0.28 * curtain) * room * dusk;
+			glass_c *= 1.0 - 0.85 * dusk;
 			glass_refl += vec3(0.068, 0.135, 0.19) * (0.48 + 0.52 * smoothstep(0.36, 0.58, sin(along * 2.9 + pane.y * 3.8 + r.y))) * (1.0 - dusk);
 			glass_refl *= 1.0 - lead * close * 0.38;
+		}
+	}
+	// walls (docs/systems/look.md "Painted walls"): plaster, dressed stone and paving are painted by hand in metres on the
+	// face, with what stands over them and how far the ground is; every other built kind takes the light and the dirt
+	v_wall = vec2(1.0);
+	bool hand = false;
+	vec3 face_n = normalize(mat3(INV_VIEW_MATRIX) * glass_n);
+	if (v_low > 0.999) {
+		face_n = vec3(0.0, 1.0, 0.0);
+		NORMAL = mat3(VIEW_MATRIX) * face_n;
+	}
+	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0 && abs(v_wp.y - JOINT_BARS + 0.0055) < 0.0072 && face_n.y < 0.5) discard;
+	vec2 floor_fw = fwidth(v_wp.xz);
+	float rise_fw = fwidth(v_wp.y);
+	// a round wall (tower, drum, well): its radius is the way along it over the turn of its normal, in steps of a third of
+	// an octave so that the whole tower agrees on one
+	vec2 facing = normalize(face_n.xz + vec2(1e-5));
+	float slide = abs(dot(dFdx(v_wp.xz), vec2(facing.y, -facing.x))) + abs(dot(dFdy(v_wp.xz), vec2(facing.y, -facing.x)));
+	float round_r = slide / max(length(dFdx(facing)) + length(dFdy(facing)), 1e-5);
+	if (weather_k > 0.0 && ground_rect.z > 0.0 && !field_paint) {
+		float gh = textureLod(ground_field, (v_wp.xz - ground_rect.xy) / ground_rect.zw, 0.0).r;
+		float above = v_wp.y - gh, side = 1.0 - smoothstep(0.35, 0.70, abs(face_n.y));
+		if (side > 0.0 && above > -0.8) {
+			Frame fr = frame_find(v_wp.xz);
+			vec2 out_ = facing;
+			vec2 over = frame_over(fr, v_wp.xz + out_ * 0.35, above);
+			int own = frame_house(fr, v_wp.xz + out_ * 0.6);
+			float dry = float(own >> 7), below = over.y;           // no rain falls in a room
+			v_wall = mix(vec2(1.0), mv_shade(above, over.x), side * weather_k);
+			vec2 run = frame_run(fr, v_wp.xz, face_n);
+			vec2 wall_p = vec2(dot(v_wp.xz, run), v_wp.y);
+			if (round_r > 0.3 && round_r < 9.0) wall_p.x = atan(facing.y, facing.x) * exp2((floor(log2(round_r) * 3.0 + 0.16) + 0.34) / 3.0);
+			float px = max(dot(floor_fw, abs(run)), rise_fw);
+			if (surf.x == 2.0) {
+				hand = true;
+				float bare = 0.0, age = fract(float(own) * 0.618034 + 0.31);
+				c.rgb = own > 0 && own < CITY ? mv_wash(c.rgb, own) : c.rgb * 1.12;
+				c.rgb = mv_plaster(c.rgb, wall_p + vec2(float(own & 127) * 1.7, 0.0), mix(above, 4.0, dry), below, 6.5, mix(0.25, 1.1, age * age) * (1.0 - dry), px, bare);
+			} else if (surf.x == 3.0) {
+				hand = true;
+				vec3 bed = c.rgb;
+				c.rgb = mv_ashlar(bed, wall_p, mix(above, 6.0, dry), texture(wall_tex, wall_p / 5.3 + 0.41), px);
+				float kerb = (1.0 - smoothstep(0.10, 0.19, above)) * step(-0.05, above);
+				if (kerb > 0.0) {                                  // the side of a kerb in the street belongs to the paving, a house's foot does not
+					float edge = frame_wall(fr, v_wp.xz);
+					kerb *= smoothstep(0.10, 0.40, edge);
+					c.rgb = mix(c.rgb, 0.88 * mv_paving(bed, v_wp.xz, edge, px), kerb);
+					v_wall = mix(v_wall, vec2(0.62 + 0.30 * smoothstep(0.0, 1.3, edge), 1.0), kerb);
+				}
+			} else {
+				if (surf.x == 1.0) {
+					int no = frame_house(fr, v_wp.xz - out_ * 0.6) & 127;
+					if (no < CITY) { if (dry < 0.5) c.rgb = mv_boards(c.rgb, wall_p, above, below, px); }
+					else if (no < LANDMARK && above > 3.3) {               // painted once, faded in patches, flaking off the oak
+						vec4 coat = texture(wall_tex, wall_p / 2.3 + 0.17);
+						c.rgb = mix(mv_beam(c.rgb, no), c.rgb * 1.2, 0.8 * smoothstep(0.80, 0.86, coat.a)) * (1.0 + 0.50 * (coat.r - 0.5));
+					}
+				}
+				vec4 nz = texture(look_noise, vec2(wall_p.x * 0.21, v_wp.y * 0.013 + 0.31));
+				float grime = (1.0 - smoothstep(0.1, 0.55 + 0.75 * (nz.g * 0.6 + nz.b * 0.4), above)) * side * weather_k * (1.0 - 0.7 * dry);
+				c.rgb *= mix(vec3(1.0), vec3(0.66, 0.62, 0.56), grime * 0.8 * (1.0 - v_glass));
+				c.rgb *= 1.0 - 0.13 * smoothstep(0.52, 0.78, nz.b * 0.7 + nz.a * 0.3) * smoothstep(0.8, 2.2, above) * side * weather_k * (1.0 - v_glass);
+			}
+		} else if (surf.x == 3.0 && face_n.y > 0.98 && above > -0.8) {
+			hand = true;
+			float edge = above < 0.6 ? frame_wall(frame_find(v_wp.xz), v_wp.xz) + 1.2 * smoothstep(0.13, 0.24, above) : 3.0;      // a door step is no gutter
+			c.rgb = abs(v_wp.y - 30.18) < 0.004 && v_wp.x < -1800.0 && in_star(v_wp)
+				? vec3(0.60, 0.37, 0.10) * (0.62 + 0.9 * texture(wall_tex, v_wp.xz / 1.9).r)
+				: mv_paving(c.rgb, v_wp.xz, edge, max(floor_fw.x, floor_fw.y));
+			v_wall = vec2(0.62 + 0.38 * smoothstep(0.0, 1.3, edge), 1.0);
+		}
+		if (surf.x == 0.0 && c.g > 2.7 * c.b && c.g > 1.75 * c.r && c.g < 2.6 * c.r) {
+			// hedges, tubs and flower beds of the bake are plain green lumps: their leaves are painted here
+			hand = true;
+			vec3 flat_ = abs(face_n);
+			vec2 q = 1.7 * (flat_.y > max(flat_.x, flat_.z) ? v_wp.xz : flat_.x > flat_.z ? v_wp.zy : v_wp.xy);      // by its main axis: a round bush turns
+			vec4 nz = texture(wall_tex, q / 3.7), n2 = texture(wall_tex, q / 1.9 + 0.4);
+			vec3 leaf = mv_leaves(q, 0.75, 0, 2.4 * max(max(floor_fw.x, floor_fw.y), rise_fw), vec4(n2.r, nz.g, n2.g, nz.r), true).rgb;
+			// clipped green in large bunches, dim in its heart and at the foot; leaf by leaf only within a few steps
+			c.rgb = leaf * clamp(mv_lum(c.rgb) / 0.155, 0.8, 1.5) * mix(0.72, 1.12, smoothstep(0.0, 0.9, above));
+		}
+		vec3 raw = c.rgb;
+		if (surf.x == 5.0 && above < 6.0) {                       // a stack of hay; under a roof's frame it is thatch after all
+			bool stack = round_r > 0.3 && round_r < 9.0;
+			c.rgb = mv_hay(c.rgb, vec2(stack ? atan(facing.y, facing.x) * 1.7 : dot(v_wp.xz, vec2(facing.y, -facing.x)), v_wp.y), above,
+				max(slide, rise_fw));
+			hand = true;
+		}
+		if ((surf.x == 6.0 || surf.x == 5.0) && above > 1.5) {
+			Frame fr = frame_find(v_wp.xz);
+			vec2 under = v_wp.xz - facing * (face_n.y < 0.45 ? 0.6 : 0.0);      // a tile's end hangs over the next roof below
+			vec4 rf = frame_roof(fr, under);
+			if (rf.y < 0.6) {                                     // the lips hang out over the eave, or over a ledge below it
+				vec4 up = frame_roof(fr, under - facing * 0.6);
+				if (up.y > rf.y) {
+					under -= facing * 0.6;
+					rf = up;
+				}
+			}
+			if (abs(v_wp.y - rf.x - 0.5 * rf.y) > 0.5 * rf.y + 0.6) {      // the cell of a neighbour's roof, by its height: the tile's own lies up the slope
+				for (float far = 0.7; far < 1.5; far += 0.6) {
+					vec4 up = frame_roof(fr, under - facing * far);
+					if (up.y >= 0.6 && abs(v_wp.y - up.x - 0.5 * up.y) < 0.5 * up.y + 0.6) {
+						under -= facing * far;
+						rf = up;
+						break;
+					}
+				}
+			}
+			if (rf.y > 0.0) {
+				// the pans lie in the roof's plane, the round tiles over them lean to both sides along the eave
+				vec3 run = vec3(cos(rf.z), 0.0, sin(rf.z)), plane = normalize(face_n - run * dot(face_n, run) + vec3(1e-5));
+				float high = v_wp.y - rf.x, id = mv_hash2(vec2(floor(rf.x * 5.0 + 0.5), rf.y * 4.0) + 3.0);
+				int own = frame_house(fr, under) & 127;
+				c.rgb = own != LANDMARK ? mv_kiln(raw, id, own == 0 || own >= CITY) : raw;
+				if (plane.y > 0.12 && high > -0.8) {
+					hand = true;
+					vec2 rp = vec2(dot(v_wp.xz, run.xz), high / max(length(plane.xz), 0.25));
+					float px = max(fwidth(rp.x), fwidth(rp.y));
+					c.rgb = surf.x == 5.0 ? mv_thatch(c.rgb, rp, high / rf.y, rf.w, px)
+						: mv_tiles(c.rgb, rp, high / rf.y, rf.w, id, 0.0, smoothstep(0.62, 0.40, plane.y), px);
+					v_wall = vec2(1.0 - 0.35 * exp(-rf.w / 0.7), 1.0);
+				}
+			}
 		}
 	}
 	// the surface detail (web veilhook FRAG_DETAIL): colour drift, the kind's painted pattern and speckle, the shading
 	// normal bent by its relief; without a kind the painted wash, a faint warm / cool macro drift, quiet by design
 	v_det_h = 0.5;
-	if (surf.y > 0.0 && !field_paint) {
+	if (hand) {
+		// nothing more: no relief on a painted wall
+	} else if (surf.y > 0.0 && !field_paint) {
 		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 cc = c.rgb;
 		v_det_h = mv_surface(surf_tex, look_noise, v_wp, length(VERTEX), surf, surf_fine, cc, wn);
@@ -174,8 +394,8 @@ void fragment() {
 		float wash = field_paint ? 0.0 : mv_fbm4(look_noise, v_wp.xz / 37.0) - 0.5;
 		c.rgb *= vec3(1.0 + 0.05 * wash, 1.0, 1.0 - 0.05 * wash);
 	}
-	if (season_snow > 0.5 && surf.y > 0.0 && length(VERTEX) < 110.0 && !field_paint) {
-		vec3 face = normalize(mat3(INV_VIEW_MATRIX) * glass_n);
+	if (season_snow > 0.5 && surf.y > 0.0 && length(VERTEX) < 110.0 && !field_paint && !hand) {
+		vec3 face = face_n;
 		float side = dot(v_wp.xz, normalize(vec2(face.z, -face.x) + vec2(1e-5)));
 		float near_k = 1.0 - smoothstep(53.0, 110.0, length(VERTEX));
 		if (surf.x == 6.0 && face.y > 0.24 && face.y < 0.98) {
@@ -183,13 +403,6 @@ void fragment() {
 			vec3 tile = courses(p, 0.036);
 			c.rgb *= 1.0 + near_k * (tile.z * 0.28 - 0.45 * tile.x + 0.26 * tile.y);
 			c.rgb += near_k * vec3(0.033, 0.019, 0.006) * tile.y;
-		} else if (surf.x == 3.0 && face.y > 0.98) {
-			vec3 slab = courses(v_wp.xz / vec2(0.96, 0.52), 0.021);
-			c.rgb *= 1.0 + near_k * (0.18 * slab.z - 0.31 * slab.x + 0.16 * slab.y);
-		} else if ((surf.x == 2.0 || surf.x == 3.0) && abs(face.y) < 0.08) {
-			float strength = surf.x == 3.0 ? 1.0 : 0.30;
-			vec3 brick = courses(vec2(side, v_wp.y) / vec2(0.7, 0.31), 0.027);
-			c.rgb *= 1.0 + strength * near_k * (0.17 * brick.z - 0.29 * brick.x + 0.21 * brick.y);
 		}
 	}
 	if (hoodoo) {
@@ -208,33 +421,6 @@ void fragment() {
 	if (v_glass > 0.0) {   // a pane: no brush strokes, a flat face, a dark room behind it
 		c.rgb = mix(c.rgb, glass_c * 0.3, v_glass);
 		NORMAL = normalize(mix(NORMAL, glass_n, v_glass));
-	}
-	// weathering (r17): within 2.4 m of the ground a wall loses sky light, within ~1 m it takes the splash grime (a
-	// ragged band, darker and earthier); higher up, faint vertical rain streaks. Walls and posts only, not floors / roofs
-	// Limestone and plaster carry a little warm daylight into the cool
-	// arcades. Keep coloured paint, timber and glass out of this wash.
-	if (season_snow > 0.5 && !field_paint && (surf.x == 2.0 || surf.x == 3.0)) {
-		float chalk = smoothstep(0.11, 0.44, mv_lum(c.rgb)) * (1.0 - v_glass);
-		float warm = clamp(v_det_h + 0.16 * glass_n.y, 0.0, 1.0);
-		c.rgb *= mix(vec3(1.0), mix(vec3(0.994, 1.057, 1.142), vec3(1.11, 1.07, 1.003), warm), chalk);
-	}
-	v_foot = 0.0;
-	if (weather_k > 0.0 && ground_rect.z > 0.0 && !field_paint) {
-		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		float side = 1.0 - smoothstep(0.5, 0.8, abs(wn.y));
-		if (side > 0.0) {
-			float gh = textureLod(ground_field, (v_wp.xz - ground_rect.xy) / ground_rect.zw, 0.0).r;
-			float above = v_wp.y - gh;
-			vec2 along = normalize(vec2(wn.z, -wn.x) + vec2(1e-4, 0.0));
-			float u = dot(v_wp.xz, along);
-			vec4 nz = texture(look_noise, vec2(u * 0.21, v_wp.y * 0.013 + 0.31));
-			float rag = nz.g * 0.6 + nz.b * 0.4;
-			float grime = (1.0 - smoothstep(0.1, 0.55 + 0.75 * rag, above)) * step(-0.5, above) * side * weather_k;
-			c.rgb = mix(c.rgb, c.rgb * vec3(0.66, 0.62, 0.56), grime * 0.8);
-			float streak = smoothstep(0.52, 0.78, nz.b * 0.7 + nz.a * 0.3) * smoothstep(0.8, 2.2, above) * side * weather_k;
-			c.rgb *= 1.0 - 0.13 * streak;
-			v_foot = (1.0 - smoothstep(0.0, 2.4, above)) * step(-0.5, above) * side * weather_k;
-		}
 	}
 	if (season_snow > 0.0 && mv_season.x > 0.001) {
 		vec4 sm = mv_season_at(v_wp.xz);
@@ -273,7 +459,7 @@ void light() {
 		float inc = clamp(ndl, 0.0, 1.0);
 		float planes = 0.27 + 0.32 * smoothstep(0.16, 0.35, inc) + 0.41 * smoothstep(0.57, 0.79, inc);
 		vec3 col = LIGHT_COLOR;
-		DIFFUSE_LIGHT += col * (lit * mix(0.17 + 0.83 * inc, planes, 0.62) + (1.0 - lit) * soft * 0.075 * sh) / PI;
+		DIFFUSE_LIGHT += col * (lit * v_wall.y * mix(0.17 + 0.83 * inc, planes, surf.x == 2.0 ? 0.35 : 0.62) + (1.0 - lit) * soft * 0.075 * sh) / PI;
 		// rim toward the sun, strongest back-lit; grows in the low dusk light
 		float ndv = clamp(dot(N, V), 0.0, 1.0);
 		float fres = (1.0 - ndv) * (1.0 - ndv); fres *= fres;
@@ -291,7 +477,7 @@ void light() {
 		}
 		// the whole ambient lives here (the environment's own ambient is black): see docs/systems/look.md
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz);
-		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, look_a.w, v_wp, INV_VIEW_MATRIX[3].xyz) * (1.0 - 0.4 * v_foot) / PI;
+		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, look_a.w, v_wp, INV_VIEW_MATRIX[3].xyz) * v_wall.x / PI;
 		// Rain catches the view of the sky on the horizontal faces only.
 		if (surf.x == 3.0 && nw.y > 0.72) {
 			float film = mv_weather.y * smoothstep(0.72, 0.99, nw.y) * smoothstep(0.19, 0.62, v_det_h);
