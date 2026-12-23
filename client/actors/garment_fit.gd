@@ -9,7 +9,7 @@ static func fit(root: Node, id: String) -> void:
 	if id in ["char_elaina", "char_elaina_apprentice"]:
 		_fit_panel(root, "elaina_ankle")
 		if id == "char_elaina":
-			for part in ["traveller_coat", "traveller_sleeves", "elaina_overcoat", "elaina_turnback", "elaina_hemWelt"]:
+			for part in ["traveller_coat", "traveller_sleeves", "traveller_satchel", "elaina_overcoat", "elaina_turnback", "elaina_hemWelt"]:
 				_fit_panel(root, part)
 	elif id == "char_saya":
 		_fit_panel(root, "akari_body")
@@ -62,6 +62,9 @@ static func _fit_panel(root: Node, label: String) -> void:
 			if s % 4 == 0:
 				inner = _sleeve_cut(a)
 			_sleeve(a, s % 4, inner, _bind_like(mi.skin, "J_Sec_Sleeve%s_2_01" % ("L" if s < 4 else "R")))
+		elif label == "traveller_satchel":
+			if s == 4:
+				_strap(a)
 		elif label == "elaina_ankle":
 			_boot(a)
 		elif s == 0:
@@ -73,6 +76,20 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out.surface_set_material(s, src.surface_get_material(s))
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
+
+
+## The satchel's broad strap follows the shoulder, over the turned collar and the cap of the sleeve, instead of standing out before it.
+static func _strap(a: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i in v.size():
+		var p := v[i]
+		var out := 1.0 if n[i].y * (p.y - 1.2) + n[i].z * p.z > 0.0 else -1.0
+		var z := p.z * 0.80
+		var arch := 10.6
+		var slope := 0.4 * smoothstep(0.035, 0.060, absf(z))
+		n[i] = Vector3(slope, 1.0, 2.0 * arch * z).normalized() * out
+		v[i] = Vector3(p.x, 1.3145 - arch * z * z - slope * (p.x - 0.097), z) + n[i] * 0.0011
 
 
 ## The apprentice's dark knit runs all the way to the toes, under a
