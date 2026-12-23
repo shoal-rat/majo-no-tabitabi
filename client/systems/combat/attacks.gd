@@ -43,7 +43,7 @@ static func in_arc_at(C, e: Foe, at: Vector3, range: float, half: float) -> bool
 
 ## Damage her from a foe, scaled by its attack multiplier; parry and perfect dodge are decided here.
 static func hurt_player(C, e, amount: float, o: Dictionary = {}) -> float:
-	if not C.player_alive():
+	if not C.player_alive() or spent(C, e):
 		return 0.0
 	var P = C.player
 	var m: float = (e.atk_mul if e is Foe else 1.0) * camp_k(e)
@@ -64,6 +64,11 @@ static func hurt_player(C, e, amount: float, o: Dictionary = {}) -> float:
 	elif e is Foe and not (dealt > 0.0):
 		CombatPacing.perfect_dodge(C, e)
 	return dealt
+
+
+## A scene has begun and `e` has forgotten her (CombatTypes.front): whatever of his is still in the air does her no harm.
+static func spent(C, e) -> bool:
+	return C.calm and e is Foe and not (e.boss or e.ignore_calm or e.persistent)
 
 
 ## Melee: hits if she is in the arc.

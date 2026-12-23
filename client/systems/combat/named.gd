@@ -11,6 +11,7 @@ const Stock := preload("res://systems/combat/stock.gd")
 const COL := {"prowl": Color("#d8d0b0"), "theft": Color("#b48cff"), "embers": Color("#ff7a2a"), "moss": Color("#8fdc7a"), "aurora": Color("#8ff0d8")}
 const RINGS: Array[float] = [1.2, 4.3, 7.4, 10.5]
 const RING_GAP := 0.62
+const EYES := 0.55                 # s between his eyes and his teeth
 const LIGHT_R := 4.6
 const LIGHT_SEC := 14.0
 const LIGHT_HITS := 2
@@ -185,12 +186,15 @@ static func _cover(at: Vector3) -> bool:
 
 static func _slink(e: Foe, h: Dictionary, dt: float) -> void:
 	var P = C.player
-	h.low = move_toward(h.low, 1.0 if _cover(e.pos) else 0.3, dt * 4.0)       # across a road he has to run upright, for all to see
+	h.low = move_toward(h.low, 1.0 if _cover(e.pos) else 0.0, dt * 4.0)       # across a road he has to run upright, for all to see
 	e.sink = e.height * 0.94 * smoothstep(0.0, 0.35, h.t) * h.low
 	e.hidden = h.t > 0.25 and h.low > 0.65
 	if h.out >= 0.0:
 		e.move = Vector3.ZERO
 		e.face(P.pos.x, P.pos.z, dt, 14.0)
+		e.sink *= 1.0 - 0.55 * smoothstep(0.0, 0.25, h.t - h.out + EYES)      # the head comes up out of the grass, the eyes first
+		CombatTypes.anim(e, false)
+		_glow_eyes(e, h)
 		return
 	# round her in a wide arc, then in behind her back
 	var a: float = CombatBeasts._her_facing() + PI + h.side * maxf(0.0, 1.5 - h.t * 0.75)
@@ -220,12 +224,11 @@ static func _prowl_step(h: Dictionary) -> bool:
 		var f := CombatBeasts._her_facing()
 		var to := CombatAttacks.flat_dir(P.pos, e.pos)
 		if h.t > 4.6 or h.t > 2.0 and to.x * sin(f) + to.z * cos(f) < -0.55 and CombatTypes.dist_p(e) < 9.5:
-			h.out = h.t + 0.55
+			h.out = h.t + EYES
 			# two eyes light up in the grass, and he growls: that is the moment to turn round
-			C.fx.burst("charge_done", e.pos + Vector3.UP * 0.7, {"color": Color("#ffd24a"), "scale": 0.8})
-			var side := to.cross(Vector3.UP) * 0.13
-			for k in [-1.0, 1.0]:
-				h.eyes.append(C.fx.orb(e.pos + Vector3.UP * 0.78 + side * k - to * 0.35, 0.075, Color("#ffd24a")))
+			for k in 2 if h.low > 0.5 else 0:
+				h.eyes.append(C.fx.orb(e.pos + Vector3.UP * 0.8, 0.10, Color("#ffc83a")))
+			_glow_eyes(e, h)
 			C.fx.flash(e.pos + Vector3.UP * 0.7, Color("#ffcf5a"), 3.0, 0.5, 8.0)
 			C.sfx("growl", {"pos": e.pos, "pitch": 0.85, "vol": 1.0})
 			CombatTricks.threat(e, 1.0)
@@ -236,6 +239,22 @@ static func _prowl_step(h: Dictionary) -> bool:
 	e.data["ready"] = 2.0
 	C.fx.burst("leaves", e.center(), {"scale": 1.5})
 	return false
+
+
+## The two lights sit in his head, wherever it is just now.
+static func _glow_eyes(e: Foe, h: Dictionary) -> void:
+	if h.eyes.is_empty() or e.body == null:
+		return
+	if not h.has("rig"):
+		var rigs := e.body.find_children("*", "Skeleton3D", true, false)
+		h["rig"] = rigs[0] if not rigs.is_empty() else null
+		h["bone"] = h.rig.find_bone("Head") if h.rig else -1
+	var ahead := Vector3(sin(e.yaw), 0, cos(e.yaw))
+	var head := e.head_pos(1.0) - Vector3.UP * e.sink
+	if h.bone >= 0:
+		head = h.rig.global_transform * h.rig.get_bone_global_pose(h.bone).origin
+	for i in h.eyes.size():
+		h.eyes[i].mi.global_position = head + ahead * 0.21 + Vector3.UP * 0.145 + ahead.cross(Vector3.UP) * (0.085 if i else -0.085)
 
 
 static func _found(h: Dictionary) -> void:
@@ -441,10 +460,10 @@ static func _wither(e: Foe, el: String) -> void:
 static func _aurora(e: Foe) -> bool:
 	_call_out(e, "aurora")
 	var mi := MeshInstance3D.new()
-	mi.mesh = Stock.curtain()
+	mi.mesh = Stock.drum(6)
 	mi.material_override = Stock.curtain_mat()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.scale = Vector3(LIGHT_R, 5.2, LIGHT_R)
+	mi.scale = Vector3(LIGHT_R, 7.4, LIGHT_R)
 	C.world.add_child(mi)
 	mi.global_position = Vector3(e.pos.x, e.pos.y - 0.3, e.pos.z)
 	MvDrawParam.put(mi, "up", 0.0)

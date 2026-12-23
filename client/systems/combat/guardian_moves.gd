@@ -9,6 +9,7 @@ extends RefCounted
 ##   pg_ice      冰脊   three ridges of ice run at her                             stand between two; fire stops one, its own charge breaks on them
 
 const Stock := preload("res://systems/combat/stock.gd")
+const Hearth := preload("res://systems/fx/hearth.gd")
 const FIRST := 9.0
 const EVERY: Array[float] = [14.0, 18.0]
 const COL := {"pg_wind": Color("#b6f5d0"), "pg_thunder": Color("#c79bff"), "pg_fire": Color("#ff9a3a"), "pg_earth": Color("#e0bb80"),
@@ -31,7 +32,7 @@ static func tick(s: Dictionary, e: Foe, dt: float) -> bool:
 	if not m.has("own_t"):
 		m["own_t"] = FIRST
 	m.own_t -= dt
-	if m.own_t > 0.0 or e.atk != null:
+	if m.own_t > 0.0 or e.atk != null or CombatTricks.C.calm:
 		return false
 	m.own_t = randf_range(EVERY[0], EVERY[1]) if start(s, e) else 1.0
 	return false
@@ -264,11 +265,12 @@ static func _candles(s: Dictionary, e: Foe) -> bool:
 		n.rotation.y = i * 1.3
 		var mi := MeshInstance3D.new()
 		mi.mesh = Stock.candle()
-		mi.material_override = Stock.wax_mat()
+		mi.material_override = Stock.candle_mat()
 		n.add_child(mi)
-		var F = G.sys("fx")
-		list.append({"at": at, "node": n, "mi": mi, "out": false, "mark": CombatAttacks.warn_at(C, at, PILLAR_R, FUSE, COL.pg_fire),
-			"em": F.emitter("flames", {"pos": at + Vector3.UP * 1.95, "radius": 0.12, "height": 0.4, "scale": 0.45}) if F and F.has_method("emitter") else null})
+		var fire := Hearth.new({"kind": "candle", "size": 1.25, "light": 0.25, "range": 7.0})
+		n.add_child(fire)
+		fire.position.y = 1.86
+		list.append({"at": at, "node": n, "mi": mi, "out": false, "mark": CombatAttacks.warn_at(C, at, PILLAR_R, FUSE, COL.pg_fire), "fire": fire})
 		C.fx.burst("ignite", at + Vector3.UP * 1.9, {"scale": 0.8})
 	if list.size() < 3:
 		return false
@@ -284,8 +286,7 @@ static func _candle_step(h: Dictionary) -> bool:
 		if not q.out:
 			var k: float = 1.0 - 0.55 * h.t / FUSE
 			q.mi.scale.y = k
-			if q.em != null and q.em.has_method("set_pos"):
-				q.em.set_pos(q.at + Vector3.UP * 1.95 * k)
+			q.fire.position.y = 1.86 * k
 	if h.t > h.next:
 		h.next = h.t + 1.0
 		C.sfx("taiko" if h.t > FUSE - 1.6 else "switch", {"vol": 0.5, "pitch": 0.9 + 0.08 * h.t})
@@ -294,18 +295,35 @@ static func _candle_step(h: Dictionary) -> bool:
 	for q in h.candles:
 		if q.out:
 			continue
-		C.fx.starburst(q.at + Vector3.UP * 1.4, {"radius": 3.2, "color": COL.pg_fire})
-		for k in 4:
-			C.fx.burst("hit_fire", q.at + Vector3.UP * (0.6 + 1.5 * k), {"scale": 2.1 - 0.25 * k})
-		CombatAttacks.shockwave(C, e, q.at, PILLAR_R, 17.0, {"burst": "explosion", "color": COL.pg_fire, "element": "fire", "power": 1.0, "jumpable": false, "shake": 0.3, "knock": 7.0})
+		_pillar(q.at)
+		CombatAttacks.shockwave(C, e, q.at, PILLAR_R, 17.0, {"burst": "ignite", "color": COL.pg_fire, "element": "fire", "power": 1.0, "jumpable": false, "shake": 0.3, "knock": 7.0})
 	C.sfx("explosion_big", {"pos": e.pos, "vol": 0.9})
 	return false
 
 
+## The last of a candle: fire shoots up out of the ground, stands for a breath and is eaten away from its foot.
+static func _pillar(at: Vector3) -> void:
+	var C = CombatTricks.C
+	var mi := MeshInstance3D.new()
+	mi.mesh = Stock.drum(24)
+	mi.material_override = Stock.pillar_mat()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.scale = Vector3(1.5, 7.5, 1.5)
+	mi.custom_aabb = AABB(Vector3(-2, 0, -2), Vector3(4, 1.1, 4))
+	C.world.add_child(mi)
+	mi.global_position = at + Vector3.DOWN * 0.15
+	MvDrawParam.put(mi, "seed", randf() * 7.0)
+	var tw := mi.create_tween()
+	tw.tween_method(func(v: float): MvDrawParam.put(mi, "up", v), 0.0, 1.0, 0.22).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.30)
+	tw.tween_method(func(v: float): MvDrawParam.put(mi, "gone", v), 0.0, 1.0, 0.65).set_ease(Tween.EASE_IN)
+	tw.tween_callback(mi.queue_free)
+	C.fx.flash(at + Vector3.UP * 2.0, COL.pg_fire, 7.0, 0.8, 15.0)
+	C.fx.burst("embers", at + Vector3.UP * 2.6, {"scale": 1.8})
+
+
 static func _snuff(q: Dictionary) -> void:
-	if q.em != null:
-		q.em.stop()
-		q.em = null
+	q.fire.visible = false
 	CombatTricks.C.fx.kill(q.mark)
 
 
@@ -467,7 +485,7 @@ static func _leaves(s: Dictionary, e: Foe) -> bool:
 		if es and es.has_method("add_field"):       # each lies on its own little pool
 			es.add_field("puddle", q.at, 1.7, {"life": LEAF_SEC + 4.0})
 		if q["true"] and F and F.has_method("emitter"):
-			q.em = F.emitter("bubble", {"pos": q.at + Vector3.UP * 0.25, "radius": 0.7, "rate": 1.6, "scale": 1.1})
+			q.em = F.emitter("bubble", {"pos": q.at + Vector3.UP * 0.25, "radius": 0.9, "rate": 3.4, "scale": 1.8})
 		C.fx.burst("splash", q.at + Vector3.UP * 0.2, {"scale": 0.8})
 	C.fx.burst("splash", e.pos + Vector3.UP * 0.4, {"scale": 2.0})
 	C.sfx("splash_big", {"pos": e.pos})
@@ -485,6 +503,8 @@ static func _leaf_step(h: Dictionary, _dt: float) -> bool:
 	e.iframes = 0.1
 	e.move = Vector3.ZERO
 	var q := _breathing(h)
+	if is_instance_valid(q.node):         # it lifts the leaf with every breath
+		q.node.position.y = q.at.y + 0.10 + 0.13 * maxf(0.0, sin(h.t * TAU / 1.1))
 	if h.t > h.next:
 		h.next = h.t + 0.55
 		C.fx.ring(q.at + Vector3.UP * 0.12, 1.7, 0.7, COL.pg_water, 0.05)

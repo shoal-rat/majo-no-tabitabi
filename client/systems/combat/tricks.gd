@@ -182,7 +182,7 @@ static func start(e: Foe, id: String) -> bool:
 		"fence": ok = _fence(e)
 		"burrow": ok = _burrow(e)
 	if ok:
-		_say(e, "combat.trick." + id, COL[id])
+		_say(e, "combat.trick." + id, COL[id], 1.25)
 		meet(id)
 	return ok
 
@@ -243,6 +243,9 @@ static func _gone(e) -> bool:
 
 
 static func update(dt: float) -> void:
+	if C.calm:                # somebody talks: the fight is over, and so is all of this
+		clear()
+		return
 	for i in range(live.size() - 1, -1, -1):
 		if i >= live.size():
 			continue
@@ -273,8 +276,8 @@ static func _end(h: Dictionary) -> void:
 			if is_instance_valid(h.wall):
 				h.wall.queue_free()
 		"dust":
-			if h.em != null:
-				h.em.stop()
+			if is_instance_valid(h.coat):
+				h.coat.queue_free()
 			h.to.data.erase("dusted")
 		"lend":
 			C.fx.release(h.beam)
@@ -705,9 +708,16 @@ static func _dust(e: Foe) -> bool:
 		if _gone(to):
 			return
 		to.data["dusted"] = true
-		var F = G.sys("fx")
-		var em = F.emitter("motes", {"pos": to.center(), "color": COL.dust, "radius": maxf(0.7, to.radius * 1.4), "rate": 3.2}) if F and F.has_method("emitter") else null
-		_begin("dust", {"to": to, "em": em})
+		var coat := MeshInstance3D.new()
+		coat.mesh = Stock.scales()
+		coat.material_override = Stock.scales_mat()
+		coat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var r: float = to.radius * 1.15
+		coat.scale = Vector3(r, to.height, r * (1.7 if to.type in ["wolf", "froststag"] else 1.0))
+		to.node.add_child(coat)
+		MvDrawParam.put(coat, "on", 0.0)
+		coat.create_tween().tween_method(func(v: float): MvDrawParam.put(coat, "on", v), 0.0, 1.0, 0.4)
+		_begin("dust", {"to": to, "coat": coat})
 		C.fx.burst("sparkle_hang", to.center(), {"color": COL.dust, "scale": 1.3})
 		C.sfx("sparkle", {"pos": to.pos, "vol": 0.8, "pitch": 0.8})
 		_say(to, "combat.dusted", COL.dust, 0.9), {
@@ -727,11 +737,7 @@ static func _dust(e: Foe) -> bool:
 
 
 static func _dust_step(h: Dictionary) -> bool:
-	if _gone(h.to) or h.t > 5.0:
-		return false
-	if h.em != null:
-		h.em.pos = h.to.center()
-	return true
+	return not _gone(h.to) and h.t <= 5.0
 
 
 static func _flare(e: Foe) -> void:

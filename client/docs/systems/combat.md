@@ -209,6 +209,7 @@ sprinkles equal to the web's spots, waves, the trial, save round trip, the guild
 `test_combat_guardians.gd` (all six sites: hp, wards, affixes, recede and re-wake, beam and volley timings, won) ·
 `test_encounters.gd` (nobody in a wall, flyers against walls, elites by sight) · `test_combat_tricks.gd` (every trick played,
 and every answer to it; turns; the cue from outside the picture) · `test_combat_own_moves.gd` (the five and the six) ·
+`test_combat_breaks.gd` (each of those moves broken off by a scene, a fall, a load, an open menu) ·
 `test_combat_feel.gd` (parry and dodge pay, nobody stands inside another, no gliding) · `test_camp_goals.gd` (every goal
 played, the quiet, the save, the four new places) · `test_combat_wildlife.gd` (every kind's numbers, models and clips, scare radii, alert → flee, cows and dogs, the cap,
 far animals asleep and pooled, never a target).
@@ -277,6 +278,9 @@ written.
   read.
 - **From outside the picture**: a blow that begins behind the camera lights a claw at the rim of the crosshair on that
   side and is heard (`combat:cue`, `ui/screens/hud/cues.gd`).
+- **Broken off.** A scene that begins, or her fall, ends every one of these moves at once and gives back what it took
+  (`CombatTricks.clear`); what a foe who has forgotten her still has in the air does her no harm (`CombatAttacks.spent`).
+  Under an open menu a fight stands still altogether: clock, shots, blows.
 
 ## Camps that are about something
 
@@ -289,10 +293,10 @@ has fallen, and the camp does not count as beaten before (`goals.owes(id)`).
 
 | goal | what stands there | how |
 |---|---|---|
-| 烧 `burn` | three nests of torn pages | fire takes them, and the fire runs through the grass from one to the next; a nest still standing when a page has fallen hatches one more |
+| 烧 `burn` | three nests of torn pages | fire takes them, and the fire runs through the grass from one to the next; a nest still standing when a page has fallen hatches one more. Half a minute later the meadow is green again, the ash stays |
 | 放 `free` | two cages, foxes or lambs | 2.2 s with both hands at the lock (a blow, a step, a guard breaks it off); ice and then any blow; 60 of heavy blows |
 | 拿 `steal` | the dealers' crate | 1.1 s; with nobody the wiser it pays half as much again and nobody runs |
-| 守 `hold` | five stones round a ring of 4 m | 22 s inside it while they come in waves; outside it sinks, a stone once lit stays lit; full, it throws them all down |
+| 守 `hold` | five stones round a ring of 4 m | 22 s inside it while they come in waves; the runes light up in gold one stone after another; outside it sinks, a stone once lit stays lit; full, it throws them all down |
 | 静 `silence` | three bells on posts, 5 m up | 40 of anything, a stone at once; while they ring they call one more moth |
 | 推 `topple` | three cracked columns | they fall the way she strikes them: 60 % of the life of whoever stands there, hers too |
 | 暖 `calm` | three cold braziers | once all three burn, the frost-mad stags are deer again; water puts one out |
@@ -303,8 +307,8 @@ What she did stays to be seen (ash with green in it, open cages, lit stones, a b
 fell), the camp's own fire burns with a kettle on it (a cup gives 35 % of health and mana, once in eight hours of the
 day) and animals graze near it. Then somebody moves in again, and in 17 of the camps the trouble is another one
 (`then` in the row): the nests of the moor become a ring to hold, the cages at the brook become nests. Settled again
-within a day of that it pays half. Inside a camp the grass is trodden down, and the things stand out from under the
-trees where there is room. Events `camp:goal {id, goal, how, pay, x, z}`, `camp:step {id, have, need}`; her map shows
+within a day of that it pays half. Inside a camp the grass is trodden down, and the things stand clear of field walls,
+fences, bushes and crops (`world.loose`) and out from under the trees where there is room. Events `camp:goal {id, goal, how, pay, x, z}`, `camp:step {id, have, need}`; her map shows
 the camps she has come near (`wilds.add_marker_source`), `C.goals.list()` gives them all.
 
 Real things the props come from: the stork nests of Alsace (twigs laid round and round), wicker dovecotes (the cages), the

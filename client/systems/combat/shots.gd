@@ -247,7 +247,7 @@ func _impact(p: Dictionary, at: Vector3, foe: Foe, on_her: bool) -> void:
 			hit_her = Vector2(P.pos.x - at.x, P.pos.z - at.z).length() <= p.splash + HER_R and at.y > P.pos.y - 0.6 and at.y < P.pos.y + HER_H + p.splash
 			if hit_her and C.solid_fraction(at, P.pos + Vector3.UP - at) <= 1.0:
 				hit_her = false
-		if hit_her:
+		if hit_her and not CombatAttacks.spent(C, p.owner):
 			var knock: float = 7.0 * p.power if p.el == "wind" else (5.0 * p.power if p.el == "earth" else 0.0)
 			var o = p.owner
 			p["struck"] = float(P.take_damage(dmg, {"element": p.el, "from": o.pos if o is Foe else at, "knock": knock, "source": o})) > 0.0
@@ -548,6 +548,8 @@ func strike_player(c: Dictionary, at: Vector3, r: float, dmg: float, el: String)
 	if dx * dx + dz * dz > r * r or dy > 3.2 or dy < -1.5:
 		return
 	var src = c.get("owner")
+	if CombatAttacks.spent(C, src):
+		return
 	P.take_damage(roundf(dmg * float(c.get("dmg_k", 1.0))), {"element": el, "from": src.pos if src is Foe else at, "knock": 2.5, "source": src})
 
 

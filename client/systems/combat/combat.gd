@@ -128,6 +128,7 @@ func setup() -> void:
 		CombatPacing.her_hit(self, ev))
 	G.on("player:respawn", func(_e):
 		_shots.end_evade()
+		CombatTricks.clear()
 		for e in enemies:
 			if not e.persistent:
 				e.aggro = false)
@@ -1009,7 +1010,7 @@ func _process(_dt: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if not (dt > 0.0) or G.mode == "boot":
+	if not (dt > 0.0) or G.mode == "boot" or G.mode == "menu":       # under a menu a fight stands still: no clock, no shot, no blow
 		return
 	time += dt
 	frame += 1
