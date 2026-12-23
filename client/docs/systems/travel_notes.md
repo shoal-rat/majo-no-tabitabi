@@ -38,7 +38,7 @@ var TN = G.sys("travel_notes")
 TN.markers() · TN.journal() · TN.record(id) · TN.points · TN.key(id) · TN.place_at(x, z) · TN.country_of(place)
 ```
 
-The [reed ferry](errands.md) is a separate conversation on the same shoreline. The chart adds its place
+The [reed ferry](errands.md) is a separate conversation further down the reed bank's brook. The chart adds its place
 pin only once the player finds it. A completed walk, gust or thread places one corresponding recollection
 in the lore journal. It does not consume any of the nine existing waypoints.
 

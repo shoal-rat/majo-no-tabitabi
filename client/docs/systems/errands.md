@@ -42,8 +42,10 @@ numbers as web 2.1.0.
 
 ## The lamp at the reed ferry
 
-`systems/errands/ferry.gd` places a short scene on the existing lake shore (x 124, z 386.7). Look for a
-boardwalk, a boat and a drifting orange light. Walk east along z 386 to reach the ring from the bank, aim
+`systems/errands/ferry.gd` places a short scene on the gravel shore where the east brook runs into the Mirror
+Lake (x 422, z 356.7), its other bank 32 m across. The ground there comes from the map's generator, which keeps the
+baked ground of data only and not of code: `test_ferry.gd` checks that the shore is dry and the water open. Look for a
+boardwalk, a boat and a drifting orange light. Walk east along z 356 to reach the ring from the bank, aim
 wind at the lamp from within 24 m, or use the learned [star thread](craft.md). The gust follows a 2.65 s
 curve with ripples. The thread lifts the light over 1.85 s. Nera reacts to the method, and a light answers
 from the far shore. The scene works in either encounter order and adds no required errand or payout.
