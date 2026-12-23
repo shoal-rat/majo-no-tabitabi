@@ -1,7 +1,7 @@
 extends "res://systems/byways/objective.gd"
 ## listen — a sound to be found by ear: {source: place, r = 5, hold = 2.5 (s of standing still beside it), loop? "wind_loop"
 ## (its voice, everywhere), vol, pitch, call? {sfx, every, pitch, vol} (a single note again and again), look? place}.
-## While she listens the world steps back: the ring round her closes, then the thing is heard.
+## Near it the music and the country step back; she stands still, and it is heard.
 
 var _t := 0.0
 var _loop
@@ -22,6 +22,7 @@ func tick(dt: float, near: bool) -> int:
 		return 0
 	var p := place("source")
 	var P = pl()
+	hear(p, num("area", 30.0))
 	_call -= dt
 	if d.has("call") and _call <= 0.0:
 		_call = float(d.call.get("every", 2.4))

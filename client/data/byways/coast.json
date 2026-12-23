@@ -20,7 +20,7 @@
 					{
 						"k": "settle",
 						"as": "wait",
-						"at": { "p": [2061, 192] },
+						"at": { "p": [2060, 189] },
 						"prop": "page",
 						"word": "byways.loose_pages.word.wait",
 						"need": 7,
@@ -50,6 +50,7 @@
 			"bring": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_whole" }], "next": [{ "to": "bake" }] },
 			"missing": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_torn" }], "next": [{ "to": "bake" }] },
 			"bake": {
+				"music": "home",
 				"all": [
 					{
 						"k": "bake",
@@ -136,6 +137,7 @@
 			},
 			"where": { "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_where", "var": "said" }], "next": [{ "to": "hang" }] },
 			"hang": {
+				"music": "dusk",
 				"all": [
 					{
 						"k": "put",
@@ -178,6 +180,7 @@
 			},
 			"dusk": { "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_dusk" }], "next": [{ "to": "guide" }] },
 			"guide": {
+				"music": "tide",
 				"all": [
 					{
 						"k": "guide",
@@ -295,6 +298,7 @@
 			},
 			"song": { "all": [{ "k": "talk", "npc": "bw_nora", "dlg": "mill_song_song" }], "next": [{ "to": "ride" }] },
 			"ride": {
+				"music": "flight",
 				"all": [
 					{
 						"k": "rise",

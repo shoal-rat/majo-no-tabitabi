@@ -140,6 +140,14 @@ func flat_to(p: Vector3) -> float:
 	return Places.flat(here(), p)
 
 
+## The music and the country step back for something she has to hear at p, the nearer the more.
+func hear(p: Vector3, r: float) -> void:
+	var a = G.sys("audio")
+	var k := 1.0 - smoothstep(r * 0.4, r, flat_to(p))
+	if k > 0.01 and a and a.has_method("give_room"):
+		a.give_room(0.9 * k, 0.55 * k)
+
+
 ## A hotspot of this objective: prompt = byways.prompt.<key>.
 func hot(at, prompt: String, fn: Callable, o := {}):
 	var I = G.sys("interact")

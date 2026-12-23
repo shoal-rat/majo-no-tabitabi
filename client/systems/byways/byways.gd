@@ -64,6 +64,7 @@ var _live: Array = []          # the runs as a list (a new one at every change: 
 var _cast: Array = []          # forecast() of the last half minute
 var _cast_t := -1e9
 var _late := false             # the hours are passing that the story's afternoon is away
+var _mood := ""                # the music a node has asked for, while it plays
 
 
 func setup() -> void:
@@ -90,6 +91,7 @@ func setup() -> void:
 
 
 func _exit_tree() -> void:
+	_set_mood("")
 	for r in _live:
 		r.dispose()
 	runs.clear()
@@ -105,6 +107,7 @@ func start(_loaded = null) -> void:
 	_live = []
 	_queue.clear()
 	talking = false
+	_set_mood("")
 	_open.clear()
 	_offer_t = 0.0
 	_pin_key = ""
@@ -665,10 +668,12 @@ func forecast() -> Array:
 # ---- update ----------------------------------------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
+	var mode := G.mode
+	if mode == "title" or mode == "ending":
+		_set_mood("")
 	if people == null or not has_journey():
 		return
 	time += dt
-	var mode := G.mode
 	if mode != "play" and mode != "talk" and mode != "cutscene":
 		return
 	people.update(dt)
@@ -702,6 +707,7 @@ func _process(dt: float) -> void:
 	if _pin_t <= 0.0:
 		_pin_t = 0.5
 		_push_pins(P)
+		_tune()
 	if _cue != null:
 		_cue_t -= dt
 		if _cue_t <= 0.0:
@@ -736,18 +742,22 @@ func search_goal() -> Dictionary:
 	return {"id": "byway_%s_%s" % [r.id, r.node], "pos": t[0], "text": r.objective_text()} if t.size() else {}
 
 
-## The compass: places of the followed byway (the others only close by), and somebody near with a word for her.
+## The compass: places of the followed byway (the others only close by), and somebody near with a word for her. Places
+## close together share one name.
 func pins() -> Array:
 	var out: Array = []
 	var P = G.sys("player")
 	for r in _live:
 		var main: bool = r.id == pinned()
-		var i := 0
-		for t in r.targets():
+		var all: Array = r.targets()
+		for i in all.size():
+			var t: Vector3 = all[i]
 			if main or (P and Places.flat(t, P.pos) < 120.0):
+				var named := false
+				for j in i:
+					named = named or Places.flat(all[j], t) < 25.0
 				out.append({"id": "byway_%s_%d" % [r.id, i], "pos": t + Vector3(0, 1.6, 0), "icon": "side", "kind": "quest" if main else "npc",
-					"label": title(r.id), "color": COLOR if main else COLOR + "b0", "range": 120.0})
-			i += 1
+					"label": "" if named else title(r.id), "color": COLOR if main else COLOR + "b0", "range": 120.0})
 	for id in _open:
 		var at = people.pos_of(str(quests[id].giver))
 		if _open[id] == "open" and at is Vector3 and P and Places.flat(at, P.pos) < GIVER_PIN:
@@ -891,6 +901,25 @@ func burst(name: String, at: Vector3, o := {}) -> void:
 			if o.has(k):
 				x[k] = o[k]
 		fx.burst(name, at, x)
+
+
+## The node of the followed quest may have a tune of its own (`music`, a mood of systems/audio/score.gd). It plays while
+## she is about it; a fight and the story go before it, and afterwards the country has its own music again.
+func _tune() -> void:
+	var r = followed()
+	var C = G.sys("combat")
+	var S = G.sys("story")
+	var here: bool = r != null and r.waiting == "" and r.far < 90.0 and not (C and C.in_combat) and not (S and S.busy)
+	_set_mood(str(r.def.get("music", "")) if here else "")
+
+
+func _set_mood(mood: String) -> void:
+	if mood == _mood:
+		return
+	_mood = mood
+	var a = G.sys("audio")
+	if a and a.has_method("music"):
+		a.music("auto" if mood == "" else mood, {"fade": 3.0})
 
 
 ## The sky for a while (never over a cue of the story's own).

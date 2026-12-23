@@ -5,6 +5,7 @@ extends RefCounted
 ## a fault is left out with a warning, so one bad row never stops the rest.
 ##   Loader.load_all() → {quests: {id: row}, order: [id], problems: [String]} · Loader.check(row) → [String]
 
+const Score := preload("res://systems/audio/score.gd")
 const DIR := "res://systems/byways/objectives/"
 const KINDS := ["talk", "search", "put", "carry", "escort", "chase", "tend", "build", "restore", "sneak", "defend", "listen",
 	"herd", "meet", "sketch", "deduce", "visit", "combo", "spin", "trail", "settle", "fight", "load", "cast", "bake",
@@ -73,6 +74,8 @@ static func check(q) -> Array:
 		var objs := objectives(nd)
 		if objs.is_empty():
 			bad.append("node %s has nothing to do" % id)
+		if nd.has("music") and not Score.EXPLORE.has(str(nd.music)):
+			bad.append("node %s: no music called %s" % [id, nd.music])
 		if objs.all(func(o): return o.has("if") or o.has("only")):
 			bad.append("node %s: every row has a condition, it may have nothing to do" % id)
 		for o in objs:

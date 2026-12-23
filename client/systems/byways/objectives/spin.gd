@@ -22,6 +22,7 @@ func tick(dt: float, near: bool) -> int:
 	if not near or m == null or m.hub(int(d.i)) == Vector3.INF:
 		return 0
 	var i := int(d.i)
+	hear(m.hub(i), 45.0)
 	if not m.free[i]:
 		m.release()
 	var s: int = m.state(i)
