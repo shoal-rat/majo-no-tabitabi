@@ -1,7 +1,7 @@
 extends "res://systems/byways/marks/piece.gd"
 ## prop — a thing that stays: {file (sculpt) | fn (props.gd; arg?), at, face?, toward? "star" (it points at one), k?,
 ## col? [r, h] (solid), night? (seen from dusk to dawn only), light? [colour, energy, reach, height], look? "script" (a key
-## to look at it)}.
+## to look at it), afloat? (it rides on the water, `draft` m deep)}.
 
 var _node: Node3D
 var _lamp
@@ -21,6 +21,12 @@ func build() -> void:
 
 
 func tick(dt: float) -> void:
+	if _node and d.get("afloat", false):
+		var water = G.sys("water")
+		var p := _node.global_position
+		_node.global_position.y = lerpf(p.y, (water.surface_at(p.x, p.z) if water else 0.0) - float(d.get("draft", 0.2)), 1.0 - exp(-dt * 3.0))
+		_node.rotation.x = 0.03 * sin(B.time * 0.9)
+		_node.rotation.z = 0.045 * sin(B.time * 1.23)
 	_night_t -= dt
 	if _night_t > 0.0 or _node == null:
 		return

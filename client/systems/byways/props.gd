@@ -253,6 +253,42 @@ static func bread_table() -> Node3D:
 	return n
 
 
+## A loaf as it comes along: 0 pale dough, 1 golden, 2 burnt.
+static func loaf(kind := 1) -> Node3D:
+	return node("loaf_%d" % kind, func(k):
+		_loaf(k, Vector3.ZERO, [0.98, 1.18, 1.10][kind], PI * 0.5, [Color("f1dfba"), Color("d98d3a"), Color("3a2622")][kind]), 70.0)
+
+
+# ---- 3: the song -----------------------------------------------------------------------------------------------------
+
+## A note of a tune, hanging in the air: three sweeps of wind round an opening, small bells of light on them. It faces
+## along -z; set_note() is how loud it looks (1 the next one, near 0 one that waits).
+static func note_ring() -> Node3D:
+	var n := MeshInstance3D.new()
+	n.name = "NoteRing"
+	n.mesh = mesh("note_ring", func(k):
+		for i in 3:
+			var path := PackedVector3Array()
+			for j in 17:
+				var t := j / 16.0
+				var a := TAU * i / 3.0 + t * 2.35
+				path.append(Vector3(cos(a), sin(a), 0) * lerpf(2.35, 2.85, t) + Vector3(0, 0, 0.35 * sin(t * PI)))
+			for j in 16:
+				var w := 0.085 * sin((j + 0.5) / 16.0 * PI) + 0.012
+				k.cord(PackedVector3Array([path[j], path[j + 1]]), w, Color.WHITE, k.BASE, 5)
+			var b := TAU * i / 3.0 + 2.5
+			k.bead(Vector3(cos(b), sin(b), 0) * 2.9, 0.16, 0.20, Color.WHITE))
+	n.material_override = glow(Color("#ffe3a0"), 1.0, {"alpha": 0.9})
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
+
+static func set_note(n: Node3D, k: float) -> void:
+	var m := (n as MeshInstance3D).material_override as ShaderMaterial
+	m.set_shader_parameter("k", lerpf(0.9, 1.9, k))
+	m.set_shader_parameter("col", Color(Color("#dfeaf6").lerp(Color("#ffd98a"), k), lerpf(0.16, 0.95, sqrt(k))))
+
+
 # ---- 2: the lanterns -------------------------------------------------------------------------------------------------
 
 ## A lantern of oiled paper on a wooden hoop, hanging from its ring (origin at the ring). set_flame() is its light.
@@ -298,6 +334,51 @@ static func set_flame(n: Node3D, f: float, t: float) -> void:
 	var flick := 1.0 + (0.05 + 0.30 * (1.0 - f)) * sin(t * 11.0) * sin(t * 7.3 + 1.0)
 	m.set_shader_parameter("col", Color("#8d7a68").lerp(Color("#ff9d45"), smoothstep(0.0, 0.25, f)))
 	m.set_shader_parameter("k", lerpf(0.55, 1.55, f) * flick)
+
+
+## Old Hank's boat: the sculpted skiff, himself on the thwart with his back to the bow (+z), two oars ("OarL", "OarR"), a
+## lantern on the stem.
+static func home_boat(rower := true) -> Node3D:
+	var n := Node3D.new()
+	var hull := TrialSculpt.make("rowboat")
+	if hull:
+		n.add_child(hull)
+	if rower:
+		n.add_child(node("old_hank", func(k):
+			var oil := Color("d9a441")
+			k.lathe(Vector3(0, 0.36, 0.10), PackedVector2Array([Vector2(0.004, 0), Vector2(0.25, 0.0), Vector2(0.27, 0.14), Vector2(0.23, 0.42), Vector2(0.20, 0.60), Vector2(0.10, 0.68), Vector2(0.004, 0.70)]), oil, 14, k.BASE, Basis(R, -0.16))
+			k.lathe(Vector3(0, 1.05, 0.0), PackedVector2Array([Vector2(0.004, 0), Vector2(0.085, 0.03), Vector2(0.105, 0.12), Vector2(0.085, 0.21), Vector2(0.004, 0.24)]), Color("e6b48e"), 12)
+			for i in 5:
+				k.bead(Vector3(-0.07 + i * 0.035, 1.075 - 0.02 * absf(i - 2.0), -0.075), 0.035, 0.05, Color("eee6dc"))
+			k.lathe(Vector3(0, 1.20, 0.01), PackedVector2Array([Vector2(0.21, -0.035), Vector2(0.125, 0.01), Vector2(0.115, 0.09), Vector2(0.06, 0.13), Vector2(0.004, 0.135)]), oil.darkened(0.12), 14)
+			for s in [-1.0, 1.0]:
+				k.cord(PackedVector3Array([Vector3(s * 0.20, 0.92, 0.05), Vector3(s * 0.34, 0.70, -0.12), Vector3(s * 0.40, 0.66, -0.36)]), 0.062, oil, k.BASE, 6)
+				k.bead(Vector3(s * 0.40, 0.66, -0.40), 0.055, 0.06, Color("e6b48e"))
+				k.cord(PackedVector3Array([Vector3(s * 0.12, 0.42, 0.0), Vector3(s * 0.15, 0.50, -0.34), Vector3(s * 0.15, 0.18, -0.62)]), 0.075, Color("5a6a86"), k.BASE, 6), 160.0))
+	for s in [-1.0, 1.0]:
+		var oar := node("oar", func(k):
+			k.beam(Vector3(-0.55, 0, 0), Vector3(1.75, 0, 0), 0.045, k.OAK.lightened(0.2), WOOD)
+			k.block(Vector3(2.02, 0, 0), Vector3(0.62, 0.022, 0.15), k.OAK.lightened(0.28), Basis.IDENTITY, WOOD), 160.0)
+		oar.name = "OarR" if s > 0.0 else "OarL"
+		oar.position = Vector3(s * 0.92, 0.70, -0.38)
+		oar.rotation.y = 0.0 if s > 0.0 else PI
+		n.add_child(oar)
+	var l := lantern()
+	l.position = Vector3(0, 1.35, 1.95)
+	set_flame(l, 0.12, 0.0)
+	n.add_child(l)
+	set_oars(n, 0.0, 0.0)
+	return n
+
+
+## t = where in the stroke (0-1), k = how hard he pulls (0: the oars rest, blades up).
+static func set_oars(n: Node3D, t: float, k: float) -> void:
+	var swing := 0.52 * sin(t * TAU) * k
+	var dip := lerpf(0.16, -0.22 - 0.16 * cos(t * TAU), k)
+	for s in [-1.0, 1.0]:
+		var oar := n.get_node_or_null("OarR" if s > 0.0 else "OarL") as Node3D
+		if oar:
+			oar.rotation = Vector3(0.0, (0.0 if s > 0.0 else PI) + swing * s, dip)
 
 
 ## An iron crook with its lantern, for a post or a slope.

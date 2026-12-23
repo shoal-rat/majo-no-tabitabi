@@ -174,6 +174,34 @@ static func mailbag() -> Node3D:
 		k.cord(PackedVector3Array([Vector3(0.20, 0.36, 0.18), Vector3(0.28, 0.30, 0.25), Vector3(0.24, 0.20, 0.29), Vector3(0.14, 0.22, 0.28)]), 0.022, k.GILT, k.BRASS, 6), 90.0)
 
 
+## A stump he has begged pardon of: his cap on it, the peak turned politely inwards.
+static func capped_stump() -> Node3D:
+	var n := node("capped_stump", func(k):
+		k.lathe(Vector3(0, -0.12, 0), PackedVector2Array([Vector2(0.36, 0), Vector2(0.27, 0.16), Vector2(0.235, 0.50), Vector2(0.225, 0.62), Vector2(0.004, 0.63)]), Color("7a5a45"), 11, WOOD)
+		k.lathe(Vector3(0, 0.505, 0), PackedVector2Array([Vector2(0.21, 0), Vector2(0.004, 0.006)]), Color("d7b083"), 11, WOOD)
+		for i in 4:
+			var a := TAU * i / 4.0 + 0.4
+			k.beam(k.radial(a) * 0.22 + U * 0.12, k.radial(a) * 0.55 + U * -0.04, 0.10, Color("6d503e"), WOOD)
+		k.leaf(Vector3(0.18, 0.42, 0.10), Vector3(0.14, 0.12, 0.10), 0.05, k.LEAF)
+		k.leaf(Vector3(0.18, 0.42, 0.10), Vector3(0.05, 0.17, 0.12), 0.04, k.LEAF.lightened(0.1)), 90.0)
+	var c := post_cap()
+	c.position = Vector3(0, 0.525, 0)
+	c.rotation.y = PI
+	n.add_child(c)
+	return n
+
+
+## A fence post with a stamp stuck to it at the height of a letterbox.
+static func stamped_post() -> Node3D:
+	return node("stamped_post", func(k):
+		k.beam(Vector3(0, -0.3, 0), Vector3(0.03, 1.18, 0), 0.13, Color("8a6a50"), WOOD)
+		k.beam(Vector3(0.02, 0.72, 0), Vector3(1.25, 0.58, 0.18), 0.07, Color("94735a"), WOOD)
+		k.beam(Vector3(0.02, 0.38, 0), Vector3(0.95, 0.02, -0.12), 0.07, Color("84654d"), WOOD)
+		k.block(Vector3(0.012, 0.95, 0.072), Vector3(0.105, 0.13, 0.006), PAPER, Basis(F, 0.06))
+		k.block(Vector3(0.012, 0.955, 0.077), Vector3(0.078, 0.098, 0.004), Color("d98a76"), Basis(F, 0.06))
+		k.bead(Vector3(0.012, 0.965, 0.080), 0.022, 0.006, Color("f7e3b4")), 90.0)
+
+
 ## The box by the west road: a red house for letters on a post, a flag that stands up while something waits ("Flag").
 static func letterbox() -> Node3D:
 	var n := Node3D.new()

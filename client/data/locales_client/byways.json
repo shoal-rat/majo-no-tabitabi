@@ -58,6 +58,19 @@
  "byways.loose_pages.o.pages.bake": "「烤」在野餐炉之间窜来窜去。追上它，或者放轻脚步靠近",
  "byways.loose_pages.o.pages.tired": "「烤」跑累了，趴在炉子边上",
  "byways.loose_pages.n.bring": "把三页食谱拿给露西",
+ "byways.loose_pages.n.bake": "把面团放进三个炉子，到了时候再取出来",
+ "byways.loose_pages.o.bake.loaves": "三个炉子各烤一个面包。白气是还早，金星子是现在，黑烟就晚了",
+ "byways.loose_pages.said.bake": "冒白气是还早，冒金星子是现在。冒黑烟，就是刚才。",
+ "byways.loose_pages.hint.bake": "先放慢的，再放快的。看炉子上头：金星子一冒，就是现在。",
+ "byways.loose_pages.oven.old": "老人家",
+ "byways.loose_pages.oven.maybe": "看情况",
+ "byways.loose_pages.oven.hot": "急脾气",
+ "byways.loose_pages.pale": "还是白的。它说还没准备好。",
+ "byways.loose_pages.burnt": "黑了。海鸥在旁边等很久了。",
+ "byways.loose_pages.n.taste": "回桌边，和露西尝一尝",
+ "byways.prompt.bakeIn": "放进「{oven}」",
+ "byways.prompt.bakeOut": "从「{oven}」里取出来",
+ "byways.ui.bake": "烤好 {n} / {of} · 面团还有 {k} 个",
  "byways.loose_pages.n.missing": "把三页食谱拿给露西",
  "byways.loose_pages.hint.pages": "风一吹就能抓住，只是会撕破。慢慢来的话，一个角都不会少。",
  "byways.loose_pages.word.knead": "揉",
@@ -184,21 +197,28 @@
   },
   {
    "who": "bw_lucie",
-   "text": "从明天起，这张桌子上会有面包。从店里走到海边，正好凉到能入口。你路过就拿。",
-   "expr": "joy"
+   "text": "……趁姐姐还没醒，我们现在就烤一炉吧。"
   },
   {
    "who": "elaina",
-   "text": "多少钱？"
+   "text": "现在？",
+   "expr": "surprised"
   },
   {
    "who": "bw_lucie",
-   "text": "别放钱。放在这儿，也是给风拿走。"
+   "text": "面团我昨晚就偷出来了。五个，在篮子里睡着呢。"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "坡上三个炉子也是奶奶垒的，也都有名字。「老人家」慢，「急脾气」快，还有一个叫「看情况」。"
   },
   {
    "who": "elaina",
-   "text": "（那我就常常路过一下。）",
-   "expr": "joy"
+   "text": "（……看情况。）"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "冒白气是还早，冒金星子是现在。冒黑烟，就是刚才。"
   }
  ],
  "byways.dlg.loose_pages_torn": [
@@ -271,12 +291,110 @@
   },
   {
    "who": "bw_lucie",
-   "text": "从明天起，这张桌子上会有面包。头几天的可能有点怪，你路过就帮我尝尝。",
+   "text": "那就趁她还没醒，现在就试。面团我昨晚就偷出来了，五个，在篮子里睡着呢。",
    "label": "go"
   },
   {
+   "who": "bw_lucie",
+   "text": "坡上三个炉子也是奶奶垒的，也都有名字。「老人家」慢，「急脾气」快，还有一个叫「看情况」。"
+  },
+  {
    "who": "elaina",
-   "text": "（头几天的话，我可以晚几天再路过。）"
+   "text": "（……看情况。）"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "冒白气是还早，冒金星子是现在。冒黑烟，就是刚才。"
+  }
+ ],
+ "byways.dlg.loose_pages_on_bake": [
+  {
+   "who": "bw_lucie",
+   "text": "「老人家」得先伺候，它热得慢。「急脾气」呢，你一转身它就好了。"
+  },
+  {
+   "who": "elaina",
+   "text": "「看情况」呢？"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "奶奶说，看情况。"
+  }
+ ],
+ "byways.dlg.loose_pages_taste": [
+  {
+   "who": "narrator",
+   "text": "三个面包排在桌上，外壳还在轻轻地响。",
+   "if": "bw:good>=3"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "嘘。奶奶说，刚出炉的面包会唱歌，唱完了才能切。",
+   "if": "bw:good>=3"
+  },
+  {
+   "who": "narrator",
+   "text": "两个人都没说话，听它们唱完了。",
+   "if": "bw:good>=3"
+  },
+  {
+   "who": "narrator",
+   "text": "桌上有金的，也有黑的。海鸥已经在看黑的那几个了。",
+   "if": "bw:good<3 & bw:good>0"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "黑的给它。奶奶写过，海鸥不挑。",
+   "if": "bw:good<3 & bw:good>0"
+  },
+  {
+   "who": "narrator",
+   "text": "五个全黑了，在桌上排成一排，像一局没人要下的棋。",
+   "if": "bw:good==0"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "奶奶头一炉也是全黑的。她写在封皮背面：「别怕，海鸥不挑。」",
+   "if": "bw:good==0"
+  },
+  {
+   "who": "elaina",
+   "text": "（……这一页倒是没有飞走。）",
+   "if": "bw:good==0"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "是这个味道。一个字都没差。",
+   "if": "bw:good>0 & bw:torn==0",
+   "expr": "joy"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "……这不是奶奶的味道。",
+   "if": "bw:good>0 & bw:torn>0"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "可是我还想再吃一口。",
+   "if": "bw:good>0 & bw:torn>0",
+   "expr": "joy"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "从明天起，这张桌子上会有面包。从店里走到海边，正好凉到能入口。你路过就拿。"
+  },
+  {
+   "who": "elaina",
+   "text": "多少钱？"
+  },
+  {
+   "who": "bw_lucie",
+   "text": "别放钱。放在这儿，也是给风拿走。"
+  },
+  {
+   "who": "elaina",
+   "text": "（那我就常常路过一下。）",
+   "expr": "joy"
   }
  ],
  "byways.dlg.loose_pages_after_whole": [
@@ -355,6 +473,13 @@
  "byways.lantern_load.n.search": "飘走的灯笼停在码头外的海面上，去找回来",
  "byways.lantern_load.n.where": "问问昆特，灯该挂在哪儿",
  "byways.lantern_load.n.hang": "把灯笼挂起来",
+ "byways.lantern_load.n.dusk": "天黑了，回昆特那儿数船",
+ "byways.lantern_load.n.guide": "提着灯飞在老汉克的船前头，把他领回码头",
+ "byways.lantern_load.said.guide": "他看不见前头，看的是自己的影子。影子往哪边倒，灯就在哪边。",
+ "byways.lantern_load.hint.guide": "飞低一点，近一点，慢一点。影子淡了，他就停桨等你。",
+ "byways.lantern_load.seen": "船头慢慢转了过来。桨下了水，一下，又一下。",
+ "byways.ui.guide": "离码头还有 {n} 米",
+ "byways.ui.guideLost": "影子淡了，他停桨了",
  "byways.lantern_load.n.last": "和昆特一起看一会儿",
  "byways.lantern_load.hint.carry": "灯笼怕快。走慢一点，或者举起护盾，让风从外面过去。",
  "byways.lantern_load.found": "找到一只。它转了半圈，好像在等人来接。",
@@ -563,14 +688,74 @@
    "text": "当官的也这么说。"
   }
  ],
- "byways.dlg.lantern_load_lit": [
+ "byways.dlg.lantern_load_dusk": [
   {
    "who": "narrator",
-   "text": "灯一盏接一盏亮着。海面上多了几条晃来晃去的金线，谁也数不清有几条。"
+   "text": "灯一盏一盏亮着，天刚好黑透。"
   },
   {
    "who": "bw_quint",
-   "text": "以前有条船，夜里回来，没看见码头。"
+   "text": "一，二，三，四，五。……出去六条，回来五条。"
+  },
+  {
+   "who": "elaina",
+   "text": "您每晚都数船？"
+  },
+  {
+   "who": "bw_quint",
+   "text": "膝盖疼的人睡不着，总得数点什么。羊有别人在数。"
+  },
+  {
+   "who": "narrator",
+   "text": "很远的海面上有铃声。响两下，停一停。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "是老汉克。他划船背朝着前头坐，看不见路，看的是自己的影子。影子往哪边倒，前头那条船的灯就在哪边。"
+  },
+  {
+   "who": "elaina",
+   "text": "今晚他前头没有船。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "所以他就停在那儿，摇铃。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "你会飞。提一盏灯去，飞低一点，近一点。影子淡了，他就停桨等你。"
+  }
+ ],
+ "byways.dlg.lantern_load_on_guide": [
+  {
+   "who": "bw_quint",
+   "text": "听铃。他一着急，铃就摇得慢。"
+  },
+  {
+   "who": "elaina",
+   "text": "着急不是该摇快吗？"
+  },
+  {
+   "who": "bw_quint",
+   "text": "他说快了显得不稳重。"
+  }
+ ],
+ "byways.dlg.lantern_load_lit": [
+  {
+   "who": "narrator",
+   "text": "老汉克系好船，看了一会儿岸上的灯，又看了一会儿她。他说跟了一路，到了才发现，前头那位不是船。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "六条。"
+  },
+  {
+   "who": "narrator",
+   "text": "海面上多了几条晃来晃去的金线，谁也数不清有几条。"
+  },
+  {
+   "who": "bw_quint",
+   "text": "以前也有条船，夜里回来，没看见码头。"
   },
   {
    "who": "elaina",
@@ -673,6 +858,10 @@
  "byways.mill_song.o.again.small": "最小的风车性子急，多推几下",
  "byways.mill_song.hint.again": "看叶片中间那个圈。到了金色就收手，剩下的交给风。",
  "byways.mill_song.n.song": "三座风车都找到调子了，去告诉诺拉",
+ "byways.mill_song.n.ride": "骑上扫帚，顺着坡顶往上走的风，把这支歌从低到高飞一遍",
+ "byways.mill_song.n.last": "落在门口，那把椅子上有人了",
+ "byways.mill_song.said.ride": "从最低的那个音起。爷爷说，歌要从脚底下长上来。",
+ "byways.mill_song.hint.ride": "亮着的那一圈是下一个音。风会托着你，不用急。",
  "byways.mill_song.end.day": "三座风车白天唱歌。诺拉的爷爷站在门口用鞋跟打拍子，一次也没打错。",
  "byways.mill_song.end.night": "三座风车夜里唱歌。诺拉说，爷爷现在打呼噜都在调子上。",
  "byways.mill_song.keep.day": "白天，风车坡顶会有一股往上走的风，托得住一把扫帚。",
@@ -757,6 +946,20 @@
   {
    "who": "bw_nora",
    "text": "我不说话。我一说话它们就跟我一个调。"
+  }
+ ],
+ "byways.dlg.mill_song_on_ride": [
+  {
+   "who": "bw_nora",
+   "text": "上去吧。从最低的那个音起，爷爷说，歌要从脚底下长上来。"
+  },
+  {
+   "who": "elaina",
+   "text": "要是中间漏了一个呢？"
+  },
+  {
+   "who": "bw_nora",
+   "text": "那就是装饰音。"
   }
  ],
  "byways.dlg.mill_song_later": [
@@ -924,35 +1127,75 @@
    "label": "no"
   }
  ],
- "byways.dlg.mill_song_grandpa": [
+ "byways.dlg.mill_song_last": [
   {
    "who": "narrator",
-   "text": "老人没有抬头。他用鞋跟在门槛上敲了三下：慢的，不快不慢的，快的。"
+   "text": "她落在门口的时候，三座风车刚好唱完一遍，又从头唱起。"
+  },
+  {
+   "who": "narrator",
+   "text": "椅子上坐着一个老人。他没有抬头，用鞋跟在门槛上敲了三下。慢的，不快不慢的，快的。"
   },
   {
    "who": "elaina",
    "text": "（一下都没错。）"
   },
   {
+   "who": "bw_nora",
+   "text": "他请你坐。"
+  },
+  {
+   "who": "elaina",
+   "text": "他没说话啊。"
+  },
+  {
+   "who": "bw_nora",
+   "text": "第四下就是。"
+  },
+  {
    "who": "narrator",
-   "text": "他又补了一下，像是在说，那当然。"
+   "text": "鞋跟又响了一下。"
+  }
+ ],
+ "byways.dlg.mill_song_grandpa": [
+  {
+   "who": "narrator",
+   "text": "老人闭着眼睛，鞋跟一下一下敲着门槛。"
+  },
+  {
+   "who": "elaina",
+   "text": "今天的风怎么样？"
+  },
+  {
+   "who": "narrator",
+   "text": "他想了想，在自己的膝盖上画了一道，往上走的。"
+  },
+  {
+   "who": "elaina",
+   "text": "（比天气预报准。）"
   }
  ],
  "byways.name.bw_bruno": "布鲁诺",
  "byways.more_sheep.title": "羊比云多",
  "byways.more_sheep.place": "路边的石头羊圈",
- "byways.more_sheep.desc": "雨要来了，九只羊还在坡上。布鲁诺每次数到八就会睡着。",
+ "byways.more_sheep.desc": "雨要来了，九只羊还散在坡上，分成了三堆。布鲁诺每次数到八就会睡着。",
  "byways.more_sheep.said": "别追。你走过去，它们就走开；你走得急，它们跑得急。",
  "byways.more_sheep.said.lost": "它们怕打雷。一打雷就往树底下钻，挤成一团，也不叫。",
  "byways.more_sheep.rumour": "有人在羊圈边上数羊，数着数着没声了",
  "byways.more_sheep.n.herd": "赶在下雨之前，把九只羊赶进石圈",
- "byways.more_sheep.hint.herd": "站到羊的背后去，慢慢走。它们会往离你远的那边挪。快到圈门的时候，别挡着门。",
+ "byways.more_sheep.hint.herd": "先把三堆赶成一堆，再往圈门赶。站到羊的背后去，慢慢走。它们会往离你远的那边挪。快到圈门的时候，别挡着门。",
  "byways.more_sheep.soon": "远处打了一声闷雷。",
  "byways.more_sheep.cloud": "「特别白的那只」飘进了石圈。它底下没有脚。",
  "byways.more_sheep.n.lost": "还有几只没回来。去坡上的树底下找找",
  "byways.more_sheep.hint.lost": "羊脖子上有铃。站住听一听。",
  "byways.more_sheep.found": "湿透的羊比看上去重得多。它把下巴搁在她肩膀上，就不动了。",
- "byways.more_sheep.n.count": "和布鲁诺一起数羊",
+ "byways.more_sheep.n.ask": "羊进圈了，去叫醒布鲁诺",
+ "byways.more_sheep.n.tally": "在布鲁诺旁边，替他把羊数一遍",
+ "byways.more_sheep.said.tally": "跳一只，数一只。有的会跳回来，有的两只挤一块儿跳，你多担待。",
+ "byways.more_sheep.hint.tally": "眼皮往下掉的时候，就揉一揉眼睛。",
+ "byways.more_sheep.nod": "……数到哪儿了？羊倒是都跳过去了。从头来。",
+ "byways.prompt.rub": "揉揉眼睛",
+ "byways.more_sheep.n.count": "告诉布鲁诺有几只",
  "byways.more_sheep.n.wet": "去看看布鲁诺和他的羊",
  "byways.more_sheep.end.keep": "圈里有九只羊和一朵云。布鲁诺说，现在数到八睡着也没关系，剩下两只它们自己会数。",
  "byways.more_sheep.end.free": "那朵云回天上去了。它想羊的时候，会回来下一场小的。",
@@ -986,7 +1229,7 @@
   },
   {
    "who": "elaina",
-   "text": "九只。"
+   "text": "九只。东边三只，西边三只，最上头三只。"
   },
   {
    "who": "bw_bruno",
@@ -1059,7 +1302,7 @@
    "text": "帽子又滑下来了。"
   }
  ],
- "byways.dlg.more_sheep_count": [
+ "byways.dlg.more_sheep_ask": [
   {
    "who": "narrator",
    "text": "剩下的那几只看里头热闹，自己跟了进来。",
@@ -1067,31 +1310,92 @@
   },
   {
    "who": "bw_bruno",
-   "text": "我来数。一，二，三，四，五，六，七，八……"
+   "text": "都进来了？我来数。一，二，三，四，五，六，七，八……"
   },
   {
    "who": "narrator",
-   "text": "他打了个哈欠。伊蕾娜清了清嗓子。"
-  },
-  {
-   "who": "bw_bruno",
-   "text": "……九。"
-  },
-  {
-   "who": "bw_bruno",
-   "text": "十？"
+   "text": "帽子滑下来，盖住了脸。"
   },
   {
    "who": "elaina",
-   "text": "您有几只羊？"
+   "text": "布鲁诺先生。"
   },
   {
    "who": "bw_bruno",
-   "text": "九只。刚才你说的。"
+   "text": "啊。……还是你替我数吧。我让它们排着队，从木头上跳过去。跳一只，数一只。",
+   "expr": "surprised"
+  },
+  {
+   "who": "elaina",
+   "text": "这不就是睡不着的人干的事吗？"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "对。所以先跟你说好，会困。困了就揉揉眼睛，别学我。"
+  }
+ ],
+ "byways.dlg.more_sheep_on_tally": [
+  {
+   "who": "bw_bruno",
+   "text": "站这儿看得清楚。我靠一会儿，就一会儿。"
+  }
+ ],
+ "byways.dlg.more_sheep_count": [
+  {
+   "who": "bw_bruno",
+   "text": "几只？",
+   "choices": [
+    {
+     "goto": "nine",
+     "do": "bw:told=9",
+     "text": "九只"
+    },
+    {
+     "goto": "ten",
+     "do": "bw:told=10",
+     "text": "十只"
+    },
+    {
+     "goto": "eleven",
+     "do": "bw:told=11",
+     "text": "十一只"
+    }
+   ]
+  },
+  {
+   "who": "bw_bruno",
+   "text": "九。跟你一开始说的一样。……那墙头上这个呢？",
+   "goto": "cloud",
+   "label": "nine"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "十？可我只有九只。你自己说的。",
+   "label": "ten"
+  },
+  {
+   "who": "elaina",
+   "text": "刚才是九只。",
+   "goto": "cloud"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "十一？",
+   "label": "eleven"
+  },
+  {
+   "who": "elaina",
+   "text": "有一只跳回去了，又跳了一回。"
+  },
+  {
+   "who": "bw_bruno",
+   "text": "那得算它一只半。……还是多。我只有九只。",
+   "goto": "cloud"
   },
   {
    "who": "narrator",
-   "text": "第十只飘在墙头，雪白的，底下没有脚。"
+   "text": "最后跳过去的那只飘在墙头，雪白的，底下没有脚。",
+   "label": "cloud"
   },
   {
    "who": "elaina",
@@ -1196,11 +1500,19 @@
  ],
  "byways.dlg.more_sheep_after_keep": [
   {
+   "who": "narrator",
+   "text": "圈门的石头上刻了个数：{told}。"
+  },
+  {
    "who": "bw_bruno",
    "text": "昨晚试着数了一下。九，十。从后面数，就不困。"
   }
  ],
  "byways.dlg.more_sheep_after_free": [
+  {
+   "who": "narrator",
+   "text": "圈门的石头上刻了个数：{told}。"
+  },
   {
    "who": "bw_bruno",
    "text": "今早帽子里有半杯水。"
@@ -1705,6 +2017,13 @@
  "byways.fog_post.hint.guard": "它们只认得信。打它们一下，它们就只认得你了。",
  "byways.fog_post.n.quarry": "背着邮包，悄悄穿过采石场",
  "byways.fog_post.hint.quarry": "有墙就贴着墙走，慢一点。他们看得见人，看不见影子。",
+ "byways.fog_post.lost": "雾更厚了。坡上有铃声，叮一下，停一下，像是在等谁回答。",
+ "byways.fog_post.n.bell": "佩平不在门口。听他的铃声，在雾里把他找出来",
+ "byways.fog_post.said.bell": "我一路摇着铃。您要是听见铃，就是我还没到。",
+ "byways.fog_post.hint.bell": "站住听一听。铃响的时候，那边的雾会亮一下。",
+ "byways.fog_post.bell1": "一截树桩，上面端端正正放着他的帽子。大概是道歉的时候脱下来的。",
+ "byways.fog_post.bell2": "一根木桩，贴着一张邮票。他大概以为到了。",
+ "byways.fog_post.bell3": "佩平：对不起，我以为您是门。……啊，我的帽子。",
  "byways.fog_post.n.letters": "信散了一地，把六封都找回来",
  "byways.fog_post.hint.letters": "信是干的，草是湿的。草叶上发亮的地方，多看一眼。",
  "byways.fog_post.found": "一封。上面的字让露水泡开了，像一小片蓝色的树林。",
@@ -1819,8 +2138,12 @@
   {
    "who": "bw_pepin",
    "text": "沉的那封放底下，它怕压着别人。我绕过去，在她家门口等您。",
-   "goto": "end",
    "label": "quarry"
+  },
+  {
+   "who": "bw_pepin",
+   "text": "我一路摇着铃。您要是听见铃，就是我还没到。",
+   "goto": "end"
   },
   {
    "who": "bw_pepin",
@@ -1918,6 +2241,16 @@
   {
    "who": "bw_pepin",
    "text": "沉的那封放底下。它不说，可我知道它在意。"
+  }
+ ],
+ "byways.dlg.fog_post_on_bell": [
+  {
+   "who": "bw_pepin",
+   "text": "对不起，您看见我的帽子了吗？我记得我是跟谁打招呼来着。"
+  },
+  {
+   "who": "narrator",
+   "text": "他对着一根门柱说。"
   }
  ],
  "byways.dlg.fog_post_on_letters": [

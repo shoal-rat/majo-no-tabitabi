@@ -136,6 +136,18 @@ static func rain_jar() -> Node3D:
 		k.cord(PackedVector3Array([Vector3(-0.10, 0.355, 0.275), Vector3(-0.13, 0.42, 0.21), Vector3(-0.15, 0.52, 0.08)]), 0.006, k.ROPE), 90.0)
 
 
+## A birch log on two trestles, for sheep to be counted over (it lies along z).
+static func hurdle() -> Node3D:
+	return node("hurdle", func(k):
+		var bark := Color("efe6d8")
+		k.beam(Vector3(0, 0.46, -1.7), Vector3(0, 0.46, 1.7), 0.15, bark, WOOD)
+		for i in 9:
+			k.block(Vector3(0.071, 0.47 + 0.03 * sin(i * 2.3), -1.5 + i * 0.37), Vector3(0.012, 0.018, 0.07 + 0.03 * (i % 3)), Color("5a4a48"))
+		for z in [-1.35, 1.35]:
+			for s in [-1.0, 1.0]:
+				k.beam(Vector3(s * 0.30, 0.0, z), Vector3(-s * 0.12, 0.66, z), 0.065, k.OAK, WOOD), 90.0)
+
+
 static func lamb() -> Node3D:
 	var n := Node3D.new()
 	n.add_child(_cloud("lamb_wool", [[0, 0.30, 0, 0.30], [0, 0.31, 0.24, 0.26], [0, 0.29, -0.25, 0.27], [0.14, 0.24, 0.05, 0.24], [-0.14, 0.24, -0.04, 0.24], [0, 0.47, 0.40, 0.14]],

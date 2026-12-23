@@ -3,7 +3,7 @@
 		"id": "loose_pages",
 		"giver": "bw_lucie",
 		"offer": { "when": { "passed": "apprentice.c_e1_herbs" }, "start": "pages" },
-		"vars": { "torn": 0 },
+		"vars": { "torn": 0, "good": 0 },
 		"nodes": {
 			"pages": {
 				"all": [
@@ -47,8 +47,29 @@
 				],
 				"next": [{ "if": "torn>=1", "to": "missing" }, { "to": "bring" }]
 			},
-			"bring": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_whole" }], "next": [{ "to": "end:whole" }] },
-			"missing": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_torn" }], "next": [{ "to": "end:torn" }] }
+			"bring": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_whole" }], "next": [{ "to": "bake" }] },
+			"missing": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_torn" }], "next": [{ "to": "bake" }] },
+			"bake": {
+				"all": [
+					{
+						"k": "bake",
+						"as": "loaves",
+						"ovens": [
+							{ "at": { "p": [2050, 168] }, "face": 0.8, "t": 24, "name": "byways.loose_pages.oven.old" },
+							{ "at": { "p": [2064, 152] }, "face": 0.1, "t": 16, "name": "byways.loose_pages.oven.maybe" },
+							{ "at": { "p": [2088, 158] }, "face": -0.7, "t": 10, "name": "byways.loose_pages.oven.hot" }
+						],
+						"open": 7,
+						"dough": 5,
+						"need": 3,
+						"var": "good",
+						"pale": "byways.loose_pages.pale",
+						"burnt": "byways.loose_pages.burnt"
+					}
+				],
+				"next": [{ "to": "taste" }]
+			},
+			"taste": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_taste" }], "next": [{ "if": "torn>=1", "to": "end:torn" }, { "to": "end:whole" }] }
 		},
 		"ends": {
 			"whole": {
@@ -149,6 +170,28 @@
 								{ "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
 							]
 						}
+					}
+				],
+				"next": [{ "to": "dusk" }]
+			},
+			"dusk": { "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_dusk" }], "next": [{ "to": "guide" }] },
+			"guide": {
+				"all": [
+					{
+						"k": "guide",
+						"by": "where",
+						"from": {
+							"pier": { "lm": "sea_pier", "x": -34, "z": 116, "water": true },
+							"both": { "lm": "sea_pier", "x": 46, "z": 146, "water": true },
+							"slope": { "lm": "sea_pier", "x": -52, "z": 184, "water": true }
+						},
+						"to": { "lm": "sea_pier", "x": 0, "z": 22.6, "water": true, "r": 13, "face": 1.5708 },
+						"v": 4.6,
+						"see": 26,
+						"low": 12,
+						"call": { "sfx": "bell_small", "every": 4.2, "vol": 1.0, "pitch": 0.75 },
+						"seen": "byways.lantern_load.seen",
+						"do": [{ "world": "pier_boat" }]
 					}
 				],
 				"next": [{ "to": "last" }]
@@ -255,7 +298,33 @@
 				],
 				"next": [{ "to": "song" }]
 			},
-			"song": { "all": [{ "k": "talk", "npc": "bw_nora", "dlg": "mill_song_song" }], "next": [{ "if": "song==night", "to": "end:night" }, { "to": "end:day" }] }
+			"song": { "all": [{ "k": "talk", "npc": "bw_nora", "dlg": "mill_song_song" }], "next": [{ "to": "ride" }] },
+			"ride": {
+				"all": [
+					{
+						"k": "rise",
+						"at": { "p": [2205, -436] },
+						"notes": [
+							[5.4, 6.5, 7.8, 0.63],
+							[8.9, 12.7, -0.7, 0.75],
+							[3.6, 18.9, -7.6, 0.84],
+							[-4.5, 25.1, -6.4, 0.94],
+							[-7.3, 31.3, 0.6, 1.12],
+							[-2.8, 37.5, 6.1, 1.26],
+							[3.6, 43.7, 5.1, 1.5],
+							[22, 38, -16, 1.5],
+							[46, 31, -13, 1.26],
+							[52, 23, 6, 1.12],
+							[40, 16, 20, 0.94],
+							[29, 8.5, 10, 0.63]
+						],
+						"r": 5.5,
+						"up": { "r": 13, "height": 54, "strength": 11 }
+					}
+				],
+				"next": [{ "to": "last" }]
+			},
+			"last": { "all": [{ "k": "talk", "npc": "bw_grandpa", "dlg": "mill_song_last" }], "next": [{ "if": "song==night", "to": "end:night" }, { "to": "end:day" }] }
 		},
 		"ends": {
 			"day": { "reward": { "dust": 55, "items": { "dango": 2 } }, "effects": [{ "world": { "id": "mill_song", "v": "day" } }], "unlock": ["more_sheep"] },

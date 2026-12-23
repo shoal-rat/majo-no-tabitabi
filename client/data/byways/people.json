@@ -18,7 +18,13 @@
 		"when": { "byway": "loose_pages" },
 		"spots": [
 			{
-				"when": { "any": [{ "run": { "id": "lantern_load", "n": ["search", "where", "hang", "last"] } }, { "byway": "lantern_load" }] },
+				"when": {
+					"any": [
+						{ "run": { "id": "lantern_load", "n": ["search", "where", "hang", "dusk", "guide", "last"] } },
+						{ "byway": "lantern_load" },
+						{ "run": { "id": "lantern_load", "n": ["carry"] }, "not": { "near": { "lm": "farm_well", "r": 75 } } }
+					]
+				},
 				"at": { "p": [2352.5, 351.2] },
 				"face": 1.35
 			},
@@ -44,7 +50,7 @@
 		"asset": "char_elaina_father",
 		"tint": [["coat|blouse|shirt", "#8c7a5c"], ["skirt|trous|pants", "#5d5560"], ["Hair", "#f1efe9"]],
 		"scale": 0.93,
-		"when": { "byway": "mill_song" },
+		"when": { "any": [{ "byway": "mill_song" }, { "run": { "id": "mill_song", "n": ["ride", "last"] } }] },
 		"spots": [{ "at": { "p": [2235.2, -428.8] }, "face": 2.4 }],
 		"chat": [{ "dlg": "mill_song_grandpa" }]
 	},
@@ -96,7 +102,7 @@
 		"spots": [
 			{ "when": { "run": { "id": "fog_post", "n": ["rest", "guard", "hill"] } }, "at": { "p": [-650.2, -431.4] }, "face": 3.9 },
 			{ "when": { "run": { "id": "fog_post", "n": ["letters", "sort"], "var": "way==wood" } }, "at": { "p": [-650.2, -431.4] }, "face": 3.9 },
-			{ "when": { "run": { "id": "fog_post", "n": ["quarry", "letters", "sort", "door", "wrong"] } }, "at": { "p": [-728.5, -572.5] }, "face": 4.4 },
+			{ "when": { "run": { "id": "fog_post", "n": ["quarry", "bell", "letters", "sort", "door", "wrong"] } }, "at": { "p": [-728.5, -572.5] }, "face": 4.4 },
 			{ "when": { "byway": "fog_post" }, "at": { "p": [-566.6, -294.6] }, "face": 0.4 },
 			{ "at": { "p": [-561.5, -295.5] }, "face": 0.5 }
 		],

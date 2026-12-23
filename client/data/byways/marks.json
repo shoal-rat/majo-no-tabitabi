@@ -63,6 +63,10 @@
 			}
 		]
 	},
+	"pier_boat": {
+		"at": { "lm": "sea_pier", "x": 0, "z": 22.6 },
+		"pieces": [{ "k": "prop", "fn": "home_boat", "arg": false, "at": { "lm": "sea_pier", "x": 0, "z": 22.6, "water": true }, "face": 1.5708, "afloat": true }]
+	},
 	"mills": { "at": { "p": [2224, -434] }, "when": {}, "pieces": [{ "k": "mills", "quest": "mill_song", "up": { "p": [2205, -436], "r": 10 } }] },
 	"mill_song": { "at": { "p": [2224, -434] }, "pieces": [] },
 	"mill_chair": {
@@ -78,7 +82,7 @@
 				"k": "flock",
 				"quest": "more_sheep",
 				"pen": { "way": "eastFold", "x": 0, "z": 0, "rx": 9, "rz": 6.4, "gate": 0, "half": 0.34 },
-				"spots": [[-12, 27], [-4, 31], [7, 25], [14, 32], [-8, 39], [3, 41], [12, 44], [-16, 46], [6, 52]]
+				"spots": [[-34, 30], [-39, 36], [-31, 37], [30, 20], [36, 26], [28, 29], [-3, 58], [5, 64], [1, 69]]
 			}
 		],
 		"grass": [[{ "way": "eastFold", "x": 0, "z": 0 }, 7], [{ "way": "eastFold", "x": 0, "z": 9 }, 3]]

@@ -24,6 +24,7 @@ const READ := 7.0             # characters a second a player reads
 const LIMIT := 150.0          # game seconds one objective may take
 const LIMIT_HERD := 340.0
 
+var o_wall := Vector3.ZERO      # the middle of the fold
 var t
 var g
 var R
@@ -658,46 +659,83 @@ func _drive(o, f) -> void:
 	if f.g == null:
 		return
 	var gate: Vector3 = f.gate(2.0)
-	var mid := Vector3.ZERO
-	var n := 0
-	for i in f.g.agents.size():
-		if not f.inside[i]:
-			mid += Vector3(f.g.agents[i].x, 0, f.g.agents[i].z)
-			n += 1
-	if n == 0:
+	o_wall = f.pen.c
+	var packs := _packs(f)
+	if packs.is_empty():
 		# the cloud last
 		await _behind(o._cp, gate, 4.0)
 		return
-	mid /= n
-	var far = null
+	if packs.size() > 1:
+		# the smallest one over to the nearest other
+		packs.sort_custom(func(x, y): return x.n < y.n)
+		var one: Dictionary = packs.pop_front()
+		var to: Dictionary = packs[0]
+		for q in packs:
+			if q.mid.distance_to(one.mid) < to.mid.distance_to(one.mid):
+				to = q
+		await _behind(_tail(one, to.mid), to.mid, 3.6 + one.n * 0.4)
+		return
+	var it: Dictionary = packs[0]
 	var most := 0.0
+	var far: Vector3 = it.mid
+	for a in it.all:
+		var at := Vector3(a.x, 0, a.z)
+		if at.distance_to(it.mid) > most:
+			most = at.distance_to(it.mid)
+			far = at
+	if most > 6.0 + it.n * 0.4:
+		await _behind(far, it.mid, 4.0)
+	else:
+		await _behind(_tail(it, gate), gate, 4.0 + it.n * 0.4)
+
+
+## Between the middle of a pack and the one of them that is last on the way to `to`.
+func _tail(q: Dictionary, to: Vector3) -> Vector3:
+	var last: Vector3 = q.mid
+	for a in q.all:
+		var at := Vector3(a.x, 0, a.z)
+		if at.distance_to(to) > last.distance_to(to):
+			last = at
+	return q.mid.lerp(last, 0.6)
+
+
+## Those still outside, by who stands within 11 m of whom: [{all, n, mid}].
+func _packs(f) -> Array:
+	var left := []
 	for i in f.g.agents.size():
 		if not f.inside[i]:
-			var a = f.g.agents[i]
-			var d := Vector2(a.x - mid.x, a.z - mid.z).length()
-			if d > most:
-				most = d
-				far = a
-	if most > 5.0 + n * 0.5:
-		await _behind(Vector3(far.x, 0, far.z), mid, 4.5)
-	else:
-		await _behind(mid, gate, 4.0 + n * 0.45)
+			left.append(f.g.agents[i])
+	var out := []
+	while left.size():
+		var all := [left.pop_back()]
+		var k := 0
+		while k < all.size():
+			for i in range(left.size() - 1, -1, -1):
+				if Vector2(left[i].x - all[k].x, left[i].z - all[k].z).length() < 11.0:
+					all.append(left.pop_at(i))
+			k += 1
+		var mid := Vector3.ZERO
+		for a in all:
+			mid += Vector3(a.x, 0, a.z)
+		out.append({"all": all, "n": all.size(), "mid": mid / all.size()})
+	return out
 
 
 ## Stand on the far side of p seen from `to`, `d` metres off it, going round it when she is on the wrong side; there, walk at it.
 func _behind(p: Vector3, to: Vector3, d: float) -> void:
 	var u := Vector3(p.x - to.x, 0, p.z - to.z).normalized()
-	var at := p + u * d
 	var me := Vector3(P.pos.x - p.x, 0, P.pos.z - p.z)
 	if me.normalized().dot(u) < 0.55:
 		# round it, wide enough not to push it the wrong way
 		var side := u.cross(Vector3.UP)
 		if side.dot(me) < 0.0:
 			side = -side
-		at = p + (side * 0.6 + u * 0.8).normalized() * (d + 8.0)
-		await walk(at, {"r": 1.2, "sec": 0.6, "sprint": me.length() > 14.0})
+		await walk(p + (side * 0.6 + u * 0.8).normalized() * (d + 8.0), {"r": 1.2, "sec": 0.6, "sprint": me.length() > 14.0})
 	else:
-		await walk(p, {"r": 1.0, "sec": 0.4, "k": 0.7 if me.length() < 9.0 else 1.0})
+		var was: Vector3 = P.pos
+		await walk(p + u * 1.4, {"r": 0.6, "sec": 0.4, "k": 0.7 if me.length() < 9.0 else 1.0})
+		if flat(was) < 0.1 and me.length() > 3.0:
+			await go(P.pos + (P.pos - o_wall).normalized() * 9.0, {"r": 2.0})     # the wall of the fold is between them
 
 
 # ---- the star thread -------------------------------------------------------------------------------------------------
@@ -766,6 +804,105 @@ func _k_load(r, o, _how: String) -> void:
 	await go(o._node.global_position + Vector3(0, 0.1, 0), {"r": 1.4})
 	if await use("the barrow"):
 		await R.until(func(): return o.over or r.closed or not r.objs.has(o), 40.0)
+
+
+## The slow oven first; what is right comes out, in whatever oven. how "early": she looks too soon once · "burn": she lets
+## every one burn.
+func _k_bake(r, o, how: String) -> void:
+	var t0: float = R.game_time()
+	var early := how == "early"
+	while not o.over and not r.closed and r.objs.has(o) and R.game_time() - t0 < LIMIT:
+		await R.f(1)
+		var pick = null
+		for v in o._ovens:
+			if v.s == 0 and int(o.st.dough) > 0 and (pick == null or v.t > pick.t):
+				pick = v
+		var best := INF
+		for v in o._ovens:
+			if v.s == 0:
+				continue
+			var left: float = v.t - v.age      # until it is right
+			if early and v.s == 1 and left > 4.0:
+				pick = v
+				best = -1.0
+				early = false
+			elif v.s == 3 or (how != "burn" and left < flat(v.at) / 5.0 + 1.5 and left < best):
+				pick = v
+				best = -99.0 if v.s != 3 else -1.0
+		if pick == null:
+			# nothing to do yet: over to the one that is next
+			for v in o._ovens:
+				if v.s != 0 and v.t - v.age < best:
+					best = v.t - v.age
+					pick = v
+			if pick:
+				await go(pick.at + pick.b * Vector3(0, 0, 1.5), {"r": 0.5})
+				await still(0.2)
+			continue
+		var was: int = pick.s
+		await go(pick.at + pick.b * Vector3(0, 0, 1.5), {"r": 0.5})
+		if was == 1 and best < -1.0:
+			await R.until(func(): return pick.s == 2, 12.0)
+		await use("an oven")
+		await R.f(6)
+
+
+## Up on the broom, from one to the next.
+func _k_rise(_r, o, _how: String) -> void:
+	await go(o.place("at") + Vector3(0, 4.0, 0), {"air": true, "r": 4.0})
+	for k in 40:
+		if o.over or o._i >= o._notes.size():
+			break
+		var n: Dictionary = o._notes[o._i]
+		await fly_near(n.p + Vector3(0, -0.9, 0), 2.0)
+	await still(2.0, func(): return o.over)
+	P.dismount_broom("ground")
+	await go(o.place("at"), {"snap": true, "free": true})
+
+
+## Out to the bell, down to the water, then home a length ahead of the oars.
+func _k_guide(_r, o, _how: String) -> void:
+	out.far += 12.0      # s until a player has found the bell in the dark
+	await go(o._p + Vector3(0, 5.0, 0), {"air": true, "r": 9.0})
+	var t0: float = R.game_time()
+	var to: Vector3 = o.place("to")
+	while not o.over and o._dock < 0.0 and R.game_time() - t0 < LIMIT:
+		var gap: float = flat(o._p)
+		var u := Vector3(to.x - P.pos.x, 0, to.z - P.pos.z).normalized()
+		turn(P.pos + u * 20.0)
+		cam.pitch = -0.1
+		P.broom.heading = atan2(u.x, u.z)
+		P.broom.course = P.broom.heading
+		inp.sim_move(0.0, 1.0 if gap < 10.0 or (gap < 17.0 and P.broom.speed < 4.0) else 0.0)
+		inp.sim_up("jump")
+		inp.sim_up("descend")
+		if P.pos.y < o._p.y + 3.5:
+			inp.sim_down("jump")
+		elif P.pos.y > o._p.y + 7.5:
+			inp.sim_down("descend")
+		await R.f(1)
+	inp.sim_release_all()
+	await still(8.0, func(): return o.over)
+
+
+## Beside him, rubbing her eyes when they fall shut; how "nod": the first time she does not.
+func _k_tally(r, o, how: String) -> void:
+	await go(o.place("at"), {"r": 2.0})
+	var t0: float = R.game_time()
+	while not o.over and not r.closed and R.game_time() - t0 < LIMIT:
+		await R.f(2)
+		if o._sleep > 0.6 and o._nap <= 0.0 and (how != "nod" or int(o.st.get("miss", 0)) > 0):
+			await use("her eyes")
+
+
+func _k_call(_r, o, _how: String) -> void:
+	for k in 8:
+		if o.over or o._i >= o._pts.size():
+			break
+		out.far += 14.0      # s until a player has the direction
+		await go(o._pts[o._i] + Vector3(1.2, 0, 1.2), {"r": 1.0})
+		await still(1.0)
+	await still(2.0, func(): return o.over)
 
 
 # ---- looking and thinking --------------------------------------------------------------------------------------------

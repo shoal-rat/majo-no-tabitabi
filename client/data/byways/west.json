@@ -72,6 +72,21 @@
 					}
 				],
 				"fail": { "to": "letters", "do": [{ "say": { "dlg": "fog_post_scatter_quarry" } }] },
+				"next": [{ "to": "bell" }]
+			},
+			"bell": {
+				"enter": [{ "toast": "byways.fog_post.lost" }],
+				"all": [
+					{
+						"k": "call",
+						"pts": [{ "p": [-690, -538] }, { "p": [-707, -562] }, { "p": [-728.0, -571.0] }],
+						"r": 4.5,
+						"call": { "sfx": "bell_small", "every": 3.6, "vol": 1.0, "pitch": 0.92 },
+						"finds": ["capped_stump", "stamped_post", ""],
+						"says": ["byways.fog_post.bell1", "byways.fog_post.bell2", "byways.fog_post.bell3"],
+						"area": 34
+					}
+				],
 				"next": [{ "to": "door" }]
 			},
 			"letters": {

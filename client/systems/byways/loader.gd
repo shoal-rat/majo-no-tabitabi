@@ -7,7 +7,8 @@ extends RefCounted
 
 const DIR := "res://systems/byways/objectives/"
 const KINDS := ["talk", "search", "put", "carry", "escort", "chase", "tend", "build", "restore", "sneak", "defend", "listen",
-	"herd", "meet", "sketch", "deduce", "visit", "combo", "spin", "trail", "settle", "fight", "load", "cast"]
+	"herd", "meet", "sketch", "deduce", "visit", "combo", "spin", "trail", "settle", "fight", "load", "cast", "bake",
+	"rise", "call", "guide", "tally"]
 ## Kinds that can end in failure: they need an `else` (another thing to do in their place) or their node a `fail`, unless
 ## the row says it is `safe`.
 const CAN_FAIL := ["carry", "escort", "chase", "sneak", "defend", "spin", "load"]

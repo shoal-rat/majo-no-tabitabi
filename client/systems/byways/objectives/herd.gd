@@ -142,7 +142,7 @@ func _drive(f, dt: float) -> void:
 		elif at_door:
 			dir = to_gate.normalized()
 			want = 0.9
-		# in through the gap, round the wall everywhere else
+		# in through the gap; anywhere else along the wall until there is one
 		if m.x < 1.12 and absf(m.y) < f.pen.half * slack():
 			f.put_in(i)
 			run.vars["in"] = range(L.size()).filter(func(x): return f.inside[x])
@@ -154,9 +154,10 @@ func _drive(f, dt: float) -> void:
 			continue
 		if m.x < 1.16 and absf(m.y) >= f.pen.half * slack():
 			var out := Vector2(a.x - f.pen.c.x, a.z - f.pen.c.z).normalized()
-			a.x += out.x * (1.16 - m.x) * 4.0
-			a.z += out.y * (1.16 - m.x) * 4.0
-			dir += out + Vector2(-out.y, out.x) * signf(-m.y if absf(m.y) > 0.01 else 1.0)
+			var ease_out := (1.16 - m.x) * minf(4.0, dt * 60.0)
+			a.x += out.x * ease_out
+			a.z += out.y * ease_out
+			dir += out + Vector2(-out.y, out.x) * signf(m.y) * 1.6      # along it, to the gate
 			want = maxf(want, 1.0)
 		dir += push
 		if want > 0.0 and dir.length_squared() > 1e-4:

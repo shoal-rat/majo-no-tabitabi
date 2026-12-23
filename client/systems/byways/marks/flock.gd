@@ -8,6 +8,7 @@ var g                          # the led group (null while the life system is of
 var inside: Array = []
 var pen: Dictionary = {}       # {c, rot, rx, rz, gate, half}
 var led := false               # an objective moves them
+var busy := false              # … those in the fold too
 var hidden := 0
 var _H
 var _rest: Array = []          # where each one stands in the fold
@@ -83,9 +84,8 @@ func put_in(i: int) -> void:
 
 ## Nobody drives them: they stand and graze, in the fold they shift about a little.
 func tick(dt: float) -> void:
-	if g == null:
+	if g == null or busy:
 		return
-	_t -= dt
 	for i in g.agents.size():
 		var a = g.agents[i]
 		if inside[i]:

@@ -11,18 +11,33 @@
 						"mark": "fold_flock",
 						"pen": { "way": "eastFold" },
 						"n": 9,
-						"before": 330,
-						"least": 170,
-						"r": 62,
+						"before": 360,
+						"least": 270,
+						"r": 78,
 						"cloud": "with",
-						"cloud_at": { "way": "eastFold", "x": 5, "z": 27, "y": 1.2 },
+						"cloud_at": { "way": "eastFold", "x": 4, "z": 60, "y": 1.2 },
 						"soon": "byways.more_sheep.soon",
 						"cloud_in": "byways.more_sheep.cloud",
 						"var": "sheep",
 						"out": "lost"
 					}
 				],
-				"next": [{ "if": "sheep>=7", "to": "count" }, { "to": "lost" }]
+				"next": [{ "if": "sheep>=7", "to": "ask" }, { "to": "lost" }]
+			},
+			"ask": { "all": [{ "k": "talk", "npc": "bw_bruno", "dlg": "more_sheep_ask" }], "next": [{ "to": "tally" }] },
+			"tally": {
+				"all": [
+					{
+						"k": "tally",
+						"mark": "fold_flock",
+						"log": { "way": "eastFold", "x": 0, "z": 0.4 },
+						"at": { "p": [1258.3, -93.4] },
+						"r": 9,
+						"steps": [1, 1, 2, 1, -1, 1, 1, 1, 1, "c", 1],
+						"nod": "byways.more_sheep.nod"
+					}
+				],
+				"next": [{ "to": "count" }]
 			},
 			"count": { "all": [{ "k": "talk", "npc": "bw_bruno", "dlg": "more_sheep_count" }], "next": [{ "if": "cloud==free", "to": "end:free" }, { "to": "end:keep" }] },
 			"lost": {
