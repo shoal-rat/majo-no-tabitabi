@@ -179,7 +179,7 @@ export function shape(T) {
 		const g = open('calf_water', -520, 530, -1660, -1165), C = [6, -1200], RB = 262;
 		g.apply(g.grid((x, z, old) => {
 			const dx = x - C[0], dz = z - C[1], r = Math.hypot(dx * 0.78, dz * lerp(1, 1.12, ss(-90, 90, dx)));
-			let h = old;
+			let h = lerp(old, Math.min(old, -17), ss(-1296, -1316, z));   // (no rock stands in the ice)
 			if (dz < 40) {   // a spit that has grown from both ends, thick and thin, torn open where the tide runs
 				const wob = 74 * (fbm(x + 40, z, 1 / 190, 3) - 0.5) + 16 * (fbm(x, z, 1 / 50, 2) - 0.5), c = r + wob - RB;
 				const wide = 11 + 26 * fbm(x, z + 60, 1 / 120, 2) ** 1.3, gap = ss(34, 14, Math.abs((x - 118) + 0.25 * dz + 60)) + 0.7 * ss(16, 6, Math.abs(x + 236 + 0.4 * dz));
@@ -187,7 +187,7 @@ export function shape(T) {
 				h = Math.max(h, c > 0 ? top - 21 * ss(0, 74, over) : lerp(-8, top, ss(46, 0, over)));
 			}
 			const u = (x - 20) / 168, v = (z + 1168) / 104, rr = Math.hypot(u, v) + 0.22 * (fbm(x, z, 1 / 44, 3) - 0.5);   // the lobe of ice
-			if (rr < 1 && z < -1100) h = Math.max(h, 23 + 40 * (1 - rr * rr) - 9 * (1 - ss(0, 3.4, cells(x + 0.4 * z, z * 0.55, 21))) * ss(0.35, 0.95, rr));
+			if (rr < 1 && z < -1100) h = Math.max(h, 23 + 40 * (1 - rr * rr) - 1.5 * (1 - ss(0, 3.4, cells(x + 0.4 * z, z * 0.55, 21))) * ss(0.35, 0.95, rr));   // its broken towers are built on it (places/calf_water.gd)
 			return h;
 		}));
 		say(g, { centre: [6, -1330], r: 330, level: 0, ice: [20, -1168], spots: [spot('seal_bar', 150, -1440), spot('ice_hut', -330, -1215), spot('ice_arch', 20, -1262)] });
@@ -321,7 +321,7 @@ export function shape(T) {
 	// ==================================================================================================================
 	{
 		const g = open('white_combs', 0, 1110, 590, 1290), CD = Math.cos(0.42), SD = Math.sin(0.42), LV = 4.6, shore = (x) => 992 + 18 * Math.sin(x / 130) + 12 * Math.sin(x / 47);
-		g.apply(g.grid((x, z, old) => {
+		const bare = new Float32Array(g.nx * g.nz), dunes = g.grid((x, z, old, i, j) => {
 			const env = ss(40, 170, x + 90 * (fbm(x, z, 1 / 80, 2) - 0.5)) * ss(1085, 930, x + 110 * (fbm(x + 40, z, 1 / 80, 2) - 0.5));
 			if (env <= 0) return old;
 			const inl = 660 + 34 * Math.sin(x / 118 + 1) + 40 * (fbm(x, 3, 1 / 70, 2) - 0.5), a = ss(inl - 6, inl + 34, z);   // the old cliff the sand has come up to
@@ -337,8 +337,15 @@ export function shape(T) {
 			const sh = shore(x);   // a beach 46 m wide, then a shelf
 			sand = lerp(sand, lerp(5.2, -0.4, clamp((z - sh + 46) / 46, 0, 1)), ss(sh - 66, sh - 40, z));
 			if (z > sh) { const o = z - sh, e = o + 70 * (fbm(x, z, 1 / 110, 2) - 0.5); sand = Math.max(-17, -0.4 - 0.032 * o - 0.16 * Math.max(0, e - 105)); }
+			bare[j * g.nx + i] = a * env;
 			return lerp(old, sand, a * env);
-		}));
+		});
+		// a crest that runs across the grid climbs it in steps, and a low sun draws every one of them: rounded off, like the clay
+		for (let r = 0; r < 2; r++) for (const [dx, n, m] of [[1, g.nz, g.nx], [g.nx, g.nx, g.nz]]) for (let l = 0; l < n; l++) {
+			const o = dx === 1 ? l * g.nx : l; let a = dunes[o];
+			for (let k = 1; k < m - 1; k++) { const q = o + k * dx, b = dunes[q]; dunes[q] = lerp(b, 0.25 * a + 0.5 * b + 0.25 * dunes[q + dx], bare[q]); a = b; }
+		}
+		g.apply(dunes);
 		say(g, { centre: [520, 830], r: 500, level: LV, fins: [0, 1, 2, 3, 4, 5, 6].map((k) => ({ x: r1(470 + 34 * k + 4 * Math.sin(k * 2)), z: 1012 - 9 * Math.abs(k - 3) + 6 * k, h: r1(74 + 62 * Math.exp(-(((k - 3) / 2.1) ** 2))) })),
 			spots: [spot('buried_hamlet', 300, 760), spot('lagoon', 720, 820), spot('salt_sledges', 930, 900)] });
 	}

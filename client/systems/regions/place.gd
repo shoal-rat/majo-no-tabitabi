@@ -108,6 +108,18 @@ func sow(part_name: String, mesh: Mesh, rows: PackedFloat32Array, options := {})
 		_parts.append(["%s %d %d" % [part_name, key.x, key.y], mm, options])
 
 
+## The ground's normal, measured e metres to each side.
+func lie(x: float, z: float, e := 1.0) -> Vector3:
+	return Vector3(ground(x - e, z) - ground(x + e, z), 2.0 * e, ground(x, z - e) - ground(x, z + e)).normalized()
+
+
+## What lies on a slope with normal n and looks along yaw: its y is the normal, its z runs up or down with the ground.
+static func lying(n: Vector3, yaw: float) -> Basis:
+	var f := Vector3(sin(yaw), 0.0, cos(yaw))
+	f = (f - n * f.dot(n)).normalized()
+	return Basis(n.cross(f), n, f)
+
+
 ## A smooth round body: radius r, high from top to bottom. (No SphereMesh: a worker that asks one for its arrays waits for
 ## the main thread, which may be waiting for the worker.)
 static func orb(r: float, high: float, sides := 14, rows := 7) -> ArrayMesh:

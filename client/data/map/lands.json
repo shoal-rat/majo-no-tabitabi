@@ -238,15 +238,16 @@
 		},
 		{
 			"id": "calf_water",
-			"note": "a cold shore: slate, frost, cushion plants",
+			"note": "a cold shore: black sand, blown snow, cushion plants",
+			"strata": true,
 			"ground": "#8fae9a",
 			"second": "#dde5d6",
 			"tip": "#d0e0c8",
-			"rock": "#b0d0e4",
+			"rock": "#5c6470",
 			"share": 0.3,
 			"grass": { "height": 0.4, "density": 0.4, "droop": 0.5, "dry": 0.3, "clover": 0, "bare": 0.2, "stones": 0.5 },
 			"flowers": { "a": "#e8eef6", "b": "#8aa8e8", "cover": 0.12 },
-			"plants": { "cover": 0.2, "cushion": 0.6, "scree": 0.4 },
+			"plants": {"cover": 0.07, "cushion": 0.7, "scree": 0.3},
 			"at": [
 				[0, -1325, 450, 215]
 			]
@@ -284,7 +285,8 @@
 		},
 		{
 			"id": "white_combs",
-			"note": "white chalk downs: short turf, scars of bare chalk",
+			"note": "dunes of cream and rosy sand with rain water between them; short turf on what stands above it",
+			"strata": true,
 			"ground": "#6cae50",
 			"second": "#b4c860",
 			"tip": "#c6dc7c",
@@ -292,7 +294,7 @@
 			"share": 0.36,
 			"grass": { "height": 0.5, "density": 1, "droop": 0.6, "dry": 0.12, "clover": 0, "bare": 0.18, "stones": 0.12 },
 			"flowers": { "a": "#ffffff", "b": "#f29ab4", "cover": 0.2 },
-			"plants": { "cover": 0.14, "cushion": 0.45, "thrift": 0.35, "scree": 0.2 },
+			"plants": { "cover": 0.05, "plume": 0.7, "thrift": 0.3 },
 			"at": [
 				[555, 830, 530, 230]
 			]

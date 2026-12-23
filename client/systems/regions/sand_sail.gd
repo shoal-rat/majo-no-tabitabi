@@ -39,6 +39,7 @@ var _node: Node3D
 var _sail: MeshInstance3D
 var _fill := 0.0
 var _swing := 0.0
+var _tack := 1.0
 var _gust := 0.0
 var _hop := 0.0
 
@@ -252,7 +253,11 @@ func _touch(at: Vector3, wet: bool, _dt: float) -> void:
 		var cam = G.sys("camera")
 		if cam and hard > 0.45:
 			cam.fov_kick(0.25)
-	_v.y = 0.0
+	# what was falling into the slope runs on along it: a lee that is met well gives speed, a rise takes it
+	var n := _normal(at, wet)
+	var into := _v.dot(n)
+	if into < 0.0:
+		_v -= n * into
 
 
 func _tell(what: String, at: Vector3, k: float) -> void:
@@ -266,15 +271,17 @@ func place(dt: float) -> void:
 		return
 	var b = P.broom
 	var f := Vector2(sin(b.heading), cos(b.heading))
-	var fill := clampf(0.35 + 0.65 * f.dot(WIND) + _gust * 0.1, 0.12, 1.0)
-	_fill = lerpf(_fill, fill, 1.0 - exp(-3.0 * dt))
-	# it swings out on the side away from the wind
+	var astern := f.dot(WIND)
+	_fill = lerpf(_fill, clampf(0.35 + 0.65 * astern + _gust * 0.1, 0.12, 1.0), 1.0 - exp(-3.0 * dt))
+	# it stands out on the side away from the wind, the wider the more the wind comes from behind; at a gybe it goes over
 	var side := f.x * WIND.y - f.y * WIND.x
-	_swing = lerpf(_swing, clampf(-side * 1.1, -0.85, 0.85) - b.yaw_rate * 0.10, 1.0 - exp(-2.6 * dt))
+	if absf(side) > 0.10:
+		_tack = signf(side)
+	_swing = lerpf(_swing, _tack * lerpf(0.55, 1.22, clampf(0.5 + 0.5 * astern, 0.0, 1.0)) - b.yaw_rate * 0.10, 1.0 - exp(-4.0 * dt))
 	var lie := Basis(Vector3.UP, P.yaw) * Basis.from_euler(Vector3(P.pitch, 0.0, P.bank))     # as the player draws her
 	_node.transform = Transform3D(lie, P.visual_pos - lie.y * DECK)
 	_sail.rotation.y = _swing
-	_sail.set_instance_shader_parameter("fill", _fill)
+	_sail.set_instance_shader_parameter("fill", _fill * clampf(_swing * 3.0, -1.0, 1.0))
 
 
 # ---- its make --------------------------------------------------------------------------------------------------------
@@ -286,7 +293,7 @@ func _build(wood: Material, canvas: Material) -> void:
 	k.rng.seed = 41
 	sledge(k, Transform3D.IDENTITY, true)
 	var hull := MeshInstance3D.new()
-	hull.mesh = k.mesh()
+	hull.mesh = k.build()
 	hull.material_override = wood
 	_node.add_child(hull)
 	_sail = MeshInstance3D.new()

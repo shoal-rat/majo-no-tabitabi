@@ -196,10 +196,110 @@ func _course() -> void:
 
 
 # ---- near by ---------------------------------------------------------------------------------------------------------
+## Along the foot of the Slot's walls lies what the rain has brought down: low heaps of the same clay (the ground's own
+## shader gives them the bed they lie in), and tall grass between them.
+func _fallen() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 611
+	var heaps := PackedFloat32Array()
+	var tufts := PackedFloat32Array()
+	var way: Array = []
+	for t: Dictionary in row.get("trails", []):
+		if str(t.id) == "slot_way":
+			way = t.pts
+	for i in range(1, way.size()):
+		var a := Vector2(way[i - 1][0], way[i - 1][2])
+		var b := Vector2(way[i][0], way[i][2])
+		var n := maxi(1, int(a.distance_to(b) / 1.25))
+		var out := (b - a).normalized().orthogonal()
+		for q in n:
+			var c := a.lerp(b, (q + rng.randf()) / n)
+			for s: float in [-1.0, 1.0]:
+				var foot := _wall_foot(c, out * s)
+				if foot == Vector2.INF:
+					continue
+				var p := foot + out * s * rng.randf_range(-0.5, 0.55)
+				var size := rng.randf_range(0.75, 1.75)
+				var lean := Vector3(-out.x * s * 0.30, 1.0, -out.y * s * 0.30).normalized()
+				var turn := Basis(Quaternion(U_, lean)) * Basis(U_, rng.randf() * TAU)
+				heaps.append_array(row_of(Transform3D(turn.scaled(Vector3(size, size * rng.randf_range(0.6, 1.0), size)), on_ground(p.x, p.y, -0.12))))
+				if rng.randf() < 0.34:
+					var g := foot - out * s * rng.randf_range(0.5, 1.3)
+					tufts.append_array(row_of(Transform3D(Basis(U_, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.15)), on_ground(g.x, g.y, -0.04))))
+	sow("fallen clay", _clod(), heaps, {"finish": "rock", "to": 190.0, "cell": 90.0})
+	var k := Kit.new()
+	k.rng.seed = 21
+	for i in 22:                                             # a tussock with rosy plumes
+		var a := i * 2.4
+		var far_out: float = 0.16 + 0.42 * k.rng.randf()
+		var tall: float = 0.55 + 0.75 * k.rng.randf()
+		var tip := Vector3(sin(a) * far_out, tall, cos(a) * far_out)
+		k.limb(Vector3(sin(a) * 0.07, 0, cos(a) * 0.07), Vector3(tip.x * 0.35, tall * 0.66, tip.z * 0.35), tip, 0.012, 0.003, 3, Color("a8a35a").lerp(Color("d6bf7c"), k.rng.randf()))
+		if i % 3 == 0:
+			k.limb(tip * 0.97, tip + Vector3(tip.x * 0.2, 0.13, tip.z * 0.2), tip + Vector3(tip.x * 0.55, 0.24, tip.z * 0.55), 0.034, 0.006, 4, Color("e3a3a0").lerp(Color("f1d3c0"), k.rng.randf()))
+	sow("plumes", k.build(), tufts, {"to": 130.0, "cell": 90.0, "shadow": false})
+
+
+## From the middle of the way outward: where the ground begins to stand up. INF where there is no wall within 7 m.
+func _wall_foot(c: Vector2, out: Vector2) -> Vector2:
+	var last := ground(c.x, c.y)
+	for i in range(1, 15):
+		var p := c + out * 0.5 * i
+		var y := ground(p.x, p.y)
+		if y - last > 0.5:
+			return p - out * 0.35
+		last = y
+	return Vector2.INF
+
+
+## A lump of clay that has slid down and been rained on: a low uneven dome with a few cracks across it. The colour's blue 1
+## says it is ground (render/terrain.gdshader).
+static func _clod() -> ArrayMesh:
+	var p := PackedVector3Array()
+	var uv := PackedColorArray()
+	var tri := PackedInt32Array()
+	var n := 13
+	var rings := 5
+	p.append(Vector3(0.1, 0.62, 0.05))
+	for r in range(1, rings + 1):
+		var t := float(r) / rings
+		for i in n:
+			var a := TAU * i / n
+			var wide := 1.0 + 0.17 * sin(a * 3.0 + 0.7) + 0.10 * sin(a * 5.0 + 2.1)
+			var y := 0.62 * sqrt(maxf(0.0, 1.0 - t * t)) * (1.0 + 0.16 * sin(a * 4.0 + t * 5.0)) - 0.10 * t
+			p.append(Vector3(sin(a) * wide * t, y, cos(a) * wide * t))
+			var j := (i + 1) % n
+			if r == 1:
+				tri.append_array(PackedInt32Array([0, 1 + j, 1 + i]))
+			else:
+				var o := 1 + (r - 2) * n
+				tri.append_array(PackedInt32Array([o + i, o + n + j, o + n + i, o + i, o + j, o + n + j]))
+	var m := PackedVector3Array()
+	m.resize(p.size())
+	for i in tri.size() / 3:
+		var c := (p[tri[i * 3 + 2]] - p[tri[i * 3]]).cross(p[tri[i * 3 + 1]] - p[tri[i * 3]])
+		for e in 3:
+			m[tri[i * 3 + e]] += c
+	for i in m.size():
+		m[i] = m[i].normalized()
+	uv.resize(p.size())
+	uv.fill(Color(1, 1, 1, 1))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = p
+	arrays[Mesh.ARRAY_NORMAL] = m
+	arrays[Mesh.ARRAY_COLOR] = uv
+	arrays[Mesh.ARRAY_INDEX] = tri
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
 func near() -> void:
 	var top := on_ground(1306.0, 742.0)
 	part("line", {"to": 700.0, "shadow": false}).cord(_rope, 0.028, Color("cdb98d"), F.STRAW, 4)
 	_pocket_heaps()
+	_fallen()
 	solid_cylinder(top - U_ * 0.4, 3.2, 0.62)
 	solid_cylinder(top, 2.4, 5.4)
 	var k = part("rest", {"to": 240.0})

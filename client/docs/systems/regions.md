@@ -98,7 +98,7 @@ places for landmarks, small scenes and activities.
 | 碎星冰湖 calf_water | (6, -1330) | a glacier's snout, a lagoon, a black bar torn open by the tide | Jokulsarlon, Diamond Beach |
 | 低音岸 organ_shore | (1900, -860) | a cliff of basalt columns 40 to 60 m high, a causeway of their stumps, a round hall in the sea, a fan of columns 104 m high | Staffa, Giant's Causeway, Svartifoss, the fan at Yangnam, the Sea Organ of Zadar |
 | 染丘 painted_downs | (1640, 815) | three banded ridges with rills, a slot canyon, a hill wound like a spool | Zhangye, Painted Hills, Bryce |
-| 白梳滩 white_combs | (520, 830) | crescent dunes 15 to 28 m high with rain lagoons, seven fins in the surf | Lençóis Maranhenses |
+| 白梳滩 white_combs | (520, 830) | crescent dunes 15 to 28 m high with rain lagoons, seven fins in the surf, a hamlet half under the sand | Lençóis Maranhenses, Tottori, Porto Katsiki, Skagen |
 | 镜滩 glass_flats | (-2020, 330) | a tidal plain with creeks behind a low scarp, islets | Panjin, Uyuni, the Wadden Sea |
 | 灯芯泽 lampwick_fen | (-348, 62) | rings of long pools at 13.2 m round a tarn, strings of peat between them, islets with single pines | the raised bogs of Männikjärve and Endla, the Flow Country, Oze |
 | 天水阶 sky_stair | (-868, 78) | a hill of water terraces, 2.8 m a step, 76 m high | Honghe, Shiroyone Senmaida |
@@ -214,6 +214,21 @@ its vat therefore dyes the lengths behind it, a ribbon of the mast, every eighth
 bobbin down to the yard, and a streamer on the hill. The cloth gives way to her (`her`) and fills with a cast of wind (`gust`).
 From the Spindle's foot a course of cloth gates leads the broom through the Slot, out between floats on the sea and up to the
 bell on the saddle; the best time is kept, nothing depends on it.
+
+**白梳滩, the White Combs** (`places/white_combs.gd`, `places/buried_hamlet.gd`, `places/salt_sledges.gd`, `sand_sail.gd`):
+crescent dunes that lie across the island's wind, cream on the long back and rosy in the lee, with ripples the ground's shader
+writes (`render/dunes.gdshaderinc`), and rain water at 4.6 m in every hollow that is closed towards the sea (one `add_sheet`;
+`wet_cells()` floods the plan from the sea and keeps the rest). On a dune's back stand sledges with a sail at the head of three
+courses of nine pairs of ribbon poles, 0.7 to 0.8 km each, that all end in the salt-makers' yard. The sledge takes the reins of
+the broom (`broom.reins`): she keeps her riding seat, `sand_sail.gd` moves her. It slides down a slope, the wind at its back
+takes it up the next, over a crest it leaves the ground, and what is fast enough skims the water; between two poles the wind
+gives it 4 m/s. On average it is slower than the broom's cruise (12 to 13 m/s), so it is no short cut. Best times are kept.
+Out in the surf seven white fins stand side by side. The wind leaves them in seven strands (`render/wind_strand.gdshader`) that
+stream out over the sea; a broom that weaves through all six gaps, seaward through one and landward through the next, plaits
+them. The plait hangs there until the next day, and the region is hers.
+In 沙下村 the dune has walked into the houses. Five heaps of sand (their material is the ground's own) hide a weather vane, a
+door, a well, a boat's name board and a hopscotch; a cast of wind or two hands uncover them. Whoever lives behind the attic's
+half door knows what each was; when all five have been told of, lamps burn at night in the windows under water.
 
 ### Smaller places
 
@@ -338,5 +353,6 @@ stones, what a push and a gust do, sunset), `tests/test_long_edge.gd` (how far a
 `tests/test_cinder_crown.gd` (the wells, the orders, the bath, the glass, the crab's game),
 `tests/test_hollow_cedars.gd` (the steps in the tree, the light's way up the gorge, the jar, the hammocks),
 `tests/test_painted_downs.gd` (every earth can be reached, gates with room and a free line between them, a timed ride, a dyed yard),
+`tests/test_white_combs.gd` (rain water that does not run out, three courses really sailed, the plait, the five heaps),
 `tests/test_organ_shore.gd` (no step on the stair, the causeway or the way to the islet that would stop her, the phrases, the gate),
 `tests/test_trails.gd` (paths stay dry, off cliffs, hang together with the road, every board has a name).

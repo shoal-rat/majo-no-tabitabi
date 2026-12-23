@@ -156,7 +156,7 @@ void light() {
 		// light that has come through the cloth is the cloth's own colour, once more
 		vec3 lit = LIGHT_COLOR * sh * (front + through * (0.30 + 0.95 * ALBEDO));
 		// (and what lies in shade still has the bright yard behind it)
-		vec3 glow = mv_ambient_at(n, front, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(vec3(1.0), vec3(1.42, 1.24, 1.02), (1.0 - front) * mv_light.y);
+		vec3 glow = mv_ambient_at(n, front, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(vec3(1.0), vec3(1.72, 1.52, 1.27), (1.0 - front) * mv_light.y);
 		DIFFUSE_LIGHT += (lit + glow) / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);

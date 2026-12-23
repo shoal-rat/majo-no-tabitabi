@@ -1,0 +1,108 @@
+shader_type spatial;
+// White stone standing in the sea (systems/regions/places/white_combs.gd): chalk laid down in level beds, the hard ones a
+// little proud of the soft ones, a thin broken line of flint between some of them. Rain has drawn grey and ochre down its
+// face, the surf has bitten in at the foot and left it dark and green, gulls have whitened the crown. The sun on the sea
+// throws moving light up its shady side.
+// COLOR: r how open to the sky, g height 0..1, b the blade's own number / 8.
+render_mode depth_draw_opaque, cull_back, diffuse_lambert, specular_disabled;
+#include "res://render/look.gdshaderinc"
+#include "res://render/key_light.gdshaderinc"
+
+uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
+uniform vec3 pale = vec3(0.790, 0.752, 0.660);
+uniform vec3 warm = vec3(0.760, 0.640, 0.490);
+uniform vec3 cool = vec3(0.610, 0.640, 0.650);
+
+varying vec3 v_wp;
+varying vec3 v_n;
+varying float v_open;
+varying float v_play;                          // light off the water, 0..1
+
+float h1(float x) { return fract(sin(x * 91.17 + 4.1) * 43758.5453); }
+
+void vertex() {
+	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_open = COLOR.r;
+}
+
+// the noise laid on the wall from the side it faces; m: metres a tile, across and up
+vec4 on_wall(vec3 p, float side, vec2 m, float seed) {
+	return mix(texture(look_noise, p.xy / m + seed), texture(look_noise, p.zy / m + seed + 0.31), side);
+}
+
+void fragment() {
+	vec3 n = normalize(v_n);
+	float dist = length(VERTEX), px = max(length(dFdx(v_wp)), length(dFdy(v_wp)));
+	float side = smoothstep(0.36, 0.64, abs(n.x) / (abs(n.x) + abs(n.z) + 1e-4));
+	float near_ = 1.0 - smoothstep(0.05, 0.24, px), mid_ = 1.0 - smoothstep(0.25, 1.1, px);
+	vec4 broad = on_wall(v_wp, side, vec2(41.0, 67.0), COLOR.b * 3.0), mid = on_wall(v_wp, side, vec2(9.0, 7.0), 0.1), fine = on_wall(v_wp, side, vec2(1.9, 1.3), 0.7);
+	float y = v_wp.y;
+	// the beds: each its own thickness and its own white
+	float u = (y + 0.035 * v_wp.z + 1.5 * (broad.g - 0.5) + 0.35 * (mid.r - 0.5)) / 2.9, cell = floor(u), f = u - cell, wu = max(px * 1.2 / 2.9, 0.012);
+	float hard = h1(cell), flint = step(0.52, h1(cell * 1.7 + 2.0));
+	float tint = clamp(0.5 + 1.7 * (broad.r - 0.5) + 0.75 * (hard - 0.5), 0.0, 1.0);
+	vec3 c = mix(mix(cool, pale, smoothstep(0.05, 0.45, tint)), warm, 0.72 * smoothstep(0.60, 0.98, tint));
+	c *= 1.0 + 0.22 * (mid.g - 0.5) * mid_ + 0.20 * (fine.b - 0.5) * near_ + 0.07 * (hard - 0.5);
+	// a lip over a hollow at every joint, and the flint in some of them
+	float lip = smoothstep(1.0 - 0.16 - wu, 1.0 - wu * 0.5, f), under = 1.0 - smoothstep(0.02, 0.13 + wu, f);
+	n = normalize(n + vec3(0.0, 1.0, 0.0) * (0.50 * lip - 0.42 * under) * mid_ * (0.4 + 0.8 * hard) + (vec3(fine.r, fine.g, fine.b) - 0.5) * 0.34 * near_ + (mid.rgb - 0.5) * 0.30 * mid_);
+	c *= mix(1.0, 0.80, under * mid_) * mix(1.0, 1.05, lip * mid_);
+	float band = 1.0 - smoothstep(0.018, 0.034 + wu, abs(f - 0.045));
+	c = mix(c, vec3(0.150, 0.150, 0.160), flint * band * smoothstep(0.40, 0.58, fine.g * 0.5 + mid.b * 0.5) * 0.72 * (1.0 - smoothstep(0.10, 0.5, px)));
+	// cracks that run down through several beds
+	float crack = on_wall(v_wp, side, vec2(13.0, 96.0), 0.45).r;
+	crack = (1.0 - smoothstep(0.004 + 0.02 * px, 0.012 + 0.05 * px, abs(crack - 0.52))) * mid_;
+	c *= 1.0 - 0.46 * crack;
+	// rain: grey where it always runs, ochre where it has washed iron out of a bed
+	vec4 run = on_wall(v_wp, side, vec2(4.6, 74.0), 0.2);
+	c = mix(c, c * vec3(0.70, 0.73, 0.76), 0.62 * smoothstep(0.54, 0.78, run.g));
+	c = mix(c, c * vec3(1.04, 0.80, 0.56), 0.50 * smoothstep(0.58, 0.80, run.b) * smoothstep(0.35, 0.6, broad.b));
+	// gulls on the crown, the sea at the foot
+	c = mix(c, vec3(0.86, 0.85, 0.80), 0.7 * smoothstep(0.88, 0.985, COLOR.g + 0.10 * (run.r - 0.5)));
+	float wet = smoothstep(3.0, 1.0, y + 1.9 * (mid.g - 0.5) + 1.2 * (broad.g - 0.5));
+	c *= mix(vec3(1.0), vec3(0.46, 0.45, 0.42), wet);
+	c = mix(c, vec3(0.120, 0.172, 0.052) * (0.7 + 0.7 * fine.g), smoothstep(1.7, 0.4, y + 1.1 * (mid.r - 0.5)) * smoothstep(0.34, 0.56, mid.b * 0.6 + fine.r * 0.4) * 0.8);
+	c *= mix(0.74, 1.0, COLOR.r);
+	ALBEDO = c;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	// what the waves send up: a net of light that wanders, thinner the higher it gets
+	float t = mv_wind.w;
+	vec2 q = mix(v_wp.xy, v_wp.zy, side) * vec2(1.0, 0.62);
+	float net = abs(texture(look_noise, q / 7.3 + vec2(t * 0.013, -t * 0.021)).r - texture(look_noise, q / 5.9 - vec2(t * 0.017, t * 0.012) + 0.5).g);
+	v_play = mix(0.34, smoothstep(0.135, 0.0, net) + 0.12, near_ * 0.6 + mid_ * 0.4) * exp(-max(y - 0.6, 0.0) / 13.0);
+	ROUGHNESS = 1.0;
+	METALLIC = 0.0;
+	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, dist);
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	mv_key_layer = mv_key_terms(FOG, EMISSION);
+	FOG = vec4(0.0);
+	EMISSION = vec3(0.0);
+#endif
+	ALBEDO = mv_surface_out(ALBEDO);
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	if (LIGHT_IS_DIRECTIONAL) {
+		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp);
+		float form = smoothstep(-0.08, 0.78, ndl), plane = smoothstep(0.02, 0.20, ndl);
+		float sun = mix(form, plane, 0.34) * sh * smoothstep(0.0, 0.16, ndl + 0.04);
+		vec3 light = LIGHT_COLOR * sun;
+		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * clamp(ndl * 0.7 + 0.45, 0.0, 1.0);
+		light += LIGHT_COLOR * rim * 0.22 * sh;
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		light += mv_ambient_at(nw, sun, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(0.62, 1.10, v_open);
+		// white stone lights itself: what one side sends to the sea comes back to the other
+		light += LIGHT_COLOR * vec3(0.105, 0.118, 0.120) * (1.0 - sun) * mv_light.y;
+		light += LIGHT_COLOR * vec3(0.46, 0.60, 0.56) * v_play * (1.0 - 0.75 * sun) * mv_light.y;
+		DIFFUSE_LIGHT += light / PI;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
+#endif
+	} else {
+		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(ndl * 0.75 + 0.25, 0.0, 1.0) / PI;
+		DIFFUSE_LIGHT += e * mv_roll_k(e * ALBEDO, 0.9, 1.6);
+	}
+}

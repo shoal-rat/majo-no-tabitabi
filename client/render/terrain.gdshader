@@ -20,6 +20,8 @@ render_mode diffuse_lambert, specular_disabled;
 #include "res://render/marks.gdshaderinc"
 #include "res://render/rock.gdshaderinc"
 #include "res://render/strata.gdshaderinc"
+#include "res://render/dunes.gdshaderinc"
+#include "res://render/cold_shore.gdshaderinc"
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform bool has_field = false;
@@ -61,6 +63,7 @@ varying vec3 v_wn;
 varying float v_lawn;   // r18: how much of the fragment is open lawn, for its shade in light()
 varying vec3 v_rock;    // for light(): how much of it is bare rock, how open to the sky (its joints, feet and undersides), and
                         // how much of it a cliff in the ground's own tiles,
+varying float v_round;                      // bare clay and sand: no planes, no grid (0..1)
 varying vec3 v_wall;    // whose whole wall faces this way (view space)
 varying vec4 v_col;     // the landform meshes' paint (systems/world/landforms.gd): r 0 = hanging roots, g 1 - weathered top, b its kind
                         // (terrain tiles carry no colours: white, plain rock)
@@ -211,6 +214,7 @@ vec3 tr_shingle(vec3 c, vec2 xz, float k, float cover, float amount, float px) {
 	float top = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d), foot = 1.0 - smoothstep(0.75, 1.5, length(o + sun * 0.45));
 	vec3 stone = mix(vec3(0.5, 0.5, 0.5), mix(vec3(0.68, 0.61, 0.5), vec3(0.46, 0.34, 0.26), step(0.7, fract(a * 3.1))), step(0.35, fract(a * 1.7)));
 	stone *= (0.7 + 0.4 * fract(a * 5.3)) * (1.0 + 0.5 * dot(o, sun) * smoothstep(0.35, 0.95, d));
+	stone *= mix(vec3(1.0), c / max(mv_lum(c), 0.04), 0.38);   // (stones wear the dust of the ground they lie on)
 	return mix(c * (1.0 - 0.5 * foot * amount), stone, top * amount);
 }
 
@@ -294,14 +298,23 @@ void fragment() {
 	float on_ground = step(0.75, v_col.b);   // 0: a landform's mesh
 	// a tile's own plane where a cliff drops a whole step of the grid: the corners' normals there still look up, and
 	// would stripe the wall with turf
-	// coloured clay in level beds (the painted downs, this corner of the island only: render/strata.gdshaderinc). It is
-	// round, whatever the grid makes of it.
-	float clay = 0.0;
-	if (xz.x > 980.0 && xz.y > 460.0)
-		clay = smoothstep(0.25, 0.75, 1.0 - texture(mv_land, vec3((xz + 2560.0) / 5120.0, 7.0)).a + 0.6 * (n1 - 0.5)) * on_ground * smoothstep(1.2, 4.0, h);
+	// the island's south-eastern shore is bare: dunes (render/dunes.gdshaderinc), further east coloured clay in level beds
+	// (render/strata.gdshaderinc). Both are round, whatever the grid makes of them.
+	float clay = 0.0, dune = 0.0;
+	if (xz.x > -80.0 && xz.y > 460.0) {
+		float bare_k = smoothstep(0.25, 0.75, 1.0 - texture(mv_land, vec3((xz + 2560.0) / 5120.0, 7.0)).a + 0.6 * (n1 - 0.5)) * on_ground;
+		clay = bare_k * smoothstep(1.2, 4.0, h) * smoothstep(1050.0, 1115.0, xz.x + 60.0 * (n1 - 0.5));
+		dune = bare_k * smoothstep(1115.0, 1050.0, xz.x + 60.0 * (n1 - 0.5));
+	}
+	// and behind the Frostwatch the shore is black sand, snow and a glacier (render/cold_shore.gdshaderinc)
+	float cold = 0.0, ice = 0.0;
+	if (xz.y < -1120.0 && abs(xz.x) < 560.0) {
+		cold = smoothstep(0.25, 0.75, 1.0 - texture(mv_land, vec3((xz + 2560.0) / 5120.0, 7.0)).a + 0.6 * (n1 - 0.5)) * on_ground;
+		ice = cold * smoothstep(1.10, 1.03, length((xz - vec2(20.0, -1168.0)) / vec2(168.0, 104.0)) + 0.14 * (n1 - 0.5)) * smoothstep(7.0, 12.0, h);
+	}
 	vec3 wdx = dFdx(v_wp), wdy = dFdy(v_wp);
 	vec3 lay = normalize(cross(wdy, wdx) + vec3(0.0, 1e-9, 0.0));
-	lay = normalize(mix(v_wn, lay * sign(lay.y + 1e-9), on_ground * (1.0 - clay) * smoothstep(0.6, 0.35, abs(lay.y))));
+	lay = normalize(mix(v_wn, lay * sign(lay.y + 1e-9), on_ground * (1.0 - max(max(clay, dune), ice)) * smoothstep(0.6, 0.35, abs(lay.y))));
 	float slope = 1.0 - lay.y;
 	// r21: a landform's talus (map_tint.w, the Frostwatch): pale scree from ~28 deg, in long tongues down the fans (35 round
 	// the mountain's foot, 11 m wide and less) that the grass runs up between
@@ -321,6 +334,8 @@ void fragment() {
 	float outcrop = 1.0 - step(0.12, v_col.b);   // a broken piece of the face: stone on its upper side too
 	float shelf = (1.0 - outcrop) * (1.0 - step(0.38, v_col.b));   // a landform's narrow ledge: turf in clumps
 	rock = max(rock, outcrop);
+	rock *= 1.0 - max(dune, cold * smoothstep(9.0, 5.0, h)) * smoothstep(0.42, 0.28, slope);
+	rock *= 1.0 - ice;
 	// the land's own ground (mv_meadow, shared with the blades' roots); round a chapter's season it stays the home meadow
 	float g1 = textureLod(ground_noise, xz / 270.0 + 0.31, 2.0).g, g2 = texture(ground_noise, xz / 57.0 + 0.77).b;
 	float n3 = texture(ground_noise, xz / 9.1).r, n4 = texture(ground_noise, xz / 23.0 + 0.45).g;
@@ -362,7 +377,17 @@ void fragment() {
 	c = mix(c, humus, wood * gaps * 0.76);
 	// (from afar the few bare spots of a rich meadow close; a stony land keeps its earth)
 	bald *= mix(0.85, 0.65 * (1.0 - smoothstep(0.5, 0.62, land_b.a)), smoothstep(12.0, 50.0, dist));
-	vec3 beds = vec3(0.0);                      // whatever slopes on the clay lies bare
+	vec3 beds = vec3(0.0), sand_c = vec3(0.0), sand_n = vec3(0.0);
+	if (dune > 0.0) {
+		sand_c = mv_dunes(look_noise, v_wp, lay, g1, px, stroke, sand_n);
+		bald = max(bald, dune);
+	}
+	vec3 cold_c = vec3(0.0), cold_n = vec3(0.0);
+	if (cold > 0.0) {
+		cold_c = mv_cold(look_noise, v_wp, lay, ice, px, stroke, cold_n);
+		bald = max(bald, cold);
+	}
+	// (whatever slopes on the clay lies bare)
 	if (clay > 0.0) {
 		beds = mv_beds(v_wp, rise_px, g1, n3, stroke);
 		bald = max(bald, clay * smoothstep(0.015, 0.07, slope + 0.06 * (n4 - 0.42) + 0.05 * stroke));
@@ -495,6 +520,9 @@ void fragment() {
 		soil *= mix(vec3(0.66, 0.7, 0.8), mix(vec3(0.96, 0.97, 1.0), vec3(1.2, 1.12, 0.98), smoothstep(0.4, 0.62, n1)), smoothstep(0.3, 0.95, bald + grit));
 		c = mix(c, mix(soil, c, (0.18 + 0.5 * smoothstep(0.02, 0.1, grit)) * (1.0 - 0.8 * clay)), smoothstep(0.4, 0.6, bald + (0.5 - tuft) * 0.9 + 1.6 * grit));
 	}
+	c = mix(c, sand_c, dune);
+	c = mix(c, cold_c, cold);
+	path *= 1.0 - max(0.90 * dune, 0.75 * cold) * (1.0 - pave);      // (feet leave only a trace in it)
 	vec3 stone = mix(STONE_B, STONE_A, 0.5 + (n3 - 0.5) * 0.6);
 	float moss = 0.0;
 	bool stone_plaza = plaza > 0.002 && set_kind != 1.0 && set_kind != 3.0 && set_kind != 4.0;
@@ -854,7 +882,7 @@ void fragment() {
 	c *= mix(vec3(1.0), FROST_SHADE, frost * grassy * (1.0 - smoothstep(3.0, 6.0, dist)));
 	// the lawn's relief normal (web: gentle, the toon ramp turns strong relief into speckle)
 	vec2 dn = (dn_acc.xy * 2.0 - 1.0) * 0.55 * (1.0 - smoothstep(TR_NEAR * 0.5, TR_NEAR * 0.95, dist)) * grassy;
-	ridge_n += vec3(dn.x, 0.0, dn.y) + rock_n;
+	ridge_n += vec3(dn.x, 0.0, dn.y) + rock_n + (sand_n * dune + cold_n * cold) * (1.0 - rock);
 	// The far field is its blades' tips: the land's tip colour comes up over the ground's from 8 m on, the wind runs
 	// through it in crests, and a flower drift lies on it as a patch of its colour (near by, as heads in the lawn).
 	if (grassy > 0.01) {
@@ -945,6 +973,7 @@ void fragment() {
 	if (dot(ridge_n, ridge_n) > 1e-6) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_wn + ridge_n), 0.0)).xyz);
 	// (shadows are looked up 3 m in front of a cliff, or the grid's flutes stripe it with their own)
 	v_wall = (VIEW_MATRIX * vec4(off_wall, 0.0)).xyz;
+	v_round = max(max(clay, dune), ice);
 	LIGHT_VERTEX = VERTEX + 3.0 * v_wall;
 	vec3 vd = normalize(v_wp - cam);
 	EMISSION = mix(mv_fog_col, mv_hemi_sky * 0.35, 0.4) * puddle * (0.06 + 0.3 * pow(clamp(1.0 + vd.y, 0.0, 1.0), 3.0))
@@ -969,6 +998,8 @@ void light() {
 		float facing = dot(v_wall, L) / max(v_rock.z, 0.01);
 		float sh = mix(ATTENUATION, smoothstep(-0.3, -0.02, facing), v_rock.z * (1.0 - smoothstep(0.2, 0.5, facing)))
 			* mv_cloud_shadow(look_noise, v_wp);
+		// (on a round slope the grid's triangles would show where the sun leaves it: there it fades out before they shadow each other)
+		sh *= mix(1.0, smoothstep(0.0, 0.22, ndl), v_round);
 		float lit = smoothstep(-0.03 - 0.09 * v_rock.x, 0.09 + 0.2 * v_rock.x, ndl) * sh;   // (rock has faces in half light)
 		float soft = clamp((ndl + 0.4) / 1.4, 0.0, 1.0);
 		float inc = clamp(ndl, 0.0, 1.0);
