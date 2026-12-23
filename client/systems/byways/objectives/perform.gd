@@ -10,7 +10,7 @@ const LEAD := 2.4              # s before the first beat
 const WIDE := 0.21
 
 var _on := false
-var _armed := false
+var _tap := false
 var _t := 0.0
 var _notes: Array = []
 var _echoes: Array = []
@@ -23,7 +23,7 @@ var _strip
 func enter(_restore: bool) -> void:
 	B.marks.need(str(d.mark))
 	hot(place("stand") + Vector3(0, 0.9, 0), str(d.get("prompt", "baton")), _sit, {"radius": 2.8, "priority": 6, "enabled": func(): return not _on and B.can_talk() and not over})
-	own_key("batonOn", func(): return _on)
+	own_key("batonOn", func(): return _on, func(): _tap = true)
 
 
 func _choir():
@@ -36,7 +36,7 @@ func _sit() -> void:
 	_notes = _pick(d.verse)
 	_echoes = _pick(d.get("echo", []))
 	_on = true
-	_armed = false
+	_tap = false
 	_strip = Strip.new()
 	B.root.add_child(_strip)
 	_top()
@@ -74,9 +74,8 @@ func tick(dt: float, near: bool) -> int:
 	hear(place("stand"), 60.0)
 	_t += dt
 	var wide := WIDE * slack()
-	var I = G.sys("input")
-	var press: bool = _armed and I != null and I.pressed("interact")
-	_armed = true
+	var press := _tap
+	_tap = false
 	var best := -1
 	var left := 0
 	for i in _due.size():

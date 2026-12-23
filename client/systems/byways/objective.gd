@@ -163,8 +163,9 @@ func hot(at, prompt: String, fn: Callable, o := {}):
 
 
 ## While she is bent over something the key is its own, whoever stands beside her, and the prompt says what it does there.
-func own_key(prompt: String, on: Callable) -> void:
-	hot(func(_o): return pl().pos, prompt, func(): pass, {"radius": 9.0, "priority": 9, "enabled": on})
+## tap: called at each press (the hotspot has taken it: nobody else reads it any more; holding is read with held()).
+func own_key(prompt: String, on: Callable, tap := func(): pass) -> void:
+	hot(func(_o): return pl().pos, prompt, tap, {"radius": 9.0, "priority": 9, "enabled": on})
 
 
 func unhot(h) -> void:
