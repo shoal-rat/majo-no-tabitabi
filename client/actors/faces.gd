@@ -90,17 +90,9 @@ static func paint(m: ShaderMaterial, part: int, r: Dictionary) -> void:
 		if r.has(k):
 			m.set_shader_parameter(TINT[k], Color(str(r[k])))
 	if part == 1:
-		m.set_shader_parameter("face_lines", _lines())
+		m.set_shader_parameter("face_lines", load(LINES))
 	if part < 6:
 		m.set_shader_parameter("alpha_scissor", 0.0)   # drawn shapes with real edges, nothing to cut out
-
-
-static func _lines() -> Texture2D:   # TEMP until the import has run
-	if FileAccess.file_exists("res://.godot/imported/face_lines.png-%s.ctex" % LINES.md5_text()):
-		return load(LINES)
-	var img := Image.load_from_file(ProjectSettings.globalize_path(LINES))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
 
 
 static func _give(m: ShaderMaterial, part: int, r: Dictionary, names: Dictionary) -> void:

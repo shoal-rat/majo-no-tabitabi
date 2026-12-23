@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://jd2p4spro8qg"
+path="res://.godot/imported/face_lines.png-9d11bb681c98a848512072690178b62c.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://render/tex/face_lines.png"
+dest_files=["res://.godot/imported/face_lines.png-9d11bb681c98a848512072690178b62c.ctex"]
 
 [params]
 

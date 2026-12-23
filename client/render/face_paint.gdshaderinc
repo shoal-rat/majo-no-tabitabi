@@ -41,10 +41,11 @@ vec3 face_ink_shape(vec3 p, vec2 uv, vec2 ink, vec4 f_lash, vec4 f_brow) {
 		}
 	} else if (ink.y < 1.5) {
 		// one point down along the outer edge of the eye, thinning out under the iris
-		float w = smoothstep(0.35, 1.0, u);
+		float w = smoothstep(0.35, 1.0, u), gone = 1.0 - smoothstep(0.16, 0.46, u);
 		if (ink.x > 0.5) o += f_lash.w * vec2(0.0012 * w, -0.0016 * w * (1.0 - 0.35 * smoothstep(0.85, 1.0, u)));
-		else o.y += 0.0002;
-		z = -0.004 * (1.0 - smoothstep(0.16, 0.46, u));
+		else o.y += 0.0002 * (1.0 - gone);
+		o.y += (ink.x > 0.5 ? 1.0 : -1.0) * gone * (0.00005 + 0.00028 * u + 0.00027 * u * u);
+		z = -0.004 * (1.0 - smoothstep(0.08, 0.30, u));
 	} else if (ink.y < 2.5) {
 		float half_w = u < 0.04 ? 0.0001 : 0.0003 + 0.00082 * smoothstep(0.04, 0.30, u) - 0.00062 * smoothstep(0.4, 1.0, u);
 		float want = 0.00115 * f_brow.x * smoothstep(-0.02, 0.22, u) * (1.0 - 0.86 * smoothstep(0.45, 1.0, u));
@@ -82,7 +83,7 @@ vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, 
 	float r = length(q), t = q.y * 0.5 + 0.5;
 	float near = 1.0 - smoothstep(1.6, 5.0, far);
 	vec3 c = mix(deep, clear, smoothstep(0.10, 0.56, t));
-	c = mix(c, pool, smoothstep(0.50, 0.92, t + 0.05 * (1.0 - q.x * q.x)));
+	c = mix(c, pool, smoothstep(0.54, 0.98, t + 0.05 * (1.0 - q.x * q.x)));
 	// fine rays from the pupil into the pool
 	float a = atan(q.x, q.y);
 	float ray = sin(a * 13.0 + 1.7 * sin(a * 3.0)) * 0.5 + 0.5;
@@ -111,7 +112,7 @@ vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, 
 // The white: warm paper, a lilac shade thrown by the upper lid. p: bind space
 vec3 face_white(vec3 p) {
 	float s = (abs(p.x) - 0.0145) / 0.039;
-	vec2 lid = face_lids(s);
+	vec2 lid = face_lids(clamp(s, 0.14, 0.86));
 	float h = (lid.x - p.y) / 0.0264;
 	vec3 c = mix(vec3(0.62, 0.55, 0.70), vec3(0.955, 0.915, 0.905), smoothstep(0.06, 0.42, h));
 	c = mix(c, vec3(0.88, 0.70, 0.68), 0.35 * smoothstep(0.80, 1.02, s));
@@ -138,7 +139,7 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	vec2 q = (p - vec2(0.0445, 1.3685)) / vec2(0.0225, 0.0125);
 	float blush = exp(-1.35 * dot(q, q));
 	float warm = f_skin.x * (1.0 + 0.9 * mood.x);
-	c *= mix(vec3(1.0), vec3(1.03, 0.60, 0.60), clamp(blush * 0.62 * warm, 0.0, 1.0));
+	c *= mix(vec3(1.0), vec3(1.03, 0.60, 0.60), clamp(blush * 0.74 * warm, 0.0, 1.0));
 	float hatch = (p.x - 0.0445 + 0.45 * (p.y - 1.3685)) / 0.0052;
 	float stroke = 1.0 - smoothstep(0.10, 0.19, abs(fract(hatch + 0.5) - 0.5));
 	stroke *= (1.0 - smoothstep(0.55, 0.95, length((p - vec2(0.0445, 1.3690)) / vec2(0.0140, 0.0062)))) * (1.0 - smoothstep(0.35, 0.9, fwidth(hatch)));
@@ -171,6 +172,6 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 	float inside = smoothstep(-0.00042, -0.00012, min(lid.x - p.y, p.y - lid.y)) * step(0.0145, p.x) * step(p.x, 0.0535);
 	ink *= 1.0 - inside;
 	c = mix(c, mix(vec3(0.60, 0.50, 0.62), vec3(0.86, 0.76, 0.76), smoothstep(0.001, 0.013, lid.x - p.y)), inside);
-	vec3 inked = p.y < 1.36 ? base * vec3(0.55, 0.26, 0.24) : base * vec3(0.10, 0.055, 0.085);
+	vec3 inked = p.y < 1.36 ? base * vec3(0.42, 0.17, 0.17) : base * vec3(0.10, 0.055, 0.085);
 	return mix(c, inked, ink);
 }
