@@ -398,10 +398,16 @@ void light() {
 				float band = key * (1.0 - key) * 4.0;
 				plane += vec3(0.30, 0.09, 0.05) * band * smoothstep(0.16, 0.85, shadow);
 			}
+			if (face_part == 6) {
+				// an open mouth lies in the light of its face: under a brim it falls as far as the cheeks do, no further
+				key = smoothstep(0.13, 0.84, shadow);
+				plane = mix(vec3(0.51, 0.42, 0.42), vec3(0.85), key);
+			}
 		}
 		float mn = ndl;
 		float mb = 0.07 + 0.64 * smoothstep(-0.07, 0.09, mn) + 0.13 * smoothstep(0.27, 0.78, mn);
 		if (kind == 2 && cel_q.w > 0.5) mb = mix(0.19, 0.80, v_paint) + 0.22 * edge_l;
+		if (face_part == 6) mb = 0.55;
 		float mk = mv_moon_k();
 		vec3 direct = a * Lc * mix(plane, vec3(mb * shadow), mk) / PI;
 		float lit_side = smoothstep(-0.25, 0.5, ndl) * smoothstep(0.16, 0.85, shadow);

@@ -101,7 +101,8 @@ shares.
 - A beaming mouth (`face_smile`): the dialogue shape parts the lips by 4 mm, as much as the teeth fill. With joy above a third the lower
   lip sinks 5 mm further, the tongue comes up behind it, and the teeth are a band under the upper lip. `smiles` holds the line
   between the lips of each rig (heads are fitted differently): what lies below it moves. Another fit of a mouth means new numbers there.
-- The hollow of the mouth comes up to the corners of the lips in every shape, so from the side nobody looks past it. The line of the
+- The hollow of the mouth comes up to the corners of the lips in every shape, so from the side nobody looks past it. An open
+  mouth takes the light of its face, not of its own hollow (`light()` in `cel.gdshader`): under a brim it was nearly black. The line of the
   lips is drawn on the skin and parts with them.
 - The Compatibility renderer carries 16 varyings at most and `cel.gdshader` is that full: lashes and brows borrow the hair's
   `v_strand`. One too many and every person is grey on the web and on Android, with no word on the desktop
