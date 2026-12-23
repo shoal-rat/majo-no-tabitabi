@@ -184,6 +184,8 @@ var _guard: Array = []           # [x, z, r]: discs magic never reshapes (web gr
 var _story := PackedVector2Array() # the web JOURNEY_ANCHORS (protectionAt)
 var _fix: Dictionary = {}        # chunk key -> [fix rows] (data/world_fixes.json "instances": drop / move one instance)
 var trunks := preload("res://systems/world/trunk_layout.gd").new()
+var stones := preload("res://systems/world/trunk_layout.gd").new()   # the same link for the boulders that were moved
+var bake_fixes := preload("res://systems/world/bake_fixes.gd").new()   # what is cut from the static chunks, and solids they lack
 const Woods := preload("res://systems/world/woods.gd")
 var woods := Woods.new()
 var _fix_zones: Array = []       # data/world_fixes.json "grass_clear": paved ground the bake's clearings miss
@@ -468,7 +470,8 @@ func _load_tables() -> void:
 	for row in ci.get("chunks", []):
 		_cols[row.key] = row
 		_col_key[Vector2i(int(row.i), int(row.j))] = str(row.key)
-	_flora_tag = (ci.get("tags", []) as Array).find("flora")
+	bake_fixes.tags = ci.get("tags", [])
+	_flora_tag = bake_fixes.tags.find("flora")
 	for row in _json("parts.json", {}).get("parts", []):
 		if not _parts.has(row.key):
 			_parts[row.key] = []
@@ -645,8 +648,11 @@ func _load_fixes() -> void:
 				for row in inst[k]:
 					if _is_tree(str(row.proto)):
 						trunks.add(str(k), row)
-					else:
-						_fix.get_or_add(str(k), []).append(row)
+						continue
+					_fix.get_or_add(str(k), []).append(row)
+					if _protos.get(str(row.proto), {}).get("def", {}).get("kind", "") == "rock":
+						stones.add(str(k), row)
+	bake_fixes.setup(f)
 	var fit = f.get("fit", {})
 	if fit is Dictionary:
 		for k in fit:
@@ -809,7 +815,7 @@ func _fit_block(proto: String, buf: PackedFloat32Array, stride: int) -> PackedFl
 func placed_cylinders(key: String, raw: Array) -> Array:
 	var patch: bool = _mp != null and _mp.touches(key)
 	var garden := key == "18_10"
-	if not (patch or garden or woods.ok or trunks.has(key)):
+	if not (patch or garden or woods.ok or trunks.has(key) or stones.has(key)):
 		return raw
 	var out := []
 	for c in raw:
@@ -820,6 +826,8 @@ func placed_cylinders(key: String, raw: Array) -> Array:
 				c = _mp.ground_cyl(c, self)
 			if not c.is_empty() and trunks.has(key) and (c.size() < 7 or int(c[6]) == 0):
 				c = trunks.collider(self, key, c)
+			elif not c.is_empty() and stones.has(key):
+				c = stones.collider(self, key, c)
 			if c.is_empty():
 				continue
 		out.append(c)
@@ -1901,6 +1909,7 @@ func _on_loaded(path: String, res) -> void:
 			return
 		var t0 := Time.get_ticks_usec()
 		var n: Node3D = (res as PackedScene).instantiate()
+		bake_fixes.cut(key, n)
 		_apply_materials(n)
 		var fields: Array = []
 		if _mp and _mp.touches(key):
@@ -2766,7 +2775,7 @@ func _load_colliders(key: String) -> void:
 		return
 	var path := _col_path(key)
 	if path != "":
-		_build_colliders(key, _read_colliders(path))
+		_build_colliders(key, bake_fixes.collision(key, _read_colliders(path)))
 
 
 func _col_path(key: String) -> String:
@@ -2777,7 +2786,7 @@ func _col_path(key: String) -> String:
 
 ## Worker thread: read and parse one collider chunk; the body is built on the main thread.
 func _parse_cols_task(key: String, path: String, ver: int) -> void:
-	var data = _read_colliders(path)
+	var data = bake_fixes.collision(key, _read_colliders(path))
 	if data is Dictionary:
 		data.cyls = placed_cylinders(key, data.get("cyls", []))
 	_mutex.lock()

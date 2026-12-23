@@ -286,10 +286,20 @@ The baked world is generated, so the client corrects it at load (systems/world);
 - `instances`: per chunk key, `{proto, at: [x, z], drop | offset, why}`. Props match within 15 cm.
   A tree and its millimetre-rounded collision centre match within 2 cm. Changes to a trunk also
   apply to its detail meshes, distant canopy and harvest index. An offset with `ground: true`
-  adds the local elevation difference. A shared origin with a climbable rock keeps the rock.
+  adds the local elevation difference. A shared origin with a climbable rock keeps the rock. A moved boulder takes its
+  own collider along (`stones` in world.gd: the same link as for the trunks).
   The orchard follows the original source indices. Identities survive cuts for roads, buildings,
   streams, steep slopes and the subsequent spatial partition. `test_forest_contacts` checks the
   actual centres and upper and lower caps, including a ridge on the threshold and a removed birch.
+- `cuts`: `{chunk: [{wm, box, why}]}`. The triangles of one bake material inside a box go, from the picture and from the
+  city's collision shell (`systems/world/bake_fixes.gd`, once per chunk as it streams in): the little roofs of 21 oriels
+  that came up through the floor of the balcony above them.
+- `kits` and `solids`: what the bake draws without anything to stop a walker. A kit is a thing's boxes and cylinders in
+  its own frame, in the order of the collision bake's rows; `solids` says where one stands. The market stalls of the
+  city's square have only their counter as a box in the bake: posts, barrel, sacks, crate and awning come from here.
+- `own`: tags of baked cylinders that are left out. The puzzles of the wilds build their chest, heap, thicket, lantern,
+  wheel and beacon with a solid of their own and take it away when it is broken, burnt or flown; the bake's copy stayed
+  behind as an invisible wall round the chest.
 - `fit` aligns short fallen trunks with the local bank and checks all four corners of the footprint. The large
   landmark trunk retains its two-end fit so the attached details follow it.
 - `grass_clear`: paved boxes the bake's clearings miss (kind `paved`; band −0.2 … 0.8 m): the crown country's gates,

@@ -390,7 +390,9 @@ func _facades(t, w) -> void:
 		verts += item.mesh.surface_get_array_len(0)
 	t.ok(bound and surfaces.size() == row.mats.size(), "all facade pieces retain their materials")
 	t.ok(pieces > surfaces.size() and pieces < 3 * surfaces.size(), "bounded draw count for dense skyline")
-	t.eq(tris, int(row.tris), "whole city tile triangle count preserved")
+	# eight triangles for each little roof that data/world_fixes.json takes out of a balcony
+	var cut: Array = t.root.get_node("G").data("world_fixes", {}).cuts["1_7"]
+	t.eq(tris + 8 * cut.size(), int(row.tris), "whole city tile triangle count preserved")
 	t.ok(verts == int(row.verts) and verts < 2 * tris, "duplicate corners compacted")
 
 
