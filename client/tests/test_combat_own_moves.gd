@@ -422,6 +422,9 @@ func _ridges() -> void:
 	P.teleport(Vector3(e.pos.x + way.x, C.land_at(e.pos.x + way.x, e.pos.z + way.z), e.pos.z + way.z))
 	await _ticks(2)
 	hp = _open()
+	var from_it := [0.0]                  # the fire below may set the grass alight: only the guardian's harm counts here
+	var told := func(ev): from_it[0] += float(ev.amount) if ev.get("source") == e else 0.0
+	g.on("player:damaged", told)
 	await _secs(1.25)
 	var h := CombatTricks.find("pg_ice")
 	t.ok(not h.is_empty() and h.spikes.size() >= 3, "pg_ice: they are on their way")
@@ -431,7 +434,8 @@ func _ridges() -> void:
 		await _ticks(3)
 		t.ok(h.lanes[lane].stop, "pg_ice: fire stops one")
 	await _secs(1.6)
-	t.ok(P.hp == hp, "pg_ice: between two of them she is safe")
+	g.off("player:damaged", told)
+	t.eq(from_it[0], 0.0, "pg_ice: between two of them she is safe")
 	_shut()
 	h = CombatTricks.find("pg_ice")
 	if not h.is_empty() and not h.spikes.is_empty():

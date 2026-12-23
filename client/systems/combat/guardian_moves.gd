@@ -384,13 +384,32 @@ static func _stele(h: Dictionary, at: Vector3) -> void:
 	b.global_position = at
 	b.rotation.y = atan2(h.by.pos.x - at.x, h.by.pos.z - at.z)
 	h.stones.append({"at": at, "node": b, "mi": mi, "up": 0.0})
-	# whoever stands there is thrown clear, never shut inside
-	var P = C.player
-	if Vector2(P.pos.x - at.x, P.pos.z - at.z).length() < 1.7:
-		var away := CombatAttacks.flat_dir(at, P.pos) if P.pos.distance_to(at) > 0.2 else CombatAttacks.flat_dir(h.by.pos, at)
-		P.vel += away * 7.0
+	_clear_of(b, at)
 	CombatAttacks.shockwave(C, h.by, at, 1.7, 14.0, {"burst": "shatter_rock", "color": COL.pg_earth, "element": "earth", "power": 0.8, "jumpable": false, "shake": 0.25, "knock": 8.0})
 	C.sfx("rock_crumble", {"pos": at})
+
+
+## Whoever stands there is thrown clear, never shut inside: out of its footprint at once, on the side where she is.
+static func _clear_of(b: Node3D, at: Vector3) -> void:
+	var C = CombatTricks.C
+	var P = C.player
+	var x := b.global_basis.x
+	var z := b.global_basis.z
+	var off: Vector3 = P.pos - at
+	off.y = 0.0
+	if off.length() > 1.7:
+		return
+	var side := 1.0 if off.dot(z) >= 0.0 else -1.0
+	if absf(off.dot(z)) < 0.70 and absf(off.dot(x)) < 1.2:
+		var W = G.sys("world")
+		for s: float in [side, -side]:
+			var to: Vector3 = at + x * off.dot(x) + z * s * 0.72
+			to.y = maxf(C.ground_at(to.x, to.z, P.pos.y + 1.0), P.pos.y)
+			if W == null or not W.has_method("fit") or W.fit(to, 0.32, 1.5):
+				P.body.global_position = to
+				side = s
+				break
+	P.vel += (z * side + x * signf(off.dot(x)) * 0.3).normalized() * 7.0
 
 
 static func _break(h: Dictionary, q: Dictionary) -> void:
