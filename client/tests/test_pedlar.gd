@@ -310,6 +310,12 @@ func _awaits_him() -> void:
 		if D.scene != null:
 			break
 	t.ok(D.scene != null, "she looks away, and there he is")
+	# another day's save, loaded beside the wagon
+	_day_at(2)
+	C.start(true)
+	await t.frames(3)
+	await _ticks(3)
+	t.eq([D.here.id, D.open], [D.stop(2).id, true], "a save of another day: he is where that day has him")
 
 
 func _leave() -> void:

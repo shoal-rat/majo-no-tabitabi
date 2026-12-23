@@ -120,6 +120,8 @@ func name_of(id: String):
 ## A game begins or is loaded: he stands where that day has him.
 func start() -> void:
 	_game += 1
+	_let_go()
+	here = {}
 	_i = -1
 	_busy = false
 	_awaited = false
