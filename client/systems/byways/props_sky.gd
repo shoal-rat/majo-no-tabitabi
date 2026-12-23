@@ -203,10 +203,9 @@ static func hung_picture(o: Dictionary) -> Node3D:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.99, 0.742)
 	mi.mesh = q
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = picture(str(o.n), str(o.get("c", "plain")))
-	m.roughness = 0.85
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://systems/byways/picture.gdshader")
+	m.set_shader_parameter("picture", picture(str(o.n), str(o.get("c", "plain"))))
 	mi.material_override = m
 	mi.transform = Transform3D(lean, Vector3(0, 1.225, 0.035) + lean * Vector3(0, 0, 0.008))
 	mi.visibility_range_end = 130.0
