@@ -25,7 +25,6 @@ const SHEETS := {
 	]],
 	"hat": ["cloth_witch_hat", "res://render/tex/witch_hat.webp", Vector2(34, 12), [
 		[0.0, 0.0, 1.0, 0.125, "#462f45", "#684862", 0.06],                  # crown and the brim's upper side
-		[0.0, 0.125, 1.0, 0.25, "#824a74", "#ad6e98", 0.06],                 # the brim's underside
 		[0.0, 0.25, 1.0, 0.375, "#4a3450", "#503a56", 0.06],
 		[0.0, 0.375, 1.0, 0.5, "#eeb0c8", "#f4b9ce", 0.95],                  # the bands
 		[0.0, 0.5, 1.0, 0.625, "#f4b6cc", "#f8c2d3", 0.40],
@@ -49,11 +48,26 @@ func _initialize() -> void:
 			r.end = Vector2i(roundi(p[2] * w), roundi(p[3] * h))
 			_dye(img, r, Color.html(p[4]), Color.html(p[5]), p[6], row[2])
 		if name == "hat":
+			_under(img, Color.html("#7a4465"), Color.html("#b06d8c"))
 			_crown(img, Color.html("#3d283d"), Color.html("#6c4b66"))
 		img.save_webp(row[1], true, 0.94)
 		print("[dye] %s %d x %d, %d KB" % [row[1], w, h, FileAccess.open(row[1], FileAccess.READ).get_length() / 1024])
 	root.free()
 	quit()
+
+
+## The brim's underside, from the hair out to the rim: old rose, with the crown's soft shadow round the head, wider at her left.
+func _under(img: Image, shade: Color, light: Color) -> void:
+	var w := img.get_width()
+	var top := img.get_height() / 8
+	var a := shade.srgb_to_linear()
+	var b := light.srgb_to_linear()
+	for y in range(top, 2 * top):
+		var t := (y - top + 0.5) / top
+		for x in w:
+			var turn := TAU * (x + 0.5) / w
+			var line := 0.44 + 0.13 * sin(turn - 0.35) + 0.05 * sin(2.0 * turn + 1.1)
+			img.set_pixel(x, y, a.lerp(b, 0.10 + 0.90 * smoothstep(line - 0.11, line + 0.09, t)).linear_to_srgb())
 
 
 ## The crown of her hat gets a patch of its own in the sheet's lowest quarter (hat_fit.gd CROWN_V): felt with a few large values,

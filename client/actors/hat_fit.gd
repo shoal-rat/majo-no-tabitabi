@@ -131,6 +131,17 @@ func _roll(g: Array) -> void:
 
 
 func _crown(g: Array) -> void:
+	# its foot follows the brim, which rises on one side: no gap above it, no edge hanging out below
+	for j in COLS + 1:
+		var foot := _p[g[0][j]]
+		var th := atan2(foot.x, foot.z + 0.008)
+		var side := brim(th, 0.0)
+		var far := brim(th, 1.0)
+		var t := clampf((Vector2(foot.x, foot.z + 0.008).length() - Vector2(side.x, side.z + 0.008).length())
+			/ (Vector2(far.x, far.z + 0.008).length() - Vector2(side.x, side.z + 0.008).length()), 0.0, 1.0)
+		var drop := brim(th, t).y - 0.0015 - foot.y
+		for r in 6:
+			_p[g[r][j]].y += drop * (1.0 - r / 6.0)
 	# the model's dents are smoothed away above the bands
 	for pass_ in 5:
 		var was := _p.duplicate()

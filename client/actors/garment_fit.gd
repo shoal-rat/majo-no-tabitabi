@@ -2,6 +2,7 @@
 extends RefCounted
 ## Cut in bind space. Imported vertex numbers can change on reimport, so match
 ## the pieces by their actual UV charts. No work on the per-frame skinning path.
+const Grid := preload("res://actors/cloth_grid.gd")
 const TUCK := &"seatTuck"
 
 
@@ -223,6 +224,10 @@ static func _sleeve(a: Array, piece: int, old: Array, chain: int) -> void:
 			at[chart[r][j]] = Vector3(TAU * j / (chart[r].size() - 1), SLEEVE_ROWS[r][0], SLEEVE_ROWS[r][1])
 			if r > 13:
 				uv[chart[r][j]] = Vector2(0.51 + 0.47 * j / (chart[r].size() - 1), 0.62 + 0.06 * (17 - r))
+	if not chart.is_empty():
+		_reweigh(a, chart, old)
+		b = a[Mesh.ARRAY_BONES]
+		w = a[Mesh.ARRAY_WEIGHTS]
 	for i in v.size():
 		if piece:
 			var x := absf(v[i].x)
@@ -261,6 +266,32 @@ static func _sleeve(a: Array, piece: int, old: Array, chain: int) -> void:
 	if piece == 0 and not chart.is_empty():
 		# the threads run on round the hem, so the lining's rows come to face the arm by themselves
 		_refresh_frame(a, chart, true)
+
+
+## The rows have moved along the arm: each takes the bone weights the cloth had where it lies now, so sleeve, lining and cuff bend at
+## the same elbow.
+static func _reweigh(a: Array, chart: Array, old: Array) -> void:
+	var cols: int = chart[0].size()
+	var s := Grid.Sheet.plain(chart.size(), cols, 0)
+	for r in chart.size():
+		var x: float = SLEEVE_ROWS[r][0]
+		var k := 0
+		while k < old.size() - 2 and x > old[k + 1][0]:
+			k += 1
+		var f := clampf((x - old[k][0]) / maxf(old[k + 1][0] - old[k][0], 0.0001), 0.0, 1.0)
+		for j in cols:
+			for d in 4:
+				s.w[4 * (r * cols + j) + d] = 0.0
+			Grid._blend(a, s, r * cols + j, [chart[k][j], chart[k + 1][j], 0, 0], [1.0 - f, f, 0.0, 0.0])
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	for r in chart.size():
+		for j in cols:
+			for d in 4:
+				b[4 * chart[r][j] + d] = s.b[4 * (r * cols + j) + d]
+				w[4 * chart[r][j] + d] = s.w[4 * (r * cols + j) + d]
+	a[Mesh.ARRAY_BONES] = b
+	a[Mesh.ARRAY_WEIGHTS] = w
 
 
 static func _bind_like(skin: Skin, bone: String) -> int:
