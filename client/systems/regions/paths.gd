@@ -171,8 +171,8 @@ func attach(_near: bool) -> void:
 		var n := Label3D.new()
 		n.font = preload("res://ui/theme/mv_fonts.gd").display(600, 0.04, 60)
 		n.font_size = 60
-		n.pixel_size = 0.00135
-		n.modulate = Color("3a2a2b")
+		n.pixel_size = 0.00172
+		n.modulate = Color("2c1c1e")
 		n.outline_size = 0
 		n.double_sided = false
 		n.visible = false
@@ -218,7 +218,7 @@ func tick(dt: float, her: Vector3) -> void:
 				n.text = words(b)
 				var face := Basis(Vector3(0, 0, -1), U, Vector3(1, 0, 0)) if side == 0 else Basis(Vector3(0, 0, 1), U, Vector3(-1, 0, 0))
 				var x := 0.0245 if side == 0 else -0.0245
-				n.transform = _board(i, j) * Transform3D(face, Vector3(x, 0.0, 0.66))
+				n.transform = _board(i, j) * Transform3D(face, Vector3(x, 0.0, 0.64))
 
 
 ## "听雨桥 · 八百步"

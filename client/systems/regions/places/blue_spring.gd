@@ -203,8 +203,10 @@ func _rope(k) -> void:
 	for i in 13:
 		var t := (i + 0.5) / 13.0
 		var p := a.lerp(b, t) + Vector3(-1.1 * 4.0 * t * (1.0 - t), 0.02, 0)
-		k.bead(p, 0.17, 0.165, GLASS[i % 5], 0)
-		k.hoop(p, 0.172, 0.012, F.ROPE_PALE, Basis(), 10, F.STRAW)
+		var r := 0.25 if i % 2 else 0.20
+		k.bead(p, r, r * 0.97, GLASS[i % 5], 0)
+		for t0 in 3:                                         # its net of cord
+			k.hoop(p, r * 1.012, 0.013, F.ROPE_PALE, Basis(Vector3(0, 0, 1), t0 * PI / 3.0), 12, F.STRAW)
 		if i % 2:
 			var q := Vector3(BRIDGE_X - 1.1 * 4.0 * t * (1.0 - t) * 0.6, 1.75 - 0.42 * 4.0 * t * (1.0 - t), p.z)
 			k.beam(q, q - U * 0.16, 0.010, F.ROPE_PALE, F.STRAW)
@@ -236,8 +238,17 @@ func near() -> void:
 	for r: Array in [[1431.0, 512.5, 2.3], [1435.5, 518.5, 1.7], [1437.2, 525.5, 2.6], [1436.0, 533.5, 1.8], [1430.5, 539.8, 2.4], [1421.5, 543.0, 1.7], [1412.5, 543.2, 2.2],
 			[1403.5, 541.0, 1.5], [1417.5, 507.5, 1.9], [1409.0, 505.3, 1.3], [1396.8, 540.4, 1.2], [1391.5, 509.5, 1.1], [1386.5, 511.8, 0.8]]:
 		var s := float(r[2])
-		var y := maxf(ground(r[0], r[1]), -1.0)
-		foot.append_array(F.crag(k, Vector3(r[0], y + s * 0.28, r[1]), Vector3(s, s * 0.80, s * 0.86), r[0] * 1.7, F.SLATE_STONE.lerp(Color("7f8f62"), 0.18), int(r[0]), 0.22, 2))
+		var x := float(r[0])
+		var z := float(r[1])
+		var h0 := ground(x, z)
+		for i in 24:                                         # it rolled down to the water's edge, it does not cling to the cliff
+			if h0 < 0.9:
+				break
+			x = move_toward(x, WELL.x, 0.7)
+			z = move_toward(z, WELL.y, 0.7 * absf(z - WELL.y) / maxf(absf(x - WELL.x), 0.7))
+			h0 = ground(x, z)
+		var y := maxf(h0, -1.0)
+		foot.append_array(F.crag(k, Vector3(x, y + s * 0.28, z), Vector3(s, s * 0.80, s * 0.86), r[0] * 1.7, F.SLATE_STONE.lerp(Color("7f8f62"), 0.18), int(r[0]), 0.22, 2))
 	solid_faces(foot)
 	_green()
 

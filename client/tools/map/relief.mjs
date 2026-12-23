@@ -498,6 +498,22 @@ export function landField(table) {
 	};
 }
 
+/** The towns' terraces (systems/world/terraces.gd lays them down at load, after everything else): [{poly, y, rim}] in map
+ *  coordinates, read from its constants. */
+export function districts(read) {
+	const src = read('systems/world/terraces.gd').toString('utf8'), at = {}, poly = {}, out = [];
+	for (const m of src.matchAll(/const (\w+) := Vector2\(([-\d.]+), ([-\d.]+)\)/g)) at[m[1]] = [+m[2], +m[3]];
+	for (const m of src.matchAll(/const (\w+) := \[((?:\s*Vector2\([-\d., ]+\),?)+)\]/g)) poly[m[1]] = [...m[2].matchAll(/Vector2\(([-\d.]+), ([-\d.]+)\)/g)].map((q) => [+q[1], +q[2]]);
+	for (const m of src.matchAll(/_pad\(mp, h, n, (\w+), (\w+), ([\d.]+), ([\d.]+)\)/g)) out.push({ poly: poly[m[2]].map(([x, z]) => [x + at[m[1]][0], z + at[m[1]][1]]), y: +m[3], rim: +m[4] });
+	if (!out.length) throw new Error('terraces.gd: no terraces found');
+	return out;
+}
+/** Metres outside a terrace's edge (negative inside), as terraces.gd measures them. */
+export function outside(t, x, z) {
+	let d = -Infinity; for (let k = 0; k < t.poly.length; k++) { const [ax, az] = t.poly[(k + t.poly.length - 1) % t.poly.length], [bx, bz] = t.poly[k], l = Math.hypot(bx - ax, bz - az); d = Math.max(d, ((bz - az) * (x - bx) - (bx - ax) * (z - bz)) / l); }
+	return d;
+}
+
 /** The game's ground: the baked grid plus data/map/patch.bin (what systems/world/map_patch.gd lays down at load, less the
  *  small runtime edits). read(path) -> Buffer of a file under client/, inflate = zlib.inflateSync. */
 export function patchedHeights(read, inflate, n = 2561, benches = true) {
@@ -511,9 +527,15 @@ export function patchedHeights(read, inflate, n = 2561, benches = true) {
 			H[(j0 + Math.floor(k / C)) * n + i0 + a] += q[k] * unit;
 		}
 	}
+	const pads = districts(read), HALF = n - 1;
+	const lay = () => { for (const t of pads) {
+		const xs = t.poly.map((q) => q[0]), zs = t.poly.map((q) => q[1]), i0 = Math.floor((Math.min(...xs) - t.rim + HALF) / 2), i1 = Math.ceil((Math.max(...xs) + t.rim + HALF) / 2), j0 = Math.floor((Math.min(...zs) - t.rim + HALF) / 2), j1 = Math.ceil((Math.max(...zs) + t.rim + HALF) / 2);
+		for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = outside(t, i * 2 - HALF, j * 2 - HALF); if (d < t.rim) { const u = Math.min(Math.max((d - 3) / (t.rim - 3), 0), 1); H[j * n + i] += (t.y - H[j * n + i]) * (1 - u * u * (3 - 2 * u)); } }
+	} };
 	if (benches) try {   // where a footpath is cut into a slope (gen-trails.mjs)
 		const raw = inflate(read('data/map/bench.bin')), c = raw.length / 6;
 		for (let i = 0; i < c; i++) H[raw.readInt32LE(i * 4)] += raw.readInt16LE(c * 4 + i * 2) / 100;
 	} catch { /* none yet */ }
+	lay();
 	return H;
 }

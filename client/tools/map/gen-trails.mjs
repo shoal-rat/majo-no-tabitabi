@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { patchedHeights } from './relief.mjs';
+import { patchedHeights, districts, outside } from './relief.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..') + '/';
 const HALF = 2560, G = 8, N = 640, HN = 2561, DN = 2560;
@@ -78,6 +78,8 @@ const lakes = REG.regions.flatMap((r) => [...(r.lakes || []).map((l) => ({ x: l.
 for (const p of [...lakes, ...rd('data/map/landforms.json').pools.filter((p) => !p.isle)]) for (let j = ci(p.z - p.r); j <= ci(p.z + p.r); j++) for (let i = ci(p.x - p.r); i <= ci(p.x + p.r); i++) if (Math.hypot(at(i) - p.x, at(j) - p.z) <= p.r && low[j * N + i] < p.level + 0.1) shut[j * N + i] = 1;
 for (let k = 0; k < N * N; k++) if (low[k] < 0.5) shut[k] = 1;
 for (const t of rd('data/map/landforms.json').towers) for (let j = ci(t.z - t.r * 1.3); j <= ci(t.z + t.r * 1.3); j++) for (let i = ci(t.x - t.r * 1.3); i <= ci(t.x + t.r * 1.3); i++) if (Math.hypot(at(i) - t.x, at(j) - t.z) < t.r * 1.3) shut[j * N + i] = 1;
+const towns = districts((p) => fs.readFileSync(ROOT + p));   // houses stand there: only the road goes in
+for (const t of towns) for (let j = ci(Math.min(...t.poly.map((q) => q[1])) - 12); j <= ci(Math.max(...t.poly.map((q) => q[1])) + 12); j++) for (let i = ci(Math.min(...t.poly.map((q) => q[0])) - 12); i <= ci(Math.max(...t.poly.map((q) => q[0])) + 12); i++) if (outside(t, at(i), at(j)) < 9) shut[j * N + i] = 1;
 const roads = rd('assets/world/anchors.json').roads.map((r) => r.pts.map((q) => (Array.isArray(q) ? q : [q.x, q.z])));
 function along(line, step, call) { for (let q = 1; q < line.length; q++) { const [a, b] = [line[q - 1], line[q]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let t = q > 1 ? 1 : 0; t <= n; t++) call(lerp(a[0], b[0], t / n), lerp(a[1], b[1], t / n)); } }
 /** A path is a lane two cells to either side: whoever comes that near walks on it. */
