@@ -51,6 +51,7 @@ uniform vec4 hair_b = vec4(0.0);
 // combed hair (actors/groom.gd): locks cut from the strand sheet (render/tex/hair_strands.png, tools/look/gen-hair.mjs);
 // COLOR carries each lock: r its tone, g 0 under others .. 1 on top, b its number, a how loose it hangs
 uniform bool combed = false;
+uniform bool wisps = false;          // ... its single hairs: they wear the model's pale "glint" dye, a breath of it is enough
 uniform sampler2D strand_tex : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
 uniform vec3 emission_col : source_color = vec3(0.0);
 uniform float emission_k = 0.0;
@@ -160,6 +161,7 @@ void fragment() {
 	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], carried)) discard;
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(texture(albedo_tex, UV));
 	if (use_vertex_color && !combed) c *= COLOR;
+	if (wisps) c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(1.7)) * 0.9;
 	bool garment = cel_g.z > 0.5;
 	v_grain = 0.0;
 	if (cel_g.x > 0.0) {
@@ -563,6 +565,10 @@ void light() {
 				direct += bc * lvl * clamp(ring, 0.0, 1.0);
 			}
 			if (combed && cel_q.w <= 0.0) {
+				// painted hair keeps its dye: the sun warms it and the sky cools it a little, neither repaints it
+				vec3 own = a / max(cel_lum(a), 1e-4);
+				ind = mix(ind, own * cel_lum(ind), 0.72 * (1.0 - 0.5 * cool));
+				direct = mix(direct, own * cel_lum(direct), 0.62 * (1.0 - 0.5 * cool));
 				ind *= v_lift;
 				direct *= v_lift;
 			}
@@ -607,7 +613,9 @@ void light() {
 			float silver = smoothstep(0.16, 0.62, cel_lum(a));
 			float sweep = smoothstep(0.07, 0.5, nw.y + 0.13 * v_hn);
 			vec3 pearl = mix(vec3(0.78, 0.854, 1.074), vec3(1.12, 1.04, 0.97), sweep);
-			ind += a * pearl * fill * (0.11 + 0.46 * silver);
+			// ... and the painted locks go on under a brim: dark hair is never a hole
+			if (combed && cel_q.w <= 0.0) ind += (a + 0.006) * mix(pearl, vec3(1.02, 0.95, 1.0), 0.7) * fill * 0.62 * v_lift;
+			else ind += a * pearl * fill * (0.11 + 0.46 * silver);
 			ind += pearl * open_sky * silver * (0.052 + 0.10 * sweep) * smoothstep(0.4, 0.8, graze);
 		} else if (kind == 0 && (cloth || cel_g.z > 0.5)) {
 			float fold = clamp(v_crease * (1.0 - 0.92 * v_fold), 0.0, 1.0);

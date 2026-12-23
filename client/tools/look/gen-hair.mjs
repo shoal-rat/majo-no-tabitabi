@@ -190,17 +190,16 @@ const phOf = (p) => Math.acos(clamp((p[1] - C[1]) / Math.max(len(sub(p, C)), 1e-
 
 /** The head of a rig, its hat and what it wears round the neck and shoulders. */
 class Body {
-  constructor(rig, { hat = '', wear = [], extra = [] } = {}) {
+  constructor(rig, { hat = '', lid = hat, wear = [], extra = [] } = {}) {
     const parts = figure(rig);
     const skull = soup(parts.filter((p) => p.mat === 'Face' || (p.mat === 'Body' && p.mesh === 'akari_body')));
     // ears and open eyes left out: a band between neighbours' values
     this.skull = new Polar((th, ph) => { const r = ray(C, dirOf(th, ph), skull, true); return ph > 135 ? 0.066 : clamp(r || 0.094, 0.066, 0.104); });
     for (let k = 0; k < 2; k++) this.even(this.skull);
-    this.hat = null;
-    if (hat) {
-      const h = soup(parts.filter((p) => p.mesh.startsWith(hat)));
-      this.hat = new Polar((th, ph) => Math.min(ray(C, dirOf(th, ph), h, false), 0.6));
-    }
+    // hat: the locks are laid under it; lid: it only comes and goes, and nothing may stand through it when it is on
+    const under = (name) => { const h = soup(parts.filter((p) => p.mesh.startsWith(name))); return new Polar((th, ph) => Math.min(ray(C, dirOf(th, ph), h, false), 0.6)); };
+    this.lid = lid ? under(lid) : null;
+    this.hat = hat ? this.lid : null;
     // cloth: the farthest surface from the spine per height (1 cm) and direction (10 degrees)
     this.cloth = new Map();
     for (const [src, res] of [[parts, wear], ...extra.map((e) => [figure(e[0]), e[1]])]) {
@@ -429,6 +428,16 @@ class Style {
         const bw = this.weigh(p, s, { kind: 'head' });
         B.b.push(...bw.map((q) => this.bone(q[0]))); B.w.push(...bw.map((q) => q[1]));
         if (i && e) { const c = base + i * (sides + 1) + e; B.i.push(c - sides - 2, c - 1, c - sides - 1, c - sides - 1, c - 1, c); }
+      }
+    }
+  }
+
+  /** the last pass: what still stands through the hat goes back inside */
+  tuck() {
+    if (this.body.lid) for (const B of [this.locks, this.under, this.fine]) {
+      for (let i = 0; i < B.p.length; i += 3) {
+        const p = B.p.slice(i, i + 3), ph = phOf(p), r = len(sub(p, C)), room = ph < 70 ? this.body.lid.at(thOf(p), ph) - 0.005 : 1;
+        if (r > room) { const q = add(C, mul(sub(p, C), room / r)); for (let k = 0; k < 3; k++) B.p[i + k] = q[k]; }
       }
     }
   }
@@ -684,7 +693,7 @@ function fran() {
 
 /** Saya: a loose short black cut with stray points, one bold curl, a plait before her right ear. */
 function saya() {
-  const body = new Body('saya', { hat: '', wear: ['saya_coat', 'saya_blouse', 'saya_collar', 'saya_lining'] });
+  const body = new Body('saya', { lid: 'saya_hat', wear: ['saya_coat', 'saya_blouse', 'saya_collar', 'saya_lining'] });
   const S = new Style(body, castWeights, 7002);
   // the hat comes and goes: over the forehead and behind the crown the hair stays low where its band sits
   const band = (th, ph, lift) => { const a = Math.abs(((th + 180) % 360) - 180), low = 1 - smooth(48, 80, a) + smooth(105, 125, a); return mix(lift, Math.min(lift, 12 + lift * 0.12), clamp(low) * smooth(20, 36, ph) * (1 - smooth(46, 60, ph))); };
@@ -875,6 +884,7 @@ const STYLES = { her: () => her(false), her_hat: () => her(true), fran, saya, sh
   bob: () => bob('elaina_mother', ['mother_blouse', 'mother_collar'], ''), bob_hat: () => bob('exam_witch', ['exam_blouse', 'exam_collar', 'exam_coat', 'exam_edge'], 'exam_hat') };
 
 function write(name, S) {
+  S.tuck();
   const head = { bones: S.bones, batches: {} }, parts = [];
   let at = 0;
   for (const key of ['locks', 'under', 'fine', 'tie']) {

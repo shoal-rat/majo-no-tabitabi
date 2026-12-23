@@ -477,6 +477,7 @@ static func cel(src: Material, kind := "", extra := {}) -> ShaderMaterial:
 		m.set_shader_parameter("hair_b", _hair_band(src, ex, extra))
 	if combed:
 		m.set_shader_parameter("combed", true)
+		m.set_shader_parameter("wisps", bool(ex.get("wisps", false)))
 		m.set_shader_parameter("strand_tex", strands())
 	m.resource_name = n
 	if d["blend"]:

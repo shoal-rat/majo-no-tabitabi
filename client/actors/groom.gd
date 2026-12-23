@@ -70,7 +70,7 @@ static func _build(mi: MeshInstance3D, style: String, part: String) -> ArrayMesh
 	mesh.resource_name = mi.mesh.resource_name
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	var old := mi.mesh.surface_get_material(0)
-	mesh.surface_set_material(0, old if part == "tie" else dye(old))   # the band is cloth
+	mesh.surface_set_material(0, old if part == "tie" else dye(old, part == "fine"))   # the band is cloth
 	return mesh
 
 
@@ -116,10 +116,10 @@ static func arrays(mi: MeshInstance3D, style: String, part: String) -> Array:
 
 
 ## The model's hair colour on a material of its own, marked for the combed shader.
-static func dye(old: BaseMaterial3D) -> StandardMaterial3D:
+static func dye(old: BaseMaterial3D, wisps := false) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var extras := {"combed": true}
+	var extras := {"combed": true, "wisps": wisps}
 	if old:
 		mat.resource_name = old.resource_name
 		mat.albedo_color = Look._mean_albedo(old) if old.albedo_texture else old.albedo_color

@@ -143,10 +143,10 @@ vec3 silver_hair_lift(vec2 fibre, vec3 p, float n_dot_key, float day_k, vec3 bas
 // lock: r its tone, g 0 under others .. 1 on top, b its number, a looseness; run 0 at the root .. 1 at the tip; dark 1
 // for black hair, silver 1 for hers; outer: the side that faces away from the head. Returns the light's multiplier.
 vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, float facing_key, float dark, float silver, bool outer, out float gloss_out) {
-	vec3 lit = mix(mix(vec3(1.13, 1.03, 0.99), vec3(1.12, 1.04, 1.06), dark), vec3(1.18, 0.955, 1.075), silver);
-	vec3 mid = mix(mix(vec3(0.84, 0.71, 0.76), vec3(0.78, 0.72, 0.92), dark), vec3(0.86, 0.66, 0.92), silver);
-	vec3 deep = mix(mix(vec3(0.50, 0.37, 0.46), vec3(0.42, 0.38, 0.58), dark), vec3(0.54, 0.41, 0.72), silver);
-	vec3 line = mix(mix(vec3(0.52, 0.38, 0.45), vec3(0.34, 0.31, 0.48), dark), vec3(0.60, 0.48, 0.74), silver);
+	vec3 lit = mix(mix(vec3(1.16, 1.08, 1.05), vec3(1.42, 1.30, 1.26), dark), vec3(1.18, 0.955, 1.075), silver);
+	vec3 mid = mix(mix(vec3(0.90, 0.78, 0.82), vec3(1.06, 0.95, 1.02), dark), vec3(0.86, 0.66, 0.92), silver);
+	vec3 deep = mix(mix(vec3(0.58, 0.44, 0.53), vec3(0.64, 0.55, 0.69), dark), vec3(0.54, 0.41, 0.72), silver);
+	vec3 line = mix(mix(vec3(0.54, 0.41, 0.47), vec3(0.46, 0.41, 0.54), dark), vec3(0.60, 0.48, 0.74), silver);
 	// the lock's own plane: a lit side and a shaded one, a soft turn between them; then what lies under others and the
 	// inside of the curtain; the ends thin into lilac
 	float shade = clamp(smoothstep(0.62, -0.18, facing_key) + (0.5 - lock.r) * 0.55 + (0.45 - min(sheet.r, 0.85)) * 0.35 + 0.30 * smoothstep(0.55, 1.0, run), 0.0, 1.0);
