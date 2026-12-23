@@ -11,7 +11,8 @@ extends Node
 const RAYS := preload("res://systems/weather/cloud_view.gdshader")
 const KEEP := preload("res://systems/weather/cloud_keep.gdshader")
 const TURNS: Array[Vector2] = [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 1)]   # the pixels of a block, in order
-var share := 0.5                 # of the view's resolution, per axis
+const SHARE := 0.5               # of the view's resolution, per axis
+var share := SHARE
 var over_time := RenderingServer.get_current_rendering_method() != "gl_compatibility":
 	set(v):
 		over_time = v

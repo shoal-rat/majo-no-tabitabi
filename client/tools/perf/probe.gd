@@ -474,7 +474,7 @@ func _set_part(p: String, on: bool) -> void:
 			if g.has_sys("world"):
 				g.sys("world").cast_gate = on
 		"clouds":
-			sky.clouds.put("cloud_steps", int(q.get("cloud_steps", 7)) if on else 1)
+			sky.clouds.share = sky.clouds.SHARE if on else 0.01   # off = a picture of a few pixels
 		"wake":
 			if g.has_sys("wake"):
 				g.sys("wake").shown = on
