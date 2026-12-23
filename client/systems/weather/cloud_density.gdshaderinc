@@ -97,8 +97,3 @@ float cloud_body(vec3 p, float lod) {
 	float out_by = s < 0.0 ? s / r * clamp(0.36 / max(abs(g.y), 0.02), 1.0, 9.0) : 0.0;
 	return s + r * b * smoothstep(-0.24, -0.04, out_by);
 }
-
-// 0..1 for the light's way through (the survey): soft over the first metres
-float cloud_density(vec3 p) {
-	return smoothstep(-10.0, 45.0, cloud_body(p, 1.0)) * cloud_shape.z;
-}
