@@ -50,7 +50,7 @@ func run(t) -> void:
 				for star in g.sys("wilds").star_list:
 					if star.id == site.id:
 						var pos: Vector3 = star.pos
-						var up: float = pos.y - w.height_at(pos.x, pos.z)
+						var up: float = pos.y - maxf(w.height_at(pos.x, pos.z), 0.0)
 						found = pos.x == float(p[0]) and pos.z == float(p[2]) and up > 1.0 and up < 2.6
 				t.ok(found, "the hilltop star %s stays within reach on the new ground" % site.id)
 				continue
