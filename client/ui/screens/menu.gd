@@ -63,6 +63,7 @@ var body: Control
 var pane_box: Control
 var panes := {}           # id -> page Control (settings: a host Control)
 var foot_hint: HFlowContainer
+var _long := false          # the page open now is longer than its paper (its hint)
 var btn_resume
 var btn_quit
 var _settings_view: Control
@@ -523,6 +524,8 @@ func _paint_hints() -> void:
 		_hint("ui.menu.hintMove", {"up": "↑", "down": "↓"})
 		_hint("ui.menu.hintAdjust", {"left": "←", "right": "→"})
 		_hint("client.ui.sections", {"prev": "LT" if ui.input.using_pad else "PgUp", "next": "RT" if ui.input.using_pad else "PgDn"})
+	if _long:
+		_hint("client.ui.leaf", {"prev": "LT" if ui.input.using_pad else "PgUp", "next": "RT" if ui.input.using_pad else "PgDn"})
 	_hint("ui.menu.hintFoot", {"key": ui.input.code_label("Tab")})
 	_hint("ui.menu.hintClose", {"key": ui.input.code_label("Escape")})
 	_layout()
@@ -592,6 +595,14 @@ func _process(rdt: float) -> void:
 	if visible:
 		for id in tab_nodes:
 			tab_nodes[id].step(rdt)
+		if (K.long_page(_detail()) != null) != _long:
+			_long = not _long
+			refresh_hints()
+
+
+## The right-hand column of a page that has one (kit.split), else null.
+func _detail() -> Control:
+	return panes[cur].sp.det if "sp" in panes[cur] else null
 
 
 func _modal_update(rdt: float) -> void:
@@ -657,7 +668,7 @@ func _modal_update(rdt: float) -> void:
 	elif cur == "settings":
 		if p and p.has_method("settings_input"):
 			p.settings_input()
-	elif panes[cur].has_method("keys"):
+	elif not K.turn(_detail(), inp) and panes[cur].has_method("keys"):
 		panes[cur].keys(inp)
 	inp.eat()
 

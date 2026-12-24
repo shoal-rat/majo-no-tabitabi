@@ -5,6 +5,7 @@ extends "res://tools/audit/play/states.gd"
 
 const PAUSED := ["shop", "learn", "paper", "card"]     # the world stands still: nothing can happen to her
 const SPOKEN := ["talk", "fade", "dead", "ferry", "fire", "pot", "knots", "hours"]
+const SEATED := ["boat"]                               # it takes her on, whatever happens
 
 
 func sweep() -> void:
@@ -52,15 +53,19 @@ func _falls(name: String) -> void:
 		found("%s: she does not get up again (%s)" % [name, _where()])
 		P.revive(MEADOW)
 	C.clear()                                      # whoever brought her down has gone home
+	for i in 4:                                    # the page she had open by the fire is hers to shut
+		if ui.is_open:
+			await tap("Escape", 2, 20)
 	var clear := func():
-		return (g.mode == "play" and P.control and not paused and Engine.time_scale == 1.0 and not ui.is_open and not ui.talking
+		return (g.mode == "play" and (P.control or name in SEATED) and not paused and Engine.time_scale == 1.0 and not ui.is_open and not ui.talking
 			and not cam.cinematic_active and not st.lb_on and st.fade_alpha <= 0.0 and not C.in_combat)
 	var well: bool = await until(clear, 16.0)
 	if not well:
 		found("%s: she fell, and 16 s later: %s, dark %.2f" % [name, _where(), st.fade_alpha])
 		return
 	await wait(1.2)
-	await _goes("%s, fallen" % name)
+	if not name in SEATED:
+		await _goes("%s, fallen" % name)
 
 
 func _spoken_to(name: String) -> void:
@@ -84,9 +89,11 @@ func _spoken_to(name: String) -> void:
 	await until(func(): return g.mode == "play" and not S.busy, 6.0)
 	await wait(1.4)
 	var d := differ(a, snapshot(), ["wheel", "scale"])
-	if d != "" or Engine.time_scale != 1.0:
+	var free: bool = P.control and not cam.cinematic_active and not name in SEATED      # what she was bent over may have let her go
+	if d != "" and not free or Engine.time_scale != 1.0:
 		found("%s, spoken to: %s (%s)" % [name, d, _where()])
-	await _goes("%s, spoken to" % name)
+	if not name in SEATED:
+		await _goes("%s, spoken to" % name)
 
 
 ## She goes where the keys send her: in one of four directions the way is free.

@@ -1549,6 +1549,9 @@ func _exit_tree() -> void:
 	if fusions:
 		for tw in fusions.tornadoes:
 			tw.ent.tw = null
+	if sources:                 # its places and its scenes point back at it, too
+		sources.spots.clear()
+		sources.moments = null
 
 
 ## every live spell effect gone (projectiles, beams, pillars, bubbles, cranes, guards)
