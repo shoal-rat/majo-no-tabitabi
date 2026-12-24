@@ -1,7 +1,7 @@
 #!/bin/bash
 # The title page's stills, off-screen and silent (tools/look/title_take.gd, views in tools/look/title.json).
 #   tools/look/title.sh [--only=dawn,day] [--size=1280x720] [--prefix=a_] [--title-views=<file>]   PNGs → .tmp/title/
-#   tools/look/title.sh pack     .tmp/title/{dawn,day,dusk,night}.png → assets/title/*.webp (then import once)
+#   tools/look/title.sh pack     .tmp/title/{dawn,day,dusk,night}.png → assets/title/*.webp, 2560x1440 (then import once)
 cd "$(dirname "$0")/../.." || exit 1
 if [ "$1" = pack ]; then
   mkdir -p assets/title
@@ -9,7 +9,7 @@ if [ "$1" = pack ]; then
     [ -f ".tmp/title/$n.png" ] || continue
     q=90
     while :; do     # q 90, and never more than 600 KB
-      cwebp -quiet -q $q -m 6 -sharp_yuv ".tmp/title/$n.png" -o "assets/title/$n.webp" || exit 1
+      cwebp -quiet -q $q -m 6 -sharp_yuv -resize 2560 1440 ".tmp/title/$n.png" -o "assets/title/$n.webp" || exit 1
       [ "$(stat -f %z "assets/title/$n.webp" 2>/dev/null || stat -c %s "assets/title/$n.webp")" -le 614400 ] || [ $q -le 70 ] && break
       q=$((q - 2))
     done

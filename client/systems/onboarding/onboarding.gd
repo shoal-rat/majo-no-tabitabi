@@ -402,7 +402,7 @@ func _process(dt: float) -> void:
 		if s.cur_t >= (minf(float(cur.max), 6.0) if _compact else float(cur.max)):
 			_close("timeout" if cur.get("check") is Callable or cur.has("ev") else "done")
 		return
-	if not _want() or _busy():
+	if not _want() or _busy() or (addenda and Addenda.due()):
 		return
 	s.gap_t -= dt
 	if s.gap_t > 0.0:

@@ -16,11 +16,11 @@ const Stills := preload("res://ui/theme/mv_stills.gd")
 const OWNER := {"hud": "hud", "hud-boss": "hud", "hud-duel": "hud", "hud-struggle": "hud", "wheel": "wheel",
 	"menu": "menu", "map": "menu", "map-region": "menu", "map-town": "menu", "journal": "menu", "notes": "menu", "wilds": "menu", "spells": "menu", "items": "menu",
 	"wardrobe": "menu", "settings": "menu", "foes": "foes", "reactions": "reactions", "learn": "ceremony",
-	"ending": "ceremony", "credits": "ceremony", "shop": "shop", "title": "title", "loading": "loading",
+	"ending": "ceremony", "credits": "ceremony", "shop": "shop", "title": "title", "title-day": "title", "title-dusk": "title", "title-night": "title", "loading": "loading",
 	"controls": "panels", "sheet-settings": "panels", "rebind": "panels", "confirm": "panels", "coach": "coach"}
 
 ## seconds a scene needs to settle before its picture (entrance animations, typewriter, ceremonies)
-const SETTLE := {"title": 1.6, "loading": 0.6, "toasts": 1.2, "place": 1.6, "foe-banner": 1.5, "learn": 1.8,
+const SETTLE := {"title": 1.6, "title-day": 1.6, "title-dusk": 1.6, "title-night": 1.6, "loading": 0.6, "toasts": 1.2, "place": 1.6, "foe-banner": 1.5, "learn": 1.8,
 	"ending": 2.6, "credits": 3.0, "rebind": 1.4, "wheel": 1.0, "map": 1.6, "map-region": 2.2, "map-town": 2.2}
 
 var ui
@@ -33,7 +33,8 @@ var _bd_tex: TextureRect
 
 func _scenes() -> Dictionary:
 	return {
-		"title": _title, "loading": _loading,
+		"title": _title.bind(6.8), "title-day": _title.bind(12.0), "title-dusk": _title.bind(18.0), "title-night": _title.bind(23.0),
+		"loading": _loading,
 		"hud": _hud, "hud-boss": _hud_boss, "hud-duel": _hud_duel, "hud-struggle": _hud_struggle, "wheel": _wheel,
 		"dialogue": _dialogue, "dialogue-right": _dialogue_right, "choices": _choices, "narration": _narration,
 		"toasts": _toasts, "place": _place, "foe-banner": _foe_banner, "fade": _fade,
@@ -82,7 +83,7 @@ func _open(name: String) -> void:
 		push_warning("[ui-gallery] no scene %s (try --ui-gallery=list)" % name)
 		return
 	ui.model.sample = _sample()
-	_backdrop(name in ["credits", "ending"], name == "title" or name == "loading")
+	_backdrop(name in ["credits", "ending"], name.begins_with("title") or name == "loading")
 	G.mode = "play"
 	# a screen may stage its own sample: `func gallery(scene: String) -> bool` (true = handled)
 	var owner = ui.scr(OWNER.get(name, ""))
@@ -143,8 +144,8 @@ func _done_typing() -> void:
 
 # ---------------------------------------------------------------------------------------------------------------
 
-func _title() -> void:
-	ui.show_title({"has_save": true, "save_info": {"place": G.t("world.place.forest"), "play_time": 5025.0}})
+func _title(hour: float) -> void:
+	ui.show_title({"has_save": true, "save_info": {"place": G.t("world.place.forest"), "play_time": 5025.0, "hour": hour}})
 
 
 func _loading() -> void:

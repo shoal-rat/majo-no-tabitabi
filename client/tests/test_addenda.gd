@@ -33,7 +33,7 @@ func run(tt) -> void:
 	await _from_before("old-ep1-done", {})
 	await _from_before("old-ep2-course", {})
 	await _from_before("old-ep2-done", {})
-	await _from_before("old-ep2-done", {"flowers": true})
+	await _from_before("old-ep2-done", {"flowers": true}, {"story_free": true})
 	await _waits()
 	_words()
 	await _marks()
@@ -71,6 +71,13 @@ func _key(code: Key) -> void:
 		await t.frames(2)
 
 
+## What is in its way.
+func _why() -> String:
+	var S = g.sys("story")
+	return "" if _open() else " (mode %s, busy %s: story %s, talk %s, step %s, card %s, danger %.1f, flag %d)" % [g.mode, O._busy(),
+		S.busy, S.dialogue.active, S.current_id(), O.s.cur, O._danger_t, Addenda.flag()]
+
+
 func _shut() -> void:
 	if _open():
 		await _key(KEY_ESCAPE)
@@ -101,12 +108,12 @@ func _begins_now() -> void:
 	t.ok(not _open() and Page.rows().is_empty(), "and has no such page")
 
 
-func _from_before(name: String, finished: Dictionary) -> void:
+func _from_before(name: String, finished: Dictionary, flags := {}) -> void:
 	var tag := name + ("" if finished.is_empty() else " and episode three")
-	await _load(name, finished)
+	await _load(name, finished, flags)
 	t.eq(Addenda.flag(), 0, tag + ": not shown yet")
 	await _until(_open, 40.0)
-	t.ok(_open(), tag + ": the page opens by itself")
+	t.ok(_open(), tag + ": the page opens by itself" + _why())
 	if not _open():
 		return
 	var menu = ui.scr("menu")
@@ -152,7 +159,7 @@ func _waits() -> void:
 	sv.state.quests = was
 	sv.flags()["majo_named"] = true
 	await _until(_open, 12.0)
-	t.ok(_open(), "then it opens")
+	t.ok(_open(), "then it opens" + _why())
 	await _shut()
 
 

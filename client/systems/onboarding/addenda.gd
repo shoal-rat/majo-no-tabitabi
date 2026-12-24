@@ -27,9 +27,14 @@ static func has() -> bool:
 	return O != null and flag() >= 0 and O.left()
 
 
+## Still to be shown: her other notes let it go first.
+static func due() -> bool:
+	return flag() == 0 and has()
+
+
 ## quiet: nothing else wants her just now. Opens the page once.
 func tick(dt: float, quiet: bool) -> void:
-	if flag() != 0 or not has():
+	if not due():
 		return
 	_t = _t + dt if quiet else 0.0
 	if _t < QUIET:
