@@ -101,17 +101,20 @@ const bez = (a, b, c, d, t) => {
   return add(add(mul(a, u * u * u), mul(b, 3 * u * u * t)), add(mul(c, 3 * u * t * t), mul(d, t * t * t)));
 };
 
+// The bole's top: it runs on, thinning, into the middle of the crown, so nowhere under the leaves does it end like a post.
+const boleTop = (sp) => sp.trunk.top ?? sp.C[1] + 0.12 * sp.R[1], boleTip = (sp) => sp.trunk.tip ?? 0.22;
+
 // A tree's wood from one plan: "wood" for the trees close by (roots that grow out of the bole, forked limbs) and
 // "trunk", a tenth of its triangles on the same lines, for all the others.
 function timber(sp, puffs, R) {
-  const t = sp.trunk, r = t.r, top = t.top ?? sp.C[1] - 0.22 * sp.R[1], k1 = R() * TAU, k2 = R() * TAU, n = t.roots ?? 5;
+  const t = sp.trunk, r = t.r, top = boleTop(sp), k1 = R() * TAU, k2 = R() * TAU, n = t.roots ?? 5;
   const near = new Mesh(), lite = new Mesh(), grain = t.grain ?? 1, turns = Math.max(1, Math.round(r * 1.2 * TAU / grain));   // grain: how much larger than life the bark is painted
   const bendX = (t.bend ?? 0.25) * Math.cos(k1), bendZ = (t.bend ?? 0.25) * Math.sin(k1);
   const spine = (y) => {
     const u = clamp(y / top);
     return [bendX * Math.sin(u * 2.6) * u + sp.C[0] * u * u, y, bendZ * Math.sin(u * 2.2 + 0.4) * u + sp.C[2] * u * u];
   };
-  const taper = (y) => r * mix(1, t.tip ?? 0.34, Math.pow(clamp(y / top), 0.85));
+  const taper = (y) => r * mix(1, boleTip(sp), Math.pow(clamp(y / top), 0.85));
   const shade = (p) => clamp(0.34 + 0.72 * sky(p, puffs, 0.62));
 
   // the bole: rings of four points per root low down, two per root above; the roots are ridges of the same skin
@@ -186,24 +189,26 @@ function timber(sp, puffs, R) {
     }
   }
   // limbs: from the bole under a puff, out and up into its middle; close by each forks into the puff's flanks
+  const sprigs = [];
   const reach = [...puffs].filter((q) => q.limb !== false).sort((a, b) => b.w - a.w).slice(0, t.limbs ?? 7);
   let drawn = 0;
   for (const q of reach) {
     const flat = Math.hypot(q.c[0] - sp.C[0], q.c[2] - sp.C[2]);
     if (sp.conifer || (flat < 0.35 * q.r[0] && q.c[1] < top + 0.4 * q.r[1])) continue;
     const y0 = clamp(q.c[1] - flat * mix(0.75, 1.25, R()) * (t.rise ?? 1.15), (t.fork ?? 0.3) * top, top * 0.94);
-    const a = spine(y0), r0 = taper(y0) * mix(0.42, 0.6, R()) * (t.thick ?? 1), d = sub(q.c, a), out = [d[0], 0, d[2]], end = add(a, mul(d, 0.84));
+    const a = spine(y0), r0 = taper(y0) * mix(0.42, 0.6, R()) * (t.thick ?? 1), d = sub(q.c, a), out = [d[0], 0, d[2]], end = add(a, mul(d, 0.95));
     const c1 = add(a, add(mul(out, 0.34), [0, d[1] * 0.10, 0])), c2 = add(a, add(mul(out, 0.76), [0, d[1] * 0.62, 0]));
-    const m = t.limbSegs ?? 5, pts = [], w = r0 * 0.55, wob = R() * TAU, L = len(d);
+    const m = t.limbSegs ?? 5, pts = [], L = len(d), w = r0 * 0.45 + 0.035 * L, wob = R() * TAU;
     for (let i = 0; i <= m; i++) {
       const u = i / m, e = Math.sin(u * Math.PI) * w * (0.8 + 0.4 * R());   // an elbow or two
-      pts.push([...add(bez(a, c1, c2, end, u), [Math.cos(wob + u * 5) * e, Math.sin(wob * 2 + u * 6) * e * 0.6, Math.sin(wob + u * 5) * e]), r0 * mix(1, 0.24, Math.pow(u, 0.8)) * (i ? 1 : 1.35)]);
+      pts.push([...add(bez(a, c1, c2, end, u), [Math.cos(wob + u * 5) * e, Math.sin(wob * 2 + u * 6) * e * 0.6, Math.sin(wob + u * 5) * e]), r0 * mix(1, 0.13, Math.pow(u, 0.8)) * (i ? 1 : 1.35)]);
     }
     tube(near, pts, t.limbSides ?? 6, { ao: shade });
+    for (const u of [0.50, 0.70, 0.90]) sprigs.push([bez(a, c1, c2, end, u), q, norm([-out[2], 0, out[0]])]);
     for (const side of L > 0.9 ? [-1, 1] : []) {   // the fork
-      const u = 0.42 + 0.2 * R(), from = bez(a, c1, c2, end, u), across = norm([-out[2], 0, out[0]]), rad = r0 * mix(1, 0.24, Math.pow(u, 0.8)) * 0.66;
+      const u = 0.42 + 0.2 * R(), from = bez(a, c1, c2, end, u), across = norm([-out[2], 0, out[0]]), rad = r0 * mix(1, 0.13, Math.pow(u, 0.8)) * 0.66;
       const to = add(q.c, had(q.r, add(mul(across, side * 0.44), [0, 0.02 + 0.22 * R(), 0]))), mid = add(lerp(from, to, 0.5), [0, -0.06 * L, 0]);
-      tube(near, [[...from, rad], [...lerp(from, mid, 0.55), rad * 0.86], [...mid, rad * 0.66], [...to, rad * 0.25]], 4, { ao: shade });
+      tube(near, [[...from, rad], [...lerp(from, mid, 0.55), rad * 0.86], [...mid, rad * 0.62], [...to, rad * 0.14]], 4, { ao: shade });
     }
     if (drawn++ < (t.liteLimbs ?? 5)) tube(lite, [[...a, r0], [...bez(a, c1, c2, end, 0.42), r0 * 0.64], [...bez(a, c1, c2, end, 0.78), r0 * 0.3]], 3, { ao: shade });
   }
@@ -212,7 +217,30 @@ function timber(sp, puffs, R) {
     const at = (k) => M.p.slice(M.i[i + k] * 3, M.i[i + k] * 3 + 3), nn = M.n.slice(M.i[i] * 3, M.i[i] * 3 + 3);
     if (dot(cross(sub(at(1), at(0)), sub(at(2), at(0))), nn) > 0) { const k = M.i[i + 1]; M.i[i + 1] = M.i[i + 2]; M.i[i + 2] = k; }
   }
-  return { wood: near, trunk: lite };
+  return { wood: near, trunk: lite, sprigs, top: spine(top) };
+}
+
+// Leaves where the wood goes into the crown: small sprays on the outer half of every limb, left and right of it by turns, and
+// a dim collar round the bole under the crown's middle. Without them the limbs stand bare before the leaves behind them.
+function dress(sp, puffs, set, { sprigs, top }, R) {
+  const lo = sp.C[1] - sp.R[1], span = 2 * sp.R[1], S = sp.card * 0.62, tile = () => TILE((sp.tiles)[Math.floor(R() * sp.tiles.length)], R() < 0.5);
+  const put = (at, mass, size, dim, near) => {
+    const c0 = [clamp((sky(at, puffs, sp.sigma ?? 0.8) - 0.10) / 0.62) * dim, clamp((at[1] - lo) / span), R(), 0.1 + 0.5 * R()], ro = (R() - 0.5) * 1.6, t = tile();
+    card(set.near, at, mass, size, ro, t, c0, 1);
+    if (near) card(set.mid, at, mass, size * 1.25, ro, t, c0, 1);
+  };
+  sprigs.forEach(([p, q, across], i) => {
+    for (const side of i % 3 === 2 ? [-1, 1] : [i & 1 ? 1 : -1]) {
+      const at = add(p, add(mul(across, side * S * (0.22 + 0.2 * R())), [0, S * (R() * 0.35 - 0.1), 0]));
+      put(at, q.c, S * (0.8 + 0.4 * R()), 0.9, i % 3 > 0);
+    }
+  });
+  if (sp.trunk.stout) return;
+  const foot = Math.min(...puffs.filter((q) => !q.core).map((q) => q.c[1] - 0.55 * q.r[1])), y = Math.min(top[1] - 0.4 * S, foot + 0.35 * S), k = clamp(y / top[1]);
+  for (let i = 0; i < 9; i++) {
+    const a = i * GOLD, d = [Math.cos(a), 0, Math.sin(a)], w = sp.trunk.r * 0.9 + S * (0.34 + 0.22 * R());
+    put([top[0] * k * k + d[0] * w, y + S * (R() - 0.35) * 0.9, top[2] * k * k + d[2] * w], [top[0] * k * k, y + 0.8, top[2] * k * k], S * (1.1 + 0.4 * R()), 0.75, i % 3 !== 2);
+  }
 }
 
 // ---- crowns -----------------------------------------------------------------------------------------------------
@@ -540,7 +568,8 @@ function grow(sp) {
       for (let k = 0; k < 4; k++) M.i.push(first, first + 1 + k, first + 1 + (k + 1) % 4, first + 5, first + 1 + (k + 1) % 4, first + 1 + k);
     }
   }
-  const { wood, trunk } = sp.trunk ? timber(sp, puffs, R) : { wood: new Mesh(), trunk: new Mesh() };
+  const body = sp.trunk ? timber(sp, puffs, R) : { wood: new Mesh(), trunk: new Mesh() }, { wood, trunk } = body;
+  if (sp.trunk && !sp.conifer) dress(sp, puffs, set, body, R);
   const stem = (M, sides, foot) => {   // the far trees' stem: UV.x -2 = bark
     const t = sp.trunk, top = sp.conifer ? sp.H * 0.9 : sp.C[1], first = M.count;
     for (let k = 0; k < sides; k++) for (const [y, r] of [[-0.3, t.r * foot], [top, t.r * 0.4]]) {
@@ -570,7 +599,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       push(new Uint8Array(M.c0)); push(new Float32Array(M.c1)); push(new Uint32Array(M.i));
     }
     row.height = +top.toFixed(3); row.trunkR = t.sp.trunk?.r ?? 0;
-    if (t.sp.trunk) row.taper = [+(t.sp.trunk.top ?? t.sp.C[1] - 0.22 * t.sp.R[1]).toFixed(2), t.sp.trunk.tip ?? 0.34];   // the bole's top (m), its girth there over trunkR
+    if (t.sp.trunk) row.taper = [+boleTop(t.sp).toFixed(2), boleTip(t.sp)];   // the bole's top (m), its girth there over trunkR
     head.species[id] = row;
     console.log(id.padEnd(11), ['wood', 'trunk', 'near', 'mid', 'far', 'speck'].map((k) => `${k} ${t[k].i.length / 3}`).join('  '), ` puffs ${t.puffs.length}`);
   }

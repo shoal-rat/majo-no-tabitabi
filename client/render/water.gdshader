@@ -569,6 +569,8 @@ void fragment() {
 		vec3 S = reflect(view, normalize(vec3(-g.x * 0.28, 1.0, -g.y * 0.28)));
 		S.y = sqrt(S.y * S.y + 0.0064) + rough * 0.55 + 0.03;
 		vec3 wide = w_sky(normalize(S)) * 0.4 + w_sky(normalize(S + vec3(0.0, 0.11, 0.0))) * 0.34 + w_sky(normalize(S + vec3(0.0, 0.26, 0.0))) * 0.26;
+		// (no wave holds one cloud whole: a third of its light is the open sky's beside it, or white posts stand on the sea)
+		wide = mix(wide, w_dome(normalize(S).y + 0.09), 0.32);
 		// how much deeper the dome stands where this face looks: half its colour, all its shade; under a closed sky the shade alone
 		vec3 deep = w_dome(R.y) / max(w_dome(normalize(S).y + 0.09), vec3(0.02));
 		float shade = dot(deep, vec3(0.30, 0.50, 0.20));
