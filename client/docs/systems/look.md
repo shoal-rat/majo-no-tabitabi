@@ -310,7 +310,7 @@ Look.apply(node, asset_id = "", opts = {})   # glTF import -> look: characters (
                                              # with the manifest `mats` knobs. opts: character, creature, flora, outline,
                                              # emissive_glow. Materials are converted once and shared.
 Look.toon(color, {surface, look})            # a toon material from knobs (web toon())
-Look.cel(src_material, kind, extra = {})     # one character material (extra: shadeK, head_c, head_rigid, hair_top, uv_m);
+Look.cel(src_material, kind, extra = {})     # one character material (extra: shadeK, head_c, head_rigid, hair_top, brim_y, uv_m);
 Look.surf_of(part_name, finish = "")          # a cloth part's surface class (Look.SURF): wool felt cotton silk leather metal glass
                                              # Look.outline_for(cel_mat, kind, mesh_k = 1)
 Look.flora_material(src, leaf, height)

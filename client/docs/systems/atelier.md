@@ -133,6 +133,8 @@ shares.
 - The hollow of the mouth comes up to the corners of the lips in every shape, so from the side nobody looks past it. An open
   mouth takes the light of its face, not of its own hollow (`light()` in `cel.gdshader`): under a brim it was nearly black. The line of the
   lips is drawn on the skin and parts with them.
+- Under a hat the fringe and the top of the forehead lie in a soft shade that ends 6 cm below the brim (`Look._brim` measures its
+  height in front, `brim_y` in `cel.gdshader`), whatever the sun does: the real shadow edge would cut across the eyes.
 - The Compatibility renderer carries 16 varyings at most and `cel.gdshader` is that full: lashes and brows borrow the hair's
   `v_strand`. One too many and every person is grey on the web and on Android, with no word on the desktop
   (`test_shader_names.gd` counts them).
@@ -264,8 +266,8 @@ a fixed grid for judging slip. It drives the controller through the approach, as
 ## Rendering and geometry limits
 
 - The two sleeves go from 864 to 3,456 triangles. Keep UVs, material and skin and reject an unexpected layout
-  or a mesh containing shape keys. Additional close detail contributes 3,502 triangles to the apprentice,
-  3,706 to the travelling outfit and 1,174 to Fran. Each batch has one or two surfaces and casts no shadow.
+  or a mesh containing shape keys. Additional close detail contributes 2,130 triangles to the apprentice,
+  1,884 to the travelling outfit and 1,174 to Fran. Each batch has one or two surfaces and casts no shadow.
   It disappears beyond 8 m on medium and 14 m on high and ultra. Low keeps the original sleeves and omits the batch.
 - Reuse the existing head transform for focus on high and ultra. A centred head must be between 0.35 and
   3.3 m away and the field of view below 45 degrees. Blur starts 0.62 m behind it with a 3.4 m transition.
