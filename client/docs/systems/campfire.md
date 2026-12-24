@@ -54,9 +54,9 @@ fire is taken away.
 - **Company** (`guest.gd`): three times out of four there is a chance of an animal, by land and hour: fox, deer, frog, by night
   a hedgehog or a little owl, by day a robin. It comes from ahead over open ground, settles as near as its kind dares, between
   her and the flames (what she may choose covers the other side of the picture), and goes its way when she gets up. Hedgehog,
-  owl and robin are made for this place (`little.gd`: a body and a head of 300 to 900 triangles, no skeleton; waddle, hops,
-  flight, a turning head and a peck at crumbs are reckoned there): the block-shaped cat, raccoon and hedgehog of the wildlife
-  do not bear being looked at from three metres.
+  owl and robin are made for this place (`little.gd`: a body, a head, for the owl two wings, 740 to 1,610 triangles in all, no
+  skeleton; waddle, hops, flight, a turning head and a peck at crumbs are reckoned there): the block-shaped cat, raccoon and
+  hedgehog of the wildlife do not bear being looked at from three metres.
 - **Star threads** (`star_threads.gd`, `render/star_threads.gdshader`): 640 stars drawn out into threads, one draw of 17,900
   triangles, only while the hours run on a night with a clear sky.
 
