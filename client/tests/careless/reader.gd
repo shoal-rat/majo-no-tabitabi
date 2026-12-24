@@ -6,6 +6,8 @@ extends "res://tests/byways/play.gd"
 const Acts := preload("res://tests/careless/acts.gd")
 const SHORT := ["talk", "visit", "scene", "trade", "put", "cast", "combo", "meet", "deduce"]     # over in a moment: she must be quick
 
+const LONG := 240.0            # s of the game at one node: the hands get no further
+
 var A
 var todo: Array = []
 var mirror := false            # she comes from the other side
@@ -54,7 +56,7 @@ func node(r) -> bool:
 	var t0: float = R.game_time()
 	for k in 3 + todo.size():
 		r = B.runs.get(id)
-		if r == null or r.node != n:
+		if r == null or r.node != n or R.game_time() - t0 > LONG:
 			break
 		if r.waiting != "":
 			await sit_out(r)
