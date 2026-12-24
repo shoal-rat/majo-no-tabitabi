@@ -1,6 +1,6 @@
 extends "res://actors/needlework.gd"
-## The household's near details, in the same batch and distance limit as the traveller's stitching: the vest's edges, a pocket square
-## and a linen ascot for the father, rolled hems on the women's shawls, the innkeeper's key. Nothing spans a seated lap or a sleeve.
+## The household's near details, in the same batch and distance limit as the traveller's stitching: the vest's edges and a
+## linen ascot for the father, rolled hems on the women's shawls, the innkeeper's key. Nothing spans a seated lap or a sleeve.
 const BARK := Color("4f3230")
 const RUSSET := Color("854453")
 const TEAL := Color("1c535d")
@@ -53,7 +53,6 @@ func _waistcoat() -> void:
 			seam.sort_custom(func(i, j): return uv[i].y < uv[j].y)
 			_sew(seam, 0.0022, GOLD, BARK, 0)
 		_sew(_row(0.0), 0.004, RUSSET, LIGHT, 0)
-		_pocket()
 	_ascot()
 
 
@@ -85,32 +84,6 @@ func _ascot() -> void:
 			_stitch(_anchor(p), p, F + R * u + U * (0.6 - 0.4 * i), LINEN[0].lerp(LINEN[1], 0.7 if i in [0, 3] else 0.1))
 		if i:
 			_zip(start + (i - 1) * 9, 9)
-
-
-## One folded square and its turned edge share the weights from the
-## neighbouring facing. At the seated bend the corners stay on the vest.
-func _pocket() -> void:
-	var n := Vector3(-0.61, 0.03, 0.79).normalized()
-	var r := U.cross(n)
-	var start := _pos.size()
-	for y in 4:
-		for x in 9:
-			var t := (x - 4) / 4.0
-			var h := 0.0
-			var col := BARK
-			if y == 1:
-				h = 0.010
-				col = GOLD
-			elif y == 2:
-				h = 0.013
-				col = RUSSET
-			elif y == 3:
-				h = 0.013 + (0.015 if x == 3 or x == 6 else 0.0)
-				col = PEARL
-			var p := Vector3(-0.093, 1.151, 0.085) + r * (0.027 * t) + U * h - n * t * t * 0.003
-			_stitch(_anchor(p), p, n, col)
-		if y:
-			_zip(start + (y - 1) * 9, 9)
 
 
 func _anchor(p: Vector3) -> int:

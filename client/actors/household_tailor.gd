@@ -8,6 +8,7 @@ const NEAR := &"household_fine"      # the same cut woven finer, for every tier 
 const Folds := preload("res://actors/cloth_folds.gd")
 const Neckwear := preload("res://actors/neckwear.gd")
 const Mantle := preload("res://actors/mantle_fit.gd")
+const Waistcoat := preload("res://actors/waistcoat.gd")
 const Hair := preload("res://actors/cast_hair.gd")
 const Hat := preload("res://actors/cast_hat.gd")
 const LOCKS := [
@@ -123,6 +124,8 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 			mat.vertex_color_use_as_albedo = true
 	if shaped:
 		_normals(a, original, Folds.takes(piece))
+	if fine and piece == &"father_coat":
+		a = Waistcoat.cut(a)
 	return _mesh(src, a, mat)
 
 
@@ -241,6 +244,8 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			if p.y < 0.991:
 				p.x *= 0.90
 				p.z *= 0.947
+			# Its square shoulders go in under the caps of the sleeves.
+			p.x *= 1.0 - 0.25 * smoothstep(1.15, 1.235, p.y) * smoothstep(0.047, 0.037, Vector2(p.y - 1.2255, p.z - 0.005).length()) * smoothstep(0.085, 0.120, x)
 			# It stands open round the neck, lowest in front, instead of closing under the chin.
 			if x < 0.12:
 				var open := smoothstep(1.258, 1.300, p.y)
