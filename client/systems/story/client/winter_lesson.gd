@@ -8,6 +8,7 @@ const Roof := preload("res://systems/story/client/eave_lesson.gd")
 const Vapor := preload("res://systems/story/client/hearth_vapor.gdshader")
 const Book := preload("res://systems/spells/book.gd")
 const U := Vector3.UP
+const AFTER := "c_e1_winterRime"    # the step after the eave: what was cleared stays cleared
 const ICICLE_LEN := 1.07
 const SPAN := 0.219
 const MARKS := ["","c_e1_markBowl","c_e1_markCup","c_e1_markEmber","c_e1_markSmoke","c_e1_markIcicle","c_e1_markSeat"]
@@ -157,7 +158,8 @@ func stage(id: String, on: bool) -> void:
 	if not on:
 		return
 	_mark = B.place(MARKS[study]) if study else Vector3.ZERO
-	_snow_off = id == Roof.STEP
+	var cleared: bool = id == Roof.STEP or id == AFTER
+	_snow_off = cleared
 	_fallen = _snow_off or study == 6
 	seat_snow.visible = not _snow_off
 	seat_snow.position = _seat
@@ -167,7 +169,7 @@ func stage(id: String, on: bool) -> void:
 	smoke.visible = study == 4
 	smoke.material_override.set_shader_parameter("lift",0.0)
 	breath.hide()
-	steam.visible = id != Roof.STEP and study <= 2
+	steam.visible = not cleared and study <= 2
 	steam.material_override.set_shader_parameter("strength",1.0)
 	splinter.hide()
 	icicle.position = _lintel

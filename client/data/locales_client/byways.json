@@ -2969,6 +2969,12 @@
   },
   {
    "who": "bw_vera",
+   "text": "到钟点了。洼地在那边，蹲下去就别动，咳嗽留到天亮。",
+   "goto": "end",
+   "if": "bwhour:22-3"
+  },
+  {
+   "who": "bw_vera",
    "text": "我这儿有第二条毯子。上一个助手留下的，他等到一半就走了。",
    "choices": [
     {
@@ -7711,6 +7717,8 @@
  "byways.borrowed_sun.n.bench": "晾着的床单亮了，过去看看",
  "byways.borrowed_sun.n.window": "米洛的窗户亮了，过去看看",
  "byways.borrowed_sun.up": "光从五百米高的地方掉下来，落在小镜子上，叮地一下。",
+ "byways.borrowed_sun.dark": "云把太阳挡住了。镜子里只有一块灰天，转到哪边都一样。",
+ "byways.borrowed_sun.darkYard": "太阳让云挡住了，岩顶上没有光下来。先等等云。",
  "byways.borrowed_sun.end.bench": "一块桌子那么大的太阳，三户人家轮着坐。",
  "byways.borrowed_sun.end.window": "每天中午，一扇窗户里有太阳，也有影子。",
  "byways.borrowed_sun.keep.bench": "天晴的日子，每天中午院子里有一块太阳，长椅周围开了花。坐一坐，格蕾塔会塞给你一把苹果干。",

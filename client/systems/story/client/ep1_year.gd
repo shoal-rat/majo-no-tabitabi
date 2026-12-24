@@ -57,6 +57,7 @@ const CLOUD_SPEED := 1.1
 const CLOUD_PUSH := 5.0
 const CLOUD_GONE := 16.0       # m off the line: pushed away (the clouds come in from ~13.5 m)
 const CLOUD_WET := 0.22
+const RAIN_R := 30.0           # m from the line: she is there for the lesson
 const CLOUD_HAIL := 6.0
 const CLOUD_FROM := [Vector2(-13.0, 3.0), Vector2(9.0, 10.0), Vector2(4.0, -13.0)]   # offsets from the line (x, z)
 const MIRROR_R := 2.0
@@ -126,6 +127,7 @@ var _ice := {"on": false, "fly": false, "caught": false, "t": 0.0, "from": Vecto
 var mirror: Node3D
 var paper: Node3D
 var spare_hat: Node3D
+var _in_hand := {}                # prop -> [who holds it, where in front of them]
 var purse: Node3D
 var _turn := {"on": false, "sum": 0.0, "last": 0.0}
 var bread_set: Node3D
@@ -319,7 +321,7 @@ func reset(id: String, _restore := false) -> void:
 		_build_winter()
 	if winter_set:
 		winter_set.stage(id,WINTER.has(id))
-		roof.reset(id == Roof.STEP)
+		roof.reset(id == Roof.STEP, id == Porch.AFTER)
 	if spring_set:
 		spring_set.visible = id == "c_e1_spring"
 		for stump in spring_set.get_children():
@@ -1069,6 +1071,10 @@ func _rain_tick(dt: float) -> void:
 	if not _rain.on:
 		return
 	var line := _line_center()
+	# the cloud hangs where it is while somebody talks or a page is open, and while she is somewhere else
+	var P = _P()
+	if P == null or S.dialogue.active or G.mode != "play" or P.pos.distance_to(line) > RAIN_R:
+		return
 	var pos: Vector3 = _rain.pos
 	# drift toward the line, plus any push still running
 	var to := Vector3(line.x - pos.x, 0, line.z - pos.z)
@@ -1345,7 +1351,11 @@ func _build_home() -> void:
 	_box(paper, Vector3(0.46, 0.32, 0.01), "paper", Vector3.ZERO)
 	for i in 4:
 		_box(paper, Vector3(0.18, 0.01, 0.012), "char", Vector3(-0.1, 0.1 - i * 0.05, 0.0))
+	add_child(paper)
+	paper.visible = false
 	spare_hat = Node3D.new()
+	add_child(spare_hat)
+	spare_hat.visible = false
 	_mi(spare_hat, _cone(0.15, 0.42), "hat", Vector3(0, 0.22, 0))
 	_cyl(spare_hat, 0.33, 0.33, 0.012, "hat", Vector3(0, 0.01, 0), 16)
 	mirror = Node3D.new()
@@ -1368,21 +1378,24 @@ func _build_home() -> void:
 	purse.visible = false
 
 
-## Hold a small prop on a cast member (in front of the father's face, in the mother's hands).
+## Hold a small prop on a cast member (in front of the father's face, in the mother's hands). Their models come and go
+## with her distance (cast.gd): _hands_tick() puts it there whenever there is one.
 func _attach(n: Node3D, who: String, at: Vector3, on: bool) -> void:
+	_in_hand.erase(n)
+	n.visible = false
+	if on:
+		_in_hand[n] = [who, Transform3D(Basis.IDENTITY, at)]
+		_hands_tick()
+
+
+func _hands_tick() -> void:
 	var C = _C()
-	var npc = C.get_npc(who) if C else null
-	var holder: Node3D = npc.holder if npc and npc.get("holder") is Node3D else null
-	if not on or holder == null:
-		if n.get_parent():
-			n.get_parent().remove_child(n)
-		return
-	if n.get_parent() != holder:
-		if n.get_parent():
-			n.get_parent().remove_child(n)
-		holder.add_child(n)
-	n.position = at
-	n.visible = true
+	for n: Node3D in _in_hand:
+		var npc = C.get_npc(_in_hand[n][0]) if C else null
+		var holder: Node3D = npc.holder if npc and is_instance_valid(npc.holder) else null
+		n.visible = holder != null
+		if holder:
+			n.global_transform = holder.global_transform * (_in_hand[n][1] as Transform3D)
 
 
 func show_spare_hat(on: bool) -> void:
@@ -1526,6 +1539,7 @@ func tick(dt: float) -> void:
 		roof.tick(dt)
 	_cap_tick(dt)
 	_turn_tick()
+	_hands_tick()
 	_resting(dt)
 	_cook_tick(dt)
 	_road_tick(dt)

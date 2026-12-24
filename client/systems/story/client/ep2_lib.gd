@@ -499,7 +499,7 @@ static func bark(ok: Callable, id: String) -> void:
 
 
 ## A story cut: the picture fades out, she is put at `at` (facing `face`), it fades back. Off the broom first.
-static func cut(at: Vector3, face := 0.0, hold := 0.6) -> void:
+static func cut(at: Vector3, face := 0.0, hold := 0.6, dark := Callable()) -> void:
 	var ui = G.sys("ui")
 	var P = player()
 	if ui:
@@ -509,6 +509,8 @@ static func cut(at: Vector3, face := 0.0, hold := 0.6) -> void:
 			P.dismount_broom("ground")
 		P.put(at, at.y == 0.0)
 		P.yaw = face
+	if dark.is_valid():
+		dark.call()
 	var cam = G.sys("camera")
 	if cam and cam.has_method("snap"):
 		cam.snap()

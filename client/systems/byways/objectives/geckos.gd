@@ -33,7 +33,7 @@ func enter(_restore: bool) -> void:
 		_g.append(g)
 
 
-## On the wall in that heading, or on the ground when there is none.
+## On the wall in that heading, or on the ground when there is none (looked for again once the houses there are in the world).
 func _sit(g: Dictionary) -> void:
 	var s: Array = d.spots[g.i]
 	var p: Vector3 = Places.at(s[0], run)
@@ -42,6 +42,8 @@ func _sit(g: Dictionary) -> void:
 	var hit: Dictionary = pl().ray(from, from + dir * 2.4)
 	var up := Vector3.UP
 	if hit.is_empty():
+		if not Places.sure(p):
+			Places.unsure = p
 		g["at"] = p + Vector3(0, 0.02, 0)
 	else:
 		up = hit.normal
