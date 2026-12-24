@@ -39,7 +39,9 @@ libraries (ClipLib), with 15 states in the same rows for every body: ride, boost
 neck and head), mount, dismount, idle, walk, jog, talk, listen (fold arms), rail, call, lookup (neck + head pitched
 back 0.62 rad), wave, carry. On top of Vat: every surface is sorted into a costume part by material name (web
 `partOf`: robe, hat, hair, trim, hat trim recoloured per instance from a 4-colour palette row; skin, eyes, leather
-kept), with the texture's own light / dark detail kept as a shade (luminance over the surface mean, 0.35..1.7); a
+kept), with the texture's own light / dark detail kept as a shade (luminance over the surface mean, 0.35..1.7). A
+townswoman wears no hat: that slot of her palette dyes her shawl and tints her blouse (`shawled` in
+`city_body.gdshader`, which knows the two by their colour), so two in one street are not twins. A
 broom and satchel use a visibility track that collapses on foot. Only the three flying roles carry these meshes.
 Grip placement uses the player's curved shaft and two-arm solver during the offline bake. A greeting frees the
 forward hand while the back hand stays braced. The ground poses start with clean joints, including translations
