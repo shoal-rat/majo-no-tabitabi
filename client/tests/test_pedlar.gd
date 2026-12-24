@@ -50,6 +50,7 @@ func run(t_) -> void:
 	_round()
 	_open_ground()
 	await _meeting()
+	await _cords()
 	await _stock()
 	await _horse()
 	await _solid()
@@ -129,6 +130,30 @@ func _meeting() -> void:
 	D._markers(out)
 	t.eq(out.size(), 1, "from now on the map shows the wagon")
 	t.eq(C.shop.state().met, true, "and the save remembers him")
+
+
+## Whoever has a knot may use his counter to change it: the page holds the game still and gives it back.
+func _cords() -> void:
+	var S = g.sys("story")
+	var K = g.sys("knots")
+	var Page = load("res://ui/screens/knots.gd")
+	sv.state["knots"] = {}
+	K._refresh()
+	for mine in [false, true]:
+		if mine:
+			sv.state.knots.own["goose"] = 1
+		g.sys("interact").trigger()
+		await _until(func(): return S.dialogue.active, 120)
+		await _talk_through(S, 2)
+		await _until(func(): return Page.up != null or not D._busy, 120)
+		t.eq([Page.up != null, g.mode], [mine, "menu" if mine else "play"], "his third answer: " + ("the knots, and the game waits" if mine else "good day, she has none"))
+		if mine:
+			ui.input.press("Escape")
+		await _until(func(): return not D._busy, 120)
+		t.eq([Page.up, g.mode], [null, "play"], "and she can go on")
+		await _ticks(20)
+	sv.state.erase("knots")
+	K._refresh()
 
 
 func _stock() -> void:
