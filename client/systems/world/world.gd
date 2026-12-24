@@ -130,6 +130,7 @@ var trim := preload("res://systems/world/window_trim.gd").new()
 var skyline := preload("res://systems/world/skyline.gd").new()
 var country := preload("res://systems/world/countryside.gd").new()
 var _moss := preload("res://systems/world/moss.gd").new()
+var _notes := preload("res://systems/world/mesh_notes.gd").new()
 var meadow := preload("res://systems/world/meadow_motion.gd").new()
 var botany := preload("res://systems/world/botany.gd").new()
 var grove := preload("res://systems/world/grove.gd").new()
@@ -2008,6 +2009,7 @@ func _on_loaded(path: String, res) -> void:
 			return
 		var row: Dictionary = info[3]
 		var pn: Node3D = (res as PackedScene).instantiate()
+		_notes.hand_out(path, pn)
 		_apply_materials(pn)
 		pn.name = str(row.id)
 		pn.transform = _xf12(row.transform)
@@ -2024,6 +2026,7 @@ func _on_loaded(path: String, res) -> void:
 			return
 		var t0 := Time.get_ticks_usec()
 		var n: Node3D = (res as PackedScene).instantiate()
+		_notes.hand_out(path, n)
 		bake_fixes.cut(key, n)
 		_apply_materials(n)
 		var fields: Array = []
@@ -2176,7 +2179,8 @@ func _fields(n: Node, to: Transform3D, out: Array) -> void:
 		var m := mi.mesh.surface_get_material(0)
 		var id := int((m.resource_name if m else String(mi.name)).trim_prefix("wm"))
 		if id >= 0 and id < _mat_rows.size() and str(_mat_rows[id].get("name", "")) == "flora-fields":
-			out.append({"node": mi, "xf": to, "id": id, "arrays": mi.mesh.surface_get_arrays(0)})
+			out.append({"node": mi, "xf": to, "id": id,
+				"arrays": (mi.get_meta(&"parcel") as Array).duplicate() if mi.has_meta(&"parcel") else mi.mesh.surface_get_arrays(0)})
 	for c in n.get_children():
 		_fields(c, to, out)
 

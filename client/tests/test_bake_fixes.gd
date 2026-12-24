@@ -21,6 +21,7 @@ func run(tt) -> void:
 	await _solved(g.sys("wilds").puzzles)
 	await _balconies(g.data("world_fixes", {}).get("cuts", {}))
 	_numbers()
+	_written()
 	_stalls()
 	_fountain()
 	_posts_and_pots(g.data("world_fixes", {}).get("solids", {}))
@@ -97,6 +98,22 @@ func _free_sides(at: Vector3, kind: String) -> int:
 		if W.fit(q, 0.3, 1.6):
 			n += 1
 	return n
+
+
+## What the game would have to read back from the streamed meshes is written down, and each mesh gets its own notes.
+func _written() -> void:
+	const Tool := preload("res://tools/world/mesh_notes.gd")
+	var now: Dictionary = Tool.table(W.bake_fixes)
+	t.ok(var_to_bytes(now) == var_to_bytes(W._notes._rows), "data/mesh_notes.bin is of these chunks and parts (tools/world/mesh_notes.gd)")
+	var kinds := {}
+	for file: String in now:
+		var scene: Node3D = (load(Tool.Notes.DIR + file) as PackedScene).instantiate()
+		W._notes.hand_out(Tool.Notes.DIR + file, scene)
+		for at: String in now[file]:
+			for what: String in now[file][at]:
+				kinds[what] = kinds.get(what, 0) + int(scene.get_node(at).get_meta(what) == now[file][at][what])
+		scene.free()
+	t.ok(kinds.get("parcel", 0) >= 25 and kinds.get("moss", 0) >= 7 and kinds.get("lanterns", 0) >= 10, "fields, moss and lanterns are among them (%s)" % kinds)
 
 
 ## What the cuts take is known by number, for the mesh and for the welded one its shadow is drawn from.

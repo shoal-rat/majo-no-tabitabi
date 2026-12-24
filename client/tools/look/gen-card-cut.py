@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""The corners that a tree's leaf cards keep in the sun's shadow maps: data/flora/card_cut.json.
+"""The corners that a tree's leaf cards have in the sun's shadow maps: data/flora/card_cut.json.
 
-A card is one whole tile of render/tex/canopy_atlas.png, but the painted clump fills only 0.6 of it. For each of the 16
-tiles this finds a figure of at most CORNERS corners round everything opaque, on every mip level a shadow map reads, and
-inside the tile. systems/world/tree_kit.gd gives the shade's cards these corners. Run it after tools/look/gen-canopy.mjs:
+A card is one whole tile of render/tex/canopy_atlas.png, but the painted clump fills only a part of it. For each of the 16
+tiles this finds two figures of at most CORNERS corners inside the tile:
+  leaves  round everything opaque, on every mip level a shadow map reads: for the shades near by, which show their leaves
+  solid   the same figure drawn in to the area that the leaves cover: for the shades farther off, which are thrown without a
+          look at the picture and let the same light through
+systems/world/tree_kit.gd gives the shade's cards these corners. Run it after tools/look/gen-canopy.mjs:
 
     python3 tools/look/gen-card-cut.py        (needs numpy and Pillow)
 """
@@ -75,6 +78,19 @@ def fewer(h):
     return h
 
 
+def drawn_in(h, alpha, tx, ty):
+    """The figure, smaller about the middle of its leaves, until it covers as much as they do."""
+    n = alpha.shape[0] // 4
+    y, x = np.nonzero(alpha[ty * n:(ty + 1) * n, tx * n:(tx + 1) * n] >= CUT)
+    mid = np.array([x.mean() + 0.5, y.mean() + 0.5]) / n
+    k = (len(x) / float(n * n) / area(h)) ** 0.5
+    return [mid + (p - mid) * k for p in h]
+
+
+def area(h):
+    return 0.5 * abs(sum(cross(h[i], h[(i + 1) % len(h)]) for i in range(len(h))))
+
+
 def main():
     strip = np.asarray(Image.open(os.path.join(ROOT, "render/tex/canopy_atlas.png")).convert("RGBA"))[:, :, 3] / 255.0
     levels, y, n = [], 0, strip.shape[1]
@@ -82,13 +98,16 @@ def main():
         levels.append(strip[y:y + n, :n])
         y += n
         n //= 2
-    tiles = [fewer(hull(rim(levels, t % 4, t // 4))) for t in range(16)]
-    rows = [[round(float(v), 4) for p in h for v in p] for h in tiles]
+    leaves = [fewer(hull(rim(levels, t % 4, t // 4))) for t in range(16)]
+    solid = [drawn_in(h, levels[1], t % 4, t // 4) for t, h in enumerate(leaves)]
     with open(os.path.join(ROOT, "data/flora/card_cut.json"), "w") as f:
-        f.write('{"about": "tools/look/gen-card-cut.py: x, y of the corners round the leaves of each atlas tile, in tiles", "tiles": [\n')
-        f.write(",\n".join("\t" + json.dumps(r) for r in rows) + "\n]}\n")
-    area = [0.5 * abs(sum(cross(h[i], h[(i + 1) % len(h)]) for i in range(len(h)))) for h in tiles]
-    print("corners %s, %.2f of the tiles' area" % ([len(h) for h in tiles], sum(area) / 16.0))
+        f.write('{"about": "tools/look/gen-card-cut.py: x, y of the corners of each atlas tile\'s two figures, in tiles"')
+        for name, tiles in (("leaves", leaves), ("solid", solid)):
+            rows = [json.dumps([round(float(v), 4) for p in h for v in p]) for h in tiles]
+            f.write(',\n"%s": [\n\t%s\n]' % (name, ",\n\t".join(rows)))
+        f.write("}\n")
+    for name, tiles in (("leaves", leaves), ("solid", solid)):
+        print("%s: corners %s, %.2f of the tiles' area" % (name, [len(h) for h in tiles], sum(area(h) for h in tiles) / 16.0))
 
 
 if __name__ == "__main__":

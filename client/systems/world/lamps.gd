@@ -157,12 +157,11 @@ func _place(points: PackedVector3Array, sizes: PackedFloat32Array, source: Node3
 
 ## web clusterLamps: one lamp per compact cluster of a lantern surface's vertices (0.5 m cells, 26-connected); sheets
 ## of windows, strips and panes (more than 64 cells, longer than 1.7 m or thinner than 0.14 m) are not lanterns.
-func cluster(mi: MeshInstance3D, surface: int, colour: Vector3) -> void:
-	var arr := mi.mesh.surface_get_arrays(surface)
-	var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+## Four numbers a lantern: its middle (world) and its longest side (m).
+static func spots(pos: PackedVector3Array, xf: Transform3D) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
 	if pos.size() > 400000:
-		return
-	var xf := mi.global_transform
+		return out
 	var cells := {}
 	for v in pos:
 		var w := xf * v
@@ -204,8 +203,23 @@ func cluster(mi: MeshInstance3D, surface: int, colour: Vector3) -> void:
 		if n > 64 or mx > 1.7 or mn < 0.14:
 			continue
 		var mid := (lo + hi) * 0.5
-		var witch := colour.z > colour.x * 2.0           # the great orbs over the fountain and by the steps light a whole square
-		lamps.append([mid.x, mid.y - (1.5 if witch and mx > 0.9 else 0.0), mid.z, minf(9.0, 3.0 + mx * 4.8) if witch else minf(6.0, 2.4 + mx * 3.0), mx, colour, _t, mi, xf.origin])
+		out.append_array([mid.x, mid.y, mid.z, mx])
+	return out
+
+
+## The lamps of a lantern surface, where they were noted (mesh_notes.gd) or by a look at the mesh.
+func cluster(mi: MeshInstance3D, surface: int, colour: Vector3) -> void:
+	var xf := mi.global_transform
+	var known: Dictionary = mi.get_meta(&"lanterns", {})
+	var at: PackedFloat32Array
+	if known.has(surface) and xf.origin.is_equal_approx(mi.get_meta(&"lanterns_at")):
+		at = known[surface]
+	else:
+		at = spots(mi.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX], xf)
+	var witch := colour.z > colour.x * 2.0           # the great orbs over the fountain and by the steps light a whole square
+	for i in range(0, at.size(), 4):
+		var mx := at[i + 3]
+		lamps.append([at[i], at[i + 1] - (1.5 if witch and mx > 0.9 else 0.0), at[i + 2], minf(9.0, 3.0 + mx * 4.8) if witch else minf(6.0, 2.4 + mx * 3.0), mx, colour, _t, mi, xf.origin])
 
 
 ## web lampAlive: a lamp counts while its mesh is in the tree, shown, and has not moved.

@@ -17,6 +17,7 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled, skip_vertex_trans
 #include "res://render/sightline.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
 #include "res://render/botanical_lod.gdshaderinc"
+#include "res://render/crown_place.gdshaderinc"
 
 uniform sampler2D atlas : filter_linear_mipmap, repeat_disable, hint_default_white;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
@@ -44,8 +45,6 @@ varying vec3 v_data;       // sky light, height in the crown, the card's number
 varying vec3 v_sun;        // sun left at the card, its exit distance (m, world), edge light
 varying vec4 v_season;     // winter, autumn, bare, the tree's number
 varying flat int v_solid;  // 0 leaf card, 1 fruit, 2 stem
-
-float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -75,49 +74,22 @@ void vertex() {
 			float l = smoothstep(few.x, few.y, ds);   // both bodies stand in the same light: a plain cross growth
 			if (season_kind != 3) keep = tier == 2 ? 1.0 - smoothstep(0.55, 1.0, l) : smoothstep(0.0, 0.45, l);
 		}
-		if (!ortho && vanish.y > 0.0) keep *= 1.0 - smoothstep(vanish.x, vanish.y, d + (season_kind != 3 ? 60.0 : 20.0) * hash2(org.xz + 1.3));
+		if (!ortho && vanish.y > 0.0) keep *= 1.0 - smoothstep(vanish.x, vanish.y, d + (season_kind != 3 ? 60.0 : 20.0) * crown_hash(org.xz + 1.3));
 
 		v_season = vec4(0.0);
 		if (season_kind > 0 && mv_season.x + mv_season.y > 0.001) {
 			vec4 sm = mv_season_at(org.xz);
-			float th = hash2(org.xz), w = sm.x * mv_season.x;
-			// winter: a broadleaf crown is bare once the zone weight passes the tree's own number: half its cards become
-			// bare twigs, a few keep dry leaves; shrubs thin a little under the snow
-			float bare = season_kind == 2 ? clamp((w - th * 0.35) * 3.0, 0.0, 1.0) : season_kind == 3 ? w : 0.0;
+			float th = crown_hash(org.xz), w = sm.x * mv_season.x;
+			float bare = crown_bare(season_kind, w, th);
 			v_season = vec4(w, sm.x * mv_season.y, bare, th);
-			if (v_solid != 2 && number < bare * (season_kind == 2 ? 0.93 : 0.3)) {
-				if (v_solid == 1 || season_kind == 3 || fract(number * 13.7) > 0.5) keep = 0.0;
-				else UV = (fract(UV * 4.0) + vec2(1.0, 1.0)) * 0.25;
-			}
+			int winter = crown_winter(season_kind, v_solid, number, bare);
+			if (winter == 1) keep = 0.0;
+			else if (winter == 2) UV = (fract(UV * 4.0) + vec2(1.0, 1.0)) * 0.25;
 		}
 
-		vec3 at = VERTEX, off = vec3(0.0);
-		vec3 side = vec3(0.0);
-		if (axial) at = mix(CUSTOM1.xyz, VERTEX, min(keep, 1.12));   // a bough grows out of its root
-		else if (v_solid == 1) at = mix(CUSTOM1.xyz, VERTEX, step(0.5, keep));
-		else if (v_solid == 2) at = VERTEX * smoothstep(0.0, 0.3, keep);
-		vec3 wc = (MODEL_MATRIX * vec4(at, 1.0)).xyz;
-		if (axial) {
-			vec3 f = ortho ? normalize(INV_VIEW_MATRIX[2].xyz) : normalize(CAMERA_POSITION_WORLD - wc);
-			side = normalize(cross(M * NORMAL, f) + vec3(1e-5, 0.0, 0.0));
-			off = side * UV2.x * keep * sc;
-		} else if (!fixed_card) {
-			// turned to the eye by position, not by the camera's own heading: a crown never swims when the view turns
-			vec3 f = ortho ? normalize(INV_VIEW_MATRIX[2].xyz) : normalize(CAMERA_POSITION_WORLD - wc);
-			if (CUSTOM1.w < 0.0) f = normalize(vec3(f.x, 0.0, f.z) + vec3(1e-4, 0.0, 0.0));
-			vec3 r = cross(vec3(0.0, 1.0, 0.0), f);
-			r = normalize(mix(r, INV_VIEW_MATRIX[0].xyz, smoothstep(0.90, 0.995, abs(f.y))) + vec3(1e-5, 0.0, 0.0));
-			vec3 u = cross(f, r);
-			float flick = 0.05 * mv_wind.z * sin(mv_wind.w * 2.1 + number * 37.0 + dot(org.xz, vec2(0.7, 0.4)));
-			vec2 o = UV2 * (ortho ? keep * 0.88 : keep);   // the shadow keeps gaps between the leaf clumps: light pools under the crowns
-			o = vec2(o.x - o.y * flick, o.y + o.x * flick);
-			if (CUSTOM1.w < 0.0) {   // a strand swings from its tie
-				float low = max(0.0, crown_c.y + 1.0 / crown_ir.y - VERTEX.y);
-				wc += (vec3(mv_wind.x, 0.0, mv_wind.y) * 0.9 + r * sin(mv_wind.w * 1.3 + number * 21.0) * 0.5) * mv_wind.z * low * low * 0.012 * sc * float(season_kind == 2);
-			}
-			off = (r * o.x + u * o.y) * sc;
-		}
-		vec3 wp = wc + off;
+		vec3 at, side;
+		vec3 wp = crown_corner(VERTEX, NORMAL, UV2, CUSTOM1, number, v_solid, keep, crown_c.y + 1.0 / crown_ir.y, season_kind,
+			MODEL_MATRIX, sc, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, ortho, at, side);
 		vec3 m = transpose(M) * (wp - org) / max(sc * sc, 1e-6);   // back in the model's frame
 		vec3 rel = (m - crown_c) * crown_ir;
 		vec3 nm = NORMAL;
@@ -139,7 +111,7 @@ void vertex() {
 		wp += botanical_sway(org, at.y, sc);
 		vec3 tint = number < leafy ? vec3(0.235, 0.420, 0.090) : COLOR.rgb;
 		// neighbours differ by a breath: the big drift comes with the instance's tint (tree_kit.leaf)
-		float th = hash2(org.xz + 3.7);
+		float th = crown_hash(org.xz + 3.7);
 		float turn = (th - 0.5) * 0.10 + (number - 0.5) * 0.10, ct = cos(turn), st = sin(turn);
 		vec3 kx = vec3(0.57735);
 		tint = max(tint * ct + cross(kx, tint) * st + kx * dot(kx, tint) * (1.0 - ct), vec3(0.0));

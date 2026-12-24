@@ -30,7 +30,7 @@ const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a
 static var sorted := true   # LAB
 static var _species := {}
 static var _meshes := {}
-static var _cut: Array = []
+static var _cut := {}
 static var _atlas: ImageTexture
 static var _bark: Texture2DArray
 static var _file: FileAccess
@@ -79,7 +79,7 @@ static func has_tier(species: String, tier: String) -> bool:
 	return (row(species).get("mesh", {}) as Dictionary).has(_body(tier))
 
 
-## The body of the file that a tier wears: the shade is the far one, cut to its leaves or whole.
+## The body of the file that a tier wears: a shade is the far one, its cards cut (_cut_cards).
 static func _body(tier: String) -> String:
 	return "far" if tier.begins_with("shade") else tier
 
@@ -107,9 +107,9 @@ static func _arrays(species: String, tier: String) -> Array:
 	a[Mesh.ARRAY_CUSTOM0] = _file.get_buffer(nv * 4)
 	a[Mesh.ARRAY_CUSTOM1] = _file.get_buffer(nv * 16).to_float32_array()
 	a[Mesh.ARRAY_INDEX] = _file.get_buffer(int(at[2]) * 4).to_int32_array()
-	if tier == "shade":
-		_cut_cards(a)
-	if sorted and tier in ["near", "mid", "far", "shade", "shade whole"]:
+	if tier.begins_with("shade") and tier != "shade whole":
+		_cut_cards(a, "solid" if tier == "shade_far" else "leaves")
+	if sorted and tier != "wood" and tier != "trunk":
 		_outside_in(a, species)
 	return a
 
@@ -152,15 +152,13 @@ static func _outside_in(a: Array, species: String) -> void:
 	a[Mesh.ARRAY_INDEX] = out
 
 
-## The shade's cards cut to their leaves (data/flora/card_cut.json): six corners round the painted clump instead of the
-## whole square tile, so the sun's shadow maps try a third fewer pixels, which is most of what a wood costs them. A card is
-## four corners in a row over one tile, and everything runs evenly across it.
-static func _cut_cards(a: Array) -> void:
+## The shade's cards with six corners round the painted clump instead of a whole square tile (data/flora/card_cut.json):
+## `leaves` holds all of it, `solid` is as large as the leaves are and needs no picture. A card is four corners in a row
+## over one tile, and everything runs evenly across it.
+static func _cut_cards(a: Array, figure: String) -> void:
 	if _cut.is_empty():
-		var v = JSON.parse_string(FileAccess.get_file_as_string(CUT)) if FileAccess.file_exists(CUT) else null
-		_cut = v.tiles if v is Dictionary else [[]]
-	if _cut.size() < 16:
-		return
+		_cut = JSON.parse_string(FileAccess.get_file_as_string(CUT))
+	var cuts: Array = _cut[figure]
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var from := PackedInt32Array()                  # each new corner: the card's first old one, and how far along its two edges
@@ -174,7 +172,7 @@ static func _cut_cards(a: Array) -> void:
 			var e1 := uv[c + 1] - uv[c]
 			var e3 := uv[c + 3] - uv[c]
 			var tile := Vector2i(((uv[c] + uv[c + 2]) * 2.0).floor())
-			var cut: Array = _cut[tile.y * 4 + tile.x]
+			var cut: Array = cuts[tile.y * 4 + tile.x]
 			for j in range(0, cut.size(), 2):
 				var d := (Vector2(tile) + Vector2(cut[j], cut[j + 1])) * 0.25 - uv[c]
 				from.append(c)
@@ -307,6 +305,19 @@ static func crown(species: String, tier: int, look: Script, season: int, hue: fl
 	m.set_shader_parameter("season_kind", season)
 	m.set_shader_parameter("season_hue", hue)
 	m.resource_name = "crown %s %d" % [species, tier]
+	return m
+
+
+## The crown in the sun's shadow maps: near by it shows its leaves, farther off (far) only their figures.
+static func shade(species: String, far: bool, season: int) -> ShaderMaterial:
+	var r := row(species)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/crown_shade_far.gdshader" if far else "res://render/crown_shade.gdshader")
+	m.set_shader_parameter("crown_top", float(r.C[1]) + maxf(float(r.R[1]), 0.05))
+	m.set_shader_parameter("season_kind", season)
+	if not far:
+		m.set_shader_parameter("atlas", atlas())
+	m.resource_name = "shade %s%s" % [species, " far" if far else ""]
 	return m
 
 

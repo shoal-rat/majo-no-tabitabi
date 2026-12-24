@@ -50,44 +50,60 @@ func _kit(t) -> void:
 	var a := TreeKit.leaf("oak", 100.0, 100.0, Vector3(0.9, 0.0, 0.9))
 	var b := TreeKit.leaf("oak", 100.0, 100.0, Vector3(0.0, 0.9, 0.0))
 	t.ok(absf(a.x - b.x) < 0.2 and b.y > b.x and a.y > a.z, "a drawn tint only colours the species' own green")
-	# the shade's cards are cut to their leaves: smaller figures on the same cards, nothing painted outside them
+	# the shade's cards are cut to their leaves: smaller figures on the same cards, nothing painted outside the near ones
+	# (the outermost pixels of a tile lie outside every card), and the far ones cover as much as the leaves do
 	var img := TreeKit.atlas().get_image()
-	var cut: Array = JSON.parse_string(FileAccess.get_file_as_string(TreeKit.CUT)).tiles
+	var cut: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TreeKit.CUT))
 	var lost := 0
+	var unlike := []
 	for tile in 16:
-		var fig := PackedVector2Array()
-		for i in range(0, cut[tile].size(), 2):
-			fig.append(Vector2(cut[tile][i], cut[tile][i + 1]) * 128.0)
-		for y in 128:
-			for x in 128:
-				if img.get_pixel((tile % 4) * 512 + x * 4 + 2, (tile / 4) * 512 + y * 4 + 2).a >= 0.42 and not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), fig):
-					lost += 1
+		var figures := {}
+		for name in ["leaves", "solid"]:
+			figures[name] = PackedVector2Array()
+			for i in range(0, cut[name][tile].size(), 2):
+				figures[name].append(Vector2(cut[name][tile][i], cut[name][tile][i + 1]) * 128.0)
+		var painted := 0
+		var solid := 0
+		for y in range(1, 127):
+			for x in range(1, 127):
+				var at := Vector2(x + 0.5, y + 0.5)
+				if img.get_pixel((tile % 4) * 512 + x * 4 + 2, (tile / 4) * 512 + y * 4 + 2).a >= 0.42:
+					painted += 1
+					lost += int(not Geometry2D.is_point_in_polygon(at, figures.leaves))
+				solid += int(Geometry2D.is_point_in_polygon(at, figures.solid))
+		if absf(solid - painted) > painted * 0.06:
+			unlike.append("%d: %d for %d" % [tile, solid, painted])
 	t.eq(lost, 0, "no leaf is painted outside its card's figure")
-	var gone := []
+	t.ok(unlike.is_empty(), "a far shade lets as much light through as the leaves (%s)" % ", ".join(unlike))
+	var wrong := []
 	for id: String in TreeKit._rows():
 		if id == "" or not TreeKit.has_tier(id, "far"):
 			continue
-		var whole := _area(TreeKit.mesh(id, "far"))
-		var part := _area(TreeKit.mesh(id, "shade"))
-		if part.x > whole.x * 0.85 or not is_equal_approx(part.y, whole.y):
-			gone.append("%s %.2f" % [id, part.x / whole.x])
-	t.ok(gone.is_empty(), "the shade has fewer pixels to try, on cards that lie as before (%s)" % ", ".join(gone))
+		var whole := {}
+		var all := _cards(TreeKit.mesh(id, "far"), whole)
+		for tier: String in ["shade", "shade_far"]:
+			var part := {}
+			var less := _cards(TreeKit.mesh(id, tier), part) / all
+			if less > (0.85 if tier == "shade" else 0.62) or part.keys().any(func(k: int) -> bool: return not (whole.has(k) or whole.has(k - 1) or whole.has(k + 1))):
+				wrong.append("%s %s %.2f" % [id, tier, less])
+	t.ok(wrong.is_empty(), "every card of a shade is cut, and as large as before (%s)" % ", ".join(wrong))
 
 
-## What a crown's leaf cards cover of the atlas (tiles), and the plane they lie in: how many metres of card a tile is.
-func _area(m: ArrayMesh) -> Vector2:
+## How much of the atlas a crown's leaf cards cover (tiles); sizes = how large the cards are on the tree, in steps of 2 %.
+func _cards(m: ArrayMesh, sizes: Dictionary) -> float:
 	var a := m.surface_get_arrays(0)
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var off: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var tiles := 0.0
-	var metres := 0.0
 	for i in range(0, idx.size(), 3):
 		if uv[idx[i]].x < -0.5:
 			continue
-		tiles += absf((uv[idx[i + 1]] - uv[idx[i]]).cross(uv[idx[i + 2]] - uv[idx[i]])) * 8.0
-		metres += absf((off[idx[i + 1]] - off[idx[i]]).cross(off[idx[i + 2]] - off[idx[i]])) * 0.5
-	return Vector2(tiles, snappedf(metres / tiles, 0.001))
+		var on := absf((uv[idx[i + 1]] - uv[idx[i]]).cross(uv[idx[i + 2]] - uv[idx[i]])) * 8.0
+		if on > 0.01:
+			tiles += on
+			sizes[roundi(log(absf((off[idx[i + 1]] - off[idx[i]]).cross(off[idx[i + 2]] - off[idx[i]])) * 0.5 / on) * 50.0)] = true
+	return tiles
 
 
 func _rows(t) -> void:

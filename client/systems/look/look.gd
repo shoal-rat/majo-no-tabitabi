@@ -1575,7 +1575,7 @@ static func world_material(row: Dictionary) -> Material:
 			tag = "rock"
 			m.set_shader_parameter("field_layer", 1)
 			lk = lk.merged({"scale": 2.45, "detail": 0.69, "bump": 0.56}, true)
-		elif tag == "none" and is_equal_approx(float(lk.get("rim", 0)), 0.3) and is_equal_approx(float(lk.get("wrap", 0)), 0.5):
+		elif preload("res://systems/world/moss.gd").grows_on(row):
 			m.set_shader_parameter("field_layer", 2)
 			m.set_meta(&"moss_cap", true)
 	set_knobs(m, surface_of(tag, textured, see_through, nm), lk, nm)
