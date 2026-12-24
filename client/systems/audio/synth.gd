@@ -144,15 +144,19 @@ static func _kite_cry(sr: int, rng: Mulberry32) -> PackedFloat32Array:
 		var t := float(i) / sr
 		var f := lerpf(1750.0, 2540.0, smoothstep(0.0, 0.07, t)) - 900.0 * smoothstep(0.18, 1.1, t) + 70.0 * sin(TAU * 13.0 * t) * smoothstep(0.12, 0.3, t)
 		ph += TAU * f / sr
-		var env := smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.35, 1.12, t))
-		out[i] = env * (sin(ph) + 0.16 * sin(2.0 * ph) + 0.10 * (rng.next() - 0.5)) + (0.16 * out[i - int(sr * 0.13)] if t > 0.13 else 0.0)
+		var env := smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.35, 0.98, t))
+		var back: float = 0.16 * out[i - int(sr * 0.13)] if t > 0.13 else 0.0
+		out[i] = (env * (sin(ph) + 0.16 * sin(2.0 * ph) + 0.10 * (rng.next() - 0.5)) + back) * (1.0 - smoothstep(1.06, 1.14, t))
 	return out
 
 
-## One honk of a flying goose: the voice breaks upwards in the middle, rich and nasal like a small horn.
+## One honk of a flying goose: the voice breaks upwards in the middle, rich and nasal like a small horn. The open land gives
+## a little of it back, dull and late.
 static func _goose(sr: int, rng: Mulberry32, low: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	out.resize(int(sr * 0.30))
+	out.resize(int(sr * 0.58))
+	var late := int(sr * 0.19)
+	var dull := 0.0
 	var ph := 0.0
 	for i in out.size():
 		var t := float(i) / sr
@@ -165,6 +169,9 @@ static func _goose(sr: int, rng: Mulberry32, low: float) -> PackedFloat32Array:
 			v += sin(ph * h + h * 0.7) * nose / pow(h, 0.72)
 		var env := smoothstep(0.0, 0.016, t) * (1.0 - smoothstep(0.17, 0.29, t)) * (0.72 + 0.28 * smoothstep(0.05, 0.09, t))
 		out[i] = env * (v + 0.35 * (rng.next() - 0.5))
+		if i >= late:
+			dull += (out[i - late] - dull) * 0.16 * 48000.0 / sr
+			out[i] += 0.30 * dull * (1.0 - smoothstep(0.42, 0.56, t))
 	return out
 
 

@@ -285,7 +285,7 @@ func _physics_process(dt: float) -> void:
 	if not _ready_ok:
 		return
 	var P = G.sys("player")
-	if P == null or P.body == null:
+	if P == null or P.get("body") == null:
 		return
 	var p: Vector3 = P.pos
 	here = p
